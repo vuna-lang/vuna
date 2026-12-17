@@ -11,9 +11,9 @@
 --     `vuna build` 把它写进产物目录；发布自举产物时 `build-id` 随 `bin/vunac` 一起打包。
 --   * 其他包的 `build-id` = 构建它的编译器的身份（继承）。
 --
--- 运行时读取顺序：`VUNA_COMPILER_SRC_TAG`（排障/测试）→ 可执行文件旁的 `build-id`
--- （`$out/build-id`，回退 `$out/bin/build-id`）→ 路径 + 大小 + mtime 兜底
--- （未安装的临时产物；保守，但换目录/重建就会换代）。
+-- 运行时读取顺序：`VUNA_COMPILER_SRC_TAG`（排障/测试）→ vuna home 的
+-- `lib/vuna/build-id`（旧布局回退 `$out/build-id` / `$out/bin/build-id`）→
+-- 路径 + 大小 + mtime 兜底（未安装的临时产物；保守，但换目录/重建就会换代）。
 --
 -- 为什么不用二进制内容哈希：身份由**语义面**决定（本包源闭包 + 依赖身份摘要），
 -- 产物字节不进身份。
@@ -33,6 +33,7 @@ import Vunac.Base.Hash
 import Vunac.Base.EnvVar
 import Vunac.Base.Loc
 import Vunac.Base.Version
+import Vunac.Base.VunaHome
 
 -- | 产物目录里的身份文件名（与 `build.sh` / `build-meta.json` 同级）。
 export buildIdFileName : String
@@ -104,18 +105,24 @@ cacheTagEff =
 cacheTagFileName : String
 cacheTagFileName = "cache-tag"
 
--- 可执行文件旁的 `build-id`：安装布局 `$out/bin/<prog>` + `$out/build-id`，
--- 构建布局 `--out DIR` 下 `DIR/build-id`（`DIR/bin/<prog>` 或 `DIR/<pkg>/bin/<prog>`）。
-readBuildIdNear : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+-- 可执行文件旁的 `build-id`：vuna home 的 `lib/vuna/build-id`；旧布局回退
+-- `$out/build-id`，构建布局回退 `DIR/build-id`（`DIR/bin/<prog>` 或 `DIR/<pkg>/bin/<prog>`）。
+readBuildIdNear : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe String)
 readBuildIdNear exe = readNamedNear exe buildIdFileName
 
--- | 可执行文件旁的任意身份文件（同上两种布局）。
-readNamedNear : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+-- | 可执行文件旁的任意身份文件（同上几种布局）。
+readNamedNear : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe String)
 readNamedNear exe name =
-  let
-    binDir = parentOfPath exe
-    outDir = parentOfPath binDir
-  in readFirstBuildId ["${outDir}/${name}", "${binDir}/${name}"]
+  do
+    home <- vunaHomeEff
+    let
+      binDir = parentOfPath exe
+      outDir = parentOfPath binDir
+      homeCandidates =
+        case home of
+          Just h => ["${h}/lib/vuna/${name}"]
+          Nothing => []
+    in readFirstBuildId (append homeCandidates ["${outDir}/${name}", "${binDir}/${name}"])
 
 readFirstBuildId : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Maybe String)
 readFirstBuildId [] = pure Nothing

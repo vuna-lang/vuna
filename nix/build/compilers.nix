@@ -3,6 +3,7 @@
 {
   pkgs,
   lib,
+  home,
   buildInfo,
   graph,
   source,
@@ -15,7 +16,11 @@
 let
   inherit (builders) mkStage;
   inherit (buildInfo) version;
-  inherit (source) srcFor;
+  inherit (source)
+    srcFor
+    vunaBase
+    vunaPrelude
+    ;
   inherit (graph.closure) vunac;
   inherit (artifacts) installBuiltinArtifacts;
 
@@ -43,8 +48,12 @@ let
     chmod -R u+w "$VUNA_PKG_STATE"
     ${compiler}/bin/vunac pack --app-name default packages/compiler/vunac --target native --out "$TMPDIR/native"
     cp "$TMPDIR/native/vunac/bin/vunac" "$out/bin/vunac"
-    if [ -f "$TMPDIR/native/vunac/build-id" ]; then cp "$TMPDIR/native/vunac/build-id" "$out/build-id"; fi
-    sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
+    ${home.installData {
+      base = vunaBase;
+      prelude = vunaPrelude;
+    }}
+    if [ -f "$TMPDIR/native/vunac/build-id" ]; then cp "$TMPDIR/native/vunac/build-id" "$out/lib/vuna/build-id"; fi
+    sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
   '';
 
   # 编译派生：输入只有当前源码与自举锚点。完整构建串**不写在这里**——local 串带构建
@@ -70,11 +79,8 @@ let
       ''
         mkdir -p "$out/bin"
         cp ${src-vunac-compiled}/bin/vunac "$out/bin/vunac"
-        cp ${src-vunac-compiled}/cache-tag "$out/cache-tag"
-        if [ -f ${src-vunac-compiled}/build-id ]; then
-          cp ${src-vunac-compiled}/build-id "$out/build-id"
-        fi
-        printf '%s\n' "${buildInfo.full}" > "$out/build-version"
+        ${home.copyLibVuna "${src-vunac-compiled}"}
+        printf '%s\n' "${buildInfo.full}" > "$out/lib/vuna/build-version"
       '';
 
   # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进编译器闭包，也不参与门禁）。
@@ -107,6 +113,12 @@ let
         export VUNA_IFACE_WRITE_OFF=1
         ${prev}/bin/vunac pack --app-name default --target native --opt 3 --out "$TMPDIR/stage" packages/compiler/vunac
         cp -r "$TMPDIR/stage/vunac/." "$out/"
+        mkdir -p "$out/lib/vuna"
+        if [ -f "$out/build-id" ]; then mv "$out/build-id" "$out/lib/vuna/build-id"; fi
+        ${home.installData {
+          base = vunaBase;
+          prelude = vunaPrelude;
+        }}
       '';
     };
 
@@ -155,9 +167,7 @@ let
         ${lib.concatMapStrings (b: ''
           cp ${pluginBins.${b}}/bin/vuna-target-${b} "$out/bin/"
         '') backends}
-        cp ${compilerHosts.${host}}/cache-tag "$out/cache-tag"
-        if [ -f ${compilerHosts.${host}}/build-id ]; then cp ${compilerHosts.${host}}/build-id "$out/build-id"; fi
-        if [ -f ${compilerHosts.${host}}/build-version ]; then cp ${compilerHosts.${host}}/build-version "$out/build-version"; fi
+        ${home.copyLibVuna "${compilerHosts.${host}}"}
       '';
 
   src-vunac-wasm = mkCompilerWith {

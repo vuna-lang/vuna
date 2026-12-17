@@ -1,12 +1,16 @@
 # 派生形状的构造函数：只描述「怎么构建」，不出现具体包与源码输入。
-{ pkgs, lib }:
+{
+  pkgs,
+  lib,
+  home,
+}:
 let
   # 安装时剥符号表：vuna 的运行时报错/回栈标签来自 `dt_def_locs`（`.data` 里的
   # 数据表）+ frametable（`-g` 编进去的 `.data`），不依赖 ELF 的 `.symtab` / `.debug_*`
   # ——剥离后的二进制作过回栈验证，仍打印 `名字 (文件:行)`。单个二进制小 ~25%。
   # 需要 gdb / DWARF 级调试时在源码树里自己重编（`-g` 仍在 build.sh 里）。
   stripBins = ''
-    for f in "$out"/bin/*; do
+    for f in "$out"/bin/* "$out"/libexec/vuna/*; do
       if [ -f "$f" ]; then
         chmod u+w "$f"
         ${pkgs.binutils}/bin/strip "$f"
@@ -85,8 +89,8 @@ in
         chmod -R u+w "$VUNA_PKG_STATE"
         ${compiler}/bin/vunac build "${pkgPathOf dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
-        cp ${compiler}/cache-tag "$out/cache-tag"
-        if [ -f ${compiler}/build-id ]; then cp ${compiler}/build-id "$out/build-id"; fi
+        ${home.copyIdentity "${compiler}" "cache-tag"}
+        ${home.copyIdentity "${compiler}" "build-id"}
       '';
 
   # 单个插件派生：拷贝工作树 + 直接依赖的库 store，只构建一个包，安装成
@@ -124,8 +128,8 @@ in
         # 产品 / 自动化工具面的编译器插件就是自举锚点（`release-vunac`），
         # 库包 store 也由它构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
         # 否则编译器插件进程与工具进程各算一套 `pkgEnv`，跨进程的精化单元互相读不到。
-        cp ${compiler}/cache-tag "$out/cache-tag"
-        if [ -f ${compiler}/build-id ]; then cp ${compiler}/build-id "$out/build-id"; fi
+        ${home.copyIdentity "${compiler}" "cache-tag"}
+        ${home.copyIdentity "${compiler}" "build-id"}
 
       '';
     };

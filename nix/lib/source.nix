@@ -77,4 +77,7 @@ in
   vunaBase = dirSrc "vuna-base-src" "packages/shared/base";
   vunaObs = dirSrc "vuna-obs-src" "packages/tools/obs";
   wasmHost = dirSrc "vuna-wasm-host-src" "wasm-host";
+
+  # 随编译器分发的内建层源码（安装到 `lib/vuna/packages/prelude`）。
+  vunaPrelude = dirSrc "vuna-prelude-src" "packages/shared/prelude";
 }

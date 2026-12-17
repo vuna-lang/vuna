@@ -17,6 +17,7 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
+import Vunac.Base.VunaHome
 
 -- | 一个已发现的插件：域、可执行文件路径、注册的命令。
 export record Plugin(..) where
@@ -35,7 +36,8 @@ discoverPlugins =
   do
     exe <- envExecPath
     execEnv <- envGetEnv "VUNA_EXEC_PATH"
-    raw <- discoverIn (searchDirs exe execEnv)
+    home <- vunaHomeEff
+    raw <- discoverIn (searchDirs exe execEnv home)
     pure (satisfiedPlugins raw)
 
 -- | 内部：依赖未满足的插件整块丢弃（命令从帮助消失、调用报未知命令）。
@@ -58,13 +60,20 @@ discoverIn dirs =
     cands <- collectCandidates dirs
     describeAll (dedupByDomain cands)
 
--- | 内部：搜索目录顺序——可执行文件所在目录优先，其次 `VUNA_EXEC_PATH`。
+-- | 内部：搜索目录顺序——可执行文件所在目录优先，其次 home 的 `libexec/vuna`，
+-- 最后 `VUNA_EXEC_PATH`。
 --
 -- 不扫 `PATH`：那里可能挂着别的 `vuna-*` 工具（`vunac` / `release-vunac`），
--- 它们不是插件；nix profile 与 systemPackages 会把同包的二进制装进同一个 bin 目录，
--- 因此“插件与 entry 相邻”这条规则已经覆盖常规安装方式。
-searchDirs : String -> String -> List String
-searchDirs exe execEnv = nubNames $ filter (\d => d /= "") $ append [dirOf exe] $ split ":" execEnv
+-- 它们不是插件；安装布局里插件与 entry 同属一个 home，因此“相邻”与“libexec”两条
+-- 规则已经覆盖常规安装方式。
+searchDirs : String -> String -> Maybe String -> List String
+searchDirs exe execEnv home =
+  let
+    homeDirs =
+      case home of
+        Just h => ["${h}/libexec/vuna"]
+        Nothing => []
+  in nubNames $ filter (\d => d /= "") $ append (append [dirOf exe] homeDirs) (split ":" execEnv)
 
 -- | 内部：路径的父目录（`/a/b` → `/a`；无 `/` → `.`）。
 dirOf : String -> String

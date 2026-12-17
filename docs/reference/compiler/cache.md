@@ -126,10 +126,10 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 
 `vuna pack` / `vuna compile` 把身份写进产物目录的 `build-id`（与 `build.sh` 同级）；
 `build-meta.json` 的 `compiler` 段记录的是**二进制身份** `cache-tag`（不是 `vunaVersion`），
-所以同版本不同二进制不会命中旧产物。`nix/build/compilers.nix` / `nix/anchor.nix` 装到 `$out/build-id`；
+所以同版本不同二进制不会命中旧产物。`nix/build/compilers.nix` / `nix/anchor.nix` 装到 `$out/lib/vuna/build-id`（旧布局回退 `$out/build-id`）；
 自举锚点的 `build-id` 随发布产物（`vunac-<version>-x86_64-linux.tar.zst`）分发，`release-vunac`
-解包后装到 `$out/build-id`。运行时读取顺序：`VUNA_COMPILER_SRC_TAG`
-（排障 / 测试）→ `$out/build-id`（回退 `$out/bin/build-id`；构建布局读 `DIR/build-id`）→
+解包后装到 `$out/lib/vuna/build-id`。运行时读取顺序：`VUNA_COMPILER_SRC_TAG`
+（排障 / 测试）→ home 的 `lib/vuna/build-id`（旧布局回退 `$out/build-id` / `$out/bin/build-id`）→
 路径 + 大小 + mtime 兜底（未安装的临时产物）。
 
 为什么不用二进制内容哈希：native 产物嵌入构建路径相关的调试表，同源两次构建的字节可能不同，
@@ -140,11 +140,11 @@ lowering 在 native 产码总耗时里占比很小，实测净收益为负；保
 `build-id` 只由**源码闭包**决定：同一份源码由不同自举锚点构建出的二进制仍共享 `build-id`
 （两者的行为并不保证一致）。因此缓存键另有一层**二进制身份** `cache-tag`：
 `nix/build/builders.nix` 与 `nix/build/compilers.nix` 在构建 `release-vunac` / `src-vunac` 等派生后写入
-`$out/cache-tag`（`release-vunac` 的取值是解包二进制的 sha256），产品安装时复制同一个文件。
-每个插件派生装到自己 `$out/` 的 `cache-tag` / `build-id` 都来自**构建它的编译器**：产品与
+`$out/lib/vuna/cache-tag`（`release-vunac` 的取值是解包二进制的 sha256），产品安装时复制同一个文件。
+每个插件派生装到自己 `$out/lib/vuna/` 的 `cache-tag` / `build-id` 都来自**构建它的编译器**：产品与
 自动化工具面的编译器插件就是自举锚点（`release-vunac`），三处的编译器身份必须同源，否则
 编译器插件进程与 LSP / REPL 进程各算一套 `pkgEnv`，精化单元地址随进程分叉。运行时读取顺序：
-`VUNA_COMPILER_BIN_TAG` → `$out/cache-tag` → 回退 `build-id`（开发构建与旧安装）。
+`VUNA_COMPILER_BIN_TAG` → home 的 `lib/vuna/cache-tag`（旧布局回退 `$out/cache-tag`）→ 回退 `build-id`（开发构建与旧安装）。
 
 它只参与缓存 key，不写进产物、不参与自举链的 fixed point（`build-id` 仍是源码身份）。
 代价是同一源码的两次字节不同构建会各自冷一次缓存。

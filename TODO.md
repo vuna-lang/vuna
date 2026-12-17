@@ -16,5 +16,6 @@
 
 ## 0.1.0-alpha.9
 
+- [ ] 删除 bundle 根上的 `base` / `wasm-host` 过渡符号链接（vuna home 布局迁移完成后锚点才认新布局）。验收：`rg -n 'BOOTSTRAP-TODO\\(0.1.0-alpha.9\\)' nix/build/bundle.nix` 为 0，且 `nix build .#vuna` 后 `result/base` / `result/wasm-host` 不再存在。
 - [ ] (#1185) 删除环境变量改名的过渡双写：旧名 setter（`VUNA_NATIVE_STACK_MB`、`VUNA_NATIVE_MEM_LIMIT`、`VUNA_NATIVE_GC_MIN`、`VUNA_OBS_INTERVAL`、`VUNA_MEMO`、`VUNA_MEMO_MB`、`VUNA_NATIVE_UNIT_CACHE`、`VUNA_PLUGIN_TIMEOUT`、`VUNAC_TAG`、`VUNA_CACHE_TAG`、`VUNA_IFACE_AUDIT` / `VUNA_IFACE_SELFTEST` / `VUNA_IFACE_SELFTEST_BREAK`、`VUNA_IR_STABILITY_GC_MIN`），以及 `VUNA_MEMO` / `VUNA_NATIVE_UNIT_CACHE` 的「`=0` 关闭」旧语义。验收：`rg -n 'VUNA_NATIVE_STACK_MB|VUNA_NATIVE_MEM_LIMIT\b|VUNA_NATIVE_GC_MIN\b|VUNA_OBS_INTERVAL\b|VUNA_MEMO\b|VUNA_MEMO_MB|VUNA_NATIVE_UNIT_CACHE\b|VUNA_PLUGIN_TIMEOUT\b|VUNAC_TAG|VUNA_CACHE_TAG|VUNA_IFACE_(AUDIT|SELFTEST)|VUNA_IR_STABILITY_GC_MIN\b' packages checks nix scripts .github` 为 0（枚举里的 legacy 记录除外），且 `native-surface.baseline` 稳定。
 - [ ] (#984) 删除入口目录迁移窗口：`app/`（无前缀）兼容根的读取路径。验收：`Pkg.packageAppRoots` 只保留 `apps/`、`Content.packageFilesEff` 不再收集 `app/`、`CompilerCli.moduleOfRel` / `Toolkit.Changed.Model` / `isUnderAppDir` / `implicitAppModule` 的 `app/` 分支全部删除；`rg -n '"app/"|/app/|app/Main\.vuna' packages docs checks bench --glob '!**/tests/cases/**'` 只剩迁移说明，且 `BOOTSTRAP-TODO(0.1.0-alpha.8)` 清零

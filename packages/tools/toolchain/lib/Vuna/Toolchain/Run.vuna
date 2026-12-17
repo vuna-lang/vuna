@@ -21,6 +21,7 @@ module Vuna.Toolchain.Run where
 
 import Base
 import Vunac.Base.Check
+import Vunac.Base.VunaHome
 import Vunac.Frontend.Packages.Pkg
 import Vuna.Toolkit.Cli.Args
 import Vuna.Plugin.Command
@@ -443,7 +444,7 @@ resolveOut : String -> String -> String
 resolveOut cwd out = if startsWith "/" out then out else "${cwd}/${out}"
 
 -- | 内部：wasm 产物的执行宿主（`wasm-host/run.mjs`，Node/V8）。解析顺序：
--- `VUNA_WASM_RUNNER`（相对 cwd 解析）→ 安装布局 `<exe>/../share/vuna/wasm-host/run.mjs`
+-- `VUNA_WASM_RUNNER`（相对 cwd 解析）→ vuna home 的 `lib/vuna/wasm-host/run.mjs`
 -- → 仓库布局 `<exe>/../../wasm-host/run.mjs` → `<cwd>/wasm-host/run.mjs`。
 wasmRunner : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe String)
 wasmRunner =
@@ -458,13 +459,19 @@ wasmRunner =
       Nothing =>
         do
           exe <- envExecPath
-          firstExisting (wasmRunnerCandidates (parentOfPath (resolveOut cwd exe)) cwd)
+          home <- vunaHomeEff
+          firstExisting (wasmRunnerCandidates (parentOfPath (resolveOut cwd exe)) cwd home)
 
 -- | 内部：wasm 宿主候选路径（`binDir` 是可执行文件所在目录）。
-wasmRunnerCandidates : String -> String -> List String
-wasmRunnerCandidates binDir cwd =
-  append
-    (map (\rel => "${binDir}/${rel}") ["../share/vuna/wasm-host/run.mjs", "../../wasm-host/run.mjs"])
+wasmRunnerCandidates : String -> String -> Maybe String -> List String
+wasmRunnerCandidates binDir cwd home =
+  let
+    homeCandidates =
+      case home of
+        Just h => ["${h}/lib/vuna/wasm-host/run.mjs"]
+        Nothing => []
+  in append
+    (append homeCandidates (map (\rel => "${binDir}/${rel}") ["../../wasm-host/run.mjs"]))
     ["${cwd}/wasm-host/run.mjs"]
 
 -- | 内部：按顺序返回第一个存在的文件路径。
