@@ -31,6 +31,7 @@ jobs:
     # workflow_run 只处理 PR 触发的运行；main push / merge_group 的运行直接跳过。
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: sweep all open pull requests
