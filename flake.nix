@@ -67,20 +67,12 @@
         prewarm-tools = p.prewarm-tools;
       });
 
-      # ── apps：`nix run .#<name>` 的可执行入口 ─────────────────────────────
+      # ── apps：只有「命令名 ≠ 包名」的入口需要登记 ──────────────────────────
+      # 其余 `nix run .#vuna-fmt` 之类由 nix run 回退到 `packages.<sys>.<name>`。
       apps = eachPkg (p: {
         default = app p.vuna;
         vuna = app p.vuna;
-        vuna-fmt = app p.vuna-fmt;
-        vuna-lint = app p.vuna-lint;
-        vuna-lsp = app p.vuna-lsp;
-        vuna-repl = app p.vuna-repl;
-        vuna-cost = app p.vuna-cost;
-        vuna-test = app p.vuna-test;
-        vuna-toolchain = app p.vuna-toolchain;
-        vuna-dev = app p.vuna-dev;
-        vuna-release = app p.vuna-release;
-        vunac = app p.vunac-bootstrap; # 门禁 / CI 用的自举锚点编译器
+        vunac = app p.vunac-bootstrap; # 自举锚点：与 `vuna` 捆绑包、门禁同源
       });
 
       # ── devShells：工具与 VUNA_* 环境；default 是空 shell ─────────────────
