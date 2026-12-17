@@ -76,7 +76,7 @@ jobs:
         env:
           VUNA_BUILD_KIND: release
         run: |
-          out=$(nix build --impure --no-link --print-out-paths .#vuna-build-version | tail -n 1)
+          out=$(nix build --impure --no-link --print-out-paths .#src-vuna-build-version | tail -n 1)
           echo "buildVersion=$(cat "$out")" >> "$GITHUB_OUTPUT"
 
       - name: 发布门禁
@@ -174,7 +174,7 @@ jobs:
       - name: 构建 bundle（用本版编译器作锚点）
         env:
           VUNA_BUILD_KIND: release
-          VUNA_BOOTSTRAP_LOCAL: ${{ github.workspace }}/.ci/object/compiler.tar.zst
+          VUNA_ANCHOR_ARTIFACT: ${{ github.workspace }}/.ci/object/compiler.tar.zst
           BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
         run: |
           version='${{ needs.preflight.outputs.version }}'

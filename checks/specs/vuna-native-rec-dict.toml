@@ -4,7 +4,7 @@ cost = "fast"
 tags = ["kind:backend", "pkg:vunac-native", "only:pr", "only:merge", "only:bump"]
 weight = 6
 requires = ["alt-native"]
-subject = "stage1"
+subject = "native"
 description = "递归字典去虚化的编译上限（递归参数化类型的手写实例）"
 
 [[observe]]

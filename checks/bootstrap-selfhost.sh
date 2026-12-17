@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.bootstrap-selfhost：自举锚点 → stage1 → stage2 → stage3 的 fixed point。
 #
-# cwd 是仓库 checkout；链由 `.#vunac-stage1/2/3` 三个派生构成（锚点来自 `bootstrap.lock`），
+# cwd 是仓库 checkout；链由 `.#src-vunac-stage1/2/3` 三个派生构成（锚点来自 `bootstrap.lock`），
 # 与发布完全同一份实现（`scripts/release/bootstrap.sh`）：stage1 由锚点编译，stage2 由
 # stage1 编译，stage3 由 stage2 编译；硬要求 `stage2 == stage3`（二进制）。`.s` 文件集只做
 # 审计，二进制不一致时打印差异帮助定位。

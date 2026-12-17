@@ -28,8 +28,8 @@ cmp "$TMP/CoreSurface-a.vuna" "$TMP/CoreSurface-b.vuna" || fail "两次生成的
 
 core_state=packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
 core_surface=packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
-[ -f "$core_state" ] || fail "缺少 $core_state（进入 devShell / 运行 pre-commit，或 nix run .#vuna-builtin-artifact -- --pkg packages/shared/core --out $core_state --surface-out $core_surface）"
-[ -f "$core_surface" ] || fail "缺少 $core_surface（进入 devShell / 运行 pre-commit，或 nix run .#vuna-builtin-artifact -- --pkg packages/shared/core --out $core_state --surface-out $core_surface）"
+[ -f "$core_state" ] || fail "缺少 $core_state（进入 devShell / 运行 pre-commit，或 nix run .#src-vuna-builtin-artifact -- --pkg packages/shared/core --out $core_state --surface-out $core_surface）"
+[ -f "$core_surface" ] || fail "缺少 $core_surface（进入 devShell / 运行 pre-commit，或 nix run .#src-vuna-builtin-artifact -- --pkg packages/shared/core --out $core_state --surface-out $core_surface）"
 cmp "$core_state" "$TMP/CoreState-a.vuna" || fail "$core_state 与生成器输出不一致"
 cmp "$core_surface" "$TMP/CoreSurface-a.vuna" || fail "$core_surface 与生成器输出不一致"
 

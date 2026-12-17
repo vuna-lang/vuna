@@ -5,7 +5,7 @@ tags = ["kind:perf", "pkg:vunac-frontend", "pkg:vunac-loader", "type:perf", "onl
 weight = 120
 requires = ["alt-native", "vunac", "vuna-fmt", "vuna-dev"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
-subject = "stage1"
+subject = "native"
 description = "前端解析 / 检查增长率"
 
 [[observe]]

@@ -80,7 +80,7 @@ OUT=$(cd "$OUT" && pwd)
 # 编译编译器闭包时需要构建期生成的 CoreState / CoreSurface；优先复用调用方注入的路径。
 CORE_STATE=${VUNA_CORE_STATE:-}
 if [ -z "$CORE_STATE" ] && command -v nix >/dev/null 2>&1; then
-  CORE_STATE=$(nix build .#vuna-core-state --no-link --print-out-paths 2>/dev/null | tail -n 1 || true)
+  CORE_STATE=$(nix build .#src-vuna-core-state --no-link --print-out-paths 2>/dev/null | tail -n 1 || true)
 fi
 
 if selected programs; then
@@ -118,7 +118,7 @@ if selected native; then
   if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}" ]; then
     bash bench/native.sh --full --growth --runs 3 --json "$OUT/native.json"
   else
-    echo "skip native: 先 nix build .#vunac-native --out-link result-native"
+    echo "skip native: 先 nix build .#src-vunac --out-link result-native"
   fi
 fi
 

@@ -108,11 +108,11 @@ casesOfPlanGo reg suiteCases pkgCases host timeout assigned (item :: rest) acc =
             let
               baseName = itemName item
               outDir = "${reg.registryRoot}/.ci/checks/${baseName}"
-              -- 编译器固定用 bootstrap 锚点：`$VUNAC` 即使被调用方设成当前源码构建也覆盖。
+              -- 编译器固定用自举锚点：`$VUNAC` 即使被调用方设成当前源码构建也覆盖。
               anchor = if bootstrap == "" then [] else [("$VUNAC", bootstrap), ("$VUNA_BOOTSTRAP", bootstrap)]
               -- 最长 token 优先：`$VUNA_LINT` 必须先于 `$VUNA` 展开，否则前缀会被吃掉。
               expansions = sortLongestFirst $ append [("$ROOT", reg.registryRoot), ("$OUT", outDir), ("$VUNA_BASE", base)] $ append caps anchor
-              -- `subject = "stage1"` 的登记项用 `env` 把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`；
+              -- `subject = "native"` 的登记项用 `env` 把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`；
               -- 环境值与 argv 走同一套占位符展开。
               basePairs = map (expandPair expansions) spec.checkEnv
               steps = spec.checkSteps
@@ -337,7 +337,7 @@ expandArg : List (String, String) -> String -> String
 expandArg expansions text =
   foldl (\acc, pair => replaceAll (firstOf pair) (secondOf pair) acc) text expansions
 
--- | 内部：环境值也走同一套占位符展开（`stage1` 用 `VUNAC = "$VUNA_ALT_NATIVE"`）。
+-- | 内部：环境值也走同一套占位符展开（`native` 用 `VUNAC = "$VUNA_ALT_NATIVE"`）。
 expandPair : List (String, String) -> (String, String) -> (String, String)
 expandPair expansions (key, value) = (key, expandArg expansions value)
 

@@ -129,11 +129,11 @@ subjectProblems spec =
       append
         (if memName "alt-native" spec.checkNeeds then ["${spec.checkName} 的 subject=anchor 不得 requires alt-native"] else [])
         (if hasEnvKey "VUNAC" spec then ["${spec.checkName} 的 subject=anchor 不得覆盖 VUNAC（runner 已固定锚点）"] else [])
-    "stage1" =>
+    "native" =>
       append
-        (if memName "alt-native" spec.checkNeeds then [] else ["${spec.checkName} 的 subject=stage1 必须 requires alt-native"])
-        (if envValueOr "VUNAC" "" spec == "" || envValueOr "VUNAC" "" spec == "$VUNA_ALT_NATIVE" then [] else ["${spec.checkName} 的 subject=stage1 只能把 VUNAC 绑到 $VUNA_ALT_NATIVE"])
-    other => ["登记项 ${spec.checkName} 的 subject 未知：${other}（anchor / stage1）"]
+        (if memName "alt-native" spec.checkNeeds then [] else ["${spec.checkName} 的 subject=native 必须 requires alt-native"])
+        (if envValueOr "VUNAC" "" spec == "" || envValueOr "VUNAC" "" spec == "$VUNA_ALT_NATIVE" then [] else ["${spec.checkName} 的 subject=native 只能把 VUNAC 绑到 $VUNA_ALT_NATIVE"])
+    other => ["登记项 ${spec.checkName} 的 subject 未知：${other}（anchor / native）"]
 
 -- | 内部：登记项是否设置了某个 env 键。
 hasEnvKey : String -> CheckSpec -> Bool
@@ -790,13 +790,13 @@ groupEntry group order =
     group.jgName
     (map planItemRef group.jgItems)
     group.jgJobs
-    (anyStage1 group.jgItems)
+    (anyNative group.jgItems)
     order
 
--- | 内部：任一项需要 stage1 编译器。
-anyStage1 : List PlanItem -> Bool
-anyStage1 [] = False
-anyStage1 (item :: rest) = if item.itemSubject == "stage1" then True else anyStage1 rest
+-- | 内部：任一项需要 native 编译器。
+anyNative : List PlanItem -> Bool
+anyNative [] = False
+anyNative (item :: rest) = if item.itemSubject == "native" then True else anyNative rest
 
 -- | 内部：一条 GitHub matrix 项。
 matrixEntry : String -> List String -> Int -> Bool -> String -> String

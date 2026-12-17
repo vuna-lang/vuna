@@ -15,7 +15,7 @@ export record PlanItem where
   itemShard : String
   itemEstimate : Int
   itemEssential : Bool
-  -- | 编译器输入：`anchor` / `stage1`（见 `Catalog.CheckSpec.checkSubject`）。
+  -- | 编译器输入：`anchor` / `native`（见 `Catalog.CheckSpec.checkSubject`）。
   itemSubject : String
 
 -- | 计划结果。

@@ -41,7 +41,7 @@ nix develop .#plan -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${
 matrix=$(jq -c '{item: .groups}' .ci/plan.json)
 warm=$(jq -r '.warm // "compiler"' .ci/plan.json)
 side=$(jq -r '.side // ""' .ci/plan.json)
-native=$(jq -r '[.items[] | select(.subject == "stage1")] | length > 0' .ci/plan.json)
+native=$(jq -r '[.items[] | select(.subject == "native")] | length > 0' .ci/plan.json)
 case "$matrix" in
   *'"name":"none"'*) empty=true ;;
   *) empty=false ;;
