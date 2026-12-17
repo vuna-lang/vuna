@@ -3,7 +3,7 @@
 #
 # 用法: scripts/release/bootstrap.sh OUT
 #
-# 三跳都是 Nix 派生（`.#vunac-stage1/2/3`）：输入是上一跳的编译器与当前源码，`--opt 3`、
+# 三跳都是 Nix 派生（`.#src-vunac-stage1/2/3`）：输入是上一跳的编译器与当前源码，`--opt 3`、
 # 全新包状态。同一份源码的构建走 store 缓存，bump / release / 门禁共用同一批产物。
 # `VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
 #
@@ -64,10 +64,10 @@ rm -rf "$out/compiler" "$out/audit" "$work"
 mkdir -p "$work"
 
 build_stage() {
-  nix build --impure --no-link --print-out-paths ".#vunac-$1"
+  nix build --impure --no-link --print-out-paths ".#src-vunac-$1"
 }
 
-anchor=$(nix build --impure --no-link --print-out-paths .#vunac-bootstrap)
+anchor=$(nix build --impure --no-link --print-out-paths .#release-vunac)
 anchor_bin="$anchor/bin/vunac"
 say "stage1 ← 自举锚点（bootstrap.lock，$(sha_of "$anchor_bin" | cut -c1-12)）（opt=$opt）"
 s1=$(build_stage stage1)
