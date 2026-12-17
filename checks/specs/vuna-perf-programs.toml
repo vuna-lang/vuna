@@ -1,7 +1,7 @@
 [check]
 name = "vuna-perf-programs"
 cost = "slow"
-tags = ["kind:perf", "only:release"]
+tags = ["kind:perf", "only:bump"]
 weight = 600
 requires = ["vuna", "wasm-runner"]
 # `treeset` 的过渡 acceptance：发布 job 里的 C 参考稳定慢 ~6×（alpha.4 / alpha.7 都是

@@ -105,15 +105,14 @@ automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事�
 
 | profile | 内容 | 事件 |
 | --- | --- | --- |
-| `pr` | `fast` + 命中改动面的 `standard` + 命中的 slow 样本；预算 8 分钟 | PR |
+| `pr` | `fast` + 命中改动面的 `standard`；预算 8 分钟 | PR |
 | `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
 | `main` | 全部 `fast` + `standard`（`only:main` 的切片） | main push |
 | `bump` | 全部登记项（`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue）；被测编译器是本版 stage2（`compiler-artifact`），成功后留 `proof-<tree>` | `release/*` PR 与手动全量 |
-| `release` | 全部登记项；本地复现发布全量 | 本地 |
 | `edit` / `precommit` | 改动面 `fast`（precommit 加 `standard`）；本地提交前 | 本地 |
 
 预算由 planner 强制：超出时把非 fast 项写进 `deferred[]` 并标注承接 profile（`pr` → `merge`，
-`merge` → `main`），CI 的 plan 步骤会打印；`main` / `bump` / `release` 不设上限。
+`merge` → `main`），CI 的 plan 步骤会打印；`main` / `bump` 不设上限。
 
 `verify.yml` 是 PR / merge_group / main push / 手动全量的唯一入口（`release/*` 的 PR 走 `bump`，先
 构建自举链再把 stage2 交给门禁）；`release.yml` 不跑门禁，只校验 bump 留下的 `proof-<tree>` 后发布。
