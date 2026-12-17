@@ -29,7 +29,7 @@ exit = 0
 out-equals = "12"
 
 [[observe]]
-exec = ["sh", "-c", "VUNA_NATIVE_GC_MIN=1000 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcrem\" >/dev/null 2>\"$TMPDIR/gc.log\"; grep -q 'gen=minor' \"$TMPDIR/gc.log\" && grep -q 'cards=[1-9]' \"$TMPDIR/gc.log\""]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_MIN_BYTES=1000 VUNA_NATIVE_GC_MIN=1000 VUNA_NATIVE_GC_LOG=1 \"$TMPDIR/out/bin/gcrem\" >/dev/null 2>\"$TMPDIR/gc.log\"; grep -q 'gen=minor' \"$TMPDIR/gc.log\" && grep -q 'cards=[1-9]' \"$TMPDIR/gc.log\""]
 merge = true
 exit = 0
 

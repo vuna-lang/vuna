@@ -7,7 +7,7 @@
 -- 注入、不拼 shell 片段。
 --
 -- `--level` 缺省 2（`--level 0` 显式关闭观测，用于关闭口径的对照）；`--sample` 与
--- `--interval` 分别映射到 `VUNA_OBS_SAMPLE` / `VUNA_OBS_INTERVAL`。
+-- `--interval` 分别映射到 `VUNA_OBS_SAMPLE` / `VUNA_OBS_INTERVAL_US`。
 --
 -- 输出位置：子进程一律拿到本次运行专属的 `VUNA_OBS_DIR`（每进程一份
 -- `vuna-<pid>.jsonl`，互不截断）。`--out FILE` 是**最终产物**：只产出一份时逐字节写到
@@ -215,11 +215,12 @@ sinkVars target = [("VUNA_OBS_DIR", secondOf target)]
 sampleVar : RunOpts -> List (String, String)
 sampleVar opts = if opts.runOptsSample == "" then [] else [("VUNA_OBS_SAMPLE", opts.runOptsSample)]
 
--- | 内部：`VUNA_OBS_INTERVAL`；未指定间隔时不设置。
+-- | 内部：`VUNA_OBS_INTERVAL_US`；未指定间隔时不设置。
+-- BOOTSTRAP-TODO(0.1.0-alpha.9): 旧名 `VUNA_OBS_INTERVAL` 随锚点前进删除。
 intervalVar : RunOpts -> List (String, String)
 intervalVar opts =
   case opts.runOptsInterval of
-    Just us => [("VUNA_OBS_INTERVAL", strFromInt us)]
+    Just us => [("VUNA_OBS_INTERVAL_US", strFromInt us), ("VUNA_OBS_INTERVAL", strFromInt us)]
     Nothing => []
 
 -- | 内部：`VAR=VAL` 文本（`env` 命令的参数形态）。

@@ -2,4 +2,4 @@ import Base.Effect.Core as Eff
 import Base.Effect.Process as EffProcess
 
 main : Eff [ProcessOp] Int
-main = childRunIn "." ["sh", "-c", "printenv VUNA_NATIVE_MEM_LIMIT >/dev/null"]
+main = childRunIn "." ["sh", "-c", "printenv VUNA_NATIVE_MEM_LIMIT_BYTES >/dev/null || printenv VUNA_NATIVE_MEM_LIMIT >/dev/null"]

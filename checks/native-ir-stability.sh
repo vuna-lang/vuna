@@ -16,13 +16,13 @@
 #
 # 用法：sh checks/native-ir-stability.sh OUT
 # env：VUNA_ALT_NATIVE（被测的 native 编译器）、VUNA_CHECK_IR_STABILITY_RUNS（默认 24）、
-#       VUNA_IR_STABILITY_GC_MIN（默认 1 MiB，即缺省）、VUNA_CHECK_IR_STABILITY_FIXTURE
+#       VUNA_IR_STABILITY_GC_MIN_BYTES（默认 1 MiB，即缺省）、VUNA_CHECK_IR_STABILITY_FIXTURE
 set -eu
 
 OUT=${1:?usage: native-ir-stability.sh OUT}
 : "${VUNA_ALT_NATIVE:?VUNA_ALT_NATIVE 未设置}"
 RUNS=${VUNA_CHECK_IR_STABILITY_RUNS:-24}
-GC_MIN=${VUNA_IR_STABILITY_GC_MIN:-1048576}
+GC_MIN=${VUNA_IR_STABILITY_GC_MIN_BYTES:-1048576}
 FIXTURE=${VUNA_CHECK_IR_STABILITY_FIXTURE:-36_eff_pure_entry}
 repo=$(pwd)
 while [ ! -f "$repo/checks/ledger/costs.baseline" ]; do
@@ -38,6 +38,8 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-ir-stability.XXXXXX")
 trap 'rm -rf "$work"' EXIT INT TERM
 
 export VUNA_PKG_STATE="$work/state"
+# 过渡期双写：`VUNA_NATIVE_GC_MIN_BYTES` 是新名，旧名随锚点前进删除。
+export VUNA_NATIVE_GC_MIN_BYTES="$GC_MIN"
 export VUNA_NATIVE_GC_MIN="$GC_MIN"
 export VUNA_KEEP_PLUGIN_IR=1
 mkdir -p "$VUNA_PKG_STATE" "$work/out"

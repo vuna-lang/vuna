@@ -107,6 +107,7 @@ envPairOf name =
     pure (name, value)
 
 -- | suite 子进程需要继承的变量（只列编译器 / 工具链实际读取的键）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.9): 旧名键随锚点前进删除。
 cliInheritedEnv : List String
 cliInheritedEnv =
   [
@@ -121,13 +122,17 @@ cliInheritedEnv =
     "VUNA_ELAB_FULL",
     "VUNA_IFACE_AUDIT",
     "VUNA_IFACE_SELFTEST",
+    "VUNA_IFACE_MODE",
     "VUNA_IFACE_TOOL",
     "VUNA_IFACE_WRITE_OFF",
     "VUNA_CACHE_TAG",
+    "VUNA_COMPILER_BIN_TAG",
     "VUNAC_TAG",
+    "VUNA_COMPILER_SRC_TAG",
     "VUNA_EXEC_PATH",
     "VUNA_KEEP_PLUGIN_IR",
     "VUNA_PLUGIN_TIMEOUT",
+    "VUNA_PLUGIN_TIMEOUT_SECS",
     "HOME",
     "XDG_CACHE_HOME",
     "TMPDIR"

@@ -24,7 +24,7 @@ exit = 0
 out-equals = "80000"
 
 [[observe]]
-exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=1000 \"$TMPDIR/out/bin/memlim\" 2>&1"]
+exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT_BYTES=1000 VUNA_NATIVE_MEM_LIMIT=1000 \"$TMPDIR/out/bin/memlim\" 2>&1"]
 merge = true
 exit = 2
 out-contains = ["vuna: runtime error: memory limit exceeded", "site: alloc", "limit=1000", "requested="]

@@ -22,7 +22,7 @@ merge = true
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/tag-state\" VUNA_CACHE_TAG=probe-iface-tag VUNA_LOG=debug \"$VUNAC\" check \"$WORK/tag\" 2>&1"]
+exec = ["sh", "-c", "VUNA_PKG_STATE=\"$TMPDIR/tag-state\" VUNA_COMPILER_BIN_TAG=probe-iface-tag VUNA_CACHE_TAG=probe-iface-tag VUNA_LOG=debug \"$VUNAC\" check \"$WORK/tag\" 2>&1"]
 merge = true
 exit = 0
 out-contains = ["iface-write=1/", "cache-path=summary"]
