@@ -57,21 +57,34 @@ worker_drop() {
   sed -n 's/^ *sub r14, \([0-9][0-9]*\)$/\1/p' "$1" | head -1
 }
 
-first=""
+# 每轮独立包状态 + 递增长度的输出目录：路径长度也参与分配形状。各轮进程独立、互不影响
+# （采样的是「同一输入在不同进程布局下的产码」），所以并行跑，墙钟时间 ≈ 一轮。
 i=1
 while [ "$i" -le "$RUNS" ]; do
-  # 每轮独立包状态 + 递增长度的输出目录：路径长度也参与分配形状。
   pad=$(printf '%*s' "$i" '' | tr ' ' 'o')
   out="$work/out-$pad"
   state="$work/state-$i"
   log="$work/log-$i"
   mkdir -p "$state"
-  if ! (cd "$repo" && VUNA_PKG_STATE="$state" VUNA_ELAB_FULL=1 "$COMPILER" \
-    pack --target native --opt "$OPT" --no-compile --app-name default --out "$out" packages/compiler/vunac) >"$log" 2>&1; then
+  (
+    cd "$repo" && VUNA_PKG_STATE="$state" VUNA_ELAB_FULL=1 "$COMPILER" \
+      pack --target native --opt "$OPT" --no-compile --app-name default --out "$out" packages/compiler/vunac
+  ) >"$log" 2>&1 &
+  eval "pack_pid_$i=$!"
+  i=$((i + 1))
+done
+
+first=""
+i=1
+while [ "$i" -le "$RUNS" ]; do
+  eval "pid=\$pack_pid_$i"
+  if ! wait "$pid"; then
     echo "native-codegen-determinism: 第 $i 轮 pack 失败" >&2
-    sed -n '1,20p' "$log" >&2
+    sed -n '1,20p' "$work/log-$i" >&2
     exit 1
   fi
+  pad=$(printf '%*s' "$i" '' | tr ' ' 'o')
+  out="$work/out-$pad"
   rs="$out/vunac/runtime.s"
   drop=""
   if [ -f "$rs" ]; then drop=$(worker_drop "$rs"); fi
@@ -80,7 +93,7 @@ while [ "$i" -le "$RUNS" ]; do
     if [ ! -f "$rs" ]; then
       echo "native-codegen-determinism: 该轮没有产出 runtime.s（编译器 $(command -v "$COMPILER")，out=$out）" >&2
       find "$out" -name '*.s' 2>/dev/null | head -5 >&2
-      tail -20 "$log" >&2
+      tail -20 "$work/log-$i" >&2
     else
       echo "native-codegen-determinism: 产码随运行抖动，见 gh#1275" >&2
     fi
