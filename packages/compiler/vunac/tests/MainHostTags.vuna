@@ -130,10 +130,10 @@ wasmUnsupportedFilter =
 
 -- `main : Eff [ClockOp, ConsoleOp] Int` 的行标签按声明顺序提取。
 rowTagsOk : Bool
-rowTagsOk = mainRowTags effClockConsole == [clockTag, consoleTag]
+rowTagsOk = mainRowTags [] effClockConsole == [clockTag, consoleTag]
 
 rowTagsWasmOk : Bool
-rowTagsWasmOk = unsupportedHostTags "wasm" (mainRowTags effClockConsole) == [clockTag]
+rowTagsWasmOk = unsupportedHostTags "wasm" (mainRowTags [] effClockConsole) == [clockTag]
 
 -- ---------------------------------------------------------------
 -- 家族能力表与入口行告警（`Capabilities.capabilityOf` / `rowCapabilityWarnings`）：
