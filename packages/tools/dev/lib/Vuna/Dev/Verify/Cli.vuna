@@ -407,7 +407,7 @@ planArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC (plan, _, _, _) =>
+                OkC (plan, _, _) =>
                   do
                     _ <- consolePrint (renderPlan parsed plan)
                     pure 0
@@ -427,7 +427,7 @@ runArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC (plan, sidecarCases, moduleCases, context) =>
+                OkC (plan, pool, context) =>
                   do
                     _ <- printPlanBanner plan
                     let
@@ -435,7 +435,7 @@ runArgs more =
                         case profileOf $ fromMaybe "pr" $ flagValue parsed "profile" of
                           Just profile => profile.profileParallel
                           Nothing => 1
-                    ran <- Run.runPlan reg sidecarCases moduleCases (flagSet parsed "host") (maxInt 1 (flagInt defaultJobs parsed "jobs")) (flagInt 0 parsed "timeout") context plan.planItems
+                    ran <- Run.runPlan reg pool (flagSet parsed "host") (maxInt 1 (flagInt defaultJobs parsed "jobs")) (flagInt 0 parsed "timeout") context plan.planItems
                     case ran of
                       ErrC e => toolError (diagText e)
                       OkC code => pure code
@@ -475,7 +475,7 @@ printOmittedBanner xs =
 
 -- | 内部：从参数得到计划。`--check` 直接点名，其余走 planner。
 -- 返回值最后一项是去重上下文（完整计划顺序），执行层按它分配 case。
-planFromArgs : {r : Row} -> Registry -> Parsed -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Plan, List InventoryCase, List InventoryCase, List PlanItem))
+planFromArgs : {r : Row} -> Registry -> Parsed -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Plan, CasePool, List PlanItem))
 planFromArgs reg parsed =
   let
     profileName = fromMaybe "pr" (flagValue parsed "profile")
@@ -519,19 +519,18 @@ planFromArgs reg parsed =
                   ErrC e => pure (ErrC e)
                   OkC moduleAll =>
                     let
-                      sidecarCases = filterCases scope sidecarAll
-                      moduleCases = filterCases scope moduleAll
+                      pool = casePoolOf (keepsCase scope) sidecarAll moduleAll
                     in if names /= [] then
                       case namedPlan reg profile names of
                         ErrC e => pure (ErrC e)
                         OkC plan =>
                           case orderContext reg parsed plan.planItems of
                             ErrC e => pure (ErrC e)
-                            OkC context => pure (OkC (plan, sidecarCases, moduleCases, context))
+                            OkC context => pure (OkC (plan, pool, context))
                     else
                       let
                         plan = planOf reg profile labels
-                      in pure $ OkC (plan, sidecarCases, moduleCases, plan.planItems)
+                      in pure $ OkC (plan, pool, plan.planItems)
 
 -- | 内部：`--order` 给出的完整计划顺序；缺省用本次点名的项。
 orderContext : Registry -> Parsed -> List PlanItem -> Check (List PlanItem)

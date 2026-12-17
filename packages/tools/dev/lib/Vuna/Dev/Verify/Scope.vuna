@@ -53,7 +53,11 @@ scopeModeAll ScopeClosure = False
 
 -- | 过滤 case 清单；`all` 口径原样返回。
 export filterCases : CaseScope -> List InventoryCase -> List InventoryCase
-filterCases scope cases = if scopeActive scope then filter (scopeTouches scope) cases else cases
+filterCases scope cases = filter (keepsCase scope) cases
+
+-- | 选择面谓词：`all` 口径恒真（与 `filterCases` 同一口径）。
+export keepsCase : CaseScope -> InventoryCase -> Bool
+keepsCase scope c = not (scopeActive scope) || scopeTouches scope c
 
 -- | 单个 case 是否落在选择面里。
 export scopeTouches : CaseScope -> InventoryCase -> Bool
