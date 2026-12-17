@@ -2929,14 +2929,53 @@ parseAltBody fuel st =
 
 -- `perform <expr>`：保留名单实参应用；Elab 侧按 op 族
 -- 推导 key / 效应签名后降级到 `Base.Effect.Core.performCoreLabel`，不新增 AST 构造子。
+-- `perform @tag <expr>` 编码成 `@vuna@perform@tag [tag, expr]`（tag 是 `EStr`）。
 parsePerform : Int -> PState -> Check (Expr, PState)
 parsePerform fuel st =
   if fuel <= 0 then
     icFuel "parser"
   else
-    Vunac.Base.Check.bind
-      (expectKw st "perform")
-      (\st1 => Vunac.Base.Check.step (parseApplication (fuel - 1) st1) (\operand, st2 => OkC (EApp (EVar (reservedText RsPerform) $ detachedNodeRef $ spanOf st st2) [operand] (detachedNodeRef (spanOf st st2)), st2)))
+    Vunac.Base.Check.bind (expectKw st "perform") (
+        \st1 =>
+          if atSym st1 "@" then
+            Vunac.Base.Check.bind (expectSym st1 "@") (
+                \st2 =>
+                  Vunac.Base.Check.bind (parseTagName st2) (
+                      \p =>
+                        case p of
+                          (tag, st3) =>
+                            Vunac.Base.Check.step (parseApplication (fuel - 1) st3) (
+                                \operand, st4 =>
+                                  let
+                                    sp = detachedNodeRef (spanOf st st4)
+                                  in OkC (EApp (EVar (reservedText RsPerformTag) sp) [EStr tag sp, operand] sp, st4)
+                              )
+                    )
+              )
+          else
+            Vunac.Base.Check.step (parseApplication (fuel - 1) st1) (\operand, st2 => OkC (EApp (EVar (reservedText RsPerform) $ detachedNodeRef $ spanOf st st2) [operand] (detachedNodeRef (spanOf st st2)), st2))
+      )
+
+-- | `@` 之后的实例 tag：只接受小写标识符，编码成字符串字面量。
+parseTagName : PState -> Check (String, PState)
+parseTagName st =
+  case peekTok st of
+    PTok (TIdent name) _ =>
+      if isLowerTagName name then
+        Vunac.Base.Check.step (expectIdent st) (\name1, st1 => OkC (name1, st1))
+      else
+        ps1 st (ExpectedToken "tag") "tag"
+    _ => ps1 st (ExpectedToken "tag") "tag"
+
+-- | tag 的首字符必须是小写字母（与类型级小写名的判据一致）。
+isLowerTagName : String -> Bool
+isLowerTagName name =
+  if strLength name == 0 then
+    False
+  else
+    let
+      c = strAt name 0
+    in c >= 97 && c <= 122
 
 -- ---------------------------------------------------------------
 -- `handle <comp> { ... }`
@@ -3174,6 +3213,7 @@ data WithClause : Type where
   WithClause : WithClauseKind -> String -> List Pat -> NodeRef -> NodeRef -> String -> Expr -> WithClause
 
 -- | `with` do 语句：子句块 + 同一 do 块的剩余语句（body），或一等 handler 值 + body。
+-- `with @tag` 编码成 `@vuna@with@tag [tag, opH, body]`，之后必须是子句块。
 parseWithStmt : Int -> PState -> Int -> Int -> Check (DoStmt, PState)
 parseWithStmt fuel st stmtCol nid =
   if fuel <= 0 then
@@ -3181,23 +3221,40 @@ parseWithStmt fuel st stmtCol nid =
   else
     Vunac.Base.Check.bind (expectKw st "with") (
         \st1 =>
-          if atWithClauseHead st1 || isReturnClauseHead st1 || not (withClauseAfterWith st1) then
+          if atSym st1 "@" then
+            Vunac.Base.Check.bind (expectSym st1 "@") (
+                \st2 =>
+                  Vunac.Base.Check.bind (parseTagName st2) (
+                      \p =>
+                        case p of
+                          (tag, st3) =>
+                            Vunac.Base.Check.step (parseWithClauseBlock (fuel - 1) st3) (
+                                \clauses, st4 =>
+                                  Vunac.Base.Check.bind (withClauseOps clauses) (
+                                      \q =>
+                                        case q of
+                                          (kName, ops) => parseWithBody (fuel - 1) st st4 stmtCol nid (reservedText RsWithTag) [EStr tag (detachedNodeRef (spanOf st st4))] (\sp => handleOpLam ops kName sp)
+                                    )
+                              )
+                    )
+              )
+          else if atWithClauseHead st1 || isReturnClauseHead st1 || not (withClauseAfterWith st1) then
             Vunac.Base.Check.step (parseWithClauseBlock (fuel - 1) st1) (
                 \clauses, st2 =>
                   Vunac.Base.Check.bind (withClauseOps clauses) (
                       \p =>
                         case p of
-                          (kName, ops) => parseWithBody (fuel - 1) st st2 stmtCol nid (reservedText RsWith) (\sp => handleOpLam ops kName sp)
+                          (kName, ops) => parseWithBody (fuel - 1) st st2 stmtCol nid (reservedText RsWith) [] (\sp => handleOpLam ops kName sp)
                     )
               )
           else
-            Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\h, st2 => parseWithBody (fuel - 1) st st2 stmtCol nid (reservedText RsWithValue) (\_ => h))
+            Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\h, st2 => parseWithBody (fuel - 1) st st2 stmtCol nid (reservedText RsWithValue) [] (\_ => h))
       )
 
 -- | `with` 的 body：同一 do 块里 `with` 之后的语句。`marker` 区分作用域子句与一等值两种形态，
--- `operandOf` 用整条语句的区间构造要处理的表达式 / 合成 op λ。
-parseWithBody : Int -> PState -> PState -> Int -> Int -> String -> (NodeRef -> Expr) -> Check (DoStmt, PState)
-parseWithBody fuel st stAfter stmtCol nid marker operandOf =
+-- `tagArgs` 是标记的前置实参（带实例 tag 时是 tag），`operandOf` 用整条语句的区间构造要处理的表达式 / 合成 op λ。
+parseWithBody : Int -> PState -> PState -> Int -> Int -> String -> List Expr -> (NodeRef -> Expr) -> Check (DoStmt, PState)
+parseWithBody fuel st stAfter stmtCol nid marker tagArgs operandOf =
   if fuel <= 0 then
     icFuel "parser"
   else
@@ -3211,7 +3268,7 @@ parseWithBody fuel st stAfter stmtCol nid marker operandOf =
                   let
                     sp = detachedNodeRef (spanOf st st3)
                     body = EDo stmts $ detachedNodeRef $ spanOf stAfter st3
-                    withExpr = EApp (EVar marker sp) [operandOf sp, body] sp
+                    withExpr = EApp (EVar marker sp) (append tagArgs [operandOf sp, body]) sp
                   in OkC (DExpr withExpr (NodeRef nid (spanOf st st3)), st3)
                 _ => ps0 st3 DoBlockMustEndWithExpr
       )
@@ -3378,7 +3435,8 @@ withClauseOp kName (WithClause WithClauseCtl cname pats psp ref _ body) =
 data HandlerBlock : Type where
   HandlerBlock : Maybe (String, Expr, NodeRef) -> List WithClause -> HandlerBlock
 
--- | `handler` 表达式：子句块（可选的 return + op 子句）合成 `@vuna@handler [ret, opH]`。
+-- | `handler` 表达式：子句块（可选的 return + op 子句）合成 `@vuna@handler [ret, opH]`；
+-- `handler @tag` 合成 `@vuna@handler@tag [tag, ret, opH]`。
 parseHandlerExpr : Int -> PState -> Check (Expr, PState)
 parseHandlerExpr fuel st =
   if fuel <= 0 then
@@ -3386,37 +3444,69 @@ parseHandlerExpr fuel st =
   else
     Vunac.Base.Check.bind (expectKw st "handler") (
         \st1 =>
-          if isEof st1 then
-            ps0 st1 HandleNeedsOpClause
-          else if withClauseAfterWith st1 then
-            ps0 st1 HandleClauseNotIndented
-          else
-            case peekPos st1 of
-              Pos _line col _ _ =>
-                if layoutAtOrBelow st1 col then
-                  ps0 st1 HandleClauseNotIndented
-                else
-                  withLayout (LayoutBlock col) st1 (
-                      \stH =>
-                        Vunac.Base.Check.step (parseHandlerClauses (fuel - 1) stH col Nothing []) (
-                            \blk, st2 =>
-                              case blk of
-                                HandlerBlock retOpt clauses =>
-                                  Vunac.Base.Check.bind (withClauseOps clauses) (
-                                      \p =>
-                                        case p of
-                                          (kName, ops) =>
-                                            case ops of
-                                              [] => ps0 st2 HandleNeedsOpClause
-                                              _ =>
-                                                let
-                                                  sp = detachedNodeRef (spanOf st st2)
-                                                  handlerExpr = EApp (EVar (reservedText RsHandler) sp) [handleRetExpr retOpt sp, handleOpLam ops kName sp] sp
-                                                in OkC (handlerExpr, st2)
-                                    )
-                          )
+          if atSym st1 "@" then
+            Vunac.Base.Check.bind (expectSym st1 "@") (
+                \st2 =>
+                  Vunac.Base.Check.bind (parseTagName st2) (
+                      \p =>
+                        case p of
+                          (tag, st3) => parseHandlerBlock fuel st st3 (SomeTag tag)
                     )
+              )
+          else
+            parseHandlerBlock fuel st st1 NoTag
       )
+
+-- | `handler` 之后的 tag 形态：不带 tag，或带一个小写标识符。
+data HandlerTag : Type where
+  NoTag : HandlerTag
+  SomeTag : String -> HandlerTag
+
+-- | 解析 `handler` 之后的子句块；`tagM` 决定合成为 `@vuna@handler` 还是 `@vuna@handler@tag`。
+parseHandlerBlock : Int -> PState -> PState -> HandlerTag -> Check (Expr, PState)
+parseHandlerBlock fuel st st1 tagM =
+  if isEof st1 then
+    ps0 st1 HandleNeedsOpClause
+  else if withClauseAfterWith st1 then
+    ps0 st1 HandleClauseNotIndented
+  else
+    case peekPos st1 of
+      Pos _line col _ _ =>
+        if layoutAtOrBelow st1 col then
+          ps0 st1 HandleClauseNotIndented
+        else
+          withLayout (LayoutBlock col) st1 (
+              \stH =>
+                Vunac.Base.Check.step (parseHandlerClauses (fuel - 1) stH col Nothing []) (
+                    \blk, st2 =>
+                      case blk of
+                        HandlerBlock retOpt clauses =>
+                          Vunac.Base.Check.bind (withClauseOps clauses) (
+                              \p =>
+                                case p of
+                                  (kName, ops) =>
+                                    case ops of
+                                      [] => ps0 st2 HandleNeedsOpClause
+                                      _ =>
+                                        let
+                                          sp = detachedNodeRef (spanOf st st2)
+                                          marker = handleTagMarker tagM
+                                          args = handleTagArgs tagM sp [handleRetExpr retOpt sp, handleOpLam ops kName sp]
+                                          handlerExpr = EApp (EVar marker sp) args sp
+                                        in OkC (handlerExpr, st2)
+                            )
+                  )
+            )
+
+-- | `handler` / `with @tag` 重写出的 handle 标记名。
+handleTagMarker : HandlerTag -> String
+handleTagMarker NoTag = reservedText RsHandler
+handleTagMarker (SomeTag _) = reservedText RsHandlerTag
+
+-- | 标记实参：带 tag 时在前面放 `EStr tag`。
+handleTagArgs : HandlerTag -> NodeRef -> List Expr -> List Expr
+handleTagArgs NoTag _ args = args
+handleTagArgs (SomeTag tag) sp args = EStr tag sp :: args
 
 -- | `handler` 子句循环：首条可以是 `return`，其余与 `with` 子句同列。
 parseHandlerClauses : Int -> PState -> Int -> Maybe (String, Expr, NodeRef) -> List WithClause -> Check (HandlerBlock, PState)
