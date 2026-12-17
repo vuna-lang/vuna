@@ -30,7 +30,7 @@ span / 计数 / 采样栈写成 **Chrome Trace Event JSONL**；关闭时每个�
 | `VUNA_OBS=N` | env | 默认级别（缺省 0） |
 | `VUNA_OBS_FILE` | env | 精确输出文件；**只适合单进程**（整棵进程树共用同一路径会互相截断），多进程用 `VUNA_OBS_DIR` |
 | `VUNA_OBS_DIR` | env | 目录；文件名 `vuna-<pid>.jsonl`。运行时没有缺省目录：`VUNA_OBS_DIR` 与 `VUNA_OBS_FILE` 都没设时观测不落盘（缺省目录只由 `vuna-dev obs run` 提供） |
-| `VUNA_OBS_INTERVAL` | env | 采样间隔 µs（缺省 1000） |
+| `VUNA_OBS_INTERVAL_US` | env | 采样间隔 µs（缺省 1000） |
 | `VUNA_OBS_SAMPLE` | env | 采样种类 `cpu` / `mem` / `both`（缺省 `cpu`）：运行时在 `sampleStart` 的 `mode` 为空串时读它；`vuna-dev obs run --sample` 把它写进子进程 env |
 | `VUNA_OBS_PROC` | env | procfs 根（缺省 `/proc`）：RSS / 峰值的读取路径是 `${VUNA_OBS_PROC}/self/status`；指向不可读目录时按「不可用」降级 |
 | `VUNA_OBS_MAX_BYTES` | env | trace 文件字节上限（缺省 **64 MiB**，`0` = 不再写事件）；超过后只写一条 `vuna.mark.obs.trace.truncated`，防止采样 / 高频事件把磁盘写爆 |
@@ -249,7 +249,7 @@ vuna-dev obs validate TRACE
   `getenv`），所以 `run` 不改自己的进程环境，只让子进程继承 `env` 设的那一组。规则：
   - `--level N`（缺省 **2**，`run` 的默认语义就是 level 2；`--level 0` 是关闭口径对照）
     → `VUNA_OBS`；`--sample cpu|mem|both` → `VUNA_OBS_SAMPLE`；`--interval US` →
-    `VUNA_OBS_INTERVAL`；
+    `VUNA_OBS_INTERVAL_US`；
   - `--out FILE` → 本次运行的**最终** trace（相对路径按调用方 cwd 绝对化，父目录先建）：
     子进程统一拿到本次运行专属的 `VUNA_OBS_DIR`，跑完后把其中的 `vuna-*.jsonl` 合并成
     一份写到 FILE（只有一份时逐字节拷贝；合并失败打印 `error:` 与分文件路径，退出码仍是

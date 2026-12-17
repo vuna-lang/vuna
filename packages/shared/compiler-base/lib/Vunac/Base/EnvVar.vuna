@@ -28,19 +28,25 @@ envLayerName ELRuntime = "runtime"
 envLayerName ELCapability = "capability"
 
 -- | 一个环境变量。
+--
+-- BOOTSTRAP-TODO(0.1.0-alpha.9): 删除旧名 setter 的过渡双写。旧名 → 新名（`envVarName` 的
+-- 当前值）：`VUNA_NATIVE_STACK_MB` → `VUNA_NATIVE_STACK_MIB`、`VUNA_NATIVE_MEM_LIMIT` →
+-- `VUNA_NATIVE_MEM_LIMIT_BYTES`、`VUNA_NATIVE_GC_MIN` → `VUNA_NATIVE_GC_MIN_BYTES`、
+-- `VUNA_OBS_INTERVAL` → `VUNA_OBS_INTERVAL_US`、`VUNA_MEMO` → `VUNA_MEMO_OFF`（反向）、
+-- `VUNA_MEMO_MB` → `VUNA_MEMO_MIB`、`VUNA_NATIVE_UNIT_CACHE` → `VUNA_NATIVE_UNIT_CACHE_OFF`
+-- （反向）、`VUNA_PLUGIN_TIMEOUT` → `VUNA_PLUGIN_TIMEOUT_SECS`、`VUNAC_TAG` →
+-- `VUNA_COMPILER_SRC_TAG`、`VUNA_CACHE_TAG` → `VUNA_COMPILER_BIN_TAG`、`VUNA_IFACE_AUDIT` /
+-- `VUNA_IFACE_SELFTEST` / `VUNA_IFACE_SELFTEST_BREAK` → `VUNA_IFACE_MODE`、
+-- `VUNA_IR_STABILITY_GC_MIN`（check 侧 knob）→ `VUNA_IR_STABILITY_GC_MIN_BYTES`。
 export data EnvVar(..) : Type where
-  -- | 编译器身份覆盖（`Vunac.Loader.CompilerId`）。
-  EVCompileTag : EnvVar
+  -- | 编译器源码身份覆盖（`Vunac.Loader.CompilerId`）。
+  EVCompilerSrcTag : EnvVar
   -- | 缓存命名空间 tag 覆盖（编译器二进制身份）。
-  EVCacheTag : EnvVar
+  EVCompilerBinTag : EnvVar
   -- | 强制全量精化。
   EVElabFull : EnvVar
-  -- | 摘要路径与全量路径对拍。
-  EVIfaceAudit : EnvVar
-  -- | 写接口前重算哈希自证。
-  EVIfaceSelfTest : EnvVar
-  -- | 自证的负向控制。
-  EVIfaceSelfTestBreak : EnvVar
+  -- | 接口路径模式 `audit|selftest|selftest-break`。
+  EVIfaceMode : EnvVar
   -- | 跳过接口写回。
   EVIfaceWriteOff : EnvVar
   -- | 测试文件的检查分片数。
@@ -51,16 +57,16 @@ export data EnvVar(..) : Type where
   EVIrCache : EnvVar
   -- | native 每步之后的全量校验。
   EVStageCheck : EnvVar
-  -- | native 单元缓存。
-  EVNativeUnitCache : EnvVar
+  -- | native 单元缓存（默认开，`*_OFF`）。
+  EVNativeUnitCacheOff : EnvVar
   -- | 保留后端插件载荷。
   EVKeepPluginIr : EnvVar
   -- | 后端插件超时（秒）。
-  EVPluginTimeout : EnvVar
-  -- | 会话级精化 memo 总开关。
-  EVMemo : EnvVar
+  EVPluginTimeoutSecs : EnvVar
+  -- | 会话级精化 memo（默认开，`*_OFF`）。
+  EVMemoOff : EnvVar
   -- | 会话级精化 memo 预算（MiB）。
-  EVMemoMb : EnvVar
+  EVMemoMib : EnvVar
   -- | base 包目录。
   EVBase : EnvVar
   -- | 后端插件搜索目录（冒号分隔）。
@@ -82,17 +88,17 @@ export data EnvVar(..) : Type where
   -- | trace 输出目录。
   EVObsDir : EnvVar
   -- | 采样间隔（微秒）。
-  EVObsInterval : EnvVar
+  EVObsIntervalUs : EnvVar
   -- | 采样种类。
   EVObsSample : EnvVar
   -- | procfs 根。
   EVObsProc : EnvVar
   -- | trace 文件字节上限。
   EVObsMaxBytes : EnvVar
-  -- | live 堆上限。
-  EVNativeMemLimit : EnvVar
+  -- | live 堆上限（字节）。
+  EVNativeMemLimitBytes : EnvVar
   -- | 自带栈容量（MiB）。
-  EVNativeStackMb : EnvVar
+  EVNativeStackMib : EnvVar
   -- | wall-clock 总超时（毫秒）。
   EVNativeTimeoutMs : EnvVar
   -- | 可用核数上限。
@@ -104,7 +110,7 @@ export data EnvVar(..) : Type where
   -- | 跳过 vDSO 查找。
   EVNativeNoVdso : EnvVar
   -- | 回收阈值下限（字节）。
-  EVNativeGcMin : EnvVar
+  EVNativeGcMinBytes : EnvVar
   -- | GC 诊断行。
   EVNativeGcLog : EnvVar
   -- | full 回收的并行标记。
@@ -131,22 +137,20 @@ deriving (Enumerate)
 
 -- | 进程环境里的键名（磁盘 / 进程 ABI）：读取点与 native rodata 都从这里取。
 export envVarName : EnvVar -> String
-envVarName EVCompileTag = "VUNAC_TAG"
-envVarName EVCacheTag = "VUNA_CACHE_TAG"
+envVarName EVCompilerSrcTag = "VUNA_COMPILER_SRC_TAG"
+envVarName EVCompilerBinTag = "VUNA_COMPILER_BIN_TAG"
 envVarName EVElabFull = "VUNA_ELAB_FULL"
-envVarName EVIfaceAudit = "VUNA_IFACE_AUDIT"
-envVarName EVIfaceSelfTest = "VUNA_IFACE_SELFTEST"
-envVarName EVIfaceSelfTestBreak = "VUNA_IFACE_SELFTEST_BREAK"
+envVarName EVIfaceMode = "VUNA_IFACE_MODE"
 envVarName EVIfaceWriteOff = "VUNA_IFACE_WRITE_OFF"
 envVarName EVCheckShards = "VUNA_CHECK_SHARDS"
 envVarName EVIrAssembly = "VUNA_IR_ASSEMBLY"
 envVarName EVIrCache = "VUNA_IR_CACHE"
 envVarName EVStageCheck = "VUNA_STAGE_CHECK"
-envVarName EVNativeUnitCache = "VUNA_NATIVE_UNIT_CACHE"
+envVarName EVNativeUnitCacheOff = "VUNA_NATIVE_UNIT_CACHE_OFF"
 envVarName EVKeepPluginIr = "VUNA_KEEP_PLUGIN_IR"
-envVarName EVPluginTimeout = "VUNA_PLUGIN_TIMEOUT"
-envVarName EVMemo = "VUNA_MEMO"
-envVarName EVMemoMb = "VUNA_MEMO_MB"
+envVarName EVPluginTimeoutSecs = "VUNA_PLUGIN_TIMEOUT_SECS"
+envVarName EVMemoOff = "VUNA_MEMO_OFF"
+envVarName EVMemoMib = "VUNA_MEMO_MIB"
 envVarName EVBase = "VUNA_BASE"
 envVarName EVExecPath = "VUNA_EXEC_PATH"
 envVarName EVPkgState = "VUNA_PKG_STATE"
@@ -157,18 +161,18 @@ envVarName EVLogFile = "VUNA_LOG_FILE"
 envVarName EVObs = "VUNA_OBS"
 envVarName EVObsFile = "VUNA_OBS_FILE"
 envVarName EVObsDir = "VUNA_OBS_DIR"
-envVarName EVObsInterval = "VUNA_OBS_INTERVAL"
+envVarName EVObsIntervalUs = "VUNA_OBS_INTERVAL_US"
 envVarName EVObsSample = "VUNA_OBS_SAMPLE"
 envVarName EVObsProc = "VUNA_OBS_PROC"
 envVarName EVObsMaxBytes = "VUNA_OBS_MAX_BYTES"
-envVarName EVNativeMemLimit = "VUNA_NATIVE_MEM_LIMIT"
-envVarName EVNativeStackMb = "VUNA_NATIVE_STACK_MB"
+envVarName EVNativeMemLimitBytes = "VUNA_NATIVE_MEM_LIMIT_BYTES"
+envVarName EVNativeStackMib = "VUNA_NATIVE_STACK_MIB"
 envVarName EVNativeTimeoutMs = "VUNA_NATIVE_TIMEOUT_MS"
 envVarName EVNativeCpus = "VUNA_NATIVE_CPUS"
 envVarName EVNativeInherit = "VUNA_NATIVE_INHERIT"
 envVarName EVNativeFiberSelftest = "VUNA_NATIVE_FIBER_SELFTEST"
 envVarName EVNativeNoVdso = "VUNA_NATIVE_NO_VDSO"
-envVarName EVNativeGcMin = "VUNA_NATIVE_GC_MIN"
+envVarName EVNativeGcMinBytes = "VUNA_NATIVE_GC_MIN_BYTES"
 envVarName EVNativeGcLog = "VUNA_NATIVE_GC_LOG"
 envVarName EVNativeGcPar = "VUNA_NATIVE_GC_PAR"
 envVarName EVNativeGcPace = "VUNA_NATIVE_GC_PACE"
@@ -183,22 +187,20 @@ envVarName EVNativeGcQuarantine = "VUNA_NATIVE_GC_QUARANTINE"
 
 -- | 变量所属的层（`envVarSummary` 说谁读它）。
 export envVarLayer : EnvVar -> EnvLayer
-envVarLayer EVCompileTag = ELCompiler
-envVarLayer EVCacheTag = ELCompiler
+envVarLayer EVCompilerSrcTag = ELCompiler
+envVarLayer EVCompilerBinTag = ELCompiler
 envVarLayer EVElabFull = ELCompiler
-envVarLayer EVIfaceAudit = ELCompiler
-envVarLayer EVIfaceSelfTest = ELCompiler
-envVarLayer EVIfaceSelfTestBreak = ELCompiler
+envVarLayer EVIfaceMode = ELCompiler
 envVarLayer EVIfaceWriteOff = ELCompiler
 envVarLayer EVCheckShards = ELCompiler
 envVarLayer EVIrAssembly = ELCompiler
 envVarLayer EVIrCache = ELCompiler
 envVarLayer EVStageCheck = ELCompiler
-envVarLayer EVNativeUnitCache = ELCompiler
+envVarLayer EVNativeUnitCacheOff = ELCompiler
 envVarLayer EVKeepPluginIr = ELCompiler
-envVarLayer EVPluginTimeout = ELCompiler
-envVarLayer EVMemo = ELCompiler
-envVarLayer EVMemoMb = ELCompiler
+envVarLayer EVPluginTimeoutSecs = ELCompiler
+envVarLayer EVMemoOff = ELCompiler
+envVarLayer EVMemoMib = ELCompiler
 envVarLayer EVBase = ELCapability
 envVarLayer EVExecPath = ELCapability
 envVarLayer EVPkgState = ELCapability
@@ -209,18 +211,18 @@ envVarLayer EVLogFile = ELRuntime
 envVarLayer EVObs = ELRuntime
 envVarLayer EVObsFile = ELRuntime
 envVarLayer EVObsDir = ELRuntime
-envVarLayer EVObsInterval = ELRuntime
+envVarLayer EVObsIntervalUs = ELRuntime
 envVarLayer EVObsSample = ELRuntime
 envVarLayer EVObsProc = ELRuntime
 envVarLayer EVObsMaxBytes = ELRuntime
-envVarLayer EVNativeMemLimit = ELRuntime
-envVarLayer EVNativeStackMb = ELRuntime
+envVarLayer EVNativeMemLimitBytes = ELRuntime
+envVarLayer EVNativeStackMib = ELRuntime
 envVarLayer EVNativeTimeoutMs = ELRuntime
 envVarLayer EVNativeCpus = ELRuntime
 envVarLayer EVNativeInherit = ELRuntime
 envVarLayer EVNativeFiberSelftest = ELRuntime
 envVarLayer EVNativeNoVdso = ELRuntime
-envVarLayer EVNativeGcMin = ELRuntime
+envVarLayer EVNativeGcMinBytes = ELRuntime
 envVarLayer EVNativeGcLog = ELRuntime
 envVarLayer EVNativeGcPar = ELRuntime
 envVarLayer EVNativeGcPace = ELRuntime
@@ -235,22 +237,20 @@ envVarLayer EVNativeGcQuarantine = ELRuntime
 
 -- | 未设置时的默认口径（空串 = 只靠「未设」分支，默认值由别的来源给出）。
 export envVarDefault : EnvVar -> String
-envVarDefault EVCompileTag = ""
-envVarDefault EVCacheTag = ""
+envVarDefault EVCompilerSrcTag = ""
+envVarDefault EVCompilerBinTag = ""
 envVarDefault EVElabFull = "0"
-envVarDefault EVIfaceAudit = "0"
-envVarDefault EVIfaceSelfTest = "0"
-envVarDefault EVIfaceSelfTestBreak = "0"
+envVarDefault EVIfaceMode = ""
 envVarDefault EVIfaceWriteOff = "0"
 envVarDefault EVCheckShards = ""
 envVarDefault EVIrAssembly = "1"
 envVarDefault EVIrCache = "0"
 envVarDefault EVStageCheck = ""
-envVarDefault EVNativeUnitCache = "1"
+envVarDefault EVNativeUnitCacheOff = "0"
 envVarDefault EVKeepPluginIr = "0"
-envVarDefault EVPluginTimeout = "300 s"
-envVarDefault EVMemo = ""
-envVarDefault EVMemoMb = "64"
+envVarDefault EVPluginTimeoutSecs = "300 s"
+envVarDefault EVMemoOff = "0"
+envVarDefault EVMemoMib = "64"
 envVarDefault EVBase = ""
 envVarDefault EVExecPath = ""
 envVarDefault EVPkgState = ""
@@ -261,18 +261,18 @@ envVarDefault EVLogFile = ""
 envVarDefault EVObs = "0"
 envVarDefault EVObsFile = ""
 envVarDefault EVObsDir = ""
-envVarDefault EVObsInterval = "1000"
+envVarDefault EVObsIntervalUs = "1000"
 envVarDefault EVObsSample = "cpu"
 envVarDefault EVObsProc = "/proc"
 envVarDefault EVObsMaxBytes = "64 MiB"
-envVarDefault EVNativeMemLimit = "auto"
-envVarDefault EVNativeStackMb = "512"
+envVarDefault EVNativeMemLimitBytes = "auto"
+envVarDefault EVNativeStackMib = "512"
 envVarDefault EVNativeTimeoutMs = "0"
 envVarDefault EVNativeCpus = "auto"
 envVarDefault EVNativeInherit = "0"
 envVarDefault EVNativeFiberSelftest = "0"
 envVarDefault EVNativeNoVdso = "0"
-envVarDefault EVNativeGcMin = "4 MiB"
+envVarDefault EVNativeGcMinBytes = "4 MiB"
 envVarDefault EVNativeGcLog = "0"
 envVarDefault EVNativeGcPar = "0"
 envVarDefault EVNativeGcPace = "1"
@@ -287,22 +287,23 @@ envVarDefault EVNativeGcQuarantine = "0"
 
 -- | 一句话语义（`vuna-dev env list` 的「语义」列）；完整口径在域页。
 export envVarSummary : EnvVar -> String
-envVarSummary EVCompileTag = "编译器身份（缓存 tag）覆盖；未设读 build-id"
-envVarSummary EVCacheTag = "缓存命名空间 tag 覆盖；未设读 cache-tag 文件"
+envVarSummary EVCompilerSrcTag =
+  "编译器源码身份（接口 / 精化 tag）覆盖；未设读 build-id"
+envVarSummary EVCompilerBinTag =
+  "编译器二进制身份（缓存命名空间）tag 覆盖；未设读 cache-tag 文件"
 envVarSummary EVElabFull = "1 时强制全量精化，跳过接口摘要路径"
-envVarSummary EVIfaceAudit = "1 时摘要与全量两条路径各跑一次并逐字节对拍"
-envVarSummary EVIfaceSelfTest = "1 时写接口前重算哈希自证"
-envVarSummary EVIfaceSelfTestBreak = "1 时把重算哈希故意改错（负向门禁）"
+envVarSummary EVIfaceMode =
+  "接口路径模式 audit|selftest|selftest-break；空 / 未设 = 默认"
 envVarSummary EVIfaceWriteOff = "1 时跳过接口写回（一次性对象库）"
 envVarSummary EVCheckShards = "测试文件的检查分片数；未设取 CPU 数"
 envVarSummary EVIrAssembly = "0 时退回整程序单单元 lowering"
 envVarSummary EVIrCache = "1 时启用模块级 IrUnit 复用"
 envVarSummary EVStageCheck = "all 时 native 每步之后都跑 scoped 校验"
-envVarSummary EVNativeUnitCache = "0 时关闭 native 单元缓存"
+envVarSummary EVNativeUnitCacheOff = "1 时关闭 native 单元缓存"
 envVarSummary EVKeepPluginIr = "1 时保留后端插件载荷（.vuna-ir-<target>）"
-envVarSummary EVPluginTimeout = "后端插件超时（秒，允许小数）；0 关闭"
-envVarSummary EVMemo = "1 时关闭会话级精化 memo"
-envVarSummary EVMemoMb = "memo 字节预算（MiB）；0 关闭"
+envVarSummary EVPluginTimeoutSecs = "后端插件超时（秒，允许小数）；0 关闭"
+envVarSummary EVMemoOff = "1 时关闭会话级精化 memo"
+envVarSummary EVMemoMib = "memo 字节预算（MiB）；0 关闭"
 envVarSummary EVBase = "base 包目录；未设按可执行文件路径探"
 envVarSummary EVExecPath = "后端插件搜索目录（冒号分隔）"
 envVarSummary EVPkgState = "包状态目录覆盖；未设用 <包>/.vuna"
@@ -313,18 +314,19 @@ envVarSummary EVLogFile = "日志输出文件；未设写 stderr"
 envVarSummary EVObs = "观测级别 0..3（0 关闭）"
 envVarSummary EVObsFile = "trace 输出文件；单进程用"
 envVarSummary EVObsDir = "trace 输出目录，文件名 vuna-<pid>.jsonl"
-envVarSummary EVObsInterval = "采样间隔（微秒）"
+envVarSummary EVObsIntervalUs = "采样间隔（微秒）"
 envVarSummary EVObsSample = "采样种类 cpu|mem|both；编译器入口也读它做自采样"
 envVarSummary EVObsProc = "procfs 根（RSS / 峰值读数）"
 envVarSummary EVObsMaxBytes = "trace 文件字节上限；超过只写一条截断标记"
-envVarSummary EVNativeMemLimit = "live 堆上限；auto = max(1 GiB, 2×live+256 MiB)"
-envVarSummary EVNativeStackMb = "自带栈容量（MiB）；0 沿用进程栈"
+envVarSummary EVNativeMemLimitBytes =
+  "live 堆上限（字节）；auto = max(1 GiB, 2×live+256 MiB)"
+envVarSummary EVNativeStackMib = "自带栈容量（MiB）；0 沿用进程栈"
 envVarSummary EVNativeTimeoutMs = "wall-clock 总超时（毫秒）；0 不限"
 envVarSummary EVNativeCpus = "可用核数上限 auto|N；0 不动亲和性"
 envVarSummary EVNativeInherit = "1 时子进程继承 VUNA_NATIVE_* 预算"
 envVarSummary EVNativeFiberSelftest = "1 时跑 fiber 栈切换自检"
 envVarSummary EVNativeNoVdso = "1 时 now_us 走 syscall，不查 vDSO"
-envVarSummary EVNativeGcMin = "回收阈值下限（字节）"
+envVarSummary EVNativeGcMinBytes = "回收阈值下限（字节）"
 envVarSummary EVNativeGcLog = "1 时向 stderr 打 GC 诊断行"
 envVarSummary EVNativeGcPar = "1 时 full 回收的标记按 worker 分片"
 envVarSummary EVNativeGcPace = "年轻代回收节奏 mapped >> N；0 关"

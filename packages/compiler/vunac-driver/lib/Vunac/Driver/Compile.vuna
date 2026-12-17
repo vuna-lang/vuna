@@ -796,7 +796,7 @@ fullCheckTarget memo raw ctx target =
     mods <- shadowClosureMods raw ctx
     checkAndShadowWith memo ctx mods (dtCheckTargetParts ctx target)
 
--- 审计（`VUNA_IFACE_AUDIT=1`）：摘要路径 vs 全量路径的诊断逐字节对拍。一致才按摘要结果
+-- 审计（`VUNA_IFACE_MODE=audit`）：摘要路径 vs 全量路径的诊断逐字节对拍。一致才按摘要结果
 -- 落盘；不一致报 `iface-audit-mismatch` 并**不写缓存/接口**。
 auditCheckAt : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List ElabUnit))
 auditCheckAt memo raw fuel wantWarnings ctx mods target =
@@ -826,13 +826,13 @@ elabFullRequested =
     v <- envGetEnv (envVarName EVElabFull)
     pure (v == "1")
 
--- `VUNA_IFACE_AUDIT=1`：排障开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
+-- `VUNA_IFACE_MODE=audit`：排障开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
 -- 诊断/产物；不一致即失败且不写缓存。默认关闭（双倍精化，不适合热路径）。
 ifaceAuditRequested : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 ifaceAuditRequested =
   do
-    v <- envGetEnv (envVarName EVIfaceAudit)
-    pure (v == "1")
+    mode <- envGetEnv (envVarName EVIfaceMode)
+    pure (mode == "audit")
 
 -- 诊断签名：`Ok`/`Err` 都参与比较（顺序敏感，逐字节）。
 -- 直接按构造子在 clause 头分派（dispatch-lift），避免再嵌一层 case。
@@ -1071,7 +1071,7 @@ ownCleanModulesWithScopedMemo : {r : Row} -> MutRef UnitMemo -> PackageContext -
 ownCleanModulesWithScopedMemo memo ctx mods target =
   ownCleanInfoWithMemo memo ctx (filter (underTargetRoots (targetCleanRoots ctx target)) mods)
 
--- 载荷自证（`VUNA_IFACE_SELFTEST=1`）：复用前用载荷重算哈希，与记录的 `euIfaceHash`
+-- 载荷自证（`VUNA_IFACE_MODE=selftest`）：复用前用载荷重算哈希，与记录的 `euIfaceHash`
 -- 比对。默认关闭——热路径只做 schema / 编译器指纹 / 环境指纹这些 O(1) 门；CI 打开
 -- 后能抓住「载荷被改写但哈希字段没变」的接口。成本 O(payload)。
 export payloadSelfOk : {r : Row} -> ElabUnit -> Eff (EffLabel EnvOp :: r) Bool
@@ -1216,7 +1216,7 @@ writeIfaceShadowGo memo ctx checked pre clean =
                         pure (OkC [])
                   else
                     do
-                      -- 载荷自证（`VUNA_IFACE_SELFTEST=1`）：写之前重算每个模块的 iface 哈希，
+                      -- 载荷自证（`VUNA_IFACE_MODE=selftest`）：写之前重算每个模块的 iface 哈希，
                       -- 与记录值比对。不一致说明「载荷与哈希字段漂移」，此时不写（写出去会把
                       -- 错误的依赖哈希传给下游），并留 `iface-hash-mismatch` 行给门禁。
                       selfOk <- ifaceSelfCheckEff toWrite
@@ -1249,7 +1249,7 @@ missingNamesOf (m :: rest) written =
   else
     m.cmName :: missingNamesOf rest written
 
--- 载荷自证：重算每个模块的 iface 哈希，与记录值比对（`VUNA_IFACE_SELFTEST=1` 才跑）。
+-- 载荷自证：重算每个模块的 iface 哈希，与记录值比对（`VUNA_IFACE_MODE=selftest` 才跑）。
 -- 不变式是「`euIfaceHash` == `hashOfIface` 对该载荷的结果」——载荷里任何字段
 -- （含 depends 表）被改写而哈希没跟着变，都会在这里暴露。
 ifaceSelfCheckEff : {r : Row} -> List ElabUnit -> Eff (EffLabel EnvOp :: r) Bool
@@ -1277,22 +1277,22 @@ ifaceSelfCheckGo broken (m :: rest) =
 -- 真正写接口：有 manifest 的包按模块写（入口 `Main` 与 app 模块也在内）。
 -- 每模块按地址只写内容变化的接口对象，覆盖集最后提交。
 -- 目标存储不可写（Nix store / 只读 store）时读侧没有接口就回退全量。
--- 写侧自证（`VUNA_IFACE_SELFTEST=1`）：写前逐个模块重算 `hashOfIface` 并与记录值比对
+-- 写侧自证（`VUNA_IFACE_MODE=selftest`）：写前逐个模块重算 `hashOfIface` 并与记录值比对
 -- （`ifaceSelfCheckEff`），不一致就不写并留 `iface-hash-mismatch`。
 -- CI 由 `checks.vuna-iface-selftest` 覆盖；复用侧另有 `payloadSelfOk` 的同口径检查。
 ifaceSelfTestRequested : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 ifaceSelfTestRequested =
   do
-    v <- envGetEnv (envVarName EVIfaceSelfTest)
-    pure (v == "1")
+    mode <- envGetEnv (envVarName EVIfaceMode)
+    pure (mode == "selftest" || mode == "selftest-break")
 
--- | 负向控制（`VUNA_IFACE_SELFTEST_BREAK=1`）：把重算哈希故意改错，门禁必须报
+-- | 负向控制（`VUNA_IFACE_MODE=selftest-break`）：把重算哈希故意改错，门禁必须报
 -- `iface-hash-mismatch` 并跳过写回；由 `checks.vuna-iface-selftest` 使用。
 ifaceSelfTestBreakRequested : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
 ifaceSelfTestBreakRequested =
   do
-    v <- envGetEnv (envVarName EVIfaceSelfTestBreak)
-    pure (v == "1")
+    mode <- envGetEnv (envVarName EVIfaceMode)
+    pure (mode == "selftest-break")
 
 checkAndShadowWith : {r : Row} -> MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage)) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List ElabUnit))
 checkAndShadowWith memo ctx pre checked = checkAndShadowWithClean memo ctx pre [] checked

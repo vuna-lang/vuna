@@ -30,7 +30,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   键（post-pipeline IR / 可达闭包 / 形参事实 / 类型声明 / 全局旗标），命中时直接复用该模块
   的 `.s`、静态闭包与 runtime 片段，跳过 `genDefs`；入口 / 调用方变化不会使被调模块失效。
   产物落在 `<包状态>/<内建 Core 摘要>/native/<pkgKey>/`，默认开启；
-  `VUNA_NATIVE_UNIT_CACHE=0` 关闭。`checks.ir-module-audit`
+  `VUNA_NATIVE_UNIT_CACHE_OFF=1` 关闭。`checks.ir-module-audit`
   守「缓存冷 / 暖 / 关闭三种路径逐字节一致」。
 - 可达根 = 入口 `main` + 入口展示函数（`float` 的 `floatRender` / 非内建类型的
   `@vuna@main_show`）+ 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
@@ -111,7 +111,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 - **入口栈**：`_start` 先从初始栈取 `argc` / `argv` / `envp`；程序含真递归（或间接调用）时
   才调 `init_stack` mmap 一块 512 MiB 的私有匿名栈（`MAP_NORESERVE`，按需提交；底部一页
   `PROT_NONE` 作溢出护栏）并切换 `rsp`。深非尾递归因此不依赖 `RLIMIT_STACK`；
-  `VUNA_NATIVE_STACK_MB` 覆盖容量，`0` = 沿用进程栈。初始栈保留：argv / envp 字符串仍在那里，
+  `VUNA_NATIVE_STACK_MIB` 覆盖容量，`0` = 沿用进程栈。初始栈保留：argv / envp 字符串仍在那里，
   `getArgs` / `env_lookup` 继续读。
 - **帧槽**：binder 和中间值默认都分配 `[rbp - 8*(slot+2)]` 栈槽；临时槽不回收，frame 取该
   函数的最大使用量。有回边的函数里最热的标量槽提到 callee-saved 寄存器，指针槽留在帧里给
