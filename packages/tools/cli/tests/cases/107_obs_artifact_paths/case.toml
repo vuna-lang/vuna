@@ -21,7 +21,7 @@ merge = true
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "test -f \"$TMPDIR/a/Main.s\" && test -f \"$TMPDIR/a/build.sh\" && ! grep -rqE '(/home/|/tmp/|/nix/store)/' --include='*.s' \"$TMPDIR/a\""]
+exec = ["sh", "-c", "test -f \"$TMPDIR/a/Apps/Main.s\" && test -f \"$TMPDIR/a/build.sh\" && ! grep -rqE '(/home/|/tmp/|/nix/store)/' --include='*.s' \"$TMPDIR/a\""]
 merge = true
 exit = 0
 

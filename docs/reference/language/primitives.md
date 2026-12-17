@@ -154,7 +154,7 @@
   回退到这条定义名；两个后端的入口钩子把它当普通函数调用（结果按 `String` 打印），核心求值
   对 main 值应用同一份定义后打印。找不到实例在**精化期**报
   `[TC_NoInstanceFound] no instance found for <T>`。
-- **`vuna test` 的 main 判据不变**：`packages/tools/test/app/Test/Runner.vuna` 只认 `Int` / `Nat` /
+- **`vuna test` 的 main 判据不变**：`packages/tools/test/apps/Test/Runner.vuna` 只认 `Int` / `Nat` /
   `String` / `Bool`（按返回 0 / 空串 / True 判通过）与动作入口（退出码 0）；其它类型报
   `unsupported test main type`。
 - 核心求值展示（`Core.Eval.showValue`，字符串走 `Core.Term.showCoreString`）与 `strShow` 同

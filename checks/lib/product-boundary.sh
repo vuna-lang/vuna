@@ -22,7 +22,7 @@ report() {
 }
 
 # 开发插件必须自成包，且有入口与命令表。
-[ -f packages/tools/dev/app/Main.vuna ] || report "missing packages/tools/dev/app/Main.vuna"
+[ -f packages/tools/dev/apps/Main.vuna ] || report "missing packages/tools/dev/apps/Main.vuna"
 [ -f packages/tools/dev/lib/Vuna/Dev/Cli.vuna ] || report "missing packages/tools/dev/lib/Vuna/Dev/Cli.vuna"
 [ -f packages/tools/dev/lib/Vuna/Dev/Commands.vuna ] || report "missing packages/tools/dev/lib/Vuna/Dev/Commands.vuna"
 [ -f packages/tools/dev/lib/Vuna/Dev/Wiring.vuna ] || report "missing packages/tools/dev/lib/Vuna/Dev/Wiring.vuna"

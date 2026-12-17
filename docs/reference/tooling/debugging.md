@@ -14,8 +14,8 @@
 
 ```console
 $ vuna check --lib --app .
-error: [demo] ./app/Main.vuna:2:8: [TC_TypeMismatch] type mismatch: expected Int, got String
-  --> ./app/Main.vuna:2:8
+error: [demo] ./apps/Main.vuna:2:8: [TC_TypeMismatch] type mismatch: expected Int, got String
+  --> ./apps/Main.vuna:2:8
    |
 2 | main = "boom"
    |        ^^^^^^
@@ -89,7 +89,7 @@ vuna: runtime error: assertion failed: broken invariant
 `import Base.Log` 使用）。
 
 ```console
-$ cat app/Main.vuna
+$ cat apps/Main.vuna
 import Base.Log
 main : Int
 main = let _ = log! "debug" "starting" in dbgShow 42
@@ -103,8 +103,8 @@ $ VUNA_LOG=debug ./.output/bin/demo
 `dbgShow` 是调试输出、release 构建仍可用（开关仍是 `VUNA_LOG`）：
 
 ```console
-$ vuna check --release app/Main.vuna
-error: app/Main.vuna:4:8: [TC_DebugConstructInRelease] `assert` is only available in
+$ vuna check --release apps/Main.vuna
+error: apps/Main.vuna:4:8: [TC_DebugConstructInRelease] `assert` is only available in
 debug builds; remove it before a release build (--release)
 ```
 
@@ -133,7 +133,7 @@ debug builds; remove it before a release build (--release)
 
 只用于 diff / 观测，不是稳定 ABI，也不写构建产物。`--after native.<pass>` / `repr` /
 `repr-cps` 由 `vuna-dev` 转发到调试入口 `vuna-native-ir`
-（`packages/compiler/vunac/app/Debug/NativeIr.vuna` 用 `vunac pack --entry … --target native` 构建）——
+（`packages/compiler/vunac/apps/Debug/NativeIr.vuna` 用 `vunac pack --app-name vuna-native-ir --target native` 构建）——
 native 后端已内建进编译器，这些视图不跨包可见。`vuna-dev` 先读 `$VUNA_NATIVE_IR`，为空时按
 `PATH` 找 `vuna-native-ir`；输出是入口的 stdout（不含 `main` 返回值的 `0` 行）。`--after` 的
 其它模式仍在 `vuna-dev` 进程内。pass 名与顺序的真源是 `Vuna.Ir.PassTable.allPassNames`。

@@ -209,7 +209,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 ### 工具链自采样
 
 `vuna` 自己就是被观测程序：结构化 span 走 `VUNA_OBS`，CPU/内存采样由各入口（`packages/tools/cli`、
-`toolchain`、`dev`、`compiler`、`target-wasm` 的 `app/Main.vuna`）在
+`toolchain`、`dev`、`compiler`、`target-wasm` 的 `apps/Main.vuna`）在
 `VUNA_OBS_SAMPLE` 非空时调用 `obsSampleStart` / `obsSampleStop`（普通 `VUNA_OBS=1`
 不启动定时器）。所以可以直接 profile 工具链，包括 `vuna check/build` 拆出去的
 `vunac` 与后端插件子进程。`dev obs run --out` 会把整棵进程树的

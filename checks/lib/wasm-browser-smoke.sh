@@ -13,9 +13,9 @@ trap 'rm -rf "$tmp"' EXIT
 
 build_pkg() {
   d=$1
-  mkdir -p "$d/app"
+  mkdir -p "$d/apps"
   printf '[package]\nname = "%s"\n\n[dependencies]\nvuna-base = "%s"\n' "$2" "${VUNA_BASE:-$PWD/packages/shared/base}" >"$d/vuna.toml"
-  printf '%s' "$3" >"$d/app/Main.vuna"
+  printf '%s' "$3" >"$d/apps/Main.vuna"
   (cd "$d" && "$VUNAC" pack --target wasm --out "$d/out" . >/dev/null)
 }
 

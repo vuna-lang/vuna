@@ -1,5 +1,5 @@
--- 同包 lib/ 模块（入口 app/Main.vuna 直接 import 它），并可引用同包 Vuna.Math。
--- 同包模块统一从 lib/ 解析：app/ 只放入口，不是模块根。
+-- 同包 lib/ 模块（入口 apps/Main.vuna 直接 import 它），并可引用同包 Vuna.Math。
+-- 同包模块统一从 lib/ 解析：apps/ 只放入口，不是模块根。
 import Vuna.Math
 
 export triple : Int -> Int

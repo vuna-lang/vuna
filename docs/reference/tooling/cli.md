@@ -48,9 +48,8 @@
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
 
 `--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
-没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/compiler/vunac/app/Debug/NativeIr.vuna`
+没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/compiler/vunac/apps/Debug/NativeIr.vuna`
 （构建为 `src-vuna-native-ir`，见 [debugging.md](debugging.md)）。
-
 `vunac` 是编译器包的唯一入口；产品安装的 `bin/vunac` 是自举锚点二进制（`release-vunac`），
 native 编译器（`src-vunac`）是同一个入口由锚点编当前源码得到的产物。
 
@@ -119,7 +118,7 @@ vuna help [<command>...]
 完整串写在二进制旁的 `build-version`（与 `bin/`、`build-id` 同级），由产品捆绑包与
 `src-vunac` 写入；单独安装的库包/插件没有这个文件时回退编译期的版本号。
 
-`vuna check` 的检查面：`--lib`（默认，库面）、`--app`（`app/Main.vuna` 入口）、`--tests`
+`vuna check` 的检查面：`--lib`（默认，库面）、`--app`（`apps/Main.vuna` 入口）、`--tests`
 （`tests/` 下的全部模块，不只用例——`tests/Support/` 这类支持模块也算；测试上下文）、
 `--all`（三者全开）；多个 flag 可叠加，例如 `--lib --app` 只查库面 + 入口。没有 `[export]`
 也没有 `lib/` 的纯入口包在未给 scope flag 时回退到 `--app`。
@@ -222,7 +221,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 | `:search [--type\|--name\|--doc] QUERY` | 复用 `vuna-dev map search` 的检索；含 `->` / `=>` 自动类型检索；最多 20 条 |
 | `:load TARGET` | 见下方加载矩阵；成功才改变状态，失败保持缓冲 |
 | `:reload` | 上次是文件则重读；是模块则重新校验导入；都没有给可操作提示 |
-| `:browse [MODULE]` | 惰性构建 `Vuna.Toolkit.Index`（进程内，不落对象库）后打印模块接口；无参列出模块。会话内后续 `:browse`/`:info`/`:search` 直接用 `stateBrowseIndex` 的内存索引，不再逐条比较。索引覆盖 workspace 包与 `[dependencies]` 依赖闭包的 `lib/` 源码（按包目录去重；依赖包不扫 `app/`）；git / url 依赖须先 `vuna deps fetch` 物化，缺 `.complete` 时索引构建报 `PKG_NotMaterialized`，不静默跳过 |
+| `:browse [MODULE]` | 惰性构建 `Vuna.Toolkit.Index`（进程内，不落对象库）后打印模块接口；无参列出模块。会话内后续 `:browse`/`:info`/`:search` 直接用 `stateBrowseIndex` 的内存索引，不再逐条比较。索引覆盖 workspace 包与 `[dependencies]` 依赖闭包的 `lib/` 源码（按包目录去重；依赖包不扫 `apps/`）；git / url 依赖须先 `vuna deps fetch` 物化，缺 `.complete` 时索引构建报 `PKG_NotMaterialized`，不静默跳过 |
 | `:defs` | 缓冲区定义的名字 + zonk 后类型；`:load` 文件来源标 `(文件)` |
 | `:imports` | 当前显式 import 行 + 恒注入的 `Core`（标「隐式自动导入」）；`Base` 需要显式 import 才会出现 |
 | `:delete NAME` | 删除 REPL 内定义（含同名签名块）；文件来源报错，提示改文件后 `:reload` |

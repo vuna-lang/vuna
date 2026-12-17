@@ -141,7 +141,7 @@ checkPackageLibAt memo ctx pkg =
     memoSummaryLogEff memo
     pure r
 
--- | 会话级入口：同一次进程内（依赖递归、app/lib 两遍、`--fix` 各轮）共用一张精化单元表。
+-- | 会话级入口：同一次进程内（依赖递归、apps/lib 两遍、`--fix` 各轮）共用一张精化单元表。
 export checkPackageInMemo : {r : Row} -> MutRef UnitMemo -> Bool -> Bool -> CheckScopes -> Package -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic))
 checkPackageInMemo memo release wantWarnings scopes pkg =
   if not (checkScopesAnyPackage scopes) then
@@ -451,7 +451,7 @@ closureModsOfRoots raw roots =
   dedupClosureMods
     (concatMap (\r => filter (\m => closureModOfRoot (rootName r) m || isBuiltinModule m.cmName) raw) roots)
 
--- 本包 `lib/` 与本包 `app/` 的 `rootName` 相同，按 rootName 投影会重复收集**同一个
+-- 本包 `lib/` 与本包 `apps/` 的 `rootName` 相同，按 rootName 投影会重复收集**同一个
 -- 源文件**；按路径去重，不能按模块名——不同依赖包可以各导出一个同名模块，那一层
 -- 歧义必须留给 loader 报 `RN_AmbiguousModule`。
 dedupClosureMods : List ClosureMod -> List ClosureMod
@@ -1047,7 +1047,7 @@ export ownCleanModulesWith : {r : Row} -> PackageContext -> List ClosureMod -> E
 ownCleanModulesWith ctx mods = ownCleanInfoWith ctx mods
 
 -- | 干净模块预置的可见根：`[export].modules` 组成的 lib 面只认 `contextAllRoots`；
--- 入口面（`TargetEntry*`）还要本包 `app/` 根。
+-- 入口面（`TargetEntry*`）还要本包 `apps/` 根。
 targetCleanRoots : PackageContext -> CheckTarget -> List Root
 targetCleanRoots ctx (TargetModules _) = contextAllRoots ctx
 targetCleanRoots ctx (TargetEntry _) = contextScanRoots ctx
@@ -1123,7 +1123,7 @@ nameExportedBy names m = memName m.cmName names
 -- 入口包（`[export]` 为空）的模块面 = 入口闭包本身：`own` 已经是「本包在闭包里出现的
 -- 全部模块」，所以 `Nothing` 分支直接返回 `own`。
 -- 入口包（`[export]` 为空）的完整面 = 本次实际检查到的本包模块（入口闭包）。
--- 扫描会把整个 `app/` 纳入，但没被入口 import 的 app 模块不在本次精化里，不能当成
+-- 扫描会把整个 `apps/` 纳入，但没被入口 import 的 app 模块不在本次精化里，不能当成
 -- 「缺写的导出面」。
 exportedOwnOf : PackageContext -> List String -> List ClosureMod -> List ClosureMod
 exportedOwnOf ctx checkedNames own =

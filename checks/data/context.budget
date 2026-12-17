@@ -18,5 +18,5 @@ max_ref_lines 900
 # 参考页总量（find 统计 docs/reference/**/*.md，含子目录）：新增页先合并旧页。
 reference_bytes 1200000
 reference_pages 58
-# 单模块上限（各包 lib/ 与 vunac/app/Vuna 下的 .vuna）：越界先拆模块。
+# 单模块上限（各包 lib/ 与 vunac/apps/Vuna 下的 .vuna）：越界先拆模块。
 max_module_lines 6594

@@ -30,14 +30,14 @@ checkCase =
     _ <- hostEnsureDir "${root}/lib/.vuna"
     _ <- hostEnsureDir "${root}/lib/node_modules"
     _ <- hostEnsureDir "${root}/lib/corpus"
-    _ <- hostEnsureDir "${root}/app"
+    _ <- hostEnsureDir "${root}/apps"
     _ <- hostEnsureDir "${root}/tests"
     _ <- hostWriteFile "${root}/vuna.toml" "[package]\nname = \"probe\"\n"
     _ <- hostWriteFile "${root}/lib/A.vuna" "module A where\n"
     _ <- hostWriteFile "${root}/lib/.vuna/state.vuna" "module State where\n"
     _ <- hostWriteFile "${root}/lib/node_modules/N.vuna" "module N where\n"
     _ <- hostWriteFile "${root}/lib/corpus/C.vuna" "not a module\n"
-    _ <- hostWriteFile "${root}/app/Main.vuna" "module Main where\n"
+    _ <- hostWriteFile "${root}/apps/Main.vuna" "main : Int\nmain = 1\n"
     _ <- hostWriteFile "${root}/tests/T.vuna" "module T where\n"
     filesR <- runScoped (scope (collectFiles root))
     _ <- hostRemoveTree root
@@ -54,7 +54,7 @@ collectFiles dir = packageFilesEff dir
 -- 只允许这三处与 manifest。
 wanted : String -> Bool
 wanted rel =
-  rel == "vuna.toml" || rel == "lib/A.vuna" || rel == "app/Main.vuna" || rel == "tests/T.vuna"
+  rel == "vuna.toml" || rel == "lib/A.vuna" || rel == "apps/Main.vuna" || rel == "tests/T.vuna"
 
 relNotWanted : PackageFile -> Bool
 relNotWanted f = not (wanted (relOf f))
@@ -65,7 +65,7 @@ relOf (PackageFile rel _) = rel
 allPresent : List PackageFile -> Bool
 allPresent files =
   has "vuna.toml" files
-    && has "lib/A.vuna" files && has "app/Main.vuna" files && has "tests/T.vuna" files
+    && has "lib/A.vuna" files && has "apps/Main.vuna" files && has "tests/T.vuna" files
 
 has : String -> List PackageFile -> Bool
 has rel [] = False

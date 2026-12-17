@@ -23,5 +23,5 @@ exit = 0
 out-equals = "42"
 
 [[observe]]
-exec = ["sh", "-c", "grep -q vuna_Main_x46_wide8 \"$TMPDIR/out/Main.s\" && ! grep -q 'jmp vuna_Main_x46_wide8' \"$TMPDIR/out/Main.s\" && grep -q 'jmp vuna_Main_x46_narrow' \"$TMPDIR/out/Main.s\""]
+exec = ["sh", "-c", "grep -q vuna_Apps_x46_Main_x46_wide8 \"$TMPDIR/out/Apps/Main.s\" && ! grep -q 'jmp vuna_Apps_x46_Main_x46_wide8' \"$TMPDIR/out/Apps/Main.s\" && grep -q 'jmp vuna_Apps_x46_Main_x46_narrow' \"$TMPDIR/out/Apps/Main.s\""]
 exit = 0

@@ -15,7 +15,7 @@ timeout = 300
 exec = ["$VUNAC", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 0
-file-contains = ["$TMPDIR/out/Main.s vuna_static_partial_"]
+file-contains = ["$TMPDIR/out/Apps/Main.s vuna_static_partial_"]
 
 [[observe]]
 exec = ["$TMPDIR/out/bin/partials"]

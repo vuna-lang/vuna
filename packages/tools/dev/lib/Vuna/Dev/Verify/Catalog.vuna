@@ -131,7 +131,7 @@ export record Registry where
 
 -- | `--changed` 的传播口径（闭合集合）。
 export data ChangedScope(..) : Type where
-  -- | 只认直接改动的 `lib/` / `app/` 包（本地开发循环）。
+  -- | 只认直接改动的 `lib/` / `apps/` 包（本地开发循环）。
   ScopeSeeds : ChangedScope
   -- | 种子沿包依赖图取反向闭包（PR / 合并队列）。
   ScopeClosure : ChangedScope

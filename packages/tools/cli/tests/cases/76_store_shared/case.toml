@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/share-store\" \"$TMPDIR/share-state\" \"$TMPDIR/share-pkg\"; mkdir -p \"$TMPDIR/share-pkg/app\" \"$TMPDIR/share-pkg/lib\"; printf \"[package]\\nname = \\\"share-pkg\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$TMPDIR/share-pkg/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$TMPDIR/share-pkg/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$TMPDIR/share-pkg/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/share-store\" \"$TMPDIR/share-state\" \"$TMPDIR/share-pkg\"; mkdir -p \"$TMPDIR/share-pkg/apps\" \"$TMPDIR/share-pkg/lib\"; printf \"[package]\\nname = \\\"share-pkg\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$TMPDIR/share-pkg/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$TMPDIR/share-pkg/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$TMPDIR/share-pkg/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -30,7 +30,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/uni\"; rm -rf \"$S\"; mkdir -p \"$S/a/app\" \"$S/b/app\"; for d in a b; do mkdir -p \"$S/$d/lib\"; printf \"[package]\\nname = \\\"uni\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$S/$d/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$S/$d/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$S/$d/app/Main.vuna\"; done'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/uni\"; rm -rf \"$S\"; mkdir -p \"$S/a/apps\" \"$S/b/apps\"; for d in a b; do mkdir -p \"$S/$d/lib\"; printf \"[package]\\nname = \\\"uni\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$S/$d/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$S/$d/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$S/$d/apps/Main.vuna\"; done'"]
 merge = true
 timeout = 300
 exit = 0

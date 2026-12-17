@@ -1,0 +1,24 @@
+-- | vuna-test：包内测试命令插件入口（`vuna test` 由入口进程发现并转交）。
+--
+-- 命令面见 `Test.Spec`，`--vuna-describe [FILE]` 输出 describe v1 命令表。
+-- `Test.*` 导出面由 `packages/tools/test/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
+-- 不要在这里手写；新增导出模块不需要改本文件。
+
+import Apps.Test.Plugin
+import Vunac.Base.CompilerObs
+import Base.Effect.CoreApi as EffTypes
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+
+main : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
+main = withSample mainBody
+
+-- | 内部：入口主体。
+mainBody : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp] Int
+mainBody =
+  do
+    code <- Apps.Test.Plugin.runPlugin
+    selfExit code

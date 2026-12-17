@@ -49,7 +49,7 @@ let
         else if n == 4 then
           lib.elem (lib.elemAt segs 3) [
             "lib"
-            "app"
+            "apps"
             "vuna.toml"
           ]
         else

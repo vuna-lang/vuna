@@ -52,7 +52,7 @@ lengthInt [] = 0
 lengthInt (_ :: rest) = 1 + lengthInt rest
 
 -- | 输入路径集合 → 摘要：目录递归展开、同路径去重，按路径排序后把「路径 + 内容」拼起来
--- 做 SHA-1。夹具目录里的任何文件（含同目录的 `lib/` / `app/` / `vuna.toml`）变化都会
+-- 做 SHA-1。夹具目录里的任何文件（含同目录的 `lib/` / `apps/` / `vuna.toml`）变化都会
 -- 让摘要失效。
 export digestPaths : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) String
 digestPaths paths =
@@ -187,7 +187,7 @@ lookupTrace key ((k, v) :: rest) = if key == k then Just v else lookupTrace key 
 export absPath : String -> String -> String
 absPath root path = if startsWith "/" path then path else "${root}/${path}"
 
--- | 本次改动的代码文件（`lib/` / `app/`）→ 模块名。
+-- | 本次改动的代码文件（`lib/` / `apps/`）→ 模块名。
 --
 -- 第二个分量是「是否全部映射成功」：有入口文件（无 `module` 头）或语法错误的改动时
 -- 为 `False`，调用方据此关掉 trace 收紧、按包级保守跑。
@@ -207,7 +207,7 @@ moduleOfChange root f =
   else
     pure (Nothing, False)
 
--- | 内部：代码类改动（`lib/` / `app/`）。
+-- | 内部：代码类改动（`lib/` / `apps/`）。
 isCodeFile : FileChange -> Bool
 isCodeFile f = kindEq (fcKind f) CLib || kindEq (fcKind f) CApp
 

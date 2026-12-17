@@ -424,15 +424,15 @@ frameIndexOf frame (f :: rest) = if f == frame then 0 else 1 + frameIndexOf fram
 -- ---------------------------------------------------------------
 -- golden（`_scratch/` 夹具，不提交）
 --
--- `_scratch/r6/vuna-4.jsonl`（obsapp，level 3、cpu 采样 29 条、栈 4 帧、含 `Main.v_main.(fun)@app/Main.vuna:13`）：
+-- `_scratch/r6/vuna-4.jsonl`（obsapp，level 3、cpu 采样 29 条、栈 4 帧、含 `Main.v_main.(fun)@apps/Main.vuna:13`）：
 --   `--to cpuprofile` → nodes = 去重帧数 + 1（root，id 1，其后按首次出现顺序 2..）；
 --   callFrame = `{functionName, scriptId:"0", url, lineNumber, columnNumber}`，
---   lineNumber = `.vuna` 行号 − 1（`Main.v_main.(fun)@app/Main.vuna:13` → lineNumber 12）；
+--   lineNumber = `.vuna` 行号 − 1（`Main.v_main.(fun)@apps/Main.vuna:13` → lineNumber 12）；
 --   samples 29 个叶 id，timeDeltas[0] = 0，startTime/endTime = 首/末采样 ts。
 --   `--to speedscope` → `$schema` = speedscope 官方 schema URL；shared.frames 去重；
 --   profiles[0].events 29 条 O（`at` + `frame` 下标）。
 --   `--to folded` → 首行
---   `…;Main.v_main.(fun)@app/Main.vuna:13<TAB>29`（省略的中间帧是运行时 / 库帧）。
+--   `…;Main.v_main.(fun)@apps/Main.vuna:13<TAB>29`（省略的中间帧是运行时 / 库帧）。
 -- `_scratch/r1/vuna-4.jsonl`（g5 夹具，level 3、只有 mem 采样）：
 --   `--to cpuprofile|speedscope|folded` → error "no cpu samples" + 退出码 1；
 --   `--to jsonl` → 186 行（与输入事件序列逐行等价），`obs validate` 通过。

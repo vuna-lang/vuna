@@ -53,7 +53,7 @@ export record Module(..) where
   moduleHasInstances : Bool
 
 -- 已加载项目：依赖模块列表 + 匿名入口声明（保持 flatten 前的形态）。包入口
--- `app/Main.vuna` 是普通模块 `Main`，在 `projectModules` 里；入口字段只服务
+-- `apps/Main.vuna` 是普通模块 `Apps.Main`，在 `projectModules` 里；入口字段只服务
 -- ad-hoc / REPL 的匿名入口。entryPkg 用于按包限制 effectful 内建；entryFixities
 -- 是匿名入口自己的 fixity 声明。
 export record Project(..) where

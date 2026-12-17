@@ -58,7 +58,7 @@ stage3 ← stage2 编译同一份源码（.#src-vunac-stage3）      stage2 == s
 - `build-id`：编译器闭包的内容身份，`Vunac.Loader.CompilerId` 靠它分桶缓存；
 - `build-version`：发布时的完整版本串。
 
-编译器闭包边界不变：编译器入口闭包（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，
+编译器闭包边界不变：编译器入口闭包（`packages/compiler/vunac/apps/Main.vuna` 的 import 闭包，
 含它依赖的 `vuna-ir` / `vunac-base` / `vuna-base`、内建模块 `Core` 与内建 native 后端）可以进锚点；
 工具链（fmt / lint / lsp / repl / test / dev / toolchain / release）与 `vuna-target-wasm`
 插件永不进入。`checks/data/forbidden.txt` 是黑名单，`checks/lib/closure-check.sh` 在自举链

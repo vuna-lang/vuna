@@ -23,5 +23,5 @@ exit = 0
 out-equals = "61"
 
 [[observe]]
-exec = ["sh", "-c", "! grep -q 'call rt_apply' \"$TMPDIR/out/Main.s\" && grep -q 'jmp vuna_Main_x46_dbl' \"$TMPDIR/out/Main.s\" && grep -q vuna_static_vuna_Main_x46_plain_lam \"$TMPDIR/out/runtime.s\""]
+exec = ["sh", "-c", "! grep -q 'call rt_apply' \"$TMPDIR/out/Apps/Main.s\" && grep -q 'jmp vuna_Apps_x46_Main_x46_dbl' \"$TMPDIR/out/Apps/Main.s\" && grep -q vuna_static_vuna_Apps_x46_Main_x46_plain_lam \"$TMPDIR/out/runtime.s\""]
 exit = 0

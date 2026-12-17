@@ -75,12 +75,12 @@ for probe in right-deep top-closures; do
   prev=""
   for n in 100 400 800; do
     pkg="$work/$probe-$n"
-    mkdir -p "$pkg/app"
+    mkdir -p "$pkg/apps"
     printf '[package]\nname = "native-growth-%s"\n\n[dependencies]\nvuna-base = "%s"\n' \
       "$probe" "$BASE" >"$pkg/vuna.toml"
     case $probe in
-      right-deep) gen_right_deep "$n" "$pkg/app/Main.vuna" ;;
-      top-closures) gen_top_closures "$n" "$pkg/app/Main.vuna" ;;
+      right-deep) gen_right_deep "$n" "$pkg/apps/Main.vuna" ;;
+      top-closures) gen_top_closures "$n" "$pkg/apps/Main.vuna" ;;
     esac
 
     ms=$(measure "$probe" "$pkg" "$work/out/$probe-$n")

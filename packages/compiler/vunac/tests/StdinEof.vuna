@@ -24,9 +24,9 @@ body =
     env <- askEnv
     root <- Command.caseDir "stdin-eof"
     let pkg = "${root}/s112"
-    _ <- hostEnsureDir "${pkg}/app"
+    _ <- hostEnsureDir "${pkg}/apps"
     _ <- hostWriteFile "${pkg}/vuna.toml" (manifestOf env.envBase)
-    _ <- hostWriteFile "${pkg}/app/Main.vuna" source
+    _ <- hostWriteFile "${pkg}/apps/Main.vuna" source
     empty <- Command.runToolchain "stdin-eof" [] (Just "") ["run", pkg]
     Command.checkObs empty [EExit 0, EContains "line=eof bytes=eof"]
     oneLine <- Command.runToolchain "stdin-eof" [] (Just "abc\n") ["run", pkg]

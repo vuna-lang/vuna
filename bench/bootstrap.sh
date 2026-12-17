@@ -101,7 +101,7 @@ esac
 REPO=$PWD
 # 读数基线解析（本机录制）。
 . "$REPO/bench/lib/readings.sh"
-[ -f "$REPO/packages/tools/cli/app/Main.vuna" ] || die "run from the repo root (cli/app/Main.vuna not found)"
+[ -f "$REPO/packages/tools/cli/apps/Main.vuna" ] || die "run from the repo root (cli/apps/Main.vuna not found)"
 [ -d "$REPO/packages/compiler/vunac" ] || die "run from the repo root (compiler/vunac not found)"
 [ -d "$REPO/packages/tools/cli/lib/Vuna" ] || die "run from the repo root (cli/lib/Vuna not found)"
 

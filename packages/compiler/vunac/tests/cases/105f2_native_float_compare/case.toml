@@ -21,9 +21,9 @@ exec = ["$TMPDIR/out/bin/ftreecmp"]
 merge = true
 exit = 0
 out-equals = "\"4.5\""
-file-contains = ["$TMPDIR/out/Main.s cmpltsd", "$TMPDIR/out/Main.s andnpd"]
+file-contains = ["$TMPDIR/out/Apps/Main.s cmpltsd", "$TMPDIR/out/Apps/Main.s andnpd"]
 
 [[observe]]
-exec = ["sh", "-c", "! grep -q 'call rt_float_' \"$TMPDIR/out/Main.s\""]
+exec = ["sh", "-c", "! grep -q 'call rt_float_' \"$TMPDIR/out/Apps/Main.s\""]
 merge = true
 exit = 0

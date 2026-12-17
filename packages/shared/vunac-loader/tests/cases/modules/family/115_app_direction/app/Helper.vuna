@@ -1,4 +1,0 @@
-module Helper where
-
-export seed : Int
-seed = 1

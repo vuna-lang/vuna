@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/ms-order\"; mkdir -p \"$TMPDIR/ms-order/dep/lib/Dep\" \"$TMPDIR/ms-order/app/app\"'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/ms-order\"; mkdir -p \"$TMPDIR/ms-order/dep/lib/Dep\" \"$TMPDIR/ms-order/apps/apps\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -29,7 +29,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/compiler/vunac/tests/fixtures/meta_shift/order/app_Main.vuna\" \"$TMPDIR/ms-order/app/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp \"$VUNA_SUITE_ROOT/packages/compiler/vunac/tests/fixtures/meta_shift/order/app_Main.vuna\" \"$TMPDIR/ms-order/apps/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -41,19 +41,19 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"msapp\\\"\" \"\" \"[dependencies]\" \"vuna-base = \\\"$VUNA_BASE\\\"\" \"msdep = \\\"../dep\\\"\" > \"$TMPDIR/ms-order/app/vuna.toml\"'"]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"msapp\\\"\" \"\" \"[dependencies]\" \"vuna-base = \\\"$VUNA_BASE\\\"\" \"msdep = \\\"../dep\\\"\" > \"$TMPDIR/ms-order/apps/vuna.toml\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNAC\" check \"$TMPDIR/ms-order/dep\" >/dev/null 2>&1 && TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNAC\" pack --no-compile --out \"$TMPDIR/ms-order/out1\" \"$TMPDIR/ms-order/app\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNAC\" check \"$TMPDIR/ms-order/dep\" >/dev/null 2>&1 && TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNAC\" pack --no-compile --out \"$TMPDIR/ms-order/out1\" \"$TMPDIR/ms-order/apps\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out1/Main.s\" && test -f \"$TMPDIR/ms-order/out1/Dep/A.s\"'"]
+exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out1/Apps/Main.s\" && test -f \"$TMPDIR/ms-order/out1/Dep/A.s\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -65,19 +65,19 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/ms-order/dep/.output\" \"$TMPDIR/ms-order/app/.output\" \"$TMPDIR/ms-order-cache\"'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/ms-order/dep/.output\" \"$TMPDIR/ms-order/apps/.output\" \"$TMPDIR/ms-order-cache\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNAC\" check \"$TMPDIR/ms-order/dep\" >/dev/null 2>&1 && TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNAC\" pack --no-compile --out \"$TMPDIR/ms-order/out2\" \"$TMPDIR/ms-order/app\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNAC\" check \"$TMPDIR/ms-order/dep\" >/dev/null 2>&1 && TMPDIR=\"$TMPDIR/ms-order-cache\" \"$VUNAC\" pack --no-compile --out \"$TMPDIR/ms-order/out2\" \"$TMPDIR/ms-order/apps\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out2/Main.s\" && test -f \"$TMPDIR/ms-order/out2/Dep/A.s\"'"]
+exec = ["sh", "-c", "sh -c 'test -f \"$TMPDIR/ms-order/out2/Apps/Main.s\" && test -f \"$TMPDIR/ms-order/out2/Dep/A.s\"'"]
 merge = true
 timeout = 300
 exit = 0

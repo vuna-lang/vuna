@@ -25,7 +25,7 @@ LIMIT=${VUNA_CHECK_NATIVE_ALLOC_MAX_BYTES:-1400}
 
 gen_case() { # n dir
   n=$1 dir=$2
-  mkdir -p "$dir/app"
+  mkdir -p "$dir/apps"
   printf '[package]\nname = "alloc-slope-%s"\n\n[dependencies]\nvuna-base = "%s/packages/shared/base"\n' \
     "$n" "$(pwd)" >"$dir/vuna.toml"
   {
@@ -39,7 +39,7 @@ gen_case() { # n dir
       i=$((i + 1))
     done
     printf '\nmain : Int\nmain = %s\n' "$sum"
-  } >"$dir/app/Main.vuna"
+  } >"$dir/apps/Main.vuna"
 }
 
 measure() { # dir out -> bytes

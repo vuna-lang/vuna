@@ -62,31 +62,31 @@ exit = 0
 out-contains = ["TC_TypeMismatch"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/stale-direct\" \"$TMPDIR/stale-store1\"; mkdir -p \"$TMPDIR/stale-direct/lib\" \"$TMPDIR/stale-direct/app\"; printf \"[package]\\nname = \\\"staledirect\\\"\\n\" > \"$TMPDIR/stale-direct/vuna.toml\"; printf \"module A where\\n\\nexport module Z\\n\" > \"$TMPDIR/stale-direct/lib/A.vuna\"; printf \"module Z where\\n\\nexport zx : Int\\nzx = 1\\n\" > \"$TMPDIR/stale-direct/lib/Z.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = zx\\n\" > \"$TMPDIR/stale-direct/app/Main.vuna\"; \"$VUNAC\" check \"$TMPDIR/stale-direct\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/stale-direct\" \"$TMPDIR/stale-store1\"; mkdir -p \"$TMPDIR/stale-direct/lib\" \"$TMPDIR/stale-direct/apps\"; printf \"[package]\\nname = \\\"staledirect\\\"\\n\" > \"$TMPDIR/stale-direct/vuna.toml\"; printf \"module A where\\n\\nexport module Z\\n\" > \"$TMPDIR/stale-direct/lib/A.vuna\"; printf \"module Z where\\n\\nexport zx : Int\\nzx = 1\\n\" > \"$TMPDIR/stale-direct/lib/Z.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = zx\\n\" > \"$TMPDIR/stale-direct/apps/Main.vuna\"; \"$VUNAC\" check \"$TMPDIR/stale-direct\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"module Z where\\n\\nexport zx : Int\\nzx = 1\\n\\nexport zy : Int\\nzy = 2\\n\" > \"$TMPDIR/stale-direct/lib/Z.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = zy\\n\" > \"$TMPDIR/stale-direct/app/Main.vuna\"; \"$VUNAC\" check \"$TMPDIR/stale-direct\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'printf \"module Z where\\n\\nexport zx : Int\\nzx = 1\\n\\nexport zy : Int\\nzy = 2\\n\" > \"$TMPDIR/stale-direct/lib/Z.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = zy\\n\" > \"$TMPDIR/stale-direct/apps/Main.vuna\"; \"$VUNAC\" check \"$TMPDIR/stale-direct\" 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/stale-trans\" \"$TMPDIR/stale-store2\"; mkdir -p \"$TMPDIR/stale-trans/lib\" \"$TMPDIR/stale-trans/app\"; printf \"[package]\\nname = \\\"staletrans\\\"\\n\" > \"$TMPDIR/stale-trans/vuna.toml\"; printf \"module A where\\n\\nexport module B\\n\" > \"$TMPDIR/stale-trans/lib/A.vuna\"; printf \"module B where\\n\\nexport module Z\\n\" > \"$TMPDIR/stale-trans/lib/B.vuna\"; printf \"module Z where\\n\\nexport zx : Int\\nzx = 1\\n\" > \"$TMPDIR/stale-trans/lib/Z.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = zx\\n\" > \"$TMPDIR/stale-trans/app/Main.vuna\"; \"$VUNAC\" check \"$TMPDIR/stale-trans\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/stale-trans\" \"$TMPDIR/stale-store2\"; mkdir -p \"$TMPDIR/stale-trans/lib\" \"$TMPDIR/stale-trans/apps\"; printf \"[package]\\nname = \\\"staletrans\\\"\\n\" > \"$TMPDIR/stale-trans/vuna.toml\"; printf \"module A where\\n\\nexport module B\\n\" > \"$TMPDIR/stale-trans/lib/A.vuna\"; printf \"module B where\\n\\nexport module Z\\n\" > \"$TMPDIR/stale-trans/lib/B.vuna\"; printf \"module Z where\\n\\nexport zx : Int\\nzx = 1\\n\" > \"$TMPDIR/stale-trans/lib/Z.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = zx\\n\" > \"$TMPDIR/stale-trans/apps/Main.vuna\"; \"$VUNAC\" check \"$TMPDIR/stale-trans\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"module Z where\\n\\nexport zx : Int\\nzx = 1\\n\\nexport zy : Int\\nzy = 2\\n\" > \"$TMPDIR/stale-trans/lib/Z.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = zy\\n\" > \"$TMPDIR/stale-trans/app/Main.vuna\"; \"$VUNAC\" check \"$TMPDIR/stale-trans\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'printf \"module Z where\\n\\nexport zx : Int\\nzx = 1\\n\\nexport zy : Int\\nzy = 2\\n\" > \"$TMPDIR/stale-trans/lib/Z.vuna\"; printf \"import A\\n\\nmain : Int\\nmain = zy\\n\" > \"$TMPDIR/stale-trans/apps/Main.vuna\"; \"$VUNAC\" check \"$TMPDIR/stale-trans\" 2>&1'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ex\"; rm -rf \"$S\"; mkdir -p \"$S/pkg/lib\" \"$S/pkg/app\"; printf \"[package]\\nname = \\\"explain-pkg\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$S/pkg/vuna.toml\"; printf \"module A where\\n\\nexport f : Int -> Int\\nf x = x\\n\" > \"$S/pkg/lib/A.vuna\"; printf \"module B where\\n\\nexport b : Int\\nb = 2\\n\" > \"$S/pkg/lib/B.vuna\"; printf \"import A\\nimport B\\n\\nmain : Int\\nmain = f b\\n\" > \"$S/pkg/app/Main.vuna\"; VUNA_PKG_STATE=\"$S/state\" \"$VUNAC\" check --explain \"$S/pkg\" 2>&1'"]
+exec = ["sh", "-c", "sh -c 'S=\"$TMPDIR/ex\"; rm -rf \"$S\"; mkdir -p \"$S/pkg/lib\" \"$S/pkg/apps\"; printf \"[package]\\nname = \\\"explain-pkg\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$S/pkg/vuna.toml\"; printf \"module A where\\n\\nexport f : Int -> Int\\nf x = x\\n\" > \"$S/pkg/lib/A.vuna\"; printf \"module B where\\n\\nexport b : Int\\nb = 2\\n\" > \"$S/pkg/lib/B.vuna\"; printf \"import A\\nimport B\\n\\nmain : Int\\nmain = f b\\n\" > \"$S/pkg/apps/Main.vuna\"; VUNA_PKG_STATE=\"$S/state\" \"$VUNAC\" check --explain \"$S/pkg\" 2>&1'"]
 merge = true
 timeout = 300
 exit = 0

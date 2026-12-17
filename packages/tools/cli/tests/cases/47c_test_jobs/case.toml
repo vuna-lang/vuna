@@ -193,7 +193,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "obj=$(find \"$TMPDIR/unit-cache/build\" -name '*.o' ! -name 'Main.s.o' | head -1); test -n \"$obj\"; stat -c %Y \"$obj\" >\"$TMPDIR/build-mtime\""]
+exec = ["sh", "-c", "obj=$(find \"$TMPDIR/unit-cache/build\" -name '*.o' ! -name 'Apps/Main.s.o' | head -1); test -n \"$obj\"; stat -c %Y \"$obj\" >\"$TMPDIR/build-mtime\""]
 merge = true
 timeout = 300
 exit = 0
@@ -212,7 +212,7 @@ exit = 0
 out-contains = ["vuna tests passed (1 checks)"]
 
 [[observe]]
-exec = ["sh", "-c", "test \"$(stat -c %Y \"$(find \"$TMPDIR/unit-cache/build\" -name '*.o' ! -name 'Main.s.o' | head -1)\")\" = \"$(cat \"$TMPDIR/build-mtime\")\""]
+exec = ["sh", "-c", "test \"$(stat -c %Y \"$(find \"$TMPDIR/unit-cache/build\" -name '*.o' ! -name 'Apps/Main.s.o' | head -1)\")\" = \"$(cat \"$TMPDIR/build-mtime\")\""]
 merge = true
 timeout = 300
 exit = 0

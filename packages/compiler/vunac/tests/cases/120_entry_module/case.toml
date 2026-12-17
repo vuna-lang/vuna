@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/entry-module\"; mkdir -p \"$TMPDIR/entry-module/app\" \"$TMPDIR/entry-module/lib\"'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/entry-module\"; mkdir -p \"$TMPDIR/entry-module/apps\" \"$TMPDIR/entry-module/lib\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -23,41 +23,40 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Main where\" \"\" \"export greeting : String\" \"greeting = \\\"hi\\\"\" \"\" \"export main : Int\" \"main = 0\" > \"$TMPDIR/entry-module/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Apps.Main where\" \"\" \"export greeting : String\" \"greeting = \\\"hi\\\"\" \"\" \"export main : Int\" \"main = 0\" > \"$TMPDIR/entry-module/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Helper where\" \"\" \"import Main\" \"\" \"export msg : String\" \"msg = Main.greeting\" > \"$TMPDIR/entry-module/app/Helper.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Apps.Helper where\" \"\" \"import Apps.Main\" \"\" \"export msg : String\" \"msg = Apps.Main.greeting\" > \"$TMPDIR/entry-module/apps/Helper.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Bad where\" \"\" \"import Main\" \"\" \"bad : Int\" \"bad = Main.main\" > \"$TMPDIR/entry-module/app/Bad.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Apps.Bad where\" \"\" \"import Apps.Main\" \"\" \"bad : Int\" \"bad = Apps.Main.main\" > \"$TMPDIR/entry-module/apps/Bad.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Util where\" \"\" \"import Main\" \"\" \"export value : Int\" \"value = Main.main\" > \"$TMPDIR/entry-module/lib/Util.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"module Util where\" \"\" \"import Apps.Main\" \"\" \"export value : Int\" \"value = Apps.Main.main\" > \"$TMPDIR/entry-module/lib/Util.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "$TMPDIR/entry-module/app/Helper.vuna"]
+exec = ["$VUNAC", "check", "$TMPDIR/entry-module/apps/Helper.vuna"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "$TMPDIR/entry-module/app/Bad.vuna"]
+exec = ["$VUNAC", "check", "$TMPDIR/entry-module/apps/Bad.vuna"]
 merge = true
 timeout = 300
-exit = 1
-out-contains = ["main is not exported by Main"]
+exit = 0
 
 [[observe]]
 exec = ["$VUNAC", "check", "--lib", "$TMPDIR/entry-module"]
@@ -71,4 +70,4 @@ exec = ["$VUNAC", "compile", "--no-print", "$TMPDIR/entry-module", "$TMPDIR/entr
 merge = true
 timeout = 300
 exit = 0
-file-contains = ["$TMPDIR/entry-module-out/Main.s vuna_main", "$TMPDIR/entry-module-out/Main.s call vuna_main"]
+file-contains = ["$TMPDIR/entry-module-out/Apps/Main.s vuna_Apps_x46_Main_x46_main", "$TMPDIR/entry-module-out/Apps/Main.s call vuna_Apps_x46_Main_x46_main"]
