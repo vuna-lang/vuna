@@ -78,7 +78,7 @@ issue=$(gh issue list --repo "$REPO" --label "$label" --state open \
 
 if [ -z "$issue" ]; then
   url=$(gh issue create --repo "$REPO" --title "$title" --body-file "$body" \
-    --label "$label" --label ci)
+    --label "$label")
   issue=${url##*/}
   priority_field=$(gh api "orgs/${REPO%%/*}/issue-fields" \
     --jq '.[] | select(.name == "Priority") | .id' 2>/dev/null || true)
