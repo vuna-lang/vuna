@@ -29,7 +29,7 @@ exit = 0
 out-equals = "1"
 
 [[observe]]
-exec = ["sh", "-c", "VUNA_NATIVE_GC_MIN=4096 \"$TMPDIR/out/bin/gcseg\" 2>&1"]
+exec = ["sh", "-c", "VUNA_NATIVE_GC_MIN_BYTES=4096 VUNA_NATIVE_GC_MIN=4096 \"$TMPDIR/out/bin/gcseg\" 2>&1"]
 merge = true
 exit = 0
 out-equals = "1"
