@@ -1953,12 +1953,36 @@ expandListLitGo nilName consName (e :: rest) sp =
     (expandListLitGo nilName consName rest sp)
     (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) [e, t] (detachedNodeRef sp)))
 
-expandRowListLitGo : String -> List Expr -> Expr -> Span -> Check Expr
-expandRowListLitGo consName [] tail _ = OkC tail
-expandRowListLitGo consName (e :: rest) tail sp =
+expandRowListLitGo : Ec -> String -> List Expr -> Expr -> Span -> Check Expr
+expandRowListLitGo _ _ [] tail _ = OkC tail
+expandRowListLitGo ec consName (e :: rest) tail sp =
   Vunac.Base.Check.bind
-    (expandRowListLitGo consName rest tail sp)
-    (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs e t sp) (detachedNodeRef sp)))
+    (expandRowListLitGo ec consName rest tail sp)
+    (\t => OkC (rowEntryTerm ec consName e t sp))
+
+-- | 行里一节的拼装。行值（`Row` 类型的名字，即行缩写）按**集合并**拼到余行前
+-- （`rowExtend`，重复条目折叠、闭行 + 开尾也能并）；其余条目是 op 族名，包成 `EffLabel`。
+rowEntryTerm : Ec -> String -> Expr -> Expr -> Span -> Expr
+rowEntryTerm ec consName e t sp =
+  if rowEntryIsRowValue ec e then
+    EApp (EVar (effRowExtendName) (detachedNodeRef sp)) [e, t] (detachedNodeRef sp)
+  else
+    EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs e t sp) (detachedNodeRef sp)
+
+-- | 条目是不是行值：只看**全局**名字（行缩写是顶层定义；局部的 `Row` 变量仍按条目处理）。
+-- 判据是签名里那一层的类型就是 `Row` 本身，所以「返回行」的函数不会被当成行。
+rowEntryIsRowValue : Ec -> Expr -> Bool
+rowEntryIsRowValue ec (EVar n _) =
+  case globalsLookup n [] ec of
+    Just ty => isRowTypeTerm ec ty
+    Nothing => False
+rowEntryIsRowValue _ _ = False
+
+isRowTypeTerm : Ec -> Term -> Bool
+isRowTypeTerm ec ty =
+  case forceVal ec (eval [] ty) of
+    VNeutral (NGlobal fam _) => fam == effRowFamilyName
+    _ => False
 
 -- | 行 cons 的实参：显式写的 `EffLabel f` 原样使用，其余裸标签包成 `EffLabel`。
 rowConsArgs : Expr -> Expr -> Span -> List Expr
@@ -1995,7 +2019,8 @@ expandListLit ec fam elems sp =
           Nothing => tcErr1 sp (UnknownName fam) fam
           Just consC => expandListLitGo (dtCtorName nilC) (dtCtorName consC) elems sp
 
--- | 行字面量按 `Row` 族展开：条目裸名包成 `EffLabel`，尾巴是闭行的 `Nil` 或开行尾变量。
+-- | 行字面量按 `Row` 族展开：op 族名包成 `EffLabel`，行值（`Row` 类型的名字）按集合并
+-- 拼到余行前；尾巴是闭行的 `Nil` 或开行尾变量。
 expandRowLit : Ec -> List Expr -> Maybe Expr -> Span -> Check Expr
 expandRowLit ec elems tailOpt sp =
   case litFamilyCtor ec effRowFamilyName "Nil" of
@@ -2003,7 +2028,8 @@ expandRowLit ec elems tailOpt sp =
     Just nilC =>
       case litFamilyCons ec effRowFamilyName of
         Nothing => tcErr1 sp (UnknownName effRowFamilyName) effRowFamilyName
-        Just consC => expandRowListLitGo (dtCtorName consC) elems (rowTailTerm nilC tailOpt sp) sp
+        Just consC =>
+          expandRowListLitGo ec (dtCtorName consC) elems (rowTailTerm nilC tailOpt sp) sp
 
 -- | 行字面量的尾项：闭行用目标族的 `Nil` 全名，开行尾用源码里的尾变量。
 rowTailTerm : DtCtor -> Maybe Expr -> Span -> Expr
