@@ -123,6 +123,7 @@ ruleset 保留 admin 角色 bypass（发布与 break-glass 用），普通改动
 
 ```markdown
 ## PR
+
 - 编号 / 链接：
 - 分支 → main
 - 提交：<sha> <subject> …

@@ -8,12 +8,12 @@
 
 ## 1. 分层
 
-| 层 | 谁读 | 在哪里注入 |
-| --- | --- | --- |
-| 编译器进程 | `Vunac.Driver.*` / `Vunac.Loader` / `Vunac.Frontend` | devShell、`checks/*.sh`、CI、调用方手动导出 |
-| 生成产物运行时 | `Vuna.Target.Native.*`（rodata 键取自 `Vunac.Base.EnvVar` 的运行时层） | 运行产物的进程环境；`spawn` / `runIn` 默认剔除 `VUNA_NATIVE_*`，除非 `VUNA_NATIVE_INHERIT=1` |
-| 工具插件 | `Vuna.Fmt.*` / `Vuna.Lint.*` / `Vuna.Repl.*` / `Test.*` / `Vuna.Toolchain.*` | 同上；测试引擎另用 `VUNA_CASE_*` 给 case 子进程 |
-| 门禁脚本 | `checks/*.sh`、`bench/*.sh` | 脚本内部缺省值 + 调用方覆盖 |
+| 层             | 谁读                                                                         | 在哪里注入                                                                                   |
+| -------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 编译器进程     | `Vunac.Driver.*` / `Vunac.Loader` / `Vunac.Frontend`                         | devShell、`checks/*.sh`、CI、调用方手动导出                                                  |
+| 生成产物运行时 | `Vuna.Target.Native.*`（rodata 键取自 `Vunac.Base.EnvVar` 的运行时层）       | 运行产物的进程环境；`spawn` / `runIn` 默认剔除 `VUNA_NATIVE_*`，除非 `VUNA_NATIVE_INHERIT=1` |
+| 工具插件       | `Vuna.Fmt.*` / `Vuna.Lint.*` / `Vuna.Repl.*` / `Test.*` / `Vuna.Toolchain.*` | 同上；测试引擎另用 `VUNA_CASE_*` 给 case 子进程                                              |
+| 门禁脚本       | `checks/*.sh`、`bench/*.sh`                                                  | 脚本内部缺省值 + 调用方覆盖                                                                  |
 
 同名变量在不同层的含义必须一致；只在一层成立的键要带层前缀（`NATIVE_` / `CASE_` / `TEST_`）。
 
@@ -40,7 +40,6 @@ Vuna 代码统一走 `Base.Effect.Env`：`envGetEnv` 读原始字符串，`envGe
 （`deriving (Enumerate)`），四个访问器按构造子穷尽匹配，改名只动那一处。名单用
 `vuna-dev env list` 查看，本页不维护第二份；该命令只列编译器与产物运行时的键，工具插件
 自己的 `VUNA_*` 键按 §1 的工具行归各工具。
-
 
 `sendCore` 之外的直接读原语（`@vuna@host@getenv`）只允许出现在 base 的 handler 与 native
 运行时内部。

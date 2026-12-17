@@ -9,13 +9,13 @@
 
 ## 动作类型与入口
 
-| 项 | 值 |
-| --- | --- |
-| 用户面动作类型 | `Eff : Row -> Type -> Type`（`Core` 的 data；行是 Type-1 擦除索引） |
-| 表示 | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出 |
-| main 入口 | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行） |
-| 执行 | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；`runMain`（`Core` 导出，只有 entry 生成的代码调用）执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌 |
-| 行 | `Row` / `(::)` / `Nil`；条目身份是条目类型（`EffLabel f` 是默认实例的 kind-lift，`EffTagged f "tag"` 是带实例 tag 的条目）；行是集合，`rowExtend` 是并集、`rowRestrict` 是集合差（`HostOp` 不归约），运行时按 key 路由（默认实例 key = op 族规范名，带 tag 的是 `canon@tag`） |
+| 项             | 值                                                                                                                                                                                                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 用户面动作类型 | `Eff : Row -> Type -> Type`（`Core` 的 data；行是 Type-1 擦除索引）                                                                                                                                                                                                           |
+| 表示           | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出                                                                                                                                                |
+| main 入口      | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行）                                                                                                                                                                     |
+| 执行           | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；`runMain`（`Core` 导出，只有 entry 生成的代码调用）执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌                                                                                                   |
+| 行             | `Row` / `(::)` / `Nil`；条目身份是条目类型（`EffLabel f` 是默认实例的 kind-lift，`EffTagged f "tag"` 是带实例 tag 的条目）；行是集合，`rowExtend` 是并集、`rowRestrict` 是集合差（`HostOp` 不归约），运行时按 key 路由（默认实例 key = op 族规范名，带 tag 的是 `canon@tag`） |
 
 - **`main : Eff [] a` 的行检查在类型期**：entry 处仍有未处理行报 `TC_UnhandledEffects`；核心
   求值路径遇到动作入口报 `[CG_InterpCannotExecuteEffects]`（纯核心求值器只跑纯 main）。
@@ -66,11 +66,11 @@
 行不走通用的构造子逐位比较（`Conv.convRowsFuel`）：先把行 force 成
 「条目 + 尾」（`Core/Eval.rowShapeOf`，条目保持书写顺序），再按集合匹配。
 
-| 两侧尾部 | 规则 |
-| --- | --- |
-| 闭 + 闭 | 共享条目逐条合一；两边都不能有剩余 |
-| 开 + 闭 | 开侧不能有剩余；闭侧剩余整体解给行变量 |
-| 开 + 开，一侧无剩余 | 另一侧剩余接到自己的尾上再合一（集合语义） |
+| 两侧尾部              | 规则                                                                                                                  |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 闭 + 闭               | 共享条目逐条合一；两边都不能有剩余                                                                                    |
+| 开 + 闭               | 开侧不能有剩余；闭侧剩余整体解给行变量                                                                                |
+| 开 + 开，一侧无剩余   | 另一侧剩余接到自己的尾上再合一（集合语义）                                                                            |
 | 开 + 开，两边都有剩余 | 两条尾都是未解元变量：造一个 fresh 共享尾（各自吸收对方剩余 + `fresh`）；任一侧是刚性行时不匹配（不替刚性行发明条目） |
 
 - 条目用 `conv` 判等（参数化标签按定义性相等匹配），共享条目先合一；行变量求解沿用
@@ -87,14 +87,14 @@
 类型位置可以给箭头写效应行：`a ->{F, G} b`。行写在**箭头链的最后一个箭头**上，语义是
 把该箭头的余域换成 `Eff r 余域`：
 
-| 写法 | 精化结果 |
-| --- | --- |
-| `a ->{F, G} b` | `a -> Eff (EffLabel F :: EffLabel G :: Nil) b` |
-| `a ->{} b` | `a -> b`（显式空行，没有 `Eff` 层） |
-| `a ->{F \| e} b` | `a -> Eff (EffLabel F :: e) b` |
-| `a ->{ \| e} b` | `a -> Eff e b` |
-| `a ->{e} b` | `a -> Eff (EffLabel e :: Nil) b`（条目是名叫 `e` 的效应族） |
-| `a -> b ->{F} c` | `a -> (b -> Eff (EffLabel F :: Nil) c)` |
+| 写法             | 精化结果                                                    |
+| ---------------- | ----------------------------------------------------------- |
+| `a ->{F, G} b`   | `a -> Eff (EffLabel F :: EffLabel G :: Nil) b`              |
+| `a ->{} b`       | `a -> b`（显式空行，没有 `Eff` 层）                         |
+| `a ->{F \| e} b` | `a -> Eff (EffLabel F :: e) b`                              |
+| `a ->{ \| e} b`  | `a -> Eff e b`                                              |
+| `a ->{e} b`      | `a -> Eff (EffLabel e :: Nil) b`（条目是名叫 `e` 的效应族） |
+| `a -> b ->{F} c` | `a -> (b -> Eff (EffLabel F :: Nil) c)`                     |
 
 - 定义体因此就是普通的 `Eff` 动作体：`do` / `perform` 照旧，`f : A ->{F} B` 的体按
   `Eff F B` 检查（实际行闭合且 ⊆ 声明行）。非空行下的纯体（`f x = x`）由纯体提升包成
@@ -120,19 +120,19 @@
 
 ## `perform` 与 `handle`
 
-| 写法 | 降级目标 |
-| --- | --- |
-| `perform (Print s)` | `Base.Effect.Core.performCoreLabel "<op族规范名>" (sigFn (\i => ConsoleOp i)) (Print s)`；标签 = `EffLabel (sigOf sig)`，key = op 族规范名，结果类型 = op 的索引 |
-| `perform @mock (Print s)` | `Base.Effect.Core.performCoreTagged (EffTagged ConsoleOp "mock") "<op族规范名>@mock" (sigFn …) (Print s)`；标签 = `EffTagged (sigOf sig) "mock"`，key = `canon@tag` |
+| 写法                                          | 降级目标                                                                                                                                                                            |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `perform (Print s)`                           | `Base.Effect.Core.performCoreLabel "<op族规范名>" (sigFn (\i => ConsoleOp i)) (Print s)`；标签 = `EffLabel (sigOf sig)`，key = op 族规范名，结果类型 = op 的索引                    |
+| `perform @mock (Print s)`                     | `Base.Effect.Core.performCoreTagged (EffTagged ConsoleOp "mock") "<op族规范名>@mock" (sigFn …) (Print s)`；标签 = `EffTagged (sigOf sig) "mock"`，key = `canon@tag`                 |
 | `handle comp { return x -> e1  C p k -> e2 }` | `Base.Effect.Core.handleWithLabel "<op族规范名>" (sigFn (\i => <Op> <族参数洞…> i)) comp (\x => e1) (\i, o, k => case o of { C p => e2 })`；comp 的行首就是被处理条目，结果行是尾行 |
-| `handle`（comp 行多态） | `Base.Effect.Core.handleWithAtLabel "<op族规范名>" sig comp ret opH`；comp 的行首就是被处理的条目，结果行是剩下的 `er` |
-| `with` 子句块 | 同 `handle`：合成 `@vuna@with` 标记，Elab 重写成 `handle` 标记（`ret` 恒等）后按 comp 形态选 `handleWithLabel` / `handleWithAtLabel`；`body` 是同一 do 块的剩余语句 |
-| `with @mock` 子句块 | 同上，重写成 `@vuna@handle@tag` 后选 `handleWithTagged` / `handleWithAtTagged`；条目 = `EffTagged (sigOf sig) "mock"`，key = `canon@mock` |
-| `handler <子句块>` | `\comp -> handle comp { … }`：Elab 把 `@vuna@handler [ret, opH]` 重写成 `\comp -> @vuna@handle [comp, ret, opH]`，降级与 `handle` 相同 |
-| `handler @mock` + 子句块 | 同上，重写成 `\comp -> @vuna@handle@tag ["mock", comp, ret, opH]`，降级到 tagged 版本 |
-| `with <handler>` | 普通应用 `handler body`：Elab 把 `@vuna@with@h [h, body]` 重写成 `EApp h [body]` |
-| `[ConsoleOp]` | `EffLabel ConsoleOp :: Nil` |
-| `[FooOp Nat]` | `EffLabel (FooOp Nat) :: Nil` |
+| `handle`（comp 行多态）                       | `Base.Effect.Core.handleWithAtLabel "<op族规范名>" sig comp ret opH`；comp 的行首就是被处理的条目，结果行是剩下的 `er`                                                              |
+| `with` 子句块                                 | 同 `handle`：合成 `@vuna@with` 标记，Elab 重写成 `handle` 标记（`ret` 恒等）后按 comp 形态选 `handleWithLabel` / `handleWithAtLabel`；`body` 是同一 do 块的剩余语句                 |
+| `with @mock` 子句块                           | 同上，重写成 `@vuna@handle@tag` 后选 `handleWithTagged` / `handleWithAtTagged`；条目 = `EffTagged (sigOf sig) "mock"`，key = `canon@mock`                                           |
+| `handler <子句块>`                            | `\comp -> handle comp { … }`：Elab 把 `@vuna@handler [ret, opH]` 重写成 `\comp -> @vuna@handle [comp, ret, opH]`，降级与 `handle` 相同                                              |
+| `handler @mock` + 子句块                      | 同上，重写成 `\comp -> @vuna@handle@tag ["mock", comp, ret, opH]`，降级到 tagged 版本                                                                                               |
+| `with <handler>`                              | 普通应用 `handler body`：Elab 把 `@vuna@with@h [h, body]` 重写成 `EApp h [body]`                                                                                                    |
+| `[ConsoleOp]`                                 | `EffLabel ConsoleOp :: Nil`                                                                                                                                                         |
+| `[FooOp Nat]`                                 | `EffLabel (FooOp Nat) :: Nil`                                                                                                                                                       |
 
 `handle` 块的 clause 形状：
 
@@ -168,7 +168,7 @@ handle comp {
   记录字面量）在源里建议加括号，`fmt` 回渲染时自动补（`renderHandleCompGo`）。`return` 不是
   全局关键字，只在 handle 子句头按标识符识别（位置 / 重复由 `PS_HandleReturnMisplaced` 覆盖）。
 - **`performCoreLabel` 的签名形状**：`(key : String) -> (0 sig : EffSig) ->
-  {r} -> {i : Type} -> (o : sigOf sig i) -> Eff (EffLabel (sigOf sig) :: r) i`；
+{r} -> {i : Type} -> (o : sigOf sig i) -> Eff (EffLabel (sigOf sig) :: r) i`；
   `handleWithLabel` 的输入行首就是被处理条目、结果行是尾行；`comp` 放在 `ret` / `opH` 之前，
   先由 comp 解出 `a`，避免 handler 体里的字面量先默认成 `Int`。
 - **降级实现约束**：`perform` 的降级锁进 `inferEFuel`，不新增会调用它的顶层函数（给精化器
@@ -295,10 +295,10 @@ effect console
 
 展开（`Loader.Effects`，在名字解析之前完成）生成一族 `data` 与每个操作的 sender：
 
-| 生成物 | 形态 |
-| --- | --- |
-| op 族 | `ConsoleOp : Type -> Type`（名字 = 效果名首字母大写 + `Op`） |
-| 构造子 | 操作名首字母大写：`Print : String -> ConsoleOp Nat`、`Eprint : String -> ConsoleOp Int`、`Now : ConsoleOp Int` |
+| 生成物 | 形态                                                                                                                                                   |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| op 族  | `ConsoleOp : Type -> Type`（名字 = 效果名首字母大写 + `Op`）                                                                                           |
+| 构造子 | 操作名首字母大写：`Print : String -> ConsoleOp Nat`、`Eprint : String -> ConsoleOp Int`、`Now : ConsoleOp Int`                                         |
 | sender | 操作名本身：`print : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Nat`，体是 `sendCore (EffLabel ConsoleOp) "<ConsoleOp 的规范名>" (Print x0)` |
 
 - 操作类型按前导箭头拆参数与结果：`A -> B -> R` 生成 `A -> B -> <族> R`；没有箭头的
@@ -345,16 +345,16 @@ resume 清掩码；非尾 resume 在子句余下部分重新戴上掩码。
 外加标记 `MutOp`、错误族 `Error` / `ScopedError`，以及 `Base.Container.Mut*`（见「可变数据」）。
 标签、sender 与 handler 的全集用 `vuna-dev api Base.Effect.<模块>` 查；语义要点：
 
-| 模块 | 标签 | 收口与要点 |
-| --- | --- | --- |
-| Console | `ConsoleOp`（Print / EPrint） | `runConsoleHost`（entry）/ `runConsoleEff`；写失败（EPIPE 等）返回 0，不崩进程 |
-| Fs | `FsOp`（读写 / 目录 / 元数据） | entry → `@vuna@host@try*` + 状态槽；失败抛 `FsErrorOp`，`runFsError` 收 `Result`；`fsFileSize` / `fsFileMtime` 是 `Maybe` |
-| Clock | `ClockOp`（Now / SleepMicros） | `runClockHost` / `runClockEff` |
-| Env | `EnvOp`（GetEnv / GetCwd / ExecPath / RealPath） | `runEnvHost` / `runEnvEff`；wasm 的 `realPath` 恒等 |
-| Process | `ProcessOp`（Self* / Child*） | `runProcessHost`（`SelfExit` 真实退出）；启动失败抛 `ProcessErrorOp`，`runProcessResult` 收 `Result`；非零退出码是**值**，`ChildRead` 用 `ChildReadResult` 区分数据 / EOF / 超时 |
-| Stdin / Tty | `StdinOp` / `TtyOp` | `runStdinHost` / `runTtyHost`（wasm `isTty` 恒 False） |
-| MutOp | `MutOp`（空标记） | 无操作 / 无 handler；`with*` 用 `dropEffHead` 关闭 |
-| Error / ScopedError | `ErrorOp` / `ExnOp` | 一阶 `Error` + `catch`；`ExnOp` 是 scoped handler（`tryWith` / `bracketExn`） |
+| 模块                | 标签                                             | 收口与要点                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Console             | `ConsoleOp`（Print / EPrint）                    | `runConsoleHost`（entry）/ `runConsoleEff`；写失败（EPIPE 等）返回 0，不崩进程                                                                                                   |
+| Fs                  | `FsOp`（读写 / 目录 / 元数据）                   | entry → `@vuna@host@try*` + 状态槽；失败抛 `FsErrorOp`，`runFsError` 收 `Result`；`fsFileSize` / `fsFileMtime` 是 `Maybe`                                                        |
+| Clock               | `ClockOp`（Now / SleepMicros）                   | `runClockHost` / `runClockEff`                                                                                                                                                   |
+| Env                 | `EnvOp`（GetEnv / GetCwd / ExecPath / RealPath） | `runEnvHost` / `runEnvEff`；wasm 的 `realPath` 恒等                                                                                                                              |
+| Process             | `ProcessOp`（Self* / Child*）                    | `runProcessHost`（`SelfExit` 真实退出）；启动失败抛 `ProcessErrorOp`，`runProcessResult` 收 `Result`；非零退出码是**值**，`ChildRead` 用 `ChildReadResult` 区分数据 / EOF / 超时 |
+| Stdin / Tty         | `StdinOp` / `TtyOp`                              | `runStdinHost` / `runTtyHost`（wasm `isTty` 恒 False）                                                                                                                           |
+| MutOp               | `MutOp`（空标记）                                | 无操作 / 无 handler；`with*` 用 `dropEffHead` 关闭                                                                                                                               |
+| Error / ScopedError | `ErrorOp` / `ExnOp`                              | 一阶 `Error` + `catch`；`ExnOp` 是 scoped handler（`tryWith` / `bracketExn`）                                                                                                    |
 
 - **宿主 handler 的形态**：`runXHost`（entry 预装）接受行首为 `EffLabel XOp` 的
   `Eff (EffLabel XOp :: r) a`，返回 `Eff (rowExtend r [HostOp]) a`（错误收口族把行尾接到
@@ -452,13 +452,13 @@ withMutRefPure : a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
   封装与逃逸规则见 [stdlib-data.md](stdlib-data.md)「作用域句柄」；需要与其它效应组合时用
   `Mut*`。
 
-| 类型 | 表示 | 操作 |
-| --- | --- | --- |
-| `MutRef a` | `@vuna@Cell a`（单槽堆对象） | `new` / `read` / `write` / `modify` |
-| `MutArray a` | `@vuna@MArray a`（普通数组） | `new` / `get` / `set` / `size` |
-| `MutVec n a` | `newtype`，字段 `@vuna@MArray a`；`Fin n` 下标 | `new` / `get` / `set` / `size` |
-| `MutDynArray a` | `@vuna@MDynArray a`（数组 + 已用长度的可变句柄） | `new` / `get` / `set` / `push` / `size` / `clear` |
-| `MutBuffer` | `@vuna@MBuffer`（字节块 + `len` / `cap`，追加只改 `len`） | `new` / `append` / `appendChar` / `size` / `clear` / `toString` |
+| 类型            | 表示                                                      | 操作                                                            |
+| --------------- | --------------------------------------------------------- | --------------------------------------------------------------- |
+| `MutRef a`      | `@vuna@Cell a`（单槽堆对象）                              | `new` / `read` / `write` / `modify`                             |
+| `MutArray a`    | `@vuna@MArray a`（普通数组）                              | `new` / `get` / `set` / `size`                                  |
+| `MutVec n a`    | `newtype`，字段 `@vuna@MArray a`；`Fin n` 下标            | `new` / `get` / `set` / `size`                                  |
+| `MutDynArray a` | `@vuna@MDynArray a`（数组 + 已用长度的可变句柄）          | `new` / `get` / `set` / `push` / `size` / `clear`               |
+| `MutBuffer`     | `@vuna@MBuffer`（字节块 + `len` / `cap`，追加只改 `len`） | `new` / `append` / `appendChar` / `size` / `clear` / `toString` |
 
 作用域字节缓冲另走线性令牌 `Base.Container.Region`（`linear newtype`，payload 只含字节、
 GC 不扫描），API 与逃逸边界见 [stdlib-data.md](stdlib-data.md)。
@@ -467,12 +467,12 @@ GC 不扫描），API 与逃逸边界见 [stdlib-data.md](stdlib-data.md)。
 
 宿主操作会失败，失败分四类，**落点不同**：
 
-| 语义 | 载体 | 例子 |
-| --- | --- | --- |
-| 正常值 | `a` | 读到的文件内容、子进程退出码 |
-| 无值（正常流程的一部分） | `Maybe a` / `Bool` | `fsFileExists`、`envGetEnvNonEmpty`、`fsFileSize` / `fsFileMtime`、stdin 的 EOF |
-| 可恢复的失败（控制流） | **行里的 typed error**（`FsErrorOp` / `ProcessErrorOp`） | 文件不存在、权限不足、磁盘满、cwd 不存在 |
-| 不变式破坏（bug） | 崩溃（exit 2 + 报告器） | 越界、未处理效应、内部句柄非法 |
+| 语义                     | 载体                                                     | 例子                                                                            |
+| ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 正常值                   | `a`                                                      | 读到的文件内容、子进程退出码                                                    |
+| 无值（正常流程的一部分） | `Maybe a` / `Bool`                                       | `fsFileExists`、`envGetEnvNonEmpty`、`fsFileSize` / `fsFileMtime`、stdin 的 EOF |
+| 可恢复的失败（控制流）   | **行里的 typed error**（`FsErrorOp` / `ProcessErrorOp`） | 文件不存在、权限不足、磁盘满、cwd 不存在                                        |
+| 不变式破坏（bug）        | 崩溃（exit 2 + 报告器）                                  | 越界、未处理效应、内部句柄非法                                                  |
 
 机制（三段）：
 

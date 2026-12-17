@@ -7,11 +7,11 @@
 
 同一份发布产物在链上有三个视角，不是三个东西：
 
-| 说法 | 指什么 |
-| --- | --- |
+| 说法     | 指什么                                                                                 |
+| -------- | -------------------------------------------------------------------------------------- |
 | 发布产物 | 某个 `v<version>` Release 里的 `vunac-<version>-x86_64-linux.tar.zst`（该版的 stage3） |
-| 自举锚点 | `bootstrap.lock` 固定、用来自举的那份发布产物（derivation `release-vunac`） |
-| stage0 | 锚点在自举链里的编号；它就是上一版发布资产里的 stage3 |
+| 自举锚点 | `bootstrap.lock` 固定、用来自举的那份发布产物（derivation `release-vunac`）            |
+| stage0   | 锚点在自举链里的编号；它就是上一版发布资产里的 stage3                                  |
 
 - **自举链**：锚点编当前源码得到 stage1，stage1 编同一份源码得到 stage2，stage2 再编一次得到
   stage3。自洽判据只看 `stage2 == stage3`（fixed point）。

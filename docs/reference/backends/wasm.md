@@ -64,14 +64,14 @@ IR 侧事实见 [../compiler/ir.md](../compiler/ir.md) 的「效应机器」一�
 **局部与表达式**统一是 `anyref`（装箱形态）；**自递归的标量函数**在 ABI 层特化，函数体内部
 仍按装箱生成。取值类型：
 
-| Vuna | wasm |
-| --- | --- |
-| Int / Nat | `(struct (field i64))`，64 位语义（按 2^64 回绕 / 逻辑移位 / 除零 trap） |
-| Bool | `i31`（`ref.i31`） |
-| String | `(array (mut i8))`；字面量 `array.new_data $str $d0` |
-| 数组 | `(array (mut anyref))`；不可变（`arraySet` 复制整块再写），越界 trap |
-| 变体 / record | `(struct (field i32 tag) (field anyref ...))` / 纯字段 struct |
-| 闭包 | `(struct (field (ref $ft)) (field anyref env))`，`$ft = (func anyref anyref (result anyref))`；多参 lambda 创建时柯里化 |
+| Vuna          | wasm                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Int / Nat     | `(struct (field i64))`，64 位语义（按 2^64 回绕 / 逻辑移位 / 除零 trap）                                                |
+| Bool          | `i31`（`ref.i31`）                                                                                                      |
+| String        | `(array (mut i8))`；字面量 `array.new_data $str $d0`                                                                    |
+| 数组          | `(array (mut anyref))`；不可变（`arraySet` 复制整块再写），越界 trap                                                    |
+| 变体 / record | `(struct (field i32 tag) (field anyref ...))` / 纯字段 struct                                                           |
+| 闭包          | `(struct (field (ref $ft)) (field anyref env))`，`$ft = (func anyref anyref (result anyref))`；多参 lambda 创建时柯里化 |
 
 零参 `IrLam []` 不构造闭包：直接在该引用点内联求值。捕获是创建时把当前作用域里的 binder
 全量拷进 `$env` 数组（与 native 同策略），闭包应用经 `$rt_apply` 逐个实参进行。
@@ -105,22 +105,22 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 从 `IrEntry.irEntryMain` 沿 `irDefDeps` 收集**可达**定义，只生成可达函数与可达全局；
 不可达定义即使含不支持构造也不拒绝（与 native 同策略）。
 
-| IR 节点 | 当前 | 说明 |
-| --- | --- | --- |
-| `IrVar` / `IrInt` / `IrBool` / `IrCast` / `IrStr` | 支持 | 字符串字面量进 `$d0` 池，空串走 `array.new_default` |
-| `IrGlobal` | 支持 | arity 0 读全局；arity > 0 作值引用时 eta 展开成柯里化闭包 |
-| `IrLet` | 支持（≤1 运行时 binder） | 多运行时 binder（boxed case 降级）拒绝 |
-| `IrIf` | 支持 | 条件 `ref.cast i31` + `i31.get_u`；两臂**顺序**生成，合并局部表 / 闭包函数 / elem 表 |
-| `IrApp` | 支持 | 饱和顶层调用；部分应用、高阶与函数值走闭包（逐实参 `call $rt_apply`）；立即单参 lambda 应用走直接 `local.set` 快路径 |
-| `IrLam` | 支持 | 作为值 → `$clo`（code + 捕获 env）；多参 lambda 创建时柯里化为嵌套单参闭包；零参 lambda 直接内联 |
-| `IrNatCase` | 支持 | `sc == 0` 二选一；succ binder = `sc - 1`（重新装箱），catch binder = `sc` |
-| `IrRtApp` | 支持白名单 | 参数左→右；`&&` / `\|\|` 短路在 Lowering 已降成 `IrIf` |
-| `IrConcatMany` | 支持 | 左折叠到 `$rt_strConcat` |
-| `IrRt` | 支持 | `RtValue` 直接内联；`RtFunc` 作值 eta 展开成闭包；符号表外的符号在引用点拒绝 |
-| `IrCtor` / `IrProj` / `IrRecUpd` / `IrCase` | 支持 | WasmGC struct：变体 `(field i32 tag) (field anyref...)`；record 纯字段（构造走 `IrCtor`）。空 `case`（无分支）报 `non-exhaustive case in <定义>: tag=<tag>`（`$rt_failStr` + `unreachable`），不裸 `unreachable` |
-| Float | 支持 | `$float` struct + f64 指令；比较按 IEEE 语义；展示走 `Base.Data.Float.floatRender` |
-| Eff thunk / 可变单元 | 支持 | `Eff` 就是 thunk（`MkEff` 与 `case` 恒等展开，不分配）；`@vuna@Cell` 是长度 1 的 `$arr` |
-| Effect handlers | 支持 | 泛型 tag + `resume` / `suspend`；key/name 不匹配时转发外层 |
+| IR 节点                                           | 当前                     | 说明                                                                                                                                                                                                             |
+| ------------------------------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IrVar` / `IrInt` / `IrBool` / `IrCast` / `IrStr` | 支持                     | 字符串字面量进 `$d0` 池，空串走 `array.new_default`                                                                                                                                                              |
+| `IrGlobal`                                        | 支持                     | arity 0 读全局；arity > 0 作值引用时 eta 展开成柯里化闭包                                                                                                                                                        |
+| `IrLet`                                           | 支持（≤1 运行时 binder） | 多运行时 binder（boxed case 降级）拒绝                                                                                                                                                                           |
+| `IrIf`                                            | 支持                     | 条件 `ref.cast i31` + `i31.get_u`；两臂**顺序**生成，合并局部表 / 闭包函数 / elem 表                                                                                                                             |
+| `IrApp`                                           | 支持                     | 饱和顶层调用；部分应用、高阶与函数值走闭包（逐实参 `call $rt_apply`）；立即单参 lambda 应用走直接 `local.set` 快路径                                                                                             |
+| `IrLam`                                           | 支持                     | 作为值 → `$clo`（code + 捕获 env）；多参 lambda 创建时柯里化为嵌套单参闭包；零参 lambda 直接内联                                                                                                                 |
+| `IrNatCase`                                       | 支持                     | `sc == 0` 二选一；succ binder = `sc - 1`（重新装箱），catch binder = `sc`                                                                                                                                        |
+| `IrRtApp`                                         | 支持白名单               | 参数左→右；`&&` / `\|\|` 短路在 Lowering 已降成 `IrIf`                                                                                                                                                           |
+| `IrConcatMany`                                    | 支持                     | 左折叠到 `$rt_strConcat`                                                                                                                                                                                         |
+| `IrRt`                                            | 支持                     | `RtValue` 直接内联；`RtFunc` 作值 eta 展开成闭包；符号表外的符号在引用点拒绝                                                                                                                                     |
+| `IrCtor` / `IrProj` / `IrRecUpd` / `IrCase`       | 支持                     | WasmGC struct：变体 `(field i32 tag) (field anyref...)`；record 纯字段（构造走 `IrCtor`）。空 `case`（无分支）报 `non-exhaustive case in <定义>: tag=<tag>`（`$rt_failStr` + `unreachable`），不裸 `unreachable` |
+| Float                                             | 支持                     | `$float` struct + f64 指令；比较按 IEEE 语义；展示走 `Base.Data.Float.floatRender`                                                                                                                               |
+| Eff thunk / 可变单元                              | 支持                     | `Eff` 就是 thunk（`MkEff` 与 `case` 恒等展开，不分配）；`@vuna@Cell` 是长度 1 的 `$arr`                                                                                                                          |
+| Effect handlers                                   | 支持                     | 泛型 tag + `resume` / `suspend`；key/name 不匹配时转发外层                                                                                                                                                       |
 
 - 入口：`main` 必须是零参值；`main : Eff r a` 支持——入口按 `irEntryHandlersOf` 预装 base
   内建效应的 `run*Host`（清单见 `Vunac.Base.Intrinsics.builtinEffects`），再用 `runMain`
@@ -138,18 +138,18 @@ anyref 局部，结果位置按未装箱整数生成、直接落在 `i64` 上；
 `Wasm.Runtime` 按 `Ir.RuntimeContract` 契约的**符号名**实现子集；`bi_*` 这类符号名是
 跨后端共享的 ABI 名，语义按契约（与 native 同一组语义），不在契约之外另立一套：
 
-| 组 | 已实现 |
-| --- | --- |
-| Int | `+ - * /`（按 2^64 回绕；除零 → `$rt_failStr` + `unreachable`）、`bitAnd/Or/Xor/Not/Shl/Shr`、`bi_eq_int` / `bi_neq_int` / `bi_lt_int` / `bi_le_int` / `bi_gt_int` / `bi_ge_int`、`&&` / `\|\|` |
-| Nat | `@ir@natSucc`（饱和）、`natAdd` / `natSub` / `natMul` / `natDiv`（饱和与截断语义）、`natToInt`（恒等）/ `natFromInt`（负数钳 0） |
-| String | `++`（`array.copy`）、`strFromInt`、`strShow`（引号 + 转义，两遍扫描先定长度）、`strLength`、`strAt`（越界 `-1`）、`strSubstring(start, len, s)`（钳位后复制）、`strHash`（`h*131+byte` 的 64-bit 多项式）、`bi_eq_str` / `bi_neq_str`、List 桥接 `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate` / `arrayFromList` / `arrayToList` |
-| 结构化比较 | `$rt_compare` 给三向 i32（`-1` / `0` / `1`），`bi_lt/le/gt/ge_str` / `bi_lt/le/gt/ge_bool` 包装成 Bool。分派按运行时类型；`null` 参与排序；分派末端与不可比的值对走 `$rt_cmpTrap`（exit 2） |
-| 入口 / 诊断 | `@ir@showInt` / `showNat` / `showBool` / `showStr`、`prim_erase`、`assert`、`prim_fail`、`todo` |
-| 宿主（WASI preview1 import） | `fd_write`（经 `$rt_writeChunked`，每次 ≤64 KiB）、`fd_read`、`fd_close`、`path_open`、`path_filestat_get`、`path_create_directory`、`path_remove_directory`、`path_unlink_file`、`path_rename`、`fd_readdir`、`environ_get` / `environ_sizes_get`、`args_get` / `args_sizes_get`、`clock_time_get`、`proc_exit` |
-| 宿主叶子（`@vuna@host@*`） | `tryReadFile` / `tryWriteFile` / `tryWriteFileAtomic` / `tryReadDir` / `tryIsDirectory` / `tryMakeDir` / `tryMakeDirExclusive` / `tryRemoveFile` / `tryRemoveTree` / `tryRename`、`fileExists` / `fileSize`、`getenv` / `getcwd` / `execPath` / `realPath`（恒等）/ `getArgs`、`print` / `exitOp`、`newRef` / `readRef` / `writeRef`、`isTty`（恒 `False`） |
-| 运行期降级（trap） | `trySymlink`、`tryReadFileRange`、`sleep`、`readLine` / `readBytes`、`runIn` / `spawn` / `wait`；`fileMtime` 状态置不可用（`FsOp.FileMtime` 得 `Nothing`） |
-| 硬拒绝（IR 校验） | Mutex / Condvar / Atomic / Sched 家族：`CG_RuntimeSymbolUnsupported`，不生成产物 |
-| 其它 | `arrayEmpty`；`@vuna@log@on` / `@vuna@log@emit`（文本日志，按 `VUNA_LOG*` 写 stderr / `VUNA_LOG_FILE`）；obs 叶子桩 |
+| 组                           | 已实现                                                                                                                                                                                                                                                                                                                                                      |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Int                          | `+ - * /`（按 2^64 回绕；除零 → `$rt_failStr` + `unreachable`）、`bitAnd/Or/Xor/Not/Shl/Shr`、`bi_eq_int` / `bi_neq_int` / `bi_lt_int` / `bi_le_int` / `bi_gt_int` / `bi_ge_int`、`&&` / `\|\|`                                                                                                                                                             |
+| Nat                          | `@ir@natSucc`（饱和）、`natAdd` / `natSub` / `natMul` / `natDiv`（饱和与截断语义）、`natToInt`（恒等）/ `natFromInt`（负数钳 0）                                                                                                                                                                                                                            |
+| String                       | `++`（`array.copy`）、`strFromInt`、`strShow`（引号 + 转义，两遍扫描先定长度）、`strLength`、`strAt`（越界 `-1`）、`strSubstring(start, len, s)`（钳位后复制）、`strHash`（`h*131+byte` 的 64-bit 多项式）、`bi_eq_str` / `bi_neq_str`、List 桥接 `strUnpack` / `strPack` / `strConcatMany` / `strSubstTemplate` / `arrayFromList` / `arrayToList`          |
+| 结构化比较                   | `$rt_compare` 给三向 i32（`-1` / `0` / `1`），`bi_lt/le/gt/ge_str` / `bi_lt/le/gt/ge_bool` 包装成 Bool。分派按运行时类型；`null` 参与排序；分派末端与不可比的值对走 `$rt_cmpTrap`（exit 2）                                                                                                                                                                 |
+| 入口 / 诊断                  | `@ir@showInt` / `showNat` / `showBool` / `showStr`、`prim_erase`、`assert`、`prim_fail`、`todo`                                                                                                                                                                                                                                                             |
+| 宿主（WASI preview1 import） | `fd_write`（经 `$rt_writeChunked`，每次 ≤64 KiB）、`fd_read`、`fd_close`、`path_open`、`path_filestat_get`、`path_create_directory`、`path_remove_directory`、`path_unlink_file`、`path_rename`、`fd_readdir`、`environ_get` / `environ_sizes_get`、`args_get` / `args_sizes_get`、`clock_time_get`、`proc_exit`                                            |
+| 宿主叶子（`@vuna@host@*`）   | `tryReadFile` / `tryWriteFile` / `tryWriteFileAtomic` / `tryReadDir` / `tryIsDirectory` / `tryMakeDir` / `tryMakeDirExclusive` / `tryRemoveFile` / `tryRemoveTree` / `tryRename`、`fileExists` / `fileSize`、`getenv` / `getcwd` / `execPath` / `realPath`（恒等）/ `getArgs`、`print` / `exitOp`、`newRef` / `readRef` / `writeRef`、`isTty`（恒 `False`） |
+| 运行期降级（trap）           | `trySymlink`、`tryReadFileRange`、`sleep`、`readLine` / `readBytes`、`runIn` / `spawn` / `wait`；`fileMtime` 状态置不可用（`FsOp.FileMtime` 得 `Nothing`）                                                                                                                                                                                                  |
+| 硬拒绝（IR 校验）            | Mutex / Condvar / Atomic / Sched 家族：`CG_RuntimeSymbolUnsupported`，不生成产物                                                                                                                                                                                                                                                                            |
+| 其它                         | `arrayEmpty`；`@vuna@log@on` / `@vuna@log@emit`（文本日志，按 `VUNA_LOG*` 写 stderr / `VUNA_LOG_FILE`）；obs 叶子桩                                                                                                                                                                                                                                         |
 
 契约 ↔ 表的一致性（`irInlineArity` 的 arity、未实现符号清单）由
 `packages/tools/target-wasm/tests/RuntimeTable.vuna` 冻结。
@@ -262,24 +262,24 @@ preopen 的文件读写、stdout / stderr、monotonic clock、args / env。进�
 shim**：它描述的是浏览器平台能提供什么，不是实现路径。产物 import WASI preview1，宿主侧
 逐函数实现。
 
-| WASI 面 | preview2-shim 浏览器 | Vuna 效应 / 原语 | 当前 wasm 后端 |
-| --- | --- | --- | --- |
-| stdout / stderr | console-backed，保留 UTF-8 分片 | `ConsoleOp` / `@vuna@prim_eff_print` | 支持 |
-| stdin | adapter-backed，默认 closed | `StdinOp` | 不支持（trap） |
-| args / env / initial cwd | 可配置；默认空快照 | `ProcessOp.SelfArgs` / `EnvOp` | 支持；cwd 固定 `/`，env 可空 |
-| exit | cli/exit | `ProcessOp.SelfExit` | 支持 |
-| clocks | wall + monotonic + timer | `ClockOp.Now` / `SleepMicros` | `Now` 支持；`Sleep` trap |
-| random | `crypto.getRandomValues` | 无 | 未实现 |
-| filesystem | adapter + 显式 preopen；默认 ephemeral | `FsOp` / `@vuna@host@try*` | 核心支持 |
-| 持久 filesystem | 宿主注入 OPFS / IndexedDB 等 | 无 | 宿主侧能力 |
-| io streams / poll | 浏览器资源；非阻塞 | 无 | 未实现（无异步 / 流效应） |
-| outbound HTTP | `fetch` | 无（没有网络效应） | 未实现 |
-| incoming HTTP | adapter / service worker | 无 | 非目标 |
-| TCP / UDP | 无 raw socket | 无 | 非目标 |
-| DNS | 需宿主 adapter | 无 | 非目标 |
-| terminal | adapter-backed；默认无资源 | `isTty` | 恒 `False` |
-| process spawn / exec | 无 | `ProcessOp.ChildSpawn` / `ChildWait` / `ChildRunIn` / `ChildSpawnPiped` / `ChildSpawnPty` / `ChildWrite` / `ChildRead` / `ChildClose` / `ChildResize` | 不支持（trap） |
-| threads / signals | 无 | `Base.Thread` | 调度子集顺序退化；Mutex / Condvar / Atomic 与信号在 IR 校验拒绝 |
+| WASI 面                  | preview2-shim 浏览器                   | Vuna 效应 / 原语                                                                                                                                      | 当前 wasm 后端                                                  |
+| ------------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| stdout / stderr          | console-backed，保留 UTF-8 分片        | `ConsoleOp` / `@vuna@prim_eff_print`                                                                                                                  | 支持                                                            |
+| stdin                    | adapter-backed，默认 closed            | `StdinOp`                                                                                                                                             | 不支持（trap）                                                  |
+| args / env / initial cwd | 可配置；默认空快照                     | `ProcessOp.SelfArgs` / `EnvOp`                                                                                                                        | 支持；cwd 固定 `/`，env 可空                                    |
+| exit                     | cli/exit                               | `ProcessOp.SelfExit`                                                                                                                                  | 支持                                                            |
+| clocks                   | wall + monotonic + timer               | `ClockOp.Now` / `SleepMicros`                                                                                                                         | `Now` 支持；`Sleep` trap                                        |
+| random                   | `crypto.getRandomValues`               | 无                                                                                                                                                    | 未实现                                                          |
+| filesystem               | adapter + 显式 preopen；默认 ephemeral | `FsOp` / `@vuna@host@try*`                                                                                                                            | 核心支持                                                        |
+| 持久 filesystem          | 宿主注入 OPFS / IndexedDB 等           | 无                                                                                                                                                    | 宿主侧能力                                                      |
+| io streams / poll        | 浏览器资源；非阻塞                     | 无                                                                                                                                                    | 未实现（无异步 / 流效应）                                       |
+| outbound HTTP            | `fetch`                                | 无（没有网络效应）                                                                                                                                    | 未实现                                                          |
+| incoming HTTP            | adapter / service worker               | 无                                                                                                                                                    | 非目标                                                          |
+| TCP / UDP                | 无 raw socket                          | 无                                                                                                                                                    | 非目标                                                          |
+| DNS                      | 需宿主 adapter                         | 无                                                                                                                                                    | 非目标                                                          |
+| terminal                 | adapter-backed；默认无资源             | `isTty`                                                                                                                                               | 恒 `False`                                                      |
+| process spawn / exec     | 无                                     | `ProcessOp.ChildSpawn` / `ChildWait` / `ChildRunIn` / `ChildSpawnPiped` / `ChildSpawnPty` / `ChildWrite` / `ChildRead` / `ChildClose` / `ChildResize` | 不支持（trap）                                                  |
+| threads / signals        | 无                                     | `Base.Thread`                                                                                                                                         | 调度子集顺序退化；Mutex / Condvar / Atomic 与信号在 IR 校验拒绝 |
 
 已砍 / 降级（能力矩阵的补充细节）：
 
@@ -304,13 +304,13 @@ shim**：它描述的是浏览器平台能提供什么，不是实现路径。�
 
 ## 引擎支持矩阵
 
-| 特性 | 产物里的用法 | 浏览器状态 |
-| --- | --- | --- |
-| WasmGC | `struct` / `array` / `i31` / `ref.cast` / `ref.test` / `array.new_data` | Chrome 119、Firefox 120、Safari 18.2 起默认 |
-| typed function references | `ref.func` + 直接调用（`$ft` 闭包） | 随 WasmGC 进入 Baseline（Safari 18.0 起） |
-| tail calls | `return_call` / `return_call_ref`（handler 运行时） | Chrome 112、Firefox 121、Safari 18.2 起默认 |
-| exception handling | `tag $abort` / `throw` / `try_table`（CPS abort） | Chrome 137、Firefox 147、Safari 26.2 起 |
-| stack switching | 不发射 | 与本产物无关；需求由显式效应机器覆盖 |
+| 特性                      | 产物里的用法                                                            | 浏览器状态                                  |
+| ------------------------- | ----------------------------------------------------------------------- | ------------------------------------------- |
+| WasmGC                    | `struct` / `array` / `i31` / `ref.cast` / `ref.test` / `array.new_data` | Chrome 119、Firefox 120、Safari 18.2 起默认 |
+| typed function references | `ref.func` + 直接调用（`$ft` 闭包）                                     | 随 WasmGC 进入 Baseline（Safari 18.0 起）   |
+| tail calls                | `return_call` / `return_call_ref`（handler 运行时）                     | Chrome 112、Firefox 121、Safari 18.2 起默认 |
+| exception handling        | `tag $abort` / `throw` / `try_table`（CPS abort）                       | Chrome 137、Firefox 147、Safari 26.2 起     |
+| stack switching           | 不发射                                                                  | 与本产物无关；需求由显式效应机器覆盖        |
 
 产物不依赖任何 wasm 提案特性。三条降低路径：
 
@@ -327,12 +327,12 @@ shim**：它描述的是浏览器平台能提供什么，不是实现路径。�
 
 "运行时"在这里分四层，只有第一层由平台提供：
 
-| 层 | 提供者 | 内容 |
-| --- | --- | --- |
-| engine | 浏览器 / Node | 校验、编译、GC、尾调用、执行；入口是 `WebAssembly.instantiate` |
-| host | 本仓 | 16 个 `wasi_snapshot_preview1` 函数的实现、capability 表、errno / 退出映射 |
-| loader | 本仓 | 取 `.wasm`、喂 args / env / preopen、接 stdout / stderr、拿退出码 |
-| 语言运行时 | 编进 `.wasm`（`$rt_*`） | GC 对象、字符串、数组、闭包、handler 运行时 |
+| 层         | 提供者                  | 内容                                                                       |
+| ---------- | ----------------------- | -------------------------------------------------------------------------- |
+| engine     | 浏览器 / Node           | 校验、编译、GC、尾调用、执行；入口是 `WebAssembly.instantiate`             |
+| host       | 本仓                    | 16 个 `wasi_snapshot_preview1` 函数的实现、capability 表、errno / 退出映射 |
+| loader     | 本仓                    | 取 `.wasm`、喂 args / env / preopen、接 stdout / stderr、拿退出码          |
+| 语言运行时 | 编进 `.wasm`（`$rt_*`） | GC 对象、字符串、数组、闭包、handler 运行时                                |
 
 宿主实现策略：**不内嵌 wasm 运行时**，也**不引 preview2-shim / jco**；宿主层是手写的 JS
 对象，同一份实现服务 Node（V8，与 Chrome 同引擎）与浏览器。

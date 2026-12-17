@@ -26,14 +26,14 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 
 ## 各层职责与入口
 
-| 层 | 职责 | 入口符号 |
-| --- | --- | --- |
-| Frontend | 字符游标与 token、带 trivia 的无损 CST（`renderCst` 可逐字节还原）、offside layout parser 同时产出 AST 与建树事件、`vuna.toml` 语义模型、包图与文件级包上下文、AST / 包内容的规范编码 | `Frontend.Parser.parseSource` / `parseSourceDetailed` / `parseHeaderTokens`、`Frontend.Packages.Pkg.contextForFile`、`Frontend.Canonical.*` |
-| Loader | 模块根与 import 边、展平（`Core` 恒可见，`Base` 必须显式 import）、内置宏展开、按可见表重排 fixity、把完全应用的 `$` / `|>` 还原成普通应用、名字解析、符号选择器生成、内容地址与编译器身份、层约束检查 | `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource`、`Loader.Resolve.resolveProgram`、`Loader.Expand.expandDecls`、`Frontend.Fixity.reorderProgram`、`Loader.ContentAddress.addrOf`、`Loader.CompilerId.compilerIdOf` |
-| Core | `Term` / `Value` / `Rig` / `Level` / `Sols` 的唯一数据定义；beta 求值、delta 展开、内建归约、quote / normalize；定义性相等与元变量求解；Core 规范编码 | `Core.Eval.eval` / `force` / `normalize` / `quote`、`Core.Conv.conv` / `solveMeta` |
-| Elab | 签名量化与约束拆分、data / record / class / instance / deriving 精化、双向 term 检查、case 索引合一与覆盖性、实例搜索、终止性、整程序用量检查 | `Elab.Driver.elabProgramFull` / `elabProgramFullWithAux` / `goalsOfProgram`、`Elab.Term.inferE` / `checkE`、`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
-| Lowering | **Core 的唯一消费者**：擦除（binder / 实参 / 分支）、表示决策（record 字段表、newtype、构造子对齐与不透明 cast、Nat 降级）、形态判定（内建饱和内联、`++` 展平）、入口分类（动作 vs 值、展示函数、宿主 handler）；Core 侧程序级检查 | `Lowering.Program.lowerUnitOf` / `lowerProgramOf` / `lowerEntryOf`、`checkProgramOf` / `checkProgramCodegenOf`、`Lowering.ErasedView.eraseTerm`、`Lowering.Checks.*` |
-| Driver | 包级 check / compile 入口、逐模块输出模型、声明归属、精化单元读写、DT 路径的阶段拆分、后端分派、`vunac` 自身 CLI | `Driver.Compile.checkPackage`、`Driver.Owner.splitMetaOf`、`Driver.Iface.elabUnitOfPackage`、`Driver.Target.compileBackend`、`Driver.CompilerCli.runCompilerCli` |
+| 层       | 职责                                                                                                                                                                                                                               | 入口符号                                                                                                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend | 字符游标与 token、带 trivia 的无损 CST（`renderCst` 可逐字节还原）、offside layout parser 同时产出 AST 与建树事件、`vuna.toml` 语义模型、包图与文件级包上下文、AST / 包内容的规范编码                                              | `Frontend.Parser.parseSource` / `parseSourceDetailed` / `parseHeaderTokens`、`Frontend.Packages.Pkg.contextForFile`、`Frontend.Canonical.*`                                              |
+| Loader   | 模块根与 import 边、展平（`Core` 恒可见，`Base` 必须显式 import）、内置宏展开、按可见表重排 fixity、把完全应用的 `$` / `                                                                                                           | >` 还原成普通应用、名字解析、符号选择器生成、内容地址与编译器身份、层约束检查                                                                                                            | `Loader.Load.loadProject` / `loadProjectModules` / `loadProjectSource`、`Loader.Resolve.resolveProgram`、`Loader.Expand.expandDecls`、`Frontend.Fixity.reorderProgram`、`Loader.ContentAddress.addrOf`、`Loader.CompilerId.compilerIdOf` |
+| Core     | `Term` / `Value` / `Rig` / `Level` / `Sols` 的唯一数据定义；beta 求值、delta 展开、内建归约、quote / normalize；定义性相等与元变量求解；Core 规范编码                                                                              | `Core.Eval.eval` / `force` / `normalize` / `quote`、`Core.Conv.conv` / `solveMeta`                                                                                                       |
+| Elab     | 签名量化与约束拆分、data / record / class / instance / deriving 精化、双向 term 检查、case 索引合一与覆盖性、实例搜索、终止性、整程序用量检查                                                                                      | `Elab.Driver.elabProgramFull` / `elabProgramFullWithAux` / `goalsOfProgram`、`Elab.Term.inferE` / `checkE`、`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
+| Lowering | **Core 的唯一消费者**：擦除（binder / 实参 / 分支）、表示决策（record 字段表、newtype、构造子对齐与不透明 cast、Nat 降级）、形态判定（内建饱和内联、`++` 展平）、入口分类（动作 vs 值、展示函数、宿主 handler）；Core 侧程序级检查 | `Lowering.Program.lowerUnitOf` / `lowerProgramOf` / `lowerEntryOf`、`checkProgramOf` / `checkProgramCodegenOf`、`Lowering.ErasedView.eraseTerm`、`Lowering.Checks.*`                     |
+| Driver   | 包级 check / compile 入口、逐模块输出模型、声明归属、精化单元读写、DT 路径的阶段拆分、后端分派、`vunac` 自身 CLI                                                                                                                   | `Driver.Compile.checkPackage`、`Driver.Owner.splitMetaOf`、`Driver.Iface.elabUnitOfPackage`、`Driver.Target.compileBackend`、`Driver.CompilerCli.runCompilerCli`                         |
 
 ## 编译链数据流
 
@@ -80,13 +80,13 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 
 ## Core → IR → 后端的边界
 
-| 边界 | 规则 |
-| --- | --- |
-| Core 的消费者 | 只有 `Lowering.Program`（以及 Core 侧的 `Lowering.Checks`）。擦除、表示、入口分类都在这一步决定 |
-| 后端输入 | 只有 `Ir`。native 与 wasm 都只对接 IR，不 import `Core` / `Elab` / `Intrinsics` |
-| 声明归属与装配 | `Driver.Owner` 可以 import `Elab` 的声明表；声明归属只通过 `splitMetaOf`，Lowering 仍是 Core 的唯一消费者 |
-| 名字 | IR 节点里只有源码名与闭合的运行时符号；`v_` / `t_` / `C_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 |
-| 确定性 | 同一 IR 的文本产物逐字节确定；文件划分只由源码顺序与名字决定，不依赖时间 / 环境 |
+| 边界           | 规则                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Core 的消费者  | 只有 `Lowering.Program`（以及 Core 侧的 `Lowering.Checks`）。擦除、表示、入口分类都在这一步决定            |
+| 后端输入       | 只有 `Ir`。native 与 wasm 都只对接 IR，不 import `Core` / `Elab` / `Intrinsics`                            |
+| 声明归属与装配 | `Driver.Owner` 可以 import `Elab` 的声明表；声明归属只通过 `splitMetaOf`，Lowering 仍是 Core 的唯一消费者  |
+| 名字           | IR 节点里只有源码名与闭合的运行时符号；`v_` / `t_` / `C_` 前缀、转义、`Unit.` 限定、运行时表达式都属于后端 |
+| 确定性         | 同一 IR 的文本产物逐字节确定；文件划分只由源码顺序与名字决定，不依赖时间 / 环境                            |
 
 接口摘要（TTC 式精化单元）、输入摘要与编译器身份见 [cache.md](cache.md)；IR 数据形状与
 运行时契约见 [ir.md](ir.md)。
@@ -96,13 +96,13 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 优化不是单独一层：级别（`--opt 0..3`）只选 **vuna 侧 IR 管线**的 pass 集合与预算；上游的
 项级改写与外部工具各自的优化都不受它控制，也不承诺外部优化器的行为。
 
-| 位置 | 做什么 | 粒度 | 是否受 `--opt` 控制 |
-| --- | --- | --- | --- |
-| `Elab` | 类型驱动的项改写：比较运算符单态化、`&&`/`||` 降 `TIf`、Nat 字面量 case 降 `bi_eq_int` 链 | 项 | 否（语义/表示需要） |
-| `Lowering` | 擦除、表示决策、内建饱和内联、`++` 展平、已知字典投影、Nat 字面量折叠、effect 路由 id 化 | 项 / 函数体 | 否（产物形状） |
-| `vuna-ir` / native | `Ir.Simplify`（known-ctor / β / 平凡 let）与 native pass 链 | 函数体 / 调用点 / SCC / 整程序 | 是 |
-| wasm 后端 | host-rewrite / prune / CPS / ANF / 尾标记 | 整程序 | v1 接受但不改变（代码生成优化属于 `binaryen -O`） |
-| 宿主 `cc` / `binaryen` | 小函数内联、常量折叠 / 传播、局部优化 | 单元 / 整模块 | 否（外部工具自己的级别） |
+| 位置                   | 做什么                                                                                   | 粒度                           | 是否受 `--opt` 控制                               |
+| ---------------------- | ---------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------- |
+| `Elab`                 | 类型驱动的项改写：比较运算符单态化、`&&`/`                                               |                                | `降`TIf`、Nat 字面量 case 降 `bi_eq_int` 链       | 项  | 否（语义/表示需要） |
+| `Lowering`             | 擦除、表示决策、内建饱和内联、`++` 展平、已知字典投影、Nat 字面量折叠、effect 路由 id 化 | 项 / 函数体                    | 否（产物形状）                                    |
+| `vuna-ir` / native     | `Ir.Simplify`（known-ctor / β / 平凡 let）与 native pass 链                              | 函数体 / 调用点 / SCC / 整程序 | 是                                                |
+| wasm 后端              | host-rewrite / prune / CPS / ANF / 尾标记                                                | 整程序                         | v1 接受但不改变（代码生成优化属于 `binaryen -O`） |
+| 宿主 `cc` / `binaryen` | 小函数内联、常量折叠 / 传播、局部优化                                                    | 单元 / 整模块                  | 否（外部工具自己的级别）                          |
 
 级别的集合、预算与 pass 作用域（`Vuna.Ir.PassTable` 的 `OptLevel` / `OptConfig` /
 `PassSpec.psScope` / `psCache`）只在 [ir.md](ir.md) 定义；本页只保留「哪些位置受 `--opt`
@@ -111,14 +111,14 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 
 ## 通常连带改动
 
-| 改动 | 需要同步的位置 |
-| --- | --- |
-| 新增语法 | `Frontend.Ast`（构造子）→ `Frontend.AstWalk` 的构造子表（新增构造子漏接即编译失败）→ `Frontend.Parser` / `Frontend.Cst`（表面形状）→ `Frontend.Reserved`（合成名）→ `Loader.Resolve`（如需解析规则）→ `Elab` → 工具侧 `Toolkit.TypeRender` / `Fmt` / `Index` |
-| 新增内建 / 原语 | `Vunac.Base.Intrinsics`（语义真源）+ `Ir.RuntimeContract`（契约名 / 桥接标记）+ 各后端运行时表（wasm `Wasm.Runtime`、native `Native.Runtime`）；漏一处在下一次 check 报内部错 |
-| 新增 IR 节点 | `Ir.Model` + 全部显式遍历表（`irChildren` / `irSizeChildren` / 结果类型 / 作用域校验 / 三张收集表，均不用 `_` 兜底）+ `Ir.Validate` + `Ir.Codec` + 两个后端 |
-| 新增诊断码 | 对应 `Base.ErrorCatalog` 域枚举（构造子携带模板）→ 码映射 / 模板穷尽匹配 → 结构化夹具与 `checks/data/diag-*` 登记，见 [diagnostics.md](diagnostics.md) |
-| 改编译器闭包（`vunac*` / `compiler-base` / `ir` / `base` / `core`） | 自举锚点必须能编译新源码；锚点前进靠发布后 `scripts/release/pin-bootstrap.sh` 更新 `bootstrap.lock`，见 [bootstrap.md](bootstrap.md) |
-| 改 `packages/compiler/vunac*/` 源码 | 先确认自举锚点能编译新源码；要用新语法时先以旧语法落地、发布并 pin 锚点、再用新语法 |
+| 改动                                                                | 需要同步的位置                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 新增语法                                                            | `Frontend.Ast`（构造子）→ `Frontend.AstWalk` 的构造子表（新增构造子漏接即编译失败）→ `Frontend.Parser` / `Frontend.Cst`（表面形状）→ `Frontend.Reserved`（合成名）→ `Loader.Resolve`（如需解析规则）→ `Elab` → 工具侧 `Toolkit.TypeRender` / `Fmt` / `Index` |
+| 新增内建 / 原语                                                     | `Vunac.Base.Intrinsics`（语义真源）+ `Ir.RuntimeContract`（契约名 / 桥接标记）+ 各后端运行时表（wasm `Wasm.Runtime`、native `Native.Runtime`）；漏一处在下一次 check 报内部错                                                                                |
+| 新增 IR 节点                                                        | `Ir.Model` + 全部显式遍历表（`irChildren` / `irSizeChildren` / 结果类型 / 作用域校验 / 三张收集表，均不用 `_` 兜底）+ `Ir.Validate` + `Ir.Codec` + 两个后端                                                                                                  |
+| 新增诊断码                                                          | 对应 `Base.ErrorCatalog` 域枚举（构造子携带模板）→ 码映射 / 模板穷尽匹配 → 结构化夹具与 `checks/data/diag-*` 登记，见 [diagnostics.md](diagnostics.md)                                                                                                       |
+| 改编译器闭包（`vunac*` / `compiler-base` / `ir` / `base` / `core`） | 自举锚点必须能编译新源码；锚点前进靠发布后 `scripts/release/pin-bootstrap.sh` 更新 `bootstrap.lock`，见 [bootstrap.md](bootstrap.md)                                                                                                                         |
+| 改 `packages/compiler/vunac*/` 源码                                 | 先确认自举锚点能编译新源码；要用新语法时先以旧语法落地、发布并 pin 锚点、再用新语法                                                                                                                                                                          |
 
 ## 相关阅读
 

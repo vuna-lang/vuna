@@ -110,18 +110,18 @@ data Term where
 
 ## 4. 精化规则（双向检查）
 
-| 表面形式 | 规则 |
-| --- | --- |
-| `EVar x` | 局部：`TVar`（类型取上下文）；全局：`TGlobal`（取签名）；找不到报 `TC_UnknownName` |
-| `_` | check：新建元变量；infer：报 `TC_HoleNoExpectedType` |
-| 字面量 | `Int` / `String` / `Bool` |
-| `\x => e` | 只支持 check：逐层消费显式 Pi；遇隐式 Pi 自动绑定；`Rig` 由 `binderRig` 决定 |
-| `f a b` | 推断 `f`，每个显式实参前插入隐式元变量，实参按域 check |
-| `if c then t else e` | `c` check `Bool`，分支 check 期望类型 |
-| `A -> B` / `(x:A) -> B` / `{x:A} -> B` | Pi formation：域 / 余域必须是类型；返回 `Type (max i j)` |
-| `Type` / `Type n` | `TType 0` / `TType n`，类型是 `Type (n+1)` |
-| `C a b`（构造子） | 按构造子 telescope 插入隐式族参数 / 索引，显式实参按字段域 check，生成 `TCon` |
-| `case e of alt...` | 见 `Elab.Case`：scrutinee 必须是归纳族应用，分支按索引 unification 精化 |
+| 表面形式                               | 规则                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------- |
+| `EVar x`                               | 局部：`TVar`（类型取上下文）；全局：`TGlobal`（取签名）；找不到报 `TC_UnknownName` |
+| `_`                                    | check：新建元变量；infer：报 `TC_HoleNoExpectedType`                               |
+| 字面量                                 | `Int` / `String` / `Bool`                                                          |
+| `\x => e`                              | 只支持 check：逐层消费显式 Pi；遇隐式 Pi 自动绑定；`Rig` 由 `binderRig` 决定       |
+| `f a b`                                | 推断 `f`，每个显式实参前插入隐式元变量，实参按域 check                             |
+| `if c then t else e`                   | `c` check `Bool`，分支 check 期望类型                                              |
+| `A -> B` / `(x:A) -> B` / `{x:A} -> B` | Pi formation：域 / 余域必须是类型；返回 `Type (max i j)`                           |
+| `Type` / `Type n`                      | `TType 0` / `TType n`，类型是 `Type (n+1)`                                         |
+| `C a b`（构造子）                      | 按构造子 telescope 插入隐式族参数 / 索引，显式实参按字段域 check，生成 `TCon`      |
+| `case e of alt...`                     | 见 `Elab.Case`：scrutinee 必须是归纳族应用，分支按索引 unification 精化            |
 
 精化顺序：按源顺序精化全部签名（每个签名只对 `prelude` + 之前的签名可见；前向引用的
 类型别名不可用）→ 按源顺序检查定义体（已检查的定义体进入 delta 表）→ 检查未解元变量。
@@ -194,11 +194,11 @@ data Term where
 
 ## 8. 实现入口
 
-| 层 | 入口 |
-| --- | --- |
-| Core | `Core.Eval.eval` / `force` / `normalize` / `quote`；`Core.Conv.conv` / `solveMeta` |
-| Elab | `Elab.Driver.elabProgramFull` / `goalsOfProgram`；`Elab.Term.inferE` / `checkE`；`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination` |
-| IR | `Lowering.Program.lowerTerm` / `lowerUnitOf` / `lowerProgramOf`；`Ir.Model`（数据）/ `Ir.Analysis`（SCC）/ `Ir.Validate`（校验） |
+| 层   | 入口                                                                                                                                                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Core | `Core.Eval.eval` / `force` / `normalize` / `quote`；`Core.Conv.conv` / `solveMeta`                                                                                                                                       |
+| Elab | `Elab.Driver.elabProgramFull` / `goalsOfProgram`；`Elab.Term.inferE` / `checkE`；`Elab.Case` / `Elab.Match` / `Elab.Data` / `Elab.Class` / `Elab.Termination`                                                            |
+| IR   | `Lowering.Program.lowerTerm` / `lowerUnitOf` / `lowerProgramOf`；`Ir.Model`（数据）/ `Ir.Analysis`（SCC）/ `Ir.Validate`（校验）                                                                                         |
 | 后端 | `Lowering.Program.checkProgramOf`（程序级检查）/ `checkProgramCodegenOf`（check 路径）；`Lowering.Program.lowerUnitCheckedFrom`（模块级 lowering）；`Lowering.Checks.*`；`Driver.Target.compileBackend`（native / wasm） |
 
 ## 相关阅读

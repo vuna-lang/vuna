@@ -166,6 +166,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 
   源级 `let` 的立即 lambda 在代码生成内联成 `IrLet` 形态，值位置的无捕获 lambda 直接静态化；
   仍不回退为尾调用的情况：未被尾位置内联消掉的窄调宽、`rt_apply` 慢路径、非尾递归。
+
 - **尾位置内联**：`Native.Inline.inlineTailDefs` 把互递归 SCC 沿定义序单向展开——只在尾位置、
   只把体代进 SCC 的入口成员。`even -> odd` / `narrow -> wide` 被代进来后，回边变成自调用，
   走上面的自递归 loop 与槽提升。
@@ -236,7 +237,7 @@ pass 内按名找定义统一走一次性建好的索引（发射 / 特化 / 仿
     普通堆对象，`ret` / `opH` / `comp` 是 Vuna 闭包。one-shot 由 `used` 位保证；answer row
     由 `@ir@d@handleA` 在弹帧前把 `Eff` 求值成普通值。`bracket` / `finally` 的 cleanup 在
     弹帧后由 `cleanups_unwind` 执行。
-  `handleConsole` 这类只做转发的包装层会先原地内联，库 handler 也能走 direct。
+    `handleConsole` 这类只做转发的包装层会先原地内联，库 handler 也能走 direct。
 - **库机器（回退）**：分支互斥、但同一路径 resume 两次（multi-shot）、续延从 lambda / thunk
   逃逸、函数答案等形态证明不了，整程序回退 `Ir.Cps` + `Base.Effect.Core.Control`
   （`machineRun` 单层循环，`step` 返回 `Pair MSt Control`）。延迟 answer（`opH` 返回函数）由
@@ -247,7 +248,7 @@ pass 内按名找定义统一走一次性建好的索引（发射 / 特化 / 仿
   就是 thunk 本身，`runPure` 直接应用它。判据是程序级：只要可达闭包里出现一个真实 perform，
   整程序仍走上面的机器路径（CPS ABI 与 direct bind 融合不能混用）。
 - **fiber 运行时**：fiber 槽表 4096 槽（`rt_fiber_tab`），每槽记录 `sp / lo / hi / state /
-  mapBase / mapBytes / handlers / cleanups`；`rt_fiber_main` 是主 fiber 的静态槽。handler 的 fiber 路径才创建子
+mapBase / mapBytes / handlers / cleanups`；`rt_fiber_main` 是主 fiber 的静态槽。handler 的 fiber 路径才创建子
   fiber（栈固定 512 KiB + 低页护栏）；inline 路径不建 fiber；`fiber_free` 只把槽标成 free，映射留在槽里给下一次
   `fiber_new` 复用。GC 只扫挂起 fiber 的 `[sp, hi)` 与槽里的 handler / cleanup 链头
   （见 [native-runtime.md](native-runtime.md)）。
@@ -261,29 +262,29 @@ pass 内按名找定义统一走一次性建好的索引（发射 / 特化 / 仿
 （`Native.Audit`）：把可达定义里**全部**不支持的构造按种类计数（缺失符号、运行时符号当值、
 runtime app arity、多 binder `let`、effect bind），每类给计数与最多三个例子。
 生成失败按分类给稳定码：生成器不变量破坏走 `IC_InvariantViolated` / `IC_FuelExhausted`
-（ICE，exit 2），失败点属于某个定义时带该定义的源 span 与 `in \`<name>\`` 上下文；目标/后端
-拒绝走 `CG_BackendRejected`。诊断不再出现空 code。
+（ICE，exit 2），失败点属于某个定义时带该定义的源 span 与 `in \`<name>\``上下文；目标/后端
+拒绝走`CG_BackendRejected`。诊断不再出现空 code。
 
-| IR 节点 | 当前 | 说明 |
-| --- | --- | --- |
-| `IrVar` / `IrInt` / `IrBool` / `IrCast` | 支持 | `IrInt` 是完整的 64 位值，发 `mov reg, imm` |
-| `IrStr` | 支持 | `.rodata` 里 `{.quad len; .ascii bytes}`，求值成 `lea`（内容去重，首现顺序编号） |
-| `IrGlobal` | 支持 | 零参定义是 **CAF**：`_start` 求值一次写进 `.bss` 缓存槽（`rt_caf_<name>`），引用只读槽；作为函数值传递时生成闭包（wrapper） |
-| `IrLet` | 支持（≤1 运行时 binder） | 多运行时 binder（boxed case 降级）拒绝；body 按结果位置生成 |
-| `IrApp` | 支持 | 饱和顶层直调；结果位置且来参区够用时走尾调用；零参别名沿 `IrRt` / `IrGlobal` 链解析到目标后直调；构造点已知的 head 饱和时直调或走已知 arity 的闭包调用；其余走 `rt_apply` |
-| `IrIf` | 支持 | 条件按 0/1 判 |
-| `IrRtApp` | 支持白名单 | 参数左→右；`&&` / `||` 短路 |
-| `IrConcatMany` | 支持 | 左→右两两 `++` |
-| `IrNatCase` | 支持 | `if sc == 0 then zero else succ`；succ binder = `sc-1`，catch binder = `sc` |
-| `IrLam` | 支持 | 作为值 → 闭包对象 `[code][arity][自由变量...]`（无自由变量时静态化，不分配）；立即应用的 lambda 内联成体；其余应用按调用点已知 arity 直调或走 `rt_apply` |
-| `IrCtor` / `IrProj` / `IrRecUpd` / `IrCase` | 支持 | 对象头 + 字段（record 构造走 `IrCtor`）；case 只按 tag 做一次线性分派 |
-| `IrEffThunk` | 支持 | 生成 `fun _ => prim args`（`Eff` 就是 thunk，`MkEff` 不分配） |
-| `IrRt` | 支持白名单值形态 | `@ir@natSucc` 与入口 show 由 Module 特化；作为值同样生成 wrapper 闭包 |
-| Float | 支持 | 堆对象 `[f64]`；字面量是 `.rodata` 的 `.double` 常量（`lea`）；比较按 IEEE-754；展示走 `Base.Data.Float.floatRender` |
-| Effect handler | 支持 | direct 路径或库机器；见上文「效应」 |
-| stdin（`readLine` / `readBytes`） | 支持 | `read(0, ...)`：`readLine` 去掉行尾 `\n`；EOF 写宿主状态槽（`Nothing`），部分行 + EOF 返回已有部分 |
-| `strFromFloat` | 拒绝 | IR 校验阶段 `CG_RuntimeSymbolUnsupported` |
-| 多线程原语 | 支持 | `thread_*` / `mutex*` / `condvar*` / `atomic*`（`clone` + futex；并行区 STW 回收，宿主态按线程隔离，见 [native-runtime.md](native-runtime.md)） |
+| IR 节点                                     | 当前                     | 说明                                                                                                                                                                      |
+| ------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IrVar` / `IrInt` / `IrBool` / `IrCast`     | 支持                     | `IrInt` 是完整的 64 位值，发 `mov reg, imm`                                                                                                                               |
+| `IrStr`                                     | 支持                     | `.rodata` 里 `{.quad len; .ascii bytes}`，求值成 `lea`（内容去重，首现顺序编号）                                                                                          |
+| `IrGlobal`                                  | 支持                     | 零参定义是 **CAF**：`_start` 求值一次写进 `.bss` 缓存槽（`rt_caf_<name>`），引用只读槽；作为函数值传递时生成闭包（wrapper）                                               |
+| `IrLet`                                     | 支持（≤1 运行时 binder） | 多运行时 binder（boxed case 降级）拒绝；body 按结果位置生成                                                                                                               |
+| `IrApp`                                     | 支持                     | 饱和顶层直调；结果位置且来参区够用时走尾调用；零参别名沿 `IrRt` / `IrGlobal` 链解析到目标后直调；构造点已知的 head 饱和时直调或走已知 arity 的闭包调用；其余走 `rt_apply` |
+| `IrIf`                                      | 支持                     | 条件按 0/1 判                                                                                                                                                             |
+| `IrRtApp`                                   | 支持白名单               | 参数左→右；`&&` / `                                                                                                                                                       |     | ` 短路 |
+| `IrConcatMany`                              | 支持                     | 左→右两两 `++`                                                                                                                                                            |
+| `IrNatCase`                                 | 支持                     | `if sc == 0 then zero else succ`；succ binder = `sc-1`，catch binder = `sc`                                                                                               |
+| `IrLam`                                     | 支持                     | 作为值 → 闭包对象 `[code][arity][自由变量...]`（无自由变量时静态化，不分配）；立即应用的 lambda 内联成体；其余应用按调用点已知 arity 直调或走 `rt_apply`                  |
+| `IrCtor` / `IrProj` / `IrRecUpd` / `IrCase` | 支持                     | 对象头 + 字段（record 构造走 `IrCtor`）；case 只按 tag 做一次线性分派                                                                                                     |
+| `IrEffThunk`                                | 支持                     | 生成 `fun _ => prim args`（`Eff` 就是 thunk，`MkEff` 不分配）                                                                                                             |
+| `IrRt`                                      | 支持白名单值形态         | `@ir@natSucc` 与入口 show 由 Module 特化；作为值同样生成 wrapper 闭包                                                                                                     |
+| Float                                       | 支持                     | 堆对象 `[f64]`；字面量是 `.rodata` 的 `.double` 常量（`lea`）；比较按 IEEE-754；展示走 `Base.Data.Float.floatRender`                                                      |
+| Effect handler                              | 支持                     | direct 路径或库机器；见上文「效应」                                                                                                                                       |
+| stdin（`readLine` / `readBytes`）           | 支持                     | `read(0, ...)`：`readLine` 去掉行尾 `\n`；EOF 写宿主状态槽（`Nothing`），部分行 + EOF 返回已有部分                                                                        |
+| `strFromFloat`                              | 拒绝                     | IR 校验阶段 `CG_RuntimeSymbolUnsupported`                                                                                                                                 |
+| 多线程原语                                  | 支持                     | `thread_*` / `mutex*` / `condvar*` / `atomic*`（`clone` + futex；并行区 STW 回收，宿主态按线程隔离，见 [native-runtime.md](native-runtime.md)）                           |
 
 - 目标能力在 IR 校验阶段先判一次（`Ir.Validate.validateTarget`，按 `irRtSupports "native"`）：
   可达定义引用了 native 不可用的契约符号就直接拒绝；不可达定义不检查。
@@ -384,11 +385,11 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 
 逐项细节见上文；这里只列**有意保留**的差异（suite 的 `pure-cross` 对拍不覆盖它们）：
 
-| 语义 | Native | WASM |
-| --- | --- | --- |
-| `isTty` | stdout 的 `ioctl(TCGETS)` | 恒 False（WASI 无 isatty） |
-| 零参顶层定义 | `_start` 求值一次（CAF 槽） | `_start` 一次 |
-| 原子写临时名 | `<path>.<pid>.tmp` | `<path>.tmp<µs><seq>` |
+| 语义         | Native                      | WASM                       |
+| ------------ | --------------------------- | -------------------------- |
+| `isTty`      | stdout 的 `ioctl(TCGETS)`   | 恒 False（WASI 无 isatty） |
+| 零参顶层定义 | `_start` 求值一次（CAF 槽） | `_start` 一次              |
+| 原子写临时名 | `<path>.<pid>.tmp`          | `<path>.tmp<µs><seq>`      |
 
 ## 相关阅读
 

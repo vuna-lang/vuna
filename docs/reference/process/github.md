@@ -8,15 +8,15 @@
 
 Issue 进度用 GitHub 原生 status（`status:*` 标签已退役）：
 
-| status | 类别 | 含义 |
-| --- | --- | --- |
-| 待办池 | 待办池 | 未排期 |
-| Todo | planned | 已排期，未开工 |
-| In progress | started | 开发中 |
-| In 复核 | started | PR 已就绪，等门禁或评审 |
-| Done | completed | 已完成（closed） |
-| Not planned | not_planned | 不计划处理（closed） |
-| Duplicate | duplicate | 重复（closed，指向 canonical issue） |
+| status      | 类别        | 含义                                 |
+| ----------- | ----------- | ------------------------------------ |
+| 待办池      | 待办池      | 未排期                               |
+| Todo        | planned     | 已排期，未开工                       |
+| In progress | started     | 开发中                               |
+| In 复核     | started     | PR 已就绪，等门禁或评审              |
+| Done        | completed   | 已完成（closed）                     |
+| Not planned | not_planned | 不计划处理（closed）                 |
+| Duplicate   | duplicate   | 重复（closed，指向 canonical issue） |
 
 GitHub 自带推进，不需要标签：新建 → 待办池；assign 人 → Todo；关联 draft PR（`Closes #N`）→
 In progress；PR 转 ready → In 复核；最后一个 ready PR 转回 draft / 关闭未合并 → In progress；
@@ -51,7 +51,7 @@ gh issue list --search 'status:todo'
 4. 建关系：`--parent <epic>`、`--add-blocked-by <m>`、`scripts/github/issue.sh relate <n> <m>`；来源
    链接写正文。
 5. 移除 `needs-refinement`；未排期保持待办池，已排期 assign 或 `scripts/github/issue.sh status <n>
-   todo`。
+todo`。
 6. 确认重复：`gh issue close <n> --reason duplicate --duplicate-of <m>`。
 
 `needs-refinement` 表示内容或元信息没准备好，不是优先级；等用户回答时可同时加 `needs-info`。
@@ -103,13 +103,13 @@ automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事�
 没有固定分组表，选择由 `vuna-dev verify plan` 计算，本地与 CI 共用同一份计划。模型与词汇见
 [verify.md](../tooling/verify.md)。事件只决定 profile：
 
-| profile | 内容 | 事件 |
-| --- | --- | --- |
-| `pr` | `fast` + 命中改动面的 `standard`；预算 8 分钟 | PR |
-| `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 15 分钟 | merge_group |
-| `main` | 全部 `fast` + `standard`（`only:main` 的切片） | main push |
-| `bump` | 全部登记项（`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue）；被测编译器是本版 stage2（`compiler-artifact`），成功后留 `proof-<tree>` | `release/*` PR 与手动全量 |
-| `edit` / `precommit` | 改动面 `fast`（precommit 加 `standard`）；本地提交前 | 本地 |
+| profile              | 内容                                                                                                                                                     | 事件                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `pr`                 | `fast` + 命中改动面的 `standard`；预算 8 分钟                                                                                                            | PR                        |
+| `merge`              | `pr` + 命中改动面的其余 `standard` / `slow`；预算 15 分钟                                                                                                | merge_group               |
+| `main`               | 全部 `fast` + `standard`（`only:main` 的切片）                                                                                                           | main push                 |
+| `bump`               | 全部登记项（`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue）；被测编译器是本版 stage2（`compiler-artifact`），成功后留 `proof-<tree>` | `release/*` PR 与手动全量 |
+| `edit` / `precommit` | 改动面 `fast`（precommit 加 `standard`）；本地提交前                                                                                                     | 本地                      |
 
 预算由 planner 强制：超出时把非 fast 项写进 `deferred[]` 并标注承接 profile（`pr` → `merge`，
 `merge` → `main`），CI 的 plan 步骤会打印；`main` / `bump` 不设上限。
@@ -120,7 +120,7 @@ automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事�
 
 1. `plan`：`--changed` 派生改动面（只读 git / gh，不装 Nix）+ 4 个槽并行预热
    `.#prewarm-compiler`（`warm=tools` 再补 `.#prewarm-tools`）+ `verify plan --profile ...
-   --max-jobs 12 --json` 写 `plan.json`；执行 matrix 从 `groups` 派生（fast 合成 `core`，组数上限
+--max-jobs 12 --json` 写 `plan.json`；执行 matrix 从 `groups` 派生（fast 合成 `core`，组数上限
    12），统计写 step summary 并上传 `ci-scope`。
 2. `run`：按 matrix 执行，每项用自己的 `refs` 与片内并发，不重新选择。
 3. `gate`：不装 Nix、不跑检查，只聚合 `plan` / `run` 的结论；required check 是 **`verify / gate`**。
@@ -246,19 +246,19 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 
 ## 故障
 
-| 现象 | 处理 |
-| --- | --- |
-| `verify / gate` 一直 Expected | 确认 `verify.yml` 在当前分支已生效、`plan` / `run` 有结论；首次上线先在测试 PR 确认 check 名再写进 ruleset |
-| 切片选错检查 | 本地跑 `verify plan --profile pr --changed origin/main`，对照 diff 看计划；切片只由 profile 与 `--changed` 的包图决定 |
-| 一直 `BEHIND` | 正常，不要 rebase |
-| 全绿 `CLEAN` 但不入队 | GitHub 回归（community#209348）：等 sweep，或 `merge-queue.sh sweep` / `enqueue <n>` |
-| `BLOCKED` 且 gate Expected | 最新 suite 被取消（gh#399）：巡检会重跑；不恢复时 `gh workflow run verify.yml --ref <branch>` |
-| 队列一直等 check | 确认 `verify.yml` 有 `merge_group`、`verify / gate` 在组合 head 有结论、`merge_group.head_ref` 能解析出 PR |
-| 被移出队列 | 看时间线：冲突才 rebase，失败就修，超时重新 arm |
-| 冲突 | 作者在它的 worktree 解，编排者 force push 与重新 arm；作者不在时按 PR 描述接管 |
-| `gh pr checks` 看不到队列 | 用 `merge-queue.sh status`（队列只在 GraphQL） |
-| auto-merge 没打开 | 确认非 draft、同仓库、无暂缓标签 |
-| `main-red` issue 重复 | 确认 `main-red.yml` 已合入 main |
-| `pr-triage` 等没跑 | 它们是 `pull_request_target`，改动要先合入 main；`startup_failure` 先补 Actions 策略 |
-| `issue.sh status` 写不进 | issue 已关闭不能设 open 类状态；status 是 public preview，未开通时 REST 忽略该字段 |
-| 标签同步失败 | `github-labels.sh --sync`；未登记标签 `--prune` |
+| 现象                          | 处理                                                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `verify / gate` 一直 Expected | 确认 `verify.yml` 在当前分支已生效、`plan` / `run` 有结论；首次上线先在测试 PR 确认 check 名再写进 ruleset            |
+| 切片选错检查                  | 本地跑 `verify plan --profile pr --changed origin/main`，对照 diff 看计划；切片只由 profile 与 `--changed` 的包图决定 |
+| 一直 `BEHIND`                 | 正常，不要 rebase                                                                                                     |
+| 全绿 `CLEAN` 但不入队         | GitHub 回归（community#209348）：等 sweep，或 `merge-queue.sh sweep` / `enqueue <n>`                                  |
+| `BLOCKED` 且 gate Expected    | 最新 suite 被取消（gh#399）：巡检会重跑；不恢复时 `gh workflow run verify.yml --ref <branch>`                         |
+| 队列一直等 check              | 确认 `verify.yml` 有 `merge_group`、`verify / gate` 在组合 head 有结论、`merge_group.head_ref` 能解析出 PR            |
+| 被移出队列                    | 看时间线：冲突才 rebase，失败就修，超时重新 arm                                                                       |
+| 冲突                          | 作者在它的 worktree 解，编排者 force push 与重新 arm；作者不在时按 PR 描述接管                                        |
+| `gh pr checks` 看不到队列     | 用 `merge-queue.sh status`（队列只在 GraphQL）                                                                        |
+| auto-merge 没打开             | 确认非 draft、同仓库、无暂缓标签                                                                                      |
+| `main-red` issue 重复         | 确认 `main-red.yml` 已合入 main                                                                                       |
+| `pr-triage` 等没跑            | 它们是 `pull_request_target`，改动要先合入 main；`startup_failure` 先补 Actions 策略                                  |
+| `issue.sh status` 写不进      | issue 已关闭不能设 open 类状态；status 是 public preview，未开通时 REST 忽略该字段                                    |
+| 标签同步失败                  | `github-labels.sh --sync`；未登记标签 `--prune`                                                                       |

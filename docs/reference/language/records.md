@@ -59,13 +59,13 @@ onlyX p = case p of
 
 规则（生成与导出共用同一判据）：
 
-| 情形 | 行为 |
-|---|---|
-| 字段名在本模块唯一 | 生成、并随 record 类型一起导出（`export R` 与 `R(..)` 都算） |
+| 情形                         | 行为                                                                          |
+| ---------------------------- | ----------------------------------------------------------------------------- |
+| 字段名在本模块唯一           | 生成、并随 record 类型一起导出（`export R` 与 `R(..)` 都算）                  |
 | 同名字段被 ≥2 个 record 共用 | **错误**（`RN_SelectorShared`），在唯一负责人上写 `deriving (Selectors)` 认领 |
-| ≥2 个 record 都认领同一名字 | **错误**（`RN_SelectorConflict`） |
-| 与已有顶层声明同名 | **错误**（`RN_SelectorNameTaken`），删掉手写访问器或改名 |
-| `lin record` | 不生成；`R.f` 也报错（投影会丢弃其它线性字段） |
+| ≥2 个 record 都认领同一名字  | **错误**（`RN_SelectorConflict`）                                             |
+| 与已有顶层声明同名           | **错误**（`RN_SelectorNameTaken`），删掉手写访问器或改名                      |
+| `lin record`                 | 不生成；`R.f` 也报错（投影会丢弃其它线性字段）                                |
 
 `_` / `eq` 这类共享字段名在跨模块导入面上按期望类型消歧（与普通同名值一致）：两个模块都
 导出 `fieldName` 时，导入方写 `Ast.fieldName` 限定。
@@ -81,11 +81,11 @@ onlyX p = case p of
 
 运行时表示由**声明种类**决定，没有表示档位、没有自动推断：
 
-| 声明 | 运行时 |
-| --- | --- |
-| `data N = A \| B`（或 `data N : Ty where ...`） | tagged 变体 |
-| `record R where ...` | 堆对象，字段按声明顺序（native 从 `[0]` 起就是字段，wasm 是纯字段 struct；恒装箱） |
-| `newtype N = Mk T`（或 `newtype N : Ty where Mk : Tele -> N args`） | 字段类型的别名（构造 / 模式恒等） |
+| 声明                                                                | 运行时                                                                             |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `data N = A \| B`（或 `data N : Ty where ...`）                     | tagged 变体                                                                        |
+| `record R where ...`                                                | 堆对象，字段按声明顺序（native 从 `[0]` 起就是字段，wasm 是纯字段 struct；恒装箱） |
+| `newtype N = Mk T`（或 `newtype N : Ty where Mk : Tele -> N args`） | 字段类型的别名（构造 / 模式恒等）                                                  |
 
 `newtype` 的合法性判据（`Elab.Representation.unboxedCandidateOfData`，由擦除后的构造子形状
 决定，`ctorKeepFlags`）：
@@ -189,6 +189,7 @@ getId p = p.id
 
   与 `Eff : Row -> Type -> Type` / `Vec : Nat -> Type -> Type` 同一形状：类型头写显式 kind，
   构造子写 `{r : Row}`，投影用函数头模式匹配。
+
 - **记录不能用 `case` 解构**：`case p of Pair a b => …` 报 `TC_NotInductiveFamily`（`case` 的
   scrutinee 必须是索引归纳族）。记录只有两种解构方式：构造子在**函数头**的模式
   （`firstOf (a, b) = a`）与字段投影（`p.x`）。
@@ -241,6 +242,7 @@ instance Pretty Color where          -- 实例按 head 唯一（无命名实例�
 
   base 的 `Base.Class.Convert` 是单方法形状（`Convert` / `ConvertMaybe`），不提供
   `deriving` 或恒等实例；契约与实例见 [stdlib-data.md](stdlib-data.md)。
+
 - **父类约束**：`class Functor f => Applicative f where ...`（多个用逗号）。父类字典**不嵌入**
   子类字典值；实例声明时逐个搜索直接父类实例（实例 ctx 或全局实例），缺失报
   `TC_SuperclassNotSatisfied`。泛型 body 使用父类方法时，刚性字典目标走既有提升规则，变成
@@ -326,6 +328,7 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
   局部签名的自由小写名按**外层作用域之外**量化；约束生成**局部**字典 binder
   （`{_dctx<level> : Dict_C a}`，名字按插入点的绝对 level）。区别在作用域：这些字典随局部
   函数自己的 λ 链传入，调用点按实例搜索补，**不**参与 `liftFreeDictGoals`。
+
 - class 方法签名同样可以写约束前缀：
 
   ```vuna
@@ -336,6 +339,7 @@ describe x y = if x == y then show x else show x ++ "/" ++ show y
   语义是**调用点义务**：方法的实现被精化成一个以隐式字典为参数的函数（字典 Pi 由
   `elabLocalSigType` 插在方法签名的前导隐式 Pi 之后，`RigOmega`）。方法约束只承认**先前
   声明**的 class（自引用报 `unknown class`）。
+
 - 仍只支持上述位置：`axiom` / 构造子 / 记录字段 / instance 方法签名写 `=>` 报
   `[PS_ConstraintUnsupportedHere]`（instance 方法的约束写在 instance 头，父类约束写在 class
   头）。未声明接口头报 `unknown class <name>`；实参个数不符报 `[TC_ConstraintNotDict]`；

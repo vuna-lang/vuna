@@ -5,10 +5,10 @@
 
 ## 1. 两条产物线
 
-| 产物 | 版本串 | 触发 | dirty |
-| --- | --- | --- | --- |
-| release | `<version>` | 发布 PR 合并后打 tag | 不允许 |
-| local | `<version>.local.<短 sha>[-dirty]` | 本地 `nix build` | 允许 |
+| 产物    | 版本串                             | 触发                 | dirty  |
+| ------- | ---------------------------------- | -------------------- | ------ |
+| release | `<version>`                        | 发布 PR 合并后打 tag | 不允许 |
+| local   | `<version>.local.<短 sha>[-dirty]` | 本地 `nix build`     | 允许   |
 
 - `<version>` 是 `vuna.toml` 的 `[workspace] version`，值为**最近一次已发布的版本**。
 - 版本串不带源码摘要：本地串的身份就是 git 提交（干净树短 sha，dirty 树 `<短 sha>-dirty`），跨
@@ -31,12 +31,12 @@
 
 ## 3. 发布阶段
 
-| 阶段 | 版本串 | 允许的改动 |
-| --- | --- | --- |
-| alpha | `X.Y.Z-alpha.N` | 功能与大改动 |
-| beta | `X.Y.Z-beta.N` | 功能冻结，只做稳定化 |
-| rc | `X.Y.Z-rc.N` | 发布冻结，只修阻断发布的问题 |
-| stable | `X.Y.Z` | 正式版 |
+| 阶段   | 版本串          | 允许的改动                   |
+| ------ | --------------- | ---------------------------- |
+| alpha  | `X.Y.Z-alpha.N` | 功能与大改动                 |
+| beta   | `X.Y.Z-beta.N`  | 功能冻结，只做稳定化         |
+| rc     | `X.Y.Z-rc.N`    | 发布冻结，只修阻断发布的问题 |
+| stable | `X.Y.Z`         | 正式版                       |
 
 - 同一 base 版本内阶段只能前进（alpha → beta → rc → stable）；允许向前跳阶段（alpha 直接到 rc /
   正式版），也允许 hotfix 直接发正式版。
@@ -47,12 +47,12 @@
 
 通道是**已发布版本的投影**，没有文件：
 
-| 通道 | 指向 | 别名 |
-| --- | --- | --- |
-| `unstable` | 任何阶段的最近一次发布 | `alpha` |
-| `beta` | 阶段 ≥ beta 的最近一次发布 | |
-| `rc` | 阶段 ≥ rc 的最近一次发布 | |
-| `stable` | 最近一次正式版 | `latest` |
+| 通道       | 指向                       | 别名     |
+| ---------- | -------------------------- | -------- |
+| `unstable` | 任何阶段的最近一次发布     | `alpha`  |
+| `beta`     | 阶段 ≥ beta 的最近一次发布 |          |
+| `rc`       | 阶段 ≥ rc 的最近一次发布   |          |
+| `stable`   | 最近一次正式版             | `latest` |
 
 因此 `unstable = alpha ≥ beta ≥ rc ≥ stable = latest` 是解析结果的天然性质：更宽的通道不会指向更旧
 的版本。解析由 `vuna-release channel <name> <tag>...` 完成。`nightly` 通道只解析历史的
@@ -86,15 +86,15 @@ rc 的聚合），预览版从**上一个发布**算起。
 point 与「链产物 == proof 认证的产物」，同一份输出给出发布资产（stage3）与**这一版自己的编译器**
 （stage2，与 stage3 逐字节相同）；`bundle` 用 stage2 重建产品包。
 
-| 阶段 | 触发 | 做什么 |
-| --- | --- | --- |
-| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带发布说明（正式版取 `CHANGELOG.md`，预览版取 `git log`）；门禁走 `bump` profile，通过后留 `proof-<tree>`；`release/*` 不参与 automerge / 合并队列（proof 按 tree 认证），`please.sh` 等 `verify / gate` 绿后先兜底 dequeue 再 `--admin` rebase 合并（绕过队列） |
-| 2. preflight | `release.yml` | 断言必需 secret（`CACHIX_AUTH_TOKEN`、`AUTOMERGE_TOKEN` 非空且是用户 token，否则不进构建）、读版本、钉住发布提交、读构建版本串；已发布的版本直接跳过 |
-| 3. proof | `release.yml` | 在构建之前按 tree 校验 bump 的 `proof-<tree>`，取出 stage0 / stage2 摘要；取回 bump 门禁的读数；不重跑门禁 |
-| 4. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage3（与 bump 共享缓存），断言 stage2 == stage3 与 `stage-hashes.txt` 的 stage0 / stage2 等于 proof 的摘要；打包 `vunac-<version>` + `.s` 审计 + meta |
-| 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_ANCHOR_ARTIFACT`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
-| 6. tag / Release | `release.yml` | 组装 `SHA256SUMS` → 产物级验证（解包 bundle、编译器与 `stage3_binary_sha256` 对齐、native + wasm hello）→ 打 tag `v<version>` → 建 Release → 下载校验 `SHA256SUMS` |
-| 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main；推不上去留下 `release-anchor` issue（版本、HEAD、运行链接），之后推成功时自动关闭 |
+| 阶段             | 触发                                  | 做什么                                                                                                                                                                                                                                                                                                      |
+| ---------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. bump PR       | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带发布说明（正式版取 `CHANGELOG.md`，预览版取 `git log`）；门禁走 `bump` profile，通过后留 `proof-<tree>`；`release/*` 不参与 automerge / 合并队列（proof 按 tree 认证），`please.sh` 等 `verify / gate` 绿后先兜底 dequeue 再 `--admin` rebase 合并（绕过队列） |
+| 2. preflight     | `release.yml`                         | 断言必需 secret（`CACHIX_AUTH_TOKEN`、`AUTOMERGE_TOKEN` 非空且是用户 token，否则不进构建）、读版本、钉住发布提交、读构建版本串；已发布的版本直接跳过                                                                                                                                                        |
+| 3. proof         | `release.yml`                         | 在构建之前按 tree 校验 bump 的 `proof-<tree>`，取出 stage0 / stage2 摘要；取回 bump 门禁的读数；不重跑门禁                                                                                                                                                                                                  |
+| 4. chain         | `release.yml`                         | 自举链 stage0（`bootstrap.lock`）→ stage3（与 bump 共享缓存），断言 stage2 == stage3 与 `stage-hashes.txt` 的 stage0 / stage2 等于 proof 的摘要；打包 `vunac-<version>` + `.s` 审计 + meta                                                                                                                  |
+| 5. bundle        | `release.yml`                         | 用本版编译器作锚点（`VUNA_ANCHOR_ARTIFACT`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源                                                                                                                                                                                                              |
+| 6. tag / Release | `release.yml`                         | 组装 `SHA256SUMS` → 产物级验证（解包 bundle、编译器与 `stage3_binary_sha256` 对齐、native + wasm hello）→ 打 tag `v<version>` → 建 Release → 下载校验 `SHA256SUMS`                                                                                                                                          |
+| 7. 锚点直推      | `release.yml`                         | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main；推不上去留下 `release-anchor` issue（版本、HEAD、运行链接），之后推成功时自动关闭                                                                                                                                     |
 
 - **门禁在 bump PR 上**：`bump` profile 用本版 stage2 跑全部登记项，失败发生在合并之前，不消耗版本
   号；版本门禁（`release-gate`：发布序列 / `TODO.md` / `CHANGELOG.md` / `BOOTSTRAP-TODO`）也在其中，
@@ -114,23 +114,23 @@ point 与「链产物 == proof 认证的产物」，同一份输出给出发布�
 
 Release 每次上传的资产：
 
-| 资产 | 内容 |
-| --- | --- |
-| `vuna-<version>-x86_64-linux.tar.zst` | 产品 bundle（安装布局，含 `kind=release` 的 `build-version`） |
-| `vunac-<version>-x86_64-linux.tar.zst` | 自举产物：`bin/vunac`（stage3，`--opt 3`）+ `build-id` + `build-version` + `meta.json` |
-| `vunac-<version>-x86_64-linux.s.tar.zst` | 与自举编译器同一次 pack 产出的 `.s` 文件集（只做审计） |
-| `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要 |
-| `readings-<version>-<check>-<file>` | 带读数的 check 产出的原始报告；下一版回归对比的参照 |
-| `SHA256SUMS` | 三个 tarball + 全部 `readings-*` 的 sha256 |
+| 资产                                     | 内容                                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| `vuna-<version>-x86_64-linux.tar.zst`    | 产品 bundle（安装布局，含 `kind=release` 的 `build-version`）                          |
+| `vunac-<version>-x86_64-linux.tar.zst`   | 自举产物：`bin/vunac`（stage3，`--opt 3`）+ `build-id` + `build-version` + `meta.json` |
+| `vunac-<version>-x86_64-linux.s.tar.zst` | 与自举编译器同一次 pack 产出的 `.s` 文件集（只做审计）                                 |
+| `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要                                          |
+| `readings-<version>-<check>-<file>`      | 带读数的 check 产出的原始报告；下一版回归对比的参照                                    |
+| `SHA256SUMS`                             | 三个 tarball + 全部 `readings-*` 的 sha256                                             |
 
 带读数的 check（`$OUT` 就是资产里的 `<check>/<file>`）：
 
-| check | 文件 | 内容 |
-| --- | --- | --- |
-| `vuna-perf-programs` | `programs.json` | 运行时读数（ratio / 绝对耗时 / 产物字节） |
-| `vuna-artifacts` | `artifacts.json` | 产物尺寸、文件数、行数与分段构建时间 |
-| `vuna-cost-regression` | `cost-baseline.jsonl` | 本版定义代价基线（`cost analyze --format jsonl`） |
-| `vuna-cost-regression` | `cost-check.json` | 与上一版对比的判定明细（`cost check --format json`） |
+| check                  | 文件                  | 内容                                                 |
+| ---------------------- | --------------------- | ---------------------------------------------------- |
+| `vuna-perf-programs`   | `programs.json`       | 运行时读数（ratio / 绝对耗时 / 产物字节）            |
+| `vuna-artifacts`       | `artifacts.json`      | 产物尺寸、文件数、行数与分段构建时间                 |
+| `vuna-cost-regression` | `cost-baseline.jsonl` | 本版定义代价基线（`cost analyze --format jsonl`）    |
+| `vuna-cost-regression` | `cost-check.json`     | 与上一版对比的判定明细（`cost check --format json`） |
 
 读数是**不可变资产**：必须在 `gh release create` 之前备齐，发布后不追加、不覆盖；仓库不存读数，
 门禁的参照是「最近一个带该读数的发布」（`scripts/release/readings.sh`）。
@@ -174,11 +174,11 @@ tag 指向的提交里 `bootstrap.lock` 还是**上一版**（锚点直推在 ta
 
 ## 8. `vuna-release`
 
-| 命令 | 作用 |
-| --- | --- |
-| `vuna-release version [--tag]` | 打印 `vuna.toml` 的 workspace 版本（`--tag` 带 `v` 前缀） |
-| `vuna-release channel <name> <tag>...` | 由已发布 tag 解析通道指向 |
-| `vuna-release check --release <version> [--tag T]... [--todo P] [--changelog P] [--source D]... [--allow-published]` | 发布门禁 |
+| 命令                                                                                                                 | 作用                                                      |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `vuna-release version [--tag]`                                                                                       | 打印 `vuna.toml` 的 workspace 版本（`--tag` 带 `v` 前缀） |
+| `vuna-release channel <name> <tag>...`                                                                               | 由已发布 tag 解析通道指向                                 |
+| `vuna-release check --release <version> [--tag T]... [--todo P] [--changelog P] [--source D]... [--allow-published]` | 发布门禁                                                  |
 
 `check` 一次跑完四类门禁：发布序列（严格递增）、`TODO.md`（结构 + 正式版允许版本）、`CHANGELOG.md`
 （正式版必须成段）、源码 `BOOTSTRAP-TODO`（正式版按 `允许版本 < 发布版本` 清零）。它不碰网络、不跑

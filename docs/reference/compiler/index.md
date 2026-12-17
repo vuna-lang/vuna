@@ -6,14 +6,14 @@
 
 ## 页面
 
-| 页 | 覆盖什么 |
-| --- | --- |
-| [pipeline.md](pipeline.md) | 编译链 `Frontend → Loader → Core → Elab → Lowering → Driver`：每层职责、入口符号、Core→IR→后端边界、通常连带改动 |
-| [elaboration.md](elaboration.md) | Core 类型论表示、NbE / 定义性相等、元变量求解、双向精化规则、擦除判据、case 可达性、代码生成侧护栏 |
-| [ir.md](ir.md) | `vuna-ir` 数据模型、binder 身份与类型槽、运行时契约、SCC 分组、CPS / 尾标记 / 化简、效应机器的 IR 与运行时契约、跨进程编码 |
-| [diagnostics.md](diagnostics.md) | `Diagnostic` 模型与结果通道、错误码域、渲染视图、LSP 映射、退出码、门禁 |
-| [cache.md](cache.md) | 精化单元（`<pkg>/.vuna/elab`）、输入摘要与命中判定、编译器身份（`cache-tag`）、查询图边界 |
-| [bootstrap.md](bootstrap.md) | `bootstrap.lock` 自举锚点、自举链、fixed point、编译器闭包边界 |
+| 页                               | 覆盖什么                                                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| [pipeline.md](pipeline.md)       | 编译链 `Frontend → Loader → Core → Elab → Lowering → Driver`：每层职责、入口符号、Core→IR→后端边界、通常连带改动           |
+| [elaboration.md](elaboration.md) | Core 类型论表示、NbE / 定义性相等、元变量求解、双向精化规则、擦除判据、case 可达性、代码生成侧护栏                         |
+| [ir.md](ir.md)                   | `vuna-ir` 数据模型、binder 身份与类型槽、运行时契约、SCC 分组、CPS / 尾标记 / 化简、效应机器的 IR 与运行时契约、跨进程编码 |
+| [diagnostics.md](diagnostics.md) | `Diagnostic` 模型与结果通道、错误码域、渲染视图、LSP 映射、退出码、门禁                                                    |
+| [cache.md](cache.md)             | 精化单元（`<pkg>/.vuna/elab`）、输入摘要与命中判定、编译器身份（`cache-tag`）、查询图边界                                  |
+| [bootstrap.md](bootstrap.md)     | `bootstrap.lock` 自举锚点、自举链、fixed point、编译器闭包边界                                                             |
 
 ## 与其他域的分工
 

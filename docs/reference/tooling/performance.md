@@ -39,12 +39,12 @@ ratchet（`checks/data/doc-coverage.baseline`、`diag-coverage.sh` 里的下限�
 `sh checks/native-surface.sh --record`；按当前实测原子写回，评审看 diff。
 跨版本对比用的读数属于「某次运行在某台机器上量出来的数字」，放在发布资产里：
 
-| 读数 | 资产名 | 产出者 | 可比口径 |
-| --- | --- | --- | --- |
-| 生成程序运行时 | `readings-<version>-vuna-perf-programs-programs.json` | `bench/run.sh --json`（bump 门禁） | ratio 跨机器；绝对 ms / KB 只同机 |
-| 产物尺寸 | `readings-<version>-vuna-artifacts-artifacts.json` | `bench/artifact.sh --json`（bump 门禁） | 尺寸跨机器；时间只同机 |
-| 定义代价差分基线 | `readings-<version>-vuna-cost-regression-cost-baseline.jsonl` | `vuna cost analyze --format jsonl`（bump 门禁） | 同一分析器的差分 |
-| 代价差分判定明细 | `readings-<version>-vuna-cost-regression-cost-check.json` | `vuna cost check --format json` | 同上 |
+| 读数             | 资产名                                                        | 产出者                                          | 可比口径                          |
+| ---------------- | ------------------------------------------------------------- | ----------------------------------------------- | --------------------------------- |
+| 生成程序运行时   | `readings-<version>-vuna-perf-programs-programs.json`         | `bench/run.sh --json`（bump 门禁）              | ratio 跨机器；绝对 ms / KB 只同机 |
+| 产物尺寸         | `readings-<version>-vuna-artifacts-artifacts.json`            | `bench/artifact.sh --json`（bump 门禁）         | 尺寸跨机器；时间只同机            |
+| 定义代价差分基线 | `readings-<version>-vuna-cost-regression-cost-baseline.jsonl` | `vuna cost analyze --format jsonl`（bump 门禁） | 同一分析器的差分                  |
+| 代价差分判定明细 | `readings-<version>-vuna-cost-regression-cost-check.json`     | `vuna cost check --format json`                 | 同上                              |
 
 Release 是**不可变**的：读数在 `gh release create` 之前备齐，之后不追加、不覆盖。
 
@@ -192,15 +192,15 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 绝对读数不进 CI；CI 用**相邻档比值**（合成探针）挡复杂度回退。这些 check 的登记、分组与
 跑法见 [verify.md](verify.md)。
 
-| check | 守什么 |
-| --- | --- |
-| `vunac-growth` | 单文件全量 `check`：500/1000/2000/4000/8000 同形定义，墙钟相邻档 ≤2.5×；同一批运行的堆映射 `mapped` 相邻档 ≤3.0×；模块规模 100/200/400 的 `mapped` 相邻档 ≤3.0× |
-| `vunac-growth-incremental` | 包路径增量收尾：改一行后的第二次 `check`，1000/2000/4000/8000 每翻倍 ≤2.6–3.3× |
-| `vuna-frontend-growth` | `fmt --check` 的 CPU 相邻档 ≤2.5×；trace 的 `vuna.parse.*` 在 8000→32000 的 4x 窗口 ≤8× |
-| `vuna-lint-growth` | `dollar-application` 的右尾应用链 1000/2000/4000/8000 条定义，相邻档 ≤3.0×；探针同时校验 finding 数 |
-| `vunac-growth-ctor` | 构造子密集 + 反向依赖链的 `check` 增长率；补单形探针看不见的构造子表查找与组间定序 |
-| `vuna-resolve-chain-growth` | 单文件中缀链的 `vuna.resolve.warn` 分配字数，相邻档 ≤2.5× |
-| `vuna-native-codegen-growth` | native 代码生成两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
+| check                        | 守什么                                                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vunac-growth`               | 单文件全量 `check`：500/1000/2000/4000/8000 同形定义，墙钟相邻档 ≤2.5×；同一批运行的堆映射 `mapped` 相邻档 ≤3.0×；模块规模 100/200/400 的 `mapped` 相邻档 ≤3.0× |
+| `vunac-growth-incremental`   | 包路径增量收尾：改一行后的第二次 `check`，1000/2000/4000/8000 每翻倍 ≤2.6–3.3×                                                                                  |
+| `vuna-frontend-growth`       | `fmt --check` 的 CPU 相邻档 ≤2.5×；trace 的 `vuna.parse.*` 在 8000→32000 的 4x 窗口 ≤8×                                                                         |
+| `vuna-lint-growth`           | `dollar-application` 的右尾应用链 1000/2000/4000/8000 条定义，相邻档 ≤3.0×；探针同时校验 finding 数                                                             |
+| `vunac-growth-ctor`          | 构造子密集 + 反向依赖链的 `check` 增长率；补单形探针看不见的构造子表查找与组间定序                                                                              |
+| `vuna-resolve-chain-growth`  | 单文件中缀链的 `vuna.resolve.warn` 分配字数，相邻档 ≤2.5×                                                                                                       |
+| `vuna-native-codegen-growth` | native 代码生成两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s                                                                                                    |
 
 编译器类 check 都是 `subject = "stage1"`：`VUNAC` 绑到当前源码由锚点编译出的编译器，
 度量的是本次改动；CI 只为这些 job 预热 `.#src-vunac`。`vuna-lint-growth`
@@ -210,11 +210,11 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 bump 门禁除这些增长率 check 外还跑两条基线对比，口径见
 [release.md](../process/release.md) §7.1：
 
-| check | 判什么 | 硬门 |
-| --- | --- | --- |
-| `vuna-artifacts` | 中间文本 / 二进制大小 / 文件数 / 行数（对比上一版发布，跨机器可比） | 20% FAIL；构建耗时只报告 |
-| `vuna-perf-programs` | `vs_c` 的 RSS ratio 与产物字节（对比上一版发布）；CPU ratio 只判灾难级 | RSS / 产物 50% FAIL；CPU 2× FAIL（<2ms 小项只报告）；墙钟只报告 |
-| `vuna-cost-regression` | 共同定义上的界变差（对比上一版发布）；定义集合漂移只报告 | 任一未接受的变差（含 `concrete → ⊤` / fuel 耗尽）即失败 |
+| check                  | 判什么                                                                 | 硬门                                                            |
+| ---------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `vuna-artifacts`       | 中间文本 / 二进制大小 / 文件数 / 行数（对比上一版发布，跨机器可比）    | 20% FAIL；构建耗时只报告                                        |
+| `vuna-perf-programs`   | `vs_c` 的 RSS ratio 与产物字节（对比上一版发布）；CPU ratio 只判灾难级 | RSS / 产物 50% FAIL；CPU 2× FAIL（<2ms 小项只报告）；墙钟只报告 |
+| `vuna-cost-regression` | 共同定义上的界变差（对比上一版发布）；定义集合漂移只报告               | 任一未接受的变差（含 `concrete → ⊤` / fuel 耗尽）即失败         |
 
 两者的参照都是**上一版发布**的读数（`readings-<version>-…`，随上一个 Release 留档）；
 `meta.compiler` 不同时绝对值不判，只比 ratio 与产物尺寸。回归要接受就在发布时用 `accept`
@@ -240,7 +240,7 @@ bump 门禁除这些增长率 check 外还跑两条基线对比，口径见
 
 - **阶段跨度**：`VUNA_OBS=1`（或 `2`）产 Chrome Trace JSONL，用
   `vuna-dev obs summarize` 得自用 / 总用时表；`vuna-dev obs run --level N --sample cpu
-  --interval US --out FILE -- <cmd>` 一步到位，`vuna-dev obs convert --to folded|cpuprofile`
+--interval US --out FILE -- <cmd>` 一步到位，`vuna-dev obs convert --to folded|cpuprofile`
   接外部工具。事件名与语义见 [observability.md](observability.md)。
 - **阶段边界的时间戳行**：`log! "debug" label`（`VUNA_LOG=debug`），相邻两行相减即阶段耗时；
   适合快速定位与跨进程对齐（trace 与日志是两条独立通道）。
