@@ -1,0 +1,14 @@
+[check]
+name = "vuna-adhoc-iface-cache"
+cost = "fast"
+tags = ["kind:test", "side:compiler"]
+weight = 40
+requires = ["alt-native", "vunac"]
+env = { VUNAC = "$VUNA_ALT_NATIVE" }
+subject = "native"
+description = "无 manifest 单文件按 import 闭包读写 base 精化接口"
+
+[[observe]]
+exec = ["sh", "checks/vuna-adhoc-iface-cache.sh", "$OUT"]
+merge = true
+exit = 0
