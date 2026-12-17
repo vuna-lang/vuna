@@ -1,10 +1,10 @@
 [check]
 name = "vuna-tests-gate"
 cost = "standard"
-tags = ["kind:test", "warm:tools", "always", "only:main", "only:bump"]
+tags = ["kind:test", "warm:tools", "always", "only:bump"]
 weight = 260
 requires = ["vuna-test", "vunac", "vuna-dev", "exec-path", "bootstrap"]
-description = "完整 fast+integration（main push / 本地）"
+description = "完整 fast+standard（bump 全量 / 本地点名）"
 
 [sidecar]
 families = ["*"]

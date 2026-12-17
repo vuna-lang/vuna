@@ -221,17 +221,18 @@ needEnvName "base" = "VUNA_BASE"
 needEnvName "obs-pkg" = "VUNA_OBS_PKG"
 needEnvName other = other
 
--- | 全部 profile。预算是墙钟秒数；`main` / `bump` 不设上限，由事件兜底。
+-- | 全部 profile。预算是墙钟秒数；`bump` 不设上限，由事件兜底。
 --
--- `bump` 是发布前的一次性全量门禁（`only:bump` 的切片 + 全部登记项），在 bump PR 上跑。
+-- `main` 只跑 `core` 精选集合与常态静态项（宽覆盖长尾留给 `bump`）；`bump` 是发布前的一次性
+-- 全量门禁（`only:bump` 的切片 + 全部登记项），在 bump PR 上跑。
 export profiles : List Profile
 profiles =
   [
     Profile "edit" ["fast"] 120 False 4 "precommit" False ScopeSeeds,
     Profile "precommit" ["fast", "standard"] 300 False 4 "pr" False ScopeSeeds,
     Profile "pr" ["fast", "standard"] 480 False 4 "merge" False ScopeClosure,
-    Profile "merge" ["fast", "standard", "slow"] 900 False 4 "main" False ScopeClosure,
-    Profile "main" ["fast", "standard"] 0 True 4 "bump" False ScopeAll,
+    Profile "merge" ["fast", "standard", "slow"] 900 False 4 "bump" False ScopeClosure,
+    Profile "main" ["fast", "standard"] 600 True 4 "bump" False ScopeAll,
     Profile "bump" ["fast", "standard", "slow"] 0 True 4 "" True ScopeAll
   ]
 
