@@ -1,0 +1,11 @@
+# 多入口：`[apps]` 的键就是产物名；`default` 的产物名取包名、入口可省。
+[package]
+name = "multiapp"
+
+[dependencies]
+vuna-base = "../../../../../../../../packages/shared/base"
+
+[apps.default]
+
+[apps.tool]
+entry = "Apps.Tool"
