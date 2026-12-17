@@ -229,7 +229,7 @@ case $cmd in
     if [ "$fetched" -gt 0 ]; then
       sums=$(mktemp)
       : >"$sums"
-      for tag in $(cut -d' ' -f2 "$manifest" | sort -u); do
+      cut -d' ' -f2 "$manifest" | sort -u | while read -r tag; do
         gh release download "$tag" --pattern SHA256SUMS --output - >>"$sums" 2>/dev/null || true
       done
       while read -r name tag asset; do
