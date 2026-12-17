@@ -57,7 +57,6 @@ profile 是一组预算内的选择规则，不是检查清单：
 | `merge` | 合并队列 | `pr` + 命中的 `slow` | `closure` | ≤ 18 min（1080 s） |
 | `main` | 主分支推送兜底 | 全部 `fast` + `standard`（`only:main`） | `all` | 不限 |
 | `bump` | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all` | 不限 |
-| `release` | 本地复现发布全量（发布流水线不重跑门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all` | 不限 |
 
 **改动传播**是 `--changed REV` 的选择口径，计划与执行用同一份：
 
@@ -65,14 +64,14 @@ profile 是一组预算内的选择规则，不是检查清单：
   改了 `vunac-frontend` 就只跑前端自己的用例，不跑下游包）。
 - `closure`：种子沿包依赖图取**反向闭包**（PR / 合并队列：改了 `vunac-frontend` 会把
   依赖它的包与用例一起跑）。
-- `all`：不做改动过滤（`main` 推送、`bump` / `release` 全量）。
+- `all`：不做改动过滤（`main` 推送、`bump` 全量）。
 
 测试面改动（`tests/` 与夹具）不受传播口径影响：按 case 的输入路径精确匹配，只跑改到的那条。
 git 失败或改动里出现全局路径（根 `vuna.toml` / `checks/ledger/`）时不过滤。
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
-`bump` / `release` 覆盖全部；`pr` 只跑 `fast` + `standard`，其余 `slow` 由 `merge` / `bump` 承接。
+`bump` 覆盖全部；`pr` 只跑 `fast` + `standard`，其余 `slow` 由 `merge` / `bump` 承接。
 
 ## 单条 check 示例
 
@@ -103,13 +102,13 @@ exit = 0
   `pkg:<name>` 是 workspace 包名；`kind:*` 是 `test` / `ci` / `docs` / `meta` / `editor` /
   `web` 这类非包代码面，`kind:test` 同时是 kind:test 检查的自身 kind。
 - `only:<profile>`：把这条检查限定在列出的 profile（可重复）。取值必须是 `profiles` 里存在的
-  名字（`edit` / `precommit` / `pr` / `merge` / `main` / `bump` / `release`），或挂起标记
+  名字（`edit` / `precommit` / `pr` / `merge` / `main` / `bump`），或挂起标记
   `deferred`——后者任何 profile 都不选，只有 `--check` 能手动跑，用在「已知长期红、还没修完」
   的检查上。写错的名字不会被任何 profile 选中、检查会静默失效，`verify validate` 拒绝未知取值。
-- `bump` / `release` 是**不看 `only:*`** 的 profile：它们选择全部登记项，唯一的例外是
-  `deferred`。`bump` 是发布前在 bump PR 上跑的唯一全量门禁；`release` 保留为本地复现。
-  每一条 `deferred` 都必须在 `checks/data/release-omissions.toml` 里带 issue 登记；漏登记
-  （静默漏检）与修好后没删条目（清单过期）都会被 `verify validate` 拒绝。
+- `bump` 是**不看 `only:*`** 的全量 profile：它选择全部登记项，唯一的例外是 `deferred`，
+  也是发布前在 bump PR 上跑的唯一全量门禁。每一条 `deferred` 都必须在
+  `checks/data/release-omissions.toml` 里带 issue 登记；漏登记（静默漏检）与修好后没删条目
+  （清单过期）都会被 `verify validate` 拒绝。
 - `shard` / `warm:*`：是否可切分、执行前预热组。
 
 触发条件写在每条检查自己身上，新增检查时一并声明，不再维护一份与登记表分离的集中计划。
@@ -153,8 +152,8 @@ exit = 0
   每个 job 都要独立的 runner、checkout 与预热，超出并发额度只会排队，所以 CI 固定传
   `--max-jobs 12`；组内由 `jobs` 个 check 并行。
 - `deferred[]`：因预算未进入本次计划、由 `owner` 指定的 profile 承接。
-- `omitted[]`：`bump` / `release` profile 显式挂起的检查（`name` + `issue`），来自
-  `checks/data/release-omissions.toml`；只有 `release` 会输出非空。
+- `omitted[]`：`bump` 显式挂起的检查（`name` + `issue`），来自
+  `checks/data/release-omissions.toml`；清单当前为空，所以只有 `bump` 会输出（也是空的）。
 
 ## 分区与预热
 
@@ -265,7 +264,7 @@ family 是 sidecar 的属性，module 没有 family，`[module].families` 是登
 - `vuna-native-conformance`：`backend-check --scope all`，只在 bump；PR 与合并队列用窄档
   `vuna-native-conformance-pr`。
 - `vuna-artifacts` / `vuna-perf-programs`：产物尺寸与生成程序运行时对比上一版发布的读数，
-  在 bump / release 的全量 profile 里跑。
+  在 bump 的全量 profile 里跑。
 
 ## 环境边界
 
@@ -282,7 +281,7 @@ CI 不得用 `--host` 把缺依赖降级为跳过。
 ## 四条不变量
 
 1. **覆盖**：每个 profile 的选中集合与其声明一致；`main` 覆盖全部 `fast` + `standard`，
-   `bump` / `release` 覆盖全部，计划不会无理由丢弃应跑的检查。
+   `bump` 覆盖全部，计划不会无理由丢弃应跑的检查。
 2. **预算**：计划内 `estimatedSeconds` 不超过 profile 预算，超出部分必须出现在 `deferred[]`
    且标注承接 profile。
 3. **唯一性**：同一 profile + 同一改动得到同一份计划；检查 id 唯一，不重复执行。

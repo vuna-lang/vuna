@@ -28,7 +28,7 @@ export record CaseScope where
   -- | trace 能否参与收紧（代码文件都映射出模块名，且模块有 trace 覆盖）。
   scopeTraceUsable : Bool
 
--- | 不过滤（`main` / `bump` / `release`，或没有 `--changed`）。
+-- | 不过滤（`main` / `bump`，或没有 `--changed`）。
 export noScope : CaseScope
 noScope = CaseScope ScopeAll [] [] [] [] True
 
