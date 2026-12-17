@@ -95,6 +95,7 @@ hasTagGet ty ((IStructGet t 0) :: rest) = ty == t || hasTagGet ty rest
 hasTagGet ty (_ :: rest) = hasTagGet ty rest
 
 -- | @name wasm-codegen/case-fallback
+-- | @tag core
 export case_case_fallback : Test.Case.TestFn
 case_case_fallback =
   do

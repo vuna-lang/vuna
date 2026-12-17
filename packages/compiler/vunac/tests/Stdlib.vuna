@@ -8,6 +8,7 @@ import Test.Expect
 import Base.Effect.Core
 
 -- | @name stdlib/map
+-- | @tag core
 export case_stdlib_map : Test.Case.TestFn
 case_stdlib_map = mapBody
 

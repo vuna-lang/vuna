@@ -36,6 +36,7 @@ case_plugin_describe_unmet_wrong_domain =
     (expectTrue "unmet-wrong-domain" (not (requirementsMet ["target:wasm"] ["target-native"])) "")
 
 -- | @name plugin-describe/render-parse-roundtrip
+-- | @tag core
 export case_plugin_describe_render_parse_roundtrip : Test.Case.TestFn
 case_plugin_describe_render_parse_roundtrip =
   check (expectTrue "render-parse-roundtrip" (roundtrip) "")

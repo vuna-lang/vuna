@@ -22,6 +22,7 @@ import Base.Effect.Fs
 import Base.Effect.Process
 
 -- | @name host-real/conformance
+-- | @tag core
 export case_host_real_conformance : Test.Case.TestFn
 case_host_real_conformance = checkCase
 

@@ -11,6 +11,7 @@ import Test.Expect
 import Test.Stage
 
 -- | @name stage/names
+-- | @tag core
 export case_stage_names : TCase.TestFn
 case_stage_names = checkCase
 
