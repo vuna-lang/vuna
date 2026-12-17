@@ -1221,9 +1221,9 @@ listSuiteNext env opts suite cases =
     _ <- printLine (TDriver.renderList driver)
     pure 0
 
--- | `--inventory`：每个 case 一行 JSON（form / id / owner / family / cost / matrix / areas /
--- backends / stages / inputs），不编译也不执行。`--all` 时各 family 依次输出，供文档数字与
--- 切片下限生成器消费。
+-- | `--inventory`：每个 case 一行 JSON（form / id / owner / family / cost / matrix / tags /
+-- areas / backends / stages / inputs），不编译也不执行。`--all` 时各 family 依次输出，供文档
+-- 数字与切片下限生成器消费。
 printInventory : {r : Row} -> Env -> List Case -> Eff (EffLabel ConsoleOp :: r) Int
 printInventory env cases =
   do
@@ -1236,12 +1236,21 @@ inventoryLine env c =
   TInventory.inventoryJson
     "family"
     c.caseName
+    (familyOfName c.caseName)
     c.caseCost
     c.caseMatrix
+    c.caseTags
     (areasOfCase c)
     (Matrix.targetsOf c.caseMatrix)
     (TStage.stageNames c.caseStages)
     (map (stripRoot env) c.caseInputs)
+
+-- | 内部：case 名的第二段是 family（只对 family sidecar 用）。
+familyOfName : String -> String
+familyOfName name =
+  case split "/" name of
+    _ :: family :: _ => family
+    _ => ""
 
 -- | 内部：case 的 `area:<名>` tag → 名字。
 areasOfCase : Case -> List String
