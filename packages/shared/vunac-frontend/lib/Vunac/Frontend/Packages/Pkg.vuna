@@ -9,7 +9,7 @@
 --
 -- 每个源文件只有唯一**包上下文**（`PackageContext`）= 最近的 vuna.toml 包
 -- + 它的依赖闭包 + 模块根列表。没有 manifest 的文件只有 base 上下文（base 定位 =
--- `VUNA_BASE` 覆盖 + 可执行文件相对布局），此时包名为空（ad-hoc 入口）。
+-- `VUNA_BASE` 覆盖 + vuna home 的 `lib/vuna/packages/base`），此时包名为空（ad-hoc 入口）。
 -- `Root` 只作为包上下文的内部模块根（类型 + 访问器导出，构造子不导出）。
 -- 效果显式化：manifest 读盘、存在性探测、cwd / 环境 / 可执行文件路径全部显式在
 -- `Eff []` 里；路径规范化、依赖图校验、包/上下文构造等纯逻辑保持纯函数。
@@ -23,6 +23,7 @@ import Vunac.Frontend.Manifest
 import Vunac.Frontend.Canonical.Pkg
 import Vunac.Frontend.Packages.Content
 import Vunac.Base.Store
+import Vunac.Base.VunaHome
 import Base.Data.Unit
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
@@ -1127,20 +1128,11 @@ findManifestDir startDir =
       )
 
 -- ---------------------------------------------------------------- base 定位
--- base 只由两处决定：`VUNA_BASE`（显式覆盖，相对路径按 cwd 归一），或可执行文件
--- 相对布局（<exeDir>/base、../base、../../base、../../../base）。候选目录必须含
--- vuna.toml；都不成立时报错并列出尝试路径 + `VUNA_BASE` 提示。
+-- base 只由两处决定：`VUNA_BASE`（显式覆盖，相对路径按 cwd 归一），或 vuna home 的
+-- `lib/vuna/packages/base`（home 由可执行文件位置向上查 `lib/vuna/layout` 得到）。
+-- 候选目录必须含 vuna.toml；都不成立时报错并列出尝试路径。
 hasManifest : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 hasManifest dir = fsFileExists "${dir}/vuna.toml"
-
-baseCandidates : String -> List String
-baseCandidates exeDir =
-  [
-    joinPath exeDir "base",
-    joinPath exeDir "../base",
-    joinPath exeDir "../../base",
-    joinPath exeDir "../../../base"
-  ]
 
 baseNotFound : List String -> Check a
 baseNotFound tried = pkgNoLoc1 (MissingBase (joinPathsText tried)) (joinPathsText tried)
@@ -1158,18 +1150,20 @@ export locateBase : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp ::
 locateBase _ =
   do
     env <- envGetEnv (envVarName EVBase)
-    if env == "" then
-      do
-        exe <- envExecPath
-        cwd <- absolutePath exe
-        let
-          candidates = baseCandidates (manifestDir cwd)
-        in firstExistingBase candidates candidates
-    else
+    if env /= "" then
       do
         dir <- absolutePath env
         exists <- hasManifest dir
         if exists then pure (OkC dir) else pure (baseNotFound [dir])
+    else
+      do
+        home <- vunaHomeEff
+        case home of
+          Nothing => pure (baseNotFound ["lib/vuna/packages/base (no vuna home next to the executable)"])
+          Just h =>
+            let
+              dir = baseDirOf h
+            in firstExistingBase [dir] [dir]
 
 -- ---------------------------------------------------------------- 包上下文
 -- base-only 上下文：不属于任何包的文件（ad-hoc 入口）。包名为空串（效果内建

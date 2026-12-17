@@ -270,7 +270,7 @@ jobs:
         run: |
           version='${{ needs.preflight.outputs.version }}'
           nix build --impure --max-jobs 4 --cores 1 .#vuna --out-link result
-          got=$(cat result/build-version)
+          got=$(cat result/lib/vuna/build-version)
           if [ "$got" != "$BUILD_VERSION" ]; then
             echo "bundle 的 build-version 与自举链不一致：$got != $BUILD_VERSION" >&2
             exit 1

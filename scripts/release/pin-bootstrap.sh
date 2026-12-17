@@ -48,7 +48,7 @@ sri=$(nix hash convert --hash-algo sha256 --to sri "$hex")
 cat >bootstrap.lock <<EOF
 # 自举锚点：最近一次发布产出的 stage3 编译器（stage0）。
 #
-# nix 只消费这个打包好的二进制（\$out/bin/vunac + build-id + build-version），不重新编译；
+# nix 只消费这个打包好的二进制（\$out/bin/vunac + lib/vuna/ 身份文件），不重新编译；
 # \`.s\` 文件集只在发布侧做审计。更新走 \`scripts/release/pin-bootstrap.sh\`，
 # 口径见 docs/reference/compiler/bootstrap.md。
 version = "${version}"
