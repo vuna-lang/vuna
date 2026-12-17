@@ -194,7 +194,9 @@ knownNeeds =
     "alt-native",
     "playwright",
     "base",
-    "obs-pkg"
+    "obs-pkg",
+    "actionlint",
+    "shellcheck"
   ]
 
 -- | 能力名 → 环境变量名。
@@ -219,6 +221,8 @@ needEnvName "alt-native" = "VUNA_ALT_NATIVE"
 needEnvName "playwright" = "VUNA_PLAYWRIGHT"
 needEnvName "base" = "VUNA_BASE"
 needEnvName "obs-pkg" = "VUNA_OBS_PKG"
+needEnvName "actionlint" = "VUNA_ACTIONLINT"
+needEnvName "shellcheck" = "VUNA_SHELLCHECK"
 needEnvName other = other
 
 -- | 全部 profile。预算是墙钟秒数；`bump` 不设上限，由事件兜底。
