@@ -304,6 +304,10 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
 - `Native.Frame`：一个函数的栈帧布局（槽数、槽类、来参区间、保存寄存器、xmm 常驻槽）。
   发射器往这个值里追加槽；封帧之后 `nfFrame`、后段 pass（`Live` / `Regs`）与栈图都从它读，
   布局不再是发射顺序的隐式产物。
+- `Native.Nir`：机器级表示（`MemRef` / `Operand` / `Instr` 按函数作用域 `s` 索引）。帧槽是
+  句柄 `Slot s`：构造子不导出，只有 `allocSlot` 发句柄，`withSlots`（rank-2）保证句柄出不了
+  作用域——越界的槽引用写不出来。`lowerInstr` 到 `Native.Model.Instr` 是纯改名，
+  `checks.vuna-static` 的 `native-nir-mirror` 守两边构造子逐一对应。
 - `Native.Module`：`IrProgram` → `NativeProgram`（可达性、入口、栈槽、按模块切分的字面量池、
   模块内 `.L` label 编号、fuel）。
 - `Native.Render`：`NativeProgram` → `.s` 文件集（`runtime.s` + 每模块一个文件；固定段顺序、
