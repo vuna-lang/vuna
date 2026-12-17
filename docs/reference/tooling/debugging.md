@@ -149,11 +149,11 @@ native 后端已内建进编译器，这些视图不跨包可见。`vuna-dev` �
 ### native 崩溃：`scripts/gdb/vuna.py`
 
 native 编译器的崩溃（`rt_trap_*`）直接看堆 / 寄存器 / 栈最省事。用未 strip 的
-`vunac-native-debug` 起 gdb，`-x scripts/gdb/vuna.py` 加载调试命令（加载时自动
+`src-vunac-debug` 起 gdb，`-x scripts/gdb/vuna.py` 加载调试命令（加载时自动
 `disable-randomization`、放行 SIGPROF / SIGALRM、在 `rt_trap_*` 上断点）：
 
 ```console
-$ dbg=$(nix build .#vunac-native-debug --no-link --print-out-paths)/bin/vunac
+$ dbg=$(nix build .#src-vunac-debug --no-link --print-out-paths)/bin/vunac
 $ gdb -x scripts/gdb/vuna.py --args "$dbg" compile src.vuna out --target native
 (gdb) run
 ```
@@ -175,7 +175,7 @@ $ gdb -x scripts/gdb/vuna.py --args "$dbg" compile src.vuna out --target native
 `addr2line -e <bin> <pc>`（未 strip 产物）或 `vuna-gc` / gdb 对照。`gc.bad` 行出现即说明
 本次运行里清扫已经见过非法块头或自由链损坏。
 
-`vunac-native-debug` 与 `vunac-native` 同源，只多保留 `.symtab` / `.debug_*`；它是开发产物，
+`src-vunac-debug` 与 `src-vunac` 同源，只多保留 `.symtab` / `.debug_*`；它是开发产物，
 不进编译器闭包。gdb 只覆盖 native；wasm / interp 的阶段归属与性能读数仍用 obs（见
 [observability.md](observability.md)）。
 

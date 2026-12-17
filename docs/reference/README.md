@@ -15,7 +15,13 @@
 
 | 概念 | 规范用词 | 不要用 |
 | --- | --- | --- |
-| `bootstrap.lock` 固定的已发布编译器与产物 | 自举锚点 | seed（自举义） |
+| `bootstrap.lock` 固定的已发布编译器与产物（= stage 0） | 自举锚点 | seed（自举义）、引导编译器、bootstrap 编译器 |
+| 锚点编当前源码、不在链上的编译器 | native 编译器（`src-vunac`） | stage 1、宿主编译器 |
+| 自举链的每一跳 | `stage1` / `stage2` / `stage3` | `stage-1`、`stage 1`、`Stage 1` |
+| 自举链的自洽判据 | fixed point（`stage2 == stage3`） | 把 IR pass 的幂等也叫 fixed point |
+| 锚点前进前的迁移约束 | 锚点窗口（标记 `BOOTSTRAP-TODO`） | bootstrap 窗口 |
+| 字节来自已发布产物 / 由本仓源码构建 | 发布产物 / 源码构建（派生前缀 `release-` / `src-`） | 本地版、本地编译器、预编译版 |
+| `bootstrap` 一词 | 只用于 `bootstrap.lock`、`checks.bootstrap-selfhost` 与门禁 tag/改动类别 | 正文里说 bootstrap 编译器 / bootstrap 链 |
 | 锚点内含的包集合 | 编译器闭包 | TCB、信任锚点、信任面 |
 | 每线程 `%fs` 指向的状态区 | 线程块（thread block） | TCB |
 | 测试执行的耗时档 | `cost`（`fast` / `standard` / `slow`） | tier |
@@ -27,8 +33,8 @@
 | 合并前的审阅 | 复核 | review |
 | `checks/specs/` 里的一条登记检查，或 `checks/lib/` 下的一个子检查脚本 | `check` | gate（CI job 名 `verify / gate` 除外） |
 
-`checks.vuna-docs-lint` 对 `TCB` / 信任锚点 / 信任面做清零断言；`seed`（属性测试）与 `tier`
-是同形异义词，不在断言范围。
+`checks.vuna-docs-lint` 对 `TCB` / 信任锚点 / 信任面与 `stage-N` 写法做清零断言；`seed`
+（属性测试 / 递归代价 / IR 可达 / `--changed-scope seeds`）与 `tier` 是同形异义词，不在断言范围。
 
 ## 维护
 

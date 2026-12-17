@@ -188,7 +188,7 @@ done <"$tmp/srcdocs"
 # 术语口径见 docs/reference/README.md「术语口径」；只断言无歧义的旧词。
 grep -rnE --include='*.md' --include='*.vuna' --include='*.nix' --include='*.sh' \
   --include='*.mjs' --include='*.yml' --include='*.toml' --exclude-dir=.generated \
-  '(^|[^A-Za-z0-9_])TCB([^A-Za-z0-9_]|$)|信任锚点|信任面' \
+  '(^|[^A-Za-z0-9_])TCB([^A-Za-z0-9_]|$)|信任锚点|信任面|stage-[0-9]|引导编译器|bootstrap 锚点' \
   docs packages nix checks scripts wasm-host .agents README.md AGENTS.md CONTRIBUTING.md |
   grep -v '^docs/reference/README.md:' | grep -v '^checks/docs-lint.sh:' >"$tmp/terms" || true
 while IFS= read -r line; do
@@ -197,6 +197,9 @@ while IFS= read -r line; do
   case $line in
     *信任锚点*) value=信任锚点 ;;
     *信任面*) value=信任面 ;;
+    *stage-[0-9]*) value=stage-N ;;
+    *引导编译器*) value=引导编译器 ;;
+    *bootstrap\ 锚点*) value=bootstrap\ 锚点 ;;
   esac
   if allow_has term "$value"; then mark_used term "$value"; else report "docs-lint: 旧术语: $line"; fi
 done <"$tmp/terms"

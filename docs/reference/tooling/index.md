@@ -34,7 +34,7 @@
 - **Nix 侧**：每个插件一个派生，库包各自一个派生并接成 store 链；插件按 manifest 的直接
   依赖取库 store，所以 `nix build .#vuna` 只重建改动的插件与安装拷贝。
 - **树内**：`scripts/dev/dev-loop.sh` 不经 Nix，直接用宿主对象库。它用当前工作树源码构建出的
-  stage 1 编译器增量构建指定包，再按命令 exec 对应的插件二进制（编译器命令直接 exec
+  native 编译器（`src-vunac`）增量构建指定包，再按命令 exec 对应的插件二进制（编译器命令直接 exec
   编译器），并组装 `VUNA_BASE` / `VUNAC` / `VUNA_EXEC_PATH`（以及 `VUNA_WASM_RUNNER`）：
 
   ```console
@@ -49,9 +49,9 @@
 - 包状态与包对象都在包 / 项目内（`<pkg>/.vuna`、`<项目根>/.vuna/packages`；`VUNA_PKG_STATE`
   覆盖包状态，包目录只读时回退到 `$XDG_CACHE_HOME/vuna/pkg-state`）。依赖包按接口复用；
   `--no-build` 只组装环境。
-- 构建和执行固定用同一个 stage 1 编译器（路径缓存在 `.local/dev-loop/compiler`）；要试刚
+- 构建和执行固定用同一个 native 编译器（路径缓存在 `.local/dev-loop/compiler`）；要试刚
   编出的工作树编译器，用 `--compiler packages/compiler/vunac/.output/bin/vunac`。
-- 换分支 / rebase 后旧编译器可能读不懂新源码：删 `.local/dev-loop/compiler` 重新取 stage 1。
+- 换分支 / rebase 后旧编译器可能读不懂新源码：删 `.local/dev-loop/compiler` 重新取 native 编译器。
 - 稳态速度的前提是对象库已经热过；空 store 上第一次 `check .` 要付完整精化。读数自己量，
   不要跨机器比较（口径见 [performance.md](performance.md)）。
 

@@ -36,7 +36,7 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
 
 ## 硬门禁（改到相关面时必须确认）
 
-- **自举锚点**：改编译器闭包后确认「锚点能编译新源码」——`nix build .#vunac-native` 或
+- **自举锚点**：改编译器闭包后确认「锚点能编译新源码」——`nix build .#src-vunac` 或
   `checks.bootstrap-selfhost`（stage2 == stage3）；新语法先以旧语法落地，锚点前进后再用。
 - **隐藏效果守卫**：`sh checks/lib/eff-boundary.sh`（零容忍，无基线、无例外）；编译器 / 工具链
   不得用 `runPure` 在纯签名里隐藏 Eff 执行。

@@ -23,7 +23,7 @@
 
 | 契约 | 说明 |
 | --- | --- |
-| 搜索目录 | `<exeDir>` → `$VUNA_EXEC_PATH`（冒号分隔）。**不扫 `PATH`**：那里可能有别的 `vuna-*` 工具（`vunac-bootstrap` / `vunac`），不是插件 |
+| 搜索目录 | `<exeDir>` → `$VUNA_EXEC_PATH`（冒号分隔）。**不扫 `PATH`**：那里可能有别的 `vuna-*` 工具（`release-vunac` / `vunac`），不是插件 |
 | 候选 | 文件名 `vuna-<domain>`（无点、非 `vuna` 自身） |
 | `vuna-<domain> --vuna-describe` | 打印命令表（stdout） |
 | `vuna-<domain> --vuna-describe FILE` | 把命令表写到 FILE（入口用这个形态收集，子进程 stdout/stderr 被丢弃） |
@@ -49,9 +49,10 @@
 
 `--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
 没有独立插件、也不编码 IR；native 的 IR 调试入口是 `packages/compiler/vunac/app/Debug/NativeIr.vuna`
-（构建为 `vuna-native-ir`，见 [debugging.md](debugging.md)）。
+（构建为 `src-vuna-native-ir`，见 [debugging.md](debugging.md)）。
 
-`vunac` 与自举 stage-1 是**同一个产物**：包的入口就是产品插件入口，nix 把它装成两个名字。
+`vunac` 是编译器包的唯一入口；产品安装的 `bin/vunac` 是自举锚点二进制（`release-vunac`），
+native 编译器（`src-vunac`）是同一个入口由锚点编当前源码得到的产物。
 
 describe v1 是行式 TAB 分隔文本（见 `Vuna.Plugin.Describe`）：首行 `vuna-plugin 1 cli <domain>`，
 其余行是 `cmd` / `flag` / `note`。`summary` 与 `synopsis` 放在最后，正文里的空格与 `|` 无需转义。
@@ -116,7 +117,7 @@ vuna help [<command>...]
 源码身份，产物的身份看 `build-id` 与 git 提交。
 
 完整串写在二进制旁的 `build-version`（与 `bin/`、`build-id` 同级），由产品捆绑包与
-`vunac-native` 写入；单独安装的库包/插件没有这个文件时回退编译期的版本号。
+`src-vunac` 写入；单独安装的库包/插件没有这个文件时回退编译期的版本号。
 
 `vuna check` 的检查面：`--lib`（默认，库面）、`--app`（`app/Main.vuna` 入口）、`--tests`
 （`tests/` 下的全部模块，不只用例——`tests/Support/` 这类支持模块也算；测试上下文）、

@@ -217,7 +217,7 @@ obsSample     : String -> Int -> (Int -> a) -> a
 
 下面的命令固定用 `./result/bin/vuna`（同一个二进制反复采样，避免 `nix run` 的每次求值
 开销影响读数）；先 `nix build .#vuna --out-link result`——`result` 是共享 out-link，可能指向
-旧二进制或别的产物（例如上一次 `nix build .#vunac-native`）：
+旧二进制或别的产物（例如上一次 `nix build .#src-vunac`）：
 
 ```console
 d=$(mktemp -d); VUNA_PKG_STATE="$d/store" nix run .#vuna-dev -- obs run --level 1 --sample cpu \

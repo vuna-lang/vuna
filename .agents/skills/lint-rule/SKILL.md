@@ -176,9 +176,9 @@ nix run .#vuna -- lint --no-config --fix --select <rule> packages/tools/cli/test
 改了编译器闭包（base / compiler-base / ir / compiler）之后：
 
 ```console
-nix build .#vunac-native                                   # 锚点能编译新源码
+nix build .#src-vunac                                      # 锚点能编译新源码
 nix develop .#check -c vuna-dev verify run --check bootstrap-selfhost   # stage2 == stage3
-nix build .#vunac-bootstrap                                # 锚点本身（bootstrap.lock 指向的发布产物）
+nix build .#release-vunac                                  # 自举锚点（bootstrap.lock 指向的发布产物）
 ```
 
 锚点只在发布后前进（`scripts/release/pin-bootstrap.sh`），不在特性 PR 里动。
