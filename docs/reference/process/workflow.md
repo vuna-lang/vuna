@@ -77,9 +77,9 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 
 ## 4. 门禁
 
-必需检查是 `verify / gate`：PR 上按 `type` 与 `--changed` 的包图选切片，合并队列与 main push 各按
-profile 跑对应集合；`pr-triage` 自动维护 `type:*`、`kind` 与 `c:<pkg>` 标签。profile、预算与切片
-规则见 [verify.md](../tooling/verify.md)，标签与事件见 [github.md](github.md)。
+必需检查是 `verify / gate`：PR 上按 profile 与 `--changed` 的包图选切片，合并队列与 main push 各按
+profile 跑对应集合；PR 不带类型 / kind / 包归属标签。profile、预算与切片规则见
+[verify.md](../tooling/verify.md)，事件与队列见 [github.md](github.md)。
 
 ```console
 nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main   # 预览 CI 会跑什么

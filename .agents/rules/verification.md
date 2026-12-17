@@ -65,8 +65,8 @@ nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 nix develop .#check-native -c vuna-dev verify run --profile bump       # 本地完整验收
 ```
 
-- PR 的**必需检查是 `verify / gate`**：计划器按 `type` 与 `--changed` 的包图选切片，matrix 按分片
-  并行，`verify / gate` 收齐结论；展示标签由 `pr-triage` 维护（技能 `vuna-pr`）。
+- PR 的**必需检查是 `verify / gate`**：计划器按 `--changed` 的包图与 profile 选切片，matrix 按分片
+  并行，`verify / gate` 收齐结论。
 - 本地要跑完整层用 `--profile main` / `--profile bump`（手动 `gh workflow run verify.yml` 等价于
   `bump`），没有 profile 标签。`backends` / `native` 不进 PR 门禁：wasm 矩阵在合并队列与 bump 跑，
   native conformance 只在 bump。

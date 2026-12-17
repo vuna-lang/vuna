@@ -46,7 +46,8 @@ gh issue list --search 'status:todo'
 1. 查重：`gh issue list --state all --search "<关键词> in:title,body" --limit 20`。
 2. 补全背景、目标 / 非目标、方案、验收标准。
 3. 补元信息：`gh issue edit <n> --type Bug`（或 Feature / Chore / Refactor / Perf / Docs / Test /
-   Epic）、`c:<pkg>` 标签（多包加多个）、`scripts/github/issue.sh priority <n> P1`，按需加 milestone。
+   Epic）、`scripts/github/issue.sh package <n> <pkg>[,<pkg>...]`（原生 `Package` 字段，多包可重复）、
+   `scripts/github/issue.sh priority <n> P1`，按需加 milestone。
 4. 建关系：`--parent <epic>`、`--add-blocked-by <m>`、`scripts/github/issue.sh relate <n> <m>`；来源
    链接写正文。
 5. 移除 `needs-refinement`；未排期保持待办池，已排期 assign 或 `scripts/github/issue.sh status <n>
@@ -56,14 +57,14 @@ gh issue list --search 'status:todo'
 `needs-refinement` 表示内容或元信息没准备好，不是优先级；等用户回答时可同时加 `needs-info`。
 
 **Agent 发现的后继任务**：创建前搜 open + closed，已有就评论补充。正文写来源（PR / issue / commit
-/ `file:line`）、影响面、建议方案、验收标准；设原生类型与 `c:<pkg>` 标签，默认待办池，属于方向时挂
+/ `file:line`）、影响面、建议方案、验收标准；设原生类型与 `Package` 字段，默认待办池，属于方向时挂
 到 epic 的 sub-issue。
 
 ## 标签
 
-**type**（PR 门禁路由）：issue 类型是 org 级 issue type（`Bug` / `Feature` / `Chore` / `Refactor` /
-`Perf` / `Docs` / `Test` / `Epic`），不是标签。`type:*` 只出现在 PR 上，由 `pr-triage` 从标题前缀与
-关联 issue 的 type 派生，`verify` 计划器用它选检查。
+**类型**（原生 issue type）：`Bug` / `Feature` / `Chore` / `Refactor` / `Perf` / `Docs` / `Test` /
+`Epic`，用 `gh issue edit <n> --type ...` 设置；`scripts/github/issue-triage.sh` 也会把 Conventional
+Commits 标题前缀（`fix(...)` / `feat(...)` / `perf(...)` …）映射成对应类型。
 
 **priority**（原生字段）：`Urgent` / `High` / `Medium` / `Low` ↔ `P0` / `P1` / `P2` / `P3`：
 
@@ -76,23 +77,23 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 blocked by / blocking 用 `--add-blocked-by` / `--add-blocking`；relates to 用
 `scripts/github/issue.sh relate`；duplicate 用 `gh issue close --reason duplicate --duplicate-of`。
 
-**kind**（改动类别，`pr-triage` 从路径派生）：`code`（包内 `lib/` / `app/` / `vuna.toml`）、`test`
-（`tests/`、根 `test/` / `bench/`）、`ci`（Actions、`.githooks/`、`nix/`、`checks/`、`scripts/`、
-flake）、`docs`（`docs/`、`.agents/`、`.md`，含只改注释的 `.vuna`）、`meta`（根未分类文件）、
-`bootstrap`（`bootstrap.lock`，优先合并）。只改注释 / 空白的 `.vuna` 在门禁分类里算 `docs`，但标签
-只按路径派生；权威判定以 `vuna-dev verify plan --changed REV` / `vuna-test --changed` 为准。
+**Package**（原生 org 字段，multi_select）：issue 的包归属，取值是 `vuna.toml` 的成员包名（如
+`vunac`、`base`、`toolkit-core`），可多选：
 
-**c:<pkg>**（工作区包归属）：与 `vuna.toml` 成员一一对应，清单只在
-[`.github/labels.yml`](../../../.github/labels.yml)（新增成员时同步）。表示「本次实际改到哪个包」，
-一个 PR 可有多个；关联 issue 的 `c:*` 不复制到 PR。`kind + c:<pkg>` 只用于筛选与归属，不决定门禁
-（依赖传播由 `Vuna.Toolkit.Changed` 在门禁侧算）。`area:*` / `pkg:*` 已退役，未登记标签用
-`github-labels.sh --prune` 清理。
+```console
+scripts/github/issue.sh package <n> vunac,toolkit-core
+scripts/github/issue.sh show <n>                     # 类型 / 状态 / priority / Package
+gh api "repos/vuna-lang/vuna/issues?issue_field_values=Package:vunac&state=open" --jq '.[].number'
+```
+
+字段定义由 `scripts/github/issue-fields.sh --sync` 声明式同步（需要 `admin:org`）。
 
 **控制**：`needs-refinement`（等 agent 查重补全）、`needs-info`（等用户补充）、`blocked`（PR 暂缓，
 automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事故单与修复 PR）、`breaking`、
 `no-issue`（PR-only）、`backend`（后端矩阵提示，本地先跑 wasm / native conformance）。
 
-标签定义由 `scripts/github/github-labels.sh` 同步；issue status / type / Priority 不在标签表里。文档
+门禁选择不看标签：profile 与 `vuna-dev verify plan --changed REV` 的包图决定切片。标签定义由
+`scripts/github/github-labels.sh` 同步；issue status / type / priority / Package 不在标签表里。文档
 和注释引用 issue 统一写 `gh#N`。开 PR 与 issue 联动的步骤见 [workflow.md](workflow.md) §3。
 
 ## 门禁：profile + 计划器
@@ -118,7 +119,7 @@ automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事�
 构建自举链再把 stage2 交给门禁）；`release.yml` 不跑门禁，只校验 bump 留下的 `proof-<tree>` 后发布。
 `_verify.yml` 三步：
 
-1. `plan`：labels（`type:*` 与 `bootstrap`，只读 git / gh，不装 Nix）+ 4 个槽并行预热
+1. `plan`：`--changed` 派生改动面（只读 git / gh，不装 Nix）+ 4 个槽并行预热
    `.#prewarm-compiler`（`warm=tools` 再补 `.#prewarm-tools`）+ `verify plan --profile ...
    --max-jobs 12 --json` 写 `plan.json`；执行 matrix 从 `groups` 派生（fast 合成 `core`，组数上限
    12），统计写 step summary 并上传 `ci-scope`。
@@ -131,7 +132,7 @@ automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事�
 ```console
 nix develop .#check -c vuna-dev verify plan --profile pr --changed origin/main
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
-nix develop .#check -c vuna-dev verify run --profile merge --changed origin/main --label type:perf
+nix develop .#check -c vuna-dev verify run --check vunac-growth   # 成本 / 增长类只登记在 bump，点名跑
 ```
 
 本地跑完整层用 `--profile main` / `--profile bump`；手动 `gh workflow run verify.yml` 等价于 `bump`
@@ -238,16 +239,18 @@ gh issue list --search 'status:todo'
 gh issue list --search 'status:backlog' --label needs-refinement
 gh issue list --type Epic
 gh issue list --label main-red --state open
-gh issue list --label c:vunac --state all --search "elab in:title,body"
+gh api "repos/vuna-lang/vuna/issues?issue_field_values=Package:vunac&state=open" --jq '.[].number'
 gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].number'
 ```
+
+同一包的 issue 也按正文路径搜：`gh issue list --search '"packages/tools/lsp" in:body'`。
 
 ## 故障
 
 | 现象 | 处理 |
 | --- | --- |
 | `verify / gate` 一直 Expected | 确认 `verify.yml` 在当前分支已生效、`plan` / `run` 有结论；首次上线先在测试 PR 确认 check 名再写进 ruleset |
-| 切片选错检查 | 本地跑 `verify plan --profile pr --changed origin/main`，再看 `type:*` 与 diff；`code` / `c:<pkg>` 不参与选择 |
+| 切片选错检查 | 本地跑 `verify plan --profile pr --changed origin/main`，对照 diff 看计划；切片只由 profile 与 `--changed` 的包图决定 |
 | 一直 `BEHIND` | 正常，不要 rebase |
 | 全绿 `CLEAN` 但不入队 | GitHub 回归（community#209348）：等 sweep，或 `merge-queue.sh sweep` / `enqueue <n>` |
 | `BLOCKED` 且 gate Expected | 最新 suite 被取消（gh#399）：巡检会重跑；不恢复时 `gh workflow run verify.yml --ref <branch>` |
@@ -260,4 +263,3 @@ gh api "repos/vuna-lang/vuna/issues?issue_field_values=priority:High" --jq '.[].
 | `pr-triage` 等没跑 | 它们是 `pull_request_target`，改动要先合入 main；`startup_failure` 先补 Actions 策略 |
 | `issue.sh status` 写不进 | issue 已关闭不能设 open 类状态；status 是 public preview，未开通时 REST 忽略该字段 |
 | 标签同步失败 | `github-labels.sh --sync`；未登记标签 `--prune` |
-| PR 没有 `kind` / `c:<pkg>` | `pr-labels.sh` 做路径映射；新增成员包时补 `.github/labels.yml` 的 `c:*` |

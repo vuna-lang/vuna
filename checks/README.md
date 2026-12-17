@@ -41,7 +41,6 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
 | `always` | 不看改动，任何非受限 profile 都选它 |
 | `pkg:<包名>` | 该包（或经 `lib` 依赖反向闭包命中它的包）改动时进入 |
 | `kind:test` / `kind:ci` / `kind:docs` / `kind:meta` / `kind:editor` / `kind:web` | 非包代码面改动时进入（`kind:test` 同时是测试类检查自身的 kind） |
-| `type:<PR 类型>` | PR 的 `type:*` 标签命中时进入（由 PR 标题的 Conventional Commits 前缀或 issue type 派生） |
 | `side:compiler` / `side:tools` | 改动落在该侧时进入；两侧都写表示两侧都进 |
 | `bootstrap` | `bootstrap.lock` 改动时进入 |
 | `only:<profile>` | 只在这些 profile 里跑，可重复；取值必须是存在的 profile 名或挂起标记 `deferred` |
@@ -117,7 +116,7 @@ runner（`Vuna.Dev.Verify.Run`）在执行前把下列占位符在 **argv 与 `e
 4. **`cost` 选哪个？** 只有耗时，不表达重要性。`fast` = 秒级到几十秒、每个编辑循环都能跑；
    `standard` = 分钟级；`slow` = 需要重构建或长跑（e2e、perf、产物对比）。选完再按 CI 实测填
    `weight`，估法见 [verify.md](../docs/reference/tooling/verify.md#单条-check-示例)。
-5. **哪些 profile 会跑？** 写清触发词（`always` / `pkg:*` / `kind:*` / `type:*` / `side:*` /
+5. **哪些 profile 会跑？** 写清触发词（`always` / `pkg:*` / `kind:*` / `side:*` /
    `bootstrap`）与 `only:*`。`verify validate` 会替你把关覆盖：`release` 必须选中所有非挂起项、
    非切片条目在 `bump` 下不得为空、`fast` 条目要能由自己的触发词在 `precommit` 被选中、
    `only:*` 取值必须存在。
@@ -161,7 +160,7 @@ CI 的事件到 profile 的映射由 `.github/workflows/verify.yml` 固定：`pu
   `merge` 再加上 `slow` 与 `only:merge` 的全量项。
 - **非正确性检查降频**：性能、增长、成本模型、后端矩阵、产物与全量套件都在 `only:bump`
   或 `only:merge`；`vuna-perf-programs` / `vuna-artifacts` 是 `only:release`。
-- **perf / cost / growth 不进 PR**：所有 `kind:perf` 与 `type:perf` 条目都在 `bump` 或 `release`；
+- **perf / cost / growth 不进 PR**：所有 `kind:perf` 条目都在 `bump` 或 `release`；
   性能定位按 [performance.md](../docs/reference/tooling/performance.md) 的规程做，不靠门禁全量。
 - **`main` 只兜底**：跑未写 `only:*` 的 `fast` + `standard` 项，不看触发词。
 - **本地全量**用 `bump`（完整门禁；含 native 自举要用 `nix develop .#check-native`）与
@@ -209,7 +208,7 @@ nix develop .#check-native -c vuna-dev verify run --profile bump                
 ```
 
 - `--changed REV` 用 `Vuna.Toolkit.Changed` 从 diff 派生 `pkg:*` / `kind:*` / `side:*` 标签；
-  带 `--changed` 时 `--label` 只接受 `type:*` 与 `bootstrap`。
+  计划只由 `--changed` 与 profile 决定，没有从 PR 标签接入的输入。
 - `--check` 接受 `id` 与 `id@i/N`，直接点名、不走 profile 选择（`only:*` 也不参与）——
   挂起项只能这样手动跑。
 - `--host` 把缺能力降级成 `skip(env)`，结果不计 CI 口径；CI 不用它。
