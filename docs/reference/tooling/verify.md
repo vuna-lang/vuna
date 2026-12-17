@@ -53,7 +53,7 @@ profile 是一组预算内的选择规则，不是检查清单：
 | --- | --- | --- | --- | --- |
 | `edit` | 本地编辑循环 | `fast` | `seeds`（只认直接改动的包） | ≤ 2 min |
 | `precommit` | 提交前 | `fast` + `standard` | `seeds` | ≤ 5 min（300 s） |
-| `pr` | PR 门禁 | `fast` + `standard` + `slow` 样本 | `closure`（反向闭包） | ≤ 8 min（480 s） |
+| `pr` | PR 门禁 | `fast` + `standard` | `closure`（反向闭包） | ≤ 8 min（480 s） |
 | `merge` | 合并队列 | `pr` + 命中的 `slow` | `closure` | ≤ 18 min（1080 s） |
 | `main` | 主分支推送兜底 | 全部 `fast` + `standard`（`only:main`） | `all` | 不限 |
 | `bump` | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all` | 不限 |
@@ -72,8 +72,7 @@ git 失败或改动里出现全局路径（根 `vuna.toml` / `checks/ledger/`）
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
 检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
-`bump` / `release` 覆盖全部；`pr` 的 `slow` 只取 `sample = true` 的样本（当前 case 未登记样本），
-其余 `slow` 由 `main` / `bump` 承接。
+`bump` / `release` 覆盖全部；`pr` 只跑 `fast` + `standard`，其余 `slow` 由 `merge` / `bump` 承接。
 
 ## 单条 check 示例
 
@@ -111,7 +110,7 @@ exit = 0
   `deferred`。`bump` 是发布前在 bump PR 上跑的唯一全量门禁；`release` 保留为本地复现。
   每一条 `deferred` 都必须在 `checks/data/release-omissions.toml` 里带 issue 登记；漏登记
   （静默漏检）与修好后没删条目（清单过期）都会被 `verify validate` 拒绝。
-- `shard` / `sample` / `warm:*`：是否可切分、是否作为 `slow` 样本参与 `pr`、执行前预热组。
+- `shard` / `warm:*`：是否可切分、执行前预热组。
 
 触发条件写在每条检查自己身上，新增检查时一并声明，不再维护一份与登记表分离的集中计划。
 

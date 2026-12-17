@@ -154,10 +154,7 @@ tagsOf : CheckSpec -> List String
 tagsOf spec =
   append (map (\p => "pkg:${p}") spec.checkTriggers.trigPackages)
     $ append (map (\k => "kind:${k}") spec.checkTriggers.trigKinds)
-    $ append ["kind:${spec.checkKind}"]
-    $ append
-      (if spec.checkSample then ["sample"] else [])
-      (if spec.checkShard then ["shard"] else [])
+    $ append ["kind:${spec.checkKind}"] $ if spec.checkShard then ["shard"] else []
 
 -- | 内部：跨切片分配 case。
 --
