@@ -5,7 +5,7 @@ tags = ["kind:static", "side:compiler", "pkg:vuna-dev", "pkg:vuna-obs", "kind:ci
 weight = 58
 requires = ["alt-native", "vunac", "vuna-dev"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
-subject = "stage1"
+subject = "native"
 description = "trace / JSON 可观测性结构"
 
 [[observe]]

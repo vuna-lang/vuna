@@ -154,10 +154,10 @@ jobs:
         run: |
           set -- ".#prewarm-${WARM:-compiler}"
           if [ "$NATIVE" = "true" ]; then
-            set -- "$@" .#vunac-native
+            set -- "$@" .#src-vunac
           fi
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            set -- "$@" .#vunac-native
+            set -- "$@" .#src-vunac
           fi
           paths=$(nix build --no-link --print-out-paths "$@")
           # shellcheck disable=SC2086
@@ -187,11 +187,11 @@ jobs:
       - name: 预热工具链
         run: nix build --max-jobs 4 --cores 1 --no-link ".#prewarm-${{ needs.plan.outputs.warm }}"
 
-      # stage1 = 当前源码由锚点编译出的编译器；`subject = "stage1"` 的检查用它验证当前
-      # codegen / 后端，而不是已发布锚点的行为。
-      - name: 预热 stage1
+      # native = 当前源码由锚点编译出的编译器（`src-vunac`）；`subject = "native"` 的检查
+      # 用它验证当前 codegen / 后端，而不是已发布锚点的行为。
+      - name: 预热 native 编译器
         if: matrix.item.native
-        run: nix build --max-jobs 4 --cores 1 --no-link .#vunac-native
+        run: nix build --max-jobs 4 --cores 1 --no-link .#src-vunac
 
       # 发布流水线的被测对象：这一版自己的编译器（stage2 == stage3）。解包后由
       # `verify-object.sh` 把它装成 `VUNA_BOOTSTRAP` / `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH`。

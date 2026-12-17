@@ -5,7 +5,7 @@ tags = ["kind:static", "side:compiler"]
 weight = 1
 requires = ["alt-native", "vunac"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
-subject = "stage1"
+subject = "native"
 description = "栈切换 0 分配 + 挂起 fiber 的 GC 根 + 槽复用"
 
 [[observe]]

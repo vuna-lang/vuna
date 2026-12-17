@@ -36,9 +36,9 @@ rec {
 
   # Core 内建产物生成器：用**自举锚点**把
   # `packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna` 编成独立二进制。二进制只装在
-  # `$out/bin/vunac`；`vuna-core-state` 与 devShell / 构建派生在仓库根布局里运行它生成真实产物。
-  vuna-builtin-artifact = mkStage {
-    name = "vuna-builtin-artifact-${version}";
+  # `$out/bin/vunac`；`src-vuna-core-state` 与 devShell / 构建派生在仓库根布局里运行它生成真实产物。
+  src-vuna-builtin-artifact = mkStage {
+    name = "src-vuna-builtin-artifact-${version}";
     description = "generate Vunac.Builtin.CoreState from packages/shared/core";
     mainProgram = "vunac";
     build = ''
@@ -60,8 +60,8 @@ rec {
   # 真正的内建 `Core` 产物：构建期从 `packages/shared/core` 生成，不入库。
   # 一份完整精化接口（编译器用），一份表面投影（导出表 + fixity，工具链用）；同一次精化、
   # 同一份真源。
-  vuna-core-state =
-    pkgs.runCommand "vuna-core-state-${version}"
+  src-vuna-core-state =
+    pkgs.runCommand "src-vuna-core-state-${version}"
       {
         meta.description = "generated Core artifacts from packages/shared/core (elab unit + tool surface)";
       }
@@ -72,14 +72,14 @@ rec {
         export VUNA_ELAB_FULL=1
         export VUNA_PKG_STATE="$TMPDIR/state"
         mkdir -p "$VUNA_PKG_STATE"
-        ${vuna-builtin-artifact}/bin/vunac --pkg packages/shared/core \
+        ${src-vuna-builtin-artifact}/bin/vunac --pkg packages/shared/core \
           --out "$out/CoreState.vuna" \
           --surface-out "$out/CoreSurface.vuna"
       '';
 
   # 构建期生成的版本模块（发布序列上的版本号）。会编译 vuna 源码的派生都通过
   # `installBuiltinArtifacts` 把它装进被拷贝的包源码树，覆盖仓库里提交的占位模块。
-  vuna-version-module = pkgs.runCommand "vuna-version-module" { } ''
+  src-vuna-version-module = pkgs.runCommand "src-vuna-version-module" { } ''
     mkdir -p "$out"
     cp ${pkgs.writeText "Version.vuna" buildInfo.module} "$out/Version.vuna"
   '';
@@ -89,29 +89,29 @@ rec {
   installBuiltinArtifacts = ''
     if [ -d packages/shared/compiler-base ]; then
       mkdir -p packages/shared/compiler-base/lib/Vunac/Base
-      cp ${vuna-version-module}/Version.vuna packages/shared/compiler-base/lib/Vunac/Base/Version.vuna
+      cp ${src-vuna-version-module}/Version.vuna packages/shared/compiler-base/lib/Vunac/Base/Version.vuna
       chmod u+w packages/shared/compiler-base/lib/Vunac/Base/Version.vuna
     fi
     if [ -d packages/compiler/vunac-driver ]; then
       mkdir -p packages/compiler/vunac-driver/lib/Vunac/Builtin
-      cp ${vuna-core-state}/CoreState.vuna packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
+      cp ${src-vuna-core-state}/CoreState.vuna packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
       chmod u+w packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
     fi
     if [ -d packages/tools/toolkit-core ]; then
       mkdir -p packages/tools/toolkit-core/lib/Vuna/Toolkit
-      cp ${vuna-core-state}/CoreSurface.vuna packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
+      cp ${src-vuna-core-state}/CoreSurface.vuna packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
       chmod u+w packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna
     fi
   '';
 
   # 完整构建串（`<version>[.local.<日期>]`）：发布流水线在小步骤里读它，不必为此构建整个
   # `vuna` 捆绑包；`VUNA_BUILD_KIND` 与 bundle 用同一个（需要 `nix --impure`）。
-  vuna-build-version = pkgs.writeText "vuna-build-version" "${buildInfo.full}\n";
+  src-vuna-build-version = pkgs.writeText "src-vuna-build-version" "${buildInfo.full}\n";
 
   # native 后端的 IR 调试入口（`packages/compiler/vunac/app/Debug/NativeIr.vuna`）：只服务
   # 工具 / 排障（`vuna-dev ir dump --after native.*` 转发到这里），不发布、不进 bundle。
-  vuna-native-ir = mkStage {
-    name = "vuna-native-ir-${version}";
+  src-vuna-native-ir = mkStage {
+    name = "src-vuna-native-ir-${version}";
     description = "native backend IR dump (debug entry)";
     mainProgram = "vuna-native-ir";
     build = ''
@@ -129,11 +129,11 @@ rec {
 
   packages = {
     inherit
-      vuna-builtin-artifact
-      vuna-core-state
-      vuna-version-module
-      vuna-build-version
-      vuna-native-ir
+      src-vuna-builtin-artifact
+      src-vuna-core-state
+      src-vuna-version-module
+      src-vuna-build-version
+      src-vuna-native-ir
       ;
     core-state-stub = coreStateStub;
   };

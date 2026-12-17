@@ -11,11 +11,11 @@
   policy,
 }:
 let
-  # 自动化工具面：自举锚点编译器 + 策略表里 `automation = true` 的插件，用
+  # 自动化工具面：自举锚点编译器（`release-vunac`）+ 策略表里 `automation = true` 的插件，用
   # `VUNA_EXEC_PATH` 组合；不依赖产品捆绑包 `vuna`。编译器用锚点，与库包 store、
   # 插件 identity 文件同源。
   automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") (
-    [ packages.vunac-bootstrap ] ++ map (dir: plugins.byDir.${dir}) (policy.select "automation" true)
+    [ packages.release-vunac ] ++ map (dir: plugins.byDir.${dir}) (policy.select "automation" true)
   );
 
   # 工作树里的内建 `Core` 产物是构建输出（不入库）：一份完整精化接口、一份表面投影
@@ -37,13 +37,13 @@ let
     }:
     let
       pluginPackages = [
-        packages.vunac-bootstrap
+        packages.release-vunac
       ]
       ++ map (dir: plugins.byDir.${dir}) (policy.select "checkShell" "always")
       ++ lib.optionals toolsScope (map (dir: plugins.byDir.${dir}) (policy.select "checkShell" "tools"))
       ++ [
-        packages.vuna-builtin-artifact
-        packages.vuna-native-ir
+        packages.src-vuna-builtin-artifact
+        packages.src-vuna-native-ir
       ];
       # 编译器侧的 shell 只给自己选定的后端插件（tools 侧拿全量）。
       execPath =
@@ -69,7 +69,7 @@ let
       shellHook = ''
         root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
         export VUNA_REPO_ROOT="$root"
-        export VUNAC="${packages.vunac-bootstrap}/bin/vunac"
+        export VUNAC="${packages.release-vunac}/bin/vunac"
         export VUNA_DEV="${packages.vuna-dev}/bin/vuna-dev"
         export VUNA_FMT="${packages.vuna-fmt}/bin/vuna-fmt"
         export VUNA_LINT="${packages.vuna-lint}/bin/vuna-lint"
@@ -84,11 +84,11 @@ let
           export VUNA_CHROMIUM="$(ls -d ${pkgs.playwright-driver.browsers-chromium}/chromium-*/chrome-linux64/chrome | head -1)"
         ''}
         export VUNA_RELEASE="${packages.vuna-release}/bin/vuna-release"
-        export VUNA_BUILTIN_ARTIFACT="${packages.vuna-builtin-artifact}/bin/vunac"
-        export VUNA_CORE_STATE="${packages.vuna-core-state}"
+        export VUNA_BUILTIN_ARTIFACT="${packages.src-vuna-builtin-artifact}/bin/vunac"
+        export VUNA_CORE_STATE="${packages.src-vuna-core-state}"
         export VUNA_EXEC_PATH="${execPath}"
-        export VUNA_BOOTSTRAP="${packages.vunac-bootstrap}/bin/vunac"
-        export VUNA_NATIVE_IR="${packages.vuna-native-ir}/bin/vuna-native-ir"
+        export VUNA_BOOTSTRAP="${packages.release-vunac}/bin/vunac"
+        export VUNA_NATIVE_IR="${packages.src-vuna-native-ir}/bin/vuna-native-ir"
         export VUNA_BASE="$root/packages/shared/base"
         export VUNA_OBS_PKG="$root/packages/tools/obs"
         export VUNA_WASM_RUNNER="$root/wasm-host/run.mjs"
@@ -119,23 +119,23 @@ in
   };
 
   # 门禁环境：`check` = 工具面全量（本地默认）；`check-compiler` 只装编译器侧需要的
-  # 插件；native 自举类检查在 check-native / check-native-compiler。
+  # 插件；`subject = "native"` 的检查在 check-native / check-native-compiler。
   check = checkShellOf { toolsScope = true; };
   # CI 的 warm=tools job 按名字取这个 shell，与 `check` 同一份环境。
   check-tools = checkShellOf { toolsScope = true; };
   check-compiler = checkShellOf { toolsScope = false; };
   check-native = checkShellOf {
     toolsScope = true;
-    extraPackages = [ packages.vunac-native ];
+    extraPackages = [ packages.src-vunac ];
     extraHook = ''
-      export VUNA_ALT_NATIVE="${packages.vunac-native}/bin/vunac"
+      export VUNA_ALT_NATIVE="${packages.src-vunac}/bin/vunac"
     '';
   };
   check-native-compiler = checkShellOf {
     toolsScope = false;
-    extraPackages = [ packages.vunac-native ];
+    extraPackages = [ packages.src-vunac ];
     extraHook = ''
-      export VUNA_ALT_NATIVE="${packages.vunac-native}/bin/vunac"
+      export VUNA_ALT_NATIVE="${packages.src-vunac}/bin/vunac"
     '';
   };
 }

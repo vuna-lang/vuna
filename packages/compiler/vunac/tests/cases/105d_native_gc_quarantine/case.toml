@@ -55,5 +55,5 @@ exit = 0
 out-equals = "1"
 
 # 开关本身的行为（`quarantine=` 字段 / 容量上界 / 并行清扫分片 / 关闭时不出现）由
-# `checks.vuna-obs-schema` 在 stage1 口径下覆盖：这个 suite 跑的是 bootstrap 锚点，
+# `checks.vuna-obs-schema` 在 stage1 口径下覆盖：这个 suite 跑的是 自举锚点，
 # 夹具的 runtime 由锚点生成，锚点前进之前看不到新开关。

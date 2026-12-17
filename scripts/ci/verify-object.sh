@@ -8,7 +8,7 @@
 # `compiler-dir` 里要有 `bin/vunac`（发布流水线传的是这一版的 stage2，它与 stage3 逐字节
 # 相同）。装配三处：
 #   * `VUNA_BOOTSTRAP`：`vuna-dev verify` 用它覆盖所有 `subject = anchor` 项的 `VUNAC`；
-#   * `VUNA_ALT_NATIVE`：`subject = stage1` 项通过 `VUNAC = $VUNA_ALT_NATIVE` 取编译器；
+#   * `VUNA_ALT_NATIVE`：`subject = native` 项通过 `VUNAC = $VUNA_ALT_NATIVE` 取编译器；
 #   * `VUNA_EXEC_PATH` 前置：产品面 `compile` 走 CLI 的插件发现，不读 `VUNAC`
 #     （`Vuna.Cli.Discover` 按 exeDir → `VUNA_EXEC_PATH` 的顺序找 `vunac`）。
 set -eu

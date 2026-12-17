@@ -5,7 +5,7 @@ tags = ["kind:backend", "pkg:vunac", "only:merge", "only:bump"]
 weight = 7
 requires = ["alt-native", "vunac", "exec-path", "base"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
-subject = "stage1"
+subject = "native"
 description = "metric 子句不改变 native .s / wasm main.wat 编译产物"
 
 [[observe]]

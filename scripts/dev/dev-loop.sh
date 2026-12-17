@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 树内开发循环：用同一个编译器（默认 stage 1）增量构建插件包，然后直接 exec 目标插件二进制。
+# 树内开发循环：用同一个编译器（默认 native 编译器 `src-vunac`）增量构建插件包，然后直接 exec 目标插件二进制。
 #
 # 为什么不直接 `nix run .#vuna`：产品派生一次构建 7 个插件（十几秒到两分钟），而这里只重建
 # 你指定的包；包状态默认写包内 `.vuna`（`VUNA_PKG_STATE` 可覆盖），所以依赖包走接口复用。
@@ -13,9 +13,9 @@
 #   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / fmt / lint / lsp / repl / test / cost / dev / native / wasm / compiler
 #       --all        构建全部插件（cli / toolchain / dev / native / wasm；不含 compiler）
 #       --no-build   只组装环境，不构建
-#       --no-cache   忽略缓存的编译器路径，重新解析 stage 1
+#       --no-cache   忽略缓存的编译器路径，重新解析 native 编译器
 #       --print-env  打印 `export KEY=VALUE`（可 eval）后退出
-#       --compiler P 指定构建/执行用的编译器；默认 stage 1（路径缓存在 .local/dev-loop/compiler）
+#       --compiler P 指定构建/执行用的编译器；默认 native 编译器（路径缓存在 .local/dev-loop/compiler）
 #   --               之后的参数原样交给目标二进制
 #
 # 例:
@@ -28,7 +28,7 @@
 #   scripts/dev/dev-loop.sh --all -- version
 #   eval "$(scripts/dev/dev-loop.sh --print-env)"
 #
-# 构建与执行用同一个编译器（默认 stage 1，路径缓存在 .local/dev-loop/compiler）：
+# 构建与执行用同一个编译器（默认 native 编译器，路径缓存在 .local/dev-loop/compiler）：
 # 两处用不同身份会让包状态互相 miss。要试刚构建出的工作树编译器，用
 # `--compiler packages/compiler/vunac/.output/bin/vunac`。
 set -euo pipefail
@@ -155,10 +155,10 @@ resolve_compiler() {
       return 0
     fi
   fi
-  log 'resolving .#vunac-native (stage 1)'
+  log 'resolving .#src-vunac (native)'
   local out
-  out=$(nix build --no-link --print-out-paths "$ROOT#vunac-native" | tail -n 1)
-  [ -n "$out" ] || die 'nix build .#vunac-native 没有返回产物路径'
+  out=$(nix build --no-link --print-out-paths "$ROOT#src-vunac" | tail -n 1)
+  [ -n "$out" ] || die 'nix build .#src-vunac 没有返回产物路径'
   mkdir -p "$(dirname -- "$memo")"
   printf '%s/bin/vunac\n' "$out" >"$memo"
   printf '%s/bin/vunac\n' "$out"
@@ -241,9 +241,9 @@ done
 
 ensure_builtin_artifacts() {
   local out
-  out=$(nix build --no-link --print-out-paths "$ROOT#vuna-core-state" | tail -n 1)
-  [ -f "$out/CoreState.vuna" ] || die "找不到 .#vuna-core-state 产物: ${out:-<空>}"
-  [ -f "$out/CoreSurface.vuna" ] || die "找不到 .#vuna-core-state 的表面投影: ${out:-<空>}"
+  out=$(nix build --no-link --print-out-paths "$ROOT#src-vuna-core-state" | tail -n 1)
+  [ -f "$out/CoreState.vuna" ] || die "找不到 .#src-vuna-core-state 产物: ${out:-<空>}"
+  [ -f "$out/CoreSurface.vuna" ] || die "找不到 .#src-vuna-core-state 的表面投影: ${out:-<空>}"
   mkdir -p "$ROOT/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
     "$ROOT/packages/tools/toolkit-core/lib/Vuna/Toolkit"
   cp "$out/CoreState.vuna" "$ROOT/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"

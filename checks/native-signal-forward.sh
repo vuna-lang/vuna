@@ -1,7 +1,7 @@
 #!/bin/sh
 # checks.vuna-native-signal-forward：路由层 `vuna` 被 TERM 时把信号转发给插件子进程。
 #
-# 用**源码当前 codegen**（`VUNA_ALT_NATIVE` = stage 1）编译 `packages/tools/cli`，再跑
+# 用**源码当前 codegen**（`VUNA_ALT_NATIVE` = native 编译器）编译 `packages/tools/cli`，再跑
 # `packages/tools/cli/tests/cases/plugin-kill/smoke.sh`：锚点的运行期要等下一次发布 / pin
 # 才带上转发器，`114_plugin_timeout` 走的是锚点编译的 `$VUNA`，源码回归必须看当前产物。
 set -eu

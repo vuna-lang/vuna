@@ -3,10 +3,10 @@
 #
 # 固定 scratch 时期，argv 指针数组只有 256 项：第 253 个实参起会覆盖字符串区，
 # 子进程 execve 失败后以 127 退出，父进程看不到任何诊断。这条检查用**源码当前
-# codegen**（`VUNA_ALT_NATIVE` = stage 1）编译一个压测程序：`sh -c 'printf ok'`
+# codegen**（`VUNA_ALT_NATIVE` = native 编译器）编译一个压测程序：`sh -c 'printf ok'`
 # 后面带 N 个 60 字节实参，N 覆盖 1 / 253 / 1000 / 5000，要求每次都能正常输出。
 #
-# 用 stage 1 而不是 `$VUNAC`（自举锚点）：锚点的运行期还是旧实现，工具面要等
+# 用 native 编译器（`src-vunac`）而不是 `$VUNAC`（自举锚点）：锚点的运行期还是旧实现，工具面要等
 # 下一次发布 / pin 才会带上新 runtime；源码回归必须看当前 codegen 编出来的产物。
 set -eu
 

@@ -5,7 +5,7 @@ tags = ["kind:perf", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pk
 weight = 6
 requires = ["alt-native", "vunac"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
-subject = "stage1"
+subject = "native"
 description = "构造子密集 / 反向依赖定序的增长率"
 
 [[observe]]
