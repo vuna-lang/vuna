@@ -86,7 +86,7 @@ rc 的聚合），预览版从**上一个发布**算起。
 
 | 阶段 | 触发 | 做什么 |
 | --- | --- | --- |
-| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带发布说明（正式版取 `CHANGELOG.md`，预览版取 `git log`）与计划预览；门禁走 `bump` profile，通过后留 `proof-<tree>`；`please.sh` 等绿后直接 rebase 合并（绕过队列） |
+| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带发布说明（正式版取 `CHANGELOG.md`，预览版取 `git log`）与计划预览；门禁走 `bump` profile，通过后留 `proof-<tree>`；`release/*` 不参与 automerge / 合并队列（proof 按 tree 认证），`please.sh` 等 `verify / gate` 绿后先兜底 dequeue 再 `--admin` rebase 合并（绕过队列） |
 | 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串、跑 `vuna-release check`；已发布的版本直接跳过 |
 | 3. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage3（与 bump 共享缓存），断言 stage2 == stage3；打包 `vunac-<version>` + `.s` 审计 + meta |
 | 4. proof | `release.yml` | 校验 bump 的 `proof-<tree>`，取回 bump 门禁的读数；不重跑门禁 |
@@ -96,7 +96,11 @@ rc 的聚合），预览版从**上一个发布**算起。
 
 - **门禁在 bump PR 上**：`bump` profile 用本版 stage2 跑全部登记项，失败发生在合并之前，不消耗版本
   号；`please.sh` 只在序列错误时中止，其它失败只提示，需要人确认后重新整理 PR。chain / proof /
-  产物级验证任何一步失败都不会建 tag。
+  产物级验证任何一步失败都不会建 tag。门禁守候按名字等 `verify / gate`（repository ruleset 的
+  required check；`gh pr checks --required` 只读分支保护，读不到 ruleset）。
+- **bump PR 不进合并队列**：`release/*` 被 `automerge.yml` 与 `merge-queue.sh sweep` 跳过，因为队列
+  会把组里的多个 PR 重新构建、合并后的 tree 就不再是 proof 认证的 tree。`please.sh` 合并前确认
+  `origin/main` 没前进、兜底 dequeue 一次，再 `gh pr merge --rebase --admin`。
 - **被测对象是本版编译器**：bump 的 `_verify.yml` 用 `compiler-artifact: stage2` 把 `VUNA_BOOTSTRAP` /
   `VUNA_ALT_NATIVE` / `VUNA_EXEC_PATH` 指向它，`anchor` 与 `stage1` 两档都跑在**要发货的那个二进制**
   上；产物级验证因此只断言身份对齐 + hello，不重复全仓自检。
