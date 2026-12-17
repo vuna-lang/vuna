@@ -1,9 +1,10 @@
 -- native 后端的栈帧布局。
 --
--- 帧是**值**：发射器只往 `Frame` 里追加槽（`pushSlot` / `noteSlotCls` / `noteFloatSlotReg`），
--- 封帧之后帧大小、槽类、来参区间、保存寄存器与 xmm 常驻槽都从这一份值读——后段的
--- pass（`Regs` / `Live`）、栈图、prologue 与 `NativeFunc.nfFrame` 用同一个布局，不再各自
--- 回看发射器的状态。
+-- 帧是**值**，槽是**句柄**：发射器只往 `Frame` 里追加槽（`allocSlot` / `noteSlotCls` /
+-- `noteFloatSlotReg`），句柄只能由 `allocSlot` 发出（`MkSlot` 不导出），所以越界的槽引用
+-- 写不出来。封帧之后帧大小、槽类、来参区间、保存寄存器与 xmm 常驻槽都从这一份值读——
+-- 后段的 pass（`Regs` / `Live`）、栈图、prologue 与 `NativeFunc.nfFrame` 用同一个布局，
+-- 不再各自回看发射器的状态。
 --
 -- 槽不复用：槽序号即分配顺序，`frSlots` 同时是 `SlotRef` 的界。取寄存器 / 复用槽属于
 -- 寄存器分配，不在这一层。
@@ -17,6 +18,18 @@ import Base.Data.List as List
 import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Repr
+
+-- | 帧槽句柄。构造子不导出：只有 `allocSlot` 能发句柄。
+export data Slot : Type where
+  MkSlot : Int -> Slot
+
+-- | 读出槽序号（擦除、比较与查表都走它）。
+export slotOf : Slot -> Int
+slotOf (MkSlot n) = n
+
+-- | 两个句柄是否指同一个槽。
+export sameSlot : Slot -> Slot -> Bool
+sameSlot a b = slotOf a == slotOf b
 
 -- | 一个函数的栈帧布局。
 export record Frame(..) where
@@ -40,9 +53,21 @@ frameWithSlots slots argRoom = Frame slots [] argRoom [] []
 export emptyFrame : Int -> Frame
 emptyFrame argRoom = frameWithSlots 0 argRoom
 
--- | 分配下一个槽。
-export pushSlot : Frame -> (Int, Frame)
-pushSlot f = (f.frSlots, { f | frSlots = f.frSlots + 1 })
+-- | 发下一个槽：句柄与帧一起返回。**唯一**的发槽入口——`MkSlot` 不导出，所以槽引用只能是
+--   这里发出的句柄。
+export allocSlot : Frame -> (Slot, Frame)
+allocSlot f = (MkSlot f.frSlots, { f | frSlots = f.frSlots + 1 })
+
+-- | 一次发 `n` 个槽（按顺序）：手写的固定布局 builder 用它拿到句柄。
+export allocSlots : Int -> Frame -> (List Slot, Frame)
+allocSlots n f =
+  if n <= 0 then
+    ([], f)
+  else
+    let
+      p = allocSlot f
+      q = allocSlots (n - 1) (secondOf p)
+    in (firstOf p :: firstOf q, secondOf q)
 
 -- | 登记槽的 kind。槽不复用，所以表只增不减。
 export noteSlotCls : Int -> NCls -> Frame -> Frame
@@ -53,6 +78,10 @@ export slotClsAt : Int -> List (Int, NCls) -> NCls
 slotClsAt _ [] = NClsMissing
 slotClsAt slot (p :: rest) = if firstOf p == slot then secondOf p else slotClsAt slot rest
 
+-- | 槽句柄的 kind；未登记按 `NClsMissing`（可能是指针）处理，照样进栈图。
+export slotClsOf : Frame -> Slot -> NCls
+slotClsOf f sl = slotClsAt (slotOf sl) f.frKinds
+
 -- | 帧大小（字节）：一个保留槽 + `frSlots` 个槽，上取整到 16。
 export frameBytes : Frame -> Int
 frameBytes f = nativeFrameBytes f.frSlots
@@ -62,5 +91,5 @@ export frameWithSaved : List Reg -> Frame -> Frame
 frameWithSaved saved f = { f | frSaved = saved }
 
 -- | 登记常驻 xmm 的拆箱浮点槽。
-export noteFloatSlotReg : Int -> Int -> Frame -> Frame
-noteFloatSlotReg slot reg f = { f | frSpills = (slot, reg) :: f.frSpills }
+export noteFloatSlotReg : Slot -> Int -> Frame -> Frame
+noteFloatSlotReg sl reg f = { f | frSpills = (slotOf sl, reg) :: f.frSpills }
