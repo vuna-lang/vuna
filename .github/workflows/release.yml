@@ -3,7 +3,8 @@ name: release
 # 版本发布：`vuna.toml` 的版本变更（bump PR）落到 main 之后，在**这个合并提交**上校验
 # bump 门禁留下的 proof（同一 tree、锚点、stage2 与门禁登记），通过后才组装这一版的
 # 全部产物、打 tag、发布 Release，最后把 `bootstrap.lock` 指到这一版。
-# 门禁本身不在这里重跑：它已经在 bump PR 上用本版的 stage2 跑完（`verify.yml`）。
+# 门禁本身不在这里重跑：它已经在合并队列的 `merge_group` 上用本版的 stage2 跑完
+# （`verify.yml` 的 `route` 认出 bump 批次，再跑 chain + bump 门禁）。
 #
 # 被测对象与 job 的排法（`docs/reference/process/release.md` §7）：
 #   * `preflight` 先判死配置：必需 secret 不全、版本号不对都不进构建；
@@ -13,7 +14,7 @@ name: release
 #     stage3 逐字节相同）；`bundle` 用 stage2 重建产品包；
 #   * `release` 组装产物、打 tag 并发布；`anchor` 最后把 `bootstrap.lock` 指到这一版（失败
 #     留下 `release-anchor` issue，恢复后自动关闭）；
-#   * 门禁的被测编译器是 bump PR 上的 stage2（与这里 stage3 逐字节相同）；
+#   * 门禁的被测编译器是 merge_group 上的 stage2（与这里 stage3 逐字节相同）；
 #
 # 任何一步失败都不会建 tag，只消耗一个版本号。产物级验证（解包 bundle、身份对齐、
 # native/wasm hello）也在 tag 之前，测的是要发货的东西。

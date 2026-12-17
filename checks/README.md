@@ -140,17 +140,17 @@ nix develop .#check -c vuna-fmt <改动文件>
 profile 是「预算内的选择规则」，不是检查清单。预算与选择的不变量见
 [verify.md](../docs/reference/tooling/verify.md)；下表是与准入相关的部分。
 
-| profile     | 场景                     | cost 范围                    | 是否忽略触发词            | 预算  | 超预算承接  |
-| ----------- | ------------------------ | ---------------------------- | ------------------------- | ----- | ----------- |
-| `edit`      | 本地编辑循环             | `fast`                       | 否                        | 120 s | `precommit` |
-| `precommit` | 本地提交前               | `fast` + `standard`          | 否                        | 300 s | `pr`        |
-| `pr`        | PR 门禁                  | `fast` + `standard`          | 否                        | 480 s | `merge`     |
-| `merge`     | 合并队列                 | `fast` + `standard` + `slow` | 否                        | 900 s | `main`      |
-| `main`      | 主分支兜底               | `fast` + `standard`          | 是（全选，仍看 `only:*`） | 不限  | `bump`      |
-| `bump`      | bump PR / 手动的全量门禁 | 全部                         | 是（不看 `only:*`）       | 不限  | —           |
+| profile     | 场景                       | cost 范围                    | 是否忽略触发词            | 预算  | 超预算承接  |
+| ----------- | -------------------------- | ---------------------------- | ------------------------- | ----- | ----------- |
+| `edit`      | 本地编辑循环               | `fast`                       | 否                        | 120 s | `precommit` |
+| `precommit` | 本地提交前                 | `fast` + `standard`          | 否                        | 300 s | `pr`        |
+| `pr`        | PR 门禁                    | `fast` + `standard`          | 否                        | 480 s | `merge`     |
+| `merge`     | 合并队列                   | `fast` + `standard` + `slow` | 否                        | 900 s | `main`      |
+| `main`      | 主分支兜底                 | `fast` + `standard`          | 是（全选，仍看 `only:*`） | 不限  | `bump`      |
+| `bump`      | bump 批次 / 手动的全量门禁 | 全部                         | 是（不看 `only:*`）       | 不限  | —           |
 
 CI 的事件到 profile 的映射由 `.github/workflows/verify.yml` 固定：`pull_request` → `pr`，
-`release/*` 的 PR → `bump`，`merge_group` → `merge`，push 到 `main` → `main`，
+`merge_group` 命中 bump 批次 → `bump`，其余 `merge_group` → `merge`，push 到 `main` → `main`，
 `workflow_dispatch` → `bump`；`release.yml` 不再重跑门禁，只校验 bump 留下的 `proof-<tree>`。
 
 现状口径：

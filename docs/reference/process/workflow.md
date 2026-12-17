@@ -122,9 +122,9 @@ stage0 是 `bootstrap.lock` 指向的**已发布二进制**，nix 只校验 sha2
 - **不要手改 `bootstrap.lock`**：发布流程之外要修时用 `scripts/release/pin-bootstrap.sh [VERSION]`。
 - 硬要求只有「锚点能编译当前源码」：要用新语法 / 新 API，等含它的版本发布、锚点前进后再改；在那
   之前用 `-- BOOTSTRAP-TODO(<version>): …` 或 `TODO.md` 排期（[release.md](release.md) §5）。
-- 发布分三段：`scripts/release/please.sh <version>` 开 bump PR，绿后 rebase 合并；`release.yml` 在
-  **这个合并提交**上校验 proof、构建产物、打 tag，然后直推锚点（[release.md](release.md) §7）。锚点
-  提交独立成一条 `chore(bootstrap): ...`。
+- 发布分三段：`scripts/release/please.sh <version>` 开 bump PR，绿后入合并队列（`merge_group` 上跑
+  全量门禁并产出 proof）；`release.yml` 在**落地提交**上校验 proof、构建产物、打 tag，然后直推锚点
+  （[release.md](release.md) §7）。锚点提交独立成一条 `chore(bootstrap): ...`。
 
 ## 7. 大任务拆阶段（串行 PR）
 
