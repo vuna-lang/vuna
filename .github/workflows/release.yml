@@ -109,71 +109,41 @@ jobs:
           push: true
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
+      # 链（stage0 → stage3）与三跳的 Cachix push 都在这一个脚本里。
       - name: 自举链（stage0 → stage3）
         env:
           VUNA_BUILD_KIND: release
           VUNA_BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
-          BOOTSTRAP_OUT: bootstrap
-        run: nix develop .#check-compiler -c sh scripts/release/bootstrap.sh "$BOOTSTRAP_OUT"
-
-      # 三跳派生推给门禁与下一次 bump 复用；同一 tree 下链的构建全是 cache hit。
-      - name: Cachix push（自举链）
-        run: |
-          set -a
-          . ./bootstrap/stages.env
-          set +a
-          cachix push vuna-lang "$STAGE1" "$STAGE2" "$STAGE3"
+        run: scripts/release/chain.sh bootstrap
 
       - name: 打包自举产物
         env:
+          VERSION: ${{ needs.preflight.outputs.version }}
           BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
-        run: |
-          version='${{ needs.preflight.outputs.version }}'
-          test -x bootstrap/compiler/bin/vunac
-          test -n "$(find bootstrap/audit/s -type f -name '*.s' -print -quit)"
-          jq -e . bootstrap/compiler/meta.json >/dev/null
-          printf '%s\n' "$BUILD_VERSION" > bootstrap/compiler/build-version
-          tar --zstd -cf "vunac-$version-x86_64-linux.tar.zst" -C bootstrap/compiler .
-          tar --zstd -cf "vunac-$version-x86_64-linux.s.tar.zst" -C bootstrap/audit s
-          cp bootstrap/compiler/meta.json "vunac-$version-x86_64-linux.meta.json"
-          cp bootstrap/compiler/stage-hashes.txt stage-hashes.txt
+        run: scripts/release/package.sh --version "$VERSION" --build-version "$BUILD_VERSION" --out dist
 
-      # 门禁与 bundle 的编译器：链第二跳的产物，与 stage3 逐字节相同（上一步已断言）。
-      # 带上 build-id（身份）与 build-meta.json / build.sh（同一次 pack 的伴生文件），
-      # 让下游看到的编译器目录与链里的一致。
+      # 门禁与 bundle 的编译器：链第二跳的产物，与 stage3 逐字节相同（链本身已断言）。
       - name: 打包本版编译器（stage2）
         env:
           BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
-        run: |
-          set -a
-          . ./bootstrap/stages.env
-          set +a
-          test -x "$STAGE2/bin/vunac"
-          test -f "$STAGE2/build-id"
-          mkdir -p stage2/bin
-          cp "$STAGE2/bin/vunac" stage2/bin/vunac
-          cp "$STAGE2/build-id" stage2/build-id
-          cp "$STAGE2/build-meta.json" stage2/build-meta.json
-          cp "$STAGE2/build.sh" stage2/build.sh
-          printf '%s\n' "$BUILD_VERSION" > stage2/build-version
-          tar --zstd -cf compiler.tar.zst -C stage2 .
+        run: scripts/release/chain.sh stage2 "$BUILD_VERSION" compiler.tar.zst
 
       - uses: actions/upload-artifact@v4
         with:
           name: vunac
-          path: vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
+          path: dist/vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
           retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
           name: vunac-s
-          path: vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.s.tar.zst
+          path: dist/vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.s.tar.zst
           retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
           name: vunac-meta
           path: |
-            vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.meta.json
-            stage-hashes.txt
+            dist/vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.meta.json
+            dist/stage-hashes.txt
           retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
@@ -323,29 +293,9 @@ jobs:
           path: reports
 
       - name: 整理读数
-        run: |
-          version='${{ needs.preflight.outputs.version }}'
-          # `actions/download-artifact` 把上传路径的公共前缀 `.ci/checks` 去掉，文件落到
-          # `reports/<check>/<file>`；只取这一层，子目录（如 cost 自测夹具）不进资产。
-          files=$(find reports -type f \( -name '*.json' -o -name '*.jsonl' \) |
-            grep -E '^reports/[^/]+/[^/]+$' || true)
-          found=$(printf '%s\n' "$files" | grep -c . || true)
-          if [ "$found" -lt 4 ]; then
-            echo "缺少读数（期望 programs / artifacts / cost-baseline / cost-check，实际 $found 个）" >&2
-            find reports -type f >&2 || true
-            exit 1
-          fi
-          # 资产是扁平的：`readings-<version>-<check>-<file>`（目录名同时是 check 名）。
-          printf '%s\n' "$files" | while IFS= read -r f; do
-            [ -n "$f" ] || continue
-            check=$(basename "$(dirname "$f")")
-            cp "$f" "assets/readings-$version-$check-$(basename "$f")"
-          done
-          for want in vuna-perf-programs-programs.json vuna-artifacts-artifacts.json \
-            vuna-cost-regression-cost-baseline.jsonl vuna-cost-regression-cost-check.json; do
-            test -f "assets/readings-$version-$want" || { echo "缺少读数 $want" >&2; exit 1; }
-          done
-          ls -1 "assets/readings-$version-"*
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: scripts/release/readings.sh collect --from reports --into assets --version "$VERSION"
 
       - name: 组装摘要清单
         run: |
@@ -428,10 +378,7 @@ jobs:
           mkdir -p downloaded
           gh release download "v$VERSION" --dir downloaded
           ( cd downloaded && sha256sum -c SHA256SUMS )
-          for want in vuna-perf-programs-programs.json vuna-artifacts-artifacts.json \
-            vuna-cost-regression-cost-baseline.jsonl vuna-cost-regression-cost-check.json; do
-            test -f "downloaded/readings-$VERSION-$want"
-          done
+          scripts/release/readings.sh verify --dir downloaded --version "$VERSION"
 
   # 锚点在任何开发环境的下一次构建生效：只改 `bootstrap.lock`，直推 main。
   # 发布侧的门禁（`release` profile + 自举链 + 产物级验证）比 main 的 verify 更严；push 之后
@@ -459,32 +406,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
           VERSION: ${{ needs.preflight.outputs.version }}
-        run: |
-          test -n "$PUSH_TOKEN" || { echo "缺少 AUTOMERGE_TOKEN secret" >&2; exit 1; }
-          echo "push token identity: $(GH_TOKEN="$PUSH_TOKEN" gh api user --jq .login 2>/dev/null || echo '<not a user token>')"
-          git fetch -q origin main
-          git checkout -q -B main origin/main
-          if grep -qx "version = \"$VERSION\"" bootstrap.lock; then
-            echo "bootstrap.lock 已指向 v$VERSION，跳过"
-            exit 0
-          fi
-          sh scripts/release/pin-bootstrap.sh "$VERSION"
-          git add bootstrap.lock
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "chore(bootstrap): 锚点指向 v$VERSION 的发布产物"
-          # actions/checkout 在 http.extraheader 里写入了 GITHUB_TOKEN 的 Authorization；
-          # 它会盖掉 URL 里的 PAT，必须清掉才会按 PAT 的身份推送（PAT 才有 ruleset bypass）。
-          git config --local --unset-all http.https://github.com/.extraheader 2>/dev/null || true
-          git remote set-url origin "https://x-access-token:${PUSH_TOKEN}@github.com/${{ github.repository }}.git"
-          # main 可能在构建期间前进：重试几次 fast-forward push。
-          for _ in 1 2 3; do
-            if git push -q origin main; then
-              echo "bootstrap.lock → v$VERSION 已直推 main"
-              exit 0
-            fi
-            git fetch -q origin main
-            git rebase -q origin/main || { git rebase --abort; break; }
-          done
-          echo "直推 main 失败（连续冲突）" >&2
-          exit 1
+        run: scripts/release/pin-anchor.sh "$VERSION"

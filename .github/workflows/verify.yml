@@ -65,37 +65,22 @@ jobs:
         env:
           VUNA_BUILD_KIND: release
         run: |
-          out=$(nix build --impure --no-link --print-out-paths .#vuna-build-version | tail -1)
-          echo "buildVersion=$(cat "$out")" >> "$GITHUB_OUTPUT"
+          build_version=$(scripts/release/build-version.sh)
+          echo "buildVersion=$build_version" >> "$GITHUB_OUTPUT"
 
+      # 链本身（stage0 → stage3）与三跳的 Cachix push 都在这一个脚本里。
       - name: 自举链（stage0 → stage3）
         env:
           VUNA_BUILD_KIND: release
           VUNA_BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
-        run: nix develop .#check-compiler -c sh scripts/release/bootstrap.sh bootstrap
-
-      - name: Cachix push（自举链）
-        run: |
-          set -a
-          . ./bootstrap/stages.env
-          set +a
-          cachix push vuna-lang "$STAGE1" "$STAGE2" "$STAGE3"
+        run: scripts/release/chain.sh bootstrap
 
       - name: 打包本版编译器（stage2）
         id: p
         env:
           BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
         run: |
-          set -a
-          . ./bootstrap/stages.env
-          set +a
-          mkdir -p stage2/bin
-          cp "$STAGE2/bin/vunac" stage2/bin/vunac
-          cp "$STAGE2/build-id" stage2/build-id
-          cp "$STAGE2/build-meta.json" stage2/build-meta.json
-          cp "$STAGE2/build.sh" stage2/build.sh
-          printf '%s\n' "$BUILD_VERSION" > stage2/build-version
-          tar --zstd -cf compiler.tar.zst -C stage2 .
+          scripts/release/chain.sh stage2 "$BUILD_VERSION" compiler.tar.zst
           echo "stage0=$(sed -n 's/^stage0_binary_sha256=//p' bootstrap/compiler/stage-hashes.txt)" >> "$GITHUB_OUTPUT"
           echo "stage2=$(sed -n 's/^stage2_binary_sha256=//p' bootstrap/compiler/stage-hashes.txt)" >> "$GITHUB_OUTPUT"
 
