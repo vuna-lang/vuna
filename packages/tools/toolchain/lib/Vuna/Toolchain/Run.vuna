@@ -177,7 +177,7 @@ launchPrefix parsed targetName =
               Nothing => []
               Just m =>
                 case parseMemLimit m of
-                  OkC bytes => ["VUNA_NATIVE_MEM_LIMIT=${strFromInt bytes}"]
+                  OkC bytes => ["VUNA_NATIVE_MEM_LIMIT_BYTES=${strFromInt bytes}", "VUNA_NATIVE_MEM_LIMIT=${strFromInt bytes}"]
                   ErrC _ => []
           ) (
             append (
@@ -478,6 +478,7 @@ firstExisting (path :: rest) =
 -- | 转发给 wasm guest 的 env 键（runner 的 `--env`；不把宿主环境整体透传，
 --   保持 suite / bench 的 hermetic）。
 wasmGuestEnvKeys : List String
+-- BOOTSTRAP-TODO(0.1.0-alpha.9): 旧名 `VUNA_OBS_INTERVAL` 随锚点前进删除。
 wasmGuestEnvKeys =
   [
     "VUNA_LOG",
@@ -490,6 +491,7 @@ wasmGuestEnvKeys =
     "VUNA_OBS_PROC",
     "VUNA_OBS_MAX_BYTES",
     "VUNA_OBS_SAMPLE",
+    "VUNA_OBS_INTERVAL_US",
     "VUNA_OBS_INTERVAL"
   ]
 

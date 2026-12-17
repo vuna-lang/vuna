@@ -130,7 +130,8 @@ pack_to "$work/native-cache2" >"$work/native-cache2.log" 2>&1 || {
   echo "ir-module-audit: native 缓存暖构建失败" >&2
   exit 1
 }
-pack_to "$work/native-full" env VUNA_NATIVE_UNIT_CACHE=0 >"$work/native-full.log" 2>&1 || {
+# 过渡期双写：`VUNA_NATIVE_UNIT_CACHE_OFF` 是新名，旧名随锚点前进删除。
+pack_to "$work/native-full" env VUNA_NATIVE_UNIT_CACHE_OFF=1 VUNA_NATIVE_UNIT_CACHE=0 >"$work/native-full.log" 2>&1 || {
   cat "$work/native-full.log" >&2
   echo "ir-module-audit: native 不缓存构建失败" >&2
   exit 1

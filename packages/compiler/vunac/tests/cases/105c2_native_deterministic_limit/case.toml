@@ -19,7 +19,7 @@ exit = 0
 # 限额是「运行期预算」，显式设置时对编译器自身也是硬上限（字节）：这里取 1 GiB，
 # 既与缺省值不同（足以证明预算不进产物），又留够编译器自己的 live 堆。
 [[observe]]
-exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT=1073741824 VUNA_NATIVE_CPUS=1 VUNA_NATIVE_STACK_MB=64 \"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native"]
+exec = ["sh", "-c", "VUNA_NATIVE_MEM_LIMIT_BYTES=1073741824 VUNA_NATIVE_MEM_LIMIT=1073741824 VUNA_NATIVE_CPUS=1 VUNA_NATIVE_STACK_MIB=64 VUNA_NATIVE_STACK_MB=64 \"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native"]
 merge = true
 exit = 0
 

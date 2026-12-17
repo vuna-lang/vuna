@@ -5,7 +5,7 @@
 # 被改写而哈希没跟着变，都会让依赖方按过期接口复用——这类漂移不会报错，只会让增量
 # 编译产出错的结果，所以在写侧把它变成会红的事实。
 #
-# 判据（`VUNA_IFACE_SELFTEST=1` 打开写侧自证）：
+# 判据（`VUNA_IFACE_MODE=selftest` 打开写侧自证）：
 #   * check 退出码 0（自证失败时写侧跳过写并留 `iface-selftest=skip-write`）；
 #   * stderr 不出现 `iface-hash-mismatch`。
 # 每个包用同一个空对象库：第二个包会复用第一个包的接口，顺带覆盖「读回再重算」的路径。
@@ -26,7 +26,8 @@ mkdir -p "$TMPDIR"
 for pkg in packages/shared/base packages/compiler/vunac-driver; do
   nofree=
   if [ "$pkg" = packages/shared/base ]; then nofree=1; fi
-  if ! env VUNA_IFACE_SELFTEST=1 VUNA_NATIVE_GC_NOFREE="$nofree" VUNA_LOG=debug \
+  # 过渡期双写：`VUNA_IFACE_MODE` 是新名，旧布尔随锚点前进删除。
+  if ! env VUNA_IFACE_MODE=selftest VUNA_IFACE_SELFTEST=1 VUNA_NATIVE_GC_NOFREE="$nofree" VUNA_LOG=debug \
     "$VUNAC" check "$pkg" >"$work/out" 2>"$work/err"; then
     echo "iface-selftest: check $pkg 失败（自证失败时写侧不写接口）" >&2
     tail -n 40 "$work/out" "$work/err" >&2
@@ -46,7 +47,8 @@ ctrl="$work/control"
 export VUNA_PKG_STATE="$ctrl/store"
 export TMPDIR="$ctrl/tmp"
 mkdir -p "$TMPDIR"
-if ! VUNA_IFACE_SELFTEST=1 VUNA_IFACE_SELFTEST_BREAK=1 VUNA_NATIVE_GC_NOFREE=1 VUNA_LOG=debug \
+# 过渡期双写：`VUNA_IFACE_MODE=selftest-break` 是新名，旧布尔随锚点前进删除。
+if ! VUNA_IFACE_MODE=selftest-break VUNA_IFACE_SELFTEST=1 VUNA_IFACE_SELFTEST_BREAK=1 VUNA_NATIVE_GC_NOFREE=1 VUNA_LOG=debug \
   "$VUNAC" check packages/shared/base >"$ctrl/out" 2>"$ctrl/err"; then
   echo "iface-selftest: 负向控制没有正常退出（自证失败应只跳过写回）" >&2
   tail -n 40 "$ctrl/out" "$ctrl/err" >&2

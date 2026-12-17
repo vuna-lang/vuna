@@ -12,13 +12,13 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "VUNA_PLUGIN_TIMEOUT=0.001 \"$VUNA\" pack --target wasm --no-compile --out \"$TMPDIR/out\" \"$WORK/pt/pkg\" 2>&1"]
+exec = ["sh", "-c", "VUNA_PLUGIN_TIMEOUT_SECS=0.001 VUNA_PLUGIN_TIMEOUT=0.001 \"$VUNA\" pack --target wasm --no-compile --out \"$TMPDIR/out\" \"$WORK/pt/pkg\" 2>&1"]
 merge = true
 exit = 1
 out-contains = ["timed out after 0.001s"]
 
 [[observe]]
-exec = ["sh", "-c", "VUNA_PLUGIN_TIMEOUT=0 \"$VUNA\" pack --target wasm --no-compile --out \"$TMPDIR/out\" \"$WORK/pt/pkg\" 2>&1"]
+exec = ["sh", "-c", "VUNA_PLUGIN_TIMEOUT_SECS=0 VUNA_PLUGIN_TIMEOUT=0 \"$VUNA\" pack --target wasm --no-compile --out \"$TMPDIR/out\" \"$WORK/pt/pkg\" 2>&1"]
 merge = true
 exit = 0
 
