@@ -23,11 +23,10 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# 顶层只给读权限：写权限下沉到真正需要的 job（`release` 建 tag / Release，`anchor` 直推 main，
+# `proof` 查 proof artifact 需要 actions: read）。
 permissions:
-  contents: write
-  issues: read
-  pull-requests: read
-  actions: read
+  contents: read
 
 jobs:
   preflight:
@@ -202,6 +201,10 @@ jobs:
     if: needs.preflight.outputs.published == 'false' && needs.chain.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # 按 tree 查 proof artifact 与 bump 门禁的读数都要读 Actions API。
+    permissions:
+      contents: read
+      actions: read
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
@@ -258,6 +261,9 @@ jobs:
       needs.bundle.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # 建 tag 与 Release 需要写权限；同 run 的 artifact 由 Actions 运行时取，不占 API 权限。
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -392,6 +398,9 @@ jobs:
       (needs.preflight.outputs.published == 'true' || needs.release.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # 直推 main 改 `bootstrap.lock`。
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
