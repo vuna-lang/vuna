@@ -73,12 +73,25 @@ tag 同时承担三种职责：决定 check 的 `kind`、决定何时进入计�
   选哪些 sidecar（`["*"]` 全部 family（缺省）、`["none"]` 只要独立 sidecar、其余按 family 名）。
   `costs` 必填非空；`shards` 默认 1 且必须大于 0；`verify-compile` 打开 compile+run 对拍；
   `dedupe` 默认 `true`，关掉它表示切片有自己的执行语义（`env` / `verify-compile` / `backends`），
-  整份运行并优先认领 case。
+  整份运行并优先认领 case。`core = true` 改成按 case 的 `core` tag 选：忽略 `families`（集合横跨
+  family 与独立 sidecar），也不受 `--changed` 过滤。
 - `[module]`：从 `vuna test --all --no-family --inventory` 按 `owners` / `costs` 选包内模块 case，
-  字段与 `[sidecar]` 相同（没有 `families`）。一个 check 只声明一种形态。
+  字段与 `[sidecar]` 相同（没有 `families`）；`core = true` 同样按 tag 选、不受 `--changed` 过滤。
+  一个 check 只声明一种形态。
 
 切片的进程由 runner 组装：`--names-file` 传入本桶的 case 清单，`TMPDIR` / `VUNA_PKG_STATE` /
 `XDG_CACHE_HOME` 落在 `$OUT` 下，`VUNA_NATIVE_CPUS=1` 单核运行。
+
+### 精选集合（`core`）
+
+`core` 是 case 上的 tag：family manifest 写 `[family.members.<member>].tags`，独立 sidecar 写
+`[case] tags`，模块 case 写 docstring 的 `@tag core`。集合有**硬上限 100**，由 `vuna-core-cases`
+断言：逐 `(owner, family)`、逐 owner 至少一个代表、cost 只能是 `fast` / `standard`、切片 spec 声明的
+`owners` 确实存在于 inventory。超过上限时按「重新挑选」处理，不是抬阈值；挑选顺序是
+module binding > 只有 `exec` 观测的独立 sidecar > 带 `run` 观测的 sidecar（编译并运行被测程序）。
+
+执行由 `vuna-tests-core-module` / `vuna-tests-core-sidecar` 两个切片承担（`core = true`，
+`only:merge` / `only:main` / `only:bump`）。
 
 ### 脚本约定
 

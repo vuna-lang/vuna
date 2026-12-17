@@ -233,7 +233,7 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 --names-file`）之前，planner 用 profile 的传播口径（`seeds` / `closure` / `all`）把 inventory
 折成「本次改动可能影响到的 case」，分配与分片都在这份集合上做。CI 的 plan job 与 run job
 拿到同一个 `--changed <base sha>`，所以两边选出同一组 case；没有 `--changed`（`main` /
-手动全量）时不过滤。
+手动全量）时不过滤。`core = true` 的切片是例外：它永远在带 `core` tag 的完整清单上选。
 
 模块 case 的 inventory 一行一个 binding（name 是 `<owner>/<module>#<@name>`），`tags` 字段随
 meta 输出（sidecar 的 `[case] tags` 同样在 `tags` 里）；执行时 id 原样写进 `--names-file`。
@@ -270,6 +270,11 @@ check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `co
 | `["none"]`      | 只要没有 `[family]` 的独立 sidecar |
 | 其余取值        | 按 family 名匹配的 family sidecar  |
 
+`core = true` 让切片改按 case 的 `core` tag 选：`[sidecar]` 忽略 `families`（精选集合横跨 family
+与独立 sidecar），`[module]` 只看模块 case；两者都不受 `--changed` 的选择面过滤——core 是常态集合，
+不是改动集合。精选清单的准入（上限、覆盖、cost 档）由 `vuna-core-cases` 断言，见
+[`checks/README.md`](../../../checks/README.md#精选集合core)。
+
 family 是 sidecar 的属性，module 没有 family，`[module].families` 是登记错误。选择面与 case 形态
 详见 [testing.md](testing.md)。
 
@@ -294,6 +299,10 @@ family 是 sidecar 的属性，module 没有 family，`[module].families` 是登
   分别是全部 family sidecar 的 `fast standard`（`only:main` + `only:bump`）、包内模块 case
   （`only:bump`）、包内独立 sidecar（`only:bump`）、包内独立 sidecar 的 `slow`（`deferred`，在
   `release-omissions.toml` 登记）；`vuna-tests-e2e-module` 是模块 case 的 `slow`（`only:bump`）。
+- `vuna-tests-core-module` / `vuna-tests-core-sidecar`：精选 `core` 集合，分别是模块 case 与
+  sidecar；在 merge / main / bump 上跑，不受 `--changed` 过滤。
+- `vuna-core-cases`：精选集合的准入断言（上限 100、逐 family / 逐 owner 覆盖、cost 档、spec 声明的
+  `owners` 存在），并打印构成（module / 仅 exec / 带 run）。
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；当前因两个编译侧缺口 `deferred`。
 - `vuna-native-conformance`：`backend-check --scope all`，只在 bump；PR 与合并队列用窄档
   `vuna-native-conformance-pr`。
