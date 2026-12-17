@@ -809,6 +809,19 @@ performOperand (EApp (EVar name sp) [op] asp) =
     _ => Nothing
 performOperand _ = Nothing
 
+-- | `perform @tag <op>` 标记：`EApp (EVar @vuna@perform@tag) [tag, op]`；tag 是 `EStr`。
+performTagOperand : Expr -> Maybe (String, Expr, Span)
+performTagOperand (EApp (EVar name _) [tagExpr, op] asp) =
+  case classify name of
+    Just RsPerformTag => Just (tagOfExpr tagExpr, op, nodeRefSpan asp)
+    _ => Nothing
+performTagOperand _ = Nothing
+
+-- | tag 实参 → 实例名（parser 只产生 `EStr`）。
+tagOfExpr : Expr -> String
+tagOfExpr (EStr s _) = s
+tagOfExpr _ = ""
+
 -- 由 op 的类型值构造降级调用表达式：`performCore <n=洞> "<key>" <sig> <op>`。
 -- 效应签名 `sig` 包住 op 族（按显式参数个数 k 补洞：`ConsoleOp` k=0、`StateOp` k=1），
 -- 结果类型由 op 的索引决定（`o : sigOf sig i` ⇒ `Eff r i`）。
@@ -822,6 +835,24 @@ performCallExpr globals ec opTy op sp =
         (opFamilyArityOf globals ec canon sp)
         (\k => OkC (EApp (EVar (effPerformCoreLabelName) (detachedNodeRef sp)) [EStr canon (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
 
+-- | 带实例 tag 的 `perform` 降级：条目 `EffTagged <op族> "tag"`，key 是 `canon@tag`。
+performTagCallExpr : List (String, Term) -> Ec -> Value -> Expr -> String -> Span -> Check Expr
+performTagCallExpr globals ec opTy op tag sp =
+  case perfFamilyOfValue ec opTy of
+    Nothing => tcErr1 sp (EffResFamilyMissing (showValueAt 6 opTy)) (showValueAt 6 opTy)
+    Just (PerfFamily canon _ _) =>
+      Vunac.Base.Check.bind
+        (opFamilyArityOf globals ec canon sp)
+        (\k => OkC (EApp (EVar effPerformCoreTaggedName (detachedNodeRef sp)) [taggedEntry canon k tag (detachedNodeRef sp), EStr (instanceKey canon tag) (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
+
+-- | 带 tag 的行条目类型：`EffTagged (<Op> <族参数洞…>) "tag"`。
+taggedEntry : String -> Int -> String -> NodeRef -> Expr
+taggedEntry canon k tag sp = EApp (EVar effTaggedName sp) [handleOpArg canon k sp, EStr tag sp] sp
+
+-- | 实例 key：默认实例是 op 族规范名，带 tag 的是 `canon@tag`。
+instanceKey : String -> String -> String
+instanceKey canon tag = canon ++ "@" ++ tag
+
 -- ---------------------------------------------------------------
 -- 标记：`EApp (EVar "@vuna@handle") [comp, ret, opH]`（Ast.handleSyntax）。`opH` 是
 -- `ELam [o, k] (ECase (EVar o) alts)` 的合成形态；族由 alts 的构造子推出来。
@@ -833,21 +864,46 @@ performCallExpr globals ec opTy op sp =
 -- 两版都按 `<Op> : <params…> -> Type -> Type` 推族参数个数（State/Reader k = 1；
 -- 标签/签名按 k 补洞，结果索引由构造子匹配收窄）。
 handleOperand : Expr -> Maybe (Expr, Expr, Expr)
-handleOperand (EApp (EVar name _) [comp, ret, opH] _) =
-  case classify (name) of
-    Just RsHandle => Just (comp, ret, opH)
+handleOperand expr =
+  case handleSyntaxParts expr of
+    Just (Nothing, comp, ret, opH) => Just (comp, ret, opH)
     _ => Nothing
-handleOperand _ = Nothing
+
+-- | 带实例 tag 的 handle 标记：`EApp (EVar @vuna@handle@tag) [tag, comp, ret, opH]`。
+handleTagOperand : Expr -> Maybe (String, Expr, Expr, Expr)
+handleTagOperand expr =
+  case handleSyntaxParts expr of
+    Just (Just tag, comp, ret, opH) => Just (tag, comp, ret, opH)
+    _ => Nothing
+
+-- | handle 标记的两种形态：默认实例（3 实参）与带 tag（4 实参，tag 在前）。
+handleSyntaxParts : Expr -> Maybe (Maybe String, Expr, Expr, Expr)
+handleSyntaxParts (EApp (EVar name _) [comp, ret, opH] _) =
+  case classify name of
+    Just RsHandle => Just (Nothing, comp, ret, opH)
+    _ => Nothing
+handleSyntaxParts (EApp (EVar name _) [tagExpr, comp, ret, opH] _) =
+  case classify name of
+    Just RsHandleTag => Just (Just (tagOfExpr tagExpr), comp, ret, opH)
+    _ => Nothing
+handleSyntaxParts _ = Nothing
 
 -- | `with` 标记：`EApp (EVar @vuna@with) [opH, body]` 重写成 `@vuna@handle` 标记
 -- `[body, @vuna@handle@noret, opH]`。ret 位是恒等（`with` 没有 return 子句），
 -- 其余（op 族 / 穷尽性 / 行删除 / 降级）全部复用 handle 路径。
+-- `with @tag` 的 `[tag, opH, body]` 重写成 `@vuna@handle@tag [tag, body, noret, opH]`。
 withOperand : Expr -> Maybe Expr
 withOperand (EApp (EVar name ref) [opH, body] whole) =
   case classify (name) of
     Just RsWith =>
       Just
         (EApp (EVar (reservedText RsHandle) ref) [body, EVar (reservedText RsHandleNoRet) ref, opH] whole)
+    _ => Nothing
+withOperand (EApp (EVar name ref) [tagExpr, opH, body] whole) =
+  case classify (name) of
+    Just RsWithTag =>
+      Just
+        (EApp (EVar (reservedText RsHandleTag) ref) [tagExpr, body, EVar (reservedText RsHandleNoRet) ref, opH] whole)
     _ => Nothing
 withOperand _ = Nothing
 
@@ -857,6 +913,7 @@ withOperand _ = Nothing
 --     隐式 `r` / `a` / `b` 按使用点实例化，不需要 rank-2；
 --   * `with <handler>` `@vuna@with@h [h, body]` → `EApp h [body]`：普通应用。
 -- 两个产物都回到现有 handle / 应用路径，族 / 穷尽性 / 行删除 / 降级 / 运行时不变。
+-- `handler @tag` 的 `[tag, ret, opH]` 走 `@vuna@handle@tag`，条目是 `EffTagged F "tag"`。
 handlerValueOperand : Expr -> Maybe Expr
 handlerValueOperand (EApp (EVar name ref) [first, second] whole) =
   case classify name of
@@ -869,6 +926,17 @@ handlerValueOperand (EApp (EVar name ref) [first, second] whole) =
             whole
       in Just (ELam [(handlerCompBinderName, spanEmpty)] handled whole)
     Just RsWithValue => Just (EApp first [second] whole)
+    _ => Nothing
+handlerValueOperand (EApp (EVar name ref) [tagExpr, first, second] whole) =
+  case classify name of
+    Just RsHandlerTag =>
+      let
+        handled =
+          EApp
+            (EVar (reservedText RsHandleTag) ref)
+            [tagExpr, EVar handlerCompBinderName ref, first, second]
+            whole
+      in Just (ELam [(handlerCompBinderName, spanEmpty)] handled whole)
     _ => Nothing
 handlerValueOperand _ = Nothing
 
@@ -966,17 +1034,31 @@ export data HandleTarget(..) : Type where
   HandleTargetAtLabel : HandleTarget
   HandleTargetRowRemLabel : HandleTarget
 
-handleTargetFn : HandleTarget -> String
-handleTargetFn HandleTargetAtLabel = effHandleWithAtLabelName
-handleTargetFn HandleTargetRowRemLabel = effHandleWithLabelName
+handleTargetFn : HandleTarget -> Maybe String -> String
+handleTargetFn HandleTargetAtLabel Nothing = effHandleWithAtLabelName
+handleTargetFn HandleTargetRowRemLabel Nothing = effHandleWithLabelName
+handleTargetFn HandleTargetAtLabel (Just _) = effHandleWithAtTaggedName
+handleTargetFn HandleTargetRowRemLabel (Just _) = effHandleWithTaggedName
 
--- | 降级调用构造：`target` 选版本。
-handleCall : HandleTarget -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
-handleCall target canon k comp ret opH sp =
+-- | 降级调用构造：`target` 选版本；带 tag 时第一个实参是闭合条目
+-- `EffTagged <op族> "tag"`，key 是 `canon@tag`。
+-- 实参顺序：`[entry?, key, sig, comp, ret, opH]`（entry 是擦除实参）。
+handleCall : HandleTarget -> Maybe String -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
+handleCall target tagM canon k comp ret opH sp =
   EApp
-    (EVar (handleTargetFn target) sp)
-    [EStr canon sp, handleSigArg canon k sp, comp, handleRetArg ret, opH]
+    (EVar (handleTargetFn target tagM) sp)
+    (append (taggedEntryArgs tagM canon k sp) [EStr (taggedKey tagM canon) sp, handleSigArg canon k sp, comp, handleRetArg ret, opH])
     sp
+
+-- | 带 tag 时的条目实参；默认实例没有 entry 实参。
+taggedEntryArgs : Maybe String -> String -> Int -> NodeRef -> List Expr
+taggedEntryArgs Nothing _ _ _ = []
+taggedEntryArgs (Just tag) canon k sp = [taggedEntry canon k tag sp]
+
+-- | 实例 key：默认实例是 op 族规范名，带 tag 的是 `canon@tag`。
+taggedKey : Maybe String -> String -> String
+taggedKey Nothing canon = canon
+taggedKey (Just tag) canon = instanceKey canon tag
 
 -- | op 族的 kind：data 族优先（含导入模块），否则查 globals。
 handleOpKind : List (String, Term) -> Ec -> String -> Maybe Term
@@ -1006,19 +1088,19 @@ opFamilyArityOf globals ec canon sp =
         Nothing => tcErr1 sp (HandleFamilyUnsupported canon) canon
         Just k => OkC k
 
--- | 从 handle 标记构造降级调用；`target` 选版本。
+-- | 从 handle 标记构造降级调用；`target` 选版本（默认 / 带 tag 两种标记形态共用）。
 handleCallExprWith : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleTarget -> Check Expr
 handleCallExprWith globals ec expr sp target =
-  case handleOperand expr of
+  case handleSyntaxParts expr of
     Nothing => icInternal "handle marker expected"
-    Just (comp, ret, opH) =>
+    Just (tagM, comp, ret, opH) =>
       case opH of
         ELam (_ :: _ :: _) (ECase _ alts _) _ =>
           Vunac.Base.Check.bind (handleClauseFamilies ec (altsToPairs alts)) (
               \fam =>
                 case perfFamilyOfCanonical fam of
                   Nothing => tcErr1 (nodeRefSpan sp) (HandleFamilyUnsupported fam) fam
-                  Just (PerfFamily canon _ _) => Vunac.Base.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (\k => OkC (handleCall target canon k comp ret opH sp))
+                  Just (PerfFamily canon _ _) => Vunac.Base.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (\k => OkC (handleCall target tagM canon k comp ret opH sp))
             )
         _ => icInternal "malformed handle marker"
 
@@ -1091,17 +1173,28 @@ inferEFuel fuel globals ctx ec expr =
             case handleOperand expr of
               Just _ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
               Nothing =>
-                case performOperand expr of
-                  Just (op, _) =>
-                    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
-                        \p =>
-                          case p of
-                            (_, opTy, ec1) => Vunac.Base.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
-                      )
+                case handleTagOperand expr of
+                  Just _ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
                   Nothing =>
-                    case listLitElems expr of
-                      Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
-                      Nothing => inferEFuelCore fuel globals ctx ec expr
+                    case performOperand expr of
+                      Just (op, _) =>
+                        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
+                            \p =>
+                              case p of
+                                (_, opTy, ec1) => Vunac.Base.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
+                          )
+                      Nothing =>
+                        case performTagOperand expr of
+                          Just (tag, op, _) =>
+                            Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
+                                \p =>
+                                  case p of
+                                    (_, opTy, ec1) => Vunac.Base.Check.bind (performTagCallExpr globals ec1 opTy op tag (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
+                              )
+                          Nothing =>
+                            case listLitElems expr of
+                              Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
+                              Nothing => inferEFuelCore fuel globals ctx ec expr
 
 -- | 推断方向的入口：先解释 do 标记链，其余形状交给 `inferEFuelCorePlain`。
 inferEFuelCore : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
@@ -2332,12 +2425,18 @@ checkEFuel fuel globals ctx ec expr expected =
               -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
               Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
               Nothing =>
-                case performOperand expr of
-                  Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
+                case handleTagOperand expr of
+                  Just (_, comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
                   Nothing =>
-                    case listLitElems expr of
-                      Just elems => Vunac.Base.Check.bind (expandListLit ec (listLitFamily ec (forceVal ec expected)) elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
-                      Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
+                    case performOperand expr of
+                      Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
+                      Nothing =>
+                        case performTagOperand expr of
+                          Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
+                          Nothing =>
+                            case listLitElems expr of
+                              Just elems => Vunac.Base.Check.bind (expandListLit ec (listLitFamily ec (forceVal ec expected)) elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                              Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
 
 -- | 期望是 `Eff r a`：动作形态（do / perform / handle）直接按动作检查；纯值形态与
 -- 「结果类型由头部决定」的形态（变量 / 字段 / 应用）先按纯值 `a` 检查并包成
@@ -2409,9 +2508,15 @@ isActionSurface expr =
   case handleOperand expr of
     Just _ => True
     Nothing =>
-      case performOperand expr of
+      case handleTagOperand expr of
         Just _ => True
-        Nothing => doMarkerHead expr
+        Nothing =>
+          case performOperand expr of
+            Just _ => True
+            Nothing =>
+              case performTagOperand expr of
+                Just _ => True
+                Nothing => doMarkerHead expr
 
 -- | 只可能是纯值的表面形态：字面量、λ、记录、插值。
 isPureValueSurface : Expr -> Bool
@@ -3294,13 +3399,19 @@ inferEFuelHint fuel globals ctx ec expr expected =
               -- handle 标记必须先于 perform/EApp 分解拦截（否则标记名会被当普通变量解析）。
               Just _ => inferEFuel (fuel - 1) globals ctx ec expr
               Nothing =>
-                case performOperand expr of
-                  -- perform 标记必须先于 EApp 分解拦截（否则会把标记名当普通变量解析）。
+                case handleTagOperand expr of
                   Just _ => inferEFuel (fuel - 1) globals ctx ec expr
                   Nothing =>
-                    case expr of
-                      EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
-                      _ => inferEFuel fuel globals ctx ec expr
+                    case performOperand expr of
+                      -- perform 标记必须先于 EApp 分解拦截（否则会把标记名当普通变量解析）。
+                      Just _ => inferEFuel (fuel - 1) globals ctx ec expr
+                      Nothing =>
+                        case performTagOperand expr of
+                          Just _ => inferEFuel (fuel - 1) globals ctx ec expr
+                          Nothing =>
+                            case expr of
+                              EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
+                              _ => inferEFuel fuel globals ctx ec expr
 
 -- ---------------------------------------------------------------
 -- 运行入口的未处理效应诊断

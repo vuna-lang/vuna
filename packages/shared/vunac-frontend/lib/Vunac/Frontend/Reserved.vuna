@@ -70,14 +70,22 @@ export data Reserved(..) : Type where
   RsLocalSig : Reserved
   -- `perform <op>`：Elab 推导 key / 效应签名后降级到 `performCoreLabel`。
   RsPerform : Reserved
+  -- `perform @tag <op>`：带实例 tag 的发送，`EApp [tag, op]`。
+  RsPerformTag : Reserved
   -- `handle <comp> { ... }`：`EApp [comp, ret, opH]`。
   RsHandle : Reserved
+  -- 带实例 tag 的 handle：`EApp [tag, comp, ret, opH]`，由 `with @tag` / `handler @tag` 合成。
+  RsHandleTag : Reserved
   -- 无 return 子句时 handle 的 ret 位哨兵（Fmt 据此不打印 return 子句）。
   RsHandleNoRet : Reserved
   -- do 块里的 `with` 作用域 handler：`EApp [opH, body]`。
   RsWith : Reserved
+  -- 带实例 tag 的 `with`：`EApp [tag, opH, body]`。
+  RsWithTag : Reserved
   -- 一等 handler 值 `handler <子句块>`：`EApp [ret, opH]`，Elab 重写成 `\comp -> handle`。
   RsHandler : Reserved
+  -- 带实例 tag 的一等 handler：`EApp [tag, ret, opH]`。
+  RsHandlerTag : Reserved
   -- do 块里的 `with <handler>`（handler 是表达式）：`EApp [handler, body]`，Elab 重写成应用。
   RsWithValue : Reserved
   -- 箭头效应行 `a ->{F, G} b`：codomain 写成 `@vuna@arrow@row [row, b]`。
@@ -125,8 +133,16 @@ rsLocalSigText = "@vuna@localSig"
 rsPerformText : String
 rsPerformText = "@vuna@perform"
 
+-- | 带实例 tag 的 `perform` 标记。
+rsPerformTagText : String
+rsPerformTagText = "@vuna@perform@tag"
+
 rsHandleText : String
 rsHandleText = "@vuna@handle"
+
+-- | 带实例 tag 的 handle 标记（由 `with @tag` / `handler @tag` 合成）。
+rsHandleTagText : String
+rsHandleTagText = "@vuna@handle@tag"
 
 rsHandleNoRetText : String
 rsHandleNoRetText = "@vuna@handle@noret"
@@ -135,9 +151,17 @@ rsHandleNoRetText = "@vuna@handle@noret"
 rsWithText : String
 rsWithText = "@vuna@with"
 
+-- | 带实例 tag 的 `with` 标记。
+rsWithTagText : String
+rsWithTagText = "@vuna@with@tag"
+
 -- | `handler` 一等值的线上标记。
 rsHandlerText : String
 rsHandlerText = "@vuna@handler"
+
+-- | 带实例 tag 的 `handler` 一等值标记。
+rsHandlerTagText : String
+rsHandlerTagText = "@vuna@handler@tag"
 
 -- | `with <handler>` 的线上标记。
 rsWithValueText : String
@@ -178,10 +202,14 @@ reservedText RsTupleUnit = rsTupleUnitText
 reservedText RsAscribe = rsAscribeText
 reservedText RsLocalSig = rsLocalSigText
 reservedText RsPerform = rsPerformText
+reservedText RsPerformTag = rsPerformTagText
 reservedText RsHandle = rsHandleText
+reservedText RsHandleTag = rsHandleTagText
 reservedText RsHandleNoRet = rsHandleNoRetText
 reservedText RsWith = rsWithText
+reservedText RsWithTag = rsWithTagText
 reservedText RsHandler = rsHandlerText
+reservedText RsHandlerTag = rsHandlerTagText
 reservedText RsWithValue = rsWithValueText
 reservedText RsArrowRow = rsArrowRowText
 reservedText (RsOverCtor short targets) = "${rsOverCtorPrefix}${short}@${joinWithAt targets}"
@@ -213,14 +241,22 @@ classify name =
     Just RsLocalSig
   else if name == rsPerformText then
     Just RsPerform
+  else if name == rsPerformTagText then
+    Just RsPerformTag
   else if name == rsHandleText then
     Just RsHandle
+  else if name == rsHandleTagText then
+    Just RsHandleTag
   else if name == rsHandleNoRetText then
     Just RsHandleNoRet
   else if name == rsWithText then
     Just RsWith
+  else if name == rsWithTagText then
+    Just RsWithTag
   else if name == rsHandlerText then
     Just RsHandler
+  else if name == rsHandlerTagText then
+    Just RsHandlerTag
   else if name == rsWithValueText then
     Just RsWithValue
   else if name == rsArrowRowText then
@@ -273,10 +309,14 @@ isParserSurface RsTupleUnit = True
 isParserSurface RsAscribe = True
 isParserSurface RsLocalSig = False
 isParserSurface RsPerform = True
+isParserSurface RsPerformTag = True
 isParserSurface RsHandle = True
+isParserSurface RsHandleTag = False
 isParserSurface RsHandleNoRet = True
 isParserSurface RsWith = True
+isParserSurface RsWithTag = True
 isParserSurface RsHandler = True
+isParserSurface RsHandlerTag = True
 isParserSurface RsWithValue = True
 isParserSurface RsArrowRow = True
 isParserSurface (RsOverCtor _ _) = False

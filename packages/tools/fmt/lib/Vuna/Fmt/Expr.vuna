@@ -40,6 +40,7 @@ withMarkerHead : Expr -> Bool
 withMarkerHead (EVar name _) =
   case classify name of
     Just RsWith => True
+    Just RsWithTag => True
     _ => False
 withMarkerHead _ = False
 
@@ -562,13 +563,10 @@ infixPrec env op =
     Just fx => fx
     Nothing => (9, 0)
 
--- | 内部：`perform <op>` 的保留名编码还原出 `<op>`（不是该形态则为 `Nothing`）。
-performOperand : Expr -> Maybe Expr
-performOperand (EApp (EVar name _) [op] _) =
-  case classify name of
-    Just RsPerform => Just op
-    _ => Nothing
-performOperand _ = Nothing
+-- | 内部：`perform <op>` / `perform @tag <op>` 的保留名编码还原出实参前缀与 `<op>`
+-- （不是该形态则为 `Nothing`）。
+performOperand : Expr -> Maybe (List Expr, Expr)
+performOperand = performParts
 
 -- | 内部：`handle` 标记的 (comp, (ret, op handler))。编码见 `Frontend/Ast.handleSyntax`：
 -- `EApp (EVar "@vuna@handle") [comp, ret, opH]`；ret 缺失时是哨兵。
@@ -705,10 +703,13 @@ inlineBareCore fuel env at minPrec e =
               Just _ => Nothing
               Nothing =>
                 case performOperand (EApp fn args sp) of
-                  Just op =>
+                  Just (tagArgs, op) =>
                     case inlineExprGo (fuel - 1) env at op of
                       Nothing => Nothing
-                      Just os => Just (wrapPrec (minPrec > 0) "perform ${os}")
+                      Just os =>
+                        case tagArgs of
+                          [] => Just (wrapPrec (minPrec > 0) "perform ${os}")
+                          tag :: _ => Just (wrapPrec (minPrec > 0) "perform ${tagTextOf tag} ${os}")
                   Nothing =>
                     case listExprElems (EApp fn args sp) of
                       Just elems =>
@@ -1168,19 +1169,22 @@ appDoc fuel env at whole fn args =
     sourceInfixDoc (fuel - 1) env at whole
   else
     case handlerParts whole of
-      Just (ret, opH) => handlerDoc (fuel - 1) env at ret opH
+      Just (tagArgs, ret, opH) => handlerDoc (fuel - 1) env at tagArgs ret opH
       Nothing =>
         case withValueParts whole of
           Just (h, body) => withValueDoc (fuel - 1) env at h body
           Nothing =>
             case withParts whole of
-              Just (opH, body) => withDoc (fuel - 1) env at opH body
+              Just (tagArgs, opH, body) => withDoc (fuel - 1) env at tagArgs opH body
               Nothing =>
                 case handleParts whole of
                   Just (comp, ret, opH) => handleDoc (fuel - 1) env at comp ret opH
                   Nothing =>
                     case performOperand whole of
-                      Just op => group $ appendDoc (text "perform ") $ atomDoc (fuel - 1) env at op
+                      Just (tagArgs, op) =>
+                        case tagArgs of
+                          [] => group $ appendDoc (text "perform ") $ atomDoc (fuel - 1) env at op
+                          tag :: _ => group $ appendDoc (text "perform ") $ appendDoc (text (tagTextOf tag ++ " ")) $ atomDoc (fuel - 1) env at op
                       Nothing =>
                         case listExprElems whole of
                           Just elems => listDoc (fuel - 1) env at elems
@@ -1549,9 +1553,9 @@ handleAltDoc fuel env at k alt =
       headText = if patsTxt == "" then "${cname} ${k} ->" else "${cname} ${patsTxt} ${k} ->"
     in attachAt at alt.altRef $ group $ appendDoc (text headText) $ nest 2 $ appendDoc line $ exprDoc (fuel - 1) env at alt.altBody
 
--- | 内部：`with` 作用域 handler：子句块 + body（body 的语句与 `with` 同列）。
-withDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Doc
-withDoc fuel env at op body =
+-- | 内部：`with [@tag]` 作用域 handler：子句块 + body（body 的语句与 `with` 同列）。
+withDoc : Int -> List FixityDecl -> FmtCtx -> List Expr -> Expr -> Expr -> Doc
+withDoc fuel env at tagArgs op body =
   if fuel <= 0 then
     empty
   else
@@ -1561,9 +1565,18 @@ withDoc fuel env at op body =
           ELam (_ :: _ :: (k, _) :: _) (ECase _ alts _) _ => map (withAltDoc (fuel - 1) env at k) alts
           _ => []
       bodyD = withBodyDoc (fuel - 1) env at body
+      headBare =
+        case tagArgs of
+          [] => "with"
+          tag :: _ => "with " ++ tagTextOf tag
     in case clauseDs of
-      [only] => appendDoc (appendDoc (text "with ") only) $ appendDoc hard bodyD
-      _ => appendDoc (text "with") $ appendDoc (nest 2 $ appendDoc hard $ vsep clauseDs) $ appendDoc hard bodyD
+      [only] => appendDoc (appendDoc (text (headBare ++ " ")) only) $ appendDoc hard bodyD
+      _ => appendDoc (text headBare) $ appendDoc (nest 2 $ appendDoc hard $ vsep clauseDs) $ appendDoc hard bodyD
+
+-- | 内部：tag 实参的文本（parser 只产生 `EStr`；其它形态按空串兜底）。
+tagTextOf : Expr -> String
+tagTextOf (EStr s _) = "@" ++ s
+tagTextOf _ = ""
 
 -- | 内部：`with` 的 body：`do` 块直接铺语句（不再打 `do`），其它形态按普通表达式。
 withBodyDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Doc
@@ -1587,13 +1600,13 @@ withValueDoc fuel env at h body =
       bodyD = withBodyDoc (fuel - 1) env at body
       hD =
         case handlerParts h of
-          Just (ret, opH) => handlerDoc (fuel - 1) env at ret opH
+          Just (tagArgs, ret, opH) => handlerDoc (fuel - 1) env at tagArgs ret opH
           Nothing => handleCompDoc (fuel - 1) env at h
     in appendDoc (appendDoc (text "with ") hD) $ appendDoc hard bodyD
 
--- | 内部：`handler` 一等值：`handler` + 缩进子句块，`return` 子句在前，op 子句用 `fun` / `ctl`。
-handlerDoc : Int -> List FixityDecl -> FmtCtx -> Expr -> Expr -> Doc
-handlerDoc fuel env at ret op =
+-- | 内部：`handler [@tag]` 一等值：`handler` + 缩进子句块，`return` 子句在前，op 子句用 `fun` / `ctl`。
+handlerDoc : Int -> List FixityDecl -> FmtCtx -> List Expr -> Expr -> Expr -> Doc
+handlerDoc fuel env at tagArgs ret op =
   if fuel <= 0 then
     empty
   else
@@ -1606,7 +1619,11 @@ handlerDoc fuel env at ret op =
         case op of
           ELam (_ :: _ :: (k, _) :: _) (ECase _ alts _) _ => map (withAltDoc (fuel - 1) env at k) alts
           _ => []
-    in appendDoc (text "handler") $ nest 2 $ appendDoc hard $ vsep (append retDs opDs)
+      headText =
+        case tagArgs of
+          [] => "handler"
+          tag :: _ => "handler " ++ tagTextOf tag
+    in appendDoc (text headText) $ nest 2 $ appendDoc hard $ vsep (append retDs opDs)
 
 -- | 内部：`with` 子句；体是合成的 `k expr` 时打 `fun`（尾恢复），否则打 `ctl` 与续延名。
 withAltDoc : Int -> List FixityDecl -> FmtCtx -> String -> Alt -> Doc

@@ -15,7 +15,7 @@
 | 表示 | 运行时就是 thunk：`MkEff : (EffUnit -> a) -> Eff r a` 不分配包装（native / wasm 的构造子与 `case` 按恒等展开）；`MkEff` 不导出 |
 | main 入口 | `main : Eff r a`（内建宿主标签由 entry 预装 handler）；入口生成 `runMain` 调用（内建 handler 已折叠进行） |
 | 执行 | `runPure : Eff [] a -> a`（纯动作，行必须 Nil）；`runMain`（`Core` 导出，只有 entry 生成的代码调用）执行折叠后带 `HostOp` 的动作。两者运行时都是 `runThunk` 应用 dummy 令牌 |
-| 行 | `Row` / `(::)` / `Nil`；条目身份是条目类型（`EffLabel f` 只是 kind-lift）；行是集合，`rowExtend` 是并集、`rowRestrict` 是集合差（`HostOp` 不归约），运行时按 key 路由（每族一个实例） |
+| 行 | `Row` / `(::)` / `Nil`；条目身份是条目类型（`EffLabel f` 是默认实例的 kind-lift，`EffTagged f "tag"` 是带实例 tag 的条目）；行是集合，`rowExtend` 是并集、`rowRestrict` 是集合差（`HostOp` 不归约），运行时按 key 路由（默认实例 key = op 族规范名，带 tag 的是 `canon@tag`） |
 
 - **`main : Eff [] a` 的行检查在类型期**：entry 处仍有未处理行报 `TC_UnhandledEffects`；核心
   求值路径遇到动作入口报 `[CG_InterpCannotExecuteEffects]`（纯核心求值器只跑纯 main）。
@@ -42,6 +42,10 @@
 - **条目身份 = 条目类型本身**：效应行没有独立的 label 命名空间。`EffLabel f` 只是
   kind-lift（`f : Type -> Type` 不是 `Type`），把 op 族包成行条目；`MutOp` 这类本身
   就是 `Type` 的标记直接作条目。用户写 `Eff [ConsoleOp, FooOp Nat]`。
+- **实例 tag**：需要同一 op 族的多个独立 handler 时，用类型级 tag 区分的条目
+  `EffTagged f "mock"`（`f` 仍是 op 族）。默认实例（不标注）仍是 `EffLabel f`，没有 tag；
+  显式 tag 用 `perform @mock` / `with @mock` / `handler @mock` 写。tag 是闭合的类型级字符串，
+  由 Elab 按同一处构造条目与运行时 key，用户不写 `EffTagged`。
 - **行是无序集合**：`[A, B]` 与 `[B, A]` 定义性相等；重复条目等价于一个
   （`rowExtend` 是集合并、`rowRestrict` 删除所有相等条目）。行字面量里写重复条目不是新能力：
   没有实例名，派发只按 key；需要多份独立状态 / 多套 handler 时用不同的参数化族或
@@ -119,10 +123,13 @@
 | 写法 | 降级目标 |
 | --- | --- |
 | `perform (Print s)` | `Base.Effect.Core.performCoreLabel "<op族规范名>" (sigFn (\i => ConsoleOp i)) (Print s)`；标签 = `EffLabel (sigOf sig)`，key = op 族规范名，结果类型 = op 的索引 |
+| `perform @mock (Print s)` | `Base.Effect.Core.performCoreTagged (EffTagged ConsoleOp "mock") "<op族规范名>@mock" (sigFn …) (Print s)`；标签 = `EffTagged (sigOf sig) "mock"`，key = `canon@tag` |
 | `handle comp { return x -> e1  C p k -> e2 }` | `Base.Effect.Core.handleWithLabel "<op族规范名>" (sigFn (\i => <Op> <族参数洞…> i)) comp (\x => e1) (\i, o, k => case o of { C p => e2 })`；comp 的行首就是被处理条目，结果行是尾行 |
 | `handle`（comp 行多态） | `Base.Effect.Core.handleWithAtLabel "<op族规范名>" sig comp ret opH`；comp 的行首就是被处理的条目，结果行是剩下的 `er` |
 | `with` 子句块 | 同 `handle`：合成 `@vuna@with` 标记，Elab 重写成 `handle` 标记（`ret` 恒等）后按 comp 形态选 `handleWithLabel` / `handleWithAtLabel`；`body` 是同一 do 块的剩余语句 |
+| `with @mock` 子句块 | 同上，重写成 `@vuna@handle@tag` 后选 `handleWithTagged` / `handleWithAtTagged`；条目 = `EffTagged (sigOf sig) "mock"`，key = `canon@mock` |
 | `handler <子句块>` | `\comp -> handle comp { … }`：Elab 把 `@vuna@handler [ret, opH]` 重写成 `\comp -> @vuna@handle [comp, ret, opH]`，降级与 `handle` 相同 |
+| `handler @mock` + 子句块 | 同上，重写成 `\comp -> @vuna@handle@tag ["mock", comp, ret, opH]`，降级到 tagged 版本 |
 | `with <handler>` | 普通应用 `handler body`：Elab 把 `@vuna@with@h [h, body]` 重写成 `EApp h [body]` |
 | `[ConsoleOp]` | `EffLabel ConsoleOp :: Nil` |
 | `[FooOp Nat]` | `EffLabel (FooOp Nat) :: Nil` |
@@ -154,8 +161,9 @@ handle comp {
   “行首”只是一种书写），结果行就是 `er`。
 - **语法编码**：`perform` / `handle` / `with` 不新增 `Expr` 构造子，用保留名标记
   `@vuna@perform` / `@vuna@handle` / `@vuna@with` 编码（`@vuna@handle@noret` 是「没有
-  return 子句」的 ret 位哨兵）；Elab 按标记降级，`exprSpan`、Fmt、Index、LSP 的结构遍历按
-  标记处理。
+  return 子句」的 ret 位哨兵）；带实例 tag 的形态用 `@vuna@perform@tag` /
+  `@vuna@with@tag` / `@vuna@handler@tag`，`with` / `handler` 再重写成内部合成的
+  `@vuna@handle@tag`。Elab 按标记降级，`exprSpan`、Fmt、Index、LSP 的结构遍历按标记处理。
 - **`comp` 的形态**：`comp` 是裸标识符且紧跟 `{` 时按 handle 块解析；其它形态（应用、do 块、
   记录字面量）在源里建议加括号，`fmt` 回渲染时自动补（`renderHandleCompGo`）。`return` 不是
   全局关键字，只在 handle 子句头按标识符识别（位置 / 重复由 `PS_HandleReturnMisplaced` 覆盖）。
@@ -171,6 +179,14 @@ handle comp {
 - **base 的 key 配对**：`perform` 与 `handle` 的 key 都是 op 族规范名，二者配对；base 的
   sender / handler 用固定短 key（`"console"` / `"fs"` …）配对，不与语法交叉，所以参数化族的
   语法夹具用 `perform` 写程序。
+- **实例 tag 的 key 与条目**：带 tag 的 `perform` / `handle` 在**同一处**由 Elab 生成
+  `canon@tag`；条目是 `EffTagged (sigOf sig) "tag"`，作为擦除实参传给
+  `performCoreTagged` / `handleWithTagged` / `handleWithAtTagged`（实参顺序
+  `[entry, key, sig, comp, ret, opH]`）。标签字符集是小写标识符；`@` 只在
+  `perform` / `with` / `handler` 之后有实例名含义。
+- **重复安装同一 tag**：行是集合，内层 handler 删除条目后，尾行仍可再次包含同一 entry，
+  所以重复安装**不会**被行合一拒绝；两次安装都能通过检查，运行时由最内层帧应答同一 key。
+  需要拒绝重复实例时用 `TC_DuplicateEffectInstance`（与 `mask` 一起排期），当前不报。
 - **参数化族的字面量边界**：`perform Put 1` 里字面量先按 Numeric 默认成 `Int`，而行的标签是
   `FooOp Nat` 时行合一无法把 `?s` 解成 `Nat`；写 `oneN : Nat` 后
   `perform Put oneN` 正常。
@@ -207,10 +223,14 @@ prog =
 - 子句仍然**必须穷尽**该 op 族（`TC_NotExhaustive`）、**必须同族**
   （`TC_HandleClauseFamilyMismatch`）：`with` 一次处理整个族。
 - **没有 `return` 子句**：v1 的 ret 是恒等（`\x => x`），正常返回的值原样进答案。
+- **实例 tag**：`with @mock` + 子句块安装 `EffTagged F "mock"` 实例；之后的 `perform @mock`
+  发送到它，未标注的 `perform` 仍走默认实例。`with @mock` 之后必须是子句块（不是一等值）；
+  `with <handler>` 的写法不变。tag 只接受小写标识符，`@` 后缺 tag 报 `PS_ExpectedToken`。
 - **降级**：parser 合成 `EApp (EVar "@vuna@with") [opH, body]`，`opH` 与 `handle` 的合成
   op λ 完全同形，`body` 是剩余语句的 `EDo`；Elab 把整条标记重写成
   `EApp (EVar "@vuna@handle") [body, @vuna@handle@noret, opH]` 后走现有 handle 路径，
-  名字解析 / 穷尽性 / 族一致性 / 行删除 / lowering / 运行时全部复用。
+  名字解析 / 穷尽性 / 族一致性 / 行删除 / lowering / 运行时全部复用。带 tag 的写法合成
+  `@vuna@with@tag [tag, opH, body]`，重写成 `@vuna@handle@tag [tag, body, noret, opH]`。
 - **key 配对**：与 `handle` 相同，`with` 的 key 是 op 族规范名，因此被 `with` 处理的动作要用
   `perform` 发送；`consolePrint` 这类 base sender 用的是短 key（`"console"`），只与 base 的
   handler 配对。
@@ -250,6 +270,10 @@ main =
 - **表示**：parser 合成 `EApp (EVar "@vuna@handler") [ret, opH]`，`opH` 与 `handle` 的合成
   op λ 同形；Elab 重写成 `\comp -> @vuna@handle [comp, ret, opH]`，即 `handleWith*` 的
   部分应用。族 / 穷尽性 / 行删除 / lowering / 运行时全部复用 `handle` 路径。
+- **`handler @tag`**：`handler @mock` + 子句块产出带 tag 的 handler 值，类型是
+  `Eff (EffTagged F "mock" :: r) a -> Eff r b`。parser 合成
+  `@vuna@handler@tag [tag, ret, opH]`，Elab 重写成 `\comp -> @vuna@handle@tag [tag, comp, ret, opH]`，
+  与未标注的 `handler` 共用后续路径。
 - **`with <handler>`**：`with` 之后不是 `fun` / `ctl` 时按**同一行的表达式**解析，body 仍是
   同一 do 块里它之后的语句，语义就是 `handler body`（普通应用）。parser 合成
   `EApp (EVar "@vuna@with@h") [h, body]`，Elab 重写成 `EApp h [body]`。作用域子句形式

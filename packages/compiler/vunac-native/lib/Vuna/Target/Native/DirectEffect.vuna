@@ -615,6 +615,8 @@ lowerFromSeeds seeds defs =
 -- ---------------------------------------------------------------
 -- | handler 安装点的全局名有两组：派发后的实际入口是 `Core.*Id`（`Base.Effect.Core.*`
 --   只是库层同名入口）；两组都要认，漏网时回退 CPS 而不是生成半套协议。
+--   带实例 tag 的入口只登记在 `coreHandlerNames`：它们的实参顺序是 `handleWith` 的
+--   （comp 在 ret / opH 之前），由 wrapper 内联成 `handleCoreAtId` 后才按 Id 版展开。
 coreHandlerNames : List String
 coreHandlerNames =
   [
@@ -627,7 +629,11 @@ coreHandlerNames =
     "Base.Effect.Core.handleWithLabel",
     "Base.Effect.Core.handleWithAtLabel",
     "Base.Effect.Core.handleWithLabelId",
-    "Base.Effect.Core.handleWithAtLabelId"
+    "Base.Effect.Core.handleWithAtLabelId",
+    "Base.Effect.Core.handleWithTagged",
+    "Base.Effect.Core.handleWithAtTagged",
+    "Base.Effect.Core.handleWithTaggedId",
+    "Base.Effect.Core.handleWithAtTaggedId"
   ]
 
 -- | Id 版入口（能直接展开成 `d_handle`）。

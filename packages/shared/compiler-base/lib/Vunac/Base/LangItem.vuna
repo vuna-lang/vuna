@@ -25,11 +25,15 @@ export data LangItem(..) : Type where
   LiEffSendCoreIdName : LangItem
   LiEffPerformCoreName : LangItem
   LiEffPerformCoreLabelName : LangItem
+  LiEffPerformCoreTaggedName : LangItem
+  LiEffTaggedName : LangItem
   LiEffSigFnName : LangItem
   LiEffHandleWithName : LangItem
   LiEffHandleWithAtName : LangItem
   LiEffHandleWithLabelName : LangItem
   LiEffHandleWithAtLabelName : LangItem
+  LiEffHandleWithTaggedName : LangItem
+  LiEffHandleWithAtTaggedName : LangItem
   LiEffWeakenName : LangItem
   LiEffRaiseName : LangItem
   LiEffRunName : LangItem
@@ -104,11 +108,15 @@ langItemText LiEffSendCoreName = "Base.Effect.Core.sendCore"
 langItemText LiEffSendCoreIdName = "Core.sendCoreId"
 langItemText LiEffPerformCoreName = "Base.Effect.Core.performCore"
 langItemText LiEffPerformCoreLabelName = "Base.Effect.Core.performCoreLabel"
+langItemText LiEffPerformCoreTaggedName = "Base.Effect.Core.performCoreTagged"
+langItemText LiEffTaggedName = "Base.Effect.Core.EffTagged"
 langItemText LiEffSigFnName = "Base.Effect.Core.sigFn"
 langItemText LiEffHandleWithName = "Base.Effect.Core.handleWith"
 langItemText LiEffHandleWithAtName = "Base.Effect.Core.handleWithAt"
 langItemText LiEffHandleWithLabelName = "Base.Effect.Core.handleWithLabel"
 langItemText LiEffHandleWithAtLabelName = "Base.Effect.Core.handleWithAtLabel"
+langItemText LiEffHandleWithTaggedName = "Base.Effect.Core.handleWithTagged"
+langItemText LiEffHandleWithAtTaggedName = "Base.Effect.Core.handleWithAtTagged"
 langItemText LiEffWeakenName = "Core.weaken"
 langItemText LiEffRaiseName = "Core.raise"
 langItemText LiEffRunName = "Core.runPure"

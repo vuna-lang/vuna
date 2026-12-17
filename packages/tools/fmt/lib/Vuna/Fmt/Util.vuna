@@ -18,11 +18,27 @@ handleParts (EApp (EVar name _) [comp, ret, opH] _) =
     _ => Nothing
 handleParts _ = Nothing
 
--- | `with` 的合成标记分解（`@vuna@with` + `[opH, body]`）；不是 `with` 语句时 `Nothing`。
-export withParts : Expr -> Maybe (Expr, Expr)
+-- | `perform` 的合成标记分解（`@vuna@perform` + `[op]`；`@vuna@perform@tag` + `[tag, op]`）。
+export performParts : Expr -> Maybe (List Expr, Expr)
+performParts (EApp (EVar name _) [op] _) =
+  case classify name of
+    Just RsPerform => Just ([], op)
+    _ => Nothing
+performParts (EApp (EVar name _) [tag, op] _) =
+  case classify name of
+    Just RsPerformTag => Just ([tag], op)
+    _ => Nothing
+performParts _ = Nothing
+
+-- | `with` 的合成标记分解（`@vuna@with` + `[opH, body]`；`@vuna@with@tag` + `[tag, opH, body]`）。
+export withParts : Expr -> Maybe (List Expr, Expr, Expr)
 withParts (EApp (EVar name _) [opH, body] _) =
   case classify name of
-    Just RsWith => Just (opH, body)
+    Just RsWith => Just ([], opH, body)
+    _ => Nothing
+withParts (EApp (EVar name _) [tag, opH, body] _) =
+  case classify name of
+    Just RsWithTag => Just ([tag], opH, body)
     _ => Nothing
 withParts _ = Nothing
 
@@ -34,11 +50,16 @@ withValueParts (EApp (EVar name _) [h, body] _) =
     _ => Nothing
 withValueParts _ = Nothing
 
--- | `handler` 一等值的合成标记分解（`@vuna@handler` + `[ret, opH]`）。
-export handlerParts : Expr -> Maybe (Expr, Expr)
+-- | `handler` 一等值的合成标记分解（`@vuna@handler` + `[ret, opH]`；
+-- `@vuna@handler@tag` + `[tag, ret, opH]`）。
+export handlerParts : Expr -> Maybe (List Expr, Expr, Expr)
 handlerParts (EApp (EVar name _) [ret, opH] _) =
   case classify name of
-    Just RsHandler => Just (ret, opH)
+    Just RsHandler => Just ([], ret, opH)
+    _ => Nothing
+handlerParts (EApp (EVar name _) [tag, ret, opH] _) =
+  case classify name of
+    Just RsHandlerTag => Just ([tag], ret, opH)
     _ => Nothing
 handlerParts _ = Nothing
 
@@ -55,10 +76,14 @@ reservedAtomText (RsTuple a) = reservedText (RsTuple a)
 reservedAtomText RsAscribe = reservedText RsAscribe
 reservedAtomText RsLocalSig = reservedText RsLocalSig
 reservedAtomText RsPerform = reservedText RsPerform
+reservedAtomText RsPerformTag = reservedText RsPerformTag
 reservedAtomText RsHandle = reservedText RsHandle
+reservedAtomText RsHandleTag = reservedText RsHandleTag
 reservedAtomText RsHandleNoRet = reservedText RsHandleNoRet
 reservedAtomText RsWith = reservedText RsWith
+reservedAtomText RsWithTag = reservedText RsWithTag
 reservedAtomText RsHandler = reservedText RsHandler
+reservedAtomText RsHandlerTag = reservedText RsHandlerTag
 reservedAtomText RsWithValue = reservedText RsWithValue
 reservedAtomText RsArrowRow = reservedText RsArrowRow
 reservedAtomText (r@(RsOverCtor _ _)) = reservedText r

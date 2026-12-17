@@ -20,6 +20,7 @@ ConsoleOp	Base.Effect.Console	effect-op
 Control	Base.Effect.Core	effect-internal
 Ctx	Base.Effect.Core	effect-internal
 Cursor	Base.Effect.Cursor	opaque
+EffTagged	Base.Effect.Core	effect-internal
 EffSig	Base.Effect.Core	effect-internal
 EnvOp	Base.Effect.Env	effect-op
 Error	Base.Effect.Pure.Error	error-payload
