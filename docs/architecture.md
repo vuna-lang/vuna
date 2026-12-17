@@ -203,13 +203,13 @@ CLI 在 `Driver.Compile.checkPackage`。
 **何时该看这里**：改 `packages/compiler/vunac/`、怀疑锚点失效、要更新 `bootstrap.lock`、改 Nix 构建图。
 
 ```text
-bootstrap.lock（发布产物 .tar.zst）→（解包 + sha256）→ stage 0（vunac-bootstrap）
-  →（pack --target native）→ stage1（.#vunac-stage1）→ stage2 → stage3；stage2 == stage3
+bootstrap.lock（发布产物 .tar.zst）→（解包 + sha256）→ stage0（release-vunac）
+  →（pack --target native）→ stage1（.#src-vunac-stage1）→ stage2 → stage3；stage2 == stage3
 ```
 
 `checks.bootstrap-selfhost` 跑三跳并断言 `stage2 == stage3`（二进制；`.s` 只做审计）。开发 /
-测试 exec path 与 PR 门禁用锚点（`vunac-bootstrap`），stage1 只用于自举门禁；三跳各是一个 Nix
-派生（`.#vunac-stage1/2/3`），bump 门禁在 stage2 上跑全量并留下 proof。发布用同一批派生组装
+测试 exec path 与 PR 门禁用锚点（`release-vunac`），stage1 只用于自举门禁；三跳各是一个 Nix
+派生（`.#src-vunac-stage1/2/3`），bump 门禁在 stage2 上跑全量并留下 proof。发布用同一批派生组装
 产物、重建 bundle（见 [release.md](reference/process/release.md)）。`vuna` 是面向最终用户的
 捆绑包，Nix 生态与自动化不依赖它；安装是拷贝而不是链接（入口用可执行文件自身位置发现插件）。
 
@@ -234,7 +234,7 @@ trace 时再收紧到「加载过改动模块」的 case（见
 | CLI 工具（`run` / `test` 选项 / REPL / LSP） | `--area toolchain` + `vuna test packages/tools/lsp --only lsp/` |
 | 工具链 / 插件自身（fmt/lint/dev/后端） | `scripts/dev/dev-loop.sh -p <pkg> -- <cmd>` |
 | 包构建产物 / `vuna.toml` | `--area tests` + `vuna check --lib --app .` |
-| Nix / checks | `checks` 门禁 + `nix build .#vunac-native` |
+| Nix / checks | `checks` 门禁 + `nix build .#src-vunac` |
 | 文档 | `checks.vuna-docs-lint` + `checks.context-budget` |
 
 ```console

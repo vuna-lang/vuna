@@ -47,7 +47,7 @@ Vuna 代码统一走 `Base.Effect.Env`：`envGetEnv` 读原始字符串，`envGe
 
 ## 4. bootstrap 窗口
 
-stage 0 是 `bootstrap.lock` 指向的已发布二进制，它按**当时的名字**读环境变量。自举链里被显式
+stage0 是 `bootstrap.lock` 指向的已发布二进制，它按**当时的名字**读环境变量。自举链里被显式
 设置的键（`VUNA_BASE` / `VUNA_PKG_STATE` / `VUNA_IFACE_WRITE_OFF` / `VUNA_ELAB_FULL` /
 `VUNA_BOOTSTRAP` / `VUNA_BUILD_*`）在锚点前进之前不能改名；要改的按仓库规则写进 `TODO.md`
 与代码点的 `-- BOOTSTRAP-TODO(<version>)`，等下一次发布后再删旧名。
@@ -59,11 +59,14 @@ stage 0 是 `bootstrap.lock` 指向的已发布二进制，它按**当时的名�
 两个反向开关按语义写：旧 `VUNA_MEMO=1` / `VUNA_NATIVE_UNIT_CACHE=0` 关闭，对应新
 `VUNA_MEMO_OFF=1` / `VUNA_NATIVE_UNIT_CACHE_OFF=1` 关闭。
 
+`VUNA_ANCHOR_ARTIFACT` 不在这条约束里：它只被 `nix/anchor.nix` 在求值期读（需要
+`nix --impure`），把自举锚点换成一个同形的本地 tarball，不进入任何二进制。
+
 `VUNA_PAR_THREADS` 是基础层例外：它由 `Base.Thread.Par` 读，而 `Base` 在 compiler-base 之下，
 不能反向依赖 `Vunac.Base.EnvVar`；这一处名字仍写在读取点。
 
 同一条约束也管**产物的运行时键**（`VUNA_NATIVE_*` / `VUNA_OBS_*` / `VUNA_LOG*`）：门禁与测试用
-stage 0 编译夹具，产物的读取逻辑来自锚点，改名后新名字在锚点前进前不会生效——上面的双写同样
+stage0 编译夹具，产物的读取逻辑来自锚点，改名后新名字在锚点前进前不会生效——上面的双写同样
 覆盖这些键（fixture 的 `printenv` 断言同时接受新名）。
 
 ## 5. 边界

@@ -37,10 +37,10 @@
 
 | 取值 | 含义 | 约束 |
 | --- | --- | --- |
-| `anchor` | bootstrap 锚点（runner 固定 `$VUNAC` / `$VUNA_BOOTSTRAP`） | 不得 `requires = ["alt-native"]`，不得覆盖 `VUNAC` |
-| `stage1` | 当前源码由锚点编译出的编译器（`$VUNA_ALT_NATIVE`） | 必须 `requires = ["alt-native"]`；覆盖 `VUNAC` 时只能绑到 `$VUNA_ALT_NATIVE` |
+| `anchor` | 自举锚点（runner 固定 `$VUNAC` / `$VUNA_BOOTSTRAP`） | 不得 `requires = ["alt-native"]`，不得覆盖 `VUNAC` |
+| `native` | 当前源码由锚点编译出的 native 编译器（`$VUNA_ALT_NATIVE`） | 必须 `requires = ["alt-native"]`；覆盖 `VUNAC` 时只能绑到 `$VUNA_ALT_NATIVE` |
 
-`stage1` 的检查在 CI 里单独预热 `.#vunac-native`，并用带 stage1 的 devShell
+`native` 的检查在 CI 里单独预热 `.#src-vunac`，并用带 native 编译器的 devShell
 执行；`anchor` 检查只验证已发布套件的契约，不代表当前代码生成的回归。
 
 `cost` 只描述耗时，不描述重要性；重要性由 profile 的选择规则与覆盖不变量保证。
@@ -148,7 +148,7 @@ exit = 0
   `.#prewarm-<warm>` 与 `.#check-<warm>`。
 - `estimatedSeconds`：计划内条目累计耗时估计，受 profile 预算约束。
 - `items[]`：实际要执行的检查；`shard` 为 `i/N` 的条目由执行层按切片选出本项 case；
-  `subject` 是该条目的编译器输入（`anchor` / `stage1`），CI 用它决定 devShell 与 stage1 预热。
+  `subject` 是该条目的编译器输入（`anchor` / `native`），CI 用它决定 devShell 与 native 编译器预热。
 - `groups[]`：执行 matrix 的组（`name` / `refs` / `jobs` / `native` / `order`）。`--max-jobs N`
   是组数上限：fast 项仍合成 `core`，其余按估算 LPT 装箱成至多 `N-1` 组（0 = 不装箱，每项一组）。
   每个 job 都要独立的 runner、checkout 与预热，超出并发额度只会排队，所以 CI 固定传
@@ -171,13 +171,13 @@ exit = 0
   靠预热产物的引用进缓存）；`.#prewarm-tools` 再加产品入口与 cost / lsp / repl。CI 的 plan job
   先按编译器组预热
   （4 个 build 槽并行，`nix develop .#plan` 默认的串行建法不再走），算完计划后只在
-  `warm=tools` 时补工具面增量。run job 用 `.#check-<warm>`；`subject = "stage1"` 的
-  job 先预热 `.#vunac-native`，`warm=tools` 时用 `.#check-native`，否则用
+  `warm=tools` 时补工具面增量。run job 用 `.#check-<warm>`；`subject = "native"` 的
+  job 先预热 `.#src-vunac`，`warm=tools` 时用 `.#check-native`，否则用
   `.#check-native-compiler`。
 
 ## 本地与 CI
 
-本地入口是 `vuna-dev verify run --profile <name>`；执行器与登记都在 `vuna-dev`（由 `bootstrap.lock` 锚点构建），`Vuna.Dev.Verify.*` 不得 import 当前编译器实现；`anchor` 检查用 `$VUNA_BOOTSTRAP`，`stage1` 检查把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`。`--jobs` 缺省取 profile 的并行度（`pr` = 4），与 `estimatedSeconds` 的口径一致。`verify plan --profile <name>` 只打印计划。
+本地入口是 `vuna-dev verify run --profile <name>`；执行器与登记都在 `vuna-dev`（由 `bootstrap.lock` 锚点构建），`Vuna.Dev.Verify.*` 不得 import 当前编译器实现；`anchor` 检查用 `$VUNA_BOOTSTRAP`，`native` 检查把 `VUNAC` 绑到 `$VUNA_ALT_NATIVE`。`--jobs` 缺省取 profile 的并行度（`pr` = 4），与 `estimatedSeconds` 的口径一致。`verify plan --profile <name>` 只打印计划。
 计划和执行仍由 verify 计算，`--all` 由 preset 隐含；需要 `VUNA_DEV`（devShell / CI 已设置）。
 
 CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同一计划，CI 把分片编码在
@@ -234,7 +234,7 @@ check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `co
 ## 各 check 的语义
 
 - `bootstrap-selfhost`：锚点 → stage1 → stage2 → stage3，断言 `stage2 == stage3`（二进制），
-  各 stage 的编译器闭包黑名单；`.s` 只做审计。改代码生成时 stage1 != stage2 是正常的。
+  各 stage 的编译器闭包黑名单；`.s` 只做审计。改代码生成时 stage1 ≠ stage2 是正常的。
 - `vuna-tests-wasm`：各包 suite 在 `--backend wasm` 下跑 `fast standard`，只覆盖 matrix 允许
   wasm 的 case（宿主 `wasm-host/run.mjs`），没有允许失败清单。
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / 对象库域名 / suite 清单）。

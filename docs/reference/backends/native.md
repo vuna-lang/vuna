@@ -392,6 +392,6 @@ runtime app arity、多 binder `let`、effect bind），每类给计数与最多
 ## 相关阅读
 
 - 运行时符号、资源限制、两代 GC、对象表示、平台层：[native-runtime.md](native-runtime.md)
-- `vunac-native` 的构建、conformance 与读数位置：[native-selfhost.md](native-selfhost.md)
+- `src-vunac` 的构建、conformance 与读数位置：[native-selfhost.md](native-selfhost.md)
 - IR 契约与效应机器：[../compiler/ir.md](../compiler/ir.md)
 - 另一个后端：[wasm.md](wasm.md)

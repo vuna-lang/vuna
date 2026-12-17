@@ -251,7 +251,7 @@ vuna-test = "../test"
 
 `[test-dependencies]` 只在 `vuna test` 的测试上下文加载（正常 build / 自举产物不加载）；示例见
 `packages/tools/obs/tests/Smoke.vuna`。进编译器闭包的包加这个 section 时先确认自举锚点仍能
-构建当前源码（`nix build .#vunac-native`），需要时先按 [bootstrap.md](../compiler/bootstrap.md)
+构建当前源码（`nix build .#src-vunac`），需要时先按 [bootstrap.md](../compiler/bootstrap.md)
 发布并 pin 锚点。
 
 `CompilerKit`（`import Support.CompilerKit`）依赖 `Vunac.*` 与 `PackageContext`，因此不能
@@ -428,7 +428,7 @@ family 与共享 fixture 按负责人分布在 `packages/*/*/tests/cases/`，**o
 | `vunac-frontend` | 解析 / 词法 / 缩进与语法错误的负例 |
 | `vunac-loader` | 模块图、可见性、包布局、导入解析 |
 | `vunac-elab` | 精化、定义性相等、线性 / 效果检查、扩展性与终止性、核心求值 golden |
-| `vunac-native` | 只走产码 + 运行的 golden / 运行期错误 / 基础程序 |
+| `src-vunac` | 只走产码 + 运行的 golden / 运行期错误 / 基础程序 |
 | `vunac` | native / wasm **共享语料**（`pure_cross` / `effect_*`）：同一份程序要在两个后端各跑一遍，没有单一被测包 |
 | `base` | `Base.*` / `Core` 公开面 |
 | `lint` / `fmt` / `cli` / `lsp` / `repl` / `toolchain` | 各自的工具语料 |

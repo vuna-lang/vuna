@@ -388,7 +388,7 @@ native 不依赖 libc：平台面（`Native.Pal`）的 syscall 号、站点、�
 ## 相关阅读
 
 - 产物、ABI、栈帧、优化 pass 与 IR 支持面：[native.md](native.md)
-- `vunac-native` 构建与 conformance：[native-selfhost.md](native-selfhost.md)
+- `src-vunac` 构建与 conformance：[native-selfhost.md](native-selfhost.md)
 - IR 契约与效应机器：[../compiler/ir.md](../compiler/ir.md)
 - 原语语义：[../language/primitives.md](../language/primitives.md)
 - 观测规范：[../tooling/observability.md](../tooling/observability.md)
