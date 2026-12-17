@@ -216,10 +216,9 @@ needEnvName "base" = "VUNA_BASE"
 needEnvName "obs-pkg" = "VUNA_OBS_PKG"
 needEnvName other = other
 
--- | 全部 profile。预算是墙钟秒数；`main` / `bump` / `release` 不设上限，由事件兜底。
+-- | 全部 profile。预算是墙钟秒数；`main` / `bump` 不设上限，由事件兜底。
 --
--- `bump` 是发布前的一次性全量门禁（`only:bump` 的切片 + 全部登记项），在 bump PR 上跑；
--- `release` 仍是发布流水线里的全量门禁（两者都是 `profileAllChecks`）。
+-- `bump` 是发布前的一次性全量门禁（`only:bump` 的切片 + 全部登记项），在 bump PR 上跑。
 export profiles : List Profile
 profiles =
   [
@@ -228,8 +227,7 @@ profiles =
     Profile "pr" ["fast", "standard"] 480 False 4 "merge" False ScopeClosure,
     Profile "merge" ["fast", "standard", "slow"] 1080 False 4 "main" False ScopeClosure,
     Profile "main" ["fast", "standard"] 0 True 4 "bump" False ScopeAll,
-    Profile "bump" ["fast", "standard", "slow"] 0 True 4 "" True ScopeAll,
-    Profile "release" ["fast", "standard", "slow"] 0 True 4 "" True ScopeAll
+    Profile "bump" ["fast", "standard", "slow"] 0 True 4 "" True ScopeAll
   ]
 
 -- | 按名字取 profile。

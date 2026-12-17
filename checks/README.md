@@ -117,7 +117,7 @@ runner（`Vuna.Dev.Verify.Run`）在执行前把下列占位符在 **argv 与 `e
    `standard` = 分钟级；`slow` = 需要重构建或长跑（e2e、perf、产物对比）。选完再按 CI 实测填
    `weight`，估法见 [verify.md](../docs/reference/tooling/verify.md#单条-check-示例)。
 5. **哪些 profile 会跑？** 写清触发词（`always` / `pkg:*` / `kind:*` / `side:*` /
-   `bootstrap`）与 `only:*`。`verify validate` 会替你把关覆盖：`release` 必须选中所有非挂起项、
+   `bootstrap`）与 `only:*`。`verify validate` 会替你把关覆盖：`bump` 必须选中所有非挂起项、
    非切片条目在 `bump` 下不得为空、`fast` 条目要能由自己的触发词在 `precommit` 被选中、
    `only:*` 取值必须存在。
 6. **失败时人该做什么？** 结论写进 `description` 与脚本输出：是让作者改代码、调参数，还是补基线。
@@ -148,22 +148,20 @@ profile 是「预算内的选择规则」，不是检查清单。预算与选择
 | `merge` | 合并队列 | `fast` + `standard` + `slow` | 否 | 1080 s | `main` |
 | `main` | 主分支兜底 | `fast` + `standard` | 是（全选，仍看 `only:*`） | 不限 | `bump` |
 | `bump` | bump PR / 手动的全量门禁 | 全部 | 是（不看 `only:*`） | 不限 | — |
-| `release` | 发布流水线（本地可复现） | 全部 | 是（不看 `only:*`） | 不限 | — |
 
 CI 的事件到 profile 的映射由 `.github/workflows/verify.yml` 固定：`pull_request` → `pr`，
 `release/*` 的 PR → `bump`，`merge_group` → `merge`，push 到 `main` → `main`，
-`workflow_dispatch` → `bump`；`release.yml` 用 `release` 并复用 `_verify.yml`。
+`workflow_dispatch` → `bump`；`release.yml` 不再重跑门禁，只校验 bump 留下的 `proof-<tree>`。
 
 现状口径：
 
 - **正确性优先**：`pr` 只跑 `fast` + `standard`；`merge` 再加上 `slow` 与 `only:merge` 的全量项。
 - **非正确性检查降频**：性能、增长、成本模型、后端矩阵、产物与全量套件都在 `only:bump`
-  或 `only:merge`；`vuna-perf-programs` / `vuna-artifacts` 是 `only:release`。
-- **perf / cost / growth 不进 PR**：所有 `kind:perf` 条目都在 `bump` 或 `release`；
+  或 `only:merge`；`vuna-perf-programs` / `vuna-artifacts` 是 `only:bump`。
+- **perf / cost / growth 不进 PR**：所有 `kind:perf` 条目都在 `bump`；
   性能定位按 [performance.md](../docs/reference/tooling/performance.md) 的规程做，不靠门禁全量。
 - **`main` 只兜底**：跑未写 `only:*` 的 `fast` + `standard` 项，不看触发词。
-- **本地全量**用 `bump`（完整门禁；含 native 自举要用 `nix develop .#check-native`）与
-  `release`（发布口径）。
+- **本地全量**用 `bump`（完整门禁；含 native 自举要用 `nix develop .#check-native`）。
 
 预算裁剪只推迟「非 essential」项：`fast` 条目、`kind:bootstrap` 与 `test` 永远不会被预算挤掉。
 
@@ -185,7 +183,7 @@ CI 的事件到 profile 的映射由 `.github/workflows/verify.yml` 固定：`pu
 **挂起**（`only:deferred`）：任何 profile 都不选它，只能 `--check` 手动跑。每一条都必须在
 `checks/data/release-omissions.toml` 里按 `[[omit]]` 列名，带 `issue` 与 `reason`；
 修好后必须删条目。`verify validate` 双向拒绝：挂起但未登记（静默漏检）、条目过期（已回
-profile 却还挂着）。`release` / `bump` 的计划里 `omitted[]` 就是这份清单。
+profile 却还挂着）。`bump` 的计划里 `omitted[]` 就是这份清单。
 
 ## 5. 本地怎么跑
 

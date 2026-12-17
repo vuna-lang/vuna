@@ -23,7 +23,7 @@ export record Plan where
   planProfile : String
   planItems : List PlanItem
   planDeferred : List (String, String)
-  -- | 本 profile 显式不运行的登记项（`(name, issue)`；只有发布 profile 会给出）。
+  -- | 本 profile 显式不运行的登记项（`(name, issue)`；只有 `bump` 会给出）。
   planOmitted : List (String, String)
   planEstimated : Int
   -- | 本次改动的分区（`compiler` / `tools` / `both`；无改动时为空）。
