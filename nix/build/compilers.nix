@@ -25,6 +25,8 @@ let
 
   # native 编译器：由自举锚点把当前编译器源码编到 native（开发 / 门禁口径，不在自举链上）。
   # 它是开发 / CI 产物（不进编译器闭包），口径见 docs/reference/backends/native-selfhost.md。
+  # 产物自己的运行期例程由锚点（stage0）的生成器发射，与 `src-vunac-stage1` 同一性质；验证
+  # 生成器改动要看 `src-vunac-stage2`（见 docs/reference/backends/native-runtime.md「验证」）。
   #
   # 只装二进制和身份文件：`--target native` 在进程内完成，多个后端用 `VUNA_EXEC_PATH` 组合。
   # `build-id` 由 `pack` 写进产物目录（编译器源码闭包身份），`cache-tag` 是二进制摘要
