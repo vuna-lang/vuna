@@ -10,13 +10,12 @@ set -eu
 root=$(pwd)
 cd "$root"
 
-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 # 单趟解析：有 span 的只计数，无 span 的输出 (code, absent 理由)。
-if ! find packages -path '*/tests/cases/*' -name '*.diag.json' -print0 \
-  | xargs -0 -r jq -r '
+if ! find packages -path '*/tests/cases/*' -name '*.diag.json' -print0 |
+  xargs -0 -r jq -r '
       .diagnostics[]?
       | if ([.labels[]? | select(.span != null)] | length) > 0
         then "L\tlocated"
@@ -33,20 +32,20 @@ awk -F '\t' -v u="$tmp/unlocated.txt" -v c="$tmp/counts.txt" '
 ' "$tmp/raw"
 
 # 没带 absent 理由的无位置诊断：这类是「忘记带位置」，不允许进入 allowlist。
-awk -F '\t' '$2 == "<none>" { print $1 }' "$tmp/unlocated.txt" | sort -u > "$tmp/noreason.txt" || true
+awk -F '\t' '$2 == "<none>" { print $1 }' "$tmp/unlocated.txt" | sort -u >"$tmp/noreason.txt" || true
 if [ -s "$tmp/noreason.txt" ]; then
   echo "diag-located: diagnostics without a source span must carry an explicit 'absent' reason:" >&2
   sed 's/^/  /' "$tmp/noreason.txt" >&2
   exit 1
 fi
 
-cut -f1 "$tmp/unlocated.txt" | sort -u > "$tmp/codes.txt" || true
+cut -f1 "$tmp/unlocated.txt" | sort -u >"$tmp/codes.txt" || true
 
 allow=checks/data/diag-located.allow
 if [ -f "$allow" ]; then
-  grep -v '^[[:space:]]*#' "$allow" 2>/dev/null | grep -v '^[[:space:]]*$' | sort -u > "$tmp/allow.txt" || true
+  grep -v '^[[:space:]]*#' "$allow" 2>/dev/null | grep -v '^[[:space:]]*$' | sort -u >"$tmp/allow.txt" || true
 else
-  : > "$tmp/allow.txt"
+  : >"$tmp/allow.txt"
 fi
 
 bad=$(comm -23 "$tmp/codes.txt" "$tmp/allow.txt" || true)
@@ -59,4 +58,4 @@ if [ -n "$bad" ]; then
 fi
 
 reasons=$(cut -f2 "$tmp/unlocated.txt" | sort | uniq -c | tr '\n' ' ')
-echo "diag-located: ok ($(tr '\n' ' ' < "$tmp/counts.txt"); absent reasons: ${reasons})"
+echo "diag-located: ok ($(tr '\n' ' ' <"$tmp/counts.txt"); absent reasons: ${reasons})"

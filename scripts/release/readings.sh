@@ -62,21 +62,73 @@ VERSION=""
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --name) [ $# -ge 2 ] || die "--name needs a value"; NAMES="$NAMES $2"; shift 2 ;;
-    --name=*) NAMES="$NAMES ${1#*=}"; shift ;;
-    --tag) [ $# -ge 2 ] || die "--tag needs a value"; TAG=$2; shift 2 ;;
-    --tag=*) TAG=${1#*=}; shift ;;
-    --exclude) [ $# -ge 2 ] || die "--exclude needs a value"; EXCLUDE=$2; shift 2 ;;
-    --exclude=*) EXCLUDE=${1#*=}; shift ;;
-    --into) [ $# -ge 2 ] || die "--into needs a value"; INTO=$2; shift 2 ;;
-    --into=*) INTO=${1#*=}; shift ;;
-    --from) [ $# -ge 2 ] || die "--from needs a value"; FROM=$2; shift 2 ;;
-    --from=*) FROM=${1#*=}; shift ;;
-    --dir) [ $# -ge 2 ] || die "--dir needs a value"; DIR=$2; shift 2 ;;
-    --dir=*) DIR=${1#*=}; shift ;;
-    --version) [ $# -ge 2 ] || die "--version needs a value"; VERSION=$2; shift 2 ;;
-    --version=*) VERSION=${1#*=}; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --name)
+      [ $# -ge 2 ] || die "--name needs a value"
+      NAMES="$NAMES $2"
+      shift 2
+      ;;
+    --name=*)
+      NAMES="$NAMES ${1#*=}"
+      shift
+      ;;
+    --tag)
+      [ $# -ge 2 ] || die "--tag needs a value"
+      TAG=$2
+      shift 2
+      ;;
+    --tag=*)
+      TAG=${1#*=}
+      shift
+      ;;
+    --exclude)
+      [ $# -ge 2 ] || die "--exclude needs a value"
+      EXCLUDE=$2
+      shift 2
+      ;;
+    --exclude=*)
+      EXCLUDE=${1#*=}
+      shift
+      ;;
+    --into)
+      [ $# -ge 2 ] || die "--into needs a value"
+      INTO=$2
+      shift 2
+      ;;
+    --into=*)
+      INTO=${1#*=}
+      shift
+      ;;
+    --from)
+      [ $# -ge 2 ] || die "--from needs a value"
+      FROM=$2
+      shift 2
+      ;;
+    --from=*)
+      FROM=${1#*=}
+      shift
+      ;;
+    --dir)
+      [ $# -ge 2 ] || die "--dir needs a value"
+      DIR=$2
+      shift 2
+      ;;
+    --dir=*)
+      DIR=${1#*=}
+      shift
+      ;;
+    --version)
+      [ $# -ge 2 ] || die "--version needs a value"
+      VERSION=$2
+      shift 2
+      ;;
+    --version=*)
+      VERSION=${1#*=}
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die "unknown argument: $1" ;;
   esac
 done
@@ -232,7 +284,7 @@ case $cmd in
     done
     ;;
 
-  ""|-h|--help)
+  "" | -h | --help)
     usage
     exit 0
     ;;

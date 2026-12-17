@@ -15,13 +15,16 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/docs"
 "$VUNA_DEV" errors gen "$tmp" >/dev/null 2>&1
 md="$tmp/docs/.generated/errors.md"
-[ -f "$md" ] || { echo "diag-style: gen-errors did not produce errors.md" >&2; exit 1; }
+[ -f "$md" ] || {
+  echo "diag-style: gen-errors did not produce errors.md" >&2
+  exit 1
+}
 
 allowfile=checks/data/diag-style-allow.txt
 if [ -f "$allowfile" ]; then
-  grep -v '^[[:space:]]*#' "$allowfile" | grep -v '^[[:space:]]*$' | sort -u > "$tmp/allow.txt" || true
+  grep -v '^[[:space:]]*#' "$allowfile" | grep -v '^[[:space:]]*$' | sort -u >"$tmp/allow.txt" || true
 else
-  : > "$tmp/allow.txt"
+  : >"$tmp/allow.txt"
 fi
 
 awk -F'|' '/^\| [A-Z][A-Za-z0-9]*_[A-Za-z0-9]* / {
@@ -29,22 +32,28 @@ awk -F'|' '/^\| [A-Z][A-Za-z0-9]*_[A-Za-z0-9]* / {
   gsub(/^ +| +$/,"",code); gsub(/^ +| +$/,"",msg);
   gsub(/^`|`$/,"",msg);
   print code "\t" msg;
-}' "$md" > "$tmp/rows.txt"
+}' "$md" >"$tmp/rows.txt"
 
 fail=0
-report() { echo "diag-style: $1: $2" >&2; fail=1; }
+report() {
+  echo "diag-style: $1: $2" >&2
+  fail=1
+}
 
 while IFS="$(printf '\t')" read -r code msg; do
   [ -n "$code" ] || continue
-  case "$code" in LN_*|FX_*) continue ;; esac
-  if [ -z "$msg" ]; then report "$code" "empty message"; continue; fi
+  case "$code" in LN_* | FX_*) continue ;; esac
+  if [ -z "$msg" ]; then
+    report "$code" "empty message"
+    continue
+  fi
   case "$msg" in
     *.) report "$code" "message ends with a period: $msg" ;;
   esac
   case "$msg" in
-    " "*|*" ") report "$code" "message has leading/trailing space: [$msg]" ;;
+    " "* | *" ") report "$code" "message has leading/trailing space: [$msg]" ;;
     *"  "*) report "$code" "message contains double space: [$msg]" ;;
-    error*|Error*|ERR*) report "$code" "message starts with error prefix: $msg" ;;
+    error* | Error* | ERR*) report "$code" "message starts with error prefix: $msg" ;;
   esac
   first=$(printf '%s' "$msg" | cut -c1)
   case "$first" in
@@ -55,12 +64,12 @@ while IFS="$(printf '\t')" read -r code msg; do
       ;;
   esac
   case "$msg" in
-    *'<10>'*|*'<11>'*|*'<12>'*) report "$code" "placeholder arity exceeds <9>: $msg" ;;
+    *'<10>'* | *'<11>'* | *'<12>'*) report "$code" "placeholder arity exceeds <9>: $msg" ;;
   esac
-done < "$tmp/rows.txt"
+done <"$tmp/rows.txt"
 
 if [ "$fail" -ne 0 ]; then
   echo "diag-style: FAILED (see messages above; allowlist: $allowfile)" >&2
   exit 1
 fi
-echo "diag-style: ok ($(wc -l < "$tmp/rows.txt" | tr -d ' ') catalog messages checked)"
+echo "diag-style: ok ($(wc -l <"$tmp/rows.txt" | tr -d ' ') catalog messages checked)"

@@ -106,8 +106,8 @@ for pkg in $PACKAGES; do
   else
     passes=$(grep -c '"name":"vuna.elab.collectsigs"' "$trace" || true)
     [ "$passes" = "1" ] || report "$pkg：vuna.elab.collectsigs span=$passes（应为 1）"
-    grep -q '"name":"vuna.iface.write"' "$trace" \
-      || report "$pkg：没有 vuna.iface.write 标记（包接口没有被写出）"
+    grep -q '"name":"vuna.iface.write"' "$trace" ||
+      report "$pkg：没有 vuna.iface.write 标记（包接口没有被写出）"
   fi
 done
 

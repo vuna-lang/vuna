@@ -13,5 +13,6 @@ pkgs.treefmt.withConfig {
     packages.vuna-fmt
     pkgs.nixfmt
     pkgs.taplo
+    pkgs.shfmt
   ];
 }

@@ -69,31 +69,85 @@ note() {
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --compiler) [ $# -ge 2 ] || die "--compiler needs a value"; COMPILER=$2; shift 2 ;;
-    --compiler=*) COMPILER=${1#*=}; shift ;;
-    --runs) [ $# -ge 2 ] || die "--runs needs a value"; RUNS=$2; shift 2 ;;
-    --runs=*) RUNS=${1#*=}; shift ;;
-    --quick) RUNS=1; WARMUP=0; shift ;;
-    --json|--save) [ $# -ge 2 ] || die "$1 needs a value"; JSON_OUT=$2; shift 2 ;;
-    --json=*|--save=*) JSON_OUT=${1#*=}; shift ;;
-    --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
-    --baseline=*) BASELINE=${1#*=}; shift ;;
-    --check) CHECK=1; shift ;;
-    --strict) STRICT=1; shift ;;
-    --threshold) [ $# -ge 2 ] || die "--threshold needs a value"; THRESHOLD=$2; shift 2 ;;
-    --threshold=*) THRESHOLD=${1#*=}; shift ;;
-    --with-tests) WITH_TESTS=1; shift ;;
-    --keep) KEEP=1; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --compiler)
+      [ $# -ge 2 ] || die "--compiler needs a value"
+      COMPILER=$2
+      shift 2
+      ;;
+    --compiler=*)
+      COMPILER=${1#*=}
+      shift
+      ;;
+    --runs)
+      [ $# -ge 2 ] || die "--runs needs a value"
+      RUNS=$2
+      shift 2
+      ;;
+    --runs=*)
+      RUNS=${1#*=}
+      shift
+      ;;
+    --quick)
+      RUNS=1
+      WARMUP=0
+      shift
+      ;;
+    --json | --save)
+      [ $# -ge 2 ] || die "$1 needs a value"
+      JSON_OUT=$2
+      shift 2
+      ;;
+    --json=* | --save=*)
+      JSON_OUT=${1#*=}
+      shift
+      ;;
+    --baseline)
+      [ $# -ge 2 ] || die "--baseline needs a value"
+      BASELINE=$2
+      shift 2
+      ;;
+    --baseline=*)
+      BASELINE=${1#*=}
+      shift
+      ;;
+    --check)
+      CHECK=1
+      shift
+      ;;
+    --strict)
+      STRICT=1
+      shift
+      ;;
+    --threshold)
+      [ $# -ge 2 ] || die "--threshold needs a value"
+      THRESHOLD=$2
+      shift 2
+      ;;
+    --threshold=*)
+      THRESHOLD=${1#*=}
+      shift
+      ;;
+    --with-tests)
+      WITH_TESTS=1
+      shift
+      ;;
+    --keep)
+      KEEP=1
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
 
-case $RUNS in ''|*[!0-9]*|0) die "--runs must be a positive integer" ;; esac
-case $THRESHOLD in ''|*[!0-9]*|0) die "--threshold must be a positive integer (percent)" ;; esac
+case $RUNS in '' | *[!0-9]* | 0) die "--runs must be a positive integer" ;; esac
+case $THRESHOLD in '' | *[!0-9]* | 0) die "--threshold must be a positive integer (percent)" ;; esac
 case $COMPILER in
-  vuna|stage1) COMPILER=vuna ;;
-  bootstrap|stage0) COMPILER=bootstrap ;;
+  vuna | stage1) COMPILER=vuna ;;
+  bootstrap | stage0) COMPILER=bootstrap ;;
   *) die "--compiler must be vuna or bootstrap" ;;
 esac
 [ "$STRICT" = 1 ] && CHECK=1
@@ -181,7 +235,7 @@ cp -r packages vuna.toml "$WORK/src/"
 # 构建期生成物（CoreState / CoreSurface）不在源码里；优先用 nix 派生，其次用仓库里的副本。
 if [ -n "${VUNA_CORE_STATE:-}" ]; then
   mkdir -p "$WORK/src/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
-           "$WORK/src/packages/tools/toolkit-core/lib/Vuna/Toolkit"
+    "$WORK/src/packages/tools/toolkit-core/lib/Vuna/Toolkit"
   cp "$VUNA_CORE_STATE/CoreState.vuna" \
     "$WORK/src/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
   cp "$VUNA_CORE_STATE/CoreSurface.vuna" \
@@ -206,7 +260,7 @@ run_once() {
     return 1
   fi
   t1=$(date +%s%N)
-  printf '%s\n' $(( (t1 - t0) / 1000000 ))
+  printf '%s\n' $(((t1 - t0) / 1000000))
 }
 
 fail_cmd() {
@@ -339,7 +393,7 @@ TESTS=skipped
 TESTS_SUMMARY=""
 if [ "$WITH_TESTS" = 1 ]; then
   if VUNA_BASE="$REPO/packages/shared/base" VUNA=$SELF_BIN \
-       "$SELF_BIN" test --all --jobs 1 >"$WORK/tests.log" 2>&1; then
+    "$SELF_BIN" test --all --jobs 1 >"$WORK/tests.log" 2>&1; then
     TESTS=ok
   else
     TESTS=fail
@@ -387,7 +441,7 @@ emit_json() {
   printf '    "compiler_sha256": "%s",\n' "$VUNA_SHA256"
   printf '    "cc": "%s",\n' "$(printf '%s' "$CC_VERSION" | sed 's/\\/\\\\/g; s/"/\\"/g')"
   printf '    "arch": "%s",\n' "$ARCH"
-  printf '    "nproc": %s,\n' "$(case $NPROC in ''|*[!0-9]*) printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
+  printf '    "nproc": %s,\n' "$(case $NPROC in '' | *[!0-9]*) printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
   printf '    "runs": %s,\n' "$RUNS"
   printf '    "warmup": %s,\n' "$WARMUP"
   printf '    "compiler_kind": "%s",\n' "$COMPILER"
@@ -457,7 +511,11 @@ compare_baseline() {
     [ -n "${SIZE[${k}_bytes]:-}" ] || continue
     cur=${SIZE[${k}_bytes]}
     basev=$(jq -r --arg k "$k" '.artifacts[$k].bytes // empty' "$BASELINE")
-    [ -n "$basev" ] || { printf '  %-24s %10s %10s %10s  %s\n' "${k}_bytes" "$cur" "-" "-" "new"; news=$((news + 1)); continue; }
+    [ -n "$basev" ] || {
+      printf '  %-24s %10s %10s %10s  %s\n' "${k}_bytes" "$cur" "-" "-" "new"
+      news=$((news + 1))
+      continue
+    }
     read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD")"
     case $verdict in WARN) warns=$((warns + 1)) ;; *) ok=$((ok + 1)) ;; esac
     printf '  %-24s %10s %10s %10s  %s\n' "${k}_bytes" "$cur" "$basev" "${delta}%" "$verdict"

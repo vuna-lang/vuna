@@ -82,47 +82,149 @@ options:
 EOF
 }
 
-die() { printf 'vuna-artifacts: %s\n' "$*" >&2; exit 2; }
+die() {
+  printf 'vuna-artifacts: %s\n' "$*" >&2
+  exit 2
+}
 note() {
   if [ "$JSON_OUT" = "-" ]; then printf '%s\n' "$*" >&2; else printf '%s\n' "$*"; fi
 }
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --runs) [ $# -ge 2 ] || die "--runs needs a value"; RUNS=$2; shift 2 ;;
-    --runs=*) RUNS=${1#*=}; shift ;;
-    --target) [ $# -ge 2 ] || die "--target needs a value"; TARGET=$2; shift 2 ;;
-    --target=*) TARGET=${1#*=}; shift ;;
-    --only) [ $# -ge 2 ] || die "--only needs a value"; ONLY="$ONLY $2"; shift 2 ;;
-    --only=*) ONLY="$ONLY ${1#*=}"; shift ;;
-    --quick) QUICK=1; shift ;;
-    --list) LIST=1; shift ;;
-    --compiler) [ $# -ge 2 ] || die "--compiler needs a value"; VUNA_BIN=$2; shift 2 ;;
-    --compiler=*) VUNA_BIN=${1#*=}; shift ;;
-    --cc) [ $# -ge 2 ] || die "--cc needs a value"; CC_BIN=$2; shift 2 ;;
-    --cc=*) CC_BIN=${1#*=}; shift ;;
-    --json|--save) [ $# -ge 2 ] || die "$1 needs a value"; JSON_OUT=$2; shift 2 ;;
-    --json=*|--save=*) JSON_OUT=${1#*=}; shift ;;
-    --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
-    --baseline=*) BASELINE=${1#*=}; shift ;;
-    --accept) [ $# -ge 2 ] || die "--accept needs a value"; VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}$2"; shift 2 ;;
-    --accept=*) VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}${1#*=}"; shift ;;
-    --check) CHECK=1; shift ;;
-    --size-threshold) [ $# -ge 2 ] || die "--size-threshold needs a value"; SIZE_THRESHOLD=$2; shift 2 ;;
-    --size-threshold=*) SIZE_THRESHOLD=${1#*=}; shift ;;
-    --size-fail-threshold) [ $# -ge 2 ] || die "--size-fail-threshold needs a value"; SIZE_FAIL_THRESHOLD=$2; shift 2 ;;
-    --size-fail-threshold=*) SIZE_FAIL_THRESHOLD=${1#*=}; shift ;;
-    --timing-threshold) [ $# -ge 2 ] || die "--timing-threshold needs a value"; TIMING_THRESHOLD=$2; shift 2 ;;
-    --timing-threshold=*) TIMING_THRESHOLD=${1#*=}; shift ;;
-    --timing-fail-threshold) [ $# -ge 2 ] || die "--timing-fail-threshold needs a value"; TIMING_FAIL_THRESHOLD=$2; shift 2 ;;
-    --timing-fail-threshold=*) TIMING_FAIL_THRESHOLD=${1#*=}; shift ;;
-    --keep) KEEP=1; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --runs)
+      [ $# -ge 2 ] || die "--runs needs a value"
+      RUNS=$2
+      shift 2
+      ;;
+    --runs=*)
+      RUNS=${1#*=}
+      shift
+      ;;
+    --target)
+      [ $# -ge 2 ] || die "--target needs a value"
+      TARGET=$2
+      shift 2
+      ;;
+    --target=*)
+      TARGET=${1#*=}
+      shift
+      ;;
+    --only)
+      [ $# -ge 2 ] || die "--only needs a value"
+      ONLY="$ONLY $2"
+      shift 2
+      ;;
+    --only=*)
+      ONLY="$ONLY ${1#*=}"
+      shift
+      ;;
+    --quick)
+      QUICK=1
+      shift
+      ;;
+    --list)
+      LIST=1
+      shift
+      ;;
+    --compiler)
+      [ $# -ge 2 ] || die "--compiler needs a value"
+      VUNA_BIN=$2
+      shift 2
+      ;;
+    --compiler=*)
+      VUNA_BIN=${1#*=}
+      shift
+      ;;
+    --cc)
+      [ $# -ge 2 ] || die "--cc needs a value"
+      CC_BIN=$2
+      shift 2
+      ;;
+    --cc=*)
+      CC_BIN=${1#*=}
+      shift
+      ;;
+    --json | --save)
+      [ $# -ge 2 ] || die "$1 needs a value"
+      JSON_OUT=$2
+      shift 2
+      ;;
+    --json=* | --save=*)
+      JSON_OUT=${1#*=}
+      shift
+      ;;
+    --baseline)
+      [ $# -ge 2 ] || die "--baseline needs a value"
+      BASELINE=$2
+      shift 2
+      ;;
+    --baseline=*)
+      BASELINE=${1#*=}
+      shift
+      ;;
+    --accept)
+      [ $# -ge 2 ] || die "--accept needs a value"
+      VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}$2"
+      shift 2
+      ;;
+    --accept=*)
+      VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}${1#*=}"
+      shift
+      ;;
+    --check)
+      CHECK=1
+      shift
+      ;;
+    --size-threshold)
+      [ $# -ge 2 ] || die "--size-threshold needs a value"
+      SIZE_THRESHOLD=$2
+      shift 2
+      ;;
+    --size-threshold=*)
+      SIZE_THRESHOLD=${1#*=}
+      shift
+      ;;
+    --size-fail-threshold)
+      [ $# -ge 2 ] || die "--size-fail-threshold needs a value"
+      SIZE_FAIL_THRESHOLD=$2
+      shift 2
+      ;;
+    --size-fail-threshold=*)
+      SIZE_FAIL_THRESHOLD=${1#*=}
+      shift
+      ;;
+    --timing-threshold)
+      [ $# -ge 2 ] || die "--timing-threshold needs a value"
+      TIMING_THRESHOLD=$2
+      shift 2
+      ;;
+    --timing-threshold=*)
+      TIMING_THRESHOLD=${1#*=}
+      shift
+      ;;
+    --timing-fail-threshold)
+      [ $# -ge 2 ] || die "--timing-fail-threshold needs a value"
+      TIMING_FAIL_THRESHOLD=$2
+      shift 2
+      ;;
+    --timing-fail-threshold=*)
+      TIMING_FAIL_THRESHOLD=${1#*=}
+      shift
+      ;;
+    --keep)
+      KEEP=1
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
 
-case $RUNS in ''|*[!0-9]*|0) die "--runs must be a positive integer" ;; esac
+case $RUNS in '' | *[!0-9]* | 0) die "--runs must be a positive integer" ;; esac
 for v in SIZE_THRESHOLD SIZE_FAIL_THRESHOLD TIMING_THRESHOLD TIMING_FAIL_THRESHOLD; do
   eval "case \$$v in ''|*[!0-9]*) die \"--$v must be a non-negative integer\";; esac"
 done
@@ -132,7 +234,7 @@ done
 case $TARGET in
   native) TARGETS="native" ;;
   wasm) TARGETS="wasm" ;;
-  both|all) TARGETS="native wasm" ;;
+  both | all) TARGETS="native wasm" ;;
   *) die "--target must be native, wasm, both or all" ;;
 esac
 
@@ -177,7 +279,7 @@ export VUNA_BASE="$REPO/packages/shared/base"
 # 编译 `self` 需要构建期生成的 CoreState / CoreSurface；由 nix 包装注入。
 if [ -n "${VUNA_CORE_STATE:-}" ]; then
   mkdir -p "$REPO/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
-           "$REPO/packages/tools/toolkit-core/lib/Vuna/Toolkit"
+    "$REPO/packages/tools/toolkit-core/lib/Vuna/Toolkit"
   cp "$VUNA_CORE_STATE/CoreState.vuna" \
     "$REPO/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
   cp "$VUNA_CORE_STATE/CoreSurface.vuna" \
@@ -522,7 +624,7 @@ emit_json() {
   printf '    "wasm_tools": "%s",\n' "$(json_escape "$WASM_TOOLS_VERSION")"
   printf '    "wasm_opt": "%s",\n' "$(json_escape "$WASM_OPT_VERSION")"
   printf '    "arch": "%s",\n' "$(json_escape "$ARCH")"
-  printf '    "nproc": %s,\n' "$(case $NPROC in ''|*[!0-9]*) printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
+  printf '    "nproc": %s,\n' "$(case $NPROC in '' | *[!0-9]*) printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
   printf '    "loadavg": "%s",\n' "$(json_escape "$LOADAVG")"
   printf '    "runs": %s,\n' "$RUNS"
   printf '    "target": "%s"\n' "$TARGET"
@@ -626,10 +728,22 @@ compare_baseline() {
       done
       for suffix in codegen toolchain postprocess toolchain_warm; do
         case $suffix in
-          codegen) cur_c=${CG_CPU["$c:$t"]:-}; cur_w=${CG_MS["$c:$t"]:-} ;;
-          toolchain) cur_c=${TC_CPU["$c:$t"]:-}; cur_w=${TC_MS["$c:$t"]:-} ;;
-          postprocess) cur_c=${POST_CPU["$c:$t"]:-}; cur_w=${POST_MS["$c:$t"]:-} ;;
-          toolchain_warm) cur_c=${TCW_CPU["$c:$t"]:-}; cur_w=${TCW_MS["$c:$t"]:-} ;;
+          codegen)
+            cur_c=${CG_CPU["$c:$t"]:-}
+            cur_w=${CG_MS["$c:$t"]:-}
+            ;;
+          toolchain)
+            cur_c=${TC_CPU["$c:$t"]:-}
+            cur_w=${TC_MS["$c:$t"]:-}
+            ;;
+          postprocess)
+            cur_c=${POST_CPU["$c:$t"]:-}
+            cur_w=${POST_MS["$c:$t"]:-}
+            ;;
+          toolchain_warm)
+            cur_c=${TCW_CPU["$c:$t"]:-}
+            cur_w=${TCW_MS["$c:$t"]:-}
+            ;;
         esac
         cpu_key="build.${suffix}_cpu_ms"
         wall_key="build.${suffix}_ms"

@@ -18,16 +18,48 @@ VUNAC=${VUNA:-vunac}
 OUT=""
 while [ $# -gt 0 ]; do
   case $1 in
-    --compiler) [ $# -ge 2 ] || { echo "compiler-phases: --compiler needs a value" >&2; exit 2; }; VUNAC=$2; shift 2 ;;
-    --compiler=*) VUNAC=${1#*=}; shift ;;
-    --out) [ $# -ge 2 ] || { echo "compiler-phases: --out needs a value" >&2; exit 2; }; OUT=$2; shift 2 ;;
-    --out=*) OUT=${1#*=}; shift ;;
-    --) shift; break ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
-    *) echo "compiler-phases: unknown argument: $1 (usage: ... -- <vuna args...>)" >&2; exit 2 ;;
+    --compiler)
+      [ $# -ge 2 ] || {
+        echo "compiler-phases: --compiler needs a value" >&2
+        exit 2
+      }
+      VUNAC=$2
+      shift 2
+      ;;
+    --compiler=*)
+      VUNAC=${1#*=}
+      shift
+      ;;
+    --out)
+      [ $# -ge 2 ] || {
+        echo "compiler-phases: --out needs a value" >&2
+        exit 2
+      }
+      OUT=$2
+      shift 2
+      ;;
+    --out=*)
+      OUT=${1#*=}
+      shift
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -h | --help)
+      sed -n '2,20p' "$0"
+      exit 0
+      ;;
+    *)
+      echo "compiler-phases: unknown argument: $1 (usage: ... -- <vuna args...>)" >&2
+      exit 2
+      ;;
   esac
 done
-[ $# -gt 0 ] || { echo "compiler-phases: missing command after --" >&2; exit 2; }
+[ $# -gt 0 ] || {
+  echo "compiler-phases: missing command after --" >&2
+  exit 2
+}
 
 log=$(mktemp "${TMPDIR:-/tmp}/vuna-phases.XXXXXX")
 trap 'rm -f "$log"' EXIT INT TERM

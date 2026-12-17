@@ -37,7 +37,7 @@ fail() {
 }
 
 analyze_to() {
-  "$VUNA_COST" cost analyze --format jsonl $SCOPE > "$1"
+  "$VUNA_COST" cost analyze --format jsonl $SCOPE >"$1"
 }
 
 # cost_accepted <module.def> <pkg> → 0 表示 $VUNA_ACCEPT 接受了这一条。
@@ -75,15 +75,15 @@ check_real() {
   echo "baseline: $base（$(readings_note_source "$source")）" >&2
 
   status=0
-  "$VUNA_COST" cost check --baseline "$base" --format json $SCOPE > "$OUT/cost-check.json" 2>"$OUT/cost-check.err" || status=$?
+  "$VUNA_COST" cost check --baseline "$base" --format json $SCOPE >"$OUT/cost-check.json" 2>"$OUT/cost-check.err" || status=$?
   if [ ! -s "$OUT/cost-check.json" ] || ! jq -e . "$OUT/cost-check.json" >/dev/null 2>&1; then
     cat "$OUT/cost-check.err" >&2 || true
     fail "cost check 没有产出可解析的报告（exit $status）"
   fi
   jq -r '.findings[] | [.pkg, (.module + "." + .def), .kind, .old, .new] | @tsv' \
-    "$OUT/cost-check.json" > "$OUT/findings.tsv"
-  jq -r '.missing | length' "$OUT/cost-check.json" > "$OUT/missing.count"
-  jq -r '.stale | length' "$OUT/cost-check.json" > "$OUT/stale.count"
+    "$OUT/cost-check.json" >"$OUT/findings.tsv"
+  jq -r '.missing | length' "$OUT/cost-check.json" >"$OUT/missing.count"
+  jq -r '.stale | length' "$OUT/cost-check.json" >"$OUT/stale.count"
 
   findings=0
   accepted=0
@@ -110,7 +110,7 @@ check_real() {
 check_fixture() {
   # $1 基线，$2 源码根，$3 期望退出码，$4 输出文件
   status=0
-  "$VUNA_COST" cost check --baseline "$1" --format json "$2" > "$4" 2> "$4.err" || status=$?
+  "$VUNA_COST" cost check --baseline "$1" --format json "$2" >"$4" 2>"$4.err" || status=$?
   if [ "$status" -ne "$3" ]; then
     cat "$4.err" >&2
     fail "fixture $2: expected exit $3, got $status"
@@ -138,8 +138,8 @@ self_test() {
   jq -e '.findings | any(.kind == "COST_FUEL_CAP")' "$OUT/self/fuel.json" >/dev/null ||
     fail "fuel exhaustion was not reported as COST_FUEL_CAP"
 
-  "$VUNA_COST" cost analyze --format jsonl "$SELF/good" > "$OUT/self/a.jsonl"
-  "$VUNA_COST" cost analyze --format jsonl "$SELF/good" > "$OUT/self/b.jsonl"
+  "$VUNA_COST" cost analyze --format jsonl "$SELF/good" >"$OUT/self/a.jsonl"
+  "$VUNA_COST" cost analyze --format jsonl "$SELF/good" >"$OUT/self/b.jsonl"
   cmp -s "$OUT/self/a.jsonl" "$OUT/self/b.jsonl" ||
     fail "two analyses of the same tree are not byte-identical"
 

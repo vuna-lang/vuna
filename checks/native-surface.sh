@@ -40,9 +40,18 @@ LOG_SRC=packages/compiler/vunac-native/lib/Vuna/Target/Native/LogRuntime.vuna
 ENV_SRC=packages/shared/compiler-base/lib/Vunac/Base/EnvVar.vuna
 BASE=checks/data/native-surface.baseline
 
-[ -f "$SRC" ] || { echo "native-surface: 缺少 $SRC" >&2; exit 1; }
-[ -f "$LOG_SRC" ] || { echo "native-surface: 缺少 $LOG_SRC" >&2; exit 1; }
-[ -f "$ENV_SRC" ] || { echo "native-surface: 缺少 $ENV_SRC" >&2; exit 1; }
+[ -f "$SRC" ] || {
+  echo "native-surface: 缺少 $SRC" >&2
+  exit 1
+}
+[ -f "$LOG_SRC" ] || {
+  echo "native-surface: 缺少 $LOG_SRC" >&2
+  exit 1
+}
+[ -f "$ENV_SRC" ] || {
+  echo "native-surface: 缺少 $ENV_SRC" >&2
+  exit 1
+}
 
 gen() {
   echo "# syscall sites（函数名: 该站点的 syscall 号）"
@@ -150,9 +159,9 @@ if [ "$RECORD" -eq 1 ]; then
 fi
 
 mkdir -p "$OUT"
-gen > "$OUT/actual"
+gen >"$OUT/actual"
 
-if diff -u "$BASE" "$OUT/actual" > "$OUT/diff"; then
+if diff -u "$BASE" "$OUT/actual" >"$OUT/diff"; then
   echo "native-surface: ok"
 else
   cat "$OUT/diff" >&2

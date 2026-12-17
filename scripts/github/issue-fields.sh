@@ -25,16 +25,35 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --sync) ;;
     --dry-run) dry_run=1 ;;
-    --repo) repo="${2:?--repo 需要 OWNER/REPO}"; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *) echo "issue-fields: 未知参数 $1" >&2; usage >&2; exit 2 ;;
+    --repo)
+      repo="${2:?--repo 需要 OWNER/REPO}"
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "issue-fields: 未知参数 $1" >&2
+      usage >&2
+      exit 2
+      ;;
   esac
   shift
 done
 
-command -v gh >/dev/null 2>&1 || { echo "issue-fields: 需要 gh" >&2; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo "issue-fields: 需要 jq" >&2; exit 1; }
-gh auth status >/dev/null 2>&1 || { echo "issue-fields: gh 未登录" >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || {
+  echo "issue-fields: 需要 gh" >&2
+  exit 1
+}
+command -v jq >/dev/null 2>&1 || {
+  echo "issue-fields: 需要 jq" >&2
+  exit 1
+}
+gh auth status >/dev/null 2>&1 || {
+  echo "issue-fields: gh 未登录" >&2
+  exit 1
+}
 
 if [ -z "$repo" ]; then
   repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
@@ -53,10 +72,10 @@ run() {
 
 # 成员包名：`packages/<region>/<pkg>` 取 `<pkg>`，排序去重。
 read_members() {
-  sed -n '/^\[workspace\]/,/^\[/p' "$ROOT/vuna.toml" \
-    | tr ',' '\n' \
-    | sed -n 's|.*"packages/[^"/]*/\([^"/]*\)".*|\1|p' \
-    | sort -u
+  sed -n '/^\[workspace\]/,/^\[/p' "$ROOT/vuna.toml" |
+    tr ',' '\n' |
+    sed -n 's|.*"packages/[^"/]*/\([^"/]*\)".*|\1|p' |
+    sort -u
 }
 
 # options 数组：成员顺序即 priority 顺序；已存在的 option 保留 id / 描述 / 颜色 / 优先级，
@@ -85,7 +104,10 @@ tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 
 members=$(read_members)
-[ -n "$members" ] || { echo "issue-fields: vuna.toml 没有 [workspace].members" >&2; exit 1; }
+[ -n "$members" ] || {
+  echo "issue-fields: vuna.toml 没有 [workspace].members" >&2
+  exit 1
+}
 
 field=$(gh api "orgs/$owner/issue-fields" --jq '.[] | select(.name == "Package")')
 field_id=$(jq -r '.id // ""' <<<"${field:-null}")

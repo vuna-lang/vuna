@@ -46,26 +46,57 @@ while [ $# -gt 0 ]; do
     --dry-run) dry_run=1 ;;
     --no-repo-settings) repo_settings=0 ;;
     --no-merge-queue) merge_queue=0 ;;
-    --repo) repo="${2:?--repo 需要 OWNER/REPO}"; shift ;;
-    --branch) branch="${2:?--branch 需要分支名}"; shift ;;
-    --checks) required_checks="${2:?--checks 需要检查列表}"; shift ;;
-    --approvals) approvals="${2:?--approvals 需要数字}"; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *) echo "github-branch-protection: 未知参数 $1" >&2; usage >&2; exit 2 ;;
+    --repo)
+      repo="${2:?--repo 需要 OWNER/REPO}"
+      shift
+      ;;
+    --branch)
+      branch="${2:?--branch 需要分支名}"
+      shift
+      ;;
+    --checks)
+      required_checks="${2:?--checks 需要检查列表}"
+      shift
+      ;;
+    --approvals)
+      approvals="${2:?--approvals 需要数字}"
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "github-branch-protection: 未知参数 $1" >&2
+      usage >&2
+      exit 2
+      ;;
   esac
   shift
 done
 
-command -v gh >/dev/null 2>&1 || { echo "github-branch-protection: 需要 gh" >&2; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo "github-branch-protection: 需要 jq（nix develop 提供）" >&2; exit 1; }
-gh auth status >/dev/null 2>&1 || { echo "github-branch-protection: gh 未登录" >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || {
+  echo "github-branch-protection: 需要 gh" >&2
+  exit 1
+}
+command -v jq >/dev/null 2>&1 || {
+  echo "github-branch-protection: 需要 jq（nix develop 提供）" >&2
+  exit 1
+}
+gh auth status >/dev/null 2>&1 || {
+  echo "github-branch-protection: gh 未登录" >&2
+  exit 1
+}
 
 if [ -z "$repo" ]; then
   repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 fi
 
 case "$approvals" in
-  ''|*[!0-9]*) echo "github-branch-protection: --approvals 必须是非负整数" >&2; exit 2 ;;
+  '' | *[!0-9]*)
+    echo "github-branch-protection: --approvals 必须是非负整数" >&2
+    exit 2
+    ;;
 esac
 
 checks_json=$(printf '%s' "$required_checks" |

@@ -48,8 +48,7 @@ for f in \
   packages/shared/ir/lib/Vuna/Ir/Model.vuna \
   packages/shared/ir/lib/Vuna/Ir/RuntimeContract.vuna \
   packages/compiler/vunac-lowering/lib/Vunac/Lowering/Program.vuna \
-  packages/compiler/vunac-native/lib/Vuna/Target/Native/Module.vuna
-do
+  packages/compiler/vunac-native/lib/Vuna/Target/Native/Module.vuna; do
   [ -f "$f" ] || continue
   if grep -nE '\bIrRuntime\b|\bIrBridge\b' "$f"; then
     echo "ir-boundary: removed IR runtime-text nodes reappeared in $f (IrRuntime / IrBridge)"
@@ -66,8 +65,7 @@ done
 if grep -noE '"[^"]*"' \
   packages/shared/ir/lib/Vuna/Ir/Model.vuna \
   packages/shared/ir/lib/Vuna/Ir/RuntimeContract.vuna |
-  grep -E '[ (){}]'
-then
+  grep -E '[ (){}]'; then
   echo "ir-boundary: IR data module contains a text literal with spaces/brackets (target text?)"
   fail=$((fail + 1))
 fi
@@ -77,8 +75,7 @@ fi
 for f in \
   packages/shared/ir/lib/Vuna/Ir/RuntimeContract.vuna \
   packages/shared/ir/lib/Vuna/Ir/Sym.vuna \
-  packages/shared/compiler-base/lib/Vunac/Base/RuntimeSym.vuna
-do
+  packages/shared/compiler-base/lib/Vunac/Base/RuntimeSym.vuna; do
   if [ ! -f "$f" ]; then
     echo "ir-boundary: missing $f (IR runtime contract)"
     fail=$((fail + 1))

@@ -63,10 +63,10 @@ vuna_toolchain() { # target dir [extra.c ...]
   local -a csrcs=("$@")
   case $target in
     native)
-      ( cd "$dir" && "$CC_BIN" -static -nostdlib -no-pie -Wl,--build-id=none -o prog \
-          $(find . -name '*.s' -type f | LC_ALL=C sort) "${csrcs[@]}" )
+      (cd "$dir" && "$CC_BIN" -static -nostdlib -no-pie -Wl,--build-id=none -o prog \
+        $(find . -name '*.s' -type f | LC_ALL=C sort) "${csrcs[@]}")
       ;;
-    wasm) ( cd "$dir" && wasm-tools parse main.wat -o main.wasm ) ;;
+    wasm) (cd "$dir" && wasm-tools parse main.wat -o main.wasm) ;;
     *) return 2 ;;
   esac
 }
@@ -77,8 +77,8 @@ vuna_postprocess() { # target dir
   local target=$1 dir=$2
   case $target in
     wasm)
-      ( cd "$dir" && "$WASM_OPT_BIN" $WASM_OPT_FLAGS -g -O"$WASM_OPT_LEVEL" \
-          main.wasm -o main.wasm.tmp 2>opt.log && mv main.wasm.tmp main.wasm && rm -f opt.log )
+      (cd "$dir" && "$WASM_OPT_BIN" $WASM_OPT_FLAGS -g -O"$WASM_OPT_LEVEL" \
+        main.wasm -o main.wasm.tmp 2>opt.log && mv main.wasm.tmp main.wasm && rm -f opt.log)
       ;;
     *) return 0 ;;
   esac
@@ -93,7 +93,7 @@ vuna_build_target() {
   local -a csrcs=("$@")
   mkdir -p "$dir"
   if ! vuna_time_cmd "$dir.codegen.log" \
-      "$VUNA_BIN" compile "$src" "$dir" --target "$target"; then
+    "$VUNA_BIN" compile "$src" "$dir" --target "$target"; then
     printf 'codegen failed (%s): %s\n' "$target" "$dir.codegen.log" >&2
     tail -n 20 "$dir.codegen.log" >&2 || true
     return 1
@@ -101,7 +101,7 @@ vuna_build_target() {
   LAST_CODEGEN_MS=$LAST_WALL_MS
   LAST_CODEGEN_CPU_MS=$LAST_CPU_MS
   if ! vuna_time_cmd "$dir.toolchain.log" \
-      vuna_toolchain "$target" "$dir" "${csrcs[@]}"; then
+    vuna_toolchain "$target" "$dir" "${csrcs[@]}"; then
     printf 'toolchain failed (%s): %s\n' "$target" "$dir.toolchain.log" >&2
     tail -n 20 "$dir.toolchain.log" >&2 || true
     return 1

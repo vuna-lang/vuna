@@ -92,7 +92,7 @@ fi
 # ---- max_module_lines：源码模块最大行数（统计各包 lib/ 下的 .vuna 模块） ----
 max_module_lines=0
 max_module_path=""
-module_files=$( {
+module_files=$({
   for d in packages/*/*/lib; do
     [ -d "$d" ] && find "$d" -name '*.vuna'
   done
@@ -193,12 +193,15 @@ say max_module_lines "$max_module_lines"
 [ -n "$max_module_path" ] && printf 'max module: %s\n' "$max_module_path"
 
 [ -n "$BUDGET" ] || exit 0
-[ -f "$BUDGET" ] || { echo "context-budget: budget file not found: $BUDGET" >&2; exit 1; }
+[ -f "$BUDGET" ] || {
+  echo "context-budget: budget file not found: $BUDGET" >&2
+  exit 1
+}
 
 fail=0
 warn=0
 while read -r name max; do
-  case "$name" in ''|\#*) continue ;; esac
+  case "$name" in '' | \#*) continue ;; esac
   case "$name" in
     coldstart_bytes) v=$coldstart ;;
     agents_lines) v=$agents_lines ;;
@@ -208,7 +211,10 @@ while read -r name max; do
     reference_bytes) v=$reference_bytes ;;
     reference_pages) v=$reference_pages ;;
     max_module_lines) v=$max_module_lines ;;
-    *) echo "context-budget: unknown metric $name" >&2; exit 1 ;;
+    *)
+      echo "context-budget: unknown metric $name" >&2
+      exit 1
+      ;;
   esac
   if [ "$v" -gt "$max" ]; then
     printf 'REGRESSION %s: %s > budget %s\n' "$name" "$v" "$max" >&2

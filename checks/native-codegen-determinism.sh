@@ -66,8 +66,8 @@ while [ "$i" -le "$RUNS" ]; do
   state="$work/state-$i"
   log="$work/log-$i"
   mkdir -p "$state"
-  if ! ( cd "$repo" && VUNA_PKG_STATE="$state" VUNA_ELAB_FULL=1 "$COMPILER" \
-      pack --target native --opt "$OPT" --no-compile --out "$out" packages/compiler/vunac ) >"$log" 2>&1; then
+  if ! (cd "$repo" && VUNA_PKG_STATE="$state" VUNA_ELAB_FULL=1 "$COMPILER" \
+    pack --target native --opt "$OPT" --no-compile --out "$out" packages/compiler/vunac) >"$log" 2>&1; then
     echo "native-codegen-determinism: 第 $i 轮 pack 失败" >&2
     sed -n '1,20p' "$log" >&2
     exit 1

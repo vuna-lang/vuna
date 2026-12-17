@@ -25,8 +25,14 @@ action=${3:-opened}
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 issue_tool="$ROOT/scripts/github/issue.sh"
 
-command -v gh >/dev/null 2>&1 || { echo "issue-triage: 需要 gh" >&2; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo "issue-triage: 需要 jq" >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || {
+  echo "issue-triage: 需要 gh" >&2
+  exit 1
+}
+command -v jq >/dev/null 2>&1 || {
+  echo "issue-triage: 需要 jq" >&2
+  exit 1
+}
 
 [ "$action" = "opened" ] || exit 0
 

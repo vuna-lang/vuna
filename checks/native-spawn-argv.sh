@@ -69,10 +69,16 @@ if ! "$VUNA_ALT_NATIVE" pack --target native --out "$PACK" "$WORK" >"$OUT/pack.l
   exit 1
 fi
 PROG="$PACK/bin/spawn-argv"
-[ -x "$PROG" ] || { echo "native-spawn-argv: 没有产物 $PROG" >&2; exit 1; }
+[ -x "$PROG" ] || {
+  echo "native-spawn-argv: 没有产物 $PROG" >&2
+  exit 1
+}
 
 for n in 1 253 1000 5000; do
-  out=$("$PROG" "$n") || { echo "native-spawn-argv: n=$n 运行失败" >&2; exit 1; }
+  out=$("$PROG" "$n") || {
+    echo "native-spawn-argv: n=$n 运行失败" >&2
+    exit 1
+  }
   case "$out" in
     *"spawn $n 0"*"self $n 0"*"pty $n 0"*) ;;
     *)
