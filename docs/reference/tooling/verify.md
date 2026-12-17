@@ -251,7 +251,7 @@ family 是 sidecar 的属性，module 没有 family，`[module].families` 是登
 - `vuna-tests-wasm`：各包 suite 在 `--backend wasm` 下跑 `fast standard`，只覆盖 matrix 允许
   wasm 的 case（宿主 `wasm-host/run.mjs`），没有允许失败清单。
 - `vuna-static`：结构守卫（诊断码 / IR 边界 / 进程绑定岛 / 隐藏效果 / 对象库域名 / suite 清单）。
-- `vuna-hygiene`：workspace 书写面（fmt / lib+app lint / nixfmt）。
+- `vuna-hygiene`：workspace 书写面（treefmt / lib+app lint）。
 - `vuna-cost-audit`：代价表解析与覆盖、容器度量探针、表侧重算 ratchet；
   `vuna-cost-regression` 做基线差分。
 - `vuna-toolchain-smoke`：装到一起后的产品 CLI 功能冒烟（check / fmt / lint / dev / test / repl）。

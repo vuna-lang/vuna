@@ -16,7 +16,7 @@
 | `lib` | 见 §6。`mkVunaPackage` 与 `overlay`，三方仓库的入口 |
 | `overlays.<system>.default` | 与 `lib.overlay` 同一个函数，nixpkgs 惯例入口 |
 | `legacyPackages.<system>.internal.libStores` | 每个库包一份接口缓存（`$out/store`），插件构建读它；不是可安装产物 |
-| `formatter.<system>` | `nixfmt-tree` |
+| `formatter.<system>` | `treefmt`（配置在根 `treefmt.toml`：vuna / nix / toml / sh / json / md / yml / py） |
 
 仓库脚本不在导出里：门禁是 `checks/specs` + `checks/*.sh`，开发工具在 `scripts/`，
 由 devShell 注入 `VUNA_*` 后直接跑原始二进制（口径见 [verify.md](verify.md)、
