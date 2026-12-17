@@ -25,7 +25,7 @@ item name = PlanItem name "fast" "" 1 True "anchor"
 
 -- | 一个 inventory case（family sidecar）；family 名取名字第二段。
 caseOf : String -> InventoryCase
-caseOf name = InventoryCase name FormFamily (familyOfName name) "fast" [] 0 [] Nothing
+caseOf name = InventoryCase name FormFamily (familyOfName name) "fast" [] [] 0 [] Nothing
 
 -- | 名字第二段（family 名）。
 familyOfName : String -> String
@@ -36,11 +36,11 @@ familyOfName name =
 
 -- | 一个独立 sidecar 的 inventory case。
 sidecarCaseOf : String -> InventoryCase
-sidecarCaseOf name = InventoryCase name FormSidecar "" "fast" [] 0 [] Nothing
+sidecarCaseOf name = InventoryCase name FormSidecar "" "fast" [] [] 0 [] Nothing
 
 -- | 一个模块 case 的 inventory case。
 moduleCaseOf : String -> InventoryCase
-moduleCaseOf name = InventoryCase name FormModule "" "fast" [] 0 [] Nothing
+moduleCaseOf name = InventoryCase name FormModule "" "fast" [] [] 0 [] Nothing
 
 -- | inventory case 的名字。
 nameOf : InventoryCase -> String

@@ -74,6 +74,8 @@ export record InventoryCase where
   -- | family 名；只有 family sidecar 有。
   invFamily : String
   invCost : String
+  -- | case 的 tag（inventory 的 `tags` 字段）：`area:*` / `layer:*` / 作者自定义 tag。
+  invTags : List String
   invBackends : List String
   invWeight : Int
   -- | case 认领的输入路径（仓库根相对）：夹具 / sidecar 目录。

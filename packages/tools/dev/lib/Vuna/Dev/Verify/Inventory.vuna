@@ -124,6 +124,7 @@ inventoryCaseOf json =
                       shape
                       (fromMaybe "" (fieldStr "family" json))
                       cost
+                      (tagsOf json)
                       (backendsOf json)
                       0
                       (inputsOf json)
@@ -197,6 +198,16 @@ parseCostLine line =
 inputsOf : Json -> List String
 inputsOf json =
   case jsonGet "inputs" json of
+    Just value =>
+      case jsonAsArr value of
+        Just xs => mapMaybe jsonAsStr xs
+        Nothing => []
+    Nothing => []
+
+-- | 内部：inventory 的 tags；缺失时为空。
+tagsOf : Json -> List String
+tagsOf json =
+  case jsonGet "tags" json of
     Just value =>
       case jsonAsArr value of
         Just xs => mapMaybe jsonAsStr xs
