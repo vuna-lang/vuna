@@ -390,10 +390,12 @@ jobs:
           scripts/release/readings.sh verify --dir downloaded --version "$VERSION"
 
   # 锚点在任何开发环境的下一次构建生效：只改 `bootstrap.lock`，直推 main。
-  # 发布侧的门禁（`release` profile + 自举链 + 产物级验证）比 main 的 verify 更严；push 之后
-  # `main` profile 的 verify 仍会作为事后验证跑一遍。
+  # 发布侧的门禁（自举链 + proof + 产物级验证）比 main 的 verify 更严；push 之后 `main` profile
+  # 的 verify 仍会作为事后验证跑一遍。
   # 直推用 `AUTOMERGE_TOKEN`（管理员 PAT）过 ruleset（`github-branch-protection.sh` 里
-  # 为 RepositoryRole admin 开了 bypass）。
+  # 为 RepositoryRole admin 开了 bypass）；token 在 `preflight` 已判过，这里再判一次作为最后一道。
+  # 推不上去不在流水线里静默：`release-anchor` issue 记下版本、提交与运行链接，等某次运行把
+  # 锚点推上去时自动关闭。
   anchor:
     needs: [preflight, release]
     if: |
@@ -401,9 +403,10 @@ jobs:
       (needs.preflight.outputs.published == 'true' || needs.release.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # 直推 main 改 `bootstrap.lock`。
+    # 直推 main 改 `bootstrap.lock`；失败时建 / 追加 `release-anchor` issue。
     permissions:
       contents: write
+      issues: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -418,4 +421,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
           VERSION: ${{ needs.preflight.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: scripts/release/pin-anchor.sh "$VERSION"
