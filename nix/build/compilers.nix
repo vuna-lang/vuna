@@ -1,4 +1,5 @@
-# 编译器产物：native 自举（stage 1）、调试版、自举链三跳，以及带后端插件的组合。
+# 编译器产物（`src-` 前缀）：锚点编当前源码的 native 编译器、调试版、自举链三跳，
+# 以及带后端插件的组合。锚点本身在 `nix/anchor.nix`（`release-vunac`）。
 {
   pkgs,
   lib,
@@ -22,7 +23,7 @@ let
 
   compiler = anchor.pkg;
 
-  # native 宿主编译器：由自举锚点（stage 0）把当前编译器源码编到 native。
+  # native 编译器：由自举锚点把当前编译器源码编到 native（开发 / 门禁口径，不在自举链上）。
   # 它是开发 / CI 产物（不进编译器闭包），口径见 docs/reference/backends/native-selfhost.md。
   #
   # 只装二进制和身份文件：`--target native` 在进程内完成，多个后端用 `VUNA_EXEC_PATH` 组合。
@@ -48,8 +49,8 @@ let
 
   # 编译派生：输入只有当前源码与自举锚点。完整构建串**不写在这里**——local 串带构建
   # 日期，写进 build script 会让跨天提交把未变的编译器重编一遍。
-  vunac-native-compiled = mkStage {
-    name = "vunac-native-compiled-${version}";
+  src-vunac-compiled = mkStage {
+    name = "src-vunac-compiled-${version}";
     description = "vuna compiler built for x86-64 native (self-host checks)";
     mainProgram = "vunac";
     build = vunacNativeBuild;
@@ -57,28 +58,28 @@ let
 
   # 身份包装：只拷二进制与身份文件，再把完整构建串写到产物根（`vunac --version` 读它）。
   # 版本串变化时只有这一层重编。
-  vunac-native =
-    pkgs.runCommand "vunac-native-${version}"
+  src-vunac =
+    pkgs.runCommand "src-vunac-${version}"
       {
         meta = {
-          description = "vuna native compiler (stage 1) with build identity";
+          description = "vuna compiler built from current sources (native host) with build identity";
           mainProgram = "vunac";
           license = lib.licenses.mit;
         };
       }
       ''
         mkdir -p "$out/bin"
-        cp ${vunac-native-compiled}/bin/vunac "$out/bin/vunac"
-        cp ${vunac-native-compiled}/cache-tag "$out/cache-tag"
-        if [ -f ${vunac-native-compiled}/build-id ]; then
-          cp ${vunac-native-compiled}/build-id "$out/build-id"
+        cp ${src-vunac-compiled}/bin/vunac "$out/bin/vunac"
+        cp ${src-vunac-compiled}/cache-tag "$out/cache-tag"
+        if [ -f ${src-vunac-compiled}/build-id ]; then
+          cp ${src-vunac-compiled}/build-id "$out/build-id"
         fi
         printf '%s\n' "${buildInfo.full}" > "$out/build-version"
       '';
 
   # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进编译器闭包，也不参与门禁）。
-  vunac-native-debug = mkStage {
-    name = "vunac-native-debug-${version}";
+  src-vunac-debug = mkStage {
+    name = "src-vunac-debug-${version}";
     description = "vuna compiler built for x86-64 native, unstripped (gdb)";
     mainProgram = "vunac";
     build = vunacNativeBuild;
@@ -92,8 +93,8 @@ let
   chainStage =
     { stage, prev }:
     mkStage {
-      name = "vunac-${stage}-${version}";
-      description = "vuna bootstrap ${stage} for x86-64 native";
+      name = "src-vunac-${stage}-${version}";
+      description = "vuna bootstrap chain ${stage} (source build, x86-64 native)";
       mainProgram = "vunac";
       strip = false;
       build = ''
@@ -109,25 +110,25 @@ let
       '';
     };
 
-  vunac-stage1 = chainStage {
+  src-vunac-stage1 = chainStage {
     stage = "stage1";
     prev = compiler;
   };
 
-  vunac-stage2 = chainStage {
+  src-vunac-stage2 = chainStage {
     stage = "stage2";
-    prev = vunac-stage1;
+    prev = src-vunac-stage1;
   };
 
-  vunac-stage3 = chainStage {
+  src-vunac-stage3 = chainStage {
     stage = "stage3";
-    prev = vunac-stage2;
+    prev = src-vunac-stage2;
   };
 
   # 编译器 + 选定后端插件：产物目录里装哪些 `vuna-target-*` 就是它能直接编哪些目标。
   # native 已内建在 `vunac` 里；wasm 仍是独立进程插件，组装只拷贝、不重编。
   compilerHosts = {
-    native = vunac-native;
+    native = src-vunac;
   };
 
   pluginBins = {
@@ -159,8 +160,8 @@ let
         if [ -f ${compilerHosts.${host}}/build-version ]; then cp ${compilerHosts.${host}}/build-version "$out/build-version"; fi
       '';
 
-  vunac-native-with-wasm = mkCompilerWith {
-    name = "vunac-native-with-wasm-${version}";
+  src-vunac-wasm = mkCompilerWith {
+    name = "src-vunac-wasm-${version}";
     host = "native";
     backends = [ "wasm" ];
   };
@@ -168,12 +169,12 @@ in
 {
   packages = {
     inherit
-      vunac-native
-      vunac-native-debug
-      vunac-native-with-wasm
-      vunac-stage1
-      vunac-stage2
-      vunac-stage3
+      src-vunac
+      src-vunac-debug
+      src-vunac-wasm
+      src-vunac-stage1
+      src-vunac-stage2
+      src-vunac-stage3
       ;
   };
 }

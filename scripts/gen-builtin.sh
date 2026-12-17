@@ -2,7 +2,7 @@
 # 生成内建 `Core` 产物（`Vunac.Builtin.CoreState` + `Vuna.Toolkit.CoreSurface`）。
 #
 # 两份产物都是构建输出、不入库；工作树里的自检 / 工具面读的是这里写出的那一份。
-# 生成器来自 flake 的 `vuna-builtin-artifact`（devShell 注入 `VUNA_BUILTIN_ARTIFACT`）。
+# 生成器来自 flake 的 `src-vuna-builtin-artifact`（devShell 注入 `VUNA_BUILTIN_ARTIFACT`）。
 #
 # 用法: scripts/gen-builtin.sh [REPO]
 #   缺省 REPO = `git rev-parse --show-toplevel`（失败时用 cwd）。

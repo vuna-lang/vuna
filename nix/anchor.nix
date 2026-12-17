@@ -1,4 +1,4 @@
-# 自举锚点：`bootstrap.lock` 指向最近一次发布产出的 stage 3 编译器（stage 0）。
+# 自举锚点（stage0）：`bootstrap.lock` 指向最近一次发布产出的 stage3 编译器。
 #
 # nix 只消费这个**打包好的二进制**：从 GitHub Release 取
 # `vunac-<version>-x86_64-linux.tar.zst` 并校验 `sha256`。`.s` 文件集只做审计，不是任何
@@ -12,10 +12,10 @@ let
 
   version = field "version";
 
-  # 本地验证用：`VUNA_BOOTSTRAP_LOCAL` 指向一个自举产物 tarball（需要 `nix --impure`），
+  # 本地验证用：`VUNA_ANCHOR_ARTIFACT` 指向一个发布产物同形的 tarball（需要 `nix --impure`），
   # 让开发者在发布之前就能用自己刚构建的 stage3 跑全图；为空时走 `bootstrap.lock`。
-  # 发布流水线不设它。
-  local = builtins.getEnv "VUNA_BOOTSTRAP_LOCAL";
+  # 发布流水线用它把锚点换成同一提交的 stage2。
+  local = builtins.getEnv "VUNA_ANCHOR_ARTIFACT";
 
   tarball =
     if local != "" then
@@ -36,17 +36,17 @@ in
     local
     ;
 
-  # stage 0（native）：从发布产物解包出的编译器。输出形状与 stage 1 一致
-  # （`bin/vunac` + `cache-tag` + `build-id`），下游派生不区分两者。
+  # 从发布产物解包出的编译器。输出形状与源码构建的 `src-vunac-*` 一致
+  # （`bin/vunac` + `cache-tag` + `build-id`），下游派生不区分来源。
   pkg =
-    pkgs.runCommand "vunac-bootstrap-${version}"
+    pkgs.runCommand "release-vunac-${version}"
       {
         nativeBuildInputs = [
           pkgs.zstd
           pkgs.gnutar
         ];
         meta = {
-          description = "vuna native bootstrap compiler (stage 0, released binary ${version})";
+          description = "vuna compiler from the released artifact ${version} (bootstrap anchor, stage0)";
           mainProgram = "vunac";
           license = pkgs.lib.licenses.mit;
         };

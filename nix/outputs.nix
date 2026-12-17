@@ -108,11 +108,11 @@ let
         // bundle.packages
         // prewarm.packages
         // {
-          # 自举锚点（stage 0）与生态包源码树不归任何一族构建，直接挂在这里。
+          # 自举锚点（stage0，`release-vunac`）与生态包源码树不归任何一族构建，直接挂在这里。
           default = bundle.packages.vuna;
-          vunac-bootstrap = anchor.pkg;
-          vuna-base = source.vunaBase;
-          vuna-obs = source.vunaObs;
+          release-vunac = anchor.pkg;
+          src-vuna-base = source.vunaBase;
+          src-vuna-obs = source.vunaObs;
         };
 
     in

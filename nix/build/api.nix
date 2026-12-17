@@ -24,9 +24,10 @@ let
       system = prev.stdenv.hostPlatform.system;
     in
     {
+      # overlay 是用户面名字：不带来源前缀，统一映射到源码构建的编译器。
       vuna = pick system "vuna";
-      vunac-native = pick system "vunac-native";
-      vunac-native-with-wasm = pick system "vunac-native-with-wasm";
+      vunac = pick system "src-vunac";
+      vunac-wasm = pick system "src-vunac-wasm";
     }
     // builtins.listToAttrs (
       map (name: {

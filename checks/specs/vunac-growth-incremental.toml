@@ -5,7 +5,7 @@ tags = ["kind:perf", "pkg:vunac-core", "pkg:vunac-elab", "pkg:vunac-loader", "pk
 weight = 72
 requires = ["alt-native", "vunac"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
-subject = "stage1"
+subject = "native"
 description = "包路径增量 check 的增长率"
 
 [[observe]]

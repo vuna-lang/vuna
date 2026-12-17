@@ -1,7 +1,7 @@
 # gdb 命令：native 运行时的堆 / 段 / trap / fiber 快捷检查。
 #
 # 用 `gdb -x scripts/gdb/vuna.py --args ...` 加载；需要未 strip 的编译器
-# （`nix build .#vunac-native-debug`，或手动 `vunac pack` 的产物）。
+# （`nix build .#src-vunac-debug`，或手动 `vunac pack` 的产物）。
 # 加载时自动关闭 ASLR 随机化、放行 SIGPROF / SIGALRM、在 `rt_trap_*` 上断点。
 import gdb
 

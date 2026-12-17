@@ -43,7 +43,7 @@ if ! grep -q 'topCmd' packages/tools/dev/lib/Vuna/Dev/Commands.vuna; then
   report "Vuna.Dev.Commands must expose top-level commands for the standalone vuna-dev binary"
 fi
 
-# 验证模块不得依赖当前编译器实现：门禁用 bootstrap 锚点与外部二进制。
+# 验证模块不得依赖当前编译器实现：门禁用自举锚点与外部二进制。
 for f in $(grep -rlE '^import Vunac\.(Driver|Elab|Lowering|Core|Native)\.' --include='*.vuna' \
   packages/tools/dev/lib/Vuna/Dev/Verify 2>/dev/null | sort); do
   report "$f imports the current compiler implementation (verify must use the bootstrap anchor)"

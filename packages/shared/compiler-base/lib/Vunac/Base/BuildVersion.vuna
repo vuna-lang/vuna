@@ -2,7 +2,7 @@
 --
 -- 它**不编译进模块**：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
 -- 由产物根的 `build-version` 文件承载（与 `bin/`、`build-id`、`cache-tag` 同级），
--- 产品捆绑包与 `vunac-native` 写入；单独安装的库包/插件没有这个文件时回退
+-- 产品捆绑包与 `src-vunac` 写入；单独安装的库包/插件没有这个文件时回退
 -- [Vunac.Base.Version.vunaVersion]。
 module Vunac.Base.BuildVersion where
 

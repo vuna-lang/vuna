@@ -26,7 +26,7 @@ let
   srcFor =
     name: deps:
     builtins.path {
-      name = "vuna-src-${name}";
+      name = "vuna-source-${name}";
       path = srcRootStr;
       filter =
         p: _type:
@@ -73,7 +73,7 @@ in
     dirSrc
     ;
 
-  # 生态包源码树（对外导出为 `.#vuna-base` / `.#vuna-obs`）：构建只取子树，与整棵树解耦。
+  # 生态包源码树（对外导出为 `.#src-vuna-base` / `.#src-vuna-obs`）：构建只取子树，与整棵树解耦。
   vunaBase = dirSrc "vuna-base-src" "packages/shared/base";
   vunaObs = dirSrc "vuna-obs-src" "packages/tools/obs";
   wasmHost = dirSrc "vuna-wasm-host-src" "wasm-host";

@@ -25,5 +25,5 @@ exit = 0
 file-exists = ["$TMPDIR/ro-alt"]
 
 # 只读包目录 + 没有 `VUNA_PKG_STATE` 的行为由 `checks.vuna-pkg-state-readonly`（stage1）覆盖：
-# 这个 suite 跑的是 bootstrap 锚点，容器里看不到当前源码的包状态解析。
+# 这个 suite 跑的是 自举锚点，容器里看不到当前源码的包状态解析。
 

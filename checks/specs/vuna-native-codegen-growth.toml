@@ -5,7 +5,7 @@ tags = ["kind:perf", "pkg:vunac-native", "pkg:vunac", "type:perf", "only:bump"]
 weight = 16
 requires = ["alt-native", "vunac"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
-subject = "stage1"
+subject = "native"
 description = "native codegen 增长率"
 
 [[observe]]

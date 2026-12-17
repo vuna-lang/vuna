@@ -5,7 +5,7 @@ tags = ["kind:static", "side:compiler"]
 weight = 40
 requires = ["alt-native", "vunac"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
-subject = "stage1"
+subject = "native"
 description = "接口载荷哈希自证"
 
 [[observe]]

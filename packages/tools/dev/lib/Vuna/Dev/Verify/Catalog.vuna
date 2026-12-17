@@ -90,9 +90,9 @@ export record CheckSpec where
   checkSteps : List GateStep
   checkDescription : String
   checkSelect : Maybe SelectSpec
-  -- | 检查的编译器输入：`anchor`（bootstrap 锚点，默认）或 `stage1`（当前源码）。
+  -- | 检查的编译器输入：`anchor`（自举锚点，默认）或 `native`（当前源码的 `src-vunac`）。
   --
-  -- runner 总会把 `$VUNAC` 覆盖成锚点；`stage1` 的登记项必须自己把 `VUNAC` 绑到
+  -- runner 总会把 `$VUNAC` 覆盖成锚点；`native` 的登记项必须自己把 `VUNAC` 绑到
   -- `$VUNA_ALT_NATIVE`，并由 `verify validate` 校验。
   checkSubject : String
 

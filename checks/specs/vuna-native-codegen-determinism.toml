@@ -4,7 +4,7 @@ cost = "standard"
 tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:pr", "only:merge", "only:bump"]
 weight = 240
 requires = ["exec-path", "alt-native"]
-subject = "stage1"
+subject = "native"
 description = "大输入产码确定性（同一输入反复 pack 的 `.s` 逐字节一致）"
 
 [[observe]]

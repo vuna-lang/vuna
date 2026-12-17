@@ -1,4 +1,4 @@
--- vunac：编译器 CLI 入口（与 stage 1 编译器共用）。
+-- vunac：编译器 CLI 入口（自举链各跳与 native 编译器共用）。
 -- main : Eff [] Int——由运行时执行；getArgs/exit 走宿主原语 @vuna@prim_eff_getArgs / @vuna@prim_eff_exit。
 -- 编译器包的导出面由 `compiler/vuna.toml` 的 `[export].modules` 自动进入入口闭包，
 -- 不要在这里手写；新增导出模块不需要改本文件。只服务工具链/调试的模块不要进

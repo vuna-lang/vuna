@@ -15,14 +15,14 @@ let
   '';
 
   # 所有 stage 产物共享的派生形状；build 脚本内容决定 drvPath，改动会改变
-  # vunac-bootstrap / vunac-* 的派生哈希。
+  # `release-vunac` / `src-vunac-*` 的派生哈希。
   mkStage =
     {
       name,
       description,
       mainProgram,
       build,
-      # 调试产物（`vunac-native-debug`）保留 `.symtab` / `.debug_*` 给 gdb；其余 stage 照旧 strip。
+      # 调试产物（`src-vunac-debug`）保留 `.symtab` / `.debug_*` 给 gdb；其余 stage 照旧 strip。
       strip ? true,
     }:
     pkgs.runCommand name {
@@ -121,7 +121,7 @@ in
         export VUNA_ELAB_FULL=1
         ${compiler}/bin/vunac pack --target native "${pkgPathOf dir}" --out "$TMPDIR/vuna-out"
         cp "$TMPDIR/vuna-out/bin/${pkg}" "$out/bin/${pkg}"
-        # 产品 / 自动化工具面的编译器插件就是自举锚点（`vunac-bootstrap`），
+        # 产品 / 自动化工具面的编译器插件就是自举锚点（`release-vunac`），
         # 库包 store 也由它构建：插件的 `cache-tag` / `build-id` 必须与它们同源，
         # 否则编译器插件进程与工具进程各算一套 `pkgEnv`，跨进程的精化单元互相读不到。
         cp ${compiler}/cache-tag "$out/cache-tag"
