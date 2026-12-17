@@ -33,6 +33,6 @@ scripts/github/pr.sh open --body-file <file> [--issue N | --no-issue]
 - 发布 PR 由 `scripts/release/please.sh` 开；`vuna.toml` 与 `bootstrap.lock` 由 CI 写成同一个
   提交，特性 PR 不动锚点（流程见 [workflow.md §7](docs/reference/process/workflow.md)）。
 
-`default` devShell 是空 shell，不注入任何二进制或环境变量。`pre-commit` 只对 staged 的
-`.vuna` / `.nix` 跑 fmt / lint / nixfmt，全仓口径由 CI 独占；`pre-push` 拒绝 merge commit 与
-直推 `main`。
+`default` devShell 是空 shell，不注入任何二进制或环境变量。`pre-commit` 对 staged 文件跑统一
+格式化（`treefmt`，配置见根 `treefmt.toml`）与 lint，全仓口径由 CI 独占；`pre-push` 拒绝 merge
+commit 与直推 `main`。

@@ -37,4 +37,5 @@
   `build-id` 与 git 提交给出；跨 workflow 的「同一棵树」用 git tree sha（`.github/workflows/`），
   不要在 Nix 里加第二套「哪些文件影响产物」的摘要。
 - 门禁数据（黑名单 / allowlist / 基线）在 `checks/data/`，共享脚本在 `checks/lib/`。
-- 改 Nix 文件后跑 `nix fmt`；`vuna-hygiene` 在 CI 校验格式。
+- 改源码 / 文档后跑 `nix fmt`（全仓统一格式化，配置见根 `treefmt.toml`）；`vuna-hygiene` 在
+  CI 校验格式。

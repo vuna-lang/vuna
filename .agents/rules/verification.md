@@ -40,8 +40,9 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
   `checks.bootstrap-selfhost`（stage2 == stage3）；新语法先以旧语法落地，锚点前进后再用。
 - **隐藏效果守卫**：`sh checks/lib/eff-boundary.sh`（零容忍，无基线、无例外）；编译器 / 工具链
   不得用 `runPure` 在纯签名里隐藏 Eff 执行。
-- **格式化**：`vuna-fmt --check <PATH>`；省略 PATH 时扫 workspace 各包源码，跳过
-  `tests/cases/` 与 `tests/fixtures/`。
+- **格式化**：`nix fmt`（全仓，配置见根 `treefmt.toml`）；只改 vuna 源码时
+  `vuna-fmt --check <PATH>`，省略 PATH 时扫 workspace 各包源码，跳过 `tests/cases/` 与
+  `tests/fixtures/`。
 - **包方向**：`[dependencies]` / `[layers]` 由 loader 在 `vunac check --lib --app .` 时强制
   （越层报 `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言与 IR 形状断言。
 - **编译器闭包边界**：工具链（整个 `packages/tools/`）不进编译器闭包，黑名单见

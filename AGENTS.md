@@ -117,16 +117,17 @@ vuna 尚未发布任何版本：没有外部用户、下游生态与历史包袱
 - **注释只写当下**：不写阶段编号、实现史与未来计划（[comments.md](.agents/rules/comments.md)）。
 - **跨后端原语 / 运行时变更两端同步**：Native →（必要时发布并 pin 锚点）→ WASM，同一轮验收。
 - **提交信息** `type(scope): 中文描述`，一次提交一件事，PR 是完整交付单元（技能 `vuna-commits`）。
-- **提交前门禁**：`.githooks/pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt，
-  全仓口径由 CI 的 `vuna-hygiene` 兜底；`VUNA_SKIP_HOOKS=1` 可跳过；`pre-push` 拒绝 merge commit
-  与直推 `main`。
+- **提交前门禁**：`.githooks/pre-commit` 对 staged 文件跑统一格式化（`treefmt`，配置见根
+  `treefmt.toml`）与 lint（只选 `packages/<region>/<pkg>/{lib,app}` 的包源码）；全仓口径由 CI 的
+  `vuna-hygiene` 兜底；`VUNA_SKIP_HOOKS=1` 可跳过；`pre-push` 拒绝 merge commit 与直推 `main`。
 - 允许 `git add` / `commit`；`checkout` / `reset` 会丢工作树改动，执行前先确认。
 
 ## 高频命令
 
 ```console
 nix develop .#check -c vunac check --lib --app .   # 包级自检；check <pkg> 只查该包闭包
-nix develop .#check -c vuna-fmt <改动文件/目录>    # 格式化；--check 只检查
+nix fmt                                            # 全仓统一格式化（配置见 treefmt.toml）
+nix develop .#check -c vuna-fmt <改动文件/目录>    # 只格式化 vuna 源码；--check 只检查
 nix develop .#check -c vuna-toolchain run <pkg> -- ARGS... # 增量 build + 执行入口
 nix develop .#check -c vuna-test --all --only <owner/family>  # suite（--list 看 id）
 nix develop .#check -c vuna-test --all --area compiler-frontend --cost fast

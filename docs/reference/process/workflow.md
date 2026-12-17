@@ -54,9 +54,9 @@ fixup 合并 WIP，reword 写清意图，按逻辑重排，不留 `fixup!` / `sq
   不要为「一件事」把完整改动按提交切成串行小 PR（那等于给 PR 建 stack，本仓库禁止）。边界问
   「缺了这块，`main` 上会留下半成品或不能单独回滚吗？」会 → 同一个 PR；不会 → 才拆。
 - `bootstrap.lock` 只在发布 PR 里由 CI 与 `vuna.toml` 一起写（同一个提交）；普通 PR 不动它。
-- 提交前门禁：`.githooks/pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt（lint 只选
-  `packages/<region>/<pkg>/{lib,app}`，`tests/` 夹具是故意的反例）；全仓口径由 CI 的 `vuna-hygiene`
-  兜底，`VUNA_SKIP_HOOKS=1` 可跳过。
+- 提交前门禁：`.githooks/pre-commit` 对 staged 文件跑统一格式化（`treefmt`，配置见根
+  `treefmt.toml`）与 lint（lint 只选 `packages/<region>/<pkg>/{lib,app}`，`tests/` 夹具是故意的
+  反例）；全仓口径由 CI 的 `vuna-hygiene` 兜底，`VUNA_SKIP_HOOKS=1` 可跳过。
 - `git status --short` 不应出现 `result`、`.output`、`_scratch/`、`.local/`、`docs/api.html`、
   `docs/.generated/` 等生成物。
 

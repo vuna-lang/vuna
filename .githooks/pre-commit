@@ -1,13 +1,14 @@
 #!/bin/sh
-# 提交前门禁：只检查本次 staged 的源码。
+# 提交前门禁：对 staged 文件跑统一格式化与 lint。
 #
-# fmt / lint / nixfmt 都对改动文件跑（全仓口径由 CI 的 `vuna-hygiene` 独占）；不跑
-# typecheck 与全仓重建。lint 只选 `packages/<region>/<pkg>/lib|app` 下的包源码：
-# `tests/` 里的夹具大量是故意带 finding 的反例，不该被提交前门禁改写。
+# 格式化只有一条入口（`treefmt`，配置见根 `treefmt.toml`）：它就地格式化，改了文件就以非零
+# 退出；重新 `git add` 后重提即可。全仓口径由 CI 的 `vuna-hygiene` 独占；这里不跑 typecheck。
+# lint 只选 `packages/<region>/<pkg>/lib|app` 下的包源码：`tests/` 里的夹具大量是故意带
+# finding 的反例，不该被提交前门禁改写。
 # `VUNA_SKIP_HOOKS=1` 可显式跳过。
 #
-# 工具优先用当前 devShell 里的 `$VUNA_FMT` / `$VUNA_LINT` / `nixfmt`；不在 devShell 时
-# 退回 `nix run .#vuna-fmt` / `nix run .#vuna-lint`（会按当前 worktree 构建）。
+# 工具优先用当前 devShell 里的 `$VUNA_TREEFMT` / `$VUNA_LINT`；不在 devShell 时退回
+# `nix fmt` / `nix run .#vuna-lint`（会按当前 worktree 构建）。
 set -eu
 
 if [ -n "${VUNA_SKIP_HOOKS:-}" ]; then
@@ -18,47 +19,34 @@ fi
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -n "$staged" ] || exit 0
 
-vuna_files=$(printf '%s\n' "$staged" | grep -E '\.vuna$' || true)
-lint_files=$(printf '%s\n' "$vuna_files" | grep -E '^packages/[^/]+/[^/]+/(lib|app)/.*\.vuna$' || true)
-nix_files=$(printf '%s\n' "$staged" | grep -E '\.nix$' || true)
-
-[ -n "$vuna_files" ] || [ -n "$nix_files" ] || exit 0
+lint_files=$(printf '%s\n' "$staged" | grep -E '^packages/[^/]+/[^/]+/(lib|app)/.*\.vuna$' || true)
 
 run_fmt() {
-  if [ -n "${VUNA_FMT:-}" ]; then
-    "$VUNA_FMT" --check "$@"
-  elif command -v vuna-fmt >/dev/null 2>&1; then
-    vuna-fmt --check "$@"
+  if [ -n "${VUNA_TREEFMT:-}" ]; then
+    "$VUNA_TREEFMT" --no-cache --fail-on-change "$@"
+  elif command -v treefmt >/dev/null 2>&1; then
+    treefmt --no-cache --fail-on-change "$@"
   else
-    nix run .#vuna-fmt -- --check "$@"
+    nix fmt -- --no-cache --fail-on-change "$@"
   fi
 }
 
-run_lint() {
-  if [ -n "${VUNA_LINT:-}" ]; then
-    "$VUNA_LINT" --max-warnings 0 "$@"
-  elif command -v vuna-lint >/dev/null 2>&1; then
-    vuna-lint --max-warnings 0 "$@"
-  else
-    nix run .#vuna-lint -- --max-warnings 0 "$@"
-  fi
-}
-
-if [ -n "$vuna_files" ]; then
-  # shellcheck disable=SC2086
-  run_fmt $vuna_files
+# treefmt 只处理 `treefmt.toml` 里登记的语言，其余路径按 `on-unmatched = "info"` 跳过。
+# shellcheck disable=SC2086
+if ! run_fmt $staged; then
+  echo "pre-commit: 格式化门禁未通过；若上面列出了被改写的文件，git add 后重新提交" >&2
+  exit 1
 fi
 
 if [ -n "$lint_files" ]; then
-  # shellcheck disable=SC2086
-  run_lint $lint_files
-fi
-
-if [ -n "$nix_files" ]; then
-  if command -v nixfmt >/dev/null 2>&1; then
+  if [ -n "${VUNA_LINT:-}" ]; then
     # shellcheck disable=SC2086
-    nixfmt --check $nix_files
+    "$VUNA_LINT" --max-warnings 0 $lint_files
+  elif command -v vuna-lint >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    vuna-lint --max-warnings 0 $lint_files
   else
-    echo "pre-commit: 找不到 nixfmt；在 nix develop .#check 里提交可检查 .nix 改动" >&2
+    # shellcheck disable=SC2086
+    nix run .#vuna-lint -- --max-warnings 0 $lint_files
   fi
 fi
