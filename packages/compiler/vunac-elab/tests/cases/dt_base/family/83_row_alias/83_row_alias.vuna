@@ -1,6 +1,6 @@
 import Base
--- 行缩写：`Row` 类型的名字是一行条目的名字。箭头行与 `[...]` 里出现行值时按**集合并**
--- 展开（重复条目折叠），所以 `{io, ConsoleOp}` 与 `{io}` 是同一个行。
+-- 行缩写：`alias <名> = <e1, e2, ...>` 是一行条目的名字。箭头行与 `[...]` 里出现行值时
+-- 按**集合并**展开（重复条目折叠），所以 `{io, ConsoleOp}` 与 `{io}` 是同一个行。
 import Base.Effect.Core as Eff
 import Base.Effect.Clock
 import Base.Effect.Console as EffConsole
@@ -20,9 +20,8 @@ fullRow e = e
 unionDedup : Eff [io, ConsoleOp] Int -> Eff [io] Int
 unionDedup e = e
 
--- 行缩写可以包含别的行缩写（嵌套按集合并展开）。
-consoleOnly : Row
-consoleOnly = [ConsoleOp]
+-- 行缩写可以包含别的行缩写（嵌套按集合并展开）；定义要在使用它的签名之前。
+alias consoleOnly = <ConsoleOp>
 
 nested : Eff [consoleOnly, FsOp] Int -> Eff [ConsoleOp, FsOp] Int
 nested e = e

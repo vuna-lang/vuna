@@ -793,6 +793,7 @@ recursiveFieldsOf (d :: rest) name =
     DClass _ _ _ _ _ => recursiveFieldsOf rest name
     DInstance _ _ _ _ => recursiveFieldsOf rest name
     DEffect _ _ _ _ => recursiveFieldsOf rest name
+    DAlias _ _ _ => recursiveFieldsOf rest name
 
 -- | 内部：各构造子的最大同族递归字段数。
 maxCtorRecursion : String -> List Ctor -> Int

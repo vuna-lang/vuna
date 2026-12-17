@@ -140,6 +140,7 @@ funDeclsOf (d :: rest) =
     DRecord _ _ _ _ _ _ _ _ => funDeclsOf rest
     DClass _ _ _ _ _ => funDeclsOf rest
     DEffect _ _ _ _ => funDeclsOf rest
+    DAlias _ _ _ => funDeclsOf rest
 
 export lookupGroup : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))
 lookupGroup name [] = Nothing
@@ -607,6 +608,7 @@ fwDeclF fuel fwds d =
       DRecord _ _ _ _ _ _ _ _ => d
       DClass _ _ _ _ _ => d
       DEffect _ _ _ _ => d
+      DAlias _ _ _ => d
 
 -- | 把转发器调用 `g f a` 归约成 `f a`（只用于终止性分析；不改变精化/求值）。
 export expandForwarders : List Decl -> List Decl
@@ -648,6 +650,7 @@ ctorNamesOf (d :: rest) =
     DClass _ _ _ _ _ => ctorNamesOf rest
     DInstance _ _ _ _ => ctorNamesOf rest
     DEffect _ _ ops _ => append (map (\op => effectCtorName (effOpName op)) ops) (ctorNamesOf rest)
+    DAlias _ _ _ => ctorNamesOf rest
 
 export ctorNameOf : Ctor -> String
 ctorNameOf (Ctor name ty arity sp) = name

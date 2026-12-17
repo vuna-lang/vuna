@@ -123,6 +123,7 @@ declValueNames d =
     DInstance _ctxE _head _methods _sp => []
     -- `effect` 的 sender 是值命名空间条目；op 族名与构造子不进值表。
     DEffect _ename _params ops _sp => map effOpName ops
+    DAlias name _entries _sp => [name]
     -- data / record / class 只登记在类型与构造子命名空间，不进值表。
     DData _ _ _ _ _ _ _ _ _ _ _ => []
     DRecord _ _ _ _ _ _ _ _ => []
@@ -154,6 +155,7 @@ ctorCandsOf (d :: rest) =
       append
         (map (\op => (effectCtorName (effOpName op), "${effectFamilyName ename}.${effectCtorName (effOpName op)}")) ops)
         (ctorCandsOf rest)
+    DAlias _ _ _ => ctorCandsOf rest
 
 -- | 解析期命名空间（`release` 决定 assert/todo 拒绝检查是否生效；
 -- `modules` 用来建「模块名 → 模块」表，解析每个引用时不再线性扫模块表；
@@ -399,6 +401,7 @@ ctorTargetInDecls mname famTarget base (d :: rest) =
     DClass _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DInstance _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DEffect _ _ _ _ => ctorTargetInDecls mname famTarget base rest
+    DAlias _ _ _ => ctorTargetInDecls mname famTarget base rest
 
 -- | 构造子列表里是否有该短名。
 anyCtorNamed : String -> List Ctor -> Bool
@@ -1577,6 +1580,7 @@ resolveDecl modules label prefix ns imports d =
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 mkind sp)))
     DEffect _ _ _ _sp => icInternal "effect declaration reached resolution without expansion"
+    DAlias _ _ _sp => icInternal "alias declaration reached resolution without expansion"
     DFun name pats body sp =>
       Vunac.Base.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))

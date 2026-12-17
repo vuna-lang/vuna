@@ -94,6 +94,7 @@ declTopNames (DInstance ctx head methods ref) = []
 declTopNames (DEffect ename _params ops _ref) =
   effectFamilyName ename
     :: append (map (\op => effectCtorName (effOpName op)) ops) (map effOpName ops)
+declTopNames (DAlias name _entries _ref) = [name]
 
 classMethodNames : List ClassMethod -> List String
 classMethodNames [] = []
