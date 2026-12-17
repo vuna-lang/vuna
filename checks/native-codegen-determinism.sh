@@ -52,9 +52,19 @@ s_manifest() {
   )
 }
 
+# 产出的 `runtime.s`：正常在 `$OUT/runtime.s`；`--out` 的落盘布局随入口/包形状变化时
+# 退回递归查找，避免「文件不在顶层」被误报成产码抖动。
+runtime_s_of() {
+  if [ -f "$1/runtime.s" ]; then
+    printf '%s\n' "$1/runtime.s"
+  else
+    find "$1" -name runtime.s -print -quit 2>/dev/null
+  fi
+}
+
 # `rt_gc_workers_start` 里 `sub r14, <n>` 的 n。
 worker_drop() {
-  sed -n 's/^ *sub r14, \([0-9][0-9]*\)$/\1/p' "$1/runtime.s" | head -1
+  sed -n 's/^ *sub r14, \([0-9][0-9]*\)$/\1/p' "$1" | head -1
 }
 
 first=""
@@ -72,10 +82,18 @@ while [ "$i" -le "$RUNS" ]; do
     sed -n '1,20p' "$log" >&2
     exit 1
   fi
-  drop=$(worker_drop "$out")
+  rs=$(runtime_s_of "$out")
+  drop=""
+  if [ -n "$rs" ]; then drop=$(worker_drop "$rs"); fi
   if [ "$drop" != "$EXPECT_DROP" ]; then
     echo "native-codegen-determinism: 第 $i 轮的 gc worker 入口下降量是 ${drop:-<缺失>}，应为 $EXPECT_DROP" >&2
-    echo "native-codegen-determinism: 产码随运行抖动，见 gh#1275" >&2
+    if [ -z "$rs" ]; then
+      echo "native-codegen-determinism: 该轮没有产出 runtime.s（编译器 $(command -v "$COMPILER")，out=$out）" >&2
+      find "$out" -name '*.s' 2>/dev/null | head -5 >&2
+      tail -20 "$log" >&2
+    else
+      echo "native-codegen-determinism: 产码随运行抖动，见 gh#1275" >&2
+    fi
     exit 1
   fi
   s_manifest "$out" >"$work/manifest-$i"
