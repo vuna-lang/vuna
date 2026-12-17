@@ -264,11 +264,18 @@ fi
 
 armed=false
 if [ "$draft" = false ] && [ "${arm:-1}" = 1 ]; then
-  if "$merge_queue" arm "$pr"; then
-    armed=true
-  else
-    echo "pr.sh: arm 失败，automerge.yml 会重试" >&2
-  fi
+  case "$branch" in
+    release/*)
+      echo "pr.sh: release 分支直合不入队，跳过 arm" >&2
+      ;;
+    *)
+      if "$merge_queue" arm "$pr"; then
+        armed=true
+      else
+        echo "pr.sh: arm 失败，automerge.yml 会重试" >&2
+      fi
+      ;;
+  esac
 fi
 
 if [ "$json" = true ]; then

@@ -104,7 +104,8 @@ scripts/github/pr.sh wait <n>
 
 - `scripts/release/please.sh <version>` 开 **bump PR**（`vuna.toml` 版本 + PR 正文里的发布
   说明），等 `verify / gate` 绿后直接 rebase 合并（`--admin` 绕过队列：proof 要求再同一个
-  base 上合并——这是唯一常规使用 `--admin` 的场景）；`--no-merge` 保留人工合并。
+  base 上合并——这是唯一常规使用 `--admin` 的场景）；`--no-merge` 保留人工合并。`release/*` 不
+  arm、不入队（`automerge.yml` / `merge-queue.sh sweep` 跳过），脚本合并前会兜底 dequeue。
 - 合并后 `release.yml` 在这个合并提交上构建全部产物、打 tag `v<version>`、建 Release，再把只改
   `bootstrap.lock` 的提交直推 main。
 - 特性 PR 不动 `bootstrap.lock`；要用新语法 / 新 API 时等含它的版本发布、锚点直推后再改。

@@ -8,6 +8,8 @@
 # CHANGELOG / BOOTSTRAP-TODO）→ 把这一版的发布说明写进 PR 正文（正式版取 `CHANGELOG.md` 段落，预览版取
 # `git log`）→ 提交 → 用 `pr.sh open` 开 PR → 等 `verify / gate` 绿 → **直接 rebase 合并**
 # （`--admin` 绕过合并队列：bump 必须在同一 base 上合并，否则 release 的 proof 对不上）。
+# `release/*` 不参与 automerge / merge-queue sweep（`.github/workflows/automerge.yml`、
+# `scripts/github/merge-queue.sh sweep`），合并前仍会兜底 dequeue 一次。
 #
 # bump PR 的门禁是 `bump` profile：构建这一版的 stage2（与 stage3 逐字节相同）并在它上面跑
 # 全部登记项，通过后留下 `proof-<tree>`。合并之后 `.github/workflows/release.yml` 只校验
@@ -21,7 +23,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 usage() {
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in
@@ -100,8 +102,13 @@ case "$gate_status" in
 esac
 
 say "发布计划预览（bump profile）"
+# plan 用 `vuna-test --inventory` 估算切片权重；显式给出本工作树的 vuna-test，
+# 不依赖调用者是否在 `nix develop .#check` 里。
 plan_status=0
-nix run .#vuna-dev -- verify plan --profile bump >"$tmp/plan" 2>"$tmp/plan.err" || plan_status=$?
+vuna_test=$(nix build --no-link --print-out-paths .#vuna-test 2>"$tmp/plan.err") || plan_status=$?
+if [ "$plan_status" -eq 0 ]; then
+  VUNA_TEST="$vuna_test/bin/vuna-test" nix run .#vuna-dev -- verify plan --profile bump >"$tmp/plan" 2>>"$tmp/plan.err" || plan_status=$?
+fi
 if [ "$plan_status" -eq 0 ]; then
   say "发布计划：$(grep -c '^check:' "$tmp/plan" || true) 项，$(grep -c '^omitted:' "$tmp/plan" || true) 条挂起"
 else
@@ -163,21 +170,46 @@ fi
 
 pr=$(gh pr view "$branch" --json number --jq .number)
 say "等 bump 门禁（verify / gate，PR #$pr）"
-# 新开的 PR 上 required check 还没注册时 `gh pr checks` 会直接报“没有检查”；
-# 这里只等它出现（最多两分钟），状态仍交给 --watch。
-n=0
-while [ "$(gh pr checks "$pr" --required --json name --jq 'length' 2>/dev/null || echo 0)" -eq 0 ]; do
-  n=$((n + 1))
-  if [ "$n" -ge 12 ]; then
-    say "required check 两分钟内没有注册；检查 verify.yml 是否触发"
+
+# 仓库的 required check 在 repository ruleset 里；gh 的 `--required` 只读分支保护、读不到
+# ruleset 的 `verify / gate`，所以这里按名字显式等它。`verify / gate` 要等 plan / run 结束才
+# 出现，缺它是正常的，只看「一个 check 都没有」判断 verify.yml 没触发。
+gate_name="verify / gate"
+gate_state() {
+  gh pr checks "$pr" --json name,state \
+    --jq "[.[] | select(.name == \"$gate_name\")][0].state // \"\"" 2>/dev/null || true
+}
+any_checks() {
+  gh pr checks "$pr" --json name --jq 'length' 2>/dev/null || echo 0
+}
+registered_deadline=$(( $(date +%s) + 300 ))
+gate_deadline=$(( $(date +%s) + ${VUNA_RELEASE_GATE_TIMEOUT:-5400} ))
+last_state=""
+while :; do
+  state=$(gate_state)
+  if [ "$state" != "$last_state" ]; then
+    say "  ${gate_name}: ${state:-未注册}"
+    last_state=$state
+  fi
+  case "$state" in
+    SUCCESS) break ;;
+    FAILURE | CANCELLED | TIMED_OUT | ACTION_REQUIRED | SKIPPED | STALE)
+      say "bump 门禁未通过（${gate_name}: ${state}）；修好后重新运行本脚本（不要合入现在的 PR）"
+      gh pr checks "$pr" --json name,state \
+        --jq '.[] | select(.state != "SUCCESS") | "  \(.state)\t\(.name)"' 2>/dev/null || true
+      exit 1
+      ;;
+  esac
+  if [ "$(any_checks)" = "0" ] && [ "$(date +%s)" -ge "$registered_deadline" ]; then
+    say "PR #$pr 五分钟内没有注册任何门禁；检查 verify.yml 是否触发"
     exit 1
   fi
-  sleep 10
+  if [ "$(date +%s)" -ge "$gate_deadline" ]; then
+    say "等 bump 门禁超时（${gate_name}: ${state:-未注册}）；可用 VUNA_RELEASE_GATE_TIMEOUT 调大"
+    exit 1
+  fi
+  sleep 20
 done
-if ! gh pr checks "$pr" --required --watch --interval 30; then
-  say "bump 门禁未通过；修好后重新运行本脚本（不要合入现在的 PR）"
-  exit 1
-fi
 
 say "门禁绿，直接 rebase 合并（绕过合并队列）"
 git fetch origin --quiet
@@ -185,4 +217,27 @@ if [ "$(git rev-parse origin/main)" != "$base_main" ]; then
   say "main 已前进（$base_main → $(git rev-parse --short origin/main)）：合并后的 tree 会变，proof 对不上；先 rebase bump 分支再重跑门禁"
   exit 1
 fi
+# automerge / merge-queue sweep 可能已经把 PR arm 或送进队列（入队的 PR 不能 `--admin`
+# 直合）。`release/*` 现在被两者跳过，这里只是兜底。
+sh scripts/github/merge-queue.sh dequeue "$pr" 2>/dev/null || true
+gh pr merge "$pr" --disable-auto >/dev/null 2>&1 || true
 gh pr merge "$pr" --rebase --admin
+merged_state=$(gh pr view "$pr" --json state --jq .state)
+if [ "$merged_state" != "MERGED" ]; then
+  say "合并后状态是 $merged_state（不是 MERGED）；请人工确认 PR #$pr"
+  exit 1
+fi
+# proof 认的是 bump 提交的 git tree；合并后的提交必须同树，否则 release.yml 的 preflight
+# 会在打 tag 前失败（这里提前给出更直接的原因）。
+merged_oid=$(gh pr view "$pr" --json mergeCommit --jq .mergeCommit.oid)
+git fetch origin --quiet
+if ! git rev-parse --verify --quiet "${merged_oid}^{commit}" >/dev/null; then
+  git fetch origin --quiet "$merged_oid" 2>/dev/null || true
+fi
+merged_tree=$(git rev-parse --verify --quiet "${merged_oid}^{tree}" || true)
+bump_tree=$(git rev-parse HEAD^{tree})
+if [ "$merged_tree" != "$bump_tree" ]; then
+  say "合并提交 ${merged_oid} 的 tree（${merged_tree:-未知}）与 bump 提交（${bump_tree}）不同：proof 会失配"
+  exit 1
+fi
+say "已合并：${merged_oid}（tree=${merged_tree}）"
