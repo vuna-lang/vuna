@@ -29,9 +29,9 @@ import Test.Source as TSource
 -- | 执行一份计划；`context` 是同一份计划的全部执行项（用于跨切片去重），
 -- `items` 只保留本次要跑的子集（CI matrix 的一个 job）。
 export runPlan : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> List PlanItem -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
-runPlan reg suiteCases pkgCases host jobs timeout context items =
+runPlan reg sidecarCases moduleCases host jobs timeout context items =
   do
-    built <- casesOfPlan reg suiteCases pkgCases host timeout context items
+    built <- casesOfPlan reg sidecarCases moduleCases host timeout context items
     case built of
       ErrC e => pure (ErrC e)
       OkC cases =>
@@ -83,15 +83,15 @@ testEnvOf root =
 
 -- | 内部：计划项 → `Test.Case`（能力缺失在解析期处理）。
 casesOfPlan : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List PlanItem -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List TCase.Case))
-casesOfPlan reg suiteCases pkgCases host timeout context items =
+casesOfPlan reg sidecarCases moduleCases host timeout context items =
   let
-    assigned = caseAssignments reg suiteCases pkgCases context
-  in casesOfPlanGo reg suiteCases pkgCases host timeout assigned items []
+    assigned = caseAssignments reg sidecarCases moduleCases context
+  in casesOfPlanGo reg sidecarCases moduleCases host timeout assigned items []
 
 -- | 内部：逐项物化。
 casesOfPlanGo : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List (String, List String) -> List PlanItem -> List TCase.Case -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List TCase.Case))
 casesOfPlanGo _ _ _ _ _ _ [] acc = pure $ OkC $ reverse acc
-casesOfPlanGo reg suiteCases pkgCases host timeout assigned (item :: rest) acc =
+casesOfPlanGo reg sidecarCases moduleCases host timeout assigned (item :: rest) acc =
   case findCheck reg item.itemId of
     Nothing => pure (err "未登记的 check：${item.itemId}")
     Just spec =>
@@ -116,7 +116,7 @@ casesOfPlanGo reg suiteCases pkgCases host timeout assigned (item :: rest) acc =
               -- 环境值与 argv 走同一套占位符展开。
               basePairs = map (expandPair expansions) spec.checkEnv
               steps = spec.checkSteps
-              bin = caseBinOf spec item suiteCases pkgCases
+              bin = caseBinOf spec item sidecarCases moduleCases
               names =
                 case lookupName baseName assigned of
                   Just ns => ns
@@ -128,10 +128,14 @@ casesOfPlanGo reg suiteCases pkgCases host timeout assigned (item :: rest) acc =
                 case spec.checkSelect of
                   Just sel =>
                     case sel.selSource of
-                      FromSuite => suiteBody reg.registryRoot outDir basePairs vunaTest namesPath names sel.selVerifyCompile timeout
-                      FromPkg => pkgBody reg.registryRoot outDir basePairs vunaTest namesPath names timeout
+                      FromModule => moduleBody reg.registryRoot outDir basePairs vunaTest namesPath names timeout
+                      -- 独立 sidecar 由包内阶段执行器跑：family 执行器只认 family manifest。
+                      FromSidecar =>
+                        case sel.selFamilies of
+                          Just FamiliesNone => moduleBody reg.registryRoot outDir basePairs vunaTest namesPath names timeout
+                          _ => sidecarBody reg.registryRoot outDir basePairs vunaTest namesPath names sel.selVerifyCompile timeout
                   Nothing => gateBody reg.registryRoot outDir basePairs expansions steps timeout
-            casesOfPlanGo reg suiteCases pkgCases host timeout assigned rest (TCase.Case baseName meta state body :: acc)
+            casesOfPlanGo reg sidecarCases moduleCases host timeout assigned rest (TCase.Case baseName meta state body :: acc)
 
 -- | 内部：计划项的唯一名字（分片带 `@i-N`）。
 itemName : PlanItem -> String
@@ -162,7 +166,7 @@ tagsOf spec =
 -- 其余按计划顺序认领剩余 case；同一个 case 只归一个普通切片。这样切片可以按 area
 -- 重叠而不重复执行，`verify run --order` 让每个 CI job 用同一份全局顺序复算。
 caseAssignments : Registry -> List InventoryCase -> List InventoryCase -> List PlanItem -> List (String, List String)
-caseAssignments reg suiteCases pkgCases items =
+caseAssignments reg sidecarCases moduleCases items =
   let
     selectOf : String -> Maybe SelectSpec
     selectOf name =
@@ -170,8 +174,8 @@ caseAssignments reg suiteCases pkgCases items =
         Just spec => spec.checkSelect
         Nothing => Nothing
   in append
-    (assignWith selectOf FromSuite suiteCases items)
-    (assignWith selectOf FromPkg pkgCases items)
+    (assignWith selectOf FromSidecar sidecarCases items)
+    (assignWith selectOf FromModule moduleCases items)
 
 -- | 纯分配：`selectOf` 给出每个计划项的切片（`Nothing` 表示 gate 项）。
 --
@@ -207,16 +211,19 @@ assignGo selectOf source cases (item :: rest) claimed acc =
 
 -- | 内部：来源相等。
 sameSource : SelectSource -> SelectSource -> Bool
-sameSource FromSuite FromSuite = True
-sameSource FromPkg FromPkg = True
+sameSource FromSidecar FromSidecar = True
+sameSource FromModule FromModule = True
 sameSource _ _ = False
 
 -- | 内部：切片计划项对应的 case 集合（与 Plan 共用 `caseBins`）。
 caseBinOf : CheckSpec -> PlanItem -> List InventoryCase -> List InventoryCase -> List InventoryCase
-caseBinOf spec item suiteCases pkgCases =
+caseBinOf spec item sidecarCases moduleCases =
   case spec.checkSelect of
     Just sel =>
-      selectionCases sel item (if sameSource sel.selSource FromSuite then suiteCases else pkgCases)
+      selectionCases
+        sel
+        item
+        (if sameSource sel.selSource FromSidecar then sidecarCases else moduleCases)
     Nothing => []
 
 -- | 内部：按分片切出本项 case。
@@ -241,26 +248,28 @@ shardIndex shard =
 clampInt : Int -> Int -> Int -> Int
 clampInt lo hi n = if n < lo then lo else if n > hi then hi else n
 
--- | 内部：切片 body：写 names 文件，交给 `vuna test` 的 Test 引擎执行。
-suiteBody : String -> String -> List (String, String) -> String -> String -> List String -> Bool -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-suiteBody root outDir pairs vunaTest namesPath names verifyCompile timeout =
+-- | 内部：family sidecar 切片 body：写 names 文件，交给 `vuna test` 的 Test 引擎执行。
+sidecarBody : String -> String -> List (String, String) -> String -> String -> List String -> Bool -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+sidecarBody root outDir pairs vunaTest namesPath names verifyCompile timeout =
   do
     _ <- prepareSlice outDir namesPath names
     let isolated = isolatedPairs outDir pairs
-    let argv = suiteArgv isolated vunaTest namesPath outDir verifyCompile
+    let argv = sidecarArgv isolated vunaTest namesPath outDir verifyCompile
     obs <-
       TExec.runBuiltinExec
         (TExec.ExecStep argv root (if timeout > 0 then timeout else 0) True Nothing outDir)
     _ <- TEnv.check $ TObserve.checkObservation obs $ TExpect.EExit 0
     pure MkUnit
 
--- | 内部：包内切片 body：同样写 names 文件，只切换 `vuna test` 的选择参数。
-pkgBody : String -> String -> List (String, String) -> String -> String -> List String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
-pkgBody root outDir pairs vunaTest namesPath names timeout =
+-- | 内部：包内阶段切片 body：同样写 names 文件，只切换 `vuna test` 的选择参数。
+--
+-- 模块 case 与独立 sidecar 都由包内阶段执行器跑，两者的选择参数相同。
+moduleBody : String -> String -> List (String, String) -> String -> String -> List String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+moduleBody root outDir pairs vunaTest namesPath names timeout =
   do
     _ <- prepareSlice outDir namesPath names
     let isolated = isolatedPairs outDir pairs
-    let argv = pkgArgv isolated vunaTest namesPath outDir
+    let argv = moduleArgv isolated vunaTest namesPath outDir
     obs <-
       TExec.runBuiltinExec
         (TExec.ExecStep argv root (if timeout > 0 then timeout else 0) True Nothing outDir)
@@ -291,19 +300,19 @@ isolatedPairs outDir pairs =
 caseNameOf : InventoryCase -> String
 caseNameOf c = c.invName
 
--- | 内部：切片执行的 argv（env 前缀 + `vuna test --names-file`）。
-suiteArgv : List (String, String) -> String -> String -> String -> Bool -> List String
-suiteArgv pairs vunaTest namesPath outDir verifyCompile =
+-- | 内部：family sidecar 切片的 argv（env 前缀 + `vuna test --family-only --names-file`）。
+sidecarArgv : List (String, String) -> String -> String -> String -> Bool -> List String
+sidecarArgv pairs vunaTest namesPath outDir verifyCompile =
   append
     ["env"]
-    (append (mapEnv pairs) (append [vunaTest, "test", "--all", "--no-pkg-tests", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"] (if verifyCompile then ["--verify-compile"] else [])))
+    (append (mapEnv pairs) (append [vunaTest, "test", "--all", "--family-only", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"] (if verifyCompile then ["--verify-compile"] else [])))
 
--- | 内部：包内切片的 argv（同一 Test 引擎，选择走 `--pkg-tests-only`）。
-pkgArgv : List (String, String) -> String -> String -> String -> List String
-pkgArgv pairs vunaTest namesPath outDir =
+-- | 内部：包内阶段切片的 argv（同一 Test 引擎，选择走 `--no-family`）。
+moduleArgv : List (String, String) -> String -> String -> String -> List String
+moduleArgv pairs vunaTest namesPath outDir =
   append
     ["env"]
-    (append (mapEnv pairs) [vunaTest, "test", "--all", "--pkg-tests-only", "--pkg-bundle", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"])
+    (append (mapEnv pairs) [vunaTest, "test", "--all", "--no-family", "--pkg-bundle", "--names-file", namesPath, "--jobs", "auto", "--cache-dir", "${outDir}/cache"])
 
 -- | 内部：case body：建输出目录，逐步执行并记录断言。
 gateBody : String -> String -> List (String, String) -> List (String, String) -> List GateStep -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
