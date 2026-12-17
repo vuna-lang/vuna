@@ -1,0 +1,19 @@
+[check]
+name = "vuna-tests-core-module"
+cost = "standard"
+tags = [
+  "kind:test",
+  "warm:tools",
+  "always",
+  "only:merge",
+  "only:main",
+  "only:bump",
+]
+weight = 300
+requires = ["vuna-test", "vunac", "vuna-dev", "exec-path", "bootstrap"]
+description = "精选 core case（module：每包 1–2 个代表 binding，进程内运行）"
+
+[module]
+core = true
+costs = ["fast", "standard"]
+shards = 1

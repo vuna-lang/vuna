@@ -1,0 +1,19 @@
+[check]
+name = "vuna-tests-core-sidecar"
+cost = "standard"
+tags = [
+  "kind:test",
+  "warm:tools",
+  "always",
+  "only:merge",
+  "only:main",
+  "only:bump",
+]
+weight = 20
+requires = ["vuna-test", "vunac", "vuna-dev", "exec-path", "bootstrap"]
+description = "精选 core case（sidecar：每 family 一个代表 + 少量独立 sidecar）"
+
+[sidecar]
+core = true
+costs = ["fast", "standard"]
+shards = 1
