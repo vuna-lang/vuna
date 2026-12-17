@@ -47,6 +47,9 @@ nix develop .#check -c vuna-test --all --only <owner/family>   # 按 owner/famil
   （越层报 `LD_LayerViolation`）；`checks.ir-boundary` 只留正向断言与 IR 形状断言。
 - **编译器闭包边界**：工具链（整个 `packages/tools/`）不进编译器闭包，黑名单见
   `checks/data/forbidden.txt`。
+- **运行期生成器**：改 `Native.Gc` / `Native.Runtime` 发射的运行期机器码后，验证要走到
+  `nix build .#src-vunac-stage2`——`src-vunac` 与 `stage1` 自己二进制里的运行期来自锚点
+  （[native-runtime.md](../../docs/reference/backends/native-runtime.md)）。
 
 ## 跨后端变更（原语 / 运行时）
 

@@ -289,9 +289,10 @@ SIGKILL)`；handler 只用 async-signal-safe 的 `getpgid` / `kill` / `write` / 
 `join` 阻塞）、`join`（结果经线程对象返回，不搬段）、`detach`（退出走 cache flush）；工作线程
 不得把 nursery 指针写进共享可变对象（`MutRef` / 可变容器本来就不是线程安全的）。
 
-运行期机器码由**编译该程序的编译器**发射：插件与产品二进制用锚点的运行期，这层分配结构只在
-用本源码构建的编译器（stage1 及之后）编出的程序里；原生夹具（`105d_native_gc_threads_many`、
-`94_eff_par_map`）直接覆盖它。读数：`VUNA_LINT_WORKERS=N VUNA_NATIVE_GC_LOG=1 vuna-lint lint .`，
+运行期机器码由**编译该程序的那个编译器**发射：插件与产品二进制用锚点的运行期，这层分配结构只在
+用本源码构建的编译器（`src-vunac` / `stage1`）编出的程序里；原生夹具（`105d_native_gc_threads_many`、
+`94_eff_par_map`）直接覆盖它。被观测对象是编译器自己的实验（反汇编编译器二进制）要用 stage2，
+见「验证」。读数：`VUNA_LINT_WORKERS=N VUNA_NATIVE_GC_LOG=1 vuna-lint lint .`，
 进程分片对照按目录切四份、各 `VUNA_LINT_WORKERS=1`。
 
 ## 模块布局与确定性
@@ -329,6 +330,20 @@ SIGKILL)`；handler 只用 async-signal-safe 的 `getpgid` / `kill` / `write` / 
 确认改动后用 `sh checks/native-surface.sh --record` 重录基线（不手改）。
 
 ## 验证
+
+- **运行期生成器**：`Native.Gc` / `Native.Runtime` 发射的是「编译该程序的那个编译器」的运行期：
+  `src-vunac`（含 `-debug`）与 `stage1` 编出的程序已带新运行期，但它们自己二进制里的例程仍由
+  stage0（锚点）发射。观测对象是编译器本身时（反汇编、编译器自己编大仓的 GC 行为）只用 stage2：
+
+  ```console
+  nix build .#src-vunac-stage1 --out-link result-stage1
+  nix build .#src-vunac-stage2 --out-link result-stage2
+  diff result-stage1/runtime.s result-stage2/runtime.s   # 运行期生成器的差异
+  objdump -d result-stage2/bin/vunac --disassemble=rt_gc_collect
+  ```
+
+  `result-stage1` 是同源对照（运行期来自锚点）；`result-stage2` 里没命中，说明产物不是打了补丁
+  的源码构建，不能据此判断补丁无效。
 
 - `packages/compiler/vunac/tests/cases/105*_native_*/case.toml`（e2e）：按主题拆成六个 case
   ——`105a_native_shape`（产物形状 / label / 确定性 / trap 文本 / arena / 栈传参）、
