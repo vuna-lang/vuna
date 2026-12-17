@@ -8,8 +8,8 @@
 #   HEAD_REF  PR 的 head 分支
 #
 # 非 draft、同仓库分支、没有 hold 标签时打开 auto-merge；draft / hold 时先从队列移除再关闭
-# auto-merge。队列的合并由 GitHub 执行，这里不直接 merge。`release/*` 是例外：bump PR 必须
-# 直合（proof 按 tree 认证，队列成组重构建会改 tree），既不 arm 也不入队。
+# auto-merge。队列的合并由 GitHub 执行，这里不直接 merge。`release/*` 是例外：由 `please.sh`
+# 显式入队（门禁在 merge_group 上跑），这里不 arm，也不改动队列里的状态。
 #
 # GitHub 回归（community#209348）后 armed PR 不会在 checks 变绿时自动入队：事件恰好发生在
 # 变绿之后时由本脚本直接补一次 enqueue；其余由 `merge-queue-sweep.yml` 兜底。
@@ -45,19 +45,9 @@ if queue_json=$(gh api graphql \
 fi
 
 # ---------- arm / disarm ----------
-# `release/*` 是 bump PR：proof 按 git tree 认证，必须直合（`please.sh` 用 `--admin`）。
-# 队列会成组重新构建，组里有别的 PR 时合并后的 tree 就变了，release.yml 的 proof 校验会
-# 失败，所以这里既不 arm 也不让它留在队列。
+# `release/*` 是 bump PR：由 `please.sh` 显式 `merge-queue.sh enqueue` 入队，门禁在 merge_group
+# 上跑。这里不 arm，也不动已经在队列里的状态——任何 PR 事件都不该把它踢出来。
 if [ "${HEAD_REF#release/}" != "$HEAD_REF" ]; then
-  if [ "$in_queue" = "true" ]; then
-    # shellcheck disable=SC2016
-    gh api graphql \
-      -f query='mutation($id:ID!){dequeuePullRequest(input:{id:$id}){clientMutationId}}' \
-      -f id="$pr_id" >/dev/null 2>&1 || true
-  fi
-  if [ -n "$auto" ]; then
-    gh pr merge "$PR" --repo "$REPO" --disable-auto >/dev/null 2>&1 || true
-  fi
   echo "automerge: #$PR 是 release 分支（$HEAD_REF），跳过自动入队"
   exit 0
 fi

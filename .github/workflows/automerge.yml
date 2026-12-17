@@ -2,8 +2,8 @@ name: automerge
 
 # 门禁全绿的 PR 自动进入合并队列。非 draft、同仓库分支、没有 hold 标签时打开
 # auto-merge；draft / hold 时先从队列移除再关闭 auto-merge。队列的合并由 GitHub 执行，
-# 不在本 workflow 里直接 merge。`release/*` 是例外：bump PR 必须直合（proof 按 tree
-# 认证，队列成组重构建会改 tree），既不 arm 也不入队。
+# 不在本 workflow 里直接 merge。`release/*` 是例外：由 `please.sh` 显式入队（门禁在
+# merge_group 上跑），本 workflow 不 arm，也不改动队列里的状态。
 # GitHub 回归（community#209348）后 armed PR 不会在 checks 变绿时自动入队：
 # 事件恰好发生在变绿之后时由本 workflow 直接补一次 enqueue；其余由
 # merge-queue-sweep.yml 在 ci / gates 完成时和 cron 兜底补齐。
