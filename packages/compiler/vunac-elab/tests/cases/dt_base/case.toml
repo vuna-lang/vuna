@@ -5,7 +5,7 @@ areas = ["base", "compiler-core", "compiler-frontend", "ir"]
 matrix = "pure"
 tags = ["dt", "base"]
 features = ["elaboration"]
-interp_compile = ["28_arrow_row_effect_body", "29_arrow_row_console", "74_nat_index", "78_with_scoped", "79_handler_value", "80_instance_tag"]
+interp_compile = ["28_arrow_row_effect_body", "29_arrow_row_console", "74_nat_index", "78_with_scoped", "79_handler_value", "80_instance_tag", "81_entry_arrow"]
 
 [family]
 kind = "auto"

@@ -253,6 +253,7 @@ baseVunaEventVocabulary =
     "vuna.elab.classes",
     "vuna.elab.instheads",
     "vuna.elab.bodies",
+    "vuna.elab.main.entry",
     "vuna.elab.pats",
     "vuna.elab.coverage",
     "vuna.elab.term",
