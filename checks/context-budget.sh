@@ -96,7 +96,7 @@ module_files=$( {
   for d in packages/*/*/lib; do
     [ -d "$d" ] && find "$d" -name '*.vuna'
   done
-  [ -d packages/compiler/vunac/app/Vuna ] && find packages/compiler/vunac/app/Vuna -name '*.vuna'
+  [ -d packages/compiler/vunac/apps/Vuna ] && find packages/compiler/vunac/apps/Vuna -name '*.vuna'
 } | sort)
 if [ -n "$module_files" ]; then
   max_module_path=$(printf '%s\n' "$module_files" | tr '\n' '\0' |
@@ -168,7 +168,7 @@ record_budget() {
     printf '%s\n' '# 参考页总量（find 统计 docs/reference/**/*.md，含子目录）：新增页先合并旧页。'
     emit_budget reference_bytes "$reference_bytes"
     emit_budget reference_pages "$reference_pages"
-    printf '%s\n' '# 单模块上限（各包 lib/ 与 vunac/app/Vuna 下的 .vuna）：越界先拆模块。'
+    printf '%s\n' '# 单模块上限（各包 lib/ 与 vunac/apps/Vuna 下的 .vuna）：越界先拆模块。'
     emit_budget max_module_lines "$max_module_lines"
   } >"$rec"
   cmp -s "$BUDGET" "$rec" || mv "$rec" "$BUDGET"

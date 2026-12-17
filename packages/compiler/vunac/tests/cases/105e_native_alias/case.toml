@@ -21,8 +21,8 @@ exec = ["$TMPDIR/out/bin/alias"]
 merge = true
 exit = 0
 out-equals = "1600001"
-file-contains = ["$TMPDIR/out/Main.s imul", "$TMPDIR/out/Main.s cmovno"]
+file-contains = ["$TMPDIR/out/Apps/Main.s imul", "$TMPDIR/out/Apps/Main.s cmovno"]
 
 [[observe]]
-exec = ["sh", "-c", "for p in 'call rt_nat_add' 'call rt_nat_mul' 'call rt_apply'; do ! grep -q \"$p\" \"$TMPDIR/out/Main.s\" || exit 1; done"]
+exec = ["sh", "-c", "for p in 'call rt_nat_add' 'call rt_nat_mul' 'call rt_apply'; do ! grep -q \"$p\" \"$TMPDIR/out/Apps/Main.s\" || exit 1; done"]
 exit = 0

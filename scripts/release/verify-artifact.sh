@@ -110,7 +110,7 @@ fi
 # 依赖指向 **bundle 自带的只读 `base/`**（安装布局里没有同级的 core，`Core` 由编译器内建注入，
 # gh#1166），并且不设 `VUNA_PKG_STATE`：包状态只落根包自己的 `.vuna`，不写进依赖（gh#1173）。
 pkg=$work/hello
-mkdir -p "$pkg/app"
+mkdir -p "$pkg/apps"
 cat >"$pkg/vuna.toml" <<EOF
 [package]
 name = "release-hello"
@@ -118,7 +118,7 @@ name = "release-hello"
 [dependencies]
 vuna-base = "$bundle/base"
 EOF
-cat >"$pkg/app/Main.vuna" <<'EOF'
+cat >"$pkg/apps/Main.vuna" <<'EOF'
 import Base.Effect.Core as Eff
 import Base.Effect.Console as EffConsole
 

@@ -23,5 +23,5 @@ exit = 0
 out-equals = "10000000"
 
 [[observe]]
-exec = ["sh", "-c", "grep -q 'shr ' \"$TMPDIR/out/Main.s\" && ! grep -q cmovns \"$TMPDIR/out/Main.s\" && ! grep -q 'shl rax, 1' \"$TMPDIR/out/Main.s\""]
+exec = ["sh", "-c", "grep -q 'shr ' \"$TMPDIR/out/Apps/Main.s\" && ! grep -q cmovns \"$TMPDIR/out/Apps/Main.s\" && ! grep -q 'shl rax, 1' \"$TMPDIR/out/Apps/Main.s\""]
 exit = 0

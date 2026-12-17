@@ -24,7 +24,7 @@ BASE=${VUNA_BASE:-$PWD/packages/shared/base}
 CORE=$PWD/packages/shared/core/lib/Core.vuna
 METRICS=checks/data/vuna-cost-metrics.tsv
 UNMODELED=checks/data/vuna-cost-unmodeled.tsv
-PROBE_SRC=checks/fixtures/vuna-cost-probe/app/Main.vuna
+PROBE_SRC=checks/fixtures/vuna-cost-probe/apps/Main.vuna
 SIZES="64 128 256"
 TAB=$(printf '\t')
 
@@ -163,8 +163,8 @@ check_probes() {
   work=$(mktemp -d "${TMPDIR:-/tmp}/vuna-cost-table.XXXXXX")
   trap 'rm -rf "$work"' EXIT INT TERM
   probe="$work/probe"
-  mkdir -p "$probe/app"
-  cp "$PROBE_SRC" "$probe/app/Main.vuna"
+  mkdir -p "$probe/apps"
+  cp "$PROBE_SRC" "$probe/apps/Main.vuna"
   write_manifest "$BASE" "$probe/vuna.toml"
   export VUNA_PKG_STATE="$work/state"
 
@@ -203,8 +203,8 @@ check_probes() {
     grep -q 'TreeMap root2 n' "$mut/lib/Base/Container/TreeMap.vuna" ||
       fail "self-test: could not break treeMapCount"
     mutprobe="$work/probe-mut"
-    mkdir -p "$mutprobe/app"
-    cp "$PROBE_SRC" "$mutprobe/app/Main.vuna"
+    mkdir -p "$mutprobe/apps"
+    cp "$PROBE_SRC" "$mutprobe/apps/Main.vuna"
     write_manifest "$mut" "$mutprobe/vuna.toml"
     if ! run_probe "$mutprobe" 64 > "$work/probe-mut.txt"; then
       cat "$work/probe-mut.txt" >&2

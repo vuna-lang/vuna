@@ -473,7 +473,7 @@ moduleKeyOf name = join "." (modulePathOf name)
 --
 --   含 `IrCase` 的定义额外把**定义名 + NUL**放进池：case 兜底 trap 用它在运行时报出
 --   站点。定义名是跨定义稳定的源码名，不含路径，不破坏产物确定性；不含 case 的定义
---   不加，纯算术程序的 `Main.s` 保持原样。
+--   不加，纯算术程序的入口模块 `.s` 保持原样。
 modulePools : List IrDef -> List (String, List (String, String))
 modulePools defs = modulePoolsOf nativeStringsOfDef nativeStrLitLabel defs
 
@@ -4768,7 +4768,7 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
     -- allocator/GC 拉进纯算术程序的可达集。
     selftest = if needs.inHeap then [ICall (nativeRtLabel "fiber_selftest")] else []
     -- 启动 / 退出累计读数（`gcstart` / `gcend`，仅 `VUNA_NATIVE_GC_LOG` 打开时写）。
-    -- 只读 GC 计数器；放在 CAF 求值之后、`vuna_main` 之前，量的是用户入口期间的分配。
+    -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
     gcProbeStartInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []
     gcProbeEndInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []
     allocSitesSetup =

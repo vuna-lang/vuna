@@ -31,7 +31,7 @@ merge = true
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "find \"$TMPDIR/warm\" -name '*.s' ! -name 'Main.s' | head -1"]
+exec = ["sh", "-c", "find \"$TMPDIR/warm\" -name '*.s' ! -name 'Apps/Main.s' | head -1"]
 merge = true
 exit = 0
 out-contains = [".s"]

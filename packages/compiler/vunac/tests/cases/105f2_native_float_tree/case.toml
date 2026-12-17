@@ -21,10 +21,10 @@ exec = ["$TMPDIR/n/bin/ftree"]
 merge = true
 exit = 0
 out-equals = "\"1.5\""
-file-contains = ["$TMPDIR/n/Main.s sqrtsd"]
+file-contains = ["$TMPDIR/n/Apps/Main.s sqrtsd"]
 
 [[observe]]
-exec = ["sh", "-c", "grep -c 'call rt_float_' \"$TMPDIR/n/Main.s\" | tr -d ' ' | grep -q '^0$'"]
+exec = ["sh", "-c", "grep -c 'call rt_float_' \"$TMPDIR/n/Apps/Main.s\" | tr -d ' ' | grep -q '^0$'"]
 merge = true
 exit = 0
 

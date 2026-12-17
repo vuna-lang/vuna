@@ -27,7 +27,7 @@ body =
     root <- Command.caseDir "term-size"
     let
       pkg = "${root}/term-size"
-      app = "${pkg}/app"
+      app = "${pkg}/apps"
       cache = "${root}/term-size-cache"
     _ <- hostEnsureDir app
     _ <- hostEnsureDir cache

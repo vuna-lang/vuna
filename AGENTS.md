@@ -61,7 +61,7 @@ vuna 尚未发布任何版本：没有外部用户、下游生态与历史包袱
    `scripts/release/pin-bootstrap.sh` 更新（[bootstrap.md](docs/reference/compiler/bootstrap.md)）。
 2. **自举链 fixed point**：stage2 与 stage3 的二进制逐字节一致（`checks.bootstrap-selfhost`）；
    stage1 与 stage2 在改代码生成时不同是正常的；`.s` 文件集只做审计。
-3. **锚点只含编译器入口闭包**（`packages/compiler/vunac/app/Main.vuna` 的 import 闭包，含
+3. **锚点只含编译器入口闭包**（`packages/compiler/vunac/apps/Main.vuna` 的 import 闭包，含
    `vuna-ir` / `vunac-base` 与内建 native 后端；`vuna-target-wasm` 不在锚点）。
    **编译器闭包 ⊆ `packages/{shared,compiler}`**，`packages/tools` 永不进入。
 4. **工具链不进编译器闭包**：整个 `packages/tools/` 永不进入；黑名单与路径断言见

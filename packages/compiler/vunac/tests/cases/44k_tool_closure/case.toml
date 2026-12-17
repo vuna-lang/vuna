@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "mkdir -p \"$TMPDIR/iface-k-dep/lib\" \"$TMPDIR/iface-k-root/lib\" \"$TMPDIR/iface-k-root/app\""]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/iface-k-dep/lib\" \"$TMPDIR/iface-k-root/lib\" \"$TMPDIR/iface-k-root/apps\""]
 merge = true
 timeout = 300
 exit = 0
@@ -48,7 +48,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "printf 'import KOuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/iface-k-root/app/Main.vuna\""]
+exec = ["sh", "-c", "printf 'import KOuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/iface-k-root/apps/Main.vuna\""]
 merge = true
 timeout = 300
 exit = 0

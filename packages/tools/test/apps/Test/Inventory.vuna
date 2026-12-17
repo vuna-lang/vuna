@@ -1,0 +1,32 @@
+-- | 产品测试 inventory 的 JSONL 行：suite case 与包内 case 共用一个形状。
+--
+-- 只做渲染，不发现、不选择；消费方是 `Vuna.Dev.Verify.Inventory`。
+
+import Base
+import Base.Data.List
+import Base.Data.String
+
+-- | 一行 inventory JSON（form / name / owner / family / cost / matrix / tags / areas /
+-- backends / stages / inputs）。
+--
+-- `form` 是 case 的形态（`family` / `sidecar` / `module`）；`name` 是选择用的 id（模块 case 是
+-- `<owner>/<module>#<@name>`）。`family` 只有 family sidecar 有，其余调用方传空串。
+export inventoryJson : String -> String -> String -> String -> String -> List String -> List String -> List String -> List String -> List String -> String
+inventoryJson form name family cost matrix tags areas backends stages inputs =
+  let
+    owner = segmentAt 0 (split "/" name)
+    tagText = jsonStrings tags
+    areaText = jsonStrings areas
+    backendText = jsonStrings backends
+    stageText = jsonStrings stages
+    inputText = jsonStrings inputs
+  in "{\"form\":\"${form}\",\"name\":\"${name}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${cost}\",\"matrix\":\"${matrix}\",\"tags\":[${tagText}],\"areas\":[${areaText}],\"backends\":[${backendText}],\"stages\":[${stageText}],\"inputs\":[${inputText}]}"
+
+-- | 内部：字符串数组 → JSON 数组元素（name / area / backend 只含安全字符）。
+jsonStrings : List String -> String
+jsonStrings xs = join "," (map (\x => "\"${x}\"") xs)
+
+-- | 内部：列表第 `n` 项；越界给空串。
+segmentAt : Int -> List String -> String
+segmentAt _ [] = ""
+segmentAt n (x :: rest) = if n <= 0 then x else segmentAt (n - 1) rest

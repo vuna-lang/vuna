@@ -77,9 +77,9 @@ dirExists path =
     exists <- fsFileExists path
     if exists then fsIsDirectory path else pure False
 
--- | 内部：一个待索引的包——包对象、目录、包名，以及是否连同 `app/` 一起扫描。
+-- | 内部：一个待索引的包——包对象、目录、包名，以及是否连同 `apps/` 一起扫描。
 --
--- 依赖包只暴露 `lib/`（跨包可见面）；`app/` 是本包入口，依赖方的模块根里没有它，
+-- 依赖包只暴露 `lib/`（跨包可见面）；`apps/` 是本包入口，依赖方的模块根里没有它，
 -- 扫进来只会把不可 import 的模块列进 `:browse`，还会触发不需要的 `[app-dependencies]`
 -- 加载。
 record IndexPackage where
@@ -88,8 +88,7 @@ record IndexPackage where
   indexPackageName : String
   indexPackageScanApp : Bool
 
--- | 内部：包的索引范围——`<pkg>/lib`，`indexPackageScanApp` 为真时再加 `<pkg>/apps`（兼容期
--- 还有 `<pkg>/app`）。
+-- | 内部：包的索引范围——`<pkg>/lib`，`indexPackageScanApp` 为真时再加 `<pkg>/apps`。
 --
 -- 刻意不扫 `tests/`：夹具含故意不合法的语法，不是模块源码。
 packageSources : {r : Row} -> IndexPackage -> Eff (EffLabel FsOp :: r) (List String)
@@ -100,10 +99,7 @@ packageSources pkg =
     hasApps <-
       if pkg.indexPackageScanApp then dirExists "${pkg.indexPackageDir}/apps" else pure False
     appsFiles <- if hasApps then collectVuna "${pkg.indexPackageDir}/apps" else pure []
-    -- BOOTSTRAP-TODO(0.1.0-alpha.8): `app/` 是迁移窗口内的兼容目录，随后删除。
-    hasApp <- if pkg.indexPackageScanApp then dirExists "${pkg.indexPackageDir}/app" else pure False
-    appFiles <- if hasApp then collectVuna "${pkg.indexPackageDir}/app" else pure []
-    pure (append libFiles $ append appsFiles appFiles)
+    pure (append libFiles appsFiles)
 
 -- | 内部：包列表按规范化目录去重（保留首个），同时返回已见目录集合。
 dedupePackages : List String -> List Package -> (List String, List Package)
@@ -625,7 +621,7 @@ resolveIndexUnits repo =
       OkC dirs => resolveIndexUnitsGo 0 dirs []
 
 -- | 内部：索引单元的包上下文。依赖包与含 `lib/` 的 workspace 包直接用已加载的包对象；
--- 只有 app-only 的 workspace 包需要按文件解析 `app/` 上下文。
+-- 只有 app-only 的 workspace 包需要按文件解析 `apps/` 上下文。
 --
 -- 不按依赖包的源文件路径重新解析：store 包（`.vuna/packages/pkgs/<digest>`）的 project
 -- root 要从外层项目向上找，重解析会从 store 包目录自身起步，把它自己的 store 根算错。

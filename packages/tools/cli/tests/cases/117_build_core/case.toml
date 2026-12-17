@@ -24,19 +24,19 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/app\"; mkdir -p \"$P/app\"; printf \"[package]\\nname = \\\"build-pack-app\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$P/app/Main.vuna\"; env -u VUNA_PKG_STATE \"$VUNA\" build \"$P\"'"]
+exec = ["sh", "-c", "sh -c 'P=\"$TMPDIR/apps\"; mkdir -p \"$P/apps\"; printf \"[package]\\nname = \\\"build-pack-app\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$P/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" > \"$P/apps/Main.vuna\"; env -u VUNA_PKG_STATE \"$VUNA\" build \"$P\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c '[ ! -e \"$TMPDIR/app/.output\" ]'"]
+exec = ["sh", "-c", "sh -c '[ ! -e \"$TMPDIR/apps/.output\" ]'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'env -u VUNA_PKG_STATE \"$VUNA\" pack --out \"$TMPDIR/app-out\" \"$TMPDIR/app\"'"]
+exec = ["sh", "-c", "sh -c 'env -u VUNA_PKG_STATE \"$VUNA\" pack --out \"$TMPDIR/app-out\" \"$TMPDIR/apps\"'"]
 merge = true
 timeout = 300
 exit = 0

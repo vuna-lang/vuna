@@ -21,8 +21,8 @@ exec = ["$TMPDIR/out/bin/tcowide"]
 merge = true
 exit = 0
 out-equals = "1000001"
-file-contains = ["$TMPDIR/out/Main.s jmp .L"]
+file-contains = ["$TMPDIR/out/Apps/Main.s jmp .L"]
 
 [[observe]]
-exec = ["sh", "-c", "! grep -q 'jmp vuna_Main_x46_step$' \"$TMPDIR/out/Main.s\""]
+exec = ["sh", "-c", "! grep -q 'jmp vuna_Apps_x46_Main_x46_step$' \"$TMPDIR/out/Apps/Main.s\""]
 exit = 0

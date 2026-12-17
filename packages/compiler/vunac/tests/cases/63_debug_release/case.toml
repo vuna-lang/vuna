@@ -51,7 +51,7 @@ exit = 1
 out-contains = ["TC_DebugConstructInRelease"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/rel-ws/app\" \"$TMPDIR/rel-ws/m/app\"; printf \"[package]\\nname = \\\"rel-ws\\\"\\n\\n[workspace]\\nmembers = [\\\"m\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" >\"$TMPDIR/rel-ws/vuna.toml\"; printf \"[package]\\nname = \\\"m\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" >\"$TMPDIR/rel-ws/m/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" >\"$TMPDIR/rel-ws/app/Main.vuna\"; printf \"main : Int\\nmain = assert False \\\"member assert\\\" 0\\n\" >\"$TMPDIR/rel-ws/m/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/rel-ws/apps\" \"$TMPDIR/rel-ws/m/apps\"; printf \"[package]\\nname = \\\"rel-ws\\\"\\n\\n[workspace]\\nmembers = [\\\"m\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" >\"$TMPDIR/rel-ws/vuna.toml\"; printf \"[package]\\nname = \\\"m\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" >\"$TMPDIR/rel-ws/m/vuna.toml\"; printf \"main : Int\\nmain = 1\\n\" >\"$TMPDIR/rel-ws/apps/Main.vuna\"; printf \"main : Int\\nmain = assert False \\\"member assert\\\" 0\\n\" >\"$TMPDIR/rel-ws/m/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0

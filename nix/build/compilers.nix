@@ -41,9 +41,9 @@ let
     # 这里只算 compiler 自己的模块。
     cp -a --reflink=auto --no-preserve=mode ${vunacLib}/store/. "$VUNA_PKG_STATE/"
     chmod -R u+w "$VUNA_PKG_STATE"
-    ${compiler}/bin/vunac pack packages/compiler/vunac --target native --out "$TMPDIR/native"
-    cp "$TMPDIR/native/bin/vunac" "$out/bin/vunac"
-    if [ -f "$TMPDIR/native/build-id" ]; then cp "$TMPDIR/native/build-id" "$out/build-id"; fi
+    ${compiler}/bin/vunac pack --app-name default packages/compiler/vunac --target native --out "$TMPDIR/native"
+    cp "$TMPDIR/native/vunac/bin/vunac" "$out/bin/vunac"
+    if [ -f "$TMPDIR/native/vunac/build-id" ]; then cp "$TMPDIR/native/vunac/build-id" "$out/build-id"; fi
     sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/cache-tag"
   '';
 
@@ -105,8 +105,8 @@ let
         export VUNA_PKG_STATE="$TMPDIR/state"
         export VUNA_ELAB_FULL=1
         export VUNA_IFACE_WRITE_OFF=1
-        ${prev}/bin/vunac pack --target native --opt 3 --out "$TMPDIR/stage" packages/compiler/vunac
-        cp -r "$TMPDIR/stage/." "$out/"
+        ${prev}/bin/vunac pack --app-name default --target native --opt 3 --out "$TMPDIR/stage" packages/compiler/vunac
+        cp -r "$TMPDIR/stage/vunac/." "$out/"
       '';
     };
 

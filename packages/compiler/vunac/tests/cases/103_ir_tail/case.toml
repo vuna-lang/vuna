@@ -12,6 +12,6 @@ fixture = "fixture"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA_DEV\" ir dump --after machine \"$WORK\" > \"$TMPDIR/a.ir\"; grep 'def Main.loop/1' \"$TMPDIR/a.ir\" | grep -q '(tail (app' && ! grep 'def Main.nontail/1' \"$TMPDIR/a.ir\" | grep -q '(tail (app .*g:nontail' && grep 'def Main.apply/2' \"$TMPDIR/a.ir\" | grep -q '(tail (app' && grep 'def Main.rtTail/1' \"$TMPDIR/a.ir\" | grep -q '(tail (rtapp strLength'"]
+exec = ["sh", "-c", "\"$VUNA_DEV\" ir dump --after machine \"$WORK\" > \"$TMPDIR/a.ir\"; grep 'def Apps.Main.loop/1' \"$TMPDIR/a.ir\" | grep -q '(tail (app' && ! grep 'def Apps.Main.nontail/1' \"$TMPDIR/a.ir\" | grep -q '(tail (app .*g:nontail' && grep 'def Apps.Main.apply/2' \"$TMPDIR/a.ir\" | grep -q '(tail (app' && grep 'def Apps.Main.rtTail/1' \"$TMPDIR/a.ir\" | grep -q '(tail (rtapp strLength'"]
 merge = true
 exit = 0

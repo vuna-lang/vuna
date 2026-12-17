@@ -45,19 +45,19 @@ exit = 2
 out-contains = ["RN_UnknownFixity"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'w=\"$TMPDIR/fixity-warn\"; mkdir -p \"$w/lib\" \"$w/app\"; printf \"[package]\\nname = \\\"fixity-warn\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$w/vuna.toml\"; printf \"%s\\n\" \"module Fx where\" \"\" \"infixl 6 <+>\" > \"$w/lib/Fx.vuna\"; printf \"%s\\n\" \"module Def where\" \"\" \"export (<+>) : Int -> Int -> Int\" \"export (<+>) a _ = a\" > \"$w/lib/Def.vuna\"; printf \"%s\\n\" \"module Mid where\" \"\" \"import Fx\" \"import Def\" \"\" \"mid : Int\" \"mid = 1 <+> 2\" > \"$w/lib/Mid.vuna\"; printf \"%s\\n\" \"import Mid\" \"import Def\" \"\" \"main : Int\" \"main = 1 <+> 2\" > \"$w/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'w=\"$TMPDIR/fixity-warn\"; mkdir -p \"$w/lib\" \"$w/apps\"; printf \"[package]\\nname = \\\"fixity-warn\\\"\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$w/vuna.toml\"; printf \"%s\\n\" \"module Fx where\" \"\" \"infixl 6 <+>\" > \"$w/lib/Fx.vuna\"; printf \"%s\\n\" \"module Def where\" \"\" \"export (<+>) : Int -> Int -> Int\" \"export (<+>) a _ = a\" > \"$w/lib/Def.vuna\"; printf \"%s\\n\" \"module Mid where\" \"\" \"import Fx\" \"import Def\" \"\" \"mid : Int\" \"mid = 1 <+> 2\" > \"$w/lib/Mid.vuna\"; printf \"%s\\n\" \"import Mid\" \"import Def\" \"\" \"main : Int\" \"main = 1 <+> 2\" > \"$w/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "-W", "$TMPDIR/fixity-warn/app/Main.vuna"]
+exec = ["$VUNA", "check", "-W", "$TMPDIR/fixity-warn/apps/Main.vuna"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNA", "check", "-W", "$TMPDIR/fixity-warn/app/Main.vuna"]
+exec = ["$VUNA", "check", "-W", "$TMPDIR/fixity-warn/apps/Main.vuna"]
 merge = true
 timeout = 300
 exit = 0

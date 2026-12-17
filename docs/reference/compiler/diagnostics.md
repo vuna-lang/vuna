@@ -144,8 +144,8 @@ CLI 开关：`--error-format=short|human|json|sarif|github`、`--with-sources`�
 `digest`。不带该 flag 时输出与既有 `.diag.json` 契约逐字节一致。`--error-format=json|sarif`
 的工作区检查在父进程内逐包收集诊断，stdout 恰好输出一份文档。
 
-`vuna check <file.vuna>` 支持两类文件：入口文件（包入口路径 `<pkg>/app/Main.vuna`，或没有
-`module` 头的文件；按入口语义，含 `--continue-on-error` 恢复；包入口允许 `module Main where`，
+`vuna check <file.vuna>` 支持两类文件：入口文件（包入口路径 `<pkg>/apps/Main.vuna`，或没有
+`module` 头的文件；按入口语义，含 `--continue-on-error` 恢复；包入口允许 `module Apps.Main where`，
 名字必须匹配）；带 `module` 头的库模块（按 `Pkg.contextForFile` 的包上下文单模块精化，
 告警只报本文件）。
 

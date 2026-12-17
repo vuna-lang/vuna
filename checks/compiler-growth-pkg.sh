@@ -6,7 +6,7 @@
 # 终止性 own 判定）——这些路径容易退化成 O(n²)：N=4000 的增量 check 会比冷 check 还慢
 # （1.58s vs 0.49s），而单文件探针完全看不出来。
 #
-# 口径：合成「可执行包」= lib/Mod.vuna（N 个同形 `fi : Int` 定义）+ app/Main.vuna。
+# 口径：合成「可执行包」= lib/Mod.vuna（N 个同形 `fi : Int` 定义）+ apps/Main.vuna。
 # 每档每轮：新建**独立空 `VUNA_PKG_STATE`** → 预热依赖接口（`vuna check base`）→ 冷跑一次探针包
 # → **改一个定义**（让本模块缓存失效）→ 计时这次 check。三次取小。
 #
@@ -62,11 +62,11 @@ touch_def() { # dir value
 
 mk_probe() { # n dir
   n=$1 dir=$2
-  mkdir -p "$dir/lib" "$dir/app"
+  mkdir -p "$dir/lib" "$dir/apps"
   printf '[package]\nname = "growth-pkg-%s"\n\n[export]\nmodules = ["Mod"]\n\n[dependencies]\nvuna-base = "%s"\n' \
     "$n" "$BASE" >"$dir/vuna.toml"
   gen_mod "$n" "$dir/lib/Mod.vuna"
-  printf 'import Mod\n\nmain : Int\nmain = f1\n' >"$dir/app/Main.vuna"
+  printf 'import Mod\n\nmain : Int\nmain = f1\n' >"$dir/apps/Main.vuna"
 }
 
 time_incremental() { # dir -> ms

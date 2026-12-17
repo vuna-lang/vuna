@@ -97,14 +97,14 @@ done
 import 闭包；同 slug 读数可横向比，不同 slug 只看增量）。夹具三个已知坑：
 
 ```console
-mkdir -p _scratch/probe/<slug>/lib _scratch/probe/<slug>/app
+mkdir -p _scratch/probe/<slug>/lib _scratch/probe/<slug>/apps
 # vuna.toml：[package] name = "probe-<slug>"（只允许 a-z0-9-）
 #            [export] modules = ["<Target>"]；[dependencies] vuna = "../../.."
 VUNA_PKG_STATE=$(mktemp -d)/store ./result/bin/vuna check _scratch/probe/<slug>
 ```
 
 - `[package] name` 非法字符 ⇒ `PKG_InvalidPackageName`（拼接路径进包名是最常见事故）；
-- `lib/X.vuna` 要 `module X where` 头；`app/Main.vuna` 里 `import X` 后裸名引用**仍需
+- `lib/X.vuna` 要 `module X where` 头；`apps/Main.vuna` 里 `import X` 后裸名引用**仍需
   `export`**（`RN_UnknownVariable` 的第一嫌疑是导出面没声明）；
 - 逐定义导出：签名行 `export f : T`，实现行 `f = ...` 别再写 `export`（两行都写 ⇒
   `RN_DuplicateExport`）。
@@ -196,7 +196,7 @@ grep '"name":"vuna.def.elab"' _scratch/trace/*.jsonl \                # level 2 
 - **「同一份工作做两遍」的排查入口**：`iface-skip partial ... missing=<模块列表>` 一眼指出
   导出面里哪些模块没进入口闭包（包级入口应由 `[export].modules` 额外根自动并入；漏了先查
   `Loader.Load` 的额外根或单文件入口）；修好后同一处会打印 `iface-write=N/N` +
-  `check-lib-skip covered=M`。包 `[export]` 少模块 ⇒ 永远跑全量（`check app/Main.vuna`
+  `check-lib-skip covered=M`。包 `[export]` 少模块 ⇒ 永远跑全量（`check apps/Main.vuna`
   实测每轮 27–33 s 不收敛），这是**设计如此**，不是 bug。
 - **签名/告警不变式的验收方式**：这类「只改容器不改语义」的优化，除了增长率表，还要
   用 `check --warnings` 对比旧/新二进制的**逐字节输出**，以及整仓

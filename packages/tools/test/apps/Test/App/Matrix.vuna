@@ -1,0 +1,63 @@
+-- | 矩阵分类的共享映射：分类 → 分层 / 目标后端，以及 `--matrix layer:<层>` 的判定。
+--
+-- 分类是包 manifest `[test.family.*].matrix` 的取值；这里是
+-- 唯一的分层 / 目标映射，发现侧（分派 golden 阶段）与选择侧（`--matrix` / `--backend`）
+-- 都读它，避免各写一份。
+
+import Base
+import Base.Data.List
+import Base.Data.String
+
+-- | 矩阵分类的合法取值（第一个是缺省值）。
+export classes : List String
+classes = ["tool", "pure", "pure-cross", "effect-common", "effect-native", "effect-wasm"]
+
+-- | 分类 → 层次标签（`pure` / `effect` / `tool`）。
+export layerOf : String -> String
+layerOf "pure" = "pure"
+layerOf "pure-cross" = "pure"
+layerOf "effect-common" = "effect"
+layerOf "effect-native" = "effect"
+layerOf "effect-wasm" = "effect"
+layerOf _ = "tool"
+
+-- | 分类 → 该用例要执行的目标（native 为默认；wasm 只覆盖受限子集）。
+export targetsOf : String -> List String
+targetsOf "pure-cross" = ["native", "wasm"]
+targetsOf "effect-common" = ["native", "wasm"]
+targetsOf "effect-native" = ["native"]
+targetsOf "effect-wasm" = ["wasm"]
+targetsOf _ = ["native"]
+
+-- | 派生 tag：`layer:<层次>` 与 `matrix:<分类>`，让 `--filter` 也能按分层筛选。
+export tagsOf : String -> List String
+tagsOf matrix = ["layer:${layerOf matrix}", "matrix:${matrix}"]
+
+-- | 派生执行标签：`layer:` / `matrix:` 两组 tag 加每个目标的 `backend:<目标>`。
+-- 核心 `Test.Engine` 只按字符串等值过滤这些标签，不认识分类与后端名字。
+export labelsOf : String -> List String
+labelsOf matrix = append (tagsOf matrix) $ map backendLabel $ targetsOf matrix
+
+-- | 目标 → 后端标签。
+backendLabel : String -> String
+backendLabel target = "backend:${target}"
+
+-- | `--matrix` 模式是否命中该分类：`layer:<层>` 前缀按派生层匹配，其余按分类名精确匹配。
+export matchesPattern : String -> String -> Bool
+matchesPattern pat matrix =
+  if startsWith "layer:" pat then pat == "layer:${layerOf matrix}" else pat == matrix
+
+-- | 任一 `--matrix` 模式命中。
+export matchesAny : List String -> String -> Bool
+matchesAny [] _ = False
+matchesAny (pat :: rest) matrix = if matchesPattern pat matrix then True else matchesAny rest matrix
+
+-- | `--backend` 模式是否选中该分类：`all` 恒真，其余按 `targetsOf` 判定。
+export backendSelected : List String -> String -> Bool
+backendSelected wanted matrix = anyTarget wanted (targetsOf matrix)
+
+-- | 内部：任一目标命中（`all` 恒真）。
+anyTarget : List String -> List String -> Bool
+anyTarget [] _ = False
+anyTarget (b :: rest) targets =
+  if b == "all" then True else if memName b targets then True else anyTarget rest targets

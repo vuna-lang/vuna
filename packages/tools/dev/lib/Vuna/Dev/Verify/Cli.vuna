@@ -314,7 +314,7 @@ sideCoverageProblems reg =
           compilerSet = filter (\name => not (memName name toolsSet)) allNames
         in pure $ append (sideProblem reg nodes "vuna-typecheck-compiler" "compiler" compilerSet) $ sideProblem reg nodes "vuna-typecheck-tools" "tools" toolsSet
 
--- | 内部：三组依赖边的并集。覆盖校验必须用它：只有 `app/` 的入口包（例如
+-- | 内部：三组依赖边的并集。覆盖校验必须用它：只有 `apps/` 的入口包（例如
 -- `packages/compiler/vunac`）把依赖声明在 `[app-dependencies]`，只看 `pnLibDeps` 会把
 -- 这类包的闭包算成它自己。
 allDepsOf : PkgNode -> List String

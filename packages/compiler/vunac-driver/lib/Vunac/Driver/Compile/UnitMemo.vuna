@@ -65,7 +65,7 @@ export record UnitMemo(..) where
   umDeps : HashMap.HashMap Int (List Int)
   -- | 接口节点 → 尚未完成的依赖方数量。
   umRemain : HashMap.HashMap Int Int
-  -- | 已释放过的依赖方（app/lib 两遍、`--fix` 多轮都只递减一次）。
+  -- | 已释放过的依赖方（apps/lib 两遍、`--fix` 多轮都只递减一次）。
   umReleased : HashMap.HashMap Int Bool
   umGraphSeeded : Bool
   -- | 只读一轮的进程没有复用机会：第一次写回时才激活，避免热路径空付簿记。

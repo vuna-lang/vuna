@@ -16,8 +16,8 @@ exec = ["$VUNAC", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 0
 file-contains = [
-  "$TMPDIR/out/Main.s call rt_trap_case",
-  "$TMPDIR/out/Main.s Main.pick"
+  "$TMPDIR/out/Apps/Main.s call rt_trap_case",
+  "$TMPDIR/out/Apps/Main.s Apps.Main.pick"
 ]
 
 [[observe]]

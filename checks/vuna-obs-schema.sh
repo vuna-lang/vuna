@@ -128,10 +128,10 @@ done
 # 小应用（不编译编译器）：`--target native` 的 `obsSample` 必须产出可校验的
 # `vuna.sample.cpu` / `vuna.sample.mem`（`args.stack` 是多帧 PC 数组）与对应计数器。
 spkg="$OUT/sample-app"
-mkdir -p "$spkg/app"
+mkdir -p "$spkg/apps"
 printf '[package]\nname = "obs-sample"\n\n[dependencies]\nvuna-base = "%s"\nvuna-obs = "%s"\n' \
   "$PWD/packages/shared/base" "$PWD/packages/tools/obs" >"$spkg/vuna.toml"
-cat >"$spkg/app/Main.vuna" <<'VEOF'
+cat >"$spkg/apps/Main.vuna" <<'VEOF'
 import Base
 import Obs
 
@@ -228,9 +228,9 @@ csize=$(wc -c <"$ctrace" | tr -d ' ')
 # ---------------------------------------------------------------- 8) GC 诊断行
 # `selfExit` 直接走退出原语，普通返回路径的 probe 不会再执行；`gcend` 必须由退出原语写出。
 gcpkg="$OUT/gc-exit-app"
-mkdir -p "$gcpkg/app"
+mkdir -p "$gcpkg/apps"
 printf '[package]\nname = "gc-exit"\n\n[dependencies]\nvuna-base = "%s"\n' "$PWD/packages/shared/base" >"$gcpkg/vuna.toml"
-cat >"$gcpkg/app/Main.vuna" <<'VEOF'
+cat >"$gcpkg/apps/Main.vuna" <<'VEOF'
 import Base
 import Base.Effect.Process
 
@@ -278,10 +278,10 @@ qmax=$(quarantine_run 999999 "$OUT/gc-quarantine-cap.log")
 # 并行清扫分片（`gc_sweep_slice`，堆 ≥ 32 段才启用）的死块同样进隔离表：夹具每步丢一个
 # ~560 KiB 数组，堆会撑到几十段。
 qpkg="$OUT/gc-quar-app"
-mkdir -p "$qpkg/app"
+mkdir -p "$qpkg/apps"
 printf '[package]\nname = "gc-quar"\n\n[dependencies]\nvuna-base = "%s"\n' \
   "$PWD/packages/shared/base" >"$qpkg/vuna.toml"
-cat >"$qpkg/app/Main.vuna" <<'VEOF'
+cat >"$qpkg/apps/Main.vuna" <<'VEOF'
 import Base
 import Base.Container.Array as Array
 import Base.Data.Nat as Nat

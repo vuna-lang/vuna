@@ -300,7 +300,7 @@ main = twice! 21
   看得见依赖包 `[export]` 里的模块）。`apps/` 是**本包模块根**：入口 / app / test 模块可以
   import 它；依赖方与 `lib/` 模块看不见它（`lib/` → `apps/` 的 import 报 `LD_ModuleNotFound`）。
   app 文件按路径得到模块名，`module` 头可选（写了必须匹配）。
-- 每个模块（含入口 `Main`）自动获得 `Core`，没有开关可以关闭；`Base` 不自动注入，需要标准库
+- 每个模块（含入口 `Apps.Main`）自动获得 `Core`，没有开关可以关闭；`Base` 不自动注入，需要标准库
   时必须显式 `import Base`（或具体 `Base.*`）。显式 `import Core` 时不重复注入，`Core` 自身
   不注入。
 - `import` 只能在文件顶部，是**直接依赖**；循环导入是硬错误。重复 import 合并；重复 alias 或

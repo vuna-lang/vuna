@@ -30,7 +30,7 @@ shared    core（Core.vuna，构建期生成 CoreState / CoreSurface，不入库
 compiler  vunac-core（Core TT / NbE）        vunac-elab（双向精化）
           vunac-lowering（Core → IR）         vunac-driver（驱动 / 缓存 / CLI）
           vunac-native（Vuna.Target.Native.*，IR → x86-64 汇编）
-          vunac（app/Main.vuna 薄入口，自举链每一跳共用）
+          vunac（apps/Main.vuna 薄入口，自举链每一跳共用）
 tools     target-wasm（Vuna.Target.Wasm.*，wasm 后端插件，不在闭包）
           vunac-tool-api（Vunac.Tool.* 投影，唯一允许工具 import 驱动 / 精化的包）
           dev（vuna-dev：测试账本 / obs / 错误码 / IR dump / verify）
@@ -41,13 +41,13 @@ tools     target-wasm（Vuna.Target.Wasm.*，wasm 后端插件，不在闭包）
 
 **包边界按消费者切，层方向由 manifest 声明**：`[dependencies]` 声明包间方向
 （`vunac-frontend` → `vunac-loader` → `vunac-elab`；`vunac-core` 汇入 `vunac-elab`；
-`vunac-lowering` 消费 `vunac-elab` 与 `vuna-ir`；`vunac-driver` 依赖全部层；`vunac` 只留 app
+`vunac-lowering` 消费 `vunac-elab` 与 `vuna-ir`；`vunac-driver` 依赖全部层；`vunac` 只留 apps
 入口），由 loader 在 import 时强制；包内方向用 `[layers]`（越层报 `LD_LayerViolation`，见
 [packages.md](reference/tooling/packages.md)「层约束」）。`checks.ir-boundary` 只留正向断言与
 IR 形状断言。数据定义只在叶子（`Core.Term`、`Elab.Types` 等），消费方直接 import 具体子模块。
 目标每模块 ≤~800 行，超标的以 `vuna-dev map` 现值为准。
 
-`packages/compiler/vunac/app/Main.vuna` 的 import 闭包（含 `vunac-*`、`vuna-ir`、`vunac-base`、
+`packages/compiler/vunac/apps/Main.vuna` 的 import 闭包（含 `vunac-*`、`vuna-ir`、`vunac-base`、
 `vuna-base`、`core`）是编译器闭包；`packages/tools/` 与 `vuna-target-wasm` 在闭包之外
 （黑名单 `checks/data/forbidden.txt`）。
 

@@ -8,5 +8,5 @@ features = ["elaboration"]
 
 [family]
 kind = "auto"
-entry = "app/Main.vuna"
+entry = "apps/Main.vuna"
 check = false

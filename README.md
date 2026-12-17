@@ -35,13 +35,13 @@ nix run .#vuna -- check hello.vuna               # 类型检查
 nix run .#vuna -- compile hello.vuna hello-out   # 逐模块 .s + build.sh 写到 hello-out/
 sh hello-out/build.sh prog && ./hello-out/prog   # -> 7
 
-# 包模式：包根放 vuna.toml，入口是 app/Main.vuna
-mkdir -p hello-pkg/app
+# 包模式：包根放 vuna.toml，入口是 apps/Main.vuna
+mkdir -p hello-pkg/apps
 cat > hello-pkg/vuna.toml <<'EOF'
 [package]
 name = "hello-pkg"
 EOF
-cat > hello-pkg/app/Main.vuna <<'EOF'
+cat > hello-pkg/apps/Main.vuna <<'EOF'
 main : Int
 main = 1 + 2 * 3
 EOF
@@ -54,7 +54,7 @@ nix develop .#check -c vuna-test --all             # suite（--list 看 owner/fa
 nix run .#vuna -- fmt --check hello-pkg
 ```
 
-新建包只要 `vuna.toml` + `app/Main.vuna`（入口 `main : Eff r a`，效果 API 是 `Base.Effect.*`
+新建包只要 `vuna.toml` + `apps/Main.vuna`（入口 `main : Eff r a`，效果 API 是 `Base.Effect.*`
 的标签 + handler）。manifest、workspace 与 `[export]` 见
 [packages.md](docs/reference/tooling/packages.md)。
 
@@ -113,7 +113,7 @@ nix run .#vuna -- fmt --check hello-pkg
 
 区域是目录事实：`packages/shared/` 与 `packages/compiler/` 属于编译器闭包，`packages/tools/`
 永不进入（`checks/lib/tool-boundary.sh` 断言方向）。三者都是 vuna 模块根；入口恒为
-`app/Main.vuna`。逐包职责见 [docs/architecture.md](docs/architecture.md)，成员清单以
+`apps/Main.vuna`。逐包职责见 [docs/architecture.md](docs/architecture.md)，成员清单以
 `vuna.toml` 的 `[workspace].members` 为准。
 
 ## 硬约束（改坏了 CI 会失败）

@@ -11,7 +11,7 @@ root = "repo"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/opq\"; mkdir -p \"$TMPDIR/opq/dep/lib\" \"$TMPDIR/opq/app/app\"; printf \"%s\\n\" \"[package]\" \"name = \\\"d\\\"\" \"\" \"[export]\" \"modules = [\\\"D\\\"]\" > \"$TMPDIR/opq/dep/vuna.toml\"; printf \"%s\\n\" \"module D where\" \"\" \"export opaque N : Type\" \"N = Int\" \"\" \"export transparent M : Type\" \"M = Int\" \"\" \"own : N -> Int\" \"own x = x\" > \"$TMPDIR/opq/dep/lib/D.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/opq\"; mkdir -p \"$TMPDIR/opq/dep/lib\" \"$TMPDIR/opq/apps/apps\"; printf \"%s\\n\" \"[package]\" \"name = \\\"d\\\"\" \"\" \"[export]\" \"modules = [\\\"D\\\"]\" > \"$TMPDIR/opq/dep/vuna.toml\"; printf \"%s\\n\" \"module D where\" \"\" \"export opaque N : Type\" \"N = Int\" \"\" \"export transparent M : Type\" \"M = Int\" \"\" \"own : N -> Int\" \"own x = x\" > \"$TMPDIR/opq/dep/lib/D.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -23,38 +23,38 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"a\\\"\" \"\" \"[dependencies]\" \"d = \\\"$TMPDIR/opq/dep\\\"\" \"vuna-base = \\\"$VUNA_BASE\\\"\" > \"$TMPDIR/opq/app/vuna.toml\"; printf \"%s\\n\" \"import D\" \"\" \"use : D.N -> Int\" \"use x = x\" > \"$TMPDIR/opq/app/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'printf \"%s\\n\" \"[package]\" \"name = \\\"a\\\"\" \"\" \"[dependencies]\" \"d = \\\"$TMPDIR/opq/dep\\\"\" \"vuna-base = \\\"$VUNA_BASE\\\"\" > \"$TMPDIR/opq/apps/vuna.toml\"; printf \"%s\\n\" \"import D\" \"\" \"use : D.N -> Int\" \"use x = x\" > \"$TMPDIR/opq/apps/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "$TMPDIR/opq/app"]
+exec = ["$VUNAC", "check", "$TMPDIR/opq/apps"]
 merge = true
 timeout = 300
 exit = 1
 out-contains = ["got D.N"]
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'sed -i \"s/D\\.N/D.M/\" \"$TMPDIR/opq/app/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'sed -i \"s/D\\.N/D.M/\" \"$TMPDIR/opq/apps/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "$TMPDIR/opq/app"]
+exec = ["$VUNAC", "check", "$TMPDIR/opq/apps"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'sed -i \"s/D\\.M/D.N/\" \"$TMPDIR/opq/app/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'sed -i \"s/D\\.M/D.N/\" \"$TMPDIR/opq/apps/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["$VUNAC", "check", "$TMPDIR/opq/app/app/Main.vuna"]
+exec = ["$VUNAC", "check", "$TMPDIR/opq/apps/apps/Main.vuna"]
 merge = true
 timeout = 300
 exit = 1

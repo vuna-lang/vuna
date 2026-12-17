@@ -23,7 +23,7 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
 
 ## 自动导入
 
-**自动导入没有开关**：`Core` 对每个模块（含入口文件 `app/Main.vuna` 与 ad-hoc 单文件）
+**自动导入没有开关**：`Core` 对每个模块（含入口文件 `apps/Main.vuna` 与 ad-hoc 单文件）
 恒注入且不能关闭；`Base` 不自动注入，需要标准库时必须显式 `import Base`（或具体
 `Base.*` 模块）。规则见 [stdlib.md](../language/stdlib-data.md)「自动导入（Core / Base）」。
 
@@ -57,8 +57,8 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
   不进入包内容，生成物与包状态不会改变包摘要。
 - **包名 ≠ 模块命名空间**：模块名仍由路径决定（`packages/shared/base/lib/Base/Data/List.vuna` ⇔
   `Base.Data.List`）；每个源文件按**包上下文**解析 import——向上找最近的 `vuna.toml`，
-  可用模块根 = 本包 `lib/` + 依赖闭包的 `lib/`（DFS 后序、按包名去重；入口与 `app/` 模块
-  另外加上本包 `app/`），跨包只认依赖包 `[export]` 列表，隐藏模块报
+  可用模块根 = 本包 `lib/` + 依赖闭包的 `lib/`（DFS 后序、按包名去重；入口与 `apps/` 模块
+  另外加上本包 `apps/`），跨包只认依赖包 `[export]` 列表，隐藏模块报
   `is not exported by package ...`。无 manifest 的文件只有 base 上下文（`VUNA_BASE` 覆盖，
   否则按可执行文件相对布局探测），这类 ad-hoc 单文件自动获得 `Core`，`Base` 需显式 import。
   **目录入口**（`check/build <dir>`）只认该目录自己的 manifest，不向上找。
@@ -72,10 +72,10 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
 | 目录 | 可见依赖 |
 | --- | --- |
 | `lib/` | `[dependencies]` |
-| `app/` | `[dependencies]` + `[app-dependencies]` |
+| `apps/` | `[dependencies]` + `[app-dependencies]` |
 | `tests/` | `[dependencies]` + `[app-dependencies]` + `[test-dependencies]` |
 
-- `app/` 模块与入口额外可见本包 `app/` 根；库模块看不到 `app/` 与 `[app-dependencies]`。
+- `apps/` 模块与入口额外可见本包 `apps/` 根；库模块看不到 `apps/` 与 `[app-dependencies]`。
 - 跨包只有 `lib/` 可见；`[app-dependencies]` / `[test-dependencies]` **不传递**给依赖方，
   也不参与语义身份（`identityHash` 只算 `[dependencies]`）。
 - 典型用法：包的可执行入口需要编译器/工具链，而库面（导出给下游的模块）只依赖 base——
@@ -183,7 +183,7 @@ modules = ["My.Lib", "My.Lib.Internal"]
   `t` 落在 `L` 自己的子树，或落在 `closure(L.uses)` 中某个层的子树。
 - **未写的层不约束**；不存在恒允许的特殊层。
 - **依赖包的模块恒放行**：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
-- 只看**直接 import 边**；入口 `Main` 与 app 模块是普通模块，同样参与检查（未声明匹配层时
+- 只看**直接 import 边**；入口 `Apps.Main` 与 app 模块是普通模块，同样参与检查（未声明匹配层时
   仍不约束）。
 - 错误：manifest 侧 `PKG_LayerInvalidName`（层名不是合法模块前缀）、
   `PKG_LayerInvalidTarget`（值里的层名不是合法模块前缀）、`PKG_LayerKeyMustBeQuoted`、

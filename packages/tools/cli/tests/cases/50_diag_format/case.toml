@@ -14,7 +14,7 @@ timeout = 300
 exec = ["sh", "-c", "\"$VUNA\" check \"$WORK\" 2>&1"]
 merge = true
 exit = 1
-out-contains = ["-->", "app/Main.vuna:2:8", "main = \"boom\"", "^"]
+out-contains = ["-->", "apps/Main.vuna:2:8", "main = \"boom\"", "^"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" check \"$WORK\" --json 2>&1"]

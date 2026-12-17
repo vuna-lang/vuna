@@ -5,6 +5,15 @@
 [package]
 name = "vunac"
 
+# 编译器入口（隐式默认 app）+ 两个只服务工具 / 排障的调试入口。
+[apps.default]
+
+[apps.vuna-builtin-artifact]
+entry = "Apps.Debug.BuiltinArtifact"
+
+[apps.vuna-native-ir]
+entry = "Apps.Debug.NativeIr"
+
 [export]
 modules = [
   "Vunac.Driver.Entry",

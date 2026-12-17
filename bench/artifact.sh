@@ -293,7 +293,7 @@ gen_allocs() { # n out
 gen_mods() { # n dir
   local n=$1 dir=$2 i
   local -a terms=()
-  mkdir -p "$dir/app" "$dir/lib/Art"
+  mkdir -p "$dir/apps" "$dir/lib/Art"
   {
     printf '[package]\nname = "art-mods-%s"\n\n[dependencies]\nvuna-base = "../pkgs/base"\n' "$n"
   } >"$dir/vuna.toml"
@@ -306,7 +306,7 @@ gen_mods() { # n dir
     printf '%s\n' '-- 由 bench/artifact.sh 生成：N 个库模块 + 入口（文件树斜率）。'
     for ((i = 0; i < n; i++)); do printf 'import Art.Mod%s as M%s\n' "$i" "$i"; done
     printf '\nmain : Int\nmain = %s\n' "$(sum_chain "${terms[@]}")"
-  } >"$dir/app/Main.vuna"
+  } >"$dir/apps/Main.vuna"
 }
 
 prepare_case() { # case → 输入路径

@@ -1,0 +1,332 @@
+-- | 测试的进程内执行层：直接调用编译器 / 工具链的导出函数并断言返回值，不 spawn
+-- `vuna <cmd>`、不截获 stdout、不改进程 cwd、不模拟退出码。
+--
+-- 本模块做三件事：上下文解析（文件 → `contextForFile`，包目录 → `loadPackage`）；
+-- 与 CLI 同口径的诊断裁剪（去重 → 按归属过滤 → 上限 20 条），使进程内结果与
+-- `vuna check --json` 写进 `.diag.json` 的形态逐项一致；分派到对应的导出函数
+-- （check / interp / compile / lint / fix）。
+--
+-- 唯一的路径选择是进程内的两条实现路径：增量会话优先，会话不可用就在同一进程内
+-- 退回全量精化；两条都不可用才算用例失败，绝不回退子进程。
+--
+-- 仍在子进程的部分（构造上不可进程内，见 `docs/reference/tooling/testing.md` 的「子进程
+-- 用例」）：`build.sh`（native 链接）、产物执行、`repl` / `lsp` / `bootstrap` / 包管理器。
+
+import Base
+import Base.Container.MutRef as MutRef
+import Base.Effect.MutOp
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Vunac.Tool.Session
+import Vunac.Tool.Build
+import Vunac.Base.Diagnostic.Dedupe
+import Vunac.Frontend.Packages.Pkg
+import Vunac.Loader.Modules
+import Vunac.Frontend.Parser
+import Vuna.Toolkit.FixityCache
+import Vuna.Lint.Config
+import Vuna.Lint.Fix
+import Vuna.Lint.Rules
+import Apps.Test.App.Pipeline.Session
+import Base.Effect.CoreApi as EffTypes
+import Base.Effect.Console as EffConsole
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Base.Effect.Clock as EffClock
+
+-- | 诊断上限：与 `CliOpts` 默认 `optMaxErrors = 20` 一致（`takeDiags` 同语义）。
+diagCap : Int
+diagCap = 20
+
+-- ---------------------------------------------------------------
+-- 与 CLI 同口径的诊断裁剪
+-- ---------------------------------------------------------------
+-- | 内部：剥掉开头的 `./`。
+stripDotSlash : String -> String
+stripDotSlash s =
+  if startsWith "./" s then substring (natFromInt 2) (natFromInt (strLength s - 2)) s else s
+
+-- | 本文件拥有的诊断（与 `CompilerCli.ownedByFile` 同一判据）。
+ownedByFile : String -> Diagnostic -> Bool
+ownedByFile path d = stripDotSlash (diagFileOf d) == stripDotSlash path
+
+-- | 本包拥有的诊断：`lib/` `apps/` `tests/` 下的诊断属于该包（与
+-- `CompilerCli.ownedByPackage` 同一判据）。
+ownedByPackage : Package -> Diagnostic -> Bool
+ownedByPackage pkg d =
+  let
+    dir = stripDotSlash (packageDir pkg)
+    file = stripDotSlash (diagFileOf d)
+    prefix = if dir == "." || dir == "" then "" else "${dir}/"
+  in startsWith (prefix ++ "lib/") file
+    || startsWith (prefix ++ "apps/") file || startsWith (prefix ++ "tests/") file
+
+-- | 内部：单文件入口的裁剪链——去重 warning、按文件归属过滤、截断到 `diagCap`。
+fileShown : String -> List Diagnostic -> List Diagnostic
+fileShown path ds = List.take diagCap $ filter (ownedByFile path) $ dedupeWarnings ds
+
+-- | 内部：包目录的裁剪链——去重 warning、按包归属过滤、截断到 `diagCap`。
+packageShown : Package -> List Diagnostic -> List Diagnostic
+packageShown pkg ds = List.take diagCap $ filter (ownedByPackage pkg) $ dedupeWarnings ds
+
+-- ---------------------------------------------------------------
+-- check
+-- ---------------------------------------------------------------
+-- | 单文件 check：与 `vuna check <file>` 同一分派（`module` 头 → 库模块语义）。返回
+-- 裁剪后的诊断列表（`OkC` 时可能只有 warning；`ErrC` 时首错 + children）。
+export checkFile : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+checkFile path =
+  do
+    ctxR <- contextForFile path
+    case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx =>
+        do
+          moduleFile <- dtFileHasModuleHeader path
+          if moduleFile then
+            do
+              checked <- dtCheckModuleFile ctx path
+              pure (
+                  case checked of
+                    ErrC e => ErrC e
+                    OkC ws => OkC (fileShown path ws)
+                )
+          else
+            do
+              checked <- dtCheck ctx path
+              pure (
+                  case checked of
+                    ErrC e => ErrC e
+                    OkC ws => OkC (fileShown path ws)
+                )
+
+-- | case 的模块 trace：只加载（不精化）并取实际加载到的模块名。
+--
+-- 入口文件走 `dtLoadParts`（无模块头、允许 `main`）；带 `module` 头的库模块走
+-- `dtCheckSourceChecked`（与 `checkFile` 同一分派）。加载失败（语法错误夹具）时调用方
+-- 按「trace 不可信」保守处理。
+export modulesForFile : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String))
+modulesForFile path =
+  do
+    ctxR <- contextForFile path
+    case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx =>
+        do
+          moduleFile <- dtFileHasModuleHeader path
+          if moduleFile then
+            do
+              text <- fsReadFile path
+              checked <- dtCheckSourceChecked ctx path text
+              pure (
+                  case checked of
+                    ErrC e => ErrC e
+                    OkC p => OkC (map moduleNameOf (secondOf p).checkedModules)
+                )
+          else
+            do
+              loaded <- dtLoadParts ctx (TargetEntry path)
+              pure (
+                  case loaded of
+                    ErrC e => ErrC e
+                    OkC p => OkC (map moduleNameOf p.rpModules)
+                )
+
+-- | 包目录 check：`vuna check <dir>` 的单包路径（workspace 展开由调用方决定）。
+-- `wantWarnings = True`：warning 不持久化，负例断言必须看到它们，绕开一切缓存判定。
+export checkPackageAt : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: r) (Check (List Diagnostic))
+checkPackageAt dir =
+  do
+    pkgR <- loadPackage dir
+    case pkgR of
+      ErrC e => pure (ErrC e)
+      OkC pkg =>
+        do
+          checked <- checkPackage False True checkScopesLibApp pkg
+          case checked of
+            ErrC e => pure (ErrC e)
+            OkC ws => pure $ OkC $ packageShown pkg ws
+
+-- | 目录是否为包目录（含 `vuna.toml`）；`vuna check <dir>` 与 `vuna check <file>`
+-- 的分派依据。
+export isPackageDir : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+isPackageDir path =
+  do
+    isDir <- pathExistsDirEff path
+    if not isDir then
+      pure False
+    else
+      do
+        hasManifest <- pathExistsFileEff "${path}/vuna.toml"
+        pure hasManifest
+
+-- | 内部：路径存在且是目录。
+pathExistsDirEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+pathExistsDirEff path =
+  do
+    exists <- fsFileExists path
+    if not exists then pure False else fsIsDirectory path
+
+-- | 内部：路径存在且不是目录。
+pathExistsFileEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+pathExistsFileEff path =
+  do
+    exists <- fsFileExists path
+    if not exists then
+      pure False
+    else
+      do
+        isDir <- fsIsDirectory path
+        pure (not isDir)
+
+-- ---------------------------------------------------------------
+-- 会话优先的 check / interp
+-- ---------------------------------------------------------------
+-- | 会话优先的 check：增量会话（依赖接口 + termAux 缓存）命中就用样本，返回
+-- `Nothing` 时在同一进程内退回全量 `checkFile`，绝不 spawn 子进程。
+--
+-- 诊断口径与全量 `checkFile` 一致：无 `module` 头的文件走入口语义（含尾部的未使用
+-- 定义扫描），带头的库模块不报未使用定义（导出面未知）。
+--
+-- `checkFileSessionedTracked` 额外报告是否命中会话：回归用例要求覆盖会话面时用它，
+-- 因为全量回退会给出同样诊断、把「会话漏报」的回归掩盖掉。
+export checkFileSessionedTracked : {r : Row} -> MutRef Session -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: r) (Bool, Check (List Diagnostic))
+checkFileSessionedTracked sess base source =
+  do
+    probed <- sessionCheckSample sess base source
+    case probed of
+      Nothing =>
+        do
+          full <- checkFile source
+          pure (False, full)
+      Just sample =>
+        case sample.csErr of
+          Just e => pure (True, ErrC e)
+          Nothing => pure (True, OkC sample.csDiags)
+
+-- | 会话优先的 check（只看诊断，见 `checkFileSessionedTracked`）。
+export checkFileSessioned : {r : Row} -> MutRef Session -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: r) (Check (List Diagnostic))
+checkFileSessioned sess base source =
+  do
+    tracked <- checkFileSessionedTracked sess base source
+    pure (secondOf tracked)
+
+-- | 会话优先的 interp：增量会话命中就用求值展示文本，返回 `Nothing` 时退回全量
+-- `interpFile`。
+export interpFileSessioned : {r : Row} -> MutRef Session -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: r) (Check String)
+interpFileSessioned sess base source =
+  do
+    probed <- sessionEvalSample sess base source
+    case probed of
+      Nothing => interpFile source
+      Just sample =>
+        case sample.esErr of
+          Just e => pure (ErrC e)
+          Nothing => pure (OkC sample.esText)
+
+-- ---------------------------------------------------------------
+-- interp
+-- ---------------------------------------------------------------
+-- | 全量核心求值路径（测试夹具与纯测试共用）：DT 精化 + 核心求值，返回展示文本。
+export interpFile : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check String)
+interpFile path =
+  do
+    ctxR <- contextForFile path
+    case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx => dtEvalFile ctx path
+
+-- ---------------------------------------------------------------
+-- compile
+-- ---------------------------------------------------------------
+-- | `vuna compile <file> <outDir>` 的进程内形态：native codegen + `build.sh`，
+-- 产物名固定为 `prog`（测试的构建缓存与运行都按这个名字取）。`printResult = True`
+-- 与 CLI 默认一致（影响 codegen 的入口展示，进输入摘要）。
+export compileFile : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: r) (Check (Int, List Diagnostic))
+compileFile path outDir =
+  do
+    ctxR <- contextForFile path
+    case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx => writeNativeOut ctx path outDir "prog"
+
+-- | 包目录 compile（`vuna compile <dir> <outDir>`）：先要求可执行包（入口文件存在），
+-- 再编入口。
+export compilePackageAt : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: r) (Check (Int, List Diagnostic))
+compilePackageAt dir outDir =
+  do
+    pkgR <- loadPackage dir
+    case pkgR of
+      ErrC e => pure (ErrC e)
+      OkC pkg =>
+        do
+          appsR <- packageAppEntries pkg
+          case appsR of
+            ErrC e => pure (ErrC e)
+            OkC [] => pure (err "package ${packageName pkg} has no app entry")
+            OkC (app :: _) =>
+              do
+                ctxR <- packageAppContext pkg
+                case ctxR of
+                  ErrC e => pure (ErrC e)
+                  OkC ctx => writeNativeOut ctx app.appEntryPath outDir "prog"
+
+-- | 内部：native codegen + `build.sh`，返回文件数。
+writeNativeOut : {r : Row} -> PackageContext -> String -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: r) (Check (Int, List Diagnostic))
+writeNativeOut ctx entry outDir name =
+  do
+    r <- writeNativeToDir ctx entry True outDir name
+    case r of
+      ErrC e =>
+        do
+          _ <- EffFs.fsRemoveTree outDir
+          pure (ErrC e)
+      OkC n => pure (OkC (n, []))
+
+-- ---------------------------------------------------------------
+-- lint / fix
+-- ---------------------------------------------------------------
+-- | `vuna lint <file>` 的进程内形态：返回 findings（顺序与 CLI 打印一致）。
+export lintFile : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List Finding))
+lintFile path =
+  do
+    textR <- fsReadFile path
+    case parseSourceDetailed path textR of
+      ErrC e => pure (ErrC e)
+      OkC parsed =>
+        do
+          looked <- fixitiesForParsed emptyFixityEnv path parsed.parsedFile
+          let
+            env1 = firstOf looked
+          in pure (
+              case secondOf looked of
+                ErrC e => ErrC e
+                OkC fixities => lintParsedWithImports defaultLintConfig fixities (importedDeclsWithModuleOf env1 path parsed.parsedFile) textR parsed
+            )
+
+-- | `vuna lint --fix <file>` 的进程内形态（与 `Lint.fixReport` 同一条 `fixLoop` 路径）：
+-- 返回（修复数, 新源码），调用方负责把新源码写回工作副本。
+--
+-- 必须先取本文件可见 fixity（`fixitiesForParsed`）：`fixLoop` 每轮都用 fixities 重新 lint
+-- 结果源码，空表会让已知运算符退化成 unknown fixity，第二轮起直接放弃修复。
+export fixFile : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (Int, String))
+fixFile path text =
+  do
+    case parseSourceDetailed path text of
+      ErrC e => pure (ErrC e)
+      OkC parsed =>
+        do
+          looked <- fixitiesForParsed emptyFixityEnv path parsed.parsedFile
+          let
+            env1 = firstOf looked
+            importedDecls = importedDeclsWithModuleOf env1 path parsed.parsedFile
+          in case secondOf looked of
+            ErrC e => pure (ErrC e)
+            OkC fixities =>
+              case lintParsedWithImports defaultLintConfig fixities importedDecls text parsed of
+                ErrC e => pure (ErrC e)
+                OkC findings => pure (fixLoop defaultLintConfig fixities importedDecls text findings 8 0)

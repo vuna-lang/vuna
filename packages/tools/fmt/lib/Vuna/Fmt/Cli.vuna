@@ -111,10 +111,10 @@ firstMissingPath (path :: rest) =
 fmtScanKeep : String -> Bool
 fmtScanKeep path = not (contains "/tests/fixtures/" path || contains "/tests/cases/" path)
 
--- | 内部：省略 PATH 时的默认目标——workspace 内所有包的 lib/app/test。
+-- | 内部：省略 PATH 时的默认目标——workspace 内所有包的 lib/apps/test。
 --
 -- 不是 workspace 或没有任何源码目录都是**输入错误**（exit 2），不回退到相对
--- 路径 `lib/app/test`（那会在非包目录把 `lib` 当文件读而抛宿主异常）。
+-- 路径 `lib/apps/test`（那会在非包目录把 `lib` 当文件读而抛宿主异常）。
 fmtDefaultTargets : {r : Row} -> Int -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List String))
 fmtDefaultTargets _ =
   do
@@ -132,11 +132,11 @@ fmtDefaultTargets _ =
             OkC pkgs =>
               do
                 targets <- existingTargets (concatMap packageTargets pkgs) []
-                pure (if length targets == 0 then err "no vuna sources found in workspace at ${dir} (looked for lib/, app/, tests/ under each package); pass PATH explicitly" else OkC targets)
+                pure (if length targets == 0 then err "no vuna sources found in workspace at ${dir} (looked for lib/, apps/, tests/ under each package); pass PATH explicitly" else OkC targets)
 
 -- | 内部：一个包的三个源码目录候选（不判存在）。
 packageTargets : Package -> List String
-packageTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/app", "${packageDir pkg}/tests"]
+packageTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/apps", "${packageDir pkg}/tests"]
 
 -- | 内部：过滤出真实存在的目录（文件与缺失项都丢掉）。
 existingTargets : {r : Row} -> List String -> List String -> Eff (EffLabel FsOp :: r) (List String)
