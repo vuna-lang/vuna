@@ -9,3 +9,6 @@ features = ["toolchain-fmt-lint-fix"]
 [family]
 kind = "fix"
 entry = "${case_name}.vuna"
+
+[family.members.01_literal_if_chain]
+tags = ["core"]

@@ -47,6 +47,7 @@ export case_fmt_shard_partition : TCase.TestFn
 case_fmt_shard_partition = check (expectTrue "partition-shards" partitionOk "")
 
 -- | @name fmt-corpus/shard-argv-budget
+-- | @tag core
 -- | @tag area:toolchain
 -- | @tag area:tests
 export case_fmt_shard_argv_budget : TCase.TestFn
@@ -113,6 +114,7 @@ noEmpty : List (List String) -> Bool
 noEmpty blocks = length (filter (\block => length block == 0) blocks) == 0
 
 -- | @name fmt-corpus/shard-output-equivalent
+-- | @tag core
 -- | @tag area:toolchain
 -- | @tag area:tests
 export case_fmt_shard_output : TCase.TestFn

@@ -12,3 +12,6 @@ entry = "${case_name}.vuna"
 interp = false
 check = true
 run = false
+
+[family.members.01_mismatch]
+tags = ["core"]

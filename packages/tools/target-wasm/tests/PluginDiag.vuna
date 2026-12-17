@@ -31,6 +31,7 @@ case_internal =
     check (expectContains "internal-message" "wasm backend: slot mismatch" d.diagMessage)
 
 -- | @name wasm-plugin-diag/fuel
+-- | @tag core
 export case_fuel : Test.Case.TestFn
 case_fuel =
   let

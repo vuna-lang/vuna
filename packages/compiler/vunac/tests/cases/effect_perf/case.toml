@@ -14,3 +14,6 @@ check = true
 
 [family.policy]
 timeout = 60
+
+[family.members.51_eff_nested]
+tags = ["core"]

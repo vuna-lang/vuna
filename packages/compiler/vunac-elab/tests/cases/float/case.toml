@@ -10,3 +10,6 @@ features = ["frontend"]
 kind = "auto"
 entry = "${case_name}.vuna"
 check = true
+
+[family.members.08_no_implicit_mix]
+tags = ["core"]

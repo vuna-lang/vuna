@@ -11,3 +11,6 @@ interp_compile = ["45_eff_row_sugar", "74_eff_perform_syntax", "81_eff_row_defau
 kind = "auto"
 entry = "${case_name}.vuna"
 check = true
+
+[family.members.45_eff_row_sugar]
+tags = ["core"]

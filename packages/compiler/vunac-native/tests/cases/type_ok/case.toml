@@ -11,3 +11,6 @@ interp_compile = ["09_builtin_type_ctor_value"]
 kind = "auto"
 entry = "${case_name}.vuna"
 check = true
+
+[family.members.01_annotated]
+tags = ["core"]

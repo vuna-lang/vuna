@@ -11,3 +11,6 @@ kind = "auto"
 entry = "${case_name}.vuna"
 interp = false
 check = true
+
+[family.members.107_eff_par_map_host]
+tags = ["core"]

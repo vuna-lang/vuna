@@ -12,11 +12,13 @@ export case_pass : TCase.TestFn
 case_pass = check (expectTrue "ok" True "")
 
 -- | @name smoke/eq
+-- | @tag core
 -- | 相等断言。
 export case_eq : TCase.TestFn
 case_eq = check (expectEq "eq" "a" "a")
 
 -- | @name smoke/list
+-- | @tag core
 -- | 列表长度断言（验证 模块 case 里可以直接写普通 Vuna 表达式）。
 export case_list : TCase.TestFn
 case_list = check (expectEq "len" "2" (strFromInt (natToInt (length [1, 2]))))

@@ -12,3 +12,6 @@ entry = "${case_name}.vuna"
 interp = false
 check = true
 compile = false
+
+[family.members.01_unused_definition]
+tags = ["core"]

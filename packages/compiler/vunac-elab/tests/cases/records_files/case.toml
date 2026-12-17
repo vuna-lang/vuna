@@ -10,3 +10,6 @@ features = ["elaboration"]
 kind = "auto"
 entry = "${case_name}.vuna"
 check = false
+
+[family.members.100_via_erased_field]
+tags = ["core"]

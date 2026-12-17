@@ -29,6 +29,7 @@ case_canonical_var_resolved =
   in check (expectTrue "var-resolved" (sameBinderRefs c) "")
 
 -- | @name canonical/erased-preserved
+-- | @tag core
 export case_canonical_erased_preserved : Test.Case.TestFn
 case_canonical_erased_preserved =
   let

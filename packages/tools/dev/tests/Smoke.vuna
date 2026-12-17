@@ -13,6 +13,7 @@ export case_smoke_pass : Test.Case.TestFn
 case_smoke_pass = passBody
 
 -- | @name smoke/eq
+-- | @tag core
 export case_smoke_eq : Test.Case.TestFn
 case_smoke_eq = eqBody
 

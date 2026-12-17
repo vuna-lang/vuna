@@ -12,6 +12,7 @@ import Test.Env
 import Test.Expect
 
 -- | @name row-run/roundtrip
+-- | @tag core
 export case_row_run_roundtrip : Test.Case.TestFn
 case_row_run_roundtrip = checkCase
 

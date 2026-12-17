@@ -10,3 +10,6 @@ features = ["elaboration"]
 kind = "auto"
 entry = "${case_name}.vuna"
 check = true
+
+[family.members.34_io_do]
+tags = ["core"]

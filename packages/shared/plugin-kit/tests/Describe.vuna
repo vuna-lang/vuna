@@ -13,11 +13,13 @@ case_plugin_describe_requirement_domain =
   check (expectTrue "requirement-domain" (requirementDomain "target:wasm" == "target-wasm") "")
 
 -- | @name plugin-describe/no-requirements
+-- | @tag core
 export case_plugin_describe_no_requirements : Test.Case.TestFn
 case_plugin_describe_no_requirements =
   check (expectTrue "no-requirements" (requirementsMet [] ["web"]) "")
 
 -- | @name plugin-describe/met
+-- | @tag core
 export case_plugin_describe_met : Test.Case.TestFn
 case_plugin_describe_met =
   check (expectTrue "met" (requirementsMet ["target:wasm"] ["web", "target-wasm"]) "")

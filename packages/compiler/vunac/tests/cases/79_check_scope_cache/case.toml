@@ -1,6 +1,7 @@
 [case]
 name = "steps_native/79_check_scope_cache"
 cost = "fast"
+tags = ["core"]
 matrix = "tool"
 areas = ["tests"]
 
