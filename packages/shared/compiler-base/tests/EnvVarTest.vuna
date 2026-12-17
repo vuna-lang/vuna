@@ -40,7 +40,7 @@ allNamed (v :: rest) = envVarName v /= "" && allNamed rest
 keyMappingsOk : Bool
 keyMappingsOk =
   allOf
-    [envVarName EVCompileTag == "VUNAC_TAG", envVarName EVLog == "VUNA_LOG", envVarName EVIfaceAudit == "VUNA_IFACE_AUDIT", envVarName EVNativeMemLimit == "VUNA_NATIVE_MEM_LIMIT"]
+    [envVarName EVCompilerSrcTag == "VUNA_COMPILER_SRC_TAG", envVarName EVLog == "VUNA_LOG", envVarName EVIfaceMode == "VUNA_IFACE_MODE", envVarName EVNativeMemLimitBytes == "VUNA_NATIVE_MEM_LIMIT_BYTES"]
 
 allOf : List Bool -> Bool
 allOf [] = True

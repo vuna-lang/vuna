@@ -14,8 +14,8 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [verify.md](verify.m
 - **冷 / 热必须分开报**。冷 = 空 `VUNA_PKG_STATE`（闭包扫描 + 精化 + 落盘）；热 = 预热过的
   对象库（扫描 + 读精化单元 + 解码 + 载荷内容地址重算）。热跑不是"免费"：固定成本按
   「模块数 × 载荷大小」增长，两个纯跨度 `vuna.cache.decode` / `vuna.cache.digest` 能直接读到它。
-- **会话 memo 的预算是读数的一部分**：`VUNA_MEMO_MB`（缺省 64）同时影响墙钟与峰值 RSS；
-  对比两组读数时固定同一个预算（或都用 `VUNA_MEMO=1` 关掉），不要把预算变化当成代码变化。
+- **会话 memo 的预算是读数的一部分**：`VUNA_MEMO_MIB`（缺省 64）同时影响墙钟与峰值 RSS；
+  对比两组读数时固定同一个预算（或都用 `VUNA_MEMO_OFF=1` 关掉），不要把预算变化当成代码变化。
 - **量 vuna 自身的耗时用固定二进制**：先 `nix build .#vunac-native --out-link result-compiler`
   （或 `nix build .#vuna --out-link result`），不要用 `nix run` 的读数——flake 求值 + exec 有
   固定开销，且二进制首次进 page cache 会更慢。`result*` 是共享 out-link，可能指向旧产物，

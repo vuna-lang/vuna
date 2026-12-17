@@ -71,7 +71,7 @@
 - 每项先 `--warmup` 次预热，再跑 `--runs` 个样本：墙钟与 CPU 取**中位数**，峰值 RSS 取
   **最大值**；每个样本都同时产三个指标，GC 诊断行来自同一样本。
 - native 只有**直接饱和尾调用**复用栈帧（[native.md](../docs/reference/backends/native.md) §3），
-  非尾深递归吃入口自带栈：`_start` 默认 mmap 512 MiB 虚拟栈（`VUNA_NATIVE_STACK_MB`），
+  非尾深递归吃入口自带栈：`_start` 默认 mmap 512 MiB 虚拟栈（`VUNA_NATIVE_STACK_MIB`），
   与 `ulimit -s` 无关，JSON `meta.stack_policy` 记为 `self-managed`；栈页计入峰值 RSS
   （未触碰的虚拟部分不提交、不计 RSS）。
 - native 每个 benchmark 另记 `default_stack_ok`：固定 8 MiB soft limit 跑一次、记录能否正常

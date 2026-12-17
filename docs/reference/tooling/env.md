@@ -52,12 +52,19 @@ stage 0 是 `bootstrap.lock` 指向的已发布二进制，它按**当时的名�
 `VUNA_BOOTSTRAP` / `VUNA_BUILD_*`）在锚点前进之前不能改名；要改的按仓库规则写进 `TODO.md`
 与代码点的 `-- BOOTSTRAP-TODO(<version>)`，等下一次发布后再删旧名。
 
+本轮把单位后缀与 `*_OFF` 命名统一到新名（`VUNA_NATIVE_MEM_LIMIT_BYTES`、
+`VUNA_NATIVE_UNIT_CACHE_OFF`、`VUNA_IFACE_MODE` 等，名单见 `vuna-dev env list`）。锚点仍读旧名，
+所以过渡期**旧名 setter 双写**：门禁 / 测试 / 工具在设旧名的同时写新名，读取点只读新名；
+`alpha.9` 发布、锚点前进后删除旧名 setter，`rg` 清零（`TODO.md` 的 `0.1.0-alpha.9` 条目）。
+两个反向开关按语义写：旧 `VUNA_MEMO=1` / `VUNA_NATIVE_UNIT_CACHE=0` 关闭，对应新
+`VUNA_MEMO_OFF=1` / `VUNA_NATIVE_UNIT_CACHE_OFF=1` 关闭。
+
 `VUNA_PAR_THREADS` 是基础层例外：它由 `Base.Thread.Par` 读，而 `Base` 在 compiler-base 之下，
 不能反向依赖 `Vunac.Base.EnvVar`；这一处名字仍写在读取点。
 
 同一条约束也管**产物的运行时键**（`VUNA_NATIVE_*` / `VUNA_OBS_*` / `VUNA_LOG*`）：门禁与测试用
-stage 0 编译夹具，产物的读取逻辑来自锚点，改名后新名字在锚点前进前不会生效。因此默认开开关
-的 `*_OFF` 命名与单位后缀在运行时侧留有例外，清单见 `TODO.md` 的锚点条目。
+stage 0 编译夹具，产物的读取逻辑来自锚点，改名后新名字在锚点前进前不会生效——上面的双写同样
+覆盖这些键（fixture 的 `printenv` 断言同时接受新名）。
 
 ## 5. 边界
 

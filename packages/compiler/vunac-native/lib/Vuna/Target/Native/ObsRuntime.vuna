@@ -234,7 +234,7 @@ hexDigits : String
 hexDigits = "0123456789abcdef"
 
 envIntervalKey : String
-envIntervalKey = csv (envVarName EVObsInterval)
+envIntervalKey = csv (envVarName EVObsIntervalUs)
 
 envSampleKey : String
 envSampleKey = csv (envVarName EVObsSample)

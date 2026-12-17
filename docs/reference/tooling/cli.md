@@ -79,7 +79,7 @@ vuna-target-wasm --ir FILE --out DIR [--print] [--diag FILE] [--files FILE]
 产物不缓存：每次 `compile` / `pack` 都重新跑代码生成，IR 只经临时文件传给 wasm 子进程，
 不落对象库；插件写出的文件表与诊断直接消费。见 [cache.md](../compiler/cache.md) 的域表。
 
-插件调用有超时：默认 300s（`VUNA_PLUGIN_TIMEOUT` 覆盖，允许小数、`0` = 关闭；负数 / 非数字
+插件调用有超时：默认 300s（`VUNA_PLUGIN_TIMEOUT_SECS` 覆盖，允许小数、`0` = 关闭；负数 / 非数字
 回落默认），驱动用 `timeout -s KILL` 包住插件进程；到点插件被杀、命令以「timed out after Ns」
 失败，不会静默挂住。`timeout` 不在 PATH 时退回无超时调用（与 `vuna test` 同一降级口径）。
 
@@ -198,7 +198,7 @@ preopen 根 = 包目录；宿主路径按 `VUNA_WASM_RUNNER` → `<vuna>/../shar
 
 - `--mem-limit SIZE`（`512K` / `512M` / `512G` / 字节数）与 `--cpus auto|0|N` 只对
   `--target native` 生效（其他目标报用法错），分别转成子进程的
-  `VUNA_NATIVE_MEM_LIMIT` / `VUNA_NATIVE_CPUS`（语义见 [native 运行时](../backends/index.md)）；
+  `VUNA_NATIVE_MEM_LIMIT_BYTES` / `VUNA_NATIVE_CPUS`（语义见 [native 运行时](../backends/index.md)）；
 - `--timeout SECS` 对**所有**目标额外包一层 coreutils `timeout -s TERM -k 5`（硬兜底），
   同时（native）设置 `VUNA_NATIVE_TIMEOUT_MS`，让产物自己报
   `vuna: runtime error: timeout exceeded` + exit 2。
