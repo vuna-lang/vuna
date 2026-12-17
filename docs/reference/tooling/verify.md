@@ -222,8 +222,17 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 
 check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `cost` / `tags` /
 `requires` / `weight`（CI 实测墙钟秒数）/ `description` / 可选 `env`，`[[observe]]` 写执行步骤
-（由 `Test.Exec` 执行，断言走 `Test.Expect` / `Test.Observe`）。suite / family / 包内切片的
-选择由 `[suite]` / `[pkg]` 的 `owners` / `costs` / `backends` / `shards` / `verify-compile` / `dedupe` 描述，
+（由 `Test.Exec` 执行，断言走 `Test.Expect` / `Test.Observe`）。产品切片只声明一种形态：
+`[sidecar]` 或 `[module]`。两者都用 `owners` / `costs` / `backends` / `shards` / `verify-compile` /
+`dedupe` 选择；`[sidecar]` 另有 `families`：
+
+| `families` | 选中的 sidecar |
+| --- | --- |
+| `["*"]`（缺省） | 全部 family sidecar |
+| `["none"]` | 只要没有 `[family]` 的独立 sidecar |
+| 其余取值 | 按 family 名匹配的 family sidecar |
+
+family 是 sidecar 的属性，module 没有 family，`[module].families` 是登记错误。选择面与 case 形态
 详见 [testing.md](testing.md)。
 
 分片是**完整集合的划分**而不是采样：`shards` 决定片数，planner 按实测权重（`checks/ledger/costs.baseline`
@@ -243,9 +252,10 @@ check 的唯一登记是 `checks/specs/<name>.toml`：`[check]` 写 `name` / `co
   `vuna-cost-regression` 做基线差分。
 - `vuna-toolchain-smoke`：装到一起后的产品 CLI 功能冒烟（check / fmt / lint / dev / test / repl）。
 - `vuna-wasm-browser-smoke`：Playwright 驱动 headless chromium 实跑。
-- `vuna-tests-gate` / `vuna-tests-pkg` / `vuna-tests-e2e`：完整层，分别是全部 suite 的
-  `fast standard`（`only:main` + `only:bump`）、包内模块 case / sidecar（`only:bump`）、包内
-  `slow`（`deferred`，在 `release-omissions.toml` 登记）。
+- `vuna-tests-gate` / `vuna-tests-pkg-module` / `vuna-tests-pkg-sidecar` / `vuna-tests-e2e`：完整层，
+  分别是全部 family sidecar 的 `fast standard`（`only:main` + `only:bump`）、包内模块 case
+  （`only:bump`）、包内独立 sidecar（`only:bump`）、包内独立 sidecar 的 `slow`（`deferred`，在
+  `release-omissions.toml` 登记）。
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；当前因两个编译侧缺口 `deferred`。
 - `vuna-native-conformance`：`backend-check --scope all`，只在 bump；PR 与合并队列用窄档
   `vuna-native-conformance-pr`。

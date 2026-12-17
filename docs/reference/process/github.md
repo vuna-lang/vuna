@@ -97,7 +97,8 @@ automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事�
 
 ## 门禁：profile + 计划器
 
-检查登记在 `checks/specs/<name>.toml`（`cost` / `tags` / `requires` / `[[observe]]` 或 `[suite]`）；
+检查登记在 `checks/specs/<name>.toml`（`cost` / `tags` / `requires` / `[[observe]]`，或 `[sidecar]` /
+`[module]` 产品切片）；
 没有固定分组表，选择由 `vuna-dev verify plan` 计算，本地与 CI 共用同一份计划。模型与词汇见
 [verify.md](../tooling/verify.md)。事件只决定 profile：
 
@@ -196,8 +197,8 @@ scripts/github/merge-queue.sh sweep [--dry-run]
 rebase、不改分支；被取消 / 跳过的检查视为等待重跑。后台守候用它，不要另写 `sleep` 循环。
 
 需要暂缓时加 `blocked` / `needs-info` 或转 draft；只 `--disable-auto` 不会把已在队列的 PR 拿掉。
-手动 `gh pr merge --rebase` 只用于 break-glass。`main` push 仍跑 `only:main` 切片（`vuna-tests-gate`）
-作合并后兜底，`vuna-tests-pkg` 只在 `bump` 跑。
+手动 `gh pr merge --rebase` 只用于 break-glass。`main` push 仍跑 `only:main` 切片（`vuna-tests-gate`，
+全部 family sidecar）作合并后兜底，`vuna-tests-pkg-module` / `vuna-tests-pkg-sidecar` 只在 `bump` 跑。
 
 `AUTOMERGE_TOKEN` 是 automerge 的入队身份（细粒度 PAT，仓库 secret）：只授权 `vuna-lang/vuna`，
 权限 Contents / Pull requests / Workflows = Read and write；用
