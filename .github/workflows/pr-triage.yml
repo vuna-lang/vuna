@@ -5,7 +5,16 @@ name: pr-triage
 # PR 代码，只通过 gh API 读 PR 元数据。
 on:
   pull_request_target:
-    types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft, closed]
+    types:
+      [
+        opened,
+        edited,
+        synchronize,
+        reopened,
+        ready_for_review,
+        converted_to_draft,
+        closed,
+      ]
 
 concurrency:
   group: pr-triage-${{ github.event.pull_request.number }}
