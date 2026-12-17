@@ -41,10 +41,9 @@ exec = ["cat", "$TMPDIR/parallel.out"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["vuna tests passed (7 checks)"]
 
 [[observe]]
-exec = ["sh", "-c", "grep -E '^(pass|fail|skip) ' \"$TMPDIR/serial.out\" | sed -E 's/ \\([0-9]+ms\\)$//' | LC_ALL=C sort >\"$TMPDIR/serial.lines\"; grep -E '^(pass|fail|skip) ' \"$TMPDIR/parallel.out\" | sed -E 's/ \\([0-9]+ms\\)$//' | LC_ALL=C sort >\"$TMPDIR/parallel.lines\"; cmp -s \"$TMPDIR/serial.lines\" \"$TMPDIR/parallel.lines\""]
+exec = ["sh", "-c", "grep -E '^\\[[0-9]+/[0-9]+\\] (pass|fail|skip) ' \"$TMPDIR/serial.out\" | sed -E 's/^\\[[0-9]+\\/[0-9]+\\] //; s/ \\([0-9]+ms\\)$//' | LC_ALL=C sort >\"$TMPDIR/serial.lines\"; grep -E '^\\[[0-9]+/[0-9]+\\] (pass|fail|skip) ' \"$TMPDIR/parallel.out\" | sed -E 's/^\\[[0-9]+\\/[0-9]+\\] //; s/ \\([0-9]+ms\\)$//' | LC_ALL=C sort >\"$TMPDIR/parallel.lines\"; test -s \"$TMPDIR/serial.lines\"; test -s \"$TMPDIR/parallel.lines\"; cmp -s \"$TMPDIR/serial.lines\" \"$TMPDIR/parallel.lines\""]
 merge = true
 timeout = 300
 exit = 0
@@ -54,7 +53,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs\" --filter Overlap -
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["vuna tests passed (2 checks)", "pass m38-test-jobs/OverlapA.vuna", "pass m38-test-jobs/OverlapB.vuna"]
+out-contains = ["pass m38-test-jobs/OverlapA.vuna", "pass m38-test-jobs/OverlapB.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs\" --filter Pure --jobs 2 --verbose 2>&1"]
@@ -68,7 +67,7 @@ exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs/fail\" --jobs 2 2>&1
 merge = true
 timeout = 300
 exit = 1
-out-contains = ["fail m38-test-jobs-fail/FailOne.vuna", "3 checks, 1 failed case(s): m38-test-jobs-fail/FailOne.vuna"]
+out-contains = ["fail m38-test-jobs-fail/FailOne.vuna", "failed case(s): m38-test-jobs-fail/FailOne.vuna"]
 
 [[observe]]
 exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs/fail\" --jobs 2 --fail-fast 2>&1"]
@@ -96,11 +95,23 @@ timeout = 300
 exit = 2
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/test-m30\" --jobs 2 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/test-m30\" --jobs 2 >\"$TMPDIR/m30.out\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["vuna tests passed (5 checks)", "test-m30-member/PureMember.vuna"]
+
+[[observe]]
+exec = ["cat", "$TMPDIR/m30.out"]
+merge = true
+timeout = 300
+exit = 0
+out-contains = ["test-m30-member/PureMember.vuna"]
+
+[[observe]]
+exec = ["sh", "-c", "test \"$(grep -cE '^\\[[0-9]+/[0-9]+\\] pass ' \"$TMPDIR/m30.out\")\" = 5"]
+merge = true
+timeout = 300
+exit = 0
 
 [[observe]]
 exec = ["sh", "-c", "C=\"$TMPDIR/unit-cache\"; \"$VUNA\" test \"$TMPDIR/m38_test_jobs\" --filter IoOne --cache-dir \"$C\" 2>&1"]
