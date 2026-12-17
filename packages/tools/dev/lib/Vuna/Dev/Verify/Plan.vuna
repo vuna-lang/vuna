@@ -81,11 +81,7 @@ warmOf (spec :: rest) = if spec.checkWarm == "tools" then "tools" else warmOf re
 export selectedSpecs : Profile -> List String -> List CheckSpec -> List CheckSpec
 selectedSpecs profile labels specs = filter (selectedBy profile labels) specs
 
--- | 选中的条目里是否有产品切片（决定是否需要读 inventory）。
-export needsSuite : Profile -> List String -> List CheckSpec -> Bool
-needsSuite profile labels specs = anyHasSelect (selectedSpecs profile labels specs)
-
--- | 内部：任一条目带 `[suite]`。
+-- | 内部：任一条目带 `[sidecar]` / `[module]`。
 anyHasSelect : List CheckSpec -> Bool
 anyHasSelect [] = False
 anyHasSelect (spec :: rest) = if isJust spec.checkSelect then True else anyHasSelect rest
@@ -146,7 +142,7 @@ expandItem spec =
       else
         [PlanItem spec.checkName spec.checkCost "" spec.checkEstimate (itemEssentialOf spec) spec.checkSubject]
 
--- | 内部：产品切片按 case 分桶；桶数来自 `[suite].shards`。
+-- | 内部：产品切片按 case 分桶；桶数来自 `[sidecar].shards` / `[module].shards`。
 expandSelect : CheckSpec -> SelectSpec -> List PlanItem
 expandSelect spec sel =
   let

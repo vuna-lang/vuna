@@ -429,7 +429,7 @@ runArgs more =
               planned <- planFromArgs reg parsed
               case planned of
                 ErrC e => toolError (diagText e)
-                OkC (plan, suiteCases, pkgCases, context) =>
+                OkC (plan, sidecarCases, moduleCases, context) =>
                   do
                     _ <- printPlanBanner plan
                     let
@@ -437,7 +437,7 @@ runArgs more =
                         case profileOf $ fromMaybe "pr" $ flagValue parsed "profile" of
                           Just profile => profile.profileParallel
                           Nothing => 1
-                    ran <- Run.runPlan reg suiteCases pkgCases (flagSet parsed "host") (maxInt 1 (flagInt defaultJobs parsed "jobs")) (flagInt 0 parsed "timeout") context plan.planItems
+                    ran <- Run.runPlan reg sidecarCases moduleCases (flagSet parsed "host") (maxInt 1 (flagInt defaultJobs parsed "jobs")) (flagInt 0 parsed "timeout") context plan.planItems
                     case ran of
                       ErrC e => toolError (diagText e)
                       OkC code => pure code
@@ -499,8 +499,8 @@ planFromArgs reg parsed =
           labels = nubNames $ append changed explicit
           names = flagValues parsed "check"
           selected = if names /= [] then mapMaybe (findCheck reg) (map refName names) else selectedSpecs profile labels reg.registryChecks
-          needSuite = anySelectFrom FromSuite selected
-          needPkg = anySelectFrom FromPkg selected
+          needSidecar = anySelectFrom FromSidecar selected
+          needModule = anySelectFrom FromModule selected
         in do
           modsR <-
             case changedR of
@@ -516,29 +516,29 @@ planFromArgs reg parsed =
               case changedR of
                 Nothing => noScope
                 Just cr => scopeOf profile.profileChangedScope (firstOf modsR, usable) cr
-          suiteR <- if needSuite then loadSuiteCases reg else pure (OkC [])
-          case suiteR of
+          sidecarR <- if needSidecar then loadSidecarCases reg else pure (OkC [])
+          case sidecarR of
             ErrC e => pure (ErrC e)
-            OkC suiteAll =>
+            OkC sidecarAll =>
               do
-                pkgR <- if needPkg then loadPkgCases reg else pure (OkC [])
-                case pkgR of
+                moduleR <- if needModule then loadModuleCases reg else pure (OkC [])
+                case moduleR of
                   ErrC e => pure (ErrC e)
-                  OkC pkgAll =>
+                  OkC moduleAll =>
                     let
-                      suiteCases = filterCases scope suiteAll
-                      pkgCases = filterCases scope pkgAll
+                      sidecarCases = filterCases scope sidecarAll
+                      moduleCases = filterCases scope moduleAll
                     in if names /= [] then
                       case namedPlan reg profile names of
                         ErrC e => pure (ErrC e)
                         OkC plan =>
                           case orderContext reg parsed plan.planItems of
                             ErrC e => pure (ErrC e)
-                            OkC context => pure (OkC (plan, suiteCases, pkgCases, context))
+                            OkC context => pure (OkC (plan, sidecarCases, moduleCases, context))
                     else
                       let
                         plan = planOf reg profile labels
-                      in pure $ OkC (plan, suiteCases, pkgCases, plan.planItems)
+                      in pure $ OkC (plan, sidecarCases, moduleCases, plan.planItems)
 
 -- | 内部：`--order` 给出的完整计划顺序；缺省用本次点名的项。
 orderContext : Registry -> Parsed -> List PlanItem -> Check (List PlanItem)
@@ -568,8 +568,8 @@ anySelectFrom source (spec :: rest) =
 
 -- | 内部：来源相等。
 sameSource : SelectSource -> SelectSource -> Bool
-sameSource FromSuite FromSuite = True
-sameSource FromPkg FromPkg = True
+sameSource FromSidecar FromSidecar = True
+sameSource FromModule FromModule = True
 sameSource _ _ = False
 
 -- | 内部：按点名的 check 构造计划。
