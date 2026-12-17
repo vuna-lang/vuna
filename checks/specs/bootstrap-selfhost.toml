@@ -1,11 +1,11 @@
 [check]
 name = "bootstrap-selfhost"
 cost = "standard"
-tags = ["kind:bootstrap", "bootstrap"]
+tags = ["kind:bootstrap", "bootstrap", "only:bump"]
 weight = 300
 timeout = 1800
 requires = ["bootstrap"]
-description = "自举锚点 → stage1 → stage2 → stage3；stage2 == stage3（二进制）；.s 文件集只做审计"
+description = "自举链的 `.s` 文件集审计与哈希摘要；bump 上链的权威断言在 `release.yml` / `verify.yml` 的 chain（这里通常 cache hit）"
 
 [[observe]]
 exec = ["sh", "checks/bootstrap-selfhost.sh", "$OUT"]
