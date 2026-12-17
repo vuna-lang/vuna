@@ -197,13 +197,19 @@ changedModulesOf root files =
     pairs <- mapM (moduleOfChange root) (filter isCodeFile files)
     pure (nubNames (mapMaybe firstOf pairs), allMapped (map secondOf pairs))
 
--- | 内部：一个代码文件 → 模块名；非 `.vuna` 或没有模块头算映射失败。
+-- | 内部：一个代码文件 → 模块名；非 `.vuna`、没有模块头或**已被删除**都算映射失败。
 moduleOfChange : {r : Row} -> String -> FileChange -> Eff (EffLabel FsOp :: r) (Maybe String, Bool)
 moduleOfChange root f =
   if endsWith ".vuna" (fcPath f) then
     do
-      name <- moduleNameOfFile $ absPath root $ fcPath f
-      pure (name, isJust name)
+      let abs = absPath root (fcPath f)
+      exists <- fsFileExists abs
+      if exists then
+        do
+          name <- moduleNameOfFile abs
+          pure (name, isJust name)
+      else
+        pure (Nothing, False)
   else
     pure (Nothing, False)
 
