@@ -135,5 +135,6 @@ rec {
       vuna-build-version
       vuna-native-ir
       ;
+    core-state-stub = coreStateStub;
   };
 }
