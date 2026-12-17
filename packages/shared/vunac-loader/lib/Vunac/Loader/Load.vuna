@@ -1349,8 +1349,18 @@ loadModuleSourceWithPreloaded ctx label source preloaded =
 loadModuleSourceWithPreloadedRaw : {r : Row} -> PackageContext -> String -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
 loadModuleSourceWithPreloadedRaw ctx label source preloaded =
   case moduleNameOfPathIn (contextScanRoots ctx) label of
-    Nothing => loadProjectSourceWithPreloadedGo ctx label source preloaded
     Just (name, _) => loadNamedModuleSource ctx label name source preloaded
+    -- 路径推不出模块名（不在根里，或文件名不是合法模块名，比如 LSP 打开的 `sp ace.vuna`）：
+    -- 有模块头就按头里的名字加载，没有才是匿名入口。
+    Nothing =>
+      do
+        parsed <- parseFileWithPathMode PmTool label source
+        case parsed of
+          ErrC e => pure (ErrC e)
+          OkC parsedFile =>
+            case (firstOf parsedFile).sourceFileModDecl of
+              Just (ModDecl name _ _ _ _ _ _) => loadNamedModuleSource ctx label name source preloaded
+              Nothing => loadProjectSourceWithPreloadedGo ctx label source preloaded
 
 -- | 以源码字符串给出一个具名模块：路径名 + 可选模块头。
 loadNamedModuleSource : {r : Row} -> PackageContext -> String -> String -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
