@@ -8,7 +8,14 @@ requires = ["vunac"]
 description = "编译器侧包闭包自检（`vunac check`）"
 
 [[observe]]
-exec = ["$VUNAC", "check", "--lib", "--app", "--deny-warnings", "packages/compiler/vunac"]
+exec = [
+  "$VUNAC",
+  "check",
+  "--lib",
+  "--app",
+  "--deny-warnings",
+  "packages/compiler/vunac",
+]
 merge = true
 exit = 0
 

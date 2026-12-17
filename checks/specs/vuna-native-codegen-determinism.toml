@@ -1,7 +1,14 @@
 [check]
 name = "vuna-native-codegen-determinism"
 cost = "standard"
-tags = ["kind:backend", "pkg:vunac-native", "pkg:vunac", "only:pr", "only:merge", "only:bump"]
+tags = [
+  "kind:backend",
+  "pkg:vunac-native",
+  "pkg:vunac",
+  "only:pr",
+  "only:merge",
+  "only:bump",
+]
 weight = 240
 requires = ["exec-path", "alt-native"]
 subject = "native"

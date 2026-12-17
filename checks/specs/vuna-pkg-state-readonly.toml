@@ -2,7 +2,12 @@
 name = "vuna-pkg-state-readonly"
 cost = "standard"
 weight = 15
-tags = ["kind:static", "side:compiler", "pkg:vunac-frontend", "pkg:vunac-driver"]
+tags = [
+  "kind:static",
+  "side:compiler",
+  "pkg:vunac-frontend",
+  "pkg:vunac-driver",
+]
 requires = ["alt-native", "vunac", "exec-path", "wasm-runner"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
 subject = "native"

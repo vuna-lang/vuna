@@ -13,8 +13,4 @@ vunac-driver = "../../compiler/vunac-driver"
 vunac-elab = "../../compiler/vunac-elab"
 
 [export]
-modules = [
-  "Vunac.Tool.Build",
-  "Vunac.Tool.Elab",
-  "Vunac.Tool.Session",
-]
+modules = ["Vunac.Tool.Build", "Vunac.Tool.Elab", "Vunac.Tool.Session"]
