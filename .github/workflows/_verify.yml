@@ -10,6 +10,12 @@ on:
         required: false
         type: boolean
         default: false
+      # bump PR 上自举链的结论。false = 链失败：`run` 不启动，`gate` 直接失败，让
+      # required check `verify / gate` 立刻有结论（而不是停在 Expected）。
+      chain-ok:
+        required: false
+        type: boolean
+        default: true
       # 发布流水线可以钉住提交（SHA / tag）；空 = 事件自带的 ref。
       ref:
         required: false
@@ -159,7 +165,8 @@ jobs:
 
   run:
     needs: plan
-    if: needs.plan.outputs.empty != 'true'
+    # plan 失败时没有 matrix（`fromJSON('')` 会报表达式错误），这里先按结论短路。
+    if: inputs.chain-ok && needs.plan.result == 'success' && needs.plan.outputs.empty != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -264,7 +271,8 @@ jobs:
     steps:
       - name: aggregate
         run: |
-          echo "plan=${{ needs.plan.result }} run=${{ needs.run.result }}"
+          echo "chain-ok=${{ inputs.chain-ok }} plan=${{ needs.plan.result }} run=${{ needs.run.result }}"
+          test "${{ inputs.chain-ok }}" = "true"
           test "${{ needs.plan.result }}" = success
           test "${{ needs.run.result }}" = success -o "${{ needs.run.result }}" = skipped
 
@@ -293,7 +301,9 @@ jobs:
           REGISTRY: ${{ needs.plan.outputs.registry-digest }}
           RUN_ID: ${{ github.run_id }}
         run: |
-          jq -n --arg t "$TREE" --arg s0 "$STAGE0" --arg s2 "$STAGE2"             --arg r "$REGISTRY" --arg run "$RUN_ID" \
+          jq -n \
+            --arg t "$TREE" --arg s0 "$STAGE0" --arg s2 "$STAGE2" \
+            --arg r "$REGISTRY" --arg run "$RUN_ID" \
             '{tree:$t, stage0Sha256:$s0, stage2Sha256:$s2, registryDigest:$r, runId:$run}' > proof.json
           cat proof.json
       - uses: actions/upload-artifact@v4
