@@ -20,6 +20,7 @@ import Test.Env
 import Test.Expect
 
 -- | @name wasm-runtime/problems
+-- | @tag core
 export case_wasm_runtime_problems : Test.Case.TestFn
 case_wasm_runtime_problems = reportProblems problems
 

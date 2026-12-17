@@ -11,3 +11,6 @@ kind = "auto"
 entry = "apps/Main.vuna"
 interp = false
 check = true
+
+[family.members.90_bad]
+tags = ["core"]

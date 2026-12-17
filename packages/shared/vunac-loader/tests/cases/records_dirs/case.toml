@@ -10,3 +10,6 @@ features = ["elaboration"]
 kind = "auto"
 entry = "apps/Main.vuna"
 check = false
+
+[family.members.96_hidden_ctor]
+tags = ["core"]

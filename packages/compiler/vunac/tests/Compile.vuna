@@ -10,6 +10,7 @@ import Vunac.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
 -- | @name compile/ok
+-- | @tag core
 export case_compile_ok : Test.Case.TestFn
 case_compile_ok = body
 

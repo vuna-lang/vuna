@@ -12,3 +12,6 @@ entry = "${case_name}.vuna"
 
 [family.policy]
 timeout = 15
+
+[family.members.01_do20]
+tags = ["core"]

@@ -11,3 +11,6 @@ kind = "auto"
 entry = "${case_name}.vuna"
 interp = false
 check = true
+
+[family.members.05_import]
+tags = ["core"]

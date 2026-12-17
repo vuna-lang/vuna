@@ -11,6 +11,7 @@ import Vunac.Base.Diagnostic
 import Support.CompilerKit as CompilerKit
 
 -- | @name metric-syntax/clauses
+-- | @tag core
 export case_metric_syntax_clauses : Test.Case.TestFn
 case_metric_syntax_clauses =
   do

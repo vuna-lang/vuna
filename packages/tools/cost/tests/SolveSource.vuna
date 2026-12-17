@@ -43,6 +43,7 @@ oneFixture : String
 oneFixture = "f : Int -> Int\nf n = if n == 0 then 0 else f (n - 1)\n"
 
 -- | @name solve-source/else-branch
+-- | @tag core
 export case_solve_source_else_branch : Test.Case.TestFn
 case_solve_source_else_branch =
   case parseSource "SolveSourceOne.vuna" oneFixture of

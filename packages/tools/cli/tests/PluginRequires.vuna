@@ -18,6 +18,7 @@ import Test.Observe as TObserve
 import Test.Command as Command
 
 -- | @name plugin-requires
+-- | @tag core
 -- | @tag tools
 -- | @tag area:toolchain
 -- | @tag area:tests

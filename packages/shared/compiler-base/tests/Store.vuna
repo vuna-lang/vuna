@@ -16,6 +16,7 @@ versionedPrefix : String
 versionedPrefix = "pkg-source" ++ "/"
 
 -- | @name store/domain-names
+-- | @tag core
 export case_store_domain_names : Test.Case.TestFn
 case_store_domain_names =
   check

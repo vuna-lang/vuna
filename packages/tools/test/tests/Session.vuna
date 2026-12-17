@@ -12,6 +12,7 @@ import Test.Expect
 import Test.Session
 
 -- | @name session/pipes
+-- | @tag core
 export case_session_pipes : TCase.TestFn
 case_session_pipes =
   do

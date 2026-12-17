@@ -68,6 +68,7 @@ case_path_hit =
 
 -- | 覆盖检查只看「改动模块是否在任一 trace 里出现过」。
 -- | @name trace/covered
+-- | @tag core
 export case_covered : Test.Case.TestFn
 case_covered =
   do
