@@ -283,7 +283,7 @@ main = twice! 21
   ⇔ 模块 `Vunac.Frontend.Parser`。
 - **无 manifest 的文件只有 base 上下文**：base 由 `VUNA_BASE` 覆盖，否则用 vuna home 的
   `lib/vuna/packages/base`，都找不到时明确报错；这类 ad-hoc
-  单文件自动获得 `Core` 并注入 `Base`（显式 `import` 仍可用）。
+  单文件自动获得 `Core`；`Base` 需显式 import。
 - 模块按可用根查找；同名模块出现在多个根时是硬错误（不静默覆盖）。
 - 路径段必须匹配 `[A-Z][A-Za-z0-9_]*`，路径 / 文件名与模块名**精确一致**，没有大小写映射。
 - **模块根带固定前缀**：`lib/` 无前缀（`lib/A/B.vuna` ⇒ `A.B`）、`apps/` 是 `Apps`
