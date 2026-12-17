@@ -59,8 +59,8 @@ TOML 子集支持子表、引号段名（`[releases."1.2.0"]`）、点键、内�
   `Base.Data.List`）；每个源文件按**包上下文**解析 import——向上找最近的 `vuna.toml`，
   可用模块根 = 本包 `lib/` + 依赖闭包的 `lib/`（DFS 后序、按包名去重；入口与 `apps/` 模块
   另外加上本包 `apps/`），跨包只认依赖包 `[export]` 列表，隐藏模块报
-  `is not exported by package ...`。无 manifest 的文件只有 base 上下文（`VUNA_BASE` 覆盖，或 vuna home 的 `lib/vuna/packages/base`，
-  否则按可执行文件相对布局探测），这类 ad-hoc 单文件自动获得 `Core`，`Base` 需显式 import。
+  `is not exported by package ...`。无 manifest 的文件只有 base 上下文（`VUNA_BASE` 覆盖，或 vuna home 的 `lib/vuna/packages/base`），
+  这类 ad-hoc 单文件自动获得 `Core`，`Base` 需显式 import。
   **目录入口**（`check/build <dir>`）只认该目录自己的 manifest，不向上找。
 - **依赖图内包名唯一**：包名参与「同包永远可见」判定，因此同名不同目录是配置错误。同名同
   目录的 diamond 依赖合法；同名不同目录在加载期报 `duplicate package name ...`。
