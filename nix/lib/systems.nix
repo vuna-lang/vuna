@@ -21,7 +21,8 @@ let
   ];
 
   # CI e2e / 本地 `.#check` 的 PATH：两个后端的外部工具
-  # （native 的 cc/as/ld、wasm 的 wasm-tools / Node）加上脚本用到的 git/jq。
+  # （native 的 cc/as/ld、wasm 的 wasm-tools / Node）加上脚本用到的 git/jq，
+  # 以及 workflow / shell 脚本的静态检查工具（`vuna-workflow-lint`）。
   # devShell 与 checks 共用这一份，避免「本地能跑、CI 缺工具」。
   e2eTools =
     pkgs:
@@ -33,6 +34,8 @@ let
       pkgs.procps
       pkgs.git
       pkgs.jq
+      pkgs.actionlint
+      pkgs.shellcheck
       # wasm 产物的执行宿主（`wasm-host/run.mjs`）用 Node。
       pkgs.nodejs
     ];
