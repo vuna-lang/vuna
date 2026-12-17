@@ -58,10 +58,10 @@ n=$(grep -c '^audit-ir .* ok$' "$work/out")
 pkg="$work/app-pkg"
 mkdir -p "$pkg/apps" "$pkg/lib"
 printf '[package]\nname = "ir-assembly"\n\n[dependencies]\nvuna-base = "%s"\n\n[export]\nmodules = ["A", "B"]\n' \
-  "$(pwd)/packages/shared/base" > "$pkg/vuna.toml"
-printf 'module A where\n\nexport add : Int -> Int -> Int\nadd x y = x + y\n' > "$pkg/lib/A.vuna"
-printf 'module B where\n\nexport mul : Int -> Int -> Int\nmul x y = x * y\n' > "$pkg/lib/B.vuna"
-printf 'import Base\nimport A\nimport B\n\nmain : Int\nmain = A.add (B.mul 2 3) 4\n' > "$pkg/apps/Main.vuna"
+  "$(pwd)/packages/shared/base" >"$pkg/vuna.toml"
+printf 'module A where\n\nexport add : Int -> Int -> Int\nadd x y = x + y\n' >"$pkg/lib/A.vuna"
+printf 'module B where\n\nexport mul : Int -> Int -> Int\nmul x y = x * y\n' >"$pkg/lib/B.vuna"
+printf 'import Base\nimport A\nimport B\n\nmain : Int\nmain = A.add (B.mul 2 3) 4\n' >"$pkg/apps/Main.vuna"
 
 pack_to() {
   out=$1
@@ -102,7 +102,7 @@ if ! diff -r "$work/asm" "$work/cache1" >"$work/cache1.diff" || ! diff -r "$work
   echo "ir-module-audit: IR 缓存产物与不缓存路径不一致" >&2
   exit 1
 fi
-printf 'module A where\n\nexport add : Int -> Int -> Int\nadd x y = x + y + 1\n' > "$pkg/lib/A.vuna"
+printf 'module A where\n\nexport add : Int -> Int -> Int\nadd x y = x + y + 1\n' >"$pkg/lib/A.vuna"
 pack_to "$work/cache3" env VUNA_IR_CACHE=1 >"$work/cache3.log" 2>&1 || {
   cat "$work/cache3.log" >&2
   echo "ir-module-audit: IR 缓存改源后构建失败" >&2

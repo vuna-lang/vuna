@@ -27,17 +27,39 @@ while [ $# -gt 0 ]; do
     --sync) ;;
     --prune) prune=1 ;;
     --dry-run) dry_run=1 ;;
-    --repo) repo="${2:?--repo 需要 OWNER/REPO}"; shift ;;
-    --file) file="${2:?--file 需要路径}"; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *) echo "github-labels: 未知参数 $1" >&2; usage >&2; exit 2 ;;
+    --repo)
+      repo="${2:?--repo 需要 OWNER/REPO}"
+      shift
+      ;;
+    --file)
+      file="${2:?--file 需要路径}"
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "github-labels: 未知参数 $1" >&2
+      usage >&2
+      exit 2
+      ;;
   esac
   shift
 done
 
-command -v gh >/dev/null 2>&1 || { echo "github-labels: 需要 gh" >&2; exit 1; }
-command -v python3 >/dev/null 2>&1 || { echo "github-labels: 需要 python3" >&2; exit 1; }
-gh auth status >/dev/null 2>&1 || { echo "github-labels: gh 未登录" >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || {
+  echo "github-labels: 需要 gh" >&2
+  exit 1
+}
+command -v python3 >/dev/null 2>&1 || {
+  echo "github-labels: 需要 python3" >&2
+  exit 1
+}
+gh auth status >/dev/null 2>&1 || {
+  echo "github-labels: gh 未登录" >&2
+  exit 1
+}
 
 if [ -z "$repo" ]; then
   repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)

@@ -19,13 +19,43 @@ out="."
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --version) [ $# -ge 2 ] || { echo "package: --version 需要值" >&2; exit 2; }; version=$2; shift 2 ;;
-    --version=*) version=${1#*=}; shift ;;
-    --build-version) [ $# -ge 2 ] || { echo "package: --build-version 需要值" >&2; exit 2; }; build_version=$2; shift 2 ;;
-    --build-version=*) build_version=${1#*=}; shift ;;
-    --out) [ $# -ge 2 ] || { echo "package: --out 需要值" >&2; exit 2; }; out=$2; shift 2 ;;
-    --out=*) out=${1#*=}; shift ;;
-    -h|--help)
+    --version)
+      [ $# -ge 2 ] || {
+        echo "package: --version 需要值" >&2
+        exit 2
+      }
+      version=$2
+      shift 2
+      ;;
+    --version=*)
+      version=${1#*=}
+      shift
+      ;;
+    --build-version)
+      [ $# -ge 2 ] || {
+        echo "package: --build-version 需要值" >&2
+        exit 2
+      }
+      build_version=$2
+      shift 2
+      ;;
+    --build-version=*)
+      build_version=${1#*=}
+      shift
+      ;;
+    --out)
+      [ $# -ge 2 ] || {
+        echo "package: --out 需要值" >&2
+        exit 2
+      }
+      out=$2
+      shift 2
+      ;;
+    --out=*)
+      out=${1#*=}
+      shift
+      ;;
+    -h | --help)
       sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
@@ -36,8 +66,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-[ -n "$version" ] || { echo "package: 需要 --version" >&2; exit 2; }
-[ -n "$build_version" ] || { echo "package: 需要 --build-version" >&2; exit 2; }
+[ -n "$version" ] || {
+  echo "package: 需要 --version" >&2
+  exit 2
+}
+[ -n "$build_version" ] || {
+  echo "package: 需要 --build-version" >&2
+  exit 2
+}
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 cd "$root"

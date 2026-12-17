@@ -106,7 +106,10 @@ while IFS= read -r p; do
   p=${p%%:*}
   found=0
   for cand in "$p" "$p.vuna" "$p.toml" "$p.sh" "$p.md" "$p.json"; do
-    if [ -e "$cand" ]; then found=1; break; fi
+    if [ -e "$cand" ]; then
+      found=1
+      break
+    fi
   done
   if [ "$found" -eq 0 ]; then
     if allow_has path "$p"; then mark_used path "$p"; else report "docs-lint: missing path: $p"; fi

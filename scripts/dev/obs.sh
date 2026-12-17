@@ -93,7 +93,7 @@ case "$mode" in
     exit ${rc:-0}
     ;;
 
-  flame|speed|cpuprof)
+  flame | speed | cpuprof)
     bin=$(find_vuna_dev)
     [ "$#" -gt 0 ] || usage
     fmt=folded
@@ -103,7 +103,7 @@ case "$mode" in
     "$bin" obs convert --to "$fmt" --out "$out" "$@" || exit $?
     printf 'wrote %s\n' "$out"
     if [ "$mode" = "flame" ] && command -v flamegraph.pl >/dev/null 2>&1; then
-      flamegraph.pl "$out" > "${out%.out}.svg" 2>/dev/null && printf 'wrote %s\n' "${out%.out}.svg"
+      flamegraph.pl "$out" >"${out%.out}.svg" 2>/dev/null && printf 'wrote %s\n' "${out%.out}.svg"
     elif [ "$mode" = "flame" ]; then
       echo "obs: 'flamegraph.pl' not on PATH; folded stacks are in $out (nix shell nixpkgs#FlameGraph)" >&2
     fi
@@ -111,7 +111,10 @@ case "$mode" in
 
   dwarf)
     outdir=${1:-.output}
-    [ -d "$outdir" ] || { echo "obs: no such directory: $outdir" >&2; exit 2; }
+    [ -d "$outdir" ] || {
+      echo "obs: no such directory: $outdir" >&2
+      exit 2
+    }
     need readelf "Install binutils (it is in the default devShell)."
     bins=$(find "$outdir" -type f -perm -u+x -maxdepth 3 2>/dev/null | head -3 || true)
     if [ -z "$bins" ]; then

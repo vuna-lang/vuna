@@ -82,7 +82,7 @@ priority_field_id() {
   gh api "orgs/$owner/issue-fields" 2>/dev/null |
     jq -r '.[] | select(.name == "Priority") | .id' 2>/dev/null ||
     gh api "users/$owner/issue-fields" |
-      jq -r '.[] | select(.name == "Priority") | .id'
+    jq -r '.[] | select(.name == "Priority") | .id'
 }
 
 # 原生 Package 多选字段的完整定义（含 options），org 与 user 两种归属都试。

@@ -55,8 +55,14 @@ if ! VUNA_IFACE_MODE=selftest-break VUNA_IFACE_SELFTEST=1 VUNA_IFACE_SELFTEST_BR
   exit 1
 fi
 grep -q 'iface-hash-mismatch' "$ctrl/err" ||
-  { echo "iface-selftest: 负向控制没有报出 iface-hash-mismatch" >&2; exit 1; }
+  {
+    echo "iface-selftest: 负向控制没有报出 iface-hash-mismatch" >&2
+    exit 1
+  }
 grep -q 'iface-selftest=skip-write' "$ctrl/err" ||
-  { echo "iface-selftest: 负向控制没有跳过写回（iface-selftest=skip-write）" >&2; exit 1; }
+  {
+    echo "iface-selftest: 负向控制没有跳过写回（iface-selftest=skip-write）" >&2
+    exit 1
+  }
 
 echo "iface-selftest: ok（base + compiler 的载荷都能重算出记录哈希；负向控制会红）" >&2

@@ -49,36 +49,93 @@ options:
 EOF
 }
 
-die() { printf 'native: %s\n' "$*" >&2; exit 2; }
+die() {
+  printf 'native: %s\n' "$*" >&2
+  exit 2
+}
 note() {
   if [ "$JSON_OUT" = "-" ]; then printf '%s\n' "$*" >&2; else printf '%s\n' "$*"; fi
 }
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --compiler) [ $# -ge 2 ] || die "--compiler needs a value"; VUNA_NATIVE=$2; shift 2 ;;
-    --compiler=*) VUNA_NATIVE=${1#*=}; shift ;;
-    --runs) [ $# -ge 2 ] || die "--runs needs a value"; RUNS=$2; shift 2 ;;
-    --runs=*) RUNS=${1#*=}; shift ;;
-    --full) FULL=1; shift ;;
-    --growth) GROWTH=1; shift ;;
-    --json) [ $# -ge 2 ] || die "--json needs a value"; JSON_OUT=$2; shift 2 ;;
-    --json=*) JSON_OUT=${1#*=}; shift ;;
-    --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
-    --baseline=*) BASELINE=${1#*=}; shift ;;
-    --check) CHECK=1; shift ;;
-    --threshold) [ $# -ge 2 ] || die "--threshold needs a value"; THRESHOLD=$2; shift 2 ;;
-    --threshold=*) THRESHOLD=${1#*=}; shift ;;
-    --fail-threshold) [ $# -ge 2 ] || die "--fail-threshold needs a value"; FAIL_THRESHOLD=$2; shift 2 ;;
-    --fail-threshold=*) FAIL_THRESHOLD=${1#*=}; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --compiler)
+      [ $# -ge 2 ] || die "--compiler needs a value"
+      VUNA_NATIVE=$2
+      shift 2
+      ;;
+    --compiler=*)
+      VUNA_NATIVE=${1#*=}
+      shift
+      ;;
+    --runs)
+      [ $# -ge 2 ] || die "--runs needs a value"
+      RUNS=$2
+      shift 2
+      ;;
+    --runs=*)
+      RUNS=${1#*=}
+      shift
+      ;;
+    --full)
+      FULL=1
+      shift
+      ;;
+    --growth)
+      GROWTH=1
+      shift
+      ;;
+    --json)
+      [ $# -ge 2 ] || die "--json needs a value"
+      JSON_OUT=$2
+      shift 2
+      ;;
+    --json=*)
+      JSON_OUT=${1#*=}
+      shift
+      ;;
+    --baseline)
+      [ $# -ge 2 ] || die "--baseline needs a value"
+      BASELINE=$2
+      shift 2
+      ;;
+    --baseline=*)
+      BASELINE=${1#*=}
+      shift
+      ;;
+    --check)
+      CHECK=1
+      shift
+      ;;
+    --threshold)
+      [ $# -ge 2 ] || die "--threshold needs a value"
+      THRESHOLD=$2
+      shift 2
+      ;;
+    --threshold=*)
+      THRESHOLD=${1#*=}
+      shift
+      ;;
+    --fail-threshold)
+      [ $# -ge 2 ] || die "--fail-threshold needs a value"
+      FAIL_THRESHOLD=$2
+      shift 2
+      ;;
+    --fail-threshold=*)
+      FAIL_THRESHOLD=${1#*=}
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
 
-case $RUNS in ''|*[!0-9]*|0) die "--runs must be a positive integer" ;; esac
-case $THRESHOLD in ''|*[!0-9]*|0) die "--threshold must be a positive integer (percent)" ;; esac
-case $FAIL_THRESHOLD in ''|*[!0-9]*|0) die "--fail-threshold must be a positive integer (percent)" ;; esac
+case $RUNS in '' | *[!0-9]* | 0) die "--runs must be a positive integer" ;; esac
+case $THRESHOLD in '' | *[!0-9]* | 0) die "--threshold must be a positive integer (percent)" ;; esac
+case $FAIL_THRESHOLD in '' | *[!0-9]* | 0) die "--fail-threshold must be a positive integer (percent)" ;; esac
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
 
 [ -x "$VUNA_NATIVE" ] || die "native compiler not found: $VUNA_NATIVE（先 nix build .#src-vunac --out-link result-native）"
@@ -129,7 +186,10 @@ COMPILER_SHA=$(sha256sum "$VUNA_NATIVE" | cut -d' ' -f1)
 
 json_escape() {
   local s=$1
-  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; s=${s//$'\t'/\\t}
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\t'/\\t}
   printf '%s' "$s"
 }
 
@@ -223,7 +283,7 @@ emit_json() {
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$COMPILER_SHA")"
   printf '    "arch": "%s",\n' "$(json_escape "$ARCH")"
-  printf '    "nproc": %s,\n' "$(case $NPROC in *[!0-9]*|'') printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
+  printf '    "nproc": %s,\n' "$(case $NPROC in *[!0-9]* | '') printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
   printf '    "loadavg": "%s",\n' "$(json_escape "$LOADAVG")"
   printf '    "runs": %s,\n' "$RUNS"
   printf '    "full": %s\n' "$([ "$FULL" = 1 ] && printf true || printf false)"
@@ -278,7 +338,10 @@ check_baseline() {
     esac
     [ -n "$cur" ] || continue
     basev=$(jq -r --arg k "$key" '.metrics[$k] // empty' "$BASELINE")
-    [ -n "$basev" ] || { note "  $key $cur（基线无此项）"; continue; }
+    [ -n "$basev" ] || {
+      note "  $key $cur（基线无此项）"
+      continue
+    }
     delta=$(ratio_of "$cur" "$basev")
     verdict=ok
     awk -v d="$delta" -v ft="$FAIL_THRESHOLD" 'BEGIN { exit !(d > ft) }' && verdict=FAIL
@@ -287,8 +350,14 @@ check_baseline() {
     [ "$verdict" = FAIL ] && fails=$((fails + 1))
     note "  $key $cur vs $basev (${delta}%) $verdict"
   done
-  if [ "$fails" -gt 0 ]; then note "PERF-CHECK-FAIL（$fails 项超过 ${FAIL_THRESHOLD}%）"; return 1; fi
-  if [ "$warns" -gt 0 ]; then note "PERF-CHECK-WARN（$warns 项超过 ${THRESHOLD}%）"; return 0; fi
+  if [ "$fails" -gt 0 ]; then
+    note "PERF-CHECK-FAIL（$fails 项超过 ${FAIL_THRESHOLD}%）"
+    return 1
+  fi
+  if [ "$warns" -gt 0 ]; then
+    note "PERF-CHECK-WARN（$warns 项超过 ${THRESHOLD}%）"
+    return 0
+  fi
   note "PERF-CHECK-OK"
   return 0
 }

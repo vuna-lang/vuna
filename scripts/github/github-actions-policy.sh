@@ -30,9 +30,19 @@ dry_run=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) dry_run=1 ;;
-    --repo) repo="${2:?--repo 需要 OWNER/REPO}"; shift ;;
-    -h|--help) usage; exit 0 ;;
-    *) echo "github-actions-policy: 未知参数 $1" >&2; usage >&2; exit 2 ;;
+    --repo)
+      repo="${2:?--repo 需要 OWNER/REPO}"
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "github-actions-policy: 未知参数 $1" >&2
+      usage >&2
+      exit 2
+      ;;
   esac
   shift
 done
@@ -71,6 +81,6 @@ if [ -n "$policy_id" ]; then
   gh api -X PUT "repos/$repo/actions/policies/$policy_id" --input - <<<"$policy" >/dev/null
   echo "github-actions-policy: 已更新 $repo 的策略 $policy_name (id=$policy_id)"
 else
-  policy_id=$(gh api -X POST "repos/$repo/actions/policies" --input - <<<"$policy" --jq .id)
+  policy_id=$(gh api -X POST "repos/$repo/actions/policies" --input - --jq .id <<<"$policy")
   echo "github-actions-policy: 已创建 $repo 的策略 $policy_name (id=$policy_id)"
 fi

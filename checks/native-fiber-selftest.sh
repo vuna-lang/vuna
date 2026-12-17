@@ -36,7 +36,10 @@ if ! "$VUNAC" pack --target native --out "$PACK" "$WORK" >"$OUT/pack.log" 2>&1; 
   exit 1
 fi
 PROG="$PACK/bin/fiber-selftest"
-[ -x "$PROG" ] || { echo "native-fiber-selftest: 没有产物 $PROG" >&2; exit 1; }
+[ -x "$PROG" ] || {
+  echo "native-fiber-selftest: 没有产物 $PROG" >&2
+  exit 1
+}
 
 plain=$("$PROG")
 if [ "$plain" != "2" ]; then

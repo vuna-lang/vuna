@@ -10,8 +10,14 @@
 # 结果追加到 $GITHUB_STEP_SUMMARY。
 set -euo pipefail
 
-command -v gh >/dev/null 2>&1 || { echo "pr-policy: 需要 gh" >&2; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo "pr-policy: 需要 jq" >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || {
+  echo "pr-policy: 需要 gh" >&2
+  exit 1
+}
+command -v jq >/dev/null 2>&1 || {
+  echo "pr-policy: 需要 jq" >&2
+  exit 1
+}
 
 # merge_group 没有 pull_request 字段：从 head_ref（gh-readonly-queue/main/pr-N-…）
 # 取组头 PR；workflow_dispatch 按当前分支反查 open PR；PR 事件直接用事件里的 PR 号。

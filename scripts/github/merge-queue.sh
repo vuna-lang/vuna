@@ -50,16 +50,31 @@ EOF
 
 require_number() {
   case "${1:-}" in
-    ''|*[!0-9]*) echo "merge-queue: 需要正整数，收到: ${1:-<空>}" >&2; exit 2 ;;
+    '' | *[!0-9]*)
+      echo "merge-queue: 需要正整数，收到: ${1:-<空>}" >&2
+      exit 2
+      ;;
   esac
 }
 
-command -v gh >/dev/null 2>&1 || { echo "merge-queue: 需要 gh" >&2; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo "merge-queue: 需要 jq（nix develop 提供）" >&2; exit 1; }
-gh auth status >/dev/null 2>&1 || { echo "merge-queue: gh 未登录" >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || {
+  echo "merge-queue: 需要 gh" >&2
+  exit 1
+}
+command -v jq >/dev/null 2>&1 || {
+  echo "merge-queue: 需要 jq（nix develop 提供）" >&2
+  exit 1
+}
+gh auth status >/dev/null 2>&1 || {
+  echo "merge-queue: gh 未登录" >&2
+  exit 1
+}
 
 cmd="${1:-}"
-[ -n "$cmd" ] || { usage >&2; exit 2; }
+[ -n "$cmd" ] || {
+  usage >&2
+  exit 2
+}
 shift
 
 repo="${GH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
@@ -117,11 +132,17 @@ resolve_pr() {
   local ref="${1:-}" number
   if [ -z "$ref" ]; then
     ref=$(git branch --show-current 2>/dev/null || true)
-    [ -n "$ref" ] || { echo "merge-queue: 当前是 detached HEAD，请显式给出 PR 号或分支" >&2; exit 1; }
+    [ -n "$ref" ] || {
+      echo "merge-queue: 当前是 detached HEAD，请显式给出 PR 号或分支" >&2
+      exit 1
+    }
   fi
   case "$ref" in
     '' | *[!0-9]*) ;;
-    *) echo "$ref"; return 0 ;;
+    *)
+      echo "$ref"
+      return 0
+      ;;
   esac
   number=$(gh pr view "$ref" --repo "$repo" --json number --jq .number 2>/dev/null || true)
   case "$number" in
@@ -205,8 +226,14 @@ run_sweep() {
   for arg in "$@"; do
     case "$arg" in
       --dry-run) dry_run=true ;;
-      -h|--help) usage; exit 0 ;;
-      *) require_number "$arg"; prs+=("$arg") ;;
+      -h | --help)
+        usage
+        exit 0
+        ;;
+      *)
+        require_number "$arg"
+        prs+=("$arg")
+        ;;
     esac
   done
   if [ "$(queue_present main)" != "true" ]; then
@@ -331,7 +358,7 @@ run_sweep() {
 }
 
 case "$cmd" in
-  status|ls)
+  status | ls)
     branch="${1:-main}"
     json=$(gql -f branch="$branch" -f query='
       query($owner:String!,$name:String!,$branch:String!){
@@ -451,13 +478,16 @@ case "$cmd" in
     require_number "$interval"
     arm_grace="${PR_WATCH_ARM_GRACE:-60}"
     require_number "$arm_grace"
-    deadline=$(( $(date +%s) + timeout ))
+    deadline=$(($(date +%s) + timeout))
     arm_deadline=""
     was_queued=false
     last_note=""
     note() {
       # 同一条提示只在内容变化时打印，避免 10 秒一行把日志刷满；空串只清掉上一条。
-      [ -n "$1" ] || { last_note=""; return 0; }
+      [ -n "$1" ] || {
+        last_note=""
+        return 0
+      }
       [ "$1" = "$last_note" ] && return 0
       last_note="$1"
       printf '  %s\n' "$1"
@@ -534,7 +564,7 @@ case "$cmd" in
       [ "$in_queue" = "true" ] && was_queued=true
 
       if [ "$armed" != "true" ] && [ "$in_queue" != "true" ]; then
-        [ -z "$arm_deadline" ] && arm_deadline=$(( $(date +%s) + arm_grace ))
+        [ -z "$arm_deadline" ] && arm_deadline=$(($(date +%s) + arm_grace))
         if [ "$(date +%s)" -ge "$arm_deadline" ]; then
           finish 7 "PR #$pr 未 arm 且不在队列：scripts/github/merge-queue.sh arm $pr"
         fi
@@ -586,7 +616,7 @@ case "$cmd" in
     run_sweep "$@"
     ;;
 
-  -h|--help|help)
+  -h | --help | help)
     usage
     ;;
   *)

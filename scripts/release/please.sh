@@ -136,8 +136,8 @@ gate_state() {
 any_checks() {
   gh pr checks "$pr" --json name --jq 'length' 2>/dev/null || echo 0
 }
-registered_deadline=$(( $(date +%s) + 300 ))
-gate_deadline=$(( $(date +%s) + ${VUNA_RELEASE_GATE_TIMEOUT:-5400} ))
+registered_deadline=$(($(date +%s) + 300))
+gate_deadline=$(($(date +%s) + ${VUNA_RELEASE_GATE_TIMEOUT:-5400}))
 last_state=""
 while :; do
   state=$(gate_state)

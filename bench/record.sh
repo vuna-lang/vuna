@@ -37,20 +37,57 @@ options:
 EOF
 }
 
-die() { printf 'record: %s\n' "$*" >&2; exit 2; }
+die() {
+  printf 'record: %s\n' "$*" >&2
+  exit 2
+}
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --vuna) [ $# -ge 2 ] || die "--vuna needs a value"; VUNA_BIN=$2; shift 2 ;;
-    --vuna=*) VUNA_BIN=${1#*=}; shift ;;
-    --dev) [ $# -ge 2 ] || die "--dev needs a value"; DEV_BIN=$2; shift 2 ;;
-    --dev=*) DEV_BIN=${1#*=}; shift ;;
-    --out) [ $# -ge 2 ] || die "--out needs a value"; OUT=$2; shift 2 ;;
-    --out=*) OUT=${1#*=}; shift ;;
-    --only) [ $# -ge 2 ] || die "--only needs a value"; ONLY="$ONLY $2"; shift 2 ;;
-    --only=*) ONLY="$ONLY ${1#*=}"; shift ;;
-    --quick) QUICK=1; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --vuna)
+      [ $# -ge 2 ] || die "--vuna needs a value"
+      VUNA_BIN=$2
+      shift 2
+      ;;
+    --vuna=*)
+      VUNA_BIN=${1#*=}
+      shift
+      ;;
+    --dev)
+      [ $# -ge 2 ] || die "--dev needs a value"
+      DEV_BIN=$2
+      shift 2
+      ;;
+    --dev=*)
+      DEV_BIN=${1#*=}
+      shift
+      ;;
+    --out)
+      [ $# -ge 2 ] || die "--out needs a value"
+      OUT=$2
+      shift 2
+      ;;
+    --out=*)
+      OUT=${1#*=}
+      shift
+      ;;
+    --only)
+      [ $# -ge 2 ] || die "--only needs a value"
+      ONLY="$ONLY $2"
+      shift 2
+      ;;
+    --only=*)
+      ONLY="$ONLY ${1#*=}"
+      shift
+      ;;
+    --quick)
+      QUICK=1
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
