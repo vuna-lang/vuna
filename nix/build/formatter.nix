@@ -15,5 +15,6 @@ pkgs.treefmt.withConfig {
     pkgs.taplo
     pkgs.shfmt
     pkgs.prettier
+    pkgs.ruff
   ];
 }
