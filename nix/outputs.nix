@@ -28,8 +28,9 @@ let
     system:
     let
       pkgs = systems.pkgsFor system;
-      builders = import ./build/builders.nix { inherit pkgs lib; };
-      anchor = import ./anchor.nix { inherit pkgs; };
+      home = import ./lib/home.nix { inherit lib; };
+      builders = import ./build/builders.nix { inherit pkgs lib home; };
+      anchor = import ./anchor.nix { inherit pkgs lib home; };
       artifacts = import ./build/artifacts.nix {
         inherit
           pkgs
@@ -67,6 +68,7 @@ let
         inherit
           pkgs
           lib
+          home
           buildInfo
           graph
           source
@@ -81,6 +83,7 @@ let
         inherit
           pkgs
           lib
+          home
           buildInfo
           graph
           plugins

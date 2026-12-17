@@ -1,6 +1,6 @@
 # 插件集合的唯一真源：工具区里带 `apps/Main.vuna` 的成员各占一行，只写缺省之外的策略。
 #
-# 插件二进制、产品 bundle 的 `bin/`、`VUNA_EXEC_PATH`、devShell 的插件集合、CI 预热组与
+# 插件二进制、产品 bundle 的 `libexec/vuna/`、`VUNA_EXEC_PATH`、devShell 的插件集合、CI 预热组与
 # nixpkgs overlay 都从这张表派生，不再各自维护一份包清单。键集合必须与 manifest 派生的
 # 插件集合一致：新增 / 删除插件而没改本文件时求值直接失败。
 { graph }:

@@ -1,9 +1,9 @@
 #!/bin/sh
-# 自举链：bootstrap.lock（自举锚点，stage0）→ stage1 → stage2 → stage3。
+# 自举链：bootstrap.lock（stage 0）→ stage1 → stage2 → stage3。
 #
 # 用法: scripts/release/bootstrap.sh OUT
 #
-# 三跳都是 Nix 派生（`.#src-vunac-stage1/2/3`）：输入是上一跳的编译器与当前源码，`--opt 3`、
+# 三跳都是 Nix 派生（`.#vunac-stage1/2/3`）：输入是上一跳的编译器与当前源码，`--opt 3`、
 # 全新包状态。同一份源码的构建走 store 缓存，bump / release / 门禁共用同一批产物。
 # `VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
 #
@@ -11,12 +11,12 @@
 # 这里的输出当断言用，不另写一条链。
 #
 # OUT 下生成：
-#   compiler/bin/vunac   stage3 二进制（发布产物）
-#   compiler/build-id    stage3 的编译器闭包身份（`Vunac.Loader.CompilerId` 读它；消费方靠它分桶）
+#   compiler/bin/vunac   stage 3 二进制（发布产物）
+#   compiler/lib/vuna/    stage 3 的 vuna home 数据与身份（`Vunac.Loader.CompilerId` 读它；消费方靠它分桶）
 #   compiler/meta.json   版本、opt 级别、stage0 身份与各跳摘要
 #   compiler/stage-hashes.txt  同一份摘要的 `key=value` 形式
 #   stages.env           stage1 / stage2 / stage3 的 store 路径（发布侧打包 stage2 用）
-#   audit/s/             stage3 的 .s 文件集（与二进制同一次 pack 产出，只做审计）
+#   audit/s/             stage 3 的 .s 文件集（与二进制同一次 pack 产出，只做审计）
 #   work/                各跳 `.s` 清单与差异（不随发布上传）
 #
 # 硬校验（任一不满足退出 1）：
@@ -64,10 +64,10 @@ rm -rf "$out/compiler" "$out/audit" "$work"
 mkdir -p "$work"
 
 build_stage() {
-  nix build --impure --no-link --print-out-paths ".#src-vunac-$1"
+  nix build --impure --no-link --print-out-paths ".#vunac-$1"
 }
 
-anchor=$(nix build --impure --no-link --print-out-paths .#release-vunac)
+anchor=$(nix build --impure --no-link --print-out-paths .#vunac-bootstrap)
 anchor_bin="$anchor/bin/vunac"
 say "stage1 ← 自举锚点（bootstrap.lock，$(sha_of "$anchor_bin" | cut -c1-12)）（opt=$opt）"
 s1=$(build_stage stage1)
@@ -117,14 +117,14 @@ if [ "$h2" != "$h3" ]; then
   exit 1
 fi
 
-mkdir -p "$out/compiler/bin" "$out/audit/s"
+mkdir -p "$out/compiler/bin" "$out/compiler/lib" "$out/audit/s"
 cp "$s3/bin/vunac" "$out/compiler/bin/vunac"
 chmod 0755 "$out/compiler/bin/vunac"
+if [ -d "$s3/lib/vuna" ]; then cp -r "$s3/lib/vuna" "$out/compiler/lib/vuna"; fi
 # 编译器身份随产物一起发布：自举锚点被下游直接当 stage0 用，身份不能退化成路径兜底。
 build_id=""
-if [ -f "$s3/build-id" ]; then
-  build_id=$(cat "$s3/build-id")
-  cp "$s3/build-id" "$out/compiler/build-id"
+if [ -f "$out/compiler/lib/vuna/build-id" ]; then
+  build_id=$(cat "$out/compiler/lib/vuna/build-id")
 fi
 (
   cd "$s3"

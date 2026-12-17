@@ -146,7 +146,7 @@ IR 形状断言。数据定义只在叶子（`Core.Term`、`Elab.Types` 等）�
 vuna.toml → Frontend.{Toml.parseToml, Manifest.parseManifest/validateManifest}
  → Frontend.Packages.Pkg.loadPackage / workspacePackages（DAG、模块根）
  → contextForFile（最近 manifest + 依赖闭包）| contextForDir（工具 / REPL 从 cwd）
-   | locateBase（无 manifest → base-only：VUNA_BASE 或 exe 相对布局）
+   | locateBase（无 manifest → base-only：VUNA_BASE 或 vuna home 的 lib/vuna/packages/base）
  → Loader.loadProject（PackageContext → Project）
 ```
 

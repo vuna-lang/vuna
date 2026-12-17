@@ -281,8 +281,8 @@ main = twice! 21
 - **文件 = 模块**，加载语义由**包上下文**唯一决定：文件向上找最近的 `vuna.toml`，可用模块根
   = 该包 `lib/` + 依赖闭包各包的 `lib/`，`packages/shared/vunac-frontend/lib/Vunac/Frontend/Parser.vuna`
   ⇔ 模块 `Vunac.Frontend.Parser`。
-- **无 manifest 的文件只有 base 上下文**：base 由 `VUNA_BASE` 覆盖，否则按可执行文件相对
-  布局探测 `<exeDir>/base` 到 `<exeDir>/../../../base`，都找不到时明确报错；这类 ad-hoc
+- **无 manifest 的文件只有 base 上下文**：base 由 `VUNA_BASE` 覆盖，否则用 vuna home 的
+  `lib/vuna/packages/base`，都找不到时明确报错；这类 ad-hoc
   单文件自动获得 `Core` 并注入 `Base`（显式 `import` 仍可用）。
 - 模块按可用根查找；同名模块出现在多个根时是硬错误（不静默覆盖）。
 - 路径段必须匹配 `[A-Z][A-Za-z0-9_]*`，路径 / 文件名与模块名**精确一致**，没有大小写映射。

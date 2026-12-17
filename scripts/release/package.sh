@@ -92,7 +92,7 @@ jq -e . bootstrap/compiler/meta.json >/dev/null || {
   exit 1
 }
 
-printf '%s\n' "$build_version" >bootstrap/compiler/build-version
+printf '%s\n' "$build_version" >bootstrap/compiler/lib/vuna/build-version
 tar --zstd -cf "$out/vunac-$version-x86_64-linux.tar.zst" -C bootstrap/compiler .
 tar --zstd -cf "$out/vunac-$version-x86_64-linux.s.tar.zst" -C bootstrap/audit s
 cp bootstrap/compiler/meta.json "$out/vunac-$version-x86_64-linux.meta.json"

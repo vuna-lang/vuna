@@ -27,7 +27,7 @@
 ## 自举链
 
 ```text
-bootstrap.lock（上一版发布的自举产物：bin/vunac + build-id + build-version）
+bootstrap.lock（上一版发布的自举产物：bin/vunac + lib/vuna/）
   │  nix 解包并校验 sha256（release-vunac，stage0）
   ▼
 stage1：stage0 编译当前编译器源码（.#src-vunac-stage1）
@@ -55,8 +55,9 @@ stage3 ← stage2 编译同一份源码（.#src-vunac-stage3）      stage2 == s
 摘要）。产物是**打包好的二进制**，不是源码：
 
 - `bin/vunac`：stage3 编译器（发布时以 `--opt 3` 构建）；
-- `build-id`：编译器闭包的内容身份，`Vunac.Loader.CompilerId` 靠它分桶缓存；
-- `build-version`：发布时的完整版本串。
+- `lib/vuna/build-id`：编译器闭包的内容身份，`Vunac.Loader.CompilerId` 靠它分桶缓存；
+- `lib/vuna/build-version`：发布时的完整版本串；
+- `lib/vuna/packages/{prelude,base}`：编译器自带的包源码（新版；旧产物没有这一层）。
 
 编译器闭包边界不变：编译器入口闭包（`packages/compiler/vunac/apps/Main.vuna` 的 import 闭包，
 含它依赖的 `vuna-ir` / `vunac-base` / `vuna-base`、内建模块 `Core` 与内建 native 后端）可以进锚点；

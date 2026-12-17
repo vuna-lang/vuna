@@ -25,8 +25,8 @@
   `VUNA_EXEC_PATH` 组合（例如 parity 的 wasm 侧）。
 - `build-id` 是编译器源码闭包身份，`cache-tag` 是二进制摘要（见
   [../compiler/cache.md](../compiler/cache.md)）。
-- 编译器派生都不带 `base`：无 manifest 的单文件由调用方设 `VUNA_BASE`（runner 自己设），
-  面向最终用户的 `vuna` 才按可执行文件相对布局安装 `base/`。
+- 编译器的 vuna home 带 `lib/vuna/packages/{prelude,base}`：已安装布局直接从 home 找标准库；
+  构建树里的 `.output/bin/vunac` 没有 home，由调用方设 `VUNA_BASE`（runner / dev-loop 自己设）。
 - 平台是 x86-64 Linux（SysV AMD64），静态链接、无 libc。构建期只需要 `cc` / `as` / `ld`；
   它们与 wasm 侧的 `wasm-tools` / `wasm-opt` 同属**构建期外部工具，不在编译器闭包内**。
 - 同一 IR 的 `.s` 文件集逐字节确定；ELF 字节只保证行为（依赖链接工具版本）。
