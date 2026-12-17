@@ -16,7 +16,8 @@
 # 依赖：gh（已登录，且有 pull-requests: write）、jq。
 #
 # 说明：正常合并只需 arm auto-merge（automerge.yml 会做）；enqueue / dequeue 用于手动干预。
-# `release/*`（bump PR）是例外：proof 按 git tree 认证，必须直合，所以 arm 拒绝、sweep 跳过。
+# `release/*`（bump PR）由 `please.sh` 显式 enqueue（门禁在 merge_group 上跑）；arm 拒绝、
+# sweep 跳过，避免失败后被自动重新入队。
 # sweep 补 enqueue：GitHub 回归（community#209348）后，已 arm 的 PR 在 required checks 变绿时
 # 不会自动进入规则集合并队列，需要外部再调用一次 enqueue。对 BLOCKED + Expected（最新
 # suite 被取消，gh#399），sweep 会重跑该 head 上最新的 cancelled gates / ci run。
@@ -275,7 +276,7 @@ run_sweep() {
     fi
     case "$head_ref" in
       release/*)
-        echo "sweep: #$pr 跳过（release 分支直合，不入队）"
+        echo "sweep: #$pr 跳过（release 分支由 please.sh 显式入队）"
         skipped=$((skipped + 1))
         continue
         ;;
@@ -416,11 +417,11 @@ case "$cmd" in
       echo "merge-queue: PR #$pr 不是 open 或仍是 draft" >&2
       exit 1
     fi
-    # bump PR 必须直合（proof 按 tree 认证），进队列会成组重构建。
+    # bump PR 由 `please.sh` 显式 enqueue，不走 arm（否则 sweep 会在门禁失败后自动重试）。
     head_ref=$(jq -r '.data.repository.pullRequest.headRefName // ""' <<<"$s")
     case "$head_ref" in
       release/*)
-        echo "merge-queue: PR #$pr 是 release 分支（$head_ref），直合不入队" >&2
+        echo "merge-queue: PR #$pr 是 release 分支（$head_ref），由 please.sh 显式 enqueue" >&2
         exit 1
         ;;
     esac
