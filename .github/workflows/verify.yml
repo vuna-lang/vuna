@@ -93,14 +93,16 @@ jobs:
   # required check 的上下文是 `verify / gate`：caller job 名 + 可复用 workflow 的汇总 job。
   verify:
     needs: chain
-    # chain 只对 bump PR 有意义；其余事件它被跳过，门禁照常跑。
-    if: always() && (needs.chain.result == 'success' || needs.chain.result == 'skipped')
+    # chain 只对 bump PR 有意义；其余事件它被跳过，门禁照常跑。chain 失败时也要跑完门禁
+    # 并给出结论（`chain-ok=false`），否则 required check 会停在 Expected。
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/_verify.yml
     secrets: inherit
     with:
       profile: ${{ github.event_name == 'merge_group' && 'merge' || (github.event_name == 'push' && 'main') || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/') && 'bump') || (github.event_name == 'pull_request' && 'pr') || 'bump' }}
       # 每个事件只有一个 Cachix 写入者：同仓库 PR（含 bump）、合并队列、main push、手动。
       push: ${{ github.event_name == 'merge_group' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+      chain-ok: ${{ needs.chain.result == 'success' || needs.chain.result == 'skipped' }}
       compiler-artifact: ${{ needs.chain.result == 'success' && 'stage2' || '' }}
       proof-tree: ${{ needs.chain.outputs.tree }}
       proof-stage0-sha256: ${{ needs.chain.outputs.stage0-sha256 }}
