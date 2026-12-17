@@ -44,7 +44,7 @@
 | `vuna-test` | `test` | test |
 | `vuna-cost` | `cost` | cost report / analyze / frontier / check / recompute |
 | `vunac` | `compiler` | check / build / pack / compile；裸 flag（未知 flag 提示）也转给它（已删 flag 提示的真源） |
-| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump / `verify list\|validate\|plan\|run`；`map`/`api`/`errors` 共用 `Vuna.Inspect.*`）；独立包 `packages/tools/dev`，不随产品安装 |
+| `vuna-dev` | `dev` | 仓库专用的 `vuna-dev …`（obs / errors gen / ir dump / `verify list\|validate\|plan\|run`；`map`/`api`/`errors` 共用 `Vuna.Toolchain.Inspect.*`）；独立包 `packages/tools/dev`，不随产品安装 |
 | `vuna-target-wasm` | `target-wasm` | `--target wasm` 的后端：读 IR 编码、写 `main.wat` + 能力告警 |
 
 `--target native` 在 `vunac` 进程内完成（`Vuna.Target.Native.Module` + `Render.renderFiles`），
