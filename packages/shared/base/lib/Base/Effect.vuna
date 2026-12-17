@@ -19,4 +19,5 @@ export module Base.Effect.Env as Env
 export module Base.Effect.Stdin as Stdin
 export module Base.Effect.Tty as Tty
 export module Base.Effect.Process as Process
+export module Base.Effect.Io as Io
 export module Base.Effect.Pure as Pure

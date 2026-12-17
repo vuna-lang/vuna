@@ -60,7 +60,7 @@ mainInfoOfDefs entry entryMain defs =
     Nothing => cgErr0At (Span entry 1 1 1 1 0 0) NoMain
     Just mainDef =>
       if mainActionKind (dtDefType mainDef) == "Eff" then
-        OkC $ MainInfo "Eff" $ mainRowTags $ dtDefType mainDef
+        OkC $ MainInfo "Eff" $ mainRowTags (defTableOf defs) $ dtDefType mainDef
       else
         case force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel $ eval [] $ dtDefType mainDef of
           VNeutral n =>

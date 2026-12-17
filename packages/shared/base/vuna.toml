@@ -59,6 +59,7 @@ modules = [
   "Base.Effect.ScopedError",
   "Base.Effect.Fs",
   "Base.Effect.Host",
+  "Base.Effect.Io",
   "Base.Effect.MutOp",
   "Base.Effect.Process",
   "Base.Effect.Pure",
