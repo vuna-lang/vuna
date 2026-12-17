@@ -1221,8 +1221,9 @@ listSuiteNext env opts suite cases =
     _ <- printLine (TDriver.renderList driver)
     pure 0
 
--- | `--inventory`：每个 case 一行 JSON（id / owner / family / cost / matrix / areas / backends / stages / inputs），
--- 不编译也不执行。`--all` 时各 suite 依次输出，供文档数字与切片下限生成器消费。
+-- | `--inventory`：每个 case 一行 JSON（form / id / owner / family / cost / matrix / areas /
+-- backends / stages / inputs），不编译也不执行。`--all` 时各 family 依次输出，供文档数字与
+-- 切片下限生成器消费。
 printInventory : {r : Row} -> Env -> List Case -> Eff (EffLabel ConsoleOp :: r) Int
 printInventory env cases =
   do
@@ -1233,6 +1234,7 @@ printInventory env cases =
 inventoryLine : Env -> Case -> String
 inventoryLine env c =
   TInventory.inventoryJson
+    "family"
     c.caseName
     c.caseCost
     c.caseMatrix
