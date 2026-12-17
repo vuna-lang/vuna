@@ -216,6 +216,8 @@ export record Family(..) where
   familyFeatures : List String
   -- | 只能编译执行的 case（`[case].interp_compile`；相对 family 的 case 名）。
   familyInterpCompile : List String
+  -- | 成员级 tag（`[family.members.<member>].tags`；成员名是 case 名的最后一段）。
+  familyMemberTags : List (String, List String)
 
 -- | suite 全局配置与解析出的 family 列表。
 export record Suite(..) where
@@ -444,6 +446,23 @@ matrixTags = Matrix.tagsOf
 export areaTags : List String -> List String
 areaTags areas = map (\a => "area:${a}") areas
 
+-- | 成员的最终 tag：family 级 tag ∪ `[family.members.<member>].tags`（并集去重）。
+--
+-- 成员名的匹配键是 case 名的最后一段（`<owner>/<family>/<member>` 的 `<member>`），
+-- 因此 manifest 与 discovery 用的是同一个名字。
+export tagsFor : Family -> String -> List String
+tagsFor family id = nubNames $ append family.familyTags $ memberTagsOf family id
+
+-- | 内部：`[family.members.<member>]` 里该成员声明的 tag（未声明给空）。
+memberTagsOf : Family -> String -> List String
+memberTagsOf family id =
+  fromMaybe [] (assocLookup (lastSegment (split "/" id)) family.familyMemberTags)
+
+-- | 内部：关联表查找（名字 → 值）。
+assocLookup : String -> List (String, a) -> Maybe a
+assocLookup _ [] = Nothing
+assocLookup name ((k, v) :: rest) = if name == k then Just v else assocLookup name rest
+
 -- | 内部：校验 family 段落的键都在 `familyKeys` 里（其它段落的条目忽略）。
 checkFamilyKeys : List String -> List TomlEntry -> Check Int
 checkFamilyKeys section entries = checkFamilyKeysGo section entries
@@ -620,7 +639,7 @@ buildFamily suite entries name =
                                 Nothing =>
                                   if memName matrix Matrix.classes then
                                     OkC
-                                      (Family name suite.suiteOwner dir kind opts.familyOptEntry interpOn (boolOr False flags.familyFlagCheck) compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas False "" [] [])
+                                      (Family name suite.suiteOwner dir kind opts.familyOptEntry interpOn (boolOr False flags.familyFlagCheck) compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas False "" [] [] [])
                                   else
                                     err
                                       (sectionText section ++ ": matrix must be tool/pure/pure-cross/effect-common/effect-native/effect-wasm, got `${matrix}`")
@@ -636,12 +655,19 @@ familyNames : List TomlEntry -> List String
 familyNames entries = familyNamesGo entries []
 
 -- | 内部：`familyNames` 的递归主体（逆序累积，最后反转）。
+--
+-- `[family.members...]` 是成员元数据的独立 section，不是 family 名。
 familyNamesGo : List TomlEntry -> List String -> List String
 familyNamesGo [] acc = reverse acc
 familyNamesGo (e :: rest) acc =
   case e.tomlEntrySection of
     ["family", name] =>
-      if memName name acc then familyNamesGo rest acc else familyNamesGo rest (name :: acc)
+      if name == "members" then
+        familyNamesGo rest acc
+      else if memName name acc then
+        familyNamesGo rest acc
+      else
+        familyNamesGo rest (name :: acc)
     _ => familyNamesGo rest acc
 
 -- ---------------------------------------------------------------
@@ -844,7 +870,7 @@ wantCase family source id want =
             $ withExplain lines
             $ mkCase
               id
-              family.familyTags
+              (tagsFor family id)
               family.familyTimeout
               (familyCaseCost family "fast")
               family.familyMatrix
@@ -859,7 +885,7 @@ wantCase family source id want =
             let
               expect = want.fwPath
               lines = ["compile+run ${source}", "expect ${expect}"]
-            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id family.familyTags family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect 0)
+            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect 0)
         SuffixRunOut =>
           if not family.familyCompile || not family.familyRun then
             err "family does not allow compile+run"
@@ -867,7 +893,7 @@ wantCase family source id want =
             let
               out = want.fwPath
               lines = ["compile+run ${source}", "expect ${out}"]
-            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id family.familyTags family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
+            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
         SuffixOut =>
           let
             out = want.fwPath
@@ -880,7 +906,7 @@ wantCase family source id want =
             $ withExplain lines
             $ mkCase
               id
-              family.familyTags
+              (tagsFor family id)
               family.familyTimeout
               (familyCaseCost family "fast")
               family.familyMatrix
@@ -953,7 +979,7 @@ dirCase family caseDir source name =
             $ withExplain ["lint ${source}", "expect ${expected}"]
             $ mkCase
               id
-              family.familyTags
+              (tagsFor family id)
               family.familyTimeout
               (familyCaseCost family "fast")
               family.familyMatrix
@@ -968,7 +994,7 @@ dirCase family caseDir source name =
         exists <- pathExistsFile fixed
         if exists then
           pure
-            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["lint --fix ${source}", "expect ${fixed}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, fixed] 100 (\env => TLint.fixBody env family.familyTimeout source fixed)))))
+            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["lint --fix ${source}", "expect ${fixed}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, fixed] 100 (\env => TLint.fixBody env family.familyTimeout source fixed)))))
         else
           pure (err "expected file not found: ${fixed}")
     KindCheckOk =>
@@ -978,7 +1004,7 @@ dirCase family caseDir source name =
         $ withExplain ["check ${source}"]
         $ mkCase
           id
-          family.familyTags
+          (tagsFor family id)
           family.familyTimeout
           (familyCaseCost family "fast")
           family.familyMatrix
@@ -996,7 +1022,7 @@ dirCase family caseDir source name =
             $ withExplain ["check ${source}", "expect ${diag}"]
             $ mkCase
               id
-              family.familyTags
+              (tagsFor family id)
               family.familyTimeout
               (familyCaseCost family "fast")
               family.familyMatrix
@@ -1011,7 +1037,7 @@ dirCase family caseDir source name =
         exists <- pathExistsFile diag
         if exists then
           pure
-            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${diag}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, diag] 100 (\env => TCheck.sessionCheckBody env source diag)))))
+            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${diag}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, diag] 100 (\env => TCheck.sessionCheckBody env source diag)))))
         else
           pure (err "expected file not found: ${diag}")
     KindAuto =>
@@ -1097,7 +1123,7 @@ fileCase family source base rel =
             $ withExplain ["lint ${source}", "expect ${expected}"]
             $ mkCase
               id
-              family.familyTags
+              (tagsFor family id)
               family.familyTimeout
               (familyCaseCost family "fast")
               family.familyMatrix
@@ -1114,7 +1140,7 @@ fileCase family source base rel =
         exists <- pathExistsFile expected
         if exists then
           pure
-            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected)))))
+            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected)))))
         else
           pure (err "expected file not found: ${expected}")
     KindCheckOk =>
@@ -1124,7 +1150,7 @@ fileCase family source base rel =
         $ withExplain ["check ${source}"]
         $ mkCase
           id
-          family.familyTags
+          (tagsFor family id)
           family.familyTimeout
           (familyCaseCost family "fast")
           family.familyMatrix
@@ -1143,7 +1169,7 @@ fileCase family source base rel =
             $ withExplain ["check ${source}", "expect ${expected}"]
             $ mkCase
               id
-              family.familyTags
+              (tagsFor family id)
               family.familyTimeout
               (familyCaseCost family "fast")
               family.familyMatrix
@@ -1159,7 +1185,7 @@ fileCase family source base rel =
         exists <- pathExistsFile expected
         if exists then
           pure
-            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id family.familyTags family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected)))))
+            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected)))))
         else
           pure (err "expected file not found: ${expected}")
     KindAuto =>
@@ -1172,7 +1198,7 @@ brokenFamilyCase : Family -> String -> Case
 brokenFamilyCase family msg =
   brokenCase
     "${family.familyOwner}/${family.familyName}/__missing__"
-    family.familyTags
+    (tagsFor family "${family.familyOwner}/${family.familyName}/__missing__")
     family.familyTimeout
     "slow"
     family.familyMatrix
@@ -1201,6 +1227,32 @@ withFamilyMeta : Suite -> Family -> Case -> Case
 withFamilyMeta suite family c =
   { c | caseFeatures = family.familyFeatures, caseManifest = manifestFileOf suite family }
 
+-- | 内部：成员名的匹配键——case 名的最后一段（`<owner>/<family>/<member>` 的 `<member>`）。
+caseMemberKey : Case -> String
+caseMemberKey c = lastSegment (split "/" c.caseName)
+
+-- | 内部：manifest 声明了元数据、但 discovery 里没有对应成员的名字（拼错）。
+unknownMemberNames : Family -> List Case -> List String
+unknownMemberNames family cases =
+  missingNames (map firstOf family.familyMemberTags) (map caseMemberKey cases)
+
+-- | 内部：`declared` 里不在 `present` 中的名字（保持声明顺序）。
+missingNames : List String -> List String -> List String
+missingNames [] _ = []
+missingNames (name :: rest) present =
+  if memName name present then missingNames rest present else name :: missingNames rest present
+
+-- | 内部：声明了但没发现的成员 → 报错 case（id 用成员名，消息带 manifest 文件名）。
+unknownMemberCase : Suite -> Family -> String -> Case
+unknownMemberCase suite family name =
+  brokenCase
+    "${family.familyOwner}/${family.familyName}/${name}"
+    (tagsFor family "${family.familyOwner}/${family.familyName}/${name}")
+    family.familyTimeout
+    "slow"
+    family.familyMatrix
+    "${manifestFileOf suite family}: [family.members.${name}] 没有对应成员 case（匹配键是 case 名的最后一段）"
+
 -- | 内部：按 entry 选 discovery 方式（有 entry → 目录型；否则文件型）。
 discoverFamily : {r : Row} -> Suite -> Family -> Eff (EffLabel FsOp :: r) (List Case)
 discoverFamily suite family =
@@ -1212,7 +1264,10 @@ discoverFamily suite family =
         case family.familyEntry of
           Just entry => discoverDirFamily suite family entry
           Nothing => discoverFileFamily suite family
-    pure (map (withFamilyMeta suite family) cases)
+    pure $ let
+        keep = map (withFamilyMeta suite family)
+        unknown = map (unknownMemberCase suite family) (unknownMemberNames family cases)
+      in append (keep cases) (keep unknown)
 
 -- ---------------------------------------------------------------
 -- 对外入口
@@ -1312,31 +1367,114 @@ parseManifestPolicy entries =
           )
     )
 
+-- | `[family.members.<member>]` 段允许的键（成员级元数据目前只有 tag）。
+manifestMemberKeys : List String
+manifestMemberKeys = ["tags"]
+
+-- | 内部：manifest 里声明的成员名（按首次出现顺序）。
+manifestMemberNames : List TomlEntry -> List String
+manifestMemberNames entries = manifestMemberNamesGo entries []
+
+-- | 内部：`manifestMemberNames` 的递归主体（逆序累积，最后反转）。
+manifestMemberNamesGo : List TomlEntry -> List String -> List String
+manifestMemberNamesGo [] acc = reverse acc
+manifestMemberNamesGo (e :: rest) acc =
+  case e.tomlEntrySection of
+    ["family", "members", name] =>
+      if memName name acc then
+        manifestMemberNamesGo rest acc
+      else
+        manifestMemberNamesGo rest (name :: acc)
+    _ => manifestMemberNamesGo rest acc
+
+-- | 内部：`[family.members]` 只是成员表的父段，成员必须写成 `[family.members.<member>]`。
+bareMembersError : String -> List TomlEntry -> Maybe String
+bareMembersError file entries = bareMembersErrorGo file entries
+
+-- | 内部：`bareMembersError` 的递归主体。
+bareMembersErrorGo : String -> List TomlEntry -> Maybe String
+bareMembersErrorGo _ [] = Nothing
+bareMembersErrorGo file (e :: rest) =
+  if samePathText e.tomlEntrySection ["family", "members"] then
+    Just "${file}: [family.members] 需要写成 [family.members.<member>]"
+  else
+    bareMembersErrorGo file rest
+
+-- | 内部：校验成员段的键都在 `manifestMemberKeys` 里（未知键带文件名与成员名）。
+checkMemberKeys : String -> String -> List TomlEntry -> Check Int
+checkMemberKeys file name entries = checkMemberKeysGo file name ["family", "members", name] entries
+
+-- | 内部：`checkMemberKeys` 的递归主体。
+checkMemberKeysGo : String -> String -> List String -> List TomlEntry -> Check Int
+checkMemberKeysGo _ _ _ [] = OkC 0
+checkMemberKeysGo file name section (e :: rest) =
+  if samePathText e.tomlEntrySection section then
+    if memName e.tomlEntryKey manifestMemberKeys then
+      checkMemberKeysGo file name section rest
+    else
+      err "${file}: [family.members.${name}] unknown key `${e.tomlEntryKey}`"
+  else
+    checkMemberKeysGo file name section rest
+
+-- | 内部：解析一个成员段（只接受 `tags`；空成员名报错）。
+parseManifestMember : String -> List TomlEntry -> String -> Check (String, List String)
+parseManifestMember file entries name =
+  if name == "" then
+    err "${file}: 成员名为空（写成 [family.members.<member>]）"
+  else
+    case checkMemberKeys file name entries of
+      ErrC e => ErrC e
+      OkC _ =>
+        case getList ["family", "members", name] "tags" entries of
+          ErrC e => ErrC e
+          OkC tags => OkC (name, listOr [] tags)
+
+-- | 内部：全部成员段 → 成员名到 tag 的映射。
+parseManifestMembers : String -> List TomlEntry -> Check (List (String, List String))
+parseManifestMembers file entries =
+  parseManifestMembersGo file entries (manifestMemberNames entries)
+
+-- | 内部：`parseManifestMembers` 的递归主体。
+parseManifestMembersGo : String -> List TomlEntry -> List String -> Check (List (String, List String))
+parseManifestMembersGo _ _ [] = OkC []
+parseManifestMembersGo file entries (name :: rest) =
+  case parseManifestMember file entries name of
+    ErrC e => ErrC e
+    OkC pair => parseManifestMembersGo file entries rest >>= (\more => OkC (pair :: more))
+
 -- | 内部：解析一个 family manifest；`dirRel` 是 manifest 目录相对包根的路径。
 parseManifestFamily : Suite -> String -> List TomlEntry -> Check Family
 parseManifestFamily suite dirRel entries =
-  bind (parseManifestMeta entries) (
-      \meta =>
-        bind (parseManifestStages entries) (
-            \stages =>
-              bind (parseManifestPolicy entries) (
-                  \policy =>
-                    if not (memName meta.mmMatrix Matrix.classes) then
-                      err "family manifest 的 [case].matrix 未知：${meta.mmMatrix}"
-                    else
-                      case parseFamilyKind stages.msKind of
-                        Nothing => err "family manifest 的 [family].kind 未知：${stages.msKind}"
-                        Just kind =>
-                          let
-                            interpOn = boolOr True stages.msInterp
-                            checkOn = boolOr False stages.msCheck
-                            compileOn = boolOr True stages.msCompile
-                            runOn = boolOr True stages.msRun
-                            tags = append meta.mmTags $ append (matrixTags meta.mmMatrix) $ areaTags meta.mmAreas
-                          in OkC (Family meta.mmName suite.suiteOwner "${dirRel}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost meta.mmFeatures meta.mmInterpCompile)
-                )
-          )
-    )
+  let
+    file = "${dirRel}/case.toml"
+  in case bareMembersError file entries of
+    Just msg => err msg
+    Nothing =>
+      case parseManifestMeta entries of
+        ErrC e => ErrC e
+        OkC meta =>
+          case parseManifestStages entries of
+            ErrC e => ErrC e
+            OkC stages =>
+              case parseManifestPolicy entries of
+                ErrC e => ErrC e
+                OkC policy =>
+                  case parseManifestMembers file entries of
+                    ErrC e => ErrC e
+                    OkC members =>
+                      if not (memName meta.mmMatrix Matrix.classes) then
+                        err "family manifest 的 [case].matrix 未知：${meta.mmMatrix}"
+                      else
+                        case parseFamilyKind stages.msKind of
+                          Nothing => err "family manifest 的 [family].kind 未知：${stages.msKind}"
+                          Just kind =>
+                            let
+                              interpOn = boolOr True stages.msInterp
+                              checkOn = boolOr False stages.msCheck
+                              compileOn = boolOr True stages.msCompile
+                              runOn = boolOr True stages.msRun
+                              tags = append meta.mmTags $ append (matrixTags meta.mmMatrix) $ areaTags meta.mmAreas
+                            in OkC (Family meta.mmName suite.suiteOwner "${dirRel}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost meta.mmFeatures meta.mmInterpCompile members)
 
 -- | 内部：发现 `tests/` 下的 family manifest，追加带 `[family]` 的 family。
 appendManifestFamilies : {r : Row} -> Suite -> Eff (EffLabel FsOp :: r) (Check Suite)
