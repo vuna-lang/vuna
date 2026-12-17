@@ -96,7 +96,7 @@ jobs:
           push: true
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      # proof 的树身份：git tree sha 不随 rebase 变，所以 bump PR 与合并后的提交同树同号。
+      # proof 的树身份：git tree sha 不随 rebase 变，所以 merge_group 的 tree 与落地提交同号。
       - name: 树身份
         id: t
         run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"

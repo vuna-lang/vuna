@@ -10,7 +10,7 @@ on:
         required: false
         type: boolean
         default: false
-      # bump PR 上自举链的结论。false = 链失败：`run` 不启动，`gate` 直接失败，让
+      # bump 批次上自举链的结论。false = 链失败：`run` 不启动，`gate` 直接失败，让
       # required check `verify / gate` 立刻有结论（而不是停在 Expected）。
       chain-ok:
         required: false
