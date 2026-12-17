@@ -12,6 +12,7 @@ import Vunac.Frontend.Toml
 import Test.Expect
 import Test.Schedule
 import Base.Data.Maybe
+import Base.Data.Sort
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
@@ -298,6 +299,9 @@ parseOmissionRow fields =
     (\name => bind (strField "issue" fields) (\issue => bind (strField "reason" fields) (\reason => OkC (Omission name issue reason))))
 
 -- | 内部：读 `checks/specs/*.toml`；目录不存在时为空。
+--
+-- 结果按 check 名（C 字典序）排序：`fsReadDir` 的顺序不是契约，而跨切片去重依赖计划
+-- 顺序，排序保证「同一 profile + 同一改动 → 同一计划」。
 loadCaseChecks : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check (List CheckSpec))
 loadCaseChecks root =
   do
@@ -308,7 +312,13 @@ loadCaseChecks root =
     else
       do
         names <- fsReadDir dir
-        loadCaseChecksGo root names []
+        loaded <- loadCaseChecksGo root names []
+        pure (sortChecks loaded)
+
+-- | 内部：按 check 名排序。
+sortChecks : Check (List CheckSpec) -> Check (List CheckSpec)
+sortChecks (ErrC e) = ErrC e
+sortChecks (OkC checks) = OkC (sortBy (\a, b => checkNameOf a <= checkNameOf b) checks)
 
 -- | 内部：逐个读取 spec 文件；非 `.toml` 项跳过。
 loadCaseChecksGo : {r : Row} -> String -> List String -> List CheckSpec -> Eff (EffLabel FsOp :: r) (Check (List CheckSpec))
