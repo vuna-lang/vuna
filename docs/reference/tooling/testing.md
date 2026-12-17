@@ -213,7 +213,9 @@ suite、包内 case 与 verify 共用同一套逐条报告：每条 case 完成�
 
 ## 模块 case（`tests/**/*.vuna`）
 
-`tests/` 下路径各段都是模块名（大写开头）的 `.vuna` 是一个普通模块（`module <Name> where`），
+`tests/` 下路径各段都是模块名（大写开头）的 `.vuna` 是一个普通模块：模块名 = `Tests.<相对路径>`
+（`tests/Smoke.vuna` ⇒ `Tests.Smoke`）。`module` 头可选；迁移窗口内旧的短名头
+（`module Smoke where`）按 `Tests.Smoke` 接受，源码迁移完成后只认全名。
 每条用例是一个导出的 `case_<binding> : TCase.TestFn` 声明；docstring 的 tag 是这条用例的元数据：
 
 ```vuna

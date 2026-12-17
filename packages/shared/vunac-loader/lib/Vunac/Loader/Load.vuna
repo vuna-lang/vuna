@@ -639,10 +639,18 @@ exportItemsAll tbl prefix decls imports (item :: rest) =
 validateModuleHeader : String -> Maybe ModDecl -> Check Unit
 validateModuleHeader label Nothing = OkC MkUnit
 validateModuleHeader label (Just (ModDecl declared hasList items _ _ _ sp)) =
-  if declared == label then
+  if declared == label || declared == legacyTestHeaderLabel label then
     OkC MkUnit
   else
     rnAt1 (nodeRefSpan sp) (ModuleNameMismatch declared) declared
+
+-- | 内部：`tests/` 迁移窗口内，`Tests.X` 允许写成旧头 `X`。
+-- BOOTSTRAP-TODO(0.1.0-alpha.9): 源码迁移完成后删除。
+legacyTestHeaderLabel : String -> String
+legacyTestHeaderLabel label =
+  case stripRootPrefix testModulesPrefix label of
+    Just rel => rel
+    Nothing => ""
 
 opaqueNamesOf : String -> List OpacitySpec -> List String
 opaqueNamesOf prefix [] = []
