@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/incr-src\" \"$TMPDIR/incr-cache\"; mkdir -p \"$TMPDIR/incr-cache\" \"$TMPDIR/incr-src\"; cp -r \"$VUNA_SUITE_ROOT/packages/shared/base\" \"$VUNA_SUITE_ROOT/packages/shared/core\" \"$TMPDIR/incr-src/\"; TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNAC\" check \"$TMPDIR/incr-src/base\" >/dev/null 2>&1'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/incr-src\" \"$TMPDIR/incr-cache\"; mkdir -p \"$TMPDIR/incr-cache\" \"$TMPDIR/incr-src\"; cp -r \"$VUNA_SUITE_ROOT/packages/shared/base\" \"$VUNA_SUITE_ROOT/packages/shared/prelude\" \"$TMPDIR/incr-src/\"; TMPDIR=\"$TMPDIR/incr-cache\" \"$VUNAC\" check \"$TMPDIR/incr-src/base\" >/dev/null 2>&1'"]
 merge = true
 timeout = 300
 exit = 0

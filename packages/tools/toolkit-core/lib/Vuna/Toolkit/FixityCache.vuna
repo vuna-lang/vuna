@@ -186,7 +186,7 @@ fixitiesForCtx (FixityEnv ctxCache modCache parseCache) ctx path sf =
       case cacheLookup modKey modCache of
         Just ms => ms
         Nothing => []
-    -- 显式 import 闭包不含自动注入的 `Core`：包里没有 `core` 依赖时（最小包 / 单文件）
+    -- 显式 import 闭包不含自动注入的 `Core`：包里没有 `vuna-prelude` 依赖时（最小包 / 单文件）
     -- 磁盘上找不到它。预置内建模块，fixity 解析与完整加载路径保持同一条「Core 总是可见」口径。
     modsWithBuiltin = withCoreSurface ctx mods
   in do

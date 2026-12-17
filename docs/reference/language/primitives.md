@@ -38,7 +38,7 @@
 
   | 声明             | canonical 符号                       | 来源                                 | 常量                                              |
   | ---------------- | ------------------------------------ | ------------------------------------ | ------------------------------------------------- |
-  | `Bool`           | `Core.Bool`                          | `packages/shared/core/lib/Core.vuna` | `Base.Intrinsics.boolTypeName`                    |
+  | `Bool`           | `Core.Bool`                          | `packages/shared/prelude/lib/Core.vuna` | `Base.Intrinsics.boolTypeName`                    |
   | `True` / `False` | `Core.Bool.True` / `Core.Bool.False` | 同上                                 | `boolTrueCtor` / `boolFalseCtor`                  |
   | `List`           | `Core.List`（`(::)` / `Nil`）        | 同上                                 | `listFamilyName` / `listConsCtor` / `listNilCtor` |
   | `Nat`            | `Core.Nat`（`Zero` / `Succ`）        | 同上                                 | `natTypeName` / `natZeroCtor` / `natSuccCtor`     |

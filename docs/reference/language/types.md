@@ -316,7 +316,7 @@ linear data Token : Type where
 拒绝），因为 `Monad.bind` 的函数参数不是线性箭头。
 
 **边界：线性续延进不了 `do` 块。** `Eff` 的 thunk 字段是 ω 位置
-（`MkEff : (EffUnit -> a) -> Eff r a`，构造子只在 `core` 内可见），所以
+（`MkEff : (EffUnit -> a) -> Eff r a`，构造子只在 `Core` 内可见），所以
 `do` 脱糖出的 `>>=` 续延（`a -> m b`）一旦捕获 `(1 k)` 就报 `TC_LinearCaptureEscapes`
 （同 `dt_err/161`）；`MkEff` 也不导出，base 无法自己写一个线性 bind。`k` 目前只能在
 `opH` 体里直接消费（`k x` 或 `discardLinFun k`）。要让 `do` 块持有它，需要一个**线性

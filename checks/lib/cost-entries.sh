@@ -2,8 +2,8 @@
 # checks.vuna-cost-audit（vuna-cost-entries）：代价表条目的三道门禁。
 #
 #   1. 键可解析：`vuna cost report --format json` 的每个 `Base.*` 键都能在对应源码里
-#      找到 `export`；每个 `@vuna@prim_*` 键都能在 base / core 源码里找到字面量。
-#   2. 覆盖：base / core 里出现的全部 `@vuna@prim_*` 字面量都在 entries 或 unmodeled
+#      找到 `export`；每个 `@vuna@prim_*` 键都能在 base / prelude 源码里找到字面量。
+#   2. 覆盖：base / prelude 里出现的全部 `@vuna@prim_*` 字面量都在 entries 或 unmodeled
 #      里，unmodeled 的 key 必须真实存在。键唯一 / 不重叠 / 条目数这些纯表形状由
 #      `packages/tools/cost/tests/Table.vuna` 断言，这里不再重复。
 #   3. 可证伪：每条带 probe 的条目在 N/2N/4N（64/128/256）上跑确定性计数。声明界在 N
@@ -23,7 +23,7 @@ fi
 : "${VUNA_TOOLCHAIN:?VUNA_TOOLCHAIN 未设置}"
 
 BASE=${VUNA_BASE:-$PWD/packages/shared/base}
-CORE=$PWD/packages/shared/core/lib
+CORE=$PWD/packages/shared/prelude/lib
 PROBE_SRC=checks/fixtures/vuna-cost-entry-probe/apps/Main.vuna
 SIZES="64 128 256"
 TAB=$(printf '\t')
@@ -59,7 +59,7 @@ resolve_key() { # key
   case "$key" in
     @vuna@*)
       grep -rqF -e "$key" "$BASE/lib" "$CORE" ||
-        fail "$key: primitive not found in base/core"
+        fail "$key: primitive not found in base/prelude"
       ;;
     Base.*)
       mod=${key%.*}
@@ -122,8 +122,8 @@ write_manifest() { # base-dir manifest
 run_probes() {
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/vuna-cost-entries.XXXXXX")
   probe="$WORK/probe"
-  mkdir -p "$probe/apps"
-  cp "$PROBE_SRC" "$probe/apps/Main.vuna"
+  mkdir -p "$probe/app"
+  cp "$PROBE_SRC" "$probe/app/Main.vuna"
   write_manifest "$BASE" "$probe/vuna.toml"
   export VUNA_PKG_STATE="$WORK/state"
 
