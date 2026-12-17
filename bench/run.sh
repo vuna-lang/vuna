@@ -119,73 +119,233 @@ note() {
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --runs) [ $# -ge 2 ] || die "--runs needs a value"; RUNS=$2; shift 2 ;;
-    --runs=*) RUNS=${1#*=}; shift ;;
-    --warmup) [ $# -ge 2 ] || die "--warmup needs a value"; WARMUP=$2; shift 2 ;;
-    --warmup=*) WARMUP=${1#*=}; shift ;;
-    --target) [ $# -ge 2 ] || die "--target needs a value"; TARGET=$2; shift 2 ;;
-    --target=*) TARGET=${1#*=}; shift ;;
-    --only) [ $# -ge 2 ] || die "--only needs a value"; ONLY="$ONLY $2"; shift 2 ;;
-    --only=*) ONLY="$ONLY ${1#*=}"; shift ;;
-    --tier) [ $# -ge 2 ] || die "--tier needs a value"; TIER_FILTER="$TIER_FILTER $2"; shift 2 ;;
-    --tier=*) TIER_FILTER="$TIER_FILTER ${1#*=}"; shift ;;
-    --isolate-store) STORE_MODE=isolated; shift ;;
-    --shared-store) STORE_MODE=shared; shift ;;
-    --c-ref) [ $# -ge 2 ] || die "--c-ref needs a value"; C_REF=$2; shift 2 ;;
-    --c-ref=*) C_REF=${1#*=}; shift ;;
-    --no-c-ref) C_REF=off; shift ;;
-    --alloc-top) ALLOC_TOP=1; shift ;;
-    --timeout-x) [ $# -ge 2 ] || die "--timeout-x needs a value"; TIMEOUT_X=$2; shift 2 ;;
-    --timeout-x=*) TIMEOUT_X=${1#*=}; shift ;;
-    --timeout-min-ms) [ $# -ge 2 ] || die "--timeout-min-ms needs a value"; TIMEOUT_MIN_MS=$2; shift 2 ;;
-    --timeout-min-ms=*) TIMEOUT_MIN_MS=${1#*=}; shift ;;
-    --timeout-max-ms) [ $# -ge 2 ] || die "--timeout-max-ms needs a value"; TIMEOUT_MAX_MS=$2; shift 2 ;;
-    --timeout-max-ms=*) TIMEOUT_MAX_MS=${1#*=}; shift ;;
-    --probe-timeout-ms) [ $# -ge 2 ] || die "--probe-timeout-ms needs a value"; PROBE_TIMEOUT_MS=$2; shift 2 ;;
-    --probe-timeout-ms=*) PROBE_TIMEOUT_MS=${1#*=}; shift ;;
-    --list) LIST=1; shift ;;
-    --compiler) [ $# -ge 2 ] || die "--compiler needs a value"; VUNA_BIN=$2; shift 2 ;;
-    --compiler=*) VUNA_BIN=${1#*=}; shift ;;
-    --cc) [ $# -ge 2 ] || die "--cc needs a value"; CC_BIN=$2; shift 2 ;;
-    --cc=*) CC_BIN=${1#*=}; shift ;;
-    --json|--save) [ $# -ge 2 ] || die "$1 needs a value"; JSON_OUT=$2; shift 2 ;;
-    --json=*|--save=*) JSON_OUT=${1#*=}; shift ;;
-    --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
-    --baseline=*) BASELINE=${1#*=}; shift ;;
-    --accept) [ $# -ge 2 ] || die "--accept needs a value"; VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}$2"; shift 2 ;;
-    --accept=*) VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}${1#*=}"; shift ;;
-    --check) CHECK=1; shift ;;
-    --ratio-only) RATIO_ONLY=1; shift ;;
-    --ratio-cpu-fail-threshold) [ $# -ge 2 ] || die "--ratio-cpu-fail-threshold needs a value"; RATIO_CPU_FAIL_THRESHOLD=$2; shift 2 ;;
-    --ratio-cpu-fail-threshold=*) RATIO_CPU_FAIL_THRESHOLD=${1#*=}; shift ;;
-    --threshold) [ $# -ge 2 ] || die "--threshold needs a value"; THRESHOLD=$2; shift 2 ;;
-    --threshold=*) THRESHOLD=${1#*=}; shift ;;
-    --fail-threshold) [ $# -ge 2 ] || die "--fail-threshold needs a value"; FAIL_THRESHOLD=$2; shift 2 ;;
-    --fail-threshold=*) FAIL_THRESHOLD=${1#*=}; shift ;;
-    --artifact-threshold) [ $# -ge 2 ] || die "--artifact-threshold needs a value"; ARTIFACT_THRESHOLD=$2; shift 2 ;;
-    --artifact-threshold=*) ARTIFACT_THRESHOLD=${1#*=}; shift ;;
-    --strict) STRICT=1; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --runs)
+      [ $# -ge 2 ] || die "--runs needs a value"
+      RUNS=$2
+      shift 2
+      ;;
+    --runs=*)
+      RUNS=${1#*=}
+      shift
+      ;;
+    --warmup)
+      [ $# -ge 2 ] || die "--warmup needs a value"
+      WARMUP=$2
+      shift 2
+      ;;
+    --warmup=*)
+      WARMUP=${1#*=}
+      shift
+      ;;
+    --target)
+      [ $# -ge 2 ] || die "--target needs a value"
+      TARGET=$2
+      shift 2
+      ;;
+    --target=*)
+      TARGET=${1#*=}
+      shift
+      ;;
+    --only)
+      [ $# -ge 2 ] || die "--only needs a value"
+      ONLY="$ONLY $2"
+      shift 2
+      ;;
+    --only=*)
+      ONLY="$ONLY ${1#*=}"
+      shift
+      ;;
+    --tier)
+      [ $# -ge 2 ] || die "--tier needs a value"
+      TIER_FILTER="$TIER_FILTER $2"
+      shift 2
+      ;;
+    --tier=*)
+      TIER_FILTER="$TIER_FILTER ${1#*=}"
+      shift
+      ;;
+    --isolate-store)
+      STORE_MODE=isolated
+      shift
+      ;;
+    --shared-store)
+      STORE_MODE=shared
+      shift
+      ;;
+    --c-ref)
+      [ $# -ge 2 ] || die "--c-ref needs a value"
+      C_REF=$2
+      shift 2
+      ;;
+    --c-ref=*)
+      C_REF=${1#*=}
+      shift
+      ;;
+    --no-c-ref)
+      C_REF=off
+      shift
+      ;;
+    --alloc-top)
+      ALLOC_TOP=1
+      shift
+      ;;
+    --timeout-x)
+      [ $# -ge 2 ] || die "--timeout-x needs a value"
+      TIMEOUT_X=$2
+      shift 2
+      ;;
+    --timeout-x=*)
+      TIMEOUT_X=${1#*=}
+      shift
+      ;;
+    --timeout-min-ms)
+      [ $# -ge 2 ] || die "--timeout-min-ms needs a value"
+      TIMEOUT_MIN_MS=$2
+      shift 2
+      ;;
+    --timeout-min-ms=*)
+      TIMEOUT_MIN_MS=${1#*=}
+      shift
+      ;;
+    --timeout-max-ms)
+      [ $# -ge 2 ] || die "--timeout-max-ms needs a value"
+      TIMEOUT_MAX_MS=$2
+      shift 2
+      ;;
+    --timeout-max-ms=*)
+      TIMEOUT_MAX_MS=${1#*=}
+      shift
+      ;;
+    --probe-timeout-ms)
+      [ $# -ge 2 ] || die "--probe-timeout-ms needs a value"
+      PROBE_TIMEOUT_MS=$2
+      shift 2
+      ;;
+    --probe-timeout-ms=*)
+      PROBE_TIMEOUT_MS=${1#*=}
+      shift
+      ;;
+    --list)
+      LIST=1
+      shift
+      ;;
+    --compiler)
+      [ $# -ge 2 ] || die "--compiler needs a value"
+      VUNA_BIN=$2
+      shift 2
+      ;;
+    --compiler=*)
+      VUNA_BIN=${1#*=}
+      shift
+      ;;
+    --cc)
+      [ $# -ge 2 ] || die "--cc needs a value"
+      CC_BIN=$2
+      shift 2
+      ;;
+    --cc=*)
+      CC_BIN=${1#*=}
+      shift
+      ;;
+    --json | --save)
+      [ $# -ge 2 ] || die "$1 needs a value"
+      JSON_OUT=$2
+      shift 2
+      ;;
+    --json=* | --save=*)
+      JSON_OUT=${1#*=}
+      shift
+      ;;
+    --baseline)
+      [ $# -ge 2 ] || die "--baseline needs a value"
+      BASELINE=$2
+      shift 2
+      ;;
+    --baseline=*)
+      BASELINE=${1#*=}
+      shift
+      ;;
+    --accept)
+      [ $# -ge 2 ] || die "--accept needs a value"
+      VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}$2"
+      shift 2
+      ;;
+    --accept=*)
+      VUNA_ACCEPT="${VUNA_ACCEPT:-}${VUNA_ACCEPT:+,}${1#*=}"
+      shift
+      ;;
+    --check)
+      CHECK=1
+      shift
+      ;;
+    --ratio-only)
+      RATIO_ONLY=1
+      shift
+      ;;
+    --ratio-cpu-fail-threshold)
+      [ $# -ge 2 ] || die "--ratio-cpu-fail-threshold needs a value"
+      RATIO_CPU_FAIL_THRESHOLD=$2
+      shift 2
+      ;;
+    --ratio-cpu-fail-threshold=*)
+      RATIO_CPU_FAIL_THRESHOLD=${1#*=}
+      shift
+      ;;
+    --threshold)
+      [ $# -ge 2 ] || die "--threshold needs a value"
+      THRESHOLD=$2
+      shift 2
+      ;;
+    --threshold=*)
+      THRESHOLD=${1#*=}
+      shift
+      ;;
+    --fail-threshold)
+      [ $# -ge 2 ] || die "--fail-threshold needs a value"
+      FAIL_THRESHOLD=$2
+      shift 2
+      ;;
+    --fail-threshold=*)
+      FAIL_THRESHOLD=${1#*=}
+      shift
+      ;;
+    --artifact-threshold)
+      [ $# -ge 2 ] || die "--artifact-threshold needs a value"
+      ARTIFACT_THRESHOLD=$2
+      shift 2
+      ;;
+    --artifact-threshold=*)
+      ARTIFACT_THRESHOLD=${1#*=}
+      shift
+      ;;
+    --strict)
+      STRICT=1
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
 
-case $RUNS in ''|*[!0-9]*|0) die "--runs must be a positive integer" ;; esac
+case $RUNS in '' | *[!0-9]* | 0) die "--runs must be a positive integer" ;; esac
 case $WARMUP in *[!0-9]*) die "--warmup must be a non-negative integer" ;; esac
-case $THRESHOLD in ''|*[!0-9]*|0) die "--threshold must be a positive integer (percent)" ;; esac
-case $FAIL_THRESHOLD in ''|*[!0-9]*|0) die "--fail-threshold must be a positive integer (percent)" ;; esac
+case $THRESHOLD in '' | *[!0-9]* | 0) die "--threshold must be a positive integer (percent)" ;; esac
+case $FAIL_THRESHOLD in '' | *[!0-9]* | 0) die "--fail-threshold must be a positive integer (percent)" ;; esac
 case $ARTIFACT_THRESHOLD in *[!0-9]*) die "--artifact-threshold must be a non-negative integer (percent)" ;; esac
 case $TIMEOUT_X in *[!0-9]*) die "--timeout-x must be a non-negative integer" ;; esac
-case $TIMEOUT_MIN_MS in ''|*[!0-9]*) die "--timeout-min-ms must be a non-negative integer" ;; esac
-case $TIMEOUT_MAX_MS in ''|*[!0-9]*) die "--timeout-max-ms must be a non-negative integer" ;; esac
-case $PROBE_TIMEOUT_MS in ''|*[!0-9]*) die "--probe-timeout-ms must be a non-negative integer" ;; esac
+case $TIMEOUT_MIN_MS in '' | *[!0-9]*) die "--timeout-min-ms must be a non-negative integer" ;; esac
+case $TIMEOUT_MAX_MS in '' | *[!0-9]*) die "--timeout-max-ms must be a non-negative integer" ;; esac
+case $PROBE_TIMEOUT_MS in '' | *[!0-9]*) die "--probe-timeout-ms must be a non-negative integer" ;; esac
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
-case $RATIO_CPU_FAIL_THRESHOLD in ''|*[!0-9]*) die "--ratio-cpu-fail-threshold must be a non-negative integer (percent)" ;; esac
+case $RATIO_CPU_FAIL_THRESHOLD in '' | *[!0-9]*) die "--ratio-cpu-fail-threshold must be a non-negative integer (percent)" ;; esac
 [ "$RATIO_CPU_FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--ratio-cpu-fail-threshold must be >= --threshold"
 case $TARGET in
   native) TARGETS="native" ;;
   wasm) TARGETS="wasm" ;;
-  both|all) TARGETS="native wasm" ;;
+  both | all) TARGETS="native wasm" ;;
   *) die "--target must be native, wasm, both or all" ;;
 esac
 
@@ -208,9 +368,15 @@ BENCHES=""
 
 bench_meta() { # name key default
   local dir=${BENCH_DIR[$1]:-}
-  [ -n "$dir" ] || { printf '%s' "$3"; return; }
+  [ -n "$dir" ] || {
+    printf '%s' "$3"
+    return
+  }
   local f=$dir/$1.bench
-  [ -f "$f" ] || { printf '%s' "$3"; return; }
+  [ -f "$f" ] || {
+    printf '%s' "$3"
+    return
+  }
   local v
   v=$(sed -n "s/^$2=//p" "$f" | tail -n 1)
   printf '%s' "${v:-$3}"
@@ -247,7 +413,7 @@ target_allowed() { # target allowed_csv
 discover_benchmarks
 [ -n "$BENCHES" ] || die "no benchmarks found under bench/programs/t*/*"
 
-case $C_REF in auto|on|off) ;; *) die "--c-ref must be auto, on or off" ;; esac
+case $C_REF in auto | on | off) ;; *) die "--c-ref must be auto, on or off" ;; esac
 
 if [ -n "$TIER_FILTER" ]; then
   filtered=""
@@ -409,7 +575,11 @@ measure_sample() {
   "$TIMESTAT" --timeout-ms "$RUN_TIMEOUT_MS" --repeat "$MS_K" --log "$MS_LOG" \
     ${envs[@]+"${envs[@]}"} -- "${MS_CMD[@]}" >"$WORK/sample.out" 2>"$WORK/sample.err" || true
   local w u s r rc
-  w=0; u=0; s=0; r=0; rc=1
+  w=0
+  u=0
+  s=0
+  r=0
+  rc=1
   read -r w u s r rc <"$WORK/sample.out" || true
   SAMPLE_WALL_MS=$(awk -v v="${w:-0}" -v k="$MS_K" 'BEGIN { printf "%.3f", v / 1000 / k }')
   SAMPLE_CPU_MS=$(awk -v u="${u:-0}" -v s="${s:-0}" -v k="$MS_K" 'BEGIN { printf "%.3f", (u + s) / 1000 / k }')
@@ -424,7 +594,11 @@ measure_node_floor() {
   local -a walls=() cpus=() rsses=()
   for i in 1 2 3 4 5; do
     "$TIMESTAT" --timeout-ms 10000 -- "$NODE_BIN" -e '' >"$WORK/node.floor" 2>/dev/null || true
-    w=0; u=0; s=0; r=0; rc=1
+    w=0
+    u=0
+    s=0
+    r=0
+    rc=1
     read -r w u s r rc <"$WORK/node.floor" || true
     walls+=("$(awk -v v="${w:-0}" 'BEGIN { printf "%.3f", v / 1000 }')")
     cpus+=("$(awk -v u="${u:-0}" -v s="${s:-0}" 'BEGIN { printf "%.3f", (u + s) / 1000 }')")
@@ -495,13 +669,13 @@ probe_ref() { # label target prog golden
   expected: $4
   actual:   $out"
   fi
-  printf '%s' $(( (t1 - t0 + 500000) / 1000000 ))
+  printf '%s' $(((t1 - t0 + 500000) / 1000000))
 }
 
 # 超时倍数：缺省按 tier 给，sidecar 的 timeout_x 覆盖。
 tier_timeout_x() { # tier
   case $1 in
-    t5|t6|t10) printf '5' ;;
+    t5 | t6 | t10) printf '5' ;;
     *) printf '3' ;;
   esac
 }
@@ -509,7 +683,10 @@ tier_timeout_x() { # tier
 compute_timeout() { # name t_ref_ms
   local name=$1 t_ref=$2 x ms
   ms=$(bench_meta "$name" timeout_ms "")
-  if [ -n "$ms" ]; then printf '%s' "$ms"; return 0; fi
+  if [ -n "$ms" ]; then
+    printf '%s' "$ms"
+    return 0
+  fi
   x=$(bench_meta "$name" timeout_x "")
   [ -n "$x" ] || x=$TIMEOUT_X
   [ "$x" -gt 0 ] 2>/dev/null || x=$(tier_timeout_x "${BENCH_TIER[$name]}")
@@ -661,8 +838,8 @@ gc_measure() { # name target
           sgc=$(printf '%s' "$stline" | sed -n 's/.* gcus=\([0-9][0-9]*\).*/\1/p')
           egc=$(printf '%s' "$enline" | sed -n 's/.* gcus=\([0-9][0-9]*\).*/\1/p')
           GCU_STARTUP_ALLOC[$key]=${stot:-}
-          GCU_STEADY_ALLOC[$key]=$(( ${etot:-0} - ${stot:-0} ))
-          GCU_STEADY_TIME[$key]=$(( ${egc:-0} - ${sgc:-0} ))
+          GCU_STEADY_ALLOC[$key]=$((${etot:-0} - ${stot:-0}))
+          GCU_STEADY_TIME[$key]=$((${egc:-0} - ${sgc:-0}))
           sm=$(grep ' gc n=' "$log" | awk -v s="${sn:-0}" '
             {
               n = 0; gen = ""
@@ -794,7 +971,10 @@ run_bench() { # name
     dir=$WORK/$name-$t
     if ! build_target "$name" "$t" "$dir"; then
       # wasm 的构建失败记成跳过（后端拒绝该程序）；native 仍是硬失败。
-      if [ "$t" = wasm ]; then SKIP["$name:$t"]=build; continue; fi
+      if [ "$t" = wasm ]; then
+        SKIP["$name:$t"]=build
+        continue
+      fi
       die "$name ($t): build failed (see $WORK/$name.$t.*.log)"
     fi
     case $t in
@@ -831,7 +1011,10 @@ run_bench() { # name
       continue
     fi
     # wasm 在浏览器路径上可能超出 V8 的 wasm 栈（非尾深递归），记跳过而不是中断整轮。
-    if [ "$t" = wasm ]; then SKIP["$name:$t"]=run; continue; fi
+    if [ "$t" = wasm ]; then
+      SKIP["$name:$t"]=run
+      continue
+    fi
     actual=$(capture_target "$t" "${PROGS[$t]}" 2>&1 || true)
     die "$name ($t): output mismatch or crash
   expected: $golden
@@ -952,11 +1135,16 @@ run_bench() { # name
     local gkey="$name:$t"
     if [ -n "${GCU_ALLOC[$gkey]:-}${GCU_TIME[$gkey]:-}${GCU_LIVE[$gkey]:-}${GCU_MEM[$gkey]:-}" ]; then
       local galloc gop gsteady gtime glive gcoll
-      galloc=$(disp "${GCU_ALLOC[$gkey]:-}"); [ "$galloc" = '-' ] || galloc="${galloc}B"
-      gop=$(disp "${GCU_ALLOC_OP[$gkey]:-}"); [ "$gop" = '-' ] || gop="${gop}B/op"
-      gsteady=$(disp "${GCU_STEADY_ALLOC_OP[$gkey]:-}"); [ "$gsteady" = '-' ] || gsteady="${gsteady}B/op"
-      gtime=$(disp "${GCU_TIME[$gkey]:-}"); [ "$gtime" = '-' ] || gtime="${gtime}us"
-      glive=$(disp "${GCU_LIVE[$gkey]:-}"); [ "$glive" = '-' ] || glive="${glive}B"
+      galloc=$(disp "${GCU_ALLOC[$gkey]:-}")
+      [ "$galloc" = '-' ] || galloc="${galloc}B"
+      gop=$(disp "${GCU_ALLOC_OP[$gkey]:-}")
+      [ "$gop" = '-' ] || gop="${gop}B/op"
+      gsteady=$(disp "${GCU_STEADY_ALLOC_OP[$gkey]:-}")
+      [ "$gsteady" = '-' ] || gsteady="${gsteady}B/op"
+      gtime=$(disp "${GCU_TIME[$gkey]:-}")
+      [ "$gtime" = '-' ] || gtime="${gtime}us"
+      glive=$(disp "${GCU_LIVE[$gkey]:-}")
+      [ "$glive" = '-' ] || glive="${glive}B"
       if [ -n "${GCU_COLL_MINOR[$gkey]:-}" ]; then
         gcoll="${GCU_COLL_MINOR[$gkey]}/${GCU_COLL_FULL[$gkey]:-0}"
       else
@@ -1029,7 +1217,7 @@ emit_backend() {
       "${BUILD_POST_MS["$name:$target"]:-0}" "${BUILD_POST_CPU_MS["$name:$target"]:-null}"
   fi
   case "$target" in
-    native|wasm)
+    native | wasm)
       local gkey="$name:$target"
       printf ', "gc": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s, "startup": { "alloc_bytes": %s }, "steady": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s } }' \
         "$(json_or_null "${GCU_ALLOC[$gkey]:-}")" \
@@ -1076,7 +1264,7 @@ emit_json() {
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
   printf '    "arch": "%s",\n' "$(json_escape "$ARCH")"
-  printf '    "nproc": %s,\n' "$(case $NPROC in *[!0-9]*|'') printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
+  printf '    "nproc": %s,\n' "$(case $NPROC in *[!0-9]* | '') printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
   printf '    "loadavg": "%s",\n' "$(json_escape "$LOADAVG")"
   printf '    "runs": %s,\n' "$RUNS"
   printf '    "warmup": %s,\n' "$WARMUP"
@@ -1086,9 +1274,9 @@ emit_json() {
   printf '    "wasm_host_runner": "%s",\n' "$(json_escape "$WASM_RUNNER")"
   printf '    "wasm_opt": "%s",\n' "$(json_escape "$WASM_OPT_VERSION")"
   printf '    "node": "%s",\n' "$(json_escape "$NODE_VERSION")"
-  printf '    "node_startup_ms": %s,\n' "$(case $NODE_STARTUP_MS in ''|*[!0-9.]*) printf 'null' ;; *) printf '%s' "$NODE_STARTUP_MS" ;; esac)"
-  printf '    "node_startup_cpu_ms": %s,\n' "$(case $NODE_STARTUP_CPU_MS in ''|*[!0-9.]*) printf 'null' ;; *) printf '%s' "$NODE_STARTUP_CPU_MS" ;; esac)"
-  printf '    "node_rss_kb": %s,\n' "$(case $NODE_RSS_KB in ''|*[!0-9]*) printf 'null' ;; *) printf '%s' "$NODE_RSS_KB" ;; esac)"
+  printf '    "node_startup_ms": %s,\n' "$(case $NODE_STARTUP_MS in '' | *[!0-9.]*) printf 'null' ;; *) printf '%s' "$NODE_STARTUP_MS" ;; esac)"
+  printf '    "node_startup_cpu_ms": %s,\n' "$(case $NODE_STARTUP_CPU_MS in '' | *[!0-9.]*) printf 'null' ;; *) printf '%s' "$NODE_STARTUP_CPU_MS" ;; esac)"
+  printf '    "node_rss_kb": %s,\n' "$(case $NODE_RSS_KB in '' | *[!0-9]*) printf 'null' ;; *) printf '%s' "$NODE_RSS_KB" ;; esac)"
   printf '    "wall_method": "CLOCK_MONOTONIC around fork+wait (bench/lib/timestat)",\n'
   printf '    "cpu_method": "wait4 rusage user+sys (bench/lib/timestat)",\n'
   printf '    "rss_method": "wait4 ru_maxrss on every timed sample; max over samples"\n'
@@ -1233,7 +1421,10 @@ print_tier_table() {
   tiers=$(for name in "${ORDER[@]}"; do printf '%s\n' "${BENCH_TIER[$name]}"; done | sort -u)
   for tier in $tiers; do
     for t in $TARGETS; do
-      n=0; vals_w=""; vals_c=""; vals_r=""
+      n=0
+      vals_w=""
+      vals_c=""
+      vals_r=""
       for name in "${ORDER[@]}"; do
         [ "${BENCH_TIER[$name]}" = "$tier" ] || continue
         [ -n "${SKIP["$name:$t"]:-}" ] && continue
@@ -1286,8 +1477,14 @@ baseline_ratio() { # name target kind
 baseline_abs() { # name target kind(wall|cpu|rss)
   local field=median_ms net_field=net_median_ms
   case ${3:-wall} in
-    cpu) field=cpu_ms; net_field=net_cpu_ms ;;
-    rss) field=rss_kb; net_field=net_rss_kb ;;
+    cpu)
+      field=cpu_ms
+      net_field=net_cpu_ms
+      ;;
+    rss)
+      field=rss_kb
+      net_field=net_rss_kb
+      ;;
   esac
   jq -r --arg n "$1" --arg t "$2" --arg f "$field" --arg nf "$net_field" \
     'if $t == "wasm" then (.benchmarks[$n][$t][$nf] // .benchmarks[$n][$t][$f]) else .benchmarks[$n][$t][$f] end // empty' "$BASELINE"
@@ -1398,15 +1595,21 @@ compare_baseline() {
       if [ "$same_machine" = 1 ]; then
         for metric in wall cpu rss; do
           case $metric in
-            cpu) curabs=${CPU["$name:$t"]}
-                 [ "$t" = wasm ] && [ -n "${CPU_NET["$name:$t"]:-}" ] && curabs=${CPU_NET["$name:$t"]}
-                 unit=ms ;;
-            rss) curabs=${RSS["$name:$t"]:-0}
-                 [ "$t" = wasm ] && [ -n "${RSS_NET["$name:$t"]:-}" ] && curabs=${RSS_NET["$name:$t"]}
-                 unit=KB ;;
-            *)   curabs=${MED["$name:$t"]}
-                 [ "$t" = wasm ] && [ -n "${NET["$name:$t"]:-}" ] && curabs=${NET["$name:$t"]}
-                 unit=ms ;;
+            cpu)
+              curabs=${CPU["$name:$t"]}
+              [ "$t" = wasm ] && [ -n "${CPU_NET["$name:$t"]:-}" ] && curabs=${CPU_NET["$name:$t"]}
+              unit=ms
+              ;;
+            rss)
+              curabs=${RSS["$name:$t"]:-0}
+              [ "$t" = wasm ] && [ -n "${RSS_NET["$name:$t"]:-}" ] && curabs=${RSS_NET["$name:$t"]}
+              unit=KB
+              ;;
+            *)
+              curabs=${MED["$name:$t"]}
+              [ "$t" = wasm ] && [ -n "${NET["$name:$t"]:-}" ] && curabs=${NET["$name:$t"]}
+              unit=ms
+              ;;
           esac
           basev=$(baseline_abs "$name" "$t" "$metric")
           if [ -n "$basev" ]; then

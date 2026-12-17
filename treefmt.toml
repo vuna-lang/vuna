@@ -17,3 +17,9 @@ command = "taplo"
 options = ["fmt"]
 includes = ["*.toml"]
 excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]
+
+[formatter.shfmt]
+command = "shfmt"
+options = ["-w", "-i", "2", "-ci"]
+includes = ["*.sh", ".githooks/*"]
+excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]

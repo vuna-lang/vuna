@@ -25,9 +25,9 @@ if [ -n "$bad2" ]; then
 fi
 
 # 多行形态：`err` 单独一行、字符串在下一行（grep -A1 的输出形如 file-line-content）。
-bad3=$(grep -rn -A1 -E '^[[:space:]]*err$' --include='*.vuna' packages/compiler/vunac/lib packages/compiler/vunac-driver/lib packages/shared/vunac-frontend/lib packages/compiler/vunac-core/lib packages/shared/vunac-loader/lib packages/compiler/vunac-elab/lib packages/compiler/vunac-lowering/lib packages/compiler/vunac-native/lib packages/shared/compiler-base/lib packages/shared/ir/lib packages/compiler/vunac/app packages/tools/target-wasm/lib 2>/dev/null \
-  | grep -E '^[^:]+-[0-9]+-[[:space:]]*"' \
-  | grep -Ev "/(${allowed})-" || true)
+bad3=$(grep -rn -A1 -E '^[[:space:]]*err$' --include='*.vuna' packages/compiler/vunac/lib packages/compiler/vunac-driver/lib packages/shared/vunac-frontend/lib packages/compiler/vunac-core/lib packages/shared/vunac-loader/lib packages/compiler/vunac-elab/lib packages/compiler/vunac-lowering/lib packages/compiler/vunac-native/lib packages/shared/compiler-base/lib packages/shared/ir/lib packages/compiler/vunac/app packages/tools/target-wasm/lib 2>/dev/null |
+  grep -E '^[^:]+-[0-9]+-[[:space:]]*"' |
+  grep -Ev "/(${allowed})-" || true)
 if [ -n "$bad3" ]; then
   echo "diag-raw: compiler diagnostics must be coded (multi-line err):" >&2
   printf '%s\n' "$bad3" >&2
@@ -35,8 +35,8 @@ if [ -n "$bad3" ]; then
 fi
 
 # 位置渲染只允许出现在 Loc / Diagnostic / Render 与目标消息组装处。
-badloc=$(grep -rn 'showSpanLoc' --include='*.vuna' packages/compiler/vunac/lib packages/compiler/vunac-driver/lib packages/shared/vunac-frontend/lib packages/compiler/vunac-core/lib packages/shared/vunac-loader/lib packages/compiler/vunac-elab/lib packages/compiler/vunac-lowering/lib packages/compiler/vunac-native/lib packages/shared/compiler-base/lib packages/shared/ir/lib packages/compiler/vunac/app packages/tools/target-wasm/lib 2>/dev/null \
-  | grep -Ev '/(Loc|Diagnostic)\.vuna:|/Diagnostic/Render\.vuna:|/Elab/Driver\.vuna:' || true)
+badloc=$(grep -rn 'showSpanLoc' --include='*.vuna' packages/compiler/vunac/lib packages/compiler/vunac-driver/lib packages/shared/vunac-frontend/lib packages/compiler/vunac-core/lib packages/shared/vunac-loader/lib packages/compiler/vunac-elab/lib packages/compiler/vunac-lowering/lib packages/compiler/vunac-native/lib packages/shared/compiler-base/lib packages/shared/ir/lib packages/compiler/vunac/app packages/tools/target-wasm/lib 2>/dev/null |
+  grep -Ev '/(Loc|Diagnostic)\.vuna:|/Diagnostic/Render\.vuna:|/Elab/Driver\.vuna:' || true)
 if [ -n "$badloc" ]; then
   echo "diag-raw: showSpanLoc must not appear outside renderers/targets:" >&2
   printf '%s\n' "$badloc" >&2

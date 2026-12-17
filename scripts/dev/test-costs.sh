@@ -33,12 +33,21 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --source)
       shift
-      [ $# -gt 0 ] || { echo "test-costs: --source needs a file" >&2; exit 2; }
+      [ $# -gt 0 ] || {
+        echo "test-costs: --source needs a file" >&2
+        exit 2
+      }
       src=$1
       ;;
     --source=*) src=${1#--source=} ;;
-    -h|--help) usage; exit 0 ;;
-    -*) echo "test-costs: unknown option $1" >&2; exit 2 ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -*)
+      echo "test-costs: unknown option $1" >&2
+      exit 2
+      ;;
     *) src=$1 ;;
   esac
   shift

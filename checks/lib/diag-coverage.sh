@@ -3,8 +3,8 @@
 # fixture 里出现的码必须在目录中；覆盖数不得低于基线。
 #
 # 数据源：
- #   - 目录：`vuna-dev errors list`（与 `gen-errors` 同源）
- #   - 夹具：packages/*/*/tests/cases/**/*.diag.json（`vuna test ... --bless-diag` 生成）
+#   - 目录：`vuna-dev errors list`（与 `gen-errors` 同源）
+#   - 夹具：packages/*/*/tests/cases/**/*.diag.json（`vuna test ... --bless-diag` 生成）
 #   - lint 规则夹具：packages/tools/lint/tests/cases/lint/family/*/expected.out（LN_ 码在 lint 输出里逐条断言；
 #     本门禁只要求「每个码至少有一个夹具」，不限定载体）
 set -eu
@@ -18,27 +18,27 @@ cd "$root"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-"$VUNA_DEV" errors list > "$tmp/codes.txt"
-grep -E '^[A-Z][A-Za-z0-9]*_[A-Za-z0-9]+' "$tmp/codes.txt" | awk '{print $1}' | sort -u > "$tmp/catalog.txt"
+"$VUNA_DEV" errors list >"$tmp/codes.txt"
+grep -E '^[A-Z][A-Za-z0-9]*_[A-Za-z0-9]+' "$tmp/codes.txt" | awk '{print $1}' | sort -u >"$tmp/catalog.txt"
 
-grep -rho '"code":"[A-Z][A-Za-z0-9]*_[A-Za-z0-9]*"' packages/*/*/tests/cases --include='*.diag.json' \
-  | sed -E 's/.*"code":"([^"]+)"/\1/' | sort -u > "$tmp/covered.txt" || true
+grep -rho '"code":"[A-Z][A-Za-z0-9]*_[A-Za-z0-9]*"' packages/*/*/tests/cases --include='*.diag.json' |
+  sed -E 's/.*"code":"([^"]+)"/\1/' | sort -u >"$tmp/covered.txt" || true
 
 # lint 规则夹具：从 `[LN_xxx]` 前缀提取码（不加会让 LN_ 规则被误判成缺口）。
-grep -rho '\[LN_[A-Za-z0-9]*\]' packages/tools/lint/tests/cases/lint --include='*.out' 2>/dev/null \
-  | sed -E 's/^\[([^]]+)\]$/\1/' >> "$tmp/covered.txt" || true
+grep -rho '\[LN_[A-Za-z0-9]*\]' packages/tools/lint/tests/cases/lint --include='*.out' 2>/dev/null |
+  sed -E 's/^\[([^]]+)\]$/\1/' >>"$tmp/covered.txt" || true
 
 # case 侧车 `diagcodes`：CLI 类诊断（fetch/add 等）没有 family 流水线，由 sidecar / 模块 case 断言
 # 输出片段 + 侧车登记码；门禁仍要求码在目录里、其余来源不重复。
 grep -rhoE '^[A-Z][A-Za-z0-9]*_[A-Za-z0-9]+$' packages/*/*/tests/cases/*/diagcodes 2>/dev/null \
-  >> "$tmp/covered.txt" || true
+  >>"$tmp/covered.txt" || true
 sort -u -o "$tmp/covered.txt" "$tmp/covered.txt"
 
 allowfile=checks/data/diag-coverage-allow.txt
 if [ -f "$allowfile" ]; then
-  grep -v '^[[:space:]]*#' "$allowfile" | grep -v '^[[:space:]]*$' | sort -u > "$tmp/allow.txt" || true
+  grep -v '^[[:space:]]*#' "$allowfile" | grep -v '^[[:space:]]*$' | sort -u >"$tmp/allow.txt" || true
 else
-  : > "$tmp/allow.txt"
+  : >"$tmp/allow.txt"
 fi
 
 unknown=$(comm -13 "$tmp/catalog.txt" "$tmp/covered.txt")
@@ -48,7 +48,7 @@ if [ -n "$unknown" ]; then
   exit 1
 fi
 
-comm -23 "$tmp/catalog.txt" "$tmp/covered.txt" > "$tmp/uncovered.txt"
+comm -23 "$tmp/catalog.txt" "$tmp/covered.txt" >"$tmp/uncovered.txt"
 uncovered=$(cat "$tmp/uncovered.txt")
 new_uncovered=$(comm -23 "$tmp/uncovered.txt" "$tmp/allow.txt")
 if [ -n "$new_uncovered" ]; then
@@ -66,7 +66,7 @@ fi
 
 unreachfile=checks/data/diag-unreachable.txt
 if [ -f "$unreachfile" ]; then
-  awk '!/^#/ && NF { print $1 }' "$unreachfile" | sort -u > "$tmp/unreachable.txt"
+  awk '!/^#/ && NF { print $1 }' "$unreachfile" | sort -u >"$tmp/unreachable.txt"
   missing_reason=$(comm -23 "$tmp/allow.txt" "$tmp/unreachable.txt")
   if [ -n "$missing_reason" ]; then
     echo "diag-coverage: allowlisted codes missing unreachable-audit reason (add to $unreachfile):" >&2
@@ -81,8 +81,8 @@ if [ -f "$unreachfile" ]; then
   fi
 fi
 
-catalog_n=$(wc -l < "$tmp/catalog.txt" | tr -d " ")
-covered_n=$(wc -l < "$tmp/covered.txt" | tr -d ' ')
+catalog_n=$(wc -l <"$tmp/catalog.txt" | tr -d " ")
+covered_n=$(wc -l <"$tmp/covered.txt" | tr -d ' ')
 # 覆盖下限：防回退的常量（新增结构化夹具后由维护者上调）。
 min=224
 if [ "$covered_n" -lt "$min" ]; then

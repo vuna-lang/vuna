@@ -39,7 +39,10 @@ CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-repl vuna-test v
 PLUGIN_DIRS=(cli toolchain fmt lint lsp repl test cost dev target-wasm)
 
 log() { printf '[dev-loop] %s\n' "$*" >&2; }
-die() { printf '[dev-loop] error: %s\n' "$*" >&2; exit 2; }
+die() {
+  printf '[dev-loop] error: %s\n' "$*" >&2
+  exit 2
+}
 
 usage() {
   awk 'NR == 1 { next } /^#/ { sub(/^# ?/, ""); print; next } { exit }' "${BASH_SOURCE[0]}"
@@ -295,8 +298,7 @@ if [ "$print_env" -eq 1 ]; then
   fi
   # 工作树里已经构建出的插件也一并导出，便于 `eval "$(… --print-env)"` 后直接用。
   for pair in VUNA_TOOLCHAIN:toolchain:vuna-toolchain VUNA_FMT:fmt:vuna-fmt VUNA_LINT:lint:vuna-lint \
-    VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost \
-   ; do
+    VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost; do
     key=${pair%%:*}
     rest=${pair#*:}
     dir=${rest%%:*}
@@ -319,8 +321,7 @@ if [ -x "$dev_bin" ]; then
   env_args+=("VUNA_DEV=$dev_bin")
 fi
 for pair in VUNA_TOOLCHAIN:toolchain:vuna-toolchain VUNA_FMT:fmt:vuna-fmt VUNA_LINT:lint:vuna-lint \
-  VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost \
- ; do
+  VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost; do
   key=${pair%%:*}
   rest=${pair#*:}
   dir=${rest%%:*}

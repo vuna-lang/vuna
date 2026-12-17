@@ -8,13 +8,13 @@ blocked=0
 
 refs=$(mktemp)
 trap 'rm -f "$refs"' EXIT
-cat > "$refs"
+cat >"$refs"
 
 while read -r local_ref local_sha remote_ref _remote_sha; do
   [ -n "${local_ref:-}" ] || continue
 
   case "$remote_ref" in
-    refs/heads/main|refs/heads/master)
+    refs/heads/main | refs/heads/master)
       echo "pre-push: 禁止直接推送 $remote_ref；main 只接受 PR。" >&2
       blocked=1
       ;;
@@ -41,6 +41,6 @@ while read -r local_ref local_sha remote_ref _remote_sha; do
     grep -Eq '^(fixup!|squash!|WIP|wip)([ :(]|$)'; then
     echo "pre-push: 提示：$local_ref 仍有 WIP/fixup 提交；开 PR 前用 git rebase -i origin/main 整理。" >&2
   fi
-done < "$refs"
+done <"$refs"
 
 exit "$blocked"

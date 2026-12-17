@@ -56,8 +56,14 @@ if [ "$rc" -ne 0 ]; then
 fi
 
 PROG="$PACK/bin/rec-dict"
-[ -x "$PROG" ] || { echo "native-rec-dict: 没有产物 $PROG" >&2; exit 1; }
-got=$("$PROG") || { echo "native-rec-dict: 产物运行失败" >&2; exit 1; }
+[ -x "$PROG" ] || {
+  echo "native-rec-dict: 没有产物 $PROG" >&2
+  exit 1
+}
+got=$("$PROG") || {
+  echo "native-rec-dict: 产物运行失败" >&2
+  exit 1
+}
 if [ "$got" != '"1/23"' ]; then
   echo "native-rec-dict: 输出异常：$got" >&2
   exit 1

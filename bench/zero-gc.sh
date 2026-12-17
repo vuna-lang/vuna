@@ -17,9 +17,18 @@ shift || true
 json_out=""
 while [ $# -gt 0 ]; do
   case $1 in
-    --json-out) json_out=${2:?--json-out needs a path}; shift 2 ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "zero-gc: unknown argument: $1" >&2; exit 2 ;;
+    --json-out)
+      json_out=${2:?--json-out needs a path}
+      shift 2
+      ;;
+    -h | --help)
+      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "zero-gc: unknown argument: $1" >&2
+      exit 2
+      ;;
   esac
 done
 

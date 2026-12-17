@@ -55,8 +55,7 @@ for file in \
   language-configuration.json \
   snippets/vuna.json \
   README.md \
-  .vscodeignore
-do
+  .vscodeignore; do
   [ -f "$file" ] || fail "missing file: $file"
 done
 

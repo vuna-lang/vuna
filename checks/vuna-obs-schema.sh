@@ -110,13 +110,13 @@ for span in vuna.resolve.reorder vuna.resolve.expand vuna.resolve.module vuna.re
 done
 # `Eff` 边界的零宽度标记（ph:"i"）：load / resolve / iface 计算与写回各一次。
 for mark in vuna.load vuna.resolve vuna.iface.compute vuna.iface.write; do
-  grep -q "\"ph\":\"i\",.*\"name\":\"$mark\"" "$compiler_trace" \
-    || fail "compiler trace misses the $mark Eff-boundary mark"
+  grep -q "\"ph\":\"i\",.*\"name\":\"$mark\"" "$compiler_trace" ||
+    fail "compiler trace misses the $mark Eff-boundary mark"
 done
 # 计数器（ph:"C"）：全量口径照跑终止性分析，必然产出 `vuna.counter.term.*`。
 grep -q '"ph":"C"' "$compiler_trace" || fail "compiler trace has no counter (ph:\"C\") events"
-grep -q '"name":"vuna.counter.term.sites"' "$compiler_trace" \
-  || fail "compiler trace misses vuna.counter.term.sites"
+grep -q '"name":"vuna.counter.term.sites"' "$compiler_trace" ||
+  fail "compiler trace misses vuna.counter.term.sites"
 # gh#80：check 不 lowering、不装配 unit / entry；这些段只属于 build / `dev ir`。
 for span in vuna.codegen.lower vuna.codegen.unit vuna.codegen.entry; do
   if grep -q "\"name\":\"$span\"" "$compiler_trace"; then
@@ -183,17 +183,17 @@ grep -q '"name":"vuna.sample.cpu"' "$strace" || fail "native trace has no vuna.s
 grep -q '"name":"vuna.sample.mem"' "$strace" || fail "native trace has no vuna.sample.mem event"
 grep -q '"stack":\["0x' "$strace" || fail "native sample event has no PC in args.stack"
 # 栈展开：至少一条 CPU/内存样本有 ≥2 帧（叶子之后还有调用者）。
-grep -q '"name":"vuna.sample.cpu","args":{"stack":\["0x[0-9a-f]*","0x' "$strace" \
-  || fail "native CPU sample has no unwound stack (expected >=2 frames)"
-grep -q '"name":"vuna.sample.mem","args":{"stack":\["0x[0-9a-f]*","0x' "$strace" \
-  || fail "native memory sample has no unwound stack (expected >=2 frames)"
+grep -q '"name":"vuna.sample.cpu","args":{"stack":\["0x[0-9a-f]*","0x' "$strace" ||
+  fail "native CPU sample has no unwound stack (expected >=2 frames)"
+grep -q '"name":"vuna.sample.mem","args":{"stack":\["0x[0-9a-f]*","0x' "$strace" ||
+  fail "native memory sample has no unwound stack (expected >=2 frames)"
 grep -q '"name":"vuna.counter.sample.cpu"' "$strace" || fail "native trace has no CPU sample counter"
 grep -q '"name":"vuna.counter.sample.mem"' "$strace" || fail "native trace has no memory sample counter"
 # 采样环只保留最后 4096 条，覆盖范围由 window 标记说明（seen / kept / first / last）。
-grep -q '"name":"vuna.mark.obs.sample.window.cpu","cat":"vuna.mark","args":{"seen":' "$strace" \
-  || fail "native trace has no CPU sample window mark"
-grep -q '"name":"vuna.mark.obs.sample.window.mem","cat":"vuna.mark","args":{"seen":' "$strace" \
-  || fail "native trace has no memory sample window mark"
+grep -q '"name":"vuna.mark.obs.sample.window.cpu","cat":"vuna.mark","args":{"seen":' "$strace" ||
+  fail "native trace has no CPU sample window mark"
+grep -q '"name":"vuna.mark.obs.sample.window.mem","cat":"vuna.mark","args":{"seen":' "$strace" ||
+  fail "native trace has no memory sample window mark"
 for kind in cpu mem; do
   kept=$(grep -c "\"name\":\"vuna.sample.$kind\"" "$strace")
   seen=$(grep "\"name\":\"vuna.counter.sample.$kind\"" "$strace" | sed -n 's/.*"value":\([0-9][0-9]*\).*/\1/p' | tail -1)
@@ -216,8 +216,8 @@ VUNA_OBS=1 VUNA_OBS_MAX_BYTES=4096 VUNA_OBS_DIR="$OUT/trace-cap" "$sbin" >"$OUT/
   fail "native sampling app run (trace cap) failed"
 ctrace=$(find "$OUT/trace-cap" -name '*.jsonl' -type f 2>/dev/null | head -1)
 [ -n "$ctrace" ] || fail "native trace cap run produced no trace"
-grep -q '"name":"vuna.mark.obs.trace.truncated"' "$ctrace" \
-  || fail "capped native trace has no truncation mark"
+grep -q '"name":"vuna.mark.obs.trace.truncated"' "$ctrace" ||
+  fail "capped native trace has no truncation mark"
 csize=$(wc -c <"$ctrace" | tr -d ' ')
 [ "$csize" -le 8192 ] || fail "capped native trace is too large ($csize bytes)"
 "$VUNA_DEV" obs validate "$ctrace" >"$OUT/validate-cap.out" 2>&1 || {

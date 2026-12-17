@@ -28,8 +28,14 @@ merged=${4:-false}
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
 issue_tool="$ROOT/scripts/github/issue.sh"
 
-command -v gh >/dev/null 2>&1 || { echo "pr-triage: 需要 gh" >&2; exit 1; }
-command -v jq >/dev/null 2>&1 || { echo "pr-triage: 需要 jq" >&2; exit 1; }
+command -v gh >/dev/null 2>&1 || {
+  echo "pr-triage: 需要 gh" >&2
+  exit 1
+}
+command -v jq >/dev/null 2>&1 || {
+  echo "pr-triage: 需要 jq" >&2
+  exit 1
+}
 
 pr_json=$(gh pr view "$pr" --repo "$repo" --json body,isDraft,milestone)
 body=$(jq -r '.body // ""' <<<"$pr_json")

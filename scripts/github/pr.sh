@@ -56,13 +56,19 @@ require_number() {
 }
 
 cmd="${1:-}"
-[ -n "$cmd" ] || { usage >&2; exit 2; }
+[ -n "$cmd" ] || {
+  usage >&2
+  exit 2
+}
 shift
 
 case "$cmd" in
   wait) exec "$merge_queue" wait "$@" ;;
   status) exec "$merge_queue" status "$@" ;;
-  -h | --help | help) usage; exit 0 ;;
+  -h | --help | help)
+    usage
+    exit 0
+    ;;
   open) ;;
   *)
     echo "pr.sh: 未知命令 $cmd" >&2
@@ -87,20 +93,62 @@ do_fetch=true
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --title) title="${2:?--title 需要参数}"; shift 2 ;;
-    --body-file) body_file="${2:?--body-file 需要参数}"; shift 2 ;;
-    --body) body="${2:?--body 需要参数}"; shift 2 ;;
-    --issue) issue="${2:?--issue 需要参数}"; shift 2 ;;
-    --no-issue) no_issue=true; shift ;;
-    --draft) draft=true; shift ;;
-    --no-arm) arm=0; shift ;;
-    --no-wait) wait_mode=false; shift ;;
-    --wait-timeout) wait_timeout="${2:?--wait-timeout 需要参数}"; shift 2 ;;
-    --allow-main-red) allow_main_red=true; shift ;;
-    --dry-run) dry_run=true; shift ;;
-    --json) json=true; shift ;;
-    --no-fetch) do_fetch=false; shift ;;
-    -h | --help) usage; exit 0 ;;
+    --title)
+      title="${2:?--title 需要参数}"
+      shift 2
+      ;;
+    --body-file)
+      body_file="${2:?--body-file 需要参数}"
+      shift 2
+      ;;
+    --body)
+      body="${2:?--body 需要参数}"
+      shift 2
+      ;;
+    --issue)
+      issue="${2:?--issue 需要参数}"
+      shift 2
+      ;;
+    --no-issue)
+      no_issue=true
+      shift
+      ;;
+    --draft)
+      draft=true
+      shift
+      ;;
+    --no-arm)
+      arm=0
+      shift
+      ;;
+    --no-wait)
+      wait_mode=false
+      shift
+      ;;
+    --wait-timeout)
+      wait_timeout="${2:?--wait-timeout 需要参数}"
+      shift 2
+      ;;
+    --allow-main-red)
+      allow_main_red=true
+      shift
+      ;;
+    --dry-run)
+      dry_run=true
+      shift
+      ;;
+    --json)
+      json=true
+      shift
+      ;;
+    --no-fetch)
+      do_fetch=false
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die 2 "未知参数: $1" ;;
   esac
 done
@@ -152,8 +200,8 @@ wip=$(git log --format=%s origin/main..HEAD | grep -nE '^(WIP|wip|fixup!|squash!
 if [ -z "$title" ]; then
   title=$(git log --format=%s origin/main..HEAD | tail -n 1)
 fi
-grep -qE '^(feat|fix|docs|chore|refactor|test|perf|build|ci|style|revert)(\([^)]+\))?: .+' <<<"$title" \
-  || die 17 "标题不是 Conventional Commits: $title"
+grep -qE '^(feat|fix|docs|chore|refactor|test|perf|build|ci|style|revert)(\([^)]+\))?: .+' <<<"$title" ||
+  die 17 "标题不是 Conventional Commits: $title"
 
 tmp_dir=""
 cleanup() {
@@ -189,7 +237,10 @@ if [ -n "$issue" ]; then
   else
     ensure_tmp
     new_body="$tmp_dir/body.with-issue.md"
-    { printf 'Closes #%s\n\n' "$issue"; cat "$body_path"; } >"$new_body"
+    {
+      printf 'Closes #%s\n\n' "$issue"
+      cat "$body_path"
+    } >"$new_body"
     body_path="$new_body"
   fi
 elif [ -n "$link" ]; then
@@ -258,8 +309,8 @@ case "$pr" in
 esac
 
 if [ "$no_issue" = true ]; then
-  gh pr edit "$pr" --add-label no-issue >/dev/null 2>&1 \
-    || echo "pr.sh: 添加 no-issue 标签失败，请手动添加" >&2
+  gh pr edit "$pr" --add-label no-issue >/dev/null 2>&1 ||
+    echo "pr.sh: 添加 no-issue 标签失败，请手动添加" >&2
 fi
 
 armed=false

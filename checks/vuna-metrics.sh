@@ -54,7 +54,7 @@ build wasm "$OUT/wasm" "$OUT/build-wasm.log"
 {
   hash_tree native "$OUT/native"
   hash_tree wasm "$OUT/wasm"
-} > "$OUT/actual"
+} >"$OUT/actual"
 
 if [ "${VUNA_CHECK_METRICS_BLESS:-}" = "1" ]; then
   cp "$OUT/actual" "$BASE"
@@ -62,7 +62,7 @@ if [ "${VUNA_CHECK_METRICS_BLESS:-}" = "1" ]; then
   exit 0
 fi
 
-if diff -u "$BASE" "$OUT/actual" > "$OUT/diff"; then
+if diff -u "$BASE" "$OUT/actual" >"$OUT/diff"; then
   echo "vuna-metrics: ok"
 else
   cat "$OUT/diff" >&2

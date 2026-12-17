@@ -12,7 +12,10 @@ mkdir -p "$OUT"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-fail() { echo "builtin-artifact: $1" >&2; exit 1; }
+fail() {
+  echo "builtin-artifact: $1" >&2
+  exit 1
+}
 
 gen() {
   VUNA_ELAB_FULL=1 VUNA_PKG_STATE="$TMP/state-$1" "$VUNA_BUILTIN_ARTIFACT" \
@@ -40,12 +43,14 @@ grep -q '^coreFixities =' "$TMP/CoreSurface-a.vuna" || fail "缺少 coreFixities
 payload=$(sed -n '/^coreStatePayload = """/,$p' "$TMP/CoreState-a.vuna")
 case "$payload" in
   *'/nix/store'* | *'/build/'* | *'packages/shared/core'* | *'packages/compiler/vunac'*)
-    fail "CoreState payload contains a build path" ;;
+    fail "CoreState payload contains a build path"
+    ;;
 esac
 surface_text=$(sed -n '/^coreExports =/,$p' "$TMP/CoreSurface-a.vuna")
 case "$surface_text" in
   *'/nix/store'* | *'/build/'* | *'packages/shared/core'* | *'packages/compiler/vunac'*)
-    fail "CoreSurface contains a build path" ;;
+    fail "CoreSurface contains a build path"
+    ;;
 esac
 
 echo "builtin-artifact: ok"

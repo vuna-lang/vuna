@@ -94,37 +94,113 @@ benchmark 名: check-all check-file check-compiler check-warm build-all build-co
 EOF
 }
 
-die() { printf 'vunac-perf: %s\n' "$*" >&2; exit 2; }
+die() {
+  printf 'vunac-perf: %s\n' "$*" >&2
+  exit 2
+}
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --runs) [ $# -ge 2 ] || die "--runs needs a value"; RUNS=$2; shift 2 ;;
-    --runs=*) RUNS=${1#*=}; shift ;;
-    --warmup) [ $# -ge 2 ] || die "--warmup needs a value"; WARMUP=$2; shift 2 ;;
-    --warmup=*) WARMUP=${1#*=}; shift ;;
-    --only) [ $# -ge 2 ] || die "--only needs a value"; ONLY="$ONLY $2"; shift 2 ;;
-    --only=*) ONLY="$ONLY ${1#*=}"; shift ;;
-    --compiler) VUNA_BIN=$2; shift 2 ;;
-    --compiler=*) VUNA_BIN=${1#*=}; shift ;;
-    --dev) DEV_BIN=$2; shift 2 ;;
-    --dev=*) DEV_BIN=${1#*=}; shift ;;
-    --json) [ $# -ge 2 ] || die "--json needs a value"; JSON_OUT=$2; shift 2 ;;
-    --json=*) JSON_OUT=${1#*=}; shift ;;
-    --check) CHECK=1; shift ;;
-    --baseline) [ $# -ge 2 ] || die "--baseline needs a value"; BASELINE=$2; shift 2 ;;
-    --baseline=*) BASELINE=${1#*=}; shift ;;
-    --alloc) ALLOC=1; shift ;;
-    --save-baseline) SAVE=1; shift ;;
-    --threshold) [ $# -ge 2 ] || die "--threshold needs a value"; THRESHOLD=$2; shift 2 ;;
-    --threshold=*) THRESHOLD=${1#*=}; shift ;;
-    --fail-threshold) [ $# -ge 2 ] || die "--fail-threshold needs a value"; FAIL_THRESHOLD=$2; shift 2 ;;
-    --fail-threshold=*) FAIL_THRESHOLD=${1#*=}; shift ;;
-    -h|--help) usage; exit 0 ;;
+    --runs)
+      [ $# -ge 2 ] || die "--runs needs a value"
+      RUNS=$2
+      shift 2
+      ;;
+    --runs=*)
+      RUNS=${1#*=}
+      shift
+      ;;
+    --warmup)
+      [ $# -ge 2 ] || die "--warmup needs a value"
+      WARMUP=$2
+      shift 2
+      ;;
+    --warmup=*)
+      WARMUP=${1#*=}
+      shift
+      ;;
+    --only)
+      [ $# -ge 2 ] || die "--only needs a value"
+      ONLY="$ONLY $2"
+      shift 2
+      ;;
+    --only=*)
+      ONLY="$ONLY ${1#*=}"
+      shift
+      ;;
+    --compiler)
+      VUNA_BIN=$2
+      shift 2
+      ;;
+    --compiler=*)
+      VUNA_BIN=${1#*=}
+      shift
+      ;;
+    --dev)
+      DEV_BIN=$2
+      shift 2
+      ;;
+    --dev=*)
+      DEV_BIN=${1#*=}
+      shift
+      ;;
+    --json)
+      [ $# -ge 2 ] || die "--json needs a value"
+      JSON_OUT=$2
+      shift 2
+      ;;
+    --json=*)
+      JSON_OUT=${1#*=}
+      shift
+      ;;
+    --check)
+      CHECK=1
+      shift
+      ;;
+    --baseline)
+      [ $# -ge 2 ] || die "--baseline needs a value"
+      BASELINE=$2
+      shift 2
+      ;;
+    --baseline=*)
+      BASELINE=${1#*=}
+      shift
+      ;;
+    --alloc)
+      ALLOC=1
+      shift
+      ;;
+    --save-baseline)
+      SAVE=1
+      shift
+      ;;
+    --threshold)
+      [ $# -ge 2 ] || die "--threshold needs a value"
+      THRESHOLD=$2
+      shift 2
+      ;;
+    --threshold=*)
+      THRESHOLD=${1#*=}
+      shift
+      ;;
+    --fail-threshold)
+      [ $# -ge 2 ] || die "--fail-threshold needs a value"
+      FAIL_THRESHOLD=$2
+      shift 2
+      ;;
+    --fail-threshold=*)
+      FAIL_THRESHOLD=${1#*=}
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
     *) die "unknown argument: $1 (try --help)" ;;
   esac
 done
 
-case $RUNS in ''|*[!0-9]*|0) die "--runs must be a positive integer" ;; esac
+case $RUNS in '' | *[!0-9]* | 0) die "--runs must be a positive integer" ;; esac
 
 NAMES="check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check lint-check"
 if [ -n "$ONLY" ]; then
@@ -159,7 +235,7 @@ measure() { # dir cmd...
       return 1
     fi
     read -r wall user sys rss krc <<<"$out"
-    printf '%s %s\n' $(( (wall + 500) / 1000 )) "${rss:-0}"
+    printf '%s %s\n' $(((wall + 500) / 1000)) "${rss:-0}"
   else
     t0=$(date +%s%3N)
     rc=0
@@ -179,41 +255,58 @@ run_once() {
   case $name in
     check-all)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" check . ;;
+      measure "$ROOT" "$VUNA_BIN" check .
+      ;;
     check-file)
       clear_store_cache
-      printf 'main : Int\nmain = 1 + 2\n' > "$WORK/cold.vuna"
-      measure "$ROOT" "$VUNA_BIN" check "$WORK/cold.vuna" ;;
+      printf 'main : Int\nmain = 1 + 2\n' >"$WORK/cold.vuna"
+      measure "$ROOT" "$VUNA_BIN" check "$WORK/cold.vuna"
+      ;;
     check-compiler)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" check packages/compiler/vunac ;;
+      measure "$ROOT" "$VUNA_BIN" check packages/compiler/vunac
+      ;;
     check-warm)
       rc=0
       (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1) || rc=$?
-      [ "$rc" -eq 0 ] || { printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2; return 1; }
-      measure "$ROOT" "$VUNA_BIN" check . ;;
+      [ "$rc" -eq 0 ] || {
+        printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
+        return 1
+      }
+      measure "$ROOT" "$VUNA_BIN" check .
+      ;;
     build-all)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/ball" . ;;
+      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/ball" .
+      ;;
     build-compiler)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/compiler/vunac ;;
+      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/compiler/vunac
+      ;;
     build-warm)
       rc=0
       (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler/vunac >/dev/null 2>&1) || rc=$?
-      [ "$rc" -eq 0 ] || { printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2; return 1; }
-      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler/vunac ;;
+      [ "$rc" -eq 0 ] || {
+        printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
+        return 1
+      }
+      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler/vunac
+      ;;
     map-cold)
       clear_store_cache
-      measure "$ROOT" "$DEV_BIN" map ;;
+      measure "$ROOT" "$DEV_BIN" map
+      ;;
     map-hot)
-      measure "$ROOT" "$DEV_BIN" map ;;
+      measure "$ROOT" "$DEV_BIN" map
+      ;;
     fmt-check)
-      measure "$ROOT" "$VUNA_BIN" fmt --check ;;
+      measure "$ROOT" "$VUNA_BIN" fmt --check
+      ;;
     lint-check)
       # 整仓 lint 有 warning 时退出码为 1（findings 存在），用法 / 解析错误才是 2；
       # 基准只把 0/1 视为测量成功。`VUNA_LINT_WORKERS` 由环境透传。
-      measure "$ROOT" sh -c '"$0" lint --max-warnings 0 .; rc=$?; [ "$rc" -le 1 ] || exit "$rc"' "$VUNA_BIN" ;;
+      measure "$ROOT" sh -c '"$0" lint --max-warnings 0 .; rc=$?; [ "$rc" -le 1 ] || exit "$rc"' "$VUNA_BIN"
+      ;;
     *) die "unknown benchmark: $name" ;;
   esac
 }
@@ -235,7 +328,7 @@ for name in $NAMES; do
   MED[$name]=$(median $times)
   RMS[$name]=$(median $rsss)
   if [ "${RMS[$name]}" -gt 0 ]; then
-    printf '%-18s %10s %9s\n' "$name" "${MED[$name]}" "$(( RMS[$name] / 1024 ))"
+    printf '%-18s %10s %9s\n' "$name" "${MED[$name]}" "$((RMS[$name] / 1024))"
   else
     printf '%-18s %10s %9s\n' "$name" "${MED[$name]}" -
   fi
@@ -248,7 +341,7 @@ if [ "$ALLOC" -eq 1 ]; then
   echo ""
   echo "== 分配统计（check . 冷，VN_PERF_STATS=1；每个进程一行：主进程 + 并行成员子进程）=="
   alloc_log=$WORK/alloc.log
-  (cd "$ROOT" && VN_PERF_STATS=1 "$VUNA_BIN" check . 2>&1 >/dev/null | grep "^VN_PERF " || true) > "$alloc_log"
+  (cd "$ROOT" && VN_PERF_STATS=1 "$VUNA_BIN" check . 2>&1 >/dev/null | grep "^VN_PERF " || true) >"$alloc_log"
   cat "$alloc_log"
   GC_JSON=$(awk '
     {
@@ -274,7 +367,10 @@ fi
 
 json_escape() {
   local s=$1
-  s=${s//\\/\\\\}; s=${s//\"/\\\"}; s=${s//$'\n'/\\n}; s=${s//$'\t'/\\t}
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\t'/\\t}
   printf '%s' "$s"
 }
 
@@ -334,13 +430,13 @@ emit_json() {
 }
 
 if [ -n "$JSON_OUT" ]; then
-  emit_json > "$JSON_OUT"
+  emit_json >"$JSON_OUT"
   echo "json: $JSON_OUT"
 fi
 
 if [ "$SAVE" -eq 1 ]; then
   [ -n "$BASELINE" ] || die "--save-baseline 需要 --baseline FILE（读数不写进仓库）"
-  emit_json > "$BASELINE"
+  emit_json >"$BASELINE"
   echo "baseline: $BASELINE（$(readings_note_source "${BASELINE_SOURCE:-explicit}")）"
 fi
 
@@ -379,7 +475,7 @@ if [ "$CHECK" -eq 1 ]; then
     [ -n "$bname" ] || continue
     cur=${MED[$bname]:-}
     [ -n "$cur" ] || continue
-    if [ "$bms" -eq 0 ]; then delta=0; else delta=$(( (cur - bms) * 100 / bms )); fi
+    if [ "$bms" -eq 0 ]; then delta=0; else delta=$(((cur - bms) * 100 / bms)); fi
     if [ "$cross" -eq 1 ]; then
       result=cross
     elif [ "$delta" -gt "$FAIL_THRESHOLD" ]; then
@@ -402,9 +498,9 @@ if [ "$CHECK" -eq 1 ]; then
       [ -n "$bname" ] || continue
       cur=${RMS[$bname]:-0}
       [ "$cur" -gt 0 ] || continue
-      cur_mb=$(( cur / 1024 ))
-      base_mb=$(( bkb / 1024 ))
-      if [ "$bkb" -le 0 ]; then delta=0; else delta=$(( (cur - bkb) * 100 / bkb )); fi
+      cur_mb=$((cur / 1024))
+      base_mb=$((bkb / 1024))
+      if [ "$bkb" -le 0 ]; then delta=0; else delta=$(((cur - bkb) * 100 / bkb)); fi
       if [ "$cross" -eq 1 ]; then
         result=cross
       elif [ "$delta" -gt "$FAIL_THRESHOLD" ]; then

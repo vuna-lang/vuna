@@ -38,23 +38,56 @@ usage() {
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --compiler) compiler=${2:-}; shift 2 ;;
-    --compiler-bin) compiler_bin=${2:-}; shift 2 ;;
-    --scope) scopes=${2:-}; shift 2 ;;
-    --target) targets=${2:-}; shift 2 ;;
-    --jobs) jobs=${2:-}; shift 2 ;;
-    --filter) filter=${2:-}; shift 2 ;;
-    --keep) keep=1; shift ;;
-    --list) list=1; shift ;;
-    -h|--help) usage 0 ;;
-    *) printf 'backend-check: unknown argument %s\n' "$1" >&2; usage 2 ;;
+    --compiler)
+      compiler=${2:-}
+      shift 2
+      ;;
+    --compiler-bin)
+      compiler_bin=${2:-}
+      shift 2
+      ;;
+    --scope)
+      scopes=${2:-}
+      shift 2
+      ;;
+    --target)
+      targets=${2:-}
+      shift 2
+      ;;
+    --jobs)
+      jobs=${2:-}
+      shift 2
+      ;;
+    --filter)
+      filter=${2:-}
+      shift 2
+      ;;
+    --keep)
+      keep=1
+      shift
+      ;;
+    --list)
+      list=1
+      shift
+      ;;
+    -h | --help) usage 0 ;;
+    *)
+      printf 'backend-check: unknown argument %s\n' "$1" >&2
+      usage 2
+      ;;
   esac
 done
 
 case $compiler in
   native) ;;
-  "") printf 'backend-check: --compiler native is required\n' >&2; usage 2 ;;
-  *) printf 'backend-check: unknown compiler %s\n' "$compiler" >&2; exit 2 ;;
+  "")
+    printf 'backend-check: --compiler native is required\n' >&2
+    usage 2
+    ;;
+  *)
+    printf 'backend-check: unknown compiler %s\n' "$compiler" >&2
+    exit 2
+    ;;
 esac
 
 if [ -z "$scopes" ]; then scopes=selfhost,parity; fi
@@ -167,9 +200,9 @@ selfhost_one() {
   err="$work/selfhost/$name.err"
   start=$(date +%s%N)
   # `check` 默认只查库面；selfhost 要覆盖成员的入口闭包，所以显式带上 `--app`。
-  ( cd "$repo" && run_selfhost_limited "$alt" check --lib --app "$repo/$member" --error-format json >"$out" 2>"$err" ) || status=$?
+  (cd "$repo" && run_selfhost_limited "$alt" check --lib --app "$repo/$member" --error-format json >"$out" 2>"$err") || status=$?
   end=$(date +%s%N)
-  ms=$(( (end - start + 500000) / 1000000 ))
+  ms=$(((end - start + 500000) / 1000000))
   if [ ! -s "$out" ]; then
     printf 'bad\t%s\t%s\tno json (exit %s)\n' "$name" "$ms" "$status" >>"$work/selfhost/results"
     sed -n '1,10p' "$err" >"$work/selfhost/$name.log" 2>&1 || true
@@ -224,9 +257,9 @@ run_selfhost() {
 run_selfhost_stress() {
   local out="$work/selfhost-stress.json" err="$work/selfhost-stress.err" status=0 start end ms errors
   start=$(date +%s%N)
-  ( cd "$repo" && run_selfhost_limited "$alt" check --lib --app "$repo" --error-format json >"$out" 2>"$err" ) || status=$?
+  (cd "$repo" && run_selfhost_limited "$alt" check --lib --app "$repo" --error-format json >"$out" 2>"$err") || status=$?
   end=$(date +%s%N)
-  ms=$(( (end - start + 500000) / 1000000 ))
+  ms=$(((end - start + 500000) / 1000000))
   if [ ! -s "$out" ]; then
     printf 'selfhost-stress: 未完成（exit %s，%s ms）\n' "$status" "$ms"
     sed -n '1,5p' "$err" >&2 || true
@@ -279,17 +312,20 @@ parity_one() {
         run_limited wasm-opt --enable-gc --enable-bulk-memory --enable-tail-call --enable-reference-types -g -O3 "$outdir/w/main.wasm" -o "$outdir/w/main.opt.wasm" >>"$outdir/build.log" 2>&1 && mv "$outdir/w/main.opt.wasm" "$outdir/w/main.wasm" || status=$?
       fi
       if [ "$status" = 0 ]; then
-        got=$( ( cd "$outdir/w" && run_limited node "$repo/wasm-host/run.mjs" main.wasm ) 2>&1 ) || status=$?
+        got=$( (cd "$outdir/w" && run_limited node "$repo/wasm-host/run.mjs" main.wasm) 2>&1) || status=$?
       fi
       ;;
     native)
       run_limited "$alt" compile "$outdir/src.vuna" "$outdir/n" --target native >"$outdir/build.log" 2>&1 || status=$?
       if [ "$status" = 0 ]; then
-run_limited cc -static -nostdlib -no-pie -Wl,--build-id=none -o "$outdir/n/prog" $(find "$outdir/n" -name '*.s' | sort) >>"$outdir/build.log" 2>&1 || status=$?
+        run_limited cc -static -nostdlib -no-pie -Wl,--build-id=none -o "$outdir/n/prog" $(find "$outdir/n" -name '*.s' | sort) >>"$outdir/build.log" 2>&1 || status=$?
       fi
       if [ "$status" = 0 ]; then got=$(run_limited "$outdir/n/prog" 2>&1) || status=$?; fi
       ;;
-    *) printf 'backend-check: unknown target %s\n' "$target" >&2; return 0 ;;
+    *)
+      printf 'backend-check: unknown target %s\n' "$target" >&2
+      return 0
+      ;;
   esac
 
   if [ "$status" != 0 ]; then
@@ -333,9 +369,12 @@ jq_project() {
 cases_entry() {
   local base
   base=$(basename "$1")
-  if [ -f "$1/apps/Main.vuna" ]; then printf '%s\n' "$1/apps/Main.vuna"
-  elif [ -f "$1/lib/Main.vuna" ]; then printf '%s\n' "$1/lib/Main.vuna"
-  elif [ -f "$1/$base.vuna" ]; then printf '%s\n' "$1/$base.vuna"
+  if [ -f "$1/apps/Main.vuna" ]; then
+    printf '%s\n' "$1/apps/Main.vuna"
+  elif [ -f "$1/lib/Main.vuna" ]; then
+    printf '%s\n' "$1/lib/Main.vuna"
+  elif [ -f "$1/$base.vuna" ]; then
+    printf '%s\n' "$1/$base.vuna"
   else return 1; fi
 }
 
@@ -357,10 +396,10 @@ cases_one() {
   fi
 
   if [ "$use_compile" = 1 ]; then
-    ( cd "$repo" && run_limited "$alt" compile "$target" "$work/out.$BASHPID" --error-format json --warnings >"$out" 2>"$err" ) || status=$?
+    (cd "$repo" && run_limited "$alt" compile "$target" "$work/out.$BASHPID" --error-format json --warnings >"$out" 2>"$err") || status=$?
   else
     # `check` 默认只查库面；夹具的期望诊断同时覆盖 app 入口，必须显式开 --app。
-    ( cd "$repo" && run_limited "$alt" check --lib --app "$target" --error-format json --warnings >"$out" 2>"$err" ) || status=$?
+    (cd "$repo" && run_limited "$alt" check --lib --app "$target" --error-format json --warnings >"$out" 2>"$err") || status=$?
   fi
 
   if [ ! -s "$out" ]; then
@@ -407,7 +446,7 @@ cases_one() {
 # `pure_cross` 已由 parity scope 做三端对拍，`--scope all` 里不再用 cases 重复跑一遍。
 cases_skip_family() {
   case $1 in
-    fmt|lint|fix|doc|cli|repl|search|lsp|codegen|cst|packages|pure_cross*) return 0 ;;
+    fmt | lint | fix | doc | cli | repl | search | lsp | codegen | cst | packages | pure_cross*) return 0 ;;
   esac
   return 1
 }
@@ -450,7 +489,10 @@ job_line() {
   dir=$(dirname "$exp")
   case=$(basename "$dir")
   if [ -f "$dir/vuna.toml" ]; then
-    entry=$(cases_entry "$dir") || { printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"; return 0; }
+    entry=$(cases_entry "$dir") || {
+      printf 'skip\t-\t-\tno-entry:%s\t-\t-\n' "${dir#"$repo/"}"
+      return 0
+    }
     mode="pkg"
   elif [ -f "$dir/$case.vuna" ]; then
     entry="$dir/$case.vuna"
@@ -477,7 +519,10 @@ results="$work/results.tsv"
 status=0
 
 if needs selfhost; then
-  if run_selfhost; then printf 'ok\tselfhost\n' >>"$results"; else printf 'bad\tselfhost\n' >>"$results"; status=1; fi
+  if run_selfhost; then printf 'ok\tselfhost\n' >>"$results"; else
+    printf 'bad\tselfhost\n' >>"$results"
+    status=1
+  fi
 fi
 
 if needs selfhost-stress; then
@@ -486,7 +531,10 @@ if needs selfhost-stress; then
   case $rc in
     0) printf 'ok\tselfhost-stress\n' >>"$results" ;;
     2) printf 'skip\t-\t-\tstress:incomplete\n' >>"$results" ;;
-    *) printf 'bad\tselfhost-stress\n' >>"$results"; status=1 ;;
+    *)
+      printf 'bad\tselfhost-stress\n' >>"$results"
+      status=1
+      ;;
   esac
 fi
 
