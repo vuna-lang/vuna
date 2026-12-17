@@ -28,10 +28,10 @@ import Test.Source as TSource
 
 -- | 执行一份计划；`context` 是同一份计划的全部执行项（用于跨切片去重），
 -- `items` 只保留本次要跑的子集（CI matrix 的一个 job）。
-export runPlan : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> Int -> List PlanItem -> List PlanItem -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
-runPlan reg sidecarCases moduleCases host jobs timeout context items =
+export runPlan : {r : Row} -> Registry -> CasePool -> Bool -> Int -> Int -> List PlanItem -> List PlanItem -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+runPlan reg pool host jobs timeout context items =
   do
-    built <- casesOfPlan reg sidecarCases moduleCases host timeout context items
+    built <- casesOfPlan reg pool host timeout context items
     case built of
       ErrC e => pure (ErrC e)
       OkC cases =>
@@ -82,16 +82,16 @@ testEnvOf root =
     pure (TEnv.mkEnv tmp storePath basePath root)
 
 -- | 内部：计划项 → `Test.Case`（能力缺失在解析期处理）。
-casesOfPlan : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List PlanItem -> List PlanItem -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List TCase.Case))
-casesOfPlan reg sidecarCases moduleCases host timeout context items =
+casesOfPlan : {r : Row} -> Registry -> CasePool -> Bool -> Int -> List PlanItem -> List PlanItem -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List TCase.Case))
+casesOfPlan reg pool host timeout context items =
   let
-    assigned = caseAssignments reg sidecarCases moduleCases context
-  in casesOfPlanGo reg sidecarCases moduleCases host timeout assigned items []
+    assigned = caseAssignments reg pool context
+  in casesOfPlanGo reg pool host timeout assigned items []
 
 -- | 内部：逐项物化。
-casesOfPlanGo : {r : Row} -> Registry -> List InventoryCase -> List InventoryCase -> Bool -> Int -> List (String, List String) -> List PlanItem -> List TCase.Case -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List TCase.Case))
-casesOfPlanGo _ _ _ _ _ _ [] acc = pure $ OkC $ reverse acc
-casesOfPlanGo reg sidecarCases moduleCases host timeout assigned (item :: rest) acc =
+casesOfPlanGo : {r : Row} -> Registry -> CasePool -> Bool -> Int -> List (String, List String) -> List PlanItem -> List TCase.Case -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List TCase.Case))
+casesOfPlanGo _ _ _ _ _ [] acc = pure $ OkC $ reverse acc
+casesOfPlanGo reg pool host timeout assigned (item :: rest) acc =
   case findCheck reg item.itemId of
     Nothing => pure (err "未登记的 check：${item.itemId}")
     Just spec =>
@@ -116,7 +116,7 @@ casesOfPlanGo reg sidecarCases moduleCases host timeout assigned (item :: rest) 
               -- 环境值与 argv 走同一套占位符展开。
               basePairs = map (expandPair expansions) spec.checkEnv
               steps = spec.checkSteps
-              bin = caseBinOf spec item sidecarCases moduleCases
+              bin = caseBinOf spec item pool
               names =
                 case lookupName baseName assigned of
                   Just ns => ns
@@ -135,7 +135,7 @@ casesOfPlanGo reg sidecarCases moduleCases host timeout assigned (item :: rest) 
                           Just FamiliesNone => moduleBody reg.registryRoot outDir basePairs vunaTest namesPath names timeout
                           _ => sidecarBody reg.registryRoot outDir basePairs vunaTest namesPath names sel.selVerifyCompile timeout
                   Nothing => gateBody reg.registryRoot outDir basePairs expansions steps timeout
-            casesOfPlanGo reg sidecarCases moduleCases host timeout assigned rest (TCase.Case baseName meta state body :: acc)
+            casesOfPlanGo reg pool host timeout assigned rest (TCase.Case baseName meta state body :: acc)
 
 -- | 内部：计划项的唯一名字（分片带 `@i-N`）。
 itemName : PlanItem -> String
@@ -161,24 +161,22 @@ tagsOf spec =
 -- 同一来源内先让 `dedupe = false` 的切片认领（它们带自己的执行语义，整份运行），
 -- 其余按计划顺序认领剩余 case；同一个 case 只归一个普通切片。这样切片可以按 area
 -- 重叠而不重复执行，`verify run --order` 让每个 CI job 用同一份全局顺序复算。
-caseAssignments : Registry -> List InventoryCase -> List InventoryCase -> List PlanItem -> List (String, List String)
-caseAssignments reg sidecarCases moduleCases items =
+caseAssignments : Registry -> CasePool -> List PlanItem -> List (String, List String)
+caseAssignments reg pool items =
   let
     selectOf : String -> Maybe SelectSpec
     selectOf name =
       case findCheck reg name of
         Just spec => spec.checkSelect
         Nothing => Nothing
-  in append
-    (assignWith selectOf FromSidecar sidecarCases items)
-    (assignWith selectOf FromModule moduleCases items)
+  in append (assignWith selectOf FromSidecar pool items) (assignWith selectOf FromModule pool items)
 
 -- | 纯分配：`selectOf` 给出每个计划项的切片（`Nothing` 表示 gate 项）。
 --
 -- 先处理 `dedupe = false` 的切片（它们整份运行并优先认领），再按计划顺序处理普通
 -- 切片；同一个来源内一个 case 只归一个普通切片。
-export assignWith : (String -> Maybe SelectSpec) -> SelectSource -> List InventoryCase -> List PlanItem -> List (String, List String)
-assignWith selectOf source cases items =
+export assignWith : (String -> Maybe SelectSpec) -> SelectSource -> CasePool -> List PlanItem -> List (String, List String)
+assignWith selectOf source pool items =
   let
     specialized : PlanItem -> Bool
     specialized item =
@@ -186,24 +184,24 @@ assignWith selectOf source cases items =
         Just sel => not sel.selDedupe
         Nothing => False
     ordered = append (filter specialized items) (filter (\i => not (specialized i)) items)
-  in assignGo selectOf source cases ordered [] []
+  in assignGo selectOf source pool ordered [] []
 
 -- | 内部：分配遍历。
-assignGo : (String -> Maybe SelectSpec) -> SelectSource -> List InventoryCase -> List PlanItem -> List String -> List (String, List String) -> List (String, List String)
+assignGo : (String -> Maybe SelectSpec) -> SelectSource -> CasePool -> List PlanItem -> List String -> List (String, List String) -> List (String, List String)
 assignGo _ _ _ [] _ acc = reverse acc
-assignGo selectOf source cases (item :: rest) claimed acc =
+assignGo selectOf source pool (item :: rest) claimed acc =
   case selectOf item.itemId of
-    Nothing => assignGo selectOf source cases rest claimed acc
+    Nothing => assignGo selectOf source pool rest claimed acc
     Just sel =>
       if not (sameSource sel.selSource source) then
-        assignGo selectOf source cases rest claimed acc
+        assignGo selectOf source pool rest claimed acc
       else
         let
-          full = selectionCases sel item cases
+          full = selectionCases sel item (poolFor pool sel)
           names = map caseNameOf full
           chosen = if sel.selDedupe then filter (\c => not (memName c claimed)) names else names
           claimed2 = append claimed names
-        in assignGo selectOf source cases rest claimed2 ((itemName item, chosen) :: acc)
+        in assignGo selectOf source pool rest claimed2 ((itemName item, chosen) :: acc)
 
 -- | 内部：来源相等。
 sameSource : SelectSource -> SelectSource -> Bool
@@ -212,14 +210,10 @@ sameSource FromModule FromModule = True
 sameSource _ _ = False
 
 -- | 内部：切片计划项对应的 case 集合（与 Plan 共用 `caseBins`）。
-caseBinOf : CheckSpec -> PlanItem -> List InventoryCase -> List InventoryCase -> List InventoryCase
-caseBinOf spec item sidecarCases moduleCases =
+caseBinOf : CheckSpec -> PlanItem -> CasePool -> List InventoryCase
+caseBinOf spec item pool =
   case spec.checkSelect of
-    Just sel =>
-      selectionCases
-        sel
-        item
-        (if sameSource sel.selSource FromSidecar then sidecarCases else moduleCases)
+    Just sel => selectionCases sel item (poolFor pool sel)
     Nothing => []
 
 -- | 内部：按分片切出本项 case。

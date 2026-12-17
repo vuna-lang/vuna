@@ -12,12 +12,25 @@ import Vuna.Dev.Verify.Run as VerifyRun
 
 -- | 一个按 owner 与 cost 选择的切片。
 slice : SelectSource -> List String -> Bool -> SelectSpec
-slice source owners dedupe = SelectSpec source (familiesOf source) ["fast"] [] owners 1 False dedupe
+slice source owners dedupe =
+  SelectSpec source (familiesOf source) ["fast"] [] owners False 1 False dedupe
 
 -- | 内部：sidecar 切片默认匹配全部 family sidecar；模块切片没有 family。
 familiesOf : SelectSource -> Maybe FamilyScope
 familiesOf FromSidecar = Just FamiliesAll
 familiesOf FromModule = Nothing
+
+-- | 只带普通（受改动面过滤）清单的 case 池。
+poolOf : List InventoryCase -> CasePool
+poolOf cases = CasePool cases [] [] []
+
+-- | 只带模块 case 的池。
+modulePoolOf : List InventoryCase -> CasePool
+modulePoolOf cases = CasePool [] [] cases []
+
+-- | 带 `core` tag 的 inventory case。
+withCore : InventoryCase -> InventoryCase
+withCore c = { c | invTags = append c.invTags ["core"] }
 
 -- | 一个计划项。
 item : String -> PlanItem
@@ -65,7 +78,7 @@ case_plain_overlap =
         Just (slice FromSidecar ["y"] True)
       else
         Nothing
-    assigned = VerifyRun.assignWith selectOf FromSidecar cases items
+    assigned = VerifyRun.assignWith selectOf FromSidecar (poolOf cases) items
   in do
     check (expectEq "A" "x/a x/b" (namesOf "A" assigned))
     check (expectEq "B" "y/c" (namesOf "B" assigned))
@@ -85,7 +98,7 @@ case_specialized_first =
         Just (slice FromSidecar ["y"] False)
       else
         Nothing
-    assigned = VerifyRun.assignWith selectOf FromSidecar cases items
+    assigned = VerifyRun.assignWith selectOf FromSidecar (poolOf cases) items
   in do
     check (expectEq "S" "y/b" (namesOf "S" assigned))
     check (expectEq "P" "x/a" (namesOf "P" assigned))
@@ -99,7 +112,7 @@ case_gate_ignored =
     items = [item "G", item "A"]
     selectOf : String -> Maybe SelectSpec
     selectOf name = if name == "A" then Just (slice FromSidecar ["x"] True) else Nothing
-    assigned = VerifyRun.assignWith selectOf FromSidecar cases items
+    assigned = VerifyRun.assignWith selectOf FromSidecar (poolOf cases) items
   in do
     check (expectEq "A" "x/a" (namesOf "A" assigned))
     check (expectEq "G" "" (namesOf "G" assigned))
@@ -118,9 +131,9 @@ case_source_isolation =
     moduleSelect _ = Just (slice FromModule ["x"] True)
   in do
     check
-      (expectEq "sidecar" "x/a" (namesOf "A" (VerifyRun.assignWith sidecarSelect FromSidecar sidecarCases items)))
+      (expectEq "sidecar" "x/a" (namesOf "A" (VerifyRun.assignWith sidecarSelect FromSidecar (poolOf sidecarCases) items)))
     check
-      (expectEq "module" "x/a" (namesOf "A" (VerifyRun.assignWith moduleSelect FromModule moduleCases items)))
+      (expectEq "module" "x/a" (namesOf "A" (VerifyRun.assignWith moduleSelect FromModule (modulePoolOf moduleCases) items)))
 
 -- | `families` 决定 sidecar 切片的匹配面：`["none"]` 只认独立 sidecar，模块切片只认模块 case。
 -- | @name dedupe/form-filter
@@ -128,10 +141,31 @@ export case_form_filter : Test.Case.TestFn
 case_form_filter =
   let
     pool = [caseOf "x/fam/a", sidecarCaseOf "x/b", moduleCaseOf "x/Case.vuna"]
-    independent = SelectSpec FromSidecar (Just FamiliesNone) ["fast"] [] ["x"] 1 False True
-    named = SelectSpec FromSidecar (Just (FamiliesNamed ["fam"])) ["fast"] [] ["x"] 1 False True
-    modules = SelectSpec FromModule Nothing ["fast"] [] ["x"] 1 False True
+    independent = SelectSpec FromSidecar (Just FamiliesNone) ["fast"] [] ["x"] False 1 False True
+    named =
+      SelectSpec FromSidecar (Just (FamiliesNamed ["fam"])) ["fast"] [] ["x"] False 1 False True
+    modules = SelectSpec FromModule Nothing ["fast"] [] ["x"] False 1 False True
   in do
     check (expectEq "none" "x/b" (join " " (map nameOf (selectCases independent pool))))
     check (expectEq "named" "x/fam/a" (join " " (map nameOf (selectCases named pool))))
     check (expectEq "module" "x/Case.vuna" (join " " (map nameOf (selectCases modules pool))))
+
+-- | `core = true` 的切片按 tag 选、忽略 `families`，并且只看 core 池（不受改动面过滤）。
+-- | @name dedupe/core-tag
+export case_core_tag : Test.Case.TestFn
+case_core_tag =
+  let
+    filtered = [withCore (caseOf "x/fam/a"), caseOf "x/fam/c"]
+    core = [withCore (caseOf "x/fam/a"), withCore (sidecarCaseOf "x/b"), caseOf "x/fam/c"]
+    moduleCore = [withCore (moduleCaseOf "x/Case.vuna"), moduleCaseOf "x/Other.vuna"]
+    items = [item "Core"]
+    sidecarSelect : String -> Maybe SelectSpec
+    sidecarSelect _ =
+      Just (SelectSpec FromSidecar (Just FamiliesNone) ["fast"] [] [] True 1 False True)
+    moduleSelect : String -> Maybe SelectSpec
+    moduleSelect _ = Just (SelectSpec FromModule Nothing ["fast"] [] [] True 1 False True)
+  in do
+    check
+      (expectEq "core-sidecar" "x/fam/a x/b" (namesOf "Core" (VerifyRun.assignWith sidecarSelect FromSidecar (CasePool filtered core [] []) items)))
+    check
+      (expectEq "core-module" "x/Case.vuna" (namesOf "Core" (VerifyRun.assignWith moduleSelect FromModule (CasePool [] [] [] moduleCore) items)))
