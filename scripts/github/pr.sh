@@ -234,7 +234,7 @@ if [ "$dry_run" = true ]; then
   echo "  branch: $branch（相对 origin/main 有 $ahead 个提交）"
   echo "  title: $title"
   echo "  body: $body_path"
-  echo "  labels: $([ "$no_issue" = true ] && echo no-issue || echo '由 pr-triage 自动维护')"
+  echo "  labels: $([ "$no_issue" = true ] && echo no-issue || echo '-')"
   echo "  push: git push -u origin HEAD"
   echo "  create: gh pr create --base main --head $branch --title '<title>' --body-file <body>$([ "$draft" = true ] && echo ' --draft')"
   echo "  arm: 非 draft 时 scripts/github/merge-queue.sh arm <pr>"
@@ -259,7 +259,7 @@ esac
 
 if [ "$no_issue" = true ]; then
   gh pr edit "$pr" --add-label no-issue >/dev/null 2>&1 \
-    || echo "pr.sh: 添加 no-issue 标签失败，交由 pr-triage 处理" >&2
+    || echo "pr.sh: 添加 no-issue 标签失败，请手动添加" >&2
 fi
 
 armed=false
