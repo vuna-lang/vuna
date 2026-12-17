@@ -116,6 +116,8 @@ export data TcError(..) : Nat -> Type where
   DebugConstructInRelease : String -> TcError 1
   -- D17：入口 `main` 不能带参数（结果类型拆掉动作层后是函数类型即 arity 错误）。
   MainArity : String -> TcError 1
+  -- 入口 `main` 的形状既不是零参动作 / 值，也不是单参数 `Unit` 函数。
+  MainEntryUnsupported : String -> TcError 1
   -- `perform` 找不到 op 族（`<Op> : params… -> Type -> Type`）。
   EffResFamilyMissing : String -> TcError 1
   -- `perform` / `handle` 的 op 族不满足降级协议：必须以结果类型为最后索引
@@ -253,6 +255,7 @@ data TcCode : Type where
   TC_UnhandledEffects : TcCode
   TC_DebugConstructInRelease : TcCode
   TC_MainArity : TcCode
+  TC_MainEntryUnsupported : TcCode
   TC_EffResFamilyMissing : TcCode
   TC_HandleFamilyUnsupported : TcCode
   TC_EffectDeclUnsupported : TcCode
@@ -382,6 +385,7 @@ tcCodeOf (LinearFieldNeedsLinearFamily _ _) = TC_LinearFieldNeedsLinearFamily
 tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
 tcCodeOf (DebugConstructInRelease _) = TC_DebugConstructInRelease
 tcCodeOf (MainArity _) = TC_MainArity
+tcCodeOf (MainEntryUnsupported _) = TC_MainEntryUnsupported
 tcCodeOf (EffResFamilyMissing _) = TC_EffResFamilyMissing
 tcCodeOf (HandleFamilyUnsupported _) = TC_HandleFamilyUnsupported
 tcCodeOf (EffectDeclUnsupported _) = TC_EffectDeclUnsupported
@@ -572,6 +576,8 @@ tcTemplate TC_UnhandledEffects =
 tcTemplate TC_DebugConstructInRelease =
   "<0> is only available in debug builds (remove it before a release build)"
 tcTemplate TC_MainArity = "main must not take parameters (got <0>)"
+tcTemplate TC_MainEntryUnsupported =
+  "main must be an `Eff r a` action or a one-argument `Unit` function `() ->{r} a` (got <0>)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
 tcDesc : TcCode -> String
@@ -664,6 +670,8 @@ tcDesc TC_LinearFieldNeedsLinearFamily = "非线性族的字段不能是线性�
 tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
 tcDesc TC_DebugConstructInRelease = "release 构建里使用 assert、todo 等 debug-only 构造"
 tcDesc TC_MainArity = "main 带形参（入口必须零参）"
+tcDesc TC_MainEntryUnsupported =
+  "入口 main 的形状必须是 `Eff r a` 动作或单参数 Unit 函数 `() ->{r} a`"
 tcDesc TC_EffResFamilyMissing = "找不到效应结果族"
 tcDesc TC_HandleFamilyUnsupported = "handle 语法不支持该 op 族形状"
 tcDesc TC_EffectDeclUnsupported = "effect 声明使用了当前不支持的形式"
