@@ -12,6 +12,7 @@ import Test.Env
 import Test.Expect
 
 -- | @name contract-targets/problems
+-- | @tag core
 export case_contract_targets_problems : Test.Case.TestFn
 case_contract_targets_problems = reportProblems problems
 

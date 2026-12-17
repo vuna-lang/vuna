@@ -219,6 +219,7 @@ maybeStringText parsed =
     Just value => value
 
 -- | @name release/changelog-stable-required
+-- | @tag core
 export case_changelog_stable_required : Test.Case.TestFn
 case_changelog_stable_required =
   check

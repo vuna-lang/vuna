@@ -28,6 +28,7 @@ case_env_var_layers_covered =
   check (expectTrue "layers-covered" (layersCovered [ELCompiler, ELRuntime, ELCapability]) "")
 
 -- | @name env-var/defaults-and-summaries
+-- | @tag core
 export case_env_var_defaults_and_summaries : Test.Case.TestFn
 case_env_var_defaults_and_summaries =
   check

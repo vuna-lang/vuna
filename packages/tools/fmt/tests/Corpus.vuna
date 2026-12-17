@@ -41,6 +41,7 @@ body =
     checkIr root repo corpus "typed" typedFiles
 
 -- | @name fmt-corpus/shard-partition
+-- | @tag core
 -- | @tag area:toolchain
 -- | @tag area:tests
 export case_fmt_shard_partition : TCase.TestFn

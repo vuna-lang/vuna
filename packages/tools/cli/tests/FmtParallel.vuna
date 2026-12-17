@@ -15,6 +15,7 @@ import Test.Observe as TObserve
 import Test.Command as Command
 
 -- | @name fmt-parallel
+-- | @tag core
 -- | @tag area:toolchain
 -- | @tag area:tests
 export case_fmt_parallel : Test.Case.TestFn
