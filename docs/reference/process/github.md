@@ -106,7 +106,7 @@ automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事�
 | profile | 内容 | 事件 |
 | --- | --- | --- |
 | `pr` | `fast` + 命中改动面的 `standard`；预算 8 分钟 | PR |
-| `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 18 分钟 | merge_group |
+| `merge` | `pr` + 命中改动面的其余 `standard` / `slow`；预算 15 分钟 | merge_group |
 | `main` | 全部 `fast` + `standard`（`only:main` 的切片） | main push |
 | `bump` | 全部登记项（`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue）；被测编译器是本版 stage2（`compiler-artifact`），成功后留 `proof-<tree>` | `release/*` PR 与手动全量 |
 | `edit` / `precommit` | 改动面 `fast`（precommit 加 `standard`）；本地提交前 | 本地 |

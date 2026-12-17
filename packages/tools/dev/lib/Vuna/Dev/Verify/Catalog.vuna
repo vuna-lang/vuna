@@ -225,7 +225,7 @@ profiles =
     Profile "edit" ["fast"] 120 False 4 "precommit" False ScopeSeeds,
     Profile "precommit" ["fast", "standard"] 300 False 4 "pr" False ScopeSeeds,
     Profile "pr" ["fast", "standard"] 480 False 4 "merge" False ScopeClosure,
-    Profile "merge" ["fast", "standard", "slow"] 1080 False 4 "main" False ScopeClosure,
+    Profile "merge" ["fast", "standard", "slow"] 900 False 4 "main" False ScopeClosure,
     Profile "main" ["fast", "standard"] 0 True 4 "bump" False ScopeAll,
     Profile "bump" ["fast", "standard", "slow"] 0 True 4 "" True ScopeAll
   ]

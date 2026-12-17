@@ -145,7 +145,7 @@ profile 是「预算内的选择规则」，不是检查清单。预算与选择
 | `edit` | 本地编辑循环 | `fast` | 否 | 120 s | `precommit` |
 | `precommit` | 本地提交前 | `fast` + `standard` | 否 | 300 s | `pr` |
 | `pr` | PR 门禁 | `fast` + `standard` | 否 | 480 s | `merge` |
-| `merge` | 合并队列 | `fast` + `standard` + `slow` | 否 | 1080 s | `main` |
+| `merge` | 合并队列 | `fast` + `standard` + `slow` | 否 | 900 s | `main` |
 | `main` | 主分支兜底 | `fast` + `standard` | 是（全选，仍看 `only:*`） | 不限 | `bump` |
 | `bump` | bump PR / 手动的全量门禁 | 全部 | 是（不看 `only:*`） | 不限 | — |
 

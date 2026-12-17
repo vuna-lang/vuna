@@ -54,7 +54,7 @@ profile 是一组预算内的选择规则，不是检查清单：
 | `edit` | 本地编辑循环 | `fast` | `seeds`（只认直接改动的包） | ≤ 2 min |
 | `precommit` | 提交前 | `fast` + `standard` | `seeds` | ≤ 5 min（300 s） |
 | `pr` | PR 门禁 | `fast` + `standard` | `closure`（反向闭包） | ≤ 8 min（480 s） |
-| `merge` | 合并队列 | `pr` + 命中的 `slow` | `closure` | ≤ 18 min（1080 s） |
+| `merge` | 合并队列 | `pr` + 命中的 `slow` | `closure` | ≤ 15 min（900 s） |
 | `main` | 主分支推送兜底 | 全部 `fast` + `standard`（`only:main`） | `all` | 不限 |
 | `bump` | bump PR（发布门禁；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all` | 不限 |
 
