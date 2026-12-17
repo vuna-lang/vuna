@@ -26,6 +26,9 @@ let
 
   # `vuna-builtin-artifact` / `vuna-core-state` / `vuna-native-ir` 是 check job 的调试入口，
   # 不预热就由每个 job 各自重编一次。
+  #
+  # `vuna-version-module` 与 core-state 占位模块同样只在 builder 脚本里被拷贝、产物不引用
+  # 它们：不显式列出就不会进缓存，每个需要源码重建的 job 都要重做一次。
   prewarmCompilerDeps = [
     anchor.pkg
   ]
@@ -34,6 +37,8 @@ let
     artifacts.packages.vuna-builtin-artifact
     artifacts.packages.vuna-core-state
     artifacts.packages.vuna-native-ir
+    artifacts.packages.vuna-version-module
+    artifacts.packages.core-state-stub
   ]
   ++ prewarmLibStores;
 
