@@ -1,0 +1,66 @@
+-- native 后端的栈帧布局。
+--
+-- 帧是**值**：发射器只往 `Frame` 里追加槽（`pushSlot` / `noteSlotCls` / `noteFloatSlotReg`），
+-- 封帧之后帧大小、槽类、来参区间、保存寄存器与 xmm 常驻槽都从这一份值读——后段的
+-- pass（`Regs` / `Live`）、栈图、prologue 与 `NativeFunc.nfFrame` 用同一个布局，不再各自
+-- 回看发射器的状态。
+--
+-- 槽不复用：槽序号即分配顺序，`frSlots` 同时是 `SlotRef` 的界。取寄存器 / 复用槽属于
+-- 寄存器分配，不在这一层。
+--
+-- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
+module Vuna.Target.Native.Frame where
+
+import Base
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Model
+import Vuna.Target.Native.Repr
+
+-- | 一个函数的栈帧布局。
+export record Frame(..) where
+  -- | 已分配的槽数（也是 `SlotRef` 的界）。
+  frSlots : Int
+  -- | 槽序号 → 运行时 kind（GC 栈图的输入）。捕获槽继承父帧的 kind；GC 不用它。
+  frKinds : List (Int, NCls)
+  -- | 本函数**来参区**可复用的字节数（调用方压的栈实参 + 对齐洞）。
+  --   尾调用把新实参写回 `[rbp+16...]`，超过这段就会踩调用者的帧，只能回退普通调用。
+  frArgRoom : Int
+  -- | prologue 要保存的 callee-saved 寄存器（`Regs` 提升的产物）。
+  frSaved : List Reg
+  -- | 常驻 xmm 的拆箱浮点槽（槽序号 → xmm 编号）：调用前后溢出 / 重载，槽仍是权威副本。
+  frSpills : List (Int, Int)
+
+-- | 只有槽数、没有 kind 的帧：闭包 wrapper 与手写运行时桥接函数的槽按序号直接用。
+export frameWithSlots : Int -> Int -> Frame
+frameWithSlots slots argRoom = Frame slots [] argRoom [] []
+
+-- | 还没分配槽的帧。
+export emptyFrame : Int -> Frame
+emptyFrame argRoom = frameWithSlots 0 argRoom
+
+-- | 分配下一个槽。
+export pushSlot : Frame -> (Int, Frame)
+pushSlot f = (f.frSlots, { f | frSlots = f.frSlots + 1 })
+
+-- | 登记槽的 kind。槽不复用，所以表只增不减。
+export noteSlotCls : Int -> NCls -> Frame -> Frame
+noteSlotCls slot cls f = { f | frKinds = (slot, cls) :: f.frKinds }
+
+-- | 槽的 kind；未登记按 `NClsMissing`（可能是指针）处理，照样进栈图。
+export slotClsAt : Int -> List (Int, NCls) -> NCls
+slotClsAt _ [] = NClsMissing
+slotClsAt slot (p :: rest) = if firstOf p == slot then secondOf p else slotClsAt slot rest
+
+-- | 帧大小（字节）：一个保留槽 + `frSlots` 个槽，上取整到 16。
+export frameBytes : Frame -> Int
+frameBytes f = nativeFrameBytes f.frSlots
+
+-- | 填入 prologue 要保存的寄存器（`Regs` 提升之后才知道）。
+export frameWithSaved : List Reg -> Frame -> Frame
+frameWithSaved saved f = { f | frSaved = saved }
+
+-- | 登记常驻 xmm 的拆箱浮点槽。
+export noteFloatSlotReg : Int -> Int -> Frame -> Frame
+noteFloatSlotReg slot reg f = { f | frSpills = (slot, reg) :: f.frSpills }

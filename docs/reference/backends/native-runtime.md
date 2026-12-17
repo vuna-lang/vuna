@@ -301,6 +301,9 @@ OOM / 内存预算报 live / limit / requested；除零报 lhs / rhs；数组越
   epilogue、稳定命名（函数 / 运行时 / 字面量 / 内部 label / 数据标签）。
 - `Native.Pal`：**平台面**——syscall 号、syscall 参数常量、内核结构布局、errno 码表。与
   `Abi` 的分界：Abi 是架构（换架构要改），Pal 是内核接口（换内核 ABI 只改这里）。
+- `Native.Frame`：一个函数的栈帧布局（槽数、槽类、来参区间、保存寄存器、xmm 常驻槽）。
+  发射器往这个值里追加槽；封帧之后 `nfFrame`、后段 pass（`Live` / `Regs`）与栈图都从它读，
+  布局不再是发射顺序的隐式产物。
 - `Native.Module`：`IrProgram` → `NativeProgram`（可达性、入口、栈槽、按模块切分的字面量池、
   模块内 `.L` label 编号、fuel）。
 - `Native.Render`：`NativeProgram` → `.s` 文件集（`runtime.s` + 每模块一个文件；固定段顺序、
