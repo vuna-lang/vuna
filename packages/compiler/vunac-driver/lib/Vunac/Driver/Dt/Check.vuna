@@ -46,27 +46,6 @@ export record CheckedPackage(..) where
   -- 本次检查产生的 warning（loader 的 unused-import + Elab 的 Ec.ecWarnings）。
   checkedWarnings : List Diagnostic
 
--- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
--- 「未使用」；入口包里同样会声明导出模块（插件包既是可执行包又导出库模块）。
-checkDeclsWithWarns : PackageContext -> List Module -> List Diagnostic -> Maybe String -> List Decl -> Check (List Diagnostic)
-checkDeclsWithWarns ctx modules loaderWarns entryMain decls =
-  let
-    _ = log! "info" "decls-ready"
-  in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin ctx entryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
-    ErrC e => ErrC e
-    OkC program =>
-      let
-        _ = log! "info" "elab-done"
-      in obsCheck "vuna.codegen.check" (
-          \_ =>
-            case checkDtProgramOf (dtProgDatas program) (dtProgDefs program) (dtProgGlobals program) of
-              ErrC e => ErrC e
-              OkC _ =>
-                let
-                  _ = log! "info" "codegen-check-done"
-                in OkC $ append loaderWarns $ append (dtProgWarnings program) $ unusedWarns ctx modules (instSymsOf program) (dtProgDatas program) $ dtProgDefs program
-        )
-
 -- 与 dtCheck 同一条精化路径，但把 DtProgram / 模块表 / 入口声明一并返回
 -- （检查缓存写接口摘要用）。库包额外按导出面豁免未使用定义告警。
 export dtCheckTargetParts : {r : Row} -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, CheckedPackage))
@@ -126,9 +105,12 @@ dtCheckPartsWithProgram _pkg builtin loaded =
                   )
       )
 
--- | 入口文件检查。
-export dtCheck : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
-dtCheck ctx entry =
+-- | 入口文件检查（带 `CheckedPackage`）：单文件检查写回依赖包接口时要用模块表与入口声明。
+--
+-- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
+-- 「未使用」；入口包里同样会声明导出模块（插件包既是可执行包又导出库模块）。
+export dtCheckEntryParts : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, CheckedPackage))
+dtCheckEntryParts ctx entry =
   do
     loadedR <- dtLoadParts ctx (TargetEntry entry)
     pure (
@@ -141,7 +123,33 @@ dtCheck ctx entry =
               ownModules = resolved.rpModules
               modules = ownModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in checkDeclsWithWarns ctx modules loaderWarns resolved.rpEntryMain decls
+              _ = log! "info" "decls-ready"
+            in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin ctx resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
+              ErrC e => ErrC e
+              OkC program =>
+                let
+                  _ = log! "info" "elab-done"
+                  warns = append loaderWarns $ append (dtProgWarnings program) $ unusedWarns ctx modules (instSymsOf program) (dtProgDatas program) $ dtProgDefs program
+                in obsCheck "vuna.codegen.check" (
+                    \_ =>
+                      case checkDtProgramOf (dtProgDatas program) (dtProgDefs program) (dtProgGlobals program) of
+                        ErrC e => ErrC e
+                        OkC _ =>
+                          let
+                            _ = log! "info" "codegen-check-done"
+                          in OkC (warns, CheckedPackage program ownModules ownDecls [] warns)
+                  )
+      )
+
+-- | 入口文件检查。
+export dtCheck : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+dtCheck ctx entry =
+  do
+    parts <- dtCheckEntryParts ctx entry
+    pure (
+        case parts of
+          ErrC e => ErrC e
+          OkC pair => OkC (firstOf pair)
       )
 
 -- 单文件检查的两个入口（`vuna check <file.vuna>`）。

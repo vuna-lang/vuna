@@ -40,6 +40,7 @@ import Vunac.Driver.BuiltinState
 import Vunac.Builtin
 import Vunac.Base.Diagnostic.Codec
 import Vunac.Frontend.Ast
+import Vunac.Frontend.Parser
 import Vunac.Loader.Load
 import Vunac.Loader.Modules
 import Vunac.Frontend.Manifest
@@ -303,6 +304,21 @@ pkgTableEff ctx =
           ) (depPackageList ctx)
       pure (own :: deps)
 
+-- | 模块根所属的包投影成闭包包身份：无 manifest 的单文件没有 `[dependencies]`，
+-- 只能按 root 找包（base）；只有单文件检查路径用它拼包表。
+adhocRootPkgs : {r : Row} -> List Root -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List ClosurePkg)
+adhocRootPkgs [] = pure []
+adhocRootPkgs (root :: rest) =
+  do
+    pkgR <- loadPackage (rootPkgDir root)
+    more <- adhocRootPkgs rest
+    case pkgR of
+      ErrC _ => pure more
+      OkC pkg =>
+        do
+          e <- packageEnvHash (packageContext pkg)
+          pure (ClosurePkg (packageName pkg) (packageDir pkg) (pkgKeyOf (packageName pkg)) (strFromInt e) :: more)
+
 -- 尾接隐式导入（作为**普通图边**）：`Core` 永远可见，没有开关；`Base` 必须显式 import。
 -- 写进 header 后它们就是正常边，地址计算不依赖遍历顺序。
 -- | 模块的 import 列表里是否还没有该名字。
@@ -440,6 +456,16 @@ rawClosureModsEff ctx =
     scanned <- scanClosureModsEff ctx pkgs
     pure (firstOf scanned)
 
+-- | 无 manifest 单文件的原始扫描：包表=本上下文 + 模块根所属的包（base）。
+-- 与 `rawClosureModsEff` 分开，`ifacesForContextEff` 等共享路径的包表口径不变。
+rawClosureModsForAdhocEff : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List ClosureMod)
+rawClosureModsForAdhocEff ctx =
+  do
+    pkgs <- pkgTableEff ctx
+    roots <- adhocRootPkgs (contextRoots ctx)
+    scanned <- scanClosureModsEff ctx (append pkgs roots)
+    pure (firstOf scanned)
+
 -- | 从整根原始扫描里取出某上下文的模块（按该上下文 roots 的顺序过滤，保持扫描口径）。
 closureModOfRoot : String -> ClosureMod -> Bool
 closureModOfRoot name m = m.cmPkg == name
@@ -533,6 +559,149 @@ depIfacesOfWithAt memo raw fuel ctx mods =
               in do
                 pure Nothing
           Just ps => pure $ Just $ withBuiltinIfaces ctx $ map secondOf ps
+
+-- | 无 manifest 的单文件入口检查：按入口 import 闭包复用/回写依赖包（base）接口。
+--
+-- 单文件没有 `[dependencies]`，`depPackageList` 为空；这里直接按模块根里的包身份读写
+-- 依赖包接口。只碰入口真正 import 到的模块：第一次付它们的精化与写回，之后直接命中。
+export checkAdhocEntryEff : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+checkAdhocEntryEff ctx entry =
+  if contextPackageName ctx /= "" then
+    dtCheck ctx entry
+  else
+    do
+      full <- elabFullRequested
+      if full then
+        dtCheck ctx entry
+      else
+        do
+          text <- fsReadFile entry
+          let
+            starts =
+              case parseHeaderSource entry text of
+                ErrC _ => []
+                OkC hdr => map importNameOfImport hdr.shImports
+          if not (hasBaseImport starts) then
+            dtCheck ctx entry
+          else
+            do
+              raw <- rawClosureModsForAdhocEff ctx
+              mods <- contextIfaceModsEff raw ctx
+              let
+                needed = reachableFrom closureName closureImports starts mods
+                neededDeps = filter (adhocNeededDep ctx needed) mods
+              if length neededDeps == 0 then dtCheck ctx entry else MutRef.withMutRef disabledUnitMemo (\memo => adhocEntryAt memo ctx entry mods neededDeps)
+
+-- | 入口 import 了标准库（`Base` 或 `Base.*`）；只 import `Core` 的文件不碰 base。
+hasBaseImport : List String -> Bool
+hasBaseImport [] = False
+hasBaseImport (n :: rest) = if n == "Base" || startsWith "Base." n then True else hasBaseImport rest
+
+-- | 依赖过滤用：入口闭包里真正要用到的依赖模块（字段访问需要类型标注，抽成具名函数）。
+adhocNeededDep : PackageContext -> List String -> ClosureMod -> Bool
+adhocNeededDep ctx needed m =
+  isDepModOf ctx m && not (isBuiltinModule (closureName m)) && memName (closureName m) needed
+
+-- | 模块属于包 `p`。
+modInPkg : String -> ClosureMod -> Bool
+modInPkg p m = m.cmPkg == p
+
+-- | 模块不属于包 `p`。
+modNotInPkg : String -> ClosureMod -> Bool
+modNotInPkg p m = m.cmPkg /= p
+
+-- | `Import` 的模块名（字段访问需要类型标注，抽成具名函数）。
+importNameOfImport : Import -> String
+importNameOfImport i = i.importName
+
+-- | 闭包模块的 import 边（`reachableFrom` 的取边函数）。
+closureImports : ClosureMod -> List String
+closureImports m = m.cmImports
+
+-- | 单文件入口检查：依赖接口全命中时带接口装配，缺件时全量精化并回写。
+adhocEntryAt : {r : Row} -> MutRef UnitMemo -> PackageContext -> String -> List ClosureMod -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic))
+adhocEntryAt memo ctx entry mods neededDeps =
+  do
+    hit <- probeNeededIfaces memo ctx neededDeps
+    case hit of
+      Just ifaces =>
+        do
+          checked <- dtCheckTargetWithIfacesParts ctx (TargetEntry entry) (withBuiltinIfaces ctx ifaces)
+          case checked of
+            -- 安全阀：接口装配报错时以全量为准（缺依赖 / 闭包不全的诊断不能冒充真实错误）。
+            ErrC _ => dtCheck ctx entry
+            OkC pair => pure $ OkC $ firstOf pair
+      Nothing =>
+        do
+          full <- dtCheckEntryParts ctx entry
+          case full of
+            ErrC e => pure (ErrC e)
+            OkC (ws, checked) =>
+              do
+                writeAdhocDepIfacesEff memo ctx mods neededDeps checked
+                pure (OkC ws)
+
+-- | 按需探测入口闭包里的依赖模块接口；缺任何一个就给 `Nothing`（走全量）。
+probeNeededIfaces : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Maybe (List ElabUnit))
+probeNeededIfaces memo ctx mods = probeNeededGo memo ctx mods []
+
+-- | `probeNeededIfaces` 的累加器。
+probeNeededGo : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Maybe (List ElabUnit))
+probeNeededGo _ _ [] acc = pure $ Just $ reverse acc
+probeNeededGo memo ctx (m :: rest) acc =
+  do
+    mi <- readElabUnitMemoEff memo ctx m
+    case mi of
+      Nothing =>
+        do
+          _ <- obsCountEff "vuna.counter.cache.miss" 1
+          pure Nothing
+      Just st =>
+        do
+          _ <- obsCountEff "vuna.counter.cache.hit" 1
+          probeNeededGo memo ctx rest (st :: acc)
+
+-- | 冷路径写回：把本次全量精化到的依赖包模块写成接口（无 manifest 的单文件专用）。
+writeAdhocDepIfacesEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ClosureMod -> CheckedPackage -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Unit
+writeAdhocDepIfacesEff memo ctx mods neededDeps checked =
+  do
+    enabled <- ifaceWriteEnabled
+    if enabled then writeAdhocPkgs memo ctx checked mods (distinctPkgs neededDeps []) else pure ()
+
+-- | 逐个依赖包写回接口（`writeAdhocDepIfacesEff` 的包循环）。
+writeAdhocPkgs : {r : Row} -> MutRef UnitMemo -> PackageContext -> CheckedPackage -> List ClosureMod -> List String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Unit
+writeAdhocPkgs _ _ _ _ [] = pure ()
+writeAdhocPkgs memo ctx checked allMods (p :: rest) =
+  do
+    let
+      pkgMods = filter (modInPkg p) allMods
+      depTbl = map modHashPair (filter (modNotInPkg p) allMods)
+      names =
+        map
+          moduleNameOf
+          (moduleTopoOrder (filter (\m => modulePackageOf m == p) checked.checkedModules))
+    sources <- mapEff ownInfoOf pkgMods
+    let units = adhocUnitsOf ctx checked p sources depTbl names [] []
+    _ <- writeElabUnitsMemoEff memo ctx pkgMods units
+    writeAdhocPkgs memo ctx checked allMods rest
+
+-- | 依赖包在 `checked` 里的模块精化单元（按拓扑顺序；找不到源码信息的模块跳过，不写猜测的
+-- 记录——空 `SourceInfo` 会产出对不上的 `miIfaceHash`）。
+adhocUnitsOf : PackageContext -> CheckedPackage -> String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List ElabUnit
+adhocUnitsOf _ _ _ _ _ [] _ acc = acc
+adhocUnitsOf ctx checked pkg sources depTbl (n :: rest) clean acc =
+  case sourceInfoOf n sources of
+    Nothing => adhocUnitsOf ctx checked pkg sources depTbl rest clean acc
+    Just si =>
+      case elabUnitOfModule pkg si depTbl [] clean (builtinIfacesFor ctx) checked.checkedModules checked.checkedProgram (ifaceLocNorm ctx) n of
+        ErrC _ => adhocUnitsOf ctx checked pkg sources depTbl rest clean acc
+        OkC st =>
+          adhocUnitsOf ctx checked pkg sources depTbl rest (append clean [st]) (append acc [st])
+
+-- | 按模块名查源码信息；缺失给 `Nothing`（不写猜测的记录）。
+sourceInfoOf : String -> List (String, SourceInfo) -> Maybe SourceInfo
+sourceInfoOf _ [] = Nothing
+sourceInfoOf n ((k, si) :: rest) = if k == n then Just si else sourceInfoOf n rest
 
 closureName : ClosureMod -> String
 closureName m = m.cmName

@@ -2039,7 +2039,7 @@ countFailures : Int -> List Int -> Int
 countFailures acc [] = acc
 countFailures acc (c :: rest) = if c == 0 then countFailures acc rest else countFailures 1 rest
 
-checkFileEntry : {r : Row} -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+checkFileEntry : {r : Row} -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkFileEntry path o =
   do
     absolute <- absolutePath path
@@ -2124,13 +2124,13 @@ checkModuleFileFixes ctx path o passes =
                     OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkModuleFileFixes ctx path o (passes - 1)
 
 -- 入口文件检查（无 module 头；唯一支持 `--continue-on-error` 恢复的路径）。
-checkEntryFile : {r : Row} -> PackageContext -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+checkEntryFile : {r : Row} -> PackageContext -> String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkEntryFile ctx path o =
   if o.optFix then
     checkEntryFileFixes ctx path o checkFixPasses
   else
     do
-      checked <- dtCheck ctx path
+      checked <- checkAdhocEntryEff ctx path
       case checked of
         ErrC e => handleEntryCheckError ctx path o e
         OkC ws0 => finishFileWarningsP path ws0 o
