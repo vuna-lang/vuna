@@ -230,6 +230,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
           VUNA_ACCEPT: ${{ inputs.accept }}
           OBJECT_DIR: ${{ inputs.compiler-artifact != '' && format('{0}/.ci/compiler', github.workspace) || '' }}
+          # bump 是发布前的最后一道：版本门禁（`release-gate`）用严格口径，「bump 到已发布 /
+          # 更低的版本」在合并前失败，而不是等 `release.yml` 打 tag 前才发现。
+          VUNA_RELEASE_STRICT: ${{ inputs.profile == 'bump' && '1' || '' }}
         run: |
           set -o pipefail
           set --

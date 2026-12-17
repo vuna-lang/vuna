@@ -4,17 +4,18 @@
 # 用法（在副 worktree 内、工作树干净）:
 #   scripts/release/please.sh <version> [--no-merge]
 #
-# 做的事：切 `release/<version>` → 改 workspace 版本 → 跑发布门禁（序列 / 正式版 TODO /
-# CHANGELOG / BOOTSTRAP-TODO）→ 把这一版的发布说明写进 PR 正文（正式版取 `CHANGELOG.md` 段落，预览版取
-# `git log`）→ 提交 → 用 `pr.sh open` 开 PR → 等 `verify / gate` 绿 → **直接 rebase 合并**
-# （`--admin` 绕过合并队列：bump 必须在同一 base 上合并，否则 release 的 proof 对不上）。
+# 做的事：切 `release/<version>` → 改 workspace 版本 → 把这一版的发布说明写进 PR 正文（正式版取
+# `CHANGELOG.md` 段落，预览版取 `git log`）→ 提交 → 用 `pr.sh open` 开 PR → 等 `verify / gate` 绿 →
+# **直接 rebase 合并**（`--admin` 绕过合并队列：bump 必须在同一 base 上合并，否则 release 的 proof 对不上）。
 # `release/*` 不参与 automerge / merge-queue sweep（`.github/workflows/automerge.yml`、
 # `scripts/github/merge-queue.sh sweep`），合并前仍会兜底 dequeue 一次。
 #
-# bump PR 的门禁是 `bump` profile：构建这一版的 stage2（与 stage3 逐字节相同）并在它上面跑
-# 全部登记项，通过后留下 `proof-<tree>`。合并之后 `.github/workflows/release.yml` 只校验
-# proof、组装产物、打 tag、发布 Release，然后把只改 `bootstrap.lock` 的提交直推 main，把锚点
-# 指到这一版。门禁没过就不要合；失败只浪费一个版本号，修好后重新 bump 即可。
+# bump PR 的门禁是 `bump` profile：构建这一版的 stage2（与 stage3 逐字节相同）并在它上面跑全部
+# 登记项，通过后留下 `proof-<tree>`。版本门禁（序列 / 正式版 TODO / CHANGELOG / BOOTSTRAP-TODO）
+# 也是登记项之一，用严格口径（`VUNA_RELEASE_STRICT=1`）：脚本不在这里预跑，失败在门禁结果里报出。
+# 合并之后 `.github/workflows/release.yml` 只校验 proof、组装产物、打 tag、发布 Release，然后把只改
+# `bootstrap.lock` 的提交直推 main，把锚点指到这一版。门禁没过就不要合；失败只浪费一个版本号，修好
+# 后重新整理 PR 即可。
 #
 # 正式版要求 `CHANGELOG.md` 已有 `## [<version>]` 段；预览版不需要（notes 由 git log 生成）。
 set -eu
@@ -23,7 +24,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 usage() {
-  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 case "${1:-}" in
@@ -84,39 +85,6 @@ if ! grep -qx "version = \"$version\"" vuna.toml; then
   abort "vuna.toml 的版本行没改成功"
 fi
 
-say "发布门禁（序列 / 正式版 TODO / CHANGELOG / BOOTSTRAP-TODO）"
-set --
-for tag in $(git tag -l 'v[0-9]*'); do set -- "$@" --tag "$tag"; done
-gate_status=0
-nix run .#vuna-release -- check --release "$version" "$@" >"$tmp/gate" 2>&1 || gate_status=$?
-case "$gate_status" in
-  0) say "发布门禁通过" ;;
-  *)
-    if grep -qE '必须严格大于|已经发布过' "$tmp/gate"; then
-      cat "$tmp/gate" >&2
-      abort "版本不在发布序列上"
-    fi
-    say "发布门禁未通过（在本 PR 内补齐后再合）："
-    sed 's/^/  /' "$tmp/gate" >&2
-    ;;
-esac
-
-say "发布计划预览（bump profile）"
-# plan 用 `vuna-test --inventory` 估算切片权重；显式给出本工作树的 vuna-test，
-# 不依赖调用者是否在 `nix develop .#check` 里。
-plan_status=0
-vuna_test=$(nix build --no-link --print-out-paths .#vuna-test 2>"$tmp/plan.err") || plan_status=$?
-if [ "$plan_status" -eq 0 ]; then
-  VUNA_TEST="$vuna_test/bin/vuna-test" nix run .#vuna-dev -- verify plan --profile bump >"$tmp/plan" 2>>"$tmp/plan.err" || plan_status=$?
-fi
-if [ "$plan_status" -eq 0 ]; then
-  say "发布计划：$(grep -c '^check:' "$tmp/plan" || true) 项，$(grep -c '^omitted:' "$tmp/plan" || true) 条挂起"
-else
-  cat "$tmp/plan.err" >&2
-  printf '（计划生成失败；发布 job 会在 tag 前重新计算）\n' >"$tmp/plan"
-  say "发布计划生成失败（不影响 bump，release.yml 会在 tag 前重算）"
-fi
-
 say "生成发布说明（正式版取 CHANGELOG 段落，预览版取 git log）"
 notes_status=0
 sh scripts/release/notes.sh "$version" "$tmp/notes" 2>"$tmp/notes.err" || notes_status=$?
@@ -144,20 +112,6 @@ git push -q origin "$branch"
   echo "## 发布说明（审核重点）"
   echo
   cat "$tmp/notes"
-  echo
-  echo "## 发布门禁"
-  echo
-  echo '```text'
-  cat "$tmp/gate"
-  echo '```'
-  echo
-  echo "## 发布计划（bump profile）"
-  echo
-  echo 'bump PR 用这份计划跑全量门禁；omitted 是显式挂起（带 issue）。'
-  echo
-  echo '```text'
-  cat "$tmp/plan"
-  echo '```'
 } >"$tmp/body"
 
 say "开 PR"
