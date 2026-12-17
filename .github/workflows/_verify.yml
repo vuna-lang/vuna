@@ -82,25 +82,21 @@ jobs:
           digest=$(scripts/ci/registry-digest.sh)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
-      # `type:*` / `bootstrap` 是 plan 唯一的非路径输入；路径维度由 `--changed` 在 plan 里用包图
-      # 计算。这里只做 git 与 gh 读操作，不装 Nix；`code` / `test` / `ci` / `docs` / `meta` /
-      # `c:<pkg>` 由 `pr-triage` 维护，只做展示。
-      # push / 手动 走 main / bump profile，范围是全量；`gates-labels.sh` 只在
+      # 门禁选择只来自 `--changed` 的包图；派生标签（`type:*` / `kind` / `c:<pkg>`）已退役，
+      # plan 不读任何标签。这里只做 gh 读操作，不装 Nix，检查 PR 的 issue 关联策略。
+      # push / 手动 走 main / bump profile，范围是全量；`pr-policy.sh` 只在
       # PR / merge_group 上有意义。
-      - name: compute labels
-        id: labels
+      - name: PR 策略检查
+        id: policy
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number || '' }}
-          BASE: ${{ github.event.pull_request.base.ref || '' }}
           BRANCH: ${{ github.ref_name }}
-          MERGE_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
-          MERGE_HEAD_SHA: ${{ github.event.merge_group.head_sha || '' }}
           MERGE_HEAD_REF: ${{ github.event.merge_group.head_ref || '' }}
-        run: scripts/github/gates-labels.sh
+        run: scripts/github/pr-policy.sh
 
       - uses: ./.github/actions/setup-nix
         with:
@@ -117,11 +113,10 @@ jobs:
           t1=$(date +%s%3N)
           echo "=== prewarm group=compiler ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # 计划与矩阵装箱在 `scripts/ci/plan.sh` 里；这里只给事件输入与并发上限。
+      # 计划与矩阵装箱在 `scripts/ci/plan.sh` 里；这里只给 profile、base 与并发上限。
       - name: plan
         id: plan
         env:
-          LABELS: ${{ steps.labels.outputs.labels }}
           PROFILE: ${{ inputs.profile }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
           # matrix 组上限：每个 job 都要独立的 runner、checkout 与预热；超出并发额度只会排队。

@@ -1,7 +1,7 @@
 [check]
 name = "vuna-native-codegen-growth"
 cost = "standard"
-tags = ["kind:perf", "pkg:vunac-native", "pkg:vunac", "type:perf", "only:bump"]
+tags = ["kind:perf", "pkg:vunac-native", "pkg:vunac", "only:bump"]
 weight = 16
 requires = ["alt-native", "vunac"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }

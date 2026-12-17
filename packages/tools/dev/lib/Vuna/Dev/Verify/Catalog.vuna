@@ -21,7 +21,6 @@ export record Triggers where
   trigAlways : Bool
   trigPackages : List String
   trigKinds : List String
-  trigTypes : List String
   trigSides : List String
   trigBootstrap : Bool
 
@@ -422,7 +421,6 @@ triggersOfTags tags =
     (memName "always" tags)
     (tagValues "pkg:" tags)
     (tagValues "kind:" tags)
-    (tagValues "type:" tags)
     (tagValues "side:" tags)
     (memName "bootstrap" tags)
 
