@@ -26,14 +26,14 @@
 
 ### 2.1 用户面（装了能跑）
 
-| attr                                                                                   | 是什么                                                                                                                                        |
-| -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| attr                                                                                   | 是什么                                                                                                                          |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `default` = `vuna`                                                                     | 完整捆绑包（vuna home）：`bin/vuna` + `libexec/vuna/{vunac,插件}` + `lib/vuna/{packages/{prelude,base},wasm-host,obs,身份文件}` |
-| `vuna-fmt` `vuna-lint` `vuna-lsp` `vuna-repl` `vuna-cost` `vuna-test` `vuna-toolchain` | 单个插件二进制（编辑器 / 脚本按需取）                                                                                                         |
-| `vuna-target-wasm`                                                                     | wasm 后端插件（编译器按 `VUNA_EXEC_PATH` 找它）                                                                                               |
-| `src-vunac`                                                                            | 用当前源码编出的 native 编译器：`bin/vunac` + `lib/vuna/{packages/{prelude,base},身份文件}`；`--target native` 在进程内                                                                  |
-| `src-vunac-wasm`                                                                       | 上面的编译器 + wasm 后端插件，同目录组装                                                                                                      |
-| `src-vuna-base` / `src-vuna-obs`                                                       | 生态包源码树（含 `vuna.toml`），给三方按 path 依赖或 `VUNA_BASE` 用；不是可执行                                                               |
+| `vuna-fmt` `vuna-lint` `vuna-lsp` `vuna-repl` `vuna-cost` `vuna-test` `vuna-toolchain` | 单个插件二进制（编辑器 / 脚本按需取）                                                                                           |
+| `vuna-target-wasm`                                                                     | wasm 后端插件（编译器按 `VUNA_EXEC_PATH` 找它）                                                                                 |
+| `src-vunac`                                                                            | 用当前源码编出的 native 编译器：`bin/vunac` + `lib/vuna/{packages/{prelude,base},身份文件}`；`--target native` 在进程内         |
+| `src-vunac-wasm`                                                                       | 上面的编译器 + wasm 后端插件，同目录组装                                                                                        |
+| `src-vuna-base` / `src-vuna-obs`                                                       | 生态包源码树（含 `vuna.toml`），给三方按 path 依赖或 `VUNA_BASE` 用；不是可执行                                                 |
 
 编译器从可执行文件位置向上找 `lib/vuna/layout` 得到 home（`bin/vuna` 与 `libexec/vuna/*` 都适用），标准库在 `<home>/lib/vuna/packages/base`；bundle 另在根上留 `base/`、`wasm-host/` 两个相对符号链接，供上一版锚点编译器过渡期使用。
 
@@ -43,7 +43,7 @@
 | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
 | `release-vunac`                                              | 自举锚点（stage0）：解包 `bootstrap.lock` 指向的已发布二进制，只校验 `sha256`                            |
 | `src-vunac-stage1` / `src-vunac-stage2` / `src-vunac-stage3` | 自举链的三跳派生（上一跳编译器编当前源码，`--opt 3`）；`stage2 == stage3`，bump / release / 门禁共享缓存 |
-| `src-vuna-core-state`                                        | 从 `packages/shared/prelude` 生成的两份内建产物（`CoreState` + `CoreSurface`）                              |
+| `src-vuna-core-state`                                        | 从 `packages/shared/prelude` 生成的两份内建产物（`CoreState` + `CoreSurface`）                           |
 | `src-vuna-builtin-artifact`                                  | 上面那份产物的生成器（devShell 用它刷工作树）                                                            |
 | `src-vuna-version-module` / `src-vuna-build-version`         | 构建期版本模块 / 完整版本串文件                                                                          |
 | `src-vuna-native-ir`                                         | native 后端 IR dump 调试入口                                                                             |
@@ -63,7 +63,7 @@
 | 类别                                       | 来源                                                                                                         |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `release-vunac`                            | **不是源码构建**：`bootstrap.lock` → GitHub Release 的 `vunac-<version>-x86_64-linux.tar.zst`，`sha256` 校验 |
-| `vuna` 捆绑包的 `libexec/vuna/vunac`                | 就是 `release-vunac`；插件 / base / obs / wasm-host 由当前源码构建                                           |
+| `vuna` 捆绑包的 `libexec/vuna/vunac`       | 就是 `release-vunac`；插件 / base / obs / wasm-host 由当前源码构建                                           |
 | `src-vunac` / `src-vunac-wasm`             | 当前源码，用锚点编出来                                                                                       |
 | 插件、库包 store、`src-vuna-core-state` 等 | 当前源码，用锚点编                                                                                           |
 

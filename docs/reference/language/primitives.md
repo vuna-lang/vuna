@@ -36,13 +36,13 @@
 - **`Eff` 是唯一动作类型**，`Bool` / `List` / `Nat` / `Fin` 是 `Core` 的普通 `data` 声明
   （`Base.Data.*` 重导出）：内建类型按名字恒可见；族身份是完整符号而不是短名：
 
-  | 声明             | canonical 符号                       | 来源                                 | 常量                                              |
-  | ---------------- | ------------------------------------ | ------------------------------------ | ------------------------------------------------- |
+  | 声明             | canonical 符号                       | 来源                                    | 常量                                              |
+  | ---------------- | ------------------------------------ | --------------------------------------- | ------------------------------------------------- |
   | `Bool`           | `Core.Bool`                          | `packages/shared/prelude/lib/Core.vuna` | `Base.Intrinsics.boolTypeName`                    |
-  | `True` / `False` | `Core.Bool.True` / `Core.Bool.False` | 同上                                 | `boolTrueCtor` / `boolFalseCtor`                  |
-  | `List`           | `Core.List`（`(::)` / `Nil`）        | 同上                                 | `listFamilyName` / `listConsCtor` / `listNilCtor` |
-  | `Nat`            | `Core.Nat`（`Zero` / `Succ`）        | 同上                                 | `natTypeName` / `natZeroCtor` / `natSuccCtor`     |
-  | `Fin`            | `Core.Fin`（`FZero` / `FSucc`）      | 同上                                 | `finTypeName` / `finZeroCtor` / `finSuccCtor`     |
+  | `True` / `False` | `Core.Bool.True` / `Core.Bool.False` | 同上                                    | `boolTrueCtor` / `boolFalseCtor`                  |
+  | `List`           | `Core.List`（`(::)` / `Nil`）        | 同上                                    | `listFamilyName` / `listConsCtor` / `listNilCtor` |
+  | `Nat`            | `Core.Nat`（`Zero` / `Succ`）        | 同上                                    | `natTypeName` / `natZeroCtor` / `natSuccCtor`     |
+  | `Fin`            | `Core.Fin`（`FZero` / `FSucc`）      | 同上                                    | `finTypeName` / `finZeroCtor` / `finSuccCtor`     |
 
   四族的身份、固定构造子与运行时表示类别在 `Base.Intrinsics.canonicalFamilies` 单点声明
   （`FamilyRepr` = `FamReprBool` / `FamReprNat` / `FamReprBoxed`）：表示判定、IR 类型、展示与
