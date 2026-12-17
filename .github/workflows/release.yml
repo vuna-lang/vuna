@@ -79,17 +79,6 @@ jobs:
           out=$(nix build --impure --no-link --print-out-paths .#src-vuna-build-version | tail -n 1)
           echo "buildVersion=$(cat "$out")" >> "$GITHUB_OUTPUT"
 
-      - name: 发布门禁
-        if: steps.v.outputs.published == 'false'
-        run: |
-          version='${{ steps.v.outputs.version }}'
-          set --
-          for tag in $(git tag -l 'v[0-9]*'); do
-            [ "$tag" = "v$version" ] && continue
-            set -- "$@" --tag "$tag"
-          done
-          nix run .#vuna-release -- check --release "$version" "$@"
-
   # 自举链：stage0（`bootstrap.lock`）→ stage1 → stage2 → stage3，断言 stage2 == stage3。
   # 同一份输出里给出两样东西：
   #   * 发布资产：stage3 的 `bin/vunac` + `.s` 审计包 + meta；

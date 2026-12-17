@@ -86,8 +86,8 @@ rc 的聚合），预览版从**上一个发布**算起。
 
 | 阶段 | 触发 | 做什么 |
 | --- | --- | --- |
-| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带发布说明（正式版取 `CHANGELOG.md`，预览版取 `git log`）与计划预览；门禁走 `bump` profile，通过后留 `proof-<tree>`；`release/*` 不参与 automerge / 合并队列（proof 按 tree 认证），`please.sh` 等 `verify / gate` 绿后先兜底 dequeue 再 `--admin` rebase 合并（绕过队列） |
-| 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串、跑 `vuna-release check`；已发布的版本直接跳过 |
+| 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带发布说明（正式版取 `CHANGELOG.md`，预览版取 `git log`）；门禁走 `bump` profile，通过后留 `proof-<tree>`；`release/*` 不参与 automerge / 合并队列（proof 按 tree 认证），`please.sh` 等 `verify / gate` 绿后先兜底 dequeue 再 `--admin` rebase 合并（绕过队列） |
+| 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串；已发布的版本直接跳过 |
 | 3. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage3（与 bump 共享缓存），断言 stage2 == stage3；打包 `vunac-<version>` + `.s` 审计 + meta |
 | 4. proof | `release.yml` | 校验 bump 的 `proof-<tree>`，取回 bump 门禁的读数；不重跑门禁 |
 | 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_ANCHOR_ARTIFACT`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
@@ -95,9 +95,10 @@ rc 的聚合），预览版从**上一个发布**算起。
 | 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
 
 - **门禁在 bump PR 上**：`bump` profile 用本版 stage2 跑全部登记项，失败发生在合并之前，不消耗版本
-  号；`please.sh` 只在序列错误时中止，其它失败只提示，需要人确认后重新整理 PR。chain / proof /
-  产物级验证任何一步失败都不会建 tag。门禁守候按名字等 `verify / gate`（repository ruleset 的
-  required check；`gh pr checks --required` 只读分支保护，读不到 ruleset）。
+  号；版本门禁（`release-gate`：发布序列 / `TODO.md` / `CHANGELOG.md` / `BOOTSTRAP-TODO`）也在其中，
+  bump 下用严格口径（`VUNA_RELEASE_STRICT=1`，「bump 到已发布 / 更低的版本」当场失败），失败后重新
+  整理 PR。chain / proof / 产物级验证任何一步失败都不会建 tag。门禁守候按名字等 `verify / gate`
+  （repository ruleset 的 required check；`gh pr checks --required` 只读分支保护，读不到 ruleset）。
 - **bump PR 不进合并队列**：`release/*` 被 `automerge.yml` 与 `merge-queue.sh sweep` 跳过，因为队列
   会把组里的多个 PR 重新构建、合并后的 tree 就不再是 proof 认证的 tree。`please.sh` 合并前确认
   `origin/main` 没前进、兜底 dequeue 一次，再 `gh pr merge --rebase --admin`。
@@ -177,5 +178,5 @@ tag 指向的提交里 `bootstrap.lock` 还是**上一版**（锚点直推在 ta
 `check` 一次跑完四类门禁：发布序列（严格递增）、`TODO.md`（结构 + 正式版允许版本）、`CHANGELOG.md`
 （正式版必须成段）、源码 `BOOTSTRAP-TODO`（正式版按 `允许版本 < 发布版本` 清零）。它不碰网络、不跑
 git：已发布 tag 由调用方传入，源码目录缺省是 `packages`。`--allow-published` 是常驻检查的口径：
-`--release` 等于最近一次发布时不算错，只有更低的版本才是序列错误；`checks.release-gate` 用它，
-发布 job 与 `scripts/release/please.sh` 不带这个开关，要求真正的未发布版本。
+`--release` 等于最近一次发布时不算错，只有更低的版本才是序列错误；日常 PR 的 `checks.release-gate`
+用它，bump 门禁（`VUNA_RELEASE_STRICT=1`）不带这个开关，要求真正的未发布版本。
