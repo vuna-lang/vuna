@@ -21,8 +21,8 @@ exec = ["$TMPDIR/out/bin/tcomutual"]
 merge = true
 exit = 0
 out-equals = "1"
-file-contains = ["$TMPDIR/out/Main.s jmp .L"]
+file-contains = ["$TMPDIR/out/Apps/Main.s jmp .L"]
 
 [[observe]]
-exec = ["sh", "-c", "! grep -q vuna_Main_x46_odd \"$TMPDIR/out/Main.s\""]
+exec = ["sh", "-c", "! grep -q vuna_Apps_x46_Main_x46_odd \"$TMPDIR/out/Apps/Main.s\""]
 exit = 0

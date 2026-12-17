@@ -14,12 +14,10 @@ OUT=${1:?usage: native-spawn-argv.sh OUT}
 : "${VUNA_ALT_NATIVE:?VUNA_ALT_NATIVE 未设置（自举出的 native 编译器）}"
 
 WORK="$OUT/work"
-mkdir -p "$WORK/app"
+mkdir -p "$WORK/apps"
 printf '[package]\nname = "spawn-argv"\n\n[dependencies]\nvuna-base = "%s/packages/shared/base"\n' \
   "$(pwd)" >"$WORK/vuna.toml"
-cat >"$WORK/app/Main.vuna" <<'EOF'
-module Main where
-
+cat >"$WORK/apps/Main.vuna" <<'EOF'
 import Base
 import Base.Data.List
 import Base.Data.String

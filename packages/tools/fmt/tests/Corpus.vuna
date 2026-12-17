@@ -276,17 +276,17 @@ checkIr _ _ _ _ [] = pure MkUnit
 checkIr root repo corpus sub (name :: rest) =
   do
     let pkg = "${root}/ir-pkg"
-    _ <- hostEnsureDir "${pkg}/app"
+    _ <- hostEnsureDir "${pkg}/apps"
     base <- pure "${repo}/packages/shared/base"
     _ <-
       hostWriteFile
         "${pkg}/vuna.toml"
         "[package]\nname = \"fmt-ir\"\n\n[dependencies]\nvuna-base = \"${base}\"\n"
     src <- readText "${corpus}/${sub}/${name}"
-    _ <- hostWriteFile "${pkg}/app/Main.vuna" src
+    _ <- hostWriteFile "${pkg}/apps/Main.vuna" src
     before <- Command.runDevIn repo "fmt-ir" [] Nothing ["ir", "dump", pkg]
     Command.checkObs before [EExit 0]
-    fmtR <- Command.runVuna "fmt-ir-format" [] Nothing ["fmt", "${pkg}/app/Main.vuna"]
+    fmtR <- Command.runVuna "fmt-ir-format" [] Nothing ["fmt", "${pkg}/apps/Main.vuna"]
     Command.checkObs fmtR [EExit 0]
     after <- Command.runDevIn repo "fmt-ir" [] Nothing ["ir", "dump", pkg]
     Command.checkObs after [EExit 0]

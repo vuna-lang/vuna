@@ -200,7 +200,7 @@ dedupeTargets targets = foldl addTarget [] targets
 
 -- | 内部：包的源码目标（默认不扫 test，避免把故意不干净的夹具当门禁）。
 packageLintTargets : Package -> List String
-packageLintTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/app"]
+packageLintTargets pkg = ["${packageDir pkg}/lib", "${packageDir pkg}/apps"]
 
 -- | 内部：workspace 默认目标：各包的 lib/app 中真实存在的目录。
 defaultLintTargets : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List (String, Bool)))

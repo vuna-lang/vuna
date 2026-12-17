@@ -44,7 +44,7 @@ pass 快照。`ir-unit` 目前是 opt-in（`VUNA_IR_CACHE=1`），pack 的默认
 lowering 在 native 产码总耗时里占比很小，实测净收益为负；保留它是为了验证跨进程复用，
 并给后续 native 侧单元复用提供稳定输入。`native-unit` 是默认开启的模块产码缓存：
 键覆盖模块自身的 post-pipeline IR、可达定义闭包、形参事实、类型声明与影响代码生成的
-全局旗标；入口 `Main` 或调用方变化不会使被调模块失效。定义摘要与类型声明摘要都在进入产码前
+全局旗标；入口 `Apps.Main` 或调用方变化不会使被调模块失效。定义摘要与类型声明摘要都在进入产码前
 按程序算一次，逐单元只组合定长摘要，键成本随单元数增长而不重复编码闭包体。
 默认开启，`VUNA_NATIVE_UNIT_CACHE_OFF=1` 可关闭（对拍 / 排障）。`addrOf [kind, …]` 的**地址分段**是寻址规则，
 不是 Store tag 族，不进 `StoreDomain`。
@@ -312,7 +312,7 @@ tag 则让 `--explain` 能直接区分 `stale:compiler-identity` 与 `stale:inpu
 - **依赖源码变化（含注释）会让依赖方多一次未命中**：依赖身份是
   `manifest:<归一后 toml 摘要>:<根源闭包摘要>`，没有 `ifaceHash` 快照来吸收注释 / opaque 体变化。
 - **无 manifest 的单文件不写接口**：没有可判定的「本包」边界。有 manifest 的包（包括入口-only
-  包）写 `Main` 与 app 模块的接口；`-W` / `--deny-warnings` / `--fix` 会强制本包重算，因此
+  包）写 `Apps.Main` 与 app 模块的接口；`-W` / `--deny-warnings` / `--fix` 会强制本包重算，因此
   warning 不会因为后续命中缓存而静默消失。
 - **没有 check 结果重放**：失败的 `check` 每次都重新精化（干净模块仍复用），不落盘 Pass / Fail。
 - **没有构建产物缓存**：默认 build 只在 `.output` 的 meta 与输入一致时跳过；显式

@@ -34,8 +34,7 @@ rec {
     coreStatePayload = "@core-state-stub"
   '';
 
-  # Core 内建产物生成器：用**自举锚点**把
-  # `packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna` 编成独立二进制。二进制只装在
+  # Core 内建产物生成器：用**自举锚点**编 `vunac` 的 `Apps.Debug.BuiltinArtifact` 入口成独立二进制。二进制只装在
   # `$out/bin/vunac`；`src-vuna-core-state` 与 devShell / 构建派生在仓库根布局里运行它生成真实产物。
   src-vuna-builtin-artifact = mkStage {
     name = "src-vuna-builtin-artifact-${version}";
@@ -52,8 +51,8 @@ rec {
       # 全新包状态：产物必须只由当前源码 + 当前编译器决定，不能吃上一次构建的接口缓存。
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
-      ${anchor.pkg}/bin/vunac pack --target native --entry packages/compiler/vunac/app/Debug/BuiltinArtifact.vuna --out "$TMPDIR/gen" packages/compiler/vunac
-      cp "$TMPDIR/gen/bin/vunac" "$out/bin/vunac"
+      ${anchor.pkg}/bin/vunac pack --target native --app-name vuna-builtin-artifact --out "$TMPDIR/gen" packages/compiler/vunac
+      cp "$TMPDIR/gen/vuna-builtin-artifact/bin/vuna-builtin-artifact" "$out/bin/vunac"
     '';
   };
 
@@ -108,7 +107,7 @@ rec {
   # `vuna` 捆绑包；`VUNA_BUILD_KIND` 与 bundle 用同一个（需要 `nix --impure`）。
   src-vuna-build-version = pkgs.writeText "src-vuna-build-version" "${buildInfo.full}\n";
 
-  # native 后端的 IR 调试入口（`packages/compiler/vunac/app/Debug/NativeIr.vuna`）：只服务
+  # native 后端的 IR 调试入口（`packages/compiler/vunac/apps/Debug/NativeIr.vuna`）：只服务
   # 工具 / 排障（`vuna-dev ir dump --after native.*` 转发到这里），不发布、不进 bundle。
   src-vuna-native-ir = mkStage {
     name = "src-vuna-native-ir-${version}";
@@ -122,8 +121,8 @@ rec {
       export VUNA_ELAB_FULL=1
       export VUNA_PKG_STATE="$TMPDIR/state"
       mkdir -p "$VUNA_PKG_STATE"
-      ${anchor.pkg}/bin/vunac pack --target native --entry packages/compiler/vunac/app/Debug/NativeIr.vuna --out "$TMPDIR/ir" packages/compiler/vunac
-      cp "$TMPDIR/ir/bin/vunac" "$out/bin/vuna-native-ir"
+      ${anchor.pkg}/bin/vunac pack --target native --app-name vuna-native-ir --out "$TMPDIR/ir" packages/compiler/vunac
+      cp "$TMPDIR/ir/vuna-native-ir/bin/vuna-native-ir" "$out/bin/vuna-native-ir"
     '';
   };
 

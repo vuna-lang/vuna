@@ -177,7 +177,7 @@ manifest 的 `[case].interp_compile` 里登记（相对 family 的 case 名）�
 - **通用测试库** `packages/tools/test/lib/Test/*`（只依赖 `vuna-base`）：`Case` / `Source` /
   `Driver` / `Meta` / `Engine` / `Expect` / `Observe` / `Exec` / `Session` / `Bundle` / `Host` /
   `Schedule` / `Report` / `Property`。
-- **仓库适配器** `packages/tools/test/app/Test/*`（插件 `vuna-test`）：发现包内模块 case /
+- **仓库适配器** `packages/tools/test/apps/Test/*`（插件 `vuna-test`）：发现包内模块 case /
   family / sidecar，适配成 `Test.Case`，经 `Test.Driver` 执行并维护构建桶。
 
 选择 / 分片 / LPT / 报告 / 退出码只在 `Test.Driver` 一处实现，suite、family / sidecar 与包内
@@ -337,7 +337,7 @@ property 用例属于模块 case / 包内测试，用 `vuna test <pkg>` 跑；�
   未选中是**排除**，不是 skip（不影响 `--strict-skips`）。`--matrix <分类>` 精确筛选，
   `--filter layer:pure|effect` 按层次筛选；每个 case 自动带 `layer:<层次>` 与
   `matrix:<分类>` 两个 tag。
-- 跨后端 golden：夹具写进 case 私有包目录（`app/Main.vuna` + 指向 base 的 `vuna.toml`），
+- 跨后端 golden：夹具写进 case 私有包目录（`apps/Main.vuna` + 指向 base 的 `vuna.toml`），
   对每个目标 `pack --target` 后执行；wasm 走 `node wasm-host/run.mjs ... --dir <case-dir>`
   （WASI preopen），native 直接跑静态产物，两者都以 case 私有目录为 cwd，FS 用例不污染源码树。
 - 期望文件按目标覆盖：`<base>.<backend>.out` 优先，否则共享 `<base>.out`——共享期望即两后端
@@ -482,7 +482,7 @@ runner 直接调用编译器 / 工具链的导出函数，断言它们的**返�
 | 会话 check | `InProc.checkFileSessioned`（会话优先） | 诊断 == `.diag.json`；会话未命中即失败 |
 | lint / fix | `Lint.Rules.lintSourceWith`（fixities 经 `FixityEnv.fixitiesForFile`）/ `Lint.Fix.fixLoop` | 文本 == `.out`；fix 后源码 == `.expected` 且再跑一遍幂等 |
 
-**断言口径**（`packages/tools/test/app/Test/App/Expect.vuna`）：负例只比
+**断言口径**（`packages/tools/test/apps/Test/App/Expect.vuna`）：负例只比
 `(severity, code, file, line, col)` 的**多重集** + 条数，不比 `message` / `fields` /
 `labels.text`——文案由 `checks/lib/diag-style.sh` / `diag-raw.sh` 两个门禁守。顺序不锁
 （`flushSarif` 与 `diagChildren` 的装配序不同，两列排序后逐项比）。路径归一：期望文件里的
@@ -513,7 +513,7 @@ golden/runtime case 的 native 代码生成产物按「生成文件集」分桶�
   （`<单元>.o` + `<单元>.hash`）与上次链接出的 `prog`；
 - 增量判据在 `build.sh` 里：每个 `.s` 用 `cksum` 内容哈希与自己上回的 `build/<单元>.hash`
   比对。base 各模块的 `.s` 跨 case 逐字节一致，全部命中、直接复用 `.o`；每个 case 只重编
-  自己的模块（入口 `Main.s` 等）再按固定对象顺序重新链接；
+  自己的模块（入口 `Apps/Main.s` 等）再按固定对象顺序重新链接；
 - 桶名含编译器身份与 base 哈希，编译器/base 变了自动换桶（不会读到陈旧产物）；
 - 并发：同一桶的 sync + `build.sh` 由桶内 `.lock` 串行化（跨桶 / 跨 run 都安全）；
   抢锁最多等 60s，超时后降级为不持锁运行，避免崩溃留下的锁永久阻塞。并发跑多个 suite
@@ -544,10 +544,10 @@ flag 全集（`--filter` / `--shard` / `--area` / `--matrix` / `--backend` / `--
   文件；sidecar 列出 `run` / `exec` 与每条观测的 `Expect` 来源；模块 case 先列模块与源文件，再以
   `VUNA_CASE_EXPLAIN=1` 运行 wrapper 列出 inner case 名（不执行 inner case）。
 - `--changed REV`：`git diff REV` 经 `Vuna.Toolkit.Changed` 分类。`lib/` 改动沿
-  `[dependencies]` 反向闭包；`app/`、`tests/` 只影响自己包；`[app-dependencies]` /
+  `[dependencies]` 反向闭包；`apps/`、`tests/` 只影响自己包；`[app-dependencies]` /
   `[test-dependencies]` 的依赖方只影响其 app / tests。只改注释或空白判 `docs`，不跑 case；
   夹具改动按 `caseInputs` 精确匹配（每个 case 的输入包含夹具目录，同目录的 `lib/` /
-  `app/` / `vuna.toml` 都算）。`--changed-scope seeds` 关掉反向闭包（只看直接改动的
+  `apps/` / `vuna.toml` 都算）。`--changed-scope seeds` 关掉反向闭包（只看直接改动的
   包，本地循环用；verify 的 `edit` / `precommit` 就是这个口径）。按影响面切子集用 `--area`。
 - **模块 trace**：suite case 正常跑完会把「实际加载到的模块名」写进
   `.local/test-suite/trace/<owner>__<family>__<name>`（本机产物，不入库；首行

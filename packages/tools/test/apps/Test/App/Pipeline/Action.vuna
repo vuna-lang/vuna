@@ -1,0 +1,200 @@
+-- | suite case body 可用的动作：host 文件操作与进程内编译器动作。
+--
+-- 外部世界走 `Test.Env.host*`（真实 / mock 由 `Test.Engine` 的宿主解释器决定）；
+-- check / interp / compile / lint / fix 这类编译器动作走 `TestActionOp`，在外层
+-- handler 链里执行。
+
+import Base
+import Base.Data.Bool
+import Base.Data.List
+import Base.Data.Maybe
+import Base.Data.String
+import Base.Data.Unit
+import Base.Effect.Core as EffCore
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.MutOp
+import Base.Effect.Process as EffProcess
+import Base.Effect.CoreApi
+import Test.Env as TEnv
+import Test.Host
+import Vunac.Base.Check
+import Vunac.Base.Diagnostic
+import Apps.Test.App.Pipeline.Env as VEnv
+import Vuna.Toolkit.SourceScan
+import Vuna.Lint.Rules
+import Apps.Test.App.InProc
+import Core
+
+-- | 读文本；文件不存在时给空串。
+export readText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+readText path =
+  do
+    content <- TEnv.hostReadFile path
+    pure (fromMaybe "" content)
+
+-- | 读文本；文件不存在时给 `Nothing`。
+export readMaybeText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+readMaybeText path = TEnv.hostReadFile path
+
+-- | 覆盖写文本。
+export writeText : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+writeText path content = TEnv.hostWriteFile path content
+
+-- | 建目录（含父目录）。
+export ensureDir : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+ensureDir path = TEnv.hostEnsureDir path
+
+-- | 递归删除。
+export removeTree : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+removeTree path = TEnv.hostRemoveTree path
+
+-- | 路径是否存在。
+export pathExists : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+pathExists path = TEnv.hostFileExists path
+
+-- | 原子建目录；已存在给 `False`。
+export makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+makeDirExclusive path = TEnv.runScoped $ scope $ makeDirExclusiveIn path
+
+-- | 内部：原子建目录的实际动作行。
+makeDirExclusiveIn : String -> Eff (EffLabel FsOp :: Core.Row.Nil) Bool
+makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
+
+-- | 等待若干微秒。
+export sleepMicros : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+sleepMicros n =
+  do
+    _ <- TEnv.runScoped $ scope $ sleepMicrosIn n
+    pure MkUnit
+
+-- | 内部：sleep 的实际动作行。
+sleepMicrosIn : Int -> Eff (EffLabel ClockOp :: Core.Row.Nil) Int
+sleepMicrosIn n = EffClock.clockSleepMicros n
+
+-- | 收集目录下的源码文件。
+export collectSourceFiles : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List String)
+collectSourceFiles dir = TEnv.runScoped $ scope $ collectSourceFilesIn dir
+
+-- | 内部：收集源码文件的实际动作行。
+collectSourceFilesIn : String -> Eff (EffLabel FsOp :: Core.Row.Nil) (List String)
+collectSourceFilesIn dir = Vuna.Toolkit.SourceScan.collectSourceFiles dir
+
+-- | 全量进程内 check。
+export check : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+check path = TEnv.runScoped $ scope $ checkIn path
+
+-- | 内部：check 的实际动作行。
+checkIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Core.Row.Nil) (Check (List Diagnostic))
+checkIn path = Apps.Test.App.InProc.checkFile path
+
+-- | 全量进程内 interp。
+export interp : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
+interp path = TEnv.runScoped $ scope $ interpIn path
+
+-- | 内部：interp 的实际动作行。
+interpIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Core.Row.Nil) (Check String)
+interpIn path = Apps.Test.App.InProc.interpFile path
+
+-- | 会话优先的 interp（不可用时同进程内回退全量）。
+export interpSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
+interpSession env source = TEnv.runScoped $ scope $ interpSessionIn env source
+
+-- | 内部：会话 interp 的实际动作行。
+interpSessionIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Core.Row.Nil) (Check String)
+interpSessionIn env source =
+  Apps.Test.App.InProc.interpFileSessioned env.envSession env.envBase source
+
+-- | 会话优先的 check（不可用时同进程内回退全量）。
+export checkSessionOnly : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+checkSessionOnly env source = TEnv.runScoped $ scope $ checkSessionOnlyIn env source
+
+-- | 内部：会话 check 的实际动作行。
+checkSessionOnlyIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Core.Row.Nil) (Check (List Diagnostic))
+checkSessionOnlyIn env source =
+  Apps.Test.App.InProc.checkFileSessioned env.envSession env.envBase source
+
+-- | 进程内 compile 到输出目录。
+export compile : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, List Diagnostic))
+compile path outDir = TEnv.runScoped $ scope $ compileIn path outDir
+
+-- | 内部：compile 的实际动作行。
+compileIn : String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: Core.Row.Nil) (Check (Int, List Diagnostic))
+compileIn path outDir = Apps.Test.App.InProc.compileFile path outDir
+
+-- | 进程内检查一个包目录。
+export checkPackage : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+checkPackage dir = TEnv.runScoped $ scope $ checkPackageIn dir
+
+-- | 内部：包目录 check 的实际动作行。
+checkPackageIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: Core.Row.Nil) (Check (List Diagnostic))
+checkPackageIn dir = Apps.Test.App.InProc.checkPackageAt dir
+
+-- | 进程内会话 check；返回是否命中会话与诊断。
+export checkSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Bool, Check (List Diagnostic))
+checkSession env source = TEnv.runScoped $ scope $ checkSessionIn env source
+
+-- | 内部：会话 check 的实际动作行。
+checkSessionIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Core.Row.Nil) (Bool, Check (List Diagnostic))
+checkSessionIn env source =
+  Apps.Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
+
+-- | 进程内 lint。
+export lint : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Finding))
+lint path = TEnv.runScoped $ scope $ lintIn path
+
+-- | 内部：lint 的实际动作行。
+lintIn : String -> Eff [EffLabel FsOp, EffLabel EnvOp] (Check (List Finding))
+lintIn path = Apps.Test.App.InProc.lintFile path
+
+-- | 进程内 fix。
+export fix : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, String))
+fix path text = TEnv.runScoped $ scope $ fixIn path text
+
+-- | 内部：fix 的实际动作行。
+fixIn : String -> String -> Eff [EffLabel FsOp, EffLabel EnvOp] (Check (Int, String))
+fixIn path text = Apps.Test.App.InProc.fixFile path text
+
+-- | case 私有的 codegen 输出目录。
+export uniqueOutDir : VEnv.Env -> String -> String
+uniqueOutDir env id = "${env.envTmp}/out-${safeName id}"
+
+-- | 文件名安全化：把 case 名 里的 `/` 等字符替换成 `_`。
+export safeName : String -> String
+safeName s = strPack $ map safeChar $ strUnpack s
+
+-- | 内部：单个字节的安全化判定。
+safeChar : Int -> Int
+safeChar c =
+  if (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c == 45 || c == 46 || c == 95 then
+    c
+  else
+    95
+
+-- | 跑一个子进程并捕获输出；输出目录按 tag 隔离。
+export runProcess : VEnv.Env -> String -> String -> Int -> Bool -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] ProcResult
+runProcess env tag cwd secs merge argv =
+  let
+    outDir = "${env.envTmp}/proc-${safeName tag}"
+  in do
+    TEnv.hostEnsureDir outDir
+    TEnv.hostRun (ProcRequest argv cwd secs merge outDir Nothing)
+
+-- | 合并 stdout / stderr 的子进程。
+export runMerged : VEnv.Env -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] ProcResult
+runMerged env tag cwd secs argv = runProcess env tag cwd secs True argv
+
+-- | stdout 与 stderr 拼接。
+export combinedOut : ProcResult -> String
+combinedOut r = r.procStdout ++ r.procStderr
+
+-- | 去掉结尾的所有换行（命令替换语义）。
+export trimNewlines : String -> String
+trimNewlines s = strPack $ reverse $ dropNewlineChars $ reverse $ strUnpack s
+
+-- | 内部：丢弃开头的连续换行字节（10）。
+dropNewlineChars : List Int -> List Int
+dropNewlineChars [] = []
+dropNewlineChars (c :: rest) = if c == 10 then dropNewlineChars rest else c :: rest

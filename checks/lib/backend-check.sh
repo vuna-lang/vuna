@@ -333,7 +333,7 @@ jq_project() {
 cases_entry() {
   local base
   base=$(basename "$1")
-  if [ -f "$1/app/Main.vuna" ]; then printf '%s\n' "$1/app/Main.vuna"
+  if [ -f "$1/apps/Main.vuna" ]; then printf '%s\n' "$1/apps/Main.vuna"
   elif [ -f "$1/lib/Main.vuna" ]; then printf '%s\n' "$1/lib/Main.vuna"
   elif [ -f "$1/$base.vuna" ]; then printf '%s\n' "$1/$base.vuna"
   else return 1; fi

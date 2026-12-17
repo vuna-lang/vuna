@@ -12,10 +12,10 @@ timeout = 300
 exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/05_entry_data", "$TMPDIR/d"]
 merge = true
 exit = 0
-file-exists = ["$TMPDIR/d/Main.s"]
+file-exists = ["$TMPDIR/d/Apps/Main.s"]
 
 [[observe]]
 exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/06_entry_class", "$TMPDIR/c"]
 merge = true
 exit = 0
-file-exists = ["$TMPDIR/c/Main.s"]
+file-exists = ["$TMPDIR/c/Apps/Main.s"]

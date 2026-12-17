@@ -98,7 +98,7 @@ export record Manifest(..) where
   -- | `[apps.<name>]`：包的可执行入口（名字 = 产物名，`default` 用包名）。
   manifestApps : List AppSpec
   manifestDependencies : List Dependency
-  -- | `[app-dependencies]`：只在 `app/`（入口）上下文加载；不参与 lib build，也不传递给依赖方。
+  -- | `[app-dependencies]`：只在 `apps/`（入口）上下文加载；不参与 lib build，也不传递给依赖方。
   manifestAppDependencies : List Dependency
   -- | `[test-dependencies]`：只在 `vuna test` 的测试上下文加载，不参与正常 build / 自举。
   manifestTestDependencies : List Dependency

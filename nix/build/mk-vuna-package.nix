@@ -15,7 +15,7 @@ in
   #   inputs.vuna.lib.mkVunaPackage {
   #     pkgs = pkgs;                       # 三方仓库自己的 nixpkgs
   #     pname = "hello";                   # 与 vuna.toml 的 [package] name 一致
-  #     src = ./hello;                     # 含 vuna.toml + app/Main.vuna
+  #     src = ./hello;                     # 含 vuna.toml + apps/Main.vuna
   #     compiler = inputs.vuna.packages.${system}.src-vunac-wasm;
   #     deps = { "../vuna-base" = inputs.vuna.packages.${system}.src-vuna-base; };
   #   }

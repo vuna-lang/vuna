@@ -24,7 +24,7 @@ fi
 
 BASE=${VUNA_BASE:-$PWD/packages/shared/base}
 CORE=$PWD/packages/shared/core/lib
-PROBE_SRC=checks/fixtures/vuna-cost-entry-probe/app/Main.vuna
+PROBE_SRC=checks/fixtures/vuna-cost-entry-probe/apps/Main.vuna
 SIZES="64 128 256"
 TAB=$(printf '\t')
 
@@ -122,8 +122,8 @@ write_manifest() { # base-dir manifest
 run_probes() {
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/vuna-cost-entries.XXXXXX")
   probe="$WORK/probe"
-  mkdir -p "$probe/app"
-  cp "$PROBE_SRC" "$probe/app/Main.vuna"
+  mkdir -p "$probe/apps"
+  cp "$PROBE_SRC" "$probe/apps/Main.vuna"
   write_manifest "$BASE" "$probe/vuna.toml"
   export VUNA_PKG_STATE="$WORK/state"
 

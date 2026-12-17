@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "mkdir -p \"$TMPDIR/lsp-inc-wb/app\" \"$TMPDIR/lsp-inc-wb/lib\""]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/lsp-inc-wb/apps\" \"$TMPDIR/lsp-inc-wb/lib\""]
 merge = true
 timeout = 300
 exit = 0
@@ -36,7 +36,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "printf 'import WOuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/lsp-inc-wb/app/Main.vuna\""]
+exec = ["sh", "-c", "printf 'import WOuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/lsp-inc-wb/apps/Main.vuna\""]
 merge = true
 timeout = 300
 exit = 0
@@ -61,7 +61,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "mkdir -p \"$TMPDIR/lsp-inc-sess/app\" \"$TMPDIR/lsp-inc-sess/lib\""]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/lsp-inc-sess/apps\" \"$TMPDIR/lsp-inc-sess/lib\""]
 merge = true
 timeout = 300
 exit = 0
@@ -85,7 +85,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "printf 'import SOuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/lsp-inc-sess/app/Main.vuna\""]
+exec = ["sh", "-c", "printf 'import SOuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/lsp-inc-sess/apps/Main.vuna\""]
 merge = true
 timeout = 300
 exit = 0
@@ -143,7 +143,7 @@ exit = 0
 out-contains = ["TC_"]
 
 [[observe]]
-exec = ["sh", "-c", "mkdir -p \"$TMPDIR/lsp-inc-chain/app\" \"$TMPDIR/lsp-inc-chain/lib\""]
+exec = ["sh", "-c", "mkdir -p \"$TMPDIR/lsp-inc-chain/apps\" \"$TMPDIR/lsp-inc-chain/lib\""]
 merge = true
 timeout = 300
 exit = 0
@@ -173,7 +173,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "printf 'import COuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/lsp-inc-chain/app/Main.vuna\""]
+exec = ["sh", "-c", "printf 'import COuter\\n\\nmain : Int\\nmain = outerVal\\n' > \"$TMPDIR/lsp-inc-chain/apps/Main.vuna\""]
 merge = true
 timeout = 300
 exit = 0

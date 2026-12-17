@@ -14,7 +14,7 @@ timeout = 300
 # 编译器自身在采样回收下产物不变。STRESS=1 是每次分配都回收，编译器规模下是小时级；
 # 采样模式停用阈值触发（GC_MIN 不参与），只设 GC_STRESS=1024 并断言回收确实发生。
 [[observe]]
-exec = ["sh", "-c", "\"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/a\" --target native && VUNA_NATIVE_GC_STRESS=1024 VUNA_NATIVE_GC_LOG=1 \"$VUNAC\" compile \"$WORK/app/Main.vuna\" \"$TMPDIR/b\" --target native 2>\"$TMPDIR/b.log\" && n=$(grep -c 'gc n=' \"$TMPDIR/b.log\" || true) && echo \"sampled=$n\" && test \"$n\" -gt 0 && test \"$n\" -lt 100000 && diff -r \"$TMPDIR/a\" \"$TMPDIR/b\""]
+exec = ["sh", "-c", "\"$VUNAC\" compile \"$WORK/apps/Main.vuna\" \"$TMPDIR/a\" --target native && VUNA_NATIVE_GC_STRESS=1024 VUNA_NATIVE_GC_LOG=1 \"$VUNAC\" compile \"$WORK/apps/Main.vuna\" \"$TMPDIR/b\" --target native 2>\"$TMPDIR/b.log\" && n=$(grep -c 'gc n=' \"$TMPDIR/b.log\" || true) && echo \"sampled=$n\" && test \"$n\" -gt 0 && test \"$n\" -lt 100000 && diff -r \"$TMPDIR/a\" \"$TMPDIR/b\""]
 merge = true
 exit = 0
 timeout = 300

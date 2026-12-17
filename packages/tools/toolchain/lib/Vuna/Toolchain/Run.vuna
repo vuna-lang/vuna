@@ -9,7 +9,7 @@
 -- 目标包选择：
 --
 -- 1. `--package NAME` 显式选择（找不到 = 输入错误 exit 2）；
--- 2. workspace 根且根包可执行（有 `app/Main.vuna`）→ 根包；
+-- 2. workspace 根且根包可执行（有 `apps/Main.vuna`）→ 根包；
 -- 3. 否则恰好一个可执行成员 → 用它（虚拟根与单成员 workspace 走这条）；
 -- 4. 否则列出候选并 exit 2（不猜）。
 --
@@ -295,7 +295,7 @@ selectRunApp pkg parsed =
     entriesR <- packageAppEntries pkg
     case entriesR of
       ErrC e => pure (ErrC e)
-      OkC [] => pure (err "package ${packageLabel pkg} has no executable entry (declare [apps] or use app/Main.vuna)")
+      OkC [] => pure (err "package ${packageLabel pkg} has no executable entry (declare [apps] or use apps/Main.vuna)")
       OkC entries =>
         case flagValue parsed "app-name" of
           Just name =>

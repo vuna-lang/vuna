@@ -73,16 +73,16 @@ packEffectPackage pkgDir outDir =
     let prog = if vunaEnv == "" then "vuna" else vunaEnv
     childRunIn "." [prog, "pack", pkgDir, "--target", "native", "--out", outDir]
 
--- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/app/Main.vuna`）并加载上下文。
+-- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/apps/Main.vuna`）并加载上下文。
 prepareEffectPackage : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check PackageContext)
 prepareEffectPackage ctx source srcRoot =
   do
     manifest <- effectManifest ctx
     _ <- fsMakeDir srcRoot
     _ <- fsMakeDir "${srcRoot}/pkg"
-    _ <- fsMakeDir "${srcRoot}/pkg/app"
+    _ <- fsMakeDir "${srcRoot}/pkg/apps"
     _ <- fsWriteFile "${srcRoot}/pkg/vuna.toml" manifest
-    _ <- fsWriteFile "${srcRoot}/pkg/app/Main.vuna" source
+    _ <- fsWriteFile "${srcRoot}/pkg/apps/Main.vuna" source
     contextForDir "${srcRoot}/pkg"
 
 -- | 删除私有构建目录后返回结果。

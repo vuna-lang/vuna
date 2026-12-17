@@ -23,18 +23,18 @@ fi
 work="$OUT/pkg-state-readonly"
 chmod -R u+w "$work" 2>/dev/null || true
 rm -rf "$work"
-mkdir -p "$work/app/app" "$work/tmp"
+mkdir -p "$work/apps/apps" "$work/tmp"
 cp -R "$PWD/packages/shared/base" "$work/base"
 rm -rf "$work/base/.vuna"
 
-cat >"$work/app/vuna.toml" <<EOF
+cat >"$work/apps/vuna.toml" <<EOF
 [package]
 name = "readonly-app"
 
 [dependencies]
 vuna-base = "../base"
 EOF
-cat >"$work/app/app/Main.vuna" <<'EOF'
+cat >"$work/apps/apps/Main.vuna" <<'EOF'
 import Base.Data.Int
 
 main : Int
@@ -67,15 +67,15 @@ if [ "$before" != "$after" ]; then
   exit 1
 fi
 
-"$VUNAC" pack "$work/app" --out "$work/native"
+"$VUNAC" pack "$work/apps" --out "$work/native"
 out=$("$work/native/bin/readonly-app")
 if [ "$out" != "42" ]; then
   echo "pkg-state-readonly: native 运行输出 = $out" >&2
   exit 1
 fi
 
-"$VUNAC" pack "$work/app" --target wasm --out "$work/wasm"
-out=$(cd "$work/app" && node "$VUNA_WASM_RUNNER" "$work/wasm/main.wasm")
+"$VUNAC" pack "$work/apps" --target wasm --out "$work/wasm"
+out=$(cd "$work/apps" && node "$VUNA_WASM_RUNNER" "$work/wasm/main.wasm")
 if [ "$out" != "42" ]; then
   echo "pkg-state-readonly: wasm 运行输出 = $out" >&2
   exit 1

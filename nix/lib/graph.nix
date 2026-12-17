@@ -184,7 +184,7 @@ let
   hasApp = listToAttrs (
     map (dir: {
       name = dir;
-      value = pathExists (root + "/packages/${regionOf.${dir}}/${dir}/app/Main.vuna");
+      value = pathExists (root + "/packages/${regionOf.${dir}}/${dir}/apps/Main.vuna");
     }) dirs
   );
 in

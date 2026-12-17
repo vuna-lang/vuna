@@ -21,10 +21,10 @@ OUT=${1:?usage: vuna-native-fiber-selftest.sh OUT}
 : "${VUNAC:?VUNAC 未设置}"
 
 WORK="$OUT/work"
-mkdir -p "$WORK/app"
+mkdir -p "$WORK/apps"
 printf '[package]\nname = "fiber-selftest"\n\n[dependencies]\nvuna-base = "%s/packages/shared/base"\n' \
   "$(pwd)" >"$WORK/vuna.toml"
-cat >"$WORK/app/Main.vuna" <<'EOF'
+cat >"$WORK/apps/Main.vuna" <<'EOF'
 main : Int
 main = strLength (strFromInt 42)
 EOF

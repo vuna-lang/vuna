@@ -22,7 +22,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
 ## 产物与工具链
 
 - **canonical 产物是按模块切分的 Intel 语法汇编文件集**：`runtime.s`（运行时常量 / `.bss` /
-  `rt_*` 函数）加每模块一个 `<Module/Path>.s`（`Main.s` 是入口模块，含 `_start`）。文本可
+  `rt_*` 函数）加每模块一个 `<Module/Path>.s`（`Apps/Main.s` 是入口模块，含 `_start`）。文本可
   审查、可 diff，不嵌入时间戳 / 绝对路径；同一 IR 的文件集逐字节确定。
 - 渲染按模块一次分组：模块键只对每个函数 / 字面量算一次，写文件时直接取该模块的列表，
   不按模块重扫整份函数表。
@@ -37,7 +37,7 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   handler 组合子 / `runThunk` 跳板时才进根集（`Ir.Cps.usesMachineLoop`），纯程序不带机器。
 - `vuna compile <ENTRY|PKG> <OUT> --target native` → 写出上述 `.s` 文件集 + `build.sh`（只落盘，不调用 `cc`）。
 - `vuna pack <PKG> --target native [--out OUT] [--no-compile] [--entry FILE]`：入口默认
-  `app/Main.vuna`（`--entry` 指向包内其它入口）；默认 `OUT = <pkg>/.output`；显式 `--out`
+  `apps/Main.vuna`（`--entry` 指向包内其它入口）；默认 `OUT = <pkg>/.output`；显式 `--out`
   且在 workspace 时按 `<OUT>/<pkg>`；写 `.s` 文件集 + `build.sh` 并调用它（系统 `cc`）产出
   `<OUT>/bin/<pkg>`；`--no-compile` 只写文件集 + 脚本。
 - `build.sh` 逐文件 `cc -c` 到 `build/`，再链接（对象顺序由生成的文件列表固定）；按内容哈希

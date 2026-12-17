@@ -27,7 +27,7 @@
 
 ## 约定
 
-- **新增插件**：在 `packages/tools/<dir>` 加包（带 `app/Main.vuna`），再到
+- **新增插件**：在 `packages/tools/<dir>` 加包（带 `apps/Main.vuna`），再到
   `build/plugin-policy.nix` 加一行策略。插件派生、`vuna` 捆绑包、`VUNA_EXEC_PATH`、
   devShell、预热集合与 overlay 都自动跟上；漏行或表里多出已删除的包时求值直接失败。
 - **新增导出**：先判断它是不是「装了能跑」的东西。是 → 在 `flake.nix` 的 `packages` /

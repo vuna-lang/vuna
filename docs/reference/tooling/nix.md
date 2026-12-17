@@ -154,7 +154,7 @@ flake 的 `nixConfig` 里声明了 cachix substituter；它只对**顶层** flak
 ### 6.2 把 vuna 包构建成派生
 
 ```nix
-# 目录布局：hello/vuna.toml、hello/app/Main.vuna；manifest 里写
+# 目录布局：hello/vuna.toml、hello/apps/Main.vuna；manifest 里写
 #   [dependencies]
 #   vuna-base = "../vuna-base"
 vuna.lib.mkVunaPackage {

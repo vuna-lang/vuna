@@ -21,7 +21,7 @@ exec = ["$TMPDIR/n/bin/flitinf"]
 merge = true
 exit = 0
 out-equals = "\"inf\""
-file-contains = ["$TMPDIR/n/Main.s .double inf"]
+file-contains = ["$TMPDIR/n/Apps/Main.s .double inf"]
 
 [[observe]]
 exec = ["$VUNAC", "pack", "--out", "$TMPDIR/o", "$WORK"]

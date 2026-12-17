@@ -21,10 +21,10 @@ exec = ["$TMPDIR/out/bin/directbind"]
 merge = true
 exit = 0
 out-equals = "2000"
-file-contains = ["$TMPDIR/out/Main.s vuna_Main_x46_bump__direct"]
+file-contains = ["$TMPDIR/out/Apps/Main.s vuna_Apps_x46_Main_x46_bump__direct"]
 
 [[observe]]
-exec = ["sh", "-c", "test -z \"$(awk '/^vuna_Main_x46_bump__direct:/{f=1;next} f&&/^\\.globl/{exit} f{print}' \"$TMPDIR/out/Main.s\" | grep -E 'rt_alloc|rt_apply|call r11')\""]
+exec = ["sh", "-c", "test -z \"$(awk '/^vuna_Apps_x46_Main_x46_bump__direct:/{f=1;next} f&&/^\\.globl/{exit} f{print}' \"$TMPDIR/out/Apps/Main.s\" | grep -E 'rt_alloc|rt_apply|call r11')\""]
 exit = 0
 
 [[observe]]

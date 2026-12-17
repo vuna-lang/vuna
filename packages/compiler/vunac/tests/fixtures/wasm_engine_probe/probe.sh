@@ -63,9 +63,9 @@ $(printf '%s' "$2" | sed 's/^/     /')" ;;
 # build_pkg <dir> <name> <main-source>
 build_pkg() {
   d=$1
-  mkdir -p "$d/app" || return 1
+  mkdir -p "$d/apps" || return 1
   printf '[package]\nname = "%s"\n\n[dependencies]\nvuna-base = "%s"\n' "$2" "$VUNA_BASE" >"$d/vuna.toml"
-  printf '%s' "$3" >"$d/app/Main.vuna"
+  printf '%s' "$3" >"$d/apps/Main.vuna"
   (cd "$d" && "$VUNAC" pack --target wasm --out "$d/out" . >"$d/build.log" 2>&1)
 }
 

@@ -225,7 +225,7 @@ pkgTemplate PKG_MissingManifest = "missing vuna.toml in <0>"
 pkgTemplate PKG_MissingBase =
   "cannot locate vuna-base: tried <0> (set VUNA_BASE to a directory containing vuna.toml)"
 pkgTemplate PKG_LibraryWithoutEntry =
-  "library package <0> must have app/Main.vuna (executable) or [export].modules (library)"
+  "library package <0> must have apps/Main.vuna (executable) or [export].modules (library)"
 pkgTemplate PKG_NoManifestUpward = "missing vuna.toml upward from <0>"
 pkgTemplate PKG_TomlSyntax = "<0>"
 pkgTemplate PKG_UnexpectedTopLevelKey = "unexpected top-level key \"<0>\""

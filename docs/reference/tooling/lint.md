@@ -11,7 +11,7 @@
 ## 用法与输出
 
 ```console
-vuna lint [PATH]...                     # PATH 可为文件或目录；省略 = workspace 各包 lib/app
+vuna lint [PATH]...                     # PATH 可为文件或目录；省略 = workspace 各包 lib/apps
 vuna lint --fix [PATH]...               # 逐轮应用可修复 finding，最多 --max-passes 轮
 vuna lint --fix --dry-run [PATH]...     # 只报告会修复多少条，不写盘
 vuna lint --fix --diff [PATH]...        # 打印 unified diff，不写盘

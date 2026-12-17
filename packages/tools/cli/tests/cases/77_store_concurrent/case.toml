@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/con-pkg\" \"$TMPDIR/con-store\" \"$TMPDIR/con-state\"; mkdir -p \"$TMPDIR/con-pkg/lib\" \"$TMPDIR/con-pkg/app\"; printf \"[package]\\nname = \\\"con-pkg\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$TMPDIR/con-pkg/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$TMPDIR/con-pkg/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$TMPDIR/con-pkg/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'rm -rf \"$TMPDIR/con-pkg\" \"$TMPDIR/con-store\" \"$TMPDIR/con-state\"; mkdir -p \"$TMPDIR/con-pkg/lib\" \"$TMPDIR/con-pkg/apps\"; printf \"[package]\\nname = \\\"con-pkg\\\"\\n[export]\\nmodules = [\\\"M\\\"]\\n\\n[dependencies]\\nvuna-base = \\\"%s\\\"\\n\" \"$VUNA_BASE\" > \"$TMPDIR/con-pkg/vuna.toml\"; printf \"module M where\\n\\nexport one : Int\\none = 1\\n\" > \"$TMPDIR/con-pkg/lib/M.vuna\"; printf \"import M\\n\\nmain : Int\\nmain = one\\n\" > \"$TMPDIR/con-pkg/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0

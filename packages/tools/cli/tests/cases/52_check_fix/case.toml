@@ -14,10 +14,10 @@ timeout = 300
 exec = ["$VUNA", "check", "--lib", "--app", "-W", "--fix", "$WORK/check-fix"]
 merge = true
 exit = 0
-file-contains = ["$WORK/check-fix/app/Main.vuna import Base.Data.List as List", "$WORK/check-fix/lib/Mod.vuna import Base.Data.Int"]
+file-contains = ["$WORK/check-fix/apps/Main.vuna import Base.Data.List as List", "$WORK/check-fix/lib/Mod.vuna import Base.Data.Int"]
 
 [[observe]]
-exec = ["sh", "-c", "grep -q \"Base.Data.Bits\" \"$WORK/check-fix/app/Main.vuna\""]
+exec = ["sh", "-c", "grep -q \"Base.Data.Bits\" \"$WORK/check-fix/apps/Main.vuna\""]
 merge = true
 exit = "nonzero"
 
@@ -27,7 +27,7 @@ merge = true
 exit = "nonzero"
 
 [[observe]]
-exec = ["sh", "-c", "grep -q \"^$\" \"$WORK/check-fix/app/Main.vuna\""]
+exec = ["sh", "-c", "grep -q \"^$\" \"$WORK/check-fix/apps/Main.vuna\""]
 merge = true
 exit = 0
 

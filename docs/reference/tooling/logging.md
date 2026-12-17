@@ -42,7 +42,7 @@ log! "level" msg
 `scope` 在**展开期烘入**，运行时不再拼模块名：
 
 - 模块文件取**模块名**（如 `Vunac.Driver.Dt.Check`）；
-- 入口文件取**文件名**（basename 去掉 `.vuna`，如 `app/Main.vuna` → `Main`；取不到时退回包名）。
+- 入口文件与库模块一样取**模块名**（如 `apps/Main.vuna` → `Apps.Main`；匿名入口才退回文件名 / 包名）。
 
 门控在 `if` 的条件里，所以关闭或 scope 被过滤时 `msg` 的构造（字符串拼接、`show` 等）
 完全不会发生。`log!` 展开后只引用隐藏原语 `@vuna@log@on` / `@vuna@log@emit`

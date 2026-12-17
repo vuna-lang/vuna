@@ -12,7 +12,7 @@ isolation = "private"
 timeout = 300
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/summary-cache\" \"$TMPDIR/summary-bad/app\"'"]
+exec = ["sh", "-c", "sh -c 'mkdir -p \"$TMPDIR/summary-cache\" \"$TMPDIR/summary-bad/apps\"'"]
 merge = true
 timeout = 300
 exit = 0
@@ -36,7 +36,7 @@ timeout = 300
 exit = 0
 
 [[observe]]
-exec = ["sh", "-c", "sh -c 'cp $VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/m34_summary/root/app/Main.vuna \"$TMPDIR/summary-bad/app/Main.vuna\"; printf \"\\nbroken : Int\\nbroken = \\\"x\\\"\\n\" >> \"$TMPDIR/summary-bad/app/Main.vuna\"'"]
+exec = ["sh", "-c", "sh -c 'cp $VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/m34_summary/root/apps/Main.vuna \"$TMPDIR/summary-bad/apps/Main.vuna\"; printf \"\\nbroken : Int\\nbroken = \\\"x\\\"\\n\" >> \"$TMPDIR/summary-bad/apps/Main.vuna\"'"]
 merge = true
 timeout = 300
 exit = 0

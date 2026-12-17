@@ -21,7 +21,7 @@ exec = ["$TMPDIR/n/bin/flitn"]
 merge = true
 exit = 0
 out-equals = "\"1.25 0. 1.23456789012\""
-file-contains = ["$TMPDIR/n/Main.s .double 1.5", "$TMPDIR/n/Main.s .double 1.2345678901234567890123456789"]
+file-contains = ["$TMPDIR/n/Apps/Main.s .double 1.5", "$TMPDIR/n/Apps/Main.s .double 1.2345678901234567890123456789"]
 
 [[observe]]
 exec = ["$VUNAC", "pack", "--out", "$TMPDIR/o", "$WORK"]

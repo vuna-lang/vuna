@@ -15,4 +15,4 @@ timeout = 300
 exec = ["$VUNAC", "pack", "--target", "wasm", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 0
-file-contains = ["$TMPDIR/out/main.wat return_call $f_Main_x46_tco"]
+file-contains = ["$TMPDIR/out/main.wat return_call $f_Apps_x46_Main_x46_tco"]

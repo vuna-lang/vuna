@@ -18,12 +18,10 @@ LIMIT=${VUNA_CHECK_REC_DICT_TIMEOUT_SECS:-60}
 
 mkdir -p "$OUT"
 WORK="$OUT/work"
-mkdir -p "$WORK/app"
+mkdir -p "$WORK/apps"
 printf '[package]\nname = "rec-dict"\n\n[dependencies]\nvuna-base = "%s/packages/shared/base"\n' \
   "$(pwd)" >"$WORK/vuna.toml"
-cat >"$WORK/app/Main.vuna" <<'EOF'
-module Main where
-
+cat >"$WORK/apps/Main.vuna" <<'EOF'
 import Base
 
 data T a : Type where

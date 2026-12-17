@@ -12,7 +12,7 @@ timeout = 300
 exec = ["$VUNA", "compile", "$VUNA_SUITE_ROOT/packages/tools/cli/tests/cases/packages/13_eff_main", "$TMPDIR/out"]
 merge = true
 exit = 0
-file-exists = ["$TMPDIR/out/Main.s", "$TMPDIR/out/build.sh"]
+file-exists = ["$TMPDIR/out/Apps/Main.s", "$TMPDIR/out/build.sh"]
 
 [[observe]]
 exec = ["sh", "-c", "cd \"$TMPDIR/out\" && mkdir -p bin && sh build.sh bin/prog 2>&1"]

@@ -8,6 +8,6 @@ features = ["modules"]
 
 [family]
 kind = "auto"
-entry = "app/Main.vuna"
+entry = "apps/Main.vuna"
 interp = false
 check = true

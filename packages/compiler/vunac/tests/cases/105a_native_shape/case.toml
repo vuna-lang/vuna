@@ -15,8 +15,8 @@ timeout = 300
 exec = ["$VUNAC", "pack", "--target", "native", "--out", "$TMPDIR/out", "$WORK"]
 merge = true
 exit = 0
-file-exists = ["$TMPDIR/out/Main.s", "$TMPDIR/out/runtime.s", "$TMPDIR/out/build.sh"]
-file-contains = ["$TMPDIR/out/Main.s .intel_syntax noprefix", "$TMPDIR/out/Main.s .globl _start", "$TMPDIR/out/runtime.s .section .bss"]
+file-exists = ["$TMPDIR/out/Apps/Main.s", "$TMPDIR/out/runtime.s", "$TMPDIR/out/build.sh"]
+file-contains = ["$TMPDIR/out/Apps/Main.s .intel_syntax noprefix", "$TMPDIR/out/Apps/Main.s .globl _start", "$TMPDIR/out/runtime.s .section .bss"]
 
 [[observe]]
 exec = ["$TMPDIR/out/bin/min"]

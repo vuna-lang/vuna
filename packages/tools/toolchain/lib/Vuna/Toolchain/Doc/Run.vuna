@@ -123,7 +123,7 @@ scopeSourceFiles : {r : Row} -> DocScope -> Eff (EffLabel FsOp :: r) (List Strin
 scopeSourceFiles s =
   let
     libDir = "${scopeDir s}/lib"
-    appDir = "${scopeDir s}/app"
+    appDir = "${scopeDir s}/apps"
   in do
     hasLib <- pathExistsDir libDir
     files <-

@@ -42,7 +42,7 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 1. `Frontend.Packages.Pkg.contextForFile` / `contextForDir` 给出唯一 `PackageContext`
    （最近 manifest + 依赖闭包；无 manifest 为 base-only）；
 2. `Loader.Load.loadProject*` 解析 import 图并展平（内部名字带模块前缀；包入口按路径
-   得到普通模块 `Main`，`main` 保持裸名且不进导出面；匿名 ad-hoc 单文件没有前缀），
+   得到普通模块 `Apps.Main`，`main` 是普通导出名；匿名 ad-hoc 单文件没有前缀），
    随后 `Loader.Expand` 在名字解析前展开内置宏；
 3. `Loader.Resolve` 做名字解析；内建 arity 与签名全部来自 `Vunac.Base.Intrinsics`，
    没有 manifest 能力 / 特权检查；
@@ -62,7 +62,7 @@ wasm 后端插件在 `packages/tools/target-wasm`；两者都只消费 `vuna-ir`
 
 包级 check 的检查面由 `--lib` / `--app` / `--tests` 选择（默认 `--lib`，多个 flag 可叠加，
 `--all` 打开全部）：`--lib` 以 `[export].modules` 为根，没有 `[export]` 的入口包以 `lib/`
-全部模块为根；`--app` 检查 `app/Main.vuna`；`--tests` 用测试上下文检查 `tests/` 下的全部模块
+全部模块为根；`--app` 检查 `apps/Main.vuna`；`--tests` 用测试上下文检查 `tests/` 下的全部模块
 （不只用例）。未给 scope flag 时默认 `--lib`；纯入口包（没有 `[export]` 也没有 `lib/`）
 回退 `--app`。
 

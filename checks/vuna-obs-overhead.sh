@@ -54,9 +54,9 @@ if ! diff -r "$OUT/out-unset" "$OUT/out-zero" >"$OUT/diff.txt" 2>&1; then
 fi
 
 # ---------------------------------------------------------------- 2) 关闭时不写 trace
-app=$OUT/app
-mkdir -p "$app/app"
-cat >"$app/vuna.toml" <<EOF
+pkg=$OUT/app-pkg
+mkdir -p "$pkg/apps"
+cat >"$pkg/vuna.toml" <<EOF
 [package]
 name = "obs-overhead"
 
@@ -64,14 +64,14 @@ name = "obs-overhead"
 vuna-base = "${VUNA_BASE:?VUNA_BASE 未设置}"
 vuna-obs = "${VUNA_OBS_PKG:?VUNA_OBS_PKG 未设置}"
 EOF
-cat >"$app/app/Main.vuna" <<'EOF'
+cat >"$pkg/apps/Main.vuna" <<'EOF'
 import Obs as ObsSpan
 
 main : Int
 main = obsSpan "app.work" "vuna.user" (\_ => 7)
 EOF
 
-"$VUNAC" pack --out "$OUT/app-out" "$app" >"$OUT/build-app.out" 2>&1 || {
+"$VUNAC" pack --out "$OUT/app-out" "$pkg" >"$OUT/build-app.out" 2>&1 || {
   cat "$OUT/build-app.out" >&2
   fail "obs app build failed"
 }
@@ -127,7 +127,7 @@ grep -q 'jz .Lrt_obs_sp_call' "$OUT/obs-span.txt" || {
 
 # ---------------------------------------------------------------- 4) native 后端行为口径
 # 同一个 obs 应用再验行为：关闭不写 trace、打开必须产出可解析的 schema 行与 X 事件。
-"$VUNAC" pack --target native --out "$OUT/app-native" "$app" >"$OUT/build-app-native.out" 2>&1 || {
+"$VUNAC" pack --target native --out "$OUT/app-native" "$pkg" >"$OUT/build-app-native.out" 2>&1 || {
   cat "$OUT/build-app-native.out" >&2
   fail "obs app native build failed"
 }
