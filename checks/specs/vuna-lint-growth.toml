@@ -1,7 +1,7 @@
 [check]
 name = "vuna-lint-growth"
 cost = "fast"
-tags = ["kind:perf", "pkg:vuna-lint", "type:perf", "only:bump"]
+tags = ["kind:perf", "pkg:vuna-lint", "only:bump"]
 weight = 30
 requires = ["vuna-lint"]
 description = "dollar-application 在右尾应用链上的增长率"

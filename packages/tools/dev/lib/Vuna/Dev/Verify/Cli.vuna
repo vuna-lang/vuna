@@ -209,9 +209,7 @@ missingCaseScriptsGo reg (path :: rest) acc =
 
 -- | 内部：登记项是否至少有一个触发条件。
 hasTrigger : Triggers -> Bool
-hasTrigger tr =
-  tr.trigAlways
-    || tr.trigPackages /= [] || tr.trigKinds /= [] || tr.trigTypes /= [] || tr.trigBootstrap
+hasTrigger tr = tr.trigAlways || tr.trigPackages /= [] || tr.trigKinds /= [] || tr.trigBootstrap
 
 -- | 内部：每条 check 至少被 `bump` 选中；fast check 至少被自己的 triggers 在 precommit 选中。
 coverageProblems : Registry -> List String
@@ -382,7 +380,7 @@ triggerLabelsOf spec =
   let
     tr = spec.checkTriggers
   in nubNames
-    (append (map (\p => "pkg:${p}") tr.trigPackages) $ append (map (\k => "kind:${k}") tr.trigKinds) $ append (map (\t => "type:${t}") tr.trigTypes) $ append (map (\s => "side:${s}") tr.trigSides) (if tr.trigBootstrap then ["bootstrap"] else []))
+    (append (map (\p => "pkg:${p}") tr.trigPackages) $ append (map (\k => "kind:${k}") tr.trigKinds) $ append (map (\s => "side:${s}") tr.trigSides) (if tr.trigBootstrap then ["bootstrap"] else []))
 
 -- | 内部：一组登记的预热组（任一条需要 tools 就是 tools）。
 warmOfSpecs : List CheckSpec -> String
@@ -475,10 +473,6 @@ printOmittedBanner xs =
     _ <- consolePrint ", omitted ${strOfInt (length xs)} (release-omissions)"
     pure MkUnit
 
--- | 内部：`--changed` 生效时，`--label` 只接受非路径维度（PR 类型 / bootstrap）。
-isNonPathLabel : String -> Bool
-isNonPathLabel l = startsWith "type:" l || l == "bootstrap"
-
 -- | 内部：从参数得到计划。`--check` 直接点名，其余走 planner。
 -- 返回值最后一项是去重上下文（完整计划顺序），执行层按它分配 case。
 planFromArgs : {r : Row} -> Registry -> Parsed -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Plan, List InventoryCase, List InventoryCase, List PlanItem))
@@ -495,8 +489,7 @@ planFromArgs reg parsed =
             case changedR of
               Nothing => []
               Just cr => changedPlanLabels profile.profileChangedScope cr
-          explicit = if changed == [] then flagValues parsed "label" else filter isNonPathLabel (flagValues parsed "label")
-          labels = nubNames $ append changed explicit
+          labels = nubNames changed
           names = flagValues parsed "check"
           selected = if names /= [] then mapMaybe (findCheck reg) (map refName names) else selectedSpecs profile labels reg.registryChecks
           needSidecar = anySelectFrom FromSidecar selected

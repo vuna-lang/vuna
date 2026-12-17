@@ -1,7 +1,7 @@
 [check]
 name = "vuna-frontend-growth"
 cost = "standard"
-tags = ["kind:perf", "pkg:vunac-frontend", "pkg:vunac-loader", "type:perf", "only:bump"]
+tags = ["kind:perf", "pkg:vunac-frontend", "pkg:vunac-loader", "only:bump"]
 weight = 120
 requires = ["alt-native", "vunac", "vuna-fmt", "vuna-dev"]
 env = { VUNAC = "$VUNA_ALT_NATIVE" }
