@@ -168,6 +168,7 @@ desugarRecordDecl records d =
     DAxiom _name _ty _ _sp => OkC d
     -- `effect` 的类型位置同样是纯类型表达式，不含 record 值层记法。
     DEffect _name _params _ops _sp => OkC d
+    DAlias _name _entries _sp => OkC d
 
 desugarPattern : List RecordMeta -> Pat -> Check Pat
 desugarPattern records pat = desugarPatternFuel (patBudget 64 pat) records pat
