@@ -1,8 +1,8 @@
 name: pr-triage
 
-# PR 打开/更新时同步 type、kind 与 c:<pkg>、从关联 issue 继承元信息，并推进 issue 状态。
-# 使用 pull_request_target 是为了在 fork PR 上也能写标签；脚本不 checkout PR 代码，
-# 只通过 gh API 读 PR 元数据。
+# PR 打开/更新时从关联 issue 继承 milestone，并按 draft / ready / closed 推进 issue 状态。
+# 使用 pull_request_target 是为了在 fork PR 上也能改 milestone 与 issue 状态；脚本不 checkout
+# PR 代码，只通过 gh API 读 PR 元数据。
 on:
   pull_request_target:
     types: [opened, edited, synchronize, reopened, ready_for_review, converted_to_draft, closed]
