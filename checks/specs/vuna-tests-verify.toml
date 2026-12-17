@@ -6,11 +6,12 @@ weight = 1200
 requires = ["vuna-test", "vunac", "vuna-dev", "exec-path", "bootstrap"]
 # `verify-compile` 会给每个 case 编译+链接一份产物；矩阵里 4 片同时跑时 runner 被回收过三次
 # （exit 143 "runner has received a shutdown signal"，日志停在第一条 case 之前）。与
-# `vuna-tests-pkg` 一致，把片内并行度压到 1。
+# `vuna-tests-pkg-module` / `vuna-tests-pkg-sidecar` 一致，把片内并行度压到 1。
 env = { VUNA_TEST_JOBS = "1" }
 description = "纯 case 的 interp 与 compile+run 逐字对拍（bump / 发布前）"
 
-[suite]
+[sidecar]
+families = ["*"]
 dedupe = false
 costs = ["fast", "standard"]
 shards = 4

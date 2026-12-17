@@ -6,7 +6,8 @@ weight = 45
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "frontend / loader 包 suite 切片（fast + standard）"
 
-[suite]
+[sidecar]
+families = ["*"]
 owners = ["vunac-frontend", "vunac-loader"]
 costs = ["fast", "standard"]
 shards = 2

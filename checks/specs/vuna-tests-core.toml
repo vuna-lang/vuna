@@ -6,7 +6,8 @@ weight = 145
 requires = ["vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "elab 包 suite 切片（按耗时自动分片）"
 
-[suite]
+[sidecar]
+families = ["*"]
 owners = ["vunac-elab"]
 costs = ["fast", "standard"]
 shards = 3

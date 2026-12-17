@@ -4,8 +4,9 @@ cost = "slow"
 tags = ["kind:test", "warm:tools", "always", "only:bump"]
 weight = 900
 requires = ["vuna-test", "vuna", "vunac", "vuna-dev", "exec-path", "obs-pkg", "bootstrap"]
-description = "包内 e2e cost（sidecar / 模块 case）完整集合"
+description = "包内 e2e cost（独立 sidecar）完整集合"
 
-[pkg]
+[sidecar]
+families = ["none"]
 costs = ["slow"]
 shards = 3
