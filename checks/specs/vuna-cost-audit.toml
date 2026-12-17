@@ -1,7 +1,13 @@
 [check]
 name = "vuna-cost-audit"
 cost = "standard"
-tags = ["kind:test", "warm:tools", "pkg:vuna-cost", "pkg:vuna-base", "pkg:prelude"]
+tags = [
+  "kind:test",
+  "warm:tools",
+  "pkg:vuna-cost",
+  "pkg:vuna-base",
+  "pkg:prelude",
+]
 weight = 23
 requires = ["vuna-cost", "vuna-toolchain", "base"]
 description = "代价表：条目解析与覆盖 / 容器度量 / 源码重算 ratchet（含负向自测）"
