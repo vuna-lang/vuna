@@ -13,3 +13,6 @@ interp = false
 check = true
 compile = false
 run = false
+
+[family.members.01_unknown_key]
+tags = ["core"]

@@ -46,6 +46,7 @@ export case_effect_mask_resume : Test.Case.TestFn
 case_effect_mask_resume = checkMaskResume
 
 -- | @name effect/mask-nested
+-- | @tag core
 export case_effect_mask_nested : Test.Case.TestFn
 case_effect_mask_nested = checkMaskNested
 

@@ -9,3 +9,6 @@ features = ["frontend"]
 [family]
 kind = "check-error"
 entry = "${case_name}.vuna"
+
+[family.members.01_self]
+tags = ["core"]

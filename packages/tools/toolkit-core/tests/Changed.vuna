@@ -96,6 +96,7 @@ case_changed_area_native =
 
 -- | 标准库归 base，CI 路径归 ci。
 -- | @name changed/area-base-ci
+-- | @tag core
 export case_changed_area_base_ci : Test.Case.TestFn
 case_changed_area_base_ci =
   check

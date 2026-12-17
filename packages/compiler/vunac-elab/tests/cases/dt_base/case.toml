@@ -11,3 +11,6 @@ interp_compile = ["28_arrow_row_effect_body", "29_arrow_row_console", "74_nat_in
 kind = "auto"
 entry = "${case_name}.vuna"
 check = true
+
+[family.members.04_monad_class]
+tags = ["core"]

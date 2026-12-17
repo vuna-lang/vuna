@@ -10,3 +10,6 @@ features = ["codegen"]
 kind = "auto"
 entry = "${case_name}.vuna"
 check = false
+
+[family.members.10_string_pack]
+tags = ["core"]

@@ -62,6 +62,7 @@ case_recompute_gate_regression =
     check (expectTrue "missing" (gateFailed (gateIssues [BaselineRow "K" "exact" "-"] [])) "")
 
 -- | @name recompute/baseline-roundtrip
+-- | @tag core
 export case_recompute_baseline_roundtrip : Test.Case.TestFn
 case_recompute_baseline_roundtrip =
   let

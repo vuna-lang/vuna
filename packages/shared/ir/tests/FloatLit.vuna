@@ -29,6 +29,7 @@ huge : String
 huge = strPack (map (\_ => 57) (range 0 400))
 
 -- | @name float-lit/problems
+-- | @tag core
 export case_float_lit_problems : Test.Case.TestFn
 case_float_lit_problems = reportProblems problems
 

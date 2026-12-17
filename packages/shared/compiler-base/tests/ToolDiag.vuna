@@ -33,5 +33,6 @@ case_tool_diag_err =
     OkC _ => check (expectTrue "err-is-error" False "err returned OkC")
 
 -- | @name tool-diag/catalog
+-- | @tag core
 export case_tool_diag_catalog : Test.Case.TestFn
 case_tool_diag_catalog = check (expectTrue "catalog-has-tool-error" (hasToolCode toolAll) "")

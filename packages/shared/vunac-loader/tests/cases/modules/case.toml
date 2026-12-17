@@ -10,3 +10,6 @@ features = ["modules"]
 kind = "auto"
 entry = "apps/Main.vuna"
 check = false
+
+[family.members.104_ambiguous_value]
+tags = ["core"]

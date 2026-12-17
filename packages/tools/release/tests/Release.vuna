@@ -192,12 +192,14 @@ itemIssueText item =
         Just number => strFromInt number
 
 -- | @name release/bootstrap-marker
+-- | @tag core
 export case_bootstrap_marker : Test.Case.TestFn
 case_bootstrap_marker =
   check
     (expectEq "bootstrap-marker" "0|1|0|0" "${countErrors (Bootstrap.checkMarkers (v "0.1.2-beta.1") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2-alpha.13): x\n")))}|${countErrors (Bootstrap.checkMarkers (v "0.1.2") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2-alpha.13): x\n")))}|${countErrors (Bootstrap.checkMarkers (v "0.1.2") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.3): x\n")))}|${countErrors (Bootstrap.checkMarkers (v "0.1.2") (firstOf (Bootstrap.scanText "a.vuna" "-- BOOTSTRAP-TODO(0.1.2): x\n")))}")
 
 -- | @name release/bootstrap-marker-format
+-- | @tag core
 export case_bootstrap_marker_format : Test.Case.TestFn
 case_bootstrap_marker_format =
   check

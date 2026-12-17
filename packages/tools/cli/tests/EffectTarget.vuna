@@ -14,6 +14,7 @@ import Test.Expect
 import Test.Command as Command
 
 -- | @name effect-target
+-- | @tag core
 -- | @tag area:toolchain
 -- | @tag area:tests
 export case_effect_target : Test.Case.TestFn

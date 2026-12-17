@@ -11,3 +11,6 @@ kind = "auto"
 entry = "${case_name}.vuna"
 interp = false
 check = true
+
+[family.members.101_effect_op_indent]
+tags = ["core"]

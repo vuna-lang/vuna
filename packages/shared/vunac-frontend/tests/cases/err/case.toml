@@ -10,3 +10,6 @@ features = ["diagnostics"]
 kind = "auto"
 entry = "${case_name}.vuna"
 compile = false
+
+[family.members.01_case_indent]
+tags = ["core"]

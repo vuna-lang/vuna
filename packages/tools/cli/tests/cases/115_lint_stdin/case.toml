@@ -1,6 +1,7 @@
 [case]
 name = "steps_native/115_lint_stdin"
 cost = "standard"
+tags = ["core"]
 areas = ["toolchain", "tests"]
 
 [input]
