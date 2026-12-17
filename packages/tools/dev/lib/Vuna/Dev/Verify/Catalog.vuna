@@ -478,7 +478,7 @@ parseFamilies section source fields =
               else if memName "*" names || memName "none" names then
                 err "[sidecar].families 的 \"*\" / \"none\" 不能与 family 名混用"
               else
-                OkC (Just (FamiliesNamed names))
+                OkC $ Just $ FamiliesNamed names
 
 -- | 内部：TOML 数组 → 字符串列表；非数组 / 含非字符串给 `Nothing`。
 arrayStringsOf : TomlValue -> Maybe (List String)
