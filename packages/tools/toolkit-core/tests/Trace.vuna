@@ -19,6 +19,7 @@ case_file_name =
 
 -- | 父目录推导。
 -- | @name trace/dir-of-path
+-- | @tag core
 export case_dir_of_path : Test.Case.TestFn
 case_dir_of_path =
   check (expectEq "dir-of-path" "packages/x/lib" (ChangedTrace.dirOfPath "packages/x/lib/A.vuna"))

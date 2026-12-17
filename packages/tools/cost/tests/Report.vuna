@@ -96,6 +96,7 @@ case_report_json_roundtrip =
           check (expectEq "deterministic" text (renderJsonl [dc]))
 
 -- | @name report/analyze-module
+-- | @tag core
 export case_report_analyze_module : Test.Case.TestFn
 case_report_analyze_module =
   let

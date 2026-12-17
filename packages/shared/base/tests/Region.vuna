@@ -48,6 +48,7 @@ released =
     )
 
 -- | @name region/bytes
+-- | @tag core
 export case_region_bytes : Test.Case.TestFn
 case_region_bytes = checkBytes
 

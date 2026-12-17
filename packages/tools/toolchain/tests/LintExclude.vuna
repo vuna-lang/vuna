@@ -84,6 +84,7 @@ case_lint_exclude_absolute_outside_root =
     (expectTrue "absolute-outside-root" ((not (excluded "/other/packages/tools/test/tests/x.vuna" [("/repo", "packages/*/*/tests/**")]))) "")
 
 -- | @name lint-exclude/absolute-pattern
+-- | @tag core
 export case_lint_exclude_absolute_pattern : Test.Case.TestFn
 case_lint_exclude_absolute_pattern =
   check
