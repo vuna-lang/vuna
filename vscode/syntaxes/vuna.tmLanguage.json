@@ -626,7 +626,7 @@
           "name": "keyword.declaration.fixity.vuna"
         },
         {
-          "match": "\\b(perform|handle)\\b",
+          "match": "\\b(perform|handle|handler|with)\\b",
           "name": "keyword.control.handle.vuna"
         }
       ]
