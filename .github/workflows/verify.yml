@@ -20,11 +20,11 @@ on:
         default: ""
 
 concurrency:
-  # 同一个 ref 上的运行串行（PR 仍是每个 PR 一组、可取消）：main push / 手动 dispatch /
-  # bump 都是全量 profile，两条并发会把 growth、阈值类检查压出假回归
+  # 同一个 ref 上的运行串行：新 push 取消旧的未完成运行。bump 走 merge_group（head_sha 分组），
+  # 手动 dispatch 仍不取消——它们的全量 profile 并发会把 growth、阈值类检查压出假回归
   # （实测 `vunac-growth` 在两条全量并发时 3.53 > 2.5 阈值，安静时 2.43）。
   group: verify-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.ref_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/') }}
+  cancel-in-progress: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
 
 permissions:
   contents: read
