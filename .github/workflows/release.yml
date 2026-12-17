@@ -252,9 +252,7 @@ jobs:
           tree=$(git rev-parse 'HEAD^{tree}')
           want0=$(sed -n 's/^stage0_binary_sha256=//p' meta/stage-hashes.txt)
           want2=$(sed -n 's/^stage2_binary_sha256=//p' meta/stage-hashes.txt)
-          reg=$(find checks packages/tools/dev/lib/Vuna/Dev/Verify \
-            .github/workflows/verify.yml .github/workflows/_verify.yml \
-            -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          reg=$(scripts/ci/registry-digest.sh)
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=proof-$tree" \
             --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
           [ -n "$run" ] || {
