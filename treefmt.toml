@@ -33,3 +33,9 @@ excludes = [
   "**/tests/fixtures/**",
   "vscode/package-lock.json",
 ]
+
+[formatter.ruff]
+command = "ruff"
+options = ["format"]
+includes = ["*.py"]
+excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]
