@@ -65,8 +65,9 @@ nix run .#vuna -- fmt --check hello-pkg
 `nix build .#vuna`（只重建改动的插件）或 `scripts/dev/dev-loop.sh`（口径见
 [tooling/index.md](docs/reference/tooling/index.md)）。
 
-提交门禁：`pre-commit` 只对 staged 的 `.vuna` / `.nix` 跑 fmt / lint / nixfmt，全仓口径由 CI
-独占；`core.hooksPath` 不会自动设置，用 `git config core.hooksPath .githooks` 一次性启用。
+提交门禁：`pre-commit` 对 staged 文件跑统一格式化（`treefmt`，配置见根 `treefmt.toml`）与 lint，
+全仓口径由 CI 独占；`core.hooksPath` 不会自动设置，用 `git config core.hooksPath .githooks`
+一次性启用。
 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)（从 `origin/main` 切分支、开 PR 前 `rebase -i`、
 `main` 只接受 rebase merge）。
 

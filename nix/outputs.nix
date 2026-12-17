@@ -115,6 +115,9 @@ let
           src-vuna-obs = source.vunaObs;
         };
 
+      # 统一格式化入口（`formatter.<system>` 与 devShell 的 `treefmt` 同源）。
+      treefmt = import ./build/formatter.nix { inherit pkgs packages; };
+
     in
     {
       inherit packages;
@@ -126,10 +129,11 @@ let
           packages
           plugins
           policy
+          treefmt
           ;
         e2eTools = systems.e2eTools pkgs;
       };
-      formatter = pkgs.nixfmt-tree;
+      formatter = treefmt;
     };
 
   all = lib.genAttrs systems.systems perSystem;

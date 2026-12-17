@@ -4,8 +4,8 @@ cost = "fast"
 tags = ["kind:static", "side:compiler", "side:tools", "kind:ci", "kind:meta", "kind:test"]
 weight = 95
 timeout = 300
-requires = ["vuna-fmt", "vuna-lint"]
-description = "全仓书写面：fmt / lint / nixfmt"
+requires = ["treefmt", "vuna-lint"]
+description = "全仓书写面：treefmt / lint"
 
 [[observe]]
 exec = ["sh", "checks/hygiene.sh", "$OUT"]

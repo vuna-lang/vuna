@@ -9,6 +9,7 @@
   packages,
   plugins,
   policy,
+  treefmt,
 }:
 let
   # 自动化工具面：自举锚点编译器（`release-vunac`）+ 策略表里 `automation = true` 的插件，用
@@ -57,6 +58,7 @@ let
         e2eTools
         ++ [
           pkgs.nixfmt
+          treefmt
           pkgs.gdb
         ]
         ++ pluginPackages
@@ -73,6 +75,7 @@ let
         export VUNA_DEV="${packages.vuna-dev}/bin/vuna-dev"
         export VUNA_FMT="${packages.vuna-fmt}/bin/vuna-fmt"
         export VUNA_LINT="${packages.vuna-lint}/bin/vuna-lint"
+        export VUNA_TREEFMT="${treefmt}/bin/treefmt"
         export VUNA_TEST="${packages.vuna-test}/bin/vuna-test"
         export VUNA_TOOLCHAIN="${packages.vuna-toolchain}/bin/vuna-toolchain"
         ${lib.optionalString toolsScope ''export VUNA="${packages.vuna-cli}/bin/vuna"''}

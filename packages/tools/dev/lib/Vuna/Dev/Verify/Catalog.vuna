@@ -177,6 +177,7 @@ knownNeeds =
     "vuna-dev",
     "vuna-fmt",
     "vuna-lint",
+    "treefmt",
     "vuna-test",
     "vuna-toolchain",
     "vuna-cost",
@@ -200,6 +201,7 @@ needEnvName "vunac" = "VUNAC"
 needEnvName "vuna-dev" = "VUNA_DEV"
 needEnvName "vuna-fmt" = "VUNA_FMT"
 needEnvName "vuna-lint" = "VUNA_LINT"
+needEnvName "treefmt" = "VUNA_TREEFMT"
 needEnvName "vuna-test" = "VUNA_TEST"
 needEnvName "vuna-toolchain" = "VUNA_TOOLCHAIN"
 needEnvName "vuna-cost" = "VUNA_COST"
