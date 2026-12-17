@@ -46,20 +46,24 @@ jq -nr \
   ($c | map(select(.form == "family")) | members | map(.owner + "/" + .family) | unique) as $coreFam |
   ($a | map(.owner) | unique) as $allOwners |
   ($c | map(.owner) | unique) as $coreOwners |
-  [
-    (($allFam - $coreFam)[] | ["problem", "family", .] | @tsv),
-    (
-      ($allOwners - $coreOwners)[] as $o |
-      (if ($a | map(select(.owner == $o and (.cost == "fast" or .cost == "standard"))) | length) == 0
-       then ["exempt", "owner", $o]
-       else ["problem", "owner", $o]
-       end) | @tsv
-    ),
-    ($c[] | select(.cost != "fast" and .cost != "standard") | ["problem", "cost", .name, .cost] | @tsv)
-  ][]
+  # 没有任何行时输出一条 sentinel：覆盖完美时 coverage.tsv 也非空，空文件才说明 jq 本身没跑成。
+  (
+    [
+      (($allFam - $coreFam)[] | ["problem", "family", .] | @tsv),
+      (
+        ($allOwners - $coreOwners)[] as $o |
+        (if ($a | map(select(.owner == $o and (.cost == "fast" or .cost == "standard"))) | length) == 0
+         then ["exempt", "owner", $o]
+         else ["problem", "owner", $o]
+         end) | @tsv
+      ),
+      ($c[] | select(.cost != "fast" and .cost != "standard") | ["problem", "cost", .name, .cost] | @tsv)
+    ]
+    | if length == 0 then [["ok", "-", "-"] | @tsv] else . end
+  )[]
 ' >"$OUT/coverage.tsv"
 
-# 空清单说明断言本身失效（jq 程序写错时不会静默通过）。
+# 空文件说明断言本身失效（jq 程序写错时不会静默通过）；正常情况至少有一条 sentinel / 结论行。
 if [ ! -s "$OUT/coverage.tsv" ]; then
   fail "coverage.tsv 为空：断言没有产出结果"
 fi
