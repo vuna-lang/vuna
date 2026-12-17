@@ -203,6 +203,12 @@ CI 仍直接调用 `vuna-dev verify`：plan 与 run 对同一 profile 产出同�
 拿到同一个 `--changed <base sha>`，所以两边选出同一组 case；没有 `--changed`（`main` /
 手动全量）时不过滤。
 
+模块 case 的 inventory 一行一个 binding（name 是 `<owner>/<module>#<@name>`），`tags` 字段随
+meta 输出（sidecar 的 `[case] tags` 同样在 `tags` 里）；执行时 id 原样写进 `--names-file`。
+
+登记表在组装计划前按 check 名排序：`fsReadDir` 的顺序不是契约，同一 profile + 同一改动必须
+得到同一份计划（跨切片去重依赖计划顺序）。
+
 有本机模块 trace（`.local/test-suite/trace/`，见 [testing.md](testing.md)「模块 trace」）时，
 选择面在 owner 包内再按「case 是否加载过改动模块」收紧；trace 缺失 / 过期 / 覆盖不到改动
 模块时退回 owner 包级。CI 从干净 checkout 起跑，没有 trace，仍是 owner 包 + 依赖闭包口径。
@@ -255,7 +261,7 @@ family 是 sidecar 的属性，module 没有 family，`[module].families` 是登
 - `vuna-tests-gate` / `vuna-tests-pkg-module` / `vuna-tests-pkg-sidecar` / `vuna-tests-e2e`：完整层，
   分别是全部 family sidecar 的 `fast standard`（`only:main` + `only:bump`）、包内模块 case
   （`only:bump`）、包内独立 sidecar（`only:bump`）、包内独立 sidecar 的 `slow`（`deferred`，在
-  `release-omissions.toml` 登记）。
+  `release-omissions.toml` 登记）；`vuna-tests-e2e-module` 是模块 case 的 `slow`（`only:bump`）。
 - `vuna-tests-verify`：解释执行与 compile+run 的全量对拍；当前因两个编译侧缺口 `deferred`。
 - `vuna-native-conformance`：`backend-check --scope all`，只在 bump；PR 与合并队列用窄档
   `vuna-native-conformance-pr`。
