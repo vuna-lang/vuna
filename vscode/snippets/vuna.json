@@ -34,27 +34,17 @@
   },
   "Function (signature + definition)": {
     "prefix": "fn",
-    "body": [
-      "${1:name} : ${2:Int} -> ${3:Int}",
-      "${1:name} ${4:x} = ${5:x}"
-    ],
+    "body": ["${1:name} : ${2:Int} -> ${3:Int}", "${1:name} ${4:x} = ${5:x}"],
     "description": "Top-level function with type signature and clause"
   },
   "Case expression": {
     "prefix": "case",
-    "body": [
-      "case ${1:value} of",
-      "  ${2:pattern} => ${3:result}"
-    ],
+    "body": ["case ${1:value} of", "  ${2:pattern} => ${3:result}"],
     "description": "`case ... of` expression"
   },
   "Do block": {
     "prefix": "do",
-    "body": [
-      "do",
-      "  ${1:result} <- ${2:action}",
-      "  pure ${3:${1:result}}"
-    ],
+    "body": ["do", "  ${1:result} <- ${2:action}", "  pure ${3:${1:result}}"],
     "description": "Do block with a bind and a final pure"
   },
   "Where block": {
@@ -78,11 +68,7 @@
   },
   "Module header": {
     "prefix": "module",
-    "body": [
-      "module ${1:Vuna.Example}",
-      "  ( ${2:main}",
-      "  ) where"
-    ],
+    "body": ["module ${1:Vuna.Example}", "  ( ${2:main}", "  ) where"],
     "description": "Module header with an explicit export list"
   },
   "Import": {

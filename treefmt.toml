@@ -23,3 +23,13 @@ command = "shfmt"
 options = ["-w", "-i", "2", "-ci"]
 includes = ["*.sh", ".githooks/*"]
 excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]
+
+[formatter.prettier]
+command = "prettier"
+options = ["--write", "--log-level", "warn"]
+includes = ["*.json", "*.yml", "*.yaml"]
+excludes = [
+  "**/tests/cases/**",
+  "**/tests/fixtures/**",
+  "vscode/package-lock.json",
+]

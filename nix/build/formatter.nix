@@ -14,5 +14,6 @@ pkgs.treefmt.withConfig {
     pkgs.nixfmt
     pkgs.taplo
     pkgs.shfmt
+    pkgs.prettier
   ];
 }
