@@ -55,7 +55,7 @@ profile 是一组预算内的选择规则，不是检查清单：
 | `precommit` | 提交前                                      | `fast` + `standard`                                | `seeds`                     | ≤ 5 min（300 s）  |
 | `pr`        | PR 门禁                                     | `fast` + `standard`                                | `closure`（反向闭包）       | ≤ 8 min（480 s）  |
 | `merge`     | 合并队列                                    | `pr` + 命中的 `slow`                               | `closure`                   | ≤ 15 min（900 s） |
-| `main`      | 主分支推送兜底                              | 全部 `fast` + `standard`（`only:main`）            | `all`                       | 不限              |
+| `main`      | 主分支推送兜底                              | `core` 精选集合 + 常态静态项                       | `all`                       | ≤ 10 min（600 s） |
 | `bump`      | bump 批次（merge_group；CI 的唯一全量门禁） | 全部登记项（不受 `only:*` 限制；挂起项走显式清单） | `all`                       | 不限              |
 
 **改动传播**是 `--changed REV` 的选择口径，计划与执行用同一份：
@@ -70,8 +70,13 @@ profile 是一组预算内的选择规则，不是检查清单：
 git 失败或改动里出现全局路径（根 `vuna.toml` / `checks/ledger/`）时不过滤。
 
 预算由 planner 强制：选定条目累计的 `estimatedSeconds` 超出 profile 预算时，planner 把放不下的
-检查移入 `deferred[]`，并标注承接它下一个 profile。`main` 保底覆盖全部 `fast` + `standard`，
-`bump` 覆盖全部；`pr` 只跑 `fast` + `standard`，其余 `slow` 由 `merge` / `bump` 承接。
+检查移入 `deferred[]`，并标注承接它下一个 profile。`merge` 的超预算项由 `bump` 承接，`main`
+的由 `bump` 承接；`bump` 覆盖全部登记项。`pr` 只跑 `fast` + `standard`，其余 `slow` 由
+`merge` / `bump` 承接。
+
+`main` 只跑 `core` 精选集合（加常态静态项），长尾回归检测交给 `bump`——这是有意的取舍：main
+保持分钟级、每次 push 都能给出结论，宽覆盖由发布前的全量门禁兜底。`core` 的准入由
+`vuna-core-cases` 断言，清单质量决定这条捷径是否成立。
 
 ## 单条 check 示例
 
@@ -296,7 +301,7 @@ family 是 sidecar 的属性，module 没有 family，`[module].families` 是登
 - `vuna-toolchain-smoke`：装到一起后的产品 CLI 功能冒烟（check / fmt / lint / dev / test / repl）。
 - `vuna-wasm-browser-smoke`：Playwright 驱动 headless chromium 实跑。
 - `vuna-tests-gate` / `vuna-tests-pkg-module` / `vuna-tests-pkg-sidecar` / `vuna-tests-e2e`：完整层，
-  分别是全部 family sidecar 的 `fast standard`（`only:main` + `only:bump`）、包内模块 case
+  分别是全部 family sidecar 的 `fast standard`（`only:bump`）、包内模块 case
   （`only:bump`）、包内独立 sidecar（`only:bump`）、包内独立 sidecar 的 `slow`（`deferred`，在
   `release-omissions.toml` 登记）；`vuna-tests-e2e-module` 是模块 case 的 `slow`（`only:bump`）。
 - `vuna-tests-core-module` / `vuna-tests-core-sidecar`：精选 `core` 集合，分别是模块 case 与
@@ -323,8 +328,8 @@ CI 不得用 `--host` 把缺依赖降级为跳过。
 
 ## 四条不变量
 
-1. **覆盖**：每个 profile 的选中集合与其声明一致；`main` 覆盖全部 `fast` + `standard`，
-   `bump` 覆盖全部，计划不会无理由丢弃应跑的检查。
+1. **覆盖**：每个 profile 的选中集合与其声明一致；`main` 覆盖 `core` 精选集合与常态静态项
+   （长尾由 `bump` 覆盖），`bump` 覆盖全部，计划不会无理由丢弃应跑的检查。
 2. **预算**：计划内 `estimatedSeconds` 不超过 profile 预算，超出部分必须出现在 `deferred[]`
    且标注承接 profile。
 3. **唯一性**：同一 profile + 同一改动得到同一份计划；检查 id 唯一，不重复执行。

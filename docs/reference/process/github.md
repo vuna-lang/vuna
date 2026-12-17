@@ -107,12 +107,12 @@ automerge 会让出队列；issue 侧用原生 blocked by）、`main-red`（事�
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
 | `pr`                 | `fast` + 命中改动面的 `standard`；预算 8 分钟                                                                                                            | PR                                 |
 | `merge`              | `pr` + 命中改动面的其余 `standard` / `slow`；预算 15 分钟                                                                                                | merge_group                        |
-| `main`               | 全部 `fast` + `standard`（`only:main` 的切片）                                                                                                           | main push                          |
+| `main`               | `core` 精选集合 + 常态静态项；预算 10 分钟                                                                                                               | main push                          |
 | `bump`               | 全部登记项（`deferred` 必须在 `checks/data/release-omissions.toml` 里带 issue）；被测编译器是本版 stage2（`compiler-artifact`），成功后留 `proof-<tree>` | merge_group 的 bump 批次与手动全量 |
 | `edit` / `precommit` | 改动面 `fast`（precommit 加 `standard`）；本地提交前                                                                                                     | 本地                               |
 
 预算由 planner 强制：超出时把非 fast 项写进 `deferred[]` 并标注承接 profile（`pr` → `merge`，
-`merge` → `main`），CI 的 plan 步骤会打印；`main` / `bump` 不设上限。
+`merge` / `main` → `bump`），CI 的 plan 步骤会打印；`bump` 不设上限。
 
 `verify.yml` 是 PR / merge_group / main push / 手动全量的唯一入口（`merge_group` 里的 bump 批次走
 `bump`：`route` 按 `vuna.toml` 的版本变化识别，先构建自举链再把 stage2 交给门禁）；`release.yml` 不跑门禁，只校验 bump 留下的 `proof-<tree>` 后发布。
@@ -134,8 +134,8 @@ nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main
 nix develop .#check -c vuna-dev verify run --check vunac-growth   # 成本 / 增长类只登记在 bump，点名跑
 ```
 
-本地跑完整层用 `--profile main` / `--profile bump`；手动 `gh workflow run verify.yml` 等价于 `bump`
-全量，不能选 `main`。
+本地复现 main 的兜底面用 `--profile main`（core 精选集合），跑完整层用 `--profile bump` 或
+`--check vuna-tests-gate`；手动 `gh workflow run verify.yml` 等价于 `bump` 全量，不能选 `main`。
 
 ## 分区统计
 
@@ -197,8 +197,9 @@ scripts/github/merge-queue.sh sweep [--dry-run]
 rebase、不改分支；被取消 / 跳过的检查视为等待重跑。后台守候用它，不要另写 `sleep` 循环。
 
 需要暂缓时加 `blocked` / `needs-info` 或转 draft；只 `--disable-auto` 不会把已在队列的 PR 拿掉。
-手动 `gh pr merge --rebase` 只用于 break-glass。`main` push 仍跑 `only:main` 切片（`vuna-tests-gate`，
-全部 family sidecar）作合并后兜底，`vuna-tests-pkg-module` / `vuna-tests-pkg-sidecar` 只在 `bump` 跑。
+手动 `gh pr merge --rebase` 只用于 break-glass。`main` push 只跑 `core` 精选集合（`vuna-tests-core-sidecar` /
+`vuna-tests-core-module`）与常态静态项作合并后兜底，完整层 `vuna-tests-gate` /
+`vuna-tests-pkg-module` / `vuna-tests-pkg-sidecar` 只在 `bump` 跑。
 
 `AUTOMERGE_TOKEN` 是 automerge 的入队身份（细粒度 PAT，仓库 secret）：只授权 `vuna-lang/vuna`，
 权限 Contents / Pull requests / Workflows = Read and write；用
