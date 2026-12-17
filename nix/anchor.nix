@@ -76,5 +76,11 @@ in
         ${home.copyIdentity "unpack" "build-version"}
         printf 'layout = 1\n' > "$out/lib/vuna/layout"
         sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
+        # 过渡窗口：上一版锚点编译器按产物根读身份文件（它不认识 home）。身份文件双写一份，
+        # 否则锚点会退回 stat 指纹，与同源插件的 cache-tag 不一致、接口缓存互相读不到。
+        # BOOTSTRAP-TODO(0.1.0-alpha.9): 锚点前进到 home 布局后删掉根上的副本。
+        cp "$out/lib/vuna/cache-tag" "$out/cache-tag"
+        if [ -f "$out/lib/vuna/build-id" ]; then cp "$out/lib/vuna/build-id" "$out/build-id"; fi
+        if [ -f "$out/lib/vuna/build-version" ]; then cp "$out/lib/vuna/build-version" "$out/build-version"; fi
       '';
 }
