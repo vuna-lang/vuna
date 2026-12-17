@@ -112,11 +112,17 @@ elabUnitPathEff ctx m =
     dir <- elabUnitDirEff ctx m
     pure (elabUnitPathOf dir m)
 
--- | 本包精化单元文件（写路径：创建包状态 / 模块上级目录）。
+-- | 模块精化单元文件（写路径：创建模块所属包的状态 / 模块上级目录）。
+--
+-- 状态根按**模块所属包**的目录解析（`rootOfName m.cmPkg`）：普通包写本包模块时与
+-- `contextDir` 相同；无 manifest 的单文件把依赖包（base）的接口写回它自己的包状态。
 export ownElabUnitPathEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 ownElabUnitPathEff ctx m =
   do
-    state <- ensurePkgStateDirEff (contextDir ctx)
+    state <-
+      case rootOfName m.cmPkg (contextAllRoots ctx) of
+        Just root => ensurePkgStateDirEff (rootPkgDir root)
+        Nothing => ensurePkgStateDirEff (contextDir ctx)
     let
       dir = pkgElabDirOf (scopedStateDir state) m.cmPkgKey
       path = elabUnitPathOf dir m
