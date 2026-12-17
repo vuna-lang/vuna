@@ -2,7 +2,8 @@
 
 Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 
-> `.github/workflows/verify.yml` 要求这里有 `Closes #N` / `Refs #N`，或者 PR 带 `no-issue` 标签。
+> `.github/workflows/_verify.yml` 的 plan 步骤（`scripts/github/gates-labels.sh`）要求这里有
+> `Closes #N` / `Refs #N`，或者 PR 带 `no-issue` 标签。
 
 ## 变更
 
@@ -29,8 +30,9 @@ Closes #N / Refs #N（PR-only 改动写 `no issue` 并加 `no-issue` 标签）
 - [ ] 按改动面跑过对应本地门禁（`vuna-dev verify run --profile edit|precommit|pr|bump`）
 - [ ] 未跑：
 
-> `verify / gate` 会按 `type:*` + `pkg:*` / `area:*` 自动选择检查；PR 标签由 triage 自动维护，
-> 不需要手动加 `deep` / `suite`（需要强制整组时再加）。
+> `verify / gate` 按 `type:*`（以及 `bootstrap`）加 `--changed` 的包图自动选择检查；
+> `pkg:*` / `area:*` 已退役。PR 标签由 triage 自动维护；要强制单跑某条检查用
+> `vuna-dev verify run --check <name>`。
 
 ## 自举 / 后端
 
