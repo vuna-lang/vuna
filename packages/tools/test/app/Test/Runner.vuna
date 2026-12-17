@@ -452,7 +452,7 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
       case artifact of
         Discovery.TaModule rel =>
           pure
-            [TInventory.inventoryJson "${ownerOf pkg}/${rel}" "fast" "tool" ["tests"] [] (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec]) ["${testsDir}/${rel}"]]
+            [TInventory.inventoryJson "module" "${ownerOf pkg}/${rel}" "fast" "tool" ["tests"] [] (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec]) ["${testsDir}/${rel}"]]
         Discovery.TaManifest rel =>
           do
             let dir = "${testsDir}/${rel}"
@@ -466,10 +466,11 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
     there <- inventoryArtifacts pkg testsDir rest
     pure (append here there)
 
--- | 内部：一个 sidecar 的行。
+-- | 内部：一个独立 sidecar 的行。
 sidecarInventoryLine : String -> CaseToml.Sidecar -> String
 sidecarInventoryLine dir sidecar =
   TInventory.inventoryJson
+    "sidecar"
     sidecar.scName
     sidecar.scCost
     sidecar.scMatrix

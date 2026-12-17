@@ -7,9 +7,13 @@ import Base
 import Base.Data.List
 import Base.Data.String
 
--- | 一行 inventory JSON（name / owner / family / cost / matrix / areas / backends / stages / inputs）。
-export inventoryJson : String -> String -> String -> List String -> List String -> List String -> List String -> String
-inventoryJson name cost matrix areas backends stages inputs =
+-- | 一行 inventory JSON（form / name / owner / family / cost / matrix / areas / backends /
+-- stages / inputs）。
+--
+-- `form` 是 case 的形态（`family` / `sidecar` / `module`）；family 名从 case 名的第二段取，
+-- 只有 family sidecar 有。
+export inventoryJson : String -> String -> String -> String -> List String -> List String -> List String -> List String -> String
+inventoryJson form name cost matrix areas backends stages inputs =
   let
     parts = split "/" name
     owner = segmentAt 0 parts
@@ -18,7 +22,7 @@ inventoryJson name cost matrix areas backends stages inputs =
     backendText = jsonStrings backends
     stageText = jsonStrings stages
     inputText = jsonStrings inputs
-  in "{\"name\":\"${name}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${cost}\",\"matrix\":\"${matrix}\",\"areas\":[${areaText}],\"backends\":[${backendText}],\"stages\":[${stageText}],\"inputs\":[${inputText}]}"
+  in "{\"form\":\"${form}\",\"name\":\"${name}\",\"owner\":\"${owner}\",\"family\":\"${family}\",\"cost\":\"${cost}\",\"matrix\":\"${matrix}\",\"areas\":[${areaText}],\"backends\":[${backendText}],\"stages\":[${stageText}],\"inputs\":[${inputText}]}"
 
 -- | 内部：字符串数组 → JSON 数组元素（name / area / backend 只含安全字符）。
 jsonStrings : List String -> String
