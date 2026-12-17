@@ -25,7 +25,7 @@ case $cmd in
     nix develop .#check-compiler -c sh scripts/release/bootstrap.sh "$out"
     set -a
     # shellcheck disable=SC1090,SC1091 # 链的输出目录由参数决定，文件运行时才生成
-    . "./$out/stages.env"
+    . "$out/stages.env"
     set +a
     cachix push vuna-lang "$STAGE1" "$STAGE2" "$STAGE3"
     ;;
