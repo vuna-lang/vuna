@@ -12,15 +12,39 @@ import Vuna.Dev.Verify.Run as VerifyRun
 
 -- | 一个按 owner 与 cost 选择的切片。
 slice : SelectSource -> List String -> Bool -> SelectSpec
-slice source owners dedupe = SelectSpec source ["fast"] [] owners 1 False dedupe
+slice source owners dedupe = SelectSpec source (familiesOf source) ["fast"] [] owners 1 False dedupe
+
+-- | 内部：sidecar 切片默认匹配全部 family sidecar；模块切片没有 family。
+familiesOf : SelectSource -> Maybe FamilyScope
+familiesOf FromSidecar = Just FamiliesAll
+familiesOf FromModule = Nothing
 
 -- | 一个计划项。
 item : String -> PlanItem
 item name = PlanItem name "fast" "" 1 True "anchor"
 
--- | 一个 inventory case；选择只看名字的 owner 段。
+-- | 一个 inventory case（family sidecar）；family 名取名字第二段。
 caseOf : String -> InventoryCase
-caseOf name = InventoryCase name "fast" [] 0 [] Nothing
+caseOf name = InventoryCase name FormFamily (familyOfName name) "fast" [] 0 [] Nothing
+
+-- | 名字第二段（family 名）。
+familyOfName : String -> String
+familyOfName name =
+  case split "/" name of
+    _ :: family :: _ => family
+    _ => ""
+
+-- | 一个独立 sidecar 的 inventory case。
+sidecarCaseOf : String -> InventoryCase
+sidecarCaseOf name = InventoryCase name FormSidecar "" "fast" [] 0 [] Nothing
+
+-- | 一个模块 case 的 inventory case。
+moduleCaseOf : String -> InventoryCase
+moduleCaseOf name = InventoryCase name FormModule "" "fast" [] 0 [] Nothing
+
+-- | inventory case 的名字。
+nameOf : InventoryCase -> String
+nameOf c = c.invName
 
 -- | 内部：分配结果里的名字。
 namesOf : String -> List (String, List String) -> String
@@ -36,12 +60,12 @@ case_plain_overlap =
     selectOf : String -> Maybe SelectSpec
     selectOf name =
       if name == "A" then
-        Just (slice FromSuite ["x"] True)
+        Just (slice FromSidecar ["x"] True)
       else if name == "B" then
-        Just (slice FromSuite ["y"] True)
+        Just (slice FromSidecar ["y"] True)
       else
         Nothing
-    assigned = VerifyRun.assignWith selectOf FromSuite cases items
+    assigned = VerifyRun.assignWith selectOf FromSidecar cases items
   in do
     check (expectEq "A" "x/a x/b" (namesOf "A" assigned))
     check (expectEq "B" "y/c" (namesOf "B" assigned))
@@ -56,12 +80,12 @@ case_specialized_first =
     selectOf : String -> Maybe SelectSpec
     selectOf name =
       if name == "P" then
-        Just (slice FromSuite ["x", "y"] True)
+        Just (slice FromSidecar ["x", "y"] True)
       else if name == "S" then
-        Just (slice FromSuite ["y"] False)
+        Just (slice FromSidecar ["y"] False)
       else
         Nothing
-    assigned = VerifyRun.assignWith selectOf FromSuite cases items
+    assigned = VerifyRun.assignWith selectOf FromSidecar cases items
   in do
     check (expectEq "S" "y/b" (namesOf "S" assigned))
     check (expectEq "P" "x/a" (namesOf "P" assigned))
@@ -74,24 +98,40 @@ case_gate_ignored =
     cases = [caseOf "x/a"]
     items = [item "G", item "A"]
     selectOf : String -> Maybe SelectSpec
-    selectOf name = if name == "A" then Just (slice FromSuite ["x"] True) else Nothing
-    assigned = VerifyRun.assignWith selectOf FromSuite cases items
+    selectOf name = if name == "A" then Just (slice FromSidecar ["x"] True) else Nothing
+    assigned = VerifyRun.assignWith selectOf FromSidecar cases items
   in do
     check (expectEq "A" "x/a" (namesOf "A" assigned))
     check (expectEq "G" "" (namesOf "G" assigned))
 
--- | 不同来源互不相减：suite 的分配不会影响 pkg。
+-- | 不同来源互不相减：sidecar 的分配不会影响 module。
 -- | @name dedupe/source-isolation
 export case_source_isolation : Test.Case.TestFn
 case_source_isolation =
   let
-    cases = [caseOf "x/a"]
+    sidecarCases = [caseOf "x/a"]
+    moduleCases = [moduleCaseOf "x/a"]
     items = [item "A"]
-    suiteSelect : String -> Maybe SelectSpec
-    suiteSelect _ = Just (slice FromSuite ["x"] True)
-    pkgSelect : String -> Maybe SelectSpec
-    pkgSelect _ = Just (slice FromPkg ["x"] True)
+    sidecarSelect : String -> Maybe SelectSpec
+    sidecarSelect _ = Just (slice FromSidecar ["x"] True)
+    moduleSelect : String -> Maybe SelectSpec
+    moduleSelect _ = Just (slice FromModule ["x"] True)
   in do
     check
-      (expectEq "suite" "x/a" (namesOf "A" (VerifyRun.assignWith suiteSelect FromSuite cases items)))
-    check (expectEq "pkg" "x/a" (namesOf "A" (VerifyRun.assignWith pkgSelect FromPkg cases items)))
+      (expectEq "sidecar" "x/a" (namesOf "A" (VerifyRun.assignWith sidecarSelect FromSidecar sidecarCases items)))
+    check
+      (expectEq "module" "x/a" (namesOf "A" (VerifyRun.assignWith moduleSelect FromModule moduleCases items)))
+
+-- | `families` 决定 sidecar 切片的匹配面：`["none"]` 只认独立 sidecar，模块切片只认模块 case。
+-- | @name dedupe/form-filter
+export case_form_filter : Test.Case.TestFn
+case_form_filter =
+  let
+    pool = [caseOf "x/fam/a", sidecarCaseOf "x/b", moduleCaseOf "x/Case.vuna"]
+    independent = SelectSpec FromSidecar (Just FamiliesNone) ["fast"] [] ["x"] 1 False True
+    named = SelectSpec FromSidecar (Just (FamiliesNamed ["fam"])) ["fast"] [] ["x"] 1 False True
+    modules = SelectSpec FromModule Nothing ["fast"] [] ["x"] 1 False True
+  in do
+    check (expectEq "none" "x/b" (join " " (map nameOf (selectCases independent pool))))
+    check (expectEq "named" "x/fam/a" (join " " (map nameOf (selectCases named pool))))
+    check (expectEq "module" "x/Case.vuna" (join " " (map nameOf (selectCases modules pool))))

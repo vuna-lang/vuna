@@ -1,7 +1,7 @@
 -- | 验证登记（`checks/specs/`）的解析与查询。
 --
--- 一个 check 只描述四件事：验什么（`kind`）、多贵（`cost`）、怎么跑（`observe` / `suite`）、
--- 什么时候该跑（tags）。选择由 [Vuna.Dev.Verify.Plan] 计算，执行由
+-- 一个 check 只描述四件事：验什么（`kind`）、多贵（`cost`）、怎么跑（`observe` / `sidecar` /
+-- `module`）、什么时候该跑（tags）。选择由 [Vuna.Dev.Verify.Plan] 计算，执行由
 -- [Vuna.Dev.Verify.Cli] 负责；本模块只做解析与静态查询。
 module Vuna.Dev.Verify.Catalog where
 
@@ -25,14 +25,36 @@ export record Triggers where
   trigSides : List String
   trigBootstrap : Bool
 
--- | 产品测试切片的来源：suite（family / cases）或包内（模块 case / sidecar）。
+-- | case 的形态：family sidecar、独立 sidecar、模块 case。
+--
+-- 前两种是同一个 sidecar 形态的两个子类：family sidecar 由 `[family]` manifest 声明、
+-- 成员是子目录；独立 sidecar 的目录就是 case。模块 case 由 `.vuna` 导出的
+-- `case_<binding>` 声明，没有 family。
+export data CaseForm(..) : Type where
+  FormFamily : CaseForm
+  FormSidecar : CaseForm
+  FormModule : CaseForm
+deriving (Eq)
+
+-- | 产品测试切片的来源：sidecar（family 或独立）或 module。
 export data SelectSource(..) : Type where
-  FromSuite : SelectSource
-  FromPkg : SelectSource
+  FromSidecar : SelectSource
+  FromModule : SelectSource
+
+-- | `[sidecar].families` 的匹配口径。
+export data FamilyScope(..) : Type where
+  -- | 全部 family sidecar（`["*"]`，缺省）。
+  FamiliesAll : FamilyScope
+  -- | 只要没有 `[family]` 的独立 sidecar（`["none"]`）。
+  FamiliesNone : FamilyScope
+  -- | 按 family 名匹配（其余取值）。
+  FamiliesNamed : List String -> FamilyScope
 
 -- | 产品测试切片：按 owner / area / cost 选择 case。
 export record SelectSpec where
   selSource : SelectSource
+  -- | sidecar 的 family 口径；`[module]` 没有 family，给 `Nothing`。
+  selFamilies : Maybe FamilyScope
   selCosts : List String
   selBackends : List String
   selOwners : List String
@@ -47,6 +69,10 @@ export record SelectSpec where
 -- | 产品测试 inventory 的一个 case（只保留选择需要的字段）。
 export record InventoryCase where
   invName : String
+  -- | 形态（inventory 的 `form` 字段）。
+  invForm : CaseForm
+  -- | family 名；只有 family sidecar 有。
+  invFamily : String
   invCost : String
   invBackends : List String
   invWeight : Int
@@ -319,17 +345,23 @@ parseGateCase file dir text =
           Nothing => err "缺少 [check]"
     )
 
--- | 内部：执行面——`[suite]` / `[pkg]` 选择器或 `[[observe]]` 步骤。
+-- | 内部：执行面——`[sidecar]` / `[module]` 选择器或 `[[observe]]` 步骤。
+--
+-- 一个 check 只声明一种形态：两个选择器同时出现是登记错误。
 gateSurfaceOf : List (String, TomlValue) -> List (String, TomlValue) -> Check (Maybe SelectSpec, List GateStep)
 gateSurfaceOf fields doc =
-  case lookupValue "suite" doc of
-    Just (TTable suiteFields) =>
-      bind (parseSelect FromSuite suiteFields) (\sel => OkC (Just sel, []))
-    Just _ => err "[suite] 必须是表"
+  case lookupValue "sidecar" doc of
+    Just (TTable sidecarFields) =>
+      if isJust (lookupValue "module" doc) then
+        err "[sidecar] 与 [module] 只能声明一个"
+      else
+        bind (parseSelect "sidecar" FromSidecar sidecarFields) (\sel => OkC (Just sel, []))
+    Just _ => err "[sidecar] 必须是表"
     Nothing =>
-      case lookupValue "pkg" doc of
-        Just (TTable pkgFields) => bind (parseSelect FromPkg pkgFields) (\sel => OkC (Just sel, []))
-        Just _ => err "[pkg] 必须是表"
+      case lookupValue "module" doc of
+        Just (TTable moduleFields) =>
+          bind (parseSelect "module" FromModule moduleFields) (\sel => OkC (Just sel, []))
+        Just _ => err "[module] 必须是表"
         Nothing =>
           case lookupValue "observe" doc of
             Just (TTableArray observes) =>
@@ -337,7 +369,7 @@ gateSurfaceOf fields doc =
                 (traverse (parseGateStep $ fromMaybe 0 $ intOf "timeout" fields) observes)
                 (\steps => OkC (Nothing, steps))
             Just _ => err "observe 必须是表数组"
-            Nothing => err "缺少 [[observe]]、[suite] 或 [pkg]"
+            Nothing => err "缺少 [[observe]]、[sidecar] 或 [module]"
 
 -- | 内部：`[check]` 字段 + 执行面 → CheckSpec。
 gateSpecOf : String -> List (String, TomlValue) -> Maybe SelectSpec -> List GateStep -> Check CheckSpec
@@ -416,12 +448,42 @@ firstJust [] = Nothing
 firstJust ((Just x) :: _) = Just x
 firstJust (Nothing :: rest) = firstJust rest
 
--- | 内部：解析 `[suite]` / `[pkg]`。
-parseSelect : SelectSource -> List (String, TomlValue) -> Check SelectSpec
-parseSelect source fields =
+-- | 内部：解析 `[sidecar]` / `[module]`。
+parseSelect : String -> SelectSource -> List (String, TomlValue) -> Check SelectSpec
+parseSelect section source fields =
   bind
-    (optStrListField "costs" fields)
-    (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => bind (optBoolField "dedupe" fields) (\dedupe => if isEmpty costs then err "[suite].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[suite].shards 必须大于 0" else OkC (SelectSpec source costs backends owners (fromMaybe 1 shards) (fromMaybe False verifyCompile) (fromMaybe True dedupe))))))))
+    (parseFamilies section source fields)
+    (\families => bind (optStrListField "costs" fields) (\costs => bind (optStrListField "backends" fields) (\backends => bind (optStrListField "owners" fields) (\owners => bind (optIntField "shards" fields) (\shards => bind (optBoolField "verify-compile" fields) (\verifyCompile => bind (optBoolField "dedupe" fields) (\dedupe => if isEmpty costs then err "[${section}].costs 不能为空" else if fromMaybe 1 shards <= 0 then err "[${section}].shards 必须大于 0" else OkC (SelectSpec source families costs backends owners (fromMaybe 1 shards) (fromMaybe False verifyCompile) (fromMaybe True dedupe)))))))))
+
+-- | 内部：`[sidecar].families`（缺省 `["*"]`）；`[module]` 没有 family，不接受这个字段。
+parseFamilies : String -> SelectSource -> List (String, TomlValue) -> Check (Maybe FamilyScope)
+parseFamilies section source fields =
+  case lookupValue "families" fields of
+    Nothing =>
+      case source of
+        FromSidecar => OkC (Just FamiliesAll)
+        FromModule => OkC Nothing
+    Just value =>
+      case arrayStringsOf value of
+        Nothing => err "[${section}].families 必须是字符串数组"
+        Just [] => err "[${section}].families 不能为空"
+        Just names =>
+          case source of
+            FromModule => err "[module].families 不适用：模块 case 没有 family"
+            FromSidecar =>
+              if names == ["*"] then
+                OkC (Just FamiliesAll)
+              else if names == ["none"] then
+                OkC (Just FamiliesNone)
+              else if memName "*" names || memName "none" names then
+                err "[sidecar].families 的 \"*\" / \"none\" 不能与 family 名混用"
+              else
+                OkC (Just (FamiliesNamed names))
+
+-- | 内部：TOML 数组 → 字符串列表；非数组 / 含非字符串给 `Nothing`。
+arrayStringsOf : TomlValue -> Maybe (List String)
+arrayStringsOf (TArray xs) = arrayStrings xs
+arrayStringsOf _ = Nothing
 
 -- | 按 owner / cost / backend 选 case。
 export selectCases : SelectSpec -> List InventoryCase -> List InventoryCase
@@ -432,7 +494,19 @@ matchesSelect : SelectSpec -> InventoryCase -> Bool
 matchesSelect sel c =
   memName c.invCost sel.selCosts
     && (isEmpty sel.selBackends || anySelectBackend sel.selBackends c.invBackends)
-    && (isEmpty sel.selOwners || memName (ownerOfName c.invName) sel.selOwners)
+    && (isEmpty sel.selOwners || memName (ownerOfName c.invName) sel.selOwners) && formMatches sel c
+
+-- | 内部：形态与 `families` 是否命中。
+formMatches : SelectSpec -> InventoryCase -> Bool
+formMatches sel c =
+  case sel.selSource of
+    FromModule => c.invForm == FormModule
+    FromSidecar =>
+      case sel.selFamilies of
+        Nothing => c.invForm == FormFamily || c.invForm == FormSidecar
+        Just FamiliesAll => c.invForm == FormFamily
+        Just FamiliesNone => c.invForm == FormSidecar
+        Just (FamiliesNamed names) => c.invForm == FormFamily && memName c.invFamily names
 
 -- | case 名的 owner 段（包目录名）。
 export ownerOfName : String -> String
