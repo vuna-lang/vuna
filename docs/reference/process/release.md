@@ -111,6 +111,10 @@ point 与「链产物 == proof 认证的产物」，同一份输出给出发布�
 - **tag 打在本次构建的提交**（`$GITHUB_SHA`），构建期间合并其它 PR 不影响这次发布；失败用同一运行
   的 re-run 重试，Release 已存在时整个发布跳过。锚点提交在 Release 之后，不参与这次 proof（proof 认
   merge_group 落地的 tree）；直推后 `main` profile 的 verify 仍会跑一遍作事后验证（`main-red` 兜底）。
+- **手动恢复入口**：`release.yml` 允许在 `main` 上 `workflow_dispatch`。用于 bump 已经落地、但那时
+  没有留下 proof（例如 bump 绕过了队列）的版本：先在 `main` 同一提交上 dispatch `verify.yml`
+  （`release/<version>` 分支）拿到 `proof-<tree>`，再 dispatch 发布。proof 校验不跳过，已发布版本由
+  `preflight` 跳过，重跑安全。
 - 产物只提供 `x86_64-linux`（单平台）；要加平台时同时定命名与校验口径。
 
 Release 每次上传的资产：
