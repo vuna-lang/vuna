@@ -9,6 +9,9 @@
 #   scripts/github/merge-queue.sh arm <pr>
 #   scripts/github/merge-queue.sh disarm <pr>
 #   scripts/github/merge-queue.sh sweep [--dry-run] [<pr>...]
+#   scripts/github/merge-queue.sh sweep-with-wait [--dry-run] [<pr>...]
+#       先等 $TRIGGER_PRS（空格分隔）的 mergeStateStatus 落定，再 sweep；CI 在
+#       workflow_run 完成时用它，避免把刚完成、状态仍是 UNKNOWN 的 PR 当成未绿。
 #
 # 依赖：gh（已登录，且有 pull-requests: write）、jq。
 #
@@ -40,6 +43,8 @@ usage: merge-queue.sh <command> [args]
   arm <pr>                   arm auto-merge
   disarm <pr>                关闭 auto-merge
   sweep [--dry-run] [<pr>...] 把已 arm 且可合并的 PR 补入队列，并自愈 BLOCKED/Expected（默认扫全部 open）
+  sweep-with-wait [--dry-run] [<pr>...]
+                             先等 TRIGGER_PRS 的 mergeStateStatus 落定，再 sweep
 EOF
 }
 
@@ -191,6 +196,138 @@ latest_pr_run() {
   jq -r --arg h "$head" '
     map(select(.headSha == $h)) | .[0] | select(. != null)
     | "\(.databaseId)\t\(.conclusion // "-")\t\(.status // "-")"' <<<"$json"
+}
+
+# 扫全部 open PR（或给定 PR）：arm 且可合并的补入队列，并自愈 BLOCKED + Expected。
+run_sweep() {
+  dry_run=false
+  prs=()
+  for arg in "$@"; do
+    case "$arg" in
+      --dry-run) dry_run=true ;;
+      -h|--help) usage; exit 0 ;;
+      *) require_number "$arg"; prs+=("$arg") ;;
+    esac
+  done
+  if [ "$(queue_present main)" != "true" ]; then
+    echo "merge-queue: main 没有启用合并队列，sweep 跳过"
+    exit 0
+  fi
+  if [ "${#prs[@]}" -eq 0 ]; then
+    mapfile -t prs < <(gh pr list --repo "$repo" --state open --limit 1000 --json number --jq '.[].number')
+  fi
+  if [ "${#prs[@]}" -eq 0 ]; then
+    echo "merge-queue: 没有 open PR"
+    exit 0
+  fi
+
+  queued=0
+  skipped=0
+  failed=0
+  healed=0
+  for pr in "${prs[@]}"; do
+    s=$(pr_state "$pr")
+    row=$(jq -r '
+      .data.repository.pullRequest as $p
+      | [
+          ($p.state // "UNKNOWN"),
+          ($p.isDraft // false | tostring),
+          ($p.isInMergeQueue // false | tostring),
+          ($p.autoMergeRequest != null | tostring),
+          ($p.mergeStateStatus // "UNKNOWN"),
+          ([ $p.labels.nodes[].name
+             | select(. == "blocked" or . == "needs-info") ] | first // ""),
+          ($p.headRefName // "")
+        ] | join("\u001f")' <<<"$s")
+    IFS=$'\x1f' read -r state draft in_queue armed ms hold head_ref <<<"$row"
+
+    if [ "$state" != "OPEN" ] || [ "$draft" = "true" ]; then
+      echo "sweep: #$pr 跳过（state=$state draft=$draft）"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    case "$head_ref" in
+      release/*)
+        echo "sweep: #$pr 跳过（release 分支直合，不入队）"
+        skipped=$((skipped + 1))
+        continue
+        ;;
+    esac
+    if [ -n "$hold" ]; then
+      echo "sweep: #$pr 跳过（hold=$hold）"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    if [ "$in_queue" = "true" ]; then
+      echo "sweep: #$pr 跳过（已在队列）"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    if [ "$armed" != "true" ]; then
+      echo "sweep: #$pr 跳过（未 arm auto-merge）"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    # BLOCKED + Expected 自愈：最新 check suite 被取消时，required check 不会
+    # 重新出现（gh#399）。重跑该 head 上最新的 cancelled gates / ci run，下一次
+    # workflow_run 完成时再入队。
+    if [ "$ms" = "BLOCKED" ]; then
+      head=$(jq -r '.data.repository.pullRequest.headRefOid // empty' <<<"$s")
+      branch=$(jq -r '.data.repository.pullRequest.headRefName // empty' <<<"$s")
+      reran=0
+      if [ -n "$head" ] && [ -n "$branch" ]; then
+        for wf in verify; do
+          run=$(latest_pr_run "$wf" "$branch" "$head")
+          [ -n "$run" ] || continue
+          rid=${run%%$'\t'*}
+          rest=${run#*$'\t'}
+          conclusion=${rest%%$'\t'*}
+          status=${rest#*$'\t'}
+          if [ "$conclusion" = "cancelled" ] && [ "$status" = "completed" ]; then
+            if [ "$dry_run" = "true" ]; then
+              echo "sweep: #$pr 需要重跑被取消的 $wf run $rid（--dry-run）"
+              reran=1
+            elif GH_TOKEN="${ACTIONS_TOKEN:-$GH_TOKEN}" gh run rerun "$rid" --repo "$repo" >/dev/null 2>&1; then
+              echo "sweep: #$pr 重跑最新被取消的 $wf run $rid（Expected 自愈）"
+              reran=1
+            else
+              echo "sweep: #$pr 重跑 $wf run $rid 失败（留给人工）" >&2
+            fi
+          fi
+        done
+      fi
+      if [ "$reran" = "1" ]; then
+        healed=$((healed + 1))
+        continue
+      fi
+      echo "sweep: #$pr 跳过（mergeStateStatus=BLOCKED，没有可重跑的 cancelled suite）"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    if [ "$ms" != "CLEAN" ] && [ "$ms" != "UNSTABLE" ]; then
+      echo "sweep: #$pr 跳过（mergeStateStatus=$ms）"
+      skipped=$((skipped + 1))
+      continue
+    fi
+
+    if [ "$dry_run" = "true" ]; then
+      echo "sweep: #$pr 需要入队（--dry-run）"
+      queued=$((queued + 1))
+      continue
+    fi
+    if enqueue_pr "$pr"; then
+      queued=$((queued + 1))
+    else
+      echo "sweep: #$pr 入队失败" >&2
+      failed=$((failed + 1))
+    fi
+  done
+  if [ "$dry_run" = "true" ]; then
+    echo "merge-queue: 待处理 ${#prs[@]} 个 PR，其中 $queued 个需要入队，$healed 个需要重跑，跳过 $skipped 个（--dry-run 未改动）"
+  else
+    echo "merge-queue: 处理 ${#prs[@]} 个 PR，入队 $queued 个，重跑 $healed 个，跳过 $skipped 个，失败 $failed 个"
+  fi
+  [ "$failed" -eq 0 ] || exit 1
 }
 
 case "$cmd" in
@@ -427,134 +564,26 @@ case "$cmd" in
     ;;
 
   sweep)
-    dry_run=false
-    prs=()
-    for arg in "$@"; do
-      case "$arg" in
-        --dry-run) dry_run=true ;;
-        -h|--help) usage; exit 0 ;;
-        *) require_number "$arg"; prs+=("$arg") ;;
-      esac
-    done
-    if [ "$(queue_present main)" != "true" ]; then
-      echo "merge-queue: main 没有启用合并队列，sweep 跳过"
-      exit 0
-    fi
-    if [ "${#prs[@]}" -eq 0 ]; then
-      mapfile -t prs < <(gh pr list --repo "$repo" --state open --limit 1000 --json number --jq '.[].number')
-    fi
-    if [ "${#prs[@]}" -eq 0 ]; then
-      echo "merge-queue: 没有 open PR"
-      exit 0
-    fi
+    run_sweep "$@"
+    ;;
 
-    queued=0
-    skipped=0
-    failed=0
-    healed=0
-    for pr in "${prs[@]}"; do
-      s=$(pr_state "$pr")
-      row=$(jq -r '
-        .data.repository.pullRequest as $p
-        | [
-            ($p.state // "UNKNOWN"),
-            ($p.isDraft // false | tostring),
-            ($p.isInMergeQueue // false | tostring),
-            ($p.autoMergeRequest != null | tostring),
-            ($p.mergeStateStatus // "UNKNOWN"),
-            ([ $p.labels.nodes[].name
-               | select(. == "blocked" or . == "needs-info") ] | first // ""),
-            ($p.headRefName // "")
-          ] | join("\u001f")' <<<"$s")
-      IFS=$'\x1f' read -r state draft in_queue armed ms hold head_ref <<<"$row"
-
-      if [ "$state" != "OPEN" ] || [ "$draft" = "true" ]; then
-        echo "sweep: #$pr 跳过（state=$state draft=$draft）"
-        skipped=$((skipped + 1))
-        continue
-      fi
-      case "$head_ref" in
-        release/*)
-          echo "sweep: #$pr 跳过（release 分支直合，不入队）"
-          skipped=$((skipped + 1))
-          continue
-          ;;
-      esac
-      if [ -n "$hold" ]; then
-        echo "sweep: #$pr 跳过（hold=$hold）"
-        skipped=$((skipped + 1))
-        continue
-      fi
-      if [ "$in_queue" = "true" ]; then
-        echo "sweep: #$pr 跳过（已在队列）"
-        skipped=$((skipped + 1))
-        continue
-      fi
-      if [ "$armed" != "true" ]; then
-        echo "sweep: #$pr 跳过（未 arm auto-merge）"
-        skipped=$((skipped + 1))
-        continue
-      fi
-      # BLOCKED + Expected 自愈：最新 check suite 被取消时，required check 不会
-      # 重新出现（gh#399）。重跑该 head 上最新的 cancelled gates / ci run，下一次
-      # workflow_run 完成时再入队。
-      if [ "$ms" = "BLOCKED" ]; then
-        head=$(jq -r '.data.repository.pullRequest.headRefOid // empty' <<<"$s")
-        branch=$(jq -r '.data.repository.pullRequest.headRefName // empty' <<<"$s")
-        reran=0
-        if [ -n "$head" ] && [ -n "$branch" ]; then
-          for wf in verify; do
-            run=$(latest_pr_run "$wf" "$branch" "$head")
-            [ -n "$run" ] || continue
-            rid=${run%%$'\t'*}
-            rest=${run#*$'\t'}
-            conclusion=${rest%%$'\t'*}
-            status=${rest#*$'\t'}
-            if [ "$conclusion" = "cancelled" ] && [ "$status" = "completed" ]; then
-              if [ "$dry_run" = "true" ]; then
-                echo "sweep: #$pr 需要重跑被取消的 $wf run $rid（--dry-run）"
-                reran=1
-              elif GH_TOKEN="${ACTIONS_TOKEN:-$GH_TOKEN}" gh run rerun "$rid" --repo "$repo" >/dev/null 2>&1; then
-                echo "sweep: #$pr 重跑最新被取消的 $wf run $rid（Expected 自愈）"
-                reran=1
-              else
-                echo "sweep: #$pr 重跑 $wf run $rid 失败（留给人工）" >&2
-              fi
-            fi
-          done
+  sweep-with-wait)
+    # 最后一个 required check 刚完成时 mergeStateStatus 可能仍是 UNKNOWN；等触发
+    # 运行的 PR 落定再扫，否则会被当成“未绿”跳过（#220/#221/#222 的实际问题）。
+    for _ in 1 2 3 4 5 6 7 8 9; do
+      unknown=0
+      for pr in ${TRIGGER_PRS:-}; do
+        ms=$(gh pr view "$pr" --repo "$repo" --json mergeStateStatus --jq .mergeStateStatus)
+        if [ "$ms" = "UNKNOWN" ]; then
+          unknown=1
         fi
-        if [ "$reran" = "1" ]; then
-          healed=$((healed + 1))
-          continue
-        fi
-        echo "sweep: #$pr 跳过（mergeStateStatus=BLOCKED，没有可重跑的 cancelled suite）"
-        skipped=$((skipped + 1))
-        continue
+      done
+      if [ "$unknown" -eq 0 ]; then
+        break
       fi
-      if [ "$ms" != "CLEAN" ] && [ "$ms" != "UNSTABLE" ]; then
-        echo "sweep: #$pr 跳过（mergeStateStatus=$ms）"
-        skipped=$((skipped + 1))
-        continue
-      fi
-
-      if [ "$dry_run" = "true" ]; then
-        echo "sweep: #$pr 需要入队（--dry-run）"
-        queued=$((queued + 1))
-        continue
-      fi
-      if enqueue_pr "$pr"; then
-        queued=$((queued + 1))
-      else
-        echo "sweep: #$pr 入队失败" >&2
-        failed=$((failed + 1))
-      fi
+      sleep 10
     done
-    if [ "$dry_run" = "true" ]; then
-      echo "merge-queue: 待处理 ${#prs[@]} 个 PR，其中 $queued 个需要入队，$healed 个需要重跑，跳过 $skipped 个（--dry-run 未改动）"
-    else
-      echo "merge-queue: 处理 ${#prs[@]} 个 PR，入队 $queued 个，重跑 $healed 个，跳过 $skipped 个，失败 $failed 个"
-    fi
-    [ "$failed" -eq 0 ] || exit 1
+    run_sweep "$@"
     ;;
 
   -h|--help|help)

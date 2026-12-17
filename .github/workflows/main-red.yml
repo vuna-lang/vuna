@@ -25,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # `workflow_run` 的默认 checkout 是默认分支：脚本按 main 上的实现运行。
+      - uses: actions/checkout@v4
+
       - name: update main-red issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,93 +37,4 @@ jobs:
           RUN_EVENT: ${{ github.event.workflow_run.event }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          # shellcheck disable=SC2016
-          set -euo pipefail
-
-          label='main-red'
-          title='main 门禁红（自动跟踪）'
-
-          if [ "$CONCLUSION" = "success" ]; then
-            issues=$(gh issue list --repo "$REPO" --label "$label" --state open \
-              --limit 20 --json number,title |
-              jq -r --arg t "$title" '.[] | select(.title == $t) | .number')
-            if [ -z "$issues" ]; then
-              echo "$label: main 已绿，没有 open 事故单"
-              exit 0
-            fi
-            while IFS= read -r n; do
-              [ -n "$n" ] || continue
-              gh issue comment "$n" --repo "$REPO" \
-                --body "main 已恢复绿：$RUN_URL"
-              gh issue close "$n" --repo "$REPO" --reason completed
-              echo "$label: 已关闭 #$n"
-            done <<<"$issues"
-            exit 0
-          fi
-
-          if [ "$CONCLUSION" != "failure" ] && [ "$CONCLUSION" != "timed_out" ]; then
-            echo "$label: 忽略 conclusion=$CONCLUSION"
-            exit 0
-          fi
-
-          # shellcheck disable=SC2016
-          failing=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '
-            [.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") |
-              "- `\(.name)` ([log](\(.html_url)))"] | join("\n")')
-          [ -n "$failing" ] || failing='- （未能读取失败 job；请打开 run 查看）'
-
-          # shellcheck disable=SC2016
-          related=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" --jq '
-            [.[] | "- #\(.number) \(.title)"] | join("\n")' 2>/dev/null || true)
-          [ -n "$related" ] || related='- （未找到关联 PR）'
-
-          claim='3. 修复 PR 写 Closes #<本 issue> 并加 main-red 标签；main 还没绿时不要给无关 PR arm auto-merge。
-          4. 只有 main 的 verify 重新为绿（本 workflow 会自动关闭 issue）或修复 PR 合入后才算完成。'
-
-          body=$(cat <<EOF
-          main 门禁失败：$RUN_URL
-
-          - workflow: verify（$RUN_EVENT）
-          - head: $HEAD_SHA
-          - 失败 job：
-          $failing
-          - 相关 PR：
-          $related
-
-          ## 认领
-
-          1. 先看本 issue 是否已有 assignee 或状态 In progress；有就让出，不要开第二个修复 PR。
-          2. 认领：评论 claim，然后
-             gh issue edit <n> --add-assignee @me
-             scripts/github/issue.sh status <n> in-progress
-          $claim
-          EOF
-          )
-
-          issue=$(gh issue list --repo "$REPO" --label "$label" --state open \
-            --limit 20 --json number,title |
-            jq -r --arg t "$title" '[.[] | select(.title == $t) | .number][0] // empty')
-
-          if [ -z "$issue" ]; then
-            url=$(gh issue create --repo "$REPO" --title "$title" --body "$body" \
-              --label "$label" --label ci)
-            issue=${url##*/}
-            priority_field=$(gh api "orgs/${REPO%%/*}/issue-fields" \
-              --jq '.[] | select(.name == "Priority") | .id' 2>/dev/null || true)
-            if [ -z "$priority_field" ]; then
-              priority_field=$(gh api "users/${REPO%%/*}/issue-fields" \
-                --jq '.[] | select(.name == "Priority") | .id' 2>/dev/null || true)
-            fi
-            payload=$(jq -n --argjson field "${priority_field:-null}" '{
-              status: "Todo",
-              type: "Bug",
-              issue_field_values: (if $field == null then [] else [{field_id: $field, value: "Urgent"}] end)
-            }')
-            printf '%s' "$payload" |
-              gh api -X PATCH "repos/$REPO/issues/$issue" --input - >/dev/null
-            echo "$label: 已创建事故单 #$issue"
-          else
-            gh issue comment "$issue" --repo "$REPO" --body "$body"
-            echo "$label: 已追加到 #$issue"
-          fi
+        run: scripts/github/main-red.sh
