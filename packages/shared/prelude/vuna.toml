@@ -1,10 +1,10 @@
-# core：语言内建层（随编译器分发，不可替换）。
+# vuna-prelude：语言内建层（随编译器分发，不可替换）。
 #
 # 只放语言形式必需的类型 / 构造子 / class / 最小实例；helper 与生态类型留在 vuna-base。
 # 本包只是内建产物（CoreState / CoreSurface）的真源：`Core` 由 Loader 自动注入，从磁盘加载的是
-# 编译器内嵌的精化产物，所以任何包都不声明 `core` 依赖。
+# 编译器内嵌的精化产物，所以任何包都不声明 `vuna-prelude` 依赖。
 [package]
-name = "core"
+name = "vuna-prelude"
 
 [export]
 modules = ["Core"]

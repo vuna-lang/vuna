@@ -48,7 +48,7 @@ IR 形状断言。数据定义只在叶子（`Core.Term`、`Elab.Types` 等）�
 目标每模块 ≤~800 行，超标的以 `vuna-dev map` 现值为准。
 
 `packages/compiler/vunac/apps/Main.vuna` 的 import 闭包（含 `vunac-*`、`vuna-ir`、`vunac-base`、
-`vuna-base`、`core`）是编译器闭包；`packages/tools/` 与 `vuna-target-wasm` 在闭包之外
+`vuna-base`、`vuna-prelude`）是编译器闭包；`packages/tools/` 与 `vuna-target-wasm` 在闭包之外
 （黑名单 `checks/data/forbidden.txt`）。
 
 ## 1. 编译链：Frontend → Loader → Elab → 代码生成

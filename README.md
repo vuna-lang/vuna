@@ -95,7 +95,7 @@ nix run .#vuna -- fmt --check hello-pkg
 ```text
 .
 ├── packages/
-│   ├── shared/     # base / core / compiler-base / ir / plugin-kit / vunac-frontend / vunac-loader
+│   ├── shared/     # base / prelude / compiler-base / ir / plugin-kit / vunac-frontend / vunac-loader
 │   ├── compiler/   # vunac / vunac-driver / vunac-core / vunac-elab / vunac-lowering / vunac-native
 │   └── tools/      # cli / toolchain / toolkit-* / fmt / lint / lsp / repl / cost / test / dev /
 │                   # vunac-tool-api / target-wasm / json / obs / release

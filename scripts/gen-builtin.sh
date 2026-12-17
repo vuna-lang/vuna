@@ -12,7 +12,7 @@ set -eu
 repo=${1:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}
 gen=${VUNA_BUILTIN_ARTIFACT:-}
 
-[ -f "$repo/packages/shared/core/lib/Core.vuna" ] || exit 0
+[ -f "$repo/packages/shared/prelude/lib/Core.vuna" ] || exit 0
 if [ -z "$gen" ] || [ ! -x "$gen" ]; then
   echo "gen-builtin: 跳过（VUNA_BUILTIN_ARTIFACT 未设置；在 nix develop .#check 里运行可生成）" >&2
   exit 0
@@ -23,7 +23,7 @@ mkdir -p "$repo/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
 state=$(mktemp -d)
 trap 'rm -rf "$state"' EXIT
 if ! VUNA_ELAB_FULL=1 VUNA_PKG_STATE="$state" "$gen" \
-  --pkg "$repo/packages/shared/core" \
+  --pkg "$repo/packages/shared/prelude" \
   --out "$repo/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna" \
   --surface-out "$repo/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna" >/dev/null; then
   echo "gen-builtin: 生成内建 Core 产物失败（自检可能报缺模块）" >&2

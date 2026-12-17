@@ -18,7 +18,7 @@ members = [
   "packages/tools/dev",
   "packages/tools/vunac-tool-api",
   "packages/shared/base",
-  "packages/shared/core",
+  "packages/shared/prelude",
   "packages/shared/plugin-kit",
   "packages/tools/toolchain",
   "packages/tools/cli",
