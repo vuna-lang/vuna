@@ -115,8 +115,10 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   `getArgs` / `env_lookup` 继续读。
 - **帧槽**：binder 和中间值默认都分配 `[rbp - 8*(slot+2)]` 栈槽；临时槽不回收，frame 取该
   函数的最大使用量。有回边的函数里最热的标量槽提到 callee-saved 寄存器，指针槽留在帧里给
-  保守扫根。布局是 `Native.Frame` 的值：发射器只往 `pushSlot` / `noteSlotCls` 追加，封帧后
-  `nfFrame`、死槽 / 帧洞判定与 prologue 都读同一个 `Frame`，不再各自回看发射器状态。
+  保守扫根。槽是**句柄**（`Native.Frame.Slot`）：构造子不导出，只有 `allocSlot` 发句柄，所以
+  发射器写不出「指向本帧之外的槽」；句柄在构造点擦除成偏移，指令面仍是 `Native.Model.Instr`。
+  布局是 `Native.Frame` 的值：封帧后 `nfFrame`、死槽 / 帧洞判定与 prologue 都读同一个
+  `Frame`，不再各自回看发射器状态。
 - **死槽清零**（`Native.Live`）：帧会被再次进入的函数（递归 SCC，或函数内有回边）在槽的
   **最后一次读**之后写 0，让已死对象当轮可回收；「写了但整函数不读」的槽直接删掉。清哪些槽
   由按基本块的后向活跃性不动点给出，只会高估活跃性——不动点没收敛时整函数退回不清。
