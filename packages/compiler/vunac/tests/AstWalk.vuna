@@ -378,7 +378,8 @@ declHead d =
     DAxiom name _ _ _ => ["axiom|${name}"]
     DInstance _ _ _ _ => ["instance"]
     DEffect name _ ops _ => ["effect|${name}|${namesOf (\op => effOpName op) ops}"]
-    -- 上面九种就是 `Decl` 的全部形态；新增声明先让 `AstWalk.mapDeclWith` 编译失败。
+    DAlias name _ _ => ["alias|${name}"]
+    -- 上面十种就是 `Decl` 的全部形态；新增声明先让 `AstWalk.mapDeclWith` 编译失败。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => []
 

@@ -185,6 +185,9 @@ data DeclTag : Type where
   DeclTagMetric : DeclTag
   -- `effect` 声明（名字 + 类型参数 + 操作表）。
   DeclTagEffect : DeclTag
+  -- 行缩写（`alias n = <e1, ...>`）：加载期就降级成定义，规范编码里不会出现，
+  -- 但 codec 必须对 `Decl` 全覆盖。
+  DeclTagAlias : DeclTag
 deriving (Eq, Enumerate)
 
 declTags : List DeclTag
@@ -563,6 +566,8 @@ encDecl (DInstance ctxE head methods _) acc =
   encTagAt declTags DeclTagInstance $ encExprList ctxE $ encExpr head $ encDecls methods acc
 encDecl (DEffect name params ops _) acc =
   encTagAt declTags DeclTagEffect $ encStr name $ encStrList params $ encEffOpList ops acc
+encDecl (DAlias name ents _) acc =
+  encTagAt declTags DeclTagAlias $ encStr name $ encExprList ents acc
 
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用；要求恰好消费完）
@@ -850,6 +855,7 @@ decDecl fuel bytes =
             Just DeclTagEffect => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decEffOpList (fuel - 1) b3) (\v3, b4 => Just (DEffect v1 v2 v3 noNodeRef, b4))))
             -- 保留的 wire tag：不产生也不接受（`metric` 是类型声明上的子句）。
             Just DeclTagMetric => Nothing
+            Just DeclTagAlias => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExprList (fuel - 1) b2) (\v2, b3 => Just (DAlias v1 v2 noNodeRef, b3)))
       )
 
 -- | 解析一条绑定（`ELet` / do-`let`）；身份不进编码，解码用 `noNodeRef`。

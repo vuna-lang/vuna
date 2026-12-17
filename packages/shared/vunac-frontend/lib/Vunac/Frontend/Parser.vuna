@@ -1054,7 +1054,19 @@ parseExportedPlain op st ds =
     PTok (TKw "axiom") _ => parseAxiomExport op st ds
     PTok (TKw "transparent") _ => ps1 st (ExpectedToken "value signature") "value signature"
     PTok (TKw "opaque") _ => ps1 st (ExpectedToken "value signature") "value signature"
-    PTok (TIdent _) _ => parseExportedValue op st ds
+    PTok (TIdent _) _ =>
+      if aliasDeclStarts st then
+        if opacityGiven op then
+          ps1 st (ExpectedToken "value signature") "value signature"
+        else
+          Vunac.Base.Check.step (parseAliasDecl st ds) (
+              \decl, st1 =>
+                case decl of
+                  DAlias name _ r => OkC (ParsedDecl Nothing (Just decl) (Just $ ESValue name $ nodeRefSpan r) Nothing Nothing, st1)
+                  _ => icInternal "parseExportedPlain: not an alias"
+            )
+      else
+        parseExportedValue op st ds
     PTok (TSym _) _ => parseExportedValue op st ds
     _ => ps0 st ExpectedTopLevelDecl
 
@@ -1416,9 +1428,12 @@ parseDeclBody st ds =
         (expectDeclName st)
         (\name, st1 => if atSym st1 ":" then parseSignature st1 True name ds else parseClause st1 name ds)
     PTok (TIdent _) _ =>
-      Vunac.Base.Check.step
-        (expectDottedIdent st)
-        (\name, st1 => if atSym st1 ":" then parseSignature st1 True name ds else parseClause st1 name ds)
+      if aliasDeclStarts st then
+        parseAliasDecl st ds
+      else
+        Vunac.Base.Check.step
+          (expectDottedIdent st)
+          (\name, st1 => if atSym st1 ":" then parseSignature st1 True name ds else parseClause st1 name ds)
     -- 用户符号名函数（`<+> a b = a + b`）与签名（`<+> : ...`）。
     -- 保留符号（`->` / 反引号 / 语法符号）不是可定义名。
     PTok (TSym op) _ =>
@@ -1429,6 +1444,48 @@ parseDeclBody st ds =
           st1 = advance st
         in if atSym st1 ":" then parseSignature st1 True op ds else parseClause st1 op ds
     _ => ps0 st ExpectedTopLevelDecl
+
+-- | 行缩写声明 `alias <名> = <e1, e2, ...>` 的开头：`alias` 是上下文关键字，只有
+-- 「`alias` + 名字 + `=`」才进这条分支；`alias` 作为普通标识符（`alias : T` / `alias = e`）
+-- 不受影响。
+aliasDeclStarts : PState -> Bool
+aliasDeclStarts st =
+  case peekTok st of
+    PTok (TIdent "alias") _ =>
+      case peekTok (advance st) of
+        PTok (TIdent _) _ =>
+          case peekTok $ advance $ advance st of
+            PTok (TSym "=") _ => True
+            _ => False
+        _ => False
+    _ => False
+
+-- | 行缩写：`alias <名> = <e1, e2, ...>`。加载期降级成 `名 : Row` + `名 = [e1, e2, ...]`
+-- 的零参定义（行缩写在效应行里按集合并展开）。
+parseAliasDecl : PState -> DeclStart -> Check (Decl, PState)
+parseAliasDecl st ds =
+  Vunac.Base.Check.step
+    (expectIdent st)
+    (\_, st1 => Vunac.Base.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Base.Check.bind (expectSym st2 "=") (\st3 => Vunac.Base.Check.step (parseRowAliasBody st3) (\entries, st4 => OkC (DAlias name entries (declRefAt st ds st4), st4)))))
+
+-- | 行缩写的条目表 `<A, B, ...>`：v1 只收闭行（开行尾留给参数化行缩写）。
+parseRowAliasBody : PState -> Check (List Expr, PState)
+parseRowAliasBody st =
+  Vunac.Base.Check.bind
+    (expectSym st "<")
+    (\st1 => if atSym st1 ">" then OkC ([], advance st1) else Vunac.Base.Check.step (parseRowAliasEntries (stateFuel st1) st1 []) (\entries, st2 => Vunac.Base.Check.bind (expectSym st2 ">") (\st3 => OkC (entries, st3))))
+
+parseRowAliasEntries : Int -> PState -> List Expr -> Check (List Expr, PState)
+parseRowAliasEntries fuel st acc =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.step (expectDottedIdent st) (
+        \name, st1 =>
+          let
+            entry = EVar name $ detachedNodeRef $ spanOf st st1
+          in if atSym st1 "," then Vunac.Base.Check.bind (expectSym st1 ",") (\st2 => parseRowAliasEntries (fuel - 1) st2 (entry :: acc)) else OkC (reverse (entry :: acc), st1)
+      )
 
 -- axiom 声明（D10）：`axiom name : Ty`，无 `=` 体。
 -- 它是无体的可擦除顶层，只在类型层可用（运行时使用由擦除检查拒绝）。

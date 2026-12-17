@@ -393,6 +393,12 @@ itemsOfDecls table decls = dedupeItems (concatMap (itemsOfDecl table decls) decl
 
 -- | 内部：一个声明对应的条目。
 --
+-- | 内部：行缩写条目的显示文本（`<A, B>`）。
+aliasEntriesText : List Expr -> String
+aliasEntriesText [] = ""
+aliasEntriesText [e] = renderType e
+aliasEntriesText (e :: rest) = renderType e ++ ", " ++ aliasEntriesText rest
+
 -- 私有（`_` 开头）跳过；`DFun` 在有同名签名时跳过（签名条目已覆盖）；`instance` 不产生条目。
 itemsOfDecl : DocTable -> List Decl -> Decl -> List DocItem
 itemsOfDecl table decls (DSig name ctx ty sp) =
@@ -486,6 +492,19 @@ itemsOfDecl table decls (DEffect name params ops sp) =
         (docForDecl table name)
         (spanStartLine (nodeRefSpan sp))
         (map (effectOpItem table name) ops)
+    ]
+itemsOfDecl table decls (DAlias name entries sp) =
+  if isPrivate name then
+    []
+  else
+    [
+      DocItem
+        name
+        "alias"
+        "alias ${name} = <${aliasEntriesText entries}>"
+        (docForDecl table name)
+        (spanStartLine (nodeRefSpan sp))
+        []
     ]
 
 -- | 内部：`effect` 操作条目（种类 `operation`）。

@@ -220,6 +220,7 @@ declSigText decls (DFun name pats body sp) =
     sig => "${name} : ${sig}"
 declSigText decls (DInstance ctxE head methods sp) = ""
 declSigText decls (DEffect name params _ops _sp) = "effect ${name}${paramSuffix params}"
+declSigText decls (DAlias name _entries _sp) = "alias ${name}"
 
 -- | 内部：一个模块的全部符号（顶层声明 + 各自成员）。
 symbolsOfModule : String -> List Decl -> DocTable -> List Sym
@@ -295,6 +296,8 @@ symbolsOfDecl sMod decls table d =
         :: map
           (\op => Sym sMod (effOpName op) "operation" "fun ${effOpName op} : ${renderType (effOpType op)}" (renderType (effOpType op)) (docForMember table name (effOpName op)) (spanStartLine (effOpSpan op)) (spanStartCol (effOpSpan op)))
           ops
+    DAlias name _entries _sp =>
+      [Sym sMod name "alias" "alias ${name}" "" (docForDecl table name) line col]
 
 -- | 内部：`data` 的构造子符号（种类 `ctor`，行/列取构造子自身位置）。
 ctorSymbols : String -> String -> List Ctor -> DocTable -> List Sym
@@ -385,6 +388,7 @@ refsInDecl sMod (DClass name params supers methods sp) acc =
 refsInDecl sMod (DInstance ctxE head methods sp) acc =
   refsInDeclsGo sMod methods (refsInExprGo sMod head acc)
 refsInDecl sMod (DEffect _name _params ops _sp) acc = refsInOpTypes sMod ops acc
+refsInDecl sMod (DAlias _name entries _sp) acc = refsInExprs sMod entries acc
 
 -- | 内部：`effect` 操作类型里的引用。
 refsInOpTypes : String -> List EffOp -> List Ref -> List Ref

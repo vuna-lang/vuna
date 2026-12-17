@@ -25,8 +25,9 @@
   定义 `@vuna@main_entry = main MkUnit` 并把入口名指向它，下游看到的仍是「零参、类型是入口结果
   类型」的定义。其它 Pi 形状（多个参数、domain 不是 `Unit`）报 `TC_MainEntryUnsupported`；
   剥掉动作层后余域仍是函数类型（`main : Eff r (a -> b)`）报 `TC_MainArity`。
-- **`io` 是行别名**（`alias io = <console, fs, …>`），别名机制尚未实现，所以行位置写不出 `io`：
-  入口按具体标签写，如 `main : () ->{ConsoleOp} ()`。
+- **`io` 是行缩写**：`Base.Effect.Io` 的 `io` 是七个内建宿主家族的集合，所以入口写成
+  `main : () ->{io} ()`（等价于把 `ConsoleOp` / `FsOp` / `ClockOp` / `EnvOp` / `ProcessOp` /
+  `StdinOp` / `TtyOp` 都写进行）。行缩写只是 `Row` 类型的名字，见「行缩写」。
 - **`Eff []` 表示纯**：求值不观察也不改变外部世界（发散与不变式破坏不计）。宿主交互只能出现
   在 `HostOp` 行里（`HostOp` 在 `Core`，关闭器在 `Base.Effect.Host`），宿主原语的类型固定为
   `Eff [HostOp] a`，`rowRestrict` 不对 `HostOp` 归约；确定性的内部可变状态经 `MutOp` 标记行表达
@@ -69,6 +70,30 @@
   `EffLabel`。
 - **行字面量只写效应族**：`@` 在表达式位置没有实例名含义（只剩 pattern as-pattern）；行里只有效应族本身。
 
+### 行缩写（`alias`）
+
+`alias <名> = <e1, e2, …>` 给一行条目起名字。它就是**零参的 `Row` 定义**（透明、无运行时
+表示）：加载期降级成 `名 : Row` 与 `名 = [e1, e2, …]`，效应行里把它当行值用。
+
+| 写法                    | 展开                                                   |
+| ----------------------- | ------------------------------------------------------ |
+| `alias c = <ConsoleOp>` | `c : Row`、`c = [ConsoleOp]`                           |
+| `Eff [c, FsOp] a`       | `Eff (rowExtend c (EffLabel FsOp :: Nil)) a`（集合并） |
+| `a ->{c, FsOp} b`       | `a -> Eff (rowExtend c (EffLabel FsOp :: Nil)) b`      |
+| `a ->{c \| e} b`        | `a -> Eff (rowExtend c e) b`（并完接开行尾）           |
+
+- **条目是行值就并，不是就包 `EffLabel`**：判据是那个名字的签名就是 `Row` 本身，所以行缩写
+  可以嵌行缩写，重复条目折叠成一个；`EffLabel f` 显式写的条目照旧是单个条目。
+- **两侧都成立的位置**：行字面量（`Eff [...]` 与箭头行 `->{...}`）；行缩写自身也只写在
+  这些位置。`Eff io a`（裸名当行）**不支持**——它要求识别「`Eff` 的第二实参是行」，容易误伤
+  普通应用。
+- **跨模块**：行缩写的定义体随接口（`cachedDefs`）走，和普通定义一样可见，所以另一个包把
+  `io` 写进签名后仍能归约成具体条目（不需要单独的别名段）。
+- **顺序**：行缩写要在**使用它的签名**之前定义。行在类型里是 `rowExtend` 应用，入口行检查 /
+  行合一需要把它归约成条目；同一模块里靠前的定义体已在归约表里，靠后的还不在。
+- **v1 边界**：别名只收闭行（`<a, b>`），没有参数化别名（`alias s(x) = <StateOp x>`）也没有
+  尾参数（`alias io(e) = <console \| e>`）；这两类等 tag / 参数化效应一起看。
+
 ### 行的定义性相等
 
 行不走通用的构造子逐位比较（`Conv.convRowsFuel`）：先把行 force 成
@@ -102,6 +127,7 @@
 | `a ->{F \| e} b` | `a -> Eff (EffLabel F :: e) b`                              |
 | `a ->{ \| e} b`  | `a -> Eff e b`                                              |
 | `a ->{e} b`      | `a -> Eff (EffLabel e :: Nil) b`（条目是名叫 `e` 的效应族） |
+| `a ->{io} b`     | `a -> Eff (rowExtend io Nil) b`（条目是行值，按集合并展开） |
 | `a -> b ->{F} c` | `a -> (b -> Eff (EffLabel F :: Nil) c)`                     |
 
 - 定义体因此就是普通的 `Eff` 动作体：`do` / `perform` 照旧，`f : A ->{F} B` 的体按

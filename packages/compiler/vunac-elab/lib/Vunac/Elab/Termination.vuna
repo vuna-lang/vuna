@@ -469,6 +469,7 @@ dfunNames (d :: rest) =
     DRecord _ _ _ _ _ _ _ _ => dfunNames rest
     DClass _ _ _ _ _ => dfunNames rest
     DEffect _ _ _ _ => dfunNames rest
+    DAlias _ _ _ => dfunNames rest
 
 export checkTerminationDeclsWith : List String -> List Decl -> Check Int
 checkTerminationDeclsWith own decls = checkTerminationGroups own decls [] decls

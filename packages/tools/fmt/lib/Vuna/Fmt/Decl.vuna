@@ -210,6 +210,9 @@ renderDeclBody mods env at (DInstance ctxE head methods sp) =
     header
   else
     appendDoc header $ nest 2 $ appendDoc hard $ vsep methodDocs
+renderDeclBody mods env at (DAlias name entries sp) =
+  text
+    (lookupText name mods.fdmPrefix ++ "alias " ++ declNameText name ++ " = <" ++ joinComma (map (renderTypeExpr env at) entries) ++ ">")
 renderDeclBody mods env at (DEffect name params ops sp) =
   let
     family = effectFamilyName name

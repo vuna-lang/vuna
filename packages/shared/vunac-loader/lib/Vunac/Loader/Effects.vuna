@@ -1,7 +1,8 @@
--- | `effect` 声明的展开：生成 op 族 `data` 与每个操作的 sender。
+-- | 两条声明面的展开：`effect` 生成 op 族 `data` 与每个操作的 sender；`alias` 降级成
+-- 零参的 `Row` 定义。
 --
 -- 展开发生在模块构造处（`Loader.Load.withSelectors`）：名字解析 / 精化看到的只有
--- 普通 `DData` / `DSig` / `DFun`；`DEffect` 不进入模块表。
+-- 普通 `DData` / `DSig` / `DFun`；`DEffect` / `DAlias` 不进入模块表。
 --
 -- 结果索引族 `capitalize(effect) ++ "Op" : Type -> Type` 的构造子与 sender 按操作表逐一生成：
 -- `fun print : String -> Nat` → `Print : String -> ConsoleOp Nat` 与
@@ -11,7 +12,9 @@ module Vunac.Loader.Effects where
 import Base
 import Vunac.Base.Check
 import Vunac.Base.ErrorCatalog.Elab
+import Vunac.Base.Intrinsics
 import Vunac.Frontend.Ast
+import Vunac.Frontend.Reserved
 
 -- | 把声明表里的 `effect` 展开成普通声明；不支持的形式按 `TC_EffectDeclUnsupported` 报错。
 -- `prefix` 是模块前缀：sender 的 key 与 `handle` 一致，用 op 族的规范名。
@@ -132,3 +135,42 @@ foldArrows (arg :: rest) res r = mkArrow arg (foldArrows rest res r) r
 -- | 箭头类型的最小构造（与 parser 的 `EApp (EVar "->")` 编码一致）。
 mkArrow : Expr -> Expr -> NodeRef -> Expr
 mkArrow a b r = EApp (EVar "->" r) [a, b] r
+
+-- ---------------------------------------------------------------
+-- 行缩写
+-- ---------------------------------------------------------------
+-- | 行缩写的降级：`alias <名> = <e1, e2, ...>` → `名 : Row` + `名 = [e1, e2, ...]` 的零参
+-- 定义。行缩写就是行值：它出现在箭头行 / `[...]` 里时按集合并展开，跨模块靠接口里的
+-- 定义体（`cachedDefs`）可见，不需要单独的别名段。
+--
+-- 降级在名字解析之前完成，所以 `Row` 与条目名都按普通名字解析（`Core` 是自动可见的内建
+-- 模块，`Row` 不需要 import）。
+export expandAliases : List Decl -> Check (List Decl)
+expandAliases [] = OkC []
+expandAliases (d :: rest) =
+  case d of
+    DAlias name entries ref =>
+      Vunac.Base.Check.bind
+        (expandAliases rest)
+        (\rest2 => OkC (append (aliasDecls name entries ref) rest2))
+    _ => Vunac.Base.Check.bind (expandAliases rest) (\rest2 => OkC (d :: rest2))
+
+-- | 一条行缩写降级出的两条声明（同 span：诊断与 doc 都指向 `alias` 那一行）。
+aliasDecls : String -> List Expr -> NodeRef -> List Decl
+aliasDecls name entries ref =
+  let
+    sp = nodeRefSpan ref
+  in [
+    DSig name [] (EVar (effRowFamilyName) (detachedNodeRef sp)) ref,
+    DFun name [] (rowLitExpr entries sp) ref
+  ]
+
+-- | 条目表拼成列表字面量编码（与 `[...]` / 箭头行的 `::` 链同形）：精化按 `Row` 期望族
+-- 逐条展开，行值条目在那里按集合并拼上。
+rowLitExpr : List Expr -> Span -> Expr
+rowLitExpr [] sp = EVar (reservedText RsListNil) (detachedNodeRef sp)
+rowLitExpr (e :: rest) sp =
+  EApp
+    (EVar (reservedText RsListCons) (detachedNodeRef sp))
+    [e, rowLitExpr rest sp]
+    (detachedNodeRef sp)
