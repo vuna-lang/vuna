@@ -146,9 +146,9 @@ nix develop .#check -c vuna-dev verify run --profile merge --changed origin/main
 
 公开 Cachix 缓存 `vuna-lang`（OSS 免费档 5 GB，满额按 LRU 淘汰）。只承担本仓 CI 产物：
 `.#prewarm-compiler`（编译器 + fmt / lint / doc / dev / test / release / 后端 + 各库包 store +
-构建期 `vuna-version-module` / CoreState 占位模块）、
+构建期 `src-vuna-version-module` / CoreState 占位模块）、
 `warm=tools` 时的 `.#prewarm-tools`（再加产品入口与 cost / lsp / repl），以及
-`vuna-builtin-artifact` / `vuna-core-state` / `vuna-native-ir`。写入者只有 `plan` job；面向用户的
+`src-vuna-builtin-artifact` / `src-vuna-core-state` / `src-vuna-native-ir`。写入者只有 `plan` job；面向用户的
 `vuna` bundle 不预热（没有 CI job 消费）。
 
 - 第三方工具闭包从 `cache.nixos.org` 取，不设 GHA store 缓存：实测与恢复 477 MB 存档耗时相当

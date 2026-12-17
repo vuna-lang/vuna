@@ -16,7 +16,7 @@ IR 视图见 [debugging.md](debugging.md)；门禁分组见 [verify.md](verify.m
   「模块数 × 载荷大小」增长，两个纯跨度 `vuna.cache.decode` / `vuna.cache.digest` 能直接读到它。
 - **会话 memo 的预算是读数的一部分**：`VUNA_MEMO_MIB`（缺省 64）同时影响墙钟与峰值 RSS；
   对比两组读数时固定同一个预算（或都用 `VUNA_MEMO_OFF=1` 关掉），不要把预算变化当成代码变化。
-- **量 vuna 自身的耗时用固定二进制**：先 `nix build .#vunac-native --out-link result-compiler`
+- **量 vuna 自身的耗时用固定二进制**：先 `nix build .#src-vunac --out-link result-compiler`
   （或 `nix build .#vuna --out-link result`），不要用 `nix run` 的读数——flake 求值 + exec 有
   固定开销，且二进制首次进 page cache 会更慢。`result*` 是共享 out-link，可能指向旧产物，
   需要确定的路径时用 `nix build --print-out-paths --no-link`。
@@ -139,7 +139,7 @@ bash bench/native.sh --full --growth
 - `bench/native.sh --full --growth` 用 native 编译器跑同一批命令与增长率探针，基线是本机录制
   （`bench/record.sh --only native`，只做同机对比）。
 - 口径约束：编译器必须与被测源码同一棵树构建。Nix 派生天然满足；手工跑时先
-  `nix build .#vunac-native`，不要拿旧二进制跑新源码。
+  `nix build .#src-vunac`，不要拿旧二进制跑新源码。
 
 ## 产物规模：`bench/artifact.sh`
 
@@ -203,7 +203,7 @@ bash bench/compiler.sh --check          # 动 Core / elab / 派发时
 | `vuna-native-codegen-growth` | native 代码生成两类探针各 100/400/800 档，相邻档墙钟 ≤6×+5 s |
 
 编译器类 check 都是 `subject = "stage1"`：`VUNAC` 绑到当前源码由锚点编译出的编译器，
-度量的是本次改动；CI 只为这些 job 预热 `.#vunac-native`。`vuna-lint-growth`
+度量的是本次改动；CI 只为这些 job 预热 `.#src-vunac`。`vuna-lint-growth`
 直接用当前源码构建的 `$VUNA_LINT`；产物基线（`vuna-native-alloc-size` / `vuna-metrics`）也走 stage1，避免出现「拿已发布锚点测当前
 代码生成」的假门禁。
 

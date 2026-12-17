@@ -10,13 +10,13 @@
 | `lib/graph.nix` | 从 `vuna.toml` 派生包图：成员、依赖闭包、拓扑序、是否有入口 |
 | `lib/version.nix` | 版本串（`[workspace] version` 是唯一真源）与构建类别 / 日期 |
 | `lib/source.nix` | `srcFor` / `dirSrc`：每个派生只拿自己闭包的源码 |
-| `anchor.nix` | `bootstrap.lock` → stage 0（已发布二进制，不重编） |
+| `anchor.nix` | `bootstrap.lock` → stage0（已发布二进制，不重编） |
 | `build/plugin-policy.nix` | 插件集合的唯一真源：bundle / automation / checkShell / prewarm / overlay |
 | `build/builders.nix` | `mkStage` / `mkLib` / `mkPlugin` / `mkPrewarm` |
 | `build/artifacts.nix` | CoreState / CoreSurface / 版本模块 / native IR dump |
 | `build/libs.nix` | 库包 store（`legacyPackages.<sys>.internal.libStores`） |
 | `build/plugins.nix` | 插件派生（集合与顺序来自策略表） |
-| `build/compilers.nix` | native / debug / 自举三跳 / `vunac-native-with-wasm` |
+| `build/compilers.nix` | native 编译器 / debug / 自举三跳 / `src-vunac-wasm` |
 | `build/bundle.nix` | 产品捆绑包 `vuna` |
 | `build/prewarm.nix` | `prewarm-compiler` / `prewarm-tools` |
 | `build/devshells.nix` | `default` / `plan` / `check*` 与 `VUNA_*` |

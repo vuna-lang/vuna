@@ -9,8 +9,8 @@ vuna 尚未发布任何版本：没有外部用户、下游生态与历史包袱
 **任何设计、接口、命令、实现都允许被推翻**；评估一个遗留物只看「它在终态里还成立吗」。
 推翻旧决策时在提交信息与对应主题页说明。当前路线：**单一 DT 路径**（唯一检查器与代码生成）。
 
-自举链（`bootstrap.lock` → stage1 → stage2 → stage3，stage2 == stage3）与编译器自检都已工作，
-编译器自身用 vuna 写成；读数口径见 [performance.md](docs/reference/tooling/performance.md)，
+自举链（`bootstrap.lock` → stage1 → stage2 → stage3，`stage2 == stage3` 的 fixed point）与
+编译器自检（`vuna check --lib --app .`）都已工作，编译器自身用 vuna 写成；读数口径见 [performance.md](docs/reference/tooling/performance.md)，
 未关闭项见 [GitHub issues](https://github.com/vuna-lang/vuna/issues)。
 
 ## 阅读顺序
@@ -50,13 +50,14 @@ vuna 尚未发布任何版本：没有外部用户、下游生态与历史包袱
    `--jobs auto` 用全部可用核，包状态在 `~/.vuna/test-state`。
 4. 改工具链 / 插件：`nix build .#vuna` 只重建改动的插件；绕开 Nix 用
    `scripts/dev/dev-loop.sh`（口径见 [tooling/index.md](docs/reference/tooling/index.md)）。
-5. `vunac-bootstrap`（stage 0）来自 `bootstrap.lock`；stage1 派生是 `.#vunac-stage1`；
-   `vunac-native` 是 stage 0 编出的宿主编译器（不参与自举链）；`cc` 由 `.#check` 提供。
+5. `release-vunac` 是自举锚点（stage0，来自 `bootstrap.lock`）；链上三跳是
+   `.#src-vunac-stage1/2/3`；`src-vunac` 是锚点编出的 native 编译器（不参与自举链）；
+   `cc` 由 `.#check` 提供。
    Nix 派生不依赖 `vuna` 捆绑包；`VUNA_EXEC_PATH` 只给后端插件与产品面路由。
 
 ## 硬不变量（改坏了必须自己发现）
 
-1. **锚点能编译当前源码**：stage 0 是 `bootstrap.lock` 指向的已发布二进制，只由
+1. **锚点能编译当前源码**：stage0 是 `bootstrap.lock` 指向的已发布二进制，只由
    `scripts/release/pin-bootstrap.sh` 更新（[bootstrap.md](docs/reference/compiler/bootstrap.md)）。
 2. **自举链 fixed point**：stage2 与 stage3 的二进制逐字节一致（`checks.bootstrap-selfhost`）；
    stage1 与 stage2 在改代码生成时不同是正常的；`.s` 文件集只做审计。
@@ -105,8 +106,8 @@ vuna 尚未发布任何版本：没有外部用户、下游生态与历史包袱
   发布时 `vuna-release check` 按允许版本强制清零（[release.md §5](docs/reference/process/release.md)）。
 - **改完代码跑 `nix develop .#check -c vuna-fmt <路径>`**；验证按改动面选，别为自测跑全量
   `nix build` / `checks`（[verification.md](.agents/rules/verification.md)）。
-- **改 `packages/compiler/vunac/` 后先验证「锚点能编译新源码」**（`nix build .#vunac-stage1
-  .#vunac-stage2 .#vunac-stage3` 或 `checks.bootstrap-selfhost`）；新语法先以旧语法落地，等锚点
+- **改 `packages/compiler/vunac/` 后先验证「锚点能编译新源码」**（`nix build .#src-vunac-stage1
+  .#src-vunac-stage2 .#src-vunac-stage3` 或 `checks.bootstrap-selfhost`）；新语法先以旧语法落地，等锚点
   前进后再用。
 - **探索按场景选工具**：要改的模块整篇读；只引用的查 `vuna-dev map` / `vuna-dev api`，不要
   grep；结论落盘（技能 `repo-navigation` + [docs.md](.agents/rules/docs.md)）。
@@ -131,8 +132,8 @@ nix develop .#check -c vuna-test --all --only <owner/family>  # suite（--list �
 nix develop .#check -c vuna-test --all --area compiler-frontend --cost fast
 nix develop .#check -c vuna-test --all --backend wasm
 scripts/dev/dev-loop.sh -p toolchain -- fmt --check .   # 树内增量循环（改工具 / 插件）
-nix build .#vunac-native --out-link result-compiler     # 构建用编译器
-nix build .#vunac-stage2 .#vunac-stage3                 # 自举链（stage2 == stage3）
+nix build .#src-vunac --out-link result-compiler        # 构建用编译器
+nix build .#src-vunac-stage2 .#src-vunac-stage3          # 自举链（stage2 == stage3）
 scripts/release/pin-bootstrap.sh                        # 把锚点指到最近一次发布
 nix develop .#check -c vuna-dev verify run --profile pr --changed origin/main --host
 nix develop .#check-native -c vuna-dev verify run --profile bump

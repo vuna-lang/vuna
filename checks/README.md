@@ -25,9 +25,9 @@
 | `timeout` | 否 | 每条 `[[observe]]` 的硬超时（秒）；省略时用 `--timeout`，都没有则不设 |
 | `requires` | 否 | 执行前必须存在的能力名（取值见 `Vuna.Dev.Verify.Catalog.knownNeeds`）；nix 环境缺失即失败，`--host` 记 `skip(env)` |
 | `env` | 否 | `K = "V"` 形式的环境前缀，值走与 argv 相同的占位符展开 |
-| `subject` | 否 | 检查消费的编译器输入：`anchor`（缺省，已发布锚点）或 `stage1`（当前源码由锚点编译） |
+| `subject` | 否 | 检查消费的编译器输入：`anchor`（缺省，自举锚点）或 `native`（当前源码由锚点编译的 `src-vunac`） |
 
-`subject = "stage1"` 必须同时满足两条，`verify validate` 强制：`requires` 含 `alt-native`，
+`subject = "native"` 必须同时满足两条，`verify validate` 强制：`requires` 含 `alt-native`，
 `env` 里的 `VUNAC` 只能绑到 `$VUNA_ALT_NATIVE`。`subject = "anchor"` 不得 `requires alt-native`，
 也不得覆盖 `VUNAC`（runner 已把它固定成锚点）。
 

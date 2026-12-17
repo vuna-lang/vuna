@@ -90,7 +90,7 @@ rc 的聚合），预览版从**上一个发布**算起。
 | 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串、跑 `vuna-release check`；已发布的版本直接跳过 |
 | 3. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage3（与 bump 共享缓存），断言 stage2 == stage3；打包 `vunac-<version>` + `.s` 审计 + meta |
 | 4. proof | `release.yml` | 校验 bump 的 `proof-<tree>`，取回 bump 门禁的读数；不重跑门禁 |
-| 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_BOOTSTRAP_LOCAL`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
+| 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_ANCHOR_ARTIFACT`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
 | 6. tag / Release | `release.yml` | 组装 `SHA256SUMS` → 产物级验证（解包 bundle、编译器与 `stage3_binary_sha256` 对齐、native + wasm hello）→ 打 tag `v<version>` → 建 Release → 下载校验 `SHA256SUMS` |
 | 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
 
@@ -114,7 +114,7 @@ Release 每次上传的资产：
 | 资产 | 内容 |
 | --- | --- |
 | `vuna-<version>-x86_64-linux.tar.zst` | 产品 bundle（安装布局，含 `kind=release` 的 `build-version`） |
-| `vunac-<version>-x86_64-linux.tar.zst` | 自举编译器：`bin/vunac`（stage 3，`--opt 3`）+ `build-id` + `build-version` + `meta.json` |
+| `vunac-<version>-x86_64-linux.tar.zst` | 自举产物：`bin/vunac`（stage3，`--opt 3`）+ `build-id` + `build-version` + `meta.json` |
 | `vunac-<version>-x86_64-linux.s.tar.zst` | 与自举编译器同一次 pack 产出的 `.s` 文件集（只做审计） |
 | `vunac-<version>-x86_64-linux.meta.json` | 自举链身份：版本、opt 级别、stage0 与各跳摘要 |
 | `readings-<version>-<check>-<file>` | 带读数的 check 产出的原始报告；下一版回归对比的参照 |
@@ -163,8 +163,8 @@ bump 门禁通过后上传 `proof-<tree>`：`{tree, stage0Sha256, stage2Sha256, 
 ### 7.2 在 tag 上重建
 
 tag 指向的提交里 `bootstrap.lock` 还是**上一版**（锚点直推在 tag 之后），所以在 tag 上 `nix build`
-仍用上一版编译器做 stage 0：代码与版本串相同，**二进制字节不同**（发布资产由本版 stage3 构建）。
-需要逐字节复现时，以 Release 里的 `vunac-<version>` 作 stage 0（`VUNA_BOOTSTRAP_LOCAL`）。
+仍用上一版编译器做 stage0：代码与版本串相同，**二进制字节不同**（发布资产由本版 stage3 构建）。
+需要逐字节复现时，以 Release 里的 `vunac-<version>` 作 stage0（`VUNA_ANCHOR_ARTIFACT`）。
 
 ## 8. `vuna-release`
 

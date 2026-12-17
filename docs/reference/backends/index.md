@@ -11,7 +11,7 @@
 | --- | --- |
 | [native.md](native.md) | x86-64 汇编产物、值表示与 ABI、栈帧、尾调用与内联 / 特化、IR 支持面、直接风格效应与库机器回退 |
 | [native-runtime.md](native-runtime.md) | native 运行时符号、资源限制、两代 GC、对象表示与 List 桥接；平台层（syscall / 内核布局）作为一节 |
-| [native-selfhost.md](native-selfhost.md) | `vunac-native` 怎么构建、conformance 怎么跑、读数在哪里 |
+| [native-selfhost.md](native-selfhost.md) | `src-vunac` 怎么构建、conformance 怎么跑、读数在哪里 |
 | [wasm.md](wasm.md) | WAT 产物与 `wasm-tools` / `wasm-opt` 工具链、WasmGC 表示、IR 支持面、运行时符号、能力矩阵、引擎与宿主分层、插件形态 |
 
 ## 分工

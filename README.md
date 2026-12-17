@@ -74,13 +74,13 @@ nix run .#vuna -- fmt --check hello-pkg
 
 | 工具 | 作用 |
 | --- | --- |
-| `vunac-bootstrap` | stage 0：`bootstrap.lock` 指向的已发布二进制（解包 + sha256 校验） |
-| `vunac-native` | stage 0 编出的编译器（自举 conformance 用） |
-| `vunac-native-with-<backend>` | 编译器 + 选定后端插件（native 后端在进程内） |
+| `release-vunac` | 自举锚点（stage0）：`bootstrap.lock` 指向的已发布二进制（解包 + sha256 校验） |
+| `src-vunac` | 锚点编当前源码得到的 native 编译器（自举 conformance 用） |
+| `src-vunac-wasm` | 上面的编译器 + wasm 后端插件（native 后端在进程内） |
 | `vuna` | 面向最终用户的完整捆绑包：工具链 + 编译器 + wasm 后端插件 + base / wasm-host |
 
-自举链：`bootstrap.lock` → `vunac-bootstrap`（stage 0）→ stage1（`.#vunac-stage1`）→ 同一份源码
-再编两跳 → stage2 == stage3（二进制逐字节相等；`.s` 只做审计）。流程见
+自举链：`bootstrap.lock` → `release-vunac`（自举锚点，stage0）→ stage1（`.#src-vunac-stage1`）
+→ 同一份源码再编两跳 → `stage2 == stage3`（二进制逐字节相等；`.s` 只做审计）。流程见
 [bootstrap.md](docs/reference/compiler/bootstrap.md)。
 
 命令与 flag 以 `vuna help` 和 `vunac` 的用法文本为准；本文不手抄命令清单。`vuna` 的编译命令
@@ -118,7 +118,7 @@ nix run .#vuna -- fmt --check hello-pkg
 
 ## 硬约束（改坏了 CI 会失败）
 
-1. **自举锚点必须能编译当前源码**：stage 0 是 `bootstrap.lock` 指向的已发布二进制，只由
+1. **自举锚点必须能编译当前源码**：stage0 是 `bootstrap.lock` 指向的已发布二进制，只由
    `scripts/release/pin-bootstrap.sh` 更新；
 2. **锚点只含编译器入口闭包**，工具链永不进入（`checks/data/forbidden.txt`）；自举链
    fixed point：stage2 == stage3（`.s` 只做审计）；

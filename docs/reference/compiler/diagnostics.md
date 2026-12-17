@@ -240,7 +240,7 @@ warning 不会被自动修。
   下限常量防回退；不可达码在 `checks/data/diag-unreachable.txt` 登记原因）。
 - `checks/lib/diag-style.sh`：文案规范（句号 / 大小写 / 空白 / 占位符），专有名词例外逐码
   allowlist。
-- `vuna check .`、全量 suite、`nix build .#vunac-native` 必须通过。
+- `vuna check .`、全量 suite、`nix build .#src-vunac` 必须通过。
 
 ## 边界
 

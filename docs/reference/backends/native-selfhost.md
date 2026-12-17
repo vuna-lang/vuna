@@ -1,6 +1,6 @@
 # native 自举：怎么跑、读数在哪
 
-本页只给 `vunac-native`（把编译器自身编到 native 的产物）的**操作口径**与读数位置：怎么构建、
+本页只给 `src-vunac`（把编译器自身编到 native 的产物）的**操作口径**与读数位置：怎么构建、
 怎么跑 conformance、去哪读尺寸与耗时。门禁清单与 scope 语义在
 [../tooling/verify.md](../tooling/verify.md)「后端自举 conformance」；自举链与
 `bootstrap.lock` 在 [../compiler/bootstrap.md](../compiler/bootstrap.md)；后端实现见 [native.md](native.md)
@@ -10,16 +10,16 @@
 
 | 层次 | 判据 | 入口 |
 | --- | --- | --- |
-| 产物自举 | 编译器源码由同一套 DT 检查器与代码生成编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#vunac-native` |
-| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与引导编译器（`vunac-bootstrap`）给出相同结果 | `nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native` |
+| 产物自举 | 编译器源码由同一套 DT 检查器与代码生成编到 native，链接出自带运行时的二进制，能启动并执行编译器命令 | `nix build .#src-vunac` |
+| conformance 自举 | 该二进制能自检整个 workspace，并在对拍 / 夹具上与自举锚点（`release-vunac`）给出相同结果 | `nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native` |
 
 产物自举只证明「编译器能被 native 目标编出来并启动」；conformance 才证明「它能承担编译器的
-工作」。自举锚点是 `bootstrap.lock` 固定的已发布 stage-3 编译器（`vunac-bootstrap`，stage 0）：
+工作」。自举锚点（stage0）是 `bootstrap.lock` 固定的已发布 stage3 编译器（`release-vunac`）：
 `checks.bootstrap-selfhost` 从 stage1 跑到 stage3，守 `stage2 == stage3`（二进制）；`.s` 文件集只做审计。
 
 ## 构建
 
-- `vunac-native` 派生（`nix/build/compilers.nix`）：用 `vunac-bootstrap`（stage 0，`bootstrap.lock`
+- `src-vunac` 派生（`nix/build/compilers.nix`）：用 `release-vunac`（自举锚点，`bootstrap.lock`
   固定的已发布编译器）把 `packages/compiler/vunac` 编到 native，产出 `bin/vunac`。
   `--target native` 在编译器进程内完成，产物只装二进制与身份文件；多个后端用
   `VUNA_EXEC_PATH` 组合（例如 parity 的 wasm 侧）。
@@ -34,7 +34,7 @@
 ## 跑 conformance
 
 ```console
-nix build .#vunac-native --out-link result-native
+nix build .#src-vunac --out-link result-native
 nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope selfhost
 nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope selfhost-stress
 nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native --scope parity --target native,wasm --jobs 8

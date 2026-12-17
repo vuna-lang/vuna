@@ -115,7 +115,7 @@ git -C <MAIN_ROOT> pull --ff-only
 
 ## 6. 自举锚点
 
-stage 0 是 `bootstrap.lock` 指向的**已发布二进制**，nix 只校验 sha256 后解包；口径见
+stage0 是 `bootstrap.lock` 指向的**已发布二进制**，nix 只校验 sha256 后解包；口径见
 [bootstrap.md](../compiler/bootstrap.md)。锚点在**发布之后**由 `release.yml` 把只改 `bootstrap.lock` 的
 提交直推 main（管理员 PAT 过 ruleset bypass），普通 PR 不动它。
 
