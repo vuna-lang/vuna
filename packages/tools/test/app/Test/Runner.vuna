@@ -82,7 +82,8 @@ export record PkgTestOpts where
   pkgCacheDir : Maybe String
   -- | `--explain`：只输出 case 的输入、动作与断言来源，不按测试执行。
   pkgExplain : Bool
-  -- | `--names-file`：只跑文件中列出的 case 名（`Nothing` = 不限制）。
+  -- | `--names-file`：只跑文件中列出的 case 名（`Nothing` = 不限制）。模块可写
+  -- `<owner>/<rel>#<@name>` 只选该 binding；不带 `#` 选整个模块。
   pkgNames : Maybe (List String)
   -- | `--inventory`：只输出 discovery 清单（JSONL），不执行 case。
   pkgInventory : Bool
@@ -451,8 +452,10 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
     here <-
       case artifact of
         Discovery.TaModule rel =>
-          pure
-            [TInventory.inventoryJson "module" "${ownerOf pkg}/${rel}" "fast" "tool" ["tests"] [] (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec]) ["${testsDir}/${rel}"]]
+          do
+            source <- fsReadFile "${testsDir}/${rel}"
+            let path = "${testsDir}/${rel}"
+            pure $ moduleInventoryLines (ownerOf pkg) rel path $ TCaseModule.parseCases path source
         Discovery.TaManifest rel =>
           do
             let dir = "${testsDir}/${rel}"
@@ -466,14 +469,49 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
     there <- inventoryArtifacts pkg testsDir rest
     pure (append here there)
 
+-- | 内部：一个模块文件的 inventory 行（每个 binding 一行）。
+--
+-- 名字是 `<owner>/<rel>#<@name>`；模块没有 family。解析失败或没有 `case_*` 时退回文件级
+-- 一行，让执行期照旧报 `Broken` 而不是从清单里消失。
+moduleInventoryLines : String -> String -> String -> Check (List TCaseModule.ModuleCaseSpec) -> List String
+moduleInventoryLines owner rel path (ErrC _) =
+  [moduleInventoryLine "${owner}/${rel}" path "fast" ["area:tests"]]
+moduleInventoryLines owner rel path (OkC cases) =
+  if isEmptyList cases then
+    [moduleInventoryLine "${owner}/${rel}" path "fast" ["area:tests"]]
+  else
+    map (moduleBindingLine "${owner}/${rel}" path) cases
+
+-- | 内部：一个 module binding 的 inventory 行。
+moduleBindingLine : String -> String -> TCaseModule.ModuleCaseSpec -> String
+moduleBindingLine moduleId path c =
+  moduleInventoryLine "${moduleId}#${c.mcName}" path c.mcMeta.metaCost c.mcMeta.metaTags
+
+-- | 内部：一个模块 binding（或退化的整文件）的 inventory 行。
+moduleInventoryLine : String -> String -> String -> List String -> String
+moduleInventoryLine name path cost tags =
+  TInventory.inventoryJson
+    "module"
+    name
+    ""
+    cost
+    "tool"
+    tags
+    ["tests"]
+    []
+    (TStage.stageNames [TStage.StageCompile, TStage.StageRun, TStage.StageExec])
+    [path]
+
 -- | 内部：一个独立 sidecar 的行。
 sidecarInventoryLine : String -> CaseToml.Sidecar -> String
 sidecarInventoryLine dir sidecar =
   TInventory.inventoryJson
     "sidecar"
     sidecar.scName
+    ""
     sidecar.scCost
     sidecar.scMatrix
+    []
     (append ["tests"] sidecar.scAreas)
     []
     (TStage.stageNames (sidecarStages sidecar))
@@ -608,7 +646,7 @@ discoverPackageSpecs opts pkg =
     else
       do
         artifacts <- Discovery.discoverArtifacts "${packageDir pkg}/tests"
-        let selected = filter (\rel => nameAllowed opts.pkgNames "${ownerOf pkg}/${rel}") $ filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) $ moduleRelsOf artifacts
+        let selected = filter (\rel => moduleSelected opts.pkgNames (ownerOf pkg) rel) $ filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) $ moduleRelsOf artifacts
         specs <- mapEff (specOf opts pkg) (filter (backendOk opts) selected)
         pure (OkC specs)
 
@@ -638,7 +676,13 @@ specOf opts pkg rel =
     source <- fsReadFile path
     pure (
         case TCaseModule.parseCases path source of
-          OkC cases => if isEmptyList cases then PkgTestSpec pkg rel id opts.pkgTimeout [] (Just "no `case_*` declarations") else PkgTestSpec pkg rel id opts.pkgTimeout cases Nothing
+          OkC cases =>
+            if isEmptyList cases then
+              PkgTestSpec pkg rel id opts.pkgTimeout [] (Just "no `case_*` declarations")
+            else
+              let
+                kept = keepSelectedCases (fromMaybe [] opts.pkgNames) id cases
+              in if isEmptyList kept then PkgTestSpec pkg rel id opts.pkgTimeout [] $ Just "`--names-file` 没有命中任何 case" else PkgTestSpec pkg rel id opts.pkgTimeout kept Nothing
           ErrC e => PkgTestSpec pkg rel id opts.pkgTimeout [] $ Just $ diagText e
       )
 
@@ -664,6 +708,31 @@ matchesFilter (pat :: rest) owner rel =
 nameAllowed : Maybe (List String) -> String -> Bool
 nameAllowed Nothing _ = True
 nameAllowed (Just ids) id = memName id ids
+
+-- | 内部：模块是否被 `--names-file` 选中——整文件选择器（`<owner>/<rel>`）或任一条
+-- `<owner>/<rel>#<@name>` 都算。
+moduleSelected : Maybe (List String) -> String -> String -> Bool
+moduleSelected Nothing _ _ = True
+moduleSelected (Just ids) owner rel =
+  let
+    id = "${owner}/${rel}"
+  in memName id ids || anyBindingOf id ids
+
+-- | 内部：名字表里是否有 `id#` 开头的 binding 选择器。
+anyBindingOf : String -> List String -> Bool
+anyBindingOf _ [] = False
+anyBindingOf id (entry :: rest) = if startsWith "${id}#" entry then True else anyBindingOf id rest
+
+-- | 内部：按 `--names-file` 收缩一个模块的 case：文件选择器选全部 binding，
+-- `id#<@name>` 只选命中的 binding。
+keepSelectedCases : List String -> String -> List TCaseModule.ModuleCaseSpec -> List TCaseModule.ModuleCaseSpec
+keepSelectedCases [] _ cases = cases
+keepSelectedCases ids id cases =
+  if memName id ids then cases else filter (caseSelected id ids) cases
+
+-- | 内部：binding 选择器 `id#<@name>` 是否命中这个 case。
+caseSelected : String -> List String -> TCaseModule.ModuleCaseSpec -> Bool
+caseSelected id ids c = memName "${id}#${c.mcName}" ids
 
 -- | 包在 case 名 里的 owner：`vunac` → `compiler`，其它保持包名。
 export ownerOf : Package -> String
