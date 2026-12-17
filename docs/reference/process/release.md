@@ -79,20 +79,22 @@ rc 的聚合），预览版从**上一个发布**算起。
 
 ## 7. 流水线
 
-发布分三段（bump 门禁 → 校验与构建 → 锚点前进），`release.yml` 内部拆成 `preflight` / `chain` /
-`proof` / `bundle` / `release` / `anchor` 六个 job。自举链在 `chain` 里一次跑完（stage0 → stage3）并
-断言 fixed point，同一份输出给出发布资产（stage3）与**这一版自己的编译器**（stage2，与 stage3 逐
-字节相同）；`proof` 校验 bump 门禁的结论，`bundle` 用 stage2 重建产品包，两者并行。
+发布分四段（bump 门禁 → 校验 → 构建与发布 → 锚点前进），`release.yml` 内部拆成 `preflight` /
+`proof` / `chain` / `bundle` / `release` / `anchor` 六个 job。配置与前提先于构建判死：`preflight`
+断言必需 secret，`proof` 按 tree 校验 bump 门禁的结论并读出 stage0 / stage2 摘要，拿不到或不一致
+在两分钟内结束，不会起 40 分钟的链。自举链在 `chain` 里一次跑完（stage0 → stage3）并断言 fixed
+point 与「链产物 == proof 认证的产物」，同一份输出给出发布资产（stage3）与**这一版自己的编译器**
+（stage2，与 stage3 逐字节相同）；`bundle` 用 stage2 重建产品包。
 
 | 阶段 | 触发 | 做什么 |
 | --- | --- | --- |
 | 1. bump PR | `scripts/release/please.sh <version>` | 只改 `vuna.toml` 的 workspace 版本；PR 正文带发布说明（正式版取 `CHANGELOG.md`，预览版取 `git log`）；门禁走 `bump` profile，通过后留 `proof-<tree>`；`release/*` 不参与 automerge / 合并队列（proof 按 tree 认证），`please.sh` 等 `verify / gate` 绿后先兜底 dequeue 再 `--admin` rebase 合并（绕过队列） |
-| 2. preflight | `release.yml` | 读版本、钉住发布提交、读构建版本串；已发布的版本直接跳过 |
-| 3. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage3（与 bump 共享缓存），断言 stage2 == stage3；打包 `vunac-<version>` + `.s` 审计 + meta |
-| 4. proof | `release.yml` | 校验 bump 的 `proof-<tree>`，取回 bump 门禁的读数；不重跑门禁 |
+| 2. preflight | `release.yml` | 断言必需 secret（`CACHIX_AUTH_TOKEN`、`AUTOMERGE_TOKEN` 非空且是用户 token，否则不进构建）、读版本、钉住发布提交、读构建版本串；已发布的版本直接跳过 |
+| 3. proof | `release.yml` | 在构建之前按 tree 校验 bump 的 `proof-<tree>`，取出 stage0 / stage2 摘要；取回 bump 门禁的读数；不重跑门禁 |
+| 4. chain | `release.yml` | 自举链 stage0（`bootstrap.lock`）→ stage3（与 bump 共享缓存），断言 stage2 == stage3 与 `stage-hashes.txt` 的 stage0 / stage2 等于 proof 的摘要；打包 `vunac-<version>` + `.s` 审计 + meta |
 | 5. bundle | `release.yml` | 用本版编译器作锚点（`VUNA_ANCHOR_ARTIFACT`）重建 `.#vuna`：编译器 / 插件 / 库包 store 三处同源 |
 | 6. tag / Release | `release.yml` | 组装 `SHA256SUMS` → 产物级验证（解包 bundle、编译器与 `stage3_binary_sha256` 对齐、native + wasm hello）→ 打 tag `v<version>` → 建 Release → 下载校验 `SHA256SUMS` |
-| 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main |
+| 7. 锚点直推 | `release.yml` | 只改 `bootstrap.lock` 指向 `v<version>`，用 `AUTOMERGE_TOKEN`（管理员 PAT）直推 main；推不上去留下 `release-anchor` issue（版本、HEAD、运行链接），之后推成功时自动关闭 |
 
 - **门禁在 bump PR 上**：`bump` profile 用本版 stage2 跑全部登记项，失败发生在合并之前，不消耗版本
   号；版本门禁（`release-gate`：发布序列 / `TODO.md` / `CHANGELOG.md` / `BOOTSTRAP-TODO`）也在其中，
@@ -140,8 +142,11 @@ Release 每次上传的资产：
 ### 7.1 bump proof
 
 bump 门禁通过后上传 `proof-<tree>`：`{tree, stage0Sha256, stage2Sha256, registryDigest, runId}`。
-`release.yml` 按 `tree`（rebase 合并不改树号，所以 bump PR 与合并后的提交同号）查找最近一份未过期
-的 proof，四项全部相等才继续，否则指出哪一项不一致——「bump 之后源码变了」就落在这里。
+`release.yml` 的 `proof` job 在构建之前按 `tree`（rebase 合并不改树号，所以 bump PR 与合并后的提交
+同号）查找最近一份未过期的 proof：tree 与重新计算的 `registryDigest` 必须相等，stage0 / stage2 摘要
+作为 `chain` 的期望值输出。`chain` 建完链后拿 `stage-hashes.txt` 的 `stage0_binary_sha256` /
+`stage2_binary_sha256` 与它们比对，不一致就打印两边值——「bump 之后源码变了」与「链换了输入」都
+落在这里，且都在建 tag 之前。`proof` 先于 `chain` 跑，缺失或不一致在两分钟内结束。
 `registryDigest` 覆盖 `checks/`、`Vuna.Dev.Verify` 与两个 workflow，门禁登记变了也不会复用旧绿。
 `bump` 不看 `only:*`，挂起清单在 `checks/data/release-omissions.toml`（每条带 issue），
 `vuna-dev verify validate` 会拒绝未登记的 `deferred` 与修好后仍留在清单里的条目。读数由 bump 门禁
