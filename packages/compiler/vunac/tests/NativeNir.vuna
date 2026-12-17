@@ -1,0 +1,131 @@
+-- `Native.Nir` 的单测：槽句柄与 1:1 下降。
+--
+-- 锁三件事：句柄只能由 `allocSlot` 发出、序号连续且与槽数同步；同一作用域里的句柄能比较；
+-- 下降只擦除作用域与句柄——内存基址、操作数、指令三个家族逐一对上 `Native.Model`
+-- （`checks.vuna-static` 的 `native-nir-mirror` 守构造子的静态一一对应）。
+module NativeNir where
+
+import Base
+import Base.Data.Int
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Model as Model
+import Vuna.Target.Native.Nir
+import Test.Case
+import Test.Env
+import Test.Expect
+
+-- | 在作用域里连发三个槽：带出序号、槽数与比较结果。
+emitted : ((List Int, Int), Bool)
+emitted =
+  withSlots (
+      \slots =>
+        let
+          p0 = allocSlot slots
+          p1 = allocSlot (secondOf p0)
+          p2 = allocSlot (secondOf p1)
+          a = firstOf p0
+          b = firstOf p1
+          c = firstOf p2
+        in (secondOf p2, (([slotOf a, slotOf b, slotOf c], slotsOf (secondOf p2)), sameSlot a b))
+    )
+
+slotIds : List Int
+slotIds = firstOf (firstOf emitted)
+
+slotCount : Int
+slotCount = secondOf (firstOf emitted)
+
+sameHandle : Bool
+sameHandle = secondOf emitted
+
+-- | 下降后的样本：槽句柄、帧头、走栈实参、普通指针各一例，指令按家族挑几条。
+lowered : List Model.Instr
+lowered =
+  withSlots (
+      \slots =>
+        let
+          p = allocSlot slots
+          sl = firstOf p
+        in (secondOf p, [lowerInstr (IMov (OpMem (SlotRef sl)) (OpReg Rax)), lowerInstr (IMov (OpReg Rax) (OpMem HdrRef)), lowerInstr (ILeaMem Rbx Rax 8), lowerInstr (IBinReg "add" Rbx (OpImm 1)), lowerInstr (IJcc "jne" ".L1"), lowerInstr (IXmmLoad 1 (OpMem (PtrRef Rax 0))), lowerInstr (IJmpMem (OpMem (SlotRef sl)))])
+    )
+
+-- | 走栈实参的偏移与 `Abi` 同源。
+argRefOff : Int
+argRefOff =
+  case nativeMemRefOff (lowerMemRef (ArgRef 6)) of
+    Just off => off
+    Nothing => 0 - 1
+
+-- | `rip` 相对操作数原样过去。
+ripText : String
+ripText =
+  case lowerOperand (OpRip "x") of
+    Model.OpRip l => l
+    _ => "?"
+
+-- | 第 i 个样本是否是期望的 `Model.Instr`。
+slotOffIs : Model.MemRef -> Int -> Bool
+slotOffIs m want =
+  case nativeMemRefOff m of
+    Just off => off == want
+    Nothing => False
+
+isSample : Int -> Model.Instr -> Bool
+isSample 0 (Model.IMov (Model.OpMem m) (Model.OpReg r)) =
+  sameReg r Rax && slotOffIs m (nativeSlotOff 0)
+isSample 1 (Model.IMov (Model.OpReg r) (Model.OpMem m)) =
+  sameReg r Rax && slotOffIs m nativeDescriptorOff
+isSample 2 (Model.ILeaMem d b off) = sameReg d Rbx && sameReg b Rax && off == 8
+isSample 3 (Model.IBinReg op r src) = op == "add" && sameReg r Rbx && immIs src 1
+isSample 4 (Model.IJcc cc l) = cc == "jne" && l == ".L1"
+isSample 5 (Model.IXmmLoad x src) = x == 1 && ptrOffIs src 0
+isSample 6 (Model.IJmpMem (Model.OpMem m)) = slotOffIs m (nativeSlotOff 0)
+isSample _ _ = False
+
+-- | `[reg + 0]`（`PtrRef` 原样过去）。
+ptrOffIs : Model.Operand -> Int -> Bool
+ptrOffIs op want =
+  case op of
+    Model.OpMem m =>
+      case m of
+        Model.PtrRef base off => sameReg base Rax && off == want
+        _ => False
+    _ => False
+
+immIs : Model.Operand -> Int -> Bool
+immIs op want =
+  case op of
+    Model.OpImm n => n == want
+    _ => False
+
+sampleOk : Int -> Bool
+sampleOk i =
+  case drop i lowered of
+    x :: _ => isSample i x
+    [] => False
+
+problem : String -> Bool -> List String
+problem label ok = if ok then [] else [label ++ ": drifted"]
+
+-- | @name native-nir/problems
+export case_native_nir_problems : Test.Case.TestFn
+case_native_nir_problems = reportProblems problems
+
+reportProblems : List String -> Eff [TestActionOp, TestEnv] Unit
+reportProblems [] = pure MkUnit
+reportProblems (p :: rest) =
+  do
+    Test.Env.check (Test.Expect.expectTrue p False "")
+    reportProblems rest
+
+problems : List String
+problems =
+  concatMap
+    (\p => problem (firstOf p) (secondOf p))
+    [("槽序号由分配次数决定", slotIds == [0, 1, 2]), ("槽数与发槽次数一致", slotCount == 3), ("同作用域的句柄可比", sameHandle == False), ("走栈实参偏移与 Abi 同源", argRefOff == nativeStackArgOff 6), ("rip 操作数原样下降", ripText == "x"), ("下降样本数", listLength lowered == 7), ("槽写回", sampleOk 0), ("帧头读", sampleOk 1), ("lea 内存", sampleOk 2), ("二元指令", sampleOk 3), ("条件跳转", sampleOk 4), ("xmm 装载", sampleOk 5), ("跳转表间接跳", sampleOk 6)]
+
+listLength : List a -> Int
+listLength [] = 0
+listLength (_ :: rest) = 1 + listLength rest
