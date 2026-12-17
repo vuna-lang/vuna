@@ -317,7 +317,7 @@ armed=false
 if [ "$draft" = false ] && [ "${arm:-1}" = 1 ]; then
   case "$branch" in
     release/*)
-      echo "pr.sh: release 分支直合不入队，跳过 arm" >&2
+      echo "pr.sh: release 分支由 please.sh 显式入队，跳过 arm" >&2
       ;;
     *)
       if "$merge_queue" arm "$pr"; then
