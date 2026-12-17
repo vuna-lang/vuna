@@ -67,18 +67,18 @@ while [ "$i" -le "$RUNS" ]; do
   log="$work/log-$i"
   mkdir -p "$state"
   if ! (cd "$repo" && VUNA_PKG_STATE="$state" VUNA_ELAB_FULL=1 "$COMPILER" \
-    pack --target native --opt "$OPT" --no-compile --out "$out" packages/compiler/vunac) >"$log" 2>&1; then
+    pack --target native --opt "$OPT" --no-compile --app-name default --out "$out" packages/compiler/vunac) >"$log" 2>&1; then
     echo "native-codegen-determinism: 第 $i 轮 pack 失败" >&2
     sed -n '1,20p' "$log" >&2
     exit 1
   fi
-  drop=$(worker_drop "$out")
+  drop=$(worker_drop "$out/vunac")
   if [ "$drop" != "$EXPECT_DROP" ]; then
     echo "native-codegen-determinism: 第 $i 轮的 gc worker 入口下降量是 ${drop:-<缺失>}，应为 $EXPECT_DROP" >&2
     echo "native-codegen-determinism: 产码随运行抖动，见 gh#1275" >&2
     exit 1
   fi
-  s_manifest "$out" >"$work/manifest-$i"
+  s_manifest "$out/vunac" >"$work/manifest-$i"
   if [ -z "$first" ]; then
     first="$work/manifest-$i"
   elif ! cmp -s "$first" "$work/manifest-$i"; then
