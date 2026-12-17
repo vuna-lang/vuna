@@ -73,9 +73,7 @@ jobs:
       - name: registry digest
         id: reg
         run: |
-          digest=$(find checks packages/tools/dev/lib/Vuna/Dev/Verify \
-            .github/workflows/verify.yml .github/workflows/_verify.yml \
-            -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+          digest=$(scripts/ci/registry-digest.sh)
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       # `type:*` / `bootstrap` 是 plan 唯一的非路径输入；路径维度由 `--changed` 在 plan 里用包图
@@ -113,6 +111,7 @@ jobs:
           t1=$(date +%s%3N)
           echo "=== prewarm group=compiler ms=$((t1 - t0))" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      # 计划与矩阵装箱在 `scripts/ci/plan.sh` 里；这里只给事件输入与并发上限。
       - name: plan
         id: plan
         env:
@@ -120,35 +119,8 @@ jobs:
           PROFILE: ${{ inputs.profile }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
           # matrix 组上限：每个 job 都要独立的 runner、checkout 与预热；超出并发额度只会排队。
-          # 计划按估算 LPT 装箱，把 release 的 39 个 job 压到 ~12，组内并行由 `jobs` 控。
           MAX_JOBS: "12"
-        run: |
-          set -euo pipefail
-          read -r -a labels <<< "$LABELS"
-          args=()
-          for label in "${labels[@]}"; do args+=(--label "$label"); done
-          changed=()
-          if [ -n "${BASE_SHA:-}" ]; then changed=(--changed "$BASE_SHA"); fi
-          mkdir -p .ci
-          # plan 只读 git、checks/ 登记表与 case 清单：用最小化的 `.#plan`（vuna-dev + vuna-test），
-          # 不进 `.#check` 那个会拉 gdb / node / 工具链闭包的 shell。
-          nix develop .#plan -c vuna-dev verify plan --profile "$PROFILE" "${args[@]}" "${changed[@]}" --max-jobs "$MAX_JOBS" --json > .ci/plan.json
-          # 装箱结果由 planner 给出（`groups`），CI 不再复制一份分组逻辑。
-          matrix=$(jq -c '{item: .groups}' .ci/plan.json)
-          warm=$(jq -r '.warm // "compiler"' .ci/plan.json)
-          side=$(jq -r '.side // ""' .ci/plan.json)
-          native=$(jq -r '[.items[] | select(.subject == "stage1")] | length > 0' .ci/plan.json)
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "warm=$warm" >> "$GITHUB_OUTPUT"
-          echo "side=$side" >> "$GITHUB_OUTPUT"
-          echo "native=$native" >> "$GITHUB_OUTPUT"
-          jq -c '{profile,side,warm,estimatedSeconds,items:(.items|length),jobs:(.groups|length)}' .ci/plan.json > .ci/ci-scope.json
-          echo "=== verify profile=$PROFILE side=$side warm=$warm" >> "$GITHUB_STEP_SUMMARY"
-          cat .ci/plan.json >> "$GITHUB_STEP_SUMMARY"
-          case "$matrix" in
-            *'"name":"none"'*) echo "empty=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "empty=false" >> "$GITHUB_OUTPUT" ;;
-          esac
+        run: scripts/ci/plan.sh
 
       - name: 上传分区统计
         if: always()
