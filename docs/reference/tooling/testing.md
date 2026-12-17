@@ -7,13 +7,13 @@ conformance 与本地 check 命令见 [verify.md](verify.md)；测试引擎的�
 
 ## 选择测试形态
 
-包内 case 只有两种产物，共用对象库与 `Test.Expect` 断言；`matrix` 不是独立形态，是
-component 的后端执行模式：
+包内 case 只有两种形态；**family 是 sidecar 的属性，不是第三种形态**。它们共用对象库与
+`Test.Expect` 断言；`matrix` 不是独立形态，是 component 的后端执行模式：
 
-| 产物 | 放哪 | 入口 | 断言 / 期望 |
+| 形态 | 放哪 | 入口 | 断言 / 期望 |
 | --- | --- | --- | --- |
-| **case.toml** | `<pkg>/tests/` 下任意目录 | `vuna test <pkg>` | 有 `[family]` = family manifest（`family/<case>/` 按后缀读期望）；否则是单 sidecar（`run` / `exec` + `exit` / `out-equals`） |
-| **模块 case** | `<pkg>/tests/` 下路径各段为大写模块名的 `.vuna` | `vuna test <pkg>` | 导出 `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@cost`（`fast` / `standard` / `slow`）/ `@area` 等给元数据 |
+| **sidecar** | `<pkg>/tests/` 下任意目录的 `case.toml` | `vuna test <pkg>` | 目录即 case（`run` / `exec` + `exit` / `out-equals`）；带 `[family]` 的是 family sidecar（成员是子目录，期望按后缀读），没有 `[family]` 的是独立 sidecar |
+| **module** | `<pkg>/tests/` 下路径各段为大写模块名的 `.vuna` | `vuna test <pkg>` | 导出 `case_<binding> : TCase.TestFn`，docstring 的 `@name` / `@cost`（`fast` / `standard` / `slow`）/ `@area` 等给元数据；没有 family |
 | **matrix** | 仍是 component 夹具，family `matrix = "pure-cross"` / `effect-*` | `vuna test --backend …` | 同一份 `.out` 在 native / wasm 逐字一致 |
 
 发现规则：从 `<pkg>/tests/` 递归；目录里有 `case.toml` → 它是一个 case，整棵子树不再扫描；
@@ -347,7 +347,7 @@ family manifest 的 `[case] areas = ["compiler-frontend", ...]` 声明这个族�
 sidecar 用同名字段声明 area tag。
 
 - area 只服务**人工**筛选（`--area`），不参与自动切片：PR / 合并队列按 owner 包
-  （`[suite].owners`）与 `--changed` 的依赖闭包选 case，见 [verify.md](verify.md)。
+  （`[sidecar].owners` / `[module].owners`）与 `--changed` 的依赖闭包选 case，见 [verify.md](verify.md)。
 - 前端子切片按 source 子系统切，需要人工缩小时用：`Parser` / `Lexer` / `Ast` / `Cst` 等对应
   `compiler-frontend-syntax`；`Frontend/Packages`、`Manifest` / `Toml`、`Macro` 对应
   `compiler-frontend-load`。
@@ -416,7 +416,7 @@ sidecar 用同名字段声明 area tag。
   [cache.md](../compiler/cache.md)；断言缓存布局的 sidecar 用 `[policy] isolation = "private"`。
 - **warning 不持久化**：共享 store 命中会跳过精化。fixture 负例走进程内全量精化
   （`InProc.checkFile`），warning 必然重算，不需要 `-W` / 私有 store。
-- 会话必须真正命中：`vuna-test` 的 suite 入口与 verify 的 `[suite]` 切片都为整个 suite 导出
+- 会话必须真正命中：`vuna-test` 的 family 入口与 verify 的 `[sidecar]` / `[module]` 切片都为整个 suite 导出
   `VUNA_PKG_STATE`（缺省 `$HOME/.vuna/test-state`），`check-session` 用例把「命中会话」本身也作为断言。
 
 ## family 的组织与包上下文
@@ -521,8 +521,8 @@ golden/runtime case 的 native 代码生成产物按「生成文件集」分桶�
 ## 过滤、更新与重复运行
 
 ```console
-vuna test --all                      # workspace 全部包（family + 包内模块 case）
-vuna test --all --list | --inventory # 列出 case（id 带 owner 前缀）/ discovery JSONL
+vuna test --all                      # workspace 全部包（family sidecar + 独立 sidecar + 模块 case）
+vuna test --all --list | --inventory # 列出 case（id 带 owner 前缀）/ 清单 JSONL
 vuna test --all --cost fast|e2e      # 只跑 fast 层或 e2e 层
 vuna test --all --changed HEAD       # 仅跑 git diff 影响到的 case
 vuna test --all --changed HEAD --changed-scope seeds  # 只看直接改动的包（本地循环）
@@ -532,7 +532,8 @@ vuna test --all --repeat 5 --seed 1  # 每个 case 重复 5 次，打印抖动�
 ```
 
 flag 全集（`--filter` / `--shard` / `--area` / `--matrix` / `--backend` / `--strict-skips` /
-`--cache-dir` / `--pkg-tests-only` / `--names-file` / `--watch` / `--timings` / `--audit-ledger` 等）见
+`--cache-dir` / `--family-only` / `--no-family` / `--names-file` / `--watch` / `--timings` /
+`--audit-ledger` 等）见
 [cli.md](cli.md)。
 
 - `--explain` 只做 discovery 与静态计划：family / sidecar 列出输入、由期望后缀推导的动作与期望
@@ -582,11 +583,13 @@ discovery 里报 `__missing__`，也会让孤儿审计误报。
   case 都有权重（精确行或 family 默认，unweighted 也会失败）。重录用
   `sh scripts/dev/test-costs.sh`（按实测表聚合族默认 + 例外，见
   [performance.md](performance.md)）。
-- 面积 / 负责人 / case 数不落盘：planner 每次直接读 `vuna test --all --inventory`（suite）与
-  `--pkg-tests-only --inventory`（包内）。case 由源码文件与 `tests/cases/<name>/` 目录直接决定，
+- 面积 / 负责人 / case 数不落盘：planner 每次直接读 `vuna test --all --inventory --family-only`
+  （family sidecar）与 `--no-family --inventory`（独立 sidecar + 模块 case）。case 由源码文件与
+  `tests/cases/<name>/` 目录直接决定，
   没有可以被改掉而整族静默消失的 `[test.family.*]`。`vuna test --all --list` 是两边之和。
-- inventory 每行是 `name` / `owner` / `family` / `cost` / `matrix` / `areas` / `backends` /
-  `stages` / `inputs`。`inputs` 是 case 认领的输入路径（仓库根相对：夹具 / sidecar 目录），
+- inventory 每行是 `form` / `name` / `owner` / `family` / `cost` / `matrix` / `areas` / `backends` /
+  `stages` / `inputs`。`form` 是形态（`family` / `sidecar` / `module`），`family` 只有 family
+  sidecar 有。`inputs` 是 case 认领的输入路径（仓库根相对：夹具 / sidecar 目录），
   `--changed` 的测试面匹配按它做。`stages` 是该 case **声明**的执行阶段（`check` / `session` / `interp` / `compile` /
   `run` / `lint` / `fix` / `exec`，闭合集合在 `Test.Stage`），由 family 旗标 + 期望文件后缀
   推导：`.out` 在 `interp` 可用时只记 `interp`，`.run.out` 记 `compile` + `run`，负例记
