@@ -17,7 +17,7 @@
 -- 下一条指令就重写该槽时不清：前者帧已经没了，后者会被覆盖。
 --
 -- 产物成本有预算：清零只在**帧会被再次进入**时才发——函数在递归 SCC 里
--- （`mayReenter`，非尾递归时每层帧都活着），或者函数内有回边（尾递归 / 普通循环，
+-- （`frReenter`，非尾递归时每层帧都活着），或者函数内有回边（尾递归 / 普通循环，
 -- 同一帧跨迭代复用）。其余函数的帧随调用返回立刻消失，死槽上的指针只多活一次调用。
 -- 死存储（写了但整函数不读的槽）与这条无关，总是删掉。
 --
@@ -31,6 +31,7 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Frame
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Repr
 
@@ -460,9 +461,11 @@ holesDown n written =
 -- | 帧内死槽处理：删掉死存储，然后在槽的最后一次读之后写 0（只对可能保存指针的槽，
 --   且只在帧会被再次进入的函数里）。没有指针槽读取的函数 / 基本块原样返回：清零点
 --   只可能落在读指针槽的指令之后。
-export clearDeadSlots : Bool -> List (Int, NCls) -> List Instr -> List Instr
-clearDeadSlots mayReenter slotCls instrs0 =
+export clearDeadSlots : Frame -> List Instr -> List Instr
+clearDeadSlots frame instrs0 =
   let
+    mayReenter = frame.frReenter
+    slotCls = frame.frKinds
     instrs = dropDeadStores 4 instrs0
     blocks = blocksOf instrs
     labels = labelMapOf blocks
