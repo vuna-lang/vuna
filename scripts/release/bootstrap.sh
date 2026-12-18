@@ -124,7 +124,11 @@ sh scripts/ci/check-stage.sh "$s2"
 mkdir -p "$out/compiler/bin" "$out/compiler/lib" "$out/audit/s"
 cp "$s3/bin/vunac" "$out/compiler/bin/vunac"
 chmod 0755 "$out/compiler/bin/vunac"
-if [ -d "$s3/lib/vuna" ]; then cp -r "$s3/lib/vuna" "$out/compiler/lib/vuna"; fi
+if [ -d "$s3/lib/vuna" ]; then
+  cp -r "$s3/lib/vuna" "$out/compiler/lib/vuna"
+  # store 里的目录是只读的；`package.sh` 还要往 `lib/vuna/` 写 build-version。
+  chmod -R u+w "$out/compiler/lib/vuna"
+fi
 # 编译器身份随产物一起发布：自举锚点被下游直接当 stage0 用，身份不能退化成路径兜底。
 build_id=""
 if [ -f "$out/compiler/lib/vuna/build-id" ]; then
