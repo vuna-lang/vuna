@@ -113,8 +113,6 @@ export data EnvVar(..) : Type where
   EVNativeGcMinBytes : EnvVar
   -- | GC 诊断行。
   EVNativeGcLog : EnvVar
-  -- | full 回收的并行标记。
-  EVNativeGcPar : EnvVar
   -- | 年轻代回收节奏。
   EVNativeGcPace : EnvVar
   -- | 采样回收探针。
@@ -125,9 +123,7 @@ export data EnvVar(..) : Type where
   EVNativeGcCardsAll : EnvVar
   -- | 年轻代回收不晋升。
   EVNativeGcNoPromote : EnvVar
-  -- | 清扫 / 标记的 worker 数。
-  EVNativeGcWorkers : EnvVar
-  -- | worker ack / STW 等待上限（毫秒）。
+  -- | STW 等待上限（毫秒）。
   EVNativeGcWaitMs : EnvVar
   -- | 清扫后审计全局自由链。
   EVNativeGcCheck : EnvVar
@@ -174,13 +170,11 @@ envVarName EVNativeFiberSelftest = "VUNA_NATIVE_FIBER_SELFTEST"
 envVarName EVNativeNoVdso = "VUNA_NATIVE_NO_VDSO"
 envVarName EVNativeGcMinBytes = "VUNA_NATIVE_GC_MIN_BYTES"
 envVarName EVNativeGcLog = "VUNA_NATIVE_GC_LOG"
-envVarName EVNativeGcPar = "VUNA_NATIVE_GC_PAR"
 envVarName EVNativeGcPace = "VUNA_NATIVE_GC_PACE"
 envVarName EVNativeGcStress = "VUNA_NATIVE_GC_STRESS"
 envVarName EVNativeGcNoFree = "VUNA_NATIVE_GC_NOFREE"
 envVarName EVNativeGcCardsAll = "VUNA_NATIVE_GC_CARDS_ALL"
 envVarName EVNativeGcNoPromote = "VUNA_NATIVE_GC_NOPROMOTE"
-envVarName EVNativeGcWorkers = "VUNA_NATIVE_GC_WORKERS"
 envVarName EVNativeGcWaitMs = "VUNA_NATIVE_GC_WAIT_MS"
 envVarName EVNativeGcCheck = "VUNA_NATIVE_GC_CHECK"
 envVarName EVNativeGcQuarantine = "VUNA_NATIVE_GC_QUARANTINE"
@@ -224,13 +218,11 @@ envVarLayer EVNativeFiberSelftest = ELRuntime
 envVarLayer EVNativeNoVdso = ELRuntime
 envVarLayer EVNativeGcMinBytes = ELRuntime
 envVarLayer EVNativeGcLog = ELRuntime
-envVarLayer EVNativeGcPar = ELRuntime
 envVarLayer EVNativeGcPace = ELRuntime
 envVarLayer EVNativeGcStress = ELRuntime
 envVarLayer EVNativeGcNoFree = ELRuntime
 envVarLayer EVNativeGcCardsAll = ELRuntime
 envVarLayer EVNativeGcNoPromote = ELRuntime
-envVarLayer EVNativeGcWorkers = ELRuntime
 envVarLayer EVNativeGcWaitMs = ELRuntime
 envVarLayer EVNativeGcCheck = ELRuntime
 envVarLayer EVNativeGcQuarantine = ELRuntime
@@ -274,13 +266,11 @@ envVarDefault EVNativeFiberSelftest = "0"
 envVarDefault EVNativeNoVdso = "0"
 envVarDefault EVNativeGcMinBytes = "4 MiB"
 envVarDefault EVNativeGcLog = "0"
-envVarDefault EVNativeGcPar = "0"
 envVarDefault EVNativeGcPace = "1"
 envVarDefault EVNativeGcStress = "0"
 envVarDefault EVNativeGcNoFree = "0"
 envVarDefault EVNativeGcCardsAll = "0"
 envVarDefault EVNativeGcNoPromote = "0"
-envVarDefault EVNativeGcWorkers = "auto"
 envVarDefault EVNativeGcWaitMs = "30000"
 envVarDefault EVNativeGcCheck = "0"
 envVarDefault EVNativeGcQuarantine = "0"
@@ -328,13 +318,11 @@ envVarSummary EVNativeFiberSelftest = "1 时跑 fiber 栈切换自检"
 envVarSummary EVNativeNoVdso = "1 时 now_us 走 syscall，不查 vDSO"
 envVarSummary EVNativeGcMinBytes = "回收阈值下限（字节）"
 envVarSummary EVNativeGcLog = "1 时向 stderr 打 GC 诊断行"
-envVarSummary EVNativeGcPar = "1 时 full 回收的标记按 worker 分片"
 envVarSummary EVNativeGcPace = "年轻代回收节奏 mapped >> N；0 关"
 envVarSummary EVNativeGcStress = "1 时每次分配前回收；N 每 ~N 次抽样"
 envVarSummary EVNativeGcNoFree = "清扫不回收任何块（只标记 / 晋升）"
 envVarSummary EVNativeGcCardsAll = "年轻代回收把全部卡片区间当根扫"
 envVarSummary EVNativeGcNoPromote = "年轻代回收不晋升"
-envVarSummary EVNativeGcWorkers = "清扫 / 标记的 worker 数 auto|N"
-envVarSummary EVNativeGcWaitMs = "worker ack / STW 等待上限（毫秒）；0 不限"
+envVarSummary EVNativeGcWaitMs = "STW 等待上限（毫秒）；0 不限"
 envVarSummary EVNativeGcCheck = "清扫后线性审计全局自由链"
 envVarSummary EVNativeGcQuarantine = "死块复用延迟（轮数，向上取 2 的幂）"

@@ -252,7 +252,7 @@ class Fibers(gdb.Command):
 
 
 class Gc(gdb.Command):
-    """vuna-gc：GC 运行状态、worker ack 与最近一次结构性损坏记录。"""
+    """vuna-gc：GC 运行状态与最近一次结构性损坏记录。"""
 
     def __init__(self):
         super().__init__("vuna-gc", gdb.COMMAND_USER)
@@ -262,15 +262,11 @@ class Gc(gdb.Command):
         return _u64(addr) if addr else 0
 
     def invoke(self, arg, from_tty):
-        workers = self._get("rt_gc_workers")
         print(
-            "gc: running=%d phase=%d workers=%d gen=%d count=%d minor=%d "
-            "live=%d mapped=%d segs=%d threads=%d parked=%d check=%d"
+            "gc: running=%d count=%d minor=%d live=%d mapped=%d segs=%d "
+            "threads=%d parked=%d check=%d"
             % (
                 self._get("rt_gc_running"),
-                self._get("rt_gc_phase"),
-                workers,
-                self._get("rt_gc_worker_gen"),
                 self._get("rt_gc_count"),
                 self._get("rt_gc_minor"),
                 self._get("rt_gc_live"),
@@ -281,10 +277,6 @@ class Gc(gdb.Command):
                 self._get("rt_gc_check"),
             )
         )
-        ack = _sym("rt_gc_worker_ack")
-        if ack and workers:
-            n = min(workers, 64)
-            print("acks: " + " ".join(str(_u64(ack + 64 * i)) for i in range(n)))
         bad = _sym("rt_gc_bad_head")
         if bad:
             count = _u64(bad)
