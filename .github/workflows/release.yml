@@ -1,7 +1,7 @@
 name: release
 
-# 手动发版：stage0 → stage1 → stage2 → stage3；断言 stage2 == stage3，
-# stage2 检查当前源码通过，然后打包产物并创建 Release。
+# 手动发版（只允许在 main 上触发）：stage0 → stage1 → stage2 → stage3；断言 stage2 == stage3，
+# stage2 检查当前源码通过，然后打包产物并创建 tag / Release。
 on:
   workflow_dispatch:
 
@@ -25,29 +25,49 @@ jobs:
       - name: 读版本与构建版本
         id: v
         env:
+          GH_TOKEN: ${{ github.token }}
           VUNA_BUILD_KIND: release
         run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "release 只能在 main 上触发（当前 $GITHUB_REF）" >&2
+            exit 1
+          fi
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' vuna.toml | head -1)
           test -n "$version"
-          build_version=$(scripts/release/build-version.sh)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "buildVersion=$build_version" >> "$GITHUB_OUTPUT"
+          case "$version" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "$tag 已发布，跳过构建与发布"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            build_version=$(scripts/release/build-version.sh)
+            echo "buildVersion=$build_version" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 自举链与 stage2 检查
+        if: steps.v.outputs.published == 'false'
         env:
           VUNA_BUILD_KIND: release
           VUNA_BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
         run: sh scripts/release/bootstrap.sh bootstrap
 
       - name: 打包产物
+        if: steps.v.outputs.published == 'false'
         env:
           VERSION: ${{ steps.v.outputs.version }}
           BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
         run: sh scripts/release/package.sh --version "$VERSION" --build-version "$BUILD_VERSION" --out dist
 
       - name: 摘要与发布
+        if: steps.v.outputs.published == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.v.outputs.prerelease }}
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           cd dist
@@ -59,16 +79,35 @@ jobs:
           cat SHA256SUMS
           tag="v$VERSION"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-            echo "$tag 已存在，只上传工作流产物"
-            exit 0
+            actual=$(git rev-parse "${tag}^{commit}")
+            if [ "$actual" != "$GITHUB_SHA" ]; then
+              echo "$tag 已指向 $actual，不是本次提交 $GITHUB_SHA" >&2
+              exit 1
+            fi
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" -m "vuna $VERSION" "$GITHUB_SHA"
+            git push origin "$tag"
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$tag" -m "vuna $VERSION" "$GITHUB_SHA"
-          git push origin "$tag"
-          gh release create "$tag" ./* --title "vuna $VERSION" --generate-notes
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release create "$tag" ./* --title "vuna $VERSION" --generate-notes --prerelease
+          else
+            gh release create "$tag" ./* --title "vuna $VERSION" --generate-notes --latest
+          fi
+
+      - name: 校验上传
+        if: steps.v.outputs.published == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          mkdir -p downloaded
+          gh release download "v$VERSION" --dir downloaded
+          ( cd downloaded && sha256sum -c SHA256SUMS )
 
       - uses: actions/upload-artifact@v4
+        if: steps.v.outputs.published == 'false'
         with:
           name: dist
           path: dist/

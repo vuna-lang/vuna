@@ -11,10 +11,11 @@
 
 ## 发版
 
-手动触发 `release.yml`：读取 `vuna.toml` 版本与构建版本，运行
-`scripts/release/bootstrap.sh bootstrap`（stage0→stage3，断言 stage2 == stage3 且 stage2
-检查源码通过），`scripts/release/package.sh` 打包并创建 tag / Release。锚点更新用
-`scripts/release/pin-bootstrap.sh`。
+1. 发版前把 `vuna.toml` 的 `[workspace] version` 前进到新版本，PR 过门禁并合入 `main`。
+2. 在 `main` 上手动触发 `release.yml`：读取版本与构建版本，运行
+   `scripts/release/bootstrap.sh bootstrap`（stage0→stage3，断言 stage2 == stage3 且 stage2
+   检查源码通过），`scripts/release/package.sh` 打包并创建 tag / Release。带 `-` 的版本标为
+   prerelease；Release 已存在时跳过构建。锚点更新用 `scripts/release/pin-bootstrap.sh`。
 
 ## 质量策略
 

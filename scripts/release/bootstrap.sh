@@ -8,14 +8,14 @@
 # `VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
 #
 # 发布（`release.yml`）与本地/CI 共用这一份实现：断言 stage2 == stage3，并用 stage2
-# 检查当前源码（`vunac check --lib --app --deny-warnings .`）。
+# 检查当前源码（`vunac check --lib --app .`）。
 #
 # OUT 下生成：
 #   compiler/bin/vunac   stage 3 二进制（发布产物）
 #   compiler/lib/vuna/    stage 3 的 vuna home 数据与身份（`Vunac.Loader.CompilerId` 读它；消费方靠它分桶）
 #   compiler/meta.json   版本、opt 级别、stage0 身份与各跳摘要
 #   compiler/stage-hashes.txt  同一份摘要的 `key=value` 形式
-#   stages.env           stage1 / stage2 / stage3 的 store 路径（发布侧打包 stage2 用）
+#   stages.env           stage1 / stage2 / stage3 的 store 路径（排障用）
 #   audit/s/             stage 3 的 .s 文件集（与二进制同一次 pack 产出，只做审计）
 #   work/                各跳 `.s` 清单与差异（不随发布上传）
 #
