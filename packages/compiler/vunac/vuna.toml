@@ -1,18 +1,12 @@
-# vunac：编译器入口（编译器闭包的来源）；驱动实现与各层在独立包里。
+# vuna：统一入口（编译器 + 测试）与编译器闭包来源；驱动实现与各层在独立包里。
 #
-# 本包只有 app 入口、debug 入口与编译器入口标记；依赖通过 [app-dependencies] 声明。
+# 本包只有 app 入口与编译器入口标记；依赖通过 [app-dependencies] 声明。
 
 [package]
-name = "vunac"
+name = "vuna"
 
-# 编译器入口（隐式默认 app）+ 两个只服务工具 / 排障的调试入口。
+# 统一入口（隐式默认 app）。
 [apps.default]
-
-[apps.vuna-builtin-artifact]
-entry = "Apps.Debug.BuiltinArtifact"
-
-[apps.vuna-native-ir]
-entry = "Apps.Debug.NativeIr"
 
 [export]
 modules = ["Vunac.Driver.Entry"]
@@ -26,6 +20,7 @@ vunac-elab = "../../compiler/vunac-elab"
 vunac-lowering = "../../compiler/vunac-lowering"
 vunac-native = "../../compiler/vunac-native"
 vunac-driver = "../../compiler/vunac-driver"
+vuna-test = "../../tools/test"
 
 [test-dependencies]
 vuna-test = "../../tools/test"

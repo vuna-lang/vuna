@@ -1,52 +1,44 @@
-# devShells：只负责「有工具可用」。默认 check shell 提供锚点编译器、当前插件、格式化与生成器。
+# devShells：默认与 check shell 都提供当前源码 native 构建的 `vuna` 与上一版钉住的
+# `stage0-vuna`（由 `bootstrap.lock` 解包），以及格式化与 native 工具链。
 {
   pkgs,
   lib,
   e2eTools,
   packages,
-  plugins,
-  policy,
   treefmt,
 }:
 let
-  automationExecPath = lib.concatMapStringsSep ":" (p: "${p}/bin") (
-    [ packages.release-vunac ] ++ map (dir: plugins.byDir.${dir}) (policy.select "automation" true)
-  );
+  stage0Vuna = pkgs.writeShellScriptBin "stage0-vuna" ''
+    exec ${packages.release-vuna}/bin/vuna "$@"
+  '';
 
-  checkShell = pkgs.mkShell {
-    packages =
-      e2eTools
-      ++ [
-        pkgs.nixfmt
-        treefmt
-        pkgs.gdb
-        packages.release-vunac
-        packages.src-vuna-builtin-artifact
-        packages.src-vuna-native-ir
-      ]
-      ++ map (dir: plugins.byDir.${dir}) (policy.select "checkShell" "always")
-      ++ map (dir: plugins.byDir.${dir}) (policy.select "checkShell" "tools");
+  shellPackages = e2eTools ++ [
+    pkgs.nixfmt
+    treefmt
+    stage0Vuna
+    packages.src-vuna
+  ];
 
-    shellHook = ''
-      root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
-      export VUNA_REPO_ROOT="$root"
-      export VUNAC="${packages.release-vunac}/bin/vunac"
-      export VUNA_TREEFMT="${treefmt}/bin/treefmt"
-      export VUNA_TEST="${packages.vuna-test}/bin/vuna-test"
-      export VUNA_TOOLCHAIN="${packages.vuna-toolchain}/bin/vuna-toolchain"
-      export VUNA="${packages.vuna-cli}/bin/vuna"
-      export VUNA_BUILTIN_ARTIFACT="${packages.src-vuna-builtin-artifact}/bin/vunac"
-      export VUNA_CORE_STATE="${packages.src-vuna-core-state}"
-      export VUNA_NATIVE_IR="${packages.src-vuna-native-ir}/bin/vuna-native-ir"
-      export VUNA_EXEC_PATH="${automationExecPath}"
-      export VUNA_BOOTSTRAP="${packages.release-vunac}/bin/vunac"
-      export VUNA_BASE="$root/packages/shared/base"
-      export VUNA_OBS_PKG="$root/packages/tools/obs"
-      "$root/scripts/gen-builtin.sh" "$root"
-    '';
-  };
+  shellHook = ''
+    root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+    export VUNA_REPO_ROOT="$root"
+    export VUNA="${packages.src-vuna}/bin/vuna"
+    export VUNAC="$VUNA"
+    export VUNA_STAGE0="${stage0Vuna}/bin/stage0-vuna"
+    export VUNA_TREEFMT="${treefmt}/bin/treefmt"
+    export VUNA_BASE="$root/packages/shared/base"
+    export VUNA_PRELUDE="$root/packages/shared/prelude"
+    export VUNA_OBS_PKG="$root/packages/tools/obs"
+  '';
+
+  mkShell =
+    extraPackages:
+    pkgs.mkShell {
+      packages = shellPackages ++ extraPackages;
+      inherit shellHook;
+    };
 in
 {
-  default = pkgs.mkShellNoCC { };
-  check = checkShell;
+  default = mkShell [ ];
+  check = mkShell [ pkgs.gdb ];
 }

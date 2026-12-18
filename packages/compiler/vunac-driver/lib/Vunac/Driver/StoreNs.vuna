@@ -6,11 +6,10 @@
 module Vunac.Driver.StoreNs where
 
 import Base
-import Vunac.Builtin.CoreState
 
 -- | 命名空间段（内建 `Core` 的源摘要）。
 export stateNs : String
-stateNs = coreStateSrcDigest
+stateNs = "prelude"
 
 -- | 由包状态根得到带代际命名空间的根（`<state>/<ns>`）。
 export scopedStateDir : String -> String

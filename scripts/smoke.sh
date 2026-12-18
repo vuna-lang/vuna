@@ -1,23 +1,35 @@
 #!/bin/sh
 # 极少量运行时 / 代码生成冒烟；不是门禁，按需运行：
-#   nix develop .#check -c sh scripts/smoke.sh
+#   nix develop -c sh scripts/smoke.sh
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
 vuna=${VUNA:-}
 if [ -z "$vuna" ]; then
-  echo "smoke: 请在 nix develop .#check 里运行（VUNA 未设置）" >&2
+  echo "smoke: 请在 nix develop 里运行（VUNA 未设置）" >&2
   exit 2
 fi
 PATH="$(dirname "$vuna"):$PATH"
 export PATH
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
 
 check() {
   file=$1
   want=$2
-  got=$("$vuna" run "$file" 2>/dev/null | tr -d '\r' || true)
-  # vuna run 会把程序 stdout 与退出码拼接成单行文本；这里只断言输出片段。
+  out="$tmp/out-$(basename "$file" .vuna)"
+  mkdir -p "$out"
+  if ! "$vuna" pack --target native --out "$out" "$file" >/dev/null 2>&1; then
+    echo "smoke: $file 构建失败" >&2
+    exit 1
+  fi
+  bin=$(find "$out" -type f -path '*/bin/*' | head -n 1)
+  if [ -z "$bin" ]; then
+    echo "smoke: $file 没有产物" >&2
+    exit 1
+  fi
+  got=$("$bin" 2>/dev/null | tr -d '\r' || true)
   case "$got" in
     *"$want"*) ;;
     *)

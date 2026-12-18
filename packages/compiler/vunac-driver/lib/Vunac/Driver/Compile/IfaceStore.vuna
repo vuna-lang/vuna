@@ -21,7 +21,6 @@ module Vunac.Driver.Compile.IfaceStore where
 import Base
 import Vunac.Base.Encoding
 import Vunac.Base.Check
-import Vunac.Builtin
 import Vunac.Base.CompilerObs
 import Vunac.Base.Loc
 import Vunac.Base.Store
@@ -356,39 +355,33 @@ ctxOwnsBuiltin ctx =
 elabUnitHeadersOkEff : {r : Row} -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Bool
 elabUnitHeadersOkEff ctx [] = pure True
 elabUnitHeadersOkEff ctx (m :: rest) =
-  if isBuiltinModule m.cmName && not (ctxOwnsBuiltin ctx) then
-    elabUnitHeadersOkEff ctx rest
-  else
-    do
-      ok <- elabUnitHeaderMatchesEff ctx m
-      if ok then elabUnitHeadersOkEff ctx rest else pure False
+  do
+    ok <- elabUnitHeaderMatchesEff ctx m
+    if ok then elabUnitHeadersOkEff ctx rest else pure False
 
 readAllElabUnitsEff : {r : Row} -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe (List ElabUnit))
 readAllElabUnitsEff ctx [] = pure (Just [])
 readAllElabUnitsEff ctx (m :: rest) =
-  if isBuiltinModule m.cmName && not (ctxOwnsBuiltin ctx) then
-    readAllElabUnitsEff ctx rest
-  else
-    do
-      st <- readElabUnitOfModEff ctx m
-      case st of
-        Nothing =>
-          do
-            let
-              _ = log! "debug" "iface-miss ${m.cmName} ${m.cmAddr} pkg=${m.cmPkg} src=${m.cmSrc}"
-              _ = obsMark "vuna.tool.iface.miss:${m.cmName}:${m.cmAddr}"
-            in do
-              _ <- obsCountEff "vuna.counter.cache.miss" 1
-              pure Nothing
-        Just x =>
-          do
-            _ <- obsCountEff "vuna.counter.cache.hit" 1
-            xs <- readAllElabUnitsEff ctx rest
-            pure (
-                case xs of
-                  Nothing => Nothing
-                  Just ys => Just (x :: ys)
-              )
+  do
+    st <- readElabUnitOfModEff ctx m
+    case st of
+      Nothing =>
+        do
+          let
+            _ = log! "debug" "iface-miss ${m.cmName} ${m.cmAddr} pkg=${m.cmPkg} src=${m.cmSrc}"
+            _ = obsMark "vuna.tool.iface.miss:${m.cmName}:${m.cmAddr}"
+          in do
+            _ <- obsCountEff "vuna.counter.cache.miss" 1
+            pure Nothing
+      Just x =>
+        do
+          _ <- obsCountEff "vuna.counter.cache.hit" 1
+          xs <- readAllElabUnitsEff ctx rest
+          pure (
+              case xs of
+                Nothing => Nothing
+                Just ys => Just (x :: ys)
+            )
 
 export readElabUnitListInEff : {r : Row} -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe (List ElabUnit))
 readElabUnitListInEff ctx mods =
@@ -410,40 +403,34 @@ readElabUnitListInMemoEff memo ctx mods =
 elabUnitHeadersOkMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) Bool
 elabUnitHeadersOkMemoEff memo ctx [] = pure True
 elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
-  if isBuiltinModule m.cmName && not (ctxOwnsBuiltin ctx) then
-    elabUnitHeadersOkMemoEff memo ctx rest
-  else
-    do
-      ok <- elabUnitHeaderMatchesMemoEff memo ctx m
-      if ok then elabUnitHeadersOkMemoEff memo ctx rest else pure False
+  do
+    ok <- elabUnitHeaderMatchesMemoEff memo ctx m
+    if ok then elabUnitHeadersOkMemoEff memo ctx rest else pure False
 
 -- | 带会话 memo 的全量读取；未命中才解码。
 readAllElabUnitsMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Maybe (List ElabUnit))
 readAllElabUnitsMemoEff memo ctx [] = pure (Just [])
 readAllElabUnitsMemoEff memo ctx (m :: rest) =
-  if isBuiltinModule m.cmName && not (ctxOwnsBuiltin ctx) then
-    readAllElabUnitsMemoEff memo ctx rest
-  else
-    do
-      st <- readElabUnitMemoEff memo ctx m
-      case st of
-        Nothing =>
-          do
-            let
-              _ = log! "debug" "iface-miss ${m.cmName} ${m.cmAddr} pkg=${m.cmPkg} src=${m.cmSrc}"
-              _ = obsMark "vuna.tool.iface.miss:${m.cmName}:${m.cmAddr}"
-            in do
-              _ <- obsCountEff "vuna.counter.cache.miss" 1
-              pure Nothing
-        Just x =>
-          do
-            _ <- obsCountEff "vuna.counter.cache.hit" 1
-            xs <- readAllElabUnitsMemoEff memo ctx rest
-            pure (
-                case xs of
-                  Nothing => Nothing
-                  Just ys => Just (x :: ys)
-              )
+  do
+    st <- readElabUnitMemoEff memo ctx m
+    case st of
+      Nothing =>
+        do
+          let
+            _ = log! "debug" "iface-miss ${m.cmName} ${m.cmAddr} pkg=${m.cmPkg} src=${m.cmSrc}"
+            _ = obsMark "vuna.tool.iface.miss:${m.cmName}:${m.cmAddr}"
+          in do
+            _ <- obsCountEff "vuna.counter.cache.miss" 1
+            pure Nothing
+      Just x =>
+        do
+          _ <- obsCountEff "vuna.counter.cache.hit" 1
+          xs <- readAllElabUnitsMemoEff memo ctx rest
+          pure (
+              case xs of
+                Nothing => Nothing
+                Just ys => Just (x :: ys)
+            )
 
 -- | 带会话 memo 的逐模块部分读取（缺失跳过）。
 export readElabUnitListPartialMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (List ElabUnit)
