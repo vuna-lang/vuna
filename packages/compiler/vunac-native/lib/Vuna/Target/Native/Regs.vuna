@@ -21,7 +21,7 @@
 -- `r10`/`r11` 时再把最多两个槽放进这两个 caller-saved scratch（它们不在来参寄存器里，
 -- 且函数内没有 call/div/syscall 才会被选中）。
 --
--- 边界：只 import Base 与 `Native.{Abi,Live,Model,Repr}`；不改 ABI 与帧大小。
+-- 边界：只 import Base 与 `Native.{Abi,Frame,Live,Model,Repr}`；不改 ABI 与帧大小。
 module Vuna.Target.Native.Regs where
 
 import Base
@@ -31,6 +31,7 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Frame
 import Vuna.Target.Native.Live
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Repr
@@ -384,32 +385,12 @@ isArgReg : Reg -> Bool
 isArgReg r =
   sameReg r Rdi || sameReg r Rsi || sameReg r Rdx || sameReg r Rcx || sameReg r R8 || sameReg r R9
 
--- | 入口绑定到 aBI 参数寄存器的槽（只扫第一条标签之前的 bind 前缀）。
-argBindReps : List Int -> List Instr -> List (Int, Reg)
-argBindReps scalars instrs = argBindGo scalars [] instrs
-
-argBindGo : List Int -> List (Int, Reg) -> List Instr -> List (Int, Reg)
-argBindGo _ acc [] = reverse acc
-argBindGo scalars acc (i :: rest) =
-  case i of
-    ILabel _ => reverse acc
-    IMov (OpReg Rax) (OpReg r) =>
-      case rest of
-        (IMov (OpMem (PtrRef Rbp off)) (OpReg Rax)) :: more =>
-          if isArgReg r && memIntList off scalars then
-            argBindGo scalars ((off, r) :: acc) more
-          else
-            argBindGo scalars acc rest
-        _ => argBindGo scalars acc rest
-    IMov (OpMem (PtrRef Rbp off)) (OpReg r) =>
-      if memIntList off scalars && isArgReg r then
-        argBindGo scalars ((off, r) :: acc) rest
-      else
-        argBindGo scalars acc rest
-    -- 参数装载筛选：只有 `mov rax, r` + 槽写、以及直接的 `mov [rbp+off], r` 两种形态参与绑定，
-    -- 其余指令本来就该跳过。`Instr` 有 62 个构造子，逐条展开等于把「不匹配」写 60 遍。
-    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-    _ => argBindGo scalars acc rest
+-- | 入口由 ABI 参数寄存器绑定的**标量**槽偏移（帧里记的事实，不看产出的指令）。
+argBindOffs : Frame -> List Int -> List (Int, Reg)
+argBindOffs f scalars =
+  filter
+    (\p => memIntList (firstOf p) scalars)
+    (map (\p => (nativeSlotOff (slotOf (firstOf p)), secondOf p)) f.frArgBinds)
 
 hasRepMov : List Instr -> Bool
 hasRepMov instrs = foldl (\acc, i => acc || repMovInstr i) False instrs
@@ -421,32 +402,33 @@ repMovInstr _ = False
 
 -- | 循环携带的标量槽可以直接住进它自己的来参寄存器（bind 变成自搬运），函数里没有
 --   再写这个寄存器（call / div / syscall 由 `writesRegIn` 判为写）时才这么做。
-identityArgReps : List Int -> List Int -> List Instr -> List (Int, Reg)
-identityArgReps scalarOffs carried instrs =
-  filter (\p => memIntList (firstOf p) carried) (identityArgRepsAll scalarOffs instrs)
+identityArgReps : List (Int, Reg) -> List Int -> List Instr -> List (Int, Reg)
+identityArgReps binds carried instrs =
+  filter (\p => memIntList (firstOf p) carried) (identityArgRepsAll binds instrs)
 
 -- | 来参槽住进它自己的来参寄存器：**不占 callee-saved、不改帧**，直线函数也零成本。
 --   函数里没有再写这个寄存器（call / div / syscall 由 `writesRegIn` 算写）才成立。
-identityArgRepsAll : List Int -> List Instr -> List (Int, Reg)
-identityArgRepsAll scalarOffs instrs =
+identityArgRepsAll : List (Int, Reg) -> List Instr -> List (Int, Reg)
+identityArgRepsAll binds instrs =
   let
     safe = not (hasRepMov instrs)
-  in filter (\p => safe && not (writesRegIn (secondOf p) instrs)) (argBindReps scalarOffs instrs)
+  in filter (\p => safe && not (writesRegIn (secondOf p) instrs)) binds
 
 -- | 直线函数的提升门槛：1 次写 + N 次读，达到 4 次访问才值得付 push/pop。
 straightPromoteMin : Int
 straightPromoteMin = 4
 
-export promoteLoops : List (Int, NCls) -> List Instr -> RegPlan
-promoteLoops slotCls instrs =
+export promoteLoops : Frame -> List Instr -> RegPlan
+promoteLoops frame instrs =
   let
     scalarOffs =
-      map (\p => nativeSlotOff (firstOf p)) (filter (\p => isScalarCls (secondOf p)) slotCls)
+      map (\p => nativeSlotOff (firstOf p)) (filter (\p => isScalarCls (secondOf p)) frame.frKinds)
+    binds = argBindOffs frame scalarOffs
   in if not (frameReused False instrs) then
     let
       -- 直线函数：没有回边，只按访问次数提升。来参恒等提升零帧开销；其余槽付一次
       -- push/pop（2 次内存访问），访问次数到 `straightPromoteMin` 才划算。
-      identity = identityArgRepsAll scalarOffs instrs
+      identity = identityArgRepsAll binds instrs
       identityOffs = map firstOf identity
       scores = slotScoresOf instrs
       candidates = filter (\off => not (memIntList off identityOffs) && slotScoreOf scores off >= straightPromoteMin) scalarOffs
@@ -464,7 +446,7 @@ promoteLoops slotCls instrs =
   else
     let
       carried = loopCarriedSlots instrs
-      identity = identityArgReps scalarOffs carried instrs
+      identity = identityArgReps binds carried instrs
       identityOffs = map firstOf identity
       scores = slotScoresOf instrs
       candidates = filter (\off => memIntList off carried && not (memIntList off identityOffs)) scalarOffs

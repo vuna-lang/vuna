@@ -8,6 +8,7 @@ module Regs where
 import Base
 import Base.Data.List as List
 import Vuna.Target.Native.Abi
+import Vuna.Target.Native.Frame
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Regs
 import Vuna.Target.Native.Repr
@@ -15,6 +16,10 @@ import Vuna.Target.Native.Select
 import Test.Case
 import Test.Env
 import Test.Expect
+
+-- | 只带槽类的帧：提升只看 `frKinds`，来参绑定由 `noteArgBind` 单独登记。
+frameOf : List (Int, NCls) -> Frame
+frameOf cls = foldl (\f, p => noteSlotCls (firstOf p) (secondOf p) f) (frameWithSlots 0 0) cls
 
 stackArgBody : List Instr
 stackArgBody =
@@ -79,16 +84,16 @@ slimBody =
   ]
 
 loopPlan : RegPlan
-loopPlan = promoteLoops slotCls loopBody
+loopPlan = promoteLoops (frameOf slotCls) loopBody
 
 straightPlan : RegPlan
-straightPlan = promoteLoops slotCls straightBody
+straightPlan = promoteLoops (frameOf slotCls) straightBody
 
 stackArgPlan : RegPlan
-stackArgPlan = promoteLoops slotCls stackArgBody
+stackArgPlan = promoteLoops (frameOf slotCls) stackArgBody
 
 slimPlan : RegPlan
-slimPlan = promoteLoops [(0, NClsScalar)] slimBody
+slimPlan = promoteLoops (frameOf [(0, NClsScalar)]) slimBody
 
 -- | 五个循环携带标量槽：提升池用满 rbx / r12–r15。
 fiveBody : List Instr
@@ -112,7 +117,7 @@ fiveCls : List (Int, NCls)
 fiveCls = [(0, NClsScalar), (1, NClsScalar), (2, NClsScalar), (3, NClsScalar), (4, NClsScalar)]
 
 fivePlan : RegPlan
-fivePlan = promoteLoops fiveCls fiveBody
+fivePlan = promoteLoops (frameOf fiveCls) fiveBody
 
 -- | 槽提升后的 `mov rax, rS; <scratch 中转>; mov rS, rax` 应合并成直接操作 rS。
 patternBody : List Instr
@@ -128,7 +133,7 @@ patternBody =
   ]
 
 patternPlan : RegPlan
-patternPlan = promoteLoops [(0, NClsScalar), (1, NClsScalar)] patternBody
+patternPlan = promoteLoops (frameOf [(0, NClsScalar), (1, NClsScalar)]) patternBody
 
 -- | 条件跳转的 fall-through 仍读 scratch：折叠不能把 `mov R11, R12` 删掉，
 --   否则后面的上界检查会读到过期寄存器。
@@ -143,7 +148,7 @@ branchScratchBody =
   ]
 
 branchScratchPlan : RegPlan
-branchScratchPlan = promoteLoops [] branchScratchBody
+branchScratchPlan = promoteLoops (frameOf []) branchScratchBody
 
 -- | `R11` 的每次读都必须先有写；折叠删掉定义后会立刻在这里暴露。
 scratchDefinedBeforeUse : List Instr -> Bool
@@ -173,7 +178,7 @@ liveChainBody =
   ]
 
 liveChainPlan : RegPlan
-liveChainPlan = promoteLoops [(0, NClsScalar), (1, NClsScalar)] liveChainBody
+liveChainPlan = promoteLoops (frameOf [(0, NClsScalar), (1, NClsScalar)]) liveChainBody
 
 -- | 循环里的 64-bit 立即数（常量除法的 magic）提到循环入口之前。
 hoistBody : List Instr
@@ -188,7 +193,7 @@ hoistBody =
   ]
 
 hoistPlan : RegPlan
-hoistPlan = promoteLoops [(0, NClsScalar)] hoistBody
+hoistPlan = promoteLoops (frameOf [(0, NClsScalar)]) hoistBody
 
 -- | 比较物化的 `xor rax, rax; cmp r9, k; setcc al; mov rbx, rax` 直接写 rbx。
 setccBody : List Instr
@@ -204,7 +209,7 @@ setccBody =
   ]
 
 setccPlan : RegPlan
-setccPlan = promoteLoops [(0, NClsScalar)] setccBody
+setccPlan = promoteLoops (frameOf [(0, NClsScalar)]) setccBody
 
 -- | 两个槽的往返区间互相嵌套：`noCompile` 的存放/读回包住 `multiOut` 的存放/读回。
 --   两次折叠不能用同一个 spill 临时寄存器，否则后一次存放会覆盖前一次还没读回的值。
