@@ -6,7 +6,7 @@ import Base
 import Vunac.Base.Check
 import Vunac.Core.Term
 import Vunac.Elab.Types
-export import Vunac.Elab.Term.Impl (checkArgsAtKinds, checkTypeAtKind, elabLocalSigType, inferLocalSigFuel, recordClauses)
+export import Vunac.Elab.Term.Impl (checkArgsAtKinds, checkTypeAtKind, checkDirectBodyFuel, elabLocalSigType, inferLocalSigFuel, recordClauses, rowNeedsDirect)
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWeight
 
@@ -93,6 +93,9 @@ boolAltGo a1 a2 a3 a4 a5 a6 a7 a8 = boolAltGoFuel 256 a1 a2 a3 a4 a5 a6 a7 a8
 export elabCatchAll : List (String, Term) -> Ctx -> Ec -> Value -> DtData -> List Value -> Value -> List (Pat, Expr) -> List CaseAlt -> Expr -> String -> Span -> Check (List CaseAlt, Ec)
 elabCatchAll a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 =
   elabCatchAllFuel 256 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12
+
+export checkDirectBody : List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
+checkDirectBody a1 a2 a3 a4 a5 = checkDirectBodyFuel (exprBudget 256 a4) a1 a2 a3 a4 a5
 
 export checkE : List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkE a1 a2 a3 a4 a5 = checkEFuel (exprBudget 256 a4) a1 a2 a3 a4 a5

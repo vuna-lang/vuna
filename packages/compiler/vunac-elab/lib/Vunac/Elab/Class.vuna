@@ -1576,7 +1576,13 @@ defTypeOfTbl tbl name =
 -- ---------------------------------------------------------------
 checkDefIn : List (String, Term) -> Ctx -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
 checkDefIn globals ctx0 ec pats body expected sp =
-  checkBinders globals ctx0 ec pats body expected sp
+  let
+    keep = ecIsDirect ec
+  in Check.bind (checkBinders globals ctx0 ec pats body expected sp) (
+      \p =>
+        case p of
+          (term, ec1) => OkC (term, ecSetDirect ec1 keep)
+    )
 
 export checkDef : List (String, Term) -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
 checkDef globals ec pats body expected sp = checkDefIn globals emptyCtx ec pats body expected sp
@@ -1625,8 +1631,21 @@ checkBodyAtEndFuel fuel globals ctx ec body expected sp =
     icFuel "binder check"
   else
     case forceVal ec expected of
-      VPi name implicit rig _row dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
-      _ => Check.bind (checkE globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
+      VPi name implicit rig row dom clo =>
+        let
+          ecDir = ecSetDirect ec (rowNeedsDirect ec row)
+        in if implicit then
+             if isDictDomain ec dom then
+               bindDictBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
+             else if isImplicitDomain ctx ec dom then
+               bindIndexBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
+             else
+               tcErr0 sp ImplicitParamKind
+           else
+             Check.bind (checkDirectBody globals ctx ecDir body expected) (
+                 \p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2))
+             )
+      _ => Check.bind (checkDirectBody globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
 
 checkBindersFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
 checkBindersFuel fuel globals ctx ec [] body expected sp =
@@ -1636,8 +1655,23 @@ checkBindersFuel fuel globals ctx ec [] body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi name implicit rig _row dom clo => if implicit then if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo [] body sp else tcErr0 sp ImplicitParamKind else Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ec body expected sp)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
-      _ => Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkE globals ctx ec body expected)) (\p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2)))
+      VPi name implicit rig row dom clo =>
+        let
+          ecDir = ecSetDirect ec (rowNeedsDirect ec row)
+        in if implicit then
+             if isDictDomain ec dom then
+               bindDictBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
+             else if isImplicitDomain ctx ec dom then
+               bindIndexBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
+             else
+               tcErr0 sp ImplicitParamKind
+           else
+             Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ecDir body expected sp)) (
+                 \p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2))
+             )
+      _ => Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkDirectBody globals ctx ec body expected)) (
+          \p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2))
+      )
 checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
   if fuel <= 0 then
     icFuel "binder check"
@@ -1645,18 +1679,25 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi name implicit rig _row dom clo =>
-        if implicit then
-          if isDictDomain ec dom then bindDictBinderFuel (fuel - 1) globals ctx ec rig name dom clo (pat :: rest) body sp else if isImplicitDomain ctx ec dom then bindIndexBinderFuel (fuel - 1) globals ctx ec rig name dom clo (pat :: rest) body sp else tcErr0 sp ImplicitParamKind
-        else
-          case pat of
-            PVar pname psp => bindOnePatternFuel (fuel - 1) globals ctx ec rig pname rest body dom clo (spanAtName pname (nodeRefSpan psp)) sp
-            PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ec rig "_" rest body dom clo (nodeRefSpan psp) sp
-            PAs _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
-            PCon _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
-            PInt _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
-            PStr _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
-            PRecord _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+      VPi name implicit rig row dom clo =>
+        let
+          ecDir = ecSetDirect ec (rowNeedsDirect ec row)
+        in if implicit then
+             if isDictDomain ec dom then
+               bindDictBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo (pat :: rest) body sp
+             else if isImplicitDomain ctx ec dom then
+               bindIndexBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo (pat :: rest) body sp
+             else
+               tcErr0 sp ImplicitParamKind
+           else
+             case pat of
+               PVar pname psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig pname rest body dom clo (spanAtName pname (nodeRefSpan psp)) sp
+               PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig "_" rest body dom clo (nodeRefSpan psp) sp
+               PAs _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+               PCon _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+               PInt _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+               PStr _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+               PRecord _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
       _ => tcErr0 sp DefMoreParams
 
 bindOnePatternFuel : Int -> List (String, Term) -> Ctx -> Ec -> Rig -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
