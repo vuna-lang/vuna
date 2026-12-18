@@ -1475,6 +1475,7 @@ parseRowAliasBody st =
     (expectSym st "<")
     (\st1 => if atSym st1 ">" then OkC ([], advance st1) else Vunac.Base.Check.step (parseRowAliasEntries (stateFuel st1) st1 []) (\entries, st2 => Vunac.Base.Check.bind (expectSym st2 ">") (\st3 => OkC (entries, st3))))
 
+-- | 行缩写的条目：逗号分隔的点号名（空表已在调用方处理）。
 parseRowAliasEntries : Int -> PState -> List Expr -> Check (List Expr, PState)
 parseRowAliasEntries fuel st acc =
   if fuel <= 0 then
