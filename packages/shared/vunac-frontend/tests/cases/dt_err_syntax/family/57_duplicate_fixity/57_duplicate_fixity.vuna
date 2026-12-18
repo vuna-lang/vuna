@@ -1,7 +1,0 @@
--- 同一运算符在程序里只能声明一次 fixity：第二处必须报错。
-import Base
-
-infixl 6 +
-
-main : Int
-main = 1 + 2

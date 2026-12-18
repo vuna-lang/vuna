@@ -1,4 +1,0 @@
-module Inner where
-
-export foo : Int
-foo = 42

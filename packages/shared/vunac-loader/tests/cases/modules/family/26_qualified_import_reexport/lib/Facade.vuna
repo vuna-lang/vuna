@@ -1,6 +1,0 @@
-module Facade where
-
-export import qualified Inner (foo)
-
-export bar : Int
-bar = Inner.foo - 42

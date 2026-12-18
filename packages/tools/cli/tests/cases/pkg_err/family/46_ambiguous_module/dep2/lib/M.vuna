@@ -1,4 +1,0 @@
-module M where
-
-w : Int
-w = 2

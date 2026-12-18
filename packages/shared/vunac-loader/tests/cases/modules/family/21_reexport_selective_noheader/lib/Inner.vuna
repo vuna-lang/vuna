@@ -1,9 +1,0 @@
--- 无模块头：隐式导出 f/g/h。
-export f : Int -> Int
-f x = x + 1
-
-export g : Int -> Int
-g x = x * 2
-
-export h : Int -> Int
-h x = x - 1

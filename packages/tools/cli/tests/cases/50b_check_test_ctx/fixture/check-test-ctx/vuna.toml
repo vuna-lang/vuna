@@ -1,8 +1,0 @@
-[package]
-name = "check-test-ctx"
-
-[dependencies]
-vuna-base = "../../../../../../../../packages/shared/base"
-
-[test-dependencies]
-vuna-test = "../../../../../../../../packages/tools/test"

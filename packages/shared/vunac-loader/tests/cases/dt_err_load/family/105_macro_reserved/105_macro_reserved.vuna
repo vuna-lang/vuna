@@ -1,4 +1,0 @@
-macro log e = e
-
-main : Int
-main = log! 1

@@ -1,4 +1,0 @@
-module Helper where
-
-export helperValue : Int
-helperValue = 20

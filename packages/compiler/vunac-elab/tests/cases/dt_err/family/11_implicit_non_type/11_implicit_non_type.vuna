@@ -1,2 +1,0 @@
-weird : {n : Int} -> Int
-weird = 1

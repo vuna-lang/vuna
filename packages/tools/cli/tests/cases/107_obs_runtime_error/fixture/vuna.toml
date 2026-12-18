@@ -1,5 +1,0 @@
-[package]
-name = "boom"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

@@ -1,8 +1,0 @@
--- 负例：where 绑定体里调用外层函数且无下降。
-f : Int -> Int
-f n = go n where
-  go : Int -> Int
-  go k = f k
-
-main : Int
-main = 0

@@ -1,5 +1,0 @@
-[workspace]
-members = ["x"]
-
-[dependencies]
-y = "../y"

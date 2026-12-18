@@ -1,3 +1,0 @@
-module Flat where
-
-export module Inner

@@ -1,4 +1,0 @@
-import Vuna.Base
-
-export answer : Int
-answer = Vuna.Base.answer + 2

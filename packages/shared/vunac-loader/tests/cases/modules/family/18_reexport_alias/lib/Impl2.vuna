@@ -1,4 +1,0 @@
-module Impl2 where
-
-export bump : Int -> Int
-bump x = x + 1

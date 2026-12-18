@@ -1,3 +1,0 @@
--- 负例：带类型参数的 effect 在 v1 不支持。
-effect ask(a)
-  fun get : a

@@ -1,3 +1,0 @@
-main : Int
-main = case False of
-  True => 1

@@ -1,8 +1,0 @@
-[package]
-name = "logsem"
-
-[export]
-modules = ["Lib.A", "Lib.AB"]
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

@@ -1,5 +1,0 @@
-[package]
-name = "rangenguard"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

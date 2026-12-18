@@ -1,0 +1,30 @@
+import Base
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+
+prog : Eff [ConsoleOp] Int
+prog =
+  do
+    _ <- consolePrint "hello"
+    pure 7
+
+mret : Int -> (Int, String)
+mret a = (a, "")
+
+mopH : (i : Type) -> (o : ConsoleOp i) -> (i -> (Int, String)) -> (Int, String)
+mopH i op k =
+  case op of
+    Print s =>
+      case k 0 of
+        (a, log) => (a, ("out:" ++ s ++ ";") ++ log)
+    EPrint s =>
+      case k 0 of
+        (a, log) => (a, ("err:" ++ s ++ ";") ++ log)
+
+main : Eff [ConsoleOp] Int
+main =
+  case runPure (handleConsole mret mopH prog) of
+    (n, log) =>
+      do
+        _ <- consolePrint ("mock " ++ log ++ "value " ++ strFromInt n ++ "\n")
+        pure 0

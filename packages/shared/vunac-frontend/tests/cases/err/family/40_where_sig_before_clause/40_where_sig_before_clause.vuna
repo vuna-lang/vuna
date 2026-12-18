@@ -1,5 +1,0 @@
-f : Int
-f = g
-  where
-    g = 1
-    g : Int

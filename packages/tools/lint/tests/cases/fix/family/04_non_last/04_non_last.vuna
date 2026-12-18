@@ -1,7 +1,0 @@
-f (a, b) =
-  case b of
-    0 => a
-    _ => b
-f other = 0
-
-main = f (1, 2)

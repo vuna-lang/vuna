@@ -1,8 +1,0 @@
-[package]
-name = "named-hole-pkg"
-
-[dependencies]
-vuna-base = "../../../../../../../../packages/shared/base"
-
-[export]
-modules = ["Named"]

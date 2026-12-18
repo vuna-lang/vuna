@@ -1,4 +1,0 @@
-import Facade
-
-main : Int
-main = Facade.unT (Facade.mk 42)

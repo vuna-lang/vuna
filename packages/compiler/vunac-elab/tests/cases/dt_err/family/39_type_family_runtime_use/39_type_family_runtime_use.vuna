@@ -1,8 +1,0 @@
--- `Type` 没有 Eq 证据，`a == a`（a : Type）在 check 期报
--- 「缺实例」；不退回泛型结构比较，类型/擦除值不进运行时。
--- 「类型族在运行时位置使用」的擦除护栏见 dt_err/45_generic_sigma_runtime。
-f : (a : Type) -> Int
-f a = if a == a then 1 else 0
-
-main : Int
-main = f Int

@@ -1,4 +1,0 @@
-module B where
-
-export foo : String -> Int
-foo x = 2

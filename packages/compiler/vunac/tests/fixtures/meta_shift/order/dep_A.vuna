@@ -1,9 +1,0 @@
-module Dep.A where
-
-import Base
-
-export mkA : Int
-mkA = f []
-
-f : {a : Type} -> List a -> Int
-f xs = 0

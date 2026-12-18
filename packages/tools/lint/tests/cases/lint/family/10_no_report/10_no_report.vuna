@@ -1,9 +1,0 @@
--- 不报的形态：多 clause 函数（规则只处理单 clause 顶层函数）。
-split [] subset = case subset of
-  [] => ""
-  _ => ""
-split (x :: _) subset = case subset of
-  [] => ""
-  _ => x
-
-main = 0

@@ -1,4 +1,0 @@
-# 出问题找谁。域归属与复核触发见 docs/OWNERS.md；
-# 评审规则由 scripts/github/github-branch-protection.sh 应用，本文件只回答「找谁」。
-
-* @running-grass

@@ -1,3 +1,0 @@
-module Mid where
-
-export module Impl

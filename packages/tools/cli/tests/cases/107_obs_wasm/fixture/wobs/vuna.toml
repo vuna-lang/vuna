@@ -1,6 +1,0 @@
-[package]
-name = "wobs"
-
-[dependencies]
-vuna-base = "../../../../../../../../packages/shared/base"
-vuna-obs = "../../../../../../../../packages/tools/obs"

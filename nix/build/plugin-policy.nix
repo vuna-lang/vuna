@@ -15,8 +15,6 @@ let
     automation = true;
     # devShell 的插件集合：always / tools（只有 tools 侧的 shell）/ false。
     checkShell = "always";
-    # CI 预热组：compiler / tools（只有 tools 组的预热）/ false。
-    prewarm = "compiler";
     # nixpkgs overlay 是否导出。
     overlay = true;
   };
@@ -30,7 +28,6 @@ let
     cli = {
       automation = false;
       checkShell = "tools";
-      prewarm = "tools";
       overlay = false;
     };
     target-wasm = {
@@ -38,16 +35,13 @@ let
     };
     cost = {
       checkShell = "tools";
-      prewarm = "tools";
       overlay = false;
     };
     lsp = {
       checkShell = "tools";
-      prewarm = "tools";
     };
     repl = {
       checkShell = "tools";
-      prewarm = "tools";
     };
     dev = {
       bundle = false;
@@ -72,11 +66,6 @@ let
   enumFields = {
     checkShell = [
       "always"
-      "tools"
-      false
-    ];
-    prewarm = [
-      "compiler"
       "tools"
       false
     ];

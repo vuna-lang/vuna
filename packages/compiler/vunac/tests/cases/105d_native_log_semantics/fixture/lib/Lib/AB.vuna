@@ -1,7 +1,0 @@
-module Lib.AB where
-
-import Base
-import Base.Log
-
-export abLog : Int
-abLog = logInfo "Lib.AB" "AB line"

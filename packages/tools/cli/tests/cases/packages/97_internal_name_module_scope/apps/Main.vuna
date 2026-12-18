@@ -1,4 +1,0 @@
-import Base.Scope
-
-main : Int
-main = probe

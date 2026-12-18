@@ -1,4 +1,0 @@
-module Clean where
-
-clean : Int -> Int
-clean x = x

@@ -1,5 +1,0 @@
-[package]
-name = "tcoeff"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

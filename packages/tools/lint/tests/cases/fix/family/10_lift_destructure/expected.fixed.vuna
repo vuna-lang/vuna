@@ -1,5 +1,0 @@
-first : (Int, Int) -> Int
-first (a, b) = a
-
-main : Int
-main = first (1, 2)

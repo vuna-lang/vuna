@@ -1,5 +1,0 @@
-import Base
-import Base.Data.Float as Float
-
-main : Int
-main = intFromFloat 2.75 + floatToIntTrunc (0.0 - 1.9)

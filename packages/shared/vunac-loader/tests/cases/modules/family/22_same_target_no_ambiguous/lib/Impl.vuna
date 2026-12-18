@@ -1,7 +1,0 @@
-module Impl where
-
-export foo : Int
-foo = 20
-
-export data Color(..) : Type where
-  Red : Color

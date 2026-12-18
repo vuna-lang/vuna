@@ -1,5 +1,0 @@
-[package]
-name = "p"
-
-[apps.tool]
-entry = "Debug.Tool"

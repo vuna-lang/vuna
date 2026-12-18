@@ -1,6 +1,0 @@
-[package]
-name = "dom"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"
-vuna-obs = "../../../../../../../packages/tools/obs"

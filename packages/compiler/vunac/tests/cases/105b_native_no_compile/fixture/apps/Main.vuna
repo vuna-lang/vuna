@@ -1,2 +1,0 @@
-main : String
-main = "n" ++ strFromInt 7

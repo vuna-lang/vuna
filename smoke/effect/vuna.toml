@@ -1,0 +1,5 @@
+[package]
+name = "smoke-effect"
+
+[dependencies]
+vuna-base = "../../packages/shared/base"

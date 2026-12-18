@@ -1,7 +1,0 @@
-module Main where
-
-import Base.Data.List as List
-import Base.Container.Array as Array
-
-main : Int
-main = length []

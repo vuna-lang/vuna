@@ -1,3 +1,0 @@
--- app 模块的 `module` 头可选：无头文件按路径得到模块名 `Apps.Unheaded`。
-export bump : Int -> Int
-bump x = x + 1

@@ -1,5 +1,0 @@
--- `main` 是单参数箭头，但 domain 不是 `Unit`：入口形状只有 `Eff r a` 与
--- `() ->{r} a` 两种（`TC_MainEntryUnsupported`）。`main : Eff [] (Int -> Int)`
--- 剥掉动作层后才是函数类型，命中 `TC_MainArity`（夹具在 vunac-elab/dt_err）。
-main : Int -> Int
-main x = x

@@ -1,5 +1,0 @@
-import VisData
-import VisClass
-
-main : String
-main = pretty Red

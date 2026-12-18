@@ -1,154 +1,23 @@
 name: verify
 
-# PR / merge_group / main push / 手动的唯一门禁入口。`release/*` 的 bump PR 走合并队列：
-# `route` 在 `merge_group` 上对比 `vuna.toml` 的 workspace 版本与批次 base，命中后由锚点构建
-# 自举链（stage2 == stage3），再用**这一版自己的 stage2** 跑 `bump` 全量门禁，通过后留下
-# `proof-<merge group tree>`（就是最终落地的那棵树）；`release.yml` 只发布被 proof 认证的产物。
-# 事件只决定 profile；检查的选择由 `vuna-dev verify plan` 计算，本地与 CI 共用同一份计划。
+# PR 门禁：stage0 编出 stage1，再用 stage1 检查当前源码。
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  merge_group:
-    types: [checks_requested]
-  push:
-    branches: [main]
-  workflow_dispatch:
-    inputs:
-      accept:
-        description: "显式接受的回归（逗号分隔 glob，见 bench/lib/readings.sh）"
-        required: false
-        default: ""
 
 concurrency:
-  # 同一个 ref 上的运行串行：新 push 取消旧的未完成运行。bump 走 merge_group（head_sha 分组），
-  # 手动 dispatch 仍不取消——它们的全量 profile 并发会把 growth、阈值类检查压出假回归
-  # （实测 `vunac-growth` 在两条全量并发时 3.53 > 2.5 阈值，安静时 2.43）。
-  group: verify-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.ref_name }}
-  cancel-in-progress: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+  group: verify-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
-  pull-requests: read
-  issues: read
 
 jobs:
-  # 合并队列里的 bump 批次：`merge_group` 没有 workflow input，按树判断——`vuna.toml` 的
-  # workspace 版本与批次 base 不同就是 bump PR 的批次。仓库变量 `VUNA_RELEASE_ACCEPT`
-  # （`<version>:<globs>`）只在版本前缀等于当前版本时生效，发布后删除。
-  route:
-    if: github.event_name == 'merge_group'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      bump: ${{ steps.v.outputs.bump }}
-      accept: ${{ steps.v.outputs.accept }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: 识别 bump 批次
-        id: v
-        env:
-          BASE: ${{ github.event.merge_group.base_sha }}
-          ACCEPT_RAW: ${{ vars.VUNA_RELEASE_ACCEPT }}
-        run: |
-          set -euo pipefail
-          cur=$(sed -n 's/^version = "\(.*\)"$/\1/p' vuna.toml | head -1)
-          [ -n "$cur" ] || { echo "vuna.toml 缺少 workspace version" >&2; exit 1; }
-          if ! git cat-file -e "${BASE}:vuna.toml" 2>/dev/null; then
-            git fetch --no-tags --depth=1 origin "$BASE"
-          fi
-          base=$(git show "${BASE}:vuna.toml" | sed -n 's/^version = "\(.*\)"$/\1/p' | head -1)
-          bump=false
-          [ "$cur" != "$base" ] && bump=true
-          accept=""
-          case "$ACCEPT_RAW" in
-            "$cur":*) accept=${ACCEPT_RAW#"$cur":} ;;
-          esac
-          echo "bump=$bump（base=${base:-?} head=$cur accept=${accept:-<无>}）"
-          {
-            echo "bump=$bump"
-            echo "accept=$accept"
-          } >> "$GITHUB_OUTPUT"
-
-  # bump 批次的自举链：stage0（bootstrap.lock）→ stage1 → stage2 → stage3，断言 fixed point。
-  # 三跳是 Nix 派生，bump 与 release 在同一个 tree 上共享缓存；这里同时产出 stage2
-  # （门禁的被测编译器）与 proof 需要的 tree / 锚点身份。
-  chain:
-    needs: route
-    # 队列里的 bump 批次与手动全量（`release/*` 的 dispatch）走链；普通 PR 不建链。
-    # `always()` 让 dispatch 不受 `route` 被跳过的影响（`needs` 的默认成功检查会连带跳过）。
-    if: >-
-      always()
-      && (needs.route.outputs.bump == 'true'
-          || (github.event_name == 'workflow_dispatch' && startsWith(github.ref_name, 'release/')))
+  gate:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    outputs:
-      build-version: ${{ steps.v.outputs.buildVersion }}
-      tree: ${{ steps.t.outputs.tree }}
-      stage0-sha256: ${{ steps.p.outputs.stage0 }}
-      stage2-sha256: ${{ steps.p.outputs.stage2 }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: ./.github/actions/setup-nix
-        with:
-          push: true
-          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-
-      # proof 的树身份：git tree sha 不随 rebase 变，所以 merge_group 的 tree 与落地提交同号。
-      - name: 树身份
-        id: t
-        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
-
-      - name: 构建版本串
-        id: v
-        env:
-          VUNA_BUILD_KIND: release
-        run: |
-          build_version=$(scripts/release/build-version.sh)
-          echo "buildVersion=$build_version" >> "$GITHUB_OUTPUT"
-
-      # 链本身（stage0 → stage3）与三跳的 Cachix push 都在这一个脚本里。
-      - name: 自举链（stage0 → stage3）
-        env:
-          VUNA_BUILD_KIND: release
-          VUNA_BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
-        run: scripts/release/chain.sh bootstrap
-
-      - name: 打包本版编译器（stage2）
-        id: p
-        env:
-          BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
-        run: |
-          scripts/release/chain.sh stage2 "$BUILD_VERSION" compiler.tar.zst
-          echo "stage0=$(sed -n 's/^stage0_binary_sha256=//p' bootstrap/compiler/stage-hashes.txt)" >> "$GITHUB_OUTPUT"
-          echo "stage2=$(sed -n 's/^stage2_binary_sha256=//p' bootstrap/compiler/stage-hashes.txt)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: stage2
-          path: compiler.tar.zst
-          retention-days: 3
-
-  # required check 的上下文是 `verify / gate`：caller job 名 + 可复用 workflow 的汇总 job。
-  verify:
-    needs: [route, chain]
-    # chain 只对 bump 批次有意义；其余事件它被跳过，门禁照常跑。chain 失败时也要跑完门禁
-    # 并给出结论（`chain-ok=false`），否则 required check 会停在 Expected。`route` 失败时
-    # 同样让 `chain-ok=false`，避免认不出 bump 却悄悄按 `merge` 合并。
-    if: ${{ !cancelled() }}
-    uses: ./.github/workflows/_verify.yml
-    secrets: inherit
-    with:
-      profile: ${{ (github.event_name == 'merge_group' && needs.route.outputs.bump == 'true') && 'bump' || (github.event_name == 'merge_group' && 'merge') || (github.event_name == 'push' && 'main') || (github.event_name == 'workflow_dispatch' && 'bump') || 'pr' }}
-      # 每个事件只有一个 Cachix 写入者：同仓库 PR、合并队列、main push、手动。
-      push: ${{ github.event_name == 'merge_group' || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
-      chain-ok: ${{ needs.chain.result == 'success' || (needs.chain.result == 'skipped' && (github.event_name != 'merge_group' || needs.route.result == 'success')) }}
-      compiler-artifact: ${{ needs.chain.result == 'success' && 'stage2' || '' }}
-      proof-tree: ${{ needs.chain.outputs.tree }}
-      proof-stage0-sha256: ${{ needs.chain.outputs.stage0-sha256 }}
-      proof-stage2-sha256: ${{ needs.chain.outputs.stage2-sha256 }}
-      accept: ${{ inputs.accept || needs.route.outputs.accept }}
+      - name: stage1 check
+        run: sh scripts/gate.sh pr

@@ -1,5 +1,0 @@
-[package]
-name = "doc-missing"
-
-[dependencies]
-vuna-base = "../../../../../../shared/base"

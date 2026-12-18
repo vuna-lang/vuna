@@ -1,6 +1,0 @@
-module ScopePrivate where
-
-import ScopeDep
-
-priv : Int
-priv = hiddenHelper 1

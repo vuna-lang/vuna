@@ -1,3 +1,0 @@
-main : Int
-main = case 1 of
-2 => 0

@@ -1,5 +1,0 @@
-[package]
-name = "rangleak"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

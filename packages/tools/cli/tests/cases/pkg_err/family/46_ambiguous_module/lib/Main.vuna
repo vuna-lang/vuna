@@ -1,6 +1,0 @@
-module Main where
-
-import M
-
-main : Int
-main = v

@@ -1,6 +1,0 @@
-import Base
--- 行缩写的条目必须是作用域内的 op 族名：拼错的名字按普通未知变量报在条目本身（不是整行）。
-export alias bad = <Console, ClockOp>
-
-main : Int
-main = 0

@@ -1,5 +1,0 @@
-f : Int -> Int -> Int
-f x = \x => x
-
-main : Int
-main = f 1 2

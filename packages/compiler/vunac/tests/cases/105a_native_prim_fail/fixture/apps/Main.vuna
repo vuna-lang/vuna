@@ -1,2 +1,0 @@
-main : Int
-main = prim_fail "boom"

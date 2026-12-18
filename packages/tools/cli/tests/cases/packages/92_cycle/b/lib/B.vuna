@@ -1,4 +1,0 @@
-module B where
-
-export bValue : String
-bValue = "b"

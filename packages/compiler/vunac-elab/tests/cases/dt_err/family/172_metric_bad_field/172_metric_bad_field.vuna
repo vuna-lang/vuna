@@ -1,6 +1,0 @@
-record Point where
-  x : Int
-metric field y
-
-main : Int
-main = 0

@@ -1,5 +1,0 @@
-import Base
-import Base.Data.Vec as Vec
-
-main : String
-main = substTemplate "x=<0>, y=<1>, z=<9>; <>." ["A", "B"]

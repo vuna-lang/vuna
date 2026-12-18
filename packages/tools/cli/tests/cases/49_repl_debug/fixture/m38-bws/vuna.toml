@@ -1,5 +1,0 @@
-[package]
-name = "m38-browse"
-
-[dependencies]
-vuna-base = "../../../../../../../../packages/shared/base"

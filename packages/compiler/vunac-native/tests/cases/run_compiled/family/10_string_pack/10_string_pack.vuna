@@ -1,3 +1,0 @@
-import Base
-main : String
-main = strPack (strUnpack "hi")

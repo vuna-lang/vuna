@@ -1,5 +1,0 @@
-f : a -> a
-f a = a
-
-main : Int
-main = f 1

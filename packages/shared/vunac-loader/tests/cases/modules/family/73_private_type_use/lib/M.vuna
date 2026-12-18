@@ -1,7 +1,0 @@
-module M where
-
-data _T : Type where
-  MkT : Int -> _T
-
-export pub : Int
-pub = 0

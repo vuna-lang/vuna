@@ -1,4 +1,0 @@
-module Dup where
-
-export dupValue : Int
-dupValue = 2

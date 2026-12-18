@@ -1,7 +1,0 @@
-module Vuna.Shape where
-
-export data Shape : Type where
-  Circle : Int -> Shape
-
-export mkCircle : Int -> Shape
-mkCircle r = Circle r
