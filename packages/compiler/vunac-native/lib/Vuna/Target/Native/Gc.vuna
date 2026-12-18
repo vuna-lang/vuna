@@ -545,7 +545,7 @@ gcQuarantinePushFn =
   rtFunc
     "gc_quarantine_push"
     16
-    [IMov (OpMem (SlotRef 0)) (OpReg Rdi), IMov (OpMem (SlotRef 1)) (OpReg Rsi), IMov (OpReg Rax) (OpRip gcCountLabel), IMov (OpMem (PtrRef Rdi 8)) (OpReg Rax), IMov (OpReg Rcx) (OpImm 1), ILockXadd64 (OpRip gcQuarantinePosLabel) Rcx, IMov (OpReg R8) (OpRip gcQuarantineLabel), IBinReg "sub" R8 (OpImm 1), IBinReg "and" Rcx (OpReg R8), IBinReg "shl" Rcx (OpImm 3), ILea R9 gcQuarantineTabLabel, IBinReg "add" R9 (OpReg Rcx), IMov (OpReg Rax) (OpMem (SlotRef 0)), IXchg64 (OpMem (PtrRef R9 0)) Rax, ITest Rax Rax, IJcc "jz" ".Lgqp_done", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "gc_free_push_global"), IRet]
+    [IMov (OpMem (SlotRef 0)) (OpReg Rdi), IMov (OpMem (SlotRef 1)) (OpReg Rsi), IMov (OpReg Rax) (OpRip gcCountLabel), IMov (OpMem (PtrRef Rdi 8)) (OpReg Rax), IMov (OpReg Rcx) (OpImm 1), ILockXadd64 (OpRip gcQuarantinePosLabel) Rcx, IMov (OpReg R8) (OpRip gcQuarantineLabel), IBinReg "sub" R8 (OpImm 1), IBinReg "and" Rcx (OpReg R8), IBinReg "shl" Rcx (OpImm 3), ILea R9 gcQuarantineTabLabel, IBinReg "add" R9 (OpReg Rcx), IMov (OpReg Rax) (OpMem (SlotRef 0)), IXchg64 (OpMem (PtrRef R9 0)) Rax, ITest Rax Rax, IJcc "jz" ".Lgqp_done", IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "gc_free_push_global"), ILabel ".Lgqp_done", IRet]
 
 -- | 把隔离到期的块挂回全局尺寸类链：`代数 + 容量 <= rt_gc_count` 即已隔离 `N` 轮回收。
 --   只在 GC 主线程调用；返回释放后仍在环里的块数（写进
