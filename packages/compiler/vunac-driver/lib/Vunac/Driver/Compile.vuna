@@ -36,8 +36,6 @@ import Vunac.Driver.Compile.BuildMeta
 import Vunac.Driver.Compile.IfaceStore
 import Vunac.Driver.Compile.UnitMemo
 import Vunac.Driver.Iface
-import Vunac.Driver.BuiltinState
-import Vunac.Builtin
 import Vunac.Base.Diagnostic.Codec
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
@@ -475,7 +473,7 @@ closureModOfRoot name m = m.cmPkg == name
 closureModsOfRoots : List ClosureMod -> List Root -> List ClosureMod
 closureModsOfRoots raw roots =
   dedupClosureMods
-    (concatMap (\r => filter (\m => closureModOfRoot (rootName r) m || isBuiltinModule m.cmName) raw) roots)
+    (concatMap (\r => filter (\m => closureModOfRoot (rootName r) m) raw) roots)
 
 -- 本包 `lib/` 与本包 `apps/` 的 `rootName` 相同，按 rootName 投影会重复收集**同一个
 -- 源文件**；按路径去重，不能按模块名——不同依赖包可以各导出一个同名模块，那一层
@@ -527,7 +525,7 @@ ifacesForContextEff ctx =
     pure (
         case states of
           Nothing => Nothing
-          Just xs => Just (withBuiltinIfaces ctx xs)
+          Just xs => Just xs
       )
 
 export depModsOf : PackageContext -> List ClosureMod -> List ClosureMod
@@ -558,7 +556,7 @@ depIfacesOfWithAt memo raw fuel ctx mods =
                 _ = log! "debug" "iface-reject=dep-iface-missing"
               in do
                 pure Nothing
-          Just ps => pure $ Just $ withBuiltinIfaces ctx $ map secondOf ps
+          Just ps => pure $ Just $ map secondOf ps
 
 -- | 无 manifest 的单文件入口检查：按入口 import 闭包复用/回写依赖包（base）接口。
 --
@@ -600,7 +598,7 @@ hasBaseImport (n :: rest) = if n == "Base" || startsWith "Base." n then True els
 -- | 依赖过滤用：入口闭包里真正要用到的依赖模块（字段访问需要类型标注，抽成具名函数）。
 adhocNeededDep : PackageContext -> List String -> ClosureMod -> Bool
 adhocNeededDep ctx needed m =
-  isDepModOf ctx m && not (isBuiltinModule (closureName m)) && memName (closureName m) needed
+  isDepModOf ctx m && memName (closureName m) needed
 
 -- | 模块属于包 `p`。
 modInPkg : String -> ClosureMod -> Bool
@@ -626,7 +624,7 @@ adhocEntryAt memo ctx entry mods neededDeps =
     case hit of
       Just ifaces =>
         do
-          checked <- dtCheckTargetWithIfacesParts ctx (TargetEntry entry) (withBuiltinIfaces ctx ifaces)
+          checked <- dtCheckTargetWithIfacesParts ctx (TargetEntry entry) ifaces
           case checked of
             -- 安全阀：接口装配报错时以全量为准（缺依赖 / 闭包不全的诊断不能冒充真实错误）。
             ErrC _ => dtCheck ctx entry
@@ -693,7 +691,7 @@ adhocUnitsOf ctx checked pkg sources depTbl (n :: rest) clean acc =
   case sourceInfoOf n sources of
     Nothing => adhocUnitsOf ctx checked pkg sources depTbl rest clean acc
     Just si =>
-      case elabUnitOfModule pkg si depTbl [] clean (builtinIfacesFor ctx) checked.checkedModules checked.checkedProgram (ifaceLocNorm ctx) n of
+      case elabUnitOfModule pkg si depTbl [] clean ([]) checked.checkedModules checked.checkedProgram (ifaceLocNorm ctx) n of
         ErrC _ => adhocUnitsOf ctx checked pkg sources depTbl rest clean acc
         OkC st =>
           adhocUnitsOf ctx checked pkg sources depTbl rest (append clean [st]) (append acc [st])
@@ -785,7 +783,7 @@ depPairsOfPkgAt memo raw fuel ctx mods p =
 -- `Core`（生成内建产物）时走正常路径。
 probeableDepMods : PackageContext -> String -> List ClosureMod -> List ClosureMod
 probeableDepMods ctx p mods =
-  filter (\m => not (isBuiltinModule (modNameOf m)) || ctxOwnsBuiltin ctx) (filter (pkgEq p) mods)
+  filter (pkgEq p) mods
 
 probeRequired : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Maybe (List (ClosureMod, ElabUnit)))
 probeRequired memo ctx mods p =
@@ -1167,50 +1165,6 @@ collectClean dirty0 cands =
 modNameIn : List String -> ClosureMod -> Bool
 modNameIn names m = memName m.cmName names
 
--- 未命中原因的兜底：状态读不到却又拿不到更具体的原因时按缺失处理。
-missReasonOf : Maybe String -> String
-missReasonOf (Just r) = r
-missReasonOf Nothing = "no-iface"
-
--- 单个未命中模块的 (名字, 原因)；`--explain` 专用（会重读一次帧头）。
-missPairEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (String, String)
-missPairEff ctx m =
-  do
-    r <- elabUnitMissReasonEff ctx m
-    pure (m.cmName, missReasonOf r)
-
--- ---------------------------------------------------------------
--- `--explain`：逐模块给出 hit / stale:<原因>
---
--- 判据与检查路径共用（读不到接口 / 重导出脏），不另造一套失效规则。
--- 只描述本包模块；依赖递归构建由 `dep-build=<pkg>` 行单独报告。
--- ---------------------------------------------------------------
-explainContextEff : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List String)
-explainContextEff ctx =
-  do
-    mods <- ifaceModsEff ctx
-    reads <- mapEff (readOneElabUnit ctx) (selfModsOf ctx mods)
-    let
-      own = selfModsOf ctx mods
-      ownNames = map modNameOf own
-      cands = readElabUnits reads
-      candNames = map euNameOf cands
-      missing = filter (\n => not (memName n candNames)) ownNames
-      dirty = dirtyFix (length cands + 1) [] cands
-      hits = filter (\n => not (memName n missing) && not (memName n dirty)) ownNames
-      reexported = filter (\n => memName n dirty) ownNames
-      pkg = contextPackageName ctx
-      missingMods = filter (modNameIn missing) own
-    in do
-      stale <- mapEff (missPairEff ctx) missingMods
-      let
-        staleLines = map (\p => "explain ${pkg} ${firstOf p} stale:${secondOf p}") stale
-        lines = append (map (\n => "explain ${pkg} ${n} hit") hits) $ append staleLines $ map (\n => "explain ${pkg} ${n} stale:reexport-dirty") reexported
-      in pure (Sort.mergeSort lines)
-
-export explainPackageEff : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List String)
-explainPackageEff pkg = explainContextEff (packageContext pkg)
-
 -- | 同 `ownCleanInfo`，闭包由调用方传入（复用摘要路径的那次扫描）。
 export ownCleanModulesWith : {r : Row} -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe (List ElabUnit))
 ownCleanModulesWith ctx mods = ownCleanInfoWith ctx mods
@@ -1348,7 +1302,7 @@ writeIfaceShadowGo memo ctx checked pre clean =
           -- 完整性判据 = 导出面（不是 lib 根全部文件）。
           required = exportedOwnOf ctx (map moduleNameOf checked.checkedModules) own
         in do
-          case elabUnitOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean (builtinIfacesFor ctx) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) of
+          case elabUnitOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean ([]) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) of
             ErrC e =>
               do
                 let
@@ -1496,386 +1450,6 @@ cleanForWrite memo wantWarnings ctx mods =
             Just xs => xs
             Nothing => []
         )
-
--- | 模块级精化对拍：对每个本包模块，用「只带导入接口」精化一次，与全量程序里的
--- 同一模块比较 datas / defs / globals / insts / classes 的规范哈希。
-export auditModuleElabEff : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String))
-auditModuleElabEff ctx =
-  do
-    mods <- ifaceModsEff ctx
-    let names = map modNameOf (selfModsOf ctx mods)
-    fullR <- dtCheckTargetParts ctx (TargetModules names)
-    case fullR of
-      ErrC e => pure (ErrC e)
-      OkC (_, fullPkg) =>
-        let
-          states = mapMaybe (auditIfOf ctx fullPkg) names
-        in do
-          let
-            haveNames = map euNameOf states
-            missingNames = filter (\n => not (memName n haveNames)) names
-            missingText = if missingNames == [] then "none" else join "," missingNames
-            status = if missingNames == [] then " ok" else " error"
-            header = ["audit-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${missingText}${status}"]
-          lines <- mapEff (auditOne ctx fullPkg states) names
-          pure $ OkC $ append header lines
-
--- | 用整程序结果构造单模块的接口视图（对拍上下文）。
-auditIfOf : PackageContext -> CheckedPackage -> String -> Maybe ElabUnit
-auditIfOf ctx fullPkg n =
-  case elabUnitOfModule (contextPackageName ctx) (SourceInfo "" "" 0 0) [] [] [] (builtinIfacesFor ctx) fullPkg.checkedModules fullPkg.checkedProgram (ifaceLocNorm ctx) n of
-    OkC st => Just st
-    ErrC _ => Nothing
-
--- | 对单个模块做「只带导入接口」精化，并与全量结果比较。
-auditOne : {r : Row} -> PackageContext -> CheckedPackage -> List ElabUnit -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) String
-auditOne ctx fullPkg states name =
-  let
-    clean = filter (\st => euNameOf st /= name) states
-  in do
-    r <- dtCheckTargetIncrementalParts ctx (TargetModules [name]) [] clean
-    pure (
-        case r of
-          ErrC e => "audit ${name} error ${diagText e}"
-          OkC (_, pkg) =>
-            let
-              hashesF = moduleViewHashes (builtinIfacesFor ctx) [] fullPkg.checkedModules fullPkg.checkedProgram name
-              hashesI = moduleViewHashes (builtinIfacesFor ctx) clean pkg.checkedModules pkg.checkedProgram name
-            in case (hashesF, hashesI) of
-              (Just a, Just b) =>
-                let
-                  line = auditLine name a b
-                in if line == "audit ${name} ok" then line else line ++ partDiffs (moduleDefParts (builtinIfacesFor ctx) [] fullPkg.checkedModules fullPkg.checkedProgram name) (moduleDefParts (builtinIfacesFor ctx) clean pkg.checkedModules pkg.checkedProgram name)
-              _ => "audit ${name} no-view"
-      )
-
--- | 差异定义统计：类型段 / 体段 / 缺失 / 首个差异名。
-partDiffs : Maybe (List (String, String, String)) -> Maybe (List (String, String, String)) -> String
-partDiffs Nothing _ = ""
-partDiffs _ Nothing = ""
-partDiffs (Just a) (Just b) =
-  let
-    tblB = HashMap.insertAll (map (\p => (keyOf p, p)) b) (HashMap.fromList [])
-    tblA = HashMap.insertAll (map (\p => (keyOf p, True)) a) (HashMap.fromList [])
-    tyDiffer = filter (\p => recTy p /= tyOfPart p tblB) a
-    bodyDiffer = filter (\p => recBody p /= bodyOfPart p tblB) a
-    missingB = filter (\p => not (HashMap.member (keyOf p) tblA)) b
-    firsts = filter (\p => recTy p /= tyOfPart p tblB || recBody p /= bodyOfPart p tblB) a
-    first =
-      case firsts of
-        [] => ""
-        x :: _ => keyOf x
-  in " dpart ty=${strFromInt (length tyDiffer)} body=${strFromInt (length bodyDiffer)} missing=${strFromInt (length missingB)} first=${first}"
-
--- | 三元组的定义名。
-keyOf : (String, String, String) -> String
-keyOf p = p.t3_0
-
--- | 三元组的类型编码。
-recTy : (String, String, String) -> String
-recTy p = p.t3_1
-
--- | 三元组的体编码。
-recBody : (String, String, String) -> String
-recBody p = p.t3_2
-
--- | 查对照表的类型编码。
-tyOfPart : (String, String, String) -> HashMap String (String, String, String) -> String
-tyOfPart p tbl =
-  case HashMap.lookup p.t3_0 tbl of
-    Just q => q.t3_1
-    Nothing => ""
-
--- | 查对照表的体编码。
-bodyOfPart : (String, String, String) -> HashMap String (String, String, String) -> String
-bodyOfPart p tbl =
-  case HashMap.lookup p.t3_0 tbl of
-    Just q => q.t3_2
-    Nothing => ""
-
--- | 单模块五段哈希的比较行。
-auditLine : String -> List String -> List String -> String
-auditLine name a b =
-  let
-    diffs = diffFields ["datas", "defs", "globals", "insts", "classes"] a b
-  in if length diffs == 0 then "audit ${name} ok" else "audit ${name} diff ${join "," diffs}"
-
--- | 逐段比较，返回不一致的段名。
-diffFields : List String -> List String -> List String -> List String
-diffFields [] _ _ = []
-diffFields (_ :: _) [] _ = []
-diffFields (_ :: _) _ [] = []
-diffFields (n :: ns) (x :: xs) (y :: ys) =
-  if x == y then diffFields ns xs ys else n :: diffFields ns xs ys
-
--- | 模块级 lowering 对拍：每个模块单独 lowering，与整程序 unit 的同一模块切片比较
--- 定义元数据 / SCC 分组 / 类型声明；跨模块 SCC 单独报告（这些模块不能独立成单元）。
-export auditModuleIrEff : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String))
-auditModuleIrEff ctx =
-  do
-    mods <- ifaceModsEff ctx
-    let names = map modNameOf (selfModsOf ctx mods)
-    fullR <- dtCheckTargetParts ctx (TargetModules names)
-    case fullR of
-      ErrC e => pure (ErrC e)
-      OkC (_, fullPkg) =>
-        let
-          prog = fullPkg.checkedProgram
-          states = mapMaybe (auditIfOf ctx fullPkg) names
-          owners = map (\st => unitOwnersOfCached (euNameOf st) (euCachedOf st)) states
-          meta = splitMetaOf owners fullPkg.checkedEntryDecls
-          defTbl = meta.smDefOwnerT
-          dataTbl = meta.smDataOwnerT
-          allDefs = prog.dtProgDefs
-          allDatas = prog.dtProgDatas
-        in pure (
-            Vunac.Base.Check.bind (mkLwEnv allDatas allDefs prog.dtProgGlobals "") (
-                \env0 =>
-                  let
-                    env = lwEnvWithEntryMain (fromMaybe "" prog.dtProgEntryMain) env0
-                  in Vunac.Base.Check.bind (checkProgramOf env) (
-                      \_ =>
-                        Vunac.Base.Check.bind (lowerUnitAfterChecks env (map defNameOf allDefs) (map dataNameOf allDatas)) (
-                            \whole =>
-                              Vunac.Base.Check.bind (lowerModulesProgramOf env) (
-                                  \assembled =>
-                                    let
-                                      haveNames = map euNameOf states
-                                      missingNames = filter (\n => not (memName n haveNames)) names
-                                      missingText = if missingNames == [] then "none" else join "," missingNames
-                                      stateStatus = if missingNames == [] then " ok" else " error"
-                                      wholeDefs = concatMap irGroupDefs whole.irUnitGroups
-                                      cross = crossGroups defTbl whole.irUnitGroups
-                                      crossOwners = uniqueStrings (concatMap (groupOwners defTbl) cross)
-                                      crossText = if crossOwners == [] then "none" else join "," crossOwners
-                                      header = ["audit-ir-states ${strFromInt (length states)}/${strFromInt (length names)} missing=${missingText}${stateStatus}", "audit-ir-scc cross=${strFromInt (length cross)} owners=${crossText}", auditAssemblyLine whole assembled]
-                                    in case Vunac.Base.Check.traverse (auditIrOne env defTbl dataTbl allDatas allDefs whole wholeDefs crossOwners) names of
-                                      ErrC e => ErrC e
-                                      OkC lines => OkC (append header lines)
-                                )
-                          )
-                    )
-              )
-          )
-
--- | `DtDef` 名字投影。
-defNameOf : DtDef -> String
-defNameOf d = dtDefName d
-
--- | `DtData` 名字投影。
-dataNameOf : DtData -> String
-dataNameOf d = dtDataName d
-
--- | 模块装配与整程序 unit 的对拍行：定义顺序 / 分组 / 类型声明 / 入口 / 规范化体。
-auditAssemblyLine : IrUnit -> IrProgram -> String
-auditAssemblyLine whole assembled =
-  let
-    asm = assembled.irProgUnit
-    asmDefs = concatMap irGroupDefs asm.irUnitGroups
-    wholeDefs = concatMap irGroupDefs whole.irUnitGroups
-    defsOk = sameStrings (map irDefName asmDefs) (map irDefName wholeDefs)
-    groupsOk =
-      sameGroupMetas (map groupMetaOf asm.irUnitGroups) (map groupMetaOf whole.irUnitGroups)
-    declsOk = declKeyOf asm.irUnitTyDecls == declKeyOf whole.irUnitTyDecls
-    entryOk = entryKeyOf asm.irUnitEntry == entryKeyOf whole.irUnitEntry
-    bodiesOk = bodyKeyOf asmDefs == bodyKeyOf wholeDefs
-    detail =
-      if defsOk then
-        ""
-      else
-        " ${firstDefDiff (map irDefName asmDefs) (map irDefName wholeDefs)} ${firstGroupDiff (map groupMetaOf asm.irUnitGroups) (map groupMetaOf whole.irUnitGroups)}"
-  in if defsOk && groupsOk && declsOk && entryOk && bodiesOk then
-    "audit-ir-assembly ok"
-  else
-    "audit-ir-assembly diff defs=${irBoolText defsOk} groups=${irBoolText groupsOk} decls=${irBoolText declsOk} bodies=${irBoolText bodiesOk} entry=${irBoolText entryOk}${detail}"
-
--- | 第一个定义名差异（诊断用）。
-firstDefDiff : List String -> List String -> String
-firstDefDiff [] [] = "defs-ok"
-firstDefDiff [] (b :: _) = "extra:${b}"
-firstDefDiff (a :: _) [] = "missing:${a}"
-firstDefDiff (a :: restA) (b :: restB) =
-  if a == b then firstDefDiff restA restB else "first:${a}|${b}"
-
--- | 入口的规范编码。
-entryKeyOf : Maybe IrEntry -> String
-entryKeyOf e = encodeUnit (IrUnit [] [] False [] e)
-
--- | 单个模块的 lowering 对拍。
-auditIrOne : LwEnv -> HashMap String String -> HashMap String String -> List DtData -> List DtDef -> IrUnit -> List IrDef -> List String -> String -> Check String
-auditIrOne env defTbl dataTbl allDatas allDefs whole wholeDefs crossOwners name =
-  let
-    unitDatas = filter (\d => ownerOfName dataTbl (dataNameOf d) == name) allDatas
-    unitDefs = filter (\d => ownerOfName defTbl (defNameOf d) == name) allDefs
-  in case lowerUnitCheckedFrom (lwEnvWithUnit name env) unitDatas unitDefs of
-    ErrC e => ErrC e
-    OkC unit =>
-      let
-        unitDefList = concatMap irGroupDefs unit.irUnitGroups
-        wholeDefList = filter (\d => ownerOfName defTbl (irDefName d) == name) wholeDefs
-        wholeGroups = filter (\g => allOwnedBy defTbl name g) whole.irUnitGroups
-        wholeDecls = filter (\d => ownerOfName dataTbl (tyDeclNameOf d) == name) whole.irUnitTyDecls
-        defOk = sameDefMetas (sortDefs unitDefList) (sortDefs wholeDefList)
-        groupOk = sameGroupSets (map groupMetaOf unit.irUnitGroups) (map groupMetaOf wholeGroups)
-        groupDiff = firstGroupDiff (map groupMetaOf unit.irUnitGroups) (map groupMetaOf wholeGroups)
-        declOk = declKeyOf unit.irUnitTyDecls == declKeyOf wholeDecls
-        bodyOk = bodyKeyOf unitDefList == bodyKeyOf wholeDefList
-        bodyDiff = firstBodyDiff unitDefList wholeDefList
-      in if memName name crossOwners then
-        OkC ("audit-ir ${name} xmodule")
-      else if defOk && groupOk && declOk && bodyOk then
-        OkC ("audit-ir ${name} ok")
-      else
-        OkC
-          ("audit-ir ${name} diff defs=${irBoolText defOk} groups=${irBoolText groupOk} decls=${irBoolText declOk} bodies=${irBoolText bodyOk} ${bodyDiff} ${groupDiff}")
-
--- | 归属表查询（缺失给空串；缺失本身会在 SCC / 分组比较里显式暴露）。
-ownerOfName : HashMap String String -> String -> String
-ownerOfName tbl name =
-  case HashMap.lookup name tbl of
-    Just o => o
-    Nothing => ""
-
--- | SCC 分组里的所有者（去重）。
-groupOwners : HashMap String String -> IrGroup -> List String
-groupOwners tbl g = uniqueStrings $ map (\d => ownerOfName tbl (irDefName d)) $ irGroupDefs g
-
--- | 跨模块 SCC（分组内出现多个 owner）。
-crossGroups : HashMap String String -> List IrGroup -> List IrGroup
-crossGroups tbl groups = filter (\g => length (groupOwners tbl g) > 1) groups
-
--- | 分组是否全部属于同一个模块。
-allOwnedBy : HashMap String String -> String -> IrGroup -> Bool
-allOwnedBy tbl name g =
-  length (filter (\d => ownerOfName tbl (irDefName d) /= name) (irGroupDefs g)) == 0
-
--- | 去重（保留首次出现顺序）。
-uniqueStrings : List String -> List String
-uniqueStrings xs = uniqueStringsGo xs []
-
--- | 去重递归（累加器）。
-uniqueStringsGo : List String -> List String -> List String
-uniqueStringsGo [] acc = reverse acc
-uniqueStringsGo (x :: rest) acc =
-  if memName x acc then uniqueStringsGo rest acc else uniqueStringsGo rest (x :: acc)
-
--- | 按定义名排序（跨单元比较时忽略 SCC 内部顺序差异）。
-sortDefs : List IrDef -> List IrDef
-sortDefs ds = Sort.sortBy (\a, b => irDefName a <= irDefName b) ds
-
--- | 定义元数据比较（体只差 binder 编号，这里先比身份 / 调用约定 / 依赖 / 递归值标记）。
-sameDefMetas : List IrDef -> List IrDef -> Bool
-sameDefMetas [] [] = True
-sameDefMetas [] _ = False
-sameDefMetas _ [] = False
-sameDefMetas (a :: restA) (b :: restB) =
-  irDefName a
-    == irDefName b
-    && irDefArity a
-    == irDefArity b
-    && sameStrings (irDefDeps a) (irDefDeps b)
-    && irDefRecValueOk a
-    == irDefRecValueOk b && irDefInitGuard a == irDefInitGuard b && sameDefMetas restA restB
-
--- | SCC 分组元数据（递归标记 + 成员名）。
-groupMetaOf : IrGroup -> (Bool, List String)
-groupMetaOf g = (irGroupIsRec g, map irDefName (irGroupDefs g))
-
-sameGroupMetas : List (Bool, List String) -> List (Bool, List String) -> Bool
-sameGroupMetas [] [] = True
-sameGroupMetas [] _ = False
-sameGroupMetas _ [] = False
-sameGroupMetas ((ra, na) :: restA) ((rb, nb) :: restB) =
-  ra == rb && sameStrings na nb && sameGroupMetas restA restB
-
--- | SCC 分组按集合比较（分组顺序交给装配侧；这里只验分区与递归标记）。
-sameGroupSets : List (Bool, List String) -> List (Bool, List String) -> Bool
-sameGroupSets a b = sameGroupMetas (sortGroups a) (sortGroups b)
-
--- | 分组排序（集合比较用）。
-sortGroups : List (Bool, List String) -> List (Bool, List String)
-sortGroups gs = Sort.sortBy (\a, b => groupKeyOf a <= groupKeyOf b) gs
-
--- | 分组排序键。
-groupKeyOf : (Bool, List String) -> String
-groupKeyOf (r, names) = (if r then "1|" else "0|") ++ join "," names
-
--- | 第一个分组差异（诊断用）。
-firstGroupDiff : List (Bool, List String) -> List (Bool, List String) -> String
-firstGroupDiff [] [] = "groups-ok"
-firstGroupDiff [] (b :: _) = "extra=" ++ groupTextOf b
-firstGroupDiff (a :: _) [] = "missing=" ++ groupTextOf a
-firstGroupDiff (a :: restA) (b :: restB) =
-  if sameGroupMeta a b then
-    firstGroupDiff restA restB
-  else
-    "first=" ++ groupTextOf a ++ "|" ++ groupTextOf b
-
--- | 两个分组是否同递归标记与成员。
-sameGroupMeta : (Bool, List String) -> (Bool, List String) -> Bool
-sameGroupMeta (ra, na) (rb, nb) = ra == rb && sameStrings na nb
-
--- | 分组文本（诊断）。
-groupTextOf : (Bool, List String) -> String
-groupTextOf (r, names) = (if r then "rec[" else "one[") ++ join "," names ++ "]"
-
--- | 类型声明的名字。
-tyDeclNameOf : IrTyDecl -> String
-tyDeclNameOf (IrVariantDecl name _ _) = name
-tyDeclNameOf (IrRecordDecl name _ _ _) = name
-tyDeclNameOf (IrUnboxedDecl name _ _) = name
-
--- | 类型声明的规范编码（只比较声明本身；不构造 groups / entry）。
-declKeyOf : List IrTyDecl -> String
-declKeyOf decls = encodeUnit (IrUnit decls [] False [] Nothing)
-
--- | 定义体的规范编码：每个定义先按遍历顺序重编号 binder，再按名字排序放进一个分组，
--- 因此不受单元间 binder 编号 / SCC 分组顺序影响。
-bodyKeyOf : List IrDef -> String
-bodyKeyOf defs =
-  encodeUnit (IrUnit [] [IrGroup False (map bodyOnlyDef (sortDefs defs))] False [] Nothing)
-
--- | 第一个定义体差异（规范化后逐定义比较）。
-firstBodyDiff : List IrDef -> List IrDef -> String
-firstBodyDiff a b = firstBodyDiffGo (sortDefs a) (sortDefs b)
-
--- | 逐定义比较的递归。
-firstBodyDiffGo : List IrDef -> List IrDef -> String
-firstBodyDiffGo [] [] = "bodies-ok"
-firstBodyDiffGo [] (b :: _) = "extra:" ++ irDefName b
-firstBodyDiffGo (a :: _) [] = "missing:" ++ irDefName a
-firstBodyDiffGo (a :: restA) (b :: restB) =
-  if irDefName a == irDefName b && defKeyOf a == defKeyOf b then
-    firstBodyDiffGo restA restB
-  else
-    "first:" ++ irDefName a
-
--- | 单个定义的规范编码。
-defKeyOf : IrDef -> String
-defKeyOf d = encodeUnit (IrUnit [] [IrGroup False [bodyOnlyDef d]] False [] Nothing)
-
--- | 只保留规范化后的体，用于忽略签名 / span 的差异。
-bodyOnlyDef : IrDef -> IrDef
-bodyOnlyDef d = IrDef "x" 0 [] Nothing (canonicalBodyOf d) False False Nothing
-
--- | 取规范化后的定义体。
-canonicalBodyOf : IrDef -> Ir
-canonicalBodyOf d =
-  case irDefBody (canonicalizeDef d) of
-    Just b => b
-    Nothing => IrInt 0
-
--- | 字符串列表逐项比较。
-sameStrings : List String -> List String -> Bool
-sameStrings [] [] = True
-sameStrings [] _ = False
-sameStrings _ [] = False
-sameStrings (a :: restA) (b :: restB) = a == b && sameStrings restA restB
-
--- | 布尔 → 简短文本。
-irBoolText : Bool -> String
-irBoolText True = "1"
-irBoolText False = "0"
 
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
 export record SplitInputs(..) where

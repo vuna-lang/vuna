@@ -24,7 +24,7 @@ else
   version=${tag#v}
 fi
 
-asset="vunac-${version}-x86_64-linux.tar.zst"
+asset="vuna-${version}-x86_64-linux.tar.zst"
 url="https://github.com/vuna-lang/vuna/releases/download/v${version}/${asset}"
 
 tmp=$(mktemp -d)
@@ -48,8 +48,7 @@ sri=$(nix hash convert --hash-algo sha256 --to sri "$hex")
 cat >bootstrap.lock <<EOF
 # 自举锚点：最近一次发布产出的 stage3 编译器（stage0）。
 #
-# nix 只消费这个打包好的二进制（\$out/bin/vunac + lib/vuna/ 身份文件），不重新编译；
-# \`.s\` 文件集只在发布侧做审计。更新走 \`scripts/release/pin-bootstrap.sh\`，
+# nix 只消费这个打包好的 vuna 二进制与随附的 prelude/base 源码，不重新编译。更新走 \`scripts/release/pin-bootstrap.sh\`，
 # 口径见 docs/compiler.md。
 version = "${version}"
 url = "${url}"

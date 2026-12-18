@@ -59,18 +59,14 @@ export data EnvVar(..) : Type where
   EVStageCheck : EnvVar
   -- | native 单元缓存（默认开，`*_OFF`）。
   EVNativeUnitCacheOff : EnvVar
-  -- | 保留后端插件载荷。
-  EVKeepPluginIr : EnvVar
-  -- | 后端插件超时（秒）。
-  EVPluginTimeoutSecs : EnvVar
   -- | 会话级精化 memo（默认开，`*_OFF`）。
   EVMemoOff : EnvVar
   -- | 会话级精化 memo 预算（MiB）。
   EVMemoMib : EnvVar
   -- | base 包目录。
   EVBase : EnvVar
-  -- | 后端插件搜索目录（冒号分隔）。
-  EVExecPath : EnvVar
+  -- | prelude 包目录（内建 Core 真源）。
+  EVPrelude : EnvVar
   -- | 包状态目录覆盖。
   EVPkgState : EnvVar
   -- | 文本日志阈值。
@@ -143,12 +139,10 @@ envVarName EVIrAssembly = "VUNA_IR_ASSEMBLY"
 envVarName EVIrCache = "VUNA_IR_CACHE"
 envVarName EVStageCheck = "VUNA_STAGE_CHECK"
 envVarName EVNativeUnitCacheOff = "VUNA_NATIVE_UNIT_CACHE_OFF"
-envVarName EVKeepPluginIr = "VUNA_KEEP_PLUGIN_IR"
-envVarName EVPluginTimeoutSecs = "VUNA_PLUGIN_TIMEOUT_SECS"
 envVarName EVMemoOff = "VUNA_MEMO_OFF"
 envVarName EVMemoMib = "VUNA_MEMO_MIB"
 envVarName EVBase = "VUNA_BASE"
-envVarName EVExecPath = "VUNA_EXEC_PATH"
+envVarName EVPrelude = "VUNA_PRELUDE"
 envVarName EVPkgState = "VUNA_PKG_STATE"
 envVarName EVLog = "VUNA_LOG"
 envVarName EVLogScope = "VUNA_LOG_SCOPE"
@@ -191,12 +185,10 @@ envVarLayer EVIrAssembly = ELCompiler
 envVarLayer EVIrCache = ELCompiler
 envVarLayer EVStageCheck = ELCompiler
 envVarLayer EVNativeUnitCacheOff = ELCompiler
-envVarLayer EVKeepPluginIr = ELCompiler
-envVarLayer EVPluginTimeoutSecs = ELCompiler
 envVarLayer EVMemoOff = ELCompiler
 envVarLayer EVMemoMib = ELCompiler
 envVarLayer EVBase = ELCapability
-envVarLayer EVExecPath = ELCapability
+envVarLayer EVPrelude = ELCapability
 envVarLayer EVPkgState = ELCapability
 envVarLayer EVLog = ELRuntime
 envVarLayer EVLogScope = ELRuntime
@@ -239,12 +231,10 @@ envVarDefault EVIrAssembly = "1"
 envVarDefault EVIrCache = "0"
 envVarDefault EVStageCheck = ""
 envVarDefault EVNativeUnitCacheOff = "0"
-envVarDefault EVKeepPluginIr = "0"
-envVarDefault EVPluginTimeoutSecs = "300 s"
 envVarDefault EVMemoOff = "0"
 envVarDefault EVMemoMib = "64"
 envVarDefault EVBase = ""
-envVarDefault EVExecPath = ""
+envVarDefault EVPrelude = ""
 envVarDefault EVPkgState = ""
 envVarDefault EVLog = "warn"
 envVarDefault EVLogScope = ""
@@ -290,12 +280,10 @@ envVarSummary EVIrAssembly = "0 时退回整程序单单元 lowering"
 envVarSummary EVIrCache = "1 时启用模块级 IrUnit 复用"
 envVarSummary EVStageCheck = "all 时 native 每步之后都跑 scoped 校验"
 envVarSummary EVNativeUnitCacheOff = "1 时关闭 native 单元缓存"
-envVarSummary EVKeepPluginIr = "1 时保留后端插件载荷（.vuna-ir-<target>）"
-envVarSummary EVPluginTimeoutSecs = "后端插件超时（秒，允许小数）；0 关闭"
 envVarSummary EVMemoOff = "1 时关闭会话级精化 memo"
 envVarSummary EVMemoMib = "memo 字节预算（MiB）；0 关闭"
 envVarSummary EVBase = "base 包目录覆盖；未设读 vuna home 的 lib/vuna/packages/base"
-envVarSummary EVExecPath = "后端插件搜索目录（冒号分隔）"
+envVarSummary EVPrelude = "prelude 包目录覆盖；未设读 vuna home 的 lib/vuna/packages/prelude"
 envVarSummary EVPkgState = "包状态目录覆盖；未设用 <包>/.vuna"
 envVarSummary EVLog = "文本日志阈值 off|error|warn|info|debug|trace"
 envVarSummary EVLogScope = "日志 scope 过滤（逗号分隔，! 排除）"

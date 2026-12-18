@@ -173,7 +173,6 @@ if (typeof snippetPath === 'string' && fs.existsSync(snippetPath)) {
 const expectedCommands = [
   'vuna.checkFile',
   'vuna.buildPackage',
-  'vuna.runPackage',
   'vuna.showVersion',
 ];
 const commandIds = (contributes.commands || []).map((entry) => entry && entry.command);

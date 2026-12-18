@@ -29,7 +29,6 @@ import Vunac.Driver.Dt.Visibility
 import Vunac.Driver.Dt.Materialize
 import Vunac.Driver.Dt.ElabStart
 import Vunac.Driver.Dt.BuiltinElab
-import Vunac.Driver.BuiltinState
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
@@ -53,7 +52,7 @@ replProgramFull ctx program exprSource =
         ctx
         "<repl>"
         "${program}\n${replExprName} = ${exprSource}\n"
-        (builtinModulesFor ctx)
+        []
     pure (
         case projectR of
           ErrC e => ErrC e
@@ -125,7 +124,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
         ctx
         "<repl>"
         src
-        (withBuiltinModules ctx (modulesOfIfaces ifaces))
+        (modulesOfIfaces ifaces)
     case loaded of
       ErrC e => pure (ErrC e)
       OkC project =>
@@ -237,7 +236,7 @@ findDtDef name (d :: rest) = if dtDefName d == name then Just d else findDtDef n
 loadReplDecls : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Decl))
 loadReplDecls ctx source =
   do
-    projectR <- loadProjectSourceWithPreloaded ctx "<repl>" source (builtinModulesFor ctx)
+    projectR <- loadProjectSourceWithPreloaded ctx "<repl>" source []
     pure (
         case projectR of
           ErrC e => ErrC e
@@ -268,7 +267,7 @@ dtBindingTypes ctx program =
 export dtGoalsSource : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List DtGoalInfo))
 dtGoalsSource ctx label source =
   do
-    projectR <- loadModuleSourceWithPreloaded ctx label source (builtinModulesFor ctx)
+    projectR <- loadModuleSourceWithPreloaded ctx label source []
     pure (
         case projectR of
           ErrC e => ErrC e
@@ -282,7 +281,7 @@ dtGoalsSource ctx label source =
 export dtElabSourceTolerant : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check DtElabInfo)
 dtElabSourceTolerant ctx label source =
   do
-    projectR <- loadModuleSourceWithPreloaded ctx label source (builtinModulesFor ctx)
+    projectR <- loadModuleSourceWithPreloaded ctx label source []
     pure (
         case projectR of
           ErrC e => ErrC e

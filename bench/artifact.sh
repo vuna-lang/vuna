@@ -276,16 +276,6 @@ trap cleanup EXIT INT TERM
 # 单文件用例（无 manifest 祖先）走 base-only 上下文。
 export VUNA_BASE="$REPO/packages/shared/base"
 
-# 编译 `self` 需要构建期生成的 CoreState / CoreSurface；由 nix 包装注入。
-if [ -n "${VUNA_CORE_STATE:-}" ]; then
-  mkdir -p "$REPO/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
-    "$REPO/packages/tools/toolkit-core/lib/Vuna/Toolkit"
-  cp "$VUNA_CORE_STATE/CoreState.vuna" \
-    "$REPO/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
-  cp "$VUNA_CORE_STATE/CoreSurface.vuna" \
-    "$REPO/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
-fi
-
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ARCH=$(uname -m)
 NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')

@@ -36,8 +36,7 @@ jobs:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
         run: |
           paths=$(nix build --no-link --print-out-paths \
-            .#src-vunac-stage1 \
-            .#src-vuna-builtin-artifact \
-            .#src-vuna-core-state)
+            .#src-vuna-stage1 \
+            .#src-vuna-version-module)
           # shellcheck disable=SC2086
           cachix push vuna-lang $paths

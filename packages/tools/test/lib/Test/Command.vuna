@@ -25,8 +25,7 @@ caseDir tag =
     env <- TEnv.askEnv
     pure "${fromMaybe env.envTmp base}/cmd-${safeName tag}"
 
--- | 被测 `vuna`（产品面：CLI 路由与插件发现）。`VUNA` 未设置时退回编译器：
--- 编译器包内的模块 case 只跑 `check` / `pack`，不需要产品入口。
+-- | 被测 `vuna` 统一入口。
 export vunaPath : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 vunaPath =
   do
@@ -38,32 +37,20 @@ vunaPath =
           Nothing => compiler
       )
 
--- | 被测编译器（`VUNAC`；`check` / `pack` / `compile`）。
+-- | 被测统一入口（`VUNAC` 仅作兼容别名；缺省 `vuna`）。
 export compilerPath : {r : Row} -> Eff (EffLabel TestEnv :: r) String
 compilerPath =
   do
-    declared <- TEnv.hostGetEnv "VUNAC"
+    declaredV <- TEnv.hostGetEnv "VUNA"
+    declaredC <- TEnv.hostGetEnv "VUNAC"
     pure (
-        case declared of
-          Just p => if p == "" then "vunac" else p
-          Nothing => "vunac"
+        case declaredV of
+          Just p => if p == "" then "vuna" else p
+          Nothing =>
+            case declaredC of
+              Just p => if p == "" then "vuna" else p
+              Nothing => "vuna"
       )
-
--- | 被测 `vuna-toolchain`（`run` / `doc` / `search`；`VUNA_TOOLCHAIN`）。
-export toolchainPath : {r : Row} -> Eff (EffLabel TestEnv :: r) String
-toolchainPath =
-  do
-    declared <- TEnv.hostGetEnv "VUNA_TOOLCHAIN"
-    case declared of
-      Just p => if p == "" then toolchainFallback else pure p
-      Nothing => toolchainFallback
-
--- | 内部：`vuna` 同目录的 `vuna-toolchain`。
-toolchainFallback : {r : Row} -> Eff (EffLabel TestEnv :: r) String
-toolchainFallback =
-  do
-    vuna <- vunaPath
-    pure "${dirName vuna}/vuna-toolchain"
 
 -- | 被测 `vuna-dev`：优先 `VUNA_DEV`，否则取 `vuna` 同目录。
 export devPath : {r : Row} -> Eff (EffLabel TestEnv :: r) String
@@ -98,13 +85,6 @@ export runVuna : {r : Row} -> String -> List (String, String) -> Maybe String ->
 runVuna tag extra stdin args =
   do
     exe <- vunaPath
-    runArgv tag extra stdin (exe :: args)
-
--- | 跑 `vuna-toolchain <args>`（`run` / `doc` / `search`；stdout + stderr 合并）。
-export runToolchain : {r : Row} -> String -> List (String, String) -> Maybe String -> List String -> Eff (EffLabel TestEnv :: r) TObserve.Observation
-runToolchain tag extra stdin args =
-  do
-    exe <- toolchainPath
     runArgv tag extra stdin (exe :: args)
 
 -- | 在指定 cwd 跑 `vuna <args>`。

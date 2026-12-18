@@ -4,7 +4,7 @@
 
 1. 从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交。
 2. 改动后先自行验证目标行为，再跑本地门禁：`scripts/gate.sh local`（stage0 检查全仓）。
-3. 开 PR；CI 的 `verify / gate` 运行 `scripts/gate.sh pr`（stage1 检查全仓），并把 stage1 与内建产物推送到 Cachix，发版时直接复用缓存。
+3. 开 PR；CI 的 `verify / gate` 运行 `scripts/gate.sh pr`（stage1 检查全仓），并把 stage1 推送到 Cachix，发版时直接复用缓存。
 4. 绿灯后进入合并队列（rebase），由队列保持线性历史。保持轻量：没有 issue/标签/性能阈值门禁。
 
 提交信息：`type(scope): 中文描述`，一次提交只做一件事。
@@ -21,4 +21,4 @@
 
 - 主要防线是类型系统：不变量用类型、闭合 enum 与穷尽匹配编码，让错误代码写不出来。
 - 仓库不维护大规模 golden 用例；`smoke/` 只保留极少量 runtime/codegen 冒烟程序。
-- 编译器闭包与效应边界由 `scripts/release/closure-check.sh` 和阶段检查守住。
+- 效应边界与单一入口由阶段检查和类型检查守住；无插件、无单独工具链二进制。

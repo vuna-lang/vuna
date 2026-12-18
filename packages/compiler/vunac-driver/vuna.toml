@@ -17,7 +17,6 @@ vuna-plugin-kit = "../../shared/plugin-kit"
 
 [export]
 modules = [
-  "Vunac.Driver.BuiltinState",
   "Vunac.Driver.Cache",
   "Vunac.Driver.CheckPolicy",
   "Vunac.Driver.Compile",

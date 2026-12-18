@@ -1,6 +1,6 @@
 # vuna
 
-vuna 是以 **依赖类型 + 显式效应** 为核心函数的编程语言，本仓库包含编译器、标准库与工具链。
+vuna 是以 **依赖类型 + 显式效应** 为核心函数的编程语言，本仓库包含编译器、标准库与测试引擎。
 
 **项目尚未发布正式版**：当前为 alpha 预览，没有外部用户与历史包袱，所有接口、命令和实现都可以被推翻。
 编译器和工具链用 vuna 自己编写；`bootstrap.lock` 固定上一版自举产物（stage0）。
@@ -10,9 +10,8 @@ vuna 是以 **依赖类型 + 显式效应** 为核心函数的编程语言，本
 ## 上手
 
 ```console
-nix develop .#check                 # 开发 shell：锚点编译器与插件
-nix run .#vuna -- help              # 产品 CLI
-nix run .#vuna -- check hello.vuna  # 单文件类型检查
+nix develop                         # 开发 shell：当前 native 构建的 vuna + stage0-vuna + 格式化
+nix run .# -- check hello.vuna      # 默认 app 是 bootstrap.lock 钉住的上一版 vuna
 scripts/gate.sh local               # 本地门禁：stage0 检查整个仓库
 ```
 
@@ -32,8 +31,8 @@ PR 只走轻量检查，绿灯后进入合并队列，由队列保持线性历�
 
 ```text
 packages/shared/     base / prelude / ir / frontend / loader / compiler-base / plugin-kit
-packages/compiler/   vunac / driver / core / elab / lowering / native
-packages/tools/      cli / toolchain / toolkit-core / toolkit-semantic / test / json / obs / vunac-tool-api
+packages/compiler/   vunac（单一入口）/ driver / core / elab / lowering / native
+packages/tools/      test / toolkit-core / json / obs / vunac-tool-api
 bench/               手动性能基准
 vscode/              编辑器扩展
 docs/                精简后的架构、语言、编译器、工具与流程说明
@@ -42,8 +41,8 @@ scripts/             门禁、发布与开发脚本
 nix/                 flake 构建图
 ```
 
-`packages/shared` 与 `packages/compiler` 属于编译器闭包，`packages/tools` 永不进入编译器闭包。
-详细地图见 `docs/architecture.md`，语言与编译链见 `docs/`。
+`vuna` 是单一可执行入口，编译器命令与 `vuna test` 都在其中；`prelude` 源码随安装分发，
+运行时加载 `Core`，二进制不内嵌精化产物。详细地图见 `docs/architecture.md`。
 
 ## 许可
 

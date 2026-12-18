@@ -33,7 +33,6 @@ import Vunac.Loader.Macro
 import Vunac.Loader.Modules
 import Vunac.Loader.Resolve
 import Vunac.Loader.Selectors
-import Vunac.Builtin
 import Vunac.Base.Intrinsics
 import Vunac.Frontend.Packages.Pkg
 import Base.Effect.Fs as EffFs
@@ -829,7 +828,7 @@ rootSetFor ctx =
 -- | 一个进程内的**模块源码 parse 缓存**：`normalizePath` 后的模块文件路径 →
 -- `parseFileWithPath` 的结果（`SourceFile` + fixity 投影）。
 --
--- 模块图缓存按包上下文分行（`Vuna.Toolkit.FixityCache` 的 `contextKey`）：不同上下文
+-- 模块图缓存按包上下文分行（`contextKey`）：不同上下文
 -- import 同一个 `Base.*` 时各 parse 一遍。AST 只取决于源文本，所以同一路径解析一次就够。
 -- 键必须是**路径**而不是模块名（仓库里有多个 `Main.vuna` / `Plugin.vuna`）。
 -- 只缓存成功结果：解析失败照旧报错，不写缓存。
@@ -1532,9 +1531,7 @@ resolveProjectWith release project = resolveProjectKeeping release [] project
 export resolveProjectKeeping : Bool -> List String -> Project -> Check ResolvedProject
 resolveProjectKeeping release keep0 (Project decls imports implicit modules entryPkg entryFixes entryMacros entryName entryModule entryMain entryFacts) =
   let
-    -- 内建模块由产物预置（不走 clean 接口路径）：接口缓存只有导出表，没有 data/class
-    -- 声明，把它当作 clean 会让「data 头里的 core 类型」在 elab 里找不到全局。
-    keep = filter (\n => not (isBuiltinModule n)) keep0
+    keep = keep0
     -- 唯一性的判据仍是整个加载闭包：同一运算符在程序里只能有一处声明。
     projectFixities = dedupeFixitiesOf modules entryFixes
     -- 重排只用入口自己的 import 闭包；未被入口 import 的模块不改变入口的可见表。

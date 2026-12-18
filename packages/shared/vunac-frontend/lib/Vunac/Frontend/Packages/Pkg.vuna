@@ -575,9 +575,32 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
                             ErrC e => pure (ErrC e)
                             OkC dependencies =>
                               do
-                                let pkg = Package manifest dependencies manifest.manifestAppDependencies manifest.manifestTestDependencies normalized
-                                _ <- memoInsert memo normalized pkg
-                                pure (OkC pkg)
+                                preludeR <-
+                                  if name == "vuna-prelude" then
+                                    pure (OkC Nothing)
+                                  else
+                                    do
+                                      pdirR <- locatePrelude MkUnit
+                                      case pdirR of
+                                        ErrC e => pure (ErrC e)
+                                        OkC pdir =>
+                                          do
+                                            preludeR <- loadPackageWalk memo storeRoot (fuel - 1) stack (Just "vuna-prelude") pdir
+                                            case preludeR of
+                                              ErrC e => pure (ErrC e)
+                                              OkC preludePkg => pure (OkC (Just preludePkg))
+                                case preludeR of
+                                  ErrC e => pure (ErrC e)
+                                  OkC preludeM =>
+                                    do
+                                      let
+                                        deps2 =
+                                          case preludeM of
+                                            Nothing => dependencies
+                                            Just p => append dependencies [p]
+                                        pkg = Package manifest deps2 manifest.manifestAppDependencies manifest.manifestTestDependencies normalized
+                                      _ <- memoInsert memo normalized pkg
+                                      pure (OkC pkg)
                       else
                         pure $ pkgInvalid $ mismatchMessage depName name
 
@@ -742,7 +765,7 @@ workspaceContext workspace =
   PackageContext
     workspace.workspaceDir
     Nothing
-    (map dependencyRootOf (workspaceMembersOf workspace))
+    (concatMap packageRoots (workspaceMembersOf workspace))
     []
     ""
     False
@@ -1131,15 +1154,55 @@ findManifestDir startDir =
           Nothing => pkgNoLoc (NoManifestUpward (normalizePath startDir)) [normalizePath startDir]
       )
 
--- ---------------------------------------------------------------- base 定位
+-- ---------------------------------------------------------------- base / prelude 定位
 -- base 只由两处决定：`VUNA_BASE`（显式覆盖，相对路径按 cwd 归一），或 vuna home 的
 -- `lib/vuna/packages/base`（home 由可执行文件位置向上查 `lib/vuna/layout` 得到）。
--- 候选目录必须含 vuna.toml；都不成立时报错并列出尝试路径。
+-- prelude 同理：`VUNA_PRELUDE` 或 vuna home 的 `lib/vuna/packages/prelude`；dev 布局下
+-- 也接受 `VUNA_BASE` 的同级 `../prelude`。候选目录必须含 vuna.toml；都不成立时报错并列出尝试路径。
 hasManifest : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 hasManifest dir = fsFileExists "${dir}/vuna.toml"
 
 baseNotFound : List String -> Check a
 baseNotFound tried = pkgNoLoc1 (MissingBase (joinPathsText tried)) (joinPathsText tried)
+
+preludeNotFound : List String -> Check a
+preludeNotFound tried = pkgNoLoc1 (MissingPrelude (joinPathsText tried)) (joinPathsText tried)
+
+firstExistingPrelude : {r : Row} -> List String -> List String -> Eff (EffLabel FsOp :: r) (Check String)
+firstExistingPrelude original [] = pure (preludeNotFound original)
+firstExistingPrelude original (dir :: rest) =
+  do
+    exists <- hasManifest dir
+    if exists then pure (OkC dir) else firstExistingPrelude original rest
+
+export locatePrelude : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+locatePrelude _ =
+  do
+    env <- envGetEnv (envVarName EVPrelude)
+    if env /= "" then
+      do
+        dir <- absolutePath env
+        exists <- hasManifest dir
+        if exists then pure (OkC dir) else pure (preludeNotFound [dir])
+    else
+      do
+        home <- vunaHomeEff
+        let homeDir =
+              case home of
+                Nothing => []
+                Just h => [preludeDirOf h]
+        baseEnv <- envGetEnv (envVarName EVBase)
+        let sibling =
+              if baseEnv == "" then
+                []
+              else
+                let
+                  b = normalizePath baseEnv
+                in ["${b}/../prelude"]
+        let candidates = append homeDir sibling
+        case candidates of
+          [] => pure (preludeNotFound ["lib/vuna/packages/prelude (no vuna home next to the executable)"])
+          _ => firstExistingPrelude candidates candidates
 
 firstExistingBase : {r : Row} -> List String -> List String -> Eff (EffLabel FsOp :: r) (Check String)
 firstExistingBase original [] = pure (baseNotFound original)
@@ -1180,7 +1243,7 @@ baseOnlyContext base =
     pure (
         case packageR of
           ErrC e => ErrC e
-          OkC package => OkC (PackageContext "" Nothing [dependencyRootOf package] [] "" False)
+          OkC package => OkC (PackageContext "" Nothing (packageRoots package) [] "" False)
       )
 
 -- 从 start（已绝对化的目录）向上找最近 manifest；找不到 → base-only。

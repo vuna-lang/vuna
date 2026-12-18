@@ -122,10 +122,6 @@ cliInheritedEnv =
     "VUNA_COMPILER_BIN_TAG",
     "VUNAC_TAG",
     "VUNA_COMPILER_SRC_TAG",
-    "VUNA_EXEC_PATH",
-    "VUNA_KEEP_PLUGIN_IR",
-    "VUNA_PLUGIN_TIMEOUT",
-    "VUNA_PLUGIN_TIMEOUT_SECS",
     "HOME",
     "XDG_CACHE_HOME",
     "TMPDIR"
@@ -357,12 +353,12 @@ runCmd env tag cwd secs argv = runCmdWith False env tag cwd secs argv
 runCmdMerged : {r : Row} -> Env -> String -> String -> Int -> List String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) CmdResult
 runCmdMerged env tag cwd secs argv = runCmdWith True env tag cwd secs argv
 
--- | 内部：给 argv 前置 `env VUNA=… VUNA_BOOTSTRAP=… VUNA_BASE=… VUNA_BUILD_JOBS=…
+-- | 内部：给 argv 前置 `env VUNA=… VUNA_STAGE0=… VUNA_BASE=… VUNA_BUILD_JOBS=…
 -- VUNA_SUITE_ROOT=…`（父进程不能 setenv，只能给子进程注入）。
 withEnv : Env -> List String -> List String
 withEnv env argv =
   append
-    ["env", "VUNA=${env.envVuna}", "VUNAC=${env.envVunac}", "VUNA_BOOTSTRAP=${env.envBootstrap}", "VUNA_BASE=${env.envBase}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
+    ["env", "VUNA=${env.envVuna}", "VUNAC=${env.envVunac}", "VUNA_STAGE0=${env.envBootstrap}", "VUNA_BASE=${env.envBase}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
     argv
 
 -- 对象库是输入寻址的：同一输入同一路径、原子写，日常 check/build 与测试共用同一根
@@ -1551,7 +1547,7 @@ runSuiteOnce sess opts suite =
     vunaSelf <- envExecPath
     vuna <- envOr "VUNA" "${Vuna.Toolkit.Cli.Args.parentOf vunaSelf}/vuna"
     vunac <- envOr "VUNAC" vuna
-    vunaBootstrap <- envOr "VUNA_BOOTSTRAP" "vunac"
+    vunaBootstrap <- envOr "VUNA_STAGE0" "vuna"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
     buildJobs <- envOr "VUNA_BUILD_JOBS" "1"
     -- 跨 run 的构建桶：`build/` 里的对象与内容哈希随 run 复用，公共闭包只编译一次。

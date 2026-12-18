@@ -4,21 +4,20 @@
 
 ## 项目定位
 
-vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自举。
+vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自举，单一 `vuna` 二进制。
 **目标：让错误的代码写不出来。** 不变量优先用类型、闭合 enum、穷尽匹配和新类型表达；
 类型系统能保证的东西不写测试用例。项目未发布，允许推翻旧实现。
 
 ## 目录
 
 - `packages/shared/`：base / prelude / ir / vunac-frontend / vunac-loader / compiler-base / plugin-kit
-- `packages/compiler/`：vunac（入口）/ vunac-driver / core / elab / lowering / native
-- `packages/tools/`：cli / toolchain / toolkit-core / toolkit-semantic / test / json / obs /
-  vunac-tool-api
+- `packages/compiler/`：vunac（单一入口）/ vunac-driver / core / elab / lowering / native
+- `packages/tools/`：test / toolkit-core / json / obs / vunac-tool-api
 - `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟
 - `docs/` 精简文档；`scripts/` 门禁与发布；`nix/` 构建图
 
 依赖方向由 manifest 与 loader 强制：`shared` 只依赖 `shared`；`compiler` 依赖 `shared ∪ compiler`；
-`tools` 依赖 `shared ∪ tools`。工具永不进编译器闭包。
+`tools` 依赖 `shared ∪ tools`（`packages/compiler/vunac` 的 app 层可依赖 `tools` 组成统一入口）。
 
 ## 硬不变量
 
@@ -30,7 +29,9 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 4. 唯一路径：检查、精化与代码生成只有一套 DT 路径，没有第二套检查器/后端。
 5. 闭合集合用闭合 enum（需要遍历时 `deriving (Enumerate)`），消费点穷尽匹配；名字文本只作
    ABI/展示映射。
-6. 编译器自检必须通过（见下节）。
+6. 单一 `vuna` 入口：编译器命令与 `test` 在一个二进制内；prelude 源码随安装分发，运行时加载
+   `Core`，二进制不内嵌精化产物；发布产物只有 `vuna`，不含 `.s`。
+7. 编译器自检必须通过（见下节）。
 
 ## 门禁
 
@@ -46,6 +47,9 @@ scripts/release/bootstrap.sh bootstrap
 ```
 
 - 门禁只看阶段检查；不要新增 profile、预算、ledger、spec 或大量 golden 测试。
+- 禁止本地过度验证：本地只验证目标行为和改动包，收尾或开 PR 前跑一次 `scripts/gate.sh local`；
+  不要在本地跑 `scripts/release/bootstrap.sh`、发布打包或重复全量自举链（fixed point 与发布产物由
+  release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。
 - 全仓 stage0/stage1 自检是分钟级；迭代中先检查改动的包，结束或开 PR 前再跑完整门禁。
 - 运行时/codegen 行为用 `smoke/` 极少量程序或目标命令手动验证；只有类型系统无法阻止的
   关键回归才补最小冒烟。

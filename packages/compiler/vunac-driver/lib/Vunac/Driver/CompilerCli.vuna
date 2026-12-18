@@ -2,7 +2,7 @@
 --
 -- 唯一路径是 DT（精化 + 逐模块擦除 codegen）：compile / check / build。
 -- 包上下文统一——`compile` 与 `build` 都产**目录**（后端文件集 + `build.sh`）。
--- 工具命令（lint / interp / test / fmt / repl / doc）在 Vuna.Cli。
+-- `test` 命令由统一入口的 `Apps.Test.Plugin` 分发。
 --
 -- 效果显式化：命令分发后的执行、打印/诊断/警告、workspace 并行 spawn/wait、recovery
 -- 路径全部显式在 `Eff r` 里；纯逻辑（参数解析、help/usage 文本、路径判断、诊断文本
@@ -74,6 +74,7 @@ compilerUsageLines prog = """  ${prog} compile [--no-print] [--release] [--opt N
   --opt N                vuna 侧 IR 优化级别（0–3，默认 2；O2 = 既有链）
   --wasm-opt N           wasm 产物的 binaryen 优化级别（0–3，默认 3；0 = 不优化）
   --continue-on-error    多错误：逐个定义收集（失败定义回滚后跳过；仅入口文件或库包）
+  ${prog} test [DIR] [--all] [--jobs N]  运行测试（见 `${prog} test --help`）
   ${prog} version, --version  显示版本
   ${prog} help, -h
 """
@@ -107,7 +108,6 @@ record CliOpts where
   optWasmOpt : Int
   -- | vuna 侧 IR 优化级别（0..3，默认 2）；`--wasm-opt` 是 binaryen 的级别，两者独立。
   optOptLevel : Int
-  optExplain : Bool
   -- | `check --fix`：消费可安全应用的 warning suggestion（当前只放行 `UN_UnusedImport`）。
   optFix : Bool
   -- | `check` 的检查面；`Nothing` = 未给 scope flag（默认 `--lib`）。
@@ -130,10 +130,6 @@ record CliOpts where
 -- | 在已有 opts 上打开 release 模式（`--release`）。
 markRelease : CliOpts -> CliOpts
 markRelease o = { o | optRelease = True }
-
--- | 打开逐模块增量原因报告（`--explain`）。
-markExplain : CliOpts -> CliOpts
-markExplain o = { o | optExplain = True }
 
 -- | `--obs-sample`：归因构建，native 分配入口按当前定义计数并在退出时打印。
 markObsSample : CliOpts -> CliOpts
@@ -210,7 +206,6 @@ markTarget t o =
     t
     o.optWasmOpt
     o.optOptLevel
-    o.optExplain
     o.optFix
     o.optCheckScopes
     o.optCheckRules
@@ -244,7 +239,6 @@ markFormatExplicit o =
     o.optTarget
     o.optWasmOpt
     o.optOptLevel
-    o.optExplain
     o.optFix
     o.optCheckScopes
     o.optCheckRules
@@ -361,7 +355,6 @@ applyManifestOpts (Just pkg) o =
     o.optTarget
     o.optWasmOpt
     o.optOptLevel
-    o.optExplain
     o.optFix
     o.optCheckScopes
     man.manifestCheckRules
@@ -648,7 +641,7 @@ runCompilerCliFor prog args =
         case secondOf stripped of
           Just f => f
           Nothing => if detectedLang == "en" then if tty then "human" else "short" else "human"
-      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "native" 3 2 False False Nothing [] False Nothing Nothing Nothing False Nothing
+      opts = CliOpts fmt detectedLang (hasLangFlag args) (hasDenyWarnings args) (hasDenyWarnings args || hasShowWarnings args) (hasFormatFlag args) (hasDenyWarnings args || hasShowWarnings args) (hasDenyWarnings args) (secondOf strippedMax) (secondOf strippedContinue) [] False (hasShowCascade args) (hasWithSources args) (hasFailFast args) "native" 3 2 False Nothing [] False Nothing Nothing Nothing False Nothing
     in if anyHelp (firstOf strippedContinue) then
       helpFor prog
     else
@@ -710,8 +703,6 @@ runCompilerCliFor1 prog args o =
         "check" => checkArgs prog rest o
         "build" => checkArgs prog rest o
         "pack" => buildArgs prog rest o
-        "audit-elab" => auditElabArgs rest o
-        "audit-ir" => auditIrArgs rest o
         "version" => withOpts o (printVersion 0)
         "--version" => withOpts o (printVersion 0)
         "help" => withOpts o (helpFor prog)
@@ -725,7 +716,7 @@ printVersion : {r : Row} -> Int -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: E
 printVersion _ =
   do
     version <- buildVersionEff
-    _ <- consolePrint "vunac ${version}\n"
+    _ <- consolePrint "vuna ${version}\n"
     pure 0
 
 -- | 参数里是否含 -h/--help。
@@ -1016,61 +1007,13 @@ compilePkgDir printResult dir outDir o =
                             ErrC e => printDiag o1 e
                             OkC p => finishWarningsDir (secondOf p) o1 out 0
 
-auditElabArgs : {r : Row} -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-auditElabArgs [] o = withOpts o (usageErr "audit-elab")
-auditElabArgs (dir :: _) o =
-  do
-    pkgR <- loadPackage dir
-    case pkgR of
-      ErrC e => printDiag o e
-      OkC pkg =>
-        do
-          ctxR <- packageAppContext pkg
-          case ctxR of
-            ErrC e => printDiag o e
-            OkC ctx0 =>
-              do
-                lines <- auditModuleElabEff (contextWithRelease o.optRelease ctx0)
-                case lines of
-                  ErrC e => printDiag o e
-                  OkC ls =>
-                    do
-                      _ <- mapEff (\l => consolePrint (l ++ "\n")) ls
-                      let bad = length (filter (\l => not (endsWith " ok" l)) ls)
-                      pure (if bad == 0 then 0 else 1, o)
-
 -- ---------------------------------------------------------------
 -- check：文件入口（包上下文）或包目录（可执行包 check 入口；库包 check [export].modules）
 -- ---------------------------------------------------------------
--- | `audit-ir <包>`：模块级 lowering 与整程序 unit 的对拍（诊断）。
-auditIrArgs : {r : Row} -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-auditIrArgs [] o = withOpts o (usageErr "audit-ir")
-auditIrArgs (dir :: _) o =
-  do
-    pkgR <- loadPackage dir
-    case pkgR of
-      ErrC e => printDiag o e
-      OkC pkg =>
-        do
-          ctxR <- packageAppContext pkg
-          case ctxR of
-            ErrC e => printDiag o e
-            OkC ctx0 =>
-              do
-                lines <- auditModuleIrEff (contextWithRelease o.optRelease ctx0)
-                case lines of
-                  ErrC e => printDiag o e
-                  OkC ls =>
-                    do
-                      _ <- mapEff (\l => consolePrint (l ++ "\n")) ls
-                      let bad = length (filter (\l => startsWith "audit-ir " l && not (endsWith " ok" l) && not (endsWith " xmodule" l)) ls)
-                      pure (if bad == 0 then 0 else 1, o)
-
 -- | CLI 辅助：checkArgs（参数/退出码约定见 tooling.md）。
 checkArgs : {r : Row} -> String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 checkArgs prog [] o = withOpts o (usageErr prog)
 checkArgs prog ("--release" :: rest) o = checkArgs prog rest (markRelease o)
-checkArgs prog ("--explain" :: rest) o = checkArgs prog rest (markExplain o)
 checkArgs prog ("--fix" :: rest) o = checkArgs prog rest (markFix o)
 checkArgs prog ("--app-name" :: rest) o =
   case rest of
@@ -1149,7 +1092,6 @@ checkSpawnArgs o extra dir =
     cascadeArgs = if o.optShowCascade then ["--show-cascade"] else []
     sourceArgs = if o.optWithSources then ["--with-sources"] else []
     failFastArgs = if o.optFailFast then ["--fail-fast"] else []
-    explainArgs = if o.optExplain then ["--explain"] else []
     appArgs =
       case o.optAppName of
         Just name => ["--app-name", name]
@@ -1157,7 +1099,7 @@ checkSpawnArgs o extra dir =
     maxArgs = if o.optMaxErrors > 0 then ["--max-errors", strFromInt o.optMaxErrors] else []
   in append
     base3
-    (append appArgs $ append langArgs $ append maxArgs $ append cascadeArgs $ append sourceArgs $ append failFastArgs (append explainArgs (append extra [dir])))
+    (append appArgs $ append langArgs $ append maxArgs $ append cascadeArgs $ append sourceArgs $ append failFastArgs (append extra [dir]))
 
 -- 机器格式（json/sarif）的判定：这些格式要求 stdout **恰好一份**文档。
 isMachineFormat : String -> Bool
@@ -1297,19 +1239,6 @@ checkPackageSeq pkg code o =
   in do
     r <- checkPackageCode pkg wantWarnings o1
     pure (if firstOf r > code then firstOf r else code, secondOf r)
-
-printExplainLines : {r : Row} -> List String -> Eff (EffLabel ConsoleOp :: r) Int
-printExplainLines [] = pure 0
-printExplainLines (l :: rest) =
-  do
-    _ <- consolePrint "${l}\n"
-    printExplainLines rest
-
-printExplainEff : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
-printExplainEff pkg =
-  do
-    lines <- explainPackageEff pkg
-    printExplainLines lines
 
 -- ---------------------------------------------------------------
 -- check --fix：消费 machine-applicable warning suggestion
@@ -2003,8 +1932,6 @@ checkPackageCodeInMemo memo pkg wantWarnings o =
   do
     scopes0 <- effectiveCheckScopes pkg o
     let scopes = checkScopesWithAppName o.optAppName scopes0
-    _ <-
-      if o.optExplain && not (isMachineFormat o.optDiagFormat) then printExplainEff pkg else pure 0
     baseR <-
       if checkScopesAnyPackage scopes then
         if o.optFix then
@@ -2193,7 +2120,6 @@ buildParse prog noCompile out dir pkg entry args o =
   case args of
     [] => buildRun noCompile (defaultDir dir) out pkg entry o
     "--no-compile" :: rest => buildParse prog True out dir pkg entry rest o
-    "--explain" :: rest => buildParse prog noCompile out dir pkg entry rest (markExplain o)
     "--release" :: rest => buildParse prog noCompile out dir pkg entry rest (markRelease o)
     "--obs-sample" :: rest => buildParse prog noCompile out dir pkg entry rest (markObsSample o)
     "--wasm-opt" :: rest =>
@@ -2463,15 +2389,10 @@ buildBackendOne ctx target entry name outDir noCompile outM pkg o =
                   _ <- cleanOutDir outM outDir
                   pure (1, o)
 
--- | 单包 build 入口：`--explain` 先打印包结构，再按 `--target` 分发。
+-- | 单包 build 入口。
 buildOne : {r : Row} -> Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildOne noCompile multiOut outM entryM pkg o =
-  if o.optExplain then
-    do
-      _ <- if isMachineFormat o.optDiagFormat then pure 0 else printExplainEff pkg
-      buildOneGo noCompile multiOut outM entryM pkg o
-  else
-    buildOneGo noCompile multiOut outM entryM pkg o
+  buildOneGo noCompile multiOut outM entryM pkg o
 
 buildOneGo : {r : Row} -> Bool -> Bool -> Maybe String -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildOneGo noCompile multiOut outM entryM pkg o =

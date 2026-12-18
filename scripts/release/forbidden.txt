@@ -1,5 +1,0 @@
-# 编译器闭包黑名单：工具链模块永不进入编译器闭包。
-Cli
-Toolkit
-Toolchain
-Json

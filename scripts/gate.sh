@@ -9,10 +9,10 @@ cd "$root"
 
 case "$mode" in
   local)
-    compiler=$(nix build --no-link --print-out-paths .#release-vunac)
+    compiler=$(nix build --no-link --print-out-paths .#release-vuna)
     ;;
   pr)
-    compiler=$(nix build --no-link --print-out-paths .#src-vunac-stage1)
+    compiler=$(nix build --no-link --print-out-paths .#src-vuna-stage1)
     ;;
   *)
     echo "usage: scripts/gate.sh local|pr" >&2
