@@ -16,66 +16,58 @@ import Vunac.Base.Intrinsics
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Reserved
 
--- | 把声明表里的 `effect` 展开成普通声明；不支持的形式按 `TC_EffectDeclUnsupported` 报错。
--- `prefix` 是模块前缀：sender 的 key 与 `handle` 一致，用 op 族的规范名。
+-- | 把声明表里的 `effect` 展开成普通声明：`effect` 生成 op 族、每个操作的 sender
+-- （`fun` / `ctl` 都按结果索引族处理）与类型参数（`effect ask(a)` 生成族参数与 sender 的
+-- 隐式类型参数）。`prefix` 是模块前缀，sender 的 key 与 `handle` 一致。
 export expandEffects : String -> List Decl -> Check (List Decl)
 expandEffects prefix [] = OkC []
 expandEffects prefix (d :: rest) =
   case d of
     DEffect name params ops ref =>
-      case unsupportedEffectReason params ops of
-        Just why => tcErr1 (nodeRefSpan ref) (EffectDeclUnsupported why) why
-        Nothing =>
-          Vunac.Base.Check.bind
-            (expandEffects prefix rest)
-            (\rest2 => OkC (append (expandEffectDecl prefix name ops ref) rest2))
+      Vunac.Base.Check.bind
+        (expandEffects prefix rest)
+        (\rest2 => OkC (append (expandEffectDecl prefix name params ops ref) rest2))
     _ => Vunac.Base.Check.bind (expandEffects prefix rest) (\rest2 => OkC (d :: rest2))
 
 -- | 规范名：`mangle` 的同口径（Effects 不依赖 Loader.Modules）。
 canonicalName : String -> String -> String
 canonicalName prefix name = if prefix == "" then name else "${prefix}.${name}"
 
--- | v1 不支持的 effect 形态：类型参数与控制操作（`ctl`）。
-unsupportedEffectReason : List String -> List EffOp -> Maybe String
-unsupportedEffectReason (_ :: _) _ = Just "type parameters"
-unsupportedEffectReason [] ops = controlOpReason ops
-
--- | 操作表里第一个 `ctl` 操作的说明（没有则不报）。
-controlOpReason : List EffOp -> Maybe String
-controlOpReason [] = Nothing
-controlOpReason (op :: rest) =
-  case op.effOpKind of
-    EffOpCtl => Just "control operations (ctl)"
-    EffOpFun => controlOpReason rest
-
 -- | 一个 effect 的完整展开：族声明 + 每个操作的签名与子句（源码顺序）。
-expandEffectDecl : String -> String -> List EffOp -> NodeRef -> List Decl
-expandEffectDecl prefix name ops ref =
-  familyDecl name ops ref :: concatMap (senderDecls prefix name) ops
+expandEffectDecl : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
+expandEffectDecl prefix name params ops ref =
+  familyDecl name params ops ref :: concatMap (senderDecls prefix name params) ops
 
--- | op 族声明：`data <Family> : Type -> Type where <Ctor> : ...`。
-familyDecl : String -> List EffOp -> NodeRef -> Decl
-familyDecl name ops ref =
+-- | op 族声明：`data <Family> params : Type -> Type where <Ctor> : ...`。
+familyDecl : String -> List String -> List EffOp -> NodeRef -> Decl
+familyDecl name params ops ref =
   let
     family = effectFamilyName name
     r = detachedNodeRef (nodeRefSpan ref)
     kind = mkArrow (EVar "Type" r) (EVar "Type" r) r
-  in DData family [] kind (map (familyCtor family) ops) [] False DataPlain DataFull False Nothing r
+  in DData family params kind (map (familyCtor family params) ops) [] False DataPlain DataFull False Nothing r
 
 -- | 一条操作对应一个构造子：参数与结果类型沿用操作类型里的箭头链。
-familyCtor : String -> EffOp -> Ctor
-familyCtor family op =
+familyCtor : String -> List String -> EffOp -> Ctor
+familyCtor family params op =
   let
     r = detachedNodeRef $ nodeRefSpan $ effOpRef op
     parts = splitArrows (effOpType op)
     args = firstOf parts
     res = secondOf parts
-    ty = foldArrows args (EApp (EVar family r) [res] r) r
+    famRes = EApp (applyParamsExpr (EVar family r) params r) [res] r
+    ty = foldArrows args famRes r
   in Ctor (effectCtorName (effOpName op)) ty (natToInt (length args)) r
 
--- | 一个操作的 sender：`<op> : {r} -> args -> Eff (EffLabel <Family> :: r) R`。
-senderDecls : String -> String -> EffOp -> List Decl
-senderDecls prefix effectName op =
+-- | 族名按声明的类型参数逐个应用（`AskOp a`）。
+applyParamsExpr : Expr -> List String -> NodeRef -> Expr
+applyParamsExpr e [] _ = e
+applyParamsExpr e (p :: rest) r =
+  applyParamsExpr (EApp e [EVar p r] r) rest r
+
+-- | 一个操作的 sender：`<op> : {params…} -> {r} -> args -> Eff (EffLabel (<Family> params…) :: r) R`。
+senderDecls : String -> String -> List String -> EffOp -> List Decl
+senderDecls prefix effectName params op =
   let
     r = detachedNodeRef $ nodeRefSpan $ effOpRef op
     family = effectFamilyName effectName
@@ -84,19 +76,27 @@ senderDecls prefix effectName op =
     args = firstOf parts
     res = secondOf parts
     rv = EVar "r" r
-    labelTy = EApp (EVar "EffLabel" r) [EVar family r] r
+    labelArg = applyParamsExpr (EVar family r) params r
+    labelTy = EApp (EVar "EffLabel" r) [labelArg] r
     rowTy = EApp (EVar "::" r) [labelTy, rv] r
     result = foldArrows args (EApp (EVar "Eff" r) [rowTy, res] r) r
-    sigTy = EPi "r" True Nothing (EVar "Row" r) result r
+    sigR = EPi "r" True Nothing (EVar "Row" r) result r
+    sigTy = wrapEffectParams params sigR r
     argNames = argNameList args 0
     pats = map (\n => PVar n r) argNames
     ctor = ctorApp (effectCtorName name) argNames r
     body =
       EApp
         (EVar "sendCore" r)
-        [EApp (EVar "EffLabel" r) [EVar family r] r, EStr (canonicalName prefix family) r, ctor]
+        [EApp (EVar "EffLabel" r) [labelArg] r, EStr (canonicalName prefix family) r, ctor]
         r
   in [DSig name [] sigTy r, DFun name pats body r]
+
+-- | 把 effect 声明的类型参数包成前导隐式 Pi（`effect ask(a)` → `{a : Type} -> …`）。
+wrapEffectParams : List String -> Expr -> NodeRef -> Expr
+wrapEffectParams [] body _ = body
+wrapEffectParams (p :: rest) body r =
+  EPi p True Nothing (EVar "Type" r) (wrapEffectParams rest body r) r
 
 -- | 参数名表 `x0` / `x1` / …（sender 子句的模式与构造子实参同名）。
 argNameList : List Expr -> Int -> List String
