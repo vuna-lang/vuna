@@ -74,9 +74,5 @@ in
           cp -r unpack/lib/vuna/packages/base "$out/lib/vuna/packages/base"
         fi
         sha256sum "$out/bin/vuna" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
-        # 过渡窗口：旧锚点按产物根读身份文件，身份文件双写一份。
-        cp "$out/lib/vuna/cache-tag" "$out/cache-tag"
-        if [ -f "$out/lib/vuna/build-id" ]; then cp "$out/lib/vuna/build-id" "$out/build-id"; fi
-        if [ -f "$out/lib/vuna/build-version" ]; then cp "$out/lib/vuna/build-version" "$out/build-version"; fi
       '';
 }

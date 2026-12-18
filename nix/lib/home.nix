@@ -13,15 +13,11 @@ let
 
   opt = cond: text: if cond then text else "";
 
-  # 旧布局（`$out/build-id` 等）在锚点 tarball 里还会出现；身份文件读侧按
-  # `lib/vuna/` → 产物根 的顺序回退，装的时候统一落到 `lib/vuna/`。
   copyIdentity = src: name: ''
     mkdir -p "$out/lib/vuna"
     printf 'layout = 1\n' > "$out/lib/vuna/layout"
     if [ -f "${src}/lib/vuna/${name}" ]; then
       cp "${src}/lib/vuna/${name}" "$out/lib/vuna/${name}"
-    elif [ -f "${src}/${name}" ]; then
-      cp "${src}/${name}" "$out/lib/vuna/${name}"
     fi
   '';
 

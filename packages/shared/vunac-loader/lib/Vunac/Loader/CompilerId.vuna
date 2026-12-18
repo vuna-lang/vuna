@@ -12,7 +12,7 @@
 --   * 其他包的 `build-id` = 构建它的编译器的身份（继承）。
 --
 -- 运行时读取顺序：`VUNA_COMPILER_SRC_TAG`（排障/测试）→ vuna home 的
--- `lib/vuna/build-id`（旧布局回退 `$out/build-id` / `$out/bin/build-id`）→
+-- `lib/vuna/build-id` 或构建产物根的 `build-id` →
 -- 路径 + 大小 + mtime 兜底（未安装的临时产物；保守，但换目录/重建就会换代）。
 --
 -- 为什么不用二进制内容哈希：身份由**语义面**决定（本包源闭包 + 依赖身份摘要），
@@ -105,8 +105,8 @@ cacheTagEff =
 cacheTagFileName : String
 cacheTagFileName = "cache-tag"
 
--- 可执行文件旁的 `build-id`：vuna home 的 `lib/vuna/build-id`；旧布局回退
--- `$out/build-id`，构建布局回退 `DIR/build-id`（`DIR/bin/<prog>` 或 `DIR/<pkg>/bin/<prog>`）。
+-- 可执行文件旁的 `build-id`：vuna home 的 `lib/vuna/build-id`；
+-- 构建布局回退 `DIR/build-id`（`DIR/bin/<prog>` 或 `DIR/<pkg>/bin/<prog>`）。
 readBuildIdNear : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe String)
 readBuildIdNear exe = readNamedNear exe buildIdFileName
 
