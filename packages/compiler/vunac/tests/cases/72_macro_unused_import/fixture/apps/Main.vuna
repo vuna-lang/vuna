@@ -1,7 +1,0 @@
-import Macros
-
-helper : Int -> Int
-helper x = 1000
-
-main : Int
-main = let t = 100 in withT! t + bump! 1

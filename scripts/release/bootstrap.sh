@@ -7,8 +7,8 @@
 # 全新包状态。同一份源码的构建走 store 缓存，bump / release / 门禁共用同一批产物。
 # `VUNA_BUILD_VERSION`（产物根 `build-version` 的完整版本串）必填。
 #
-# 发布（`release.yml`）与门禁（`checks/bootstrap-selfhost.sh`）共用这一份实现：门禁只是把
-# 这里的输出当断言用，不另写一条链。
+# 发布（`release.yml`）与本地/CI 共用这一份实现：断言 stage2 == stage3，并用 stage2
+# 检查当前源码（`vunac check --lib --app --deny-warnings .`）。
 #
 # OUT 下生成：
 #   compiler/bin/vunac   stage 3 二进制（发布产物）
@@ -21,6 +21,7 @@
 #
 # 硬校验（任一不满足退出 1）：
 #   * sha256(stage2/bin/vunac) == sha256(stage3/bin/vunac)（二进制 fixed point）
+#   * stage2 能检查当前源码（`scripts/ci/check-stage.sh`）
 #   * stage3 的 .s 集合非空（审计包必须有内容）
 # `.s` 文件集只做审计与定位：二进制不一致时打印 stage2/stage3 的 `.s` 差异帮助排查，
 # 但不单独作为失败判据。
@@ -58,7 +59,7 @@ s_manifest() {
 sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 
 # 编译器闭包黑名单：工具链与 wasm 插件永不进入编译器闭包。
-closure_check() { sh checks/lib/closure-check.sh checks/data/forbidden.txt "$1"; }
+closure_check() { sh scripts/release/closure-check.sh scripts/release/forbidden.txt "$1"; }
 
 rm -rf "$out/compiler" "$out/audit" "$work"
 mkdir -p "$work"
@@ -116,6 +117,9 @@ if [ "$h2" != "$h3" ]; then
   fi
   exit 1
 fi
+
+say "stage2 检查当前源码"
+sh scripts/ci/check-stage.sh "$s2"
 
 mkdir -p "$out/compiler/bin" "$out/compiler/lib" "$out/audit/s"
 cp "$s3/bin/vunac" "$out/compiler/bin/vunac"

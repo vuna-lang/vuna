@@ -1,5 +1,0 @@
-[package]
-name = "gcthread"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

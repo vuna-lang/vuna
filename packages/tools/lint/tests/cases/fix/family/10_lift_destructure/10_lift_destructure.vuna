@@ -1,6 +1,0 @@
-first : (Int, Int) -> Int
-first p = case p of
-  (a, b) => a
-
-main : Int
-main = first (1, 2)

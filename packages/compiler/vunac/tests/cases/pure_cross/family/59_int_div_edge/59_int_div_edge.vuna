@@ -1,8 +1,0 @@
-import Base
--- `min_int / -1` 在 x86 上会触发 #DE；两个后端都必须返回 `min_int`。
-main : Int
-main =
-  let
-    m = -9223372036854775807 - 1
-    q = m / -1
-  in if q == m then q else 1

@@ -1,5 +1,0 @@
-[package]
-name = "floop"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

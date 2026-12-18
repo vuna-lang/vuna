@@ -1,5 +1,0 @@
-module Lib where
-
--- 包内 lib/ 模块根下的模块（入口 Main.vuna 直接 import Lib）。
-export double : Int -> Int
-double x = x + x

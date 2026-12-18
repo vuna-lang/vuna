@@ -1,6 +1,0 @@
-import Base
--- 入口形状只有 `Eff r a` 与单参数 `Unit` 函数 `() ->{r} a` 两种；domain 不是 `Unit`
--- 的箭头不是入口（多参数同样命中这一条）。`TC_MainArity` 现在只留给剥掉动作层之后
--- 仍是函数类型的 `Eff r (a -> b)`。
-main : Int -> Int
-main x = x

@@ -1,7 +1,0 @@
-module Inner where
-
-export foo : Int
-foo = 42
-
-export bar : Int
-bar = 7

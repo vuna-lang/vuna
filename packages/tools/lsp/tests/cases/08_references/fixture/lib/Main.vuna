@@ -1,6 +1,0 @@
-module Main where
-
-import Dep
-
-useDep : Int
-useDep = depHelper 41

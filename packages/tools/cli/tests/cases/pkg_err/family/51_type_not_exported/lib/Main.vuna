@@ -1,9 +1,0 @@
-module Main where
-
-import M
-
-f : M.T -> Int
-f x = 0
-
-main : Int
-main = 0

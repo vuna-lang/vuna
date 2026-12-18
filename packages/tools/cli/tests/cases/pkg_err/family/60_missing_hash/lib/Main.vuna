@@ -1,4 +1,0 @@
-module Main where
-
-export main : Int
-main = 0

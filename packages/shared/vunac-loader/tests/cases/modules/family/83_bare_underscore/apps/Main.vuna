@@ -1,4 +1,0 @@
-import M2
-
-main : Int
-main = 0

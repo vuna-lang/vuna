@@ -1,6 +1,0 @@
-module Util where
-
-import Apps.Helper
-
-export value : Int
-value = seed

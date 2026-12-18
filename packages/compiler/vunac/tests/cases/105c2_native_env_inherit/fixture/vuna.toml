@@ -1,5 +1,0 @@
-[package]
-name = "envinh"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

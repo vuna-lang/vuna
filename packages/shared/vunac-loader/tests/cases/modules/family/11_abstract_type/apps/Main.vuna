@@ -1,4 +1,0 @@
-import Vuna.Shape
-
-main : Int
-main = Vuna.Shape.area (Vuna.Shape.mkCircle 2)

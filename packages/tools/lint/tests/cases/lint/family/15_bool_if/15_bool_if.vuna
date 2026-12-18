@@ -1,5 +1,0 @@
-negate : Bool -> Bool
-negate b = if b then False else True
-
-main : Bool
-main = negate True

@@ -1,9 +1,0 @@
-module Dep.B where
-
-import Base
-
-export mkB : Int
-mkB = g []
-
-g : {a : Type} -> List a -> Int
-g xs = 0

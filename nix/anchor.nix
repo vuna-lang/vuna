@@ -2,7 +2,7 @@
 #
 # nix 只消费这个**打包好的二进制**：从 GitHub Release 取
 # `vunac-<version>-x86_64-linux.tar.zst` 并校验 `sha256`。`.s` 文件集只做审计，不是任何
-# 构建的输入。口径见 docs/reference/compiler/bootstrap.md；lock 由
+# 构建的输入。口径见 docs/compiler.md；lock 由
 # `scripts/release/pin-bootstrap.sh` 更新。
 #
 # 解包结果归一成 vuna home：`bin/vunac` + `lib/vuna/{layout,cache-tag,build-id,build-version}`

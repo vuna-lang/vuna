@@ -1,9 +1,0 @@
-import WmApp
-import Base.Effect.Console as EffConsole
-import Base.Effect.Core as Eff
-
-main : Eff [ConsoleOp] Int
-main =
-  do
-    _ <- consolePrint "${message}\n"
-    pure 0

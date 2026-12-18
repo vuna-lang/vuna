@@ -1,7 +1,0 @@
-module VisData where
-
--- 可见性夹具：data 在 VisData，class + 实例在 VisClass。
--- 实例与 class 同模块（落点规则）；root 只 import VisData 时看不到 class。
-export data Color(..) : Type where
-  Red : Color
-  Blue : Color

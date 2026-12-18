@@ -1,5 +1,0 @@
--- 未处理运行时效应：产物报 unhandled effect 并以非零码退出。
-import Base.Effect.Core as Eff
-
-main : Int
-main = Eff.runEff (sendCore Int "k" 0)

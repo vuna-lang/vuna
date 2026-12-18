@@ -1,5 +1,0 @@
-module Answer where
-
--- 最底层模块，被 Util 引用：验证「依赖在前」的声明顺序。
-export answer : Int
-answer = 41

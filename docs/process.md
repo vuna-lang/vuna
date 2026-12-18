@@ -1,0 +1,23 @@
+# 流程与门禁
+
+## 开发与 PR
+
+1. 从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交。
+2. 改动后先自行验证目标行为，再跑本地门禁：`scripts/gate.sh local`（stage0 检查全仓）。
+3. 开 PR；CI 的 `verify / gate` 运行 `scripts/gate.sh pr`（stage1 检查全仓）。
+4. 手动 rebase merge。保持轻量：没有 issue/标签/合并队列/性能阈值门禁。
+
+提交信息：`type(scope): 中文描述`，一次提交只做一件事。
+
+## 发版
+
+手动触发 `release.yml`：读取 `vuna.toml` 版本与构建版本，运行
+`scripts/release/bootstrap.sh bootstrap`（stage0→stage3，断言 stage2 == stage3 且 stage2
+检查源码通过），`scripts/release/package.sh` 打包并创建 tag / Release。锚点更新用
+`scripts/release/pin-bootstrap.sh`。
+
+## 质量策略
+
+- 主要防线是类型系统：不变量用类型、闭合 enum 与穷尽匹配编码，让错误代码写不出来。
+- 仓库不维护大规模 golden 用例；`smoke/` 只保留极少量 runtime/codegen 冒烟程序。
+- 编译器闭包与效应边界由 `scripts/release/closure-check.sh` 和阶段检查守住。

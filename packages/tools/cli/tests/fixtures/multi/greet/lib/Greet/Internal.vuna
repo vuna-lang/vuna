@@ -1,6 +1,0 @@
-module Greet.Internal where
-
-import Base
-
-export internalWord : String
-internalWord = "internal"

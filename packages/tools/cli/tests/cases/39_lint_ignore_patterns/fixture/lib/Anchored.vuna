@@ -1,5 +1,0 @@
-module Anchored where
-
--- TODO: anchored ignore
-anchored : Int -> Int
-anchored x = x

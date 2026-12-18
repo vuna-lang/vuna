@@ -1,6 +1,0 @@
--- 标记缺失：`Eff []` 里读不到任何句柄，读写要求行里有 `MutOp`。
-import Base.Container.MutRef as MutRef
-import Base.Effect.Core as Eff
-
-bad : MutRef.MutRef Int -> Eff [] Int
-bad r = MutRef.read r

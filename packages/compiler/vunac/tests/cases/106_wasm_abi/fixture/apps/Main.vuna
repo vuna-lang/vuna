@@ -1,5 +1,0 @@
-loop : Int -> Int -> Int
-loop acc n = if n <= 0 then acc else loop (acc + n) (n - 1)
-
-main : Int
-main = loop 0 5

@@ -1,3 +1,0 @@
-module A where
-
-macro dup e = e + 1

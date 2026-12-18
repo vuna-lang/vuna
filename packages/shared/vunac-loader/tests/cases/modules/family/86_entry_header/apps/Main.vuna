@@ -1,4 +1,0 @@
-module Wrong where
-
-main : Int
-main = 1

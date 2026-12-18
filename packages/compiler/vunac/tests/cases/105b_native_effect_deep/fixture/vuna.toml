@@ -1,5 +1,0 @@
-[package]
-name = "effdeep"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

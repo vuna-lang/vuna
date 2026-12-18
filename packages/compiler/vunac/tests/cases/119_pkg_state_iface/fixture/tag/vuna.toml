@@ -1,7 +1,0 @@
-[package]
-name = "iface-tag"
-[export]
-modules = ["M"]
-
-[dependencies]
-vuna-base = "../../../../../../../../packages/shared/base"

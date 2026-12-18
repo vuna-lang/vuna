@@ -1,7 +1,0 @@
-module CostFixture where
-
-import Base
-
--- | 排序：n log n，比二次基线更好。
-scan : List Int -> List Int
-scan xs = sortBy (\a, b => a) xs

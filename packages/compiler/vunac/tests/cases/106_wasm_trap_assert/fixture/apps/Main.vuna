@@ -1,2 +1,0 @@
-main : Int
-main = assert False "bad" 9

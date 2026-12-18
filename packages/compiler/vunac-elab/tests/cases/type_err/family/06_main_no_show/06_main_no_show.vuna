@@ -1,7 +1,0 @@
--- 非内建 `main` 类型没有 `Show` 实例 → 精化期 TC_NoInstanceFound
--- （Show 约束在精化期求解，没有 codegen 期的专用错误码）。
-data NoShow : Type where
-  MkNoShow : NoShow
-
-main : NoShow
-main = MkNoShow

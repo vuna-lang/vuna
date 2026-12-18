@@ -1,4 +1,0 @@
-module A where
-
-export foo : Int
-foo = 7

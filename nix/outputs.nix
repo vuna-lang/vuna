@@ -92,24 +92,11 @@ let
           anchor
           ;
       };
-      prewarm = import ./build/prewarm.nix {
-        inherit
-          buildInfo
-          builders
-          plugins
-          policy
-          libs
-          artifacts
-          anchor
-          ;
-      };
-
       packages =
         artifacts.packages
         // plugins.packages
         // compilers.packages
         // bundle.packages
-        // prewarm.packages
         // {
           # 自举锚点（stage0，`release-vunac`）与生态包源码树不归任何一族构建，直接挂在这里。
           default = bundle.packages.vuna;

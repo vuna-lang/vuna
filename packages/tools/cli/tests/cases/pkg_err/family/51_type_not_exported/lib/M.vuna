@@ -1,7 +1,0 @@
-module M where
-
-export v : Int
-v = 1
-
-data T : Type where
-  MkT : T

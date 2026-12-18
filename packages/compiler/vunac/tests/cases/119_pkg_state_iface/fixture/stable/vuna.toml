@@ -1,7 +1,0 @@
-[package]
-name = "iface-stable"
-[export]
-modules = ["M"]
-
-[dependencies]
-vuna-base = "../../../../../../../../packages/shared/base"

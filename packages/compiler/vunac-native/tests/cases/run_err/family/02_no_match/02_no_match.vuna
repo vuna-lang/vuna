@@ -1,5 +1,0 @@
-f : Bool -> Int
-f True = 1
-
-main : Int
-main = f False

@@ -1,6 +1,0 @@
-module M where
-
-import D
-
-export g : Int
-g = f 1

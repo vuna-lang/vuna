@@ -67,11 +67,11 @@
   `ns_per_op = median_ms * 1e6 / N` 与 `cpu_ns_per_op`，同一项在不同后端、不同规模之间
   就有了可比的单位；没有声明则显示 `-`。
 
-读数与解读见 [performance.md](../docs/reference/tooling/performance.md)。
+读数与解读见 [performance.md](../docs/tooling.md)。
 
 - 每项先 `--warmup` 次预热，再跑 `--runs` 个样本：墙钟与 CPU 取**中位数**，峰值 RSS 取
   **最大值**；每个样本都同时产三个指标，GC 诊断行来自同一样本。
-- native 只有**直接饱和尾调用**复用栈帧（[native.md](../docs/reference/backends/native.md) §3），
+- native 只有**直接饱和尾调用**复用栈帧（[native.md](../docs/compiler.md) §3），
   非尾深递归吃入口自带栈：`_start` 默认 mmap 512 MiB 虚拟栈（`VUNA_NATIVE_STACK_MIB`），
   与 `ulimit -s` 无关，JSON `meta.stack_policy` 记为 `self-managed`；栈页计入峰值 RSS
   （未触碰的虚拟部分不提交、不计 RSS）。
@@ -124,7 +124,7 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 - 读数**不进仓库**：每次发布把当版读数挂成 Release 资产
   （`readings-<version>-<check>-<file>`，如 `readings-0.1.0-alpha.5-vuna-perf-programs-programs.json`），
   回归对比的参照是「最近一个带该读数的发布」。取法与解析顺序见
-  [performance.md](../docs/reference/tooling/performance.md#读数与基线)。
+  [performance.md](../docs/tooling.md#读数与基线)。
 - `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（CI 抓的上一版读数）→
   `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
   并只报告，不会静默当通过。
@@ -142,13 +142,13 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
   字节用普通阈值（20% WARN / 50% FAIL），CPU ratio 只判灾难级回退（`--ratio-cpu-fail-threshold`，
   默认 200%）——CPU 时间随频率与宿主负载整体漂移；当前与 C 的 CPU 都 <2ms、或 wasm 的 net
   <2× 地板时只报告。硬/软分档见
-  [release.md](../docs/reference/process/release.md) §7.1。
+  [release.md](../docs/process.md) §7.1。
 - 每个 benchmark 可用同名 `.bench` sidecar 覆盖默认口径：`repeat=N`（一次采样内重复）、
   `targets=a,b`（限定后端）、`c=path`（参与 C 对照链接的 C 源；vuna 侧 FFI 走包根
   `ffi/*.c`）、`n=...`（C 对照的 argv）、`cc_flags=...`、`skip=1`。
 - 读数不在文档里抄录会随时间漂移的表格；需要具体数字时看
   `nix develop .#check -c bash bench/run.sh --check` 的输出，或
-  `scripts/release/readings.sh fetch --into /tmp/readings` 取回最近几版的读数。
+  历史发布读数。
 
 ## 产物基线
 
@@ -189,9 +189,8 @@ compiler 包。基线是本机录制（`bash bench/record.sh --only compiler`，
 对比）；`--check` 超 `--threshold`%（默认 20）打 WARN、超 `--fail-threshold`%（默认 50）exit 1
 （硬门槛），`--save-baseline --baseline FILE` 写出一份读数，`--alloc` 额外打印冷 `check .` 的
 GC 分配统计。跨机器/跨输入规模
-的可比口径是 `checks/compiler-growth.sh`（合成 500/1000/2000/4000 同形定义，相邻档墙钟比
-≤2.3；进 `checks` 门禁）。用法与读数见
-[performance.md](../docs/reference/tooling/performance.md)。
+的可比口径可以看 `bench/compiler-growth.sh`（手动运行，不进门禁）；用法见
+[tooling.md](../docs/tooling.md)。
 
 `bench/compiler-phases.sh` 用同一份命令把堆读数归到阶段：同时打开 `VUNA_LOG=info` 与
 `VUNA_NATIVE_GC_LOG`，按阶段行的时间戳给 `gc n=` 行分桶，打印每个阶段结束时的

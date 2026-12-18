@@ -1,9 +1,0 @@
-module Dep where
-
-export data Color(..) : Type where
-  Red : Color
-  Green : Color
-
-export record Point(..) where
-  px : Int
-  py : Int

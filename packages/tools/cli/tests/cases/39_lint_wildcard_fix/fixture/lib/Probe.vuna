@@ -1,6 +1,0 @@
-module Probe where
-
-pick : List Int -> List Int
-pick xs = case xs of
-  [] => [0]
-  _ => [1, 2]

@@ -1,4 +1,0 @@
-module Vuna.Hello where
-
-export hello : String
-hello = "hello"

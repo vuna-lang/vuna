@@ -1,2 +1,0 @@
-main : Int
-main = let True = False in 0

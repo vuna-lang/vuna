@@ -1,4 +1,0 @@
-module Hidden where
-
-export secret : Int
-secret = 7

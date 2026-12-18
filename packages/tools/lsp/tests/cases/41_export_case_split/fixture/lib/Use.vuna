@@ -1,9 +1,0 @@
-module Use where
-
-import Priv
-
-useSecret : Priv.Secret -> Int
-useSecret s = _
-
-useOpen : Priv.Open -> Int
-useOpen o = _

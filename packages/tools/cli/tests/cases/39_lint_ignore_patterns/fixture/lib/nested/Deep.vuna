@@ -1,5 +1,0 @@
-module Deep where
-
--- TODO: deep ignore
-deep : Int -> Int
-deep x = x

@@ -1,7 +1,0 @@
-module CostFixture where
-
-import Base
-
--- | 基线形态：常数代价。
-scan : List Int -> Int
-scan xs = 1

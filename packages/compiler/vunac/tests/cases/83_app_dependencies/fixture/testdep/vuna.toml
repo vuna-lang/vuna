@@ -1,8 +1,0 @@
-[package]
-name = "testdep"
-
-[dependencies]
-vuna-base = "../../../../../../../../packages/shared/base"
-
-[export]
-modules = ["TestDep"]

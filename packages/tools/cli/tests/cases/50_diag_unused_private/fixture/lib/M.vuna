@@ -1,6 +1,0 @@
-module M where
-
-import N
-
-export helper : Int
-helper = 1

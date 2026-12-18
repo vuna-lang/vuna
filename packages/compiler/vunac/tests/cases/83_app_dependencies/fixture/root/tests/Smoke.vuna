@@ -1,5 +1,0 @@
-import AppDep
-import TestDep
-
-main : Int
-main = appVal + testVal

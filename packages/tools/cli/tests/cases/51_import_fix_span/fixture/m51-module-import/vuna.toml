@@ -1,5 +1,0 @@
-[package]
-name = "m51-module-import"
-
-[dependencies]
-vuna-base = "../../../../../../../../packages/shared/base"

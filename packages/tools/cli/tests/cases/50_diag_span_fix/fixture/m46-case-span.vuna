@@ -1,9 +1,0 @@
-data P2 : Type where
-  MkP : Int -> Int -> P2
-
-g : P2 -> Int
-g p = case p of
-  MkP a b => a
-
-main : Int
-main = g (MkP 1 2)

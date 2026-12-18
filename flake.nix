@@ -4,9 +4,7 @@
   # 跟随 nixos-26.11 分支；具体 revision 由 flake.lock 固定。
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-  # 公开只读二进制缓存：CI 推 `.#prewarm-<warm>` 工具链产物；受信用户或启用
-  # `accept-flake-config` 的环境自动命中，不受信环境仍用 `cachix use vuna-lang`。
-  # 它只对顶层 flake 生效，被当 input 引入时不会自动带过来。
+  # 公开只读二进制缓存；受信用户或启用 `accept-flake-config` 的环境自动命中。
   nixConfig = {
     extra-substituters = [ "https://vuna-lang.cachix.org" ];
     extra-trusted-public-keys = [
@@ -62,7 +60,7 @@
         src-vuna-base = p.src-vuna-base;
         src-vuna-obs = p.src-vuna-obs;
 
-        # 仓库构建产物：生成物 / 调试入口 / 预热集合。
+        # 仓库构建产物：生成物 / 调试入口。
         src-vuna-core-state = p.src-vuna-core-state; # CoreState + CoreSurface，构建期生成
         src-vuna-builtin-artifact = p.src-vuna-builtin-artifact; # 上面那份产物的生成器
         src-vuna-version-module = p.src-vuna-version-module;
@@ -70,9 +68,7 @@
         src-vuna-native-ir = p.src-vuna-native-ir; # native 后端 IR dump 入口
         vuna-cli = p.vuna-cli; # 只有路由，不含插件目录
         vuna-dev = p.vuna-dev; # 仓库专用（verify / obs / map）
-        vuna-release = p.vuna-release; # 发布门禁
-        prewarm-compiler = p.prewarm-compiler; # CI 推 Cachix 的符号链接聚合
-        prewarm-tools = p.prewarm-tools;
+        vuna-release = p.vuna-release; # 版本与发布辅助
 
         # 自举锚点（stage0）：`bootstrap.lock` 指向的已发布二进制，解包 + sha256 校验。
         release-vunac = p.release-vunac;
@@ -89,12 +85,7 @@
       # ── devShells：工具与 VUNA_* 环境；default 是空 shell ─────────────────
       devShells = each (s: {
         default = s.devShells.default;
-        plan = s.devShells.plan; # CI plan：vuna-dev + vuna-test
-        check = s.devShells.check; # 工具面全量（本地默认）
-        check-tools = s.devShells.check-tools; # 与 check 同环境；CI 的 warm=tools 用它
-        check-compiler = s.devShells.check-compiler; # 只装编译器侧插件
-        check-native = s.devShells.check-native; # check + src-vunac（VUNA_ALT_NATIVE）
-        check-native-compiler = s.devShells.check-native-compiler;
+        check = s.devShells.check; # 本地开发与门禁环境
       });
 
       # ── 其余输出 ────────────────────────────────────────────────────────

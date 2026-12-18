@@ -1,2 +1,0 @@
-main : Int
-main = log! "info" "a" "b"

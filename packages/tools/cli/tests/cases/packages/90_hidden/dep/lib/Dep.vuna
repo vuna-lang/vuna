@@ -1,4 +1,0 @@
-module Dep where
-
-export depText : String
-depText = "dep"

@@ -1,5 +1,0 @@
-wrap x =
-  case x of
-    Just b =>
-      case b of
-        (a, c) => a

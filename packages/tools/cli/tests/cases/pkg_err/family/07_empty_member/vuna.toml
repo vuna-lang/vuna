@@ -1,6 +1,0 @@
-[workspace]
-members = [""]
-[package]
-name = "p"
-[export]
-modules = ["Main"]

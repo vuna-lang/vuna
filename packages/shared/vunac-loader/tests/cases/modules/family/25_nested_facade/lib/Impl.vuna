@@ -1,7 +1,0 @@
-module Impl where
-
-export foo : Int
-foo = 20
-
-export data T(..) : Type where
-  C : Int -> T

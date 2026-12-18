@@ -1,8 +1,0 @@
-b : Int
-b = "y"
-
-c : Int
-c = "z"
-
-main : Int
-main = 0

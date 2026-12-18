@@ -1,1 +1,0 @@
-{"pkg":"quadratic","module":"CostFixture","def":"scan","vars":["n"],"monos":{"time":[[["p0","elem",2,0]]],"alloc":null},"witness":"scan -> scan"}
