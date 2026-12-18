@@ -41,10 +41,6 @@ case_semantic_coverage =
     out <- readUntil 400 sid 200000 (contains "\"id\":6,") ""
     _ <- closeSession sid
     let clean = stripCR out
-    _ <-
-      hostWriteFile
-        "/tmp/opencode/dbg-sem-vals.txt"
-        ("mod5=" ++ strFromInt (semanticMod5 clean) ++ " ctor=" ++ strFromInt (countType 2 clean) ++ " fn=" ++ strFromInt (countType 3 clean) ++ " prop=" ++ strFromInt (countType 5 clean) ++ " kw=" ++ strFromInt (countType 8 clean) ++ " macro=" ++ strFromInt (countType 10 clean) ++ " hole=" ++ strFromInt (countHole clean) ++ " kind1=" ++ strFromInt (countKind1 clean))
     check (expectEq "semantic-mod5" "0" (strFromInt (semanticMod5 clean)))
     check (expectEq "semantic-ctor" "True" (boolText (countType 2 clean >= 1)))
     check (expectEq "semantic-function" "True" (boolText (countType 3 clean >= 1)))
