@@ -10,20 +10,17 @@ const execFileAsync = promisify(execFile);
 const LANGUAGE_ID = 'vuna';
 const OUTPUT_CHANNEL_NAME = 'Vuna';
 const BUILD_TERMINAL_NAME = 'vuna build';
-const RUN_TERMINAL_NAME = 'vuna run';
 const DEFAULT_TIMEOUT_MS = 120000;
 let outputChannel;
 let buildTerminal;
-let runTerminal;
 function activate(context) {
   outputChannel = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME);
   context.subscriptions.push(outputChannel, vscode.window.onDidCloseTerminal((terminal) => {
     if (terminal === buildTerminal) buildTerminal = undefined;
-    if (terminal === runTerminal) runTerminal = undefined;
-  }), vscode.commands.registerCommand('vuna.checkFile', () => checkActiveFile()), vscode.commands.registerCommand('vuna.buildPackage', (resource) => buildPackage(resource)), vscode.commands.registerCommand('vuna.runPackage', (resource) => runPackage(resource)), vscode.commands.registerCommand('vuna.showVersion', () => showVersion()));
+  }), vscode.commands.registerCommand('vuna.checkFile', () => checkActiveFile()), vscode.commands.registerCommand('vuna.buildPackage', (resource) => buildPackage(resource)), vscode.commands.registerCommand('vuna.showVersion', () => showVersion()));
   log('[vuna] extension activated');
 }
-function deactivate() { outputChannel = undefined; buildTerminal = undefined; runTerminal = undefined; }
+function deactivate() { outputChannel = undefined; buildTerminal = undefined; }
 function log(message) { outputChannel?.appendLine(message); }
 function errorMessage(error) { return error instanceof Error ? error.message : String(error); }
 function binaryName() { return process.platform === 'win32' ? 'vuna.exe' : 'vuna'; }
@@ -150,17 +147,6 @@ async function buildPackage(resource) {
   const commandLine = [quoteShell(resolution.command), 'build', quoteShell(packageDir)].join(' ');
   log(`[vuna] terminal: ${commandLine}`);
   buildTerminal.sendText(commandLine, true);
-}
-async function runPackage(resource) {
-  const packageDir = findPackageDir(resource);
-  if (!packageDir) { void vscode.window.showWarningMessage('Vuna: no vuna.toml found for this file.'); return; }
-  let resolution;
-  try { resolution = await resolveCli(); } catch (error) { void vscode.window.showErrorMessage(`Vuna: ${errorMessage(error)}`); return; }
-  if (!runTerminal) runTerminal = vscode.window.createTerminal({ name: RUN_TERMINAL_NAME, cwd: packageDir });
-  runTerminal.show(false);
-  const commandLine = [quoteShell(resolution.command), 'run', quoteShell(packageDir)].join(' ');
-  log(`[vuna] terminal: ${commandLine}`);
-  runTerminal.sendText(commandLine, true);
 }
 async function showVersion() {
   try {

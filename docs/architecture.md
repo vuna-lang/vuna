@@ -15,21 +15,21 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 ```
 
 唯一装配：`compile` / `build` / `pack` 与语言夹具共用这条链；`check` 只跑精化与代码生成检查。
-入口符号：`Driver.Dt.Check.dtCheck*`、`Driver.Dt.Emit.dtSplitProjectParts`、
-`Driver.Dt.Eval.dtEvalFile`、`Loader.Load.loadProject*`、`Elab.Driver.elabProgramFull`、
-`Lowering.Program.*`、`Vuna.Target.Native.*`。
 
 ## 包与区域
 
 - `packages/shared/`：`base`（标准库）、`prelude`（内建层）、`compiler-base`、`ir`、
-  `vunac-frontend`、`vunac-loader`、`plugin-kit`。
-- `packages/compiler/`：`vunac`（薄入口）、`vunac-driver`、`vunac-core`、`vunac-elab`、
-  `vunac-lowering`、`vunac-native`。
-- `packages/tools/`：`cli`、`toolchain`、`toolkit-core` / `toolkit-semantic`、`test`、`json`、`obs`、
-  `vunac-tool-api`。
+  `vunac-frontend`、`vunac-loader`、`plugin-kit`（命令解析/帮助纯模型）。
+- `packages/compiler/`：`vunac`（单一 `vuna` 入口）、`vunac-driver`、`vunac-core`、
+  `vunac-elab`、`vunac-lowering`、`vunac-native`。
+- `packages/tools/`：`test`、`toolkit-core`、`json`、`obs`、`vunac-tool-api`。
 
-编译器闭包 = `packages/compiler/vunac/apps/Main.vuna` 的 import 闭包（含 shared 依赖与内建
-native 后端）。`packages/tools/` 永不进入；黑名单在 `scripts/release/forbidden.txt`。
+## 统一入口
+
+只有一个可执行文件 `vuna`：编译器命令（`check` / `build` / `compile` / `pack` / `help` /
+`version`）与 `test` 同进程分发，没有插件发现、describe 协议或 `VUNA_EXEC_PATH`。
+`prelude` 源码（`packages/shared/prelude`）随安装分发到 vuna home 的
+`lib/vuna/packages/prelude`；编译器与工具运行时从源码加载 `Core`，不再内嵌精化产物。
 
 ## 运行时与效应
 
@@ -37,21 +37,17 @@ native 后端）。`packages/tools/` 永不进入；黑名单在 `scripts/releas
 宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，只有 base handler 能关闭；用户面是
 `Base.Effect.*` 标签 + handler。native 运行时带单线程 fiber 调度器与 GC。
 
-## 工具与插件
-
-入口二进制 `vuna` 只做插件发现与路由（`<exeDir>` / `$VUNA_EXEC_PATH` 上的 `vuna-*`）。
-编译器与工具之间只经 `packages/tools/vunac-tool-api` 的 `Vunac.Tool.*` 投影交互。
-工具侧命令在 `vuna-toolchain`（`run` / `doc` / `deps`）；共享源码扫描与索引在 `toolkit-*`；
-`vuna-test` 是独立测试插件。
-
 ## 自举
 
 `bootstrap.lock` 指向已发布产物（stage0）。链为：
 
 ```text
-stage0（release-vunac） → stage1（.#src-vunac-stage1）
-  → stage2（.#src-vunac-stage2） → stage3（.#src-vunac-stage3）
+stage0（release-vuna） → stage1（.#src-vuna-stage1）
+  → stage2（.#src-vuna-stage2） → stage3（.#src-vuna-stage3）
 ```
 
-判据是 `stage2 == stage3`。发布时 stage2 还必须 `check --lib --app .` 通过。锚点只由
+判据是 `stage2 == stage3`。发布时 stage2 还必须 `check --lib --app .` 通过。发布产物只包含
+`vuna` 二进制与 vuna home 数据（prelude/base 源码与身份文件），不含 `.s`。锚点只由
 `scripts/release/pin-bootstrap.sh` 更新。
+
+默认 devShell 提供当前源码 native 构建的 `vuna` 与上一版钉住的 `stage0-vuna`。

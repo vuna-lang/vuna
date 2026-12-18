@@ -93,12 +93,6 @@ VUNA_BIN=$(cd "$(dirname "$VUNA_BIN")" && pwd)/$(basename "$VUNA_BIN")
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 
-# 编译编译器闭包时需要构建期生成的 CoreState / CoreSurface；优先复用调用方注入的路径。
-CORE_STATE=${VUNA_CORE_STATE:-}
-if [ -z "$CORE_STATE" ] && command -v nix >/dev/null 2>&1; then
-  CORE_STATE=$(nix build .#src-vuna-core-state --no-link --print-out-paths 2>/dev/null | tail -n 1 || true)
-fi
-
 if selected programs; then
   echo "== programs =="
   if [ "$QUICK" = 1 ]; then
@@ -112,7 +106,7 @@ fi
 
 if selected bootstrap; then
   echo "== bootstrap =="
-  VUNA="$VUNA_BIN" VUNA_BOOTSTRAP="$VUNA_BIN" VUNA_CORE_STATE="$CORE_STATE" \
+  VUNA="$VUNA_BIN" VUNA_STAGE0="$VUNA_BIN" \
     bash bench/bootstrap.sh --quick --json "$OUT/bootstrap.json"
 fi
 
@@ -124,16 +118,16 @@ fi
 
 if selected artifacts; then
   echo "== artifacts =="
-  VUNA_CORE_STATE="$CORE_STATE" bash bench/artifact.sh --compiler "$VUNA_BIN" --runs 3 \
+  bash bench/artifact.sh --compiler "$VUNA_BIN" --runs 3 \
     --json "$OUT/artifacts.json"
 fi
 
 if selected native; then
   echo "== native =="
-  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vunac}" ]; then
+  if [ -x "${VUNA_NATIVE:-$ROOT/result-native/bin/vuna}" ]; then
     bash bench/native.sh --full --growth --runs 3 --json "$OUT/native.json"
   else
-    echo "skip native: 先 nix build .#src-vunac --out-link result-native"
+    echo "skip native: 先 nix build .#src-vuna --out-link result-native"
   fi
 fi
 

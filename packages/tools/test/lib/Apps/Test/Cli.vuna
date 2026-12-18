@@ -49,7 +49,7 @@ testArgs rest =
                     case parsed.positionals of
                       [] => testRun parsed jobs timeout exec "."
                       [dir] => testRun parsed jobs timeout exec dir
-                      _ => usageErrorIn commands (renderOverviewAs "vuna-test" commands) ["test"]
+                      _ => usageErrorIn commands (renderOverviewAs "vuna" commands) ["test"]
 
 -- | 内部：`--jobs N|auto`——包内测试缺省 1；`auto` = -1（交给 suite 的解析器）。
 testJobsOf : Parsed -> Check Int

@@ -1,7 +1,7 @@
 {
   "name": "vuna",
   "displayName": "Vuna",
-  "description": "Vuna language support: syntax highlighting, snippets, and check/build/run commands.",
+  "description": "Vuna language support: syntax highlighting, snippets, and check/build commands.",
   "version": "0.1.0",
   "publisher": "vuna-lang",
   "license": "MIT",
@@ -68,11 +68,6 @@
         "category": "Vuna"
       },
       {
-        "command": "vuna.runPackage",
-        "title": "Run Package",
-        "category": "Vuna"
-      },
-      {
         "command": "vuna.showVersion",
         "title": "Show Version",
         "category": "Vuna"
@@ -89,10 +84,6 @@
           "when": "editorLangId == vuna || resourceLangId == vuna"
         },
         {
-          "command": "vuna.runPackage",
-          "when": "editorLangId == vuna || resourceLangId == vuna"
-        },
-        {
           "command": "vuna.showVersion"
         }
       ],
@@ -106,11 +97,6 @@
           "command": "vuna.buildPackage",
           "when": "editorLangId == vuna",
           "group": "1_vuna@2"
-        },
-        {
-          "command": "vuna.runPackage",
-          "when": "editorLangId == vuna",
-          "group": "1_vuna@3"
         }
       ],
       "explorer/context": [
@@ -118,11 +104,6 @@
           "command": "vuna.buildPackage",
           "when": "resourceLangId == vuna",
           "group": "1_vuna@1"
-        },
-        {
-          "command": "vuna.runPackage",
-          "when": "resourceLangId == vuna",
-          "group": "1_vuna@2"
         }
       ]
     },

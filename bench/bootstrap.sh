@@ -7,7 +7,7 @@
 # 只软告警、不阻断；--strict 也只把「同机器 + 同 compiler」的超阈值当失败。
 #
 # 度量对象是当前 native 管线：
-#   * anchor_compile / stage1_build：锚点编译编译器源码、链接出 stage1（设置 VUNA_BOOTSTRAP 时）；
+#   * anchor_compile / stage1_build：锚点编译编译器源码、链接出 stage1（设置 VUNA_STAGE0 时）；
 #   * stage1_compile / product_compile / product_build：stage1 编译编译器、编译并链接 CLI；
 #   * self_compile / tiny_compile / dt_elab / family_compile：CLI / 单文件 / family 批量编译；
 #   * artifacts：各阶段 `.s` 文本的字节 / 行数 / 行长分布。
@@ -25,7 +25,7 @@ WITH_TESTS=0
 KEEP=0
 STATUS=ok
 VUNA_BIN=${VUNA:-${VUNAC:-vunac}}
-BOOTSTRAP_BIN=${VUNA_BOOTSTRAP:-}
+BOOTSTRAP_BIN=${VUNA_STAGE0:-}
 CC_BIN=${CC:-cc}
 
 usage() {
@@ -35,7 +35,7 @@ usage: bench/bootstrap.sh [options]
 手动测量 vuna 的构建/编译性能与生成产物尺寸。请在仓库根目录运行。
 
 options:
-  --compiler vuna|bootstrap  被测编译器（默认 vuna = 当前 stage1；bootstrap = VUNA_BOOTSTRAP 锚点）
+  --compiler vuna|bootstrap  被测编译器（默认 vuna = 当前 stage1；bootstrap = VUNA_STAGE0 锚点）
   --runs N                   计时重复次数（默认 3）
   --quick                    等价于 --runs 1、无 warmup
   --json FILE|-              写出 JSON 报告；`-` 表示只输出 JSON
@@ -52,7 +52,7 @@ options:
 
 环境：
   VUNA / VUNAC               被测编译器（默认 PATH 里的 vuna / vunac）
-  VUNA_BOOTSTRAP             锚点编译器；设置后先测 anchor → stage1 链
+  VUNA_STAGE0             锚点编译器；设置后先测 anchor → stage1 链
   CC                         native 链接器（默认 cc）
   TMPDIR                     临时目录根（默认 /tmp；不可写时请指向可写目录）
 EOF
@@ -188,7 +188,7 @@ if ! command -v "$VUNA_BIN" >/dev/null 2>&1; then
   die "compiler not found: $VUNA_BIN（用 VUNA / VUNAC 指定，或在 devShell 里跑）"
 fi
 if [ "$COMPILER" = bootstrap ] && [ -z "$BOOTSTRAP_BIN" ]; then
-  die "--compiler bootstrap 需要 VUNA_BOOTSTRAP"
+  die "--compiler bootstrap 需要 VUNA_STAGE0"
 fi
 
 TMPROOT=${TMPDIR:-/tmp}
@@ -213,7 +213,7 @@ VUNA_VERSION=$("$VUNA_BIN" --version 2>/dev/null || printf 'unknown')
 VUNA_PATH=$(command -v "$VUNA_BIN" 2>/dev/null || printf '%s' "$VUNA_BIN")
 VUNA_SHA256=$(sha256sum "$VUNA_PATH" 2>/dev/null | cut -d' ' -f1 || printf 'unknown')
 [ -n "$VUNA_SHA256" ] || VUNA_SHA256=unknown
-SRC_FILES=$(find packages/compiler/vunac packages/tools/cli -type f -name '*.vuna' | sort)
+SRC_FILES=$(find packages/compiler/vunac packages/tools/test -type f -name '*.vuna' | sort)
 SRC_LINES=$(cat $SRC_FILES | wc -l | tr -d ' ')
 SRC_BYTES=$(cat $SRC_FILES | wc -c | tr -d ' ')
 
@@ -232,15 +232,6 @@ fi
 # ---- 工作副本 ------------------------------------------------------------
 mkdir -p "$WORK/src"
 cp -r packages vuna.toml "$WORK/src/"
-# 构建期生成物（CoreState / CoreSurface）不在源码里；优先用 nix 派生，其次用仓库里的副本。
-if [ -n "${VUNA_CORE_STATE:-}" ]; then
-  mkdir -p "$WORK/src/packages/compiler/vunac-driver/lib/Vunac/Builtin" \
-    "$WORK/src/packages/tools/toolkit-core/lib/Vuna/Toolkit"
-  cp "$VUNA_CORE_STATE/CoreState.vuna" \
-    "$WORK/src/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna"
-  cp "$VUNA_CORE_STATE/CoreSurface.vuna" \
-    "$WORK/src/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna"
-fi
 cd "$WORK/src"
 export VUNA_BASE="$WORK/src/packages/shared/base"
 export VUNA_ELAB_FULL=1
@@ -326,7 +317,7 @@ else
 fi
 
 if [ "$COMPILER" = bootstrap ]; then
-  [ -n "$BOOTSTRAP_BIN" ] || die "--compiler bootstrap 需要 VUNA_BOOTSTRAP"
+  [ -n "$BOOTSTRAP_BIN" ] || die "--compiler bootstrap 需要 VUNA_STAGE0"
   SELF_BIN=$BOOTSTRAP_BIN
 else
   SELF_BIN=$STAGE1_BIN

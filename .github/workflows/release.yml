@@ -71,11 +71,7 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           cd dist
-          sha256sum \
-            "vunac-$VERSION-x86_64-linux.tar.zst" \
-            "vunac-$VERSION-x86_64-linux.s.tar.zst" \
-            "vunac-$VERSION-x86_64-linux.meta.json" \
-            "stage-hashes.txt" > SHA256SUMS
+          sha256sum "vuna-$VERSION-x86_64-linux.tar.zst" > SHA256SUMS
           cat SHA256SUMS
           tag="v$VERSION"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then

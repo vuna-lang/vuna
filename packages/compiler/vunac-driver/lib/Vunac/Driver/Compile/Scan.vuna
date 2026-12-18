@@ -20,8 +20,6 @@ import Base.Effect.CoreApi as EffTypes
 import Vunac.Loader.ContentAddress
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.Load
-import Vunac.Builtin
-import Vunac.Builtin.CoreState
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.Content
@@ -87,31 +85,7 @@ scanRootsEff mode roots pkgs =
                   Nothing => pure []
                   Just pe => scanRootEff ScanImports pe r []
         ) roots
-    appendBuiltinClosureMods mode roots pkgs (concatMap (\xs => xs) per)
-
--- | 内建模块（`Core`）进**接口**闭包：它不属于任何磁盘包，包身份固定为 `core`；
--- 虚拟路径挂在当前根下，实际源码由 Loader 从编译器内嵌源码注入。
---
--- `ScanDigest` 不追加：build-meta 的 `sources` 是本包自己的模块根（Core 属于编译器
--- 身份，经 `core` 依赖的包身份参与），否则每个根都会重复一份 Core。
-appendBuiltinClosureMods : {r : Row} -> ScanMode -> List Root -> List ClosurePkg -> List ClosureMod -> Eff (EffLabel FsOp :: r) (List ClosureMod)
-appendBuiltinClosureMods ScanDigest _ _ mods = pure mods
-appendBuiltinClosureMods _ [] _ mods = pure mods
-appendBuiltinClosureMods _ (root :: _) _ mods =
-  if memName "Core" (map closureModName mods) then
-    pure mods
-  else
-    do
-      let m = builtinClosureMod corePkg root "Core" coreStateSrcDigest
-      pure (m :: mods)
-
--- | 闭包模块名。
-closureModName : ClosureMod -> String
-closureModName m = m.cmName
-
--- | `Core` 的闭包包身份：固定包名 `core`，没有 manifest / 环境。
-corePkg : ClosurePkg
-corePkg = ClosurePkg "core" (addrOf ["pkg", "core"]) "" ""
+    pure (concatMap (\xs => xs) per)
 
 digestPkgFor : Root -> ClosurePkg
 digestPkgFor r = ClosurePkg (rootName r) (rootDir r) "" ""
@@ -121,14 +95,6 @@ scanRootEff mode pe root _acc =
   do
     paths <- collectVunaMeta (rootDir root)
     mapEff (\p => scanModEff mode pe root p) paths
-
--- | 内建模块的闭包条目：虚拟路径 + 产物源摘要（`Core` 没有 header import）。
-builtinClosureMod : ClosurePkg -> Root -> String -> String -> ClosureMod
-builtinClosureMod pe root name src =
-  let
-    path = "${rootDir root}/" ++ String.join "/" (String.split "." name) ++ ".vuna"
-    key = textHash src
-  in ClosureMod pe.peName pe.peKey pe.peEnv name path src key [] ""
 
 scanModEff : {r : Row} -> ScanMode -> ClosurePkg -> Root -> String -> Eff (EffLabel FsOp :: r) ClosureMod
 scanModEff mode pe root p =

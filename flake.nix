@@ -1,24 +1,16 @@
 {
   description = "vuna — 函数式编程语言 vuna 的编译器";
 
-  # 跟随 nixos-26.11 分支；具体 revision 由 flake.lock 固定。
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-  # 公开只读二进制缓存；受信用户或启用 `accept-flake-config` 的环境自动命中。
   nixConfig = {
     extra-substituters = [ "https://vuna-lang.cachix.org" ];
     extra-trusted-public-keys = [
-      "vuna-lang.cachix.org-1:ev2NdpUc0g168HjFRXL5l3+7bAxULY94mHrjJt2/pb4="
+      "vuna-lang.cachix.org-1:ev2NdpUc0g168HjFRXLl3+7bAxULY94mHrjJt2/pb4="
     ];
     connect-timeout = 10;
   };
 
-  # 本文件是导出面：下面列出的名字就是对外契约；每个派生怎么构建在 nix/（见 nix/README.md）。
-  #
-  # 前缀只回答「字节从哪来」：
-  #   release-*  已发布产物（`bootstrap.lock` 固定的自举锚点）
-  #   src-*      本仓库源码 + 锚点现场产出（编译器各阶段、构建期生成物、生态包源码树）
-  #   其余       用户面产品与命令（装了能跑），按定义由源码构建
   outputs =
     { self, nixpkgs, ... }:
     let
@@ -31,60 +23,46 @@
       };
     in
     {
-      # ── packages：用户面（装了能跑）+ 仓库构建产物 ─────────────────────────
+      # ── packages：单一 vuna 二进制与仓库构建产物 ─────────────────────────
       packages = eachPkg (p: {
-        # 用户面。`vuna` 自带 base / obs，单装其它插件不含标准库。
         default = p.vuna;
         vuna = p.vuna;
-        vuna-test = p.vuna-test;
-        vuna-toolchain = p.vuna-toolchain;
 
-        # 编译器（`src-`：锚点编当前源码）。`src-vunac` 是开发 / 门禁口径的 native
-        # 编译器，不在自举链上；`--target native` 在进程内完成。
-        src-vunac = p.src-vunac;
-        src-vunac-debug = p.src-vunac-debug; # 未 strip，只给 gdb
-        # 自举链：锚点 → stage1 → stage2 → stage3（stage2 == stage3）。
-        src-vunac-stage1 = p.src-vunac-stage1;
-        src-vunac-stage2 = p.src-vunac-stage2;
-        src-vunac-stage3 = p.src-vunac-stage3;
+        # 当前源码 native 构建与自举链。
+        src-vuna = p.src-vuna;
+        src-vuna-debug = p.src-vuna-debug;
+        src-vuna-stage1 = p.src-vuna-stage1;
+        src-vuna-stage2 = p.src-vuna-stage2;
+        src-vuna-stage3 = p.src-vuna-stage3;
 
         # 生态包源码树（三方按 path 依赖或 `VUNA_BASE` 用），不是可执行。
         src-vuna-base = p.src-vuna-base;
         src-vuna-obs = p.src-vuna-obs;
 
-        # 仓库构建产物：生成物 / 调试入口。
-        src-vuna-core-state = p.src-vuna-core-state; # CoreState + CoreSurface，构建期生成
-        src-vuna-builtin-artifact = p.src-vuna-builtin-artifact; # 上面那份产物的生成器
+        # 仓库构建产物。
         src-vuna-version-module = p.src-vuna-version-module;
-        src-vuna-build-version = p.src-vuna-build-version; # 完整版本串（发布流水线读它）
-        src-vuna-native-ir = p.src-vuna-native-ir; # native 后端 IR dump 入口
-        vuna-cli = p.vuna-cli; # 只有路由，不含插件目录
+        src-vuna-build-version = p.src-vuna-build-version;
 
-        # 自举锚点（stage0）：`bootstrap.lock` 指向的已发布二进制，解包 + sha256 校验。
-        release-vunac = p.release-vunac;
+        # 自举锚点（stage0）：`bootstrap.lock` 指向的上一版 vuna 二进制。
+        release-vuna = p.release-vuna;
       });
 
-      # ── apps：只有「命令名 ≠ 包名」的入口需要登记 ──────────────────────────
-      # 其余 `nix run .#vuna-test` 之类由 nix run 回退到 `packages.<sys>.<name>`。
+      # ── apps：默认 app 是 pin 的上一版 vuna 二进制 ───────────────────────
       apps = eachPkg (p: {
-        default = app p.vuna;
+        default = app p.release-vuna;
         vuna = app p.vuna;
-        vunac = app p.release-vunac; # 自举锚点：与 `vuna` 捆绑包、门禁同源
+        stage0-vuna = app p.release-vuna;
       });
 
-      # ── devShells：工具与 VUNA_* 环境；default 是空 shell ─────────────────
       devShells = each (s: {
         default = s.devShells.default;
-        check = s.devShells.check; # 本地开发与门禁环境
+        check = s.devShells.check;
       });
 
-      # ── 其余输出 ────────────────────────────────────────────────────────
-      # 库包接口缓存：插件构建读它，对外没有语义，不要当 API。
       legacyPackages = each (s: {
         internal.libStores = s.libStores;
       });
       formatter = each (s: s.formatter);
-      # 三方仓库入口：mkVunaPackage（构建包）+ overlay（nixpkgs 属性）。
       lib = sets.lib;
       overlays.default = sets.lib.overlay;
     };

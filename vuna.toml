@@ -1,6 +1,5 @@
 # vuna 仓库自身是 workspace 根：只有 [workspace] 与工具配置，没有 [package]。
-# 成员包都在 packages/：cli/（入口，vuna）、vunac/（编译器，vunac）、
-# base/（标准库，vuna-base）。
+# 成员包都在 packages/：vunac/（单一 vuna 入口）、base/（标准库，vuna-base）。
 [workspace]
 version = "0.1.0-alpha.10"
 members = [
@@ -18,13 +17,10 @@ members = [
   "packages/shared/base",
   "packages/shared/prelude",
   "packages/shared/plugin-kit",
-  "packages/tools/toolchain",
-  "packages/tools/cli",
   "packages/tools/obs",
   "packages/tools/test",
   "packages/tools/json",
   "packages/tools/toolkit-core",
-  "packages/tools/toolkit-semantic",
 ]
 
 

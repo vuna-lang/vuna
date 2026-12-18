@@ -1,16 +1,11 @@
 #!/bin/sh
-# 打包自举链的发布产物：编译器 tarball、`.s` 审计包与 meta（`release.yml` 的发布资产）。
+# 打包自举链的发布产物：只有一个 vuna 归档。
 #
 # 用法（仓库根目录，链跑完、`bootstrap/` 已生成后）：
 #   scripts/release/package.sh --version V --build-version B --out DIR
 #
 # 输入是 `scripts/release/bootstrap.sh` 的输出目录 `bootstrap/`；产物写进 DIR：
-#   vunac-<V>-x86_64-linux.tar.zst        stage3 的 bin/vunac + lib/vuna/（身份与包源码）+ meta.json + stage-hashes.txt
-#   vunac-<V>-x86_64-linux.s.tar.zst      stage3 的 .s 文件集（审计）
-#   vunac-<V>-x86_64-linux.meta.json      版本、opt 级别、stage0 身份与各跳摘要
-#   stage-hashes.txt                      与 meta.json 同一份摘要的 key=value 形式
-#
-# 硬校验：编译器可执行、`.s` 集合非空、meta.json 是合法 JSON。
+#   vuna-<V>-x86_64-linux.tar.zst     bin/vuna + lib/vuna/（身份与包源码）
 set -eu
 
 version=""
@@ -56,7 +51,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     -h | --help)
-      sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -79,21 +74,14 @@ root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 cd "$root"
 mkdir -p "$out"
 
-test -x bootstrap/compiler/bin/vunac || {
-  echo "package: bootstrap/compiler 缺少可执行的 bin/vunac" >&2
+test -x bootstrap/vuna/bin/vuna || {
+  echo "package: bootstrap/vuna 缺少可执行的 bin/vuna" >&2
   exit 1
 }
-test -n "$(find bootstrap/audit/s -type f -name '*.s' -print -quit)" || {
-  echo "package: bootstrap/audit/s 是空的（审计包不能为空）" >&2
-  exit 1
-}
-jq -e . bootstrap/compiler/meta.json >/dev/null || {
-  echo "package: bootstrap/compiler/meta.json 不是合法 JSON" >&2
+test -f bootstrap/vuna/lib/vuna/packages/prelude/vuna.toml || {
+  echo "package: bootstrap/vuna 缺少 lib/vuna/packages/prelude" >&2
   exit 1
 }
 
-printf '%s\n' "$build_version" >bootstrap/compiler/lib/vuna/build-version
-tar --zstd -cf "$out/vunac-$version-x86_64-linux.tar.zst" -C bootstrap/compiler .
-tar --zstd -cf "$out/vunac-$version-x86_64-linux.s.tar.zst" -C bootstrap/audit s
-cp bootstrap/compiler/meta.json "$out/vunac-$version-x86_64-linux.meta.json"
-cp bootstrap/compiler/stage-hashes.txt "$out/stage-hashes.txt"
+printf '%s\n' "$build_version" >bootstrap/vuna/lib/vuna/build-version
+tar --zstd -cf "$out/vuna-$version-x86_64-linux.tar.zst" -C bootstrap/vuna .

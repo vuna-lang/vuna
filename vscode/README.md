@@ -9,7 +9,6 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 - 命令：
   - `Vuna: Check File`：运行 `vuna check <file>`；
   - `Vuna: Build Package`：在终端运行 `vuna build <pkg>`；
-  - `Vuna: Run Package`：在终端运行 `vuna run <pkg>`；
   - `Vuna: Show Version`：显示 `vuna` 路径、版本与 `VUNA_BASE`。
 
 ## 运行要求

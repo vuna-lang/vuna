@@ -1,5 +1,5 @@
 // Vuna VS Code extension: language registration, TextMate grammar wiring and CLI
-// commands (`vuna check`, `vuna build`, `vuna run`). The extension has no language
+// commands (`vuna check`, `vuna build`). The extension has no language
 // server; the `vuna` executable is resolved lazily from `vuna.cliPath`, then PATH,
 // then `<workspace>/result/bin/vuna` and `<workspace>/../result/bin/vuna`.
 
@@ -27,12 +27,10 @@ const execFileAsync = promisify(execFile) as (
 const LANGUAGE_ID = 'vuna';
 const OUTPUT_CHANNEL_NAME = 'Vuna';
 const BUILD_TERMINAL_NAME = 'vuna build';
-const RUN_TERMINAL_NAME = 'vuna run';
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 let outputChannel: vscode.OutputChannel | undefined;
 let buildTerminal: vscode.Terminal | undefined;
-let runTerminal: vscode.Terminal | undefined;
 
 interface CliResolution {
   command: string;
@@ -52,14 +50,10 @@ export function activate(context: vscode.ExtensionContext): void {
     outputChannel,
     vscode.window.onDidCloseTerminal((terminal) => {
       if (terminal === buildTerminal) buildTerminal = undefined;
-      if (terminal === runTerminal) runTerminal = undefined;
     }),
     vscode.commands.registerCommand('vuna.checkFile', () => checkActiveFile()),
     vscode.commands.registerCommand('vuna.buildPackage', (resource?: vscode.Uri) =>
       buildPackage(resource),
-    ),
-    vscode.commands.registerCommand('vuna.runPackage', (resource?: vscode.Uri) =>
-      runPackage(resource),
     ),
     vscode.commands.registerCommand('vuna.showVersion', () => showVersion()),
   );
@@ -69,7 +63,6 @@ export function activate(context: vscode.ExtensionContext): void {
 export function deactivate(): void {
   outputChannel = undefined;
   buildTerminal = undefined;
-  runTerminal = undefined;
 }
 
 function log(message: string): void {
@@ -307,28 +300,6 @@ async function buildPackage(resource?: vscode.Uri): Promise<void> {
   const commandLine = [quoteShell(resolution.command), 'build', quoteShell(packageDir)].join(' ');
   log(`[vuna] terminal: ${commandLine}`);
   buildTerminal.sendText(commandLine, true);
-}
-
-async function runPackage(resource?: vscode.Uri): Promise<void> {
-  const packageDir = findPackageDir(resource);
-  if (!packageDir) {
-    void vscode.window.showWarningMessage('Vuna: no vuna.toml found for this file.');
-    return;
-  }
-  let resolution: CliResolution;
-  try {
-    resolution = await resolveCli();
-  } catch (error) {
-    void vscode.window.showErrorMessage(`Vuna: ${errorMessage(error)}`);
-    return;
-  }
-  if (!runTerminal) {
-    runTerminal = vscode.window.createTerminal({ name: RUN_TERMINAL_NAME, cwd: packageDir });
-  }
-  runTerminal.show(false);
-  const commandLine = [quoteShell(resolution.command), 'run', quoteShell(packageDir)].join(' ');
-  log(`[vuna] terminal: ${commandLine}`);
-  runTerminal.sendText(commandLine, true);
 }
 
 async function showVersion(): Promise<void> {

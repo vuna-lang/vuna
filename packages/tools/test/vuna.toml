@@ -1,17 +1,9 @@
-# vuna-test：测试引擎（`Test.*`）与 `vuna test` 命令插件（二进制 `vuna-test`）。
-#
-# `lib/` 只有 Case / Expect / Host / Schedule / Engine / Report / Bundle /
-# Project / Source / Driver / Property / Env / Harness / RealHost / Observe / Exec /
-# Stage 的数据模型与纯函数，只依赖 base；命令执行器与
-# 仓库适配器在 `apps/`，通过 `[app-dependencies]` 使用编译器与 toolkit，因此依赖
-# `Test.*` 的包不会被拖进编译器闭包。
+# vuna-test：测试引擎（`Test.*`）与统一入口的 `test` 命令实现（`Apps.Test.*` 模块）。
 [package]
 name = "vuna-test"
 
 [dependencies]
 vuna-base = "../../shared/base"
-
-[app-dependencies]
 vunac-tool-api = "../../tools/vunac-tool-api"
 vunac-loader = "../../shared/vunac-loader"
 vunac-frontend = "../../shared/vunac-frontend"
@@ -20,10 +12,35 @@ vuna-toolkit-core = "../../tools/toolkit-core"
 vuna-plugin-kit = "../../shared/plugin-kit"
 vuna-obs = "../../tools/obs"
 vuna-json = "../../tools/json"
-vuna-toolchain = "../../tools/toolchain"
 
 [export]
 modules = [
+  "Apps.Test.App.CaseModule",
+  "Apps.Test.App.CaseToml",
+  "Apps.Test.App.Discovery",
+  "Apps.Test.App.Expect",
+  "Apps.Test.App.Features",
+  "Apps.Test.App.InProc",
+  "Apps.Test.App.Lock",
+  "Apps.Test.App.Matrix",
+  "Apps.Test.App.Pipeline.Action",
+  "Apps.Test.App.Pipeline.Bootstrap",
+  "Apps.Test.App.Pipeline.Build",
+  "Apps.Test.App.Pipeline.Check",
+  "Apps.Test.App.Pipeline.Diag",
+  "Apps.Test.App.Pipeline.Env",
+  "Apps.Test.App.Pipeline.Error",
+  "Apps.Test.App.Pipeline.Golden",
+  "Apps.Test.App.Pipeline.Judge",
+  "Apps.Test.App.Pipeline.Runtime",
+  "Apps.Test.App.Pipeline.Session",
+  "Apps.Test.App.Suite",
+  "Apps.Test.Cli",
+  "Apps.Test.Inventory",
+  "Apps.Test.Plugin",
+  "Apps.Test.Run",
+  "Apps.Test.Runner",
+  "Apps.Test.Spec",
   "Test.Bundle",
   "Test.Exec",
   "Test.Case",

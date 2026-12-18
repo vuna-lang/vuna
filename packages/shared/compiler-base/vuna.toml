@@ -43,7 +43,6 @@ modules = [
   "Vunac.Base.Version",
   "Vunac.Base.VunaHome",
   "Vunac.Base.Walk",
-  "Vunac.Builtin",
 ]
 
 [test-dependencies]

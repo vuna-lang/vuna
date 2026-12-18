@@ -1,6 +1,9 @@
 # 关键取舍
 
 - **单一 DT 路径**：只保留一套检查器与代码生成路径。
+- **单一入口**：`vuna` 一个二进制承载编译器与测试；工具命令保留 `check/build/compile/pack/test`。
+- **prelude 源码分发**：二进制不内嵌精化产物，运行时从随安装分发的 prelude 源码加载 `Core`。
+- **发布极简**：发布只包含 `vuna` 与 vuna home，不产 `.s`；默认 app 是 pin 的上一版二进制。
 - **效应显式化**：`Eff r a` 是唯一动作类型，未处理效应是类型错误；宿主行只在 base 关闭。
 - **自举锚点固定二进制**：`bootstrap.lock` 指向发布产物；stage2 == stage3 作为 fixed point。
 - **门禁极简**：本地 stage0 check，PR stage1 check，发版 stage2==stage3 + stage2 check。

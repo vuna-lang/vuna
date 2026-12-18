@@ -38,6 +38,7 @@ export data PkgError(..) : Nat -> Type where
   InvalidPackageName : String -> PkgError 1
   MissingManifest : String -> PkgError 1
   MissingBase : String -> PkgError 1
+  MissingPrelude : String -> PkgError 1
   LibraryWithoutEntry : String -> PkgError 1
   NoManifestUpward : String -> PkgError 1
   TomlSyntax : String -> PkgError 1
@@ -97,6 +98,7 @@ data PkgCode : Type where
   PKG_InvalidPackageName : PkgCode
   PKG_MissingManifest : PkgCode
   PKG_MissingBase : PkgCode
+  PKG_MissingPrelude : PkgCode
   PKG_LibraryWithoutEntry : PkgCode
   PKG_NoManifestUpward : PkgCode
   PKG_TomlSyntax : PkgCode
@@ -158,6 +160,7 @@ pkgCodeOf (InvalidExportModule _) = PKG_InvalidExportModule
 pkgCodeOf (InvalidPackageName _) = PKG_InvalidPackageName
 pkgCodeOf (MissingManifest _) = PKG_MissingManifest
 pkgCodeOf (MissingBase _) = PKG_MissingBase
+pkgCodeOf (MissingPrelude _) = PKG_MissingPrelude
 pkgCodeOf (LibraryWithoutEntry _) = PKG_LibraryWithoutEntry
 pkgCodeOf (NoManifestUpward _) = PKG_NoManifestUpward
 pkgCodeOf (TomlSyntax _) = PKG_TomlSyntax
@@ -224,6 +227,8 @@ pkgTemplate PKG_InvalidPackageName =
 pkgTemplate PKG_MissingManifest = "missing vuna.toml in <0>"
 pkgTemplate PKG_MissingBase =
   "cannot locate vuna-base: tried <0> (set VUNA_BASE to a directory containing vuna.toml)"
+pkgTemplate PKG_MissingPrelude =
+  "cannot locate vuna-prelude: tried <0> (set VUNA_PRELUDE to a directory containing vuna.toml)"
 pkgTemplate PKG_LibraryWithoutEntry =
   "library package <0> must have apps/Main.vuna (executable) or [export].modules (library)"
 pkgTemplate PKG_NoManifestUpward = "missing vuna.toml upward from <0>"
@@ -291,6 +296,7 @@ pkgDesc PKG_InvalidExportModule = "非法导出模块名"
 pkgDesc PKG_InvalidPackageName = "非法包名"
 pkgDesc PKG_MissingManifest = "找不到 vuna.toml"
 pkgDesc PKG_MissingBase = "找不到 vuna-base"
+pkgDesc PKG_MissingPrelude = "找不到 vuna-prelude"
 pkgDesc PKG_LibraryWithoutEntry = "库包缺入口或导出"
 pkgDesc PKG_NoManifestUpward = "向上找不到 vuna.toml"
 pkgDesc PKG_TomlSyntax = "vuna.toml 语法错误"

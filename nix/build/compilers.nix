@@ -1,5 +1,4 @@
-# 编译器产物（`src-` 前缀）：锚点编当前源码的 native 编译器、调试版、自举链三跳，
-# 以及带后端插件的组合。锚点本身在 `nix/anchor.nix`（`release-vunac`）。
+# 单一 vuna 二进制产物：当前源码 native 构建与自举链 stage1/2/3。
 {
   pkgs,
   lib,
@@ -10,7 +9,6 @@
   builders,
   artifacts,
   libs,
-  plugins,
   anchor,
 }:
 let
@@ -22,101 +20,88 @@ let
     vunaPrelude
     ;
   inherit (graph.closure) vunac;
-  inherit (artifacts) installBuiltinArtifacts;
+  inherit (artifacts) installVersionModule;
 
-  vunacLib = libs.libPkgs.vunac;
-
+  vunaLib = libs.libPkgs.vunac;
   compiler = anchor.pkg;
 
-  # native 编译器：由自举锚点把当前编译器源码编到 native（开发 / 门禁口径，不在自举链上）。
-  # 它是开发 / CI 产物（不进编译器闭包），口径见 docs/compiler.md。
-  # 产物自己的运行期例程由锚点（stage0）的生成器发射，与 `src-vunac-stage1` 同一性质；验证
-  # 生成器改动要看 `src-vunac-stage2`（见 docs/compiler.md「验证」）。
-  #
-  # 只装二进制和身份文件：`--target native` 在进程内完成，多个后端用 `VUNA_EXEC_PATH` 组合。
-  # `build-id` 由 `pack` 写进产物目录（编译器源码闭包身份），`cache-tag` 是二进制摘要
-  # （Loader.Fingerprint 分别读它们）。
-  vunacNativeBuild = ''
+  # 当前源码 built 的 native 统一二进制（开发 / 门禁口径，也在自举链之外）。
+  vunaNativeBuild = ''
     mkdir -p "$out/bin"
     cp -r ${srcFor "native" vunac}/packages packages
     chmod -R u+w packages
-    ${installBuiltinArtifacts}
+    ${installVersionModule}
     export VUNA_PKG_STATE="$TMPDIR/vuna-state"
     export VUNA_ELAB_FULL=1
     mkdir -p "$VUNA_PKG_STATE"
-    # 复用 vunac-lib 的包状态：接口与目标无关（`--target native` 只影响 codegen），
-    # 这里只算 compiler 自己的模块。
-    cp -a --reflink=auto --no-preserve=mode ${vunacLib}/store/. "$VUNA_PKG_STATE/"
+    cp -a --reflink=auto --no-preserve=mode ${vunaLib}/store/. "$VUNA_PKG_STATE/"
     chmod -R u+w "$VUNA_PKG_STATE"
-    ${compiler}/bin/vunac pack --app-name default packages/compiler/vunac --target native --out "$TMPDIR/native"
-    cp "$TMPDIR/native/vunac/bin/vunac" "$out/bin/vunac"
+    ${compiler}/bin/vuna pack --target native --out "$TMPDIR/native" packages/compiler/vunac
+    bin=$(find "$TMPDIR/native" -type f -path '*/bin/*' | head -n 1)
+    [ -n "$bin" ] || { echo "vuna: pack produced no binary" >&2; exit 1; }
+    cp "$bin" "$out/bin/vuna"
+    buildid=$(find "$TMPDIR/native" -type f -name build-id | head -n 1)
     ${home.installData {
       base = vunaBase;
       prelude = vunaPrelude;
     }}
-    if [ -f "$TMPDIR/native/vunac/build-id" ]; then cp "$TMPDIR/native/vunac/build-id" "$out/lib/vuna/build-id"; fi
-    sha256sum "$out/bin/vunac" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
+    if [ -n "$buildid" ]; then cp "$buildid" "$out/lib/vuna/build-id"; fi
+    sha256sum "$out/bin/vuna" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
   '';
 
-  # 编译派生：输入只有当前源码与自举锚点。完整构建串**不写在这里**——local 串带构建
-  # 日期，写进 build script 会让跨天提交把未变的编译器重编一遍。
-  src-vunac-compiled = mkStage {
-    name = "src-vunac-compiled-${version}";
-    description = "vuna compiler built for x86-64 native (self-host checks)";
-    mainProgram = "vunac";
-    build = vunacNativeBuild;
+  src-vuna-compiled = mkStage {
+    name = "src-vuna-compiled-${version}";
+    description = "vuna unified binary built from current sources (native host)";
+    mainProgram = "vuna";
+    build = vunaNativeBuild;
   };
 
-  # 身份包装：只拷二进制与身份文件，再把完整构建串写到产物根（`vunac --version` 读它）。
-  # 版本串变化时只有这一层重编。
-  src-vunac =
-    pkgs.runCommand "src-vunac-${version}"
+  src-vuna =
+    pkgs.runCommand "src-vuna-${version}"
       {
         meta = {
-          description = "vuna compiler built from current sources (native host) with build identity";
-          mainProgram = "vunac";
+          description = "vuna binary built from current sources (native host) with build identity";
+          mainProgram = "vuna";
           license = lib.licenses.mit;
         };
       }
       ''
         mkdir -p "$out/bin"
-        cp ${src-vunac-compiled}/bin/vunac "$out/bin/vunac"
-        ${home.copyLibVuna "${src-vunac-compiled}"}
+        cp ${src-vuna-compiled}/bin/vuna "$out/bin/vuna"
+        ${home.copyLibVuna "${src-vuna-compiled}"}
         printf '%s\n' "${buildInfo.full}" > "$out/lib/vuna/build-version"
       '';
 
-  # 未 strip 的同源编译器：只给 gdb / DWARF 级调试（不进编译器闭包，也不参与门禁）。
-  src-vunac-debug = mkStage {
-    name = "src-vunac-debug-${version}";
-    description = "vuna compiler built for x86-64 native, unstripped (gdb)";
-    mainProgram = "vunac";
-    build = vunacNativeBuild;
+  src-vuna-debug = mkStage {
+    name = "src-vuna-debug-${version}";
+    description = "vuna unified binary built from current sources, unstripped (gdb)";
+    mainProgram = "vuna";
+    build = vunaNativeBuild;
     strip = false;
   };
 
-  # 自举链的每一跳：上一跳的编译器用 `--opt 3` 与全新包状态编当前源码。口径与
-  # `scripts/release/bootstrap.sh` 相同；派生化让 bump / release / 门禁共享 store 缓存
-  # （输入只由源码与锚点决定）。保留 `pack` 的伴生文件与 `.s` 审计集，产物不 strip
-  # （发布资产就是 `pack` 的输出）。
   chainStage =
     { stage, prev }:
     mkStage {
-      name = "src-vunac-${stage}-${version}";
+      name = "src-vuna-${stage}-${version}";
       description = "vuna bootstrap chain ${stage} (source build, x86-64 native)";
-      mainProgram = "vunac";
+      mainProgram = "vuna";
       strip = false;
       build = ''
         cp -r ${srcFor "native" vunac}/packages packages
         chmod -R u+w packages
-        ${installBuiltinArtifacts}
-        mkdir -p "$out" "$TMPDIR/state"
+        ${installVersionModule}
+        mkdir -p "$out/bin" "$out/lib/vuna" "$TMPDIR/state"
         export VUNA_PKG_STATE="$TMPDIR/state"
         export VUNA_ELAB_FULL=1
         export VUNA_IFACE_WRITE_OFF=1
-        ${prev}/bin/vunac pack --app-name default --target native --opt 3 --out "$TMPDIR/stage" packages/compiler/vunac
-        cp -r "$TMPDIR/stage/vunac/." "$out/"
-        mkdir -p "$out/lib/vuna"
-        if [ -f "$out/build-id" ]; then mv "$out/build-id" "$out/lib/vuna/build-id"; fi
+        ${prev}/bin/vuna pack --target native --opt 3 --out "$TMPDIR/stage" packages/compiler/vunac
+        bin=$(find "$TMPDIR/stage" -type f -path '*/bin/*' | head -n 1)
+        [ -n "$bin" ] || { echo "stage: pack produced no binary" >&2; exit 1; }
+        cp "$bin" "$out/bin/vuna"
+        buildid=$(find "$TMPDIR/stage" -type f -name build-id | head -n 1)
+        if [ -n "$buildid" ]; then cp "$buildid" "$out/lib/vuna/build-id"; fi
+        sha256sum "$out/bin/vuna" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
         ${home.installData {
           base = vunaBase;
           prelude = vunaPrelude;
@@ -124,30 +109,33 @@ let
       '';
     };
 
-  src-vunac-stage1 = chainStage {
+  src-vuna-stage1 = chainStage {
     stage = "stage1";
     prev = compiler;
   };
 
-  src-vunac-stage2 = chainStage {
+  src-vuna-stage2 = chainStage {
     stage = "stage2";
-    prev = src-vunac-stage1;
+    prev = src-vuna-stage1;
   };
 
-  src-vunac-stage3 = chainStage {
+  src-vuna-stage3 = chainStage {
     stage = "stage3";
-    prev = src-vunac-stage2;
+    prev = src-vuna-stage2;
   };
 
+  # 用户面产品与 `src-vuna` 同形（单一二进制 + base/prelude 源码）。
+  vuna = src-vuna;
 in
 {
   packages = {
     inherit
-      src-vunac
-      src-vunac-debug
-      src-vunac-stage1
-      src-vunac-stage2
-      src-vunac-stage3
+      vuna
+      src-vuna
+      src-vuna-debug
+      src-vuna-stage1
+      src-vuna-stage2
+      src-vuna-stage3
       ;
   };
 }

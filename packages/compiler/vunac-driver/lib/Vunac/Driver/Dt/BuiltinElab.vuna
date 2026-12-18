@@ -12,43 +12,34 @@ import Vunac.Frontend.Ast
 import Vunac.Elab.Types
 import Vunac.Driver.Iface
 import Vunac.Driver.Cache
-import Vunac.Driver.BuiltinState
 import Vunac.Driver.Dt.ElabStart
 import Vunac.Driver.Dt.Util
 import Vunac.Frontend.Packages.Pkg
 
--- | 内建接口作为精化起点 / 程序视图使用时的形态：接口载荷不存 `DtDef` 的 span，
--- 与依赖包接口一样按 `euDefLocs` 贴回，使全量路径与摘要路径产出的 `split` 位置表一致。
+-- | 内建模块（`Core`）现在是普通 prelude 依赖，源码/接口随上下文加载；
+-- 全量精化路径不再预置 CLI 内嵌产物，只需用空起始依赖走同一装配链。
 export builtinIfacesForCodegen : PackageContext -> List ElabUnit
-builtinIfacesForCodegen ctx = restoreDefLocsSpans (builtinIfacesFor ctx)
+builtinIfacesForCodegen _ctx = []
 
--- | 用内建接口作为起始依赖精化一批声明（与 `elabProgramFull` 的降级链一致）。
--- 返回的 `DtProgram` 已拼上内建接口的 data / def / global / instance / class 视图：
--- 求值器与 codegen 都把它当作「整程序」消费。
+-- | 用空起始依赖精化一批声明（`Core` 已作为普通模块在 decls 中）。
 export elabProgramWithBuiltin : PackageContext -> Maybe String -> List Decl -> Check DtProgram
-elabProgramWithBuiltin ctx entryMain decls =
-  let
-    ifaces = builtinIfacesForCodegen ctx
-    start = depStartOf (depProgramsOf ifaces)
-  in Vunac.Base.Check.bind
-    (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap euRecordsOf ifaces) (concatMap euPreparedOf ifaces) entryMain decls)
-    (\prog => OkC (withBuiltinProgram ctx prog))
+elabProgramWithBuiltin _ctx entryMain decls =
+  elabProgramWithIfaces [] entryMain decls
 
 -- | 同上，但调用方自己提供起始 `Ec` / globals（REPL 的自动签名在元变量上下文里起步）。
 export elabProgramWithBuiltinFrom : PackageContext -> Maybe String -> Ec -> List (String, Term) -> List Decl -> Check DtProgram
-elabProgramWithBuiltinFrom ctx entryMain startEc startGlobals decls =
+elabProgramWithBuiltinFrom _ctx entryMain startEc startGlobals decls =
   let
-    ifaces = builtinIfacesForCodegen ctx
-    start = depStartOf (depProgramsOf ifaces)
+    start = depStartOf []
   in Vunac.Base.Check.bind
-    (dtElabFullWithPrepared startEc (append startGlobals (secondOf start)) (concatMap euRecordsOf ifaces) (concatMap euPreparedOf ifaces) entryMain decls)
-    (\prog => OkC (withBuiltinProgram ctx prog))
+    (dtElabFullWithPrepared startEc (append startGlobals (secondOf start)) [] [] entryMain decls)
+    (\prog => OkC prog)
 
--- | 内建接口贡献的起始 `Ec` / globals（REPL 需要在它上面继续分配元变量）。
+-- | 起始 `Ec` / globals（REPL 需要在它上面继续分配元变量）。
 export builtinStart : PackageContext -> (Ec, List (String, Term))
-builtinStart ctx = depStartOf $ depProgramsOf $ builtinIfacesForCodegen ctx
+builtinStart _ctx = depStartOf []
 
--- | 用给定接口（不查上下文）作为起始依赖精化。
+-- | 用给定接口作为起始依赖精化。
 export elabProgramWithIfaces : List ElabUnit -> Maybe String -> List Decl -> Check DtProgram
 elabProgramWithIfaces ifaces entryMain decls =
   let
@@ -57,9 +48,9 @@ elabProgramWithIfaces ifaces entryMain decls =
     (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap euRecordsOf ifaces) (concatMap euPreparedOf ifaces) entryMain decls)
     (\prog => OkC (assembleWithIfaces ifaces prog))
 
--- | 把内建接口的整程序视图拼到一个本包程序上（求值器需要 data / instance / class）。
+-- | 把给定接口的整程序视图拼到程序上。
 export withBuiltinProgram : PackageContext -> DtProgram -> DtProgram
-withBuiltinProgram ctx prog = assembleWithIfaces (builtinIfacesForCodegen ctx) prog
+withBuiltinProgram _ctx prog = prog
 
 -- | 把给定接口的整程序视图拼到程序上。
 export assembleWithIfaces : List ElabUnit -> DtProgram -> DtProgram
