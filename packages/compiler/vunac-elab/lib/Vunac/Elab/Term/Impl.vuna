@@ -1916,8 +1916,12 @@ inferAppGeneralGoFuel fuel globals ctx ec fn args sp hint =
       )
 
 export inferArgsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Ec)
+-- 参数推断用调用方按表达式规模派生的预算；下界保留 64，避免小表达式被收窄。
 inferArgsFuel fuel globals ctx ec ty args sp hint =
-  if fuel <= 0 then icFuel "inference" else inferArgsGo 64 globals ctx ec ty args sp hint
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    inferArgsGo (maxInt 64 fuel) globals ctx ec ty args sp hint
 
 -- 列表字面量（parser 保留名）按期望族的 Nil/cons 通用展开；期望未知时默认
 -- `Base.Data.List.List`。族内按短名 `Nil` / `::` 找构造子，`Cons` 作为同形用户族的拼写。
