@@ -1,8 +1,8 @@
 -- | 包内容收集与摘要：目录 → `PackageSource` → （内容摘要 / 语义身份）。
 -- Vunac.Frontend.Packages.Content：包内容的**收集与摘要**（D12 的输入侧）。
 --
--- 包内容集合 = `vuna.toml` + `lib/**/*.vuna` + `apps/**/*.vuna`（兼容期还有
--- `app/**/*.vuna`）+ `tests/**/*.vuna`，
+-- 包内容集合 = `vuna.toml` + `lib/**/*.vuna` + `apps/**/*.vuna`
+-- + `tests/**/*.vuna`，
 -- 跳过名单见 `skipSourceDir`（`Base.SkipDir` 的包内容角色），并额外遵守 `.gitignore`
 -- （生成物不进入包内容与摘要）。
 -- 收集是显式 `Eff []`（读目录/读文件）；摘要与身份是纯函数（`Canonical.Pkg`）。
@@ -56,17 +56,10 @@ packageFilesEff root =
             ErrC e => pure (ErrC e)
             OkC appsFiles =>
               do
-                -- BOOTSTRAP-TODO(0.1.0-alpha.8): `app/` 是迁移窗口内的兼容目录，随后删除。
-                -- BOOTSTRAP-TODO(0.1.0-alpha.8): `app/` 是迁移窗口内的兼容目录，随后删除。
-                legacyR <- collectDirFiles ignoreCtx pkgSourceDepth root "app"
-                case legacyR of
+                testR <- collectDirFiles ignoreCtx pkgSourceDepth root "tests"
+                case testR of
                   ErrC e => pure (ErrC e)
-                  OkC legacyFiles =>
-                    do
-                      testR <- collectDirFiles ignoreCtx pkgSourceDepth root "tests"
-                      case testR of
-                        ErrC e => pure (ErrC e)
-                        OkC testFiles => pure $ OkC $ sortByPath $ append manifestFiles $ append libFiles $ append appsFiles $ append legacyFiles testFiles
+                  OkC testFiles => pure $ OkC $ sortByPath $ append manifestFiles $ append libFiles $ append appsFiles testFiles
 
 -- 目录深度预算只在**下钻**时消耗（同一层的兄弟项共用父级的预算）。合法树受宿主路径
 -- 长度约束（PATH_MAX 4096，每层至少 2 字节 ⇒ 深度 ≤ 2048），因此 4096 对合法输入
