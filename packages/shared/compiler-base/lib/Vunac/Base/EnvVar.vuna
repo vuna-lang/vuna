@@ -27,16 +27,6 @@ envLayerName ELRuntime = "runtime"
 envLayerName ELCapability = "capability"
 
 -- | 一个环境变量。
---
--- BOOTSTRAP-TODO(0.1.0-alpha.9): 删除旧名 setter 的过渡双写。旧名 → 新名（`envVarName` 的
--- 当前值）：`VUNA_NATIVE_STACK_MB` → `VUNA_NATIVE_STACK_MIB`、`VUNA_NATIVE_MEM_LIMIT` →
--- `VUNA_NATIVE_MEM_LIMIT_BYTES`、`VUNA_NATIVE_GC_MIN` → `VUNA_NATIVE_GC_MIN_BYTES`、
--- `VUNA_OBS_INTERVAL` → `VUNA_OBS_INTERVAL_US`、`VUNA_MEMO` → `VUNA_MEMO_OFF`（反向）、
--- `VUNA_MEMO_MB` → `VUNA_MEMO_MIB`、`VUNA_NATIVE_UNIT_CACHE` → `VUNA_NATIVE_UNIT_CACHE_OFF`
--- （反向）、`VUNA_PLUGIN_TIMEOUT` → `VUNA_PLUGIN_TIMEOUT_SECS`、`VUNAC_TAG` →
--- `VUNA_COMPILER_SRC_TAG`、`VUNA_CACHE_TAG` → `VUNA_COMPILER_BIN_TAG`、`VUNA_IFACE_AUDIT` /
--- `VUNA_IFACE_SELFTEST` / `VUNA_IFACE_SELFTEST_BREAK` → `VUNA_IFACE_MODE`、
--- `VUNA_IR_STABILITY_GC_MIN`（check 侧 knob）→ `VUNA_IR_STABILITY_GC_MIN_BYTES`。
 export data EnvVar(..) : Type where
   -- | 编译器源码身份覆盖（`Vunac.Loader.CompilerId`）。
   EVCompilerSrcTag : EnvVar
