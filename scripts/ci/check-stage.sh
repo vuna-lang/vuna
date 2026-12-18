@@ -8,6 +8,6 @@ root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
 echo "check-stage: $("$compiler/bin/vuna" --version 2>/dev/null || echo "$compiler") 检查 $root ..." >&2
-VUNA_BASE="$root/packages/shared/base" \
-  VUNA_PRELUDE="$root/packages/shared/prelude" \
+VUNA_BASE="$root/packages/base" \
+  VUNA_PRELUDE="$root/packages/prelude" \
   "$compiler/bin/vuna" check --lib --app .

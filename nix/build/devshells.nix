@@ -26,9 +26,8 @@ let
     export VUNAC="$VUNA"
     export VUNA_STAGE0="${stage0Vuna}/bin/stage0-vuna"
     export VUNA_TREEFMT="${treefmt}/bin/treefmt"
-    export VUNA_BASE="$root/packages/shared/base"
-    export VUNA_PRELUDE="$root/packages/shared/prelude"
-    export VUNA_OBS_PKG="$root/packages/tools/obs"
+    export VUNA_BASE="$root/packages/base"
+    export VUNA_PRELUDE="$root/packages/prelude"
   '';
 
   mkShell =

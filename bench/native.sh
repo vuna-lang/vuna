@@ -7,8 +7,8 @@
 #   * 本脚本测 native 后端的编译器（`nix build .#src-vuna --out-link result-native`）。
 #
 # 用法（仓库根目录）：
-#   sh bench/native.sh                                  # check packages/shared/base 冷/热
-#   sh bench/native.sh --full                           # 再加 check packages/compiler/vunac
+#   sh bench/native.sh                                  # check packages/base 冷/热
+#   sh bench/native.sh --full                           # 再加 check packages/vuna
 #   sh bench/native.sh --growth                         # check 增长率 + GC live/次数
 #   sh bench/native.sh --json ~/.vuna/readings/local/native.json
 #   sh bench/native.sh --check                          # 与基线比绝对值
@@ -36,7 +36,7 @@ usage: native [options]
 options:
   --compiler PATH   native 编译器（默认 $VUNA_NATIVE 或 ./result-native/bin/vuna）
   --runs N          每档冷/热重复次数（默认 1）
-  --full            额外测 check packages/compiler/vunac
+  --full            额外测 check packages/vuna
   --growth          测 check 增长率（500/1000/2000/4000 个定义）与 GC 计数
   --json FILE|-     写出 JSON 报告
   --baseline FILE   基线 JSON（默认本机录制 ~/.vuna/readings/local/native.json）
@@ -250,7 +250,7 @@ measure_growth() {
       d=$(mktemp -d "$WORK/store.XXXXXX")
       log="$WORK/growth.$n.$i.log"
       s=$(now_ns)
-      VUNA_NATIVE_GC_LOG=1 VUNA_BASE="$ROOT/packages/shared/base" VUNA_PKG_STATE="$d/store" TMPDIR="$d" \
+      VUNA_NATIVE_GC_LOG=1 VUNA_BASE="$ROOT/packages/base" VUNA_PKG_STATE="$d/store" TMPDIR="$d" \
         "$VUNA_NATIVE" check "$file" >/dev/null 2>"$log" || die "growth check failed: N=$n"
       e=$(now_ns)
       ms=$(((e - s + 500000) / 1000000))
@@ -271,8 +271,8 @@ measure_growth() {
 
 note "== native compiler =="
 note "  compiler $VUNA_NATIVE ($SIZE_BYTES bytes)"
-measure_pkg check-base packages/shared/base
-if [ "$FULL" = 1 ]; then measure_pkg check-compiler packages/compiler/vunac; fi
+measure_pkg check-base packages/base
+if [ "$FULL" = 1 ]; then measure_pkg check-compiler packages/vuna; fi
 if [ "$GROWTH" = 1 ]; then measure_growth; fi
 
 emit_json() {

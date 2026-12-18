@@ -89,19 +89,19 @@ resolve_compiler() {
 
 COMPILER=$(resolve_compiler)
 log "compiler: $COMPILER"
-OUT="$ROOT/packages/compiler/vunac/.output"
+OUT="$ROOT/packages/vuna/.output"
 
 if [ "$no_build" -eq 0 ]; then
   log "build vuna"
-  "$COMPILER" pack --target native --out "$OUT" "$ROOT/packages/compiler/vunac"
+  "$COMPILER" pack --target native --out "$OUT" "$ROOT/packages/vuna"
 fi
 
 BIN="$OUT/bin/vuna"
 if [ "$print_env" -eq 1 ]; then
   printf 'export VUNA=%q\n' "$BIN"
   printf 'export VUNAC=%q\n' "$BIN"
-  printf 'export VUNA_BASE=%q\n' "$ROOT/packages/shared/base"
-  printf 'export VUNA_PRELUDE=%q\n' "$ROOT/packages/shared/prelude"
+  printf 'export VUNA_BASE=%q\n' "$ROOT/packages/base"
+  printf 'export VUNA_PRELUDE=%q\n' "$ROOT/packages/prelude"
   exit 0
 fi
 
@@ -111,6 +111,6 @@ fi
 [ -x "$BIN" ] || die "找不到产物 $OUT/bin/vuna"
 
 exec env VUNA="$BIN" VUNAC="$BIN" \
-  VUNA_BASE="$ROOT/packages/shared/base" \
-  VUNA_PRELUDE="$ROOT/packages/shared/prelude" \
+  VUNA_BASE="$ROOT/packages/base" \
+  VUNA_PRELUDE="$ROOT/packages/prelude" \
   "$BIN" "${args[@]}"

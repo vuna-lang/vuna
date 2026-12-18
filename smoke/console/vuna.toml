@@ -2,4 +2,4 @@
 name = "smoke-console"
 
 [dependencies]
-vuna-base = "../../packages/shared/base"
+vuna-base = "../../packages/base"
