@@ -134,7 +134,7 @@ memIntT _ [] = False
 memIntT x (y :: rest) = if x == y then True else memIntT x rest
 
 hasClear : Int -> List Instr -> Bool
-hasClear slot instrs = memInstr (IMov (OpMem (SlotRef slot)) (OpImm 0)) instrs
+hasClear slot instrs = memInstr (IMov (OpMem (PtrRef Rbp (nativeSlotOff slot))) (OpImm 0)) instrs
 
 memInstr : Instr -> List Instr -> Bool
 memInstr _ [] = False
