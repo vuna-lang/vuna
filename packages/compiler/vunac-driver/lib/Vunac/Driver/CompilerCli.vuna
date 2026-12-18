@@ -495,14 +495,11 @@ moduleOfRel : String -> String
 moduleOfRel rel =
   let
     underApps = startsWith "apps/" rel
-    -- BOOTSTRAP-TODO(0.1.0-alpha.8): 兼容期的无前缀入口目录，迁移完成后删除。
     rel1 =
       if startsWith "lib/" rel then
         substring (natFromInt 4) (natFromInt (strLength rel - 4)) rel
       else if underApps then
         substring (natFromInt 5) (natFromInt (strLength rel - 5)) rel
-      else if startsWith "app/" rel then
-        substring (natFromInt 4) (natFromInt (strLength rel - 4)) rel
       else
         rel
     rel2 =
@@ -2473,7 +2470,7 @@ ownedByPackage pkg d =
     prefix = if dir == "." || dir == "" then "" else "${dir}/"
   in startsWith "${prefix}lib/" file
     || startsWith "${prefix}apps/" file
-    || startsWith "${prefix}app/" file || startsWith "${prefix}tests/" file
+    || startsWith "${prefix}tests/" file
 
 -- 与 finishWarnings 相同，但失败时删除已生成的输出目录（编译失败不留产物）。
 -- | 诊断/告警实现：finishWarningsDir（详见 diagnostics.md）。

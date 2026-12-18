@@ -5,7 +5,7 @@
 -- / `joinPath`，与 manifest 侧同一口径）后交给 `envRealPath` 解析符号链接，所以
 -- `a/../b`、尾 `/` 与 `link -> real` 三种写法落到同一个目录字符串。循环检测与去重都用
 -- 这个规范化后的目录字符串。
--- 包内目录约定：lib/、app/、tests/；入口固定 app/Main.vuna。
+-- 包内目录约定：lib/、apps/、tests/；默认入口固定 apps/Main.vuna。
 --
 -- 每个源文件只有唯一**包上下文**（`PackageContext`）= 最近的 vuna.toml 包
 -- + 它的依赖闭包 + 模块根列表。没有 manifest 的文件只有 base 上下文（base 定位 =
@@ -72,7 +72,7 @@ export record Root where
 export record Package(..) where
   packageManifest : Manifest
   packageDependencies : List Package
-  -- | `[app-dependencies]` 的原始声明：只在 `app/`（入口）上下文加载。
+  -- | `[app-dependencies]` 的原始声明：只在 `apps/`（入口）上下文加载。
   packageAppDependencies : List Dependency
   -- | `[test-dependencies]` 的原始声明：只在 `vuna test` 的测试上下文加载。
   packageTestDependencies : List Dependency
@@ -90,7 +90,7 @@ export record PackageContext where
   contextDir : String
   contextPackage : Maybe Package
   contextRoots : List Root
-  -- | `app/` 作用域额外可见的依赖根（`[app-dependencies]`）；lib 作用域看不到。
+  -- | `apps/` 作用域额外可见的依赖根（`[app-dependencies]`）；lib 作用域看不到。
   contextAppRoots : List Root
   contextPackageName : String
   contextRelease : Bool
@@ -886,9 +886,7 @@ joinSlashes [] = ""
 joinSlashes [seg] = seg
 joinSlashes (seg :: rest) = "${seg}/${joinSlashes rest}"
 
--- | 本包的入口模块根：`apps/`（模块名带 `Apps.` 前缀）与兼容期的 `app/`（无前缀）。
--- 两个根都可能存在（迁移窗口内），模块名不同，不构成歧义；`apps/` 在前。
--- BOOTSTRAP-TODO(0.1.0-alpha.8): 迁移完成后删除 `app/` 根。
+-- | 本包的入口模块根：`apps/`（模块名带 `Apps.` 前缀）。
 export packageAppRoots : Package -> List Root
 packageAppRoots package =
   [
@@ -897,14 +895,6 @@ packageAppRoots package =
       (packageDir package)
       (packageName package)
       appModulesPrefix
-      Nothing
-      (packageLayers package)
-      RootApp,
-    Root
-      "${packageDir package}/app"
-      (packageDir package)
-      (packageName package)
-      ""
       Nothing
       (packageLayers package)
       RootApp
@@ -968,7 +958,7 @@ selectAppEntries (Just name) entries =
     in pkgNoLoc1 (Invalid detail) detail
 
 -- | 包的入口集合：manifest `[apps]` 的声明；没有 `[apps]` 时只有隐式默认 app。
--- 默认 app 的入口模块 = `apps/` 根下的 `Apps.Main`，兼容期退回 `app/` 根下的 `Main`。
+-- 默认 app 的入口模块 = `apps/` 根下的 `Apps.Main`。
 -- 没有入口的包是库包（空表）。
 export packageAppEntries : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
 packageAppEntries package =
@@ -1012,18 +1002,12 @@ entryModuleOfSpec package spec =
           OkC "" => pure (pkgAt1 package.packageManifest.manifestPath spec.appSpecLine (MissingAppEntry spec.appSpecName) spec.appSpecName)
           OkC moduleName => pure (OkC moduleName)
 
--- | 隐式默认入口模块：`apps/Main.vuna` 优先，兼容期退回 `app/Main.vuna`；都没有 = 库包。
+-- | 隐式默认入口模块：`apps/Main.vuna` 存在时是 `Apps.Main`，否则是库包。
 implicitAppModule : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check String)
 implicitAppModule package =
   do
-    -- BOOTSTRAP-TODO(0.1.0-alpha.8): `app/Main.vuna` 是迁移窗口内的兼容入口，随后删除。
     appsMain <- fsFileExists "${packageDir package}/apps/Main.vuna"
-    if appsMain then
-      pure (OkC "${appModulesPrefix}.Main")
-    else
-      do
-        legacyMain <- fsFileExists "${packageDir package}/app/Main.vuna"
-        pure (OkC (if legacyMain then "Main" else ""))
+    pure (OkC (if appsMain then "${appModulesPrefix}.Main" else ""))
 
 -- | 没有 `[apps]` 时的隐式默认 app（没有入口则是库包）。
 implicitDefaultAppEntry : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
@@ -1052,7 +1036,7 @@ appEntryOfModule package spec moduleName =
           exists <- fsFileExists path
           if exists then pure $ OkC $ AppEntry spec.appSpecName (appBinName (packageName package) spec.appSpecName) moduleName path else pure (pkgAt2 path spec.appSpecLine (AppEntryNotFound moduleName path) moduleName path)
 
--- | 入口模块 → 文件路径：按入口模块根（`apps/` 优先、`app/` 兼容）解析。
+-- | 入口模块 → 文件路径：按入口模块根 `apps/` 解析。
 appEntryPathOf : {r : Row} -> Package -> String -> Eff (EffLabel FsOp :: r) (Check String)
 appEntryPathOf package moduleName =
   case mapMaybe (\r => rootModulePath r moduleName) (packageAppRoots package) of
@@ -1074,7 +1058,7 @@ packageContext package =
 export contextAllRoots : PackageContext -> List Root
 contextAllRoots ctx = append ctx.contextRoots ctx.contextAppRoots
 
--- | 本包入口模块根（`apps/` 与兼容期的 `app/`）。只进扫描 / 接口闭包与路径归一，
+-- | 本包入口模块根（`apps/`）。只进扫描 / 接口闭包与路径归一，
 -- 不进 loader 的可见根：可见性仍由 `RootSet.rootsEntry` 控制。
 export contextSelfAppRoots : PackageContext -> List Root
 contextSelfAppRoots ctx =
@@ -1092,7 +1076,7 @@ contextScanRoots ctx = append (contextAllRoots ctx) (contextSelfAppRoots ctx)
 export contextForBuiltin : List Root -> PackageContext
 contextForBuiltin roots = PackageContext "" Nothing roots [] "core" False
 
--- | `app/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `app/` 根由 loader 追加。
+-- | `apps/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `apps/` 根由 loader 追加。
 export packageAppContext : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
 packageAppContext pkg =
   MutRef.withMutRef emptyPackageMemo (
@@ -1295,7 +1279,7 @@ contextForFile path =
       ErrC e => pure (ErrC e)
       OkC ctx => contextWithAppOrTest absolute ctx
 
--- | 按文件位置细化作用域：`<pkg>/app/` 用 app 上下文（含 `[app-dependencies]`），
+-- | 按文件位置细化作用域：`<pkg>/apps/` 用 app 上下文（含 `[app-dependencies]`），
 -- `<pkg>/tests/` 用测试上下文，其余保持普通包上下文。
 contextWithAppOrTest : {r : Row} -> String -> PackageContext -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
 contextWithAppOrTest absolute ctx =
@@ -1307,12 +1291,10 @@ contextWithAppOrTest absolute ctx =
       else
         contextWithTestIfUnder absolute ctx
 
--- | 路径是否位于包的入口目录（`apps/` 或兼容期的 `app/`）。
--- BOOTSTRAP-TODO(0.1.0-alpha.8): 删除 `app/` 分支。
--- BOOTSTRAP-TODO(0.1.0-alpha.8): 删除 `app/` 分支。
+-- | 路径是否位于包的入口目录 `apps/`。
 export isUnderAppDir : Package -> String -> Bool
 isUnderAppDir pkg path =
-  startsWith "${packageDir pkg}/apps/" path || startsWith "${packageDir pkg}/app/" path
+  startsWith "${packageDir pkg}/apps/" path
 
 -- 目录入口（REPL / 工具从 cwd 取上下文）：同样先绝对化再向上找 manifest。
 -- 目录位于 `<pkg>/tests` 下时同样使用测试上下文。

@@ -643,18 +643,10 @@ exportItemsAll tbl prefix decls imports (item :: rest) =
 validateModuleHeader : String -> Maybe ModDecl -> Check Unit
 validateModuleHeader label Nothing = OkC MkUnit
 validateModuleHeader label (Just (ModDecl declared hasList items _ _ _ sp)) =
-  if declared == label || declared == legacyTestHeaderLabel label then
+  if declared == label then
     OkC MkUnit
   else
     rnAt1 (nodeRefSpan sp) (ModuleNameMismatch declared) declared
-
--- | 内部：`tests/` 迁移窗口内，`Tests.X` 允许写成旧头 `X`。
--- BOOTSTRAP-TODO(0.1.0-alpha.9): 源码迁移完成后删除。
-legacyTestHeaderLabel : String -> String
-legacyTestHeaderLabel label =
-  case stripRootPrefix testModulesPrefix label of
-    Just rel => rel
-    Nothing => ""
 
 opaqueNamesOf : String -> List OpacitySpec -> List String
 opaqueNamesOf prefix [] = []
@@ -763,7 +755,7 @@ loaderFuel = 1048576
 -- | 一次加载可见的模块根，三档：
 --   * `rootsLib`：本包 `lib/` 模块可见（`[dependencies]`，看不到 app 依赖）；
 --   * `rootsDep`：依赖包模块可见（本包 lib + `[app-dependencies]`）；
---   * `rootsEntry`：本包入口 / `app/` 模块可见（lib + app 依赖 + 本包 `app/`）。
+--   * `rootsEntry`：本包入口 / `apps/` 模块可见（lib + app 依赖 + 本包 `apps/`）。
 record RootSet where
   rootsLib : List Root
   rootsDep : List Root
@@ -773,7 +765,7 @@ record RootSet where
   rsEntryModule : String
   -- | 上下文包名（空串 = ad-hoc）；用来区分「本包 lib」与「依赖包模块」。
   rsPackageName : String
-  -- | 本包测试目录（空串 = 非测试上下文）：测试模块 import 的本包 `app/` 模块可见。
+  -- | 本包测试目录（空串 = 非测试上下文）：测试模块 import 的本包 `apps/` 模块可见。
   rsTestDir : String
 
 visibleRootsOf : RootSet -> Bool -> String -> List Root
@@ -781,7 +773,7 @@ visibleRootsOf rset True _ = rset.rootsEntry
 visibleRootsOf rset False importerPkg =
   if importerPkg == rset.rsPackageName then rset.rootsLib else rset.rootsDep
 
--- | 本文件是否属于「本包入口作用域」：`apps/`（或兼容期的 `app/`）下的模块，
+-- | 本文件是否属于「本包入口作用域」：`apps/` 下的模块，
 -- 以及测试上下文里的 test 模块。只有这些文件可以看见本包入口模块根（lib 模块仍然看不到）。
 allowSelfAppOf : PackageContext -> String -> Bool
 allowSelfAppOf ctx label =
@@ -793,20 +785,20 @@ allowSelfAppOf ctx label =
         )
     )
 
--- | 文件是否位于本包入口目录（`apps/` 或兼容期的 `app/`）。
+-- | 文件是否位于本包入口目录 `apps/`。
 isAppPathOf : PackageContext -> String -> Bool
 isAppPathOf ctx label =
   case contextPackageOf ctx of
     Just pkg => isUnderAppDir pkg label || appSegmentPath label
     Nothing => False
 
--- 工具可能传 cwd 相对的路径（`vuna-lint packages/.../app/X.vuna`）；这条只看路径段，
+-- 工具可能传 cwd 相对的路径（`vuna-lint packages/.../apps/X.vuna`）；这条只看路径段，
 -- 与包目录比较互补（绝对路径仍以 `isUnderAppDir` 为准）。
 appSegmentPath : String -> Bool
 appSegmentPath path =
   let
     segs = splitOnChar 47 path
-  in memName "apps" segs || memName "app" segs
+  in memName "apps" segs
 
 -- | 本包测试目录里的模块（测试上下文才成立）。
 isSelfTestModule : RootSet -> String -> Bool
@@ -947,8 +939,8 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
                 let
                   path = firstOf found
                   root = secondOf found
-                  -- 测试模块也是「本包 app 作用域」：它 import 的本包 `app/` 模块要在
-                  -- 测试上下文里可见（`tests/` 可以 import `app/`），而它的 lib 依赖仍不可见。
+                  -- 测试模块也是「本包 app 作用域」：它 import 的本包 `apps/` 模块要在
+                  -- 测试上下文里可见（`tests/` 可以 import `apps/`），而它的 lib 依赖仍不可见。
                   fromApp = isAppRoot root || isSelfTestModule rset path
                   key = normalizePath path
                 in case HashMap.lookup key cache.parseCacheEntries of
@@ -1105,7 +1097,7 @@ rootExportsOf ctx =
     Just pkg => packageExports pkg
 
 -- | 入口闭包的模块加载：先入口自己的 import（+ 自动注入的 Core），再本包导出面。
--- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `app/`。
+-- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `apps/`。
 -- 与入口 import 重叠的模块在第一遍已命中，`loadAll` 不重复加载也不改变顺序。
 -- `includeExports=False` 用于 `check --app`：显式只要入口面，不把 `[export]` 库模块拉进来。
 loadEntryClosure : {r : Row} -> PackageContext -> RootSet -> String -> Bool -> Bool -> List Module -> List Import -> List Import -> Bool -> Eff (EffLabel FsOp :: r) (Check (List Module))
@@ -1257,7 +1249,7 @@ loadProjectFromEntrySource includeExports ctx req preloaded =
     else
       pure (ldErr1 (EntryFileNotFound req.elPath) req.elPath)
 
--- 库包入口：不带 app/Main.vuna 的包，以 [export].modules 作为根模块集合。
+-- 库包入口：不带 apps/Main.vuna 的包，以 [export].modules 作为根模块集合。
 export loadProjectModules : {r : Row} -> PackageContext -> List String -> Eff (EffLabel FsOp :: r) (Check Project)
 loadProjectModules ctx names = loadProjectModulesWithPreloaded ctx names []
 
