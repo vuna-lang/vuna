@@ -1,5 +1,5 @@
 #!/bin/sh
-# 用指定 vuna 二进制检查当前源码全仓：vuna check --lib --app .
+# 用指定 vuna 二进制检查当前源码全仓：vuna check .
 # 用法: scripts/ci/check-stage.sh COMPILER_DIR
 set -eu
 
@@ -10,4 +10,4 @@ cd "$root"
 echo "check-stage: $("$compiler/bin/vuna" --version 2>/dev/null || echo "$compiler") 检查 $root ..." >&2
 VUNA_BASE="$root/packages/base" \
   VUNA_PRELUDE="$root/packages/prelude" \
-  "$compiler/bin/vuna" check --lib --app .
+  "$compiler/bin/vuna" check .
