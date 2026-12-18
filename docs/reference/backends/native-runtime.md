@@ -302,9 +302,10 @@ SIGKILL)`；handler 只用 async-signal-safe 的 `getpgid` / `kill` / `write` / 
   epilogue、稳定命名（函数 / 运行时 / 字面量 / 内部 label / 数据标签）。
 - `Native.Pal`：**平台面**——syscall 号、syscall 参数常量、内核结构布局、errno 码表。与
   `Abi` 的分界：Abi 是架构（换架构要改），Pal 是内核接口（换内核 ABI 只改这里）。
-- `Native.Frame`：一个函数的栈帧布局（槽数、槽类、来参区间、保存寄存器、xmm 常驻槽）。
-  发射器往这个值里追加槽；封帧之后 `nfFrame`、后段 pass（`Live` / `Regs`）与栈图都从它读，
-  布局不再是发射顺序的隐式产物。
+- `Native.Frame`：一个函数的栈帧布局（槽数、槽类、来参区间、保存寄存器、xmm 常驻槽）与
+  入口事实（槽由哪个 ABI 参数寄存器绑定、帧是否会被再次进入）。发射器往这个值里追加槽；
+  封帧之后 `nfFrame`、后段 pass（`Live` / `Regs`）与栈图都从它读，布局不再是发射顺序的
+  隐式产物，`Regs` 的恒等提升与 `Live` 的死槽清零也不再回头扫描产出的指令。
 - 帧槽是**句柄**（`Native.Frame.Slot`）：构造子不导出，只有 `allocSlot` 发句柄，所以发射器
   写不出「指向本帧之外的槽」（`SlotRef 99` 不再是表达式）。句柄在构造点擦除成偏移
   （`nativeSlotOff`），指令面仍是 `Native.Model.Instr`——后段 pass、渲染与 `Verify` 看到的是
