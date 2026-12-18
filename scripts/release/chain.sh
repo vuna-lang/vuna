@@ -41,13 +41,14 @@ case $cmd in
       echo "chain: $STAGE2 缺少可执行的 bin/vunac" >&2
       exit 1
     }
-    test -f "$STAGE2/build-id" || {
-      echo "chain: $STAGE2 缺少 build-id" >&2
+    build_id=$STAGE2/lib/vuna/build-id
+    test -f "$build_id" || {
+      echo "chain: $STAGE2 缺少 build-id（lib/vuna/build-id）" >&2
       exit 1
     }
     mkdir -p stage2/bin
     cp "$STAGE2/bin/vunac" stage2/bin/vunac
-    cp "$STAGE2/build-id" stage2/build-id
+    cp "$build_id" stage2/build-id
     cp "$STAGE2/build-meta.json" stage2/build-meta.json
     cp "$STAGE2/build.sh" stage2/build.sh
     printf '%s\n' "$build_version" >stage2/build-version
