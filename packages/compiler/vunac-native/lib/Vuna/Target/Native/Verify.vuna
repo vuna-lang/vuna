@@ -245,7 +245,27 @@ export verifyProgram : NativeProgram -> List String
 verifyProgram p =
   concatMap
     (\x => x)
-    [verifyThreadBlock, uniqueErrs "函数" (map funcLabelOf p.npFuncs), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), concatMap verifyFunc p.npFuncs, verifyRefs p]
+    [verifyThreadBlock, uniqueErrs "函数" (map funcLabelOf p.npFuncs), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), concatMap verifyFunc p.npFuncs, verifyCacheShape p, verifyRefs p]
+
+-- | 模块缓存形态：命中单元（文本非空）与本次发射的函数严格不相交，key 不重复。
+--
+-- 命中单元的 `.s` 是 codegen 终态（渲染时直接输出，不进 `npFuncs`），所以发射后阶段的可见面
+-- 就是 `npFuncs`。把这条边界做成断言：一旦有人把发射后 pass 挪到模块缓存之后，命中模块的
+-- 函数就会与 `npFuncs` 脱节，这里会当场报出来。
+verifyCacheShape : NativeProgram -> List String
+verifyCacheShape p =
+  let
+    entries = p.npCachedModuleTexts
+    hits = filter (\q => secondOf q /= "") entries
+    overlaps = filter (\k => funcInModule p.npFuncs k) (map firstOf hits)
+    dupes = duplicates (map firstOf entries)
+  in append
+    (map (\k => "缓存单元与本次发射的函数重叠：`" ++ k ++ "`") overlaps)
+    (map (\k => "缓存单元 key 重复：`" ++ k ++ "`") dupes)
+
+funcInModule : List NativeFunc -> String -> Bool
+funcInModule [] _ = False
+funcInModule (f :: rest) key = join "." f.nfModule == key || funcInModule rest key
 
 -- | 函数的标签名。
 funcLabelOf : NativeFunc -> String

@@ -32,6 +32,9 @@ IR 契约见 [../compiler/ir.md](../compiler/ir.md)。
   产物落在 `<包状态>/<内建 Core 摘要>/native/<pkgKey>/`，默认开启；
   `VUNA_NATIVE_UNIT_CACHE_OFF=1` 关闭。`checks.ir-module-audit`
   守「缓存冷 / 暖 / 关闭三种路径逐字节一致」。
+  缓存文本是 codegen 终态（含发射后步骤的结果），所以**缓存边界就是函数级 pass 边界**：
+  命中单元不进 `npFuncs`，`Native.Passes` 只跑本次发射的函数；`Verify.verifyCacheShape`
+  断言两者不相交。
 - 可达根 = 入口 `main` + 入口展示函数（`float` 的 `floatRender` / 非内建类型的
   `@vuna@main_show`）+ 入口预装的 handler。`Base.Effect.Core.machineRun` 只在程序里出现
   handler 组合子 / `runThunk` 跳板时才进根集（`Ir.Cps.usesMachineLoop`），纯程序不带机器。

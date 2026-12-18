@@ -305,5 +305,14 @@ expectedNativeOrder =
     "native.params",
     "native.validate",
     "native.emit",
-    "native.init"
+    "native.init",
+    "native.peephole",
+    "native.dead-slots",
+    "native.regs",
+    "native.cleanup",
+    "native.fold-slot-roundtrips",
+    "native.hoist-loop-consts",
+    "native.setcc",
+    "native.cache-slots",
+    "native.dispatch"
   ]

@@ -339,7 +339,8 @@ native 另有一条 direct 路径（见本节末）。IR 侧只有一处 CPS，�
 ## pass 表与观测
 
 - 名字、层、kind、**作用域**（`psScope`：`PsTerm` / `PsDef` / `PsGroup` / `PsUnit` /
-  `PsProgram`）与**缓存粒度**（`psCache`：`PcModule` / `PcProgram`）声明在
+  `PsFunc` / `PsProgram`；`PsFunc` 是发射后的机器级函数体）与**缓存粒度**（`psCache`：
+  `PcModule` / `PcProgram`）声明在
   `Vuna.Ir.PassTable`（`PassSpec`，纯数据）；不变量是「整程序 pass 只能 `PcProgram`，
   其余 `PcModule`」，由 `packages/shared/ir/tests/Passes.vuna` 锁住。`passSpan` 把一步
   求值放进 `ph:"X"` 跨度，事件名 `vuna.pass.<name>`。
@@ -350,7 +351,9 @@ native 另有一条 direct 路径（见本节末）。IR 侧只有一处 CPS，�
   `Target.Wasm.Module.build`。顺序由各链自己的数据依赖串接；表负责命名、观测、前后校验
   与 dump 的公共词汇。
 - `vuna-dev ir dump --after ir.<pass>` 可以停在机器链的任意一步；`--only` 覆盖
-  `ir.*` / `wasm.*` / `native.*`。它是 **dump 选择器，不是执行器**：整条链照常跑，只打印
+  `ir.*` / `wasm.*` / `native.*`。native 的函数级步骤（`native.peephole` / `native.regs` …）
+  目前只有 span 事件和 `--only` 的词表登记：它们在 `native.emit` 里逐函数跑，没有整程序
+  中间态，`--after` 还不支持。它是 **dump 选择器，不是执行器**：整条链照常跑，只打印
   点名步骤之后的文本。链上每一步的输入形状由前一步的输出产生，跳过中间步骤没有可定义的
   产物。
 - 单步的可观察性质只有**幂等**，且只在少数 pass 上有依据（`packages/shared/ir/tests/Passes.vuna`
