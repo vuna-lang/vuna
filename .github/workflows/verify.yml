@@ -24,5 +24,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-nix
+        with:
+          # 同仓库 PR 与 merge_group 都能写 Cachix；fork PR 无 token，只读缓存。
+          push: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
       - name: stage1 check
         run: sh scripts/gate.sh pr
+      - name: Cachix push
+        if: github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+        run: |
+          paths=$(nix build --no-link --print-out-paths \
+            .#src-vunac-stage1 \
+            .#src-vuna-builtin-artifact \
+            .#src-vuna-core-state)
+          # shellcheck disable=SC2086
+          cachix push vuna-lang $paths
