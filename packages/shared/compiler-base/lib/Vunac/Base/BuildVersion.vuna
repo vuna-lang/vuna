@@ -1,9 +1,8 @@
 -- | 完整构建串：release / local 两种口径；local 带 `.local.<短 sha>[-dirty]`。
 --
 -- 它**不编译进模块**：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
--- 由 vuna home 的 `lib/vuna/build-version` 承载（旧布局回退产物根的 `build-version`），
--- 产品与 `src-vuna` 写入；没有这个文件时回退
--- [Vunac.Base.Version.vunaVersion]。
+-- 由 vuna home 的 `lib/vuna/build-version` 承载；产品与 `src-vuna` 写入；
+-- 没有这个文件时回退 [Vunac.Base.Version.vunaVersion]。
 module Vunac.Base.BuildVersion where
 
 import Base
@@ -24,23 +23,14 @@ buildVersionFileName = "build-version"
 export buildVersionEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
 buildVersionEff =
   do
-    exe <- envExecPath
     home <- vunaHomeEff
     let
-      binDir = parentDir exe
-      outDir = parentDir binDir
       homeCandidates =
         case home of
           Just h => ["${h}/lib/vuna/${buildVersionFileName}"]
           Nothing => []
-    found <-
-      readFirst
-        (append homeCandidates ["${outDir}/${buildVersionFileName}", "${binDir}/${buildVersionFileName}"])
+    found <- readFirst homeCandidates
     pure (Maybe.fromMaybe vunaVersion found)
-
--- | 内部：父目录（`/a/b/c` → `/a/b`）。
-parentDir : String -> String
-parentDir path = String.join "/" $ List.reverse $ List.drop 1 $ List.reverse $ String.split "/" path
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
 readFirst : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Maybe String)
