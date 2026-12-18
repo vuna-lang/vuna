@@ -18,7 +18,7 @@ exit = 0
 file-exists = ["$TMPDIR/m38_test_jobs"]
 
 [[observe]]
-exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs\" >\"$TMPDIR/serial.out\" 2>&1"]
+exec = ["sh", "-c", "\"$VUNA\" test \"$TMPDIR/m38_test_jobs\" --jobs 1 >\"$TMPDIR/serial.out\" 2>&1"]
 merge = true
 timeout = 300
 exit = 0
@@ -233,4 +233,4 @@ exec = ["sh", "-c", "C=\"$TMPDIR/reuse-cache\"; VUNA_LOG=info \"$VUNA\" test \"$
 merge = true
 timeout = 300
 exit = 0
-out-contains = ["vuna tests passed (2 checks)"]
+out-contains = ["pass m38-test-jobs/IoOne.vuna", "pass m38-test-jobs/IoTwo.vuna"]
