@@ -3086,7 +3086,7 @@ genLamValue fuel st bs body =
                       let
                         stF = secondOf q
                         lamBody = append (firstOf cp) $ append (firstOf bp) $ firstOf q
-                        lamPromo = Regs.promoteLoops stF.fgFrame.frKinds $ clearDeadSlots stF.fgReenter stF.fgFrame.frKinds $ peephole lamBody
+                        lamPromo = Regs.promoteLoops stF.fgFrame $ clearDeadSlots stF.fgReenter stF.fgFrame.frKinds $ peephole lamBody
                         lamInstrs = append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ cleanup lamPromo.rpBody) (Regs.epilogueOf lamPromo.rpSaved)
                         frame = frameWithSaved lamPromo.rpSaved stF.fgFrame
                         lamFunc = NativeFunc lamName (frameBytes frame) (frameBodyOf frame (holesOf frame lamInstrs) lamInstrs) st.fgModule FnFramed
@@ -3683,8 +3683,9 @@ bindArgsGo : Ir -> List IrBinder -> Int -> FGen -> NRes (List Instr, FGen)
 bindArgsGo _ [] _ st = NOk ([], st)
 bindArgsGo body (b :: rest) i st =
   let
+    argReg = argRegAt i
     src =
-      case argRegAt i of
+      case argReg of
         Just reg => [IMov (OpReg Rax) (OpReg reg)]
         Nothing => [IMov (OpReg Rax) (OpMem $ PtrRef Rbp $ nativeStackArgOff i)]
     slotP = freshSlot st
@@ -3703,8 +3704,15 @@ bindArgsGo body (b :: rest) i st =
           else
             (append src [IMov (OpMem $ slotMem slot) (OpReg Rax)], st1)
     fallback = if scalarUseOf st (binderIdOf b) body then Just NClsScalar else Nothing
+    cls = binderCls st fallback b
+    -- 标量形参的入口绑定记进帧：恒等提升要用它，不能再靠扫描产出的指令反推。
+    st3 =
+      case argReg of
+        Just reg =>
+          if isScalarCls cls then { st2 | fgFrame = noteArgBind slot reg st2.fgFrame } else st2
+        Nothing => st2
   in nbind
-    (bindArgsGo body rest (i + 1) (pushBinderCls b slot (binderCls st fallback b) st2))
+    (bindArgsGo body rest (i + 1) (pushBinderCls b slot cls st3))
     (\q => NOk (append store (firstOf q), secondOf q))
 
 -- ---------------------------------------------------------------
@@ -3933,7 +3941,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
         \p =>
           let
             st1 = secondOf p
-            promo = Regs.promoteLoops st1.fgFrame.frKinds $ clearDeadSlots st1.fgReenter st1.fgFrame.frKinds $ peephole $ firstOf p
+            promo = Regs.promoteLoops st1.fgFrame $ clearDeadSlots st1.fgReenter st1.fgFrame.frKinds $ peephole $ firstOf p
             raw = Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody
             -- 零槽、无调用 / syscall 的叶子函数不建帧：GC 在分配点才发生，这种函数
             -- 既无栈根也没有需要扫描的帧。两条路径各自只计算自己用得到的收尾。
@@ -3979,7 +3987,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
                         body0 = append (firstOf bp) $ append (alignSmallLoop (firstOf q)) $ append (if threaded then [ILabel loopLabel, ICall (nativeRtLabel "safepoint")] else [ILabel loopLabel]) $ firstOf q
                         -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
                         bodySpill = spillReloadFloatRegs st1.fgFrame.frSpills body0
-                        promo = Regs.promoteLoops st1.fgFrame.frKinds $ clearDeadSlots st1.fgReenter st1.fgFrame.frKinds $ peephole bodySpill
+                        promo = Regs.promoteLoops st1.fgFrame $ clearDeadSlots st1.fgReenter st1.fgFrame.frKinds $ peephole bodySpill
                         instrs = Regs.optimizeDispatch $ cleanup $ append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody) $ Regs.epilogueOf promo.rpSaved
                         frame = frameWithSaved promo.rpSaved st1.fgFrame
                         holes = if HashMap.member name allocSet && frameReused st1.fgReenter instrs then holesOf frame instrs else []
