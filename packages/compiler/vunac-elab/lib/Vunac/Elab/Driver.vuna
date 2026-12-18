@@ -343,7 +343,7 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
         (EffectDeclUnsupported "effect declaration reached elaboration without expansion")
         "effect declaration reached elaboration without expansion"
     -- `alias` 同样必须由 Loader 降级；走到精化说明模块构造漏了降级。
-    DAlias _ _ dsp => icInternal "alias declaration reached elaboration without expansion"
+    DAlias _ _ _ => icInternal "alias declaration reached elaboration without expansion"
 
 -- 每个签名都必须有定义；`axiom`（DAxiom）是无体的可擦除顶层，不要求 DFun。
 -- 冷路径：decls/globals 的成员查询走一次性建表。逐签名线性扫全部 decls
