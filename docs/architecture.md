@@ -49,7 +49,7 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
   → stage2（.#src-vuna-stage2） → stage3（.#src-vuna-stage3）
 ```
 
-判据是 `stage2 == stage3`。发布时 stage2 还必须 `check --lib --app .` 通过。发布产物只包含
+判据是 `stage2 == stage3`。发布时 stage2 还必须 `check .` 通过。发布产物只包含
 `vuna` 二进制与 vuna home 数据（prelude/base 源码与身份文件），不含 `.s`。锚点只由
 `scripts/release/pin-bootstrap.sh` 更新。
 
