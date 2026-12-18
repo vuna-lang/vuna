@@ -17,10 +17,6 @@ export data LangItem(..) : Type where
   LiVecTypeName : LangItem
   LiVecGetName : LangItem
   LiVecFlatMarkerName : LangItem
-  LiThreadTypeName : LangItem
-  LiMutexTypeName : LangItem
-  LiCondvarTypeName : LangItem
-  LiAtomicTypeName : LangItem
   LiEffSendCoreName : LangItem
   LiEffSendCoreIdName : LangItem
   LiEffPerformCoreName : LangItem
@@ -100,10 +96,6 @@ langItemText LiUnitCtorName = "Core.Unit.MkUnit"
 langItemText LiVecTypeName = "Core.Vec"
 langItemText LiVecGetName = "Base.Data.Vec.get"
 langItemText LiVecFlatMarkerName = "Core._VecFlatMarker"
-langItemText LiThreadTypeName = "Thread"
-langItemText LiMutexTypeName = "Mutex"
-langItemText LiCondvarTypeName = "Condvar"
-langItemText LiAtomicTypeName = "Atomic"
 langItemText LiEffSendCoreName = "Base.Effect.Core.sendCore"
 langItemText LiEffSendCoreIdName = "Core.sendCoreId"
 langItemText LiEffPerformCoreName = "Base.Effect.Core.performCore"

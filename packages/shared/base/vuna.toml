@@ -71,8 +71,6 @@ modules = [
   "Base.Effect.Tty",
   "Base.Effect.CoreApi",
 
-  "Base.Thread",
-  "Base.Thread.Par",
   "Base.Class",
   "Base.Class.Applicative",
   "Base.Class.Convert",

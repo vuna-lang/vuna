@@ -170,27 +170,6 @@ export data IrRtContractSym(..) : Type where
   RtObsSampleStart : IrRtContractSym
   RtObsSampleStop : IrRtContractSym
   RtObsSpanLab : IrRtContractSym
-  -- 线程与同步原语（wasm 只实现顺序退化的调度子集）。
-  RtPrimEffThreadSpawn : IrRtContractSym
-  RtPrimEffThreadJoin : IrRtContractSym
-  RtPrimEffThreadDetach : IrRtContractSym
-  RtPrimEffThreadYield : IrRtContractSym
-  RtPrimEffThreadId : IrRtContractSym
-  RtPrimEffThreadParallelism : IrRtContractSym
-  RtPrimEffMutexNew : IrRtContractSym
-  RtPrimEffMutexLock : IrRtContractSym
-  RtPrimEffMutexTryLock : IrRtContractSym
-  RtPrimEffMutexUnlock : IrRtContractSym
-  RtPrimEffCondvarNew : IrRtContractSym
-  RtPrimEffCondvarWait : IrRtContractSym
-  RtPrimEffCondvarSignal : IrRtContractSym
-  RtPrimEffCondvarBroadcast : IrRtContractSym
-  RtPrimEffAtomicNew : IrRtContractSym
-  RtPrimEffAtomicLoad : IrRtContractSym
-  RtPrimEffAtomicStore : IrRtContractSym
-  RtPrimEffAtomicFetchAdd : IrRtContractSym
-  RtPrimEffAtomicExchange : IrRtContractSym
-  RtPrimEffAtomicCompareExchange : IrRtContractSym
   -- 需要 canonical List 族桥接的符号。
   RtStrUnpack : IrRtContractSym
   RtStrPack : IrRtContractSym
@@ -382,26 +361,6 @@ irRtContractSymText RtObsSpanEnd = "@vuna@obs@spanEnd"
 irRtContractSymText RtObsSampleStart = "@vuna@obs@sampleStart"
 irRtContractSymText RtObsSampleStop = "@vuna@obs@sampleStop"
 irRtContractSymText RtObsSpanLab = "@vuna@obs@spanLab"
-irRtContractSymText RtPrimEffThreadSpawn = "@vuna@prim_eff_threadSpawn"
-irRtContractSymText RtPrimEffThreadJoin = "@vuna@prim_eff_threadJoin"
-irRtContractSymText RtPrimEffThreadDetach = "@vuna@prim_eff_threadDetach"
-irRtContractSymText RtPrimEffThreadYield = "@vuna@prim_eff_threadYield"
-irRtContractSymText RtPrimEffThreadId = "@vuna@prim_eff_threadId"
-irRtContractSymText RtPrimEffThreadParallelism = "@vuna@prim_eff_threadParallelism"
-irRtContractSymText RtPrimEffMutexNew = "@vuna@prim_eff_mutexNew"
-irRtContractSymText RtPrimEffMutexLock = "@vuna@prim_eff_mutexLock"
-irRtContractSymText RtPrimEffMutexTryLock = "@vuna@prim_eff_mutexTryLock"
-irRtContractSymText RtPrimEffMutexUnlock = "@vuna@prim_eff_mutexUnlock"
-irRtContractSymText RtPrimEffCondvarNew = "@vuna@prim_eff_condvarNew"
-irRtContractSymText RtPrimEffCondvarWait = "@vuna@prim_eff_condvarWait"
-irRtContractSymText RtPrimEffCondvarSignal = "@vuna@prim_eff_condvarSignal"
-irRtContractSymText RtPrimEffCondvarBroadcast = "@vuna@prim_eff_condvarBroadcast"
-irRtContractSymText RtPrimEffAtomicNew = "@vuna@prim_eff_atomicNew"
-irRtContractSymText RtPrimEffAtomicLoad = "@vuna@prim_eff_atomicLoad"
-irRtContractSymText RtPrimEffAtomicStore = "@vuna@prim_eff_atomicStore"
-irRtContractSymText RtPrimEffAtomicFetchAdd = "@vuna@prim_eff_atomicFetchAdd"
-irRtContractSymText RtPrimEffAtomicExchange = "@vuna@prim_eff_atomicExchange"
-irRtContractSymText RtPrimEffAtomicCompareExchange = "@vuna@prim_eff_atomicCompareExchange"
 irRtContractSymText RtStrUnpack = "strUnpack"
 irRtContractSymText RtStrPack = "strPack"
 irRtContractSymText RtStrConcatMany = "strConcatMany"
@@ -599,26 +558,6 @@ rtTargetSupportOf RtObsSpanEnd = RtSupportAll
 rtTargetSupportOf RtObsSampleStart = RtSupportAll
 rtTargetSupportOf RtObsSampleStop = RtSupportAll
 rtTargetSupportOf RtObsSpanLab = RtSupportAll
-rtTargetSupportOf RtPrimEffThreadSpawn = RtSupportAll
-rtTargetSupportOf RtPrimEffThreadJoin = RtSupportAll
-rtTargetSupportOf RtPrimEffThreadDetach = RtSupportAll
-rtTargetSupportOf RtPrimEffThreadYield = RtSupportAll
-rtTargetSupportOf RtPrimEffThreadId = RtSupportAll
-rtTargetSupportOf RtPrimEffThreadParallelism = RtSupportAll
-rtTargetSupportOf RtPrimEffMutexNew = RtSupportNative
-rtTargetSupportOf RtPrimEffMutexLock = RtSupportNative
-rtTargetSupportOf RtPrimEffMutexTryLock = RtSupportNative
-rtTargetSupportOf RtPrimEffMutexUnlock = RtSupportNative
-rtTargetSupportOf RtPrimEffCondvarNew = RtSupportNative
-rtTargetSupportOf RtPrimEffCondvarWait = RtSupportNative
-rtTargetSupportOf RtPrimEffCondvarSignal = RtSupportNative
-rtTargetSupportOf RtPrimEffCondvarBroadcast = RtSupportNative
-rtTargetSupportOf RtPrimEffAtomicNew = RtSupportNative
-rtTargetSupportOf RtPrimEffAtomicLoad = RtSupportNative
-rtTargetSupportOf RtPrimEffAtomicStore = RtSupportNative
-rtTargetSupportOf RtPrimEffAtomicFetchAdd = RtSupportNative
-rtTargetSupportOf RtPrimEffAtomicExchange = RtSupportNative
-rtTargetSupportOf RtPrimEffAtomicCompareExchange = RtSupportNative
 rtTargetSupportOf RtStrUnpack = RtSupportAll
 rtTargetSupportOf RtStrPack = RtSupportAll
 rtTargetSupportOf RtStrConcatMany = RtSupportAll

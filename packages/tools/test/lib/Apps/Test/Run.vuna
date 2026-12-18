@@ -5,9 +5,8 @@
 -- check / fix 全进程内、不建 case 目录。用例模型在 [Apps.Test.App.Suite]，进程内执行在
 -- [Apps.Test.App.InProc]，期望值比对在 [Apps.Test.App.Expect]。
 --
--- 并行模型：单进程 `Test.Engine`。`--jobs > 1` 且非 fail-fast 时按 `Test.Schedule`
--- 的 LPT 分桶，桶体收成 `Eff []` 后 `parMapEffWith` 执行；`--shard` 在 discovery
--- 之后按耗时切成 N 份（CI 并行），不再 spawn 子进程 worker / 写 TSV。
+-- 并行模型：进程级 `--jobs N` 由 CLI 起 N 个子进程 worker，各跑 `--shard i/N --jobs 1`；
+-- 单进程内 `Test.Engine` 顺序执行。`--shard` 在 discovery 之后按耗时切成 N 份（CI 并行）。
 --
 -- 单 case 的执行路径：golden / error / check / lint / fix / runtime 走进程内探针
 -- （不起 CLI 子进程）；只有自举锚点与产物执行走子进程——锚点用真实编译器编译，
@@ -62,8 +61,6 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.Tty as EffTty
 import Base.Effect.TestRow
-import qualified Base.Thread as Thread
-import Base.Thread.Par as Par
 import Base.Data.Sort
 import Core
 
@@ -781,7 +778,7 @@ suiteDriver : SuiteOpts -> Suite -> List TReport.CaseResult -> TDriver.Driver
 suiteDriver opts suite _results =
   let
     engine : TEngine.EngineOpts
-    engine = TEngine.EngineOpts [] [] [] [] [] [] 1 opts.suiteFailFast opts.suiteStrictSkips False
+    engine = TEngine.EngineOpts [] [] [] [] [] [] 1 opts.suiteFailFast opts.suiteStrictSkips
     report : TDriver.ReportKind
     report = if opts.suiteJSON then TDriver.ReportJsonl else TDriver.ReportPretty
     dopts : TDriver.DriverOpts
@@ -933,12 +930,10 @@ runNext : {r : Row} -> Env -> SuiteOpts -> Suite -> List Case -> Eff (EffLabel F
 runNext env opts suite cases =
   do
     jobs <- resolveJobs env opts suite
-    threads <- TEngine.threadsEnabled
     allowIds <- allowFailIds env
     costs <- loadCosts env
-    buckets <- if jobs > 1 && not opts.suiteFailFast then makeBucketEnvs env jobs else pure []
     let
-      driver = driverOf env opts suite jobs threads allowIds costs buckets cases
+      driver = driverOf env opts suite jobs allowIds costs cases
       total = listLength (TDriver.selectedOf driver).projectCases
       sink : Int -> TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Unit
       sink = progressSink driver total
@@ -1009,8 +1004,8 @@ progressSink driver total done r =
       pure MkUnit
 
 -- | 内部：把 suite 的选择 / 并行 / 报告口径翻译成 `Test.Driver`。
-driverOf : Env -> SuiteOpts -> Suite -> Int -> Bool -> List String -> List (String, Int) -> List VEnv.Env -> List Case -> TDriver.Driver
-driverOf env0 opts suite jobs threads allowIds costs buckets cases =
+driverOf : Env -> SuiteOpts -> Suite -> Int -> List String -> List (String, Int) -> List Case -> TDriver.Driver
+driverOf env0 opts suite jobs allowIds costs cases =
   let
     engine : TEngine.EngineOpts
     engine =
@@ -1024,7 +1019,6 @@ driverOf env0 opts suite jobs threads allowIds costs buckets cases =
         jobs
         opts.suiteFailFast
         opts.suiteStrictSkips
-        threads
     report : TDriver.ReportKind
     report = if opts.suiteJSON then TDriver.ReportJsonl else TDriver.ReportPretty
     shard : Maybe (Int, Int)
@@ -1036,16 +1030,15 @@ driverOf env0 opts suite jobs threads allowIds costs buckets cases =
       TSource.Source
         suite.suiteName
         "${suite.suiteRoot}/vuna.toml"
-        (map (bindCase env0 buckets) cases)
+        (map (bindCase env0) cases)
     base = TDriver.emptyDriver
   in TDriver.withCost (costOfCase costs) $ TDriver.withOpts dopts $ TDriver.addSource src base
 
--- | 内部：discovery 的 `Case` → 绑定桶环境的 `Test.Case`；选择和执行用同一个对象。
+-- | 内部：discovery 的 `Case` → 绑定 suite 环境的 `Test.Case`；选择和执行用同一个对象。
 --
--- body 在运行时从 `Test.Env` 取 `envTmp`，按桶选出独立的 suite `Env`（TMPDIR / 精化会话）；
--- 顺序执行时 buckets 为空，直接用 `env0`。`--repeat` 的超时倍数也在这里一次算好。
-bindCase : VEnv.Env -> List VEnv.Env -> Case -> TCase.Case
-bindCase env0 buckets c =
+-- 进程内顺序执行直接使用 `env0`。`--repeat` 的超时倍数也在这里一次算好。
+bindCase : VEnv.Env -> Case -> TCase.Case
+bindCase env0 c =
   let
     timeout =
       if env0.envRepeat > 1 && c.caseTimeout > 0 then
@@ -1062,16 +1055,8 @@ bindCase env0 buckets c =
         timeout
         c.caseCostHint
     body =
-      do
-        tenv <- TEnv.askEnv
-        let env = bucketEnvFor env0 buckets tenv.envTmp
-        if env.envRepeat > 1 then repeatBody env c else caseBody env c
+      if env0.envRepeat > 1 then repeatBody env0 c else caseBody env0 c
   in TCase.Case c.caseName meta c.caseState body
-
--- | 内部：按桶 `envTmp` 选 suite `Env`（找不到时用 `env0`）。
-bucketEnvFor : VEnv.Env -> List VEnv.Env -> String -> VEnv.Env
-bucketEnvFor env0 [] _ = env0
-bucketEnvFor env0 (e :: rest) want = if e.envTmp == want then e else bucketEnvFor env0 rest want
 
 -- | 内部：LPT 权重：实测耗时表（精确 id 或 family 默认）覆盖发现时的默认权重。
 costOfCase : List (String, Int) -> TCase.Case -> Int
@@ -1083,8 +1068,7 @@ costOfCase costs c =
     Nothing => fallback
     Just ms => if ms > 0 then ms else fallback
 
--- | 内部：Driver 在 `--jobs <= 1` / fail-fast 时顺序执行，否则按 LPT 桶并行（桶 `Env`
--- 由 `driverOf` 的 `withBuckets` 注入）。两种路径都在每条完成时回调 sink。
+-- | 内部：Driver 进程内顺序执行；每条完成时回调 sink。
 runDriverWith : {r : Row} -> (Int -> TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Unit) -> (Int -> TReport.CaseResult -> Eff (EffLabel ConsoleOp :: Nil) Unit) -> Env -> TDriver.Driver -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (List TReport.CaseResult)
 runDriverWith sink sinkIO env driver =
   do
@@ -1112,26 +1096,9 @@ driverStore env =
         home <- envVar "HOME"
         pure (if home == "" then "${env.envTmp}/store" else "${home}/.vuna/test-state")
 
--- | 内部：Driver 看到的根 `Env`（每个 case 在桶 `Env` 下物化）。
+-- | 内部：Driver 看到的根 `Env`（每个 case 在 suite `Env` 下物化）。
 mkDriverEnv : Env -> String -> TEnv.Env
 mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
-
--- | 内部：并行桶的 suite `Env`：独立 TMPDIR / 精化会话；构建桶共享 run 级目录
--- （同一桶的构建由 `.lock` 串行化，产物跨桶复用）。
-makeBucketEnvs : {r : Row} -> Env -> Int -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: MutOp :: r) (List Env)
-makeBucketEnvs env k = makeBucketEnvsGo env k 0 []
-
--- | 内部：`makeBucketEnvs` 的递归体。
-makeBucketEnvsGo : {r : Row} -> Env -> Int -> Int -> List Env -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: MutOp :: r) (List Env)
-makeBucketEnvsGo env fuel i acc =
-  if fuel <= 0 then
-    pure (reverse acc)
-  else
-    do
-      let tmp = "${env.envTmp}/par-${strOfInt i}"
-      _ <- ensureDirPath tmp
-      sess <- MutRef.new (sessionNew "${tmp}/iface-session")
-      makeBucketEnvsGo env (fuel - 1) (i + 1) ({ env | envTmp = tmp, envSession = sess } :: acc)
 
 -- | 内部：执行 discovery 给的 case body。
 caseBody : Env -> Case -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
@@ -1206,7 +1173,7 @@ listSuiteNext env opts suite cases =
   do
     _ <- printCompiler env
     costs <- loadCosts env
-    let driver = driverOf env opts suite 1 False [] costs [] cases
+    let driver = driverOf env opts suite 1 [] costs cases
     _ <- printLine (TDriver.renderList driver)
     pure 0
 

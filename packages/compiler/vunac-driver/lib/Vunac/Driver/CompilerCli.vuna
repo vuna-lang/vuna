@@ -54,7 +54,6 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Host
 import Base.Effect.Tty as EffTty
-import Base.Thread as Thread
 
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
@@ -1162,23 +1161,8 @@ runMemberLayers : {r : Row} -> List (List Package) -> Int -> CliOpts -> Eff (Eff
 runMemberLayers [] code o = pure (code, o)
 runMemberLayers (layer :: rest) code o =
   do
-    cores <- Thread.parallelism
-    r <- checkMembersParallel (memberShardCap cores layer) layer code o
+    r <- checkMembersParallel Nothing layer code o
     runMemberLayers rest (firstOf r) (secondOf r)
-
--- | 同层成员均分可用核数：一个成员拿 `cores/层大小` 片，避免 29 个成员各起满核分片。
--- 单成员层不设上限（成员自己按 CPU 数分片）。
-memberShardCap : Int -> List Package -> Maybe Int
-memberShardCap cores layer =
-  let
-    n = natToInt (length layer)
-  in if n <= 1 then
-    Nothing
-  else
-    let
-      share = cores / n
-      bounded = if share < 1 then 1 else share
-    in Just bounded
 
 packageNameOf : Package -> String
 packageNameOf p = packageName p
@@ -1772,7 +1756,7 @@ checkPackageTests pkg o =
                           ErrC e => printDiag o e
                           OkC _ => if count <= 1 then checkTestSourcesIncremental ctx mods [] Nothing sources 0 o else checkTestShards ctx mods sources weights (packageDir pkg) count True o
 
--- 分片数上限：与 `Base.Thread.Par` 的 worker 上限同量级；再多只是进程启动开销。
+-- 分片数上限：再多只是进程启动开销。
 testsShardMax : Int
 testsShardMax = 32
 
@@ -1785,19 +1769,18 @@ testsShardMinFiles = 8
 testsWarmMinFiles : Int
 testsWarmMinFiles = 20
 
--- | 分片数：内部标记（工作区均分）> `VUNA_CHECK_SHARDS` > CPU 数；收敛到 `[1, min 32 文件数]`。
+-- | 分片数：内部标记（工作区均分）> `VUNA_CHECK_SHARDS` > 1；收敛到 `[1, min 32 文件数]`。
 testsShardCount : {r : Row} -> CliOpts -> Int -> Eff (EffLabel EnvOp :: r) Int
 testsShardCount o files =
   do
     raw <- envGetEnv (envVarName EVCheckShards)
-    par <- Thread.parallelism
     let
       fromFlag =
         case o.optTestsShardCap of
           Just n => n
           Nothing => 0
       fromEnv = parseIntOr raw 0
-      wanted = if fromFlag > 0 then fromFlag else if fromEnv > 0 then fromEnv else par
+      wanted = if fromFlag > 0 then fromFlag else if fromEnv > 0 then fromEnv else 1
       capped = if wanted > testsShardMax then testsShardMax else wanted
       bounded = if capped > files then files else capped
     in if files < testsShardMinFiles then pure 1 else pure (if bounded < 1 then 1 else bounded)

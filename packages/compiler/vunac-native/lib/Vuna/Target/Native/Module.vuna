@@ -168,8 +168,6 @@ record FGen where
   -- | 常驻 xmm 的拆箱形参（binder id → xmm 编号，`xmm8` 起）。浮点运算读点直接
   --   `movapd`，不再每轮从帧槽 load；槽仍是权威副本（调用前后溢出 / 重载）。
   fgFloatRegs : List (Int, Int)
-  -- | 程序使用了线程原语：在函数循环头注入 `rt_safepoint`。
-  fgThreaded : Bool
   -- | 当前函数体里所有 `IrVar` 的 binder id（含嵌套 lambda / case 臂）。
   --   `Nat` case 用它判断 scrutinee 是否只在这一处被读到。
   fgReads : List Int
@@ -3075,7 +3073,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) [] [] st1.fgThreaded (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -3877,26 +3875,15 @@ genLoopBody fuel st inner name loopLabel =
                 in nbind (genExprAt (fuel - 1) exitSt True rot.lrExit) (
                     \pe =>
                       let
-                        body = append [IJmp lc] $ append (alignSmallLoop bodyInstrs) $ append [ILabel lb] $ append bodyInstrs $ append (if st.fgThreaded then [ILabel lc, ICall (nativeRtLabel "safepoint")] else [ILabel lc]) $ append (firstOf cb) $ append [IJcc (secondOf cb) lb] $ firstOf pe
+                        body = append [IJmp lc] $ append (alignSmallLoop bodyInstrs) $ append [ILabel lb] $ append bodyInstrs $ append [ILabel lc] $ append (firstOf cb) $ append [IJcc (secondOf cb) lb] $ firstOf pe
                       in NOk (body, { (secondOf pe) | fgRanges = st.fgRanges })
                   )
             )
 
--- | 程序是否使用线程原语（决定循环头是否注入 `rt_safepoint`）。
-defUsesThread : IrDef -> Bool
-defUsesThread d =
-  case irDefBody d of
-    Nothing => False
-    Just b =>
-      foldl (\a, p => a || memName (irRtSymText (firstOf p)) irRtThreadNames) False (irSymbolsOf b)
-
-defsUseThread : List IrDef -> Bool
-defsUseThread defs = foldl (\a, d => a || defUsesThread d) False defs
-
 -- | 生成一个定义；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是文件局部
 --   符号，计数按模块保存；重编号不会跨模块扩散）。
-genDefFunc : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> Bool -> List (Int, Int, Int) -> Bool -> IrDef -> NRes (List NativeFunc, Int, List NativeClosure)
-genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel threaded pfacts obsSites (IrDef name arity _ _ body _ _ _) =
+genDefFunc : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> IrDef -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts obsSites (IrDef name arity _ _ body _ _ _) =
   let
     ownerIdx =
       case HashMap.lookup name defIdx of
@@ -3928,7 +3915,6 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
         []
         []
         []
-        threaded
         (binderRefsOf body)
         obsSites
         ownerIdx
@@ -3983,7 +3969,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
                     \q =>
                       let
                         st1 = secondOf q
-                        body0 = append (firstOf bp) $ append (alignSmallLoop (firstOf q)) $ append (if threaded then [ILabel loopLabel, ICall (nativeRtLabel "safepoint")] else [ILabel loopLabel]) $ firstOf q
+                        body0 = append (firstOf bp) $ append (alignSmallLoop (firstOf q)) $ append [ILabel loopLabel] $ firstOf q
                         -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
                         bodySpill = spillReloadFloatRegs st1.fgFrame.frSpills body0
                         promoted = Passes.regs st1.fgFrame $ Passes.deadSlots st1.fgFrame $ Passes.peephole bodySpill
@@ -4009,10 +3995,10 @@ putLabelCount key n [] = [(key, n)]
 putLabelCount key n (p :: rest) =
   if firstOf p == key then (key, n) :: rest else p :: putLabelCount key n rest
 
-genDefs : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> Bool -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
-genDefs _defTbl _defIdx _recSet _all _pools _floats _allocSet _fams _labels _threaded _pfacts _obsSites [] acc statAcc =
+genDefs : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefs _defTbl _defIdx _recSet _all _pools _floats _allocSet _fams _labels _pfacts _obsSites [] acc statAcc =
   NOk (concatMap (\x => x) (reverse acc), 0, statAcc)
-genDefs defTbl defIdx recSet all pools floats allocSet fams labels threaded pfacts obsSites (d :: rest) acc statAcc =
+genDefs defTbl defIdx recSet all pools floats allocSet fams labels pfacts obsSites (d :: rest) acc statAcc =
   let
     key = moduleKeyOf (irDefName d)
     start = labelCountOf key labels
@@ -4020,7 +4006,7 @@ genDefs defTbl defIdx recSet all pools floats allocSet fams labels threaded pfac
       case pfacts of
         pf :: _ => pf
         [] => []
-  in case genDefFunc all defTbl defIdx recSet pools floats allocSet fams start threaded defFacts obsSites d of
+  in case genDefFunc all defTbl defIdx recSet pools floats allocSet fams start defFacts obsSites d of
     NFail e => NFail (NativeAt (irDefSpan d) (irDefName d) e)
     NOk p =>
       let
@@ -4039,7 +4025,6 @@ genDefs defTbl defIdx recSet all pools floats allocSet fams labels threaded pfac
         allocSet
         fams
         (putLabelCount key next labels)
-        threaded
         restFacts
         obsSites
         rest
@@ -4074,7 +4059,7 @@ nativeUnitKeyOf ctx ownDefs ownFacts =
           (concatMap (\d => ["${irDefName d}:${strFromInt (lookupIdx ctx.ugDefIdx (irDefName d))}"]) ownDefs)
       else
         ""
-    flags = append allocFlags (append recFlags [boolText ctx.ugThreaded, boolText ctx.ugObsSites])
+    flags = append allocFlags (append recFlags [boolText ctx.ugObsSites])
     flagText = String.join "" (map (\x => x ++ ",") flags)
   in digestHex
     (digestOfString (String.join "" [keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", idxText, "|", flagText]))
@@ -4168,7 +4153,6 @@ record UnitGenCtx where
   ugFloats : List (String, List (String, String))
   ugAllocSet : HashMap String Bool
   ugFams : List IrTyDecl
-  ugThreaded : Bool
   ugObsSites : Bool
   -- | 类型声明表的摘要（整程序一次）。
   ugFamDigest : String
@@ -4202,7 +4186,7 @@ genUnitsGo ctx ((key, ds, facts) :: rest) funcs closures texts refs runtimeLines
 runUnit : UnitGenCtx -> String -> List IrDef -> List (List (Int, Int, Int)) -> String -> List (String, List IrDef, List (List (Int, Int, Int))) -> List (List NativeFunc) -> List (List NativeClosure) -> List (String, String) -> List (List String) -> List (List String) -> List NativeUnitWrite -> Bool -> NRes (List NativeFunc, List NativeClosure, List (String, String), List String, List (List String), List NativeUnitWrite)
 runUnit ctx key ds facts unitKey rest funcs closures texts refs runtimeLines writes cacheable =
   nbind
-    (genDefs ctx.ugDefTbl ctx.ugDefIdx ctx.ugRecSet ctx.ugAll ctx.ugPools ctx.ugFloats ctx.ugAllocSet ctx.ugFams [] ctx.ugThreaded facts ctx.ugObsSites ds [] [])
+    (genDefs ctx.ugDefTbl ctx.ugDefIdx ctx.ugRecSet ctx.ugAll ctx.ugPools ctx.ugFloats ctx.ugAllocSet ctx.ugFams [] facts ctx.ugObsSites ds [] [])
     (
       \p =>
         let
@@ -4384,11 +4368,7 @@ dedupeClosuresGo seen (c :: rest) =
 --   * 自带栈：可达函数图里有**真递归**（`call` 边上的环）或间接调用/跳转
 --     （闭包调用、续延恢复）时才有——尾调用是 `jmp`，不涨栈，不算；
 --   * 核数（亲和性）：可达代码里出现子进程原语时才有（子进程继承亲和性）；
---   * 宿主 scratch：可达代码里有 `%fs` 的 scratch 访问时才有（fs / process / 时钟 / tty /
---     线程并行度的固定缓冲）；
---   * 线程运行时：可达代码里出现**能创建或协调线程**的原语时才有。`rt_safepoint` 是
---     停车原语，`alloc` → `heap_lock_acquire` 让每个分配型程序都能到达它，不能把它当成
---     “程序用了线程”的证据；
+--   * 宿主 scratch：可达代码里有 `%fs` 的 scratch 访问时才有（fs / process / 时钟 / tty）；
 --   * 观测收尾（`obs_exit_flush`）：可达代码里有 obs 原语或退出原语时才有——两者都会把
 --     `rt_obs_level`（obs 路径的公共入口）带进可达集；分配器引用的 `obs_mem_tick` 只写
 --     样本环，不意味着程序开过采样，不单独接入。
@@ -4400,7 +4380,6 @@ export record InitNeeds(..) where
   inHeap : Bool
   inStack : Bool
   inCpus : Bool
-  inThreads : Bool
   inScratch : Bool
   inClock : Bool
   -- | 观测路径可达（`rt_obs_level`）：入口的退出 flush 按它接入。
@@ -4493,9 +4472,8 @@ instrIndirect _ = False
 funcLabelRefs : NativeFunc -> List String
 funcLabelRefs f = concatMap instrLabelRefs f.nfBody
 
--- | 当前线程的宿主 scratch 访问（`%fs` 相对）。只认 fs 形态：子线程的线程块
---   `[reg + nativeThreadBlockScratchOff]` 字段写入是 `thread_spawn` 给新线程建块，不代表
---   当前线程要；堆对象在偏移 40 上也有字段，按偏移粗判会误开。
+-- | 当前线程的宿主 scratch 访问（`%fs` 相对）。只认 fs 形态；堆对象在偏移 40 上也有字段，
+--   按偏移粗判会误开。
 instrScratchAccess : Instr -> Bool
 instrScratchAccess (IMovFsLoad _ TbScratch) = True
 instrScratchAccess (IMovFsStore TbScratch _) = True
@@ -4628,8 +4606,6 @@ anyFacts pred (x :: rest) = pred x || anyFacts pred rest
 -- | 由可达集合推初始化需求。分配器 / 子进程原语用标签判定；堆指针的**直接**
 -- 读写（内联 bump）也按分配算，防止绕过分配器。
 initNeedsWith : List FuncFacts -> List String -> InitNeeds
--- `rt_safepoint` 不在这里：它被 `heap_lock_acquire` 引用，任何分配型程序都可到达；
--- 线程运行时是否启用只能由能创建 / 协调线程的原语决定。
 initNeedsWith facts live =
   let
     liveSet = HashMap.ofNames live
@@ -4638,7 +4614,6 @@ initNeedsWith facts live =
     (anyInSet liveSet ["rt_alloc", "rt_alloc_leaf"] || anyFacts (\x => anyMem ["rt_heap_ptr", "rt_arena_end"] (ffRefsOf x)) liveFacts)
     (hasCallCycleFacts facts live || anyFacts ffIndirectOf liveFacts)
     (anyInSet liveSet ["rt_spawn_exec", "rt_cmd_run_sh", "rt_wait_pid", "rt_child_push", "rt_child_drop", "rt_env_filter"])
-    (anyInSet liveSet ["rt_thread_spawn", "rt_thread_join", "rt_mutex_lock", "rt_condvar_wait"])
     (anyFacts ffScratchOf liveFacts)
     (anyInSet liveSet ["rt_now_us"])
     (anyInSet liveSet [nativeRtLabel "obs_level"])
@@ -4788,7 +4763,7 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
     callMain =
       append
         [IBinReg "and" Rsp (OpImm (0 - 16)), IMov (OpRip nativeStackTopLabel) (OpReg Rsp), ICall (nativeRtLabel threadBlockInit)]
-        (append (if needs.inThreads then [ICall (nativeRtLabel "init_threads")] else []) $ append selftest $ append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart $ append runPart dumpSites)
+        (append selftest $ append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart $ append runPart dumpSites)
     printer =
       case show of
         EntryShowNone => []
@@ -4817,8 +4792,7 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
           ]
         EntryShowInt => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_int")]
         EntryShowNat => [IMov (OpReg Rdi) (OpReg Rax), ICall (nativeRtLabel "print_int")]
-    -- 退出用 `exit_group`（231），不是 `exit`（60）：后者只结束当前线程，
-    -- 有任何常驻线程（GC worker）时进程会挂住。正常返回与 `selfExit` 一样先 flush 采样。
+    -- 退出用 `exit_group`（231）：与 `selfExit` 同口径，正常返回前也先 flush 采样。
     exitInstrs = [IMov (OpReg Rax) (OpImm 231), IMov (OpReg Rdi) (OpImm 0), ISyscall]
     obsFlushInstrs = if needs.inObs then [ICall (nativeRtLabel "obs_exit_flush")] else []
   in NativeFunc
@@ -5540,7 +5514,6 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                       pools = PassTable.passSpan PassTable.nativeReach (\_ => modulePools cpsOrdered)
                       fpools = moduleFloatPools cpsOrdered
                       allocs = allocatingDefNames cpsAliased
-                      threaded = defsUseThread cpsFloatLets
                       -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                       -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
                       pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf cpsFloatLets)
@@ -5561,7 +5534,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                                     defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) cpsFloatLets) (HashMap.fromList [])
                                     famDigest = famsDigestOf unit.irUnitTyDecls
                                     depBudget = 8 + length cpsFloatLets + depEdgeTotal cpsFloatLets
-                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf cpsFloatLets) (defIdxOf cpsFloatLets) (HashMap.ofNames recNamesAll) cpsFloatLets pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls threaded obsSites famDigest defDigestTbl depBudget
+                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf cpsFloatLets) (defIdxOf cpsFloatLets) (HashMap.ofNames recNamesAll) cpsFloatLets pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls obsSites famDigest defDigestTbl depBudget
                                   in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts cpsFloatLets) of
                                     NFail err => NativeRejected (nativeAuditEnrich err cpsOrdered)
                                     NOk q =>

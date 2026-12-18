@@ -8,7 +8,7 @@ tier 取它的父目录名。
 ```
 bench/programs/
   vuna.toml            # 全部用例共用的独立包上下文（只依赖 vuna-base）
-  t0/ ... t12/         # 每层一个目录；层内每个用例一个 <name>/ 子目录
+  t0/ ... t10/ t12/    # 每层一个目录；层内每个用例一个 <name>/ 子目录
   t0/startup/          # <name>.vuna / .out / .bench + 手写 C 对照 <name>.c
 ```
 
@@ -27,7 +27,6 @@ bench/programs/
 | t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_abort` `eff_install` `eff_entry_host` `eff_linear` `eff_exn` `eff_payload`                                                       |
 | t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `traits` `trait_derive` `trait_via_field` `trait_hkt` `trait_num` `trait_hasfield`                                                                                                                              |
 | t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec`                                                                                                                                      |
-| t11  | 并发（线程 / 同步原语 / 并行组合子）         | C `pthread`                       | `thread_spawn_join` `thread_mutex_counter` `thread_atomic_counter` `thread_parallel_sum` `thread_par_map` `thread_condvar` `thread_cas` `thread_trylock` `thread_par_fold` `thread_par_map_eff` `thread_nested` |
 | t12  | 宿主边界（IO）                               | C syscall                         | `host_clock` `host_env` `fs_roundtrip` `fs_cursor`                                                                                                                                                              |
 
 ## 机制覆盖矩阵
@@ -78,10 +77,6 @@ bench/programs/
 | t10  | `MutDynArray` 容量增长                  | `mut_dyn`                                                                     |
 | t10  | `MutBuffer` 字节构建                    | `mut_buffer`                                                                  |
 | t10  | `MutVec` / `Fin`                        | `mut_vec`                                                                     |
-| t11  | spawn / join                            | `thread_spawn_join` `thread_nested`                                           |
-| t11  | Mutex / tryLock / Condvar               | `thread_mutex_counter` `thread_trylock` `thread_condvar`                      |
-| t11  | Atomic load/store/fetchAdd/exchange/CAS | `thread_atomic_counter` `thread_cas`                                          |
-| t11  | 并行 map / fold                         | `thread_parallel_sum` `thread_par_map` `thread_par_fold` `thread_par_map_eff` |
 | t12  | Clock 宿主效应                          | `host_clock`                                                                  |
 | t12  | Env 宿主效应                            | `host_env`                                                                    |
 | t12  | Fs 读写 / 删除                          | `fs_roundtrip`                                                                |
@@ -102,7 +97,6 @@ bench/programs/
 | t8   | 全部                                                                       | —                                                       |
 | t9   | 全部                                                                       | —                                                       |
 | t10  | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec` | —                                                       |
-| t11  | `thread_par_map` `thread_par_fold` `thread_par_map_eff`                    | 其余线程用例 → `native`                                 |
 | t12  | `host_clock` `host_env`                                                    | `fs_roundtrip` `fs_cursor` → `native`                   |
 
 规则：
@@ -155,14 +149,12 @@ bench/programs/
 
 附加约束（本分层新增）：
 
-6. **并发用例的 golden 只依赖顺序无关的校验和**（求和、计数、集合大小），不依赖线程
-   交错；Condvar / 队列用例必须有超时或失败出口，避免基线采集死锁。
-7. **派生 / 哈希类用例不要输出原始 hash 值**，只输出 `HashSet.size`、比较次数、
+6. **派生 / 哈希类用例不要输出原始 hash 值**，只输出 `HashSet.size`、比较次数、
    `show` 长度这类稳定量，避免后端实现细节污染 golden。
-8. **宿主用例**：Fs 路径放 `${TMPDIR:-/tmp}`，不写仓库；宿主 IO 只比 CPU 行，
+7. **宿主用例**：Fs 路径放 `${TMPDIR:-/tmp}`，不写仓库；宿主 IO 只比 CPU 行，
    墙钟受 OS 调度影响。
-9. **每个新增用例都要有 `<name>.c`**（效应用例的 C 对照做等价循环 / 内联 handler，
-   线程用例用 pthread）；`bash bench/lib/verify-c-refs.sh` 必须通过。
+8. **每个新增用例都要有 `<name>.c`**（效应用例的 C 对照做等价循环 / 内联 handler）；
+   `bash bench/lib/verify-c-refs.sh` 必须通过。
 
 `--check` 对墙钟、CPU、RSS 三个指标都判定；宿主繁忙时墙钟会整体抬升，先看 CPU 行。
 每个 `micro_*` 的「本层增量」对三个指标同样成立：先看 micro 的增量定位机制，再看 real 的

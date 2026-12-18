@@ -32,8 +32,6 @@ TRAPS = (
     "rt_trap_todo",
     "rt_trap_msg",
     "rt_trap_path_long",
-    "rt_trap_thread_limit",
-    "rt_trap_thread_table",
 )
 
 
@@ -93,8 +91,7 @@ class TrapBreak(gdb.Breakpoint):
 
     def stop(self):
         print("vuna trap: %s" % self.location)
-        # 并发场景下真正的原因常在别的线程上：先给全线程栈，再给 GC 状态。
-        gdb.execute("thread apply all bt 16")
+        gdb.execute("bt 16")
         try:
             gdb.execute("vuna-gc")
         except gdb.error:
@@ -263,8 +260,7 @@ class Gc(gdb.Command):
 
     def invoke(self, arg, from_tty):
         print(
-            "gc: running=%d count=%d minor=%d live=%d mapped=%d segs=%d "
-            "threads=%d parked=%d check=%d"
+            "gc: running=%d count=%d minor=%d live=%d mapped=%d segs=%d check=%d"
             % (
                 self._get("rt_gc_running"),
                 self._get("rt_gc_count"),
@@ -272,8 +268,6 @@ class Gc(gdb.Command):
                 self._get("rt_gc_live"),
                 self._get("rt_heap_mapped"),
                 self._count_segs(),
-                self._get("rt_live_threads"),
-                self._get("rt_parked"),
                 self._get("rt_gc_check"),
             )
         )

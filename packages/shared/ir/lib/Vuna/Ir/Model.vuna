@@ -415,7 +415,7 @@ export record IrShared(..) where
   -- | 构造子形状：构造子名 → (族名, keep flags)。校验构造子应用的运行时实参个数用它
   -- （跨单元时单元声明表只含本单元，查不到其它单元的构造子）。
   irSharedCtorShapes : List (String, String, List Bool)
-  -- | 程序是否用到宿主原语（宿主 IO / 进程 / 网络 / 时钟 / 线程）。
+  -- | 程序是否用到宿主原语（宿主 IO / 进程 / 网络 / 时钟）。
   irSharedUsesHost : Bool
   -- | 程序是否用到效应机器（perform / handle / self / bracket cleanup 的隐藏原语）。
   -- 动作入口总会用到，由装配侧再并上。

@@ -92,22 +92,6 @@ renderTyIntrinsicWith render g args =
     case args of
       [] => Just (IrTyRef IrTyOpaque)
       _ => Nothing
-  else if g == threadTypeName then
-    case args of
-      [_] => Just IrTyOpaque
-      _ => Nothing
-  else if g == mutexTypeName then
-    case args of
-      [] => Just IrTyOpaque
-      _ => Nothing
-  else if g == condvarTypeName then
-    case args of
-      [] => Just IrTyOpaque
-      _ => Nothing
-  else if g == atomicTypeName then
-    case args of
-      [] => Just IrTyOpaque
-      _ => Nothing
   else
     Nothing
 
@@ -398,14 +382,6 @@ annotHeadTy fuel dflt env binders g args =
     case args of
       [] => Just (IrTyRef IrTyOpaque)
       _ => dflt
-  else if g == threadTypeName then
-    Just IrTyOpaque
-  else if g == mutexTypeName then
-    Just IrTyOpaque
-  else if g == condvarTypeName then
-    Just IrTyOpaque
-  else if g == atomicTypeName then
-    Just IrTyOpaque
   else
     case reprTyIr g of
       Just t =>

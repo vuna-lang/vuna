@@ -53,11 +53,6 @@ export data TrapKind(..) : Type where
   TrapDivZero : TrapKind
   TrapArrayOob : TrapKind
   TrapUnhandled : TrapKind
-  TrapThreadLimit : TrapKind
-  TrapThreadTable : TrapKind
-  TrapJoinAfterDetach : TrapKind
-  TrapDetachAfterJoin : TrapKind
-  TrapThreadJoining : TrapKind
   TrapPathLong : TrapKind
   TrapRmtreeDeep : TrapKind
   TrapAssert : TrapKind
@@ -65,7 +60,6 @@ export data TrapKind(..) : Type where
   TrapFail : TrapKind
   TrapGcBadHeader : TrapKind
   TrapGcFreeList : TrapKind
-  TrapGcPark : TrapKind
 deriving (Enumerate)
 
 -- | 运行时入口的数值编码（与 `Gc.trap_report` 的分派链一致）。
@@ -76,19 +70,13 @@ trapKindCode TrapMemLimit = 2
 trapKindCode TrapDivZero = 3
 trapKindCode TrapArrayOob = 4
 trapKindCode TrapUnhandled = 5
-trapKindCode TrapThreadLimit = 6
-trapKindCode TrapThreadTable = 7
-trapKindCode TrapJoinAfterDetach = 8
-trapKindCode TrapDetachAfterJoin = 9
-trapKindCode TrapThreadJoining = 10
-trapKindCode TrapPathLong = 11
-trapKindCode TrapRmtreeDeep = 12
-trapKindCode TrapAssert = 13
-trapKindCode TrapTodo = 14
-trapKindCode TrapFail = 15
-trapKindCode TrapGcBadHeader = 16
-trapKindCode TrapGcFreeList = 17
-trapKindCode TrapGcPark = 18
+trapKindCode TrapPathLong = 6
+trapKindCode TrapRmtreeDeep = 7
+trapKindCode TrapAssert = 8
+trapKindCode TrapTodo = 9
+trapKindCode TrapFail = 10
+trapKindCode TrapGcBadHeader = 11
+trapKindCode TrapGcFreeList = 12
 
 -- | 生成内部 label 用的稳定短名；与 `trapKindCode` 同序。
 export trapKindTag : TrapKind -> String
@@ -98,11 +86,6 @@ trapKindTag TrapMemLimit = "mem_limit"
 trapKindTag TrapDivZero = "divzero"
 trapKindTag TrapArrayOob = "array_oob"
 trapKindTag TrapUnhandled = "unhandled"
-trapKindTag TrapThreadLimit = "thread_limit"
-trapKindTag TrapThreadTable = "thread_table"
-trapKindTag TrapJoinAfterDetach = "join_after_detach"
-trapKindTag TrapDetachAfterJoin = "detach_after_join"
-trapKindTag TrapThreadJoining = "thread_joining"
 trapKindTag TrapPathLong = "path_long"
 trapKindTag TrapRmtreeDeep = "rmtree_deep"
 trapKindTag TrapAssert = "assert"
@@ -110,7 +93,6 @@ trapKindTag TrapTodo = "todo"
 trapKindTag TrapFail = "fail"
 trapKindTag TrapGcBadHeader = "gc_bad_header"
 trapKindTag TrapGcFreeList = "gc_free_list"
-trapKindTag TrapGcPark = "gc_park"
 
 -- ---------------------------------------------------------------
 -- 寄存器与操作数
@@ -207,24 +189,14 @@ export data MemRef(..) : Type where
   -- | 普通指针 + 字节偏移（堆对象字段、数组元素、宿主缓冲）。
   PtrRef : Reg -> Int -> MemRef
 
--- | 当前线程块的字段（`fs:[off]`）。命名字段闭合；尺寸类分配缓存按类序号索引。
+-- | 当前线程块的字段（`fs:[off]`）。命名字段闭合。
 export data ThreadBlockField(..) : Type where
-  TbSelf : ThreadBlockField
   TbStackTop : ThreadBlockField
-  TbSavedRsp : ThreadBlockField
-  TbState : ThreadBlockField
   TbHostStatus : ThreadBlockField
   TbScratch : ThreadBlockField
   TbCleanup : ThreadBlockField
   TbId : ThreadBlockField
   TbMagic : ThreadBlockField
-  TbRetired : ThreadBlockField
-  TbSince : ThreadBlockField
-  TbNurserySeg : ThreadBlockField
-  TbNurseryCur : ThreadBlockField
-  TbNurseryEnd : ThreadBlockField
-  -- | 尺寸类分配缓存的第 `i` 个槽（`i < nativeThreadBlockCacheClasses`）。
-  TbCacheSlot : Int -> ThreadBlockField
 deriving (Eq)
 
 -- | 操作数：寄存器 / 立即数 / 内存 / 索引寻址 / `rip` 相对。

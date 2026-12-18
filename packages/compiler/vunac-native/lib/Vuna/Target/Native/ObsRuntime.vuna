@@ -16,8 +16,7 @@
 --   * `u64_to_dec(rdi=value, rsi=dst) -> rax=dst_end`（写 NUL，随后被覆盖）；
 --   * `env_lookup(rdi=c_key) -> rax=c_value | 0`；`parse_u64(rdi=c_str) -> rax, rdx=valid`；
 --   * span 栈放在 `.bss`：`rt_obs_spans` 按嵌套深度下标复用（begin/end 严格配对时
---     任意数量的顺序 span 都不会覆盖外层；并发线程竞争时最多丢一条 span，不会破坏内存）；事件行在 `rt_obs_line` 里拼好后一次 `write`，写入用
---     `block_begin/end_if_parallel` 包住（无线程时是两次比较）。
+--     任意数量的顺序 span 都不会覆盖外层）；事件行在 `rt_obs_line` 里拼好后一次 `write`。
 module Vuna.Target.Native.ObsRuntime where
 
 import Base
@@ -412,7 +411,7 @@ obsWriteFn =
   rtFunc
     "obs_write"
     16
-    [IMov (OpMem (SlotRef 0)) (OpReg Rdi), ICall (nativeRtLabel "block_begin_if_parallel"), IMov (OpReg Rdx) (OpReg Rdi), ILea Rsi obsLineLabel, IBinReg "sub" Rdx (OpReg Rsi), ICmp (OpReg Rdx) (OpImm 0), IJcc "jle" ".Lrt_obs_wr_done", IMov (OpMem (SlotRef 1)) (OpReg Rdx), ICall (nativeRtLabel "obs_bytes_limit"), IMov (OpReg Rcx) (OpRip obsBytesLabel), IBinReg "add" Rcx (OpMem (SlotRef 1)), ICmp (OpReg Rcx) (OpReg Rax), IJcc "ja" ".Lrt_obs_wr_trunc", IMov (OpRip obsBytesLabel) (OpReg Rcx), IMov (OpReg Rdi) (OpRip obsFdLabel), IBinReg "sub" Rdi (OpImm 2), ILea Rsi obsLineLabel, IMov (OpReg Rdx) (OpMem (SlotRef 1)), IMov (OpReg Rax) (OpImm (sysNr "write")), ISyscall, IJmp ".Lrt_obs_wr_done", ILabel ".Lrt_obs_wr_trunc", IMov (OpRip obsBytesLabel) (OpReg Rax), IMov (OpReg Rax) (OpRip obsTruncLabel), ITest Rax Rax, IJcc "jnz" ".Lrt_obs_wr_done", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip obsTruncLabel) (OpReg Rcx), IMov (OpReg Rdi) (OpRip obsFdLabel), IBinReg "sub" Rdi (OpImm 2), ILea Rsi (nativeDataLabel "obs.trunc.line"), IMov (OpReg Rdx) (OpImm truncLineBytes), IMov (OpReg Rax) (OpImm (sysNr "write")), ISyscall, ILabel ".Lrt_obs_wr_done", ICall (nativeRtLabel "block_end_if_parallel"), IMov (OpReg Rax) (OpImm 0)]
+    [IMov (OpMem (SlotRef 0)) (OpReg Rdi), IMov (OpReg Rdx) (OpReg Rdi), ILea Rsi obsLineLabel, IBinReg "sub" Rdx (OpReg Rsi), ICmp (OpReg Rdx) (OpImm 0), IJcc "jle" ".Lrt_obs_wr_done", IMov (OpMem (SlotRef 1)) (OpReg Rdx), ICall (nativeRtLabel "obs_bytes_limit"), IMov (OpReg Rcx) (OpRip obsBytesLabel), IBinReg "add" Rcx (OpMem (SlotRef 1)), ICmp (OpReg Rcx) (OpReg Rax), IJcc "ja" ".Lrt_obs_wr_trunc", IMov (OpRip obsBytesLabel) (OpReg Rcx), IMov (OpReg Rdi) (OpRip obsFdLabel), IBinReg "sub" Rdi (OpImm 2), ILea Rsi obsLineLabel, IMov (OpReg Rdx) (OpMem (SlotRef 1)), IMov (OpReg Rax) (OpImm (sysNr "write")), ISyscall, IJmp ".Lrt_obs_wr_done", ILabel ".Lrt_obs_wr_trunc", IMov (OpRip obsBytesLabel) (OpReg Rax), IMov (OpReg Rax) (OpRip obsTruncLabel), ITest Rax Rax, IJcc "jnz" ".Lrt_obs_wr_done", IMov (OpReg Rcx) (OpImm 1), IMov (OpRip obsTruncLabel) (OpReg Rcx), IMov (OpReg Rdi) (OpRip obsFdLabel), IBinReg "sub" Rdi (OpImm 2), ILea Rsi (nativeDataLabel "obs.trunc.line"), IMov (OpReg Rdx) (OpImm truncLineBytes), IMov (OpReg Rax) (OpImm (sysNr "write")), ISyscall, ILabel ".Lrt_obs_wr_done", IMov (OpReg Rax) (OpImm 0)]
 
 -- | 转义一个 Vuna 字符串到 JSON 字符串体：`rdi` = 字节首地址、`rcx` = 长度、
 --   `rsi` = 目的、`rdx` = 目的上限；返回新游标（超限就停在那里）。

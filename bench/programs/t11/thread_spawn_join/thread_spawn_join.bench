@@ -1,4 +1,0 @@
-ops=2000
-n=2000
-targets=native
-cc_flags=-pthread
