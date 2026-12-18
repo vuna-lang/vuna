@@ -1,5 +1,0 @@
-module M where
-
-export data T(A) : Type where
-  _C : Int -> T
-  A : T

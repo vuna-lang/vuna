@@ -1,4 +1,0 @@
-module N where
-
-export n : Int
-n = 2

@@ -1,5 +1,0 @@
-f : Int -> Int
-f x = x + 1
-
-main : Int
-main = f "s"

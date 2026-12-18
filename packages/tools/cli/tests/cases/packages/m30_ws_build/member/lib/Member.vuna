@@ -1,4 +1,0 @@
-module Member where
-
-export greet : String
-greet = "hello from member"

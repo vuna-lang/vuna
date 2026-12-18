@@ -1,5 +1,0 @@
-nameArity "+" = 2
-nameArity "-" = 2
-nameArity _ = 0
-
-main = nameArity "+"

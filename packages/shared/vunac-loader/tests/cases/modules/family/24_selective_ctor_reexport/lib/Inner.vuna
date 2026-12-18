@@ -1,5 +1,0 @@
-module Inner where
-
-export data T(..) : Type where
-  C : Int -> T
-  D : T

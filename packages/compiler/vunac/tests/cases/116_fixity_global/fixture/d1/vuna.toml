@@ -1,4 +1,0 @@
-[package]
-name = "d1"
-[export]
-modules = ["D1"]

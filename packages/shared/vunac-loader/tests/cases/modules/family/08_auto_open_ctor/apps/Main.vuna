@@ -1,6 +1,0 @@
-import Vuna.Nat
-
-main : Int
-main = case S Z of
-  S x => 1
-  Z => 0

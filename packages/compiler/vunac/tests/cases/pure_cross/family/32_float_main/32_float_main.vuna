@@ -1,3 +1,0 @@
-import Base
-main : Float
-main = 7.0 / 2.0

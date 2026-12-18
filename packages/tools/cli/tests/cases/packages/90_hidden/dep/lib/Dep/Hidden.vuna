@@ -1,4 +1,0 @@
-module Dep.Hidden where
-
-export hiddenText : String
-hiddenText = "hidden"

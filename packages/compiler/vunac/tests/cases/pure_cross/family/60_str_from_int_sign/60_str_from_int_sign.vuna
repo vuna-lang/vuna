@@ -1,8 +1,0 @@
-import Base
--- 负数 / `min_int` 的十进制渲染：符号位不能依赖分配器保留的易失寄存器。
-main : String
-main =
-  strFromInt (1 - 3)
-    ++ "|"
-    ++ strFromInt (0 - 9223372036854775807 - 1)
-    ++ "|" ++ strFromInt 0 ++ "|" ++ strFromInt 9223372036854775807

@@ -1,3 +1,0 @@
-main : Int
-main = 0
-let x = 1

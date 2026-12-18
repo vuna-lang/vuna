@@ -1,8 +1,0 @@
-import Base
-
-data Wrap a : Type where
-  MkWrap : Wrap a
-deriving (Enumerate)
-
-main : String
-main = "unreachable"

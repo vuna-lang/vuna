@@ -1,5 +1,0 @@
-[package]
-name = "det"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

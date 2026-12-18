@@ -1,8 +1,0 @@
-import Base.Effect.Core as Eff
-import Base.Effect.Fs as EffFs
-
-r : Row
-r = [EffLabel FsErrorOp]
-
-main : Int
-main = 0

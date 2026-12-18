@@ -1,2 +1,0 @@
-export seed : Int
-seed = 1

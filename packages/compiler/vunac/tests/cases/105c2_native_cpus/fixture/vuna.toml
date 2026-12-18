@@ -1,5 +1,0 @@
-[package]
-name = "sleepy"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

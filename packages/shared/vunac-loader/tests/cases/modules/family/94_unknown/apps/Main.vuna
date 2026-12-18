@@ -1,3 +1,0 @@
-import Vuna.Math
-
-main = Vuna.Math.nope

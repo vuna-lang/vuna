@@ -1,6 +1,0 @@
-module Main where
-
-import Dep
-
-main : Int
-main = 0

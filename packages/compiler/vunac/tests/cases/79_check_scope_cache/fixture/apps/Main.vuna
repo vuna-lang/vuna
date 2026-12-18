@@ -1,5 +1,0 @@
-import M
-import Apps.Helper
-
-main : Int
-main = bump answer

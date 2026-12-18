@@ -1,4 +1,0 @@
-module Facade where
-
-export module A
-export module B

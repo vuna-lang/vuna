@@ -1,4 +1,0 @@
-module Ok where
-
-export okValue : Int
-okValue = 7

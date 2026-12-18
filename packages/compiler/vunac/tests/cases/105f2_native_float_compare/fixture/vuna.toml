@@ -1,5 +1,0 @@
-[package]
-name = "ftreecmp"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

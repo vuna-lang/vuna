@@ -1,6 +1,0 @@
-module A where
-
-a : Int -> Int
-a x = let
-  x = 1
-  in x

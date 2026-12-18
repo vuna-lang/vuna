@@ -1,3 +1,0 @@
-module FacadeAlias where
-
-export module Impl2

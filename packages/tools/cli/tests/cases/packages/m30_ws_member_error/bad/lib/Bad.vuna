@@ -1,4 +1,0 @@
-module Bad where
-
-export bad : Int
-bad = "not an int"

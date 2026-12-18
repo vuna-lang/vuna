@@ -1,5 +1,0 @@
-shift : (Int, Int) -> Int
-shift (x, y) = x + y
-
-main : Int
-main = shift (1, 2)

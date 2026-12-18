@@ -1,4 +1,0 @@
-import Facade
-
-main : Int
-main = Facade.foo + Facade.bar

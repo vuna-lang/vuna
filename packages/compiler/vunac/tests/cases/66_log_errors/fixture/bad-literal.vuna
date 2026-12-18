@@ -1,2 +1,0 @@
-main : Int
-main = let lvl = "info" in log! lvl "x"

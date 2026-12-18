@@ -1,8 +1,0 @@
-import Base
-
-data Box : Type where
-  MkBox : Int -> Box
-deriving (Enumerate)
-
-main : String
-main = "unreachable"

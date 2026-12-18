@@ -1,0 +1,5 @@
+[package]
+name = "smoke-pure"
+
+[dependencies]
+vuna-base = "../../packages/shared/base"

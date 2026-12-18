@@ -1,8 +1,0 @@
-[package]
-name = "a"
-
-[export]
-modules = ["A"]
-
-[dependencies]
-b = "../b"

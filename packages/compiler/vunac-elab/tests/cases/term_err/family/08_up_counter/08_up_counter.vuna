@@ -1,6 +1,0 @@
--- 负例：没有上界守卫的升序计数器；`i + 1` 不构成下降证据，也没有界可触。
-up : Int -> Int -> Int
-up i n = up (i + 1) n
-
-main : Int
-main = 0

@@ -1,5 +1,0 @@
-import Dep.A
-import Dep.B
-
-main : Int
-main = mkA + mkB

@@ -1,6 +1,0 @@
-module BadLib where
-
-import AppDep
-
-export badVal : Int
-badVal = appVal

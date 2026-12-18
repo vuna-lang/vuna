@@ -1,2 +1,0 @@
-module Q where
-export import P (T(..), f)

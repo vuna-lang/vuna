@@ -1,3 +1,0 @@
--- 负例：`ctl` 操作在 v1 不支持。
-effect console
-  ctl ask : String -> Int

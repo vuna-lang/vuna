@@ -1,4 +1,0 @@
-import Base.Data.List as A.B
-
-main : Int
-main = 0

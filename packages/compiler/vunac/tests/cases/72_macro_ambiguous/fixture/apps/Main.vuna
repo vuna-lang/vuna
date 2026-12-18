@@ -1,5 +1,0 @@
-import A
-import B
-
-main : Int
-main = dup! 1

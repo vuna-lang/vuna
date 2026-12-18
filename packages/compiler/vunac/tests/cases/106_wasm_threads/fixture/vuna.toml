@@ -1,5 +1,0 @@
-[package]
-name = "seqthread"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

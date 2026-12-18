@@ -1,4 +1,0 @@
-module Helper2 where
-
-export choice : Int
-choice = 12

@@ -1,7 +1,0 @@
-[package]
-name = "state-default"
-[export]
-modules = ["M"]
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

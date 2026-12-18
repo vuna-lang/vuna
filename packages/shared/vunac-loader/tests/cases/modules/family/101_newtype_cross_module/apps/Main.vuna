@@ -1,4 +1,0 @@
-import Types
-
-main : Int
-main = userId (mkUserId 42)

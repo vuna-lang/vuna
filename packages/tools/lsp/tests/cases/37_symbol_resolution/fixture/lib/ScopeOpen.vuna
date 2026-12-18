@@ -1,4 +1,0 @@
-module ScopeOpen where
-
-noimp : Int
-noimp = depHelper 1

@@ -1,5 +1,0 @@
-[package]
-name = "rangeloop"
-
-[dependencies]
-vuna-base = "../../../../../../../packages/shared/base"

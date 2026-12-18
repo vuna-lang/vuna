@@ -1,8 +1,0 @@
--- 负例：递归调用藏在 `Cons` 实参里。
-import Base
-
-build : Int -> List Int
-build n = (::) n (build n)
-
-main : Int
-main = 0

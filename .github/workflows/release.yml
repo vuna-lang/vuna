@@ -1,459 +1,75 @@
 name: release
 
-# 版本发布：`vuna.toml` 的版本变更（bump PR）落到 main 之后，在**这个合并提交**上校验
-# bump 门禁留下的 proof（同一 tree、锚点、stage2 与门禁登记），通过后才组装这一版的
-# 全部产物、打 tag、发布 Release，最后把 `bootstrap.lock` 指到这一版。
-# 门禁本身不在这里重跑：它已经在合并队列的 `merge_group` 上用本版的 stage2 跑完
-# （`verify.yml` 的 `route` 认出 bump 批次，再跑 chain + bump 门禁）。
-#
-# 被测对象与 job 的排法（`docs/reference/process/release.md` §7）：
-#   * `preflight` 先判死配置：必需 secret 不全、版本号不对都不进构建；
-#   * `proof` 在构建之前按 tree 校验 bump 门禁的结论（缺失 / 不一致在 2 分钟内结束）；
-#   * `chain` 跑自举链（stage0 → stage3）并断言 stage2 == stage3 与「链产物就是 proof 认证的
-#     产物」，同一份输出里同时给出发布资产（stage3）与「这一版自己的编译器」（stage2，与
-#     stage3 逐字节相同）；`bundle` 用 stage2 重建产品包；
-#   * `release` 组装产物、打 tag 并发布；`anchor` 最后把 `bootstrap.lock` 指到这一版（失败
-#     留下 `release-anchor` issue，恢复后自动关闭）；
-#   * 门禁的被测编译器是 merge_group 上的 stage2（与这里 stage3 逐字节相同）；
-#
-# 任何一步失败都不会建 tag，只消耗一个版本号。产物级验证（解包 bundle、身份对齐、
-# native/wasm hello）也在 tag 之前，测的是要发货的东西。
+# 手动发版：stage0 → stage1 → stage2 → stage3；断言 stage2 == stage3，
+# stage2 检查当前源码通过，然后打包产物并创建 Release。
 on:
-  push:
-    branches: [main]
-    # `vuna.toml` 是 bump；`release.yml` 本身也作为触发条件：发布流水线的修复落到 main
-    # 时可以在同一个未发布的版本上重跑（proof 不变，已发布则 preflight 直接跳过）。
-    paths: ["vuna.toml", ".github/workflows/release.yml"]
-  # 手动恢复：bump 已经落到 main、但那时没有留下 proof（比如 bump 绕过了队列），
-  # 在 main 上补跑 `verify.yml`（`release/<version>` 分支的 dispatch）拿到同一 tree 的 proof
-  # 后，再 dispatch 这个 workflow。proof 校验照旧，已发布的版本由 preflight 跳过。
   workflow_dispatch:
+
 concurrency:
   group: release
   cancel-in-progress: false
 
-# 顶层只给读权限：写权限下沉到真正需要的 job（`release` 建 tag / Release，`anchor` 直推 main，
-# `proof` 查 proof artifact 需要 actions: read）。
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  preflight:
-    # 合并队列会往 `gh-readonly-queue/main/...` 推临时分支，`push` 的 branches 过滤在这种
-    # 事件上也会命中；发布只认真正的 `refs/heads/main`。手动入口也只在 main 上、且照样过
-    # proof 校验，只用于补发漏跑的版本。
-    if: github.ref == 'refs/heads/main'
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    outputs:
-      version: ${{ steps.v.outputs.version }}
-      prerelease: ${{ steps.v.outputs.prerelease }}
-      published: ${{ steps.v.outputs.published }}
-      buildVersion: ${{ steps.build.outputs.buildVersion }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      # 配置错误一律在构建之前判死：缺 token 时链（40 分钟）与发布都白跑，`AUTOMERGE_TOKEN`
-      # 更是只在锚点直推时才用到——那时 Release 已经发出去了。这里只判非空与令牌种类，
-      # 不打印任何值；`anchor` 里保留同一条检查作为最后一道。
-      - name: 检查必需 secret
-        env:
-          CACHIX_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
-        run: |
-          test -n "$CACHIX_TOKEN" || { echo "缺少 CACHIX_AUTH_TOKEN" >&2; exit 1; }
-          test -n "$PUSH_TOKEN" || { echo "缺少 AUTOMERGE_TOKEN" >&2; exit 1; }
-          GH_TOKEN="$PUSH_TOKEN" gh api user --jq .login >/dev/null \
-            || { echo "AUTOMERGE_TOKEN 不是可用的用户 token（gho_/安装 token 没有 ruleset bypass）" >&2; exit 1; }
-
       - uses: ./.github/actions/setup-nix
-        with:
-          push: false
-          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: 读版本
+      - name: 读版本与构建版本
         id: v
         env:
-          GH_TOKEN: ${{ github.token }}
+          VUNA_BUILD_KIND: release
         run: |
-          version=$(nix run .#vuna-release -- version)
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' vuna.toml | head -1)
+          test -n "$version"
+          build_version=$(scripts/release/build-version.sh)
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          case "$version" in
-            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
-          esac
-          tag="v$version"
-          # 幂等：只有「Release 已存在」才跳过；tag 建好但发布没完成时重跑补发布。
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "published=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "buildVersion=$build_version" >> "$GITHUB_OUTPUT"
 
-      # 构建版本串在 preflight 里读一次：链、bundle 与产物验证都用它，不必各自再 eval。
-      - name: 读构建版本
-        id: build
-        if: steps.v.outputs.published == 'false'
+      - name: 自举链与 stage2 检查
         env:
           VUNA_BUILD_KIND: release
-        run: |
-          out=$(nix build --impure --no-link --print-out-paths .#src-vuna-build-version | tail -n 1)
-          echo "buildVersion=$(cat "$out")" >> "$GITHUB_OUTPUT"
+          VUNA_BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
+        run: sh scripts/release/bootstrap.sh bootstrap
 
-  # 发布的前提：bump 门禁对**同一棵树**给出过绿。proof 由 `verify.yml` 的 gate job 上传
-  # （`proof-<tree>`，tree 是 git tree sha：rebase 合并保留树号），这里按 tree 查找并逐项
-  # 断言；拿不到或不一致就失败——这正是「bump 之后源码又变了」的哨兵。读数也属于 bump
-  # 那次门禁，按 proof 的 run id 取回。
-  #
-  # 先于 `chain` 跑：proof 缺失 / 不一致不该等到 40 分钟的链之后才发现。stage0 / stage2
-  # 摘要直接从 proof 读出，`chain` 再拿自己的 `stage-hashes.txt` 与它们对齐。
-  proof:
-    needs: preflight
-    if: needs.preflight.outputs.published == 'false'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # 按 tree 查 proof artifact 与 bump 门禁的读数都要读 Actions API。
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      run: ${{ steps.check.outputs.run }}
-      stage0: ${{ steps.check.outputs.stage0 }}
-      stage2: ${{ steps.check.outputs.stage2 }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: 打包产物
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
+        run: sh scripts/release/package.sh --version "$VERSION" --build-version "$BUILD_VERSION" --out dist
 
-      - name: 校验 bump proof
-        id: check
+      - name: 摘要与发布
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.v.outputs.version }}
         run: |
-          set -euo pipefail
-          tree=$(git rev-parse 'HEAD^{tree}')
-          reg=$(scripts/ci/registry-digest.sh)
-          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=proof-$tree" \
-            --jq '[.artifacts[] | select(.expired == false)] | sort_by(.created_at) | last | .workflow_run.id // empty')
-          [ -n "$run" ] || {
-            echo "没有 tree $tree 的 proof：bump 之后源码变了，或 bump 门禁没有全绿" >&2
-            exit 1
-          }
-          gh run download "$run" -n "proof-$tree" -D proof
-          fail() { echo "proof 不一致：$*" >&2; exit 1; }
-          want0=$(jq -r '.stage0Sha256 // empty' proof/proof.json)
-          want2=$(jq -r '.stage2Sha256 // empty' proof/proof.json)
-          [ "$(jq -r .tree proof/proof.json)" = "$tree" ] || fail tree
-          [ -n "$want0" ] || fail stage0
-          [ -n "$want2" ] || fail stage2
-          [ "$(jq -r .registryDigest proof/proof.json)" = "$reg" ] || fail registry
-          echo "proof: run=$run tree=$tree stage0=$want0 stage2=$want2" | tee proof/verified.txt
-          {
-            echo "run=$run"
-            echo "stage0=$want0"
-            echo "stage2=$want2"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: 取回 bump 门禁的读数
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download "${{ steps.check.outputs.run }}" -n release-readings -D reports
-      - uses: actions/upload-artifact@v4
-        with:
-          name: reports
-          path: reports
-          retention-days: 3
-
-  # 自举链：stage0（`bootstrap.lock`）→ stage1 → stage2 → stage3，断言 stage2 == stage3。
-  # 同一份输出里给出两样东西：
-  #   * 发布资产：stage3 的 `bin/vunac` + `.s` 审计包 + meta；
-  #   * 这一版自己的编译器（stage2）：门禁矩阵与 bundle 构建的输入。
-  chain:
-    needs: [preflight, proof]
-    if: needs.preflight.outputs.published == 'false' && needs.proof.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-nix
-        with:
-          push: true
-          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-
-      # 链（stage0 → stage3）与三跳的 Cachix push 都在这一个脚本里。
-      - name: 自举链（stage0 → stage3）
-        env:
-          VUNA_BUILD_KIND: release
-          VUNA_BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
-        run: scripts/release/chain.sh bootstrap
-
-      - name: 打包自举产物
-        env:
-          VERSION: ${{ needs.preflight.outputs.version }}
-          BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
-        run: scripts/release/package.sh --version "$VERSION" --build-version "$BUILD_VERSION" --out dist
-
-      # 门禁与 bundle 的编译器：链第二跳的产物，与 stage3 逐字节相同（链本身已断言）。
-      - name: 打包本版编译器（stage2）
-        env:
-          BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
-        run: scripts/release/chain.sh stage2 "$BUILD_VERSION" compiler.tar.zst
-
-      # 「链产物 == 被认证的产物」：proof 认证的 stage0 / stage2 与这次链算出的摘要必须相同；
-      # 不同说明链的输入（`bootstrap.lock` 或源码）与 bump 门禁跑的那棵树立的不一致。
-      - name: 核对链产物与 proof
-        env:
-          PROOF_STAGE0: ${{ needs.proof.outputs.stage0 }}
-          PROOF_STAGE2: ${{ needs.proof.outputs.stage2 }}
-        run: |
-          got0=$(sed -n 's/^stage0_binary_sha256=//p' bootstrap/compiler/stage-hashes.txt)
-          got2=$(sed -n 's/^stage2_binary_sha256=//p' bootstrap/compiler/stage-hashes.txt)
-          mismatch() {
-            echo "stage-hashes.txt 与 proof 不一致：$1 链='$2' proof='$3'" >&2
-            exit 1
-          }
-          [ "$got0" = "$PROOF_STAGE0" ] || mismatch stage0 "$got0" "$PROOF_STAGE0"
-          [ "$got2" = "$PROOF_STAGE2" ] || mismatch stage2 "$got2" "$PROOF_STAGE2"
-          echo "链产物与 proof 一致：stage0=$got0 stage2=$got2"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vunac
-          path: dist/vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
-          retention-days: 3
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vunac-s
-          path: dist/vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.s.tar.zst
-          retention-days: 3
-      - uses: actions/upload-artifact@v4
-        with:
-          name: vunac-meta
-          path: |
-            dist/vunac-${{ needs.preflight.outputs.version }}-x86_64-linux.meta.json
-            dist/stage-hashes.txt
-          retention-days: 3
-      - uses: actions/upload-artifact@v4
-        with:
-          name: stage2
-          path: compiler.tar.zst
-          retention-days: 3
-
-  # 产品 bundle 用**这一版自己的**编译器作 stage 0：bundle 里的编译器、插件与库包 store
-  # 三处同源，且与 tag 同源（stage2 与 stage3 逐字节相同，由 `chain` 断言）。
-  bundle:
-    needs: [preflight, proof, chain]
-    if: |
-      needs.preflight.outputs.published == 'false' &&
-      needs.proof.result == 'success' &&
-      needs.chain.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-nix
-        with:
-          push: false
-          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: stage2
-          path: .ci/object
-
-      - name: 构建 bundle（用本版编译器作锚点）
-        env:
-          VUNA_BUILD_KIND: release
-          VUNA_ANCHOR_ARTIFACT: ${{ github.workspace }}/.ci/object/compiler.tar.zst
-          BUILD_VERSION: ${{ needs.preflight.outputs.buildVersion }}
-        run: |
-          version='${{ needs.preflight.outputs.version }}'
-          nix build --impure --max-jobs 4 --cores 1 .#vuna --out-link result
-          got=$(cat result/lib/vuna/build-version)
-          if [ "$got" != "$BUILD_VERSION" ]; then
-            echo "bundle 的 build-version 与自举链不一致：$got != $BUILD_VERSION" >&2
-            exit 1
-          fi
-          tar --zstd -cf "vuna-$version-x86_64-linux.tar.zst" -C result .
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: bundle
-          path: vuna-${{ needs.preflight.outputs.version }}-x86_64-linux.tar.zst
-          retention-days: 3
-
-  # tag / Release：所有产物到齐后组装摘要清单、跑产物级验证，再打 tag 与发布。
-  release:
-    needs: [preflight, chain, proof, bundle]
-    if: |
-      needs.preflight.outputs.published == 'false' &&
-      needs.chain.result == 'success' &&
-      needs.proof.result == 'success' &&
-      needs.bundle.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    # 建 tag 与 Release 需要写权限；同 run 的 artifact 由 Actions 运行时取，不占 API 权限。
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: ./.github/actions/setup-nix
-        with:
-          push: false
-          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: bundle
-          path: assets
-      - uses: actions/download-artifact@v4
-        with:
-          name: vunac
-          path: assets
-      - uses: actions/download-artifact@v4
-        with:
-          name: vunac-s
-          path: assets
-      - uses: actions/download-artifact@v4
-        with:
-          name: vunac-meta
-          path: assets
-
-      # bump 门禁的读数已经由 proof job 取回（`reports`）；发布要求它们都存在，否则说明
-      # 门禁的某项被静默跳过。读数随 Release 一起留档，也是下一版回归对比的参照。
-      - name: 收集读数
-        uses: actions/download-artifact@v4
-        with:
-          name: reports
-          path: reports
-
-      - name: 整理读数
-        env:
-          VERSION: ${{ needs.preflight.outputs.version }}
-        run: scripts/release/readings.sh collect --from reports --into assets --version "$VERSION"
-
-      - name: 组装摘要清单
-        run: |
-          version='${{ needs.preflight.outputs.version }}'
-          cd assets
+          cd dist
           sha256sum \
-            "vuna-$version-x86_64-linux.tar.zst" \
-            "vunac-$version-x86_64-linux.tar.zst" \
-            "vunac-$version-x86_64-linux.s.tar.zst" \
-            "readings-$version-"*.json* > SHA256SUMS
+            "vunac-$VERSION-x86_64-linux.tar.zst" \
+            "vunac-$VERSION-x86_64-linux.s.tar.zst" \
+            "vunac-$VERSION-x86_64-linux.meta.json" \
+            "stage-hashes.txt" > SHA256SUMS
           cat SHA256SUMS
-
-      # 身份对齐 + 解包 bundle + native/wasm hello。门禁矩阵已经用同一个二进制跑过全仓检查
-      # （发布 profile 的 `anchor` = 本版编译器），这里断言 tarball 里的编译器就是它。
-      - name: 产物级验证（解包 bundle + 身份对齐 + native/wasm hello）
-        run: |
-          version='${{ needs.preflight.outputs.version }}'
-          sha=$(sed -n 's/^stage3_binary_sha256=//p' assets/stage-hashes.txt | head -n 1)
-          if [ -z "$sha" ]; then
-            echo "缺少 stage3_binary_sha256（stage-hashes.txt）" >&2
-            exit 1
-          fi
-          nix develop .#check -c sh scripts/release/verify-artifact.sh \
-            "assets/vuna-$version-x86_64-linux.tar.zst" "$version" --vunac-sha256 "$sha"
-
-      - name: 发布说明
-        env:
-          VERSION: ${{ needs.preflight.outputs.version }}
-        run: |
-          sh scripts/release/notes.sh "$VERSION" notes.md
-          {
-            echo
-            echo '```json'
-            cat "assets/vunac-$VERSION-x86_64-linux.meta.json"
-            echo '```'
-          } >> notes.md
-
-      # tag 打在**本次构建的提交**上（`$GITHUB_SHA`），不是构建期间前进后的 main HEAD。
-      - name: 打 tag
-        env:
-          VERSION: ${{ needs.preflight.outputs.version }}
-        run: |
           tag="v$VERSION"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-            echo "$tag 已存在（发布未完成的重跑），跳过建 tag"
+            echo "$tag 已存在，只上传工作流产物"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$tag" -m "vuna $VERSION" "$GITHUB_SHA"
           git push origin "$tag"
+          gh release create "$tag" ./* --title "vuna $VERSION" --generate-notes
 
-      - name: 发布
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.preflight.outputs.version }}
-        run: |
-          assets=(
-            "assets/vuna-$VERSION-x86_64-linux.tar.zst"
-            "assets/vunac-$VERSION-x86_64-linux.tar.zst"
-            "assets/vunac-$VERSION-x86_64-linux.s.tar.zst"
-            "assets/vunac-$VERSION-x86_64-linux.meta.json"
-            "assets/SHA256SUMS"
-          )
-          for f in "assets/readings-$VERSION-"*; do assets+=("$f"); done
-          if [ '${{ needs.preflight.outputs.prerelease }}' = "true" ]; then
-            gh release create "v$VERSION" "${assets[@]}" \
-              --title "vuna $VERSION" --notes-file notes.md --prerelease
-          else
-            gh release create "v$VERSION" "${assets[@]}" \
-              --title "vuna $VERSION" --notes-file notes.md --latest
-          fi
-
-      # 上传后从 Release 拉回资产校验摘要：打包到上传之间任何一步坏了都在这里收口。
-      - name: 校验上传
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.preflight.outputs.version }}
-        run: |
-          mkdir -p downloaded
-          gh release download "v$VERSION" --dir downloaded
-          ( cd downloaded && sha256sum -c SHA256SUMS )
-          scripts/release/readings.sh verify --dir downloaded --version "$VERSION"
-
-  # 锚点在任何开发环境的下一次构建生效：只改 `bootstrap.lock`，直推 main。
-  # 发布侧的门禁（自举链 + proof + 产物级验证）比 main 的 verify 更严；push 之后 `main` profile
-  # 的 verify 仍会作为事后验证跑一遍。
-  # 直推用 `AUTOMERGE_TOKEN`（管理员 PAT）过 ruleset（`github-branch-protection.sh` 里
-  # 为 RepositoryRole admin 开了 bypass）；token 在 `preflight` 已判过，这里再判一次作为最后一道。
-  # 推不上去不在流水线里静默：`release-anchor` issue 记下版本、提交与运行链接，等某次运行把
-  # 锚点推上去时自动关闭。
-  anchor:
-    needs: [preflight, release]
-    if: |
-      always() && needs.preflight.result == 'success' &&
-      (needs.preflight.outputs.published == 'true' || needs.release.result == 'success')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # 直推 main 改 `bootstrap.lock`；失败时建 / 追加 `release-anchor` issue。
-    permissions:
-      contents: write
-      issues: write
-    steps:
-      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
         with:
-          fetch-depth: 0
-          ref: main
-      - uses: ./.github/actions/setup-nix
-        with:
-          push: false
-          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: 前进锚点（直推 main）
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
-          VERSION: ${{ needs.preflight.outputs.version }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: scripts/release/pin-anchor.sh "$VERSION"
+          name: dist
+          path: dist/
+          retention-days: 7

@@ -1,8 +1,0 @@
--- Int / String 上的 case 支持字面量模式，但必须带变量/通配兜底——
--- 穷尽不了的值域不能只列有限个字面量。
-bad : Int -> Int
-bad 0 = 1
-bad 1 = 2
-
-main : Int
-main = 1

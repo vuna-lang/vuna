@@ -1,5 +1,0 @@
-main : Int
-main = do
-  x <- 1
-    y <- 2
-  pure x

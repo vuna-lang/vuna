@@ -1,5 +1,0 @@
-module Reexp where
-
-export module ModDoc
-export useIt : Int
-useIt = helper2 7

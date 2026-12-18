@@ -1,4 +1,0 @@
-module A where
-
-export dup : Int -> Int
-dup x = x

@@ -1,5 +1,0 @@
-lookupPair name (p :: rest) =
-  case p of
-    (k, v) => if k == name then v else 0 -- keep
-
-main = 0

@@ -1,4 +1,0 @@
-import A as B
-import B
-
-main = B.foo 1

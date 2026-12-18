@@ -1,4 +1,0 @@
-import Dup
-
-main : Int
-main = dupValue

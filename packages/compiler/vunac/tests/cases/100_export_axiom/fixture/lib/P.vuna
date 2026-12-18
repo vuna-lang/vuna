@@ -1,6 +1,0 @@
-module P where
-
-export data R(..) : Type 1 where
-  RNil : R
-
-export axiom F : R -> Type -> Type

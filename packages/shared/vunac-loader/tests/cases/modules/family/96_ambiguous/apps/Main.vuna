@@ -1,4 +1,0 @@
-import A
-import B
-
-main = dup 1

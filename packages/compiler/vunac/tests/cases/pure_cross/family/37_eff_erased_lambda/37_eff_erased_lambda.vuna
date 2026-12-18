@@ -1,5 +1,0 @@
-import Base
-import Base.Effect.Core as Eff
-
-main : Int
-main = runPure (pure 1)

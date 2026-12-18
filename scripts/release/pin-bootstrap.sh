@@ -7,7 +7,7 @@
 # 摘要从该版本的 GitHub Release 资产 `SHA256SUMS` 里取，nix 侧用 SRI（`sha256-<base64>`）
 # 校验，所以这里做 hex → SRI 的转换。需要 `gh` 已认证（CI 用 `GH_TOKEN`）。
 #
-# 口径见 docs/reference/compiler/bootstrap.md。
+# 口径见 docs/compiler.md。
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
@@ -50,7 +50,7 @@ cat >bootstrap.lock <<EOF
 #
 # nix 只消费这个打包好的二进制（\$out/bin/vunac + lib/vuna/ 身份文件），不重新编译；
 # \`.s\` 文件集只在发布侧做审计。更新走 \`scripts/release/pin-bootstrap.sh\`，
-# 口径见 docs/reference/compiler/bootstrap.md。
+# 口径见 docs/compiler.md。
 version = "${version}"
 url = "${url}"
 sha256 = "${sri}"
