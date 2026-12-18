@@ -725,6 +725,7 @@ dtEvalExprInInfoCore prog expr =
             warnings
             []
             []
+            False
       in Vunac.Base.Check.bind (inferE globals emptyCtx ec0 expr) (
           \p =>
             case p of

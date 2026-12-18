@@ -1651,8 +1651,9 @@ export inferPiFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -
 inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
   inferPiRowFuel fuel globals ctx ec name implicit qty emptyRowTerm Nothing dom cod sp
 
--- | Pi 精化。`rowTerm` 是 `TPi` 的擦除 row 字段（过渡语义下恒为空行）；
--- `effRow` 给出箭头行的**余域改写**：`Just r` 时余域精化成 `Eff r cod`。
+-- | Pi 精化。`rowTerm` 是 `TPi` 的擦除 row 字段；
+-- `effRow` 给出箭头行的效应：同时写入 Pi 的 row 字段，并在过渡表示下把余域精化成
+-- `Eff r cod`（运行时仍是动作值），供 checking 侧识别 direct-style 函数体。
 export inferPiRowFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -> Maybe Qty -> Term -> Maybe Term -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
 inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
   if fuel <= 0 then
@@ -1692,7 +1693,7 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                             -- `Eff : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
                             Just r =>
                               if levelEq codSort levelZero then
-                                OkC (TPi name implicit piRig rowTerm domTerm (effCodomainTerm r codTerm sp), VType (levelMax domSort levelZero), ec2)
+                                OkC (TPi name implicit piRig r domTerm (effCodomainTerm r codTerm sp), VType (levelMax domSort levelZero), ec2)
                               else
                                 let
                                   expectedSort = showValue (VType levelZero)
@@ -1701,8 +1702,8 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                   )
       )
 
--- | 箭头行的过渡语义：行搬到余域——`A ->{r} B` 精化成 `A -> Eff r B`，行的约束由动作体
--- 检查承担（实际行闭合且是声明行的子集）。
+-- | 箭头行的表示：行同时写入 Pi 的擦除 row 字段，并把余域写成 `Eff r B`，使现有
+-- 运行时的动作值表示不变；body 侧按 direct style 检查（见 `checkLamFuel`）。
 effCodomainTerm : Term -> Term -> Span -> Term
 effCodomainTerm rowTerm codTerm sp =
   TApp (TApp (TGlobal effTypeName) (shift 0 1 rowTerm) Rig0 sp) codTerm Rig0 sp
@@ -3039,10 +3040,52 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
 -- 统一绑定块：`let` 与 `where` 走同一套顺序作用域；`where` 多一条记法约束
 -- （签名行必填，`checkBindingSigs`）。绑定签名由 `bindingToExpr` 变换成带隐式字典 Pi 的
 -- 类型并合成 `@vuna@ascribe` 应用，值一律按签名以 checking 模式精化，因此这里不再区分来源。
+-- direct-style 体内（效应行的函数体），简单 `let x = e in body` 的右值可能是效应动作：
+-- 把它降成效应 monad 的 bind 链，使 `x` 拿到动作的结果值。仅处理无签名、无多子句的
+-- 变量模式；其它绑定仍走普通 `let`。
+directEffBindCanon : String
+directEffBindCanon = "Core.>>="
+
+directBindsSimple : List Binding -> Bool
+directBindsSimple [] = True
+directBindsSimple (b :: rest) =
+  case b.bindValue of
+    BVal _ =>
+      case b.bindSig of
+        Nothing =>
+          case b.bindPat of
+            PVar _ _ => directBindsSimple rest
+            _ => False
+        Just _ => False
+    BClauses _ => False
+
+directLetChain : List Binding -> Expr -> Expr
+directLetChain [] body = body
+directLetChain (b :: rest) body =
+  case b.bindValue of
+    BVal rhs =>
+      case b.bindPat of
+        PVar name psp =>
+          let
+            r = b.bindRef
+            tail = directLetChain rest body
+            marker = reservedText (RsDoBind directEffBindCanon)
+          in EApp (EVar marker r) [rhs, ELam [(name, nodeRefSpan psp)] tail r] r
+        _ => body
+    BClauses _ => body
+
+letExpectedIsEff : Ec -> Value -> Bool
+letExpectedIsEff ec expected =
+  case effRowAndResult (forceVal ec expected) of
+    Just _ => True
+    Nothing => False
+
 export checkLetFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Binding -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
 checkLetFuel fuel globals ctx ec binds body rec_ expected sp =
   if fuel <= 0 then
     icFuel "inference"
+  else if ecIsDirect ec && not rec_ && letExpectedIsEff ec expected && directBindsSimple binds then
+    checkEFuel (fuel - 1) globals ctx ec (directLetChain binds body) expected
   else
     Vunac.Base.Check.bind
       (checkBindingSigs rec_ binds)
@@ -3629,18 +3672,37 @@ checkByInferFuel fuel globals ctx ec expr expected =
                       Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
+-- | 箭头行 Pi 的 row 字段是否要求体按 direct style 检查（空行仍按普通 π 处理）。
+rowNeedsDirect : Ec -> Value -> Bool
+rowNeedsDirect ec row =
+  case forceVal ec row of
+    VCon n _ => n /= effRowNilCtor
+    _ => True
+
 export checkLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
-checkLamFuel fuel globals ctx ec [] body expected sp =
+checkLamFuel fuel globals ctx ec names body expected sp =
+  let
+    keep = ecIsDirect ec
+  in Vunac.Base.Check.bind (checkLamFuelGo fuel globals ctx ec names body expected sp) (
+      \p =>
+        case p of
+          (term, ec1) => OkC (term, ecSetDirect ec1 keep)
+    )
+
+checkLamFuelGo : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
+checkLamFuelGo fuel globals ctx ec [] body expected sp =
   if fuel <= 0 then icFuel "inference" else checkEFuel (fuel - 1) globals ctx ec body expected
-checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
+checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
     let
       forced = forceVal ec expected
     in case forced of
-      VPi pname implicit rig _row dom clo =>
-        if implicit then
+      VPi pname implicit rig row dom clo =>
+        let
+          ecDir = if rowNeedsDirect ec row then ecSetDirect ec True else ec
+        in if implicit then
           if isDictDomain ec dom || isImplicitDomain ctx ec dom then
             let
               -- 隐式 binder 不占源码 λ 形参：与 `checkBinders` 同一规则自动引入。
@@ -3649,7 +3711,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
               v = freshVarValue pname lvl
               ctx2 = ctxBindValue pname dom ctx
               expected2 = applyClosure clo v
-            in Vunac.Base.Check.bind (checkLamFuel (fuel - 1) globals ctx2 ec ((name, nameSp) :: rest) body expected2 sp) (
+            in Vunac.Base.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecDir ((name, nameSp) :: rest) body expected2 sp) (
                 \p =>
                   case p of
                     (inner, ec1) => OkC (TLam pname rig (lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) expected2) spanEmpty inner, ec1)
@@ -3661,11 +3723,11 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
             lvl = ctxDepth ctx
             v = freshVarValue pname lvl
             ctx2 = ctxBindValue name dom ctx
-            ecA = recordBinderAt name nameSp ctx2 ec
+            ecA = recordBinderAt name nameSp ctx2 ecDir
             expected2 = applyClosure clo v
           in Vunac.Base.Check.bind (rigForLinearDomain ec sp name rig dom) (
               \lamRig =>
-                Vunac.Base.Check.bind (checkLamFuel (fuel - 1) globals ctx2 ecA rest body expected2 sp) (
+                Vunac.Base.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body expected2 sp) (
                     \p =>
                       case p of
                         -- lambda 形参与定义参数同一条规则——隐式 binder 恒擦除（隐式实参由
@@ -3697,7 +3759,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                 let
                   piVal = VPi "_" False RigOmega emptyRowValue domVal (Closure [] codTerm)
                 in case solveMeta (ecDefTbl ec2) (ecSolsP ec2) lvl m [] piVal of
-                  OkC sols2 => checkLamFuel (fuel - 1) globals ctx (ecPutSolsOf ec2 sols2) ((name, nameSp) :: rest) body piVal sp
+                  OkC sols2 => checkLamFuelGo (fuel - 1) globals ctx (ecPutSolsOf ec2 sols2) ((name, nameSp) :: rest) body piVal sp
                   ErrC _ => tcErr0 sp LambdaTooManyParams
       VType _ => tcErr0 sp LambdaTooManyParams
       VLam _ _ _ => tcErr0 sp LambdaTooManyParams
@@ -3710,7 +3772,7 @@ checkLamFuel fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
               ecA = recordBinderAt name nameSp ctx2 ec
             in Vunac.Base.Check.bind (rigForLinearDomain ec sp name (piBinderRig False dom) dom) (
                 \lamRig =>
-                  Vunac.Base.Check.bind (checkLamFuel (fuel - 1) globals ctx2 ecA rest body cod sp) (
+                  Vunac.Base.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body cod sp) (
                       \p =>
                         case p of
                           (inner, ec1) =>
