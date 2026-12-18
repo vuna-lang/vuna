@@ -1982,6 +1982,7 @@ rowEntryIsRowValue ec (EVar n _) =
     Nothing => False
 rowEntryIsRowValue _ _ = False
 
+-- | 声明的类型是不是 `Row` 本身（行缩写的判据）。
 isRowTypeTerm : Ec -> Term -> Bool
 isRowTypeTerm ec ty =
   case forceVal ec (eval [] ty) of
