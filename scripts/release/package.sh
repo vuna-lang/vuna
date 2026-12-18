@@ -92,6 +92,8 @@ jq -e . bootstrap/compiler/meta.json >/dev/null || {
   exit 1
 }
 
+# bootstrap.sh 从 Nix store 复制 lib/vuna 时会保留只读权限；写 build-version 前恢复可写。
+chmod -R u+w bootstrap/compiler/lib/vuna
 printf '%s\n' "$build_version" >bootstrap/compiler/lib/vuna/build-version
 tar --zstd -cf "$out/vunac-$version-x86_64-linux.tar.zst" -C bootstrap/compiler .
 tar --zstd -cf "$out/vunac-$version-x86_64-linux.s.tar.zst" -C bootstrap/audit s
