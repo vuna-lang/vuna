@@ -13,5 +13,5 @@
   穷尽匹配消费。不要用字符串表达闭合集合。
 - **定义与值**：`[package]` manifest 声明包；入口恒为 `apps/Main.vuna`；ad-hoc 单文件只有
   base 上下文并自动获得 `Core`，`Base` 需显式 import。记录、class / 实例、参数化 `deriving`、
-  模式匹配与效应 handler 的完整规则以编译器类型检查和 `packages/compiler/vunac-elab` 源码为准。
+  模式匹配与效应 handler 的完整规则以编译器类型检查和 `packages/compiler/lib` 源码为准。
 - **类型错误优先**：能用类型、枚举、穷尽匹配表达的不变量，不写成运行时测试或文档约定。

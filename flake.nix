@@ -37,7 +37,6 @@
 
         # 生态包源码树（三方按 path 依赖或 `VUNA_BASE` 用），不是可执行。
         src-vuna-base = p.src-vuna-base;
-        src-vuna-obs = p.src-vuna-obs;
 
         # 仓库构建产物。
         src-vuna-version-module = p.src-vuna-version-module;

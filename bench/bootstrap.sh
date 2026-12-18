@@ -155,9 +155,9 @@ esac
 REPO=$PWD
 # 读数基线解析（本机录制）。
 . "$REPO/bench/lib/readings.sh"
-[ -f "$REPO/packages/tools/cli/apps/Main.vuna" ] || die "run from the repo root (cli/apps/Main.vuna not found)"
-[ -d "$REPO/packages/compiler/vunac" ] || die "run from the repo root (compiler/vunac not found)"
-[ -d "$REPO/packages/tools/cli/lib/Vuna" ] || die "run from the repo root (cli/lib/Vuna not found)"
+[ -f "$REPO/packages/vuna/apps/Main.vuna" ] || die "run from the repo root (cli/apps/Main.vuna not found)"
+[ -d "$REPO/packages/vuna" ] || die "run from the repo root (compiler/vunac not found)"
+[ -d "$REPO/packages/vuna/lib/Vuna" ] || die "run from the repo root (cli/lib/Vuna not found)"
 
 abspath() {
   case $1 in
@@ -213,7 +213,7 @@ VUNA_VERSION=$("$VUNA_BIN" --version 2>/dev/null || printf 'unknown')
 VUNA_PATH=$(command -v "$VUNA_BIN" 2>/dev/null || printf '%s' "$VUNA_BIN")
 VUNA_SHA256=$(sha256sum "$VUNA_PATH" 2>/dev/null | cut -d' ' -f1 || printf 'unknown')
 [ -n "$VUNA_SHA256" ] || VUNA_SHA256=unknown
-SRC_FILES=$(find packages/compiler/vunac packages/tools/test -type f -name '*.vuna' | sort)
+SRC_FILES=$(find packages/vuna packages/test -type f -name '*.vuna' | sort)
 SRC_LINES=$(cat $SRC_FILES | wc -l | tr -d ' ')
 SRC_BYTES=$(cat $SRC_FILES | wc -c | tr -d ' ')
 
@@ -233,7 +233,7 @@ fi
 mkdir -p "$WORK/src"
 cp -r packages vuna.toml "$WORK/src/"
 cd "$WORK/src"
-export VUNA_BASE="$WORK/src/packages/shared/base"
+export VUNA_BASE="$WORK/src/packages/base"
 export VUNA_ELAB_FULL=1
 export VUNA_IFACE_WRITE_OFF=1
 
@@ -308,10 +308,10 @@ DT_SRC=$WORK/dt-src
 
 if [ -n "$BOOTSTRAP_BIN" ]; then
   VUNA_BIN=$BOOTSTRAP_BIN
-  measure anchor_compile compile_link packages/compiler/vunac "$ANCHOR_SRC"
+  measure anchor_compile compile_link packages/vuna "$ANCHOR_SRC"
   STAGE1_BIN=$WORK/anchor-src/prog
   VUNA_BIN=$STAGE1_BIN
-  measure stage1_compile compile_link packages/compiler/vunac "$STAGE1_SRC"
+  measure stage1_compile compile_link packages/vuna "$STAGE1_SRC"
 else
   STAGE1_BIN=$VUNA_BIN
 fi
@@ -324,12 +324,12 @@ else
 fi
 export VUNA_BIN=$SELF_BIN
 
-measure product_compile compile_link packages/tools/cli "$PRODUCT_SRC"
-measure self_compile compile_link packages/tools/cli "$SELF_SRC"
+measure product_compile compile_link packages/vuna "$PRODUCT_SRC"
+measure self_compile compile_link packages/vuna "$SELF_SRC"
 
 printf 'main : Int\nmain = 40 + 2\n' >tiny.vuna
 measure tiny_compile compile_link tiny.vuna "$TINY_SRC"
-measure dt_elab compile_link packages/compiler/vunac-elab/tests/cases/dt/family/03_compose/03_compose.vuna "$DT_SRC"
+measure dt_elab compile_link packages/compiler/lib/tests/cases/dt/family/03_compose/03_compose.vuna "$DT_SRC"
 
 # family 批量编译（单次计时，内部循环；只编译不链接）。
 cat >"$WORK/family.sh" <<'EOS'
@@ -338,7 +338,7 @@ set -u
 rm -rf "$FAMILY_OUT"
 mkdir -p "$FAMILY_OUT"
 : >"$FAMILY_FAIL"
-for f in packages/compiler/vunac-elab/tests/cases/dt/family/*/*.vuna; do
+for f in packages/compiler/lib/tests/cases/dt/family/*/*.vuna; do
   out="$FAMILY_OUT/$(basename "$f" .vuna)"
   if ! "$FAMILY_BIN" compile --no-print "$f" "$out" >>"$FAMILY_LOG" 2>&1; then
     printf '%s\n' "$f" >>"$FAMILY_FAIL"
@@ -355,7 +355,7 @@ export FAMILY_FAIL=$WORK/family.fail
 : >"$WORK/family.fail"
 measure family_compile bash "$WORK/family.sh"
 
-FAMILY_TOTAL=$(printf '%s\n' packages/compiler/vunac-elab/tests/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
+FAMILY_TOTAL=$(printf '%s\n' packages/compiler/lib/tests/cases/dt/family/*/*.vuna | wc -l | tr -d ' ')
 FAMILY_FAILS=$(wc -l <"$WORK/family.fail" | tr -d ' ')
 FAMILY_OK=$((FAMILY_TOTAL - FAMILY_FAILS))
 
@@ -383,7 +383,7 @@ collect_s tiny "$TINY_SRC"
 TESTS=skipped
 TESTS_SUMMARY=""
 if [ "$WITH_TESTS" = 1 ]; then
-  if VUNA_BASE="$REPO/packages/shared/base" VUNA=$SELF_BIN \
+  if VUNA_BASE="$REPO/packages/base" VUNA=$SELF_BIN \
     "$SELF_BIN" test --all --jobs 1 >"$WORK/tests.log" 2>&1; then
     TESTS=ok
   else

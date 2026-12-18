@@ -7,8 +7,8 @@
 # 不需要外部采样器，也不依赖 `/usr/bin/time`。
 #
 # 用法（仓库根目录）：
-#   sh bench/compiler-phases.sh -- check --lib --app packages/compiler/vunac
-#   sh bench/compiler-phases.sh --compiler ./result-compiler/bin/vunac -- check packages/shared/base
+#   sh bench/compiler-phases.sh -- check --lib --app packages/vuna
+#   sh bench/compiler-phases.sh --compiler ./result-compiler/bin/vunac -- check packages/base
 #
 # 只取整堆回收（gen=full）的 live（年轻代回收的 live 含老代未回收垃圾，不能当可达量）。
 # 读数只用于同机对比；跨机器可比的是 `checks/compiler-growth.sh` 的增长率门限。

@@ -15,11 +15,11 @@
 # 求和）。没有 `cc` 时退回 `date` 计时，RSS 列打印 `-`。
 #
 # **范围（不可直接互比）**：
-#   check-all            workspace 全部包（`packages/tools/cli/lib/Vuna/*` + packages/compiler/vunac、packages/shared/base 闭包）+ 成员子进程并行
+#   check-all            workspace 全部包（`packages/vuna/lib/Vuna/*` + packages/vuna、packages/base 闭包）+ 成员子进程并行
 #   check-compiler       仅 compiler 包（base 只是依赖）
 #   check-file           单文件冷 check（4 行入口；Core 走内嵌产物）
 #   check-warm           同 check-all，但缓存已预热
-#   build-all            workspace 全部包（packages/tools/cli + packages/compiler/vunac + packages/shared/base，串行；= check 全部 + codegen）
+#   build-all            workspace 全部包（packages/vuna + packages/vuna + packages/base，串行；= check 全部 + codegen）
 #   build-compiler       仅 compiler 包（= check-compiler + codegen）
 #   build-warm           同 build-compiler，但 codegen 缓存已预热
 # 冷/热语义：
@@ -249,7 +249,7 @@ run_once() {
       ;;
     check-compiler)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" check packages/compiler/vunac
+      measure "$ROOT" "$VUNA_BIN" check packages/vuna
       ;;
     check-warm)
       rc=0
@@ -266,16 +266,16 @@ run_once() {
       ;;
     build-compiler)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/compiler/vunac
+      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/vuna
       ;;
     build-warm)
       rc=0
-      (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler/vunac >/dev/null 2>&1) || rc=$?
+      (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vuna >/dev/null 2>&1) || rc=$?
       [ "$rc" -eq 0 ] || {
         printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
         return 1
       }
-      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler/vunac
+      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vuna
       ;;
     *) die "unknown benchmark: $name" ;;
   esac

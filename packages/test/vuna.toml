@@ -1,0 +1,29 @@
+# vuna-test：测试夹具库（`Test.*`），不依赖编译器。
+[package]
+name = "vuna-test"
+
+[dependencies]
+vuna-base = "../base"
+
+[export]
+modules = [
+  "Test.Bundle",
+  "Test.Case",
+  "Test.Command",
+  "Test.Driver",
+  "Test.Engine",
+  "Test.Env",
+  "Test.Exec",
+  "Test.Expect",
+  "Test.Harness",
+  "Test.Host",
+  "Test.Observe",
+  "Test.Project",
+  "Test.Property",
+  "Test.RealHost",
+  "Test.Report",
+  "Test.Schedule",
+  "Test.Session",
+  "Test.Source",
+  "Test.Stage",
+]

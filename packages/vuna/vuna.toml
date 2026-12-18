@@ -1,0 +1,13 @@
+# vuna：统一入口应用（编译器命令与 test 命令）；没有库面。
+[package]
+name = "vuna"
+
+[apps.default]
+
+[app-dependencies]
+vuna-base = "../base"
+vunac = "../compiler"
+vuna-test = "../test"
+
+[test-dependencies]
+vuna-test = "../test"

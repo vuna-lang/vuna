@@ -10,14 +10,14 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 
 ## 目录
 
-- `packages/shared/`：base / prelude / ir / vunac-frontend / vunac-loader / compiler-base / plugin-kit
-- `packages/compiler/`：vunac（单一入口）/ vunac-driver / core / elab / lowering / native
-- `packages/tools/`：test / toolkit-core / json / obs / vunac-tool-api
+- `packages/prelude/`：Core 内建层；`packages/base/`：标准库与 Obs
+- `packages/compiler/`：编译器库；`packages/test/`：测试夹具库
+- `packages/vuna/`：单一 `vuna` 应用入口（无 lib）
 - `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟
 - `docs/` 精简文档；`scripts/` 门禁与发布；`nix/` 构建图
 
-依赖方向由 manifest 与 loader 强制：`shared` 只依赖 `shared`；`compiler` 依赖 `shared ∪ compiler`；
-`tools` 依赖 `shared ∪ tools`（`packages/compiler/vunac` 的 app 层可依赖 `tools` 组成统一入口）。
+依赖方向由 manifest 与 loader 强制：compiler 依赖 base；test 依赖 base；
+vuna 应用通过 `[app-dependencies]` 组合 compiler 与 test。
 
 ## 硬不变量
 
