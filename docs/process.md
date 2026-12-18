@@ -4,7 +4,7 @@
 
 1. 从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交。
 2. 改动后先自行验证目标行为，再跑本地门禁：`scripts/gate.sh local`（stage0 检查全仓）。
-3. 开 PR；CI 的 `verify / gate` 运行 `scripts/gate.sh pr`（stage1 检查全仓）。
+3. 开 PR；CI 的 `verify / gate` 运行 `scripts/gate.sh pr`（stage1 检查全仓），并把 stage1 与内建产物推送到 Cachix，发版时直接复用缓存。
 4. 绿灯后进入合并队列（rebase），由队列保持线性历史。保持轻量：没有 issue/标签/性能阈值门禁。
 
 提交信息：`type(scope): 中文描述`，一次提交只做一件事。
