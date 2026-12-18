@@ -535,7 +535,8 @@ export record NativeUnitWrite(..) where
 --   （`.Llit_<n>` / `.Lflt_<n>` 是文件局部标签，所以池按模块切分，新增字面量不会
 --   重编号其它模块）。
 --   `npCachedModuleTexts` 是命中的模块 `.s` 原文（渲染时直接使用，不再按 funcs 生成）；
---   `npUnitWrites` 是本次 miss 的模块产物，供调用方写回缓存。
+--   命中单元与 `npFuncs` 严格不相交——发射后阶段（`Native.Passes`）只作用于本次发射的函数，
+--   `Verify.verifyCacheShape` 守这条边界。`npUnitWrites` 是本次 miss 的模块产物，供调用方写回缓存。
 export record NativeProgram(..) where
   npRodata : List NativeRodata
   npBss : List NativeBss

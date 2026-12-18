@@ -61,8 +61,10 @@ nix develop .#check-native -c bash checks/lib/backend-check.sh --compiler native
 - **逐成员冷 / 热耗时**：`checks/lib/backend-check.sh --compiler native --scope selfhost` 的
   JSON 输出（每成员独立空 `VUNA_PKG_STATE`，冷 / 热各一次）；不维护独立基线。
 - **每步耗时**：`VUNA_OBS=1 vuna pack --no-compile --target native packages/compiler/vunac` 的
-  `vuna.pass.native.*` 跨度（19 次 pass 调用 = 18 个名字，`native.devirt` 两遍；另有
-  reach / params / validate / emit / init 各一段）；`VUNA_STAGE_CHECK=all` 打开每步全量校验。
+  `vuna.pass.native.*` 跨度（IR 级 19 次调用 = 18 个名字，`native.devirt` 两遍；另有
+  reach / params / validate / emit / init 各一段；发射后按函数另有一组
+  `native.peephole` / `native.dead-slots` / `native.regs` / `native.cleanup` …）。
+  `VUNA_STAGE_CHECK=all` 打开 IR 步的全量校验。
 - **GC 形状**：`VUNA_NATIVE_GC_LOG=1` 打印 `live` / `gen` / `span` / `segs` / `mapped` /
   `objs` / `gcus`；整仓实验必须设 `VUNA_NATIVE_MEM_LIMIT_BYTES`。
 - **IR 稳定性**：`VUNA_KEEP_PLUGIN_IR=1` 把 `.vuna-ir-native` 落盘，作

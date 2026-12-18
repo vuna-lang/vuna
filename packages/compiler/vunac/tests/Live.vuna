@@ -34,7 +34,9 @@ cls0 = [(0, NClsPtr)]
 -- | 只带槽类与重入标记的帧。
 frameOf : Bool -> List (Int, NCls) -> Frame
 frameOf reenter cls =
-  noteReenter reenter (foldl (\f, p => noteSlotCls (firstOf p) (secondOf p) f) (frameWithSlots 0 0) cls)
+  noteReenter
+    reenter
+    (foldl (\f, p => noteSlotCls (firstOf p) (secondOf p) f) (frameWithSlots 0 0) cls)
 
 clear0 : Instr
 clear0 = IMov (OpMem (PtrRef Rbp slot0)) (OpImm 0)
