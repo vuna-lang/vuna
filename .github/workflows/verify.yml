@@ -14,6 +14,9 @@ permissions:
 
 jobs:
   gate:
+    # 分支规则集的必需检查上下文是 `verify / gate`（旧 reusable workflow 的命名），
+    # 这里显式保留同名，避免改名后 PR 卡在 Expected。
+    name: verify / gate
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
