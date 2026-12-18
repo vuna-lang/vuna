@@ -44,10 +44,13 @@ export record Frame(..) where
   frSaved : List Reg
   -- | 常驻 xmm 的拆箱浮点槽（槽序号 → xmm 编号）：调用前后溢出 / 重载，槽仍是权威副本。
   frSpills : List (Int, Int)
+  -- | 入口由 ABI 参数寄存器绑定的槽（绑定顺序）。这是发射时已知的事实：`Regs` 的恒等
+  --   提升直接读它，不再从产出的指令里反推「第一条标签之前的 bind 前缀」。
+  frArgBinds : List (Slot, Reg)
 
 -- | 只有槽数、没有 kind 的帧：闭包 wrapper 与手写运行时桥接函数的槽按序号直接用。
 export frameWithSlots : Int -> Int -> Frame
-frameWithSlots slots argRoom = Frame slots [] argRoom [] []
+frameWithSlots slots argRoom = Frame slots [] argRoom [] [] []
 
 -- | 还没分配槽的帧。
 export emptyFrame : Int -> Frame
@@ -93,3 +96,7 @@ frameWithSaved saved f = { f | frSaved = saved }
 -- | 登记常驻 xmm 的拆箱浮点槽。
 export noteFloatSlotReg : Slot -> Int -> Frame -> Frame
 noteFloatSlotReg sl reg f = { f | frSpills = (slotOf sl, reg) :: f.frSpills }
+
+-- | 登记「这个槽在入口由哪个 ABI 参数寄存器绑定」。
+export noteArgBind : Slot -> Reg -> Frame -> Frame
+noteArgBind sl reg f = { f | frArgBinds = (sl, reg) :: f.frArgBinds }
