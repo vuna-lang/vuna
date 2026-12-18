@@ -288,6 +288,9 @@ family 是 sidecar 的属性，module 没有 family，`[module].families` 是登
 的精确读数优先）做 LPT 划分（`id@i/N`），每片跑自己那份全部 case，
 并集覆盖全集。分片数写在 case 里，本地与 CI 用同一份计划。
 
+module 切片的编译单位是包（`--pkg-bundle` 一份包内测试二进制），所以装箱时先按 owner 分组、
+再按组权重做 LPT：同一个包的 binding 不会被拆到两个分片里重复编译。sidecar 仍按 case 装箱。
+
 ## 各 check 的语义
 
 - `bootstrap-selfhost`：锚点 → stage1 → stage2 → stage3，断言 `stage2 == stage3`（二进制），

@@ -9,11 +9,11 @@ tags = [
   "only:main",
   "only:bump",
 ]
-weight = 300
+weight = 380
 requires = ["vuna-test", "vunac", "vuna-dev", "exec-path", "bootstrap"]
 description = "精选 core case（module：每包 1–2 个代表 binding，进程内运行）"
 
 [module]
 core = true
 costs = ["fast", "standard"]
-shards = 1
+shards = 2

@@ -209,7 +209,7 @@ sameSource FromSidecar FromSidecar = True
 sameSource FromModule FromModule = True
 sameSource _ _ = False
 
--- | 内部：切片计划项对应的 case 集合（与 Plan 共用 `caseBins`）。
+-- | 内部：切片计划项对应的 case 集合。
 caseBinOf : CheckSpec -> PlanItem -> CasePool -> List InventoryCase
 caseBinOf spec item pool =
   case spec.checkSelect of
@@ -225,7 +225,7 @@ selectionCases sel item cases =
   in if n <= 1 || item.itemShard == "" then
     selected
   else
-    binAt (shardIndex item.itemShard) (caseBins n selected)
+    binAt (shardIndex item.itemShard) (caseBinsFor sel.selSource n selected)
 
 -- | 内部：`i/N` 的 `i`。
 shardIndex : String -> Int

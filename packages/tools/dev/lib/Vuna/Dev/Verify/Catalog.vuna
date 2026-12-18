@@ -574,9 +574,38 @@ anySelectBackend [] _ = False
 anySelectBackend (b :: rest) backends =
   if memName b backends then True else anySelectBackend rest backends
 
--- | 切片分桶；Plan 与 Run 共用同一份确定性 LPT。
-export caseBins : Int -> List InventoryCase -> List (List InventoryCase)
+-- | 切片分桶。
+--
+-- module 的编译单位是包（`--pkg-bundle`），所以按 owner 装箱：同一个包的 binding 不会被拆到
+-- 两个分片里重复编译。sidecar 按 case 装箱。
+export caseBinsFor : SelectSource -> Int -> List InventoryCase -> List (List InventoryCase)
+caseBinsFor FromModule n cases = moduleBins n cases
+caseBinsFor FromSidecar n cases = caseBins n cases
+
+-- | 内部：单 case 分桶（sidecar）。
+caseBins : Int -> List InventoryCase -> List (List InventoryCase)
 caseBins n cases = binsOf $ lpt n $ map caseJob cases
+
+-- | 内部：module 分桶：先按包分组装箱，再把每桶的包摊平回 case。
+moduleBins : Int -> List InventoryCase -> List (List InventoryCase)
+moduleBins n cases = map flattenBin $ lpt n $ map ownerJob $ groupByOwner cases
+
+-- | 内部：一桶 owner 组摊平成 case。
+flattenBin : List (Job (List InventoryCase)) -> List InventoryCase
+flattenBin bucket = concatMap jobValueOf bucket
+
+-- | 内部：按 owner（包）分组，保持首次出现顺序。
+groupByOwner : List InventoryCase -> List (List InventoryCase)
+groupByOwner cases = map secondOf (foldl addOwnerGroup [] cases)
+
+-- | 内部：把一个 case 放进它 owner 的组（没有就按首次出现顺序新建）。
+addOwnerGroup : List (String, List InventoryCase) -> InventoryCase -> List (String, List InventoryCase)
+addOwnerGroup [] c = [(ownerOfName c.invName, [c])]
+addOwnerGroup (pair :: rest) c =
+  if firstOf pair == ownerOfName c.invName then
+    (firstOf pair, append (secondOf pair) [c]) :: rest
+  else
+    pair :: addOwnerGroup rest c
 
 -- | 内部：调度桶 → case 桶。
 binsOf : List (List (Job InventoryCase)) -> List (List InventoryCase)
@@ -585,7 +614,15 @@ binsOf (bucket :: rest) = map jobValueOf bucket :: binsOf rest
 
 -- | 内部：case → 调度项；实测权重优先，缺省按 cost 层。
 caseJob : InventoryCase -> Job InventoryCase
-caseJob c = Job c (if c.invWeight > 0 then c.invWeight else weightOfCost c.invCost)
+caseJob c = Job c (caseWeightOf c)
+
+-- | 内部：同包的一组 case → 一个调度项（权重是成员之和）。
+ownerJob : List InventoryCase -> Job (List InventoryCase)
+ownerJob group = Job group (foldl (\acc, c => acc + caseWeightOf c) 0 group)
+
+-- | 内部：单 case 的权重。
+caseWeightOf : InventoryCase -> Int
+caseWeightOf c = if c.invWeight > 0 then c.invWeight else weightOfCost c.invCost
 
 -- | 内部：取调度值。
 jobValueOf : {a : Type} -> Job a -> a
