@@ -2467,7 +2467,14 @@ checkEFuel fuel globals ctx ec expr expected =
                           Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
                           Nothing =>
                             case listLitElems expr of
-                              Just elems => Vunac.Base.Check.bind (expandListLit ec (listLitFamily ec (forceVal ec expected)) elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                              Just elems =>
+                                let
+                                  -- 期望是 `Eff r a` 时字面量属于动作的结果类型 `a`，不能拿 `Eff` 当列表族。
+                                  fam =
+                                    case effRowAndResult (forceVal ec expected) of
+                                      Just p => listLitFamily ec (forceVal ec (secondOf p))
+                                      Nothing => listLitFamily ec (forceVal ec expected)
+                                in Vunac.Base.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
                               Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
 
 -- | 期望是 `Eff r a`：动作形态（do / perform / handle）直接按动作检查；纯值形态与
