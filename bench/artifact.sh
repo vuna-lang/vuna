@@ -23,7 +23,7 @@
 #     独立空 `VUNA_PKG_STATE`（`<dir>.store`），codegen 冷热不随宿主缓存漂移。
 #
 # 用法（仓库根目录）：
-#   sh bench/artifact.sh                          # 测全部用例 × native/wasm
+#   sh bench/artifact.sh                          # 测全部用例 × native
 #   sh bench/artifact.sh --only hello --target all
 #   sh bench/artifact.sh --check                                 # 与上一版发布的读数比
 #   bash bench/record.sh --only artifacts                         # 录一份本机读数
@@ -45,7 +45,7 @@ KEEP=0
 JSON_OUT=""
 BASELINE=""
 ONLY=""
-TARGET=all
+TARGET=native
 VUNA_BIN=${VUNA:-vuna}
 CC_BIN=${CC:-cc}
 
@@ -57,7 +57,7 @@ usage: bench/artifact.sh [options]
 
 options:
   --runs N                  每用例构建重复次数（默认 1；尺寸取最后一次，时间取中位）
-  --target T                native / wasm / both / all（默认 all）
+  --target T                native / wasm / both / all（默认 native）
   --only CASE               只跑一个用例（可重复）：minimal / hello / defs-10 /
                             defs-100 / defs-1000 / alloc-200 / mods-10 / mods-100 / self
   --quick                   等价于跳过 self（最慢的一项）

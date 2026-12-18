@@ -11,7 +11,7 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
  → Loader.Load / Resolve（import 图、fixity、名字解析、层约束）
  → Elab.Driver（Records/Derive 展开 → 双向精化、定义性相等、终止与覆盖率检查）
  → Lowering.Program（擦除视图 → Core → IR、表示与入口分类）
- → Native.Module 或 Wasm.Module（IR → 汇编 / WAT → cc / wasm-tools）
+ → Native.Module（IR → 汇编 → cc）
 ```
 
 唯一装配：`compile` / `build` / `pack` 与语言夹具共用这条链；`check` 只跑精化与代码生成检查。
@@ -25,13 +25,11 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
   `vunac-frontend`、`vunac-loader`、`plugin-kit`。
 - `packages/compiler/`：`vunac`（薄入口）、`vunac-driver`、`vunac-core`、`vunac-elab`、
   `vunac-lowering`、`vunac-native`。
-- `packages/tools/`：`cli`、`toolchain`、`toolkit-core` / `toolkit-semantic`、`fmt`、`lint`、
-  `lsp`、`repl`、`test`、`cost`、`dev`、`release`、`target-wasm`、`json`、`obs`、
+- `packages/tools/`：`cli`、`toolchain`、`toolkit-core` / `toolkit-semantic`、`test`、`json`、`obs`、
   `vunac-tool-api`。
 
 编译器闭包 = `packages/compiler/vunac/apps/Main.vuna` 的 import 闭包（含 shared 依赖与内建
-native 后端）。`packages/tools/` 与 wasm 后端插件永不进入；黑名单在
-`scripts/release/forbidden.txt`。
+native 后端）。`packages/tools/` 永不进入；黑名单在 `scripts/release/forbidden.txt`。
 
 ## 运行时与效应
 
@@ -43,7 +41,8 @@ native 后端）。`packages/tools/` 与 wasm 后端插件永不进入；黑名�
 
 入口二进制 `vuna` 只做插件发现与路由（`<exeDir>` / `$VUNA_EXEC_PATH` 上的 `vuna-*`）。
 编译器与工具之间只经 `packages/tools/vunac-tool-api` 的 `Vunac.Tool.*` 投影交互。
-工具侧命令在各自插件包；`vuna-dev` 提供仓库调试命令（`map`、`api`、`obs`、`ir`、`changed`）。
+工具侧命令在 `vuna-toolchain`（`run` / `doc` / `deps`）；共享源码扫描与索引在 `toolkit-*`；
+`vuna-test` 是独立测试插件。
 
 ## 自举
 

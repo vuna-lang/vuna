@@ -16,7 +16,7 @@ in
   #     pkgs = pkgs;                       # 三方仓库自己的 nixpkgs
   #     pname = "hello";                   # 与 vuna.toml 的 [package] name 一致
   #     src = ./hello;                     # 含 vuna.toml + apps/Main.vuna
-  #     compiler = inputs.vuna.packages.${system}.src-vunac-wasm;
+  #     compiler = inputs.vuna.packages.${system}.src-vunac;
   #     deps = { "../vuna-base" = inputs.vuna.packages.${system}.src-vuna-base; };
   #   }
   mkVunaPackage =
@@ -35,8 +35,7 @@ in
         nativeBuildInputs = [
           pkgs.stdenv.cc
           pkgs.binutils
-        ]
-        ++ lib.optionals (target == "wasm") [ pkgs.wasm-tools ];
+        ];
         meta = {
           description = "vuna package ${pname}";
           mainProgram = pname;

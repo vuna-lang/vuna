@@ -18,7 +18,6 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
 VUNA_BIN=${VUNA:-$ROOT/result/bin/vuna}
-DEV_BIN=${VUNA_DEV:-}
 OUT=${VUNA_READINGS_LOCAL_DIR:-$HOME/.vuna/readings/local}
 ONLY=""
 QUICK=0
@@ -29,7 +28,6 @@ usage: record [options]
 
 options:
   --vuna PATH      被测 vuna（默认 $VUNA 或 ./result/bin/vuna）
-  --dev PATH       被测 vuna-dev（map 基准用；默认 ./result-dev/bin/vuna-dev 或 PATH）
   --only NAME      只录制一项：programs / bootstrap / compiler / artifacts / native（可重复）
   --out DIR        输出目录（默认 $VUNA_READINGS_LOCAL_DIR 或 ~/.vuna/readings/local）
   --quick          programs 用 --runs 1 --warmup 0（只做冒烟）
@@ -51,15 +49,6 @@ while [ $# -gt 0 ]; do
       ;;
     --vuna=*)
       VUNA_BIN=${1#*=}
-      shift
-      ;;
-    --dev)
-      [ $# -ge 2 ] || die "--dev needs a value"
-      DEV_BIN=$2
-      shift 2
-      ;;
-    --dev=*)
-      DEV_BIN=${1#*=}
       shift
       ;;
     --out)
@@ -101,16 +90,6 @@ selected() {
 
 [ -x "$VUNA_BIN" ] || die "vuna not found: $VUNA_BIN（先 nix build .#vuna --out-link result）"
 VUNA_BIN=$(cd "$(dirname "$VUNA_BIN")" && pwd)/$(basename "$VUNA_BIN")
-if [ -z "$DEV_BIN" ]; then
-  if [ -x "$ROOT/result-dev/bin/vuna-dev" ]; then
-    DEV_BIN=$ROOT/result-dev/bin/vuna-dev
-  else
-    DEV_BIN=$(command -v vuna-dev || true)
-  fi
-fi
-if [ -n "$DEV_BIN" ]; then
-  DEV_BIN=$(cd "$(dirname "$DEV_BIN")" && pwd)/$(basename "$DEV_BIN")
-fi
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 
@@ -123,10 +102,10 @@ fi
 if selected programs; then
   echo "== programs =="
   if [ "$QUICK" = 1 ]; then
-    bash bench/run.sh --compiler "$VUNA_BIN" --target all --runs 1 --warmup 0 \
+    bash bench/run.sh --compiler "$VUNA_BIN" --target native --runs 1 --warmup 0 \
       --json "$OUT/programs.json"
   else
-    bash bench/run.sh --compiler "$VUNA_BIN" --target all --runs 5 --warmup 2 \
+    bash bench/run.sh --compiler "$VUNA_BIN" --target native --runs 5 --warmup 2 \
       --json "$OUT/programs.json"
   fi
 fi
@@ -139,8 +118,7 @@ fi
 
 if selected compiler; then
   echo "== compiler =="
-  [ -n "$DEV_BIN" ] || die "vuna-dev not found（先 nix build .#vuna-dev --out-link result-dev，或 --dev PATH）"
-  bash bench/compiler.sh --compiler "$VUNA_BIN" --dev "$DEV_BIN" --runs 3 --save-baseline \
+  bash bench/compiler.sh --compiler "$VUNA_BIN" --runs 3 --save-baseline \
     --baseline "$OUT/compiler.json"
 fi
 

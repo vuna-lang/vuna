@@ -56,7 +56,7 @@ let
           true;
     };
 
-  # 单目录源码（base / wasm-host / 运行时安装的包源码）：从 git 源取子树，
+  # 单目录源码（base / obs / prelude）：从 git 源取子树，
   # 得到与整棵树无关的独立 store 路径。
   dirSrc =
     name: rel:
@@ -76,7 +76,6 @@ in
   # 生态包源码树（对外导出为 `.#src-vuna-base` / `.#src-vuna-obs`）：构建只取子树，与整棵树解耦。
   vunaBase = dirSrc "vuna-base-src" "packages/shared/base";
   vunaObs = dirSrc "vuna-obs-src" "packages/tools/obs";
-  wasmHost = dirSrc "vuna-wasm-host-src" "wasm-host";
 
   # 随编译器分发的内建层源码（安装到 `lib/vuna/packages/prelude`）。
   vunaPrelude = dirSrc "vuna-prelude-src" "packages/shared/prelude";

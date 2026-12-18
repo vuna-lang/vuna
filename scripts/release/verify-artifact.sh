@@ -11,7 +11,7 @@
 # 手工验证 tarball）仍跑一次 `check --lib --app .`。
 #
 # 覆盖 tag 之前的最后一段：打包布局（vuna home：bin / libexec/vuna / lib/vuna）、版本串、
-# 包里的编译器身份，以及 native / wasm 两个后端走产品 CLI 的插件发现与宿主。
+# 包里的编译器身份，以及 native 后端走产品 CLI 的插件发现与宿主。
 set -eu
 
 usage() { echo "usage: verify-artifact.sh TARBALL VERSION [--vunac-sha256 SHA]" >&2; }
@@ -59,12 +59,10 @@ test -x "$bin/vuna" || {
   echo "verify-artifact: bundle 缺少 bin/vuna" >&2
   exit 1
 }
-for exe in vunac vuna-target-wasm; do
-  test -x "$libexec/$exe" || {
-    echo "verify-artifact: bundle 缺少 libexec/vuna/$exe" >&2
-    exit 1
-  }
-done
+test -x "$libexec/vunac" || {
+  echo "verify-artifact: bundle 缺少 libexec/vuna/vunac" >&2
+  exit 1
+}
 test -d "$bundle/lib/vuna" || {
   echo "verify-artifact: bundle 缺少 lib/vuna/" >&2
   exit 1
@@ -76,10 +74,6 @@ test -f "$base/vuna.toml" && test -f "$base/lib/Base.vuna" || {
 }
 test -f "$bundle/lib/vuna/packages/prelude/vuna.toml" || {
   echo "verify-artifact: bundle 缺少 lib/vuna/packages/prelude" >&2
-  exit 1
-}
-test -d "$bundle/lib/vuna/wasm-host" || {
-  echo "verify-artifact: bundle 缺少 lib/vuna/wasm-host" >&2
   exit 1
 }
 
@@ -116,7 +110,7 @@ else
   }
 fi
 
-# 最小效应程序：两个后端各构建 + 运行一次，走产品 CLI 的插件发现、后端插件与 wasm 宿主。
+# 最小效应程序：native 后端构建 + 运行一次，走产品 CLI 的插件发现。
 # 依赖指向 **bundle 自带的只读 `lib/vuna/packages/base`**（`Core` 由编译器内建注入，gh#1166），
 # 并且不设 `VUNA_PKG_STATE`：包状态只落根包自己的 `.vuna`，不写进依赖（gh#1173）。
 pkg=$work/hello
@@ -142,14 +136,12 @@ EOF
 chmod -R a-w "$base"
 export XDG_CACHE_HOME="$work/cache"
 mkdir -p "$XDG_CACHE_HOME"
-for target in native wasm; do
-  out=$("$bin/vuna" run --target "$target" "$pkg")
-  if ! printf '%s\n' "$out" | grep -qx "release-hello"; then
-    echo "verify-artifact: $target 运行输出不符：" >&2
-    printf '%s\n' "$out" | sed 's/^/  /' >&2
-    exit 1
-  fi
-done
+out=$("$bin/vuna" run "$pkg")
+if ! printf '%s\n' "$out" | grep -qx "release-hello"; then
+  echo "verify-artifact: native 运行输出不符：" >&2
+  printf '%s\n' "$out" | sed 's/^/  /' >&2
+  exit 1
+fi
 
 # 包状态只属于根包：`hello/.vuna` 有产物，只读的 `base/` 里不能出现 `.vuna`（gh#1173）。
 # 只读**根包**回退到用户缓存根是另一条路径（`vuna-pkg-state-readonly` 门禁用安装布局覆盖），
@@ -159,4 +151,4 @@ if [ -e "$base/.vuna" ] || [ ! -d "$pkg/.vuna" ]; then
   exit 1
 fi
 
-echo "verify-artifact: ok（$version，native + wasm）"
+echo "verify-artifact: ok（$version，native）"

@@ -2,14 +2,13 @@
 # vunac-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
 #
 # 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（native / wasm vs 手写 C）；
-# 本脚本测**编译器/工具链自己的墙钟**（check / pack --no-compile / map / fmt）。
+# 本脚本测**编译器/工具链自己的墙钟**（check / pack --no-compile）。
 #
 # 口径：每项先 warmup 再跑 --runs 次取中位数；墙钟与本进程树峰值 RSS 都只有绝对值
 # （跨机器不可比，**同一台机器**上做回归对比）。`--check` 与本机录制
 # （`~/.vuna/readings/local/compiler.json`，`bench/record.sh --only compiler`）比，
 # 超过 --threshold% 打 WARN、超过 --fail-threshold%（默认 50%）直接 exit 1；
-# `--save-baseline --baseline FILE` 写出一份读数（不写仓库）。跨机器/跨输入规模的可比口径是
-# `checks/compiler-growth.sh` 的墙钟与堆映射增长率门槛。
+# `--save-baseline --baseline FILE` 写出一份读数（不写仓库）。
 #
 # 峰值 RSS 由 `bench/lib/timestat` 的 `wait4` rusage 采出：`ru_maxrss` 覆盖被测命令**及其
 # 等待过的子进程**，所以 `check .` 的并行成员子进程也算在读数里（取进程树的最大值，不是
@@ -23,13 +22,9 @@
 #   build-all            workspace 全部包（packages/tools/cli + packages/compiler/vunac + packages/shared/base，串行；= check 全部 + codegen）
 #   build-compiler       仅 compiler 包（= check-compiler + codegen）
 #   build-warm           同 build-compiler，但 codegen 缓存已预热
-#   map-cold / map-hot   `vuna-dev map` 索引冷（清 query store）/ 热
-#   fmt-check            `vuna fmt --check`
-#   lint-check           整仓 `vuna lint --max-warnings 0`（`VUNA_LINT_WORKERS` 由环境透传）
 # 冷/热语义：
 #   check-all / check-compiler / build-all / build-compiler 先清 query store（冷，代表首次构建）
 #   check-warm / build-warm 先预热一次再计时（热，代表缓存命中）
-#   map-cold 同样先清 query store；map-hot 直接复用上一次留下的索引
 #
 # 用法（仓库根目录）：
 #   sh bench/compiler.sh                    # 测量全部并打印表格
@@ -48,7 +43,6 @@ SAVE=0
 JSON_OUT=""
 ONLY=""
 VUNA_BIN=${VUNA:-vuna}
-DEV_BIN=${VUNA_DEV:-vuna-dev}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # 读数基线解析（本机录制）。
 . "$ROOT/bench/lib/readings.sh"
@@ -78,7 +72,6 @@ options:
   --warmup N             计时前预热次数（默认 1）
   --only NAME            只跑一项（可重复）
   --compiler PATH        被测 vuna（默认 PATH 里的 vuna / $VUNA）
-  --dev PATH             被测 vuna-dev（map 基准用；默认 PATH 里的 vuna-dev / $VUNA_DEV）
   --json FILE            写出 JSON 报告
   --check                与基线对比，超过 --threshold% 打 WARN
   --baseline FILE        基线路径（--check 缺省取本机录制；--save-baseline 必须显式给）
@@ -88,7 +81,7 @@ options:
   --fail-threshold N     硬失败阈值，百分比（默认 50，超过 exit 1；配合 --check）
   -h, --help             显示帮助
 
-benchmark 名: check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check lint-check
+benchmark 名: check-all check-file check-compiler check-warm build-all build-compiler build-warm
 
 峰值 RSS 需要 cc（编译 bench/lib/timestat.c）；超时上限用 VUNA_BENCH_TIMEOUT_MS 覆盖。
 EOF
@@ -134,14 +127,6 @@ while [ $# -gt 0 ]; do
       ;;
     --compiler=*)
       VUNA_BIN=${1#*=}
-      shift
-      ;;
-    --dev)
-      DEV_BIN=$2
-      shift 2
-      ;;
-    --dev=*)
-      DEV_BIN=${1#*=}
       shift
       ;;
     --json)
@@ -202,7 +187,7 @@ done
 
 case $RUNS in '' | *[!0-9]* | 0) die "--runs must be a positive integer" ;; esac
 
-NAMES="check-all check-file check-compiler check-warm build-all build-compiler build-warm map-cold map-hot fmt-check lint-check"
+NAMES="check-all check-file check-compiler check-warm build-all build-compiler build-warm"
 if [ -n "$ONLY" ]; then
   for n in $ONLY; do
     case " $NAMES " in *" $n "*) ;; *) die "unknown benchmark: $n" ;; esac
@@ -291,21 +276,6 @@ run_once() {
         return 1
       }
       measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/compiler/vunac
-      ;;
-    map-cold)
-      clear_store_cache
-      measure "$ROOT" "$DEV_BIN" map
-      ;;
-    map-hot)
-      measure "$ROOT" "$DEV_BIN" map
-      ;;
-    fmt-check)
-      measure "$ROOT" "$VUNA_BIN" fmt --check
-      ;;
-    lint-check)
-      # 整仓 lint 有 warning 时退出码为 1（findings 存在），用法 / 解析错误才是 2；
-      # 基准只把 0/1 视为测量成功。`VUNA_LINT_WORKERS` 由环境透传。
-      measure "$ROOT" sh -c '"$0" lint --max-warnings 0 .; rc=$?; [ "$rc" -le 1 ] || exit "$rc"' "$VUNA_BIN"
       ;;
     *) die "unknown benchmark: $name" ;;
   esac

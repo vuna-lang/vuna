@@ -20,8 +20,6 @@ vuna-toolkit-core = "../../tools/toolkit-core"
 vuna-plugin-kit = "../../shared/plugin-kit"
 vuna-obs = "../../tools/obs"
 vuna-json = "../../tools/json"
-vuna-fmt = "../../tools/fmt"
-vuna-lint = "../../tools/lint"
 vuna-toolchain = "../../tools/toolchain"
 
 [export]

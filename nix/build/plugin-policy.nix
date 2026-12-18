@@ -21,36 +21,10 @@ let
 
   table = {
     toolchain = { };
-    fmt = { };
-    lint = { };
     test = { };
-    target-wasm = { };
     cli = {
       automation = false;
       checkShell = "tools";
-      overlay = false;
-    };
-    target-wasm = {
-      overlay = false;
-    };
-    cost = {
-      checkShell = "tools";
-      overlay = false;
-    };
-    lsp = {
-      checkShell = "tools";
-    };
-    repl = {
-      checkShell = "tools";
-    };
-    dev = {
-      bundle = false;
-      automation = false;
-      overlay = false;
-    };
-    release = {
-      bundle = false;
-      automation = false;
       overlay = false;
     };
   };

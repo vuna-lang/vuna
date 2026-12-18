@@ -1,14 +1,5 @@
-# 编译器闭包黑名单：工具链与 wasm 后端插件永不进入编译器闭包。
+# 编译器闭包黑名单：工具链模块永不进入编译器闭包。
 Cli
-Fmt
-Lint
-Cost
-Repl
-TestRunner
 Toolkit
 Toolchain
-Lsp
 Json
-Target_dWasm
-Dev
-Test
