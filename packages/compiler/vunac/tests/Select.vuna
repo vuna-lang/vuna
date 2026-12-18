@@ -541,21 +541,25 @@ cleanupImmKeepProblems =
 cleanupFoldProblems : List String
 cleanupFoldProblems =
   case cleanup [IMov (OpReg Rax) (OpMem (SlotRef 0)), IMov (OpReg R11) (OpReg Rax), IMov (OpMem (SlotRef 1)) (OpReg R11)] of
-    [IMov (OpReg R11) (OpMem (PtrRef Rbp o)), IMov (OpMem (PtrRef Rbp _)) (OpReg R11)] =>
-      if o == nativeSlotOff 0 then [] else ["cleanup fold: wrong slot " ++ strFromInt o]
+    [IMov (OpReg d) (OpMem m0), IMov (OpMem m1) (OpReg s)] =>
+      if sameReg d s && (sameReg d Rax || sameReg d R11) && nativeMemRefOff m0 == Just (nativeSlotOff 0) && nativeMemRefOff m1 == Just (nativeSlotOff 1) then
+        []
+      else
+        ["cleanup fold: wrong shape"]
     is => ["cleanup fold: " ++ strFromInt (length is) ++ " instrs"]
 
 cleanupImmFoldProblems : List String
 cleanupImmFoldProblems =
   case cleanup [IMov (OpReg Rax) (OpImm 3), IMov (OpReg R11) (OpReg Rax), IMov (OpMem (SlotRef 1)) (OpReg R11)] of
-    [IMov (OpReg R11) (OpImm 3), IMov (OpMem (PtrRef Rbp _)) (OpReg R11)] => []
+    [IMov (OpReg R11) (OpImm 3), IMov (OpMem m1) (OpReg R11)] =>
+      if nativeMemRefOff m1 == Just (nativeSlotOff 1) then [] else ["cleanup imm fold: wrong slot"]
     is => ["cleanup imm fold: " ++ strFromInt (length is) ++ " instrs"]
 
 hasRaxLoad : Int -> List Instr -> Bool
 hasRaxLoad off instrs = foldl (\acc, i => acc || isRaxLoad off i) False instrs
 
 isRaxLoad : Int -> Instr -> Bool
-isRaxLoad off (IMov (OpReg Rax) (OpMem (PtrRef Rbp o))) = o == off
+isRaxLoad off (IMov (OpReg Rax) (OpMem m)) = nativeMemRefOff m == Just off
 isRaxLoad _ _ = False
 
 hasRaxImm : Int -> List Instr -> Bool
