@@ -65,7 +65,6 @@ export data TrapKind(..) : Type where
   TrapFail : TrapKind
   TrapGcBadHeader : TrapKind
   TrapGcFreeList : TrapKind
-  TrapGcWorkerWait : TrapKind
   TrapGcPark : TrapKind
 deriving (Enumerate)
 
@@ -89,8 +88,7 @@ trapKindCode TrapTodo = 14
 trapKindCode TrapFail = 15
 trapKindCode TrapGcBadHeader = 16
 trapKindCode TrapGcFreeList = 17
-trapKindCode TrapGcWorkerWait = 18
-trapKindCode TrapGcPark = 19
+trapKindCode TrapGcPark = 18
 
 -- | 生成内部 label 用的稳定短名；与 `trapKindCode` 同序。
 export trapKindTag : TrapKind -> String
@@ -112,7 +110,6 @@ trapKindTag TrapTodo = "todo"
 trapKindTag TrapFail = "fail"
 trapKindTag TrapGcBadHeader = "gc_bad_header"
 trapKindTag TrapGcFreeList = "gc_free_list"
-trapKindTag TrapGcWorkerWait = "gc_worker_wait"
 trapKindTag TrapGcPark = "gc_park"
 
 -- ---------------------------------------------------------------
