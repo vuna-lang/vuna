@@ -4,7 +4,7 @@
   值表与构造子。统一用 `Core` 求值器做定义性相等检查。
 - **效应显式化**：唯一动作类型 `Eff r a`，入口 `main : Eff r a`。未处理的效应是类型错误；
   宿主行只能由 `Base.Effect.Host` 关闭。用户代码通过 `Base.Effect.*` 标签与 handler 组合。
-  `effect name(params)` 可声明 `fun` / `ctl` 操作并生成结果索引操作族与 sender；带箭头
+  `effect name(params)` 可声明 `fun` / `ctl` / `val` / `final ctl` 操作并生成结果索引操作族与 sender；带箭头
   效应行的函数体内，`let x = e` 可直接绑定效应动作的结果。
 - **纯度**：`Eff [] a` 是纯计算；`runPure` 只用于关闭纯行。可变状态用 `MutOp` 行标记，
   句柄不能逃逸出 `with*` 作用域。
