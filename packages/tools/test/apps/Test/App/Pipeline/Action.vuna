@@ -24,7 +24,6 @@ import Vunac.Base.Check
 import Vunac.Base.Diagnostic
 import Apps.Test.App.Pipeline.Env as VEnv
 import Vuna.Toolkit.SourceScan
-import Vuna.Lint.Rules
 import Apps.Test.App.InProc
 import Core
 
@@ -140,22 +139,6 @@ checkSession env source = TEnv.runScoped $ scope $ checkSessionIn env source
 checkSessionIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Core.Row.Nil) (Bool, Check (List Diagnostic))
 checkSessionIn env source =
   Apps.Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
-
--- | 进程内 lint。
-export lint : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Finding))
-lint path = TEnv.runScoped $ scope $ lintIn path
-
--- | 内部：lint 的实际动作行。
-lintIn : String -> Eff [EffLabel FsOp, EffLabel EnvOp] (Check (List Finding))
-lintIn path = Apps.Test.App.InProc.lintFile path
-
--- | 进程内 fix。
-export fix : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, String))
-fix path text = TEnv.runScoped $ scope $ fixIn path text
-
--- | 内部：fix 的实际动作行。
-fixIn : String -> String -> Eff [EffLabel FsOp, EffLabel EnvOp] (Check (Int, String))
-fixIn path text = Apps.Test.App.InProc.fixFile path text
 
 -- | case 私有的 codegen 输出目录。
 export uniqueOutDir : VEnv.Env -> String -> String

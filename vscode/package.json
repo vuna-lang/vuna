@@ -1,7 +1,7 @@
 {
   "name": "vuna",
   "displayName": "Vuna",
-  "description": "Vuna language support: syntax highlighting (TextMate + semantic tokens), LSP (diagnostics, hover, formatting, symbols, go-to-definition, references, completion, highlight, folding), lint/check/build commands.",
+  "description": "Vuna language support: syntax highlighting, snippets, and check/build/run commands.",
   "version": "0.1.0",
   "publisher": "vuna-lang",
   "license": "MIT",
@@ -15,15 +15,11 @@
   },
   "icon": "icon.png",
   "categories": [
-    "Programming Languages",
-    "Linters",
-    "Formatters"
+    "Programming Languages"
   ],
   "keywords": [
     "vuna",
-    "dependently-typed",
-    "language-server",
-    "lsp"
+    "dependently-typed"
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
@@ -60,68 +56,7 @@
         "path": "./snippets/vuna.json"
       }
     ],
-    "semanticTokenScopes": [
-      {
-        "language": "vuna",
-        "scopes": {
-          "namespace": [
-            "entity.name.namespace.vuna"
-          ],
-          "type": [
-            "entity.name.type.vuna"
-          ],
-          "enumMember": [
-            "entity.name.type.constructor.vuna"
-          ],
-          "function": [
-            "entity.name.function.vuna"
-          ],
-          "method": [
-            "entity.name.function.member.vuna"
-          ],
-          "property": [
-            "variable.other.property.vuna"
-          ],
-          "parameter": [
-            "variable.parameter.vuna"
-          ],
-          "variable": [
-            "variable.other.vuna"
-          ],
-          "variable.hole": [
-            "variable.parameter.hole.vuna"
-          ],
-          "keyword": [
-            "keyword.control.vuna",
-            "keyword.declaration.vuna",
-            "storage.type.vuna"
-          ],
-          "number": [
-            "constant.numeric.integer.vuna",
-            "constant.numeric.float.vuna"
-          ],
-          "macro": [
-            "support.function.macro.vuna"
-          ]
-        }
-      }
-    ],
     "commands": [
-      {
-        "command": "vuna.restartServer",
-        "title": "Restart Language Server",
-        "category": "Vuna"
-      },
-      {
-        "command": "vuna.formatDocument",
-        "title": "Format Document",
-        "category": "Vuna"
-      },
-      {
-        "command": "vuna.lintFile",
-        "title": "Lint File",
-        "category": "Vuna"
-      },
       {
         "command": "vuna.checkFile",
         "title": "Check File",
@@ -138,11 +73,6 @@
         "category": "Vuna"
       },
       {
-        "command": "vuna.runTests",
-        "title": "Run Tests",
-        "category": "Vuna"
-      },
-      {
         "command": "vuna.showVersion",
         "title": "Show Version",
         "category": "Vuna"
@@ -151,17 +81,6 @@
     "menus": {
       "commandPalette": [
         {
-          "command": "vuna.restartServer"
-        },
-        {
-          "command": "vuna.formatDocument",
-          "when": "editorLangId == vuna"
-        },
-        {
-          "command": "vuna.lintFile",
-          "when": "editorLangId == vuna"
-        },
-        {
           "command": "vuna.checkFile",
           "when": "editorLangId == vuna"
         },
@@ -171,10 +90,6 @@
         },
         {
           "command": "vuna.runPackage",
-          "when": "editorLangId == vuna || resourceLangId == vuna"
-        },
-        {
-          "command": "vuna.runTests",
           "when": "editorLangId == vuna || resourceLangId == vuna"
         },
         {
@@ -183,34 +98,19 @@
       ],
       "editor/context": [
         {
-          "command": "vuna.formatDocument",
+          "command": "vuna.checkFile",
           "when": "editorLangId == vuna",
           "group": "1_vuna@1"
         },
         {
-          "command": "vuna.lintFile",
+          "command": "vuna.buildPackage",
           "when": "editorLangId == vuna",
           "group": "1_vuna@2"
         },
         {
-          "command": "vuna.checkFile",
-          "when": "editorLangId == vuna",
-          "group": "1_vuna@3"
-        },
-        {
-          "command": "vuna.buildPackage",
-          "when": "editorLangId == vuna",
-          "group": "1_vuna@4"
-        },
-        {
           "command": "vuna.runPackage",
           "when": "editorLangId == vuna",
-          "group": "1_vuna@5"
-        },
-        {
-          "command": "vuna.runTests",
-          "when": "editorLangId == vuna",
-          "group": "1_vuna@6"
+          "group": "1_vuna@3"
         }
       ],
       "explorer/context": [
@@ -223,41 +123,21 @@
           "command": "vuna.runPackage",
           "when": "resourceLangId == vuna",
           "group": "1_vuna@2"
-        },
-        {
-          "command": "vuna.runTests",
-          "when": "resourceLangId == vuna",
-          "group": "1_vuna@3"
         }
       ]
     },
     "configuration": {
       "title": "Vuna",
       "properties": {
-        "vuna.server.path": {
+        "vuna.cliPath": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Path to the `vuna` executable used to start the language server (`vuna lsp`). Leave empty to auto-detect: `vuna` on `PATH`, then `<workspace>/result/bin/vuna`, then `<workspace>/../result/bin/vuna`."
+          "markdownDescription": "Path to the `vuna` executable. Leave empty to auto-detect: `vuna` on `PATH`, then `<workspace>/result/bin/vuna`, then `<workspace>/../result/bin/vuna`."
         },
         "vuna.basePath": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Optional value for the `VUNA_BASE` environment variable. Leave empty to use `<workspace>/base` when it exists; otherwise the server falls back to its own base detection."
-        },
-        "vuna.trace.server": {
-          "type": "string",
-          "enum": [
-            "off",
-            "messages",
-            "verbose"
-          ],
-          "default": "off",
-          "markdownDescription": "Trace the communication between VS Code and the Vuna language server (`off`, `messages`, `verbose`). Output goes to the **Vuna Language Server Trace** channel."
-        },
-        "vuna.diagnostics.onSave": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Run `vuna lint <file>` when a `.vuna` file is saved and publish the findings in the Problems panel. This is independent of the language server's parse/type diagnostics; disable it if linting on save is too slow for your workspace."
+          "markdownDescription": "Optional value for the `VUNA_BASE` environment variable passed to `vuna` commands."
         }
       }
     }
@@ -268,11 +148,7 @@
     "package": "vsce package --no-dependencies",
     "vscode:prepublish": "npm run build"
   },
-  "dependencies": {
-    "vscode-languageclient": "^9.0.1",
-    "vscode-oniguruma": "^2.0.1",
-    "vscode-textmate": "^9.3.2"
-  },
+  "dependencies": {},
   "devDependencies": {
     "@types/node": "^20.17.0",
     "@types/vscode": "^1.90.0",

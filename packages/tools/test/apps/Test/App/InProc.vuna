@@ -25,11 +25,6 @@ import Vunac.Tool.Build
 import Vunac.Base.Diagnostic.Dedupe
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.Modules
-import Vunac.Frontend.Parser
-import Vuna.Toolkit.FixityCache
-import Vuna.Lint.Config
-import Vuna.Lint.Fix
-import Vuna.Lint.Rules
 import Apps.Test.App.Pipeline.Session
 import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Console as EffConsole
@@ -286,47 +281,3 @@ writeNativeOut ctx entry outDir name =
           _ <- EffFs.fsRemoveTree outDir
           pure (ErrC e)
       OkC n => pure (OkC (n, []))
-
--- ---------------------------------------------------------------
--- lint / fix
--- ---------------------------------------------------------------
--- | `vuna lint <file>` 的进程内形态：返回 findings（顺序与 CLI 打印一致）。
-export lintFile : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List Finding))
-lintFile path =
-  do
-    textR <- fsReadFile path
-    case parseSourceDetailed path textR of
-      ErrC e => pure (ErrC e)
-      OkC parsed =>
-        do
-          looked <- fixitiesForParsed emptyFixityEnv path parsed.parsedFile
-          let
-            env1 = firstOf looked
-          in pure (
-              case secondOf looked of
-                ErrC e => ErrC e
-                OkC fixities => lintParsedWithImports defaultLintConfig fixities (importedDeclsWithModuleOf env1 path parsed.parsedFile) textR parsed
-            )
-
--- | `vuna lint --fix <file>` 的进程内形态（与 `Lint.fixReport` 同一条 `fixLoop` 路径）：
--- 返回（修复数, 新源码），调用方负责把新源码写回工作副本。
---
--- 必须先取本文件可见 fixity（`fixitiesForParsed`）：`fixLoop` 每轮都用 fixities 重新 lint
--- 结果源码，空表会让已知运算符退化成 unknown fixity，第二轮起直接放弃修复。
-export fixFile : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (Int, String))
-fixFile path text =
-  do
-    case parseSourceDetailed path text of
-      ErrC e => pure (ErrC e)
-      OkC parsed =>
-        do
-          looked <- fixitiesForParsed emptyFixityEnv path parsed.parsedFile
-          let
-            env1 = firstOf looked
-            importedDecls = importedDeclsWithModuleOf env1 path parsed.parsedFile
-          in case secondOf looked of
-            ErrC e => pure (ErrC e)
-            OkC fixities =>
-              case lintParsedWithImports defaultLintConfig fixities importedDecls text parsed of
-                ErrC e => pure (ErrC e)
-                OkC findings => pure (fixLoop defaultLintConfig fixities importedDecls text findings 8 0)

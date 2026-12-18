@@ -27,7 +27,6 @@ let
       # overlay 是用户面名字：不带来源前缀，统一映射到源码构建的编译器。
       vuna = pick system "vuna";
       vunac = pick system "src-vunac";
-      vunac-wasm = pick system "src-vunac-wasm";
     }
     // builtins.listToAttrs (
       map (name: {

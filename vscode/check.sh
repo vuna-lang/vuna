@@ -95,11 +95,6 @@ if (!Array.isArray(pkg.activationEvents) || !pkg.activationEvents.includes('onLa
   fail('package.json: activationEvents must contain "onLanguage:vuna"');
 }
 
-const dependency = pkg.dependencies && pkg.dependencies['vscode-languageclient'];
-if (typeof dependency !== 'string' || !/^\^?9\./.test(dependency)) {
-  fail(`package.json: dependencies.vscode-languageclient must be ^9 (got ${JSON.stringify(dependency)})`);
-}
-
 const scripts = pkg.scripts || {};
 for (const name of ['build', 'typecheck', 'package']) {
   if (typeof scripts[name] !== 'string' || !scripts[name]) fail(`package.json: scripts.${name} is missing`);
@@ -176,11 +171,9 @@ if (typeof snippetPath === 'string' && fs.existsSync(snippetPath)) {
 }
 
 const expectedCommands = [
-  'vuna.restartServer',
-  'vuna.formatDocument',
-  'vuna.lintFile',
   'vuna.checkFile',
   'vuna.buildPackage',
+  'vuna.runPackage',
   'vuna.showVersion',
 ];
 const commandIds = (contributes.commands || []).map((entry) => entry && entry.command);
@@ -189,12 +182,7 @@ for (const id of expectedCommands) {
 }
 
 const properties = (contributes.configuration && contributes.configuration.properties) || {};
-for (const key of [
-  'vuna.server.path',
-  'vuna.basePath',
-  'vuna.trace.server',
-  'vuna.diagnostics.onSave',
-]) {
+for (const key of ['vuna.cliPath', 'vuna.basePath']) {
   if (!properties[key]) fail(`package.json: configuration property ${key} is missing`);
 }
 
@@ -223,11 +211,8 @@ if [ -f dist/extension.js ]; then
   if ! node --check dist/extension.js >/dev/null 2>&1; then
     fail 'node --check dist/extension.js failed'
   fi
-  if ! grep -Fq 'vuna lsp' dist/extension.js; then
-    fail 'dist/extension.js does not contain the "vuna lsp" command label'
-  fi
-  if ! grep -Fq 'vscode-languageclient' dist/extension.js; then
-    fail 'dist/extension.js does not look like a bundled vscode-languageclient extension'
+  if ! grep -Fq "runVuna(['check'" dist/extension.js; then
+    fail 'dist/extension.js does not wire the "vuna check" command'
   fi
 fi
 

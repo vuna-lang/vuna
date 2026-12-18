@@ -1,17 +1,15 @@
 #!/usr/bin/env bash
 # 树内开发循环：用同一个编译器（默认 native 编译器 `src-vunac`）增量构建插件包，然后直接 exec 目标插件二进制。
 #
-# 为什么不直接 `nix run .#vuna`：产品派生一次构建 7 个插件（十几秒到两分钟），而这里只重建
-# 你指定的包；包状态默认写包内 `.vuna`（`VUNA_PKG_STATE` 可覆盖），所以依赖包走接口复用。
-# 门禁与本地循环不走产品 CLI：命令按 `cmd` 解析到拥有它的插件二进制（编译器命令直接 exec
-# 编译器），`vuna` 只在 `-p cli` 显式点名时使用。
-# 同机读数与口径见 docs/tooling.md「树内开发循环」。
+# 为什么不直接 `nix run .#vuna`：产品派生一次构建全部插件，而这里只重建你指定的包；包状态默认写
+# 包内 `.vuna`（`VUNA_PKG_STATE` 可覆盖），所以依赖包走接口复用。门禁与本地循环不走产品 CLI：
+# 命令按 `cmd` 解析到拥有它的插件二进制（编译器命令直接 exec 编译器），`vuna` 只在 `-p cli` 显式点名时使用。
 #
 # 用法:
 #   scripts/dev/dev-loop.sh [-p PKG]... [--all] [--no-build] [--no-cache] [--print-env] [--compiler PATH] -- ARGS...
 #
-#   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / fmt / lint / lsp / repl / test / cost / dev / native / wasm / compiler
-#       --all        构建全部插件（cli / toolchain / dev / native / wasm；不含 compiler）
+#   -p, --pkg PKG    构建该包（可重复）。短名: cli / toolchain / test / compiler
+#       --all        构建全部插件（cli / toolchain / test；不含 compiler）
 #       --no-build   只组装环境，不构建
 #       --no-cache   忽略缓存的编译器路径，重新解析 native 编译器
 #       --print-env  打印 `export KEY=VALUE`（可 eval）后退出
@@ -19,24 +17,16 @@
 #   --               之后的参数原样交给目标二进制
 #
 # 例:
-#   scripts/dev/dev-loop.sh -p fmt -- --check packages/tools/fmt
-#   scripts/dev/dev-loop.sh -p lint -- --max-warnings 0 packages/tools/lint
-#   scripts/dev/dev-loop.sh -p toolchain -- run bench/programs/t1/arith
-#   scripts/dev/dev-loop.sh -p wasm -- compile bench/programs/t1/arith/arith.vuna /tmp/out --target wasm
+#   scripts/dev/dev-loop.sh -p toolchain -- run smoke/pure
 #   scripts/dev/dev-loop.sh -p compiler -- version        # 构建工作树编译器
 #   scripts/dev/dev-loop.sh --compiler packages/compiler/vunac/.output/bin/vunac -- check .
 #   scripts/dev/dev-loop.sh --all -- version
 #   eval "$(scripts/dev/dev-loop.sh --print-env)"
-#
-# 构建与执行用同一个编译器（默认 native 编译器，路径缓存在 .local/dev-loop/compiler）：
-# 两处用不同身份会让包状态互相 miss。要试刚构建出的工作树编译器，用
-# `--compiler packages/compiler/vunac/.output/bin/vunac`。
 set -euo pipefail
 
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
-CORE_PKGS=(vuna vuna-toolchain vuna-fmt vuna-lint vuna-lsp vuna-repl vuna-test vuna-cost vuna-dev vuna-target-wasm)
-# 插件发现按目录顺序去重（同一域只取先出现的目录）；compiler 目录由 `--compiler` 决定。
-PLUGIN_DIRS=(cli toolchain fmt lint lsp repl test cost dev target-wasm)
+CORE_PKGS=(vuna vuna-toolchain vuna-test)
+PLUGIN_DIRS=(cli toolchain test)
 
 log() { printf '[dev-loop] %s\n' "$*" >&2; }
 die() {
@@ -53,14 +43,7 @@ pkg_of_alias() {
     compiler) printf 'vunac\n' ;;
     cli) printf 'vuna\n' ;;
     toolchain) printf 'vuna-toolchain\n' ;;
-    fmt) printf 'vuna-fmt\n' ;;
-    lint) printf 'vuna-lint\n' ;;
-    lsp) printf 'vuna-lsp\n' ;;
-    repl) printf 'vuna-repl\n' ;;
     test) printf 'vuna-test\n' ;;
-    cost) printf 'vuna-cost\n' ;;
-    dev) printf 'vuna-dev\n' ;;
-    wasm) printf 'vuna-target-wasm\n' ;;
     *) printf '%s\n' "$1" ;;
   esac
 }
@@ -70,14 +53,7 @@ dir_of_pkg() {
     vunac) printf 'compiler/vunac\n' ;;
     vuna) printf 'tools/cli\n' ;;
     vuna-toolchain) printf 'tools/toolchain\n' ;;
-    vuna-fmt) printf 'tools/fmt\n' ;;
-    vuna-lint) printf 'tools/lint\n' ;;
-    vuna-lsp) printf 'tools/lsp\n' ;;
-    vuna-repl) printf 'tools/repl\n' ;;
     vuna-test) printf 'tools/test\n' ;;
-    vuna-cost) printf 'tools/cost\n' ;;
-    vuna-dev) printf 'tools/dev\n' ;;
-    vuna-target-wasm) printf 'tools/target-wasm\n' ;;
     *) printf '' ;;
   esac
 }
@@ -86,7 +62,6 @@ build_pkg() {
   local pkg=$1 start
   start=$SECONDS
   log "build $pkg"
-  # 构建进度属于诊断输出：stdout 只留最终命令的数据（`--print-env` 会被 eval）。
   if "$COMPILER" pack --package "$pkg" "$ROOT" >&2; then
     if [ $((SECONDS - start)) -le 0 ]; then
       log "build $pkg ok (<1s)"
@@ -100,23 +75,14 @@ build_pkg() {
   fi
 }
 
-# 命令 → 拥有它的插件（门禁与本地循环不走产品 CLI 路由）。
 owner_of_cmd() {
   case $1 in
-    fmt) printf 'vuna-fmt\n' ;;
-    lint) printf 'vuna-lint\n' ;;
-    lsp) printf 'vuna-lsp\n' ;;
-    repl) printf 'vuna-repl\n' ;;
+    run | doc | deps | add | clean | fetch | new) printf 'vuna-toolchain\n' ;;
     test) printf 'vuna-test\n' ;;
-    cost) printf 'vuna-cost\n' ;;
-    doc | run | deps | search | inspect | add | clean | fetch | new) printf 'vuna-toolchain\n' ;;
-    obs | errors | ir | map | api | macro | changed | verify) printf 'vuna-dev\n' ;;
     *) return 1 ;;
   esac
 }
 
-# 目标二进制：编译器命令直接 exec 编译器；插件命令 exec 对应插件二进制；
-# `-p cli` 或单个 `-p` 可显式点名。
 resolve_target() {
   local cmd=${args[0]:-} owner dir
   case "$cmd" in
@@ -280,33 +246,13 @@ done
 base_dir=$ROOT/packages/shared/base
 [ -f "$base_dir/vuna.toml" ] || die "找不到 base: $base_dir"
 
-wasm_runner=${VUNA_WASM_RUNNER:-}
-if [ -z "$wasm_runner" ] && [ -f "$ROOT/wasm-host/run.mjs" ]; then
-  wasm_runner=$ROOT/wasm-host/run.mjs
-fi
-
-dev_bin=$ROOT/packages/tools/dev/.output/bin/vuna-dev
 if [ "$print_env" -eq 1 ]; then
   printf 'export VUNA_BASE=%q\n' "$base_dir"
   printf 'export VUNAC=%q\n' "$COMPILER"
   printf 'export VUNA_EXEC_PATH=%q\n' "$exec_path"
-  if [ -n "$wasm_runner" ]; then
-    printf 'export VUNA_WASM_RUNNER=%q\n' "$wasm_runner"
+  if [ -x "$ROOT/packages/tools/toolchain/.output/bin/vuna-toolchain" ]; then
+    printf 'export VUNA_TOOLCHAIN=%q\n' "$ROOT/packages/tools/toolchain/.output/bin/vuna-toolchain"
   fi
-  if [ -x "$dev_bin" ]; then
-    printf 'export VUNA_DEV=%q\n' "$dev_bin"
-  fi
-  # 工作树里已经构建出的插件也一并导出，便于 `eval "$(… --print-env)"` 后直接用。
-  for pair in VUNA_TOOLCHAIN:toolchain:vuna-toolchain VUNA_FMT:fmt:vuna-fmt VUNA_LINT:lint:vuna-lint \
-    VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost; do
-    key=${pair%%:*}
-    rest=${pair#*:}
-    dir=${rest%%:*}
-    bin=${rest#*:}
-    if [ -x "$ROOT/packages/$dir/.output/bin/$bin" ]; then
-      printf 'export %s=%q\n' "$key" "$ROOT/packages/$dir/.output/bin/$bin"
-    fi
-  done
   exit 0
 fi
 
@@ -314,21 +260,8 @@ TARGET=$(resolve_target) || die '无法确定目标二进制：用 -p 指定插�
 [ -x "$TARGET" ] || die "找不到目标二进制 $TARGET；去掉 --no-build 并加 -p <包> 构建它"
 
 env_args=("VUNA_BASE=$base_dir" "VUNAC=$COMPILER" "VUNA_EXEC_PATH=$exec_path")
-if [ -n "$wasm_runner" ]; then
-  env_args+=("VUNA_WASM_RUNNER=$wasm_runner")
+if [ -x "$ROOT/packages/tools/toolchain/.output/bin/vuna-toolchain" ]; then
+  env_args+=("VUNA_TOOLCHAIN=$ROOT/packages/tools/toolchain/.output/bin/vuna-toolchain")
 fi
-if [ -x "$dev_bin" ]; then
-  env_args+=("VUNA_DEV=$dev_bin")
-fi
-for pair in VUNA_TOOLCHAIN:toolchain:vuna-toolchain VUNA_FMT:fmt:vuna-fmt VUNA_LINT:lint:vuna-lint \
-  VUNA_LSP:lsp:vuna-lsp VUNA_REPL:repl:vuna-repl VUNA_TEST:test:vuna-test VUNA_COST:cost:vuna-cost; do
-  key=${pair%%:*}
-  rest=${pair#*:}
-  dir=${rest%%:*}
-  bin=${rest#*:}
-  if [ -x "$ROOT/packages/$dir/.output/bin/$bin" ]; then
-    env_args+=("$key=$ROOT/packages/$dir/.output/bin/$bin")
-  fi
-done
 
 exec env "${env_args[@]}" "$TARGET" "${args[@]}"

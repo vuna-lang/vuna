@@ -14,8 +14,6 @@ members = [
   "packages/compiler/vunac-native",
   "packages/shared/compiler-base",
   "packages/shared/ir",
-  "packages/tools/target-wasm",
-  "packages/tools/dev",
   "packages/tools/vunac-tool-api",
   "packages/shared/base",
   "packages/shared/prelude",
@@ -27,19 +25,8 @@ members = [
   "packages/tools/json",
   "packages/tools/toolkit-core",
   "packages/tools/toolkit-semantic",
-  "packages/tools/fmt",
-  "packages/tools/lint",
-  "packages/tools/cost",
-  "packages/tools/lsp",
-  "packages/tools/repl",
-  "packages/tools/release",
 ]
 
-# lint 配置由 `vuna lint` 消费；编译器只做 TOML 结构解析，不校验规则语义。
-[lint]
-preset = "recommended"
-max-warnings = 0
-exclude = ["packages/*/*/tests/**"]
 
 # 仓库测试默认并行度与单 case 预算；包级 family 可覆盖 timeout。
 [test]

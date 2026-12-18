@@ -33,7 +33,6 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Error as TError
 import Apps.Test.App.Pipeline.Golden as TGolden
 import Vuna.Toolkit.Changed.Trace as ChangedTrace
-import Apps.Test.App.Pipeline.Lint as TLint
 import Apps.Test.App.Pipeline.Runtime as TRuntime
 import Apps.Test.App.Pipeline.Bootstrap as TBootstrap
 
@@ -149,10 +148,6 @@ export data FamilyKind(..) : Type where
   KindCheckError : FamilyKind
   -- | 会话式 check（多文件），期望诊断。
   KindCheckSession : FamilyKind
-  -- | 只跑 lint，比较输出。
-  KindLint : FamilyKind
-  -- | 跑 lint --fix，比较改后源码。
-  KindFix : FamilyKind
 
 -- | 配置文本（ABI）。
 export familyKindName : FamilyKind -> String
@@ -160,8 +155,6 @@ familyKindName KindAuto = "auto"
 familyKindName KindCheckOk = "check-ok"
 familyKindName KindCheckError = "check-error"
 familyKindName KindCheckSession = "check-session"
-familyKindName KindLint = "lint"
-familyKindName KindFix = "fix"
 
 -- | 解析配置文本。
 parseFamilyKind : String -> Maybe FamilyKind
@@ -169,8 +162,6 @@ parseFamilyKind "auto" = Just KindAuto
 parseFamilyKind "check-ok" = Just KindCheckOk
 parseFamilyKind "check-error" = Just KindCheckError
 parseFamilyKind "check-session" = Just KindCheckSession
-parseFamilyKind "lint" = Just KindLint
-parseFamilyKind "fix" = Just KindFix
 parseFamilyKind _ = Nothing
 
 -- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑）。
@@ -632,7 +623,7 @@ buildFamily suite entries name =
                           in case parseFamilyKind kindText of
                             Nothing =>
                               err
-                                (sectionText section ++ ": kind must be auto/check-ok/check-error/check-session/lint/fix, got `${kindText}`")
+                                (sectionText section ++ ": kind must be auto/check-ok/check-error/check-session, got `${kindText}`")
                             Just kind =>
                               case entryKindError kind opts.familyOptEntry of
                                 Just msg => err msg
@@ -847,8 +838,6 @@ stagesOfWant family suffix =
 
 -- | 内部：固定 kind 的声明阶段（目录型夹具）。
 stagesOfKind : FamilyKind -> List TStage.Stage
-stagesOfKind KindLint = [TStage.StageLint]
-stagesOfKind KindFix = [TStage.StageFix]
 stagesOfKind KindCheckSession = [TStage.StageSession]
 stagesOfKind KindCheckOk = [TStage.StageCheck]
 stagesOfKind KindCheckError = [TStage.StageCheck]
@@ -965,38 +954,8 @@ dirCase : {r : Row} -> Family -> String -> String -> String -> Eff (EffLabel FsO
 dirCase family caseDir source name =
   let
     id = "${family.familyOwner}/${family.familyName}/${name}"
-    expected = "${caseDir}/expected.out"
-    fixed = "${caseDir}/expected.fixed.vuna"
     diag = "${caseDir}/expected.diag.json"
   in case family.familyKind of
-    KindLint =>
-      do
-        exists <- pathExistsFile expected
-        if exists then
-          pure
-            $ OkC
-            $ withStages (stagesOfKind family.familyKind)
-            $ withExplain ["lint ${source}", "expect ${expected}"]
-            $ mkCase
-              id
-              (tagsFor family id)
-              family.familyTimeout
-              (familyCaseCost family "fast")
-              family.familyMatrix
-              TCase.InProc
-              [source, expected]
-              100
-              (\env => TLint.lintBody env family.familyTimeout source expected)
-        else
-          pure (err "expected file not found: ${expected}")
-    KindFix =>
-      do
-        exists <- pathExistsFile fixed
-        if exists then
-          pure
-            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["lint --fix ${source}", "expect ${fixed}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, fixed] 100 (\env => TLint.fixBody env family.familyTimeout source fixed)))))
-        else
-          pure (err "expected file not found: ${fixed}")
     KindCheckOk =>
       pure
         $ OkC
@@ -1111,38 +1070,6 @@ fileCase family source base rel =
   let
     id = "${family.familyOwner}/${family.familyName}/${rel}"
   in case family.familyKind of
-    KindLint =>
-      let
-        expected = "${base}.out"
-      in do
-        exists <- pathExistsFile expected
-        if exists then
-          pure
-            $ OkC
-            $ withStages (stagesOfKind family.familyKind)
-            $ withExplain ["lint ${source}", "expect ${expected}"]
-            $ mkCase
-              id
-              (tagsFor family id)
-              family.familyTimeout
-              (familyCaseCost family "fast")
-              family.familyMatrix
-              TCase.InProc
-              [source, expected]
-              100
-              (\env => TLint.lintBody env family.familyTimeout source expected)
-        else
-          pure (err "expected file not found: ${expected}")
-    KindFix =>
-      let
-        expected = "${base}.expected"
-      in do
-        exists <- pathExistsFile expected
-        if exists then
-          pure
-            (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["lint --fix ${source}", "expect ${expected}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TLint.fixBody env family.familyTimeout source expected)))))
-        else
-          pure (err "expected file not found: ${expected}")
     KindCheckOk =>
       pure
         $ OkC

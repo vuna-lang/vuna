@@ -181,9 +181,8 @@ bash bench/record.sh --only artifacts                                 # 录一�
 ## 编译器基准
 
 `bench/compiler.sh` 测编译器 / 工具链自身墙钟：`check .`、`check compiler`、`pack --no-compile`
-（workspace 全部 / 仅 compiler 包）、`vuna-dev map` 冷 / 热、`fmt --check`，并内置冷 / 热两种
-口径（清缓存后测 vs 预热后测）。`map-*` 用 PATH 里的 `vuna-dev`，或用
-`--dev ./result-dev/bin/vuna-dev` 固定二进制。**范围不同不可直接互比**：`check-all` 是 workspace 根包 +
+（workspace 全部 / 仅 compiler 包），并内置冷 / 热两种口径（清缓存后测 vs 预热后测）。
+**范围不同不可直接互比**：`check-all` 是 workspace 根包 +
 成员并行，`build-all` 是 workspace 全部串行（≈ check 全部 + codegen），`*-compiler` 只覆盖
 compiler 包。基线是本机录制（`bash bench/record.sh --only compiler`，机器相关、仅同机回归
 对比）；`--check` 超 `--threshold`%（默认 20）打 WARN、超 `--fail-threshold`%（默认 50）exit 1
