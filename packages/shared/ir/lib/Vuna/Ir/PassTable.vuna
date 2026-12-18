@@ -198,7 +198,7 @@ nativeAliasAgain = PassSpec "native.alias.again" "native" "fold" PsDef PcModule 
 export nativeFloatLets : PassSpec
 nativeFloatLets = PassSpec "native.float-lets" "native" "fold" PsTerm PcModule False True True
 
--- | 可达性收尾（`allocatingDefNames` / `defsUseThread`）：也是整程序遍历，但不在变换链里。
+-- | 可达性收尾（`allocatingDefNames`）：也是整程序遍历，但不在变换链里。
 export nativeReach : PassSpec
 nativeReach = PassSpec "native.reach" "native" "prune" PsProgram PcProgram False False True
 

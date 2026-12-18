@@ -233,7 +233,7 @@ nativeStackTopLabel = "rt_stack_top"
 -- | 分配点归因：非 0 时指向 `rt_alloc_counts`（`--obs-sample` 构建在入口设置）。
 export allocSitePtrLabel : String
 
--- | 分配快速路径开关：1 = obs/线程/压力/限额都未开启，16/32B 叶子可跳过钩子与检查。
+-- | 分配快速路径开关：1 = obs/压力/限额都未开启，16/32B 叶子可跳过钩子与检查。
 export allocFastLabel : String
 allocFastLabel = "rt_alloc_fast_mode"
 
@@ -251,158 +251,70 @@ allocCountsLabel = "rt_alloc_counts"
 export nativeGcForceMajorLabel : String
 nativeGcForceMajorLabel = "rt_gc_force_major"
 
--- | 活着的子线程数（不含主线程）。`alloc` 据此拿堆锁。
-export nativeThreadCountLabel : String
-nativeThreadCountLabel = "rt_thread_count"
-
 -- ---------------------------------------------------------------
--- 线程块与 STW GC 协调槽
+-- 主线程块（%fs 基址）
 -- ---------------------------------------------------------------
--- | 当前线程块的字段偏移（`%fs` 基址；`Runtime.init_threads` 建立）。
-export nativeThreadBlockSelfOff : Int
-nativeThreadBlockSelfOff = 0
-
+-- | 当前线程块的字段偏移（`%fs` 基址；`Runtime.init_thread_block` 建立）。
 export nativeThreadBlockStackTopOff : Int
 nativeThreadBlockStackTopOff = 8
 
-export nativeThreadBlockSavedRspOff : Int
-nativeThreadBlockSavedRspOff = 16
-
--- | 0 = running，1 = blocked（阻塞在 futex），2 = parked（safepoint），3 = dead。
-export nativeThreadBlockStateOff : Int
-nativeThreadBlockStateOff = 24
-
--- | 当前线程的宿主状态槽（fs / process 的 `try*` 写这里，`@vuna@prim_eff_hostStatus` 读）。
---   放在线程块里而不是 `.bss`：并行区两个线程各写各的。
+-- | 宿主状态槽（fs / process 的 `try*` 写这里，`@vuna@prim_eff_hostStatus` 读）。
 export nativeThreadBlockHostStatusOff : Int
 nativeThreadBlockHostStatusOff = 32
 
--- | 当前线程的宿主 scratch 块基址（可达代码需要宿主叶子时由 `init_thread_block_scratch` /
---   `thread_spawn` mmap；各段偏移见下面的 `scratch*Off`）。fs / process / 时钟 / tty
---   的固定缓冲都在这里；不需要的程序这一格保持 0。
+-- | 宿主 scratch 块基址（可达代码需要宿主叶子时由 `init_thread_block_scratch` mmap；
+--   各段偏移见下面的 `scratch*Off`）。不需要的程序这一格保持 0。
 export nativeThreadBlockScratchOff : Int
 nativeThreadBlockScratchOff = 40
 
--- | 当前线程的 `bracket` / `finally` cleanup 链头（堆节点 `[closure][next]`，
---   `prim_cleanupPush/Pop` 维护）。放在线程块里：cleanup 是线程局部的，
---   并行区不能把别的线程的节点 pop 掉。
+-- | `bracket` / `finally` cleanup 链头（堆节点 `[closure][next]`，
+--   `prim_cleanupPush/Pop` 维护）。
 export nativeThreadBlockCleanupOff : Int
 nativeThreadBlockCleanupOff = 48
 
--- | 当前线程的逻辑标识（线程表槽号；主线程 = 0）。`@vuna@prim_eff_threadId` 读它。
+-- | 逻辑线程标识（单线程主线程恒为 0；trap / 观测读它）。
 export nativeThreadBlockIdOff : Int
 nativeThreadBlockIdOff = 56
 
--- | 线程块的 magic：线程在登记进线程表**之前**写入。GC 沿线程表扫 `saved_rsp` / cleanup
---   链前核对它——表里出现非线程块指针（越界扫描、写坏的槽）时要显式失败，而不是把任意
---   内存当线程块解引用。值必须放进 `cmp mem, imm32`。
+-- | 线程块的 magic：trap 报告沿 `rbp` / 线程块读字段前核对它，坏指针显式失败。
+--   值必须放进 `cmp mem, imm32`。
 export nativeThreadBlockMagicOff : Int
 nativeThreadBlockMagicOff = 64
 
 export nativeThreadBlockMagic : Int
 nativeThreadBlockMagic = 1413697057
 
--- | 线程已停止触碰 mutator 堆、正在退出：退出路径在最后一次推进 `rt_thread_event`
---   之前置 1。STW 轮询看到它就不再等这个线程停车——否则「GC 在事件推进之后读到
---   `state = 0`，而线程随后只把 state 改成 3、不再推进事件」会丢唤醒并永久等待。
---   线程栈在退出路径上仍被复用，所以 join 仍等 `state = 3`；本标记只给 GC 看。
-export nativeThreadBlockRetiredOff : Int
-nativeThreadBlockRetiredOff = 72
-
--- | 每线程尺寸类分配缓存的槽数：覆盖类 0..8（16 B..4 KiB）。更大的类没有缓存，
---   仍走全局空闲链 / bump。
-export nativeThreadBlockCacheClasses : Int
-nativeThreadBlockCacheClasses = 9
-
--- | 缓存区起点（`fs` 偏移）：`nativeThreadBlockCacheClasses` 个槽，每槽是该线程该尺寸类的
---   空闲块链头（块头指针，`[hdr+8]` 串链；0 = 空）。
-export nativeThreadBlockCacheOff : Int
-nativeThreadBlockCacheOff = 80
-
--- | 第 `idx` 个缓存槽的 `fs` 偏移。
-export nativeThreadBlockCacheSlotOff : Int -> Int
-nativeThreadBlockCacheSlotOff idx = nativeThreadBlockCacheOff + 8 * idx
-
--- | 分配门：非 0 = 分配必须离开快路径。两个取值：`1` = 本次 GC 请求停车
---   （`gc_collect` 置，回收结束清）；`2` = 进程级模式钉住（`VUNA_NATIVE_GC_STRESS`、
---   `--obs-sample` 归因构建、`VUNA_OBS_SAMPLE` 内存采样）——这几种模式下分配点
---   必须走 `alloc` 的完整路径（钩子 / 采样 / 强制回收都在那里），缓存一律不参与。
---   快路径只读这一个字。
-export nativeAllocGateLabel : String
-nativeAllocGateLabel = "rt_alloc_gate"
-
--- | 缓存覆盖的最大块字节数（最后一个缓存类的类大小 = 16 << (类数 - 1)）。
-export nativeThreadBlockCacheMaxBlockBytes : Int
-nativeThreadBlockCacheMaxBlockBytes = classBytesOf (nativeThreadBlockCacheClasses - 1)
-
-classBytesOf : Int -> Int
-classBytesOf idx = if idx <= 0 then nativeMinBlockBytes else 2 * classBytesOf (idx - 1)
-
--- | 本线程自上次 flush 起分配出去的字节数（诊断 / 后续调步用）。
-export nativeThreadBlockSinceOff : Int
-nativeThreadBlockSinceOff = nativeThreadBlockCacheOff + 8 * nativeThreadBlockCacheClasses
-
--- | 本线程 nursery 的当前段、bump 指针与段尾。分配从 `[cur, end)` 里按块切；
---   段满后换新段（见 `native-runtime.md`「线程并行的堆结构」）。
-export nativeThreadBlockNurserySegOff : Int
-nativeThreadBlockNurserySegOff = 160
-
-export nativeThreadBlockNurseryCurOff : Int
-nativeThreadBlockNurseryCurOff = 168
-
-export nativeThreadBlockNurseryEndOff : Int
-nativeThreadBlockNurseryEndOff = 176
-
--- | 线程块字节数：字段 0..72、缓存区 80..151、since 152；160 起是 nursery 的三个字段。
---   子线程的线程块放在栈顶下 `nativeThreadBlockBytes`，入口 `rsp` 在它下面 512 字节处。
+-- | 线程块字节数：字段 0..72（主线程块仍按此尺寸预留）。
 export nativeThreadBlockBytes : Int
 nativeThreadBlockBytes = 256
 
 -- | 线程块字段 -> `fs` 偏移。生成码不手写这些数字；新增字段漏接会编译失败。
 export threadBlockFieldOff : ThreadBlockField -> Int
-threadBlockFieldOff TbSelf = nativeThreadBlockSelfOff
 threadBlockFieldOff TbStackTop = nativeThreadBlockStackTopOff
-threadBlockFieldOff TbSavedRsp = nativeThreadBlockSavedRspOff
-threadBlockFieldOff TbState = nativeThreadBlockStateOff
 threadBlockFieldOff TbHostStatus = nativeThreadBlockHostStatusOff
 threadBlockFieldOff TbScratch = nativeThreadBlockScratchOff
 threadBlockFieldOff TbCleanup = nativeThreadBlockCleanupOff
 threadBlockFieldOff TbId = nativeThreadBlockIdOff
 threadBlockFieldOff TbMagic = nativeThreadBlockMagicOff
-threadBlockFieldOff TbRetired = nativeThreadBlockRetiredOff
-threadBlockFieldOff TbSince = nativeThreadBlockSinceOff
-threadBlockFieldOff TbNurserySeg = nativeThreadBlockNurserySegOff
-threadBlockFieldOff TbNurseryCur = nativeThreadBlockNurseryCurOff
-threadBlockFieldOff TbNurseryEnd = nativeThreadBlockNurseryEndOff
-threadBlockFieldOff (TbCacheSlot i) = nativeThreadBlockCacheSlotOff i
 
--- | 命名字段清单（缓存槽按序号另算）：`Native.Verify` 用它检查每个字段都落在线程块里。
+-- | 命名字段清单：`Native.Verify` 用它检查每个字段都落在线程块里。
 export threadBlockFields : List ThreadBlockField
 threadBlockFields =
   [
-    TbSelf,
     TbStackTop,
-    TbSavedRsp,
-    TbState,
     TbHostStatus,
     TbScratch,
     TbCleanup,
     TbId,
-    TbMagic,
-    TbRetired,
-    TbSince,
-    TbNurserySeg,
-    TbNurseryCur,
-    TbNurseryEnd
+    TbMagic
   ]
 
 -- ---------------------------------------------------------------
--- 线程私有宿主 scratch 块
+-- 宿主 scratch 块
 -- ---------------------------------------------------------------
 -- 宿主叶子（fs / process / 时钟 / tty）需要若干固定缓冲：路径、stat、getdents、命令行、
--- spawn arena、8 MiB 读缓冲、timespec / termios / affinity。它们不能是进程级 `.bss`——
--- 并行区两个线程同用一个缓冲会互相覆盖（路径被改写 ⇒ 操作到别人的文件）。可达代码出现
--- 宿主 scratch 访问时，主线程在 `init_thread_block_scratch`、子线程在 `thread_spawn` 里 mmap 一块
+-- spawn arena、8 MiB 读缓冲、timespec / termios / affinity。可达代码出现
+-- 宿主 scratch 访问时，`init_thread_block_scratch` 在 `init_thread_block` 之后 mmap 一块
 -- 零页区，指针放在线程块的 `nativeThreadBlockScratchOff`；各叶子用
 -- `mov r, fs:[scratch]; add r, <偏移>` 取自己那段。
 export scratchPathOff : Int
@@ -475,57 +387,17 @@ scratchPollOff = scratchWinsizeOff + winsizeBytes
 export scratchPtyOff : Int
 scratchPtyOff = scratchPollOff + pollfdBytes
 
--- | `sched_getaffinity` 的 CPU 位图（`threadParallelism` 逐位计数）。
-export scratchAffinityOff : Int
-scratchAffinityOff = scratchPtyOff + 8
-
 -- | `env_filter` 给子进程挑环境变量用的数组。
 export scratchEnvChildOff : Int
-scratchEnvChildOff = scratchAffinityOff + cpuSetBytes
+scratchEnvChildOff = scratchPtyOff + 8
 
 -- | 整块大小（所有段都是 8 字节倍数，mmap 后各段自然对齐）。
 export scratchBytes : Int
 scratchBytes = scratchEnvChildOff + 8192
 
--- | 主线程的线程块（`.bss`；子线程的线程块放在自己的栈顶下方）。
+-- | 线程块（`.bss`；`%fs` 基址）。
 export nativeMainThreadBlockLabel : String
 nativeMainThreadBlockLabel = "rt_main_thread_block"
-
--- | 线程表槽数。`thread_register` 的登记上界与 GC 的扫描循环引用它；`.bss` 尺寸在
---   `Runtime.nativeBss` 里写字面量（`checks.vuna-native-surface` 把那张表逐行摊平），
---   两者的耦合由 `tests/RuntimeSlots.vuna` 锁定（漏改一处会让扫描越界或漏扫根）。
-export threadSlots : Int
-threadSlots = 4096
-
--- | 线程表：`threadSlots` 项，每项一个线程块指针（0 = 空槽）。
-export nativeThreadTabLabel : String
-nativeThreadTabLabel = "rt_thread_tab"
-
--- | 活线程数（含主线程）。
-export nativeLiveThreadsLabel : String
-nativeLiveThreadsLabel = "rt_live_threads"
-
--- | 已 blocked / parked 的线程数（collector 等它等于 `live-1`）。
-export nativeParkedLabel : String
-nativeParkedLabel = "rt_parked_threads"
-
--- | 已用过的最高槽 + 1（单调）。GC 的三个扫描循环（停车轮询 / 栈根 / cleanup 链）按它
---   收上界：容量 4096 但并发通常只有几十，扫满容量会在 `VUNA_NATIVE_GC_STRESS` 下变成
---   可测开销。单调意味着只会多扫，不会漏扫。
-export nativeThreadHiLabel : String
-nativeThreadHiLabel = "rt_thread_hi"
-
--- | 线程状态变化的条件字：每次 live/parked 改变都递增并 futex 唤醒，collector 据此重查。
-export nativeThreadEventLabel : String
-nativeThreadEventLabel = "rt_thread_event"
-
--- | GC 的停车请求（1 = 请求所有线程停车）。
-export nativeGcRequestedLabel : String
-nativeGcRequestedLabel = "rt_gc_requested"
-
--- | 停车纪元：collector 在回收结束、清请求后递增并 futex 唤醒。
-export nativeGcEpochLabel : String
-nativeGcEpochLabel = "rt_gc_epoch"
 
 -- | 零参顶层定义的缓存区（CAF）：`[caf_begin, caf_end)` 是连续的 8 字节槽，
 --   每个零参定义一格，`_start` 求值一次后写入；GC 按这段区间扫根。

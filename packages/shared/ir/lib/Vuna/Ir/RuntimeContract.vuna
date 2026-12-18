@@ -12,8 +12,8 @@
 --   * 后端：对符号实现「符号 → 目标文本/目标代码」，不得自己猜名字。
 --
 -- 符号文本（`@vuna@host@…` / `@ir@…`）只在 `Ir.Sym` 里出现一次。能力按
--- `RuntimeSym.rtTargetSupportOf` 的闭合支持类查询；本模块只保留线程子集与 List 桥接
--- 这类按构造子 / 文本登记的元数据。
+-- `RuntimeSym.rtTargetSupportOf` 的闭合支持类查询；本模块只保留 List 桥接这类按构造子 /
+-- 文本登记的元数据。
 --
 -- 边界：本模块只 import `Ir.Model` / `Ir.Sym` 与 Base 的纯数据结构；不 import
 -- Core/Elab/Intrinsics 与任何后端（`checks.ir-boundary` 守护）。
@@ -60,28 +60,6 @@ irRtSyntheticNames =
   map
     irRtSymText
     [irRtNatSucc, irRtLocSym, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool]
-
--- | 多线程原语的契约符号（native 实现；wasm 只实现调度子集的顺序退化）。
--- 集合本身用构造子列出，文本只由 `irRtSymText` 派生。
-export irRtThreadSyms : List IrRtSym
-irRtThreadSyms =
-  map
-    RtC
-    [RtPrimEffThreadSpawn, RtPrimEffThreadJoin, RtPrimEffThreadDetach, RtPrimEffThreadYield, RtPrimEffThreadId, RtPrimEffThreadParallelism, RtPrimEffMutexNew, RtPrimEffMutexLock, RtPrimEffMutexTryLock, RtPrimEffMutexUnlock, RtPrimEffCondvarNew, RtPrimEffCondvarWait, RtPrimEffCondvarSignal, RtPrimEffCondvarBroadcast, RtPrimEffAtomicNew, RtPrimEffAtomicLoad, RtPrimEffAtomicStore, RtPrimEffAtomicFetchAdd, RtPrimEffAtomicExchange, RtPrimEffAtomicCompareExchange]
-
-export irRtThreadNames : List String
-irRtThreadNames = map irRtSymText irRtThreadSyms
-
--- | wasm 上按单线程顺序退化的调度子集：`spawn` 立即执行、`join` 读回结果、
--- `parallelism` 恒 1。同步原语（Mutex / Condvar / Atomic）仍只在 native 上可用。
-export irRtWasmSeqThreadSyms : List IrRtSym
-irRtWasmSeqThreadSyms =
-  map
-    RtC
-    [RtPrimEffThreadSpawn, RtPrimEffThreadJoin, RtPrimEffThreadDetach, RtPrimEffThreadYield, RtPrimEffThreadId, RtPrimEffThreadParallelism]
-
-export irRtWasmSeqThreadNames : List String
-irRtWasmSeqThreadNames = map irRtSymText irRtWasmSeqThreadSyms
 
 -- | 需要 canonical `Base.Data.List.List` 族桥接 helper 的符号（文本）。
 export irRtBridgedNames : List String

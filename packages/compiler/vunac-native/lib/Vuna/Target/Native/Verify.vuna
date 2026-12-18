@@ -287,18 +287,12 @@ bssNegErr b = "bss `${b.nbLabel}`: 负尺寸"
 uniqueErrs : String -> List String -> List String
 uniqueErrs kind labels = map (\l => "${kind}标签重复定义 `${l}`") (duplicates labels)
 
--- | 线程块字段与缓存槽必须落在线程块字节数内。
+-- | 线程块字段必须落在线程块字节数内。
 verifyThreadBlock : List String
 verifyThreadBlock =
   let
     named = filter (\f => not (inThreadBlock (threadBlockFieldOff f))) threadBlockFields
-    slots =
-      filter
-        (\i => not (inThreadBlock (nativeThreadBlockCacheSlotOff i)))
-        (range 0 (nativeThreadBlockCacheClasses - 1))
-  in concatMap
-    (\x => x)
-    [map (\f => "线程块字段越界：`${strFromInt (threadBlockFieldOff f)}`") named, map (\i => "线程块缓存槽越界：`${strFromInt i}`") slots]
+  in map (\f => "线程块字段越界：`${strFromInt (threadBlockFieldOff f)}`") named
 
 -- | 偏移加一个机器字仍在给定字节数内。
 inThreadBlock : Int -> Bool

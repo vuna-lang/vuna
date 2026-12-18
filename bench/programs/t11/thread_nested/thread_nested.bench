@@ -1,5 +1,0 @@
-ops=4000000
-n=250000
-targets=native
-cc_flags=-pthread
-timeout_ms=30000
