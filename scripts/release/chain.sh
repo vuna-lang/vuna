@@ -42,13 +42,24 @@ case $cmd in
       exit 1
     }
     build_id=$STAGE2/lib/vuna/build-id
+    cache_tag=$STAGE2/lib/vuna/cache-tag
     test -f "$build_id" || {
       echo "chain: $STAGE2 缺少 build-id（lib/vuna/build-id）" >&2
       exit 1
     }
+    test -f "$cache_tag" || {
+      echo "chain: $STAGE2 缺少 cache-tag（lib/vuna/cache-tag）" >&2
+      exit 1
+    }
     mkdir -p stage2/bin
     cp "$STAGE2/bin/vunac" stage2/bin/vunac
+    # 产物与发布 tarball 同形：整份 vuna home（`bin/` + `lib/vuna/`）。门禁用
+    # `lib/vuna/{build-id,cache-tag}` 定接口缓存的编译器身份，少了它们会退回
+    # 指纹并和同一代际的插件互相读不到接口。
+    cp -R "$STAGE2/lib" stage2/lib
+    # 旧布局的根身份文件保留给按产物根读身份的消费方（测试 / 旧锚点）。
     cp "$build_id" stage2/build-id
+    cp "$cache_tag" stage2/cache-tag
     cp "$STAGE2/build-meta.json" stage2/build-meta.json
     cp "$STAGE2/build.sh" stage2/build.sh
     printf '%s\n' "$build_version" >stage2/build-version
