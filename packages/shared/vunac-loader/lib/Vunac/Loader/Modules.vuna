@@ -166,7 +166,7 @@ entryMainName = "main"
 export entryMainOf : String -> String
 entryMainOf moduleName = mangle moduleName entryMainName
 
--- | 该模块根是否本包的入口目录（`apps/` 或兼容期的 `app/`）。
+-- | 该模块根是否本包的入口目录 `apps/`。
 export isAppRoot : Root -> Bool
 isAppRoot root =
   case rootKind root of
@@ -677,31 +677,9 @@ findModuleFile roots name importerPkg importerSpan =
         if notEmptyList hidden then
           pure $ onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotExported name (_joinNames hidden)) name $ _joinNames hidden
         else
-          do
-            -- BOOTSTRAP-TODO(0.1.0-alpha.9): `tests/` 迁移窗口内，无前缀名按测试根再查一次；
-            -- 源码迁移完成后删除。
-            legacy <- legacyTestModule roots name importerPkg
-            pure (
-                case legacy of
-                  Just only => OkC only
-                  Nothing => onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots
-              )
+          pure $ onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots
       [only] => pure (OkC only)
       candidates => pure $ onErrDiag (withImporterSpan importerSpan) $ rnNoLoc2 (AmbiguousModule name $ _joinNames $ map candidateDir allowed) name $ _joinNames $ map candidateDir allowed
-
--- | 内部：测试根的窗口期兼容查找（无前缀名 → `Tests.<name>`）。
-legacyTestModule : {r : Row} -> List Root -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe (String, Root))
-legacyTestModule roots name importerPkg =
-  case stripRootPrefix testModulesPrefix name of
-    Just _ => pure Nothing
-    Nothing =>
-      do
-        collected <- collectModuleFiles roots "${testModulesPrefix}.${name}" importerPkg [] []
-        pure (
-            case firstOf collected of
-              [only] => Just only
-              _ => Nothing
-          )
 
 -- | 在模块 `m` 的命名空间导出里按最长点号前缀走路径，返回最终目标模块名。
 -- 目标模块必须已加载（它是 m 的依赖）。列表口径按需建一次表后走同一实现。
