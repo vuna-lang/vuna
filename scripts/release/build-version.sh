@@ -3,7 +3,7 @@
 #
 # 用法（仓库根目录）：VUNA_BUILD_KIND=release scripts/release/build-version.sh
 #
-# 打印到 stdout。`release.yml` 的 preflight 读一次，链、bundle 与产物验证都用同一串。
+# 打印到 stdout。`release.yml` 读一次，自举链与打包共用同一串。
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)

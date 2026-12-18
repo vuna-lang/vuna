@@ -2,7 +2,7 @@
 # 成员包都在 packages/：cli/（入口，vuna）、vunac/（编译器，vunac）、
 # base/（标准库，vuna-base）。
 [workspace]
-version = "0.1.0-alpha.9"
+version = "0.1.0-alpha.10"
 members = [
   "packages/compiler/vunac",
   "packages/compiler/vunac-driver",

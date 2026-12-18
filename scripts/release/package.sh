@@ -5,7 +5,7 @@
 #   scripts/release/package.sh --version V --build-version B --out DIR
 #
 # 输入是 `scripts/release/bootstrap.sh` 的输出目录 `bootstrap/`；产物写进 DIR：
-#   vunac-<V>-x86_64-linux.tar.zst        stage3 的 bin/ + build-id + build-meta.json + build.sh
+#   vunac-<V>-x86_64-linux.tar.zst        stage3 的 bin/vunac + lib/vuna/（身份与包源码）+ meta.json + stage-hashes.txt
 #   vunac-<V>-x86_64-linux.s.tar.zst      stage3 的 .s 文件集（审计）
 #   vunac-<V>-x86_64-linux.meta.json      版本、opt 级别、stage0 身份与各跳摘要
 #   stage-hashes.txt                      与 meta.json 同一份摘要的 key=value 形式
