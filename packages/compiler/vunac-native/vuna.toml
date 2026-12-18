@@ -25,6 +25,7 @@ modules = [
   "Vuna.Target.Native.ObsRuntime",
   "Vuna.Target.Native.Pal",
   "Vuna.Target.Native.Params",
+  "Vuna.Target.Native.Passes",
   "Vuna.Target.Native.Plugin",
   "Vuna.Target.Native.Range",
   "Vuna.Target.Native.Regs",

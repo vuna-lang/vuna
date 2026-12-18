@@ -1,0 +1,65 @@
+-- native 的发射后、函数级步骤。
+--
+-- 每个步骤都在自己的 `PassSpec` span 里跑（`vuna.pass.native.*`），输入是「帧 + 指令」、
+-- 输出仍是两者：不读 `FGen`，所以这些步骤与发射顺序无关，函数级也能单独校验。
+--
+-- 步骤顺序由调用方给定（闭包体 / 零参定义 / 有参定义三条链的收尾不同），本模块只负责
+-- 把单步包成具名 span。
+module Vuna.Target.Native.Passes where
+
+import Base
+import Vuna.Ir.PassTable as PassTable
+import Vuna.Target.Native.Frame
+import Vuna.Target.Native.Live
+import Vuna.Target.Native.Model
+import Vuna.Target.Native.Regs
+import Vuna.Target.Native.Select
+
+-- | 指令窥孔。
+export peephole : List Instr -> List Instr
+peephole body = PassTable.passSpan PassTable.nativePeephole (\_ => Select.peephole body)
+
+-- | 死槽处理：删死存储 + 在最后读之后清零（只对会再次进入的帧）。
+export deadSlots : Frame -> List Instr -> List Instr
+deadSlots frame body =
+  PassTable.passSpan PassTable.nativeDeadSlots (\_ => Live.clearDeadSlots frame body)
+
+-- | 槽 → 寄存器提升；提升结果会改帧（prologue 保存的 callee-saved），所以帧也一起返回。
+export regs : Frame -> List Instr -> (Frame, List Instr)
+regs frame body =
+  PassTable.passSpan PassTable.nativeRegs (
+      \_ =>
+        let
+          plan = Regs.promoteLoops frame body
+        in (frameWithSaved plan.rpSaved frame, plan.rpBody)
+    )
+
+-- | 复制传播 / 冗余测试 / 不可达清理。
+export cleanup : List Instr -> List Instr
+cleanup body = PassTable.passSpan PassTable.nativeCleanup (\_ => Select.cleanup body)
+
+-- | 帧槽中转折叠：`mov [slot], rS … mov rD, [slot]` 换成寄存器搬运。
+export foldRoundTrips : List Instr -> List Instr
+foldRoundTrips body =
+  PassTable.passSpan PassTable.nativeFoldSlotRoundTrips (\_ => Regs.foldSlotRoundTrips body)
+
+-- | 循环内常量提升（常量除法的 magic 数等）。
+export hoistConsts : List Instr -> List Instr
+hoistConsts body =
+  PassTable.passSpan PassTable.nativeHoistLoopConsts (\_ => Regs.hoistLoopConsts body)
+
+-- | `setcc` 的 0/1 结果直写目标寄存器。
+export setcc : List Instr -> List Instr
+setcc body = PassTable.passSpan PassTable.nativeSetcc (\_ => Regs.retargetSetccPass body)
+
+-- | 直线段内的槽值复用（值还在寄存器里就不读回帧槽）。
+export cacheSlots : List Instr -> List Instr
+cacheSlots body = PassTable.passSpan PassTable.nativeCacheSlots (\_ => Regs.cacheSlotLoads body)
+
+-- | 分支 / 分派的收尾折叠。
+export dispatch : List Instr -> List Instr
+dispatch body = PassTable.passSpan PassTable.nativeDispatch (\_ => Regs.optimizeDispatch body)
+
+-- | 接上 epilogue（`Regs` 提升之后帧里才有保存列表）。
+export epilogue : Frame -> List Instr -> List Instr
+epilogue frame body = append body (Regs.epilogueOf frame.frSaved)

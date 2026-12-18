@@ -28,6 +28,8 @@ export data PassScope(..) : Type where
   PsGroup : PassScope
   -- | 以模块 / 编译单元为单位。
   PsUnit : PassScope
+  -- | 以单个函数为单位（发射后的机器级函数体）。
+  PsFunc : PassScope
   -- | 需要整程序（跨模块调用点、整程序 DCE、入口装配）。
   PsProgram : PassScope
 
@@ -217,6 +219,47 @@ nativeEmit = PassSpec "native.emit" "native" "lower" PsProgram PcProgram False F
 export nativeInit : PassSpec
 nativeInit = PassSpec "native.init" "native" "prune" PsProgram PcProgram False False True
 
+-- ---------------------------------------------------------------
+-- native 函数级步骤（在 `native.emit` 的 span 里逐函数跑）
+-- ---------------------------------------------------------------
+-- | 函数级：指令窥孔（`Native.Select.peephole`）。
+export nativePeephole : PassSpec
+nativePeephole = PassSpec "native.peephole" "native" "fold" PsFunc PcModule False False True
+
+-- | 函数级：死存储删除 + 死槽清零（`Native.Live.clearDeadSlots`）。
+export nativeDeadSlots : PassSpec
+nativeDeadSlots = PassSpec "native.dead-slots" "native" "prune" PsFunc PcModule False False True
+
+-- | 函数级：热槽提升进 callee-saved（`Native.Regs.promoteLoops`，会改帧）。
+export nativeRegs : PassSpec
+nativeRegs = PassSpec "native.regs" "native" "regalloc" PsFunc PcModule False False True
+
+-- | 函数级：复制传播 / 冗余测试 / 不可达清理（`Native.Select.cleanup`）。
+export nativeCleanup : PassSpec
+nativeCleanup = PassSpec "native.cleanup" "native" "fold" PsFunc PcModule False False True
+
+-- | 函数级：帧槽中转折叠（`Native.Regs.foldSlotRoundTrips`）。
+export nativeFoldSlotRoundTrips : PassSpec
+nativeFoldSlotRoundTrips =
+  PassSpec "native.fold-slot-roundtrips" "native" "fold" PsFunc PcModule False False True
+
+-- | 函数级：循环内常量提升（`Native.Regs.hoistLoopConsts`）。
+export nativeHoistLoopConsts : PassSpec
+nativeHoistLoopConsts =
+  PassSpec "native.hoist-loop-consts" "native" "fold" PsFunc PcModule False False True
+
+-- | 函数级：`setcc` 结果直写目标（`Native.Regs.retargetSetccPass`）。
+export nativeSetcc : PassSpec
+nativeSetcc = PassSpec "native.setcc" "native" "fold" PsFunc PcModule False False True
+
+-- | 函数级：直线段槽值复用（`Native.Regs.cacheSlotLoads`）。
+export nativeCacheSlots : PassSpec
+nativeCacheSlots = PassSpec "native.cache-slots" "native" "fold" PsFunc PcModule False False True
+
+-- | 函数级：分派折叠（`Native.Regs.optimizeDispatch`）。
+export nativeDispatch : PassSpec
+nativeDispatch = PassSpec "native.dispatch" "native" "fold" PsFunc PcModule False False True
+
 export nativePasses : List PassSpec
 nativePasses =
   [
@@ -243,7 +286,16 @@ nativePasses =
     nativeParams,
     nativeValidate,
     nativeEmit,
-    nativeInit
+    nativeInit,
+    nativePeephole,
+    nativeDeadSlots,
+    nativeRegs,
+    nativeCleanup,
+    nativeFoldSlotRoundTrips,
+    nativeHoistLoopConsts,
+    nativeSetcc,
+    nativeCacheSlots,
+    nativeDispatch
   ]
 
 -- ---------------------------------------------------------------

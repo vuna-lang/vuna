@@ -54,6 +54,7 @@ import Vuna.Target.Native.Model
 import Vuna.Target.Native.ObsRuntime
 import Vuna.Target.Native.Live
 import Vuna.Target.Native.Params
+import Vuna.Target.Native.Passes as Passes
 import Vuna.Target.Native.Range
 import Vuna.Target.Native.Regs
 import Vuna.Target.Native.Repr
@@ -3084,9 +3085,9 @@ genLamValue fuel st bs body =
                       let
                         stF = secondOf q
                         lamBody = append (firstOf cp) $ append (firstOf bp) $ firstOf q
-                        lamPromo = Regs.promoteLoops stF.fgFrame $ clearDeadSlots stF.fgFrame $ peephole lamBody
-                        lamInstrs = append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ cleanup lamPromo.rpBody) (Regs.epilogueOf lamPromo.rpSaved)
-                        frame = frameWithSaved lamPromo.rpSaved stF.fgFrame
+                        lamRegs = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole lamBody
+                        frame = firstOf lamRegs
+                        lamInstrs = append (Passes.cacheSlots $ Passes.setcc $ Passes.cleanup $ secondOf lamRegs) (Regs.epilogueOf frame.frSaved)
                         lamFunc = NativeFunc lamName (frameBytes frame) (frameBodyOf frame (holesOf frame lamInstrs) lamInstrs) st.fgModule FnFramed
                         lams = append st1.fgLams (append stF.fgLams [lamFunc])
                       in if ncap == 0 then
@@ -3938,23 +3939,24 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
         \p =>
           let
             st1 = secondOf p
-            promo = Regs.promoteLoops st1.fgFrame $ clearDeadSlots st1.fgFrame $ peephole $ firstOf p
-            raw = Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody
+            promoted = Passes.regs st1.fgFrame $ Passes.deadSlots st1.fgFrame $ Passes.peephole $ firstOf p
+            frame = firstOf promoted
+            core = secondOf promoted
+            raw = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup core
             -- 零槽、无调用 / syscall 的叶子函数不建帧：GC 在分配点才发生，这种函数
             -- 既无栈根也没有需要扫描的帧。两条路径各自只计算自己用得到的收尾。
-            frameless = st1.fgFrame.frSlots == 0 && listLengthI promo.rpSaved == 0 && not (hasCallInstr promo.rpBody)
-            frame = frameWithSaved promo.rpSaved st1.fgFrame
+            frameless = frame.frSlots == 0 && listLengthI frame.frSaved == 0 && not (hasCallInstr core)
             frameBytesV = if frameless then 0 else frameBytes frame
             ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
             mainBody =
               if frameless then
                 let
-                  cleanBody = Regs.optimizeDispatch (cleanup raw)
+                  cleanBody = Passes.dispatch $ Passes.cleanup raw
                 in append ownerSet (if lastIsTerminal cleanBody then cleanBody else append cleanBody [IRet])
               else
                 let
-                  instrs = Regs.optimizeDispatch $ cleanup $ append raw $ Regs.epilogueOf promo.rpSaved
-                  holes = if HashMap.member name allocSet && frameReused st1.fgFrame.frReenter instrs then holesOf frame instrs else []
+                  instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
+                  holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
                 in append ownerSet $ frameBodyOf frame holes instrs
             mainF = NativeFunc (nativeFuncLabel name) frameBytesV mainBody modPath (funcKindOf frameBytesV mainBody)
           in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
@@ -3984,10 +3986,11 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel thread
                         body0 = append (firstOf bp) $ append (alignSmallLoop (firstOf q)) $ append (if threaded then [ILabel loopLabel, ICall (nativeRtLabel "safepoint")] else [ILabel loopLabel]) $ firstOf q
                         -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
                         bodySpill = spillReloadFloatRegs st1.fgFrame.frSpills body0
-                        promo = Regs.promoteLoops st1.fgFrame $ clearDeadSlots st1.fgFrame $ peephole bodySpill
-                        instrs = Regs.optimizeDispatch $ cleanup $ append (Regs.cacheSlotLoads $ Regs.retargetSetccPass $ Regs.foldSlotRoundTrips $ Regs.hoistLoopConsts $ cleanup promo.rpBody) $ Regs.epilogueOf promo.rpSaved
-                        frame = frameWithSaved promo.rpSaved st1.fgFrame
-                        holes = if HashMap.member name allocSet && frameReused st1.fgFrame.frReenter instrs then holesOf frame instrs else []
+                        promoted = Passes.regs st1.fgFrame $ Passes.deadSlots st1.fgFrame $ Passes.peephole bodySpill
+                        frame = firstOf promoted
+                        core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
+                        instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
+                        holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
                         ownerSet = if obsSites then [IMov (OpReg Rax) (OpImm ownerIdx), IMov (OpRip allocOwnerLabel) (OpReg Rax)] else []
                         mainF = NativeFunc (nativeFuncLabel name) (frameBytes frame) (append ownerSet $ frameBodyOf frame holes instrs) modPath FnFramed
                       in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
