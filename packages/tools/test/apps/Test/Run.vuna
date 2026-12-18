@@ -50,12 +50,6 @@ import Vuna.Toolkit.Changed.Compute
 import Vuna.Toolkit.Changed.Model
 import Vuna.Toolkit.Changed.Case as TChanged
 import Vuna.Toolkit.Changed.Trace as TTrace
-import Vuna.Lint
-import Vuna.Fmt.Cli
-import Vuna.Toolchain.Inspect.Map as InspectIndex
-import Vuna.Toolchain.Inspect.Errors as InspectErrors
-import Vuna.Toolchain.Doc.Run
-import Vuna.Toolchain.Search.Run
 import Base.Container.MutRef as MutRef
 import Base.Effect.MutOp
 import Base.Effect.Core as EffCore

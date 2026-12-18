@@ -10,11 +10,10 @@ vuna 是以 **依赖类型 + 显式效应** 为核心函数的编程语言，本
 ## 上手
 
 ```console
-nix develop .#check                       # 开发 shell：锚点编译器、插件、fmt/lint
-nix run .#vuna -- help                    # 产品 CLI
-nix run .#vuna -- check hello.vuna        # 单文件类型检查
-nix run .#vuna -- fmt --check hello.vuna  # 格式化检查
-scripts/gate.sh local                     # 本地门禁：stage0 检查整个仓库
+nix develop .#check                 # 开发 shell：锚点编译器与插件
+nix run .#vuna -- help              # 产品 CLI
+nix run .#vuna -- check hello.vuna  # 单文件类型检查
+scripts/gate.sh local               # 本地门禁：stage0 检查整个仓库
 ```
 
 ## 门禁
@@ -25,15 +24,16 @@ scripts/gate.sh local                     # 本地门禁：stage0 检查整个�
 | PR   | `scripts/gate.sh pr`（CI 自动）          | 用 stage0 编出 stage1，stage1 `check --lib --app .` 通过  |
 | 发版 | `scripts/release/bootstrap.sh bootstrap` | stage2 == stage3，且 stage2 `check --lib --app .` 通过    |
 
-日常开发在改完并用 `smoke/` 或目标命令手动验证后，以本地门禁为准。PR 可只走轻量检查，
-不做 issue/标签/合并队列等流程自动化。
+日常开发在改完并用 `smoke/` 或目标命令手动验证后，以本地门禁为准；类型系统无法覆盖的
+运行时/codegen 行为用 `smoke/` 极少量冒烟（`scripts/smoke.sh`）或 `vuna test` 回归。
+PR 只走轻量检查，绿灯后进入合并队列，由队列保持线性历史。
 
 ## 目录
 
 ```text
 packages/shared/     base / prelude / ir / frontend / loader / compiler-base / plugin-kit
 packages/compiler/   vunac / driver / core / elab / lowering / native
-packages/tools/      cli / toolchain / fmt / lint / lsp / repl / test / cost / dev / release …
+packages/tools/      cli / toolchain / toolkit-core / toolkit-semantic / test / json / obs / vunac-tool-api
 bench/               手动性能基准
 vscode/              编辑器扩展
 docs/                精简后的架构、语言、编译器、工具与流程说明

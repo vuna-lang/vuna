@@ -12,8 +12,8 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 
 - `packages/shared/`：base / prelude / ir / vunac-frontend / vunac-loader / compiler-base / plugin-kit
 - `packages/compiler/`：vunac（入口）/ vunac-driver / core / elab / lowering / native
-- `packages/tools/`：cli / toolchain / toolkit-* / fmt / lint / lsp / repl / test / dev / release /
-  target-wasm / json / obs / vunac-tool-api
+- `packages/tools/`：cli / toolchain / toolkit-core / toolkit-semantic / test / json / obs /
+  vunac-tool-api
 - `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟
 - `docs/` 精简文档；`scripts/` 门禁与发布；`nix/` 构建图
 
@@ -50,13 +50,12 @@ scripts/release/bootstrap.sh bootstrap
 - 运行时/codegen 行为用 `smoke/` 极少量程序或目标命令手动验证；只有类型系统无法阻止的
   关键回归才补最小冒烟。
 - 改 `packages/compiler` 前先确认锚点能编译新源码。新语法先以旧语法落地。
-- 格式化：`nix develop .#check -c vuna-fmt <路径>`（或 `nix fmt`）。lint：
-  `nix develop .#check -c vuna-lint --max-warnings 0 <路径>`。
+- 格式化：`nix fmt`（treefmt，覆盖 nix / toml / shell / json / md / py）。
 
 ## 流程
 
 - `main` 只读；从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交，开轻量 PR，绿灯后进合并队列。
 - 提交信息：`type(scope): 中文描述`，一次提交只做一件事。
-- 探索符号用 `vuna-dev map find` / `vuna-dev map impact` / `vuna-dev api`；要修改的模块整篇读。
+- 要修改的模块整篇读；定位文本可用 `rg`，不要通读全仓。
 - 文档只保留一个真源：`README.md`、`AGENTS.md`、`docs/` 下少量页面；改行为时同步精简文档，
   不复制实现细节与历史。

@@ -1,25 +1,18 @@
 #!/bin/sh
-# 提交前门禁：对 staged 文件跑统一格式化与 lint。
+# 提交前门禁：对 staged 文件跑统一格式化（nix / toml / shell / json / md / py）。
 #
 # 格式化只有一条入口（`treefmt`，配置见根 `treefmt.toml`）：它就地格式化，改了文件就以非零
-# 退出；重新 `git add` 后重提即可。全仓口径由 CI 的 `vuna-hygiene` 独占；这里不跑 typecheck。
-# lint 只选 `packages/<region>/<pkg>/lib|app` 下的包源码：`tests/` 里的夹具大量是故意带
-# finding 的反例，不该被提交前门禁改写。
+# 退出；重新 `git add` 后重提即可。这里不跑 typecheck。
 # `VUNA_SKIP_HOOKS=1` 可显式跳过。
-#
-# 工具优先用当前 devShell 里的 `$VUNA_TREEFMT` / `$VUNA_LINT`；不在 devShell 时退回
-# `nix fmt` / `nix run .#vuna-lint`（会按当前 worktree 构建）。
 set -eu
 
 if [ -n "${VUNA_SKIP_HOOKS:-}" ]; then
-  echo "pre-commit: VUNA_SKIP_HOOKS 已设置，跳过 fmt/lint" >&2
+  echo "pre-commit: VUNA_SKIP_HOOKS 已设置，跳过 fmt" >&2
   exit 0
 fi
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -n "$staged" ] || exit 0
-
-lint_files=$(printf '%s\n' "$staged" | grep -E '^packages/[^/]+/[^/]+/(lib|app)/.*\.vuna$' || true)
 
 run_fmt() {
   if [ -n "${VUNA_TREEFMT:-}" ]; then
@@ -31,22 +24,8 @@ run_fmt() {
   fi
 }
 
-# treefmt 只处理 `treefmt.toml` 里登记的语言，其余路径按 `on-unmatched = "info"` 跳过。
 # shellcheck disable=SC2086
 if ! run_fmt $staged; then
   echo "pre-commit: 格式化门禁未通过；若上面列出了被改写的文件，git add 后重新提交" >&2
   exit 1
-fi
-
-if [ -n "$lint_files" ]; then
-  if [ -n "${VUNA_LINT:-}" ]; then
-    # shellcheck disable=SC2086
-    "$VUNA_LINT" --max-warnings 0 $lint_files
-  elif command -v vuna-lint >/dev/null 2>&1; then
-    # shellcheck disable=SC2086
-    vuna-lint --max-warnings 0 $lint_files
-  else
-    # shellcheck disable=SC2086
-    nix run .#vuna-lint -- --max-warnings 0 $lint_files
-  fi
 fi

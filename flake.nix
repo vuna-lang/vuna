@@ -33,23 +33,15 @@
     {
       # ── packages：用户面（装了能跑）+ 仓库构建产物 ─────────────────────────
       packages = eachPkg (p: {
-        # 用户面。`vuna` 自带 base / obs / wasm-host，单装其它插件不含标准库。
+        # 用户面。`vuna` 自带 base / obs，单装其它插件不含标准库。
         default = p.vuna;
         vuna = p.vuna;
-        vuna-fmt = p.vuna-fmt;
-        vuna-lint = p.vuna-lint;
-        vuna-lsp = p.vuna-lsp;
-        vuna-repl = p.vuna-repl;
-        vuna-cost = p.vuna-cost;
         vuna-test = p.vuna-test;
         vuna-toolchain = p.vuna-toolchain;
-        # 后端插件：编译器按 `VUNA_EXEC_PATH` 找它。
-        vuna-target-wasm = p.vuna-target-wasm;
 
         # 编译器（`src-`：锚点编当前源码）。`src-vunac` 是开发 / 门禁口径的 native
-        # 编译器，不在自举链上；`--target native` 在进程内完成，后端插件按 `VUNA_EXEC_PATH` 组合。
+        # 编译器，不在自举链上；`--target native` 在进程内完成。
         src-vunac = p.src-vunac;
-        src-vunac-wasm = p.src-vunac-wasm;
         src-vunac-debug = p.src-vunac-debug; # 未 strip，只给 gdb
         # 自举链：锚点 → stage1 → stage2 → stage3（stage2 == stage3）。
         src-vunac-stage1 = p.src-vunac-stage1;
@@ -67,15 +59,13 @@
         src-vuna-build-version = p.src-vuna-build-version; # 完整版本串（发布流水线读它）
         src-vuna-native-ir = p.src-vuna-native-ir; # native 后端 IR dump 入口
         vuna-cli = p.vuna-cli; # 只有路由，不含插件目录
-        vuna-dev = p.vuna-dev; # 仓库专用（verify / obs / map）
-        vuna-release = p.vuna-release; # 版本与发布辅助
 
         # 自举锚点（stage0）：`bootstrap.lock` 指向的已发布二进制，解包 + sha256 校验。
         release-vunac = p.release-vunac;
       });
 
       # ── apps：只有「命令名 ≠ 包名」的入口需要登记 ──────────────────────────
-      # 其余 `nix run .#vuna-fmt` 之类由 nix run 回退到 `packages.<sys>.<name>`。
+      # 其余 `nix run .#vuna-test` 之类由 nix run 回退到 `packages.<sys>.<name>`。
       apps = eachPkg (p: {
         default = app p.vuna;
         vuna = app p.vuna;

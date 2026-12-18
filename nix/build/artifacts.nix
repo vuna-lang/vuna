@@ -108,7 +108,7 @@ rec {
   src-vuna-build-version = pkgs.writeText "src-vuna-build-version" "${buildInfo.full}\n";
 
   # native 后端的 IR 调试入口（`packages/compiler/vunac/apps/Debug/NativeIr.vuna`）：只服务
-  # 工具 / 排障（`vuna-dev ir dump --after native.*` 转发到这里），不发布、不进 bundle。
+  # 排障，不发布、不进 bundle。
   src-vuna-native-ir = mkStage {
     name = "src-vuna-native-ir-${version}";
     description = "native backend IR dump (debug entry)";

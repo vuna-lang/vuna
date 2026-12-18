@@ -4,7 +4,6 @@
 #
 #   lib/vuna/layout                     # 布局标记与版本（编译器的 home 搜索锚点）
 #   lib/vuna/packages/{prelude,base}/   # 随编译器分发的包源码
-#   lib/vuna/wasm-host/                 # wasm 执行宿主（Node）
 #   lib/vuna/{build-id,cache-tag,build-version}
 #
 # 这里只提供「怎么装数据」，不描述具体产物；调用方负责 `mkdir -p "$out"`。
@@ -47,7 +46,6 @@ in
     {
       prelude ? null,
       base ? null,
-      wasmHost ? null,
       buildId ? null,
       cacheTag ? null,
       buildVersion ? null,
@@ -62,10 +60,6 @@ in
       ${opt (base != null) ''
         mkdir -p "$out/lib/vuna/packages/base"
         cp -r ${base}/. "$out/lib/vuna/packages/base/"
-      ''}
-      ${opt (wasmHost != null) ''
-        mkdir -p "$out/lib/vuna/wasm-host"
-        cp -r ${wasmHost}/. "$out/lib/vuna/wasm-host/"
       ''}
       ${opt (buildId != null) ''cp ${buildId} "$out/lib/vuna/build-id"''}
       ${opt (cacheTag != null) ''cp ${cacheTag} "$out/lib/vuna/cache-tag"''}

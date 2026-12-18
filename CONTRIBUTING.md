@@ -14,4 +14,4 @@ git rebase -i origin/main
 - 提交信息：`type(scope): 中文描述`，一次提交做一件事。
 - 分支名：`feat/`、`fix/`、`docs/`、`chore/`、`refactor/`、`test/`。
 - 不直推 `main`；合并前保持线性历史。
-- `pre-commit` 可用 `git config core.hooksPath .githooks` 启用（fmt/lint）。
+- `pre-commit` 可用 `git config core.hooksPath .githooks` 启用（treefmt，非 Vuna 源码）。

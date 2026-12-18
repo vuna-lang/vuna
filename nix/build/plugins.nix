@@ -32,15 +32,7 @@ let
   descriptionOf = {
     cli = "vuna CLI entry (plugin discovery + routing)";
     toolchain = "vuna product toolchain plugin";
-    fmt = "vuna fmt plugin";
-    lint = "vuna lint plugin";
-    cost = "vuna cost analysis plugin";
-    lsp = "vuna LSP plugin";
-    repl = "vuna REPL plugin";
     test = "vuna test plugin";
-    target-wasm = "vuna wasm backend plugin";
-    dev = "vuna repository-only dev plugin";
-    release = "vuna release version + gate checker";
   };
 
   byDir = builtins.listToAttrs (

@@ -3,7 +3,7 @@
 ## 自举锚点
 
 `bootstrap.lock` 固定上一版发布的编译器产物（stage0，不重新编译）。Nix 派生
-`release-vunac` 解包并校验 sha256。锚点只含编译器入口闭包；工具链与 wasm 插件不在其中
+`release-vunac` 解包并校验 sha256。锚点只含编译器入口闭包；工具链不在其中
 （黑名单 `scripts/release/forbidden.txt`）。
 
 ## 阶段

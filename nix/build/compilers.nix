@@ -139,51 +139,12 @@ let
     prev = src-vunac-stage2;
   };
 
-  # 编译器 + 选定后端插件：产物目录里装哪些 `vuna-target-*` 就是它能直接编哪些目标。
-  # native 已内建在 `vunac` 里；wasm 仍是独立进程插件，组装只拷贝、不重编。
-  compilerHosts = {
-    native = src-vunac;
-  };
-
-  pluginBins = {
-    wasm = plugins.packages.vuna-target-wasm;
-  };
-
-  mkCompilerWith =
-    {
-      name,
-      host,
-      backends,
-    }:
-    pkgs.runCommand name
-      {
-        meta = {
-          description = "vuna compiler (${host} host) with ${lib.concatStringsSep ", " backends} backend plugin(s)";
-          mainProgram = "vunac";
-          license = lib.licenses.mit;
-        };
-      }
-      ''
-        mkdir -p "$out/bin"
-        cp ${compilerHosts.${host}}/bin/vunac "$out/bin/vunac"
-        ${lib.concatMapStrings (b: ''
-          cp ${pluginBins.${b}}/bin/vuna-target-${b} "$out/bin/"
-        '') backends}
-        ${home.copyLibVuna "${compilerHosts.${host}}"}
-      '';
-
-  src-vunac-wasm = mkCompilerWith {
-    name = "src-vunac-wasm-${version}";
-    host = "native";
-    backends = [ "wasm" ];
-  };
 in
 {
   packages = {
     inherit
       src-vunac
       src-vunac-debug
-      src-vunac-wasm
       src-vunac-stage1
       src-vunac-stage2
       src-vunac-stage3

@@ -106,7 +106,7 @@ let
         };
 
       # 统一格式化入口（`formatter.<system>` 与 devShell 的 `treefmt` 同源）。
-      treefmt = import ./build/formatter.nix { inherit pkgs packages; };
+      treefmt = import ./build/formatter.nix { inherit pkgs; };
 
     in
     {

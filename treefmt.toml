@@ -1,12 +1,4 @@
-# Vuna 仓库的统一格式化入口：`nix fmt`、devShell 的 `treefmt`、pre-commit 共用这一份配置。
-# formatter 的命令名由 flake 的 formatter 派生经 runtimeInputs 注入 PATH。
-# 测试夹具（tests/cases、tests/fixtures）内容是断言的一部分，一律排除。
 on-unmatched = "info"
-
-[formatter.vuna]
-command = "vuna-fmt"
-includes = ["*.vuna"]
-excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]
 
 [formatter.nixfmt]
 command = "nixfmt"
