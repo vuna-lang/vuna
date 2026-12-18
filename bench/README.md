@@ -42,7 +42,7 @@
   同一二进制、同一 N 通过校验之后，计时与采样跑裸程序（C 对照直接以 `n=` 作 argv，
   不经 shim；wrapper 的 fork 会污染小项与 RSS）。
 - `--tier t1` 只跑某一层（可重复）；`--list` 的输出带 tier 列。
-- tier 从 t0 到 t12；深栈 / 线程 / Fs / FFI 用例用 `targets=` 显式声明非 wasm 目标，
+- tier 从 t0 到 t12；深栈 / Fs / FFI 用例用 `targets=` 显式声明非 wasm 目标，
   不要让 wasm 在 golden 校验阶段静默 `run_ok=false`（清单见 [`programs/TIERS.md`](programs/TIERS.md)）。
 - 三个指标由 `bench/lib/timestat.c` 在**同一次运行**里采：墙钟 `CLOCK_MONOTONIC`、
   CPU `wait4` 的 `ru_utime+ru_stime`（微秒级）、峰值 RSS `ru_maxrss`。GNU time 的 `%U/%S`

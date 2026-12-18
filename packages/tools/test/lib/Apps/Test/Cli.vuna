@@ -176,9 +176,8 @@ allTests parsed jobs timeout exec =
 
 -- | 内部：`--jobs N` 的进程 worker；不适用时给 `Nothing`（走单进程）。
 --
--- native 运行时的分配经进程级堆锁串行化、GC 回收要停车所有线程，线程并行拿不到第二个核
--- （实测同一份 suite `--jobs 1` 32.2 s、`--jobs 8` 32.7 s）。子进程没有共享堆，才真正并行：
--- 每个 worker 重跑同一条命令加 `--shard i/N --jobs 1`，选择 / 分片 / 报告都由 worker 自己做，
+-- 进程内不启线程，并行只在进程级：每个 worker 重跑同一条命令加 `--shard i/N --jobs 1`，
+-- 选择 / 分片 / 报告都由 worker 自己做，
 -- 父进程只收退出码。`--jobs auto` 的 worker 数封顶 8（每个 worker 一份编译器堆）。
 --
 -- 报告口径或语义需要单进程时不切 worker：`--json`（JSONL 会交织、summary 重复）、

@@ -59,12 +59,6 @@ export data BuiltinTy(..) : Type where
   IMDynArray : BuiltinTy -> BuiltinTy
   -- `@vuna@MBuffer`：`Base.Container.MutBuffer` 私有的变长字节缓冲类型（源码写不出）。
   IMBuffer : BuiltinTy
-  -- 多线程句柄与同步原语的内建类型构造子（`Thread a` / `Mutex` / `Condvar` / `Atomic`）。
-  -- IR 运行时类型统一落 `IrTyOpaque`，后端按不透明堆值承载。
-  IThread : BuiltinTy -> BuiltinTy
-  IMutex : BuiltinTy
-  ICondvar : BuiltinTy
-  IAtomic : BuiltinTy
   -- 隐式类型参数绑定（`{a : Type} -> ...`）；不进函数 arity。
   IPi : String -> BuiltinTy -> BuiltinTy
   -- `Float` primitive 类型的签名形状（保持已有 tag 顺序；新构造子只追加在它之后）。
@@ -146,22 +140,6 @@ mdynArrayTypeName = "@vuna@MDynArray"
 export mbufferTypeName : String
 mbufferTypeName = "@vuna@MBuffer"
 
--- | 线程句柄 `Thread a`（native 多线程运行时）。
-export threadTypeName : String
-threadTypeName = langItemText LiThreadTypeName
-
--- | 互斥锁 `Mutex`。
-export mutexTypeName : String
-mutexTypeName = langItemText LiMutexTypeName
-
--- | 条件变量 `Condvar`。
-export condvarTypeName : String
-condvarTypeName = langItemText LiCondvarTypeName
-
--- | 原子单元 `Atomic`。
-export atomicTypeName : String
-atomicTypeName = langItemText LiAtomicTypeName
-
 -- | 全部内建类型构造子及其 arity（Elab.BuiltinEnv 生成 kind、后端渲染的唯一真源）。
 export typeIntrinsicArities : List TypeIntrinsic
 typeIntrinsicArities =
@@ -171,10 +149,6 @@ typeIntrinsicArities =
     TypeIntrinsic marrayTypeName 1,
     TypeIntrinsic mdynArrayTypeName 1,
     TypeIntrinsic mbufferTypeName 0,
-    TypeIntrinsic threadTypeName 1,
-    TypeIntrinsic mutexTypeName 0,
-    TypeIntrinsic condvarTypeName 0,
-    TypeIntrinsic atomicTypeName 0,
     TypeIntrinsic linFunTypeName 2
   ]
 
@@ -1075,8 +1049,6 @@ baseIntrinsics : List Intrinsic
 -- 运行时位置的不透明擦除依赖值靠它进出（见 docs/reference/language/effects.md §5/§6）。
 -- 运行时续延：一次性 effect handler，只供 `Base.Effect.Core` 的包装使用；类型在源码层由 Base.Effect.Core 的 API 收紧，
 -- 运行时表达式经 `toObj` / `fromObj` 桥接（与不透明 cast 同一套表示）。
--- 最小并发（native 线程；wasm 顺序退化）。只允许在主线程 fork/await；任务体应是
--- 行已被处理干净的 Eff（Base.EffAsync 的 API 强制 Nil）。
 -- 原生睡眠：微秒；真实实现是 `nanosleep`（阻塞，非忙等）。
 -- clock 族（与 effTimeUs 同族）；interp 不归约（OpNone），效果程序只 compile+run。
 -- `Base.Effect.Clock` 与工具链的 sleep 都直接使用它。
@@ -1368,52 +1340,6 @@ effIntrinsics =
     Intrinsic RtPrimEffRealPath (IFun IStr (IEffHost IStr)) OpNone False
   ]
 
--- | 多线程原语（`Base.Thread` 的宿主层）：线程句柄、互斥、条件变量、原子单元。
---
--- 单独成表是为了让每段列表字面量留在锚点的 fuel 内（同 `floatIntrinsics`）。
--- 每个原语都有可见名（宿主层逃生口）与 `@vuna@` 隐藏别名（base 库使用）。
--- 语义见 docs/reference/language/primitives.md；native 实现，wasm 在 IR 符号层拒绝。
-threadIntrinsics : List Intrinsic
-threadIntrinsics =
-  [
-    Intrinsic
-      RtPrimEffThreadSpawn
-      (IPi "a" $ IFun (IFun IInt (IVar "a")) $ IEff $ IThread $ IVar "a")
-      OpNone
-      False,
-    Intrinsic
-      RtPrimEffThreadJoin
-      (IPi "a" $ IFun (IThread (IVar "a")) $ IEff $ IVar "a")
-      OpNone
-      False,
-    Intrinsic RtPrimEffThreadDetach (IPi "a" $ IFun (IThread (IVar "a")) $ IEff IInt) OpNone False,
-    Intrinsic RtPrimEffThreadYield (IEff IInt) OpNone False,
-    Intrinsic RtPrimEffThreadId (IEff IInt) OpNone False,
-    Intrinsic RtPrimEffThreadParallelism (IEff IInt) OpNone False,
-    Intrinsic RtPrimEffMutexNew (IEff IMutex) OpNone False,
-    Intrinsic RtPrimEffMutexLock (IFun IMutex (IEff IInt)) OpNone False,
-    Intrinsic RtPrimEffMutexTryLock (IFun IMutex (IEff IBool)) OpNone False,
-    Intrinsic RtPrimEffMutexUnlock (IFun IMutex (IEff IInt)) OpNone False,
-    Intrinsic RtPrimEffCondvarNew (IEff ICondvar) OpNone False,
-    Intrinsic RtPrimEffCondvarWait (IFun ICondvar $ IFun IMutex $ IEff IInt) OpNone False,
-    Intrinsic RtPrimEffCondvarSignal (IFun ICondvar (IEff IInt)) OpNone False,
-    Intrinsic RtPrimEffCondvarBroadcast (IFun ICondvar (IEff IInt)) OpNone False,
-    Intrinsic RtPrimEffAtomicNew (IFun IInt (IEff IAtomic)) OpNone False,
-    Intrinsic RtPrimEffAtomicLoad (IFun IAtomic (IEff IInt)) OpNone False,
-    Intrinsic RtPrimEffAtomicStore (IFun IAtomic $ IFun IInt $ IEff IInt) OpNone False,
-    Intrinsic RtPrimEffAtomicFetchAdd (IFun IAtomic $ IFun IInt $ IEff IInt) OpNone False,
-    Intrinsic RtPrimEffAtomicExchange (IFun IAtomic $ IFun IInt $ IEff IInt) OpNone False,
-    Intrinsic
-      RtPrimEffAtomicCompareExchange
-      (IFun IAtomic $ IFun IInt $ IFun IInt $ IEff IInt)
-      OpNone
-      False
-  ]
-
--- | 线程原语名（全部隐藏；`Base.Thread` 是唯一用户面入口）。
-export threadIntrinsicNames : List String
-threadIntrinsicNames = map intrinsicName threadIntrinsics
-
 -- | 文本日志 / 可观测性的隐藏原语（`visible = False`）：只由内置宏 `log!` / `mark!`
 -- 展开与 `Base.Log` / 生态库 `Obs` 引用，用户源码不可写。签名在此表；
 -- `Elab.BuiltinEnv` 会把它们补进 内建 globals（不进用户可见名单），`Core.Eval`
@@ -1422,7 +1348,7 @@ export internalIntrinsics : List Intrinsic
 internalIntrinsics =
   append
     [Intrinsic RtLogOn (IFun IInt (IFun IStr IBool)) OpNone False, Intrinsic RtLogEmit (IFun IInt $ IFun IStr $ IFun IStr IInt) OpNone False, Intrinsic RtObsLevel (IFun IInt IInt) OpNone False, Intrinsic RtObsSpan (IPi "a" $ IFun IStr $ IFun IStr $ IFun (IFun IInt (IVar "a")) $ IVar "a") OpNone False, Intrinsic RtObsSpanLab (IPi "a" $ IFun IStr $ IFun IStr $ IFun IStr $ IFun (IFun IInt (IVar "a")) $ IVar "a") OpNone False, Intrinsic RtObsCounter (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsMark (IFun IStr IInt) OpNone False, Intrinsic RtObsSpanBegin (IFun IStr (IFun IStr IInt)) OpNone False, Intrinsic RtObsSpanEnd (IFun IInt IInt) OpNone False, Intrinsic RtObsSampleStart (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsSampleStop (IFun IInt IInt) OpNone False]
-    (append (filter (\i => not (intrinsicVisible i)) effIntrinsics) (filter (\i => not (intrinsicVisible i)) threadIntrinsics))
+    (filter (\i => not (intrinsicVisible i)) effIntrinsics)
 
 -- | 文本日志原语名：codegen 据此按需追加文本日志 runtime（`usesTrace`）。
 export logIntrinsicNames : List String
@@ -1492,14 +1418,12 @@ effIntrinsicNames =
     "prim_cleanupPop"
   ]
 
--- | 需要宿主实现的隐藏原语：宿主文件 / 进程 / 网络 / 时钟 / 线程。
+-- | 需要宿主实现的隐藏原语：宿主文件 / 进程 / 网络 / 时钟。
 -- 这份名单由 Lowering 用来标记 `IrShared.irSharedUsesHost`；多列一个名字无害，
 -- 少列会让标志漏掉。
 export hostIntrinsicNames : List String
 hostIntrinsicNames =
-  append
-    ["effTimeUs", "effTimeUs_host", "@vuna@prim_eff_sleep", "@vuna@prim_eff_spawn", "@vuna@prim_eff_wait", "@vuna@prim_eff_runIn", "@vuna@prim_eff_spawnPiped", "@vuna@prim_eff_spawnPty", "@vuna@prim_eff_childWrite", "@vuna@prim_eff_childRead", "@vuna@prim_eff_childClose", "@vuna@prim_eff_childResize", "@vuna@prim_eff_execPath", "@vuna@prim_eff_realPath", "@vuna@host@sleep", "@vuna@host@fileMtime", "@vuna@host@fileSize", "@vuna@host@execPath", "@vuna@host@realPath", "@vuna@host@tryRunIn", "@vuna@host@tryReadFileRange", "@vuna@host@tryReadFile", "@vuna@host@tryWriteFile", "@vuna@host@tryWriteFileAtomic", "@vuna@host@tryReadDir", "@vuna@host@tryIsDirectory", "@vuna@host@tryMakeDir", "@vuna@host@tryRemoveFile", "@vuna@host@tryRemoveTree", "@vuna@host@tryRename", "@vuna@host@trySymlink", "@vuna@host@tryMakeDirExclusive", "@vuna@host@isTty"]
-    threadIntrinsicNames
+  ["effTimeUs", "effTimeUs_host", "@vuna@prim_eff_sleep", "@vuna@prim_eff_spawn", "@vuna@prim_eff_wait", "@vuna@prim_eff_runIn", "@vuna@prim_eff_spawnPiped", "@vuna@prim_eff_spawnPty", "@vuna@prim_eff_childWrite", "@vuna@prim_eff_childRead", "@vuna@prim_eff_childClose", "@vuna@prim_eff_childResize", "@vuna@prim_eff_execPath", "@vuna@prim_eff_realPath", "@vuna@host@sleep", "@vuna@host@fileMtime", "@vuna@host@fileSize", "@vuna@host@execPath", "@vuna@host@realPath", "@vuna@host@tryRunIn", "@vuna@host@tryReadFileRange", "@vuna@host@tryReadFile", "@vuna@host@tryWriteFile", "@vuna@host@tryWriteFileAtomic", "@vuna@host@tryReadDir", "@vuna@host@tryIsDirectory", "@vuna@host@tryMakeDir", "@vuna@host@tryRemoveFile", "@vuna@host@tryRemoveTree", "@vuna@host@tryRename", "@vuna@host@trySymlink", "@vuna@host@tryMakeDirExclusive", "@vuna@host@isTty"]
 
 -- | 名字 → 内建声明的查询表（由 `allIntrinsics` 一次性建好，供 `findIntrinsic` 用）。
 intrinsicTbl : HashMap String Intrinsic

@@ -1,5 +1,0 @@
-ops=6208512
-n=2048
-targets=native,wasm
-cc_flags=-pthread
-timeout_ms=30000

@@ -176,7 +176,7 @@ runWith host env d = runWithOn (\_, _ => pure MkUnit) host env d
 export runWithOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Driver -> Eff r (List CaseResult)
 runWithOn sink host env d = runProjectWithOn sink host d.driverOpts.driverEngine env (selectedOf d)
 
--- | 标准效果行的执行：`optsJobs > 1` 时按 LPT 并行（每桶独立 `Env`）。
+-- | 标准效果行的执行（进程内顺序；进程级并行由 CLI 子进程 worker 承担）。
 export runIO : Env -> Driver -> Eff [] (List CaseResult)
 runIO env d = runIOWith (\_, _ => pure MkUnit) env d
 
