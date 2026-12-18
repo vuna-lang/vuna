@@ -30,9 +30,11 @@ PR 只走轻量检查，绿灯后进入合并队列，由队列保持线性历�
 ## 目录
 
 ```text
-packages/shared/     base / prelude / ir / frontend / loader / compiler-base / plugin-kit
-packages/compiler/   vunac（单一入口）/ driver / core / elab / lowering / native
-packages/tools/      test / toolkit-core / json / obs / vunac-tool-api
+packages/prelude/    Core 内建层
+packages/base/       标准库与 Obs
+packages/compiler/   编译器库
+packages/test/       测试夹具库
+packages/vuna/       单一 vuna 入口应用
 bench/               手动性能基准
 vscode/              编辑器扩展
 docs/                精简后的架构、语言、编译器、工具与流程说明

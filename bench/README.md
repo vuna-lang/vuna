@@ -9,7 +9,7 @@
 | `bench/artifact.sh`        | **产物基线**：`.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix develop .#check -c bash bench/artifact.sh`  |
 | `bench/compiler.sh`        | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                          | `bash bench/compiler.sh`                         |
 | `bench/compiler-phases.sh` | 把 `VUNA_NATIVE_GC_LOG` 的 `live` / `mapped` 按 `VUNA_LOG=info` 的阶段边界分桶                                                             | `sh bench/compiler-phases.sh -- <vuna args...>`  |
-| `bench/native.sh`          | 编译器编到 **native** 后的端到端（`check packages/shared/base` / `--full` 加 compiler / `--growth`）                                       | `bash bench/native.sh`（需 `result-native`）     |
+| `bench/native.sh`          | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                       | `bash bench/native.sh`（需 `result-native`）     |
 
 ## 口径
 
@@ -164,7 +164,7 @@ bash bench/record.sh --only artifacts                                 # 录一�
 用例：`minimal`（最小可执行程序：纯 Int，runtime + 最小 base 闭包）、`hello`（最小效应
 程序：多一层 `Base.Effect.Core` 的 handler 面）、`defs-10/100/1000`（单文件顶层定义数；入口体是直连的
 左嵌套加法链，同时钉住精化入口按表达式规模派生的预算）、`mods-10/100`（包内模块数）、
-`self`（`packages/compiler/vunac`；wasm 不支持该目标）。
+`self`（`packages/vuna`；wasm 不支持该目标）。
 
 口径：
 

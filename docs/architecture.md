@@ -16,19 +16,22 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 
 唯一装配：`compile` / `build` / `pack` 与语言夹具共用这条链；`check` 只跑精化与代码生成检查。
 
-## 包与区域
+## 包
 
-- `packages/shared/`：`base`（标准库）、`prelude`（内建层）、`compiler-base`、`ir`、
-  `vunac-frontend`、`vunac-loader`、`plugin-kit`（命令解析/帮助纯模型）。
-- `packages/compiler/`：`vunac`（单一 `vuna` 入口）、`vunac-driver`、`vunac-core`、
-  `vunac-elab`、`vunac-lowering`、`vunac-native`。
-- `packages/tools/`：`test`、`toolkit-core`、`json`、`obs`、`vunac-tool-api`。
+仓库只有五个包：
+
+- `packages/prelude/`：语言内建层 `Core`，随安装分发并作为隐式内建层加载。
+- `packages/base/`：标准库 `Base.*` 与应用可观测性库 `Obs`。
+- `packages/compiler/`：前端、加载器、精化、降级、native 后端、编译器 API 与驱动。
+- `packages/test/`：测试夹具库 `Test.*`，不依赖编译器，作为各包 `[test-dependencies]`。
+- `packages/vuna/`：唯一入口应用，无 `lib/`；编译器命令与 `test` 命令的实现都在
+  `apps/` 下，通过 `[app-dependencies]` 组合 compiler 与 test 库。
 
 ## 统一入口
 
 只有一个可执行文件 `vuna`：编译器命令（`check` / `build` / `compile` / `pack` / `help` /
 `version`）与 `test` 同进程分发，没有插件发现、describe 协议或 `VUNA_EXEC_PATH`。
-`prelude` 源码（`packages/shared/prelude`）随安装分发到 vuna home 的
+`prelude` 源码（`packages/prelude`）随安装分发到 vuna home 的
 `lib/vuna/packages/prelude`；编译器与工具运行时从源码加载 `Core`，不再内嵌精化产物。
 
 ## 运行时与效应

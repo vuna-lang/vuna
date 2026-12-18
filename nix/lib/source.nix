@@ -9,15 +9,8 @@
   graph,
 }:
 let
-  # 包目录的区域（`packages/<region>/<pkg>`）；`graph.nix` 校验成员的路径形状。
-  regions = [
-    "shared"
-    "compiler"
-    "tools"
-  ];
-
-  # 短目录名 → 仓库内路径（`packages/<region>/<pkg>`）。
-  pkgPathOf = dir: "packages/${graph.regionOf.${dir}}/${dir}";
+  # 目录名 → 仓库内路径（`packages/<pkg>`）。
+  pkgPathOf = dir: "packages/${dir}";
 
   # 去掉 store-path 字符串的 context：`builtins.path` 会把复制出来的子树作为依赖，
   # 原树不必再单独进 closure；带 context 的 store path 也不能用 `/. +` 拼接。
@@ -43,11 +36,9 @@ let
         else if lib.head segs != "packages" then
           false
         else if n == 2 then
-          lib.elem (lib.elemAt segs 1) regions
+          lib.elem (lib.elemAt segs 1) deps
         else if n == 3 then
-          lib.elem (lib.elemAt segs 2) deps
-        else if n == 4 then
-          lib.elem (lib.elemAt segs 3) [
+          lib.elem (lib.elemAt segs 2) [
             "lib"
             "apps"
             "vuna.toml"
@@ -67,16 +58,14 @@ let
 in
 {
   inherit
-    regions
     pkgPathOf
     srcFor
     dirSrc
     ;
 
-  # 生态包源码树（对外导出为 `.#src-vuna-base` / `.#src-vuna-obs`）：构建只取子树，与整棵树解耦。
-  vunaBase = dirSrc "vuna-base-src" "packages/shared/base";
-  vunaObs = dirSrc "vuna-obs-src" "packages/tools/obs";
+  # 生态包源码树（对外导出为 `.#src-vuna-base`）：构建只取子树，与整棵树解耦。
+  vunaBase = dirSrc "vuna-base-src" "packages/base";
 
   # 随编译器分发的内建层源码（安装到 `lib/vuna/packages/prelude`）。
-  vunaPrelude = dirSrc "vuna-prelude-src" "packages/shared/prelude";
+  vunaPrelude = dirSrc "vuna-prelude-src" "packages/prelude";
 }

@@ -19,16 +19,16 @@ let
     vunaBase
     vunaPrelude
     ;
-  inherit (graph.closure) vunac;
+  vunaSrcDeps = graph.closure.vuna;
   inherit (artifacts) installVersionModule;
 
-  vunaLib = libs.libPkgs.vunac;
+  vunaLib = libs.libPkgs.vuna;
   compiler = anchor.pkg;
 
   # 当前源码 built 的 native 统一二进制（开发 / 门禁口径，也在自举链之外）。
   vunaNativeBuild = ''
     mkdir -p "$out/bin"
-    cp -r ${srcFor "native" vunac}/packages packages
+    cp -r ${srcFor "native" vunaSrcDeps}/packages packages
     chmod -R u+w packages
     ${installVersionModule}
     export VUNA_PKG_STATE="$TMPDIR/vuna-state"
@@ -36,7 +36,7 @@ let
     mkdir -p "$VUNA_PKG_STATE"
     cp -a --reflink=auto --no-preserve=mode ${vunaLib}/store/. "$VUNA_PKG_STATE/"
     chmod -R u+w "$VUNA_PKG_STATE"
-    ${compiler}/bin/vuna pack --target native --out "$TMPDIR/native" packages/compiler/vunac
+    ${compiler}/bin/vuna pack --target native --out "$TMPDIR/native" packages/vuna
     bin=$(find "$TMPDIR/native" -type f -path '*/bin/*' | head -n 1)
     [ -n "$bin" ] || { echo "vuna: pack produced no binary" >&2; exit 1; }
     cp "$bin" "$out/bin/vuna"
@@ -88,14 +88,14 @@ let
       mainProgram = "vuna";
       strip = false;
       build = ''
-        cp -r ${srcFor "native" vunac}/packages packages
+        cp -r ${srcFor "native" vunaSrcDeps}/packages packages
         chmod -R u+w packages
         ${installVersionModule}
         mkdir -p "$out/bin" "$out/lib/vuna" "$TMPDIR/state"
         export VUNA_PKG_STATE="$TMPDIR/state"
         export VUNA_ELAB_FULL=1
         export VUNA_IFACE_WRITE_OFF=1
-        ${prev}/bin/vuna pack --target native --opt 3 --out "$TMPDIR/stage" packages/compiler/vunac
+        ${prev}/bin/vuna pack --target native --opt 3 --out "$TMPDIR/stage" packages/vuna
         bin=$(find "$TMPDIR/stage" -type f -path '*/bin/*' | head -n 1)
         [ -n "$bin" ] || { echo "stage: pack produced no binary" >&2; exit 1; }
         cp "$bin" "$out/bin/vuna"

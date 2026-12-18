@@ -58,7 +58,6 @@ let
           # 自举锚点（stage0，`bootstrap.lock` 固定的上一版 vuna 二进制）。
           release-vuna = anchor.pkg;
           src-vuna-base = source.vunaBase;
-          src-vuna-obs = source.vunaObs;
         };
 
       treefmt = import ./build/formatter.nix { inherit pkgs; };

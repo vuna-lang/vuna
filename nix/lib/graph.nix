@@ -1,7 +1,7 @@
 # 从 vuna.toml 派生包图：成员、直接依赖、传递闭包、拓扑序、是否有入口。
 #
 # 语言侧的 manifest 解析在
-# `packages/shared/vunac-frontend/lib/Vunac/Frontend/Manifest.vuna`；这里只读同一份 TOML，
+# `packages/compiler/lib/Vunac/Frontend/Manifest.vuna`；这里只读同一份 TOML，
 # 供 `srcFor` 的源码过滤与派生图使用。依赖值支持三种写法：
 #
 #   vuna-base = "../base"
@@ -59,26 +59,18 @@ let
     in
     concatStringsSep "/" (go [ ] (splitPath p));
 
-  # 成员与依赖都必须是 `packages/<region>/<dir>`；region ∈ shared / compiler / tools。
-  regions = [
-    "shared"
-    "compiler"
-    "tools"
-  ];
-
-  # 路径 → `{ region, dir }`。
+  # 成员与依赖都必须是 `packages/<dir>`。
   entryOfPath =
     p:
     let
       parts = splitPath (normalizePath p);
     in
-    if length parts == 3 && head parts == "packages" && elem (elemAt parts 1) regions then
+    if length parts == 2 && head parts == "packages" then
       {
-        region = elemAt parts 1;
-        dir = elemAt parts 2;
+        dir = elemAt parts 1;
       }
     else
-      throw "nix/lib/graph.nix: 成员 / 依赖路径必须是 packages/<shared|compiler|tools>/<dir>：${p}";
+      throw "nix/lib/graph.nix: 成员 / 依赖路径必须是 packages/<dir>：${p}";
 
   dirOfPath = p: (entryOfPath p).dir;
 
@@ -86,23 +78,16 @@ let
   members = rootManifest.workspace.members;
   dirs = map dirOfPath members;
 
-  regionOf = listToAttrs (
-    map (p: {
-      name = (entryOfPath p).dir;
-      value = (entryOfPath p).region;
-    }) members
-  );
-
   dupCheck =
     if length (unique dirs) == length dirs then
       true
     else
-      throw "nix/lib/graph.nix: 包目录名在不同区域重名：${concatStringsSep ", " dirs}";
+      throw "nix/lib/graph.nix: 成员目录重名：${concatStringsSep ", " dirs}";
 
   manifests = listToAttrs (
     map (dir: {
       name = dir;
-      value = builtins.fromTOML (readFile (root + "/packages/${regionOf.${dir}}/${dir}/vuna.toml"));
+      value = builtins.fromTOML (readFile (root + "/packages/${dir}/vuna.toml"));
     }) dirs
   );
 
@@ -133,7 +118,7 @@ let
     map (
       alias:
       let
-        target = dirOfPath "packages/${regionOf.${dir}}/${dir}/${depPathOf dir deps.${alias}}";
+        target = dirOfPath "packages/${dir}/${depPathOf dir deps.${alias}}";
       in
       if nameOf.${target} != alias then
         throw "nix/lib/graph.nix: ${dir} 的依赖别名 ${alias} 指向 ${target}（包名 ${nameOf.${target}}）"
@@ -184,7 +169,7 @@ let
   hasApp = listToAttrs (
     map (dir: {
       name = dir;
-      value = pathExists (root + "/packages/${regionOf.${dir}}/${dir}/apps/Main.vuna");
+      value = pathExists (root + "/packages/${dir}/apps/Main.vuna");
     }) dirs
   );
 in
@@ -198,7 +183,6 @@ assert dupCheck;
     dirs
     hasApp
     nameOf
-    regionOf
     topo
     ;
 }

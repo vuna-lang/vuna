@@ -1,0 +1,148 @@
+-- | 工具命令的参数解析门面与输入/输出路径守卫。
+--
+-- 纯解析在 [Apps.Cli.Args]（不依赖编译器）；本模块只做三件事：把解析失败转成
+-- `Check` 文案、提供工具侧「已删 flag」提示表（其余回落编译器包的真源）、以及读盘守卫
+-- 与路径工具。
+--
+-- 读盘守卫：内建 `fsIsDirectory` 对不存在的路径会抛宿主异常，所以所有来自用户的路径都必须
+-- 先 `fsFileExists` 再 `fsIsDirectory`；[Apps.Tool.Cli.Args.readText] /
+-- [Apps.Tool.Cli.Args.requireExists] / [Apps.Tool.Cli.Args.requireDirectory] 是唯一入口。这些守卫与
+-- 目录创建显式在 `Eff r` 里（错误仍用 `Check` 携带）；纯 flag 解析 API 保持纯函数。
+module Apps.Tool.Cli.Args where
+
+import Base
+import Apps.Cli.Args
+import Apps.Cli.Command
+import Vunac.Base.Check
+import Base.Effect.Fs as EffFs
+import Base.Effect.CoreApi as EffTypes
+import Base.Effect.Process as EffProcess
+
+-- | 工具命令共用入口：`cmd` 只用于错误文案，`specs` 是允许的 flag 表，`args` 是去掉子命令后
+-- 的参数。
+export parseToolArgs : String -> List ArgSpec -> List String -> Check Parsed
+parseToolArgs cmd specs args =
+  case Apps.Cli.Args.parseToolArgsOut cmd specs args of
+    POk parsed => OkC parsed
+    PErr e => err (Apps.Cli.Args.argErrText cmd e)
+
+-- | 与 [parseToolArgs] 相同，但对未知 flag 追加「最近候选」建议与已删提示。
+export parseCmdArgsOf : String -> List ArgSpec -> List String -> Check Parsed
+parseCmdArgsOf cmd specs args =
+  case Apps.Cli.Args.parseCmdArgsOut cmd specs args of
+    POk parsed => OkC parsed
+    PErr e => err (Apps.Cli.Args.argErrTextHinted (\_ => Nothing) cmd specs e)
+
+-- | 按路径在给定命令表里解析参数（插件自己的表用）。
+export parseTableArgs : String -> List Cmd -> List String -> List String -> Check Parsed
+parseTableArgs prog cmds path args =
+  case findCmdIn path cmds of
+    Nothing => err "internal: command not described: ${commandLabel path}"
+    Just c => parseCmdArgsOf "${prog} ${commandLabel path}" (flagSpecsOf c) args
+
+-- ---------------------------------------------------------------
+-- 读盘守卫（禁止在不存在路径上调 fsIsDirectory）
+-- ---------------------------------------------------------------
+-- | 读一个文本文件：先判存在、再判目录，最后才读。
+export readText : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check String)
+readText path =
+  do
+    exists <- fsFileExists path
+    if exists then
+      do
+        isDir <- fsIsDirectory path
+        if isDir then
+          pure (err "is a directory: ${path}")
+        else
+          do
+            content <- fsReadFile path
+            pure (OkC content)
+    else
+      pure (err "no such file: ${path}")
+
+-- | 要求路径存在（文件或目录均可）。
+export requireExists : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check Int)
+requireExists path =
+  do
+    exists <- fsFileExists path
+    pure (if exists then OkC 0 else err "no such file: ${path}")
+
+-- | 要求路径存在且是目录。
+export requireDirectory : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check Int)
+requireDirectory path =
+  do
+    exists <- fsFileExists path
+    if exists then
+      do
+        isDir <- fsIsDirectory path
+        pure (if isDir then OkC 0 else err "not a directory: ${path}")
+    else
+      pure (err "no such directory: ${path}")
+
+-- ---------------------------------------------------------------
+-- 目录创建（fsMakeDir 只建一层）
+-- ---------------------------------------------------------------
+-- | 路径的父目录：无 `/` 且非绝对路径给 `"."`，绝对路径的根给 `"/"`。
+export parentOf : String -> String
+parentOf path =
+  let
+    parent = parentText path
+  in if parent == "" then if startsWith "/" path then "/" else "." else parent
+
+-- | 内部：按最后一个 `/` 拆出父目录文本（可能为空，由 [Apps.Tool.Cli.Args.parentOf] 兜底）。
+parentText : String -> String
+parentText path =
+  case splitLastSlash (strUnpack path) [] [] of
+    (parent, _) => parent
+
+-- | 内部：在最后一个 `/` 处把路径拆成 `Pair 父 名`，两段都按原字节还原。
+splitLastSlash : List Int -> List Int -> List String -> (String, String)
+splitLastSlash [] current parts = (joinSlashParts parts, strPack (reverse current))
+splitLastSlash (c :: rest) current parts =
+  if c == 47 then
+    splitLastSlash rest [] (strPack (reverse current) :: parts)
+  else
+    splitLastSlash rest (c :: current) parts
+
+-- | 内部：把按 `/` 拆出的片段拼回。`parts` 是倒序累积的，拼接前先 reverse（否则绝对路径会
+-- 丢首斜杠）。
+joinSlashParts : List String -> String
+joinSlashParts parts = joinSlashPartsGo (reverse parts)
+
+-- | 内部：`joinSlashParts` 的正序拼接。
+joinSlashPartsGo : List String -> String
+joinSlashPartsGo [] = ""
+joinSlashPartsGo [part] = part
+joinSlashPartsGo (part :: rest) = "${part}/${joinSlashPartsGo rest}"
+
+-- | 递归创建所有缺失的目录；已存在返回 0，fuel 耗尽返回 1（`fsMakeDir` 对已存在路径返回 0）。
+--
+-- 递归不沿输入结构下降（[Apps.Tool.Cli.Args.parentOf] 返回 `String`），用显式 fuel（字节长度
+-- 上界）守卫。
+export ensureDirPath : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
+ensureDirPath path = ensureDirPathGo (strLength path + 2) path
+
+-- | 内部：`ensureDirPath` 的带 fuel 递归实现（`""` / `"."` / `"/"` 视为已到根）。
+ensureDirPathGo : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) Int
+ensureDirPathGo fuel path =
+  if fuel <= 0 then
+    pure 1
+  else if path == "" || path == "." || path == "/" then
+    pure 0
+  else
+    do
+      safe <- pathExistsDirSafe path
+      if safe then
+        pure 0
+      else
+        do
+          _ <- ensureDirPathGo (fuel - 1) (parentOf path)
+          safe2 <- pathExistsDirSafe path
+          if safe2 then pure 0 else fsMakeDir path
+
+-- | 内部：路径存在且是目录；不存在返回 `False`（不抛异常）。
+pathExistsDirSafe : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+pathExistsDirSafe path =
+  do
+    exists <- fsFileExists path
+    if exists then fsIsDirectory path else pure False
