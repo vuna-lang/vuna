@@ -152,14 +152,14 @@ spillBody : List Instr
 spillBody =
   [
     ILabel ".L0",
-    IMov (OpMem (SlotRef 7)) (OpReg R15),
+    IMov (OpMem (PtrRef Rbp (nativeSlotOff 7))) (OpReg R15),
     IMov (OpReg R15) (OpReg R14),
     IMov (OpReg R14) (OpReg R13),
     IMov (OpReg R13) (OpReg R12),
     IMov (OpReg R12) (OpReg R10),
     IBinReg "add" R12 (OpReg Rbx),
     IBinReg "sub" Rbx (OpImm 1),
-    IMov (OpReg Rax) (OpMem (SlotRef 7)),
+    IMov (OpReg Rax) (OpMem (PtrRef Rbp (nativeSlotOff 7))),
     IMov (OpReg R10) (OpReg Rax),
     IJmp ".L0"
   ]
@@ -169,7 +169,7 @@ spillOut = Regs.foldSlotRoundTrips spillBody
 
 spillProblems : List String
 spillProblems =
-  if hasInstr (IMov (OpMem (SlotRef 7)) (OpReg R15)) spillOut then
+  if hasInstr (IMov (OpMem (PtrRef Rbp (nativeSlotOff 7))) (OpReg R15)) spillOut then
     ["spill: single-use slot round trip kept"]
   else if hasInstr (IMov (OpReg R11) (OpReg R15)) spillOut then
     []
@@ -211,13 +211,13 @@ argBody : List Instr
 argBody =
   [
     IMov (OpReg Rax) (OpReg Rdi),
-    IMov (OpMem (SlotRef 0)) (OpReg Rax),
+    IMov (OpMem (PtrRef Rbp (nativeSlotOff 0))) (OpReg Rax),
     IMov (OpReg Rax) (OpReg Rsi),
-    IMov (OpMem (SlotRef 1)) (OpReg Rax),
+    IMov (OpMem (PtrRef Rbp (nativeSlotOff 1))) (OpReg Rax),
     ILabel ".L0",
-    IMov (OpReg Rax) (OpMem (SlotRef 0)),
-    IBinReg "add" Rax (OpMem (SlotRef 1)),
-    IMov (OpMem (SlotRef 0)) (OpReg Rax),
+    IMov (OpReg Rax) (OpMem (PtrRef Rbp (nativeSlotOff 0))),
+    IBinReg "add" Rax (OpMem (PtrRef Rbp (nativeSlotOff 1))),
+    IMov (OpMem (PtrRef Rbp (nativeSlotOff 0))) (OpReg Rax),
     IJmp ".L0"
   ]
 
@@ -226,7 +226,7 @@ argReps = (Regs.promoteLoops [(0, NClsScalar), (1, NClsScalar)] argBody).rpBody
 
 argProblems : List String
 argProblems =
-  if not (hasInstr (IMov (OpReg Rax) (OpMem (SlotRef 0))) argReps) then
+  if not (hasInstr (IMov (OpReg Rax) (OpMem (PtrRef Rbp (nativeSlotOff 0)))) argReps) then
     []
   else
     ["args: loop-carried params did not stay in their incoming registers"]
