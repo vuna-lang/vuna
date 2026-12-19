@@ -1,7 +1,7 @@
--- | 高阶 / 作用域 Error：行标签 = `ExnOp`（以结果类型为最后索引），操作 `ThrowExn` 与 `Try`。
+-- | 作用域 Error：行标签 = `ExnOp`（以结果类型为最后索引），操作只有 `ThrowExn`。
 --
--- `Try` 携带一个 `Scoped a` 一等子计算；handler 用 `handleScoped` 在同一 handler 下
--- 重新运行它，实现 scoped handler——其余效应仍由外层运行时 handler 处理。
+-- `tryWith` 在子计算内安装临时 handler，捕获 `ThrowExn` 后把结果提升回外层 `ExnOp` 行；
+-- 与 `Base.Effect.Error` 同一机制，不需要擦行的一等子计算或运行时 self 原语。
 module Base.Effect.ScopedError where
 
 import Core
@@ -9,35 +9,33 @@ import Base.Effect.Core
 import Base.Class.Monad
 import Base.Data.Result
 
--- | exn 操作：`ThrowExn msg`（结果索引任意，不恢复续延）与 `Try sub`（结果 `Result a`）。
+-- | exn 操作：`ThrowExn msg`（结果索引任意，不恢复续延）。
 export data ExnOp(..) : Type -> Type where
   -- | 抛出错误消息。
   ThrowExn : {a : Type} -> String -> ExnOp a
-  -- | 在同一 exn handler 下运行子计算 `sub`，返回 `Result a`。
-  Try : {a : Type} -> Scoped a -> ExnOp (Result a)
 
 -- | 通过命名实例抛异常；返回类型任意（不恢复续延）。
 export throwExn : String -> {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a
 throwExn msg = sendCore (EffLabel ExnOp) "exn" (ThrowExn msg)
 
--- | 把子计算 `comp` 包成 `Try` 操作交给 handler，返回 `Result a`（`Ok` 值 / `Err` 消息）。
-export tryWith : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> Eff (EffLabel ExnOp :: r) (Result a)
-tryWith comp = sendCore (EffLabel ExnOp) "exn" $ Try $ scope comp
-
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。
 export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (i -> b) -> b) -> Eff (EffLabel ExnOp :: r) a -> Eff r b
 handleExn ret opH comp = handleCoreAt (EffLabel ExnOp) "exn" ret opH comp
 
--- | 内部：handler 的操作解释——`ThrowExn` 变 `Err`；`Try` 用 `handleScoped` 在同一 handler 下运行子计算。
+-- | 内部：handler 的操作解释——`ThrowExn` 变 `Err`（不恢复续延）。
 exnOpH : {a : Type} -> (i : Type) -> (o : ExnOp i) -> (i -> Result a) -> Result a
 exnOpH i op k =
   case op of
     ThrowExn s => Err s
-    Try sub => k (handleScoped sub)
 
 -- | 把 `ExnOp` 收成 `Result`；结果行删除 `ExnOp`。
 export runExn : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> Eff r (Result a)
 runExn comp = handleExn (\a => Ok a) exnOpH comp
+
+-- | 作用域 catch：在 `comp` 内安装临时 `ExnOp` handler，成功给 `Ok`、抛出给 `Err`；
+-- 结果提升回外层 `ExnOp` 行，后续仍可由外层 handler 处理。
+export tryWith : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> Eff (EffLabel ExnOp :: r) (Result a)
+tryWith comp = weaken (handleExn (\a => Ok a) exnOpH comp)
 
 -- | 作用域 catch：成功原样返回，`Err s` 交给 `fallback`（仍在该 exn handler 下继续）。
 export catchExn : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> (String -> Eff (EffLabel ExnOp :: r) a) -> Eff (EffLabel ExnOp :: r) a

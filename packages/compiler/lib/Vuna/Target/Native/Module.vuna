@@ -5411,11 +5411,12 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                       Nothing => probeLowered
                   directEffectOn = Maybe.isJust directLowered
                   machineOn = not directEffectOn && usesMachineLoop reachPre
+                  safeData = DirectEffect.safeDataFamilies unit0.irUnitTyDecls
                   mixedLower =
                     if Maybe.isJust probeLowered then
                       Nothing
                     else
-                      DirectEffect.lowerMixed seeds0 defs
+                      DirectEffect.lowerMixedWithSafeData safeData seeds0 defs
                   _ = case mixedLower of
                         Nothing => 0
                         Just mixed => obsCountAt 2 "native.direct.mixed.direct" mixed.mlDirectCount

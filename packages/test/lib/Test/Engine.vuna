@@ -273,7 +273,7 @@ runBodyWith host env body =
     go : MutRef.MutRef Bundle -> Eff (MutOp :: r) Bundle
     go ref =
       do
-        _ <- joinEffNilOuter $ handleTest host env ref $ handleAction body
+        _ <- joinEffNilOuter $ handleTest host env ref (dropEffHead body)
         MutRef.read ref
   in withMutRef emptyBundle go
 
@@ -282,15 +282,6 @@ runBodyWith host env body =
 handleTest : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> MutRef.MutRef Bundle -> Eff [TestEnv] Unit -> Eff Nil (Eff (MutOp :: r) (Bundle, Unit))
 handleTest host env ref body =
   handleCoreAt (EffLabel TestEnv) "test" (bodyRet ref) (testOpHWith host env ref) body
-
--- | 内部：装 `TestActionOp` handler（`ret` 恒等），行里剩 `TestEnv`。
--- `TestActionOp` 必须在运行时位于 DLS 栈顶：`handleScoped` 取栈顶帧的 `ret`，只有它才是恒等。
-handleAction : Eff [TestActionOp, TestEnv] Unit -> Eff [TestEnv] Unit
-handleAction comp = handleCoreAt (EffLabel TestActionOp) "action" (\x => x) actionOpH comp
-
--- | 内部：`RunAction` 在当前帧下运行子计算；其余效应由外层 handler 链解释。
-actionOpH : {b : Type} -> (i : Type) -> (o : TestActionOp i) -> (i -> b) -> b
-actionOpH i (RunAction sub) k = k $ MkScopedValue $ handleScopedDirect sub
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
 bodyRet : {r : Row} -> MutRef.MutRef Bundle -> Unit -> Eff (MutOp :: r) (Bundle, Unit)

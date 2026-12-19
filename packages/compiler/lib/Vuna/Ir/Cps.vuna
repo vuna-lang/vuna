@@ -1,11 +1,11 @@
--- Vuna.Ir.Cps：把 `Eff` / `Scoped` 的 thunk 降到显式 CPS。
+-- Vuna.Ir.Cps：把 `Eff` 的 thunk 降到显式 CPS。
 --
 -- 只改写**效应 thunk**，纯代码保持直接风格：
---   * `MkEff` / `MkScoped` 的 lambda 增加 continuation 参数 `k`；
+--   * `MkEff` 的 lambda 增加 continuation 参数 `k`；
 --   * thunk 的运行点（`case e of MkEff f => f u`、`runThunk e u`）追加 `k`；
---   * `prim_effectPerformId` / `prim_effectHandleId` / `prim_effectSelf` 换成 CPS
+--   * `prim_effectPerformId` / `prim_effectHandleId` 换成 CPS
 --     运行时符号（`@ir@cps@*`），由后端实现；
---   * `runPure` / `runEff` / `runMain` / `handleScoped` 是 trampoline 边界，传 identity。
+--   * `runPure` / `runEff` / `runMain` 是 trampoline 边界，传 identity。
 --
 -- `cpsExpr` 的 continuation 是**运行时值**（`Ir` 表达式），不是编译器函数：这样递归
 -- 只发生在子项上，终止性检查能看到结构下降。纯代码只重建，不改调用约定。
@@ -33,7 +33,7 @@ import Vuna.Ir.Analysis
 -- ---------------------------------------------------------------
 -- 协议名字
 -- ---------------------------------------------------------------
--- | CPS 版 perform / handle / self。只有本模块产生；不在 `Ir.Runtime` 契约里，
+-- | CPS 版 perform / handle。只有本模块产生；不在 `Ir.Runtime` 契约里，
 -- 因为它们是后端 lowering 的内部约定，不是用户面内建。
 export irCpsPerformName : IrRtSym
 irCpsPerformName = RtM RtIrCpsPerform
@@ -41,17 +41,11 @@ irCpsPerformName = RtM RtIrCpsPerform
 export irCpsHandleName : IrRtSym
 irCpsHandleName = RtM RtIrCpsHandle
 
-export irCpsSelfName : IrRtSym
-irCpsSelfName = RtM RtIrCpsSelf
-
 export irMPerformName : IrRtSym
 irMPerformName = RtM RtIrMPerform
 
 export irMHandleName : IrRtSym
 irMHandleName = RtM RtIrMHandle
-
-export irMSelfName : IrRtSym
-irMSelfName = RtM RtIrMSelf
 
 -- | 机器转移：mode 6 里 continuation 调用一律 `@ir@m@apply`（返回 Control），
 -- 由机器循环单层派发；这是「续延不返回值」的唯一形态。
@@ -66,13 +60,6 @@ irMRunName = RtM RtIrMRun
 
 export irMDoneName : IrRtSym
 irMDoneName = RtM RtIrMDone
-
--- | `Scoped` 的运行时类型 / 构造子名（`Base.Effect.Core.Scoped`）。
-export irScopedTypeName : String
-irScopedTypeName = "Base.Effect.Core.Scoped"
-
-export irScopedMkCtor : String
-irScopedMkCtor = "Base.Effect.Core.Scoped.MkScoped"
 
 -- | trampoline 边界的定义名。
 runThunkName : String
@@ -90,9 +77,6 @@ runMainName = "Core.runMain"
 -- | 延迟 answer 的恢复入口（`MkSeed` 快照重新驱动续延）。
 runDetachedName : String
 runDetachedName = "Base.Effect.Core.runDetached"
-
-handleScopedName : String
-handleScopedName = "Base.Effect.Core.handleScoped"
 
 -- | 预算按项规模派生（每节点最多几步）：固定 200000 对超大单元会让某个 pass 静默半途而废
 -- （函数体原样返回），产物因此既不是纯 IR 也不是 CPS。派生后耗尽不可由输入规模触发。
@@ -241,11 +225,9 @@ mapFieldsDirect fuel xs =
       [] => []
       p :: rest => (firstOf p, transformDirect (fuel - 1) (secondOf p)) :: mapFieldsDirect (fuel - 1) rest
 
--- | thunk 构造子：`MkEff` 或 `MkScoped`。
+-- | thunk 构造子：`MkEff`。
 isThunkCtor : String -> String -> Bool
-isThunkCtor family ctor =
-  family
-    == irEffTypeName && ctor == irEffMkCtor || family == irScopedTypeName && ctor == irScopedMkCtor
+isThunkCtor family ctor = family == irEffTypeName && ctor == irEffMkCtor
 
 isThunkAlt : IrAlt -> Bool
 isThunkAlt alt =
@@ -253,7 +235,7 @@ isThunkAlt alt =
     Just (family, ctor) => isThunkCtor family ctor
     Nothing => False
 
--- | 一个 case 分支引入的 thunk binder（只对 `MkEff` / `MkScoped` 分支）。
+-- | 一个 case 分支引入的 thunk binder（只对 `MkEff` 分支）。
 thunkBindersOfAlt : IrAlt -> List IrBinder
 thunkBindersOfAlt alt = if isThunkAlt alt then runtimeBinders alt.irAltBinders else []
 
@@ -387,7 +369,6 @@ cpsApp fuel env e k =
         case sym of
           RtC RtEffectPerformId => cpsThunkCall (fuel - 1) (IrRt irCpsPerformName) args k
           RtC RtEffectHandleId => cpsThunkCall (fuel - 1) (IrRt irCpsHandleName) args k
-          RtC RtEffectSelf => cpsThunkCall (fuel - 1) (IrRt irCpsSelfName) args k
           _ => cpsPureApp (fuel - 1) env args head k
       IrCtor _ _ _ _ => cpsPureApp (fuel - 1) env args head k
       IrProj _ _ _ _ => cpsPureApp (fuel - 1) env args head k
@@ -498,72 +479,6 @@ trampolineBody name (IrApp _ (IrApp _ (IrGlobal g) e) u) =
     Err ("CPS: unexpected trampoline shape: " ++ name)
 trampolineBody name _ = Err ("CPS: unexpected trampoline shape: " ++ name)
 
--- `handleScoped (MkScoped th) = prim_effectSelf th`：identity continuation。
-selfAlt : Int -> IrAlt -> String -> Result IrAlt
-selfAlt fuel alt name =
-  if fuel <= 0 then
-    Ok alt
-  else
-    case selfBody (fuel - 1) alt.irAltBody name of
-      Err msg => Err msg
-      Ok body1 => Ok (IrAlt alt.irAltCtor alt.irAltBinders body1)
-
-selfAlts : Int -> List IrAlt -> String -> Result (List IrAlt)
-selfAlts fuel alts name =
-  if fuel <= 0 then
-    Ok alts
-  else
-    case alts of
-      [] => Ok []
-      a :: rest =>
-        case selfAlt (fuel - 1) a name of
-          Err msg => Err msg
-          Ok a1 =>
-            case selfAlts (fuel - 1) rest name of
-              Err msg => Err msg
-              Ok rest1 => Ok (a1 :: rest1)
-
-selfBody : Int -> Ir -> String -> Result Ir
-selfBody fuel body name =
-  if fuel <= 0 then
-    Ok body
-  else
-    case body of
-      IrLam bs rt inner =>
-        case selfBody (fuel - 1) inner name of
-          Err msg => Err msg
-          Ok inner1 => Ok (IrLam bs rt inner1)
-      IrCast cFrom cTo inner =>
-        case selfBody (fuel - 1) inner name of
-          Err msg => Err msg
-          Ok inner1 => Ok (IrCast cFrom cTo inner1)
-      IrCase caseTy resTy scrut alts =>
-        case selfAlts (fuel - 1) alts name of
-          Err msg => Err msg
-          Ok alts1 => Ok (IrCase caseTy resTy scrut alts1)
-      IrApp _ (IrRt sym) th =>
-        case sym of
-          RtC RtEffectSelf => Ok (applyAll (IrRt irCpsSelfName) [th, identityCont])
-          _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrVar _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrGlobal _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrCtor _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrProj _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrRecUpd _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrRt _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrRtApp _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrInt _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrStr _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrBool _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrFloatLit _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrLet _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrApp _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrTail _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrIf _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrNatCase _ _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrConcatMany _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-      IrEffThunk _ _ _ _ _ => Err ("CPS: unexpected handleScoped shape: " ++ name)
-
 transformDef : Int -> IrDef -> Result IrDef
 transformDef fuel d =
   if fuel <= 0 then
@@ -573,10 +488,6 @@ transformDef fuel d =
       IrDef name arity deps sigTy body recOk initGuard span =>
         if name == runPureName || name == runEffName || name == runMainName then
           case trampolineBody name body of
-            Err msg => Err msg
-            Ok body1 => Ok (IrDef name arity deps sigTy body1 recOk initGuard span)
-        else if name == handleScopedName then
-          case selfBody (fuel - 1) body name of
             Err msg => Err msg
             Ok body1 => Ok (IrDef name arity deps sigTy body1 recOk initGuard span)
         else
@@ -729,9 +640,6 @@ mFreshK n ty = mkBinderAt (cpsSynthId 6 n 0) ("__mchK" ++ strFromInt n) ty
 -- | handler clause 的 kDone：尾位置 resume 用它作为段边界标记（`MkRestTail`）。
 mFreshTailK : Int -> IrTy -> IrBinder
 mFreshTailK n ty = mkBinderAt (cpsSynthId 7 n 0) ("__mchTK" ++ strFromInt n) ty
-
-mFreshR : Int -> IrTy -> IrBinder
-mFreshR n ty = mkBinderAt (cpsSynthId 8 n 0) ("__mchR" ++ strFromInt n) ty
 
 -- | λ 的结果类型是不是 `Eff r a`：机器化 CPS 据此区分 `a -> Eff r b` 与普通函数。
 -- `Eff` 的运行时实参记成 `[IrTyOpaque]`（结果类型不可命名时）；这里只比族名。
@@ -899,15 +807,14 @@ mHandlerLam fuel bs body =
     Just r =>
       let
         kd = mFreshTailK fuel (IrTyFun (boundTy body) ans)
-        rs = mFreshR fuel (IrTyFun IrTyOpaque ans)
       in IrLam
-        (append bs [kd, rs])
+        (append bs [kd])
         (Just ans)
-        (mScopedCalls (fuel - 1) rs (mCps (fuel - 1) r (IrVar kd) body))
+        (mCps (fuel - 1) r (IrVar kd) body)
 
 -- | 把 clause 的运行时参数分成协议前缀（op + resumption）与 answer 参数。
 -- answer 是函数时（`b = s -> Pair a s`），resumption 之后多出来的运行时参数属于答案
--- 函数；机器只按 `(op, k, kDone, runScoped)` 调用 clause，answer 参数留给另一层 lambda。
+-- 函数；机器只按 `(op, k, kDone)` 调用 clause，answer 参数留给另一层 lambda。
 -- 第 2 个运行时参数之后的擦除 binder 不是 answer 参数，留在外层 lambda。
 splitClauseParams : Maybe IrTy -> List IrBinder -> Maybe (List IrBinder, List IrBinder, IrBinder)
 splitClauseParams sigTy bs =
@@ -1166,7 +1073,6 @@ mHandlersAltM fuel m =
 mSym : IrRtSym -> IrRtSym
 mSym (RtM RtIrCpsPerform) = irMPerformName
 mSym (RtM RtIrCpsHandle) = irMHandleName
-mSym (RtM RtIrCpsSelf) = irMSelfName
 mSym x = x
 
 mSyms : Int -> Ir -> Ir
@@ -1416,7 +1322,7 @@ clauseGlobals t args =
           _ =>
             case flattenApp a of
               -- 部分应用的 clause（如 `processOpHIOWith onExit`）：剩余运行时参数仍是
-              -- (o, k)，同样要按 clause 补 kDone/runScoped。
+              -- (o, k)，同样要按 clause 补 kDone。
               (IrGlobal h, prefixArgs) => if isClauseGlobal t h && clauseArityOf t h - lenOf prefixArgs >= 2 then h :: clauseGlobals t rest else clauseGlobals t rest
               _ => clauseGlobals t rest
 
@@ -1519,97 +1425,11 @@ memName : String -> List String -> Bool
 memName x [] = False
 memName x (y :: rest) = if x == y then True else memName x rest
 
--- | handler clause 内对 `handleScoped` / `handleSelf` 的调用：改成机器给的
--- runScoped 参数（当前帧上的嵌套运行），`Scoped` 值直接交给它。
-scopedName : String
-scopedName = "Base.Effect.Core.handleScoped"
-
--- | 直接运行 scoped 子计算（没有续延）。机器上没有同步返回答案的入口，等价于
--- `handleScoped`（`TestActionOp` 的 `ret` 是恒等）；只改写到机器给的 runScoped 参数。
-scopedDirectName : String
-scopedDirectName = "Base.Effect.Core.handleScopedDirect"
-
-selfName : String
-selfName = "Base.Effect.Core.handleSelf"
-
-scopeName : String
-scopeName = "Base.Effect.Core.scope"
-
 cleanupPushName : String
 cleanupPushName = "Base.Effect.Core.pushCleanup"
 
 cleanupPopName : String
 cleanupPopName = "Base.Effect.Core.popCleanup"
-
-mScopedCalls : Int -> IrBinder -> Ir -> Ir
-mScopedCalls fuel rs e =
-  if fuel <= 0 then
-    e
-  else
-    case e of
-      IrApp appTy f a =>
-        let
-          f1 = mScopedCalls (fuel - 1) rs f
-          a1 = mScopedCalls (fuel - 1) rs a
-        in case f1 of
-          IrGlobal n => if n == scopedName || n == scopedDirectName then IrApp appTy (IrVar rs) a1 else if n == selfName then IrApp appTy (IrVar rs) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal scopeName) a1) else IrApp appTy f1 a1
-          _ => IrApp appTy f1 a1
-      IrRtApp sym args => IrRtApp sym (mScopedList (fuel - 1) rs args)
-      IrCtor fam ctor tys args => IrCtor fam ctor tys (mScopedList (fuel - 1) rs args)
-      IrProj b fam x resTy => IrProj (mScopedCalls (fuel - 1) rs b) fam x resTy
-      IrRecUpd b fam fs resTy => IrRecUpd (mScopedCalls (fuel - 1) rs b) fam (mScopedFields (fuel - 1) rs fs) resTy
-      IrCast cFrom cTo x => IrCast cFrom cTo (mScopedCalls (fuel - 1) rs x)
-      IrLet bs rhs body => IrLet bs (mScopedCalls (fuel - 1) rs rhs) (mScopedCalls (fuel - 1) rs body)
-      IrLam bs rt body => IrLam bs rt (mScopedCalls (fuel - 1) rs body)
-      IrIf c t el => IrIf (mScopedCalls (fuel - 1) rs c) (mScopedCalls (fuel - 1) rs t) (mScopedCalls (fuel - 1) rs el)
-      IrCase caseTy resTy sc alts => IrCase caseTy resTy (mScopedCalls (fuel - 1) rs sc) (mScopedAlts (fuel - 1) rs alts)
-      IrNatCase sc fr z su ca => IrNatCase (mScopedCalls (fuel - 1) rs sc) fr (mScopedAltM (fuel - 1) rs z) (mScopedAltM (fuel - 1) rs su) (mScopedAltM (fuel - 1) rs ca)
-      IrConcatMany xs => IrConcatMany (mScopedList (fuel - 1) rs xs)
-      IrEffThunk fam ctor u ar prim => IrEffThunk fam ctor u ar (mScopedCalls (fuel - 1) rs prim)
-      IrVar _ => e
-      IrGlobal _ => e
-      IrRt _ => e
-      IrInt _ => e
-      IrStr _ => e
-      IrBool _ => e
-      IrFloatLit _ => e
-      IrTail _ => e
-
-mScopedList : Int -> IrBinder -> List Ir -> List Ir
-mScopedList fuel rs xs =
-  if fuel <= 0 then
-    xs
-  else
-    case xs of
-      [] => []
-      x :: rest => mScopedCalls (fuel - 1) rs x :: mScopedList (fuel - 1) rs rest
-
-mScopedFields : Int -> IrBinder -> List (String, Ir) -> List (String, Ir)
-mScopedFields fuel rs fs =
-  if fuel <= 0 then
-    fs
-  else
-    case fs of
-      [] => []
-      p :: rest => (firstOf p, mScopedCalls (fuel - 1) rs (secondOf p)) :: mScopedFields (fuel - 1) rs rest
-
-mScopedAlts : Int -> IrBinder -> List IrAlt -> List IrAlt
-mScopedAlts fuel rs alts =
-  if fuel <= 0 then
-    alts
-  else
-    case alts of
-      [] => []
-      a :: rest => IrAlt a.irAltCtor a.irAltBinders (mScopedCalls (fuel - 1) rs a.irAltBody) :: mScopedAlts (fuel - 1) rs rest
-
-mScopedAltM : Int -> IrBinder -> Maybe IrAlt -> Maybe IrAlt
-mScopedAltM fuel rs m =
-  if fuel <= 0 then
-    m
-  else
-    case m of
-      Nothing => Nothing
-      Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ mScopedCalls (fuel - 1) rs a.irAltBody
 
 lastBinderOf : List IrBinder -> Maybe IrBinder
 lastBinderOf [] = Nothing
@@ -1653,15 +1473,14 @@ mHandlerFun sigTy fuel body =
               -- resume 仍走 `MkRestCont`——标记只沿尾位置传播。
               ans = boundTy inner
               kd = mFreshTailK fuel (IrTyFun (boundTy inner) ans)
-              rs = mFreshR fuel (IrTyFun IrTyOpaque ans)
             in case extra of
-              [] => IrLam (append prefix [kd, rs]) (Just ans) $ mScopedCalls (fuel - 1) rs $ mCps (fuel - 1) r (IrVar kd) inner
+              [] => IrLam (append prefix [kd]) (Just ans) $ mCps (fuel - 1) r (IrVar kd) inner
               _ =>
                 let
                   -- answer 是函数：clause 返回 `b`（尾部参数属于答案），机器调用它时
                   -- 立刻拿到答案函数并弹帧；答案函数被外部应用时由 `runDetached` 恢复。
-                  answer = IrLam extra (Just ans) $ mScopedCalls (fuel - 1) rs $ mDetachedExpr (fuel - 1) r (IrVar kd) inner
-                in IrLam (append prefix [kd, rs]) (Just ans) (feedValue ans (IrVar kd) answer)
+                  answer = IrLam extra (Just ans) $ mDetachedExpr (fuel - 1) r (IrVar kd) inner
+                in IrLam (append prefix [kd]) (Just ans) (feedValue ans (IrVar kd) answer)
       _ => body
 
 -- | 顶层函数的运行时 arity（擦除 binder 不计）。延迟 answer 的 clause 把 answer 参数
@@ -1683,8 +1502,8 @@ mDef handlers fuel d =
             case mCleanupDef n body of
               Just b1 => b1
               Nothing => if marked then mHandlerFun sigTy (fuel - 1) body else body
-          ar2 = if marked then lamRuntimeArity (ar + 2) h else ar
-          -- handler def 的运行时 arity 多出 kDone / runScoped 两个参数，原签名不再匹配；
+          ar2 = if marked then lamRuntimeArity (ar + 1) h else ar
+          -- handler def 的运行时 arity 多出 kDone 一个参数，原签名不再匹配；
           -- 其余 def 的签名在 CPS 前后不变，原样保留。
           sigTy1 = if ar2 == ar then sigTy else Nothing
           b = mSyms (fuel - 1) (mHandlers (fuel - 1) h)
@@ -1795,8 +1614,6 @@ mMarked fuel e =
   else
     case e of
       IrLam bs rt body => if isEffContLambda rt && not (isEffThunkBody body) then mEffContLambda (fuel - 1) mNoResumption IrTyOpaque bs rt body else IrLam bs rt (mMarked (fuel - 1) body)
-      -- `handleScoped`：`self th id` 的值语义边界 => `run (self th doneCont)`
-      IrApp _ (IrApp _ (IrRt (RtM RtIrMSelf)) th) (IrLam [_] _ _) => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt irMRunName) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt (RtM RtIrMSelf)) (mMarked (fuel - 1) th)) mDoneCont)
       IrRtApp sym args => IrRtApp sym (mMarkedList (fuel - 1) args)
       IrCtor fam ctor tys args => IrCtor fam ctor tys (mMarkedList (fuel - 1) args)
       IrProj b fam x resTy => IrProj (mMarked (fuel - 1) b) fam x resTy
@@ -1877,7 +1694,6 @@ machineCtorOf (RtM RtIrMDone) = Just "MkDone"
 machineCtorOf (RtM RtIrMApply) = Just "MkApply"
 machineCtorOf (RtM RtIrMPerform) = Just "MkPerform"
 machineCtorOf (RtM RtIrMHandle) = Just "MkHandle"
-machineCtorOf (RtM RtIrMSelf) = Just "MkSelf"
 machineCtorOf _ = Nothing
 
 -- | 机器步骤的实参裁剪：

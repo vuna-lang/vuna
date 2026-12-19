@@ -10,8 +10,7 @@
 --
 -- 只接受可以证明「每个 handler 的 clause 每条执行路径最多 resume 一次」的程序：
 -- answer 行（`opH` 返回 `Eff`）先把 do 块的 `>>=` β 归约，再用 `@ir@d@handleA` 在弹帧
--- 前把答案 `Eff` 求值成普通值；`prim_effectSelf` 改写成 `@ir@d@self`（复用 `d_handle`
--- 在当前帧上跑 `Scoped` 子计算）。续延逃逸 / 多射 / 函数答案仍整体回退到 CPS（返回
+-- 前把答案 `Eff` 求值成普通值。续延逃逸 / 多射 / 函数答案仍整体回退到 CPS（返回
 -- `Nothing`），不在这里做部分 lowering。命名 clause 会克隆改写，cleanup 由运行时按
 -- fiber 收尾。
 --
@@ -643,8 +642,14 @@ export record MixedLowering(..) where
 
 -- | 混合降级入口：整组不能证明 direct 时，把互不依赖残余协议的闭合子组克隆成
 --   独立 direct 世界；没有可提取的 direct 组时返回 `Nothing`（调用方走原 CPS）。
+--   `safeData` 是可跨 world 的纯数据族（字段不含函数 / Eff / 不透明值）；
+--   空表时所有 `IrTyData` 都按不安全处理。
 export lowerMixed : List String -> List IrDef -> Maybe MixedLowering
-lowerMixed seeds defs =
+lowerMixed seeds defs = lowerMixedWithSafeData [] seeds defs
+
+-- | 带数据结构知识的安全接口判据入口：从 `IrTyDecl` 计算可跨 world 的纯数据族。
+export lowerMixedWithSafeData : List String -> List String -> List IrDef -> Maybe MixedLowering
+lowerMixedWithSafeData safeData seeds defs =
   let
     inlined = inlineWrappers 16 defs
     clonePairs = collectClauseClones inlined
@@ -654,12 +659,12 @@ lowerMixed seeds defs =
     residual0 = residualDefNames reach1
     defMap = HashMap.insertAll (map (\d => (irDefName d, d)) reach1) (HashMap.fromList [])
     machine0 = HashMap.insertAll (map (\n => (n, True)) residual0) (HashMap.fromList [])
-    machineSet = taintMachine (length reach1 + 8) defMap reach1 machine0
+    machineSet = taintMachine (length reach1 + 8) defMap safeData reach1 machine0
     directCandidates = filter (\d => not (HashMap.member (irDefName d) machineSet)) reach1
     used0 = append (map irDefName defs) (map irDefName reach1)
     cm = buildDirectCloneMap directCandidates used0
     directDefs = map (cloneDirectDef cm) directCandidates
-    safeMap = buildSafeRewriteMap cm directCandidates
+    safeMap = buildSafeRewriteMap safeData cm directCandidates
     machineDefs = map (\d => rewriteSafeGlobals safeMap d) defs
     directNames = map irDefName directDefs
     residualNames = map irDefName (filter (\d => HashMap.member (irDefName d) machineSet) reach1)
@@ -669,45 +674,45 @@ lowerMixed seeds defs =
        Just (MixedLowering machineDefs directDefs directNames residualNames (length directDefs))
 
 -- | 目标定义能否作为纯值接口从 direct 世界调用 machine 原版。
-targetSafe : HashMap String IrDef -> String -> Bool
-targetSafe defMap n =
+targetSafe : List String -> HashMap String IrDef -> String -> Bool
+targetSafe safeData defMap n =
   case HashMap.lookup n defMap of
     Nothing => False
-    Just t => interfaceSafe t
+    Just t => interfaceSafe safeData t
 
 -- | 单个定义体是否引用了「不安全的 machine 定义」（含 Eff / 未知接口）。
 --   纯值接口的 machine 值允许被 direct 世界调用（反向 adapter 的同步调用面）。
-defRefsMachine : HashMap String IrDef -> HashMap String Bool -> IrDef -> Bool
-defRefsMachine defMap ms d =
+defRefsMachine : List String -> HashMap String IrDef -> HashMap String Bool -> IrDef -> Bool
+defRefsMachine safeData defMap ms d =
   case irDefBody d of
     Nothing => False
     Just b =>
       foldl
-        (\acc, n => acc || (HashMap.member n ms && not (targetSafe defMap n)))
+        (\acc, n => acc || (HashMap.member n ms && not (targetSafe safeData defMap n)))
         False
         (irGlobalsOf b)
 
 -- | 反向污点传播：引用不安全残余定义的 direct 候选也归 machine。
-taintMachineStep : HashMap String IrDef -> List IrDef -> HashMap String Bool -> HashMap String Bool -> (HashMap String Bool, Bool)
-taintMachineStep _ [] ms acc = (acc, False)
-taintMachineStep defMap (d :: rest) orig acc =
+taintMachineStep : List String -> HashMap String IrDef -> List IrDef -> HashMap String Bool -> HashMap String Bool -> (HashMap String Bool, Bool)
+taintMachineStep _ _ [] ms acc = (acc, False)
+taintMachineStep safeData defMap (d :: rest) orig acc =
   let
     name = irDefName d
   in if HashMap.member name acc then
-       taintMachineStep defMap rest orig acc
-     else if defRefsMachine defMap orig d then
-       taintMachineStep defMap rest orig (HashMap.insert name True acc)
+       taintMachineStep safeData defMap rest orig acc
+     else if defRefsMachine safeData defMap orig d then
+       taintMachineStep safeData defMap rest orig (HashMap.insert name True acc)
      else
-       taintMachineStep defMap rest orig acc
+       taintMachineStep safeData defMap rest orig acc
 
-taintMachine : Int -> HashMap String IrDef -> List IrDef -> HashMap String Bool -> HashMap String Bool
-taintMachine fuel defMap defs ms =
+taintMachine : Int -> HashMap String IrDef -> List String -> List IrDef -> HashMap String Bool -> HashMap String Bool
+taintMachine fuel defMap safeData defs ms =
   if fuel <= 0 then
     ms
   else
     let
-      p = taintMachineStep defMap defs ms ms
-    in if secondOf p then taintMachine (fuel - 1) defMap defs (firstOf p) else ms
+      p = taintMachineStep safeData defMap defs ms ms
+    in if secondOf p then taintMachine (fuel - 1) defMap safeData defs (firstOf p) else ms
 
 -- | clone 名不冲突：`<name>@dir`，冲突时递增后缀。
 directCloneName : String -> List String -> String
@@ -765,38 +770,96 @@ cloneDirectDef cm d =
       in IrDef new ar deps1 ty body1 r g sp
 
 -- | 机器定义只把「接口不含 Eff / 未知类型」的 direct 调用改到 clone；其它保留原版。
-buildSafeRewriteMap : CloneMap -> List IrDef -> HashMap String String
-buildSafeRewriteMap cm defs =
+buildSafeRewriteMap : List String -> CloneMap -> List IrDef -> HashMap String String
+buildSafeRewriteMap safeData cm defs =
   foldl
     (\tbl, d =>
       let
         name = irDefName d
-      in if interfaceSafe d then HashMap.insert name (cloneLookup name cm) tbl else tbl
+      in if interfaceSafe safeData d then HashMap.insert name (cloneLookup name cm) tbl else tbl
     )
     (HashMap.fromList [])
     defs
 
 -- | 跨 world 直呼的安全接口：签名必须存在且完全由纯可命名值组成。
 --   含 `Eff`、`Opaque`、`Boxed` 或类型变量都保守视为不可跨 world。
-interfaceSafe : IrDef -> Bool
-interfaceSafe d =
+interfaceSafe : List String -> IrDef -> Bool
+interfaceSafe safeData d =
   case irDefTy d of
     Nothing => False
-    Just t => not (irTyUnsafe t)
+    Just t => not (irTyUnsafe safeData t)
 
-irTyUnsafe : IrTy -> Bool
-irTyUnsafe (IrTyVar _) = True
-irTyUnsafe IrTyOpaque = True
-irTyUnsafe IrTyBoxed = True
-irTyUnsafe (IrTyArray a) = irTyUnsafe a
-irTyUnsafe (IrTyRef a) = irTyUnsafe a
-irTyUnsafe (IrTyData fam args) = fam == irEffTypeName || anyIrUnsafe args
-irTyUnsafe (IrTyFun a b) = irTyUnsafe a || irTyUnsafe b
-irTyUnsafe _ = False
+-- | 签名类型能否跨 world：纯数据族必须来自 `safeData`（字段不含函数 / Eff / 不透明值），
+--   且类型实参本身安全；类型变量 / Opaque / Boxed / Ref / Eff 都保守视为不安全。
+irTyUnsafe : List String -> IrTy -> Bool
+irTyUnsafe safeData (IrTyVar _) = True
+irTyUnsafe safeData IrTyOpaque = True
+irTyUnsafe safeData IrTyBoxed = True
+irTyUnsafe safeData (IrTyArray a) = irTyUnsafe safeData a
+irTyUnsafe safeData (IrTyRef a) = True
+irTyUnsafe safeData (IrTyData fam args) =
+  fam == irEffTypeName || not (memName fam safeData) || anyIrUnsafe safeData args
+irTyUnsafe safeData (IrTyFun a b) = irTyUnsafe safeData a || irTyUnsafe safeData b
+irTyUnsafe safeData _ = False
 
-anyIrUnsafe : List IrTy -> Bool
-anyIrUnsafe [] = False
-anyIrUnsafe (t :: rest) = irTyUnsafe t || anyIrUnsafe rest
+anyIrUnsafe : List String -> List IrTy -> Bool
+anyIrUnsafe safeData [] = False
+anyIrUnsafe safeData (t :: rest) = irTyUnsafe safeData t || anyIrUnsafe safeData rest
+
+-- | 从类型声明计算字段里不含函数 / Eff / 不透明值 / Ref 的纯数据族（最大不动点，允许递归族）。
+export safeDataFamilies : List IrTyDecl -> List String
+safeDataFamilies decls =
+  let
+    all = map tyDeclNameOf decls
+    fuel = length decls + 2
+  in safeDataFix fuel decls all
+
+tyDeclNameOf : IrTyDecl -> String
+tyDeclNameOf (IrVariantDecl fam _ _) = fam
+tyDeclNameOf (IrRecordDecl fam _ _ _) = fam
+tyDeclNameOf (IrUnboxedDecl fam _ _) = fam
+
+tyDeclFieldTys : IrTyDecl -> List IrTy
+tyDeclFieldTys (IrVariantDecl _ _ ctors) = concatMap secondOf ctors
+tyDeclFieldTys (IrRecordDecl _ _ _ fs) = fs
+tyDeclFieldTys (IrUnboxedDecl _ _ t) = [t]
+
+safeDataFix : Int -> List IrTyDecl -> List String -> List String
+safeDataFix fuel decls safe =
+  if fuel <= 0 then
+    safe
+  else
+    let
+      next = filter (\fam => familyFieldsSafe safe fam decls) safe
+    in if length next == length safe then safe else safeDataFix (fuel - 1) decls next
+
+familyFieldsSafe : List String -> String -> List IrTyDecl -> Bool
+familyFieldsSafe safe fam decls =
+  case lookupDecl fam decls of
+    Nothing => False
+    Just d => allDeclTySafe safe (tyDeclFieldTys d)
+
+lookupDecl : String -> List IrTyDecl -> Maybe IrTyDecl
+lookupDecl _ [] = Nothing
+lookupDecl fam (d :: rest) = if tyDeclNameOf d == fam then Just d else lookupDecl fam rest
+
+allDeclTySafe : List String -> List IrTy -> Bool
+allDeclTySafe safe [] = True
+allDeclTySafe safe (t :: rest) = declTySafe safe t && allDeclTySafe safe rest
+
+declTySafe : List String -> IrTy -> Bool
+declTySafe safe (IrTyVar _) = True
+declTySafe safe IrTyOpaque = False
+declTySafe safe IrTyBoxed = False
+declTySafe safe IrTyInt = True
+declTySafe safe IrTyStr = True
+declTySafe safe IrTyBool = True
+declTySafe safe IrTyFloat = True
+declTySafe safe (IrTyArray a) = declTySafe safe a
+declTySafe safe (IrTyRef _) = False
+declTySafe safe (IrTyData fam args) =
+  fam /= irEffTypeName && memName fam safe && allDeclTySafe safe args
+declTySafe safe (IrTyFun _ _) = False
 
 rewriteSafeGlobals : HashMap String String -> IrDef -> IrDef
 rewriteSafeGlobals tbl d =
@@ -1060,7 +1123,6 @@ inlineClause rw =
   rw.crUses
     == 1
     && not rw.crNonTail
-    && not (mentionsMachine (64 + 8 * irSize rw.crBody) "@ir@d@self" rw.crBody)
     && everyPathResumes (64 + 8 * irSize rw.crBody) rw.crBody
 
 mentionsMachine : Int -> String -> Ir -> Bool
@@ -1681,12 +1743,6 @@ rewriteExpr clones fuel next e =
                 case firstOf q of
                   [key, keyId, op] => (IrRtApp (RtM RtIrDPerform) [keyId, op], secondOf q)
                   _ => (applyAllIr (IrRt (RtC RtEffectPerformId)) (firstOf q), secondOf q)
-          IrRt (RtC RtEffectSelf) =>
-            case rewriteList clones (fuel - 1) next args0 of
-              q =>
-                case firstOf q of
-                  [th] => (IrRtApp (RtM RtIrDSelf) [th], secondOf q)
-                  _ => (applyAllIr (IrRt (RtC RtEffectSelf)) (firstOf q), secondOf q)
           IrRt _ =>
             case rewriteList clones (fuel - 1) next args0 of
               q => (applyAllIr head (firstOf q), secondOf q)
@@ -1749,12 +1805,6 @@ rewriteExpr clones fuel next e =
       IrEffThunk f c u ar prim =>
         case rewriteExpr clones (fuel - 1) next prim of
           q => (IrEffThunk f c u ar (firstOf q), secondOf q)
-      IrRtApp (RtC RtEffectSelf) args =>
-        case rewriteList clones (fuel - 1) next args of
-          q =>
-            case firstOf q of
-              [th] => (IrRtApp (RtM RtIrDSelf) [th], secondOf q)
-              _ => (IrRtApp (RtC RtEffectSelf) (firstOf q), secondOf q)
       IrRtApp sym args =>
         case rewriteList clones (fuel - 1) next args of
           q => (IrRtApp sym (firstOf q), secondOf q)
@@ -1880,7 +1930,6 @@ residualExpr (IrFloatLit _) = False
 residualContract : IrRtContractSym -> Bool
 residualContract RtEffectPerformId = True
 residualContract RtEffectHandleId = True
-residualContract RtEffectSelf = True
 residualContract _ = False
 
 -- | 列表里是否有残留。
