@@ -1,0 +1,1106 @@
+-- Vuna.Ir.Evidence：closed pure tail-resumptive handler 的静态绑定切片。
+--
+-- 本模块只做 IR → IR 的局部特化：识别 `handleWith*` 的纯 tail-resumptive 子句，
+-- 把被直接调用的目标函数 clone 成 `f@ev`，在 clone 内把该 key 的静态构造子 perform
+-- 直接替换为子句表达式包出的纯动作，再用 clone 调用替换 handler 安装。未命中的形状
+-- 全部原样保留，交给后续 DirectEffect / CPS 的整数 keyId 帧链路径处理。
+--
+-- 边界：只 import Base 与 `Vuna.Ir.*`；不改后端、运行时与函数 arity/ABI。
+module Vuna.Ir.Evidence where
+
+import Base
+import Base.Data.List as List
+import Vuna.Ir.Analysis
+import Vuna.Ir.Model
+import Vuna.Ir.Sym
+import Vuna.Ir.Synthetic
+
+-- ---------------------------------------------------------------
+-- 小工具
+-- ---------------------------------------------------------------
+lenIr : List a -> Int
+lenIr [] = 0
+lenIr (_ :: rest) = 1 + lenIr rest
+
+memInt : Int -> List Int -> Bool
+memInt _ [] = False
+memInt x (y :: rest) = if x == y then True else memInt x rest
+
+memStr : String -> List String -> Bool
+memStr _ [] = False
+memStr x (y :: rest) = if x == y then True else memStr x rest
+
+dedupeStr : List String -> List String
+dedupeStr [] = []
+dedupeStr (x :: rest) =
+  if memStr x rest then dedupeStr rest else x :: dedupeStr rest
+
+findDef : String -> List IrDef -> Maybe IrDef
+findDef _ [] = Nothing
+findDef name (d :: rest) =
+  if irDefName d == name then Just d else findDef name rest
+
+runtimeBindersOf : List IrBinder -> List IrBinder
+runtimeBindersOf [] = []
+runtimeBindersOf (b :: rest) =
+  if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
+
+binderIdsOf : List IrBinder -> List Int
+binderIdsOf [] = []
+binderIdsOf (b :: rest) = b.irBinderId :: binderIdsOf rest
+
+-- | 去掉擦除 / cast / 尾标记包装。
+stripWrap : Ir -> Ir
+stripWrap (IrTail inner) = stripWrap inner
+stripWrap (IrCast _ _ inner) = stripWrap inner
+stripWrap (e@(IrApp _ (IrRt sym) x)) =
+  case sym of
+    RtC RtErase => stripWrap x
+    _ => e
+stripWrap e = e
+
+isVarOf : IrBinder -> Ir -> Bool
+isVarOf b e =
+  case stripWrap e of
+    IrVar x => sameBinderId b x
+    _ => False
+
+-- ---------------------------------------------------------------
+-- 纯子句表达式 / 自由 binder 检查
+-- ---------------------------------------------------------------
+isPureRtSym : IrRtSym -> Bool
+isPureRtSym (RtM _) = False
+isPureRtSym (RtC s) =
+  let
+    t = irRtContractSymText s
+  in not (startsWith "@vuna@" t)
+    && not (startsWith "@ir@" t)
+    && t /= "prim_effectPerformId"
+    && t /= "prim_effectHandleId"
+    && t /= "effectId"
+    && t /= "prim_fail"
+    && t /= "prim_assert"
+    && t /= "prim_todo"
+    && t /= "prim_cleanupPush"
+    && t /= "prim_cleanupPop"
+
+isPureExpr : Ir -> Bool
+isPureExpr (IrVar _) = True
+isPureExpr (IrInt _) = True
+isPureExpr (IrStr _) = True
+isPureExpr (IrBool _) = True
+isPureExpr (IrFloatLit _) = True
+isPureExpr (IrCtor _ _ _ args) = allPure args
+isPureExpr (IrProj base _ _ _) = isPureExpr base
+isPureExpr (IrRecUpd base _ fields _) = isPureExpr base && allPureFields fields
+isPureExpr (IrRtApp sym args) = isPureRtSym sym && allPure args
+isPureExpr (IrCast _ _ inner) = isPureExpr inner
+isPureExpr _ = False
+
+allPure : List Ir -> Bool
+allPure [] = True
+allPure (x :: rest) = isPureExpr x && allPure rest
+
+allPureFields : List (String, Ir) -> Bool
+allPureFields [] = True
+allPureFields (p :: rest) = isPureExpr (secondOf p) && allPureFields rest
+
+onlyFreeIn : List Int -> List Int -> Ir -> Bool
+onlyFreeIn allowed bound e =
+  case e of
+    IrVar b => memInt b.irBinderId allowed || memInt b.irBinderId bound
+    IrGlobal _ => True
+    IrRt _ => True
+    IrInt _ => True
+    IrStr _ => True
+    IrBool _ => True
+    IrFloatLit _ => True
+    IrCtor _ _ _ args => onlyFreeList allowed bound args
+    IrProj base _ _ _ => onlyFreeIn allowed bound base
+    IrRecUpd base _ fields _ => onlyFreeIn allowed bound base && onlyFreeFields allowed bound fields
+    IrRtApp _ args => onlyFreeList allowed bound args
+    IrCast _ _ inner => onlyFreeIn allowed bound inner
+    IrLet bs rhs body =>
+      onlyFreeIn allowed bound rhs && onlyFreeIn allowed (append (binderIdsOf bs) bound) body
+    IrLam bs _ body => onlyFreeIn allowed (append (binderIdsOf bs) bound) body
+    IrApp _ f a => onlyFreeIn allowed bound f && onlyFreeIn allowed bound a
+    IrTail inner => onlyFreeIn allowed bound inner
+    IrIf c t el => onlyFreeIn allowed bound c && onlyFreeIn allowed bound t && onlyFreeIn allowed bound el
+    IrCase _ _ sc alts => onlyFreeIn allowed bound sc && onlyFreeAlts allowed bound alts
+    IrNatCase sc _ z su ca =>
+      onlyFreeIn allowed bound sc
+        && onlyFreeAltM allowed bound z
+        && onlyFreeAltM allowed bound su
+        && onlyFreeAltM allowed bound ca
+    IrConcatMany xs => onlyFreeList allowed bound xs
+    IrEffThunk _ _ _ _ prim => onlyFreeIn allowed bound prim
+
+onlyFreeList : List Int -> List Int -> List Ir -> Bool
+onlyFreeList allowed bound [] = True
+onlyFreeList allowed bound (x :: rest) =
+  onlyFreeIn allowed bound x && onlyFreeList allowed bound rest
+
+onlyFreeFields : List Int -> List Int -> List (String, Ir) -> Bool
+onlyFreeFields allowed bound [] = True
+onlyFreeFields allowed bound (p :: rest) =
+  onlyFreeIn allowed bound (secondOf p) && onlyFreeFields allowed bound rest
+
+onlyFreeAlts : List Int -> List Int -> List IrAlt -> Bool
+onlyFreeAlts allowed bound [] = True
+onlyFreeAlts allowed bound (a :: rest) =
+  onlyFreeIn allowed (append (binderIdsOf a.irAltBinders) bound) a.irAltBody
+    && onlyFreeAlts allowed bound rest
+
+onlyFreeAltM : List Int -> List Int -> Maybe IrAlt -> Bool
+onlyFreeAltM _ _ Nothing = True
+onlyFreeAltM allowed bound (Just a) =
+  onlyFreeIn allowed (append (binderIdsOf a.irAltBinders) bound) a.irAltBody
+
+-- ---------------------------------------------------------------
+-- 子句提取
+-- ---------------------------------------------------------------
+newtype EvidenceClause where
+  ecFam : String
+  ecCtor : String
+  ecBinders : List IrBinder
+  ecExpr : Ir
+
+newtype HandlerPlan where
+  hpKey : String
+  hpClauses : List EvidenceClause
+
+extractClause : IrBinder -> IrAlt -> Maybe EvidenceClause
+extractClause k alt =
+  case alt.irAltCtor of
+    Nothing => Nothing
+    Just pair =>
+      let
+        fam = firstOf pair
+        ctor = secondOf pair
+        bs = runtimeBindersOf alt.irAltBinders
+        p = flattenApp (stripWrap alt.irAltBody)
+        h = firstOf p
+        args = secondOf p
+      in case h of
+         IrVar kb =>
+           if sameBinderId k kb then
+             case args of
+               a :: [] =>
+                 let
+                   e = stripWrap a
+                 in if isPureExpr e && onlyFreeIn (binderIdsOf bs) [] e then
+                      Just (EvidenceClause fam ctor bs e)
+                    else
+                      Nothing
+               _ => Nothing
+           else
+             Nothing
+         _ => Nothing
+
+extractClauses : IrBinder -> List IrAlt -> Maybe (List EvidenceClause)
+extractClauses k [] = Just []
+extractClauses k (alt :: rest) =
+  case extractClause k alt of
+    Nothing => Nothing
+    Just c =>
+      case extractClauses k rest of
+        Nothing => Nothing
+        Just cs => Just (c :: cs)
+
+extractHandler : String -> Ir -> Maybe HandlerPlan
+extractHandler key opH =
+  case stripWrap opH of
+    IrLam bs _ body =>
+      case runtimeBindersOf bs of
+        [o, k] =>
+          case stripWrap body of
+            IrCase _ _ scrut alts =>
+              if isVarOf o scrut then
+                case extractClauses k alts of
+                  Nothing => Nothing
+                  Just cs => if lenIr cs > 0 then Just (HandlerPlan key cs) else Nothing
+              else
+                Nothing
+            _ => Nothing
+        _ => Nothing
+    _ => Nothing
+
+isIdentityRet : Ir -> Bool
+isIdentityRet ret =
+  case stripWrap ret of
+    IrLam bs _ body =>
+      case runtimeBindersOf bs of
+        [b] => isVarOf b body
+        _ => False
+    _ => False
+
+-- ---------------------------------------------------------------
+-- substitution
+-- ---------------------------------------------------------------
+lookupSub : List (Int, Ir) -> Int -> Maybe Ir
+lookupSub [] _ = Nothing
+lookupSub (p :: rest) i =
+  if firstOf p == i then Just (secondOf p) else lookupSub rest i
+
+substIr : List (Int, Ir) -> Ir -> Ir
+substIr env e =
+  case e of
+    IrVar b =>
+      case lookupSub env b.irBinderId of
+        Just x => x
+        Nothing => e
+    IrCtor fam ctor tys args => IrCtor fam ctor tys (map (\x => substIr env x) args)
+    IrProj base fam field ty => IrProj (substIr env base) fam field ty
+    IrRecUpd base fam fields ty =>
+      IrRecUpd (substIr env base) fam (map (\p => (firstOf p, substIr env (secondOf p))) fields) ty
+    IrRtApp sym args => IrRtApp sym (map (\x => substIr env x) args)
+    IrCast cFrom cTo inner => IrCast cFrom cTo (substIr env inner)
+    IrLet bs rhs body => IrLet bs (substIr env rhs) (substIr env body)
+    IrLam bs rt body => IrLam bs rt (substIr env body)
+    IrApp ty f a => IrApp ty (substIr env f) (substIr env a)
+    IrTail inner => IrTail (substIr env inner)
+    IrIf c t el => IrIf (substIr env c) (substIr env t) (substIr env el)
+    IrCase ct rt sc alts => IrCase ct rt (substIr env sc) (map (\a => substAlt env a) alts)
+    IrNatCase sc fr z su ca =>
+      IrNatCase (substIr env sc) fr (substAltM env z) (substAltM env su) (substAltM env ca)
+    IrConcatMany xs => IrConcatMany (map (\x => substIr env x) xs)
+    IrEffThunk f c u ar prim => IrEffThunk f c u ar (substIr env prim)
+    IrGlobal _ => e
+    IrRt _ => e
+    IrInt _ => e
+    IrStr _ => e
+    IrBool _ => e
+    IrFloatLit _ => e
+
+substAlt : List (Int, Ir) -> IrAlt -> IrAlt
+substAlt env a = IrAlt a.irAltCtor a.irAltBinders (substIr env a.irAltBody)
+
+substAltM : List (Int, Ir) -> Maybe IrAlt -> Maybe IrAlt
+substAltM _ Nothing = Nothing
+substAltM env (Just a) = Just (substAlt env a)
+
+zipClauseArgs : List IrBinder -> List Ir -> Maybe (List (Int, Ir))
+zipClauseArgs [] [] = Just []
+zipClauseArgs [] (_ :: _) = Nothing
+zipClauseArgs (_ :: _) [] = Nothing
+zipClauseArgs (b :: bs) (a :: rest) =
+  case zipClauseArgs bs rest of
+    Nothing => Nothing
+    Just tail => Just ((b.irBinderId, a) :: tail)
+
+lookupClause : String -> String -> List EvidenceClause -> Maybe EvidenceClause
+lookupClause _ _ [] = Nothing
+lookupClause fam ctor (c :: rest) =
+  if c.ecFam == fam && c.ecCtor == ctor then Just c else lookupClause fam ctor rest
+
+-- ---------------------------------------------------------------
+-- perform 改写
+-- ---------------------------------------------------------------
+newtype PerformArgs where
+  paKey : Ir
+  paOp : Ir
+
+performArgsOf : String -> List Ir -> Maybe PerformArgs
+performArgsOf name args =
+  if name == "Base.Effect.Kernel.performEffectLabel" || name == "Base.Effect.Kernel.performEffect" || name == "Base.Effect.Kernel.sendEffect" then
+    case args of
+      k :: o :: [] => Just (PerformArgs k o)
+      _ => Nothing
+  else if name == "Prelude.sendEffectId" || name == "Base.Effect.Kernel.sendEffectId" then
+    case args of
+      k :: _id :: o :: [] => Just (PerformArgs k o)
+      _ => Nothing
+  else
+    Nothing
+
+rewriteOnePerform : HandlerPlan -> Ir -> Maybe Ir
+rewriteOnePerform plan op0 =
+  case stripWrap op0 of
+    IrCtor fam ctor _ args =>
+      if not (allPure args) then
+        Nothing
+      else
+        case lookupClause fam ctor plan.hpClauses of
+          Nothing => Nothing
+          Just c =>
+            case zipClauseArgs c.ecBinders args of
+              Nothing => Nothing
+              Just env =>
+                let
+                  expr = substIr env c.ecExpr
+                in Just (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.effUnitBinder] Nothing expr])
+    _ => Nothing
+
+rewritePerforms : HandlerPlan -> Int -> Ir -> Maybe Ir
+rewritePerforms plan fuel e =
+  if fuel <= 0 then
+    Nothing
+  else
+    case e of
+      IrApp _ _ _ =>
+        let
+          p = flattenApp e
+          head = firstOf p
+          args = secondOf p
+        in case head of
+          IrGlobal name =>
+            case performArgsOf name args of
+              Just pa =>
+                case stripWrap pa.paKey of
+                  IrStr s =>
+                    if s == plan.hpKey then
+                      rewriteOnePerform plan pa.paOp
+                    else
+                      rewriteAppArgs plan (fuel - 1) head args
+                  _ => Nothing
+              Nothing =>
+                case e of
+                  IrApp ty f a =>
+                    case rewritePerforms plan (fuel - 1) f of
+                      Nothing => Nothing
+                      Just f2 =>
+                        case rewritePerforms plan (fuel - 1) a of
+                          Nothing => Nothing
+                          Just a2 => Just (IrApp ty f2 a2)
+                  _ => Nothing
+          _ =>
+            case e of
+              IrApp ty f a =>
+                case rewritePerforms plan (fuel - 1) f of
+                  Nothing => Nothing
+                  Just f2 =>
+                    case rewritePerforms plan (fuel - 1) a of
+                      Nothing => Nothing
+                      Just a2 => Just (IrApp ty f2 a2)
+              _ => Nothing
+      IrCtor fam ctor tys args =>
+        case rewriteList plan (fuel - 1) args of
+          Nothing => Nothing
+          Just args2 => Just (IrCtor fam ctor tys args2)
+      IrProj base fam field ty =>
+        case rewritePerforms plan (fuel - 1) base of
+          Nothing => Nothing
+          Just base2 => Just (IrProj base2 fam field ty)
+      IrRecUpd base fam fields ty =>
+        case rewritePerforms plan (fuel - 1) base of
+          Nothing => Nothing
+          Just base2 =>
+            case rewriteFields plan (fuel - 1) fields of
+              Nothing => Nothing
+              Just fields2 => Just (IrRecUpd base2 fam fields2 ty)
+      IrRtApp sym args =>
+        case rewriteList plan (fuel - 1) args of
+          Nothing => Nothing
+          Just args2 => Just (IrRtApp sym args2)
+      IrCast cFrom cTo inner =>
+        case rewritePerforms plan (fuel - 1) inner of
+          Nothing => Nothing
+          Just inner2 => Just (IrCast cFrom cTo inner2)
+      IrLet bs rhs body =>
+        case rewritePerforms plan (fuel - 1) rhs of
+          Nothing => Nothing
+          Just rhs2 =>
+            case rewritePerforms plan (fuel - 1) body of
+              Nothing => Nothing
+              Just body2 => Just (IrLet bs rhs2 body2)
+      IrLam bs rt body =>
+        case rewritePerforms plan (fuel - 1) body of
+          Nothing => Nothing
+          Just body2 => Just (IrLam bs rt body2)
+      IrTail inner =>
+        case rewritePerforms plan (fuel - 1) inner of
+          Nothing => Nothing
+          Just inner2 => Just (IrTail inner2)
+      IrIf c t el =>
+        case rewritePerforms plan (fuel - 1) c of
+          Nothing => Nothing
+          Just c2 =>
+            case rewritePerforms plan (fuel - 1) t of
+              Nothing => Nothing
+              Just t2 =>
+                case rewritePerforms plan (fuel - 1) el of
+                  Nothing => Nothing
+                  Just el2 => Just (IrIf c2 t2 el2)
+      IrCase ct rt sc alts =>
+        case rewritePerforms plan (fuel - 1) sc of
+          Nothing => Nothing
+          Just sc2 =>
+            case rewriteAlts plan (fuel - 1) alts of
+              Nothing => Nothing
+              Just alts2 => Just (IrCase ct rt sc2 alts2)
+      IrNatCase sc fr z su ca =>
+        case rewritePerforms plan (fuel - 1) sc of
+          Nothing => Nothing
+          Just sc2 =>
+            case rewriteAltM plan (fuel - 1) z of
+              Nothing => Nothing
+              Just z2 =>
+                case rewriteAltM plan (fuel - 1) su of
+                  Nothing => Nothing
+                  Just su2 =>
+                    case rewriteAltM plan (fuel - 1) ca of
+                      Nothing => Nothing
+                      Just ca2 => Just (IrNatCase sc2 fr z2 su2 ca2)
+      IrConcatMany xs =>
+        case rewriteList plan (fuel - 1) xs of
+          Nothing => Nothing
+          Just xs2 => Just (IrConcatMany xs2)
+      IrEffThunk f c u ar prim =>
+        case rewritePerforms plan (fuel - 1) prim of
+          Nothing => Nothing
+          Just prim2 => Just (IrEffThunk f c u ar prim2)
+      IrVar _ => Just e
+      IrGlobal _ => Just e
+      IrRt _ => Just e
+      IrInt _ => Just e
+      IrStr _ => Just e
+      IrBool _ => Just e
+      IrFloatLit _ => Just e
+
+rewriteAppArgs : HandlerPlan -> Int -> Ir -> List Ir -> Maybe Ir
+rewriteAppArgs plan fuel head args =
+  case rewriteList plan fuel args of
+    Nothing => Nothing
+    Just args2 => Just (applyAllIr head args2)
+
+rewriteList : HandlerPlan -> Int -> List Ir -> Maybe (List Ir)
+rewriteList plan fuel xs =
+  if fuel <= 0 then
+    Nothing
+  else
+    case xs of
+      [] => Just []
+      x :: rest =>
+        case rewritePerforms plan (fuel - 1) x of
+          Nothing => Nothing
+          Just x2 =>
+            case rewriteList plan (fuel - 1) rest of
+              Nothing => Nothing
+              Just rest2 => Just (x2 :: rest2)
+
+rewriteFields : HandlerPlan -> Int -> List (String, Ir) -> Maybe (List (String, Ir))
+rewriteFields plan fuel fs =
+  if fuel <= 0 then
+    Nothing
+  else
+    case fs of
+      [] => Just []
+      p :: rest =>
+        case rewritePerforms plan (fuel - 1) (secondOf p) of
+          Nothing => Nothing
+          Just x2 =>
+            case rewriteFields plan (fuel - 1) rest of
+              Nothing => Nothing
+              Just rest2 => Just ((firstOf p, x2) :: rest2)
+
+rewriteAlts : HandlerPlan -> Int -> List IrAlt -> Maybe (List IrAlt)
+rewriteAlts plan fuel alts =
+  if fuel <= 0 then
+    Nothing
+  else
+    case alts of
+      [] => Just []
+      a :: rest =>
+        case rewritePerforms plan (fuel - 1) a.irAltBody of
+          Nothing => Nothing
+          Just body2 =>
+            case rewriteAlts plan (fuel - 1) rest of
+              Nothing => Nothing
+              Just rest2 => Just (IrAlt a.irAltCtor a.irAltBinders body2 :: rest2)
+
+rewriteAltM : HandlerPlan -> Int -> Maybe IrAlt -> Maybe (Maybe IrAlt)
+rewriteAltM _ _ Nothing = Just Nothing
+rewriteAltM plan fuel (Just a) =
+  case rewritePerforms plan (fuel - 1) a.irAltBody of
+    Nothing => Nothing
+    Just body2 => Just (Just (IrAlt a.irAltCtor a.irAltBinders body2))
+
+-- ---------------------------------------------------------------
+-- 可达定义的安全检查
+-- ---------------------------------------------------------------
+mentionsHandledPerform : String -> Int -> Ir -> Bool
+mentionsHandledPerform key fuel e =
+  if fuel <= 0 then
+    True
+  else
+    case e of
+      IrApp _ _ _ =>
+        let
+          p = flattenApp e
+          head = firstOf p
+          args = secondOf p
+        in case head of
+          IrGlobal name =>
+            case performArgsOf name args of
+              Just pa =>
+                case stripWrap pa.paKey of
+                  IrStr s => s == key
+                  _ => True
+              Nothing => anyMentionsHandled key (fuel - 1) args
+          _ => anyMentionsHandled key (fuel - 1) (head :: args)
+      IrVar _ => False
+      IrGlobal _ => False
+      IrRt _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+      IrCtor _ _ _ args => anyMentionsHandled key (fuel - 1) args
+      IrProj base _ _ _ => mentionsHandledPerform key (fuel - 1) base
+      IrRecUpd base _ fields _ =>
+        mentionsHandledPerform key (fuel - 1) base || anyMentionsHandledFields key (fuel - 1) fields
+      IrRtApp _ args => anyMentionsHandled key (fuel - 1) args
+      IrCast _ _ inner => mentionsHandledPerform key (fuel - 1) inner
+      IrLet _ rhs body =>
+        mentionsHandledPerform key (fuel - 1) rhs || mentionsHandledPerform key (fuel - 1) body
+      IrLam _ _ body => mentionsHandledPerform key (fuel - 1) body
+      IrTail inner => mentionsHandledPerform key (fuel - 1) inner
+      IrIf c t el =>
+        mentionsHandledPerform key (fuel - 1) c
+          || mentionsHandledPerform key (fuel - 1) t
+          || mentionsHandledPerform key (fuel - 1) el
+      IrCase _ _ sc alts =>
+        mentionsHandledPerform key (fuel - 1) sc || anyMentionsHandledAlts key (fuel - 1) alts
+      IrNatCase sc _ z su ca =>
+        mentionsHandledPerform key (fuel - 1) sc
+          || anyMentionsHandledAltM key (fuel - 1) z
+          || anyMentionsHandledAltM key (fuel - 1) su
+          || anyMentionsHandledAltM key (fuel - 1) ca
+      IrConcatMany xs => anyMentionsHandled key (fuel - 1) xs
+      IrEffThunk _ _ _ _ prim => mentionsHandledPerform key (fuel - 1) prim
+
+anyMentionsHandled : String -> Int -> List Ir -> Bool
+anyMentionsHandled _ _ [] = False
+anyMentionsHandled key fuel (x :: rest) =
+  mentionsHandledPerform key (fuel - 1) x || anyMentionsHandled key (fuel - 1) rest
+
+anyMentionsHandledFields : String -> Int -> List (String, Ir) -> Bool
+anyMentionsHandledFields _ _ [] = False
+anyMentionsHandledFields key fuel (p :: rest) =
+  mentionsHandledPerform key (fuel - 1) (secondOf p) || anyMentionsHandledFields key (fuel - 1) rest
+
+anyMentionsHandledAlts : String -> Int -> List IrAlt -> Bool
+anyMentionsHandledAlts _ _ [] = False
+anyMentionsHandledAlts key fuel (a :: rest) =
+  mentionsHandledPerform key (fuel - 1) a.irAltBody || anyMentionsHandledAlts key (fuel - 1) rest
+
+anyMentionsHandledAltM : String -> Int -> Maybe IrAlt -> Bool
+anyMentionsHandledAltM _ _ Nothing = False
+anyMentionsHandledAltM key fuel (Just a) = mentionsHandledPerform key (fuel - 1) a.irAltBody
+
+isAnyHandlerName : String -> Bool
+isAnyHandlerName name =
+  startsWith "Base.Effect.Kernel.handle" name
+    || startsWith "Prelude.handle" name
+
+mentionsHandler : Int -> Ir -> Bool
+mentionsHandler fuel e =
+  if fuel <= 0 then
+    True
+  else
+    case e of
+      IrApp _ _ _ =>
+        let
+          p = flattenApp e
+          head = firstOf p
+          args = secondOf p
+        in case head of
+          IrGlobal name => isAnyHandlerName name || anyMentionsHandler (fuel - 1) args
+          _ => anyMentionsHandler (fuel - 1) (head :: args)
+      IrVar _ => False
+      IrGlobal _ => False
+      IrRt _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+      IrCtor _ _ _ args => anyMentionsHandler (fuel - 1) args
+      IrProj base _ _ _ => mentionsHandler (fuel - 1) base
+      IrRecUpd base _ fields _ =>
+        mentionsHandler (fuel - 1) base || anyMentionsHandlerFields (fuel - 1) fields
+      IrRtApp _ args => anyMentionsHandler (fuel - 1) args
+      IrCast _ _ inner => mentionsHandler (fuel - 1) inner
+      IrLet _ rhs body => mentionsHandler (fuel - 1) rhs || mentionsHandler (fuel - 1) body
+      IrLam _ _ body => mentionsHandler (fuel - 1) body
+      IrTail inner => mentionsHandler (fuel - 1) inner
+      IrIf c t el =>
+        mentionsHandler (fuel - 1) c || mentionsHandler (fuel - 1) t || mentionsHandler (fuel - 1) el
+      IrCase _ _ sc alts => mentionsHandler (fuel - 1) sc || anyMentionsHandlerAlts (fuel - 1) alts
+      IrNatCase sc _ z su ca =>
+        mentionsHandler (fuel - 1) sc
+          || anyMentionsHandlerAltM (fuel - 1) z
+          || anyMentionsHandlerAltM (fuel - 1) su
+          || anyMentionsHandlerAltM (fuel - 1) ca
+      IrConcatMany xs => anyMentionsHandler (fuel - 1) xs
+      IrEffThunk _ _ _ _ prim => mentionsHandler (fuel - 1) prim
+
+anyMentionsHandler : Int -> List Ir -> Bool
+anyMentionsHandler _ [] = False
+anyMentionsHandler fuel (x :: rest) = mentionsHandler (fuel - 1) x || anyMentionsHandler (fuel - 1) rest
+
+anyMentionsHandlerFields : Int -> List (String, Ir) -> Bool
+anyMentionsHandlerFields _ [] = False
+anyMentionsHandlerFields fuel (p :: rest) =
+  mentionsHandler (fuel - 1) (secondOf p) || anyMentionsHandlerFields (fuel - 1) rest
+
+anyMentionsHandlerAlts : Int -> List IrAlt -> Bool
+anyMentionsHandlerAlts _ [] = False
+anyMentionsHandlerAlts fuel (a :: rest) =
+  mentionsHandler (fuel - 1) a.irAltBody || anyMentionsHandlerAlts (fuel - 1) rest
+
+anyMentionsHandlerAltM : Int -> Maybe IrAlt -> Bool
+anyMentionsHandlerAltM _ Nothing = False
+anyMentionsHandlerAltM fuel (Just a) = mentionsHandler (fuel - 1) a.irAltBody
+
+defUnsafe : String -> IrDef -> Bool
+defUnsafe key d =
+  case irDefBody d of
+    Nothing => False
+    Just body =>
+      mentionsHandledPerform key (64 + 8 * irSize body) body
+        || mentionsHandler (64 + 8 * irSize body) body
+
+refsUnsafe : String -> List IrDef -> Int -> List String -> List String -> Bool
+refsUnsafe key defs fuel visited names =
+  if fuel <= 0 then
+    True
+  else
+    case names of
+      [] => False
+      n :: rest =>
+        if memStr n visited then
+          refsUnsafe key defs (fuel - 1) visited rest
+        else
+          case findDef n defs of
+            Nothing => True
+            Just d =>
+              if defUnsafe key d then
+                True
+              else
+                case irDefBody d of
+                  Nothing => refsUnsafe key defs (fuel - 1) (n :: visited) rest
+                  Just body =>
+                    refsUnsafe key defs (fuel - 1) (n :: visited) (append (irGlobalsOf body) rest)
+
+-- ---------------------------------------------------------------
+-- 目标 clone
+-- ---------------------------------------------------------------
+renameGlobalIn : String -> String -> Int -> Ir -> Ir
+renameGlobalIn from to fuel e =
+  if fuel <= 0 then
+    e
+  else
+    case e of
+      IrGlobal n => if n == from then IrGlobal to else IrGlobal n
+      IrCtor fam ctor tys args => IrCtor fam ctor tys (renameList from to (fuel - 1) args)
+      IrProj base fam field ty => IrProj (renameGlobalIn from to (fuel - 1) base) fam field ty
+      IrRecUpd base fam fields ty =>
+        IrRecUpd (renameGlobalIn from to (fuel - 1) base) fam (renameFields from to (fuel - 1) fields) ty
+      IrRtApp sym args => IrRtApp sym (renameList from to (fuel - 1) args)
+      IrCast cFrom cTo inner => IrCast cFrom cTo (renameGlobalIn from to (fuel - 1) inner)
+      IrLet bs rhs body => IrLet bs (renameGlobalIn from to (fuel - 1) rhs) (renameGlobalIn from to (fuel - 1) body)
+      IrLam bs rt body => IrLam bs rt (renameGlobalIn from to (fuel - 1) body)
+      IrApp ty f a => IrApp ty (renameGlobalIn from to (fuel - 1) f) (renameGlobalIn from to (fuel - 1) a)
+      IrTail inner => IrTail (renameGlobalIn from to (fuel - 1) inner)
+      IrIf c t el =>
+        IrIf (renameGlobalIn from to (fuel - 1) c) (renameGlobalIn from to (fuel - 1) t) (renameGlobalIn from to (fuel - 1) el)
+      IrCase ct rt sc alts => IrCase ct rt (renameGlobalIn from to (fuel - 1) sc) (renameAlts from to (fuel - 1) alts)
+      IrNatCase sc fr z su ca =>
+        IrNatCase (renameGlobalIn from to (fuel - 1) sc) fr (renameAltM from to (fuel - 1) z) (renameAltM from to (fuel - 1) su) (renameAltM from to (fuel - 1) ca)
+      IrConcatMany xs => IrConcatMany (renameList from to (fuel - 1) xs)
+      IrEffThunk f c u ar prim => IrEffThunk f c u ar (renameGlobalIn from to (fuel - 1) prim)
+      IrVar _ => e
+      IrRt _ => e
+      IrInt _ => e
+      IrStr _ => e
+      IrBool _ => e
+      IrFloatLit _ => e
+
+renameList : String -> String -> Int -> List Ir -> List Ir
+renameList from to fuel xs =
+  if fuel <= 0 then xs else case xs of
+    [] => []
+    x :: rest => renameGlobalIn from to (fuel - 1) x :: renameList from to (fuel - 1) rest
+
+renameFields : String -> String -> Int -> List (String, Ir) -> List (String, Ir)
+renameFields from to fuel fs =
+  if fuel <= 0 then fs else case fs of
+    [] => []
+    p :: rest => (firstOf p, renameGlobalIn from to (fuel - 1) (secondOf p)) :: renameFields from to (fuel - 1) rest
+
+renameAlts : String -> String -> Int -> List IrAlt -> List IrAlt
+renameAlts from to fuel alts =
+  if fuel <= 0 then alts else case alts of
+    [] => []
+    a :: rest => IrAlt a.irAltCtor a.irAltBinders (renameGlobalIn from to (fuel - 1) a.irAltBody) :: renameAlts from to (fuel - 1) rest
+
+renameAltM : String -> String -> Int -> Maybe IrAlt -> Maybe IrAlt
+renameAltM _ _ _ Nothing = Nothing
+renameAltM from to fuel (Just a) =
+  Just (IrAlt a.irAltCtor a.irAltBinders (renameGlobalIn from to (fuel - 1) a.irAltBody))
+
+directCallOf : List IrDef -> Ir -> Maybe (String, List Ir)
+directCallOf defs comp =
+  let
+    p = flattenApp comp
+    head = firstOf p
+    args = secondOf p
+  in case head of
+    IrGlobal g =>
+      case findDef g defs of
+        Just d => if irDefArity d == lenIr args then Just (g, args) else Nothing
+        Nothing => Nothing
+    _ => Nothing
+
+newtype Specialized where
+  spIr : Ir
+  spClone : IrDef
+  spName : String
+
+specializeTarget : List IrDef -> List String -> String -> List Ir -> HandlerPlan -> Maybe Specialized
+specializeTarget defs used target callArgs plan =
+  let
+    cloneName = target ++ "@ev"
+  in if memStr cloneName used then
+       Nothing
+     else case findDef target defs of
+       Nothing => Nothing
+       Just d =>
+         case irDefBody d of
+           Nothing => Nothing
+           Just body =>
+             let
+               body1 = renameGlobalIn target cloneName (64 + 8 * irSize body) body
+             in case rewritePerforms plan (64 + 8 * irSize body1) body1 of
+                  Nothing => Nothing
+                  Just body2 =>
+                    let
+                      globals = dedupeStr (irGlobalsOf body2)
+                      others = filter (\n => n /= cloneName) globals
+                      depsMapped = map (\n => if n == target then cloneName else n) (irDefDeps d)
+                      deps2 = dedupeStr (append depsMapped globals)
+                      newDef =
+                        IrDef
+                          cloneName
+                          (irDefArity d)
+                          deps2
+                          (irDefTy d)
+                          body2
+                          (irDefRecValueOk d)
+                          (irDefInitGuard d)
+                          (irDefSpan d)
+                    in if refsUnsafe plan.hpKey defs (lenIr defs + 8) [] others then
+                         Nothing
+                       else if mentionsHandler (64 + 8 * irSize body2) body2 || mentionsHandledPerform plan.hpKey (64 + 8 * irSize body2) body2 then
+                         Nothing
+                       else if not (allPure callArgs) then
+                         Nothing
+                       else
+                         Just (Specialized (applyAllIr (IrGlobal cloneName) callArgs) newDef cloneName)
+
+-- ---------------------------------------------------------------
+-- handler 调用识别
+-- ---------------------------------------------------------------
+newtype HandlerCall where
+  hcKey : Ir
+  hcComp : Ir
+  hcRet : Ir
+  hcOpH : Ir
+
+handlerCallOf : String -> List Ir -> Maybe HandlerCall
+handlerCallOf name args =
+  if name == "Base.Effect.Kernel.handleWithAtLabel" || name == "Base.Effect.Kernel.handleWithLabel" then
+    case args of
+      key :: comp :: ret :: opH :: [] => Just (HandlerCall key comp ret opH)
+      _ => Nothing
+  else if name == "Base.Effect.Kernel.handleWithAtLabelId" || name == "Base.Effect.Kernel.handleWithLabelId" then
+    case args of
+      key :: _kid :: comp :: ret :: opH :: [] => Just (HandlerCall key comp ret opH)
+      _ => Nothing
+  else
+    Nothing
+
+trySpecializeHandler : List IrDef -> List String -> Ir -> Maybe Specialized
+trySpecializeHandler defs used e =
+  let
+    p = flattenApp e
+    head = firstOf p
+    args = secondOf p
+  in case head of
+    IrGlobal name =>
+      case handlerCallOf name args of
+        Nothing => Nothing
+        Just hc =>
+          case stripWrap hc.hcKey of
+            IrStr key =>
+              if isIdentityRet hc.hcRet then
+                case extractHandler key hc.hcOpH of
+                  Nothing => Nothing
+                  Just plan =>
+                    case directCallOf defs hc.hcComp of
+                      Nothing => Nothing
+                      Just target =>
+                        case target of
+                          (g, callArgs) => specializeTarget defs used g callArgs plan
+              else
+                Nothing
+            _ => Nothing
+    _ => Nothing
+
+-- ---------------------------------------------------------------
+-- 遍历与克隆收集
+-- ---------------------------------------------------------------
+newtype EvT where
+  evIr : Ir
+  evClones : List IrDef
+  evUsed : List String
+
+newtype EvIrListT where
+  evlIrs : List Ir
+  evlClones : List IrDef
+  evlUsed : List String
+
+newtype EvFieldT where
+  evfFields : List (String, Ir)
+  evfClones : List IrDef
+  evfUsed : List String
+
+newtype EvAltT where
+  evaAlts : List IrAlt
+  evaClones : List IrDef
+  evaUsed : List String
+
+newtype EvAltMT where
+  evamAlt : Maybe IrAlt
+  evamClones : List IrDef
+  evamUsed : List String
+
+newtype EvDefsT where
+  evdDefs : List IrDef
+  evdUsed : List String
+
+transformIr : List IrDef -> List String -> Int -> Ir -> EvT
+transformIr defs used fuel e =
+  if fuel <= 0 then
+    EvT e [] used
+  else
+    case e of
+      IrApp _ _ _ =>
+        case trySpecializeHandler defs used e of
+          Just sp =>
+            let
+              newUsed = sp.spName :: used
+            in EvT sp.spIr [sp.spClone] newUsed
+          Nothing =>
+            case e of
+              IrApp ty f a =>
+                let
+                  p = transformIr defs used (fuel - 1) f
+                  q = transformIr defs p.evUsed (fuel - 1) a
+                in EvT (IrApp ty p.evIr q.evIr) (append p.evClones q.evClones) q.evUsed
+              _ => EvT e [] used
+      IrCtor fam ctor tys args =>
+        let
+          p = transformIrList defs used (fuel - 1) args
+        in EvT (IrCtor fam ctor tys p.evlIrs) p.evlClones p.evlUsed
+      IrProj base fam field ty =>
+        let
+          p = transformIr defs used (fuel - 1) base
+        in EvT (IrProj p.evIr fam field ty) p.evClones p.evUsed
+      IrRecUpd base fam fields ty =>
+        let
+          p = transformIr defs used (fuel - 1) base
+          q = transformFields defs p.evUsed (fuel - 1) fields
+        in EvT (IrRecUpd p.evIr fam q.evfFields ty) (append p.evClones q.evfClones) q.evfUsed
+      IrRtApp sym args =>
+        let
+          p = transformIrList defs used (fuel - 1) args
+        in EvT (IrRtApp sym p.evlIrs) p.evlClones p.evlUsed
+      IrCast cFrom cTo inner =>
+        let
+          p = transformIr defs used (fuel - 1) inner
+        in EvT (IrCast cFrom cTo p.evIr) p.evClones p.evUsed
+      IrLet bs rhs body =>
+        let
+          p = transformIr defs used (fuel - 1) rhs
+          q = transformIr defs p.evUsed (fuel - 1) body
+        in EvT (IrLet bs p.evIr q.evIr) (append p.evClones q.evClones) q.evUsed
+      IrLam bs rt body =>
+        let
+          p = transformIr defs used (fuel - 1) body
+        in EvT (IrLam bs rt p.evIr) p.evClones p.evUsed
+      IrTail inner =>
+        let
+          p = transformIr defs used (fuel - 1) inner
+        in EvT (IrTail p.evIr) p.evClones p.evUsed
+      IrIf c t el =>
+        let
+          p = transformIr defs used (fuel - 1) c
+          q = transformIr defs p.evUsed (fuel - 1) t
+          r = transformIr defs q.evUsed (fuel - 1) el
+        in EvT (IrIf p.evIr q.evIr r.evIr) (append p.evClones (append q.evClones r.evClones)) r.evUsed
+      IrCase ct rt sc alts =>
+        let
+          p = transformIr defs used (fuel - 1) sc
+          q = transformAlts defs p.evUsed (fuel - 1) alts
+        in EvT (IrCase ct rt p.evIr q.evaAlts) (append p.evClones q.evaClones) q.evaUsed
+      IrNatCase sc fr z su ca =>
+        let
+          p = transformIr defs used (fuel - 1) sc
+          q = transformAltM defs p.evUsed (fuel - 1) z
+          r = transformAltM defs q.evamUsed (fuel - 1) su
+          s = transformAltM defs r.evamUsed (fuel - 1) ca
+        in EvT
+          (IrNatCase p.evIr fr q.evamAlt r.evamAlt s.evamAlt)
+          (append p.evClones (append q.evamClones (append r.evamClones s.evamClones)))
+          s.evamUsed
+      IrConcatMany xs =>
+        let
+          p = transformIrList defs used (fuel - 1) xs
+        in EvT (IrConcatMany p.evlIrs) p.evlClones p.evlUsed
+      IrEffThunk f c u ar prim =>
+        let
+          p = transformIr defs used (fuel - 1) prim
+        in EvT (IrEffThunk f c u ar p.evIr) p.evClones p.evUsed
+      IrVar _ => EvT e [] used
+      IrGlobal _ => EvT e [] used
+      IrRt _ => EvT e [] used
+      IrInt _ => EvT e [] used
+      IrStr _ => EvT e [] used
+      IrBool _ => EvT e [] used
+      IrFloatLit _ => EvT e [] used
+
+transformIrList : List IrDef -> List String -> Int -> List Ir -> EvIrListT
+transformIrList defs used fuel xs =
+  if fuel <= 0 then
+    EvIrListT xs [] used
+  else
+    case xs of
+      [] => EvIrListT [] [] used
+      x :: rest =>
+        let
+          p = transformIr defs used (fuel - 1) x
+          q = transformIrList defs p.evUsed (fuel - 1) rest
+        in EvIrListT (p.evIr :: q.evlIrs) (append p.evClones q.evlClones) q.evlUsed
+
+transformFields : List IrDef -> List String -> Int -> List (String, Ir) -> EvFieldT
+transformFields defs used fuel fs =
+  if fuel <= 0 then
+    EvFieldT fs [] used
+  else
+    case fs of
+      [] => EvFieldT [] [] used
+      p :: rest =>
+        let
+          q = transformIr defs used (fuel - 1) (secondOf p)
+          r = transformFields defs q.evUsed (fuel - 1) rest
+        in EvFieldT ((firstOf p, q.evIr) :: r.evfFields) (append q.evClones r.evfClones) r.evfUsed
+
+transformAlts : List IrDef -> List String -> Int -> List IrAlt -> EvAltT
+transformAlts defs used fuel alts =
+  if fuel <= 0 then
+    EvAltT alts [] used
+  else
+    case alts of
+      [] => EvAltT [] [] used
+      a :: rest =>
+        let
+          p = transformIr defs used (fuel - 1) a.irAltBody
+          q = transformAlts defs p.evUsed (fuel - 1) rest
+        in EvAltT
+          (IrAlt a.irAltCtor a.irAltBinders p.evIr :: q.evaAlts)
+          (append p.evClones q.evaClones)
+          q.evaUsed
+
+transformAltM : List IrDef -> List String -> Int -> Maybe IrAlt -> EvAltMT
+transformAltM defs used fuel m =
+  if fuel <= 0 then
+    EvAltMT m [] used
+  else
+    case m of
+      Nothing => EvAltMT Nothing [] used
+      Just a =>
+        let
+          p = transformIr defs used (fuel - 1) a.irAltBody
+        in EvAltMT (Just (IrAlt a.irAltCtor a.irAltBinders p.evIr)) p.evClones p.evUsed
+
+-- ---------------------------------------------------------------
+-- 入口
+-- ---------------------------------------------------------------
+transformDefsGo : List IrDef -> List String -> List IrDef -> EvDefsT
+transformDefsGo _ used [] = EvDefsT [] used
+transformDefsGo defs used (d :: rest) =
+  case d of
+    IrDef name ar deps ty body recOk initGuard span =>
+      let
+        fuel = 64 + 8 * irSize body
+        p = transformIr defs used fuel body
+        def2 = IrDef name ar deps ty p.evIr recOk initGuard span
+        used2 = append (map irDefName p.evClones) used
+        q = transformDefsGo defs used2 rest
+      in EvDefsT (append (def2 :: p.evClones) q.evdDefs) q.evdUsed
+
+-- | 对整个定义表跑切片；未命中形状原样返回。
+export evidenceDefs : List IrDef -> List IrDef
+evidenceDefs defs =
+  let
+    used = map irDefName defs
+  in (transformDefsGo defs used defs).evdDefs
+
+cloneTargetOf : List String -> String -> Maybe String
+cloneTargetOf [] _ = Nothing
+cloneTargetOf (n :: rest) cloneName =
+  if cloneName == n ++ "@ev" then Just n else cloneTargetOf rest cloneName
+
+collectDefsByName : List IrDef -> List String -> List IrDef
+collectDefsByName defs [] = []
+collectDefsByName defs (n :: rest) =
+  case findDef n defs of
+    Nothing => collectDefsByName defs rest
+    Just d => d :: collectDefsByName defs rest
+
+clonesForGroup : List String -> List String -> List IrDef -> List IrDef
+clonesForGroup origNames members clones =
+  case clones of
+    [] => []
+    c :: rest =>
+      case cloneTargetOf origNames (irDefName c) of
+        Just target =>
+          if memStr target members then c :: clonesForGroup origNames members rest else clonesForGroup origNames members rest
+        Nothing => clonesForGroup origNames members rest
+
+rebuildGroup : List String -> List IrDef -> List IrDef -> IrGroup -> IrGroup
+rebuildGroup origNames newDefs clones g =
+  let
+    members = map irDefName g.irGroupDefs
+    originals = collectDefsByName newDefs members
+    extra = clonesForGroup origNames members clones
+  in IrGroup g.irGroupIsRec (append originals extra)
+
+rebuildGroups : List String -> List IrDef -> List IrDef -> List IrGroup -> List IrGroup
+rebuildGroups origNames newDefs clones groups =
+  case groups of
+    [] => []
+    g :: rest => rebuildGroup origNames newDefs clones g :: rebuildGroups origNames newDefs clones rest
+
+-- | 对整个单元跑切片并保持原 SCC 分组；clone 放到目标定义所在组。
+export evidenceUnit : IrUnit -> IrUnit
+evidenceUnit u =
+  let
+    origDefs = concatMap irGroupDefs u.irUnitGroups
+    origNames = map irDefName origDefs
+    newDefs = evidenceDefs origDefs
+    clones = filterDefsNotIn origNames newDefs
+    groups2 = rebuildGroups origNames newDefs clones u.irUnitGroups
+  in IrUnit u.irUnitTyDecls groups2 u.irUnitHasListFamily u.irUnitTypeRefs u.irUnitEntry
+
+filterDefsNotIn : List String -> List IrDef -> List IrDef
+filterDefsNotIn origNames defs =
+  case defs of
+    [] => []
+    d :: rest =>
+      if memStr (irDefName d) origNames then filterDefsNotIn origNames rest else d :: filterDefsNotIn origNames rest
+
+-- | 对整个程序跑切片（native 后端进入 Direct 融合前调用）。
+export evidenceProgram : IrProgram -> IrProgram
+evidenceProgram p = IrProgram p.irProgShared (evidenceUnit p.irProgUnit)
