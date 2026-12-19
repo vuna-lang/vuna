@@ -384,7 +384,7 @@ gen_mods() { # n dir
   local -a terms=()
   mkdir -p "$dir/apps" "$dir/lib/Art"
   {
-    printf '[package]\nname = "art-mods-%s"\n\n[dependencies]\nvuna-base = "../pkgs/base"\n' "$n"
+    printf '[package]\nname = "art-mods-%s"\n' "$n"
   } >"$dir/vuna.toml"
   for ((i = 0; i < n; i++)); do
     printf 'module Art.Mod%s where\n\nexport value : Int\nvalue = %s\n' "$i" "$i" \
@@ -415,9 +415,6 @@ prepare_case() { # case → 输入路径
       ;;
     mods-*)
       n=${c#mods-}
-      # base 没有外部依赖：链接进工作目录后可直接当路径依赖。
-      mkdir -p "$WORK/src/pkgs"
-      ln -sfn "$REPO/packages/base" "$WORK/src/pkgs/base"
       gen_mods "$n" "$WORK/src/$c"
       printf '%s' "$WORK/src/$c"
       ;;
