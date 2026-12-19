@@ -50,12 +50,12 @@ export isSynthNodeRef : NodeRef -> Bool
 isSynthNodeRef r = nodeRefId r >= synthNodeIdBase
 
 -- 记录字段：字段名 + 类型表达式 + span。
-export record Field(..) where
+export record FieldDecl(..) where
   fieldName : String
   fieldType : Expr
   fieldRef : NodeRef
 
-export fieldSpan : Field -> Span
+export fieldSpan : FieldDecl -> Span
 fieldSpan f = nodeRefSpan f.fieldRef
 
 -- class 方法签名：方法名 + class 约束前缀 + 类型表达式 + span（span 覆盖「方法名到
@@ -281,7 +281,7 @@ export data Decl(..) : Type where
   DSig : String -> List Expr -> Expr -> NodeRef -> Decl
   DFun : String -> List Pat -> Expr -> NodeRef -> Decl
   -- `lin record` 标记是第一个 `Bool`，`deriving via field` 是第二个，末位之前是 `metric` 子句。
-  DRecord : String -> List String -> List Field -> List String -> Bool -> Bool -> Maybe MetricKind -> NodeRef -> Decl
+  DRecord : String -> List String -> List FieldDecl -> List String -> Bool -> Bool -> Maybe MetricKind -> NodeRef -> Decl
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
   DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl

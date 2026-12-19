@@ -96,7 +96,7 @@ recordsOfDecls (d :: rest) =
     _ => recordsOfDecls rest
 
 -- | 给字段表标注声明序号（字段名/类型的唯一真源）。
-recordFieldsOf : List Field -> Int -> List RecordFieldMeta
+recordFieldsOf : List FieldDecl -> Int -> List RecordFieldMeta
 recordFieldsOf [] i = []
 recordFieldsOf (f :: rest) i =
   RecordFieldMeta (fieldName f) (fieldType f) i :: recordFieldsOf rest (i + 1)
@@ -113,10 +113,10 @@ recordRetType dname params sp =
 -- **输出**，交给下游检查器，不应当依赖某个检查器对箭头语法的特殊处理。
 -- binder 名只带**位置**信息（`@vuna@record@arg<i>`），不编码字段名——字段身份
 -- 由 `RecordMeta` / `DtData.dtDataFields` 的结构化字段表承载。
-export recordArrowType : List Field -> Expr -> Span -> Expr
+export recordArrowType : List FieldDecl -> Expr -> Span -> Expr
 recordArrowType fields ret sp = recordArrowTypeGo 0 fields ret sp
 
-recordArrowTypeGo : Int -> List Field -> Expr -> Span -> Expr
+recordArrowTypeGo : Int -> List FieldDecl -> Expr -> Span -> Expr
 recordArrowTypeGo i [] ret sp = ret
 recordArrowTypeGo i (f :: fs) ret sp =
   EPi
@@ -141,7 +141,7 @@ recordParamPis (p :: rest) ret sp =
     (detachedNodeRef sp)
 
 -- | 组装记录合成构造子的完整类型：族参数 Pi + 字段箭头 + 返回记录类型。
-export recordCtorType : List String -> List Field -> Expr -> Span -> Expr
+export recordCtorType : List String -> List FieldDecl -> Expr -> Span -> Expr
 recordCtorType params fields ret sp = recordParamPis params (recordArrowType fields ret sp) sp
 
 -- 记录语法降级：构造 → 构造器应用；记录模式 → 构造器模式（按声明顺序补 PWild）。

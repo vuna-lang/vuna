@@ -425,7 +425,7 @@ export data CstSem(..) : Type where
   -- | 顶层 / instance 方法声明；后两个字段是逐定义导出与归约修饰。
   SemDecl : Decl -> Maybe ExportSpec -> Maybe OpacitySpec -> CstSem
   SemCtor : Ctor -> CstSem
-  SemField : Field -> CstSem
+  SemField : FieldDecl -> CstSem
   SemMethod : ClassMethod -> CstSem
   SemBinding : Binding -> CstSem
   -- | `let` / `where` 的签名行（名字 + class 约束前缀 + 类型 + 该 `binding` 节点的身份）。

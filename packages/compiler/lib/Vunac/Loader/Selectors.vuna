@@ -14,7 +14,7 @@ import Vunac.Frontend.Ast
 record SelectorRecord where
   srName : String
   srParams : List String
-  srFields : List Field
+  srFields : List FieldDecl
   srClaim : Bool
   srLinear : Bool
   srRef : NodeRef
@@ -124,7 +124,7 @@ fieldClaimCount (r :: rest) fieldName =
 recordFieldNames : SelectorRecord -> List String
 recordFieldNames r = fieldNamesOf r.srFields
 
-fieldNamesOf : List Field -> List String
+fieldNamesOf : List FieldDecl -> List String
 fieldNamesOf [] = []
 fieldNamesOf (f :: rest) = f.fieldName :: fieldNamesOf rest
 
@@ -161,14 +161,14 @@ checkRecordClaims all r topNames =
   else
     checkFieldClaims all r r.srFields topNames
 
-checkFieldClaims : List SelectorRecord -> SelectorRecord -> List Field -> List String -> Check (List Decl)
+checkFieldClaims : List SelectorRecord -> SelectorRecord -> List FieldDecl -> List String -> Check (List Decl)
 checkFieldClaims all r [] topNames = OkC []
 checkFieldClaims all r (f :: rest) topNames =
   Vunac.Base.Check.bind
     (checkOneField all r f topNames)
     (\ds => Vunac.Base.Check.bind (checkFieldClaims all r rest topNames) (\more => OkC (append ds more)))
 
-checkOneField : List SelectorRecord -> SelectorRecord -> Field -> List String -> Check (List Decl)
+checkOneField : List SelectorRecord -> SelectorRecord -> FieldDecl -> List String -> Check (List Decl)
 checkOneField all r f topNames =
   let
     fieldName = f.fieldName
@@ -194,10 +194,10 @@ checkOneField all r f topNames =
     OkC [selectorSigDecl r f, selectorFunDecl r f]
 
 -- 生成的签名：族参数是隐式 `{a : Type}`，末位 `(p : R params) -> 字段类型`。
-selectorSigDecl : SelectorRecord -> Field -> Decl
+selectorSigDecl : SelectorRecord -> FieldDecl -> Decl
 selectorSigDecl r f = DSig f.fieldName [] (selectorSigType r f) f.fieldRef
 
-selectorSigType : SelectorRecord -> Field -> Expr
+selectorSigType : SelectorRecord -> FieldDecl -> Expr
 selectorSigType r f =
   paramPis r.srParams f.fieldRef (EPi "p" False Nothing (recordTypeExpr r) f.fieldType f.fieldRef)
 
@@ -214,7 +214,7 @@ recordTypeExpr r =
 
 -- 生成的函数体：`f p = case p of R .. si .. => si`。用构造子 case（而不是 `p.f`）
 -- 与手写访问器同形：终止性/尺寸分析按「构造子字段是结构子项」直接下降。
-selectorFunDecl : SelectorRecord -> Field -> Decl
+selectorFunDecl : SelectorRecord -> FieldDecl -> Decl
 selectorFunDecl r f =
   let
     idx = fieldIndexOf f.fieldName r.srFields
@@ -247,10 +247,10 @@ selectorArgName i = "s${strFromInt i}"
 selectorWildName : Int -> String
 selectorWildName i = "_s${strFromInt i}"
 
-fieldIndexOf : String -> List Field -> Int
+fieldIndexOf : String -> List FieldDecl -> Int
 fieldIndexOf name fields = fieldIndexOfGo name fields 0
 
-fieldIndexOfGo : String -> List Field -> Int -> Int
+fieldIndexOfGo : String -> List FieldDecl -> Int -> Int
 fieldIndexOfGo name [] i = 0
 fieldIndexOfGo name (f :: rest) i =
   if f.fieldName == name then i else fieldIndexOfGo name rest (i + 1)

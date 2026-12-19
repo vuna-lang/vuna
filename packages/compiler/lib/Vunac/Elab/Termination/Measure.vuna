@@ -1051,10 +1051,10 @@ fieldEntryName p = firstOf p
 fieldEntryIndex : (String, Int) -> Int
 fieldEntryIndex p = secondOf p
 
-fieldNameOfField : Field -> String
+fieldNameOfField : FieldDecl -> String
 fieldNameOfField f = f.fieldName
 
-numberedFieldNames : List Field -> Int -> List (String, Int)
+numberedFieldNames : List FieldDecl -> Int -> List (String, Int)
 numberedFieldNames [] i = []
 numberedFieldNames (f :: rest) i = (fieldNameOfField f, i) :: numberedFieldNames rest (i + 1)
 
