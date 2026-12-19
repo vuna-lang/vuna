@@ -799,7 +799,12 @@ tyDeclOf defs dataTbl table allDatas unboxed d =
                     tys = firstOf p
                   in if listLength fields == listLength tys then
                     case recordReorderByLayout fields tys of
-                      Just tys2 => OkC (IrRecordDecl (dtDataName d) (secondOf p) fields tys2)
+                      Just tys2 =>
+                        OkC
+                          (IrUnboxedDecl
+                            (dtDataName d)
+                            (secondOf p)
+                            (IrTyData (structFamilyName (map secondOf fields)) tys2))
                       Nothing => icInternal "record `${dtDataName d}` field types do not match its runtime layout"
                   else
                     icInternal "record `${dtDataName d}` has ${strFromInt (listLength fields)} runtime fields but ${strFromInt (listLength tys)} field types"

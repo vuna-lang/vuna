@@ -185,8 +185,8 @@ export data Ir(..) : Type where
   -- | 顶层运行时值定义引用（跨单元限定时由后端加前缀并记依赖）。
   IrGlobal : String -> Ir
   -- | 构造子应用：族名、构造子名、运行时类型实参（可选）、运行时实参
-  -- （已按 keep 形状对齐、不可命名字段已 cast）。record 族的构造也走这里：
-  -- 字段名与槽位顺序由族声明（`IrRecordDecl`）给出，节点只带值。
+  -- （已按 keep 形状对齐、不可命名字段已 cast）。record 构造也走这里：
+  -- nominal record 与显式 Struct 都使用规范 Struct 布局族，槽位顺序由族声明给出。
   IrCtor : String -> String -> Maybe (List IrTy) -> List Ir -> Ir
   -- | record 投影：base、族名、字段源码名、结果运行时类型（可选）。
   IrProj : Ir -> String -> String -> Maybe IrTy -> Ir
@@ -316,7 +316,7 @@ export data IrTyDecl(..) : Type where
   IrVariantDecl : String -> Int -> List (String, List IrTy) -> IrTyDecl
   -- | record 族：族名、运行时类型参数个数、按 label 规范排序的 (字段序号, 字段源码名) 布局表、对应字段运行时类型表。
   IrRecordDecl : String -> Int -> List (Int, String) -> List IrTy -> IrTyDecl
-  -- | 去装箱族：族名、运行时类型参数个数、唯一保留字段的运行时类型。
+  -- | 去装箱族：族名、运行时类型参数个数、唯一保留字段的运行时类型（nominal record 以 newtype over Struct 进入此表示）。
   IrUnboxedDecl : String -> Int -> IrTy -> IrTyDecl
 
 -- ---------------------------------------------------------------
