@@ -19,21 +19,20 @@ import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Repr
 
--- | 帧槽句柄：`scope` 是函数发射作用域的 phantom 参数，构造子不导出，
---   只有 `allocSlot` 能发句柄。
-export data Slot scope : Type where
-  MkSlot : Int -> (Slot scope)
+-- | 帧槽句柄。构造子不导出：只有 `allocSlot` 能发句柄。
+export data Slot : Type where
+  MkSlot : Int -> Slot
 
 -- | 读出槽序号（擦除、比较与查表都走它）。
-export slotOf : {scope : Type} -> (Slot scope) -> Int
+export slotOf : Slot -> Int
 slotOf (MkSlot n) = n
 
 -- | 两个句柄是否指同一个槽。
-export sameSlot : {scope : Type} -> (Slot scope) -> (Slot scope) -> Bool
+export sameSlot : Slot -> Slot -> Bool
 sameSlot a b = slotOf a == slotOf b
 
 -- | 一个函数的栈帧布局。
-export newtype Frame scope where
+export newtype Frame(..) where
   -- | 已分配的槽数（也是 `SlotRef` 的界）。
   frSlots : Int
   -- | 槽序号 → 运行时 kind（GC 栈图的输入）。捕获槽继承父帧的 kind；GC 不用它。
@@ -47,25 +46,25 @@ export newtype Frame scope where
   frSpills : List (Int, Int)
   -- | 入口由 ABI 参数寄存器绑定的槽（绑定顺序）。这是发射时已知的事实：`Regs` 的恒等
   --   提升直接读它，不再从产出的指令里反推「第一条标签之前的 bind 前缀」。
-  frArgBinds : List (Slot scope, Reg)
+  frArgBinds : List (Slot, Reg)
   -- | 帧会被再次进入（递归 SCC 或函数内有回边）：死槽清零才值得付产物成本。
   frReenter : Bool
 
 -- | 只有槽数、没有 kind 的帧：闭包 wrapper 与手写运行时桥接函数的槽按序号直接用。
-export frameWithSlots : {scope : Type} -> Int -> Int -> (Frame scope)
+export frameWithSlots : Int -> Int -> Frame
 frameWithSlots slots argRoom = Frame slots [] argRoom [] [] [] False
 
 -- | 还没分配槽的帧。
-export emptyFrame : {scope : Type} -> Int -> (Frame scope)
+export emptyFrame : Int -> Frame
 emptyFrame argRoom = frameWithSlots 0 argRoom
 
 -- | 发下一个槽：句柄与帧一起返回。**唯一**的发槽入口——`MkSlot` 不导出，所以槽引用只能是
 --   这里发出的句柄。
-export allocSlot : {scope : Type} -> (Frame scope) -> (Slot scope, (Frame scope))
+export allocSlot : Frame -> (Slot, Frame)
 allocSlot f = (MkSlot f.frSlots, { f | frSlots = f.frSlots + 1 })
 
 -- | 一次发 `n` 个槽（按顺序）：手写的固定布局 builder 用它拿到句柄。
-export allocSlots : {scope : Type} -> Int -> (Frame scope) -> (List (Slot scope), (Frame scope))
+export allocSlots : Int -> Frame -> (List Slot, Frame)
 allocSlots n f =
   if n <= 0 then
     ([], f)
@@ -76,7 +75,7 @@ allocSlots n f =
     in (firstOf p :: firstOf q, secondOf q)
 
 -- | 登记槽的 kind。槽不复用，所以表只增不减。
-export noteSlotCls : {scope : Type} -> Int -> NCls -> (Frame scope) -> (Frame scope)
+export noteSlotCls : Int -> NCls -> Frame -> Frame
 noteSlotCls slot cls f = { f | frKinds = (slot, cls) :: f.frKinds }
 
 -- | 槽的 kind；未登记按 `NClsMissing`（可能是指针）处理，照样进栈图。
@@ -85,25 +84,25 @@ slotClsAt _ [] = NClsMissing
 slotClsAt slot (p :: rest) = if firstOf p == slot then secondOf p else slotClsAt slot rest
 
 -- | 槽句柄的 kind；未登记按 `NClsMissing`（可能是指针）处理，照样进栈图。
-export slotClsOf : {scope : Type} -> (Frame scope) -> (Slot scope) -> NCls
+export slotClsOf : Frame -> Slot -> NCls
 slotClsOf f sl = slotClsAt (slotOf sl) f.frKinds
 
 -- | 帧大小（字节）：一个保留槽 + `frSlots` 个槽，上取整到 16。
-export frameBytes : {scope : Type} -> (Frame scope) -> Int
+export frameBytes : Frame -> Int
 frameBytes f = nativeFrameBytes f.frSlots
 
 -- | 填入 prologue 要保存的寄存器（`Regs` 提升之后才知道）。
-export frameWithSaved : {scope : Type} -> List Reg -> (Frame scope) -> (Frame scope)
+export frameWithSaved : List Reg -> Frame -> Frame
 frameWithSaved saved f = { f | frSaved = saved }
 
 -- | 登记常驻 xmm 的拆箱浮点槽。
-export noteFloatSlotReg : {scope : Type} -> (Slot scope) -> Int -> (Frame scope) -> (Frame scope)
+export noteFloatSlotReg : Slot -> Int -> Frame -> Frame
 noteFloatSlotReg sl reg f = { f | frSpills = (slotOf sl, reg) :: f.frSpills }
 
 -- | 登记「这个槽在入口由哪个 ABI 参数寄存器绑定」。
-export noteArgBind : {scope : Type} -> (Slot scope) -> Reg -> (Frame scope) -> (Frame scope)
+export noteArgBind : Slot -> Reg -> Frame -> Frame
 noteArgBind sl reg f = { f | frArgBinds = (sl, reg) :: f.frArgBinds }
 
 -- | 登记「这个帧会被再次进入」。
-export noteReenter : {scope : Type} -> Bool -> (Frame scope) -> (Frame scope)
+export noteReenter : Bool -> Frame -> Frame
 noteReenter reenter f = { f | frReenter = reenter }
