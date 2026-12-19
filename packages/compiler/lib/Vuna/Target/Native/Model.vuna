@@ -174,14 +174,29 @@ reg8Text R13 = "r13b"
 reg8Text R14 = "r14b"
 reg8Text R15 = "r15b"
 
+-- | 帧槽句柄：只能由 `freshSlotId` / 帧发射器发出，承载槽序号；`Native.Model`
+-- 用不透明句柄区分「发射器发出的槽」与手写固定布局里的裸槽序号。
+export data SlotId : Type where
+  MkSlotId : Int -> SlotId
+
+-- | 槽句柄的序号（渲染 / 偏移查询的唯一擦除点）。
+export slotIdOf : SlotId -> Int
+slotIdOf (MkSlotId n) = n
+
+-- | 从当前槽计数发下一个槽句柄与新的槽计数。
+export freshSlotId : Int -> (SlotId, Int)
+freshSlotId n = (MkSlotId n, n + 1)
+
 -- | 操作数：寄存器 / 立即数 / `[base + off]` / `[base + index + off]`（scale 1）/
 -- `[rip + label]`。`off` 可为负；索引只用于字节访问（字符串数据）。
 -- | 内存操作数的基址。帧槽 / 帧头 / 走栈实参 / 线程块字段各有命名来源，`PtrRef`
 -- 只承载普通指针（对象字段、数组、宿主缓冲）。字节偏移是这些来源的函数，不在
 -- 构造点上手写；`Native.Verify` 用同一份 `Abi` 偏移检查生成码。
 export data MemRef(..) : Type where
-  -- | 帧槽（0 起；偏移由 `nativeSlotOff` 定义）。
-  SlotRef : Int -> MemRef
+  -- | 发射器发出的帧槽句柄：只能由帧布局发出，不存在越界槽。
+  SlotRef : SlotId -> MemRef
+  -- | 手写固定布局里的裸帧槽序号（运行时 / 桥接边界，由 `Verify` 检查）。
+  RawSlotRef : Int -> MemRef
   -- | 帧头保留槽 `[rbp-8]`。
   HdrRef : MemRef
   -- | 走栈实参（第 i 个实参，i >= `nativeMaxArgs`；偏移由 `nativeStackArgOff` 定义）。

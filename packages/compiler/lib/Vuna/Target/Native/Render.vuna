@@ -71,7 +71,8 @@ dispText off =
 
 -- | 内存操作数：帧槽 / 帧头 / 走栈实参的字节偏移都从 `Abi` 取。
 memRefText : MemRef -> String
-memRefText (SlotRef n) = memText Rbp (nativeSlotOff n)
+memRefText (SlotRef sid) = memText Rbp (nativeSlotOff (slotIdOf sid))
+memRefText (RawSlotRef n) = memText Rbp (nativeSlotOff n)
 memRefText HdrRef = memText Rbp nativeDescriptorOff
 memRefText (ArgRef i) = memText Rbp (nativeStackArgOff i)
 memRefText (PtrRef base off) = memText base off

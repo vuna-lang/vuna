@@ -6,7 +6,7 @@
 -- 后段的 pass（`Regs` / `Live`）、栈图、prologue 与 `NativeFunc.nfFrame` 用同一个布局，
 -- 不再各自回看发射器的状态。
 --
--- 槽不复用：槽序号即分配顺序，`frSlots` 同时是 `SlotRef` 的界。取寄存器 / 复用槽属于
+-- 槽不复用：槽序号即分配顺序，`frSlots` 是槽句柄与 `RawSlotRef` 的界。取寄存器 / 复用槽属于
 -- 寄存器分配，不在这一层。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
@@ -19,13 +19,18 @@ import Vuna.Target.Native.Abi
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Repr
 
--- | 帧槽句柄。构造子不导出：只有 `allocSlot` 能发句柄。
+-- | 帧槽句柄。构造子不导出：只有 `allocSlot` 能发句柄；内部携带模型层的不透明
+--   `SlotId`。
 export data Slot : Type where
-  MkSlot : Int -> Slot
+  MkSlot : SlotId -> Slot
 
 -- | 读出槽序号（擦除、比较与查表都走它）。
 export slotOf : Slot -> Int
-slotOf (MkSlot n) = n
+slotOf (MkSlot sid) = slotIdOf sid
+
+-- | 模型层的槽句柄（发射器把它写进 `MemRef.SlotRef`）。
+export modelSlotId : Slot -> SlotId
+modelSlotId (MkSlot sid) = sid
 
 -- | 两个句柄是否指同一个槽。
 export sameSlot : Slot -> Slot -> Bool
@@ -33,7 +38,7 @@ sameSlot a b = slotOf a == slotOf b
 
 -- | 一个函数的栈帧布局。
 export newtype Frame(..) where
-  -- | 已分配的槽数（也是 `SlotRef` 的界）。
+  -- | 已分配的槽数（也是 `SlotId` / `RawSlotRef` 的界）。
   frSlots : Int
   -- | 槽序号 → 运行时 kind（GC 栈图的输入）。捕获槽继承父帧的 kind；GC 不用它。
   frKinds : List (Int, NCls)
@@ -61,7 +66,10 @@ emptyFrame argRoom = frameWithSlots 0 argRoom
 -- | 发下一个槽：句柄与帧一起返回。**唯一**的发槽入口——`MkSlot` 不导出，所以槽引用只能是
 --   这里发出的句柄。
 export allocSlot : Frame -> (Slot, Frame)
-allocSlot f = (MkSlot f.frSlots, { f | frSlots = f.frSlots + 1 })
+allocSlot f =
+  let
+    p = freshSlotId f.frSlots
+  in (MkSlot (firstOf p), { f | frSlots = secondOf p })
 
 -- | 一次发 `n` 个槽（按顺序）：手写的固定布局 builder 用它拿到句柄。
 export allocSlots : Int -> Frame -> (List Slot, Frame)

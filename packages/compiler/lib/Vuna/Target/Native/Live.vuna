@@ -42,8 +42,10 @@ import Vuna.Target.Native.Repr
 --   `[rbp + off]` 是调用者压的来参区（尾调用把它当作新的实参区复用），不属于本帧槽：
 --   把它算进来会让死存储删除把写回栈实参的 `mov` 当成「没人读」删掉。
 operandSlotOff : Operand -> Maybe Int
-operandSlotOff (OpMem (PtrRef Rbp off)) = if off < 0 then Just off else Nothing
-operandSlotOff _ = Nothing
+operandSlotOff op =
+  case frameSlotOffOf op of
+    Just off => if off < 0 then Just off else Nothing
+    Nothing => Nothing
 
 maybeToList : Maybe a -> List a
 maybeToList Nothing = []
@@ -416,7 +418,10 @@ neverReadOffs instrs =
   in mergeDiff writes reads
 
 isDeadStore : List Int -> Instr -> Bool
-isDeadStore dead ((IOp (IMov (OpMem (PtrRef Rbp off)) _))) = memInt off dead
+isDeadStore dead ((IOp (IMov dst _))) =
+  case operandSlotOff dst of
+    Just off => memInt off dead
+    Nothing => False
 isDeadStore _ _ = False
 
 dropDeadStores : Int -> List Instr -> List Instr

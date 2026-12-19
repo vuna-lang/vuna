@@ -80,7 +80,8 @@ nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
 -- | 内存基址 -> 帧内字节偏移（帧头 / 帧槽 / 走栈实参 / `[rbp+off]`）；非帧地址给 `Nothing`。
 --   活跃性 / 寄存器提升 / 结构与产物校验都从这里取槽偏移，不再各自匹配 `OpMem Rbp off`。
 export nativeMemRefOff : MemRef -> Maybe Int
-nativeMemRefOff (SlotRef n) = Just (nativeSlotOff n)
+nativeMemRefOff (SlotRef sid) = Just (nativeSlotOff (slotIdOf sid))
+nativeMemRefOff (RawSlotRef n) = Just (nativeSlotOff n)
 nativeMemRefOff HdrRef = Just nativeDescriptorOff
 nativeMemRefOff (ArgRef i) = Just (nativeStackArgOff i)
 nativeMemRefOff (PtrRef Rbp off) = Just off
@@ -90,6 +91,13 @@ nativeMemRefOff _ = Nothing
 export nativeFrameOffOf : Operand -> Maybe Int
 nativeFrameOffOf (OpMem m) = nativeMemRefOff m
 nativeFrameOffOf _ = Nothing
+
+-- | 操作数是否是帧槽访问（发射器句柄、手写裸槽或旧 `[rbp+off]` 形式）。
+export frameSlotOffOf : Operand -> Maybe Int
+frameSlotOffOf (OpMem (SlotRef sid)) = Just (nativeSlotOff (slotIdOf sid))
+frameSlotOffOf (OpMem (RawSlotRef n)) = Just (nativeSlotOff n)
+frameSlotOffOf (OpMem (PtrRef Rbp off)) = Just off
+frameSlotOffOf _ = Nothing
 
 -- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
 export nativeMaxInt : Int
