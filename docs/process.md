@@ -15,7 +15,11 @@
 2. 在 `main` 上手动触发 `release.yml`：读取版本与构建版本，运行
    `scripts/release/bootstrap.sh bootstrap`（stage0→stage3，断言 stage2 == stage3 且 stage2
    检查源码通过），`scripts/release/package.sh` 打包并创建 tag / Release。带 `-` 的版本标为
-   prerelease；Release 已存在时跳过构建。锚点更新用 `scripts/release/pin-bootstrap.sh`。
+   prerelease；Release 已存在时跳过构建。
+3. 发布成功后同一 workflow 的 `anchor` job 用组织级 `AUTOMERGE_TOKEN`（有 `main-pr-flow`
+   ruleset bypass 的用户 PAT）调用 `scripts/release/pin-bootstrap.sh`，只提交 `bootstrap.lock`
+   直推 `main`，不再另开 PR。anchor 失败时 workflow 标红；重新触发 `release.yml` 会在
+   Release 已存在时跳到只补跑 anchor。
 
 ## 质量策略
 
