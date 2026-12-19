@@ -64,7 +64,6 @@ splitDeclNames (d :: rest) =
     -- `effect` 展开前声明出的名字：op 族与 sender 都归属本模块。
     DEffect ename _params ops _sp =>
       append (effectFamilyName ename :: map effOpName ops) (splitDeclNames rest)
-    DAlias name _entries _sp => name :: splitDeclNames rest
 
 splitDataNames : List Decl -> List String
 splitDataNames [] = []
@@ -74,7 +73,6 @@ splitDataNames (d :: rest) =
       name :: splitDataNames rest
     DRecord name _params _fields _derivings _viaField _lin _ _sp => name :: splitDataNames rest
     DEffect ename _params _ops _sp => effectFamilyName ename :: splitDataNames rest
-    DAlias _ _ _sp => splitDataNames rest
     -- 其余声明都不是 data 族。
     DAxiom _ _ _ _ => splitDataNames rest
     DSig _ _ _ _ => splitDataNames rest

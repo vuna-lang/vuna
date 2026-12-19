@@ -59,8 +59,6 @@ targetsOfDecl (DFun name pats body sp) =
   [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
 targetsOfDecl (DAxiom name ty _ sp) = [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
 targetsOfDecl (DInstance ctxE head methods sp) = []
-targetsOfDecl (DAlias name entries sp) =
-  [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
 targetsOfDecl (DEffect name params ops sp) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: effOpTargets name ops
 
