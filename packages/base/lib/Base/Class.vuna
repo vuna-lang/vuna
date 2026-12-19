@@ -23,7 +23,6 @@ export module Base.Class.Functor as Functor
 export module Base.Class.Applicative as Applicative
 export module Base.Class.Monad
 export module Base.Class.Monad as Monad
-export module Base.Class.Field as Field
 export module Base.Class.Num
 export module Base.Class.Num as Num
 export module Base.Class.Neg
