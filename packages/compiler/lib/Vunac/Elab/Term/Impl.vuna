@@ -1250,7 +1250,7 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
           Just (RsOverValue short targets) => tcErr2 (nodeRefSpan sp) (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
           _ => inferAppFuel (fuel - 1) globals ctx ec (EVar n fsp) args (nodeRefSpan sp) Nothing
       EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) Nothing
-      ELam names body sp => tcErr0 (nodeRefSpan sp) LambdaNoSignature
+      ELam names body sp => inferLamFuel (fuel - 1) globals ctx ec names body (nodeRefSpan sp)
       EIf c t e sp =>
         Vunac.Base.Check.bind (checkCondBoolFuel (fuel - 1) globals ctx ec c (nodeRefSpan sp)) (
             \pc =>
@@ -4043,6 +4043,63 @@ checkByInferFuel fuel globals ctx ec expr expected =
                       Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
+-- | 推断位置的 λ：用元变量承接参数域与结果类型，借 checking 路径按 direct style
+-- 检查体；从结果类型中取出 `Eff r b` 的 `r`，把最后一个箭头的擦除 row 字段补成 `r`，
+-- 使推断出的 `\x => e` 与用户写出的 `A ->{r} B` 具有同一类型表示。
+export inferLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Span -> Check (Term, Value, Ec)
+inferLamFuel fuel globals ctx ec names body sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    let
+      keep = ecIsDirect ec
+    in case newMetaAt sp ctx ec of
+      (metaTerm, ec1) =>
+        case metaTerm of
+          TMeta m =>
+            let
+              ecDir = ecSetDirect ec1 True
+            in Vunac.Base.Check.bind (checkLamFuel (fuel - 1) globals ctx ecDir names body (evalCtx ctx metaTerm) sp) (
+                \p =>
+                  case p of
+                    (term, ec2) =>
+                      let
+                        ec3 = ecSetDirect ec2 keep
+                        depth = ctxDepth ctx
+                        solved = forceVal ec3 (evalCtx ctx metaTerm)
+                        tyTerm = patchInferredArrowRow (zonkTerm ec3 depth (quote depth solved))
+                        tyVal = eval (ctxEnv CtxEnvRefined ctx) tyTerm
+                      in OkC (term, tyVal, ecReplaceSol ec3 m tyVal)
+              )
+          _ => icInternal "newMetaAt did not return a meta"
+
+-- | 若箭头余域是 `Eff row b`，取出绑定子作用域里的行项。
+effCodomainRowOfTerm : Term -> Maybe Term
+effCodomainRowOfTerm (TApp (TApp (TGlobal g) rowArg _ _) _ _ _) =
+  if g == effTypeName then Just rowArg else Nothing
+effCodomainRowOfTerm _ = Nothing
+
+-- | 把推断出的 λ 类型里最后一个箭头补上箭头行字段；外层箭头行保持为空。
+patchInferredArrowRow : Term -> Term
+patchInferredArrowRow (TPi n im rig row dom cod) =
+  case cod of
+    TPi _ _ _ _ _ _ => TPi n im rig row dom (patchInferredArrowRow cod)
+    _ =>
+      case effCodomainRowOfTerm cod of
+        Just rowAtBinder => TPi n im rig (shift 0 (-1) rowAtBinder) dom cod
+        Nothing => TPi n im rig row dom cod
+patchInferredArrowRow t = t
+
+-- | 把「期望是裸元变量」那条 λ 检查路径解出的类型补上箭头行字段。
+patchSolvedLamType : Ec -> Ctx -> Int -> Ec
+patchSolvedLamType ec ctx m =
+  let
+    depth = ctxDepth ctx
+    solved = forceVal ec (VMeta m [])
+    tyTerm = patchInferredArrowRow (zonkTerm ec depth (quote depth solved))
+    tyVal = eval (ctxEnv CtxEnvRefined ctx) tyTerm
+  in ecReplaceSol ec m tyVal
+
 -- | 箭头行 Pi 的 row 字段是否要求体按 direct style 检查（空行仍按普通 π 处理）。
 export rowNeedsDirect : Ec -> Value -> Bool
 rowNeedsDirect ec row =
@@ -4072,7 +4129,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
     in case forced of
       VPi pname implicit rig row dom clo =>
         let
-          ecDir = ecSetDirect ec (rowNeedsDirect ec row)
+          ecDir = ecSetDirect ec (ecIsDirect ec || rowNeedsDirect ec row)
         in if implicit then
           if isDictDomain ec dom || isImplicitDomain ctx ec dom then
             let
@@ -4130,7 +4187,12 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                 let
                   piVal = VPi "_" False RigOmega emptyRowValue domVal (Closure [] codTerm)
                 in case solveMeta (ecDefTbl ec2) (ecSolsP ec2) lvl m [] piVal of
-                  OkC sols2 => checkLamFuelGo (fuel - 1) globals ctx (ecPutSolsOf ec2 sols2) ((name, nameSp) :: rest) body piVal sp
+                  OkC sols2 =>
+                    Vunac.Base.Check.bind (checkLamFuelGo (fuel - 1) globals ctx (ecSetDirect (ecPutSolsOf ec2 sols2) True) ((name, nameSp) :: rest) body piVal sp) (
+                        \p =>
+                          case p of
+                            (term, ec3) => OkC (term, patchSolvedLamType ec3 ctx m)
+                      )
                   ErrC _ => tcErr0 sp LambdaTooManyParams
       VType _ => tcErr0 sp LambdaTooManyParams
       VLam _ _ _ => tcErr0 sp LambdaTooManyParams
