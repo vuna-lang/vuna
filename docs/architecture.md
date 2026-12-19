@@ -41,7 +41,8 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 
 ## 运行时与效应
 
-唯一动作类型 `Eff r a`，入口 `main : Eff r a`。`Eff []` 是纯；内部可变状态用 `MutOp` 标记行。
+唯一动作类型 `Eff r a`，入口接受 `main : Eff r a` 与箭头行 `main : () ->{r} a`（`{io}` 是宿主能力
+行缩写）。`Eff []` 是纯；内部可变状态用 `MutOp` 标记行。
 宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，只有 base handler 能关闭；用户面是
 `Base.Effect.*` 标签 + handler。native 运行时带单线程 fiber 调度器与 GC。
 native 后端优先把可证明的 tail-resumptive 效应组直接降成 direct 原语；同一程序里存在无法
