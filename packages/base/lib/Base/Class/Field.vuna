@@ -1,3 +1,0 @@
-module Base.Class.Field where
-
-import Prelude
