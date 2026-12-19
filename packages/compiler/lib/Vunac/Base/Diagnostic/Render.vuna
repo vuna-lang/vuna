@@ -557,7 +557,7 @@ fieldLine (FieldSpan s sp) = "  = span: ${s} at ${showSpanLoc sp}"
 fieldLine (FieldNote s) = "  = note: ${s}"
 
 -- | 只渲染终止性的 call 边：`short` 格式下一条错误至少要说明是哪个调用、缺什么，
--- 否则单文件 `vuna check` 只剩「证不出终止性」这句话。
+-- 否则单文件 `vuna elab` 只剩「证不出终止性」这句话。
 export callFieldBlock : List DiagField -> String
 callFieldBlock ds = join "\n" $ map fieldLine $ callFieldsOf ds
 

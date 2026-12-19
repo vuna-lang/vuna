@@ -84,7 +84,7 @@ sesEvalAuxOf : Session -> Maybe AuxCache
 sesEvalAuxOf s = s.sesEvalAux
 
 -- | 内部：用 base 目录自己的包上下文（`contextForDir`）读依赖接口——包身份、包环境、
--- 依赖图都从它的 manifest 推出，与 `vuna check <base>` 写侧完全同口径。
+-- 依赖图都从它的 manifest 推出，与 `vuna elab <base>` 写侧完全同口径。
 readBaseIfaces : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe (List ElabUnit))
 readBaseIfaces baseDir =
   do

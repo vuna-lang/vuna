@@ -887,7 +887,7 @@ alloc_top_for() { # name
   local dir=$WORK/$name-alloc
   local log=$dir.build.log runlog=$dir.run.log
   mkdir -p "$dir"
-  if ! "$VUNA_BIN" compile "$src" "$dir" --target native --obs-sample >"$log" 2>&1; then
+  if ! "$VUNA_BIN" build --emit-only --target native --obs-sample --out "$dir" "$src" >"$log" 2>&1; then
     note "  alloc-top: build failed (see $log)"
     ALLOC_TOP_JSON[$name]=null
     return 0

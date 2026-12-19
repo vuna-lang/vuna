@@ -2,7 +2,7 @@
 # vunac-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
 #
 # 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（native / wasm vs 手写 C）；
-# 本脚本测**编译器/工具链自己的墙钟**（check / pack --no-compile）。
+# 本脚本测**编译器/工具链自己的墙钟**（elab / build --emit-only）。
 #
 # 口径：每项先 warmup 再跑 --runs 次取中位数；墙钟与本进程树峰值 RSS 都只有绝对值
 # （跨机器不可比，**同一台机器**上做回归对比）。`--check` 与本机录制
@@ -240,42 +240,42 @@ run_once() {
   case $name in
     check-all)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" check .
+      measure "$ROOT" "$VUNA_BIN" elab .
       ;;
     check-file)
       clear_store_cache
       printf 'main : Int\nmain = 1 + 2\n' >"$WORK/cold.vuna"
-      measure "$ROOT" "$VUNA_BIN" check "$WORK/cold.vuna"
+      measure "$ROOT" "$VUNA_BIN" elab "$WORK/cold.vuna"
       ;;
     check-compiler)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" check packages/vuna
+      measure "$ROOT" "$VUNA_BIN" elab packages/vuna
       ;;
     check-warm)
       rc=0
-      (cd "$ROOT" && "$VUNA_BIN" check . >/dev/null 2>&1) || rc=$?
+      (cd "$ROOT" && "$VUNA_BIN" elab . >/dev/null 2>&1) || rc=$?
       [ "$rc" -eq 0 ] || {
         printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
         return 1
       }
-      measure "$ROOT" "$VUNA_BIN" check .
+      measure "$ROOT" "$VUNA_BIN" elab .
       ;;
     build-all)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/ball" .
+      measure "$ROOT" "$VUNA_BIN" build --emit-only --out "$WORK/ball" .
       ;;
     build-compiler)
       clear_store_cache
-      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/build" packages/vuna
+      measure "$ROOT" "$VUNA_BIN" build --emit-only --out "$WORK/build" packages/vuna
       ;;
     build-warm)
       rc=0
-      (cd "$ROOT" && "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vuna >/dev/null 2>&1) || rc=$?
+      (cd "$ROOT" && "$VUNA_BIN" build --emit-only --out "$WORK/bwarm" packages/vuna >/dev/null 2>&1) || rc=$?
       [ "$rc" -eq 0 ] || {
         printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
         return 1
       }
-      measure "$ROOT" "$VUNA_BIN" pack --no-compile --out "$WORK/bwarm" packages/vuna
+      measure "$ROOT" "$VUNA_BIN" build --emit-only --out "$WORK/bwarm" packages/vuna
       ;;
     *) die "unknown benchmark: $name" ;;
   esac
@@ -311,7 +311,7 @@ if [ "$ALLOC" -eq 1 ]; then
   echo ""
   echo "== 分配统计（check . 冷，VN_PERF_STATS=1；每个进程一行：主进程 + 并行成员子进程）=="
   alloc_log=$WORK/alloc.log
-  (cd "$ROOT" && VN_PERF_STATS=1 "$VUNA_BIN" check . 2>&1 >/dev/null | grep "^VN_PERF " || true) >"$alloc_log"
+  (cd "$ROOT" && VN_PERF_STATS=1 "$VUNA_BIN" elab . 2>&1 >/dev/null | grep "^VN_PERF " || true) >"$alloc_log"
   cat "$alloc_log"
   GC_JSON=$(awk '
     {

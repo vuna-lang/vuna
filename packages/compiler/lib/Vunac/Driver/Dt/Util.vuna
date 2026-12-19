@@ -87,7 +87,7 @@ dtElabFullWithPrepared startEc startGlobals termRecords preparedAux entryMain de
           (records, ds) => Vunac.Base.Check.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals records entryMain (terminationContext preparedAux) ds2)
     )
 
--- | `vuna check` 的整包 codegen 检查：程序级检查 + 分组护栏 + List 桥接判据，不装配
+-- | `vuna elab` 的整包 codegen 检查：程序级检查 + 分组护栏 + List 桥接判据，不装配
 -- `IrUnit` / `IrEntry`（check 不消费 IR）。main 的存在与返回类型只在生成入口要求
 -- （库模块也能 check）。
 export checkDtProgramOf : List DtData -> List DtDef -> List (String, Term) -> Check Int

@@ -151,7 +151,7 @@ dtCheck ctx entry =
           OkC pair => OkC (firstOf pair)
       )
 
--- 单文件检查的两个入口（`vuna check <file.vuna>`）。
+-- 单文件检查的两个入口（`vuna elab <file.vuna>`）。
 --
 -- 带 `module` 头的文件按**库模块**语义检查：与 LSP 打开同包库文件走同一条
 -- `loadModuleSource` + `elabProgramFull` + `checkDtProgramOf` 链（含用量/遮蔽告警），
