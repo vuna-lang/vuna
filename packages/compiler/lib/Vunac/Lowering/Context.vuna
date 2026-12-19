@@ -43,7 +43,7 @@ export record LwEnv where
   lwTyParams : HashMap String (List Int)
   -- 族 → (去装箱构造子, 保留字段序号)；去装箱声明判定用。
   lwUnboxedInfo : List (String, DtCtor, Int)
-  -- 族 → 运行时字段表 `(字段序号, 字段源码名)`（只有 record 表示的族）。
+  -- 族 → 规范布局字段表 `(字段序号, 字段源码名)`（按 label 排序；只有 record 表示的族）。
   lwRecordFields : HashMap String (List (Int, String))
   -- 构造子 → (族名, keep flags)。
   lwCtors : HashMap String (String, List Bool)
@@ -181,15 +181,20 @@ isRecordData d =
   else
     False
 
--- | record 的运行时字段（字段声明序号 → 字段源码名），只含 keep 字段。
-export recordRtFields : DtData -> List (Int, String)
-recordRtFields d =
+-- | record 的运行时字段（字段声明序号 → 字段源码名，声明顺序），只含 keep 字段。
+export recordRtFieldsDecl : DtData -> List (Int, String)
+recordRtFieldsDecl d =
   case dtDataCtors d of
     [c] =>
       let
         arity = listLength d.dtDataParams
       in recordRtFieldsGo (dtDataName d) (drop arity (ctorKeepFlags c)) (dtDataFields d)
     _ => []
+
+-- | record 的运行时布局字段（按 label 规范排序）；布局位置就是 `IrRecordDecl` 的槽位顺序。
+export recordRtFields : DtData -> List (Int, String)
+recordRtFields d =
+  Sort.sortBy (\a, b => secondOf a <= secondOf b) (recordRtFieldsDecl d)
 
 recordRtFieldsGo : String -> List Bool -> List DtFieldMeta -> List (Int, String)
 recordRtFieldsGo family [] fs = []
@@ -199,6 +204,42 @@ recordRtFieldsGo family (k :: ks) (f :: fs) =
     (f.dtFieldIndex, f.dtFieldName) :: recordRtFieldsGo family ks fs
   else
     recordRtFieldsGo family ks fs
+
+-- | 字段声明序号在「只含 keep 字段的声明顺序运行时表」里的位置。
+export recordDeclPosOf : Int -> List (Int, String) -> Maybe Int
+recordDeclPosOf fi fields =
+  if recordHasFieldIndex fi fields then Just (recordCountBefore fi fields 0) else Nothing
+
+recordHasFieldIndex : Int -> List (Int, String) -> Bool
+recordHasFieldIndex _ [] = False
+recordHasFieldIndex fi ((i, _label) :: rest) =
+  if i == fi then True else recordHasFieldIndex fi rest
+
+recordCountBefore : Int -> List (Int, String) -> Int -> Int
+recordCountBefore _ [] acc = acc
+recordCountBefore fi ((i, _label) :: rest) acc =
+  recordCountBefore fi rest (if i < fi then acc + 1 else acc)
+
+-- | 把按声明顺序排列的值（实参 / binder / 字段类型）重排成布局表 `fields` 的顺序。
+export recordReorderByLayout : List (Int, String) -> List a -> Maybe (List a)
+recordReorderByLayout fields xs = recordReorderGo fields fields xs
+
+recordReorderGo : List (Int, String) -> List (Int, String) -> List a -> Maybe (List a)
+recordReorderGo [] _ _ = Just []
+recordReorderGo ((fi, _label) :: rest) layout xs =
+  case recordDeclPosOf fi layout of
+    Nothing => Nothing
+    Just pos =>
+      case nthRecordElem pos xs of
+        Nothing => Nothing
+        Just v =>
+          case recordReorderGo rest layout xs of
+            Nothing => Nothing
+            Just vs => Just (v :: vs)
+
+nthRecordElem : Int -> List a -> Maybe a
+nthRecordElem _ [] = Nothing
+nthRecordElem n (x :: rest) = if n <= 0 then Just x else nthRecordElem (n - 1) rest
 
 -- | 该族用 record 表示：是 record 且**有**运行时字段。
 export hasRecordRepr : DtData -> Bool

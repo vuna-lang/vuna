@@ -168,8 +168,8 @@ mkIrBinderWild id = IrBinder id IrBWild False Nothing
 -- ---------------------------------------------------------------
 --
 -- `irAltCtor = Nothing` 是 catch-all；否则是 (族名, 构造子名)。
--- `irAltBinders` 保留**全部**分支 binder（含擦除占位），因此分支体的 `IrVar` 下标与
--- Core 一致；只有非擦除 binder 进运行时 pattern。
+-- `irAltBinders` 保留**全部**分支 binder（含擦除占位）；record 族的运行时 binder
+-- 按规范布局排序，其余族按 Core 顺序；分支体通过 binder 身份引用。
 export record IrAlt(..) where
   irAltCtor : Maybe (String, String)
   irAltBinders : List IrBinder
@@ -314,7 +314,7 @@ irEffRaiseName = "Core.raise"
 export data IrTyDecl(..) : Type where
   -- | 变体族：族名、运行时类型参数个数、[(构造子名, 字段运行时类型表)]。
   IrVariantDecl : String -> Int -> List (String, List IrTy) -> IrTyDecl
-  -- | record 族：族名、运行时类型参数个数、(字段序号, 字段源码名) 表、字段运行时类型表。
+  -- | record 族：族名、运行时类型参数个数、按 label 规范排序的 (字段序号, 字段源码名) 布局表、对应字段运行时类型表。
   IrRecordDecl : String -> Int -> List (Int, String) -> List IrTy -> IrTyDecl
   -- | 去装箱族：族名、运行时类型参数个数、唯一保留字段的运行时类型。
   IrUnboxedDecl : String -> Int -> IrTy -> IrTyDecl
