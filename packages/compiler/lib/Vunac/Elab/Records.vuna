@@ -28,7 +28,7 @@ export newtype RecordFieldMeta(..) where
 -- 进 iface 后工具与下游包按字段表查表，不再依赖前缀约定或重跑源码解析。
 export newtype RecordMeta(..) where
   recordMetaName : String
-  recordMetaParams : List String
+  recordMetaParams : List RecordParam
   recordMetaFields : List RecordFieldMeta
   recordMetaDerivings : List String
   recordMetaDerivingVia : Bool
@@ -96,10 +96,13 @@ recordFieldsOf (f :: rest) i =
   RecordFieldMeta (fieldName f) (fieldType f) i :: recordFieldsOf rest (i + 1)
 
 -- 族参数变量表达式：每个族参数引用一次（构造子返回类型用）。
-recordParamVarExprs : List String -> Span -> List Expr
-recordParamVarExprs params sp = map (\p => EVar (p) (detachedNodeRef sp)) params
+recordParamVarExprs : List RecordParam -> Span -> List Expr
+recordParamVarExprs params sp = map (recordParamVarExpr sp) params
 
-export recordRetType : String -> List String -> Span -> Expr
+recordParamVarExpr : Span -> RecordParam -> Expr
+recordParamVarExpr sp p = EVar p.recordParamName (detachedNodeRef sp)
+
+export recordRetType : String -> List RecordParam -> Span -> Expr
 recordRetType dname params sp =
   EApp (EVar (dname) (detachedNodeRef sp)) (recordParamVarExprs params sp) (detachedNodeRef sp)
 
@@ -123,19 +126,20 @@ recordArrowTypeGo i (f :: fs) ret sp =
 
 -- 记录构造子类型显式带族参数（`elabCtor` 用首 binder 名判断，字段 binder 已不是 `_`）。
 -- | 把记录族参数包成显式 Pi（implicit=True），供精化期合成构造子/派生使用。
-export recordParamPis : List String -> Expr -> Span -> Expr
+-- 裸参数域为 `Type`；显式 typed/value 参数使用声明的域（字段类型可引用该参数）。
+export recordParamPis : List RecordParam -> Expr -> Span -> Expr
 recordParamPis [] ret sp = ret
 recordParamPis (p :: rest) ret sp =
   EPi
-    p
+    p.recordParamName
     True
     Nothing
-    (EVar ("Type") (detachedNodeRef sp))
+    (recordParamDomainExpr p (detachedNodeRef sp))
     (recordParamPis rest ret sp)
     (detachedNodeRef sp)
 
 -- | 组装记录合成构造子的完整类型：族参数 Pi + 字段箭头 + 返回记录类型。
-export recordCtorType : List String -> List FieldDecl -> Expr -> Span -> Expr
+export recordCtorType : List RecordParam -> List FieldDecl -> Expr -> Span -> Expr
 recordCtorType params fields ret sp = recordParamPis params (recordArrowType fields ret sp) sp
 
 -- 记录语法降级：构造 → 构造器应用；记录模式 → 构造器模式（按声明顺序补 PWild）。

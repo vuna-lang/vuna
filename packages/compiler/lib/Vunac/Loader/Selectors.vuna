@@ -13,7 +13,7 @@ import Vunac.Frontend.Ast
 -- 一条 record 的选择器视图：名字 / 参数 / 字段表 / 是否显式认领 / 线性标记 / 声明范围。
 newtype SelectorRecord where
   srName : String
-  srParams : List String
+  srParams : List RecordParam
   srFields : List FieldDecl
   srClaim : Bool
   srLinear : Bool
@@ -201,16 +201,19 @@ selectorSigType : SelectorRecord -> FieldDecl -> Expr
 selectorSigType r f =
   paramPis r.srParams f.fieldRef (EPi "p" False Nothing (recordTypeExpr r) f.fieldType f.fieldRef)
 
-paramPis : List String -> NodeRef -> Expr -> Expr
+paramPis : List RecordParam -> NodeRef -> Expr -> Expr
 paramPis [] ref body = body
 paramPis (param :: rest) ref body =
-  EPi param True Nothing (EVar "Type" ref) (paramPis rest ref body) ref
+  EPi param.recordParamName True Nothing (recordParamDomainExpr param ref) (paramPis rest ref body) ref
 
 recordTypeExpr : SelectorRecord -> Expr
 recordTypeExpr r =
   case r.srParams of
     [] => EVar r.srName r.srRef
-    params => EApp (EVar r.srName r.srRef) (map (\p => EVar p r.srRef) params) r.srRef
+    params => EApp (EVar r.srName r.srRef) (map (selectorParamVarExpr r.srRef) params) r.srRef
+
+selectorParamVarExpr : NodeRef -> RecordParam -> Expr
+selectorParamVarExpr ref p = EVar p.recordParamName ref
 
 -- 生成的函数体：`f p = case p of R .. si .. => si`。用构造子 case（而不是 `p.f`）
 -- 与手写访问器同形：终止性/尺寸分析按「构造子字段是结构子项」直接下降。

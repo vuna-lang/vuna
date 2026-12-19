@@ -130,7 +130,7 @@ export encRecordMeta : RecordMeta -> List String -> List String
 encRecordMeta r acc =
   encStr
     r.recordMetaName
-    (encList encStr r.recordMetaParams $ encList encRecordFieldMeta r.recordMetaFields $ encList encStr r.recordMetaDerivings $ encBool r.recordMetaDerivingVia $ encStr r.recordMetaCtor $ encBool r.recordMetaLinear acc)
+    (encList encRecordParam r.recordMetaParams $ encList encRecordFieldMeta r.recordMetaFields $ encList encStr r.recordMetaDerivings $ encBool r.recordMetaDerivingVia $ encStr r.recordMetaCtor $ encBool r.recordMetaLinear acc)
 
 -- | record 头表。
 export encRecordMetas : List RecordMeta -> List String -> List String
@@ -232,7 +232,7 @@ export decRecordMeta : Int -> Cur -> Maybe (RecordMeta, Cur)
 decRecordMeta fuel bytes =
   thenPair
     (decStr (fuel - 1) bytes)
-    (\name, b1 => thenPair (decList decStr (fuel - 1) b1) (\params, b2 => thenPair (decList decRecordFieldMeta (fuel - 1) b2) (\fields, b3 => thenPair (decList decStr (fuel - 1) b3) (\derivings, b4 => thenPair (decBool (fuel - 1) b4) (\via, b5 => thenPair (decStr (fuel - 1) b5) (\ctor, b6 => thenPair (decBool (fuel - 1) b6) (\lin, b7 => Just (RecordMeta name params fields derivings via ctor lin, b7))))))))
+    (\name, b1 => thenPair (decList decRecordParam (fuel - 1) b1) (\params, b2 => thenPair (decList decRecordFieldMeta (fuel - 1) b2) (\fields, b3 => thenPair (decList decStr (fuel - 1) b3) (\derivings, b4 => thenPair (decBool (fuel - 1) b4) (\via, b5 => thenPair (decStr (fuel - 1) b5) (\ctor, b6 => thenPair (decBool (fuel - 1) b6) (\lin, b7 => Just (RecordMeta name params fields derivings via ctor lin, b7))))))))
 
 -- | 解析 record 头表。
 export decRecordMetas : Int -> Cur -> Maybe (List RecordMeta, Cur)

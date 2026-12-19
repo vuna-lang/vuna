@@ -49,6 +49,15 @@ synthRefAt sp = NodeRef (synthNodeIdBase + spanStartOffset sp) sp
 export isSynthNodeRef : NodeRef -> Bool
 isSynthNodeRef r = nodeRefId r >= synthNodeIdBase
 
+-- 名义记录参数：名字 + 可选显式域（`Nothing` = 旧式裸参数，等价隐式 `Type` 参数）。
+export newtype RecordParam(..) where
+  recordParamName : String
+  recordParamType : Maybe Expr
+
+-- | 裸记录参数（隐式 `Type` 参数）。
+export bareRecordParam : String -> RecordParam
+bareRecordParam name = RecordParam name Nothing
+
 -- 记录字段：字段名 + 类型表达式 + span。
 export newtype FieldDecl(..) where
   fieldName : String
@@ -281,7 +290,8 @@ export data Decl(..) : Type where
   DSig : String -> List Expr -> Expr -> NodeRef -> Decl
   DFun : String -> List Pat -> Expr -> NodeRef -> Decl
   -- `lin record` 标记是第一个 `Bool`，`deriving via field` 是第二个，末位之前是 `metric` 子句。
-  DRecord : String -> List String -> List FieldDecl -> List String -> Bool -> Bool -> Maybe MetricKind -> NodeRef -> Decl
+  -- 参数是带可选域的 binder（裸参数 = 隐式 `Type` 参数）。
+  DRecord : String -> List RecordParam -> List FieldDecl -> List String -> Bool -> Bool -> Maybe MetricKind -> NodeRef -> Decl
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
   DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
@@ -488,6 +498,29 @@ exprRef (ERecord name fields r) = r
 exprRef (ERecUpdate base fields r) = r
 exprRef (EDo stmts r) = r
 exprRef (EInterp parts r) = r
+
+-- | 记录参数名表。
+export recordParamNames : List RecordParam -> List String
+recordParamNames [] = []
+recordParamNames (p :: rest) = p.recordParamName :: recordParamNames rest
+
+-- | 记录参数域表达式：裸参数等价 `Type`。
+export recordParamDomainExpr : RecordParam -> NodeRef -> Expr
+recordParamDomainExpr p ref =
+  case p.recordParamType of
+    Nothing => EVar "Type" ref
+    Just ty => ty
+
+-- | 记录参数是否声明为类型参数（裸参数或域是 `Type`/`Type k`）。
+export recordParamIsType : RecordParam -> Bool
+recordParamIsType p =
+  case p.recordParamType of
+    Nothing => True
+    Just ty =>
+      case ty of
+        EVar "Type" _ => True
+        EApp (EVar "Type" _) _ _ => True
+        _ => False
 
 export doStmtSpan : DoStmt -> Span
 doStmtSpan (DBind pat expr r) = nodeRefSpan r

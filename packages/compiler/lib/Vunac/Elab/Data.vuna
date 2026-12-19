@@ -241,6 +241,24 @@ dataIsNewtype : DataKind -> Bool
 dataIsNewtype DataNewtype = True
 dataIsNewtype DataPlain = False
 
+wrapRecordKindParams : List (String, Term) -> Term -> Term
+wrapRecordKindParams [] acc = acc
+wrapRecordKindParams ((name, dom) :: rest) acc =
+  TPi name False Rig0 emptyRowTerm dom (wrapRecordKindParams rest acc)
+
+-- 记录参数的显式域逐个精化：后续参数域可引用前面参数（context 按声明顺序绑定）。
+elabRecordKindGo : List (String, Term) -> Ctx -> Ec -> Span -> List RecordParam -> List (String, Term) -> Check (Term, Ec)
+elabRecordKindGo gl ctx ec sp [] acc = OkC (wrapRecordKindParams acc (TType levelZero), ec)
+elabRecordKindGo gl ctx ec sp (p :: rest) acc =
+  Vunac.Common.Check.bind (checkType gl ctx ec (recordParamDomainExpr p (detachedNodeRef sp))) (
+      \pk =>
+        case pk of
+          (domTerm, _, ec1) =>
+            let
+              ctx2 = ctxBind p.recordParamName domTerm ctx
+            in elabRecordKindGo gl ctx2 ec1 sp rest (append acc [(p.recordParamName, domTerm)])
+    )
+
 export elabDataHead : List (String, Term) -> Ec -> (Decl, Span) -> Check (DataHead, List (String, Term), Ec)
 elabDataHead globals ec ds =
   case ds of
@@ -263,16 +281,21 @@ elabDataHead globals ec ds =
                         arity = length tele
                       in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, [(dname, fullKind)], ec1)
               )
-        -- record 的 kind 固定为 `{params} -> Type`；字段类型在 body 阶段
-        -- 精化（与 data 一样允许引用后声明的族）。
+        -- record 的 kind 是参数 Pi 链 → Type（裸参数为隐式 Type，显式参数使用声明域）；
+        -- 字段类型在 body 阶段精化（与 data 一样允许引用后声明的族）。
         DRecord dname params _fields _derivings _viaField _lin _ dsp2 =>
           if redeclareBannedName dname then
             tcErr1 (nodeRefSpan dsp2) (CannotRedefineBuiltin dname) dname
           else
-            let
-              fullKind = prependParams params (TType levelZero)
-              arity = length params
-            in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, [(dname, fullKind)], ec)
+            Vunac.Common.Check.bind (elabRecordKindGo globals emptyCtx ec (nodeRefSpan dsp2) params []) (
+                \rk =>
+                  case rk of
+                    (fullKind0, ec1) =>
+                      let
+                        fullKind = zonkTerm ec1 0 fullKind0
+                        arity = length params
+                      in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, [(dname, fullKind)], ec1)
+              )
         DAxiom _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
         DSig _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
         DFun _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
@@ -441,7 +464,7 @@ sameCtorSet expected actual = length expected == length actual && allMem expecte
 -- | 遍历 data 声明，校验带 `deriving via` 的声明确实是可去装箱的单字段包装；
 -- 违规报 `DerivingViaUnboxedRequired`。
 -- 去装箱判定（候选集 + 环检测）与 datas 相关但与具体声明无关：整趟只算一次。
-checkViaDataDecls : List (Decl, Span) -> List DtData -> Check Int
+export checkViaDataDecls : List (Decl, Span) -> List DtData -> Check Int
 checkViaDataDecls decls datas =
   checkViaDataDeclsGo decls datas (unboxedFamilySet datas) (unboxedInfoOf datas)
 
