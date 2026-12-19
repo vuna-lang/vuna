@@ -2461,6 +2461,10 @@ parseLhs fuel st =
       PTok (TKw "if") p => parseIf (fuel - 1) st
       PTok (TKw "do") p => parseDo (fuel - 1) st
       PTok (TKw "perform") p => parsePerform (fuel - 1) st
+      -- `mask` 是软关键字：只在后跟 `@tag` 时是语法，其余位置仍是普通标识符。
+      PTok (TIdent "mask") _ => case peekTokAt st 1 of
+        Just (PTok (TSym "@") _) => parseMask (fuel - 1) st
+        _ => parseApplication (fuel - 1) st
       PTok (TKw "handle") p => parseHandle (fuel - 1) st
       PTok (TKw "handler") p => parseHandlerExpr (fuel - 1) st
       -- `with` 是 do 块语句（见 `parseWithStmt`）；出现在其它表达式位置只可能是误用。
@@ -3020,6 +3024,33 @@ parsePerform fuel st =
               )
           else
             Vunac.Base.Check.step (parseApplication (fuel - 1) st1) (\operand, st2 => OkC (EApp (EVar (reservedText RsPerform) $ detachedNodeRef $ spanOf st st2) [operand] (detachedNodeRef (spanOf st st2)), st2))
+      )
+
+-- | `mask @tag <action>`：作用域行减法。编码成 `@vuna@mask@tag [tag, action]`（tag 是 `EStr`）；
+-- 被 mask 的 op 族由期望行里带该 tag 的 `EffTagged` 条目唯一确定。
+parseMask : Int -> PState -> Check (Expr, PState)
+parseMask fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.step (expectIdent st) (
+        \name, st1 =>
+          if name == "mask" then
+            Vunac.Base.Check.bind (expectSym st1 "@") (
+                \st2 =>
+                  Vunac.Base.Check.bind (parseTagName st2) (
+                      \p =>
+                        case p of
+                          (tag, st3) =>
+                            Vunac.Base.Check.step (parseApplication (fuel - 1) st3) (
+                                \operand, st4 =>
+                                  let
+                                    sp = detachedNodeRef (spanOf st st4)
+                                  in OkC (EApp (EVar (reservedText RsMaskTag) sp) [EStr tag sp, operand] sp, st4)
+                              )
+                    )
+              )
+          else ps1 st (ExpectedToken "mask") "mask"
       )
 
 -- | `@` 之后的实例 tag：只接受小写标识符，编码成字符串字面量。
