@@ -116,34 +116,42 @@ collectDerivings all (d :: rest) =
     DAlias _ _ _ => collectDerivings all rest
 
 -- | record 的派生骨架——字段箭头（不含族参数 Pi）+ 返回记录类型；构造子名 = record 名。
-recordCtorOf : String -> List String -> List FieldDecl -> NodeRef -> Ctor
+recordCtorOf : String -> List RecordParam -> List FieldDecl -> NodeRef -> Ctor
 recordCtorOf dname params fields sp =
   let
     s = nodeRefSpan sp
   in Ctor dname (recordArrowType fields (recordRetType dname params s) s) (length fields) sp
 
 -- | record 的 `deriving (...)` 展开成与 data 相同的实例规则（合成单构造子）。
-recordDerivingsFor : List Decl -> String -> List String -> List FieldDecl -> List String -> NodeRef -> Check (List Decl)
+-- 值参数参与实例头应用，但不生成 class 约束上下文。
+recordDerivingsFor : List Decl -> String -> List RecordParam -> List FieldDecl -> List String -> NodeRef -> Check (List Decl)
 recordDerivingsFor all dname params fields derivings sp =
-  derivingsFor all dname params [recordCtorOf dname params fields sp] derivings sp
+  let
+    allNames = recordParamNames params
+    typeNames = recordParamNames (filter (\p => recordParamIsType p) params)
+  in derivingsForWithCtx all dname allNames typeNames [recordCtorOf dname params fields sp] derivings sp
 
 derivingsFor : List Decl -> String -> List String -> List Ctor -> List String -> NodeRef -> Check (List Decl)
 derivingsFor all dname params ctors derivings sp =
-  derivingsForGo all dname params ctors derivings sp []
+  derivingsForWithCtx all dname params params ctors derivings sp
 
-derivingsForGo : List Decl -> String -> List String -> List Ctor -> List String -> NodeRef -> List Decl -> Check (List Decl)
-derivingsForGo all dname params ctors [] sp acc = OkC (reverse acc)
+derivingsForWithCtx : List Decl -> String -> List String -> List String -> List Ctor -> List String -> NodeRef -> Check (List Decl)
+derivingsForWithCtx all dname params ctxParams ctors derivings sp =
+  derivingsForGo all dname params ctxParams ctors derivings sp []
+
+derivingsForGo : List Decl -> String -> List String -> List String -> List Ctor -> List String -> NodeRef -> List Decl -> Check (List Decl)
+derivingsForGo all dname params ctxParams ctors [] sp acc = OkC (reverse acc)
 -- 参数化 data 的派生生成**带 context 的实例**（`Eq a => Eq (Box a)`）。
 -- ctx 只包含「在某个构造子字段类型里出现过」的类型参数（顺序 = 声明顺序），
 -- 与实例 tele 一一对应；`deriving (Ord)` 的字段比较只用 lt/le，因此只要求 Ord ctx。
 -- `Selectors` 不是类：选择器由 `Loader.Selectors` 直接生成声明，不展开成实例。
-derivingsForGo all dname params ctors (t :: rest) sp acc =
+derivingsForGo all dname params ctxParams ctors (t :: rest) sp acc =
   if t == selectorDerivingName then
-    derivingsForGo all dname params ctors rest sp acc
+    derivingsForGo all dname params ctxParams ctors rest sp acc
   else
     Vunac.Common.Check.bind
-      (deriveInstance all dname params ctors t sp)
-      (\decl => derivingsForGo all dname params ctors rest sp (decl :: acc))
+      (deriveInstance all dname params ctxParams ctors t sp)
+      (\decl => derivingsForGo all dname params ctxParams ctors rest sp (decl :: acc))
 
 -- ctx 参数：data 参数里在构造子字段类型中出现过的（保持声明顺序）。
 deriveCtxParams : List String -> List Ctor -> List String
@@ -171,11 +179,11 @@ anyExprMentions p (e :: rest) = exprMentionsName p e || anyExprMentions p rest
 -- 单个类的实例声明。`tn` 是 Loader 解析后的完整类名；方法名（`show` / `eq` / ...）由
 -- `elabInstance` 按类方法的最后一段匹配，因此实例里仍写短名。
 -- 参数化 data 生成带 ctx 的 DInstance（ctx 顺序 = 声明顺序，见 deriveCtxParams）。
-deriveInstance : List Decl -> String -> List String -> List Ctor -> String -> NodeRef -> Check Decl
-deriveInstance all dname params ctors tn sp =
+deriveInstance : List Decl -> String -> List String -> List String -> List Ctor -> String -> NodeRef -> Check Decl
+deriveInstance all dname params ctxParams ctors tn sp =
   let
     hd = instHead tn dname params sp
-    used = deriveCtxParams params ctors
+    used = deriveCtxParams ctxParams ctors
     ctxExprs = map (\p => EApp (EVar (tn) sp) [EVar (p) sp] sp) used
   in case tn of
     "Prelude.Show" =>

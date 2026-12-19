@@ -106,6 +106,116 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
               )
     )
 
+-- 类型级别名签名的早期精化：data/record 字段类型要能解析同模块的顶层类型别名。
+-- 只提前处理「结果语法上以 Type 结尾且无类约束」的签名（`T : Type` / `F : Row -> Type`
+-- 等）；其余签名仍在 data/class/instance 头之后按源顺序精化。早期精化后恢复
+-- `ecGlobalsComplete = False`，让后续 data 体阶段仍能通过 globals 列表看到构造子。
+kindEndsInTypeExpr : Expr -> Bool
+kindEndsInTypeExpr (EPi _ _ _ _ cod _) = kindEndsInTypeExpr cod
+kindEndsInTypeExpr (EApp (EVar "->" _) [_, cod] _) =
+  case cod of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then kindEndsInTypeExpr body else kindEndsInTypeExpr cod
+    _ => kindEndsInTypeExpr cod
+kindEndsInTypeExpr (EVar "Type" _) = True
+kindEndsInTypeExpr (EApp (EVar "Type" _) _ _) = True
+kindEndsInTypeExpr _ = False
+
+isEarlyTypeSig : (String, List Expr, Expr, Span) -> Bool
+isEarlyTypeSig (_, ctx, ty, _) =
+  case ctx of
+    [] => kindEndsInTypeExpr ty
+    _ => False
+
+sigNameOf : (String, List Expr, Expr, Span) -> String
+sigNameOf (name, _, _, _) = name
+
+partitionEarlyTypeSigs : List (String, List Expr, Expr, Span) -> (List (String, List Expr, Expr, Span), List (String, List Expr, Expr, Span))
+partitionEarlyTypeSigs [] = ([], [])
+partitionEarlyTypeSigs (s :: rest) =
+  let
+    tail = partitionEarlyTypeSigs rest
+  in if isEarlyTypeSig s then
+    (s :: firstOf tail, secondOf tail)
+  else
+    (firstOf tail, s :: secondOf tail)
+
+filterEarlyAliasDecls : List String -> List Decl -> List Decl
+filterEarlyAliasDecls names [] = []
+filterEarlyAliasDecls names (d :: rest) =
+  case d of
+    DFun name _pats _body _sp =>
+      if memName name names then d :: filterEarlyAliasDecls names rest else filterEarlyAliasDecls names rest
+    _ => filterEarlyAliasDecls names rest
+
+-- 早类型别名体尽早进 delta 表（字段类型做定义性相等时要展开 `Slots = Nat` 这类别名）。
+-- 若体依赖尚未登记的构造子等导致失败，静默跳过，交给正常 elabBodies 报错/精化。
+elabEarlyAliasBodies : List Decl -> List String -> List (String, Term) -> Ec -> Check Ec
+elabEarlyAliasBodies allDecls names globals ec =
+  case filterEarlyAliasDecls names allDecls of
+    [] => OkC ec
+    ds =>
+      case elabBodies False ds globals [] [] ec of
+        OkC p => OkC (secondOf p)
+        ErrC _ => OkC ec
+
+-- 早类型别名签名优先在 data 头之前精化：普通 `T : Type` / `F : Row -> Type` 只依赖
+-- 依赖包与内建名字，提前进 globals 后既能出现在 record 参数域，也能出现在 field 类型。
+-- 若签名依赖同模块 data 族名，则回退到「先 data 头、再别名签名、再 data 体」。
+elabDatasWithSigSplit : List Decl -> List RecordMeta -> List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> Check (List DtData, List (String, Term), Ec, List (String, List Expr, Expr, Span))
+elabDatasWithSigSplit allDecls records sigs startGlobals startEc =
+  let
+    dataDecls = collectDataDecls allDecls []
+    split = partitionEarlyTypeSigs sigs
+    early = firstOf split
+    earlyNames = map sigNameOf early
+    late = secondOf split
+  in case elabSigs early startGlobals startEc of
+       OkC pre =>
+         let
+           globalsPre = firstOf pre
+           ecPre = ecSetGlobalsComplete (secondOf pre) False
+         in Vunac.Common.Check.bind (elabDataHeads dataDecls globalsPre ecPre []) (
+             \ph =>
+               case ph of
+                 (heads, globalsH, ecH) =>
+                   Vunac.Common.Check.bind (elabEarlyAliasBodies allDecls earlyNames globalsH ecH) (
+                     \ecHB =>
+                       Vunac.Common.Check.bind (elabDataBodies dataDecls heads globalsH ecHB [] records) (
+                         \pb =>
+                           case pb of
+                             (datas, globals0, ec0) =>
+                               Vunac.Common.Check.bind
+                                 (checkViaDataDecls dataDecls (append (ecDatas ecPre) datas))
+                                 (\_ => OkC (datas, globals0, ec0, late))
+                       )
+                   )
+           )
+       ErrC _ =>
+         Vunac.Common.Check.bind (elabDataHeads dataDecls startGlobals startEc []) (
+             \ph =>
+               case ph of
+                 (heads, globalsH, ecH) =>
+                   Vunac.Common.Check.bind (elabSigs early globalsH ecH) (
+                       \pe =>
+                         case pe of
+                           (globalsE, ecE) =>
+                             let
+                               ecE2 = ecSetGlobalsComplete ecE False
+                             in Vunac.Common.Check.bind (elabEarlyAliasBodies allDecls earlyNames globalsE ecE2) (
+                                 \ecEB =>
+                                   Vunac.Common.Check.bind (elabDataBodies dataDecls heads globalsE ecEB [] records) (
+                                       \pb =>
+                                         case pb of
+                                           (datas, globals0, ec0) =>
+                                             Vunac.Common.Check.bind
+                                               (checkViaDataDecls dataDecls (append (ecDatas ecE2) datas))
+                                               (\_ => OkC (datas, globals0, ec0, late))
+                                   )
+                               )
+                       )
+           )
+
 -- 把签名的 class 约束 `C1 a, C2 b =>` 精化成隐式 Rig1 字典 binder，插在前导隐式
 -- binder 之后（与 `liftFreeDictGoals` 的插入点同一规则）。约束域名里的类型变量在此处
 -- 正好落在 prefix 的 de Bruijn 环境里，可以直接作为新 Pi 的 domain。
@@ -296,6 +406,15 @@ elabOneDef decls globals name tyTerm sp ec =
           )
     )
 
+-- 早期精化过的定义体（类型级别名）已在 Ec.ecDefs 里；后续 elabBodies 按源序补回 DtDef。
+lookupEcDefBody : String -> Ec -> Maybe Term
+lookupEcDefBody name ec = lookupEcDefBodyGo name (ecDefs ec)
+
+lookupEcDefBodyGo : String -> List (String, Term) -> Maybe Term
+lookupEcDefBodyGo name [] = Nothing
+lookupEcDefBodyGo name ((n, body) :: rest) =
+  if n == name then Just body else lookupEcDefBodyGo name rest
+
 -- 逐定义恢复的共用出口：错误进 `Ec.ecErrors` 并继续下一个声明；严格路径短路。
 resumeBodies : Bool -> List Decl -> List (String, Term) -> List (String, Term) -> List DtDef -> Ec -> Diagnostic -> Check (List DtDef, Ec)
 resumeBodies (recover@True) rest globals doneDefs acc ec d =
@@ -316,7 +435,15 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
             ErrC e => resumeBodies recover rest globals doneDefs acc ec e
         Just tyTerm =>
           if defAlreadyDone name ec then
-            elabBodies recover rest globals doneDefs acc ec
+            if memSig doneDefs name then
+              elabBodies recover rest globals doneDefs acc ec
+            else
+              case lookupEcDefBody name ec of
+                Just body =>
+                  let
+                    def = DtDef name tyTerm body (Just (nodeRefSpan sp))
+                  in elabBodies recover rest globals ((name, tyTerm) :: doneDefs) (def :: acc) ec
+                Nothing => elabBodies recover rest globals doneDefs acc ec
           else
             case elabOneDef (d :: rest) globals name tyTerm (nodeRefSpan sp) ec of
               OkC p =>
@@ -847,10 +974,10 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
             \sigs =>
               let
                 _ = log! "info" "collectSigs-done"
-              in Vunac.Common.Check.bind (obsCheck "vuna.elab.datas" (\_ => elabDatas (collectDataDecls decls []) records startGlobals startEc)) (
+              in Vunac.Common.Check.bind (obsCheck "vuna.elab.datas" (\_ => elabDatasWithSigSplit decls records sigs startGlobals startEc)) (
                   \pd =>
                     case pd of
-                      (datas, globals0, ec0) =>
+                      (datas, globals0, ec0, lateSigs) =>
                         let
                           -- data 精化完成后一次性建构造子索引（之后 ecAddData 增量维护）；
                           -- 索引 miss 会回落线性扫 `ecDatas`，所以这里只影响速度。
@@ -875,7 +1002,7 @@ elabProgramCoreWithAux recover startEc startGlobals records decls =
                                             let
                                               globals2 = append globals1 instHeads
                                               _ = log! "info" "instheads-done"
-                                            in Vunac.Common.Check.bind (obsCheck "vuna.elab.sigs" (\_ => elabSigs sigs globals2 ec1b)) (
+                                            in Vunac.Common.Check.bind (obsCheck "vuna.elab.sigs" (\_ => elabSigs lateSigs globals2 ec1b)) (
                                                 \p =>
                                                   case p of
                                                     (globals, ec2) =>

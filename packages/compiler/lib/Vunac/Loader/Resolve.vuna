@@ -1562,7 +1562,20 @@ resolveDecl modules label prefix ns imports d =
     DRecord dname params fields derivings viaField lin mkind sp =>
       Vunac.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (\dn => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField lin mkind sp))))
+        (
+          \dn =>
+            Vunac.Common.Check.bind (resolveRecordParams modules label prefix ns imports [] params) (
+              \pp =>
+                case pp of
+                  (params2, boundParams) =>
+                    Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordField modules label prefix ns imports boundParams) fields) (
+                      \fields2 =>
+                        Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (
+                          \ds2 => OkC (DRecord dn params2 fields2 ds2 viaField lin mkind sp)
+                        )
+                    )
+            )
+        )
     DClass tname params supers methods sp =>
       let
         bound = map classParamName params
@@ -1589,11 +1602,42 @@ resolveDecl modules label prefix ns imports d =
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Common.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 
-resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> FieldDecl -> Check FieldDecl
-resolveRecordField modules label prefix ns imports (FieldDecl fname ty r) =
+-- 记录参数：后续域与字段类型都可引用前面参数（bound 随参数表推进）。
+resolveRecordParam : List Module -> String -> String -> Namespaces -> List Import -> List String -> RecordParam -> Check (RecordParam, List String)
+resolveRecordParam modules label prefix ns imports bound (RecordParam name mty) =
+  Vunac.Common.Check.bind
+    (onErrDiag (withFallbackSpan (nodeRefSpan (nodeRefOfMaybe mty))) (checkBinder label name))
+    (\_ =>
+      case mty of
+        Nothing => OkC (RecordParam name Nothing, name :: bound)
+        Just ty =>
+          Vunac.Common.Check.bind (resolveTypeExprScoped resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (RecordParam name (Just ty2), name :: bound))
+    )
+
+-- 记录参数域缺省无 span 时用空区间（诊断仍会由外层声明 span 兜底）。
+nodeRefOfMaybe : Maybe Expr -> NodeRef
+nodeRefOfMaybe Nothing = detachedNodeRef spanEmpty
+nodeRefOfMaybe (Just e) = exprRef e
+
+resolveRecordParams : List Module -> String -> String -> Namespaces -> List Import -> List String -> List RecordParam -> Check (List RecordParam, List String)
+resolveRecordParams modules label prefix ns imports bound params =
+  resolveRecordParamsGo modules label prefix ns imports bound params []
+
+resolveRecordParamsGo : List Module -> String -> String -> Namespaces -> List Import -> List String -> List RecordParam -> List RecordParam -> Check (List RecordParam, List String)
+resolveRecordParamsGo modules label prefix ns imports bound [] acc = OkC (reverse acc, bound)
+resolveRecordParamsGo modules label prefix ns imports bound (p :: rest) acc =
+  Vunac.Common.Check.bind
+    (resolveRecordParam modules label prefix ns imports bound p)
+    (\q =>
+      case q of
+        (p2, bound2) => resolveRecordParamsGo modules label prefix ns imports bound2 rest (p2 :: acc)
+    )
+
+resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> List String -> FieldDecl -> Check FieldDecl
+resolveRecordField modules label prefix ns imports bound (FieldDecl fname ty r) =
   Vunac.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (checkBinder label fname))
-    (\_ => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (FieldDecl fname ty2 r)))
+    (\_ => Vunac.Common.Check.bind (resolveTypeExprScoped resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (FieldDecl fname ty2 r)))
 
 resolveClassMethod : List Module -> String -> String -> Namespaces -> List Import -> List String -> ClassMethod -> Check ClassMethod
 resolveClassMethod modules label prefix ns imports bound (ClassMethod mname ctx ty r) =

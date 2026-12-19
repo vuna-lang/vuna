@@ -1165,7 +1165,7 @@ parseNewtypeExport lin st ds =
       \st1 =>
         Vunac.Common.Check.step (expectDottedIdent st1) (
             \name, st2 =>
-              Vunac.Common.Check.step (parseParams (stateFuel st2) st2) (
+              Vunac.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (
                   \params, st3 =>
                     Vunac.Common.Check.step (parseOptionalMembers st3) (
                         \members, st3b =>
@@ -1173,10 +1173,11 @@ parseNewtypeExport lin st ds =
                             Vunac.Common.Check.step (parseNewtypeFieldBody lin name params st3b ds) (
                                 \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
                               )
-                          else
-                            Vunac.Common.Check.step (parseDataDeclAfterHead DataNewtype lin name params st3b ds) (
+                          else if recordParamsAllBare params then
+                            Vunac.Common.Check.step (parseDataDeclAfterHead DataNewtype lin name (recordParamNames params) st3b ds) (
                                 \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
                               )
+                          else ps1 st3b (ExpectedToken "where") "where"
                       )
                 )
           )
@@ -1792,18 +1793,20 @@ parseNewtype lin st ds =
       \st1 =>
         Vunac.Common.Check.step (expectDottedIdent st1) (
             \name, st2 =>
-              Vunac.Common.Check.step (parseParams (stateFuel st2) st2) (
+              Vunac.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (
                   \params, st3 =>
                     if atKw st3 "where" then
                       parseNewtypeFieldBody lin name params st3 ds
+                    else if recordParamsAllBare params then
+                      parseDataDeclAfterHead DataNewtype lin name (recordParamNames params) st3 ds
                     else
-                      parseDataDeclAfterHead DataNewtype lin name params st3 ds
+                      ps1 st3 (ExpectedToken "where") "where"
               )
           )
     )
 
 -- `newtype Name params where` + 缩进字段：名义记录的字段语法。
-parseNewtypeFieldBody : Bool -> String -> List String -> PState -> DeclStart -> Check (Decl, PState)
+parseNewtypeFieldBody : Bool -> String -> List RecordParam -> PState -> DeclStart -> Check (Decl, PState)
 parseNewtypeFieldBody lin name params st ds =
   Vunac.Common.Check.bind (expectKw st "where") (
       \st1 =>
@@ -2260,6 +2263,31 @@ parseParams fuel st =
     case peekTok st of
       PTok (TIdent _) _ => Vunac.Common.Check.step (expectDottedIdent st) (\name, st1 => Vunac.Common.Check.step (parseParams (fuel - 1) st1) (\rest, st2 => OkC ((::) name rest, st2)))
       _ => OkC ([], st)
+
+-- `newtype` 头参数：裸名字（隐式 `Type`）或 `(a b : Ty)`；后者只在字段记录 `where` 上合法。
+parseNewtypeParams : Int -> PState -> Check (List RecordParam, PState)
+parseNewtypeParams fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    case peekTok st of
+      PTok (TIdent _) _ => Vunac.Common.Check.step (expectDottedIdent st) (\name, st1 => Vunac.Common.Check.step (parseNewtypeParams (fuel - 1) st1) (\rest, st2 => OkC (RecordParam name Nothing :: rest, st2)))
+      PTok (TSym "(") _ =>
+        if parenIsMemberList st then
+          OkC ([], st)
+        else
+          Vunac.Common.Check.bind
+            (expectSym st "(")
+            (\st1 => Vunac.Common.Check.step (parsePiNames (fuel - 1) st1) (\names, st2 => Vunac.Common.Check.bind (expectSym st2 ":") (\st3 => Vunac.Common.Check.step (withLayout LayoutOff st3 (\stK => parseExpr (stateFuel stK) stK)) (\ty, st4 => Vunac.Common.Check.bind (expectSym st4 ")") (\st5 => Vunac.Common.Check.step (parseNewtypeParams (fuel - 1) st5) (\rest, st6 => OkC (append (map (\n => RecordParam n (Just ty)) names) rest, st6)))))))
+      _ => OkC ([], st)
+
+-- 只有裸参数的 `newtype` 头才退回普通 `DData`；显式 typed 参数仅用于字段记录。
+recordParamsAllBare : List RecordParam -> Bool
+recordParamsAllBare [] = True
+recordParamsAllBare (p :: rest) =
+  case p.recordParamType of
+    Nothing => recordParamsAllBare rest
+    Just _ => False
 
 parseCtors : PState -> Check (List Ctor, PState)
 parseCtors st =
