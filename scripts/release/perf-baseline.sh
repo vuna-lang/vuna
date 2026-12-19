@@ -209,27 +209,33 @@ out_artifacts="$WORK/out/$artifacts_asset"
 programs_log="$WORK/programs.log"
 artifacts_log="$WORK/artifacts.log"
 
-# alpha.0-2 的 programs 基准要求手写 OCaml 对照的输出与 golden 一致，旧 fixture 在
-# 新 OCaml 上会因 lsl 63 语义不同而失败；这三版改用首个去 OCaml 对照的 schema 8
-# 基准套件（alpha.3），release 二进制与 base 仍来自本版，和 alpha.3 自身可比。
+# alpha.0-2 的基准套件不兼容：programs 的手写 OCaml 对照在新 OCaml 上因 lsl 63 语义
+# 与旧 golden 不一致；artifacts 的 mods 依赖解析会在旧 base manifest 上失败。这三版
+# 统一改用首个去 OCaml 对照的 schema 8 基准套件（alpha.3）；alpha.3 的 artifacts
+# self 会编译 alpha.3 自己的编译器源码，旧 release 二进制编不过，所以跳过 self。
 programs_repo=$REPO
 programs_bench_tag=$tag
-programs_base=""
+artifacts_repo=$REPO
+artifacts_bench_tag=$tag
+artifacts_quick=0
 if grep -q 'OCAMLOPT_BIN' "$REPO/bench/run.sh"; then
   compat_tag="v0.1.0-alpha.3"
   git rev-parse -q --verify "$compat_tag^{commit}" >/dev/null ||
     die "旧 bench 脚本需要兼容基准源 $compat_tag（本地缺 tag）"
-  programs_bench_tag=$compat_tag
   programs_repo="$WORK/bench-src"
   mkdir -p "$programs_repo"
   git archive "$compat_tag" | tar -x -C "$programs_repo"
-  programs_base="$REPO/packages/shared/base"
+  programs_bench_tag=$compat_tag
+  artifacts_repo="$programs_repo"
+  artifacts_bench_tag=$compat_tag
+  artifacts_quick=1
 fi
-artifacts_repo=$REPO
-artifacts_bench_tag=$tag
 
 programs_args=(--compiler "$VUNA_BIN" --target native --runs 5 --warmup 2 --json "$out_programs")
 artifacts_args=(--compiler "$VUNA_BIN" --target native --runs 3 --json "$out_artifacts")
+if [ "$artifacts_quick" = 1 ]; then
+  artifacts_args+=(--quick)
+fi
 if [ -n "$prev_programs" ]; then
   programs_args+=(--check --baseline "$prev_programs")
   if grep -q -- '--ratio-only' "$programs_repo/bench/run.sh"; then
@@ -241,14 +247,10 @@ if [ -n "$prev_artifacts" ]; then
 fi
 
 run_suite_in() {
-  local repo=$1 log=$2 base=$3
-  shift 3
+  local repo=$1 log=$2
+  shift 2
   set +e
-  if [ -n "$base" ]; then
-    (cd "$repo" && env VUNA_BASE="$base" "$@") 2>&1 | tee "$log"
-  else
-    (cd "$repo" && "$@") 2>&1 | tee "$log"
-  fi
+  (cd "$repo" && "$@") 2>&1 | tee "$log"
   local rc=${PIPESTATUS[0]}
   set -e
   return "$rc"
@@ -256,12 +258,12 @@ run_suite_in() {
 
 echo "== programs（native，5 runs / 2 warmup）==" >&2
 programs_rc=0
-run_suite_in "$programs_repo" "$programs_log" "$programs_base" bash bench/run.sh "${programs_args[@]}" || programs_rc=$?
+run_suite_in "$programs_repo" "$programs_log" bash bench/run.sh "${programs_args[@]}" || programs_rc=$?
 jq -e . "$out_programs" >/dev/null 2>&1 || die "programs 基准没有产出有效 JSON（exit $programs_rc）"
 
 echo "== artifacts（native，3 runs）==" >&2
 artifacts_rc=0
-run_suite_in "$artifacts_repo" "$artifacts_log" "" bash bench/artifact.sh "${artifacts_args[@]}" || artifacts_rc=$?
+run_suite_in "$artifacts_repo" "$artifacts_log" bash bench/artifact.sh "${artifacts_args[@]}" || artifacts_rc=$?
 jq -e . "$out_artifacts" >/dev/null 2>&1 || die "artifacts 基准没有产出有效 JSON（exit $artifacts_rc）"
 
 verdict_of() {
@@ -436,6 +438,7 @@ jq -n \
   --arg a_name "$artifacts_asset" \
   --arg a_sha "$artifacts_sha256" \
   --arg a_tag "$artifacts_bench_tag" \
+  --arg a_quick "$artifacts_quick" \
   --arg timestamp "$timestamp" \
   --arg arch "$arch" \
   --argjson nproc "$nproc_json" \
@@ -457,7 +460,7 @@ jq -n \
     ],
     config: {
       programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only", source_tag: $p_tag },
-      artifacts: { target: "native", runs: 3, source_tag: $a_tag }
+      artifacts: { target: "native", runs: 3, source_tag: $a_tag, quick: ($a_quick == "1") }
     },
     runner: { image: $runner_image, arch: $arch, nproc: $nproc },
     timestamp: $timestamp,
