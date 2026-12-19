@@ -3977,6 +3977,74 @@ unhandledEffectLabel ec expected actual =
       else
         Nothing
 
+-- 行形态的简短展示：已知条目按顺序列成 `[...]`，开尾附 `| ?m`。
+rowShapeText : Ec -> Int -> Value -> String
+rowShapeText ec fuel row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel row of
+    Nothing => showValueAt 6 row
+    Just s =>
+      let
+        labels = map (\e => rowEntryTextOf ec e) (rowEntries s)
+        base = "[" ++ joinEffectLabels labels ++ "]"
+      in case rowTail s of
+           RowClosed => base
+           RowOpen t => base ++ " | " ++ showValueAt 6 t
+
+-- 行里不在 `expected` 中的条目。
+rowEntriesNotIn : Ec -> List Value -> List Value -> List Value
+rowEntriesNotIn ec entries expected =
+  filter (\e => not (rowContainsBy (sameLabelValue ec) e expected)) entries
+
+-- | 普通 `TC_TypeMismatch` 之外区分效应行失配：实际行多出标签、实际行有未解尾，
+-- 或在纯类型位置出现动作。结果类型也不匹配时不接管，交回普通类型不匹配。
+effectRowMismatch : Ec -> Int -> Int -> Value -> Value -> Maybe (String, String)
+effectRowMismatch ec depth fuel expected actual =
+  let
+    fExpected = forceVal ec expected
+    fActual = forceVal ec actual
+  in case effRowAndResult fExpected of
+       Just pExp =>
+         case effRowAndResult fActual of
+           Just pAct =>
+             case convEc ec depth (secondOf pExp) (secondOf pAct) of
+               ErrC _ => Nothing
+               OkC _ =>
+                 let
+                   expRow = firstOf pExp
+                   actRow = firstOf pAct
+                   expText = rowShapeText ec fuel expRow
+                   actText = rowShapeText ec fuel actRow
+                 in case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel actRow of
+                      Nothing => Just ("has unresolved effect row " ++ actText, expText)
+                      Just actShape =>
+                        case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expRow of
+                          Nothing => Just ("has effect row " ++ actText ++ ", expected unresolved row", expText)
+                          Just expShape =>
+                            let
+                              extras = rowEntriesNotIn ec (rowEntries actShape) (rowEntries expShape)
+                              missing = rowEntriesNotIn ec (rowEntries expShape) (rowEntries actShape)
+                            in if not (isNilRowList extras) then
+                                 let
+                                   extraText = "has extra effects " ++ joinEffectLabels (map (rowEntryTextOf ec) extras)
+                                   missText = if isNilRowList missing then "" else "; missing " ++ joinEffectLabels (map (rowEntryTextOf ec) missing)
+                                 in Just (extraText ++ missText ++ " (actual row " ++ actText ++ ")", expText)
+                               else case rowTail actShape of
+                                 RowOpen t =>
+                                   if hasUnsolvedMetaValue (ecSolsP ec) (forceVal ec t) then
+                                     Just ("has unresolved tail " ++ showValueAt 6 t ++ " (actual row " ++ actText ++ ")", expText)
+                                   else
+                                     Just ("actual row " ++ actText ++ " cannot be matched with expected row", expText)
+                                 RowClosed =>
+                                   Just ("actual row " ++ actText ++ " differs from expected row", expText)
+           Nothing => Nothing
+       Nothing =>
+         case effRowAndResult fActual of
+           Just pAct =>
+             case convEc ec depth expected (secondOf pAct) of
+               OkC _ => Just ("expression is effectful " ++ rowShapeText ec fuel (firstOf pAct), showValueAt 6 fExpected)
+               ErrC _ => Nothing
+           Nothing => Nothing
+
 -- 自动 Effect 行 lift。conv 失配时若「期望 = `Eff (Cons e tail) a`」且「实际的行与
 -- tail 相等」，就用 `Base.Effect.Core.weaken` 把实际动作提升到更大的行（运行时是恒等，只是类型
 -- 层面的行扩宽）。**不调用 `checkEFuel`**（只构造项，避免与 checkByInferFuel 形成 SCT
@@ -4040,7 +4108,12 @@ checkByInferFuel fuel globals ctx ec expr expected =
                   Nothing =>
                     case unhandledEffectLabel ec1 expected actual of
                       Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
-                      Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
+                      Nothing =>
+                        case effectRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
+                          Just p =>
+                            onErrDiag (\d => withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d)) $
+                              tcErr2 (exprSpan expr) (EffectRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
+                          Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
 -- | 推断位置的 λ：用元变量承接参数域与结果类型，借 checking 路径按 direct style
