@@ -65,7 +65,7 @@ import Vunac.Elab.Types
 -- 「逐项执行并收集 / 拼接」是 `Base.Walk` 的三个 Eff 列表工具（`mapEff` / `mapMaybeEff` /
 -- `concatMapEff`）；这里不再各留一份同形实现。
 
--- | `vuna check` 的检查面。多个 flag 可叠加；CLI 默认只开 `--lib`。
+-- | `vuna elab` 的检查面。多个 flag 可叠加；CLI 默认只开 `--lib`。
 export record CheckScopes(..) where
   csLib : Bool
   csApp : Bool

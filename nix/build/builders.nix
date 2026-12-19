@@ -74,8 +74,7 @@ in
           s: ''cp -a --reflink=auto --no-preserve=mode ${s}/store/. "$VUNA_PKG_STATE/"''
         ) stores}
         chmod -R u+w "$VUNA_PKG_STATE"
-        # 旧锚点只有 check；新编译器把它保留为 elab 的过渡别名（TODO 删除）。
-        ${compiler}/bin/vuna check "${pkgPathOf dir}"
+        ${compiler}/bin/vuna elab "${pkgPathOf dir}"
         cp -a --reflink=auto "$VUNA_PKG_STATE" "$out/store"
         ${home.copyIdentity "${compiler}" "cache-tag"}
         ${home.copyIdentity "${compiler}" "build-id"}

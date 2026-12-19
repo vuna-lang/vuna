@@ -89,7 +89,7 @@
   包状态（包内 `.vuna`，或调用方给的 `VUNA_PKG_STATE`）可能留着旧编译器生成的模块接口，
   跨编译器改动后会被复用，读数不可比；要快速迭代用 `--shared-store`。`meta.store_mode`
   记录本次口径。
-- 编译器侧基准（`check compiler` / `check .` / `compile .`）与 runtime 基准共用同一脚本与
+- 编译器侧基准（`elab packages/compiler` / `elab .` / `build --emit-only .`）与 runtime 基准共用同一脚本与
   JSON 结构；构建链墙钟由 `bench/bootstrap.sh` 记录，`bench/run.sh` 的 runtime 段不重复测量
   编译（含 GC 读数）。
 
@@ -170,7 +170,7 @@ bash bench/record.sh --only artifacts                                 # 录一�
 
 - 中间文本：`.s`（native）/ `main.wat`（wasm）的文件树、文件数、字节、行数；
 - 最终二进制：`prog`（native）与 `main.wasm`；
-- 构建：`codegen_ms`（`vuna compile`）、`toolchain_ms`（cc / `wasm-tools parse`）
+- 构建：`codegen_ms`（`vuna build --emit-only`）、`toolchain_ms`（cc / `wasm-tools parse`）
   与 `postprocess_ms`（`wasm-opt`；非 wasm 目标为 0），各带 `*_cpu_ms`（user+sys），
   另有 `toolchain_warm_ms`（native 为重链、wasm 为 `build.sh` 的编译+优化两段）；
   每次构建用独立空 `VUNA_PKG_STATE`（`<dir>.store`），codegen 冷热不随宿主缓存漂移；

@@ -363,7 +363,7 @@ withEnvIfaceAt env storeOverride argv =
   else
     withEnv env (append ["env", "TMPDIR=${env.envTmp}", "VUNA_PKG_STATE=${storeOverride}"] argv)
 
--- | 预热依赖接口：`vuna check <base>` 把 base 的模块接口写进包状态
+-- | 预热依赖接口：`vuna elab <base>` 把 base 的模块接口写进包状态
 -- （`VUNA_PKG_STATE/iface`），worker 共用同一根，因此后续 check/interp 只精化自己的
 -- 入口。只在父进程跑一次；失败只降级（会话回退 CLI），不影响用例结果。返回退出码。
 warmIfacesAt : {r : Row} -> Env -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int

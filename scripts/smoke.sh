@@ -20,7 +20,7 @@ check() {
   want=$2
   out="$tmp/out-$(basename "$file" .vuna)"
   mkdir -p "$out"
-  if ! "$vuna" pack --target native --out "$out" "$file" >/dev/null 2>&1; then
+  if ! "$vuna" build --target native --out "$out" "$file" >/dev/null 2>&1; then
     echo "smoke: $file 构建失败" >&2
     exit 1
   fi

@@ -32,7 +32,7 @@ bootstrapBody env timeout caseName source expected =
         "${caseName}-compile"
         env.envCwd
         timeout
-        (VEnv.withEnvIfaceAt env ifaceDir [env.envBootstrap, "compile", source, outdir])
+        (VEnv.withEnvIfaceAt env ifaceDir [env.envBootstrap, "build", "--emit-only", "--out", outdir, source])
     stages <-
       if comp.procExit == 0 then
         do
