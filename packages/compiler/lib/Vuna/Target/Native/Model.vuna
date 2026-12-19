@@ -466,7 +466,8 @@ export data FnKind(..) : Type where
   FnFramed : FnKind
   FnSyscall : FnKind
 
--- | 一个函数：标签、帧大小（字节，16 倍数）、指令体、所属模块路径、栈约定。
+-- | 一个函数：标签、帧大小（字节，16 倍数）、指令体、所属模块路径；栈约定由
+--   `nativeFuncKind` 从帧与函数体推导。
 --   `nfModule` 是模块路径段（如 `["Vuna", "Compiler", "Native", "Render"]`）；
 --   `["runtime"]` 是运行时/桥接文件，`["Main"]` 是入口（含无模块头的 ad-hoc 文件）。
 export newtype NativeFunc(..) where
@@ -474,13 +475,19 @@ export newtype NativeFunc(..) where
   nfFrame : Int
   nfBody : List Instr
   nfModule : List String
-  nfKind : FnKind
 
 -- | 函数体里是否直接发 syscall（手写运行时叶子 / 自带寄存器约定）。
 export hasSyscall : List Instr -> Bool
 hasSyscall [] = False
 hasSyscall (IOp ISyscall :: _) = True
 hasSyscall (_ :: rest) = hasSyscall rest
+
+-- | 函数帧与函数体决定栈约定：无帧是叶子；有帧且直接发 syscall 的运行时自带寄存器约定；
+--   其余有帧函数受 callee-saved 与单出口纪律约束。分类只在这里按事实推导，不另存字段，
+--   所以 `FnKind` 与帧 / syscall 不可能不一致。
+export nativeFuncKind : NativeFunc -> FnKind
+nativeFuncKind f =
+  if f.nfFrame == 0 then FnLeaf else if hasSyscall f.nfBody then FnSyscall else FnFramed
 
 -- | 只读数据：标签 + 原始文本（无长度头；只用于运行时常量）。
 export newtype NativeRodata(..) where
