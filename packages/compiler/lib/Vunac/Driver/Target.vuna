@@ -22,6 +22,7 @@ import Vunac.Loader.ClosureGraph
 import Vunac.Loader.CompilerId
 import Vunac.Lowering.Program
 import Vuna.Ir.Model
+import Vuna.Ir.Evidence as Evidence
 import Vuna.Ir.PassTable as PassTable
 import Vuna.Ir.Synthetic
 import Vuna.Ir.Validate
@@ -62,7 +63,8 @@ compileBackendWithObs level ctx target entry printResult outDir forceObs =
           lowered = lowerProgramForCodegenEff ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
         in case lowered of
             ErrC e => pure (ErrC e)
-            OkC loweredProgram => dispatch level ctx target (forceObsProgram forceObs loweredProgram) printResult outDir
+            OkC loweredProgram =>
+              dispatch level ctx target (forceObsProgram forceObs (Evidence.evidenceProgram loweredProgram)) printResult outDir
 
 -- | codegen 的 lowering 入口：默认模块级装配，`useWhole` 保留整程序单单元路径作对拍开关。
 export lowerProgramForCodegen : Bool -> String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
