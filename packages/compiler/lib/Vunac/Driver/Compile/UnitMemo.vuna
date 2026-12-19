@@ -107,10 +107,10 @@ memoKeyOf addr = digestIntOf addr
 -- | 从环境构造会话 memo。`VUNA_MEMO_OFF=1` 或预算为 0 都关闭。
 export unitMemoFromEnvEff : {r : Row} ->{EnvOp | r} UnitMemo
 unitMemoFromEnvEff =
-  do
-    off <- envGetEnv (envVarName EVMemoOff)
-    rawMb <- envGetEnv (envVarName EVMemoMib)
-    let
+  let
+    off = envGetEnv (envVarName EVMemoOff)
+    rawMb = envGetEnv (envVarName EVMemoMib)
+  in let
       mb = String.parseIntOr memoDefaultBudgetMb rawMb
       enabled = off /= "1" && mb > 0
       budget = if mb > 0 then mb * 1024 * 1024 else 0

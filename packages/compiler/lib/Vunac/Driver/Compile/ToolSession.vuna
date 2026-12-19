@@ -215,9 +215,9 @@ sourceInfoForPath path =
 
 export toolNowSec : {r : Row} ->{ClockOp | r} Int
 toolNowSec =
-  do
-    us <- clockNow
-    pure (us / 1000000)
+  let
+    us = clockNow
+  in (us / 1000000)
 
 -- mtime 秒精度的安全窗：`fsFileMtime` 只有秒级分辨率，同秒内改内容且大小不变的编辑
 -- 用 mtime+size 不可分辨。mtime 距会话建立不足该窗口的文件一律回落内容哈希。

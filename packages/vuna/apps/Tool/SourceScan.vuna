@@ -107,9 +107,9 @@ exampleOf code =
 -- 路径同样按 `cases/...` 归一；`gen-errors` 用它替代逐码扫描。
 export exampleIndex : {r : Row} ->{FsOp | r} (List (String, String))
 exampleIndex =
-  do
-    pairs <- examplePairsOf exampleDirs
-    pure $ firstWins $ map exampleRelOf pairs
+  let
+    pairs = examplePairsOf exampleDirs
+  in firstWins $ map exampleRelOf pairs
 
 -- | 内部：索引里的路径归一成 `cases/...`。
 exampleRelOf : (String, String) -> (String, String)

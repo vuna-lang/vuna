@@ -63,21 +63,21 @@ textHashOf s = Vunac.Common.Hash.contentKey s
 -- | 当前程序的编译器身份（缓存 tag；`Int` 形态见 `compilerFingerprintEff`）。
 export compilerTagEff : {r : Row} ->{FsOp, EnvOp | r} String
 compilerTagEff =
-  do
-    override <- envGetEnv (envVarName EVCompilerSrcTag)
-    if override /= "" then
+  let
+    override = envGetEnv (envVarName EVCompilerSrcTag)
+  in if override /= "" then
       pure override
     else
-      do
-        exe <- envExecPath
-        saved <- readBuildIdNear exe
-        case saved of
+      let
+        exe = envExecPath
+        saved = readBuildIdNear exe
+      in case saved of
           Just id => pure id
           Nothing =>
-            do
-              sizeOpt <- fsFileSize exe
-              mtime <- fmap (fromMaybe 0) (fsFileMtime exe)
-              case sizeOpt of
+            let
+              sizeOpt = fsFileSize exe
+              mtime = fmap (fromMaybe 0) (fsFileMtime exe)
+            in case sizeOpt of
                 Nothing => pure vunaVersion
                 Just size => pure "stat:${strFromInt (fingerprintOfStat exe (natToInt size) mtime)}"
 
@@ -88,15 +88,15 @@ compilerTagEff =
 -- 结果。缺失时回退 `compilerTagEff`（开发构建 / 旧安装）。
 export cacheTagEff : {r : Row} ->{FsOp, EnvOp | r} String
 cacheTagEff =
-  do
-    override <- envGetEnv (envVarName EVCompilerBinTag)
-    if override /= "" then
+  let
+    override = envGetEnv (envVarName EVCompilerBinTag)
+  in if override /= "" then
       pure override
     else
-      do
-        exe <- envExecPath
-        found <- readNamedNear exe cacheTagFileName
-        case found of
+      let
+        exe = envExecPath
+        found = readNamedNear exe cacheTagFileName
+      in case found of
           Just t => pure t
           Nothing => compilerTagEff
 
@@ -138,14 +138,14 @@ readFirstBuildId (path :: rest) =
 -- | 当前编译器指纹（`Int` 形态；缓存 key 的算术段用）。
 export compilerFingerprintEff : {r : Row} ->{FsOp, EnvOp | r} Int
 compilerFingerprintEff =
-  do
-    tag <- compilerTagEff
-    pure (textHashOf tag)
+  let
+    tag = compilerTagEff
+  in (textHashOf tag)
 
 -- | 缓存命名空间指纹：用**二进制**身份（`cache-tag`）派生，键要区分旋转窗口内
 -- 行为可能不同的两个编译器二进制。落盘产物 / 测试二进制缓存一律用它。
 export cacheTagFingerprintEff : {r : Row} ->{FsOp, EnvOp | r} Int
 cacheTagFingerprintEff =
-  do
-    tag <- cacheTagEff
-    pure (textHashOf tag)
+  let
+    tag = cacheTagEff
+  in (textHashOf tag)
