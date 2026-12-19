@@ -53,31 +53,31 @@ lengthInt (_ :: rest) = 1 + lengthInt rest
 -- | 输入路径集合 → 摘要：目录递归展开、同路径去重，按路径排序后把「路径 + 内容」拼起来
 -- 做 SHA-1。夹具目录里的任何文件（含同目录的 `lib/` / `apps/` / `vuna.toml`）变化都会
 -- 让摘要失效。
-export digestPaths : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) String
+export digestPaths : {r : Row} -> List String ->{FsOp | r} String
 digestPaths paths =
-  do
-    files <- concatMapEff expand paths
-    pairs <- mapM readPair $ dedupe $ sortBy (\a, b => a <= b) files
-    pure $ sha1 (join "" (map pairText pairs))
+  let
+    files = concatMapEff expand paths
+    pairs = mapEff readPair $ dedupe $ sortBy (\a, b => a <= b) files
+  in sha1 (join "" (map pairText pairs))
 
 -- | 内部：一个输入 → 文件列表（目录递归，文件直取，不存在给空）。
-expand : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
+expand : {r : Row} -> String ->{FsOp | r} (List String)
 expand path =
-  do
-    exists <- fsFileExists path
-    if not exists then
+  let
+    exists = fsFileExists path
+  in if not exists then
       pure []
     else
-      do
-        isDir <- fsIsDirectory path
-        if isDir then collectFilesEff (\_ => False) (\_ => True) path else pure [path]
+      let
+        isDir = fsIsDirectory path
+      in if isDir then collectFilesEff (\_ => False) (\_ => True) path else [path]
 
 -- | 内部：读一个文件成 `(路径, 内容)`。
-readPair : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (String, String)
+readPair : {r : Row} -> String ->{FsOp | r} (String, String)
 readPair path =
-  do
-    text <- fsReadFile path
-    pure (path, text)
+  let
+    text = fsReadFile path
+  in (path, text)
 
 -- | 内部：摘要的一段（路径与内容用 NUL 分隔，避免拼接歧义）。
 pairText : (String, String) -> String
@@ -96,30 +96,30 @@ dedupe (x :: rest) =
     [] => [x]
 
 -- | 读整张 trace 表：case id → entry。目录不存在 / 单条解析失败都跳过。
-export loadTrace : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List (String, TraceEntry))
+export loadTrace : {r : Row} -> String ->{FsOp | r} (List (String, TraceEntry))
 loadTrace root =
-  do
-    let dir = traceRoot root
-    exists <- fsFileExists dir
-    if not exists then
+  let
+    dir = traceRoot root
+    exists = fsFileExists dir
+  in if not exists then
       pure []
     else
-      do
-        isDir <- fsIsDirectory dir
-        if not isDir then
+      let
+        isDir = fsIsDirectory dir
+      in if not isDir then
           pure []
         else
-          do
-            names <- fsReadDir dir
-            entries <- mapM (readEntry dir) names
-            pure (mapMaybe id entries)
+          let
+            names = fsReadDir dir
+            entries = mapEff (readEntry dir) names
+          in (mapMaybe id entries)
 
 -- | 内部：读一个 trace 文件；首行 `id<TAB>digest`，其余行是模块名。
-readEntry : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe (String, TraceEntry))
+readEntry : {r : Row} -> String -> String ->{FsOp | r} (Maybe (String, TraceEntry))
 readEntry dir name =
-  do
-    text <- fsReadFile "${dir}/${name}"
-    pure (
+  let
+    text = fsReadFile "${dir}/${name}"
+  in (
         case lines text of
           [] => Nothing
           header :: mods =>
@@ -129,22 +129,22 @@ readEntry dir name =
       )
 
 -- | 写一条 trace（覆盖同一 case 的旧读数）。
-export writeTrace : {r : Row} -> String -> String -> String -> List String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Unit
+export writeTrace : {r : Row} -> String -> String -> String -> List String ->{FsOp, ProcessOp | r} Unit
 writeTrace root id digest modules =
-  do
-    _ <- Args.ensureDirPath (traceRoot root)
-    _ <- fsWriteFile (traceFileOf root id) ("${id}\t${digest}\n${join "\n" modules}\n")
-    pure MkUnit
+  let
+    _ = Args.ensureDirPath (traceRoot root)
+    _ = fsWriteFile (traceFileOf root id) ("${id}\t${digest}\n${join "\n" modules}\n")
+  in MkUnit
 
 -- | 文件的模块名（`module X where` 头）；没有头或解析失败给 `Nothing`。
 --
 -- 只用于把「改动的 `lib/` 文件」映射回 trace 里的模块名；没有头的入口文件由调用方按
 -- 包级保守处理（trace 不参与收紧）。
-export moduleNameOfFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+export moduleNameOfFile : {r : Row} -> String ->{FsOp | r} (Maybe String)
 moduleNameOfFile path =
-  do
-    text <- fsReadFile path
-    pure (
+  let
+    text = fsReadFile path
+  in (
         case parseHeaderSource path text of
           ErrC _ => Nothing
           OkC header =>
@@ -154,11 +154,11 @@ moduleNameOfFile path =
       )
 
 -- | 所有 case trace 里出现过的模块：用来判断「改动的模块有没有任何夹具覆盖」。
-export coveredModules : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
+export coveredModules : {r : Row} -> String ->{FsOp | r} (List String)
 coveredModules root =
-  do
-    table <- loadTrace root
-    pure (coveredIn table)
+  let
+    table = loadTrace root
+  in (coveredIn table)
 
 -- | 已加载的 trace 表里出现过的模块（避免为覆盖检查再读一遍目录）。
 export coveredIn : List (String, TraceEntry) -> List String
@@ -190,23 +190,23 @@ absPath root path = if startsWith "/" path then path else "${root}/${path}"
 --
 -- 第二个分量是「是否全部映射成功」：有入口文件（无 `module` 头）或语法错误的改动时
 -- 为 `False`，调用方据此关掉 trace 收紧、按包级保守跑。
-export changedModulesOf : {r : Row} -> String -> List FileChange -> Eff (EffLabel FsOp :: r) (List String, Bool)
+export changedModulesOf : {r : Row} -> String -> List FileChange ->{FsOp | r} (List String, Bool)
 changedModulesOf root files =
-  do
-    pairs <- mapM (moduleOfChange root) (filter isCodeFile files)
-    pure (nubNames (mapMaybe firstOf pairs), allMapped (map secondOf pairs))
+  let
+    pairs = mapEff (moduleOfChange root) (filter isCodeFile files)
+  in (nubNames (mapMaybe firstOf pairs), allMapped (map secondOf pairs))
 
 -- | 内部：一个代码文件 → 模块名；非 `.vuna`、没有模块头或**已被删除**都算映射失败。
-moduleOfChange : {r : Row} -> String -> FileChange -> Eff (EffLabel FsOp :: r) (Maybe String, Bool)
+moduleOfChange : {r : Row} -> String -> FileChange ->{FsOp | r} (Maybe String, Bool)
 moduleOfChange root f =
   if endsWith ".vuna" (fcPath f) then
-    do
-      let abs = absPath root (fcPath f)
-      exists <- fsFileExists abs
-      if exists then
-        do
-          name <- moduleNameOfFile abs
-          pure (name, isJust name)
+    let
+      abs = absPath root (fcPath f)
+      exists = fsFileExists abs
+    in if exists then
+        let
+          name = moduleNameOfFile abs
+        in (name, isJust name)
       else
         pure (Nothing, False)
   else

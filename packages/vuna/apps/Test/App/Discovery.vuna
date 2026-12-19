@@ -26,7 +26,7 @@ export data TestArtifact(..) : Type where
   TaModule : String -> TestArtifact
 
 -- | 发现一个包 `tests/` 下的全部 case 产物（顺序确定）。
-export discoverArtifacts : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List TestArtifact)
+export discoverArtifacts : {r : Row} -> String ->{FsOp | r} (List TestArtifact)
 discoverArtifacts testsDir = walk testsDir "" True discoveryFuel
 
 -- | 内部：目录遍历燃料；合法树受宿主路径长度约束，耗尽只可能是环或异常深树。
@@ -38,39 +38,39 @@ fuelExhausted : String -> a
 fuelExhausted what = prim_fail "vuna: internal: ${what} fuel exhausted"
 
 -- | 内部：走一个目录；`moduleOk` 为假时该子树不产出模块 case。
-walk : {r : Row} -> String -> String -> Bool -> Int -> Eff (EffLabel FsOp :: r) (List TestArtifact)
+walk : {r : Row} -> String -> String -> Bool -> Int ->{FsOp | r} (List TestArtifact)
 walk dir rel moduleOk fuel =
   if fuel <= 0 then
     fuelExhausted "test discovery"
   else
-    do
-      hasCase <- fsFileExists "${dir}/case.toml"
-      if hasCase then
+    let
+      hasCase = fsFileExists "${dir}/case.toml"
+    in if hasCase then
         pure [TaManifest rel]
       else
-        do
-          hasPkg <- fsFileExists "${dir}/vuna.toml"
-          if hasPkg && rel /= "" && not (isCasesContext rel) then
+        let
+          hasPkg = fsFileExists "${dir}/vuna.toml"
+        in if hasPkg && rel /= "" && not (isCasesContext rel) then
             pure []
           else
-            do
-              names <- fsReadDir dir
-              visitAll dir rel moduleOk (fuel - 1) names
+            let
+              names = fsReadDir dir
+            in visitAll dir rel moduleOk (fuel - 1) names
 
 -- | 内部：逐个条目判断目录 / 模块 case。
-visitAll : {r : Row} -> String -> String -> Bool -> Int -> List String -> Eff (EffLabel FsOp :: r) (List TestArtifact)
+visitAll : {r : Row} -> String -> String -> Bool -> Int -> List String ->{FsOp | r} (List TestArtifact)
 visitAll _ _ _ _ [] = pure []
 visitAll dir rel moduleOk fuel (name :: rest) =
   if fuel <= 0 then
     fuelExhausted "test discovery"
   else
-    do
-      here <- visit dir rel moduleOk (fuel - 1) name
-      there <- visitAll dir rel moduleOk (fuel - 1) rest
-      pure (append here there)
+    let
+      here = visit dir rel moduleOk (fuel - 1) name
+      there = visitAll dir rel moduleOk (fuel - 1) rest
+    in (append here there)
 
 -- | 内部：一个条目。
-visit : {r : Row} -> String -> String -> Bool -> Int -> String -> Eff (EffLabel FsOp :: r) (List TestArtifact)
+visit : {r : Row} -> String -> String -> Bool -> Int -> String ->{FsOp | r} (List TestArtifact)
 visit dir rel moduleOk fuel name =
   if fuel <= 0 then
     fuelExhausted "test discovery"
@@ -80,14 +80,14 @@ visit dir rel moduleOk fuel name =
     let
       rel2 = if rel == "" then name else "${rel}/${name}"
       path = "${dir}/${name}"
-    in do
-      isDir <- pathExistsDir path
-      if isDir then
+    in let
+      isDir = pathExistsDir path
+    in if isDir then
         walk path rel2 (moduleOk && startsUpper name) (fuel - 1)
       else if endsWith ".vuna" name && moduleOk then
-        do
-          text <- fsReadFile path
-          pure (if hasCaseExport text then [TaModule rel2] else [])
+        let
+          text = fsReadFile path
+        in (if hasCaseExport text then [TaModule rel2] else [])
       else
         pure []
 
@@ -116,8 +116,8 @@ startsUpper name =
   in c /= "" && c >= "A" && c <= "Z"
 
 -- | 内部：目录存在且确实是目录。
-pathExistsDir : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+pathExistsDir : {r : Row} -> String ->{FsOp | r} Bool
 pathExistsDir path =
-  do
-    exists <- fsFileExists path
-    if exists then fsIsDirectory path else pure False
+  let
+    exists = fsFileExists path
+  in if exists then fsIsDirectory path else False

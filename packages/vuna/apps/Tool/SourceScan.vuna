@@ -28,36 +28,36 @@ skipGenerated name = skipDirIn SRGenerated name
 -- | 递归收集目录下所有 `.vuna` 文件（跳过 `.git`、`.gitignore` 命中项与 `skipGenerated`
 -- 命中的目录；目录不存在返回空列表）。根目录先 lexical 归一：尾 `/`、`./`、`a/../b`
 -- 都不会让遍历拼出 `//` 或重复路径。
-export collectVunaFiles : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
+export collectVunaFiles : {r : Row} -> String ->{FsOp | r} (List String)
 collectVunaFiles dir =
   collectFilesEff skipGenerated (\name => endsWith ".vuna" name) (normalizePath dir)
 
 -- | 递归收集目录下所有非隐藏项（文件与目录，同样跳过 `.gitignore` 命中项与
 -- `skipGenerated`）；用于不按后缀筛选的通用遍历。目录不存在返回空列表。
-export collectSourceFiles : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List String)
+export collectSourceFiles : {r : Row} -> String ->{FsOp | r} (List String)
 collectSourceFiles dir = collectFilesEff skipGenerated (\_ => True) (normalizePath dir)
 
 -- | 读源文件；磁盘不存在时返回 `Nothing`（内建模块没有源码）。
-export readSourceOf : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+export readSourceOf : {r : Row} -> String -> String ->{FsOp | r} (Maybe String)
 readSourceOf _pkgName path =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        text <- fsReadFile path
-        pure (Just text)
+  let
+    exists = fsFileExists path
+  in if exists then
+      let
+        text = fsReadFile path
+      in (Just text)
     else
       pure Nothing
 
 -- | 源文件字节数（磁盘不存在时为 0）。
-export sourceSizeOf : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) Int
+export sourceSizeOf : {r : Row} -> String -> String ->{FsOp | r} Int
 sourceSizeOf _pkgName path =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        sizeR <- fsFileSize path
-        pure (
+  let
+    exists = fsFileExists path
+  in if exists then
+      let
+        sizeR = fsFileSize path
+      in (
             case sizeR of
               Just n => natToInt n
               Nothing => 0
@@ -66,14 +66,14 @@ sourceSizeOf _pkgName path =
       pure 0
 
 -- | 安全的目录判定：不存在返回 `False`，而不是抛异常（`fsIsDirectory` 的前置守卫）。
-export pathExistsDir : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+export pathExistsDir : {r : Row} -> String ->{FsOp | r} Bool
 pathExistsDir path =
-  do
-    exists <- pathExistsFile path
-    if exists then fsIsDirectory path else pure False
+  let
+    exists = pathExistsFile path
+  in if exists then fsIsDirectory path else False
 
 -- | 路径存在性判定（文件或目录均可）。
-export pathExistsFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+export pathExistsFile : {r : Row} -> String ->{FsOp | r} Bool
 pathExistsFile path = fsFileExists path
 
 -- ---------------------------------------------------------------
@@ -96,16 +96,16 @@ exampleDirs =
 
 -- | 在包 suite 的 cases（及 cwd 下的 `cases`）找第一个包含该码的
 -- `.diag.json`；返回路径按 `cases/...` 归一，`explain` / `gen-errors` 输出不随仓库布局变化。
-export exampleOf : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+export exampleOf : {r : Row} -> String ->{FsOp | r} (Maybe String)
 exampleOf code =
-  do
-    found <- firstDiagExample exampleDirs code
-    pure (fmap caseRelPath found)
+  let
+    found = firstDiagExample exampleDirs code
+  in (fmap caseRelPath found)
 
 -- | 全部码 → 示例路径：按 [exampleOf] 的目录与条目顺序**单遍**遍历 cases，每个
 -- `.diag.json` 只读一次；同一个码取第一次出现的文件（与逐个码查找的结果一致）。
 -- 路径同样按 `cases/...` 归一；`gen-errors` 用它替代逐码扫描。
-export exampleIndex : {r : Row} -> Eff (EffLabel FsOp :: r) (List (String, String))
+export exampleIndex : {r : Row} ->{FsOp | r} (List (String, String))
 exampleIndex =
   do
     pairs <- examplePairsOf exampleDirs
@@ -116,59 +116,59 @@ exampleRelOf : (String, String) -> (String, String)
 exampleRelOf pair = (firstOf pair, caseRelPath (secondOf pair))
 
 -- | 内部：按目录顺序展开成 `(码, 路径)`（目录内保持 `fsReadDir` 顺序）。
-examplePairsOf : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (List (String, String))
+examplePairsOf : {r : Row} -> List String ->{FsOp | r} (List (String, String))
 examplePairsOf [] = pure []
 examplePairsOf (dir :: rest) =
-  do
-    here <- diagPairsOf 512 dir
-    more <- examplePairsOf rest
-    pure (append here more)
+  let
+    here = diagPairsOf 512 dir
+    more = examplePairsOf rest
+  in (append here more)
 
 -- | 内部：一个目录下所有 `.diag.json` 的 `(码, 路径)`；目录缺失或预算耗尽给空表。
-diagPairsOf : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) (List (String, String))
+diagPairsOf : {r : Row} -> Int -> String ->{FsOp | r} (List (String, String))
 diagPairsOf fuel dir =
   if fuel <= 0 then
     pure []
   else
-    do
-      exists <- pathExistsDir dir
-      if not exists then
+    let
+      exists = pathExistsDir dir
+    in if not exists then
         pure []
       else
-        do
-          names <- fsReadDir dir
-          diagPairsOfNames (fuel - 1) dir names
+        let
+          names = fsReadDir dir
+        in diagPairsOfNames (fuel - 1) dir names
 
 -- | 内部：按 `fsReadDir` 顺序展开条目。
-diagPairsOfNames : {r : Row} -> Int -> String -> List String -> Eff (EffLabel FsOp :: r) (List (String, String))
+diagPairsOfNames : {r : Row} -> Int -> String -> List String ->{FsOp | r} (List (String, String))
 diagPairsOfNames _ _ [] = pure []
 diagPairsOfNames fuel dir (name :: rest) =
-  do
-    here <- diagPairsOfEntry fuel dir name
-    more <- diagPairsOfNames fuel dir rest
-    pure (append here more)
+  let
+    here = diagPairsOfEntry fuel dir name
+    more = diagPairsOfNames fuel dir rest
+  in (append here more)
 
 -- | 内部：单个条目——子目录递归，`.diag.json` 读一次并取出其中所有码。
-diagPairsOfEntry : {r : Row} -> Int -> String -> String -> Eff (EffLabel FsOp :: r) (List (String, String))
+diagPairsOfEntry : {r : Row} -> Int -> String -> String ->{FsOp | r} (List (String, String))
 diagPairsOfEntry fuel dir name =
   if name == "." || name == ".." || name == ".git" || name == ".local" then
     pure []
   else
     let
       path = "${dir}/${name}"
-    in do
-      isDir <- pathExistsDir path
-      if isDir then
+    in let
+      isDir = pathExistsDir path
+    in if isDir then
         diagPairsOf fuel path
       else if not (endsWith ".diag.json" name) then
         pure []
       else
-        do
-          isFile <- pathExistsFile path
-          if isFile then
-            do
-              text <- fsReadFile path
-              pure $ map (\code => (code, path)) $ codesInText text
+        let
+          isFile = pathExistsFile path
+        in if isFile then
+            let
+              text = fsReadFile path
+            in map (\code => (code, path)) $ codesInText text
           else
             pure []
 
@@ -200,12 +200,12 @@ firstWinsGo ((code, path) :: rest) seen =
     (code, path) :: firstWinsGo rest (code :: seen)
 
 -- | 内部：按顺序找第一个命中的目录。
-firstDiagExample : {r : Row} -> List String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+firstDiagExample : {r : Row} -> List String -> String ->{FsOp | r} (Maybe String)
 firstDiagExample [] code = pure Nothing
 firstDiagExample (dir :: rest) code =
-  do
-    found <- findDiagExample 512 dir code
-    case found of
+  let
+    found = findDiagExample 512 dir code
+  in case found of
       Just p => pure (Just p)
       Nothing => firstDiagExample rest code
 
@@ -223,42 +223,42 @@ caseRelPath path =
       [] => path
 
 -- | 内部：带 fuel 的递归搜索；每个条目按字典序展开，先命中的先返回。
-findDiagExample : {r : Row} -> Int -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+findDiagExample : {r : Row} -> Int -> String -> String ->{FsOp | r} (Maybe String)
 findDiagExample fuel dir code =
   if fuel <= 0 then
     pure Nothing
   else
-    do
-      exists <- pathExistsDir dir
-      if not exists then
+    let
+      exists = pathExistsDir dir
+    in if not exists then
         pure Nothing
       else
-        do
-          names <- fsReadDir dir
-          fmap firstJustExamples (mapEff (oneEntry (fuel - 1) dir code) names)
+        let
+          names = fsReadDir dir
+        in fmap firstJustExamples (mapEff (oneEntry (fuel - 1) dir code) names)
 
 -- | 内部：`findDiagExample` 的单条目步进——目录递归，`.diag.json` 文件按文本里的
 -- `"code":"<码>"` 匹配。
-oneEntry : {r : Row} -> Int -> String -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+oneEntry : {r : Row} -> Int -> String -> String -> String ->{FsOp | r} (Maybe String)
 oneEntry fuel dir code name =
   if name == "." || name == ".." || name == ".git" || name == ".local" then
     pure Nothing
   else
     let
       path = "${dir}/${name}"
-    in do
-      exists <- pathExistsDir path
-      if exists then
+    in let
+      exists = pathExistsDir path
+    in if exists then
         findDiagExample fuel path code
       else if not (endsWith ".diag.json" name) then
         pure Nothing
       else
-        do
-          isFile <- pathExistsFile path
-          if isFile then
-            do
-              text <- fsReadFile path
-              pure (if contains "\"code\":\"${code}\"" text then Just path else Nothing)
+        let
+          isFile = pathExistsFile path
+        in if isFile then
+            let
+              text = fsReadFile path
+            in (if contains "\"code\":\"${code}\"" text then Just path else Nothing)
           else
             pure Nothing
 

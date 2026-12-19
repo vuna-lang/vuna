@@ -39,39 +39,39 @@ export nativeUnitTagOf : String -> String
 nativeUnitTagOf identity = "${nativeUnitTagDomain}/${hashHex identity}"
 
 -- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
-nativeBaseDirEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+nativeBaseDirEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
 nativeBaseDirEff ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirEff (rootPkgDir root)
     Nothing => pkgStateDirEff (contextDir ctx)
 
 -- | 模块 native 产物目录（读路径，不创建）。
-export nativeUnitDirEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+export nativeUnitDirEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
 nativeUnitDirEff ctx m =
-  do
-    state <- nativeBaseDirEff ctx m
-    pure (pkgNativeDirOf (scopedStateDir state) m.cmPkgKey)
+  let
+    state = nativeBaseDirEff ctx m
+  in (pkgNativeDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 模块 native 产物文件（读路径，不创建）。
-export nativeUnitPathEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+export nativeUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
 nativeUnitPathEff ctx m =
-  do
-    dir <- nativeUnitDirEff ctx m
-    pure "${dir}/${modulePathOf m.cmName}.s"
+  let
+    dir = nativeUnitDirEff ctx m
+  in "${dir}/${modulePathOf m.cmName}.s"
 
 -- | 本包模块 native 产物文件（写路径：创建目录）。
-export ownNativeUnitPathEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+export ownNativeUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
 ownNativeUnitPathEff ctx m =
-  do
-    state <- ensurePkgStateDirEff (contextDir ctx)
-    let
+  let
+    state = ensurePkgStateDirEff (contextDir ctx)
+  in let
       path = "${pkgNativeDirOf (scopedStateDir state) m.cmPkgKey}/${modulePathOf m.cmName}.s"
-    in do
-      _ <- ensureDirEff (strLength path + 2) (parentOfPath path)
-      pure path
+    in let
+      _ = ensureDirEff (strLength path + 2) (parentOfPath path)
+    in path
 
 -- | 当前编译器身份的帧 tag。
-currentNativeTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+currentNativeTagEff : {r : Row} ->{FsOp, EnvOp | r} String
 currentNativeTagEff =
   do
     identity <- cacheTagEff
@@ -91,27 +91,27 @@ decodeNativeUnit tag raw =
         Nothing
 
 -- | 读一个模块的 native 产物；帧头不匹配 / 缺失 / 损坏都当没有。
-export readNativeUnitEff : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe NativeUnitCache)
+export readNativeUnitEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} (Maybe NativeUnitCache)
 readNativeUnitEff ctx m =
-  do
-    path <- nativeUnitPathEff ctx m
-    tag <- currentNativeTagEff
-    obsSpanEff "vuna.cache.lookup" "vuna.cache" (
-        do
-          exists <- fsFileExists path
-          if exists then
-            do
-              raw <- fsReadFile path
-              pure (decodeNativeUnit tag raw)
+  let
+    path = nativeUnitPathEff ctx m
+    tag = currentNativeTagEff
+  in obsSpanEff "vuna.cache.lookup" "vuna.cache" (
+        let
+          exists = fsFileExists path
+        in if exists then
+            let
+              raw = fsReadFile path
+            in (decodeNativeUnit tag raw)
           else
             pure Nothing
       )
 
 -- | 写一个模块的 native 产物（内容不变返回 0）。
-export writeNativeUnitEff : {r : Row} -> PackageContext -> ClosureMod -> NativeUnitCache -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
+export writeNativeUnitEff : {r : Row} -> PackageContext -> ClosureMod -> NativeUnitCache ->{FsOp, EnvOp | r} Int
 writeNativeUnitEff ctx m cache =
-  do
-    path <- ownNativeUnitPathEff ctx m
-    tag <- currentNativeTagEff
-    obsSpanEff "vuna.cache.write" "vuna.cache"
+  let
+    path = ownNativeUnitPathEff ctx m
+    tag = currentNativeTagEff
+  in obsSpanEff "vuna.cache.write" "vuna.cache"
       $ storeWriteIfChangedEff tag nativeUnitCodecOf path (encTop encUnitCache cache)

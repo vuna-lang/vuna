@@ -25,12 +25,12 @@ withinBudgetExpectation seconds start end what =
     "${what} exceeded the case timeout"
 
 -- | 记录一组断言（保持顺序）。
-export recordAll : {r : Row} -> List TExpect.Expectation -> Eff (EffLabel TestEnv :: r) Unit
+export recordAll : {r : Row} -> List TExpect.Expectation ->{TestEnv | r} Unit
 recordAll [] = pure MkUnit
 recordAll (e :: rest) =
-  do
-    TEnv.check e
-    recordAll rest
+  let
+    _ = TEnv.check e
+  in recordAll rest
 
 -- | `Check a` → 观测：成功是退出 0，失败把诊断文本放进 stdout（`EExit 0` 失败时可见）。
 export observationOfCheck : Check a -> TObserve.Observation

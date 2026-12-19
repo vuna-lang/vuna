@@ -43,38 +43,38 @@ parseTableArgs prog cmds path args =
 -- 读盘守卫（禁止在不存在路径上调 fsIsDirectory）
 -- ---------------------------------------------------------------
 -- | 读一个文本文件：先判存在、再判目录，最后才读。
-export readText : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check String)
+export readText : {r : Row} -> String ->{FsOp | r} (Check String)
 readText path =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        isDir <- fsIsDirectory path
-        if isDir then
+  let
+    exists = fsFileExists path
+  in if exists then
+      let
+        isDir = fsIsDirectory path
+      in if isDir then
           pure (err "is a directory: ${path}")
         else
-          do
-            content <- fsReadFile path
-            pure (OkC content)
+          let
+            content = fsReadFile path
+          in (OkC content)
     else
       pure (err "no such file: ${path}")
 
 -- | 要求路径存在（文件或目录均可）。
-export requireExists : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check Int)
+export requireExists : {r : Row} -> String ->{FsOp | r} (Check Int)
 requireExists path =
-  do
-    exists <- fsFileExists path
-    pure (if exists then OkC 0 else err "no such file: ${path}")
+  let
+    exists = fsFileExists path
+  in (if exists then OkC 0 else err "no such file: ${path}")
 
 -- | 要求路径存在且是目录。
-export requireDirectory : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check Int)
+export requireDirectory : {r : Row} -> String ->{FsOp | r} (Check Int)
 requireDirectory path =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        isDir <- fsIsDirectory path
-        pure (if isDir then OkC 0 else err "not a directory: ${path}")
+  let
+    exists = fsFileExists path
+  in if exists then
+      let
+        isDir = fsIsDirectory path
+      in (if isDir then OkC 0 else err "not a directory: ${path}")
     else
       pure (err "no such directory: ${path}")
 
@@ -118,30 +118,30 @@ joinSlashPartsGo (part :: rest) = "${part}/${joinSlashPartsGo rest}"
 --
 -- 递归不沿输入结构下降（[Apps.Tool.Cli.Args.parentOf] 返回 `String`），用显式 fuel（字节长度
 -- 上界）守卫。
-export ensureDirPath : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
+export ensureDirPath : {r : Row} -> String ->{FsOp, ProcessOp | r} Int
 ensureDirPath path = ensureDirPathGo (strLength path + 2) path
 
 -- | 内部：`ensureDirPath` 的带 fuel 递归实现（`""` / `"."` / `"/"` 视为已到根）。
-ensureDirPathGo : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) Int
+ensureDirPathGo : {r : Row} -> Int -> String ->{FsOp | r} Int
 ensureDirPathGo fuel path =
   if fuel <= 0 then
     pure 1
   else if path == "" || path == "." || path == "/" then
     pure 0
   else
-    do
-      safe <- pathExistsDirSafe path
-      if safe then
+    let
+      safe = pathExistsDirSafe path
+    in if safe then
         pure 0
       else
-        do
-          _ <- ensureDirPathGo (fuel - 1) (parentOf path)
-          safe2 <- pathExistsDirSafe path
-          if safe2 then pure 0 else fsMakeDir path
+        let
+          _ = ensureDirPathGo (fuel - 1) (parentOf path)
+          safe2 = pathExistsDirSafe path
+        in if safe2 then 0 else fsMakeDir path
 
 -- | 内部：路径存在且是目录；不存在返回 `False`（不抛异常）。
-pathExistsDirSafe : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+pathExistsDirSafe : {r : Row} -> String ->{FsOp | r} Bool
 pathExistsDirSafe path =
-  do
-    exists <- fsFileExists path
-    if exists then fsIsDirectory path else pure False
+  let
+    exists = fsFileExists path
+  in if exists then fsIsDirectory path else False

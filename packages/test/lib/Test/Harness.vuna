@@ -30,58 +30,57 @@ import Test.Report
 -- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
 -- case 名 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
 -- 全部 case。
-export runCaseModule : {r : Row} -> String -> String -> List Case -> Eff (EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: r) String
+export runCaseModule : {r : Row} -> String -> String -> List Case ->{ConsoleOp, ClockOp, FsOp, ProcessOp, EnvOp | r} String
 runCaseModule caseKey casePrefix cases =
-  do
-    explain <- envFlag "VUNA_CASE_EXPLAIN"
-    if explain then
-      do
-        _ <- printInnerCases casePrefix cases
-        pure ""
+  let
+    explain = envFlag "VUNA_CASE_EXPLAIN"
+  in if explain then
+      let
+        _ = printInnerCases casePrefix cases
+      in ""
     else
-      do
-        env <- readRunEnv (caseDirKey caseKey)
-        filters <- envLines "VUNA_CASE_FILTERS"
-        caseFilters <- envLines "VUNA_CASE_CASES"
-        failFast <- envFlag "VUNA_CASE_FAIL_FAST"
-        strictSkips <- envFlag "VUNA_CASE_STRICT_SKIPS"
-        let
-          caseMode = not (listEmpty caseFilters)
-          innerFilters = if caseMode then caseFilters else filters
-          opts = { defaultOpts | optsFilters = innerFilters, optsFailFast = failFast, optsStrictSkips = strictSkips }
-          project = CaseSet casePrefix (namespaceCases casePrefix cases)
-          selected = (selectProject opts project).projectCases
-          effective = if caseMode then opts else if listEmpty selected && not (listEmpty filters) then { defaultOpts | optsFailFast = failFast, optsStrictSkips = strictSkips } else opts
-        if caseMode && listEmpty selected then
-          do
+      let
+        env = readRunEnv (caseDirKey caseKey)
+        filters = envLines "VUNA_CASE_FILTERS"
+        caseFilters = envLines "VUNA_CASE_CASES"
+        failFast = envFlag "VUNA_CASE_FAIL_FAST"
+        strictSkips = envFlag "VUNA_CASE_STRICT_SKIPS"
+        caseMode = not (listEmpty caseFilters)
+        innerFilters = if caseMode then caseFilters else filters
+        opts = { defaultOpts | optsFilters = innerFilters, optsFailFast = failFast, optsStrictSkips = strictSkips }
+        project = CaseSet casePrefix (namespaceCases casePrefix cases)
+        selected = (selectProject opts project).projectCases
+        effective = if caseMode then opts else if listEmpty selected && not (listEmpty filters) then { defaultOpts | optsFailFast = failFast, optsStrictSkips = strictSkips } else opts
+      in if caseMode && listEmpty selected then
             -- `--case` 会选中作用域里的全部 模块 case；没有命中的模块只告警，不算失败。
-            _ <- consoleEprint ("no module case matched: " ++ join ", " caseFilters ++ "\n")
-            pure ""
+          let
+            _ = consoleEprint ("no module case matched: " ++ join ", " caseFilters ++ "\n")
+          in ""
         else
-          do
-            let total = natToInt (length (selectProject effective project).projectCases)
-            _ <- prepareInnerResults total
-            results <- runProjectMixedOn (\_, r => innerSink r) (\i, op => runHostReal i op) effective env project
-            if exitCode effective results == 0 then
+          let
+            total = natToInt (length (selectProject effective project).projectCases)
+            _ = prepareInnerResults total
+            results = runProjectMixedOn (\_, r => innerSink r) (\i, op => runHostReal i op) effective env project
+          in if exitCode effective results == 0 then
               pure ""
             else
-              do
-                _ <- consoleEprint (renderPretty results ++ "\n")
-                _ <- selfExit 1
-                pure ""
+              let
+                _ = consoleEprint (renderPretty results ++ "\n")
+                _ = selfExit 1
+              in ""
 
 -- | 跑 bundle 里的一个模块：`VUNA_CASE_MODULE` 选模块，其余行为与单模块 wrapper 相同。
-export runCaseBundle : {r : Row} -> List (String, String, List Case) -> Eff (EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: r) String
+export runCaseBundle : {r : Row} -> List (String, String, List Case) ->{ConsoleOp, ClockOp, FsOp, ProcessOp, EnvOp | r} String
 runCaseBundle entries =
-  do
-    which <- envGetEnv "VUNA_CASE_MODULE"
-    case bundleEntryOf which entries of
+  let
+    which = envGetEnv "VUNA_CASE_MODULE"
+  in case bundleEntryOf which entries of
       Just (key, prefix, cases) => runCaseModule key prefix cases
       Nothing =>
-        do
-          _ <- consoleEprint ("unknown bundle module: ${which}\n")
-          _ <- selfExit 2
-          pure ""
+        let
+          _ = consoleEprint ("unknown bundle module: ${which}\n")
+          _ = selfExit 2
+        in ""
 
 -- | 按模块 id 查 bundle 条目。
 bundleEntryOf : String -> List (String, String, List Case) -> Maybe (String, String, List Case)
@@ -90,47 +89,47 @@ bundleEntryOf which ((key, prefix, cases) :: rest) =
   if key == which then Just (key, prefix, cases) else bundleEntryOf which rest
 
 -- | `--explain`：按顺序列 inner case。
-printInnerCases : {r : Row} -> String -> List Case -> Eff (EffLabel ConsoleOp :: r) Unit
+printInnerCases : {r : Row} -> String -> List Case ->{ConsoleOp | r} Unit
 printInnerCases prefix [] = pure MkUnit
 printInnerCases prefix (c :: rest) =
-  do
-    _ <- printInnerCase prefix c
-    printInnerCases prefix rest
+  let
+    _ = printInnerCase prefix c
+  in printInnerCases prefix rest
 
 -- | `--explain`：列一个 inner case（不执行）。
-printInnerCase : {r : Row} -> String -> Case -> Eff (EffLabel ConsoleOp :: r) Unit
+printInnerCase : {r : Row} -> String -> Case ->{ConsoleOp | r} Unit
 printInnerCase prefix c =
-  do
-    _ <- consolePrint "  inner: ${prefix}::${c.caseName}\n"
-    pure MkUnit
+  let
+    _ = consolePrint "  inner: ${prefix}::${c.caseName}\n"
+  in MkUnit
 
 -- | 初始化 inner 结果文件与总数文件（外层据此渲染 `done/total`）。
-prepareInnerResults : {r : Row} -> Int -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Unit
+prepareInnerResults : {r : Row} -> Int ->{FsOp, EnvOp | r} Unit
 prepareInnerResults total =
-  do
-    path <- envGetEnv "VUNA_CASE_RESULTS"
-    if path == "" then
+  let
+    path = envGetEnv "VUNA_CASE_RESULTS"
+  in if path == "" then
       pure MkUnit
     else
-      do
-        _ <- fsWriteFileAtomic path ""
-        _ <- fsWriteFileAtomic "${path}.total" "${strFromInt total}\n"
-        pure MkUnit
+      let
+        _ = fsWriteFileAtomic path ""
+        _ = fsWriteFileAtomic "${path}.total" "${strFromInt total}\n"
+      in MkUnit
 
 -- | 每完成一条 inner case 原子追加一行 TSV（`id<TAB>status<TAB>ms`），供外层实时转发。
-innerSink : {r : Row} -> CaseResult -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Unit
+innerSink : {r : Row} -> CaseResult ->{FsOp, EnvOp | r} Unit
 innerSink r =
-  do
-    path <- envGetEnv "VUNA_CASE_RESULTS"
-    if path == "" then
+  let
+    path = envGetEnv "VUNA_CASE_RESULTS"
+  in if path == "" then
       pure MkUnit
     else
-      do
-        exists <- fsFileExists path
-        old <- if exists then fsReadFile path else pure ""
-        let text = if old == "" then "${innerResultLine r}\n" else "${old}${innerResultLine r}\n"
-        _ <- fsWriteFileAtomic path text
-        pure MkUnit
+      let
+        exists = fsFileExists path
+        old = if exists then fsReadFile path else ""
+        text = if old == "" then "${innerResultLine r}\n" else "${old}${innerResultLine r}\n"
+        _ = fsWriteFileAtomic path text
+      in MkUnit
 
 -- | 一条 inner case 结果 → TSV 行（detail 中的换行 / tab 折叠成单行）。
 innerResultLine : CaseResult -> String
@@ -141,33 +140,32 @@ caseDirKey : String -> String
 caseDirKey s = join "_" (split "/" s)
 
 -- | 读运行目录；suite 根由适配层以 `VUNA_SUITE_ROOT` 注入，不再把路径烧进 wrapper 源码。
-readRunEnv : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) Env
+readRunEnv : {r : Row} -> String ->{EnvOp | r} Env
 readRunEnv caseKey =
-  do
-    tmpBase <- envGetEnv "TMPDIR"
-    storeEnv <- envGetEnv "VUNA_PKG_STATE"
-    repoEnv <- envGetEnv "VUNA_SUITE_ROOT"
-    let
-      tmpRoot = if tmpBase == "" then "/tmp" else tmpBase
-      tmp = "${tmpRoot}/case-${caseKey}"
-      store = if storeEnv == "" then "${tmpRoot}/store" else storeEnv
-      repo = if repoEnv == "" then "." else repoEnv
-      baseDir = if repo == "." then "packages/base" else "${repo}/packages/base"
-    pure (mkEnv tmp store baseDir repo)
+  let
+    tmpBase = envGetEnv "TMPDIR"
+    storeEnv = envGetEnv "VUNA_PKG_STATE"
+    repoEnv = envGetEnv "VUNA_SUITE_ROOT"
+    tmpRoot = if tmpBase == "" then "/tmp" else tmpBase
+    tmp = "${tmpRoot}/case-${caseKey}"
+    store = if storeEnv == "" then "${tmpRoot}/store" else storeEnv
+    repo = if repoEnv == "" then "." else repoEnv
+    baseDir = if repo == "." then "packages/base" else "${repo}/packages/base"
+  in (mkEnv tmp store baseDir repo)
 
 -- | 读一个换行分隔的多值环境变量。
-envLines : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) (List String)
+envLines : {r : Row} -> String ->{EnvOp | r} (List String)
 envLines key =
-  do
-    raw <- envGetEnv key
-    pure (if raw == "" then [] else filter (\line => not (line == "")) (split "\n" raw))
+  let
+    raw = envGetEnv key
+  in (if raw == "" then [] else filter (\line => not (line == "")) (split "\n" raw))
 
 -- | 读一个布尔环境变量（`"1"` = true）。
-envFlag : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) Bool
+envFlag : {r : Row} -> String ->{EnvOp | r} Bool
 envFlag key =
-  do
-    raw <- envGetEnv key
-    pure (raw == "1")
+  let
+    raw = envGetEnv key
+  in (raw == "1")
 
 -- | 给 inner case 名 加模块前缀（空前缀 = 原样）。
 --

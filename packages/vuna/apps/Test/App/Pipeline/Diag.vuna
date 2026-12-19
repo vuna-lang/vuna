@@ -27,11 +27,11 @@ caseRelOf env diagPath =
     relativeTo env.envTestRoot (Apps.Tool.Cli.Args.parentOf diagPath)
 
 -- | 读 `.diag.json` 并解析成期望键序列。
-export expectKeysOf : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List String))
+export expectKeysOf : VEnv.Env -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (List String))
 expectKeysOf env diagPath =
-  do
-    text <- Action.readText diagPath
-    pure (expectKeys env.envRoot env.envTestRoot env.envBase (caseRelOf env diagPath) text)
+  let
+    text = Action.readText diagPath
+  in (expectKeys env.envRoot env.envTestRoot env.envBase (caseRelOf env diagPath) text)
 
 -- | 把 check 结果投影成与期望同口径的键序列。
 export actualKeysOf : VEnv.Env -> String -> Check (List Diagnostic) -> List String

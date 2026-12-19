@@ -638,15 +638,15 @@ moduleVisibleTo roots importerPkg m =
 
 -- 模块根候选的**存在性探测**是宿主动作，显式在 `Eff []` 里；
 -- 可见性判定与候选分类保持纯。
-export collectModuleFiles : {r : Row} -> List Root -> String -> String -> List (String, Root) -> List String -> Eff (EffLabel FsOp :: r) (List (String, Root), List String)
+export collectModuleFiles : {r : Row} -> List Root -> String -> String -> List (String, Root) -> List String ->{FsOp | r} (List (String, Root), List String)
 collectModuleFiles [] name importerPkg allowed hidden = pure (reverse allowed, reverse hidden)
 collectModuleFiles (root :: rest) name importerPkg allowed hidden =
   case rootModulePath root name of
     Nothing => collectModuleFiles rest name importerPkg allowed hidden
     Just path =>
-      do
-        exists <- fsFileExists path
-        if exists then
+      let
+        exists = fsFileExists path
+      in if exists then
           if rootAllows importerPkg root name then
             collectModuleFiles rest name importerPkg ((path, root) :: allowed) hidden
           else
@@ -664,11 +664,11 @@ candidateDir candidate = rootDir (secondOf candidate)
 withImporterSpan : Span -> Diagnostic -> Diagnostic
 withImporterSpan sp d = if spanFile sp == "" then d else withFallbackSpan sp d
 
-export findModuleFile : {r : Row} -> List Root -> String -> String -> Span -> Eff (EffLabel FsOp :: r) (Check (String, Root))
+export findModuleFile : {r : Row} -> List Root -> String -> String -> Span ->{FsOp | r} (Check (String, Root))
 findModuleFile roots name importerPkg importerSpan =
-  do
-    collected <- collectModuleFiles roots name importerPkg [] []
-    let
+  let
+    collected = collectModuleFiles roots name importerPkg [] []
+  in let
       allowed = firstOf collected
       hidden = secondOf collected
     in case allowed of

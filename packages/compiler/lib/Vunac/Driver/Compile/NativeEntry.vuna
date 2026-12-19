@@ -22,26 +22,25 @@ import Base.Effect.Process as EffProcess
 --
 -- 与 `build` 共用同一条 `elabTargetChecked` 装配（依赖摘要 + 干净模块 + 本次精化），
 -- native 后端消费的整程序 IR 与 `build` 完全同源。
-export compileTestWrapper : {r : Row} -> PackageContext -> String -> String -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Int, List Diagnostic))
+export compileTestWrapper : {r : Row} -> PackageContext -> String -> String -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (Int, List Diagnostic))
 compileTestWrapper ctx entry outDir name =
-  do
-    checkedR <- elabTargetChecked ctx (TargetEntry entry)
-    case checkedR of
+  let
+    checkedR = elabTargetChecked ctx (TargetEntry entry)
+  in case checkedR of
       ErrC e => pure (ErrC e)
       OkC pair =>
-        do
-          let
-            checked = secondOf pair
-            program = checked.checkedProgram
-          lowered <- lowerProgramForCodegenEff ctx (fromMaybe "" program.dtProgEntryMain) program.dtProgDatas program.dtProgDefs program.dtProgGlobals
-          case lowered of
+        let
+          checked = secondOf pair
+          program = checked.checkedProgram
+          lowered = lowerProgramForCodegenEff ctx (fromMaybe "" program.dtProgEntryMain) program.dtProgDatas program.dtProgDefs program.dtProgGlobals
+        in case lowered of
             ErrC e => pure (ErrC e)
             OkC irProgram =>
-              do
-                r <- runNativeBackend Opt2 ctx irProgram False outDir
-                case r of
+              let
+                r = runNativeBackend Opt2 ctx irProgram False outDir
+              in case r of
                   ErrC e => pure (ErrC e)
                   OkC files =>
-                    do
-                      _ <- fsWriteFile "${outDir}/build.sh" $ nativeBuildScript name $ firstOf files
-                      pure (OkC (length (firstOf files), checked.checkedWarnings))
+                    let
+                      _ = fsWriteFile "${outDir}/build.sh" $ nativeBuildScript name $ firstOf files
+                    in (OkC (length (firstOf files), checked.checkedWarnings))
