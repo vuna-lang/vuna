@@ -96,4 +96,5 @@ modules = [
 ]
 
 [test-dependencies]
-test = "../test"
+# 内置 test 库由编译器注入；保留路径仅供旧锚点编译当前源码。
+vuna-test = "../test"

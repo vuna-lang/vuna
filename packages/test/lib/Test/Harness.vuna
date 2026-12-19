@@ -1,7 +1,7 @@
 -- | 模块 case 的执行入口：wrapper 只 import 模块 case并调用本函数。
 --
--- 运行目录与选择条件都从环境读（`TMPDIR` / `VUNA_PKG_STATE` / `VUNA_BASE` /
--- `VUNA_CASE_REPO` / `VUNA_CASE_*`），因此 wrapper 源码与当次 run 的临时路径、过滤条件
+-- 运行目录与选择条件都从环境读（`TMPDIR` / `VUNA_PKG_STATE` / `VUNA_SUITE_ROOT` /
+-- `VUNA_CASE_*`），因此 wrapper 源码与当次 run 的临时路径、过滤条件
 -- 解耦，缓存二进制可以跨 run、跨 `--filter` / `--case` 复用。
 module Test.Harness where
 
@@ -146,14 +146,14 @@ readRunEnv caseKey =
   do
     tmpBase <- envGetEnv "TMPDIR"
     storeEnv <- envGetEnv "VUNA_PKG_STATE"
-    baseEnv <- envGetEnv "VUNA_BASE"
     repoEnv <- envGetEnv "VUNA_SUITE_ROOT"
     let
       tmpRoot = if tmpBase == "" then "/tmp" else tmpBase
       tmp = "${tmpRoot}/case-${caseKey}"
       store = if storeEnv == "" then "${tmpRoot}/store" else storeEnv
       repo = if repoEnv == "" then "." else repoEnv
-    pure (mkEnv tmp store baseEnv repo)
+      baseDir = if repo == "." then "packages/base" else "${repo}/packages/base"
+    pure (mkEnv tmp store baseDir repo)
 
 -- | 读一个换行分隔的多值环境变量。
 envLines : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) (List String)

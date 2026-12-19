@@ -5,6 +5,7 @@ name = "vuna"
 [apps.default]
 
 [app-dependencies]
+# vuna-base / vuna-test 是随编译器携带的内置包；路径仅供旧锚点编译当前源码。
 vuna-base = "../base"
 vunac = "../compiler"
 vuna-test = "../test"

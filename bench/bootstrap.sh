@@ -233,7 +233,6 @@ fi
 mkdir -p "$WORK/src"
 cp -r packages vuna.toml "$WORK/src/"
 cd "$WORK/src"
-export VUNA_BASE="$WORK/src/packages/base"
 export VUNA_ELAB_FULL=1
 export VUNA_IFACE_WRITE_OFF=1
 
@@ -383,8 +382,7 @@ collect_s tiny "$TINY_SRC"
 TESTS=skipped
 TESTS_SUMMARY=""
 if [ "$WITH_TESTS" = 1 ]; then
-  if VUNA_BASE="$REPO/packages/base" VUNA=$SELF_BIN \
-    "$SELF_BIN" test --all --jobs 1 >"$WORK/tests.log" 2>&1; then
+  if VUNA=$SELF_BIN "$SELF_BIN" test --all --jobs 1 >"$WORK/tests.log" 2>&1; then
     TESTS=ok
   else
     TESTS=fail

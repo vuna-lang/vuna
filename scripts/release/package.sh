@@ -82,6 +82,14 @@ test -f bootstrap/vuna/lib/vuna/packages/prelude/vuna.toml || {
   echo "package: bootstrap/vuna 缺少 lib/vuna/packages/prelude" >&2
   exit 1
 }
+test -f bootstrap/vuna/lib/vuna/packages/base/vuna.toml || {
+  echo "package: bootstrap/vuna 缺少 lib/vuna/packages/base" >&2
+  exit 1
+}
+test -f bootstrap/vuna/lib/vuna/packages/test/vuna.toml || {
+  echo "package: bootstrap/vuna 缺少 lib/vuna/packages/test" >&2
+  exit 1
+}
 
 printf '%s\n' "$build_version" >bootstrap/vuna/lib/vuna/build-version
 tar --zstd -cf "$out/vuna-$version-x86_64-linux.tar.zst" -C bootstrap/vuna .

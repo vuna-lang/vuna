@@ -8,8 +8,9 @@
 -- 包内目录约定：lib/、apps/、tests/；默认入口固定 apps/Main.vuna。
 --
 -- 每个源文件只有唯一**包上下文**（`PackageContext`）= 最近的 vuna.toml 包
--- + 它的依赖闭包 + 模块根列表。没有 manifest 的文件只有 base 上下文（base 定位 =
--- `VUNA_BASE` 覆盖 + vuna home 的 `lib/vuna/packages/base`），此时包名为空（ad-hoc 入口）。
+-- + 它的依赖闭包 + 模块根列表。三个随编译器分发的包（prelude / base / test）是内置包：
+-- 只从 vuna home 的 `lib/vuna/packages/` 加载，manifest 里沿用的路径声明被忽略，不能覆盖。
+-- 没有 manifest 的文件只有 base 上下文（base 同样只来自随包内置库），此时包名为空（ad-hoc 入口）。
 -- `Root` 只作为包上下文的内部模块根（类型 + 访问器导出，构造子不导出）。
 -- 效果显式化：manifest 读盘、存在性探测、cwd / 环境 / 可执行文件路径全部显式在
 -- `Eff []` 里；路径规范化、依赖图校验、包/上下文构造等纯逻辑保持纯函数。
@@ -17,7 +18,6 @@ module Vunac.Frontend.Packages.Pkg where
 
 import Base
 import Vunac.Base.Check
-import Vunac.Base.EnvVar
 import Vunac.Base.ErrorCatalog.Package
 import Vunac.Frontend.Manifest
 import Vunac.Frontend.Canonical.Pkg
@@ -32,6 +32,27 @@ import Base.Effect.MutOp
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.CoreApi as EffTypes
+
+-- ---------------------------------------------------------------- 随编译器分发的内置包
+-- 名字是编译器 ABI：manifest 不能覆盖，运行时只从 vuna home 读取。
+export builtinPackageNames : List String
+builtinPackageNames = ["vuna-prelude", "vuna-base", "vuna-test"]
+
+export isBuiltinPackageName : String -> Bool
+isBuiltinPackageName name = memName name builtinPackageNames
+
+-- 加载一个包时自动注入的内置依赖。内置包本身按固定顺序互不重复地组合，
+-- 用户包/编译器包总是拿到全部三个；prelude 是 base/test 与所有包的内建层。
+builtinDepsFor : String -> List String
+builtinDepsFor name =
+  if name == "vuna-prelude" then
+    []
+  else if name == "vuna-base" then
+    ["vuna-prelude"]
+  else if name == "vuna-test" then
+    ["vuna-prelude", "vuna-base"]
+  else
+    ["vuna-prelude", "vuna-base", "vuna-test"]
 
 -- 模块根：目录、所属包目录、包名、可选导出模块列表。
 -- exports = Nothing 表示该根不限制导出（自己包）；exports = Just mods 表示只有
@@ -486,18 +507,22 @@ loadDependencyList memo storeRoot fuel stack baseDir deps =
     case deps of
       [] => pure (OkC [])
       dep :: rest =>
-        do
-          depR <- loadOneDependency memo storeRoot (fuel - 1) stack baseDir dep
-          case depR of
-            ErrC e => pure (ErrC e)
-            OkC dependency =>
-              do
-                restR <- loadDependencyList memo storeRoot (fuel - 1) stack baseDir rest
-                pure (
-                    case restR of
-                      ErrC e => ErrC e
-                      OkC dependencies => OkC ((::) dependency dependencies)
-                  )
+        if isBuiltinPackageName (depAliasOf dep) then
+          -- 内置包由 loadPackageWalk 统一注入；manifest 里的旧路径声明不再参与解析。
+          loadDependencyList memo storeRoot fuel stack baseDir rest
+        else
+          do
+            depR <- loadOneDependency memo storeRoot (fuel - 1) stack baseDir dep
+            case depR of
+              ErrC e => pure (ErrC e)
+              OkC dependency =>
+                do
+                  restR <- loadDependencyList memo storeRoot (fuel - 1) stack baseDir rest
+                  pure (
+                      case restR of
+                        ErrC e => ErrC e
+                        OkC dependencies => OkC ((::) dependency dependencies)
+                    )
 
 -- 单条依赖：path 定位工作树目录（显式摘要则校验）；git/url 定位 store 物化视图。
 loadOneDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Dependency -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check Package)
@@ -575,29 +600,13 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
                             ErrC e => pure (ErrC e)
                             OkC dependencies =>
                               do
-                                preludeR <-
-                                  if name == "vuna-prelude" then
-                                    pure (OkC Nothing)
-                                  else
-                                    do
-                                      pdirR <- locatePrelude MkUnit
-                                      case pdirR of
-                                        ErrC e => pure (ErrC e)
-                                        OkC pdir =>
-                                          do
-                                            preludeR <- loadPackageWalk memo storeRoot (fuel - 1) stack (Just "vuna-prelude") pdir
-                                            case preludeR of
-                                              ErrC e => pure (ErrC e)
-                                              OkC preludePkg => pure (OkC (Just preludePkg))
-                                case preludeR of
+                                builtinR <- loadBuiltinDeps memo storeRoot (fuel - 1) stack name
+                                case builtinR of
                                   ErrC e => pure (ErrC e)
-                                  OkC preludeM =>
+                                  OkC builtinDeps =>
                                     do
                                       let
-                                        deps2 =
-                                          case preludeM of
-                                            Nothing => dependencies
-                                            Just p => append dependencies [p]
+                                        deps2 = append dependencies builtinDeps
                                         pkg = Package manifest deps2 manifest.manifestAppDependencies manifest.manifestTestDependencies normalized
                                       _ <- memoInsert memo normalized pkg
                                       pure (OkC pkg)
@@ -612,7 +621,11 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
 -- 显式校验：同名同目录（diamond 依赖）合法，同名不同目录直接报错。
 collectPackageIds : Package -> List (String, String)
 collectPackageIds package =
-  (packageName package, packageDir package) :: collectDependencyIds (packageDependencies package)
+  let
+    -- 内置包只由编译器 home 提供；工作区里同名源包（打包内置库的源码）仍是可检查的目标包，
+    -- 但它不是其他包依赖图里的同名替代品，跨成员唯一性检查不把它算成重名冲突。
+    own = if isBuiltinPackageName (packageName package) then [] else [(packageName package, packageDir package)]
+  in append own (collectDependencyIds (packageDependencies package))
 
 collectDependencyIds : List Package -> List (String, String)
 collectDependencyIds [] = []
@@ -762,10 +775,14 @@ workspacePackages rootBaseDir =
 -- 场景；`workspace 根` 不是包，但也并不是 base-only。
 export workspaceContext : Workspace -> PackageContext
 workspaceContext workspace =
-  PackageContext
+  let
+    -- 三个内置库的根由依赖它们的普通成员（如编译器包）带入编译器 home 的版本；
+    -- 工作区里的同名源包只作为被检查/打包的目标源，不再作为工作区根参与解析。
+    members = filter (\p => not (isBuiltinPackageName (packageName p))) (workspaceMembersOf workspace)
+  in PackageContext
     workspace.workspaceDir
     Nothing
-    (concatMap packageRoots (workspaceMembersOf workspace))
+    (concatMap packageRoots members)
     []
     ""
     False
@@ -1138,83 +1155,83 @@ findManifestDir startDir =
           Nothing => pkgNoLoc (NoManifestUpward (normalizePath startDir)) [normalizePath startDir]
       )
 
--- ---------------------------------------------------------------- base / prelude 定位
--- base 只由两处决定：`VUNA_BASE`（显式覆盖，相对路径按 cwd 归一），或 vuna home 的
--- `lib/vuna/packages/base`（home 由可执行文件位置向上查 `lib/vuna/layout` 得到）。
--- prelude 同理：`VUNA_PRELUDE` 或 vuna home 的 `lib/vuna/packages/prelude`；dev 布局下
--- 也接受 `VUNA_BASE` 的同级 `../prelude`。候选目录必须含 vuna.toml；都不成立时报错并列出尝试路径。
+-- ---------------------------------------------------------------- 内置包定位
+-- prelude / base / test 只由随编译器安装的 vuna home 决定（home 由可执行文件位置向上查
+-- `lib/vuna/layout` 得到）。没有环境变量覆盖，也不从工作区找同名包：运行中的编译器始终
+-- 使用自己打包时携带的三个库。
 hasManifest : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 hasManifest dir = fsFileExists "${dir}/vuna.toml"
 
-baseNotFound : List String -> Check a
-baseNotFound tried = pkgNoLoc1 (MissingBase (joinPathsText tried)) (joinPathsText tried)
+builtinMissing : String -> String -> Check a
+builtinMissing name tried =
+  case name of
+    "vuna-prelude" => pkgNoLoc1 (MissingPrelude tried) tried
+    "vuna-base" => pkgNoLoc1 (MissingBase tried) tried
+    "vuna-test" => pkgNoLoc1 (MissingTest tried) tried
+    _ => pkgInvalid "missing bundled package ${name}: ${tried}"
 
-preludeNotFound : List String -> Check a
-preludeNotFound tried = pkgNoLoc1 (MissingPrelude (joinPathsText tried)) (joinPathsText tried)
-
-firstExistingPrelude : {r : Row} -> List String -> List String -> Eff (EffLabel FsOp :: r) (Check String)
-firstExistingPrelude original [] = pure (preludeNotFound original)
-firstExistingPrelude original (dir :: rest) =
+locateBuiltinHome : {r : Row} -> String -> (String -> String) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+locateBuiltinHome name dirOf =
   do
-    exists <- hasManifest dir
-    if exists then pure (OkC dir) else firstExistingPrelude original rest
+    home <- vunaHomeEff
+    case home of
+      Nothing => pure $ builtinMissing name "lib/vuna/packages/${builtinDirName name} (no vuna home next to the executable)"
+      Just h =>
+        let
+          dir = dirOf h
+        in do
+          exists <- hasManifest dir
+          if exists then pure (OkC dir) else pure $ builtinMissing name dir
 
+builtinDirName : String -> String
+builtinDirName "vuna-prelude" = "prelude"
+builtinDirName "vuna-base" = "base"
+builtinDirName "vuna-test" = "test"
+builtinDirName name = name
+
+locateBuiltin : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+locateBuiltin name =
+  case name of
+    "vuna-prelude" => locateBuiltinHome name preludeDirOf
+    "vuna-base" => locateBuiltinHome name baseDirOf
+    "vuna-test" => locateBuiltinHome name testDirOf
+    _ => pure $ pkgInvalid "unknown bundled package: ${name}"
+
+-- 内置包的目录探测是动作（零参顶层值会在模块初始化时求值），调用方传 Unit 触发。
 export locatePrelude : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
-locatePrelude _ =
-  do
-    env <- envGetEnv (envVarName EVPrelude)
-    if env /= "" then
-      do
-        dir <- absolutePath env
-        exists <- hasManifest dir
-        if exists then pure (OkC dir) else pure (preludeNotFound [dir])
-    else
-      do
-        home <- vunaHomeEff
-        let homeDir =
-              case home of
-                Nothing => []
-                Just h => [preludeDirOf h]
-        baseEnv <- envGetEnv (envVarName EVBase)
-        let sibling =
-              if baseEnv == "" then
-                []
-              else
-                let
-                  b = normalizePath baseEnv
-                in ["${b}/../prelude"]
-        let candidates = append homeDir sibling
-        case candidates of
-          [] => pure (preludeNotFound ["lib/vuna/packages/prelude (no vuna home next to the executable)"])
-          _ => firstExistingPrelude candidates candidates
+locatePrelude _ = locateBuiltin "vuna-prelude"
 
-firstExistingBase : {r : Row} -> List String -> List String -> Eff (EffLabel FsOp :: r) (Check String)
-firstExistingBase original [] = pure (baseNotFound original)
-firstExistingBase original (dir :: rest) =
-  do
-    exists <- hasManifest dir
-    if exists then pure (OkC dir) else firstExistingBase original rest
-
--- base 定位是启动期读环境/探路径的**动作**（零参顶层值是值，会在模块初始化时求值），
--- 因此函数化：调用方传 `MkUnit`，真正用到 base-only 上下文时才解析。
 export locateBase : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
-locateBase _ =
+locateBase _ = locateBuiltin "vuna-base"
+
+export locateTest : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+locateTest _ = locateBuiltin "vuna-test"
+
+-- 加载某个包自动注入的内置依赖（按 builtinDepsFor 固定顺序）。
+loadBuiltinDeps : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check (List Package))
+loadBuiltinDeps memo storeRoot fuel stack ownerName =
+  loadBuiltinNames memo storeRoot fuel stack (builtinDepsFor ownerName)
+
+loadBuiltinNames : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check (List Package))
+loadBuiltinNames memo storeRoot fuel stack [] = pure (OkC [])
+loadBuiltinNames memo storeRoot fuel stack (name :: rest) =
   do
-    env <- envGetEnv (envVarName EVBase)
-    if env /= "" then
-      do
-        dir <- absolutePath env
-        exists <- hasManifest dir
-        if exists then pure (OkC dir) else pure (baseNotFound [dir])
-    else
-      do
-        home <- vunaHomeEff
-        case home of
-          Nothing => pure (baseNotFound ["lib/vuna/packages/base (no vuna home next to the executable)"])
-          Just h =>
-            let
-              dir = baseDirOf h
-            in firstExistingBase [dir] [dir]
+    dirR <- locateBuiltin name
+    case dirR of
+      ErrC e => pure (ErrC e)
+      OkC dir =>
+        do
+          pkgR <- loadPackageWalk memo storeRoot (fuel - 1) stack (Just name) dir
+          case pkgR of
+            ErrC e => pure (ErrC e)
+            OkC pkg =>
+              do
+                moreR <- loadBuiltinNames memo storeRoot (fuel - 1) stack rest
+                pure (
+                    case moreR of
+                      ErrC e => ErrC e
+                      OkC more => OkC (pkg :: more)
+                  )
 
 -- ---------------------------------------------------------------- 包上下文
 -- base-only 上下文：不属于任何包的文件（ad-hoc 入口）。包名为空串（效果内建

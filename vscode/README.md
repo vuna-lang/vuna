@@ -9,7 +9,7 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 - 命令：
   - `Vuna: Check File`：运行 `vuna check <file>`；
   - `Vuna: Build Package`：在终端运行 `vuna build <pkg>`；
-  - `Vuna: Show Version`：显示 `vuna` 路径、版本与 `VUNA_BASE`。
+  - `Vuna: Show Version`：显示 `vuna` 路径与版本。
 
 ## 运行要求
 
@@ -25,10 +25,9 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 
 ## 设置
 
-| 设置            | 默认值 | 说明                                                |
-| --------------- | ------ | --------------------------------------------------- |
-| `vuna.cliPath`  | `""`   | `vuna` 可执行文件路径；空 = 按上面的顺序自动探测    |
-| `vuna.basePath` | `""`   | 传给子进程的 `VUNA_BASE`；空 = 交给 `vuna` 自己探测 |
+| 设置           | 默认值 | 说明                                             |
+| -------------- | ------ | ------------------------------------------------ |
+| `vuna.cliPath` | `""`   | `vuna` 可执行文件路径；空 = 按上面的顺序自动探测 |
 
 ## 开发与构建
 

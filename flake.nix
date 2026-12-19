@@ -35,7 +35,7 @@
         src-vuna-stage2 = p.src-vuna-stage2;
         src-vuna-stage3 = p.src-vuna-stage3;
 
-        # 生态包源码树（三方按 path 依赖或 `VUNA_BASE` 用），不是可执行。
+        # 生态包源码树（打包进编译器 home 的内置库源），不是可执行。
         src-vuna-base = p.src-vuna-base;
 
         # 仓库构建产物。

@@ -68,4 +68,7 @@ in
 
   # 随编译器分发的内建层源码（安装到 `lib/vuna/packages/prelude`）。
   vunaPrelude = dirSrc "vuna-prelude-src" "packages/prelude";
+
+  # 随编译器分发的测试夹具库源码（安装到 `lib/vuna/packages/test`）。
+  vunaTest = dirSrc "vuna-test-src" "packages/test";
 }

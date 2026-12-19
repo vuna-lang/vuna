@@ -43,8 +43,9 @@ scripts/             门禁、发布与开发脚本
 nix/                 flake 构建图
 ```
 
-`vuna` 是单一可执行入口，编译器命令与 `vuna test` 都在其中；`prelude` 源码随安装分发，
-运行时加载 `Core`，二进制不内嵌精化产物。详细地图见 `docs/architecture.md`。
+`vuna` 是单一可执行入口，编译器命令与 `vuna test` 都在其中；`prelude`、`base`、`test`
+三个内置库随编译器安装分发到 vuna home，运行时只从那里加载源码，不内嵌精化产物，也不接受
+环境变量或项目依赖覆盖。详细地图见 `docs/architecture.md`。
 
 ## 许可
 

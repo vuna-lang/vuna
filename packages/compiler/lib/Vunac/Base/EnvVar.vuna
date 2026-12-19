@@ -16,7 +16,7 @@ export data EnvLayer(..) : Type where
   ELCompiler : EnvLayer
   -- | 生成产物的运行时（native 后端的 rodata 键）。
   ELRuntime : EnvLayer
-  -- | 由环境注入的路径：base 包 / 后端插件 / 包状态目录。
+  -- | 由环境注入的路径：后端插件 / 包状态目录。
   ELCapability : EnvLayer
 deriving (Eq)
 
@@ -52,10 +52,6 @@ export data EnvVar(..) : Type where
   EVMemoOff : EnvVar
   -- | 会话级精化 memo 预算（MiB）。
   EVMemoMib : EnvVar
-  -- | base 包目录。
-  EVBase : EnvVar
-  -- | prelude 包目录（内建 Core 真源）。
-  EVPrelude : EnvVar
   -- | 包状态目录覆盖。
   EVPkgState : EnvVar
   -- | 文本日志阈值。
@@ -128,8 +124,6 @@ envVarName EVStageCheck = "VUNA_STAGE_CHECK"
 envVarName EVNativeUnitCacheOff = "VUNA_NATIVE_UNIT_CACHE_OFF"
 envVarName EVMemoOff = "VUNA_MEMO_OFF"
 envVarName EVMemoMib = "VUNA_MEMO_MIB"
-envVarName EVBase = "VUNA_BASE"
-envVarName EVPrelude = "VUNA_PRELUDE"
 envVarName EVPkgState = "VUNA_PKG_STATE"
 envVarName EVLog = "VUNA_LOG"
 envVarName EVLogScope = "VUNA_LOG_SCOPE"
@@ -173,8 +167,6 @@ envVarLayer EVStageCheck = ELCompiler
 envVarLayer EVNativeUnitCacheOff = ELCompiler
 envVarLayer EVMemoOff = ELCompiler
 envVarLayer EVMemoMib = ELCompiler
-envVarLayer EVBase = ELCapability
-envVarLayer EVPrelude = ELCapability
 envVarLayer EVPkgState = ELCapability
 envVarLayer EVLog = ELRuntime
 envVarLayer EVLogScope = ELRuntime
@@ -218,8 +210,6 @@ envVarDefault EVStageCheck = ""
 envVarDefault EVNativeUnitCacheOff = "0"
 envVarDefault EVMemoOff = "0"
 envVarDefault EVMemoMib = "64"
-envVarDefault EVBase = ""
-envVarDefault EVPrelude = ""
 envVarDefault EVPkgState = ""
 envVarDefault EVLog = "warn"
 envVarDefault EVLogScope = ""
@@ -266,8 +256,6 @@ envVarSummary EVStageCheck = "all 时 native 每步之后都跑 scoped 校验"
 envVarSummary EVNativeUnitCacheOff = "1 时关闭 native 单元缓存"
 envVarSummary EVMemoOff = "1 时关闭会话级精化 memo"
 envVarSummary EVMemoMib = "memo 字节预算（MiB）；0 关闭"
-envVarSummary EVBase = "base 包目录覆盖；未设读 vuna home 的 lib/vuna/packages/base"
-envVarSummary EVPrelude = "prelude 包目录覆盖；未设读 vuna home 的 lib/vuna/packages/prelude"
 envVarSummary EVPkgState = "包状态目录覆盖；未设用 <包>/.vuna"
 envVarSummary EVLog = "文本日志阈值 off|error|warn|info|debug|trace"
 envVarSummary EVLogScope = "日志 scope 过滤（逗号分隔，! 排除）"

@@ -109,29 +109,8 @@ function isExecutable(file: string): boolean {
   }
 }
 
-function isDirectory(file: string): boolean {
-  try {
-    return fs.statSync(file).isDirectory();
-  } catch {
-    return false;
-  }
-}
-
-function resolveBasePath(): string | undefined {
-  const configured = vscode.workspace
-    .getConfiguration('vuna')
-    .get<string>('basePath', '')
-    .trim();
-  if (!configured) return undefined;
-  const resolved = expandPath(configured);
-  return isDirectory(resolved) ? resolved : undefined;
-}
-
 function childEnvironment(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  const basePath = resolveBasePath();
-  if (basePath) env.VUNA_BASE = basePath;
-  return env;
+  return { ...process.env };
 }
 
 async function probe(command: string): Promise<{ exists: boolean; version?: string }> {
@@ -308,7 +287,6 @@ async function showVersion(): Promise<void> {
     const info = [
       `command: ${resolution.command} (${resolution.origin})`,
       `version: ${resolution.version ?? 'unknown'}`,
-      `VUNA_BASE: ${resolveBasePath() ?? '(not set)'}`,
       `VS Code: ${vscode.version}`,
     ].join('\n');
     log(`[vuna] version information:\n${info}`);

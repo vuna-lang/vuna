@@ -238,7 +238,7 @@ prepareCrossPackage env caseName source =
     Action.ensureDir "${dir}/apps"
     Action.writeText
       "${dir}/vuna.toml"
-      "[package]\nname = \"p\"\n\n[dependencies]\nvuna-base = \"${env.envBase}\"\n"
+      "[package]\nname = \"p\"\n"
     text <- Action.readText source
     Action.writeText "${dir}/apps/Main.vuna" text
     pure dir

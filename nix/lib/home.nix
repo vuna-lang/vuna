@@ -3,7 +3,7 @@
 # 每个输出（bundle、插件、stage 编译器、anchor 解包）都装同一份 `lib/vuna/`：
 #
 #   lib/vuna/layout                     # 布局标记与版本（编译器的 home 搜索锚点）
-#   lib/vuna/packages/{prelude,base}/   # 随编译器分发的包源码
+#   lib/vuna/packages/{prelude,base,test}/ # 随编译器分发的内置库源码
 #   lib/vuna/{build-id,cache-tag,build-version}
 #
 # 这里只提供「怎么装数据」，不描述具体产物；调用方负责 `mkdir -p "$out"`。
@@ -42,6 +42,7 @@ in
     {
       prelude ? null,
       base ? null,
+      test ? null,
       buildId ? null,
       cacheTag ? null,
       buildVersion ? null,
@@ -56,6 +57,10 @@ in
       ${opt (base != null) ''
         mkdir -p "$out/lib/vuna/packages/base"
         cp -r ${base}/. "$out/lib/vuna/packages/base/"
+      ''}
+      ${opt (test != null) ''
+        mkdir -p "$out/lib/vuna/packages/test"
+        cp -r ${test}/. "$out/lib/vuna/packages/test/"
       ''}
       ${opt (buildId != null) ''cp ${buildId} "$out/lib/vuna/build-id"''}
       ${opt (cacheTag != null) ''cp ${cacheTag} "$out/lib/vuna/cache-tag"''}
