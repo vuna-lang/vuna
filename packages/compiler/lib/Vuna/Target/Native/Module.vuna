@@ -5427,12 +5427,6 @@ record MixedNativePlan where
   mnpOrdered : List IrDef
   mnpSeeds : List String
 
-defGlobalRefs : IrDef -> List String
-defGlobalRefs d =
-  case irDefBody d of
-    Nothing => []
-    Just b => irGlobalsOf b
-
 fuseMixedDirect : List IrDef -> List IrDef
 fuseMixedDirect defs =
   let
@@ -5443,13 +5437,14 @@ mixedNativePlanOf : List String -> DirectEffect.MixedLowering -> MixedNativePlan
 mixedNativePlanOf seeds0 plan =
   let
     machineSeeds = append machineSeedRoots seeds0
-    machineReach = reachableDefsByRefs (\_ => False) 0 machineSeeds plan.mlMachineDefs
-    directRoots = concatMap defGlobalRefs machineReach
+    combined = append plan.mlMachineDefs plan.mlDirectDefs
     directNameSet = HashMap.fromList (map (\n => (n, True)) plan.mlDirectNames)
-    matchedRoots = filter (\n => HashMap.member n directNameSet) directRoots
-    directRaw = reachableDefsByRefs (\_ => False) 0 matchedRoots plan.mlDirectDefs
+    allReach = reachableDefsByRefs (\_ => False) 0 machineSeeds combined
+    machineReach = filter (\d => not (HashMap.member (irDefName d) directNameSet)) allReach
+    directRaw = filter (\d => HashMap.member (irDefName d) directNameSet) allReach
     directFused = fuseMixedDirect directRaw
-    directReach = reachableDefsByRefs (\_ => False) 0 matchedRoots directFused
+    directRoots = map irDefName directRaw
+    directReach = reachableDefsByRefs (\_ => False) 0 directRoots directFused
   in MixedNativePlan machineReach directReach (append machineReach directReach) machineSeeds
 
 buildWithDump : OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
