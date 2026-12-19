@@ -209,6 +209,7 @@ checkTerm ec sp env t =
     TMk _c args => checkArgs ec sp env args
     TRecord _c args => checkArgs ec sp env args
     TProj base _c _tele _i _fi => checkTerm ec sp env base
+    TProjAt base offset _fieldTy => Vunac.Base.Check.bind (checkTerm ec sp env base) (\_ => checkTerm ec sp env offset)
     TRecUpd base _c tele _idxs body =>
       Vunac.Base.Check.step
         (checkTerm ec sp env base)
@@ -340,6 +341,7 @@ capCheckFuel fuel ec sp t allowed =
       TRecord c args => capArgsFuel fuel ec sp c args
       TIf c th el => Vunac.Base.Check.bind (capCheckFuel (fuel - 1) ec sp c True) (\_ => Vunac.Base.Check.bind (capCheckFuel (fuel - 1) ec sp th allowed) (\_ => capCheckFuel (fuel - 1) ec sp el allowed))
       TProj base _c _tele _i _fi => capCheckFuel (fuel - 1) ec sp base True
+      TProjAt base offset _fieldTy => Vunac.Base.Check.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp offset True)
       TRecUpd base _c _tele _idxs body => Vunac.Base.Check.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp body allowed)
       TCase scrut alts => Vunac.Base.Check.bind (capCheckFuel (fuel - 1) ec sp scrut True) (\_ => capAltsFuel fuel ec sp allowed alts)
 

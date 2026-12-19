@@ -331,6 +331,7 @@ annotTyOfFuel fuel dflt env binders t =
       TLam _ _ _ _ _ => dflt
       TCase _ _ => dflt
       TProj _ _ _ _ _ => dflt
+      TProjAt _ _ fieldTy => annotTyOfFuel (fuel - 1) dflt env binders fieldTy
       TRecUpd _ _ _ _ _ => dflt
 
 annotConTy : Int -> Maybe IrTy -> LwEnv -> String -> List (Term, Rig) -> Maybe IrTy

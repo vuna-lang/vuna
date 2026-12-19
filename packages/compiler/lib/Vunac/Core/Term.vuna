@@ -188,6 +188,8 @@ export data Term(..) : Type where
   -- canonical Nat 字面量：闭合 `Nat` 的唯一规范表示（`0 <= n <= max_int`）。
   -- `Zero` / `Succ` 的值是它的构造子视图，见 `Core.Nat`。
   TNat : Int -> Term
+  -- 开行结构记录投影原语：base、运行时 offset 证据项、字段类型项（用于运行时类型注解）。
+  TProjAt : Term -> Term -> Term -> Term
 
 -- binder（case 分支的构造子字段）：名字、multiplicity、binder 自身的源码位置。
 -- span 只服务诊断（未使用/遮蔽/线性用量），不参与语义与编码；合成 binder 用 `spanEmpty`。
@@ -339,6 +341,7 @@ termAllChildren (TMk _ args) = termSizeArgTerms args
 termAllChildren (TRecord _ args) = termSizeArgTerms args
 termAllChildren (TCase scrut alts) = scrut :: termSizeAltTerms alts
 termAllChildren (TProj base _ _ _ _) = [base]
+termAllChildren (TProjAt base offset fieldTy) = [base, offset, fieldTy]
 termAllChildren (TRecUpd base _ _ _ body) = [base, body]
 termAllChildren (TIf c th el) = [c, th, el]
 
@@ -388,6 +391,7 @@ foldTermPlain f acc t =
     TRecord _ args => foldTermArgs f acc1 args
     TCase scrut alts => foldTermAlts f (foldTermPlain f acc1 scrut) alts
     TProj base _ _ _ _ => foldTermPlain f acc1 base
+    TProjAt base offset fieldTy => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 base) offset) fieldTy
     TRecUpd base _ _ _ body => foldTermPlain f (foldTermPlain f acc1 base) body
     TIf c th el => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 c) th) el
 
@@ -535,6 +539,7 @@ termHasUnsolvedMetaFuel fuel sols t =
       TMk _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
       TRecord _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
       TProj base _c _tele _i _fi => termHasUnsolvedMetaFuel (fuel - 1) sols base
+      TProjAt base offset fieldTy => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols offset || termHasUnsolvedMetaFuel (fuel - 1) sols fieldTy
       TRecUpd base _c _tele _idxs body => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols body
       TCase scrut alts => termHasUnsolvedMetaFuel (fuel - 1) sols scrut || termHasUnsolvedMetaAltsFuel (fuel - 1) sols alts
       TInt _n => False
@@ -584,6 +589,7 @@ usesFloatAt names (TNat _) = False
 usesFloatAt names (TMk _ _) = False
 usesFloatAt names (TRecord _ _) = False
 usesFloatAt names (TProj _ _ _ _ _) = False
+usesFloatAt names (TProjAt _ _ _) = False
 usesFloatAt names (TRecUpd _ _ _ _ _) = False
 usesFloatAt names (TCase _ _) = False
 usesFloatAt names (TInt _) = False
@@ -629,6 +635,8 @@ termAnyScopedKids pred depth (TNat _) = False
 termAnyScopedKids pred depth (TMk _ args) = termAnyScopedArgs pred depth args
 termAnyScopedKids pred depth (TRecord _ args) = termAnyScopedArgs pred depth args
 termAnyScopedKids pred depth (TProj base _ _ _ _) = termAnyScoped pred depth base
+termAnyScopedKids pred depth (TProjAt base offset fieldTy) =
+  termAnyScoped pred depth base || termAnyScoped pred depth offset || termAnyScoped pred depth fieldTy
 termAnyScopedKids pred depth (TRecUpd base _ tele _ body) =
   termAnyScoped pred depth base || termAnyScoped pred (depth + length tele) body
 termAnyScopedKids pred depth (TCase scrut alts) =
@@ -778,6 +786,8 @@ mapTermScoped mode depth (TRecord c args) =
   TRecord c (map (\p => (mapTermScoped mode depth (firstOf p), secondOf p)) args)
 mapTermScoped mode depth (TProj base c tele i fi) =
   TProj (mapTermScoped mode depth base) c tele i fi
+mapTermScoped mode depth (TProjAt base offset fieldTy) =
+  TProjAt (mapTermScoped mode depth base) (mapTermScoped mode depth offset) (mapTermScoped mode depth fieldTy)
 mapTermScoped mode depth (TRecUpd base c tele idxs body) =
   TRecUpd
     (mapTermScoped mode depth base)
@@ -845,6 +855,7 @@ substMetasFuel fuel resolve depth t =
       TMk c args => TMk c (substMetasArgs (fuel - 1) resolve depth args)
       TRecord c args => TRecord c (substMetasArgs (fuel - 1) resolve depth args)
       TProj base c tele i fi => TProj (substMetasFuel (fuel - 1) resolve depth base) c tele i fi
+      TProjAt base offset fieldTy => TProjAt (substMetasFuel (fuel - 1) resolve depth base) (substMetasFuel (fuel - 1) resolve depth offset) (substMetasFuel (fuel - 1) resolve depth fieldTy)
       TRecUpd base c tele idxs body => TRecUpd (substMetasFuel (fuel - 1) resolve depth base) c tele idxs (substMetasFuel (fuel - 1) resolve (depth + length tele) body)
       TCase s alts => TCase (substMetasFuel (fuel - 1) resolve depth s) (map (substMetasAlt (fuel - 1) resolve depth) alts)
       TIf c th el => TIf (substMetasFuel (fuel - 1) resolve depth c) (substMetasFuel (fuel - 1) resolve depth th) (substMetasFuel (fuel - 1) resolve depth el)
@@ -1112,6 +1123,7 @@ showTerm (TCon c args) = "(${c}${showArgTerms args})"
 showTerm (TMk c args) = "(${c}${showArgTerms args})"
 showTerm (TRecord name args) = recordAppShow name args
 showTerm (TProj base c tele i fi) = "${showTerm base}.${c}#${fi}"
+showTerm (TProjAt base offset fieldTy) = "${showTerm base}.@${showTerm offset}"
 showTerm (TRecUpd base c tele idxs body) = "${showTerm base} with ${c} ${showTerm body}"
 showTerm (TCase scrut alts) = "case ${showTerm scrut} of ${showCoreAlts alts}"
 showTerm (TInt n) = strFromInt n

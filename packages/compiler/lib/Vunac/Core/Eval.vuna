@@ -59,6 +59,8 @@ evalFuel fuel env t =
       TRecord name args => VNeutral $ NGlobal name $ evalArgTermsFuel (fuel - 1) env args
       TCase scrut alts => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env scrut) (evalAlts env alts)
       TProj base c tele i fi => evalProjFuel (fuel - 1) (evalFuel (fuel - 1) env base) c tele i fi
+      -- 开行投影在精化期保持中性；运行时由 offset 证据定位，不做编译期 iota。
+      TProjAt base offset _fieldTy => VNeutral (NGlobal "@vuna@struct@projAt" [evalFuel (fuel - 1) env base, evalFuel (fuel - 1) env offset])
       -- R3：记录更新原语的语义 = 单分支 case。
       TRecUpd base c tele _idxs body => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env base) [evalAlt env (CaseAlt c (bindersOfPairs tele) body)]
       TInt n => VInt n

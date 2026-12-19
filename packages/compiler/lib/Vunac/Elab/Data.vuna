@@ -129,6 +129,7 @@ famAsPiDomain fam (TCon _ args) = famAsPiDomainArgs fam args
 famAsPiDomain fam (TMk _ args) = famAsPiDomainArgs fam args
 famAsPiDomain fam (TRecord _ args) = famAsPiDomainArgs fam args
 famAsPiDomain fam (TProj base _ _ _ _) = famAsPiDomain fam base
+famAsPiDomain fam (TProjAt base _ _) = famAsPiDomain fam base
 famAsPiDomain fam (TRecUpd base _ _ _ body) = famAsPiDomain fam base || famAsPiDomain fam body
 famAsPiDomain fam (TCase scrut alts) = famAsPiDomain fam scrut || famAsPiDomainAlts fam alts
 famAsPiDomain fam (TIf c th el) =

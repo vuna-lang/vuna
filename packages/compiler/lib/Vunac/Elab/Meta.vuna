@@ -177,6 +177,7 @@ termMetasRuntime (TMk c args) =
 termMetasRuntime (TRecord c args) =
   concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
 termMetasRuntime (TProj base c tele i fi) = termMetasRuntime base
+termMetasRuntime (TProjAt base offset fieldTy) = append (termMetasRuntime base) (termMetasRuntime offset)
 termMetasRuntime (TRecUpd base c tele idxs body) =
   append (termMetasRuntime base) (termMetasRuntime body)
 termMetasRuntime (TCase scrut alts) =
@@ -208,6 +209,7 @@ termMetasAll (TCon c args) = concatMap (\p => termMetasAll (firstOf p)) args
 termMetasAll (TMk c args) = concatMap (\p => termMetasAll (firstOf p)) args
 termMetasAll (TRecord c args) = concatMap (\p => termMetasAll (firstOf p)) args
 termMetasAll (TProj base c tele i fi) = termMetasAll base
+termMetasAll (TProjAt base offset fieldTy) = append (termMetasAll base) (append (termMetasAll offset) (termMetasAll fieldTy))
 termMetasAll (TRecUpd base c tele idxs body) = append (termMetasAll base) (termMetasAll body)
 termMetasAll (TCase scrut alts) =
   append (termMetasAll scrut) (concatMap (\alt => termMetasAll (caseAltBody alt)) alts)
@@ -1384,6 +1386,7 @@ wrapOpaqueUsesFuel fuel depth idxs t =
       TMk c args => TMk c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
       TRecord name args => TRecord name (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
       TProj base c tele i fi => TProj (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) c tele i fi
+      TProjAt base offset fieldTy => TProjAt (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) (wrapOpaqueUsesFuel (fuel - 1) depth idxs offset) (wrapOpaqueUsesFuel (fuel - 1) depth idxs fieldTy)
       TRecUpd base c tele idxs2 body => TRecUpd (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) c tele idxs2 (wrapOpaqueUsesFuel (fuel - 1) (depth + length tele) idxs body)
       TCase scrut alts => TCase (wrapOpaqueUsesFuel (fuel - 1) depth idxs scrut) (map (\alt => wrapOpaqueAltFuel (fuel - 1) depth idxs alt) alts)
       TIf c th el => TIf (wrapOpaqueUsesFuel (fuel - 1) depth idxs c) (wrapOpaqueUsesFuel (fuel - 1) depth idxs th) (wrapOpaqueUsesFuel (fuel - 1) depth idxs el)
@@ -1563,6 +1566,7 @@ outerScan ec ctx depth (TApp f a r _sp) = outerScan ec ctx depth f || outerScan 
 outerScan ec ctx depth (TCon c args) = outerScanArgs ec ctx depth args
 outerScan ec ctx depth (TMk c args) = outerScanArgs ec ctx depth args
 outerScan ec ctx depth (TProj b c tele i fi) = outerScan ec ctx depth b
+outerScan ec ctx depth (TProjAt b off fieldTy) = outerScan ec ctx depth b || outerScan ec ctx depth off
 outerScan ec ctx depth (TRecord c args) = outerScanArgs ec ctx depth args
 outerScan ec ctx depth (TRecUpd b c tele idxs body) =
   outerScan ec ctx depth b || outerScan ec ctx (depth + natToInt (length tele)) body
