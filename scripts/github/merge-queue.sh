@@ -263,8 +263,11 @@ case "$cmd" in
     require_number "$timeout"
     interval="${2:-10}"
     require_number "$interval"
+    queue_grace="${PR_WATCH_QUEUE_GRACE:-30}"
+    require_number "$queue_grace"
     deadline=$(($(date +%s) + timeout))
     was_queued=false
+    removed_since=""
     last_note=""
     enqueue_done_head=""
     enqueue_retry_head=""
@@ -343,13 +346,20 @@ case "$cmd" in
       esac
       [ "$review" = "CHANGES_REQUESTED" ] && finish 4 "PR #$pr 被要求修改：处理后重新守候"
       if [ "$was_queued" = "true" ] && [ "$in_queue" != "true" ]; then
-        finish 5 "PR #$pr 已被移出合并队列（可能检查失败或超时）：修好后重新守候"
+        now=$(date +%s)
+        if [ -z "$removed_since" ]; then
+          removed_since=$now
+        elif [ "$now" -ge $((removed_since + queue_grace)) ]; then
+          finish 5 "PR #$pr 已被移出合并队列（可能检查失败或超时）：修好后重新守候"
+        fi
+      else
+        removed_since=""
       fi
       [ "$in_queue" = "true" ] && was_queued=true
 
       # 等 PR 全绿（CLEAN / UNSTABLE）后显式调用 enqueuePullRequest 入队；
-      # 失败按 60 秒退避重试，换 head 后重置。
-      if [ "$queue_enabled" = "true" ] && [ "$in_queue" != "true" ] &&
+      # 失败按 60 秒退避重试，换 head 后重置。刚离开队列时先等终态落定，不抢着重入队。
+      if [ -z "$removed_since" ] && [ "$queue_enabled" = "true" ] && [ "$in_queue" != "true" ] &&
         { [ "$merge_state" = "CLEAN" ] || [ "$merge_state" = "UNSTABLE" ]; }; then
         now=$(date +%s)
         if [ "$head_oid" != "$enqueue_done_head" ] &&
@@ -365,7 +375,9 @@ case "$cmd" in
         fi
       fi
 
-      if [ "$transient_checks" = true ]; then
+      if [ -n "$removed_since" ] && [ "$in_queue" != "true" ]; then
+        note "已离开队列：等待 ${queue_grace}s 确认是否已合并"
+      elif [ "$transient_checks" = true ]; then
         note "检查失败但都是取消/跳过：等待重跑"
       elif [ "$merge_state" = "BEHIND" ]; then
         note "落后 main：合并队列会在最新 main 上重跑，不需要 rebase"
