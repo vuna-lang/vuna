@@ -572,7 +572,7 @@ warmBaseStore env =
         declared <- EffEnv.envGetEnv "VUNAC"
         fallback <- EffEnv.envGetEnv "VUNA"
         let compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
-        _ <- EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", "VUNA_BASE=${env.envBase}", compiler, "check", env.envBase]
+        _ <- EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", compiler, "check", env.envBase]
         pure MkUnit
 
 -- | 内部：构造驱动器选项。
@@ -610,7 +610,6 @@ makeEnv root pkgs =
   do
     baseDir <- TEnv.tempBaseEff
     store <- envGetEnv "VUNA_PKG_STATE"
-    base <- envGetEnv "VUNA_BASE"
     now <- clockNow
     let
       tmp = "${baseDir}/vuna-test-${strFromInt now}"
@@ -618,11 +617,7 @@ makeEnv root pkgs =
         case pkgs of
           p :: _ => packageDir p
           [] => root
-      basePath =
-        if base == "" then
-          "${CliArgs.parentOf (CliArgs.parentOf (CliArgs.parentOf pkgDir))}/packages/base"
-        else
-          base
+      basePath = "${CliArgs.parentOf (CliArgs.parentOf (CliArgs.parentOf pkgDir))}/packages/base"
       storePath = if store == "" then "${tmp}/store" else store
     pure (TEnv.mkEnv tmp storePath basePath pkgDir)
 
@@ -1427,7 +1422,6 @@ sideEnvPrefix sctx env sidecar caseTmp =
         "XDG_STATE_HOME=${caseTmp}/state",
         "VUNA=${sctx.sctxVuna}",
         "VUNAC=${sctx.sctxVunac}",
-        "VUNA_BASE=${env.envBase}",
         "VUNA_SUITE_ROOT=${sctx.sctxRepo}",
         "VUNA_TEST_ROOT=${sctx.sctxTestRoot}",
         "VUNA_PKG_STATE=${store}"
@@ -1460,11 +1454,7 @@ substSideText : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> String -> S
 substSideText sctx env sidecar caseTmp text =
   let
     sentinel = strPack [1]
-    prepared =
-      replaceAll
-        "$VUNA_BASE"
-        env.envBase
-        (replaceAll "$VUNA_TEST_ROOT" sctx.sctxTestRoot (replaceAll "$VUNA_SUITE_ROOT" sctx.sctxRepo text))
+    prepared = replaceAll "$VUNA_TEST_ROOT" sctx.sctxTestRoot (replaceAll "$VUNA_SUITE_ROOT" sctx.sctxRepo text)
     withVunac = replaceAll "$VUNAC" sctx.sctxVunac prepared
     masked = replaceAll "$VUNA_" sentinel withVunac
     withVuna = replaceAll "$VUNA" sctx.sctxVuna masked
@@ -1606,7 +1596,6 @@ caseRunArgv env cache selector bin =
         "env",
         "TMPDIR=${env.envTmp}",
         "VUNA_PKG_STATE=${env.envStore}",
-        "VUNA_BASE=${env.envBase}",
         "VUNA_CASE_FILTERS=${filters}",
         "VUNA_CASE_CASES=${cases}",
         "VUNA_CASE_FAIL_FAST=${failFast}",

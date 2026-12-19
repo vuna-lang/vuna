@@ -3,6 +3,7 @@
 name = "vuna-test"
 
 [dependencies]
+# 兼容旧锚点；新编译器忽略内置包路径，只读随包携带的 base。
 vuna-base = "../base"
 
 [export]

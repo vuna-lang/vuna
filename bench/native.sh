@@ -250,7 +250,7 @@ measure_growth() {
       d=$(mktemp -d "$WORK/store.XXXXXX")
       log="$WORK/growth.$n.$i.log"
       s=$(now_ns)
-      VUNA_NATIVE_GC_LOG=1 VUNA_BASE="$ROOT/packages/base" VUNA_PKG_STATE="$d/store" TMPDIR="$d" \
+      VUNA_NATIVE_GC_LOG=1 VUNA_PKG_STATE="$d/store" TMPDIR="$d" \
         "$VUNA_NATIVE" check "$file" >/dev/null 2>"$log" || die "growth check failed: N=$n"
       e=$(now_ns)
       ms=$(((e - s + 500000) / 1000000))

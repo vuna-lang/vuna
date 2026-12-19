@@ -114,11 +114,6 @@
           "type": "string",
           "default": "",
           "markdownDescription": "Path to the `vuna` executable. Leave empty to auto-detect: `vuna` on `PATH`, then `<workspace>/result/bin/vuna`, then `<workspace>/../result/bin/vuna`."
-        },
-        "vuna.basePath": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "Optional value for the `VUNA_BASE` environment variable passed to `vuna` commands."
         }
       }
     }

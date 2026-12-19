@@ -99,8 +99,6 @@ fi
 BIN="$OUT/bin/vuna"
 if [ "$print_env" -eq 1 ]; then
   printf 'export VUNA=%q\n' "$BIN"
-  printf 'export VUNA_BASE=%q\n' "$ROOT/packages/base"
-  printf 'export VUNA_PRELUDE=%q\n' "$ROOT/packages/prelude"
   exit 0
 fi
 
@@ -109,7 +107,4 @@ if [ "$no_build" -eq 0 ] && [ ! -x "$BIN" ]; then
 fi
 [ -x "$BIN" ] || die "找不到产物 $OUT/bin/vuna"
 
-exec env VUNA="$BIN" \
-  VUNA_BASE="$ROOT/packages/base" \
-  VUNA_PRELUDE="$ROOT/packages/prelude" \
-  "$BIN" "${args[@]}"
+exec env VUNA="$BIN" "$BIN" "${args[@]}"

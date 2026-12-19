@@ -41,18 +41,8 @@ function expandPath(value) {
 function isExecutable(file) {
   try { const stat = fs.statSync(file); if (!stat.isFile()) return false; if (process.platform !== 'win32') fs.accessSync(file, fs.constants.X_OK); return true; } catch { return false; }
 }
-function isDirectory(file) { try { return fs.statSync(file).isDirectory(); } catch { return false; } }
-function resolveBasePath() {
-  const configured = vscode.workspace.getConfiguration('vuna').get('basePath', '').trim();
-  if (!configured) return undefined;
-  const resolved = expandPath(configured);
-  return isDirectory(resolved) ? resolved : undefined;
-}
 function childEnvironment() {
-  const env = { ...process.env };
-  const basePath = resolveBasePath();
-  if (basePath) env.VUNA_BASE = basePath;
-  return env;
+  return { ...process.env };
 }
 async function probe(command) {
   try {
@@ -151,7 +141,7 @@ async function buildPackage(resource) {
 async function showVersion() {
   try {
     const resolution = await resolveCli();
-    const info = [`command: ${resolution.command} (${resolution.origin})`, `version: ${resolution.version ?? 'unknown'}`, `VUNA_BASE: ${resolveBasePath() ?? '(not set)'}`, `VS Code: ${vscode.version}`].join('\n');
+    const info = [`command: ${resolution.command} (${resolution.origin})`, `version: ${resolution.version ?? 'unknown'}`, `VS Code: ${vscode.version}`].join('\n');
     log(`[vuna] version information:\n${info}`);
     void vscode.window.showInformationMessage(`Vuna ${resolution.version ?? '(unknown version)'} - ${resolution.command}`);
   } catch (error) { outputChannel?.show(true); log(`[vuna] ${errorMessage(error)}`); void vscode.window.showErrorMessage(`Vuna: ${errorMessage(error)}`); }
