@@ -3733,6 +3733,39 @@ hasLocalGoal m [] = False
 hasLocalGoal m (g :: rest) =
   if g.dtGoalMeta == m then True else hasLocalGoal m rest
 
+-- 外层环境（上下文类型 / 目标 / 延迟约束）里已出现的元变量及它们的解引用闭包。
+-- 这些元变量受外层约束，不能当作局部绑定自己的一般化变量。
+expandEnvMetaIds : Ec -> Int -> Int -> List Int -> List Int -> List Int
+expandEnvMetaIds ec depth fuel ids seen =
+  if fuel <= 0 then
+    seen
+  else
+    case ids of
+      [] => seen
+      (m :: rest) =>
+        if memMetaId m seen then
+          expandEnvMetaIds ec depth fuel rest seen
+        else
+          let
+            seen1 = m :: seen
+          in case metaLookup m (ecSolTbl ec) of
+               Nothing => expandEnvMetaIds ec depth fuel rest seen1
+               Just v => expandEnvMetaIds ec depth (fuel - 1) (append (termLocalMetaIds (quote depth v)) rest) seen1
+
+goalLocalMetaIds : Int -> DtGoal -> List Int
+goalLocalMetaIds depth g = termLocalMetaIds (quote depth g.dtGoalType)
+
+constraintLocalMetaIds : Int -> Constraint -> List Int
+constraintLocalMetaIds depth c = termLocalMetaIds (quote depth c.conDom)
+
+localEnvMetaIds : Ec -> Ctx -> Int -> List Int
+localEnvMetaIds ec ctx depth =
+  let
+    ctxIds = concatMap (\p => termLocalMetaIds (secondOf p)) ctx.ctxItems
+    goalIds = concatMap (goalLocalMetaIds depth) (ecGoals ec)
+    consIds = concatMap (constraintLocalMetaIds depth) (ecPendingList ec)
+  in expandEnvMetaIds ec depth 16 (append ctxIds (append goalIds consIds)) []
+
 uniqNewLocalMetas : Ec -> Int -> List Int -> List Int -> List Int
 uniqNewLocalMetas ec start seen [] = reverse seen
 uniqNewLocalMetas ec start seen (m :: rest) =
@@ -3754,10 +3787,12 @@ kindArrowsLocal k =
   else
     TPi "_" False RigOmega emptyRowTerm (TType levelZero) (kindArrowsLocal (k - 1))
 
-buildLocalGens : Ec -> Int -> Term -> List LocalGen
-buildLocalGens ec start tyTerm =
+buildLocalGens : Ec -> Ctx -> Int -> Term -> List LocalGen
+buildLocalGens ec ctx start tyTerm =
   let
-    ids = uniqNewLocalMetas ec start [] (termLocalMetaIds tyTerm)
+    envIds = localEnvMetaIds ec ctx (ctxDepth ctx)
+    ids0 = uniqNewLocalMetas ec start [] (termLocalMetaIds tyTerm)
+    ids = filter (\m => not (memMetaId m envIds)) ids0
     rows = rowLocalMetaIds 1024 False tyTerm
   in map (
       \id =>
@@ -3804,7 +3839,7 @@ generalizeLocalBinding ec ctx start valueTerm valueTy =
   let
     depth = ctxDepth ctx
     tyTerm0 = zonkTerm ec depth (quote depth valueTy)
-    gens = buildLocalGens ec start tyTerm0
+    gens = buildLocalGens ec ctx start tyTerm0
     n = length gens
   in if n == 0 then
        (valueTerm, valueTy, ec)
