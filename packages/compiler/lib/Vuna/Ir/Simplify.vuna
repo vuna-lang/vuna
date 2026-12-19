@@ -4,7 +4,8 @@
 --   * β：`(λx. body) arg` —— `arg` 平凡，或 `arg` total 且 `x` 至多用一次；
 --   * 已知构造子的 case：`case Ctor … args of …` 选中对应臂并把实参代入 binder；
 --   * 已知构造子的投影：`(Ctor … args).field` 直接取实参；
---   * 平凡 `let`：`let x = trivial in body` 直接代入。
+--   * 平凡 `let`：`let x = trivial in body` 直接代入；
+--   * 字面量路由键：`effectId "Foo"` 折成派发 id 常量。
 --
 -- 侧条件（vuna 是 call-by-value，`(a, todo)` 仍然要 `todo`）：
 --   * 丢弃一个分量必须 `isTotal`；
@@ -12,8 +13,8 @@
 --   * binder 身份按 `sameBinderId`；擦除 binder 不参与实参对齐（alt binder 是完整
 --     telescope，构造子实参只按 keep 形状出现）。
 --
--- 边界：只 import `Ir.Model` / `Ir.Layout`；不 import 后端，也不做跨定义内联、
--- 不做严格性分析、不引入表示决策。
+-- 边界：只 import `Ir.*`、`Common.Intrinsics` 的纯映射与 Base；不 import 后端，
+-- 也不做跨定义内联、不做严格性分析、不引入表示决策。
 module Vuna.Ir.Simplify where
 
 import Base
@@ -24,7 +25,9 @@ import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vuna.Ir.FamilyShape as Layout
 import Vuna.Ir.Model
+import Vuna.Ir.Sym
 import Vuna.Ir.TailMark as Tail
+import Vunac.Common.Intrinsics
 
 -- ---------------------------------------------------------------
 -- 入口
@@ -142,6 +145,8 @@ rewrite recs tail (IrFloatLit _) = Nothing
 rewrite recs tail (IrCtor _ _ _ _) = Nothing
 rewrite recs tail (IrProj _ _ _ _) = Nothing
 rewrite recs tail (IrRecUpd _ _ _ _) = Nothing
+-- | 字面量路由键：`effectId "Foo"` → 常量（与 lowering 的派发 id 同一算法）。
+rewrite recs tail (IrRtApp (RtC RtEffectId) [IrStr s]) = Just (IrInt (dispatchIdOf s))
 rewrite recs tail (IrRtApp _ _) = Nothing
 rewrite recs tail (IrCast _ _ _) = Nothing
 rewrite recs tail (IrLam _ _ _) = Nothing
