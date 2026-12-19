@@ -485,10 +485,6 @@ recordProjBinderName i = "@vuna@record@proj${strFromInt i}"
 export recordArgBinderName : Int -> String
 recordArgBinderName i = "@vuna@record@arg${strFromInt i}"
 
--- | 记录降级时隐藏字段字典的 binder 名。
-export recordHiddenFieldBinderName : Int -> String
-recordHiddenFieldBinderName i = "@vuna@record@hf${strFromInt i}"
-
 -- ---------------------------------------------------------------
 -- 编译器合成的 `#` 名
 -- ---------------------------------------------------------------

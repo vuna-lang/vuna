@@ -2397,68 +2397,7 @@ recordUpdatePlan ec baseTy fields sp =
           in OkC
             (UpdateAccessPlan dd ctor idxs dd.dtDataName (length fs) (recordUpdatedIndices dd fields) bodyArgs)
 
--- | `Base.Class.Record.HasField` 字典族的 canonical 名，供上下文查找字段约束使用。
-hasFieldDictName : String
-hasFieldDictName = dictTypeName hasFieldClassName
-
--- 在局部上下文里找签名约束提供的 HasField 字典（`{d : Dict_HasField (MkField "f") a t}`）。
--- 类参数顺序固定为 f / a / t；标签按 Field 构造子里的 String 比较。
--- | 在局部上下文里找签名约束提供的 HasField 字典，返回字典项与统一后的字段类型。
-ctxHasFieldDict : Ctx -> Ec -> String -> Value -> Maybe (Term, Value, Ec)
-ctxHasFieldDict ctx ec fname baseTy = ctxHasFieldDictGo ctx.ctxItems 0 ctx ec fname baseTy
-
--- | 逐项扫描上下文：匹配 HasField 的字段标签并统一 base 类型，命中即返回。
-ctxHasFieldDictGo : List (String, Term) -> Int -> Ctx -> Ec -> String -> Value -> Maybe (Term, Value, Ec)
-ctxHasFieldDictGo [] idx ctx ec fname baseTy = Nothing
-ctxHasFieldDictGo ((name, ty) :: rest) idx ctx ec fname baseTy =
-  case forceVal ec (varTypeValue ctx idx ty) of
-    VNeutral (NGlobal g args) =>
-      case g == hasFieldDictName of
-        False => ctxHasFieldDictGo rest (idx + 1) ctx ec fname baseTy
-        True =>
-          case args of
-            fVal :: aVal :: tVal :: _ =>
-              case forceVal ec fVal of
-                VNeutral (NGlobal hasFieldLabelName (label :: _)) =>
-                  case label of
-                    VStr nm =>
-                      case nm == fname of
-                        False => ctxHasFieldDictGo rest (idx + 1) ctx ec fname baseTy
-                        True =>
-                          case convEc ec (ctxDepth ctx) aVal baseTy of
-                            OkC ec2 => Just (TVar name idx (Span "" 0 0 0 0 0 0), tVal, ec2)
-                            ErrC _ => ctxHasFieldDictGo rest (idx + 1) ctx ec fname baseTy
-                    _ => ctxHasFieldDictGo rest (idx + 1) ctx ec fname baseTy
-                _ => ctxHasFieldDictGo rest (idx + 1) ctx ec fname baseTy
-            _ => ctxHasFieldDictGo rest (idx + 1) ctx ec fname baseTy
-    _ => ctxHasFieldDictGo rest (idx + 1) ctx ec fname baseTy
-
--- base 类型不是具体 record 时的字段访问：用签名里的 HasField 约束字典。
--- 具体 record 走 RecordAccessPlan（零字典）；这里只处理刚性/未解类型。
--- | base 非具体 record 时的字段访问：用上下文里的 HasField 约束字典投影字段。
-hasFieldAccessFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> String -> Span -> Check (Term, Value, Ec)
-hasFieldAccessFuel _fuel _globals ctx ec baseTerm baseTy fname sp =
-  case forceVal ec baseTy of
-    VNeutral (NGlobal g sp2) => errAt sp "type ${g} is not a record"
-    _ =>
-      case ctxHasFieldDict ctx ec fname baseTy of
-        Nothing =>
-          errAt
-            sp
-            "cannot resolve field ${fname}; add a HasField (Field \"${fname}\") constraint or a record type annotation"
-        Just (dictTerm, fieldTy, ec2) =>
-          let
-            d = ctxDepth ctx
-            labelTerm = TApp (TGlobal hasFieldLabelName) (TStr fname) Rig0 spanEmpty
-            proj =
-              TApp
-                (TApp (TApp (TApp (TApp (TGlobal hasFieldGetFieldName) labelTerm Rig0 spanEmpty) (quote d baseTy) Rig0 spanEmpty) (quote d fieldTy) Rig0 spanEmpty) dictTerm RigOmega spanEmpty)
-                baseTerm
-                RigOmega
-                spanEmpty
-          in OkC (proj, fieldTy, ec2)
-
--- | 精化字段访问：base 是具体 record 时按构造子 case 投影，否则回退到 HasField 字典。
+-- | 精化字段访问：base 是具体 record 或 Struct 时直接投影；否则要求注解为 record / Struct。
 elabEFieldFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> String -> Span -> Check (Term, Value, Ec)
 elabEFieldFuel fuel globals ctx ec base fname sp =
   if fuel <= 0 then
@@ -2484,7 +2423,10 @@ elabEFieldFuel fuel globals ctx ec base fname sp =
                               proj = TProj baseTerm (dtCtorName plan.planCtor) tele (arity + plan.planField) plan.planField
                             in OkC (proj, plan.planType, ec1)
                         )
-                    Nothing => hasFieldAccessFuel (fuel - 1) globals ctx ec1 baseTerm baseTy fname sp
+                    Nothing =>
+                      case forceVal ec1 baseTy of
+                        VNeutral (NGlobal g _sp2) => errAt sp "type ${g} is not a record"
+                        _ => errAt sp "cannot resolve field ${fname}; add a record or struct type annotation"
       )
 
 -- | 精化 record 更新：把 base 解构成构造子、逐字段换值后重建，结果仍是原 record 类型。

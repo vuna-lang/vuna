@@ -302,12 +302,6 @@ weaken comp =
 -- | 宿主行标记：出现在行里表示可能观察或改变外部世界。
 export data HostOp : Type -> Type where
 
--- ---------------------------------------------------------------
--- 记录字段
--- ---------------------------------------------------------------
--- | 类型级记录字段标签。
-export data FieldLabel : String -> Type where
-
 -- | 相等 class。
 export class Eq a(..) where
   (==) : a -> a -> Bool
@@ -364,10 +358,6 @@ export class FromInt a(..) where
 -- | 浮点字面量转换 class。
 export class FromFloat a(..) where
   fromFloat : Float -> a
-
--- | 类型级字段读取 class。
-export class HasField (l : Type) (a : Type) (t : Type)(..) where
-  getField : a -> t
 
 -- ---------------------------------------------------------------
 -- 最小实例：插值 / 字面量恒等 / Eff 组合
