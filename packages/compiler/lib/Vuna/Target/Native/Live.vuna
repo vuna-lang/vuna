@@ -461,7 +461,7 @@ holesDown n written =
 -- | 帧内死槽处理：删掉死存储，然后在槽的最后一次读之后写 0（只对可能保存指针的槽，
 --   且只在帧会被再次进入的函数里）。没有指针槽读取的函数 / 基本块原样返回：清零点
 --   只可能落在读指针槽的指令之后。
-export clearDeadSlots : Frame -> List Instr -> List Instr
+export clearDeadSlots : {scope : Type} -> (Frame scope) -> List Instr -> List Instr
 clearDeadSlots frame instrs0 =
   let
     mayReenter = frame.frReenter
