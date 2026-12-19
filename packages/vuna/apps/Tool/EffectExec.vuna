@@ -1,6 +1,6 @@
 -- | 效果程序的唯一执行入口：把「带 main 的完整入口源码」编译到私有临时目录再运行。
 --
--- 与 `vuna build` 同一条链路：合成包后走 `vuna pack --target native`；
+-- 与 `vuna build` 同一条链路：合成包后走 `vuna build --target native`；
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
 module Apps.Tool.EffectExec where
 
@@ -44,7 +44,7 @@ runEffectOn : {r : Row} -> String -> PackageContext -> String -> Bool -> Eff (Ef
 runEffectOn "native" ctx source printResult = runNativeEffect ctx source printResult
 runEffectOn target _ _ _ = pure (err "VUNA_EFFECT_TARGET: unsupported target `${target}` (native)")
 
--- | 内部：native 目标——合成包后走 `$VUNA pack --target native`。
+-- | 内部：native 目标——合成包后走 `$VUNA build --target native`。
 runNativeEffect : {r : Row} -> PackageContext -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
 runNativeEffect ctx source _ =
   do
@@ -59,19 +59,19 @@ runNativeEffect ctx source _ =
         do
           code <- packEffectPackage "${dir}/src/pkg" "${dir}/out"
           if code /= 0 then
-            cleanupDir dir (err "native effect build failed: `vuna pack` exited ${strFromInt code}")
+            cleanupDir dir (err "native effect build failed: `vuna build` exited ${strFromInt code}")
           else
             do
               runCode <- childRunIn "${dir}/out" ["bin/${effectBinaryName}"]
               cleanupDir dir (OkC runCode)
 
--- | 内部：子进程 `$VUNA pack --target native --out OUT PKG`（输出布局 `OUT/bin/<包名>`）。
+-- | 内部：子进程 `$VUNA build --target native --out OUT PKG`（输出布局 `OUT/bin/<包名>`）。
 packEffectPackage : {r : Row} -> String -> String -> Eff (EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
 packEffectPackage pkgDir outDir =
   do
     vunaEnv <- envGetEnv "VUNA"
     let prog = if vunaEnv == "" then "vuna" else vunaEnv
-    childRunIn "." [prog, "pack", pkgDir, "--target", "native", "--out", outDir]
+    childRunIn "." [prog, "build", pkgDir, "--target", "native", "--out", outDir]
 
 -- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/apps/Main.vuna`）并加载上下文。
 prepareEffectPackage : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check PackageContext)

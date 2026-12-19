@@ -858,14 +858,14 @@ checkUncachedAt memo raw fuel wantWarnings ctx target =
     pure (
         case r of
           ErrC e => ErrC e
-          OkC pair => OkC (firstOf pair, map euNameOf (secondOf pair))
+          OkC (ds, _, units) => OkC (ds, map euNameOf units)
       )
 
--- | 同 `checkUncachedAt`，但返回写回的 `ElabUnit`（需要单元本身的路径用）。
+-- | 同 `checkUncachedAt`，但返回整包结果与写回的 `ElabUnit`（codegen / 需要单元本身的路径用）。
 --
 -- 一个 target 检查是一个 memo scope：期间访问到的条目被 pin，结束时解除；本包写回的
 -- 模块在这里登记为「依赖方已完成」，把它的依赖的 remaining 递减。
-checkUncachedUnitsAt : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List ElabUnit))
+checkUncachedUnitsAt : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage, List ElabUnit))
 checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
   do
     memoScopeBeginEff memo
@@ -888,12 +888,31 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
               -- 本包精化单元，这里再调 `cleanForWrite` 会把同一批状态整体重读一遍
               -- （热 check 的 state 解码量因此翻倍）。审计路径不复用它的结果，仍自己算。
               parts <- summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
-              checkAndShadowWithClean memo ctx (Just mods) (firstOf parts) $ pure $ secondOf parts
+              checkAndShadowWithCleanPackage memo ctx (Just mods) (firstOf parts) $ pure $ secondOf parts
     case r of
-      OkC (_, units) => memoReleaseCheckedEff memo ctx mods units
+      OkC (_, _, units) => memoReleaseCheckedEff memo ctx mods units
       ErrC _ => pure ()
     memoScopeEndEff memo
     pure r
+
+-- | 目标精化（elab / build 共用）：走同一套接口摘要 / 增量装配，成功后写回接口缓存。
+-- 返回值里的 `CheckedPackage.checkedProgram` 是完整程序，可直接供 lowering / codegen 消费。
+export elabTargetChecked : {r : Row} -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, CheckedPackage))
+elabTargetChecked ctx target =
+  do
+    memo0 <- unitMemoFromEnvEff
+    MutRef.withMutRef memo0 (
+        \memo =>
+          do
+            raw <- rawClosureModsEff ctx
+            r <- checkUncachedUnitsAt memo raw 64 False ctx target
+            memoFinishEff memo
+            pure (
+                case r of
+                  ErrC e => ErrC e
+                  OkC (ds, ck, _) => OkC (ds, ck)
+              )
+      )
 
 -- 本包写回的模块已经检查完：每个依赖读它的次数少一次。按模块名匹配本包闭包投影
 -- （依赖包的同名模块不参与），key 与图节点一致（都是 `cmAddr` 的派生键）。
@@ -955,17 +974,17 @@ summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target =
                   r <- dtCheckTargetWithIfacesParts ctx target ifaces
                   pure ([], r)
 
-fullCheckTarget : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List ElabUnit))
+fullCheckTarget : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage, List ElabUnit))
 fullCheckTarget memo raw ctx target =
   let
     _ = log! "debug" "cache-path=full"
   in do
     mods <- shadowClosureMods raw ctx
-    checkAndShadowWith memo ctx mods (dtCheckTargetParts ctx target)
+    checkAndShadowWithCleanPackage memo ctx mods [] (dtCheckTargetParts ctx target)
 
 -- 审计（`VUNA_IFACE_MODE=audit`）：摘要路径 vs 全量路径的诊断逐字节对拍。一致才按摘要结果
 -- 落盘；不一致报 `iface-audit-mismatch` 并**不写缓存/接口**。
-auditCheckAt : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List ElabUnit))
+auditCheckAt : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage, List ElabUnit))
 auditCheckAt memo raw fuel wantWarnings ctx mods target =
   let
     subject = targetSubject target
@@ -984,7 +1003,7 @@ auditCheckAt memo raw fuel wantWarnings ctx mods target =
             -- 审计只对拍诊断；写回仍跳过本次复用的干净模块（它们的接口没重算，
             -- 用增量载荷覆盖会把 euRecords / euPrepared 写空）。
             clean <- cleanForWrite memo wantWarnings ctx mods
-            checkAndShadowWithClean memo ctx (Just mods) clean (pure summary)
+            checkAndShadowWithCleanPackage memo ctx (Just mods) clean (pure summary)
 
 -- `VUNA_ELAB_FULL=1`：强制全量精化（接口摘要路径的排障开关；默认关闭）。
 elabFullRequested : {r : Row} -> Eff (EffLabel EnvOp :: r) Bool
@@ -1049,7 +1068,10 @@ packageEnvHash ctx =
     in do
       deps <- depIdentitiesEff ctx
       tag <- compilerTagEff
-      pure (textHash "${own}|${tag}|${joinLines (map pairText deps)}")
+      let releaseTag = if contextRelease ctx then "release" else "debug"
+      -- release 影响 resolver（拒绝 assert / todo），必须进缓存身份，否则普通构建的
+      -- 接口会被 --release 误复用（反过来也一样）。
+      pure (textHash "${own}|${tag}|${releaseTag}|${joinLines (map pairText deps)}")
 
 -- ---------------------------------------------------------------
 -- 包内逐模块增量的脏/净判定
@@ -1417,14 +1439,11 @@ ifaceSelfTestBreakRequested =
     mode <- envGetEnv (envVarName EVIfaceMode)
     pure (mode == "selftest-break")
 
-checkAndShadowWith : {r : Row} -> MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage)) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List ElabUnit))
-checkAndShadowWith memo ctx pre checked = checkAndShadowWithClean memo ctx pre [] checked
-
 -- | `clean` 是本次检查实际复用（没有重新精化）的模块接口。写回时必须把它们排除：
 -- 增量检查的 `CheckedPackage` 只含脏模块的 Core / prepared 数据，按全量写回会用
 -- 空载荷覆盖同地址的完整 iface。`wantWarnings` 时调用方传空列表（这些模块被强制重算）。
-checkAndShadowWithClean : {r : Row} -> MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage)) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, List ElabUnit))
-checkAndShadowWithClean memo ctx pre clean checked =
+checkAndShadowWithCleanPackage : {r : Row} -> MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage)) -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage, List ElabUnit))
+checkAndShadowWithCleanPackage memo ctx pre clean checked =
   do
     checkedR <- checked
     case checkedR of
@@ -1434,7 +1453,7 @@ checkAndShadowWithClean memo ctx pre clean checked =
           shadow <- writeIfaceShadowWithClean memo ctx (secondOf pr) pre clean
           case shadow of
             ErrC e => pure (ErrC e)
-            OkC modules => pure (OkC (firstOf pr, modules))
+            OkC modules => pure (OkC (firstOf pr, secondOf pr, modules))
 
 -- 重新读一遍干净接口：只给**审计**路径用（它要先跑完两条路径再对拍，不复用摘要路径的
 -- 干净模块表）。普通检查路径由 `summaryCheckPartsAt` 直接返回那张表，不再重读。

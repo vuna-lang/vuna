@@ -13,9 +13,9 @@
   检查当前源码通过。
 
 ```console
-scripts/gate.sh local                         # stage0 check
-scripts/gate.sh pr                            # stage1 check
-scripts/release/bootstrap.sh bootstrap        # 完整链 + fixed point + stage2 check
+scripts/gate.sh local                         # stage0 elab
+scripts/gate.sh pr                            # stage1 elab
+scripts/release/bootstrap.sh bootstrap        # 完整链 + fixed point + stage2 elab
 ```
 
 构建派生在 `nix/build/compilers.nix`；链与产物校验在 `scripts/release/bootstrap.sh`。
@@ -24,5 +24,5 @@ scripts/release/bootstrap.sh bootstrap        # 完整链 + fixed point + stage2
 ## 缓存与对象库
 
 编译器按源文件内容与依赖接口摘要做增量检查与代码生成；接口缓存保存在
-`VUNA_PKG_STATE` 下。`Core` 由随安装分发的 prelude 源码在运行时加载并缓存，二进制不内嵌
-精化产物。检查/精化/码生成始终只有 DT 一条路径。
+`VUNA_PKG_STATE` 下，`build` 与 `elab` 共用同一份精化 / 接口缓存。`Core` 由随安装分发的
+prelude 源码在运行时加载并缓存，二进制不内嵌精化产物。检查/精化/码生成始终只有 DT 一条路径。

@@ -1,7 +1,8 @@
--- 编译器自己的 CLI（vunac）。
+-- 编译器自己的 CLI（vuna）。
 --
--- 唯一路径是 DT（精化 + 逐模块擦除 codegen）：compile / check / build。
--- 包上下文统一——`compile` 与 `build` 都产**目录**（后端文件集 + `build.sh`）。
+-- 唯一路径是 DT：`elab`（精化 + 检查，写接口缓存）与 `build`（复用同一份精化，
+-- lower + codegen + 链接到目录）。`--emit-only` 只产后端文件集与 `build.sh`。
+-- 旧命令名 `check` / `pack` / `compile` 保留为过渡别名（见 TODO）。
 -- `test` 命令由统一入口的 `Apps.Test.Plugin` 分发。
 --
 -- 效果显式化：命令分发后的执行、打印/诊断/警告、workspace 并行 spawn/wait、recovery
@@ -56,10 +57,8 @@ import Base.Effect.Tty as EffTty
 
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
-compilerUsageLines prog = """  ${prog} compile [--release] [--opt N] [--target native|wasm] (<entry.vuna> | <package-dir>) <out-dir>
-  ${prog} check [--release] [--tests] [--fix] [--app NAME] (<file.vuna> | <package-dir>)
-  ${prog} build [--release] [--opt N] [--app NAME] (<file.vuna> | <package-dir>)
-  ${prog} pack [--release] [--opt N] [--out DIR] [--app NAME] [--target native|wasm] [DIR]
+compilerUsageLines prog = """  ${prog} elab [--release] [--tests] [--fix] [--app NAME] (<file.vuna> | <package-dir>)
+  ${prog} build [--release] [--opt N] [--out DIR] [--app NAME] [--target native|wasm] [--emit-only] (<file.vuna> | [DIR])
   --format FMT          诊断格式：human | short | json | sarif | github（manifest 可设默认）
   --app NAME            多入口包选择 app（匹配 app 名或产物名）
   --tests               检查 tests/ 下全部模块（测试上下文）
@@ -68,6 +67,7 @@ compilerUsageLines prog = """  ${prog} compile [--release] [--opt N] [--target n
   --opt N               vuna 侧 IR 优化级别（0–3，默认 2）
   --target native|wasm  后端目标
   --out DIR             构建产物目录
+  --emit-only           只产后端文件与 build.sh，不链接 / 汇编
   ${prog} test [DIR] [--all] [--jobs N]  运行测试（见 `${prog} test --help`）
   ${prog} version, --version  显示版本
   ${prog} help, -h
@@ -713,10 +713,12 @@ runCompilerCliFor1 prog args o =
     [] => withOpts o (usageErr prog)
     arg :: rest =>
       case arg of
-        "compile" => compileArgs prog rest o
+        "elab" => checkArgs prog rest o
+        "build" => buildArgs prog rest o
+        -- 旧锚点 / 旧脚本过渡别名（TODO 删除）。
         "check" => checkArgs prog rest o
-        "build" => checkArgs prog rest o
         "pack" => buildArgs prog rest o
+        "compile" => compileArgs prog rest o
         "version" => withOpts o (printVersion 0)
         "--version" => withOpts o (printVersion 0)
         "help" => withOpts o (helpFor prog)
@@ -933,6 +935,8 @@ compileParse prog printResult entry outDir args o =
 isKnownTarget : String -> Bool
 isKnownTarget t = t == "wasm" || t == "native"
 
+-- | 旧 `compile` 别名的参数面（过渡；新代码用 `build --emit-only --out`）。
+
 compileFinish : {r : Row} -> String -> Bool -> Maybe String -> Maybe String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 compileFinish prog printResult Nothing outDir o = withOpts o (usageErr prog)
 compileFinish prog printResult (Just e) outDir o =
@@ -1082,7 +1086,7 @@ checkScopeArgs (Just s) = if s.csTests then ["--tests"] else []
 checkSpawnArgs : CliOpts -> List String -> String -> List String
 checkSpawnArgs o extra dir =
   let
-    head0 = if o.optRelease then ["check", "--release"] else ["check"]
+    head0 = if o.optRelease then ["elab", "--release"] else ["elab"]
     head1 = if o.optFix then append head0 ["--fix"] else head0
     base0 = append head1 (checkScopeArgs o.optCheckScopes)
     base = append base0 ["--format", o.optDiagFormat]
@@ -2085,15 +2089,18 @@ handleEntryCheckError ctx path o e =
 -- ---------------------------------------------------------------
 -- | CLI 辅助：buildArgs（参数/退出码约定见 tooling.md）。
 buildArgs : {r : Row} -> String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-buildArgs prog args o = buildParse prog False Nothing Nothing Nothing Nothing args o
+buildArgs prog args o = buildParse prog False True Nothing Nothing Nothing Nothing args o
 
-buildParse : {r : Row} -> String -> Bool -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-buildParse prog noCompile out dir pkg entry args o =
+buildParse : {r : Row} -> String -> Bool -> Bool -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> List String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+buildParse prog emitOnly printResult out dir pkg entry args o =
   case args of
-    [] => buildRun noCompile (defaultDir dir) out pkg entry o
-    "--no-compile" :: rest => buildParse prog True out dir pkg entry rest o
-    "--release" :: rest => buildParse prog noCompile out dir pkg entry rest (markRelease o)
-    "--obs-sample" :: rest => buildParse prog noCompile out dir pkg entry rest (markObsSample o)
+    [] => buildRun emitOnly printResult (defaultDir dir) out pkg entry o
+    "--emit-only" :: rest => buildParse prog True printResult out dir pkg entry rest o
+    "--no-link" :: rest => buildParse prog True printResult out dir pkg entry rest o
+    "--no-compile" :: rest => buildParse prog True printResult out dir pkg entry rest o
+    "--no-print" :: rest => buildParse prog emitOnly False out dir pkg entry rest o
+    "--release" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markRelease o)
+    "--obs-sample" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markObsSample o)
     "--wasm-opt" :: rest =>
       case rest of
         level :: more =>
@@ -2101,7 +2108,7 @@ buildParse prog noCompile out dir pkg entry args o =
             withOpts o (removedFlag prog level)
           else
             case parseWasmOptLevel level of
-              Just n => buildParse prog noCompile out dir pkg entry more (markWasmOpt n o)
+              Just n => buildParse prog emitOnly printResult out dir pkg entry more (markWasmOpt n o)
               Nothing => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     "--opt" :: rest =>
@@ -2111,12 +2118,12 @@ buildParse prog noCompile out dir pkg entry args o =
             withOpts o (removedFlag prog level)
           else
             case parseWasmOptLevel level of
-              Just n => buildParse prog noCompile out dir pkg entry more (markOptLevel n o)
+              Just n => buildParse prog emitOnly printResult out dir pkg entry more (markOptLevel n o)
               Nothing => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     "--target" :: t :: rest =>
       if isKnownTarget t then
-        buildParse prog noCompile out dir pkg entry rest (markTarget t o)
+        buildParse prog emitOnly printResult out dir pkg entry rest (markTarget t o)
       else
         withOpts o (usageErr prog)
     "--out" :: rest =>
@@ -2126,7 +2133,7 @@ buildParse prog noCompile out dir pkg entry args o =
             withOpts o (removedFlag prog outDir)
           else
             case out of
-              Nothing => buildParse prog noCompile (Just outDir) dir pkg entry more o
+              Nothing => buildParse prog emitOnly printResult (Just outDir) dir pkg entry more o
               Just _ => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     "--entry" :: rest =>
@@ -2136,7 +2143,7 @@ buildParse prog noCompile out dir pkg entry args o =
             withOpts o (removedFlag prog file)
           else
             case entry of
-              Nothing => buildParse prog noCompile out dir pkg (Just file) more o
+              Nothing => buildParse prog emitOnly printResult out dir pkg (Just file) more o
               Just _ => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     "--app" :: rest =>
@@ -2146,7 +2153,7 @@ buildParse prog noCompile out dir pkg entry args o =
             withOpts o (removedFlag prog name)
           else
             case o.optAppName of
-              Nothing => buildParse prog noCompile out dir pkg entry more (markAppName name o)
+              Nothing => buildParse prog emitOnly printResult out dir pkg entry more (markAppName name o)
               Just _ => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     "--package" :: rest =>
@@ -2156,7 +2163,7 @@ buildParse prog noCompile out dir pkg entry args o =
             withOpts o (removedFlag prog name)
           else
             case pkg of
-              Nothing => buildParse prog noCompile out dir (Just name) entry more o
+              Nothing => buildParse prog emitOnly printResult out dir (Just name) entry more o
               Just _ => withOpts o (usageErr prog)
         [] => withOpts o (usageErr prog)
     arg :: rest =>
@@ -2164,35 +2171,97 @@ buildParse prog noCompile out dir pkg entry args o =
         withOpts o (removedFlag prog arg)
       else
         case dir of
-          Nothing => buildParse prog noCompile out (Just arg) pkg entry rest o
+          Nothing => buildParse prog emitOnly printResult out (Just arg) pkg entry rest o
           Just _ => withOpts o (usageErr prog)
 
 -- | `--entry FILE`：显式文件入口（单入口语义，产物名 = 包名）。默认按 manifest 的
 -- `[apps]` 声明逐个构建（没有 `[apps]` 时是隐式默认 app）。
-buildRun : {r : Row} -> Bool -> String -> Maybe String -> Maybe String -> Maybe String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
-buildRun noCompile dir outM pkgM entryM o =
+buildRun : {r : Row} -> Bool -> Bool -> String -> Maybe String -> Maybe String -> Maybe String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+buildRun emitOnly printResult dir outM pkgM entryM o =
   do
-    workspaceR <- loadWorkspace dir
-    case workspaceR of
+    exists <- fsFileExists dir
+    isFile <- if exists then fmap not (fsIsDirectory dir) else pure False
+    if isFile then
+      buildFileRun emitOnly printResult dir outM o
+    else
+      do
+        workspaceR <- loadWorkspace dir
+        case workspaceR of
+          ErrC e => printDiag o e
+          OkC workspace =>
+            do
+              -- 显式入口可以指向任何文件，不要求包有 app 声明。
+              libOnly <-
+                case entryM of
+                  Just _ => pure False
+                  Nothing => isSingleLibraryPackage (workspaceAllPackages workspace)
+              if libOnly then
+                withOpts o $ printErr $ libraryOnlyMessage $ workspaceAllPackages workspace
+              else
+                case selectBuildTargets pkgM (workspaceAllPackages workspace) of
+                  ErrC e => printDiag o e
+                  OkC targets =>
+                    do
+                      nameOk <- validateAppName o.optAppName targets
+                      case nameOk of
+                        ErrC e => printDiag o e
+                        OkC _ => buildTargets emitOnly (workspaceMultiOut workspace) outM entryM targets 0 o
+
+-- | 单文件构建（原 `compile` 的入口面）：产物名固定 `prog`，输出到 `--out`（缺省 `.output`）。
+buildFileRun : {r : Row} -> Bool -> Bool -> String -> Maybe String -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+buildFileRun emitOnly printResult path outM o =
+  do
+    absolute <- absolutePath path
+    ctxR <- contextForFile absolute
+    case ctxR of
       ErrC e => printDiag o e
-      OkC workspace =>
-        do
-          -- 显式入口可以指向任何文件，不要求包有 app 声明。
-          libOnly <-
-            case entryM of
-              Just _ => pure False
-              Nothing => isSingleLibraryPackage (workspaceAllPackages workspace)
-          if libOnly then
-            withOpts o $ printErr $ libraryOnlyMessage $ workspaceAllPackages workspace
-          else
-            case selectBuildTargets pkgM (workspaceAllPackages workspace) of
-              ErrC e => printDiag o e
-              OkC targets =>
-                do
-                  nameOk <- validateAppName o.optAppName targets
-                  case nameOk of
-                    ErrC e => printDiag o e
-                    OkC _ => buildTargets noCompile (workspaceMultiOut workspace) outM entryM targets 0 o
+      OkC ctx0 =>
+        let
+          ctx = contextWithRelease o.optRelease ctx0
+          o1 = applyDiagConfig (contextPackageOf ctx) o
+          outDir = defaultOutputDir outM
+          name = "prog"
+        in do
+          r <- compileBackendWithObs (cliOptLevel o1) ctx o1.optTarget absolute printResult outDir o1.optObsSample
+          case r of
+            ErrC e =>
+              do
+                _ <- cleanOutDir outM outDir
+                printDiag o1 e
+            OkC p =>
+              let
+                scriptPath = "${outDir}/build.sh"
+                scriptBytes = backendBuildScript o1.optTarget name (firstOf p) o1.optWasmOpt
+                artifactPath = backendArtifactPath o1.optTarget outDir name
+              in do
+                _ <- fsWriteFile scriptPath scriptBytes
+                code <-
+                  if emitOnly then
+                    do
+                      _ <- consolePrint "wrote ${scriptPath}\n"
+                      pure 0
+                  else
+                    do
+                      _ <- if backendNeedsBinDir o1.optTarget then ensureDirPath "${outDir}/bin" else pure 0
+                      c <- childRunIn outDir ["sh", "build.sh"]
+                      if c == 0 then
+                        do
+                          _ <- consolePrint "wrote ${artifactPath}\n"
+                          pure 0
+                      else
+                        do
+                          _ <- consolePrint (backendBuildFailedMsg o1.optTarget c)
+                          pure 1
+                if code == 0 then
+                  finishWarningsDir (secondOf p) o1 outDir 0
+                else
+                  do
+                    _ <- cleanOutDir outM outDir
+                    pure (1, o1)
+
+defaultOutputDir : Maybe String -> String
+defaultOutputDir (Just dir) = dir
+defaultOutputDir Nothing = ".output"
 
 -- | `--app-name` 必须至少匹配一个待构建包的 app（workspace 里没有该 app 的成员跳过）。
 validateAppName : {r : Row} -> Maybe String -> List Package -> Eff (EffLabel FsOp :: r) (Check Int)
@@ -2234,7 +2303,7 @@ isSingleLibraryPackage _ = pure False
 
 libraryOnlyMessage : List Package -> String
 libraryOnlyMessage (pkg :: _) =
-  "library package ${packageName pkg} has no app declaration (pack requires an executable package; use build for libraries)"
+  "library package ${packageName pkg} has no app declaration (build requires an executable package; use elab for libraries)"
 libraryOnlyMessage [] = "no package to build"
 
 selectBuildTargets : Maybe String -> List Package -> Check (List Package)
@@ -2302,9 +2371,9 @@ backendBuildFailedMsg : String -> Int -> String
 backendBuildFailedMsg "native" c = "native link failed: cc exited ${strFromInt c}\n"
 backendBuildFailedMsg _ c = "wasm assembly failed: build.sh exited ${strFromInt c}\n"
 
--- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--no-compile`
+-- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--emit-only`
 -- 时跑 build.sh 链接 / 汇编，再统一消费告警。
-buildBackendOne : {r : Row} -> PackageContext -> String -> String -> String -> String -> Bool -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
+buildBackendOne : {r : Row} -> PackageContext -> String -> String -> String -> String -> Bool -> Maybe String -> Package -> CliOpts -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Int, CliOpts)
 buildBackendOne ctx target entry name outDir noCompile outM pkg o =
   let
     scriptPath = "${outDir}/build.sh"

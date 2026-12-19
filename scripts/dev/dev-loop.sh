@@ -93,7 +93,7 @@ OUT="$ROOT/packages/vuna/.output"
 
 if [ "$no_build" -eq 0 ]; then
   log "build vuna"
-  "$COMPILER" pack --target native --out "$OUT" "$ROOT/packages/vuna"
+  "$COMPILER" build --target native --out "$OUT" "$ROOT/packages/vuna"
 fi
 
 BIN="$OUT/bin/vuna"
