@@ -1586,11 +1586,11 @@ resolveDecl modules label prefix ns imports d =
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
         (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Base.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 
-resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> Field -> Check Field
-resolveRecordField modules label prefix ns imports (Field fname ty r) =
+resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> FieldDecl -> Check FieldDecl
+resolveRecordField modules label prefix ns imports (FieldDecl fname ty r) =
   Vunac.Base.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (checkBinder label fname))
-    (\_ => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Field fname ty2 r)))
+    (\_ => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (FieldDecl fname ty2 r)))
 
 resolveClassMethod : List Module -> String -> String -> Namespaces -> List Import -> List String -> ClassMethod -> Check ClassMethod
 resolveClassMethod modules label prefix ns imports bound (ClassMethod mname ctx ty r) =

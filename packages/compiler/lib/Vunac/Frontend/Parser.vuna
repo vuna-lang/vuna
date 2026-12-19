@@ -367,7 +367,7 @@ semParsedDecl _ = Nothing
 semCtor : Ctor -> Maybe CstSem
 semCtor c = Just (SemCtor c)
 
-semField : Field -> Maybe CstSem
+semField : FieldDecl -> Maybe CstSem
 semField f = Just (SemField f)
 
 semMethod : ClassMethod -> Maybe CstSem
@@ -1952,7 +1952,7 @@ parseRecord lin st ds =
           )
     )
 
-parseFields : PState -> Check (List Field, PState)
+parseFields : PState -> Check (List FieldDecl, PState)
 parseFields st =
   if isEof st then
     OkC ([], st)
@@ -1960,7 +1960,7 @@ parseFields st =
     case peekPos st of
       Pos _line col _ _ => if layoutContinuesAt st col then withLayout (LayoutBlock col) st (\stF => parseFieldList (stateFuel stF) stF col) else OkC ([], st)
 
-parseFieldList : Int -> PState -> Int -> Check (List Field, PState)
+parseFieldList : Int -> PState -> Int -> Check (List FieldDecl, PState)
 parseFieldList fuel st fieldCol =
   if fuel <= 0 then
     icFuel "parser"
@@ -1971,14 +1971,14 @@ parseFieldList fuel st fieldCol =
       Pos _line col _ _ => if col == fieldCol then Vunac.Base.Check.step (parseField st) (\fld, st1 => Vunac.Base.Check.step (parseFieldList (fuel - 1) st1 fieldCol) (\rest, st2 => OkC ((::) fld rest, st2))) else if col > fieldCol then ps0 st UnexpectedIndentInRecord else OkC ([], st)
 
 -- | 一个记录字段（`name : Ty`）；单独成节点是因为注释可以挂在字段上。
-parseField : PState -> Check (Field, PState)
+parseField : PState -> Check (FieldDecl, PState)
 parseField st = withExtent CstFieldKind semField st (\st0 => parseFieldBody st0 st0.openNodeId)
 
-parseFieldBody : PState -> Int -> Check (Field, PState)
+parseFieldBody : PState -> Int -> Check (FieldDecl, PState)
 parseFieldBody st nid =
   Vunac.Base.Check.step
     (expectDottedIdent st)
-    (\name, st1 => Vunac.Base.Check.bind (expectSym st1 ":") (\st2 => Vunac.Base.Check.step (parseExpr (stateFuel st2) st2) (\ty, st3 => Vunac.Base.Check.bind (rejectCtxSuffix st3) (\st3b => OkC (Field name ty (NodeRef nid (spanOf st st3)), st3b)))))
+    (\name, st1 => Vunac.Base.Check.bind (expectSym st1 ":") (\st2 => Vunac.Base.Check.step (parseExpr (stateFuel st2) st2) (\ty, st3 => Vunac.Base.Check.bind (rejectCtxSuffix st3) (\st3b => OkC (FieldDecl name ty (NodeRef nid (spanOf st st3)), st3b)))))
 
 -- `deriving via field (C...)` 的 `via`/`field` 是上下文标识符，不进关键字表。
 -- | 当前 token 是否是指定名字的标识符（`via`/`field` 等上下文关键字用）。

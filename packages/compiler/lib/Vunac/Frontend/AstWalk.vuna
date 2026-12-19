@@ -102,7 +102,7 @@ ctorTypes : List Ctor -> List Expr
 ctorTypes [] = []
 ctorTypes (c :: rest) = c.ctorType :: ctorTypes rest
 
-fieldTypes : List Field -> List Expr
+fieldTypes : List FieldDecl -> List Expr
 fieldTypes [] = []
 fieldTypes (f :: rest) = f.fieldType :: fieldTypes rest
 
@@ -545,12 +545,12 @@ mapCtors f (c :: rest) =
     (f c.ctorType)
     (\ty2 => Vunac.Base.Check.bind (mapCtors f rest) (\rest2 => OkC (Ctor c.ctorName ty2 c.ctorArity c.ctorRef :: rest2)))
 
-mapFields : (Expr -> Check Expr) -> List Field -> Check (List Field)
+mapFields : (Expr -> Check Expr) -> List FieldDecl -> Check (List FieldDecl)
 mapFields _ [] = OkC []
 mapFields f (field :: rest) =
   Vunac.Base.Check.bind
     (f field.fieldType)
-    (\ty2 => Vunac.Base.Check.bind (mapFields f rest) (\rest2 => OkC (Field field.fieldName ty2 field.fieldRef :: rest2)))
+    (\ty2 => Vunac.Base.Check.bind (mapFields f rest) (\rest2 => OkC (FieldDecl field.fieldName ty2 field.fieldRef :: rest2)))
 
 mapClassMethods : (Expr -> Check Expr) -> List ClassMethod -> Check (List ClassMethod)
 mapClassMethods _ [] = OkC []
