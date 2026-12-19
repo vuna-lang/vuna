@@ -4,6 +4,7 @@
 
 ```console
 nix develop
+# 在副 worktree 内
 git switch -c <type>/<slug> origin/main
 # 改代码；必要时运行 smoke/ 或目标命令
 scripts/gate.sh local
@@ -13,5 +14,5 @@ git rebase -i origin/main
 
 - 提交信息：`type(scope): 中文描述`，一次提交做一件事。
 - 分支名：`feat/`、`fix/`、`docs/`、`chore/`、`refactor/`、`test/`。
-- 不直推 `main`；合并前保持线性历史。
+- 改动只在副 worktree 内进行，主工作区只读；不直推 `main`，合并前保持线性历史。
 - `pre-commit` 可用 `git config core.hooksPath .githooks` 启用（treefmt，非 Vuna 源码）。
