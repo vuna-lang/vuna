@@ -2375,7 +2375,17 @@ parseInfix fuel nid st lhs =
 arrowRowAhead : PState -> Bool
 arrowRowAhead st =
   case st.toksOf of
-    _ :: (PTok (TSym "{") _) :: rest =>
+    _ :: rest => arrowRowToksAhead rest
+    _ => False
+
+-- | 已消费 `->` 后，当前位置是否紧跟效应行 `{`（隐式 Pi binder 后的零参效应函数用）。
+arrowRowAfterArrowAhead : PState -> Bool
+arrowRowAfterArrowAhead st = arrowRowToksAhead st.toksOf
+
+arrowRowToksAhead : List PTok -> Bool
+arrowRowToksAhead toks =
+  case toks of
+    (PTok (TSym "{") _) :: rest =>
       case rest of
         (PTok (TSym "}") _) :: _ => True
         (PTok (TSym "|") _) :: _ => True
@@ -2823,7 +2833,38 @@ parsePiBinder fuel st qty names implicit openSym closeSym =
   else
     Vunac.Base.Check.bind
       (expectSym st openSym)
-      (\st1 => Vunac.Base.Check.bind (consumeQty st1 qty) (\st2 => Vunac.Base.Check.step (parsePiNames (fuel - 1) st2) (\names2, st3 => Vunac.Base.Check.bind (expectSym st3 ":") (\st4 => Vunac.Base.Check.step (parseExpr (fuel - 1) st4) (\dom, st5 => Vunac.Base.Check.bind (expectSym st5 closeSym) (\st6 => Vunac.Base.Check.bind (expectSym st6 "->") (\st7 => Vunac.Base.Check.step (parseExpr (fuel - 1) st7) (\cod, st8 => OkC (foldPiNames names2 implicit qty dom cod (detachedNodeRef (spanOf st st8)), st8)))))))))
+      (\st1 =>
+        Vunac.Base.Check.bind (consumeQty st1 qty) (
+            \st2 =>
+              Vunac.Base.Check.step (parsePiNames (fuel - 1) st2) (
+                  \names2, st3 =>
+                    Vunac.Base.Check.bind (expectSym st3 ":") (
+                        \st4 =>
+                          Vunac.Base.Check.step (parseExpr (fuel - 1) st4) (
+                              \dom, st5 =>
+                                Vunac.Base.Check.bind (expectSym st5 closeSym) (
+                                    \st6 =>
+                                      Vunac.Base.Check.bind (expectSym st6 "->") (
+                                          \st7 =>
+                                            Vunac.Base.Check.step (parsePiCod (fuel - 1) st7) (
+                                                \cod, st8 =>
+                                                  OkC (foldPiNames names2 implicit qty dom cod (detachedNodeRef (spanOf st st8)), st8)
+                                              )
+                                        )
+                                  )
+                            )
+                      )
+                )
+          )
+        )
+
+-- | Pi binder 的余域：`->` 后可紧跟箭头效应行（`{r : Row} ->{F | r} B`），也可普通表达式。
+parsePiCod : Int -> PState -> Check (Expr, PState)
+parsePiCod fuel st =
+  if arrowRowAfterArrowAhead st then
+    parseArrowRowCod (fuel - 1) st
+  else
+    parseExpr (fuel - 1) st
 
 -- 连续的标识符（lookahead 已确认它们后面紧跟 `:`）。
 parsePiNames : Int -> PState -> Check (List String, PState)
