@@ -5,11 +5,11 @@ module Vunac.Driver.Target where
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
-import Vunac.Base.ErrorCatalog.Codegen
-import Vunac.Base.EnvVar
-import Vunac.Base.Walk
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
+import Vunac.Common.ErrorCatalog.Codegen
+import Vunac.Common.EnvVar
+import Vunac.Common.Walk
 import Vunac.Driver.Compile
 import Vunac.Driver.Compile.IrStore
 import Vunac.Driver.Compile.NativeStore
@@ -69,7 +69,7 @@ export lowerProgramForCodegen : Bool -> String -> List DtData -> List DtDef -> L
 lowerProgramForCodegen True entryMain datas defs globals =
   lowerProgramCheckedOf datas defs globals entryMain
 lowerProgramForCodegen False entryMain datas defs globals =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mkLwEnv datas defs globals "")
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env))
 

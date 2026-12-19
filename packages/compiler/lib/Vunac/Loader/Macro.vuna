@@ -9,8 +9,8 @@ module Vunac.Loader.Macro where
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog.Resolve
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog.Resolve
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk
 import Vunac.Frontend.Reserved
@@ -82,7 +82,7 @@ buildTable tiers = buildTiers tiers emptyMacroTable
 buildTiers : List (List MacroDef) -> MacroTable -> Check MacroTable
 buildTiers [] acc = OkC acc
 buildTiers (tier :: rest) acc =
-  Vunac.Base.Check.bind (uniqueTier tier []) (\kept => buildTiers rest (appendDefs acc kept))
+  Vunac.Common.Check.bind (uniqueTier tier []) (\kept => buildTiers rest (appendDefs acc kept))
 
 -- 同层去重 + 歧义检查：返回本层可加入的定义（保持出现顺序）。
 -- | 同层去重 / 歧义检查。
@@ -137,7 +137,7 @@ macroDeclOfDef d = MacroDecl d.macroDefName d.macroDefParams d.macroDefBody d.ma
 -- binder 换名。重名宏 / 保留名在这里报错。
 export processDecls : MacroSite -> List MacroDecl -> Check (List MacroDef)
 processDecls site decls =
-  Vunac.Base.Check.bind (checkNames decls) (\_ => processDeclsGo site decls [])
+  Vunac.Common.Check.bind (checkNames decls) (\_ => processDeclsGo site decls [])
 
 -- | 模块内宏重名 / 保留名检查。
 checkNames : List MacroDecl -> Check (List MacroDecl)
@@ -148,7 +148,7 @@ checkNames (d :: rest) =
   else if hasDeclName rest d.macroName then
     rnAt1 (macroDeclSpan d) (DuplicateMacro d.macroName) d.macroName
   else
-    Vunac.Base.Check.bind (checkNames rest) (\_ => OkC (d :: rest))
+    Vunac.Common.Check.bind (checkNames rest) (\_ => OkC (d :: rest))
 
 -- | 剩余声明里是否已有同名字。
 hasDeclName : List MacroDecl -> String -> Bool
@@ -159,9 +159,9 @@ hasDeclName (d :: rest) name = if d.macroName == name then True else hasDeclName
 processDeclsGo : MacroSite -> List MacroDecl -> List MacroDef -> Check (List MacroDef)
 processDeclsGo _ [] acc = OkC (reverse acc)
 processDeclsGo site (d :: rest) acc =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkParams site d)
-    (\_ => Vunac.Base.Check.bind (reorderExpr site.macroSiteFixity d.macroBody) (\body => Vunac.Base.Check.bind (processExpr macroResolveFuel site d.macroName d.macroParams [] body) (\body2 => processDeclsGo site rest (MacroDef d.macroName d.macroParams body2 d.macroRef site.macroSiteModule :: acc))))
+    (\_ => Vunac.Common.Check.bind (reorderExpr site.macroSiteFixity d.macroBody) (\body => Vunac.Common.Check.bind (processExpr macroResolveFuel site d.macroName d.macroParams [] body) (\body2 => processDeclsGo site rest (MacroDef d.macroName d.macroParams body2 d.macroRef site.macroSiteModule :: acc))))
 
 -- | 参数表检查。
 checkParams : MacroSite -> MacroDecl -> Check (List String)
@@ -176,7 +176,7 @@ checkParamsGo site d (p :: rest) =
   else if memName p rest then
     rnAt2 (macroDeclSpan d) (DuplicateMacroParam d.macroName p) d.macroName p
   else
-    Vunac.Base.Check.bind (checkParamsGo site d rest) (\_ => OkC (p :: rest))
+    Vunac.Common.Check.bind (checkParamsGo site d rest) (\_ => OkC (p :: rest))
 
 -- ---------------------------------------------------------------
 -- 模板处理：自由名 → 定义点；模板 binder → `#macro…`
@@ -195,52 +195,52 @@ processExpr fuel site macroName params env expr =
       EStr s ref => OkC (EStr s ref)
       EFloat raw ref => OkC (EFloat raw ref)
       ELam ps body ref =>
-        Vunac.Base.Check.bind (processLamParams site macroName params env ps []) (
+        Vunac.Common.Check.bind (processLamParams site macroName params env ps []) (
             \r =>
               case r of
-                (ps2, env2) => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (ELam ps2 body2 ref))
+                (ps2, env2) => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (ELam ps2 body2 ref))
           )
-      EApp fn args ref => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env fn) (\fn2 => Vunac.Base.Check.bind (processExprList (fuel - 1) site macroName params env args) (\args2 => OkC (EApp fn2 args2 ref)))
+      EApp fn args ref => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env fn) (\fn2 => Vunac.Common.Check.bind (processExprList (fuel - 1) site macroName params env args) (\args2 => OkC (EApp fn2 args2 ref)))
       EPi name implicit qty dom cod ref =>
-        Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env dom) (
+        Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env dom) (
             \dom2 =>
               if name == "_" then
-                Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
+                Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
               else if isSynthName name then
-                Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params ((name, name) :: env) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
+                Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params ((name, name) :: env) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
               else if memName name params then
                 rnAt2 (nodeRefSpan ref) (MacroParamShadow name macroName) name macroName
               else
                 let
                   fresh = macroBinderName site.macroSiteModule macroName ("pi" ++ strFromInt (nodeRefId ref))
                   env2 = (name, fresh) :: env
-                in Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EPi fresh implicit qty dom2 cod2 ref))
+                in Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EPi fresh implicit qty dom2 cod2 ref))
           )
       ELet binds body rec_ ref =>
         if rec_ then
-          Vunac.Base.Check.bind (processLetRec (fuel - 1) site macroName params env binds body) (
+          Vunac.Common.Check.bind (processLetRec (fuel - 1) site macroName params env binds body) (
               \r =>
                 case r of
                   (binds2, body2) => OkC (ELet binds2 body2 rec_ ref)
             )
         else
-          Vunac.Base.Check.bind (processLetSeq (fuel - 1) site macroName params env binds body) (
+          Vunac.Common.Check.bind (processLetSeq (fuel - 1) site macroName params env binds body) (
               \r =>
                 case r of
                   (binds2, body2) => OkC (ELet binds2 body2 rec_ ref)
             )
-      ECase scrut alts ref => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env scrut) (\scrut2 => Vunac.Base.Check.bind (processAlts (fuel - 1) site macroName params env alts) (\alts2 => OkC (ECase scrut2 alts2 ref)))
-      EIf c t e ref => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env c) (\c2 => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env t) (\t2 => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env e) (\e2 => OkC (EIf c2 t2 e2 ref))))
-      EField base fname ref => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => OkC (EField b fname ref))
-      ERecord name fields ref => Vunac.Base.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Vunac.Base.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecord (qualifyResult name name2) fs ref)))
-      ERecUpdate base fields ref => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => Vunac.Base.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecUpdate b fs ref)))
+      ECase scrut alts ref => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env scrut) (\scrut2 => Vunac.Common.Check.bind (processAlts (fuel - 1) site macroName params env alts) (\alts2 => OkC (ECase scrut2 alts2 ref)))
+      EIf c t e ref => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env c) (\c2 => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env t) (\t2 => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env e) (\e2 => OkC (EIf c2 t2 e2 ref))))
+      EField base fname ref => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => OkC (EField b fname ref))
+      ERecord name fields ref => Vunac.Common.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Vunac.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecord (qualifyResult name name2) fs ref)))
+      ERecUpdate base fields ref => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => Vunac.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecUpdate b fs ref)))
       EDo stmts ref =>
-        Vunac.Base.Check.bind (processDo (fuel - 1) site macroName params env stmts) (
+        Vunac.Common.Check.bind (processDo (fuel - 1) site macroName params env stmts) (
             \r =>
               case r of
                 (stmts2, _) => OkC (EDo stmts2 ref)
           )
-      EInterp parts ref => Vunac.Base.Check.bind (mapInterpExpr (processExpr (fuel - 1) site macroName params env) parts) (\ps => OkC (EInterp ps ref))
+      EInterp parts ref => Vunac.Common.Check.bind (mapInterpExpr (processExpr (fuel - 1) site macroName params env) parts) (\ps => OkC (EInterp ps ref))
 
 -- | 逐项处理模板表达式。
 processExprList : Int -> MacroSite -> String -> List String -> List (String, String) -> List Expr -> Check (List Expr)
@@ -249,9 +249,9 @@ processExprList fuel site macroName params env (e :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (processExpr (fuel - 1) site macroName params env e)
-      (\e2 => Vunac.Base.Check.bind (processExprList (fuel - 1) site macroName params env rest) (\rest2 => OkC (e2 :: rest2)))
+      (\e2 => Vunac.Common.Check.bind (processExprList (fuel - 1) site macroName params env rest) (\rest2 => OkC (e2 :: rest2)))
 
 -- 自由名：模板 binder 先换名；参数洞原样；洞 / 隐藏原语 / 内部名原样；其余在定义点解析。
 -- | 单个名字：改名 / 参数洞 / 定义点解析。
@@ -281,7 +281,7 @@ qualifyVar : MacroSite -> List String -> List (String, String) -> String -> Node
 qualifyVar site params env name ref =
   let
     scope = append params (map firstOf env)
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (resolveGlobal site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports scope name)
     (\resolved => OkC (EVar (qualifyResult name resolved) ref))
 
@@ -324,10 +324,10 @@ processAlts fuel site macroName params env (a :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind (resolveRenamePat site macroName params env a.altPat) (
+    Vunac.Common.Check.bind (resolveRenamePat site macroName params env a.altPat) (
         \r =>
           case r of
-            (pat2, added) => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params (append added env) a.altBody) (\body2 => Vunac.Base.Check.bind (processAlts (fuel - 1) site macroName params env rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
+            (pat2, added) => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params (append added env) a.altBody) (\body2 => Vunac.Common.Check.bind (processAlts (fuel - 1) site macroName params env rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
       )
 
 -- | 顺序 let 绑定。
@@ -337,13 +337,13 @@ processLetSeq fuel site macroName params env binds body =
     icFuel "macro expansion"
   else
     case binds of
-      [] => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env body) (\b => OkC ([], b))
+      [] => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env body) (\b => OkC ([], b))
       b :: rest =>
-        Vunac.Base.Check.bind (processBinding (fuel - 1) site macroName params env b) (
+        Vunac.Common.Check.bind (processBinding (fuel - 1) site macroName params env b) (
             \r =>
               case r of
                 (b2, added) =>
-                  Vunac.Base.Check.bind (processLetSeq (fuel - 1) site macroName params (append added env) rest body) (
+                  Vunac.Common.Check.bind (processLetSeq (fuel - 1) site macroName params (append added env) rest body) (
                       \rr =>
                         case rr of
                           (bs2, body2) => OkC (b2 :: bs2, body2)
@@ -356,13 +356,13 @@ processLetRec fuel site macroName params env binds body =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind (collectRecPats (fuel - 1) site macroName params env binds) (
+    Vunac.Common.Check.bind (collectRecPats (fuel - 1) site macroName params env binds) (
         \r =>
           case r of
             (binds2, added) =>
               let
                 env2 = append added env
-              in Vunac.Base.Check.bind (processRecValues (fuel - 1) site macroName params env2 binds binds2) (\binds3 => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (binds3, body2)))
+              in Vunac.Common.Check.bind (processRecValues (fuel - 1) site macroName params env2 binds binds2) (\binds3 => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (binds3, body2)))
       )
 
 -- | 递归组先收集所有 binder 的卫生名。
@@ -372,11 +372,11 @@ collectRecPats fuel site macroName params env (b :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind (resolveRenamePat site macroName params env b.bindPat) (
+    Vunac.Common.Check.bind (resolveRenamePat site macroName params env b.bindPat) (
         \r =>
           case r of
             (pat2, added) =>
-              Vunac.Base.Check.bind (collectRecPats (fuel - 1) site macroName params env rest) (
+              Vunac.Common.Check.bind (collectRecPats (fuel - 1) site macroName params env rest) (
                   \rr =>
                     case rr of
                       (bs2, added2) => OkC (Binding pat2 b.bindValue b.bindSig b.bindRef :: bs2, append added added2)
@@ -391,9 +391,9 @@ processRecValues fuel site macroName params env (b :: rest) (b2 :: rest2) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (processBindingSig (fuel - 1) site macroName params env b.bindSig)
-      (\sig2 => Vunac.Base.Check.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (\value2 => Vunac.Base.Check.bind (processRecValues (fuel - 1) site macroName params env rest rest2) (\tail => OkC (Binding b2.bindPat value2 sig2 b.bindRef :: tail))))
+      (\sig2 => Vunac.Common.Check.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (\value2 => Vunac.Common.Check.bind (processRecValues (fuel - 1) site macroName params env rest rest2) (\tail => OkC (Binding b2.bindPat value2 sig2 b.bindRef :: tail))))
 
 -- | 单条绑定：值 / 签名处理 + 模式换名。
 processBinding : Int -> MacroSite -> String -> List String -> List (String, String) -> Binding -> Check (Binding, List (String, String))
@@ -401,11 +401,11 @@ processBinding fuel site macroName params env b =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind (processBindingSig (fuel - 1) site macroName params env b.bindSig) (
+    Vunac.Common.Check.bind (processBindingSig (fuel - 1) site macroName params env b.bindSig) (
         \sig2 =>
-          Vunac.Base.Check.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (
+          Vunac.Common.Check.bind (processBindingValue (fuel - 1) site macroName params env b.bindValue) (
               \value2 =>
-                Vunac.Base.Check.bind (resolveRenamePat site macroName params env b.bindPat) (
+                Vunac.Common.Check.bind (resolveRenamePat site macroName params env b.bindPat) (
                     \r =>
                       case r of
                         (pat2, added) => OkC (Binding pat2 value2 sig2 b.bindRef, added)
@@ -420,9 +420,9 @@ processBindingSig fuel site macroName params env (Just s) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind
-      (Vunac.Base.Check.traverse (\cx => processExpr (fuel - 1) site macroName params env cx) s.sigCtx)
-      (\ctx2 => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env s.sigType) (\ty2 => OkC (Just (BindingSig ctx2 ty2 s.sigRef))))
+    Vunac.Common.Check.bind
+      (Vunac.Common.Check.traverse (\cx => processExpr (fuel - 1) site macroName params env cx) s.sigCtx)
+      (\ctx2 => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env s.sigType) (\ty2 => OkC (Just (BindingSig ctx2 ty2 s.sigRef))))
 
 -- | 绑定右值处理（含局部函数组）。
 processBindingValue : Int -> MacroSite -> String -> List String -> List (String, String) -> BindingValue -> Check BindingValue
@@ -430,14 +430,14 @@ processBindingValue fuel site macroName params env (BVal e) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (processExpr (fuel - 1) site macroName params env e)
       (\e2 => OkC (BVal e2))
 processBindingValue fuel site macroName params env (BClauses clauses) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (processClauses (fuel - 1) site macroName params env clauses)
       (\cs => OkC (BClauses cs))
 
@@ -448,10 +448,10 @@ processClauses fuel site macroName params env (c :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind (processLocalPats (fuel - 1) site macroName params env c.lcPats) (
+    Vunac.Common.Check.bind (processLocalPats (fuel - 1) site macroName params env c.lcPats) (
         \r =>
           case r of
-            (pats2, added) => Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params (append added env) c.lcBody) (\body2 => Vunac.Base.Check.bind (processClauses (fuel - 1) site macroName params env rest) (\rest2 => OkC (LocalClause pats2 body2 c.lcRef c.lcHead :: rest2)))
+            (pats2, added) => Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params (append added env) c.lcBody) (\body2 => Vunac.Common.Check.bind (processClauses (fuel - 1) site macroName params env rest) (\rest2 => OkC (LocalClause pats2 body2 c.lcRef c.lcHead :: rest2)))
       )
 
 -- | 局部函数参数模式处理。
@@ -461,11 +461,11 @@ processLocalPats fuel site macroName params env (p :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind (resolveRenamePat site macroName params env p) (
+    Vunac.Common.Check.bind (resolveRenamePat site macroName params env p) (
         \r =>
           case r of
             (p2, added) =>
-              Vunac.Base.Check.bind (processLocalPats (fuel - 1) site macroName params env rest) (
+              Vunac.Common.Check.bind (processLocalPats (fuel - 1) site macroName params env rest) (
                   \rr =>
                     case rr of
                       (ps2, added2) => OkC (p2 :: ps2, append added added2)
@@ -481,13 +481,13 @@ processDo fuel site macroName params env (s :: rest) =
   else
     case s of
       DBind pat e ref =>
-        Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env e) (
+        Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env e) (
             \e2 =>
-              Vunac.Base.Check.bind (resolveRenamePat site macroName params env pat) (
+              Vunac.Common.Check.bind (resolveRenamePat site macroName params env pat) (
                   \r =>
                     case r of
                       (pat2, added) =>
-                        Vunac.Base.Check.bind (processDo (fuel - 1) site macroName params (append added env) rest) (
+                        Vunac.Common.Check.bind (processDo (fuel - 1) site macroName params (append added env) rest) (
                             \rr =>
                               case rr of
                                 (rest2, _) => OkC (DBind pat2 e2 ref :: rest2, env)
@@ -495,20 +495,20 @@ processDo fuel site macroName params env (s :: rest) =
                 )
           )
       DExpr e ref =>
-        Vunac.Base.Check.bind (processExpr (fuel - 1) site macroName params env e) (
+        Vunac.Common.Check.bind (processExpr (fuel - 1) site macroName params env e) (
             \e2 =>
-              Vunac.Base.Check.bind (processDo (fuel - 1) site macroName params env rest) (
+              Vunac.Common.Check.bind (processDo (fuel - 1) site macroName params env rest) (
                   \rr =>
                     case rr of
                       (rest2, _) => OkC (DExpr e2 ref :: rest2, env)
                 )
           )
       DLet binds ref =>
-        Vunac.Base.Check.bind (processLetStmt (fuel - 1) site macroName params env binds) (
+        Vunac.Common.Check.bind (processLetStmt (fuel - 1) site macroName params env binds) (
             \r =>
               case r of
                 (binds2, added) =>
-                  Vunac.Base.Check.bind (processDo (fuel - 1) site macroName params (append added env) rest) (
+                  Vunac.Common.Check.bind (processDo (fuel - 1) site macroName params (append added env) rest) (
                       \rr =>
                         case rr of
                           (rest2, _) => OkC (DLet binds2 ref :: rest2, env)
@@ -522,11 +522,11 @@ processLetStmt fuel site macroName params env (b :: rest) =
   if fuel <= 0 then
     icFuel "macro expansion"
   else
-    Vunac.Base.Check.bind (processBinding (fuel - 1) site macroName params env b) (
+    Vunac.Common.Check.bind (processBinding (fuel - 1) site macroName params env b) (
         \r =>
           case r of
             (b2, added) =>
-              Vunac.Base.Check.bind (processLetStmt (fuel - 1) site macroName params (append added env) rest) (
+              Vunac.Common.Check.bind (processLetStmt (fuel - 1) site macroName params (append added env) rest) (
                   \rr =>
                     case rr of
                       (bs2, added2) => OkC (b2 :: bs2, append added added2)
@@ -539,7 +539,7 @@ processLetStmt fuel site macroName params env (b :: rest) =
 -- | 模式先按定义点解析构造子，再换 binder 名。
 resolveRenamePat : MacroSite -> String -> List String -> List (String, String) -> Pat -> Check (Pat, List (String, String))
 resolveRenamePat site macroName params env pat =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (resolvePattern macroResolveFuel site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports pat)
     (
       \r =>
@@ -565,13 +565,13 @@ renamePat _ _ _ _ (PInt n ref) = OkC (PInt n ref, [])
 renamePat _ _ _ _ (PStr s ref) = OkC (PStr s ref, [])
 renamePat site macroName params env (PAs name inner ref) =
   if name == "_" then
-    Vunac.Base.Check.bind (renamePat site macroName params env inner) (
+    Vunac.Common.Check.bind (renamePat site macroName params env inner) (
         \r =>
           case r of
             (p2, added) => OkC (PAs name p2 ref, added)
       )
   else if isSynthName name then
-    Vunac.Base.Check.bind (renamePat site macroName params ((name, name) :: env) inner) (
+    Vunac.Common.Check.bind (renamePat site macroName params ((name, name) :: env) inner) (
         \r =>
           case r of
             (p2, added) => OkC (PAs name p2 ref, (name, name) :: added)
@@ -581,19 +581,19 @@ renamePat site macroName params env (PAs name inner ref) =
   else
     let
       fresh = macroBinderName site.macroSiteModule macroName ("as" ++ strFromInt (nodeRefId ref))
-    in Vunac.Base.Check.bind (renamePat site macroName params env inner) (
+    in Vunac.Common.Check.bind (renamePat site macroName params env inner) (
         \r =>
           case r of
             (p2, added) => OkC (PAs fresh p2 ref, (name, fresh) :: added)
       )
 renamePat site macroName params env (PCon name pats ref) =
-  Vunac.Base.Check.bind (renamePatList site macroName params env pats) (
+  Vunac.Common.Check.bind (renamePatList site macroName params env pats) (
       \r =>
         case r of
           (ps2, added) => OkC (PCon (wrapResolvedName name) ps2 ref, added)
     )
 renamePat site macroName params env (PRecord name fields ref) =
-  Vunac.Base.Check.bind (renamePatFields site macroName params env fields) (
+  Vunac.Common.Check.bind (renamePatFields site macroName params env fields) (
       \r =>
         case r of
           (fs2, added) =>
@@ -604,11 +604,11 @@ renamePat site macroName params env (PRecord name fields ref) =
 renamePatList : MacroSite -> String -> List String -> List (String, String) -> List Pat -> Check (List Pat, List (String, String))
 renamePatList _ _ _ _ [] = OkC ([], [])
 renamePatList site macroName params env (p :: rest) =
-  Vunac.Base.Check.bind (renamePat site macroName params env p) (
+  Vunac.Common.Check.bind (renamePat site macroName params env p) (
       \r =>
         case r of
           (p2, added) =>
-            Vunac.Base.Check.bind (renamePatList site macroName params env rest) (
+            Vunac.Common.Check.bind (renamePatList site macroName params env rest) (
                 \rr =>
                   case rr of
                     (ps2, added2) => OkC (p2 :: ps2, append added added2)
@@ -619,11 +619,11 @@ renamePatList site macroName params env (p :: rest) =
 renamePatFields : MacroSite -> String -> List String -> List (String, String) -> List (String, Pat) -> Check (List (String, Pat), List (String, String))
 renamePatFields _ _ _ _ [] = OkC ([], [])
 renamePatFields site macroName params env (f :: rest) =
-  Vunac.Base.Check.bind (renamePat site macroName params env (secondOf f)) (
+  Vunac.Common.Check.bind (renamePat site macroName params env (secondOf f)) (
       \r =>
         case r of
           (p2, added) =>
-            Vunac.Base.Check.bind (renamePatFields site macroName params env rest) (
+            Vunac.Common.Check.bind (renamePatFields site macroName params env rest) (
                 \rr =>
                   case rr of
                     (fs2, added2) => OkC ((firstOf f, p2) :: fs2, append added added2)

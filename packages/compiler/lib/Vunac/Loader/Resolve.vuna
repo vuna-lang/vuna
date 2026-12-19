@@ -7,31 +7,31 @@ module Vunac.Loader.Resolve where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.ErrorCatalog.LexParse
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog.Resolve
-import Vunac.Base.ErrorCatalog.Package
+import Vunac.Common.ErrorCatalog.LexParse
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog.Resolve
+import Vunac.Common.ErrorCatalog.Package
 import Base.Container.HashMap as HashMap
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.ErrorCatalog
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.Name
 import Vunac.Loader.Modules
 import Vunac.Loader.Selectors
-import Vunac.Base.Intrinsics
-import Vunac.Base.TupleArity
+import Vunac.Common.Intrinsics
+import Vunac.Common.TupleArity
 
 -- 解析器递归的显式 fuel（保留 1G，逐点写清楚 measure 与上界）。
 --
 -- **为什么不是结构递归**：这里的递归原则上沿 AST 的真子项下降（表达式子项、模式
--- 子项、绑定列表的 tail），但实现经 `Vunac.Base.Check.bind` 闭包转发，SCT 判据看不到「同一形参
+-- 子项、绑定列表的 tail），但实现经 `Vunac.Common.Check.bind` 闭包转发，SCT 判据看不到「同一形参
 -- 位置严格递减」；且入口函数在 Decl / Expr / Pat 三种类型间互递归，不存在单一形参
 -- 测度。因此保留显式 fuel + 递减（「守卫 Int」判据）。
 --
 -- **measure**：每个带 fuel 的入口在 `if fuel <= 0` 守卫下、每次递归传 `fuel - 1`；
 -- 沿任一条调用路径（同一次种子内）步数 ≤ 该路径消费的 AST 节点数 × 小常数
--- （每个 Vunac.Base.Check.bind 链接 1 步，无状态机回读）。`resolveFuelBound` 作为**每个子项**
+-- （每个 Vunac.Common.Check.bind 链接 1 步，无状态机回读）。`resolveFuelBound` 作为**每个子项**
 -- 的新种子（`resolvePattern resolveFuelBound` / `resolveTypeExpr resolveFuelBound`
 -- 等）：重播种点都位于当前项的真子项上（模式的字段、声明的方法体、ctor 的 kind），
 -- 所以不会形成同一项上的自环；子项个数有限 ⇒ 总调用数有限。
@@ -42,7 +42,7 @@ import Vunac.Base.TupleArity
 resolveFuelBound : Int
 resolveFuelBound = 1073741824
 
--- 内建函数的名字与元数：唯一真源是 `Vunac.Base.Intrinsics`。
+-- 内建函数的名字与元数：唯一真源是 `Vunac.Common.Intrinsics`。
 builtinArity : String -> Maybe Int
 builtinArity name =
   case findIntrinsic name of
@@ -212,7 +212,7 @@ pairIsDataCtor modules p = isDataOrRecordCtorTarget modules (pairExportTarget p)
 -- | open import 里同名 data/record 构造子的 target 集合（去重）。
 importedCtorTargets : List Module -> List (String, Maybe (HashMap String (List ExportEntry))) -> String -> Check (List String)
 importedCtorTargets modules openIdx name =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (modulesExportingCtorFromIdx openIdx name)
     (\pairs => OkC (nubNames $ map pairExportTarget $ filter (pairIsDataCtor modules) pairs))
 
@@ -221,7 +221,7 @@ ctorCandidates : List Module -> String -> Namespaces -> List Import -> String ->
 -- 与本地**类型名**同名的构造子（record 构造子 / `data Pair where Pair` 的双命名空间）
 -- 保持词法遮蔽：本地优先，不并入 import 候选。纯构造子名（`Nil` 等）才做 union。
 ctorCandidates modules prefix ns _imports name =
-  Vunac.Base.Check.bind (importedCtorTargets modules ns.nsOpenIdx name) (
+  Vunac.Common.Check.bind (importedCtorTargets modules ns.nsOpenIdx name) (
       \imp =>
         let
           local = localCtorTargets prefix ns name
@@ -243,7 +243,7 @@ walkNamespacePathsFuel fuel tbl m segs =
   if fuel <= 0 then
     icFuel "namespace path"
   else if notEmptyList segs then
-    Vunac.Base.Check.bind (exportsOfIn tbl m) (
+    Vunac.Common.Check.bind (exportsOfIn tbl m) (
         \es =>
           case longestNamespaceEntry es segs of
             Nothing => OkC (m, segs)
@@ -287,7 +287,7 @@ resolvePathPrefixesTry tbl imports segs n =
     case qualifierCandidates imports $ joinDots $ takeSegs n segs of
       [] => resolvePathPrefixesTry tbl imports segs (n - 1)
       mods =>
-        Vunac.Base.Check.bind (walkNamespaceCandidates tbl (map (realModuleName tbl) mods) (dropSegs n segs) []) (
+        Vunac.Common.Check.bind (walkNamespaceCandidates tbl (map (realModuleName tbl) mods) (dropSegs n segs) []) (
             \rs =>
               case uniqPathResults rs of
                 [] => resolvePathPrefixesTry tbl imports segs (n - 1)
@@ -297,7 +297,7 @@ resolvePathPrefixesTry tbl imports segs n =
 walkNamespaceCandidates : HashMap String Module -> List String -> List String -> List (String, List String) -> Check (List (String, List String))
 walkNamespaceCandidates tbl [] segs acc = OkC (reverse acc)
 walkNamespaceCandidates tbl (m :: rest) segs acc =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (walkNamespacePaths tbl m segs)
     (\p => walkNamespaceCandidates tbl rest segs ((::) p acc))
 
@@ -340,11 +340,11 @@ entryHits pick tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Vunac.Base.Check.bind (exportsOfIn tbl m) (
+        Vunac.Common.Check.bind (exportsOfIn tbl m) (
             \es =>
               case pick es base of
                 [] => entryHits pick tbl more base
-                entries => Vunac.Base.Check.bind (entryHits pick tbl more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
+                entries => Vunac.Common.Check.bind (entryHits pick tbl more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
           )
       else
         entryHits pick tbl more base
@@ -364,16 +364,16 @@ pickTypeEntries es base =
 
 resolveQualified : HashMap String Module -> String -> List Import -> String -> Check String
 resolveQualified tbl label imports name =
-  Vunac.Base.Check.bind (resolvePathPrefixes tbl imports (splitOnDot name)) (
+  Vunac.Common.Check.bind (resolvePathPrefixes tbl imports (splitOnDot name)) (
       \ps =>
         case ps of
           [] => rnNoLoc1 (ModuleNotImported name) name
           _ =>
-            Vunac.Base.Check.bind (entryHits pickValueEntries tbl ps (memberLabel name ps)) (
+            Vunac.Common.Check.bind (entryHits pickValueEntries tbl ps (memberLabel name ps)) (
                 \hits =>
                   case hits of
                     [] => rnNoLoc2 (ValueNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
-                    _ => Vunac.Base.Check.bind (unifyEntryPairs label "value" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
+                    _ => Vunac.Common.Check.bind (unifyEntryPairs label "value" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
               )
     )
 
@@ -444,26 +444,26 @@ resolveTypeTarget label prefix ns imports name =
         else if containsDot name then
           resolveDottedTypeTargetOnly ns.nsModuleTbl label imports name
         else
-          Vunac.Base.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
+          Vunac.Common.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
               \pairs =>
                 case pairs of
                   [] => rnNoLoc1 (UnknownType name) name
-                  _ => Vunac.Base.Check.bind (unifyEntryPairs label "type" name pairs) (\p => OkC (secondOf p).target)
+                  _ => Vunac.Common.Check.bind (unifyEntryPairs label "type" name pairs) (\p => OkC (secondOf p).target)
             )
 
 -- | 只按模块限定的类型名解析（不走构造子退化）。
 resolveDottedTypeTargetOnly : HashMap String Module -> String -> List Import -> String -> Check String
 resolveDottedTypeTargetOnly tbl label imports name =
-  Vunac.Base.Check.bind (resolvePathPrefixes tbl imports (splitOnDot name)) (
+  Vunac.Common.Check.bind (resolvePathPrefixes tbl imports (splitOnDot name)) (
       \ps =>
         if isEmptyPaths ps then
           rnNoLoc1 (ModuleNotImported name) name
         else
-          Vunac.Base.Check.bind (entryHits pickTypeEntries tbl ps (memberLabel name ps)) (
+          Vunac.Common.Check.bind (entryHits pickTypeEntries tbl ps (memberLabel name ps)) (
               \hits =>
                 case hits of
                   [] => rnNoLoc2 (TypeNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
-                  _ => Vunac.Base.Check.bind (unifyEntryPairs label "type" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
+                  _ => Vunac.Common.Check.bind (unifyEntryPairs label "type" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
             )
     )
 
@@ -473,7 +473,7 @@ resolveFamilyQualifiedCtor modules label prefix ns imports name =
   let
     famName = prefixOfName name
     base = lastSeg name
-  in Vunac.Base.Check.bind (resolveTypeTarget label prefix ns imports famName) (
+  in Vunac.Common.Check.bind (resolveTypeTarget label prefix ns imports famName) (
       \famTarget =>
         case ctorTargetInFamily modules prefix ns famTarget base of
           Just t => OkC t
@@ -512,11 +512,11 @@ ctorEntryHits tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Vunac.Base.Check.bind (exportsOfIn tbl m) (
+        Vunac.Common.Check.bind (exportsOfIn tbl m) (
             \es =>
               case findExportCtors es member of
                 [] => ctorEntryHits tbl more base
-                entries => Vunac.Base.Check.bind (ctorEntryHits tbl more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
+                entries => Vunac.Common.Check.bind (ctorEntryHits tbl more base) (\hits => OkC (append (map (\e => (m, e)) entries) hits))
           )
       else
         ctorEntryHits tbl more base
@@ -532,17 +532,17 @@ ctorFamilyHits tbl ((m, rest) :: more) fam base =
   case rest of
     [f, member] =>
       if f == fam && member == base then
-        Vunac.Base.Check.bind (exportsOfIn tbl m) (
+        Vunac.Common.Check.bind (exportsOfIn tbl m) (
             \es =>
               case findExportType es fam of
                 Just e =>
                   case filter (ctorFamilyEntryOf base e.target) es of
-                    x :: _ => Vunac.Base.Check.bind (ctorFamilyHits tbl more fam base) (\hits => OkC ((::) (m, ExportEntry { kind = "ctor", public = base, target = x.target, parent = e.target }) hits))
+                    x :: _ => Vunac.Common.Check.bind (ctorFamilyHits tbl more fam base) (\hits => OkC ((::) (m, ExportEntry { kind = "ctor", public = base, target = x.target, parent = e.target }) hits))
                     [] =>
-                      Vunac.Base.Check.bind (moduleDeclsIn tbl m) (
+                      Vunac.Common.Check.bind (moduleDeclsIn tbl m) (
                           \ds =>
                             case ctorTargetInDecls m e.target base ds of
-                              Just t => Vunac.Base.Check.bind (ctorFamilyHits tbl more fam base) (\hits => OkC ((::) (m, ExportEntry { kind = "ctor", public = base, target = t, parent = e.target }) hits))
+                              Just t => Vunac.Common.Check.bind (ctorFamilyHits tbl more fam base) (\hits => OkC ((::) (m, ExportEntry { kind = "ctor", public = base, target = t, parent = e.target }) hits))
                               Nothing => ctorFamilyHits tbl more fam base
                         )
                 Nothing => ctorFamilyHits tbl more fam base
@@ -560,7 +560,7 @@ exportsTarget ((_, e) :: rest) target = e.target == target || exportsTarget rest
 --   时才认，用户自定义的同名 `TupleN` 不会捕获糖。
 resolveTupleSugar : Namespaces -> TupleArity -> Check String
 resolveTupleSugar ns a =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (modulesExportingCtorFromIdx ns.nsOpenIdx (tupleCtorName a))
     (\pairs => if exportsTarget pairs (tupleFamilyName a) then OkC (tupleFamilyName a) else rnNoLoc1 (UnknownConstructor (tupleCtorName a)) (tupleCtorName a))
 
@@ -569,21 +569,21 @@ resolveCtorDotted modules label prefix ns imports name =
   case tupleArityOfFamily name of
     Just a => resolveTupleSugar ns a
     Nothing =>
-      Vunac.Base.Check.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
+      Vunac.Common.Check.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
           \ps =>
             if isEmptyPaths ps then
               resolveFamilyQualifiedCtor modules label prefix ns imports name
             else
-              Vunac.Base.Check.bind (ctorEntryHits ns.nsModuleTbl ps (memberLabel name ps)) (
+              Vunac.Common.Check.bind (ctorEntryHits ns.nsModuleTbl ps (memberLabel name ps)) (
                   \hits =>
                     if notEmptyList hits then
                       uniqueCtorTarget label (memberLabel name ps) (map secondOf hits)
                     else
-                      Vunac.Base.Check.bind (ctorFamilyHits ns.nsModuleTbl ps (memberLabel name ps) (lastSegmentOf name)) (
+                      Vunac.Common.Check.bind (ctorFamilyHits ns.nsModuleTbl ps (memberLabel name ps) (lastSegmentOf name)) (
                           \familyHits =>
                             case familyHits of
                               [] => rnNoLoc2 (ValueNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
-                              _ => Vunac.Base.Check.bind (unifyEntryPairs label "constructor" (lastSegmentOf name) familyHits) (\p => OkC (secondOf p).target)
+                              _ => Vunac.Common.Check.bind (unifyEntryPairs label "constructor" (lastSegmentOf name) familyHits) (\p => OkC (secondOf p).target)
                         )
                 )
         )
@@ -593,7 +593,7 @@ resolveCtorDotted modules label prefix ns imports name =
 resolveDottedExpr : List Module -> String -> String -> Namespaces -> List Import -> List String -> String -> NodeRef -> Check Expr
 resolveDottedExpr modules label prefix ns imports scope name sp =
   case tupleArityOfFamily name of
-    Just a => Vunac.Base.Check.bind (resolveTupleSugar ns a) (\t => OkC (EVar t sp))
+    Just a => Vunac.Common.Check.bind (resolveTupleSugar ns a) (\t => OkC (EVar t sp))
     Nothing =>
       let
         segs = splitOnDot name
@@ -603,7 +603,7 @@ resolveDottedExpr modules label prefix ns imports scope name sp =
           if memName head scope then
             OkC (foldFieldChain (EVar head sp) rest sp)
           else
-            Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath ns.nsModuleTbl label imports segs (length segs) sp)) (
+            Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveQualifiedPath ns.nsModuleTbl label imports segs (length segs) sp)) (
                 \q =>
                   case q of
                     Just e => OkC e
@@ -620,7 +620,7 @@ resolveDottedExpr modules label prefix ns imports scope name sp =
                               Just e => OkC e
                               Nothing => onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (ModuleNotImported head) head)
                       else
-                        Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope head)) (\n => OkC (foldFieldChain (EVar n sp) rest sp))
+                        Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope head)) (\n => OkC (foldFieldChain (EVar n sp) rest sp))
               )
 
 -- | 模块前缀解析失败后的字段选择器回退：`head` 是类型命名空间里的名字时，
@@ -665,21 +665,21 @@ pathEntryHits tbl ((m, rest) :: more) base =
   case rest of
     [member] =>
       if member == base then
-        Vunac.Base.Check.bind (exportsOfIn tbl m) (
+        Vunac.Common.Check.bind (exportsOfIn tbl m) (
             \es =>
               case pickValueEntries es base of
                 [] => pathEntryHits tbl more base
-                entries => Vunac.Base.Check.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, [])) entries) hits))
+                entries => Vunac.Common.Check.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, [])) entries) hits))
           )
       else
         pathEntryHits tbl more base
     member :: tail =>
       if member == base then
-        Vunac.Base.Check.bind (exportsOfIn tbl m) (
+        Vunac.Common.Check.bind (exportsOfIn tbl m) (
             \es =>
               case findExportValues es base of
                 [] => pathEntryHits tbl more base
-                entries => Vunac.Base.Check.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, tail)) entries) hits))
+                entries => Vunac.Common.Check.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, tail)) entries) hits))
           )
       else
         pathEntryHits tbl more base
@@ -692,12 +692,12 @@ uniqPathTargets (p :: rest) =
 
 resolveQualifiedPath : HashMap String Module -> String -> List Import -> List String -> Int -> NodeRef -> Check (Maybe Expr)
 resolveQualifiedPath tbl _label imports segs n sp =
-  Vunac.Base.Check.bind (resolvePathPrefixes tbl imports (takeSegs n segs)) (
+  Vunac.Common.Check.bind (resolvePathPrefixes tbl imports (takeSegs n segs)) (
       \ps =>
         if isEmptyPaths ps then
           OkC Nothing
         else
-          Vunac.Base.Check.bind (pathEntryHits tbl ps (memberLabel "" ps)) (
+          Vunac.Common.Check.bind (pathEntryHits tbl ps (memberLabel "" ps)) (
               \hits =>
                 case uniqPathTargets hits of
                   [] => rnNoLoc2 (ValueNotExported (memberLabel "" ps) (firstModuleOf "" ps)) (memberLabel "" ps) (firstModuleOf "" ps)
@@ -733,7 +733,7 @@ resolveGlobal modules label prefix ns imports scope name =
     OkC (mangle prefix name)
   else
     case localCtorTargets prefix ns name of
-      _t :: _rest => Vunac.Base.Check.bind (ctorCandidates modules prefix ns imports name) (\cands => OkC (pickCtorOrOver name cands))
+      _t :: _rest => Vunac.Common.Check.bind (ctorCandidates modules prefix ns imports name) (\cands => OkC (pickCtorOrOver name cands))
       [] =>
         if HashMap.member name ns.nsCtorSet then
           OkC (mangle prefix name)
@@ -748,18 +748,18 @@ resolveGlobal modules label prefix ns imports scope name =
               else if isDtBuiltinName name then
                 OkC name
               else
-                Vunac.Base.Check.bind (modulesExportingValueFromIdx ns.nsOpenIdx name) (
+                Vunac.Common.Check.bind (modulesExportingValueFromIdx ns.nsOpenIdx name) (
                     \pairs =>
                       case pairs of
                         [] =>
                           if HashMap.member name ns.nsTypeSet then
                             OkC (mangle prefix name)
                           else
-                            Vunac.Base.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
+                            Vunac.Common.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                                 \tpairs =>
                                   case tpairs of
                                     [] => onErrDiag (appendMessage "${suggest name (append ns.nsValues (append ns.nsCtors (append ns.nsTypes scope)))}") $ onErrDiag (appendMessage (classImportHint name)) $ rnNoLoc1 (UnknownVariable name) name
-                                    _ => Vunac.Base.Check.bind (unifyEntryPairs label "name" name tpairs) (\p => OkC (secondOf p).target)
+                                    _ => Vunac.Common.Check.bind (unifyEntryPairs label "name" name tpairs) (\p => OkC (secondOf p).target)
                               )
                         _ =>
                           case ctorPairTargets modules pairs of
@@ -805,7 +805,7 @@ resolveCtor modules label prefix ns imports name =
   else if containsDot name then
     resolveCtorDotted modules label prefix ns imports name
   else
-    Vunac.Base.Check.bind (ctorCandidates modules prefix ns imports name) (
+    Vunac.Common.Check.bind (ctorCandidates modules prefix ns imports name) (
         \cands =>
           case cands of
             [] =>
@@ -814,7 +814,7 @@ resolveCtor modules label prefix ns imports name =
               else if isIntrinsicName name then
                 OkC name
               else
-                Vunac.Base.Check.bind (modulesExportingCtorFromIdx ns.nsOpenIdx name) (
+                Vunac.Common.Check.bind (modulesExportingCtorFromIdx ns.nsOpenIdx name) (
                     \pairs =>
                       case pairs of
                         [] => onErrDiag (appendMessage (suggest name ns.nsCtors)) (rnNoLoc1 (UnknownConstructor name) name)
@@ -838,11 +838,11 @@ checkTopName _label name =
 
 resolveTopName : String -> String -> String -> Check String
 resolveTopName label prefix name =
-  Vunac.Base.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
+  Vunac.Common.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
 
 resolveTopValueName : String -> String -> String -> Check String
 resolveTopValueName label prefix name =
-  Vunac.Base.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
+  Vunac.Common.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
 
 export resolvePattern : Int -> List Module -> String -> String -> Namespaces -> List Import -> Pat -> Check (Pat, List String)
 resolvePattern fuel modules label prefix ns imports pat =
@@ -854,7 +854,7 @@ resolvePattern fuel modules label prefix ns imports pat =
 resolvePatAlg : Int -> List Module -> String -> String -> Namespaces -> List Import -> PatAlg
 resolvePatAlg _fuel modules label prefix ns imports =
   PatAlg
-    (\name => \sp => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkBinder label name)) (\_ => OkC (PVar name sp, [name])))
+    (\name => \sp => Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkBinder label name)) (\_ => OkC (PVar name sp, [name])))
     (\sp => OkC (PWild sp, []))
     (\n => \sp => OkC (PInt n sp, []))
     (\str => \sp => OkC (PStr str sp, []))
@@ -870,28 +870,28 @@ resolvePatAlg _fuel modules label prefix ns imports =
         \parts =>
           \sp =>
             case classify name of
-              Just (RsTuple a) => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ resolveCtor modules label prefix ns imports $ tupleFamilyName a) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
-              Just RsTupleUnit => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
-              _ => if isMacroRefName name then OkC (PCon (macroRefTarget name) (map firstOf parts) sp, concatMap secondOf parts) else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
+              Just (RsTuple a) => Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ resolveCtor modules label prefix ns imports $ tupleFamilyName a) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
+              Just RsTupleUnit => Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
+              _ => if isMacroRefName name then OkC (PCon (macroRefTarget name) (map firstOf parts) sp, concatMap secondOf parts) else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
-    (\name => \fields => \sp => if name == "" then OkC (PRecord "" (map firstOf fields) sp, concatMap secondOf fields) else if isMacroRefName name then OkC (PRecord (macroRefTarget name) (map firstOf fields) sp, concatMap secondOf fields) else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
+    (\name => \fields => \sp => if name == "" then OkC (PRecord "" (map firstOf fields) sp, concatMap secondOf fields) else if isMacroRefName name then OkC (PRecord (macroRefTarget name) (map firstOf fields) sp, concatMap secondOf fields) else Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
 
 resolveBindingSig : Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Maybe BindingSig -> Check (Maybe BindingSig)
 resolveBindingSig fuel modules label prefix ns imports scope Nothing = OkC Nothing
 resolveBindingSig fuel modules label prefix ns imports scope (Just s) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports scope s.sigType)
-    (\ty2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports scope cx) s.sigCtx) (\ctx2 => OkC (Just (BindingSig ctx2 ty2 s.sigRef))))
+    (\ty2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports scope cx) s.sigCtx) (\ctx2 => OkC (Just (BindingSig ctx2 ty2 s.sigRef))))
 
 -- 绑定右值：普通表达式递归；局部函数组逐 clause 解析（参数模式累加到 clause body 的作用域）。
 resolveBindingValue : Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> BindingValue -> Check BindingValue
 resolveBindingValue fuel modules label prefix ns imports scope (BVal e) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (resolveExpr (fuel - 1) modules label prefix ns imports scope e)
     (\e2 => OkC (BVal e2))
 resolveBindingValue fuel modules label prefix ns imports scope (BClauses clauses) =
-  Vunac.Base.Check.bind
-    (Vunac.Base.Check.traverse (\c => resolveLocalClause (fuel - 1) modules label prefix ns imports scope c) clauses)
+  Vunac.Common.Check.bind
+    (Vunac.Common.Check.traverse (\c => resolveLocalClause (fuel - 1) modules label prefix ns imports scope c) clauses)
     (\cs => OkC (BClauses cs))
 
 -- 局部函数的一个 clause（参数模式列表 + body）；参数绑定累加到 body 的作用域。
@@ -900,10 +900,10 @@ resolveLocalClause fuel modules label prefix ns imports scope clause =
   if fuel <= 0 then
     icFuel "resolver"
   else
-    Vunac.Base.Check.bind (resolveLocalPats (fuel - 1) modules label prefix ns imports clause.lcPats) (
+    Vunac.Common.Check.bind (resolveLocalPats (fuel - 1) modules label prefix ns imports clause.lcPats) (
         \p =>
           case p of
-            (pats2, bound) => Vunac.Base.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports (append bound scope) clause.lcBody) (\body2 => OkC (LocalClause pats2 body2 clause.lcRef clause.lcHead))
+            (pats2, bound) => Vunac.Common.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports (append bound scope) clause.lcBody) (\body2 => OkC (LocalClause pats2 body2 clause.lcRef clause.lcHead))
       )
 
 resolveLocalPats : Int -> List Module -> String -> String -> Namespaces -> List Import -> List Pat -> Check (List Pat, List String)
@@ -913,11 +913,11 @@ resolveLocalPats fuel modules label prefix ns imports (pat :: rest) =
   if fuel <= 0 then
     icFuel "resolver"
   else
-    Vunac.Base.Check.bind (resolvePattern (fuel - 1) modules label prefix ns imports pat) (
+    Vunac.Common.Check.bind (resolvePattern (fuel - 1) modules label prefix ns imports pat) (
         \p =>
           case p of
             (pat2, bound) =>
-              Vunac.Base.Check.bind (resolveLocalPats (fuel - 1) modules label prefix ns imports rest) (
+              Vunac.Common.Check.bind (resolveLocalPats (fuel - 1) modules label prefix ns imports rest) (
                   \r =>
                     case r of
                       (rest2, restBound) => OkC ((::) pat2 rest2, append bound restBound)
@@ -939,17 +939,17 @@ resolveLetSeq fuel modules label prefix ns imports scope binds body =
     icFuel "resolver"
   else
     case binds of
-      [] => Vunac.Base.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope body) (\b => OkC ([], b))
+      [] => Vunac.Common.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope body) (\b => OkC ([], b))
       binding :: rest =>
-        Vunac.Base.Check.bind (resolveBindingSig (fuel - 1) modules label prefix ns imports scope binding.bindSig) (
+        Vunac.Common.Check.bind (resolveBindingSig (fuel - 1) modules label prefix ns imports scope binding.bindSig) (
             \sig2 =>
-              Vunac.Base.Check.bind (resolveBindingValue (fuel - 1) modules label prefix ns imports scope binding.bindValue) (
+              Vunac.Common.Check.bind (resolveBindingValue (fuel - 1) modules label prefix ns imports scope binding.bindValue) (
                   \value2 =>
-                    Vunac.Base.Check.bind (resolvePattern resolveFuelBound modules label prefix ns imports binding.bindPat) (
+                    Vunac.Common.Check.bind (resolvePattern resolveFuelBound modules label prefix ns imports binding.bindPat) (
                         \p =>
                           case p of
                             (pat2, bound) =>
-                              Vunac.Base.Check.bind (resolveLetSeq (fuel - 1) modules label prefix ns imports (append bound scope) rest body) (
+                              Vunac.Common.Check.bind (resolveLetSeq (fuel - 1) modules label prefix ns imports (append bound scope) rest body) (
                                   \r =>
                                     case r of
                                       (binds2, body2) => OkC ((::) (Binding pat2 value2 sig2 binding.bindRef) binds2, body2)
@@ -969,18 +969,18 @@ resolveRecLet fuel modules label prefix ns imports scope binds body =
       OkC (names, pairs) =>
         let
           scope2 = append names scope
-        in Vunac.Base.Check.bind (resolveRecValues (fuel - 1) modules label prefix ns imports scope2 pairs) (\values2 => Vunac.Base.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope2 body) (\b => OkC (values2, b)))
+        in Vunac.Common.Check.bind (resolveRecValues (fuel - 1) modules label prefix ns imports scope2 pairs) (\values2 => Vunac.Common.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope2 body) (\b => OkC (values2, b)))
 
 collectRecBinds : List Module -> String -> String -> Namespaces -> List Import -> List Binding -> Check (List String, List Binding)
 collectRecBinds modules label prefix ns imports [] = OkC ([], [])
 collectRecBinds modules label prefix ns imports (binding :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (resolvePattern resolveFuelBound modules label prefix ns imports binding.bindPat)
     (
       \pr =>
         case pr of
           (pat2, bound) =>
-            Vunac.Base.Check.bind (collectRecBinds modules label prefix ns imports rest) (
+            Vunac.Common.Check.bind (collectRecBinds modules label prefix ns imports rest) (
                 \r =>
                   case r of
                     (names, tail) => OkC (append bound names, (::) (Binding pat2 binding.bindValue binding.bindSig binding.bindRef) tail)
@@ -994,9 +994,9 @@ resolveRecValues fuel modules label prefix ns imports scope (binding :: rest) =
   if fuel <= 0 then
     icFuel "resolver"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (resolveBindingSig (fuel - 1) modules label prefix ns imports scope binding.bindSig)
-      (\sig2 => Vunac.Base.Check.bind (resolveBindingValue (fuel - 1) modules label prefix ns imports scope binding.bindValue) (\value2 => Vunac.Base.Check.bind (resolveRecValues (fuel - 1) modules label prefix ns imports scope rest) (\tail => OkC ((::) (Binding binding.bindPat value2 sig2 binding.bindRef) tail))))
+      (\sig2 => Vunac.Common.Check.bind (resolveBindingValue (fuel - 1) modules label prefix ns imports scope binding.bindValue) (\value2 => Vunac.Common.Check.bind (resolveRecValues (fuel - 1) modules label prefix ns imports scope rest) (\tail => OkC ((::) (Binding binding.bindPat value2 sig2 binding.bindRef) tail))))
 
 -- 模板字符串降级（rename 之后、Elab 之前）。
 --
@@ -1123,7 +1123,7 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
     case expr of
       -- `_` / `?name` 是洞，不是可解析的名字（`_` 也走内建名单，命名洞必须
       -- 在这里直接放行，否则会报 unbound variable）。
-      EVar name sp => if isHoleName name then OkC (EVar name sp) else if startsWith "!" name && strLength name > 1 then hiddenRef name sp else if isMacroRefName name then OkC (EVar (macroRefTarget name) sp) else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (EVar name sp) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownVariable name) name) else if containsDot name then resolveDottedExpr modules label prefix ns imports scope name sp else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope name)) (\n => checkDebugConstruct ns.nsRelease sp name n scope)
+      EVar name sp => if isHoleName name then OkC (EVar name sp) else if startsWith "!" name && strLength name > 1 then hiddenRef name sp else if isMacroRefName name then OkC (EVar (macroRefTarget name) sp) else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (EVar name sp) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownVariable name) name) else if containsDot name then resolveDottedExpr modules label prefix ns imports scope name sp else Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope name)) (\n => checkDebugConstruct ns.nsRelease sp name n scope)
       -- 内置宏标记必须在 `Loader.Expand` 里展开；走到这里说明展开漏了（internal error，
       -- 不静默透传成普通内部名）。
       -- section 必须在 Frontend.Fixity 重排里消除（严格执行契约「rename 后不存在」），
@@ -1133,15 +1133,15 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
       EFloat raw sp => OkC (EFloat raw sp)
       -- 模板字面量在 rename 之后降级为纯表达式（文本块 → `EStr`，洞 → `interp e`），
       -- 于是 Elab / codegen 永远看不到 `EInterp`；fmt / lint / index / doc 只做 parse，仍看原形。
-      EInterp parts sp => Vunac.Base.Check.bind (mapInterpExpr (resolveExpr (fuel - 1) modules label prefix ns imports scope) parts) (\ps => OkC (lowerTemplate sp ps))
+      EInterp parts sp => Vunac.Common.Check.bind (mapInterpExpr (resolveExpr (fuel - 1) modules label prefix ns imports scope) parts) (\ps => OkC (lowerTemplate sp ps))
       -- λ 的参数只做 binder 形状检查；体在扩展后的作用域里解析（`mapScopedExpr`）。
-      ELam params body sp => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ Vunac.Base.Check.traverse (checkBinder label) $ map firstOf params) (\_ => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (ELam params body sp))
+      ELam params body sp => Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ Vunac.Common.Check.traverse (checkBinder label) $ map firstOf params) (\_ => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (ELam params body sp))
       EApp fn args sp => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (EApp fn args sp)
       -- `EPi` 只做**结构递归解析**，不在这里判定「是否允许」：依赖类型是 DT 的核心语法，
       -- 放行判定的责任交给下游检查器（`Elab` 精化）。
       EPi name implicit qty dom cod sp => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (EPi name implicit qty dom cod sp)
       ELet binds body rec_ sp =>
-        Vunac.Base.Check.bind (resolveLet (fuel - 1) modules label prefix ns imports scope rec_ binds body) (
+        Vunac.Common.Check.bind (resolveLet (fuel - 1) modules label prefix ns imports scope rec_ binds body) (
             \r =>
               case r of
                 (binds2, body2) => OkC (ELet binds2 body2 rec_ sp)
@@ -1153,9 +1153,9 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
       -- record 构造名要解析成 canonical ctor；字段表达式按同一作用域下降。
       ERecord name fields sp =>
         if name == "" then
-          Vunac.Base.Check.bind (mapFieldExprs (resolveExpr (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ERecord "" fs sp))
+          Vunac.Common.Check.bind (mapFieldExprs (resolveExpr (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ERecord "" fs sp))
         else
-          Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => Vunac.Base.Check.bind (mapFieldExprs (resolveExpr (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ERecord name2 fs sp)))
+          Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => Vunac.Common.Check.bind (mapFieldExprs (resolveExpr (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ERecord name2 fs sp)))
       ERecUpdate base fields sp => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (ERecUpdate base fields sp)
       EDo stmts sp => resolveDo (fuel - 1) modules label prefix ns imports scope stmts (nodeRefSpan sp)
 
@@ -1177,7 +1177,7 @@ resolveDo fuel modules label prefix ns imports scope stmts blockSpan =
     case stmts of
       [] => psErr0At blockSpan DoBlockNeedsStatement
       [DExpr e sp] => resolveExpr (fuel - 1) modules label prefix ns imports scope e
-      _ => Vunac.Base.Check.bind (resolveDoBind blockSpan modules label prefix ns imports scope) (\bindName => resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName stmts blockSpan)
+      _ => Vunac.Common.Check.bind (resolveDoBind blockSpan modules label prefix ns imports scope) (\bindName => resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName stmts blockSpan)
 
 -- 块作用域里的 `bind`：唯一真源是普通名字解析（局部 class 方法 / import 的值 / 外层局部
 -- 绑定都可能命中），支持「本地自定义 `class Monad`」的夹具。
@@ -1224,22 +1224,22 @@ resolveDoChain fuel modules label prefix ns imports scope bindName stmts blockSp
     case stmts of
       [] => psErr0At blockSpan DoBlockNeedsStatement
       [DExpr e sp] => resolveExpr (fuel - 1) modules label prefix ns imports scope e
-      (DExpr e r) :: rest => Vunac.Base.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope e) (\e2 => Vunac.Base.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoIgnore bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [("_", spanEmpty)] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
-      (DBind (PVar name psp) e r) :: rest => Vunac.Base.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope e) (\e2 => Vunac.Base.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports (name :: scope) bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoBind bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [(name, spanAtName name (nodeRefSpan psp))] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
-      (DBind (PWild _) e r) :: rest => Vunac.Base.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope e) (\e2 => Vunac.Base.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoIgnore bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [("_", spanEmpty)] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
+      (DExpr e r) :: rest => Vunac.Common.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope e) (\e2 => Vunac.Common.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoIgnore bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [("_", spanEmpty)] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
+      (DBind (PVar name psp) e r) :: rest => Vunac.Common.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope e) (\e2 => Vunac.Common.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports (name :: scope) bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoBind bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [(name, spanAtName name (nodeRefSpan psp))] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
+      (DBind (PWild _) e r) :: rest => Vunac.Common.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope e) (\e2 => Vunac.Common.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports scope bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoIgnore bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [("_", spanEmpty)] tail (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
       (DLet binds dr) :: rest =>
-        Vunac.Base.Check.bind (resolveDoLet (fuel - 1) modules label prefix ns imports scope binds) (
+        Vunac.Common.Check.bind (resolveDoLet (fuel - 1) modules label prefix ns imports scope binds) (
             \r =>
               case r of
-                (binds2, names) => Vunac.Base.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports (append names scope) bindName rest blockSpan) (\tail => OkC (ELet binds2 tail False $ detachedNodeRef $ nodeRefSpan dr))
+                (binds2, names) => Vunac.Common.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports (append names scope) bindName rest blockSpan) (\tail => OkC (ELet binds2 tail False $ detachedNodeRef $ nodeRefSpan dr))
           )
       -- 一般模式绑定：降级成 `bind e (\v -> case v of pat => 后续语句)`。模式拆解借普通
       -- `case`，因此可反驳模式在精化期报穷尽性错误（没有 `MonadFail` 等价物）。
       (DBind pat e r) :: rest =>
-        Vunac.Base.Check.bind (resolvePattern resolveFuelBound modules label prefix ns imports pat) (
+        Vunac.Common.Check.bind (resolvePattern resolveFuelBound modules label prefix ns imports pat) (
             \rp =>
               case rp of
-                (pat2, names) => Vunac.Base.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope e) (\e2 => Vunac.Base.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports (append names scope) bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoBind bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [(doPatternBinderName, spanEmpty)] (ECase (EVar doPatternBinderName (detachedNodeRef spanEmpty)) [Alt pat2 tail noNodeRef] $ detachedNodeRef $ nodeRefSpan r) (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
+                (pat2, names) => Vunac.Common.Check.bind (resolveExpr (fuel - 1) modules label prefix ns imports scope e) (\e2 => Vunac.Common.Check.bind (resolveDoChain (fuel - 1) modules label prefix ns imports (append names scope) bindName rest blockSpan) (\tail => OkC (EApp (EVar (reservedText (RsDoBind bindName)) $ detachedNodeRef $ nodeRefSpan r) [e2, ELam [(doPatternBinderName, spanEmpty)] (ECase (EVar doPatternBinderName (detachedNodeRef spanEmpty)) [Alt pat2 tail noNodeRef] $ detachedNodeRef $ nodeRefSpan r) (detachedNodeRef (nodeRefSpan r))] $ detachedNodeRef $ nodeRefSpan r)))
           )
 
 -- do 块里的 `let` 语句：绑定按出现顺序解析（与 `let ... in` 同一条顺序作用域规则），
@@ -1253,15 +1253,15 @@ resolveDoLet fuel modules label prefix ns imports scope binds =
     case binds of
       [] => OkC ([], [])
       binding :: rest =>
-        Vunac.Base.Check.bind (resolveBindingSig (fuel - 1) modules label prefix ns imports scope binding.bindSig) (
+        Vunac.Common.Check.bind (resolveBindingSig (fuel - 1) modules label prefix ns imports scope binding.bindSig) (
             \sig2 =>
-              Vunac.Base.Check.bind (resolveBindingValue (fuel - 1) modules label prefix ns imports scope binding.bindValue) (
+              Vunac.Common.Check.bind (resolveBindingValue (fuel - 1) modules label prefix ns imports scope binding.bindValue) (
                   \value2 =>
-                    Vunac.Base.Check.bind (resolvePattern resolveFuelBound modules label prefix ns imports binding.bindPat) (
+                    Vunac.Common.Check.bind (resolvePattern resolveFuelBound modules label prefix ns imports binding.bindPat) (
                         \p =>
                           case p of
                             (pat2, bound) =>
-                              Vunac.Base.Check.bind (resolveDoLet (fuel - 1) modules label prefix ns imports (append bound scope) rest) (
+                              Vunac.Common.Check.bind (resolveDoLet (fuel - 1) modules label prefix ns imports (append bound scope) rest) (
                                   \r =>
                                     case r of
                                       (binds2, names) => OkC ((::) (Binding pat2 value2 sig2 binding.bindRef) binds2, append bound names)
@@ -1273,7 +1273,7 @@ resolveDoLet fuel modules label prefix ns imports scope binds =
 -- | 声明处构造子的 canonical 名（`Module.Data.Ctor`）。
 resolveCtorDecl : String -> String -> String -> String -> Check String
 resolveCtorDecl label prefix dname ctor =
-  Vunac.Base.Check.bind (checkTopName label ctor) (\_ => OkC (ctorCanonical prefix dname ctor))
+  Vunac.Common.Check.bind (checkTopName label ctor) (\_ => OkC (ctorCanonical prefix dname ctor))
 
 isLowerTypeName : String -> Bool
 isLowerTypeName name =
@@ -1340,35 +1340,35 @@ resolveLowerTypeName _modules label prefix ns _imports name =
   if HashMap.member name ns.nsValueSet then
     OkC (mangle prefix name)
   else
-    Vunac.Base.Check.bind (localCtorResult label prefix ns name) (
+    Vunac.Common.Check.bind (localCtorResult label prefix ns name) (
         \mc =>
           case mc of
             Just t => OkC t
             Nothing =>
-              Vunac.Base.Check.bind (modulesExportingValueFromIdx ns.nsOpenIdx name) (
+              Vunac.Common.Check.bind (modulesExportingValueFromIdx ns.nsOpenIdx name) (
                   \vp =>
                     case vp of
                       [] =>
-                        Vunac.Base.Check.bind (modulesExportingCtorFromIdx ns.nsOpenIdx name) (
+                        Vunac.Common.Check.bind (modulesExportingCtorFromIdx ns.nsOpenIdx name) (
                             \cp =>
                               case cp of
                                 [] =>
-                                  Vunac.Base.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
+                                  Vunac.Common.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                                       \tp =>
                                         case tp of
                                           [] => OkC name
-                                          _ => Vunac.Base.Check.bind (unifyEntryPairs label "name" name tp) (\p => OkC (secondOf p).target)
+                                          _ => Vunac.Common.Check.bind (unifyEntryPairs label "name" name tp) (\p => OkC (secondOf p).target)
                                     )
-                                _ => Vunac.Base.Check.bind (unifyEntryPairs label "name" name cp) (\p => OkC (secondOf p).target)
+                                _ => Vunac.Common.Check.bind (unifyEntryPairs label "name" name cp) (\p => OkC (secondOf p).target)
                           )
-                      _ => Vunac.Base.Check.bind (unifyEntryPairs label "name" name vp) (\p => OkC (secondOf p).target)
+                      _ => Vunac.Common.Check.bind (unifyEntryPairs label "name" name vp) (\p => OkC (secondOf p).target)
                 )
       )
 
 -- | 非小写名的类型位置解析（本地构造子 / 限定名 / 导入类型 / 构造子退化）。
 resolveNonLowerTypeName : List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveNonLowerTypeName modules label prefix ns imports name =
-  Vunac.Base.Check.bind (localCtorResult label prefix ns name) (
+  Vunac.Common.Check.bind (localCtorResult label prefix ns name) (
       \mc =>
         case mc of
           Just t => OkC t
@@ -1376,7 +1376,7 @@ resolveNonLowerTypeName modules label prefix ns imports name =
             if containsDot name then
               resolveDottedTypeName modules label prefix ns imports name
             else
-              Vunac.Base.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
+              Vunac.Common.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                   \pairs =>
                     case pairs of
                       -- 类型位置也可能出现**跨模块 import 的构造子**（依赖类型索引，如 `import Base.Data.Nat`
@@ -1386,7 +1386,7 @@ resolveNonLowerTypeName modules label prefix ns imports name =
                         case resolveCtor modules label prefix ns imports name of
                           OkC c => OkC c
                           ErrC e => if HashMap.member name ns.nsValueSet then OkC (mangle prefix name) else ErrC e
-                      _ => Vunac.Base.Check.bind (unifyEntryPairs label "type" name pairs) (\p => OkC (secondOf p).target)
+                      _ => Vunac.Common.Check.bind (unifyEntryPairs label "type" name pairs) (\p => OkC (secondOf p).target)
                 )
     )
 
@@ -1396,12 +1396,12 @@ resolveDottedTypeName modules label prefix ns imports name =
   case tupleArityOfFamily name of
     Just a => resolveTupleSugar ns a
     Nothing =>
-      Vunac.Base.Check.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
+      Vunac.Common.Check.bind (resolvePathPrefixes ns.nsModuleTbl imports (splitOnDot name)) (
           \ps =>
             if isEmptyPaths ps then
               resolveFamilyQualifiedCtor modules label prefix ns imports name
             else
-              Vunac.Base.Check.bind (entryHits pickTypeEntries ns.nsModuleTbl ps (memberLabel name ps)) (
+              Vunac.Common.Check.bind (entryHits pickTypeEntries ns.nsModuleTbl ps (memberLabel name ps)) (
                   \hits =>
                     case hits of
                       [] =>
@@ -1409,7 +1409,7 @@ resolveDottedTypeName modules label prefix ns imports name =
                           -- 依赖类型索引里的限定构造子（`Base.Effect.Kernel.Row.Nil`）：类型查找失败后退化到构造子命名空间。
                           OkC t => OkC t
                           ErrC _ => rnNoLoc2 (TypeNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
-                      _ => Vunac.Base.Check.bind (unifyEntryPairs label "type" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
+                      _ => Vunac.Common.Check.bind (unifyEntryPairs label "type" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
                 )
         )
 
@@ -1525,10 +1525,10 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       -- 其它表达式仍报 invalid type expression。
       EInt n _ => OkC ty
       EStr s _ => OkC ty
-      EVar name sp => if memName name bound then OkC ty else if isMacroRefName name then OkC (EVar (macroRefTarget name) sp) else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC ty else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownType name) name) else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
+      EVar name sp => if memName name bound then OkC ty else if isMacroRefName name then OkC (EVar (macroRefTarget name) sp) else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC ty else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownType name) name) else if containsDot name then resolveDottedTypeExpr modules label prefix ns imports bound name sp else Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName modules label prefix ns imports name)) (\n => OkC (EVar n sp))
       EApp fn args sp => resolveTypeApp fuel modules label prefix ns imports bound fn args sp
       -- 同上——只做结构递归，允许与否交给下游检查器。
-      EPi name implicit qty dom cod sp => Vunac.Base.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vunac.Base.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+      EPi name implicit qty dom cod sp => Vunac.Common.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vunac.Common.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
       -- 兜底只产生统一诊断，不按构造子分派（抛错形状见 `invalidTypeExpr`）：新增构造子
       -- 默认仍报同一 `InvalidTypeExpression`，不需要在这里补分支。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
@@ -1537,79 +1537,79 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
 -- | 类型位置的应用节点：头与实参各自按类型表达式解析（`Type` 头的结构放行在调用点）。
 resolveTypeApp : Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> List Expr -> NodeRef -> Check Expr
 resolveTypeApp fuel modules label prefix ns imports bound fn args sp =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound fn)
-    (\fn2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\dtv => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dtv) args) (\args2 => OkC (EApp fn2 args2 sp)))
+    (\fn2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\dtv => resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dtv) args) (\args2 => OkC (EApp fn2 args2 sp)))
 
 resolveTypeTopName : String -> String -> String -> Check String
 resolveTypeTopName label prefix name =
-  Vunac.Base.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
+  Vunac.Common.Check.bind (checkTopName label name) (\_ => OkC (mangle prefix name))
 
 -- | 解析构造子声明：构造子名与类型表达式都做名字解析。
 resolveCtorSpec : List Module -> String -> String -> Namespaces -> List Import -> String -> Ctor -> Check Ctor
 resolveCtorSpec modules label prefix ns imports dname (Ctor ctor ty arity r) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (resolveCtorDecl label prefix dname ctor))
-    (\c2 => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Ctor c2 ty2 arity r)))
+    (\c2 => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Ctor c2 ty2 arity r)))
 
 resolveDecl : List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDecl modules label prefix ns imports d =
   case d of
     DData dname params kind ctors derivings viaField dataKind style lin mkind sp =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (\dn => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports kind) (\kind2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveCtorSpec modules label prefix ns imports dname) ctors) (\ctors2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveDataDeriving modules label prefix ns imports dname) derivings) (\ds2 => OkC (DData dn params kind2 ctors2 ds2 viaField dataKind style lin mkind sp)))))
+        (\dn => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports kind) (\kind2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveCtorSpec modules label prefix ns imports dname) ctors) (\ctors2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveDataDeriving modules label prefix ns imports dname) derivings) (\ds2 => OkC (DData dn params kind2 ctors2 ds2 viaField dataKind style lin mkind sp)))))
     DRecord dname params fields derivings viaField lin mkind sp =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (\dn => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField lin mkind sp))))
+        (\dn => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordField modules label prefix ns imports) fields) (\fields2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (\ds2 => OkC (DRecord dn params fields2 ds2 viaField lin mkind sp))))
     DClass tname params supers methods sp =>
       let
         bound = map classParamName params
-      in Vunac.Base.Check.bind
+      in Vunac.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix tname))
-        (\tn => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports bound cx) supers) (\ss => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveClassMethod modules label prefix ns imports bound) methods) (\ms => OkC (DClass tn params ss ms sp))))
+        (\tn => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports bound cx) supers) (\ss => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveClassMethod modules label prefix ns imports bound) methods) (\ms => OkC (DClass tn params ss ms sp))))
     DInstance ctxE head methods sp =>
-      Vunac.Base.Check.bind
-        (Vunac.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctxE)
-        (\ctx2 => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports head) (\head2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolveInstanceMethod modules label prefix ns imports) methods) (\ms => OkC (DInstance ctx2 head2 ms sp))))
+      Vunac.Common.Check.bind
+        (Vunac.Common.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctxE)
+        (\ctx2 => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports head) (\head2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveInstanceMethod modules label prefix ns imports) methods) (\ms => OkC (DInstance ctx2 head2 ms sp))))
     DSig name ctx ty sp =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-        (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctx) (\ctx2 => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig n ctx2 ty2 sp))))
+        (\n => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctx) (\ctx2 => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig n ctx2 ty2 sp))))
     -- axiom 与签名一样解析类型表达式；名字按顶层名 mangle。
     DAxiom name ty mkind sp =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-        (\n => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 mkind sp)))
+        (\n => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 mkind sp)))
     DEffect _ _ _ _sp => icInternal "effect declaration reached resolution without expansion"
     DAlias _ _ _sp => icInternal "alias declaration reached resolution without expansion"
     DFun name pats body sp =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-        (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Base.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
+        (\n => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Common.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 
 resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> FieldDecl -> Check FieldDecl
 resolveRecordField modules label prefix ns imports (FieldDecl fname ty r) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (checkBinder label fname))
-    (\_ => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (FieldDecl fname ty2 r)))
+    (\_ => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (FieldDecl fname ty2 r)))
 
 resolveClassMethod : List Module -> String -> String -> Namespaces -> List Import -> List String -> ClassMethod -> Check ClassMethod
 resolveClassMethod modules label prefix ns imports bound (ClassMethod mname ctx ty r) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (resolveTopName label prefix mname))
-    (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports bound cx) ctx) (\ctx2 => Vunac.Base.Check.bind (resolveTypeExprScoped resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (ClassMethod n ctx2 ty2 r))))
+    (\n => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\cx => resolveConstraintExprScoped modules label prefix ns imports bound cx) ctx) (\ctx2 => Vunac.Common.Check.bind (resolveTypeExprScoped resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (ClassMethod n ctx2 ty2 r))))
 
 resolveInstanceMethod : List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveInstanceMethod modules label prefix ns imports (DSig name ctx ty sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkTopName label name))
-    (\_ => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctx) (\ctx2 => Vunac.Base.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig name ctx2 ty2 sp))))
+    (\_ => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\cx => resolveConstraintExpr modules label prefix ns imports cx) ctx) (\ctx2 => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig name ctx2 ty2 sp))))
 resolveInstanceMethod modules label prefix ns imports (DFun name pats body sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkTopName label name))
-    (\_ => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Base.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun name (map firstOf parts) b sp))))
+    (\_ => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Common.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun name (map firstOf parts) b sp))))
 resolveInstanceMethod modules label prefix ns imports _ =
   icInternal "unexpected instance body declaration"
 
@@ -1617,7 +1617,7 @@ export resolveProgram : List Module -> String -> String -> Namespaces -> List Im
 resolveProgram modules label prefix ns imports decls =
   let
     implicitScopes = implicitScopeTable decls
-  in Vunac.Base.Check.traverse
+  in Vunac.Common.Check.traverse
     (resolveDeclWithImplicitScopes implicitScopes modules label prefix ns imports)
     decls
 
@@ -1662,9 +1662,9 @@ scopeNamesOf n ((k, v) :: rest) = if k == n then v else scopeNamesOf n rest
 
 resolveDeclWithImplicitScopes : List (String, List String) -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDeclWithImplicitScopes scopes modules label prefix ns imports (DFun name pats body sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-    (\n => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Base.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (append (concatMap secondOf parts) (scopeNamesOf name scopes)) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
+    (\n => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolvePattern resolveFuelBound modules label prefix ns imports) pats) (\parts => Vunac.Common.Check.bind (resolveExpr resolveFuelBound modules label prefix ns imports (append (concatMap secondOf parts) (scopeNamesOf name scopes)) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
 resolveDeclWithImplicitScopes scopes modules label prefix ns imports d =
   resolveDecl modules label prefix ns imports d
 

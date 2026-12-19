@@ -7,15 +7,15 @@ module Vunac.Core.Conv where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.NatView
 import Vunac.Core.Row
-import Vunac.Base.ErrorCatalog
-import Vunac.Base.Intrinsics
-import Vunac.Base.CompilerObs
+import Vunac.Common.ErrorCatalog
+import Vunac.Common.Intrinsics
+import Vunac.Common.CompilerObs
 
 -- ---------------------------------------------------------------
 -- 定义性相等（beta + delta + eta）与一阶元变量求解
@@ -174,11 +174,11 @@ convNatApplied fuel defs sols depth f x f2 x2 a b =
       case asNat b of
         Just m => if n == m then OkC sols else mismatchAt depth a b
         Nothing =>
-          Vunac.Base.Check.bind
+          Vunac.Common.Check.bind
             (convFuel (fuel - 1) defs sols depth f f2)
             (\sols2 => convFuel (fuel - 1) defs sols2 depth x x2)
     Nothing =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (convFuel (fuel - 1) defs sols depth f f2)
         (\sols2 => convFuel (fuel - 1) defs sols2 depth x x2)
 
@@ -274,7 +274,7 @@ convBothFuel fuel defs sols depth a b =
         case b of
           VPi _name2 implicit2 _rig2 _row2 dom2 cod2 =>
             if implicit == implicit2 then
-              Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth dom dom2) (
+              Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols depth dom dom2) (
                   \sols2 =>
                     let
                       v = freshVar name depth
@@ -354,7 +354,7 @@ convBothFuel fuel defs sols depth a b =
             else
               let
                 _ = log! "debug" "vapp: ${showValue a} <> ${showValue b} | x=${showValue x} x2=${showValue x2}"
-              in Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth f f2) (\sols2 => convFuel (fuel - 1) defs sols2 depth x x2)
+              in Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols depth f f2) (\sols2 => convFuel (fuel - 1) defs sols2 depth x x2)
           _ => mismatchAt depth a b
       VCase scrut alts =>
         case b of
@@ -362,7 +362,7 @@ convBothFuel fuel defs sols depth a b =
           _ => mismatchAt depth a b
       VIf c th el =>
         case b of
-          VIf c2 th2 el2 => Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth c c2) (\sols2 => Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols2 depth (evalClosure th) (evalClosure th2)) (\sols3 => convFuel (fuel - 1) defs sols3 depth (evalClosure el) (evalClosure el2)))
+          VIf c2 th2 el2 => Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols depth c c2) (\sols2 => Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols2 depth (evalClosure th) (evalClosure th2)) (\sols3 => convFuel (fuel - 1) defs sols3 depth (evalClosure el) (evalClosure el2)))
           _ => mismatchAt depth a b
       VMeta _ _ => mismatchAt depth a b
 
@@ -405,7 +405,7 @@ convSpinesFuel fuel defs sols depth (a :: xs) (b :: ys) v1 v2 =
   if fuel <= 0 then
     icFuel "conv"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (convFuel (fuel - 1) defs sols depth a b)
       (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth xs ys v1 v2)
 convSpinesFuel fuel defs sols depth _ _ v1 v2 =
@@ -417,7 +417,7 @@ convValueListsFuel fuel defs sols depth (a :: xs) (b :: ys) =
   if fuel <= 0 then
     icFuel "conv"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (convFuel (fuel - 1) defs sols depth a b)
       (\sols2 => convValueListsFuel (fuel - 1) defs sols2 depth xs ys)
 convValueListsFuel fuel defs sols depth _ _ =
@@ -621,7 +621,7 @@ convCasePairFuel fuel pairs defs sols depth scrut alts scrut2 alts2 =
   if fuel <= 0 then
     icFuel "conv"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (convFuel (fuel - 1) defs sols depth scrut scrut2)
       (\sols2 => convCaseAltsFuel (fuel - 1) pairs defs sols2 depth alts alts2)
 
@@ -1046,7 +1046,7 @@ solveMetaHoLegacyFuel fuel defs sols depth m sp rhs =
       VMeta n sp2 =>
         case solsLookup n sols of
           Just t => convFuel (fuel - 1) defs sols depth (applySpine (VMeta m sp) []) (applySpine t sp2)
-          Nothing => if m == n then convSpinesFuel (fuel - 1) defs sols depth sp sp2 (VMeta m sp) rhs else Vunac.Base.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (VMeta n [])) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp sp2 (VMeta m sp) rhs)
+          Nothing => if m == n then convSpinesFuel (fuel - 1) defs sols depth sp sp2 (VMeta m sp) rhs else Vunac.Common.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (VMeta n [])) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp sp2 (VMeta m sp) rhs)
       VNeutral n =>
         case n of
           NGlobal g args => solveMetaHeadLegacyFuel (fuel - 1) defs sols depth m sp (VNeutral n) (VNeutral (NGlobal g [])) args
@@ -1074,7 +1074,7 @@ solveMetaHeadLegacyFuel fuel defs sols depth m sp whole headVal args =
     let
       extra = length args - length sp
     in case splitAtVals extra args of
-      (headArgs, tailArgs) => Vunac.Base.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (applySpine headVal headArgs)) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp tailArgs (VMeta m sp) whole)
+      (headArgs, tailArgs) => Vunac.Common.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (applySpine headVal headArgs)) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp tailArgs (VMeta m sp) whole)
   else
     tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
 
@@ -1114,7 +1114,7 @@ solveMetaFuel fuel defs sols depth m sp rhs =
                 else
                   case solsLookup n sols of
                     Just t => solveMetaFuel (fuel - 1) defs sols depth m sp (applySpine t sp2)
-                    Nothing => Vunac.Base.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (VMeta n [])) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp sp2 (VMeta m sp) rhs)
+                    Nothing => Vunac.Common.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (VMeta n [])) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp sp2 (VMeta m sp) rhs)
               _ => solveMetaPattern (fuel - 1) defs sols depth m sp rhs
 
 export solveMetaNew : HashMap String Term -> Sols -> Int -> Int -> Value -> Check Sols

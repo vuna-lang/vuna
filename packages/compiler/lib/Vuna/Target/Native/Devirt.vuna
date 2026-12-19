@@ -7,14 +7,14 @@
 -- 折叠不改变求值次数（构造子值本来就在启动期建好）；被丢掉的其余字段也只是引用，
 -- 不会执行。其它形状原样保留。
 --
--- 边界：只 import Base、`Vunac.Base.Check`（`Ir.Analysis` 的分组结果）与 `Ir.*`；不改 ABI、
+-- 边界：只 import Base、`Vunac.Common.Check`（`Ir.Analysis` 的分组结果）与 `Ir.*`；不改 ABI、
 -- 运行时与栈帧布局。
 module Vuna.Target.Native.Devirt where
 
 import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.String as String
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vuna.Ir.Analysis as Analysis
 import Vuna.Ir.Model
 import Vuna.Ir.Sym

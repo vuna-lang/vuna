@@ -6,7 +6,7 @@
 module Vunac.Frontend.DocTypes where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 
 -- | 一个已识别的 docstring 块及其源码位置；正文已剥掉标记与公共缩进。
 --

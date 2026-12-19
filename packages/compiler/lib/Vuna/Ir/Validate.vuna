@@ -16,8 +16,8 @@ import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
 import Vuna.Ir.Sym
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog.Codegen
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog.Codegen
 
 -- | 单元级校验：定义名唯一、分组自洽（每个依赖要么在更早的组、要么在同组）、
 -- 运行时符号已声明且 arity 一致。分组自洽用一次线性扫描，不重跑 SCC。
@@ -26,9 +26,9 @@ validateUnit shared u =
   let
     defs = concatMap irGroupDefs u.irUnitGroups
     nameTbl = HashMap.ofNames (map irDefName defs)
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (checkUniqueDefNames defs)
-    (\_ => Vunac.Base.Check.bind (checkGroupOrder u.irUnitGroups nameTbl) (\_ => Vunac.Base.Check.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Vunac.Base.Check.bind (checkScopedUnit u) (\_ => Vunac.Base.Check.bind (validateTyDecls u.irUnitTyDecls) (\_ => checkBinderTys shared u.irUnitTyDecls defs)))))
+    (\_ => Vunac.Common.Check.bind (checkGroupOrder u.irUnitGroups nameTbl) (\_ => Vunac.Common.Check.bind (checkSymbolRefs (irSymbolsOfUnit u)) (\_ => Vunac.Common.Check.bind (checkScopedUnit u) (\_ => Vunac.Common.Check.bind (validateTyDecls u.irUnitTyDecls) (\_ => checkBinderTys shared u.irUnitTyDecls defs)))))
 
 -- 依赖可见性：组内成员可以互引；跨组引用只能指向已经产出的组。
 checkGroupOrder : List IrGroup -> HashMap String Bool -> Check Int
@@ -139,13 +139,13 @@ firstUnsupported target ((sym, _) :: rest) =
 checkBinderTys : IrShared -> List IrTyDecl -> List IrDef -> Check Int
 checkBinderTys shared decls [] = OkC 0
 checkBinderTys shared decls (d :: rest) =
-  Vunac.Base.Check.bind (checkDefTy decls (irDefName d) (irDefTy d)) (
+  Vunac.Common.Check.bind (checkDefTy decls (irDefName d) (irDefTy d)) (
       \_ =>
-        Vunac.Base.Check.bind (checkDefArityVsSig d) (
+        Vunac.Common.Check.bind (checkDefArityVsSig d) (
             \_ =>
               case irDefBody d of
                 Nothing => checkBinderTys shared decls rest
-                Just body => Vunac.Base.Check.bind (checkBinderTysWork shared (8 * irSize body + 64) decls [body]) (\_ => checkBinderTys shared decls rest)
+                Just body => Vunac.Common.Check.bind (checkBinderTysWork shared (8 * irSize body + 64) decls [body]) (\_ => checkBinderTys shared decls rest)
           )
     )
 
@@ -185,41 +185,41 @@ checkBinderTysWork shared fuel decls work =
   else
     case work of
       [] => OkC 0
-      ir :: rest => Vunac.Base.Check.bind (checkNodeBinderTys shared decls ir) (\_ => checkBinderTysWork shared (fuel - 1) decls (append (irChildren ir) rest))
+      ir :: rest => Vunac.Common.Check.bind (checkNodeBinderTys shared decls ir) (\_ => checkBinderTysWork shared (fuel - 1) decls (append (irChildren ir) rest))
 
 checkNodeBinderTys : IrShared -> List IrTyDecl -> Ir -> Check Int
 checkNodeBinderTys shared decls (IrLam bs resultTy _) =
   if anyErasedBinder bs then
     icInternal "IR lambda carries an erased binder placeholder"
   else
-    Vunac.Base.Check.bind (checkBinderTysOf decls bs) (\_ => checkNodeTy decls "lambda" resultTy)
+    Vunac.Common.Check.bind (checkBinderTysOf decls bs) (\_ => checkNodeTy decls "lambda" resultTy)
 checkNodeBinderTys shared decls (IrLet bs scrut body) = checkBinderTysOf decls bs
 checkNodeBinderTys shared decls (IrCase caseTy resultTy _ alts) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkNodeTy decls "case scrutinee" caseTy)
-    (\_ => Vunac.Base.Check.bind (checkNodeTy decls "case" resultTy) (\_ => checkAltBinderTys decls alts))
+    (\_ => Vunac.Common.Check.bind (checkNodeTy decls "case" resultTy) (\_ => checkAltBinderTys decls alts))
 checkNodeBinderTys shared decls (IrApp appTy _ _) = checkAppTy decls appTy
 checkNodeBinderTys shared decls (IrCtor family ctor tys args) =
   checkCtorTys shared decls family ctor tys (listLength args)
 checkNodeBinderTys shared decls (IrProj _ _ _ resTy) = checkNodeTy decls "projection" resTy
 checkNodeBinderTys shared decls (IrRecUpd _ _ _ resTy) = checkNodeTy decls "update" resTy
 checkNodeBinderTys shared decls (IrNatCase scrut fresh zero succ catch) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkAltBinderTysM decls zero)
-    (\_ => Vunac.Base.Check.bind (checkAltBinderTysM decls succ) (\_ => checkAltBinderTysM decls catch))
+    (\_ => Vunac.Common.Check.bind (checkAltBinderTysM decls succ) (\_ => checkAltBinderTysM decls catch))
 checkNodeBinderTys shared decls (IrCast from to _) =
-  Vunac.Base.Check.bind (checkIrTyM decls from) (\_ => checkIrTyM decls to)
+  Vunac.Common.Check.bind (checkIrTyM decls from) (\_ => checkIrTyM decls to)
 checkNodeBinderTys shared decls (IrTail inner) = checkNodeBinderTys shared decls inner
 checkNodeBinderTys shared decls _ = OkC 0
 
 checkAppTy : List IrTyDecl -> Maybe (IrTy, IrTy) -> Check Int
 checkAppTy decls Nothing = icInternal "IR application has an empty runtime type slot"
 checkAppTy decls (Just p) =
-  Vunac.Base.Check.bind (checkTyArity decls (firstOf p)) (\_ => checkTyArity decls (secondOf p))
+  Vunac.Common.Check.bind (checkTyArity decls (firstOf p)) (\_ => checkTyArity decls (secondOf p))
 
 checkCtorTys : IrShared -> List IrTyDecl -> String -> String -> Maybe (List IrTy) -> Int -> Check Int
 checkCtorTys shared decls family ctor tys nargs =
-  Vunac.Base.Check.bind (checkTyArityListM decls tys) (
+  Vunac.Common.Check.bind (checkTyArityListM decls tys) (
       \_ =>
         let
           typeArityOk =
@@ -270,7 +270,7 @@ anyErasedBinder (b :: rest) = if b.irBinderErased then True else anyErasedBinder
 
 checkBinderTysOf : List IrTyDecl -> List IrBinder -> Check Int
 checkBinderTysOf decls bs =
-  Vunac.Base.Check.bind (checkBinderIds bs) (\_ => checkBinderTysList decls bs)
+  Vunac.Common.Check.bind (checkBinderIds bs) (\_ => checkBinderTysList decls bs)
 
 -- 运行时 binder 必须有稳定 id，且同一 telescope 内不重复（擦除占位共享 0）。
 checkBinderIds : List IrBinder -> Check Int
@@ -300,12 +300,12 @@ checkBinderTysList decls (b :: rest) =
   else
     case b.irBinderTy of
       Nothing => checkBinderTysList decls rest
-      Just ty => Vunac.Base.Check.bind (checkTyArity decls ty) (\_ => checkBinderTysList decls rest)
+      Just ty => Vunac.Common.Check.bind (checkTyArity decls ty) (\_ => checkBinderTysList decls rest)
 
 checkAltBinderTys : List IrTyDecl -> List IrAlt -> Check Int
 checkAltBinderTys decls [] = OkC 0
 checkAltBinderTys decls (alt :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkBinderTysOf decls (irAltBindersOf alt))
     (\_ => checkAltBinderTys decls rest)
 
@@ -335,7 +335,7 @@ checkTyArityIn decls slots IrTyBoxed = OkC 0
 checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyFun d c) =
-  Vunac.Base.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
+  Vunac.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
 checkTyArityIn decls slots (IrTyData fam args) =
   case tyDeclArityOf decls fam of
     Just n =>
@@ -352,7 +352,7 @@ checkTyArityList decls tys = checkTyArityListIn decls Nothing tys
 checkTyArityListIn : List IrTyDecl -> Maybe Int -> List IrTy -> Check Int
 checkTyArityListIn decls slots [] = OkC 0
 checkTyArityListIn decls slots (t :: rest) =
-  Vunac.Base.Check.bind (checkTyArityIn decls slots t) (\_ => checkTyArityListIn decls slots rest)
+  Vunac.Common.Check.bind (checkTyArityIn decls slots t) (\_ => checkTyArityListIn decls slots rest)
 
 -- | 声明体里的槽必须落在该声明自己的 arity 内（后端把它们渲染成 `'a<i>`，
 --   越界即产物里出现未绑定的类型变量）。
@@ -362,7 +362,7 @@ validateTyDecls decls = validateTyDeclsGo decls decls
 validateTyDeclsGo : List IrTyDecl -> List IrTyDecl -> Check Int
 validateTyDeclsGo all [] = OkC 0
 validateTyDeclsGo all (d :: rest) =
-  Vunac.Base.Check.bind (checkDeclSlots all d) (\_ => validateTyDeclsGo all rest)
+  Vunac.Common.Check.bind (checkDeclSlots all d) (\_ => validateTyDeclsGo all rest)
 
 checkDeclSlots : List IrTyDecl -> IrTyDecl -> Check Int
 checkDeclSlots all (IrVariantDecl name n ctors) = checkDeclCtorSlots all name n ctors
@@ -372,7 +372,7 @@ checkDeclSlots all (IrUnboxedDecl name n ty) = checkTyArityIn all (Just n) ty
 checkDeclCtorSlots : List IrTyDecl -> String -> Int -> List (String, List IrTy) -> Check Int
 checkDeclCtorSlots all name n [] = OkC 0
 checkDeclCtorSlots all name n ((ctor, tys) :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkTyArityListIn all (Just n) tys)
     (\_ => checkDeclCtorSlots all name n rest)
 
@@ -405,7 +405,7 @@ checkScopedUnit u = checkScopedDefs (concatMap irGroupDefs u.irUnitGroups)
 -- 指向语法作用域内的 binder。不查运行时符号契约（CPS / 机器符号不在契约里）。
 export validateScopedDefs : List IrDef -> Check Int
 validateScopedDefs defs =
-  Vunac.Base.Check.bind (Vuna.Ir.Analysis.checkUniqueDefNames defs) (\_ => checkScopedDefs defs)
+  Vunac.Common.Check.bind (Vuna.Ir.Analysis.checkUniqueDefNames defs) (\_ => checkScopedDefs defs)
 
 checkScopedDefs : List IrDef -> Check Int
 checkScopedDefs [] = OkC 0
@@ -413,7 +413,7 @@ checkScopedDefs (d :: rest) =
   case irDefBody d of
     Nothing => checkScopedDefs rest
     Just body =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (checkScopedWork (scopedFuelOf body + 1) [([], body)])
         (\_ => checkScopedDefs rest)
 

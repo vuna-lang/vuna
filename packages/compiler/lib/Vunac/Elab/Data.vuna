@@ -5,18 +5,18 @@ module Vunac.Elab.Data where
 import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.ErrorCatalog
 import Vunac.Elab.Meta
 import Vunac.Elab.BuiltinEnv
 import Vunac.Elab.Records
 import Vunac.Elab.Representation
 import Vunac.Elab.Term
 import Vunac.Elab.Types
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
 
@@ -52,14 +52,14 @@ elabCtor gl famKind fam arity famLin famLevel ec c =
         -- `EPi` 再检查（`a -> Foo a` ⇒ `{a : Type} -> a -> Foo a`），与显式写法形状一致。
         tyExpr2 =
           if hasFamParams tyExpr then tyExpr else prependFamParams famKind tyExpr (nodeRefSpan csp)
-      in Vunac.Base.Check.bind (checkType gl emptyCtx ec tyExpr2) (
+      in Vunac.Common.Check.bind (checkType gl emptyCtx ec tyExpr2) (
           \pk =>
             case pk of
               (tyTerm0, _, ec1) =>
                 let
                   tyTerm = zonkTerm ec1 0 tyTerm0
                 in case resultSpine (dropParams tyTerm) of
-                  (head, args) => if head /= fam then tcErr2 (nodeRefSpan csp) (CtorDoesNotReturn (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else if length args /= arity then tcErr2 (nodeRefSpan csp) (CtorWrongIndices (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else Vunac.Base.Check.bind (checkCtorFieldSorts gl emptyCtx ec1 arity famLevel fam cname (nodeRefSpan csp) (countTelePis tyTerm) tyExpr2) (\_ => Vunac.Base.Check.bind (checkFieldLinearity famLin fam (nodeRefSpan csp) ec1 arity tyTerm) (\_ => OkC (DtCtor cname fam (teleOfType tyTerm) tyTerm (Just (nodeRefSpan csp)), ec1)))
+                  (head, args) => if head /= fam then tcErr2 (nodeRefSpan csp) (CtorDoesNotReturn (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else if length args /= arity then tcErr2 (nodeRefSpan csp) (CtorWrongIndices (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else Vunac.Common.Check.bind (checkCtorFieldSorts gl emptyCtx ec1 arity famLevel fam cname (nodeRefSpan csp) (countTelePis tyTerm) tyExpr2) (\_ => Vunac.Common.Check.bind (checkFieldLinearity famLin fam (nodeRefSpan csp) ec1 arity tyTerm) (\_ => OkC (DtCtor cname fam (teleOfType tyTerm) tyTerm (Just (nodeRefSpan csp)), ec1)))
         )
 
 export elabCtors : List (String, Term) -> String -> Int -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
@@ -78,11 +78,11 @@ elabCtors globals fam arity famLin famLevel ec ctors =
 elabCtorsGo : List (String, Term) -> Term -> String -> Int -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
 elabCtorsGo gl famKind fam arity famLin famLevel ec [] = OkC ([], ec)
 elabCtorsGo gl famKind fam arity famLin famLevel ec (c :: rest) =
-  Vunac.Base.Check.bind (elabCtor gl famKind fam arity famLin famLevel ec c) (
+  Vunac.Common.Check.bind (elabCtor gl famKind fam arity famLin famLevel ec c) (
       \p =>
         case p of
           (dc, ec1) =>
-            Vunac.Base.Check.bind (elabCtorsGo gl famKind fam arity famLin famLevel ec1 rest) (
+            Vunac.Common.Check.bind (elabCtorsGo gl famKind fam arity famLin famLevel ec1 rest) (
                 \q =>
                   case q of
                     (dcs, ec2) => OkC ((::) dc dcs, ec2)
@@ -210,7 +210,7 @@ ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp _ = OkC ec
 
 ctorFieldSortsBinder : List (String, Term) -> Ctx -> Ec -> Int -> Int -> Level -> String -> String -> Span -> String -> Expr -> Expr -> Check Ec
 ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp name dom cod =
-  Vunac.Base.Check.bind (checkType globals ctx ec dom) (
+  Vunac.Common.Check.bind (checkType globals ctx ec dom) (
       \p =>
         case p of
           (domTerm, sort, ec1) =>
@@ -250,7 +250,7 @@ elabDataHead globals ec ds =
           if redeclareBannedName dname then
             tcErr1 (nodeRefSpan dsp2) (CannotRedefineBuiltin dname) dname
           else
-            Vunac.Base.Check.bind (checkType globals emptyCtx ec kindExpr) (
+            Vunac.Common.Check.bind (checkType globals emptyCtx ec kindExpr) (
                 \pk =>
                   case pk of
                     (kindTerm0, _, ec1) =>
@@ -343,7 +343,7 @@ dtFieldsOfRecordGo (f :: rest) i (TPi name implicit rig _row dom cod) =
   if not (recordFieldIndependent i dom) then
     icInternal "record field `${f.recordFieldName}` references a previous field"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (dtFieldsOfRecordGo rest (i + 1) cod)
       (\more => OkC (DtFieldMeta f.recordFieldName i (shift 0 (0 - i) dom) :: more))
 dtFieldsOfRecordGo (_ :: _) i ty =
@@ -374,11 +374,11 @@ elabDataBodies decls heads globals ec acc records =
                   in if viaField && not (dataIsNewtype dataKind) then
                     tcErr0 (nodeRefSpan dsp2) DerivingViaOnlyNewtype
                   else
-                    Vunac.Base.Check.bind (elabCtors globals dname arity lin famLevel ec ctors) (
+                    Vunac.Common.Check.bind (elabCtors globals dname arity lin famLevel ec ctors) (
                         \q =>
                           case q of
                             (dctors, ec2) =>
-                              Vunac.Base.Check.bind (dtFieldsOfRecord records dname (length tele) dctors) (
+                              Vunac.Common.Check.bind (dtFieldsOfRecord records dname (length tele) dctors) (
                                   \fields =>
                                     let
                                       viaClasses = if viaField then derivings else []
@@ -408,13 +408,13 @@ elabDataBodies decls heads globals ec acc records =
                         (recordRetType dname params (nodeRefSpan dsp2))
                         (nodeRefSpan dsp2)
                     ctorAst = Ctor dname ctorExpr (length fields) dsp2
-                  in Vunac.Base.Check.bind
+                  in Vunac.Common.Check.bind
                     (elabCtors globals dname arity lin famLevel ec [ctorAst])
                     (
                       \q =>
                         case q of
                           (dctors, ec2) =>
-                            Vunac.Base.Check.bind (dtFieldsOfRecord records dname (length tele) dctors) (
+                            Vunac.Common.Check.bind (dtFieldsOfRecord records dname (length tele) dctors) (
                                 \fieldsMeta =>
                                   let
                                     viaClasses = if viaField then derivings else []
@@ -493,13 +493,13 @@ viaShapeOkWith dname datas fams info =
 -- records 是 `prepareDecls*` 返回的结构化字段表，写进 record 族的 DtData。
 export elabDatas : List (Decl, Span) -> List RecordMeta -> List (String, Term) -> Ec -> Check (List DtData, List (String, Term), Ec)
 elabDatas decls records globals ec =
-  Vunac.Base.Check.bind (elabDataHeads decls globals ec []) (
+  Vunac.Common.Check.bind (elabDataHeads decls globals ec []) (
       \p =>
         case p of
           (heads, globals2, ec2) =>
-            Vunac.Base.Check.bind (elabDataBodies decls heads globals2 ec2 [] records) (
+            Vunac.Common.Check.bind (elabDataBodies decls heads globals2 ec2 [] records) (
                 \q =>
                   case q of
-                    (datas, globals3, ec3) => Vunac.Base.Check.bind (checkViaDataDecls decls (append (ecDatas ec2) datas)) (\_ => OkC (datas, globals3, ec3))
+                    (datas, globals3, ec3) => Vunac.Common.Check.bind (checkViaDataDecls decls (append (ecDatas ec2) datas)) (\_ => OkC (datas, globals3, ec3))
               )
     )

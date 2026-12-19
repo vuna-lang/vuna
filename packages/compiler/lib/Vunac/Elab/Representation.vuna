@@ -5,14 +5,14 @@
 module Vunac.Elab.Representation where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
 import Vunac.Elab.Types
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 
 -- | 自动去装箱候选：族名、唯一保留字段所在的构造子，以及该字段在完整 telescope 中的下标。
 export record UnboxedCand(..) where

@@ -13,13 +13,13 @@ module Vunac.Lowering.Checks where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
 import Vunac.Core.Term
 import Vunac.Core.NatView
 import Vunac.Core.Eval
 import Vunac.Core.Conv
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.ErrorCatalog
 import Vunac.Elab.Representation
 import Vunac.Elab.Meta
 import Vunac.Elab.Term
@@ -136,7 +136,7 @@ checkNoAxiomRuntimeGo axiomTbl (d :: rest) =
 export checkAllErasure : HashMap String Bool -> List DtDef -> Check Int
 checkAllErasure typeNames [] = OkC 0
 checkAllErasure typeNames (d :: rest) =
-  Vunac.Base.Check.bind (checkOneErasure typeNames d) (\_ => checkAllErasure typeNames rest)
+  Vunac.Common.Check.bind (checkOneErasure typeNames d) (\_ => checkAllErasure typeNames rest)
 
 -- 报错带上定义名：同一份程序里哪个函数有问题要能一眼看出来。
 -- 有 span 时前缀 `file:line:col:`（保留 `in `name`: ` 形状）。
@@ -172,7 +172,7 @@ checkErasureNode fuel typeNames binders t =
         case flattenConApp t of
           -- 嵌套在构造子上的应用按构造子实参检查（实参自带擦除标志，比 TApp 的更准）。
           Just (c, args) => checkConArgsErasureFuel (fuel - 1) typeNames binders args
-          Nothing => if rigIsErased rig then checkErasureFuel (fuel - 1) typeNames binders f else Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders f) (\_ => checkErasureFuel (fuel - 1) typeNames binders a)
+          Nothing => if rigIsErased rig then checkErasureFuel (fuel - 1) typeNames binders f else Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders f) (\_ => checkErasureFuel (fuel - 1) typeNames binders a)
       -- 构造子应用只看非擦除实参（擦除实参是族参数/索引，允许是类型项）。
       TCon _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
       TMk _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
@@ -180,15 +180,15 @@ checkErasureNode fuel typeNames binders t =
       TRecord _name _args => OkC 0
       -- case 的分支把「完整 telescope（表面顺序）」压栈后再检查分支体。
       TProj base _c _tele _i _fi => checkErasureFuel (fuel - 1) typeNames binders base
-      TProjAt base offset _fieldTy => Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkErasureFuel (fuel - 1) typeNames binders offset)
-      TRecUpd base c tele _idxs body => Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
-      TCase scrut alts => Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders alts)
+      TProjAt base offset _fieldTy => Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkErasureFuel (fuel - 1) typeNames binders offset)
+      TRecUpd base c tele _idxs body => Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
+      TCase scrut alts => Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders alts)
       TInt _n => OkC 0
       TNat _n => OkC 0
       TStr _s => OkC 0
       TFloat _raw => OkC 0
       TBool _b => OkC 0
-      TIf c th el => Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders c) (\_ => Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders th) (\_ => checkErasureFuel (fuel - 1) typeNames binders el))
+      TIf c th el => Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders c) (\_ => Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders th) (\_ => checkErasureFuel (fuel - 1) typeNames binders el))
 
 checkConArgsErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> List (Term, Rig) -> Check Int
 checkConArgsErasureFuel fuel typeNames binders [] = if fuel <= 0 then icFuel "erasure" else OkC 0
@@ -198,7 +198,7 @@ checkConArgsErasureFuel fuel typeNames binders ((arg, rig) :: rest) =
   else if rigIsErased rig then
     checkConArgsErasureFuel (fuel - 1) typeNames binders rest
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (checkErasureFuel (fuel - 1) typeNames binders arg)
       (\_ => checkConArgsErasureFuel (fuel - 1) typeNames binders rest)
 
@@ -211,7 +211,7 @@ checkAltErasureFuel fuel typeNames binders (alt :: rest) =
     let
       altBinders = binderPairs (caseAltBinders alt)
       env = append (reverse altBinders) binders
-    in Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames env (caseAltBody alt)) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders rest)
+    in Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames env (caseAltBody alt)) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders rest)
 
 export binderAt : Int -> List (String, Rig) -> Maybe (String, Rig)
 binderAt i [] = Nothing
@@ -407,29 +407,29 @@ checkTermScopes depth (TMeta m) = OkC 0
 -- 作用域与运行时擦除无关——擦除只影响 codegen，不是「可以引用越界变量」的
 -- 许可证；TApp 的擦除实参与构造子实参同样要查。
 checkTermScopes depth (TApp f a rig _sp) =
-  Vunac.Base.Check.bind (checkTermScopes depth f) (\_ => checkTermScopes depth a)
+  Vunac.Common.Check.bind (checkTermScopes depth f) (\_ => checkTermScopes depth a)
 checkTermScopes depth (TCon c args) = checkTermScopesArgs depth args
 checkTermScopes depth (TMk c args) = checkTermScopesArgs depth args
 checkTermScopes depth (TRecord c args) = checkTermScopesArgs depth args
 checkTermScopes depth (TLam name rig slot _ body) =
-  Vunac.Base.Check.bind (checkTermScopesSlot depth slot) (\_ => checkTermScopes (depth + 1) body)
+  Vunac.Common.Check.bind (checkTermScopesSlot depth slot) (\_ => checkTermScopes (depth + 1) body)
 checkTermScopes depth (TPi name implicit rig _row dom cod) =
-  Vunac.Base.Check.bind (checkTermScopes depth dom) (\_ => checkTermScopes (depth + 1) cod)
+  Vunac.Common.Check.bind (checkTermScopes depth dom) (\_ => checkTermScopes (depth + 1) cod)
 checkTermScopes depth (TIf c th el) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkTermScopes depth c)
-    (\_ => Vunac.Base.Check.bind (checkTermScopes depth th) (\_ => checkTermScopes depth el))
+    (\_ => Vunac.Common.Check.bind (checkTermScopes depth th) (\_ => checkTermScopes depth el))
 checkTermScopes depth (TProj base c tele i fi) = checkTermScopes depth base
 checkTermScopes depth (TProjAt base offset fieldTy) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkTermScopes depth base)
-    (\_ => Vunac.Base.Check.bind (checkTermScopes depth offset) (\_ => checkTermScopes depth fieldTy))
+    (\_ => Vunac.Common.Check.bind (checkTermScopes depth offset) (\_ => checkTermScopes depth fieldTy))
 checkTermScopes depth (TRecUpd base c tele idxs body) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkTermScopes depth base)
     (\_ => checkTermScopes (depth + length tele) body)
 checkTermScopes depth (TCase scrut alts) =
-  Vunac.Base.Check.bind (checkTermScopes depth scrut) (\_ => checkAltScopes depth alts)
+  Vunac.Common.Check.bind (checkTermScopes depth scrut) (\_ => checkAltScopes depth alts)
 
 checkTermScopesMaybe : Int -> Maybe Term -> Check Int
 checkTermScopesMaybe depth Nothing = OkC 0
@@ -438,17 +438,17 @@ checkTermScopesMaybe depth (Just t) = checkTermScopes depth t
 checkTermScopesSlot : Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Check Int
 checkTermScopesSlot depth Nothing = OkC 0
 checkTermScopesSlot depth (Just (_, a, b)) =
-  Vunac.Base.Check.bind (checkTermScopesMaybe depth a) (\_ => checkTermScopesMaybe (depth + 1) b)
+  Vunac.Common.Check.bind (checkTermScopesMaybe depth a) (\_ => checkTermScopesMaybe (depth + 1) b)
 
 checkTermScopesArgs : Int -> List (Term, Rig) -> Check Int
 checkTermScopesArgs depth [] = OkC 0
 checkTermScopesArgs depth ((arg, _) :: rest) =
-  Vunac.Base.Check.bind (checkTermScopes depth arg) (\_ => checkTermScopesArgs depth rest)
+  Vunac.Common.Check.bind (checkTermScopes depth arg) (\_ => checkTermScopesArgs depth rest)
 
 checkAltScopes : Int -> List CaseAlt -> Check Int
 checkAltScopes depth [] = OkC 0
 checkAltScopes depth (alt :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (checkTermScopes (depth + length (caseAltBinders alt)) (caseAltBody alt))
     (\_ => checkAltScopes depth rest)
 

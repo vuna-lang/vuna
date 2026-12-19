@@ -1,10 +1,10 @@
 -- | IR 运行时符号（`IrRt` / `IrRtApp` 的载荷）：`IrRtContractSym` ∪ `IrRtMachineSym`。
 --
--- 契约符号定义在 `Vunac.Base.RuntimeSym`（与 `Intrinsics` 同层，避免成环），本模块
+-- 契约符号定义在 `Vunac.Common.RuntimeSym`（与 `Intrinsics` 同层，避免成环），本模块
 -- 重导出契约集并补上只有 IR pass（Cps）才产出的机器符号。名字文本同时是 codec 线格式与
 -- 诊断 / `vuna dev ir` 的显示名；`deriving (Enumerate)` 保证两个子集都穷尽。
 --
--- 边界：只 import Base 的纯数据结构与 `Vunac.Base.RuntimeSym`；不 import Intrinsics / Core /
+-- 边界：只 import Base 的纯数据结构与 `Vunac.Common.RuntimeSym`；不 import Intrinsics / Core /
 -- 任何后端。
 module Vuna.Ir.Sym where
 
@@ -12,8 +12,8 @@ import Base
 import Base.Container.HashMap
 import Base.Data.List as List
 import Base.Class.Enumerate
-import Vunac.Base.RuntimeSym
-export module Vunac.Base.RuntimeSym
+import Vunac.Common.RuntimeSym
+export module Vunac.Common.RuntimeSym
 
 -- | 机器符号（14 条）：只有 IR pass（Cps / native direct lowering）产出。
 export data IrRtMachineSym(..) : Type where

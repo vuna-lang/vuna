@@ -2,7 +2,7 @@
 module Vunac.Lowering.Entry where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vunac.Core.Term
@@ -11,7 +11,7 @@ import Vunac.Core.Conv
 import Vunac.Core.Canonical
 import Vunac.Elab.Types
 import Vunac.Lowering.Checks
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract

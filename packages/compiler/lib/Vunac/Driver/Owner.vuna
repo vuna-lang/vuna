@@ -11,9 +11,9 @@
 module Vunac.Driver.Owner where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Ast
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Base.Container.HashMap as HashMap
 import Vunac.Driver.Cache
 import Vunac.Elab.Derive
@@ -219,7 +219,7 @@ terminationContext (d :: rest) =
 -- 不需要依赖方的 records / decls。
 export moduleTerminationContext : List Decl -> Check (List Decl)
 moduleTerminationContext decls =
-  Vunac.Base.Check.bind (expandDerivings decls) (\ds => OkC (terminationContext ds))
+  Vunac.Common.Check.bind (expandDerivings decls) (\ds => OkC (terminationContext ds))
 
 export record SplitMeta(..) where
   smDefOwners : List (String, String)
@@ -296,13 +296,13 @@ splitDefOwnerOf meta name =
 export nameOwnerPairsOfDefs : SplitMeta -> List DtDef -> Check (List (String, String))
 nameOwnerPairsOfDefs meta [] = OkC []
 nameOwnerPairsOfDefs meta (d :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (splitDefOwnerOf meta (dtDefName d))
-    (\o => Vunac.Base.Check.bind (nameOwnerPairsOfDefs meta rest) (\ps => OkC ((dtDefName d, o) :: ps)))
+    (\o => Vunac.Common.Check.bind (nameOwnerPairsOfDefs meta rest) (\ps => OkC ((dtDefName d, o) :: ps)))
 
 export nameOwnerPairsOfDatas : SplitMeta -> List DtData -> Check (List (String, String))
 nameOwnerPairsOfDatas meta [] = OkC []
 nameOwnerPairsOfDatas meta (d :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (splitDataOwnerOf meta d)
-    (\o => Vunac.Base.Check.bind (nameOwnerPairsOfDatas meta rest) (\ps => OkC ((dtDataName d, o) :: ps)))
+    (\o => Vunac.Common.Check.bind (nameOwnerPairsOfDatas meta rest) (\ps => OkC ((dtDataName d, o) :: ps)))

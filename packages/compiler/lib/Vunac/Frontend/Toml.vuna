@@ -30,8 +30,8 @@
 module Vunac.Frontend.Toml where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog.Package
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog.Package
 import Vunac.Frontend.Lexer as Lexer
 import Base.Data.Bits as Bits
 
@@ -989,12 +989,12 @@ parseTomlAndDoc path source =
 
 export parseTomlAt : String -> String -> Check (List TomlEntry)
 parseTomlAt path source =
-  Vunac.Base.Check.bind (parseTomlAndDoc path source) (\views => OkC (firstOf views))
+  Vunac.Common.Check.bind (parseTomlAndDoc path source) (\views => OkC (firstOf views))
 
 -- | 树视图（无行号）：顶层字段表。
 export parseTomlDoc : String -> String -> Check TomlDoc
 parseTomlDoc path source =
-  Vunac.Base.Check.bind (parseTomlAndDoc path source) (\views => OkC (secondOf views))
+  Vunac.Common.Check.bind (parseTomlAndDoc path source) (\views => OkC (secondOf views))
 
 -- | 数组值 → 字符串列表（元素全为 `TStr` 时成功，否则 `Nothing`）。
 export arrayStrings : List TomlValue -> Maybe (List String)

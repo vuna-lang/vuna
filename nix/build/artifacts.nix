@@ -19,9 +19,9 @@ rec {
   # 把生成的版本模块装回被拷贝的包源码树。
   installVersionModule = ''
     if [ -d packages/compiler ]; then
-      mkdir -p packages/compiler/lib/Vunac/Base
-      cp ${src-vuna-version-module}/Version.vuna packages/compiler/lib/Vunac/Base/Version.vuna
-      chmod u+w packages/compiler/lib/Vunac/Base/Version.vuna
+      mkdir -p packages/compiler/lib/Vunac/Common
+      cp ${src-vuna-version-module}/Version.vuna packages/compiler/lib/Vunac/Common/Version.vuna
+      chmod u+w packages/compiler/lib/Vunac/Common/Version.vuna
     fi
   '';
 

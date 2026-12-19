@@ -5,8 +5,8 @@
 module Vunac.Elab.Metric where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog
 import Vunac.Frontend.Ast
 import Vunac.Elab.Records
 

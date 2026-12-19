@@ -9,10 +9,10 @@
 module Vunac.Driver.Compile.Scan where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.Hash
-import Vunac.Base.Encoding
-import Vunac.Base.Walk
+import Vunac.Common.Check
+import Vunac.Common.Hash
+import Vunac.Common.Encoding
+import Vunac.Common.Walk
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs

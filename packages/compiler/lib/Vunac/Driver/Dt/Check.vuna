@@ -5,8 +5,8 @@
 module Vunac.Driver.Dt.Check where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.CompilerObs
+import Vunac.Common.Check
+import Vunac.Common.CompilerObs
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Packages.Pkg
@@ -248,7 +248,7 @@ dtCheckOursParts ctx resolved deps ifaces =
     termRecords = concatMap euRecordsOf ifaces
     preparedAux = concatMap euPreparedOf ifaces
     start = depStartOf deps
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux resolved.rpEntryMain (decls))
     (
       \prog =>
@@ -260,7 +260,7 @@ dtCheckOursParts ctx resolved deps ifaces =
           -- codegen 的 check（擦除/名字/构造子护栏）需要依赖包的 datas（构造子与标签信息）；
           -- 只生成本包 defs（依赖包 body 不重精化、不重新生成）。
           allDatas = dtProgDatas assembled
-        in Vunac.Base.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf allDatas (dtProgDefs prog) assembledGlobals)) (
+        in Vunac.Common.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf allDatas (dtProgDefs prog) assembledGlobals)) (
             \_ =>
               let
                 warns = append loaderWarns (dtProgWarnings prog)
@@ -293,7 +293,7 @@ export record DtIncrInput(..) where
 
 export dtIncrementalChecked : DtIncrInput -> Check CheckedPackage
 dtIncrementalChecked inp =
-  Vunac.Base.Check.bind (dtIncrementalCheckedCore inp True Nothing) (
+  Vunac.Common.Check.bind (dtIncrementalCheckedCore inp True Nothing) (
       \r =>
         case checkedOfCore r of
           Just checked => OkC checked
@@ -370,7 +370,7 @@ dtIncrementalSetup inp =
       case hit of
         Just c => OkC c.auxCacheDecls
         Nothing => OkC ifacePrepared
-  in Vunac.Base.Check.bind prepared (
+  in Vunac.Common.Check.bind prepared (
       \preparedAux =>
         let
           next = if cacheable then Just (AuxCache key preparedAux start depCps0 cleanCps) else Nothing
@@ -382,13 +382,13 @@ dtIncrementalCheckedCore inp needPackage unusedFile =
   let
     ctx = inp.diCtx
     resolved = inp.diResolved
-  in Vunac.Base.Check.bind (dtIncrementalSetup inp) (
+  in Vunac.Common.Check.bind (dtIncrementalSetup inp) (
       \s =>
-        Vunac.Base.Check.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared (resolved.rpEntryMain) s.dsDecls) (
+        Vunac.Common.Check.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared (resolved.rpEntryMain) s.dsDecls) (
             \prog =>
               let
                 warns = append s.dsWarns $ append (dtProgWarnings prog) $ incrementalUnusedWarns ctx (resolvedModules resolved) (instSymsOf prog) (dtProgDatas prog) unusedFile $ dtProgDefs prog
-              in Vunac.Base.Check.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (resolvedParts resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, firstOf r, secondOf r))
+              in Vunac.Common.Check.bind (if needPackage then dtFinishPackageScoped s.dsWarns s.dsDepCps s.dsCleanCps prog (resolvedParts resolved) s.dsNext else dtFinishScoped s.dsDepCps s.dsCleanCps prog s.dsNext) (\r => OkC (warns, firstOf r, secondOf r))
           )
     )
 
@@ -404,9 +404,9 @@ incrementalUnusedWarns ctx modules instSyms datas (Just file) defs =
 -- | 洞查询的增量收尾：不跑 codegen 检查、不组装整包，只取容错精化的目标与局部 binder 类型。
 dtElabIncrementalCore : DtIncrInput -> Check (DtElabInfo, Maybe AuxCache)
 dtElabIncrementalCore inp =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup inp))
-    (\s => Vunac.Base.Check.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabInfoWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\info => OkC (info, s.dsNext)))
+    (\s => Vunac.Common.Check.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabInfoWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\info => OkC (info, s.dsNext)))
 
 -- 增量路径的整包组装：产物照常组装（写 iface 需要 per-module 的 cp/parts），但
 -- codegen 检查只跑**本次新精化**的 defs（`dtCheckScoped`）——干净模块在它们自己的接口
@@ -444,7 +444,7 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
       append
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (dtCheckScoped allDatas (dtProgDefs prog) assembledGlobals)
     (\_ => OkC (Just checked, next))
 
@@ -457,7 +457,7 @@ dtFinishScoped depCps cleanCps prog cache =
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
     newDefs = dtProgDefs prog
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (dtCheckScoped allDatas newDefs (dtProgGlobals prog))
     (\_ => OkC (Nothing, cache))
 
@@ -594,7 +594,7 @@ dtCheckTargetWithIfacesParts ctx target ifaces =
             let
               -- 内建（`Prelude`）接口不在 resolved 的依赖表里，装配视图必须显式补在最前。
               deps = append (depProgramsOf []) $ depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
-            in Vunac.Base.Check.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
+            in Vunac.Common.Check.bind (dtCheckOursParts ctx resolved deps ifaces) (\p => OkC (addUnusedWarnsPair ctx p))
       )
 
 -- | 给检查结果追加未使用定义告警（纯后处理）。
@@ -610,7 +610,7 @@ addUnusedWarnsPair ctx p =
   in (warns, { checked | checkedWarnings = warns })
 
 export addUnusedWarns : PackageContext -> Check (List Diagnostic, CheckedPackage) -> Check (List Diagnostic, CheckedPackage)
-addUnusedWarns ctx r = Vunac.Base.Check.bind r (\p => OkC (addUnusedWarnsPair ctx p))
+addUnusedWarns ctx r = Vunac.Common.Check.bind r (\p => OkC (addUnusedWarnsPair ctx p))
 
 -- 恢复式检查（仅入口文件）：单遍精化，定义体/实例体的错误逐条收集（失败定义回滚后
 -- 跳过），不再重跑整程序。签名 / data / class / 实例头阶段的错误仍是硬错误。

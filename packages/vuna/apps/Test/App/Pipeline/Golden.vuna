@@ -10,8 +10,8 @@ import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host
 import Test.Observe as TObserve
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
 import Apps.Test.App.Pipeline.Action as Action
 import Apps.Test.App.Matrix as Matrix
 import Apps.Test.App.Pipeline.Build as Build

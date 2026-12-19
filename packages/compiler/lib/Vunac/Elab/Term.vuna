@@ -3,7 +3,7 @@
 module Vunac.Elab.Term where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Core.Term
 import Vunac.Elab.Types
 export import Vunac.Elab.Term.Impl (checkArgsAtKinds, checkTypeAtKind, checkDirectBodyFuel, elabLocalSigType, inferLocalSigFuel, recordClauses, rowNeedsDirect)

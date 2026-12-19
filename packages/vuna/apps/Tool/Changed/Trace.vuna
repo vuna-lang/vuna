@@ -11,8 +11,8 @@ module Apps.Tool.Changed.Trace where
 import Base
 import Base.Data.Sha1
 import Base.Data.Sort
-import Vunac.Base.Check
-import Vunac.Base.Walk
+import Vunac.Common.Check
+import Vunac.Common.Walk
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Ast
 import Apps.Tool.Changed.Model

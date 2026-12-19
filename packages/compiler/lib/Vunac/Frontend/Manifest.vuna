@@ -19,9 +19,9 @@
 module Vunac.Frontend.Manifest where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Toml
-import Vunac.Base.ErrorCatalog.Package
+import Vunac.Common.ErrorCatalog.Package
 import Base.Container.Queue as Queue
 import Base.Effect.Fs as EffFs
 
@@ -312,7 +312,7 @@ collectLayers path ((TomlEntry section key value line) :: rest) seen =
         TArray xs =>
           case arrayStrings xs of
             Nothing => pkgAt1 path line (ExpectedStringArray key) key
-            Just uses => Vunac.Base.Check.bind (collectLayers path rest (key :: seen)) (\ls => OkC (Layer key uses line :: ls))
+            Just uses => Vunac.Common.Check.bind (collectLayers path rest (key :: seen)) (\ls => OkC (Layer key uses line :: ls))
         _ => pkgAt1 path line (ExpectedStringArray key) key
   else
     collectLayers path rest seen
@@ -789,7 +789,7 @@ buildManifest path entries doc =
 
 export parseManifest : String -> String -> Check Manifest
 parseManifest path contents =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (parseTomlAndDoc path contents)
     (\views => buildManifest path (firstOf views) (secondOf views))
 

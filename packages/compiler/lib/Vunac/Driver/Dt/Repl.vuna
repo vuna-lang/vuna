@@ -7,8 +7,8 @@
 module Vunac.Driver.Dt.Repl where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.CompilerObs
+import Vunac.Common.Check
+import Vunac.Common.CompilerObs
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Packages.Pkg
@@ -85,11 +85,11 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
       case cachedDecls of
         Just c => OkC c.auxCacheDecls
         Nothing => OkC (concatMap euPreparedOf ifaces)
-  in Vunac.Base.Check.bind prepared (
+  in Vunac.Common.Check.bind prepared (
       \preparedAux =>
-        Vunac.Base.Check.bind (splitReplExpr sourceDecls) (
+        Vunac.Common.Check.bind (splitReplExpr sourceDecls) (
             \p =>
-              Vunac.Base.Check.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (Just "main") (firstOf p)) (
+              Vunac.Common.Check.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (Just "main") (firstOf p)) (
                   \prog =>
                     let
                       depDatas = concatMap cachedDatas deps
@@ -223,9 +223,9 @@ inferEachType (t :: rest) prog ec taken =
   case findDtDef t (dtProgDefs prog) of
     Nothing => err ("自动签名：精化结果里找不到定义 " ++ t)
     Just def =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (generalizeSignature (zonkTerm ec 0 (dtDefType def)) taken)
-        (\sigText => Vunac.Base.Check.bind (inferEachType rest prog ec taken) (\more => OkC ((::) (t, sigText) more)))
+        (\sigText => Vunac.Common.Check.bind (inferEachType rest prog ec taken) (\more => OkC ((::) (t, sigText) more)))
 
 findDtDef : String -> List DtDef -> Maybe DtDef
 findDtDef name [] = Nothing

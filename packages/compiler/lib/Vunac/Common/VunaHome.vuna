@@ -1,0 +1,56 @@
+-- | 安装布局（vuna home）：数据固定在 `lib/vuna/`，二进制在 `bin/` 或 `libexec/vuna/`。
+--
+-- home 由可执行文件位置向上查 `lib/vuna/layout` 得到；随编译器分发的内置库只从这个 home
+-- 读取（没有环境变量覆盖）。构建树 / 未安装布局没有这个标记时，调用方按各自域报安装错误
+-- （如 base / prelude / test 定位失败），wasm 宿主仍可显式指定 `VUNA_WASM_RUNNER`。
+module Vunac.Common.VunaHome where
+
+import Base
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Vunac.Common.Loc
+
+-- | 布局标记文件（相对 home）。
+export layoutRelPath : String
+layoutRelPath = "lib/vuna/layout"
+
+-- | 随编译器分发的包目录（相对 home）。
+export packagesRelPath : String
+packagesRelPath = "lib/vuna/packages"
+
+-- | 从当前可执行文件向上找 home（最多 4 层）；未安装布局给 `Nothing`。
+export vunaHomeEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe String)
+vunaHomeEff =
+  do
+    exe <- envExecPath
+    searchHome 4 (parentOfPath exe)
+
+-- | 内部：逐级向上查标记文件。
+searchHome : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe String)
+searchHome fuel dir =
+  if fuel <= 0 then
+    pure Nothing
+  else
+    do
+      found <- fsFileExists "${dir}/${layoutRelPath}"
+      if found then pure (Just dir) else searchHome (fuel - 1) (parentOfPath dir)
+
+-- | home 内的数据路径。
+export pathInHome : String -> String -> String
+pathInHome home rel = "${home}/${rel}"
+
+-- | 标准库（base）包目录：`<home>/lib/vuna/packages/base`。
+export baseDirOf : String -> String
+baseDirOf home = pathInHome home "${packagesRelPath}/base"
+
+-- | 内建包 Prelude 目录：`<home>/lib/vuna/packages/prelude`。
+export preludeDirOf : String -> String
+preludeDirOf home = pathInHome home "${packagesRelPath}/prelude"
+
+-- | 测试夹具库（test）包目录：`<home>/lib/vuna/packages/test`。
+export testDirOf : String -> String
+testDirOf home = pathInHome home "${packagesRelPath}/test"
+
+-- | wasm 宿主导出（`run.mjs` 所在目录）：`<home>/lib/vuna/wasm-host`。
+export wasmHostDirOf : String -> String
+wasmHostDirOf home = pathInHome home "lib/vuna/wasm-host"

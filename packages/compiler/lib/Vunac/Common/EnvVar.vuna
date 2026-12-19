@@ -1,0 +1,287 @@
+-- | 编译器与 native 产物运行时读取的环境变量：名字 / 层 / 默认值 / 语义的唯一真源。
+--
+-- 读取点与 rodata 键都经 `envVarName`，改名只在这里发生；`vuna-dev env list` 从
+-- `allValues` 渲染名单。层说明变量落在哪个进程，默认值是「未设时的行为」那一行口径，
+-- 取值语义仍归所属域页。
+--
+-- 不进枚举的是 `packages/tools` 自己的键（工具层不归编译器 ABI）。
+module Vunac.Common.EnvVar where
+
+import Base
+import Base.Class.Enumerate
+
+-- | 变量被哪一层读取。
+export data EnvLayer(..) : Type where
+  -- | 编译器进程（驱动 / loader / 前端）。
+  ELCompiler : EnvLayer
+  -- | 生成产物的运行时（native 后端的 rodata 键）。
+  ELRuntime : EnvLayer
+  -- | 由环境注入的路径：后端插件 / 包状态目录。
+  ELCapability : EnvLayer
+deriving (Eq)
+
+-- | 层的协议名（`vuna-dev env list` 的「层」列）。
+export envLayerName : EnvLayer -> String
+envLayerName ELCompiler = "compiler"
+envLayerName ELRuntime = "runtime"
+envLayerName ELCapability = "capability"
+
+-- | 一个环境变量。
+export data EnvVar(..) : Type where
+  -- | 编译器源码身份覆盖（`Vunac.Loader.CompilerId`）。
+  EVCompilerSrcTag : EnvVar
+  -- | 缓存命名空间 tag 覆盖（编译器二进制身份）。
+  EVCompilerBinTag : EnvVar
+  -- | 强制全量精化。
+  EVElabFull : EnvVar
+  -- | 接口路径模式 `audit|selftest|selftest-break`。
+  EVIfaceMode : EnvVar
+  -- | 跳过接口写回。
+  EVIfaceWriteOff : EnvVar
+  -- | 测试文件的检查分片数。
+  EVCheckShards : EnvVar
+  -- | codegen 的模块级装配开关。
+  EVIrAssembly : EnvVar
+  -- | 模块级 `IrUnit` 复用。
+  EVIrCache : EnvVar
+  -- | native 每步之后的全量校验。
+  EVStageCheck : EnvVar
+  -- | native 单元缓存（默认开，`*_OFF`）。
+  EVNativeUnitCacheOff : EnvVar
+  -- | 会话级精化 memo（默认开，`*_OFF`）。
+  EVMemoOff : EnvVar
+  -- | 会话级精化 memo 预算（MiB）。
+  EVMemoMib : EnvVar
+  -- | 包状态目录覆盖。
+  EVPkgState : EnvVar
+  -- | 文本日志阈值。
+  EVLog : EnvVar
+  -- | 日志 scope 过滤。
+  EVLogScope : EnvVar
+  -- | 日志行格式。
+  EVLogFormat : EnvVar
+  -- | 日志输出文件。
+  EVLogFile : EnvVar
+  -- | 观测级别。
+  EVObs : EnvVar
+  -- | trace 输出文件。
+  EVObsFile : EnvVar
+  -- | trace 输出目录。
+  EVObsDir : EnvVar
+  -- | 采样间隔（微秒）。
+  EVObsIntervalUs : EnvVar
+  -- | 采样种类。
+  EVObsSample : EnvVar
+  -- | procfs 根。
+  EVObsProc : EnvVar
+  -- | trace 文件字节上限。
+  EVObsMaxBytes : EnvVar
+  -- | live 堆上限（字节）。
+  EVNativeMemLimitBytes : EnvVar
+  -- | 自带栈容量（MiB）。
+  EVNativeStackMib : EnvVar
+  -- | wall-clock 总超时（毫秒）。
+  EVNativeTimeoutMs : EnvVar
+  -- | 可用核数上限。
+  EVNativeCpus : EnvVar
+  -- | 子进程继承 `VUNA_NATIVE_*` 预算。
+  EVNativeInherit : EnvVar
+  -- | fiber 栈切换自检。
+  EVNativeFiberSelftest : EnvVar
+  -- | 跳过 vDSO 查找。
+  EVNativeNoVdso : EnvVar
+  -- | 回收阈值下限（字节）。
+  EVNativeGcMinBytes : EnvVar
+  -- | GC 诊断行。
+  EVNativeGcLog : EnvVar
+  -- | 年轻代回收节奏。
+  EVNativeGcPace : EnvVar
+  -- | 采样回收探针。
+  EVNativeGcStress : EnvVar
+  -- | 清扫不回收任何块。
+  EVNativeGcNoFree : EnvVar
+  -- | 年轻代回收把全部卡片区间当根扫。
+  EVNativeGcCardsAll : EnvVar
+  -- | 年轻代回收不晋升。
+  EVNativeGcNoPromote : EnvVar
+  -- | 清扫后审计全局自由链。
+  EVNativeGcCheck : EnvVar
+  -- | 死块复用延迟（轮数）。
+  EVNativeGcQuarantine : EnvVar
+deriving (Enumerate)
+
+-- | 进程环境里的键名（磁盘 / 进程 ABI）：读取点与 native rodata 都从这里取。
+export envVarName : EnvVar -> String
+envVarName EVCompilerSrcTag = "VUNA_COMPILER_SRC_TAG"
+envVarName EVCompilerBinTag = "VUNA_COMPILER_BIN_TAG"
+envVarName EVElabFull = "VUNA_ELAB_FULL"
+envVarName EVIfaceMode = "VUNA_IFACE_MODE"
+envVarName EVIfaceWriteOff = "VUNA_IFACE_WRITE_OFF"
+envVarName EVCheckShards = "VUNA_CHECK_SHARDS"
+envVarName EVIrAssembly = "VUNA_IR_ASSEMBLY"
+envVarName EVIrCache = "VUNA_IR_CACHE"
+envVarName EVStageCheck = "VUNA_STAGE_CHECK"
+envVarName EVNativeUnitCacheOff = "VUNA_NATIVE_UNIT_CACHE_OFF"
+envVarName EVMemoOff = "VUNA_MEMO_OFF"
+envVarName EVMemoMib = "VUNA_MEMO_MIB"
+envVarName EVPkgState = "VUNA_PKG_STATE"
+envVarName EVLog = "VUNA_LOG"
+envVarName EVLogScope = "VUNA_LOG_SCOPE"
+envVarName EVLogFormat = "VUNA_LOG_FORMAT"
+envVarName EVLogFile = "VUNA_LOG_FILE"
+envVarName EVObs = "VUNA_OBS"
+envVarName EVObsFile = "VUNA_OBS_FILE"
+envVarName EVObsDir = "VUNA_OBS_DIR"
+envVarName EVObsIntervalUs = "VUNA_OBS_INTERVAL_US"
+envVarName EVObsSample = "VUNA_OBS_SAMPLE"
+envVarName EVObsProc = "VUNA_OBS_PROC"
+envVarName EVObsMaxBytes = "VUNA_OBS_MAX_BYTES"
+envVarName EVNativeMemLimitBytes = "VUNA_NATIVE_MEM_LIMIT_BYTES"
+envVarName EVNativeStackMib = "VUNA_NATIVE_STACK_MIB"
+envVarName EVNativeTimeoutMs = "VUNA_NATIVE_TIMEOUT_MS"
+envVarName EVNativeCpus = "VUNA_NATIVE_CPUS"
+envVarName EVNativeInherit = "VUNA_NATIVE_INHERIT"
+envVarName EVNativeFiberSelftest = "VUNA_NATIVE_FIBER_SELFTEST"
+envVarName EVNativeNoVdso = "VUNA_NATIVE_NO_VDSO"
+envVarName EVNativeGcMinBytes = "VUNA_NATIVE_GC_MIN_BYTES"
+envVarName EVNativeGcLog = "VUNA_NATIVE_GC_LOG"
+envVarName EVNativeGcPace = "VUNA_NATIVE_GC_PACE"
+envVarName EVNativeGcStress = "VUNA_NATIVE_GC_STRESS"
+envVarName EVNativeGcNoFree = "VUNA_NATIVE_GC_NOFREE"
+envVarName EVNativeGcCardsAll = "VUNA_NATIVE_GC_CARDS_ALL"
+envVarName EVNativeGcNoPromote = "VUNA_NATIVE_GC_NOPROMOTE"
+envVarName EVNativeGcCheck = "VUNA_NATIVE_GC_CHECK"
+envVarName EVNativeGcQuarantine = "VUNA_NATIVE_GC_QUARANTINE"
+
+-- | 变量所属的层（`envVarSummary` 说谁读它）。
+export envVarLayer : EnvVar -> EnvLayer
+envVarLayer EVCompilerSrcTag = ELCompiler
+envVarLayer EVCompilerBinTag = ELCompiler
+envVarLayer EVElabFull = ELCompiler
+envVarLayer EVIfaceMode = ELCompiler
+envVarLayer EVIfaceWriteOff = ELCompiler
+envVarLayer EVCheckShards = ELCompiler
+envVarLayer EVIrAssembly = ELCompiler
+envVarLayer EVIrCache = ELCompiler
+envVarLayer EVStageCheck = ELCompiler
+envVarLayer EVNativeUnitCacheOff = ELCompiler
+envVarLayer EVMemoOff = ELCompiler
+envVarLayer EVMemoMib = ELCompiler
+envVarLayer EVPkgState = ELCapability
+envVarLayer EVLog = ELRuntime
+envVarLayer EVLogScope = ELRuntime
+envVarLayer EVLogFormat = ELRuntime
+envVarLayer EVLogFile = ELRuntime
+envVarLayer EVObs = ELRuntime
+envVarLayer EVObsFile = ELRuntime
+envVarLayer EVObsDir = ELRuntime
+envVarLayer EVObsIntervalUs = ELRuntime
+envVarLayer EVObsSample = ELRuntime
+envVarLayer EVObsProc = ELRuntime
+envVarLayer EVObsMaxBytes = ELRuntime
+envVarLayer EVNativeMemLimitBytes = ELRuntime
+envVarLayer EVNativeStackMib = ELRuntime
+envVarLayer EVNativeTimeoutMs = ELRuntime
+envVarLayer EVNativeCpus = ELRuntime
+envVarLayer EVNativeInherit = ELRuntime
+envVarLayer EVNativeFiberSelftest = ELRuntime
+envVarLayer EVNativeNoVdso = ELRuntime
+envVarLayer EVNativeGcMinBytes = ELRuntime
+envVarLayer EVNativeGcLog = ELRuntime
+envVarLayer EVNativeGcPace = ELRuntime
+envVarLayer EVNativeGcStress = ELRuntime
+envVarLayer EVNativeGcNoFree = ELRuntime
+envVarLayer EVNativeGcCardsAll = ELRuntime
+envVarLayer EVNativeGcNoPromote = ELRuntime
+envVarLayer EVNativeGcCheck = ELRuntime
+envVarLayer EVNativeGcQuarantine = ELRuntime
+
+-- | 未设置时的默认口径（空串 = 只靠「未设」分支，默认值由别的来源给出）。
+export envVarDefault : EnvVar -> String
+envVarDefault EVCompilerSrcTag = ""
+envVarDefault EVCompilerBinTag = ""
+envVarDefault EVElabFull = "0"
+envVarDefault EVIfaceMode = ""
+envVarDefault EVIfaceWriteOff = "0"
+envVarDefault EVCheckShards = ""
+envVarDefault EVIrAssembly = "1"
+envVarDefault EVIrCache = "0"
+envVarDefault EVStageCheck = ""
+envVarDefault EVNativeUnitCacheOff = "0"
+envVarDefault EVMemoOff = "0"
+envVarDefault EVMemoMib = "64"
+envVarDefault EVPkgState = ""
+envVarDefault EVLog = "warn"
+envVarDefault EVLogScope = ""
+envVarDefault EVLogFormat = "text"
+envVarDefault EVLogFile = ""
+envVarDefault EVObs = "0"
+envVarDefault EVObsFile = ""
+envVarDefault EVObsDir = ""
+envVarDefault EVObsIntervalUs = "1000"
+envVarDefault EVObsSample = "cpu"
+envVarDefault EVObsProc = "/proc"
+envVarDefault EVObsMaxBytes = "64 MiB"
+envVarDefault EVNativeMemLimitBytes = "auto"
+envVarDefault EVNativeStackMib = "512"
+envVarDefault EVNativeTimeoutMs = "0"
+envVarDefault EVNativeCpus = "auto"
+envVarDefault EVNativeInherit = "0"
+envVarDefault EVNativeFiberSelftest = "0"
+envVarDefault EVNativeNoVdso = "0"
+envVarDefault EVNativeGcMinBytes = "4 MiB"
+envVarDefault EVNativeGcLog = "0"
+envVarDefault EVNativeGcPace = "1"
+envVarDefault EVNativeGcStress = "0"
+envVarDefault EVNativeGcNoFree = "0"
+envVarDefault EVNativeGcCardsAll = "0"
+envVarDefault EVNativeGcNoPromote = "0"
+envVarDefault EVNativeGcCheck = "0"
+envVarDefault EVNativeGcQuarantine = "0"
+
+-- | 一句话语义（`vuna-dev env list` 的「语义」列）；完整口径在域页。
+export envVarSummary : EnvVar -> String
+envVarSummary EVCompilerSrcTag =
+  "编译器源码身份（接口 / 精化 tag）覆盖；未设读 build-id"
+envVarSummary EVCompilerBinTag =
+  "编译器二进制身份（缓存命名空间）tag 覆盖；未设读 cache-tag 文件"
+envVarSummary EVElabFull = "1 时强制全量精化，跳过接口摘要路径"
+envVarSummary EVIfaceMode =
+  "接口路径模式 audit|selftest|selftest-break；空 / 未设 = 默认"
+envVarSummary EVIfaceWriteOff = "1 时跳过接口写回（一次性对象库）"
+envVarSummary EVCheckShards = "测试文件的检查分片数；未设取 CPU 数"
+envVarSummary EVIrAssembly = "0 时退回整程序单单元 lowering"
+envVarSummary EVIrCache = "1 时启用模块级 IrUnit 复用"
+envVarSummary EVStageCheck = "all 时 native 每步之后都跑 scoped 校验"
+envVarSummary EVNativeUnitCacheOff = "1 时关闭 native 单元缓存"
+envVarSummary EVMemoOff = "1 时关闭会话级精化 memo"
+envVarSummary EVMemoMib = "memo 字节预算（MiB）；0 关闭"
+envVarSummary EVPkgState = "包状态目录覆盖；未设用 <包>/.vuna"
+envVarSummary EVLog = "文本日志阈值 off|error|warn|info|debug|trace"
+envVarSummary EVLogScope = "日志 scope 过滤（逗号分隔，! 排除）"
+envVarSummary EVLogFormat = "日志行格式 text|jsonl"
+envVarSummary EVLogFile = "日志输出文件；未设写 stderr"
+envVarSummary EVObs = "观测级别 0..3（0 关闭）"
+envVarSummary EVObsFile = "trace 输出文件；单进程用"
+envVarSummary EVObsDir = "trace 输出目录，文件名 vuna-<pid>.jsonl"
+envVarSummary EVObsIntervalUs = "采样间隔（微秒）"
+envVarSummary EVObsSample = "采样种类 cpu|mem|both；编译器入口也读它做自采样"
+envVarSummary EVObsProc = "procfs 根（RSS / 峰值读数）"
+envVarSummary EVObsMaxBytes = "trace 文件字节上限；超过只写一条截断标记"
+envVarSummary EVNativeMemLimitBytes =
+  "live 堆上限（字节）；auto = max(1 GiB, 2×live+256 MiB)"
+envVarSummary EVNativeStackMib = "自带栈容量（MiB）；0 沿用进程栈"
+envVarSummary EVNativeTimeoutMs = "wall-clock 总超时（毫秒）；0 不限"
+envVarSummary EVNativeCpus = "可用核数上限 auto|N；0 不动亲和性"
+envVarSummary EVNativeInherit = "1 时子进程继承 VUNA_NATIVE_* 预算"
+envVarSummary EVNativeFiberSelftest = "1 时跑 fiber 栈切换自检"
+envVarSummary EVNativeNoVdso = "1 时 now_us 走 syscall，不查 vDSO"
+envVarSummary EVNativeGcMinBytes = "回收阈值下限（字节）"
+envVarSummary EVNativeGcLog = "1 时向 stderr 打 GC 诊断行"
+envVarSummary EVNativeGcPace = "年轻代回收节奏 mapped >> N；0 关"
+envVarSummary EVNativeGcStress = "1 时每次分配前回收；N 每 ~N 次抽样"
+envVarSummary EVNativeGcNoFree = "清扫不回收任何块（只标记 / 晋升）"
+envVarSummary EVNativeGcCardsAll = "年轻代回收把全部卡片区间当根扫"
+envVarSummary EVNativeGcNoPromote = "年轻代回收不晋升"
+envVarSummary EVNativeGcCheck = "清扫后线性审计全局自由链"
+envVarSummary EVNativeGcQuarantine = "死块复用延迟（轮数，向上取 2 的幂）"

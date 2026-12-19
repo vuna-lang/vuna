@@ -4,9 +4,9 @@
 module Vunac.Elab.Termination.Sct where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog
-import Vunac.Base.CompilerObs
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog
+import Vunac.Common.CompilerObs
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Vunac.Frontend.Ast

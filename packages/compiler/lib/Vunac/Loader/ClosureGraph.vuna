@@ -7,7 +7,7 @@ module Vunac.Loader.ClosureGraph where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 
 -- ---------------------------------------------------------------
 -- 闭包节点（纯数据）

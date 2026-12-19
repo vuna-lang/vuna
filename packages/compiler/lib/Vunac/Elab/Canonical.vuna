@@ -21,13 +21,13 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Vunac.Frontend.Canonical.Ast
-import Vunac.Base.Encoding
+import Vunac.Common.Encoding
 import Vunac.Core.Canonical
 import Vunac.Core.Term
 import Vunac.Elab.Records
 import Vunac.Elab.Types
 import Vunac.Frontend.Ast
-import Vunac.Base.Loc
+import Vunac.Common.Loc
 import Vunac.Loader.Modules
 
 -- ---------------------------------------------------------------

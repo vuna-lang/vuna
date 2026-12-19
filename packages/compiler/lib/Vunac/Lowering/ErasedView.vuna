@@ -19,7 +19,7 @@ module Vunac.Lowering.ErasedView where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Core.Term
 
 -- ---------------------------------------------------------------
@@ -50,9 +50,9 @@ binderKept b = not $ rigIsErased $ binderRigOf b
 -- | 闭项：运行时 `TVar` 下标 → 运行时空间；类型面不动。
 export eraseTerm : Term -> Check Term
 eraseTerm t =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (eraseTermIn False [] t)
-    (\t2 => Vunac.Base.Check.bind (validateErasedIn [] t2) (\_ => OkC t2))
+    (\t2 => Vunac.Common.Check.bind (validateErasedIn [] t2) (\_ => OkC t2))
 
 eraseTermIn : Bool -> List Bool -> Term -> Check Term
 eraseTermIn allowErased ctx t =
@@ -72,42 +72,42 @@ eraseTermIn allowErased ctx t =
     TFloat raw => OkC (TFloat raw)
     TBool b => OkC (TBool b)
     TIf c th el =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (eraseTermIn allowErased ctx c)
-        (\c2 => Vunac.Base.Check.bind (eraseTermIn allowErased ctx th) (\th2 => Vunac.Base.Check.bind (eraseTermIn allowErased ctx el) (\el2 => OkC (TIf c2 th2 el2))))
+        (\c2 => Vunac.Common.Check.bind (eraseTermIn allowErased ctx th) (\th2 => Vunac.Common.Check.bind (eraseTermIn allowErased ctx el) (\el2 => OkC (TIf c2 th2 el2))))
     TLam name rig slot sp body =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (eraseTermIn allowErased (not (rigIsErased rig) :: ctx) body)
         (\body2 => OkC (TLam name rig slot sp body2))
     TApp f a rig sp =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (eraseTermIn allowErased ctx f)
-        (\f2 => if rigIsErased rig then OkC (TApp f2 a rig sp) else Vunac.Base.Check.bind (eraseTermIn allowErased ctx a) (\a2 => OkC (TApp f2 a2 rig sp)))
+        (\f2 => if rigIsErased rig then OkC (TApp f2 a rig sp) else Vunac.Common.Check.bind (eraseTermIn allowErased ctx a) (\a2 => OkC (TApp f2 a2 rig sp)))
     -- 类型位置的实参：保留原样（类型面）。
     TCon c args => eraseCtorArgs allowErased ctx c args False
     TMk c args => eraseCtorArgs allowErased ctx c args True
     TRecord name args =>
-      Vunac.Base.Check.bind (eraseArgs allowErased ctx args) (\args2 => OkC (TRecord name args2))
+      Vunac.Common.Check.bind (eraseArgs allowErased ctx args) (\args2 => OkC (TRecord name args2))
     TProj base c tele i fi =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (eraseTermIn allowErased ctx base)
         (\base2 => OkC (TProj base2 c tele i fi))
     TProjAt base offset fieldTy =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (eraseTermIn allowErased ctx base)
-        (\base2 => Vunac.Base.Check.bind (eraseTermIn allowErased ctx offset) (\offset2 => OkC (TProjAt base2 offset2 fieldTy)))
+        (\base2 => Vunac.Common.Check.bind (eraseTermIn allowErased ctx offset) (\offset2 => OkC (TProjAt base2 offset2 fieldTy)))
     TRecUpd base c tele idxs body =>
       let
         -- `Lowering` 对 record update 的 tele 一律用擦除占位，只 lower 被更新的字段实参；
         -- 未更新字段的 binder 引用保留原下标（不会被 lower）。
         ctx2 = append (reverse (map (\_ => False) tele)) ctx
-      in Vunac.Base.Check.bind
+      in Vunac.Common.Check.bind
         (eraseTermIn allowErased ctx base)
-        (\base2 => Vunac.Base.Check.bind (eraseTermIn True ctx2 body) (\body2 => OkC (TRecUpd base2 c tele idxs body2)))
+        (\base2 => Vunac.Common.Check.bind (eraseTermIn True ctx2 body) (\body2 => OkC (TRecUpd base2 c tele idxs body2)))
     TCase scrut alts =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (eraseTermIn allowErased ctx scrut)
-        (\scrut2 => Vunac.Base.Check.bind (eraseAlts allowErased ctx alts) (\alts2 => OkC (TCase scrut2 alts2)))
+        (\scrut2 => Vunac.Common.Check.bind (eraseAlts allowErased ctx alts) (\alts2 => OkC (TCase scrut2 alts2)))
     TPi name implicit rig row dom cod => OkC (TPi name implicit rig row dom cod)
     TType l => OkC (TType l)
     TMeta m => OkC (TMeta m)
@@ -117,13 +117,13 @@ eraseAlts allowErased ctx [] = OkC []
 eraseAlts allowErased ctx ((CaseAlt name bs body) :: rest) =
   let
     ctx2 = append (reverse (map binderKept bs)) ctx
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (eraseTermIn allowErased ctx2 body)
-    (\body2 => Vunac.Base.Check.bind (eraseAlts allowErased ctx rest) (\rest2 => OkC (CaseAlt name bs body2 :: rest2)))
+    (\body2 => Vunac.Common.Check.bind (eraseAlts allowErased ctx rest) (\rest2 => OkC (CaseAlt name bs body2 :: rest2)))
 
 eraseCtorArgs : Bool -> List Bool -> String -> List (Term, Rig) -> Bool -> Check Term
 eraseCtorArgs allowErased ctx c args isMk =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (eraseArgs allowErased ctx args)
     (\args2 => OkC (if isMk then TMk c args2 else TCon c args2))
 
@@ -132,13 +132,13 @@ eraseArgs : Bool -> List Bool -> List (Term, Rig) -> Check (List (Term, Rig))
 eraseArgs allowErased ctx [] = OkC []
 eraseArgs allowErased ctx (a :: rest) =
   if rigIsErased (secondOf a) then
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (eraseArgs allowErased ctx rest)
       (\rest2 => OkC ((firstOf a, secondOf a) :: rest2))
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (eraseTermIn allowErased ctx (firstOf a))
-      (\a2 => Vunac.Base.Check.bind (eraseArgs allowErased ctx rest) (\rest2 => OkC ((a2, secondOf a) :: rest2)))
+      (\a2 => Vunac.Common.Check.bind (eraseArgs allowErased ctx rest) (\rest2 => OkC ((a2, secondOf a) :: rest2)))
 
 -- ---------------------------------------------------------------
 -- 校验
@@ -162,23 +162,23 @@ validateErasedIn ctx t =
     TFloat _ => OkC 0
     TBool _ => OkC 0
     TIf c th el =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (validateErasedIn ctx c)
-        (\_ => Vunac.Base.Check.bind (validateErasedIn ctx th) (\_ => validateErasedIn ctx el))
+        (\_ => Vunac.Common.Check.bind (validateErasedIn ctx th) (\_ => validateErasedIn ctx el))
     TLam _ rig _ _ body => validateErasedIn (not (rigIsErased rig) :: ctx) body
     TApp f a rig _sp =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (validateErasedIn ctx f)
         (\_ => if rigIsErased rig then OkC 0 else validateErasedIn ctx a)
     TCon _c args => validateErasedArgs ctx args
     TMk _c args => validateErasedArgs ctx args
     TRecord _ args => validateErasedArgs ctx args
     TProj base _ _ _ _ => validateErasedIn ctx base
-    TProjAt base offset _fieldTy => Vunac.Base.Check.bind (validateErasedIn ctx base) (\_ => validateErasedIn ctx offset)
+    TProjAt base offset _fieldTy => Vunac.Common.Check.bind (validateErasedIn ctx base) (\_ => validateErasedIn ctx offset)
     TRecUpd base _ _ _ _ => validateErasedIn ctx base
     -- 体保持原始下标（见 `eraseTermIn` 的同名分支）。
     TCase scrut alts =>
-      Vunac.Base.Check.bind (validateErasedIn ctx scrut) (\_ => validateErasedAlts ctx alts)
+      Vunac.Common.Check.bind (validateErasedIn ctx scrut) (\_ => validateErasedAlts ctx alts)
     TPi _ _ _ _ _ _ => icInternal "erased core: Pi at runtime"
     TType _ => icInternal "erased core: Type at runtime"
     TMeta _ => icInternal "erased core: unsolved meta at runtime"
@@ -189,11 +189,11 @@ validateErasedArgs ctx (a :: rest) =
   if rigIsErased (secondOf a) then
     validateErasedArgs ctx rest
   else
-    Vunac.Base.Check.bind (validateErasedIn ctx (firstOf a)) (\_ => validateErasedArgs ctx rest)
+    Vunac.Common.Check.bind (validateErasedIn ctx (firstOf a)) (\_ => validateErasedArgs ctx rest)
 
 validateErasedAlts : List Bool -> List CaseAlt -> Check Int
 validateErasedAlts ctx [] = OkC 0
 validateErasedAlts ctx ((CaseAlt _ bs body) :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (validateErasedIn (append (reverse (map binderKept bs)) ctx) body)
     (\_ => validateErasedAlts ctx rest)

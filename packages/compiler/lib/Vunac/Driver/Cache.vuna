@@ -15,9 +15,9 @@
 module Vunac.Driver.Cache where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.Encoding
-import Vunac.Base.Hash
+import Vunac.Common.Check
+import Vunac.Common.Encoding
+import Vunac.Common.Hash
 import Vunac.Core.Canonical
 import Vunac.Elab.Canonical
 import Base.Container.HashMap as HashMap
@@ -390,7 +390,7 @@ frozenMetaStride = 1073741824
 -- | 模块名 → 冻结段基（0 .. 2^32-1）：`digestIntOf` 是 SHA-256 的 62-bit 派生键。
 export frozenMetaSalt : String -> Int
 frozenMetaSalt modName =
-  Vunac.Base.Hash.digestIntOf "vuna.frozen-erase|${modName}" / frozenMetaStride
+  Vunac.Common.Hash.digestIntOf "vuna.frozen-erase|${modName}" / frozenMetaStride
 
 -- | 模块盐 + 段内序号 → 冻结 id。段宽 2^30、盐空间 2^32 ⇒ 绝对值 < 2^62（Int 内）。
 export frozenMetaId : Int -> Int -> Int

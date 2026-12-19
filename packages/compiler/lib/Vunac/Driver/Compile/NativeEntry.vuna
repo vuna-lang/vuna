@@ -5,7 +5,7 @@
 module Vunac.Driver.Compile.NativeEntry where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Driver.Compile
 import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.Load

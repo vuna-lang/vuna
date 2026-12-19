@@ -7,7 +7,7 @@
 module Vunac.Driver.Dt.Seal where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Ast
 import Vunac.Loader.Load
 import Vunac.Loader.Modules

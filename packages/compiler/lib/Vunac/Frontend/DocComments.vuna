@@ -12,7 +12,7 @@
 module Vunac.Frontend.DocComments where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Lexer
 import Vunac.Frontend.DocTypes
