@@ -10,10 +10,12 @@ import Vunac.Base.Intrinsics
 import Vunac.Base.Loc as Loc
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
+import Base.Data.Sort as Sort
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
 import Vunac.Core.Canonical
+import Vunac.Core.Struct
 import Vunac.Elab.Types
 import Vunac.Elab.Meta
 import Vunac.Elab.Representation
@@ -61,6 +63,8 @@ export record LwEnv where
   -- 的合成程序是 O(n²)（N=2000/4000/8000 的 codegen 段 89/284/1083 ms，逐档 ×3.2/×3.8）。
   -- 表只替换**查找**，不参与排序：组内成员顺序仍来自 `assembleGroupNames`（源码序）。
   lwDefTbl : HashMap String DtDef
+  -- | 有体定义的 delta 表（类型级别名展开；结构记录闭行的行别名在 lowering 里靠它求值）。
+  lwDefBodies : HashMap String Term
   -- | 运行时定义名集合（擦除前分区一次，之后按名字过滤；分区要逐项 force 类型，不能每次检查重跑）。
   lwRuntimeTbl : HashMap String Bool
   -- 全局名 → **类型项**（与精化器的 `ecGlobalsTbl` 同源）。运行时定义也在 `lwDefTbl`
@@ -85,11 +89,11 @@ export lwGlobalTyOf : String -> LwEnv -> Maybe Term
 lwGlobalTyOf name env = HashMap.lookup name env.lwGlobals
 
 export lwEnvShared : LwEnv -> IrShared
-lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl runtimeTbl globals facts unit _entryMain) =
+lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain) =
   shared
 
 export lwEnvWithUnit : String -> LwEnv -> LwEnv
-lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl runtimeTbl globals facts _oldUnit entryMain) =
+lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts _oldUnit entryMain) =
   LwEnv
     shared
     datas
@@ -104,6 +108,7 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
     defs
     origDefs
     tbl
+    bodies
     runtimeTbl
     globals
     facts
@@ -112,7 +117,7 @@ lwEnvWithUnit unit (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxe
 
 -- | 设置本程序的入口绑定全名（lowering 前由调用方给）。
 export lwEnvWithEntryMain : String -> LwEnv -> LwEnv
-lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl runtimeTbl globals facts unit _old) =
+lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _old) =
   LwEnv
     shared
     datas
@@ -127,6 +132,7 @@ lwEnvWithEntryMain entryMain (LwEnv shared datas datatbl typs uinfo recs ctors o
     defs
     origDefs
     tbl
+    bodies
     runtimeTbl
     globals
     facts
@@ -422,6 +428,118 @@ recordFieldsOf datas =
 export floatRenderRefName : String
 floatRenderRefName = "Base.Data.Float.floatRender"
 
+-- ---------------------------------------------------------------
+-- 结构记录布局族（布局只由排序后的 label 表决定；名字在 Core.Struct 编码）
+-- ---------------------------------------------------------------
+addUniqueName : String -> List String -> List String
+addUniqueName n acc = if memName n acc then acc else n :: acc
+
+addStructName : String -> List String -> List String
+addStructName c acc = if isStructFamilyName c then addUniqueName c acc else acc
+
+collectTermStructNamesFuel : Int -> List Term -> List String -> List String
+collectTermStructNamesFuel fuel stack acc =
+  if fuel <= 0 then
+    acc
+  else
+    case stack of
+      [] => acc
+      t :: rest =>
+        let
+          acc1 =
+            case t of
+              TMk c _ => addStructName c acc
+              TCon c _ => addStructName c acc
+              TProj _ c _ _ _ => addStructName c acc
+              TRecUpd _ c _ _ _ => addStructName c acc
+              TCase _ alts => foldCaseAltNames alts acc
+              _ => acc
+        in collectTermStructNamesFuel (fuel - 1) (append (termAllChildren t) rest) acc1
+
+foldCaseAltNames : List CaseAlt -> List String -> List String
+foldCaseAltNames [] acc = acc
+foldCaseAltNames (alt :: rest) acc =
+  foldCaseAltNames rest (addStructName (caseAltName alt) acc)
+
+collectTermStructNames : Term -> List String -> List String
+collectTermStructNames t acc = collectTermStructNamesFuel (termSize t + 1) [t] acc
+
+defStructNames : DtDef -> List String
+defStructNames d =
+  case d of
+    DtDef _ ty body _ =>
+      collectTermStructNames body (collectTermStructNames ty [])
+    DtAxiom _ ty _ => collectTermStructNames ty []
+
+dataStructNames : DtData -> List String
+dataStructNames d =
+  let
+    acc1 = collectTermStructNames (dtDataKind d) []
+  in foldl (\acc, c => collectTermStructNames (dtCtorType c) acc) acc1 (dtDataCtors d)
+
+dedupSortedNames : List String -> List String
+dedupSortedNames names = Sort.sortBy (\a, b => a <= b) (dedupNameList names [])
+
+dedupNameList : List String -> List String -> List String
+dedupNameList [] acc = reverse acc
+dedupNameList (n :: rest) acc =
+  if memName n acc then dedupNameList rest acc else dedupNameList rest (n :: acc)
+
+export structNamesOfProgram : List DtData -> List DtDef -> List String
+structNamesOfProgram datas defs =
+  dedupSortedNames (append (concatMap defStructNames defs) (concatMap dataStructNames datas))
+
+indexedStructFields : List String -> List (Int, String)
+indexedStructFields labels = indexedStructFieldsGo labels 0
+
+indexedStructFieldsGo : List String -> Int -> List (Int, String)
+indexedStructFieldsGo [] _ = []
+indexedStructFieldsGo (l :: rest) i = (i, l) :: indexedStructFieldsGo rest (i + 1)
+
+structRecordFieldsOf : List String -> List (String, List (Int, String))
+structRecordFieldsOf [] = []
+structRecordFieldsOf (n :: rest) =
+  case structLabelsOfFamily n of
+    Just labels => (n, indexedStructFields labels) :: structRecordFieldsOf rest
+    Nothing => structRecordFieldsOf rest
+
+structKeepFlags : List String -> List Bool
+structKeepFlags labels = map (\_ => True) labels
+
+structOpaqueFlags : List String -> List Bool
+structOpaqueFlags labels = map (\_ => False) labels
+
+structCtorShapeEntries : List String -> List (String, String, List Bool)
+structCtorShapeEntries [] = []
+structCtorShapeEntries (n :: rest) =
+  case structLabelsOfFamily n of
+    Just labels => (n, n, structKeepFlags labels) :: structCtorShapeEntries rest
+    Nothing => structCtorShapeEntries rest
+
+structCtorPairs : List String -> List (String, (String, List Bool))
+structCtorPairs [] = []
+structCtorPairs (n :: rest) =
+  case structLabelsOfFamily n of
+    Just labels => (n, (n, structKeepFlags labels)) :: structCtorPairs rest
+    Nothing => structCtorPairs rest
+
+structOpaquePairs : List String -> List (String, List Bool)
+structOpaquePairs [] = []
+structOpaquePairs (n :: rest) =
+  case structLabelsOfFamily n of
+    Just labels => (n, structOpaqueFlags labels) :: structOpaquePairs rest
+    Nothing => structOpaquePairs rest
+
+defBodyPairs : List DtDef -> List (String, Term)
+defBodyPairs [] = []
+defBodyPairs (d :: rest) =
+  case d of
+    DtDef name _ body _ => (name, body) :: defBodyPairs rest
+    DtAxiom _ _ _ => defBodyPairs rest
+
+defBodiesOf : List DtDef -> HashMap String Term
+defBodiesOf defs = HashMap.insertAll (defBodyPairs defs) (HashMap.fromList [])
+
 -- | 依赖表里的 `strFromFloat` 落成 `Base.Data.Float.floatRender`（否则可达性收集会漏）。
 export factsDepsOf : LwEnv -> String -> List String
 factsDepsOf env name =
@@ -443,14 +561,15 @@ lowerSharedOf datas defs facts =
     -- tracing / 观测运行时也引用 Unix，所以它们的旗标同样触发宿主运行时。
     usesHost = anyDefFlag (\f => f.termUseFlags.useFlagsHost) defs facts || usesTrace || usesObs
     usesEff = anyDefFlag (\f => f.termUseFlags.useFlagsEff) defs facts
+    structNames = structNamesOfProgram datas defs
   in IrShared
-    (recordFieldsOf runtime)
+    (append (recordFieldsOf runtime) (structRecordFieldsOf structNames))
     (listFamOf runtime)
     (anyDefFlag (\f => f.termUseFlags.useFlagsFloat || f.termUseFloatLit) defs facts)
     usesTrace
     usesObs
     locRows
-    (ctorTableOf runtime)
+    (append (ctorTableOf runtime) (structCtorShapeEntries structNames))
     usesHost
     usesEff
     (anyDataName (\d => d == vecFlatMarkerName) datas)
@@ -551,6 +670,9 @@ mkLwEnvFromErased datas defs origDefs runtimeTbl globals unit =
     facts = defFactsTblOf defs
     shared = lowerSharedOf datas defs facts
     runtime = rtDatasOf datas
+    structNames = structNamesOfProgram datas defs
+    ctorTbl = HashMap.insertAll (structCtorPairs structNames) (strTblOf (ctorStrTblOf runtime))
+    opaqueTbl = HashMap.insertAll (structOpaquePairs structNames) (strTblOf (ctorOpaqueTableOf runtime))
   in LwEnv
     shared
     runtime
@@ -558,13 +680,14 @@ mkLwEnvFromErased datas defs origDefs runtimeTbl globals unit =
     (strTblOf (tyParamsOf runtime))
     (unboxedInfoOf runtime)
     (strTblOf shared.irSharedRecordFields)
-    (strTblOf (ctorStrTblOf runtime))
-    (strTblOf (ctorOpaqueTableOf runtime))
+    ctorTbl
+    opaqueTbl
     (HashMap.ofNames (unboxedFamilySet runtime))
     (hasDataNamed listFamilyName datas)
     defs
     origDefs
     (defTblOf defs)
+    (defBodiesOf defs)
     runtimeTbl
     (strTblOf globals)
     facts

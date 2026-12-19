@@ -1927,7 +1927,7 @@ exprRefStepWith _ acc (ELet _ _ _ _) = acc
 exprRefStepWith _ acc (ECase _ _ _) = acc
 exprRefStepWith _ acc (EIf _ _ _ _) = acc
 exprRefStepWith _ acc (EField _ _ _) = acc
-exprRefStepWith f acc (ERecord name _ _) = f acc name
+exprRefStepWith f acc (ERecord name _ _) = if name == "" then acc else f acc name
 exprRefStepWith _ acc (ERecUpdate _ _ _) = acc
 exprRefStepWith _ acc (EDo _ _) = acc
 exprRefStepWith _ acc (EInterp _ _) = acc
@@ -1939,4 +1939,4 @@ patRefStepWith _ acc (PWild _) = acc
 patRefStepWith f acc (PCon name _ _) = f acc name
 patRefStepWith _ acc (PInt _ _) = acc
 patRefStepWith _ acc (PStr _ _) = acc
-patRefStepWith f acc (PRecord name _ _) = f acc name
+patRefStepWith f acc (PRecord name _ _) = if name == "" then acc else f acc name

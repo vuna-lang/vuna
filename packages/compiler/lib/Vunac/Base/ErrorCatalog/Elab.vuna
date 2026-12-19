@@ -118,6 +118,14 @@ export data TcError(..) : Nat -> Type where
   StructRowBadEntry : String -> TcError 1
   -- 效应行 / 箭头行的已知条目不是 effect / marker entry。
   EffRowBadEntry : String -> TcError 1
+  -- 结构记录字段名重复。
+  DuplicateField : String -> TcError 1
+  -- 结构记录的行未解到闭行（开行 / 元变量）。
+  StructRowNotClosed : String -> TcError 1
+  -- 匿名结构记录记法要求一个 `Struct` 类型。
+  StructTypeExpected : String -> TcError 1
+  -- 结构记录字面量处在推断位置（没有期望行可解）。
+  StructLiteralNeedsType : TcError 0
   -- F3 B：release 构建里的 debug-only 构造（assert / todo）。
   DebugConstructInRelease : String -> TcError 1
   -- D17：入口 `main` 不能带参数（结果类型拆掉动作层后是函数类型即 arity 错误）。
@@ -268,6 +276,10 @@ data TcCode : Type where
   TC_EffectRowMismatch : TcCode
   TC_StructRowBadEntry : TcCode
   TC_EffRowBadEntry : TcCode
+  TC_DuplicateField : TcCode
+  TC_StructRowNotClosed : TcCode
+  TC_StructTypeExpected : TcCode
+  TC_StructLiteralNeedsType : TcCode
   TC_DebugConstructInRelease : TcCode
   TC_MainArity : TcCode
   TC_MainEntryUnsupported : TcCode
@@ -404,6 +416,10 @@ tcCodeOf (UnhandledEffects _) = TC_UnhandledEffects
 tcCodeOf (EffectRowMismatch _ _) = TC_EffectRowMismatch
 tcCodeOf (StructRowBadEntry _) = TC_StructRowBadEntry
 tcCodeOf (EffRowBadEntry _) = TC_EffRowBadEntry
+tcCodeOf (DuplicateField _) = TC_DuplicateField
+tcCodeOf (StructRowNotClosed _) = TC_StructRowNotClosed
+tcCodeOf (StructTypeExpected _) = TC_StructTypeExpected
+tcCodeOf StructLiteralNeedsType = TC_StructLiteralNeedsType
 tcCodeOf (DebugConstructInRelease _) = TC_DebugConstructInRelease
 tcCodeOf (MainArity _) = TC_MainArity
 tcCodeOf (MainEntryUnsupported _) = TC_MainEntryUnsupported
@@ -609,6 +625,11 @@ tcTemplate TC_StructRowBadEntry =
   "struct row entry must be a `Field` entry (got <0>)"
 tcTemplate TC_EffRowBadEntry =
   "effect row entry must be an effect or marker entry (got <0>)"
+tcTemplate TC_DuplicateField = "duplicate field <0>"
+tcTemplate TC_StructRowNotClosed = "struct row is not a closed row: <0>"
+tcTemplate TC_StructTypeExpected = "expected a Struct type (got <0>)"
+tcTemplate TC_StructLiteralNeedsType =
+  "struct literal needs a known Struct type"
 tcTemplate TC_DebugConstructInRelease =
   "<0> is only available in debug builds (remove it before a release build)"
 tcTemplate TC_MainArity = "main must not take parameters (got <0>)"
@@ -707,6 +728,10 @@ tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必�
 tcDesc TC_EffectRowMismatch = "效应行不匹配（多出标签、未解行尾或纯位置含动作）"
 tcDesc TC_StructRowBadEntry = "Struct 行的条目必须是 Field entry"
 tcDesc TC_EffRowBadEntry = "Eff / 箭头行的条目必须是 effect 或 marker entry"
+tcDesc TC_DuplicateField = "字段名重复"
+tcDesc TC_StructRowNotClosed = "结构记录的行不是闭行"
+tcDesc TC_StructTypeExpected = "需要 Struct 类型"
+tcDesc TC_StructLiteralNeedsType = "结构记录字面量需要已知的 Struct 类型"
 tcDesc TC_DebugConstructInRelease = "release 构建里使用 assert、todo 等 debug-only 构造"
 tcDesc TC_MainArity = "main 带形参（入口必须零参）"
 tcDesc TC_MainEntryUnsupported =

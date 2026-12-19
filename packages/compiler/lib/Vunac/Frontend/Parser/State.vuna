@@ -646,6 +646,65 @@ recordUpdateAhead st =
         _ => False
     _ => False
 
+-- | `st` 在 `{` 上，且花括号里是 `name =`：匿名结构记录字面量 `{ x = 1, ... }`。
+export structLiteralAhead : PState -> Bool
+structLiteralAhead st =
+  case peekTokAt st 1 of
+    Just (PTok (TIdent _) _) =>
+      case skipDottedName (tokTail st.toksOf) of
+        (PTok (TSym "=") _) :: _ => True
+        _ => False
+    _ => False
+
+-- | `st` 在 `{` 上，且花括号里是 `name :`：结构记录类型 `{ x : Int, ... }`
+-- （是否其实是隐式 Pi binder 由闭括号后是否 `->` 再判）。
+export structTypeAhead : PState -> Bool
+structTypeAhead st =
+  case peekTokAt st 1 of
+    Just (PTok (TIdent _) _) =>
+      case skipDottedName (tokTail st.toksOf) of
+        (PTok (TSym ":") _) :: _ => True
+        _ => False
+    Just (PTok (TSym "}") _) => True
+    Just (PTok (TSym "|") _) => True
+    _ => False
+
+-- | `{ ... }` 原子开头的三种形态：更新、结构类型、结构字面量。
+export structBraceAhead : PState -> Bool
+structBraceAhead st =
+  recordUpdateAhead st || structTypeAhead st || structLiteralAhead st
+
+-- | 扫描配对花括号：返回（第一层是否有 `,`/`|` 分隔，闭括号后是否紧跟 `->`）。
+braceScan : Int -> Int -> Int -> List PTok -> (Bool, Bool)
+braceScan braceDepth parenDepth bracketDepth toks =
+  case toks of
+    [] => (False, False)
+    (PTok (TSym "{") _) :: rest => braceScan (braceDepth + 1) parenDepth bracketDepth rest
+    (PTok (TSym "}") _) :: rest =>
+      if braceDepth <= 1 then
+        (False, arrowAt rest)
+      else
+        braceScan (braceDepth - 1) parenDepth bracketDepth rest
+    (PTok (TSym "(") _) :: rest => braceScan braceDepth (parenDepth + 1) bracketDepth rest
+    (PTok (TSym ")") _) :: rest =>
+      braceScan braceDepth (if parenDepth > 0 then parenDepth - 1 else 0) bracketDepth rest
+    (PTok (TSym "[") _) :: rest => braceScan braceDepth parenDepth (bracketDepth + 1) rest
+    (PTok (TSym "]") _) :: rest =>
+      braceScan braceDepth parenDepth (if bracketDepth > 0 then bracketDepth - 1 else 0) rest
+    (PTok (TSym x) _) :: rest =>
+      if braceDepth == 1 && parenDepth == 0 && bracketDepth == 0 && (x == "," || x == "|") then
+        (True, False)
+      else
+        braceScan braceDepth parenDepth bracketDepth rest
+    _ :: rest => braceScan braceDepth parenDepth bracketDepth rest
+
+-- | `st` 在 `{` 上：闭合后的 `->` 且第一层没有 `,`/`|` 时是隐式 Pi binder
+-- `{x : A} -> B`（兼容既有语法）；否则 `{ x : A, y : B }` / `{ x : A | r }` 是结构类型。
+export bracePiBinderAhead : PState -> Bool
+bracePiBinderAhead st =
+  case braceScan 1 0 0 (tokTail st.toksOf) of
+    (hasSep, arrow) => arrow && not hasSep
+
 export startsAtom : PState -> Bool
 startsAtom st =
   case peekTok st of
@@ -657,7 +716,7 @@ startsAtom st =
     PTok (TKw "Type") p => True
     PTok (TSym "(") p => True
     PTok (TSym "[") p => True
-    PTok (TSym "{") p => recordUpdateAhead st
+    PTok (TSym "{") p => structBraceAhead st
     PTok (TSym "?") p =>
       case holeAtomAt st of
         Just _ => True
@@ -690,6 +749,7 @@ startsPatternAtom st =
     PTok (TTmpl m parts ep) p => True
     PTok (TSym "(") p => True
     PTok (TSym "[") p => True
+    PTok (TSym "{") p => True
     _ => False
 
 -- 中缀解析没有固定优先级表——`infix*` 声明随模块进入 Loader，重排时才消费。

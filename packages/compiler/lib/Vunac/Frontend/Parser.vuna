@@ -2613,7 +2613,7 @@ parseAtomBase fuel st =
     case peekTok st of
       -- `f { r | x = 3 }`：这里的 `{` 是记录更新实参，标识符本身只作应用头返回，
       -- `{` 留给 `parseArgs` 按更新原子解析。记录字面量（`P { x = 1 }`）仍走下面分支。
-      PTok (TIdent _) _ => Vunac.Base.Check.step (expectDottedIdent st) (\name, st1 => if atSym st1 "{" then if recordUpdateAhead st1 then OkC (EVar name (detachedNodeRef (spanOf st st1)), st1) else Vunac.Base.Check.bind (expectSym st1 "{") (\st1b => Vunac.Base.Check.step (parseRecordAssignments (fuel - 1) st1b) (\fields, st2 => OkC (ERecord name fields (detachedNodeRef (spanOf st st2)), st2))) else if macroBangAt st1 (peekPos st) name then parseMacroAtom (fuel - 1) st name else OkC (EVar name (detachedNodeRef (spanOf st st1)), st1))
+      PTok (TIdent _) _ => Vunac.Base.Check.step (expectDottedIdent st) (\name, st1 => if atSym st1 "{" && canContinue st1 then if recordUpdateAhead st1 || structTypeAhead st1 then OkC (EVar name (detachedNodeRef (spanOf st st1)), st1) else Vunac.Base.Check.bind (expectSym st1 "{") (\st1b => Vunac.Base.Check.step (parseRecordAssignments (fuel - 1) st1b) (\fields, st2 => OkC (ERecord name fields (detachedNodeRef (spanOf st st2)), st2))) else if macroBangAt st1 (peekPos st) name then parseMacroAtom (fuel - 1) st name else OkC (EVar name (detachedNodeRef (spanOf st st1)), st1))
       PTok (TInt n) p => OkC (EInt n (detachedNodeRef $ spanOf st $ advance st), advance st)
       PTok (TFloat raw) p => OkC (EFloat raw (detachedNodeRef $ spanOf st $ advance st), advance st)
       PTok (TStr s) p => OkC (EStr s (detachedNodeRef $ spanOf st $ advance st), advance st)
@@ -2635,9 +2635,25 @@ parseAtomBase fuel st =
           Just h => OkC (EVar (firstOf h) (detachedNodeRef (secondOf h)), advance (advance st))
           Nothing => ps0 st ExpectedExpression
       PTok (TSym "{") p =>
-        case binderHead (advance st) of
-          Just qn => parsePiBinder (fuel - 1) st (firstOf qn) (secondOf qn) True "{" "}"
-          Nothing => Vunac.Base.Check.bind (expectSym st "{") (\st1 => Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\base, st2 => Vunac.Base.Check.bind (expectSym st2 "|") (\st3 => Vunac.Base.Check.step (parseRecordAssignments (fuel - 1) st3) (\fields, st4 => OkC (ERecUpdate base fields (detachedNodeRef (spanOf st st4)), st4)))))
+        let
+          afterOpen = advance st
+        in case binderHead afterOpen of
+          Just qn =>
+            if bracePiBinderAhead st then
+              parsePiBinder (fuel - 1) st (firstOf qn) (secondOf qn) True "{" "}"
+            else if structTypeAhead st then
+              parseStructType (fuel - 1) st
+            else if structLiteralAhead st then
+              parseAnonStructLiteral (fuel - 1) st
+            else
+              parseRecordUpdateAtom (fuel - 1) st
+          Nothing =>
+            if structTypeAhead st then
+              parseStructType (fuel - 1) st
+            else if structLiteralAhead st then
+              parseAnonStructLiteral (fuel - 1) st
+            else
+              parseRecordUpdateAtom (fuel - 1) st
       _ => ps0 st ExpectedExpression
 
 -- 模板字符串原子。文本块直接成为 `IPText`；插值洞用**洞内 token** 现场解析
@@ -2866,6 +2882,113 @@ parseRecordAssignList fuel st =
     Vunac.Base.Check.step
       (expectDottedIdent st)
       (\fname, st1 => Vunac.Base.Check.bind (expectSym st1 "=") (\st2 => Vunac.Base.Check.step (parseExpr (fuel - 1) st2) (\value, st3 => if atSym st3 "," then Vunac.Base.Check.step (parseRecordAssignList (fuel - 1) (advance st3)) (\rest, st4 => OkC ((::) (fname, value) rest, st4)) else Vunac.Base.Check.bind (expectSym st3 "}") (\st4 => OkC ([(fname, value)], st4)))))
+
+-- | 匿名结构记录字面量 `{ x = 1, y = 2 }`：复用 `ERecord`，名字用空串与
+-- `TypeName { ... }` 的 nominal record 字面量区分；字段列表与命名 record 共用解析器。
+parseAnonStructLiteral : Int -> PState -> Check (Expr, PState)
+parseAnonStructLiteral fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.bind (expectSym st "{") (\st1 => Vunac.Base.Check.step (parseRecordAssignments (fuel - 1) st1) (\fields, st2 => OkC (ERecord "" fields (detachedNodeRef (spanOf st st2)), st2)))
+
+-- | `{ p | x = 1, ... }` 更新原子。
+parseRecordUpdateAtom : Int -> PState -> Check (Expr, PState)
+parseRecordUpdateAtom fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.bind (expectSym st "{") (\st1 => Vunac.Base.Check.step (parseExpr (fuel - 1) st1) (\base, st2 => Vunac.Base.Check.bind (expectSym st2 "|") (\st3 => Vunac.Base.Check.step (parseRecordAssignments (fuel - 1) st3) (\fields, st4 => OkC (ERecUpdate base fields (detachedNodeRef (spanOf st st4)), st4)))))
+
+-- | 结构记录类型语法 `{ x : Int, y : Bool | r }`（尾可省略 = 闭行）。
+-- 编码成普通类型应用 `Struct (Field "x" Int :: Field "y" Bool :: <tail>)`，
+-- 因此精化 / 接口哈希 / 跨模块类型检查全部沿用普通类型应用路径。
+parseStructType : Int -> PState -> Check (Expr, PState)
+parseStructType fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.bind (expectSym st "{") (
+        \st1 =>
+          if atSym st1 "|" then
+            parseStructTypeTail (fuel - 1) st [] st1
+          else if atSym st1 "}" then
+            let
+              st2 = advance st1
+              sp = spanOf st st2
+              ref = detachedNodeRef sp
+            in OkC (structTypeExpr ref [] Nothing, st2)
+          else
+            parseStructTypeFields (fuel - 1) st [] st1
+      )
+
+parseStructTypeFields : Int -> PState -> List (String, Expr) -> PState -> Check (Expr, PState)
+parseStructTypeFields fuel st acc st1 =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if atSym st1 "}" then
+    let
+      st2 = advance st1
+      ref = detachedNodeRef (spanOf st st2)
+    in OkC (structTypeExpr ref (reverse acc) Nothing, st2)
+  else
+    Vunac.Base.Check.step (expectDottedIdent st1) (
+        \fname, st2 =>
+          Vunac.Base.Check.bind (expectSym st2 ":") (
+              \st3 =>
+                Vunac.Base.Check.step (parseExpr (fuel - 1) st3) (
+                    \ty, st4 =>
+                      if atSym st4 "," then
+                        parseStructTypeFields (fuel - 1) st ((fname, ty) :: acc) (advance st4)
+                      else if atSym st4 "|" then
+                        parseStructTypeTail (fuel - 1) st ((fname, ty) :: acc) st4
+                      else
+                        Vunac.Base.Check.bind (expectSym st4 "}") (
+                            \st5 =>
+                              let
+                                ref = detachedNodeRef (spanOf st st5)
+                              in OkC (structTypeExpr ref (reverse ((fname, ty) :: acc)) Nothing, st5)
+                          )
+                  )
+            )
+      )
+
+parseStructTypeTail : Int -> PState -> List (String, Expr) -> PState -> Check (Expr, PState)
+parseStructTypeTail fuel st acc st1 =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Vunac.Base.Check.bind (expectSym st1 "|") (
+        \st2 =>
+          Vunac.Base.Check.step (expectDottedIdent st2) (
+              \tailName, st3 =>
+                Vunac.Base.Check.bind (expectSym st3 "}") (
+                    \st4 =>
+                      let
+                        ref = detachedNodeRef (spanOf st st4)
+                      in OkC (structTypeExpr ref (reverse acc) (Just tailName), st4)
+                  )
+            )
+      )
+
+structTypeExpr : NodeRef -> List (String, Expr) -> Maybe String -> Expr
+structTypeExpr ref fields tailName =
+  let
+    tailExpr =
+      case tailName of
+        Just name => EVar name ref
+        Nothing => EVar (reservedText RsListNil) ref
+    row = structRowFieldsExpr ref fields tailExpr
+  in EApp (EVar "Struct" ref) [row] ref
+
+structRowFieldsExpr : NodeRef -> List (String, Expr) -> Expr -> Expr
+structRowFieldsExpr ref fields tail =
+  case fields of
+    [] => tail
+    (fname, ty) :: rest =>
+      let
+        fieldExpr = EApp (EVar "Field" ref) [EStr fname ref, ty] ref
+      in EApp (EVar (reservedText RsListCons) ref) [fieldExpr, structRowFieldsExpr ref rest tail] ref
 
 parseListExpr : Int -> PState -> Check (Expr, PState)
 parseListExpr fuel st =
@@ -3998,6 +4121,11 @@ parsePatternAtomBase fuel st =
         else
           Vunac.Base.Check.step (parsePatternSingle (fuel - 1) (advance st)) (\first, st1 => if atSym st1 "," then Vunac.Base.Check.step (parsePatternTupleRest (fuel - 1) (advance st1) [first]) (\pats, st2 => Vunac.Base.Check.bind (foldTuplePats (spanOf st st2) pats) (\p => OkC (p, st2))) else Vunac.Base.Check.bind (expectSym st1 ")") (\st2 => OkC (first, st2)))
       PTok (TSym "[") p => parseListPattern (fuel - 1) st
+      -- 闭行结构记录模式 `{ x = a, y = b }`（名字空串 = 匿名，期望类型在精化期定形状）。
+      PTok (TSym "{") p =>
+        Vunac.Base.Check.step
+          (parseRecordPatternFields (fuel - 1) st)
+          (\fields, st2 => OkC (PRecord "" fields (detachedNodeRef (spanOf st st2)), st2))
       _ => ps0 st ExpectedPattern
 
 parseListPattern : Int -> PState -> Check (Pat, PState)
