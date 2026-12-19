@@ -3,10 +3,7 @@ import Base.Effect.Kernel as Eff
 import Base.Effect.Console as EffConsole
 
 prog : Eff [ConsoleOp] Int
-prog =
-  do
-    _ <- consolePrint "hello"
-    pure 7
+prog = consolePrint "hello" >>= \_ => pure 7
 
 mret : Int -> (Int, String)
 mret a = (a, "")
@@ -21,10 +18,10 @@ mopH i op k =
       case k 0 of
         (a, log) => (a, ("err:" ++ s ++ ";") ++ log)
 
-main : Eff [ConsoleOp] Int
-main =
-  case runPure (handleConsole mret mopH prog) of
+main : () ->{ConsoleOp} Int
+main () =
+  case runMain (handleConsole mret mopH prog) of
     (n, log) =>
-      do
-        _ <- consolePrint ("mock " ++ log ++ "value " ++ strFromInt n ++ "\n")
-        pure 0
+      let
+        _ = consolePrint ("mock " ++ log ++ "value " ++ strFromInt n ++ "\n")
+      in 0

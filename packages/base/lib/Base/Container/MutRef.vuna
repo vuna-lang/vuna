@@ -49,7 +49,7 @@ withMutRef init body = dropEffHead $ body $ MutRef (@vuna@prim_mrefNew init)
 
 -- | 纯端点：body 只剩标记行，执行完丢弃最终状态。
 export withMutRefPure : {a : Type} -> {b : Type} -> a -> (MutRef a ->{MutOp} b) -> b
-withMutRefPure init body = runPure (withMutRef init body)
+withMutRefPure init body = runThunk (withMutRef init body) effUnit
 
 -- | 作用域内单元句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped s a : Type where
@@ -67,7 +67,7 @@ newScoped _ init = MkScoped (@vuna@prim_mrefNew init)
 export readScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) a
 readScoped h =
   case h of
-    MkScoped c => MkScopedRead (MkScoped c) (runPure (@vuna@prim_mrefRead c))
+    MkScoped c => MkScopedRead (MkScoped c) (runThunk (@vuna@prim_mrefRead c) effUnit)
 
 -- | 原地写新值。
 export writeScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> a -> Scoped s a
@@ -75,7 +75,7 @@ writeScoped h v =
   case h of
     MkScoped c =>
       let
-        _ = runPure (@vuna@prim_mrefWrite c v)
+        _ = runThunk (@vuna@prim_mrefWrite c v) effUnit
       in MkScoped c
 
 -- | 读-改-写一次完成。

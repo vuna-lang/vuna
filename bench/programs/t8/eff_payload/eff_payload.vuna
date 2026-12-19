@@ -21,8 +21,8 @@ loop (Succ m) acc =
 
 main : Int
 main =
-  runPure (
+  runThunk (
       handle (loop (natFromInt 20000) 0) {
         AskSpan p k -> k (p.lo * 100 + p.hi * 10 + p.step)
       }
-    )
+    ) effUnit

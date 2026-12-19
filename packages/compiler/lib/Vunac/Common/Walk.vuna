@@ -87,12 +87,20 @@ concatMapEff f (x :: rest) =
 
 -- | 效果版 `map`：逐项执行并收集（求值顺序同纯 `map`，先第一项再余下）。
 export mapEff : {r : Row} -> (a ->{ | r} b) -> List a ->{ | r} (List b)
-mapEff f xs = concatMapEff (\x => f x >>= \y => pure [y]) xs
+mapEff f [] = pure []
+mapEff f (x :: rest) =
+  let
+    y = f x
+    ys = mapEff f rest
+  in y :: ys
 
 -- | 效果版 `mapMaybe`：`Nothing` 的项跳过。
 export mapMaybeEff : {r : Row} -> (a ->{ | r} (Maybe b)) -> List a ->{ | r} (List b)
-mapMaybeEff f xs = concatMapEff (\x => f x >>= maybeToListEff) xs
-
-maybeToListEff : {r : Row} -> Maybe b ->{ | r} (List b)
-maybeToListEff Nothing = pure []
-maybeToListEff (Just v) = pure [v]
+mapMaybeEff f [] = pure []
+mapMaybeEff f (x :: rest) =
+  let
+    m = f x
+    ys = mapMaybeEff f rest
+  in case m of
+      Nothing => ys
+      Just v => v :: ys

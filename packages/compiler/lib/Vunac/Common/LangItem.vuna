@@ -32,7 +32,6 @@ export data LangItem(..) : Type where
   LiEffHandleWithAtTaggedName : LangItem
   LiEffWeakenName : LangItem
   LiEffRaiseName : LangItem
-  LiEffRunName : LangItem
   LiEffMainRunName : LangItem
   LiAssertIntrinsicName : LangItem
   LiTodoIntrinsicName : LangItem
@@ -110,7 +109,6 @@ langItemText LiEffHandleWithTaggedName = "Base.Effect.Kernel.handleWithTagged"
 langItemText LiEffHandleWithAtTaggedName = "Base.Effect.Kernel.handleWithAtTagged"
 langItemText LiEffWeakenName = "Prelude.weaken"
 langItemText LiEffRaiseName = "Prelude.raise"
-langItemText LiEffRunName = "Prelude.runPure"
 langItemText LiEffMainRunName = "Prelude.runMain"
 langItemText LiAssertIntrinsicName = "assert"
 langItemText LiTodoIntrinsicName = "todo"

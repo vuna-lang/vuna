@@ -5,7 +5,7 @@
 --   * thunk 的运行点（`case e of MkEff f => f u`、`runThunk e u`）追加 `k`；
 --   * `prim_effectPerformId` / `prim_effectHandleId` 换成 CPS
 --     运行时符号（`@ir@cps@*`），由后端实现；
---   * `runPure` / `runEff` / `runMain` 是 trampoline 边界，传 identity。
+--   * `runEff` / `runMain` 是 trampoline 边界，传 identity。
 --
 -- `cpsExpr` 的 continuation 是**运行时值**（`Ir` 表达式），不是编译器函数：这样递归
 -- 只发生在子项上，终止性检查能看到结构下降。纯代码只重建，不改调用约定。
@@ -64,9 +64,6 @@ irMDoneName = RtM RtIrMDone
 -- | trampoline 边界的定义名。
 runThunkName : String
 runThunkName = "Prelude.runThunk"
-
-runPureName : String
-runPureName = "Prelude.runPure"
 
 runEffName : String
 runEffName = "Prelude.runEff"
@@ -461,7 +458,7 @@ transformAltMaybe fuel m =
 -- ---------------------------------------------------------------
 -- 定义级：trampoline 边界
 -- ---------------------------------------------------------------
--- `runPure e` / `runEff e` / `runMain e` 的体是 `runThunk e MkEffUnit`；在 CPS 里
+-- `runEff e` / `runMain e` 的体是 `runThunk e MkEffUnit`；在 CPS 里
 -- 这个运行点需要 identity continuation。
 trampolineBody : String -> Ir -> Result Ir
 trampolineBody name (IrLam bs rt inner) =
@@ -486,7 +483,7 @@ transformDef fuel d =
   else
     case d of
       IrDef name arity deps sigTy body recOk initGuard span =>
-        if name == runPureName || name == runEffName || name == runMainName then
+        if name == runEffName || name == runMainName then
           case trampolineBody name body of
             Err msg => Err msg
             Ok body1 => Ok (IrDef name arity deps sigTy body1 recOk initGuard span)
@@ -1508,7 +1505,7 @@ mDef handlers fuel d =
           sigTy1 = if ar2 == ar then sigTy else Nothing
           b = mSyms (fuel - 1) (mHandlers (fuel - 1) h)
           deps1 = if irMentionsGlobal runDetachedName b then addDepOnce runDetachedName deps else deps
-        in if n == runPureName || n == runEffName || n == runMainName then
+        in if n == runEffName || n == runMainName then
           case mTrampolineBody n b of
             Ok b1 => IrDef n ar2 deps1 sigTy1 b1 r g sp
             Err _ => IrDef n ar2 deps1 sigTy1 b r g sp

@@ -15,8 +15,8 @@ sum (Succ m) =
 
 main : Int
 main =
-  runPure (
+  runThunk (
       handle (sum (natFromInt 2000)) {
         Tick n k -> k n
       }
-    )
+    ) effUnit

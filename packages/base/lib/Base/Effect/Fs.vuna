@@ -158,10 +158,10 @@ fsChunkStep (st@(path, off, chunk, buf, pos)) =
   else
     let
       want = if chunk >= fsReadAhead then chunk else fsReadAhead
-    in fsReadFileRange path off want >>= \s =>
-        let
-          got = strLength s
-        in if got <= 0 then
+    in let
+        s = fsReadFileRange path off want
+        got = strLength s
+      in if got <= 0 then
           pure (Nothing, st)
         else
           let
@@ -359,9 +359,6 @@ runFsIn comp =
   let
     inner = handleFsHostHost comp
   in raise (runFsError inner)
-
-export runFsResult : {a : Type} -> Eff [FsOp] a -> Eff [] (Result a)
-runFsResult comp = runFsError (runFsHost comp)
 
 -- | entry 预装的失败收口：把 fs 失败打印成诊断并以退出码 1 结束（不导出）。
 runFsErrorHost : {r : Row} -> {a : Type} -> Eff (EffLabel FsErrorOp :: r) a ->{ | r} a

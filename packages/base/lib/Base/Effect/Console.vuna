@@ -71,6 +71,3 @@ runConsoleIn comp =
   let
     inner = handleConsoleHostHost comp
   in hostSync inner
-
-export runConsoleEff : {a : Type} -> Eff [ConsoleOp] a -> Eff [] a
-runConsoleEff comp = hostSync (runConsoleHost comp)
