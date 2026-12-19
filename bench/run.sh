@@ -65,7 +65,6 @@ TIMEOUT_MIN_MS=1000
 TIMEOUT_MAX_MS=30000
 VUNA_BIN=${VUNA:-${VUNA_STAGE0:-vuna}}
 CC_BIN=${CC:-cc}
-VUNA_BASE_OVERRIDE=${VUNA_BASE:-}
 
 usage() {
   cat <<'EOF'
@@ -102,7 +101,7 @@ options:
   -h, --help             显示帮助
 
 环境：
-  VUNA / CC             工具路径；VUNA_BASE 覆盖 base 包位置（默认 <repo>/packages/base）
+  VUNA / CC             工具路径（编译器使用随包携带的内置库）
   TMPDIR                 临时目录根
 EOF
 }
@@ -475,9 +474,6 @@ case " $TARGETS " in
     fi
     ;;
 esac
-
-VUNA_BASE=${VUNA_BASE_OVERRIDE:-$REPO/packages/base}
-export VUNA_BASE
 
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
   if resolve_reading programs.json; then BASELINE=$READINGS_PATH; fi

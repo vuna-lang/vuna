@@ -181,9 +181,10 @@ for (const id of expectedCommands) {
 }
 
 const properties = (contributes.configuration && contributes.configuration.properties) || {};
-for (const key of ['vuna.cliPath', 'vuna.basePath']) {
+for (const key of ['vuna.cliPath']) {
   if (!properties[key]) fail(`package.json: configuration property ${key} is missing`);
 }
+if (properties['vuna.basePath']) fail('package.json: vuna.basePath must be removed');
 
 if (problems.length > 0) {
   for (const problem of problems) console.error(`FAIL: ${problem}`);

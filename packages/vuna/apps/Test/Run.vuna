@@ -100,7 +100,6 @@ envPairOf name =
 cliInheritedEnv : List String
 cliInheritedEnv =
   [
-    "VUNA_BASE",
     "VUNA_PKG_STATE",
     "VUNA_LOG",
     "VUNA_LOG_SCOPE",
@@ -345,12 +344,12 @@ runCmd env tag cwd secs argv = runCmdWith False env tag cwd secs argv
 runCmdMerged : {r : Row} -> Env -> String -> String -> Int -> List String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) CmdResult
 runCmdMerged env tag cwd secs argv = runCmdWith True env tag cwd secs argv
 
--- | 内部：给 argv 前置 `env VUNA=… VUNA_STAGE0=… VUNA_BASE=… VUNA_BUILD_JOBS=…
+-- | 内部：给 argv 前置 `env VUNA=… VUNA_STAGE0=… VUNA_BUILD_JOBS=…
 -- VUNA_SUITE_ROOT=…`（父进程不能 setenv，只能给子进程注入）。
 withEnv : Env -> List String -> List String
 withEnv env argv =
   append
-    ["env", "VUNA=${env.envVuna}", "VUNAC=${env.envVunac}", "VUNA_STAGE0=${env.envBootstrap}", "VUNA_BASE=${env.envBase}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
+    ["env", "VUNA=${env.envVuna}", "VUNAC=${env.envVunac}", "VUNA_STAGE0=${env.envBootstrap}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
     argv
 
 -- 对象库是输入寻址的：同一输入同一路径、原子写，日常 check/build 与测试共用同一根
@@ -1502,7 +1501,7 @@ runSuiteOnce sess opts suite =
     tmp <- makeTempRoot "suite"
     _ <- writeRunMarker tmp
     helper <- writeHelper tmp
-    baseDir <- envOr "VUNA_BASE" "${root}/packages/base"
+    baseDir <- pure "${root}/packages/base"
     baseHash <- hashTree baseDir
     cacheExists <- pathExistsDir cacheDir
     _ <- if cacheExists then pure 0 else ensureDirPath cacheDir

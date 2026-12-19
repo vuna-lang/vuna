@@ -24,8 +24,6 @@ let
     export VUNA_REPO_ROOT="$root"
     export VUNA_STAGE0="${stage0Vuna}/bin/stage0-vuna"
     export VUNA_TREEFMT="${treefmt}/bin/treefmt"
-    export VUNA_BASE="$root/packages/base"
-    export VUNA_PRELUDE="$root/packages/prelude"
   '';
 in
 pkgs.mkShell {

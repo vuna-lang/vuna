@@ -18,6 +18,7 @@ let
     srcFor
     vunaBase
     vunaPrelude
+    vunaTest
     ;
   vunaSrcDeps = graph.closure.vuna;
   inherit (artifacts) installVersionModule;
@@ -44,6 +45,7 @@ let
     ${home.installData {
       base = vunaBase;
       prelude = vunaPrelude;
+      test = vunaTest;
     }}
     if [ -n "$buildid" ]; then cp "$buildid" "$out/lib/vuna/build-id"; fi
     sha256sum "$out/bin/vuna" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
@@ -105,6 +107,7 @@ let
         ${home.installData {
           base = vunaBase;
           prelude = vunaPrelude;
+          test = vunaTest;
         }}
       '';
     };

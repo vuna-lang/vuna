@@ -16,8 +16,8 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 - `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟
 - `docs/` 精简文档；`scripts/` 门禁与发布；`nix/` 构建图
 
-依赖方向由 manifest 与 loader 强制：compiler 依赖 base；test 依赖 base；
-vuna 应用通过 `[app-dependencies]` 组合 compiler 与 test。
+prelude / base / test 是随编译器安装分发的内置库（只从 vuna home 加载，不可覆盖）；
+用户依赖方向由 manifest 与 loader 强制，vuna 应用通过 `[app-dependencies]` 组合 compiler。
 
 ## 硬不变量
 
@@ -29,9 +29,12 @@ vuna 应用通过 `[app-dependencies]` 组合 compiler 与 test。
 4. 唯一路径：检查、精化与代码生成只有一套 DT 路径，没有第二套检查器/后端。
 5. 闭合集合用闭合 enum（需要遍历时 `deriving (Enumerate)`），消费点穷尽匹配；名字文本只作
    ABI/展示映射。
-6. 单一 `vuna` 入口：编译器命令与 `test` 在一个二进制内；prelude 源码随安装分发，运行时加载
-   `Core`，二进制不内嵌精化产物；发布产物只有 `vuna`，不含 `.s`。
+6. 单一 `vuna` 入口：编译器命令与 `test` 在一个二进制内；prelude / base / test 源码随安装
+   分发并由编译器内置解析，运行时从 vuna home 加载，二进制不内嵌精化产物；发布产物只有
+   `vuna` 与 vuna home，不含 `.s`。
 7. 编译器自检必须通过（见下节）。
+8. 过渡兼容必须登记：为旧锚点 / 旧产物保留的路径依赖、环境兼容、行为分支或检查绕过，必须在
+   `TODO.md` 写明允许版本、移除条件与验收方式；锚点升级后清理。
 
 ## 门禁
 

@@ -273,9 +273,6 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-# 单文件用例（无 manifest 祖先）走 base-only 上下文。
-export VUNA_BASE="$REPO/packages/base"
-
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ARCH=$(uname -m)
 NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')
