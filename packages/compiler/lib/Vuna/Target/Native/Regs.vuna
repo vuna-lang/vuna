@@ -64,8 +64,7 @@ export newtype RegPlan(..) where
 -- 槽的识别与计分
 -- ---------------------------------------------------------------
 slotOffOf : Operand -> Maybe Int
-slotOffOf (OpMem (PtrRef Rbp off)) = Just off
-slotOffOf _ = Nothing
+slotOffOf = frameSlotOffOf
 
 collectMaybe : List (Maybe Int) -> List Int
 collectMaybe [] = []
@@ -483,7 +482,10 @@ findSlotLoad : Int -> List Instr -> Maybe (List Instr, Reg, List Instr)
 findSlotLoad off (i :: rest) =
   if accessesSlot off i then
     case i of
-      (IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off2)))) => if off2 == off then Just ([], d, rest) else Nothing
+      (IOp (IMov (OpReg d) src)) =>
+        case slotOffOf src of
+          Just off2 => if off2 == off then Just ([], d, rest) else Nothing
+          Nothing => Nothing
       _ => Nothing
   else
     case findSlotLoad off rest of
@@ -552,21 +554,24 @@ foldSlotOnce : HashMap Int Int -> Int -> List SpillSpan -> List Instr -> Maybe (
 foldSlotOnce _ _ _ [] = Nothing
 foldSlotOnce counts idx live (i :: rest) =
   case i of
-    (IOp (IMov (OpMem (PtrRef Rbp off)) (OpReg src))) =>
-      if off < 0 && isPromotedReg src && slotCountOf counts off == 2 then
-        case findSlotLoad off rest of
-          Just (pre, dst, _rest1) =>
-            if straightBetween pre then
-              let
-                loadIdx = idx + 1 + length pre
-              in case pickSpillTmp src dst pre live idx loadIdx of
-                Just t => Just ((IOp (IMov (OpReg t) (OpReg src))) :: replaceSlotLoad off t rest, SpillSpan t idx loadIdx off)
-                Nothing => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
-            else
-              foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
-          Nothing => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
-      else
-        foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
+    (IOp (IMov dst (OpReg src))) =>
+      case slotOffOf dst of
+        Just off =>
+          if off < 0 && isPromotedReg src && slotCountOf counts off == 2 then
+            case findSlotLoad off rest of
+              Just (pre, dstReg, _rest1) =>
+                if straightBetween pre then
+                  let
+                    loadIdx = idx + 1 + length pre
+                  in case pickSpillTmp src dstReg pre live idx loadIdx of
+                    Just t => Just ((IOp (IMov (OpReg t) (OpReg src))) :: replaceSlotLoad off t rest, SpillSpan t idx loadIdx off)
+                    Nothing => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
+                else
+                  foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
+              Nothing => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
+          else
+            foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
+        Nothing => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
     _ => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
 
 foldSlotLift : Instr -> Maybe (List Instr, SpillSpan) -> Maybe (List Instr, SpillSpan)
@@ -577,8 +582,10 @@ foldSlotLift i (Just p) = Just (i :: firstOf p, secondOf p)
 replaceSlotLoad : Int -> Reg -> List Instr -> List Instr
 replaceSlotLoad off t (i :: rest) =
   case i of
-    (IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off2)))) =>
-      if off2 == off then (IOp (IMov (OpReg d) (OpReg t))) :: rest else i :: replaceSlotLoad off t rest
+    (IOp (IMov (OpReg d) src)) =>
+      case slotOffOf src of
+        Just off2 => if off2 == off then (IOp (IMov (OpReg d) (OpReg t))) :: rest else i :: replaceSlotLoad off t rest
+        Nothing => i :: replaceSlotLoad off t rest
     _ => i :: replaceSlotLoad off t rest
 replaceSlotLoad _ _ [] = []
 
@@ -693,26 +700,29 @@ callerSavedRegs = [Rax, Rcx, Rdx, Rsi, Rdi, R8, R9, R10, R11]
 
 -- | 这条指令写到的帧槽（本帧局部槽是负偏移；正偏移是来参区，只读）。
 cacheSlotWriteOffs : Instr -> List Int
-cacheSlotWriteOffs ((IOp (IMov (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (IMov32Mem (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (IMovByteOp (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (IMovByteRegOp (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (IXmmStore (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (ILockCmpxchg32 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (ILockCmpxchg64 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (ILockXadd64 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (IXchg32 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (IXchg64 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (ILockBts (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (ILockInc32 (OpMem (PtrRef Rbp off))))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (ILockInc64 (OpMem (PtrRef Rbp off))))) = negSlotOff off
-cacheSlotWriteOffs ((IOp (ILockDec64 (OpMem (PtrRef Rbp off))))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (IMov dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (IMov32Mem dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (IMovByteOp dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (IMovByteRegOp dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (IXmmStore dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (ILockCmpxchg32 dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (ILockCmpxchg64 dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (ILockXadd64 dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (IXchg32 dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (IXchg64 dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (ILockBts dst _))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (ILockInc32 dst))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (ILockInc64 dst))) = negSlotOffOp dst
+cacheSlotWriteOffs ((IOp (ILockDec64 dst))) = negSlotOffOp dst
 -- 其余指令不写帧槽。
 -- vuna-check: disable-next-line UN_CatchAllHidesCtor
 cacheSlotWriteOffs _ = []
 
-negSlotOff : Int -> List Int
-negSlotOff off = if off < 0 then [off] else []
+negSlotOffOp : Operand -> List Int
+negSlotOffOp op =
+  case slotOffOf op of
+    Just off => if off < 0 then [off] else []
+    Nothing => []
 
 -- | 条件跳转不算边界：跳转本身不改寄存器与内存，**顺序执行的那一路**缓存仍然成立；
 --   目标块从自己的标签重新开始（标签处清空）。
@@ -732,19 +742,27 @@ cacheAfter i cache =
 
 -- | 走一条指令，返回更新后的缓存与该位置的输出（`[]` 表示删掉这条读）。
 cacheStep : List (Int, Reg) -> Instr -> (List (Int, Reg), List Instr)
-cacheStep cache ((IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off))))) =
-  if off < 0 && cacheableReg d then
-    case cacheLookup off cache of
-      Just r => if sameKey d r then (cache, []) else (cachePut off d (cacheKillReg d cache), [(IOp (IMov (OpReg d) (OpReg r)))])
-      Nothing => (cachePut off d (cacheKillReg d cache), [(IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off))))])
-  else
-    (cacheKillReg d cache, [(IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off))))])
-cacheStep cache ((IOp (IMov (OpMem (PtrRef Rbp off)) (OpReg src)))) =
-  if off < 0 then
-    (cachePut off src (cacheDropSlot off cache), [(IOp (IMov (OpMem (PtrRef Rbp off)) (OpReg src)))])
-  else
-    (cache, [(IOp (IMov (OpMem (PtrRef Rbp off)) (OpReg src)))])
-cacheStep cache i = if cacheBoundary i then ([], [i]) else (cacheAfter i cache, [i])
+cacheStep cache i =
+  case i of
+    (IOp (IMov (OpReg d) src)) =>
+      case slotOffOf src of
+        Just off =>
+          if off < 0 && cacheableReg d then
+            case cacheLookup off cache of
+              Just r => if sameKey d r then (cache, []) else (cachePut off d (cacheKillReg d cache), [(IOp (IMov (OpReg d) (OpReg r)))])
+              Nothing => (cachePut off d (cacheKillReg d cache), [i])
+          else
+            (cacheKillReg d cache, [i])
+        Nothing => if cacheBoundary i then ([], [i]) else (cacheAfter i cache, [i])
+    (IOp (IMov dst (OpReg src))) =>
+      case slotOffOf dst of
+        Just off =>
+          if off < 0 then
+            (cachePut off src (cacheDropSlot off cache), [i])
+          else
+            (cache, [i])
+        Nothing => if cacheBoundary i then ([], [i]) else (cacheAfter i cache, [i])
+    _ => if cacheBoundary i then ([], [i]) else (cacheAfter i cache, [i])
 
 cacheGo : List (Int, Reg) -> List Instr -> List Instr
 cacheGo _ [] = []

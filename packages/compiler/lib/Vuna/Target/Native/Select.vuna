@@ -464,11 +464,16 @@ peephole (i :: rest) =
   case rest of
     next :: more =>
       case i of
-        (IOp (IMov (OpMem (PtrRef Rbp s1)) (OpReg Rax))) =>
-          case next of
-            (IOp (IMov (OpReg Rax) (OpMem (PtrRef Rbp s2)))) =>
-              if s1 == s2 then peephole (i :: more) else i :: peephole rest
-            _ => i :: peephole rest
+        (IOp (IMov dst (OpReg Rax))) =>
+          case frameSlotOffOf dst of
+            Just s1 =>
+              case next of
+                (IOp (IMov (OpReg Rax) src)) =>
+                  case frameSlotOffOf src of
+                    Just s2 => if s1 == s2 then peephole (i :: more) else i :: peephole rest
+                    Nothing => i :: peephole rest
+                _ => i :: peephole rest
+            Nothing => i :: peephole rest
         (IOp (IJmp target)) =>
           case next of
             (IOp (ILabel here)) => if target == here then peephole rest else i :: peephole rest

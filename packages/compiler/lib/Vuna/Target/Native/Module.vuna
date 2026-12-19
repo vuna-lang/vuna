@@ -131,6 +131,14 @@ mapIdxGo : Int -> (Int -> a -> b) -> List a -> List b
 mapIdxGo _ _ [] = []
 mapIdxGo i f (x :: rest) = f i x :: mapIdxGo (i + 1) f rest
 
+-- | 局部标签句柄：构造子不导出，只有 `freshLabel` / `allocLabels` 能发出句柄，
+--   渲染时经 `labelText` 擦除。
+export data Label : Type where
+  MkLabel : String -> Label
+
+export labelText : Label -> String
+labelText (MkLabel s) = s
+
 newtype FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
@@ -193,10 +201,10 @@ freshSlotCls cls st =
     p = freshSlot st
   in (firstOf p, setSlotCls (firstOf p) cls (secondOf p))
 
-freshLabel : FGen -> (String, FGen)
+freshLabel : FGen -> (Label, FGen)
 freshLabel st =
   let
-    label = nativeJumpLabel st.fgNextLabel
+    label = MkLabel (nativeJumpLabel st.fgNextLabel)
     st1 = { st | fgNextLabel = st.fgNextLabel + 1 }
   in (label, st1)
 
@@ -209,7 +217,7 @@ slotOff sl = nativeSlotOff (slotOf sl)
 
 -- | 槽句柄作为内存基址（擦除点）。
 slotMem : Slot -> MemRef
-slotMem sl = PtrRef Rbp (slotOff sl)
+slotMem sl = SlotRef (modelSlotId sl)
 
 loadSlot : Slot -> List Instr
 loadSlot slot = [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot)))]
@@ -1420,9 +1428,9 @@ strInline st sym args =
           (Just loadS, Just loadI) =>
             let
               slowP = freshLabel st
-              slow = firstOf slowP
+              slow = labelText (firstOf slowP)
               doneP = freshLabel (secondOf slowP)
-              done = firstOf doneP
+              done = labelText (firstOf doneP)
               body = append loadS (append loadI [(IOp (IMov (OpReg R10) (OpMem (PtrRef Rax 0)))), (IOp (ICmp (OpReg R11) (OpImm 0))), (IOp (IJcc "jl" slow)), (IOp (ICmp (OpReg R11) (OpReg R10))), (IOp (IJcc "jge" slow)), (IOp (IMovzx Rax (OpMemX Rax R11 8))), (IOp (IJmp done)), (IOp (ILabel slow)), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp (ILabel done))])
             in Just (body, secondOf doneP)
           _ => Nothing
@@ -2107,7 +2115,7 @@ natAddBranch st [a, b] =
         Just (rB, inB, _) =>
           let
             lP = freshLabel st
-            l = firstOf lP
+            l = labelText (firstOf lP)
             hot =
               [
                 (IOp (IBinReg "add" rA (OpReg rB))),
@@ -2601,10 +2609,10 @@ genExprAt fuel st isTail ir =
                     let
                       -- 条件是标量比较：直接发 `cmp` + 反向 `jcc`，不再物化 0/1 再 `test`。
                       lElseP = freshLabel st
-                      lElse = firstOf lElseP
+                      lElse = labelText (firstOf lElseP)
                       st1 = secondOf lElseP
                       lEndP = freshLabel st1
-                      lEnd = firstOf lEndP
+                      lEnd = labelText (firstOf lEndP)
                       st2 = secondOf lEndP
                       -- 两个分支各自带上守卫推导出的区间事实；分支结束恢复到外层。
                       thenSt = withThen st2 c
@@ -2623,10 +2631,10 @@ genExprAt fuel st isTail ir =
                         \p =>
                           let
                             lElseP = freshLabel (secondOf p)
-                            lElse = firstOf lElseP
+                            lElse = labelText (firstOf lElseP)
                             st1 = secondOf lElseP
                             lEndP = freshLabel st1
-                            lEnd = firstOf lEndP
+                            lEnd = labelText (firstOf lEndP)
                             st2 = secondOf lEndP
                           in nbind (genExprAt (fuel - 1) st2 isTail t) (
                               \pt =>
@@ -2675,7 +2683,7 @@ genBoolChain fuel st args isAnd =
             \p =>
               let
                 lEndP = freshLabel (secondOf p)
-                lEnd = firstOf lEndP
+                lEnd = labelText (firstOf lEndP)
                 st1 = secondOf lEndP
                 cond = if isAnd then "je" else "jne"
               in nbind (genExpr (fuel - 1) st1 b) (\q => NOk (append (firstOf p) (append [(IOp (ITest Rax Rax)), (IOp (IJcc cond lEnd))] (append (firstOf q) [(IOp (ILabel lEnd))])), secondOf q))
@@ -2898,7 +2906,7 @@ genSwitch fuel st isTail plan =
       span = maxList (map firstOf plan.swAlts)
       count = length plan.swAlts
       lp = allocLabels (count + 3) st
-      labels = firstOf lp
+      labels = map labelText (firstOf lp)
       tagLabels = zipTags (map firstOf plan.swAlts) (take count labels)
       tableL = nth count labels
       fbL = nth (count + 1) labels
@@ -2954,10 +2962,10 @@ zipTags [] _ = []
 zipTags _ [] = []
 zipTags (k :: ks) (l :: ls) = (k, l) :: zipTags ks ls
 
-allocLabels : Int -> FGen -> (List String, FGen)
+allocLabels : Int -> FGen -> (List Label, FGen)
 allocLabels n st = allocLabelsGo n st []
 
-allocLabelsGo : Int -> FGen -> List String -> (List String, FGen)
+allocLabelsGo : Int -> FGen -> List Label -> (List Label, FGen)
 allocLabelsGo n st acc =
   if n <= 0 then
     (reverse acc, st)
@@ -3503,9 +3511,9 @@ genVariantAltsGo fuel st isTail sc tagSlot ctors alts all =
               Just tag =>
                 let
                   lNextP = freshLabel st
-                  lNext = firstOf lNextP
+                  lNext = labelText (firstOf lNextP)
                   lEndP = freshLabel (secondOf lNextP)
-                  lEnd = firstOf lEndP
+                  lEnd = labelText (firstOf lEndP)
                 in nbind (genVariantArm (fuel - 1) (secondOf lEndP) isTail sc alt) (\a => nbind (genVariantAltsGo (fuel - 1) (secondOf a) isTail sc tagSlot ctors rest all) (\r => NOk (cat [[(IOp (ICmp (OpMem $ slotMem tagSlot) (OpImm tag))), (IOp (IJcc "jne" lNext))], firstOf a, [(IOp (IJmp lEnd)), (IOp (ILabel lNext))], firstOf r, [(IOp (ILabel lEnd))]], secondOf r)))
 
 -- | 变体分支：按 keep 形状绑定字段（tag 占 index 0），再求值分支体。
@@ -3622,10 +3630,10 @@ genNatCaseAt fuel st isTail pre slotSc reuseSucc scrut zero succ catch =
   else
     let
       lzP = freshLabel st
-      lz = firstOf lzP
+      lz = labelText (firstOf lzP)
       st1 = secondOf lzP
       lendP = freshLabel st1
-      lend = firstOf lendP
+      lend = labelText (firstOf lendP)
       st2 = secondOf lendP
       zeroAlt =
         case zero of
@@ -3857,10 +3865,10 @@ genLoopBody fuel st inner name loopLabel =
         Just cb =>
           let
             lbP = freshLabel st
-            lb = firstOf lbP
+            lb = labelText (firstOf lbP)
             st1 = secondOf lbP
             lcP = freshLabel st1
-            lc = firstOf lcP
+            lc = labelText (firstOf lcP)
             st2 = secondOf lcP
             bodySt =
               if rot.lrBodyIsElse then withElse st2 st rot.lrCond else withThen st2 rot.lrCond
@@ -3964,7 +3972,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                 let
                   stB = secondOf bp
                   loopP = freshLabel stB
-                  loopLabel = firstOf loopP
+                  loopLabel = labelText (firstOf loopP)
                   stLoop = { (secondOf loopP) | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = slotsOfBinders rbs stB.fgSlots, fgSelfBinds = rbs }
                 in nbind (genLoopBody (nativeFuelOfBody inner) stLoop inner name loopLabel) (
                     \q =>
