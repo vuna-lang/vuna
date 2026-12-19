@@ -16,15 +16,15 @@ export data ClockOp(..) : Type -> Type where
   SleepMicros : Int -> ClockOp Int
 
 -- | 通过命名实例读当前时间戳（微秒）。
-export clockNow : {r : Row} -> Eff (EffLabel ClockOp :: r) Int
+export clockNow : {r : Row} ->{ClockOp | r} Int
 clockNow = sendEffect (EffLabel ClockOp) "clock" Now
 
 -- | 通过命名实例睡 `us` 微秒；真实 handler 走编译器原生 `@vuna@prim_eff_sleep`（阻塞睡眠，不是忙等）。
-export clockSleepMicros : {r : Row} -> Int -> Eff (EffLabel ClockOp :: r) Int
+export clockSleepMicros : {r : Row} -> Int ->{ClockOp | r} Int
 clockSleepMicros us = sendEffect (EffLabel ClockOp) "clock" (SleepMicros us)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ClockOp`。
-export handleClock : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> Eff ((EffLabel ClockOp) :: r) a -> Eff r b
+export handleClock : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> Eff ((EffLabel ClockOp) :: r) a ->{ | r} b
 handleClock ret opH comp = handleEffectAt (EffLabel ClockOp) "clock" ret opH comp
 
 -- ---------------------------------------------------------------
@@ -32,20 +32,20 @@ handleClock ret opH comp = handleEffectAt (EffLabel ClockOp) "clock" ret opH com
 -- ---------------------------------------------------------------
 -- | 带 `ClockOp` 行的 op 解释：时间走 `effTimeUs_host`，睡眠走 `@vuna@host@sleep` 后写穿继续
 -- （answer 行是宿主行 `[HostOp]`）。
-clockOpHIOHost : {a : Type} -> (i : Type) -> (o : ClockOp i) -> (i -> Eff [HostOp] a) -> Eff [HostOp] a
+clockOpHIOHost : {a : Type} -> (i : Type) -> (o : ClockOp i) -> (i ->{HostOp} a) ->{HostOp} a
 clockOpHIOHost i op k =
   case op of
     Now =>
-      do
-        t <- effTimeUs_host
-        k t
+      let
+        t = effTimeUs_host
+      in k t
     SleepMicros us =>
-      do
-        _ <- @vuna@host@sleep us
-        k 0
+      let
+        slept = @vuna@host@sleep us
+      in k 0
 
 -- | 带行的宿主 handler：删掉 `ClockOp`，answer 是 `Eff [ClockOp]`（不导出）。
-handleClockHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel ClockOp :: r) a -> Eff r (Eff [HostOp] a)
+handleClockHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel ClockOp :: r) a ->{ | r} (Eff [HostOp] a)
 handleClockHostHost comp =
   handleEffectAt (EffLabel ClockOp) "clock" (\a => pure a) clockOpHIOHost comp
 
@@ -55,11 +55,11 @@ runClockHost comp = joinEff (handleClockHostHost comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `Eff []`。
 -- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
-export runClockIn : {r : Row} -> {a : Type} -> Eff (EffLabel ClockOp :: r) a -> Eff r a
+export runClockIn : {r : Row} -> {a : Type} -> Eff (EffLabel ClockOp :: r) a ->{ | r} a
 runClockIn comp =
-  do
-    inner <- handleClockHostHost comp
-    hostSync inner
+  let
+    inner = handleClockHostHost comp
+  in hostSync inner
 
 export runClockEff : {a : Type} -> Eff [ClockOp] a -> Eff [] a
 runClockEff comp = hostSync (runClockHost comp)

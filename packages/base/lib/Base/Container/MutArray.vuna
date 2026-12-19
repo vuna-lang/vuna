@@ -22,34 +22,34 @@ export raw : MutArray a -> @vuna@MArray a
 raw (MutArray r) = r
 
 -- | 分配长度为 `cap`、元素全为 `init` 的数组。
-export new : {r : Row} -> Nat -> a -> Eff (MutOp :: r) (MutArray a)
+export new : {r : Row} -> Nat -> a ->{MutOp | r} (MutArray a)
 new cap init = pure (MutArray (@vuna@prim_marrNew (natToInt cap) init))
 
 -- | 按下标读元素。
-export get : {r : Row} -> MutArray a -> Nat -> Eff (MutOp :: r) a
+export get : {r : Row} -> MutArray a -> Nat ->{MutOp | r} a
 get m i = raise (@vuna@prim_marrGet (raw m) (natToInt i))
 
 -- | 按下标原地写元素。
-export set : {r : Row} -> MutArray a -> Nat -> a -> Eff (MutOp :: r) Unit
+export set : {r : Row} -> MutArray a -> Nat -> a ->{MutOp | r} Unit
 set m i v =
-  do
-    _ <- raise (@vuna@prim_marrSet (raw m) (natToInt i) v)
-    pure MkUnit
+  let
+    _ = raise (@vuna@prim_marrSet (raw m) (natToInt i) v)
+  in MkUnit
 
 -- | 数组长度（分配时给定的容量）。
-export size : {r : Row} -> MutArray a -> Eff (MutOp :: r) Nat
+export size : {r : Row} -> MutArray a ->{MutOp | r} Nat
 size m = pure (natFromInt (@vuna@prim_marrLen (raw m)))
 
 -- | 把当前内容复制成不可变数组（单次 O(n) 拷贝；快照与后续写入互不影响）。
-export toArray : {r : Row} -> MutArray a -> Eff (MutOp :: r) (Array a)
+export toArray : {r : Row} -> MutArray a ->{MutOp | r} (Array a)
 toArray m = pure (@vuna@prim_marrToArray (raw m))
 
 -- | 引入一个长度为 `cap`、元素全为 `init` 的作用域：结束时标记关闭、内容丢弃。
-export withMutArray : {a : Type} -> {b : Type} -> {r : Row} -> Nat -> a -> (MutArray a -> Eff (MutOp :: r) b) -> Eff r b
+export withMutArray : {a : Type} -> {b : Type} -> {r : Row} -> Nat -> a -> (MutArray a ->{MutOp | r} b) ->{ | r} b
 withMutArray cap init body = dropEffHead $ body $ MutArray (@vuna@prim_marrNew (natToInt cap) init)
 
 -- | 纯端点：body 只剩标记行，执行完丢弃数组。
-export withMutArrayPure : {a : Type} -> {b : Type} -> Nat -> a -> (MutArray a -> Eff (MutOp :: Nil) b) -> b
+export withMutArrayPure : {a : Type} -> {b : Type} -> Nat -> a -> (MutArray a ->{MutOp} b) -> b
 withMutArrayPure cap init body = runPure (withMutArray cap init body)
 
 -- | 作用域内定长数组句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。

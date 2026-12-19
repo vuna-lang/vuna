@@ -15,11 +15,11 @@ export data ExnOp(..) : Type -> Type where
   ThrowExn : {a : Type} -> String -> ExnOp a
 
 -- | 通过命名实例抛异常；返回类型任意（不恢复续延）。
-export throwExn : String -> {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a
+export throwExn : String -> {a : Type} -> {r : Row} ->{ExnOp | r} a
 throwExn msg = sendEffect (EffLabel ExnOp) "exn" (ThrowExn msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。
-export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (i -> b) -> b) -> Eff (EffLabel ExnOp :: r) a -> Eff r b
+export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (i -> b) -> b) -> Eff (EffLabel ExnOp :: r) a ->{ | r} b
 handleExn ret opH comp = handleEffectAt (EffLabel ExnOp) "exn" ret opH comp
 
 -- | 内部：handler 的操作解释——`ThrowExn` 变 `Err`（不恢复续延）。
@@ -29,35 +29,35 @@ exnOpH i op k =
     ThrowExn s => Err s
 
 -- | 把 `ExnOp` 收成 `Result`；结果行删除 `ExnOp`。
-export runExn : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> Eff r (Result a)
+export runExn : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a ->{ | r} (Result a)
 runExn comp = handleExn (\a => Ok a) exnOpH comp
 
 -- | 作用域 catch：在 `comp` 内安装临时 `ExnOp` handler，成功给 `Ok`、抛出给 `Err`；
 -- 结果提升回外层 `ExnOp` 行，后续仍可由外层 handler 处理。
-export tryWith : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> Eff (EffLabel ExnOp :: r) (Result a)
+export tryWith : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a ->{ExnOp | r} (Result a)
 tryWith comp = weaken (handleExn (\a => Ok a) exnOpH comp)
 
 -- | 作用域 catch：成功原样返回，`Err s` 交给 `fallback`（仍在该 exn handler 下继续）。
-export catchExn : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> (String -> Eff (EffLabel ExnOp :: r) a) -> Eff (EffLabel ExnOp :: r) a
+export catchExn : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> (String ->{ExnOp | r} a) ->{ExnOp | r} a
 catchExn comp fallback =
-  do
-    res <- tryWith comp
-    case res of
+  let
+    res = tryWith comp
+  in case res of
       Ok a => pure a
       Err s => fallback s
 
 -- | exn 版 bracket：acquire → use → release；use 成功或抛异常都会 release，异常在 release 之后重新抛出。
-export bracketExn : {res : Type} -> {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) res -> (res -> Eff (EffLabel ExnOp :: r) Int) -> (res -> Eff (EffLabel ExnOp :: r) a) -> Eff (EffLabel ExnOp :: r) a
+export bracketExn : {res : Type} -> {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) res -> (res ->{ExnOp | r} Int) -> (res ->{ExnOp | r} a) ->{ExnOp | r} a
 bracketExn acquire release use =
-  do
-    res <- acquire
-    r <- tryWith (use res)
-    case r of
+  let
+    res = acquire
+    r = tryWith (use res)
+  in case r of
       Ok a =>
-        do
-          _ <- release res
-          pure a
+        let
+          released = release res
+        in a
       Err s =>
-        do
-          _ <- release res
-          throwExn s
+        let
+          released = release res
+        in throwExn s

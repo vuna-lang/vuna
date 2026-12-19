@@ -19,15 +19,15 @@ export data ConsoleOp(..) : Type -> Type where
   EPrint : String -> ConsoleOp Int
 
 -- | 通过命名实例发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `EffLabel ConsoleOp` 条目。
-export consolePrint : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Nat
+export consolePrint : {r : Row} -> String ->{ConsoleOp | r} Nat
 consolePrint s = sendEffect (EffLabel ConsoleOp) "console" (Print s)
 
 -- | 通过命名实例 `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
-export consoleEprint : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int
+export consoleEprint : {r : Row} -> String ->{ConsoleOp | r} Int
 consoleEprint s = sendEffect (EffLabel ConsoleOp) "console" (EPrint s)
 
 -- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `Console n`。`(key, name)` 与对应的 send 匹配。
-export handleConsole : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> Eff ((EffLabel ConsoleOp) :: r) a -> Eff r b
+export handleConsole : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> Eff ((EffLabel ConsoleOp) :: r) a ->{ | r} b
 handleConsole ret opH comp = handleEffectAt (EffLabel ConsoleOp) "console" ret opH comp
 
 -- ---------------------------------------------------------------
@@ -42,20 +42,20 @@ consoleOpHIOHost i op k =
     EPrint s => k (runHost (@vuna@prim_eff_eprint s))
 
 -- | 库机器上的 op 解释：行是 `Eff [HostOp]`，原语直接在同一行里执行。
-consoleOpHILib : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (i -> Eff [HostOp] a) -> Eff [HostOp] a
+consoleOpHILib : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (i ->{HostOp} a) ->{HostOp} a
 consoleOpHILib i op k =
   case op of
     Print s =>
-      do
-        r <- fmap natFromInt (@vuna@host@print s)
-        k r
+      let
+        r = fmap natFromInt (@vuna@host@print s)
+      in k r
     EPrint s =>
-      do
-        r <- @vuna@prim_eff_eprint s
-        k r
+      let
+        r = @vuna@prim_eff_eprint s
+      in k r
 
 -- | entry 宿主 handler：删掉 ConsoleOp 标签，答案带宿主行。
-handleConsoleHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel ConsoleOp :: r) a -> Eff r (Eff [HostOp] a)
+handleConsoleHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel ConsoleOp :: r) a ->{ | r} (Eff [HostOp] a)
 handleConsoleHostHost comp =
   handleEffectAt (EffLabel ConsoleOp) "console" (\a => pure a) consoleOpHILib comp
 
@@ -66,11 +66,11 @@ runConsoleHost comp = joinEff (handleConsoleHostHost comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `Eff []`。
 -- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
-export runConsoleIn : {r : Row} -> {a : Type} -> Eff (EffLabel ConsoleOp :: r) a -> Eff r a
+export runConsoleIn : {r : Row} -> {a : Type} -> Eff (EffLabel ConsoleOp :: r) a ->{ | r} a
 runConsoleIn comp =
-  do
-    inner <- handleConsoleHostHost comp
-    hostSync inner
+  let
+    inner = handleConsoleHostHost comp
+  in hostSync inner
 
 export runConsoleEff : {a : Type} -> Eff [ConsoleOp] a -> Eff [] a
 runConsoleEff comp = hostSync (runConsoleHost comp)
