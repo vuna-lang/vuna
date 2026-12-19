@@ -10,15 +10,15 @@ vuna 是以 **依赖类型 + 显式效应** 为核心函数的编程语言，本
 ## 上手
 
 ```console
-nix develop                         # 开发 shell：当前 native 构建的 vuna + stage0-vuna + 格式化
+nix develop                         # 开发 shell：stage0-vuna + native cc + 格式化
 nix run .# -- check hello.vuna      # 默认 app 是 bootstrap.lock 钉住的上一版 vuna
 scripts/gate.sh local               # 本地门禁：stage0 检查整个仓库
 ```
 
 ## 门禁
 
-| 场景 | 命令                                     | 要求                                                      |
-| ---- | ---------------------------------------- | --------------------------------------------------------- |
+| 场景 | 命令                                     | 要求                                          |
+| ---- | ---------------------------------------- | --------------------------------------------- |
 | 本地 | `scripts/gate.sh local`                  | stage0（`bootstrap.lock` 锚点）`check .` 通过 |
 | PR   | `scripts/gate.sh pr`（CI 自动）          | 用 stage0 编出 stage1，stage1 `check .` 通过  |
 | 发版 | `scripts/release/bootstrap.sh bootstrap` | stage2 == stage3，且 stage2 `check .` 通过    |
