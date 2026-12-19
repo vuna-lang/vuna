@@ -628,10 +628,12 @@ export lowerFromSeeds : List String -> List IrDef -> Maybe (List IrDef)
 lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 
 -- | 混合降级计划：machine 定义保持原样（安全接口的 direct 调用改成克隆引用），
---   direct 定义是独立命名的 clone，不参与 CPS。两组通过调用边隔离：
---   - direct 定义只引用其他 direct 定义；
---   - machine 定义只对「接口纯值」的 direct 定义改调到 clone，含 Eff / 未知
---     类型的接口继续用 machine 原版。
+--   direct 定义是独立命名的 clone，不参与 CPS。两组只在纯值接口上互通：
+--   - direct 定义引用其他 direct 定义时走 clone；引用接口纯值的 machine 定义时
+--     同步调用 machine 原版（其内部 handler / cleanup / delayed answer 在 machine
+--     world 内收口）；引用不安全接口的 machine 定义会反向污点回 machine；
+--   - machine 定义只对接口纯值的 direct 定义改调到 clone，含 Eff / 未知类型的接口
+--     继续用 machine 原版。
 export record MixedLowering(..) where
   mlMachineDefs : List IrDef
   mlDirectDefs : List IrDef
@@ -650,8 +652,9 @@ lowerMixed seeds defs =
     withClones = append rewritten (map cloneDefOf clonePairs)
     reach1 = reachableDefsByRefs (\_ => False) 0 seeds withClones
     residual0 = residualDefNames reach1
+    defMap = HashMap.insertAll (map (\d => (irDefName d, d)) reach1) (HashMap.fromList [])
     machine0 = HashMap.insertAll (map (\n => (n, True)) residual0) (HashMap.fromList [])
-    machineSet = taintMachine (length reach1 + 8) reach1 machine0
+    machineSet = taintMachine (length reach1 + 8) defMap reach1 machine0
     directCandidates = filter (\d => not (HashMap.member (irDefName d) machineSet)) reach1
     used0 = append (map irDefName defs) (map irDefName reach1)
     cm = buildDirectCloneMap directCandidates used0
@@ -665,34 +668,46 @@ lowerMixed seeds defs =
      else
        Just (MixedLowering machineDefs directDefs directNames residualNames (length directDefs))
 
--- | 单个定义体里的全局引用是否碰到 machine 集合。
-defRefsMachine : HashMap String Bool -> IrDef -> Bool
-defRefsMachine ms d =
+-- | 目标定义能否作为纯值接口从 direct 世界调用 machine 原版。
+targetSafe : HashMap String IrDef -> String -> Bool
+targetSafe defMap n =
+  case HashMap.lookup n defMap of
+    Nothing => False
+    Just t => interfaceSafe t
+
+-- | 单个定义体是否引用了「不安全的 machine 定义」（含 Eff / 未知接口）。
+--   纯值接口的 machine 值允许被 direct 世界调用（反向 adapter 的同步调用面）。
+defRefsMachine : HashMap String IrDef -> HashMap String Bool -> IrDef -> Bool
+defRefsMachine defMap ms d =
   case irDefBody d of
     Nothing => False
-    Just b => foldl (\acc, n => acc || HashMap.member n ms) False (irGlobalsOf b)
+    Just b =>
+      foldl
+        (\acc, n => acc || (HashMap.member n ms && not (targetSafe defMap n)))
+        False
+        (irGlobalsOf b)
 
--- | 反向污点传播：引用残余定义（或已污点定义）的 direct 候选也归 machine。
-taintMachineStep : List IrDef -> HashMap String Bool -> HashMap String Bool -> (HashMap String Bool, Bool)
-taintMachineStep [] ms acc = (acc, False)
-taintMachineStep (d :: rest) orig acc =
+-- | 反向污点传播：引用不安全残余定义的 direct 候选也归 machine。
+taintMachineStep : HashMap String IrDef -> List IrDef -> HashMap String Bool -> HashMap String Bool -> (HashMap String Bool, Bool)
+taintMachineStep _ [] ms acc = (acc, False)
+taintMachineStep defMap (d :: rest) orig acc =
   let
     name = irDefName d
   in if HashMap.member name acc then
-       taintMachineStep rest orig acc
-     else if defRefsMachine orig d then
-       taintMachineStep rest orig (HashMap.insert name True acc)
+       taintMachineStep defMap rest orig acc
+     else if defRefsMachine defMap orig d then
+       taintMachineStep defMap rest orig (HashMap.insert name True acc)
      else
-       taintMachineStep rest orig acc
+       taintMachineStep defMap rest orig acc
 
-taintMachine : Int -> List IrDef -> HashMap String Bool -> HashMap String Bool
-taintMachine fuel defs ms =
+taintMachine : Int -> HashMap String IrDef -> List IrDef -> HashMap String Bool -> HashMap String Bool
+taintMachine fuel defMap defs ms =
   if fuel <= 0 then
     ms
   else
     let
-      p = taintMachineStep defs ms ms
-    in if secondOf p then taintMachine (fuel - 1) defs (firstOf p) else ms
+      p = taintMachineStep defMap defs ms ms
+    in if secondOf p then taintMachine (fuel - 1) defMap defs (firstOf p) else ms
 
 -- | clone 名不冲突：`<name>@dir`，冲突时递增后缀。
 directCloneName : String -> List String -> String
@@ -761,7 +776,7 @@ buildSafeRewriteMap cm defs =
     (HashMap.fromList [])
     defs
 
--- | 注入到 machine 世界时接口是否可安全直呼：签名必须存在且完全由纯可命名值组成。
+-- | 跨 world 直呼的安全接口：签名必须存在且完全由纯可命名值组成。
 --   含 `Eff`、`Opaque`、`Boxed` 或类型变量都保守视为不可跨 world。
 interfaceSafe : IrDef -> Bool
 interfaceSafe d =
