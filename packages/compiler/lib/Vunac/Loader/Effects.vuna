@@ -33,10 +33,48 @@ expandEffects prefix (d :: rest) =
 canonicalName : String -> String -> String
 canonicalName prefix name = if prefix == "" then name else "${prefix}.${name}"
 
--- | 一个 effect 的完整展开：族声明 + 每个操作的签名与子句（源码顺序）。
+-- | 一个 effect 的完整展开：族声明 + per-op handler 记录 + 每个操作的签名与子句（源码顺序）。
 expandEffectDecl : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
 expandEffectDecl prefix name params ops ref =
-  familyDecl name params ops ref :: concatMap (senderDecls prefix name params) ops
+  append [familyDecl name params ops ref, handlerRecordDecl name params ops ref] (concatMap (senderDecls prefix name params) ops)
+
+-- | per-op handler 记录：每个 op 一个字段，续延域直接是该 op 声明的结果类型。
+-- 字段名用 `on<族短名><构造子短名>`，避免与构造子/顶层名或同模块另一 effect 的字段冲突。
+handlerRecordDecl : String -> List String -> List EffOp -> NodeRef -> Decl
+handlerRecordDecl name params ops ref =
+  let
+    r = detachedNodeRef (nodeRefSpan ref)
+    family = effectFamilyName name
+    resultParam = handlerResultParam params
+    fields = map (handlerField family resultParam) ops
+  in DRecord (effectHandlerName name) (append params [resultParam]) fields [] False False Nothing r
+
+-- | handler 记录的最后类型参数：handler 结果类型 `b`（避开 effect 已用的参数名）。
+handlerResultParam : List String -> String
+handlerResultParam params =
+  if not (memName "b" params) then
+    "b"
+  else if not (memName "b1" params) then
+    "b1"
+  else if not (memName "b2" params) then
+    "b2"
+  else
+    "b3"
+
+-- | 一个 op 对应的 handler 记录字段：`<args> -> (<结果类型> -> b) -> b`。
+handlerField : String -> String -> EffOp -> FieldDecl
+handlerField family resultParam op =
+  let
+    r = detachedNodeRef $ nodeRefSpan $ effOpRef op
+    parts = splitArrows (effOpType op)
+    args = firstOf parts
+    res = secondOf parts
+    b = EVar resultParam r
+    cont = mkArrow res b r
+    body = mkArrow cont b r
+    ty = foldArrows args body r
+    fieldName2 = effectHandlerFieldName family (effectCtorName (effOpName op))
+  in FieldDecl fieldName2 ty r
 
 -- | op 族声明：`data <Family> params : Type -> Type where <Ctor> : ...`。
 familyDecl : String -> List String -> List EffOp -> NodeRef -> Decl

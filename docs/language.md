@@ -5,8 +5,10 @@
 - **效应显式化**：唯一动作类型 `Eff r a`，入口接受 `main : Eff r a` 与箭头行
   `main : () ->{r} a`（`() ->{io} ()` 是内建宿主能力集合入口）。未处理的效应是类型错误；
   宿主行只能由 `Base.Effect.Host` 关闭。用户代码通过 `Base.Effect.*` 标签与 handler 组合。
-  `effect name(params)` 可声明 `fun` / `ctl` / `val` / `final ctl` 操作并生成结果索引操作族与 sender；带箭头
-  效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置（函数/构造子实参、`if` / `case` /
+  `effect name(params)` 可声明 `fun` / `ctl` / `val` / `final ctl` 操作并生成结果索引操作族与 sender；
+  同时生成 per-op handler 记录类型 `<族名>Handler`（每 op 一个字段，续延域是该 op 的结果类型），
+  handler 子句按记录字段检查并报缺失 / 未知 / 重复字段；运行时仍降到统一的 `opH + case` 协议。
+  带箭头效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置（函数/构造子实参、`if` / `case` /
   记录字段等）里的效应动作自动按求值顺序绑定，纯表达式自动提升到当前行；局部无签名 λ 也会按体推断
   结果类型与箭头效应行，局部 `let` 绑定会把未解的类型与效应行元变量泛化成隐式参数。
   过渡期内箭头行函数与旧式 `A -> Eff r B` 函数值按余域比较、可直接互传。

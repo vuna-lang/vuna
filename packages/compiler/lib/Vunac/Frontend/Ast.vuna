@@ -590,6 +590,14 @@ capitalizeFirst s =
 export effectFamilyName : String -> String
 effectFamilyName name = capitalizeFirst name ++ "Op"
 
+-- | `effect` 生成的 per-op handler 记录类型名：`<族名>Handler`（`ConsoleOpHandler`）。
+export effectHandlerName : String -> String
+effectHandlerName name = effectFamilyName name ++ "Handler"
+
+-- | per-op handler 记录字段名：`on<族短名><构造子短名>`（避免与构造子 / 顶层名冲突）。
+export effectHandlerFieldName : String -> String -> String
+effectHandlerFieldName familyShort ctorShort = "on" ++ familyShort ++ ctorShort
+
 -- | `effect` 操作生成的构造子名：操作名首字母大写（`print` → `Print`）。
 export effectCtorName : String -> String
 effectCtorName name = capitalizeFirst name
@@ -697,6 +705,7 @@ declAllNames (DSig name ctx ty _) = [name]
 declAllNames (DInstance ctxE head methods _) = []
 declAllNames (DEffect ename params ops _) =
   effectFamilyName ename
+    :: effectHandlerName ename
     :: append (map (\op => effectCtorName (effOpName op)) ops) (append (map effOpName ops) params)
 declAllNames (DAlias name _ _) = [name]
 
@@ -723,7 +732,7 @@ declTypeNames (DFun name pats body _) = []
 declTypeNames (DAxiom name ty mkind _) = []
 declTypeNames (DSig name ctx ty _) = []
 declTypeNames (DInstance ctxE head methods _) = []
-declTypeNames (DEffect ename params ops _) = [effectFamilyName ename]
+declTypeNames (DEffect ename params ops _) = [effectFamilyName ename, effectHandlerName ename]
 declTypeNames (DAlias _ _ _) = []
 
 export typeNamesOf : List Decl -> List String
