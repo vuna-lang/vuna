@@ -137,7 +137,7 @@ lowerTermFuel fuel env st binders t =
                                   let
                                     args = irTyDataArgsOf (annotRunTyOf env binders base)
                                     resTy =
-                                      case lookupRtPosIn fi fields 0 of
+                                      case recordDeclPosOf fi fields of
                                         Just pos => irTyAt (map (irTySubstVars args) fieldTys) pos
                                         Nothing => Nothing
                                   in OkC (IrProj baseIr c label (justTy resTy), st2)
@@ -941,27 +941,40 @@ lowerConAppNonChainFuel fuel env st binders c args =
 -- 族名与字段名都是源码名（文本前缀属后端）；record 族的字段表在族声明里，节点只带值。
 lowerConAppFinish : LwEnv -> LwSt -> List IrBinder -> String -> String -> List (Term, Rig) -> List Ir -> Check (Ir, LwSt)
 lowerConAppFinish env st binders family c args irs =
-  let
-    ctorTys =
-      if isStructFamilyName family then
-        Just (map (\p => maybeOpaqueTy (annotRunTyOf env binders (firstOf p))) args)
-      else
-        ctorTypeArgsOf env c args
-  in if env.lwShared.irSharedVecFlat && family == vecTypeName then
-    case Loc.lastSeg c of
-      -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
-      "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
-      "::" =>
-        case irs of
-          [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
-          _ => icInternal "Vec cons must have exactly two runtime arguments"
-      _ => OkC (IrCtor family c ctorTys irs, st)
-  else if HashMap.member family env.lwUnboxed then
-    case irs of
-      [only] => OkC (only, st)
-      _ => OkC (IrCtor family c ctorTys irs, st)
-  else
-    OkC (IrCtor family c ctorTys irs, st)
+  Vunac.Base.Check.bind (recordArgsInLayout env family irs) (
+      \irs2 =>
+        let
+          ctorTys =
+            if isStructFamilyName family then
+              Just (map (\p => maybeOpaqueTy (annotRunTyOf env binders (firstOf p))) args)
+            else
+              ctorTypeArgsOf env c args
+        in if env.lwShared.irSharedVecFlat && family == vecTypeName then
+          case Loc.lastSeg c of
+            -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
+            "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
+            "::" =>
+              case irs2 of
+                [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
+                _ => icInternal "Vec cons must have exactly two runtime arguments"
+            _ => OkC (IrCtor family c ctorTys irs2, st)
+        else if HashMap.member family env.lwUnboxed then
+          case irs2 of
+            [only] => OkC (only, st)
+            _ => OkC (IrCtor family c ctorTys irs2, st)
+        else
+          OkC (IrCtor family c ctorTys irs2, st)
+    )
+
+-- | record 构造实参按声明顺序对齐；落进 `IrCtor` 前换成规范布局顺序。
+recordArgsInLayout : LwEnv -> String -> List Ir -> Check (List Ir)
+recordArgsInLayout env family irs =
+  case HashMap.lookup family env.lwRecordFields of
+    Nothing => OkC irs
+    Just fields =>
+      case recordReorderByLayout fields irs of
+        Just xs => OkC xs
+        Nothing => icInternal "record `${family}` constructor arguments do not match its runtime layout"
 
 maybeOpaqueTy : Maybe IrTy -> IrTy
 maybeOpaqueTy Nothing = IrTyOpaque
@@ -1207,13 +1220,27 @@ lowerArmFuel fuel env scrutTy st outer alt =
                       argTys = map (irTySubstVars (irTyDataArgsOf scrutTy)) fieldTys
                       typed = typedPats argTys (aePatsOf bound)
                       bound2 = retagAltEnv bound typed
-                    in Vunac.Base.Check.bind (lowerArmBodyFuel (fuel - 1) env bound2 (caseAltBody alt)) (
-                        \p =>
-                          case p of
-                            (bodyIr, st2) => OkC (IrAlt (Just (family, caseAltName alt)) typed bodyIr, armResultTyOf env bound2 bodyIr (caseAltBody alt), st2)
+                    in Vunac.Base.Check.bind (recordAltBindersInLayout env family typed) (
+                        \altBinders =>
+                          Vunac.Base.Check.bind (lowerArmBodyFuel (fuel - 1) env bound2 (caseAltBody alt)) (
+                              \p =>
+                                case p of
+                                  (bodyIr, st2) => OkC (IrAlt (Just (family, caseAltName alt)) altBinders bodyIr, armResultTyOf env bound2 bodyIr (caseAltBody alt), st2)
+                            )
                       )
                 )
           )
+
+-- | record 分支 binder 按声明顺序产生（与 Core 下标一致）；`IrAlt` 里的运行时
+--   binder 顺序按规范布局排列，与 `IrRecordDecl` 槽位和构造实参一致。
+recordAltBindersInLayout : LwEnv -> String -> List IrBinder -> Check (List IrBinder)
+recordAltBindersInLayout env family binders =
+  case HashMap.lookup family env.lwRecordFields of
+    Nothing => OkC binders
+    Just fields =>
+      case recordReorderByLayout fields binders of
+        Just xs => OkC xs
+        Nothing => icInternal "record `${family}` branch binders do not match its runtime layout"
 
 lowerArmsFuel : Int -> LwEnv -> Maybe IrTy -> LwSt -> List IrBinder -> List CaseAlt -> Check (List IrAlt, Maybe IrTy, LwSt)
 lowerArmsFuel fuel env scrutTy st outer [] =
@@ -1468,14 +1495,10 @@ lookupRtLabelIn : Int -> List (Int, String) -> Maybe String
 lookupRtLabelIn fi [] = Nothing
 lookupRtLabelIn fi ((i, label) :: rest) = if i == fi then Just label else lookupRtLabelIn fi rest
 
-lookupRtPosIn : Int -> List (Int, String) -> Int -> Maybe Int
-lookupRtPosIn fi [] n = Nothing
-lookupRtPosIn fi ((i, label) :: rest) n = if i == fi then Just n else lookupRtPosIn fi rest (n + 1)
-
 lookupRtPositionsIn : List (Int, String) -> List Int -> Check (List (Int, Int))
 lookupRtPositionsIn fields [] = OkC []
 lookupRtPositionsIn fields (i :: rest) =
-  case lookupRtPosIn i fields 0 of
+  case recordDeclPosOf i fields of
     Just pos =>
       Vunac.Base.Check.bind (lookupRtPositionsIn fields rest) (\ps => OkC ((i, pos) :: ps))
     Nothing =>
