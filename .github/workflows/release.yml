@@ -2,7 +2,7 @@ name: release
 
 # 手动发版（只允许在 main 上触发）：stage0 → stage1 → stage2 → stage3；断言 stage2 == stage3，
 # stage2 检查当前源码通过，然后打包产物并创建 tag / Release。发布后 anchor job 自动把
-# bootstrap.lock 直推到这一版，不再另开 PR。
+# bootstrap.lock 直推到这一版，不再另开 PR；性能基线由 perf-baseline.yml 异步补挂。
 on:
   workflow_dispatch:
 
@@ -103,6 +103,21 @@ jobs:
           else
             gh release create "$tag" ./* --title "vuna $VERSION" --generate-notes --latest
           fi
+
+      - name: 标记本次发布
+        if: steps.v.outputs.published == 'false'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          mkdir -p released
+          printf '%s\n' "$VERSION" > released/version
+
+      - uses: actions/upload-artifact@v4
+        if: steps.v.outputs.published == 'false'
+        with:
+          name: release-published
+          path: released/version
+          retention-days: 7
 
       - name: 校验上传
         if: steps.v.outputs.published == 'false'

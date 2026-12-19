@@ -20,6 +20,13 @@
    ruleset bypass 的用户 PAT）调用 `scripts/release/pin-bootstrap.sh`，只提交 `bootstrap.lock`
    直推 `main`，不再另开 PR。anchor 失败时 workflow 标红；重新触发 `release.yml` 会在
    Release 已存在时跳到只补跑 anchor。
+4. 创建 Release 时上传 `release-published` marker；`perf-baseline.yml` 由 `workflow_run`
+   异步触发（也可以在 Actions 里 `workflow_dispatch` 补历史版本/重跑）：下载该版本发布物，
+   用发布物里的 `vuna` 跑 programs + artifacts（native），对比最近一个带基线的历史 Release，
+   把 `readings-<version>-programs.json` / `readings-<version>-artifacts.json` /
+   `readings-<version>-manifest.json` 挂成 Release 资产，并更新 Release 说明里的「性能基线」段。
+   说明只展示跨机器可比指标（产物字节、相对手写 C 的 CPU/RSS ratio）；绝对耗时留在 JSON 资产。
+   基线失败不影响已发布 Release；基线任务不占用发布时长。
 
 ## 质量策略
 
