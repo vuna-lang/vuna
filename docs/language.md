@@ -7,7 +7,8 @@
   宿主行只能由 `Base.Effect.Host` 关闭。用户代码通过 `Base.Effect.*` 标签与 handler 组合。
   `effect name(params)` 可声明 `fun` / `ctl` / `val` / `final ctl` 操作并生成结果索引操作族与 sender；
   同时生成 per-op handler 记录类型 `<族名>Handler`（每 op 一个字段，续延域是该 op 的结果类型），
-  handler 子句按记录字段检查并报缺失 / 未知 / 重复字段；运行时仍降到统一的 `opH + case` 协议。
+  handler 子句统一按记录字段检查并报缺失 / 未知 / 重复字段；没有记录的手工 `data ...Op` 族不支持
+  `handle` 子句语法。运行时仍降到统一的 `opH + case` 协议。
   带箭头效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置（函数/构造子实参、`if` / `case` /
   记录字段等）里的效应动作自动按求值顺序绑定，纯表达式自动提升到当前行；`Eff` 类型的形参是动作值，
   传给这类形参的实参不会被自动绑定执行。零参箭头行（`{r : Row} ->{F | r} B`）的体同样按 direct style 检查；

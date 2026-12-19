@@ -12,23 +12,23 @@ import Base.Data.Nat
 import Base.Class.Monad
 
 -- | console 操作：`Print` / `EPrint` 各带一个 `String`，结果类型是构造子索引。
-export data ConsoleOp(..) : Type -> Type where
+export effect console
   -- | 写 stdout（结果：写入字节数 `Nat`）。
-  Print : String -> ConsoleOp Nat
+  fun print : String -> Nat
   -- | 写 stderr（结果：仍返回 `Int`，`@vuna@prim_eff_eprint` 未做 Nat 归一化）。
-  EPrint : String -> ConsoleOp Int
+  fun ePrint : String -> Int
 
 -- | 通过命名实例发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `EffLabel ConsoleOp` 条目。
 export consolePrint : {r : Row} -> String ->{ConsoleOp | r} Nat
-consolePrint s = sendEffect (EffLabel ConsoleOp) "console" (Print s)
+consolePrint s = print s
 
 -- | 通过命名实例 `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
 export consoleEprint : {r : Row} -> String ->{ConsoleOp | r} Int
-consoleEprint s = sendEffect (EffLabel ConsoleOp) "console" (EPrint s)
+consoleEprint s = ePrint s
 
 -- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `Console n`。`(key, name)` 与对应的 send 匹配。
 export handleConsole : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> Eff ((EffLabel ConsoleOp) :: r) a ->{ | r} b
-handleConsole ret opH comp = handleEffectAt (EffLabel ConsoleOp) "console" ret opH comp
+handleConsole ret opH comp = handleEffectAt (EffLabel ConsoleOp) "Base.Effect.Console.ConsoleOp" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出，用户拿不到）
@@ -57,7 +57,7 @@ consoleOpHILib i op k =
 -- | entry 宿主 handler：删掉 ConsoleOp 标签，答案带宿主行。
 handleConsoleHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel ConsoleOp :: r) a ->{ | r} (Eff [HostOp] a)
 handleConsoleHostHost comp =
-  handleEffectAt (EffLabel ConsoleOp) "console" (\a => pure a) consoleOpHILib comp
+  handleEffectAt (EffLabel ConsoleOp) "Base.Effect.Console.ConsoleOp" (\a => pure a) consoleOpHILib comp
 
 -- | entry 自动预装用：把行头 ConsoleOp 的 send 翻译成宿主 intrinsic，并把该标签删掉、
 -- 在结果行尾接上宿主行。

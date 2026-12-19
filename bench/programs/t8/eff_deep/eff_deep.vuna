@@ -3,8 +3,8 @@
 import Base.Effect.Kernel as Eff
 import Base.Data.Nat as Nat
 
-data TickOp : Type -> Type where
-  Tick : Int -> TickOp Int
+effect tick
+  fun tick : Int -> Int
 
 sum : Nat -> Eff [TickOp] Int
 sum 0 = perform (Tick 1)
