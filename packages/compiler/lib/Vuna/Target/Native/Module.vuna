@@ -5156,105 +5156,6 @@ stageDefs name [] = Nothing
 stageDefs name ((spec, ds) :: rest) = if spec.psName == name then Just ds else stageDefs name rest
 
 -- ---------------------------------------------------------------------------
--- 无真实效应的程序：整程序 direct-style，跳过 CPS
--- ---------------------------------------------------------------------------
--- `Ir.Direct` 只能在 direct-style 调用约定下用；native 的 CPS 会把 `MkEff` thunk
--- 改成 `(u, k)`，融合结果喂进去就会把单参应用当续延。这里用**整程序门控**：可达
--- 闭包里没有任何真实 perform / handle / self thunk 时，整程序没有机器协议，CPS
--- 只是给纯代码加续延闭包；这时直接走 `Ir.Direct`（含 `__direct` twin）并跳过 CPS。
--- 有真实效应的程序仍走原 CPS 链，行为不变。
--- | 是否是真实效应操作（perform / handle / self）。
-isEffectOpSym : IrRtSym -> Bool
-isEffectOpSym (RtC RtEffectPerformId) = True
-isEffectOpSym (RtC RtEffectHandleId) = True
-isEffectOpSym (RtC RtEffectSelf) = True
-isEffectOpSym _ = False
-
--- | `IrRt` / `IrRtApp` 头是否是真实效应操作。
-isEffectOpApp : Ir -> Bool
-isEffectOpApp (IrRt sym) = isEffectOpSym sym
-isEffectOpApp (IrRtApp sym _) = isEffectOpSym sym
-isEffectOpApp _ = False
-
--- | 体内是否出现真实效应 op（含 `IrApp (IrRt op)` 形状）。
-hasEffectOpThunk : Int -> Ir -> Bool
-hasEffectOpThunk fuel ir =
-  if fuel <= 0 then
-    False
-  else
-    case ir of
-      IrEffThunk _ _ _ _ prim => isEffectOpApp prim || hasEffectOpThunk (fuel - 1) prim
-      IrCtor _ _ _ xs => anyEffectOpThunk (fuel - 1) xs
-      IrProj base _ _ _ => hasEffectOpThunk (fuel - 1) base
-      IrRecUpd base _ fs _ => hasEffectOpThunk (fuel - 1) base || anyEffectOpField (fuel - 1) fs
-      IrRtApp sym args => isEffectOpSym sym || anyEffectOpThunk (fuel - 1) args
-      IrCast _ _ x => hasEffectOpThunk (fuel - 1) x
-      IrLet _ rhs body => hasEffectOpThunk (fuel - 1) rhs || hasEffectOpThunk (fuel - 1) body
-      IrLam _ _ body => hasEffectOpThunk (fuel - 1) body
-      IrApp _ f a => hasEffectOpThunk (fuel - 1) f || hasEffectOpThunk (fuel - 1) a
-      IrTail inner => hasEffectOpThunk (fuel - 1) inner
-      IrIf c t e => hasEffectOpThunk (fuel - 1) c || (hasEffectOpThunk (fuel - 1) t || hasEffectOpThunk (fuel - 1) e)
-      IrCase _ _ sc alts => hasEffectOpThunk (fuel - 1) sc || anyEffectOpAlt (fuel - 1) alts
-      IrNatCase sc _ z su ca => hasEffectOpThunk (fuel - 1) sc || (anyEffectOpAltM (fuel - 1) z || (anyEffectOpAltM (fuel - 1) su || anyEffectOpAltM (fuel - 1) ca))
-      IrConcatMany xs => anyEffectOpThunk (fuel - 1) xs
-      IrVar _ => False
-      IrGlobal _ => False
-      IrRt sym => isEffectOpSym sym
-      IrInt _ => False
-      IrStr _ => False
-      IrBool _ => False
-      IrFloatLit _ => False
-
--- | 列表里是否有真实效应 op。
-anyEffectOpThunk : Int -> List Ir -> Bool
-anyEffectOpThunk fuel xs =
-  if fuel <= 0 then
-    False
-  else
-    case xs of
-      [] => False
-      x :: rest => hasEffectOpThunk (fuel - 1) x || anyEffectOpThunk (fuel - 1) rest
-
--- | record 字段里是否有真实效应 op。
-anyEffectOpField : Int -> List (String, Ir) -> Bool
-anyEffectOpField fuel fs =
-  if fuel <= 0 then
-    False
-  else
-    case fs of
-      [] => False
-      p :: rest => hasEffectOpThunk (fuel - 1) (secondOf p) || anyEffectOpField (fuel - 1) rest
-
--- | case 分支里是否有真实效应 op。
-anyEffectOpAlt : Int -> List IrAlt -> Bool
-anyEffectOpAlt fuel alts =
-  if fuel <= 0 then
-    False
-  else
-    case alts of
-      [] => False
-      a :: rest => hasEffectOpThunk (fuel - 1) a.irAltBody || anyEffectOpAlt (fuel - 1) rest
-
--- | 可选 case 分支里是否有真实效应 op。
-anyEffectOpAltM : Int -> Maybe IrAlt -> Bool
-anyEffectOpAltM fuel m =
-  if fuel <= 0 then
-    False
-  else
-    case m of
-      Nothing => False
-      Just a => hasEffectOpThunk (fuel - 1) a.irAltBody
-
--- | 单个定义是否含真实效应 op。
-defHasEffectOp : IrDef -> Bool
-defHasEffectOp (IrDef _ _ _ _ body _ _ _) = hasEffectOpThunk (64 + 8 * irSize body) body
-
--- | 可达定义里是否含真实效应 op（整程序门控）。
-anyDefHasEffectOp : List IrDef -> Bool
-anyDefHasEffectOp [] = False
-anyDefHasEffectOp (d :: rest) = defHasEffectOp d || anyDefHasEffectOp rest
-
--- ---------------------------------------------------------------------------
 -- 优化管线：枚举驱动的 pass 序列
 -- ---------------------------------------------------------------------------
 -- 顺序、级别与实现在这里对齐：`nativePipeline` 是唯一的顺序声明，`runNativePass`
@@ -5491,35 +5392,27 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                       EntryShowStr => baseSeeds
                       EntryShowBool => baseSeeds
                   reachPre = reachableDefs seeds0 defs0
-                  directOn = not (anyDefHasEffectOp reachPre)
-                  -- 效应程序先尝试 native-only 的 tail-resumptive direct lowering；
-                  -- 证明不了就整程序回退 CPS（不产出半套协议）。Direct 融合会新增
-                  -- `__direct` 双发射，所以先做一次便宜的探测，再在融合后的定义上重跑；
-                  -- 重跑若因形状变化失败，仍用探测结果（只是少了 bind 融合）。
-                  probeDetail = if directOn then Nothing else Just (DirectEffect.lowerDetail seeds0 reachPre)
-                  _ = case probeDetail of
-                        Nothing => 0
-                        Just detail => obsCountAt 2 "native.direct.defs" detail.dlDirectCount
-                  _ = case probeDetail of
-                        Nothing => 0
-                        Just detail => obsCountAt 2 "native.direct.residual" detail.dlResidualCount
-                  probeLowered = case probeDetail of
-                    Nothing => Nothing
-                    Just detail => detail.dlResult
+                  -- 所有程序统一先尝试 tail-resumptive direct lowering（不再按程序级
+                  -- effect op 门控跳过纯程序）；证明不了再尝试闭合组的 mixed direct/machine，
+                  -- 最后才整程序回退 CPS。Direct 融合会新增 `__direct` 双发射，所以先做一次
+                  -- 便宜的探测，再在融合后的定义上重跑；重跑若因形状变化失败，仍用探测结果。
+                  probeDetail = DirectEffect.lowerDetail seeds0 reachPre
+                  _ = obsCountAt 2 "native.direct.defs" probeDetail.dlDirectCount
+                  _ = obsCountAt 2 "native.direct.residual" probeDetail.dlResidualCount
+                  probeLowered = probeDetail.dlResult
                   fuseEffects = Maybe.isJust probeLowered
-                  fuseDirect = directOn || fuseEffects
-                  unit = if fuseDirect then Direct.directUnit (\_ => Nothing) unit0 else unit0
+                  unit = if fuseEffects then Direct.directUnit (\_ => Nothing) unit0 else unit0
                   defs = concatMap irGroupDefs unit.irUnitGroups
-                  reachFused = if fuseDirect then reachableDefsByRefs (\_ => False) 0 seeds0 defs else reachPre
+                  reachFused = if fuseEffects then reachableDefsByRefs (\_ => False) 0 seeds0 defs else reachPre
                   reLowered = if fuseEffects then DirectEffect.lowerFromSeeds seeds0 reachFused else Nothing
                   directLowered =
                     case reLowered of
                       Just lowered => Just lowered
                       Nothing => probeLowered
                   directEffectOn = Maybe.isJust directLowered
-                  machineOn = not directOn && not directEffectOn && usesMachineLoop reachPre
+                  machineOn = not directEffectOn && usesMachineLoop reachPre
                   mixedLower =
-                    if directOn || Maybe.isJust probeLowered then
+                    if Maybe.isJust probeLowered then
                       Nothing
                     else
                       DirectEffect.lowerMixed seeds0 defs
@@ -5538,32 +5431,29 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                     case mixedPlan of
                       Just plan => plan.mnpSeeds
                       Nothing => machineSeeds
-                  -- 纯程序必须用融合后的可达集：`__direct` twin 只出现在 body 引用里，
+                  -- direct 程序必须用融合后的可达集：`__direct` twin 只出现在 body 引用里，
                   -- 回到 `reachPre` 会把 twin 连同 bind 融合一起丢掉。
                   orderedBase =
                     case directLowered of
                       Just lowered => lowered
-                      Nothing => if machineOn then reachableDefs machineSeeds defs else if directOn then reachFused else reachPre
+                      Nothing => if machineOn then reachableDefs machineSeeds defs else reachPre
                   ordered =
                     case mixedPlan of
                       Just plan => plan.mnpOrdered
                       Nothing => orderedBase
                   cpsIn =
-                    if directOn then
-                      annotateDefs (map Synthetic.effCaseToLetDef ordered)
-                    else
-                      case directLowered of
-                        Just _ => annotateDefs (map Synthetic.effCaseToLetDef ordered)
-                        Nothing =>
-                          case mixedPlan of
-                            Just plan =>
-                              case PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine plan.mnpMachine) of
-                                Err msg => Err msg
-                                Ok machineCps =>
-                                  case annotateDefs (map Synthetic.effCaseToLetDef plan.mnpDirect) of
-                                    Err msg => Err msg
-                                    Ok directAnn => Ok (append machineCps directAnn)
-                            Nothing => PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered)
+                    case directLowered of
+                      Just _ => annotateDefs (map Synthetic.effCaseToLetDef ordered)
+                      Nothing =>
+                        case mixedPlan of
+                          Just plan =>
+                            case PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine plan.mnpMachine) of
+                              Err msg => Err msg
+                              Ok machineCps =>
+                                case annotateDefs (map Synthetic.effCaseToLetDef plan.mnpDirect) of
+                                  Err msg => Err msg
+                                  Ok directAnn => Ok (append machineCps directAnn)
+                          Nothing => PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered)
                 in case cpsIn of
                   Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
                   Ok cps0 =>
