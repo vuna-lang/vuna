@@ -1036,9 +1036,9 @@ checkMembersParallel cap members code o =
     started =
       mapEff (
           \pkg =>
-            do
-              pid <- childSpawn $ checkSpawnArgs o (shardCapArgs cap) (packageDir pkg)
-              pure (pkg, pid)
+            let
+              pid = childSpawn $ checkSpawnArgs o (shardCapArgs cap) (packageDir pkg)
+            in (pkg, pid)
         ) members
     codes = mapEff (\pr => childWait (secondOf pr)) started
   in (countFailures code codes, o)
@@ -1604,10 +1604,10 @@ checkPackageTests pkg o =
                         warmR =
                           MutRef.withMutRef memoW (
                               \memo =>
-                                do
-                                  r <- checkPackageLibAt memo ctx testPkg
-                                  memoFinishEff memo
-                                  pure r
+                                let
+                                  r = checkPackageLibAt memo ctx testPkg
+                                  _ = memoFinishEff memo
+                                in r
                             )
                       in case warmR of
                           ErrC e => printDiag o e

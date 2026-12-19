@@ -121,10 +121,10 @@ checkPackage release wantWarnings scopes pkg =
       memo0 = unitMemoFromEnvEff
     in MutRef.withMutRef memo0 (
           \memo =>
-            do
-              r <- checkPackageInMemo memo release wantWarnings scopes pkg
-              memoFinishEff memo
-              pure r
+            let
+              r = checkPackageInMemo memo release wantWarnings scopes pkg
+              _ = memoFinishEff memo
+            in r
         )
 
 -- | 用调用方给的上下文跑一次 lib 面 check（测试预热用）。
@@ -291,9 +291,9 @@ pkgTableEff ctx =
       deps =
         mapEff (
             \p =>
-              do
-                e <- packageEnvHash (packageContext p)
-                pure (ClosurePkg (packageName p) (packageDir p) (pkgKeyOf (packageName p)) (strFromInt e))
+              let
+                e = packageEnvHash (packageContext p)
+              in (ClosurePkg (packageName p) (packageDir p) (pkgKeyOf (packageName p)) (strFromInt e))
           ) (depPackageList ctx)
     in (own :: deps)
 
@@ -892,11 +892,11 @@ elabTargetChecked ctx target =
     memo0 = unitMemoFromEnvEff
   in MutRef.withMutRef memo0 (
         \memo =>
-          do
-            raw <- rawClosureModsEff ctx
-            r <- checkUncachedUnitsAt memo raw 64 False ctx target
-            memoFinishEff memo
-            pure (
+          let
+            raw = rawClosureModsEff ctx
+            r = checkUncachedUnitsAt memo raw 64 False ctx target
+            _ = memoFinishEff memo
+          in (
                 case r of
                   ErrC e => ErrC e
                   OkC (ds, ck, _) => OkC (ds, ck)
@@ -994,17 +994,17 @@ auditCheckAt memo raw fuel wantWarnings ctx mods target =
 -- `VUNA_ELAB_FULL=1`：强制全量精化（接口摘要路径的排障开关；默认关闭）。
 elabFullRequested : {r : Row} ->{EnvOp | r} Bool
 elabFullRequested =
-  do
-    v <- envGetEnv (envVarName EVElabFull)
-    pure (v == "1")
+  let
+    v = envGetEnv (envVarName EVElabFull)
+  in (v == "1")
 
 -- `VUNA_IFACE_MODE=audit`：排障开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
 -- 诊断/产物；不一致即失败且不写缓存。默认关闭（双倍精化，不适合热路径）。
 ifaceAuditRequested : {r : Row} ->{EnvOp | r} Bool
 ifaceAuditRequested =
-  do
-    mode <- envGetEnv (envVarName EVIfaceMode)
-    pure (mode == "audit")
+  let
+    mode = envGetEnv (envVarName EVIfaceMode)
+  in (mode == "audit")
 
 -- 诊断签名：`Ok`/`Err` 都参与比较（顺序敏感，逐字节）。
 -- 直接按构造子在 clause 头分派（dispatch-lift），避免再嵌一层 case。
@@ -1266,9 +1266,9 @@ exportedOwnOf ctx checkedNames own =
 -- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE_OFF=1` 关闭。
 ifaceWriteEnabled : {r : Row} ->{EnvOp | r} Bool
 ifaceWriteEnabled =
-  do
-    v <- envGetEnv (envVarName EVIfaceWriteOff)
-    pure (v /= "1")
+  let
+    v = envGetEnv (envVarName EVIfaceWriteOff)
+  in (v /= "1")
 
 -- | `clean` = 调用方已读出的同包干净接口：记录直接复用，只在写回时编码脏模块。
 writeIfaceShadowWithClean : {r : Row} -> MutRef UnitMemo -> PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List ElabUnit))
@@ -1401,17 +1401,17 @@ ifaceSelfCheckGo broken (m :: rest) =
 -- CI 由 `checks.vuna-iface-selftest` 覆盖；复用侧另有 `payloadSelfOk` 的同口径检查。
 ifaceSelfTestRequested : {r : Row} ->{EnvOp | r} Bool
 ifaceSelfTestRequested =
-  do
-    mode <- envGetEnv (envVarName EVIfaceMode)
-    pure (mode == "selftest" || mode == "selftest-break")
+  let
+    mode = envGetEnv (envVarName EVIfaceMode)
+  in (mode == "selftest" || mode == "selftest-break")
 
 -- | 负向控制（`VUNA_IFACE_MODE=selftest-break`）：把重算哈希故意改错，门禁必须报
 -- `iface-hash-mismatch` 并跳过写回；由 `checks.vuna-iface-selftest` 使用。
 ifaceSelfTestBreakRequested : {r : Row} ->{EnvOp | r} Bool
 ifaceSelfTestBreakRequested =
-  do
-    mode <- envGetEnv (envVarName EVIfaceMode)
-    pure (mode == "selftest-break")
+  let
+    mode = envGetEnv (envVarName EVIfaceMode)
+  in (mode == "selftest-break")
 
 -- | `clean` 是本次检查实际复用（没有重新精化）的模块接口。写回时必须把它们排除：
 -- 增量检查的 `CheckedPackage` 只含脏模块的 Core / prepared 数据，按全量写回会用

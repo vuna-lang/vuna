@@ -21,15 +21,14 @@ buildVersionFileName = "build-version"
 -- | 读自身二进制旁的 `build-version`；缺失时回退 `vunaVersion`。
 export buildVersionEff : {r : Row} ->{FsOp, EnvOp | r} String
 buildVersionEff =
-  do
-    home <- vunaHomeEff
-    let
-      homeCandidates =
-        case home of
-          Just h => ["${h}/lib/vuna/${buildVersionFileName}"]
-          Nothing => []
-    found <- readFirst homeCandidates
-    pure (Maybe.fromMaybe vunaVersion found)
+  let
+    home = vunaHomeEff
+    homeCandidates =
+      case home of
+        Just h => ["${h}/lib/vuna/${buildVersionFileName}"]
+        Nothing => []
+    found = readFirst homeCandidates
+  in (Maybe.fromMaybe vunaVersion found)
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
 readFirst : {r : Row} -> List String ->{FsOp | r} (Maybe String)

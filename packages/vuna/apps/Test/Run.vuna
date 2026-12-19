@@ -207,12 +207,12 @@ parseDigits (c :: rest) acc count =
 -- | 内部：本进程 pid（`/proc/self/stat` 首字段）；没有 `/proc` 时 `Nothing`。
 selfPid : {r : Row} ->{FsOp | r} (Maybe Int)
 selfPid =
-  do
-    exists <- pathExistsFile "/proc/self/stat"
-    if exists then
-      do
-        text <- fsReadFile "/proc/self/stat"
-        pure (parseLeadingInt text)
+  let
+    exists = pathExistsFile "/proc/self/stat"
+  in if exists then
+      let
+        text = fsReadFile "/proc/self/stat"
+      in (parseLeadingInt text)
     else
       pure Nothing
 
@@ -1056,12 +1056,12 @@ costOfCase costs c =
     Just ms => if ms > 0 then ms else fallback
 
 -- | 内部：Driver 进程内顺序执行；每条完成时回调 sink。
-runDriverWith : {r : Row} -> (Int -> TReport.CaseResult -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) Unit) -> (Int -> TReport.CaseResult -> Eff (EffLabel ConsoleOp :: Nil) Unit) -> Env -> TDriver.Driver -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (List TReport.CaseResult)
+runDriverWith : {r : Row} -> (Int -> TReport.CaseResult ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} Unit) -> (Int -> TReport.CaseResult ->{ConsoleOp} Unit) -> Env -> TDriver.Driver ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (List TReport.CaseResult)
 runDriverWith sink sinkIO env driver =
-  do
-    store <- driverStore env
-    let tenv = mkDriverEnv env store
-    if driver.driverOpts.driverEngine.optsJobs <= 1 || driver.driverOpts.driverEngine.optsFailFast then
+  let
+    store = driverStore env
+    tenv = mkDriverEnv env store
+  in if driver.driverOpts.driverEngine.optsJobs <= 1 || driver.driverOpts.driverEngine.optsFailFast then
       TDriver.runWithOn sink (\i, op => THostReal.runHostReal i op) tenv driver
     else
       raise (TDriver.runIOWith sinkIO tenv driver)

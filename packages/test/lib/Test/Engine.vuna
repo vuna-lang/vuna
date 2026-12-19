@@ -121,7 +121,7 @@ belongsTo : Int -> Int -> Int -> Bool
 belongsTo i index count = if count <= 0 then False else i - i / count * count == index
 
 -- | 执行一个 case：`Broken` / `Skipped` 直接产出终态，`Ready` 跑体并检查超时。
-export runCaseWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Case -> Eff r CaseResult
+export runCaseWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Case ->{ | r} CaseResult
 runCaseWith host env c =
   case c.caseState of
     Broken msg =>
@@ -131,17 +131,17 @@ runCaseWith host env c =
     Ready => runReadyWith host env c
 
 -- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
-export runCase : {r : Row} -> Env -> Case -> Eff (EffLabel EffClock.ClockOp :: r) CaseResult
+export runCase : {r : Row} -> Env -> Case ->{EffClock.ClockOp | r} CaseResult
 runCase env c = runCaseWith runHostClock env c
 
 -- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果；时钟走宿主解释器。
-runReadyWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Case -> Eff r CaseResult
+runReadyWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Case ->{ | r} CaseResult
 runReadyWith host env c =
-  do
-    start <- host Int HostClockNow
-    bundle <- runBodyWith host env c.caseBody
-    end <- host Int HostClockNow
-    case bundle.bundleSkip of
+  let
+    start = host Int HostClockNow
+    bundle = runBodyWith host env c.caseBody
+    end = host Int HostClockNow
+  in case bundle.bundleSkip of
       Just why => pure (CaseResult c.caseName Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
       Nothing => pure $ applyTimeout (timeoutOf c) $ CaseResult c.caseName (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)
 
@@ -170,24 +170,24 @@ hasFailureNamed name (e :: rest) =
   if e.expectationName == name && not (expectationOkOf e) then True else hasFailureNamed name rest
 
 -- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
-export runProjectWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
+export runProjectWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> EngineOpts -> Env -> CaseSet ->{ | r} (List CaseResult)
 runProjectWith host opts env p = runProjectWithOn (\_, _ => pure MkUnit) host opts env p
 
 -- | 同 `runProjectWith`，每条结果产生后回调（`done` 从 1 开始，含 fail-fast 的 skip）。
-export runProjectWithOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
+export runProjectWithOn : {r : Row} -> (Int -> CaseResult ->{ | r} Unit) -> ((i : Type) -> TestHostOp i ->{ | r} i) -> EngineOpts -> Env -> CaseSet ->{ | r} (List CaseResult)
 runProjectWithOn sink host opts env p =
   runCasesWithOn sink host opts env (casesOf (selectProject opts p)) 1 []
 
 -- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
-export runProject : {r : Row} -> EngineOpts -> Env -> CaseSet -> Eff (EffLabel EffClock.ClockOp :: r) (List CaseResult)
+export runProject : {r : Row} -> EngineOpts -> Env -> CaseSet ->{EffClock.ClockOp | r} (List CaseResult)
 runProject opts env p = runProjectWith runHostClock opts env p
 
 -- | 顺序执行选中的 case（并行由 CLI 子进程 worker 承担）。
-export runProjectMixed : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
+export runProjectMixed : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> EngineOpts -> Env -> CaseSet ->{ | r} (List CaseResult)
 runProjectMixed host opts env p = runProjectMixedOn (\_, _ => pure MkUnit) host opts env p
 
 -- | 同 `runProjectMixed`，每条结果产生后实时回调。
-export runProjectMixedOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> CaseSet -> Eff r (List CaseResult)
+export runProjectMixedOn : {r : Row} -> (Int -> CaseResult ->{ | r} Unit) -> ((i : Type) -> TestHostOp i ->{ | r} i) -> EngineOpts -> Env -> CaseSet ->{ | r} (List CaseResult)
 runProjectMixedOn sink host opts env p =
   runProjectWithOn sink host opts env p
 
@@ -196,7 +196,7 @@ export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff []
 runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => pure MkUnit) opts cost env p
 
 -- | 同 `runProjectParIO`，每条结果完成时写一行（顺序实时回调）。
-export runProjectParIOWith : (Int -> CaseResult -> Eff (EffLabel EffConsole.ConsoleOp :: Nil) Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff [] (List CaseResult)
+export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff [] (List CaseResult)
 runProjectParIOWith sink opts cost env p =
   let
     selected = casesOf (selectProject opts p)
@@ -211,20 +211,20 @@ runProjectParIOWith sink opts cost env p =
       Ok rs => pure rs
 
 -- | 内部：顺序路径的回调提升到标准行（`runConsoleIn` 就地收口 console）。
-liftProgress : (Int -> CaseResult -> Eff (EffLabel EffConsole.ConsoleOp :: Nil) Unit) -> Int -> CaseResult -> Eff (EffMut.MutOp :: EffLabel EffFs.FsOp :: EffLabel EffConsole.ConsoleOp :: EffLabel EffClock.ClockOp :: EffLabel EffEnv.EnvOp :: EffLabel EffProcess.ProcessOp :: Nil) Unit
+liftProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult ->{EffMut.MutOp, EffFs.FsOp, EffConsole.ConsoleOp, EffClock.ClockOp, EffEnv.EnvOp, EffProcess.ProcessOp} Unit
 liftProgress sink done r = raise $ EffConsole.runConsoleIn $ sink done r
 
 -- | 内部：闭合行里的回调（`Eff []` 上下文用）。
-closeProgress : (Int -> CaseResult -> Eff (EffLabel EffConsole.ConsoleOp :: Nil) Unit) -> Int -> CaseResult -> Eff [] Unit
+closeProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult -> Eff [] Unit
 closeProgress sink done r = EffConsole.runConsoleIn (sink done r)
 
 -- | 内部：按顺序补发回调。
-notifyResults : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> Int -> List CaseResult -> Eff r Unit
+notifyResults : {r : Row} -> (Int -> CaseResult ->{ | r} Unit) -> Int -> List CaseResult ->{ | r} Unit
 notifyResults sink _ [] = pure MkUnit
 notifyResults sink done (r :: rest) =
-  do
-    _ <- sink done r
-    notifyResults sink (done + 1) rest
+  let
+    notified = sink done r
+  in notifyResults sink (done + 1) rest
 
 -- | 内部：把标准行收成 `Eff []`。
 runRowPure : {a : Type} -> Eff (EffMut.MutOp :: EffLabel EffFs.FsOp :: EffLabel EffConsole.ConsoleOp :: EffLabel EffClock.ClockOp :: EffLabel EffEnv.EnvOp :: EffLabel EffProcess.ProcessOp :: Nil) a -> Eff [] (Result a)
@@ -239,19 +239,19 @@ rowFailure : String -> String -> CaseResult
 rowFailure id msg = CaseResult id Failed (addEvent "row-error" msg emptyBundle) 0
 
 -- | 内部：顺序执行递归体；每条结果（含 fail-fast 的 skip）产生后回调。
-runCasesWithOn : {r : Row} -> (Int -> CaseResult -> Eff r Unit) -> ((i : Type) -> TestHostOp i -> Eff r i) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult -> Eff r (List CaseResult)
+runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{ | r} Unit) -> ((i : Type) -> TestHostOp i ->{ | r} i) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult ->{ | r} (List CaseResult)
 runCasesWithOn _ _ _ _ [] _ acc = pure (reverse acc)
 runCasesWithOn sink host opts env (c :: rest) done acc =
   if opts.optsFailFast && anyFailedResult acc then
-    do
-      let skipped = CaseResult c.caseName Skipped (addEvent "skip" "fail-fast" emptyBundle) 0
-      _ <- sink done skipped
-      runCasesWithOn sink host opts env rest (done + 1) (skipped :: acc)
+    let
+      skipped = CaseResult c.caseName Skipped (addEvent "skip" "fail-fast" emptyBundle) 0
+      notified = sink done skipped
+    in runCasesWithOn sink host opts env rest (done + 1) (skipped :: acc)
   else
-    do
-      r <- runCaseWith host env c
-      _ <- sink done r
-      runCasesWithOn sink host opts env rest (done + 1) (r :: acc)
+    let
+      r = runCaseWith host env c
+      notified = sink done r
+    in runCasesWithOn sink host opts env rest (done + 1) (r :: acc)
 
 -- | 内部：已收集结果里是否有失败。
 anyFailedResult : List CaseResult -> Bool
@@ -267,64 +267,64 @@ exitCode opts results =
 
 -- | 执行 case 体：先装 `TestEnv` handler（`HostCall` 交给调用方的宿主解释器），再装
 -- `TestActionOp` handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
-runBodyWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> Eff [TestActionOp, TestEnv] Unit -> Eff r Bundle
+runBodyWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Eff [TestActionOp, TestEnv] Unit ->{ | r} Bundle
 runBodyWith host env body =
   let
-    go : MutRef.MutRef Bundle -> Eff (MutOp :: r) Bundle
+    go : MutRef.MutRef Bundle ->{MutOp | r} Bundle
     go ref =
-      do
-        _ <- joinEffNilOuter $ handleTest host env ref (dropEffHead body)
-        MutRef.read ref
+      let
+        done = joinEffNilOuter $ handleTest host env ref (dropEffHead body)
+      in MutRef.read ref
   in withMutRef emptyBundle go
 
 -- | 内部：装 `TestEnv` handler，把行收成 `[]`。bundle 经 `MutRef` 原地累加，答案的行是
 -- 调用方的宿主行（与其它宿主 handler 同形，用 `joinEffNilOuter` 展平）。
-handleTest : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> MutRef.MutRef Bundle -> Eff [TestEnv] Unit -> Eff Nil (Eff (MutOp :: r) (Bundle, Unit))
+handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> Eff [TestEnv] Unit -> Eff Nil (Eff (MutOp :: r) (Bundle, Unit))
 handleTest host env ref body =
   handleEffectAt (EffLabel TestEnv) "test" (bodyRet ref) (testOpHWith host env ref) body
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
-bodyRet : {r : Row} -> MutRef.MutRef Bundle -> Unit -> Eff (MutOp :: r) (Bundle, Unit)
+bodyRet : {r : Row} -> MutRef.MutRef Bundle -> Unit ->{MutOp | r} (Bundle, Unit)
 bodyRet ref u =
-  do
-    b <- MutRef.read ref
-    pure (b, u)
+  let
+    b = MutRef.read ref
+  in (b, u)
 
 -- | 内部：`TestEnv` 的 op 解释；bundle 原地累加（`MutRef`），`HostCall` 走宿主解释器。
-testOpHWith : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> MutRef.MutRef Bundle -> (i : Type) -> (o : TestEnv i) -> (i -> Eff (MutOp :: r) (Bundle, Unit)) -> Eff (MutOp :: r) (Bundle, Unit)
+testOpHWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> (i : Type) -> (o : TestEnv i) -> (i ->{MutOp | r} (Bundle, Unit)) ->{MutOp | r} (Bundle, Unit)
 testOpHWith host env ref i AskEnv k = k env
 testOpHWith host env ref i (Emit kind payload) k =
-  do
-    b <- MutRef.read ref
-    _ <- MutRef.write ref (addEvent kind payload b)
-    k MkUnit
+  let
+    b = MutRef.read ref
+    written = MutRef.write ref (addEvent kind payload b)
+  in k MkUnit
 testOpHWith host env ref i (Check e) k =
-  do
-    b <- MutRef.read ref
-    _ <- MutRef.write ref (addExpectation e b)
-    k MkUnit
+  let
+    b = MutRef.read ref
+    written = MutRef.write ref (addExpectation e b)
+  in k MkUnit
 testOpHWith host env ref i (HardFail f) _ =
-  do
-    b <- MutRef.read ref
-    _ <- MutRef.write ref (addFailure f b)
-    bodyRet ref MkUnit
+  let
+    b = MutRef.read ref
+    written = MutRef.write ref (addFailure f b)
+  in bodyRet ref MkUnit
 testOpHWith host env ref i (Skip why) _ =
-  do
-    b <- MutRef.read ref
-    _ <- MutRef.write ref ({ b | bundleSkip = Just why })
-    bodyRet ref MkUnit
+  let
+    b = MutRef.read ref
+    written = MutRef.write ref ({ b | bundleSkip = Just why })
+  in bodyRet ref MkUnit
 testOpHWith host env ref i (ExitCase code) _ =
-  do
-    b <- MutRef.read ref
-    _ <-
+  let
+    b = MutRef.read ref
+    written =
       MutRef.write
         ref
         (addExpectation (expectTrue "exit" False "case exited with code ${strFromInt code}") (addEvent "exit" (strFromInt code) b))
-    bodyRet ref MkUnit
+  in bodyRet ref MkUnit
 testOpHWith host env ref i (HostCall op) k =
-  do
-    v <- weaken (host i op)
-    k v
+  let
+    v = weaken (host i op)
+  in k v
 
 -- | 内部：项目的 case 列表（显式投影）。
 casesOf : CaseSet -> List Case
