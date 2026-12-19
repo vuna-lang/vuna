@@ -124,8 +124,8 @@ prologueSaved body = prologueSavedGo [] body
 -- | 扫到第一个标签为止的 callee-saved push 集合。
 prologueSavedGo : List Reg -> List Instr -> List Reg
 prologueSavedGo acc [] = reverse acc
-prologueSavedGo acc ((ILabel _) :: _) = reverse acc
-prologueSavedGo acc ((IPush r) :: rest) =
+prologueSavedGo acc (((IOp (ILabel _))) :: _) = reverse acc
+prologueSavedGo acc (((IOp (IPush r))) :: rest) =
   if elemReg r nativeCalleeSavedRegs then
     prologueSavedGo (r :: acc) rest
   else
@@ -137,13 +137,13 @@ checkSaved : NativeFunc -> List Reg -> List Reg -> List Instr -> List String
 checkSaved _ _ _ [] = []
 checkSaved f entry saved (i :: rest) =
   case i of
-    ILabel _ => checkSaved f entry entry rest
-    IPush r =>
+    (IOp (ILabel _)) => checkSaved f entry entry rest
+    (IOp (IPush r)) =>
       if elemReg r nativeCalleeSavedRegs then
         checkSaved f entry (r :: saved) rest
       else
         checkSaved f entry saved rest
-    IPop r =>
+    (IOp (IPop r)) =>
       if elemReg r nativeCalleeSavedRegs then
         case saved of
           s :: more => if sameReg s r then checkSaved f entry more rest else checkSaved f entry saved rest
@@ -171,7 +171,7 @@ firstUnsavedWrite saved (r :: rest) =
 -- ---------------------------------------------------------------
 -- | 标签指令的标签名。
 labelOf : Instr -> Maybe String
-labelOf (ILabel l) = Just l
+labelOf ((IOp (ILabel l))) = Just l
 labelOf _ = Nothing
 
 -- | 局部标签：不得重号，跳转目标必须存在。
@@ -189,9 +189,9 @@ verifyLocalLabels f =
 
 -- | 指令里引用的局部标签（`jmp` / `jcc` / 跳转表条目）。
 localRefs : Instr -> List String
-localRefs (IJmp l) = if isLocalLabel l then [l] else []
-localRefs (IJcc _ l) = if isLocalLabel l then [l] else []
-localRefs (IQuadLabel l) = if isLocalLabel l then [l] else []
+localRefs ((IOp (IJmp l))) = if isLocalLabel l then [l] else []
+localRefs ((IOp (IJcc _ l))) = if isLocalLabel l then [l] else []
+localRefs ((IOp (IQuadLabel l))) = if isLocalLabel l then [l] else []
 localRefs _ = []
 
 -- | 重复出现的元素（保留首次重复）。
@@ -234,7 +234,7 @@ initInstrs (x :: rest) = x :: initInstrs rest
 -- | 指令列表里是否有 `ret`。
 hasRet : List Instr -> Bool
 hasRet [] = False
-hasRet (IRet :: _) = True
+hasRet ((IOp IRet) :: _) = True
 hasRet (_ :: rest) = hasRet rest
 
 -- ---------------------------------------------------------------
@@ -366,9 +366,9 @@ funcRefs i =
 -- | 调用 / 跳转 / `lea` 的目标标签。
 nonzeroRefs : Instr -> List String
 nonzeroRefs (ICall l) = [l]
-nonzeroRefs (IJmp l) = [l]
-nonzeroRefs (IJcc _ l) = [l]
-nonzeroRefs (ILea _ l) = [l]
+nonzeroRefs ((IOp (IJmp l))) = [l]
+nonzeroRefs ((IOp (IJcc _ l))) = [l]
+nonzeroRefs ((IOp (ILea _ l))) = [l]
 nonzeroRefs _ = []
 
 -- | `rip` 相对操作数指向的标签。

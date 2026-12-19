@@ -55,24 +55,24 @@ withDefault (Just x) _ = x
 
 -- | 指令读到的帧槽偏移（升序）。
 instrSlotReads : Instr -> List Int
-instrSlotReads (IMov _ src) = oneSorted (operandSlotOff src)
-instrSlotReads (IMovByteOp op _) = oneSorted (operandSlotOff op)
-instrSlotReads (IMovByteRegOp op _) = oneSorted (operandSlotOff op)
-instrSlotReads (IMovzx _ src) = oneSorted (operandSlotOff src)
-instrSlotReads (IBin _ src) = oneSorted (operandSlotOff src)
-instrSlotReads (IBinReg _ _ src) = oneSorted (operandSlotOff src)
-instrSlotReads (ICmp a b) = twoSorted (operandSlotOff a) (operandSlotOff b)
-instrSlotReads (ICmov _ _ src) = oneSorted (operandSlotOff src)
-instrSlotReads (IXmmLoad _ src) = oneSorted (operandSlotOff src)
-instrSlotReads (IXmmStore op _) = oneSorted (operandSlotOff op)
+instrSlotReads ((IOp (IMov _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IMovByteOp op _))) = oneSorted (operandSlotOff op)
+instrSlotReads ((IOp (IMovByteRegOp op _))) = oneSorted (operandSlotOff op)
+instrSlotReads ((IOp (IMovzx _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IBin _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IBinReg _ _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (ICmp a b))) = twoSorted (operandSlotOff a) (operandSlotOff b)
+instrSlotReads ((IOp (ICmov _ _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IXmmLoad _ src))) = oneSorted (operandSlotOff src)
+instrSlotReads ((IOp (IXmmStore op _))) = oneSorted (operandSlotOff op)
 instrSlotReads _ = []
 
 -- | 指令写到的帧槽偏移（升序）。
 instrSlotWrites : Instr -> List Int
-instrSlotWrites (IMov dst _) = oneSorted (operandSlotOff dst)
-instrSlotWrites (IMovByteOp op _) = oneSorted (operandSlotOff op)
-instrSlotWrites (IMovByteRegOp op _) = oneSorted (operandSlotOff op)
-instrSlotWrites (IXmmStore op _) = oneSorted (operandSlotOff op)
+instrSlotWrites ((IOp (IMov dst _))) = oneSorted (operandSlotOff dst)
+instrSlotWrites ((IOp (IMovByteOp op _))) = oneSorted (operandSlotOff op)
+instrSlotWrites ((IOp (IMovByteRegOp op _))) = oneSorted (operandSlotOff op)
+instrSlotWrites ((IOp (IXmmStore op _))) = oneSorted (operandSlotOff op)
 instrSlotWrites _ = []
 
 oneSorted : Maybe Int -> List Int
@@ -130,11 +130,11 @@ blkInstrs : Block -> List Instr
 blkInstrs (Block xs) = xs
 
 isTerminator : Instr -> Bool
-isTerminator (IJmp _) = True
-isTerminator (IJmpReg _) = True
-isTerminator (IJmpMem _) = True
-isTerminator (IJcc _ _) = True
-isTerminator IRet = True
+isTerminator ((IOp (IJmp _))) = True
+isTerminator ((IOp (IJmpReg _))) = True
+isTerminator ((IOp (IJmpMem _))) = True
+isTerminator ((IOp (IJcc _ _))) = True
+isTerminator (IOp IRet) = True
 isTerminator _ = False
 
 -- | 切块：终止指令独占块尾；每个标签独占块首。
@@ -145,7 +145,7 @@ blocksOf (i :: rest) =
     Block [i] :: blocksOf rest
   else
     case i of
-      ILabel _ => Block [i] :: blocksOf rest
+      (IOp (ILabel _)) => Block [i] :: blocksOf rest
       _ => blockFrom [i] rest
 
 blockFrom : List Instr -> List Instr -> List Block
@@ -155,7 +155,7 @@ blockFrom acc (i :: rest) =
     Block (reverse (i :: acc)) :: blocksOf rest
   else
     case i of
-      ILabel _ => Block (reverse acc) :: blocksOf (i :: rest)
+      (IOp (ILabel _)) => Block (reverse acc) :: blocksOf (i :: rest)
       _ => blockFrom (i :: acc) rest
 
 blockLast : Block -> Maybe Instr
@@ -183,7 +183,7 @@ labelIndexOf p =
   let
     b = secondOf p
   in case (blkInstrs b) of
-    (ILabel l) :: _ => [(l, firstOf p)]
+    ((IOp (ILabel l))) :: _ => [(l, firstOf p)]
     _ => []
 
 -- | 全函数跳转表的目标（`IQuadLabel` 标签 → 块序号，升序去重）。
@@ -198,18 +198,18 @@ blockTableTargets labels b =
   foldl (\acc, i => mergeUnion acc (instrTableTarget labels i)) [] (blkInstrs b)
 
 instrTableTarget : HashMap String Int -> Instr -> List Int
-instrTableTarget labels (IQuadLabel l) = maybeToList (HashMap.lookup l labels)
+instrTableTarget labels ((IOp (IQuadLabel l))) = maybeToList (HashMap.lookup l labels)
 instrTableTarget _ _ = []
 
 -- | 块的后继序号。
 succIndices : HashMap String Int -> List Int -> Int -> Block -> List Int
 succIndices labels tableSuccs i b =
   case blockLast b of
-    Just (IJmp l) => maybeToList (HashMap.lookup l labels)
-    Just (IJmpReg _) => []
-    Just (IJmpMem _) => tableSuccs
-    Just IRet => []
-    Just (IJcc _ l) => append (maybeToList (HashMap.lookup l labels)) [i + 1]
+    Just ((IOp (IJmp l))) => maybeToList (HashMap.lookup l labels)
+    Just ((IOp (IJmpReg _))) => []
+    Just ((IOp (IJmpMem _))) => tableSuccs
+    Just (IOp IRet) => []
+    Just ((IOp (IJcc _ l))) => append (maybeToList (HashMap.lookup l labels)) [i + 1]
     _ => [i + 1]
 
 -- | 有没有回边（尾递归循环 / 普通循环）：同一帧会被再次使用。
@@ -324,11 +324,11 @@ isPtrCls NClsStatic = False
 isPtrCls _ = True
 
 clearSlot : Int -> Instr
-clearSlot off = IMov (OpMem (PtrRef Rbp off)) (OpImm 0)
+clearSlot off = (IOp (IMov (OpMem (PtrRef Rbp off)) (OpImm 0)))
 
 teardownOrRet : Instr -> Bool
-teardownOrRet IRet = True
-teardownOrRet (IMov (OpReg Rsp) (OpReg Rbp)) = True
+teardownOrRet (IOp IRet) = True
+teardownOrRet ((IOp (IMov (OpReg Rsp) (OpReg Rbp)))) = True
 teardownOrRet _ = False
 
 -- | 会读「调用方槽里的实参」的运行时入口：`rt_apply` 慢路径把实参压成栈上的
@@ -416,7 +416,7 @@ neverReadOffs instrs =
   in mergeDiff writes reads
 
 isDeadStore : List Int -> Instr -> Bool
-isDeadStore dead (IMov (OpMem (PtrRef Rbp off)) _) = memInt off dead
+isDeadStore dead ((IOp (IMov (OpMem (PtrRef Rbp off)) _))) = memInt off dead
 isDeadStore _ _ = False
 
 dropDeadStores : Int -> List Instr -> List Instr
