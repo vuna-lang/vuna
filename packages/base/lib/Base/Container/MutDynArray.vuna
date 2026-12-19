@@ -26,61 +26,61 @@ export raw : MutDynArray a -> @vuna@MDynArray a
 raw (MutDynArray r) = r
 
 -- | 分配一个空容器。
-export new : {r : Row} -> Eff (MutOp :: r) (MutDynArray a)
+export new : {r : Row} ->{MutOp | r} (MutDynArray a)
 new = pure (MutDynArray (@vuna@prim_dynNew (natToInt 0)))
 
 -- | 按下标读元素；越界是宿主 trap。
-export get : {r : Row} -> MutDynArray a -> Nat -> Eff (MutOp :: r) a
+export get : {r : Row} -> MutDynArray a -> Nat ->{MutOp | r} a
 get m i = raise (@vuna@prim_dynGet (raw m) (natToInt i))
 
 -- | 按下标原地写元素；越界是宿主 trap。
-export set : {r : Row} -> MutDynArray a -> Nat -> a -> Eff (MutOp :: r) Unit
+export set : {r : Row} -> MutDynArray a -> Nat -> a ->{MutOp | r} Unit
 set m i v =
-  do
-    _ <- raise (@vuna@prim_dynSet (raw m) (natToInt i) v)
-    pure MkUnit
+  let
+    _ = raise (@vuna@prim_dynSet (raw m) (natToInt i) v)
+  in MkUnit
 
 -- | 在末尾原地追加元素（必要时增长容量）。
-export push : {r : Row} -> MutDynArray a -> a -> Eff (MutOp :: r) Unit
+export push : {r : Row} -> MutDynArray a -> a ->{MutOp | r} Unit
 push m v =
-  do
-    _ <- raise (@vuna@prim_dynPush (raw m) v)
-    pure MkUnit
+  let
+    _ = raise (@vuna@prim_dynPush (raw m) v)
+  in MkUnit
 
 -- | 已用长度。
-export size : {r : Row} -> MutDynArray a -> Eff (MutOp :: r) Nat
+export size : {r : Row} -> MutDynArray a ->{MutOp | r} Nat
 size m = pure (natFromInt (@vuna@prim_dynLen (raw m)))
 
 -- | 清空内容（容量保留）。
-export clear : {r : Row} -> MutDynArray a -> Eff (MutOp :: r) Unit
+export clear : {r : Row} -> MutDynArray a ->{MutOp | r} Unit
 clear m =
-  do
-    _ <- raise (@vuna@prim_dynClear (raw m))
-    pure MkUnit
+  let
+    _ = raise (@vuna@prim_dynClear (raw m))
+  in MkUnit
 
 -- | 把已用前缀复制成列表（按当前顺序）。
-export toList : {r : Row} -> MutDynArray a -> Eff (MutOp :: r) (List a)
+export toList : {r : Row} -> MutDynArray a ->{MutOp | r} (List a)
 toList m =
-  do
-    n <- size m
-    toListFrom m 0 (natToInt n) []
+  let
+    n = size m
+  in toListFrom m 0 (natToInt n) []
 
 -- | 内部：`toList` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-toListFrom : {r : Row} -> MutDynArray a -> Int -> Int -> List a -> Eff (MutOp :: r) (List a)
+toListFrom : {r : Row} -> MutDynArray a -> Int -> Int -> List a ->{MutOp | r} (List a)
 toListFrom m i k acc =
   if k <= 0 then
     pure (reverse acc)
   else
-    do
-      x <- get m (natFromInt i)
-      toListFrom m (i + 1) (k - 1) (x :: acc)
+    let
+      x = get m (natFromInt i)
+    in toListFrom m (i + 1) (k - 1) (x :: acc)
 
 -- | 引入一个空容器的作用域：结束时标记关闭、内容丢弃。
-export withMutDynArray : {a : Type} -> {b : Type} -> {r : Row} -> (MutDynArray a -> Eff (MutOp :: r) b) -> Eff r b
+export withMutDynArray : {a : Type} -> {b : Type} -> {r : Row} -> (MutDynArray a ->{MutOp | r} b) ->{ | r} b
 withMutDynArray body = dropEffHead $ body $ MutDynArray (@vuna@prim_dynNew (natToInt 0))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃容器。
-export withMutDynArrayPure : {a : Type} -> {b : Type} -> (MutDynArray a -> Eff (MutOp :: Nil) b) -> b
+export withMutDynArrayPure : {a : Type} -> {b : Type} -> (MutDynArray a ->{MutOp} b) -> b
 withMutDynArrayPure body = runPure (withMutDynArray body)
 
 -- | 作用域内变长容器句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。

@@ -22,44 +22,44 @@ export raw : MutBuffer -> @vuna@MBuffer
 raw (MutBuffer r) = r
 
 -- | 分配一个空缓冲。
-export new : {r : Row} -> Eff (MutOp :: r) MutBuffer
+export new : {r : Row} ->{MutOp | r} MutBuffer
 new = pure (MutBuffer (@vuna@prim_mbufNew (natToInt 0)))
 
 -- | 追加一个字符串的字节。
-export append : {r : Row} -> MutBuffer -> String -> Eff (MutOp :: r) Unit
+export append : {r : Row} -> MutBuffer -> String ->{MutOp | r} Unit
 append m s =
-  do
-    _ <- raise (@vuna@prim_mbufAppend (raw m) s)
-    pure MkUnit
+  let
+    _ = raise (@vuna@prim_mbufAppend (raw m) s)
+  in MkUnit
 
 -- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
-export appendChar : {r : Row} -> MutBuffer -> Int -> Eff (MutOp :: r) Unit
+export appendChar : {r : Row} -> MutBuffer -> Int ->{MutOp | r} Unit
 appendChar m c =
-  do
-    _ <- raise (@vuna@prim_mbufAppendChar (raw m) c)
-    pure MkUnit
+  let
+    _ = raise (@vuna@prim_mbufAppendChar (raw m) c)
+  in MkUnit
 
 -- | 当前字节数。
-export size : {r : Row} -> MutBuffer -> Eff (MutOp :: r) Nat
+export size : {r : Row} -> MutBuffer ->{MutOp | r} Nat
 size m = pure (natFromInt (@vuna@prim_mbufLen (raw m)))
 
 -- | 清空内容（容量保留）。
-export clear : {r : Row} -> MutBuffer -> Eff (MutOp :: r) Unit
+export clear : {r : Row} -> MutBuffer ->{MutOp | r} Unit
 clear m =
-  do
-    _ <- raise (@vuna@prim_mbufClear (raw m))
-    pure MkUnit
+  let
+    _ = raise (@vuna@prim_mbufClear (raw m))
+  in MkUnit
 
 -- | 取当前内容的快照字符串（之后继续追加不影响已取出的串）。
-export toString : {r : Row} -> MutBuffer -> Eff (MutOp :: r) String
+export toString : {r : Row} -> MutBuffer ->{MutOp | r} String
 toString m = pure (@vuna@prim_mbufToString (raw m))
 
 -- | 引入一个空缓冲的作用域：结束时标记关闭、内容丢弃。
-export withMutBuffer : {b : Type} -> {r : Row} -> (MutBuffer -> Eff (MutOp :: r) b) -> Eff r b
+export withMutBuffer : {b : Type} -> {r : Row} -> (MutBuffer ->{MutOp | r} b) ->{ | r} b
 withMutBuffer body = dropEffHead $ body $ MutBuffer (@vuna@prim_mbufNew (natToInt 0))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃缓冲。
-export withMutBufferPure : {b : Type} -> (MutBuffer -> Eff (MutOp :: Nil) b) -> b
+export withMutBufferPure : {b : Type} -> (MutBuffer ->{MutOp} b) -> b
 withMutBufferPure body = runPure (withMutBuffer body)
 
 -- | 作用域内字节缓冲句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。

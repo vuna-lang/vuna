@@ -21,14 +21,14 @@ import Base.Class.Ord
 
 -- | 游标：状态类型 `s` + 元素类型 `a`；前进只通过 `next` 返回的新游标体现。
 export data Cursor : Row -> Type -> Type -> Type where
-  MkCursor : {r : Row} -> {s : Type} -> {a : Type} -> s -> (s -> Eff r (Maybe a, s)) -> Cursor r s a
+  MkCursor : {r : Row} -> {s : Type} -> {a : Type} -> s -> (s ->{ | r} (Maybe a, s)) -> Cursor r s a
 
 -- | 用初始状态与一步函数建游标。
-export cursorOfState : {r : Row} -> {s : Type} -> {a : Type} -> s -> (s -> Eff r (Maybe a, s)) -> Cursor r s a
+export cursorOfState : {r : Row} -> {s : Type} -> {a : Type} -> s -> (s ->{ | r} (Maybe a, s)) -> Cursor r s a
 cursorOfState s step = MkCursor s step
 
 -- | 前进一格：返回元素（EOF 给 `Nothing`）与前进后的游标。
-export next : Cursor r s a -> Eff r (Maybe a, Cursor r s a)
+export next : Cursor r s a ->{ | r} (Maybe a, Cursor r s a)
 next (MkCursor s step) = step s >>= \p => pure (firstOf p, MkCursor (secondOf p) step)
 
 -- | 逐步映射；不缓存，也不预取。
@@ -36,7 +36,7 @@ export mapC : (a -> b) -> Cursor r s a -> Cursor r s b
 mapC f (MkCursor s step) = MkCursor s (mapStep f step)
 
 -- | 逐步映射游标的一步函数。
-mapStep : {r : Row} -> (a -> b) -> (s -> Eff r (Maybe a, s)) -> s -> Eff r (Maybe b, s)
+mapStep : {r : Row} -> (a -> b) -> (s ->{ | r} (Maybe a, s)) -> s ->{ | r} (Maybe b, s)
 mapStep f step s =
   step s >>= \p =>
       case p of
@@ -47,12 +47,12 @@ export ofList : List a -> Cursor r (List a) a
 ofList xs = MkCursor xs ofListStep
 
 -- | 把 `List` 当作源的推进函数。
-ofListStep : {r : Row} -> List a -> Eff r (Maybe a, List a)
+ofListStep : {r : Row} -> List a ->{ | r} (Maybe a, List a)
 ofListStep [] = pure (Nothing, [])
 ofListStep (x :: rest) = pure (Just x, rest)
 
 -- | 最多消费 `n` 个元素：返回取到的元素与**剩余游标**；提前遇到 EOF 也一样收口。
-export takeC : Int -> Cursor r s a -> Eff r (List a, Cursor r s a)
+export takeC : Int -> Cursor r s a ->{ | r} (List a, Cursor r s a)
 takeC n c =
   if n <= 0 then
     pure ([], c)
@@ -68,7 +68,7 @@ takeC n c =
                       (rest, c3) => pure (x :: rest, c3)
 
 -- | 最多消费 `n` 个元素做左折叠（`f` 的第一个实参是累加器）：返回结果与剩余游标。
-export foldC : Int -> (b -> a -> b) -> b -> Cursor r s a -> Eff r (b, Cursor r s a)
+export foldC : Int -> (b -> a -> b) -> b -> Cursor r s a ->{ | r} (b, Cursor r s a)
 foldC n f acc c =
   if n <= 0 then
     pure (acc, c)

@@ -22,33 +22,33 @@ export cell : MutRef a -> @vuna@Cell a
 cell (MutRef r) = r
 
 -- | 分配一个新单元（初值由调用方给）。
-export new : {r : Row} -> a -> Eff (MutOp :: r) (MutRef a)
+export new : {r : Row} -> a ->{MutOp | r} (MutRef a)
 new x = pure (MutRef (@vuna@prim_mrefNew x))
 
 -- | 读当前值。
-export read : {r : Row} -> MutRef a -> Eff (MutOp :: r) a
+export read : {r : Row} -> MutRef a ->{MutOp | r} a
 read m = raise (@vuna@prim_mrefRead (cell m))
 
 -- | 原地写新值。
-export write : {r : Row} -> MutRef a -> a -> Eff (MutOp :: r) Unit
+export write : {r : Row} -> MutRef a -> a ->{MutOp | r} Unit
 write m v =
-  do
-    _ <- raise (@vuna@prim_mrefWrite (cell m) v)
-    pure MkUnit
+  let
+    _ = raise (@vuna@prim_mrefWrite (cell m) v)
+  in MkUnit
 
 -- | 读-改-写一次完成。
-export modify : {r : Row} -> MutRef a -> (a -> a) -> Eff (MutOp :: r) Unit
+export modify : {r : Row} -> MutRef a -> (a -> a) ->{MutOp | r} Unit
 modify m f =
-  do
-    x <- read m
-    write m (f x)
+  let
+    x = read m
+  in write m (f x)
 
 -- | 引入一个存 `a` 的作用域：整体结束时标记关闭，最终值丢弃。
-export withMutRef : {a : Type} -> {b : Type} -> {r : Row} -> a -> (MutRef a -> Eff (MutOp :: r) b) -> Eff r b
+export withMutRef : {a : Type} -> {b : Type} -> {r : Row} -> a -> (MutRef a ->{MutOp | r} b) ->{ | r} b
 withMutRef init body = dropEffHead $ body $ MutRef (@vuna@prim_mrefNew init)
 
 -- | 纯端点：body 只剩标记行，执行完丢弃最终状态。
-export withMutRefPure : {a : Type} -> {b : Type} -> a -> (MutRef a -> Eff (MutOp :: Nil) b) -> b
+export withMutRefPure : {a : Type} -> {b : Type} -> a -> (MutRef a ->{MutOp} b) -> b
 withMutRefPure init body = runPure (withMutRef init body)
 
 -- | 作用域内单元句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
