@@ -12,7 +12,9 @@
   记录字段等）里的效应动作自动按求值顺序绑定，纯表达式自动提升到当前行；局部无签名 λ 也会按体推断
   结果类型与箭头效应行，局部 `let` 绑定会把未解的类型与效应行元变量泛化成隐式参数。
   过渡期内箭头行函数与旧式 `A -> Eff r B` 函数值按余域比较、可直接互传。
-  带实例 tag 的条目是 `EffTagged <Op> "tag"`；同一 tag 不能在嵌套 handler 中重复安装
+  带实例 tag 的条目是 `EffTagged <Op> "tag"`；未标注的操作（`perform <op>` 或 `effect` 生成的
+  sender 调用）解析到期望效应行里该 op 族最近的活跃实例（行条目与词汇作用域由内向外），显式
+  `perform @tag <op>` 可覆盖。同一 tag 不能在嵌套 handler 中重复安装
   （`TC_DuplicateEffectInstance`）。`mask @tag <action>` 在当前效应行里临时删去该 tag 的
   条目（body 只能使用同族的其他实例），结果行恢复原行。
 - **纯度**：`Eff [] a` 是纯计算；`runPure` 只用于关闭纯行。可变状态用 `MutOp` 行标记，
