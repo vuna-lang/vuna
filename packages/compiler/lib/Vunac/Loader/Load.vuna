@@ -314,7 +314,17 @@ ownTypeEntries all prefix (d :: rest) name =
       if effectFamilyName ename == name then
         let
           family = effectFamilyName ename
-        in Just ((::) ExportEntry { kind = "type", public = family, target = mangle prefix family, parent = "" } (append (ownDataCtorEntries prefix family (map (\op => effectCtorName (effOpName op)) ops)) (ownEffectSenderEntries prefix family ops)))
+          handlerName = effectHandlerName ename
+        in Just
+             ((::)
+               (ExportEntry { kind = "type", public = family, target = mangle prefix family, parent = "" })
+               (append
+                 (ownDataCtorEntries prefix family (map (\op => effectCtorName (effOpName op)) ops))
+                 (append
+                   (ownEffectSenderEntries prefix family ops)
+                   ((::)
+                     (ExportEntry { kind = "type", public = handlerName, target = mangle prefix handlerName, parent = "" })
+                     (ownCtorEntries prefix handlerName [handlerName])))))
       else
         ownTypeEntries all prefix rest name
     DAxiom _ _ _ _ => ownTypeEntries all prefix rest name
