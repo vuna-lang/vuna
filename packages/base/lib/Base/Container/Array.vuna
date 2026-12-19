@@ -27,28 +27,28 @@ export map : (a -> b) -> Array a -> Array b
 map f a = MutDynArray.withMutDynArrayPure (\out => mapFrom f a out 0 (arrayLength a))
 
 -- | 内部：`map` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-mapFrom : (a -> b) -> Array a -> MutDynArray b -> Int -> Int -> Eff (MutOp :: Nil) (Array b)
+mapFrom : (a -> b) -> Array a -> MutDynArray b -> Int -> Int ->{MutOp} (Array b)
 mapFrom f a out i k =
   if k <= 0 then
     pure (fromDynArray out)
   else
-    do
-      _ <- MutDynArray.push out $ f $ arrayGet a i
-      mapFrom f a out (i + 1) (k - 1)
+    let
+      _ = MutDynArray.push out $ f $ arrayGet a i
+    in mapFrom f a out (i + 1) (k - 1)
 
 -- | 按位置生成数组：第 `i` 项是 `f i`（O(n)；构建期走 `MutDynArray`，收尾一次拷贝）。
 export init : Nat -> (Nat -> a) -> Array a
 init n f = MutDynArray.withMutDynArrayPure (\out => initFrom f out 0 (natToInt n))
 
 -- | 内部：`init` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-initFrom : (Nat -> a) -> MutDynArray a -> Int -> Int -> Eff (MutOp :: Nil) (Array a)
+initFrom : (Nat -> a) -> MutDynArray a -> Int -> Int ->{MutOp} (Array a)
 initFrom f out i k =
   if k <= 0 then
     pure (fromDynArray out)
   else
-    do
-      _ <- MutDynArray.push out $ f $ natFromInt i
-      initFrom f out (i + 1) (k - 1)
+    let
+      _ = MutDynArray.push out $ f $ natFromInt i
+    in initFrom f out (i + 1) (k - 1)
 
 instance Functor Array where
   fmap f a = map f a

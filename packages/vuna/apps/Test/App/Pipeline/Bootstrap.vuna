@@ -15,33 +15,32 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
 -- | 用自举锚点编译、build、执行，并比较产物输出。
-export bootstrapBody : VEnv.Env -> Int -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+export bootstrapBody : VEnv.Env -> Int -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 bootstrapBody env timeout caseName source expected =
-  do
-    let
-      outdir = Action.uniqueOutDir env caseName
-      ifaceDir = "${outdir}-iface"
-    expectedText <- fmap Action.trimNewlines (Action.readText expected)
-    Action.removeTree outdir
-    Action.removeTree ifaceDir
-    Action.ensureDir ifaceDir
-    comp <-
+  let
+    outdir = Action.uniqueOutDir env caseName
+    ifaceDir = "${outdir}-iface"
+    expectedText = fmap Action.trimNewlines (Action.readText expected)
+    _ = Action.removeTree outdir
+    _ = Action.removeTree ifaceDir
+    _ = Action.ensureDir ifaceDir
+    comp =
       Action.runMerged
         env
         "${caseName}-compile"
         env.envCwd
         timeout
         (VEnv.withEnvIfaceAt env ifaceDir [env.envBootstrap, "build", "--emit-only", "--out", outdir, source])
-    stages <-
+    stages =
       if comp.procExit == 0 then
-        do
-          built <- Build.runBuild env "${caseName}-build" outdir timeout
-          if built.procExit == 0 then
-            do
-              run <- Action.runMerged env "${caseName}-run" env.envCwd timeout ["${outdir}/prog"]
-              pure [TObserve.namedStage "bootstrap run" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
+        let
+          built = Build.runBuild env "${caseName}-build" outdir timeout
+        in if built.procExit == 0 then
+            let
+              run = Action.runMerged env "${caseName}-run" env.envCwd timeout ["${outdir}/prog"]
+            in [TObserve.namedStage "bootstrap run" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
           else
             pure [TObserve.namedStage "bootstrap build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
       else
         pure [TObserve.namedStage "bootstrap compile" (TObserve.observationOfMerged comp) [TExpect.EExit 0]]
-    Judge.recordAll (TObserve.stagesExpectations stages)
+  in Judge.recordAll (TObserve.stagesExpectations stages)

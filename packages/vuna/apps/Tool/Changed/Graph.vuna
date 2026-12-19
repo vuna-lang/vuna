@@ -16,11 +16,11 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Env as EffEnv
 
 -- | 加载 workspace 的包节点（依赖已解析）。
-export loadNodes : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List PkgNode))
+export loadNodes : {r : Row} -> String ->{FsOp, EnvOp | r} (Check (List PkgNode))
 loadNodes root =
-  do
-    wsR <- Pkg.loadWorkspace root
-    pure (
+  let
+    wsR = Pkg.loadWorkspace root
+  in (
         case wsR of
           ErrC e => ErrC e
           OkC ws => OkC $ map (nodeOf root) $ Pkg.workspaceAllPackages ws

@@ -39,24 +39,24 @@ verifyHash expected actual = normalizeHash expected == normalizeHash actual
 -- | 包内全部文件（相对路径 + 字节），按路径升序。`.gitignore` 命中的文件与目录不参与
 -- 包内容（生成物不改变内容摘要与语义身份）。
 -- 遍历燃料耗尽时报 `icFuel`：部分文件集合会让内容摘要判「一致」，不能静默截断。
-export packageFilesEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check (List PackageFile))
+export packageFilesEff : {r : Row} -> String ->{FsOp | r} (Check (List PackageFile))
 packageFilesEff root =
-  do
-    ignoreCtx0 <- ignoreContextEff root
-    ignoreCtx <- loadIgnoreFile root (ignorePathOf ignoreCtx0 "") ignoreCtx0
-    manifestFiles <- readManifestFile root
-    libR <- collectDirFiles ignoreCtx pkgSourceDepth root "lib"
-    case libR of
+  let
+    ignoreCtx0 = ignoreContextEff root
+    ignoreCtx = loadIgnoreFile root (ignorePathOf ignoreCtx0 "") ignoreCtx0
+    manifestFiles = readManifestFile root
+    libR = collectDirFiles ignoreCtx pkgSourceDepth root "lib"
+  in case libR of
       ErrC e => pure (ErrC e)
       OkC libFiles =>
-        do
-          appR <- collectDirFiles ignoreCtx pkgSourceDepth root "apps"
-          case appR of
+        let
+          appR = collectDirFiles ignoreCtx pkgSourceDepth root "apps"
+        in case appR of
             ErrC e => pure (ErrC e)
             OkC appsFiles =>
-              do
-                testR <- collectDirFiles ignoreCtx pkgSourceDepth root "tests"
-                case testR of
+              let
+                testR = collectDirFiles ignoreCtx pkgSourceDepth root "tests"
+              in case testR of
                   ErrC e => pure (ErrC e)
                   OkC testFiles => pure $ OkC $ sortByPath $ append manifestFiles $ append libFiles $ append appsFiles testFiles
 
@@ -66,53 +66,53 @@ packageFilesEff root =
 pkgSourceDepth : Int
 pkgSourceDepth = 4096
 
-readManifestFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (List PackageFile)
+readManifestFile : {r : Row} -> String ->{FsOp | r} (List PackageFile)
 readManifestFile root =
-  do
-    exists <- fsFileExists "${root}/vuna.toml"
-    if exists then
-      do
-        content <- fsReadFile "${root}/vuna.toml"
-        pure [PackageFile "vuna.toml" content]
+  let
+    exists = fsFileExists "${root}/vuna.toml"
+  in if exists then
+      let
+        content = fsReadFile "${root}/vuna.toml"
+      in [PackageFile "vuna.toml" content]
     else
       pure []
 
-collectDirFiles : {r : Row} -> IgnoreContext -> Int -> String -> String -> Eff (EffLabel FsOp :: r) (Check (List PackageFile))
+collectDirFiles : {r : Row} -> IgnoreContext -> Int -> String -> String ->{FsOp | r} (Check (List PackageFile))
 collectDirFiles ctx fuel root rel =
   if fuel <= 0 then
     pure (icFuel "package file collection")
   else
     let
       dir = if rel == "" then root else "${root}/${rel}"
-    in do
-      exists <- fsFileExists dir
-      isDir <- if exists then fsIsDirectory dir else pure False
-      if exists && isDir then
-        do
-          ctx2 <- loadIgnoreFile dir (ignorePathOf ctx rel) ctx
-          names <- fsReadDir dir
-          collectNames ctx2 fuel root rel names
+    in let
+      exists = fsFileExists dir
+      isDir = if exists then fsIsDirectory dir else False
+    in if exists && isDir then
+        let
+          ctx2 = loadIgnoreFile dir (ignorePathOf ctx rel) ctx
+          names = fsReadDir dir
+        in collectNames ctx2 fuel root rel names
       else
         pure (OkC [])
 
-collectNames : {r : Row} -> IgnoreContext -> Int -> String -> String -> List String -> Eff (EffLabel FsOp :: r) (Check (List PackageFile))
+collectNames : {r : Row} -> IgnoreContext -> Int -> String -> String -> List String ->{FsOp | r} (Check (List PackageFile))
 collectNames ctx fuel root rel [] = pure (OkC [])
 collectNames ctx fuel root rel (name :: rest) =
   if fuel <= 0 then
     pure (icFuel "package file collection")
   else
-    do
-      hereR <- walkName ctx fuel root rel name
-      case hereR of
+    let
+      hereR = walkName ctx fuel root rel name
+    in case hereR of
         ErrC e => pure (ErrC e)
         OkC here =>
-          do
-            thereR <- collectNames ctx fuel root rel rest
-            case thereR of
+          let
+            thereR = collectNames ctx fuel root rel rest
+          in case thereR of
               ErrC e => pure (ErrC e)
               OkC there => pure $ OkC $ append here there
 
-walkName : {r : Row} -> IgnoreContext -> Int -> String -> String -> String -> Eff (EffLabel FsOp :: r) (Check (List PackageFile))
+walkName : {r : Row} -> IgnoreContext -> Int -> String -> String -> String ->{FsOp | r} (Check (List PackageFile))
 walkName ctx fuel root rel name =
   if fuel <= 0 then
     pure (icFuel "package file collection")
@@ -130,14 +130,14 @@ walkName ctx fuel root rel name =
           in if isIgnored ctx childRel False then
             pure (OkC [])
           else
-            do
-              isDir <- fsIsDirectory childPath
-              if isDir then
+            let
+              isDir = fsIsDirectory childPath
+            in if isDir then
                 if isIgnored ctx childRel True then pure (OkC []) else collectDirFiles ctx (fuel - 1) root childRel
               else if endsWith ".vuna" name then
-                do
-                  content <- fsReadFile childPath
-                  pure (OkC [PackageFile childRel content])
+                let
+                  content = fsReadFile childPath
+                in (OkC [PackageFile childRel content])
               else
                 pure (OkC [])
 
@@ -148,11 +148,11 @@ sortByPath : List PackageFile -> List PackageFile
 sortByPath files = sortBy filePathLe files
 
 -- | 由 manifest + 文件集合构造 `PackageSource`（依赖声明只取别名与摘要）。
-export packageSourceEff : {r : Row} -> String -> Manifest -> Eff (EffLabel FsOp :: r) (Check PackageSource)
+export packageSourceEff : {r : Row} -> String -> Manifest ->{FsOp | r} (Check PackageSource)
 packageSourceEff root manifest =
-  do
-    filesR <- packageFilesEff root
-    case filesR of
+  let
+    filesR = packageFilesEff root
+  in case filesR of
       ErrC e => pure (ErrC e)
       OkC files => pure $ OkC $ PackageSource (packageNameOf manifest) (exportsOf manifest) (map depKeyOf manifest.manifestDependencies) files
 

@@ -12,18 +12,18 @@ import Base.Data.Unit
 -- | 抢锁 / 释放需要的副作用原语（各自的行由调用方补齐）。
 -- record 参数不能带 kind，按 `Duplex` 的形状用索引数据类型。
 export data LockOps(..) : Row -> Type where
-  MkLockOps : {r : Row} -> (String -> Eff r Bool) -> (Int -> Eff r Unit) -> (String -> Eff r Unit) -> (String -> Eff r Unit) -> LockOps r
+  MkLockOps : {r : Row} -> (String ->{ | r} Bool) -> (Int ->{ | r} Unit) -> (String ->{ | r} Unit) -> (String ->{ | r} Unit) -> LockOps r
 
-export lockMakeDirExclusive : {r : Row} -> LockOps r -> String -> Eff r Bool
+export lockMakeDirExclusive : {r : Row} -> LockOps r -> String ->{ | r} Bool
 lockMakeDirExclusive (MkLockOps mk _ _ _) path = mk path
 
-export lockSleepMicros : {r : Row} -> LockOps r -> Int -> Eff r Unit
+export lockSleepMicros : {r : Row} -> LockOps r -> Int ->{ | r} Unit
 lockSleepMicros (MkLockOps _ sleep _ _) n = sleep n
 
-export lockRemoveTree : {r : Row} -> LockOps r -> String -> Eff r Unit
+export lockRemoveTree : {r : Row} -> LockOps r -> String ->{ | r} Unit
 lockRemoveTree (MkLockOps _ _ remove _) path = remove path
 
-export lockEnsureDir : {r : Row} -> LockOps r -> String -> Eff r Unit
+export lockEnsureDir : {r : Row} -> LockOps r -> String ->{ | r} Unit
 lockEnsureDir (MkLockOps _ _ _ ensure) path = ensure path
 
 -- | 轮询上限（20ms × 3000 ≈ 60s）。
@@ -31,26 +31,26 @@ export buildLockFuel : Int
 buildLockFuel = 3000
 
 -- | 尝试抢构建锁；成功给 True。
-export acquireBuildLock : {r : Row} -> LockOps r -> String -> Int -> Eff r Bool
+export acquireBuildLock : {r : Row} -> LockOps r -> String -> Int ->{ | r} Bool
 acquireBuildLock ops dir fuel =
   if fuel <= 0 then
     pure False
   else
-    do
-      ok <- lockMakeDirExclusive ops "${dir}/.lock"
-      if ok then
+    let
+      ok = lockMakeDirExclusive ops "${dir}/.lock"
+    in if ok then
         pure True
       else
-        do
-          _ <- lockSleepMicros ops 20000
-          acquireBuildLock ops dir (fuel - 1)
+        let
+          _ = lockSleepMicros ops 20000
+        in acquireBuildLock ops dir (fuel - 1)
 
 -- | 在构建桶锁内执行动作；正常路径释放锁。
-export withBuildLock : {r : Row} -> {a : Type} -> LockOps r -> String -> Eff r a -> Eff r a
+export withBuildLock : {r : Row} -> {a : Type} -> LockOps r -> String -> Eff r a ->{ | r} a
 withBuildLock ops dir action =
-  do
-    _ <- lockEnsureDir ops dir
-    locked <- acquireBuildLock ops dir buildLockFuel
-    r <- action
-    _ <- if locked then lockRemoveTree ops "${dir}/.lock" else pure MkUnit
-    pure r
+  let
+    _ = lockEnsureDir ops dir
+    locked = acquireBuildLock ops dir buildLockFuel
+    r = action
+    _ = if locked then lockRemoveTree ops "${dir}/.lock" else MkUnit
+  in r

@@ -79,15 +79,15 @@ buildRule base body negate =
 
 -- | 扫描根对应的忽略上下文：加载 git 根到扫描根父级的所有 `.gitignore`
 -- （扫描根本身的 `.gitignore` 由遍历进入该目录时加载）。
-export ignoreContextEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) IgnoreContext
+export ignoreContextEff : {r : Row} -> String ->{FsOp | r} IgnoreContext
 ignoreContextEff root = ignoreContextAt (trimTrailingSlash root)
 
 -- | 内部：`ignoreContextEff` 的主体（扫描根已去掉尾部 `/`）。
-ignoreContextAt : {r : Row} -> String -> Eff (EffLabel FsOp :: r) IgnoreContext
+ignoreContextAt : {r : Row} -> String ->{FsOp | r} IgnoreContext
 ignoreContextAt scanRoot =
-  do
-    found <- findGitRoot 512 scanRoot
-    let
+  let
+    found = findGitRoot 512 scanRoot
+  in let
       ignoreRoot =
         case found of
           Nothing => scanRoot
@@ -113,25 +113,25 @@ ancestorChain fuel stop dir =
     in if parent == dir then [dir] else append (ancestorChain (fuel - 1) stop parent) [dir]
 
 -- | 内部：逐个目录加载 `.gitignore`，但跳过链尾的扫描根本身。
-loadChain : {r : Row} -> List String -> String -> IgnoreContext -> Eff (EffLabel FsOp :: r) IgnoreContext
+loadChain : {r : Row} -> List String -> String -> IgnoreContext ->{FsOp | r} IgnoreContext
 loadChain [] _ ctx = pure ctx
 loadChain (dir :: rest) ignoreRoot ctx =
   if rest == [] then
     pure ctx
   else
-    do
-      ctx2 <- loadIgnoreFile dir (relUnder ignoreRoot dir) ctx
-      loadChain rest ignoreRoot ctx2
+    let
+      ctx2 = loadIgnoreFile dir (relUnder ignoreRoot dir) ctx
+    in loadChain rest ignoreRoot ctx2
 
 -- | 内部：向上找含 `.git` 的目录；`.git` 可以是目录（普通仓库）或文件（worktree / 子模块）。
-findGitRoot : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+findGitRoot : {r : Row} -> Int -> String ->{FsOp | r} (Maybe String)
 findGitRoot fuel dir =
   if fuel <= 0 then
     pure Nothing
   else
-    do
-      found <- fsFileExists "${dir}/.git"
-      if found then
+    let
+      found = fsFileExists "${dir}/.git"
+    in if found then
         pure (Just dir)
       else
         let
@@ -139,21 +139,21 @@ findGitRoot fuel dir =
         in if parent == dir then pure Nothing else findGitRoot (fuel - 1) parent
 
 -- | 读取 `dir/.gitignore` 并把规则追加到上下文；`base` 是 `dir` 相对 [ignoreRoot] 的路径。
-export loadIgnoreFile : {r : Row} -> String -> String -> IgnoreContext -> Eff (EffLabel FsOp :: r) IgnoreContext
+export loadIgnoreFile : {r : Row} -> String -> String -> IgnoreContext ->{FsOp | r} IgnoreContext
 loadIgnoreFile dir base ctx =
   let
     path = "${dir}/.gitignore"
-  in do
-    exists <- fsFileExists path
-    if exists then
-      do
-        isDir <- fsIsDirectory path
-        if isDir then
+  in let
+    exists = fsFileExists path
+  in if exists then
+      let
+        isDir = fsIsDirectory path
+      in if isDir then
           pure ctx
         else
-          do
-            text <- fsReadFile path
-            pure $ IgnoreContext ctx.ignoreRoot ctx.ignorePrefix $ append ctx.ignoreRules $ parseGitignore base text
+          let
+            text = fsReadFile path
+          in IgnoreContext ctx.ignoreRoot ctx.ignorePrefix $ append ctx.ignoreRules $ parseGitignore base text
     else
       pure ctx
 
