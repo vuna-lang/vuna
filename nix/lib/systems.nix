@@ -26,6 +26,8 @@ let
       pkgs.actionlint
       pkgs.shellcheck
       pkgs.nodejs
+      # 发布物是 tar.zst：release 的打包/校验与 perf-baseline 的解包都要 zstd。
+      pkgs.zstd
     ];
 in
 {

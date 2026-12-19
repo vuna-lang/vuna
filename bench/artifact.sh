@@ -802,7 +802,7 @@ fi
 
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
   note "baseline: none（没有发布读数 / 本机录制）"
-  note "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh 或 scripts/release/readings.sh fetch）"
+  note "PERF-CHECK-NO-BASELINE（只报告本次读数；建参照用 bench/record.sh）"
 fi
 
 if [ "$JSON_OUT" = "-" ]; then
