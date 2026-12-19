@@ -48,7 +48,7 @@ import Test.Report as TReport
 import Test.Source as TSource
 
 -- | `vuna test` 的包内测试选项；默认构造值等价于串行、不过滤、跑全部。
-export record PkgTestOpts where
+export newtype PkgTestOpts where
   -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/<rel>` 做子串匹配。
   pkgFilters : List String
   -- | `--cost NAME`（可重复）。
@@ -117,7 +117,7 @@ defaultPkgTestOpts =
     False
 
 -- | 一个待物化的包内 case。
-export record PkgTestSpec where
+export newtype PkgTestSpec where
   -- | 所属包。
   specPackage : Package
   -- | 相对 `<pkg>/tests` 的路径（例如 `Foo.vuna` / `Sub/Bar.vuna`）。
@@ -132,7 +132,7 @@ export record PkgTestSpec where
   specError : Maybe String
 
 -- | 一个包的测试构建缓存上下文（一次物化算一份）。
-record PkgTestCache where
+newtype PkgTestCache where
   -- | 缓存根（绝对路径）。
   pcRoot : String
   -- | case 名 里的 owner（缓存目录分组用）。
@@ -171,7 +171,7 @@ record PkgTestCache where
   pcJson : Bool
 
 -- | 一个包的 module case 共享 bundle：一次编译，运行时按模块选择。
-record PkgBundle where
+newtype PkgBundle where
   -- | wrapper 源码（导入包内全部 module case）。
   pbWrapper : String
   -- | 缓存键（`bundle-<hash>`）。
@@ -962,7 +962,7 @@ caseOf cache ctx inputs spec bundle =
 -- 侧车 case（`tests/cases/<name>/case.toml`）
 -- ---------------------------------------------------------------
 -- | 内部：侧车执行需要的项目路径与工具（发现期算一次）。
-record SideCtx where
+newtype SideCtx where
   -- | 被测 `vuna`（产品面：CLI 路由与插件发现）。
   sctxVuna : String
   -- | 编译器（`$VUNAC`：elab / build）。
@@ -1080,7 +1080,7 @@ stripPrefix prefix text =
     text
 
 -- | 内部：一条观测结果。
-record SideObserved where
+newtype SideObserved where
   -- | 观测。
   soValue : TObserve.Observation
 

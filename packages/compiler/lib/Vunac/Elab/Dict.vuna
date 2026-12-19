@@ -57,7 +57,7 @@ instDepthBound = 16
 searchInstance : Ec -> Value -> Span -> Check (Term, Ec)
 searchInstance ec dom sp = searchInstanceIn [] emptyCtx ec dom sp
 
-record InstMatch where
+newtype InstMatch where
   instMatchInst : DtInst
   instMatchTerm : Term
 
@@ -436,7 +436,7 @@ allInstancesMono (i :: rest) = if isMonoInst i then allInstancesMono rest else F
 -- `scanEc` 只保留第一个命中候选推进后的 `Ec`：命中 ≥2 个时最终报歧义，候选结果不外泄；
 -- 一个都不命中时它就是入口 `Ec`，后续 via / blanket 阶段从同一状态继续。
 -- `scanExhausted` 记录是否有候选因深度预算耗尽被跳过——它不能和「候选都不匹配」混同。
-record InstScan where
+newtype InstScan where
   scanMatches : List InstMatch
   scanEc : Ec
   scanExhausted : Bool
@@ -853,7 +853,7 @@ methodShortOf name = lastSeg name
 -- 三个内建族在精化期特化成 runtime 原语。每族一张表：源码写法（短名）→ 规范运算符名
 -- → runtime 名中缀。`isEqMethod` / `isCmpMethod` / `numMethodOpName` / `cmpRuntimeName`
 -- 都查这里，不再各写一份短名分支。
-record BuiltinOp where
+newtype BuiltinOp where
   boShort : String
   boOp : String
   boRuntime : String

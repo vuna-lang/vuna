@@ -98,31 +98,31 @@ export data Stability(..) : Type where
 -- 结构
 -- ---------------------------------------------------------------
 -- | 诊断标签：位置 + 文本 + 角色 + 可选来源 span（desugar/派生实例溯源）。
-export record Label(..) where
+export newtype Label(..) where
   labelSpan : Maybe Span
   labelText : String
   labelStyle : LabelStyle
   labelProvenance : Maybe Span
 
 -- | 单个文本编辑（建议/自动修复）。
-export record DiagEdit(..) where
+export newtype DiagEdit(..) where
   editSpan : Span
   editNewText : String
 
 -- | 一条建议（标题 + 可应用程度 + 编辑集）。
-export record Suggestion(..) where
+export newtype Suggestion(..) where
   suggestionTitle : String
   suggestionApplicability : Applicability
   suggestionEdits : List DiagEdit
 
 -- | 候选（名字建议 / 实例头 / 重载），可带声明位置与拒绝原因。
-export record Candidate(..) where
+export newtype Candidate(..) where
   candidateText : String
   candidateSpan : Maybe Span
   candidateReason : Maybe String
 
 -- | 终止性 call matrix 的一行：被调者、实参摘要、大小关系、调用点。
-export record CallInfo(..) where
+export newtype CallInfo(..) where
   callCallee : String
   callArg : String
   callRelation : String
@@ -142,14 +142,14 @@ export data DiagField(..) : Type where
   FieldNote : String -> DiagField
 
 -- | 合一/实例搜索/终止性等过程轨迹的一帧。
-export record TraceFrame(..) where
+export newtype TraceFrame(..) where
   tracePhase : Phase
   traceText : String
   traceSpan : Maybe Span
   traceChildren : List TraceFrame
 
 -- | 内部编译器错误（ICE）载荷。
-export record IceInfo(..) where
+export newtype IceInfo(..) where
   icePhase : Phase
   iceFunction : String
   iceInvariant : String
@@ -157,7 +157,7 @@ export record IceInfo(..) where
   iceHint : String
 
 -- | 一条完整诊断。字段顺序即构造顺序（记录按位置构造）。
-export record Diagnostic(..) where
+export newtype Diagnostic(..) where
   diagId : Int
   diagSeverity : Severity
   diagPhase : Phase

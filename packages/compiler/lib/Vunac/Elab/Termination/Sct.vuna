@@ -16,7 +16,7 @@ import Vunac.Elab.Termination.Measure
 import Vunac.Elab.Termination.Visit
 import Vunac.Frontend.AstWeight
 
-record ScEdge where
+newtype ScEdge where
   edgeFrom : Int
   edgeTo : Int
   scStrictEdge : Bool

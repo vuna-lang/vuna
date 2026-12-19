@@ -17,7 +17,7 @@ import Base.Data.String as String
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 
-record Anf where
+newtype Anf where
   anfLets : List (IrBinder, Ir)
   anfExpr : Ir
   anfNext : Int
@@ -26,26 +26,26 @@ deriving (Selectors)
 mkAnf : List (IrBinder, Ir) -> Ir -> Int -> Anf
 mkAnf lets e n = Anf lets e n
 
-record Bound where
+newtype Bound where
   boundLets : List (IrBinder, Ir)
   boundExpr : Ir
   boundNext : Int
 
-record AnfList where
+newtype AnfList where
   anfLets : List (IrBinder, Ir)
   anfExprs : List Ir
   anfNext : Int
 
-record AnfFields where
+newtype AnfFields where
   anfLets : List (IrBinder, Ir)
   anfValues : List (String, Ir)
   anfNext : Int
 
-record AnfAlts where
+newtype AnfAlts where
   anfAlts : List IrAlt
   anfNext : Int
 
-record AnfAltM where
+newtype AnfAltM where
   anfAltM : Maybe IrAlt
   anfNext : Int
 

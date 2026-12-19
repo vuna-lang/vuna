@@ -440,7 +440,7 @@ psDesc PS_TupleTooManyElements = "元组元素超过上限"
 -- ---------------------------------------------------------------
 -- 文档遍历源
 -- ---------------------------------------------------------------
-export record LexEntry(..) where
+export newtype LexEntry(..) where
   lexEntryCode : String
   lexEntryTemplate : String
   lexEntryDesc : String
@@ -452,7 +452,7 @@ allLexDiagCodes = allValues
 export lexAll : List LexEntry
 lexAll = map (\c => LexEntry (lexCodeText c) (lexTemplate c) (lexDesc c)) allLexDiagCodes
 
-export record PsEntry(..) where
+export newtype PsEntry(..) where
   psEntryCode : String
   psEntryTemplate : String
   psEntryDesc : String

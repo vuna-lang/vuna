@@ -1,7 +1,7 @@
 import Base
 
 -- 强制装箱的单字段 record：每轮构造一个新 Handle，和 micro_alias_record 对照。
-record Handle where
+newtype Handle where
   h : Int
 
 go : Int -> Handle -> Int

@@ -31,7 +31,7 @@ dispatchIdNameOf name arity =
       _ => Nothing
 
 -- | 应用脊的一个实参：保留原节点的类型槽（插入的新实参没有槽）。
-record SpineArg where
+newtype SpineArg where
   saTy : Maybe (IrTy, IrTy)
   saValue : Ir
 

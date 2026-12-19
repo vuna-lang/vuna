@@ -30,7 +30,7 @@ import Vuna.Ir.TailMark as Tail
 -- 仿射式
 -- ---------------------------------------------------------------
 -- | `Σ cᵢ·xᵢ + const`。项按出现顺序保存（合并时保持确定性）。
-record Aff where
+newtype Aff where
   afTerms : List (IrBinder, Int)
   afConst : Int
 
@@ -217,7 +217,7 @@ selfArgsOf name arity ir =
     (IrGlobal g, args) => if g == name && length args == arity then Just args else Nothing
     _ => Nothing
 
-record LoopF where
+newtype LoopF where
   lfCond : Ir
   lfExit : Ir
   lfArgs : List Ir
@@ -240,7 +240,7 @@ isSelfCall name arity ir =
     Just _ => True
     Nothing => False
 
-record Fold where
+newtype Fold where
   fdRetained : List IrBinder
   fdDelta : Aff
   fdInitExtra : Aff
@@ -483,7 +483,7 @@ updateFor b params updates =
 natSumLimit : Int
 natSumLimit = 2000000000
 
-record NatSum where
+newtype NatSum where
   nsScrut : Ir
   nsFresh : Int
   nsZero : Maybe IrAlt

@@ -14,7 +14,7 @@ import Vunac.Elab.Types
 import Vunac.Frontend.Ast
 
 -- | 工具链增量会话缓存（key 命中才复用）。
-export record AuxCache where
+export newtype AuxCache where
   auxCacheKey : String
   auxCacheDecls : List Decl
   auxCacheStart : (Ec, List (String, Term))

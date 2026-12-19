@@ -13,7 +13,7 @@ import Base.Data.String as String
 import Base.Data.Bool as Bool
 
 -- | 解析结果：开关名集合、取值 flag 的 `(name, value)`、按用户顺序的位置参数。
-export record Parsed(..) where
+export newtype Parsed(..) where
   -- | 出现过的开关名（不含 `--`）。
   flagNames : List String
   -- | 取值 flag 的 `(name, value)`，按出现顺序。

@@ -121,7 +121,7 @@ ldDesc LD_ModuleNotFound = "模块未找到"
 ldDesc LD_ModuleNotExported = "模块未被包导出"
 ldDesc LD_LayerViolation = "跨层导入"
 
-export record LdEntry(..) where
+export newtype LdEntry(..) where
   ldEntryCode : String
   ldEntryTemplate : String
   ldEntryDesc : String

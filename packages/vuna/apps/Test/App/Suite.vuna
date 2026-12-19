@@ -36,7 +36,7 @@ import Apps.Test.App.Pipeline.Bootstrap as TBootstrap
 
 -- | `vuna test` 的 suite 选项；jobs = 0 表示未给出（用 `[test].jobs`，再回落自动探测），
 -- -1 表示显式 `auto`（强制探测全部可用核）。
-export record SuiteOpts(..) where
+export newtype SuiteOpts(..) where
   -- | 并行 job 数（`--jobs`；0 = 未给出，用 `[test].jobs` 再回落自动探测；-1 = 显式 `auto`）。
   suiteJobs : Int
   -- | `--list`：只列 case，不执行。
@@ -163,7 +163,7 @@ parseFamilyKind "check-session" = Just KindCheckSession
 parseFamilyKind _ = Nothing
 
 -- | 一个 family：目录约定 + 各阶段的上限开关（后缀决定实际参与；family 旗标是上限，关掉即不跑）。
-export record Family(..) where
+export newtype Family(..) where
   -- | family 名（`[case].name`；目录名只用于发现）。
   familyName : String
   -- | 该 family 的归属（包派生的 owner，case 名的第一段）。
@@ -209,7 +209,7 @@ export record Family(..) where
   familyMemberTags : List (String, List String)
 
 -- | suite 全局配置与解析出的 family 列表。
-export record Suite(..) where
+export newtype Suite(..) where
   -- | suite 名（包名派生）。
   suiteName : String
   -- | 归属（包名 / 目录派生）：case 名的第一段。
@@ -228,7 +228,7 @@ export record Suite(..) where
   suiteFamilies : List Family
 
 -- | 一个可执行的用例：元数据 + 可由 `Env` 物化的 `Test.Case` body。
-export record Case(..) where
+export newtype Case(..) where
   -- | 用例 id（`<owner>/<family>/<相对路径>`）。
   caseName : String
   -- | tag 列表。
@@ -471,7 +471,7 @@ checkFamilyKeysGo section (e :: rest) =
 -- option 读取拆成两段：单条 `>>=` 链过长会触发推断 fuel / 指数级问题（Result 管道
 -- 每层 bind 都带字典插入）。拆分后每段 ≤7 层。
 -- | family 的 `kind` / `entry` 原始取值（`Nothing` = 未配置）。
-record FamilyOpts where
+newtype FamilyOpts where
   -- | `kind` 键（缺省按 `auto` 处理）。
   familyOptKind : Maybe String
   -- | `entry` 键（目录型 family 的入口文件名）。
@@ -480,7 +480,7 @@ record FamilyOpts where
   familyOptMatrix : Maybe String
 
 -- | family 的各阶段旗标、tag、超时与文件过滤的原始取值（`Nothing` = 未配置）。
-record FamilyFlags where
+newtype FamilyFlags where
   -- | `interp` 键。
   familyFlagInterp : Maybe Bool
   -- | `check` 键。
@@ -741,7 +741,7 @@ suffixName SuffixDiag = ".diag.json"
 suffixName SuffixRunErr = ".run.err"
 
 -- | 一个夹具名下探测到的期望文件（错误时 `fwError` 非空）。
-record FixtureWant where
+newtype FixtureWant where
   -- | 命中的载体。
   fwSuffix : FixtureSuffix
   -- | 期望文件路径。
@@ -1201,7 +1201,7 @@ discoverFamily suite family =
 -- family manifest（`tests/cases/<family>/case.toml`）
 -- ---------------------------------------------------------------
 -- | `[case]` 的共享元信息。
-record ManifestMeta where
+newtype ManifestMeta where
   mmName : String
   mmCost : String
   mmAreas : List String
@@ -1211,7 +1211,7 @@ record ManifestMeta where
   mmInterpCompile : List String
 
 -- | `[family]` 的执行形态。
-record ManifestStages where
+newtype ManifestStages where
   msKind : String
   msEntry : Maybe String
   msInterp : Maybe Bool
@@ -1220,7 +1220,7 @@ record ManifestStages where
   msRun : Maybe Bool
 
 -- | `[family]` / `[family.policy]` 的其余字段。
-record ManifestPolicy where
+newtype ManifestPolicy where
   mpTimeout : Maybe Int
   mpExclude : List String
   mpInclude : List String

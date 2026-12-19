@@ -193,7 +193,7 @@ defNames defs = map firstOf defs
 -- 的定义不算转发器（否则改写会在自己的定义体上不停展开）。改写只进入终止性分析，
 -- 不改变精化与求值。
 -- ---------------------------------------------------------------
-record Forwarder where
+newtype Forwarder where
   fwdCallee : String
   -- | 形参个数（= 子句模式个数）。
   fwdArity : Int
@@ -1351,12 +1351,12 @@ nthExpr (e :: rest) i = if i <= 0 then Just e else nthExpr rest (i - 1)
 -- 其余 lambda 参数（折叠的累加器）不带尺寸。只认 base 的规范模块名：按短名匹配会把
 -- 用户自定义的 `map` 也当成按元素应用。
 -- ---------------------------------------------------------------
-record HofSpec where
+newtype HofSpec where
   hofLambdaArity : Int
   hofElemParam : Int
   hofListArg : Int
 
-record HofCall where
+newtype HofCall where
   hofElemBinder : String
   hofListExpr : Expr
   hofSideArgs : List Expr

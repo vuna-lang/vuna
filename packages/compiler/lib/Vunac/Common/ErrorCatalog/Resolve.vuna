@@ -330,7 +330,7 @@ export rnNoLoc3 : RnError 3 -> String -> String -> String -> Check a
 rnNoLoc3 e a0 a1 a2 = rnNoLoc e [a0, a1, a2]
 
 -- | 诊断域实现：Vunac.Common.ErrorCatalog.Resolve.RnEntry（目录/模板见 diagnostics.md）。
-export record RnEntry(..) where
+export newtype RnEntry(..) where
   rnEntryCode : String
   rnEntryTemplate : String
   rnEntryDesc : String

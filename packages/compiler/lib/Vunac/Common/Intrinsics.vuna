@@ -84,7 +84,7 @@ arityOfType _ = 0
 -- 名字恒可见（内建类型层），各后端按固定运行时表示渲染（见 `Ir.Model` 的 `IrTy`）。
 -- 参数个数的唯一真源在此；Elab.BuiltinEnv 据此生成 kind，后端据此渲染。
 -- | 内建类型构造子：带参数的类型构造子，名字恒可见，参数个数在此定。
-export record TypeIntrinsic(..) where
+export newtype TypeIntrinsic(..) where
   -- | 构造子的源码名字（`Array` / `@vuna@Cell` 等）。
   typeIntrinsicCtorName : String
   -- | 类型参数个数。
@@ -206,7 +206,7 @@ export data HostClass(..) : Type where
   HostAbort : String -> String -> HostClass
 
 -- | 内建宿主效应：标签全名 → entry 预装的 handler + 直连分类。
-record BuiltinEffect where
+newtype BuiltinEffect where
   -- | 行标签的全名（base 的 op 族类型）。
   beTag : String
   -- | entry 预装的正常 handler 实现名（空串 = 只允许行、没有 handler）。
@@ -407,7 +407,7 @@ hostSupportOf target tag = pickHostSupport target (findHostSupport tag hostSuppo
 export unsupportedHostTags : String -> List String -> List String
 unsupportedHostTags target tags = filter (\t => hostSupportOf target t /= "full") tags
 
-record HostSupport where
+newtype HostSupport where
   hsTag : String
   hsNative : String
   hsWasm : String
@@ -767,7 +767,7 @@ export data IntrinsicOp(..) : Type where
 -- 内建 → 运行时符号是**类型关系**：名字写错=编译失败，不再靠 check 期的名字表比对。
 -- 每个内建直接持有契约符号，源码名由 `irRtContractSymText` 派生。
 -- | 内建声明：运行时符号、签名形状、interp 归约标签、可见性。
-export record Intrinsic where
+export newtype Intrinsic where
   -- | 运行时符号（契约符号；名字 = `irRtContractSymText`）。
   intrinsicSym : IrRtContractSym
   -- | 签名形状（`BuiltinTy`）。
@@ -938,7 +938,7 @@ export data FamilyRepr(..) : Type where
   FamReprBoxed : FamilyRepr
 
 -- | 一个 canonical 族：完整符号、固定构造子、运行时表示类别。
-export record CanonicalFamily where
+export newtype CanonicalFamily where
   cfName : String
   cfCtors : List String
   cfRepr : FamilyRepr

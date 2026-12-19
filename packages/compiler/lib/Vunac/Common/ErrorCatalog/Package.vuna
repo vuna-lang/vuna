@@ -395,7 +395,7 @@ export pkgInvalid : String -> Check a
 pkgInvalid msg = pkgNoLoc (Invalid msg) [msg]
 
 -- | 诊断域实现：Vunac.Common.ErrorCatalog.Package.PkgEntry（目录/模板见 diagnostics.md）。
-export record PkgEntry(..) where
+export newtype PkgEntry(..) where
   pkgEntryCode : String
   pkgEntryTemplate : String
   pkgEntryDesc : String

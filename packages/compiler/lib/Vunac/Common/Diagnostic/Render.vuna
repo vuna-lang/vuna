@@ -429,7 +429,7 @@ renderJsonList lang ds =
   "{\"version\":1,\"tool\":\"vuna\",\"diagnostics\":[${join "," (map (jsonDiag lang) ds)}]}"
 
 -- | 源身份（--with-sources）：文件 + 内容摘要 + 所属包/模块（可跨 checkout 定位）。
-export record SourceRef where
+export newtype SourceRef where
   srcFile : String
   srcDigest : String
   srcPackage : String

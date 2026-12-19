@@ -23,7 +23,7 @@ import Base.Data.String as String
 import Base.Effect.Fs as EffFs
 
 -- | 一条已解析的规则。
-export record IgnoreRule(..) where
+export newtype IgnoreRule(..) where
   -- | 规则所在目录（相对 git 根；git 根自身为 `""`）。
   ignoreBase : String
   -- | `!` 取反。
@@ -36,7 +36,7 @@ export record IgnoreRule(..) where
   ignoreSegs : List String
 
 -- | 一次扫描的忽略上下文。
-export record IgnoreContext(..) where
+export newtype IgnoreContext(..) where
   -- | 规则锚点：git 根，或扫描根（不在 git 仓库里时）。
   ignoreRoot : String
   -- | 扫描根相对 [ignoreRoot] 的前缀（git 根自身为 `""`）。

@@ -7,7 +7,7 @@ import Base.Data.String
 import Test.Case
 
 -- | 一个测试项目。
-export record CaseSet where
+export newtype CaseSet where
   -- | 项目名（出现在报告与 bundle 路径里）。
   projectName : String
   -- | 全部 case，按发现顺序。

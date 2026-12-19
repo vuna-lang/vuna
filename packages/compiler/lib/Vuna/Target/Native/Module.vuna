@@ -131,7 +131,7 @@ mapIdxGo : Int -> (Int -> a -> b) -> List a -> List b
 mapIdxGo _ _ [] = []
 mapIdxGo i f (x :: rest) = f i x :: mapIdxGo (i + 1) f rest
 
-record FGen where
+newtype FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
   -- | 本模块的浮点字面量池（原文 → `.Lflt_<n>`）；与 `fgPool` 同一切分口径。
@@ -975,7 +975,7 @@ selfSlotMoves (src :: ss) (dst :: ds) =
 -- | 自递归尾调用的实参：目标形参槽不会被**后面的实参**读到时，求值完立即写回去，省掉
 --   一个中转槽（`loop (f acc n) (n - 1)` 这类热点循环的常见形状）；否则先落到临时槽，
 --   全部求值完再统一搬（保持原来的求值顺序与语义）。
-record SelfArgs where
+newtype SelfArgs where
   saInstrs : List Instr
   saState : FGen
   saPending : List (Slot, Slot)
@@ -2836,7 +2836,7 @@ binderRefsOf (IrVar b) = [b.irBinderId]
 binderRefsOf (IrTail inner) = binderRefsOf inner
 binderRefsOf ir = binderRefsChildren ir
 
-record SwitchPlan where
+newtype SwitchPlan where
   swScrut : IrBinder
   swAlts : List (Int, Ir)
   swFallback : Ir
@@ -3795,7 +3795,7 @@ resolveAltM fuel defs (Just a) = Just (resolveAlt fuel defs a)
 -- `if cond then exit else self-call` 的朴素布局每轮在末尾 `jmp` 回循环头，再在头部
 -- 做条件分支（两次跳转）。旋转后：入口跳到条件检查，循环体落在条件检查之前，回边是
 -- 条件分支本身——每轮只剩一次分支。
-record LoopRot where
+newtype LoopRot where
   lrCond : Ir
   lrBody : Ir
   lrExit : Ir
@@ -4142,7 +4142,7 @@ findCachedUnit _ [] = Nothing
 findCachedUnit key ((k, u) :: rest) = if k == key then Just u else findCachedUnit key rest
 
 -- | 模块产码缓存的上下文（键盐 / 缓存条目 / codegen 查表）。
-record UnitGenCtx where
+newtype UnitGenCtx where
   ugSalt : String
   ugCached : List (String, NativeUnitCache)
   ugNoCache : List String
@@ -4377,7 +4377,7 @@ dedupeClosuresGo seen (c :: rest) =
 -- `init_timeout` 总是发：`VUNA_NATIVE_TIMEOUT_MS` 是对任何程序的兜底。
 -- 判定只看已发射的指令：运行时函数若新增分配 / spawn 调用，会被自动算进来。
 -- 同一 IR 的产物仍然逐字节确定（判定不读 env）。
-export record InitNeeds(..) where
+export newtype InitNeeds(..) where
   inHeap : Bool
   inStack : Bool
   inCpus : Bool
@@ -4481,7 +4481,7 @@ instrScratchAccess ((IOp (IMovFsStore TbScratch _))) = True
 instrScratchAccess _ = False
 
 -- | 一个函数体的静态事实：可达性、调用环与入口初始化共用同一次扫描。
-record FuncFacts where
+newtype FuncFacts where
   ffLabel : String
   ffRefs : List String
   ffCalls : List String
@@ -4808,7 +4808,7 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
 -- ---------------------------------------------------------------
 -- 复用变体对象表示：`[tag]` + 8 字节字段，按该族最大 arity 补齐。
 -- List 的 `head` 是**未装箱**的 Int（native 的机器字立即数）。
-record NListDesc where
+newtype NListDesc where
   nlNilTag : Int
   nlConsTag : Int
   nlConsFields : Int
@@ -5238,7 +5238,7 @@ nativePipelineFull =
     NpFloatLets
   ]
 
-record NativeState where
+newtype NativeState where
   nsDefs : List IrDef
   nsRecNames : List String
   nsChanged : Bool
@@ -5322,7 +5322,7 @@ runNativePipeline shared unit seeds (p :: rest) st =
     tailP = runNativePipeline shared unit seeds rest st1
   in (firstOf tailP, (nativePassSpec p, st1.nsDefs) :: secondOf tailP)
 
-record MixedNativePlan where
+newtype MixedNativePlan where
   mnpMachine : List IrDef
   mnpDirect : List IrDef
   mnpOrdered : List IrDef

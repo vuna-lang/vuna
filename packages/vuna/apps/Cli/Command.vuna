@@ -79,7 +79,7 @@ specOfKind "multi" name = Just (MultiValueFlag name)
 specOfKind _ name = Nothing
 
 -- | 一个 flag 的帮助条目：解析形态 + 取值占位（开关为空串）+ 一行说明。
-export record FlagDoc(..) where
+export newtype FlagDoc(..) where
   -- | 解析形态（名字不带 `--`）。
   flagSpec : ArgSpec
   -- | 取值占位（`<Module.name>` / `<N>` / `cpu|mem`）；开关为空串。
@@ -88,7 +88,7 @@ export record FlagDoc(..) where
   flagHelp : String
 
 -- | 一条命令（或命令分组）的帮助元数据。
-export record Cmd(..) where
+export newtype Cmd(..) where
   -- | 命令路径（不含程序名），如 `["map", "find"]`。
   cmdPath : List String
   -- | 所属帮助分组。

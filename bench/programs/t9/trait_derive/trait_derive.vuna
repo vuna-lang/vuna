@@ -6,7 +6,7 @@ import Base.Data.Nat as Nat
 import Base.Class.Hashable
 import Base.Data.Tuple
 
-record Key where
+newtype Key where
   a : Int
   b : Int
 deriving (Show, Eq, Ord, Hashable)

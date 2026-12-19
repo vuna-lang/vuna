@@ -50,7 +50,7 @@ inputArgv (IArgv argv) = argv
 inputArgv _ = []
 
 -- | `[[observe]]` 的一步：执行器名、输入、参数与单步策略。
-export record ExecObserve where
+export newtype ExecObserve where
   -- | 执行器名（`exec` / `run` / 包内执行器模块）。
   eoExecutor : String
   -- | 输入。
@@ -65,7 +65,7 @@ export record ExecObserve where
   eoStdin : List String
 
 -- | 一个 case 的执行上下文：id、cwd、目录与有序步骤。
-export record ExecCase where
+export newtype ExecCase where
   -- | case 名。
   ecId : String
   -- | case 目录（TOML 所在目录）。
@@ -78,7 +78,7 @@ export record ExecCase where
   ecObserves : List ExecObserve
 
 -- | 已就绪的一步：参数已展开、环境前缀已并入，执行器只负责起进程。
-export record ExecStep where
+export newtype ExecStep where
   -- | 命令与参数（含 `env` 前缀）。
   esArgv : List String
   -- | 工作目录。

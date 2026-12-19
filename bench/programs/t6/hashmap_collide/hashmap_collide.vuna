@@ -8,7 +8,7 @@ import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
 import Base.Class.Hashable
 
-record Key where
+newtype Key where
   keyId : Int
 
 instance Eq Key where

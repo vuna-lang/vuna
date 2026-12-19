@@ -5,7 +5,7 @@ data Op : Type where
   Add : Op
   Mul : Op
 
-record Point where
+newtype Point where
   x : Int
   y : Int
 

@@ -25,7 +25,7 @@ bind (ErrC e) k = ErrC e
 
 -- | 显式效果外壳：`EffCheck a` 是 `Eff [] a` 的 record 包装，给 shell 层用；
 -- 纯核心继续用 `Check`，不引入效果。
-export record EffCheck a(..) where
+export newtype EffCheck a(..) where
   effCheckRun : Eff [] a
 
 -- | 取出底层 `Eff [] a`（在 `main`/CLI 边界执行一次）。

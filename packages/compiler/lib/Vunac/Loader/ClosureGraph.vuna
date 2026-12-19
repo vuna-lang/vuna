@@ -13,7 +13,7 @@ import Vunac.Common.Check
 -- 闭包节点（纯数据）
 -- ---------------------------------------------------------------
 -- | 一个包在闭包里的身份 / 环境（地址计算的输入）。
-export record ClosurePkg(..) where
+export newtype ClosurePkg(..) where
   peName : String
   peDir : String
   peKey : String
@@ -21,7 +21,7 @@ export record ClosurePkg(..) where
 
 -- | 一个模块在闭包里的全部输入：包身份 / 模块名 / 源码路径 / 内容地址与 62-bit 键 /
 -- header import 边 / 接口地址。
-export record ClosureMod(..) where
+export newtype ClosureMod(..) where
   cmPkg : String
   cmPkgKey : String
   cmPkgEnv : String

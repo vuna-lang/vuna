@@ -17,7 +17,7 @@ import Vunac.Elab.Meta
 import Vunac.Frontend.Ast
 
 -- | 泛化用的元变量：原编号、生成的隐式参数名、它的 kind。
-export record GenMeta where
+export newtype GenMeta where
   genMetaId : Int
   genMetaName : String
   genMetaKind : Term

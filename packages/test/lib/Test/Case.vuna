@@ -35,7 +35,7 @@ export data CaseState(..) : Type where
   Broken : String -> CaseState
 
 -- | 用例元数据：过滤、调度与执行策略都从这里读。
-export record Meta where
+export newtype Meta where
   -- | 过滤用的 tag（`area:*` / `matrix:*` / 自定义）。
   metaTags : List String
   -- | 成本层（`fast` / `standard` / `slow`）。
@@ -61,7 +61,7 @@ export metaWithTags : List String -> Meta
 metaWithTags tags = { defaultMeta | metaTags = tags }
 
 -- | 一个测试用例。
-export record Case where
+export newtype Case where
   -- | 全局唯一的 case 名（`<owner>/<family>/<name>`）。
   caseName : String
   -- | 元数据。
