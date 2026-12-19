@@ -822,6 +822,14 @@ tagOfExpr : Expr -> String
 tagOfExpr (EStr s _) = s
 tagOfExpr _ = ""
 
+-- | `mask @tag <action>` 标记：`EApp (EVar @vuna@mask@tag) [tag, action]`。
+maskTagOperand : Expr -> Maybe (String, Expr, Span)
+maskTagOperand (EApp (EVar name _) [tagExpr, body] asp) =
+  case classify name of
+    Just RsMaskTag => Just (tagOfExpr tagExpr, body, nodeRefSpan asp)
+    _ => Nothing
+maskTagOperand _ = Nothing
+
 -- 由 op 的类型值构造降级调用表达式：`performCore <n=洞> "<key>" <sig> <op>`。
 -- 效应签名 `sig` 包住 op 族（按显式参数个数 k 补洞：`ConsoleOp` k=0、`StateOp` k=1），
 -- 结果类型由 op 的索引决定（`o : sigOf sig i` ⇒ `Eff r i`）。
@@ -1105,6 +1113,207 @@ handleCallExprWith globals ec expr sp target =
         _ => icInternal "malformed handle marker"
 
 -- ---------------------------------------------------------------
+-- effect 实例 tag 的行检查：重复 tag / mask 行减法
+-- ---------------------------------------------------------------
+-- | 行条目 `EffTagged <op族> "tag"` → （条目值，op 族规范名，tag）。默认 `EffLabel` 不算。
+taggedEntryOf : Ec -> Value -> Maybe (Value, String, String)
+taggedEntryOf ec entry =
+  let
+    forced = forceVal ec entry
+  in case forced of
+    VNeutral (NGlobal g sp) =>
+      if g == effTaggedName then
+        case sp of
+          fam :: tagVal :: _ =>
+            case forceVal ec tagVal of
+              VStr tag =>
+                case perfFamilyOfValue ec fam of
+                  Just (PerfFamily canon _ _) => Just (forced, canon, tag)
+                  Nothing => Nothing
+              _ => Nothing
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | 具体行里是否有 `EffTagged <canon> "<tag>"`。
+rowHasTaggedEntry : Ec -> String -> String -> Value -> Bool
+rowHasTaggedEntry ec canon tag row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 row of
+    Nothing => False
+    Just shape => rowEntriesHaveTagged ec canon tag (rowEntries shape)
+
+rowEntriesHaveTagged : Ec -> String -> String -> List Value -> Bool
+rowEntriesHaveTagged ec canon tag entries =
+  case entries of
+    [] => False
+    e :: rest =>
+      case taggedEntryOf ec e of
+        Just (_, canon2, tag2) => if canon2 == canon && tag2 == tag then True else rowEntriesHaveTagged ec canon tag rest
+        Nothing => rowEntriesHaveTagged ec canon tag rest
+
+-- | 按 tag 找期望行里的实例条目。
+data MaskPick : Type where
+  MaskNone : MaskPick
+  MaskOne : Value -> MaskPick
+  MaskMany : MaskPick
+
+rowPickMaskedEntry : Ec -> String -> List Value -> MaskPick
+rowPickMaskedEntry ec tag entries =
+  case entries of
+    [] => MaskNone
+    e :: rest =>
+      case taggedEntryOf ec e of
+        Just (entryVal, _canon, tag2) =>
+          if tag2 == tag then
+            case rowPickMaskedEntry ec tag rest of
+              MaskNone => MaskOne entryVal
+              MaskOne _ => MaskMany
+              MaskMany => MaskMany
+          else
+            rowPickMaskedEntry ec tag rest
+        Nothing => rowPickMaskedEntry ec tag rest
+
+rowEntryEqEc : Ec -> Value -> Value -> Bool
+rowEntryEqEc ec a b =
+  let
+    defs = ecDefTbl ec
+    sols = ecSolsP ec
+    fa = forceLabelArgs defs sols 64 (forceVal ec a)
+    fb = forceLabelArgs defs sols 64 (forceVal ec b)
+  in case valueEqFuel 128 fa fb of
+       Just True => True
+       _ => False
+
+rowRemoveEntry : Ec -> Value -> List Value -> List Value
+rowRemoveEntry ec entry entries =
+  case entries of
+    [] => []
+    e :: rest =>
+      if rowEntryEqEc ec entry e then
+        rowRemoveEntry ec entry rest
+      else
+        e :: rowRemoveEntry ec entry rest
+
+rowTailValueOf : RowTail -> Value
+rowTailValueOf RowClosed = VCon effRowNilCtor []
+rowTailValueOf (RowOpen v) = v
+
+-- | 从行里删掉与 entry 相等的条目（保留尾行）。
+rowSubtractEntry : Ec -> Value -> Value -> Maybe Value
+rowSubtractEntry ec entry row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 row of
+    Nothing => Nothing
+    Just shape => Just (rowPrepend (rowRemoveEntry ec entry (rowEntries shape)) (rowTailValueOf (rowTail shape)))
+
+-- | 构造 `Eff row result` 类型值。
+effTypeValueOf : Value -> Value -> Value
+effTypeValueOf row result = VNeutral (NGlobal effTypeName [row, result])
+
+-- | 重复实例检查：检查带 tag 的 handler 时，期望结果行里不能再出现同一个
+-- `EffTagged F tag`（内层 handler 的结果行恢复外层被处理的条目 = 同 tag 嵌套重复）。
+checkNoDuplicateTaggedResult : Ec -> String -> String -> Span -> Value -> Check Unit
+checkNoDuplicateTaggedResult ec canon tag sp expected =
+  case effRowAndResult (forceVal ec expected) of
+    Just p =>
+      if rowHasTaggedEntry ec canon tag (firstOf p) then
+        tcErr2 sp (DuplicateEffectInstance canon tag) canon tag
+      else
+        OkC MkUnit
+    Nothing => OkC MkUnit
+
+-- | 从带 tag 的 handle 标记推导 op 族规范名与参数个数。
+handleTaggedFamilyOf : List (String, Term) -> Ec -> Expr -> Span -> Check (String, Int)
+handleTaggedFamilyOf globals ec opH sp =
+  case opH of
+    ELam (_ :: _ :: _) (ECase _ alts _) _ =>
+      Vunac.Base.Check.bind (handleClauseFamilies ec (altsToPairs alts)) (
+          \fam =>
+            case perfFamilyOfCanonical fam of
+              Nothing => tcErr1 sp (HandleFamilyUnsupported fam) fam
+              Just (PerfFamily canon _ _) => Vunac.Base.Check.bind (opFamilyArityOf globals ec canon sp) (\k => OkC (canon, k))
+        )
+    _ => icInternal "malformed handle marker"
+
+-- | `mask @tag <action>` 的 check 路径：期望行里找带该 tag 的 `EffTagged` 条目，
+-- 删掉该条目后按更小的行检查 action，结果仍交回原来的 `Eff r a`（运行时行擦除恒等）。
+checkMaskTaggedFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> Span -> Value -> Check (Term, Ec)
+checkMaskTaggedFuel fuel globals ctx ec tag body sp expected =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case effRowAndResult (forceVal ec expected) of
+      Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
+      Just p =>
+        let
+          row = firstOf p
+          resultTy = secondOf p
+        in case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 row of
+             Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
+             Just shape =>
+               case rowPickMaskedEntry ec tag (rowEntries shape) of
+                 MaskNone => tcErr1 sp (MaskInstanceMissing tag) tag
+                 MaskMany => tcErr1 sp (MaskInstanceAmbiguous tag) tag
+                 MaskOne entry =>
+                   case rowSubtractEntry ec entry row of
+                     Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
+                     Just narrowedRow => checkEFuel (fuel - 1) globals ctx ec body (effTypeValueOf narrowedRow resultTy)
+
+-- | mask 推断位：从 action 的行里找到同族的另一实例（`EffTagged F _` 或默认
+-- `EffLabel F`）来补回被 mask 的条目；找不到族时要求上下文给期望行。
+rowFamilyValueForMask : Ec -> List Value -> Maybe Value
+rowFamilyValueForMask ec entries =
+  case entries of
+    [] => Nothing
+    e :: rest =>
+      case rowEntryFamilyValue ec e of
+        Just fam => Just fam
+        Nothing => rowFamilyValueForMask ec rest
+
+rowEntryFamilyValue : Ec -> Value -> Maybe Value
+rowEntryFamilyValue ec entry =
+  case forceVal ec entry of
+    VNeutral (NGlobal g sp) =>
+      if g == effTaggedName then
+        case sp of
+          fam :: _ => Just (forceVal ec fam)
+          _ => Nothing
+      else if g == effLabelName then
+        case sp of
+          fam :: _ => Just (forceVal ec fam)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+inferMaskTaggedFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> Span -> Check (Term, Value, Ec)
+inferMaskTaggedFuel fuel globals ctx ec tag body sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec body) (
+        \p =>
+          case p of
+            (bodyTerm, bodyTy, ec1) =>
+              case effRowAndResult (forceVal ec1 bodyTy) of
+                Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
+                Just q =>
+                  let
+                    bodyRow = firstOf q
+                    resultTy = secondOf q
+                  in case rowShapeOf (ecDefTbl ec1) (ecSolsP ec1) 64 bodyRow of
+                       Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
+                       Just shape =>
+                         case rowFamilyValueForMask ec1 (rowEntries shape) of
+                           Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
+                           Just fam =>
+                             let
+                               entryVal = VNeutral (NGlobal effTaggedName [fam, VStr tag])
+                               resultRow = rowPrepend [entryVal] bodyRow
+                             in OkC (bodyTerm, effTypeValueOf resultRow resultTy, ec1)
+      )
+
+-- ---------------------------------------------------------------
 -- handle 降级候选表
 -- ---------------------------------------------------------------
 -- 两个候选 = 版本（行首条目 / rowRestrict）：
@@ -1174,27 +1383,38 @@ inferEFuel fuel globals ctx ec expr =
               Just _ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
               Nothing =>
                 case handleTagOperand expr of
-                  Just _ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
+                  Just (tag, _comp, _ret, opH) =>
+                    Vunac.Base.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
+                        \info =>
+                          Vunac.Base.Check.bind (firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst) (
+                              \res =>
+                                case res of
+                                  (term, ty, ec1) => Vunac.Base.Check.bind (checkNoDuplicateTaggedResult ec1 (firstOf info) tag (exprSpan expr) ty) (\_ => OkC res)
+                            )
+                      )
                   Nothing =>
-                    case performOperand expr of
-                      Just (op, _) =>
-                        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
-                            \p =>
-                              case p of
-                                (_, opTy, ec1) => Vunac.Base.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
-                          )
+                    case maskTagOperand expr of
+                      Just (tag, body, sp) => inferMaskTaggedFuel (fuel - 1) globals ctx ec tag body sp
                       Nothing =>
-                        case performTagOperand expr of
-                          Just (tag, op, _) =>
+                        case performOperand expr of
+                          Just (op, _) =>
                             Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
                                 \p =>
                                   case p of
-                                    (_, opTy, ec1) => Vunac.Base.Check.bind (performTagCallExpr globals ec1 opTy op tag (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
+                                    (_, opTy, ec1) => Vunac.Base.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
                               )
                           Nothing =>
-                            case listLitElems expr of
-                              Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
-                              Nothing => inferEFuelCore fuel globals ctx ec expr
+                            case performTagOperand expr of
+                              Just (tag, op, _) =>
+                                Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
+                                    \p =>
+                                      case p of
+                                        (_, opTy, ec1) => Vunac.Base.Check.bind (performTagCallExpr globals ec1 opTy op tag (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
+                                  )
+                              Nothing =>
+                                case listLitElems expr of
+                                  Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
+                                  Nothing => inferEFuelCore fuel globals ctx ec expr
 
 -- | 推断方向的入口：先解释 do 标记链，其余形状交给 `inferEFuelCorePlain`。
 inferEFuelCore : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
@@ -2458,24 +2678,33 @@ checkEFuel fuel globals ctx ec expr expected =
               Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
               Nothing =>
                 case handleTagOperand expr of
-                  Just (_, comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+                  Just (tag, comp, _, opH) =>
+                    Vunac.Base.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
+                        \info =>
+                          Vunac.Base.Check.bind (checkNoDuplicateTaggedResult ec (firstOf info) tag (exprSpan expr) expected) (
+                              \_ => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+                            )
+                      )
                   Nothing =>
-                    case performOperand expr of
-                      Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
+                    case maskTagOperand expr of
+                      Just (tag, body, sp) => checkMaskTaggedFuel (fuel - 1) globals ctx ec tag body sp expected
                       Nothing =>
-                        case performTagOperand expr of
+                        case performOperand expr of
                           Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
                           Nothing =>
-                            case listLitElems expr of
-                              Just elems =>
-                                let
-                                  -- 期望是 `Eff r a` 时字面量属于动作的结果类型 `a`，不能拿 `Eff` 当列表族。
-                                  fam =
-                                    case effRowAndResult (forceVal ec expected) of
-                                      Just p => listLitFamily ec (forceVal ec (secondOf p))
-                                      Nothing => listLitFamily ec (forceVal ec expected)
-                                in Vunac.Base.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
-                              Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
+                            case performTagOperand expr of
+                              Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
+                              Nothing =>
+                                case listLitElems expr of
+                                  Just elems =>
+                                    let
+                                      -- 期望是 `Eff r a` 时字面量属于动作的结果类型 `a`，不能拿 `Eff` 当列表族。
+                                      fam =
+                                        case effRowAndResult (forceVal ec expected) of
+                                          Just p => listLitFamily ec (forceVal ec (secondOf p))
+                                          Nothing => listLitFamily ec (forceVal ec expected)
+                                    in Vunac.Base.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                                  Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
 
 -- | 期望是 `Eff r a`：动作形态（do / perform / handle）直接按动作检查；纯值形态与
 -- 「结果类型由头部决定」的形态（变量 / 字段 / 应用）先按纯值 `a` 检查并包成
@@ -2558,12 +2787,15 @@ isActionSurface expr =
       case handleTagOperand expr of
         Just _ => True
         Nothing =>
-          case performOperand expr of
+          case maskTagOperand expr of
             Just _ => True
             Nothing =>
-              case performTagOperand expr of
+              case performOperand expr of
                 Just _ => True
-                Nothing => doMarkerHead expr
+                Nothing =>
+                  case performTagOperand expr of
+                    Just _ => True
+                    Nothing => doMarkerHead expr
 
 -- | 只可能是纯值的表面形态：字面量、λ、记录、插值。
 isPureValueSurface : Expr -> Bool
@@ -3268,6 +3500,10 @@ directTransformFuel fuel globals ctx ec counter expr =
           body1 = directWithBinds (nodeRefSpan sp) ps.dpBinds body0
         in DirectStep body1 ps.dpAny ps.dpNext
 
+maskWithBody : Expr -> Expr -> Expr
+maskWithBody (EApp (EVar name ref) [tagExpr, _] asp) body2 = EApp (EVar name ref) [tagExpr, body2] asp
+maskWithBody whole _ = whole
+
 directTransformAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> Expr -> List Expr -> Span -> Expr -> DirectStep
 directTransformAppFuel fuel globals ctx ec counter fn args sp whole =
   if fuel <= 0 then
@@ -3285,35 +3521,41 @@ directTransformAppFuel fuel globals ctx ec counter fn args sp whole =
               case handleTagOperand whole of
                 Just _ => DirectStep whole True counter
                 Nothing =>
-                  case performOperand whole of
-                    Just _ => DirectStep whole True counter
+                  case maskTagOperand whole of
+                    Just (_, body, _) =>
+                      let
+                        bs = directTransformFuel (fuel - 1) globals ctx ec counter body
+                      in DirectStep (maskWithBody whole bs.dsExpr) True bs.dsNext
                     Nothing =>
-                      case performTagOperand whole of
+                      case performOperand whole of
                         Just _ => DirectStep whole True counter
                         Nothing =>
-                          if doMarkerHead whole then
-                            DirectStep whole True counter
-                          else case fn of
-                            EVar name _ =>
-                              case classify name of
-                                Just RsAscribe =>
-                                  case args of
-                                    [v, t] =>
-                                      let
-                                        vs = directTransformFuel fuel globals ctx ec counter v
-                                        vb = directStepBound (exprSpan v) vs
-                                        body0 = EApp fn [vb.dbExpr, t] (detachedNodeRef sp)
-                                        body1 = directWithBinds sp vb.dbBinds body0
-                                      in DirectStep body1 vb.dbAny vb.dbNext
-                                    _ => DirectStep whole False counter
-                                Just RsLocalSig => DirectStep whole False counter
-                                Just _ => directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
-                                Nothing =>
-                                  if name == "->" || name == "Type" then
-                                    DirectStep whole False counter
-                                  else
-                                    directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
-                            _ => directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
+                          case performTagOperand whole of
+                            Just _ => DirectStep whole True counter
+                            Nothing =>
+                              if doMarkerHead whole then
+                                DirectStep whole True counter
+                              else case fn of
+                                EVar name _ =>
+                                  case classify name of
+                                    Just RsAscribe =>
+                                      case args of
+                                        [v, t] =>
+                                          let
+                                            vs = directTransformFuel fuel globals ctx ec counter v
+                                            vb = directStepBound (exprSpan v) vs
+                                            body0 = EApp fn [vb.dbExpr, t] (detachedNodeRef sp)
+                                            body1 = directWithBinds sp vb.dbBinds body0
+                                          in DirectStep body1 vb.dbAny vb.dbNext
+                                        _ => DirectStep whole False counter
+                                    Just RsLocalSig => DirectStep whole False counter
+                                    Just _ => directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
+                                    Nothing =>
+                                      if name == "->" || name == "Type" then
+                                        DirectStep whole False counter
+                                      else
+                                        directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
+                                _ => directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
 
 directTransformAppGeneralFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> Expr -> List Expr -> Span -> Expr -> DirectStep
 directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole =
@@ -4089,16 +4331,19 @@ inferEFuelHint fuel globals ctx ec expr expected =
                 case handleTagOperand expr of
                   Just _ => inferEFuel (fuel - 1) globals ctx ec expr
                   Nothing =>
-                    case performOperand expr of
-                      -- perform 标记必须先于 EApp 分解拦截（否则会把标记名当普通变量解析）。
+                    case maskTagOperand expr of
                       Just _ => inferEFuel (fuel - 1) globals ctx ec expr
                       Nothing =>
-                        case performTagOperand expr of
+                        case performOperand expr of
+                          -- perform 标记必须先于 EApp 分解拦截（否则会把标记名当普通变量解析）。
                           Just _ => inferEFuel (fuel - 1) globals ctx ec expr
                           Nothing =>
-                            case expr of
-                              EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
-                              _ => inferEFuel fuel globals ctx ec expr
+                            case performTagOperand expr of
+                              Just _ => inferEFuel (fuel - 1) globals ctx ec expr
+                              Nothing =>
+                                case expr of
+                                  EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
+                                  _ => inferEFuel fuel globals ctx ec expr
 
 -- ---------------------------------------------------------------
 -- 运行入口的未处理效应诊断
