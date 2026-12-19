@@ -1,7 +1,8 @@
 # 读数基线的解析（被 bench/*.sh source；POSIX sh，不依赖 bash）。
 #
-# 读数不随仓库走：每次发布把当版读数挂到 Release（`readings-<version>-<check>-<file>`），
-# 回归对比的参照是「最近一个带该读数的发布」（`scripts/release/readings.sh fetch`）。
+# 读数不随仓库走：发布后由 `scripts/release/perf-baseline.sh` 把当版读数挂到 Release
+# （`readings-<version>-programs.json` / `readings-<version>-artifacts.json` / manifest），
+# 回归对比的参照是「最近一个带该读数的发布」。
 # 查找顺序：
 #   1. $VUNA_READINGS_DIR        调用方显式指定（CI 取上一版发布；也可手工指向任意目录）
 #   2. $VUNA_READINGS_LOCAL_DIR  本机最近一次录制，默认 ~/.vuna/readings/local（`bench/record.sh`）

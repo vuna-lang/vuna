@@ -121,11 +121,13 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 
 ## 读数与基线
 
-- 读数**不进仓库**：每次发布把当版读数挂成 Release 资产
-  （`readings-<version>-<check>-<file>`，如 `readings-0.1.0-alpha.5-vuna-perf-programs-programs.json`），
-  回归对比的参照是「最近一个带该读数的发布」。取法与解析顺序见
-  [performance.md](../docs/tooling.md#读数与基线)。
-- `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（CI 抓的上一版读数）→
+- 读数**不进仓库**：发布创建后 `perf-baseline.yml` 异步跑 programs + artifacts（native），
+  把当版读数挂成 Release 资产：`readings-<version>-programs.json`、
+  `readings-<version>-artifacts.json`，以及记录发布物/编译器 sha256 与资产摘要的
+  `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」摘要。
+  回归对比的参照是「最近一个带完整 manifest 的发布」；实现见
+  `scripts/release/perf-baseline.sh`，流程见 [process.md](../docs/process.md)。
+- `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（显式目录）→
   `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
   并只报告，不会静默当通过。
 - 录本机读数：`bash bench/record.sh [--only programs|bootstrap|compiler|artifacts|native]`
@@ -153,7 +155,7 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 ## 产物基线
 
 `bench/artifact.sh` 用固定输入测各后端产物（中间文本 + 最终二进制 + 分段构建时间），
-读数与上面同一套机制（Release 资产 / 本机录制）：
+读数与上面同一套机制（发布后的 `readings-<version>-artifacts.json` / 本机录制）：
 
 ```console
 nix develop -c bash bench/artifact.sh --list
