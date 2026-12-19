@@ -1,7 +1,7 @@
 -- 生成码的结构校验（每次 codegen 都跑）。
 --
--- 类型层表达「这是哪种基址」（`MemRef` / `ThreadBlockField`），但「槽在帧内、callee-saved
--- 先存后写、局部标签存在、有帧的函数只有单出口」这些性质只能对着指令流判。这里做一次
+-- 类型层表达「这是哪种基址」（`MemRef` / `ThreadBlockField`），但「走栈裸槽在帧内、
+-- callee-saved 先存后写、局部标签存在、有帧的函数只有单出口」这些性质只能对着指令流判。这里做一次
 -- 线性扫描：违反即 `NativeInternal`（映射为 `IC_InvariantViolated`），不是运行期 trap。
 --
 -- 只 import Base 与 `Native.{Abi,Model}`；不 import IR，也不改产物。
@@ -36,21 +36,7 @@ export verifyFunc : NativeFunc -> List String
 verifyFunc f =
   append
     (verifyFrame f)
-    (append (verifyKind f) $ append (verifySlots f) $ append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ verifyExits f)
-
--- | 栈约定与帧 / 函数体一致：叶子无帧；有帧函数必须声明帧；`FnSyscall` 必须真发 syscall。
-export verifyKind : NativeFunc -> List String
-verifyKind f =
-  case f.nfKind of
-    FnLeaf => if f.nfFrame == 0 then [] else [funcErr f "叶子函数的帧大小必须为 0"]
-    FnFramed => if f.nfFrame > 0 then [] else [funcErr f "有帧函数必须声明帧大小"]
-    FnSyscall =>
-      if f.nfFrame <= 0 then
-        [funcErr f "syscall 函数必须声明帧大小"]
-      else if hasSyscall f.nfBody then
-        []
-      else
-        [funcErr f "`FnSyscall` 的函数体里没有 syscall"]
+    (append (verifySlots f) $ append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ verifyExits f)
 
 -- | 把一条违反挂到函数标签上。
 funcErr : NativeFunc -> String -> String
@@ -106,7 +92,7 @@ verifyInstrSlots f i = concatMap (checkMemRef f) (instrMemRefs i)
 -- | callee-saved 纪律：先 push 后写。
 verifyCalleeSaved : NativeFunc -> List String
 verifyCalleeSaved f =
-  case f.nfKind of
+  case nativeFuncKind f of
     -- 手写叶子（入口 / trap / 换栈 / 纯跳转包装）与直接发 syscall 的运行时自带寄存器
     -- 约定：换栈时 push / pop 跨上下文配对，clone 出来的子上下文也不回到本调用者。
     -- 生成码从不发 syscall，所以这条豁免不影响被 `Native.Regs` 提升的那条路径。
@@ -214,7 +200,7 @@ dupGo seen (x :: rest) acc =
 -- | 有帧函数不得在 epilogue 之前 `ret`。
 verifyExits : NativeFunc -> List String
 verifyExits f =
-  case f.nfKind of
+  case nativeFuncKind f of
     FnLeaf => []
     _ =>
       if retBeforeLast f.nfBody then
