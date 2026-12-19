@@ -266,18 +266,19 @@ convBothFuel fuel defs sols depth a b =
         case b of
           VType j => if levelEq i j then OkC sols else mismatchAt depth a b
           _ => mismatchAt depth a b
-      VPi name implicit _rig row dom cod =>
+      -- 过渡表示下箭头行有两个载体：`TPi` 的擦除 row 字段（direct-style 检查用）与
+      -- `Eff r b` 余域（运行时语义用）。旧的 monadic 函数 `a -> Eff r b` 写 row 为空，
+      -- 与 `a ->{r} b` 的运行时表示相同；比较函数值时以余域为准，忽略 row 字段，让
+      -- 两种写法在迁移期可直接互传。
+      VPi name implicit _rig _row dom cod =>
         case b of
-          VPi _name2 implicit2 _rig2 row2 dom2 cod2 =>
+          VPi _name2 implicit2 _rig2 _row2 dom2 cod2 =>
             if implicit == implicit2 then
-              Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth row row2) (
-                  \solsR =>
-                    Vunac.Base.Check.bind (convFuel (fuel - 1) defs solsR depth dom dom2) (
-                        \sols2 =>
-                          let
-                            v = freshVar name depth
-                          in convFuel (fuel - 1) defs sols2 (depth + 1) (applyClosure cod v) (applyClosure cod2 v)
-                      )
+              Vunac.Base.Check.bind (convFuel (fuel - 1) defs sols depth dom dom2) (
+                  \sols2 =>
+                    let
+                      v = freshVar name depth
+                    in convFuel (fuel - 1) defs sols2 (depth + 1) (applyClosure cod v) (applyClosure cod2 v)
                 )
             else
               mismatchAt depth a b
