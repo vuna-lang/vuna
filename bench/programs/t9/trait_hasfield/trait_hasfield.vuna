@@ -1,22 +1,19 @@
--- HasField 泛型字段访问：两个不同 record 都有 `id : Int`，同一份 getId 约束在两者上使用。
+-- 开行结构泛型字段访问：两个不同形状的 Struct 都有 `id : Int`，同一份开行 getId 在两者上使用。
 
-import Base.Class.Record as Record
+import Base
 
-record User where
-  id : Int
-  rank : Int
-deriving (Selectors)
+getStructId : {r : Row} -> ({ id : Int | r }) -> Int
+getStructId x = x.id
 
-record Item where
-  id : Int
-  qty : Int
+mkUser : Int -> ({ id : Int, rank : Int })
+mkUser j = { id = j, rank = j / 3 }
 
-getId : HasField (FieldLabel "id") a Int => a -> Int
-getId x = x.id
+mkItem : Int -> ({ id : Int, qty : Int })
+mkItem j = { id = j * 2, qty = j / 5 }
 
 -- 单轮贡献；拆出循环体，让 loop 保持直接尾调用（wasm 栈只占常量帧）。
 step : Int -> Int
-step j = getId (User { id = j, rank = j / 3 }) + getId (Item { id = j * 2, qty = j / 5 })
+step j = getStructId (mkUser j) + getStructId (mkItem j)
 
 loop : Int -> Int -> Int
 loop j acc = if j <= 0 then acc else loop (j - 1) (acc + step j)

@@ -15,11 +15,10 @@ import Vunac.Common.ErrorCatalog.Elab
 import Vunac.Common.ErrorCatalog.CatalogSupport
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
-import Vunac.Common.Intrinsics
 import Vunac.Frontend.AstWeight
 
 -- | 一条 record 字段的结构化元数据。`recordFieldIndex` 是声明序号（也是降级后
--- 构造子里的位置参数序号）；`recordFieldType` 仍带源码 span，供 `HasField` 实例生成。
+-- 构造子里的位置参数序号）；`recordFieldType` 带源码 span 供接口与诊断使用。
 export record RecordFieldMeta(..) where
   recordFieldName : String
   recordFieldType : Expr
@@ -35,11 +34,6 @@ export record RecordMeta(..) where
   recordMetaDerivingVia : Bool
   recordMetaCtor : String
   recordMetaLinear : Bool
-
--- | 字段表 → （名字，类型）对（供仍需要这种形状的调用方使用）。
-export recordFieldPairs : List RecordFieldMeta -> List (String, Expr)
-recordFieldPairs [] = []
-recordFieldPairs (f :: rest) = (f.recordFieldName, f.recordFieldType) :: recordFieldPairs rest
 
 -- | 字段表 → 字段名列表。
 recordFieldNames : List RecordFieldMeta -> List String
@@ -310,73 +304,10 @@ desugarAltFuel fuel records alt =
       (desugarPatternFuel (fuel - 1) records alt.altPat)
       (\p2 => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records alt.altBody) (\b2 => OkC ({ alt | altPat = p2, altBody = b2 })))
 
--- HasField 实例：为当前模块的 record 字段生成 `instance HasField (FieldLabel "f") R T`。
--- | 为一批记录的每个字段生成 `HasField` 实例声明。
-export recordHasFieldInstances : List RecordMeta -> List Decl
-recordHasFieldInstances [] = []
-recordHasFieldInstances (r :: rest) =
-  append (recordHasFieldInstancesOf r) (recordHasFieldInstances rest)
-
--- | 为单个记录的所有字段生成 `HasField` 实例声明。线性记录跳过：字段投影必须按
--- multiplicity 1 消费，无限制的 `HasField` 实例不成立。
-recordHasFieldInstancesOf : RecordMeta -> List Decl
-recordHasFieldInstancesOf r =
-  if r.recordMetaLinear then
-    []
-  else
-    recordHasFieldInstancesGo
-      r.recordMetaName
-      r.recordMetaParams
-      r.recordMetaCtor
-      (length r.recordMetaFields)
-      (recordFieldPairs r.recordMetaFields)
-      0
-
--- | 逐字段生成 `HasField` 实例的递归辅助（带字段下标）。
-recordHasFieldInstancesGo : String -> List String -> String -> Int -> List (String, Expr) -> Int -> List Decl
-recordHasFieldInstancesGo rname params ctor n [] i = []
-recordHasFieldInstancesGo rname params ctor n ((fname, fty) :: rest) i =
-  hasFieldInstanceDecl rname params ctor n i fname fty
-    :: recordHasFieldInstancesGo rname params ctor n rest (i + 1)
-
--- | 生成 n 个字段绑定模式（变量名由 recordHiddenFieldBinderName 给出）。
-recordInstancePats : Int -> Span -> List Pat
-recordInstancePats n sp = recordInstancePatsFrom 0 n sp
-
--- | recordInstancePats 的递归实现：从下标 i 开始生成剩余 remaining 个模式。
-recordInstancePatsFrom : Int -> Int -> Span -> List Pat
-recordInstancePatsFrom i remaining sp =
-  if remaining <= 0 then
-    []
-  else
-    PVar (recordHiddenFieldBinderName i) (detachedNodeRef sp)
-      :: recordInstancePatsFrom (i + 1) (remaining - 1) sp
-
--- | 构造单条 `instance HasField (FieldLabel "f") R T` 声明：模式绑定第 fi 个字段并返回它。
-hasFieldInstanceDecl : String -> List String -> String -> Int -> Int -> String -> Expr -> Decl
-hasFieldInstanceDecl rname params ctor n fi fname fty =
-  let
-    fsp = exprSpan fty
-    fref = detachedNodeRef fsp
-    recType =
-      case params of
-        [] => EVar (rname) fref
-        _ => EApp (EVar (rname) fref) (map (\p => EVar (p) fref) params) fref
-    label = EApp (EVar (hasFieldLabelName) fref) [EStr fname fref] fref
-    head = EApp (EVar (hasFieldClassName) fref) [label, recType, fty] fref
-    pats = recordInstancePats n fsp
-    body =
-      ECase
-        (EVar ("p") fref)
-        [Alt (PCon (ctor) pats fref) (EVar ((recordHiddenFieldBinderName fi)) fref) fref]
-        fref
-    meth = DFun hasFieldMethodName [PVar "p" fref] body fref
-  in DInstance [] head [meth] fref
-
 -- DT 的一步式入口：收集 record 元数据并完成 record 表达式/模式的语法降级。
 -- 同时返回本包/依赖包的 `RecordMeta` 表，供 `elabDatas` 把字段表写进 `DtData`。
 -- 返回的 decls **保留 DRecord**（不再降级成 DData）；依赖包的 record 头只贡献
--- 元数据，供本包字段访问/更新/模式与 `HasField` 实例生成使用。
+-- 元数据，供本包字段访问/更新/模式使用。
 export prepareDecls : List Decl -> Check (List RecordMeta, List Decl)
 prepareDecls decls0 = prepareDeclsWith [] decls0
 

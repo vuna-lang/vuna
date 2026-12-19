@@ -925,22 +925,6 @@ listNilCtor = langItemText LiListNilCtor
 export listConsCtor : String
 listConsCtor = langItemText LiListConsCtor
 
--- | 记录字段标签族（`Base.Class.Field.Field : String -> Type`）的完整符号。
-export hasFieldLabelName : String
-hasFieldLabelName = langItemText LiHasFieldLabelName
-
--- | `HasField` class 的完整符号：自动生成的记录字段实例挂在这个 class 下。
-export hasFieldClassName : String
-hasFieldClassName = langItemText LiHasFieldClassName
-
--- | `HasField` 方法 / 投影的完整符号。
-export hasFieldGetFieldName : String
-hasFieldGetFieldName = langItemText LiHasFieldGetFieldName
-
--- | `HasField` 方法的短名（实例声明的 `DFun` 用）。
-export hasFieldMethodName : String
-hasFieldMethodName = langItemText LiHasFieldMethodName
-
 -- ---------------------------------------------------------------
 -- canonical 族表
 -- ---------------------------------------------------------------

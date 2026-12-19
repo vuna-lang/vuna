@@ -66,10 +66,6 @@ export data LangItem(..) : Type where
   LiListFamilyName : LangItem
   LiListNilCtor : LangItem
   LiListConsCtor : LangItem
-  LiHasFieldLabelName : LangItem
-  LiHasFieldClassName : LangItem
-  LiHasFieldGetFieldName : LangItem
-  LiHasFieldMethodName : LangItem
   LiInterpTypeName : LangItem
   LiInterpMethodName : LangItem
   LiFromStringTypeName : LangItem
@@ -148,10 +144,6 @@ langItemText LiFinOfNatSuccName = "Base.Data.Vec.finOfNatSucc"
 langItemText LiListFamilyName = "Prelude.List"
 langItemText LiListNilCtor = "Prelude.List.Nil"
 langItemText LiListConsCtor = "Prelude.List.::"
-langItemText LiHasFieldLabelName = "Prelude.FieldLabel"
-langItemText LiHasFieldClassName = "Prelude.HasField"
-langItemText LiHasFieldGetFieldName = "Prelude.getField"
-langItemText LiHasFieldMethodName = "getField"
 langItemText LiInterpTypeName = "Prelude.Interp"
 langItemText LiInterpMethodName = "Prelude.interp"
 langItemText LiFromStringTypeName = "Prelude.FromString"
