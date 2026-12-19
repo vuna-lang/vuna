@@ -214,134 +214,138 @@ export data Operand(..) : Type where
 -- ---------------------------------------------------------------
 -- | 当前指令面。所有二元运算的「左/目标」由构造子决定；`IBin` 固定以 rax 为目标，
 -- `IBinReg` 显式给目标寄存器。字节读写用 `rep movsb` / `repe cmpsb`。
-export data Instr(..) : Type where
+export data Op(..) : Type where
   -- | `mov dst, src`（dst 是内存时渲染 `qword ptr`）。
-  IMov : Operand -> Operand -> Instr
+  IMov : Operand -> Operand -> Op
   -- | `mov <reg32>, dword ptr <op>`（读 32 位原子/状态字）。
-  IMov32 : Reg -> Operand -> Instr
+  IMov32 : Reg -> Operand -> Op
   -- | `mov dword ptr <op>, <reg32>`。
-  IMov32Mem : Operand -> Reg -> Instr
+  IMov32Mem : Operand -> Reg -> Op
   -- | `cmp dword ptr <op>, imm32`。
-  ICmp32 : Operand -> Int -> Instr
+  ICmp32 : Operand -> Int -> Op
   -- | `lock cmpxchg dword ptr <op>, <reg32>`（expected 在 eax）。
-  ILockCmpxchg32 : Operand -> Reg -> Instr
+  ILockCmpxchg32 : Operand -> Reg -> Op
   -- | `lock cmpxchg qword ptr <op>, <reg>`（expected 在 rax）。
-  ILockCmpxchg64 : Operand -> Reg -> Instr
+  ILockCmpxchg64 : Operand -> Reg -> Op
   -- | `lock xadd qword ptr <op>, <reg>`（原子交换后相加：`reg` 收旧值，内存收旧值 + `reg`）。
-  ILockXadd64 : Operand -> Reg -> Instr
+  ILockXadd64 : Operand -> Reg -> Op
   -- | `xchg dword ptr <op>, <reg32>`（隐式 lock，返回旧值）。
-  IXchg32 : Operand -> Reg -> Instr
+  IXchg32 : Operand -> Reg -> Op
   -- | `xchg qword ptr <op>, <reg>`（隐式 lock，seq_cst store）。
-  IXchg64 : Operand -> Reg -> Instr
+  IXchg64 : Operand -> Reg -> Op
   -- | `lock bts qword ptr <op>, imm`（原子置位，CF = 原来的那一位）。
-  ILockBts : Operand -> Int -> Instr
+  ILockBts : Operand -> Int -> Op
   -- | `lock inc dword ptr <op>` / `lock dec qword ptr <op>`。
-  ILockInc32 : Operand -> Instr
-  ILockInc64 : Operand -> Instr
-  ILockDec64 : Operand -> Instr
+  ILockInc32 : Operand -> Op
+  ILockInc64 : Operand -> Op
+  ILockDec64 : Operand -> Op
   -- | `mov <reg>, qword ptr fs:[off]`（当前线程 线程块字段）。
-  IMovFsLoad : Reg -> ThreadBlockField -> Instr
+  IMovFsLoad : Reg -> ThreadBlockField -> Op
   -- | `mov qword ptr fs:[off], <reg>`。
-  IMovFsStore : ThreadBlockField -> Reg -> Instr
+  IMovFsStore : ThreadBlockField -> Reg -> Op
   -- | `mov byte ptr <op>, imm8`（字符串缓冲写入）。
-  IMovByteOp : Operand -> Int -> Instr
+  IMovByteOp : Operand -> Int -> Op
   -- | `mov byte ptr <op>, r8`（字符串缓冲写入）。
-  IMovByteRegOp : Operand -> Reg -> Instr
+  IMovByteRegOp : Operand -> Reg -> Op
   -- | `movzx dst, byte ptr <op>`（读字符串字节）。
-  IMovzx : Reg -> Operand -> Instr
+  IMovzx : Reg -> Operand -> Op
   -- | `movzx rax, al`（`setcc` 之后把 Bool 变成 0/1）。
-  IMovzxAl : Instr
+  IMovzxAl : Op
   -- | `lea reg, [rip + label]`（只读数据）。
-  ILea : Reg -> String -> Instr
+  ILea : Reg -> String -> Op
   -- | `lea reg, [base + off]`。
-  ILeaMem : Reg -> Reg -> Int -> Instr
+  ILeaMem : Reg -> Reg -> Int -> Op
   -- | `lea dst, [base + base*scale + off]`（乘加强度削减用；scale ∈ 1/2/4/8）。
-  ILeaScale : Reg -> Reg -> Int -> Int -> Instr
+  ILeaScale : Reg -> Reg -> Int -> Int -> Op
   -- | `op rax, operand`。
-  IBin : String -> Operand -> Instr
+  IBin : String -> Operand -> Op
   -- | `op reg, operand`。
-  IBinReg : String -> Reg -> Operand -> Instr
+  IBinReg : String -> Reg -> Operand -> Op
   -- | `cmp dst, src`。
-  ICmp : Operand -> Operand -> Instr
+  ICmp : Operand -> Operand -> Op
   -- | `cmovcc dst, src`（`dst` 必须是寄存器；`src` 是寄存器/内存）。
-  ICmov : String -> Reg -> Operand -> Instr
+  ICmov : String -> Reg -> Operand -> Op
   -- | `test r1, r2`。
-  ITest : Reg -> Reg -> Instr
+  ITest : Reg -> Reg -> Op
   -- | `setcc reg8`（结果只有 0/1，需配合 `IMovzxAl`）。
-  ISetcc : String -> Reg -> Instr
+  ISetcc : String -> Reg -> Op
   -- | `neg reg`。
-  INeg : Reg -> Instr
+  INeg : Reg -> Op
   -- | `cqo`（idiv 前置）。
-  ICqo : Instr
+  ICqo : Op
   -- | `idiv reg`（有符号）。
-  IDiv : Reg -> Instr
+  IDiv : Reg -> Op
   -- | `div reg`（无符号）。
-  IDivUnsigned : Reg -> Instr
+  IDivUnsigned : Reg -> Op
   -- | `imul reg`（单操作数：`rdx:rax <- rax * reg`，有符号高半）。
-  IMulSigned : Reg -> Instr
+  IMulSigned : Reg -> Op
   -- | `rep movsb`（rdi=目的、rsi=源、rcx=字节数）。
-  IRepMovsb : Instr
+  IRepMovsb : Op
   -- | `repe cmpsb`（rdi/rsi 为两段字节，rcx=字节数；相等时 ZF=1）。
-  IRepeCmpsb : Instr
+  IRepeCmpsb : Op
   -- | 标签定义。
-  ILabel : String -> Instr
+  ILabel : String -> Op
   -- | `jmp label`。
-  IJmp : String -> Instr
+  IJmp : String -> Op
   -- | `jmp reg`（续延恢复时的非局部跳转）。
-  IJmpReg : Reg -> Instr
+  IJmpReg : Reg -> Op
   -- | `jcc label`。
-  IJcc : String -> String -> Instr
+  IJcc : String -> String -> Op
+  -- | `movsd xmm<n>, qword ptr <op>`。
+  IXmmLoad : Int -> Operand -> Op
+  -- | `movsd qword ptr <op>, xmm<n>`。
+  IXmmStore : Operand -> Int -> Op
+  -- | `cvtsi2sd xmm<n>, <reg>`（Int -> double）。
+  IXmmFromInt : Int -> Reg -> Op
+  -- | `cvttsd2si <reg>, xmm<n>`（double -> Int，向零截断）。
+  IXmmToInt : Reg -> Int -> Op
+  -- | 双精度二元指令：`<op>sd xmm<dst>, xmm<src>`。
+  IXmmBin : String -> Int -> Int -> Op
+  -- | 双精度一元指令：`<op>sd xmm<n>, xmm<n>`。
+  IXmmUnop : String -> Int -> Op
+  -- | `ucomisd xmm<a>, xmm<b>`。
+  IXmmCmp : Int -> Int -> Op
+  -- | 浮点比较的**掩码**形式：`<op> xmm<dst>, xmm<src>`，低 64 位写成全 1 / 全 0。
+  --   正向谓词（`cmpltsd` / `cmplesd` / `cmpgtsd` / `cmpgesd` / `cmpeqsd`）表示
+  --   「条件成立」，反向谓词（`cmpnlt…` 等）表示「条件不成立」。
+  IXmmCmpMask : String -> Int -> Int -> Op
+  -- | 同上，右操作数直接取自 `.rodata`（`<op> xmm<dst>, qword ptr <op>`）。
+  IXmmCmpMaskMem : String -> Int -> Operand -> Op
+  -- | 128 位按位二元指令：`andpd` / `andnpd` / `orpd`（掩码选择用）。
+  IXmmMaskBin : String -> Int -> Int -> Op
+  -- | `movapd xmm<dst>, xmm<src>`（寄存器间搬 128 位；只关心低 64 位时也够用）。
+  IXmmMov : Int -> Int -> Op
+  -- | `<op>sd xmm<dst>, qword ptr <op>`：右操作数直接取自 `.rodata` 常量，省掉一次装填。
+  IXmmBinMem : String -> Int -> Operand -> Op
+  -- | `mov r32, r32`：写低 32 位并零扩展，等价于 `and r, 0xFFFF_FFFF`。
+  ITrunc32 : Reg -> Op
+  -- | `movq <reg>, xmm<n>`（按位搬 64 位）。
+  IXmmToReg : Reg -> Int -> Op
+  -- | `movq xmm<n>, <reg>`（按位搬 64 位）。
+  IXmmFromReg : Int -> Reg -> Op
+  -- | `ret`。
+  IRet : Op
+  -- | `syscall`。
+  ISyscall : Op
+  -- | `push reg` / `pop reg`。
+  IPush : Reg -> Op
+  IPop : Reg -> Op
+  -- | 空指令（保留给生成器的占位/调试）。
+  INop : Op
+  -- | 跳转表条目：`.quad label`（native 固定 no-pie 链接，绝对地址可直接用）。
+  IQuadLabel : String -> Op
+  -- | `jmp qword ptr [operand]`（跳转表）。
+  IJmpMem : Operand -> Op
+  -- | `.p2align n`。
+  IAlign : Int -> Op
+
+-- | 完整指令：普通指令与调用层分开；`Op` 里不可能出现调用。
+export data Instr(..) : Type where
+  IOp : Op -> Instr
   -- | `call label`。
   ICall : String -> Instr
   -- | `call reg`（寄存器里的代码指针；闭包调用）。
   ICallReg : Reg -> Instr
-  -- | `movsd xmm<n>, qword ptr <op>`。
-  IXmmLoad : Int -> Operand -> Instr
-  -- | `movsd qword ptr <op>, xmm<n>`。
-  IXmmStore : Operand -> Int -> Instr
-  -- | `cvtsi2sd xmm<n>, <reg>`（Int -> double）。
-  IXmmFromInt : Int -> Reg -> Instr
-  -- | `cvttsd2si <reg>, xmm<n>`（double -> Int，向零截断）。
-  IXmmToInt : Reg -> Int -> Instr
-  -- | 双精度二元指令：`<op>sd xmm<dst>, xmm<src>`。
-  IXmmBin : String -> Int -> Int -> Instr
-  -- | 双精度一元指令：`<op>sd xmm<n>, xmm<n>`。
-  IXmmUnop : String -> Int -> Instr
-  -- | `ucomisd xmm<a>, xmm<b>`。
-  IXmmCmp : Int -> Int -> Instr
-  -- | 浮点比较的**掩码**形式：`<op> xmm<dst>, xmm<src>`，低 64 位写成全 1 / 全 0。
-  --   正向谓词（`cmpltsd` / `cmplesd` / `cmpgtsd` / `cmpgesd` / `cmpeqsd`）表示
-  --   「条件成立」，反向谓词（`cmpnlt…` 等）表示「条件不成立」。
-  IXmmCmpMask : String -> Int -> Int -> Instr
-  -- | 同上，右操作数直接取自 `.rodata`（`<op> xmm<dst>, qword ptr <op>`）。
-  IXmmCmpMaskMem : String -> Int -> Operand -> Instr
-  -- | 128 位按位二元指令：`andpd` / `andnpd` / `orpd`（掩码选择用）。
-  IXmmMaskBin : String -> Int -> Int -> Instr
-  -- | `movapd xmm<dst>, xmm<src>`（寄存器间搬 128 位；只关心低 64 位时也够用）。
-  IXmmMov : Int -> Int -> Instr
-  -- | `<op>sd xmm<dst>, qword ptr <op>`：右操作数直接取自 `.rodata` 常量，省掉一次装填。
-  IXmmBinMem : String -> Int -> Operand -> Instr
-  -- | `mov r32, r32`：写低 32 位并零扩展，等价于 `and r, 0xFFFF_FFFF`。
-  ITrunc32 : Reg -> Instr
-  -- | `movq <reg>, xmm<n>`（按位搬 64 位）。
-  IXmmToReg : Reg -> Int -> Instr
-  -- | `movq xmm<n>, <reg>`（按位搬 64 位）。
-  IXmmFromReg : Int -> Reg -> Instr
-  -- | `ret`。
-  IRet : Instr
-  -- | `syscall`。
-  ISyscall : Instr
-  -- | `push reg` / `pop reg`。
-  IPush : Reg -> Instr
-  IPop : Reg -> Instr
-  -- | 空指令（保留给生成器的占位/调试）。
-  INop : Instr
-  -- | 跳转表条目：`.quad label`（native 固定 no-pie 链接，绝对地址可直接用）。
-  IQuadLabel : String -> Instr
-  -- | `jmp qword ptr [operand]`（跳转表）。
-  IJmpMem : Operand -> Instr
-  -- | `.p2align n`。
-  IAlign : Int -> Instr
 
 -- ---------------------------------------------------------------
 -- 指令的读写集合（闭包 / 校验共用的唯一枚举）
@@ -356,71 +360,75 @@ nativeCalleeSavedRegs = [Rbx, R12, R13, R14, R15]
 
 -- | 指令写到的通用寄存器（含隐式写入：调用 / 除法 / `rep` / 原子操作）。
 export instrWrittenRegs : Instr -> List Reg
-instrWrittenRegs (IMov (OpReg d) _) = [d]
-instrWrittenRegs (IMov32 d _) = [d]
-instrWrittenRegs (IMovzx d _) = [d]
-instrWrittenRegs IMovzxAl = [Rax]
-instrWrittenRegs (ILeaMem d _ _) = [d]
-instrWrittenRegs (ILea d _) = [d]
-instrWrittenRegs (ILeaScale d _ _ _) = [d]
-instrWrittenRegs (IBin _ _) = [Rax]
-instrWrittenRegs (IBinReg _ d _) = [d]
-instrWrittenRegs (ICmov _ d _) = [d]
-instrWrittenRegs (ISetcc _ d) = [d]
-instrWrittenRegs (INeg d) = [d]
-instrWrittenRegs (IPop d) = [d]
-instrWrittenRegs (ITrunc32 d) = [d]
-instrWrittenRegs (IMovFsLoad d _) = [d]
-instrWrittenRegs (IXmmToReg d _) = [d]
-instrWrittenRegs (IXmmToInt d _) = [d]
 instrWrittenRegs (ICall _) = nativeCallerSavedRegs
 instrWrittenRegs (ICallReg _) = nativeCallerSavedRegs
-instrWrittenRegs ISyscall = nativeCallerSavedRegs
-instrWrittenRegs (IMulSigned _) = [Rax, Rdx]
-instrWrittenRegs (IDiv _) = [Rax, Rdx]
-instrWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
-instrWrittenRegs ICqo = [Rdx]
-instrWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
-instrWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
-instrWrittenRegs (ILockCmpxchg32 _ _) = [Rax]
-instrWrittenRegs (ILockCmpxchg64 _ _) = [Rax]
-instrWrittenRegs (ILockXadd64 _ r) = [r]
-instrWrittenRegs (IXchg32 _ r) = [r]
-instrWrittenRegs (IXchg64 _ r) = [r]
--- 其余指令不写通用寄存器。
--- vuna-check: disable-next-line UN_CatchAllHidesCtor
-instrWrittenRegs _ = []
+instrWrittenRegs (IOp op) = opWrittenRegs op
+
+-- | 普通指令写到的通用寄存器。
+opWrittenRegs : Op -> List Reg
+opWrittenRegs (IMov (OpReg d) _) = [d]
+opWrittenRegs (IMov32 d _) = [d]
+opWrittenRegs (IMovzx d _) = [d]
+opWrittenRegs IMovzxAl = [Rax]
+opWrittenRegs (ILeaMem d _ _) = [d]
+opWrittenRegs (ILea d _) = [d]
+opWrittenRegs (ILeaScale d _ _ _) = [d]
+opWrittenRegs (IBin _ _) = [Rax]
+opWrittenRegs (IBinReg _ d _) = [d]
+opWrittenRegs (ICmov _ d _) = [d]
+opWrittenRegs (ISetcc _ d) = [d]
+opWrittenRegs (INeg d) = [d]
+opWrittenRegs (IPop d) = [d]
+opWrittenRegs (ITrunc32 d) = [d]
+opWrittenRegs (IMovFsLoad d _) = [d]
+opWrittenRegs (IXmmToReg d _) = [d]
+opWrittenRegs (IXmmToInt d _) = [d]
+opWrittenRegs ISyscall = nativeCallerSavedRegs
+opWrittenRegs (IMulSigned _) = [Rax, Rdx]
+opWrittenRegs (IDiv _) = [Rax, Rdx]
+opWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
+opWrittenRegs ICqo = [Rdx]
+opWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
+opWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
+opWrittenRegs (ILockCmpxchg32 _ _) = [Rax]
+opWrittenRegs (ILockCmpxchg64 _ _) = [Rax]
+opWrittenRegs (ILockXadd64 _ r) = [r]
+opWrittenRegs (IXchg32 _ r) = [r]
+opWrittenRegs (IXchg64 _ r) = [r]
+opWrittenRegs _ = []
 
 -- | 指令里的操作数（内存基址、`rip` 目标都从这里取；含隐式操作数）。
 export instrOperands : Instr -> List Operand
-instrOperands (IMov a b) = [a, b]
-instrOperands (IMov32 _ op) = [op]
-instrOperands (IMov32Mem op _) = [op]
-instrOperands (ICmp32 op _) = [op]
-instrOperands (ILockCmpxchg32 op _) = [op]
-instrOperands (ILockCmpxchg64 op _) = [op]
-instrOperands (ILockXadd64 op _) = [op]
-instrOperands (IXchg32 op _) = [op]
-instrOperands (IXchg64 op _) = [op]
-instrOperands (ILockBts op _) = [op]
-instrOperands (ILockInc32 op) = [op]
-instrOperands (ILockInc64 op) = [op]
-instrOperands (ILockDec64 op) = [op]
-instrOperands (IMovByteOp op _) = [op]
-instrOperands (IMovByteRegOp op _) = [op]
-instrOperands (IMovzx _ src) = [src]
-instrOperands (IBin _ op) = [op]
-instrOperands (IBinReg _ _ op) = [op]
-instrOperands (ICmp a b) = [a, b]
-instrOperands (ICmov _ _ src) = [src]
-instrOperands (IJmpMem op) = [op]
-instrOperands (IXmmLoad _ op) = [op]
-instrOperands (IXmmStore op _) = [op]
-instrOperands (IXmmBinMem _ _ src) = [src]
-instrOperands (IXmmCmpMaskMem _ _ src) = [src]
--- 其余指令没有内存 / `rip` 操作数（`fs` 字段访问走 `IMovFs*` 的 `ThreadBlockField`）。
--- vuna-check: disable-next-line UN_CatchAllHidesCtor
+instrOperands (IOp op) = opOperands op
 instrOperands _ = []
+
+opOperands : Op -> List Operand
+opOperands (IMov a b) = [a, b]
+opOperands (IMov32 _ op) = [op]
+opOperands (IMov32Mem op _) = [op]
+opOperands (ICmp32 op _) = [op]
+opOperands (ILockCmpxchg32 op _) = [op]
+opOperands (ILockCmpxchg64 op _) = [op]
+opOperands (ILockXadd64 op _) = [op]
+opOperands (IXchg32 op _) = [op]
+opOperands (IXchg64 op _) = [op]
+opOperands (ILockBts op _) = [op]
+opOperands (ILockInc32 op) = [op]
+opOperands (ILockInc64 op) = [op]
+opOperands (ILockDec64 op) = [op]
+opOperands (IMovByteOp op _) = [op]
+opOperands (IMovByteRegOp op _) = [op]
+opOperands (IMovzx _ src) = [src]
+opOperands (IBin _ op) = [op]
+opOperands (IBinReg _ _ op) = [op]
+opOperands (ICmp a b) = [a, b]
+opOperands (ICmov _ _ src) = [src]
+opOperands (IJmpMem op) = [op]
+opOperands (IXmmLoad _ op) = [op]
+opOperands (IXmmStore op _) = [op]
+opOperands (IXmmBinMem _ _ src) = [src]
+opOperands (IXmmCmpMaskMem _ _ src) = [src]
+opOperands _ = []
 
 -- | 指令的操作数里出现的内存基址。
 export instrMemRefs : Instr -> List MemRef
@@ -456,7 +464,7 @@ export record NativeFunc(..) where
 -- | 函数体里是否直接发 syscall（手写运行时叶子 / 自带寄存器约定）。
 export hasSyscall : List Instr -> Bool
 hasSyscall [] = False
-hasSyscall (ISyscall :: _) = True
+hasSyscall (IOp ISyscall :: _) = True
 hasSyscall (_ :: rest) = hasSyscall rest
 
 -- | 只读数据：标签 + 原始文本（无长度头；只用于运行时常量）。

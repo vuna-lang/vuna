@@ -75,13 +75,13 @@ collectMaybe ((Just x) :: rest) = x :: collectMaybe rest
 -- | 指令在**值位置**引用的帧槽（读和写都算，只用于计分）。
 --   `movzx` / `mov byte` 的源是字符串字节，不是标量槽，因此不计也不改写。
 instrSlotOffs : Instr -> List Int
-instrSlotOffs (IMov a b) = collectMaybe [slotOffOf a, slotOffOf b]
-instrSlotOffs (IBin _ src) = collectMaybe [slotOffOf src]
-instrSlotOffs (IBinReg _ _ src) = collectMaybe [slotOffOf src]
-instrSlotOffs (ICmp a b) = collectMaybe [slotOffOf a, slotOffOf b]
-instrSlotOffs (ICmov _ _ src) = collectMaybe [slotOffOf src]
-instrSlotOffs (IXmmLoad _ src) = collectMaybe [slotOffOf src]
-instrSlotOffs (IXmmStore op _) = collectMaybe [slotOffOf op]
+instrSlotOffs ((IOp (IMov a b))) = collectMaybe [slotOffOf a, slotOffOf b]
+instrSlotOffs ((IOp (IBin _ src))) = collectMaybe [slotOffOf src]
+instrSlotOffs ((IOp (IBinReg _ _ src))) = collectMaybe [slotOffOf src]
+instrSlotOffs ((IOp (ICmp a b))) = collectMaybe [slotOffOf a, slotOffOf b]
+instrSlotOffs ((IOp (ICmov _ _ src))) = collectMaybe [slotOffOf src]
+instrSlotOffs ((IOp (IXmmLoad _ src))) = collectMaybe [slotOffOf src]
+instrSlotOffs ((IOp (IXmmStore op _))) = collectMaybe [slotOffOf op]
 instrSlotOffs _ = []
 
 -- | 槽 → 访问次数，一次遍历算好（逐候选各扫一遍 `instrs` 是 O(候选 × 指令数)，
@@ -148,13 +148,13 @@ substOperand reps op =
 
 -- | 只改写值位置的指令；`IMovzx` / `IMovByte*` 的字节操作数保持原样。
 mapValueOperands : (Operand -> Operand) -> Instr -> Instr
-mapValueOperands f (IMov a b) = IMov (f a) (f b)
-mapValueOperands f (IBin op src) = IBin op (f src)
-mapValueOperands f (IBinReg op dst src) = IBinReg op dst (f src)
-mapValueOperands f (ICmp a b) = ICmp (f a) (f b)
-mapValueOperands f (ICmov cc dst src) = ICmov cc dst (f src)
-mapValueOperands f (IXmmLoad n src) = IXmmLoad n (f src)
-mapValueOperands f (IXmmStore op n) = IXmmStore (f op) n
+mapValueOperands f ((IOp (IMov a b))) = (IOp (IMov (f a) (f b)))
+mapValueOperands f ((IOp (IBin op src))) = (IOp (IBin op (f src)))
+mapValueOperands f ((IOp (IBinReg op dst src))) = (IOp (IBinReg op dst (f src)))
+mapValueOperands f ((IOp (ICmp a b))) = (IOp (ICmp (f a) (f b)))
+mapValueOperands f ((IOp (ICmov cc dst src))) = (IOp (ICmov cc dst (f src)))
+mapValueOperands f ((IOp (IXmmLoad n src))) = (IOp (IXmmLoad n (f src)))
+mapValueOperands f ((IOp (IXmmStore op n))) = (IOp (IXmmStore (f op) n))
 mapValueOperands _ i = i
 
 -- ---------------------------------------------------------------
@@ -178,11 +178,11 @@ isChainDstReg : Reg -> Bool
 isChainDstReg r = isPromotedReg r || isArgReg r
 
 blockBoundary : Instr -> Bool
-blockBoundary (ILabel _) = True
-blockBoundary (IJmp _) = True
-blockBoundary (IJmpReg _) = True
-blockBoundary (IJcc _ _) = True
-blockBoundary IRet = True
+blockBoundary ((IOp (ILabel _))) = True
+blockBoundary ((IOp (IJmp _))) = True
+blockBoundary ((IOp (IJmpReg _))) = True
+blockBoundary ((IOp (IJcc _ _))) = True
+blockBoundary (IOp IRet) = True
 blockBoundary (ICall _) = True
 blockBoundary (ICallReg _) = True
 blockBoundary _ = False
@@ -210,40 +210,40 @@ replaceReg : Reg -> Reg -> Reg -> Reg
 replaceReg s src x = if sameReg s x then src else x
 
 replaceInstrReg : Reg -> Reg -> Instr -> Instr
-replaceInstrReg s src (IMov a b) = IMov (replaceOperandReg s src a) (replaceOperandReg s src b)
-replaceInstrReg s src (IMovzx d o) = IMovzx d (replaceOperandReg s src o)
-replaceInstrReg s src (ILeaMem d base off) = ILeaMem d (if sameReg s base then src else base) off
-replaceInstrReg s src (ILeaScale d base scale off) =
-  ILeaScale d (if sameReg s base then src else base) scale off
-replaceInstrReg s src (ITrunc32 d) = ITrunc32 (if sameReg s d then src else d)
-replaceInstrReg s src (IBin op o) = IBin op (replaceOperandReg s src o)
-replaceInstrReg s src (IBinReg op d o) = IBinReg op d (replaceOperandReg s src o)
-replaceInstrReg s src (ICmp a b) = ICmp (replaceOperandReg s src a) (replaceOperandReg s src b)
-replaceInstrReg s src (ICmov c d o) = ICmov c d (replaceOperandReg s src o)
-replaceInstrReg s src (IXmmLoad n o) = IXmmLoad n (replaceOperandReg s src o)
-replaceInstrReg s src (IXmmStore o n) = IXmmStore (replaceOperandReg s src o) n
-replaceInstrReg s src (IMov32 d o) = IMov32 d (replaceOperandReg s src o)
-replaceInstrReg s src (IMov32Mem o x) = IMov32Mem (replaceOperandReg s src o) (replaceReg s src x)
-replaceInstrReg s src (ICmp32 o imm) = ICmp32 (replaceOperandReg s src o) imm
-replaceInstrReg s src (ILockCmpxchg32 o x) =
-  ILockCmpxchg32 (replaceOperandReg s src o) (replaceReg s src x)
-replaceInstrReg s src (ILockCmpxchg64 o x) =
-  ILockCmpxchg64 (replaceOperandReg s src o) (replaceReg s src x)
-replaceInstrReg s src (ILockXadd64 o x) =
-  ILockXadd64 (replaceOperandReg s src o) (replaceReg s src x)
-replaceInstrReg s src (IXchg32 o x) = IXchg32 (replaceOperandReg s src o) (replaceReg s src x)
-replaceInstrReg s src (IXchg64 o x) = IXchg64 (replaceOperandReg s src o) (replaceReg s src x)
-replaceInstrReg s src (ILockBts o imm) = ILockBts (replaceOperandReg s src o) imm
-replaceInstrReg s src (ILockInc32 o) = ILockInc32 (replaceOperandReg s src o)
-replaceInstrReg s src (ILockInc64 o) = ILockInc64 (replaceOperandReg s src o)
-replaceInstrReg s src (ILockDec64 o) = ILockDec64 (replaceOperandReg s src o)
-replaceInstrReg s src (IMovFsStore off x) = IMovFsStore off (replaceReg s src x)
-replaceInstrReg s src (IMovByteOp o imm) = IMovByteOp (replaceOperandReg s src o) imm
-replaceInstrReg s src (IMovByteRegOp o x) =
-  IMovByteRegOp (replaceOperandReg s src o) (replaceReg s src x)
-replaceInstrReg s src (IDiv x) = IDiv (replaceReg s src x)
-replaceInstrReg s src (IDivUnsigned x) = IDivUnsigned (replaceReg s src x)
-replaceInstrReg s src (IMulSigned x) = IMulSigned (replaceReg s src x)
+replaceInstrReg s src ((IOp (IMov a b))) = (IOp (IMov (replaceOperandReg s src a) (replaceOperandReg s src b)))
+replaceInstrReg s src ((IOp (IMovzx d o))) = (IOp (IMovzx d (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (ILeaMem d base off))) = (IOp (ILeaMem d (if sameReg s base then src else base) off))
+replaceInstrReg s src ((IOp (ILeaScale d base scale off))) =
+  (IOp (ILeaScale d (if sameReg s base then src else base) scale off))
+replaceInstrReg s src ((IOp (ITrunc32 d))) = (IOp (ITrunc32 (if sameReg s d then src else d)))
+replaceInstrReg s src ((IOp (IBin op o))) = (IOp (IBin op (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (IBinReg op d o))) = (IOp (IBinReg op d (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (ICmp a b))) = (IOp (ICmp (replaceOperandReg s src a) (replaceOperandReg s src b)))
+replaceInstrReg s src ((IOp (ICmov c d o))) = (IOp (ICmov c d (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (IXmmLoad n o))) = (IOp (IXmmLoad n (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (IXmmStore o n))) = (IOp (IXmmStore (replaceOperandReg s src o) n))
+replaceInstrReg s src ((IOp (IMov32 d o))) = (IOp (IMov32 d (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (IMov32Mem o x))) = (IOp (IMov32Mem (replaceOperandReg s src o) (replaceReg s src x)))
+replaceInstrReg s src ((IOp (ICmp32 o imm))) = (IOp (ICmp32 (replaceOperandReg s src o) imm))
+replaceInstrReg s src ((IOp (ILockCmpxchg32 o x))) =
+  (IOp (ILockCmpxchg32 (replaceOperandReg s src o) (replaceReg s src x)))
+replaceInstrReg s src ((IOp (ILockCmpxchg64 o x))) =
+  (IOp (ILockCmpxchg64 (replaceOperandReg s src o) (replaceReg s src x)))
+replaceInstrReg s src ((IOp (ILockXadd64 o x))) =
+  (IOp (ILockXadd64 (replaceOperandReg s src o) (replaceReg s src x)))
+replaceInstrReg s src ((IOp (IXchg32 o x))) = (IOp (IXchg32 (replaceOperandReg s src o) (replaceReg s src x)))
+replaceInstrReg s src ((IOp (IXchg64 o x))) = (IOp (IXchg64 (replaceOperandReg s src o) (replaceReg s src x)))
+replaceInstrReg s src ((IOp (ILockBts o imm))) = (IOp (ILockBts (replaceOperandReg s src o) imm))
+replaceInstrReg s src ((IOp (ILockInc32 o))) = (IOp (ILockInc32 (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (ILockInc64 o))) = (IOp (ILockInc64 (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (ILockDec64 o))) = (IOp (ILockDec64 (replaceOperandReg s src o)))
+replaceInstrReg s src ((IOp (IMovFsStore off x))) = (IOp (IMovFsStore off (replaceReg s src x)))
+replaceInstrReg s src ((IOp (IMovByteOp o imm))) = (IOp (IMovByteOp (replaceOperandReg s src o) imm))
+replaceInstrReg s src ((IOp (IMovByteRegOp o x))) =
+  (IOp (IMovByteRegOp (replaceOperandReg s src o) (replaceReg s src x)))
+replaceInstrReg s src ((IOp (IDiv x))) = (IOp (IDiv (replaceReg s src x)))
+replaceInstrReg s src ((IOp (IDivUnsigned x))) = (IOp (IDivUnsigned (replaceReg s src x)))
+replaceInstrReg s src ((IOp (IMulSigned x))) = (IOp (IMulSigned (replaceReg s src x)))
 replaceInstrReg _ _ i = i
 
 scratchFreeAfter : Reg -> List Instr -> Bool
@@ -257,8 +257,8 @@ scratchFreeAfter r (i :: rest) =
     case i of
       -- 条件跳转的 fall-through 仍会读 `r`；标签可能被别处跳入。两者都不能
       -- 当作活跃区间结束，否则折叠会删掉仍被后继指令使用的 scratch 拷贝。
-      IJcc _ _ => False
-      ILabel _ => False
+      (IOp (IJcc _ _)) => False
+      (IOp (ILabel _)) => False
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => if blockBoundary i then True else scratchFreeAfter r rest
 
@@ -266,7 +266,7 @@ scratchFoldPass : List Instr -> List Instr
 scratchFoldPass [] = []
 scratchFoldPass (i :: rest) =
   case i of
-    IMov (OpReg s) (OpReg src) =>
+    (IOp (IMov (OpReg s) (OpReg src))) =>
       case rest of
         next :: more =>
           if isScratchReg s && not (sameReg s src) && instrReadsReg s next && not (instrWritesReg s next) && scratchFreeAfter s more then
@@ -282,21 +282,21 @@ scratchFoldPass (i :: rest) =
     _ => i :: scratchFoldPass rest
 
 isRaxMiddle : Instr -> Bool
-isRaxMiddle (IBinReg _ Rax _) = True
-isRaxMiddle (IBin _ _) = True
-isRaxMiddle (IMov (OpReg r) _) = isScratchReg r
-isRaxMiddle (IBinReg _ r _) = isScratchReg r
+isRaxMiddle ((IOp (IBinReg _ Rax _))) = True
+isRaxMiddle ((IOp (IBin _ _))) = True
+isRaxMiddle ((IOp (IMov (OpReg r) _))) = isScratchReg r
+isRaxMiddle ((IOp (IBinReg _ r _))) = isScratchReg r
 isRaxMiddle _ = False
 
 middleOperandUses : Reg -> Instr -> Bool
-middleOperandUses r (IBinReg _ _ o) = operandUsesReg r o
-middleOperandUses r (IBin _ o) = operandUsesReg r o
-middleOperandUses r (IMov _ o) = operandUsesReg r o
+middleOperandUses r ((IOp (IBinReg _ _ o))) = operandUsesReg r o
+middleOperandUses r ((IOp (IBin _ o))) = operandUsesReg r o
+middleOperandUses r ((IOp (IMov _ o))) = operandUsesReg r o
 middleOperandUses _ _ = True
 
 retargetRax : Reg -> Instr -> Instr
-retargetRax d (IBinReg op Rax o) = IBinReg op d o
-retargetRax d (IBin op o) = IBinReg op d o
+retargetRax d ((IOp (IBinReg op Rax o))) = (IOp (IBinReg op d o))
+retargetRax d ((IOp (IBin op o))) = (IOp (IBinReg op d o))
 retargetRax _ i = i
 
 takeRaxChain : Int -> List Instr -> List Instr -> Maybe (Reg, List Instr, List Instr)
@@ -306,7 +306,7 @@ takeRaxChain fuel acc (i :: rest) =
     Nothing
   else
     case i of
-      IMov (OpReg d) (OpReg Rax) => if isChainDstReg d && not (anyMiddleTouches d acc) && not (anyMiddleTouches Rax acc) then Just (d, reverse acc, rest) else Nothing
+      (IOp (IMov (OpReg d) (OpReg Rax))) => if isChainDstReg d && not (anyMiddleTouches d acc) && not (anyMiddleTouches Rax acc) then Just (d, reverse acc, rest) else Nothing
       _ => if isRaxMiddle i then takeRaxChain (fuel - 1) (i :: acc) rest else Nothing
 
 anyMiddleTouches : Reg -> List Instr -> Bool
@@ -326,11 +326,11 @@ raxChainFuel fuel (i :: rest) =
     i :: rest
   else
     case i of
-      IMov (OpReg Rax) (OpReg src) =>
+      (IOp (IMov (OpReg Rax) (OpReg src))) =>
         case takeRaxChain 16 [] rest of
           Just (d, middle, rest1) =>
             let
-              init = if sameReg src d then [] else [IMov (OpReg d) (OpReg src)]
+              init = if sameReg src d then [] else [(IOp (IMov (OpReg d) (OpReg src)))]
             in if regFreeAhead Rax rest1 then append init $ append (map (retargetRax d) middle) $ raxChainFuel (fuel - 1) rest1 else i :: raxChainFuel (fuel - 1) rest
           Nothing => i :: raxChainFuel (fuel - 1) rest
       _ => i :: raxChainFuel (fuel - 1) rest
@@ -342,33 +342,33 @@ raxChainFuel fuel (i :: rest) =
 --   补 8 字节空洞，保持 `call` 前的 16 字节对齐。
 export prologueOf : List Reg -> List Instr
 prologueOf saved =
-  append (map IPush saved) (if odd (length saved) then [IBinReg "sub" Rsp (OpImm 8)] else [])
+  append (map (\r => IOp (IPush r)) saved) (if odd (length saved) then [(IOp (IBinReg "sub" Rsp (OpImm 8)))] else [])
 
 -- | epilogue / 尾调用的恢复序列（`pop rbp` 之后执行）。
 teardownInstrs : List Reg -> List Instr
 teardownInstrs saved =
   append
-    (if odd (length saved) then [IBinReg "add" Rsp (OpImm 8)] else [])
-    (map IPop (reverse saved))
+    (if odd (length saved) then [(IOp (IBinReg "add" Rsp (OpImm 8)))] else [])
+    (map (\r => IOp (IPop r)) (reverse saved))
 
 -- | 函数正常返回的 epilogue。
 export epilogueOf : List Reg -> List Instr
 epilogueOf saved =
-  append [IMov (OpReg Rsp) (OpReg Rbp), IPop Rbp] (append (teardownInstrs saved) [IRet])
+  append [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp))] (append (teardownInstrs saved) [(IOp IRet)])
 
 -- | 尾调用：`mov rsp, rbp; pop rbp; jmp …` 在这条序列的 `pop rbp` 之后插入恢复。
 restoreTailJumps : List Reg -> List Instr -> List Instr
 restoreTailJumps saved [] = []
 restoreTailJumps saved (i :: rest) =
   case i of
-    IPop Rbp =>
+    (IOp (IPop Rbp)) =>
       case rest of
-        (IJmp l) :: more =>
-          append [IPop Rbp] (append (teardownInstrs saved) (IJmp l :: restoreTailJumps saved more))
-        (IJmpReg r) :: more =>
+        ((IOp (IJmp l))) :: more =>
+          append [(IOp (IPop Rbp))] (append (teardownInstrs saved) ((IOp (IJmp l)) :: restoreTailJumps saved more))
+        ((IOp (IJmpReg r))) :: more =>
           append
-            [IPop Rbp]
-            (append (teardownInstrs saved) (IJmpReg r :: restoreTailJumps saved more))
+            [(IOp (IPop Rbp))]
+            (append (teardownInstrs saved) ((IOp (IJmpReg r)) :: restoreTailJumps saved more))
         _ => i :: restoreTailJumps saved rest
     _ => i :: restoreTailJumps saved rest
 
@@ -396,8 +396,8 @@ hasRepMov : List Instr -> Bool
 hasRepMov instrs = foldl (\acc, i => acc || repMovInstr i) False instrs
 
 repMovInstr : Instr -> Bool
-repMovInstr IRepMovsb = True
-repMovInstr IRepeCmpsb = True
+repMovInstr (IOp IRepMovsb) = True
+repMovInstr (IOp IRepeCmpsb) = True
 repMovInstr _ = False
 
 -- | 循环携带的标量槽可以直接住进它自己的来参寄存器（bind 变成自搬运），函数里没有
@@ -483,7 +483,7 @@ findSlotLoad : Int -> List Instr -> Maybe (List Instr, Reg, List Instr)
 findSlotLoad off (i :: rest) =
   if accessesSlot off i then
     case i of
-      IMov (OpReg d) (OpMem (PtrRef Rbp off2)) => if off2 == off then Just ([], d, rest) else Nothing
+      (IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off2)))) => if off2 == off then Just ([], d, rest) else Nothing
       _ => Nothing
   else
     case findSlotLoad off rest of
@@ -552,7 +552,7 @@ foldSlotOnce : HashMap Int Int -> Int -> List SpillSpan -> List Instr -> Maybe (
 foldSlotOnce _ _ _ [] = Nothing
 foldSlotOnce counts idx live (i :: rest) =
   case i of
-    IMov (OpMem (PtrRef Rbp off)) (OpReg src) =>
+    (IOp (IMov (OpMem (PtrRef Rbp off)) (OpReg src))) =>
       if off < 0 && isPromotedReg src && slotCountOf counts off == 2 then
         case findSlotLoad off rest of
           Just (pre, dst, _rest1) =>
@@ -560,7 +560,7 @@ foldSlotOnce counts idx live (i :: rest) =
               let
                 loadIdx = idx + 1 + length pre
               in case pickSpillTmp src dst pre live idx loadIdx of
-                Just t => Just (IMov (OpReg t) (OpReg src) :: replaceSlotLoad off t rest, SpillSpan t idx loadIdx off)
+                Just t => Just ((IOp (IMov (OpReg t) (OpReg src))) :: replaceSlotLoad off t rest, SpillSpan t idx loadIdx off)
                 Nothing => foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
             else
               foldSlotLift i (foldSlotOnce counts (idx + 1) live rest)
@@ -577,8 +577,8 @@ foldSlotLift i (Just p) = Just (i :: firstOf p, secondOf p)
 replaceSlotLoad : Int -> Reg -> List Instr -> List Instr
 replaceSlotLoad off t (i :: rest) =
   case i of
-    IMov (OpReg d) (OpMem (PtrRef Rbp off2)) =>
-      if off2 == off then IMov (OpReg d) (OpReg t) :: rest else i :: replaceSlotLoad off t rest
+    (IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off2)))) =>
+      if off2 == off then (IOp (IMov (OpReg d) (OpReg t))) :: rest else i :: replaceSlotLoad off t rest
     _ => i :: replaceSlotLoad off t rest
 replaceSlotLoad _ _ [] = []
 
@@ -652,37 +652,37 @@ cacheKillSlots offs cache = foldl (\acc, off => cacheDropSlot off acc) cache off
 
 -- | 这条指令写到的通用寄存器（含隐式写入：调用 / 除法 / `rep movsb` / 原子操作）。
 cacheWrittenRegs : Instr -> List Reg
-cacheWrittenRegs (IMov (OpReg d) _) = [d]
-cacheWrittenRegs (IMov32 d _) = [d]
-cacheWrittenRegs (IMovzx d _) = [d]
-cacheWrittenRegs IMovzxAl = [Rax]
-cacheWrittenRegs (ILeaMem d _ _) = [d]
-cacheWrittenRegs (ILea d _) = [d]
-cacheWrittenRegs (ILeaScale d _ _ _) = [d]
-cacheWrittenRegs (IBin _ _) = [Rax]
-cacheWrittenRegs (IBinReg _ d _) = [d]
-cacheWrittenRegs (ICmov _ d _) = [d]
-cacheWrittenRegs (ISetcc _ d) = [d]
-cacheWrittenRegs (INeg d) = [d]
-cacheWrittenRegs (IPop d) = [d]
-cacheWrittenRegs (ITrunc32 d) = [d]
-cacheWrittenRegs (IMovFsLoad d _) = [d]
-cacheWrittenRegs (IXmmToReg d _) = [d]
-cacheWrittenRegs (IXmmToInt d _) = [d]
+cacheWrittenRegs ((IOp (IMov (OpReg d) _))) = [d]
+cacheWrittenRegs ((IOp (IMov32 d _))) = [d]
+cacheWrittenRegs ((IOp (IMovzx d _))) = [d]
+cacheWrittenRegs (IOp IMovzxAl) = [Rax]
+cacheWrittenRegs ((IOp (ILeaMem d _ _))) = [d]
+cacheWrittenRegs ((IOp (ILea d _))) = [d]
+cacheWrittenRegs ((IOp (ILeaScale d _ _ _))) = [d]
+cacheWrittenRegs ((IOp (IBin _ _))) = [Rax]
+cacheWrittenRegs ((IOp (IBinReg _ d _))) = [d]
+cacheWrittenRegs ((IOp (ICmov _ d _))) = [d]
+cacheWrittenRegs ((IOp (ISetcc _ d))) = [d]
+cacheWrittenRegs ((IOp (INeg d))) = [d]
+cacheWrittenRegs ((IOp (IPop d))) = [d]
+cacheWrittenRegs ((IOp (ITrunc32 d))) = [d]
+cacheWrittenRegs ((IOp (IMovFsLoad d _))) = [d]
+cacheWrittenRegs ((IOp (IXmmToReg d _))) = [d]
+cacheWrittenRegs ((IOp (IXmmToInt d _))) = [d]
 cacheWrittenRegs (ICall _) = callerSavedRegs
 cacheWrittenRegs (ICallReg _) = callerSavedRegs
-cacheWrittenRegs ISyscall = callerSavedRegs
-cacheWrittenRegs (IMulSigned _) = [Rax, Rdx]
-cacheWrittenRegs (IDiv _) = [Rax, Rdx]
-cacheWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
-cacheWrittenRegs ICqo = [Rdx]
-cacheWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
-cacheWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
-cacheWrittenRegs (ILockCmpxchg32 _ _) = [Rax]
-cacheWrittenRegs (ILockCmpxchg64 _ _) = [Rax]
-cacheWrittenRegs (ILockXadd64 _ r) = [r]
-cacheWrittenRegs (IXchg32 _ r) = [r]
-cacheWrittenRegs (IXchg64 _ r) = [r]
+cacheWrittenRegs (IOp ISyscall) = callerSavedRegs
+cacheWrittenRegs ((IOp (IMulSigned _))) = [Rax, Rdx]
+cacheWrittenRegs ((IOp (IDiv _))) = [Rax, Rdx]
+cacheWrittenRegs ((IOp (IDivUnsigned _))) = [Rax, Rdx]
+cacheWrittenRegs (IOp ICqo) = [Rdx]
+cacheWrittenRegs (IOp IRepMovsb) = [Rcx, Rsi, Rdi]
+cacheWrittenRegs (IOp IRepeCmpsb) = [Rcx, Rsi, Rdi]
+cacheWrittenRegs ((IOp (ILockCmpxchg32 _ _))) = [Rax]
+cacheWrittenRegs ((IOp (ILockCmpxchg64 _ _))) = [Rax]
+cacheWrittenRegs ((IOp (ILockXadd64 _ r))) = [r]
+cacheWrittenRegs ((IOp (IXchg32 _ r))) = [r]
+cacheWrittenRegs ((IOp (IXchg64 _ r))) = [r]
 -- 其余指令不写通用寄存器。
 -- vuna-check: disable-next-line UN_CatchAllHidesCtor
 cacheWrittenRegs _ = []
@@ -693,20 +693,20 @@ callerSavedRegs = [Rax, Rcx, Rdx, Rsi, Rdi, R8, R9, R10, R11]
 
 -- | 这条指令写到的帧槽（本帧局部槽是负偏移；正偏移是来参区，只读）。
 cacheSlotWriteOffs : Instr -> List Int
-cacheSlotWriteOffs (IMov (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (IMov32Mem (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (IMovByteOp (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (IMovByteRegOp (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (IXmmStore (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (ILockCmpxchg32 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (ILockCmpxchg64 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (ILockXadd64 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (IXchg32 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (IXchg64 (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (ILockBts (OpMem (PtrRef Rbp off)) _) = negSlotOff off
-cacheSlotWriteOffs (ILockInc32 (OpMem (PtrRef Rbp off))) = negSlotOff off
-cacheSlotWriteOffs (ILockInc64 (OpMem (PtrRef Rbp off))) = negSlotOff off
-cacheSlotWriteOffs (ILockDec64 (OpMem (PtrRef Rbp off))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (IMov (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (IMov32Mem (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (IMovByteOp (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (IMovByteRegOp (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (IXmmStore (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (ILockCmpxchg32 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (ILockCmpxchg64 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (ILockXadd64 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (IXchg32 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (IXchg64 (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (ILockBts (OpMem (PtrRef Rbp off)) _))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (ILockInc32 (OpMem (PtrRef Rbp off))))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (ILockInc64 (OpMem (PtrRef Rbp off))))) = negSlotOff off
+cacheSlotWriteOffs ((IOp (ILockDec64 (OpMem (PtrRef Rbp off))))) = negSlotOff off
 -- 其余指令不写帧槽。
 -- vuna-check: disable-next-line UN_CatchAllHidesCtor
 cacheSlotWriteOffs _ = []
@@ -717,12 +717,12 @@ negSlotOff off = if off < 0 then [off] else []
 -- | 条件跳转不算边界：跳转本身不改寄存器与内存，**顺序执行的那一路**缓存仍然成立；
 --   目标块从自己的标签重新开始（标签处清空）。
 cacheBoundary : Instr -> Bool
-cacheBoundary (ILabel _) = True
-cacheBoundary (IJmp _) = True
-cacheBoundary (IJmpReg _) = True
-cacheBoundary (IJmpMem _) = True
-cacheBoundary IRet = True
-cacheBoundary (IQuadLabel _) = True
+cacheBoundary ((IOp (ILabel _))) = True
+cacheBoundary ((IOp (IJmp _))) = True
+cacheBoundary ((IOp (IJmpReg _))) = True
+cacheBoundary ((IOp (IJmpMem _))) = True
+cacheBoundary (IOp IRet) = True
+cacheBoundary ((IOp (IQuadLabel _))) = True
 -- vuna-check: disable-next-line UN_CatchAllHidesCtor
 cacheBoundary _ = False
 
@@ -732,18 +732,18 @@ cacheAfter i cache =
 
 -- | 走一条指令，返回更新后的缓存与该位置的输出（`[]` 表示删掉这条读）。
 cacheStep : List (Int, Reg) -> Instr -> (List (Int, Reg), List Instr)
-cacheStep cache (IMov (OpReg d) (OpMem (PtrRef Rbp off))) =
+cacheStep cache ((IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off))))) =
   if off < 0 && cacheableReg d then
     case cacheLookup off cache of
-      Just r => if sameKey d r then (cache, []) else (cachePut off d (cacheKillReg d cache), [IMov (OpReg d) (OpReg r)])
-      Nothing => (cachePut off d (cacheKillReg d cache), [IMov (OpReg d) (OpMem (PtrRef Rbp off))])
+      Just r => if sameKey d r then (cache, []) else (cachePut off d (cacheKillReg d cache), [(IOp (IMov (OpReg d) (OpReg r)))])
+      Nothing => (cachePut off d (cacheKillReg d cache), [(IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off))))])
   else
-    (cacheKillReg d cache, [IMov (OpReg d) (OpMem (PtrRef Rbp off))])
-cacheStep cache (IMov (OpMem (PtrRef Rbp off)) (OpReg src)) =
+    (cacheKillReg d cache, [(IOp (IMov (OpReg d) (OpMem (PtrRef Rbp off))))])
+cacheStep cache ((IOp (IMov (OpMem (PtrRef Rbp off)) (OpReg src)))) =
   if off < 0 then
-    (cachePut off src (cacheDropSlot off cache), [IMov (OpMem (PtrRef Rbp off)) (OpReg src)])
+    (cachePut off src (cacheDropSlot off cache), [(IOp (IMov (OpMem (PtrRef Rbp off)) (OpReg src)))])
   else
-    (cache, [IMov (OpMem (PtrRef Rbp off)) (OpReg src)])
+    (cache, [(IOp (IMov (OpMem (PtrRef Rbp off)) (OpReg src)))])
 cacheStep cache i = if cacheBoundary i then ([], [i]) else (cacheAfter i cache, [i])
 
 cacheGo : List (Int, Reg) -> List Instr -> List Instr
@@ -757,8 +757,8 @@ frameAddressTaken : List Instr -> Bool
 frameAddressTaken instrs = foldl (\acc, i => acc || instrTakesFrameAddr i) False instrs
 
 instrTakesFrameAddr : Instr -> Bool
-instrTakesFrameAddr (ILeaMem _ base _) = sameKey base Rbp
-instrTakesFrameAddr (ILeaScale _ base _ _) = sameKey base Rbp
+instrTakesFrameAddr ((IOp (ILeaMem _ base _))) = sameKey base Rbp
+instrTakesFrameAddr ((IOp (ILeaScale _ base _ _))) = sameKey base Rbp
 instrTakesFrameAddr _ = False
 
 -- | 直线段内的槽值复用（槽提升与寄存器合并之后）。
@@ -775,11 +775,11 @@ export retargetSetccPass : List Instr -> List Instr
 retargetSetccPass [] = []
 retargetSetccPass (i :: rest) =
   case i of
-    IBinReg "xor" Rax (OpReg r1) =>
+    (IOp (IBinReg "xor" Rax (OpReg r1))) =>
       case rest of
-        (ICmp a b) :: (ISetcc cc Rax) :: (IMov (OpReg d) (OpReg Rax)) :: more =>
+        ((IOp (ICmp a b))) :: ((IOp (ISetcc cc Rax))) :: ((IOp (IMov (OpReg d) (OpReg Rax)))) :: more =>
           if sameReg r1 Rax && isSetccTarget d && not (operandUsesReg d a) && not (operandUsesReg d b) && not (operandUsesReg Rax a) && not (operandUsesReg Rax b) && setccRaxDead more then
-            IBinReg "xor" d (OpReg d) :: ICmp a b :: ISetcc cc d :: retargetSetccPass more
+            (IOp (IBinReg "xor" d (OpReg d))) :: (IOp (ICmp a b)) :: (IOp (ISetcc cc d)) :: retargetSetccPass more
           else
             i :: retargetSetccPass rest
         _ => i :: retargetSetccPass rest
@@ -794,7 +794,7 @@ setccRaxDead : List Instr -> Bool
 setccRaxDead [] = True
 setccRaxDead (i :: rest) =
   case i of
-    IBinReg "xor" Rax (OpReg Rax) => True
+    (IOp (IBinReg "xor" Rax (OpReg Rax))) => True
     _ =>
       if instrReadsReg Rax i then
         False
@@ -839,9 +839,9 @@ backTargetsGo : List String -> List String -> List Instr -> List String
 backTargetsGo seen acc [] = acc
 backTargetsGo seen acc (i :: rest) =
   case i of
-    ILabel l => backTargetsGo (l :: seen) acc rest
-    IJmp l => backTargetsGo seen (addBack l seen acc) rest
-    IJcc _ l => backTargetsGo seen (addBack l seen acc) rest
+    (IOp (ILabel l)) => backTargetsGo (l :: seen) acc rest
+    (IOp (IJmp l)) => backTargetsGo seen (addBack l seen acc) rest
+    (IOp (IJcc _ l)) => backTargetsGo seen (addBack l seen acc) rest
     -- 回边目标判定：只有 `ILabel` / `IJmp` / `IJcc` 参与，其余指令不改变标签可见集。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => backTargetsGo seen acc rest
@@ -854,7 +854,7 @@ firstLabelIndex instrs = firstLabelGo 0 instrs
 
 firstLabelGo : Int -> List Instr -> Maybe Int
 firstLabelGo _ [] = Nothing
-firstLabelGo i ((ILabel _) :: _) = Just i
+firstLabelGo i (((IOp (ILabel _))) :: _) = Just i
 firstLabelGo i (_ :: rest) = firstLabelGo (i + 1) rest
 
 -- | 可以提升的 `mov r, imm64`：立即数装不进 imm32 的装载、目标寄存器只在这里被写、
@@ -864,7 +864,7 @@ hoistableConsts instrs =
   filter (\p => hoistableAt (firstOf p) (secondOf p) instrs) (indexInstrs instrs)
 
 hoistableAt : Int -> Instr -> List Instr -> Bool
-hoistableAt i (IMov (OpReg r) (OpImm k)) instrs =
+hoistableAt i ((IOp (IMov (OpReg r) (OpImm k)))) instrs =
   if isHoistReg r && needsImm64 k && countWrites r instrs == 1 then
     case firstReadIndex r instrs of
       Nothing => True
@@ -917,11 +917,11 @@ shiftPositiveOffsets : Int -> List Instr -> List Instr
 shiftPositiveOffsets bytes = map (shiftInstrOff bytes)
 
 shiftInstrOff : Int -> Instr -> Instr
-shiftInstrOff bytes (IMov a b) = IMov (shiftOperandOff bytes a) (shiftOperandOff bytes b)
-shiftInstrOff bytes (ICmp a b) = ICmp (shiftOperandOff bytes a) (shiftOperandOff bytes b)
-shiftInstrOff bytes (IBin op a) = IBin op (shiftOperandOff bytes a)
-shiftInstrOff bytes (IBinReg op r a) = IBinReg op r (shiftOperandOff bytes a)
-shiftInstrOff bytes (ICmov cc r a) = ICmov cc r (shiftOperandOff bytes a)
+shiftInstrOff bytes ((IOp (IMov a b))) = (IOp (IMov (shiftOperandOff bytes a) (shiftOperandOff bytes b)))
+shiftInstrOff bytes ((IOp (ICmp a b))) = (IOp (ICmp (shiftOperandOff bytes a) (shiftOperandOff bytes b)))
+shiftInstrOff bytes ((IOp (IBin op a))) = (IOp (IBin op (shiftOperandOff bytes a)))
+shiftInstrOff bytes ((IOp (IBinReg op r a))) = (IOp (IBinReg op r (shiftOperandOff bytes a)))
+shiftInstrOff bytes ((IOp (ICmov cc r a))) = (IOp (ICmov cc r (shiftOperandOff bytes a)))
 shiftInstrOff _ i = i
 
 shiftOperandOff : Int -> Operand -> Operand
@@ -969,14 +969,14 @@ record ThrGuard where
   tgTarget : String
 
 dispAt : List Instr -> Maybe ThrDisp
-dispAt ((ICmp (OpReg r) (OpImm hi)) :: (IJcc "ja" fb) :: (ILea t tbl) :: (IJmpMem (OpMemS base idx 8)) :: _) =
+dispAt (((IOp (ICmp (OpReg r) (OpImm hi)))) :: ((IOp (IJcc "ja" fb))) :: ((IOp (ILea t tbl))) :: ((IOp (IJmpMem (OpMemS base idx 8)))) :: _) =
   if sameReg t base && sameReg r idx then Just (ThrDisp r hi fb tbl) else Nothing
 dispAt _ = Nothing
 
 collectDisps : List Instr -> List (String, ThrDisp)
 collectDisps (i :: rest) =
   case i of
-    ILabel l =>
+    (IOp (ILabel l)) =>
       case dispAt rest of
         Just d => (l, d) :: collectDisps rest
         Nothing => collectDisps rest
@@ -985,8 +985,8 @@ collectDisps [] = []
 
 -- | 跳转表标签之后的 `.quad` 臂（允许先有对齐指令）。
 tableArms : List Instr -> Maybe (List String)
-tableArms ((IAlign _) :: rest) = tableArms rest
-tableArms ((IQuadLabel l) :: rest) =
+tableArms (((IOp (IAlign _))) :: rest) = tableArms rest
+tableArms (((IOp (IQuadLabel l))) :: rest) =
   case tableArms rest of
     Just ls => Just (l :: ls)
     Nothing => Just [l]
@@ -995,7 +995,7 @@ tableArms _ = Nothing
 collectTables : List Instr -> List (String, List String)
 collectTables (i :: rest) =
   case i of
-    ILabel l =>
+    (IOp (ILabel l)) =>
       case tableArms rest of
         Just arms => (l, arms) :: collectTables rest
         Nothing => collectTables rest
@@ -1022,17 +1022,17 @@ lookupGuard k (g :: rest) = if k == g.tgLabel then Just g else lookupGuard k res
 collectGuards : List Instr -> List ThrGuard
 collectGuards (i :: rest) =
   case i of
-    ILabel l =>
+    (IOp (ILabel l)) =>
       case rest of
-        t :: (IJcc cc tgt) :: more =>
+        t :: ((IOp (IJcc cc tgt))) :: more =>
           if guardTest t then (ThrGuard l t cc tgt) :: collectGuards more else collectGuards rest
         _ => collectGuards rest
     _ => collectGuards rest
 collectGuards [] = []
 
 guardTest : Instr -> Bool
-guardTest (ITest _ _) = True
-guardTest (ICmp _ _) = True
+guardTest ((IOp (ITest _ _))) = True
+guardTest ((IOp (ICmp _ _))) = True
 guardTest _ = False
 
 invertJcc : String -> Maybe String
@@ -1058,15 +1058,15 @@ fallLabelOf g = g.tgLabel ++ "x"
 
 -- | 把守卫块里第一条 `jcc` 之后插一个兜底标签（回边的「退出」目标）。
 insertFallLabel : String -> List Instr -> List Instr
-insertFallLabel lbl ((IJcc cc t) :: rest) = IJcc cc t :: ILabel lbl :: rest
+insertFallLabel lbl (((IOp (IJcc cc t))) :: rest) = (IOp (IJcc cc t)) :: (IOp (ILabel lbl)) :: rest
 insertFallLabel lbl (i :: rest) = i :: insertFallLabel lbl rest
 insertFallLabel _ [] = []
 
 addFallLabelToBlock : List ThrGuard -> List Instr -> List Instr
-addFallLabelToBlock guards ((ILabel l) :: rest) =
+addFallLabelToBlock guards (((IOp (ILabel l))) :: rest) =
   case lookupGuard l guards of
-    Just _ => ILabel l :: insertFallLabel (l ++ "x") rest
-    Nothing => ILabel l :: rest
+    Just _ => (IOp (ILabel l)) :: insertFallLabel (l ++ "x") rest
+    Nothing => (IOp (ILabel l)) :: rest
 addFallLabelToBlock _ instrs = instrs
 
 -- | 按 `ILabel` 切块（表数据块以表标签开头，原样保留）。
@@ -1077,7 +1077,7 @@ splitGo : List (List Instr) -> List Instr -> List Instr -> List (List Instr)
 splitGo done [] (i :: rest) = splitGo done [i] rest
 splitGo done cur (i :: rest) =
   case i of
-    ILabel _ => splitGo (reverse cur :: done) [i] rest
+    (IOp (ILabel _)) => splitGo (reverse cur :: done) [i] rest
     _ => splitGo done (i :: cur) rest
 splitGo done [] [] = reverse done
 splitGo done cur [] = reverse (reverse cur :: done)
@@ -1090,10 +1090,10 @@ splitTermGo : List Instr -> List Instr -> Maybe (List Instr, Instr, List Instr)
 splitTermGo acc [] = Nothing
 splitTermGo acc (i :: rest) =
   case i of
-    IJmp _ => termAt acc i rest
-    IJmpReg _ => termAt acc i rest
-    IRet => termAt acc i rest
-    IJmpMem _ => termAt acc i rest
+    (IOp (IJmp _)) => termAt acc i rest
+    (IOp (IJmpReg _)) => termAt acc i rest
+    (IOp IRet) => termAt acc i rest
+    (IOp (IJmpMem _)) => termAt acc i rest
     -- 终止指令判定：这里枚举的正是 `IJmp` / `IJmpReg` / `IRet` / `IJmpMem` 四种，
     -- 其余指令都不是终止点。注意它与 `Live.isTerminator` 不同（那边把 `IJcc` 也算进块尾），
     -- 所以不能合并成同一个谓词。
@@ -1109,7 +1109,7 @@ hasLabelInstrs : List Instr -> Bool
 hasLabelInstrs [] = False
 hasLabelInstrs (i :: rest) =
   case i of
-    ILabel _ => True
+    (IOp (ILabel _)) => True
     _ => hasLabelInstrs rest
 
 lastWriteTo : Reg -> List (Int, Instr) -> Maybe (Int, Instr)
@@ -1132,7 +1132,7 @@ constAt r pre =
       let
         idx = firstOf p
       in case secondOf p of
-        IMov (OpReg d) (OpImm k) =>
+        (IOp (IMov (OpReg d) (OpImm k))) =>
           if sameReg d r && not (readsAfterIndex r idx (indexInstrs pre)) then Just k else Nothing
         _ => Nothing
 
@@ -1218,7 +1218,7 @@ threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
   case splitTerm block of
     Just (pre, term, _rest2) =>
       case term of
-        IJmp g =>
+        (IOp (IJmp g)) =>
           case lookupGuard g guards of
             Just guard =>
               case lookupDisp guard.tgTarget disps of
@@ -1230,7 +1230,7 @@ threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
                           let
                             caseK = targetOfConst d tables k
                             fall = fallLabelOf guard
-                            tail = if nextBlockLabel rest == Just caseK then [] else [IJmp caseK]
+                            tail = if nextBlockLabel rest == Just caseK then [] else [(IOp (IJmp caseK))]
                             tests =
                               if fastGuardEdge guard pre caseK safeArms safeDisps then
                                 []
@@ -1238,7 +1238,7 @@ threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
                                 [guard.tgTest]
                             pre2 =
                               if memReg d.tdReg deadRegs then dropConstWrite d.tdReg pre else pre
-                          in append pre2 (append (append tests [IJcc inv fall]) tail)
+                          in append pre2 (append (append tests [(IOp (IJcc inv fall))]) tail)
                         Nothing => block
                     Nothing =>
                       case zeroOneEdge d guard pre tables rest of
@@ -1253,7 +1253,7 @@ quadRefCount : String -> List Instr -> Int
 quadRefCount lbl instrs = length (filter (\i => isQuadOf lbl i) instrs)
 
 isQuadOf : String -> Instr -> Bool
-isQuadOf lbl (IQuadLabel l) = l == lbl
+isQuadOf lbl ((IOp (IQuadLabel l))) = l == lbl
 isQuadOf _ _ = False
 
 safeArmLabels : List Instr -> List (String, List String) -> List String
@@ -1275,10 +1275,10 @@ fastGuardEdge guard pre arm safeArms safeDisps =
 fastGuardOnTest : ThrGuard -> List Instr -> Bool
 fastGuardOnTest guard pre =
   case guard.tgTest of
-    ITest r1 r2 =>
+    (IOp (ITest r1 r2)) =>
       sameReg r1 r2 && guard.tgCc == "jg" && (
           case lastInstr pre of
-            Just (IBinReg "sub" rr (OpImm kk)) => sameReg rr r1 && kk >= 1
+            Just ((IOp (IBinReg "sub" rr (OpImm kk)))) => sameReg rr r1 && kk >= 1
             _ => False
         )
     _ => False
@@ -1293,7 +1293,7 @@ lastInstr (i :: rest) =
 nextBlockLabel : List (List Instr) -> Maybe String
 nextBlockLabel (b :: _) =
   case b of
-    (ILabel l) :: _ => Just l
+    ((IOp (ILabel l))) :: _ => Just l
     _ => Nothing
 nextBlockLabel [] = Nothing
 
@@ -1309,11 +1309,11 @@ threadBlocks _ _ _ _ _ _ [] = []
 foldConstCopies : List Instr -> List Instr
 foldConstCopies (i :: rest) =
   case i of
-    IMov (OpReg Rax) (OpImm k) =>
+    (IOp (IMov (OpReg Rax) (OpImm k))) =>
       case rest of
-        (IMov (OpReg d) (OpReg Rax)) :: more =>
+        ((IOp (IMov (OpReg d) (OpReg Rax)))) :: more =>
           if not (sameReg d Rax) && regFreeAhead Rax more then
-            IMov (OpReg d) (OpImm k) :: foldConstCopies more
+            (IOp (IMov (OpReg d) (OpImm k))) :: foldConstCopies more
           else
             i :: foldConstCopies rest
         _ => i :: foldConstCopies rest
@@ -1356,11 +1356,11 @@ record SelMatch where
   smAfter : List Instr
 
 matchSel : List Instr -> Maybe SelMatch
-matchSel ((ICmp (OpReg Rax) b) :: (IJcc cc lbl) :: (IMov (OpReg Rax) c) :: (ILabel lbl2) :: (IMov (OpReg d) (OpReg Rax)) :: after) =
+matchSel (((IOp (ICmp (OpReg Rax) b))) :: ((IOp (IJcc cc lbl))) :: ((IOp (IMov (OpReg Rax) c))) :: ((IOp (ILabel lbl2))) :: ((IOp (IMov (OpReg d) (OpReg Rax)))) :: after) =
   if lbl == lbl2 then Just (SelMatch [] b cc lbl c d after) else Nothing
 matchSel (i :: rest) =
   case i of
-    IBinReg _ Rax src =>
+    (IOp (IBinReg _ Rax src)) =>
       if operandUsesReg Rax src then
         Nothing
       else
@@ -1374,8 +1374,8 @@ labelRefCount : String -> List Instr -> Int
 labelRefCount lbl instrs = foldl (\acc, i => acc + refOf lbl i) 0 instrs
 
 refOf : String -> Instr -> Int
-refOf lbl (IJmp l) = if l == lbl then 1 else 0
-refOf lbl (IJcc _ l) = if l == lbl then 1 else 0
+refOf lbl ((IOp (IJmp l))) = if l == lbl then 1 else 0
+refOf lbl ((IOp (IJcc _ l))) = if l == lbl then 1 else 0
 refOf _ _ = 0
 
 foldSelectPass : List Instr -> List Instr
@@ -1394,7 +1394,7 @@ foldSelectOnce : List Instr -> List Instr -> Maybe (List Instr)
 foldSelectOnce _ [] = Nothing
 foldSelectOnce whole (i :: rest) =
   case i of
-    IMov (OpReg Rax) (OpReg a) =>
+    (IOp (IMov (OpReg Rax) (OpReg a))) =>
       case matchSel rest of
         Just m =>
           if selectOk whole a m then
@@ -1435,29 +1435,29 @@ selectOk whole a m =
 selectEmit : Reg -> SelMatch -> List Instr
 selectEmit a m =
   let
-    init = if sameReg a m.smDst then [] else [IMov (OpReg m.smDst) (OpReg a)]
+    init = if sameReg a m.smDst then [] else [(IOp (IMov (OpReg m.smDst) (OpReg a)))]
     middle = map (retargetRax m.smDst) m.smMiddle
-    cmp = [ICmp (OpReg m.smDst) m.smBound]
+    cmp = [(IOp (ICmp (OpReg m.smDst) m.smBound))]
   in case m.smSlow of
-    OpReg _ => append init $ append middle $ append cmp [ICmov m.smCc m.smDst m.smSlow]
-    OpMem _ => append init $ append middle $ append cmp [ICmov m.smCc m.smDst m.smSlow]
+    OpReg _ => append init $ append middle $ append cmp [(IOp (ICmov m.smCc m.smDst m.smSlow))]
+    OpMem _ => append init $ append middle $ append cmp [(IOp (ICmov m.smCc m.smDst m.smSlow))]
     -- 立即数 / 32 位 / rip / 索引寻址不能用条件移动，改走 jcc 慢路径。
     OpImm _ =>
       append
         init
-        (append middle (append cmp [IJcc m.smCc m.smLabel, IMov (OpReg m.smDst) m.smSlow, ILabel m.smLabel]))
+        (append middle (append cmp [(IOp (IJcc m.smCc m.smLabel)), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel m.smLabel))]))
     OpMemX _ _ _ =>
       append
         init
-        (append middle (append cmp [IJcc m.smCc m.smLabel, IMov (OpReg m.smDst) m.smSlow, ILabel m.smLabel]))
+        (append middle (append cmp [(IOp (IJcc m.smCc m.smLabel)), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel m.smLabel))]))
     OpMemS _ _ _ =>
       append
         init
-        (append middle (append cmp [IJcc m.smCc m.smLabel, IMov (OpReg m.smDst) m.smSlow, ILabel m.smLabel]))
+        (append middle (append cmp [(IOp (IJcc m.smCc m.smLabel)), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel m.smLabel))]))
     OpRip _ =>
       append
         init
-        (append middle (append cmp [IJcc m.smCc m.smLabel, IMov (OpReg m.smDst) m.smSlow, ILabel m.smLabel]))
+        (append middle (append cmp [(IOp (IJcc m.smCc m.smLabel)), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel m.smLabel))]))
 
 -- ---------------------------------------------------------------
 -- 两级守卫旋转
@@ -1469,8 +1469,8 @@ guardThreshold : ThrGuard -> Maybe (Reg, Int)
 guardThreshold g =
   if g.tgCc == "jg" then
     case g.tgTest of
-      ITest r1 r2 => if sameReg r1 r2 then Just (r1, 0) else Nothing
-      ICmp (OpReg r) (OpImm k) => Just (r, k)
+      (IOp (ITest r1 r2)) => if sameReg r1 r2 then Just (r1, 0) else Nothing
+      (IOp (ICmp (OpReg r) (OpImm k))) => Just (r, k)
       -- 守卫阈值：只认 `test r, r` 与 `cmp r, imm` 两种测试形态，其余指令没有「阈值」这个概念。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => Nothing
@@ -1490,7 +1490,7 @@ rotateGuardBlock guards i b rest =
   case splitTerm b of
     Just (pre, term, _rest2) =>
       case term of
-        IJmp g =>
+        (IOp (IJmp g)) =>
           case lookupGuard g guards of
             Just g0 =>
               case rotatedBlock g0 guards i pre rest of
@@ -1528,21 +1528,21 @@ rotatedEdge g0 g1 pre =
   case invertJcc g0.tgCc of
     Just inv0 =>
       Just
-        (append pre [g1.tgTest, IJcc g1.tgCc g1.tgTarget, g0.tgTest, IJcc inv0 (fallLabelOf g0), IJmp (fallLabelOf g1)])
+        (append pre [g1.tgTest, (IOp (IJcc g1.tgCc g1.tgTarget)), g0.tgTest, (IOp (IJcc inv0 (fallLabelOf g0))), (IOp (IJmp (fallLabelOf g1)))])
     Nothing => Nothing
 
 -- | 若守卫测的寄存器在回边处是常量，直接给出它走哪边（继续 / 兜底）。
 guardOutcome : List Instr -> ThrGuard -> Maybe Bool
 guardOutcome pre g =
   case g.tgTest of
-    ITest r1 r2 =>
+    (IOp (ITest r1 r2)) =>
       if sameReg r1 r2 then
         case constAt r1 pre of
           Just k => jccHoldsSigned g.tgCc k 0
           Nothing => Nothing
       else
         Nothing
-    ICmp (OpReg r) (OpImm c) =>
+    (IOp (ICmp (OpReg r) (OpImm c))) =>
       case constAt r pre of
         Just k => jccHoldsSigned g.tgCc k c
         Nothing => Nothing
@@ -1570,7 +1570,7 @@ resolveGuardEdge guards fuel pre g =
     Nothing
   else
     case guardOutcome pre g of
-      Just holds => Just ([IJmp (if holds then g.tgTarget else fallLabelOf g)], True)
+      Just holds => Just ([(IOp (IJmp (if holds then g.tgTarget else fallLabelOf g)))], True)
       Nothing =>
         case invertJcc g.tgCc of
           Nothing => Nothing
@@ -1578,9 +1578,9 @@ resolveGuardEdge guards fuel pre g =
             case lookupGuard g.tgTarget guards of
               Just g2 =>
                 case resolveGuardEdge guards (fuel - 1) pre g2 of
-                  Just p => Just (g.tgTest :: IJcc inv (fallLabelOf g) :: firstOf p, secondOf p)
+                  Just p => Just (g.tgTest :: (IOp (IJcc inv (fallLabelOf g))) :: firstOf p, secondOf p)
                   Nothing => Nothing
-              Nothing => Just ([g.tgTest, IJcc inv (fallLabelOf g), IJmp g.tgTarget], False)
+              Nothing => Just ([g.tgTest, (IOp (IJcc inv (fallLabelOf g))), (IOp (IJmp g.tgTarget))], False)
 
 -- | 链尾 `jmp L` 若正好是下一个物理块，就去掉（落在下一块上）。
 trimFallthrough : List (List Instr) -> List Instr -> List Instr
@@ -1597,7 +1597,7 @@ dropLastJmp l (i :: rest) =
   case rest of
     [] =>
       case i of
-        IJmp m => if m == l then Just [] else Nothing
+        (IOp (IJmp m)) => if m == l then Just [] else Nothing
         _ => Nothing
     _ =>
       case dropLastJmp l rest of
@@ -1624,7 +1624,7 @@ rotateSelfBlocks (b :: rest) =
           case selfGuard g of
             Just (r, cc, target) =>
               if sameReg (firstOf p) r && secondOf p >= 1 && cc == "jg" then
-                append b $ append [IJcc "jg" target] $ rotateSelfBlocks (g :: more)
+                append b $ append [(IOp (IJcc "jg" target))] $ rotateSelfBlocks (g :: more)
               else
                 append b (rotateSelfBlocks (g :: more))
             Nothing => append b (rotateSelfBlocks (g :: more))
@@ -1633,11 +1633,11 @@ rotateSelfBlocks (b :: rest) =
 
 -- | 体块的最后一个指令是 `sub r, k`（k > 0），且块内没有标签 / 跳转 / 调用。
 selfBodySub : List Instr -> Maybe (Reg, Int)
-selfBodySub ((ILabel _) :: rest) =
+selfBodySub (((IOp (ILabel _))) :: rest) =
   if straightBetween rest then
     case lastInstr rest of
-      Just (IBinReg "sub" r (OpImm k)) => if k >= 1 then Just (r, k) else Nothing
-      Just (IBinReg "add" r (OpImm k)) => if k <= 0 - 1 then Just (r, 0 - k) else Nothing
+      Just ((IOp (IBinReg "sub" r (OpImm k)))) => if k >= 1 then Just (r, k) else Nothing
+      Just ((IOp (IBinReg "add" r (OpImm k)))) => if k <= 0 - 1 then Just (r, 0 - k) else Nothing
       _ => Nothing
   else
     Nothing
@@ -1645,7 +1645,7 @@ selfBodySub _ = Nothing
 
 -- | 守卫块恰好是 `ILabel; test r, r; jcc cc target`。
 selfGuard : List Instr -> Maybe (Reg, String, String)
-selfGuard [ILabel _, ITest r1 r2, IJcc cc target] =
+selfGuard [(IOp (ILabel _)), (IOp (ITest r1 r2)), (IOp (IJcc cc target))] =
   if sameReg r1 r2 then Just (r1, cc, target) else Nothing
 selfGuard _ = Nothing
 
@@ -1679,7 +1679,7 @@ hasCallLike instrs = foldl (\acc, i => acc || isCallLike i) False instrs
 isCallLike : Instr -> Bool
 isCallLike (ICall _) = True
 isCallLike (ICallReg _) = True
-isCallLike ISyscall = True
+isCallLike (IOp ISyscall) = True
 isCallLike _ = False
 
 flagRegDead : List Instr -> Reg -> Bool
@@ -1702,19 +1702,19 @@ flagRegDead instrs r =
     _ => False
 
 guardTestAt : Reg -> Instr -> Bool
-guardTestAt r (ITest a b) = sameReg a r && sameReg b r
-guardTestAt r (ICmp (OpReg a) _) = sameReg a r
+guardTestAt r ((IOp (ITest a b))) = sameReg a r && sameReg b r
+guardTestAt r ((IOp (ICmp (OpReg a) _))) = sameReg a r
 guardTestAt _ _ = False
 
 labelBefore : Int -> List Instr -> Maybe String
 labelBefore idx instrs =
   case nthInstr (idx - 1) instrs of
-    Just (ILabel g) => Just g
+    Just ((IOp (ILabel g))) => Just g
     _ => Nothing
 
 refsLabel : String -> Instr -> Bool
-refsLabel g (IJmp l) = l == g
-refsLabel g (IJcc _ l) = l == g
+refsLabel g ((IOp (IJmp l))) = l == g
+refsLabel g ((IOp (IJcc _ l))) = l == g
 refsLabel _ _ = False
 
 allBefore : Int -> List (Int, Instr) -> Bool
@@ -1745,8 +1745,8 @@ writesAfterRead instrs r =
       (filter (\p => firstOf p > idx && droppableWrite r (secondOf p)) (indexInstrs instrs))
 
 droppableWrite : Reg -> Instr -> Bool
-droppableWrite r (IMov (OpReg d) (OpImm _)) = sameReg d r
-droppableWrite r (IMov (OpReg d) (OpReg _)) = sameReg d r
+droppableWrite r ((IOp (IMov (OpReg d) (OpImm _)))) = sameReg d r
+droppableWrite r ((IOp (IMov (OpReg d) (OpReg _)))) = sameReg d r
 droppableWrite _ _ = False
 
 -- ---------------------------------------------------------------
@@ -1768,8 +1768,8 @@ targetGo : List String -> List String -> List Instr -> List String
 targetGo seen acc [] = acc
 targetGo seen acc (i :: rest) =
   case i of
-    ILabel l => targetGo (l :: seen) acc rest
-    IJcc _ l =>
+    (IOp (ILabel l)) => targetGo (l :: seen) acc rest
+    (IOp (IJcc _ l)) =>
       if memStr l seen && not (memStr l acc) then
         targetGo seen (l :: acc) rest
       else
@@ -1783,10 +1783,10 @@ alignGo : Bool -> List String -> List Instr -> List Instr
 alignGo _ _ [] = []
 alignGo aligned targets (i :: rest) =
   case i of
-    IAlign _ => i :: alignGo True targets rest
-    ILabel l =>
+    (IOp (IAlign _)) => i :: alignGo True targets rest
+    (IOp (ILabel l)) =>
       if memStr l targets && not aligned && blockLength rest <= 16 && blockLength rest > 0 then
-        IAlign 4 :: i :: alignGo True targets rest
+        (IOp (IAlign 4)) :: i :: alignGo True targets rest
       else
         i :: alignGo False targets rest
     -- 循环对齐：只对齐 `ILabel`（`IAlign` 由前一臂吃掉），其余指令原序透传。
@@ -1797,7 +1797,7 @@ blockLength : List Instr -> Int
 blockLength [] = 0
 blockLength (i :: rest) =
   case i of
-    ILabel _ => 0
+    (IOp (ILabel _)) => 0
     _ => 1 + blockLength rest
 
 -- ---------------------------------------------------------------
@@ -1825,8 +1825,8 @@ zeroOneEdge d guard pre tables rest =
               arm1 = secondOf p
               fall = fallLabelOf guard
               tests = if fastGuardOnTest guard pre then [] else [guard.tgTest]
-              tail = if nextBlockLabel rest == Just arm0 then [IJmp arm1] else [ITest d.tdReg d.tdReg, IJcc "je" arm0, IJmp arm1]
-            in Just $ append pre $ append (append tests [IJcc inv fall]) tail
+              tail = if nextBlockLabel rest == Just arm0 then [(IOp (IJmp arm1))] else [(IOp (ITest d.tdReg d.tdReg)), (IOp (IJcc "je" arm0)), (IOp (IJmp arm1))]
+            in Just $ append pre $ append (append tests [(IOp (IJcc inv fall))]) tail
 
 zeroOneArms : ThrDisp -> List (String, List String) -> Maybe (String, String)
 zeroOneArms d tables =
@@ -1845,16 +1845,16 @@ zeroOneWrite r pre =
       let
         i = firstOf p
       in case secondOf p of
-        IMov (OpReg d) (OpReg Rax) => sameReg d r && producer01 i pre
+        (IOp (IMov (OpReg d) (OpReg Rax))) => sameReg d r && producer01 i pre
         _ => False
     Nothing => False
 
 producer01 : Int -> List Instr -> Bool
 producer01 i pre =
   case nthInstr (i - 1) pre of
-    Just (IBinReg "xor" Rax (OpImm 1)) =>
+    Just ((IOp (IBinReg "xor" Rax (OpImm 1)))) =>
       case nthInstr (i - 2) pre of
-        Just (ISetcc _ Rax) => True
+        Just ((IOp (ISetcc _ Rax))) => True
         _ => False
     _ => False
 
@@ -1870,14 +1870,14 @@ export foldDivChains : List Instr -> List Instr
 foldDivChains [] = []
 foldDivChains (i :: rest) =
   case i of
-    IMov (OpReg Rax) (OpReg s) =>
+    (IOp (IMov (OpReg Rax) (OpReg s))) =>
       case rest of
-        (IBinReg "sub" Rax (OpReg bb)) :: (ILeaScale t sc off cst) :: (IBinReg "shl" Rax (OpImm 1)) :: (ICmov "cmovns" t2 (OpReg rax2)) :: (IBinReg "sar" t3 (OpImm k)) :: (IMov (OpReg s2) (OpReg t4)) :: more =>
+        ((IOp (IBinReg "sub" Rax (OpReg bb)))) :: ((IOp (ILeaScale t sc off cst))) :: ((IOp (IBinReg "shl" Rax (OpImm 1)))) :: ((IOp (ICmov "cmovns" t2 (OpReg rax2)))) :: ((IOp (IBinReg "sar" t3 (OpImm k)))) :: ((IOp (IMov (OpReg s2) (OpReg t4)))) :: more =>
           if sameReg sc Rax && sameReg rax2 Rax && sameReg t t2 && sameReg t2 t3 && sameReg t3 t4 && sameReg s2 s && isScratchReg t && not (sameReg s t) && not (sameReg bb t) then
-            (IBinReg "sub" s (OpReg bb))
-              :: (ILeaScale t s off cst)
-              :: (IBinReg "shl" s (OpImm 1))
-              :: (ICmov "cmovs" s (OpReg t)) :: (IBinReg "sar" s (OpImm k)) :: foldDivChains more
+            ((IOp (IBinReg "sub" s (OpReg bb))))
+              :: ((IOp (ILeaScale t s off cst)))
+              :: ((IOp (IBinReg "shl" s (OpImm 1))))
+              :: ((IOp (ICmov "cmovs" s (OpReg t)))) :: ((IOp (IBinReg "sar" s (OpImm k)))) :: foldDivChains more
           else
             i :: foldDivChains rest
         _ => i :: foldDivChains rest
@@ -1894,14 +1894,14 @@ export foldDivSignChains : List Instr -> List Instr
 foldDivSignChains [] = []
 foldDivSignChains (i :: rest) =
   case i of
-    IMov (OpReg Rax) (OpReg s) =>
+    (IOp (IMov (OpReg Rax) (OpReg s))) =>
       case rest of
-        (IBinReg op Rax src) :: (ILeaMem t base off) :: (ICmov "cmovns" t2 (OpReg rax2)) :: (IBinReg "sar" t3 (OpImm k)) :: (IMov (OpReg s2) (OpReg t4)) :: more =>
+        ((IOp (IBinReg op Rax src))) :: ((IOp (ILeaMem t base off))) :: ((IOp (ICmov "cmovns" t2 (OpReg rax2)))) :: ((IOp (IBinReg "sar" t3 (OpImm k)))) :: ((IOp (IMov (OpReg s2) (OpReg t4)))) :: more =>
           if sameReg base Rax && sameReg rax2 Rax && sameReg t t2 && sameReg t2 t3 && sameReg t3 t4 && sameReg s2 s && isScratchReg t && not (sameReg s t) && setsFlagsOp op && not (operandReads s src) then
-            (IBinReg op s src)
-              :: (ILeaMem t s off)
-              :: (ICmov "cmovs" s (OpReg t))
-              :: (IBinReg "sar" s (OpImm k)) :: foldDivSignChains more
+            ((IOp (IBinReg op s src)))
+              :: ((IOp (ILeaMem t s off)))
+              :: ((IOp (ICmov "cmovs" s (OpReg t))))
+              :: ((IOp (IBinReg "sar" s (OpImm k)))) :: foldDivSignChains more
           else
             i :: foldDivSignChains rest
         _ => i :: foldDivSignChains rest
@@ -1936,7 +1936,7 @@ testGo : Maybe Instr -> List Instr -> List Instr
 testGo prev [] = []
 testGo prev (i :: rest) =
   case i of
-    ITest a b =>
+    (IOp (ITest a b)) =>
       if sameReg a b && prevFlagsHere prev a then
         case rest of
           next :: _ => if signFlagJump next then testGo prev rest else i :: testGo (Just i) rest
@@ -1947,8 +1947,8 @@ testGo prev (i :: rest) =
 
 prevFlagsHere : Maybe Instr -> Reg -> Bool
 prevFlagsHere Nothing _ = False
-prevFlagsHere (Just (IBinReg op d _)) r = sameReg d r && zeroFlagOp op
-prevFlagsHere (Just (IBin op _)) r = sameReg r Rax && zeroFlagOp op
+prevFlagsHere (Just ((IOp (IBinReg op d _)))) r = sameReg d r && zeroFlagOp op
+prevFlagsHere (Just ((IOp (IBin op _)))) r = sameReg r Rax && zeroFlagOp op
 prevFlagsHere _ _ = False
 
 zeroFlagOp : String -> Bool
@@ -1959,7 +1959,7 @@ zeroFlagOp op =
 
 -- | 只依赖 SF / ZF / (SF^OF) 的条件跳转。
 signFlagJump : Instr -> Bool
-signFlagJump (IJcc cond _) = signFlagCond cond
+signFlagJump ((IOp (IJcc cond _))) = signFlagCond cond
 signFlagJump _ = False
 
 signFlagCond : String -> Bool

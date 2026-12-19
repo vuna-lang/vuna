@@ -253,47 +253,47 @@ scalarPlanOf (RtM RtIrDSelf) = Nothing
 --   寄存器与指令。算术是 64 位二补码，天然按 2^64 回绕；位运算只发逐位指令。
 --   可能改写两个实参寄存器，调用方把两者都当临时寄存器回收。
 export scalarInstrs : ScalarOp -> Reg -> Reg -> (Reg, List Instr)
-scalarInstrs (ScalarWrap op) a b = (a, [IBinReg op a (OpReg b)])
-scalarInstrs (ScalarBitOp op) a b = (a, [IBinReg op a (OpReg b)])
+scalarInstrs (ScalarWrap op) a b = (a, [(IOp (IBinReg op a (OpReg b)))])
+scalarInstrs (ScalarBitOp op) a b = (a, [(IOp (IBinReg op a (OpReg b)))])
 -- | 比较：结果放在 rax 的低字节，**调用方必须先清零 rax**（`xor rax, rax` 要在
 --   `cmp` 之前发，否则会冲掉比较结果）。清零放在操作数装载之前，`mov scratch, imm;
 --   cmp …` 仍能保持相邻，立即数折叠照常生效。
-scalarInstrs (ScalarCmp cond) a b = (Rax, [ICmp (OpReg a) (OpReg b), ISetcc cond Rax])
-scalarInstrs ScalarBitNot a _ = (a, [IBinReg "xor" a (OpImm (0 - 1))])
+scalarInstrs (ScalarCmp cond) a b = (Rax, [(IOp (ICmp (OpReg a) (OpReg b))), (IOp (ISetcc cond Rax))])
+scalarInstrs ScalarBitNot a _ = (a, [(IOp (IBinReg "xor" a (OpImm (0 - 1))))])
 scalarInstrs ScalarNatAdd a b =
   (a,
     [
-      IBinReg "add" a (OpReg b),
-      IMov (OpReg b) (OpRip ".Lnat_max"),
-      ITest a a,
-      ICmov "cmovs" a (OpReg b)
+      (IOp (IBinReg "add" a (OpReg b))),
+      (IOp (IMov (OpReg b) (OpRip ".Lnat_max"))),
+      (IOp (ITest a a)),
+      (IOp (ICmov "cmovs" a (OpReg b)))
     ])
 -- | 饱和乘法：两个操作数非负，`imul` 的 OF 恰好表示乘积超过 `Int.maxInt`。
 scalarInstrs ScalarNatMul a b =
   (a,
     [
-      IBinReg "imul" a (OpReg b),
-      ICmov "cmovno" b (OpReg a),
-      IMov (OpReg a) (OpRip ".Lnat_max"),
-      ICmov "cmovno" a (OpReg b)
+      (IOp (IBinReg "imul" a (OpReg b))),
+      (IOp (ICmov "cmovno" b (OpReg a))),
+      (IOp (IMov (OpReg a) (OpRip ".Lnat_max"))),
+      (IOp (ICmov "cmovno" a (OpReg b)))
     ])
 scalarInstrs ScalarNatSub a b =
-  (a, [IBinReg "sub" a (OpReg b), IMov (OpReg b) (OpImm 0), ICmov "cmovl" a (OpReg b)])
+  (a, [(IOp (IBinReg "sub" a (OpReg b))), (IOp (IMov (OpReg b) (OpImm 0))), (IOp (ICmov "cmovl" a (OpReg b)))])
 scalarInstrs ScalarNatFromInt a b =
-  (a, [IMov (OpReg b) (OpImm 0), ICmp (OpReg a) (OpReg b), ICmov "cmovl" a (OpReg b)])
+  (a, [(IOp (IMov (OpReg b) (OpImm 0))), (IOp (ICmp (OpReg a) (OpReg b))), (IOp (ICmov "cmovl" a (OpReg b)))])
 scalarInstrs ScalarNatToInt a _ = (a, [])
-scalarInstrs (ScalarConst n) a _ = (a, [IMov (OpReg a) (OpImm n)])
+scalarInstrs (ScalarConst n) a _ = (a, [(IOp (IMov (OpReg a) (OpImm n)))])
 -- | 数组布局 `[len][elem0]…`：`a` = 数组、`b` = 下标。上界从长度头读，越界仍走
 --   `trap_array_oob`；`lea` 把数组指针推进到 payload，元素按 `[base + index*8]` 装载。
 scalarInstrs ScalarArrayGet a b =
   (a,
     [
-      ICmp (OpReg b) (OpImm 0),
-      IJcc "jl" (nativeRtLabel "trap_array_oob_codegen"),
-      ICmp (OpReg b) (OpMem (PtrRef a 0)),
-      IJcc "jge" (nativeRtLabel "trap_array_oob_codegen"),
-      ILeaMem a a 8,
-      IMov (OpReg a) (OpMemS a b 8)
+      (IOp (ICmp (OpReg b) (OpImm 0))),
+      (IOp (IJcc "jl" (nativeRtLabel "trap_array_oob_codegen"))),
+      (IOp (ICmp (OpReg b) (OpMem (PtrRef a 0)))),
+      (IOp (IJcc "jge" (nativeRtLabel "trap_array_oob_codegen"))),
+      (IOp (ILeaMem a a 8)),
+      (IOp (IMov (OpReg a) (OpMemS a b 8)))
     ])
 
 -- ---------------------------------------------------------------
@@ -410,12 +410,12 @@ branchInverse _ = Nothing
 export floatOrderedCmpAt : Int -> Int -> String -> List Instr
 floatOrderedCmpAt a b cc =
   [
-    IXmmCmp a b,
-    ISetcc "setnp" Rax,
-    IMovzxAl,
-    ISetcc cc Rdx,
-    IBinReg "and" Rdx (OpImm 1),
-    IBinReg "and" Rax (OpReg Rdx)
+    (IOp (IXmmCmp a b)),
+    (IOp (ISetcc "setnp" Rax)),
+    (IOp IMovzxAl),
+    (IOp (ISetcc cc Rdx)),
+    (IOp (IBinReg "and" Rdx (OpImm 1))),
+    (IOp (IBinReg "and" Rax (OpReg Rdx)))
   ]
 
 export floatOrderedCmp : String -> List Instr
@@ -425,12 +425,12 @@ floatOrderedCmp cc = floatOrderedCmpAt 0 1 cc
 export floatNeqCmpAt : Int -> Int -> List Instr
 floatNeqCmpAt a b =
   [
-    IXmmCmp a b,
-    ISetcc "setne" Rax,
-    IMovzxAl,
-    ISetcc "setp" Rdx,
-    IBinReg "and" Rdx (OpImm 1),
-    IBinReg "or" Rax (OpReg Rdx)
+    (IOp (IXmmCmp a b)),
+    (IOp (ISetcc "setne" Rax)),
+    (IOp IMovzxAl),
+    (IOp (ISetcc "setp" Rdx)),
+    (IOp (IBinReg "and" Rdx (OpImm 1))),
+    (IOp (IBinReg "or" Rax (OpReg Rdx)))
   ]
 
 export floatNeqCmp : List Instr
@@ -462,23 +462,23 @@ peephole (i :: rest) =
   case rest of
     next :: more =>
       case i of
-        IMov (OpMem (PtrRef Rbp s1)) (OpReg Rax) =>
+        (IOp (IMov (OpMem (PtrRef Rbp s1)) (OpReg Rax))) =>
           case next of
-            IMov (OpReg Rax) (OpMem (PtrRef Rbp s2)) =>
+            (IOp (IMov (OpReg Rax) (OpMem (PtrRef Rbp s2)))) =>
               if s1 == s2 then peephole (i :: more) else i :: peephole rest
             _ => i :: peephole rest
-        IJmp target =>
+        (IOp (IJmp target)) =>
           case next of
-            ILabel here => if target == here then peephole rest else i :: peephole rest
+            (IOp (ILabel here)) => if target == here then peephole rest else i :: peephole rest
             _ => i :: peephole rest
-        IMov (OpReg scratch) (OpImm n) =>
+        (IOp (IMov (OpReg scratch) (OpImm n))) =>
           if not (immFits32 n) || not (isScratchReg scratch) then
             i :: peephole rest
           else
             case next of
-              IBinReg op dst (OpReg src) => if sameReg src scratch && not (sameReg dst scratch) && regFreeAhead scratch more then IBinReg op dst (OpImm n) :: peephole more else i :: peephole rest
-              IBin op (OpReg src) => if sameReg src scratch && regFreeAhead scratch more then IBin op (OpImm n) :: peephole more else i :: peephole rest
-              ICmp left (OpReg src) => if sameReg src scratch && regFreeAhead scratch more then ICmp left (OpImm n) :: peephole more else i :: peephole rest
+              (IOp (IBinReg op dst (OpReg src))) => if sameReg src scratch && not (sameReg dst scratch) && regFreeAhead scratch more then (IOp (IBinReg op dst (OpImm n))) :: peephole more else i :: peephole rest
+              (IOp (IBin op (OpReg src))) => if sameReg src scratch && regFreeAhead scratch more then (IOp (IBin op (OpImm n))) :: peephole more else i :: peephole rest
+              (IOp (ICmp left (OpReg src))) => if sameReg src scratch && regFreeAhead scratch more then (IOp (ICmp left (OpImm n))) :: peephole more else i :: peephole rest
               -- 窥孔内层：下一条不是「scratch 立即数可折叠」的三种形态就放弃折叠，
               -- 其余指令原样保留。
               -- vuna-check: disable-next-line UN_CatchAllHidesCtor
@@ -519,7 +519,7 @@ copyProp : List Instr -> List Instr
 copyProp [] = []
 copyProp (i :: rest) =
   case i of
-    IMov (OpReg d) (OpReg s) =>
+    (IOp (IMov (OpReg d) (OpReg s))) =>
       if isCopyScratch d && not (sameReg d s) then
         case rest of
           usei :: more =>
@@ -555,57 +555,57 @@ regDeadAfter d (i :: rest) =
 -- | 之后不再有线性执行流的指令：块入口与另一条路径都从帧槽取值，不读 scratch
 --   （`switchCopy` / `raxSafeAfter` 依赖同一份生成器不变量）。
 scratchKilled : Instr -> Bool
-scratchKilled (ILabel _) = True
-scratchKilled (IJmp _) = True
-scratchKilled (IJmpReg _) = True
-scratchKilled (IJmpMem _) = True
-scratchKilled IRet = True
+scratchKilled ((IOp (ILabel _))) = True
+scratchKilled ((IOp (IJmp _))) = True
+scratchKilled ((IOp (IJmpReg _))) = True
+scratchKilled ((IOp (IJmpMem _))) = True
+scratchKilled (IOp IRet) = True
 scratchKilled _ = False
 
 -- | 把一条指令里对 `d` 的**读**换成 `s`（写点不动：`copyProp` 只在 `usei` 不写 `d`
 --   时调用）。
 replaceReadReg : Reg -> Reg -> Instr -> Instr
-replaceReadReg d s (ITest a b) = ITest (substReadReg d s a) (substReadReg d s b)
-replaceReadReg d s (ICmp a b) = ICmp (substOpRead d s a) (substOpRead d s b)
-replaceReadReg d s (IBin op src) = IBin op (substOpRead d s src)
-replaceReadReg d s (IBinReg op dst src) = IBinReg op dst (substOpRead d s src)
-replaceReadReg d s (IMov dst src) = IMov (substOpRead d s dst) (substOpRead d s src)
-replaceReadReg d s (IMovzx dst src) = IMovzx dst (substOpRead d s src)
-replaceReadReg d s (ICmov cc dst src) = ICmov cc dst (substOpRead d s src)
-replaceReadReg d s (ILeaMem dst base off) = ILeaMem dst (substReadReg d s base) off
-replaceReadReg d s (ILeaScale dst base scale off) = ILeaScale dst (substReadReg d s base) scale off
-replaceReadReg d s (ITrunc32 x) = ITrunc32 (substReadReg d s x)
-replaceReadReg d s (INeg x) = INeg (substReadReg d s x)
-replaceReadReg d s (IPush x) = IPush (substReadReg d s x)
-replaceReadReg d s (IXmmLoad n src) = IXmmLoad n (substOpRead d s src)
-replaceReadReg d s (IXmmStore dst n) = IXmmStore (substOpRead d s dst) n
-replaceReadReg d s (IXmmFromInt n x) = IXmmFromInt n (substReadReg d s x)
-replaceReadReg d s (IXmmToInt x n) = IXmmToInt (substReadReg d s x) n
-replaceReadReg d s (IXmmFromReg n x) = IXmmFromReg n (substReadReg d s x)
-replaceReadReg d s (IXmmToReg x n) = IXmmToReg (substReadReg d s x) n
-replaceReadReg d s (IXmmBinMem op n src) = IXmmBinMem op n (substOpRead d s src)
-replaceReadReg d s (IXmmCmpMaskMem op n src) = IXmmCmpMaskMem op n (substOpRead d s src)
-replaceReadReg d s (IJmpReg x) = IJmpReg (substReadReg d s x)
+replaceReadReg d s ((IOp (ITest a b))) = (IOp (ITest (substReadReg d s a) (substReadReg d s b)))
+replaceReadReg d s ((IOp (ICmp a b))) = (IOp (ICmp (substOpRead d s a) (substOpRead d s b)))
+replaceReadReg d s ((IOp (IBin op src))) = (IOp (IBin op (substOpRead d s src)))
+replaceReadReg d s ((IOp (IBinReg op dst src))) = (IOp (IBinReg op dst (substOpRead d s src)))
+replaceReadReg d s ((IOp (IMov dst src))) = (IOp (IMov (substOpRead d s dst) (substOpRead d s src)))
+replaceReadReg d s ((IOp (IMovzx dst src))) = (IOp (IMovzx dst (substOpRead d s src)))
+replaceReadReg d s ((IOp (ICmov cc dst src))) = (IOp (ICmov cc dst (substOpRead d s src)))
+replaceReadReg d s ((IOp (ILeaMem dst base off))) = (IOp (ILeaMem dst (substReadReg d s base) off))
+replaceReadReg d s ((IOp (ILeaScale dst base scale off))) = (IOp (ILeaScale dst (substReadReg d s base) scale off))
+replaceReadReg d s ((IOp (ITrunc32 x))) = (IOp (ITrunc32 (substReadReg d s x)))
+replaceReadReg d s ((IOp (INeg x))) = (IOp (INeg (substReadReg d s x)))
+replaceReadReg d s ((IOp (IPush x))) = (IOp (IPush (substReadReg d s x)))
+replaceReadReg d s ((IOp (IXmmLoad n src))) = (IOp (IXmmLoad n (substOpRead d s src)))
+replaceReadReg d s ((IOp (IXmmStore dst n))) = (IOp (IXmmStore (substOpRead d s dst) n))
+replaceReadReg d s ((IOp (IXmmFromInt n x))) = (IOp (IXmmFromInt n (substReadReg d s x)))
+replaceReadReg d s ((IOp (IXmmToInt x n))) = (IOp (IXmmToInt (substReadReg d s x) n))
+replaceReadReg d s ((IOp (IXmmFromReg n x))) = (IOp (IXmmFromReg n (substReadReg d s x)))
+replaceReadReg d s ((IOp (IXmmToReg x n))) = (IOp (IXmmToReg (substReadReg d s x) n))
+replaceReadReg d s ((IOp (IXmmBinMem op n src))) = (IOp (IXmmBinMem op n (substOpRead d s src)))
+replaceReadReg d s ((IOp (IXmmCmpMaskMem op n src))) = (IOp (IXmmCmpMaskMem op n (substOpRead d s src)))
+replaceReadReg d s ((IOp (IJmpReg x))) = (IOp (IJmpReg (substReadReg d s x)))
 replaceReadReg d s (ICallReg x) = ICallReg (substReadReg d s x)
-replaceReadReg d s (IJmpMem src) = IJmpMem (substOpRead d s src)
-replaceReadReg d s (IMov32 dst src) = IMov32 dst (substOpRead d s src)
-replaceReadReg d s (IMov32Mem op x) = IMov32Mem (substOpRead d s op) (substReadReg d s x)
-replaceReadReg d s (ICmp32 op imm) = ICmp32 (substOpRead d s op) imm
-replaceReadReg d s (ILockCmpxchg32 op x) = ILockCmpxchg32 (substOpRead d s op) (substReadReg d s x)
-replaceReadReg d s (ILockCmpxchg64 op x) = ILockCmpxchg64 (substOpRead d s op) (substReadReg d s x)
-replaceReadReg d s (ILockXadd64 op x) = ILockXadd64 (substOpRead d s op) (substReadReg d s x)
-replaceReadReg d s (IXchg32 op x) = IXchg32 (substOpRead d s op) (substReadReg d s x)
-replaceReadReg d s (IXchg64 op x) = IXchg64 (substOpRead d s op) (substReadReg d s x)
-replaceReadReg d s (ILockBts op imm) = ILockBts (substOpRead d s op) imm
-replaceReadReg d s (ILockInc32 op) = ILockInc32 (substOpRead d s op)
-replaceReadReg d s (ILockInc64 op) = ILockInc64 (substOpRead d s op)
-replaceReadReg d s (ILockDec64 op) = ILockDec64 (substOpRead d s op)
-replaceReadReg d s (IMovFsStore off x) = IMovFsStore off (substReadReg d s x)
-replaceReadReg d s (IMovByteOp op imm) = IMovByteOp (substOpRead d s op) imm
-replaceReadReg d s (IMovByteRegOp op x) = IMovByteRegOp (substOpRead d s op) (substReadReg d s x)
-replaceReadReg d s (IDiv x) = IDiv (substReadReg d s x)
-replaceReadReg d s (IDivUnsigned x) = IDivUnsigned (substReadReg d s x)
-replaceReadReg d s (IMulSigned x) = IMulSigned (substReadReg d s x)
+replaceReadReg d s ((IOp (IJmpMem src))) = (IOp (IJmpMem (substOpRead d s src)))
+replaceReadReg d s ((IOp (IMov32 dst src))) = (IOp (IMov32 dst (substOpRead d s src)))
+replaceReadReg d s ((IOp (IMov32Mem op x))) = (IOp (IMov32Mem (substOpRead d s op) (substReadReg d s x)))
+replaceReadReg d s ((IOp (ICmp32 op imm))) = (IOp (ICmp32 (substOpRead d s op) imm))
+replaceReadReg d s ((IOp (ILockCmpxchg32 op x))) = (IOp (ILockCmpxchg32 (substOpRead d s op) (substReadReg d s x)))
+replaceReadReg d s ((IOp (ILockCmpxchg64 op x))) = (IOp (ILockCmpxchg64 (substOpRead d s op) (substReadReg d s x)))
+replaceReadReg d s ((IOp (ILockXadd64 op x))) = (IOp (ILockXadd64 (substOpRead d s op) (substReadReg d s x)))
+replaceReadReg d s ((IOp (IXchg32 op x))) = (IOp (IXchg32 (substOpRead d s op) (substReadReg d s x)))
+replaceReadReg d s ((IOp (IXchg64 op x))) = (IOp (IXchg64 (substOpRead d s op) (substReadReg d s x)))
+replaceReadReg d s ((IOp (ILockBts op imm))) = (IOp (ILockBts (substOpRead d s op) imm))
+replaceReadReg d s ((IOp (ILockInc32 op))) = (IOp (ILockInc32 (substOpRead d s op)))
+replaceReadReg d s ((IOp (ILockInc64 op))) = (IOp (ILockInc64 (substOpRead d s op)))
+replaceReadReg d s ((IOp (ILockDec64 op))) = (IOp (ILockDec64 (substOpRead d s op)))
+replaceReadReg d s ((IOp (IMovFsStore off x))) = (IOp (IMovFsStore off (substReadReg d s x)))
+replaceReadReg d s ((IOp (IMovByteOp op imm))) = (IOp (IMovByteOp (substOpRead d s op) imm))
+replaceReadReg d s ((IOp (IMovByteRegOp op x))) = (IOp (IMovByteRegOp (substOpRead d s op) (substReadReg d s x)))
+replaceReadReg d s ((IOp (IDiv x))) = (IOp (IDiv (substReadReg d s x)))
+replaceReadReg d s ((IOp (IDivUnsigned x))) = (IOp (IDivUnsigned (substReadReg d s x)))
+replaceReadReg d s ((IOp (IMulSigned x))) = (IOp (IMulSigned (substReadReg d s x)))
 replaceReadReg d s i = i
 
 substOpRead : Reg -> Reg -> Operand -> Operand
@@ -628,17 +628,17 @@ dropRedundantTests : HashMap String Bool -> List Instr -> List Instr
 dropRedundantTests targets [] = []
 dropRedundantTests targets (i :: rest) =
   case rest of
-    (ILabel l) :: more =>
+    ((IOp (ILabel l))) :: more =>
       case more of
-        (ITest r1 r2) :: (IJcc cc target) :: tail =>
+        ((IOp (ITest r1 r2))) :: ((IOp (IJcc cc target))) :: tail =>
           if sameReg r1 r2 && not (HashMap.member l targets) && flagReuseSafe cc i r1 then
-            i :: ILabel l :: IJcc cc target :: dropRedundantTests targets tail
+            i :: (IOp (ILabel l)) :: (IOp (IJcc cc target)) :: dropRedundantTests targets tail
           else
             i :: dropRedundantTests targets rest
         _ => i :: dropRedundantTests targets rest
-    (ITest r1 r2) :: (IJcc cc target) :: tail =>
+    ((IOp (ITest r1 r2))) :: ((IOp (IJcc cc target))) :: tail =>
       if sameReg r1 r2 && flagReuseSafe cc i r1 then
-        i :: IJcc cc target :: dropRedundantTests targets tail
+        i :: (IOp (IJcc cc target)) :: dropRedundantTests targets tail
       else
         i :: dropRedundantTests targets rest
     _ => i :: dropRedundantTests targets rest
@@ -648,8 +648,8 @@ flagReuseSafe : String -> Instr -> Reg -> Bool
 flagReuseSafe cc i r = setsFlagsFor r i && ((isLogicOp i && signedJcc cc) || zfSfJcc cc)
 
 isLogicOp : Instr -> Bool
-isLogicOp (IBinReg op _ _) = op == "and" || op == "or" || op == "xor"
-isLogicOp (IBin op _) = op == "and" || op == "or" || op == "xor"
+isLogicOp ((IOp (IBinReg op _ _))) = op == "and" || op == "or" || op == "xor"
+isLogicOp ((IOp (IBin op _))) = op == "and" || op == "or" || op == "xor"
 isLogicOp _ = False
 
 zfSfJcc : String -> Bool
@@ -667,8 +667,8 @@ signedJcc cc =
     == "jnz" || cc == "jg" || cc == "jge" || cc == "jl" || cc == "jle" || cc == "js" || cc == "jns"
 
 setsFlagsFor : Reg -> Instr -> Bool
-setsFlagsFor r (IBinReg op dst _) = sameReg r dst && flagOp op
-setsFlagsFor r (IBin op _) = sameReg r Rax && flagOp op
+setsFlagsFor r ((IOp (IBinReg op dst _))) = sameReg r dst && flagOp op
+setsFlagsFor r ((IOp (IBin op _))) = sameReg r Rax && flagOp op
 setsFlagsFor _ _ = False
 
 flagOp : String -> Bool
@@ -680,12 +680,12 @@ flagOp op = op == "add" || op == "sub" || op == "and" || op == "or" || op == "xo
 --   标签进入，生成器保证块入口不读 `rax`（跨块的值一律走帧槽），所以丢掉这条 `mov`
 --   不需要再做活跃性检查。
 switchCopy : List Instr -> List Instr
-switchCopy ((IMov (OpReg Rax) (OpReg r)) :: (ICmp (OpReg Rax) (OpImm k)) :: jcc :: lea :: (IJmpMem (OpMemS base Rax 8)) :: rest) =
+switchCopy (((IOp (IMov (OpReg Rax) (OpReg r)))) :: ((IOp (ICmp (OpReg Rax) (OpImm k)))) :: jcc :: lea :: ((IOp (IJmpMem (OpMemS base Rax 8)))) :: rest) =
   if switchIndexOk r then
-    ICmp (OpReg r) (OpImm k) :: jcc :: lea :: IJmpMem (OpMemS base r 8) :: switchCopy rest
+    (IOp (ICmp (OpReg r) (OpImm k))) :: jcc :: lea :: (IOp (IJmpMem (OpMemS base r 8))) :: switchCopy rest
   else
-    IMov (OpReg Rax) (OpReg r)
-      :: ICmp (OpReg Rax) (OpImm k) :: jcc :: lea :: IJmpMem (OpMemS base Rax 8) :: switchCopy rest
+    (IOp (IMov (OpReg Rax) (OpReg r)))
+      :: (IOp (ICmp (OpReg Rax) (OpImm k))) :: jcc :: lea :: (IOp (IJmpMem (OpMemS base Rax 8))) :: switchCopy rest
 switchCopy (i :: rest) = i :: switchCopy rest
 switchCopy [] = []
 
@@ -693,7 +693,7 @@ switchCopy [] = []
 --   普通 `jmp` 图；保留全部 arm 比在这里重新实现一遍标签活跃性更安全。
 hasJumpTable : List Instr -> Bool
 hasJumpTable [] = False
-hasJumpTable ((IQuadLabel _) :: _) = True
+hasJumpTable (((IOp (IQuadLabel _))) :: _) = True
 hasJumpTable (_ :: rest) = hasJumpTable rest
 
 cleanupFix : Int -> List Instr -> List Instr
@@ -713,62 +713,62 @@ cleanupOnce (i :: rest) =
       case (i, next) of
         -- 常量乘加 → `lea`：`mov d, s; imul d, k` 合成 `lea d, [s + s*(k-1)]`，
         -- 紧跟的 `add d, c` 再并进位移。只对 2/3/5/9 倍（scale 1/2/4/8）动手。
-        (IMov (OpReg d) (OpReg s), IBinReg "imul" dst (OpImm k)) =>
+        ((IOp (IMov (OpReg d) (OpReg s))), (IOp (IBinReg "imul" dst (OpImm k)))) =>
           if not (sameReg d dst) then
             i :: cleanupOnce rest
           else
             case leaScaleOf k of
               Just scale =>
                 case more of
-                  (IBinReg "add" dst (OpImm c)) :: tail => if sameReg dst d && immFits32 c then ILeaScale d s scale c :: cleanupOnce tail else ILeaScale d s scale 0 :: cleanupOnce rest
-                  _ => ILeaScale d s scale 0 :: cleanupOnce more
+                  ((IOp (IBinReg "add" dst (OpImm c)))) :: tail => if sameReg dst d && immFits32 c then (IOp (ILeaScale d s scale c)) :: cleanupOnce tail else (IOp (ILeaScale d s scale 0)) :: cleanupOnce rest
+                  _ => (IOp (ILeaScale d s scale 0)) :: cleanupOnce more
               Nothing => i :: cleanupOnce rest
-        (IBinReg "imul" dst (OpImm k), IBinReg "add" dst2 (OpImm c)) =>
+        ((IOp (IBinReg "imul" dst (OpImm k))), (IOp (IBinReg "add" dst2 (OpImm c)))) =>
           case leaScaleOf k of
             Just scale =>
               if sameReg dst dst2 && immFits32 c then
-                ILeaScale dst dst scale c :: cleanupOnce more
+                (IOp (ILeaScale dst dst scale c)) :: cleanupOnce more
               else
                 i :: cleanupOnce rest
             Nothing => i :: cleanupOnce rest
-        (IBinReg "imul" d (OpImm k), _) =>
+        ((IOp (IBinReg "imul" d (OpImm k))), _) =>
           case leaScaleOf k of
-            Just scale => ILeaScale d d scale 0 :: cleanupOnce rest
+            Just scale => (IOp (ILeaScale d d scale 0)) :: cleanupOnce rest
             Nothing => i :: cleanupOnce rest
         -- `and dst, 0xFFFF_FFFF`：`and r64, imm32` 编码不了 4G-1，改用一次 32 位写
         -- （`mov dst32, dst32`）——写低 32 位并零扩展，等价且更短。
-        (IMov (OpReg m) (OpImm mask), IBinReg "and" dst (OpReg src)) =>
+        ((IOp (IMov (OpReg m) (OpImm mask))), (IOp (IBinReg "and" dst (OpReg src)))) =>
           if sameReg src m && not (sameReg dst m) && mask == 4294967295 then
-            ITrunc32 dst :: cleanupOnce more
+            (IOp (ITrunc32 dst)) :: cleanupOnce more
           else
             i :: cleanupOnce rest
-        (IMov (OpReg Rax) (OpImm k), IMov (OpReg r) (OpReg Rax)) =>
+        ((IOp (IMov (OpReg Rax) (OpImm k))), (IOp (IMov (OpReg r) (OpReg Rax)))) =>
           if sameReg r Rax then
             i :: cleanupOnce rest
           else if raxSafeAfter more then
-            IMov (OpReg r) (OpImm k) :: cleanupOnce more
+            (IOp (IMov (OpReg r) (OpImm k))) :: cleanupOnce more
           else
             i :: cleanupOnce rest
-        (IMov (OpReg Rax) (OpMem (PtrRef base off)), IMov (OpReg r) (OpReg Rax)) =>
+        ((IOp (IMov (OpReg Rax) (OpMem (PtrRef base off)))), (IOp (IMov (OpReg r) (OpReg Rax)))) =>
           if sameReg r Rax then
             i :: cleanupOnce rest
           else if raxSafeAfter more then
-            IMov (OpReg r) (OpMem (PtrRef base off)) :: cleanupOnce more
+            (IOp (IMov (OpReg r) (OpMem (PtrRef base off)))) :: cleanupOnce more
           else
             i :: cleanupOnce rest
-        (IMov (OpReg Rax) (OpReg r), ICmp (OpReg Rax) (OpImm k)) =>
+        ((IOp (IMov (OpReg Rax) (OpReg r))), (IOp (ICmp (OpReg Rax) (OpImm k)))) =>
           if isCalleeSaved r && raxSafeAfter more then
-            ICmp (OpReg r) (OpImm k) :: cleanupOnce more
+            (IOp (ICmp (OpReg r) (OpImm k))) :: cleanupOnce more
           else
             i :: cleanupOnce rest
-        (IMov (OpReg Rax) (OpReg r), ITest Rax Rax) =>
+        ((IOp (IMov (OpReg Rax) (OpReg r))), (IOp (ITest Rax Rax))) =>
           if isCalleeSaved r && raxSafeAfter more then
-            ITest r r :: cleanupOnce more
+            (IOp (ITest r r)) :: cleanupOnce more
           else
             i :: cleanupOnce rest
-        (IMov (OpReg r1) (OpReg r2), _) =>
+        ((IOp (IMov (OpReg r1) (OpReg r2))), _) =>
           if sameReg r1 r2 then cleanupOnce rest else i :: cleanupOnce rest
-        (ICmp (OpReg r) (OpImm 0), _) => ITest r r :: cleanupOnce rest
+        ((IOp (ICmp (OpReg r) (OpImm 0))), _) => (IOp (ITest r r)) :: cleanupOnce rest
         _ => i :: cleanupOnce rest
     [] => [i]
 
@@ -776,14 +776,14 @@ cleanupOnce (i :: rest) =
 --   switch 的 `mov rax, [table+rax*8]` 会读 rax，必须拦住。
 raxSafeAfter : List Instr -> Bool
 raxSafeAfter [] = True
-raxSafeAfter (IRet :: _) = False
-raxSafeAfter ((IJcc _ _) :: rest) =
+raxSafeAfter ((IOp IRet) :: _) = False
+raxSafeAfter (((IOp (IJcc _ _))) :: rest) =
   case rest of
     n :: _ => (instrWritesReg Rax n && not (instrReadsReg Rax n)) || isSelfXor n
     [] => False
 raxSafeAfter (i :: rest) =
   case i of
-    IBinReg "xor" Rax (OpReg Rax) => True
+    (IOp (IBinReg "xor" Rax (OpReg Rax))) => True
     _ =>
       if instrReadsReg Rax i then
         False
@@ -795,7 +795,7 @@ raxSafeAfter (i :: rest) =
         raxSafeAfter rest
 
 isSelfXor : Instr -> Bool
-isSelfXor (IBinReg "xor" Rax (OpReg Rax)) = True
+isSelfXor ((IOp (IBinReg "xor" Rax (OpReg Rax)))) = True
 isSelfXor _ = False
 
 isCalleeSaved : Reg -> Bool
@@ -815,12 +815,12 @@ dropUnreachableGo : Bool -> HashMap String Bool -> List Instr -> List Instr
 dropUnreachableGo _ _ [] = []
 dropUnreachableGo dead targets (i :: rest) =
   case i of
-    ILabel l =>
+    (IOp (ILabel l)) =>
       if dead && not (HashMap.member l targets) then
         dropUnreachableGo True targets rest
       else
         i :: dropUnreachableGo False targets rest
-    IAlign _ => i :: dropUnreachableGo dead targets rest
+    (IOp (IAlign _)) => i :: dropUnreachableGo dead targets rest
     -- 不可达删除：`ILabel` / `IAlign` 之外的指令在不可达态下直接丢弃。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ =>
@@ -828,9 +828,9 @@ dropUnreachableGo dead targets (i :: rest) =
         dropUnreachableGo True targets rest
       else
         case i of
-          IJmp _ => i :: dropUnreachableGo True targets rest
-          IJmpReg _ => i :: dropUnreachableGo True targets rest
-          IRet => i :: dropUnreachableGo True targets rest
+          (IOp (IJmp _)) => i :: dropUnreachableGo True targets rest
+          (IOp (IJmpReg _)) => i :: dropUnreachableGo True targets rest
+          (IOp IRet) => i :: dropUnreachableGo True targets rest
           -- 不可达删除内层：只有 `IJmp` / `IJmpReg` / `IRet` 是终止点，其余指令继续直线执行。
           -- vuna-check: disable-next-line UN_CatchAllHidesCtor
           _ => i :: dropUnreachableGo False targets rest
@@ -841,10 +841,10 @@ jumpTargets : List Instr -> HashMap String Bool
 jumpTargets instrs = foldl (\acc, i => addJumpTarget i acc) (HashMap.ofNames []) instrs
 
 addJumpTarget : Instr -> HashMap String Bool -> HashMap String Bool
-addJumpTarget (IJmp l) acc = HashMap.insert l True acc
-addJumpTarget (IJcc _ l) acc = HashMap.insert l True acc
-addJumpTarget (ILea _ l) acc = HashMap.insert l True acc
-addJumpTarget (IQuadLabel l) acc = HashMap.insert l True acc
+addJumpTarget ((IOp (IJmp l))) acc = HashMap.insert l True acc
+addJumpTarget ((IOp (IJcc _ l))) acc = HashMap.insert l True acc
+addJumpTarget ((IOp (ILea _ l))) acc = HashMap.insert l True acc
+addJumpTarget ((IOp (IQuadLabel l))) acc = HashMap.insert l True acc
 addJumpTarget _ acc = acc
 
 immFits32 : Int -> Bool
@@ -873,12 +873,12 @@ regFreeAhead r (i :: rest) =
     regFreeAhead r rest
 
 isBlockBoundary : Instr -> Bool
-isBlockBoundary (ILabel _) = True
-isBlockBoundary (IJmp _) = True
-isBlockBoundary (IJmpReg _) = True
-isBlockBoundary (IJmpMem _) = True
-isBlockBoundary (IJcc _ _) = True
-isBlockBoundary IRet = True
+isBlockBoundary ((IOp (ILabel _))) = True
+isBlockBoundary ((IOp (IJmp _))) = True
+isBlockBoundary ((IOp (IJmpReg _))) = True
+isBlockBoundary ((IOp (IJmpMem _))) = True
+isBlockBoundary ((IOp (IJcc _ _))) = True
+isBlockBoundary (IOp IRet) = True
 isBlockBoundary _ = False
 
 operandReadsReg : Reg -> Operand -> Bool
@@ -896,83 +896,83 @@ memRefReadsReg _ _ = False
 -- | 指令是否读通用寄存器（含隐式读：`IBin` 的 rax、`IDiv` 的 rax/rdx、
 --   `cqo` 的 rax、`rep` 的 rcx/rsi/rdi、`cmpxchg` 的 rax 等）。
 export instrReadsReg : Reg -> Instr -> Bool
-instrReadsReg r (IMov _ src) = operandReadsReg r src
-instrReadsReg r (IMov32 _ src) = operandReadsReg r src
-instrReadsReg r (IMov32Mem op src) = operandReadsReg r op || sameReg r src
-instrReadsReg r (ICmp32 op _) = operandReadsReg r op
-instrReadsReg r (ILockCmpxchg32 op x) = operandReadsReg r op || sameReg r x || sameReg r Rax
-instrReadsReg r (ILockCmpxchg64 op x) = operandReadsReg r op || sameReg r x || sameReg r Rax
-instrReadsReg r (ILockXadd64 op x) = operandReadsReg r op || sameReg r x
-instrReadsReg r (IXchg32 op x) = operandReadsReg r op || sameReg r x
-instrReadsReg r (IXchg64 op x) = operandReadsReg r op || sameReg r x
-instrReadsReg r (ILockBts op _) = operandReadsReg r op
-instrReadsReg r (ILockInc32 op) = operandReadsReg r op
-instrReadsReg r (ILockInc64 op) = operandReadsReg r op
-instrReadsReg r (ILockDec64 op) = operandReadsReg r op
-instrReadsReg r (IMovFsStore _ src) = sameReg r src
-instrReadsReg r (IMovByteOp op _) = operandReadsReg r op
-instrReadsReg r (IMovByteRegOp op src) = operandReadsReg r op || sameReg r src
-instrReadsReg r (IMovzx _ src) = operandReadsReg r src
-instrReadsReg r IMovzxAl = sameReg r Rax
-instrReadsReg r (ILeaMem _ base _) = sameReg r base
-instrReadsReg r (ILeaScale _ base _ _) = sameReg r base
-instrReadsReg r (IBin _ src) = sameReg r Rax || operandReadsReg r src
-instrReadsReg r (IBinReg _ dst src) = sameReg r dst || operandReadsReg r src
-instrReadsReg r (ICmp a b) = operandReadsReg r a || operandReadsReg r b
-instrReadsReg r (ICmov _ dst src) = sameReg r dst || operandReadsReg r src
-instrReadsReg r (ITest a b) = sameReg r a || sameReg r b
-instrReadsReg r (INeg x) = sameReg r x
-instrReadsReg r ICqo = sameReg r Rax
-instrReadsReg r (IDiv x) = sameReg r x || sameReg r Rax || sameReg r Rdx
-instrReadsReg r (IDivUnsigned x) = sameReg r x || sameReg r Rax || sameReg r Rdx
-instrReadsReg r (IMulSigned x) = sameReg r x || sameReg r Rax
-instrReadsReg r IRepMovsb = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
-instrReadsReg r IRepeCmpsb = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
-instrReadsReg r (IJmpReg x) = sameReg r x
-instrReadsReg r (IJmpMem op) = operandReadsReg r op
+instrReadsReg r ((IOp (IMov _ src))) = operandReadsReg r src
+instrReadsReg r ((IOp (IMov32 _ src))) = operandReadsReg r src
+instrReadsReg r ((IOp (IMov32Mem op src))) = operandReadsReg r op || sameReg r src
+instrReadsReg r ((IOp (ICmp32 op _))) = operandReadsReg r op
+instrReadsReg r ((IOp (ILockCmpxchg32 op x))) = operandReadsReg r op || sameReg r x || sameReg r Rax
+instrReadsReg r ((IOp (ILockCmpxchg64 op x))) = operandReadsReg r op || sameReg r x || sameReg r Rax
+instrReadsReg r ((IOp (ILockXadd64 op x))) = operandReadsReg r op || sameReg r x
+instrReadsReg r ((IOp (IXchg32 op x))) = operandReadsReg r op || sameReg r x
+instrReadsReg r ((IOp (IXchg64 op x))) = operandReadsReg r op || sameReg r x
+instrReadsReg r ((IOp (ILockBts op _))) = operandReadsReg r op
+instrReadsReg r ((IOp (ILockInc32 op))) = operandReadsReg r op
+instrReadsReg r ((IOp (ILockInc64 op))) = operandReadsReg r op
+instrReadsReg r ((IOp (ILockDec64 op))) = operandReadsReg r op
+instrReadsReg r ((IOp (IMovFsStore _ src))) = sameReg r src
+instrReadsReg r ((IOp (IMovByteOp op _))) = operandReadsReg r op
+instrReadsReg r ((IOp (IMovByteRegOp op src))) = operandReadsReg r op || sameReg r src
+instrReadsReg r ((IOp (IMovzx _ src))) = operandReadsReg r src
+instrReadsReg r (IOp IMovzxAl) = sameReg r Rax
+instrReadsReg r ((IOp (ILeaMem _ base _))) = sameReg r base
+instrReadsReg r ((IOp (ILeaScale _ base _ _))) = sameReg r base
+instrReadsReg r ((IOp (IBin _ src))) = sameReg r Rax || operandReadsReg r src
+instrReadsReg r ((IOp (IBinReg _ dst src))) = sameReg r dst || operandReadsReg r src
+instrReadsReg r ((IOp (ICmp a b))) = operandReadsReg r a || operandReadsReg r b
+instrReadsReg r ((IOp (ICmov _ dst src))) = sameReg r dst || operandReadsReg r src
+instrReadsReg r ((IOp (ITest a b))) = sameReg r a || sameReg r b
+instrReadsReg r ((IOp (INeg x))) = sameReg r x
+instrReadsReg r (IOp ICqo) = sameReg r Rax
+instrReadsReg r ((IOp (IDiv x))) = sameReg r x || sameReg r Rax || sameReg r Rdx
+instrReadsReg r ((IOp (IDivUnsigned x))) = sameReg r x || sameReg r Rax || sameReg r Rdx
+instrReadsReg r ((IOp (IMulSigned x))) = sameReg r x || sameReg r Rax
+instrReadsReg r (IOp IRepMovsb) = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
+instrReadsReg r (IOp IRepeCmpsb) = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
+instrReadsReg r ((IOp (IJmpReg x))) = sameReg r x
+instrReadsReg r ((IOp (IJmpMem op))) = operandReadsReg r op
 instrReadsReg r (ICallReg x) = sameReg r x
-instrReadsReg r (IPush x) = sameReg r x
-instrReadsReg r (IXmmLoad _ op) = operandReadsReg r op
-instrReadsReg r (IXmmBinMem _ _ op) = operandReadsReg r op
-instrReadsReg r (IXmmCmpMaskMem _ _ op) = operandReadsReg r op
-instrReadsReg r (ITrunc32 x) = sameReg r x
-instrReadsReg r (IXmmStore op _) = operandReadsReg r op
-instrReadsReg r (IXmmFromInt _ x) = sameReg r x
-instrReadsReg r (IXmmFromReg _ x) = sameReg r x
+instrReadsReg r ((IOp (IPush x))) = sameReg r x
+instrReadsReg r ((IOp (IXmmLoad _ op))) = operandReadsReg r op
+instrReadsReg r ((IOp (IXmmBinMem _ _ op))) = operandReadsReg r op
+instrReadsReg r ((IOp (IXmmCmpMaskMem _ _ op))) = operandReadsReg r op
+instrReadsReg r ((IOp (ITrunc32 x))) = sameReg r x
+instrReadsReg r ((IOp (IXmmStore op _))) = operandReadsReg r op
+instrReadsReg r ((IOp (IXmmFromInt _ x))) = sameReg r x
+instrReadsReg r ((IOp (IXmmFromReg _ x))) = sameReg r x
 instrReadsReg _ _ = False
 
 -- | 指令是否写通用寄存器（含隐式写：`lea`、32-bit 装载、`IBin` 的 rax、
 --   `xchg` 的寄存器、`cmpxchg` 的 rax、`rep` 的 rcx/rsi/rdi、`movq` 到 GP 等）。
 export instrWritesReg : Reg -> Instr -> Bool
-instrWritesReg r (IMov (OpReg dst) _) = sameReg r dst
-instrWritesReg r (IMov32 dst _) = sameReg r dst
-instrWritesReg r (ILea dst _) = sameReg r dst
-instrWritesReg r (ILeaMem dst _ _) = sameReg r dst
-instrWritesReg r (ILeaScale dst _ _ _) = sameReg r dst
-instrWritesReg r (ITrunc32 x) = sameReg r x
-instrWritesReg r (IMovzx dst _) = sameReg r dst
-instrWritesReg r IMovzxAl = sameReg r Rax
-instrWritesReg r (IMovFsLoad dst _) = sameReg r dst
-instrWritesReg r (IBin _ _) = sameReg r Rax
-instrWritesReg r (IBinReg _ dst _) = sameReg r dst
-instrWritesReg r (ISetcc _ dst) = sameReg r dst
-instrWritesReg r (ICmov _ dst _) = sameReg r dst
-instrWritesReg r (INeg x) = sameReg r x
-instrWritesReg r (IPop x) = sameReg r x
-instrWritesReg r (IXmmToInt x _) = sameReg r x
-instrWritesReg r (IXmmToReg x _) = sameReg r x
-instrWritesReg r (IXchg32 _ dst) = sameReg r dst
-instrWritesReg r (IXchg64 _ dst) = sameReg r dst
-instrWritesReg r (ILockCmpxchg32 _ _) = sameReg r Rax
-instrWritesReg r (ILockCmpxchg64 _ _) = sameReg r Rax
-instrWritesReg r (ILockXadd64 _ dst) = sameReg r dst
-instrWritesReg r IRepMovsb = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
-instrWritesReg r IRepeCmpsb = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
+instrWritesReg r ((IOp (IMov (OpReg dst) _))) = sameReg r dst
+instrWritesReg r ((IOp (IMov32 dst _))) = sameReg r dst
+instrWritesReg r ((IOp (ILea dst _))) = sameReg r dst
+instrWritesReg r ((IOp (ILeaMem dst _ _))) = sameReg r dst
+instrWritesReg r ((IOp (ILeaScale dst _ _ _))) = sameReg r dst
+instrWritesReg r ((IOp (ITrunc32 x))) = sameReg r x
+instrWritesReg r ((IOp (IMovzx dst _))) = sameReg r dst
+instrWritesReg r (IOp IMovzxAl) = sameReg r Rax
+instrWritesReg r ((IOp (IMovFsLoad dst _))) = sameReg r dst
+instrWritesReg r ((IOp (IBin _ _))) = sameReg r Rax
+instrWritesReg r ((IOp (IBinReg _ dst _))) = sameReg r dst
+instrWritesReg r ((IOp (ISetcc _ dst))) = sameReg r dst
+instrWritesReg r ((IOp (ICmov _ dst _))) = sameReg r dst
+instrWritesReg r ((IOp (INeg x))) = sameReg r x
+instrWritesReg r ((IOp (IPop x))) = sameReg r x
+instrWritesReg r ((IOp (IXmmToInt x _))) = sameReg r x
+instrWritesReg r ((IOp (IXmmToReg x _))) = sameReg r x
+instrWritesReg r ((IOp (IXchg32 _ dst))) = sameReg r dst
+instrWritesReg r ((IOp (IXchg64 _ dst))) = sameReg r dst
+instrWritesReg r ((IOp (ILockCmpxchg32 _ _))) = sameReg r Rax
+instrWritesReg r ((IOp (ILockCmpxchg64 _ _))) = sameReg r Rax
+instrWritesReg r ((IOp (ILockXadd64 _ dst))) = sameReg r dst
+instrWritesReg r (IOp IRepMovsb) = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
+instrWritesReg r (IOp IRepeCmpsb) = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
 instrWritesReg _ (ICall _) = True
 instrWritesReg _ (ICallReg _) = True
-instrWritesReg r (IMulSigned _) = sameReg r Rax || sameReg r Rdx
-instrWritesReg r (IDiv _) = sameReg r Rax || sameReg r Rdx
-instrWritesReg r (IDivUnsigned _) = sameReg r Rax || sameReg r Rdx
-instrWritesReg r ICqo = sameReg r Rdx
-instrWritesReg _ ISyscall = True
+instrWritesReg r ((IOp (IMulSigned _))) = sameReg r Rax || sameReg r Rdx
+instrWritesReg r ((IOp (IDiv _))) = sameReg r Rax || sameReg r Rdx
+instrWritesReg r ((IOp (IDivUnsigned _))) = sameReg r Rax || sameReg r Rdx
+instrWritesReg r (IOp ICqo) = sameReg r Rdx
+instrWritesReg _ (IOp ISyscall) = True
 instrWritesReg _ _ = False
