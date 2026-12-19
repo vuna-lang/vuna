@@ -1,7 +1,7 @@
 -- | 宿主调用：case 体经 `TestEnv` 发出的一阶请求，以及 mock / real 两套解释。
 --
 -- 引擎不直接碰外部世界：`Test.Engine.runProjectWith` 接受一个解释器
--- `(i : Type) -> TestHostOp i -> Eff r i`。`Mock` 在 `MutRef HostMock` 上解释并记录调用；
+-- `(i : Type) -> TestHostOp i ->{ | r} i`。`Mock` 在 `MutRef HostMock` 上解释并记录调用；
 -- `Real` 由适配层用 `Base.Effect.{Console,Fs,Process,Env,Clock}` 实现。
 --
 -- 操作全部是**全函数**（读不到给 `Nothing`、进程结果带退出码），失败判定留给断言层，
@@ -128,12 +128,6 @@ emptyHostMock = HostMock [] [] [] 0 "" "" [] (ProcResult 0 "" "" False) []
 export runHostClock : {r : Row} -> (i : Type) -> TestHostOp i ->{ClockOp | r} i
 runHostClock i HostClockNow = clockNow
 runHostClock i _ = prim_fail "test engine: host operation requires a host runner"
-
--- | 纯宿主解释器：只提供固定时钟（0），其余宿主操作按错误拒绝。
--- 用于 `Test.Engine.runProjectParPure` 这种「纯 case 并行」路径。
-export runHostPure : (i : Type) -> TestHostOp i -> Eff [] i
-runHostPure i HostClockNow = pure 0
-runHostPure i _ = prim_fail "test engine: pure host runner cannot perform host operations"
 
 -- | mock 宿主解释器：每次调用先记录，再按内存表应答。
 export runHostMock : {r : Row} -> MutRef HostMock -> (i : Type) -> TestHostOp i ->{MutOp | r} i

@@ -64,7 +64,7 @@ withMutVec seed body = dropEffHead $ body $ seedStorage seed
 
 -- | 纯端点：body 只剩标记行，执行完丢弃向量。
 export withMutVecPure : {n : Nat} -> {a : Type} -> {b : Type} -> Vec n a -> (MutVec n a ->{MutOp} b) -> b
-withMutVecPure seed body = runPure (withMutVec seed body)
+withMutVecPure seed body = runThunk (withMutVec seed body) effUnit
 
 -- | 作用域内向量句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped : Type -> Nat -> Type -> Type where
@@ -83,7 +83,7 @@ export getScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a)
 getScoped h i =
   case h of
     MkScoped arr =>
-      MkScopedRead (MkScoped arr) (runPure (@vuna@prim_marrGet arr (natToInt (finToNat i))))
+      MkScopedRead (MkScoped arr) (runThunk (@vuna@prim_marrGet arr (natToInt (finToNat i))) effUnit)
 
 -- | 按 `Fin n` 原地写元素。
 export setScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a) -> Fin n -> a -> Scoped s n a
@@ -91,7 +91,7 @@ setScoped h i v =
   case h of
     MkScoped arr =>
       let
-        _ = runPure (@vuna@prim_marrSet arr (natToInt (finToNat i)) v)
+        _ = runThunk (@vuna@prim_marrSet arr (natToInt (finToNat i)) v) effUnit
       in MkScoped arr
 
 -- | 向量长度。

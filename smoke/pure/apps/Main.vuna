@@ -2,8 +2,8 @@ import Base
 import Base.Effect.Kernel as Eff
 import Base.Effect.Console as EffConsole
 
-main : Eff [ConsoleOp] Int
-main =
-  do
-    _ <- consolePrint (strFromInt (1 + 2 * 3) ++ "\n")
-    pure 0
+main : () ->{ConsoleOp} Int
+main () =
+  let
+    _ = consolePrint (strFromInt (1 + 2 * 3) ++ "\n")
+  in 0

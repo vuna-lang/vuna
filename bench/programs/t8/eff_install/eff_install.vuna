@@ -24,4 +24,4 @@ loop (Succ m) =
     pure (x + y)
 
 main : Int
-main = runPure (loop (natFromInt 10000))
+main = runThunk (loop (natFromInt 10000)) effUnit

@@ -25,9 +25,8 @@ runTestRow comp0 =
     comp4 = runClockIn comp3
     comp5 = runEnvIn comp4
     comp6 = runProcessIn comp5
-  in do
-    inner <- comp6
-    pure (flattenResult inner)
+  in comp6 >>= \inner =>
+      pure (flattenResult inner)
 
 -- | 内部：展平 `Result (Result a)`。
 flattenResult : Result (Result a) -> Result a

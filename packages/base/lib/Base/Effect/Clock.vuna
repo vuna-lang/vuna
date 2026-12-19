@@ -60,6 +60,3 @@ runClockIn comp =
   let
     inner = handleClockHostHost comp
   in hostSync inner
-
-export runClockEff : {a : Type} -> Eff [ClockOp] a -> Eff [] a
-runClockEff comp = hostSync (runClockHost comp)

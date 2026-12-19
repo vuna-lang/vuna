@@ -19,8 +19,8 @@
   `perform @tag <op>` 可覆盖。同一 tag 不能在嵌套 handler 中重复安装
   （`TC_DuplicateEffectInstance`）。`mask @tag <action>` 在当前效应行里临时删去该 tag 的
   条目（body 只能使用同族的其他实例），结果行恢复原行。
-- **纯度**：`Eff [] a` 是纯计算；`runPure` 只用于关闭纯行。可变状态用 `MutOp` 行标记，
-  句柄不能逃逸出 `with*` 作用域。
+- **纯度**：`Eff [] a` 是纯计算；动作入口统一由隐藏的 `runMain` 在 entry 收口，源码不暴露
+  `runPure`。可变状态用 `MutOp` 行标记，句柄不能逃逸出 `with*` 作用域。
 - **闭合集合**：符号集、错误码、规则集用 enum；需要遍历时 `deriving (Enumerate)` 并用
   穷尽匹配消费。不要用字符串表达闭合集合。
 - **定义与值**：`[package]` manifest 声明包；入口恒为 `apps/Main.vuna`；ad-hoc 单文件只有

@@ -24,10 +24,9 @@ main = withSample mainBody
 -- | 内部：入口主体。
 mainBody : Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp] Int
 mainBody =
-  do
-    args <- selfArgs
-    code <- runMain args
-    selfExit code
+  selfArgs >>= \args =>
+    runMain args >>= \code =>
+      selfExit code
 
 -- | 统一入口分发：`test` 归测试引擎，其余归编译器 CLI。
 runMain : List String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp} Int
