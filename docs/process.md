@@ -4,8 +4,8 @@
 
 1. 在副 worktree 内从 `origin/main` 切 `<type>/<slug>` 分支，保持线性提交（主工作区只读）。
 2. 改动后先自行验证目标行为，再跑本地门禁：`scripts/gate.sh local`（stage0 检查全仓）。
-3. 开 PR；CI 的 `verify / gate` 运行 `scripts/gate.sh pr`（stage1 检查全仓），并把 stage1 推送到 Cachix，发版时直接复用缓存。
-4. 绿灯后进入合并队列（rebase），由队列保持线性历史。保持轻量：没有 issue/标签/性能阈值门禁。
+3. 开 PR（可用 `scripts/github/pr.sh open --body-file <file>`：push、建 PR、arm 并守候）；CI 的 `verify / gate` 运行 `scripts/gate.sh pr`（stage1 检查全仓），并把 stage1 推送到 Cachix，发版时直接复用缓存。
+4. 绿灯后进入合并队列（rebase），由队列保持线性历史。`wait` 在已 arm 且 `CLEAN`/`UNSTABLE` 时会自动补调 `enqueuePullRequest`，也可手动 `scripts/github/merge-queue.sh sweep`。保持轻量：没有 issue/标签/性能阈值门禁。
 
 提交信息：`type(scope): 中文描述`，一次提交只做一件事。
 
