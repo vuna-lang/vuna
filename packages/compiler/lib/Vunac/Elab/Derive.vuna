@@ -116,14 +116,14 @@ collectDerivings all (d :: rest) =
     DAlias _ _ _ => collectDerivings all rest
 
 -- | record 的派生骨架——字段箭头（不含族参数 Pi）+ 返回记录类型；构造子名 = record 名。
-recordCtorOf : String -> List String -> List Field -> NodeRef -> Ctor
+recordCtorOf : String -> List String -> List FieldDecl -> NodeRef -> Ctor
 recordCtorOf dname params fields sp =
   let
     s = nodeRefSpan sp
   in Ctor dname (recordArrowType fields (recordRetType dname params s) s) (length fields) sp
 
 -- | record 的 `deriving (...)` 展开成与 data 相同的实例规则（合成单构造子）。
-recordDerivingsFor : List Decl -> String -> List String -> List Field -> List String -> NodeRef -> Check (List Decl)
+recordDerivingsFor : List Decl -> String -> List String -> List FieldDecl -> List String -> NodeRef -> Check (List Decl)
 recordDerivingsFor all dname params fields derivings sp =
   derivingsFor all dname params [recordCtorOf dname params fields sp] derivings sp
 

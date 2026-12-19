@@ -113,7 +113,7 @@ hasFieldRecordTypeExpr dname params =
     (map (\p => EVar p (detachedNodeRef splitNoSpan)) params)
     (detachedNodeRef splitNoSpan)
 
-hasFieldOwnerOf : String -> String -> List String -> Field -> (String, String)
+hasFieldOwnerOf : String -> String -> List String -> FieldDecl -> (String, String)
 hasFieldOwnerOf owner dname params f =
   let
     fname = fieldName f
@@ -130,7 +130,7 @@ hasFieldOwnerOf owner dname params f =
         (detachedNodeRef splitNoSpan)
   in (instanceSymbol hasFieldClassName (head), owner)
 
-splitHasFieldOwners : String -> String -> List String -> List Field -> List (String, String)
+splitHasFieldOwners : String -> String -> List String -> List FieldDecl -> List (String, String)
 splitHasFieldOwners owner dname params [] = []
 splitHasFieldOwners owner dname params (f :: rest) =
   hasFieldOwnerOf owner dname params f :: splitHasFieldOwners owner dname params rest

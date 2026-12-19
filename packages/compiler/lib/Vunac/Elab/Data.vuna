@@ -233,7 +233,7 @@ ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp name dom co
     )
 
 -- Phase A：只精化 kind、登记族名。构造子字段可以引用**后面**声明的族（AST 里
--- `Field` 引用后面的 `Expr`、`Expr` 与 `DoStmt` 互递归），所以必须先登记所有族。
+-- `FieldDecl` 引用后面的 `Expr`、`Expr` 与 `DoStmt` 互递归），所以必须先登记所有族。
 -- kind 之间也可能互相引用（`data Vec : Nat -> Type -> Type`），用「一轮能算多少算多少」
 -- 的迭代处理：一轮无进展时把首个失败声明的真实错误抛出。
 dataIsNewtype : DataKind -> Bool

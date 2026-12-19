@@ -83,7 +83,7 @@ ctorTargets parent (c :: rest) =
     :: ctorTargets parent rest
 
 -- | 内部：把 `record` 的字段展开成成员目标。
-fieldTargets : String -> List Field -> List DocTarget
+fieldTargets : String -> List FieldDecl -> List DocTarget
 fieldTargets parent [] = []
 fieldTargets parent (f :: rest) =
   DocTarget (spanStartLine (fieldSpan f)) (spanStartCol (fieldSpan f)) "member" (fieldName f) parent
