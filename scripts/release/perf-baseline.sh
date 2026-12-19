@@ -84,17 +84,26 @@ for tool in gh jq git tar zstd sha256sum awk sort wc uname getconf; do
 done
 
 tag="v$VERSION"
-asset="vuna-$VERSION-x86_64-linux.tar.zst"
 manifest_name="readings-$VERSION-manifest.json"
 programs_asset="readings-$VERSION-programs.json"
 artifacts_asset="readings-$VERSION-artifacts.json"
 
-gh release view "$tag" >/dev/null 2>&1 || die "Release $tag 不存在"
-if [ "$FORCE" != 1 ] && gh release view "$tag" --json assets |
+release_assets=$(gh release view "$tag" --json assets 2>/dev/null) || die "Release $tag 不存在"
+if [ "$FORCE" != 1 ] && printf '%s' "$release_assets" |
   jq -e --arg n "$manifest_name" 'any(.assets[]; .name == $n)' >/dev/null; then
   echo "perf-baseline: $tag 已有完整基线（$manifest_name）；需要重跑请加 --force" >&2
   exit 0
 fi
+# alpha.0-8 的发布归档叫 vuna-*；alpha.9-10 只有 vunac-*；alpha.11 起统一为 vuna-*。
+asset=""
+for candidate in "vuna-$VERSION-x86_64-linux.tar.zst" "vunac-$VERSION-x86_64-linux.tar.zst"; do
+  if printf '%s' "$release_assets" |
+    jq -e --arg n "$candidate" 'any(.assets[]; .name == $n)' >/dev/null; then
+    asset=$candidate
+    break
+  fi
+done
+[ -n "$asset" ] || die "Release $tag 没有 vuna-* 或 vunac-* 的发布归档"
 
 commit=$(git rev-parse HEAD)
 tag_commit=$(git rev-parse -q --verify "$tag^{commit}") ||
@@ -113,12 +122,28 @@ actual_hex=$(sha256sum "$WORK/release/$asset" | awk '{ print $1 }')
 [ "$actual_hex" = "$release_hex" ] || die "$asset 的 sha256 与 $tag 的 SHA256SUMS 不一致"
 
 tar --zstd -xf "$WORK/release/$asset" -C "$WORK/unpack"
-VUNA_BIN="$WORK/unpack/bin/vuna"
-[ -x "$VUNA_BIN" ] || die "发布物缺少可执行的 bin/vuna"
-[ -f "$WORK/unpack/lib/vuna/build-version" ] || die "发布物缺少 lib/vuna/build-version"
-build_version=$(tr -d '\r\n' <"$WORK/unpack/lib/vuna/build-version")
-[ "$build_version" = "$VERSION" ] ||
-  die "发布物 build-version=$build_version 与版本 $VERSION 不一致"
+# 旧发布物（alpha.0-8）保留 Nix store 的只读权限，解包后先加写权限才能清理临时目录。
+chmod -R u+w "$WORK/unpack"
+# 统一二进制是 bin/vuna；alpha.9-10 的编译器归档只有 bin/vunac。
+if [ -x "$WORK/unpack/bin/vuna" ]; then
+  VUNA_BIN="$WORK/unpack/bin/vuna"
+elif [ -x "$WORK/unpack/bin/vunac" ]; then
+  VUNA_BIN="$WORK/unpack/bin/vunac"
+else
+  die "发布物缺少可执行的 bin/vuna 或 bin/vunac"
+fi
+version_file=""
+if [ -f "$WORK/unpack/lib/vuna/build-version" ]; then
+  version_file="$WORK/unpack/lib/vuna/build-version"
+elif [ -f "$WORK/unpack/build-version" ]; then
+  version_file="$WORK/unpack/build-version"
+fi
+[ -n "$version_file" ] || die "发布物缺少 build-version"
+build_version=$(head -n 1 "$version_file" | tr -d '\r\n')
+case "$build_version" in
+  "$VERSION" | "$VERSION"+* | "$VERSION".* | "$VERSION"-*) ;;
+  *) die "发布物 build-version=$build_version 与版本 $VERSION 不一致" ;;
+esac
 compiler_sha256=$(sha256sum "$VUNA_BIN" | awk '{ print $1 }')
 
 find_previous_baseline() {
@@ -186,7 +211,11 @@ artifacts_log="$WORK/artifacts.log"
 programs_args=(--compiler "$VUNA_BIN" --target native --runs 5 --warmup 2 --json "$out_programs")
 artifacts_args=(--compiler "$VUNA_BIN" --target native --runs 3 --json "$out_artifacts")
 if [ -n "$prev_programs" ]; then
-  programs_args+=(--check --ratio-only --baseline "$prev_programs")
+  programs_args+=(--check --baseline "$prev_programs")
+  # alpha.0-2 的 bench/run.sh 还没有 --ratio-only 开关，沿用其默认的 ratio 对比口径。
+  if grep -q -- '--ratio-only' bench/run.sh; then
+    programs_args+=(--ratio-only)
+  fi
 fi
 if [ -n "$prev_artifacts" ]; then
   artifacts_args+=(--check --baseline "$prev_artifacts")
