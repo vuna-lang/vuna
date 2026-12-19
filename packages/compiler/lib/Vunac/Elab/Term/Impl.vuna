@@ -1109,6 +1109,150 @@ handleClauseFamilies ec ((pat, _) :: rest) =
     ErrC e => ErrC e
     OkC fam => handleCheckFamilies ec fam rest
 
+-- ---------------------------------------------------------------
+-- per-op handler 记录校验
+-- ---------------------------------------------------------------
+-- `effect` 生成的 handler 记录每 op 一个字段；handler 子句先按记录字段校验
+-- （缺失 / 未知 / 重复 / 字段类型），通过后再走既有 `opH + case` 降级与运行时路径。
+-- 手工声明的 op 族没有生成记录时保留旧的 GADT 路径。
+data ProvidedClause : Type where
+  ProvidedClause : String -> Span -> Expr -> ProvidedClause
+
+providedNameOf : ProvidedClause -> String
+providedNameOf (ProvidedClause n _ _) = n
+
+providedSpanOf : ProvidedClause -> Span
+providedSpanOf (ProvidedClause _ sp _) = sp
+
+providedExprOf : ProvidedClause -> Expr
+providedExprOf (ProvidedClause _ _ e) = e
+
+patLambdaBinder : Pat -> Maybe (String, Span)
+patLambdaBinder (PVar name ref) = Just (name, nodeRefSpan ref)
+patLambdaBinder (PWild ref) = Just ("_", nodeRefSpan ref)
+patLambdaBinder _ = Nothing
+
+patLambdaBinders : List Pat -> Maybe (List (String, Span))
+patLambdaBinders [] = Just []
+patLambdaBinders (p :: rest) =
+  case patLambdaBinder p of
+    Nothing => Nothing
+    Just b =>
+      case patLambdaBinders rest of
+        Nothing => Nothing
+        Just bs => Just (b :: bs)
+
+thirdLambdaBinder : List (String, Span) -> Maybe (String, Span)
+thirdLambdaBinder (_ :: _ :: third :: _) = Just third
+thirdLambdaBinder _ = Nothing
+
+firstClauseFamilyOfAlts : Ec -> List Alt -> Maybe String
+firstClauseFamilyOfAlts ec [] = Nothing
+firstClauseFamilyOfAlts ec (alt :: rest) =
+  case alt.altPat of
+    PCon cname _ _ =>
+      case dtCtorLookupEc ec cname of
+        Just ctor => Just (dtCtorFamily ctor)
+        Nothing => Nothing
+    _ => Nothing
+
+providedClauseOfAlt : Ec -> String -> Alt -> Maybe ProvidedClause
+providedClauseOfAlt ec kName alt =
+  case alt.altPat of
+    PCon cname args psp =>
+      case patLambdaBinders args of
+        Nothing => Nothing
+        Just binders =>
+          case ctorFamilyNameOf ec cname of
+            Nothing => Nothing
+            Just ctorFam =>
+              let
+                fieldName = effectHandlerFieldName (lastSeg ctorFam) (lastSeg cname)
+                fieldLam = ELam (append binders [(kName, spanEmpty)]) alt.altBody (detachedNodeRef (nodeRefSpan psp))
+              in Just (ProvidedClause fieldName (nodeRefSpan psp) fieldLam)
+    _ => Nothing
+
+providedClausesOfAlts : Ec -> String -> List Alt -> Maybe (List ProvidedClause)
+providedClausesOfAlts ec kName alts =
+  case alts of
+    [] => Just []
+    alt :: rest =>
+      case providedClauseOfAlt ec kName alt of
+        Nothing => Nothing
+        Just c =>
+          case providedClausesOfAlts ec kName rest of
+            Nothing => Nothing
+            Just cs => Just (c :: cs)
+
+providedForField : String -> List ProvidedClause -> List ProvidedClause
+providedForField fieldName clauses =
+  case clauses of
+    [] => []
+    c :: rest =>
+      if providedNameOf c == fieldName then
+        c :: providedForField fieldName rest
+      else
+        providedForField fieldName rest
+
+recordFieldExprs : List DtFieldMeta -> List ProvidedClause -> Span -> Check (List Expr)
+recordFieldExprs [] _ _ = OkC []
+recordFieldExprs (fm :: rest) clauses sp =
+  case providedForField fm.dtFieldName clauses of
+    [] => tcErr1 sp (RecordMissingField fm.dtFieldName) fm.dtFieldName
+    c :: [] =>
+      Vunac.Base.Check.bind (recordFieldExprs rest clauses sp) (
+          \more => OkC (providedExprOf c :: more)
+        )
+    _ :: second :: _ => tcErr0 (providedSpanOf second) RecordDuplicateField
+
+checkUnknownProvided : List String -> List ProvidedClause -> Check Unit
+checkUnknownProvided fieldNames clauses =
+  case clauses of
+    [] => OkC MkUnit
+    c :: rest =>
+      if memName (providedNameOf c) fieldNames then
+        checkUnknownProvided fieldNames rest
+      else
+        tcErr1 (providedSpanOf c) (RecordUnknownField (providedNameOf c)) (providedNameOf c)
+
+validatePerOpHandlerFuel : Int -> List (String, Term) -> Ctx -> Ec -> Span -> Expr -> Check Unit
+validatePerOpHandlerFuel fuel globals ctx ec sp opH =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case opH of
+      ELam params (ECase _ alts _) _ =>
+        case thirdLambdaBinder params of
+          Nothing => OkC MkUnit
+          Just kPair =>
+            let
+              kName = firstOf kPair
+            in case firstClauseFamilyOfAlts ec alts of
+                 Nothing => OkC MkUnit
+                 Just famCanon =>
+                   case dtDataLookupEc ec (famCanon ++ "Handler") of
+                     Nothing => OkC MkUnit
+                     Just rdd =>
+                       if not (dtDataIsRecord rdd) then
+                         OkC MkUnit
+                       else
+                         case providedClausesOfAlts ec kName alts of
+                           Nothing => OkC MkUnit
+                           Just clauses =>
+                             let
+                               fieldMetas = dtDataFields rdd
+                               fieldNames = map dtFieldName fieldMetas
+                             in Vunac.Base.Check.bind (checkUnknownProvided fieldNames clauses) (
+                                 \_ =>
+                                   Vunac.Base.Check.bind (recordFieldExprs fieldMetas clauses sp) (
+                                       \fieldExprs =>
+                                         Vunac.Base.Check.bind
+                                           (inferEFuel (fuel - 1) globals ctx ec (EApp (EVar rdd.dtDataName (detachedNodeRef sp)) fieldExprs (detachedNodeRef sp)))
+                                           (\_ => OkC MkUnit)
+                                     )
+                               )
+      _ => OkC MkUnit
+
 -- | op 族 kind 的显式参数个数（链尾必须是 `Type`，且每个显式参数的域必须是宇宙）：
 -- `ConsoleOp : Type` → 0，`StateOp : Type -> Type` → 1；`ExnOp : Row -> Type -> Type`
 -- 的 `Row` 域在此被拒（Nothing）→ TC_HandleFamilyUnsupported。
@@ -1499,16 +1643,22 @@ inferEFuel fuel globals ctx ec expr =
           Just rewritten => inferEFuel (fuel - 1) globals ctx ec rewritten
           Nothing =>
             case handleOperand expr of
-              Just _ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
+              Just (_comp, _ret, opH) =>
+                Vunac.Base.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
+                    \_ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
+                  )
               Nothing =>
                 case handleTagOperand expr of
                   Just (tag, _comp, _ret, opH) =>
-                    Vunac.Base.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
-                        \info =>
-                          Vunac.Base.Check.bind (firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst) (
-                              \res =>
-                                case res of
-                                  (term, ty, ec1) => Vunac.Base.Check.bind (checkNoDuplicateTaggedResult ec1 (firstOf info) tag (exprSpan expr) ty) (\_ => OkC res)
+                    Vunac.Base.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
+                        \_ =>
+                          Vunac.Base.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
+                              \info =>
+                                Vunac.Base.Check.bind (firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst) (
+                                    \res =>
+                                      case res of
+                                        (term, ty, ec1) => Vunac.Base.Check.bind (checkNoDuplicateTaggedResult ec1 (firstOf info) tag (exprSpan expr) ty) (\_ => OkC res)
+                                  )
                             )
                       )
                   Nothing =>
@@ -3013,14 +3163,20 @@ checkEFuel fuel globals ctx ec expr expected =
             case handleOperand expr of
               -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRestrict 版，行多态 comp 先试
               -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
-              Just (comp, _, _) => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+              Just (comp, _ret, opH) =>
+                Vunac.Base.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
+                    \_ => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+                  )
               Nothing =>
                 case handleTagOperand expr of
                   Just (tag, comp, _, opH) =>
-                    Vunac.Base.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
-                        \info =>
-                          Vunac.Base.Check.bind (checkNoDuplicateTaggedResult ec (firstOf info) tag (exprSpan expr) expected) (
-                              \_ => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+                    Vunac.Base.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
+                        \_ =>
+                          Vunac.Base.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
+                              \info =>
+                                Vunac.Base.Check.bind (checkNoDuplicateTaggedResult ec (firstOf info) tag (exprSpan expr) expected) (
+                                    \_ => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+                                  )
                             )
                       )
                   Nothing =>
