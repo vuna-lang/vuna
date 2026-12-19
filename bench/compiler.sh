@@ -42,7 +42,7 @@ ALLOC=0
 SAVE=0
 JSON_OUT=""
 ONLY=""
-VUNA_BIN=${VUNA:-vuna}
+VUNA_BIN=${VUNA:-${VUNA_STAGE0:-vuna}}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # 读数基线解析（本机录制）。
 . "$ROOT/bench/lib/readings.sh"

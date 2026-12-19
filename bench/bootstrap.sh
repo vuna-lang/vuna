@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # vuna-bench: 手动性能基准（构建 / 编译 / 产物尺寸）。
-# 由 `nix develop .#check -c bash bench/bootstrap.sh` 提供；默认不是 CI check，运行结果只在 --json
+# 由 `nix develop -c bash bench/bootstrap.sh` 提供；默认不是 CI check，运行结果只在 --json
 # 指定时写文件。读数不进仓库：`bash bench/record.sh --only bootstrap` 录到
 # `~/.vuna/readings/local/`，`--check` 读它做软对比（跨机器或口径不同时只报告）。
 # 基线按机器记录 meta（arch/nproc/compiler/runs/warmup），跨机器或口径不同时
@@ -24,7 +24,7 @@ THRESHOLD=20
 WITH_TESTS=0
 KEEP=0
 STATUS=ok
-VUNA_BIN=${VUNA:-${VUNAC:-vunac}}
+VUNA_BIN=${VUNA:-${VUNA_STAGE0:-vuna}}
 BOOTSTRAP_BIN=${VUNA_STAGE0:-}
 CC_BIN=${CC:-cc}
 
@@ -51,7 +51,7 @@ options:
   -h, --help                 显示本帮助
 
 环境：
-  VUNA / VUNAC               被测编译器（默认 PATH 里的 vuna / vunac）
+  VUNA / VUNA_STAGE0         被测编译器（默认 PATH 里的 vuna）
   VUNA_STAGE0             锚点编译器；设置后先测 anchor → stage1 链
   CC                         native 链接器（默认 cc）
   TMPDIR                     临时目录根（默认 /tmp；不可写时请指向可写目录）
@@ -180,12 +180,12 @@ if [ -n "$JSON_OUT" ]; then JSON_OUT=$(abspath "$JSON_OUT"); fi
 if [ -n "$BASELINE" ]; then BASELINE=$(abspath "$BASELINE"); fi
 if [ -n "$BASELINE" ]; then
   [ -f "$BASELINE" ] || die "baseline not found: $BASELINE"
-  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop .#check -c bash bench/bootstrap.sh)"
+  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop -c bash bench/bootstrap.sh)"
   jq -e . "$BASELINE" >/dev/null 2>&1 || die "baseline is not valid JSON: $BASELINE"
 fi
 
 if ! command -v "$VUNA_BIN" >/dev/null 2>&1; then
-  die "compiler not found: $VUNA_BIN（用 VUNA / VUNAC 指定，或在 devShell 里跑）"
+  die "compiler not found: $VUNA_BIN（用 VUNA 指定，或在 devShell 里跑）"
 fi
 if [ "$COMPILER" = bootstrap ] && [ -z "$BOOTSTRAP_BIN" ]; then
   die "--compiler bootstrap 需要 VUNA_STAGE0"
@@ -472,7 +472,7 @@ judge_delta() { # cur base threshold
 }
 
 compare_baseline() {
-  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop .#check -c bash bench/bootstrap.sh)"
+  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop -c bash bench/bootstrap.sh)"
   local base_arch base_nproc base_compiler same_machine=0
   base_arch=$(jq -r '.meta.arch // "unknown"' "$BASELINE")
   base_nproc=$(jq -r '.meta.nproc // "unknown"' "$BASELINE")

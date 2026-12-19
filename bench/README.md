@@ -2,14 +2,14 @@
 
 本目录是生成程序、工具链与产物的测量设施。各脚本分工：
 
-| 设施                       | 测什么                                                                                                                                     | 入口                                             |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
-| `bench/bootstrap.sh`       | 构建链（锚点 → stage1 → product / self）墙钟、`.s` 文本尺寸、codegen 计数                                                                  | `nix develop .#check -c bash bench/bootstrap.sh` |
-| `bench/run.sh`             | **生成程序运行时**（native / wasm vs 手写 C）；另记每个后端的产物文件数 / 二进制大小 / 构建耗时                                            | `nix develop .#check -c bash bench/run.sh`       |
-| `bench/artifact.sh`        | **产物基线**：`.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix develop .#check -c bash bench/artifact.sh`  |
-| `bench/compiler.sh`        | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                          | `bash bench/compiler.sh`                         |
-| `bench/compiler-phases.sh` | 把 `VUNA_NATIVE_GC_LOG` 的 `live` / `mapped` 按 `VUNA_LOG=info` 的阶段边界分桶                                                             | `sh bench/compiler-phases.sh -- <vuna args...>`  |
-| `bench/native.sh`          | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                       | `bash bench/native.sh`（需 `result-native`）     |
+| 设施                       | 测什么                                                                                                                                     | 入口                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `bench/bootstrap.sh`       | 构建链（锚点 → stage1 → product / self）墙钟、`.s` 文本尺寸、codegen 计数                                                                  | `nix develop -c bash bench/bootstrap.sh`        |
+| `bench/run.sh`             | **生成程序运行时**（native / wasm vs 手写 C）；另记每个后端的产物文件数 / 二进制大小 / 构建耗时                                            | `nix develop -c bash bench/run.sh`              |
+| `bench/artifact.sh`        | **产物基线**：`.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix develop -c bash bench/artifact.sh`         |
+| `bench/compiler.sh`        | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                          | `bash bench/compiler.sh`                        |
+| `bench/compiler-phases.sh` | 把 `VUNA_NATIVE_GC_LOG` 的 `live` / `mapped` 按 `VUNA_LOG=info` 的阶段边界分桶                                                             | `sh bench/compiler-phases.sh -- <vuna args...>` |
+| `bench/native.sh`          | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                              | `bash bench/native.sh`（需 `result-native`）    |
 
 ## 口径
 
@@ -47,7 +47,7 @@
 - 三个指标由 `bench/lib/timestat.c` 在**同一次运行**里采：墙钟 `CLOCK_MONOTONIC`、
   CPU `wait4` 的 `ru_utime+ru_stime`（微秒级）、峰值 RSS `ru_maxrss`。GNU time 的 `%U/%S`
   只有 10ms 量化、bash 内建 time 是 1ms，5ms 量级的项不够用，所以自带一个 80 行的小工具；
-  `nix develop .#check -c bash bench/run.sh` 的 PATH 里已有 cc。
+  `nix develop -c bash bench/run.sh` 的 PATH 里已有 cc。
 - wasm 产物由仓库自带的宿主执行（`wasm-host/run.mjs`，Node/V8，与浏览器同一套
   `WebAssembly` API 与 host 层）。`meta` 记录 `node` / `node_startup_ms` /
   `node_startup_cpu_ms` / `node_rss_kb`（空 node 进程的固定地板）以及
@@ -97,18 +97,18 @@
 
 ```console
 # 仓库根；nix runner 会带上 vuna / cc / jq / GNU time
-nix develop .#check -c bash bench/run.sh
-nix develop .#check -c bash bench/run.sh --list                          # 自动发现的基准 + sidecar（repeat/targets/c）
-nix develop .#check -c bash bench/run.sh --runs 5 --only string_ops
-nix develop .#check -c bash bench/run.sh --target native                 # 只测 native 后端
-nix develop .#check -c bash bench/run.sh --target wasm                   # 只测 wasm（JS 宿主 / Node）
-nix develop .#check -c bash bench/run.sh --target all --check            # 与上一版发布的读数比
-nix develop .#check -c bash bench/run.sh --only eff_tick --only eff_deep --only eff_bracket --check  # 效应子集
-nix develop .#check -c bash bench/run.sh --only micro_apply --only micro_concat --target both --runs 5  # 原语级（ns/op）
-nix develop .#check -c bash bench/run.sh --check --strict                # WARN 也 exit 1
-nix develop .#check -c bash bench/run.sh --shared-store --only arith     # 复用热 store（快；跨编译器改动时读数可能失真）
+nix develop -c bash bench/run.sh
+nix develop -c bash bench/run.sh --list                          # 自动发现的基准 + sidecar（repeat/targets/c）
+nix develop -c bash bench/run.sh --runs 5 --only string_ops
+nix develop -c bash bench/run.sh --target native                 # 只测 native 后端
+nix develop -c bash bench/run.sh --target wasm                   # 只测 wasm（JS 宿主 / Node）
+nix develop -c bash bench/run.sh --target all --check            # 与上一版发布的读数比
+nix develop -c bash bench/run.sh --only eff_tick --only eff_deep --only eff_bracket --check  # 效应子集
+nix develop -c bash bench/run.sh --only micro_apply --only micro_concat --target both --runs 5  # 原语级（ns/op）
+nix develop -c bash bench/run.sh --check --strict                # WARN 也 exit 1
+nix develop -c bash bench/run.sh --shared-store --only arith     # 复用热 store（快；跨编译器改动时读数可能失真）
 bash bench/record.sh --only programs                                   # 录一份本机读数（不进仓库）
-nix develop .#check -c bash bench/run.sh --target all --runs 5 --warmup 2 --check --ratio-only
+nix develop -c bash bench/run.sh --target all --runs 5 --warmup 2 --check --ratio-only
                                                        # 发布门禁口径：CPU ratio 只判 2×，RSS / 产物尺寸正常阈值
 ```
 
@@ -147,7 +147,7 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
   `targets=a,b`（限定后端）、`c=path`（参与 C 对照链接的 C 源；vuna 侧 FFI 走包根
   `ffi/*.c`）、`n=...`（C 对照的 argv）、`cc_flags=...`、`skip=1`。
 - 读数不在文档里抄录会随时间漂移的表格；需要具体数字时看
-  `nix develop .#check -c bash bench/run.sh --check` 的输出，或
+  `nix develop -c bash bench/run.sh --check` 的输出，或
   历史发布读数。
 
 ## 产物基线
@@ -156,8 +156,8 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 读数与上面同一套机制（Release 资产 / 本机录制）：
 
 ```console
-nix develop .#check -c bash bench/artifact.sh --list
-nix develop .#check -c bash bench/artifact.sh --only hello --check
+nix develop -c bash bench/artifact.sh --list
+nix develop -c bash bench/artifact.sh --only hello --check
 bash bench/record.sh --only artifacts                                 # 录一份本机读数
 ```
 

@@ -53,4 +53,5 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 `vuna` 二进制与 vuna home 数据（prelude/base 源码与身份文件），不含 `.s`。锚点只由
 `scripts/release/pin-bootstrap.sh` 更新。
 
-默认 devShell 提供当前源码 native 构建的 `vuna` 与上一版钉住的 `stage0-vuna`。
+默认 devShell 提供上一版钉住的 `stage0-vuna` 与工具链；当前源码的 `vuna` 由
+`scripts/dev/dev-loop.sh` / `nix build .#src-vuna` 按需构建。

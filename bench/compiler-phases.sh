@@ -14,7 +14,7 @@
 # 读数只用于同机对比；跨机器可比的是 `checks/compiler-growth.sh` 的增长率门限。
 set -eu
 
-VUNAC=${VUNA:-vunac}
+VUNA_BIN=${VUNA:-${VUNA_STAGE0:-vuna}}
 OUT=""
 while [ $# -gt 0 ]; do
   case $1 in
@@ -23,11 +23,11 @@ while [ $# -gt 0 ]; do
         echo "compiler-phases: --compiler needs a value" >&2
         exit 2
       }
-      VUNAC=$2
+      VUNA_BIN=$2
       shift 2
       ;;
     --compiler=*)
-      VUNAC=${1#*=}
+      VUNA_BIN=${1#*=}
       shift
       ;;
     --out)
@@ -64,7 +64,7 @@ done
 log=$(mktemp "${TMPDIR:-/tmp}/vuna-phases.XXXXXX")
 trap 'rm -f "$log"' EXIT INT TERM
 
-VUNA_LOG=info VUNA_NATIVE_GC_LOG=1 "$VUNAC" "$@" >/dev/null 2>"$log" || {
+VUNA_LOG=info VUNA_NATIVE_GC_LOG=1 "$VUNA_BIN" "$@" >/dev/null 2>"$log" || {
   rc=$?
   echo "compiler-phases: command failed (exit $rc); log: $log" >&2
   trap - EXIT

@@ -55,7 +55,6 @@
 
       devShells = each (s: {
         default = s.devShells.default;
-        check = s.devShells.check;
       });
 
       legacyPackages = each (s: {

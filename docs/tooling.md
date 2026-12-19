@@ -7,8 +7,8 @@
 - 包：根 `vuna.toml` 声明 workspace；包内 manifest 声明 `[dependencies]` 与 `[layers]`。
   无 manifest 的单文件只有 base 上下文。`prelude` 是所有包的隐式依赖，`Core` 从安装的
   `lib/vuna/packages/prelude/lib/Core.vuna` 读取并缓存到 `VUNA_PKG_STATE`。
-- 开发：`nix develop` 提供当前源码 native 构建的 `vuna`、上一版 `stage0-vuna`、native cc 与
-  格式化；`scripts/dev/dev-loop.sh` 增量重建当前 `vuna` 后执行目标命令。
+- 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb 与格式化；
+  `scripts/dev/dev-loop.sh` 增量重建当前 `vuna` 后执行目标命令。
 - 测试：扩展回归用 `vuna test`；类型系统无法覆盖的运行时/codegen 行为用 `smoke/` 冒烟
   （`scripts/smoke.sh`）。
 - 性能：`bench/` 保留为手动基准，不参与门禁；`nix build .#vuna` 构建当前单一 `vuna`。

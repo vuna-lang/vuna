@@ -65,14 +65,13 @@ let
     {
       inherit packages;
       libStores = libs.stores;
-      devShells = import ./build/devshells.nix {
+      devShells.default = import ./build/devshells.nix {
         inherit
           pkgs
-          lib
           packages
           treefmt
           ;
-        e2eTools = systems.e2eTools pkgs;
+        devTools = systems.devTools pkgs;
       };
       formatter = treefmt;
     };

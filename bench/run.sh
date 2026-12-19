@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vuna-perf：生成程序运行时基准（`nix develop .#check -c bash bench/run.sh`）。
+# vuna-perf：生成程序运行时基准（`nix develop -c bash bench/run.sh`）。
 #
 # 与 bench/bootstrap.sh 的分工：bootstrap.sh 测**构建 / 编译**的墙钟与产物尺寸；本脚本测
 # **生成程序运行时**。
@@ -63,7 +63,7 @@ PROBE_TIMEOUT_MS=10000
 TIMEOUT_X=0
 TIMEOUT_MIN_MS=1000
 TIMEOUT_MAX_MS=30000
-VUNA_BIN=${VUNA:-vuna}
+VUNA_BIN=${VUNA:-${VUNA_STAGE0:-vuna}}
 CC_BIN=${CC:-cc}
 VUNA_BASE_OVERRIDE=${VUNA_BASE:-}
 
@@ -487,7 +487,7 @@ else
 fi
 if [ -n "$BASELINE" ]; then
   [ -f "$BASELINE" ] || die "baseline not found: $BASELINE"
-  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop .#check -c bash bench/run.sh)"
+  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop -c bash bench/run.sh)"
   jq -e . "$BASELINE" >/dev/null 2>&1 || die "baseline is not valid JSON: $BASELINE"
 fi
 
@@ -1520,7 +1520,7 @@ cpu_ratio_skip() { # name target
 }
 
 compare_baseline() {
-  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop .#check -c bash bench/run.sh)"
+  command -v jq >/dev/null 2>&1 || die "jq not found (use: nix develop -c bash bench/run.sh)"
   local base_compiler base_arch base_nproc base_load
   base_compiler=$(jq -r '.meta.compiler // "unknown"' "$BASELINE")
   base_arch=$(jq -r '.meta.arch // "unknown"' "$BASELINE")
