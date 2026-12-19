@@ -134,17 +134,12 @@ export data TcError(..) : Nat -> Type where
   MainEntryUnsupported : String -> TcError 1
   -- `perform` 找不到 op 族（`<Op> : params… -> Type -> Type`）。
   EffResFamilyMissing : String -> TcError 1
-  -- `perform` / `handle` 的 op 族不满足降级协议：必须以结果类型为最后索引
-  -- （`<Op> : params… -> Type -> Type`），且显式参数都是类型。
-  HandleFamilyUnsupported : String -> TcError 1
   -- `effect` 声明里 v1 不支持的形式（`ctl` 操作、类型参数）。
   EffectDeclUnsupported : String -> TcError 1
   -- arity 2
   AmbiguousCtor : String -> String -> TcError 2
   AmbiguousName : String -> String -> TcError 2
   AmbiguousInstance : String -> String -> TcError 2
-  -- 同一个 `handle` 块的 clause 构造子跨 op 族。
-  HandleClauseFamilyMismatch : String -> String -> TcError 2
   -- 同一 `(op 族, tag)` 实例在嵌套 handler 中重复安装。
   DuplicateEffectInstance : String -> String -> TcError 2
   -- `mask @tag` 的 tag 不在当前效应行里。
@@ -284,12 +279,10 @@ data TcCode : Type where
   TC_MainArity : TcCode
   TC_MainEntryUnsupported : TcCode
   TC_EffResFamilyMissing : TcCode
-  TC_HandleFamilyUnsupported : TcCode
   TC_EffectDeclUnsupported : TcCode
   TC_AmbiguousCtor : TcCode
   TC_AmbiguousName : TcCode
   TC_AmbiguousInstance : TcCode
-  TC_HandleClauseFamilyMismatch : TcCode
   TC_DuplicateEffectInstance : TcCode
   TC_MaskInstanceMissing : TcCode
   TC_MaskInstanceAmbiguous : TcCode
@@ -424,12 +417,10 @@ tcCodeOf (DebugConstructInRelease _) = TC_DebugConstructInRelease
 tcCodeOf (MainArity _) = TC_MainArity
 tcCodeOf (MainEntryUnsupported _) = TC_MainEntryUnsupported
 tcCodeOf (EffResFamilyMissing _) = TC_EffResFamilyMissing
-tcCodeOf (HandleFamilyUnsupported _) = TC_HandleFamilyUnsupported
 tcCodeOf (EffectDeclUnsupported _) = TC_EffectDeclUnsupported
 tcCodeOf (AmbiguousCtor _ _) = TC_AmbiguousCtor
 tcCodeOf (AmbiguousName _ _) = TC_AmbiguousName
 tcCodeOf (AmbiguousInstance _ _) = TC_AmbiguousInstance
-tcCodeOf (HandleClauseFamilyMismatch _ _) = TC_HandleClauseFamilyMismatch
 tcCodeOf (DuplicateEffectInstance _ _) = TC_DuplicateEffectInstance
 tcCodeOf (MaskInstanceMissing _) = TC_MaskInstanceMissing
 tcCodeOf (MaskInstanceAmbiguous _) = TC_MaskInstanceAmbiguous
@@ -554,14 +545,10 @@ tcTemplate TC_UnsolvedMetavarInfer =
   "cannot infer a type for this expression without an annotation (unsolved metavariable ?<0>)"
 tcTemplate TC_EffResFamilyMissing =
   "cannot find the op family for <0> (expected <Op> : params -> Type -> Type)"
-tcTemplate TC_HandleFamilyUnsupported =
-  "effect syntax (perform / handle) supports only op families indexed by their result type (<Op> : params -> Type -> Type with type-valued params); got <0>"
 tcTemplate TC_EffectDeclUnsupported = "effect declaration form is not supported yet: <0>"
 tcTemplate TC_AmbiguousCtor = "ambiguous constructor <0> (candidates: <1>)"
 tcTemplate TC_AmbiguousName = "ambiguous name <0> (candidates: <1>)"
 tcTemplate TC_AmbiguousInstance = "ambiguous instance for <0> (candidates: <1>)"
-tcTemplate TC_HandleClauseFamilyMismatch =
-  "all handle clauses must use constructors of the same operation family (got <0> and <1>)"
 tcTemplate TC_DuplicateEffectInstance =
   "duplicate effect instance <0>@<1>: the same tag cannot be installed twice in a nested handler"
 tcTemplate TC_MaskInstanceMissing =
@@ -737,12 +724,10 @@ tcDesc TC_MainArity = "main 带形参（入口必须零参）"
 tcDesc TC_MainEntryUnsupported =
   "入口 main 的形状必须是 `Eff r a` 动作或单参数 Unit 函数 `() ->{r} a`"
 tcDesc TC_EffResFamilyMissing = "找不到效应结果族"
-tcDesc TC_HandleFamilyUnsupported = "handle 语法不支持该 op 族形状"
 tcDesc TC_EffectDeclUnsupported = "effect 声明使用了当前不支持的形式"
 tcDesc TC_AmbiguousCtor = "构造子歧义：存在多个候选"
 tcDesc TC_AmbiguousName = "名字歧义：存在多个候选"
 tcDesc TC_AmbiguousInstance = "实例歧义：存在多个候选"
-tcDesc TC_HandleClauseFamilyMismatch = "handle 子句的构造子跨 op 族"
 tcDesc TC_DuplicateEffectInstance = "同一 effect 实例 tag 嵌套重复安装"
 tcDesc TC_MaskInstanceMissing = "mask 的 tag 不在当前效应行里"
 tcDesc TC_MaskInstanceAmbiguous = "mask 的 tag 在效应行里对应多个 op 族"

@@ -4,8 +4,8 @@ import Base.Effect.Kernel as Eff
 import Base.Effect.Console as EffConsole
 import Base.Data.Nat as Nat
 
-data TickOp : Type -> Type where
-  Tick : Int -> TickOp Int
+effect tick
+  fun tick : Int -> Int
 
 loop : Nat -> Eff [ConsoleOp] Int
 loop 0 = pure 0

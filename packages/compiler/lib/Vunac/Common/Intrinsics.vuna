@@ -236,28 +236,28 @@ builtinEffectOf BkConsole =
   BuiltinEffect
     "Base.Effect.Console.ConsoleOp"
     "Base.Effect.Console.runConsoleHost"
-    (HostDirect "console" "Base.Effect.Console.consoleOpHIOHost")
+    (HostDirect "Base.Effect.Console.ConsoleOp" "Base.Effect.Console.consoleOpHIOHost")
     ""
     HostHandled
 builtinEffectOf BkFs =
   BuiltinEffect
     "Base.Effect.Fs.FsOp"
     "Base.Effect.Fs.runFsHost"
-    (HostDirect "fs" "Base.Effect.Fs.fsOpHIOHost")
+    (HostDirect "Base.Effect.Fs.FsOp" "Base.Effect.Fs.fsOpHIOHost")
     "Base.Effect.Fs.runFsErrorHost"
-    (HostAbort "fs-error" "Base.Effect.Fs.fsErrorText")
+    (HostAbort "Base.Effect.Fs.FsErrorOp" "Base.Effect.Fs.fsErrorText")
 builtinEffectOf BkClock =
   BuiltinEffect
     "Base.Effect.Clock.ClockOp"
     "Base.Effect.Clock.runClockHost"
-    (HostDirect "clock" "Base.Effect.Clock.clockOpHIOHost")
+    (HostDirect "Base.Effect.Clock.ClockOp" "Base.Effect.Clock.clockOpHIOHost")
     ""
     HostHandled
 builtinEffectOf BkEnv =
   BuiltinEffect
     "Base.Effect.Env.EnvOp"
     "Base.Effect.Env.runEnvHost"
-    (HostDirect "env" "Base.Effect.Env.envOpHIOHost")
+    (HostDirect "Base.Effect.Env.EnvOp" "Base.Effect.Env.envOpHIOHost")
     ""
     HostHandled
 builtinEffectOf BkProcess =
@@ -271,7 +271,7 @@ builtinEffectOf BkStdin =
   BuiltinEffect
     "Base.Effect.Stdin.StdinOp"
     "Base.Effect.Stdin.runStdinHost"
-    (HostDirect "stdin" "Base.Effect.Stdin.stdinOpHIOHost")
+    (HostDirect "Base.Effect.Stdin.StdinOp" "Base.Effect.Stdin.stdinOpHIOHost")
     ""
     HostHandled
 builtinEffectOf BkTty =

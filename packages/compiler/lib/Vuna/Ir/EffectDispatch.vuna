@@ -1,6 +1,6 @@
 -- Vuna.Ir.EffectDispatch：效应派发的字符串路由 → 整数 id。
 --
--- Elab 产出 `performEffectLabel key sig op`；基库包装调用 `sendEffect … "console" …`。
+-- Elab 产出 `performEffectLabel key sig op`；基库包装调用 `sendEffect … "Base.Effect.Console.ConsoleOp" …`。
 -- 这些应用的**第一个运行时实参**是路由 key：本 pass 把它换成同族的 `*Id` 入口，并在
 -- key 后面插入 `effectId` 实参。字面量在这里折成整数常量，变量留给运行时 `effectId`。
 -- 运行时的 handler 匹配因此只比整数。

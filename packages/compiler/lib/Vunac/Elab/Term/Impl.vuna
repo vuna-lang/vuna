@@ -1254,32 +1254,17 @@ handleClauseFamilyOfPat : Ec -> Pat -> Check String
 handleClauseFamilyOfPat ec (PCon cname _ psp) = handleClauseFamily ec (cname) (nodeRefSpan psp)
 handleClauseFamilyOfPat ec _ = icInternal "handle mirror case pattern is not a constructor"
 
--- | 所有 op 子句必须同族，跨族报 TC_HandleClauseFamilyMismatch。
-handleCheckFamilies : Ec -> String -> List (Pat, Expr) -> Check String
-handleCheckFamilies ec fam [] = OkC fam
-handleCheckFamilies ec fam ((pat, _) :: rest) =
-  case handleClauseFamilyOfPat ec pat of
-    ErrC e => ErrC e
-    OkC fam2 =>
-      if fam2 == fam then
-        handleCheckFamilies ec fam rest
-      else
-        tcErr2 (patSpan pat) (HandleClauseFamilyMismatch fam fam2) fam fam2
-
--- | 从 handle 的合成 case 分支推出 op 族。
-handleClauseFamilies : Ec -> List (Pat, Expr) -> Check String
-handleClauseFamilies ec [] = icInternal "handle marker has no operation clause"
-handleClauseFamilies ec ((pat, _) :: rest) =
-  case handleClauseFamilyOfPat ec pat of
-    ErrC e => ErrC e
-    OkC fam => handleCheckFamilies ec fam rest
+-- | 从 handle 的合成 case 分支推出 op 族（用于降级；跨族已由 handler 记录校验拒绝）。
+handleFirstClauseFamily : Ec -> List (Pat, Expr) -> Check String
+handleFirstClauseFamily ec [] = icInternal "handle marker has no operation clause"
+handleFirstClauseFamily ec ((pat, _) :: _) = handleClauseFamilyOfPat ec pat
 
 -- ---------------------------------------------------------------
 -- per-op handler 记录校验
 -- ---------------------------------------------------------------
--- `effect` 生成的 handler 记录每 op 一个字段；handler 子句先按记录字段校验
+-- `effect` 生成的 handler 记录每 op 一个字段；handler 子句统一按记录字段校验
 -- （缺失 / 未知 / 重复 / 字段类型），通过后再走既有 `opH + case` 降级与运行时路径。
--- 手工声明的 op 族没有生成记录时保留旧的 GADT 路径。
+-- 没有记录的手工 data op 族不再支持 `handle` 子句语法。
 data ProvidedClause : Type where
   ProvidedClause : String -> Span -> Expr -> ProvidedClause
 
@@ -1291,21 +1276,6 @@ providedSpanOf (ProvidedClause _ sp _) = sp
 
 providedExprOf : ProvidedClause -> Expr
 providedExprOf (ProvidedClause _ _ e) = e
-
-patLambdaBinder : Pat -> Maybe (String, Span)
-patLambdaBinder (PVar name ref) = Just (name, nodeRefSpan ref)
-patLambdaBinder (PWild ref) = Just ("_", nodeRefSpan ref)
-patLambdaBinder _ = Nothing
-
-patLambdaBinders : List Pat -> Maybe (List (String, Span))
-patLambdaBinders [] = Just []
-patLambdaBinders (p :: rest) =
-  case patLambdaBinder p of
-    Nothing => Nothing
-    Just b =>
-      case patLambdaBinders rest of
-        Nothing => Nothing
-        Just bs => Just (b :: bs)
 
 thirdLambdaBinder : List (String, Span) -> Maybe (String, Span)
 thirdLambdaBinder (_ :: _ :: third :: _) = Just third
@@ -1321,20 +1291,40 @@ firstClauseFamilyOfAlts ec (alt :: rest) =
         Nothing => Nothing
     _ => Nothing
 
+-- | 一个 op 实参在合成字段 λ 里的 binder 名；落在内部命名空间，避免捕获子句体自由变量。
+providedArgBinderName : Int -> String
+providedArgBinderName i = "@vuna@handle@arg" ++ strFromInt i
+
+-- | 把子句模式的实参模式拆成 λ binder + 必要的 case 匹配；支持嵌套模式。
+providedFieldLam : String -> List Pat -> Span -> Expr -> Expr
+providedFieldLam kName args sp body =
+  let
+    binders = argBinders args 0
+    lamParams = append (map (\b => (firstOf b, spanEmpty)) binders) [(kName, spanEmpty)]
+  in ELam lamParams (wrapArgCases sp binders body) (detachedNodeRef sp)
+
+argBinders : List Pat -> Int -> List (String, Pat)
+argBinders [] _ = []
+argBinders (p :: rest) i = (providedArgBinderName i, p) :: argBinders rest (i + 1)
+
+wrapArgCases : Span -> List (String, Pat) -> Expr -> Expr
+wrapArgCases _ [] body = body
+wrapArgCases sp ((binder, pat) :: rest) body =
+  let
+    ref = detachedNodeRef sp
+  in ECase (EVar binder ref) [Alt pat (wrapArgCases sp rest body) ref] ref
+
 providedClauseOfAlt : Ec -> String -> Alt -> Maybe ProvidedClause
 providedClauseOfAlt ec kName alt =
   case alt.altPat of
     PCon cname args psp =>
-      case patLambdaBinders args of
+      case ctorFamilyNameOf ec cname of
         Nothing => Nothing
-        Just binders =>
-          case ctorFamilyNameOf ec cname of
-            Nothing => Nothing
-            Just ctorFam =>
-              let
-                fieldName = effectHandlerFieldName (lastSeg ctorFam) (lastSeg cname)
-                fieldLam = ELam (append binders [(kName, spanEmpty)]) alt.altBody (detachedNodeRef (nodeRefSpan psp))
-              in Just (ProvidedClause fieldName (nodeRefSpan psp) fieldLam)
+        Just ctorFam =>
+          let
+            fieldName = effectHandlerFieldName (lastSeg ctorFam) (lastSeg cname)
+            fieldLam = providedFieldLam kName args (nodeRefSpan psp) alt.altBody
+          in Just (ProvidedClause fieldName (nodeRefSpan psp) fieldLam)
     _ => Nothing
 
 providedClausesOfAlts : Ec -> String -> List Alt -> Maybe (List ProvidedClause)
@@ -1395,34 +1385,34 @@ validatePerOpHandlerFuel fuel globals ctx ec sp opH =
             in case firstClauseFamilyOfAlts ec alts of
                  Nothing => OkC MkUnit
                  Just famCanon =>
-                   case dtDataLookupEc ec (famCanon ++ "Handler") of
-                     Nothing => OkC MkUnit
-                     Just rdd =>
-                       if not (dtDataIsRecord rdd) then
-                         OkC MkUnit
-                       else
-                         case providedClausesOfAlts ec kName alts of
-                           Nothing => OkC MkUnit
-                           Just clauses =>
-                             let
-                               fieldMetas = dtDataFields rdd
-                               fieldNames = map dtFieldName fieldMetas
-                             in Vunac.Common.Check.bind (checkUnknownProvided fieldNames clauses) (
-                                 \_ =>
-                                   Vunac.Common.Check.bind (recordFieldExprs fieldMetas clauses sp) (
-                                       \fieldExprs =>
-                                         Vunac.Common.Check.bind
-                                           (inferEFuel (fuel - 1) globals ctx ec (EApp (EVar rdd.dtDataName (detachedNodeRef sp)) fieldExprs (detachedNodeRef sp)))
-                                           (\_ => OkC MkUnit)
-                                     )
-                               )
+                   let
+                     handlerName = famCanon ++ "Handler"
+                   in case dtDataLookupEc ec handlerName of
+                        Nothing => tcErr1 sp (UnknownRecord handlerName) handlerName
+                        Just rdd =>
+                          if not (dtDataIsRecord rdd) then
+                            tcErr1 sp (UnknownRecord handlerName) handlerName
+                          else
+                            case providedClausesOfAlts ec kName alts of
+                              Nothing => OkC MkUnit
+                              Just clauses =>
+                                let
+                                  fieldMetas = dtDataFields rdd
+                                  fieldNames = map dtFieldName fieldMetas
+                                in Vunac.Common.Check.bind (checkUnknownProvided fieldNames clauses) (
+                                    \_ =>
+                                      Vunac.Common.Check.bind (recordFieldExprs fieldMetas clauses sp) (
+                                          \fieldExprs =>
+                                            Vunac.Common.Check.bind
+                                              (inferEFuel (fuel - 1) globals ctx ec (EApp (EVar rdd.dtDataName (detachedNodeRef sp)) fieldExprs (detachedNodeRef sp)))
+                                              (\_ => OkC MkUnit)
+                                        )
+                                  )
       _ => OkC MkUnit
 
 -- | op 族 kind 的显式参数个数（链尾必须是 `Type`，且每个显式参数的域必须是宇宙）：
--- `ConsoleOp : Type` → 0，`StateOp : Type -> Type` → 1；`ExnOp : Row -> Type -> Type`
--- 的 `Row` 域在此被拒（Nothing）→ TC_HandleFamilyUnsupported。
--- 显式宇宙域 Pi 的个数减去末尾的结果索引箭头：`<params…> -> Type -> Type` 的
--- params 个数（Console = 0，State/Reader = 1）。至少要有结果箭头。
+-- `ConsoleOp : Type -> Type` → 0，`StateOp s : Type -> Type` → 1；`ExnOp : Row -> Type -> Type`
+-- 的 `Row` 域被拒（Nothing）。显式宇宙域 Pi 的个数减去末尾的结果索引箭头。
 handleOpArity : Term -> Maybe Int
 handleOpArity kind =
   case countOpArrows kind of
@@ -1513,15 +1503,14 @@ handleRetArg (EVar nm rsp) =
 handleRetArg e = e
 
 -- | 族形状校验：op 族 kind 必须是 `<params…> -> Type -> Type`，返回显式参数个数
--- （不含末尾的结果索引箭头）。State/Reader 的 params 是状态/环境类型（k = 1），
--- Console 等 k = 0。形状不符报 `TC_HandleFamilyUnsupported`。
+-- （不含末尾的结果索引箭头）。形状不符按找不到结果族报 `TC_EffResFamilyMissing`。
 opFamilyArityOf : List (String, Term) -> Ec -> String -> Span -> Check Int
 opFamilyArityOf globals ec canon sp =
   case handleOpKind globals ec canon of
-    Nothing => tcErr1 sp (HandleFamilyUnsupported canon) canon
+    Nothing => tcErr1 sp (EffResFamilyMissing canon) canon
     Just opKind =>
       case handleOpArity opKind of
-        Nothing => tcErr1 sp (HandleFamilyUnsupported canon) canon
+        Nothing => tcErr1 sp (EffResFamilyMissing canon) canon
         Just k => OkC k
 
 -- | 从 handle 标记构造降级调用；`target` 选版本（默认 / 带 tag 两种标记形态共用）。
@@ -1532,10 +1521,10 @@ handleCallExprWith globals ec expr sp target =
     Just (tagM, comp, ret, opH) =>
       case opH of
         ELam (_ :: _ :: _) (ECase _ alts _) _ =>
-          Vunac.Common.Check.bind (handleClauseFamilies ec (altsToPairs alts)) (
+          Vunac.Common.Check.bind (handleFirstClauseFamily ec (altsToPairs alts)) (
               \fam =>
                 case perfFamilyOfCanonical fam of
-                  Nothing => tcErr1 (nodeRefSpan sp) (HandleFamilyUnsupported fam) fam
+                  Nothing => tcErr1 (nodeRefSpan sp) (EffResFamilyMissing fam) fam
                   Just (PerfFamily canon _ _) => Vunac.Common.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (\k => OkC (handleCall target tagM canon k comp ret opH sp))
             )
         _ => icInternal "malformed handle marker"
@@ -1655,10 +1644,10 @@ handleTaggedFamilyOf : List (String, Term) -> Ec -> Expr -> Span -> Check (Strin
 handleTaggedFamilyOf globals ec opH sp =
   case opH of
     ELam (_ :: _ :: _) (ECase _ alts _) _ =>
-      Vunac.Common.Check.bind (handleClauseFamilies ec (altsToPairs alts)) (
+      Vunac.Common.Check.bind (handleFirstClauseFamily ec (altsToPairs alts)) (
           \fam =>
             case perfFamilyOfCanonical fam of
-              Nothing => tcErr1 sp (HandleFamilyUnsupported fam) fam
+              Nothing => tcErr1 sp (EffResFamilyMissing fam) fam
               Just (PerfFamily canon _ _) => Vunac.Common.Check.bind (opFamilyArityOf globals ec canon sp) (\k => OkC (canon, k))
         )
     _ => icInternal "malformed handle marker"

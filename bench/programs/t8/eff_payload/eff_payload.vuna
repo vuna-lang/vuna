@@ -9,8 +9,8 @@ newtype Span where
   hi : Int
   step : Int
 
-data SpanOp : Type -> Type where
-  AskSpan : Span -> SpanOp Int
+effect span
+  fun askSpan : Span -> Int
 
 loop : Nat -> Int -> Eff [SpanOp] Int
 loop 0 acc = pure acc
