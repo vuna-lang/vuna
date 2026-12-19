@@ -13,7 +13,7 @@ import Apps.Test.Spec
 import Vunac.Common.Check
 import Vunac.Frontend.Packages.Pkg
 import Apps.Test.Runner
-import Vunac.Base.Walk
+import Vunac.Common.Walk
 import Apps.Tool.SourceScan
 import Apps.Test.App.Suite
 import Apps.Test.App.Features as Features
