@@ -157,10 +157,16 @@ export (|>) : a -> (a -> b) -> b
 -- | 行条目：把 op 族 `Type -> Type` 包成 `Type`。
 export data EffLabel : (Type -> Type) -> Type where
 
+-- | 结构记录行条目：字段名 + 字段类型。
+export data Field : String -> Type -> Type where
+
 -- | 开放效应行。
 export data Row(..) : Type 1 where
   Nil : Row
   (::) : Type -> Row -> Row
+
+-- | 结构记录类型：行的条目必须是 `Field`（P0 只有类型身份；构造子后续加入且不导出）。
+export data Struct : Row -> Type where
 
 -- | 从行中删除该条目的所有出现（集合差；编译器归约）。
 export axiom rowRestrict : Type -> Row -> Row

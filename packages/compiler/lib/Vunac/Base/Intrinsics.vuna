@@ -652,6 +652,18 @@ effLabelName = langItemText LiEffLabelName
 export effTypeName : String
 effTypeName = langItemText LiEffTypeName
 
+-- | 结构记录字段条目 `Core.Field`（`Field : String -> Type -> Type`）。
+export fieldTypeName : String
+fieldTypeName = langItemText LiFieldTypeName
+
+-- | 结构记录类型 `Core.Struct`（`Struct : Row -> Type`）。
+export structTypeName : String
+structTypeName = langItemText LiStructTypeName
+
+-- | 本地可变状态标记 `Base.Effect.MutOp.MutOp`（裸行条目，不经 `EffLabel` 包装）。
+export mutOpName : String
+mutOpName = langItemText LiMutOpName
+
 -- | 宿主行标记 `Base.Effect.Host.HostOp`：出现在行里表示可能碰外部世界；
 -- 宿主原语类型固定为 `Eff (HostOp :: Nil) a`，`rowRestrict` 不对它归约。
 export effHostOpName : String
