@@ -3616,6 +3616,208 @@ inferLetFuel fuel globals ctx ec binds body rec_ sp =
       (checkBindingSigs rec_ binds)
       (\_ => Vunac.Base.Check.bind (letBindsToPairs (fuel - 1) ec binds) (\binds2 => inferLetGoFuel (fuel - 1) globals ctx ec binds2 body rec_ sp))
 
+-- ---------------------------------------------------------------
+-- 局部 let / where 绑定泛化
+-- ---------------------------------------------------------------
+-- 绑定值推断后，把该绑定新建且仍未求解的元变量泛化成前导隐式 binder：
+--   * 出现在行位置的元变量按 `{r : Row}` 泛化（效应行多态）；
+--   * 其余按 `{t : Type -> … -> Type}` 泛化（按最大应用元数定 kind）。
+-- 值项包一层对应的擦除 TLam，类型项插入 TPi，引用点由既有隐式实参插入机制实例化。
+-- 只泛化本次绑定创建（编号 >= startNext）且未解的元变量，不吞掉外层上下文约束。
+record LocalGen where
+  lgId : Int
+  lgName : String
+  lgRow : Bool
+  lgKind : Term
+
+collectLocalMetaIds : (Bool, List Int) -> Term -> (Bool, List Int)
+collectLocalMetaIds st (TMeta m) = (True, m :: secondOf st)
+collectLocalMetaIds st _ = st
+
+termLocalMetaIds : Term -> List Int
+termLocalMetaIds t = reverse (secondOf (foldTermPlain collectLocalMetaIds (False, []) t))
+
+-- 只收集处于 Row 位置的元变量（TPi row 字段、`Eff` 行实参、`Row.::` 尾）。
+-- 结构遍历与 `rowLocalMetaIds` 互递归，用显式 fuel 满足 SCT。
+slotRowMetaIds : Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> List Int
+slotRowMetaIds fuel Nothing = []
+slotRowMetaIds fuel (Just (_, b, r)) =
+  let
+    idsB =
+      case b of
+        Nothing => []
+        Just t => rowLocalMetaIds (fuel - 1) False t
+    idsR =
+      case r of
+        Nothing => []
+        Just t => rowLocalMetaIds (fuel - 1) False t
+  in append idsB idsR
+
+argsRowMetaIds : Int -> List (Term, Rig) -> List Int
+argsRowMetaIds fuel [] = []
+argsRowMetaIds fuel ((a, _) :: rest) =
+  append (rowLocalMetaIds (fuel - 1) False a) (argsRowMetaIds (fuel - 1) rest)
+
+altsRowMetaIds : Int -> List CaseAlt -> List Int
+altsRowMetaIds fuel [] = []
+altsRowMetaIds fuel (alt :: rest) =
+  append (rowLocalMetaIds (fuel - 1) False (caseAltBody alt)) (altsRowMetaIds (fuel - 1) rest)
+
+effAppPartsLocal : Term -> Maybe (Term, Term)
+effAppPartsLocal (TApp (TApp (TGlobal g) row _ _) cod _ _) =
+  if g == effTypeName then Just (row, cod) else Nothing
+effAppPartsLocal _ = Nothing
+
+rowLocalMetaIds : Int -> Bool -> Term -> List Int
+rowLocalMetaIds fuel inRow t =
+  if fuel <= 0 then
+    []
+  else
+    case t of
+      TMeta m => if inRow then [m] else []
+      TVar _ _ _ => []
+      TGlobal _ => []
+      TType _ => []
+      TPi _ _ _ row dom cod =>
+        append (rowLocalMetaIds (fuel - 1) True row) (append (rowLocalMetaIds (fuel - 1) False dom) (rowLocalMetaIds (fuel - 1) False cod))
+      TLam _ _ slot _ body =>
+        append (slotRowMetaIds (fuel - 1) slot) (rowLocalMetaIds (fuel - 1) False body)
+      TApp f a _ _ =>
+        case effAppPartsLocal t of
+          Just p => append (rowLocalMetaIds (fuel - 1) True (firstOf p)) (rowLocalMetaIds (fuel - 1) False (secondOf p))
+          Nothing => append (rowLocalMetaIds (fuel - 1) False f) (rowLocalMetaIds (fuel - 1) False a)
+      TCon c args =>
+        if c == effRowConsCtor then
+          case args of
+            [(label, _), (tail, _)] => append (rowLocalMetaIds (fuel - 1) False label) (rowLocalMetaIds (fuel - 1) True tail)
+            _ => argsRowMetaIds (fuel - 1) args
+        else argsRowMetaIds (fuel - 1) args
+      TMk _ args => argsRowMetaIds (fuel - 1) args
+      TRecord _ args => argsRowMetaIds (fuel - 1) args
+      TProj base _ _ _ _ => rowLocalMetaIds (fuel - 1) False base
+      TRecUpd base _ _ _ body =>
+        append (rowLocalMetaIds (fuel - 1) False base) (rowLocalMetaIds (fuel - 1) False body)
+      TCase scrut alts =>
+        append (rowLocalMetaIds (fuel - 1) False scrut) (altsRowMetaIds (fuel - 1) alts)
+      TIf c th el =>
+        append (rowLocalMetaIds (fuel - 1) False c) (append (rowLocalMetaIds (fuel - 1) False th) (rowLocalMetaIds (fuel - 1) False el))
+      TInt _ => []
+      TNat _ => []
+      TStr _ => []
+      TFloat _ => []
+      TBool _ => []
+
+headLocalMetaId : Term -> Maybe Int
+headLocalMetaId (TMeta m) = Just m
+headLocalMetaId (TApp f _ _ _) = headLocalMetaId f
+headLocalMetaId _ = Nothing
+
+spineLocalLen : Term -> Int
+spineLocalLen (TApp f _ _ _) = 1 + spineLocalLen f
+spineLocalLen _ = 0
+
+metaArityStep : Int -> (Bool, Int) -> Term -> (Bool, Int)
+metaArityStep m st c =
+  let
+    here =
+      case headLocalMetaId c of
+        Just h => if h == m then spineLocalLen c else 0
+        Nothing => 0
+  in (True, maxInt (secondOf st) here)
+
+termLocalMetaArity : Int -> Term -> Int
+termLocalMetaArity m t = secondOf (foldTermPlain (metaArityStep m) (True, 0) t)
+
+hasLocalGoal : Int -> List DtGoal -> Bool
+hasLocalGoal m [] = False
+hasLocalGoal m (g :: rest) =
+  if g.dtGoalMeta == m then True else hasLocalGoal m rest
+
+uniqNewLocalMetas : Ec -> Int -> List Int -> List Int -> List Int
+uniqNewLocalMetas ec start seen [] = reverse seen
+uniqNewLocalMetas ec start seen (m :: rest) =
+  if m < start then
+    uniqNewLocalMetas ec start seen rest
+  else if HashMap.member m (ecSolTbl ec) then
+    uniqNewLocalMetas ec start seen rest
+  else if hasLocalGoal m (ecGoals ec) then
+    uniqNewLocalMetas ec start seen rest
+  else if memMetaId m seen then
+    uniqNewLocalMetas ec start seen rest
+  else
+    uniqNewLocalMetas ec start (m :: seen) rest
+
+kindArrowsLocal : Int -> Term
+kindArrowsLocal k =
+  if k <= 0 then
+    TType levelZero
+  else
+    TPi "_" False RigOmega emptyRowTerm (TType levelZero) (kindArrowsLocal (k - 1))
+
+buildLocalGens : Ec -> Int -> Term -> List LocalGen
+buildLocalGens ec start tyTerm =
+  let
+    ids = uniqNewLocalMetas ec start [] (termLocalMetaIds tyTerm)
+    rows = rowLocalMetaIds 1024 False tyTerm
+  in map (
+      \id =>
+        let
+          isRow = memMetaId id rows
+          arity = termLocalMetaArity id tyTerm
+          kind = if isRow then TGlobal effRowFamilyName else kindArrowsLocal arity
+        in LocalGen id ("t" ++ strFromInt id) isRow kind
+    ) ids
+
+substOneLocalGen : LocalGen -> Int -> Term -> Term
+substOneLocalGen g q t =
+  substMetasFuel 1000000 (\d => \n => if n == g.lgId then Just (TVar g.lgName (d - q) spanEmpty) else Nothing) 0 t
+
+substLocalGensGo : List LocalGen -> Int -> Int -> Term -> Term
+substLocalGensGo [] i total t = t
+substLocalGensGo (g :: rest) i total t =
+  substLocalGensGo rest (i + 1) total (substOneLocalGen g (i + 1 - total) t)
+
+substLocalGens : List LocalGen -> Term -> Term
+substLocalGens gens t = substLocalGensGo gens 0 (length gens) t
+
+wrapLocalLams : List LocalGen -> Term -> Term
+wrapLocalLams [] t = t
+wrapLocalLams (g :: rest) t =
+  TLam g.lgName Rig0 Nothing spanEmpty (wrapLocalLams rest t)
+
+wrapLocalPis : List LocalGen -> Term -> Term
+wrapLocalPis [] t = t
+wrapLocalPis (g :: rest) t =
+  TPi g.lgName True Rig0 emptyRowTerm g.lgKind (wrapLocalPis rest t)
+
+solveLocalGensGo : List LocalGen -> Int -> Int -> Ec -> Ec
+solveLocalGensGo [] i depth ec = ec
+solveLocalGensGo (g :: rest) i depth ec =
+  let
+    ec1 = ecReplaceSol ec g.lgId (VNeutral (NVar g.lgName (depth + i) []))
+  in solveLocalGensGo rest (i + 1) depth ec1
+
+-- | 对本地绑定值做隐式泛化：返回泛化后的值项、类型值，以及把泛化 meta 解到
+-- 新 binder 的 Ec（收尾 rezonk 时按出现深度还原成正确的 de Bruijn 索引）。
+generalizeLocalBinding : Ec -> Ctx -> Int -> Term -> Value -> (Term, Value, Ec)
+generalizeLocalBinding ec ctx start valueTerm valueTy =
+  let
+    depth = ctxDepth ctx
+    tyTerm0 = zonkTerm ec depth (quote depth valueTy)
+    gens = buildLocalGens ec start tyTerm0
+    n = length gens
+  in if n == 0 then
+       (valueTerm, valueTy, ec)
+     else
+       let
+         tyShift = shift 0 n tyTerm0
+         tySub = substLocalGens gens tyShift
+         tyTerm = wrapLocalPis gens tySub
+         valTerm = wrapLocalLams gens (shift 0 n valueTerm)
+         tyVal = eval (ctxEnv CtxEnvRefined ctx) tyTerm
+         ecGen = solveLocalGensGo gens 0 depth ec
+       in (valTerm, tyVal, ecGen)
+
 -- where/let 绑定块是**顺序 let**：每个绑定只看得到它之前的绑定；递归放顶层定义组。
 export checkLetGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
 checkLetGoFuel fuel globals ctx ec [] body rec_ expected sp =
@@ -3635,21 +3837,23 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
       PVar name psp =>
         let
           value = secondOf bnd
+          startNext = ecNext ec
         in Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
             \pv =>
               case pv of
                 (valueTerm, valueTy, ec1) =>
                   let
-                    rig = rigOfLinearValue ec valueTy
-                    ctx2 = ctxBindValue name valueTy ctx
-                    ec1a = recordBinderAt name (binderSpanFor name (nodeRefSpan psp)) ctx2 ec1
+                    (valueTerm1, valueTy1, ecGen) = generalizeLocalBinding ec1 ctx startNext valueTerm valueTy
+                    rig = rigOfLinearValue ecGen valueTy1
+                    ctx2 = ctxBindValue name valueTy1 ctx
+                    ec1a = recordBinderAt name (binderSpanFor name (nodeRefSpan psp)) ctx2 ecGen
                   in Vunac.Base.Check.bind (checkLetGoFuel (fuel - 1) globals ctx2 ec1a rest body rec_ expected sp) (
                       \pb =>
                         case pb of
                           (bodyTerm, ec2) =>
                             let
-                              bodyTerm2 = if opaqueRuntimeBinder ec2 ctx rig valueTy then wrapOpaqueUses [0] bodyTerm else bodyTerm
-                            in OkC (TApp (TLam name rig Nothing (spanAtName name (nodeRefSpan psp)) bodyTerm2) valueTerm Rig1 spanEmpty, ec2)
+                              bodyTerm2 = if opaqueRuntimeBinder ec2 ctx rig valueTy1 then wrapOpaqueUses [0] bodyTerm else bodyTerm
+                            in OkC (TApp (TLam name rig Nothing (spanAtName name (nodeRefSpan psp)) bodyTerm2) valueTerm1 Rig1 spanEmpty, ec2)
                     )
           )
       PWild psp =>
@@ -3702,21 +3906,24 @@ inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
+    let
+      startNext = ecNext ec
+    in Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
         \pv =>
           case pv of
             (valueTerm, valueTy, ec1) =>
               let
-                rig = rigOfLinearValue ec valueTy
-                ctx2 = ctxBindValue name valueTy ctx
-                ec1a = recordBinderAt name binderSp ctx2 ec1
+                (valueTerm1, valueTy1, ecGen) = generalizeLocalBinding ec1 ctx startNext valueTerm valueTy
+                rig = rigOfLinearValue ecGen valueTy1
+                ctx2 = ctxBindValue name valueTy1 ctx
+                ec1a = recordBinderAt name binderSp ctx2 ecGen
               in Vunac.Base.Check.bind (inferLetGoFuel (fuel - 1) globals ctx2 ec1a rest body rec_ sp) (
                   \pb =>
                     case pb of
                       (bodyTerm, bodyTy, ec2) =>
                         let
-                          bodyTerm2 = if opaqueRuntimeBinder ec2 ctx rig valueTy then wrapOpaqueUses [0] bodyTerm else bodyTerm
-                        in OkC (TApp (TLam name rig Nothing binderSp bodyTerm2) valueTerm Rig1 spanEmpty, bodyTy, ec2)
+                          bodyTerm2 = if opaqueRuntimeBinder ec2 ctx rig valueTy1 then wrapOpaqueUses [0] bodyTerm else bodyTerm
+                        in OkC (TApp (TLam name rig Nothing binderSp bodyTerm2) valueTerm1 Rig1 spanEmpty, bodyTy, ec2)
                 )
       )
 
