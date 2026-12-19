@@ -245,41 +245,41 @@ explainAllPkgs opts env (pkg :: rest) =
   in explainAllPkgs opts env rest
 
 -- | 内部：一个包的 explain 输出。
-explainPkg : {r : Row} -> PkgTestOpts -> TEnv.Env -> Package ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Unit
+explainPkg : {r : Row} -> PkgTestOpts -> TEnv.Env -> Package -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Unit
 explainPkg opts env pkg =
-  let
-    hasTest = pathExistsDir "${packageDir pkg}/tests"
-  in if not hasTest then
+  do
+    hasTest <- pathExistsDir "${packageDir pkg}/tests"
+    if not hasTest then
       pure MkUnit
     else
-      let
-        specsR = discoverPackageSpecs opts pkg
-        sidecars = discoverSidecars opts pkg
-      in case specsR of
+      do
+        specsR <- discoverPackageSpecs opts pkg
+        sidecars <- discoverSidecars opts pkg
+        case specsR of
           ErrC e =>
-            let
-              _ = consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
-            in MkUnit
+            do
+              _ <- consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
+              pure MkUnit
           OkC specs =>
-            let
-              _ = printModuleSpecs specs
-              _ =
+            do
+              _ <- printModuleSpecs specs
+              _ <-
                 if isEmptyList specs then
                   pure MkUnit
                 else
-                  let
-                    srcR = materializePackage opts pkg specs []
-                  in case srcR of
+                  do
+                    srcR <- materializePackage opts pkg specs []
+                    case srcR of
                       ErrC e =>
-                        let
-                          _ = consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
-                        in MkUnit
+                        do
+                          _ <- consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
+                          pure MkUnit
                       OkC src =>
-                        let
-                          _ = raise $ TDriver.runIO env $ driverOf opts [src]
-                        in MkUnit
-              _ = printSidecars sidecars
-            in MkUnit
+                        do
+                          _ <- raise $ TDriver.runIO env $ driverOf opts [src]
+                          pure MkUnit
+              _ <- printSidecars sidecars
+              pure MkUnit
 
 -- | 内部：模块 case 的静态计划。
 printModuleSpec : {r : Row} -> PkgTestSpec ->{ConsoleOp | r} Unit
@@ -348,44 +348,45 @@ executorText : CaseToml.SidecarObserve -> String
 executorText spec = "${spec.soExec.eoExecutor} ${TExec.inputText spec.soExec.eoInput}"
 
 -- | 内部：发现后运行 / 列表。
-runPackagesGo : {r : Row} -> PkgTestOpts -> List Package -> String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
+runPackagesGo : {r : Row} -> PkgTestOpts -> List Package -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
 runPackagesGo opts pkgs root =
   if opts.pkgInventory then
-    let
-      linesR = packageInventoryLines pkgs
-    in case linesR of
+    do
+      linesR <- packageInventoryLines pkgs
+      case linesR of
         ErrC e => pure (ErrC e)
         OkC ls =>
-          let
-            _ = mapEff (\line => consolePrint "${line}\n") ls
-          in (OkC 0)
+          do
+            _ <- mapM (\line => consolePrint "${line}\n") ls
+            pure (OkC 0)
   else
-    let
-      sourcesR = discoverSources opts pkgs []
-    in case sourcesR of
+    do
+      sourcesR <- discoverSources opts pkgs []
+      case sourcesR of
         ErrC e => pure (ErrC e)
         OkC sources =>
           if opts.pkgExplain then
             explainPackages opts pkgs root
           else if opts.pkgListOnly then
-            let
-              driver = driverOf opts sources
-              _ = consolePrint "${TDriver.renderList driver}\n"
-            in (OkC 0)
+            do
+              let driver = driverOf opts sources
+              _ <- consolePrint "${TDriver.renderList driver}\n"
+              pure (OkC 0)
           else
-            let
-              start = clockNow
-              env = makeEnv root pkgs
-              _ = warmBaseStore env
-              driver = driverOf opts sources
-              total = natToInt (length (TDriver.selectedOf driver).projectCases)
-              results = raise (TDriver.runIOWith (progressSink driver total) env driver)
-              _ = printResultSummary driver results
-            in if opts.pkgVerbose && not opts.pkgJson then
-                let
-                  end = clockNow
-                  _ = consolePrint "\ntotal: ${msBetween start end}ms\n"
-                in OkC $ TDriver.exitCode driver results
+            do
+              start <- clockNow
+              env <- makeEnv root pkgs
+              _ <- warmBaseStore env
+              let
+                driver = driverOf opts sources
+                total = natToInt (length (TDriver.selectedOf driver).projectCases)
+              results <- raise (TDriver.runIOWith (progressSink driver total) env driver)
+              _ <- printResultSummary driver results
+              if opts.pkgVerbose && not opts.pkgJson then
+                do
+                  end <- clockNow
+                  _ <- consolePrint "\ntotal: ${msBetween start end}ms\n"
+                  pure $ OkC $ TDriver.exitCode driver results
               else
                 pure $ OkC $ TDriver.exitCode driver results
 
