@@ -22,7 +22,7 @@ import Apps.Test.App.Matrix as Matrix
 import Test.Case as TCase
 
 -- | 一条 模块 case：绑定名（wrapper 引用用）、`@name`、解析后的元数据与跳过原因。
-export record ModuleCaseSpec where
+export newtype ModuleCaseSpec where
   -- | 源码里的声明名（`case_xxx`）。
   mcBinding : String
   -- | `@name`：case 名 的模块内部分。
@@ -161,7 +161,7 @@ backendTag b = "backend:${b}"
 -- docstring tag
 -- ---------------------------------------------------------------
 -- | 作者可写的 tag；全部走闭合匹配，未知 tag / 非法取值都是发现失败。
-record TagFields where
+newtype TagFields where
   tfName : Maybe String
   tfCost : Maybe String
   tfAreas : List String

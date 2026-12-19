@@ -77,7 +77,7 @@ testModulesPrefix = "Tests"
 
 -- 抽象性：导出表只写 `Root`（不含 `(..)`）——record 的裸导出隐藏构造子，
 -- 外部只能读字段、不能构造。
-export record Root where
+export newtype Root where
   rootDir : String
   rootPkgDir : String
   rootName : String
@@ -89,7 +89,7 @@ export record Root where
   rootKind : RootKind
 
 -- 已解析的包：manifest、直接依赖（顺序同 [dependencies]）、包目录（已规范化）。
-export record Package(..) where
+export newtype Package(..) where
   packageManifest : Manifest
   packageDependencies : List Package
   -- | `[app-dependencies]` 的原始声明：只在 `apps/`（入口）上下文加载。
@@ -106,7 +106,7 @@ export record Package(..) where
 --   - String         = 包名（ad-hoc 时为 ""）
 --   - Bool           = release 构建模式（`--release`；只影响诊断拒绝，
 --                      不改变产物，因此不参与缓存指纹）。
-export record PackageContext where
+export newtype PackageContext where
   contextDir : String
   contextPackage : Maybe Package
   contextRoots : List Root
@@ -696,7 +696,7 @@ loadMembers baseDir (rel :: rest) =
 -- 每个成员自己的依赖图已由 loadPackage 校验；这里再校验并集，捕获跨成员的
 -- 同名不同目录冲突。
 -- 虚拟根（没有 [package]）只有成员，没有根包。
-export record Workspace(..) where
+export newtype Workspace(..) where
   workspaceDir : String
   workspaceRoot : Maybe Package
   workspaceMembers : List Package
@@ -912,7 +912,7 @@ packageAppRoots package =
   ]
 
 -- | 一个可执行入口：manifest 里的 app 名、产物名、入口模块名、入口文件路径。
-export record AppEntry(..) where
+export newtype AppEntry(..) where
   appEntryName : String
   appEntryBin : String
   appEntryModule : String

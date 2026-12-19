@@ -45,7 +45,7 @@ meld (h1@(HNode _ x1 l1 r1)) h2 =
       if x1 <= x2 then makeHeap x1 l1 (meld r1 h2) else makeHeap x2 l2 (meld h1 r2)
 
 -- | 优先队列：左偏堆 + 元素计数；构造器不导出。
-export record PriorityQueue a where
+export newtype PriorityQueue a where
   -- | 左偏堆根。
   priorityQueueHeap : Heap a
   -- | 元素个数（`size` 的 O(1) 来源）。

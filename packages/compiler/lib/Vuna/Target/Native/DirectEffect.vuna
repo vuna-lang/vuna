@@ -167,7 +167,7 @@ clauseGlobalsOfDef d =
     Just b => clauseGlobalsOf (64 + 8 * irSize b) b
 
 -- | 一个命名 clause 的克隆：来源定义、克隆后的定义、是否是 answer row。
-record ClauseClone where
+newtype ClauseClone where
   ccFrom : String
   ccDef : IrDef
   ccAnswer : Bool
@@ -259,7 +259,7 @@ expandOpH clones opH0 =
 -- clause 本体，无法把 `k v` 改写成 resume。这里先把「只做转发」的包装层原地展开，
 -- 展平后 `opH` 恢复成调用点的全局函数或内联 lambda，命名 clause 克隆照常生效。
 -- | 可内联的包装层：运行时参数列表 + 转发的组合子调用体。
-record Wrapper where
+newtype Wrapper where
   wrBinders : List IrBinder
   wrBody : Ir
 
@@ -600,7 +600,7 @@ inlineWrappers fuel defs =
 -- ---------------------------------------------------------------
 -- | 降级判定的可见结果：整组能否降级、残留协议的定义名，以及 direct / residual
 --   两组定义的划分与计数。`ldResult` 为 `Nothing` 时与旧行为一样整组回退 CPS。
-export record DirectLowerDetail(..) where
+export newtype DirectLowerDetail(..) where
   dlResult : Maybe (List IrDef)
   dlResidualDefs : List String
   dlDirectDefs : List String
@@ -633,7 +633,7 @@ lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 --     world 内收口）；引用不安全接口的 machine 定义会反向污点回 machine；
 --   - machine 定义只对接口纯值的 direct 定义改调到 clone，含 Eff / 未知类型的接口
 --     继续用 machine 原版。
-export record MixedLowering(..) where
+export newtype MixedLowering(..) where
   mlMachineDefs : List IrDef
   mlDirectDefs : List IrDef
   mlDirectNames : List String
@@ -730,7 +730,7 @@ directCloneNameBump g used fuel =
       cand = g ++ "@dir" ++ strFromInt fuel
     in if memName cand used then directCloneNameBump g used (fuel - 1) else cand
 
-record CloneMap where
+newtype CloneMap where
   cmMap : HashMap String String
   cmUsed : List String
 
@@ -1003,7 +1003,7 @@ expandHandlerCall clones name args next =
               Just ids => Just (buildHandleFor info.ciAnswer info.ciInline ids.haKeyId ids.haRet info.ciBody ids.haComp next)
 
 -- | handler 展开所需的实参位置。
-record HandlerArgs where
+newtype HandlerArgs where
   haKeyId : Ir
   haRet : Ir
   haComp : Ir
@@ -1086,7 +1086,7 @@ buildHandleAnswer keyId ret opH comp next =
 -- clause 改写：`k v` → `@ir@d@resume k v`
 -- ---------------------------------------------------------------
 -- | 改写后的 clause 及它是否是 answer row（`opH` 返回 `Eff`）。
-record ClauseInfo where
+newtype ClauseInfo where
   ciBody : Ir
   ciAnswer : Bool
   ciInline : Bool
@@ -1436,31 +1436,31 @@ kFreeAt : Int -> IrBinder -> Ir -> Bool
 kFreeAt fuel k e = usesBinder fuel k e == 0
 
 -- | clause 改写结果：改写后的体、每条路径上的 resume 次数、是否出现过非尾 resume。
-record ClauseRewrite where
+newtype ClauseRewrite where
   crBody : Ir
   crUses : Int
   crNonTail : Bool
 
 -- | 实参列表的改写结果。
-record ListRewrite where
+newtype ListRewrite where
   lrItems : List Ir
   lrUses : Int
   lrNonTail : Bool
 
 -- | record 更新字段的改写结果。
-record FieldsRewrite where
+newtype FieldsRewrite where
   frItems : List (String, Ir)
   frUses : Int
   frNonTail : Bool
 
 -- | case 分支列表的改写结果。
-record AltsRewrite where
+newtype AltsRewrite where
   asItems : List IrAlt
   asUses : Int
   asNonTail : Bool
 
 -- | 可选 case 分支的改写结果。
-record AltRewrite where
+newtype AltRewrite where
   atAlt : Maybe IrAlt
   atUses : Int
   atNonTail : Bool

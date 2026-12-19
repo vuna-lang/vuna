@@ -27,7 +27,7 @@ import Vunac.Core.Conv
 import Vunac.Elab.Meta
 import Vunac.Elab.Types
 
-export record CachedProgram(..) where
+export newtype CachedProgram(..) where
   cachedDatas : List DtData
   cachedDefs : List DtDef
   cachedGlobals : List (String, Term)

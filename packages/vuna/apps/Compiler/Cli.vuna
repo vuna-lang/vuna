@@ -80,7 +80,7 @@ export runCompilerCli : {r : Row} -> List String ->{FsOp, ConsoleOp, ClockOp, En
 runCompilerCli args = runCompilerCliFor "vuna" args
 
 -- CLI 选项集中状态：入口构造一次，命令链显式传递（没有 ambient 存储）。
-record CliOpts where
+newtype CliOpts where
   optDiagFormat : String
   optDiagLang : String
   optLangExplicit : Bool
@@ -1134,7 +1134,7 @@ addEditByFile file e ((k, es) :: rest) =
 
 -- | 实际落盘的编辑区间：与 `DiagEdit` 相同，只是删除型编辑在独占一行时扩展到整行
 -- （含换行），避免 `check --fix` 留下空行或行首空白。
-record RangeEdit where
+newtype RangeEdit where
   reStart : Int
   reEnd : Int
   reText : String
@@ -1249,7 +1249,7 @@ applyRangesGo size text (e :: rest) limit count =
       suffix = strSubstring e.reEnd (strLength text - e.reEnd) text
     in applyRangesGo size (prefix ++ e.reText ++ suffix) rest e.reStart (count + 1)
 
-record PreparedFix where
+newtype PreparedFix where
   pfPath : String
   pfText : String
   pfCount : Int

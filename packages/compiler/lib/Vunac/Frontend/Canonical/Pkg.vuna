@@ -22,19 +22,19 @@ import Vunac.Common.Check
 import Vunac.Common.Hash
 
 -- | 包内一个文件：相对包根的路径（正斜杠、无 `..`）+ 原始字节。
-export record PackageFile(..) where
+export newtype PackageFile(..) where
   pfPath : String
   pfContent : String
 
 -- | 一个包的完整内容视图（包名/导出/依赖声明 + 文件）。
-export record PackageSource(..) where
+export newtype PackageSource(..) where
   psName : String
   psExports : List String
   psDeps : List (String, String)
   psFiles : List PackageFile
 
 -- | 语义身份视图：文件用内容摘要替代字节（不必携带载荷）。
-export record PackageIdentity(..) where
+export newtype PackageIdentity(..) where
   piName : String
   piExports : List String
   piDeps : List (String, String)

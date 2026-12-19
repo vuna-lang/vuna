@@ -48,14 +48,14 @@ export TomlDoc : Type
 TomlDoc = List (String, TomlValue)
 
 -- section path、key、value 与 key 所在行号（从 1 开始）。
-export record TomlEntry(..) where
+export newtype TomlEntry(..) where
   tomlEntrySection : List String
   tomlEntryKey : String
   tomlEntryValue : TomlValue
   tomlEntryLine : Int
 
 -- 字符游标：剩余字符、当前行、当前列（行/列均从 1 开始）。
-record TomlCursor where
+newtype TomlCursor where
   cursorChars : List Int
   cursorLine : Int
   cursorCol : Int

@@ -62,7 +62,7 @@ import Base.Effect.TestRow
 import Base.Data.Sort
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。
-record CmdResult where
+newtype CmdResult where
   -- | 退出码。
   cmdCode : Int
   -- | stdout（合并输出模式下 stderr 也在这里）。

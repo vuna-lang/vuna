@@ -27,7 +27,7 @@ macroResolveFuel = 1073741824
 -- 定义与可见表
 -- ---------------------------------------------------------------
 -- | 处理后的宏定义：模板自由名已解析到定义模块，模板 binder 已换成 `#macro…`。
-export record MacroDef(..) where
+export newtype MacroDef(..) where
   macroDefName : String
   macroDefParams : List String
   macroDefBody : Expr
@@ -39,7 +39,7 @@ export macroDefSpan : MacroDef -> Span
 macroDefSpan d = nodeRefSpan d.macroDefRef
 
 -- | 一处源码可见的宏：按优先级排序（本处声明在前），同名只保留胜出的定义。
-export record MacroTable(..) where
+export newtype MacroTable(..) where
   macroTableDefs : List MacroDef
 
 export emptyMacroTable : MacroTable
@@ -56,7 +56,7 @@ firstNamed _ [] = Nothing
 firstNamed name (d :: rest) = if d.macroDefName == name then Just d else firstNamed name rest
 
 -- | 展开期需要两张表：调用点自己的表，以及每个模块定义点的表（嵌套宏按定义点解析）。
-export record MacroEnv(..) where
+export newtype MacroEnv(..) where
   macroEnvEntry : MacroTable
   macroEnvModules : List (String, MacroTable)
 
@@ -120,7 +120,7 @@ hasMacro (d :: rest) name = if d.macroDefName == name then True else hasMacro re
 -- 定义期处理
 -- ---------------------------------------------------------------
 -- | 一个定义点的上下文：名字按这里的模块 / import / fixity 解析。
-export record MacroSite(..) where
+export newtype MacroSite(..) where
   macroSiteModule : String
   macroSiteLabel : String
   macroSitePrefix : String

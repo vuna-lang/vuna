@@ -43,11 +43,11 @@ export data Tok(..) : Type where
   -- `TFloat`：十进制浮点字面量的原始文本（放末尾保持 tag 顺序）。
   TFloat : String -> Tok
 
-export record PTok(..) where
+export newtype PTok(..) where
   ptokTok : Tok
   ptokPos : Pos
 
-export record Chars(..) where
+export newtype Chars(..) where
   charsSource : String
   charsOffset : Int
   -- | `line << 32 | col`：行、列各占 32 位，打包成一个字段，游标少一次记录字。
@@ -226,8 +226,6 @@ isKeyword s =
     || s
     == "as"
     || s
-    == "record"
-    || s
     == "class"
     || s
     == "instance"
@@ -256,7 +254,7 @@ export data CKind(..) : Type where
   CLine : CKind
   CBlock : CKind
 
-export record Comment(..) where
+export newtype Comment(..) where
   commentKind : CKind
   commentText : String
   commentSpan : Span

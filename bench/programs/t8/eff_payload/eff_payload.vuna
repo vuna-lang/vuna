@@ -4,7 +4,7 @@
 import Base.Effect.Kernel as Eff
 import Base.Data.Nat as Nat
 
-record Span where
+newtype Span where
   lo : Int
   hi : Int
   step : Int

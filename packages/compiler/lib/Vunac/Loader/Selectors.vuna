@@ -11,7 +11,7 @@ import Vunac.Common.ErrorCatalog.Resolve
 import Vunac.Frontend.Ast
 
 -- 一条 record 的选择器视图：名字 / 参数 / 字段表 / 是否显式认领 / 线性标记 / 声明范围。
-record SelectorRecord where
+newtype SelectorRecord where
   srName : String
   srParams : List String
   srFields : List FieldDecl

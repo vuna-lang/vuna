@@ -29,7 +29,7 @@ import Vunac.Elab.Driver
 --
 -- `pteParts` / `pteIfaces` 与 `pteChecked` 同源（同一次加载与装配），所以
 -- `vuna test` 判完类别后直接从这里编出产物，不必再加载、再精化一遍。
-export record PreparedTestEntry(..) where
+export newtype PreparedTestEntry(..) where
   pteKind : String
   pteOutput : String
   pteParts : (List Decl, List Module)

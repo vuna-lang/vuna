@@ -331,7 +331,7 @@ collectMeasure comp defTbl ctors projs p facts (n :: rest) acc =
     (\acc2 => collectMeasure comp defTbl ctors projs p facts rest acc2)
 
 -- | 失败诊断的候选：越可操作越优先（缺非负证明 > 无尺寸来源 > 别的形参 > 无关系）。
-record FailCandidate where
+newtype FailCandidate where
   fcRank : Int
   fcPos : Int
   fcEdges : List (((String, String), Int), Span)

@@ -127,7 +127,7 @@ targetEffectWarn target tag =
     (diagBody (warnTemplate $ warnCodeOf $ TargetEffectUnavailable target tag) [target, tag])
 
 -- | 诊断域实现：Vunac.Common.ErrorCatalog.Usage.WarnEntry（目录/模板见 diagnostics.md）。
-export record WarnEntry(..) where
+export newtype WarnEntry(..) where
   warnEntryCode : String
   warnEntryTemplate : String
   warnEntryDesc : String

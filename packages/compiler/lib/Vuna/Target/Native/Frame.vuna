@@ -32,7 +32,7 @@ export sameSlot : Slot -> Slot -> Bool
 sameSlot a b = slotOf a == slotOf b
 
 -- | 一个函数的栈帧布局。
-export record Frame(..) where
+export newtype Frame(..) where
   -- | 已分配的槽数（也是 `SlotRef` 的界）。
   frSlots : Int
   -- | 槽序号 → 运行时 kind（GC 栈图的输入）。捕获槽继承父帧的 kind；GC 不用它。

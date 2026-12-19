@@ -114,7 +114,7 @@ nValueCls decls defs env ir =
 -- ---------------------------------------------------------------
 -- 报告（native 槽分类口径）
 -- ---------------------------------------------------------------
-export record NCounts(..) where
+export newtype NCounts(..) where
   ncPtr : Int
   ncStatic : Int
   ncScalar : Int

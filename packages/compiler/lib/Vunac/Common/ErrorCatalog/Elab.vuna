@@ -776,7 +776,7 @@ tcDesc TC_DeriveNotEnumerable = "Enumerate 只接受无参数、全空构造子�
 -- ---------------------------------------------------------------
 -- 文档遍历源（`gen-errors` 遍历渲染；不承载 arity——arity 在构造子类型里）
 -- ---------------------------------------------------------------
-export record TcEntry(..) where
+export newtype TcEntry(..) where
   tcEntryCode : String
   tcEntryTemplate : String
   tcEntryDesc : String

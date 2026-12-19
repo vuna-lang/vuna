@@ -15,7 +15,7 @@ import Vunac.Core.Row
 import Vunac.Common.Intrinsics
 
 -- | 一个闭形状结构字段：字段名 + 源码顺序下的字段类型值。
-export record StructField(..) where
+export newtype StructField(..) where
   structFieldLabel : String
   structFieldType : Value
 

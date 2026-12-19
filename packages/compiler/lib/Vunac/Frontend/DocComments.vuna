@@ -23,7 +23,7 @@ import Vunac.Frontend.DocTypes
 -- | 一个可挂 docstring 的目标：模块头、顶层声明或类型成员。
 --
 -- `kind` 取 `module` / `decl` / `member`；成员的 parent 是所属 `data` / `record` / `class` 名。
-record DocTarget where
+newtype DocTarget where
   -- | 目标起始行号（1 基）。
   targetLine : Int
   -- | 目标起始列号（1 基）；前置关联要求列与 doc block 相同。
@@ -104,7 +104,7 @@ methodTargets parent (m :: rest) =
 -- 识别 doc block
 -- ---------------------------------------------------------------
 -- | 正在收集的行 doc 块：已收的正文行、首末行号与该块要求的列。
-record OpenLineBlock where
+newtype OpenLineBlock where
   -- | 已收的正文行（尚未用换行拼接）。
   openLines : List String
   -- | 块首行行号。
@@ -289,7 +289,7 @@ dropLeadingSpacesChars n chars =
 -- 关联
 -- ---------------------------------------------------------------
 -- | 关联结果：已被占用的目标下标、顶层 doc 表、成员 doc 表与模块 doc。
-record Assign where
+newtype Assign where
   -- | 已被 doc block 占用的目标下标，保证一个目标只收一份 doc。
   assignUsed : List Int
   -- | 顶层名 -> docstring。
