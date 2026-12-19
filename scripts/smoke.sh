@@ -42,4 +42,5 @@ check() {
 check smoke/pure "7"
 check smoke/console "hello"
 check smoke/effect "mock out:hello;value 7"
+check smoke/struct "7 10 10"
 echo "smoke: ok"
