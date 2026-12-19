@@ -759,72 +759,11 @@ dtEvalExprInInfoCore prog expr =
                           v => OkC (showValueRepl datas ec2 v, tyText)
         )
 
--- 导入 Base.Class.Record 的模块：为当前模块的 record 字段追加 HasField 实例。
--- | 判断声明列表里是否出现 `HasField` class 声明（只认 canonical 名，避免把用户
--- 自定义的同名 class 当成 base 的 `HasField` 而生成挂错族的实例）。
-hasHasFieldDecls : List Decl -> Bool
-hasHasFieldDecls [] = False
-hasHasFieldDecls (d :: rest) =
-  case d of
-    DClass n _ps _supers _ms _sp => if n == hasFieldClassName then True else hasHasFieldDecls rest
-    _ => hasHasFieldDecls rest
-
--- | 只保留短名（非限定名）的记录声明，避免为依赖包的记录重复生成实例。
-shortRecordMetas : List RecordMeta -> List RecordMeta
-shortRecordMetas [] = []
-shortRecordMetas (r :: rest) =
-  if baseNameOf r.recordMetaName == r.recordMetaName then
-    (::) r (shortRecordMetas rest)
-  else
-    shortRecordMetas rest
-
--- | 从声明里抽取记录信息，为当前模块的记录字段生成 `HasField` 实例。
-hasFieldInstancesOfDecls : List Decl -> List Decl
-hasFieldInstancesOfDecls decls = recordHasFieldInstances $ shortRecordMetas $ recordsOfDecls decls
-
--- | 判断声明列表里是否已有显式的 `HasField` 实例（有则不再自动生成）。
-hasExplicitHasFieldInstance : List Decl -> Bool
-hasExplicitHasFieldInstance [] = False
-hasExplicitHasFieldInstance (d :: rest) =
-  case d of
-    DInstance _ctx head _methods _sp =>
-      case head of
-        EApp (EVar n _) _ _ =>
-          if n == hasFieldClassName then True else hasExplicitHasFieldInstance rest
-        EVar n _ => if n == hasFieldClassName then True else hasExplicitHasFieldInstance rest
-        EInt _ _ => hasExplicitHasFieldInstance rest
-        EStr _ _ => hasExplicitHasFieldInstance rest
-        ELam _ _ _ => hasExplicitHasFieldInstance rest
-        EApp _ _ _ => hasExplicitHasFieldInstance rest
-        EPi _ _ _ _ _ _ => hasExplicitHasFieldInstance rest
-        ELet _ _ _ _ => hasExplicitHasFieldInstance rest
-        ECase _ _ _ => hasExplicitHasFieldInstance rest
-        EIf _ _ _ _ => hasExplicitHasFieldInstance rest
-        EField _ _ _ => hasExplicitHasFieldInstance rest
-        ERecord _ _ _ => hasExplicitHasFieldInstance rest
-        ERecUpdate _ _ _ => hasExplicitHasFieldInstance rest
-        EDo _ _ => hasExplicitHasFieldInstance rest
-        EInterp _ _ => hasExplicitHasFieldInstance rest
-        EFloat _ _ => hasExplicitHasFieldInstance rest
-    _ => hasExplicitHasFieldInstance rest
-
--- | 按需为当前模块的记录字段追加 `HasField` 实例：已有显式实例则跳过，`getField` 或 `HasField` 可见时才生成。
-export maybeAddHasFieldInstances : List (String, Term) -> List Decl -> List Decl
-maybeAddHasFieldInstances globals decls =
-  if hasExplicitHasFieldInstance decls then
-    decls
-  else
-    case globalLookup hasFieldGetFieldName globals of
-      Just _ => append decls (hasFieldInstancesOfDecls decls)
-      Nothing => if hasHasFieldDecls decls then append decls (hasFieldInstancesOfDecls decls) else decls
-
 -- 精化入口。先做 record 降级（`Elab.Records.prepareDecls`）——record 是纯记法。
 -- 没有 trusted/检查豁免；终止性对每个包、每个模块一致执行。
 export elabProgramFull : List Decl -> Check DtProgram
 elabProgramFull decls =
-  let
-    decls2 = maybeAddHasFieldInstances builtinGlobals decls
-  in Vunac.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls decls2)) (
+  Vunac.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls decls)) (
       \p =>
         case p of
           (records, ds) => Vunac.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (\ds2 => elabProgramGoWith ecEmpty builtinGlobals records ds2)
@@ -836,9 +775,7 @@ elabProgramFull decls =
 -- 跳过一条需要整轮重算。
 export elabProgramErrors : List Decl -> Check (List Diagnostic)
 elabProgramErrors decls =
-  let
-    decls2 = maybeAddHasFieldInstances builtinGlobals decls
-  in Vunac.Common.Check.bind (prepareDecls decls2) (
+  Vunac.Common.Check.bind (prepareDecls decls) (
       \p =>
         case p of
           (records, ds) =>
@@ -872,9 +809,7 @@ elabProgramFullWith startEc startGlobals decls =
 -- 依赖包自己的终止性已在它自己的 check 里验过（本路径只报告本包函数的失败）。
 export elabProgramFullWithAux : Ec -> List (String, Term) -> List Decl -> List Decl -> Check DtProgram
 elabProgramFullWithAux startEc startGlobals termAux decls =
-  let
-    decls2 = maybeAddHasFieldInstances startGlobals decls
-  in Vunac.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDeclsWith termAux decls2)) (
+  Vunac.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDeclsWith termAux decls)) (
       \p =>
         case p of
           (records, ds) =>
@@ -1588,7 +1523,7 @@ goalsOfProgramTolerant decls =
 export elabInfoWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check DtElabInfo
 elabInfoWithPrepared startEc startGlobals termRecords decls =
   Vunac.Common.Check.bind
-    (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals decls))
+    (prepareDeclsWithRecords termRecords decls)
     (
       \p =>
         case p of

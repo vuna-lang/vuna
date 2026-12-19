@@ -1,12 +1,12 @@
 /* trait_hasfield 的 C 对照：与 trait_hasfield.vuna 同算法。
  *
  * 算法：N 轮（基准形状 N = 20 万）构造两个不同 struct（都含 id 字段），
- * 通过同一份泛型读访问取 id 并累加：acc += u.id + it.id。
+ * 通过同一份开行泛型读访问取 id 并累加：acc += u.id + it.id。
  *
  * C 侧表示要点：
- *   - vuna 的 `getId : HasField (Field "id") a Int => a -> Int` 在两个 record 上分别由
- *     自动生成的实例填充字典；C 没有字典，直接读 struct 的 id 字段（等价于实例体）。
- *   - 其余字段（rank / qty）只为让两个 record 形状不同，同样按 vuna 的除法赋值。
+ *   - vuna 的 `getStructId : {r : Row} -> ({ id : Int | r }) -> Int` 在两个不同形状的
+ *     struct 上共用同一份代码；C 直接读两种 struct 的 id 字段。
+ *   - 其余字段（rank / qty）只为让两个 struct 形状不同，同样按 vuna 的除法赋值。
  *   - Int 是 64 位有符号 → int64_t；N 从 argv 读，避免 GCC 折成闭式。
  */
 #include <inttypes.h>

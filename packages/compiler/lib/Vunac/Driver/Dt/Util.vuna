@@ -74,13 +74,12 @@ splitReplExpr decls =
     _ => icInternal "REPL expression was not parsed as a definition"
 
 -- | 增量精化（与 REPL 的 iface 路径）共用的 elab 入口。
--- 与全量路径（`Elab.Driver.elabProgramFullWithAux`）对齐：记录字段的 `HasField`
--- 自动实例也必须在增量路径上生成，否则 `getField` 在 LSP / 测试会话里会假报
--- `TC_NoInstanceFound`（夹具 18/records_files/10_has_field 就是这条用例）。
+-- 与全量路径（`Elab.Driver.elabProgramFullWithAux`）对齐：record 降级与 deriving
+-- 展开走同一份前置链。
 export dtElabFullWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Maybe String -> List Decl -> Check DtProgram
 dtElabFullWithPrepared startEc startGlobals termRecords preparedAux entryMain decls =
   Vunac.Common.Check.bind
-    (prepareDeclsWithRecords termRecords (maybeAddHasFieldInstances startGlobals (decls)))
+    (prepareDeclsWithRecords termRecords decls)
     (
       \p =>
         case p of

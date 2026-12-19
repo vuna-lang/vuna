@@ -389,7 +389,7 @@ elabDataBodies decls heads globals ec acc records =
                                 )
                       )
             -- record 声明直接精化，内部保留**合成位置构造子**（构造子名 =
-            -- record 名）服务 TMk / eval / codegen；表示、via-field、HasField 判定都按
+            -- record 名）服务 TMk / eval / codegen；表示与 via-field 判定都按
             -- `dtDataIsRecord` 走 record 路径。
             DRecord dname params fields derivings viaField lin _ dsp2 =>
               case lookupDataHead dname heads of

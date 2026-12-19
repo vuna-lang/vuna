@@ -99,41 +99,9 @@ splitInstanceOwnerOf owner (DInstance ctxE headExpr methods sp) =
     Nothing => []
 splitInstanceOwnerOf owner (DData dname params kind ctors derivings viaField dataKind style lin _ sp) =
   splitDerivedOwners owner dname params derivings
-splitInstanceOwnerOf owner (DRecord dname params fields derivings viaField lin _ sp) =
-  append
-    (splitDerivedOwners owner dname params derivings)
-    (splitHasFieldOwners owner dname params fields)
+splitInstanceOwnerOf owner (DRecord dname params _fields derivings _viaField _lin _ _sp) =
+  splitDerivedOwners owner dname params derivings
 splitInstanceOwnerOf owner _ = []
-
-hasFieldRecordTypeExpr : String -> List String -> Expr
-hasFieldRecordTypeExpr dname [] = EVar dname (detachedNodeRef splitNoSpan)
-hasFieldRecordTypeExpr dname params =
-  EApp
-    (EVar dname (detachedNodeRef splitNoSpan))
-    (map (\p => EVar p (detachedNodeRef splitNoSpan)) params)
-    (detachedNodeRef splitNoSpan)
-
-hasFieldOwnerOf : String -> String -> List String -> FieldDecl -> (String, String)
-hasFieldOwnerOf owner dname params f =
-  let
-    fname = fieldName f
-    fty = fieldType f
-    label =
-      EApp
-        (EVar hasFieldLabelName (detachedNodeRef splitNoSpan))
-        [EStr fname (detachedNodeRef splitNoSpan)]
-        (detachedNodeRef splitNoSpan)
-    head =
-      EApp
-        (EVar hasFieldClassName (detachedNodeRef splitNoSpan))
-        [label, hasFieldRecordTypeExpr dname params, fty]
-        (detachedNodeRef splitNoSpan)
-  in (instanceSymbol hasFieldClassName (head), owner)
-
-splitHasFieldOwners : String -> String -> List String -> List FieldDecl -> List (String, String)
-splitHasFieldOwners owner dname params [] = []
-splitHasFieldOwners owner dname params (f :: rest) =
-  hasFieldOwnerOf owner dname params f :: splitHasFieldOwners owner dname params rest
 
 splitDerivedOwners : String -> String -> List String -> List String -> List (String, String)
 splitDerivedOwners owner dname params [] = []

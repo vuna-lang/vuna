@@ -71,7 +71,7 @@ bench/programs/
 | t9   | `deriving via field`                    | `trait_via_field`                                      |
 | t9   | HKT / 父类约束 / 单子管线               | `trait_hkt`                                            |
 | t9   | 自定义 `Num` / `FromInt`                | `trait_num`                                            |
-| t9   | `HasField` 泛型字段访问                 | `trait_hasfield`                                       |
+| t9   | 开行结构泛型字段访问                    | `trait_hasfield`                                       |
 | t10  | `MutRef`                                | `micro_mut_ref`                                        |
 | t10  | `MutArray` / 原地写 / 写屏障            | `mut_array` `mut_barrier`                              |
 | t10  | `MutDynArray` 容量增长                  | `mut_dyn`                                              |
