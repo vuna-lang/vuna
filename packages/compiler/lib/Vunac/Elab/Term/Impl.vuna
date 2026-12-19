@@ -11,6 +11,7 @@ import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
 import Vunac.Core.Row
+import Vunac.Core.Struct
 import Vunac.Base.ErrorCatalog
 import Vunac.Elab.Case
 import Vunac.Elab.Dict
@@ -365,7 +366,21 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
 -- 哪些分支形态需要矩阵：嵌套模式（精化器不再自己折叠），以及校验后仍同名的构造子
 -- （`Just (TStr s)` 之后的 `Just v`：第二条不是不可达，矩阵会让两条都可达）。
 needsMatrixCase : List (Pat, Expr) -> Bool
-needsMatrixCase alts = anyNestedPat alts || hasDupNames (altNames alts)
+needsMatrixCase alts = anyNestedPat alts || anyStructAsPat alts || hasDupNames (altNames alts)
+
+-- 结构记录模式上的 as-pattern 必须经过矩阵（矩阵会把它降成别名列 + 内层模式）。
+anyStructAsPat : List (Pat, Expr) -> Bool
+anyStructAsPat [] = False
+anyStructAsPat ((pat, _) :: rest) = structAsPatHead pat || anyStructAsPat rest
+
+structAsPatHead : Pat -> Bool
+structAsPatHead (PAs _ inner _) = structPatHead inner
+structAsPatHead _ = False
+
+structPatHead : Pat -> Bool
+structPatHead (PCon name _ _) = isStructFamilyName name
+structPatHead (PAs _ inner _) = structPatHead inner
+structPatHead _ = False
 
 -- Nat 列里的字面量模式（`0` / `n`）与构造子模式混用时，先降级成模式矩阵：
 -- 矩阵按 `Zero` / `Succ` 视图消费字面量，不需要把字面量展开成构造子链。
@@ -454,8 +469,112 @@ checkCaseFamFuel fuel globals ctx ec scrutTerm scrutTy alts expected sp =
     icFuel "inference"
   else
     case forceVal ec scrutTy of
-      VNeutral (NGlobal fam idxs) => if isBoolCanonical fam && length idxs == 0 then checkBoolCaseFuel (fuel - 1) globals ctx ec scrutTerm alts expected sp else if fam == intTypeName then checkLitCaseFuel (fuel - 1) globals ctx ec scrutTerm intTypeName alts expected sp else if fam == strTypeName then checkLitCaseFuel (fuel - 1) globals ctx ec scrutTerm strTypeName alts expected sp else checkCaseOfFuel (fuel - 1) globals ctx ec scrutTerm scrutTy fam idxs alts expected sp
+      VNeutral (NGlobal fam idxs) =>
+        if fam == structTypeName then
+          checkStructCaseFuel (fuel - 1) globals ctx ec scrutTerm scrutTy alts expected sp
+        else if isBoolCanonical fam && length idxs == 0 then
+          checkBoolCaseFuel (fuel - 1) globals ctx ec scrutTerm alts expected sp
+        else if fam == intTypeName then
+          checkLitCaseFuel (fuel - 1) globals ctx ec scrutTerm intTypeName alts expected sp
+        else if fam == strTypeName then
+          checkLitCaseFuel (fuel - 1) globals ctx ec scrutTerm strTypeName alts expected sp
+        else
+          checkCaseOfFuel (fuel - 1) globals ctx ec scrutTerm scrutTy fam idxs alts expected sp
       _ => tcErr0 sp NotInductiveFamily
+
+-- | 闭形状结构记录的 case：单构造子、字段顺序固定（排序后的 label 表），任何闭行模式
+-- 都匹配全部值。模式矩阵已把嵌套模式展开成简单实参；这里只绑字段并递归检查体。
+checkStructCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
+checkStructCaseFuel fuel globals ctx ec scrutTerm scrutTy alts expected sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Vunac.Base.Check.bind (structShapeOfValue ec sp scrutTy) (
+        \shape =>
+          let
+            fam = structFamilyOfFields shape
+          in Vunac.Base.Check.bind (structCaseAltsFuel (fuel - 1) globals ctx ec shape scrutTy fam alts expected []) (
+              \p =>
+                case p of
+                  (altTerms, ec1) =>
+                    case altTerms of
+                      [] => tcErr1 sp (NotExhaustive structTypeName) structTypeName
+                      _ => OkC (TCase scrutTerm altTerms, ec1)
+            )
+      )
+
+structCaseAltsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List StructField -> Value -> String -> List (Pat, Expr) -> Value -> List CaseAlt -> Check (List CaseAlt, Ec)
+structCaseAltsFuel fuel globals ctx ec shape scrutTy fam alts expected acc =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case alts of
+      [] => OkC (reverse acc, ec)
+      (pat, body) :: rest =>
+        case pat of
+          PCon cname args psp =>
+            if cname /= fam then
+              tcErr2 (nodeRefSpan psp) (UnknownConstructorInCase (ctorDisplayName cname) structTypeName) (ctorDisplayName cname) structTypeName
+            else if length args /= length shape then
+              if length args > length shape then
+                tcErr1 (nodeRefSpan psp) (BranchTooManyArgs (ctorDisplayName cname)) (ctorDisplayName cname)
+              else
+                tcErr2 (nodeRefSpan psp) (CaseBranchTooFewArgs (ctorDisplayName cname) (joinEffectLabels (structFieldLabels shape))) (ctorDisplayName cname) (joinEffectLabels (structFieldLabels shape))
+            else
+              Vunac.Base.Check.bind (structCaseBindArgsFuel (fuel - 1) ctx shape args (nodeRefSpan psp) []) (
+                  \q =>
+                    case q of
+                      (ctxBranch, binders) =>
+                        Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctxBranch ec body expected) (
+                            \pb =>
+                              case pb of
+                                (bodyTerm, ec1) =>
+                                  structCaseAltsFuel (fuel - 1) globals ctx ec1 shape scrutTy fam rest expected (CaseAlt fam binders bodyTerm :: acc)
+                          )
+                )
+          PVar pname psp =>
+            let
+              rig = rigOfLinearValue ec scrutTy
+              ctx2 = if pname == "_" then ctx else ctxBindValue pname scrutTy ctx
+              binders = if pname == "_" then [] else [Binder pname rig (spanAtName pname (nodeRefSpan psp))]
+            in Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
+                \pb =>
+                  case pb of
+                    (bodyTerm, ec1) =>
+                      structCaseAltsFuel (fuel - 1) globals ctx ec1 shape scrutTy fam rest expected (CaseAlt "" binders bodyTerm :: acc)
+              )
+          PWild psp =>
+            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+                \pb =>
+                  case pb of
+                    (bodyTerm, ec1) =>
+                      structCaseAltsFuel (fuel - 1) globals ctx ec1 shape scrutTy fam rest expected (CaseAlt "" [] bodyTerm :: acc)
+              )
+          _ => tcErr0 (patSpan pat) OnlyCtorPatterns
+
+structCaseBindArgsFuel : Int -> Ctx -> List StructField -> List Pat -> Span -> List Binder -> Check (Ctx, List Binder)
+structCaseBindArgsFuel fuel ctx shape args psp acc =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case shape of
+      [] => OkC (ctx, reverse acc)
+      f :: srest =>
+        case args of
+          [] => tcErr2 psp (CaseBranchTooFewArgs (structFieldLabel f) (structFieldLabel f)) (structFieldLabel f) (structFieldLabel f)
+          p :: arest =>
+            case p of
+              PVar name sp2 =>
+                let
+                  ctx2 = ctxBindValue name (structFieldType f) ctx
+                  b = Binder name RigOmega (spanAtName name (nodeRefSpan sp2))
+                in structCaseBindArgsFuel (fuel - 1) ctx2 srest arest psp (b :: acc)
+              PWild sp2 =>
+                let
+                  ctx2 = ctxBindValue "_" (structFieldType f) ctx
+                  b = Binder "_" RigOmega (nodeRefSpan sp2)
+                in structCaseBindArgsFuel (fuel - 1) ctx2 srest arest psp (b :: acc)
+              _ => tcErr0 (patSpan p) OnlyCtorPatterns
 
 -- Bool 上的 case 降级成 if（`True` / `False` 是零参构造子形态的模式）。
 export checkBoolCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
@@ -1503,10 +1622,216 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       ELet binds body rec_ sp => inferLetFuel (fuel - 1) globals ctx ec binds body rec_ (nodeRefSpan sp)
       ECase scrut alts sp => inferCaseEFuel (fuel - 1) globals ctx ec scrut (altsToPairs alts) (nodeRefSpan sp)
       EField base fname sp => elabEFieldFuel (fuel - 1) globals ctx ec base fname (nodeRefSpan sp)
-      ERecord rname fields sp => tcErr0 (nodeRefSpan sp) RecordsUnsupported
+      ERecord rname fields sp =>
+        if rname == "" then
+          tcErr0 (nodeRefSpan sp) StructLiteralNeedsType
+        else
+          tcErr0 (nodeRefSpan sp) RecordsUnsupported
       ERecUpdate base fields sp => elabERecUpdateFuel (fuel - 1) globals ctx ec base fields (nodeRefSpan sp)
       EDo stmts sp => tcErr0 (nodeRefSpan sp) DoUnsupported
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
+
+-- ---------------------------------------------------------------
+-- 闭形状结构记录（Struct）：字面量 / 投影 / 更新 / 模式
+-- ---------------------------------------------------------------
+-- 行的静态 spine 求成闭形状并按 label 排序；运行时布局族名只由排序后的 label 表决定，
+-- 字段类型值是布局族的运行时类型实参。类型项本身仍是普通 `Struct r` 应用。
+-- | 期望类型必须是闭形状的 `Struct`，返回按 label 排序的字段表。
+structShapeOfValue : Ec -> Span -> Value -> Check (List StructField)
+structShapeOfValue ec sp expected =
+  let
+    forced = forceVal ec expected
+  in case structRowOfType forced of
+    Nothing => tcErr1 sp (StructTypeExpected (showValueAt 6 forced)) (showValueAt 6 forced)
+    Just rowVal =>
+      case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+        StructClosed fields => OkC fields
+        StructNotClosed why => tcErr1 sp (StructRowNotClosed why) why
+        StructBadEntry why => tcErr1 sp (StructRowBadEntry why) why
+        StructDuplicate label => tcErr1 sp (DuplicateField label) label
+
+structFamilyOfFields : List StructField -> String
+structFamilyOfFields fields = structFamilyName (map structFieldLabel fields)
+
+firstDuplicateFieldName : List (String, a) -> Maybe String
+firstDuplicateFieldName fields = firstDuplicateFieldNameGo fields []
+
+firstDuplicateFieldNameGo : List (String, a) -> List String -> Maybe String
+firstDuplicateFieldNameGo [] seen = Nothing
+firstDuplicateFieldNameGo ((name, _) :: rest) seen =
+  if memName name seen then
+    Just name
+  else
+    firstDuplicateFieldNameGo rest (name :: seen)
+
+lookupFieldExpr : String -> List (String, Expr) -> Maybe Expr
+lookupFieldExpr name [] = Nothing
+lookupFieldExpr name ((n, e) :: rest) = if n == name then Just e else lookupFieldExpr name rest
+
+fieldExprSpan : String -> List (String, Expr) -> Span -> Span
+fieldExprSpan name fields fallback =
+  case lookupFieldExpr name fields of
+    Just e => exprSpan e
+    Nothing => fallback
+
+memStructField : String -> List StructField -> Bool
+memStructField label [] = False
+memStructField label (f :: rest) =
+  if f.structFieldLabel == label then True else memStructField label rest
+
+firstUnknownStructField : List StructField -> List (String, a) -> Maybe String
+firstUnknownStructField shape [] = Nothing
+firstUnknownStructField shape ((name, _) :: rest) =
+  if memStructField name shape then firstUnknownStructField shape rest else Just name
+
+firstMissingStructField : List StructField -> List (String, a) -> Maybe String
+firstMissingStructField [] provided = Nothing
+firstMissingStructField (f :: rest) provided =
+  case lookupProvidedAny f.structFieldLabel provided of
+    Just _ => firstMissingStructField rest provided
+    Nothing => Just f.structFieldLabel
+
+lookupProvidedAny : String -> List (String, a) -> Maybe a
+lookupProvidedAny name [] = Nothing
+lookupProvidedAny name ((n, v) :: rest) = if n == name then Just v else lookupProvidedAny name rest
+
+checkStructLitFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> Value -> Span -> Check (Term, Ec)
+checkStructLitFuel fuel globals ctx ec fields expected sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Vunac.Base.Check.bind (structShapeOfValue ec sp expected) (
+        \shape =>
+          case firstDuplicateFieldName fields of
+            Just dup => tcErr1 sp (DuplicateField dup) dup
+            Nothing =>
+              case firstUnknownStructField shape fields of
+                Just unknown => tcErr1 (fieldExprSpan unknown fields sp) (RecordUnknownField unknown) unknown
+                Nothing =>
+                  case firstMissingStructField shape fields of
+                    Just missing => tcErr1 sp (RecordMissingField missing) missing
+                    Nothing =>
+                      Vunac.Base.Check.bind (checkStructLitFieldsFuel (fuel - 1) globals ctx ec shape fields []) (
+                          \p =>
+                            case p of
+                              (terms, ec1) => OkC (TMk (structFamilyOfFields shape) terms, ec1)
+                        )
+      )
+
+checkStructLitFieldsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List StructField -> List (String, Expr) -> List (Term, Rig) -> Check (List (Term, Rig), Ec)
+checkStructLitFieldsFuel fuel globals ctx ec shape provided acc =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case shape of
+      [] => OkC (reverse acc, ec)
+      f :: rest =>
+        case lookupFieldExpr f.structFieldLabel provided of
+          Nothing => icInternal "struct literal field disappeared after validation"
+          Just e =>
+            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec e (structFieldType f)) (
+                \p =>
+                  case p of
+                    (term, ec1) => checkStructLitFieldsFuel (fuel - 1) globals ctx ec1 rest provided ((term, RigOmega) :: acc)
+              )
+
+elabStructFieldProjection : Ec -> Term -> Value -> String -> Span -> Check (Term, Value, Ec)
+elabStructFieldProjection ec baseTerm baseTy fname sp =
+  Vunac.Base.Check.bind (structShapeOfValue ec sp baseTy) (
+      \shape =>
+        case structFieldLookup fname shape of
+          Nothing => tcErr1 sp (RecordUnknownField fname) fname
+          Just p =>
+            let
+              idx = firstOf p
+              field = secondOf p
+              fam = structFamilyOfFields shape
+              tele = map (\f => (structFieldLabel f, RigOmega)) shape
+            in OkC (TProj baseTerm fam tele idx idx, structFieldType field, ec)
+    )
+
+structUpdateBinderName : Int -> String
+structUpdateBinderName i = "@vuna@struct@proj${strFromInt i}"
+
+structUpdateTele : Int -> List (String, Rig)
+structUpdateTele n = structUpdateTeleGo n 0
+
+structUpdateTeleGo : Int -> Int -> List (String, Rig)
+structUpdateTeleGo n i =
+  if i >= n then
+    []
+  else
+    (structUpdateBinderName i, RigOmega) :: structUpdateTeleGo n (i + 1)
+
+structUpdateCtx : List StructField -> Ctx -> Ctx
+structUpdateCtx shape ctx = structUpdateCtxGo shape ctx 0
+
+structUpdateCtxGo : List StructField -> Ctx -> Int -> Ctx
+structUpdateCtxGo [] ctx _ = ctx
+structUpdateCtxGo (f :: rest) ctx i =
+  structUpdateCtxGo rest (ctxBindValue (structUpdateBinderName i) (structFieldType f) ctx) (i + 1)
+
+structUpdateIndices : List StructField -> List (String, Expr) -> List Int
+structUpdateIndices shape provided = structUpdateIndicesGo shape provided 0
+
+structUpdateIndicesGo : List StructField -> List (String, Expr) -> Int -> List Int
+structUpdateIndicesGo [] provided _ = []
+structUpdateIndicesGo (f :: rest) provided i =
+  let
+    tail = structUpdateIndicesGo rest provided (i + 1)
+  in case lookupFieldExpr f.structFieldLabel provided of
+       Just _ => i :: tail
+       Nothing => tail
+
+structUpdateArgsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List StructField -> List (String, Expr) -> Int -> List (Term, Rig) -> Check (List (Term, Rig), Ec)
+structUpdateArgsFuel fuel globals ctx ec shape provided n acc =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case shape of
+      [] => OkC (reverse acc, ec)
+      f :: rest =>
+        case lookupFieldExpr f.structFieldLabel provided of
+          Just e =>
+            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec e (structFieldType f)) (
+                \p =>
+                  case p of
+                    (term, ec1) => structUpdateArgsFuel (fuel - 1) globals ctx ec1 rest provided n ((term, RigOmega) :: acc)
+              )
+          Nothing =>
+            let
+              fieldIdx = length acc
+              dbIdx = n - 1 - fieldIdx
+            in structUpdateArgsFuel (fuel - 1) globals ctx ec rest provided n ((TVar (structUpdateBinderName fieldIdx) dbIdx spanEmpty, RigOmega) :: acc)
+
+elabStructUpdateFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> List (String, Expr) -> Span -> Check (Term, Value, Ec)
+elabStructUpdateFuel fuel globals ctx ec baseTerm baseTy fields sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Vunac.Base.Check.bind (structShapeOfValue ec sp baseTy) (
+        \shape =>
+          case firstDuplicateFieldName fields of
+            Just dup => tcErr1 sp (DuplicateField dup) dup
+            Nothing =>
+              case firstUnknownStructField shape fields of
+                Just unknown => tcErr1 (fieldExprSpan unknown fields sp) (RecordUnknownField unknown) unknown
+                Nothing =>
+                  let
+                    n = length shape
+                    fam = structFamilyOfFields shape
+                    tele = structUpdateTele n
+                    ctxExt = structUpdateCtx shape ctx
+                    idxs = structUpdateIndices shape fields
+                  in Vunac.Base.Check.bind (structUpdateArgsFuel (fuel - 1) globals ctxExt ec shape fields n []) (
+                      \p =>
+                        let
+                          args = firstOf p
+                          ec1 = secondOf p
+                          body = TMk fam args
+                        in OkC (TRecUpd baseTerm fam tele idxs body, baseTy, ec1)
+                    )
+      )
 
 -- ---------------------------------------------------------------
 -- 记录字段访问 / 更新（按结构化字段表查表）
@@ -1719,20 +2044,23 @@ elabEFieldFuel fuel globals ctx ec base fname sp =
         \pb =>
           case pb of
             (baseTerm, baseTy, ec1) =>
-              case recordTypeOf ec1 baseTy of
-                -- 具体 record 的字段访问直接产出 `TProj` 原语（codegen 按原 case 形状展开）；
-                -- record 族只有参数、没有索引，因此 projection 不需要再走 `elabConAltFuel` 的
-                -- 索引合一 / 不透明字段 cast，字段类型直接来自结构化字段表。
-                Just _ =>
-                  Vunac.Base.Check.bind (recordFieldPlan ec1 baseTy fname sp) (
-                      \plan =>
-                        let
-                          arity = length plan.planData.dtDataParams
-                          tele = drop arity (dtCtorTelescope plan.planCtor)
-                          proj = TProj baseTerm (dtCtorName plan.planCtor) tele (arity + plan.planField) plan.planField
-                        in OkC (proj, plan.planType, ec1)
-                    )
-                Nothing => hasFieldAccessFuel (fuel - 1) globals ctx ec1 baseTerm baseTy fname sp
+              case structRowOfType (forceVal ec1 baseTy) of
+                Just _ => elabStructFieldProjection ec1 baseTerm baseTy fname sp
+                Nothing =>
+                  case recordTypeOf ec1 baseTy of
+                    -- 具体 record 的字段访问直接产出 `TProj` 原语（codegen 按原 case 形状展开）；
+                    -- record 族只有参数、没有索引，因此 projection 不需要再走 `elabConAltFuel` 的
+                    -- 索引合一 / 不透明字段 cast，字段类型直接来自结构化字段表。
+                    Just _ =>
+                      Vunac.Base.Check.bind (recordFieldPlan ec1 baseTy fname sp) (
+                          \plan =>
+                            let
+                              arity = length plan.planData.dtDataParams
+                              tele = drop arity (dtCtorTelescope plan.planCtor)
+                              proj = TProj baseTerm (dtCtorName plan.planCtor) tele (arity + plan.planField) plan.planField
+                            in OkC (proj, plan.planType, ec1)
+                        )
+                    Nothing => hasFieldAccessFuel (fuel - 1) globals ctx ec1 baseTerm baseTy fname sp
       )
 
 -- | 精化 record 更新：把 base 解构成构造子、逐字段换值后重建，结果仍是原 record 类型。
@@ -1744,25 +2072,28 @@ elabERecUpdateFuel fuel globals ctx ec base fields sp =
     case fields of
       [] => errAt sp "record update needs at least one field"
       _ =>
-        if hasDuplicateFieldNames fields then
-          errAt sp "duplicate field in record update"
-        else
-          Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec base) (
-              \pb =>
-                case pb of
-                  (baseTerm, baseTy, ec1) =>
-                    Vunac.Base.Check.bind (recordUpdatePlan ec1 baseTy fields sp) (
-                        \plan =>
-                          let
-                            body = EApp (EVar ((dtCtorName plan.upCtor)) (detachedNodeRef sp)) plan.upBodyArgs (detachedNodeRef sp)
-                          in Vunac.Base.Check.bind (elabConAltFuel (fuel - 1) globals ctx ec1 plan.upData plan.upIdxs (evalCtx ctx baseTerm) baseTy (dtCtorName plan.upCtor) (recordFieldPats plan.upFieldCount sp) sp body) (
-                              \q =>
-                                case q of
-                                  -- 重建体装进 `TRecUpd` 原语（带记录身份）；语义仍是单分支 case。
-                                  (alt, ec2) => OkC (TRecUpd baseTerm alt.caseAltName (binderPairs alt.caseAltBinders) plan.upFieldIndices alt.caseAltBody, baseTy, ec2)
-                            )
-                      )
-            )
+        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec base) (
+            \pb =>
+              case pb of
+                (baseTerm, baseTy, ec1) =>
+                  case structRowOfType (forceVal ec1 baseTy) of
+                    Just _ => elabStructUpdateFuel (fuel - 1) globals ctx ec1 baseTerm baseTy fields sp
+                    Nothing =>
+                      if hasDuplicateFieldNames fields then
+                        errAt sp "duplicate field in record update"
+                      else
+                        Vunac.Base.Check.bind (recordUpdatePlan ec1 baseTy fields sp) (
+                            \plan =>
+                              let
+                                body = EApp (EVar ((dtCtorName plan.upCtor)) (detachedNodeRef sp)) plan.upBodyArgs (detachedNodeRef sp)
+                              in Vunac.Base.Check.bind (elabConAltFuel (fuel - 1) globals ctx ec1 plan.upData plan.upIdxs (evalCtx ctx baseTerm) baseTy (dtCtorName plan.upCtor) (recordFieldPats plan.upFieldCount sp) sp body) (
+                                  \q =>
+                                    case q of
+                                      -- 重建体装进 `TRecUpd` 原语（带记录身份）；语义仍是单分支 case。
+                                      (alt, ec2) => OkC (TRecUpd baseTerm alt.caseAltName (binderPairs alt.caseAltBinders) plan.upFieldIndices alt.caseAltBody, baseTy, ec2)
+                                )
+                          )
+          )
 
 -- 先检查 ty 是合法类型，再把 value 按该类型 check；推导位返回 eval ty 作为类型。
 export inferAnnFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
@@ -2702,15 +3033,20 @@ checkEFuel fuel globals ctx ec expr expected =
                             case performTagOperand expr of
                               Just _ => obsCheck "vuna.elab.term.infer" (\_ => checkByInferFuel (fuel - 1) globals ctx ec expr expected)
                               Nothing =>
-                                case listLitElems expr of
-                                  Just elems =>
+                                case listLitParts expr of
+                                  Just (elems, tail) =>
                                     let
                                       -- 期望是 `Eff r a` 时字面量属于动作的结果类型 `a`，不能拿 `Eff` 当列表族。
                                       fam =
                                         case effRowAndResult (forceVal ec expected) of
                                           Just p => listLitFamily ec (forceVal ec (secondOf p))
                                           Nothing => listLitFamily ec (forceVal ec expected)
-                                    in Vunac.Base.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                                    in if isNilListTail tail then
+                                         Vunac.Base.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                                       else if fam == effRowFamilyName then
+                                         Vunac.Base.Check.bind (expandRowLit ec elems (openRowTail tail) (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                                       else
+                                         checkEffOrPureFuel fuel globals ctx ec expr expected
                                   Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
 
 -- | 期望是 `Eff r a`：动作形态（do / perform / handle）直接按动作检查；纯值形态与
@@ -3280,7 +3616,11 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
       ECase scrut alts csp => checkCaseFuel (fuel - 1) globals ctx ec scrut (altsToPairs alts) expected (nodeRefSpan csp)
       ELet binds body rec_ sp => checkLetFuel (fuel - 1) globals ctx ec binds body rec_ expected (nodeRefSpan sp)
       EField _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
-      ERecord _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+      ERecord rname fields sp =>
+        if rname == "" then
+          checkStructLitFuel (fuel - 1) globals ctx ec fields expected (nodeRefSpan sp)
+        else
+          checkByInferFuel (fuel - 1) globals ctx ec expr expected
       ERecUpdate _ _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       EDo _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
       EInterp _ _ => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -4494,12 +4834,26 @@ rowEntriesNotIn ec entries expected =
 -- ---------------------------------------------------------------
 -- | 结构记录行的已知条目必须全部是 `Field`；开行尾 / 整行未解留给后续消费点。
 checkStructRowEntries : Ec -> Span -> List Value -> Check Unit
-checkStructRowEntries ec sp entries =
+checkStructRowEntries ec sp entries = checkStructRowEntriesGo ec sp entries []
+
+checkStructRowEntriesGo : Ec -> Span -> List Value -> List String -> Check Unit
+checkStructRowEntriesGo ec sp entries seen =
   case entries of
     [] => OkC MkUnit
     e :: rest =>
-      case classifyRowEntry (forceVal ec e) of
-        RowEntryField => checkStructRowEntries ec sp rest
+      let
+        forced = forceVal ec e
+      in case classifyRowEntry forced of
+        RowEntryField =>
+          case structFieldEntryParts forced of
+            Nothing => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
+            Just p =>
+              let
+                label = firstOf p
+              in if memName label seen then
+                   tcErr1 sp (DuplicateField label) label
+                 else
+                   checkStructRowEntriesGo ec sp rest (label :: seen)
         _ => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
 
 checkStructRowValue : Ec -> Span -> Value -> Check Unit
@@ -5502,11 +5856,64 @@ resolveOverPatFuel (Succ k) ec ctx expected pat =
             (\target => resolveCtorPatFuel k ec ctx expected target args (nodeRefSpan sp))
         _ => resolveCtorPatFuel k ec ctx expected (name) args (nodeRefSpan sp)
     PInt _ _ => OkC (pat, ec)
-    PAs _ _ _ => OkC (pat, ec)
-    PRecord _name _fields _sp => OkC (pat, ec)
+    PAs name inner sp =>
+      Vunac.Base.Check.bind (resolveOverPatFuel k ec ctx expected inner) (
+          \q =>
+            case q of
+              (inner2, ec1) => OkC (PAs name inner2 sp, ec1)
+        )
+    PRecord name fields sp =>
+      if name == "" then
+        resolveStructPatFuel k ec ctx expected fields (nodeRefSpan sp)
+      else
+        OkC (pat, ec)
     PVar _ _ => OkC (pat, ec)
     PWild _ => OkC (pat, ec)
     PStr _ _ => OkC (pat, ec)
+
+-- | 闭行结构记录模式：按期望 `Struct` 的闭形状把字段重排成排序后的构造子实参，
+-- 缺失字段补 `PWild`（与 nominal record 的局部字段模式一致）。未知 / 重复字段报稳定诊断。
+resolveStructPatFuel : Nat -> Ec -> Ctx -> Value -> List (String, Pat) -> Span -> Check (Pat, Ec)
+resolveStructPatFuel k ec ctx expected fields sp =
+  if k <= 0 then
+    icFuel "pattern resolve"
+  else
+    Vunac.Base.Check.bind (structShapeOfValue ec sp expected) (
+        \shape =>
+          case firstDuplicateFieldName fields of
+            Just dup => tcErr1 sp (DuplicateField dup) dup
+            Nothing =>
+              case firstUnknownStructField shape fields of
+                Just unknown => tcErr1 sp (RecordUnknownField unknown) unknown
+                Nothing =>
+                  Vunac.Base.Check.bind (resolveStructPatFields k ec ctx shape fields []) (
+                      \p =>
+                        case p of
+                          (pats, ec1) => OkC (PCon (structFamilyOfFields shape) pats (detachedNodeRef sp), ec1)
+                    )
+      )
+
+resolveStructPatFields : Nat -> Ec -> Ctx -> List StructField -> List (String, Pat) -> List Pat -> Check (List Pat, Ec)
+resolveStructPatFields k ec ctx shape fields acc =
+  case k of
+    0 => icFuel "pattern resolve"
+    Succ k2 =>
+      case shape of
+        [] => OkC (reverse acc, ec)
+        f :: rest =>
+          case lookupProvidedAny f.structFieldLabel fields of
+            Nothing =>
+              resolveStructPatFields k2 ec ctx rest fields (PWild (detachedNodeRef (patSpan (firstPatOf fields))) :: acc)
+            Just pat =>
+              Vunac.Base.Check.bind (resolveOverPatFuel k2 ec ctx (structFieldType f) pat) (
+                  \q =>
+                    case q of
+                      (pat2, ec1) => resolveStructPatFields k2 ec1 ctx rest fields (pat2 :: acc)
+                )
+
+firstPatOf : List (String, Pat) -> Pat
+firstPatOf [] = PWild (detachedNodeRef spanEmpty)
+firstPatOf ((_, p) :: _) = p
 
 -- | 构造子模式的解析：用构造子字段类型实例化后逐个解析实参模式。
 resolveCtorPatFuel : Nat -> Ec -> Ctx -> Value -> String -> List Pat -> Span -> Check (Pat, Ec)

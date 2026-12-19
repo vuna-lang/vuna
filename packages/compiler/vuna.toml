@@ -89,6 +89,7 @@ modules = [
   "Vunac.Core.Eval",
   "Vunac.Core.NatView",
   "Vunac.Core.Row",
+  "Vunac.Core.Struct",
   "Vunac.Core.Term",
   "Vunac.Driver.Cache",
   "Vunac.Driver.CheckPolicy",

@@ -26,6 +26,8 @@ import Vunac.Core.Term
 import Vunac.Core.NatView
 import Vunac.Core.Eval
 import Vunac.Core.Conv
+import Vunac.Core.Struct
+import Base.Data.Sort as Sort
 import Vunac.Elab.Types
 import Vunac.Elab.Representation
 import Vunac.Base.Intrinsics
@@ -912,15 +914,21 @@ lowerConAppNonChainFuel fuel env st binders c args =
                   Vunac.Base.Check.bind (lowerConArgsFuel (fuel - 1) env st binders (ctorOpaqueKeptFlags keepFlags opqs) runtimeArgs) (
                       \p =>
                         case p of
-                          (irs, st2) => lowerConAppFinish env st2 family c args irs
+                          (irs, st2) => lowerConAppFinish env st2 binders family c args irs
                     )
               )
 
 -- 收尾：去装箱族（`newtype`）只保留单字段——值是字段本身，不分配包装；其余生成 `IrCtor`。
 -- 族名与字段名都是源码名（文本前缀属后端）；record 族的字段表在族声明里，节点只带值。
-lowerConAppFinish : LwEnv -> LwSt -> String -> String -> List (Term, Rig) -> List Ir -> Check (Ir, LwSt)
-lowerConAppFinish env st family c args irs =
-  if env.lwShared.irSharedVecFlat && family == vecTypeName then
+lowerConAppFinish : LwEnv -> LwSt -> List IrBinder -> String -> String -> List (Term, Rig) -> List Ir -> Check (Ir, LwSt)
+lowerConAppFinish env st binders family c args irs =
+  let
+    ctorTys =
+      if isStructFamilyName family then
+        Just (map (\p => maybeOpaqueTy (annotRunTyOf env binders (firstOf p))) args)
+      else
+        ctorTypeArgsOf env c args
+  in if env.lwShared.irSharedVecFlat && family == vecTypeName then
     case Loc.lastSeg c of
       -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
       "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
@@ -928,13 +936,17 @@ lowerConAppFinish env st family c args irs =
         case irs of
           [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
           _ => icInternal "Vec cons must have exactly two runtime arguments"
-      _ => OkC (IrCtor family c (ctorTypeArgsOf env c args) irs, st)
+      _ => OkC (IrCtor family c ctorTys irs, st)
   else if HashMap.member family env.lwUnboxed then
     case irs of
       [only] => OkC (only, st)
-      _ => OkC (IrCtor family c (ctorTypeArgsOf env c args) irs, st)
+      _ => OkC (IrCtor family c ctorTys irs, st)
   else
-    OkC (IrCtor family c (ctorTypeArgsOf env c args) irs, st)
+    OkC (IrCtor family c ctorTys irs, st)
+
+maybeOpaqueTy : Maybe IrTy -> IrTy
+maybeOpaqueTy Nothing = IrTyOpaque
+maybeOpaqueTy (Just t) = t
 
 -- | 运行时契约符号的一元 / 二元应用（走 `IrApp` 链，后端按运行时函数处理）。
 vecOp1 : IrRtSym -> Ir -> Ir
@@ -1577,7 +1589,7 @@ lowerDef env st d =
   case dtDefBody d of
     Just body =>
       let
-        defTy = Just $ renderPiTy [] env.lwTyParams env.lwDataTbl 0 $ eval [] $ dtDefType d
+        defTy = Just $ renderPiTy [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 $ eval [] $ dtDefType d
       in case lowerDefBodyTerm env st body defTy of
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
         OkC (bodyIr, st2) =>
@@ -1848,16 +1860,42 @@ lowerUnitPrepared env unitDatas defs =
   let
     datas = env.lwDatas
     runtime = partitionRuntimeDefs defs
+    structNames = structNamesOfProgram unitDatas defs
   in Vunac.Base.Check.bind (groupDefs env runtime) (
       \groups =>
-        Vunac.Base.Check.bind (tyDeclsOf env.lwDataTbl env.lwTyParams env.lwUnboxedInfo datas unitDatas) (
-            \decls =>
+        Vunac.Base.Check.bind (tyDeclsOf env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo datas unitDatas) (
+            \baseDecls =>
               let
+                decls = append baseDecls (map structIrDeclOf structNames)
                 groups2 = map groupOfPair groups
                 hasList = hasDataNamed listFamilyName unitDatas
               in OkC $ dispatchIdsUnit $ IrUnit decls groups2 hasList (tyDeclRefs decls) Nothing
           )
     )
+
+-- 结构布局族声明：字段按 label 排序、每个字段占一个运行类型参数槽（声明体是
+-- `IrTyVar 0 .. n-1`），具体字段类型由 `IrTyData family [fieldTys]` 的实参给出。
+structIrDeclOf : String -> IrTyDecl
+structIrDeclOf name =
+  case structLabelsOfFamily name of
+    Just labels =>
+      let
+        fields = indexedLabels labels
+      in IrRecordDecl name (length labels) fields (structTyVars (length labels))
+    Nothing => IrVariantDecl name 0 []
+
+indexedLabels : List String -> List (Int, String)
+indexedLabels labels = indexedLabelsGo labels 0
+
+indexedLabelsGo : List String -> Int -> List (Int, String)
+indexedLabelsGo [] _ = []
+indexedLabelsGo (l :: rest) i = (i, l) :: indexedLabelsGo rest (i + 1)
+
+structTyVars : Int -> List IrTy
+structTyVars n = structTyVarsGo n 0
+
+structTyVarsGo : Int -> Int -> List IrTy
+structTyVarsGo n i = if i >= n then [] else IrTyVar i :: structTyVarsGo n (i + 1)
 
 -- ---------------------------------------------------------------
 -- 模块级 lowering 与装配
@@ -1925,9 +1963,16 @@ orderedDefsGo (n :: rest) tbl acc =
     Nothing => orderedDefsGo rest tbl acc
     Just d => orderedDefsGo rest tbl (d :: acc)
 
--- | 按程序顺序取类型声明：顺序表是程序级运行时数据族集合。
+-- | 按程序顺序取类型声明：顺序表是程序级运行时数据族集合；结构布局族不在 DtData 里，
+-- 由各单元的声明按名字排序后追加在末尾（去重 + 跨模块布局一致）。
 orderedDeclsOf : List String -> HashMap String IrTyDecl -> Check (List IrTyDecl)
-orderedDeclsOf order tbl = OkC (orderedDeclsGo order tbl [])
+orderedDeclsOf order tbl =
+  let
+    base = orderedDeclsGo order tbl []
+    structNames =
+      Sort.sortBy (\a, b => a <= b)
+        (map firstOf (filter (\p => isStructFamilyName (firstOf p) && not (memName (firstOf p) order)) (HashMap.toList tbl)))
+  in OkC (append base (orderedDeclsGo structNames tbl []))
 
 -- | 类型声明顺序表的累加器。
 orderedDeclsGo : List String -> HashMap String IrTyDecl -> List IrTyDecl -> List IrTyDecl

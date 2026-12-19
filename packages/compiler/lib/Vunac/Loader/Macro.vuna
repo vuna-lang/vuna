@@ -596,7 +596,8 @@ renamePat site macroName params env (PRecord name fields ref) =
   Vunac.Base.Check.bind (renamePatFields site macroName params env fields) (
       \r =>
         case r of
-          (fs2, added) => OkC (PRecord (wrapResolvedName name) fs2 ref, added)
+          (fs2, added) =>
+            if name == "" then OkC (PRecord "" fs2 ref, added) else OkC (PRecord (wrapResolvedName name) fs2 ref, added)
     )
 
 -- | 逐项给模式换名。
