@@ -155,32 +155,32 @@ snippetOf sp text =
   in join "\n" ["  --> ${showSpanLoc sp}", gutter, numberRow, caretRow]
 
 -- 文件可读才渲染片段（失败静默退回无片段）。
-renderSnippet : {r : Row} -> Span -> Eff (EffLabel FsOp :: r) String
+renderSnippet : {r : Row} -> Span ->{FsOp | r} String
 renderSnippet sp =
-  do
-    exists <- fsFileExists (spanFile sp)
-    if exists then
-      do
-        isDir <- fsIsDirectory (spanFile sp)
-        if isDir then
+  let
+    exists = fsFileExists (spanFile sp)
+  in if exists then
+      let
+        isDir = fsIsDirectory (spanFile sp)
+      in if isDir then
           pure ""
         else
-          do
-            text <- fsReadFile (spanFile sp)
-            pure (snippetOf sp text)
+          let
+            text = fsReadFile (spanFile sp)
+          in (snippetOf sp text)
     else
       pure ""
 
 -- | short 视图的源码片段（结构化：只读 label 的 span，不反解析消息文本）。
 -- 文件不可读/无主 span 时返回空串（与旧行为一致：静默退回无片段）。
-export renderShortSnippetEff : {r : Row} -> Diagnostic -> Eff (EffLabel FsOp :: r) String
+export renderShortSnippetEff : {r : Row} -> Diagnostic ->{FsOp | r} String
 renderShortSnippetEff d =
   case primarySpan d.diagLabels of
     Nothing => pure ""
     Just sp =>
-      do
-        block <- renderSnippet sp
-        pure (if block == "" then "" else "\n" ++ block)
+      let
+        block = renderSnippet sp
+      in (if block == "" then "" else "\n" ++ block)
 
 -- 相关标签（secondary / context）各出片段；与主 span 相同的不重复。
 sameSpan : Span -> Span -> Bool
@@ -204,12 +204,12 @@ isContextStyle : LabelStyle -> Bool
 isContextStyle LabelContext = True
 isContextStyle _ = False
 
-relatedBlocks : {r : Row} -> Maybe Span -> List Label -> Eff (EffLabel FsOp :: r) (List String)
+relatedBlocks : {r : Row} -> Maybe Span -> List Label ->{FsOp | r} (List String)
 relatedBlocks primary [] = pure []
 relatedBlocks primary ((Label msp text style _) :: rest) =
-  do
-    restBlocks <- relatedBlocks primary rest
-    if isPrimaryStyle style then
+  let
+    restBlocks = relatedBlocks primary rest
+  in if isPrimaryStyle style then
       pure restBlocks
     else
       case msp of
@@ -220,17 +220,17 @@ relatedBlocks primary ((Label msp text style _) :: rest) =
           in if sameAsPrimary primary sp then
             if note == "" then pure restBlocks else pure ((::) note restBlocks)
           else
-            do
-              sn <- renderSnippet sp
-              let
+            let
+              sn = renderSnippet sp
+            in let
                 block = join "\n" (filter (\x => x /= "") [sn, note])
               in pure ((::) block restBlocks)
 
-renderRelated : {r : Row} -> Maybe Span -> List Label -> Eff (EffLabel FsOp :: r) String
+renderRelated : {r : Row} -> Maybe Span -> List Label ->{FsOp | r} String
 renderRelated primary labels =
-  do
-    blocks <- relatedBlocks primary labels
-    pure $ join "\n" $ filter (\x => x /= "") blocks
+  let
+    blocks = relatedBlocks primary labels
+  in join "\n" $ filter (\x => x /= "") blocks
 
 -- GitHub Actions workflow annotation（一行一条；位置来自结构化 primary span）。
 -- 转义按 GitHub 约定：% / CR / LF。
@@ -273,18 +273,18 @@ headerOf lang d =
     "${severityName d.diagSeverity}[${d.diagCode}]: ${msg}"
 
 -- `lang` 只是显式参数（`en` / `zh`）：没有 ambient 语言状态；片段读取是 Eff。
-export renderHuman : {r : Row} -> String -> Diagnostic -> Eff (EffLabel FsOp :: r) String
+export renderHuman : {r : Row} -> String -> Diagnostic ->{FsOp | r} String
 renderHuman lang d =
   let
     primary = primarySpan d.diagLabels
     ptext = primaryText d.diagLabels
-  in do
-    snippet <-
+  in let
+    snippet =
       case primary of
         Just sp => renderSnippet sp
         Nothing => pure ""
-    related <- renderRelated primary d.diagLabels
-    let
+    related = renderRelated primary d.diagLabels
+  in let
       labelNote = if ptext == "" then "" else "  = note: ${ptext}"
       notes = join "\n" (map (\n => "  = note: ${n}") d.diagNotes)
       descLine = diagDescLine d

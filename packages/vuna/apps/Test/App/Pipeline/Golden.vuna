@@ -19,7 +19,7 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
 -- | 按矩阵分类与 `--backend` 选择单目标或跨后端 golden。
-export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 dispatch env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare matrix =
   let
     targets = selectedTargets env matrix
@@ -47,7 +47,7 @@ matrixLayerOf : String -> String
 matrixLayerOf = Matrix.layerOf
 
 -- | 单目标 golden：默认解释执行；`--verify-compile` / `interp_compile` 名单走编译。
-export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare =
   let
     inInterpCompile = memName caseName env.envInterpCompile
@@ -57,94 +57,92 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
     wantRunA = wantRun && wantCompileA
     interpOnly = wantInterpA && not wantCompileA
     wantCheckA = wantCheck && not interpOnly
-  in do
-    start <- TEnv.hostClockNow
-    expectedText <- fmap Action.trimNewlines (Action.readText expected)
-    interpR <-
+  in let
+    start = TEnv.hostClockNow
+    expectedText = fmap Action.trimNewlines (Action.readText expected)
+    interpR =
       if wantInterpA then
         Action.interpSession env source
       else
         pure (Judge.skippedCheck "interp off")
-    checkR <- if wantCheckA then Action.checkSessionOnly env source else pure (OkC [])
-    let staging = "${env.envTmp}/stage-${Action.safeName caseName}"
-    compileR <-
+    checkR = if wantCheckA then Action.checkSessionOnly env source else (OkC [])
+    staging = "${env.envTmp}/stage-${Action.safeName caseName}"
+    compileR =
       if wantCompileA then
         Action.compile source staging
       else
         pure (Judge.skippedCheck "compile off")
-    let compileOk = Judge.checkPassed compileR
-    buildDir <- if wantCompileA && compileOk then Build.buildCacheDir env staging else pure staging
-    built <-
+    compileOk = Judge.checkPassed compileR
+    buildDir = if wantCompileA && compileOk then Build.buildCacheDir env staging else staging
+    built =
       if wantCompileA && compileOk then
         Build.withBuildLock buildDir (
-            do
-              syncCode <- Build.syncBuildDir env staging buildDir
-              buildR <- Build.runBuild env "${caseName}-build" buildDir timeout
-              pure (syncCode, buildR)
+            let
+              syncCode = Build.syncBuildDir env staging buildDir
+              buildR = Build.runBuild env "${caseName}-build" buildDir timeout
+            in (syncCode, buildR)
           )
       else
         pure (0, failedProc)
-    let
-      syncCode = firstOf built
-      buildR = secondOf built
-      runOk = wantRunA && wantCompileA && compileOk && buildR.procExit == 0
-    runR <-
+    syncCode = firstOf built
+    buildR = secondOf built
+    runOk = wantRunA && wantCompileA && compileOk && buildR.procExit == 0
+    runR =
       if runOk then
         Action.runMerged env "${caseName}-run" env.envCwd timeout ["${buildDir}/prog"]
       else
         pure failedProc
-    end <- TEnv.hostClockNow
-    let
-      runText = Action.trimNewlines (Action.combinedOut runR)
-      stages =
-        goldenStages
-          expectedText
-          wantInterpA
-          wantCheckA
-          wantCompileA
-          wantCompare
-          compileOk
-          syncCode
-          buildR
-          interpR
-          checkR
-          compileR
-          runR
-          runOk
-          runText
-      timeoutA = Judge.withinBudgetExpectation timeout start end "golden case"
-      expectations = append [timeoutA] (TObserve.stagesExpectations stages)
-    if env.envBless && anyFailed expectations then
-      do
-        Action.writeText expected "${if runOk then runText else interpTextOf interpR}\n"
-        TEnv.emit "suite.status" "blessed"
-        Judge.recordAll [TExpect.okE "blessed"]
+    end = TEnv.hostClockNow
+    runText = Action.trimNewlines (Action.combinedOut runR)
+    stages =
+      goldenStages
+        expectedText
+        wantInterpA
+        wantCheckA
+        wantCompileA
+        wantCompare
+        compileOk
+        syncCode
+        buildR
+        interpR
+        checkR
+        compileR
+        runR
+        runOk
+        runText
+    timeoutA = Judge.withinBudgetExpectation timeout start end "golden case"
+    expectations = append [timeoutA] (TObserve.stagesExpectations stages)
+  in if env.envBless && anyFailed expectations then
+      let
+        _ = Action.writeText expected "${if runOk then runText else interpTextOf interpR}\n"
+        _ = TEnv.emit "suite.status" "blessed"
+      in Judge.recordAll [TExpect.okE "blessed"]
     else
       Judge.recordAll expectations
 
 -- | 跨后端 golden：同一夹具在每个目标上 pack + 执行。
-export crossBody : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+export crossBody : VEnv.Env -> Int -> String -> String -> String -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 crossBody env timeout caseName source expected targets =
-  do
-    start <- TEnv.hostClockNow
-    dir <- prepareCrossPackage env caseName source
-    stages <- runTargets env timeout caseName dir expected targets
-    Action.removeTree dir
-    end <- TEnv.hostClockNow
-    Judge.recordAll
+  let
+    start = TEnv.hostClockNow
+    dir = prepareCrossPackage env caseName source
+    stages = runTargets env timeout caseName dir expected targets
+    _ = Action.removeTree dir
+    end = TEnv.hostClockNow
+  in Judge.recordAll
       (append [Judge.withinBudgetExpectation timeout start end "cross-target case"] (TObserve.stagesExpectations stages))
 
 -- | 内部：逐个目标 build + run。
-runTargets : VEnv.Env -> Int -> String -> String -> String -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Stage)
+runTargets : VEnv.Env -> Int -> String -> String -> String -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} (List TObserve.Stage)
 runTargets _env _timeout _caseName _dir _expected [] = pure []
 runTargets env timeout caseName dir expected (backend :: rest) =
-  do
-    here <- runTarget env timeout caseName dir expected backend
-    more <- runTargets env timeout caseName dir expected rest
-    pure (append here more)
+  let
+    here = runTarget env timeout caseName dir expected backend
+    more = runTargets env timeout caseName dir expected rest
+  in (append here more)
 
 -- | 内部：跑一个目标。
-runTarget : VEnv.Env -> Int -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Stage)
+runTarget : VEnv.Env -> Int -> String -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (List TObserve.Stage)
 runTarget env timeout caseName dir expected backend =
   let
     out = "${dir}/${backend}"
@@ -154,22 +152,22 @@ runTarget env timeout caseName dir expected backend =
         ["node", "${env.envRoot}/wasm-host/run.mjs", "${out}/main.wasm", "--dir", dir]
       else
         ["${out}/bin/p"]
-  in do
-    expectedPath <- expectedForBackend backend expected
-    expectedText <- fmap Action.trimNewlines (Action.readText expectedPath)
-    build <-
+  in let
+    expectedPath = expectedForBackend backend expected
+    expectedText = fmap Action.trimNewlines (Action.readText expectedPath)
+    build =
       Action.runMerged
         env
         buildTag
         dir
         timeout
         (VEnv.withCaseEnv env dir False [] [env.envVunac, "build", "--target", backend, "--out", out, dir])
-    if build.procExit /= 0 then
+  in if build.procExit /= 0 then
       pure [TObserve.namedStage "build[${backend}]" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
     else
-      do
-        run <- Action.runMerged env "${caseName}-run-${backend}" dir timeout (VEnv.withCaseEnv env dir False [] prog)
-        pure [TObserve.namedStage "run[${backend}]" (TObserve.observationOfMerged run) [TExpect.EExit 0], TObserve.namedStage "output[${backend}]" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
+      let
+        run = Action.runMerged env "${caseName}-run-${backend}" dir timeout (VEnv.withCaseEnv env dir False [] prog)
+      in [TObserve.namedStage "run[${backend}]" (TObserve.observationOfMerged run) [TExpect.EExit 0], TObserve.namedStage "output[${backend}]" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
 
 -- | 内部：组装单目标各段观测与期望。
 goldenStages : String -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> ProcResult -> Check String -> Check (List Diagnostic) -> Check (Int, List Diagnostic) -> ProcResult -> Bool -> String -> List TObserve.Stage
@@ -228,28 +226,28 @@ goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk
     (append checkStages $ append compileStages $ append syncStages $ append buildStages $ append runStages compareStages)
 
 -- | 内部：跨后端 case 私有包目录。
-prepareCrossPackage : VEnv.Env -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+prepareCrossPackage : VEnv.Env -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} String
 prepareCrossPackage env caseName source =
   let
     dir = "${env.envTmp}/x-${Action.safeName caseName}"
-  in do
-    Action.removeTree dir
-    Action.ensureDir "${dir}/apps"
-    Action.writeText
+  in let
+    _ = Action.removeTree dir
+    _ = Action.ensureDir "${dir}/apps"
+    _ = Action.writeText
       "${dir}/vuna.toml"
       "[package]\nname = \"p\"\n"
-    text <- Action.readText source
-    Action.writeText "${dir}/apps/Main.vuna" text
-    pure dir
+    text = Action.readText source
+    _ = Action.writeText "${dir}/apps/Main.vuna" text
+  in dir
 
 -- | 内部：per-backend 期望文件优先。
-expectedForBackend : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+expectedForBackend : String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} String
 expectedForBackend backend expected =
   let
     per = "${stripOutSuffix expected}.${backend}.out"
-  in do
-    exists <- Action.pathExists per
-    pure (if exists then per else expected)
+  in let
+    exists = Action.pathExists per
+  in (if exists then per else expected)
 
 -- | 内部：去掉 `.out` 后缀。
 stripOutSuffix : String -> String

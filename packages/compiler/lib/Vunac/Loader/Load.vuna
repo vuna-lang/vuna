@@ -51,10 +51,10 @@ import Base.Effect.Fs as EffFs
 -- | 解析一个源文件：lex 一次，再走语法分析。所有加载路径都走这里。
 -- 编译器路径用 `PmStrict`（语义级语法错误致命）；只需要 AST 的工具（fixity 解析）用
 -- `parseFileWithPathMode PmTool`，别让「重复 binder」把整个文件挡在门外。
-export parseFileWithPath : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Check (SourceFile, FixityFacts))
+export parseFileWithPath : {r : Row} -> String -> String ->{FsOp | r} (Check (SourceFile, FixityFacts))
 parseFileWithPath = parseFileWithPathMode PmStrict
 
-export parseFileWithPathMode : {r : Row} -> ParseMode -> String -> String -> Eff (EffLabel FsOp :: r) (Check (SourceFile, FixityFacts))
+export parseFileWithPathMode : {r : Row} -> ParseMode -> String -> String ->{FsOp | r} (Check (SourceFile, FixityFacts))
 parseFileWithPathMode mode path src =
   case obsPure "vuna.parse.lex" (\_ => lexSource src) of
     ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
@@ -78,7 +78,7 @@ parseWith mode path src toks =
 
 -- | 只解析模块头与 import 区（依赖边）：闭包扫描用，不付声明区的语法分析，
 -- 词法也只走到 header 区结束（见 `parseHeaderSource`）。
-export parseHeaderWithPath : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: r) (Check SourceHeader)
+export parseHeaderWithPath : {r : Row} -> String -> String ->{FsOp | r} (Check SourceHeader)
 parseHeaderWithPath path src =
   case obsPure "vuna.parse.header" (\_ => parseHeaderSource path src) of
     ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
@@ -740,7 +740,7 @@ showCycle name stack = joinArrows (reverse (name :: stack))
 --   * `Prelude` 永远是可见的内建模块（编译器内嵌源码；显式 import 时不重复注入，
 --     Prelude 自身不注入），没有开关可以关闭；
 --   * `Base` 不自动注入：需要标准库的模块必须显式 `import Base`（或具体 `Base.*`）。
-export implicitImports : {r : Row} -> List Root -> String -> String -> List Import -> Eff (EffLabel FsOp :: r) (Check (List Import))
+export implicitImports : {r : Row} -> List Root -> String -> String -> List Import ->{FsOp | r} (Check (List Import))
 implicitImports _roots _importerPkg currentName imports =
   let
     names = importModuleNames imports
@@ -846,18 +846,18 @@ modulesOfLoad : Check (List Module, ParseCache) -> Check (List Module)
 modulesOfLoad (ErrC e) = ErrC e
 modulesOfLoad (OkC pair) = OkC (firstOf pair)
 
-loadAll : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff (EffLabel FsOp :: r) (Check (List Module))
+loadAll : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{FsOp | r} (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
   loadAllCore fuel rset importerPkg allowApp modules stack imports
 
-loadAllCore : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import -> Eff (EffLabel FsOp :: r) (Check (List Module))
+loadAllCore : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{FsOp | r} (Check (List Module))
 loadAllCore fuel rset importerPkg allowApp modules stack imports =
-  do
-    loaded <- loadAllCached fuel rset importerPkg allowApp modules emptyParseCache stack imports
-    pure (modulesOfLoad loaded)
+  let
+    loaded = loadAllCached fuel rset importerPkg allowApp modules emptyParseCache stack imports
+  in (modulesOfLoad loaded)
 
 -- | `loadAllCore` 的带缓存形态：`modules` 累加器与 parse 缓存一起穿进穿出。
-loadAllCached : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> List Import -> Eff (EffLabel FsOp :: r) (Check (List Module, ParseCache))
+loadAllCached : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> List Import ->{FsOp | r} (Check (List Module, ParseCache))
 loadAllCached fuel rset importerPkg allowApp modules cache stack imports =
   if fuel <= 0 then
     pure (icFuel "loader")
@@ -865,20 +865,20 @@ loadAllCached fuel rset importerPkg allowApp modules cache stack imports =
     case imports of
       [] => pure (OkC (modules, cache))
       imp :: rest =>
-        do
-          modulesR <- loadModule (fuel - 1) rset importerPkg allowApp modules cache stack imp
-          case modulesR of
+        let
+          modulesR = loadModule (fuel - 1) rset importerPkg allowApp modules cache stack imp
+        in case modulesR of
             ErrC e => pure (ErrC e)
             OkC (modules2, cache2) => loadAllCached (fuel - 1) rset importerPkg allowApp modules2 cache2 stack rest
 
-pathPrefixOf : {r : Row} -> List Root -> String -> List String -> Int -> Eff (EffLabel FsOp :: r) (Maybe (String, Int))
+pathPrefixOf : {r : Row} -> List Root -> String -> List String -> Int ->{FsOp | r} (Maybe (String, Int))
 pathPrefixOf roots importerPkg segs n =
   if n < 1 then
     pure Nothing
   else
-    do
-      collected <- collectModuleFiles roots (joinDots (nsTakeLocal n segs)) importerPkg [] []
-      if notEmpty (firstOf collected) then pure (Just (joinDots (nsTakeLocal n segs), n)) else pathPrefixOf roots importerPkg segs (n - 1)
+    let
+      collected = collectModuleFiles roots (joinDots (nsTakeLocal n segs)) importerPkg [] []
+    in if notEmpty (firstOf collected) then (Just (joinDots (nsTakeLocal n segs), n)) else pathPrefixOf roots importerPkg segs (n - 1)
 
 nsTakeLocal : Int -> List String -> List String
 nsTakeLocal n [] = []
@@ -889,20 +889,20 @@ nsDropLocal n [] = []
 nsDropLocal n (x :: rest) = if n <= 0 then (::) x rest else nsDropLocal (n - 1) rest
 
 -- | 该名字是否本包 app 根里的模块（含已加载的）：库模块看不见它们。
-appModuleExists : {r : Row} -> RootSet -> String -> Eff (EffLabel FsOp :: r) Bool
+appModuleExists : {r : Row} -> RootSet -> String ->{FsOp | r} Bool
 appModuleExists rset name = appModuleExistsIn (filter isAppRoot rset.rootsEntry) name
 
-appModuleExistsIn : {r : Row} -> List Root -> String -> Eff (EffLabel FsOp :: r) Bool
+appModuleExistsIn : {r : Row} -> List Root -> String ->{FsOp | r} Bool
 appModuleExistsIn [] n = pure False
 appModuleExistsIn (r :: rest) n =
   case rootModulePath r n of
     Nothing => appModuleExistsIn rest n
     Just path =>
-      do
-        exists <- fsFileExists path
-        if exists then pure True else appModuleExistsIn rest n
+      let
+        exists = fsFileExists path
+      in if exists then True else appModuleExistsIn rest n
 
-loadModule : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import -> Eff (EffLabel FsOp :: r) (Check (List Module, ParseCache))
+loadModule : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import ->{FsOp | r} (Check (List Module, ParseCache))
 loadModule fuel rset importerPkg allowApp modules cache stack imp =
   let
     name = importName imp
@@ -914,28 +914,28 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
   else
     case findModule modules name of
       Just m =>
-        do
           -- 已加载的 app 模块对库模块同样不可见（方向是 app → lib）。
-          blockedByApp <- if allowApp then pure False else appModuleExists rset name
-          if blockedByApp then pure $ onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots else if moduleVisibleTo roots importerPkg m then pure (OkC (modules, cache)) else pure $ onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotExported name (modulePackageOf m)) name $ modulePackageOf m
+        let
+          blockedByApp = if allowApp then False else appModuleExists rset name
+        in if blockedByApp then onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots else if moduleVisibleTo roots importerPkg m then (OkC (modules, cache)) else onErrDiag (withImportSpan imp) $ ldErr2 (ModuleNotExported name (modulePackageOf m)) name $ modulePackageOf m
       Nothing =>
         if validModuleName name then
-          do
-            foundR <- findModuleFile roots name importerPkg (importSpan imp)
-            case foundR of
+          let
+            foundR = findModuleFile roots name importerPkg (importSpan imp)
+          in case foundR of
               ErrC e =>
                 case imp.importAlias of
                   Nothing => pure (ErrC e)
                   Just _alias =>
-                    do
-                      let segs = splitOnDot name
-                      prefixR <- pathPrefixOf roots importerPkg segs (List.length segs - 1)
-                      case prefixR of
+                    let
+                      segs = splitOnDot name
+                      prefixR = pathPrefixOf roots importerPkg segs (List.length segs - 1)
+                    in case prefixR of
                         Nothing => pure (ErrC e)
                         Just (prefix, n) =>
-                          do
-                            modsR <- loadModule (fuel - 1) rset importerPkg allowApp modules cache stack $ Import prefix False Nothing $ detachedNodeRef $ importSpan imp
-                            case modsR of
+                          let
+                            modsR = loadModule (fuel - 1) rset importerPkg allowApp modules cache stack $ Import prefix False Nothing $ detachedNodeRef $ importSpan imp
+                          in case modsR of
                               ErrC e2 => pure (ErrC e2)
                               OkC (modules1, cache1) =>
                                 case findModule modules1 prefix of
@@ -955,12 +955,12 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
                 in case HashMap.lookup key cache.parseCacheEntries of
                   Just parsed => loadModuleFrom fuel rset fromApp modules cache stack name root parsed
                   Nothing =>
-                    do
                       -- `44b_summary_root` 用这行断言「不加载就不 parse」：只在真 parse 时打。
-                      let _ = log! "debug" "parse-module=${name}"
-                      text <- fsReadFile path
-                      parsed <- parseFileWithPath path text
-                      case parsed of
+                    let
+                      _ = log! "debug" "parse-module=${name}"
+                      text = fsReadFile path
+                      parsed = parseFileWithPath path text
+                    in case parsed of
                         ErrC e => pure (ErrC e)
                         OkC parsedFile => loadModuleFrom fuel rset fromApp modules (ParseCache (HashMap.insert key parsedFile cache.parseCacheEntries)) stack name root parsedFile
         else
@@ -969,7 +969,7 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
 -- | `loadModule` 拿到解析结果后的部分：模块头 / import 校验、import 闭包加载、导出表计算。
 -- 解析结果可能来自 parse 缓存，所以 `root` 由调用方单独传入。入口模块也是普通模块：
 -- 模块头可选、按路径名校验，导出面按普通模块计算。
-loadModuleFrom : {r : Row} -> Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) -> Eff (EffLabel FsOp :: r) (Check (List Module, ParseCache))
+loadModuleFrom : {r : Row} -> Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) ->{FsOp | r} (Check (List Module, ParseCache))
 loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
   let
     sf = firstOf parsed
@@ -989,19 +989,19 @@ loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
       case validateImports name imports of
         ErrC e => pure (ErrC e)
         OkC _ =>
-          do
-            implicitR <-
+          let
+            implicitR =
               implicitImports
                 (visibleRootsOf rset fromApp (rootName root))
                 (rootName root)
                 name
                 imports
-            case implicitR of
+          in case implicitR of
               ErrC e => pure (ErrC e)
               OkC implicit =>
-                do
-                  modulesR <- loadAllCached (fuel - 1) rset (rootName root) fromApp modules cache (name :: stack) (append imports implicit)
-                  case modulesR of
+                let
+                  modulesR = loadAllCached (fuel - 1) rset (rootName root) fromApp modules cache (name :: stack) (append imports implicit)
+                in case modulesR of
                     ErrC e => pure (ErrC e)
                     OkC (modules2, cache2) =>
                       let
@@ -1023,7 +1023,7 @@ loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
 -- （决定同包/跨包导出可见性与 manifest 能力声明）。
 -- loadProject 返回 flatten 前的形态：包入口在模块表里，匿名入口的声明单独保存，
 -- 供分离编译使用。
-export loadProject : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadProject : {r : Row} -> PackageContext -> String ->{FsOp | r} (Check Project)
 loadProject ctx entry = loadProjectWithPreloaded ctx entry []
 
 -- | 入口文件的内置宏 scope（`log!`）：basename 去掉 `.vuna`，取不到时退回包名。
@@ -1109,10 +1109,10 @@ rootExportsOf ctx =
 -- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `apps/`。
 -- 与入口 import 重叠的模块在第一遍已命中，`loadAll` 不重复加载也不改变顺序。
 -- `includeExports=False` 用于 `check --app`：显式只要入口面，不把 `[export]` 库模块拉进来。
-loadEntryClosure : {r : Row} -> PackageContext -> RootSet -> String -> Bool -> Bool -> List Module -> List Import -> List Import -> Bool -> Eff (EffLabel FsOp :: r) (Check (List Module))
+loadEntryClosure : {r : Row} -> PackageContext -> RootSet -> String -> Bool -> Bool -> List Module -> List Import -> List Import -> Bool ->{FsOp | r} (Check (List Module))
 loadEntryClosure ctx rset entryModule packageScope allowApp preloaded imports implicit includeExports =
-  do
-    modulesR <-
+  let
+    modulesR =
       loadAll
         loaderFuel
         rset
@@ -1121,7 +1121,7 @@ loadEntryClosure ctx rset entryModule packageScope allowApp preloaded imports im
         preloaded
         []
         (append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded)
-    case modulesR of
+  in case modulesR of
       ErrC e => pure (ErrC e)
       OkC modules => if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx packageScope entryModule) else pure (OkC modules)
 
@@ -1129,11 +1129,11 @@ loadEntryClosure ctx rset entryModule packageScope allowApp preloaded imports im
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
 -- 仍按源码加载；模块表的顺序约定与 `loadAll` 一致（新加载模块前插，dependents-first），
 -- 所以调用方应把 `preloaded` 按 reverse(topo) 传入。
-export loadProjectWithPreloaded : {r : Row} -> PackageContext -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadProjectWithPreloaded : {r : Row} -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
 loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode True ctx entry preloaded
 
 -- | 同上，但不把本包 `[export].modules` 作为额外根（`check --app` 用）。
-export loadProjectWithPreloadedNoExports : {r : Row} -> PackageContext -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadProjectWithPreloadedNoExports : {r : Row} -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
 loadProjectWithPreloadedNoExports ctx entry preloaded =
   loadProjectWithPreloadedMode False ctx entry preloaded
 
@@ -1154,31 +1154,31 @@ entryLoadOf ctx path =
 
 -- | 入口模块的干净接口已在 `preloaded` 里：入口源码不 parse / 不 resolve，
 -- 从接口预置模块与它的 import 边恢复模块图。
-loadCleanEntryProject : {r : Row} -> Bool -> PackageContext -> EntryLoad -> List Module -> Module -> Eff (EffLabel FsOp :: r) (Check Project)
+loadCleanEntryProject : {r : Row} -> Bool -> PackageContext -> EntryLoad -> List Module -> Module ->{FsOp | r} (Check Project)
 loadCleanEntryProject includeExports ctx req preloaded entryM =
   let
     entryModule = moduleNameOf entryM
     pkg = contextPackageName ctx
     rset = { (rootSetFor ctx) | rsEntryModule = entryModule }
     imports = preloadedImports (rootExportsOf ctx) pkg entryModule preloaded
-  in do
-    modulesR <- loadAllCore loaderFuel rset pkg True preloaded [entryModule] imports
-    case modulesR of
+  in let
+    modulesR = loadAllCore loaderFuel rset pkg True preloaded [entryModule] imports
+  in case modulesR of
       ErrC e => pure (ErrC e)
       OkC modules1 =>
-        do
-          exportsR <- if includeExports then loadAllCore loaderFuel rset pkg False modules1 [] (packageExportRoots ctx req.elPackageScope entryModule) else pure (OkC modules1)
-          pure (
+        let
+          exportsR = if includeExports then loadAllCore loaderFuel rset pkg False modules1 [] (packageExportRoots ctx req.elPackageScope entryModule) else (OkC modules1)
+        in (
               case exportsR of
                 ErrC e => ErrC e
                 OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules pkg [] [] (entryScopeOf pkg req.elPath) entryModule (Just (entryMainOf entryModule)) emptyFixityFacts)
             )
 
-loadProjectWithPreloadedMode : {r : Row} -> Bool -> PackageContext -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+loadProjectWithPreloadedMode : {r : Row} -> Bool -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
 loadProjectWithPreloadedMode includeExports ctx entry preloaded =
   loadProjectWithPreloadedModeGo includeExports ctx entry preloaded
 
-loadProjectWithPreloadedModeGo : {r : Row} -> Bool -> PackageContext -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+loadProjectWithPreloadedModeGo : {r : Row} -> Bool -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
 loadProjectWithPreloadedModeGo includeExports ctx entry preloaded =
   let
     req = entryLoadOf ctx entry
@@ -1190,15 +1190,15 @@ loadProjectWithPreloadedModeGo includeExports ctx entry preloaded =
         loadProjectFromEntrySource includeExports ctx req preloaded
     Nothing => loadProjectFromEntrySource includeExports ctx req preloaded
 
-loadProjectFromEntrySource : {r : Row} -> Bool -> PackageContext -> EntryLoad -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+loadProjectFromEntrySource : {r : Row} -> Bool -> PackageContext -> EntryLoad -> List Module ->{FsOp | r} (Check Project)
 loadProjectFromEntrySource includeExports ctx req preloaded =
-  do
-    exists <- fsFileExists req.elPath
-    if exists then
-      do
-        text <- fsReadFile req.elPath
-        parsed <- parseFileWithPath req.elPath text
-        case parsed of
+  let
+    exists = fsFileExists req.elPath
+  in if exists then
+      let
+        text = fsReadFile req.elPath
+        parsed = parseFileWithPath req.elPath text
+      in case parsed of
           ErrC e => pure (ErrC e)
           OkC parsed =>
             let
@@ -1218,15 +1218,15 @@ loadProjectFromEntrySource includeExports ctx req preloaded =
                 case validateImports "<entry>" imports of
                   ErrC e => pure (ErrC e)
                   OkC _ =>
-                    do
-                      implicitR <- implicitImports (contextAllRoots ctx) (contextPackageName ctx) entryModule imports
-                      case implicitR of
+                    let
+                      implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) entryModule imports
+                    in case implicitR of
                         ErrC e => pure (ErrC e)
                         OkC implicit =>
                           if entryModule == "" then
-                            do
-                              modulesR <- loadEntryClosure ctx rset "" False (allowSelfAppOf ctx req.elPath) preloaded imports implicit includeExports
-                              pure (
+                            let
+                              modulesR = loadEntryClosure ctx rset "" False (allowSelfAppOf ctx req.elPath) preloaded imports implicit includeExports
+                            in (
                                   case modulesR of
                                     ErrC e => ErrC e
                                     OkC modules =>
@@ -1240,14 +1240,14 @@ loadProjectFromEntrySource includeExports ctx req preloaded =
                             case entryModuleOfSource (contextPackageName ctx) entryModule preloaded [] [] sf surface of
                               ErrC e => pure (ErrC e)
                               OkC prelim =>
-                                do
-                                  modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx req.elPath) (prelim :: preloaded) [entryModule] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded
-                                  case modulesR of
+                                let
+                                  modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx req.elPath) (prelim :: preloaded) [entryModule] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded
+                                in case modulesR of
                                     ErrC e => pure (ErrC e)
                                     OkC modules1 =>
-                                      do
-                                        exportsR <- if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules1 [] (packageExportRoots ctx req.elPackageScope entryModule) else pure (OkC modules1)
-                                        case exportsR of
+                                      let
+                                        exportsR = if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules1 [] (packageExportRoots ctx req.elPackageScope entryModule) else (OkC modules1)
+                                      in case exportsR of
                                           ErrC e => pure (ErrC e)
                                           OkC modules =>
                                             let
@@ -1259,20 +1259,20 @@ loadProjectFromEntrySource includeExports ctx req preloaded =
       pure (ldErr1 (EntryFileNotFound req.elPath) req.elPath)
 
 -- 库包入口：不带 apps/Main.vuna 的包，以 [export].modules 作为根模块集合。
-export loadProjectModules : {r : Row} -> PackageContext -> List String -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadProjectModules : {r : Row} -> PackageContext -> List String ->{FsOp | r} (Check Project)
 loadProjectModules ctx names = loadProjectModulesWithPreloaded ctx names []
 
-export loadProjectModulesWithPreloaded : {r : Row} -> PackageContext -> List String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadProjectModulesWithPreloaded : {r : Row} -> PackageContext -> List String -> List Module ->{FsOp | r} (Check Project)
 loadProjectModulesWithPreloaded ctx names preloaded =
   loadProjectModulesWithPreloadedGo ctx names preloaded
 
-loadProjectModulesWithPreloadedGo : {r : Row} -> PackageContext -> List String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+loadProjectModulesWithPreloadedGo : {r : Row} -> PackageContext -> List String -> List Module ->{FsOp | r} (Check Project)
 loadProjectModulesWithPreloadedGo ctx names preloaded =
   let
     entryImports = map (\n => Import n False Nothing noNodeRef) names
     rset = rootSetFor ctx
-  in do
-    modulesR <-
+  in let
+    modulesR =
       loadAll
         loaderFuel
         rset
@@ -1281,7 +1281,7 @@ loadProjectModulesWithPreloadedGo ctx names preloaded =
         preloaded
         []
         (append entryImports (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded))
-    pure (
+  in (
         case modulesR of
           ErrC e => ErrC e
           OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules (contextPackageName ctx) [] [] (contextPackageName ctx) "" Nothing emptyFixityFacts)
@@ -1289,19 +1289,19 @@ loadProjectModulesWithPreloadedGo ctx names preloaded =
 
 -- 入口以**源码字符串**给出（REPL 的表达式求值）：入口不落盘（import 仍按上下文的
 -- roots 从磁盘解析）；自动注入的 Prelude 与文件入口同规则（ad-hoc 单文件也自动注入）。
-export loadProjectSource : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadProjectSource : {r : Row} -> PackageContext -> String -> String ->{FsOp | r} (Check Project)
 loadProjectSource ctx label source = loadProjectSourceWithPreloaded ctx label source []
 
 -- | 入口以源码字符串给出，依赖包模块可预置（零 parse）。
-export loadProjectSourceWithPreloaded : {r : Row} -> PackageContext -> String -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadProjectSourceWithPreloaded : {r : Row} -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
 loadProjectSourceWithPreloaded ctx label source preloaded =
   loadProjectSourceWithPreloadedGo ctx label source preloaded
 
-loadProjectSourceWithPreloadedGo : {r : Row} -> PackageContext -> String -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+loadProjectSourceWithPreloadedGo : {r : Row} -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
 loadProjectSourceWithPreloadedGo ctx label source preloaded =
-  do
-    parsed <- parseFileWithPathMode PmTool label source
-    case parsed of
+  let
+    parsed = parseFileWithPathMode PmTool label source
+  in case parsed of
       ErrC e => pure (ErrC e)
       OkC parsed =>
         let
@@ -1319,14 +1319,14 @@ loadProjectSourceWithPreloadedGo ctx label source preloaded =
             case validateImports "<entry>" imports of
               ErrC e => pure (ErrC e)
               OkC _ =>
-                do
-                  implicitR <- implicitImports (contextAllRoots ctx) (contextPackageName ctx) "" imports
-                  case implicitR of
+                let
+                  implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) "" imports
+                in case implicitR of
                     ErrC e => pure (ErrC e)
                     OkC implicit =>
-                      do
-                        modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded
-                        pure (
+                      let
+                        modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded
+                      in (
                             case modulesR of
                               ErrC e => ErrC e
                               OkC modules =>
@@ -1343,24 +1343,24 @@ loadProjectSourceWithPreloadedGo ctx label source preloaded =
 -- `resolveProject` 做名字解析；入口声明与入口 imports 都保持为空（调用方只需要逐模块
 -- 已解析的声明）。把模块的 imports 复制进入口会让 `resolveProjectKeeping` 在**没有声明**
 -- 的合成入口上再判一次 unused import，对模块文件里的每个 import 都产生误报。
-export loadModuleSource : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadModuleSource : {r : Row} -> PackageContext -> String -> String ->{FsOp | r} (Check Project)
 loadModuleSource ctx label source = loadModuleSourceWithPreloaded ctx label source []
 
 -- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。
-export loadModuleSourceWithPreloaded : {r : Row} -> PackageContext -> String -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+export loadModuleSourceWithPreloaded : {r : Row} -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
 loadModuleSourceWithPreloaded ctx label source preloaded =
   loadModuleSourceWithPreloadedRaw ctx label source preloaded
 
-loadModuleSourceWithPreloadedRaw : {r : Row} -> PackageContext -> String -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+loadModuleSourceWithPreloadedRaw : {r : Row} -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
 loadModuleSourceWithPreloadedRaw ctx label source preloaded =
   case moduleNameOfPathIn (contextScanRoots ctx) label of
     Just (name, _) => loadNamedModuleSource ctx label name source preloaded
     -- 路径推不出模块名（不在根里，或文件名不是合法模块名，比如 LSP 打开的 `sp ace.vuna`）：
     -- 有模块头就按头里的名字加载，没有才是匿名入口。
     Nothing =>
-      do
-        parsed <- parseFileWithPathMode PmTool label source
-        case parsed of
+      let
+        parsed = parseFileWithPathMode PmTool label source
+      in case parsed of
           ErrC e => pure (ErrC e)
           OkC parsedFile =>
             case (firstOf parsedFile).sourceFileModDecl of
@@ -1368,18 +1368,17 @@ loadModuleSourceWithPreloadedRaw ctx label source preloaded =
               Nothing => loadProjectSourceWithPreloadedGo ctx label source preloaded
 
 -- | 以源码字符串给出一个具名模块：路径名 + 可选模块头。
-loadNamedModuleSource : {r : Row} -> PackageContext -> String -> String -> String -> List Module -> Eff (EffLabel FsOp :: r) (Check Project)
+loadNamedModuleSource : {r : Row} -> PackageContext -> String -> String -> String -> List Module ->{FsOp | r} (Check Project)
 loadNamedModuleSource ctx label name source preloaded =
-  do
     -- 声明为 app 入口的文件在单文件路径上保持入口语义（内存缓冲也按入口精化）。
-    appEntryR <- contextAppEntryOfPath ctx label
-    let
-      entryMain =
-        case appEntryR of
-          OkC (Just _) => Just (entryMainOf name)
-          _ => Nothing
-    parsed <- parseFileWithPathMode PmTool label source
-    case parsed of
+  let
+    appEntryR = contextAppEntryOfPath ctx label
+    entryMain =
+      case appEntryR of
+        OkC (Just _) => Just (entryMainOf name)
+        _ => Nothing
+    parsed = parseFileWithPathMode PmTool label source
+  in case parsed of
       ErrC e => pure (ErrC e)
       OkC parsed =>
         let
@@ -1402,14 +1401,14 @@ loadNamedModuleSource ctx label name source preloaded =
             in case validateImports name imports of
               ErrC e => pure (ErrC e)
               OkC _ =>
-                do
-                  implicitR <- implicitImports (contextAllRoots ctx) (contextPackageName ctx) name imports
-                  case implicitR of
+                let
+                  implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) name imports
+                in case implicitR of
                     ErrC e => pure (ErrC e)
                     OkC implicit =>
-                      do
-                        modulesR <- loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) name preloaded
-                        case modulesR of
+                      let
+                        modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) name preloaded
+                      in case modulesR of
                           ErrC e => pure (ErrC e)
                           OkC modules =>
                             let
@@ -1438,11 +1437,11 @@ headerItemsOf (Just (ModDecl _ _ items _ _ _ _)) = items
 -- imports 不同，跨文件复用声明表会让 fmt 给 `::`/`+` 等打出错误的括号。
 -- 返回值同时带回更新后的模块表，供调用方继续复用。
 -- parse 读 lex 缓存 / 探测模块文件是宿主动作，外壳显式 `Eff r`；声明表计算保持纯。
-export fixitiesForSourceIn : {r : Row} -> PackageContext -> List Module -> String -> String -> Eff (EffLabel FsOp :: r) (Check (List Module, List FixityDecl))
+export fixitiesForSourceIn : {r : Row} -> PackageContext -> List Module -> String -> String ->{FsOp | r} (Check (List Module, List FixityDecl))
 fixitiesForSourceIn ctx modules0 label source =
-  do
-    parsed <- parseFileWithPathMode PmTool label source
-    case parsed of
+  let
+    parsed = parseFileWithPathMode PmTool label source
+  in case parsed of
       ErrC e => pure (ErrC e)
       OkC parsedFile => fixitiesFromParsed ctx modules0 label (firstOf parsedFile)
 
@@ -1450,11 +1449,11 @@ fixitiesForSourceIn ctx modules0 label source =
 --
 -- 工具（lint / index / doc）本来就要为规则或 docstring 解析一遍；再为 fixity 解析一遍是
 -- 同一份源码的第二次完整语法分析。这里只做「加载 import 闭包的模块图 + 拼接声明表」。
-export fixitiesFromParsed : {r : Row} -> PackageContext -> List Module -> String -> SourceFile -> Eff (EffLabel FsOp :: r) (Check (List Module, List FixityDecl))
+export fixitiesFromParsed : {r : Row} -> PackageContext -> List Module -> String -> SourceFile ->{FsOp | r} (Check (List Module, List FixityDecl))
 fixitiesFromParsed ctx modules0 label sf =
-  do
-    looked <- fixitiesFromParsedCached ctx modules0 emptyParseCache label sf
-    pure (discardParseCache looked)
+  let
+    looked = fixitiesFromParsedCached ctx modules0 emptyParseCache label sf
+  in (discardParseCache looked)
 
 -- | 内部：丢掉缓存，只留（模块表, 可见 fixity）。
 discardParseCache : Check (List Module, List FixityDecl, ParseCache) -> Check (List Module, List FixityDecl)
@@ -1465,7 +1464,7 @@ discardParseCache (OkC (modules, fixities, _cache)) = OkC (modules, fixities)
 --
 -- 跨包上下文 import 同一个模块时，模块图仍按上下文各建一份（导出表 / 可见性依赖上下文），
 -- 但源文本只 parse 一次：调用方在多次调用之间串接同一份缓存即可。
-export fixitiesFromParsedCached : {r : Row} -> PackageContext -> List Module -> ParseCache -> String -> SourceFile -> Eff (EffLabel FsOp :: r) (Check (List Module, List FixityDecl, ParseCache))
+export fixitiesFromParsedCached : {r : Row} -> PackageContext -> List Module -> ParseCache -> String -> SourceFile ->{FsOp | r} (Check (List Module, List FixityDecl, ParseCache))
 fixitiesFromParsedCached ctx modules0 cache label (SourceFile hdr imports0 fixities _macros decls exports reexports opacity) =
   let
     imports = namespaceImportsOf imports0 reexports
@@ -1480,26 +1479,26 @@ fixitiesFromParsedCached ctx modules0 cache label (SourceFile hdr imports0 fixit
   in case validateImports diagLabel imports of
     ErrC e => pure (ErrC e)
     OkC _ =>
-      do
-        implicitR <-
+      let
+        implicitR =
           implicitImports (contextAllRoots ctx) (contextPackageName ctx) currentName imports
-        case implicitR of
+      in case implicitR of
           ErrC e => pure (ErrC e)
           OkC implicit =>
-            do
-              modulesR <- loadAllCached loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) modules0 cache [] (append imports implicit)
-              pure (
+            let
+              modulesR = loadAllCached loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) modules0 cache [] (append imports implicit)
+            in (
                   case modulesR of
                     ErrC e => ErrC e
                     OkC (modules, cache2) => OkC (modules, fixitiesVisibleFrom modules (append imports implicit) fixities, cache2)
                 )
 
 -- 单文件便捷入口（LSP formatting / fmt 探针）：不跨调用复用模块表。
-export fixitiesForSource : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: r) (Check (List FixityDecl))
+export fixitiesForSource : {r : Row} -> PackageContext -> String -> String ->{FsOp | r} (Check (List FixityDecl))
 fixitiesForSource ctx label source =
-  do
-    pairR <- fixitiesForSourceIn ctx [] label source
-    pure (
+  let
+    pairR = fixitiesForSourceIn ctx [] label source
+  in (
         case pairR of
           ErrC e => ErrC e
           OkC p => OkC (secondOf p)

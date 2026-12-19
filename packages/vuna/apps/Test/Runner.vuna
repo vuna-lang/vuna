@@ -181,227 +181,226 @@ record PkgBundle where
 -- 对外入口
 -- ---------------------------------------------------------------
 -- | 单包：没有 `tests/` 是输入错误（退出码 2，由 CLI 映射）。
-export runPackageTests : {r : Row} -> PkgTestOpts -> Package -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+export runPackageTests : {r : Row} -> PkgTestOpts -> Package ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runPackageTests opts pkg = runPackages opts [pkg] (packageDir pkg) True
 
 -- | workspace：缺 `tests/` 的成员跳过。
-export runWorkspaceTests : {r : Row} -> PkgTestOpts -> String -> List Package -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+export runWorkspaceTests : {r : Row} -> PkgTestOpts -> String -> List Package ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runWorkspaceTests opts root pkgs = runPackages opts pkgs root False
 
 -- | 只发现 workspace 的包内测试 source（`vuna test --all` / dev 维护命令复用）。
-export discoverWorkspaceSources : {r : Row} -> PkgTestOpts -> List Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: r) (Check (List TSource.Source))
+export discoverWorkspaceSources : {r : Row} -> PkgTestOpts -> List Package ->{FsOp, EnvOp, ProcessOp, ClockOp | r} (Check (List TSource.Source))
 discoverWorkspaceSources opts pkgs = discoverSources opts pkgs []
 
 -- | 只发现单包的包内测试 source。
-export discoverPackageSource : {r : Row} -> PkgTestOpts -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: r) (Check TSource.Source)
+export discoverPackageSource : {r : Row} -> PkgTestOpts -> Package ->{FsOp, EnvOp, ProcessOp, ClockOp | r} (Check TSource.Source)
 discoverPackageSource opts pkg =
-  do
-    specsR <- discoverPackageSpecs opts pkg
-    case specsR of
+  let
+    specsR = discoverPackageSpecs opts pkg
+  in case specsR of
       ErrC e => pure (ErrC e)
       OkC specs =>
-        do
-          sidecars <- discoverSidecars opts pkg
-          materializePackage opts pkg specs sidecars
+        let
+          sidecars = discoverSidecars opts pkg
+        in materializePackage opts pkg specs sidecars
 
 -- ---------------------------------------------------------------
 -- 运行
 -- ---------------------------------------------------------------
 -- | 内部：包 / workspace 的统一运行。
-runPackages : {r : Row} -> PkgTestOpts -> List Package -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+runPackages : {r : Row} -> PkgTestOpts -> List Package -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runPackages opts pkgs root strict =
-  do
-    missing <- if strict then missingTestDir pkgs else pure Nothing
-    case missing of
+  let
+    missing = if strict then missingTestDir pkgs else Nothing
+  in case missing of
       Just msg => pure (err msg)
       Nothing => runPackagesGo opts pkgs root
 
 -- | 内部：单包模式缺 `tests/` 是输入错误。
-missingTestDir : {r : Row} -> List Package -> Eff (EffLabel FsOp :: r) (Maybe String)
+missingTestDir : {r : Row} -> List Package ->{FsOp | r} (Maybe String)
 missingTestDir [] = pure Nothing
 missingTestDir (pkg :: rest) =
-  do
-    hasTest <- pathExistsDir "${packageDir pkg}/tests"
-    if hasTest then
+  let
+    hasTest = pathExistsDir "${packageDir pkg}/tests"
+  in if hasTest then
       pure Nothing
     else
       pure (Just "test directory not found: ${packageDir pkg}/tests")
 
 -- | `--explain`：逐包输出 模块 case / sidecar 的输入与动作；module wrapper 以
 -- `VUNA_CASE_EXPLAIN=1` 运行，只打印 inner case 名。
-explainPackages : {r : Row} -> PkgTestOpts -> List Package -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+explainPackages : {r : Row} -> PkgTestOpts -> List Package -> String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 explainPackages opts pkgs root =
-  do
-    env <- makeEnv root pkgs
-    _ <- explainAllPkgs opts env pkgs
-    pure (OkC 0)
+  let
+    env = makeEnv root pkgs
+    _ = explainAllPkgs opts env pkgs
+  in (OkC 0)
 
--- | 内部：按顺序输出包（打印不能用 `mapM`，其 effect 顺序会反转）。
-explainAllPkgs : {r : Row} -> PkgTestOpts -> TEnv.Env -> List Package -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Unit
+-- | 内部：按顺序输出包（打印不能用 `mapEff`，其 effect 顺序会反转）。
+explainAllPkgs : {r : Row} -> PkgTestOpts -> TEnv.Env -> List Package ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Unit
 explainAllPkgs opts env [] = pure MkUnit
 explainAllPkgs opts env (pkg :: rest) =
-  do
-    _ <- explainPkg opts env pkg
-    explainAllPkgs opts env rest
+  let
+    _ = explainPkg opts env pkg
+  in explainAllPkgs opts env rest
 
 -- | 内部：一个包的 explain 输出。
-explainPkg : {r : Row} -> PkgTestOpts -> TEnv.Env -> Package -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Unit
+explainPkg : {r : Row} -> PkgTestOpts -> TEnv.Env -> Package ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Unit
 explainPkg opts env pkg =
-  do
-    hasTest <- pathExistsDir "${packageDir pkg}/tests"
-    if not hasTest then
+  let
+    hasTest = pathExistsDir "${packageDir pkg}/tests"
+  in if not hasTest then
       pure MkUnit
     else
-      do
-        specsR <- discoverPackageSpecs opts pkg
-        sidecars <- discoverSidecars opts pkg
-        case specsR of
+      let
+        specsR = discoverPackageSpecs opts pkg
+        sidecars = discoverSidecars opts pkg
+      in case specsR of
           ErrC e =>
-            do
-              _ <- consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
-              pure MkUnit
+            let
+              _ = consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
+            in MkUnit
           OkC specs =>
-            do
-              _ <- printModuleSpecs specs
-              _ <-
+            let
+              _ = printModuleSpecs specs
+              _ =
                 if isEmptyList specs then
                   pure MkUnit
                 else
-                  do
-                    srcR <- materializePackage opts pkg specs []
-                    case srcR of
+                  let
+                    srcR = materializePackage opts pkg specs []
+                  in case srcR of
                       ErrC e =>
-                        do
-                          _ <- consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
-                          pure MkUnit
+                        let
+                          _ = consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
+                        in MkUnit
                       OkC src =>
-                        do
-                          _ <- raise $ TDriver.runIO env $ driverOf opts [src]
-                          pure MkUnit
-              _ <- printSidecars sidecars
-              pure MkUnit
+                        let
+                          _ = raise $ TDriver.runIO env $ driverOf opts [src]
+                        in MkUnit
+              _ = printSidecars sidecars
+            in MkUnit
 
 -- | 内部：模块 case 的静态计划。
-printModuleSpec : {r : Row} -> PkgTestSpec -> Eff (EffLabel ConsoleOp :: r) Unit
+printModuleSpec : {r : Row} -> PkgTestSpec ->{ConsoleOp | r} Unit
 printModuleSpec spec =
-  do
-    _ <-
+  let
+    _ =
       consolePrint
         "case ${spec.specName}\n  input: ${specPath spec}\n  action: run module case ${moduleNameOf spec.specRel}\n"
-    pure MkUnit
+  in MkUnit
 
 -- | 内部：按顺序输出 模块 case。
-printModuleSpecs : {r : Row} -> List PkgTestSpec -> Eff (EffLabel ConsoleOp :: r) Unit
+printModuleSpecs : {r : Row} -> List PkgTestSpec ->{ConsoleOp | r} Unit
 printModuleSpecs [] = pure MkUnit
 printModuleSpecs (spec :: rest) =
-  do
-    _ <- printModuleSpec spec
-    printModuleSpecs rest
+  let
+    _ = printModuleSpec spec
+  in printModuleSpecs rest
 
 -- | 内部：按顺序输出 sidecar。
-printSidecars : {r : Row} -> List CaseToml.Sidecar -> Eff (EffLabel ConsoleOp :: r) Unit
+printSidecars : {r : Row} -> List CaseToml.Sidecar ->{ConsoleOp | r} Unit
 printSidecars [] = pure MkUnit
 printSidecars (sidecar :: rest) =
-  do
-    _ <- printSidecar sidecar
-    printSidecars rest
+  let
+    _ = printSidecar sidecar
+  in printSidecars rest
 
 -- | 内部：按顺序输出 sidecar 观测。
-printSideObserves : {r : Row} -> List CaseToml.SidecarObserve -> Eff (EffLabel ConsoleOp :: r) Unit
+printSideObserves : {r : Row} -> List CaseToml.SidecarObserve ->{ConsoleOp | r} Unit
 printSideObserves [] = pure MkUnit
 printSideObserves (spec :: rest) =
-  do
-    _ <- printSideObserve spec
-    printSideObserves rest
+  let
+    _ = printSideObserve spec
+  in printSideObserves rest
 
 -- | 内部：sidecar 的动作 / 断言计划。
-printSidecar : {r : Row} -> CaseToml.Sidecar -> Eff (EffLabel ConsoleOp :: r) Unit
+printSidecar : {r : Row} -> CaseToml.Sidecar ->{ConsoleOp | r} Unit
 printSidecar sidecar =
-  do
-    _ <- consolePrint "case ${sidecar.scName}\n  input: ${sidecar.scPkgDir}\n"
-    _ <- printSideObserves sidecar.scObserves
-    _ <-
+  let
+    _ = consolePrint "case ${sidecar.scName}\n  input: ${sidecar.scPkgDir}\n"
+    _ = printSideObserves sidecar.scObserves
+    _ =
       case sidecar.scError of
         Nothing => pure MkUnit
         Just msg =>
-          do
-            _ <- consolePrint "  error: ${msg}\n"
-            pure MkUnit
-    if isEmptyList sidecar.scExpect then
+          let
+            _ = consolePrint "  error: ${msg}\n"
+          in MkUnit
+  in if isEmptyList sidecar.scExpect then
       pure MkUnit
     else
-      do
-        _ <- consolePrint "  cross: ${join ", " (map TExpect.expectLabelOf sidecar.scExpect)}\n"
-        pure MkUnit
+      let
+        _ = consolePrint "  cross: ${join ", " (map TExpect.expectLabelOf sidecar.scExpect)}\n"
+      in MkUnit
 
 -- | 内部：一条 sidecar 观测。
-printSideObserve : {r : Row} -> CaseToml.SidecarObserve -> Eff (EffLabel ConsoleOp :: r) Unit
+printSideObserve : {r : Row} -> CaseToml.SidecarObserve ->{ConsoleOp | r} Unit
 printSideObserve spec =
-  do
-    _ <-
+  let
+    _ =
       consolePrint
         "  observe: ${executorText spec}\n    expect: ${join ", " (map TExpect.expectLabelOf spec.soExpect)}\n"
-    pure MkUnit
+  in MkUnit
 
 -- | 内部：执行器与参数的展示文本。
 executorText : CaseToml.SidecarObserve -> String
 executorText spec = "${spec.soExec.eoExecutor} ${TExec.inputText spec.soExec.eoInput}"
 
 -- | 内部：发现后运行 / 列表。
-runPackagesGo : {r : Row} -> PkgTestOpts -> List Package -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+runPackagesGo : {r : Row} -> PkgTestOpts -> List Package -> String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runPackagesGo opts pkgs root =
   if opts.pkgInventory then
-    do
-      linesR <- packageInventoryLines pkgs
-      case linesR of
+    let
+      linesR = packageInventoryLines pkgs
+    in case linesR of
         ErrC e => pure (ErrC e)
         OkC ls =>
-          do
-            _ <- mapM (\line => consolePrint "${line}\n") ls
-            pure (OkC 0)
+          let
+            _ = mapEff (\line => consolePrint "${line}\n") ls
+          in (OkC 0)
   else
-    do
-      sourcesR <- discoverSources opts pkgs []
-      case sourcesR of
+    let
+      sourcesR = discoverSources opts pkgs []
+    in case sourcesR of
         ErrC e => pure (ErrC e)
         OkC sources =>
           if opts.pkgExplain then
             explainPackages opts pkgs root
           else if opts.pkgListOnly then
-            do
-              let driver = driverOf opts sources
-              _ <- consolePrint "${TDriver.renderList driver}\n"
-              pure (OkC 0)
+            let
+              driver = driverOf opts sources
+              _ = consolePrint "${TDriver.renderList driver}\n"
+            in (OkC 0)
           else
-            do
-              start <- clockNow
-              env <- makeEnv root pkgs
-              _ <- warmBaseStore env
-              let
-                driver = driverOf opts sources
-                total = natToInt (length (TDriver.selectedOf driver).projectCases)
-              results <- raise (TDriver.runIOWith (progressSink driver total) env driver)
-              _ <- printResultSummary driver results
-              if opts.pkgVerbose && not opts.pkgJson then
-                do
-                  end <- clockNow
-                  _ <- consolePrint "\ntotal: ${msBetween start end}ms\n"
-                  pure $ OkC $ TDriver.exitCode driver results
+            let
+              start = clockNow
+              env = makeEnv root pkgs
+              _ = warmBaseStore env
+              driver = driverOf opts sources
+              total = natToInt (length (TDriver.selectedOf driver).projectCases)
+              results = raise (TDriver.runIOWith (progressSink driver total) env driver)
+              _ = printResultSummary driver results
+            in if opts.pkgVerbose && not opts.pkgJson then
+                let
+                  end = clockNow
+                  _ = consolePrint "\ntotal: ${msBetween start end}ms\n"
+                in OkC $ TDriver.exitCode driver results
               else
                 pure $ OkC $ TDriver.exitCode driver results
 
 -- | 内部：发现并物化来源；单包模式要求 `tests/` 存在。
-discoverSources : {r : Row} -> PkgTestOpts -> List Package -> List TSource.Source -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: r) (Check (List TSource.Source))
+discoverSources : {r : Row} -> PkgTestOpts -> List Package -> List TSource.Source ->{FsOp, EnvOp, ProcessOp, ClockOp | r} (Check (List TSource.Source))
 discoverSources opts [] acc = pure $ OkC $ reverse acc
 discoverSources opts (pkg :: rest) acc =
-  do
-    hasTest <- pathExistsDir "${packageDir pkg}/tests"
-    if not hasTest then
+  let
+    hasTest = pathExistsDir "${packageDir pkg}/tests"
+  in if not hasTest then
       discoverSources opts rest acc
     else
-      do
-        srcR <- discoverPackageSource opts pkg
-        case srcR of
+      let
+        srcR = discoverPackageSource opts pkg
+      in case srcR of
           ErrC e => pure (ErrC e)
           OkC src => discoverSources opts rest (src :: acc)
 
@@ -409,61 +408,61 @@ discoverSources opts (pkg :: rest) acc =
 -- inventory（只发现，不物化）
 -- ---------------------------------------------------------------
 -- | 包内 case 的 inventory 行：模块文件 + case.toml，不物化、不编译、不探针。
-export packageInventoryLines : {r : Row} -> List Package -> Eff (EffLabel FsOp :: r) (Check (List String))
+export packageInventoryLines : {r : Row} -> List Package ->{FsOp | r} (Check (List String))
 packageInventoryLines pkgs = packageInventoryGo pkgs
 
 -- | 内部：逐包累加。
-packageInventoryGo : {r : Row} -> List Package -> Eff (EffLabel FsOp :: r) (Check (List String))
+packageInventoryGo : {r : Row} -> List Package ->{FsOp | r} (Check (List String))
 packageInventoryGo [] = pure (OkC [])
 packageInventoryGo (pkg :: rest) =
-  do
-    here <- packageInventoryOf pkg
-    case here of
+  let
+    here = packageInventoryOf pkg
+  in case here of
       ErrC e => pure (ErrC e)
       OkC lines =>
-        do
-          more <- packageInventoryGo rest
-          case more of
+        let
+          more = packageInventoryGo rest
+        in case more of
             ErrC e => pure (ErrC e)
             OkC tail => pure $ OkC $ append lines tail
 
 -- | 内部：一个包的 inventory 行（按 tests/ 下的发现顺序）。
-packageInventoryOf : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check (List String))
+packageInventoryOf : {r : Row} -> Package ->{FsOp | r} (Check (List String))
 packageInventoryOf pkg =
-  do
-    hasTest <- pathExistsDir "${packageDir pkg}/tests"
-    if not hasTest then
+  let
+    hasTest = pathExistsDir "${packageDir pkg}/tests"
+  in if not hasTest then
       pure (OkC [])
     else
-      do
-        artifacts <- Discovery.discoverArtifacts "${packageDir pkg}/tests"
-        lines <- inventoryArtifacts pkg "${packageDir pkg}/tests" artifacts
-        pure (OkC lines)
+      let
+        artifacts = Discovery.discoverArtifacts "${packageDir pkg}/tests"
+        lines = inventoryArtifacts pkg "${packageDir pkg}/tests" artifacts
+      in (OkC lines)
 
 -- | 内部：逐个产物产出 inventory 行（family manifest 不算单 case）。
-inventoryArtifacts : {r : Row} -> Package -> String -> List Discovery.TestArtifact -> Eff (EffLabel FsOp :: r) (List String)
+inventoryArtifacts : {r : Row} -> Package -> String -> List Discovery.TestArtifact ->{FsOp | r} (List String)
 inventoryArtifacts _ _ [] = pure []
 inventoryArtifacts pkg testsDir (artifact :: rest) =
-  do
-    here <-
+  let
+    here =
       case artifact of
         Discovery.TaModule rel =>
-          do
-            source <- fsReadFile "${testsDir}/${rel}"
-            let path = "${testsDir}/${rel}"
-            pure $ moduleInventoryLines (ownerOf pkg) rel path $ TCaseModule.parseCases path source
+          let
+            source = fsReadFile "${testsDir}/${rel}"
+            path = "${testsDir}/${rel}"
+          in moduleInventoryLines (ownerOf pkg) rel path $ TCaseModule.parseCases path source
         Discovery.TaManifest rel =>
-          do
-            let dir = "${testsDir}/${rel}"
-            text <- fsReadFile "${dir}/case.toml"
-            if isFamilyManifestText text then
+          let
+            dir = "${testsDir}/${rel}"
+            text = fsReadFile "${dir}/case.toml"
+          in if isFamilyManifestText text then
               pure []
             else
               let
                 sidecar = scopeSidecar (ownerOf pkg) (CaseToml.parseSidecar dir (packageDir pkg) text)
               in pure [sidecarInventoryLine dir sidecar]
-    there <- inventoryArtifacts pkg testsDir rest
-    pure (append here there)
+    there = inventoryArtifacts pkg testsDir rest
+  in (append here there)
 
 -- | 内部：一个模块文件的 inventory 行（每个 binding 一行）。
 --
@@ -531,47 +530,46 @@ anyRunObserve (o :: rest) =
   if o.soExec.eoExecutor == TExec.executorRun then True else anyRunObserve rest
 
 -- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
-progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult -> Eff (EffLabel EffConsole.ConsoleOp :: Nil) Unit
+progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult ->{EffConsole.ConsoleOp} Unit
 progressSink driver total done r =
   let
     line = TDriver.renderProgressLine driver done total r
   in if line == "" then
     pure MkUnit
   else
-    do
-      _ <- consolePrint "${line}\n"
-      pure MkUnit
+    let
+      _ = consolePrint "${line}\n"
+    in MkUnit
 
 -- | 内部：收尾汇总（pretty 或 `kind=summary`）。
-printResultSummary : {r : Row} -> TDriver.Driver -> List TReport.CaseResult -> Eff (EffLabel ConsoleOp :: r) Unit
+printResultSummary : {r : Row} -> TDriver.Driver -> List TReport.CaseResult ->{ConsoleOp | r} Unit
 printResultSummary driver results =
-  do
-    let
-      line =
-        case driver.driverOpts.driverReport of
-          TDriver.ReportJsonl => TDriver.renderJsonSummary driver results
-          _ => TDriver.renderSummaryLine driver results
-    _ <- consolePrint "${line}\n"
-    pure MkUnit
+  let
+    line =
+      case driver.driverOpts.driverReport of
+        TDriver.ReportJsonl => TDriver.renderJsonSummary driver results
+        _ => TDriver.renderSummaryLine driver results
+    _ = consolePrint "${line}\n"
+  in MkUnit
 
 -- | 内部：把 base 接口预热进包测试的对象库（与 suite 的接口预热同口径）。
 --
 -- 没有这一步，每个 sidecar 子进程都要自己从源码装载 base；REPL 的类型打印会退化成
 -- `Prelude.Int` 之类的限定名，缓存命中用例也会全部显示 stale。
-warmBaseStore : {r : Row} -> TEnv.Env -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Unit
+warmBaseStore : {r : Row} -> TEnv.Env ->{FsOp, EnvOp, ProcessOp | r} Unit
 warmBaseStore env =
-  do
-    hasIface <- pathExistsDir "${env.envStore}/iface"
-    if hasIface then
+  let
+    hasIface = pathExistsDir "${env.envStore}/iface"
+  in if hasIface then
       pure MkUnit
     else
-      do
-        exe <- EffEnv.envExecPath
-        declared <- EffEnv.envGetEnv "VUNAC"
-        fallback <- EffEnv.envGetEnv "VUNA"
-        let compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
-        _ <- EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", compiler, "elab", env.envBase]
-        pure MkUnit
+      let
+        exe = EffEnv.envExecPath
+        declared = EffEnv.envGetEnv "VUNAC"
+        fallback = EffEnv.envGetEnv "VUNA"
+        compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
+        _ = EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", compiler, "elab", env.envBase]
+      in MkUnit
 
 -- | 内部：构造驱动器选项。
 driverOf : PkgTestOpts -> List TSource.Source -> TDriver.Driver
@@ -603,21 +601,20 @@ appendSources (s :: rest) d = appendSources rest (TDriver.addSource s d)
 -- 临时根按 [Test.Env.tempBaseEff] 的 manifest-free 口径修正：`VUNA_PKG_STATE` /
 -- `projectRootEff` 一类解析会向上找 manifest，临时根落在仓库里会让所有 case 共享仓库的
 -- `.vuna`（调用方 `TMPDIR` 常常就是工作树内的目录）。
-makeEnv : {r : Row} -> String -> List Package -> Eff (EffLabel EnvOp :: EffLabel ClockOp :: EffLabel FsOp :: r) TEnv.Env
+makeEnv : {r : Row} -> String -> List Package ->{EnvOp, ClockOp, FsOp | r} TEnv.Env
 makeEnv root pkgs =
-  do
-    baseDir <- TEnv.tempBaseEff
-    store <- envGetEnv "VUNA_PKG_STATE"
-    now <- clockNow
-    let
-      tmp = "${baseDir}/vuna-test-${strFromInt now}"
-      pkgDir =
-        case pkgs of
-          p :: _ => packageDir p
-          [] => root
-      basePath = "${CliArgs.parentOf (CliArgs.parentOf (CliArgs.parentOf pkgDir))}/packages/base"
-      storePath = if store == "" then "${tmp}/store" else store
-    pure (TEnv.mkEnv tmp storePath basePath pkgDir)
+  let
+    baseDir = TEnv.tempBaseEff
+    store = envGetEnv "VUNA_PKG_STATE"
+    now = clockNow
+    tmp = "${baseDir}/vuna-test-${strFromInt now}"
+    pkgDir =
+      case pkgs of
+        p :: _ => packageDir p
+        [] => root
+    basePath = "${CliArgs.parentOf (CliArgs.parentOf (CliArgs.parentOf pkgDir))}/packages/base"
+    storePath = if store == "" then "${tmp}/store" else store
+  in (TEnv.mkEnv tmp storePath basePath pkgDir)
 
 -- | 内部：两个微秒时间戳之间的毫秒数。
 msBetween : Int -> Int -> Int
@@ -627,18 +624,18 @@ msBetween start end = (end - start) / 1000
 -- discovery
 -- ---------------------------------------------------------------
 -- | 内部：发现一个包的模块 case。
-discoverPackageSpecs : {r : Row} -> PkgTestOpts -> Package -> Eff (EffLabel FsOp :: r) (Check (List PkgTestSpec))
+discoverPackageSpecs : {r : Row} -> PkgTestOpts -> Package ->{FsOp | r} (Check (List PkgTestSpec))
 discoverPackageSpecs opts pkg =
-  do
-    hasTest <- pathExistsDir "${packageDir pkg}/tests"
-    if not hasTest then
+  let
+    hasTest = pathExistsDir "${packageDir pkg}/tests"
+  in if not hasTest then
       pure (err "test directory not found: ${packageDir pkg}/tests")
     else
-      do
-        artifacts <- Discovery.discoverArtifacts "${packageDir pkg}/tests"
-        let selected = filter (\rel => moduleSelected opts.pkgNames (ownerOf pkg) rel) $ filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) $ moduleRelsOf artifacts
-        specs <- mapEff (specOf opts pkg) (filter (backendOk opts) selected)
-        pure (OkC specs)
+      let
+        artifacts = Discovery.discoverArtifacts "${packageDir pkg}/tests"
+        selected = filter (\rel => moduleSelected opts.pkgNames (ownerOf pkg) rel) $ filter (\rel => matchesFilter opts.pkgFilters (ownerOf pkg) rel) $ moduleRelsOf artifacts
+        specs = mapEff (specOf opts pkg) (filter (backendOk opts) selected)
+      in (OkC specs)
 
 -- | 内部：模块 case 的相对路径（按发现顺序）。
 moduleRelsOf : List Discovery.TestArtifact -> List String
@@ -657,14 +654,14 @@ manifestRelsOf (artifact :: rest) =
     Discovery.TaModule _ => manifestRelsOf rest
 
 -- | 内部：一个发现的模块文件 → spec。
-specOf : {r : Row} -> PkgTestOpts -> Package -> String -> Eff (EffLabel FsOp :: r) PkgTestSpec
+specOf : {r : Row} -> PkgTestOpts -> Package -> String ->{FsOp | r} PkgTestSpec
 specOf opts pkg rel =
   let
     path = "${packageDir pkg}/tests/${rel}"
     id = "${ownerOf pkg}/${rel}"
-  in do
-    source <- fsReadFile path
-    pure (
+  in let
+    source = fsReadFile path
+  in (
         case TCaseModule.parseCases path source of
           OkC cases =>
             if isEmptyList cases then
@@ -765,36 +762,36 @@ anyLine _ [] = False
 anyLine pred (x :: rest) = if pred x then True else anyLine pred rest
 
 -- | 内部：发现 `tests/` 下的 sidecar（family manifest 由 suite 发现）。
-discoverSidecars : {r : Row} -> PkgTestOpts -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List CaseToml.Sidecar)
+discoverSidecars : {r : Row} -> PkgTestOpts -> Package ->{FsOp, EnvOp, ProcessOp | r} (List CaseToml.Sidecar)
 discoverSidecars opts pkg =
-  do
-    let testsDir = "${packageDir pkg}/tests"
-    hasTest <- pathExistsDir testsDir
-    if not hasTest then
+  let
+    testsDir = "${packageDir pkg}/tests"
+    hasTest = pathExistsDir testsDir
+  in if not hasTest then
       pure []
     else
-      do
-        artifacts <- Discovery.discoverArtifacts testsDir
-        discoverEachSidecar opts pkg testsDir (manifestRelsOf artifacts)
+      let
+        artifacts = Discovery.discoverArtifacts testsDir
+      in discoverEachSidecar opts pkg testsDir (manifestRelsOf artifacts)
 
 -- | 内部：逐个 manifest 目录发现侧车。
-discoverEachSidecar : {r : Row} -> PkgTestOpts -> Package -> String -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List CaseToml.Sidecar)
+discoverEachSidecar : {r : Row} -> PkgTestOpts -> Package -> String -> List String ->{FsOp, EnvOp, ProcessOp | r} (List CaseToml.Sidecar)
 discoverEachSidecar opts pkg testsDir [] = pure []
 discoverEachSidecar opts pkg testsDir (rel :: rest) =
-  do
-    mine <- discoverSidecar opts pkg testsDir rel
-    more <- discoverEachSidecar opts pkg testsDir rest
-    case mine of
+  let
+    mine = discoverSidecar opts pkg testsDir rel
+    more = discoverEachSidecar opts pkg testsDir rest
+  in case mine of
       Nothing => pure more
       Just sidecar => pure (sidecar :: more)
 
 -- | 内部：解析一个侧车目录（family manifest 或过滤掉时给 `Nothing`）。
-discoverSidecar : {r : Row} -> PkgTestOpts -> Package -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe CaseToml.Sidecar)
+discoverSidecar : {r : Row} -> PkgTestOpts -> Package -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Maybe CaseToml.Sidecar)
 discoverSidecar opts pkg testsDir rel =
-  do
-    let dir = if rel == "" then testsDir else "${testsDir}/${rel}"
-    text <- fsReadFile "${dir}/case.toml"
-    if isFamilyManifestText text then
+  let
+    dir = if rel == "" then testsDir else "${testsDir}/${rel}"
+    text = fsReadFile "${dir}/case.toml"
+  in if isFamilyManifestText text then
       pure Nothing
     else
       let
@@ -802,10 +799,10 @@ discoverSidecar opts pkg testsDir rel =
       in if not (nameAllowed opts.pkgNames sidecar.scName) then
         pure Nothing
       else
-        do
-          skip <- probeSidecar sidecar
-          let scoped = { sidecar | scSkip = skip }
-          pure (if matchesSidecarFilter opts.pkgFilters scoped then Just scoped else Nothing)
+        let
+          skip = probeSidecar sidecar
+          scoped = { sidecar | scSkip = skip }
+        in (if matchesSidecarFilter opts.pkgFilters scoped then Just scoped else Nothing)
 
 -- | 内部：sidecar 名归到 owner 下（`[case].name` 已带 owner 前缀时原样保留）。
 scopeSidecar : String -> CaseToml.Sidecar -> CaseToml.Sidecar
@@ -825,76 +822,74 @@ matchesSidecarFilter (pat :: rest) sidecar =
     matchesSidecarFilter rest sidecar
 
 -- | 内部：`requires` / `requires-env` 探针；缺任一项给 skip 原因。
-probeSidecar : {r : Row} -> CaseToml.Sidecar -> Eff (EffLabel EnvOp :: EffLabel ProcessOp :: r) (Maybe String)
+probeSidecar : {r : Row} -> CaseToml.Sidecar ->{EnvOp, ProcessOp | r} (Maybe String)
 probeSidecar sidecar =
-  do
-    tool <- firstMissingTool sidecar.scRequires
-    case tool of
+  let
+    tool = firstMissingTool sidecar.scRequires
+  in case tool of
       Just why => pure (Just why)
       Nothing => firstMissingEnv sidecar.scRequiresEnv
 
 -- | 内部：第一个不在 `PATH` 上的命令。
-firstMissingTool : {r : Row} -> List String -> Eff (EffLabel ProcessOp :: r) (Maybe String)
+firstMissingTool : {r : Row} -> List String ->{ProcessOp | r} (Maybe String)
 firstMissingTool [] = pure Nothing
 firstMissingTool (tool :: rest) =
-  do
-    code <- EffProcess.childRunIn "/" ["sh", "-c", "command -v ${tool} >/dev/null 2>&1"]
-    if code == 0 then firstMissingTool rest else pure (Just "missing tool: ${tool}")
+  let
+    code = EffProcess.childRunIn "/" ["sh", "-c", "command -v ${tool} >/dev/null 2>&1"]
+  in if code == 0 then firstMissingTool rest else (Just "missing tool: ${tool}")
 
 -- | 内部：第一个缺失或为空的环境变量。
-firstMissingEnv : {r : Row} -> List String -> Eff (EffLabel EnvOp :: r) (Maybe String)
+firstMissingEnv : {r : Row} -> List String ->{EnvOp | r} (Maybe String)
 firstMissingEnv [] = pure Nothing
 firstMissingEnv (name :: rest) =
-  do
-    value <- EffEnv.envGetEnv name
-    if value == "" then pure (Just "missing env: ${name}") else firstMissingEnv rest
+  let
+    value = EffEnv.envGetEnv name
+  in if value == "" then (Just "missing env: ${name}") else firstMissingEnv rest
 
 -- | 内部：把一组 module case 与侧车物化成来源（一个包只建一次上下文）。
-materializePackage : {r : Row} -> PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: r) (Check TSource.Source)
+materializePackage : {r : Row} -> PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar ->{FsOp, EnvOp, ProcessOp, ClockOp | r} (Check TSource.Source)
 materializePackage opts pkg specs sidecars =
-  do
-    exe <- EffEnv.envExecPath
-    declared <- EffEnv.envGetEnv "VUNA"
-    vuna <- pure (if declared == "" then vunaOf exe else declared)
-    declaredC <- EffEnv.envGetEnv "VUNAC"
-    vunac <- pure (if declaredC == "" then vuna else declaredC)
-    repo <- projectRootEff (packageDir pkg)
-    bootstrap <- EffEnv.envGetEnv "VUNA_STAGE0"
-    buildJobs <- EffEnv.envGetEnv "VUNA_BUILD_JOBS"
-    dev <- EffEnv.envGetEnv "VUNA_DEV"
-    let
-      sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" bootstrap buildJobs dev
-      builtinSides = filter isBuiltinSidecar sidecars
-      execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
-      builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
-    if isEmptyList specs && isEmptyList execSides then
+  let
+    exe = EffEnv.envExecPath
+    declared = EffEnv.envGetEnv "VUNA"
+    vuna = (if declared == "" then vunaOf exe else declared)
+    declaredC = EffEnv.envGetEnv "VUNAC"
+    vunac = (if declaredC == "" then vuna else declaredC)
+    repo = projectRootEff (packageDir pkg)
+    bootstrap = EffEnv.envGetEnv "VUNA_STAGE0"
+    buildJobs = EffEnv.envGetEnv "VUNA_BUILD_JOBS"
+    dev = EffEnv.envGetEnv "VUNA_DEV"
+    sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" bootstrap buildJobs dev
+    builtinSides = filter isBuiltinSidecar sidecars
+    execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
+    builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
+  in if isEmptyList specs && isEmptyList execSides then
       pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) builtinCases
     else
-      do
-        ctxR <- packageTestContext pkg
-        case ctxR of
+      let
+        ctxR = packageTestContext pkg
+      in case ctxR of
           ErrC e => if isEmptyList specs then pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) $ append builtinCases $ map (brokenExecCase (diagText e)) execSides else pure (ErrC e)
           OkC ctx =>
-            do
-              inputs <- splitInputsOf ctx
-              root <- cacheRoot opts pkg
-              fp <- cacheTagFingerprintEff
-              manifestKey <- manifestKey ctx
-              let
-                ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
-                cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna bootstrap buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
-                bundleSpecs = filter specReady specs
-                bundle =
-                  if opts.pkgBundle && length bundleSpecs > 1 then
-                    let
-                      wrapper = bundleWrapperSource bundleSpecs
-                    in Just $ PkgBundle wrapper $ bundleCacheKey cache inputs bundleSpecs wrapper
-                  else
-                    Nothing
-                moduleCases = if isEmptyList specs then [] else moduleCasesOf cache ctx inputs specs bundle
-                execCases = execCasesOf sctx pkg cache ctx inputs execSides
-                cases = append moduleCases (append builtinCases execCases)
-              pure $ OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) cases
+            let
+              inputs = splitInputsOf ctx
+              root = cacheRoot opts pkg
+              fp = cacheTagFingerprintEff
+              manifestKey = manifestKey ctx
+              ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
+              cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna bootstrap buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
+              bundleSpecs = filter specReady specs
+              bundle =
+                if opts.pkgBundle && length bundleSpecs > 1 then
+                  let
+                    wrapper = bundleWrapperSource bundleSpecs
+                  in Just $ PkgBundle wrapper $ bundleCacheKey cache inputs bundleSpecs wrapper
+                else
+                  Nothing
+              moduleCases = if isEmptyList specs then [] else moduleCasesOf cache ctx inputs specs bundle
+              execCases = execCasesOf sctx pkg cache ctx inputs execSides
+              cases = append moduleCases (append builtinCases execCases)
+            in OkC $ TSource.Source (ownerOf pkg) (packageDir pkg) cases
 
 -- | 内部：走内建 `exec` / `run` 的侧车（没有 `[case].executor`）。
 isBuiltinSidecar : CaseToml.Sidecar -> Bool
@@ -910,11 +905,11 @@ vunaOf : String -> String
 vunaOf exe = if contains "/" exe then "${CliArgs.parentOf exe}/vuna" else exe
 
 -- | 内部：包内测试构建缓存根；与 suite 默认同一份 `.local/test-cache`。
-cacheRoot : {r : Row} -> PkgTestOpts -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+cacheRoot : {r : Row} -> PkgTestOpts -> Package ->{FsOp, EnvOp | r} String
 cacheRoot opts pkg =
-  do
-    project <- projectRootEff (packageDir pkg)
-    pure (
+  let
+    project = projectRootEff (packageDir pkg)
+  in (
         case opts.pkgCacheDir of
           Just dir => if startsWith "/" dir then dir else "${project}/${dir}"
           Nothing => "${project}/.local/test-cache"
@@ -926,29 +921,29 @@ cacheRoot opts pkg =
 -- 把整个测试目录的源哈希折进去，改一个无关测试文件就会让整包缓存失效。这里直接哈希
 -- `vuna.toml` 原文：exports / dependencies / test-dependencies /
 -- layers 任一变化都换键；模块源变化由闭包里每个模块的 `cmKey` 负责。
-manifestKey : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: r) String
+manifestKey : {r : Row} -> PackageContext ->{FsOp | r} String
 manifestKey ctx =
-  do
-    own <- manifestPart (contextPackageOf ctx)
-    deps <- manifestDeps (depPackageList ctx)
-    pure (strFromInt $ hashTextStrong $ join "\n" (own :: sortBy (\a, b => a <= b) deps))
+  let
+    own = manifestPart (contextPackageOf ctx)
+    deps = manifestDeps (depPackageList ctx)
+  in (strFromInt $ hashTextStrong $ join "\n" (own :: sortBy (\a, b => a <= b) deps))
 
 -- | 内部：单个包 manifest 文件的内容摘要。
-manifestPart : {r : Row} -> Maybe Package -> Eff (EffLabel FsOp :: r) String
+manifestPart : {r : Row} -> Maybe Package ->{FsOp | r} String
 manifestPart Nothing = pure "adhoc"
 manifestPart (Just pkg) =
-  do
-    raw <- fsReadFile pkg.packageManifest.manifestPath
-    pure "${packageName pkg}|${strFromInt (hashTextStrong raw)}"
+  let
+    raw = fsReadFile pkg.packageManifest.manifestPath
+  in "${packageName pkg}|${strFromInt (hashTextStrong raw)}"
 
 -- | 内部：全部依赖包 manifest 文件的内容摘要。
-manifestDeps : {r : Row} -> List Package -> Eff (EffLabel FsOp :: r) (List String)
+manifestDeps : {r : Row} -> List Package ->{FsOp | r} (List String)
 manifestDeps [] = pure []
 manifestDeps (pkg :: rest) =
-  do
-    here <- manifestPart (Just pkg)
-    more <- manifestDeps rest
-    pure (here :: more)
+  let
+    here = manifestPart (Just pkg)
+    more = manifestDeps rest
+  in (here :: more)
 
 -- | 内部：spec → `Test.Case`。
 caseOf : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle -> TCase.Case
@@ -1012,7 +1007,7 @@ sidecarCase sctx cap sidecar =
   in TCase.Case sidecar.scName meta state (sidecarBody sctx cap sidecar)
 
 -- | 内部：侧车 case 体：逐条观测 → 断言；`ECross` 在所有观测之后判。
-sidecarBody : SideCtx -> Int -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+sidecarBody : SideCtx -> Int -> CaseToml.Sidecar ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 sidecarBody sctx cap sidecar =
   case sidecar.scError of
     Just msg => TEnv.hardFail (TExpect.failureAt msg)
@@ -1020,24 +1015,23 @@ sidecarBody sctx cap sidecar =
       case sidecar.scSkip of
         Just why => TEnv.skipCase why
         Nothing =>
-          do
-            env <- TEnv.askEnv
-            let caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scName}"
-            _ <- TEnv.hostEnsureDir caseTmp
-            active <- prepareFixture sctx sidecar caseTmp
-            observations <- runSideObserves sctx cap env active caseTmp active.scObserves
-            checks <- obsChecks sctx cap env active caseTmp observations active.scObserves
-            let
-              obsValues = map sideObservation observations
-              crossChecks = crossChecksOf obsValues active.scExpect
-            Judge.recordAll (append checks crossChecks)
+          let
+            env = TEnv.askEnv
+            caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scName}"
+            _ = TEnv.hostEnsureDir caseTmp
+            active = prepareFixture sctx sidecar caseTmp
+            observations = runSideObserves sctx cap env active caseTmp active.scObserves
+            checks = obsChecks sctx cap env active caseTmp observations active.scObserves
+            obsValues = map sideObservation observations
+            crossChecks = crossChecksOf obsValues active.scExpect
+          in Judge.recordAll (append checks crossChecks)
 
 -- | 内部：`[input].fixture` 复制到 case 私有目录；复制后 cwd 与 `run` 目标都指向副本。
 --
 -- 副本放在 `<caseTmp>/repo/<case 相对路径>/<fixture>`，并逐层把仓库同级条目软链进来，
 -- 这样夹具 manifest 里的相对依赖（如 `../../../../../../packages/base`）仍然指向真实仓库，
 -- 而写入与构建只落在副本内。
-prepareFixture : SideCtx -> CaseToml.Sidecar -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] CaseToml.Sidecar
+prepareFixture : SideCtx -> CaseToml.Sidecar -> String ->{TEnv.TestActionOp, TEnv.TestEnv} CaseToml.Sidecar
 prepareFixture sctx sidecar caseTmp =
   case sidecar.scFixture of
     Nothing => pure sidecar
@@ -1048,19 +1042,19 @@ prepareFixture sctx sidecar caseTmp =
         root = "${caseTmp}/repo"
         caseRel = stripPrefix "${sctx.sctxRepo}/" sidecar.scDir
         relPath = "${caseRel}/${rel}"
-      in do
-        _ <- TEnv.hostRemoveTree root
-        _ <- TEnv.hostEnsureDir root
-        _ <- TEnv.hostEnsureDir "${caseTmp}/copy"
-        copied <-
+      in let
+        _ = TEnv.hostRemoveTree root
+        _ = TEnv.hostEnsureDir root
+        _ = TEnv.hostEnsureDir "${caseTmp}/copy"
+        copied =
           TEnv.hostRun
             (ProcRequest ["sh", "-c", fixtureCopyScript, "fixture", sctx.sctxRepo, relPath, src, root] caseTmp 0 False "${caseTmp}/copy" Nothing)
-        if copied.procExit == 0 then
+      in if copied.procExit == 0 then
           pure { sidecar | scPkgDir = work, scCwd = work, scCwdMode = "" }
         else
-          do
-            _ <- TEnv.hardFail (TExpect.failureAt "fixture copy failed: ${src}: ${copied.procStderr}")
-            pure sidecar
+          let
+            _ = TEnv.hardFail (TExpect.failureAt "fixture copy failed: ${src}: ${copied.procStderr}")
+          in sidecar
 
 -- | 内部：夹具副本根；未声明 `fixture` 时为空。
 fixtureWorkDir : SideCtx -> CaseToml.Sidecar -> String -> String
@@ -1094,27 +1088,27 @@ sideObservation : SideObserved -> TObserve.Observation
 sideObservation o = o.soValue
 
 -- | 内部：逐条执行侧车观测。
-runSideObserves : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List SideObserved)
+runSideObserves : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List CaseToml.SidecarObserve ->{TEnv.TestActionOp, TEnv.TestEnv} (List SideObserved)
 runSideObserves _ _ _ _ _ [] = pure []
 runSideObserves sctx cap env sidecar caseTmp (spec :: rest) =
-  do
-    mine <- runSideObserve sctx cap env sidecar caseTmp spec
-    more <- runSideObserves sctx cap env sidecar caseTmp rest
-    pure (mine :: more)
+  let
+    mine = runSideObserve sctx cap env sidecar caseTmp spec
+    more = runSideObserves sctx cap env sidecar caseTmp rest
+  in (mine :: more)
 
 -- | 内部：观测与侧车观测一一对应地产出断言。
 --
 -- 观测超时时额外记一条 `timeout` 失败：超时是执行侧的硬失败，不该只表现为
 -- 「exit 124 ≠ 期望 0」这种间接信息。
-obsChecks : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List SideObserved -> List CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+obsChecks : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> List SideObserved -> List CaseToml.SidecarObserve ->{TEnv.TestActionOp, TEnv.TestEnv} (List TExpect.Expectation)
 obsChecks _ _ _ _ _ [] _ = pure []
 obsChecks _ _ _ _ _ _ [] = pure []
 obsChecks sctx cap env sidecar caseTmp (observed :: rest) (spec :: specs) =
-  do
-    here <- resolvedChecks sctx env sidecar caseTmp observed.soValue (observeExpects spec)
-    more <- obsChecks sctx cap env sidecar caseTmp rest specs
-    let timedOut = timeoutCheckOf cap spec observed
-    pure $ append timedOut $ append here more
+  let
+    here = resolvedChecks sctx env sidecar caseTmp observed.soValue (observeExpects spec)
+    more = obsChecks sctx cap env sidecar caseTmp rest specs
+    timedOut = timeoutCheckOf cap spec observed
+  in append timedOut $ append here more
 
 -- | 内部：观测因超时被杀时补一条 `timeout` 失败。
 timeoutCheckOf : Int -> CaseToml.SidecarObserve -> SideObserved -> List TExpect.Expectation
@@ -1130,23 +1124,23 @@ timeoutCheckOf cap spec observed =
     []
 
 -- | 内部：解析 `EFileText` 后判一组期望。
-resolvedChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> TObserve.Observation -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expectation)
+resolvedChecks : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> TObserve.Observation -> List TExpect.Expect ->{TEnv.TestActionOp, TEnv.TestEnv} (List TExpect.Expectation)
 resolvedChecks sctx env sidecar caseTmp obs expects =
-  do
-    resolved <- resolveExpects (substSideText sctx env sidecar caseTmp) expects
-    pure (checksFor obs resolved)
+  let
+    resolved = resolveExpects (substSideText sctx env sidecar caseTmp) expects
+  in (checksFor obs resolved)
 
 -- | 内部：把 `EFileText` 读成 `EText`（其余原样）。
-resolveExpects : (String -> String) -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TExpect.Expect)
+resolveExpects : (String -> String) -> List TExpect.Expect ->{TEnv.TestActionOp, TEnv.TestEnv} (List TExpect.Expect)
 resolveExpects _ [] = pure []
 resolveExpects subst (e :: rest) =
-  do
-    more <- resolveExpects subst rest
-    case e of
+  let
+    more = resolveExpects subst rest
+  in case e of
       TExpect.EFileText path =>
-        do
-          content <- TEnv.hostReadFile (subst path)
-          pure (TExpect.EText (fromMaybe "" content) :: more)
+        let
+          content = TEnv.hostReadFile (subst path)
+        in (TExpect.EText (fromMaybe "" content) :: more)
       _ => pure (e :: more)
 
 -- | 内部：一条观测对一组期望。
@@ -1207,7 +1201,7 @@ brokenExecCase msg sidecar =
   TCase.Case sidecar.scName (execMeta sidecar) (TCase.Broken msg) (pure MkUnit)
 
 -- | 内部：执行器侧车的 case body。
-execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+execCaseBody : SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 execCaseBody sctx pkg cache ctx inputs sidecar =
   case sidecar.scError of
     Just msg => TEnv.hardFail (TExpect.failureAt msg)
@@ -1215,36 +1209,34 @@ execCaseBody sctx pkg cache ctx inputs sidecar =
       case sidecar.scSkip of
         Just why => TEnv.skipCase why
         Nothing =>
-          do
-            env <- TEnv.askEnv
-            runExecCase env sctx pkg cache ctx inputs sidecar
+          let
+            env = TEnv.askEnv
+          in runExecCase env sctx pkg cache ctx inputs sidecar
 
 -- | 内部：执行器侧车用 `PkgTestSpec` 只是复用编译 / 运行路径（只有 id / 超时 / 包被读）。
 execSpecOf : Package -> CaseToml.Sidecar -> PkgTestSpec
 execSpecOf pkg sidecar = PkgTestSpec pkg "Exec" sidecar.scName sidecar.scTimeoutSecs [] Nothing
 
 -- | 内部：执行器 case：先查缓存，未命中才写 wrapper 并编译。
-runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runExecCase : TEnv.Env -> SideCtx -> Package -> PkgTestCache -> PackageContext -> SplitInputs -> CaseToml.Sidecar ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 runExecCase env sctx pkg cache ctx inputs sidecar =
-  do
-    let
-      wrapperText = execWrapperSource sctx sidecar
-      spec = execSpecOf pkg sidecar
-    key <- execCacheKey cache inputs sidecar wrapperText
-    let cacheDir = cacheDirOf cache key
-    hit <- cacheHit cacheDir
-    if hit then
+  let
+    wrapperText = execWrapperSource sctx sidecar
+    spec = execSpecOf pkg sidecar
+    key = execCacheKey cache inputs sidecar wrapperText
+    cacheDir = cacheDirOf cache key
+    hit = cacheHit cacheDir
+  in if hit then
       runCachedCase env cache spec cacheDir (execRunArgv env cache)
     else
-      do
-        let
-          wrapperDir = caseBuildDirOf env ctx spec
-          wrapper = "${wrapperDir}/Main.vuna"
-        _ <- TEnv.hostEnsureDir wrapperDir
-        _ <- TEnv.hostWriteFile wrapper wrapperText
-        runPreparedCase env cache ctx wrapper spec cacheDir key (execRunArgv env cache)
-        _ <- TEnv.hostRemoveTree wrapperDir
-        pure MkUnit
+      let
+        wrapperDir = caseBuildDirOf env ctx spec
+        wrapper = "${wrapperDir}/Main.vuna"
+        _ = TEnv.hostEnsureDir wrapperDir
+        _ = TEnv.hostWriteFile wrapper wrapperText
+        _ = runPreparedCase env cache ctx wrapper spec cacheDir key (execRunArgv env cache)
+        _ = TEnv.hostRemoveTree wrapperDir
+      in MkUnit
 
 -- | 内部：执行器 wrapper 的运行环境（外层过滤不转发，wrapper 里只有这一个 case）。
 execRunArgv : TEnv.Env -> PkgTestCache -> String -> List String
@@ -1252,7 +1244,7 @@ execRunArgv env cache bin =
   caseRunArgv env { cache | pcFilters = [], pcCaseFilters = [], pcExplain = False } "" bin
 
 -- | 内部：执行器 wrapper 的缓存键（闭包含执行器模块与 wrapper 固定 import）。
-execCacheKey : PkgTestCache -> SplitInputs -> CaseToml.Sidecar -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+execCacheKey : PkgTestCache -> SplitInputs -> CaseToml.Sidecar -> String ->{TEnv.TestActionOp, TEnv.TestEnv} String
 execCacheKey cache inputs sidecar wrapper =
   let
     starts = sidecar.scExecutor :: "Test.Exec" :: "Test.Harness" :: caseWrapperImports
@@ -1362,43 +1354,42 @@ observeExpects : CaseToml.SidecarObserve -> List TExpect.Expect
 observeExpects spec = spec.soExpect
 
 -- | 内部：逐条执行观测并收集产物。
-runSideObserve : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve -> Eff [TEnv.TestActionOp, TEnv.TestEnv] SideObserved
+runSideObserve : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve ->{TEnv.TestActionOp, TEnv.TestEnv} SideObserved
 runSideObserve sctx cap env sidecar caseTmp observe =
-  do
-    now <- TEnv.hostClockNow
-    let
-      exec = observe.soExec
-      isRun = exec.eoExecutor == TExec.executorRun
-      stdinText = if isEmptyList exec.eoStdin then Nothing else Just (join "" exec.eoStdin)
-      cwd = sideCwd sctx sidecar
-      subst = substSideText sctx env sidecar caseTmp
-      envPrefix = sideEnvPrefix sctx env sidecar caseTmp
-      timeout = effectiveTimeout cap (observeTimeout sidecar exec)
-      buildDir = "${caseTmp}/sidecar-build-${strFromInt now}"
-      buildAndRunScript =
-        "set -eu\nmkdir -p \"$1\"\n\"$2\" build --target native --out \"$1\" \"$3\" 1>&2\nbin=$(find \"$1\" -type f -path '*/bin/*' | head -n 1)\n[ -n \"$bin\" ] || { echo 'build produced no binary' >&2; exit 2; }\nshift 3\nexec \"$bin\" \"$@\""
-      argv =
-        if isRun then
-          append
-            envPrefix
-            (append ["sh", "-c", buildAndRunScript, "sh", sctx.sctxVunac, buildDir, sidecar.scPkgDir] (TExec.inputArgv exec.eoInput))
-        else
-          append envPrefix $ map subst $ TExec.inputArgv exec.eoInput
-      outDir =
-        if isRun then
-          "${env.envTmp}/sidecar-run-${strFromInt now}"
-        else
-          "${env.envTmp}/sidecar-${strFromInt now}"
-      step = TExec.ExecStep argv cwd timeout exec.eoMerge stdinText outDir
-    observed <-
+  let
+    now = TEnv.hostClockNow
+    exec = observe.soExec
+    isRun = exec.eoExecutor == TExec.executorRun
+    stdinText = if isEmptyList exec.eoStdin then Nothing else Just (join "" exec.eoStdin)
+    cwd = sideCwd sctx sidecar
+    subst = substSideText sctx env sidecar caseTmp
+    envPrefix = sideEnvPrefix sctx env sidecar caseTmp
+    timeout = effectiveTimeout cap (observeTimeout sidecar exec)
+    buildDir = "${caseTmp}/sidecar-build-${strFromInt now}"
+    buildAndRunScript =
+      "set -eu\nmkdir -p \"$1\"\n\"$2\" build --target native --out \"$1\" \"$3\" 1>&2\nbin=$(find \"$1\" -type f -path '*/bin/*' | head -n 1)\n[ -n \"$bin\" ] || { echo 'build produced no binary' >&2; exit 2; }\nshift 3\nexec \"$bin\" \"$@\""
+    argv =
+      if isRun then
+        append
+          envPrefix
+          (append ["sh", "-c", buildAndRunScript, "sh", sctx.sctxVunac, buildDir, sidecar.scPkgDir] (TExec.inputArgv exec.eoInput))
+      else
+        append envPrefix $ map subst $ TExec.inputArgv exec.eoInput
+    outDir =
+      if isRun then
+        "${env.envTmp}/sidecar-run-${strFromInt now}"
+      else
+        "${env.envTmp}/sidecar-${strFromInt now}"
+    step = TExec.ExecStep argv cwd timeout exec.eoMerge stdinText outDir
+    observed =
       case TExec.builtinOf exec.eoExecutor of
         Just run => run step
         Nothing =>
-          do
-            _ <- TEnv.hardFail (TExpect.failureAt "unknown executor: ${exec.eoExecutor}")
-            pure TObserve.emptyObservation
-    artifacts <- collectArtifacts cwd subst (allObserveExpects sidecar.scObserves)
-    pure (SideObserved { observed | obsArtifacts = artifacts })
+          let
+            _ = TEnv.hardFail (TExpect.failureAt "unknown executor: ${exec.eoExecutor}")
+          in TObserve.emptyObservation
+    artifacts = collectArtifacts cwd subst (allObserveExpects sidecar.scObserves)
+  in (SideObserved { observed | obsArtifacts = artifacts })
 
 -- | 内部：侧车的 cwd。
 sideCwd : SideCtx -> CaseToml.Sidecar -> String
@@ -1472,11 +1463,11 @@ replaceAll : String -> String -> String -> String
 replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text)
 
 -- | 内部：读取期望涉及的文件（存在才收进产物）。
-collectArtifacts : String -> (String -> String) -> List TExpect.Expect -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Artifact)
+collectArtifacts : String -> (String -> String) -> List TExpect.Expect ->{TEnv.TestActionOp, TEnv.TestEnv} (List TObserve.Artifact)
 collectArtifacts cwd subst expects =
-  do
-    let paths = nubNames (expectPathsAll expects)
-    readArtifacts cwd subst paths
+  let
+    paths = nubNames (expectPathsAll expects)
+  in readArtifacts cwd subst paths
 
 -- | 内部：全部期望涉及的文件路径。
 expectPathsAll : List TExpect.Expect -> List String
@@ -1484,38 +1475,38 @@ expectPathsAll [] = []
 expectPathsAll (e :: rest) = append (TExpect.expectPathsOf e) (expectPathsAll rest)
 
 -- | 内部：逐个读产物。
-readArtifacts : String -> (String -> String) -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List TObserve.Artifact)
+readArtifacts : String -> (String -> String) -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} (List TObserve.Artifact)
 readArtifacts _ _ [] = pure []
 readArtifacts cwd subst (path :: rest) =
-  do
-    mine <- readArtifact cwd subst path
-    more <- readArtifacts cwd subst rest
-    case mine of
+  let
+    mine = readArtifact cwd subst path
+    more = readArtifacts cwd subst rest
+  in case mine of
       Nothing => pure more
       Just art => pure (art :: more)
 
 -- | 内部：读一个产物（读路径做变量展开，产物仍按原始路径记录）。
-readArtifact : String -> (String -> String) -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe TObserve.Artifact)
+readArtifact : String -> (String -> String) -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Maybe TObserve.Artifact)
 readArtifact cwd subst path =
-  do
-    let expanded = subst path
-    let full = if startsWith "/" expanded then expanded else "${cwd}/${expanded}"
-    exists <- TEnv.hostFileExists full
-    if not exists then
+  let
+    expanded = subst path
+    full = if startsWith "/" expanded then expanded else "${cwd}/${expanded}"
+    exists = TEnv.hostFileExists full
+  in if not exists then
       pure Nothing
     else
-      do
-        content <- TEnv.hostReadFile full
-        case content of
+      let
+        content = TEnv.hostReadFile full
+      in case content of
           Nothing => pure $ Just $ TObserve.Artifact path ""
           Just text => pure $ Just $ TObserve.Artifact path text
 
 -- | 内部：case body：先查缓存（命中直接跑，跳过精化 / 产码 / 链接），未命中再精化判类别。
-caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 caseBody cache ctx inputs spec bundle =
-  do
-    env <- TEnv.askEnv
-    runModuleCase env cache ctx inputs spec bundle
+  let
+    env = TEnv.askEnv
+  in runModuleCase env cache ctx inputs spec bundle
 
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
 buildCacheSchema : String
@@ -1543,24 +1534,23 @@ caseWrapperImports =
 --
 -- wrapper 源码已去掉每次 run 变化的 `TMPDIR` / `VUNA_PKG_STATE` 字面量（改为运行时读
 -- env），因此可以直接哈希；闭包只取 模块 case + wrapper 固定 import 的传递 import。
-caseCacheKey : PkgTestCache -> SplitInputs -> PkgTestSpec -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+caseCacheKey : PkgTestCache -> SplitInputs -> PkgTestSpec -> String ->{TEnv.TestActionOp, TEnv.TestEnv} String
 caseCacheKey cache inputs spec wrapper =
-  do
-    source <- TEnv.hostReadFile (specPath spec)
-    let
-      moduleName = moduleNameOf spec.specRel
-      modules =
-        sortBy
-          (\a, b => closureModOrder a <= closureModOrder b)
-          (closureReachableFrom (moduleName :: caseWrapperImports) inputs.siClosure)
-      closureText = join "\n" (map closureModKey modules)
-      sourceKey = strFromInt $ hashTextStrong $ fromMaybe "" source
-      wrapperKey = strFromInt (hashTextStrong wrapper)
-      keyText =
-        join
-          "|"
-          [buildCacheSchema, "module", cache.pcContext, cache.pcManifest, spec.specName, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
-    pure (strFromInt (hashTextStrong keyText))
+  let
+    source = TEnv.hostReadFile (specPath spec)
+    moduleName = moduleNameOf spec.specRel
+    modules =
+      sortBy
+        (\a, b => closureModOrder a <= closureModOrder b)
+        (closureReachableFrom (moduleName :: caseWrapperImports) inputs.siClosure)
+    closureText = join "\n" (map closureModKey modules)
+    sourceKey = strFromInt $ hashTextStrong $ fromMaybe "" source
+    wrapperKey = strFromInt (hashTextStrong wrapper)
+    keyText =
+      join
+        "|"
+        [buildCacheSchema, "module", cache.pcContext, cache.pcManifest, spec.specName, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
+  in (strFromInt (hashTextStrong keyText))
 
 -- | 内部：bundle 的缓存键：整包 module case 闭包 + wrapper（纯计算，测试上下文已含 tests/）。
 bundleCacheKey : PkgTestCache -> SplitInputs -> List PkgTestSpec -> String -> String
@@ -1644,12 +1634,12 @@ cacheDirOf : PkgTestCache -> String -> String
 cacheDirOf cache key = "${cache.pcRoot}/pkg-test/${cache.pcOwner}/${key}"
 
 -- | 内部：缓存命中 = 二进制与完成标记都在。两者都只在成功链接后写入。
-cacheHit : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+cacheHit : String ->{TEnv.TestActionOp, TEnv.TestEnv} Bool
 cacheHit dir =
-  do
-    bin <- TEnv.hostFileExists "${dir}/bin/vuna-test"
-    stamp <- TEnv.hostFileExists "${dir}/built"
-    pure (bin && stamp)
+  let
+    bin = TEnv.hostFileExists "${dir}/bin/vuna-test"
+    stamp = TEnv.hostFileExists "${dir}/built"
+  in (bin && stamp)
 
 -- | 内部：构建步骤（编译 / 链接）的预算下限（秒）。
 --
@@ -1672,14 +1662,14 @@ buildFailurePath : String -> String
 buildFailurePath cacheDir = "${cacheDir}/failed"
 
 -- | 内部：读失败戳（无 = `Nothing`）。
-buildFailureOf : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+buildFailureOf : String ->{TEnv.TestActionOp, TEnv.TestEnv} (Maybe String)
 buildFailureOf cacheDir =
-  do
-    exists <- TEnv.hostFileExists (buildFailurePath cacheDir)
-    if exists then
-      do
-        text <- TEnv.hostReadFile (buildFailurePath cacheDir)
-        pure (Just $ trim $ fromMaybe "" text)
+  let
+    exists = TEnv.hostFileExists (buildFailurePath cacheDir)
+  in if exists then
+      let
+        text = TEnv.hostReadFile (buildFailurePath cacheDir)
+      in (Just $ trim $ fromMaybe "" text)
     else
       pure Nothing
 
@@ -1688,55 +1678,55 @@ buildFailureOf cacheDir =
 -- 每个并行桶有自己的 `buildDir`，但共享的是 `cacheDir` 里的产物。只按 `buildDir`
 -- 抢锁会让 `--jobs auto` 的每个桶各编一遍同一个 bundle。这里按 `<cacheDir>/.lock`
 -- 单飞：等待期间一旦产物或失败戳出现就结束；燃料耗尽才清残留锁自己构建。
-waitForArtifact : String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+waitForArtifact : String -> Int ->{TEnv.TestActionOp, TEnv.TestEnv} Bool
 waitForArtifact cacheDir fuel =
   if fuel <= 0 then
-    do
-      _ <- Lock.lockRemoveTree buildLockOps "${cacheDir}/.lock"
-      pure True
+    let
+      _ = Lock.lockRemoveTree buildLockOps "${cacheDir}/.lock"
+    in True
   else
-    do
-      hit <- cacheHit cacheDir
-      if hit then
+    let
+      hit = cacheHit cacheDir
+    in if hit then
         pure False
       else
-        do
-          failed <- buildFailureOf cacheDir
-          case failed of
+        let
+          failed = buildFailureOf cacheDir
+        in case failed of
             Just _ => pure False
             Nothing =>
-              do
-                ok <- makeDirExclusive "${cacheDir}/.lock"
-                if ok then
+              let
+                ok = makeDirExclusive "${cacheDir}/.lock"
+              in if ok then
                   pure True
                 else
-                  do
-                    sleepMicros 20000
-                    waitForArtifact cacheDir (fuel - 1)
+                  let
+                    _ = sleepMicros 20000
+                  in waitForArtifact cacheDir (fuel - 1)
 
 -- | 内部：bundle 共享单元的构建（编译 + 链接 + 落缓存）；失败记断言并写失败戳。
-buildSharedUnit : PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+buildSharedUnit : PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 buildSharedUnit cache ctx wrapper spec buildDir caseDir cacheDir key =
-  do
-    compiled <- compilePreparedUnit cache ctx wrapper buildDir (buildBudgetOf spec)
-    case compiled of
+  let
+    compiled = compilePreparedUnit cache ctx wrapper buildDir (buildBudgetOf spec)
+  in case compiled of
       Just msg => recordBuildFailure cacheDir "compile" msg
       Nothing =>
-        do
-          built <- buildShared buildDir caseDir (buildBudgetOf spec)
-          case built of
+        let
+          built = buildShared buildDir caseDir (buildBudgetOf spec)
+        in case built of
             Just msg => recordBuildFailure cacheDir "build" msg
             Nothing => storeBinaryIn cacheDir buildDir caseDir key
 
 -- | 内部：构建失败：记一条断言，并给同键的后续 case 留结论。
-recordBuildFailure : String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+recordBuildFailure : String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 recordBuildFailure cacheDir name msg =
-  do
-    _ <- TEnv.hostWriteFile (buildFailurePath cacheDir) msg
-    TEnv.check (TExpect.expectTrue name False msg)
+  let
+    _ = TEnv.hostWriteFile (buildFailurePath cacheDir) msg
+  in TEnv.check (TExpect.expectTrue name False msg)
 
 -- | 内部：原子建目录的实际动作行。
-makeDirExclusiveIn : String -> Eff (EffLabel FsOp :: Nil) Bool
+makeDirExclusiveIn : String ->{FsOp} Bool
 makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 
 -- | 内部：原子建目录（缓存锁用）。
@@ -1744,7 +1734,7 @@ makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
 makeDirExclusive path = TEnv.runAction (dropEffHead (makeDirExclusiveIn path))
 
 -- | 内部：等待若干微秒的实际动作行。
-sleepMicrosIn : Int -> Eff (EffLabel ClockOp :: Nil) Int
+sleepMicrosIn : Int ->{ClockOp} Int
 sleepMicrosIn micros = EffClock.clockSleepMicros micros
 
 -- | 内部：等待若干微秒（缓存锁轮询用）。
@@ -1759,148 +1749,143 @@ buildLockOps : Lock.LockOps [TEnv.TestActionOp, TEnv.TestEnv]
 buildLockOps = Lock.MkLockOps makeDirExclusive sleepMicros TEnv.hostRemoveTree TEnv.hostEnsureDir
 
 -- | 内部：效果测试：未命中缓存时产码 / 链接，成功后把二进制放进缓存再执行。
-runPreparedCase : TEnv.Env -> PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> (String -> List String) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runPreparedCase : TEnv.Env -> PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> (String -> List String) ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
-  do
-    let
-      buildDir = buildDirOf cache env
-      caseDir = caseDirOf env spec.specName
-      outDir = caseBinOf env spec.specName
-    _ <- TEnv.hostEnsureDir buildDir
-    _ <- TEnv.hostEnsureDir "${buildDir}/bin"
-    _ <- TEnv.hostEnsureDir caseDir
-    _ <- TEnv.hostEnsureDir outDir
-    _ <-
+  let
+    buildDir = buildDirOf cache env
+    caseDir = caseDirOf env spec.specName
+    outDir = caseBinOf env spec.specName
+    _ = TEnv.hostEnsureDir buildDir
+    _ = TEnv.hostEnsureDir "${buildDir}/bin"
+    _ = TEnv.hostEnsureDir caseDir
+    _ = TEnv.hostEnsureDir outDir
+    _ =
       Lock.withBuildLock buildLockOps buildDir (
-          do
-            compiled <- compilePreparedUnit cache ctx wrapper buildDir (buildBudgetOf spec)
-            case compiled of
+          let
+            compiled = compilePreparedUnit cache ctx wrapper buildDir (buildBudgetOf spec)
+          in case compiled of
               Just msg => TEnv.check $ TExpect.expectTrue "compile" False msg
               Nothing =>
-                do
-                  built <- buildShared buildDir outDir (buildBudgetOf spec)
-                  case built of
+                let
+                  built = buildShared buildDir outDir (buildBudgetOf spec)
+                in case built of
                     Just msg => buildFailed caseDir msg
                     Nothing =>
-                      do
-                        _ <- storeBinary cache cacheDir buildDir caseDir key
-                        runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "bin/vuna-test")
+                      let
+                        _ = storeBinary cache cacheDir buildDir caseDir key
+                      in runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "bin/vuna-test")
         )
-    pure MkUnit
+  in MkUnit
 
 -- | 内部：缓存命中：直接跑缓存里的二进制（cwd 仍用本桶共享目录，保持相对路径语义）。
-runCachedCase : TEnv.Env -> PkgTestCache -> PkgTestSpec -> String -> (String -> List String) -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runCachedCase : TEnv.Env -> PkgTestCache -> PkgTestSpec -> String -> (String -> List String) ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 runCachedCase env cache spec cacheDir argvFor =
-  do
-    let
-      buildDir = buildDirOf cache env
-      caseDir = caseDirOf env spec.specName
-      outDir = caseBinOf env spec.specName
-    _ <- TEnv.hostEnsureDir buildDir
-    _ <- TEnv.hostEnsureDir caseDir
-    _ <- TEnv.hostEnsureDir outDir
-    _ <-
+  let
+    buildDir = buildDirOf cache env
+    caseDir = caseDirOf env spec.specName
+    outDir = caseBinOf env spec.specName
+    _ = TEnv.hostEnsureDir buildDir
+    _ = TEnv.hostEnsureDir caseDir
+    _ = TEnv.hostEnsureDir outDir
+    _ =
       Lock.withBuildLock
         buildLockOps
         buildDir
         (runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test"))
-    pure MkUnit
+  in MkUnit
 
 -- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
-storeBinary : PkgTestCache -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+storeBinary : PkgTestCache -> String -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 storeBinary _cache cacheDir buildDir caseDir key =
   Lock.withBuildLock buildLockOps cacheDir (storeBinaryIn cacheDir buildDir caseDir key)
 
 -- | 内部：落缓存本体（调用方已持有 `cacheDir` 锁）。
-storeBinaryIn : String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+storeBinaryIn : String -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 storeBinaryIn cacheDir buildDir caseDir key =
-  do
-    let scratch = "${caseDir}/cache-store"
-    _ <- TEnv.hostEnsureDir scratch
-    _ <- TEnv.hostEnsureDir "${cacheDir}/bin"
-    copied <-
+  let
+    scratch = "${caseDir}/cache-store"
+    _ = TEnv.hostEnsureDir scratch
+    _ = TEnv.hostEnsureDir "${cacheDir}/bin"
+    copied =
       TEnv.hostRun
         (procReq ["cp", "${buildDir}/bin/vuna-test", "${cacheDir}/bin/vuna-test.new"] cacheDir 0 scratch)
-    if copied.procTimedOut || copied.procExit /= 0 then
+  in if copied.procTimedOut || copied.procExit /= 0 then
       pure MkUnit
     else
-      do
-        moved <- TEnv.hostRun (procReq ["mv", "${cacheDir}/bin/vuna-test.new", "${cacheDir}/bin/vuna-test"] cacheDir 0 scratch)
-        if moved.procExit == 0 then TEnv.hostWriteFile "${cacheDir}/built" (key ++ "\n") else pure MkUnit
+      let
+        moved = TEnv.hostRun (procReq ["mv", "${cacheDir}/bin/vuna-test.new", "${cacheDir}/bin/vuna-test"] cacheDir 0 scratch)
+      in if moved.procExit == 0 then TEnv.hostWriteFile "${cacheDir}/built" (key ++ "\n") else MkUnit
 
 -- | 内部：模块 case：先看失败戳 / 缓存；未命中才构建（bundle 同键单飞），再跑。
-runModuleCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runModuleCase : TEnv.Env -> PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 runModuleCase env cache ctx inputs spec bundle =
-  do
-    let
-      wrapperText =
-        case bundle of
-          Just b => b.pbWrapper
-          Nothing => moduleWrapperSource spec
-    key <-
+  let
+    wrapperText =
+      case bundle of
+        Just b => b.pbWrapper
+        Nothing => moduleWrapperSource spec
+    key =
       case bundle of
         Just b => pure b.pbKey
         Nothing => caseCacheKey cache inputs spec wrapperText
-    let
-      cacheDir = cacheDirOf cache key
-      wrapperDir =
-        case bundle of
-          Just _ => bundleBuildDirOf env ctx
-          Nothing => caseBuildDirOf env ctx spec
-      wrapper = "${wrapperDir}/Main.vuna"
-    failed <- buildFailureOf cacheDir
-    case failed of
+    cacheDir = cacheDirOf cache key
+    wrapperDir =
+      case bundle of
+        Just _ => bundleBuildDirOf env ctx
+        Nothing => caseBuildDirOf env ctx spec
+    wrapper = "${wrapperDir}/Main.vuna"
+    failed = buildFailureOf cacheDir
+  in case failed of
       Just msg => TEnv.check (TExpect.expectTrue "build" False msg)
       Nothing =>
-        do
-          hit <- cacheHit cacheDir
-          if hit then
+        let
+          hit = cacheHit cacheDir
+        in if hit then
             runCachedCase env cache spec cacheDir (caseRunArgv env cache spec.specName)
           else
             case bundle of
               Just _ => runBundleCase env cache ctx spec wrapperDir wrapper wrapperText cacheDir key
               Nothing =>
-                do
-                  _ <- TEnv.hostEnsureDir wrapperDir
-                  _ <- TEnv.hostWriteFile wrapper wrapperText
-                  runPreparedCase env cache ctx wrapper spec cacheDir key (caseRunArgv env cache spec.specName)
-                  _ <- TEnv.hostRemoveTree wrapperDir
-                  pure MkUnit
+                let
+                  _ = TEnv.hostEnsureDir wrapperDir
+                  _ = TEnv.hostWriteFile wrapper wrapperText
+                  _ = runPreparedCase env cache ctx wrapper spec cacheDir key (caseRunArgv env cache spec.specName)
+                  _ = TEnv.hostRemoveTree wrapperDir
+                in MkUnit
 
 -- | 内部：bundle 的冷路径：单飞构建共享产物，成功后再跑本模块。
 --
 -- 构建失败只记一条断言：失败戳让同键的其余 module case 直接复用结论，不再各投一次
 -- 编译（旧路径下整包会重复几十次同样的编译尝试）。
-runBundleCase : TEnv.Env -> PkgTestCache -> PackageContext -> PkgTestSpec -> String -> String -> String -> String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runBundleCase : TEnv.Env -> PkgTestCache -> PackageContext -> PkgTestSpec -> String -> String -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 runBundleCase env cache ctx spec wrapperDir wrapper wrapperText cacheDir key =
-  do
-    let
-      buildDir = buildDirOf cache env
-      caseDir = caseDirOf env spec.specName
-    _ <- TEnv.hostEnsureDir buildDir
-    _ <- TEnv.hostEnsureDir "${buildDir}/bin"
-    _ <- TEnv.hostEnsureDir caseDir
-    _ <- TEnv.hostEnsureDir cacheDir
-    mine <- waitForArtifact cacheDir $ buildLockFuelFor $ buildBudgetOf spec
-    _ <-
+  let
+    buildDir = buildDirOf cache env
+    caseDir = caseDirOf env spec.specName
+    _ = TEnv.hostEnsureDir buildDir
+    _ = TEnv.hostEnsureDir "${buildDir}/bin"
+    _ = TEnv.hostEnsureDir caseDir
+    _ = TEnv.hostEnsureDir cacheDir
+    mine = waitForArtifact cacheDir $ buildLockFuelFor $ buildBudgetOf spec
+    _ =
       if mine then
-        do
-          _ <- TEnv.hostEnsureDir wrapperDir
-          _ <- TEnv.hostWriteFile wrapper wrapperText
-          _ <- buildSharedUnit cache ctx wrapper spec buildDir caseDir cacheDir key
-          Lock.lockRemoveTree buildLockOps "${cacheDir}/.lock"
+        let
+          _ = TEnv.hostEnsureDir wrapperDir
+          _ = TEnv.hostWriteFile wrapper wrapperText
+          _ = buildSharedUnit cache ctx wrapper spec buildDir caseDir cacheDir key
+        in Lock.lockRemoveTree buildLockOps "${cacheDir}/.lock"
       else
         pure MkUnit
-    _ <- TEnv.hostRemoveTree wrapperDir
-    ready <- cacheHit cacheDir
-    if ready then
+    _ = TEnv.hostRemoveTree wrapperDir
+    ready = cacheHit cacheDir
+  in if ready then
       runCachedCase env cache spec cacheDir (caseRunArgv env cache spec.specName)
     else if mine then
       pure MkUnit
     else
-      do
-        why <- buildFailureOf cacheDir
-        TEnv.check $ TExpect.expectTrue "build" False $ fromMaybe "bundle build produced no binary" why
+      let
+        why = buildFailureOf cacheDir
+      in TEnv.check $ TExpect.expectTrue "build" False $ fromMaybe "bundle build produced no binary" why
 
 -- | 内部：模块 case / exec wrapper 的临时源码目录。
 --
@@ -1921,12 +1906,12 @@ bundleBuildDirOf env ctx =
 -- 精化入口闭包，模块 case连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
 -- 内存，宿主只保留调度 / 缓存状态。`budget` 是构建预算（见 `buildBudgetOf`），与
 -- case 自身的运行预算分开。
-compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int ->{TEnv.TestActionOp, TEnv.TestEnv} (Maybe String)
 compilePreparedUnit cache ctx wrapper outDir budget =
-  do
-    let argv = [cache.pcVuna, "build", "--emit-only", "--no-print", "--target", "native", "--out", outDir, wrapper]
-    run <- TEnv.hostRun (procReq argv (contextDir ctx) budget outDir)
-    if run.procTimedOut then
+  let
+    argv = [cache.pcVuna, "build", "--emit-only", "--no-print", "--target", "native", "--out", outDir, wrapper]
+    run = TEnv.hostRun (procReq argv (contextDir ctx) budget outDir)
+  in if run.procTimedOut then
       pure (Just "timed out after ${strFromInt budget}s (compile)")
     else if run.procExit /= 0 then
       pure (Just "compile failed (exit ${strFromInt run.procExit})${combined run}")
@@ -1934,11 +1919,11 @@ compilePreparedUnit cache ctx wrapper outDir budget =
       pure Nothing
 
 -- | 内部：`build.sh` 链接；成功给 `Nothing`，失败给可读消息（不清理 case 目录）。
-buildShared : String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+buildShared : String -> String -> Int ->{TEnv.TestActionOp, TEnv.TestEnv} (Maybe String)
 buildShared shared outDir timeout =
-  do
-    build <- TEnv.hostRun (procReq ["sh", "build.sh", "bin/vuna-test"] shared timeout outDir)
-    if build.procTimedOut then
+  let
+    build = TEnv.hostRun (procReq ["sh", "build.sh", "bin/vuna-test"] shared timeout outDir)
+  in if build.procTimedOut then
       pure (Just "timed out after ${strFromInt timeout}s (build)")
     else if build.procExit /= 0 then
       pure (Just "build failed (exit ${strFromInt build.procExit})\n${combined build}")
@@ -1949,33 +1934,30 @@ buildShared shared outDir timeout =
 --
 -- 子进程用 `childSpawn` 异步启动：启动脚本把 wrapper 的 inner TSV 逐行写入，外层轮询
 -- 该文件并实时转发；退出后由启动脚本写 exit 标记，外层再 `childWait` 取退出码。
-runTestProcess : PkgTestCache -> String -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+runTestProcess : PkgTestCache -> String -> String -> String -> Int -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 runTestProcess cache caseDir shared outDir timeout argv =
-  do
-    let
-      resultsPath = "${caseDir}/inner.tsv"
-      totalPath = "${resultsPath}.total"
-      markerPath = "${caseDir}/exit"
-      launcherPath = "${caseDir}/run-case.sh"
-      helperPath = "${caseDir}/run-capture.sh"
-      outPath = "${outDir}/stdout"
-      errPath = "${outDir}/stderr"
-      argvWithResults = withResultsEnv resultsPath argv
-    _ <- TEnv.hostWriteFile launcherPath launchScript
-    _ <- TEnv.hostWriteFile helperPath THostReal.captureHelper
-    child <-
+  let
+    resultsPath = "${caseDir}/inner.tsv"
+    totalPath = "${resultsPath}.total"
+    markerPath = "${caseDir}/exit"
+    launcherPath = "${caseDir}/run-case.sh"
+    helperPath = "${caseDir}/run-capture.sh"
+    outPath = "${outDir}/stdout"
+    errPath = "${outDir}/stderr"
+    argvWithResults = withResultsEnv resultsPath argv
+    _ = TEnv.hostWriteFile launcherPath launchScript
+    _ = TEnv.hostWriteFile helperPath THostReal.captureHelper
+    child =
       spawnAsync
         (append ["sh", launcherPath, shared, markerPath, strFromInt timeout, outPath, errPath, "0", helperPath] argvWithResults)
-    deadline <- pollDeadline timeout
-    _ <- pollInner cache resultsPath totalPath markerPath deadline 100000000 0
-    code <- waitAsync child
-    _ <- closeAsync child
-    out <- readHostText outPath
-    err <- readHostText errPath
-    let run = THost.ProcResult code out err (code == 124 || code == 137)
-    -- 成功时 wrapper 不再打印整份报告（进度已实时转发），但 stderr 上的告警（例如
-    -- `--case` 没匹配到模块）必须透传；超时输出在 JSON 下并入失败详情。
-    _ <-
+    deadline = pollDeadline timeout
+    _ = pollInner cache resultsPath totalPath markerPath deadline 100000000 0
+    code = waitAsync child
+    _ = closeAsync child
+    out = readHostText outPath
+    err = readHostText errPath
+    run = THost.ProcResult code out err (code == 124 || code == 137)
+    _ =
       if cache.pcJson then
         pure MkUnit
       else if run.procTimedOut then
@@ -1984,15 +1966,15 @@ runTestProcess cache caseDir shared outDir timeout argv =
         TEnv.hostEprint run.procStderr
       else
         pure MkUnit
-    innerFound <- reportInnerResults resultsPath
-    _ <- TEnv.hostRemoveTree caseDir
-    if run.procTimedOut then
+    innerFound = reportInnerResults resultsPath
+    _ = TEnv.hostRemoveTree caseDir
+    _ = if run.procTimedOut then
       TEnv.check
         (TExpect.expectTrue "timeout" False "timed out after ${strFromInt timeout}s${if cache.pcJson then combined run else ""}")
     else
       TEnv.check
         (TExpect.expectTrue "exit" (run.procExit == 0) "effect program exited with code ${strFromInt run.procExit}${if innerFound then "" else combined run}")
-    pure MkUnit
+  in MkUnit
 
 -- | 内部：启动脚本：切换 cwd 后交给捕获 helper，退出时把退出码写进 marker。
 launchScript : String
@@ -2005,15 +1987,15 @@ launchScript =
     ++ "code=$?\n" ++ "printf '%s\\n' \"$code\" >\"$marker\"\n" ++ "exit \"$code\"\n"
 
 -- | 内部：实际启动子进程（管道会话：stdout 接管、stderr 继承；启动脚本自己落盘）。
-spawnIn : List String -> Eff (EffLabel EffProcess.ProcessOp :: Nil) Int
+spawnIn : List String ->{EffProcess.ProcessOp} Int
 spawnIn argv = EffProcess.childSpawnPiped argv
 
 -- | 内部：等待子进程退出码。
-waitIn : Int -> Eff (EffLabel EffProcess.ProcessOp :: Nil) Int
+waitIn : Int ->{EffProcess.ProcessOp} Int
 waitIn child = EffProcess.childWait child
 
 -- | 内部：关掉父进程端的会话 fd。
-closeIn : Int -> Eff (EffLabel EffProcess.ProcessOp :: Nil) Int
+closeIn : Int ->{EffProcess.ProcessOp} Int
 closeIn child = EffProcess.childClose child
 
 -- | 内部：异步启动（cwd / 环境由 argv 里的启动脚本处理）。
@@ -2029,61 +2011,61 @@ closeAsync : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
 closeAsync child = TEnv.runAction (dropEffHead (closeIn child))
 
 -- | 内部：轮询墙钟上限（微秒）；`timeout <= 0` 表示不限。
-pollDeadline : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+pollDeadline : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Int
 pollDeadline timeout =
   if timeout <= 0 then
     pure 0
   else
-    do
-      now <- TEnv.hostClockNow
-      pure (now + (timeout + 60) * 1000000)
+    let
+      now = TEnv.hostClockNow
+    in (now + (timeout + 60) * 1000000)
 
 -- | 内部：轮询 inner TSV，转发新行；看到 exit 标记或到达墙钟上限时返回已处理行数。
 --
 -- `fuel` 只服务终止性检查（每次轮询减一），实际退出由 exit 标记 / 墙钟决定。
-pollInner : PkgTestCache -> String -> String -> String -> Int -> Int -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+pollInner : PkgTestCache -> String -> String -> String -> Int -> Int -> Int ->{TEnv.TestActionOp, TEnv.TestEnv} Int
 pollInner cache resultsPath totalPath markerPath deadline fuel seen =
   if fuel <= 0 then
     pure seen
   else
-    do
-      text <- TEnv.hostReadFile resultsPath
-      total <- readInnerTotal totalPath
-      seen2 <- forwardInnerFrom cache total seen 1 $ filter (\l => l /= "") $ lines $ fromMaybe "" text
-      ended <- TEnv.hostFileExists markerPath
-      now <- TEnv.hostClockNow
-      if ended || (deadline > 0 && now >= deadline) then
+    let
+      text = TEnv.hostReadFile resultsPath
+      total = readInnerTotal totalPath
+      seen2 = forwardInnerFrom cache total seen 1 $ filter (\l => l /= "") $ lines $ fromMaybe "" text
+      ended = TEnv.hostFileExists markerPath
+      now = TEnv.hostClockNow
+    in if ended || (deadline > 0 && now >= deadline) then
         pure seen2
       else
-        do
-          sleepMicros 100000
-          pollInner cache resultsPath totalPath markerPath deadline (fuel - 1) seen2
+        let
+          _ = sleepMicros 100000
+        in pollInner cache resultsPath totalPath markerPath deadline (fuel - 1) seen2
 
 -- | 内部：inner 总数（wrapper 启动时写入）；缺失时按 0（行尚未出现）。
-readInnerTotal : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+readInnerTotal : String ->{TEnv.TestActionOp, TEnv.TestEnv} Int
 readInnerTotal path =
-  do
-    exists <- TEnv.hostFileExists path
-    if not exists then
+  let
+    exists = TEnv.hostFileExists path
+  in if not exists then
       pure 0
     else
-      do
-        text <- TEnv.hostReadFile path
-        pure $ fromMaybe 0 $ String.parseInt $ trim $ fromMaybe "" text
+      let
+        text = TEnv.hostReadFile path
+      in fromMaybe 0 $ String.parseInt $ trim $ fromMaybe "" text
 
 -- | 内部：按行号转发未处理过的 inner 行。
-forwardInnerFrom : PkgTestCache -> Int -> Int -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+forwardInnerFrom : PkgTestCache -> Int -> Int -> Int -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} Int
 forwardInnerFrom _ _ seen _ [] = pure seen
 forwardInnerFrom cache total seen index (line :: rest) =
   if index <= seen then
     forwardInnerFrom cache total seen (index + 1) rest
   else
-    do
-      _ <- emitInnerLine cache total index line
-      forwardInnerFrom cache total index (index + 1) rest
+    let
+      _ = emitInnerLine cache total index line
+    in forwardInnerFrom cache total index (index + 1) rest
 
 -- | 内部：一条 inner TSV 行 → 实时输出（quiet 只保留失败；json 输出 JSON 记录）。
-emitInnerLine : PkgTestCache -> Int -> Int -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+emitInnerLine : PkgTestCache -> Int -> Int -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 emitInnerLine cache total done line =
   case split "\t" line of
     id :: status :: rest =>
@@ -2101,23 +2083,23 @@ emitInnerLine cache total done line =
     _ => pure MkUnit
 
 -- | 内部：读宿主文件；不存在给空串。
-readHostText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+readHostText : String ->{TEnv.TestActionOp, TEnv.TestEnv} String
 readHostText path =
-  do
-    exists <- TEnv.hostFileExists path
-    if exists then
-      do
-        text <- TEnv.hostReadFile path
-        pure (fromMaybe "" text)
+  let
+    exists = TEnv.hostFileExists path
+  in if exists then
+      let
+        text = TEnv.hostReadFile path
+      in (fromMaybe "" text)
     else
       pure ""
 
 -- | 内部：构建失败：只清本 case 的目录，共享单元保留供后续 case 复用。
-buildFailed : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+buildFailed : String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 buildFailed caseDir msg =
-  do
-    _ <- TEnv.hostRemoveTree caseDir
-    TEnv.check (TExpect.expectTrue "build" False msg)
+  let
+    _ = TEnv.hostRemoveTree caseDir
+  in TEnv.check (TExpect.expectTrue "build" False msg)
 
 -- | 内部：在 `env ... <bin>` argv 的 bin 前插入 inner 结果路径。
 withResultsEnv : String -> List String -> List String
@@ -2128,30 +2110,30 @@ withResultsEnv path argv =
 
 -- | 内部：把 wrapper 写出的 inner case 结果（`id<TAB>status<TAB>ms`）转成 bundle 事件；
 -- 失败 case 另加一条带 inner id 的断言，让外层报告能归因到具体 case。
-reportInnerResults : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+reportInnerResults : String ->{TEnv.TestActionOp, TEnv.TestEnv} Bool
 reportInnerResults path =
-  do
-    exists <- TEnv.hostFileExists path
-    if exists then
-      do
-        text <- TEnv.hostReadFile path
-        case text of
+  let
+    exists = TEnv.hostFileExists path
+  in if exists then
+      let
+        text = TEnv.hostReadFile path
+      in case text of
           Nothing => pure False
           Just t =>
-            do
-              reportInnerLines $ filter (\line => not (line == "")) $ lines t
-              pure True
+            let
+              _ = reportInnerLines $ filter (\line => not (line == "")) $ lines t
+            in True
     else
       pure False
 
-reportInnerLines : List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+reportInnerLines : List String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 reportInnerLines [] = pure MkUnit
 reportInnerLines (line :: rest) =
-  do
-    reportInnerLine line
-    reportInnerLines rest
+  let
+    _ = reportInnerLine line
+  in reportInnerLines rest
 
-reportInnerLine : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+reportInnerLine : String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 reportInnerLine line =
   case split "\t" line of
     id :: status :: rest =>
@@ -2160,9 +2142,9 @@ reportInnerLine line =
           case rest of
             _ms :: d :: _ => d
             _ => ""
-      in do
-        TEnv.emit "inner" line
-        if status == "fail" then
+      in let
+        _ = TEnv.emit "inner" line
+      in if status == "fail" then
           TEnv.check
             (TExpect.expectTrue "inner/${id}" False (if detail == "" then "inner module case failed" else detail))
         else
@@ -2170,12 +2152,12 @@ reportInnerLine line =
     _ => pure MkUnit
 
 -- | 内部：把子进程输出写回 stdout/stderr。
-forward : THost.ProcResult -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+forward : THost.ProcResult ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 forward res =
-  do
-    _ <- if res.procStdout == "" then pure MkUnit else TEnv.hostPrint res.procStdout
-    _ <- if res.procStderr == "" then pure MkUnit else TEnv.hostEprint res.procStderr
-    pure MkUnit
+  let
+    _ = if res.procStdout == "" then MkUnit else TEnv.hostPrint res.procStdout
+    _ = if res.procStderr == "" then MkUnit else TEnv.hostEprint res.procStderr
+  in MkUnit
 
 -- | 内部：失败详情里的合并输出。
 combined : THost.ProcResult -> String

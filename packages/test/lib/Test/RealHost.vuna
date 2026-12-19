@@ -24,70 +24,70 @@ import Base.Class.Monad
 import Test.Host
 
 -- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。
-export runHostReal : {r : Row} -> (i : Type) -> TestHostOp i -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: EffLabel ClockOp :: r) i
+export runHostReal : {r : Row} -> (i : Type) -> TestHostOp i ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} i
 runHostReal i op = hostRealOp i op (\v => pure v)
 
 -- | 内部：真实解释器的 op 解释；answer 由调用方给定（`runHostReal` 用恒等）。
-hostRealOp : {r : Row} -> {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (i -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: EffLabel ClockOp :: r) a) -> Eff (EffLabel ConsoleOp :: EffLabel FsOp :: EffLabel ProcessOp :: EffLabel EnvOp :: EffLabel ClockOp :: r) a
+hostRealOp : {r : Row} -> {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (i ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} a) ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} a
 hostRealOp i op k =
   case op of
     HostPrint s =>
-      do
-        _ <- consolePrint s
-        k MkUnit
+      let
+        _ = consolePrint s
+      in k MkUnit
     HostEprint s =>
-      do
-        _ <- consoleEprint s
-        k MkUnit
+      let
+        _ = consoleEprint s
+      in k MkUnit
     HostReadFile path =>
-      do
-        exists <- fsFileExists path
-        if exists then
-          do
-            isDir <- fsIsDirectory path
-            if isDir then
+      let
+        exists = fsFileExists path
+      in if exists then
+          let
+            isDir = fsIsDirectory path
+          in if isDir then
               k Nothing
             else
-              do
-                content <- fsReadFile path
-                k (Just content)
+              let
+                content = fsReadFile path
+              in k (Just content)
         else
           k Nothing
     HostWriteFile path content =>
-      do
-        _ <- fsWriteFile path content
-        k MkUnit
+      let
+        _ = fsWriteFile path content
+      in k MkUnit
     HostFileExists path =>
-      do
-        exists <- fsFileExists path
-        k exists
+      let
+        exists = fsFileExists path
+      in k exists
     HostEnsureDir path =>
-      do
-        _ <- childRunIn "/" ["mkdir", "-p", path]
-        k MkUnit
+      let
+        _ = childRunIn "/" ["mkdir", "-p", path]
+      in k MkUnit
     HostRemoveTree path =>
-      do
-        _ <- fsRemoveTree path
-        k MkUnit
+      let
+        _ = fsRemoveTree path
+      in k MkUnit
     HostRun req =>
-      do
-        res <- runCaptured req
-        k res
+      let
+        res = runCaptured req
+      in k res
     HostClockNow =>
-      do
-        now <- clockNow
-        k now
+      let
+        now = clockNow
+      in k now
     HostGetEnv name =>
-      do
-        v <- envGetEnvNonEmpty name
-        k v
+      let
+        v = envGetEnvNonEmpty name
+      in k v
     HostGetArgs =>
-      do
-        args <- selfArgs
-        k args
+      let
+        args = selfArgs
+      in k args
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
-runCaptured : {r : Row} -> ProcRequest -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) ProcResult
+runCaptured : {r : Row} -> ProcRequest ->{FsOp, ProcessOp | r} ProcResult
 runCaptured req =
   let
     outPath = "${req.procOutDir}/stdout"
@@ -98,20 +98,20 @@ runCaptured req =
       append
         ["sh", helper, strFromInt req.procTimeoutSecs, outPath, errPath, "-", mergeFlag]
         req.procArgv
-  in do
-    _ <- fsWriteFile helper captureHelper
-    stdinPath <-
+  in let
+    _ = fsWriteFile helper captureHelper
+    stdinPath =
       case req.procStdin of
         Nothing => pure "-"
         Just input =>
-          do
-            path <- pure "${req.procOutDir}/stdin"
-            _ <- fsWriteFile path input
-            pure path
-    code <- childRunIn req.procCwd (setStdin stdinPath fullArgv)
-    out <- readMaybeFile outPath
-    err <- if req.procMerge then pure "" else readMaybeFile errPath
-    pure (ProcResult code out err (code == 124 || code == 137))
+          let
+            path = "${req.procOutDir}/stdin"
+            _ = fsWriteFile path input
+          in path
+    code = childRunIn req.procCwd (setStdin stdinPath fullArgv)
+    out = readMaybeFile outPath
+    err = if req.procMerge then "" else readMaybeFile errPath
+  in (ProcResult code out err (code == 124 || code == 137))
 
 -- | 内部：把 helper 的第 4 个参数（stdin 文件）换成实际路径。
 setStdin : String -> List String -> List String
@@ -121,14 +121,14 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
 setStdin path argv = argv
 
 -- | 内部：读文件；不存在给空串。
-readMaybeFile : {r : Row} -> String -> Eff (EffLabel FsOp :: r) String
+readMaybeFile : {r : Row} -> String ->{FsOp | r} String
 readMaybeFile path =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        isDir <- fsIsDirectory path
-        if isDir then pure "" else fsReadFile path
+  let
+    exists = fsFileExists path
+  in if exists then
+      let
+        isDir = fsIsDirectory path
+      in if isDir then "" else fsReadFile path
     else
       pure ""
 

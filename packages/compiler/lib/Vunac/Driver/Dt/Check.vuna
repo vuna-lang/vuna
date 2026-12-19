@@ -46,24 +46,24 @@ export record CheckedPackage(..) where
 
 -- 与 dtCheck 同一条精化路径，但把 DtProgram / 模块表 / 入口声明一并返回
 -- （检查缓存写接口摘要用）。库包额外按导出面豁免未使用定义告警。
-export dtCheckTargetParts : {r : Row} -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, CheckedPackage))
+export dtCheckTargetParts : {r : Row} -> PackageContext -> CheckTarget ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetParts ctx target =
-  do
-    r <-
+  let
+    r =
       dtCheckPartsWithProgram
         (contextPackageName ctx)
         []
         (dtLoadParts ctx target)
-    pure (addUnusedWarns ctx r)
+  in (addUnusedWarns ctx r)
 
 -- | 与 `dtCheckTargetParts` 同一条精化路径，但只把 codegen 需要的东西带出这一帧：
 --   `DtProgram` 与诊断。模块表（整棵解析后的 AST）与入口声明随本函数的帧一起消失，
 --   lowering / 发码期间不再被保守扫描当成根。
-export dtCheckTargetProgram : {r : Row} -> PackageContext -> CheckTarget -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, DtProgram))
+export dtCheckTargetProgram : {r : Row} -> PackageContext -> CheckTarget ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, DtProgram))
 dtCheckTargetProgram ctx target =
-  do
-    r <- dtCheckTargetParts ctx target
-    pure (
+  let
+    r = dtCheckTargetParts ctx target
+  in (
         case r of
           ErrC e => ErrC e
           OkC pair =>
@@ -73,11 +73,11 @@ dtCheckTargetProgram ctx target =
       )
 
 -- | 全量路径：依赖模块从源码加载、`Prelude` 以产物作为起始依赖；整条闭包按源码精化。
-dtCheckPartsWithProgram : {r : Row} -> String -> List ElabUnit -> Eff r (Check ResolvedProject) -> Eff r (Check (List Diagnostic, CheckedPackage))
+dtCheckPartsWithProgram : {r : Row} -> String -> List ElabUnit -> Eff r (Check ResolvedProject) ->{ | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckPartsWithProgram _pkg builtin loaded =
-  do
-    loadedR <- loaded
-    pure (
+  let
+    loadedR = loaded
+  in (
         case loadedR of
           ErrC e => ErrC e
           OkC resolved =>
@@ -107,11 +107,11 @@ dtCheckPartsWithProgram _pkg builtin loaded =
 --
 -- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
 -- 「未使用」；入口包里同样会声明导出模块（插件包既是可执行包又导出库模块）。
-export dtCheckEntryParts : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, CheckedPackage))
+export dtCheckEntryParts : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckEntryParts ctx entry =
-  do
-    loadedR <- dtLoadParts ctx (TargetEntry entry)
-    pure (
+  let
+    loadedR = dtLoadParts ctx (TargetEntry entry)
+  in (
         case loadedR of
           ErrC e => ErrC e
           OkC resolved =>
@@ -140,11 +140,11 @@ dtCheckEntryParts ctx entry =
       )
 
 -- | 入口文件检查。
-export dtCheck : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+export dtCheck : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
 dtCheck ctx entry =
-  do
-    parts <- dtCheckEntryParts ctx entry
-    pure (
+  let
+    parts = dtCheckEntryParts ctx entry
+  in (
         case parts of
           ErrC e => ErrC e
           OkC pair => OkC (firstOf pair)
@@ -156,11 +156,11 @@ dtCheck ctx entry =
 -- `loadModuleSource` + `elabProgramFull` + `checkDtProgramOf` 链（含用量/遮蔽告警），
 -- 但**不**跑未使用定义扫描（单模块文件的包导出面未知，会把导出函数全报成未使用），
 -- 也不写 iface / check 缓存。无头文件仍走入口语义（`dtCheck`）。
-export dtFileHasModuleHeader : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Bool
+export dtFileHasModuleHeader : {r : Row} -> String ->{FsOp, EnvOp, ProcessOp | r} Bool
 dtFileHasModuleHeader path =
-  do
-    text <- fsReadFile path
-    pure (dtSourceHasModuleHeader path text)
+  let
+    text = fsReadFile path
+  in (dtSourceHasModuleHeader path text)
 
 -- | 源码文本是否带 `module` 头（`dtFileHasModuleHeader` 的纯判定；调用方已读文本时用）。
 export dtSourceHasModuleHeader : String -> String -> Bool
@@ -173,12 +173,12 @@ dtSourceHasModuleHeader path text =
         _ => False
 
 -- | 按库模块检查单个文件（调用方已确认带 `module` 头）。
-export dtCheckModuleFile : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+export dtCheckModuleFile : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
 dtCheckModuleFile ctx path =
-  do
-    text <- fsReadFile path
-    checked <- dtCheckSourceChecked ctx path text
-    pure (
+  let
+    text = fsReadFile path
+    checked = dtCheckSourceChecked ctx path text
+  in (
         case checked of
           ErrC e => ErrC e
           OkC p => OkC (firstOf p)
@@ -186,11 +186,11 @@ dtCheckModuleFile ctx path =
 
 -- LSP：把内存里的源码当入口（无模块头）或库模块（有模块头）加载并精化。
 -- 返回空 warning 列表；错误串仍是带 `<label>:line:col` 的稳定诊断，LSP 自行解析。
-export dtCheckSource : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+export dtCheckSource : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
 dtCheckSource ctx label source =
-  do
-    checked <- dtCheckSourceChecked ctx label source
-    pure (
+  let
+    checked = dtCheckSourceChecked ctx label source
+  in (
         case checked of
           ErrC e => ErrC e
           OkC p => OkC (firstOf p)
@@ -201,18 +201,18 @@ dtCheckSource ctx label source =
 -- 安全阀：同包模块自己的 import 可能带出闭包外的依赖模块（它们会被 Loader 从源码
 -- 加载、却没有 artifact 注入 ⇒ 假 TC_UnknownName）。发现任何依赖模块缺 artifact 就整体
 -- 回退全量路径：宁可慢，不能静默给出错误诊断。
-export dtCheckSourceWithIfaces : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+export dtCheckSourceWithIfaces : {r : Row} -> PackageContext -> String -> String -> List ElabUnit ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
 dtCheckSourceWithIfaces ctx label source ifaces =
   let
     _ = log! "debug" "iface-source=check modules=${length ifaces}"
-  in do
-    projectR <-
+  in let
+    projectR =
       loadModuleSourceWithPreloaded
         ctx
         label
         source
         (modulesOfIfaces ifaces)
-    case projectR of
+  in case projectR of
       ErrC e => pure (ErrC e)
       OkC project =>
         case filterProjectToImports (contextPackageName ctx) project of
@@ -468,27 +468,27 @@ dtFinishScoped depCps cleanCps prog cache =
 --   3. termAux 预处理 / 起始 Ec / 摘要产物都可经 `cache` 复用；`needPackage` =
 --      调用方是否需要整包 CheckedPackage（只做诊断时跳过整包组装 + 整包 codegen 检查）。
 -- 返回 `Nothing` 表示「本路径不适用」（调用方回退全量，诊断必须仍正确）。
-export dtCheckSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Bool -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+export dtCheckSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Bool ->{FsOp, EnvOp, ProcessOp | r} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckSourceIncremental ctx label source depIfaces cleanIfaces cache needPackage =
   dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPackage Nothing
 
 -- | 入口语义的单文件增量 check（无 `module` 头的文件）：在增量结果尾部补上
 -- 未使用定义告警（同一判定，只保留该文件上的条目）。库模块文件走
 -- `dtCheckSourceIncremental`：导出面未知，报未使用会把导出函数全误报。
-export dtCheckEntrySourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+export dtCheckEntrySourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckEntrySourceIncremental ctx label source depIfaces cleanIfaces cache =
   dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache False (Just label)
 
-dtCheckSourceIncrementalWith : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Bool -> Maybe String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+dtCheckSourceIncrementalWith : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Bool -> Maybe String ->{FsOp, EnvOp, ProcessOp | r} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPackage unusedFile =
   let
     pkgName = contextPackageName ctx
     preloaded =
       (append (modulesOfIfaces depIfaces) $ reverse $ map moduleOfIface cleanIfaces)
     allIfaces = append [] (append depIfaces cleanIfaces)
-  in do
-    projectR <- loadModuleSourceWithPreloaded ctx label source preloaded
-    pure (
+  in let
+    projectR = loadModuleSourceWithPreloaded ctx label source preloaded
+  in (
         case projectR of
           ErrC e => ErrC e
           OkC project =>
@@ -512,16 +512,16 @@ dtCheckSourceIncrementalWith ctx label source depIfaces cleanIfaces cache needPa
 -- 路径（依赖包接口 + 干净同包模块预置），但只做容错精化并取 goals，不跑 codegen 检查。
 -- 返回 `False` = 本路径不适用（闭包外依赖缺接口），调用方回退整包从源码加载。
 -- | 洞 / 局部 binder 查询的增量入口：依赖接口与干净同包模块预置，只精化当前 buffer。
-export dtElabSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Bool, DtElabInfo, Maybe AuxCache))
+export dtElabSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check (Bool, DtElabInfo, Maybe AuxCache))
 dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
   let
     pkgName = contextPackageName ctx
     preloaded =
       (append (modulesOfIfaces depIfaces) $ reverse $ map moduleOfIface cleanIfaces)
     allIfaces = append [] (append depIfaces cleanIfaces)
-  in do
-    projectR <- loadModuleSourceWithPreloaded ctx label source preloaded
-    pure (
+  in let
+    projectR = loadModuleSourceWithPreloaded ctx label source preloaded
+  in (
         case projectR of
           ErrC e => ErrC e
           OkC project =>
@@ -541,11 +541,11 @@ dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
                         OkC r => OkC (True, firstOf r, secondOf r)
       )
 
-export dtGoalsSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (Bool, List DtGoalInfo, Maybe AuxCache))
+export dtGoalsSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check (Bool, List DtGoalInfo, Maybe AuxCache))
 dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
-  do
-    r <- dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache
-    pure (
+  let
+    r = dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache
+  in (
         case r of
           ErrC e => ErrC e
           OkC (ok, info, aux) => OkC (ok, info.dtElabGoals, aux)
@@ -553,22 +553,22 @@ dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
 
 -- 全量 checked（无 iface / 安全阀回退时用）：与 `dtCheckSource` 同一条加载/精化路径，
 -- 但保留 CheckedPackage（LSP 冷启动写回单模块接口用）。
-export dtCheckSourceChecked : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, CheckedPackage))
+export dtCheckSourceChecked : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckSourceChecked ctx label source =
-  do
-    projectR <- loadModuleSourceWithPreloaded ctx label source []
-    case projectR of
+  let
+    projectR = loadModuleSourceWithPreloaded ctx label source []
+  in case projectR of
       ErrC e => pure (ErrC e)
       OkC project =>
-        do
-          _ <- obsMarkEff "vuna.resolve"
-          dtCheckPartsWithProgram (contextPackageName ctx) [] $ pure $ resolveProjectWith (contextRelease ctx) project
+        let
+          _ = obsMarkEff "vuna.resolve"
+        in dtCheckPartsWithProgram (contextPackageName ctx) [] $ pure $ resolveProjectWith (contextRelease ctx) project
 
-export dtCheckTargetIncrementalParts : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, CheckedPackage))
+export dtCheckTargetIncrementalParts : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
-  do
-    partsR <- dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces
-    pure (
+  let
+    partsR = dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces
+  in (
         case partsR of
           ErrC e => ErrC e
           OkC resolved =>
@@ -583,11 +583,11 @@ dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
               OkC checked => OkC (addUnusedWarnsPair ctx (checked.checkedWarnings, checked))
       )
 
-export dtCheckTargetWithIfacesParts : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic, CheckedPackage))
+export dtCheckTargetWithIfacesParts : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetWithIfacesParts ctx target ifaces =
-  do
-    partsR <- dtLoadTargetPartsWithIfaces ctx target ifaces
-    pure (
+  let
+    partsR = dtLoadTargetPartsWithIfaces ctx target ifaces
+  in (
         case partsR of
           ErrC e => ErrC e
           OkC resolved =>
@@ -616,22 +616,22 @@ addUnusedWarns ctx r = Vunac.Common.Check.bind r (\p => OkC (addUnusedWarnsPair 
 -- 跳过），不再重跑整程序。签名 / data / class / 实例头阶段的错误仍是硬错误。
 -- 成功路径仍由 `dtCheck` 负责（含 codegen）；本函数只在首次失败时使用。
 -- | 诊断/告警实现：dtCheckRecovering（详见 diagnostics.md）。
-export dtCheckRecovering : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+export dtCheckRecovering : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
 dtCheckRecovering ctx entry =
-  do
-    declsR <- dtLoad ctx entry
-    pure (
+  let
+    declsR = dtLoad ctx entry
+  in (
         case declsR of
           ErrC e => ErrC e
           OkC loaded => elabProgramErrors ((firstOf loaded))
       )
 
 -- | 库包（[export].modules）的恢复式检查：加载模块后对汇总声明做单遍逐定义恢复。
-export dtCheckLibraryRecovering : {r : Row} -> PackageContext -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List Diagnostic))
+export dtCheckLibraryRecovering : {r : Row} -> PackageContext -> List String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
 dtCheckLibraryRecovering ctx names =
-  do
-    partsR <- dtLoadParts ctx (TargetModules names)
-    pure (
+  let
+    partsR = dtLoadParts ctx (TargetModules names)
+  in (
         case partsR of
           ErrC e => ErrC e
           OkC resolved => elabProgramErrors $ dtProjectDecls $ resolvedParts resolved

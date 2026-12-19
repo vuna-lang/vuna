@@ -45,21 +45,21 @@ metaFileName = "build-meta.json"
 -- 源闭包身份
 -- ---------------------------------------------------------------
 -- 模块名升序：`collectFilesEff` 的顺序来自宿主目录枚举，不能进内容摘要。
-rootSources : {r : Row} -> Root -> Eff (EffLabel FsOp :: r) (List (String, Int))
+rootSources : {r : Row} -> Root ->{FsOp | r} (List (String, Int))
 rootSources root =
-  do
-    mods <- scanRootsEff ScanDigest [root] []
-    let pairs = map closurePairOf mods
-    pure (Sort.sortBy (\a, b => firstOf a <= firstOf b) pairs)
+  let
+    mods = scanRootsEff ScanDigest [root] []
+    pairs = map closurePairOf mods
+  in (Sort.sortBy (\a, b => firstOf a <= firstOf b) pairs)
 
 closurePairOf : ClosureMod -> (String, Int)
 closurePairOf m = (m.cmName, m.cmKey)
 
-rootHash : {r : Row} -> Root -> Eff (EffLabel FsOp :: r) Int
+rootHash : {r : Row} -> Root ->{FsOp | r} Int
 rootHash root =
-  do
-    sources <- rootSources root
-    pure (closureKeyOf sources)
+  let
+    sources = rootSources root
+  in (closureKeyOf sources)
 
 -- | 源闭包内容键（62-bit）：`(模块名, 内容键)` 按**规范编码**（`Bytes` 的自定界文法 +
 -- 域分隔前缀）拼好后取 SHA-256 的 62-bit 派生键（`Hash.contentKey`）。
@@ -76,38 +76,38 @@ closureDomain : String
 closureDomain = "vuna-source-closure 1"
 
 -- 入口文件 + 所有模块根的源码（模块名 → 哈希）。
-entrySource : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (String, Int)
+entrySource : {r : Row} -> String ->{FsOp | r} (String, Int)
 entrySource entry =
-  do
-    content <- fsReadFile entry
-    pure ("<entry>", textHash content)
+  let
+    content = fsReadFile entry
+  in ("<entry>", textHash content)
 
 -- 本包自己的模块根（依赖根由 `depIdentitiesEff` 的接口身份负责，不进源闭包）。
 ownRootsOf : PackageContext -> List Root
 ownRootsOf ctx = filter (\r => rootName r == contextPackageName ctx) (contextScanRoots ctx)
 
-contextSources : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: r) (List (String, Int))
+contextSources : {r : Row} -> PackageContext -> String ->{FsOp | r} (List (String, Int))
 contextSources ctx entry =
-  do
-    own <- concatMapEff rootSources (ownRootsOf ctx)
-    es <- entrySource entry
-    pure (append own [es])
+  let
+    own = concatMapEff rootSources (ownRootsOf ctx)
+    es = entrySource entry
+  in (append own [es])
 
 -- 依赖闭包（跳过第一个根：它是本包自己的 lib；base-only 由 build 不会走到）。
-dependencyHashes : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: r) (List (String, Int))
+dependencyHashes : {r : Row} -> PackageContext ->{FsOp | r} (List (String, Int))
 dependencyHashes ctx =
   case contextAllRoots ctx of
     [] => pure []
     _ :: deps =>
-      do
-        pairs <-
+      let
+        pairs =
           mapEff (
               \r =>
                 do
                   h <- rootHash r
                   pure (rootName r, h)
             ) deps
-        pure (Sort.sortBy (\a, b => firstOf a <= firstOf b) pairs)
+      in (Sort.sortBy (\a, b => firstOf a <= firstOf b) pairs)
 
 -- ---------------------------------------------------------------
 -- 编译器身份的归属与产物里的 `build-id`
@@ -120,14 +120,14 @@ compilerClosureModule : String
 compilerClosureModule = "Vunac.Driver.Entry"
 
 -- | 构建产物要写进 `build-id` 的身份。
-export buildIdForEff : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) String
+export buildIdForEff : {r : Row} -> PackageContext ->{FsOp, EnvOp, ProcessOp | r} String
 buildIdForEff ctx =
-  do
-    own <- concatMapEff rootSources (ownRootsOf ctx)
-    if memName compilerClosureModule (map firstOf own) then
-      do
-        deps <- depIdentitiesEff ctx
-        pure $ compilerIdOf own $ depIdentitiesHash deps
+  let
+    own = concatMapEff rootSources (ownRootsOf ctx)
+  in if memName compilerClosureModule (map firstOf own) then
+      let
+        deps = depIdentitiesEff ctx
+      in compilerIdOf own $ depIdentitiesHash deps
     else
       compilerTagEff
 
@@ -141,15 +141,14 @@ buildIdForEff ctx =
 --
 -- 取舍：依赖源码里的注释变化也会换依赖方地址（多一次未命中）；这换来不再维护一套身份/
 -- 覆盖记录：精化单元按固定路径落 `<pkg>/.vuna`（域名 `elab-unit`），对象库只留取包对象。
-manifestIdentityOf : {r : Row} -> Root -> Int -> Eff (EffLabel FsOp :: r) (String, String)
+manifestIdentityOf : {r : Row} -> Root -> Int ->{FsOp | r} (String, String)
 manifestIdentityOf root h =
-  do
-    let
+  let
       tomlPath = "${rootDir root}/vuna.toml"
-    in do
-      exists <- fsFileExists tomlPath
-      toml <- if exists then fsReadFile tomlPath else pure ""
-      pure (rootName root, "manifest:${textHash (manifestIdentityText toml)}:${strFromInt h}")
+    in let
+      exists = fsFileExists tomlPath
+      toml = if exists then fsReadFile tomlPath else ""
+    in (rootName root, "manifest:${textHash (manifestIdentityText toml)}:${strFromInt h}")
 
 -- | manifest 的身份文本：**依赖路径归一**（位置不是身份，同源跨目录一致）。
 -- 只把带 `../` 的引号值换成 `<dep>`；其余字节（导出表、层规则、诊断配置）原样进指纹。
@@ -167,15 +166,15 @@ normalizeManifestLine line =
     line
 
 -- | 依赖根的源身份。
-depRootIdentityEff : {r : Row} -> Root -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (String, String)
+depRootIdentityEff : {r : Row} -> Root ->{FsOp, EnvOp, ProcessOp | r} (String, String)
 depRootIdentityEff root =
-  do
-    h <- rootHash root
-    let
+  let
+    h = rootHash root
+  in let
       _ = log! "debug" "dep-identity=${rootName root} verdict=manifest src=${strFromInt h}"
     in manifestIdentityOf root h
 
-export depIdentitiesEff : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List (String, String))
+export depIdentitiesEff : {r : Row} -> PackageContext ->{FsOp, EnvOp, ProcessOp | r} (List (String, String))
 depIdentitiesEff ctx =
   case contextAllRoots ctx of
     [] => pure []
@@ -199,43 +198,41 @@ joinJsonList (x :: rest) = "${x},${joinJsonList rest}"
 -- `compiler` 段是**二进制身份**（`cache-tag`）：同版本不同二进制必须换 meta，
 -- 否则长期保留的 `.output` 会被误判「新鲜」。`sources` / `dependencies` 已按名排序，
 -- 摘要与 JSON 都不依赖宿主目录枚举顺序。
-export buildMetaText : {r : Row} -> PackageContext -> String -> Bool -> Int -> String -> Int -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+export buildMetaText : {r : Row} -> PackageContext -> String -> Bool -> Int -> String -> Int ->{FsOp, EnvOp | r} String
 buildMetaText ctx entry linked opt target wasmOpt =
-  do
-    sources <- contextSources ctx entry
-    deps <- dependencyHashes ctx
-    compiler <- cacheTagEff
-    let
+  let
+    sources = contextSources ctx entry
+    deps = dependencyHashes ctx
+    compiler = cacheTagEff
+  in let
       manifestHash = textHash (manifestSemanticText ctx.contextPackage)
       entryName = baseName entry
       linkedText = if linked then "true" else "false"
       releaseText = if contextRelease ctx then "true" else "false"
-    in do
-      pure "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"release\":${releaseText},\"linked\":${linkedText},\"target\":\"${target}\",\"opt\":${strFromInt opt},\"wasmOpt\":${strFromInt wasmOpt},\"closure\":${closureKeyOf sources},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
+    in "{\"schema\":${metaSchema},\"compiler\":\"${compiler}\",\"package\":\"${contextPackageName ctx}\",\"entry\":\"${entryName}\",\"release\":${releaseText},\"linked\":${linkedText},\"target\":\"${target}\",\"opt\":${strFromInt opt},\"wasmOpt\":${strFromInt wasmOpt},\"closure\":${closureKeyOf sources},\"manifest\":${manifestHash},\"sources\":[${joinJsonList (map metaPairText sources)}],\"dependencies\":[${joinJsonList (map metaPairText deps)}]}\n"
 
 metaPathOf : String -> String
 metaPathOf outDir = "${outDir}/${metaFileName}"
 
-export writeBuildMeta : {r : Row} -> String -> PackageContext -> String -> Bool -> Int -> String -> Int -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
+export writeBuildMeta : {r : Row} -> String -> PackageContext -> String -> Bool -> Int -> String -> Int ->{FsOp, EnvOp | r} Int
 writeBuildMeta outDir ctx entry linked opt target wasmOpt =
-  do
-    text <- buildMetaText ctx entry linked opt target wasmOpt
-    n <- fsWriteFile (metaPathOf outDir) text
-    pure (natToInt n)
+  let
+    text = buildMetaText ctx entry linked opt target wasmOpt
+    n = fsWriteFile (metaPathOf outDir) text
+  in (natToInt n)
 
 -- 同哈希跳过：meta 内容与期望（linked=true）完全一致，且产物二进制存在。
-export metaUpToDate : {r : Row} -> String -> PackageContext -> String -> String -> Int -> String -> Int -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Bool
+export metaUpToDate : {r : Row} -> String -> PackageContext -> String -> String -> Int -> String -> Int ->{FsOp, EnvOp | r} Bool
 metaUpToDate outDir ctx entry binPath opt target wasmOpt =
-  do
-    let
+  let
       path = metaPathOf outDir
-    in do
-      exists <- fsFileExists path
-      binExists <- if exists then fsFileExists binPath else pure False
-      if exists && binExists then
-        do
-          raw <- fsReadFile path
-          expected <- buildMetaText ctx entry True opt target wasmOpt
-          pure (raw == expected)
+    in let
+      exists = fsFileExists path
+      binExists = if exists then fsFileExists binPath else False
+    in if exists && binExists then
+        let
+          raw = fsReadFile path
+          expected = buildMetaText ctx entry True opt target wasmOpt
+        in (raw == expected)
       else
         pure False

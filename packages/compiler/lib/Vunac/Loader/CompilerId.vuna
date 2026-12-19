@@ -61,7 +61,7 @@ export textHashOf : String -> Int
 textHashOf s = Vunac.Common.Hash.contentKey s
 
 -- | 当前程序的编译器身份（缓存 tag；`Int` 形态见 `compilerFingerprintEff`）。
-export compilerTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+export compilerTagEff : {r : Row} ->{FsOp, EnvOp | r} String
 compilerTagEff =
   do
     override <- envGetEnv (envVarName EVCompilerSrcTag)
@@ -86,7 +86,7 @@ compilerTagEff =
 -- 与 `build-id`（源码闭包身份）分开：同一份源码闭包可能由不同锚点编译出行为不同的
 -- 二进制（旋转窗口内），缓存键必须区分它们；否则会把旧二进制写的接口摘要当成本二进制的
 -- 结果。缺失时回退 `compilerTagEff`（开发构建 / 旧安装）。
-export cacheTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+export cacheTagEff : {r : Row} ->{FsOp, EnvOp | r} String
 cacheTagEff =
   do
     override <- envGetEnv (envVarName EVCompilerBinTag)
@@ -106,15 +106,15 @@ cacheTagFileName = "cache-tag"
 
 -- 可执行文件旁的 `build-id`：vuna home 的 `lib/vuna/build-id`；
 -- 构建布局回退 `DIR/build-id`（`DIR/bin/<prog>` 或 `DIR/<pkg>/bin/<prog>`）。
-readBuildIdNear : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe String)
+readBuildIdNear : {r : Row} -> String ->{FsOp, EnvOp | r} (Maybe String)
 readBuildIdNear exe = readNamedNear exe buildIdFileName
 
 -- | 可执行文件旁的任意身份文件（同上几种布局）。
-readNamedNear : {r : Row} -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe String)
+readNamedNear : {r : Row} -> String -> String ->{FsOp, EnvOp | r} (Maybe String)
 readNamedNear exe name =
-  do
-    home <- vunaHomeEff
-    let
+  let
+    home = vunaHomeEff
+  in let
       binDir = parentOfPath exe
       outDir = parentOfPath binDir
       homeCandidates =
@@ -123,20 +123,20 @@ readNamedNear exe name =
           Nothing => []
     in readFirstBuildId (append homeCandidates ["${outDir}/${name}", "${binDir}/${name}"])
 
-readFirstBuildId : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Maybe String)
+readFirstBuildId : {r : Row} -> List String ->{FsOp | r} (Maybe String)
 readFirstBuildId [] = pure Nothing
 readFirstBuildId (path :: rest) =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        raw <- fsReadFile path
-        pure (if trim raw == "" then Nothing else Just (trim raw))
+  let
+    exists = fsFileExists path
+  in if exists then
+      let
+        raw = fsReadFile path
+      in (if trim raw == "" then Nothing else Just (trim raw))
     else
       readFirstBuildId rest
 
 -- | 当前编译器指纹（`Int` 形态；缓存 key 的算术段用）。
-export compilerFingerprintEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
+export compilerFingerprintEff : {r : Row} ->{FsOp, EnvOp | r} Int
 compilerFingerprintEff =
   do
     tag <- compilerTagEff
@@ -144,7 +144,7 @@ compilerFingerprintEff =
 
 -- | 缓存命名空间指纹：用**二进制**身份（`cache-tag`）派生，键要区分旋转窗口内
 -- 行为可能不同的两个编译器二进制。落盘产物 / 测试二进制缓存一律用它。
-export cacheTagFingerprintEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
+export cacheTagFingerprintEff : {r : Row} ->{FsOp, EnvOp | r} Int
 cacheTagFingerprintEff =
   do
     tag <- cacheTagEff

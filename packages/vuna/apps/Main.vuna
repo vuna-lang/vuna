@@ -30,7 +30,7 @@ mainBody =
     selfExit code
 
 -- | 统一入口分发：`test` 归测试引擎，其余归编译器 CLI。
-runMain : List String -> Eff [FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp] Int
+runMain : List String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp} Int
 runMain args =
   case args of
     "test" :: rest => TestPlugin.runArgs ("test" :: rest)

@@ -169,7 +169,7 @@ isTestPathOf pkg path =
 
 -- | 路径落在测试目录下时改用测试上下文（test 模块根 + `[test-dependencies]`）；
 -- 其余路径保持普通包上下文。
-contextWithTestIfUnder : {r : Row} -> String -> PackageContext -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+contextWithTestIfUnder : {r : Row} -> String -> PackageContext ->{FsOp, EnvOp | r} (Check PackageContext)
 contextWithTestIfUnder target ctx =
   case contextPackageOf ctx of
     Nothing => pure (OkC ctx)
@@ -177,7 +177,7 @@ contextWithTestIfUnder target ctx =
 
 -- | 测试作用域的包：依赖表并入 `[app-dependencies]` 与 `[test-dependencies]`。
 -- 单独暴露是因为 `check --tests` 的接口预热（lib 面）也要用同一份依赖表。
-export packageTestScope : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check Package)
+export packageTestScope : {r : Row} -> Package ->{FsOp, EnvOp | r} (Check Package)
 packageTestScope pkg =
   MutRef.withMutRef emptyPackageMemo (
       \memo =>
@@ -212,11 +212,11 @@ testContextOf testPkg =
   in { ctx | contextRoots = append ctx.contextRoots [testRoot] }
 
 -- | 测试上下文：正常包上下文 + `<pkg>/tests` 模块根（模块 case 的模块名从这里的路径派生）。
-export packageTestContext : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+export packageTestContext : {r : Row} -> Package ->{FsOp, EnvOp | r} (Check PackageContext)
 packageTestContext pkg =
-  do
-    scopeR <- packageTestScope pkg
-    pure (
+  let
+    scopeR = packageTestScope pkg
+  in (
         case scopeR of
           ErrC e => ErrC e
           OkC testPkg => OkC (testContextOf testPkg)
@@ -244,17 +244,17 @@ packageLayers package = package.packageManifest.manifestLayers
 -- 折绝对后交给 `envRealPath`：符号链接也归一，`/tmp/link` 与 `/tmp/real` 得到同一个
 -- 绝对目录（project id 与 store 的 roots 分目录都按这个字符串算）。路径不存在时原语
 -- 回落入参，于是等价于纯词法结果。
-export absolutePath : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) String
+export absolutePath : {r : Row} -> String ->{EnvOp | r} String
 absolutePath path =
-  do
-    folded <-
+  let
+    folded =
       if startsWith "/" path then
         pure (normalizePath path)
       else
-        do
-          cwd <- envGetCwd
-          pure (normalizePath "${cwd}/${path}")
-    envRealPath folded
+        let
+          cwd = envGetCwd
+        in (normalizePath "${cwd}/${path}")
+  in envRealPath folded
 
 joinPathsText : List String -> String
 joinPathsText [] = ""
@@ -263,35 +263,35 @@ joinPathsText (path :: rest) = "${path}, ${joinPathsText rest}"
 
 -- | 项目根：从目录向上找最近的 `[workspace]` 根；没有则用目录自身。
 -- 包对象（git / url 依赖）物化在 `<项目根>/.vuna/packages`，跨项目不共享。
-export projectRootEff : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+export projectRootEff : {r : Row} -> String ->{FsOp, EnvOp | r} String
 projectRootEff start =
-  do
-    abs <- absolutePath start
-    projectRootAbsEff abs
+  let
+    abs = absolutePath start
+  in projectRootAbsEff abs
 
-export projectRootAbsEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) String
+export projectRootAbsEff : {r : Row} -> String ->{FsOp | r} String
 projectRootAbsEff start =
   let
     base = normalizePath start
   in findWorkspaceUp (2 * strLength base + 4) base base
 
-findWorkspaceUp : {r : Row} -> Int -> String -> String -> Eff (EffLabel FsOp :: r) String
+findWorkspaceUp : {r : Row} -> Int -> String -> String ->{FsOp | r} String
 findWorkspaceUp fuel dir start =
   if fuel <= 0 then
     pure start
   else
-    do
-      exists <- fsFileExists "${dir}/vuna.toml"
-      if exists then
-        do
-          raw <- fsReadFile "${dir}/vuna.toml"
-          case parseManifest "${dir}/vuna.toml" raw of
+    let
+      exists = fsFileExists "${dir}/vuna.toml"
+    in if exists then
+        let
+          raw = fsReadFile "${dir}/vuna.toml"
+        in case parseManifest "${dir}/vuna.toml" raw of
             OkC manifest => if manifest.manifestIsWorkspace then pure dir else workspaceUp fuel dir start
             ErrC _ => workspaceUp fuel dir start
       else
         workspaceUp fuel dir start
 
-workspaceUp : {r : Row} -> Int -> String -> String -> Eff (EffLabel FsOp :: r) String
+workspaceUp : {r : Row} -> Int -> String -> String ->{FsOp | r} String
 workspaceUp fuel dir start =
   let
     parent = storeParentPathOf dir
@@ -303,14 +303,14 @@ pkgStoreRootOf projectRoot = "${projectRoot}/.vuna/packages"
 
 -- ---------------------------------------------------------------- manifest
 -- path 是 vuna.toml 的路径；缺失时报 `pkg: missing vuna.toml in <目录>`。
-export loadManifestAt : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check Manifest)
+export loadManifestAt : {r : Row} -> String ->{FsOp | r} (Check Manifest)
 loadManifestAt path =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        text <- fsReadFile path
-        pure (
+  let
+    exists = fsFileExists path
+  in if exists then
+      let
+        text = fsReadFile path
+      in (
             case parseManifest path text of
               ErrC e => ErrC e
               OkC manifest =>
@@ -363,34 +363,33 @@ mismatchMessage (Just expected) actual =
 -- 不可变源依赖：定位 store 物化视图（`<store>/pkgs/<digest>`），校验 `.complete` 与出处
 -- 记录（`.origin`）后加载。
 -- 物化视图由 `vuna deps fetch` 写入；check/build 只读，缺失即 `PKG_NotMaterialized`。
-loadStoreDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Dependency -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check Package)
+loadStoreDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Dependency ->{FsOp, EnvOp, MutOp | r} (Check Package)
 loadStoreDependency memo storeRoot fuel stack dep =
   case depHashOf dep of
     Nothing => pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
     Just hash =>
-      do
-        let
+      let
           digest = normalizeHash hash
           dir = "${storeRoot}/pkgs/${digest}"
-        in do
-          exists <- fsFileExists "${dir}/.complete"
-          if exists then
-            do
-              text <- fsReadFile "${dir}/.complete"
-              if text == digest then
-                do
-                  provR <- verifyProvenanceEff dep dir
-                  case provR of
+        in let
+          exists = fsFileExists "${dir}/.complete"
+        in if exists then
+            let
+              text = fsReadFile "${dir}/.complete"
+            in if text == digest then
+                let
+                  provR = verifyProvenanceEff dep dir
+                in case provR of
                     ErrC e => pure (ErrC e)
                     OkC _ =>
-                      do
-                        pkgR <- loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir
-                        case pkgR of
+                      let
+                        pkgR = loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir
+                      in case pkgR of
                           ErrC e => pure (ErrC e)
                           OkC pkg =>
-                            do
-                              idR <- verifyIdentityEff dep dir pkg.packageManifest
-                              case idR of
+                            let
+                              idR = verifyIdentityEff dep dir pkg.packageManifest
+                            in case idR of
                                 ErrC e => pure (ErrC e)
                                 OkC _ => pure (OkC pkg)
               else
@@ -443,28 +442,28 @@ provenanceDiagnostic dep originText =
 -- 内容摘要相同不足以说明「这份内容来自声明的仓库」——共享 store 里同一摘要可能由别的
 -- 来源写入，而声明的那条来源从未被验证过。缺记录 / 不匹配都要求重新 `deps fetch`
 -- （fetch 从声明的源取一次，摘要一致就登记出处）。
-verifyProvenanceEff : {r : Row} -> Dependency -> String -> Eff (EffLabel FsOp :: r) (Check Int)
+verifyProvenanceEff : {r : Row} -> Dependency -> String ->{FsOp | r} (Check Int)
 verifyProvenanceEff dep dir =
   let
     recordPath = originRecordPath dir
-  in do
-    exists <- fsFileExists recordPath
-    if exists then
-      do
-        originText <- fsReadFile recordPath
-        if originRecorded dep originText then pure (OkC 0) else pure $ ErrC $ provenanceDiagnostic dep originText
+  in let
+    exists = fsFileExists recordPath
+  in if exists then
+      let
+        originText = fsReadFile recordPath
+      in if originRecorded dep originText then (OkC 0) else ErrC $ provenanceDiagnostic dep originText
     else
       pure $ ErrC $ provenanceDiagnostic dep ""
 
 -- 依赖声明了语义身份（`identity`）时校验；未声明则跳过（内容摘要负责完整性）。
-verifyIdentityEff : {r : Row} -> Dependency -> String -> Manifest -> Eff (EffLabel FsOp :: r) (Check Int)
+verifyIdentityEff : {r : Row} -> Dependency -> String -> Manifest ->{FsOp | r} (Check Int)
 verifyIdentityEff dep dir manifest =
   case depIdentityOf dep of
     Nothing => pure (OkC 0)
     Just expected =>
-      do
-        psR <- packageSourceEff dir manifest
-        case psR of
+      let
+        psR = packageSourceEff dir manifest
+      in case psR of
           ErrC e => pure (ErrC e)
           OkC ps =>
             let
@@ -472,20 +471,19 @@ verifyIdentityEff dep dir manifest =
             in if normalizeHash expected == actual then
               pure (OkC 0)
             else
-              do
-                let
+              let
                   detail = "declared ${expected}, actual ${actual}"
                 in pure (pkgNoLoc (IdentityMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
 -- path 依赖显式写摘要时校验（不写则跳过：可变输入，D12）。
-verifyPathHashEff : {r : Row} -> Dependency -> String -> Eff (EffLabel FsOp :: r) (Check Int)
+verifyPathHashEff : {r : Row} -> Dependency -> String ->{FsOp | r} (Check Int)
 verifyPathHashEff dep dir =
   case depHashOf dep of
     Nothing => pure (OkC 0)
     Just expected =>
-      do
-        filesR <- packageFilesEff dir
-        case filesR of
+      let
+        filesR = packageFilesEff dir
+      in case filesR of
           ErrC e => pure (ErrC e)
           OkC files =>
             let
@@ -493,12 +491,11 @@ verifyPathHashEff dep dir =
             in if verifyHash expected actual then
               pure (OkC 0)
             else
-              do
-                let
+              let
                   detail = "declared ${expected}, actual ${actual}"
                 in pure (pkgNoLoc (HashMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
-loadDependencyList : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> List Dependency -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check (List Package))
+loadDependencyList : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> List Dependency ->{FsOp, EnvOp, MutOp | r} (Check (List Package))
 loadDependencyList memo storeRoot fuel stack baseDir deps =
   if fuel <= 0 then
     pure (icFuel "pkg")
@@ -510,40 +507,39 @@ loadDependencyList memo storeRoot fuel stack baseDir deps =
           -- 内置包由 loadPackageWalk 统一注入；manifest 里的旧路径声明不再参与解析。
           loadDependencyList memo storeRoot fuel stack baseDir rest
         else
-          do
-            depR <- loadOneDependency memo storeRoot (fuel - 1) stack baseDir dep
-            case depR of
+          let
+            depR = loadOneDependency memo storeRoot (fuel - 1) stack baseDir dep
+          in case depR of
               ErrC e => pure (ErrC e)
               OkC dependency =>
-                do
-                  restR <- loadDependencyList memo storeRoot (fuel - 1) stack baseDir rest
-                  pure (
+                let
+                  restR = loadDependencyList memo storeRoot (fuel - 1) stack baseDir rest
+                in (
                       case restR of
                         ErrC e => ErrC e
                         OkC dependencies => OkC ((::) dependency dependencies)
                     )
 
 -- 单条依赖：path 定位工作树目录（显式摘要则校验）；git/url 定位 store 物化视图。
-loadOneDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Dependency -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check Package)
+loadOneDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Dependency ->{FsOp, EnvOp, MutOp | r} (Check Package)
 loadOneDependency memo storeRoot fuel stack baseDir dep =
   case depSourceOf dep of
     DepPath rel =>
-      do
-        let
+      let
           dir = joinPath baseDir rel
-        in do
-          depR <- loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir
-          case depR of
+        in let
+          depR = loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir
+        in case depR of
             ErrC e => pure (ErrC e)
             OkC dependency =>
-              do
-                hashR <- verifyPathHashEff dep dir
-                case hashR of
+              let
+                hashR = verifyPathHashEff dep dir
+              in case hashR of
                   ErrC e => pure (ErrC e)
                   OkC _ =>
-                    do
-                      idR <- verifyIdentityEff dep dir dependency.packageManifest
-                      case idR of
+                    let
+                      idR = verifyIdentityEff dep dir dependency.packageManifest
+                    in case idR of
                         ErrC e => pure (ErrC e)
                         OkC _ => pure (OkC dependency)
     DepGit _url _rev => loadStoreDependency memo storeRoot fuel stack dep
@@ -555,19 +551,19 @@ loadOneDependency memo storeRoot fuel stack baseDir dep =
 emptyPackageMemo : HashMap String Package
 emptyPackageMemo = HashMap.fromList []
 
-memoLookup : {r : Row} -> MutRef (HashMap String Package) -> String -> Eff (MutOp :: r) (Maybe Package)
+memoLookup : {r : Row} -> MutRef (HashMap String Package) -> String ->{MutOp | r} (Maybe Package)
 memoLookup memo dir =
-  do
-    tbl <- MutRef.read memo
-    pure (HashMap.lookup dir tbl)
+  let
+    tbl = MutRef.read memo
+  in (HashMap.lookup dir tbl)
 
-memoInsert : {r : Row} -> MutRef (HashMap String Package) -> String -> Package -> Eff (MutOp :: r) Unit
+memoInsert : {r : Row} -> MutRef (HashMap String Package) -> String -> Package ->{MutOp | r} Unit
 memoInsert memo dir pkg =
-  do
-    tbl <- MutRef.read memo
-    MutRef.write memo (HashMap.insert dir pkg tbl)
+  let
+    tbl = MutRef.read memo
+  in MutRef.write memo (HashMap.insert dir pkg tbl)
 
-loadPackageWalk : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check Package)
+loadPackageWalk : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String ->{FsOp, EnvOp, MutOp | r} (Check Package)
 loadPackageWalk memo storeRoot fuel stack depName dir =
   if fuel <= 0 then
     pure (icFuel "pkg")
@@ -577,14 +573,14 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
     in if memStackDir normalized stack then
       pure $ pkgInvalid $ cycleMessage normalized depName stack
     else
-      do
-        cached <- memoLookup memo normalized
-        case cached of
+      let
+        cached = memoLookup memo normalized
+      in case cached of
           Just pkg => if dependencyNameOk depName (packageName pkg) then pure (OkC pkg) else pure $ pkgInvalid $ mismatchMessage depName $ packageName pkg
           Nothing =>
-            do
-              manifestR <- loadManifestAt "${normalized}/vuna.toml"
-              case manifestR of
+            let
+              manifestR = loadManifestAt "${normalized}/vuna.toml"
+            in case manifestR of
                 ErrC e => pure (ErrC e)
                 OkC manifest =>
                   case manifest.manifestName of
@@ -593,22 +589,21 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
                       let
                         name = manifestNameString manifest
                       in if dependencyNameOk depName name then
-                        do
-                          dependencyR <- loadDependencyList memo storeRoot (fuel - 1) ((normalized, name) :: stack) normalized manifest.manifestDependencies
-                          case dependencyR of
+                        let
+                          dependencyR = loadDependencyList memo storeRoot (fuel - 1) ((normalized, name) :: stack) normalized manifest.manifestDependencies
+                        in case dependencyR of
                             ErrC e => pure (ErrC e)
                             OkC dependencies =>
-                              do
-                                builtinR <- loadBuiltinDeps memo storeRoot (fuel - 1) stack name
-                                case builtinR of
+                              let
+                                builtinR = loadBuiltinDeps memo storeRoot (fuel - 1) stack name
+                              in case builtinR of
                                   ErrC e => pure (ErrC e)
                                   OkC builtinDeps =>
-                                    do
-                                      let
-                                        deps2 = append dependencies builtinDeps
-                                        pkg = Package manifest deps2 manifest.manifestAppDependencies manifest.manifestTestDependencies normalized
-                                      _ <- memoInsert memo normalized pkg
-                                      pure (OkC pkg)
+                                    let
+                                      deps2 = append dependencies builtinDeps
+                                      pkg = Package manifest deps2 manifest.manifestAppDependencies manifest.manifestTestDependencies normalized
+                                      _ = memoInsert memo normalized pkg
+                                    in (OkC pkg)
                       else
                         pure $ pkgInvalid $ mismatchMessage depName name
 
@@ -662,7 +657,7 @@ pkgFuelBound : Int
 pkgFuelBound = 1048576
 
 -- 加载 dir/vuna.toml 及其 [dependencies] 路径依赖（递归、含循环检测）。
-export loadPackage : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check Package)
+export loadPackage : {r : Row} -> String ->{FsOp, EnvOp | r} (Check Package)
 loadPackage dir =
   withMutRef emptyPackageMemo (
       \memo =>
@@ -681,17 +676,17 @@ loadPackage dir =
     )
 
 -- ---------------------------------------------------------------- workspace
-loadMembers : {r : Row} -> String -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List Package))
+loadMembers : {r : Row} -> String -> List String ->{FsOp, EnvOp | r} (Check (List Package))
 loadMembers baseDir [] = pure (OkC [])
 loadMembers baseDir (rel :: rest) =
-  do
-    memberR <- loadPackage (joinPath baseDir rel)
-    case memberR of
+  let
+    memberR = loadPackage (joinPath baseDir rel)
+  in case memberR of
       ErrC e => pure (ErrC e)
       OkC memberPackage =>
-        do
-          restR <- loadMembers baseDir rest
-          pure (
+        let
+          restR = loadMembers baseDir rest
+        in (
               case restR of
                 ErrC e => ErrC e
                 OkC memberPackages => OkC (memberPackage :: memberPackages)
@@ -721,20 +716,20 @@ workspaceAllPackages workspace =
 
 -- | 加载 workspace：根 manifest 有 `[package]` 时是根包 + 成员；没有时是虚拟根
 -- （只有成员，`[workspace]` 由 manifest 层强制）。
-export loadWorkspace : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check Workspace)
+export loadWorkspace : {r : Row} -> String ->{FsOp, EnvOp | r} (Check Workspace)
 loadWorkspace rootBaseDir =
   let
     base = normalizePath rootBaseDir
-  in do
-    manifestR <- loadManifestAt "${base}/vuna.toml"
-    case manifestR of
+  in let
+    manifestR = loadManifestAt "${base}/vuna.toml"
+  in case manifestR of
       ErrC e => pure (ErrC e)
       OkC manifest =>
         case manifest.manifestName of
           Nothing =>
-            do
-              membersR <- loadMembers base manifest.manifestMembers
-              pure (
+            let
+              membersR = loadMembers base manifest.manifestMembers
+            in (
                   case membersR of
                     ErrC e => ErrC e
                     OkC members =>
@@ -743,14 +738,14 @@ loadWorkspace rootBaseDir =
                         OkC _ => OkC (Workspace base Nothing members)
                 )
           Just _ =>
-            do
-              rootR <- loadPackage base
-              case rootR of
+            let
+              rootR = loadPackage base
+            in case rootR of
                 ErrC e => pure (ErrC e)
                 OkC root =>
-                  do
-                    membersR <- loadMembers base manifest.manifestMembers
-                    pure (
+                  let
+                    membersR = loadMembers base manifest.manifestMembers
+                  in (
                         case membersR of
                           ErrC e => ErrC e
                           OkC members =>
@@ -759,11 +754,11 @@ loadWorkspace rootBaseDir =
                               OkC _ => OkC (Workspace base (Just root) members)
                       )
 
-export workspacePackages : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List Package))
+export workspacePackages : {r : Row} -> String ->{FsOp, EnvOp | r} (Check (List Package))
 workspacePackages rootBaseDir =
-  do
-    workspaceR <- loadWorkspace rootBaseDir
-    pure (
+  let
+    workspaceR = loadWorkspace rootBaseDir
+  in (
         case workspaceR of
           ErrC e => ErrC e
           OkC workspace => OkC (workspaceAllPackages workspace)
@@ -930,7 +925,7 @@ appOutDirOf baseDir entries entry =
   if length entries <= 1 then baseDir else "${baseDir}/${entry.appEntryBin}"
 
 -- | 路径是否是本包的某个 app 入口文件。
-export contextAppEntryOfPath : {r : Row} -> PackageContext -> String -> Eff (EffLabel FsOp :: r) (Check (Maybe AppEntry))
+export contextAppEntryOfPath : {r : Row} -> PackageContext -> String ->{FsOp | r} (Check (Maybe AppEntry))
 contextAppEntryOfPath ctx path =
   case contextPackageOf ctx of
     Nothing => pure (OkC Nothing)
@@ -941,11 +936,11 @@ appEntryAtPath : String -> AppEntry -> Maybe AppEntry
 appEntryAtPath path entry = if entry.appEntryPath == path then Just entry else Nothing
 
 -- | 路径是否是本包的某个 app 入口文件。
-export packageAppEntryOfPath : {r : Row} -> Package -> String -> Eff (EffLabel FsOp :: r) (Check (Maybe AppEntry))
+export packageAppEntryOfPath : {r : Row} -> Package -> String ->{FsOp | r} (Check (Maybe AppEntry))
 packageAppEntryOfPath pkg path =
-  do
-    entriesR <- packageAppEntries pkg
-    pure (
+  let
+    entriesR = packageAppEntries pkg
+  in (
         case entriesR of
           ErrC e => ErrC e
           OkC entries => OkC $ firstJust $ map (\e => appEntryAtPath path e) entries
@@ -976,7 +971,7 @@ selectAppEntries (Just name) entries =
 -- | 包的入口集合：manifest `[apps]` 的声明；没有 `[apps]` 时只有隐式默认 app。
 -- 默认 app 的入口模块 = `apps/` 根下的 `Apps.Main`。
 -- 没有入口的包是库包（空表）。
-export packageAppEntries : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
+export packageAppEntries : {r : Row} -> Package ->{FsOp | r} (Check (List AppEntry))
 packageAppEntries package =
   let
     declared = package.packageManifest.manifestApps
@@ -986,74 +981,74 @@ packageAppEntries package =
     implicitDefaultAppEntry package
 
 -- | manifest `[apps]` 的逐项解析（默认 app 的入口可省略）。
-declaredAppEntries : {r : Row} -> Package -> List AppSpec -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
+declaredAppEntries : {r : Row} -> Package -> List AppSpec ->{FsOp | r} (Check (List AppEntry))
 declaredAppEntries package [] = pure (OkC [])
 declaredAppEntries package (spec :: rest) =
-  do
-    moduleR <- entryModuleOfSpec package spec
-    case moduleR of
+  let
+    moduleR = entryModuleOfSpec package spec
+  in case moduleR of
       ErrC e => pure (ErrC e)
       OkC moduleName =>
-        do
-          entryR <- appEntryOfModule package spec moduleName
-          case entryR of
+        let
+          entryR = appEntryOfModule package spec moduleName
+        in case entryR of
             ErrC e => pure (ErrC e)
             OkC entry =>
-              do
-                tailR <- declaredAppEntries package rest
-                case tailR of
+              let
+                tailR = declaredAppEntries package rest
+              in case tailR of
                   ErrC e => pure (ErrC e)
                   OkC tail => pure (OkC (entry :: tail))
 
 -- | app 声明的入口模块：显式值优先，默认 app 可省略。
-entryModuleOfSpec : {r : Row} -> Package -> AppSpec -> Eff (EffLabel FsOp :: r) (Check String)
+entryModuleOfSpec : {r : Row} -> Package -> AppSpec ->{FsOp | r} (Check String)
 entryModuleOfSpec package spec =
   case spec.appSpecEntry of
     Just entry => pure (OkC entry)
     Nothing =>
-      do
-        moduleR <- implicitAppModule package
-        case moduleR of
+      let
+        moduleR = implicitAppModule package
+      in case moduleR of
           ErrC e => pure (ErrC e)
           OkC "" => pure (pkgAt1 package.packageManifest.manifestPath spec.appSpecLine (MissingAppEntry spec.appSpecName) spec.appSpecName)
           OkC moduleName => pure (OkC moduleName)
 
 -- | 隐式默认入口模块：`apps/Main.vuna` 存在时是 `Apps.Main`，否则是库包。
-implicitAppModule : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check String)
+implicitAppModule : {r : Row} -> Package ->{FsOp | r} (Check String)
 implicitAppModule package =
-  do
-    appsMain <- fsFileExists "${packageDir package}/apps/Main.vuna"
-    pure (OkC (if appsMain then "${appModulesPrefix}.Main" else ""))
+  let
+    appsMain = fsFileExists "${packageDir package}/apps/Main.vuna"
+  in (OkC (if appsMain then "${appModulesPrefix}.Main" else ""))
 
 -- | 没有 `[apps]` 时的隐式默认 app（没有入口则是库包）。
-implicitDefaultAppEntry : {r : Row} -> Package -> Eff (EffLabel FsOp :: r) (Check (List AppEntry))
+implicitDefaultAppEntry : {r : Row} -> Package ->{FsOp | r} (Check (List AppEntry))
 implicitDefaultAppEntry package =
-  do
-    moduleR <- implicitAppModule package
-    case moduleR of
+  let
+    moduleR = implicitAppModule package
+  in case moduleR of
       ErrC e => pure (ErrC e)
       OkC "" => pure (OkC [])
       OkC moduleName =>
-        do
-          entryR <- appEntryOfModule package (AppSpec defaultAppName Nothing 1) moduleName
-          case entryR of
+        let
+          entryR = appEntryOfModule package (AppSpec defaultAppName Nothing 1) moduleName
+        in case entryR of
             ErrC e => pure (ErrC e)
             OkC entry => pure (OkC [entry])
 
 -- | 入口模块 → `AppEntry`：确认文件存在并给出产物名。
-appEntryOfModule : {r : Row} -> Package -> AppSpec -> String -> Eff (EffLabel FsOp :: r) (Check AppEntry)
+appEntryOfModule : {r : Row} -> Package -> AppSpec -> String ->{FsOp | r} (Check AppEntry)
 appEntryOfModule package spec moduleName =
-  do
-    foundR <- appEntryPathOf package moduleName
-    case foundR of
+  let
+    foundR = appEntryPathOf package moduleName
+  in case foundR of
       ErrC e => pure (ErrC e)
       OkC path =>
-        do
-          exists <- fsFileExists path
-          if exists then pure $ OkC $ AppEntry spec.appSpecName (appBinName (packageName package) spec.appSpecName) moduleName path else pure (pkgAt2 path spec.appSpecLine (AppEntryNotFound moduleName path) moduleName path)
+        let
+          exists = fsFileExists path
+        in if exists then OkC $ AppEntry spec.appSpecName (appBinName (packageName package) spec.appSpecName) moduleName path else (pkgAt2 path spec.appSpecLine (AppEntryNotFound moduleName path) moduleName path)
 
 -- | 入口模块 → 文件路径：按入口模块根 `apps/` 解析。
-appEntryPathOf : {r : Row} -> Package -> String -> Eff (EffLabel FsOp :: r) (Check String)
+appEntryPathOf : {r : Row} -> Package -> String ->{FsOp | r} (Check String)
 appEntryPathOf package moduleName =
   case mapMaybe (\r => rootModulePath r moduleName) (packageAppRoots package) of
     path :: _ => pure (OkC path)
@@ -1093,7 +1088,7 @@ export contextForBuiltin : List Root -> PackageContext
 contextForBuiltin roots = PackageContext "" Nothing roots [] "prelude" False
 
 -- | `apps/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `apps/` 根由 loader 追加。
-export packageAppContext : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+export packageAppContext : {r : Row} -> Package ->{FsOp, EnvOp | r} (Check PackageContext)
 packageAppContext pkg =
   MutRef.withMutRef emptyPackageMemo (
       \memo =>
@@ -1113,16 +1108,16 @@ packageAppContext pkg =
     )
 
 -- ---------------------------------------------------------------- 查找
-findManifestUpMaybe : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+findManifestUpMaybe : {r : Row} -> Int -> String ->{FsOp | r} (Maybe String)
 findManifestUpMaybe fuel dir =
   if fuel <= 0 then
     pure Nothing
   else
-    do
-      exists <- fsFileExists "${dir}/vuna.toml"
-      if exists then pure (Just dir) else findManifestUpMaybeStep (fuel - 1) dir (manifestDir dir)
+    let
+      exists = fsFileExists "${dir}/vuna.toml"
+    in if exists then (Just dir) else findManifestUpMaybeStep (fuel - 1) dir (manifestDir dir)
 
-findManifestUpMaybeStep : {r : Row} -> Int -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+findManifestUpMaybeStep : {r : Row} -> Int -> String -> String ->{FsOp | r} (Maybe String)
 findManifestUpMaybeStep fuel dir parent =
   if fuel <= 0 then
     pure Nothing
@@ -1136,7 +1131,7 @@ findManifestUpMaybeStep fuel dir parent =
 -- 层数 k 满足 2*(k-1) ≤ strLength start——absolute 路径每层至少占「/x」两字符，
 -- 且 normalizePath 已去掉空段/`.`/`..`，所以 2*k ≤ strLength start + 2；
 -- 取 2*strLength start + 4 严格覆盖（含末层 parent==dir 的收尾）。
-export findManifestDirMaybe : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
+export findManifestDirMaybe : {r : Row} -> String ->{FsOp | r} (Maybe String)
 findManifestDirMaybe startDir =
   let
     start = normalizePath startDir
@@ -1144,11 +1139,11 @@ findManifestDirMaybe startDir =
 
 -- `findManifestDir` 保留给 fmt / index 这类「向上找 workspace 根」的工具；
 -- 包上下文一律走 `contextForFile` / `contextForDir`。
-export findManifestDir : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Check String)
+export findManifestDir : {r : Row} -> String ->{FsOp | r} (Check String)
 findManifestDir startDir =
-  do
-    found <- findManifestDirMaybe startDir
-    pure (
+  let
+    found = findManifestDirMaybe startDir
+  in (
         case found of
           Just dir => OkC dir
           Nothing => pkgNoLoc (NoManifestUpward (normalizePath startDir)) [normalizePath startDir]
@@ -1158,7 +1153,7 @@ findManifestDir startDir =
 -- Prelude / Base / Test 只由随编译器安装的 vuna home 决定（home 由可执行文件位置向上查
 -- `lib/vuna/layout` 得到）。没有环境变量覆盖，也不从工作区找同名包：运行中的编译器始终
 -- 使用自己打包时携带的三个库。
-hasManifest : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
+hasManifest : {r : Row} -> String ->{FsOp | r} Bool
 hasManifest dir = fsFileExists "${dir}/vuna.toml"
 
 builtinMissing : String -> String -> Check a
@@ -1169,18 +1164,18 @@ builtinMissing name tried =
     "vuna-test" => pkgNoLoc1 (MissingTest tried) tried
     _ => pkgInvalid "missing bundled package ${name}: ${tried}"
 
-locateBuiltinHome : {r : Row} -> String -> (String -> String) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+locateBuiltinHome : {r : Row} -> String -> (String -> String) ->{FsOp, EnvOp | r} (Check String)
 locateBuiltinHome name dirOf =
-  do
-    home <- vunaHomeEff
-    case home of
+  let
+    home = vunaHomeEff
+  in case home of
       Nothing => pure $ builtinMissing name "lib/vuna/packages/${builtinDirName name} (no vuna home next to the executable)"
       Just h =>
         let
           dir = dirOf h
-        in do
-          exists <- hasManifest dir
-          if exists then pure (OkC dir) else pure $ builtinMissing name dir
+        in let
+          exists = hasManifest dir
+        in if exists then (OkC dir) else builtinMissing name dir
 
 builtinDirName : String -> String
 builtinDirName "vuna-prelude" = "prelude"
@@ -1188,7 +1183,7 @@ builtinDirName "vuna-base" = "base"
 builtinDirName "vuna-test" = "test"
 builtinDirName name = name
 
-locateBuiltin : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+locateBuiltin : {r : Row} -> String ->{FsOp, EnvOp | r} (Check String)
 locateBuiltin name =
   case name of
     "vuna-prelude" => locateBuiltinHome name preludeDirOf
@@ -1197,36 +1192,36 @@ locateBuiltin name =
     _ => pure $ pkgInvalid "unknown bundled package: ${name}"
 
 -- 内置包的目录探测是动作（零参顶层值会在模块初始化时求值），调用方传 Unit 触发。
-export locatePrelude : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+export locatePrelude : {r : Row} -> Unit ->{FsOp, EnvOp | r} (Check String)
 locatePrelude _ = locateBuiltin "vuna-prelude"
 
-export locateBase : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+export locateBase : {r : Row} -> Unit ->{FsOp, EnvOp | r} (Check String)
 locateBase _ = locateBuiltin "vuna-base"
 
-export locateTest : {r : Row} -> Unit -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check String)
+export locateTest : {r : Row} -> Unit ->{FsOp, EnvOp | r} (Check String)
 locateTest _ = locateBuiltin "vuna-test"
 
 -- 加载某个包自动注入的内置依赖（按 builtinDepsFor 固定顺序）。
-loadBuiltinDeps : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check (List Package))
+loadBuiltinDeps : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String ->{FsOp, EnvOp, MutOp | r} (Check (List Package))
 loadBuiltinDeps memo storeRoot fuel stack ownerName =
   loadBuiltinNames memo storeRoot fuel stack (builtinDepsFor ownerName)
 
-loadBuiltinNames : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> List String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: MutOp :: r) (Check (List Package))
+loadBuiltinNames : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> List String ->{FsOp, EnvOp, MutOp | r} (Check (List Package))
 loadBuiltinNames memo storeRoot fuel stack [] = pure (OkC [])
 loadBuiltinNames memo storeRoot fuel stack (name :: rest) =
-  do
-    dirR <- locateBuiltin name
-    case dirR of
+  let
+    dirR = locateBuiltin name
+  in case dirR of
       ErrC e => pure (ErrC e)
       OkC dir =>
-        do
-          pkgR <- loadPackageWalk memo storeRoot (fuel - 1) stack (Just name) dir
-          case pkgR of
+        let
+          pkgR = loadPackageWalk memo storeRoot (fuel - 1) stack (Just name) dir
+        in case pkgR of
             ErrC e => pure (ErrC e)
             OkC pkg =>
-              do
-                moreR <- loadBuiltinNames memo storeRoot (fuel - 1) stack rest
-                pure (
+              let
+                moreR = loadBuiltinNames memo storeRoot (fuel - 1) stack rest
+              in (
                     case moreR of
                       ErrC e => ErrC e
                       OkC more => OkC (pkg :: more)
@@ -1236,11 +1231,11 @@ loadBuiltinNames memo storeRoot fuel stack (name :: rest) =
 -- ad-hoc 上下文：不属于任何包的文件。包名为空串（效果内建
 -- 仍被拒绝），模块根只有 base/lib，导出限制沿用 base 的 [export].modules。
 -- 入口能力为空（base 模块根各自携带 base manifest 的能力，不受影响）。
-adhocContext : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+adhocContext : {r : Row} -> String ->{FsOp, EnvOp | r} (Check PackageContext)
 adhocContext base =
-  do
-    packageR <- loadPackage base
-    pure (
+  let
+    packageR = loadPackage base
+  in (
         case packageR of
           ErrC e => ErrC e
           OkC package => OkC (PackageContext "" Nothing (packageRoots package) [] "" False)
@@ -1249,55 +1244,55 @@ adhocContext base =
 -- 从 start（已绝对化的目录）向上找最近 manifest；找不到 → ad-hoc 上下文。
 -- manifest 非法（解析/校验失败）必须报错，不回退到 ad-hoc 上下文。最近的 manifest 是虚拟
 -- workspace 根（没有 `[package]`）时给 workspace 上下文：成员包各自的 lib 是模块根。
-contextAt : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+contextAt : {r : Row} -> String ->{FsOp, EnvOp | r} (Check PackageContext)
 contextAt start =
-  do
-    found <- findManifestDirMaybe start
-    case found of
+  let
+    found = findManifestDirMaybe start
+  in case found of
       Just dir =>
-        do
-          manifestR <- loadManifestAt "${dir}/vuna.toml"
-          case manifestR of
+        let
+          manifestR = loadManifestAt "${dir}/vuna.toml"
+        in case manifestR of
             ErrC e => pure (ErrC e)
             OkC manifest =>
               case manifest.manifestName of
                 Nothing =>
-                  do
-                    workspaceR <- loadWorkspace dir
-                    pure (
+                  let
+                    workspaceR = loadWorkspace dir
+                  in (
                         case workspaceR of
                           ErrC e => ErrC e
                           OkC workspace => OkC (workspaceContext workspace)
                       )
                 Just _ =>
-                  do
-                    packageR <- loadPackage dir
-                    pure (
+                  let
+                    packageR = loadPackage dir
+                  in (
                         case packageR of
                           ErrC e => ErrC e
                           OkC package => OkC (packageContext package)
                       )
       Nothing =>
-        do
-          baseR <- locateBase MkUnit
-          case baseR of
+        let
+          baseR = locateBase MkUnit
+        in case baseR of
             ErrC e => pure (ErrC e)
             OkC base => adhocContext base
 
 -- 文件入口：相对路径先按 cwd 绝对化，再从文件所在目录向上找最近 vuna.toml。
 -- 路径位于 `<pkg>/tests/` 下时改用测试上下文（`packageTestContext`）。
-export contextForFile : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+export contextForFile : {r : Row} -> String ->{FsOp, EnvOp | r} (Check PackageContext)
 contextForFile path =
-  do
-    absolute <- absolutePath path
-    ctxR <- contextAt (manifestDir absolute)
-    case ctxR of
+  let
+    absolute = absolutePath path
+    ctxR = contextAt (manifestDir absolute)
+  in case ctxR of
       ErrC e => pure (ErrC e)
       OkC ctx => contextWithAppOrTest absolute ctx
 
 -- | 按文件位置细化作用域：`<pkg>/apps/` 用 app 上下文（含 `[app-dependencies]`），
 -- `<pkg>/tests/` 用测试上下文，其余保持普通包上下文。
-contextWithAppOrTest : {r : Row} -> String -> PackageContext -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+contextWithAppOrTest : {r : Row} -> String -> PackageContext ->{FsOp, EnvOp | r} (Check PackageContext)
 contextWithAppOrTest absolute ctx =
   case contextPackageOf ctx of
     Nothing => pure (OkC ctx)
@@ -1316,11 +1311,11 @@ isUnderAppDir pkg path =
 -- 目录位于 `<pkg>/tests` 下时同样使用测试上下文。
 -- 「显式包目录」语义（check/compile/build 的目录参数）不用本函数，而是直接
 -- `loadPackage`：只认该目录自己的 vuna.toml，不向上搜索。
-export contextForDir : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+export contextForDir : {r : Row} -> String ->{FsOp, EnvOp | r} (Check PackageContext)
 contextForDir dir =
-  do
-    absolute <- absolutePath dir
-    ctxR <- contextAt absolute
-    case ctxR of
+  let
+    absolute = absolutePath dir
+    ctxR = contextAt absolute
+  in case ctxR of
       ErrC e => pure (ErrC e)
       OkC ctx => contextWithTestIfUnder absolute ctx

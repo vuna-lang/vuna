@@ -19,7 +19,7 @@ export buildVersionFileName : String
 buildVersionFileName = "build-version"
 
 -- | 读自身二进制旁的 `build-version`；缺失时回退 `vunaVersion`。
-export buildVersionEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String
+export buildVersionEff : {r : Row} ->{FsOp, EnvOp | r} String
 buildVersionEff =
   do
     home <- vunaHomeEff
@@ -32,14 +32,14 @@ buildVersionEff =
     pure (Maybe.fromMaybe vunaVersion found)
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
-readFirst : {r : Row} -> List String -> Eff (EffLabel FsOp :: r) (Maybe String)
+readFirst : {r : Row} -> List String ->{FsOp | r} (Maybe String)
 readFirst [] = pure Nothing
 readFirst (path :: rest) =
-  do
-    exists <- fsFileExists path
-    if exists then
-      do
-        text <- fsReadFile path
-        pure $ Just $ String.trim text
+  let
+    exists = fsFileExists path
+  in if exists then
+      let
+        text = fsReadFile path
+      in Just $ String.trim text
     else
       readFirst rest

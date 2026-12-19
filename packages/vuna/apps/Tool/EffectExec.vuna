@@ -25,92 +25,92 @@ effectBinaryName : String
 effectBinaryName = "vuna-effect"
 
 -- | 内部：`VUNA_EFFECT_TARGET` 选目标（缺省 `native`）。只给夹具 / 排障用，产品面没有 flag。
-effectTargetEff : {r : Row} -> Int -> Eff (EffLabel EnvOp :: r) String
+effectTargetEff : {r : Row} -> Int ->{EnvOp | r} String
 effectTargetEff _ =
-  do
-    env <- envGetEnv "VUNA_EFFECT_TARGET"
-    pure (if env == "" then "native" else env)
+  let
+    env = envGetEnv "VUNA_EFFECT_TARGET"
+  in (if env == "" then "native" else env)
 
 -- | 编译并运行一段入口源码，返回进程退出码（非 0 是程序结果，不是工具失败）。
-export runEffectSource : {r : Row} -> PackageContext -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+export runEffectSource : {r : Row} -> PackageContext -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runEffectSource ctx source printResult =
-  do
-    target <- effectTargetEff 0
-    runEffectOn target ctx source printResult
+  let
+    target = effectTargetEff 0
+  in runEffectOn target ctx source printResult
 
 -- | 内部：按目标分派；未知目标明确报错（不静默回落 native）。
-runEffectOn : {r : Row} -> String -> PackageContext -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+runEffectOn : {r : Row} -> String -> PackageContext -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runEffectOn "native" ctx source printResult = runNativeEffect ctx source printResult
 runEffectOn target _ _ _ = pure (err "VUNA_EFFECT_TARGET: unsupported target `${target}` (native)")
 
 -- | 内部：native 目标——合成包后走 `$VUNA build --target native`。
-runNativeEffect : {r : Row} -> PackageContext -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+runNativeEffect : {r : Row} -> PackageContext -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runNativeEffect ctx source _ =
-  do
-    base <- tempBase 0
-    now <- clockNow
-    dir <- freshTempDir 1000 "${base}/vuna-effect-native-${strFromInt now}"
-    _ <- fsMakeDir dir
-    prepared <- prepareEffectPackage ctx source "${dir}/src"
-    case prepared of
+  let
+    base = tempBase 0
+    now = clockNow
+    dir = freshTempDir 1000 "${base}/vuna-effect-native-${strFromInt now}"
+    _ = fsMakeDir dir
+    prepared = prepareEffectPackage ctx source "${dir}/src"
+  in case prepared of
       ErrC e => cleanupDir dir (ErrC e)
       OkC _ =>
-        do
-          code <- packEffectPackage "${dir}/src/pkg" "${dir}/out"
-          if code /= 0 then
+        let
+          code = packEffectPackage "${dir}/src/pkg" "${dir}/out"
+        in if code /= 0 then
             cleanupDir dir (err "native effect build failed: `vuna build` exited ${strFromInt code}")
           else
-            do
-              runCode <- childRunIn "${dir}/out" ["bin/${effectBinaryName}"]
-              cleanupDir dir (OkC runCode)
+            let
+              runCode = childRunIn "${dir}/out" ["bin/${effectBinaryName}"]
+            in cleanupDir dir (OkC runCode)
 
 -- | 内部：子进程 `$VUNA build --target native --out OUT PKG`（输出布局 `OUT/bin/<包名>`）。
-packEffectPackage : {r : Row} -> String -> String -> Eff (EffLabel EnvOp :: EffLabel ProcessOp :: r) Int
+packEffectPackage : {r : Row} -> String -> String ->{EnvOp, ProcessOp | r} Int
 packEffectPackage pkgDir outDir =
-  do
-    vunaEnv <- envGetEnv "VUNA"
-    let prog = if vunaEnv == "" then "vuna" else vunaEnv
-    childRunIn "." [prog, "build", pkgDir, "--target", "native", "--out", outDir]
+  let
+    vunaEnv = envGetEnv "VUNA"
+    prog = if vunaEnv == "" then "vuna" else vunaEnv
+  in childRunIn "." [prog, "build", pkgDir, "--target", "native", "--out", outDir]
 
 -- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/apps/Main.vuna`）并加载上下文。
-prepareEffectPackage : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check PackageContext)
+prepareEffectPackage : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check PackageContext)
 prepareEffectPackage ctx source srcRoot =
-  do
-    manifest <- effectManifest ctx
-    _ <- fsMakeDir srcRoot
-    _ <- fsMakeDir "${srcRoot}/pkg"
-    _ <- fsMakeDir "${srcRoot}/pkg/apps"
-    _ <- fsWriteFile "${srcRoot}/pkg/vuna.toml" manifest
-    _ <- fsWriteFile "${srcRoot}/pkg/apps/Main.vuna" source
-    contextForDir "${srcRoot}/pkg"
+  let
+    manifest = effectManifest ctx
+    _ = fsMakeDir srcRoot
+    _ = fsMakeDir "${srcRoot}/pkg"
+    _ = fsMakeDir "${srcRoot}/pkg/apps"
+    _ = fsWriteFile "${srcRoot}/pkg/vuna.toml" manifest
+    _ = fsWriteFile "${srcRoot}/pkg/apps/Main.vuna" source
+  in contextForDir "${srcRoot}/pkg"
 
 -- | 删除私有构建目录后返回结果。
-cleanupDir : {r : Row} -> String -> Check Int -> Eff (EffLabel ProcessOp :: r) (Check Int)
+cleanupDir : {r : Row} -> String -> Check Int ->{ProcessOp | r} (Check Int)
 cleanupDir dir result =
-  do
-    _ <- childRunIn "/" ["rm", "-rf", dir]
-    pure result
+  let
+    _ = childRunIn "/" ["rm", "-rf", dir]
+  in result
 
 -- | 内部：临时目录根：`$TMPDIR`（去尾部 `/`），没有就用 `/tmp`。
-export tempBase : {r : Row} -> Int -> Eff (EffLabel EnvOp :: r) String
+export tempBase : {r : Row} -> Int ->{EnvOp | r} String
 tempBase _ =
-  do
-    env <- envGetEnv "TMPDIR"
-    pure
+  let
+    env = envGetEnv "TMPDIR"
+  in pure
       (if env == "" then "/tmp" else if endsWith "/" env then substring 0 (byteLength env - 1) env else env)
 
 -- | 内部：从 `base-fuel` 往下找第一个不存在的目录名；`fuel` 用完就退回 `base`。
-export freshTempDir : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: r) String
+export freshTempDir : {r : Row} -> Int -> String ->{FsOp | r} String
 freshTempDir fuel base =
   if fuel <= 0 then
     pure base
   else
-    do
-      exists <- fsFileExists "${base}-${fuel}"
-      if exists then freshTempDir (fuel - 1) base else pure "${base}-${fuel}"
+    let
+      exists = fsFileExists "${base}-${fuel}"
+    in if exists then freshTempDir (fuel - 1) base else "${base}-${fuel}"
 
 -- | 内部：上下文依赖根 → 临时包的 `[dependencies]` 条目（包名 → 包目录）。
-effectDeps : {r : Row} -> PackageContext -> Eff (EffLabel EnvOp :: r) (List (String, String))
+effectDeps : {r : Row} -> PackageContext ->{EnvOp | r} (List (String, String))
 effectDeps ctx =
   case contextRoots ctx of
     [] => pure []
@@ -120,11 +120,11 @@ effectDeps ctx =
       else
         mapEff effectDep (drop 1 roots)
 
-effectDep : {r : Row} -> Root -> Eff (EffLabel EnvOp :: r) (String, String)
+effectDep : {r : Row} -> Root ->{EnvOp | r} (String, String)
 effectDep root =
-  do
-    dir <- absoluteDir $ rootPackageDir $ rootDir root
-    pure (rootName root, dir)
+  let
+    dir = absoluteDir $ rootPackageDir $ rootDir root
+  in (rootName root, dir)
 
 -- | 内部：模块根固定是 `<包目录>/lib`；去掉后缀得到包目录（manifest 的 `[dependencies]`
 -- 吃包目录）。
@@ -132,11 +132,11 @@ rootPackageDir : String -> String
 rootPackageDir dir = if endsWith "/lib" dir then substring 0 (byteLength dir - 4) dir else dir
 
 -- | 内部：相对路径按 cwd 补成绝对路径（合成包不在调用方的工作目录下）。
-absoluteDir : {r : Row} -> String -> Eff (EffLabel EnvOp :: r) String
+absoluteDir : {r : Row} -> String ->{EnvOp | r} String
 absoluteDir dir =
-  do
-    cwd <- envGetCwd
-    pure (if startsWith "/" dir then dir else "${cwd}/${dir}")
+  let
+    cwd = envGetCwd
+  in (if startsWith "/" dir then dir else "${cwd}/${dir}")
 
 -- | 内部：TOML 双引号字符串。
 tomlQuote : String -> String
@@ -164,10 +164,10 @@ depsSection deps = """
 ${join "" (map depLine deps)}"""
 
 -- | 内部：合成包的 manifest 文本：`[package]` 段 + 从调用方上下文继承的依赖。
-effectManifest : {r : Row} -> PackageContext -> Eff (EffLabel EnvOp :: r) String
+effectManifest : {r : Row} -> PackageContext ->{EnvOp | r} String
 effectManifest ctx =
-  do
-    deps <- effectDeps ctx
-    pure ("""[package]
+  let
+    deps = effectDeps ctx
+  in ("""[package]
 name = ${tomlQuote effectPackageName}
 ${depsSection deps}""")

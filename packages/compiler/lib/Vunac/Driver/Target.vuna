@@ -37,30 +37,30 @@ import Base.Effect.Process as EffProcess
 
 -- | 按目标名编译：检查 + Lowering，再把 IR 交给后端（当前只有进程内 native）。
 --   默认 O2（测试 / 旧调用方不需要知道级别）。
-export compileBackend : {r : Row} -> PackageContext -> String -> String -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
+export compileBackend : {r : Row} -> PackageContext -> String -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
 compileBackend ctx target entry printResult outDir =
   compileBackendWith PassTable.Opt2 ctx target entry printResult outDir
 
-export compileBackendWith : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
+export compileBackendWith : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
 compileBackendWith level ctx target entry printResult outDir =
   compileBackendWithObs level ctx target entry printResult outDir False
 
 -- | 归因构建：`forceObs` 为真时把分配入口计数编进 native 产物（`--obs-sample`）。
-export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Bool -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
+export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Bool ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
 compileBackendWithObs level ctx target entry printResult outDir forceObs =
-  do
-    _ <- ensureDirPath outDir
+  let
+    _ = ensureDirPath outDir
     -- 与 elab 共用同一条接口摘要 / 增量装配路径：build 直接复用 elab 写下的缓存，
     -- 也把本次精化结果写回同一份接口缓存。
-    checked <- elabTargetChecked ctx (TargetEntry entry)
-    case checked of
+    checked = elabTargetChecked ctx (TargetEntry entry)
+  in case checked of
       ErrC e => pure (ErrC e)
       OkC pair =>
-        do
-          let program = (secondOf pair).checkedProgram
-          let entryMain = fromMaybe "" program.dtProgEntryMain
-          lowered <- lowerProgramForCodegenEff ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
-          case lowered of
+        let
+          program = (secondOf pair).checkedProgram
+          entryMain = fromMaybe "" program.dtProgEntryMain
+          lowered = lowerProgramForCodegenEff ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
+        in case lowered of
             ErrC e => pure (ErrC e)
             OkC loweredProgram => dispatch level ctx target (forceObsProgram forceObs loweredProgram) printResult outDir
 
@@ -74,24 +74,24 @@ lowerProgramForCodegen False entryMain datas defs globals =
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env))
 
 -- | codegen 的 Eff 入口：读装配 / 缓存开关；`VUNA_IR_CACHE=1` 时启用模块 `IrUnit` 复用。
-export lowerProgramForCodegenEff : {r : Row} -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check IrProgram)
+export lowerProgramForCodegenEff : {r : Row} -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{FsOp, EnvOp, ProcessOp | r} (Check IrProgram)
 lowerProgramForCodegenEff ctx entryMain datas defs globals =
-  do
-    assembly <- envGetEnv (envVarName EVIrAssembly)
-    if assembly == "0" then
+  let
+    assembly = envGetEnv (envVarName EVIrAssembly)
+  in if assembly == "0" then
       pure (lowerProgramForCodegen True entryMain datas defs globals)
     else
-      do
-        cache <- envGetEnv (envVarName EVIrCache)
-        if cache == "1" then
-          do
-            mods <- ifaceModsWithoutClockEff ctx
-            lowerProgramCachedEff ctx entryMain mods datas defs globals
+      let
+        cache = envGetEnv (envVarName EVIrCache)
+      in if cache == "1" then
+          let
+            mods = ifaceModsWithoutClockEff ctx
+          in lowerProgramCachedEff ctx entryMain mods datas defs globals
         else
           pure (lowerProgramForCodegen False entryMain datas defs globals)
 
 -- | 模块级 lowering + `IrUnit` 缓存：命中的单元直接复用，未命中的现场 lowering 后写回。
-lowerProgramCachedEff : {r : Row} -> PackageContext -> String -> List ClosureMod -> List DtData -> List DtDef -> List (String, Term) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check IrProgram)
+lowerProgramCachedEff : {r : Row} -> PackageContext -> String -> List ClosureMod -> List DtData -> List DtDef -> List (String, Term) ->{FsOp, EnvOp | r} (Check IrProgram)
 lowerProgramCachedEff ctx entryMain mods datas defs globals =
   case mkLwEnv datas defs globals "" of
     ErrC e => pure (ErrC e)
@@ -101,14 +101,14 @@ lowerProgramCachedEff ctx entryMain mods datas defs globals =
       in case checkProgramOf env of
         ErrC e => pure (ErrC e)
         OkC _ =>
-          do
-            unitsR <-
+          let
+            unitsR =
               loadUnitsEff
                 ctx
                 mods
                 env
                 (moduleBucketsOf (prefixOfName env.lwEntryMain) env.lwDatas env.lwDefs)
-            pure (
+          in (
                 case unitsR of
                   ErrC e => ErrC e
                   OkC units =>
@@ -118,32 +118,32 @@ lowerProgramCachedEff ctx entryMain mods datas defs globals =
               )
 
 -- | 逐单元取缓存或 lowering；miss 成功后立即写回（内容不变时写入为 0）。
-loadUnitsEff : {r : Row} -> PackageContext -> List ClosureMod -> LwEnv -> List (String, List DtData, List DtDef) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (List (String, IrUnit)))
+loadUnitsEff : {r : Row} -> PackageContext -> List ClosureMod -> LwEnv -> List (String, List DtData, List DtDef) ->{FsOp, EnvOp | r} (Check (List (String, IrUnit)))
 loadUnitsEff ctx mods env [] = pure (OkC [])
 loadUnitsEff ctx mods env (bucket :: rest) =
-  do
-    p <- loadUnitEff ctx mods env bucket
-    case p of
+  let
+    p = loadUnitEff ctx mods env bucket
+  in case p of
       ErrC e => pure (ErrC e)
       OkC unit =>
-        do
-          r <- loadUnitsEff ctx mods env rest
-          pure (
+        let
+          r = loadUnitsEff ctx mods env rest
+        in (
               case r of
                 ErrC e => ErrC e
                 OkC units => OkC (unit :: units)
             )
 
 -- | 单个装配单元：有同名闭包模块时按 `cmAddr` 查缓存，否则只做现场 lowering。
-loadUnitEff : {r : Row} -> PackageContext -> List ClosureMod -> LwEnv -> (String, List DtData, List DtDef) -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check (String, IrUnit))
+loadUnitEff : {r : Row} -> PackageContext -> List ClosureMod -> LwEnv -> (String, List DtData, List DtDef) ->{FsOp, EnvOp | r} (Check (String, IrUnit))
 loadUnitEff ctx mods env (bucket@(name, _datas, _defs)) =
   case findModByName name mods of
     Nothing => pure (lowerModuleUnitOf env bucket)
     Just m =>
-      do
-        let key = irUnitKeyOf m
-        cached <- readIrUnitOfModEff ctx m key
-        case cached of
+      let
+        key = irUnitKeyOf m
+        cached = readIrUnitOfModEff ctx m key
+      in case cached of
           Just unit =>
             let
               _ = log! "debug" "ir-cache-hit ${name}"
@@ -154,9 +154,9 @@ loadUnitEff ctx mods env (bucket@(name, _datas, _defs)) =
             in case lowerModuleUnitOf env bucket of
               ErrC e => pure (ErrC e)
               OkC unit =>
-                do
-                  _ <- writeIrUnitOfModEff ctx m key (secondOf unit)
-                  pure (OkC unit)
+                let
+                  _ = writeIrUnitOfModEff ctx m key (secondOf unit)
+                in (OkC unit)
 
 -- | 装配单元名 → 闭包模块（单元名就是模块名；同名的依赖包模块在 loader 侧已消歧）。
 findModByName : String -> List ClosureMod -> Maybe ClosureMod
@@ -167,7 +167,7 @@ forceObsProgram : Bool -> IrProgram -> IrProgram
 forceObsProgram False p = p
 forceObsProgram True p = { p | irProgShared = { p.irProgShared | irSharedObsSites = True } }
 
-dispatch : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
+dispatch : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
 dispatch level ctx "native" program printResult outDir =
   runNativeBackend level ctx program printResult outDir
 dispatch _level _ctx target _program _printResult _outDir =
@@ -176,7 +176,7 @@ dispatch _level _ctx target _program _printResult _outDir =
 -- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
 -- 与插件同一实现（`Module.buildWith` + `Render.renderFiles`），`VUNA_STAGE_CHECK=all`
 -- 的逐步校验语义保留。统一在这里剥位置标注并做目标能力校验，CLI 与测试入口共用。
-export runNativeBackend : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
+export runNativeBackend : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
 runNativeBackend level ctx program printResult outDir =
   let
     program0 = stripLocProgram program
@@ -203,18 +203,18 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
-emitNativeProgram : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check (List String, List Diagnostic))
+emitNativeProgram : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
 emitNativeProgram level ctx program printResult outDir =
-  do
-    stage <- envGetEnv (envVarName EVStageCheck)
-    cacheSwitch <- envGetEnv (envVarName EVNativeUnitCacheOff)
-    identity <- cacheTagEff
-    let
+  let
+    stage = envGetEnv (envVarName EVStageCheck)
+    cacheSwitch = envGetEnv (envVarName EVNativeUnitCacheOff)
+    identity = cacheTagEff
+  in let
       useCache = cacheSwitch /= "1"
-    in do
-      mods <- if useCache then ifaceModsWithoutClockEff ctx else pure []
-      cached <- if useCache then readNativeCachesEff ctx mods else pure []
-      let
+    in let
+      mods = if useCache then ifaceModsWithoutClockEff ctx else []
+      cached = if useCache then readNativeCachesEff ctx mods else []
+    in let
         fullChecks = stage == "all"
         salt = "${identity}|${strFromInt (optLevelToInt level)}"
       in case NativeModule.buildWithLevelCache level fullChecks salt cached program printResult of
@@ -222,28 +222,28 @@ emitNativeProgram level ctx program printResult outDir =
         NativeModel.NativeOk mod =>
           let
             files = NativeRender.renderFiles mod
-          in do
-            _ <- writeNativeFiles outDir files
-            _ <- writeNativeCachesEff ctx mods files mod.npUnitWrites
-            pure (OkC (map firstOf files, NativePlugin.entryCapabilityWarnings "native" program))
+          in let
+            _ = writeNativeFiles outDir files
+            _ = writeNativeCachesEff ctx mods files mod.npUnitWrites
+          in (OkC (map firstOf files, NativePlugin.entryCapabilityWarnings "native" program))
 
 -- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
-readNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (List (String, NativeUnitCache))
+readNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod ->{FsOp, EnvOp | r} (List (String, NativeUnitCache))
 readNativeCachesEff ctx mods = mapMaybeEff (readNativeCacheOne ctx) mods
 
 -- | 读一个模块的 native 产物；缺失 / 损坏按没命中处理。
-readNativeCacheOne : {r : Row} -> PackageContext -> ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Maybe (String, NativeUnitCache))
+readNativeCacheOne : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} (Maybe (String, NativeUnitCache))
 readNativeCacheOne ctx m =
-  do
-    c <- readNativeUnitEff ctx m
-    pure (
+  let
+    c = readNativeUnitEff ctx m
+  in (
         case c of
           Just u => Just (m.cmName, u)
           Nothing => Nothing
       )
 
 -- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
-writeNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Int
+writeNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite ->{FsOp, EnvOp | r} Int
 writeNativeCachesEff _ _ _ [] = pure 0
 writeNativeCachesEff ctx mods files (w :: rest) =
   case findModByName w.nuwModule mods of
@@ -252,23 +252,23 @@ writeNativeCachesEff ctx mods files (w :: rest) =
       case lookupPair (nativeFileOfKey w.nuwModule) files of
         Nothing => writeNativeCachesEff ctx mods files rest
         Just text =>
-          do
-            let runtimeLines = concatMap NativeRender.renderFunc w.nuwRuntimeFuncs
-            _ <-
+          let
+            runtimeLines = concatMap NativeRender.renderFunc w.nuwRuntimeFuncs
+            _ =
               writeNativeUnitEff
                 ctx
                 m
                 (NativeUnitCache w.nuwKey text w.nuwClosures w.nuwRefs runtimeLines)
-            writeNativeCachesEff ctx mods files rest
+          in writeNativeCachesEff ctx mods files rest
 
 -- | 把后端文件集写到 `outDir`（父目录按需创建；路径是后端给的相对路径）。
-writeNativeFiles : {r : Row} -> String -> List (String, String) -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
+writeNativeFiles : {r : Row} -> String -> List (String, String) ->{FsOp, ProcessOp | r} Int
 writeNativeFiles _ [] = pure 0
 writeNativeFiles outDir (f :: rest) =
-  do
-    _ <- ensureDirPath (parentOfPath "${outDir}/${firstOf f}")
-    _ <- fsWriteFile "${outDir}/${firstOf f}" (secondOf f)
-    writeNativeFiles outDir rest
+  let
+    _ = ensureDirPath (parentOfPath "${outDir}/${firstOf f}")
+    _ = fsWriteFile "${outDir}/${firstOf f}" (secondOf f)
+  in writeNativeFiles outDir rest
 
 -- | 别名：`@ir@at` 标注的剥离入口（其它目标用）。
 stripLocProgram : IrProgram -> IrProgram
