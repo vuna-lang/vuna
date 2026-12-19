@@ -200,15 +200,13 @@ export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -
 runProjectParIOWith sink opts cost env p =
   let
     selected = casesOf (selectProject opts p)
-  in do
-    res <- runRowPure (runProjectWithOn (liftProgress sink) runHostReal opts env ({ p | projectCases = selected }))
-    case res of
-      Err e =>
-        do
-          let failures = rowFailures selected e
-          _ <- notifyResults (closeProgress sink) 1 failures
-          pure failures
-      Ok rs => pure rs
+  in runRowPure (runProjectWithOn (liftProgress sink) runHostReal opts env ({ p | projectCases = selected })) >>= \res =>
+      case res of
+        Err e =>
+          let
+            failures = rowFailures selected e
+          in notifyResults (closeProgress sink) 1 failures >>= \_ => pure failures
+        Ok rs => pure rs
 
 -- | 内部：顺序路径的回调提升到标准行（`runConsoleIn` 就地收口 console）。
 liftProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult ->{EffMut.MutOp, EffFs.FsOp, EffConsole.ConsoleOp, EffClock.ClockOp, EffEnv.EnvOp, EffProcess.ProcessOp} Unit

@@ -14,9 +14,9 @@ s1 = { a = True, x = 7 }
 s2 : ({ x : Int, y : Int })
 s2 = { x = 10, y = 20 }
 
-main : Eff [ConsoleOp] Int
-main =
-  do
-    let q = narrow s2
-    _ <- consolePrint "${getX s1} ${getX s2} ${q.x}\n"
-    pure 0
+main : () ->{ConsoleOp} Int
+main () =
+  let
+    q = narrow s2
+    _ = consolePrint "${getX s1} ${getX s2} ${q.x}\n"
+  in 0

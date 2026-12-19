@@ -5193,7 +5193,7 @@ isRigidHeadValue ec v =
 
 -- | 剩余显式 Pi 的个数（隐式 binder 跳过；遇到非 Pi 停止）。hint 只在「剩余实参正好覆盖
 -- 这条 Pi 链」时可用：否则 strip 后的残余是中间结果的元变量，而期望类型对应的是整个应用
--- 的最终类型（`runPure x 3` 的第一实参处 `runPure` 的结果是 `Int -> b`，不是 `b`）。
+-- 的最终类型（`runMain x 3` 的第一实参处 `runMain` 的结果是 `Int -> b`，不是 `b`）。
 remainingExplicitPis : Int -> Ctx -> Ec -> Value -> Int
 remainingExplicitPis fuel ctx ec v =
   if fuel <= 0 then
@@ -5274,7 +5274,7 @@ inferEFuelHint fuel globals ctx ec expr expected =
 -- ---------------------------------------------------------------
 -- 期望类型是 `Eff [] a`、实际类型是 `Eff r a`（r 为具体非空行）时，报
 -- `TC_UnhandledEffects` 并列出标签，而不是裸的 `TC_TypeMismatch`。
--- 触发位置不限于 `runPure`：任何要求 Nil 行的期望都适用。
+-- 触发位置不限于 `runMain`：任何要求 Nil 行的期望都适用。
 -- | 从 `Eff row a` 值里取出 (row, a)；不是 Eff 应用返回 Nothing。
 effRowAndResult : Value -> Maybe (Value, Value)
 effRowAndResult (VNeutral (NGlobal g (r :: a :: _))) =

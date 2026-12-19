@@ -1279,7 +1279,7 @@ execWrapperSource sctx sidecar =
         ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
   in join
     ""
-    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scName}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
+    [imports, "\nmain : () ->{ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scName}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
 
 -- | 内部：`ExecCase` 字面量。
 execCaseLiteral : SideCtx -> CaseToml.Sidecar -> String
@@ -2250,7 +2250,7 @@ bundleWrapperSource specs =
     entries = bundleEntries 0 specs
   in join
     ""
-    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n  runCaseBundle [\n", join ",\n" entries, "\n  ]\n"]
+    [imports, "\nmain : () ->{ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp} String\nmain () =\n  runCaseBundle [\n", join ",\n" entries, "\n  ]\n"]
 
 -- | bundle wrapper 的别名 import 行。
 bundleImportLines : Int -> List PkgTestSpec -> String
@@ -2292,7 +2292,7 @@ caseWrapperSource spec cases =
     entries = map caseEntry cases
   in join
     ""
-    [imports, "\nmain : Eff [ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp] String\nmain =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
+    [imports, "\nmain : () ->{ConsoleOp, ProcessOp, ClockOp, FsOp, EnvOp} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
 
 caseEntry : TCaseModule.ModuleCaseSpec -> String
 caseEntry c = "    Case \"${escapeStr c.mcName}\" (${metaLiteral c.mcMeta}) Ready M.${c.mcBinding}"

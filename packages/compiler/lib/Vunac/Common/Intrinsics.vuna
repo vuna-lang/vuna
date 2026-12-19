@@ -519,12 +519,8 @@ mainShowDefName = "@vuna@main_show"
 export mainEntryDefName : String
 mainEntryDefName = "@vuna@main_entry"
 
--- | 关闭动作入口（`Base.Effect.Kernel.runPure : Eff [] a -> a`）的 canonical 名（协议常量）。
-export effRunName : String
-effRunName = langItemText LiEffRunName
-
 -- | main 入口的隐藏执行名（`Prelude.runMain`，未导出）：codegen 的 main 钩子引用它，
--- 用于执行带内建宿主效应行的 `main`（`runPure` 只收 Nil）。
+-- 无论行是否为空都统一由它执行动作 `main`。
 export effMainRunName : String
 effMainRunName = langItemText LiEffMainRunName
 

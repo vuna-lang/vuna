@@ -198,23 +198,11 @@ runThunk e =
   case e of
     MkEff f => f
 
--- | 取出动作的 thunk。
-export effThunk : {r : Row} -> {a : Type} -> Eff r a -> EffUnit -> a
-effThunk = runThunk
-
 -- | 运行动作（应用 dummy 实参）。
 export runEff : {r : Row} -> {a : Type} -> Eff r a -> a
 runEff e = runThunk e MkEffUnit
 
--- | 运行动作（应用 dummy 实参）。
-export effRun : {r : Row} -> {a : Type} -> Eff r a -> a
-effRun = runEff
-
--- | 纯动作执行：`Eff [] a`。
-export runPure : {a : Type} -> Eff [] a -> a
-runPure e = runThunk e MkEffUnit
-
--- | 入口执行任意行（内建族 handler 折叠后行里带 `HostOp`；`Eff []` 的 main 走 `runPure`）。
+-- | 入口执行任意行（内建族 handler 折叠后行里带 `HostOp`；纯 `Eff []` 的 main 也走这里）。
 export runMain : {r : Row} -> {a : Type} -> Eff r a -> a
 runMain e = runThunk e MkEffUnit
 

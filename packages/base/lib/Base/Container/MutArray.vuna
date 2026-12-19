@@ -50,7 +50,7 @@ withMutArray cap init body = dropEffHead $ body $ MutArray (@vuna@prim_marrNew (
 
 -- | 纯端点：body 只剩标记行，执行完丢弃数组。
 export withMutArrayPure : {a : Type} -> {b : Type} -> Nat -> a -> (MutArray a ->{MutOp} b) -> b
-withMutArrayPure cap init body = runPure (withMutArray cap init body)
+withMutArrayPure cap init body = runThunk (withMutArray cap init body) effUnit
 
 -- | 作用域内定长数组句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped s a : Type where
@@ -68,7 +68,7 @@ newScoped _ cap init = MkScoped (@vuna@prim_marrNew (natToInt cap) init)
 export getScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> ScopedRead (Scoped s a) a
 getScoped h i =
   case h of
-    MkScoped arr => MkScopedRead (MkScoped arr) (runPure (@vuna@prim_marrGet arr (natToInt i)))
+    MkScoped arr => MkScopedRead (MkScoped arr) (runThunk (@vuna@prim_marrGet arr (natToInt i)) effUnit)
 
 -- | 按下标原地写元素。
 export setScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> a -> Scoped s a
@@ -76,7 +76,7 @@ setScoped h i v =
   case h of
     MkScoped arr =>
       let
-        _ = runPure (@vuna@prim_marrSet arr (natToInt i) v)
+        _ = runThunk (@vuna@prim_marrSet arr (natToInt i) v) effUnit
       in MkScoped arr
 
 -- | 数组长度。
