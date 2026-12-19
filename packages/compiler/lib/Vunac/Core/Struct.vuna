@@ -1,0 +1,178 @@
+-- | 闭形状结构记录的行形态与规范布局名。
+--
+-- `Struct r` 的运行时布局只由闭行里按 label 排序的字段名决定：字段类型是运行时
+-- 类型实参，不需要为每种字段类型另造一个族。族名由排序后的 label 表编码（长度前缀），
+-- 同一布局在跨模块 lowering 里得到同一个名字，不需要额外的 `RecordMeta` 或接口字段。
+module Vunac.Core.Struct where
+
+import Base
+import Base.Container.HashMap as HashMap
+import Base.Data.String as String
+import Vunac.Base.Check
+import Vunac.Core.Term
+import Vunac.Core.Eval
+import Vunac.Core.Row
+import Vunac.Base.Intrinsics
+
+-- | 一个闭形状结构字段：字段名 + 源码顺序下的字段类型值。
+export record StructField(..) where
+  structFieldLabel : String
+  structFieldType : Value
+
+-- | 闭行分类结果（Elab 用不同构造子给出稳定诊断；Lowering 只消费 Ok）。
+export data StructRow(..) : Type where
+  StructClosed : List StructField -> StructRow
+  StructNotClosed : String -> StructRow
+  StructBadEntry : String -> StructRow
+  StructDuplicate : String -> StructRow
+
+-- | 结构族名的保留前缀（源码标识符写不出 `@vuna@` 空间）。
+export structFamilyPrefix : String
+structFamilyPrefix = "@vuna@struct@"
+
+-- | 排序后的字段名 → 规范布局族名（长度前缀编码，避免 label 中分隔符歧义）。
+export structFamilyName : List String -> String
+structFamilyName labels = structFamilyPrefix ++ String.join "" (map encodeStructLabel labels)
+
+encodeStructLabel : String -> String
+encodeStructLabel label = "${strFromInt (strLength label)}:${label}"
+
+-- | 名字是否属于结构化记录布局族。
+export isStructFamilyName : String -> Bool
+isStructFamilyName name = startsWith structFamilyPrefix name
+
+-- | 从布局族名解码排序后的字段名副其实（名字不合法返回 Nothing）。
+export structLabelsOfFamily : String -> Maybe (List String)
+structLabelsOfFamily name =
+  if isStructFamilyName name then
+    decodeStructLabels (strLength name + 1) (strUnpack (strSubstring (strLength structFamilyPrefix) (strLength name - strLength structFamilyPrefix) name))
+  else
+    Nothing
+
+decodeStructLabels : Int -> List Int -> Maybe (List String)
+decodeStructLabels fuel cs =
+  if fuel <= 0 then
+    Nothing
+  else
+    case cs of
+      [] => Just []
+      _ =>
+        let
+          p = decodeStructLabelLen cs 0
+        in case takeStructLabelChars (firstOf p) (secondOf p) of
+          Nothing => Nothing
+          Just q =>
+            case decodeStructLabels (fuel - 1) (secondOf q) of
+              Nothing => Nothing
+              Just labels => Just (strPack (firstOf q) :: labels)
+
+-- | 读「长度数字 + ':'」；没有数字或没有冒号返回负数（由调用方判失败）。
+decodeStructLabelLen : List Int -> Int -> (Int, List Int)
+decodeStructLabelLen [] acc = (0 - 1, [])
+decodeStructLabelLen (c :: rest) acc =
+  if c == 58 then
+    (acc, rest)
+  else if c >= 48 && c <= 57 then
+    decodeStructLabelLen rest (acc * 10 + (c - 48))
+  else
+    (0 - 1, rest)
+
+takeStructLabelChars : Int -> List Int -> Maybe (List Int, List Int)
+takeStructLabelChars n cs =
+  if n < 0 then
+    Nothing
+  else if n == 0 then
+    Just ([], cs)
+  else
+    case cs of
+      [] => Nothing
+      c :: rest =>
+        case takeStructLabelChars (n - 1) rest of
+          Nothing => Nothing
+          Just p => Just (c :: firstOf p, secondOf p)
+
+-- | 从类型值取出 `Struct r` 的行实参；不是 `Struct` 应用返回 Nothing。
+export structRowOfType : Value -> Maybe Value
+structRowOfType v =
+  case v of
+    VNeutral (NGlobal g sp) =>
+      if g == structTypeName then
+        case sp of
+          row :: _ => Just row
+          [] => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | 行条目里的 `Field "label" T`：已 force 的条目 → (label, 字段类型值)。
+export structFieldEntryParts : Value -> Maybe (String, Value)
+structFieldEntryParts v =
+  case v of
+    VNeutral (NGlobal g sp) =>
+      if g == fieldTypeName then
+        case sp of
+          label :: ty :: _ =>
+            case label of
+              VStr s => Just (s, ty)
+              _ => Nothing
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | 闭行 → 按 label 排序的字段表；开行 / 重复 label / 非 Field 条目分别给出结果。
+export classifyStructRow : HashMap String Term -> Sols -> Int -> Value -> StructRow
+classifyStructRow defs sols fuel row =
+  if fuel <= 0 then
+    StructNotClosed "fuel"
+  else
+    case rowShapeOf defs sols fuel row of
+      Nothing => StructNotClosed (showValueAt 6 row)
+      Just shape =>
+        case rowTail shape of
+          RowOpen t => StructNotClosed (showValueAt 6 t)
+          RowClosed =>
+            collectStructFields defs sols (fuel - 1) (rowEntries shape) []
+
+collectStructFields : HashMap String Term -> Sols -> Int -> List Value -> List StructField -> StructRow
+collectStructFields defs sols fuel entries acc =
+  if fuel <= 0 then
+    StructNotClosed "fuel"
+  else
+    case entries of
+      [] => StructClosed (sortStructFields acc)
+      e :: rest =>
+        let
+          forced = force defs sols (fuel - 1) e
+        in case structFieldEntryParts forced of
+          Nothing => StructBadEntry (showValueAt 6 forced)
+          Just (label, ty) =>
+            case memName label (map structFieldLabel acc) of
+              True => StructDuplicate label
+              False => collectStructFields defs sols (fuel - 1) rest (StructField label ty :: acc)
+
+sortStructFields : List StructField -> List StructField
+sortStructFields [] = []
+sortStructFields (f :: rest) = insertStructField f (sortStructFields rest)
+
+insertStructField : StructField -> List StructField -> List StructField
+insertStructField f [] = [f]
+insertStructField f (g :: rest) =
+  if f.structFieldLabel <= g.structFieldLabel then
+    f :: g :: rest
+  else
+    g :: insertStructField f rest
+
+-- | 排序后的字段表里按 label 查（序号 + 字段）。
+export structFieldLookup : String -> List StructField -> Maybe (Int, StructField)
+structFieldLookup label fields = structFieldLookupGo label fields 0
+
+structFieldLookupGo : String -> List StructField -> Int -> Maybe (Int, StructField)
+structFieldLookupGo label [] _ = Nothing
+structFieldLookupGo label (f :: rest) i =
+  if f.structFieldLabel == label then Just (i, f) else structFieldLookupGo label rest (i + 1)
+
+-- | 字段名列表（保持输入顺序）。
+export structFieldLabels : List StructField -> List String
+structFieldLabels [] = []
+structFieldLabels (f :: rest) = f.structFieldLabel :: structFieldLabels rest

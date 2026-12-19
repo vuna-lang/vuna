@@ -186,9 +186,14 @@ desugarPatternFuel fuel records pat =
       PStr s sp => OkC (PStr s sp)
       PCon name pats sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\x => desugarPatternFuel (fuel - 1) records x) pats) (\ps => OkC (PCon name ps sp))
       PRecord name fields sp =>
-        case lookupRecord (name) records of
-          Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
-          Just r => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Base.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\ps => OkC (PCon (r.recordMetaCtor) ps sp))
+        if name == "" then
+          Vunac.Base.Check.bind
+            (Vunac.Base.Check.traverse (\f => Vunac.Base.Check.bind (desugarPatternFuel (fuel - 1) records (secondOf f)) (\p2 => OkC ((firstOf f, p2)))) fields)
+            (\fields2 => OkC (PRecord "" fields2 sp))
+        else
+          case lookupRecord (name) records of
+            Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
+            Just r => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Base.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\ps => OkC (PCon (r.recordMetaCtor) ps sp))
 
 desugarRecordPatternFieldsFuel : Int -> List RecordMeta -> List RecordFieldMeta -> List (String, Pat) -> Span -> Check (List Pat)
 desugarRecordPatternFieldsFuel fuel records fdefs provided sp =
@@ -220,9 +225,14 @@ desugarExprFuel fuel records e =
       -- 字段访问/更新的消歧需要 base 的类型，留给精化期按结构化字段表查表。
       EField base fname sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => OkC (EField b fname sp))
       ERecord name fields sp =>
-        case lookupRecord (name) records of
-          Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
-          Just r => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Base.Check.bind (desugarRecordValuesFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar (r.recordMetaCtor) sp) vs sp))
+        if name == "" then
+          Vunac.Base.Check.bind
+            (Vunac.Base.Check.traverse (\f => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records (secondOf f)) (\v2 => OkC ((firstOf f, v2)))) fields)
+            (\fields2 => OkC (ERecord "" fields2 sp))
+        else
+          case lookupRecord (name) records of
+            Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
+            Just r => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Base.Check.bind (desugarRecordValuesFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar (r.recordMetaCtor) sp) vs sp))
       ERecUpdate base fields sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarFieldValueFuel (fuel - 1) records) fields) (\fs => OkC (ERecUpdate b fs sp)))
       EDo stmts sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarDoStmtFuel (fuel - 1) records) stmts) (\s2 => OkC (EDo s2 sp))
       -- EPi 的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。

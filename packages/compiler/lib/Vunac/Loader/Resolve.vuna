@@ -875,7 +875,7 @@ resolvePatAlg _fuel modules label prefix ns imports =
               Just RsTupleUnit => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
               _ => if isMacroRefName name then OkC (PCon (macroRefTarget name) (map firstOf parts) sp, concatMap secondOf parts) else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
-    (\name => \fields => \sp => if isMacroRefName name then OkC (PRecord (macroRefTarget name) (map firstOf fields) sp, concatMap secondOf fields) else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
+    (\name => \fields => \sp => if name == "" then OkC (PRecord "" (map firstOf fields) sp, concatMap secondOf fields) else if isMacroRefName name then OkC (PRecord (macroRefTarget name) (map firstOf fields) sp, concatMap secondOf fields) else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
 
 resolveBindingSig : Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Maybe BindingSig -> Check (Maybe BindingSig)
 resolveBindingSig fuel modules label prefix ns imports scope Nothing = OkC Nothing
@@ -1152,7 +1152,11 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
       EIf c t e sp => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (EIf c t e sp)
       EField base fname sp => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (EField base fname sp)
       -- record 构造名要解析成 canonical ctor；字段表达式按同一作用域下降。
-      ERecord name fields sp => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => Vunac.Base.Check.bind (mapFieldExprs (resolveExpr (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ERecord name2 fs sp)))
+      ERecord name fields sp =>
+        if name == "" then
+          Vunac.Base.Check.bind (mapFieldExprs (resolveExpr (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ERecord "" fs sp))
+        else
+          Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => Vunac.Base.Check.bind (mapFieldExprs (resolveExpr (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ERecord name2 fs sp)))
       ERecUpdate base fields sp => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (ERecUpdate base fields sp)
       EDo stmts sp => resolveDo (fuel - 1) modules label prefix ns imports scope stmts (nodeRefSpan sp)
 
