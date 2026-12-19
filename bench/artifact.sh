@@ -7,7 +7,7 @@
 #   * 本脚本 —— 产物的静态指标与产出它的构建时间，按程序规模分档：
 #       - 中间文本（native `.s` / wasm `main.wat`）：文件树、文件数、字节、行数；
 #       - 最终二进制（`prog` / `main.wasm`）大小；
-#       - 分段构建时间：`vuna compile` 的 codegen 与外部工具链（cc / wasm-tools），
+#       - 分段构建时间：`vuna build --emit-only` 的 codegen 与外部工具链（cc / wasm-tools），
 #         外加一次热工具链调用（native 为重链；wasm 为重新汇编）。
 #
 # 用例的两端：`minimal` 是**最小可执行程序**（纯 Int，runtime + 最小 base 闭包，绝对地板），

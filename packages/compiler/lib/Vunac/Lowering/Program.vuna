@@ -1703,7 +1703,7 @@ mapMaybeDef tbl (n :: rest) =
 export checkProgramOf : LwEnv -> Check Int
 checkProgramOf env = Vunac.Base.Check.bind (prepareProgram env) (\_ => checkRuntimeContract)
 
--- | `vuna check` 的 codegen 检查：程序级检查 + 名字级分组护栏 + List 桥接判据，
+-- | `vuna elab` 的 codegen 检查：程序级检查 + 名字级分组护栏 + List 桥接判据，
 -- 不装配 `IrUnit` / `IrEntry`（check 不消费 IR）。
 --
 -- 装配阶段剩下的 `ErrC` 都是 `IC_*` 内部不变量（构造子形状、记录字段、extern 表示、
@@ -2041,7 +2041,7 @@ groupOfPair (isRec, ds) = IrGroup isRec ds
 -- | 整个程序当作一个单元 lowering（`vuna-dev ir` 与后端插件路径）。
 --
 -- 不跑程序级 IR 校验：单单元 / 整程序校验分别由 `lowerUnitCheckedFrom` 与
--- `lowerProgramCheckedOf` 在 build 路径承担。`vuna check` 不走这里，见
+-- `lowerProgramCheckedOf` 在 build 路径承担。`vuna elab` 不走这里，见
 -- `checkProgramCodegenOf`。
 export lowerProgramOf : List DtData -> List DtDef -> List (String, Term) -> String -> Check IrProgram
 lowerProgramOf datas defs globals entryMain =

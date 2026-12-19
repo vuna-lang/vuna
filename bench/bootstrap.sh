@@ -290,7 +290,7 @@ measure() {
 compile_link() { # src dir
   local src=$1 dir=$2
   if ! vuna_build_target "$src" native "$dir" >&2; then
-    fail_cmd "vuna compile $src"
+    fail_cmd "vuna build --emit-only $src"
   fi
   if ! vuna_toolchain native "$dir" >&2; then
     fail_cmd "native link $src"
@@ -339,7 +339,7 @@ mkdir -p "$FAMILY_OUT"
 : >"$FAMILY_FAIL"
 for f in packages/compiler/lib/tests/cases/dt/family/*/*.vuna; do
   out="$FAMILY_OUT/$(basename "$f" .vuna)"
-  if ! "$FAMILY_BIN" compile --no-print "$f" "$out" >>"$FAMILY_LOG" 2>&1; then
+  if ! "$FAMILY_BIN" build --emit-only --no-print --out "$out" "$f" >>"$FAMILY_LOG" 2>&1; then
     printf '%s\n' "$f" >>"$FAMILY_FAIL"
   fi
 done

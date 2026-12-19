@@ -200,11 +200,11 @@ measure_pkg() { # key pkg
   for ((i = 0; i < RUNS; i++)); do
     d=$(mktemp -d "$WORK/store.XXXXXX")
     s=$(now_ns)
-    VUNA_PKG_STATE=$d/store TMPDIR=$d "$VUNA_NATIVE" check "$pkg" >"$WORK/$key.cold.log" 2>&1 || die "$key cold check failed: $pkg"
+    VUNA_PKG_STATE=$d/store TMPDIR=$d "$VUNA_NATIVE" elab "$pkg" >"$WORK/$key.cold.log" 2>&1 || die "$key cold check failed: $pkg"
     e=$(now_ns)
     colds+=" $(((e - s + 500000) / 1000000))"
     s=$(now_ns)
-    VUNA_PKG_STATE=$d/store TMPDIR=$d "$VUNA_NATIVE" check "$pkg" >"$WORK/$key.warm.log" 2>&1 || die "$key warm check failed: $pkg"
+    VUNA_PKG_STATE=$d/store TMPDIR=$d "$VUNA_NATIVE" elab "$pkg" >"$WORK/$key.warm.log" 2>&1 || die "$key warm check failed: $pkg"
     e=$(now_ns)
     warms+=" $(((e - s + 500000) / 1000000))"
     rm -rf "$d"
@@ -251,7 +251,7 @@ measure_growth() {
       log="$WORK/growth.$n.$i.log"
       s=$(now_ns)
       VUNA_NATIVE_GC_LOG=1 VUNA_PKG_STATE="$d/store" TMPDIR="$d" \
-        "$VUNA_NATIVE" check "$file" >/dev/null 2>"$log" || die "growth check failed: N=$n"
+        "$VUNA_NATIVE" elab "$file" >/dev/null 2>"$log" || die "growth check failed: N=$n"
       e=$(now_ns)
       ms=$(((e - s + 500000) / 1000000))
       mslist+=" $ms"

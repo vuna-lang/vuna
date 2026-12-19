@@ -4,7 +4,7 @@
   - 编译器：`elab`（精化 / 检查，写接口缓存）/ `build`（复用精化缓存，lower + codegen +
     链接；`--emit-only` 只产后端文件与 `build.sh`）/ `version` / `help`
   - 测试：`test`
-  - 命令与 flag 以 `vuna help` 与用法文本为准；旧锚点兼容别名见 `TODO.md`。
+  - 命令与 flag 以 `vuna help` 与用法文本为准。
 - 包：根 `vuna.toml` 声明 workspace；包内 manifest 声明 `[dependencies]` 与 `[layers]`。
   无 manifest 的单文件只有 base 上下文。`prelude` / `base` / `test` 是所有包的隐式内置依赖，
   只从安装目录的 `lib/vuna/packages/{prelude,base,test}` 读取并缓存到 `VUNA_PKG_STATE`；
