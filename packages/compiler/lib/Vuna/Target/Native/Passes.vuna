@@ -20,12 +20,12 @@ export peephole : List Instr -> List Instr
 peephole body = PassTable.passSpan PassTable.nativePeephole (\_ => Select.peephole body)
 
 -- | 死槽处理：删死存储 + 在最后读之后清零（只对会再次进入的帧）。
-export deadSlots : Frame -> List Instr -> List Instr
+export deadSlots : {scope : Type} -> (Frame scope) -> List Instr -> List Instr
 deadSlots frame body =
   PassTable.passSpan PassTable.nativeDeadSlots (\_ => Live.clearDeadSlots frame body)
 
 -- | 槽 → 寄存器提升；提升结果会改帧（prologue 保存的 callee-saved），所以帧也一起返回。
-export regs : Frame -> List Instr -> (Frame, List Instr)
+export regs : {scope : Type} -> (Frame scope) -> List Instr -> (Frame scope, List Instr)
 regs frame body =
   PassTable.passSpan PassTable.nativeRegs (
       \_ =>
@@ -61,5 +61,5 @@ export dispatch : List Instr -> List Instr
 dispatch body = PassTable.passSpan PassTable.nativeDispatch (\_ => Regs.optimizeDispatch body)
 
 -- | 接上 epilogue（`Regs` 提升之后帧里才有保存列表）。
-export epilogue : Frame -> List Instr -> List Instr
+export epilogue : {scope : Type} -> (Frame scope) -> List Instr -> List Instr
 epilogue frame body = append body (Regs.epilogueOf frame.frSaved)
