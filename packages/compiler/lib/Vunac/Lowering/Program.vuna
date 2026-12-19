@@ -145,6 +145,25 @@ lowerTermFuel fuel env st binders t =
                     )
               )
           Nothing => lowerProjAsCaseFuel (fuel - 1) env st binders base c tele i fi
+      TProjAt base offset fieldTy =>
+        Vunac.Base.Check.bind (lowerTermFuel (fuel - 1) env st binders base) (
+            \pb =>
+              case pb of
+                (baseIr, st1) =>
+                  Vunac.Base.Check.bind (lowerTermFuel (fuel - 1) env st1 binders offset) (
+                    \po =>
+                      case po of
+                        (offsetIr, st2) =>
+                          let
+                            resTy = annotTyOf env binders fieldTy
+                            justRes = case resTy of
+                              Just t => Just t
+                              Nothing => Just IrTyOpaque
+                            call = IrRtApp (RtC RtStructGetAt) [baseIr, offsetIr]
+                            casted = IrCast justRes justRes call
+                          in OkC (casted, st2)
+                  )
+          )
       TPi _name _implicit _rig _row _dom _cod => cgErr0 TypeUsedAtRuntime
       TType _l => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
@@ -1499,6 +1518,7 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
                 TApp _ _ _ _sp => icInternal "record update body is not a constructor application"
                 TCase _ _ => icInternal "record update body is not a constructor application"
                 TProj _ _ _ _ _ => icInternal "record update body is not a constructor application"
+                TProjAt _ _ _ => icInternal "record update body is not a constructor application"
                 TRecUpd _ _ _ _ _ => icInternal "record update body is not a constructor application"
                 TInt _ => icInternal "record update body is not a constructor application"
                 TNat _ => icInternal "record update body is not a constructor application"

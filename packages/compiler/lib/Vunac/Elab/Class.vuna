@@ -18,6 +18,8 @@ import Vunac.Elab.InstName
 import Vunac.Elab.Case
 import Vunac.Elab.Match
 import Vunac.Elab.Coverage
+import Vunac.Core.Row
+import Vunac.Core.Struct
 import Vunac.Elab.Meta
 import Vunac.Elab.Sig
 import Vunac.Elab.Term
@@ -1323,6 +1325,106 @@ liftFreeDictGoals defName minCid ec ty body =
       in (ty2, body3, secondOf planned)
 
 -- ---------------------------------------------------------------
+-- 开行结构投影的偏移证据提升
+-- ---------------------------------------------------------------
+record OffsetPlan where
+  offsetPlanName : String
+  offsetPlanLevel : Int
+  offsetPlanMeta : Int
+
+offsetPlanNameOf : OffsetPlan -> String
+offsetPlanNameOf p = p.offsetPlanName
+
+offsetTargetIndex : Ec -> Term -> Term -> String -> Maybe Int
+offsetTargetIndex ec ty body target =
+  offsetTargetIndexGo ec 0 0 (force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] ty)) body target
+
+offsetTargetIndexGo : Ec -> Int -> Int -> Value -> Term -> String -> Maybe Int
+offsetTargetIndexGo ec lvl explicitIdx tyVal body target =
+  if lvl > 4096 then
+    Nothing
+  else
+    case body of
+      TLam n _rig _ _ rest =>
+        case force (ecDefTbl ec) (ecSolsP ec) defaultFuel tyVal of
+          VPi _ implicit _ _ _ clo =>
+            if n == target then
+              if implicit then Nothing else Just explicitIdx
+            else
+              let
+                nextTy = applyClosure clo (VNeutral (NVar n lvl []))
+              in offsetTargetIndexGo ec (lvl + 1) (if implicit then explicitIdx else explicitIdx + 1) nextTy rest target
+          _ => Nothing
+      _ => Nothing
+
+planOffsetGoals : Ec -> Term -> Term -> Int -> List OffsetGoal -> Int -> Check (List OffsetPlan)
+planOffsetGoals ec ty body total goals k =
+  case goals of
+    [] => OkC []
+    g :: rest =>
+      case offsetTargetIndex ec ty body g.ogTargetName of
+        Nothing => icInternal "struct offset evidence target `${g.ogTargetName}` is not a top-level parameter"
+        Just targetIdx =>
+          let
+            name = structOffsetBinderName g.ogLabel targetIdx k
+            plan = OffsetPlan name 0 g.ogMeta
+          in Vunac.Base.Check.bind (planOffsetGoals ec ty body total rest (k + 1)) (
+              \more => OkC (plan :: more)
+            )
+
+assignOffsetLevels : Int -> List OffsetPlan -> List OffsetPlan
+assignOffsetLevels anchor plans =
+  let
+    n = length plans
+  in assignOffsetLevelsGo anchor n 0 plans
+
+assignOffsetLevelsGo : Int -> Int -> Int -> List OffsetPlan -> List OffsetPlan
+assignOffsetLevelsGo anchor n k plans =
+  case plans of
+    [] => []
+    p :: rest =>
+      let
+        level = anchor + (n - 1 - k)
+      in OffsetPlan p.offsetPlanName level p.offsetPlanMeta :: assignOffsetLevelsGo anchor n (k + 1) rest
+
+substOffsetMetas : List OffsetPlan -> Term -> Term
+substOffsetMetas [] t = t
+substOffsetMetas (p :: rest) t =
+  substOffsetMetas rest (substMetaVar p.offsetPlanMeta p.offsetPlanName (p.offsetPlanLevel + 1) t)
+
+insertOffsetSelfCalls : String -> List OffsetPlan -> Term -> Term
+insertOffsetSelfCalls defName [] t = t
+insertOffsetSelfCalls defName (p :: rest) t =
+  insertOffsetSelfCalls defName rest (insertDictCalls defName p.offsetPlanName p.offsetPlanLevel t)
+
+-- | 把本定义体投影产生的偏移元变量提升成隐式 `RigOmega` Int 参数：插在隐式前缀之后
+-- （与字典提升同一锚点），体前插 λ、自调用按固定位置补当前证据变量。
+export liftOffsetGoals : String -> Ec -> Term -> Term -> Check (Term, Term, Ec)
+liftOffsetGoals defName ec ty body =
+  let
+    removed = ecRemoveOffsetGoals (\g => g.ogLift) ec
+    goals = firstOf removed
+    ec1 = secondOf removed
+  in case goals of
+    [] => OkC (ty, body, ec1)
+    _ =>
+      let
+        anchor = dictAnchor ty
+      in Vunac.Base.Check.bind (planOffsetGoals ec1 ty body (length goals) goals 0) (
+          \planned =>
+            let
+              leveled = assignOffsetLevels anchor planned
+              outerFirst = reverse leveled
+              names = map offsetPlanNameOf outerFirst
+              doms = map (\p => (offsetPlanNameOf p, TGlobal intTypeName)) outerFirst
+              ty2 = insertPisAfter anchor doms ty
+              body1 = insertLamsAfter anchor names body
+              body2 = substOffsetMetas leveled body1
+              body3 = insertOffsetSelfCalls defName outerFirst body2
+            in OkC (ty2, body3, ec1)
+        )
+
+-- ---------------------------------------------------------------
 -- 遍历项时跟踪 binder 深度（从最外层数），遇到「头是目标全局」的应用脊时在固定位置
 -- 插入 `d` 实参；`TVar d` 的 de Bruijn index = depth - (字典位置 + 1)。
 export insertDictCalls : String -> String -> Int -> Term -> Term
@@ -1378,6 +1480,7 @@ injectDictGoFuel fuel defName dName appPos depth t =
       TGlobal _ => t
       TType _ => t
       TProj _ _ _ _ _ => t
+      TProjAt _ _ _ => t
       TRecUpd _ _ _ _ _ => t
       TInt _ => t
       TNat _ => t

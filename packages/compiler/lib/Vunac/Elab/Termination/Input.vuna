@@ -321,6 +321,7 @@ convGo cc t acc =
     TMk _ _ => convLeaf cc t acc
     TCase _ _ => convLeaf cc t acc
     TProj _ _ _ _ _ => convLeaf cc t acc
+    TProjAt _ _ _ => convLeaf cc t acc
     TRecUpd _ _ _ _ _ => convLeaf cc t acc
     TInt _ => convLeaf cc t acc
     TNat _ => convLeaf cc t acc
@@ -352,6 +353,7 @@ convLeaf cc t acc =
       case fieldNameAt cc ctor fi tele of
         Just field => applyAcc cc (EField (convExpr cc base) field (detachedNodeRef cc.ccSpan)) acc
         Nothing => applyAcc cc (convExpr cc base) acc
+    TProjAt base _ _ => applyAcc cc (convExpr cc base) acc
     TRecUpd base _ _ _ _ => applyAcc cc (convExpr cc base) acc
     -- 记录更新在递归定义里不参与下降关系：只保留被更新的基值。
     TCase scrut alts =>

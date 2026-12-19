@@ -49,6 +49,7 @@ flattenConApp t =
         TApp _ _ _ _sp => Nothing
         TCase _ _ => Nothing
         TProj _ _ _ _ _ => Nothing
+        TProjAt _ _ _ => Nothing
         TRecUpd _ _ _ _ _ => Nothing
         TInt _ => Nothing
         TNat _ => Nothing
@@ -179,6 +180,7 @@ checkErasureNode fuel typeNames binders t =
       TRecord _name _args => OkC 0
       -- case 的分支把「完整 telescope（表面顺序）」压栈后再检查分支体。
       TProj base _c _tele _i _fi => checkErasureFuel (fuel - 1) typeNames binders base
+      TProjAt base offset _fieldTy => Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkErasureFuel (fuel - 1) typeNames binders offset)
       TRecUpd base c tele _idxs body => Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
       TCase scrut alts => Vunac.Base.Check.bind (checkErasureFuel (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders alts)
       TInt _n => OkC 0
@@ -237,6 +239,7 @@ termDepsIntoFuel fuel runtimeNames acc t =
       -- 类型应用不产生运行时依赖。
       TRecord _name _args => acc
       TProj base _c _tele _i _fi => termDepsIntoFuel (fuel - 1) runtimeNames acc base
+      TProjAt base offset _fieldTy => termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) offset
       TRecUpd base c tele _idxs body => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) [CaseAlt c (bindersOfPairs tele) body]
       TCase scrut alts => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc scrut) alts
       TInt _n => acc
@@ -345,6 +348,7 @@ termUseFuel fuel names flagOf live acc t =
       TMk _c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
       TRecord _c args => termUseArgsFuel (fuel - 1) names flagOf False acc args
       TProj base _c _tele _i _fi => termUseFuel (fuel - 1) names flagOf live acc base
+      TProjAt base offset _fieldTy => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) offset
       TRecUpd base _c _tele _idxs body => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) body
       TCase scrut alts => termUseAltsFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc scrut) alts
       TIf c th el => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc c) th) el
@@ -416,6 +420,10 @@ checkTermScopes depth (TIf c th el) =
     (checkTermScopes depth c)
     (\_ => Vunac.Base.Check.bind (checkTermScopes depth th) (\_ => checkTermScopes depth el))
 checkTermScopes depth (TProj base c tele i fi) = checkTermScopes depth base
+checkTermScopes depth (TProjAt base offset fieldTy) =
+  Vunac.Base.Check.bind
+    (checkTermScopes depth base)
+    (\_ => Vunac.Base.Check.bind (checkTermScopes depth offset) (\_ => checkTermScopes depth fieldTy))
 checkTermScopes depth (TRecUpd base c tele idxs body) =
   Vunac.Base.Check.bind
     (checkTermScopes depth base)

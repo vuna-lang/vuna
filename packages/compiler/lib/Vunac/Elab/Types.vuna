@@ -213,6 +213,16 @@ export record Constraint(..) where
   conSpan : Maybe Span
   conDepth : Int
 
+-- | 开行结构投影的偏移证据目标：ogLift=True 是函数体投影待提升成隐式参数；
+-- ogLift=False 是调用点隐式参数待按目标显式实参的闭行算常量偏移。
+export record OffsetGoal where
+  ogMeta : Int
+  ogLabel : String
+  ogTargetName : String
+  ogTargetIdx : Int
+  ogLift : Bool
+  ogSpan : Maybe Span
+
 -- | 待处理约束的 FIFO 队列：从表头取、未解目标追加到表尾；入队顺序即求解顺序。
 export record PendQueue where
   pqItems : Queue Constraint
@@ -365,6 +375,31 @@ export record Ec(..) where
   ecErrors : List Diagnostic
   -- | 正在检查带效应行的函数体：`let` 中的效应动作按 direct style 自动绑定。
   ecDirect : Bool
+  -- | 开行结构投影的偏移证据目标（函数体提升 + 调用点求解共用，以 ogLift 区分）。
+  ecOffsetList : List OffsetGoal
+
+export ecOffsetGoals : Ec -> List OffsetGoal
+ecOffsetGoals ec = ec.ecOffsetList
+
+export ecPutOffsetGoals : Ec -> List OffsetGoal -> Ec
+ecPutOffsetGoals ec goals = { ec | ecOffsetList = goals }
+
+export ecAddOffsetGoal : Ec -> OffsetGoal -> Ec
+ecAddOffsetGoal ec goal = { ec | ecOffsetList = append (ecOffsetList ec) [goal] }
+
+export ecRemoveOffsetGoals : (OffsetGoal -> Bool) -> Ec -> (List OffsetGoal, Ec)
+ecRemoveOffsetGoals keep ec =
+  let
+    p = partitionOffsetGoals keep (ecOffsetList ec) [] []
+  in (reverse (firstOf p), ecPutOffsetGoals ec (reverse (secondOf p)))
+
+partitionOffsetGoals : (OffsetGoal -> Bool) -> List OffsetGoal -> List OffsetGoal -> List OffsetGoal -> (List OffsetGoal, List OffsetGoal)
+partitionOffsetGoals _ [] kept removed = (kept, removed)
+partitionOffsetGoals pred (g :: rest) kept removed =
+  if pred g then
+    partitionOffsetGoals pred rest (g :: kept) removed
+  else
+    partitionOffsetGoals pred rest kept (g :: removed)
 
 export ecPutNext : Ec -> Int -> Ec
 ecPutNext ec n = { ec | ecNext = n }
@@ -374,7 +409,7 @@ ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
-ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct) =
+ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct offsets) =
   reverse defs
 
 -- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
@@ -394,11 +429,11 @@ ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
 -- | 全实例表（`InstStore` 的 list 权威视图）。
 export ecInstList : Ec -> List DtInst
-ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct) =
+ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct offsets) =
   insts.instsList
 
 export ecInstsFamily : Ec -> String -> List DtInst
-ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct) fam =
+ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct offsets) fam =
   instStoreFamily insts fam
 
 -- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
@@ -408,7 +443,7 @@ ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts clas
 -- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
 -- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
 export ecInstsAudit : Ec -> Bool
-ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct) =
+ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct offsets) =
   let
     pairs = HashMap.toList insts.instsByFamily
     list = insts.instsList
@@ -537,6 +572,7 @@ ecEmpty =
     []
     []
     False
+    []
 
 -- | 开启 / 关闭 direct-style 体检查。
 export ecSetDirect : Ec -> Bool -> Ec

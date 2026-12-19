@@ -2010,28 +2010,87 @@ lookupProvidedAny : String -> List (String, a) -> Maybe a
 lookupProvidedAny name [] = Nothing
 lookupProvidedAny name ((n, v) :: rest) = if n == name then Just v else lookupProvidedAny name rest
 
+-- | 期望是开行且尾是未解 meta 时，字面量可以把它解到闭行：用字面量里不在静态
+-- spine 的额外字段推断类型，拼成剩余行解给尾 meta。
+openStructLitTailMeta : Ec -> Value -> Maybe (Int, List StructField)
+openStructLitTailMeta ec expected =
+  case structRowOfType (forceVal ec expected) of
+    Nothing => Nothing
+    Just rowVal =>
+      case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+        Nothing => Nothing
+        Just shape =>
+          case rowTail shape of
+            RowClosed => Nothing
+            RowOpen t =>
+              case forceVal ec t of
+                VMeta m [] =>
+                  case metaLookup m (ecSolTbl ec) of
+                    Just _ => Nothing
+                    Nothing =>
+                      case classifyStructSpine (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+                        StructSpineOpen staticFields _ => Just (m, staticFields)
+                        _ => Nothing
+                _ => Nothing
+
+inferStructTailFieldsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> List (String, Value) -> Check (List (String, Value), Ec)
+inferStructTailFieldsFuel fuel globals ctx ec fields acc =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case fields of
+      [] => OkC (reverse acc, ec)
+      (label, e) :: rest =>
+        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec e) (
+            \p =>
+              case p of
+                (_, ty, ec1) => inferStructTailFieldsFuel (fuel - 1) globals ctx ec1 rest ((label, ty) :: acc)
+          )
+
+resolveOpenStructLitTail : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> Value -> Span -> Check Ec
+resolveOpenStructLitTail fuel globals ctx ec fields expected sp =
+  case openStructLitTailMeta ec expected of
+    Nothing => OkC ec
+    Just (m, staticFields) =>
+      let
+        extras = filter (\p => not (memStructField (firstOf p) staticFields)) fields
+      in Vunac.Base.Check.bind (inferStructTailFieldsFuel (fuel - 1) globals ctx ec extras []) (
+          \p =>
+            let
+              tyFields = firstOf p
+              ec1 = secondOf p
+              entries = map (\q => VNeutral (NGlobal fieldTypeName [VStr (firstOf q), secondOf q])) tyFields
+              tailRow = rowValueOf entries
+            in case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] tailRow of
+                 OkC sols2 => OkC (ecPutSolsOf ec1 sols2)
+                 ErrC _ => tcErr1 sp (StructRowNotClosed (showValueAt 6 (VMeta m []))) (showValueAt 6 (VMeta m []))
+        )
+
 checkStructLitFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> Value -> Span -> Check (Term, Ec)
 checkStructLitFuel fuel globals ctx ec fields expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (structShapeOfValue ec sp expected) (
-        \shape =>
-          case firstDuplicateFieldName fields of
-            Just dup => tcErr1 sp (DuplicateField dup) dup
-            Nothing =>
-              case firstUnknownStructField shape fields of
-                Just unknown => tcErr1 (fieldExprSpan unknown fields sp) (RecordUnknownField unknown) unknown
-                Nothing =>
-                  case firstMissingStructField shape fields of
-                    Just missing => tcErr1 sp (RecordMissingField missing) missing
-                    Nothing =>
-                      Vunac.Base.Check.bind (checkStructLitFieldsFuel (fuel - 1) globals ctx ec shape fields []) (
-                          \p =>
-                            case p of
-                              (terms, ec1) => OkC (TMk (structFamilyOfFields shape) terms, ec1)
-                        )
-      )
+    case firstDuplicateFieldName fields of
+      Just dup => tcErr1 sp (DuplicateField dup) dup
+      Nothing =>
+        Vunac.Base.Check.bind (resolveOpenStructLitTail (fuel - 1) globals ctx ec fields expected sp) (
+            \ec0 =>
+              Vunac.Base.Check.bind (structShapeOfValue ec0 sp expected) (
+                  \shape =>
+                    case firstUnknownStructField shape fields of
+                      Just unknown => tcErr1 (fieldExprSpan unknown fields sp) (RecordUnknownField unknown) unknown
+                      Nothing =>
+                        case firstMissingStructField shape fields of
+                          Just missing => tcErr1 sp (RecordMissingField missing) missing
+                          Nothing =>
+                            Vunac.Base.Check.bind (checkStructLitFieldsFuel (fuel - 1) globals ctx ec0 shape fields []) (
+                                \p =>
+                                  case p of
+                                    (terms, ec1) => OkC (TMk (structFamilyOfFields shape) terms, ec1)
+                              )
+                )
+          )
 
 checkStructLitFieldsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List StructField -> List (String, Expr) -> List (Term, Rig) -> Check (List (Term, Rig), Ec)
 checkStructLitFieldsFuel fuel globals ctx ec shape provided acc =
@@ -2050,20 +2109,70 @@ checkStructLitFieldsFuel fuel globals ctx ec shape provided acc =
                     (term, ec1) => checkStructLitFieldsFuel (fuel - 1) globals ctx ec1 rest provided ((term, RigOmega) :: acc)
               )
 
-elabStructFieldProjection : Ec -> Term -> Value -> String -> Span -> Check (Term, Value, Ec)
-elabStructFieldProjection ec baseTerm baseTy fname sp =
-  Vunac.Base.Check.bind (structShapeOfValue ec sp baseTy) (
-      \shape =>
-        case structFieldLookup fname shape of
-          Nothing => tcErr1 sp (RecordUnknownField fname) fname
-          Just p =>
-            let
-              idx = firstOf p
-              field = secondOf p
-              fam = structFamilyOfFields shape
-              tele = map (\f => (structFieldLabel f, RigOmega)) shape
-            in OkC (TProj baseTerm fam tele idx idx, structFieldType field, ec)
-    )
+-- | 投影底不是裸参数时（如 `(wrap p).x`），在上下文里找同类型的结构参数作为偏移证据目标。
+findStructParamName : Ec -> Ctx -> Value -> String
+findStructParamName ec ctx baseTy =
+  findStructParamNameGo ec ctx baseTy 0 ctx.ctxItems ""
+
+findStructParamNameGo : Ec -> Ctx -> Value -> Int -> List (String, Term) -> String -> String
+findStructParamNameGo ec ctx baseTy i items acc =
+  case items of
+    [] => acc
+    (name, tyTerm) :: rest =>
+      let
+        v = forceVal ec (varTypeValue ctx i tyTerm)
+      in case structRowOfType v of
+           Nothing => findStructParamNameGo ec ctx baseTy (i + 1) rest acc
+           Just _ =>
+             case conv (ecDefTbl ec) (ecSolsP ec) 0 baseTy v of
+               OkC _ => findStructParamNameGo ec ctx baseTy (i + 1) rest name
+               ErrC _ => findStructParamNameGo ec ctx baseTy (i + 1) rest acc
+
+elabStructFieldProjection : Ctx -> Ec -> Term -> Value -> String -> Span -> Check (Term, Value, Ec)
+elabStructFieldProjection ctx ec baseTerm baseTy fname sp =
+  let
+    forced = forceVal ec baseTy
+  in case structRowOfType forced of
+       Nothing => tcErr1 sp (StructTypeExpected (showValueAt 6 forced)) (showValueAt 6 forced)
+       Just rowVal =>
+         case classifyStructSpine (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+           StructSpineClosed shape =>
+             case structFieldLookup fname shape of
+               Nothing => tcErr1 sp (RecordUnknownField fname) fname
+               Just p =>
+                 let
+                   idx = firstOf p
+                   field = secondOf p
+                   fam = structFamilyOfFields shape
+                   tele = map (\f => (structFieldLabel f, RigOmega)) shape
+                 in OkC (TProj baseTerm fam tele idx idx, structFieldType field, ec)
+           StructSpineOpen shape _tail =>
+             case structFieldLookup fname shape of
+               Nothing => tcErr1 sp (RecordUnknownField fname) fname
+               Just p =>
+                 let
+                   field = secondOf p
+                   fieldTy = structFieldType field
+                   foundParam = findStructParamName ec ctx baseTy
+                   targetName = if foundParam == "" then
+                     case baseTerm of
+                       TVar n _ _ => n
+                       _ => ""
+                   else
+                     foundParam
+                 in case newMetaAt sp ctx ec of
+                      (metaTerm, ec1) =>
+                        let
+                          metaId = case metaTerm of
+                            TMeta m => m
+                            _ => 0
+                          goal = OffsetGoal metaId fname targetName (0 - 1) True (Just sp)
+                          ec2 = ecAddOffsetGoal ec1 goal
+                          fieldTyTerm = quote (ctxDepth ctx) fieldTy
+                        in OkC (TProjAt baseTerm metaTerm fieldTyTerm, fieldTy, ec2)
+           StructSpineBadEntry why => tcErr1 sp (StructRowBadEntry why) why
+           StructSpineDuplicate label => tcErr1 sp (DuplicateField label) label
+           StructSpineUnresolved why => tcErr1 sp (StructRowNotClosed why) why
 
 structUpdateBinderName : Int -> String
 structUpdateBinderName i = "@vuna@struct@proj${strFromInt i}"
@@ -2360,7 +2469,7 @@ elabEFieldFuel fuel globals ctx ec base fname sp =
           case pb of
             (baseTerm, baseTy, ec1) =>
               case structRowOfType (forceVal ec1 baseTy) of
-                Just _ => elabStructFieldProjection ec1 baseTerm baseTy fname sp
+                Just _ => elabStructFieldProjection ctx ec1 baseTerm baseTy fname sp
                 Nothing =>
                   case recordTypeOf ec1 baseTy of
                     -- 具体 record 的字段访问直接产出 `TProj` 原语（codegen 按原 case 形状展开）；
@@ -2929,8 +3038,88 @@ expandArgListLit ec dom a =
     Just elems => expandListLit ec (listLitFamily ec (forceVal ec dom)) elems (exprSpan a)
     Nothing => OkC a
 
+-- ---------------------------------------------------------------
+-- 开行结构投影的调用点偏移求解
+-- ---------------------------------------------------------------
+data StructOffsetLookup : Type where
+  StructOffsetAt : Int -> StructOffsetLookup
+  StructOffsetOpenRow : String -> StructOffsetLookup
+  StructOffsetMissing : StructOffsetLookup
+  StructOffsetNotStruct : StructOffsetLookup
+  StructOffsetBadRow : String -> StructOffsetLookup
+
+structOffsetLookup : Ec -> Value -> String -> StructOffsetLookup
+structOffsetLookup ec ty label =
+  case structRowOfType (forceVal ec ty) of
+    Nothing => StructOffsetNotStruct
+    Just rowVal =>
+      case classifyStructSpine (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+        StructSpineClosed fields =>
+          case structFieldLookup label fields of
+            Just p => StructOffsetAt (firstOf p)
+            Nothing => StructOffsetMissing
+        StructSpineOpen _ tail => StructOffsetOpenRow tail
+        StructSpineBadEntry why => StructOffsetBadRow why
+        StructSpineDuplicate l => StructOffsetBadRow l
+        StructSpineUnresolved why => StructOffsetOpenRow why
+
+record PendingOffset where
+  poMeta : Int
+  poLabel : String
+  poTargetIdx : Int
+  poSpan : Maybe Span
+
+splitPendingOffsets : Int -> List PendingOffset -> (List PendingOffset, List PendingOffset)
+splitPendingOffsets idx pending = splitPendingOffsetsGo idx pending [] []
+
+splitPendingOffsetsGo : Int -> List PendingOffset -> List PendingOffset -> List PendingOffset -> (List PendingOffset, List PendingOffset)
+splitPendingOffsetsGo idx pending matching remaining =
+  case pending of
+    [] => (reverse matching, reverse remaining)
+    g :: rest =>
+      if g.poTargetIdx == idx then
+        splitPendingOffsetsGo idx rest (g :: matching) remaining
+      else
+        splitPendingOffsetsGo idx rest matching (g :: remaining)
+
+resolvePendingOffsetGoals : Ec -> Ctx -> Value -> Term -> Span -> List PendingOffset -> Check Ec
+resolvePendingOffsetGoals ec ctx dom aTerm sp pending =
+  case pending of
+    [] => OkC ec
+    g :: rest =>
+      case metaLookup g.poMeta (ecSolTbl ec) of
+        Just _ => resolvePendingOffsetGoals ec ctx dom aTerm sp rest
+        Nothing =>
+          case structOffsetLookup ec dom g.poLabel of
+            StructOffsetAt idx =>
+              case solveMeta (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) g.poMeta [] (VInt idx) of
+                OkC sols2 => resolvePendingOffsetGoals (ecPutSolsOf ec sols2) ctx dom aTerm sp rest
+                ErrC _ => tcErr1 (goalSpanOf g.poSpan sp) (StructRowNotClosed "offset") "offset"
+            StructOffsetOpenRow tail =>
+              case aTerm of
+                TVar vname _ _ =>
+                  let
+                    foundParam = findStructParamName ec ctx dom
+                    targetName = if foundParam == "" then vname else foundParam
+                    liftedGoal = OffsetGoal g.poMeta g.poLabel targetName (0 - 1) True g.poSpan
+                  in resolvePendingOffsetGoals (ecAddOffsetGoal ec liftedGoal) ctx dom aTerm sp rest
+                _ => tcErr1 sp (StructRowNotClosed tail) tail
+            StructOffsetMissing => tcErr1 sp (RecordUnknownField g.poLabel) g.poLabel
+            StructOffsetNotStruct => tcErr1 sp (StructTypeExpected (showValueAt 6 dom)) (showValueAt 6 dom)
+            StructOffsetBadRow why => tcErr1 sp (StructRowBadEntry why) why
+
+goalSpanOf : Maybe Span -> Span -> Span
+goalSpanOf maybeSp fallback =
+  case maybeSp of
+    Just s => s
+    Nothing => fallback
+
 export inferArgsGo : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Ec)
 inferArgsGo fuel globals ctx ec ty args sp hint =
+  inferArgsGoPos fuel globals ctx ec ty args sp hint 0 []
+
+inferArgsGoPos : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Int -> List PendingOffset -> Check (List (Term, Rig), Value, Ec)
+inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -2939,33 +3128,48 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
     in case forced of
       VPi name implicit rig _row dom clo =>
         if implicit then
-          if isDictDomain ec dom then
-            if dictArgUnsolvedMeta ec dom then
-              deferDictBinderFuel (fuel - 1) globals ctx ec dom clo args sp hint
-            else
-              Vunac.Base.Check.bind (constrainDictDomFuel (fuel - 1) globals ec ctx dom args sp) (
-                  \ec0 =>
-                    case searchInstanceIn globals ctx ec0 (forceVal ec0 dom) sp of
-                      OkC (instTerm, ec1) =>
-                        let
-                          ty2 = applyClosure clo (evalCtx ctx instTerm)
-                        in Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 ty2 args sp hint) (
-                            \q =>
-                              case q of
-                                (argTerms, resTy, ec2) => OkC ((::) (instTerm, RigOmega) argTerms, resTy, ec2)
-                          )
-                      ErrC e => if hasUnsolvedMetaValue (ecSolsP ec0) (forceVal ec0 dom) then deferDictBinderFuel (fuel - 1) globals ctx ec0 dom clo args sp hint else if isRigidDictArg ec0 (forceVal ec0 dom) then deferDictBinderFuel (fuel - 1) globals ctx ec0 dom clo args sp hint else ErrC e
-                )
-          else if isImplicitDomain ctx ec dom then
-            case newMetaAt sp ctx ec of
-              (metaTerm, ec1) =>
-                Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint) (
-                    \p =>
-                      case p of
-                        (argTerms, resTy, ec2) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec2)
-                  )
-          else
-            tcErr0 sp ImplicitParamKind
+          case structOffsetBinderParts name of
+            Just (targetIdx, label, _seq) =>
+              case newMetaAt sp ctx ec of
+                (metaTerm, ec1) =>
+                  let
+                    metaId = case metaTerm of
+                      TMeta m => m
+                      _ => 0
+                    po = PendingOffset metaId label targetIdx (Just sp)
+                  in Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx (po :: pending)) (
+                      \p =>
+                        case p of
+                          (argTerms, resTy, ec3) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec3)
+                    )
+            Nothing =>
+              if isDictDomain ec dom then
+                if dictArgUnsolvedMeta ec dom then
+                  deferDictBinderFuel (fuel - 1) globals ctx ec dom clo args sp hint
+                else
+                  Vunac.Base.Check.bind (constrainDictDomFuel (fuel - 1) globals ec ctx dom args sp) (
+                      \ec0 =>
+                        case searchInstanceIn globals ctx ec0 (forceVal ec0 dom) sp of
+                          OkC (instTerm, ec1) =>
+                            let
+                              ty2 = applyClosure clo (evalCtx ctx instTerm)
+                            in Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 ty2 args sp hint explicitIdx pending) (
+                                \q =>
+                                  case q of
+                                    (argTerms, resTy, ec2) => OkC ((::) (instTerm, RigOmega) argTerms, resTy, ec2)
+                              )
+                          ErrC e => if hasUnsolvedMetaValue (ecSolsP ec0) (forceVal ec0 dom) then deferDictBinderFuel (fuel - 1) globals ctx ec0 dom clo args sp hint else if isRigidDictArg ec0 (forceVal ec0 dom) then deferDictBinderFuel (fuel - 1) globals ctx ec0 dom clo args sp hint else ErrC e
+                    )
+              else if isImplicitDomain ctx ec dom then
+                case newMetaAt sp ctx ec of
+                  (metaTerm, ec1) =>
+                    Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx pending) (
+                        \p =>
+                          case p of
+                            (argTerms, resTy, ec2) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec2)
+                      )
+              else
+                tcErr0 sp ImplicitParamKind
         else
           case args of
             [] => OkC ([], forced, ec)
@@ -2989,10 +3193,17 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
                               \p =>
                                 case p of
                                   (aTerm, ec1) =>
-                                    Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx aTerm)) rest sp Nothing) (
-                                        \q =>
-                                          case q of
-                                            (argTerms, resTy, ec2) => OkC ((::) (aTerm, argRig) argTerms, resTy, ec2)
+                                    let
+                                      splitPending = splitPendingOffsets explicitIdx pending
+                                      matching = firstOf splitPending
+                                      remainingPending = secondOf splitPending
+                                    in Vunac.Base.Check.bind (resolvePendingOffsetGoals ec1 ctx dom aTerm sp matching) (
+                                        \ec2 =>
+                                          Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec2 (applyClosure clo (evalCtx ctx aTerm)) rest sp Nothing (explicitIdx + 1) remainingPending) (
+                                              \q =>
+                                                case q of
+                                                  (argTerms, resTy, ec3) => OkC ((::) (aTerm, argRig) argTerms, resTy, ec3)
+                                            )
                                       )
                             )
                       )
@@ -3011,7 +3222,7 @@ inferArgsGo fuel globals ctx ec ty args sp hint =
                                 \p =>
                                   case p of
                                     (aTerm, ec1) =>
-                                      Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx ec1 cod rest sp Nothing) (
+                                      Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 cod rest sp Nothing (explicitIdx + 1) pending) (
                                           \q =>
                                             case q of
                                               (argTerms, resTy, ec2) => OkC ((::) (aTerm, argRig2) argTerms, resTy, ec2)
@@ -4605,6 +4816,7 @@ rowLocalMetaIds fuel inRow t =
       TMk _ args => argsRowMetaIds (fuel - 1) args
       TRecord _ args => argsRowMetaIds (fuel - 1) args
       TProj base _ _ _ _ => rowLocalMetaIds (fuel - 1) False base
+      TProjAt base offset fieldTy => append (rowLocalMetaIds (fuel - 1) False base) (append (rowLocalMetaIds (fuel - 1) False offset) (rowLocalMetaIds (fuel - 1) False fieldTy))
       TRecUpd base _ _ _ body =>
         append (rowLocalMetaIds (fuel - 1) False base) (rowLocalMetaIds (fuel - 1) False body)
       TCase scrut alts =>
@@ -5402,6 +5614,57 @@ tryRowSubsume depth ec expected actual =
             ErrC _ => Nothing
             OkC ec2 => if rowSubValue ec2 64 (firstOf q) (firstOf p) then Just ec2 else Nothing
 
+-- | 结构记录 check 方向的宽度子类型 coercion：实际闭行字段集 ⊇ 期望闭行字段集时，
+-- 构造一个按期望布局重排的新记录（每字段从实际对象投影；用单参数 λ 保证实参只求值一次）。
+-- 只用于 closed actual → closed expected；开行布局未知时不猜。
+structSubsumeFields : Int -> Ctx -> Ec -> String -> List (String, Rig) -> List StructField -> List StructField -> List (Term, Rig) -> Maybe (List (Term, Rig), Ec)
+structSubsumeFields depth ctx ec famA teleA actualFields expectedFields acc =
+  case expectedFields of
+    [] => Just (reverse acc, ec)
+    f :: rest =>
+      case structFieldLookup f.structFieldLabel actualFields of
+        Nothing => Nothing
+        Just p =>
+          let
+            idx = firstOf p
+            actualField = secondOf p
+          in case convEc ec depth (structFieldType f) (structFieldType actualField) of
+               ErrC _ => Nothing
+               OkC ec1 =>
+                 let
+                   proj = TProj (TVar "_structCoerce" 0 spanEmpty) famA teleA idx idx
+                 in structSubsumeFields depth ctx ec1 famA teleA actualFields rest ((proj, RigOmega) :: acc)
+
+tryStructSubsume : Ctx -> Ec -> Value -> Value -> Term -> Maybe (Term, Ec)
+tryStructSubsume ctx ec expected actual term =
+  case structRowOfType (forceVal ec expected) of
+    Nothing => Nothing
+    Just rowE =>
+      case structRowOfType (forceVal ec actual) of
+        Nothing => Nothing
+        Just rowA =>
+          case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowE of
+            StructClosed expFields =>
+              case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowA of
+                StructClosed actFields =>
+                  let
+                    famA = structFamilyOfFields actFields
+                    teleA = map (\f => (structFieldLabel f, RigOmega)) actFields
+                  in case structSubsumeFields (ctxDepth ctx) ctx ec famA teleA actFields expFields [] of
+                       Nothing => Nothing
+                       Just q =>
+                         let
+                           args = firstOf q
+                           ec1 = secondOf q
+                           famE = structFamilyOfFields expFields
+                           depth = ctxDepth ctx
+                           slot = lamTyOf (Just (quote depth actual)) (Just (quote (depth + 1) expected))
+                           lam = TLam "_structCoerce" RigOmega slot spanEmpty (TMk famE args)
+                           coerced = TApp lam term RigOmega spanEmpty
+                         in Just (coerced, ec1)
+                _ => Nothing
+            _ => Nothing
+
 export checkByInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkByInferFuel fuel globals ctx ec expr expected =
   if fuel <= 0 then
@@ -5415,17 +5678,20 @@ checkByInferFuel fuel globals ctx ec expr expected =
           Nothing =>
             case convEc ec1 (ctxDepth ctx) expected actual of
               ErrC e =>
-                case tryRowSubsume (ctxDepth ctx) ec1 expected actual of
-                  Just ec2 => OkC (term, resolveDictGoals globals ec2)
+                case tryStructSubsume ctx ec1 expected actual term of
+                  Just (coerced, ec2) => OkC (coerced, resolveDictGoals globals ec2)
                   Nothing =>
-                    case unhandledEffectLabel ec1 expected actual of
-                      Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
+                    case tryRowSubsume (ctxDepth ctx) ec1 expected actual of
+                      Just ec2 => OkC (term, resolveDictGoals globals ec2)
                       Nothing =>
-                        case effectRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
-                          Just p =>
-                            onErrDiag (\d => withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d)) $
-                              tcErr2 (exprSpan expr) (EffectRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
-                          Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
+                        case unhandledEffectLabel ec1 expected actual of
+                          Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
+                          Nothing =>
+                            case effectRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
+                              Just p =>
+                                onErrDiag (\d => withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d)) $
+                                  tcErr2 (exprSpan expr) (EffectRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
+                              Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
 -- | 推断位置的 λ：用元变量承接参数域与结果类型，借 checking 路径按 direct style

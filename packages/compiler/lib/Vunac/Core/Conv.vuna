@@ -856,6 +856,10 @@ termScopedTo created depth extra levels (TRecord c args) =
   argsScopedTo created depth extra levels args
 termScopedTo created depth extra levels (TProj base c tele i fi) =
   termScopedTo created depth extra levels base
+termScopedTo created depth extra levels (TProjAt base offset fieldTy) =
+  termScopedTo created depth extra levels base
+    && termScopedTo created depth extra levels offset
+    && termScopedTo created depth extra levels fieldTy
 termScopedTo created depth extra levels (TRecUpd base c tele idxs body) =
   termScopedTo created depth extra levels base
     && termScopedTo created depth (extra + length tele) levels body

@@ -278,15 +278,21 @@ elabOneDef decls globals name tyTerm sp ec =
                     solvedDecl = solveDeclaredDictGoals ec1 tyTerm bodyTerm
                     bodyTerm1 = firstOf solvedDecl
                     ec1b = secondOf solvedDecl
-                    lifted = liftFreeDictGoals name startCid ec1b tyTerm bodyTerm1
-                    (liftedTy, liftedBody, liftedEc) = lifted
-                    cleanTerm = if termHasAnyMeta liftedBody then substDictTerm liftedEc liftedBody else liftedBody
-                    -- 正文检查读的是哈希索引：只插表，不逐定义重建 globals list
-                    -- （replaceGlobalType 是 O(#globals)/定义 ⇒ 整程序 O(n²)；该 list 只在
-                    -- 签名阶段与最终 DtProgram 里用，正文阶段以表为准）。
-                    ecGlobals = ecPutGlobalsTbl liftedEc $ HashMap.insert name liftedTy $ ecGlobalsTbl liftedEc
-                    ecWithDef = ecAddDef ecGlobals (name, cleanTerm)
-                  in OkC (DtDef name liftedTy cleanTerm (Just sp), ecWithDef)
+                  in Vunac.Base.Check.bind (liftOffsetGoals name ec1b tyTerm bodyTerm1) (
+                      \offsetLifted =>
+                        case offsetLifted of
+                          (offTy, offBody, offEc) =>
+                            let
+                              lifted = liftFreeDictGoals name startCid offEc offTy offBody
+                              (liftedTy, liftedBody, liftedEc) = lifted
+                              cleanTerm = if termHasAnyMeta liftedBody then substDictTerm liftedEc liftedBody else liftedBody
+                              -- 正文检查读的是哈希索引：只插表，不逐定义重建 globals list
+                              -- （replaceGlobalType 是 O(#globals)/定义 ⇒ 整程序 O(n²)；该 list 只在
+                              -- 签名阶段与最终 DtProgram 里用，正文阶段以表为准）。
+                              ecGlobals = ecPutGlobalsTbl liftedEc $ HashMap.insert name liftedTy $ ecGlobalsTbl liftedEc
+                              ecWithDef = ecAddDef ecGlobals (name, cleanTerm)
+                            in OkC (DtDef name liftedTy cleanTerm (Just sp), ecWithDef)
+                    )
           )
     )
 
@@ -458,6 +464,7 @@ renderReplTerm fuel ctors t =
       TMk _ _ => showTerm t
       TCase _ _ => showTerm t
       TProj _ _ _ _ _ => showTerm t
+      TProjAt _ _ _ => showTerm t
       TRecUpd _ _ _ _ _ => showTerm t
       TInt _ => showTerm t
       TNat _ => showTerm t
@@ -726,6 +733,7 @@ dtEvalExprInInfoCore prog expr =
             []
             []
             False
+            []
       in Vunac.Base.Check.bind (inferE globals emptyCtx ec0 expr) (
           \p =>
             case p of
@@ -1399,6 +1407,7 @@ termHasMeta m (TCon c args) = anyArgHasMeta m args
 termHasMeta m (TMk c args) = anyArgHasMeta m args
 termHasMeta m (TRecord c args) = anyArgHasMeta m args
 termHasMeta m (TProj base c tele i fi) = termHasMeta m base
+termHasMeta m (TProjAt base offset fieldTy) = termHasMeta m base || termHasMeta m offset || termHasMeta m fieldTy
 termHasMeta m (TRecUpd base c tele idxs body) = termHasMeta m base || termHasMeta m body
 termHasMeta m (TCase scrut alts) = termHasMeta m scrut || anyAltHasMeta m alts
 termHasMeta m (TInt n) = False
@@ -1440,6 +1449,7 @@ termHasAnyMeta (TCon c args) = anyArgHasAnyMeta args
 termHasAnyMeta (TMk c args) = anyArgHasAnyMeta args
 termHasAnyMeta (TRecord c args) = anyArgHasAnyMeta args
 termHasAnyMeta (TProj base c tele i fi) = termHasAnyMeta base
+termHasAnyMeta (TProjAt base offset fieldTy) = termHasAnyMeta base || termHasAnyMeta offset || termHasAnyMeta fieldTy
 termHasAnyMeta (TRecUpd base c tele idxs body) = termHasAnyMeta base || termHasAnyMeta body
 termHasAnyMeta (TCase scrut alts) = termHasAnyMeta scrut || anyAltHasAnyMeta alts
 termHasAnyMeta (TInt n) = False
