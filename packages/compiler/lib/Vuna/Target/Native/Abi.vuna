@@ -424,19 +424,19 @@ nativePrologue frame = nativePrologueOf frame []
 export nativePrologueOf : Int -> List Int -> List Instr
 nativePrologueOf frame holes =
   append
-    [IPush Rbp, IMov (OpReg Rbp) (OpReg Rsp)]
-    (append (if frame == 0 then [] else [IBinReg "sub" Rsp (OpImm frame)]) (if frame == 0 then [] else IMov (OpMem (PtrRef Rbp nativeDescriptorOff)) (OpImm 0) :: map (\off => IMov (OpMem (PtrRef Rbp (0 - off))) (OpImm 0)) holes))
+    [(IOp (IPush Rbp)), (IOp (IMov (OpReg Rbp) (OpReg Rsp)))]
+    (append (if frame == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm frame)))]) (if frame == 0 then [] else (IOp (IMov (OpMem (PtrRef Rbp nativeDescriptorOff)) (OpImm 0))) :: map (\off => (IOp (IMov (OpMem (PtrRef Rbp (0 - off))) (OpImm 0)))) holes))
 
 -- | 固定 epilogue：mov rsp, rbp; pop rbp; ret。
 export nativeEpilogue : List Instr
-nativeEpilogue = [IMov (OpReg Rsp) (OpReg Rbp), IPop Rbp, IRet]
+nativeEpilogue = [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp IRet)]
 
 -- | 把体内 `IRet` 改写成跳到 `endLabel`（单出口）。
 export mapRetTo : String -> List Instr -> List Instr
 mapRetTo label [] = []
 mapRetTo label (i :: rest) =
   case i of
-    IRet => IJmp label :: mapRetTo label rest
+    (IOp IRet) => (IOp (IJmp label)) :: mapRetTo label rest
     _ => i :: mapRetTo label rest
 
 -- | 帧与函数体决定栈约定：无帧是叶子；有帧且直接发 syscall 的运行时自带寄存器约定；
@@ -457,7 +457,7 @@ rtFunc name frame body =
   in NativeFunc
     (nativeRtLabel name)
     actual
-    (append (nativePrologue actual) $ append (mapRetTo endLabel body) $ append [ILabel endLabel] nativeEpilogue)
+    (append (nativePrologue actual) $ append (mapRetTo endLabel body) $ append [(IOp (ILabel endLabel))] nativeEpilogue)
     nativeRuntimeModule
     (funcKindOf actual body)
 
