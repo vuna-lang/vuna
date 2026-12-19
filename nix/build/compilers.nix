@@ -37,9 +37,14 @@ let
     mkdir -p "$VUNA_PKG_STATE"
     cp -a --reflink=auto --no-preserve=mode ${vunaLib}/store/. "$VUNA_PKG_STATE/"
     chmod -R u+w "$VUNA_PKG_STATE"
-    ${compiler}/bin/vuna pack --target native --out "$TMPDIR/native" packages/vuna
+    vuna=${compiler}/bin/vuna
+    if "$vuna" help 2>&1 | grep -q 'vuna elab'; then
+      "$vuna" build --target native --out "$TMPDIR/native" packages/vuna
+    else
+      "$vuna" pack --target native --out "$TMPDIR/native" packages/vuna
+    fi
     bin=$(find "$TMPDIR/native" -type f -path '*/bin/*' | head -n 1)
-    [ -n "$bin" ] || { echo "vuna: pack produced no binary" >&2; exit 1; }
+    [ -n "$bin" ] || { echo "vuna: build produced no binary" >&2; exit 1; }
     cp "$bin" "$out/bin/vuna"
     buildid=$(find "$TMPDIR/native" -type f -name build-id | head -n 1)
     ${home.installData {
@@ -97,9 +102,14 @@ let
         export VUNA_PKG_STATE="$TMPDIR/state"
         export VUNA_ELAB_FULL=1
         export VUNA_IFACE_WRITE_OFF=1
-        ${prev}/bin/vuna pack --target native --opt 3 --out "$TMPDIR/stage" packages/vuna
+        vuna=${prev}/bin/vuna
+        if "$vuna" help 2>&1 | grep -q 'vuna elab'; then
+          "$vuna" build --target native --opt 3 --out "$TMPDIR/stage" packages/vuna
+        else
+          "$vuna" pack --target native --opt 3 --out "$TMPDIR/stage" packages/vuna
+        fi
         bin=$(find "$TMPDIR/stage" -type f -path '*/bin/*' | head -n 1)
-        [ -n "$bin" ] || { echo "stage: pack produced no binary" >&2; exit 1; }
+        [ -n "$bin" ] || { echo "stage: build produced no binary" >&2; exit 1; }
         cp "$bin" "$out/bin/vuna"
         buildid=$(find "$TMPDIR/stage" -type f -name build-id | head -n 1)
         if [ -n "$buildid" ]; then cp "$buildid" "$out/lib/vuna/build-id"; fi
@@ -126,14 +136,10 @@ let
     stage = "stage3";
     prev = src-vuna-stage2;
   };
-
-  # 用户面产品与 `src-vuna` 同形（单一二进制 + base/prelude 源码）。
-  vuna = src-vuna;
 in
 {
   packages = {
     inherit
-      vuna
       src-vuna
       src-vuna-debug
       src-vuna-stage1
