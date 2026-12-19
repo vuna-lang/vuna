@@ -251,6 +251,30 @@ hasRecordRepr d =
   else
     False
 
+-- | nominal record 的运行时 Struct 布局族名；字段按 label 排序后与显式 Struct 共用同一族。
+export recordStructNameOf : DtData -> Maybe String
+recordStructNameOf d =
+  if hasRecordRepr d then
+    Just (structFamilyName (map secondOf (recordRtFields d)))
+  else
+    Nothing
+
+-- | record 运行的布局族：nominal record 重基到 Struct 布局族；其余族原样返回。
+export recordRuntimeFamilyOf : LwEnv -> String -> String
+recordRuntimeFamilyOf env family =
+  if isStructFamilyName family then
+    family
+  else
+    case HashMap.lookup family env.lwDataTbl of
+      Just d =>
+        if dtDataIsRecord d then
+          case recordStructNameOf d of
+            Just layout => layout
+            Nothing => family
+        else
+          family
+      Nothing => family
+
 -- | 运行时族：剔除表示不是变体的 canonical 族（Bool / Nat）。
 export rtDatasOf : List DtData -> List DtData
 rtDatasOf datas = filter (\d => not (isUnboxedCanonical (dtDataName d))) datas
@@ -515,7 +539,11 @@ defStructNames d =
 dataStructNames : DtData -> List String
 dataStructNames d =
   let
-    acc1 = collectTermStructNames (dtDataKind d) []
+    acc0 =
+      case recordStructNameOf d of
+        Just layout => addUniqueName layout []
+        Nothing => []
+    acc1 = collectTermStructNames (dtDataKind d) acc0
   in foldl (\acc, c => collectTermStructNames (dtCtorType c) acc) acc1 (dtDataCtors d)
 
 dedupSortedNames : List String -> List String
@@ -529,6 +557,58 @@ dedupNameList (n :: rest) acc =
 export structNamesOfProgram : List DtData -> List DtDef -> List String
 structNamesOfProgram datas defs =
   dedupSortedNames (append (concatMap defStructNames defs) (concatMap dataStructNames datas))
+
+-- | 项里出现过的构造子 / record 族名（不限定 Struct 前缀）。
+collectTermCtorNamesFuel : Int -> List Term -> List String -> List String
+collectTermCtorNamesFuel fuel stack acc =
+  if fuel <= 0 then
+    acc
+  else
+    case stack of
+      [] => acc
+      t :: rest =>
+        let
+          acc1 =
+            case t of
+              TMk c _ => addUniqueName c acc
+              TCon c _ => addUniqueName c acc
+              TProj _ c _ _ _ => addUniqueName c acc
+              TRecUpd _ c _ _ _ => addUniqueName c acc
+              TCase _ alts => foldCaseCtorNames alts acc
+              _ => acc
+        in collectTermCtorNamesFuel (fuel - 1) (append (termAllChildren t) rest) acc1
+
+foldCaseCtorNames : List CaseAlt -> List String -> List String
+foldCaseCtorNames [] acc = acc
+foldCaseCtorNames (alt :: rest) acc =
+  foldCaseCtorNames rest (addUniqueName (caseAltName alt) acc)
+
+collectTermCtorNames : Term -> List String -> List String
+collectTermCtorNames t acc = collectTermCtorNamesFuel (termSize t + 1) [t] acc
+
+defCtorNames : DtDef -> List String
+defCtorNames d =
+  case d of
+    DtDef _ ty body _ =>
+      collectTermCtorNames body (collectTermCtorNames ty [])
+    DtAxiom _ ty _ => collectTermCtorNames ty []
+
+recordStructNameOfCtor : LwEnv -> String -> Maybe String
+recordStructNameOfCtor env name =
+  case HashMap.lookup name env.lwCtors of
+    Just (family, _) =>
+      case HashMap.lookup family env.lwDataTbl of
+        Just d => if dtDataIsRecord d then recordStructNameOf d else Nothing
+        Nothing => Nothing
+    Nothing => Nothing
+
+-- | 单元需要的 Struct 布局族：显式 Struct 用法 + 本单元触达的 nominal record 布局。
+export unitStructNames : LwEnv -> List DtData -> List DtDef -> List String
+unitStructNames env unitDatas defs =
+  dedupSortedNames
+    (append
+      (structNamesOfProgram unitDatas defs)
+      (mapSome (recordStructNameOfCtor env) (concatMap defCtorNames defs)))
 
 indexedStructFields : List String -> List (Int, String)
 indexedStructFields labels = indexedStructFieldsGo labels 0
