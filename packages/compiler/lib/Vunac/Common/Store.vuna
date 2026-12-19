@@ -180,14 +180,14 @@ storeHeaderOfRaw raw =
             Nothing
 
 -- | 只读帧头：有界前缀读（512 字节），不读载荷。缺失 / 头不完整 ⇒ `Nothing`。
-export storeReadHeaderEff : {r : Row} -> String ->{FsOp | r} (Maybe Header)
+export storeReadHeaderEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) (Maybe Header)
 storeReadHeaderEff path =
-  let
-    exists = fsFileExists path
-  in if exists then
-      let
-        prefix = fsReadFileRange path 0 512
-      in (storeHeaderOfRaw prefix)
+  do
+    exists <- fsFileExists path
+    if exists then
+      do
+        prefix <- fsReadFileRange path 0 512
+        pure (storeHeaderOfRaw prefix)
     else
       pure Nothing
 
@@ -224,76 +224,76 @@ storeDecodeAs tag codec digest raw =
         Nothing
 
 -- | 读 + 完整校验（magic/tag/codec/长度/内容地址）。
-export storeReadEff : {r : Row} -> String -> String -> String ->{FsOp | r} (Maybe String)
+export storeReadEff : {r : Row} -> String -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
 storeReadEff tag codec path =
-  let
-    exists = fsFileExists path
-  in if exists then
-      let
-        raw = fsReadFile path
-      in (storeDecode tag codec raw)
+  do
+    exists <- fsFileExists path
+    if exists then
+      do
+        raw <- fsReadFile path
+        pure (storeDecode tag codec raw)
     else
       pure Nothing
 
 -- | 读 + 校验「头里的内容地址 == 期望值」（不重算；见 `storeDecodeAs`）。
-export storeReadAsEff : {r : Row} -> String -> String -> String -> String ->{FsOp | r} (Maybe String)
+export storeReadAsEff : {r : Row} -> String -> String -> String -> String -> Eff (EffLabel FsOp :: r) (Maybe String)
 storeReadAsEff tag codec digest path =
   obsSpanEff "vuna.cache.lookup" "vuna.cache" (
-      let
-        exists = fsFileExists path
-      in if exists then
-          let
-            raw = fsReadFile path
-          in (storeDecodeAs tag codec digest raw)
+      do
+        exists <- fsFileExists path
+        if exists then
+          do
+            raw <- fsReadFile path
+            pure (storeDecodeAs tag codec digest raw)
         else
           pure Nothing
     )
 
 -- | 写（原子替换）。返回写入字节数。
-export storeWriteEff : {r : Row} -> String -> String -> String -> String ->{FsOp | r} Int
+export storeWriteEff : {r : Row} -> String -> String -> String -> String -> Eff (EffLabel FsOp :: r) Int
 storeWriteEff tag codec path payload = fsWriteFileAtomic path (storeEncode tag codec payload)
 
 -- | 写，但用调用方给的载荷摘要（已算过强哈希时用，见 `storeEncodeAs`）。
-export storeWriteAsEff : {r : Row} -> String -> String -> String -> String -> String ->{FsOp | r} Int
+export storeWriteAsEff : {r : Row} -> String -> String -> String -> String -> String -> Eff (EffLabel FsOp :: r) Int
 storeWriteAsEff tag codec digest path payload =
   fsWriteFileAtomic path (storeEncodeAs tag codec digest payload)
 
 -- | 内容不变就不写：避免无意义地刷新 mtime / 制造写放大。
-export storeWriteIfChangedEff : {r : Row} -> String -> String -> String -> String ->{FsOp | r} Int
+export storeWriteIfChangedEff : {r : Row} -> String -> String -> String -> String -> Eff (EffLabel FsOp :: r) Int
 storeWriteIfChangedEff tag codec path payload =
   let
     raw = storeEncode tag codec payload
-  in let
-    exists = fsFileExists path
-  in if exists then
-      let
-        old = fsReadFile path
-      in if old == raw then 0 else fsWriteFileAtomic path raw
+  in do
+    exists <- fsFileExists path
+    if exists then
+      do
+        old <- fsReadFile path
+        if old == raw then pure 0 else fsWriteFileAtomic path raw
     else
       fsWriteFileAtomic path raw
 
 -- | 同 `storeWriteIfChangedEff`，但内容地址由调用方给出（见 `storeEncodeAs`）。
-export storeWriteIfChangedAsEff : {r : Row} -> String -> String -> String -> String -> String ->{FsOp | r} Int
+export storeWriteIfChangedAsEff : {r : Row} -> String -> String -> String -> String -> String -> Eff (EffLabel FsOp :: r) Int
 storeWriteIfChangedAsEff tag codec digest path payload =
   let
     raw = storeEncodeAs tag codec digest payload
-  in let
-    exists = fsFileExists path
-  in if exists then
-      let
-        old = fsReadFile path
-      in if old == raw then 0 else fsWriteFileAtomic path raw
+  in do
+    exists <- fsFileExists path
+    if exists then
+      do
+        old <- fsReadFile path
+        if old == raw then pure 0 else fsWriteFileAtomic path raw
     else
       fsWriteFileAtomic path raw
 
-export storeFileExistsEff : {r : Row} -> String ->{FsOp | r} Bool
+export storeFileExistsEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
 storeFileExistsEff path = fsFileExists path
 
-export storeRemoveEff : {r : Row} -> String ->{FsOp | r} Int
+export storeRemoveEff : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Int
 storeRemoveEff path = fsRemoveFile path
 
 -- | 逐级创建目录（`fsMakeDir` 只建一层）。路径是文件系统图，用显式 fuel 守卫。
-export storeEnsureDirEff : {r : Row} -> String ->{FsOp, ProcessOp | r} Int
+export storeEnsureDirEff : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 storeEnsureDirEff path = storeEnsureDirFuel 256 path
 
 -- | 建目录（幂等）。
@@ -301,21 +301,21 @@ storeEnsureDirEff path = storeEnsureDirFuel 256 path
 -- 并发注意：`vuna test --jobs N` / 并行 workspace check 会有多个进程同时建同一个缓存目录。
 -- 宿主 `MakeDir` 幂等（已存在返回 0），所以逐级递归创建不会因 EEXIST 失败；existence
 -- 检查只用于快速短路。
-storeEnsureDirFuel : {r : Row} -> Int -> String ->{FsOp, ProcessOp | r} Int
+storeEnsureDirFuel : {r : Row} -> Int -> String -> Eff (EffLabel FsOp :: EffLabel ProcessOp :: r) Int
 storeEnsureDirFuel fuel path =
   if fuel <= 0 then
     pure 0
   else if path == "" || path == "." || path == "/" then
     pure 0
   else
-    let
-      exists = fsFileExists path
-    in if exists then
+    do
+      exists <- fsFileExists path
+      if exists then
         pure 0
       else
-        let
-          _ = storeEnsureDirFuel (fuel - 1) (storeParentOf path)
-        in fsMakeDir path
+        do
+          _ <- storeEnsureDirFuel (fuel - 1) (storeParentOf path)
+          fsMakeDir path
 
 storeParentOf : String -> String
 storeParentOf path =
