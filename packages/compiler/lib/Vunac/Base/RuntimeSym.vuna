@@ -203,6 +203,8 @@ export data IrRtContractSym(..) : Type where
   RtIrShowStr : IrRtContractSym
   RtIrShowFloat : IrRtContractSym
   RtIrShowBool : IrRtContractSym
+  -- 开行结构投影：`@vuna@struct@getAt base offset` -> 运行时字段值（dynamic offset）。
+  RtStructGetAt : IrRtContractSym
 deriving (Enumerate)
 
 export irRtContractSymText : IrRtContractSym -> String
@@ -388,6 +390,7 @@ irRtContractSymText RtIrShowNat = "@ir@showNat"
 irRtContractSymText RtIrShowStr = "@ir@showStr"
 irRtContractSymText RtIrShowFloat = "@ir@showFloat"
 irRtContractSymText RtIrShowBool = "@ir@showBool"
+irRtContractSymText RtStructGetAt = "@vuna@struct@getAt"
 
 -- | 全部契约符号（顺序 = 声明顺序）。
 export irRtContractAllSyms : List IrRtContractSym
@@ -584,3 +587,4 @@ rtTargetSupportOf RtIrShowNat = RtSupportAll
 rtTargetSupportOf RtIrShowStr = RtSupportAll
 rtTargetSupportOf RtIrShowFloat = RtSupportAll
 rtTargetSupportOf RtIrShowBool = RtSupportAll
+rtTargetSupportOf RtStructGetAt = RtSupportAll

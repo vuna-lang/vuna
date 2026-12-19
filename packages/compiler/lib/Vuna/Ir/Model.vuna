@@ -516,6 +516,7 @@ irInlineArity "natAdd" = 2
 irInlineArity "natSub" = 2
 irInlineArity "natMul" = 2
 irInlineArity "natDiv" = 2
+irInlineArity "@vuna@struct@getAt" = 2
 irInlineArity _ = 0
 
 -- | canonical List 族名。

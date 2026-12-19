@@ -43,6 +43,8 @@ export data ScalarOp(..) : Type where
   ScalarConst : Int -> ScalarOp
   -- | 数组读：`a` = 数组、`b` = 下标；边界检查与元素装载原地展开（越界仍 trap）。
   ScalarArrayGet : ScalarOp
+  -- | 结构记录动态字段读：`a` = 记录对象、`b` = 运行时字段偏移（按 8 字节槽装载）。
+  ScalarStructGetAt : ScalarOp
 
 -- | IR 符号 -> 内联计划 + 对应运行时标签（后者只用于一致性测试）。
 -- | IR 符号 -> 内联计划 + 对应运行时标签（后者只用于一致性测试）：按 `IrRtSym` 穷尽匹配，
@@ -230,6 +232,7 @@ scalarPlanOf (RtC RtIrShowNat) = Nothing
 scalarPlanOf (RtC RtIrShowStr) = Nothing
 scalarPlanOf (RtC RtIrShowFloat) = Nothing
 scalarPlanOf (RtC RtIrShowBool) = Nothing
+scalarPlanOf (RtC RtStructGetAt) = Just (ScalarStructGetAt, nativeRtLabel "struct_get_at")
 scalarPlanOf (RtM RtIrCpsPerform) = Nothing
 scalarPlanOf (RtM RtIrCpsHandle) = Nothing
 scalarPlanOf (RtM RtIrMPerform) = Nothing
@@ -291,6 +294,9 @@ scalarInstrs ScalarArrayGet a b =
       (IOp (ILeaMem a a 8)),
       (IOp (IMov (OpReg a) (OpMemS a b 8)))
     ])
+-- | 结构记录对象：字段从 `[obj+0]` 起连续排列，偏移由证据参数给出。
+scalarInstrs ScalarStructGetAt a b =
+  (a, [(IOp (IMov (OpReg a) (OpMemS a b 8)))])
 
 -- ---------------------------------------------------------------
 -- 除以编译期常量

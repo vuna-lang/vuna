@@ -404,6 +404,7 @@ irRtKindOfContract RtIrShowNat = RtKUnknown
 irRtKindOfContract RtIrShowStr = RtKUnknown
 irRtKindOfContract RtIrShowFloat = RtKRef
 irRtKindOfContract RtIrShowBool = RtKRef
+irRtKindOfContract RtStructGetAt = RtKDependent
 
 irRtKindOfMachine : IrRtMachineSym -> IrRtKind
 irRtKindOfMachine RtIrCpsPerform = RtKUnknown

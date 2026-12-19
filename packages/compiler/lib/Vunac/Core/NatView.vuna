@@ -89,6 +89,7 @@ natTermGo fuel t =
           TMk _ _ => Nothing
           TCase _ _ => Nothing
           TProj _ _ _ _ _ => Nothing
+          TProjAt _ _ _ => Nothing
           TRecUpd _ _ _ _ _ => Nothing
           TInt _ => Nothing
           TStr _ => Nothing

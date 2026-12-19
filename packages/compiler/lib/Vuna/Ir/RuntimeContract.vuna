@@ -46,6 +46,9 @@ irRtShowFloat = RtC RtIrShowFloat
 export irRtShowBool : IrRtSym
 irRtShowBool = RtC RtIrShowBool
 
+export irRtStructGetAt : IrRtSym
+irRtStructGetAt = RtC RtStructGetAt
+
 -- | 表达式级位置标注（透明）：`IrRtApp irRtLocSym [文件, 行, 列, 表达式]`。
 export irRtLocSym : IrRtSym
 irRtLocSym = RtC RtIrAt
@@ -59,7 +62,7 @@ export irRtSyntheticNames : List String
 irRtSyntheticNames =
   map
     irRtSymText
-    [irRtNatSucc, irRtLocSym, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool]
+    [irRtNatSucc, irRtLocSym, irRtShowInt, irRtShowNat, irRtShowStr, irRtShowFloat, irRtShowBool, irRtStructGetAt]
 
 -- | 需要 canonical `Base.Data.List.List` 族桥接 helper 的符号（文本）。
 export irRtBridgedNames : List String
