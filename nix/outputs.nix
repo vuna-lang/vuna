@@ -54,8 +54,8 @@ let
         artifacts.packages
         // compilers.packages
         // {
-          default = compilers.packages.vuna;
-          # 自举锚点（stage0，`bootstrap.lock` 固定的上一版 vuna 二进制）。
+          # 默认 package 是锚点（stage0，`bootstrap.lock` 固定的上一版 vuna 二进制）。
+          default = anchor.pkg;
           release-vuna = anchor.pkg;
           src-vuna-base = source.vunaBase;
         };

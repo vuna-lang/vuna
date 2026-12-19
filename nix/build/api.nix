@@ -19,7 +19,7 @@ let
       system = prev.stdenv.hostPlatform.system;
     in
     {
-      vuna = pick system "vuna";
+      vuna = pick system "src-vuna";
     };
 in
 {

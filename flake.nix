@@ -17,16 +17,11 @@
       sets = import ./nix/outputs.nix { inherit nixpkgs self; };
       each = f: nixpkgs.lib.genAttrs sets.systems (system: f sets.perSystem.${system});
       eachPkg = f: each (s: f s.packages);
-      app = p: {
-        type = "app";
-        program = "${p}/bin/${p.meta.mainProgram}";
-      };
     in
     {
-      # ── packages：单一 vuna 二进制与仓库构建产物 ─────────────────────────
+      # ── packages：默认是 pin 的 stage0；其余为当前源码构建与自举链 ─────────
       packages = eachPkg (p: {
-        default = p.vuna;
-        vuna = p.vuna;
+        default = p.release-vuna;
 
         # 当前源码 native 构建与自举链。
         src-vuna = p.src-vuna;
@@ -44,13 +39,6 @@
 
         # 自举锚点（stage0）：`bootstrap.lock` 指向的上一版 vuna 二进制。
         release-vuna = p.release-vuna;
-      });
-
-      # ── apps：默认 app 是 pin 的上一版 vuna 二进制 ───────────────────────
-      apps = eachPkg (p: {
-        default = app p.release-vuna;
-        vuna = app p.vuna;
-        stage0-vuna = app p.release-vuna;
       });
 
       devShells = each (s: {
