@@ -2,8 +2,9 @@
 --
 -- 本模块只做 IR → IR 的局部特化：识别 `handleWith*` 的纯 tail-resumptive 子句，
 -- 把被直接调用的目标函数 clone 成 `f@ev`，在 clone 内把该 key 的静态构造子 perform
--- 直接替换为子句表达式包出的纯动作，再用 clone 调用替换 handler 安装。未命中的形状
--- 全部原样保留，交给后续 DirectEffect / CPS 的整数 keyId 帧链路径处理。
+-- 直接替换为子句表达式包出的纯动作，再用 clone 调用替换 handler 安装。clone 体内
+-- 仍可能发同 key perform 的可达 helper 也递归 clone 为 `g@ev`，捕获值沿隐藏参数传递。
+-- 未命中的形状全部原样保留，交给后续 DirectEffect / CPS 的整数 keyId 帧链路径处理。
 --
 -- 边界：只 import Base 与 `Vuna.Ir.*`；不改后端、运行时与函数 arity/ABI。
 module Vuna.Ir.Evidence where
@@ -698,178 +699,6 @@ appendExtraArgs : Ir -> List Ir -> Ir
 appendExtraArgs e [] = e
 appendExtraArgs e (a :: rest) = appendExtraArgs (addOpaqueArg e a) rest
 
--- | 把 clone 内的自引用改指 clone，并在饱和自调用上追加捕获实参。
-rewriteSelfCalls : String -> String -> Int -> List Ir -> Int -> Ir -> Maybe Ir
-rewriteSelfCalls target cloneName origArity extras fuel e =
-  if fuel <= 0 then
-    Nothing
-  else
-    case e of
-      IrApp _ _ _ =>
-        let
-          p = flattenEvSpine e
-          head = firstOf p
-          args = secondOf p
-        in case head of
-          IrGlobal n =>
-            if n == target then
-              if lenIr args == origArity then
-                case mapEvSpineArgs target cloneName origArity extras (fuel - 1) args of
-                  Nothing => Nothing
-                  Just args2 => Just (appendExtraArgs (buildEvSpine (IrGlobal cloneName) args2) extras)
-              else
-                Nothing
-            else
-              case e of
-                IrApp ty f a =>
-                  case rewriteSelfCalls target cloneName origArity extras (fuel - 1) f of
-                    Nothing => Nothing
-                    Just f2 =>
-                      case rewriteSelfCalls target cloneName origArity extras (fuel - 1) a of
-                        Nothing => Nothing
-                        Just a2 => Just (IrApp ty f2 a2)
-                _ => Nothing
-          _ =>
-            case e of
-              IrApp ty f a =>
-                case rewriteSelfCalls target cloneName origArity extras (fuel - 1) f of
-                  Nothing => Nothing
-                  Just f2 =>
-                    case rewriteSelfCalls target cloneName origArity extras (fuel - 1) a of
-                      Nothing => Nothing
-                      Just a2 => Just (IrApp ty f2 a2)
-              _ => Nothing
-      IrGlobal n => if n == target then Nothing else Just e
-      IrCtor fam ctor tys args =>
-        case rewriteSelfList target cloneName origArity extras (fuel - 1) args of
-          Nothing => Nothing
-          Just args2 => Just (IrCtor fam ctor tys args2)
-      IrProj base fam field ty =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) base of
-          Nothing => Nothing
-          Just base2 => Just (IrProj base2 fam field ty)
-      IrRecUpd base fam fields ty =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) base of
-          Nothing => Nothing
-          Just base2 =>
-            case rewriteSelfFields target cloneName origArity extras (fuel - 1) fields of
-              Nothing => Nothing
-              Just fields2 => Just (IrRecUpd base2 fam fields2 ty)
-      IrRtApp sym args =>
-        case rewriteSelfList target cloneName origArity extras (fuel - 1) args of
-          Nothing => Nothing
-          Just args2 => Just (IrRtApp sym args2)
-      IrCast cFrom cTo inner =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) inner of
-          Nothing => Nothing
-          Just inner2 => Just (IrCast cFrom cTo inner2)
-      IrLet bs rhs body =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) rhs of
-          Nothing => Nothing
-          Just rhs2 =>
-            case rewriteSelfCalls target cloneName origArity extras (fuel - 1) body of
-              Nothing => Nothing
-              Just body2 => Just (IrLet bs rhs2 body2)
-      IrLam bs rt body =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) body of
-          Nothing => Nothing
-          Just body2 => Just (IrLam bs rt body2)
-      IrTail inner =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) inner of
-          Nothing => Nothing
-          Just inner2 => Just (IrTail inner2)
-      IrIf c t el =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) c of
-          Nothing => Nothing
-          Just c2 =>
-            case rewriteSelfCalls target cloneName origArity extras (fuel - 1) t of
-              Nothing => Nothing
-              Just t2 =>
-                case rewriteSelfCalls target cloneName origArity extras (fuel - 1) el of
-                  Nothing => Nothing
-                  Just el2 => Just (IrIf c2 t2 el2)
-      IrCase ct rt sc alts =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) sc of
-          Nothing => Nothing
-          Just sc2 =>
-            case rewriteSelfAlts target cloneName origArity extras (fuel - 1) alts of
-              Nothing => Nothing
-              Just alts2 => Just (IrCase ct rt sc2 alts2)
-      IrNatCase sc fr z su ca =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) sc of
-          Nothing => Nothing
-          Just sc2 =>
-            case rewriteSelfAltM target cloneName origArity extras (fuel - 1) z of
-              Nothing => Nothing
-              Just z2 =>
-                case rewriteSelfAltM target cloneName origArity extras (fuel - 1) su of
-                  Nothing => Nothing
-                  Just su2 =>
-                    case rewriteSelfAltM target cloneName origArity extras (fuel - 1) ca of
-                      Nothing => Nothing
-                      Just ca2 => Just (IrNatCase sc2 fr z2 su2 ca2)
-      IrConcatMany xs =>
-        case rewriteSelfList target cloneName origArity extras (fuel - 1) xs of
-          Nothing => Nothing
-          Just xs2 => Just (IrConcatMany xs2)
-      IrEffThunk f c u ar prim =>
-        case rewriteSelfCalls target cloneName origArity extras (fuel - 1) prim of
-          Nothing => Nothing
-          Just prim2 => Just (IrEffThunk f c u ar prim2)
-      IrVar _ => Just e
-      IrRt _ => Just e
-      IrInt _ => Just e
-      IrStr _ => Just e
-      IrBool _ => Just e
-      IrFloatLit _ => Just e
-
-mapEvSpineArgs : String -> String -> Int -> List Ir -> Int -> List EvSpineArg -> Maybe (List EvSpineArg)
-mapEvSpineArgs _ _ _ _ _ [] = Just []
-mapEvSpineArgs target cloneName origArity extras fuel (a :: rest) =
-  case rewriteSelfCalls target cloneName origArity extras (fuel - 1) a.esaVal of
-    Nothing => Nothing
-    Just v2 =>
-      case mapEvSpineArgs target cloneName origArity extras (fuel - 1) rest of
-        Nothing => Nothing
-        Just rest2 => Just (EvSpineArg a.esaTy v2 :: rest2)
-
-rewriteSelfList : String -> String -> Int -> List Ir -> Int -> List Ir -> Maybe (List Ir)
-rewriteSelfList _ _ _ _ _ [] = Just []
-rewriteSelfList target cloneName origArity extras fuel (x :: rest) =
-  case rewriteSelfCalls target cloneName origArity extras (fuel - 1) x of
-    Nothing => Nothing
-    Just x2 =>
-      case rewriteSelfList target cloneName origArity extras (fuel - 1) rest of
-        Nothing => Nothing
-        Just rest2 => Just (x2 :: rest2)
-
-rewriteSelfFields : String -> String -> Int -> List Ir -> Int -> List (String, Ir) -> Maybe (List (String, Ir))
-rewriteSelfFields _ _ _ _ _ [] = Just []
-rewriteSelfFields target cloneName origArity extras fuel (p :: rest) =
-  case rewriteSelfCalls target cloneName origArity extras (fuel - 1) (secondOf p) of
-    Nothing => Nothing
-    Just v2 =>
-      case rewriteSelfFields target cloneName origArity extras (fuel - 1) rest of
-        Nothing => Nothing
-        Just rest2 => Just ((firstOf p, v2) :: rest2)
-
-rewriteSelfAlts : String -> String -> Int -> List Ir -> Int -> List IrAlt -> Maybe (List IrAlt)
-rewriteSelfAlts _ _ _ _ _ [] = Just []
-rewriteSelfAlts target cloneName origArity extras fuel (a :: rest) =
-  case rewriteSelfCalls target cloneName origArity extras (fuel - 1) a.irAltBody of
-    Nothing => Nothing
-    Just body2 =>
-      case rewriteSelfAlts target cloneName origArity extras (fuel - 1) rest of
-        Nothing => Nothing
-        Just rest2 => Just (IrAlt a.irAltCtor a.irAltBinders body2 :: rest2)
-
-rewriteSelfAltM : String -> String -> Int -> List Ir -> Int -> Maybe IrAlt -> Maybe (Maybe IrAlt)
-rewriteSelfAltM _ _ _ _ _ Nothing = Just Nothing
-rewriteSelfAltM target cloneName origArity extras fuel (Just a) =
-  case rewriteSelfCalls target cloneName origArity extras (fuel - 1) a.irAltBody of
-    Nothing => Nothing
-    Just body2 => Just (Just (IrAlt a.irAltCtor a.irAltBinders body2))
-
 directCallOf : List IrDef -> Ir -> Maybe (String, List Ir)
 directCallOf defs comp =
   let
@@ -885,8 +714,7 @@ directCallOf defs comp =
 
 newtype Specialized where
   spIr : Ir
-  spClone : IrDef
-  spName : String
+  spClones : List IrDef
 
 captureBinderBase : Int
 captureBinderBase = 500000000000000000
@@ -909,9 +737,9 @@ remapClause : List (Int, Ir) -> EvidenceClause -> EvidenceClause
 remapClause env c =
   EvidenceClause c.ecFam c.ecCtor c.ecBinders (substIr env c.ecExpr) c.ecCaptures
 
-remapPlan : HandlerPlan -> List (Int, Ir) -> HandlerPlan
-remapPlan plan env =
-  HandlerPlan plan.hpKey (map (\c => remapClause env c) plan.hpClauses) plan.hpCaptures
+remapPlan : HandlerPlan -> List (Int, Ir) -> List IrBinder -> HandlerPlan
+remapPlan plan env caps =
+  HandlerPlan plan.hpKey (map (\c => remapClause env c) plan.hpClauses) caps
 
 captureTyOf : IrBinder -> IrTy
 captureTyOf b =
@@ -947,61 +775,338 @@ extendCloneBody ar caps body =
           Nothing
       _ => Nothing
 
+-- | 单个 handler site 内的递归克隆状态：已占用名字、原定义 → clone 映射、待输出 clone。
+newtype EvidenceSpecState where
+  essUsed : List String
+  essMemo : List (String, String)
+  essClones : List IrDef
+
+lookupMemo : String -> List (String, String) -> Maybe String
+lookupMemo _ [] = Nothing
+lookupMemo n (p :: rest) =
+  if firstOf p == n then Just (secondOf p) else lookupMemo n rest
+
+defArityOf : List IrDef -> String -> Maybe Int
+defArityOf defs n =
+  case findDef n defs of
+    Nothing => Nothing
+    Just d => Just (irDefArity d)
+
+globalUnsafe : String -> List IrDef -> String -> Bool
+globalUnsafe key defs n =
+  refsUnsafe key defs (lenIr defs + 8) [] [n]
+
+ensureGlobalClone : List IrDef -> HandlerPlan -> Int -> String -> EvidenceSpecState -> Maybe (String, EvidenceSpecState)
+ensureGlobalClone defs plan fuel n st =
+  case lookupMemo n st.essMemo of
+    Just c => Just (c, st)
+    Nothing =>
+      let
+        cloneName = n ++ "@ev"
+      in if memStr cloneName st.essUsed then
+           Nothing
+         else cloneDef defs plan (fuel - 1) n cloneName st
+
+specSpineArgs : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> List EvSpineArg -> EvidenceSpecState -> Maybe (List EvSpineArg, EvidenceSpecState)
+specSpineArgs _ _ _ _ _ _ [] st = Just ([], st)
+specSpineArgs defs plan caps selfName selfClone fuel (a :: rest) st =
+  if fuel <= 0 then
+    Nothing
+  else
+    case specGlobals defs plan caps selfName selfClone (fuel - 1) a.esaVal st of
+      Nothing => Nothing
+      Just p =>
+        case specSpineArgs defs plan caps selfName selfClone (fuel - 1) rest (secondOf p) of
+          Nothing => Nothing
+          Just q => Just (EvSpineArg a.esaTy (firstOf p) :: firstOf q, secondOf q)
+
+specGlobalBare : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> String -> EvidenceSpecState -> Maybe (Ir, EvidenceSpecState)
+specGlobalBare defs plan caps selfName selfClone fuel n st =
+  if n == selfName then
+    if lenIr caps == 0 then
+      Just (IrGlobal selfClone, st)
+    else
+      Nothing
+  else if not (globalUnsafe plan.hpKey defs n) then
+    Just (IrGlobal n, st)
+  else
+    case ensureGlobalClone defs plan fuel n st of
+      Nothing => Nothing
+      Just p =>
+        if lenIr caps == 0 then
+          Just (IrGlobal (firstOf p), secondOf p)
+        else
+          Nothing
+
+specGlobalApp : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> String -> List EvSpineArg -> EvidenceSpecState -> Maybe (Ir, EvidenceSpecState)
+specGlobalApp defs plan caps selfName selfClone fuel n args st =
+  case defArityOf defs n of
+    Nothing => Nothing
+    Just ar =>
+      if n == selfName then
+        if lenIr args == ar then
+          Just (appendExtraArgs (buildEvSpine (IrGlobal selfClone) args) caps, st)
+        else if lenIr caps == 0 then
+          Just (buildEvSpine (IrGlobal selfClone) args, st)
+        else
+          Nothing
+      else if not (globalUnsafe plan.hpKey defs n) then
+        Just (buildEvSpine (IrGlobal n) args, st)
+      else
+        case ensureGlobalClone defs plan fuel n st of
+          Nothing => Nothing
+          Just p =>
+            let
+              c = firstOf p
+            in if lenIr args == ar then
+                 Just (appendExtraArgs (buildEvSpine (IrGlobal c) args) caps, secondOf p)
+               else if lenIr caps == 0 then
+                 Just (buildEvSpine (IrGlobal c) args, secondOf p)
+               else
+                 Nothing
+
+specGlobals : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> Ir -> EvidenceSpecState -> Maybe (Ir, EvidenceSpecState)
+specGlobals defs plan caps selfName selfClone fuel e st =
+  if fuel <= 0 then
+    Nothing
+  else
+    case e of
+      IrApp _ _ _ =>
+        let
+          p = flattenEvSpine e
+          head = firstOf p
+          args = secondOf p
+        in case head of
+          IrGlobal n =>
+            case specSpineArgs defs plan caps selfName selfClone (fuel - 1) args st of
+              Nothing => Nothing
+              Just q => specGlobalApp defs plan caps selfName selfClone (fuel - 1) n (firstOf q) (secondOf q)
+          _ =>
+            case specGlobals defs plan caps selfName selfClone (fuel - 1) head st of
+              Nothing => Nothing
+              Just qh =>
+                case specSpineArgs defs plan caps selfName selfClone (fuel - 1) args (secondOf qh) of
+                  Nothing => Nothing
+                  Just qa => Just (buildEvSpine (firstOf qh) (firstOf qa), secondOf qa)
+      IrCtor fam ctor tys args =>
+        case specGlobalsList defs plan caps selfName selfClone (fuel - 1) args st of
+          Nothing => Nothing
+          Just q => Just (IrCtor fam ctor tys (firstOf q), secondOf q)
+      IrProj base fam field ty =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) base st of
+          Nothing => Nothing
+          Just q => Just (IrProj (firstOf q) fam field ty, secondOf q)
+      IrRecUpd base fam fields ty =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) base st of
+          Nothing => Nothing
+          Just q =>
+            case specGlobalsFields defs plan caps selfName selfClone (fuel - 1) fields (secondOf q) of
+              Nothing => Nothing
+              Just r => Just (IrRecUpd (firstOf q) fam (firstOf r) ty, secondOf r)
+      IrRtApp sym args =>
+        case specGlobalsList defs plan caps selfName selfClone (fuel - 1) args st of
+          Nothing => Nothing
+          Just q => Just (IrRtApp sym (firstOf q), secondOf q)
+      IrCast cFrom cTo inner =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) inner st of
+          Nothing => Nothing
+          Just q => Just (IrCast cFrom cTo (firstOf q), secondOf q)
+      IrLet bs rhs body =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) rhs st of
+          Nothing => Nothing
+          Just q =>
+            case specGlobals defs plan caps selfName selfClone (fuel - 1) body (secondOf q) of
+              Nothing => Nothing
+              Just r => Just (IrLet bs (firstOf q) (firstOf r), secondOf r)
+      IrLam bs rt body =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) body st of
+          Nothing => Nothing
+          Just q => Just (IrLam bs rt (firstOf q), secondOf q)
+      IrTail inner =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) inner st of
+          Nothing => Nothing
+          Just q => Just (IrTail (firstOf q), secondOf q)
+      IrIf c t el =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) c st of
+          Nothing => Nothing
+          Just q =>
+            case specGlobals defs plan caps selfName selfClone (fuel - 1) t (secondOf q) of
+              Nothing => Nothing
+              Just r =>
+                case specGlobals defs plan caps selfName selfClone (fuel - 1) el (secondOf r) of
+                  Nothing => Nothing
+                  Just u => Just (IrIf (firstOf q) (firstOf r) (firstOf u), secondOf u)
+      IrCase ct rt sc alts =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) sc st of
+          Nothing => Nothing
+          Just q =>
+            case specGlobalsAlts defs plan caps selfName selfClone (fuel - 1) alts (secondOf q) of
+              Nothing => Nothing
+              Just r => Just (IrCase ct rt (firstOf q) (firstOf r), secondOf r)
+      IrNatCase sc fr z su ca =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) sc st of
+          Nothing => Nothing
+          Just q =>
+            case specGlobalsAltM defs plan caps selfName selfClone (fuel - 1) z (secondOf q) of
+              Nothing => Nothing
+              Just r =>
+                case specGlobalsAltM defs plan caps selfName selfClone (fuel - 1) su (secondOf r) of
+                  Nothing => Nothing
+                  Just t =>
+                    case specGlobalsAltM defs plan caps selfName selfClone (fuel - 1) ca (secondOf t) of
+                      Nothing => Nothing
+                      Just u => Just (IrNatCase (firstOf q) fr (firstOf r) (firstOf t) (firstOf u), secondOf u)
+      IrConcatMany xs =>
+        case specGlobalsList defs plan caps selfName selfClone (fuel - 1) xs st of
+          Nothing => Nothing
+          Just q => Just (IrConcatMany (firstOf q), secondOf q)
+      IrEffThunk f c u ar prim =>
+        case specGlobals defs plan caps selfName selfClone (fuel - 1) prim st of
+          Nothing => Nothing
+          Just q => Just (IrEffThunk f c u ar (firstOf q), secondOf q)
+      IrGlobal n => specGlobalBare defs plan caps selfName selfClone (fuel - 1) n st
+      IrVar _ => Just (e, st)
+      IrRt _ => Just (e, st)
+      IrInt _ => Just (e, st)
+      IrStr _ => Just (e, st)
+      IrBool _ => Just (e, st)
+      IrFloatLit _ => Just (e, st)
+
+specGlobalsList : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> List Ir -> EvidenceSpecState -> Maybe (List Ir, EvidenceSpecState)
+specGlobalsList _ _ _ _ _ _ [] st = Just ([], st)
+specGlobalsList defs plan caps selfName selfClone fuel (x :: rest) st =
+  if fuel <= 0 then
+    Nothing
+  else
+    case specGlobals defs plan caps selfName selfClone (fuel - 1) x st of
+      Nothing => Nothing
+      Just q =>
+        case specGlobalsList defs plan caps selfName selfClone (fuel - 1) rest (secondOf q) of
+          Nothing => Nothing
+          Just r => Just (firstOf q :: firstOf r, secondOf r)
+
+specGlobalsFields : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> List (String, Ir) -> EvidenceSpecState -> Maybe (List (String, Ir), EvidenceSpecState)
+specGlobalsFields _ _ _ _ _ _ [] st = Just ([], st)
+specGlobalsFields defs plan caps selfName selfClone fuel (p :: rest) st =
+  if fuel <= 0 then
+    Nothing
+  else
+    case specGlobals defs plan caps selfName selfClone (fuel - 1) (secondOf p) st of
+      Nothing => Nothing
+      Just q =>
+        case specGlobalsFields defs plan caps selfName selfClone (fuel - 1) rest (secondOf q) of
+          Nothing => Nothing
+          Just r => Just ((firstOf p, firstOf q) :: firstOf r, secondOf r)
+
+specGlobalsAlts : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> List IrAlt -> EvidenceSpecState -> Maybe (List IrAlt, EvidenceSpecState)
+specGlobalsAlts _ _ _ _ _ _ [] st = Just ([], st)
+specGlobalsAlts defs plan caps selfName selfClone fuel (a :: rest) st =
+  if fuel <= 0 then
+    Nothing
+  else
+    case specGlobals defs plan caps selfName selfClone (fuel - 1) a.irAltBody st of
+      Nothing => Nothing
+      Just q =>
+        case specGlobalsAlts defs plan caps selfName selfClone (fuel - 1) rest (secondOf q) of
+          Nothing => Nothing
+          Just r => Just (IrAlt a.irAltCtor a.irAltBinders (firstOf q) :: firstOf r, secondOf r)
+
+specGlobalsAltM : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> Maybe IrAlt -> EvidenceSpecState -> Maybe (Maybe IrAlt, EvidenceSpecState)
+specGlobalsAltM _ _ _ _ _ _ Nothing st = Just (Nothing, st)
+specGlobalsAltM defs plan caps selfName selfClone fuel (Just a) st =
+  if fuel <= 0 then
+    Nothing
+  else
+    case specGlobals defs plan caps selfName selfClone (fuel - 1) a.irAltBody st of
+      Nothing => Nothing
+      Just q => Just (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf q)), secondOf q)
+
+cloneDef : List IrDef -> HandlerPlan -> Int -> String -> String -> EvidenceSpecState -> Maybe (String, EvidenceSpecState)
+cloneDef defs plan fuel target cloneName st =
+  if fuel <= 0 then
+    Nothing
+  else if lenIr plan.hpCaptures > 64 then
+    Nothing
+  else case findDef target defs of
+    Nothing => Nothing
+    Just d =>
+      case irDefBody d of
+        Nothing => Nothing
+        Just body =>
+          let
+            pairs = makeCapturePairs (lenIr st.essUsed * 64) plan.hpCaptures
+            freshCaps = map (\p => secondOf p) pairs
+            freshVars = map (\b => IrVar b) freshCaps
+            remap = map captureRemapEntry pairs
+            plan2 = remapPlan plan remap freshCaps
+            st1 = EvidenceSpecState (cloneName :: st.essUsed) ((target, cloneName) :: st.essMemo) st.essClones
+          in if mentionsHandler (64 + 8 * irSize body) body then
+               Nothing
+             else case extendCloneBody (irDefArity d) freshCaps body of
+               Nothing => Nothing
+               Just body1 =>
+                 case rewritePerforms plan2 (64 + 8 * irSize body1) body1 of
+                   Nothing => Nothing
+                   Just body2 =>
+                     case specGlobals defs plan2 freshVars target cloneName (fuel - 1) body2 st1 of
+                       Nothing => Nothing
+                       Just q =>
+                         let
+                           body3 = firstOf q
+                           st2 = secondOf q
+                           globals = dedupeStr (irGlobalsOf body3)
+                           others = filter (\n => n /= cloneName) globals
+                           depsMapped = map (\n => if n == target then cloneName else n) (irDefDeps d)
+                           deps2 = dedupeStr (append depsMapped globals)
+                           newArity = irDefArity d + lenIr freshCaps
+                           newTy = addCaptureArrows (irDefArity d) (map captureTyOf freshCaps) (irDefTy d)
+                           newDef =
+                             IrDef
+                               cloneName
+                               newArity
+                               deps2
+                               newTy
+                               body3
+                               (irDefRecValueOk d)
+                               (irDefInitGuard d)
+                               (irDefSpan d)
+                           st3 = EvidenceSpecState st2.essUsed st2.essMemo (newDef :: st2.essClones)
+                         in if mentionsHandler (64 + 8 * irSize body3) body3 || mentionsHandledPerform plan.hpKey (64 + 8 * irSize body3) body3 then
+                              Nothing
+                            else if not (allGlobalsResolved plan defs st2.essUsed others) then
+                              Nothing
+                            else
+                              Just (cloneName, st3)
+
+allGlobalsResolved : HandlerPlan -> List IrDef -> List String -> List String -> Bool
+allGlobalsResolved _ _ _ [] = True
+allGlobalsResolved plan defs cloned (n :: rest) =
+  if memStr n cloned then
+    allGlobalsResolved plan defs cloned rest
+  else if globalUnsafe plan.hpKey defs n then
+    False
+  else
+    allGlobalsResolved plan defs cloned rest
+
 specializeTarget : List IrDef -> List String -> String -> List Ir -> HandlerPlan -> Maybe Specialized
 specializeTarget defs used target callArgs plan =
   let
     cloneName = target ++ "@ev"
     captures = plan.hpCaptures
+    fuelBound = 64 + 8 * lenIr defs * 1024
+    st0 = EvidenceSpecState used [] []
   in if memStr cloneName used || lenIr captures > 64 then
        Nothing
-     else case findDef target defs of
+     else if not (allPure callArgs) then
+       Nothing
+     else case cloneDef defs plan fuelBound target cloneName st0 of
        Nothing => Nothing
-       Just d =>
-         case irDefBody d of
-           Nothing => Nothing
-           Just body =>
-             let
-               pairs = makeCapturePairs (lenIr used * 64) captures
-               freshCaps = map (\p => secondOf p) pairs
-               freshVars = map (\b => IrVar b) freshCaps
-               callCaptures = map (\p => IrVar (firstOf p)) pairs
-               remap = map captureRemapEntry pairs
-               plan2 = remapPlan plan remap
-             in case rewriteSelfCalls target cloneName (irDefArity d) freshVars (64 + 8 * irSize body) body of
-                  Nothing => Nothing
-                  Just body0 =>
-                    case extendCloneBody (irDefArity d) freshCaps body0 of
-                      Nothing => Nothing
-                      Just body1 =>
-                        case rewritePerforms plan2 (64 + 8 * irSize body1) body1 of
-                          Nothing => Nothing
-                          Just body2 =>
-                            let
-                              globals = dedupeStr (irGlobalsOf body2)
-                              others = filter (\n => n /= cloneName) globals
-                              depsMapped = map (\n => if n == target then cloneName else n) (irDefDeps d)
-                              deps2 = dedupeStr (append depsMapped globals)
-                              newArity = irDefArity d + lenIr freshCaps
-                              newTy = addCaptureArrows (irDefArity d) (map captureTyOf freshCaps) (irDefTy d)
-                              newDef =
-                                IrDef
-                                  cloneName
-                                  newArity
-                                  deps2
-                                  newTy
-                                  body2
-                                  (irDefRecValueOk d)
-                                  (irDefInitGuard d)
-                                  (irDefSpan d)
-                              allArgs = append callArgs callCaptures
-                            in if refsUnsafe plan.hpKey defs (lenIr defs + 8) [] others then
-                                 Nothing
-                               else if mentionsHandler (64 + 8 * irSize body2) body2 || mentionsHandledPerform plan.hpKey (64 + 8 * irSize body2) body2 then
-                                 Nothing
-                               else if not (allPure callArgs) then
-                                 Nothing
-                               else
-                                 Just (Specialized (applyAllIr (IrGlobal cloneName) allArgs) newDef cloneName)
+       Just q =>
+         let
+           state = secondOf q
+           callCaptures = map (\b => IrVar b) captures
+           allArgs = append callArgs callCaptures
+         in Just (Specialized (applyAllIr (IrGlobal cloneName) allArgs) state.essClones)
 
 -- ---------------------------------------------------------------
 -- handler 调用识别
@@ -1094,8 +1199,8 @@ transformIr defs used fuel e =
         case trySpecializeHandler defs used e of
           Just sp =>
             let
-              newUsed = sp.spName :: used
-            in EvT sp.spIr [sp.spClone] newUsed
+              newUsed = append (map irDefName sp.spClones) used
+            in EvT sp.spIr sp.spClones newUsed
           Nothing =>
             case e of
               IrApp ty f a =>
