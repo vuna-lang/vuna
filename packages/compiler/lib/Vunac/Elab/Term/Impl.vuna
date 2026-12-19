@@ -2628,7 +2628,13 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                           let
                             piRig = if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty
                           in case effRow of
-                            Nothing => OkC (TPi name implicit piRig rowTerm domTerm codTerm, VType (levelMax domSort codSort), ec2)
+                            Nothing =>
+                              let
+                                outRow =
+                                  case arrowRowParts cod of
+                                    Just _ => directArrowRowMarkerTerm
+                                    Nothing => rowTerm
+                              in OkC (TPi name implicit piRig outRow domTerm codTerm, VType (levelMax domSort codSort), ec2)
                             -- `Eff : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
                             Just r =>
                               if levelEq codSort levelZero then
@@ -2648,6 +2654,13 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
 effCodomainTerm : Term -> Term -> Span -> Term
 effCodomainTerm rowTerm codTerm sp =
   TApp (TApp (TGlobal effTypeName) (shift 0 1 rowTerm) Rig0 sp) codTerm Rig0 sp
+
+-- 零参箭头行（`{r : Row} ->{F | r} B`）的行依赖隐式 binder，不能写入 TPi 的擦除
+-- row 字段；用一个合法的 non-Nil 标记行让 checking 侧仍能识别 direct-style 函数体。
+-- 行只参与精化期的 direct 激活，函数值比较按余域 `Eff row B` 进行（见 Conv）。
+directArrowRowMarkerTerm : Term
+directArrowRowMarkerTerm =
+  TCon effRowConsCtor [(TGlobal mutOpName, Rig0), (TCon effRowNilCtor [], Rig0)]
 
 -- | 匿名箭头：codomain 上的 `@vuna@arrow@row` 标记给出效应行；没有标记时是普通 Pi。
 -- 显式空行 `{}` 与不写行等价（余域不加 `Eff` 层），也不参与位置检查。
@@ -4268,6 +4281,51 @@ directAppHeadIsEff fuel globals ctx ec fn args =
                 Nothing => False
     _ => False
 
+-- 取被调用函数值的类型，用于判断显式形参里哪些是动作值参数（域是 `Eff`）。
+-- 只查局部 binder / 构造子 / 全局表，不做完整推断，避免 direct 变换引入额外开销。
+directFnTypeValue : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Maybe Value
+directFnTypeValue fuel globals ctx ec fn =
+  if fuel <= 0 then
+    Nothing
+  else case fn of
+    EVar name _ =>
+      if isOverCtorName name || isOverValueName name then
+        Nothing
+      else case ctxLookup name ctx of
+        Just (idx, tyTerm) => Just (varTypeValue ctx idx tyTerm)
+        Nothing =>
+          case dtCtorLookupEc ec name of
+            Just ctor => Just (eval [] (dtCtorType ctor))
+            Nothing =>
+              case globalsLookup name globals ec of
+                Just tyTerm => Just (eval [] tyTerm)
+                Nothing => Nothing
+    _ => Nothing
+
+-- 源实参逐位对应的「形参是动作值」标记：隐式 Pi 跳过，显式 Pi 消费一个实参。
+directArgActionFlags : Int -> Ec -> Value -> List Expr -> List Bool
+directArgActionFlags fuel ec v args =
+  if fuel <= 0 then
+    []
+  else case forceVal ec v of
+    VPi _ implicit _ _ dom clo =>
+      if implicit then
+        directArgActionFlags (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) args
+      else
+        case args of
+          [] => []
+          _ :: rest =>
+            directIsEffType ec dom :: directArgActionFlags (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) rest
+    _ => []
+
+directArgFlagHead : List Bool -> Bool
+directArgFlagHead [] = False
+directArgFlagHead (b :: _) = b
+
+directArgFlagTail : List Bool -> List Bool
+directArgFlagTail [] = []
+directArgFlagTail (_ :: rest) = rest
+
 directBuildListLit : Span -> List Expr -> Expr
 directBuildListLit sp elems =
   let
@@ -4283,7 +4341,7 @@ directBuildListLitGo ref tail (e :: rest) =
 directTransformListLitFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Expr -> Span -> DirectStep
 directTransformListLitFuel fuel globals ctx ec counter elems sp =
   let
-    es = directTransformListFuel (fuel - 1) globals ctx ec counter elems
+    es = directTransformListFuel (fuel - 1) globals ctx ec counter [] elems
     body0 = directBuildListLit sp es.dlExprs
     body1 = directWithBinds sp es.dlBinds body0
   in DirectStep body1 es.dlAny es.dlNext
@@ -4416,23 +4474,32 @@ directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole =
   let
     fs = directTransformFuel (fuel - 1) globals ctx ec counter fn
     fb = directStepBound (exprSpan fn) fs
-    argsOut = directTransformListFuel (fuel - 1) globals ctx ec fb.dbNext args
+    argFlags =
+      case directFnTypeValue (fuel - 1) globals ctx ec fn of
+        Just fnTy => directArgActionFlags (fuel - 1) ec fnTy args
+        Nothing => []
+    argsOut = directTransformListFuel (fuel - 1) globals ctx ec fb.dbNext argFlags args
     body0 = EApp fb.dbExpr argsOut.dlExprs (detachedNodeRef sp)
     body1 = directWithBinds sp (append fb.dbBinds argsOut.dlBinds) body0
     nodeAct = directAppHeadIsEff (fuel - 1) globals ctx ec fn args || directProbeAction (fuel - 1) globals ctx ec whole
   in DirectStep body1 (nodeAct || fb.dbAny || argsOut.dlAny) argsOut.dlNext
 
-directTransformListFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Expr -> DirectList
-directTransformListFuel fuel globals ctx ec counter exprs =
+directTransformListFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Bool -> List Expr -> DirectList
+directTransformListFuel fuel globals ctx ec counter flags exprs =
   if fuel <= 0 then
     DirectList exprs [] False counter
   else case exprs of
     [] => DirectList [] [] False counter
     e :: rest =>
       let
+        keepAction = directArgFlagHead flags
         s = directTransformFuel (fuel - 1) globals ctx ec counter e
-        b = directStepBound (exprSpan e) s
-        more = directTransformListFuel (fuel - 1) globals ctx ec b.dbNext rest
+        b =
+          if keepAction then
+            DirectBound s.dsExpr [] False s.dsNext
+          else
+            directStepBound (exprSpan e) s
+        more = directTransformListFuel (fuel - 1) globals ctx ec b.dbNext (directArgFlagTail flags) rest
       in DirectList (b.dbExpr :: more.dlExprs) (append b.dbBinds more.dlBinds) (b.dbAny || more.dlAny) more.dlNext
 
 directTransformFieldsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List (String, Expr) -> DirectFields
