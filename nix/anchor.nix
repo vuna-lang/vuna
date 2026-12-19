@@ -73,9 +73,7 @@ in
         if [ -d unpack/lib/vuna/packages/base ]; then
           cp -r unpack/lib/vuna/packages/base "$out/lib/vuna/packages/base"
         fi
-        if [ -d unpack/lib/vuna/packages/test ]; then
-          cp -r unpack/lib/vuna/packages/test "$out/lib/vuna/packages/test"
-        fi
+        cp -r unpack/lib/vuna/packages/test "$out/lib/vuna/packages/test"
         sha256sum "$out/bin/vuna" | cut -d' ' -f1 > "$out/lib/vuna/cache-tag"
       '';
 }
