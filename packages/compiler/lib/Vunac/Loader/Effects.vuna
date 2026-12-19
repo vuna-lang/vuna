@@ -47,7 +47,7 @@ handlerRecordDecl name params ops ref =
     family = effectFamilyName name
     resultParam = handlerResultParam params
     fields = map (handlerField family resultParam) ops
-  in DRecord (effectHandlerName name) (append params [resultParam]) fields [] False False Nothing r
+  in DRecord (effectHandlerName name) (append (map (\p => bareRecordParam p) params) [bareRecordParam resultParam]) fields [] False False Nothing r
 
 -- | handler 记录的最后类型参数：handler 结果类型 `b`（避开 effect 已用的参数名）。
 handlerResultParam : List String -> String

@@ -448,6 +448,14 @@ encFieldListGo : List FieldDecl -> List String -> List String
 encFieldListGo [] acc = acc
 encFieldListGo (x :: rest) acc = encField x (encFieldListGo rest acc)
 
+-- | record 参数表。
+encRecordParamList : List RecordParam -> List String -> List String
+encRecordParamList xs acc = "[${strFromInt (lenOf xs)}:" :: encRecordParamListGo xs acc
+
+encRecordParamListGo : List RecordParam -> List String -> List String
+encRecordParamListGo [] acc = acc
+encRecordParamListGo (x :: rest) acc = encRecordParam x (encRecordParamListGo rest acc)
+
 -- | class 参数表。
 encClassParamList : List ClassParam -> List String -> List String
 encClassParamList xs acc = "[${strFromInt (lenOf xs)}:" :: encClassParamListGo xs acc
@@ -534,6 +542,10 @@ encCtor (Ctor name ty arity _) acc = encTag 0 $ encStr name $ encExpr ty $ encIn
 encField : FieldDecl -> List String -> List String
 encField (FieldDecl name ty _) acc = encTag 0 $ encStr name $ encExpr ty acc
 
+-- | `RecordParam` 的规范编码：名字 / 可选域（`Nothing` = 裸 `Type` 参数）。
+export encRecordParam : RecordParam -> List String -> List String
+encRecordParam (RecordParam name ty) acc = encTag 0 $ encStr name $ encMaybeExpr ty acc
+
 -- | `ClassParam` 的规范编码：class 参数：名字 / 可选 kind（本身不带 span）。
 encClassParam : ClassParam -> List String -> List String
 encClassParam (ClassParam name kind) acc = encTag 0 $ encStr name $ encMaybeExpr kind acc
@@ -560,7 +572,7 @@ encDecl (DRecord name params fields derivings viaField lin mkind _) acc =
   encTagAt
     declTags
     DeclTagRecord
-    (encStr name $ encStrList params $ encFieldList fields $ encStrList derivings $ encBool viaField $ encBool lin $ encMaybeMetric mkind acc)
+    (encStr name $ encRecordParamList params $ encFieldList fields $ encStrList derivings $ encBool viaField $ encBool lin $ encMaybeMetric mkind acc)
 encDecl (DClass name params supers methods _) acc =
   encTagAt
     declTags
@@ -798,6 +810,25 @@ decField fuel bytes =
                   Just (v2, b3) => Just (FieldDecl v1 v2 noNodeRef, b3)
           _ => Nothing
 
+-- | 解析 `RecordParam`：tag 必须与 `encRecordParam` 一致。
+export decRecordParam : Int -> Cur -> Maybe (RecordParam, Cur)
+decRecordParam fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    case decTag fuel bytes of
+      Nothing => Nothing
+      Just (tag, b1) =>
+        case tag of
+          0 =>
+            case decStr (fuel - 1) b1 of
+              Nothing => Nothing
+              Just (v1, b2) =>
+                case decMaybe decExpr (fuel - 1) b2 of
+                  Nothing => Nothing
+                  Just (v2, b3) => Just (RecordParam v1 v2, b3)
+          _ => Nothing
+
 -- | 解析 `ClassParam`：tag 必须与 `encClassParam` 一致。
 export decClassParam : Int -> Cur -> Maybe (ClassParam, Cur)
 decClassParam fuel bytes =
@@ -855,7 +886,7 @@ decDecl fuel bytes =
             Just DeclTagExtern => Nothing
             Just DeclTagSig => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExprList (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DSig v1 v2 v3 noNodeRef, b4))))
             Just DeclTagFun => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decPatList (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DFun v1 v2 v3 noNodeRef, b4))))
-            Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decList decField (fuel - 1) b3) (\v3, b4 => thenPair (decList decStr (fuel - 1) b4) (\v4, b5 => thenPair (decBool (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decMaybe decMetricKind (fuel - 1) b7) (\v7, b8 => Just (DRecord v1 v2 v3 v4 v5 v6 v7 noNodeRef, b8))))))))
+            Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decRecordParam (fuel - 1) b2) (\v2, b3 => thenPair (decList decField (fuel - 1) b3) (\v3, b4 => thenPair (decList decStr (fuel - 1) b4) (\v4, b5 => thenPair (decBool (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decMaybe decMetricKind (fuel - 1) b7) (\v7, b8 => Just (DRecord v1 v2 v3 v4 v5 v6 v7 noNodeRef, b8))))))))
             Just DeclTagClass => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decClassParam (fuel - 1) b2) (\v2, b3 => thenPair (decExprList (fuel - 1) b3) (\vsup, bsup => thenPair (decList decClassMethod (fuel - 1) bsup) (\v3, b4 => Just (DClass v1 v2 vsup v3 noNodeRef, b4)))))
             Just DeclTagInstance => thenPair (decExprList (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decDecls (fuel - 1) b3) (\v3, b4 => Just (DInstance v1 v2 v3 noNodeRef, b4))))
             Just DeclTagEffect => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decEffOpList (fuel - 1) b3) (\v3, b4 => Just (DEffect v1 v2 v3 noNodeRef, b4))))

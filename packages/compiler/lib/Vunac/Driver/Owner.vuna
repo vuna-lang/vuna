@@ -100,7 +100,7 @@ splitInstanceOwnerOf owner (DInstance ctxE headExpr methods sp) =
 splitInstanceOwnerOf owner (DData dname params kind ctors derivings viaField dataKind style lin _ sp) =
   splitDerivedOwners owner dname params derivings
 splitInstanceOwnerOf owner (DRecord dname params _fields derivings _viaField _lin _ _sp) =
-  splitDerivedOwners owner dname params derivings
+  splitDerivedOwners owner dname (recordParamNames params) derivings
 splitInstanceOwnerOf owner _ = []
 
 splitDerivedOwners : String -> String -> List String -> List String -> List (String, String)

@@ -106,6 +106,23 @@ fieldTypes : List FieldDecl -> List Expr
 fieldTypes [] = []
 fieldTypes (f :: rest) = f.fieldType :: fieldTypes rest
 
+recordParamExprs : List RecordParam -> List Expr
+recordParamExprs [] = []
+recordParamExprs (p :: rest) =
+  case p.recordParamType of
+    Nothing => recordParamExprs rest
+    Just e => e :: recordParamExprs rest
+
+mapRecordParams : (Expr -> Check Expr) -> List RecordParam -> Check (List RecordParam)
+mapRecordParams ef [] = OkC []
+mapRecordParams ef (p :: rest) =
+  case p.recordParamType of
+    Nothing => Vunac.Common.Check.bind (mapRecordParams ef rest) (\rest2 => OkC (RecordParam p.recordParamName Nothing :: rest2))
+    Just e =>
+      Vunac.Common.Check.bind (ef e) (
+          \e2 => Vunac.Common.Check.bind (mapRecordParams ef rest) (\rest2 => OkC (RecordParam p.recordParamName (Just e2) :: rest2))
+        )
+
 classMethodTypes : List ClassMethod -> List Expr
 classMethodTypes [] = []
 classMethodTypes (m :: rest) =
@@ -194,7 +211,7 @@ declExprs (DData _ _ kind ctors _ _ _ _ _ _ _) = kind :: ctorTypes ctors
 declExprs (DAxiom _ ty _ _) = [ty]
 declExprs (DSig _ ctx ty _) = append ctx [ty]
 declExprs (DFun _ _ body _) = [body]
-declExprs (DRecord _ _ fields _ _ _ _ _) = fieldTypes fields
+declExprs (DRecord _ params fields _ _ _ _ _) = append (recordParamExprs params) (fieldTypes fields)
 declExprs (DClass _ params supers methods _) =
   append (append (paramKindExprs params) supers) (classMethodTypes methods)
 declExprs (DInstance ctxE head methods _) =
@@ -515,8 +532,8 @@ mapDeclWith ef pf df tf (DFun name pats body sp) =
     (\pats2 => Vunac.Common.Check.bind (ef body) (\body2 => OkC (DFun name pats2 body2 sp)))
 mapDeclWith ef pf df tf (DRecord name params fields derivings viaField lin mkind sp) =
   Vunac.Common.Check.bind
-    (mapFields ef fields)
-    (\fields2 => OkC (DRecord name params fields2 derivings viaField lin mkind sp))
+    (mapRecordParams ef params)
+    (\params2 => Vunac.Common.Check.bind (mapFields ef fields) (\fields2 => OkC (DRecord name params2 fields2 derivings viaField lin mkind sp)))
 mapDeclWith ef pf df tf (DClass name params supers methods sp) =
   Vunac.Common.Check.bind
     (mapClassParams tf params)
