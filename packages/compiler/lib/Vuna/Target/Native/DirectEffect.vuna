@@ -19,6 +19,7 @@
 module Vuna.Target.Native.DirectEffect where
 
 import Base
+import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
@@ -625,6 +626,236 @@ lowerDetail seeds defs =
 --   （调用方继续走 `Ir.Cps`）。成功时返回**重算可达性之后**的定义表。
 export lowerFromSeeds : List String -> List IrDef -> Maybe (List IrDef)
 lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
+
+-- | 混合降级计划：machine 定义保持原样（安全接口的 direct 调用改成克隆引用），
+--   direct 定义是独立命名的 clone，不参与 CPS。两组通过调用边隔离：
+--   - direct 定义只引用其他 direct 定义；
+--   - machine 定义只对「接口纯值」的 direct 定义改调到 clone，含 Eff / 未知
+--     类型的接口继续用 machine 原版。
+export record MixedLowering(..) where
+  mlMachineDefs : List IrDef
+  mlDirectDefs : List IrDef
+  mlDirectNames : List String
+  mlResidualDefs : List String
+  mlDirectCount : Int
+
+-- | 混合降级入口：整组不能证明 direct 时，把互不依赖残余协议的闭合子组克隆成
+--   独立 direct 世界；没有可提取的 direct 组时返回 `Nothing`（调用方走原 CPS）。
+export lowerMixed : List String -> List IrDef -> Maybe MixedLowering
+lowerMixed seeds defs =
+  let
+    inlined = inlineWrappers 16 defs
+    clonePairs = collectClauseClones inlined
+    rewritten = rewriteDefs clonePairs inlined
+    withClones = append rewritten (map cloneDefOf clonePairs)
+    reach1 = reachableDefsByRefs (\_ => False) 0 seeds withClones
+    residual0 = residualDefNames reach1
+    machine0 = HashMap.insertAll (map (\n => (n, True)) residual0) (HashMap.fromList [])
+    machineSet = taintMachine (length reach1 + 8) reach1 machine0
+    directCandidates = filter (\d => not (HashMap.member (irDefName d) machineSet)) reach1
+    used0 = append (map irDefName defs) (map irDefName reach1)
+    cm = buildDirectCloneMap directCandidates used0
+    directDefs = map (cloneDirectDef cm) directCandidates
+    safeMap = buildSafeRewriteMap cm directCandidates
+    machineDefs = map (\d => rewriteSafeGlobals safeMap d) defs
+    directNames = map irDefName directDefs
+    residualNames = map irDefName (filter (\d => HashMap.member (irDefName d) machineSet) reach1)
+  in if length directCandidates == 0 then
+       Nothing
+     else
+       Just (MixedLowering machineDefs directDefs directNames residualNames (length directDefs))
+
+-- | 单个定义体里的全局引用是否碰到 machine 集合。
+defRefsMachine : HashMap String Bool -> IrDef -> Bool
+defRefsMachine ms d =
+  case irDefBody d of
+    Nothing => False
+    Just b => foldl (\acc, n => acc || HashMap.member n ms) False (irGlobalsOf b)
+
+-- | 反向污点传播：引用残余定义（或已污点定义）的 direct 候选也归 machine。
+taintMachineStep : List IrDef -> HashMap String Bool -> HashMap String Bool -> (HashMap String Bool, Bool)
+taintMachineStep [] ms acc = (acc, False)
+taintMachineStep (d :: rest) orig acc =
+  let
+    name = irDefName d
+  in if HashMap.member name acc then
+       taintMachineStep rest orig acc
+     else if defRefsMachine orig d then
+       taintMachineStep rest orig (HashMap.insert name True acc)
+     else
+       taintMachineStep rest orig acc
+
+taintMachine : Int -> List IrDef -> HashMap String Bool -> HashMap String Bool
+taintMachine fuel defs ms =
+  if fuel <= 0 then
+    ms
+  else
+    let
+      p = taintMachineStep defs ms ms
+    in if secondOf p then taintMachine (fuel - 1) defs (firstOf p) else ms
+
+-- | clone 名不冲突：`<name>@dir`，冲突时递增后缀。
+directCloneName : String -> List String -> String
+directCloneName g used =
+  let
+    base = g ++ "@dir"
+  in if memName base used then directCloneNameBump g used 1000 else base
+
+directCloneNameBump : String -> List String -> Int -> String
+directCloneNameBump g used fuel =
+  if fuel <= 0 then
+    g ++ "@dir" ++ strFromInt 1000
+  else
+    let
+      cand = g ++ "@dir" ++ strFromInt fuel
+    in if memName cand used then directCloneNameBump g used (fuel - 1) else cand
+
+record CloneMap where
+  cmMap : HashMap String String
+  cmUsed : List String
+
+buildDirectCloneMap : List IrDef -> List String -> CloneMap
+buildDirectCloneMap defs used = buildDirectCloneMapGo defs (CloneMap (HashMap.fromList []) used)
+
+buildDirectCloneMapGo : List IrDef -> CloneMap -> CloneMap
+buildDirectCloneMapGo [] cm = cm
+buildDirectCloneMapGo (d :: rest) cm =
+  let
+    old = irDefName d
+    new = directCloneName old cm.cmUsed
+  in buildDirectCloneMapGo rest (CloneMap (HashMap.insert old new cm.cmMap) (new :: cm.cmUsed))
+
+cloneLookup : String -> CloneMap -> String
+cloneLookup n cm =
+  case HashMap.lookup n cm.cmMap of
+    Just x => x
+    Nothing => n
+
+-- | 目标在 clone 表里就换成 clone 名；否则原样保留。
+rewriteGlobalIn : HashMap String String -> String -> String
+rewriteGlobalIn tbl n =
+  case HashMap.lookup n tbl of
+    Just x => x
+    Nothing => n
+
+-- | 复制一个 direct clone：体里与依赖表里的 direct 目标都改指 clone 名。
+cloneDirectDef : CloneMap -> IrDef -> IrDef
+cloneDirectDef cm d =
+  case d of
+    IrDef old ar deps ty body r g sp =>
+      let
+        new = cloneLookup old cm
+        body1 = mapGlobalsIn cm.cmMap (64 + 8 * irSize body) body
+        deps1 = dedupeNames (map (rewriteGlobalIn cm.cmMap) deps)
+      in IrDef new ar deps1 ty body1 r g sp
+
+-- | 机器定义只把「接口不含 Eff / 未知类型」的 direct 调用改到 clone；其它保留原版。
+buildSafeRewriteMap : CloneMap -> List IrDef -> HashMap String String
+buildSafeRewriteMap cm defs =
+  foldl
+    (\tbl, d =>
+      let
+        name = irDefName d
+      in if interfaceSafe d then HashMap.insert name (cloneLookup name cm) tbl else tbl
+    )
+    (HashMap.fromList [])
+    defs
+
+-- | 注入到 machine 世界时接口是否可安全直呼：签名必须存在且完全由纯可命名值组成。
+--   含 `Eff`、`Opaque`、`Boxed` 或类型变量都保守视为不可跨 world。
+interfaceSafe : IrDef -> Bool
+interfaceSafe d =
+  case irDefTy d of
+    Nothing => False
+    Just t => not (irTyUnsafe t)
+
+irTyUnsafe : IrTy -> Bool
+irTyUnsafe (IrTyVar _) = True
+irTyUnsafe IrTyOpaque = True
+irTyUnsafe IrTyBoxed = True
+irTyUnsafe (IrTyArray a) = irTyUnsafe a
+irTyUnsafe (IrTyRef a) = irTyUnsafe a
+irTyUnsafe (IrTyData fam args) = fam == irEffTypeName || anyIrUnsafe args
+irTyUnsafe (IrTyFun a b) = irTyUnsafe a || irTyUnsafe b
+irTyUnsafe _ = False
+
+anyIrUnsafe : List IrTy -> Bool
+anyIrUnsafe [] = False
+anyIrUnsafe (t :: rest) = irTyUnsafe t || anyIrUnsafe rest
+
+rewriteSafeGlobals : HashMap String String -> IrDef -> IrDef
+rewriteSafeGlobals tbl d =
+  case d of
+    IrDef n ar deps ty body r g sp =>
+      let
+        body1 = mapGlobalsIn tbl (64 + 8 * irSize body) body
+        deps1 = dedupeNames (map (rewriteGlobalIn tbl) deps)
+      in IrDef n ar deps1 ty body1 r g sp
+
+-- | 递归改写 IR 里的全局引用；没有变化时保持结构，binder id 不动。
+mapGlobalsIn : HashMap String String -> Int -> Ir -> Ir
+mapGlobalsIn tbl fuel e =
+  if fuel <= 0 then
+    e
+  else
+    case e of
+      IrGlobal n => IrGlobal (rewriteGlobalIn tbl n)
+      IrCtor f c ty args => IrCtor f c ty (mapGlobalsList tbl (fuel - 1) args)
+      IrProj base f x ty => IrProj (mapGlobalsIn tbl (fuel - 1) base) f x ty
+      IrRecUpd base f fs ty => IrRecUpd (mapGlobalsIn tbl (fuel - 1) base) f (mapGlobalsFields tbl (fuel - 1) fs) ty
+      IrRtApp sym args => IrRtApp sym (mapGlobalsList tbl (fuel - 1) args)
+      IrCast cFrom cTo inner => IrCast cFrom cTo (mapGlobalsIn tbl (fuel - 1) inner)
+      IrLet bs rhs body => IrLet bs (mapGlobalsIn tbl (fuel - 1) rhs) (mapGlobalsIn tbl (fuel - 1) body)
+      IrLam bs rt body => IrLam bs rt (mapGlobalsIn tbl (fuel - 1) body)
+      IrApp ty f a => IrApp ty (mapGlobalsIn tbl (fuel - 1) f) (mapGlobalsIn tbl (fuel - 1) a)
+      IrTail inner => IrTail (mapGlobalsIn tbl (fuel - 1) inner)
+      IrIf c t el => IrIf (mapGlobalsIn tbl (fuel - 1) c) (mapGlobalsIn tbl (fuel - 1) t) (mapGlobalsIn tbl (fuel - 1) el)
+      IrCase ct rt sc alts => IrCase ct rt (mapGlobalsIn tbl (fuel - 1) sc) (mapGlobalsAlts tbl (fuel - 1) alts)
+      IrNatCase sc fr z su ca => IrNatCase (mapGlobalsIn tbl (fuel - 1) sc) fr (mapGlobalsAltM tbl (fuel - 1) z) (mapGlobalsAltM tbl (fuel - 1) su) (mapGlobalsAltM tbl (fuel - 1) ca)
+      IrConcatMany xs => IrConcatMany (mapGlobalsList tbl (fuel - 1) xs)
+      IrEffThunk f c u ar prim => IrEffThunk f c u ar (mapGlobalsIn tbl (fuel - 1) prim)
+      IrVar _ => e
+      IrRt _ => e
+      IrInt _ => e
+      IrStr _ => e
+      IrBool _ => e
+      IrFloatLit _ => e
+
+mapGlobalsList : HashMap String String -> Int -> List Ir -> List Ir
+mapGlobalsList tbl fuel xs =
+  if fuel <= 0 then
+    xs
+  else
+    case xs of
+      [] => []
+      x :: rest => mapGlobalsIn tbl (fuel - 1) x :: mapGlobalsList tbl (fuel - 1) rest
+
+mapGlobalsFields : HashMap String String -> Int -> List (String, Ir) -> List (String, Ir)
+mapGlobalsFields tbl fuel fs =
+  if fuel <= 0 then
+    fs
+  else
+    case fs of
+      [] => []
+      (name, x) :: rest => (name, mapGlobalsIn tbl (fuel - 1) x) :: mapGlobalsFields tbl (fuel - 1) rest
+
+mapGlobalsAlts : HashMap String String -> Int -> List IrAlt -> List IrAlt
+mapGlobalsAlts tbl fuel alts =
+  if fuel <= 0 then
+    alts
+  else
+    case alts of
+      [] => []
+      a :: rest => IrAlt a.irAltCtor a.irAltBinders (mapGlobalsIn tbl (fuel - 1) a.irAltBody) :: mapGlobalsAlts tbl (fuel - 1) rest
+
+mapGlobalsAltM : HashMap String String -> Int -> Maybe IrAlt -> Maybe IrAlt
+mapGlobalsAltM tbl fuel m =
+  if fuel <= 0 then
+    m
+  else
+    case m of
+      Nothing => Nothing
+      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (mapGlobalsIn tbl (fuel - 1) a.irAltBody))
 
 -- ---------------------------------------------------------------
 -- 调用点展开
