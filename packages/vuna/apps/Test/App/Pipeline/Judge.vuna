@@ -10,7 +10,6 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Core
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve

@@ -21,14 +21,14 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 
 仓库只有五个包：
 
-- `packages/prelude/`：语言内建层 `Core`，随编译器安装分发并作为隐式内建层加载。
-- `packages/base/`：标准库 `Base.*` 与应用可观测性库 `Obs`，随编译器安装分发并隐式注入。
+- `packages/prelude/`：语言隐式内建模块 `Prelude`，随编译器安装分发并作为隐式内建层加载。
+- `packages/base/`：标准库 `Base.*`（含效应内核 `Base.Effect.Kernel`）与应用可观测性库 `Obs`，随编译器安装分发并隐式注入。
 - `packages/compiler/`：前端、加载器、精化、降级、native 后端、编译器 API 与驱动。
 - `packages/test/`：测试夹具库 `Test.*`，随编译器安装分发并隐式注入。
 - `packages/vuna/`：唯一入口应用，无 `lib/`；编译器命令与 `test` 命令的实现都在
   `apps/` 下，通过 `[app-dependencies]` 组合 compiler。
 
-`prelude`、`base`、`test` 是编译器内置包：运行时只从 vuna home 的
+`Prelude`、`Base`、`Test` 是编译器内置包（目录 `prelude` / `base` / `test`）：运行时只从 vuna home 的
 `lib/vuna/packages/{prelude,base,test}` 加载，不能用环境变量或 manifest 覆盖；源文件里
 沿用的同名路径依赖声明被忽略。
 
@@ -36,14 +36,14 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 
 只有一个可执行文件 `vuna`：编译器命令（`elab` / `build` / `help` / `version`）与 `test`
 同进程分发，没有插件发现、describe 协议或 `VUNA_EXEC_PATH`。
-`prelude` / `base` / `test` 源码分别随安装分发到 vuna home 的
+`Prelude` / `Base` / `Test` 源码分别随安装分发到 vuna home 的
 `lib/vuna/packages/{prelude,base,test}`；编译器与工具运行时从源码加载它们，不再内嵌精化产物。
 
 ## 运行时与效应
 
 唯一动作类型 `Eff r a`，入口接受 `main : Eff r a` 与箭头行 `main : () ->{r} a`（`{io}` 是宿主能力
 行缩写）。`Eff []` 是纯；内部可变状态用 `MutOp` 标记行。
-宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，只有 base handler 能关闭；用户面是
+宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，只有 Base handler 能关闭；用户面是
 `Base.Effect.*` 标签 + handler。native 运行时带单线程 fiber 调度器与 GC。
 native 后端优先把可证明的 tail-resumptive 效应组直接降成 direct 原语；同一程序里存在无法
 证明的 handler 时，闭合的 direct 子组克隆成独立 world（带 bind 融合）。两个 world 只在
@@ -62,7 +62,7 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 
 自举时每一跳的编译器用上一跳随包携带的三个内置库编译当前编译器源码，产物再装入当前仓库的
 三个库源码。判据是 `stage2 == stage3`。发布时 stage2 还必须 `elab .` 通过。发布产物只包含
-`vuna` 二进制与 vuna home 数据（prelude/base/test 源码与身份文件），不含 `.s`。锚点只由
+`vuna` 二进制与 vuna home 数据（Prelude/Base/Test 源码与身份文件），不含 `.s`。锚点只由
 `scripts/release/pin-bootstrap.sh` 更新。
 
 默认 devShell 提供上一版钉住的 `stage0-vuna` 与工具链；当前源码的 `vuna` 由

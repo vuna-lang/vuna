@@ -10,13 +10,13 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 
 ## 目录
 
-- `packages/prelude/`：Core 内建层；`packages/base/`：标准库与 Obs
+- `packages/prelude/`：Prelude 隐式内建模块；`packages/base/`：标准库与 Obs
 - `packages/compiler/`：编译器库；`packages/test/`：测试夹具库
 - `packages/vuna/`：单一 `vuna` 应用入口（无 lib）
 - `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟
 - `docs/` 精简文档；`scripts/` 门禁与发布；`nix/` 构建图
 
-prelude / base / test 是随编译器安装分发的内置库（只从 vuna home 加载，不可覆盖）；
+Prelude（包名 `vuna-prelude`）/ Base（`vuna-base`）/ Test（`vuna-test`）是随编译器安装分发的内置库（只从 vuna home 加载，不可覆盖）；
 用户依赖方向由 manifest 与 loader 强制，vuna 应用通过 `[app-dependencies]` 组合 compiler。
 
 ## 硬不变量
@@ -25,11 +25,11 @@ prelude / base / test 是随编译器安装分发的内置库（只从 vuna home
    `scripts/release/pin-bootstrap.sh` 更新。
 2. 自举链 fixed point：stage2 与 stage3 二进制逐字节一致；发布前必须用 stage2 检查源码通过。
 3. 唯一动作类型是 `Eff r a`，入口 `main : Eff r a`；`Eff []` 就是纯。不得用 `runPure` 隐藏
-   Eff 执行，不得在 base 之外关闭宿主行。用户面只有 `Base.Effect.*` + handler。
+   Eff 执行，不得在 Base 之外关闭宿主行。用户面只有 `Base.Effect.*` + handler。
 4. 唯一路径：检查、精化与代码生成只有一套 DT 路径，没有第二套检查器/后端。
 5. 闭合集合用闭合 enum（需要遍历时 `deriving (Enumerate)`），消费点穷尽匹配；名字文本只作
    ABI/展示映射。
-6. 单一 `vuna` 入口：编译器命令与 `test` 在一个二进制内；prelude / base / test 源码随安装
+6. 单一 `vuna` 入口：编译器命令与 `test` 在一个二进制内；Prelude / Base / Test 源码随安装
    分发并由编译器内置解析，运行时从 vuna home 加载，二进制不内嵌精化产物；发布产物只有
    `vuna` 与 vuna home，不含 `.s`。
 7. 编译器自检必须通过（见下节）。

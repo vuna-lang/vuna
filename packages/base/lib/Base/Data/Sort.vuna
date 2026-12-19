@@ -5,7 +5,7 @@
 -- `mergeSort` 的 `<=` 是 Ord 方法别名；显式 import 保证类存在与单元顺序。
 module Base.Data.Sort where
 
-import Core
+import Prelude
 import Base.Data.List
 import Base.Data.Bool
 import Base.Data.Int

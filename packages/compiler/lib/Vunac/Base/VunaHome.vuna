@@ -6,7 +6,6 @@
 module Vunac.Base.VunaHome where
 
 import Base
-import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Vunac.Base.Loc
@@ -44,7 +43,7 @@ pathInHome home rel = "${home}/${rel}"
 export baseDirOf : String -> String
 baseDirOf home = pathInHome home "${packagesRelPath}/base"
 
--- | 内建层（prelude）包目录：`<home>/lib/vuna/packages/prelude`。
+-- | 内建包 Prelude 目录：`<home>/lib/vuna/packages/prelude`。
 export preludeDirOf : String -> String
 preludeDirOf home = pathInHome home "${packagesRelPath}/prelude"
 

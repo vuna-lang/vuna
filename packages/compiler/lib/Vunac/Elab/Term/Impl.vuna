@@ -867,7 +867,7 @@ inferCaseEFuel fuel globals ctx ec scrut alts sp =
                 (term, ec2) => OkC (term, metaTy, ec2)
           )
 
--- `if` 条件：先按 prelude `Bool` 检查——保住 `==`/`/=` 的 Int/String **特化**
+-- `if` 条件：先按 Prelude 的 `Bool` 检查——保住 `==`/`/=` 的 Int/String **特化**
 -- （推断位会把隐式类型实参留在 spine 上，运行时的 primReduce 归约不了）；失败再按
 -- 推断收下真实 `Base.Data.Bool.Bool` 条件（`Base.Data.List.filter` 的 `if p x`）。
 export checkCondBoolFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Span -> Check (Term, Ec)
@@ -891,7 +891,7 @@ checkCondBoolFuel fuel globals ctx ec c sp =
 -- ---------------------------------------------------------------
 -- 族约定：op 族 `M.XxxOp : <params…> -> Type -> Type`（最后一个是结果索引）；标签 =
 -- `EffLabel (<M.Xxx> <params…>)`（按 kind 的显式参数个数 k 补洞）；key = op 族规范名。
--- 降级目标：`Base.Effect.Core.performCore <n=洞> "<key>" (sigFn (\i => <M.Xxx> <params…> i)) <op>`；
+-- 降级目标：`Base.Effect.Kernel.performEffect <n=洞> "<key>" (sigFn (\i => <M.Xxx> <params…> i)) <op>`；
 -- 结果类型 = op 的索引。行条目是 `EffLabel (sigOf sig)`，由降级目标的返回行直接给出。
 data PerfFamily : Type where
   PerfFamily : String -> String -> String -> PerfFamily
@@ -949,7 +949,7 @@ maskTagOperand (EApp (EVar name _) [tagExpr, body] asp) =
     _ => Nothing
 maskTagOperand _ = Nothing
 
--- 由 op 的类型值构造降级调用表达式：`performCore <n=洞> "<key>" <sig> <op>`。
+-- 由 op 的类型值构造降级调用表达式：`performEffect <n=洞> "<key>" <sig> <op>`。
 -- 效应签名 `sig` 包住 op 族（按显式参数个数 k 补洞：`ConsoleOp` k=0、`StateOp` k=1），
 -- 结果类型由 op 的索引决定（`o : sigOf sig i` ⇒ `Eff r i`）。
 -- 纯函数（不递归、不调精化器），避免把大段逻辑塞进 inferEFuel 体内。
@@ -960,7 +960,7 @@ performCallExpr globals ec opTy op sp =
     Just (PerfFamily canon _ _) =>
       Vunac.Base.Check.bind
         (opFamilyArityOf globals ec canon sp)
-        (\k => OkC (EApp (EVar (effPerformCoreLabelName) (detachedNodeRef sp)) [EStr canon (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
+        (\k => OkC (EApp (EVar (effPerformEffectLabelName) (detachedNodeRef sp)) [EStr canon (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
 
 -- | 带实例 tag 的 `perform` 降级：条目 `EffTagged <op族> "tag"`，key 是 `canon@tag`。
 performTagCallExpr : List (String, Term) -> Ec -> Value -> Expr -> String -> Span -> Check Expr
@@ -970,7 +970,7 @@ performTagCallExpr globals ec opTy op tag sp =
     Just (PerfFamily canon _ _) =>
       Vunac.Base.Check.bind
         (opFamilyArityOf globals ec canon sp)
-        (\k => OkC (EApp (EVar effPerformCoreTaggedName (detachedNodeRef sp)) [taggedEntry canon k tag (detachedNodeRef sp), EStr (instanceKey canon tag) (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
+        (\k => OkC (EApp (EVar effPerformEffectTaggedName (detachedNodeRef sp)) [taggedEntry canon k tag (detachedNodeRef sp), EStr (instanceKey canon tag) (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
 
 -- | 期望行里与该 op 族最接近的活跃实例。行条目按表示顺序排列（内层 / 最近 handler 在前）。
 data AmbientPick : Type where
@@ -3314,7 +3314,7 @@ constrainDictDomGoKFuel fuel globals ec ctx argTy argKind args sp =
 -- Nat 字面量 / 算术特化 / Nat→Int 隐式提升
 -- ---------------------------------------------------------------
 -- Nat 字面量在 Core 里是 canonical 的 `TNat`；`Zero` / `Succ` 是它的构造子视图
--- （`Core.Nat`）。`natToInt` 提升是精化期唯一允许的隐式方向。
+-- （`Prelude.Nat`）。`natToInt` 提升是精化期唯一允许的隐式方向。
 natLitTerm : Int -> Term
 natLitTerm n = TNat n
 
@@ -4171,11 +4171,11 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
 -- ---------------------------------------------------------------
 -- 箭头行函数体在过渡表示下仍是 `Eff r a` 动作。direct-style 允许在纯表达式里直接
 -- 调用效应函数（参数、构造子参数、if 条件、case scrutinee、let 右值等）；这里在
--- 进入体时把严格求值位置里类型为 `Eff` 的子表达式依次降成 `Core.>>=` 绑定，最终
+-- 进入体时把严格求值位置里类型为 `Eff` 的子表达式依次降成 `Prelude.>>=` 绑定，最终
 -- 交回普通 `Eff`/do 检查。只在箭头行函数体入口做一次，嵌套箭头行 λ 由 `checkLamFuel`
 -- 各自处理；普通 `Eff r a` 动作与 old `do` 不受影响。
 directEffBindCanon : String
-directEffBindCanon = "Core.>>="
+directEffBindCanon = "Prelude.>>="
 
 record DirectStep where
   dsExpr : Expr
@@ -5570,7 +5570,7 @@ effectRowMismatch ec depth fuel expected actual =
            Nothing => Nothing
 
 -- 自动 Effect 行 lift。conv 失配时若「期望 = `Eff (Cons e tail) a`」且「实际的行与
--- tail 相等」，就用 `Base.Effect.Core.weaken` 把实际动作提升到更大的行（运行时是恒等，只是类型
+-- tail 相等」，就用 `Base.Effect.Kernel.weaken` 把实际动作提升到更大的行（运行时是恒等，只是类型
 -- 层面的行扩宽）。**不调用 `checkEFuel`**（只构造项，避免与 checkByInferFuel 形成 SCT
 -- 互递归）；weaken 不在作用域时不触发，由调用方回退常规诊断（`TC_UnhandledEffects` 或
 -- 普通 mismatch）。期望是 `Eff []` 时也不触发：那是未处理效应，必须报 `TC_UnhandledEffects`。

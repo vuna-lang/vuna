@@ -162,7 +162,7 @@ bash bench/record.sh --only artifacts                                 # 录一�
 ```
 
 用例：`minimal`（最小可执行程序：纯 Int，runtime + 最小 base 闭包）、`hello`（最小效应
-程序：多一层 `Base.Effect.Core` 的 handler 面）、`defs-10/100/1000`（单文件顶层定义数；入口体是直连的
+程序：多一层 `Base.Effect.Kernel` 的 handler 面）、`defs-10/100/1000`（单文件顶层定义数；入口体是直连的
 左嵌套加法链，同时钉住精化入口按表达式规模派生的预算）、`mods-10/100`（包内模块数）、
 `self`（`packages/vuna`；wasm 不支持该目标）。
 

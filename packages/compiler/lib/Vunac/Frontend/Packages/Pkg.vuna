@@ -10,7 +10,7 @@
 -- 每个源文件只有唯一**包上下文**（`PackageContext`）= 最近的 vuna.toml 包
 -- + 它的依赖闭包 + 模块根列表。三个随编译器分发的包（prelude / base / test）是内置包：
 -- 只从 vuna home 的 `lib/vuna/packages/` 加载，manifest 里沿用的路径声明被忽略，不能覆盖。
--- 没有 manifest 的文件只有 base 上下文（base 同样只来自随包内置库），此时包名为空（ad-hoc 入口）。
+-- 没有 manifest 的文件只有 ad-hoc 上下文（Base 同样只来自随包内置库），此时包名为空。
 -- `Root` 只作为包上下文的内部模块根（类型 + 访问器导出，构造子不导出）。
 -- 效果显式化：manifest 读盘、存在性探测、cwd / 环境 / 可执行文件路径全部显式在
 -- `Eff []` 里；路径规范化、依赖图校验、包/上下文构造等纯逻辑保持纯函数。
@@ -31,7 +31,6 @@ import Base.Container.MutRef
 import Base.Effect.MutOp
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.CoreApi as EffTypes
 
 -- ---------------------------------------------------------------- 随编译器分发的内置包
 -- 名字是编译器 ABI：manifest 不能覆盖，运行时只从 vuna home 读取。
@@ -42,7 +41,7 @@ export isBuiltinPackageName : String -> Bool
 isBuiltinPackageName name = memName name builtinPackageNames
 
 -- 加载一个包时自动注入的内置依赖。内置包本身按固定顺序互不重复地组合，
--- 用户包/编译器包总是拿到全部三个；prelude 是 base/test 与所有包的内建层。
+-- 用户包/编译器包总是拿到全部三个；Prelude 包是 Base/Test 与所有包的内建层。
 builtinDepsFor : String -> List String
 builtinDepsFor name =
   if name == "vuna-prelude" then
@@ -101,10 +100,10 @@ export record Package(..) where
 
 -- 文件/目录的包上下文（抽象：record 裸导出隐藏构造子，只能经 `contextForFile` /
 -- `contextForDir` / `packageContext` 构造；字段可跨模块读取）。
---   - String         = 上下文目录（包目录；base-only 时为 ""）
---   - Maybe Package  = 包本体（base-only 时为 Nothing：文件不属于任何包）
+--   - String         = 上下文目录（包目录；ad-hoc 时为 ""）
+--   - Maybe Package  = 包本体（ad-hoc 时为 Nothing：文件不属于任何包）
 --   - List Root      = 模块根列表（自己 lib 在最前，随后是依赖闭包）
---   - String         = 包名（base-only 时为 ""）
+--   - String         = 包名（ad-hoc 时为 ""）
 --   - Bool           = release 构建模式（`--release`；只影响诊断拒绝，
 --                      不改变产物，因此不参与缓存指纹）。
 export record PackageContext where
@@ -123,7 +122,7 @@ rootLayers root = root.rootLayerRules
 export rootPackage : Root -> String
 rootPackage root = rootName root
 
--- 上下文包名：base-only（ad-hoc）为空串；Loader 用它判同包可见性与效果内建。
+-- 上下文包名：ad-hoc 为空串；Loader 用它判同包可见性与效果内建。
 export contextPackageOf : PackageContext -> Maybe Package
 contextPackageOf ctx = ctx.contextPackage
 
@@ -772,7 +771,7 @@ workspacePackages rootBaseDir =
 
 -- | 虚拟 workspace 根的工具上下文：没有单一包身份，模块根 = 各成员的 `lib`（每根按成员
 -- 自己的 `[export]` 限制）。用于 REPL / LSP / 单文件检查这类「只需要一个模块解析环境」的
--- 场景；`workspace 根` 不是包，但也并不是 base-only。
+-- 场景；`workspace 根` 不是包，但也并不是 ad-hoc 上下文。
 export workspaceContext : Workspace -> PackageContext
 workspaceContext workspace =
   let
@@ -1089,9 +1088,9 @@ export contextScanRoots : PackageContext -> List Root
 contextScanRoots ctx = append (contextAllRoots ctx) (contextSelfAppRoots ctx)
 
 -- | 编译器提供的内建模块用的最小上下文：只有模块根，没有包对象 / app 根。
--- 包名固定为 `core`（`Core` 的声明身份），隐式导入由调用方关闭。
+-- 包名固定为 `prelude`（`Prelude` 的声明身份），隐式导入由调用方关闭。
 export contextForBuiltin : List Root -> PackageContext
-contextForBuiltin roots = PackageContext "" Nothing roots [] "core" False
+contextForBuiltin roots = PackageContext "" Nothing roots [] "prelude" False
 
 -- | `apps/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `apps/` 根由 loader 追加。
 export packageAppContext : {r : Row} -> Package -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
@@ -1156,7 +1155,7 @@ findManifestDir startDir =
       )
 
 -- ---------------------------------------------------------------- 内置包定位
--- prelude / base / test 只由随编译器安装的 vuna home 决定（home 由可执行文件位置向上查
+-- Prelude / Base / Test 只由随编译器安装的 vuna home 决定（home 由可执行文件位置向上查
 -- `lib/vuna/layout` 得到）。没有环境变量覆盖，也不从工作区找同名包：运行中的编译器始终
 -- 使用自己打包时携带的三个库。
 hasManifest : {r : Row} -> String -> Eff (EffLabel FsOp :: r) Bool
@@ -1234,11 +1233,11 @@ loadBuiltinNames memo storeRoot fuel stack (name :: rest) =
                   )
 
 -- ---------------------------------------------------------------- 包上下文
--- base-only 上下文：不属于任何包的文件（ad-hoc 入口）。包名为空串（效果内建
+-- ad-hoc 上下文：不属于任何包的文件。包名为空串（效果内建
 -- 仍被拒绝），模块根只有 base/lib，导出限制沿用 base 的 [export].modules。
 -- 入口能力为空（base 模块根各自携带 base manifest 的能力，不受影响）。
-baseOnlyContext : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
-baseOnlyContext base =
+adhocContext : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
+adhocContext base =
   do
     packageR <- loadPackage base
     pure (
@@ -1247,8 +1246,8 @@ baseOnlyContext base =
           OkC package => OkC (PackageContext "" Nothing (packageRoots package) [] "" False)
       )
 
--- 从 start（已绝对化的目录）向上找最近 manifest；找不到 → base-only。
--- manifest 非法（解析/校验失败）必须报错，不回退到 base-only。最近的 manifest 是虚拟
+-- 从 start（已绝对化的目录）向上找最近 manifest；找不到 → ad-hoc 上下文。
+-- manifest 非法（解析/校验失败）必须报错，不回退到 ad-hoc 上下文。最近的 manifest 是虚拟
 -- workspace 根（没有 `[package]`）时给 workspace 上下文：成员包各自的 lib 是模块根。
 contextAt : {r : Row} -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) (Check PackageContext)
 contextAt start =
@@ -1283,7 +1282,7 @@ contextAt start =
           baseR <- locateBase MkUnit
           case baseR of
             ErrC e => pure (ErrC e)
-            OkC base => baseOnlyContext base
+            OkC base => adhocContext base
 
 -- 文件入口：相对路径先按 cwd 绝对化，再从文件所在目录向上找最近 vuna.toml。
 -- 路径位于 `<pkg>/tests/` 下时改用测试上下文（`packageTestContext`）。

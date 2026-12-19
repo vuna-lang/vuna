@@ -231,7 +231,7 @@ pkgTemplate PKG_MissingManifest = "missing vuna.toml in <0>"
 pkgTemplate PKG_MissingBase =
   "cannot locate bundled base: tried <0> (compiler installation is incomplete)"
 pkgTemplate PKG_MissingPrelude =
-  "cannot locate bundled prelude: tried <0> (compiler installation is incomplete)"
+  "cannot locate bundled Prelude: tried <0> (compiler installation is incomplete)"
 pkgTemplate PKG_MissingTest =
   "cannot locate bundled test: tried <0> (compiler installation is incomplete)"
 pkgTemplate PKG_LibraryWithoutEntry =
@@ -301,7 +301,7 @@ pkgDesc PKG_InvalidExportModule = "非法导出模块名"
 pkgDesc PKG_InvalidPackageName = "非法包名"
 pkgDesc PKG_MissingManifest = "找不到 vuna.toml"
 pkgDesc PKG_MissingBase = "找不到内置 base"
-pkgDesc PKG_MissingPrelude = "找不到内置 prelude"
+pkgDesc PKG_MissingPrelude = "找不到内置 Prelude"
 pkgDesc PKG_MissingTest = "找不到内置 test"
 pkgDesc PKG_LibraryWithoutEntry = "库包缺入口或导出"
 pkgDesc PKG_NoManifestUpward = "向上找不到 vuna.toml"

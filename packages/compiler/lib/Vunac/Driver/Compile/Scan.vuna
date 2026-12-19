@@ -16,7 +16,6 @@ import Vunac.Base.Walk
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs
-import Base.Effect.CoreApi as EffTypes
 import Vunac.Loader.ContentAddress
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.Load
@@ -119,6 +118,6 @@ scanModEff mode pe root p =
                 OkC hdr => importNamesOfHeader hdr.shImports hdr.shReexports
           pure (ClosureMod pe.peName pe.peKey pe.peEnv name p src key imports "")
 
--- | 接口闭包：一次扫描 + 纯投影（Core 边 / 地址）。调用方负责后续投影。
+-- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。
 export closureModsEff : {r : Row} -> PackageContext -> List ClosurePkg -> Eff (EffLabel FsOp :: r) (List ClosureMod)
 closureModsEff ctx pkgs = scanRootsEff ScanImports (contextScanRoots ctx) pkgs

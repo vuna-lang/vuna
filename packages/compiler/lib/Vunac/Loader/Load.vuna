@@ -1,7 +1,7 @@
 -- Vunac.Loader.Load：模块导出表计算、加载流程与 flatten。
 --
 -- 依赖 `Loader.Modules`（模块/导出表）与 `Loader.Resolve`（名字解析）：先算每个模块的
--- 导出表，再按 import 图递归加载（含自动注入的 Core）。
+-- 导出表，再按 import 图递归加载（含自动注入的 Prelude）。
 -- 入口统一吃 `PackageContext`（最近 manifest 的包 + 依赖闭包 roots）；DT 精化由
 -- `Driver.Dt` 按「依赖序列 + 入口声明」拼接。
 module Vunac.Loader.Load where
@@ -36,7 +36,6 @@ import Vunac.Loader.Selectors
 import Vunac.Base.Intrinsics
 import Vunac.Frontend.Packages.Pkg
 import Base.Effect.Fs as EffFs
-import Base.Effect.CoreApi as EffTypes
 
 -- imports 模块的**可见 fixity 表**（Module 里已含各自的 import 闭包）。
 -- 本模块声明由调用方放在返回列表最前，查找时第一处匹配生效。
@@ -108,7 +107,7 @@ dedupeFixitiesGo (p :: rest) seen acc =
     Nothing => dedupeFixitiesGo rest (HashMap.insert key 1 seen) (secondOf p :: acc)
 
 -- | 一处源码（入口文件或模块）可见的 fixity 声明：本处声明 + 这些 import 的闭包。
--- 闭包 = 直接 import（含自动注入的 Core）可达的全部模块；顺序按 import 做确定性 DFS，
+-- 闭包 = 直接 import（含自动注入的 Prelude）可达的全部模块；顺序按 import 做确定性 DFS，
 -- 所以同一处源码无论单独处理还是与别处一起处理，看到的表都一样。
 export fixitiesVisibleFrom : List Module -> List Import -> List FixityDecl -> List FixityDecl
 fixitiesVisibleFrom modules imports local =
@@ -128,7 +127,7 @@ fixityClosureModules modules imports =
 
 -- | 一处源码**显式** import 闭包里的模块（`export module X` 合成的 import 也算显式）。
 --
--- 与可见 fixity 表同一条闭包口径，但**不含自动注入的 Core**：注入 Core 是宿主动作
+-- 与可见 fixity 表同一条闭包口径，但**不含自动注入的 Prelude**：注入 Prelude 是宿主动作
 -- （`implicitImports` 要读根目录），纯函数在这里拿不到。工具侧用它判定「跨文件的 `data`
 -- 族」——只认本文件写了 import 的那些模块。
 export modulesImportedBy : List Module -> SourceFile -> List Module
@@ -738,17 +737,17 @@ showCycle : String -> List String -> String
 showCycle name stack = joinArrows (reverse (name :: stack))
 
 -- 自动注入的内建层：
---   * `Core` 永远是可见的内建模块（编译器内嵌源码；显式 import 时不重复注入，
---     Core 自身不注入），没有开关可以关闭；
+--   * `Prelude` 永远是可见的内建模块（编译器内嵌源码；显式 import 时不重复注入，
+--     Prelude 自身不注入），没有开关可以关闭；
 --   * `Base` 不自动注入：需要标准库的模块必须显式 `import Base`（或具体 `Base.*`）。
 export implicitImports : {r : Row} -> List Root -> String -> String -> List Import -> Eff (EffLabel FsOp :: r) (Check (List Import))
 implicitImports _roots _importerPkg currentName imports =
   let
     names = importModuleNames imports
   in pure
-    (OkC (if currentName == "Core" || memName "Core" names then [] else [Import "Core" False Nothing noNodeRef]))
+    (OkC (if currentName == "Prelude" || memName "Prelude" names then [] else [Import "Prelude" False Nothing noNodeRef]))
 
--- 导入点位置：自动注入的 Core 的合成 Import 没有真实 span（file = ""），此时不给位置。
+-- 导入点位置：自动注入的 Prelude 的合成 Import 没有真实 span（file = ""），此时不给位置。
 -- 载入完成后跑一次层约束检查（`[layers]`）；未声明层的项目是零开销的空检查。
 withLayerCheck : List Root -> Project -> Check Project
 withLayerCheck roots project =
@@ -1056,7 +1055,7 @@ checkAnonymousEntryHeader headerError (Just (ModDecl dname _ _ _ _ _ sp)) =
 --
 -- 单独列成额外根，而不是要求入口 import 覆盖：写侧完整性按导出面判
 -- （`Compile.exportedOwnOf`），否则入口闭包一旦漏掉某个导出模块就不写接口、再补一遍
--- lib check（同一份源码精化两遍）。合成 import 不带 span，与自动注入的 Core 同口径。
+-- lib check（同一份源码精化两遍）。合成 import 不带 span，与自动注入的 Prelude 同口径。
 packageExportRoots : PackageContext -> Bool -> String -> List Import
 packageExportRoots ctx packageScope entryModule =
   if not packageScope || entryModule == "" then
@@ -1106,7 +1105,7 @@ rootExportsOf ctx =
     Nothing => Nothing
     Just pkg => packageExports pkg
 
--- | 入口闭包的模块加载：先入口自己的 import（+ 自动注入的 Core），再本包导出面。
+-- | 入口闭包的模块加载：先入口自己的 import（+ 自动注入的 Prelude），再本包导出面。
 -- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `apps/`。
 -- 与入口 import 重叠的模块在第一遍已命中，`loadAll` 不重复加载也不改变顺序。
 -- `includeExports=False` 用于 `check --app`：显式只要入口面，不把 `[export]` 库模块拉进来。
@@ -1289,7 +1288,7 @@ loadProjectModulesWithPreloadedGo ctx names preloaded =
       )
 
 -- 入口以**源码字符串**给出（REPL 的表达式求值）：入口不落盘（import 仍按上下文的
--- roots 从磁盘解析）；自动注入的 Core 与文件入口同规则（ad-hoc 单文件也自动注入）。
+-- roots 从磁盘解析）；自动注入的 Prelude 与文件入口同规则（ad-hoc 单文件也自动注入）。
 export loadProjectSource : {r : Row} -> PackageContext -> String -> String -> Eff (EffLabel FsOp :: r) (Check Project)
 loadProjectSource ctx label source = loadProjectSourceWithPreloaded ctx label source []
 
@@ -1470,7 +1469,7 @@ export fixitiesFromParsedCached : {r : Row} -> PackageContext -> List Module -> 
 fixitiesFromParsedCached ctx modules0 cache label (SourceFile hdr imports0 fixities _macros decls exports reexports opacity) =
   let
     imports = namespaceImportsOf imports0 reexports
-    -- 模块头存在时以模块名为准（IMPORT 校验与自动注入的 Core 都要它）；无头文件用源标签。
+    -- 模块头存在时以模块名为准（IMPORT 校验与自动注入的 Prelude 都要它）；无头文件用源标签。
     headerNames =
       case hdr of
         Nothing => (label, "")
@@ -1711,7 +1710,7 @@ lookupModuleMacros ((n, ds) :: rest) name =
 
 -- ---------------------------------------------------------------
 -- unused import warning：显式 import 未在所属检查单元里被引用。
--- （自动注入的 Core 不参与；判定见 `unusedImportWarnings`。）
+-- （自动注入的 Prelude 不参与；判定见 `unusedImportWarnings`。）
 -- ---------------------------------------------------------------
 unusedImportWarnings : HashMap String Module -> List Module -> List Import -> List Decl -> List Decl -> List MacroDecl -> List String -> List String -> Check (List Diagnostic)
 unusedImportWarnings tbl modules imports decls sourceDecls sourceMacros macroCalls reexports =

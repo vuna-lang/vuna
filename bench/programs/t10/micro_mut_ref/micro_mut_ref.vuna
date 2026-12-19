@@ -1,6 +1,6 @@
 -- MutRef 原地读写：同一块存储上 read / write N 次（每次都是读-改-写）。
 
-import Base.Effect.Core
+import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Base.Data.Nat as Nat

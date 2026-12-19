@@ -26,7 +26,6 @@ import Vunac.Base.Diagnostic.Dedupe
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.Modules
 import Apps.Test.App.Pipeline.Session
-import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs

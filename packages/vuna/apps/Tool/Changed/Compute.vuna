@@ -16,7 +16,6 @@ import Apps.Tool.Changed.Area
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
-import Base.Effect.CoreApi as EffTypes
 
 -- | 一次改动分析的结果。
 export record ChangedResult where
@@ -214,7 +213,7 @@ dirsOf nodes names = nubNames (map (shortDir nodes) names)
 shortDir : List PkgNode -> String -> String
 shortDir nodes name = dirBase (dirOfName nodes name)
 
--- | 内部：目录的末段（case owner 用 `toolkit` / `compiler-base` 这种短名）。
+-- | 内部：目录的末段（case owner 用 `toolkit` / `vunac` 这种短名）。
 dirBase : String -> String
 dirBase dir =
   case reverse (split "/" dir) of

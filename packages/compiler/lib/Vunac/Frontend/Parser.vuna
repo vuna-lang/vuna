@@ -3121,7 +3121,7 @@ parseAltBody fuel st =
     (\pat, st1 => Vunac.Base.Check.bind (checkBindersAt st [pat]) (\_ => Vunac.Base.Check.bind (expectSym st1 "=>") (\st2 => Vunac.Base.Check.step (parseExpr (fuel - 1) st2) (\body, st3 => OkC ((Alt pat body $ NodeRef st.openNodeId $ spanOf st st3), st3)))))
 
 -- `perform <expr>`：保留名单实参应用；Elab 侧按 op 族
--- 推导 key / 效应签名后降级到 `Base.Effect.Core.performCoreLabel`，不新增 AST 构造子。
+-- 推导 key / 效应签名后降级到 `Base.Effect.Kernel.performEffectLabel`，不新增 AST 构造子。
 -- `perform @tag <expr>` 编码成 `@vuna@perform@tag [tag, expr]`（tag 是 `EStr`）。
 parsePerform : Int -> PState -> Check (Expr, PState)
 parsePerform fuel st =

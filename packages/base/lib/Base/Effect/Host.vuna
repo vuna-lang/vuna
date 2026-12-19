@@ -12,8 +12,8 @@
 -- 作用域结束时关闭标记），所以 `Eff []` 里读不到任何可变句柄。
 module Base.Effect.Host where
 
-import Core
-import Base.Effect.Core
+import Prelude
+import Base.Effect.Kernel
 
 -- | 关闭宿主行：给宿主 handler 的同步 op 解释（后端把 `HostDirect` 叶子改写成直连调用时，
 -- opH 需要裸值答案）与同一套原语在库机器上的实现使用。只接受 `Eff [HostOp] a`，

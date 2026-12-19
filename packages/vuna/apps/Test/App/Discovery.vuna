@@ -16,7 +16,6 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Core
 import Base.Effect.Fs as EffFs
 
 -- | 一个包内 case 产物。

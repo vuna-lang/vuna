@@ -63,20 +63,20 @@ irMDoneName = RtM RtIrMDone
 
 -- | trampoline 边界的定义名。
 runThunkName : String
-runThunkName = "Core.runThunk"
+runThunkName = "Prelude.runThunk"
 
 runPureName : String
-runPureName = "Core.runPure"
+runPureName = "Prelude.runPure"
 
 runEffName : String
-runEffName = "Core.runEff"
+runEffName = "Prelude.runEff"
 
 runMainName : String
-runMainName = "Core.runMain"
+runMainName = "Prelude.runMain"
 
 -- | 延迟 answer 的恢复入口（`MkSeed` 快照重新驱动续延）。
 runDetachedName : String
-runDetachedName = "Base.Effect.Core.runDetached"
+runDetachedName = "Base.Effect.Kernel.runDetached"
 
 -- | 预算按项规模派生（每节点最多几步）：固定 200000 对超大单元会让某个 pass 静默半途而废
 -- （函数体原样返回），产物因此既不是纯 IR 也不是 CPS。派生后耗尽不可由输入规模触发。
@@ -751,7 +751,7 @@ mCps fuel r k e =
   if fuel <= 0 then
     feedValue (answerTyOf k) k e
   else if mIsResumeApp r e then
-    if isTailCont k then IrApp (Just (IrTyFun IrTyBoxed IrTyBoxed, IrTyBoxed)) e (IrCtor "Base.Effect.Core.Rest" "Base.Effect.Core.Rest.MkRestTail" Nothing []) else IrApp (Just (IrTyFun IrTyBoxed IrTyBoxed, IrTyBoxed)) e (IrCtor "Base.Effect.Core.Rest" "Base.Effect.Core.Rest.MkRestCont" Nothing [k])
+    if isTailCont k then IrApp (Just (IrTyFun IrTyBoxed IrTyBoxed, IrTyBoxed)) e (IrCtor "Base.Effect.Kernel.Rest" "Base.Effect.Kernel.Rest.MkRestTail" Nothing []) else IrApp (Just (IrTyFun IrTyBoxed IrTyBoxed, IrTyBoxed)) e (IrCtor "Base.Effect.Kernel.Rest" "Base.Effect.Kernel.Rest.MkRestCont" Nothing [k])
   else
     let
       -- 续延恢复的产物是机器 `Control` 步骤（堆对象）。
@@ -943,7 +943,7 @@ mDetachedExpr fuel r kd e =
             let
               rv = mFreshV fuel (IrTyFun IrTyOpaque IrTyOpaque)
               answerCont = IrLam [rv] (Just IrTyOpaque) $ IrApp (Just (IrTyOpaque, IrTyOpaque)) kd $ applyAll (IrVar rv) extras
-              rest = IrCtor "Base.Effect.Core.Rest" "Base.Effect.Core.Rest.MkRestCont" Nothing [answerCont]
+              rest = IrCtor "Base.Effect.Kernel.Rest" "Base.Effect.Kernel.Rest.MkRestCont" Nothing [answerCont]
               resumed = IrApp (Just (IrTyFun IrTyBoxed IrTyBoxed, IrTyBoxed)) call rest
             in IrApp (Just (IrTyFun IrTyBoxed IrTyOpaque, IrTyOpaque)) (IrGlobal runDetachedName) resumed
       Nothing =>
@@ -1267,35 +1267,35 @@ hasClauseParam _ = False
 
 -- | 核心 handler 组合子：opH 的类型是裸类型变量 `h`，类型判据看不出 clause，
 -- 只能按定义名点名（不是 `startsWith … contains` 的字符串启发式）。
-isCoreHandleCombinator : String -> Bool
-isCoreHandleCombinator n =
+isEffectHandleCombinator : String -> Bool
+isEffectHandleCombinator n =
   n
-    == "Base.Effect.Core.handleCore"
+    == "Base.Effect.Kernel.handleEffect"
     || n
-    == "Base.Effect.Core.handleCoreAt"
+    == "Base.Effect.Kernel.handleEffectAt"
     || n
-    == "Base.Effect.Core.handleCoreLin"
+    == "Base.Effect.Kernel.handleEffectLin"
     || n
-    == "Base.Effect.Core.handleWith"
+    == "Base.Effect.Kernel.handleWith"
     || n
-    == "Base.Effect.Core.handleWithAt"
+    == "Base.Effect.Kernel.handleWithAt"
     || n
-    == "Core.handleCoreId"
+    == "Prelude.handleEffectId"
     || n
-    == "Core.handleCoreAtId"
+    == "Prelude.handleEffectAtId"
     || n
-    == "Base.Effect.Core.handleCoreLinId"
-    || n == "Base.Effect.Core.handleWithId" || n == "Base.Effect.Core.handleWithAtId"
+    == "Base.Effect.Kernel.handleEffectLinId"
+    || n == "Base.Effect.Kernel.handleWithId" || n == "Base.Effect.Kernel.handleWithAtId"
 
 isHandleCombinator : HandlerTables -> String -> Bool
 isHandleCombinator t n =
   case sigOf t.htSigs n of
     Just ty =>
       if funArity ty == 0 then
-        isCoreHandleCombinator n
+        isEffectHandleCombinator n
       else
-        isHandlerCombinatorTy ty || isCoreHandleCombinator n
-    Nothing => isCoreHandleCombinator n
+        isHandlerCombinatorTy ty || isEffectHandleCombinator n
+    Nothing => isEffectHandleCombinator n
 
 clauseArityOf : HandlerTables -> String -> Int
 clauseArityOf t n =
@@ -1426,10 +1426,10 @@ memName x [] = False
 memName x (y :: rest) = if x == y then True else memName x rest
 
 cleanupPushName : String
-cleanupPushName = "Base.Effect.Core.pushCleanup"
+cleanupPushName = "Base.Effect.Kernel.pushCleanup"
 
 cleanupPopName : String
-cleanupPopName = "Base.Effect.Core.popCleanup"
+cleanupPopName = "Base.Effect.Kernel.popCleanup"
 
 lastBinderOf : List IrBinder -> Maybe IrBinder
 lastBinderOf [] = Nothing
@@ -1446,7 +1446,7 @@ mCleanupDef n body =
     case body of
       IrLam bs _ _ =>
         case lastBinderOf bs of
-          Just th => Just $ IrLam bs (Just IrTyOpaque) $ IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (Just IrTyOpaque) (IrCtor machineCtl (machineCtl ++ ".MkPushCleanup") Nothing [IrCtor "Base.Effect.Core.Cleanup" "Base.Effect.Core.Cleanup.MkCleanup" Nothing [IrVar th], IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
+          Just th => Just $ IrLam bs (Just IrTyOpaque) $ IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (Just IrTyOpaque) (IrCtor machineCtl (machineCtl ++ ".MkPushCleanup") Nothing [IrCtor "Base.Effect.Kernel.Cleanup" "Base.Effect.Kernel.Cleanup.MkCleanup" Nothing [IrVar th], IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
           Nothing => Nothing
       _ => Nothing
   else if n == cleanupPopName then
@@ -1687,7 +1687,7 @@ mApplysDef (IrDef n ar deps sigTy body r g sp) =
 -- `@ir@m@*` 是 lowering 的协议符号；方案 B 把它们改写成对
 -- `Base.Effect.Machine` 的构造子 / 函数调用，这样各后端共用同一份 vuna 机器。
 machineCtl : String
-machineCtl = "Base.Effect.Core.Control"
+machineCtl = "Base.Effect.Kernel.Control"
 
 machineCtorOf : IrRtSym -> Maybe String
 machineCtorOf (RtM RtIrMDone) = Just "MkDone"
@@ -1720,7 +1720,7 @@ mSteps fuel e =
             case sym of
               RtM RtIrMRun =>
                 case args of
-                  [a] => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal "Base.Effect.Core.machineRun") (mSteps (fuel - 1) a)
+                  [a] => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal "Base.Effect.Kernel.machineRun") (mSteps (fuel - 1) a)
                   _ => IrRtApp sym (mStepsList (fuel - 1) args)
               _ => IrRtApp sym (mStepsList (fuel - 1) args)
       IrApp _ _ _ =>
@@ -1736,7 +1736,7 @@ mSteps fuel e =
                 case sym of
                   RtM RtIrMRun =>
                     case args of
-                      [a] => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal "Base.Effect.Core.machineRun") (mSteps (fuel - 1) a)
+                      [a] => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal "Base.Effect.Kernel.machineRun") (mSteps (fuel - 1) a)
                       _ => foldAppMap (fuel - 1) (mSteps (fuel - 1) head) args
                   _ => foldAppMap (fuel - 1) (mSteps (fuel - 1) head) args
           _ => foldAppMap (fuel - 1) (mSteps (fuel - 1) head) args
@@ -1808,7 +1808,7 @@ foldAppMap fuel acc xs =
 
 -- | 机器 pass 注入的运行时全局；`mSteps` 只在本模块产生这条引用，deps 必须跟着体走。
 machineRunGlobal : String
-machineRunGlobal = "Base.Effect.Core.machineRun"
+machineRunGlobal = "Base.Effect.Kernel.machineRun"
 
 -- | 后端可达性的机器根：机器循环 + 延迟 answer 的恢复入口（`runDetached` 只在
 -- CPS 之后才被引用，可达性在 CPS 之前算，必须显式播种）。
@@ -1821,11 +1821,11 @@ addDepOnce d ds = if memName d ds then ds else append ds [d]
 -- | 程序是否需要机器循环 `machineRun`。
 --
 -- 触发点都在 CPS **之前**就存在，三种形态取并集：
---   * 直接风格的核心 handler 组合子（`handleCore…` 等全局引用）：`cpsDefs` 据此
+--   * 直接风格的核心 handler 组合子（`handleEffect…` 等全局引用）：`cpsDefs` 据此
 --     合成 `@ir@m@run`；
 --   * `runThunk` 跳板（`mTrampolineBody` 会把它包成 `@ir@m@run`）；
 --   * lowering 已产出的 `@ir@cps@*` / `@ir@m@*` 协议符号，以及直接构造的
---     `Base.Effect.Core.Control`。
+--     `Base.Effect.Kernel.Control`。
 --
 -- 可达性在 CPS 之前算（`mStepsDef` 的依赖边是 CPS 之后才补的），所以要按 CPS 前的
 -- 形状判一次；纯程序（无 handler / 无效应）三种形态都没有。
@@ -1839,7 +1839,7 @@ usesMachineLoop (d :: rest) =
     Just b => if mentionsMachine b then True else usesMachineLoop rest
 
 mentionsMachine : Ir -> Bool
-mentionsMachine (IrGlobal n) = isCoreHandleCombinator n || n == runThunkName
+mentionsMachine (IrGlobal n) = isEffectHandleCombinator n || n == runThunkName
 mentionsMachine (IrRt n) = isMachineProtocolName n
 mentionsMachine (IrRtApp sym args) = isMachineProtocolName sym || anyMachine args
 mentionsMachine (IrCtor fam _ _ args) = fam == machineCtl || anyMachine args
@@ -1890,7 +1890,7 @@ mStepsDef (IrDef n ar deps sigTy body r g sp) =
 cpsMachineStages : List IrDef -> List (PassSpec, List IrDef -> Result (List IrDef))
 cpsMachineStages defs =
   let
-    -- handler clause 的分类读 **CPS 前** 的定义：`handleCore … opH` 的调用形状与
+    -- handler clause 的分类读 **CPS 前** 的定义：`handleEffect … opH` 的调用形状与
     -- 签名只有直接风格里才有，机器 pass 会改写这些体；读 CPS 输出等于让分类依赖
     -- 改写的偶然结果。
     handlerNames = collectHandleOpsDefs 100000 defs

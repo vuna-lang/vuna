@@ -1,5 +1,5 @@
 import Base
-import Base.Effect.Core as Eff
+import Base.Effect.Kernel as Eff
 import Base.Effect.Console as EffConsole
 
 getX : {r : Row} -> ({ x : Int | r }) -> Int

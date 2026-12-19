@@ -1,7 +1,7 @@
 -- 精化单元的落盘位置与读写。
 --
--- 物理路径由**包身份 + 模块名**决定：`<包状态>/<内建 Core 摘要>/elab/<pkgKey>/<模块名路径>.elab`。
--- 命名空间把内建 `Core` 不同的编译器代际分开（见 `Vunac.Driver.StoreNs`）。
+-- 物理路径由**包身份 + 模块名**决定：`<包状态>/<内建 Prelude 摘要>/elab/<pkgKey>/<模块名路径>.elab`。
+-- 命名空间把内建 `Prelude` 不同的编译器代际分开（见 `Vunac.Driver.StoreNs`）。
 -- 同一模块只有一个文件（覆盖写），不会因为输入变化无限积累旧世代；删除一个模块的源码后
 -- 它的文件最多成为孤儿，可直接删除（只影响命中率，见 docs/reference/compiler/cache.md）。
 --
@@ -42,7 +42,6 @@ import Base.Data.String as String
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.MutOp
-import Base.Effect.CoreApi as EffTypes
 
 -- ---------------------------------------------------------------
 -- 对象族与路径
@@ -342,7 +341,7 @@ lookupPlanned _ [] = Nothing
 lookupPlanned name ((n, st) :: rest) = if n == name then st else lookupPlanned name rest
 
 -- 依赖面：all-or-nothing。先只读头；缺一个 / 不匹配就整批回退，不读任何载荷。
--- | 当前包自己导出 `Core`（编译 `core` 包 / 生成内建产物）：它的状态必须走正常读路径。
+-- | 当前包自己导出 `Prelude`（编译 `prelude` 包 / 生成内建产物）：它的状态必须走正常读路径。
 export ctxOwnsBuiltin : PackageContext -> Bool
 ctxOwnsBuiltin ctx =
   case ctx.contextPackage of
@@ -350,7 +349,7 @@ ctxOwnsBuiltin ctx =
     Just pkg =>
       case packageExports pkg of
         Nothing => False
-        Just names => memName "Core" names
+        Just names => memName "Prelude" names
 
 elabUnitHeadersOkEff : {r : Row} -> PackageContext -> List ClosureMod -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) Bool
 elabUnitHeadersOkEff ctx [] = pure True

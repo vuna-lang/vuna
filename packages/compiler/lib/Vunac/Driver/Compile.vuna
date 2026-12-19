@@ -53,7 +53,6 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.MutOp
 import Base.Effect.Process as EffProcess
-import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Console as EffConsole
 import Vunac.Elab.Driver
 import Vunac.Elab.Term
@@ -154,7 +153,7 @@ checkPackageInMemo memo release wantWarnings scopes pkg =
           do
             let ctx = contextWithRelease release ctx0
             -- 整根闭包只扫一次：同一份原始扫描结果供本包与各依赖包的检查复用（依赖闭包的
-            -- roots 是本包 roots 的子集，按 root 过滤即可，Core 边 / 地址再按各自上下文投影）。
+            -- roots 是本包 roots 的子集，按 root 过滤即可，Prelude 边 / 地址再按各自上下文投影）。
             raw <- rawClosureModsEff ctx
             r <- checkPackageAt memo ctx raw 64 wantWarnings scopes pkg
             memoSummaryLogEff memo
@@ -317,16 +316,16 @@ adhocRootPkgs (root :: rest) =
           e <- packageEnvHash (packageContext pkg)
           pure (ClosurePkg (packageName pkg) (packageDir pkg) (pkgKeyOf (packageName pkg)) (strFromInt e) :: more)
 
--- 尾接隐式导入（作为**普通图边**）：`Core` 永远可见，没有开关；`Base` 必须显式 import。
+-- 尾接隐式导入（作为**普通图边**）：`Prelude` 永远可见，没有开关；`Base` 必须显式 import。
 -- 写进 header 后它们就是正常边，地址计算不依赖遍历顺序。
 -- | 模块的 import 列表里是否还没有该名字。
 needsImport : List String -> String -> Bool
 needsImport imports name = not (memName name imports)
 
--- | 给闭包模块补 `Core` 隐式导入边。
-appendCoreImport : ClosureMod -> ClosureMod
-appendCoreImport m =
-  if m.cmName == "Core" || not (needsImport m.cmImports "Core") then
+-- | 给闭包模块补 `Prelude` 隐式导入边。
+appendPreludeImport : ClosureMod -> ClosureMod
+appendPreludeImport m =
+  if m.cmName == "Prelude" || not (needsImport m.cmImports "Prelude") then
     m
   else
     ClosureMod
@@ -337,7 +336,7 @@ appendCoreImport m =
       m.cmPath
       m.cmSrc
       m.cmKey
-      (append m.cmImports ["Core"])
+      (append m.cmImports ["Prelude"])
       ""
 
 isDepModOf : PackageContext -> ClosureMod -> Bool
@@ -408,7 +407,7 @@ ifaceModsWithoutClockEff ctx =
 ifaceModsWithRaw : List ClosurePkg -> List ClosureMod -> List ClosureMod
 ifaceModsWithRaw _pkgs mods0 =
   let
-    mods = map appendCoreImport mods0
+    mods = map appendPreludeImport mods0
     srcTbl = srcTblOf mods
   in map (withAddr srcTbl) mods
 
@@ -445,7 +444,7 @@ ifaceModsWithEff ctx pkgs =
         _ = log! "info" "iface-graph nodes=${strFromInt stats.gsNodes} edges=${strFromInt stats.gsEdges} ext=${strFromInt stats.gsExternal} layers=${layerText}"
       in pure assigned
 
--- | 整根闭包的**原始**扫描结果（未补 Core 边、未分配地址）。root 集合由包表决定，
+-- | 整根闭包的**原始**扫描结果（未补 Prelude 边、未分配地址）。root 集合由包表决定，
 -- 一次扫描覆盖本包与所有依赖包（依赖包的 roots 是它的子集）。
 rawClosureModsEff : {r : Row} -> PackageContext -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List ClosureMod)
 rawClosureModsEff ctx =
@@ -468,8 +467,8 @@ rawClosureModsForAdhocEff ctx =
 closureModOfRoot : String -> ClosureMod -> Bool
 closureModOfRoot name m = m.cmPkg == name
 
--- 内建模块（`Core`）没有对应的 root / 依赖包：它由 `appendCoreImport` 注入，必须始终保留，
--- 否则「本包导出面」与「工具 / 会话读路径」会各算一套 `cmAddr`（Core 退化成 `ext:Core`）。
+-- 内建模块（`Prelude`）没有对应的 root / 依赖包：它由 `appendPreludeImport` 注入，必须始终保留，
+-- 否则「本包导出面」与「工具 / 会话读路径」会各算一套 `cmAddr`（Prelude 退化成 `ext:Prelude`）。
 closureModsOfRoots : List ClosureMod -> List Root -> List ClosureMod
 closureModsOfRoots raw roots =
   dedupClosureMods
@@ -489,7 +488,7 @@ dedupClosureModsGo seen (m :: rest) =
   else
     m :: dedupClosureModsGo (HashMap.insert m.cmPath True seen) rest
 
--- | 某上下文的闭包投影：原始扫描 → 该上下文的 roots → Core 边 / 地址。
+-- | 某上下文的闭包投影：原始扫描 → 该上下文的 roots → Prelude 边 / 地址。
 contextIfaceModsEff : {r : Row} -> List ClosureMod -> PackageContext -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (List ClosureMod)
 contextIfaceModsEff raw ctx =
   do
@@ -590,7 +589,7 @@ checkAdhocEntryEff ctx entry =
                 neededDeps = filter (adhocNeededDep ctx needed) mods
               if length neededDeps == 0 then dtCheck ctx entry else MutRef.withMutRef disabledUnitMemo (\memo => adhocEntryAt memo ctx entry mods neededDeps)
 
--- | 入口 import 了标准库（`Base` 或 `Base.*`）；只 import `Core` 的文件不碰 base。
+-- | 入口 import 了标准库（`Base` 或 `Base.*`）；只 import `Prelude` 的文件不碰 base。
 hasBaseImport : List String -> Bool
 hasBaseImport [] = False
 hasBaseImport (n :: rest) = if n == "Base" || startsWith "Base." n then True else hasBaseImport rest
@@ -780,7 +779,7 @@ depPairsOfPkgAt memo raw fuel ctx mods p =
 
 -- | 依赖包里**有持久接口**的模块：内建模块没有磁盘 root，也不由任何依赖写回，
 -- 读侧（`IfaceStore` 的 `elabUnitHeadersOkEff`）按同一规则跳过。当前包自己导出
--- `Core`（生成内建产物）时走正常路径。
+-- `Prelude`（生成内建产物）时走正常路径。
 probeableDepMods : PackageContext -> String -> List ClosureMod -> List ClosureMod
 probeableDepMods ctx p mods =
   filter (pkgEq p) mods

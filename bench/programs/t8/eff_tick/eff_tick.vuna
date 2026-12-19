@@ -1,6 +1,6 @@
 -- 效应基准：尾递归里顺序 perform + resume（浅续延），测一次 handler 派发的成本。
 
-import Base.Effect.Core as Eff
+import Base.Effect.Kernel as Eff
 import Base.Data.Nat as Nat
 
 data TickOp : Type -> Type where

@@ -51,8 +51,6 @@ import Apps.Tool.Changed.Case as TChanged
 import Apps.Tool.Changed.Trace as TTrace
 import Base.Container.MutRef as MutRef
 import Base.Effect.MutOp
-import Base.Effect.Core as EffCore
-import Base.Effect.CoreApi as EffTypes
 import Base.Effect.Fs as EffFs
 import Base.Effect.Console as EffConsole
 import Base.Effect.Clock as EffClock
@@ -62,7 +60,6 @@ import Base.Effect.Stdin as EffStdin
 import Base.Effect.Tty as EffTty
 import Base.Effect.TestRow
 import Base.Data.Sort
-import Core
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。
 record CmdResult where
@@ -852,7 +849,6 @@ ownerOf name =
 
 -- | 内部：测试 owner 别名 → 包目录。
 ownerPackage : String -> String
-ownerPackage "vunac-base" = "compiler-base"
 ownerPackage owner = owner
 
 -- | 内部：`--changed` 的传播口径 → 受影响的包目录与 test 一跳目录。

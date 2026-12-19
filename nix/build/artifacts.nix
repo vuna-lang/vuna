@@ -1,7 +1,7 @@
 # 构建期生成的版本模块（发布序列上的版本号）。
 #
-# 编译器内建 `Core` 已改为运行时从随安装分发的 prelude 源码读取，不再生成
-# `CoreState` / `CoreSurface` 内嵌产物。
+# 编译器内建 `Prelude` 已改为运行时从随安装分发的 prelude 源码读取，不再生成
+# `PreludeState` / `PreludeSurface` 内嵌产物。
 {
   pkgs,
   buildInfo,

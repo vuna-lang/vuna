@@ -7,7 +7,6 @@ import Base
 import Apps.Cli.Command
 import Apps.Cli.Suggest
 import Base.Effect.Console as EffConsole
-import Base.Effect.CoreApi as EffTypes
 
 -- | 用法 / 前提错误：打印并返回 2。
 export toolError : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Int

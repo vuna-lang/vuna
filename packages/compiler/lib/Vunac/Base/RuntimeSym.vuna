@@ -1,8 +1,8 @@
 -- | 运行时契约符号（`IrRtContractSym`）：编译器与 IR 共用的运行时 ABI 符号集。
 --
--- 为什么在 `compiler-base`：这份集合同时被两侧引用——`Vunac.Base.Intrinsics`
+-- 为什么在 `Vunac.Base`：这份集合同时被两侧引用——`Vunac.Base.Intrinsics`
 -- 用它给内建声明定目标（编译期穷尽，名字写错=编译失败），`vuna-ir` 的 `Vuna.Ir.Sym`
--- 用它组成 `IrRtSym = RtC | RtM` 并重导出。放在最低层避免 ir → compiler-base → ir 的环。
+-- 用它组成 `IrRtSym = RtC | RtM` 并重导出。放在最低层避免 ir → Vunac.Base → ir 的环。
 --
 -- 名字文本（`@vuna@host@…` / `@ir@…`）只在这里出现一次：它同时是 codec 的线格式与
 -- 诊断 / `vuna dev ir` 的显示名。`allValues` 由 `deriving (Enumerate)` 按声明顺序生成

@@ -1,7 +1,7 @@
 -- Vuna.Target.Native.DirectEffect：把 tail-resumptive 的库级 handler 降成
 -- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
 --
--- 输入是 CPS 之前、派发 pass 之后的可达定义：`handleWithAtId` / `handleCoreAtId`
+-- 输入是 CPS 之前、派发 pass 之后的可达定义：`handleWithAtId` / `handleEffectAtId`
 -- 等入口一层层转发 `opH`，最终在 `prim_effectHandleId` 上安装 handler。这里把**调用点**
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
@@ -255,7 +255,7 @@ expandOpH clones opH0 =
 -- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
 -- ---------------------------------------------------------------
 -- 用户的 handler 常经一层小包装到达安装点（`handleConsole n ret opH comp =
--- handleCore ... n ret opH comp`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
+-- handleEffect ... n ret opH comp`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
 -- clause 本体，无法把 `k v` 改写成 resume。这里先把「只做转发」的包装层原地展开，
 -- 展平后 `opH` 恢复成调用点的全局函数或内联 lambda，命名 clause 克隆照常生效。
 -- | 可内联的包装层：运行时参数列表 + 转发的组合子调用体。
@@ -938,53 +938,53 @@ mapGlobalsAltM tbl fuel m =
 -- ---------------------------------------------------------------
 -- 调用点展开
 -- ---------------------------------------------------------------
--- | handler 安装点的全局名有两组：派发后的实际入口是 `Core.*Id`（`Base.Effect.Core.*`
+-- | handler 安装点的全局名有两组：派发后的实际入口是 `Prelude.*Id`（`Base.Effect.Kernel.*`
 --   只是库层同名入口）；两组都要认，漏网时回退 CPS 而不是生成半套协议。
---   带实例 tag 的入口只登记在 `coreHandlerNames`：它们的实参顺序是 `handleWith` 的
---   （comp 在 ret / opH 之前），由 wrapper 内联成 `handleCoreAtId` 后才按 Id 版展开。
-coreHandlerNames : List String
-coreHandlerNames =
+--   带实例 tag 的入口只登记在 `effectHandlerNames`：它们的实参顺序是 `handleWith` 的
+--   （comp 在 ret / opH 之前），由 wrapper 内联成 `handleEffectAtId` 后才按 Id 版展开。
+effectHandlerNames : List String
+effectHandlerNames =
   [
-    "Core.handleCore",
-    "Core.handleCoreAt",
-    "Core.handleCoreLin",
-    "Base.Effect.Core.handleCore",
-    "Base.Effect.Core.handleCoreAt",
-    "Base.Effect.Core.handleCoreLin",
-    "Base.Effect.Core.handleWithLabel",
-    "Base.Effect.Core.handleWithAtLabel",
-    "Base.Effect.Core.handleWithLabelId",
-    "Base.Effect.Core.handleWithAtLabelId",
-    "Base.Effect.Core.handleWithTagged",
-    "Base.Effect.Core.handleWithAtTagged",
-    "Base.Effect.Core.handleWithTaggedId",
-    "Base.Effect.Core.handleWithAtTaggedId"
+    "Prelude.handleEffect",
+    "Prelude.handleEffectAt",
+    "Prelude.handleEffectLin",
+    "Base.Effect.Kernel.handleEffect",
+    "Base.Effect.Kernel.handleEffectAt",
+    "Base.Effect.Kernel.handleEffectLin",
+    "Base.Effect.Kernel.handleWithLabel",
+    "Base.Effect.Kernel.handleWithAtLabel",
+    "Base.Effect.Kernel.handleWithLabelId",
+    "Base.Effect.Kernel.handleWithAtLabelId",
+    "Base.Effect.Kernel.handleWithTagged",
+    "Base.Effect.Kernel.handleWithAtTagged",
+    "Base.Effect.Kernel.handleWithTaggedId",
+    "Base.Effect.Kernel.handleWithAtTaggedId"
   ]
 
 -- | Id 版入口（能直接展开成 `d_handle`）。
-coreHandlerIdNames : List String
-coreHandlerIdNames =
+effectHandlerIdNames : List String
+effectHandlerIdNames =
   [
-    "Core.handleCoreId",
-    "Core.handleCoreAtId",
-    "Core.handleCoreLinId",
-    "Base.Effect.Core.handleCoreId",
-    "Base.Effect.Core.handleCoreAtId",
-    "Base.Effect.Core.handleCoreLinId",
-    "Base.Effect.Core.handleWithLabelId",
-    "Base.Effect.Core.handleWithAtLabelId"
+    "Prelude.handleEffectId",
+    "Prelude.handleEffectAtId",
+    "Prelude.handleEffectLinId",
+    "Base.Effect.Kernel.handleEffectId",
+    "Base.Effect.Kernel.handleEffectAtId",
+    "Base.Effect.Kernel.handleEffectLinId",
+    "Base.Effect.Kernel.handleWithLabelId",
+    "Base.Effect.Kernel.handleWithAtLabelId"
   ]
 
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是派发后的
 --   实际入口；非 Id 版留在这里是为了把「漏网」变回退而不是生成错误代码。
 isHandlerCombinator : String -> Bool
-isHandlerCombinator n = memName n coreHandlerNames || memName n coreHandlerIdNames
+isHandlerCombinator n = memName n effectHandlerNames || memName n effectHandlerIdNames
 
 -- | 能直接展开成 `d_handle` 的 Id 入口。
 isExpandableCombinator : String -> Bool
-isExpandableCombinator n = memName n coreHandlerIdNames
+isExpandableCombinator n = memName n effectHandlerIdNames
 
--- | `handleCore*` / `handleWith*LabelId` 的实参顺序：key 之后是 keyId、ret、opH、comp。
+-- | `handleEffect*` / `handleWith*LabelId` 的实参顺序：key 之后是 keyId、ret、opH、comp。
 expandHandlerCall : List ClauseClone -> String -> List Ir -> Int -> Maybe (Ir, Int)
 expandHandlerCall clones name args next =
   if not (isExpandableCombinator name) then
@@ -1107,7 +1107,7 @@ peelFun (IrTyFun _ c) = peelFun c
 peelFun t = t
 
 -- | 命名 clause 是否是 answer row。派发 / 擦除之后 clause lambda 自己的返回标注可能
---   已经成了 `Opaque`（`envOpHIOHost` 就是这种），但定义签名仍带着 `Core.Eff` 结果。
+--   已经成了 `Opaque`（`envOpHIOHost` 就是这种），但定义签名仍带着 `Prelude.Eff` 结果。
 defIsAnswer : IrDef -> Bool
 defIsAnswer d = isAnswerTy $ resultTyOf $ irDefTy d
 

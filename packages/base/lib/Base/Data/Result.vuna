@@ -3,7 +3,7 @@
 -- `Err` 的相等要比 String：`Eq String` 实例在类型模块 Base.Data.String（不能反向 import）。
 module Base.Data.Result where
 
-import Core
+import Prelude
 import Base.Data.Bool
 import Base.Class.Eq
 import Base.Class.Hashable

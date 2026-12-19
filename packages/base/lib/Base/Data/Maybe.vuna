@@ -2,7 +2,7 @@
 -- 容器 `Show` 实例（`Interp` 由 Base.Class.Template 的 blanket 实例免费获得）。
 module Base.Data.Maybe where
 
-import Core
+import Prelude
 import Base.Data.Bool
 import Base.Class.Eq
 import Base.Class.Hashable

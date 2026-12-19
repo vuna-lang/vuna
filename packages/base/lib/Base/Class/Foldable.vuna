@@ -5,7 +5,7 @@
 -- 约束只能落在顶层签名上；实例方法体只需要 `fold`。
 module Base.Class.Foldable where
 
-import Core
+import Prelude
 import Base.Class.Monoid
 
 -- | 可折叠容器：`fold` 是右折叠，参数顺序为 `(元素 -> 累加器 -> 累加器) -> 初始值 -> 容器`。

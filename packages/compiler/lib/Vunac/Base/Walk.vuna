@@ -12,7 +12,6 @@ import Base
 import Vunac.Base.Check
 import Vunac.Base.GitIgnore
 import Base.Effect.Fs as EffFs
-import Base.Effect.CoreApi as EffTypes
 
 -- | 内部：工具链 fuel 耗尽不是「空结果」，而是内部不变量被破坏；与编译器一致硬失败。
 walkFuelExhausted : String -> a

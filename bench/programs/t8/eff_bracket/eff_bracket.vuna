@@ -1,6 +1,6 @@
 -- 效应基准：每轮 `bracket` 包一次 perform，测 cleanup 步骤（push/pop）与 do 绑定。
 
-import Base.Effect.Core as Eff
+import Base.Effect.Kernel as Eff
 import Base.Data.Nat as Nat
 
 data TickOp : Type -> Type where

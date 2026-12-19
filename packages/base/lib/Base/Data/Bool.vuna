@@ -1,6 +1,6 @@
 module Base.Data.Bool where
 
-export import Core (Bool(..), not, and, or, xor, bool)
+export import Prelude (Bool(..), not, and, or, xor, bool)
 import Base.Class.Hashable
 
 instance Hashable Bool where
