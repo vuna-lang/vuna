@@ -2626,6 +2626,28 @@ export inferPiFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -
 inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
   inferPiRowFuel fuel globals ctx ec name implicit qty emptyRowTerm Nothing dom cod sp
 
+-- | Pi 余域的类型检查：兼容 `{r : Row} ->{F | r} B`（箭头行直接跟在 Pi binder 后）：
+-- 行与体都在 binder 内（`ctx` 已含该 binder）精化，结果仍是 `Eff row body`。
+-- 此时 `row` 可能引用 binder，不能塞进 TPi 的擦除 row 字段（它在 binder 外求值）。
+checkPiCodFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Span -> Check (Term, Level, Ec)
+checkPiCodFuel fuel globals ctx ec cod sp =
+  case arrowRowParts cod of
+    Nothing => checkTypeFuel fuel globals ctx ec cod
+    Just p =>
+      Vunac.Base.Check.bind (elabArrowRowFuel fuel globals ctx ec (firstOf p) (secondOf p)) (
+          \q =>
+            case q of
+              (rowTerm, ec1) =>
+                Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec1 (secondOf p)) (
+                    \pt =>
+                      case pt of
+                        (bodyTerm, bodySort, ec2) =>
+                          if levelEq bodySort levelZero then
+                            OkC (TApp (TApp (TGlobal effTypeName) rowTerm Rig0 sp) bodyTerm Rig0 sp, levelZero, ec2)
+                          else tcTypeMismatch sp (showValue (VType levelZero)) (showValue (VType bodySort))
+                  )
+        )
+
 -- | Pi 精化。`rowTerm` 是 `TPi` 的擦除 row 字段；
 -- `effRow` 给出箭头行的效应：同时写入 Pi 的 row 字段，并在过渡表示下把余域精化成
 -- `Eff r cod`（运行时仍是动作值），供 checking 侧识别 direct-style 函数体。
@@ -2657,7 +2679,7 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
               else if badLinQty then
                 tcErr1 sp (LinearTypeNeedsOne name) name
               else
-                Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx2 ec1 cod) (
+                Vunac.Base.Check.bind (checkPiCodFuel (fuel - 1) globals ctx2 ec1 cod sp) (
                     \pc =>
                       case pc of
                         (codTerm, codSort, ec2) =>
@@ -2947,13 +2969,14 @@ expandRowListLitGo ec consName (e :: rest) tail sp =
     (\t => OkC (rowEntryTerm ec consName e t sp))
 
 -- | 行里一节的拼装。行值（`Row` 类型的名字，即行缩写）按**集合并**拼到余行前
--- （`rowExtend`，重复条目折叠、闭行 + 开尾也能并）；其余条目是 op 族名，包成 `EffLabel`。
+-- （`rowExtend`，重复条目折叠、闭行 + 开尾也能并）；标记类型名（如 `MutOp`，kind 为
+-- `Type`）保留裸条目；其余条目是 op 族名，包成 `EffLabel`。
 rowEntryTerm : Ec -> String -> Expr -> Expr -> Span -> Expr
 rowEntryTerm ec consName e t sp =
   if rowEntryIsRowValue ec e then
     EApp (EVar (effRowExtendName) (detachedNodeRef sp)) [e, t] (detachedNodeRef sp)
   else
-    EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs e t sp) (detachedNodeRef sp)
+    EApp (EVar (consName) (detachedNodeRef sp)) (rowConsArgs ec e t sp) (detachedNodeRef sp)
 
 -- | 条目是不是行值：只看**全局**名字（行缩写是顶层定义；局部的 `Row` 变量仍按条目处理）。
 -- 判据是签名里那一层的类型就是 `Row` 本身，所以「返回行」的函数不会被当成行。
@@ -2971,14 +2994,24 @@ isRowTypeTerm ec ty =
     VNeutral (NGlobal fam _) => fam == effRowFamilyName
     _ => False
 
--- | 行 cons 的实参：显式写的 `EffLabel f` 原样使用，其余裸标签包成 `EffLabel`。
-rowConsArgs : Expr -> Expr -> Span -> List Expr
-rowConsArgs e t sp = [rowConsEntry e sp, t]
+-- | 行 cons 的实参：显式写的 `EffLabel f` / `Field` 与标记类型原样使用，其余裸标签包成 `EffLabel`。
+rowConsArgs : Ec -> Expr -> Expr -> Span -> List Expr
+rowConsArgs ec e t sp = [rowConsEntry ec e sp, t]
 
-rowConsEntry : Expr -> Span -> Expr
-rowConsEntry (e@(EApp (EVar n _) _ _)) sp =
-  if n == effLabelName || n == fieldTypeName then e else wrapRowEntry e sp
-rowConsEntry e sp = wrapRowEntry e sp
+rowConsEntry : Ec -> Expr -> Span -> Expr
+rowConsEntry ec (e@(EApp (EVar n _) _ _)) sp =
+  if n == effLabelName || n == fieldTypeName then e else if rowEntryIsMarkerName ec n then e else wrapRowEntry e sp
+rowConsEntry ec (e@(EVar n _)) sp =
+  if rowEntryIsMarkerName ec n then e else wrapRowEntry e sp
+rowConsEntry ec e sp = wrapRowEntry e sp
+
+-- | 裸条目是不是 marker 类型（`Type` 宇宙里的空 data，如 `MutOp`）。op 族 kind 至少接收
+-- 结果类型索引，不会是宇宙本身。
+rowEntryIsMarkerName : Ec -> String -> Bool
+rowEntryIsMarkerName ec n =
+  case dtDataLookupEc ec n of
+    Just dd => isUniverseTerm (dtDataKind dd)
+    Nothing => False
 
 wrapRowEntry : Expr -> Span -> Expr
 wrapRowEntry e sp = EApp (EVar (effLabelName) (detachedNodeRef sp)) [e] (detachedNodeRef sp)
