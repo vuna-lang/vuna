@@ -1,7 +1,8 @@
 name: release
 
 # 手动发版（只允许在 main 上触发）：stage0 → stage1 → stage2 → stage3；断言 stage2 == stage3，
-# stage2 检查当前源码通过，然后打包产物并创建 tag / Release。
+# stage2 检查当前源码通过，然后打包产物并创建 tag / Release。发布后 anchor job 自动把
+# bootstrap.lock 直推到这一版，不再另开 PR。
 on:
   workflow_dispatch:
 
@@ -16,6 +17,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,12 +29,21 @@ jobs:
         id: v
         env:
           GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
           VUNA_BUILD_KIND: release
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "release 只能在 main 上触发（当前 $GITHUB_REF）" >&2
             exit 1
           fi
+          test -n "$PUSH_TOKEN" || {
+            echo "缺少 AUTOMERGE_TOKEN（组织级 secret，需要能 bypass main-pr-flow ruleset）" >&2
+            exit 1
+          }
+          GH_TOKEN="$PUSH_TOKEN" gh api user --jq .login >/dev/null || {
+            echo "AUTOMERGE_TOKEN 不是可用的用户 token（没有 ruleset bypass）" >&2
+            exit 1
+          }
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' vuna.toml | head -1)
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -108,3 +120,27 @@ jobs:
           name: dist
           path: dist/
           retention-days: 7
+
+  anchor:
+    needs: release
+    if: always() && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+      - uses: ./.github/actions/setup-nix
+        with:
+          push: false
+          cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+      - name: 前进锚点（直推 main）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: sh scripts/release/pin-anchor.sh "$VERSION"
