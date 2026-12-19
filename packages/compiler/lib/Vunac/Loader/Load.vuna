@@ -190,7 +190,6 @@ findOwnData name (d :: rest) =
     DSig _ _ _ _ => findOwnData name rest
     DFun _ _ _ _ => findOwnData name rest
     DInstance _ _ _ _ => findOwnData name rest
-    DAlias _ _ _sp => findOwnData name rest
 
 findOwnFn : String -> List Decl -> Maybe String
 findOwnFn name [] = Nothing
@@ -198,7 +197,6 @@ findOwnFn name (d :: rest) =
   case d of
     DFun n _pats _body _sp => if n == name then Just name else findOwnFn name rest
     DSig n _ctx _ty _sp => if n == name then Just name else findOwnFn name rest
-    DAlias n _entries _sp => if n == name then Just name else findOwnFn name rest
     DAxiom n _ty _ _sp => if n == name then Just name else findOwnFn name rest
     DEffect _ename _params ops _sp =>
       if memName name (map effOpName ops) then Just name else findOwnFn name rest
@@ -266,7 +264,6 @@ findOwnCtorNames name (d :: rest) =
     DSig _ _ _ _ => findOwnCtorNames name rest
     DFun _ _ _ _ => findOwnCtorNames name rest
     DInstance _ _ _ _ => findOwnCtorNames name rest
-    DAlias _ _ _sp => findOwnCtorNames name rest
 
 -- record / class 的「构造子」条目：target = parent（构造子名 = 类型名 / 方法名）。
 ownCtorEntries : String -> String -> List String -> List ExportEntry
@@ -330,7 +327,6 @@ ownTypeEntries all prefix (d :: rest) name =
     DSig _ _ _ _ => ownTypeEntries all prefix rest name
     DFun _ _ _ _ => ownTypeEntries all prefix rest name
     DInstance _ _ _ _ => ownTypeEntries all prefix rest name
-    DAlias _ _ _sp => ownTypeEntries all prefix rest name
 
 -- 选择器作为 record 类型接口的一部分导出：`kind = "val"`，`parent` 是记录的 canonical 名。
 ownSelectorEntries : String -> List Decl -> String -> List ExportEntry
@@ -458,7 +454,6 @@ ownCtorEntriesNamed prefix name (d :: rest) =
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
-    DAlias _ _ _sp => ownCtorEntriesNamed prefix name rest
 
 -- | `effect` 生成构造子的导出条目：target 与 data 构造子同规则（`Module.Family.Ctor`）。
 ownEffectCtorEntriesNamed : String -> String -> String -> List EffOp -> List ExportEntry
@@ -682,13 +677,13 @@ export isAbstractOpaqueName : String -> Bool
 isAbstractOpaqueName name = startsWith abstractOpaquePrefix name
 
 -- 解析后的声明 + 自动生成的字段选择器（`Loader.Selectors` 的规则）：冲突直接让加载失败。
--- `alias` / `effect` 在这里先展开成普通声明，后面的选择器、导出表与精化都只看展开后的形态。
+-- `effect` 在这里先展开成普通声明，后面的选择器、导出表与精化都只看展开后的形态。
 -- `prefix` 是模块前缀（`effect` 的 sender key 用它拼规范名，与 `handle` 配对）。
 withSelectors : String -> List Decl -> Check (List Decl)
 withSelectors prefix decls =
   Vunac.Common.Check.bind
-    (expandAliases decls)
-    (\aliased => Vunac.Common.Check.bind (expandEffects prefix aliased) (\expanded => Vunac.Common.Check.bind (selectorDecls expanded) (\gen => OkC (append expanded gen))))
+    (expandEffects prefix decls)
+    (\expanded => Vunac.Common.Check.bind (selectorDecls expanded) (\gen => OkC (append expanded gen)))
 
 -- | 入口模块是普通模块：声明、导出表、fixity、宏都按模块处理（`main` 也只是普通顶层名）。
 entryModuleOfSource : String -> String -> List Module -> List Import -> List Import -> SourceFile -> FixityFacts -> Check Module
@@ -1826,7 +1821,6 @@ definedNamesOfDecl (DEffect ename _params ops _sp) =
   append
     (effectFamilyName ename :: map effOpName ops)
     (map (\op => effectCtorName (effOpName op)) ops)
-definedNamesOfDecl (DAlias name _entries _sp) = [name]
 
 classMethodNames : List ClassMethod -> List String
 classMethodNames [] = []

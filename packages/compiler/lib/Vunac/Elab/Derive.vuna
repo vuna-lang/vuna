@@ -113,7 +113,6 @@ collectDerivings all (d :: rest) =
     DInstance _ _ _ _ => collectDerivings all rest
     -- `effect` 不带 `deriving`。
     DEffect _ _ _ _ => collectDerivings all rest
-    DAlias _ _ _ => collectDerivings all rest
 
 -- | record 的派生骨架——字段箭头（不含族参数 Pi）+ 返回记录类型；构造子名 = record 名。
 recordCtorOf : String -> List RecordParam -> List FieldDecl -> NodeRef -> Ctor
