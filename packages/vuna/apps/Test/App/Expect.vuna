@@ -17,9 +17,9 @@ import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.Nat as Nat
 import Base.Data.String as String
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
-import Vunac.Base.Loc
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
+import Vunac.Common.Loc
 import Apps.Json
 
 -- | 诊断显示上限：与 `CliOpts` 默认 `optMaxErrors = 20` 一致（`takeDiags` 同语义）。

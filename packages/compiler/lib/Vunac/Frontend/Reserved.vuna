@@ -6,9 +6,9 @@ module Vunac.Frontend.Reserved where
 
 import Base
 import Base.Data.String as String
-import Vunac.Base.Check
-import Vunac.Base.Hash as Hash
-import Vunac.Base.TupleArity
+import Vunac.Common.Check
+import Vunac.Common.Hash as Hash
+import Vunac.Common.TupleArity
 
 -- ---------------------------------------------------------------
 -- 洞名：匿名洞是 `_`；命名洞写成 `?name`。

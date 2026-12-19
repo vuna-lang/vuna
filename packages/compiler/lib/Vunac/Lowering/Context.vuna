@@ -4,10 +4,10 @@
 module Vunac.Lowering.Context where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog
-import Vunac.Base.Intrinsics
-import Vunac.Base.Loc as Loc
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog
+import Vunac.Common.Intrinsics
+import Vunac.Common.Loc as Loc
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Base.Data.Sort as Sort
@@ -754,7 +754,7 @@ ctorOpaqueTableOf datas =
 -- | 构建 lowering 环境（split 路径每个程序一份；check 路径用 `lwEnvWithUnit ""`）。
 export mkLwEnv : List DtData -> List DtDef -> List (String, Term) -> String -> Check LwEnv
 mkLwEnv datas defs globals unit =
-  Vunac.Base.Check.bind (eraseDefs defs) (
+  Vunac.Common.Check.bind (eraseDefs defs) (
       \p =>
         case p of
           (defs2, runtimeTbl) => OkC (mkLwEnvFromErased datas defs2 defs runtimeTbl globals unit)
@@ -768,7 +768,7 @@ eraseDefs defs =
   let
     runtimeNames = map dtDefName $ firstOf $ partitionDefs (defTable defs) defs
     runtimeTbl = HashMap.insertAll (map (\n => (n, True)) runtimeNames) (HashMap.fromList [])
-  in Vunac.Base.Check.bind (eraseDefsGo runtimeTbl defs []) (\defs2 => OkC (defs2, runtimeTbl))
+  in Vunac.Common.Check.bind (eraseDefsGo runtimeTbl defs []) (\defs2 => OkC (defs2, runtimeTbl))
 
 eraseDefsGo : HashMap String Bool -> List DtDef -> List DtDef -> Check (List DtDef)
 eraseDefsGo runtimeTbl [] acc = OkC (reverse acc)
@@ -776,7 +776,7 @@ eraseDefsGo runtimeTbl (d :: rest) acc =
   case d of
     DtDef name ty body sp =>
       if HashMap.member name runtimeTbl then
-        Vunac.Base.Check.bind
+        Vunac.Common.Check.bind
           (eraseTerm body)
           (\body2 => eraseDefsGo runtimeTbl rest (DtDef name ty body2 sp :: acc))
       else

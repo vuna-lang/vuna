@@ -12,9 +12,9 @@
 module Vunac.Driver.Compile.UnitMemo where
 
 import Base
-import Vunac.Base.CompilerObs
-import Vunac.Base.EnvVar
-import Vunac.Base.Hash
+import Vunac.Common.CompilerObs
+import Vunac.Common.EnvVar
+import Vunac.Common.Hash
 import Vunac.Driver.Graph
 import Vunac.Driver.Iface
 import Vunac.Loader.ClosureGraph

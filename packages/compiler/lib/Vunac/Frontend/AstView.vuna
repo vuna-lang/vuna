@@ -16,7 +16,7 @@ module Vunac.Frontend.AstView where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Cst
 

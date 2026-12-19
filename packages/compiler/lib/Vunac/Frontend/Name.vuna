@@ -4,8 +4,8 @@ module Vunac.Frontend.Name where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
-import Vunac.Base.Intrinsics
+import Vunac.Common.Check
+import Vunac.Common.Intrinsics
 import Vunac.Frontend.Ast as Ast
 
 -- | 解析后的名字：

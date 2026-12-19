@@ -8,8 +8,8 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
 import Vunac.Frontend.Toml
 import Test.Exec as TExec
 import Test.Expect

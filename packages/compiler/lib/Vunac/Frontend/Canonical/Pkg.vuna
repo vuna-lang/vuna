@@ -12,14 +12,14 @@
 --     的校验；**不参与缓存失效**。依赖有声明身份时优先用身份，否则退回内容摘要；
 --     `path` 依赖两者都没有时记 `"path"`（可变输入，工作树共变）。
 --
--- 规范编码沿用 `Vunac.Base.Encoding` 的原子文法（自定界、累积器风格）；roundtrip 自检
+-- 规范编码沿用 `Vunac.Common.Encoding` 的原子文法（自定界、累积器风格）；roundtrip 自检
 -- 在 `cli/steps_native/64_infra`（`pkg-canon-rt` 断言）。
 module Vunac.Frontend.Canonical.Pkg where
 
 import Base
-import Vunac.Base.Encoding
-import Vunac.Base.Check
-import Vunac.Base.Hash
+import Vunac.Common.Encoding
+import Vunac.Common.Check
+import Vunac.Common.Hash
 
 -- | 包内一个文件：相对包根的路径（正斜杠、无 `..`）+ 原始字节。
 export record PackageFile(..) where

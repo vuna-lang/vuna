@@ -9,7 +9,7 @@ module Vunac.Core.NatView where
 import Base
 import Base.Data.Int as Int
 import Vunac.Core.Term
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 
 -- | Nat 值的构造子视图：`NatZero` / `NatSucc v` 等价于 `Zero` / `Succ v`；
 -- 其它形态（中性变量、未解 meta、非 Nat 构造子）是 `NatStuck`。

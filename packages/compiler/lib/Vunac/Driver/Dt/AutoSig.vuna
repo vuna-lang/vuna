@@ -10,8 +10,8 @@
 module Vunac.Driver.Dt.AutoSig where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog
 import Vunac.Core.Term
 import Vunac.Elab.Meta
 import Vunac.Frontend.Ast
@@ -28,7 +28,7 @@ aritiesOf [] decls = OkC []
 aritiesOf (t :: rest) decls =
   case findArity t decls of
     Nothing => err ("自动签名：找不到定义 " ++ t ++ "（需要 DFun）")
-    Just n => Vunac.Base.Check.bind (aritiesOf rest decls) (\more => OkC ((::) (t, n) more))
+    Just n => Vunac.Common.Check.bind (aritiesOf rest decls) (\more => OkC ((::) (t, n) more))
 
 -- | 首个同名 DFun 的参数个数（多 clause 取首子句）。
 export findArity : String -> List Decl -> Maybe Int

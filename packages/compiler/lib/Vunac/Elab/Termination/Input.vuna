@@ -22,8 +22,8 @@ module Vunac.Elab.Termination.Input where
 import Base
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
-import Vunac.Base.Check
-import Vunac.Base.Intrinsics
+import Vunac.Common.Check
+import Vunac.Common.Intrinsics
 import Vunac.Core.Term
 import Vunac.Core.NatView
 import Vunac.Elab.Meta

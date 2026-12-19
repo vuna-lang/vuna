@@ -1,0 +1,62 @@
+-- | TOOL_ 域：工具命令（CLI / 插件）错误的目录项与模板。
+-- Vunac.Common.ErrorCatalog.Tool：TOOL_ 域的**目录真源**（code + 模板 + 说明）。
+-- 抛出入门 `err` 在 `Vunac.Common.Diagnostic`；消息是命令自己的完整文本，模板只做占位。
+module Vunac.Common.ErrorCatalog.Tool where
+
+import Base
+import Base.Data.Nat as Nat
+import Base.Class.Enumerate
+import Base.Class.Show
+
+-- | TOOL_ 域错误：唯一的失败载荷，`<0>` 是命令自己的完整文本。
+export data ToolError(..) : Nat -> Type where
+  -- arity 1：`<0>` = 工具的完整错误文本（已含命令/参数上下文）。
+  ToolFailure : String -> ToolError 1
+
+-- ---------------------------------------------------------------
+-- 码集：与 `ToolError` 构造子一一对应的闭合枚举（构造子名就是码文本）。
+-- ---------------------------------------------------------------
+-- | TOOL_ 码集；`TOOL_Error` 覆盖所有工具命令失败。
+data ToolCode : Type where
+  TOOL_Error : ToolCode
+deriving (Show, Enumerate)
+
+-- ---------------------------------------------------------------
+-- code 派生（唯一真源；`gen-errors` 与 throw 都用它）
+-- ---------------------------------------------------------------
+-- | 内部：码的文本（构造子名）。
+toolCodeText : ToolCode -> String
+toolCodeText c = show c
+
+-- | 错误构造子 → 码：每个错误都必须映射到码集里的一个元素。
+toolCodeOf : {n : Nat} -> ToolError n -> ToolCode
+toolCodeOf (ToolFailure _) = TOOL_Error
+
+-- | 诊断码派生：toolCode。
+export toolCode : {n : Nat} -> ToolError n -> String
+toolCode e = toolCodeText (toolCodeOf e)
+
+-- ---------------------------------------------------------------
+-- 模板（按码给出，占位符 `<0>`）
+-- ---------------------------------------------------------------
+-- | 消息模板：工具错误直接复用命令文本。
+toolTemplate : ToolCode -> String
+toolTemplate TOOL_Error = "<0>"
+
+-- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
+toolDesc : ToolCode -> String
+toolDesc TOOL_Error = "工具命令失败（参数/输入/环境）"
+
+-- | TOOL_ 目录条目：码 + 模板 + 说明。
+export record ToolEntry(..) where
+  toolEntryCode : String
+  toolEntryTemplate : String
+  toolEntryDesc : String
+
+-- | 全部 TOOL_ 码。
+allToolCodes : List ToolCode
+allToolCodes = allValues
+
+-- | 目录：由码集推导，码与模板/说明一一对应。
+export toolAll : List ToolEntry
+toolAll = map (\c => ToolEntry (toolCodeText c) (toolTemplate c) (toolDesc c)) allToolCodes

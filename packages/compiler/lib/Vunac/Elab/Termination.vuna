@@ -4,9 +4,9 @@ module Vunac.Elab.Termination where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.ErrorCatalog
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk
 import Vunac.Frontend.Name
@@ -326,7 +326,7 @@ collectClauses (cl :: rest) comp ctors projs p caller facts acc =
 collectMeasure : List String -> HashMap String (List (List Pat, Expr)) -> List String -> List (String, List Int) -> Int -> HashMap String (List Int) -> List String -> (Bool, List (((String, String), Int), Span)) -> Check (Bool, List (((String, String), Int), Span))
 collectMeasure comp defTbl ctors projs p facts [] acc = OkC acc
 collectMeasure comp defTbl ctors projs p facts (n :: rest) acc =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (collectClauses (clausesOfDefTbl n defTbl) comp ctors projs p n facts acc)
     (\acc2 => collectMeasure comp defTbl ctors projs p facts rest acc2)
 
@@ -526,7 +526,7 @@ checkSccsWith ownTbl (comp :: rest) defTbl ctors projs g factsTbl factsGiveUp =
   if anyOwnTbl ownTbl comp then
     case checkComp comp defTbl ctors projs g factsTbl of
       ErrC e => ErrC (markGaveUp comp factsGiveUp e)
-      OkC n => Vunac.Base.Check.bind (checkSccsWith ownTbl rest defTbl ctors projs g factsTbl factsGiveUp) (\m => OkC (n + m))
+      OkC n => Vunac.Common.Check.bind (checkSccsWith ownTbl rest defTbl ctors projs g factsTbl factsGiveUp) (\m => OkC (n + m))
   else
     checkSccsWith ownTbl rest defTbl ctors projs g factsTbl factsGiveUp
 

@@ -13,31 +13,31 @@ module Apps.Compiler.Cli where
 
 import Base
 import Base.Data.String as String
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.Modules
 import Vunac.Loader.CompilerId
-import Vunac.Base.Diagnostic.Dedupe
-import Vunac.Base.ErrorCatalog.Usage
-import Vunac.Base.EnvVar
+import Vunac.Common.Diagnostic.Dedupe
+import Vunac.Common.ErrorCatalog.Usage
+import Vunac.Common.EnvVar
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
-import Vunac.Base.Walk
+import Vunac.Common.Walk
 import Vunac.Driver.Compile
 import Vunac.Driver.Compile.UnitMemo
 import Vunac.Driver.Compile.BuildMeta
 import Vunac.Driver.Target
 import Vunac.Driver.NativeBuild
 import Vuna.Ir.PassTable as PassTable
-import Vunac.Base.Store
+import Vunac.Common.Store
 import Vunac.Driver.Dt.Check
 import Vunac.Driver.Dt.SessionCache
 import Vunac.Driver.Iface
 import Vunac.Driver.Compile.ToolSession
-import Vunac.Base.BuildVersion
-import Vunac.Base.Version
-import Vunac.Base.Diagnostic
-import Vunac.Base.Diagnostic.Render
+import Vunac.Common.BuildVersion
+import Vunac.Common.Version
+import Vunac.Common.Diagnostic
+import Vunac.Common.Diagnostic.Render
 import Vunac.Frontend.Manifest
 import Vunac.Driver.CheckPolicy
 import Base.Data.Nat as Nat
@@ -1449,7 +1449,7 @@ collectCheckTestSources pkg =
         found <- collectTestDir testDir testWalkFuel
         pure (Sort.sortBy (\a, b => a <= b) found)
 
--- | 内部：目录遍历燃料（与 `Vunac.Base.Walk` 同口径）。
+-- | 内部：目录遍历燃料（与 `Vunac.Common.Walk` 同口径）。
 testWalkFuel : Int
 testWalkFuel = 1048576
 

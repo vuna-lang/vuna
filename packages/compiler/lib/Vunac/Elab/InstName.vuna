@@ -5,10 +5,10 @@
 module Vunac.Elab.InstName where
 
 import Base
-import Vunac.Base.Encoding
+import Vunac.Common.Encoding
 import Base.Data.String as String
-import Vunac.Base.Check
-import Vunac.Base.Hash
+import Vunac.Common.Check
+import Vunac.Common.Hash
 import Vunac.Elab.Meta
 import Vunac.Frontend.Canonical.Ast
 import Vunac.Frontend.Ast

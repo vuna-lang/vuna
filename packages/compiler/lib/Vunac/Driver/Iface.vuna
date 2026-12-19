@@ -28,12 +28,12 @@ module Vunac.Driver.Iface where
 
 import Base
 import Vunac.Frontend.Canonical.Ast
-import Vunac.Base.Encoding
+import Vunac.Common.Encoding
 import Vunac.Core.Canonical
 import Vunac.Elab.Canonical
-import Vunac.Base.Check
-import Vunac.Base.Hash
-import Vunac.Base.Store
+import Vunac.Common.Check
+import Vunac.Common.Hash
+import Vunac.Common.Store
 import Base.Data.Sort as Sort
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
@@ -46,8 +46,8 @@ import Vunac.Elab.BuiltinEnv
 import Vunac.Elab.Records
 import Vunac.Driver.Cache
 import Vunac.Driver.Owner
-import Vunac.Base.Intrinsics
-import Vunac.Base.Loc
+import Vunac.Common.Intrinsics
+import Vunac.Common.Loc
 import Vunac.Loader.Modules
 import Vunac.Loader.Load
 import Vunac.Frontend.Packages.Pkg
@@ -280,9 +280,9 @@ preparedForModule m = moduleTerminationContext (moduleDeclsOf m)
 preparedElabUnits : List (String, String) -> List ElabUnit -> List (Module, ElabUnit) -> Check (List ElabUnit)
 preparedElabUnits tbl clean [] = OkC []
 preparedElabUnits tbl clean ((m, mi) :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (preparedForModule m)
-    (\prep => Vunac.Base.Check.bind (preparedElabUnits tbl clean rest) (\tail => OkC (setPrepared prep (finishElabUnit tbl clean m mi) :: tail)))
+    (\prep => Vunac.Common.Check.bind (preparedElabUnits tbl clean rest) (\tail => OkC (setPrepared prep (finishElabUnit tbl clean m mi) :: tail)))
 
 setPrepared : List Decl -> ElabUnit -> ElabUnit
 setPrepared prepared mi =
@@ -354,16 +354,16 @@ ifaceHashVersion = "vuna-iface-hash 18 (width-independent prehash)"
 -- `hashTextStrong` 是「必须落成 Int」位置（排序键 / 工具缓存 / codegen unit key）的统一
 -- 强哈希：SHA-256 的 62-bit 派生键（`Hash.contentKey`），不做多 lane 盐折叠。
 export hashTextStrong : String -> Int
-hashTextStrong s = Vunac.Base.Hash.contentKey s
+hashTextStrong s = Vunac.Common.Hash.contentKey s
 
 -- | 内容摘要（SHA-256，64 位小写十六进制）：碰撞面在几百模块规模上必须可忽略。
 export shaText : String -> String
-shaText s = Vunac.Base.Hash.digestHex (Vunac.Base.Hash.digestOfString s)
+shaText s = Vunac.Common.Hash.digestHex (Vunac.Common.Hash.digestOfString s)
 
 -- | 大载荷段（源文本 / 规范编码字节）的内容地址：先 4-lane 预哈希折叠，再做 SHA-256
 -- （与 `Hash.contentAddress` 同一函数）。
 export payloadDigest : String -> String
-payloadDigest s = Vunac.Base.Hash.contentAddress s
+payloadDigest s = Vunac.Common.Hash.contentAddress s
 
 -- | 可解析分片：长度前缀，保证多段拼接无歧义。
 partOf : String -> List String
@@ -777,7 +777,7 @@ elabUnitsGo pkg parts prog sources knownDeps clean norm modules =
     built = map (\m => (m, mkElabUnitBase rigs pkg parts prog sources clean norm m)) modules
     hashes = map (\p => (euNameOf (secondOf p), euIfaceHashOf (secondOf p))) built
     fullTbl = append knownDeps hashes
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (preparedElabUnits fullTbl clean built)
     (\ifaces => OkC (ifaces, fullTbl))
 
@@ -874,7 +874,7 @@ elabUnitOfPackage pkg sources knownDeps inherited clean builtins modules entryDe
     oi = ownerIndexOf meta (dtProgDatas prog)
     parts = progPartsOf oi prog
     ourNames = map moduleNameOf ourModules
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (elabUnitsGo pkg parts prog sources knownDeps clean norm ourModules)
     (\res => coverageResult oi ourNames inherited (firstOf res) prog)
 
@@ -934,7 +934,7 @@ elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm nam
         mi0 = mkElabUnitBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
         tbl = append knownDeps $ map (\x => (euNameOf x, euIfaceHashOf x)) $ append clean [mi0]
         mi = finishElabUnit tbl [] m mi0
-      in Vunac.Base.Check.bind (preparedForModule m) (
+      in Vunac.Common.Check.bind (preparedForModule m) (
           \prep =>
             let
               miP = setPrepared prep mi

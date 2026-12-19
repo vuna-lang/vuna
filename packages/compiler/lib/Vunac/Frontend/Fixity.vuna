@@ -19,11 +19,11 @@ module Vunac.Frontend.Fixity where
 
 import Base
 import Vunac.Frontend.Cst
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk
 import Vunac.Frontend.Lexer
-import Vunac.Base.ErrorCatalog.Resolve
+import Vunac.Common.ErrorCatalog.Resolve
 import Base.Container.HashMap as HashMap
 
 -- 重排上下文：fixity 表 + 从树派生的表面事实（括号边界按节点 id 查）。
@@ -73,7 +73,7 @@ checkUniqueFixitiesGo (d :: rest) opSeen =
   else
     case HashMap.lookup d.fixityOp opSeen of
       Just _ => onErrDiag (withFixitySpan sp) (rnNoLoc1 (DuplicateFixity d.fixityOp) d.fixityOp)
-      Nothing => Vunac.Base.Check.bind (checkUniqueFixitiesGo rest (HashMap.insert d.fixityOp 1 opSeen)) (\tailDecls => OkC (d :: tailDecls))
+      Nothing => Vunac.Common.Check.bind (checkUniqueFixitiesGo rest (HashMap.insert d.fixityOp 1 opSeen)) (\tailDecls => OkC (d :: tailDecls))
 
 -- iface 来源的声明没有 span：不给假位置（与 `Layers.withImportSpan` 同口径）。
 withFixitySpan : Span -> Diagnostic -> Diagnostic
@@ -156,16 +156,16 @@ collectChainF fuel t (e@(EApp (EVar op _) [l, r] sp)) =
   if fuel <= 0 then
     icFuel "infix reorder"
   else if isChainNode t e then
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (reorderExprF (fuel - 1) t l)
-      (\l2 => Vunac.Base.Check.bind (chainOperandF (fuel - 1) t r) (\p => OkC (l2, ChainOp op (chainBacktick t e) (firstOf p) sp :: secondOf p)))
+      (\l2 => Vunac.Common.Check.bind (chainOperandF (fuel - 1) t r) (\p => OkC (l2, ChainOp op (chainBacktick t e) (firstOf p) sp :: secondOf p)))
   else
-    Vunac.Base.Check.bind (reorderNonChainF (fuel - 1) t e) (\e2 => OkC (e2, []))
+    Vunac.Common.Check.bind (reorderNonChainF (fuel - 1) t e) (\e2 => OkC (e2, []))
 collectChainF fuel t e =
   if fuel <= 0 then
     icFuel "infix reorder"
   else
-    Vunac.Base.Check.bind (reorderNonChainF (fuel - 1) t e) (\e2 => OkC (e2, []))
+    Vunac.Common.Check.bind (reorderNonChainF (fuel - 1) t e) (\e2 => OkC (e2, []))
 
 -- | 链的右操作数：被括号包住时是**边界**（整体作为一个操作数，不再沿链展平）；
 -- 否则继续收集同一行上的后继运算符。
@@ -174,7 +174,7 @@ chainOperandF fuel t r =
   if fuel <= 0 then
     icFuel "infix reorder"
   else if parenDepthOfFacts t.fixFacts (nodeRefId (exprRef r)) > 0 then
-    Vunac.Base.Check.bind (reorderExprF (fuel - 1) t r) (\r2 => OkC (r2, []))
+    Vunac.Common.Check.bind (reorderExprF (fuel - 1) t r) (\r2 => OkC (r2, []))
   else
     collectChainF (fuel - 1) t r
 
@@ -200,7 +200,7 @@ climb fuel t minPrec lhs rest sp =
             in if level < minPrec then
               OkC (lhs, rest)
             else
-              Vunac.Base.Check.bind (climb (fuel - 1) t nextMin rhs more sp) (
+              Vunac.Common.Check.bind (climb (fuel - 1) t nextMin rhs more sp) (
                   \p =>
                     case p of
                       (rhs2, more2) => climb (fuel - 1) t minPrec (infixTerm t c lhs rhs2 sp) more2 sp
@@ -212,11 +212,11 @@ reorderChainF fuel t e =
   if fuel <= 0 then
     icFuel "infix reorder"
   else
-    Vunac.Base.Check.bind (collectChainF (fuel - 1) t e) (
+    Vunac.Common.Check.bind (collectChainF (fuel - 1) t e) (
         \p =>
           case p of
             (first, rest) =>
-              Vunac.Base.Check.bind (climb (2 * length rest + 2) t 0 first rest (exprRef e)) (
+              Vunac.Common.Check.bind (climb (2 * length rest + 2) t 0 first rest (exprRef e)) (
                   \q =>
                     case q of
                       (out, leftover) => if length leftover == 0 then OkC out else icInternal "infix reorder left an operator"
@@ -239,8 +239,8 @@ reorderNonChainF fuel t (ELam names body sp) =
     case sectionOfFacts t.fixFacts (nodeRefSpan sp) of
       -- section λ 的体是 parser 合成的应用：只重排操作数与实参，不把合成应用当普通
       -- 中缀链收集（否则 `(+ (1+2)) 3` 会被重排成 `(x*1)+2`）。
-      Just _ => Vunac.Base.Check.bind (mapExpr (reorderExprF (fuel - 1) t) body) (\b => OkC (ELam names b sp))
-      Nothing => Vunac.Base.Check.bind (reorderExprF (fuel - 1) t body) (\b => OkC (ELam names b sp))
+      Just _ => Vunac.Common.Check.bind (mapExpr (reorderExprF (fuel - 1) t) body) (\b => OkC (ELam names b sp))
+      Nothing => Vunac.Common.Check.bind (reorderExprF (fuel - 1) t body) (\b => OkC (ELam names b sp))
 reorderNonChainF fuel t (EApp fn args sp) =
   if fuel <= 0 then
     icFuel "infix reorder"
@@ -288,9 +288,9 @@ applySectionLeftF fuel t op opSp operand (a :: rest) sp =
   if fuel <= 0 then
     icFuel "infix reorder"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (reorderExprF (fuel - 1) t a)
-      (\a2 => Vunac.Base.Check.bind (reorderExprF (fuel - 1) t operand) (\o2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\x => reorderExprF (fuel - 1) t x) rest) (\r2 => OkC (foldApps (EApp (EVar op opSp) [a2, o2] sp) r2 sp))))
+      (\a2 => Vunac.Common.Check.bind (reorderExprF (fuel - 1) t operand) (\o2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\x => reorderExprF (fuel - 1) t x) rest) (\r2 => OkC (foldApps (EApp (EVar op opSp) [a2, o2] sp) r2 sp))))
 
 applySectionRightF : Int -> FixityTable -> String -> NodeRef -> Expr -> List Expr -> NodeRef -> Check Expr
 applySectionRightF fuel t op opSp operand [] sp = icInternal "section application without arguments"
@@ -298,9 +298,9 @@ applySectionRightF fuel t op opSp operand (a :: rest) sp =
   if fuel <= 0 then
     icFuel "infix reorder"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (reorderExprF (fuel - 1) t operand)
-      (\o2 => Vunac.Base.Check.bind (reorderExprF (fuel - 1) t a) (\a2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\x => reorderExprF (fuel - 1) t x) rest) (\r2 => OkC (foldApps (EApp (EVar op opSp) [o2, a2] sp) r2 sp))))
+      (\o2 => Vunac.Common.Check.bind (reorderExprF (fuel - 1) t a) (\a2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\x => reorderExprF (fuel - 1) t x) rest) (\r2 => OkC (foldApps (EApp (EVar op opSp) [o2, a2] sp) r2 sp))))
 
 -- | 表达式重排入口：中缀 / backtick 链交给 `reorderChain`，其余交给 `reorderNonChain`。
 export reorderExpr : FixityTable -> Expr -> Check Expr
@@ -344,7 +344,7 @@ reorderClassParamF fuel t p =
   else
     case p.classParamKind of
       Nothing => OkC p
-      Just k => Vunac.Base.Check.bind (reorderExprF (fuel - 1) t k) (\k2 => OkC (ClassParam p.classParamName (Just k2)))
+      Just k => Vunac.Common.Check.bind (reorderExprF (fuel - 1) t k) (\k2 => OkC (ClassParam p.classParamName (Just k2)))
 
 reorderInstanceMethodDeclF : Int -> FixityTable -> Decl -> Check Decl
 reorderInstanceMethodDeclF fuel t (DSig name ctx ty sp) =

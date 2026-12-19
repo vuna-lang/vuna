@@ -9,14 +9,14 @@ import Base.Container.HashMap as HashMap
 import Base.Data.Maybe as Maybe
 import Vunac.Loader.ContentAddress
 import Vunac.Loader.ClosureGraph
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Driver.Dt.Eval
-import Vunac.Base.Hash
-import Vunac.Base.ErrorCatalog.Package
-import Vunac.Base.Encoding
+import Vunac.Common.Hash
+import Vunac.Common.ErrorCatalog.Package
+import Vunac.Common.Encoding
 import Vunac.Loader.CompilerId
-import Vunac.Base.Store
-import Vunac.Base.Walk
+import Vunac.Common.Store
+import Vunac.Common.Walk
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.Content
 import Vunac.Frontend.Packages.StateDir
@@ -36,14 +36,14 @@ import Vunac.Driver.Compile.BuildMeta
 import Vunac.Driver.Compile.IfaceStore
 import Vunac.Driver.Compile.UnitMemo
 import Vunac.Driver.Iface
-import Vunac.Base.Diagnostic.Codec
+import Vunac.Common.Diagnostic.Codec
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Parser
 import Vunac.Loader.Load
 import Vunac.Loader.Modules
 import Vunac.Frontend.Manifest
-import Vunac.Base.CompilerObs
-import Vunac.Base.EnvVar
+import Vunac.Common.CompilerObs
+import Vunac.Common.EnvVar
 import Base.Data.List as List
 import Base.Data.Sort as Sort
 import Base.Data.Nat as Nat

@@ -18,20 +18,20 @@ module Vunac.Elab.Case where
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
 import Vunac.Core.NatView
-import Vunac.Base.ErrorCatalog
-import Vunac.Base.ErrorCatalog.Usage
+import Vunac.Common.ErrorCatalog
+import Vunac.Common.ErrorCatalog.Usage
 import Vunac.Elab.Meta
 import Vunac.Elab.Usage
 import Vunac.Elab.Coverage
 import Vunac.Elab.Types
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 
 -- ---------------------------------------------------------------
 -- 索引合一（unifyIdx）
@@ -53,7 +53,7 @@ unifyIdxList ec acc depth fuel xs ys =
 unifyIdxListGo : Ec -> List (Int, Value) -> Int -> Int -> List Value -> List Value -> Check (List (Int, Value))
 unifyIdxListGo ec acc depth fuel [] [] = OkC acc
 unifyIdxListGo ec acc depth fuel (x :: xs) (y :: ys) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (unifyIdx ec acc depth (fuel - 1) x y)
     (\acc2 => unifyIdxList ec acc2 depth (fuel - 1) xs ys)
 unifyIdxListGo ec acc depth fuel _ _ = unifyErr
@@ -274,7 +274,7 @@ branchAfterUnify ec branchCtx refs =
 -- 索引合一燃料耗尽时保守判「可达」（要求写出分支），不能当成不可达而放过。
 export branchVerdict : Ctx -> Ec -> List Value -> DtCtor -> Check BranchVerdict
 branchVerdict ctx ec idxs ctor =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (bindCtorTele (dtCtorName ctor) (ctorExplicitNames (dtCtorType ctor)) ctx (dtCtorType ctor) $ wildArgs $ ctorExplicitArity $ dtCtorType ctor)
     (
       \p =>
@@ -290,7 +290,7 @@ branchVerdict ctx ec idxs ctor =
 
 export branchReachable : Ctx -> Ec -> List Value -> DtCtor -> Check Bool
 branchReachable ctx ec idxs ctor =
-  Vunac.Base.Check.bind (branchVerdict ctx ec idxs ctor) (\v => OkC (branchIsReachable v))
+  Vunac.Common.Check.bind (branchVerdict ctx ec idxs ctor) (\v => OkC (branchIsReachable v))
 
 -- ---------------------------------------------------------------
 -- clause 有用性用的「根列可达集合」
@@ -344,7 +344,7 @@ firstColumnCover ec ctx ty =
 firstColumnCoverGo : Ctx -> Ec -> List Value -> List DtCtor -> List (String, Int) -> List String -> Check (Maybe (List (String, Int), List String))
 firstColumnCoverGo colCtx ec idxs [] ctors reachable = OkC (Just (reverse ctors, reverse reachable))
 firstColumnCoverGo colCtx ec idxs (ctor :: rest) ctors reachable =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (branchReachable colCtx ec idxs ctor)
     (\ok => firstColumnCoverGo colCtx ec idxs rest ((dtCtorName ctor, ctorExplicitArity (dtCtorType ctor)) :: ctors) (if ok then dtCtorName ctor :: reachable else reachable))
 
@@ -732,7 +732,7 @@ checkCoverage ctx ec dd idxs alts sp =
 
 export checkCovered : Ctx -> Ec -> DtData -> List Value -> List String -> List (Pat, Expr) -> Span -> List DtCtor -> Check CoverVerdict
 checkCovered ctx ec _dd idxs written _alts sp ctors =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (missingCtors ctx ec idxs written ctors)
     (\missing => if length missing == 0 then OkC CoverProved else tcCoverageMissing sp missing)
 
@@ -742,9 +742,9 @@ missingCtors ctx ec idxs written (ctor :: rest) =
   if memName (dtCtorName ctor) written then
     missingCtors ctx ec idxs written rest
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (branchReachable ctx ec idxs ctor)
-      (\reachable => if reachable then Vunac.Base.Check.bind (missingCtors ctx ec idxs written rest) (\tail => OkC ((ctorDisplayName (dtCtorName ctor), ctor.dtCtorSpan) :: tail)) else missingCtors ctx ec idxs written rest)
+      (\reachable => if reachable then Vunac.Common.Check.bind (missingCtors ctx ec idxs written rest) (\tail => OkC ((ctorDisplayName (dtCtorName ctor), ctor.dtCtorSpan) :: tail)) else missingCtors ctx ec idxs written rest)
 
 -- | case 收尾：有兜底分支时正常返回；否则跑覆盖率检查。
 export checkCaseDone : Ec -> Ctx -> DtData -> List Value -> List (Pat, Expr) -> Value -> Span -> Term -> List CaseAlt -> Check (Term, Ec)
@@ -753,7 +753,7 @@ checkCaseDone ec ctx dd idxs alts _expected sp scrutTerm altTerms =
     if length (altNames alts) < 2 then
       OkC (TCase scrutTerm altTerms, ec)
     else
-      Vunac.Base.Check.bind (missingCtors ctx ec idxs (altNames alts) (dtDataCtors dd)) (
+      Vunac.Common.Check.bind (missingCtors ctx ec idxs (altNames alts) (dtDataCtors dd)) (
           \missing =>
             case missing of
               [] => OkC (TCase scrutTerm altTerms, ec)
@@ -766,7 +766,7 @@ checkCaseDone ec ctx dd idxs alts _expected sp scrutTerm altTerms =
                     in OkC (TCase scrutTerm altTerms, ec1)
         )
   else
-    Vunac.Base.Check.bind (checkCoverage ctx ec dd idxs alts sp) (\_ => OkC (TCase scrutTerm altTerms, ec))
+    Vunac.Common.Check.bind (checkCoverage ctx ec dd idxs alts sp) (\_ => OkC (TCase scrutTerm altTerms, ec))
 
 -- 冗余分支的整块删除 span：从分支起始行行首到分支体结束行的下一行行首。
 -- | 分支整块删除的行范围（行首到下一行行首）。

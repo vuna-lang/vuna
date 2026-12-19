@@ -4,14 +4,14 @@ module Vunac.Elab.Class where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check as Check
+import Vunac.Common.Check as Check
 import Base.Container.HashMap as HashMap
 import Vunac.Core.Term
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Vunac.Core.Eval
 import Vunac.Core.Conv
 import Vunac.Core.Canonical
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.ErrorCatalog
 import Vunac.Elab.Dict
 import Vunac.Elab.InstCoherence
 import Vunac.Elab.InstName
@@ -27,7 +27,7 @@ import Vunac.Elab.Types
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk
 import Vunac.Frontend.Name
-import Vunac.Base.CompilerObs
+import Vunac.Common.CompilerObs
 
 -- 类参数绑成隐式 binder 后的局部上下文。
 -- 类参数可以是**高阶 kind**（`class Mapper f`，方法签名里写 `f a`）。kind 从方法签名推断：
@@ -1368,7 +1368,7 @@ planOffsetGoals ec ty body total goals k =
           let
             name = structOffsetBinderName g.ogLabel targetIdx k
             plan = OffsetPlan name 0 g.ogMeta
-          in Vunac.Base.Check.bind (planOffsetGoals ec ty body total rest (k + 1)) (
+          in Vunac.Common.Check.bind (planOffsetGoals ec ty body total rest (k + 1)) (
               \more => OkC (plan :: more)
             )
 
@@ -1410,7 +1410,7 @@ liftOffsetGoals defName ec ty body =
     _ =>
       let
         anchor = dictAnchor ty
-      in Vunac.Base.Check.bind (planOffsetGoals ec1 ty body (length goals) goals 0) (
+      in Vunac.Common.Check.bind (planOffsetGoals ec1 ty body (length goals) goals 0) (
           \planned =>
             let
               leveled = assignOffsetLevels anchor planned

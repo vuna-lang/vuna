@@ -12,8 +12,8 @@
 -- family 级声明：解析进 `Family`，discovery 时带到每个 `Case` 上。
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.Walk
+import Vunac.Common.Check
+import Vunac.Common.Walk
 import Vunac.Frontend.Toml
 import Apps.Tool.SourceScan
 import Apps.Tool.Cli.Args

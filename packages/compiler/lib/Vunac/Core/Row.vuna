@@ -8,7 +8,7 @@ module Vunac.Core.Row where
 
 import Base
 import Vunac.Core.Term
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 
 -- | 行的尾：闭行，或一个未解 / 刚性的行变量（`VMeta` / `VNeutral`）。
 export data RowTail(..) : Type where

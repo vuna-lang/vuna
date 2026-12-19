@@ -12,16 +12,16 @@ import Base.Data.List as List
 import Base.Data.String as String
 import Base.Data.Nat as Nat
 import Vunac.Loader.Layers
-import Vunac.Base.ErrorCatalog.Load
+import Vunac.Common.ErrorCatalog.Load
 import Vunac.Loader.Expand
 import Vunac.Loader.Effects
-import Vunac.Base.Check
-import Vunac.Base.Walk
-import Vunac.Base.Loc
-import Vunac.Base.ErrorCatalog.Usage
-import Vunac.Base.ErrorCatalog.Resolve
+import Vunac.Common.Check
+import Vunac.Common.Walk
+import Vunac.Common.Loc
+import Vunac.Common.ErrorCatalog.Usage
+import Vunac.Common.ErrorCatalog.Resolve
 import Base.Container.HashMap as HashMap
-import Vunac.Base.CompilerObs
+import Vunac.Common.CompilerObs
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk
 import Vunac.Frontend.Lexer
@@ -33,7 +33,7 @@ import Vunac.Loader.Macro
 import Vunac.Loader.Modules
 import Vunac.Loader.Resolve
 import Vunac.Loader.Selectors
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Vunac.Frontend.Packages.Pkg
 import Base.Effect.Fs as EffFs
 
@@ -397,11 +397,11 @@ ownOrImportedTypeRef tbl prefix decls imports name =
   case findOwnData name decls of
     Just (dname, ctorNames) => OkC $ Just $ ExportRef "type" (mangle prefix dname) ""
     Nothing =>
-      Vunac.Base.Check.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
+      Vunac.Common.Check.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
           \pairs =>
             case pairs of
               [] => OkC Nothing
-              _ => Vunac.Base.Check.bind (unifyEntryPairs prefix "type" name pairs) (\p => OkC (Just (ExportRef "type" (secondOf p).target "")))
+              _ => Vunac.Common.Check.bind (unifyEntryPairs prefix "type" name pairs) (\p => OkC (Just (ExportRef "type" (secondOf p).target "")))
         )
 
 ownOrImportedValueRef : HashMap String Module -> String -> List Decl -> List Import -> String -> Check (Maybe ExportRef)
@@ -419,12 +419,12 @@ ownOrImportedValueRef2 tbl prefix decls imports name =
     [e] => OkC $ Just $ ExportRef "ctor" e.target e.parent
     _ :: _ :: _ => rnNoLoc1 (AmbiguousConstructorExport name) name
     [] =>
-      Vunac.Base.Check.bind (modulesExportingValueIn tbl (openModuleNames imports) name) (
+      Vunac.Common.Check.bind (modulesExportingValueIn tbl (openModuleNames imports) name) (
           \pairs =>
             case pairs of
               [] => OkC Nothing
               _ =>
-                Vunac.Base.Check.bind (unifyEntryPairs prefix "name" name pairs) (
+                Vunac.Common.Check.bind (unifyEntryPairs prefix "name" name pairs) (
                     \p =>
                       let
                         e = secondOf p
@@ -475,9 +475,9 @@ bareEntries decls prefix name entries = append entries (ownSelectorEntries prefi
 exportBare : HashMap String Module -> String -> List Decl -> List Import -> String -> Span -> Check (List ExportEntry)
 exportBare tbl prefix decls imports name sp =
   if not (containsDot name) then
-    Vunac.Base.Check.bind (ownOrImportedTypeRef tbl prefix decls imports name) (
+    Vunac.Common.Check.bind (ownOrImportedTypeRef tbl prefix decls imports name) (
         \tr =>
-          Vunac.Base.Check.bind (ownOrImportedValueRef tbl prefix decls imports name) (
+          Vunac.Common.Check.bind (ownOrImportedValueRef tbl prefix decls imports name) (
               \vr =>
                 case tr of
                   Nothing =>
@@ -491,7 +491,7 @@ exportBare tbl prefix decls imports name sp =
             )
       )
   else
-    Vunac.Base.Check.bind (resolveImportPrefix imports (prefixOfName name)) (\m => exportSelective tbl prefix m (lastSeg name) name sp)
+    Vunac.Common.Check.bind (resolveImportPrefix imports (prefixOfName name)) (\m => exportSelective tbl prefix m (lastSeg name) name sp)
 
 renameExportEntry : String -> ExportEntry -> ExportEntry
 renameExportEntry public e =
@@ -504,7 +504,7 @@ renameTypeEntry public e =
 -- | 从指定模块按短名选择性导出：同名多 target 的条目全部保留，使用点再判定。
 exportSelective : HashMap String Module -> String -> String -> String -> String -> Span -> Check (List ExportEntry)
 exportSelective tbl _prefix m base name sp =
-  Vunac.Base.Check.bind (exportsOfIn tbl m) (
+  Vunac.Common.Check.bind (exportsOfIn tbl m) (
       \es =>
         let
           values = map (renameExportEntry base) (findExportValues es base)
@@ -523,24 +523,24 @@ exportTypeAll tbl prefix decls imports name sp =
     case ownTypeEntries decls prefix decls name of
       Just entries => OkC entries
       Nothing =>
-        Vunac.Base.Check.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
+        Vunac.Common.Check.bind (modulesExportingTypeIn tbl (openModuleNames imports) name) (
             \pairs =>
               case pairs of
                 [] => rnAt1 sp (CannotExportUnknownName name) name
                 _ =>
-                  Vunac.Base.Check.bind (unifyEntryPairs prefix "type" name pairs) (
+                  Vunac.Common.Check.bind (unifyEntryPairs prefix "type" name pairs) (
                       \p =>
                         let
                           m = firstOf p
                         in let
                           tgt = (secondOf p).target
-                        in Vunac.Base.Check.bind (exportsOfIn tbl m) (\es => OkC ((::) ExportEntry { kind = "type", public = name, target = tgt, parent = "" } (ctorEntriesOfType tgt es)))
+                        in Vunac.Common.Check.bind (exportsOfIn tbl m) (\es => OkC ((::) ExportEntry { kind = "type", public = name, target = tgt, parent = "" } (ctorEntriesOfType tgt es)))
                     )
           )
   else
-    Vunac.Base.Check.bind (resolveImportPrefix imports (prefixOfName name)) (
+    Vunac.Common.Check.bind (resolveImportPrefix imports (prefixOfName name)) (
         \m =>
-          Vunac.Base.Check.bind (exportsOfIn tbl m) (
+          Vunac.Common.Check.bind (exportsOfIn tbl m) (
               \es =>
                 let
                   base = lastSeg name
@@ -586,9 +586,9 @@ joinCommaNames (x :: rest) = "${x}, ${joinCommaNames rest}"
 
 exportItemEntries : HashMap String Module -> String -> List Decl -> List Import -> ExportItem -> Check (List ExportEntry)
 exportItemEntries tbl prefix decls imports (XModule name sp) =
-  Vunac.Base.Check.bind (resolveImportPrefix imports name) (\m => exportsOfIn tbl m)
+  Vunac.Common.Check.bind (resolveImportPrefix imports name) (\m => exportsOfIn tbl m)
 exportItemEntries tbl prefix decls imports (XNamespace name alias sp) =
-  Vunac.Base.Check.bind (resolveImportPrefix imports name) (
+  Vunac.Common.Check.bind (resolveImportPrefix imports name) (
       \m =>
         case alias of
           Nothing => exportsOfIn tbl m
@@ -597,7 +597,7 @@ exportItemEntries tbl prefix decls imports (XNamespace name alias sp) =
 exportItemEntries tbl prefix decls imports (XTypeAll name sp) =
   exportTypeAll tbl prefix decls imports name (nodeRefSpan sp)
 exportItemEntries tbl prefix decls imports (XTypeSome name members sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (exportTypeAll tbl prefix decls imports name (nodeRefSpan sp))
     (\es => OkC (filterExportMembers members es))
 exportItemEntries tbl prefix decls imports (XBare name sp) =
@@ -636,7 +636,7 @@ explicitExports modules prefix decls imports [] = OkC []
 explicitExports modules prefix decls imports items =
   let
     tbl = moduleTblOf modules
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (exportItemsAll tbl prefix decls imports items)
     (\es => OkC (dedupeExportEntries es))
 
@@ -645,9 +645,9 @@ explicitExports modules prefix decls imports items =
 exportItemsAll : HashMap String Module -> String -> List Decl -> List Import -> List ExportItem -> Check (List ExportEntry)
 exportItemsAll tbl prefix decls imports [] = OkC []
 exportItemsAll tbl prefix decls imports (item :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (exportItemEntries tbl prefix decls imports item)
-    (\es => Vunac.Base.Check.bind (exportItemsAll tbl prefix decls imports rest) (\tail => OkC (append es tail)))
+    (\es => Vunac.Common.Check.bind (exportItemsAll tbl prefix decls imports rest) (\tail => OkC (append es tail)))
 
 validateModuleHeader : String -> Maybe ModDecl -> Check Unit
 validateModuleHeader label Nothing = OkC MkUnit
@@ -686,9 +686,9 @@ isAbstractOpaqueName name = startsWith abstractOpaquePrefix name
 -- `prefix` 是模块前缀（`effect` 的 sender key 用它拼规范名，与 `handle` 配对）。
 withSelectors : String -> List Decl -> Check (List Decl)
 withSelectors prefix decls =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (expandAliases decls)
-    (\aliased => Vunac.Base.Check.bind (expandEffects prefix aliased) (\expanded => Vunac.Base.Check.bind (selectorDecls expanded) (\gen => OkC (append expanded gen))))
+    (\aliased => Vunac.Common.Check.bind (expandEffects prefix aliased) (\expanded => Vunac.Common.Check.bind (selectorDecls expanded) (\gen => OkC (append expanded gen))))
 
 -- | 入口模块是普通模块：声明、导出表、fixity、宏都按模块处理（`main` 也只是普通顶层名）。
 entryModuleOfSource : String -> String -> List Module -> List Import -> List Import -> SourceFile -> FixityFacts -> Check Module
@@ -751,7 +751,7 @@ implicitImports _roots _importerPkg currentName imports =
 -- 载入完成后跑一次层约束检查（`[layers]`）；未声明层的项目是零开销的空检查。
 withLayerCheck : List Root -> Project -> Check Project
 withLayerCheck roots project =
-  Vunac.Base.Check.bind (checkProjectLayers roots project) (\_ => OkC project)
+  Vunac.Common.Check.bind (checkProjectLayers roots project) (\_ => OkC project)
 
 withImportSpan : Import -> Diagnostic -> Diagnostic
 withImportSpan imp e =
@@ -1539,9 +1539,9 @@ resolveProjectKeeping release keep0 (Project decls imports implicit modules entr
     entryVisible = fixitiesVisibleFrom modules (append imports implicit) entryFixes
     -- 模块表整条解析链共用：逐模块只替换自己那一条（`resolveModuleGo`），不再重建整表。
     tbl = moduleTblOf modules
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (checkUniqueFixities projectFixities)
-    (\_ => Vunac.Base.Check.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Vunac.Base.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vunac.Base.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Vunac.Base.Check.bind (desugarApplyOps decls3) (\decls3d => Vunac.Base.Check.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3d)) (\entryDecls => Vunac.Base.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Vunac.Base.Check.bind (resolveModulesKeep release keep tbl prep entryModule modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2) entryMain)))))))))
+    (\_ => Vunac.Common.Check.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Vunac.Common.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Vunac.Common.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Vunac.Common.Check.bind (desugarApplyOps decls3) (\decls3d => Vunac.Common.Check.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3d)) (\entryDecls => Vunac.Common.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Vunac.Common.Check.bind (resolveModulesKeep release keep tbl prep entryModule modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2) entryMain)))))))))
 
 -- 宏定义期处理的结果：展开环境 + 每个模块自己的（已处理）宏声明。
 record MacroPrep where
@@ -1561,9 +1561,9 @@ prepMacros release tbl modules entryDecls entryImports entryImplicit entryFixes 
         entryNs
         (append entryImports entryImplicit)
         (tableOf entryFacts (fixitiesVisibleFrom modules (append entryImports entryImplicit) entryFixes))
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (processDecls entrySite entryMacros)
-    (\entryDefs => Vunac.Base.Check.bind (processModuleMacros release tbl modules) (\modDefs => Vunac.Base.Check.bind (buildTable (macroTiers modDefs modules (append entryImports entryImplicit) entryDefs)) (\entryTable => Vunac.Base.Check.bind (buildModuleTables modDefs modules) (\moduleTables => OkC (MacroPrep (MacroEnv entryTable moduleTables) (map (\p => (firstOf p, map macroDeclOfDef (secondOf p))) modDefs))))))
+    (\entryDefs => Vunac.Common.Check.bind (processModuleMacros release tbl modules) (\modDefs => Vunac.Common.Check.bind (buildTable (macroTiers modDefs modules (append entryImports entryImplicit) entryDefs)) (\entryTable => Vunac.Common.Check.bind (buildModuleTables modDefs modules) (\moduleTables => OkC (MacroPrep (MacroEnv entryTable moduleTables) (map (\p => (firstOf p, map macroDeclOfDef (secondOf p))) modDefs))))))
 
 processModuleMacros : Bool -> HashMap String Module -> List Module -> Check (List (String, List MacroDef))
 processModuleMacros release tbl modules = processModuleMacrosGo release tbl modules modules
@@ -1584,9 +1584,9 @@ processModuleMacrosGo release tbl all (m :: rest) =
         ns
         imports
         (tableOf m.moduleFixFactsOf (moduleFixitiesVisible all m))
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (processDecls site m.moduleMacrosOf)
-    (\defs => Vunac.Base.Check.bind (processModuleMacrosGo release tbl all rest) (\rest2 => OkC ((name, defs) :: rest2)))
+    (\defs => Vunac.Common.Check.bind (processModuleMacrosGo release tbl all rest) (\rest2 => OkC ((name, defs) :: rest2)))
 
 buildModuleTables : List (String, List MacroDef) -> List Module -> Check (List (String, MacroTable))
 buildModuleTables defs modules = buildModuleTablesGo defs modules []
@@ -1597,7 +1597,7 @@ buildModuleTablesGo defs (m :: rest) acc =
   let
     name = moduleNameOf m
     own = defsOfModule defs name
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (buildTable (macroTiers defs (m :: rest) (moduleAllImportsOf m) own))
     (\t => buildModuleTablesGo defs rest ((name, t) :: acc))
 
@@ -1642,7 +1642,7 @@ desugarDecl fuel d =
     OkC d
   else
     case d of
-      DInstance ctx head methods sp => Vunac.Base.Check.bind (mapExprList (\e => desugarExprOk (fuel - 1) e) ctx) (\ctx2 => Vunac.Base.Check.bind (desugarExprOk (fuel - 1) head) (\head2 => Vunac.Base.Check.bind (desugarDecls (fuel - 1) methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
+      DInstance ctx head methods sp => Vunac.Common.Check.bind (mapExprList (\e => desugarExprOk (fuel - 1) e) ctx) (\ctx2 => Vunac.Common.Check.bind (desugarExprOk (fuel - 1) head) (\head2 => Vunac.Common.Check.bind (desugarDecls (fuel - 1) methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
       _ => mapDeclWith (\e => desugarExprOk (fuel - 1) e) (\p => OkC p) (\d2 => OkC d2) (\cp => OkC cp) d
 
 -- | 表达式去糖：先递归子表达式，再还原本层的 `$` / `|>`。
@@ -1651,7 +1651,7 @@ desugarExprOk fuel e =
   if fuel <= 0 then
     OkC e
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (mapExpr (\c => desugarExprOk (fuel - 1) c) e)
       (\e2 => OkC (desugarApplyNode e2))
 
@@ -1672,9 +1672,9 @@ resolveModulesKeep : Bool -> List String -> HashMap String Module -> MacroPrep -
 resolveModulesKeep release keep tbl prep entryModule [] = OkC ([], [])
 resolveModulesKeep release keep tbl prep entryModule (m :: rest) =
   if memName (moduleNameOf m) keep then
-    Vunac.Base.Check.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
+    Vunac.Common.Check.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) m (firstOf p2), secondOf p2))
   else
-    Vunac.Base.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m))) (
+    Vunac.Common.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf m.moduleFixFactsOf (moduleFixitiesVisible (m :: rest) m)) (moduleDeclsOf m))) (
         \decls2 =>
           let
             name = moduleNameOf m
@@ -1682,14 +1682,14 @@ resolveModulesKeep release keep tbl prep entryModule (m :: rest) =
               case tableForSite prep.mpEnv name of
                 Just t => t
                 Nothing => emptyMacroTable
-          in Vunac.Base.Check.bind (resolveModuleGo release tbl prep m rest (macroCallNamesOfDecls decls2) (Vunac.Base.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2)) desugarApplyOps)) (\p => Vunac.Base.Check.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
+          in Vunac.Common.Check.bind (resolveModuleGo release tbl prep m rest (macroCallNamesOfDecls decls2) (Vunac.Common.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv name table decls2)) desugarApplyOps)) (\p => Vunac.Common.Check.bind (resolveModulesKeep release keep (HashMap.remove (moduleNameOf m) tbl) prep entryModule rest) (\p2 => OkC ((::) (firstOf p) (firstOf p2), append (secondOf p) (secondOf p2))))
       )
 
 -- | 单个模块 expand 之后的三段：命名空间建表 → 名字解析 → 未用 import 判定。
 -- `tbl` 是 `m :: rest` 的模块表；`rest` 参与模块表：解析期要看到后续模块的导出面。
 resolveModuleGo : Bool -> HashMap String Module -> MacroPrep -> Module -> List Module -> List String -> Check (List Decl) -> Check (Module, List Diagnostic)
 resolveModuleGo release tbl prep m rest macroCalls declsR =
-  Vunac.Base.Check.bind declsR (
+  Vunac.Common.Check.bind declsR (
       \decls3 =>
         let
           macros =
@@ -1700,7 +1700,7 @@ resolveModuleGo release tbl prep m rest macroCalls declsR =
           modules2 = m2 :: rest
           tbl2 = HashMap.insert (moduleNameOf m) m2 tbl
           ns = obsPure "vuna.resolve.ns" (\_ => namespacesOfWithTbl release tbl2 decls3 (moduleAllImportsOf m))
-        in Vunac.Base.Check.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vunac.Base.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl2 modules2 m.moduleImportsOf d1 decls3 (moduleMacrosOf m) macroCalls (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) macros (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
+        in Vunac.Common.Check.bind (obsCheck "vuna.resolve.module" (\_ => resolveProgram modules2 (moduleNameOf m) (moduleNameOf m) ns (moduleAllImportsOf m) decls3)) (\d1 => Vunac.Common.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl2 modules2 m.moduleImportsOf d1 decls3 (moduleMacrosOf m) macroCalls (moduleReexportsOf m))) (\warns => OkC (Module (moduleNameOf m) (modulePackageOf m) m.moduleImportsOf m.moduleImplicitImportsOf d1 m.moduleExportsOf (moduleFixitiesOf m) macros (moduleReexportsOf m) (moduleOpaqueOf m) m.moduleExportIndexOf m.moduleFixFactsOf m.moduleHasInstances, warns)))
     )
 
 lookupModuleMacros : List (String, List MacroDecl) -> String -> Maybe (List MacroDecl)
@@ -1752,11 +1752,11 @@ unusedImportWarningsGo : HashMap String Module -> List Module -> HashMap String 
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports [] =
   OkC []
 unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports (imp :: rest) =
-  Vunac.Base.Check.bind (exportsOfIn tbl (importName imp)) (
+  Vunac.Common.Check.bind (exportsOfIn tbl (importName imp)) (
       \es =>
         let
           used = memName (importName imp) reexports || anyExportTargetIn nameSet es || importProvidesUsedFixity sourceNames modules imp || importProvidesDeclaredFixity decls modules imp || moduleDeclaresInstance modules imp || anyNameIn macroCallSet (importMacroNames modules imp) || anyNameIn macroBodySet (importPublicNames modules imp)
-        in Vunac.Base.Check.bind (unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
+        in Vunac.Common.Check.bind (unusedImportWarningsGo tbl modules nameSet sourceNames macroCallSet macroBodySet decls reexports rest) (\more => OkC (if used then more else (::) (unusedImportDiag imp) more))
     )
 
 -- | 当前检查单元里所有 import 的可见闭包里声明过的 fixity 运算符（去重前的集合源）。

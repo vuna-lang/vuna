@@ -5,7 +5,7 @@
 module Vunac.Elab.Types where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
 import Base.Container.Queue as Queue
 import Base.Data.List as List

@@ -42,9 +42,9 @@ import Base.Container.HashMap as HashMap
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Vunac.Base.CompilerObs
+import Vunac.Common.CompilerObs
 import Base.Data.String as String
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Lexer
 

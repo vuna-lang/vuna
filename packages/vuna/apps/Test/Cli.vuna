@@ -10,7 +10,7 @@ import Apps.Cli.Err
 import Apps.Cli.Parse
 import Apps.Cli.Help
 import Apps.Test.Spec
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Packages.Pkg
 import Apps.Test.Runner
 import Apps.Tool.SourceScan

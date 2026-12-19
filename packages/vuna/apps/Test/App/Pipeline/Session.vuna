@@ -20,8 +20,8 @@
 import Base
 import Base.Container.MutRef as MutRef
 import Base.Effect.MutOp
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
 import Vunac.Tool.Session
 import Vunac.Tool.Build
 import Vunac.Frontend.Packages.Pkg

@@ -3,8 +3,8 @@
 -- 层 = 模块前缀；`[layers]` 只写需要严格方向的层，值是「该层允许直接依赖的层」，
 -- 未写的层不约束。判定只看 **直接 import 边**：
 --
---   模块 m 属于所有匹配它的层前缀（`Vunac.Base.Loc` 同时属于
---   `Vunac` 与 `Vunac.Base`）；m 可以 import t，当且仅当对每个
+--   模块 m 属于所有匹配它的层前缀（`Vunac.Common.Loc` 同时属于
+--   `Vunac` 与 `Vunac.Common`）；m 可以 import t，当且仅当对每个
 --   匹配层 L：t 落在 L 自己的子树、或落在 closure(L.uses) 的某个层子树里。
 --
 -- 依赖包的模块恒放行：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
@@ -13,9 +13,9 @@
 module Vunac.Loader.Layers where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
-import Vunac.Base.ErrorCatalog.Load
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
+import Vunac.Common.ErrorCatalog.Load
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Manifest
 import Vunac.Frontend.Packages.Pkg
@@ -65,7 +65,7 @@ covered (p :: rest) name = isLayerPrefix p name || covered rest name
 importAllowed : List Layer -> List Layer -> String -> Check Bool
 importAllowed layers [] target = OkC True
 importAllowed layers (r :: rest) target =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (allowedByRow layers r)
     (\allowed => if covered allowed target then importAllowed layers rest target else OkC False)
 
@@ -103,7 +103,7 @@ checkImports allRules matched srcName srcPkg checkedPkg modules (imp :: rest) =
     -- 才可能判定（跨包/无层目标无法从名字推归属），此时仍按名字判定，不能跳过。
     Nothing =>
       if srcPkg == checkedPkg && length (matchingLayers allRules (importName imp)) > 0 then
-        Vunac.Base.Check.bind
+        Vunac.Common.Check.bind
           (importAllowed allRules matched (importName imp))
           (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (importName imp) (labelOf allRules srcName) $ labelOf allRules $ importName imp))
       else
@@ -112,7 +112,7 @@ checkImports allRules matched srcName srcPkg checkedPkg modules (imp :: rest) =
       if modulePackageOf t /= srcPkg then
         checkImports allRules matched srcName srcPkg checkedPkg modules rest
       else
-        Vunac.Base.Check.bind
+        Vunac.Common.Check.bind
           (importAllowed allRules matched (moduleNameOf t))
           (\ok => if ok then checkImports allRules matched srcName srcPkg checkedPkg modules rest else onErrDiag (withImportSpan imp) (ldErr4 LayerViolation srcName (moduleNameOf t) (labelOf allRules srcName) $ labelOf allRules $ moduleNameOf t))
 

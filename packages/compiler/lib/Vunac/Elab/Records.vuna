@@ -10,12 +10,12 @@
 module Vunac.Elab.Records where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog.Elab
-import Vunac.Base.ErrorCatalog.CatalogSupport
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog.Elab
+import Vunac.Common.ErrorCatalog.CatalogSupport
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Vunac.Frontend.AstWeight
 
 -- | 一条 record 字段的结构化元数据。`recordFieldIndex` 是声明序号（也是降级后
@@ -146,21 +146,21 @@ recordCtorType params fields ret sp = recordParamPis params (recordArrowType fie
 
 -- 记录语法降级：构造 → 构造器应用；记录模式 → 构造器模式（按声明顺序补 PWild）。
 export desugarRecords : List RecordMeta -> List Decl -> Check (List Decl)
-desugarRecords records decls = Vunac.Base.Check.traverse (desugarRecordDecl records) decls
+desugarRecords records decls = Vunac.Common.Check.traverse (desugarRecordDecl records) decls
 
 desugarRecordDecl : List RecordMeta -> Decl -> Check Decl
 desugarRecordDecl records d =
   case d of
     DFun name pats body sp =>
-      Vunac.Base.Check.bind
-        (Vunac.Base.Check.traverse (desugarPattern records) pats)
-        (\pats2 => Vunac.Base.Check.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
+      Vunac.Common.Check.bind
+        (Vunac.Common.Check.traverse (desugarPattern records) pats)
+        (\pats2 => Vunac.Common.Check.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
     DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _ _sp => OkC d
     DRecord _name _params _fields _derivings _viaField _lin _ _sp => OkC d
     DClass _name _params _supers _methods _sp => OkC d
     DInstance ctxE head methods sp =>
-      Vunac.Base.Check.bind
-        (Vunac.Base.Check.traverse (desugarRecordDecl records) methods)
+      Vunac.Common.Check.bind
+        (Vunac.Common.Check.traverse (desugarRecordDecl records) methods)
         (\ms => OkC (DInstance ctxE head ms sp))
     DSig _name _ctx _ty _sp => OkC d
     -- axiom 的类型表达式里可能有 record 语法吗？类型位置不走 record 降级
@@ -181,19 +181,19 @@ desugarPatternFuel fuel records pat =
     case pat of
       PWild sp => OkC (PWild sp)
       PVar n sp => OkC (PVar n sp)
-      PAs n inner sp => Vunac.Base.Check.bind (desugarPatternFuel (fuel - 1) records inner) (\p => OkC (PAs n p sp))
+      PAs n inner sp => Vunac.Common.Check.bind (desugarPatternFuel (fuel - 1) records inner) (\p => OkC (PAs n p sp))
       PInt n sp => OkC (PInt n sp)
       PStr s sp => OkC (PStr s sp)
-      PCon name pats sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\x => desugarPatternFuel (fuel - 1) records x) pats) (\ps => OkC (PCon name ps sp))
+      PCon name pats sp => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\x => desugarPatternFuel (fuel - 1) records x) pats) (\ps => OkC (PCon name ps sp))
       PRecord name fields sp =>
         if name == "" then
-          Vunac.Base.Check.bind
-            (Vunac.Base.Check.traverse (\f => Vunac.Base.Check.bind (desugarPatternFuel (fuel - 1) records (secondOf f)) (\p2 => OkC ((firstOf f, p2)))) fields)
+          Vunac.Common.Check.bind
+            (Vunac.Common.Check.traverse (\f => Vunac.Common.Check.bind (desugarPatternFuel (fuel - 1) records (secondOf f)) (\p2 => OkC ((firstOf f, p2)))) fields)
             (\fields2 => OkC (PRecord "" fields2 sp))
         else
           case lookupRecord (name) records of
             Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
-            Just r => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Base.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\ps => OkC (PCon (r.recordMetaCtor) ps sp))
+            Just r => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\ps => OkC (PCon (r.recordMetaCtor) ps sp))
 
 desugarRecordPatternFieldsFuel : Int -> List RecordMeta -> List RecordFieldMeta -> List (String, Pat) -> Span -> Check (List Pat)
 desugarRecordPatternFieldsFuel fuel records fdefs provided sp =
@@ -204,8 +204,8 @@ desugarRecordPatternFieldsFuel fuel records fdefs provided sp =
       [] => OkC []
       f :: rest =>
         case lookupProvided f.recordFieldName provided of
-          Nothing => Vunac.Base.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records rest provided sp) (\ps => OkC (PWild (detachedNodeRef sp) :: ps))
-          Just p => Vunac.Base.Check.bind (desugarPatternFuel (fuel - 1) records p) (\p2 => Vunac.Base.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records rest provided sp) (\ps => OkC (p2 :: ps)))
+          Nothing => Vunac.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records rest provided sp) (\ps => OkC (PWild (detachedNodeRef sp) :: ps))
+          Just p => Vunac.Common.Check.bind (desugarPatternFuel (fuel - 1) records p) (\p2 => Vunac.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records rest provided sp) (\ps => OkC (p2 :: ps)))
 
 desugarExprFuel : Int -> List RecordMeta -> Expr -> Check Expr
 desugarExprFuel fuel records e =
@@ -217,26 +217,26 @@ desugarExprFuel fuel records e =
       EInt _n _sp => OkC e
       EStr _s _sp => OkC e
       EFloat _raw _sp => OkC e
-      ELam ps b sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records b) (\b2 => OkC (ELam ps b2 sp))
-      EApp f args sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records f) (\f2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarExprFuel (fuel - 1) records) args) (\a2 => OkC (EApp f2 a2 sp)))
-      ELet binds body rec_ sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarBindFuel (fuel - 1) records) binds) (\b2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records body) (\body2 => OkC (ELet b2 body2 rec_ sp)))
-      ECase scrut alts sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records scrut) (\s2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarAltFuel (fuel - 1) records) alts) (\a2 => OkC (ECase s2 (map (expandCaseAs s2) a2) sp)))
-      EIf c t el sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records c) (\c2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records t) (\t2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records el) (\e2 => OkC (EIf c2 t2 e2 sp))))
+      ELam ps b sp => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records b) (\b2 => OkC (ELam ps b2 sp))
+      EApp f args sp => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records f) (\f2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (desugarExprFuel (fuel - 1) records) args) (\a2 => OkC (EApp f2 a2 sp)))
+      ELet binds body rec_ sp => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (desugarBindFuel (fuel - 1) records) binds) (\b2 => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records body) (\body2 => OkC (ELet b2 body2 rec_ sp)))
+      ECase scrut alts sp => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records scrut) (\s2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (desugarAltFuel (fuel - 1) records) alts) (\a2 => OkC (ECase s2 (map (expandCaseAs s2) a2) sp)))
+      EIf c t el sp => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records c) (\c2 => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records t) (\t2 => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records el) (\e2 => OkC (EIf c2 t2 e2 sp))))
       -- 字段访问/更新的消歧需要 base 的类型，留给精化期按结构化字段表查表。
-      EField base fname sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => OkC (EField b fname sp))
+      EField base fname sp => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => OkC (EField b fname sp))
       ERecord name fields sp =>
         if name == "" then
-          Vunac.Base.Check.bind
-            (Vunac.Base.Check.traverse (\f => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records (secondOf f)) (\v2 => OkC ((firstOf f, v2)))) fields)
+          Vunac.Common.Check.bind
+            (Vunac.Common.Check.traverse (\f => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records (secondOf f)) (\v2 => OkC ((firstOf f, v2)))) fields)
             (\fields2 => OkC (ERecord "" fields2 sp))
         else
           case lookupRecord (name) records of
             Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
-            Just r => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Base.Check.bind (desugarRecordValuesFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar (r.recordMetaCtor) sp) vs sp))
-      ERecUpdate base fields sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarFieldValueFuel (fuel - 1) records) fields) (\fs => OkC (ERecUpdate b fs sp)))
-      EDo stmts sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarDoStmtFuel (fuel - 1) records) stmts) (\s2 => OkC (EDo s2 sp))
+            Just r => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields (recordFieldNames r.recordMetaFields) fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) (recordFieldNames r.recordMetaFields) fields) else Vunac.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records r.recordMetaFields fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar (r.recordMetaCtor) sp) vs sp))
+      ERecUpdate base fields sp => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (desugarFieldValueFuel (fuel - 1) records) fields) (\fs => OkC (ERecUpdate b fs sp)))
+      EDo stmts sp => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (desugarDoStmtFuel (fuel - 1) records) stmts) (\s2 => OkC (EDo s2 sp))
       -- EPi 的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。
-      EPi name implicit qty dom cod sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records dom) (\d2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EPi name implicit qty d2 c2 sp)))
+      EPi name implicit qty dom cod sp => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records dom) (\d2 => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EPi name implicit qty d2 c2 sp)))
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
 
 desugarDoStmtFuel : Int -> List RecordMeta -> DoStmt -> Check DoStmt
@@ -245,9 +245,9 @@ desugarDoStmtFuel fuel records stmt =
     icFuel "record desugar"
   else
     case stmt of
-      DBind p e sp => Vunac.Base.Check.bind (desugarPatternFuel (fuel - 1) records p) (\p2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records e) (\e2 => OkC (DBind p2 e2 sp)))
-      DExpr e sp => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records e) (\e2 => OkC (DExpr e2 sp))
-      DLet binds sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (desugarBindFuel (fuel - 1) records) binds) (\b2 => OkC (DLet b2 sp))
+      DBind p e sp => Vunac.Common.Check.bind (desugarPatternFuel (fuel - 1) records p) (\p2 => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records e) (\e2 => OkC (DBind p2 e2 sp)))
+      DExpr e sp => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records e) (\e2 => OkC (DExpr e2 sp))
+      DLet binds sp => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (desugarBindFuel (fuel - 1) records) binds) (\b2 => OkC (DLet b2 sp))
 
 desugarRecordValuesFuel : Int -> List RecordMeta -> List RecordFieldMeta -> List (String, Expr) -> Span -> Check (List Expr)
 desugarRecordValuesFuel fuel records [] provided sp =
@@ -258,38 +258,38 @@ desugarRecordValuesFuel fuel records (f :: rest) provided sp =
   else
     case lookupProvided f.recordFieldName provided of
       Nothing => ErrC (missingFieldMsg sp f.recordFieldName)
-      Just v => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records v) (\v2 => Vunac.Base.Check.bind (desugarRecordValuesFuel (fuel - 1) records rest provided sp) (\vs => OkC (v2 :: vs)))
+      Just v => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records v) (\v2 => Vunac.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records rest provided sp) (\vs => OkC (v2 :: vs)))
 
 desugarFieldValueFuel : Int -> List RecordMeta -> (String, Expr) -> Check (String, Expr)
 desugarFieldValueFuel fuel records (fname, v) =
   if fuel <= 0 then
     icFuel "record desugar"
   else
-    Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records v) (\v2 => OkC (fname, v2))
+    Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records v) (\v2 => OkC (fname, v2))
 
 desugarBindFuel : Int -> List RecordMeta -> Binding -> Check Binding
 desugarBindFuel fuel records b =
   if fuel <= 0 then
     icFuel "record desugar"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (desugarPatternFuel (fuel - 1) records b.bindPat)
-      (\p2 => Vunac.Base.Check.bind (desugarBindingValueFuel (fuel - 1) records b.bindValue) (\v2 => Vunac.Base.Check.bind (desugarBindingSigFuel (fuel - 1) records b.bindSig) (\s2 => OkC ({ b | bindPat = p2, bindValue = v2, bindSig = s2 }))))
+      (\p2 => Vunac.Common.Check.bind (desugarBindingValueFuel (fuel - 1) records b.bindValue) (\v2 => Vunac.Common.Check.bind (desugarBindingSigFuel (fuel - 1) records b.bindSig) (\s2 => OkC ({ b | bindPat = p2, bindValue = v2, bindSig = s2 }))))
 
 desugarBindingValueFuel : Int -> List RecordMeta -> BindingValue -> Check BindingValue
 desugarBindingValueFuel fuel records (BVal e) =
-  Vunac.Base.Check.bind (desugarExprFuel fuel records e) (\e2 => OkC (BVal e2))
+  Vunac.Common.Check.bind (desugarExprFuel fuel records e) (\e2 => OkC (BVal e2))
 desugarBindingValueFuel fuel records (BClauses cs) =
-  Vunac.Base.Check.bind
-    (Vunac.Base.Check.traverse (desugarLocalClauseFuel fuel records) cs)
+  Vunac.Common.Check.bind
+    (Vunac.Common.Check.traverse (desugarLocalClauseFuel fuel records) cs)
     (\c2 => OkC (BClauses c2))
 
 desugarBindingSigFuel : Int -> List RecordMeta -> Maybe BindingSig -> Check (Maybe BindingSig)
 desugarBindingSigFuel fuel records Nothing = OkC Nothing
 desugarBindingSigFuel fuel records (Just s) =
-  Vunac.Base.Check.bind
-    (Vunac.Base.Check.traverse (\cx => desugarExprFuel fuel records cx) s.sigCtx)
-    (\ctx2 => Vunac.Base.Check.bind (desugarExprFuel fuel records s.sigType) (\t2 => OkC (Just ({ s | sigCtx = ctx2, sigType = t2 }))))
+  Vunac.Common.Check.bind
+    (Vunac.Common.Check.traverse (\cx => desugarExprFuel fuel records cx) s.sigCtx)
+    (\ctx2 => Vunac.Common.Check.bind (desugarExprFuel fuel records s.sigType) (\t2 => OkC (Just ({ s | sigCtx = ctx2, sigType = t2 }))))
 
 -- 局部函数 clause（参数模式列表 + body）。
 desugarLocalClauseFuel : Int -> List RecordMeta -> LocalClause -> Check LocalClause
@@ -297,18 +297,18 @@ desugarLocalClauseFuel fuel records clause =
   if fuel <= 0 then
     icFuel "record desugar"
   else
-    Vunac.Base.Check.bind
-      (Vunac.Base.Check.traverse (desugarPatternFuel (fuel - 1) records) clause.lcPats)
-      (\p2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records clause.lcBody) (\b2 => OkC ({ clause | lcPats = p2, lcBody = b2 })))
+    Vunac.Common.Check.bind
+      (Vunac.Common.Check.traverse (desugarPatternFuel (fuel - 1) records) clause.lcPats)
+      (\p2 => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records clause.lcBody) (\b2 => OkC ({ clause | lcPats = p2, lcBody = b2 })))
 
 desugarAltFuel : Int -> List RecordMeta -> Alt -> Check Alt
 desugarAltFuel fuel records alt =
   if fuel <= 0 then
     icFuel "record desugar"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (desugarPatternFuel (fuel - 1) records alt.altPat)
-      (\p2 => Vunac.Base.Check.bind (desugarExprFuel (fuel - 1) records alt.altBody) (\b2 => OkC ({ alt | altPat = p2, altBody = b2 })))
+      (\p2 => Vunac.Common.Check.bind (desugarExprFuel (fuel - 1) records alt.altBody) (\b2 => OkC ({ alt | altPat = p2, altBody = b2 })))
 
 -- HasField 实例：为当前模块的 record 字段生成 `instance HasField (FieldLabel "f") R T`。
 -- | 为一批记录的每个字段生成 `HasField` 实例声明。
@@ -390,7 +390,7 @@ export prepareDeclsWithRecords : List RecordMeta -> List Decl -> Check (List Rec
 prepareDeclsWithRecords auxRecords decls0 =
   let
     records = append auxRecords (recordsOfDecls decls0)
-  in Vunac.Base.Check.bind (desugarRecords records decls0) (\ds => OkC (records, ds))
+  in Vunac.Common.Check.bind (desugarRecords records decls0) (\ds => OkC (records, ds))
 
 -- 记录的构造子名：记录名本身。Elab 在值位置先查构造子表、类型位置走 globals
 -- （`checkType` / `checkAppUnderType`），所以「类型名与构造子同名」不冲突

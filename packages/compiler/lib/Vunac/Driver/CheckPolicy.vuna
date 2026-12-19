@@ -12,9 +12,9 @@ module Vunac.Driver.CheckPolicy where
 
 import Base
 import Base.Data.String as String
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
-import Vunac.Base.ErrorCatalog.Usage
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
+import Vunac.Common.ErrorCatalog.Usage
 import Vunac.Frontend.Lexer
 
 -- | 单条 check warning 的有效级别。
@@ -154,7 +154,7 @@ validateTargets : List String -> Int -> Check (List String)
 validateTargets [] line = OkC []
 validateTargets (name :: rest) line =
   if name == "all" || isWarnCode name then
-    Vunac.Base.Check.bind (validateTargets rest line) (\tail => OkC (name :: tail))
+    Vunac.Common.Check.bind (validateTargets rest line) (\tail => OkC (name :: tail))
   else
     ErrC (configErr "vuna-check" "unknown check rule `${name}` on line ${strFromInt line}")
 
