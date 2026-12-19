@@ -4,8 +4,8 @@
 -- 直调 `@vuna@prim_eff_*`，EOF 由宿主状态槽区分。
 module Base.Effect.Stdin where
 
-import Core
-import Base.Effect.Core
+import Prelude
+import Base.Effect.Kernel
 import Base.Effect.Host
 import Base.Class.Eq
 import Base.Data.Maybe
@@ -21,15 +21,15 @@ export data StdinOp(..) : Type -> Type where
 
 -- | 通过命名实例读一行；EOF 给 `Nothing`（空行是 `Just ""`）。
 export stdinReadLine : {r : Row} -> Eff (EffLabel StdinOp :: r) (Maybe String)
-stdinReadLine = sendCore (EffLabel StdinOp) "stdin" ReadLine
+stdinReadLine = sendEffect (EffLabel StdinOp) "stdin" ReadLine
 
 -- | 通过命名实例最多读 `k` 个字节；有数据就立即返回（可能少于 k），EOF 给 `Nothing`。
 export stdinReadBytes : {r : Row} -> Nat -> Eff (EffLabel StdinOp :: r) (Maybe String)
-stdinReadBytes k = sendCore (EffLabel StdinOp) "stdin" (ReadBytes k)
+stdinReadBytes k = sendEffect (EffLabel StdinOp) "stdin" (ReadBytes k)
 
 -- | 一阶 handler：结果行删除 `StdinOp`。
 export handleStdin : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (i -> b) -> b) -> Eff ((EffLabel StdinOp) :: r) a -> Eff r b
-handleStdin ret opH comp = handleCoreAt (EffLabel StdinOp) "stdin" ret opH comp
+handleStdin ret opH comp = handleEffectAt (EffLabel StdinOp) "stdin" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -52,7 +52,7 @@ stdinOpHIOHost i op k =
 -- | 带行的宿主 handler：删掉 `StdinOp`，answer 是 `Eff [HostOp]`（不导出）。
 handleStdinHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel StdinOp :: r) a -> Eff r (Eff [HostOp] a)
 handleStdinHostHost comp =
-  handleCoreAt (EffLabel StdinOp) "stdin" (\a => pure a) stdinOpHIOHost comp
+  handleEffectAt (EffLabel StdinOp) "stdin" (\a => pure a) stdinOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `StdinOp` 的 send 翻译成宿主 intrinsic。
 runStdinHost : {r : Row} -> {a : Type} -> Eff (EffLabel StdinOp :: r) a -> Eff (rowExtend r [HostOp]) a

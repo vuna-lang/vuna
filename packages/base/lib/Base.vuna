@@ -3,7 +3,7 @@
 module Base where
 
 import Base.Data.Int
-export module Core
+export module Prelude
 export module Base.Data.Tuple
 export module Base.Data.Tuple.Ops
 export module Base.Data.Function

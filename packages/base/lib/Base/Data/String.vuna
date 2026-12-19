@@ -3,7 +3,7 @@
 -- 模板字符串降级引用 Base.Class.Template.interp（split 依赖需要显式 import）。
 module Base.Data.String where
 
-import Core
+import Prelude
 import Base.Data.List
 import Base.Data.Bool
 import Base.Data.Maybe

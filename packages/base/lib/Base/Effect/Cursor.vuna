@@ -7,8 +7,8 @@
 -- 源由调用方给：`stdinReadLine` / `stdinReadBytes`、`List`、按块读文件的 `fsFileCursor`。
 module Base.Effect.Cursor where
 
-import Core
-import Base.Effect.Core
+import Prelude
+import Base.Effect.Kernel
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Tuple

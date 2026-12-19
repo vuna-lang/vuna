@@ -1,11 +1,11 @@
 -- | 不可变数组的核心面：构造、下标、折叠与 `Eq`/`Show`。`Array` 是内建类型构造子，没有
 -- data 构造子。`set` 返回**新数组**（copy-on-write），原数组不变；`get` /
 -- `set` 越界是宿主 `Invalid_argument`。`HashMap` 只依赖本模块，避免
--- `Array -> MutDynArray -> Effect.Core -> HashMap -> Array` 的模块环；`map` / `init` 在
+-- `Array -> MutDynArray -> Effect.Kernel -> HashMap -> Array` 的模块环；`map` / `init` 在
 -- [Base.Container.Array] 里实现。
-module Base.Container.ArrayCore where
+module Base.Container.ArrayOps where
 
-import Core
+import Prelude
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Class.Eq

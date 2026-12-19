@@ -12,7 +12,7 @@
 -- `Base.Data.Bits` 也只 import 它，因此不会形成 `Hashable ↔ Int` 的环。
 module Base.Class.Hashable where
 
-import Core
+import Prelude
 import Base.Class.Num
 import Base.Data.Bits
 

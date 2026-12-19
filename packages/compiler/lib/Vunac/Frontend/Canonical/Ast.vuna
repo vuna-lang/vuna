@@ -174,7 +174,7 @@ data DeclTag : Type where
   DeclTagData : DeclTag
   DeclTagAxiom : DeclTag
   -- 保留的 wire tag：`extern` 已从语言删除，但编号不复用——
-  -- 已提交的内建 `Core` 状态与包状态按声明序编码，复用编号会让旧载荷静默错位。
+  -- 已提交的内建 `Prelude` 状态与包状态按声明序编码，复用编号会让旧载荷静默错位。
   DeclTagExtern : DeclTag
   DeclTagSig : DeclTag
   DeclTagFun : DeclTag

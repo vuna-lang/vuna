@@ -77,7 +77,7 @@ unsolvedFromRelevantGo remaining stop sols relevant goals =
 -- ---------------------------------------------------------------
 -- 精化入口
 -- ---------------------------------------------------------------
--- 按源顺序精化签名：每个签名只对「prelude + 之前的签名」可见。
+-- 按源顺序精化签名：每个签名只对「内建名字 + 之前的签名」可见。
 export elabSigs : List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> Check (List (String, Term), Ec)
 elabSigs sigs globals ec =
   elabSigsGo
@@ -1011,7 +1011,7 @@ mainActionOf (ty@(TApp (TApp fn row _ _sp) arg _ _sp2)) =
 mainActionOf ty = ("other", ty)
 
 -- 内建宿主效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
--- 用隐藏的 `Core.runMain` 执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
+-- 用隐藏的 `Prelude.runMain` 执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
 isBuiltinHostLabel : Value -> Bool
 isBuiltinHostLabel (VNeutral (NGlobal g _)) = isBuiltinEffectTag g
 isBuiltinHostLabel _ = False

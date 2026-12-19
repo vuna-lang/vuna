@@ -994,9 +994,9 @@ deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
 -- 内建比较的 runtime 类型标签（`bi_<op>_<tag>`）：String 用 `str`（历史名字），
 -- Bool 按 canonical 族判定。
 cmpTypeTag : String -> Maybe String
-cmpTypeTag "Core.Int" = Just "int"
-cmpTypeTag "Core.String" = Just "str"
-cmpTypeTag "Core.Float" = Just "float"
+cmpTypeTag "Prelude.Int" = Just "int"
+cmpTypeTag "Prelude.String" = Just "str"
+cmpTypeTag "Prelude.Float" = Just "float"
 cmpTypeTag tyName = if isBoolCanonical tyName then Just "bool" else Nothing
 
 -- `method` 是方法投影短名（`Base.Class.Ord.<` → `<`），runtime 名从 Ord 方法表取中缀。

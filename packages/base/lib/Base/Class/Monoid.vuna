@@ -5,7 +5,7 @@
 -- 方法名用 `mappend` / `mempty`（与 `Base.Data.List.append`、容器模块的 `empty` 错开），避免 `import Base` 后的短名歧义。
 module Base.Class.Monoid where
 
-import Core
+import Prelude
 
 -- | 结合二元运算 class：`mappend` 可结合（List 拼接、String 拼接、Nat 加法等）。
 export class Semigroup a(..) where

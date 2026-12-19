@@ -1,11 +1,11 @@
 -- Vuna.Ir.EffectDispatch：效应派发的字符串路由 → 整数 id。
 --
--- Elab 产出 `performCoreLabel key sig op`；基库包装调用 `sendCore … "console" …`。
+-- Elab 产出 `performEffectLabel key sig op`；基库包装调用 `sendEffect … "console" …`。
 -- 这些应用的**第一个运行时实参**是路由 key：本 pass 把它换成同族的 `*Id` 入口，并在
 -- key 后面插入 `effectId` 实参。字面量在这里折成整数常量，变量留给运行时 `effectId`。
 -- 运行时的 handler 匹配因此只比整数。
 --
--- 只改写**旧 arity** 的调用点（2 = `sendCore`，4 = `handleCore*`）：基库里显式传 id 的
+-- 只改写**旧 arity** 的调用点（2 = `sendEffect`，4 = `handleEffect*`）：基库里显式传 id 的
 -- 内部调用已经是新 arity，原样跳过。
 --
 -- 边界：本模块只 import `Ir.Model` 与 Base 的纯数据结构；不 import 后端。
@@ -21,13 +21,13 @@ import Vuna.Ir.Sym
 -- `f key rest…` → `fId key (idOf key) rest…`。
 dispatchIdNameOf : String -> Int -> Maybe String
 dispatchIdNameOf name arity =
-  if name == effSendCoreName then
-    if arity == 2 then Just effSendCoreIdName else Nothing
+  if name == effSendEffectName then
+    if arity == 2 then Just effSendEffectIdName else Nothing
   else
     case name of
-      "Base.Effect.Core.handleCore" => if arity == 4 then Just "Core.handleCoreId" else Nothing
-      "Base.Effect.Core.handleCoreAt" => if arity == 4 then Just "Core.handleCoreAtId" else Nothing
-      "Base.Effect.Core.handleCoreLin" => if arity == 4 then Just "Core.handleCoreLinId" else Nothing
+      "Base.Effect.Kernel.handleEffect" => if arity == 4 then Just "Prelude.handleEffectId" else Nothing
+      "Base.Effect.Kernel.handleEffectAt" => if arity == 4 then Just "Prelude.handleEffectAtId" else Nothing
+      "Base.Effect.Kernel.handleEffectLin" => if arity == 4 then Just "Prelude.handleEffectLinId" else Nothing
       _ => Nothing
 
 -- | 应用脊的一个实参：保留原节点的类型槽（插入的新实参没有槽）。

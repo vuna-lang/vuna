@@ -6,7 +6,7 @@
   - 测试：`test`
   - 命令与 flag 以 `vuna help` 与用法文本为准。
 - 包：根 `vuna.toml` 声明 workspace；包内 manifest 声明 `[dependencies]` 与 `[layers]`。
-  无 manifest 的单文件只有 base 上下文。`prelude` / `base` / `test` 是所有包的隐式内置依赖，
+  无 manifest 的单文件只有 ad-hoc 上下文。`Prelude` / `Base` / `Test` 是所有包的隐式内置依赖，
   只从安装目录的 `lib/vuna/packages/{prelude,base,test}` 读取并缓存到 `VUNA_PKG_STATE`；
   同名 manifest 依赖被忽略，不能覆盖。
 - 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb 与格式化；

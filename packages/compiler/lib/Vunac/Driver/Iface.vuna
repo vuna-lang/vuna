@@ -535,12 +535,12 @@ ctorOwnerOf oi name =
     Just fam => dataOwnerOf oi fam
     Nothing => Nothing
 
--- iface 覆盖性/归属检查用的 prelude 名单：用户可见内建 + 编译器 tracing 隐藏原语
--- （`@vuna@…` 是 prelude 共享项，不归属任何模块）。
+-- iface 覆盖性/归属检查用的内建名单：用户可见内建 + 编译器 tracing 隐藏原语
+-- （`@vuna@…` 是内建共享项，不归属任何模块）。
 stateBuiltinNames : List String
 stateBuiltinNames = append builtinNames internalIntrinsicNames
 
--- global 的归属：prelude 名字（内建 primitive/原语）是共享项，不进任何模块；
+-- global 的归属：内建名字（primitive/原语）是共享项，不进任何模块；
 -- 其余按 def / data / 构造子 → 模块前缀。
 globalOwnerOf : OwnerIndex -> String -> Maybe String
 globalOwnerOf oi name =
@@ -613,9 +613,9 @@ progPartsOf oi prog =
 -- | 单模块的语义段哈希（datas / defs / globals / insts / classes）。
 -- 只服务模块级精化对拍：残余 meta 先按模块名规范化冻结（与落盘口径一致），再比较。
 export moduleViewHashes : List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> String -> Maybe (List String)
-moduleViewHashes prelude clean modules prog name =
+moduleViewHashes builtins clean modules prog name =
   let
-    declModules = map (unitOwnersOfModuleWith prelude clean) modules
+    declModules = map (unitOwnersOfModuleWith builtins clean) modules
     oi = ownerIndexOf (splitMetaOf declModules []) (dtProgDatas prog)
     parts = progPartsOf oi prog
     ds = bucketOf name parts.ppDatas
@@ -631,9 +631,9 @@ moduleViewHashes prelude clean modules prog name =
 
 -- | 单模块定义的（类型编码, 体编码）：区分类型面差异与体差异。
 export moduleDefParts : List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> String -> Maybe (List (String, String, String))
-moduleDefParts prelude clean modules prog name =
+moduleDefParts builtins clean modules prog name =
   let
-    declModules = map (unitOwnersOfModuleWith prelude clean) modules
+    declModules = map (unitOwnersOfModuleWith builtins clean) modules
     oi = ownerIndexOf (splitMetaOf declModules []) (dtProgDatas prog)
     defs0 = bucketOf name (progPartsOf oi prog).ppDefs
     defs = (freezeCachedProgram name (CachedProgram [] defs0 [] [] [] [])).cachedDefs
@@ -692,12 +692,12 @@ depHashesOf : List (String, String) -> Module -> List (String, String)
 depHashesOf tbl m = map (\n => (n, hashOfImportName tbl n)) (importNamesOfModule m)
 
 -- 归属表：干净模块没有源码 decls（由接口预置），归属从接口载荷的闭合产物重建；
--- 其余模块（源码加载的脏模块）从已解析声明推导。`prelude` 是内建模块的接口视图
--- （`Core`）：它没有源码声明、也不在包内 `clean` 表里，必须显式参与归属，否则它的
--- 实例 / 字典（如 `Dict_Core.Eq`）在 iface 切分时无主。
+-- 其余模块（源码加载的脏模块）从已解析声明推导。`builtins` 是内建模块的接口视图
+-- （`Prelude`）：它没有源码声明、也不在包内 `clean` 表里，必须显式参与归属，否则它的
+-- 实例 / 字典（如 `Dict_Prelude.Eq`）在 iface 切分时无主。
 unitOwnersOfModuleWith : List ElabUnit -> List ElabUnit -> Module -> UnitOwners
-unitOwnersOfModuleWith prelude ifaces m =
-  case cleanElabUnitOf (append prelude ifaces) (moduleNameOf m) of
+unitOwnersOfModuleWith builtins ifaces m =
+  case cleanElabUnitOf (append builtins ifaces) (moduleNameOf m) of
     Just mi => unitOwnersOfCached (moduleNameOf m) (euCachedOf mi)
     Nothing => unitOwnersOfDecls (moduleNameOf m) (moduleDeclsOf m)
 
@@ -796,8 +796,8 @@ ownerOfAny oi name =
         Nothing => ctorOwnerOf oi name
 
 coverageIssueOf : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> String -> String
-coverageIssueOf oi ourNames inherited merged prelude name =
-  if HashMap.member name prelude then
+coverageIssueOf oi ourNames inherited merged builtins name =
+  if HashMap.member name builtins then
     ""
   else if HashMap.member name inherited then
     ""
@@ -809,11 +809,11 @@ coverageIssueOf oi ourNames inherited merged prelude name =
       Nothing => "unowned ${name}"
 
 coverageIssueGo : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List String -> String
-coverageIssueGo oi ourNames inherited merged prelude [] = ""
-coverageIssueGo oi ourNames inherited merged prelude (name :: rest) =
+coverageIssueGo oi ourNames inherited merged builtins [] = ""
+coverageIssueGo oi ourNames inherited merged builtins (name :: rest) =
   let
-    issue = coverageIssueOf oi ourNames inherited merged prelude name
-  in if issue == "" then coverageIssueGo oi ourNames inherited merged prelude rest else issue
+    issue = coverageIssueOf oi ourNames inherited merged builtins name
+  in if issue == "" then coverageIssueGo oi ourNames inherited merged builtins rest else issue
 
 isSealName : String -> Bool
 isSealName n = startsWith "vuna_seal_" n
@@ -849,8 +849,8 @@ firstCoverageIssue oi ourNames inherited ifaces prog =
     mergedTbl = HashMap.ofNames merged
     ourTbl = HashMap.ofNames ourNames
     inhTbl = HashMap.ofNames inherited
-    preludeTbl = HashMap.ofNames stateBuiltinNames
-    issue = coverageIssueGo oi ourTbl inhTbl mergedTbl preludeTbl (artifactNamesOf prog)
+    builtinTbl = HashMap.ofNames stateBuiltinNames
+    issue = coverageIssueGo oi ourTbl inhTbl mergedTbl builtinTbl (artifactNamesOf prog)
   in if issue == "" then Nothing else Just issue
 
 -- ---------------------------------------------------------------
@@ -866,10 +866,10 @@ coverageResult oi ourNames inherited ifaces prog =
     Nothing => OkC ifaces
 
 export elabUnitOfPackage : String -> List (String, SourceInfo) -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> List Decl -> DtProgram -> (String -> String) -> Check (List ElabUnit)
-elabUnitOfPackage pkg sources knownDeps inherited clean prelude modules entryDecls prog norm =
+elabUnitOfPackage pkg sources knownDeps inherited clean builtins modules entryDecls prog norm =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
-    declModules = map (unitOwnersOfModuleWith prelude clean) modules
+    declModules = map (unitOwnersOfModuleWith builtins clean) modules
     meta = splitMetaOf declModules entryDecls
     oi = ownerIndexOf meta (dtProgDatas prog)
     parts = progPartsOf oi prog
@@ -918,10 +918,10 @@ allOwnedPresent oi inherited name (a :: rest) present =
     memName a present && allOwnedPresent oi inherited name rest present
 
 export elabUnitOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> (String -> String) -> String -> Check ElabUnit
-elabUnitOfModule pkg si knownDeps inherited clean prelude modules prog norm name =
+elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm name =
   let
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
-    declModules = map (unitOwnersOfModuleWith prelude clean) modules
+    declModules = map (unitOwnersOfModuleWith builtins clean) modules
     -- 单模块写回只切本模块：入口模块 `Main` 也走普通模块覆盖性判据。
     meta = splitMetaOf declModules []
     oi = ownerIndexOf meta (dtProgDatas prog)

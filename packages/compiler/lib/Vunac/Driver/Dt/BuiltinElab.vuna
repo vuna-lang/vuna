@@ -1,8 +1,8 @@
 -- | 全量精化路径的内建依赖起始状态。
 --
--- `Core` 不再作为源码模块进入加载表（Loader 只预置它的接口），因此任何「直接
+-- `Prelude` 不再作为源码模块进入加载表（Loader 只预置它的接口），因此任何「直接
 -- `elabProgramFull`」的全量路径都必须显式把内建接口的闭合产物 / record / 终止性上下文
--- 作为起始状态，否则 `Core` 的类、实例与不可变全局在精化期不可见。
+-- 作为起始状态，否则 `Prelude` 的类、实例与不可变全局在精化期不可见。
 module Vunac.Driver.Dt.BuiltinElab where
 
 import Base
@@ -16,12 +16,12 @@ import Vunac.Driver.Dt.ElabStart
 import Vunac.Driver.Dt.Util
 import Vunac.Frontend.Packages.Pkg
 
--- | 内建模块（`Core`）现在是普通 prelude 依赖，源码/接口随上下文加载；
+-- | 内建模块（`Prelude`）现在是普通内置包模块，源码/接口随上下文加载；
 -- 全量精化路径不再预置 CLI 内嵌产物，只需用空起始依赖走同一装配链。
 export builtinIfacesForCodegen : PackageContext -> List ElabUnit
 builtinIfacesForCodegen _ctx = []
 
--- | 用空起始依赖精化一批声明（`Core` 已作为普通模块在 decls 中）。
+-- | 用空起始依赖精化一批声明（`Prelude` 已作为普通模块在 decls 中）。
 export elabProgramWithBuiltin : PackageContext -> Maybe String -> List Decl -> Check DtProgram
 elabProgramWithBuiltin _ctx entryMain decls =
   elabProgramWithIfaces [] entryMain decls

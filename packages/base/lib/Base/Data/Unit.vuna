@@ -1,6 +1,6 @@
 module Base.Data.Unit where
 
-export import Core (Unit(..))
+export import Prelude (Unit(..))
 import Base.Class.Hashable
 import Base.Class.Monoid
 

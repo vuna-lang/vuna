@@ -32,8 +32,8 @@ holeNameOf name = if holeNamed name then name else ""
 -- 卫生性靠**字符集不相交**：lexer 只在 `@vuna@` 前缀之后把 `@` 收进标识符
 -- （`Frontend.Lexer.startsWithVunaAt`），普通用户标识符不可能意外落进这个空间。
 -- 引用侧另有一道门（不是能力系统）：`Loader.Resolve` 放行 `classify` 认出的表面
--- 标记，其余 `@vuna@…` 只对第一方包（`Frontend.Name.allowsInternalNames`：`base` /
--- `vunac-base` / `vunac` / `vuna-obs`）放行。判据是**包归属**，不是模块名前缀：
+-- 标记，其余 `@vuna@…` 只对第一方包（`Frontend.Name.allowsInternalNames`：`vuna-base` /
+-- `vuna-prelude` / `vunac` / `vuna`）放行。判据是**包归属**，不是模块名前缀：
 -- 模块名来自路径，普通包把文件放成 `lib/Base/X.vuna` 也不会因此受信。普通包写
 -- `@vuna@…` 会报 `RN_UnknownVariable`。
 -- | 内部保留名的前缀（`@vuna@`）。
@@ -68,7 +68,7 @@ export data Reserved(..) : Type where
   -- 局部签名（`where` / `let` 的 `name : [C a =>] Ty`）：精化器内部合成
   -- `@vuna@localSig [value, ty, ctx...]`，由 Elab 量化自由名、插隐式字典 Pi 后按签名检查。
   RsLocalSig : Reserved
-  -- `perform <op>`：Elab 推导 key / 效应签名后降级到 `performCoreLabel`。
+  -- `perform <op>`：Elab 推导 key / 效应签名后降级到 `performEffectLabel`。
   RsPerform : Reserved
   -- `perform @tag <op>`：带实例 tag 的发送，`EApp [tag, op]`。
   RsPerformTag : Reserved

@@ -4,7 +4,7 @@
 -- 或显式穿参，不再提供 handler 版本。
 module Base.Effect.Pure where
 
-import Core
+import Prelude
 export module Base.Effect.Pure.State as State
 export module Base.Effect.Pure.Reader as Reader
 export module Base.Effect.Pure.Error as Error

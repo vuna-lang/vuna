@@ -83,14 +83,14 @@ fastSame a b =
 -- ---------------------------------------------------------------
 -- Nat 字面量的判等与开放链
 -- ---------------------------------------------------------------
--- 闭合字面量是 `VNat n`，与 `Zero` / `Succ` 视图直接按整数分解（`Core.Nat`）。
+-- 闭合字面量是 `VNat n`，与 `Zero` / `Succ` 视图直接按整数分解（`Prelude.Nat`）。
 -- 开放链仍可能以 `VCon` / `NGlobal` 脊 / `VApp` 形态出现；这些形态由
 -- `Core.Eval.natValueToInt` 折回，折不动的尾巴回落到逐层比较。fuel 是固定预算，
 -- 不再按 Nat 前缀深度派生。
 isNatCtorName : String -> Bool
 isNatCtorName c = c == natZeroCtor || c == natSuccCtor
 
--- | 行构造子（`Core.Row.Nil` / `Core.Row.::`）。
+-- | 行构造子（`Prelude.Row.Nil` / `Prelude.Row.::`）。
 isRowCtorName : String -> Bool
 isRowCtorName c = c == effRowConsCtor || c == effRowNilCtor
 

@@ -186,7 +186,7 @@ export data Term(..) : Type where
   -- 的应用脊；只在精化期存在，codegen 展开回 `TApp` 链（产物逐字节一致）。
   TRecord : String -> List (Term, Rig) -> Term
   -- canonical Nat 字面量：闭合 `Nat` 的唯一规范表示（`0 <= n <= max_int`）。
-  -- `Zero` / `Succ` 的值是它的构造子视图，见 `Core.Nat`。
+  -- `Zero` / `Succ` 的值是它的构造子视图，见 `Prelude.Nat`。
   TNat : Int -> Term
   -- 开行结构记录投影原语：base、运行时 offset 证据项、字段类型项（用于运行时类型注解）。
   TProjAt : Term -> Term -> Term -> Term

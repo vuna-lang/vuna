@@ -38,8 +38,8 @@ addrOf parts = hashHex (encTop (encList encStr) (addrSchema :: parts))
 -- import 名单是 parse 的产物。抽取口径只有 `importNamesOfHeader` 一处：闭包扫描走
 -- header-only 解析，加载路径走全量解析，两者都从这里取边。
 --
--- 自动导入（Core）不进 header：它依赖包上下文，同一份源文件在两个包里应得到不同的
--- 依赖边。依赖方在算输入摘要时**无条件**并入 `Core` 的输入摘要（过近似，
+-- 自动导入（Prelude）不进 header：它依赖包上下文，同一份源文件在两个包里应得到不同的
+-- 依赖边。依赖方在算输入摘要时**无条件**并入 `Prelude` 的输入摘要（过近似，
 -- 只多失效不漏失效）。
 -- ---------------------------------------------------------------
 importNameOf : Import -> String

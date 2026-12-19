@@ -1,6 +1,6 @@
 -- | native 模块产物（`.s` + 静态闭包 + 运行时引用）的落盘位置与读写。
 --
--- 路径固定为 `<包状态>/<内建 Core 摘要>/native/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
+-- 路径固定为 `<包状态>/<内建 Prelude 摘要>/native/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
 -- 载荷里的 `NativeUnitCache.nucKey` 是 codegen 输入摘要（由 `Native.Module` 计算）。
 -- 读侧只有帧头 + 载荷都匹配才复用；写侧内容不变返回 0。
 module Vunac.Driver.Compile.NativeStore where
@@ -21,7 +21,6 @@ import Vunac.Loader.Modules
 import Vuna.Target.Native.UnitCache
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.CoreApi as EffTypes
 
 -- | native 产物的 codec 版本段。
 export nativeUnitObjectCodec : String

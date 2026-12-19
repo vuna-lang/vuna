@@ -337,8 +337,8 @@ modulePrefixOf name = prefixOfName name
 -- 逐签名扫一遍全程序 defined 名（filterNamesInModule 里逐名算 modulePrefixOf）并重建
 -- 哈希表是 O(#签名 × #定义名) 次 splitOnDot/splitLastDot，每次分配。这里把「模块前缀 +
 -- 名字」做成**一次性**的全局键，签名检查只做 O(1) 查表；语义与逐模块过滤逐项等价：
---   banned = prelude ∪ { n ∈ defined | modulePrefixOf n == modulePrefixOf sigName }
---   keepOutQualified σ 用 prelude 表 + 键 `modulePrefixOf sigName ++ "\t" ++ n`
+--   banned = builtinNames ∪ { n ∈ defined | modulePrefixOf n == modulePrefixOf sigName }
+--   keepOutQualified σ 用内建表 + 键 `modulePrefixOf sigName ++ "\t" ++ n`
 -- 分隔符取 `\t`（标识符只允许字母/数字/下划线/撇号，mangle 前缀只含点，绝不会撞）。
 export qualifiedBannedTbl : List String -> HashMap String Bool
 qualifiedBannedTbl defined =
@@ -390,7 +390,7 @@ quantifyTopSigCtxCachedKinds prefix banned builtinBanned paramKinds ctx ty sp =
 
 -- | 局部签名（where / let）的自由名量化。
 -- 局部签名（where / let / do-let）的量化：外层作用域里的名字不量化（它们是真实变量），
--- prelude 内建名不量化（`inScope` 由调用方补上「已定义全局名」——类型层的 lowercase
+-- 内建名字不量化（`inScope` 由调用方补上「已定义全局名」——类型层的 lowercase
 -- 定义如 `resOp : Op -> Type` 不能被当成类型变量）；其余自由小写名按签名组里的应用次数
 -- 定 kind。局部签名拿不到 `data` 参数 kind 表，非 `Type` 的索引变量要显式写 binder
 -- （`{n : Nat} ->`）。

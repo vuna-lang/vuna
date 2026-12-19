@@ -1,6 +1,6 @@
 -- NbE 求值与 quote。
 --
--- 包含：beta 求值（eval/apply*）、delta 展开（force）、prelude 原语归约
+-- 包含：beta 求值（eval/apply*）、delta 展开（force）、Prelude 原语归约
 -- （primReduce）、深度正规化（normalize，interp 展示 main 用）、quote（值 → 项）
 -- 以及「已解元变量代入项」（substSolvedMetas*）。
 --
@@ -611,7 +611,7 @@ boolPrim2 [a, b] f =
     Nothing => Nothing
 boolPrim2 sp f = Nothing
 
--- 零参 prelude 常量：True/False 在 globals 里是 TGlobal，需要在求值时归约成 VBool。
+-- 零参 Prelude 常量：True/False 在 globals 里是 TGlobal，需要在求值时归约成 VBool。
 export primConst : List Value -> Value -> Maybe Value
 primConst [] v = Just v
 primConst sp v = Nothing
@@ -715,7 +715,7 @@ strPrim3 sp f = Nothing
 
 -- 内建归约：唯一真源是 `Vunac.Base.Intrinsics` 的名字表 + 归约标签。
 -- 表查找是 O(1) 哈希（不再需要首字符预筛）。
--- 行删除：`Base.Effect.Core.rowRestrict` 是公理；这里按标签的类型值做结构相等
+-- 行删除：`Base.Effect.Kernel.rowRestrict` 是公理；这里按标签的类型值做结构相等
 -- 判断后再移除。类型族里重复变量（`rowRestrict e (Cons e r)`）不会强制相等，不能用于此。
 export valueEqFuel : Int -> Value -> Value -> Maybe Bool
 valueEqFuel fuel a b =

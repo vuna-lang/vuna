@@ -6,7 +6,7 @@
 -- 闭包捕获环境，因此作用域句柄既不能直接返回，也不能通过闭包逃逸。
 module Base.Container.Scope where
 
-import Core
+import Prelude
 
 -- | 作用域令牌：`s` 是类型级 phantom（运行时 0 擦除）。
 export data Scope s : Type where

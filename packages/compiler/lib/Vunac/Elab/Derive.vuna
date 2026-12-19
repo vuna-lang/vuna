@@ -61,7 +61,7 @@ expandDerivings decls =
 
 -- 类方法的实际名字：优先符号名，没有时回落标识符名（旧库里方法仍叫 `eq` / `lt`）。
 -- 从声明列表里的 class 声明取方法表——`deriving` 展开发生在类表建立之前。
--- 同名 class 可能同时出现（本模块声明 + 自动注入的 Core 的库 class），逐个看：
+-- 同名 class 可能同时出现（本模块声明 + 自动注入的 Prelude 库 class），逐个看：
 -- 只要任意一处声明了符号方法就用符号名，否则回落标识符名。
 classMethodOf : List Decl -> String -> String -> String -> String
 classMethodOf decls classShort symbolName identName =
@@ -178,7 +178,7 @@ deriveInstance all dname params ctors tn sp =
     used = deriveCtxParams params ctors
     ctxExprs = map (\p => EApp (EVar (tn) sp) [EVar (p) sp] sp) used
   in case tn of
-    "Core.Show" =>
+    "Prelude.Show" =>
       let
         proj = classMethodGlobal tn "show"
         body =
@@ -187,7 +187,7 @@ deriveInstance all dname params ctors tn sp =
             Nothing => showBody proj ctors "sx" sp
         ms = [DFun "show" [PVar "sx" sp] body sp]
       in OkC (DInstance ctxExprs hd ms sp)
-    "Core.Eq" =>
+    "Prelude.Eq" =>
       let
         eqName = classMethodOf all showEqClassName "==" "eq"
         neqName = classMethodOf all showEqClassName "/=" "neq"
@@ -197,7 +197,7 @@ deriveInstance all dname params ctors tn sp =
             DFun neqName [PVar "sx" sp, PVar "sy" sp] (neqBody "==" sp) sp
           ]
       in OkC (DInstance ctxExprs hd ms sp)
-    "Core.Ord" =>
+    "Prelude.Ord" =>
       let
         ltName = classMethodOf all showOrdClassName "<" "lt"
         leName = classMethodOf all showOrdClassName "<=" "le"
@@ -217,9 +217,9 @@ deriveInstance all dname params ctors tn sp =
         combineProj = classMethodGlobal tn "hashCombine"
         ms = [DFun "hash" [PVar "sx" sp] (hashBody hashProj combineProj ctors sp) sp]
       in OkC (DInstance ctxExprs hd ms sp)
-    "Core.FromString" => deriveWrapper tn "fromString" strTypeName ctors hd sp
-    "Core.FromInt" => deriveWrapper tn "fromInt" intTypeName ctors hd sp
-    "Core.FromFloat" => deriveWrapper tn "fromFloat" floatTypeName ctors hd sp
+    "Prelude.FromString" => deriveWrapper tn "fromString" strTypeName ctors hd sp
+    "Prelude.FromInt" => deriveWrapper tn "fromInt" intTypeName ctors hd sp
+    "Prelude.FromFloat" => deriveWrapper tn "fromFloat" floatTypeName ctors hd sp
     "Base.Class.Enumerate.Enumerate" => deriveEnumerate tn params ctors hd sp
     kind => tcErr1 (nodeRefSpan sp) (DeriveUnsupportedKind kind) kind
 

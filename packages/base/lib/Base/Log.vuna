@@ -12,7 +12,7 @@
 -- `dbgShow` 走 `DebugShow`（blanket 实例在 Show）。
 module Base.Log where
 
-import Core
+import Prelude
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Class.Show

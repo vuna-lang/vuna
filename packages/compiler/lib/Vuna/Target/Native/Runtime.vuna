@@ -574,7 +574,7 @@ pow2CeilFn =
 -- 效应原语（宿主层叶子 + 可变单元）
 -- ---------------------------------------------------------------
 -- `Eff` 的运行时壳是 base 的 `MkEff` data；这些原语只负责「做一次宿主操作」。
--- `perform` / `handle` 由库机器（`Base.Effect.Core.Control`）执行，不经 native 运行时。
+-- `perform` / `handle` 由库机器（`Base.Effect.Kernel.Control`）执行，不经 native 运行时。
 -- | 可变单元（`@vuna@Cell`）：一个 8 字节槽（`[value]`）。
 mrefNewFn : NativeFunc
 mrefNewFn =

@@ -4,7 +4,7 @@
 -- 重导出契约集并补上只有 IR pass（Cps）才产出的机器符号。名字文本同时是 codec 线格式与
 -- 诊断 / `vuna dev ir` 的显示名；`deriving (Enumerate)` 保证两个子集都穷尽。
 --
--- 边界：只 import Base 的纯数据结构与 `compiler-base.RuntimeSym`；不 import Intrinsics / Core /
+-- 边界：只 import Base 的纯数据结构与 `Vunac.Base.RuntimeSym`；不 import Intrinsics / Core /
 -- 任何后端。
 module Vuna.Ir.Sym where
 

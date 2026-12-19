@@ -9,14 +9,10 @@
 -- `Diagnostic`）；`Base.Check`（字符串错误）只留给 `base/` 标准库内部。因此这里
 -- **不再重导出 `Base.Check`**；仍需要字符串错误的代码应显式 import `Base.Check`。
 --
--- `Eff` 类型：编译器/工具链大量签名写 `Eff [] a`；这里只重导出类型名 `Eff`（不重导出
--- `Row(..)` 构造子），避免与 `Base.Data.List` 的 `Cons`/`Nil` 在无期望类型的列表表达式上
--- 产生 TC_AmbiguousCtor，也避免每个模块重复 `import Base.Effect.Core`。需要行/续延等接口的模块
--- 仍显式 `import Base.Effect.Core`。
+-- `Eff` 类型由隐式 Prelude 模块提供，编译器/工具链直接使用即可。
 module Vunac.Base.Check where
 
 import Base
-export import Core (Eff)
 import Base.Class.Monad as Monad
 export module Vunac.Base.Loc
 export module Vunac.Base.Diagnostic
