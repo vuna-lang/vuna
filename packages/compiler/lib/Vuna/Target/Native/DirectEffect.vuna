@@ -598,17 +598,33 @@ inlineWrappers fuel defs =
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
--- | 尝试把可达定义整体降成 direct 效应；不能证明 tail-resumptive 时返回 `Nothing`
---   （调用方继续走 `Ir.Cps`）。成功时返回**重算可达性之后**的定义表。
-export lowerFromSeeds : List String -> List IrDef -> Maybe (List IrDef)
-lowerFromSeeds seeds defs =
+-- | 降级判定的可见结果：整组能否降级、残留协议的定义名，以及 direct / residual
+--   两组定义的划分与计数。`ldResult` 为 `Nothing` 时与旧行为一样整组回退 CPS。
+export record DirectLowerDetail(..) where
+  dlResult : Maybe (List IrDef)
+  dlResidualDefs : List String
+  dlDirectDefs : List String
+  dlDirectCount : Int
+  dlResidualCount : Int
+
+-- | 尝试把可达定义整体降成 direct 效应，并返回逐定义的判定明细。
+export lowerDetail : List String -> List IrDef -> DirectLowerDetail
+lowerDetail seeds defs =
   let
     inlined = inlineWrappers 16 defs
     clonePairs = collectClauseClones inlined
     rewritten = rewriteDefs clonePairs inlined
     withClones = append rewritten (map cloneDefOf clonePairs)
     reach1 = reachableDefsByRefs (\_ => False) 0 seeds withClones
-  in if anyDefResidual reach1 then Nothing else Just reach1
+    residual = residualDefNames reach1
+    direct = directDefNames reach1
+    result = if length residual == 0 then Just reach1 else Nothing
+  in DirectLowerDetail result residual direct (length direct) (length residual)
+
+-- | 尝试把可达定义整体降成 direct 效应；不能证明 tail-resumptive 时返回 `Nothing`
+--   （调用方继续走 `Ir.Cps`）。成功时返回**重算可达性之后**的定义表。
+export lowerFromSeeds : List String -> List IrDef -> Maybe (List IrDef)
+lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 
 -- ---------------------------------------------------------------
 -- 调用点展开
@@ -1561,13 +1577,30 @@ rewriteAltM clones fuel next m =
 -- ---------------------------------------------------------------
 -- 回退判据
 -- ---------------------------------------------------------------
--- | 可达定义里是否还有没降掉的效应协议。
-anyDefResidual : List IrDef -> Bool
-anyDefResidual [] = False
-anyDefResidual (d :: rest) =
+-- | 单个定义是否还残留没降掉的效应协议。
+defHasResidual : IrDef -> Bool
+defHasResidual d =
   case irDefBody d of
-    Nothing => anyDefResidual rest
-    Just b => residualExpr b || anyDefResidual rest
+    Nothing => False
+    Just b => residualExpr b
+
+-- | 可达定义里残留效应协议的定义名（保持定义表顺序）。
+export residualDefNames : List IrDef -> List String
+residualDefNames defs = residualDefNamesGo defs []
+
+residualDefNamesGo : List IrDef -> List String -> List String
+residualDefNamesGo [] acc = reverse acc
+residualDefNamesGo (d :: rest) acc =
+  if defHasResidual d then residualDefNamesGo rest (irDefName d :: acc) else residualDefNamesGo rest acc
+
+-- | 已证明可降级为 direct 的定义名（与残留定义互补，保持定义表顺序）。
+directDefNames : List IrDef -> List String
+directDefNames defs = directDefNamesGo defs []
+
+directDefNamesGo : List IrDef -> List String -> List String
+directDefNamesGo [] acc = reverse acc
+directDefNamesGo (d :: rest) acc =
+  if defHasResidual d then directDefNamesGo rest acc else directDefNamesGo rest (irDefName d :: acc)
 
 -- | 剩下任何 handler 安装入口 / 宿主效应机器原语都说明这次 lowering 不完整：
 --   整程序回退 CPS，绝不产出半套协议。
