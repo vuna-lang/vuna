@@ -972,6 +972,171 @@ performTagCallExpr globals ec opTy op tag sp =
         (opFamilyArityOf globals ec canon sp)
         (\k => OkC (EApp (EVar effPerformCoreTaggedName (detachedNodeRef sp)) [taggedEntry canon k tag (detachedNodeRef sp), EStr (instanceKey canon tag) (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
 
+-- | 期望行里与该 op 族最接近的活跃实例。行条目按表示顺序排列（内层 / 最近 handler 在前）。
+data AmbientPick : Type where
+  AmbientDefault : AmbientPick
+  AmbientTagged : String -> AmbientPick
+
+ambientEntryPick : Ec -> String -> Value -> Maybe AmbientPick
+ambientEntryPick ec canon entry =
+  case forceVal ec entry of
+    VNeutral (NGlobal g sp) =>
+      if g == effLabelName then
+        case sp of
+          fam :: _ =>
+            case perfFamilyOfValue ec fam of
+              Just (PerfFamily canon2 _ _) => if canon2 == canon then Just AmbientDefault else Nothing
+              Nothing => Nothing
+          _ => Nothing
+      else if g == effTaggedName then
+        case sp of
+          fam :: tagVal :: _ =>
+            case perfFamilyOfValue ec fam of
+              Just (PerfFamily canon2 _ _) =>
+                if canon2 == canon then
+                  case forceVal ec tagVal of
+                    VStr tag => Just (AmbientTagged tag)
+                    _ => Nothing
+                else
+                  Nothing
+              Nothing => Nothing
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+rowAmbientPick : Ec -> String -> List Value -> Maybe AmbientPick
+rowAmbientPick ec canon [] = Nothing
+rowAmbientPick ec canon (e :: rest) =
+  case ambientEntryPick ec canon e of
+    Just p => Just p
+    Nothing => rowAmbientPick ec canon rest
+
+expectedAmbientPick : Ec -> String -> Value -> Maybe AmbientPick
+expectedAmbientPick ec canon expected =
+  case effRowAndResult (forceVal ec expected) of
+    Nothing => Nothing
+    Just p =>
+      case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 (firstOf p) of
+        Nothing => Nothing
+        Just shape => rowAmbientPick ec canon (rowEntries shape)
+
+-- | 未注解 `perform` 的降级：期望行里该族最近的条目是 `EffTagged` 时解析到该 tag；
+-- 最近条目是默认 `EffLabel` 或行里没有该族时仍走默认实例。
+performCallExprIn : List (String, Term) -> Ec -> Value -> Expr -> Span -> Value -> Check Expr
+performCallExprIn globals ec opTy op sp expected =
+  case perfFamilyOfValue ec opTy of
+    Nothing => performCallExpr globals ec opTy op sp
+    Just (PerfFamily canon _ _) =>
+      case expectedAmbientPick ec canon expected of
+        Just (AmbientTagged tag) => performTagCallExpr globals ec opTy op tag sp
+        _ => performCallExpr globals ec opTy op sp
+
+inferPerformAmbientFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Span -> Check (Term, Value, Ec)
+inferPerformAmbientFuel fuel globals ctx ec op expected sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
+        \p =>
+          case p of
+            (_, opTy, ec1) =>
+              Vunac.Base.Check.bind (performCallExprIn globals ec1 opTy op sp expected) (
+                  \callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr
+                )
+      )
+
+-- | 期望是 `Eff` 行时，判断 `effect` 生成的 sender 调用能否改写成未注解 `perform`：
+-- sender 的签名形如 `{params…} -> {r : Row} -> args -> Eff (EffLabel (<Family …>) :: r) R`，
+-- 且该族的构造子名 = sender 短名首字母大写（与 `Loader.Effects` 展开一致）。
+-- 只有在期望行里该族最近的条目是 `EffTagged` 时才改写；默认实例保持原调用。
+senderCtorNameOf : Ec -> String -> String -> Maybe String
+senderCtorNameOf ec canon name =
+  let
+    want = effectCtorName (lastSeg name)
+  in case dtDataLookupEc ec canon of
+       Nothing => Nothing
+       Just dd =>
+         case filter (\c => lastSeg (dtCtorName c) == want) (dtDataCtors dd) of
+           c :: _ => Just (dtCtorName c)
+           [] => Nothing
+
+globalTypeResultOf : Int -> Ec -> Value -> Maybe (Value, Bool)
+globalTypeResultOf fuel ec v =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec v of
+      VPi _ implicit _ _ dom clo =>
+        let
+          hasRow =
+            implicit
+              && (case forceVal ec dom of
+                    VNeutral (NGlobal g _) => g == effRowFamilyName
+                    _ => False)
+          rest = applyClosure clo (VNeutral (NVar "_" 0 []))
+        in case globalTypeResultOf (fuel - 1) ec rest of
+             Just (res, seenRow) => Just (res, hasRow || seenRow)
+             Nothing => Nothing
+      _ => Just (v, False)
+
+entryDefaultFamilyCanon : Ec -> Value -> Maybe String
+entryDefaultFamilyCanon ec entry =
+  case forceVal ec entry of
+    VNeutral (NGlobal g sp) =>
+      if g == effLabelName then
+        case sp of
+          fam :: _ =>
+            case perfFamilyOfValue ec fam of
+              Just (PerfFamily canon _ _) => Just canon
+              Nothing => Nothing
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+rowFirstDefaultFamilyCanon : Ec -> List Value -> Maybe String
+rowFirstDefaultFamilyCanon ec [] = Nothing
+rowFirstDefaultFamilyCanon ec (e :: rest) =
+  case entryDefaultFamilyCanon ec e of
+    Just canon => Just canon
+    Nothing => rowFirstDefaultFamilyCanon ec rest
+
+senderPerformExpr : List (String, Term) -> Ec -> String -> List Expr -> Value -> Span -> Maybe Expr
+senderPerformExpr globals ec name args expected sp =
+  case dtCtorLookupEc ec name of
+    Just _ => Nothing
+    Nothing =>
+      case globalsLookup name globals ec of
+        Nothing => Nothing
+        Just tyTerm =>
+          case globalTypeResultOf 64 ec (eval [] tyTerm) of
+            Just (resTy, True) =>
+              case effRowAndResult resTy of
+                Nothing => Nothing
+                Just p =>
+                  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 (firstOf p) of
+                    Nothing => Nothing
+                    Just shape =>
+                      case rowFirstDefaultFamilyCanon ec (rowEntries shape) of
+                        Nothing => Nothing
+                        Just canon =>
+                          case expectedAmbientPick ec canon expected of
+                            Just (AmbientTagged _) =>
+                              case senderCtorNameOf ec canon name of
+                                Nothing => Nothing
+                                Just ctorName =>
+                                  let
+                                    r = detachedNodeRef sp
+                                    opExpr = if isNilExprList args then EVar ctorName r else EApp (EVar ctorName r) args r
+                                  in Just (EApp (EVar (reservedText RsPerform) r) [opExpr] r)
+                            _ => Nothing
+            _ => Nothing
+
+isNilExprList : List Expr -> Bool
+isNilExprList [] = True
+isNilExprList _ = False
+
 -- | 带 tag 的行条目类型：`EffTagged (<Op> <族参数洞…>) "tag"`。
 taggedEntry : String -> Int -> String -> NodeRef -> Expr
 taggedEntry canon k tag sp = EApp (EVar effTaggedName sp) [handleOpArg canon k sp, EStr tag sp] sp
@@ -4839,7 +5004,9 @@ inferEFuelHint fuel globals ctx ec expr expected =
                       Nothing =>
                         case performOperand expr of
                           -- perform 标记必须先于 EApp 分解拦截（否则会把标记名当普通变量解析）。
-                          Just _ => inferEFuel (fuel - 1) globals ctx ec expr
+                          -- 有期望类型时按期望行解析最近活跃实例；无期望时仍走默认实例。
+                          Just (op, _) =>
+                            inferPerformAmbientFuel (fuel - 1) globals ctx ec op expected (exprSpan expr)
                           Nothing =>
                             case performTagOperand expr of
                               Just _ => inferEFuel (fuel - 1) globals ctx ec expr
@@ -5570,12 +5737,15 @@ checkAppFuel fuel globals ctx ec fn args expected sp =
             -- 类型位置可能嵌套在应用实参里（`List (Pair String Int)`），所以这一步必须在
             -- checkAppFuel (fuel - 1) 里，而不只是 checkTypeFuel (fuel - 1)。
             Nothing =>
-              if isSortVal ec expected then
-                case typeNameOfDualCtor ec (name) of
-                  Just fam => checkAppUnderTypeFuel (fuel - 1) globals ctx ec fam args expected (nodeRefSpan vsp)
-                  Nothing => if isTypeName globals ec (name) then checkAppUnderTypeFuel (fuel - 1) globals ctx ec (name) args expected (nodeRefSpan vsp) else checkAppByValueFuel fuel globals ctx ec fn (name) args expected sp (nodeRefSpan vsp)
-              else
-                checkAppByValueFuel fuel globals ctx ec fn (name) args expected sp (nodeRefSpan vsp)
+              case senderPerformExpr globals ec name args expected (nodeRefSpan vsp) of
+                Just performExpr => checkEFuel (fuel - 1) globals ctx ec performExpr expected
+                Nothing =>
+                  if isSortVal ec expected then
+                    case typeNameOfDualCtor ec (name) of
+                      Just fam => checkAppUnderTypeFuel (fuel - 1) globals ctx ec fam args expected (nodeRefSpan vsp)
+                      Nothing => if isTypeName globals ec (name) then checkAppUnderTypeFuel (fuel - 1) globals ctx ec (name) args expected (nodeRefSpan vsp) else checkAppByValueFuel fuel globals ctx ec fn (name) args expected sp (nodeRefSpan vsp)
+                  else
+                    checkAppByValueFuel fuel globals ctx ec fn (name) args expected sp (nodeRefSpan vsp)
       _ => checkAppGeneralFuel (fuel - 1) globals ctx ec fn args expected sp
 
 -- 值位置的名称应用（非「类型作为项」）：构造子走 ctor 专用检查，其余走通用应用。
