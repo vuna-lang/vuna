@@ -1913,7 +1913,9 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                             -- `Eff : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
                             Just r =>
                               if levelEq codSort levelZero then
-                                OkC (TPi name implicit piRig r domTerm (effCodomainTerm r codTerm sp), VType (levelMax domSort levelZero), ec2)
+                                Vunac.Base.Check.bind (checkEffRowValue ec2 sp (evalCtx ctx r)) (
+                                    \_ => OkC (TPi name implicit piRig r domTerm (effCodomainTerm r codTerm sp), VType (levelMax domSort levelZero), ec2)
+                                  )
                               else
                                 let
                                   expectedSort = showValue (VType levelZero)
@@ -1979,7 +1981,11 @@ arrowRowTermFuel fuel globals ctx ec rowExpr =
         case listLitParts rowExpr of
           Just (elems, tail) => expandRowLit ec elems (openRowTail tail) (exprSpan rowExpr)
           Nothing => OkC rowExpr
-      ) (\rowE => checkEFuel (fuel - 1) globals ctx ec rowE (eval [] (TGlobal effRowFamilyName)))
+      ) (\rowE => Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec rowE (eval [] (TGlobal effRowFamilyName))) (
+          \p =>
+            case p of
+              (rowTerm, ec1) => Vunac.Base.Check.bind (checkEffRowValue ec1 (exprSpan rowExpr) (evalCtx ctx rowTerm)) (\_ => OkC (rowTerm, ec1))
+        ))
 
 -- 期望结果类型已知（带 hint）且名字是 `Base.Class.Num` 方法投影、期望类型又不是内建
 -- Int/Nat/Float 时，跳过运算符特化、直接走带 hint 的通用推断：hint 先解出类参数与
@@ -2215,7 +2221,8 @@ rowConsArgs : Expr -> Expr -> Span -> List Expr
 rowConsArgs e t sp = [rowConsEntry e sp, t]
 
 rowConsEntry : Expr -> Span -> Expr
-rowConsEntry (e@(EApp (EVar n _) [_] _)) sp = if n == effLabelName then e else wrapRowEntry e sp
+rowConsEntry (e@(EApp (EVar n _) _ _)) sp =
+  if n == effLabelName || n == fieldTypeName then e else wrapRowEntry e sp
 rowConsEntry e sp = wrapRowEntry e sp
 
 wrapRowEntry : Expr -> Span -> Expr
@@ -4482,6 +4489,147 @@ rowEntriesNotIn : Ec -> List Value -> List Value -> List Value
 rowEntriesNotIn ec entries expected =
   filter (\e => not (rowContainsBy (sameLabelValue ec) e expected)) entries
 
+-- ---------------------------------------------------------------
+-- 行条目的 entry-kind 守卫
+-- ---------------------------------------------------------------
+-- | 结构记录行的已知条目必须全部是 `Field`；开行尾 / 整行未解留给后续消费点。
+checkStructRowEntries : Ec -> Span -> List Value -> Check Unit
+checkStructRowEntries ec sp entries =
+  case entries of
+    [] => OkC MkUnit
+    e :: rest =>
+      case classifyRowEntry (forceVal ec e) of
+        RowEntryField => checkStructRowEntries ec sp rest
+        _ => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
+
+checkStructRowValue : Ec -> Span -> Value -> Check Unit
+checkStructRowValue ec sp row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel row of
+    Nothing => OkC MkUnit
+    Just shape => checkStructRowEntries ec sp (rowEntries shape)
+
+-- | 效应行 / 箭头行的已知条目必须是 effect entry、marker 或未定条目变量。
+checkEffRowEntries : Ec -> Span -> List Value -> Check Unit
+checkEffRowEntries ec sp entries =
+  case entries of
+    [] => OkC MkUnit
+    e :: rest =>
+      case classifyRowEntry (forceVal ec e) of
+        RowEntryEffect => checkEffRowEntries ec sp rest
+        RowEntryMarker => checkEffRowEntries ec sp rest
+        RowEntryUnknown => checkEffRowEntries ec sp rest
+        RowEntryField => tcErr1 sp (EffRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
+        RowEntryOther => tcErr1 sp (EffRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
+
+checkEffRowValue : Ec -> Span -> Value -> Check Unit
+checkEffRowValue ec sp row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel row of
+    Nothing => OkC MkUnit
+    Just shape => checkEffRowEntries ec sp (rowEntries shape)
+
+-- | 类型应用形成 `Struct r` / `Eff r a` 时校验行实参。
+validateTypeRowApp : Ec -> Ctx -> Span -> String -> List (Term, Rig) -> Check Unit
+validateTypeRowApp ec ctx sp name argTerms =
+  if name == structTypeName then
+    case argTerms of
+      (rowTerm, _) :: _ => checkStructRowValue ec sp (evalCtx ctx rowTerm)
+      [] => OkC MkUnit
+  else if name == effTypeName then
+    case argTerms of
+      (rowTerm, _) :: _ => checkEffRowValue ec sp (evalCtx ctx rowTerm)
+      [] => OkC MkUnit
+  else OkC MkUnit
+
+-- | row entry-kind 诊断不能被 `checkTypeFuel` 的推断回退吞掉。
+isRowEntryKindError : Diagnostic -> Bool
+isRowEntryKindError d =
+  d.diagCode == tcCode (StructRowBadEntry "") || d.diagCode == tcCode (EffRowBadEntry "")
+
+-- ---------------------------------------------------------------
+-- 程序收尾的行条目复检
+-- ---------------------------------------------------------------
+-- 签名阶段的省略行缩写可能尚未进入 delta 表（正文稍后才精化），所以最终定义表固定后
+-- 再对全部类型里的 `Struct` / `Eff` / `TPi` 行项复检一次；未解 meta / 开放尾仍放行。
+nodeRowCheck : Ec -> Span -> Term -> Check Unit
+nodeRowCheck ec sp t =
+  case t of
+    TPi _ _ _ row _ _ => checkEffRowValue ec sp (eval [] row)
+    TApp (TGlobal g) row _ _ =>
+      if g == structTypeName then
+        checkStructRowValue ec sp (eval [] row)
+      else if g == effTypeName then
+        checkEffRowValue ec sp (eval [] row)
+      else OkC MkUnit
+    TApp (TApp (TGlobal g) row _ _) _ _ _ =>
+      if g == effTypeName then checkEffRowValue ec sp (eval [] row) else OkC MkUnit
+    _ => OkC MkUnit
+
+validateTermRowTypesGo : Ec -> Span -> Int -> List Term -> Check Unit
+validateTermRowTypesGo ec sp fuel stack =
+  if fuel <= 0 then
+    OkC MkUnit
+  else
+    case stack of
+      [] => OkC MkUnit
+      t :: rest =>
+        Vunac.Base.Check.bind (nodeRowCheck ec sp t) (
+            \_ => validateTermRowTypesGo ec sp (fuel - 1) (append (termAllChildren t) rest)
+          )
+
+export validateTermRowTypes : Ec -> Span -> Term -> Check Unit
+validateTermRowTypes ec sp t =
+  validateTermRowTypesGo ec sp (termSize t + 1) [t]
+
+addDefBodiesToEc : Ec -> List DtDef -> Ec
+addDefBodiesToEc ec [] = ec
+addDefBodiesToEc ec (d :: rest) =
+  case dtDefBody d of
+    Just body => addDefBodiesToEc (ecAddDef ec (dtDefName d, body)) rest
+    Nothing => addDefBodiesToEc ec rest
+
+validateDataRows : Ec -> List DtData -> Check Unit
+validateDataRows ec datas =
+  case datas of
+    [] => OkC MkUnit
+    dd :: rest =>
+      let
+        kindSp = spanEmpty
+      in Vunac.Base.Check.bind (validateTermRowTypes ec kindSp (dtDataKind dd)) (
+          \_ => validateCtorRows ec (dtDataCtors dd) rest
+        )
+
+validateCtorRows : Ec -> List DtCtor -> List DtData -> Check Unit
+validateCtorRows ec ctors datas =
+  case ctors of
+    [] => validateDataRows ec datas
+    ctor :: rest =>
+      let
+        sp =
+          case dtCtorSpan ctor of
+            Just s => s
+            Nothing => spanEmpty
+      in Vunac.Base.Check.bind (validateTermRowTypes ec sp (dtCtorType ctor)) (
+          \_ => validateCtorRows ec rest datas
+        )
+
+validateDefRows : Ec -> List DtDef -> List DtData -> Check Unit
+validateDefRows ec defs datas =
+  case defs of
+    [] => validateDataRows ec datas
+    d :: rest =>
+      let
+        sp =
+          case dtDefSpan d of
+            Just s => s
+            Nothing => spanEmpty
+      in Vunac.Base.Check.bind (validateTermRowTypes ec sp (dtDefType d)) (
+          \_ => validateDefRows ec rest datas
+        )
+
+export validateProgramRowTypes : Ec -> List DtDef -> List DtData -> Check Unit
+validateProgramRowTypes ec defs datas =
+  validateDefRows (addDefBodiesToEc ec defs) defs datas
+
 -- | 普通 `TC_TypeMismatch` 之外区分效应行失配：实际行多出标签、实际行有未解尾，
 -- 或在纯类型位置出现动作。结果类型也不匹配时不接管，交回普通类型不匹配。
 effectRowMismatch : Ec -> Int -> Int -> Value -> Value -> Maybe (String, String)
@@ -4833,7 +4981,7 @@ checkTypeFuel fuel globals ctx ec expr =
             Nothing =>
               if isTypeName globals ec (name) then
                 case inferAppUnderTypeFuel (fuel - 1) globals ctx ec (name) args (nodeRefSpan sp) of
-                  ErrC _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+                  ErrC e => if isRowEntryKindError e then ErrC e else checkTypeInferFuel (fuel - 1) globals ctx ec expr
                   OkC p => OkC p
               else
                 checkTypeInferFuel (fuel - 1) globals ctx ec expr
@@ -4959,7 +5107,10 @@ inferAppUnderTypeFuel fuel globals ctx ec name args sp =
               case pa of
                 (argTerms, resTy, ec1) =>
                   case typeLevelOf (forceVal ec1 resTy) of
-                    Just lvl => OkC (typeAppTerm ec1 name argTerms, lvl, ec1)
+                    Just lvl =>
+                      Vunac.Base.Check.bind (validateTypeRowApp ec1 ctx sp name argTerms) (
+                          \_ => OkC (typeAppTerm ec1 name argTerms, lvl, ec1)
+                        )
                     Nothing => tcErr1 sp (AppliedNotType name) name
           )
 
@@ -5012,9 +5163,12 @@ checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
                           \pa =>
                             case pa of
                               (argTerms, resTy, ec1) =>
-                                case convEc ec1 (ctxDepth ctx) expected resTy of
-                                  OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
-                                  ErrC _e => tcTypeMismatch sp (showValue expected) (showValue resTy)
+                                Vunac.Base.Check.bind (validateTypeRowApp ec1 ctx sp name argTerms) (
+                                    \_ =>
+                                      case convEc ec1 (ctxDepth ctx) expected resTy of
+                                        OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
+                                        ErrC _e => tcTypeMismatch sp (showValue expected) (showValue resTy)
+                                  )
                         )
                 else
                   onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
