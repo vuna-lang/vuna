@@ -9,23 +9,23 @@ import Base.Effect.Host
 import Base.Class.Monad
 
 -- | clock 操作：`Now`（微秒时间戳）与 `SleepMicros`（睡眠微秒数）。
-export data ClockOp(..) : Type -> Type where
+export effect clock
   -- | 读当前时间戳（微秒）。
-  Now : ClockOp Int
+  fun now : Int
   -- | 睡眠给定微秒数（结果：`Int` 占位）。
-  SleepMicros : Int -> ClockOp Int
+  fun sleepMicros : Int -> Int
 
 -- | 通过命名实例读当前时间戳（微秒）。
 export clockNow : {r : Row} ->{ClockOp | r} Int
-clockNow = sendEffect (EffLabel ClockOp) "clock" Now
+clockNow = now
 
 -- | 通过命名实例睡 `us` 微秒；真实 handler 走编译器原生 `@vuna@prim_eff_sleep`（阻塞睡眠，不是忙等）。
 export clockSleepMicros : {r : Row} -> Int ->{ClockOp | r} Int
-clockSleepMicros us = sendEffect (EffLabel ClockOp) "clock" (SleepMicros us)
+clockSleepMicros us = sleepMicros us
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ClockOp`。
 export handleClock : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> Eff ((EffLabel ClockOp) :: r) a ->{ | r} b
-handleClock ret opH comp = handleEffectAt (EffLabel ClockOp) "clock" ret opH comp
+handleClock ret opH comp = handleEffectAt (EffLabel ClockOp) "Base.Effect.Clock.ClockOp" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -47,7 +47,7 @@ clockOpHIOHost i op k =
 -- | 带行的宿主 handler：删掉 `ClockOp`，answer 是 `Eff [ClockOp]`（不导出）。
 handleClockHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel ClockOp :: r) a ->{ | r} (Eff [HostOp] a)
 handleClockHostHost comp =
-  handleEffectAt (EffLabel ClockOp) "clock" (\a => pure a) clockOpHIOHost comp
+  handleEffectAt (EffLabel ClockOp) "Base.Effect.Clock.ClockOp" (\a => pure a) clockOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `ClockOp` 的 send 翻译成宿主 intrinsic。
 runClockHost : {r : Row} -> {a : Type} -> Eff (EffLabel ClockOp :: r) a -> Eff (rowExtend r [HostOp]) a

@@ -13,17 +13,17 @@ import Base.Data.Bool
 import Base.Class.Monad
 
 -- | 终端元数据操作：stdout 是否 tty（wasm 的 WASI preview1 没有 isatty，恒 False）。
-export data TtyOp(..) : Type -> Type where
+export effect tty
   -- | 读 stdout 是否连接终端。
-  IsTty : TtyOp Bool
+  fun isTty : Bool
 
 -- | 通过命名实例读 stdout 是否连接终端。
 export ttyIsTty : {r : Row} ->{TtyOp | r} Bool
-ttyIsTty = sendEffect (EffLabel TtyOp) "tty" IsTty
+ttyIsTty = isTty
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `TtyOp`。
 export handleTty : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : TtyOp i) -> (i -> b) -> b) -> Eff ((EffLabel TtyOp) :: r) a ->{ | r} b
-handleTty ret opH comp = handleEffectAt (EffLabel TtyOp) "tty" ret opH comp
+handleTty ret opH comp = handleEffectAt (EffLabel TtyOp) "Base.Effect.Tty.TtyOp" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -39,7 +39,7 @@ ttyOpHIOHost i op k =
 
 -- | 带行的宿主 handler：删掉 `TtyOp`，answer 是 `Eff [HostOp]`（不导出）。
 handleTtyHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel TtyOp :: r) a ->{ | r} (Eff [HostOp] a)
-handleTtyHostHost comp = handleEffectAt (EffLabel TtyOp) "tty" (\a => pure a) ttyOpHIOHost comp
+handleTtyHostHost comp = handleEffectAt (EffLabel TtyOp) "Base.Effect.Tty.TtyOp" (\a => pure a) ttyOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `TtyOp` 的 send 翻译成宿主 intrinsic。
 runTtyHost : {r : Row} -> {a : Type} -> Eff (EffLabel TtyOp :: r) a -> Eff (rowExtend r [HostOp]) a
