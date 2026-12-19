@@ -444,20 +444,27 @@ frameReused mayReenter instrs =
 
 -- | 函数体**从不写**的帧槽（槽序号；不含帧头保留槽）。死存储删除会留下这种洞；
 --   保守扫根会把洞里的陈旧值当成指针，所以 prologue 要把它们清 0。
-export unwrittenSlots : Int -> List Instr -> List Int
+export unwrittenSlots : Int -> List Instr -> List Nat
 unwrittenSlots frame instrs =
   let
-    written = foldl (\acc, i => mergeUnion acc (map nativeSlotFromOff (instrSlotWrites i))) [] instrs
+    written = foldl (\acc, i => mergeUnionNat acc (map nativeSlotFromOff (instrSlotWrites i))) [] instrs
   in holesDown (frame / 8) written
 
-holesDown : Int -> List Int -> List Int
+mergeUnionNat : List Nat -> List Nat -> List Nat
+mergeUnionNat xs ys = foldl (\acc, y => if memNat y acc then acc else y :: acc) xs ys
+
+memNat : Nat -> List Nat -> Bool
+memNat _ [] = False
+memNat x (y :: rest) = if x == y then True else memNat x rest
+
+holesDown : Int -> List Nat -> List Nat
 holesDown n written =
   if n <= 1 then
     []
   else
     let
-      slot = n - 2
-    in if memInt slot written then holesDown (n - 1) written else slot :: holesDown (n - 1) written
+      slot = natFromInt (n - 2)
+    in if memNat slot written then holesDown (n - 1) written else slot :: holesDown (n - 1) written
 
 -- | 帧内死槽处理：删掉死存储，然后在槽的最后一次读之后写 0（只对可能保存指针的槽，
 --   且只在帧会被再次进入的函数里）。没有指针槽读取的函数 / 基本块原样返回：清零点

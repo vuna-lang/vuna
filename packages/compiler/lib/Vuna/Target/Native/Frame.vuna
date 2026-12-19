@@ -39,7 +39,7 @@ sameSlot a b = slotOf a == slotOf b
 -- | 一个函数的栈帧布局。
 export newtype Frame(..) where
   -- | 已分配的槽数（也是 `SlotId` / `RawSlotRef` 的界）。
-  frSlots : Int
+  frSlots : Nat
   -- | 槽序号 → 运行时 kind（GC 栈图的输入）。捕获槽继承父帧的 kind；GC 不用它。
   frKinds : List (Int, NCls)
   -- | 本函数**来参区**可复用的字节数（调用方压的栈实参 + 对齐洞）。
@@ -56,7 +56,7 @@ export newtype Frame(..) where
   frReenter : Bool
 
 -- | 只有槽数、没有 kind 的帧：闭包 wrapper 与手写运行时桥接函数的槽按序号直接用。
-export frameWithSlots : Int -> Int -> Frame
+export frameWithSlots : Nat -> Int -> Frame
 frameWithSlots slots argRoom = Frame slots [] argRoom [] [] [] False
 
 -- | 还没分配槽的帧。
@@ -97,7 +97,7 @@ slotClsOf f sl = slotClsAt (slotOf sl) f.frKinds
 
 -- | 帧大小（字节）：一个保留槽 + `frSlots` 个槽，上取整到 16。
 export frameBytes : Frame -> Int
-frameBytes f = nativeFrameBytes f.frSlots
+frameBytes f = nativeFrameBytes (natToInt f.frSlots)
 
 -- | 填入 prologue 要保存的寄存器（`Regs` 提升之后才知道）。
 export frameWithSaved : List Reg -> Frame -> Frame
