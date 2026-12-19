@@ -1743,7 +1743,7 @@ makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 
 -- | 内部：原子建目录（缓存锁用）。
 makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
-makeDirExclusive path = TEnv.runScoped $ scope $ makeDirExclusiveIn path
+makeDirExclusive path = TEnv.runAction (dropEffHead (makeDirExclusiveIn path))
 
 -- | 内部：等待若干微秒的实际动作行。
 sleepMicrosIn : Int -> Eff (EffLabel ClockOp :: Nil) Int
@@ -1753,7 +1753,7 @@ sleepMicrosIn micros = EffClock.clockSleepMicros micros
 sleepMicros : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
 sleepMicros micros =
   do
-    _ <- TEnv.runScoped $ scope $ sleepMicrosIn micros
+    _ <- TEnv.runAction (dropEffHead (sleepMicrosIn micros))
     pure MkUnit
 
 -- | 内部：缓存锁的副作用原语（与 suite 的 `Build.withBuildLock` 同一协议）。
@@ -1906,7 +1906,7 @@ runBundleCase env cache ctx spec wrapperDir wrapper wrapperText cacheDir key =
 
 -- | 内部：模块 case / exec wrapper 的临时源码目录。
 --
--- 放在 `<pkg>/tests/.case-tmp/`（已忽略）：`vuna compile` 的 `contextForFile` 据此选
+-- 放在 `<pkg>/tests/.case-tmp/`（已忽略）：`vuna build --emit-only` 的 `contextForFile` 据此选
 -- 测试上下文（`case_*` 模块 + `[test-dependencies]`），同时把产码隔离在子进程里。
 caseBuildDirOf : TEnv.Env -> PackageContext -> PkgTestSpec -> String
 caseBuildDirOf env ctx spec =
@@ -1919,7 +1919,7 @@ bundleBuildDirOf env ctx =
 
 -- | 内部：测试入口的 native 产码；产物名固定为 `vuna-test`（`build.sh` 链接到 `bin/vuna-test`）。
 --
--- 走 `vuna compile` 子进程而不是进程内 `compileTestWrapper`：一次 wrapper 产码要全量
+-- 走 `vuna build --emit-only` 子进程而不是进程内 `compileTestWrapper`：一次 wrapper 产码要全量
 -- 精化入口闭包，模块 case连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
 -- 内存，宿主只保留调度 / 缓存状态。`budget` 是构建预算（见 `buildBudgetOf`），与
 -- case 自身的运行预算分开。
@@ -2020,15 +2020,15 @@ closeIn child = EffProcess.childClose child
 
 -- | 内部：异步启动（cwd / 环境由 argv 里的启动脚本处理）。
 spawnAsync : List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
-spawnAsync argv = TEnv.runScoped $ scope $ spawnIn argv
+spawnAsync argv = TEnv.runAction (dropEffHead (spawnIn argv))
 
 -- | 内部：等待退出码。
 waitAsync : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
-waitAsync child = TEnv.runScoped $ scope $ waitIn child
+waitAsync child = TEnv.runAction (dropEffHead (waitIn child))
 
 -- | 内部：关闭会话。
 closeAsync : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
-closeAsync child = TEnv.runScoped $ scope $ closeIn child
+closeAsync child = TEnv.runAction (dropEffHead (closeIn child))
 
 -- | 内部：轮询墙钟上限（微秒）；`timeout <= 0` 表示不限。
 pollDeadline : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int

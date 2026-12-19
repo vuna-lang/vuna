@@ -91,12 +91,6 @@ toObj x = @vuna@prim@toObj x
 export fromObj : {a : Type} -> Obj -> a
 fromObj o = @vuna@prim@fromObj o
 
--- BOOTSTRAP-TODO(0.1.0-alpha.13): 旧锚点编译的 `packages/vuna` 仍写 `runScoped $ scope $ comp`；
--- `scope` 现在把行动作包成空行动作（`effPrim` + `runEff`，不再构造 `Scoped`）。锚点前进后迁移调用点并删除。
--- | 把行动作擦成空行（兼容旧调用点的 `scope` 名称；运行时恒等）。
-export scope : {e : Type} -> {r : Row} -> {a : Type} -> Eff (e :: r) a -> Eff [] a
-scope comp = effPrim (\_ => runEff comp)
-
 -- ---------------------------------------------------------------
 -- 一次性续延（LinFun）的线性 handler 入口
 -- ---------------------------------------------------------------
