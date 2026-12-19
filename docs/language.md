@@ -6,7 +6,8 @@
   宿主行只能由 `Base.Effect.Host` 关闭。用户代码通过 `Base.Effect.*` 标签与 handler 组合。
   `effect name(params)` 可声明 `fun` / `ctl` / `val` / `final ctl` 操作并生成结果索引操作族与 sender；带箭头
   效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置（函数/构造子实参、`if` / `case` /
-  记录字段等）里的效应动作自动按求值顺序绑定，纯表达式自动提升到当前行。
+  记录字段等）里的效应动作自动按求值顺序绑定，纯表达式自动提升到当前行；局部无签名 λ 也会按体推断
+  结果类型与箭头效应行。
 - **纯度**：`Eff [] a` 是纯计算；`runPure` 只用于关闭纯行。可变状态用 `MutOp` 行标记，
   句柄不能逃逸出 `with*` 作用域。
 - **闭合集合**：符号集、错误码、规则集用 enum；需要遍历时 `deriving (Enumerate)` 并用
