@@ -181,15 +181,15 @@ export packageTestScope : {r : Row} -> Package ->{FsOp, EnvOp | r} (Check Packag
 packageTestScope pkg =
   MutRef.withMutRef emptyPackageMemo (
       \memo =>
-        do
-          project <- projectRootEff (packageDir pkg)
-          appDepsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageAppDependencies
-          case appDepsR of
+        let
+          project = projectRootEff (packageDir pkg)
+          appDepsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageAppDependencies
+        in case appDepsR of
             ErrC e => pure (ErrC e)
             OkC appDeps =>
-              do
-                depsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageTestDependencies
-                case depsR of
+              let
+                depsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageTestDependencies
+              in case depsR of
                   ErrC e => pure (ErrC e)
                   OkC deps => pure (OkC { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) })
     )
@@ -661,11 +661,11 @@ export loadPackage : {r : Row} -> String ->{FsOp, EnvOp | r} (Check Package)
 loadPackage dir =
   withMutRef emptyPackageMemo (
       \memo =>
-        do
-          abs <- absolutePath dir
-          project <- projectRootAbsEff abs
-          packageR <- loadPackageWalk memo (pkgStoreRootOf project) pkgFuelBound [] Nothing abs
-          pure (
+        let
+          abs = absolutePath dir
+          project = projectRootAbsEff abs
+          packageR = loadPackageWalk memo (pkgStoreRootOf project) pkgFuelBound [] Nothing abs
+        in (
               case packageR of
                 ErrC e => ErrC e
                 OkC package =>
@@ -1092,10 +1092,10 @@ export packageAppContext : {r : Row} -> Package ->{FsOp, EnvOp | r} (Check Packa
 packageAppContext pkg =
   MutRef.withMutRef emptyPackageMemo (
       \memo =>
-        do
-          project <- projectRootEff (packageDir pkg)
-          depsR <- loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageAppDependencies
-          case depsR of
+        let
+          project = projectRootEff (packageDir pkg)
+          depsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageAppDependencies
+        in case depsR of
             ErrC e => pure (ErrC e)
             OkC deps =>
               let

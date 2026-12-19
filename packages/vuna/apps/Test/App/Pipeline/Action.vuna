@@ -25,115 +25,115 @@ import Apps.Tool.SourceScan
 import Apps.Test.App.InProc
 
 -- | 读文本；文件不存在时给空串。
-export readText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] String
+export readText : String ->{TEnv.TestActionOp, TEnv.TestEnv} String
 readText path =
-  do
-    content <- TEnv.hostReadFile path
-    pure (fromMaybe "" content)
+  let
+    content = TEnv.hostReadFile path
+  in (fromMaybe "" content)
 
 -- | 读文本；文件不存在时给 `Nothing`。
-export readMaybeText : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
+export readMaybeText : String ->{TEnv.TestActionOp, TEnv.TestEnv} (Maybe String)
 readMaybeText path = TEnv.hostReadFile path
 
 -- | 覆盖写文本。
-export writeText : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+export writeText : String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 writeText path content = TEnv.hostWriteFile path content
 
 -- | 建目录（含父目录）。
-export ensureDir : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+export ensureDir : String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 ensureDir path = TEnv.hostEnsureDir path
 
 -- | 递归删除。
-export removeTree : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+export removeTree : String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 removeTree path = TEnv.hostRemoveTree path
 
 -- | 路径是否存在。
-export pathExists : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+export pathExists : String ->{TEnv.TestActionOp, TEnv.TestEnv} Bool
 pathExists path = TEnv.hostFileExists path
 
 -- | 原子建目录；已存在给 `False`。
-export makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+export makeDirExclusive : String ->{TEnv.TestActionOp, TEnv.TestEnv} Bool
 makeDirExclusive path = TEnv.runAction (dropEffHead (makeDirExclusiveIn path))
 
 -- | 内部：原子建目录的实际动作行。
-makeDirExclusiveIn : String -> Eff (EffLabel FsOp :: Nil) Bool
+makeDirExclusiveIn : String ->{FsOp} Bool
 makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 
 -- | 等待若干微秒。
-export sleepMicros : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+export sleepMicros : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 sleepMicros n =
-  do
-    _ <- TEnv.runAction (dropEffHead (sleepMicrosIn n))
-    pure MkUnit
+  let
+    _ = TEnv.runAction (dropEffHead (sleepMicrosIn n))
+  in MkUnit
 
 -- | 内部：sleep 的实际动作行。
-sleepMicrosIn : Int -> Eff (EffLabel ClockOp :: Nil) Int
+sleepMicrosIn : Int ->{ClockOp} Int
 sleepMicrosIn n = EffClock.clockSleepMicros n
 
 -- | 收集目录下的源码文件。
-export collectSourceFiles : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (List String)
+export collectSourceFiles : String ->{TEnv.TestActionOp, TEnv.TestEnv} (List String)
 collectSourceFiles dir = TEnv.runAction (dropEffHead (collectSourceFilesIn dir))
 
 -- | 内部：收集源码文件的实际动作行。
-collectSourceFilesIn : String -> Eff (EffLabel FsOp :: Nil) (List String)
+collectSourceFilesIn : String ->{FsOp} (List String)
 collectSourceFilesIn dir = Apps.Tool.SourceScan.collectSourceFiles dir
 
 -- | 全量进程内 check。
-export check : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+export check : String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (List Diagnostic))
 check path = TEnv.runAction (dropEffHead (dropEffHead (dropEffHead (checkIn path))))
 
 -- | 内部：check 的实际动作行。
-checkIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Nil) (Check (List Diagnostic))
+checkIn : String ->{FsOp, EnvOp, ProcessOp} (Check (List Diagnostic))
 checkIn path = Apps.Test.App.InProc.checkFile path
 
 -- | 全量进程内 interp。
-export interp : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
+export interp : String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check String)
 interp path = TEnv.runAction (dropEffHead (dropEffHead (dropEffHead (interpIn path))))
 
 -- | 内部：interp 的实际动作行。
-interpIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Nil) (Check String)
+interpIn : String ->{FsOp, EnvOp, ProcessOp} (Check String)
 interpIn path = Apps.Test.App.InProc.interpFile path
 
 -- | 会话优先的 interp（不可用时同进程内回退全量）。
-export interpSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check String)
+export interpSession : VEnv.Env -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check String)
 interpSession env source = TEnv.runAction (dropEffHead (dropEffHead (dropEffHead (dropEffHead (dropEffHead (interpSessionIn env source))))))
 
 -- | 内部：会话 interp 的实际动作行。
-interpSessionIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Nil) (Check String)
+interpSessionIn : VEnv.Env -> String ->{FsOp, EnvOp, ProcessOp, ClockOp, MutOp} (Check String)
 interpSessionIn env source =
   Apps.Test.App.InProc.interpFileSessioned env.envSession env.envBase source
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
-export checkSessionOnly : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+export checkSessionOnly : VEnv.Env -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (List Diagnostic))
 checkSessionOnly env source = TEnv.runAction (dropEffHead (dropEffHead (dropEffHead (dropEffHead (dropEffHead (checkSessionOnlyIn env source))))))
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionOnlyIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Nil) (Check (List Diagnostic))
+checkSessionOnlyIn : VEnv.Env -> String ->{FsOp, EnvOp, ProcessOp, ClockOp, MutOp} (Check (List Diagnostic))
 checkSessionOnlyIn env source =
   Apps.Test.App.InProc.checkFileSessioned env.envSession env.envBase source
 
 -- | 进程内 compile 到输出目录。
-export compile : String -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (Int, List Diagnostic))
+export compile : String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (Int, List Diagnostic))
 compile path outDir = TEnv.runAction (dropEffHead (dropEffHead (dropEffHead (dropEffHead (dropEffHead (compileIn path outDir))))))
 
 -- | 内部：compile 的实际动作行。
-compileIn : String -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: Nil) (Check (Int, List Diagnostic))
+compileIn : String -> String ->{FsOp, EnvOp, ProcessOp, ConsoleOp, ClockOp} (Check (Int, List Diagnostic))
 compileIn path outDir = Apps.Test.App.InProc.compileFile path outDir
 
 -- | 进程内检查一个包目录。
-export checkPackage : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Check (List Diagnostic))
+export checkPackage : String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (List Diagnostic))
 checkPackage dir = TEnv.runAction (dropEffHead (dropEffHead (dropEffHead (dropEffHead (checkPackageIn dir)))))
 
 -- | 内部：包目录 check 的实际动作行。
-checkPackageIn : String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: Nil) (Check (List Diagnostic))
+checkPackageIn : String ->{FsOp, EnvOp, ProcessOp, ClockOp} (Check (List Diagnostic))
 checkPackageIn dir = Apps.Test.App.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
-export checkSession : VEnv.Env -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Bool, Check (List Diagnostic))
+export checkSession : VEnv.Env -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Bool, Check (List Diagnostic))
 checkSession env source = TEnv.runAction (dropEffHead (dropEffHead (dropEffHead (dropEffHead (dropEffHead (checkSessionIn env source))))))
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionIn : VEnv.Env -> String -> Eff (EffLabel FsOp :: EffLabel EnvOp :: EffLabel ProcessOp :: EffLabel ClockOp :: MutOp :: Nil) (Bool, Check (List Diagnostic))
+checkSessionIn : VEnv.Env -> String ->{FsOp, EnvOp, ProcessOp, ClockOp, MutOp} (Bool, Check (List Diagnostic))
 checkSessionIn env source =
   Apps.Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
 
@@ -154,16 +154,16 @@ safeChar c =
     95
 
 -- | 跑一个子进程并捕获输出；输出目录按 tag 隔离。
-export runProcess : VEnv.Env -> String -> String -> Int -> Bool -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] ProcResult
+export runProcess : VEnv.Env -> String -> String -> Int -> Bool -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} ProcResult
 runProcess env tag cwd secs merge argv =
   let
     outDir = "${env.envTmp}/proc-${safeName tag}"
-  in do
-    TEnv.hostEnsureDir outDir
-    TEnv.hostRun (ProcRequest argv cwd secs merge outDir Nothing)
+  in let
+    _ = TEnv.hostEnsureDir outDir
+  in TEnv.hostRun (ProcRequest argv cwd secs merge outDir Nothing)
 
 -- | 合并 stdout / stderr 的子进程。
-export runMerged : VEnv.Env -> String -> String -> Int -> List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] ProcResult
+export runMerged : VEnv.Env -> String -> String -> Int -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} ProcResult
 runMerged env tag cwd secs argv = runProcess env tag cwd secs True argv
 
 -- | stdout 与 stderr 拼接。

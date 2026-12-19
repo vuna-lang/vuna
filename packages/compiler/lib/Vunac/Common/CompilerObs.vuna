@@ -39,31 +39,31 @@ obsSpan name cat f = @vuna@obs@span name cat f
 
 -- | 本地 cleanup 登记 / 释放：编译器源码只经 Base 门面使用效应类型与 `effPrim`，
 -- 不直接依赖效应内核模块的新旧路径；与 Base 的 bracket/finally 同语义。
-pushCleanup : {r : Row} -> (Int -> Int) -> Eff r Int
+pushCleanup : {r : Row} -> (Int -> Int) ->{ | r} Int
 pushCleanup th = effPrim (\_ => prim_cleanupPush th)
 
-popCleanup : {r : Row} -> Eff r Int
+popCleanup : {r : Row} ->{ | r} Int
 popCleanup = effPrim (\_ => prim_cleanupPop 0)
 
-bracketLocal : {res : Type} -> {a : Type} -> {r : Row} -> Eff r res -> (res -> Eff r Int) -> (res -> Eff r a) -> Eff r a
+bracketLocal : {res : Type} -> {a : Type} -> {r : Row} -> Eff r res -> (res ->{ | r} Int) -> (res ->{ | r} a) ->{ | r} a
 bracketLocal acquire release use =
-  do
-    res <- acquire
-    _ <- pushCleanup (\_ => runEff (release res))
-    a <- use res
-    _ <- popCleanup
-    release res
-    pure a
+  let
+    res = acquire
+    _ = pushCleanup (\_ => runEff (release res))
+    a = use res
+    _ = popCleanup
+    _ = release res
+  in a
 
-finallyLocal : {a : Type} -> {r : Row} -> Eff r a -> Eff r Int -> Eff r a
+finallyLocal : {a : Type} -> {r : Row} -> Eff r a -> Eff r Int ->{ | r} a
 finallyLocal comp cleanup = bracketLocal (pure 0) (\_ => cleanup) (\_ => comp)
 
 -- | 包住一个 `Eff` 动作的跨度：begin → action → end，cleanup 保证 abort 路径也结束跨度。
-export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> Eff r a -> Eff r a
+export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> Eff r a ->{ | r} a
 obsSpanEff name cat action =
-  do
-    tok <- pure (@vuna@obs@spanBegin name cat)
-    finallyLocal action (pure (@vuna@obs@spanEnd tok))
+  let
+    tok = (@vuna@obs@spanBegin name cat)
+  in finallyLocal action (pure (@vuna@obs@spanEnd tok))
 
 -- | 开始采样：`mode` 为 `"cpu"` / `"mem"` / `"both"`，`intervalUs` 是采样间隔。
 export obsSampleStart : String -> Int -> Int
@@ -75,15 +75,15 @@ obsSampleStop n = @vuna@obs@sampleStop n
 
 -- | 入口自采样：`VUNA_OBS_SAMPLE` 非空时用 `obsSampleStart "" 0` / `obsSampleStop 0`
 -- 把整段主体括起来（空串与未设置都算关闭；`obsSampleStart` 在观测关闭时是空操作）。
-export withSample : {r : Row} -> Eff (EffLabel EnvOp :: r) a -> Eff (EffLabel EnvOp :: r) a
+export withSample : {r : Row} -> Eff (EffLabel EnvOp :: r) a ->{EnvOp | r} a
 withSample action =
-  do
-    mode <- envGetEnv (envVarName EVObsSample)
-    let wanted = mode /= ""
-    _ <- if wanted then pure (obsSampleStart "" 0) else pure 0
-    result <- action
-    _ <- if wanted then pure (obsSampleStop 0) else pure 0
-    pure result
+  let
+    mode = envGetEnv (envVarName EVObsSample)
+    wanted = mode /= ""
+    _ = if wanted then (obsSampleStart "" 0) else 0
+    result = action
+    _ = if wanted then (obsSampleStop 0) else 0
+  in result
 
 -- ---------------------------------------------------------------
 -- Check 形态的阶段 span
@@ -116,11 +116,11 @@ export obsDefCheck : String -> String -> (Int -> Check a) -> Check a
 obsDefCheck name def f = obsDefCheckAt 2 name def f
 
 -- | 带分类的 Effect 阶段标记（`Eff r` 边界用；零宽度 instant）。
-export obsMarkEff : {r : Row} -> String -> Eff r Int
+export obsMarkEff : {r : Row} -> String ->{ | r} Int
 obsMarkEff name = effPrim (\_ => obsMark name)
 
 -- | `Eff r` 边界上的计数（`ph:"C"`，`args.value`）：用于缓存命中 / 落盘这类
 -- 「发生了几次」的归因。关闭时与 `obsMarkEff` 同口径（一次 `Lazy.force` + 分支）。
 -- 实参 `v` 由调用方给常量，别传 O(n) 表达式（关闭时也不会跳过实参求值）。
-export obsCountEff : {r : Row} -> String -> Int -> Eff r Int
+export obsCountEff : {r : Row} -> String -> Int ->{ | r} Int
 obsCountEff name v = effPrim (\_ => obsCounter name v)

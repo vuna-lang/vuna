@@ -28,10 +28,10 @@ caseDir tag =
 -- | 被测 `vuna` 统一入口。
 export vunaPath : {r : Row} ->{TestEnv | r} String
 vunaPath =
-  do
-    declared <- TEnv.hostGetEnv "VUNA"
-    compiler <- compilerPath
-    pure (
+  let
+    declared = TEnv.hostGetEnv "VUNA"
+    compiler = compilerPath
+  in (
         case declared of
           Just p => if p == "" then compiler else p
           Nothing => compiler
@@ -40,10 +40,10 @@ vunaPath =
 -- | 被测统一入口（`VUNAC` 仅作兼容别名；缺省 `vuna`）。
 export compilerPath : {r : Row} ->{TestEnv | r} String
 compilerPath =
-  do
-    declaredV <- TEnv.hostGetEnv "VUNA"
-    declaredC <- TEnv.hostGetEnv "VUNAC"
-    pure (
+  let
+    declaredV = TEnv.hostGetEnv "VUNA"
+    declaredC = TEnv.hostGetEnv "VUNAC"
+  in (
         case declaredV of
           Just p => if p == "" then "vuna" else p
           Nothing =>
@@ -55,18 +55,18 @@ compilerPath =
 -- | 被测 `vuna-dev`：优先 `VUNA_DEV`，否则取 `vuna` 同目录。
 export devPath : {r : Row} ->{TestEnv | r} String
 devPath =
-  do
-    declared <- TEnv.hostGetEnv "VUNA_DEV"
-    case declared of
+  let
+    declared = TEnv.hostGetEnv "VUNA_DEV"
+  in case declared of
       Just p => if p == "" then devPathFallback else pure p
       Nothing => devPathFallback
 
 -- | 内部：`vuna` 同目录的 `vuna-dev`。
 devPathFallback : {r : Row} ->{TestEnv | r} String
 devPathFallback =
-  do
-    vuna <- vunaPath
-    pure "${dirName vuna}/vuna-dev"
+  let
+    vuna = vunaPath
+  in "${dirName vuna}/vuna-dev"
 
 -- | 内部：路径的目录部分（无 `/` 时给 `.`）。
 dirName : String -> String
@@ -115,10 +115,10 @@ sh tag extra stdin command = runArgv tag extra stdin ["sh", "-c", command]
 -- | 项目（workspace）根；module case wrapper 用 `VUNA_SUITE_ROOT` 注入。
 export repoRoot : {r : Row} ->{TestEnv | r} String
 repoRoot =
-  do
-    env <- TEnv.askEnv
-    v <- TEnv.hostGetEnv "VUNA_SUITE_ROOT"
-    pure (fromMaybe env.envRepo v)
+  let
+    env = TEnv.askEnv
+    v = TEnv.hostGetEnv "VUNA_SUITE_ROOT"
+  in (fromMaybe env.envRepo v)
 
 -- | 跑一条 argv（cwd = 仓库根）：注入用例私有 `TMPDIR` / XDG 与调用方给的额外环境。
 export runArgv : {r : Row} -> String -> List (String, String) -> Maybe String -> List String ->{TestEnv | r} TObserve.Observation

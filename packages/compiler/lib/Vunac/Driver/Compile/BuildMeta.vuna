@@ -103,9 +103,9 @@ dependencyHashes ctx =
         pairs =
           mapEff (
               \r =>
-                do
-                  h <- rootHash r
-                  pure (rootName r, h)
+                let
+                  h = rootHash r
+                in (rootName r, h)
             ) deps
       in (Sort.sortBy (\a, b => firstOf a <= firstOf b) pairs)
 

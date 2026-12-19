@@ -245,41 +245,49 @@ explainAllPkgs opts env (pkg :: rest) =
   in explainAllPkgs opts env rest
 
 -- | 内部：一个包的 explain 输出。
-explainPkg : {r : Row} -> PkgTestOpts -> TEnv.Env -> Package -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) Unit
+explainPkg : {r : Row} -> PkgTestOpts -> TEnv.Env -> Package ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Unit
 explainPkg opts env pkg =
-  do
-    hasTest <- pathExistsDir "${packageDir pkg}/tests"
-    if not hasTest then
+  let
+    hasTest = pathExistsDir "${packageDir pkg}/tests"
+  in if not hasTest then
       pure MkUnit
     else
-      do
-        specsR <- discoverPackageSpecs opts pkg
-        sidecars <- discoverSidecars opts pkg
-        case specsR of
+      let
+        specsR = discoverPackageSpecs opts pkg
+        sidecars = discoverSidecars opts pkg
+      in case specsR of
           ErrC e =>
-            do
-              _ <- consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
-              pure MkUnit
+            let
+              _ = consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
+            in MkUnit
           OkC specs =>
-            do
-              _ <- printModuleSpecs specs
-              _ <-
+            let
+              _ = printModuleSpecs specs
+              _ =
                 if isEmptyList specs then
                   pure MkUnit
                 else
-                  do
-                    srcR <- materializePackage opts pkg specs []
-                    case srcR of
+                  let
+                    srcR = materializePackage opts pkg specs []
+                  in case srcR of
                       ErrC e =>
-                        do
-                          _ <- consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
-                          pure MkUnit
+                        let
+                          _ = consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
+                        in MkUnit
                       OkC src =>
-                        do
-                          _ <- raise $ TDriver.runIO env $ driverOf opts [src]
-                          pure MkUnit
-              _ <- printSidecars sidecars
-              pure MkUnit
+                        let
+                          _ = raise $ TDriver.runIO env $ driverOf opts [src]
+                        in MkUnit
+              _ = printSidecars sidecars
+            in MkUnit
+
+-- | 内部：逐行打印 inventory（保持顺序）。
+printInventoryLines : {r : Row} -> List String ->{ConsoleOp | r} Unit
+printInventoryLines [] = pure MkUnit
+printInventoryLines (line :: rest) =
+  let
+    _ = consolePrint "${line}\n"
+  in printInventoryLines rest
 
 -- | 内部：模块 case 的静态计划。
 printModuleSpec : {r : Row} -> PkgTestSpec ->{ConsoleOp | r} Unit
@@ -348,45 +356,44 @@ executorText : CaseToml.SidecarObserve -> String
 executorText spec = "${spec.soExec.eoExecutor} ${TExec.inputText spec.soExec.eoInput}"
 
 -- | 内部：发现后运行 / 列表。
-runPackagesGo : {r : Row} -> PkgTestOpts -> List Package -> String -> Eff (EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: r) (Check Int)
+runPackagesGo : {r : Row} -> PkgTestOpts -> List Package -> String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runPackagesGo opts pkgs root =
   if opts.pkgInventory then
-    do
-      linesR <- packageInventoryLines pkgs
-      case linesR of
+    let
+      linesR = packageInventoryLines pkgs
+    in case linesR of
         ErrC e => pure (ErrC e)
         OkC ls =>
-          do
-            _ <- mapM (\line => consolePrint "${line}\n") ls
-            pure (OkC 0)
+          let
+            _ = printInventoryLines ls
+          in (OkC 0)
   else
-    do
-      sourcesR <- discoverSources opts pkgs []
-      case sourcesR of
+    let
+      sourcesR = discoverSources opts pkgs []
+    in case sourcesR of
         ErrC e => pure (ErrC e)
         OkC sources =>
           if opts.pkgExplain then
             explainPackages opts pkgs root
           else if opts.pkgListOnly then
-            do
-              let driver = driverOf opts sources
-              _ <- consolePrint "${TDriver.renderList driver}\n"
-              pure (OkC 0)
+            let
+              driver = driverOf opts sources
+              _ = consolePrint "${TDriver.renderList driver}\n"
+            in (OkC 0)
           else
-            do
-              start <- clockNow
-              env <- makeEnv root pkgs
-              _ <- warmBaseStore env
-              let
-                driver = driverOf opts sources
-                total = natToInt (length (TDriver.selectedOf driver).projectCases)
-              results <- raise (TDriver.runIOWith (progressSink driver total) env driver)
-              _ <- printResultSummary driver results
-              if opts.pkgVerbose && not opts.pkgJson then
-                do
-                  end <- clockNow
-                  _ <- consolePrint "\ntotal: ${msBetween start end}ms\n"
-                  pure $ OkC $ TDriver.exitCode driver results
+            let
+              start = clockNow
+              env = makeEnv root pkgs
+              _ = warmBaseStore env
+              driver = driverOf opts sources
+              total = natToInt (length (TDriver.selectedOf driver).projectCases)
+              results = raise (TDriver.runIOWith (progressSink driver total) env driver)
+              _ = printResultSummary driver results
+            in if opts.pkgVerbose && not opts.pkgJson then
+                let
+                  end = clockNow
+                  _ = consolePrint "\ntotal: ${msBetween start end}ms\n"
+                in OkC $ TDriver.exitCode driver results
               else
                 pure $ OkC $ TDriver.exitCode driver results
 
@@ -1731,7 +1738,7 @@ makeDirExclusiveIn : String ->{FsOp} Bool
 makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 
 -- | 内部：原子建目录（缓存锁用）。
-makeDirExclusive : String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Bool
+makeDirExclusive : String ->{TEnv.TestActionOp, TEnv.TestEnv} Bool
 makeDirExclusive path = TEnv.runAction (dropEffHead (makeDirExclusiveIn path))
 
 -- | 内部：等待若干微秒的实际动作行。
@@ -1739,11 +1746,11 @@ sleepMicrosIn : Int ->{ClockOp} Int
 sleepMicrosIn micros = EffClock.clockSleepMicros micros
 
 -- | 内部：等待若干微秒（缓存锁轮询用）。
-sleepMicros : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Unit
+sleepMicros : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 sleepMicros micros =
-  do
-    _ <- TEnv.runAction (dropEffHead (sleepMicrosIn micros))
-    pure MkUnit
+  let
+    _ = TEnv.runAction (dropEffHead (sleepMicrosIn micros))
+  in MkUnit
 
 -- | 内部：缓存锁的副作用原语（与 suite 的 `Build.withBuildLock` 同一协议）。
 buildLockOps : Lock.LockOps [TEnv.TestActionOp, TEnv.TestEnv]
@@ -2000,15 +2007,15 @@ closeIn : Int ->{EffProcess.ProcessOp} Int
 closeIn child = EffProcess.childClose child
 
 -- | 内部：异步启动（cwd / 环境由 argv 里的启动脚本处理）。
-spawnAsync : List String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+spawnAsync : List String ->{TEnv.TestActionOp, TEnv.TestEnv} Int
 spawnAsync argv = TEnv.runAction (dropEffHead (spawnIn argv))
 
 -- | 内部：等待退出码。
-waitAsync : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+waitAsync : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Int
 waitAsync child = TEnv.runAction (dropEffHead (waitIn child))
 
 -- | 内部：关闭会话。
-closeAsync : Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] Int
+closeAsync : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Int
 closeAsync child = TEnv.runAction (dropEffHead (closeIn child))
 
 -- | 内部：轮询墙钟上限（微秒）；`timeout <= 0` 表示不限。
