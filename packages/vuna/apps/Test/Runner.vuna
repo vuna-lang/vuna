@@ -572,7 +572,7 @@ warmBaseStore env =
         declared <- EffEnv.envGetEnv "VUNAC"
         fallback <- EffEnv.envGetEnv "VUNA"
         let compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
-        _ <- EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", compiler, "check", env.envBase]
+        _ <- EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", compiler, "elab", env.envBase]
         pure MkUnit
 
 -- | 内部：构造驱动器选项。
@@ -971,7 +971,7 @@ caseOf cache ctx inputs spec bundle =
 record SideCtx where
   -- | 被测 `vuna`（产品面：CLI 路由与插件发现）。
   sctxVuna : String
-  -- | 编译器（`$VUNAC`：check / pack / compile）。
+  -- | 编译器（`$VUNAC`：elab / build）。
   sctxVunac : String
   -- | 项目（workspace）根。
   sctxRepo : String
@@ -1378,7 +1378,7 @@ runSideObserve sctx cap env sidecar caseTmp observe =
       timeout = effectiveTimeout cap (observeTimeout sidecar exec)
       buildDir = "${caseTmp}/sidecar-build-${strFromInt now}"
       buildAndRunScript =
-        "set -eu\nmkdir -p \"$1\"\n\"$2\" pack --target native --out \"$1\" \"$3\" 1>&2\nbin=$(find \"$1\" -type f -path '*/bin/*' | head -n 1)\n[ -n \"$bin\" ] || { echo 'pack produced no binary' >&2; exit 2; }\nshift 3\nexec \"$bin\" \"$@\""
+        "set -eu\nmkdir -p \"$1\"\n\"$2\" build --target native --out \"$1\" \"$3\" 1>&2\nbin=$(find \"$1\" -type f -path '*/bin/*' | head -n 1)\n[ -n \"$bin\" ] || { echo 'build produced no binary' >&2; exit 2; }\nshift 3\nexec \"$bin\" \"$@\""
       argv =
         if isRun then
           append
@@ -1926,7 +1926,7 @@ bundleBuildDirOf env ctx =
 compilePreparedUnit : PkgTestCache -> PackageContext -> String -> String -> Int -> Eff [TEnv.TestActionOp, TEnv.TestEnv] (Maybe String)
 compilePreparedUnit cache ctx wrapper outDir budget =
   do
-    let argv = [cache.pcVuna, "compile", "--no-print", "--target", "native", wrapper, outDir]
+    let argv = [cache.pcVuna, "build", "--emit-only", "--no-print", "--target", "native", "--out", outDir, wrapper]
     run <- TEnv.hostRun (procReq argv (contextDir ctx) budget outDir)
     if run.procTimedOut then
       pure (Just "timed out after ${strFromInt budget}s (compile)")

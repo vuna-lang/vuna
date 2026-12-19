@@ -14,7 +14,8 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
  → Native.Module（IR → 汇编 → cc）
 ```
 
-唯一装配：`compile` / `build` / `pack` 与语言夹具共用这条链；`check` 只跑精化与代码生成检查。
+唯一装配：`elab` / `build` 与语言夹具共用这条链；`elab` 只跑精化与代码生成检查并写接口
+缓存，`build` 复用同一套精化结果再做 lower / codegen；`build --emit-only` 只产后端文件集。
 
 ## 包
 
@@ -33,8 +34,8 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 
 ## 统一入口
 
-只有一个可执行文件 `vuna`：编译器命令（`check` / `build` / `compile` / `pack` / `help` /
-`version`）与 `test` 同进程分发，没有插件发现、describe 协议或 `VUNA_EXEC_PATH`。
+只有一个可执行文件 `vuna`：编译器命令（`elab` / `build` / `help` / `version`）与 `test`
+同进程分发，没有插件发现、describe 协议或 `VUNA_EXEC_PATH`。
 `prelude` / `base` / `test` 源码分别随安装分发到 vuna home 的
 `lib/vuna/packages/{prelude,base,test}`；编译器与工具运行时从源码加载它们，不再内嵌精化产物。
 
@@ -54,7 +55,7 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
 ```
 
 自举时每一跳的编译器用上一跳随包携带的三个内置库编译当前编译器源码，产物再装入当前仓库的
-三个库源码。判据是 `stage2 == stage3`。发布时 stage2 还必须 `check .` 通过。发布产物只包含
+三个库源码。判据是 `stage2 == stage3`。发布时 stage2 还必须 `elab .` 通过。发布产物只包含
 `vuna` 二进制与 vuna home 数据（prelude/base/test 源码与身份文件），不含 `.s`。锚点只由
 `scripts/release/pin-bootstrap.sh` 更新。
 

@@ -1,6 +1,7 @@
 # 三方仓库的 Nix 入口：把 Vuna 包构建成派生。
 #
-# 只做「摆好依赖 + 调 `vuna pack`」，不重新实现包解析 / 缓存（那些在编译器里）。
+# 只做「摆好依赖 + 调 `vuna build`」，不重新实现包解析 / 缓存（那些在编译器里）。
+# 旧释放编译器仍只认 `pack`（过渡别名见 TODO）。
 # `deps` 的键是 `vuna.toml` 里写的**相对路径**（相对包目录），值是对应的派生；构建时把每个
 # 依赖原样摆到那个相对位置，manifest 不需要改写。`compiler` 是带 `bin/vuna` 的派生。
 { lib }:
@@ -58,8 +59,13 @@ in
         export VUNA_ELAB_FULL=1
         ${concatStringsSep "\n" (mapAttrsToList (k: v: "export ${k}=${v}") env)}
         vuna=${compiler}/bin/vuna
-        "$vuna" pack --target ${target} "$TMPDIR/pkg" --out "$out"
-        # `pack` 按 manifest 的包名安装；pname 不同的时候按调用方给的名字落盘。
+        # 旧锚点 / 旧释放只认 pack；新编译器 pack 是 build 的过渡别名。
+        if "$vuna" help 2>&1 | grep -q 'vuna elab'; then
+          "$vuna" build --target ${target} "$TMPDIR/pkg" --out "$out"
+        else
+          "$vuna" pack --target ${target} "$TMPDIR/pkg" --out "$out"
+        fi
+        # `build` 按 manifest 的包名安装；pname 不同的时候按调用方给的名字落盘。
         if [ ! -f "$out/bin/${pname}" ]; then
           set -- "$out"/bin/*
           if [ "$#" -eq 1 ] && [ -f "$1" ]; then
