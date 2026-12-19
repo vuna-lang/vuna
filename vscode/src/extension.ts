@@ -165,7 +165,7 @@ async function resolveCli(): Promise<CliResolution> {
 
   throw new Error(
     'could not find the vuna executable. Set "vuna.cliPath" or run ' +
-      '`nix build .#vuna --out-link result` from the workspace root.',
+      '`nix build .#src-vuna --out-link result` from the workspace root.',
   );
 }
 

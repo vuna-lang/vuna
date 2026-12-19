@@ -112,7 +112,7 @@ nix develop -c bash bench/run.sh --target all --runs 5 --warmup 2 --check --rati
                                                        # 发布门禁口径：CPU ratio 只判 2×，RSS / 产物尺寸正常阈值
 ```
 
-本地已有固定二进制时可直接复用（先 `nix build .#vuna --out-link result`；`result` 是共享
+本地已有固定二进制时可直接复用（先 `nix build .#src-vuna --out-link result`；`result` 是共享
 out-link，可能指向旧二进制或别的产物，基准读数要求同一二进制、同一口径）：
 
 ```console
@@ -129,7 +129,7 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
   `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
   并只报告，不会静默当通过。
 - 录本机读数：`bash bench/record.sh [--only programs|bootstrap|compiler|artifacts|native]`
-  （先 `nix build .#vuna --out-link result`；native 项另需 `result-native`）。
+  （先 `nix build .#src-vuna --out-link result`；native 项另需 `result-native`）。
   `programs` 用 `--target all --runs 5 --warmup 2`；`--quick` 只做冒烟。录制一律用仓库
   构建的二进制（`bench/record.sh` 把 `result/bin/vuna` 传成 `--compiler`）：直接
   `bash bench/artifact.sh` 会用 PATH 上的 `vuna`，可能命中 profile 里的旧编译器。
