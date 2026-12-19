@@ -39,7 +39,7 @@ import Base.Data.String as String
 --
 -- 不持有「剩余串」（`curS` 始终是原串、偏移递增）是有意的：`decStr` 取子串时用
 -- `strSubstring start len curS` 一次拷贝，其余原子只推进偏移，不做任何字符串拼接。
-export record Cur(..) where
+export newtype Cur(..) where
   curS : String
   curI : Int
 

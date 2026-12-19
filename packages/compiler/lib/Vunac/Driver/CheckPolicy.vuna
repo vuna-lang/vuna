@@ -76,7 +76,7 @@ lookupSeverity code [] = CheckWarn
 lookupSeverity code ((c, sev) :: rest) = if c == code then sev else lookupSeverity code rest
 
 -- | 源码抑制表。
-export record CheckSuppression where
+export newtype CheckSuppression where
   -- | `ignore-file`。
   checkSuppAll : Bool
   -- | `disable` / `enable` 事件：（行, disable?, 目标码）。

@@ -1177,7 +1177,7 @@ mBodyOf d =
     Just b => b
     Nothing => IrInt 0
 
-record HandlerTables where
+newtype HandlerTables where
   htArities : List (String, Int)
   htSigs : List (String, Maybe IrTy)
 

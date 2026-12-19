@@ -18,7 +18,7 @@ export data RowTail(..) : Type where
   RowOpen : Value -> RowTail
 
 -- | 行形态：已知条目 + 尾。条目保持求值时的书写顺序；比较与增删都按集合语义。
-export record RowShape(..) where
+export newtype RowShape(..) where
   -- | 已知条目。
   rowEntries : List Value
   -- | 尾行。

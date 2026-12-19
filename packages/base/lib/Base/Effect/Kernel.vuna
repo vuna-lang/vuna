@@ -226,7 +226,7 @@ usedSmallLimit = 8
 -- `msUsed` 记录续延槽最后一次 resume 的 epoch；槽在段边界回收进 `msFree`，
 -- 旧续延带着旧 epoch，重放时因 epoch 不匹配被拒绝。
 -- `msMasked` 是正在执行 opH 的帧 id：这些帧不接收自己发出的同 (key, name) 请求。
-export record MSt v where
+export newtype MSt v where
   msFrames : Maybe (Frame v)
   msCtx : Maybe (Ctx v)
   msUsed : Used

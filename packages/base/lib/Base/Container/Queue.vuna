@@ -19,7 +19,7 @@ import Base.Class.Num
 import Base.Class.Show
 
 -- | 持久 FIFO 队列；构造器不导出。
-export record Queue a where
+export newtype Queue a where
   -- | 队首一侧：按出队顺序排列。
   queueFront : List a
   -- | 队尾一侧：新元素前插，取空后整体反转成新的 `queueFront`。

@@ -43,7 +43,7 @@ lookupMainKind g (p :: rest) = if firstOf p == g then Just (secondOf p) else loo
 -- | main 的类别 + 行里的内建宿主标签（声明顺序；非 `Eff` main 为空表）。
 -- 标签来自入口 lowering 的同一份提取（`Lowering.Entry.mainRowTags`），与 entry 预装
 -- handler 的口径一致。
-export record MainInfo(..) where
+export newtype MainInfo(..) where
   miKind : String
   miHostTags : List String
 

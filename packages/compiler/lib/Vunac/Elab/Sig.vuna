@@ -106,14 +106,14 @@ quantifyTopKindsWith domOf (n :: rest) scan e sp =
 -- 签名表达式组的**单遍扫描**。原来 `ctx ++ [ty]` 被扫了三遍（自由名、族实参 kind、
 -- 应用次数），每次各认一种节点形态；三个累积器现在是同一次 fold 的三个字段，
 -- 各对应一件事（不是一个策略开关）。
-record SigScan where
+newtype SigScan where
   ssLower : List String
   ssArityList : List (String, Int)
   ssArgKindList : List (String, Expr)
   ssRowTailList : List String
 
 -- | 扫描结果上按名字查的入口。
-record SigScanTbl where
+newtype SigScanTbl where
   stLower : List String
   stArity : HashMap String Int
   stArgKind : HashMap String Expr

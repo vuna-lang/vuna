@@ -18,7 +18,7 @@ import Vunac.Frontend.AstWalk
 import Vunac.Frontend.Cst
 
 -- | 一次宏调用：名字 + 实参个数 + 调用点（树节点身份与区间）。
-export record MacroCall(..) where
+export newtype MacroCall(..) where
   macroCallName : String
   macroCallArity : Int
   macroCallRef : NodeRef

@@ -36,7 +36,7 @@ expandFuelBound : Int
 expandFuelBound = 1073741824
 
 -- | 展开上下文：当前展开点的可见表与模块（`log!` 的 scope / 嵌套宏的定义点）。
-record ExpandCtx where
+newtype ExpandCtx where
   ecEnv : MacroEnv
   ecSite : String
   ecTable : MacroTable

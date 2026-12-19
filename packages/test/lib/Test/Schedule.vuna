@@ -12,7 +12,7 @@ import Base.Effect.Kernel
 
 -- | 一个待调度单元：值 + 预估耗时（毫秒）。值本身只被调用方的桶体解引用，
 -- 调度（LPT 分桶）只看耗时。
-export record Job a where
+export newtype Job a where
   -- | 被调度的值（case 或调用方自己的条目）。
   jobValue : a
   -- | 预估耗时（毫秒；`0` 视为 1，避免除零语义）。

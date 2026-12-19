@@ -52,7 +52,7 @@ icDesc : IcCode -> String
 icDesc IC_FuelExhausted = "阶段燃料耗尽（编译器不变量：阶段必须推进）"
 icDesc IC_InvariantViolated = "编译器内部不变量被破坏"
 
-export record IcEntry(..) where
+export newtype IcEntry(..) where
   icEntryCode : String
   icEntryTemplate : String
   icEntryDesc : String

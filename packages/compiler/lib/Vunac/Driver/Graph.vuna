@@ -18,7 +18,7 @@ export data NodeKind(..) : Type where
   NodeIface : NodeKind
   NodePass : String -> NodeKind
 
-export record GraphNode(..) where
+export newtype GraphNode(..) where
   gnKey : String
   gnKind : NodeKind
   gnDeps : List String
@@ -110,7 +110,7 @@ export data NodeAction(..) : Type where
   NodeHit : NodeAction
   NodeRecompute : NodeAction
 
-export record PlannedNode(..) where
+export newtype PlannedNode(..) where
   pnNode : GraphNode
   pnAction : NodeAction
 
@@ -151,7 +151,7 @@ countMiss (PlannedNode _ NodeRecompute) = 1
 countMiss (PlannedNode _ NodeHit) = 0
 
 -- | 节点 / 边 / 外部缺口计数（观测用；不参与调度）。
-export record GraphStats(..) where
+export newtype GraphStats(..) where
   gsNodes : Int
   gsEdges : Int
   gsExternal : Int

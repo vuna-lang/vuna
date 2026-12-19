@@ -65,7 +65,7 @@ import Vunac.Elab.Types
 -- `concatMapEff`）；这里不再各留一份同形实现。
 
 -- | `vuna elab` 的检查面。多个 flag 可叠加；CLI 默认只开 `--lib`。
-export record CheckScopes(..) where
+export newtype CheckScopes(..) where
   csLib : Bool
   csApp : Bool
   csTests : Bool
@@ -1445,7 +1445,7 @@ cleanForWrite memo wantWarnings ctx mods =
         )
 
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
-export record SplitInputs(..) where
+export newtype SplitInputs(..) where
   siClosure : List ClosureMod
   siDepIfaces : Maybe (List ElabUnit)
 

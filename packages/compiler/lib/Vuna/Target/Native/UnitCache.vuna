@@ -10,7 +10,7 @@ import Vunac.Common.Encoding
 import Vuna.Target.Native.Model
 
 -- | native 模块产物：键、`.s` 原文、闭包、运行时引用、runtime 片段。
-export record NativeUnitCache(..) where
+export newtype NativeUnitCache(..) where
   nucKey : String
   nucText : String
   nucClosures : List NativeClosure

@@ -195,7 +195,7 @@ closureWeightsForSources ctx mods (path :: rest) =
 -- 时填 `euDepHashes` 用）；
 -- `tcNeeded`：本次 buffer 的 import 闭包（含本包模块名）——buffer 引入新依赖时据此失效；
 -- `tcStats`：校验面（依赖模块源文件的 (路径, 内容哈希, mtime, size)）。
-export record ToolContext(..) where
+export newtype ToolContext(..) where
   tcDepIfaces : List ElabUnit
   tcDepHashes : List (String, String)
   tcNeeded : List String

@@ -152,7 +152,7 @@ rangeGo lo hi (Node _ k v l r) acc =
     rangeGo lo hi l ((k, v) :: rangeGo lo hi r acc)
 
 -- | 有序持久映射：AVL 树根 + 元素计数；构造器不导出。
-export record TreeMap k v where
+export newtype TreeMap k v where
   -- | AVL 树根。
   treeMapRoot : Tree k v
   -- | 键值对个数（`size` 的 O(1) 来源）。

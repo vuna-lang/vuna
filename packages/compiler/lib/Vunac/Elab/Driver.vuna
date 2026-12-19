@@ -134,7 +134,7 @@ elabSigDictBinders globals ec tyTerm ctxExprs sp =
 -- body 精化时，调用点的字典实参在类参数还没解出时被延迟成 `Constraint`（裸 meta）；
 -- 若签名声明了 `C a`，这些目标应解到声明的 `_ctx<k>` binder，而不是再被
 -- `liftFreeDictGoals` 提升成新的隐式参数。目标域与 binder 类型 conv 相等即命中。
-record DeclDictBinder where
+newtype DeclDictBinder where
   declDictName : String
   declDictLevel : Int
   declDictDom : Value
@@ -166,7 +166,7 @@ solveDeclaredDictGoals ec ty body =
             solved = solveDeclaredDictGoalsGo ec binders (ecPendingList ec) [] []
           in (applyDeclaredDictSubsts (firstOf solved) body, secondOf solved)
 
-record DictSubst where
+newtype DictSubst where
   dictSubstMeta : Int
   dictSubstName : String
   dictSubstQ : Int
@@ -831,7 +831,7 @@ elabProgramGoWith startEc startGlobals records decls =
 
 -- 精化到「定义体 + 实例体」完成的状态。收尾校验（未解洞/用量/终止性）与工具查询
 -- （洞目标）都从这里分叉：未解洞只让 strict 收尾失败；`goalsOfProgramTolerant` 仍可读 goals。
-record ElabCore where
+newtype ElabCore where
   coreDatas : List DtData
   coreEc : Ec
   coreDefs : List DtDef
@@ -1416,7 +1416,7 @@ findGoal m (g :: rest) = if g.dtGoalMeta == m then Just g else findGoal m rest
 
 -- 面向工具链的洞目标查询（LSP hover 用）。
 -- `dtGoalInfoName` 是洞的显示名（`_` = 匿名 → `""`；`?name` → `"?name"`）。
-export record DtGoalInfo(..) where
+export newtype DtGoalInfo(..) where
   dtGoalInfoSpan : Span
   dtGoalInfoGoal : String
   dtGoalInfoCtx : List (String, String)
@@ -1449,7 +1449,7 @@ goalSplitsGo ec ((name, ty) :: rest) idx depth =
     Nothing => goalSplitsGo ec rest (idx + 1) depth
 
 -- | 局部 binder 的查询结果（span + 名字 + 已渲染的推断类型）。
-export record DtLocalBindInfo(..) where
+export newtype DtLocalBindInfo(..) where
   dtLocalInfoName : String
   dtLocalInfoSpan : Span
   dtLocalInfoType : String
@@ -1464,7 +1464,7 @@ localBindInfoOf ec b =
   in DtLocalBindInfo b.dtLocalBindName b.dtLocalBindSpan (showValueAt depth v2)
 
 -- | 一次工具查询的产物：洞目标 + 局部 binder 类型。
-export record DtElabInfo(..) where
+export newtype DtElabInfo(..) where
   dtElabGoals : List DtGoalInfo
   dtElabLocals : List DtLocalBindInfo
 

@@ -31,7 +31,7 @@ import Vuna.Ir.RuntimeContract
 --
 -- 「程序级表」在 N 次单元 lowering 之间是常量：放在 `LwEnv` 里只算一次
 -- （split 路径每个模块都用同一份）。单元内可变量只有 fresh 计数（`LwSt`）。
-export record LwEnv where
+export newtype LwEnv where
   lwShared : IrShared
   -- 运行时族（Bool / Nat 族已被过滤，不进运行时表示）。
   lwDatas : List DtData

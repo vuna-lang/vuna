@@ -140,7 +140,7 @@ splitDataOwnerEntriesOf owner decls =
 -- | 一个 codegen 单元（模块 / 入口）的归属表。归属来源只有两种：源码模块的已解析
 -- 声明，或接口模块的闭合产物。`unitOwnerDeclNames` 只服务「声明身份可归属」断言，
 -- 接口模块没有源码声明（空表，接口在写侧已经验过）。
-export record UnitOwners(..) where
+export newtype UnitOwners(..) where
   unitOwnerName : String
   unitOwnerDeclNames : List String
   unitOwnerDefs : List (String, String)
@@ -189,7 +189,7 @@ export moduleTerminationContext : List Decl -> Check (List Decl)
 moduleTerminationContext decls =
   Vunac.Common.Check.bind (expandDerivings decls) (\ds => OkC (terminationContext ds))
 
-export record SplitMeta(..) where
+export newtype SplitMeta(..) where
   smDefOwners : List (String, String)
   smDataOwners : List (String, String)
   smKnownModules : List String

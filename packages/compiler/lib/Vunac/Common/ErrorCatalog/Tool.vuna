@@ -48,7 +48,7 @@ toolDesc : ToolCode -> String
 toolDesc TOOL_Error = "工具命令失败（参数/输入/环境）"
 
 -- | TOOL_ 目录条目：码 + 模板 + 说明。
-export record ToolEntry(..) where
+export newtype ToolEntry(..) where
   toolEntryCode : String
   toolEntryTemplate : String
   toolEntryDesc : String

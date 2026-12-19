@@ -45,7 +45,7 @@ export data ReportKind(..) : Type where
   ReportNone : ReportKind
 
 -- | 驱动器选项：选择与执行条件 + 分片 + 报告形态 + 允许失败清单。
-export record DriverOpts where
+export newtype DriverOpts where
   -- | 引擎选择条件。
   driverEngine : EngineOpts
   -- | `Just (i, n)`：只跑第 i 片（按耗时 LPT 均衡）。
@@ -82,7 +82,7 @@ export withQuiet : Bool -> DriverOpts -> DriverOpts
 withQuiet quiet d = { d | driverQuiet = quiet }
 
 -- | 驱动器：选项 + 来源 + 两处适配闭包。
-export record Driver where
+export newtype Driver where
   -- | 选项。
   driverOpts : DriverOpts
   -- | 来源（按加入顺序）。

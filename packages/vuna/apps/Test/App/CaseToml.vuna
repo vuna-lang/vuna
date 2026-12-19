@@ -15,14 +15,14 @@ import Test.Exec as TExec
 import Test.Expect
 
 -- | 一条侧车观测：执行器输入 + 期望。
-export record SidecarObserve where
+export newtype SidecarObserve where
   -- | 执行器名、参数与单步策略。
   soExec : TExec.ExecObserve
   -- | 看什么。
   soExpect : List Expect
 
 -- | 一个侧车 case。
-export record Sidecar where
+export newtype Sidecar where
   -- | case 名。
   scName : String
   -- | case 目录（绝对路径）。
@@ -386,7 +386,7 @@ splitFirstSpace spec =
     [] => (spec, "")
 
 -- | 内部：跨观测断言（`[cross]`）。
-record CrossSpec where
+newtype CrossSpec where
   crossExpects : List Expect
   crossErrors : List String
 

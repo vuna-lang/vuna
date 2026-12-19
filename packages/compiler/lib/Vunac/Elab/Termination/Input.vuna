@@ -47,7 +47,7 @@ dictGroupKey dictSym method = "${dictSym}#${method}"
 -- 投影定义由 `Elab.Class.projectionDefs` 生成，形状固定：
 --   `\p.. => \_d => \x.. => case _d of MkDict_C f0..fn => f_k x..`
 -- 只按形状识别（不猜名字前缀规则），拿到「这个全局名是哪个类的第几个方法」。
-record ProjEntry where
+newtype ProjEntry where
   peName : String
   peCtor : String
   peField : Int
@@ -55,7 +55,7 @@ record ProjEntry where
 export peNameOf : ProjEntry -> String
 peNameOf p = p.peName
 
-record DefShape where
+newtype DefShape where
   dsName : String
   -- | 擦除实参丢弃之后，还要跳过的隐式（非擦除）前缀个数：ctx 字典参数。
   dsPrefix : Int
@@ -66,7 +66,7 @@ record DefShape where
 --
 -- 翻译一个体时会对**每个全局调用**查投影表与签名形状；原先这些是 `List` 线性扫描，
 -- 14k 定义的整包上「每次调用扫一遍全部 def 形状」是平方级开销。表一次建好，热路径只查。
-record ConvTables where
+newtype ConvTables where
   ctProjs : HashMap String ProjEntry
   -- | 投影名集合（判断「这个定义是投影本身」）。
   ctProjNames : HashMap String Bool
@@ -81,7 +81,7 @@ record ConvTables where
   ctFields : HashMap String (List String)
 
 -- | 调用点改写与参数对齐所需的全部上下文。
-record ConvCtx where
+newtype ConvCtx where
   ccTbl : ConvTables
   -- | 合成节点的 span：Core 的调用节点没有 span，统一用定义自身的声明位置，
   -- 终止性诊断的 label 因此落在定义上（而不是像源码层那样落在调用点）。
@@ -91,7 +91,7 @@ record ConvCtx where
 -- 入口
 -- ---------------------------------------------------------------
 -- | 一组分析组：组名 + 参数名 + 体。
-record Group where
+newtype Group where
   grName : String
   grParams : List String
   grBody : Expr

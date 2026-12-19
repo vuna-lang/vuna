@@ -19,14 +19,14 @@ import Vunac.Frontend.AstWeight
 
 -- | 一条 record 字段的结构化元数据。`recordFieldIndex` 是声明序号（也是降级后
 -- 构造子里的位置参数序号）；`recordFieldType` 带源码 span 供接口与诊断使用。
-export record RecordFieldMeta(..) where
+export newtype RecordFieldMeta(..) where
   recordFieldName : String
   recordFieldType : Expr
   recordFieldIndex : Int
 
 -- | 一条 record 声明的结构化元数据（名字 / 参数 / 字段表 / 派生 / 构造子 / 线性标记）。
 -- 进 iface 后工具与下游包按字段表查表，不再依赖前缀约定或重跑源码解析。
-export record RecordMeta(..) where
+export newtype RecordMeta(..) where
   recordMetaName : String
   recordMetaParams : List String
   recordMetaFields : List RecordFieldMeta
