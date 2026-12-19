@@ -386,7 +386,7 @@ isArgReg r =
   sameReg r Rdi || sameReg r Rsi || sameReg r Rdx || sameReg r Rcx || sameReg r R8 || sameReg r R9
 
 -- | 入口由 ABI 参数寄存器绑定的**标量**槽偏移（帧里记的事实，不看产出的指令）。
-argBindOffs : Frame -> List Int -> List (Int, Reg)
+argBindOffs : {scope : Type} -> (Frame scope) -> List Int -> List (Int, Reg)
 argBindOffs f scalars =
   filter
     (\p => memIntList (firstOf p) scalars)
@@ -418,7 +418,7 @@ identityArgRepsAll binds instrs =
 straightPromoteMin : Int
 straightPromoteMin = 4
 
-export promoteLoops : Frame -> List Instr -> RegPlan
+export promoteLoops : {scope : Type} -> (Frame scope) -> List Instr -> RegPlan
 promoteLoops frame instrs =
   let
     scalarOffs =
