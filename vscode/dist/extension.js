@@ -77,7 +77,7 @@ async function resolveCli() {
       return { command: candidate.command, origin: candidate.origin, version: result.version };
     }
   }
-  throw new Error('could not find the vuna executable. Set "vuna.cliPath" or run `nix build .#vuna --out-link result` from the workspace root.');
+  throw new Error('could not find the vuna executable. Set "vuna.cliPath" or run `nix build .#src-vuna --out-link result` from the workspace root.');
 }
 async function runVuna(args) {
   const resolution = await resolveCli();

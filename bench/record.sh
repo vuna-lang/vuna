@@ -11,7 +11,7 @@
 #   bash bench/record.sh --quick         # programs 用 runs=1/warmup=0
 #   bash bench/record.sh --out DIR       # 指定输出目录（默认 $VUNA_READINGS_LOCAL_DIR）
 #
-# 需要固定的 vuna 二进制（默认 ./result/bin/vuna；先 `nix build .#vuna --out-link result`）。
+# 需要固定的 vuna 二进制（默认 ./result/bin/vuna；先 `nix build .#src-vuna --out-link result`）。
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -88,7 +88,7 @@ selected() {
   esac
 }
 
-[ -x "$VUNA_BIN" ] || die "vuna not found: $VUNA_BIN（先 nix build .#vuna --out-link result）"
+[ -x "$VUNA_BIN" ] || die "vuna not found: $VUNA_BIN（先 nix build .#src-vuna --out-link result）"
 VUNA_BIN=$(cd "$(dirname "$VUNA_BIN")" && pwd)/$(basename "$VUNA_BIN")
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
