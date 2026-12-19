@@ -76,7 +76,6 @@ modules = [
   "Base.Class.Convert",
   "Base.Class.Enumerate",
   "Base.Class.Eq",
-  "Base.Class.Field",
   "Base.Class.Foldable",
   "Base.Class.FromInt",
   "Base.Class.FromString",
