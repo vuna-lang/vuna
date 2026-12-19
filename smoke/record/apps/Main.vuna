@@ -1,0 +1,23 @@
+import Base
+import Base.Effect.Core as Eff
+import Base.Effect.Console as EffConsole
+
+record R where
+  b : Int
+  a : Int
+  c : Int
+
+mk : R
+mk = R { b = 2, a = 1, c = 3 }
+
+pat : R -> Int
+pat r =
+  case r of
+    R { c = x, a = y, b = z } => x * 100 + y * 10 + z
+
+main : Eff [ConsoleOp] Int
+main =
+  do
+    let u = { mk | b = 20 }
+    _ <- consolePrint "${u.a} ${u.b} ${u.c} ${pat mk}\n"
+    pure 0
