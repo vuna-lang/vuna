@@ -929,8 +929,8 @@ insertAt n xs ys =
       [] => xs
       y :: rest => y :: insertAt (n - 1) xs rest
 
--- | prologue 压了 callee-saved 之后，`[rbp+正偏移]` 的来参区整体上移。
---   只改正偏移；帧槽是负偏移，不动。
+-- | prologue 压了 callee-saved 之后，走栈实参区整体上移：`ArgRef` 的槽序号加上
+--   保存字节数 / 8。帧槽是负偏移，不动。
 shiftPositiveOffsets : Int -> List Instr -> List Instr
 shiftPositiveOffsets bytes = map (shiftInstrOff bytes)
 
@@ -943,8 +943,8 @@ shiftInstrOff bytes ((IOp (ICmov cc r a))) = (IOp (ICmov cc r (shiftOperandOff b
 shiftInstrOff _ i = i
 
 shiftOperandOff : Int -> Operand -> Operand
-shiftOperandOff bytes (OpMem (PtrRef Rbp off)) =
-  if off > 0 then OpMem (PtrRef Rbp (off + bytes)) else OpMem (PtrRef Rbp off)
+shiftOperandOff bytes (OpMem (ArgRef slot)) =
+  OpMem (ArgRef (slot + natFromInt (bytes / 8)))
 shiftOperandOff _ o = o
 
 isScalarCls : NCls -> Bool

@@ -705,7 +705,7 @@ tailStackArgMoves : Int -> Int -> List Slot -> List Instr
 tailStackArgMoves _ _ [] = []
 tailStackArgMoves regs i (slot :: rest) =
   append
-    [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot))), (IOp (IMov (OpMem (PtrRef Rbp (16 + 8 * (i - regs)))) (OpReg Rax)))]
+    [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot))), (IOp (IMov (OpMem (ArgRef (natFromInt (i - regs)))) (OpReg Rax)))]
     (tailStackArgMoves regs (i + 1) rest)
 
 -- | 尾调用：栈实参搬进来参区 → 装参数寄存器 → 拆本帧 → `jmp`。
@@ -725,11 +725,11 @@ tailCallSlotsInstrs label slots =
 -- ---------------------------------------------------------------
 -- | 帧里**从不被写**的槽（死存储删除留下的洞）。保守扫根会把洞里的陈旧值当指针，
 --   所以 prologue 要把它们清 0。
-holesOf : Frame -> List Instr -> List Int
+holesOf : Frame -> List Instr -> List Nat
 holesOf f body = unwrittenSlots (frameBytes f) body
 
 -- | 封帧之后的完整函数体：保存 callee-saved、建帧（含清洞）、体。
-frameBodyOf : Frame -> List Int -> List Instr -> List Instr
+frameBodyOf : Frame -> List Nat -> List Instr -> List Instr
 frameBodyOf f holes body =
   append (Regs.prologueOf f.frSaved) (append (nativePrologueOf (frameBytes f) holes) body)
 
@@ -745,14 +745,14 @@ closureArgLoad : Int -> List Instr
 closureArgLoad i =
   case argRegAt (i + 1) of
     Just reg => [(IOp (IMov (OpReg Rax) (OpReg reg)))]
-    Nothing => [(IOp (IMov (OpReg Rax) (OpMem $ PtrRef Rbp $ nativeStackArgOff (i + 1))))]
+    Nothing => [(IOp (IMov (OpReg Rax) (OpMem (ArgRef (natFromInt (i + 1 - nativeMaxArgs))))))]
 
 -- | 函数值 wrapper：把闭包实参搬进本帧槽，再按标准 ABI 调目标函数。
 --   每个（函数 / 运行时符号）只生成一次，标签由 `Native.Abi` 的命名派生。
 valueWrapperFunc : List String -> String -> Int -> String -> NativeFunc
 valueWrapperFunc modPath label arity target =
   if arity <= length closureArgRegs then
-    NativeFunc label 0 (append (wrapperShifts arity) [(IOp (IJmp target))]) modPath
+    NativeFunc label frameSizeZero (append (wrapperShifts arity) [(IOp (IJmp target))]) modPath
   else
     let
       -- 无栈帧 wrapper：闭包 ABI 的实参寄存器（`rsi..r9`）整体下移一格就是标准 ABI
@@ -763,7 +763,7 @@ valueWrapperFunc modPath label arity target =
       frame = secondOf p
       loads = concatMap (\x => x) (mapIdx (\i, sl => append (closureArgLoad i) [(IOp (IMov (OpMem $ slotMem sl) (OpReg Rax)))]) slots)
       body = append loads (tailCallSlotsInstrs target slots)
-    in NativeFunc label (frameBytes frame) (frameBodyOf frame (holesOf frame body) body) modPath
+    in NativeFunc label (frameSizeOfBytes (frameBytes frame)) (frameBodyOf frame (holesOf frame body) body) modPath
 
 -- | 闭包 ABI → 标准 ABI 的实参搬运（`arity <= 5` 时全在寄存器里）。
 wrapperShifts : Int -> List Instr
@@ -1285,7 +1285,7 @@ staticPartialApply st keyBase target arity args =
           codeLabel = "vuna_partial_shim_" ++ key
           cloLabel = "vuna_static_partial_" ++ key
           body = append (receivedMoves (length args) (arity - length args)) (append (capturedMoves 0 imms) [(IOp (IJmp target))])
-          st1 = if hasFuncLabel codeLabel st.fgLams then st else { st | fgLams = append st.fgLams [NativeFunc codeLabel 0 body st.fgModule] }
+          st1 = if hasFuncLabel codeLabel st.fgLams then st else { st | fgLams = append st.fgLams [NativeFunc codeLabel frameSizeZero body st.fgModule] }
           st2 = if hasNativeClosure cloLabel st1.fgStatics then st1 else { st1 | fgStatics = append st1.fgStatics [NativeClosure cloLabel codeLabel (arity - length args)] }
         in Just ([(IOp (ILea Rax cloLabel))], st2)
       Nothing => Nothing
@@ -3100,7 +3100,7 @@ genLamValue fuel st bs body =
                         lamRegs = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole lamBody
                         frame = firstOf lamRegs
                         lamInstrs = append (Passes.cacheSlots $ Passes.setcc $ Passes.cleanup $ secondOf lamRegs) (Regs.epilogueOf frame.frSaved)
-                        lamFunc = NativeFunc lamName (frameBytes frame) (frameBodyOf frame (holesOf frame lamInstrs) lamInstrs) st.fgModule
+                        lamFunc = NativeFunc lamName (frameSizeOfBytes (frameBytes frame)) (frameBodyOf frame (holesOf frame lamInstrs) lamInstrs) st.fgModule
                         lams = append st1.fgLams (append stF.fgLams [lamFunc])
                       in if ncap == 0 then
                         let
@@ -3698,7 +3698,7 @@ bindArgsGo body (b :: rest) i st =
     src =
       case argReg of
         Just reg => [(IOp (IMov (OpReg Rax) (OpReg reg)))]
-        Nothing => [(IOp (IMov (OpReg Rax) (OpMem $ PtrRef Rbp $ nativeStackArgOff i)))]
+        Nothing => [(IOp (IMov (OpReg Rax) (OpMem (ArgRef (natFromInt (i - nativeMaxArgs))))))]
     slotP = freshSlot st
     slot = firstOf slotP
     st1 = secondOf slotP
@@ -3946,7 +3946,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
             -- 零槽、无调用 / syscall 的叶子函数不建帧：GC 在分配点才发生，这种函数
             -- 既无栈根也没有需要扫描的帧。两条路径各自只计算自己用得到的收尾。
             frameless = frame.frSlots == 0 && listLengthI frame.frSaved == 0 && not (hasCallInstr core)
-            frameBytesV = if frameless then 0 else frameBytes frame
+            frameSizeV = if frameless then frameSizeZero else frameSizeOfBytes (frameBytes frame)
             ownerSet = if obsSites then [(IOp (IMov (OpReg Rax) (OpImm ownerIdx))), (IOp (IMov (OpRip allocOwnerLabel) (OpReg Rax)))] else []
             mainBody =
               if frameless then
@@ -3958,7 +3958,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                   instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
                   holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
                 in append ownerSet $ frameBodyOf frame holes instrs
-            mainF = NativeFunc (nativeFuncLabel name) frameBytesV mainBody modPath
+            mainF = NativeFunc (nativeFuncLabel name) frameSizeV mainBody modPath
           in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
       )
   else
@@ -3992,7 +3992,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                         instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
                         holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
                         ownerSet = if obsSites then [(IOp (IMov (OpReg Rax) (OpImm ownerIdx))), (IOp (IMov (OpRip allocOwnerLabel) (OpReg Rax)))] else []
-                        mainF = NativeFunc (nativeFuncLabel name) (frameBytes frame) (append ownerSet $ frameBodyOf frame holes instrs) modPath
+                        mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append ownerSet $ frameBodyOf frame holes instrs) modPath
                       in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
                   )
             )
@@ -4811,7 +4811,7 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
     obsFlushInstrs = if needs.inObs then [ICall (nativeRtLabel "obs_exit_flush")] else []
   in NativeFunc
     nativeEntryLabel
-    0
+    frameSizeZero
     (append [(IOp (IBinReg "xor" Rbp (OpReg Rbp)))] $ append captureArgs $ append allocSitesSetup $ append initHeap $ append initLimits $ append allocFastSetup $ append callMain $ append printer $ append obsFlushInstrs $ append gcProbeEndInstrs exitInstrs)
     (modulePathOf mainName)
 
@@ -4844,7 +4844,7 @@ nlistMaxArityOf (Just lf) fams =
 
 -- | 一个桥接运行时函数：固定 prologue/epilogue（结果在 rax，体内不写 `ret`）。
 -- | 同 `bridgeFn`，但把体内 `IRet` 改写成跳到尾部（单出口，与 `Native.Runtime.rtFunc` 同语义）。
-bridgeFnExits : String -> Int -> List Instr -> NativeFunc
+bridgeFnExits : String -> Nat -> List Instr -> NativeFunc
 bridgeFnExits name slots body =
   let
     endLabel = "${nativeRtLabel name}_end"
@@ -4855,14 +4855,14 @@ mapRetToLocal label [] = []
 mapRetToLocal label ((IOp IRet) :: rest) = (IOp (IJmp label)) :: mapRetToLocal label rest
 mapRetToLocal label (i :: rest) = i :: mapRetToLocal label rest
 
-bridgeFn : String -> Int -> List Instr -> NativeFunc
+bridgeFn : String -> Nat -> List Instr -> NativeFunc
 bridgeFn name slots body =
   let
     frame = frameWithSlots slots 0
     instrs = append body nativeEpilogue
   in NativeFunc
     (nativeRtLabel name)
-    (frameBytes frame)
+    (frameSizeOfBytes (frameBytes frame))
     (frameBodyOf frame (holesOf frame instrs) instrs)
     nativeRuntimeModule
 
@@ -4874,9 +4874,9 @@ getArgsFn : NListDesc -> NativeFunc
 getArgsFn d =
   let
     cell = nlistCellBytes d
-    acc = 0
-    idx = 1
-    s = 2
+    acc = natFromInt 0
+    idx = natFromInt 1
+    s = natFromInt 2
   in bridgeFnExits
     "getArgs"
     3
@@ -4973,10 +4973,10 @@ strUnpackFn : NListDesc -> NativeFunc
 strUnpackFn d =
   let
     cell = nlistCellBytes d
-    s = 0
-    acc = 1
-    i = 2
-    b = 3
+    s = natFromInt 0
+    acc = natFromInt 1
+    i = natFromInt 2
+    b = natFromInt 3
   in bridgeFn
     "strUnpack"
     4
@@ -4986,11 +4986,11 @@ strUnpackFn d =
 strPackFn : NListDesc -> NativeFunc
 strPackFn d =
   let
-    lst = 0
-    cur = 1
-    n = 2
-    out = 3
-    idx = 4
+    lst = natFromInt 0
+    cur = natFromInt 1
+    n = natFromInt 2
+    out = natFromInt 3
+    idx = natFromInt 4
   in bridgeFn
     "strPack"
     5
@@ -5000,13 +5000,13 @@ strPackFn d =
 strConcatManyFn : NListDesc -> NativeFunc
 strConcatManyFn d =
   let
-    lst = 0
-    cur = 1
-    total = 2
-    out = 3
-    idx = 4
-    src = 5
-    len = 6
+    lst = natFromInt 0
+    cur = natFromInt 1
+    total = natFromInt 2
+    out = natFromInt 3
+    idx = natFromInt 4
+    src = natFromInt 5
+    len = natFromInt 6
   in bridgeFn
     "strConcatMany"
     7
@@ -5017,11 +5017,11 @@ arrayFromListFn : NListDesc -> NativeFunc
 arrayFromListFn d =
   let
     _cell = nlistCellBytes d
-    lst = 0
-    cur = 1
-    n = 2
-    arr = 3
-    idx = 4
+    lst = natFromInt 0
+    cur = natFromInt 1
+    n = natFromInt 2
+    arr = natFromInt 3
+    idx = natFromInt 4
   in bridgeFn
     "arrayFromList"
     5
@@ -5032,11 +5032,11 @@ arrayToListFn : NListDesc -> NativeFunc
 arrayToListFn d =
   let
     cell = nlistCellBytes d
-    arr = 0
-    n = 1
-    i = 2
-    acc = 3
-    elem = 4
+    arr = natFromInt 0
+    n = natFromInt 1
+    i = natFromInt 2
+    acc = natFromInt 3
+    elem = natFromInt 4
   in bridgeFn
     "arrayToList"
     5
@@ -5059,18 +5059,18 @@ strSubstTemplateFn : NListDesc -> NativeFunc
 -- 第二遍：填充
 strSubstTemplateFn d =
   let
-    tmpl = 0
-    args = 1
-    n = 2
-    na = 3
-    total = 4
-    i = 5
-    j = 6
-    k = 7
-    out = 8
-    oidx = 9
-    arg = 10
-    len = 11
+    tmpl = natFromInt 0
+    args = natFromInt 1
+    n = natFromInt 2
+    na = natFromInt 3
+    total = natFromInt 4
+    i = natFromInt 5
+    j = natFromInt 6
+    k = natFromInt 7
+    out = natFromInt 8
+    oidx = natFromInt 9
+    arg = natFromInt 10
+    len = natFromInt 11
   in bridgeFn
     "strSubstTemplate"
     12
