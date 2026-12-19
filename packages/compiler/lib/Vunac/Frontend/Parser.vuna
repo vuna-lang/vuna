@@ -1167,7 +1167,27 @@ parseDataExport : Bool -> PState -> DeclStart -> Check (ParsedDecl, PState)
 parseDataExport lin st ds = parseDataExportLike "data" DataPlain lin st ds
 
 parseNewtypeExport : Bool -> PState -> DeclStart -> Check (ParsedDecl, PState)
-parseNewtypeExport lin st ds = parseDataExportLike "newtype" DataNewtype lin st ds
+parseNewtypeExport lin st ds =
+  Vunac.Common.Check.bind (expectKw st "newtype") (
+      \st1 =>
+        Vunac.Common.Check.step (expectDottedIdent st1) (
+            \name, st2 =>
+              Vunac.Common.Check.step (parseParams (stateFuel st2) st2) (
+                  \params, st3 =>
+                    Vunac.Common.Check.step (parseOptionalMembers st3) (
+                        \members, st3b =>
+                          if atKw st3b "where" then
+                            Vunac.Common.Check.step (parseNewtypeFieldBody lin name params st3b ds) (
+                                \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
+                              )
+                          else
+                            Vunac.Common.Check.step (parseDataDeclAfterHead DataNewtype lin name params st3b ds) (
+                                \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
+                              )
+                      )
+                )
+          )
+    )
 
 parseDataExportLike : String -> DataKind -> Bool -> PState -> DeclStart -> Check (ParsedDecl, PState)
 parseDataExportLike kw kind lin st ds =
@@ -1810,7 +1830,38 @@ parseData : Bool -> PState -> DeclStart -> Check (Decl, PState)
 parseData lin st ds = parseDataLike "data" DataPlain lin st ds
 
 parseNewtype : Bool -> PState -> DeclStart -> Check (Decl, PState)
-parseNewtype lin st ds = parseDataLike "newtype" DataNewtype lin st ds
+parseNewtype lin st ds =
+  Vunac.Common.Check.bind (expectKw st "newtype") (
+      \st1 =>
+        Vunac.Common.Check.step (expectDottedIdent st1) (
+            \name, st2 =>
+              Vunac.Common.Check.step (parseParams (stateFuel st2) st2) (
+                  \params, st3 =>
+                    if atKw st3 "where" then
+                      parseNewtypeFieldBody lin name params st3 ds
+                    else
+                      parseDataDeclAfterHead DataNewtype lin name params st3 ds
+              )
+          )
+    )
+
+-- `newtype Name params where` + 缩进字段：与 record 字段语法共用同一份记录精化/布局。
+parseNewtypeFieldBody : Bool -> String -> List String -> PState -> DeclStart -> Check (Decl, PState)
+parseNewtypeFieldBody lin name params st ds =
+  Vunac.Common.Check.bind (expectKw st "where") (
+      \st1 =>
+        Vunac.Common.Check.step (parseFields st1) (
+            \fields, st2 =>
+              Vunac.Common.Check.step (parseDeriving st2) (
+                  \dv, st3 =>
+                    Vunac.Common.Check.step (parseMetricClause st3) (
+                        \mkind, st4 =>
+                          case dv of
+                            (derivings, via) => OkC (DRecord name params fields derivings via lin mkind (declRefAt st ds st4), st4)
+                      )
+              )
+        )
+    )
 
 -- `data` / `newtype` 共用头部与 `=` / `: kind where` 两种体。
 parseDataLike : String -> DataKind -> Bool -> PState -> DeclStart -> Check (Decl, PState)
