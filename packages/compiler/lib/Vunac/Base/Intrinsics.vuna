@@ -1136,7 +1136,6 @@ baseIntrinsics =
       (IPi "u" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IFun (IVar "u") (IVar "a")) $ IFun (IVar "u") $ IVar "b")
       OpNone
       True,
-    Intrinsic RtEffectSelf (IPi "a" $ IPi "b" $ IFun (IFun IInt (IVar "a")) $ IVar "b") OpNone True,
     Intrinsic RtCleanupPush (IFun (IFun IInt IInt) IInt) OpNone True,
     Intrinsic RtCleanupPop (IFun IInt IInt) OpNone True,
     Intrinsic RtFail (IPi "a" $ IFun IStr $ IVar "a") OpNone True,
@@ -1413,7 +1412,6 @@ effIntrinsicNames =
     "prim_effectPerformId",
     "effectId",
     "prim_effectHandleId",
-    "prim_effectSelf",
     "prim_cleanupPush",
     "prim_cleanupPop"
   ]
