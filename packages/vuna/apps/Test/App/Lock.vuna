@@ -8,7 +8,6 @@ import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.Unit
-import Base.Effect.Core
 
 -- | 抢锁 / 释放需要的副作用原语（各自的行由调用方补齐）。
 -- record 参数不能带 kind，按 `Duplex` 的形状用索引数据类型。

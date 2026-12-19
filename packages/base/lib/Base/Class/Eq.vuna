@@ -1,6 +1,6 @@
 module Base.Class.Eq where
 
-import Core
+import Prelude
 
 instance Eq Bool where
   (==) True True = True

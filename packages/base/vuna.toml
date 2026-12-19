@@ -1,12 +1,12 @@
-# vuna-base：标准库包（编译器与用户程序的第一个依赖）。
+# vuna-base：标准库包（编译器与用户程序的第一个显式依赖）。
 [package]
 name = "vuna-base"
-# `Core` 是编译器内建层，对每个模块自动可见（不需要 `[dependencies] core`）；
-# base 自己的模块靠显式 `import Core` 使用内建类型与 class，Base 门面供依赖方自动注入。
+# `Prelude` 是编译器隐式内建模块，对每个模块自动可见；
+# base 自己的模块显式 `import Prelude` 使用内建类型与 class，Base 门面供依赖方自动注入。
 
 
 # 标准库的模块面就是公开面：所有 `Base.*` 模块都可跨包 import（叶子模块不设隐藏边界）。
-# 门面（`Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Core/.Pure)`）
+# 门面（`Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Kernel/.Pure)`）
 # 仍是推荐入口：它们做扁平重导出，leaf 只在需要具体实现/类型时才 import。
 # 新增 leaf 要同时加进这份名单，否则依赖方会报 `LD_ModuleNotExported`。
 [export]
@@ -14,7 +14,7 @@ modules = [
   "Base",
   "Base.Container",
   "Base.Container.Array",
-  "Base.Container.ArrayCore",
+  "Base.Container.ArrayOps",
   "Base.Container.HashMap",
   "Base.Container.HashSet",
   "Base.Container.MutArray",
@@ -52,7 +52,7 @@ modules = [
   "Base.Effect",
   "Base.Effect.Clock",
   "Base.Effect.Console",
-  "Base.Effect.Core",
+  "Base.Effect.Kernel",
   "Base.Effect.Cursor",
   "Base.Effect.Env",
   "Base.Effect.Error",
@@ -69,7 +69,7 @@ modules = [
   "Base.Effect.TestRow",
   "Base.Effect.Stdin",
   "Base.Effect.Tty",
-  "Base.Effect.CoreApi",
+  "Base.Effect.KernelApi",
 
   "Base.Class",
   "Base.Class.Applicative",

@@ -7,7 +7,6 @@ import Base.Data.List
 import Base.Data.Nat
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Core
 import qualified Apps.Tool.Cli.Args
 import Vunac.Base.Check
 import Vunac.Base.Diagnostic

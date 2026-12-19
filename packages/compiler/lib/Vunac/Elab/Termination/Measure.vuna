@@ -1387,7 +1387,7 @@ hofSpecIn m b =
         "foldl" => Just foldLHofSpec
         "foldr" => Just foldRHofSpec
         _ => Nothing
-  else if m == "Base.Data.Result" || m == "Vunac.Base.Check" || m == "Vunac.Base.Check" then
+  else if m == "Base.Data.Result" || m == "Vunac.Base.Check" || m == "Vunac.Common.Check" then
     if b == "traverse" then Just unaryHofSpec else Nothing
   else
     Nothing

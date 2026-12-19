@@ -9,7 +9,7 @@
 --
 -- 名字解析（arity/放行/能力）在 `Loader.Resolve`，运行时实现在各后端
 -- （`Vuna.Target.Native.Runtime` / `Vuna.Target.Wasm.Runtime`），
--- interp 归约在 `Core.Eval`——三处都消费同一张表。
+-- interp 归约在 `Vunac.Core.Eval`——三处都消费同一张表。
 module Vunac.Elab.BuiltinEnv where
 
 import Base
@@ -66,9 +66,9 @@ isEqShort m = m == "==" || m == "eq"
 -- 按实参类型 + 方法短名选 runtime 函数名（只有 Int / String 可特化；其它类型走 Eq 字典）。
 -- | 按实参类型与 `eq`/`neq` 方法短名选 runtime 函数名（Int / String / Float 可特化，其余报错）。
 export eqRuntimeName : String -> String -> Check String
-eqRuntimeName method "Core.Int" = if isEqShort method then OkC "bi_eq_int" else OkC "bi_neq_int"
-eqRuntimeName method "Core.String" = if isEqShort method then OkC "bi_eq_str" else OkC "bi_neq_str"
-eqRuntimeName method "Core.Float" =
+eqRuntimeName method "Prelude.Int" = if isEqShort method then OkC "bi_eq_int" else OkC "bi_neq_int"
+eqRuntimeName method "Prelude.String" = if isEqShort method then OkC "bi_eq_str" else OkC "bi_neq_str"
+eqRuntimeName method "Prelude.Float" =
   if isEqShort method then OkC "bi_eq_float" else OkC "bi_neq_float"
 eqRuntimeName method tyName = ErrC (tcMsg (OpOnlyIntString method tyName) [method, tyName])
 
@@ -156,7 +156,7 @@ typeCtorKindTerm arity =
 
 -- | 内建环境类型层全局：primitive 类型名 + 内建类型构造子的 kind。
 --
--- `Int` / `String` / `Float` / `Array` / `LinFun` 同时由 `Core` 用 `axiom` 声明。
+-- `Int` / `String` / `Float` / `Array` / `LinFun` 同时由 `Prelude` 用 `axiom` 声明。
 -- 这里先登记它们的类型头，是因为 data / class 的 kind 在 `elabSigs` 之前就要解析
 -- （`EffLabel`、`show : a -> String` 等）；两份条目同名同 kind，
 -- `dedupGlobals` 按名字合并成同一个 canonical global，不会产生第二份类型身份。
@@ -176,7 +176,7 @@ internalValueGlobals =
   map (\i => (intrinsicName i, ityToTerm (intrinsicSignature i))) internalIntrinsics
 
 -- | 编译器内建、只在 base 里使用的隐藏 helper。它们没有运行时契约符号：
--- `discardLinFun` 在 lowering 里直接降成 `MkUnit`，`Core.Eval` 也按名字归约。
+-- `discardLinFun` 在 lowering 里直接降成 `MkUnit`，`Vunac.Core.Eval` 也按名字归约。
 export compilerHelperGlobals : List (String, Term)
 compilerHelperGlobals =
   [
@@ -192,11 +192,11 @@ builtinGlobals =
 
 -- 「禁止重定义」名单：primitive 类型名 + 内建类型构造子 + 全部用户可见内建值名。
 -- 只在**匿名入口**（ad-hoc / REPL 源码）里可能命中——模块与包入口的声明会被
--- mangle 成 `<Module>.name`，不会与 prelude 裸名相撞。
--- | 匿名入口禁止重定义的名单。`Core` 用 axiom 声明的那五个类型把**完整名**让给 Core
+-- mangle 成 `<Module>.name`，不会与内建裸名相撞。
+-- | 匿名入口禁止重定义的名单。`Prelude` 用 axiom 声明的那五个类型把**完整名**让给 Prelude
 -- 的声明面（短名仍在名单里，普通源码依然不能重定义它们）。
 export builtinNames : List String
-builtinNames = filter (\n => not (memName n coreDeclaredTypeNames)) builtinIntrinsicNames
+builtinNames = filter (\n => not (memName n builtinDeclaredTypeNames)) builtinIntrinsicNames
 
 -- | 全部 intrinsic 名字（含 `visible = False` 的 `bi_*` / `prim_erase`）。
 --

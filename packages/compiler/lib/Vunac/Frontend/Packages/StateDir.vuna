@@ -10,7 +10,6 @@ module Vunac.Frontend.Packages.StateDir where
 import Base
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
-import Base.Effect.CoreApi as EffTypes
 import Vunac.Base.Check
 import Vunac.Base.EnvVar
 import Vunac.Base.Hash

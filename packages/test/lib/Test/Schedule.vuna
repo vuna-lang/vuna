@@ -8,7 +8,7 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Tuple
 import Base.Data.Sort
-import Base.Effect.Core
+import Base.Effect.Kernel
 
 -- | 一个待调度单元：值 + 预估耗时（毫秒）。值本身只被调用方的桶体解引用，
 -- 调度（LPT 分桶）只看耗时。

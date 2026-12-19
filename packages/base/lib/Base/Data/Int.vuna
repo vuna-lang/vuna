@@ -2,7 +2,7 @@
 -- `Show` 实例跟类型模块走（Int 是 primitive，无 data 声明）。
 module Base.Data.Int where
 
-import Core
+import Prelude
 import Base.Class.Eq
 import Base.Class.Hashable
 import Base.Class.Ord

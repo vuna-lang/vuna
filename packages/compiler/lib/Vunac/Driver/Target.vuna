@@ -3,7 +3,6 @@
 module Vunac.Driver.Target where
 
 import Base
-import Base.Effect.CoreApi as EffTypes
 import Base.Data.List as List
 import Base.Data.String as String
 import Vunac.Base.Check

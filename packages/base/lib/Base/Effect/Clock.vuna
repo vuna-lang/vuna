@@ -3,8 +3,8 @@
 -- 边界：睡眠是阻塞睡眠，不是忙等；`Base.Effect.Clock` 直调原生原语，不存在忙等回退。
 module Base.Effect.Clock where
 
-import Core
-import Base.Effect.Core
+import Prelude
+import Base.Effect.Kernel
 import Base.Effect.Host
 import Base.Class.Monad
 
@@ -17,15 +17,15 @@ export data ClockOp(..) : Type -> Type where
 
 -- | 通过命名实例读当前时间戳（微秒）。
 export clockNow : {r : Row} -> Eff (EffLabel ClockOp :: r) Int
-clockNow = sendCore (EffLabel ClockOp) "clock" Now
+clockNow = sendEffect (EffLabel ClockOp) "clock" Now
 
 -- | 通过命名实例睡 `us` 微秒；真实 handler 走编译器原生 `@vuna@prim_eff_sleep`（阻塞睡眠，不是忙等）。
 export clockSleepMicros : {r : Row} -> Int -> Eff (EffLabel ClockOp :: r) Int
-clockSleepMicros us = sendCore (EffLabel ClockOp) "clock" (SleepMicros us)
+clockSleepMicros us = sendEffect (EffLabel ClockOp) "clock" (SleepMicros us)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ClockOp`。
 export handleClock : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> Eff ((EffLabel ClockOp) :: r) a -> Eff r b
-handleClock ret opH comp = handleCoreAt (EffLabel ClockOp) "clock" ret opH comp
+handleClock ret opH comp = handleEffectAt (EffLabel ClockOp) "clock" ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -47,7 +47,7 @@ clockOpHIOHost i op k =
 -- | 带行的宿主 handler：删掉 `ClockOp`，answer 是 `Eff [ClockOp]`（不导出）。
 handleClockHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel ClockOp :: r) a -> Eff r (Eff [HostOp] a)
 handleClockHostHost comp =
-  handleCoreAt (EffLabel ClockOp) "clock" (\a => pure a) clockOpHIOHost comp
+  handleEffectAt (EffLabel ClockOp) "clock" (\a => pure a) clockOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `ClockOp` 的 send 翻译成宿主 intrinsic。
 runClockHost : {r : Row} -> {a : Type} -> Eff (EffLabel ClockOp :: r) a -> Eff (rowExtend r [HostOp]) a

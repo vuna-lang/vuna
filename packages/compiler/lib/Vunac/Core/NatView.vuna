@@ -59,7 +59,7 @@ natCtorOf NatStuck = Nothing
 -- 项层的字面量 / 开放链折回
 -- ---------------------------------------------------------------
 -- `TNat` 直接返回；源码能写出的开放链（`Succ` 构造子应用 / 应用脊）沿链折回。
--- 这是 `Core.Nat` 唯一的该项实现，Lowering / 擦除检查 / 终止性输入共用。
+-- 这是 `Prelude.Nat` 唯一的该项实现，Lowering / 擦除检查 / 终止性输入共用。
 natLiteralMax : Int
 natLiteralMax = Int.maxInt
 

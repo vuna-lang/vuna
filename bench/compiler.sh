@@ -17,7 +17,7 @@
 # **范围（不可直接互比）**：
 #   check-all            workspace 全部包（`packages/vuna/lib/Vuna/*` + packages/vuna、packages/base 闭包）+ 成员子进程并行
 #   check-compiler       仅 compiler 包（base 只是依赖）
-#   check-file           单文件冷 check（4 行入口；Core 走内嵌产物）
+#   check-file           单文件冷 check（4 行入口；Prelude 走随包内置库缓存）
 #   check-warm           同 check-all，但缓存已预热
 #   build-all            workspace 全部包（packages/vuna + packages/vuna + packages/base，串行；= check 全部 + codegen）
 #   build-compiler       仅 compiler 包（= check-compiler + codegen）

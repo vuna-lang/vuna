@@ -19,7 +19,7 @@ import Base.Data.Unit
 import Base.Container.MutRef as MutRef
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
-import Base.Effect.Core
+import Base.Effect.Kernel
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.MutOp as EffMut
@@ -281,7 +281,7 @@ runBodyWith host env body =
 -- 调用方的宿主行（与其它宿主 handler 同形，用 `joinEffNilOuter` 展平）。
 handleTest : {r : Row} -> ((i : Type) -> TestHostOp i -> Eff r i) -> Env -> MutRef.MutRef Bundle -> Eff [TestEnv] Unit -> Eff Nil (Eff (MutOp :: r) (Bundle, Unit))
 handleTest host env ref body =
-  handleCoreAt (EffLabel TestEnv) "test" (bodyRet ref) (testOpHWith host env ref) body
+  handleEffectAt (EffLabel TestEnv) "test" (bodyRet ref) (testOpHWith host env ref) body
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
 bodyRet : {r : Row} -> MutRef.MutRef Bundle -> Unit -> Eff (MutOp :: r) (Bundle, Unit)

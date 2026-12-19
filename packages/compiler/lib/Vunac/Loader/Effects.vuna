@@ -125,7 +125,7 @@ senderDecls prefix effectName params op =
     ctor = ctorApp (effectCtorName name) argNames r
     body =
       EApp
-        (EVar "sendCore" r)
+        (EVar "sendEffect" r)
         [EApp (EVar "EffLabel" r) [labelArg] r, EStr (canonicalName prefix family) r, ctor]
         r
   in [DSig name [] sigTy r, DFun name pats body r]
@@ -181,7 +181,7 @@ mkArrow a b r = EApp (EVar "->" r) [a, b] r
 -- 定义。行缩写就是行值：它出现在箭头行 / `[...]` 里时按集合并展开，跨模块靠接口里的
 -- 定义体（`cachedDefs`）可见，不需要单独的别名段。
 --
--- 降级在名字解析之前完成，所以 `Row` 与条目名都按普通名字解析（`Core` 是自动可见的内建
+-- 降级在名字解析之前完成，所以 `Row` 与条目名都按普通名字解析（`Prelude` 是自动可见的内建
 -- 模块，`Row` 不需要 import）。
 export expandAliases : List Decl -> Check (List Decl)
 expandAliases [] = OkC []

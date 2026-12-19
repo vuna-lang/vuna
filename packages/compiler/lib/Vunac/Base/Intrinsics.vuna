@@ -5,13 +5,13 @@
 -- （IntrinsicOp）、是否对用户源码可见。运行时实现属于后端：契约见 `Ir.Runtime`，
 -- 各后端的实现表见 `Vuna.Target.Native.Runtime` / `Vuna.Target.Wasm.Runtime`。
 -- 消费方：
---   - `Loader.Resolve`：名字解析（arity）、DT prelude 放行；
+--   - `Loader.Resolve`：名字解析（arity）、DT 内建名字放行；
 --   - `Elab.BuiltinEnv`：构造 内建 globals（签名）；
 --   - `Lowering`：全局名 → IR 运行时符号（契约 `Ir.Runtime`）；
---   - `Core.Eval`：按 IntrinsicOp 归约。
+--   - `Vunac.Core.Eval`：按 IntrinsicOp 归约。
 --
 -- 身份规则：内置实体按**声明的 symbol**判定，不按短名/lastName：
---   - Int / String 是语言 primitive 类型；动作类型由 base 的 `Base.Effect.Core.Eff` 承载；
+--   - Int / String 是语言 primitive 类型；动作类型由 base 的 `Base.Effect.Kernel.Eff` 承载；
 --   - Bool / List / Nat 是 base 的普通 data，身份 = 完整限定名
 --     `Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`（常量在本模块的 canonical 族表）；
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
@@ -39,9 +39,9 @@ export data BuiltinTy(..) : Type where
   INat : BuiltinTy
   -- `Base.Data.List.List <arg>`：族身份固定为 base 的普通 data 声明
   IList : BuiltinTy -> BuiltinTy
-  -- `Base.Effect.Core.Eff Base.Effect.Core.Row.Nil arg`：统一动作类型；codegen 包一层 `MkEff`。
+  -- `Base.Effect.Kernel.Eff Base.Effect.Kernel.Row.Nil arg`：统一动作类型；codegen 包一层 `MkEff`。
   IEff : BuiltinTy -> BuiltinTy
-  -- `Base.Effect.Core.Eff (Base.Effect.Host.HostOp :: Nil) arg`：宿主原语的类型（会碰外部世界）。
+  -- `Base.Effect.Kernel.Eff (Base.Effect.Host.HostOp :: Nil) arg`：宿主原语的类型（会碰外部世界）。
   IEffHost : BuiltinTy -> BuiltinTy
   IFun : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 参数 binder 为 1 的函数（线性 continuation）；只给底层原语用。
@@ -200,9 +200,9 @@ isBuiltinTypeHead name = isTypeConstructorName name || memName name builtinFamil
 export data HostClass(..) : Type where
   -- | 只能由 entry 预装 `runXHost`、走库机器（默认路径）。
   HostHandled : HostClass
-  -- | 另有直连路径：`sendCore key … op` 改写成 `runMain (opH op pureK)`（同步宿主叶子）。
+  -- | 另有直连路径：`sendEffect key … op` 改写成 `runMain (opH op pureK)`（同步宿主叶子）。
   HostDirect : String -> String -> HostClass
-  -- | 另有直连收口：`sendCore key … op` 改写成「打印 `text op` 后 exit 1」，不恢复续延。
+  -- | 另有直连收口：`sendEffect key … op` 改写成「打印 `text op` 后 exit 1」，不恢复续延。
   HostAbort : String -> String -> HostClass
 
 -- | 内建宿主效应：标签全名 → entry 预装的 handler + 直连分类。
@@ -291,13 +291,13 @@ builtinKindOfTagRest tag (kind :: rest) =
   if builtinEffectTag kind == tag then Just kind else builtinKindOfTagRest tag rest
 
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
--- `init` / 入口 `main : Eff r a` 的展开走 `Core.runMain`；handler 实现名
+-- `init` / 入口 `main : Eff r a` 的展开走 `Prelude.runMain`；handler 实现名
 -- 来自 `builtinEffects` 表；收尾合成的入口展示 / wrapper（`@vuna@main_show`、
 -- `@vuna@main_entry`）只被 main 钩子与 `IrEntry` 引用。`UN_UnusedDefinition` 用这份
 -- 名单豁免（删掉它们会让可执行包在运行期找不到入口）。
 export runtimeContractNames : List String
 runtimeContractNames =
-  "Core.runMain"
+  "Prelude.runMain"
     :: append [mainShowDefName, mainEntryDefName] (concatMap effectRuntimeNames builtinEffects)
 
 effectRuntimeNames : BuiltinEffect -> List String
@@ -353,7 +353,7 @@ hostClassOfRest name (e :: rest) =
   else
     hostClassOfRest name rest
 
--- | `sendCore` 的 key → 直连方式（`HostDirect` / `HostAbort` 都带 key；正常与失败收口
+-- | `sendEffect` 的 key → 直连方式（`HostDirect` / `HostAbort` 都带 key；正常与失败收口
 --   两列都查）。
 export hostClassOfSendKey : String -> Maybe HostClass
 hostClassOfSendKey key = hostClassOfSendKeyRest key builtinEffects
@@ -437,67 +437,67 @@ pickHostSupport "native" s = s.hsNative
 pickHostSupport "wasm" s = s.hsWasm
 pickHostSupport _ s = "none"
 
--- | `sendCore` 的两种名字：派发前的源码形与派发 pass 之后的 `*Id` 形；后端的静态
--- 直连改写必须同时认（`isSendCoreName`）。
-export effSendCoreName : String
-effSendCoreName = langItemText LiEffSendCoreName
+-- | `sendEffect` 的两种名字：派发前的源码形与派发 pass 之后的 `*Id` 形；后端的静态
+-- 直连改写必须同时认（`isSendEffectName`）。
+export effSendEffectName : String
+effSendEffectName = langItemText LiEffSendEffectName
 
-export effSendCoreIdName : String
-effSendCoreIdName = langItemText LiEffSendCoreIdName
+export effSendEffectIdName : String
+effSendEffectIdName = langItemText LiEffSendEffectIdName
 
--- | 是否是 `sendCore` 入口（两种名字）。
-export isSendCoreName : String -> Bool
-isSendCoreName name = name == effSendCoreName || name == effSendCoreIdName
+-- | 是否是 `sendEffect` 入口（两种名字）。
+export isSendEffectName : String -> Bool
+isSendEffectName name = name == effSendEffectName || name == effSendEffectIdName
 
--- | `perform` 降级的目标：`Base.Effect.Core.performCore`。
-export effPerformCoreName : String
-effPerformCoreName = langItemText LiEffPerformCoreName
+-- | `perform` 降级的目标：`Base.Effect.Kernel.performEffect`。
+export effPerformEffectName : String
+effPerformEffectName = langItemText LiEffPerformEffectName
 
--- | `perform` 的无实例名降级目标：`Base.Effect.Core.performCoreLabel`。
-export effPerformCoreLabelName : String
-effPerformCoreLabelName = langItemText LiEffPerformCoreLabelName
+-- | `perform` 的无实例名降级目标：`Base.Effect.Kernel.performEffectLabel`。
+export effPerformEffectLabelName : String
+effPerformEffectLabelName = langItemText LiEffPerformEffectLabelName
 
--- | 带实例 tag 的 `perform` 降级目标：`Base.Effect.Core.performCoreTagged`。
-export effPerformCoreTaggedName : String
-effPerformCoreTaggedName = langItemText LiEffPerformCoreTaggedName
+-- | 带实例 tag 的 `perform` 降级目标：`Base.Effect.Kernel.performEffectTagged`。
+export effPerformEffectTaggedName : String
+effPerformEffectTaggedName = langItemText LiEffPerformEffectTaggedName
 
--- | 带实例 tag 的行条目类型：`Base.Effect.Core.EffTagged`。
+-- | 带实例 tag 的行条目类型：`Base.Effect.Kernel.EffTagged`。
 export effTaggedName : String
 effTaggedName = langItemText LiEffTaggedName
 
--- | handle 的效应签名包装：`Base.Effect.Core.sigFn`。
+-- | handle 的效应签名包装：`Base.Effect.Kernel.sigFn`。
 export effSigFnName : String
 effSigFnName = langItemText LiEffSigFnName
 
--- | handle 降级的目标（rowRestrict 版）：`Base.Effect.Core.handleWith`。
+-- | handle 降级的目标（rowRestrict 版）：`Base.Effect.Kernel.handleWith`。
 export effHandleWithName : String
 effHandleWithName = langItemText LiEffHandleWithName
 
--- | handle 降级的目标（行首条目版）：`Base.Effect.Core.handleWithAt`。
+-- | handle 降级的目标（行首条目版）：`Base.Effect.Kernel.handleWithAt`。
 export effHandleWithAtName : String
 effHandleWithAtName = langItemText LiEffHandleWithAtName
 
--- | 无实例名的 rowRestrict 版降级目标：`Base.Effect.Core.handleWithLabel`。
+-- | 无实例名的 rowRestrict 版降级目标：`Base.Effect.Kernel.handleWithLabel`。
 export effHandleWithLabelName : String
 effHandleWithLabelName = langItemText LiEffHandleWithLabelName
 
--- | 无实例名的行首版本：`Base.Effect.Core.handleWithAtLabel`。
+-- | 无实例名的行首版本：`Base.Effect.Kernel.handleWithAtLabel`。
 export effHandleWithAtLabelName : String
 effHandleWithAtLabelName = langItemText LiEffHandleWithAtLabelName
 
--- | 带实例 tag 的 rowRestrict 版降级目标：`Base.Effect.Core.handleWithTagged`。
+-- | 带实例 tag 的 rowRestrict 版降级目标：`Base.Effect.Kernel.handleWithTagged`。
 export effHandleWithTaggedName : String
 effHandleWithTaggedName = langItemText LiEffHandleWithTaggedName
 
--- | 带实例 tag 的行首版本：`Base.Effect.Core.handleWithAtTagged`。
+-- | 带实例 tag 的行首版本：`Base.Effect.Kernel.handleWithAtTagged`。
 export effHandleWithAtTaggedName : String
 effHandleWithAtTaggedName = langItemText LiEffHandleWithAtTaggedName
 
--- | 行扩展入口：`Base.Effect.Core.weaken`（运行时恒等，只改类型）。
+-- | 行扩展入口：`Base.Effect.Kernel.weaken`（运行时恒等，只改类型）。
 export effWeakenName : String
 effWeakenName = langItemText LiEffWeakenName
 
--- | 行内操作执行入口：`Base.Effect.Core.raise`。
+-- | 行内操作执行入口：`Base.Effect.Kernel.raise`。
 export effRaiseName : String
 effRaiseName = langItemText LiEffRaiseName
 
@@ -519,11 +519,11 @@ mainShowDefName = "@vuna@main_show"
 export mainEntryDefName : String
 mainEntryDefName = "@vuna@main_entry"
 
--- | 关闭动作入口（`Base.Effect.Core.runPure : Eff [] a -> a`）的 canonical 名（协议常量）。
+-- | 关闭动作入口（`Base.Effect.Kernel.runPure : Eff [] a -> a`）的 canonical 名（协议常量）。
 export effRunName : String
 effRunName = langItemText LiEffRunName
 
--- | main 入口的隐藏执行名（`Core.runMain`，未导出）：codegen 的 main 钩子引用它，
+-- | main 入口的隐藏执行名（`Prelude.runMain`，未导出）：codegen 的 main 钩子引用它，
 -- 用于执行带内建宿主效应行的 `main`（`runPure` 只收 Nil）。
 export effMainRunName : String
 effMainRunName = langItemText LiEffMainRunName
@@ -542,7 +542,7 @@ effMainRunName = langItemText LiEffMainRunName
 -- 文本日志（`log!`）隐藏原语
 -- ---------------------------------------------------------------
 -- 规范见 `docs/reference/tooling/logging.md`。`log!` 只由 `Loader.Expand` 展开时引用：名字以
--- `@vuna@` 开头 ⇒ `Loader.Resolve` 直通、`Elab.BuiltinEnv` 只补签名、`Core.Eval` 归约成
+-- `@vuna@` 开头 ⇒ `Loader.Resolve` 直通、`Elab.BuiltinEnv` 只补签名、`Vunac.Core.Eval` 归约成
 -- 静默、`Ir.Runtime` 契约与两个后端的实现表对齐。
 --
 -- 门控与 scope 都走 `on`：scope 被 `VUNA_LOG_SCOPE` 过滤掉时，消息实参不求值
@@ -559,7 +559,7 @@ logEmitIntrinsicName = "@vuna@log@emit"
 -- 可观测性（`obs`）隐藏原语
 -- ---------------------------------------------------------------
 -- 规范见 `docs/reference/tooling/observability.md`。与文本日志同一策略：`@vuna@` 前缀 ⇒
--- `Loader.Resolve` 直通、`Elab.BuiltinEnv` 只补签名（用户源码写不出来）、`Core.Eval`
+-- `Loader.Resolve` 直通、`Elab.BuiltinEnv` 只补签名（用户源码写不出来）、`Vunac.Core.Eval`
 -- 归约成 no-op、`Ir.Runtime` 契约与两个后端的实现表对齐（漏一处 `checkRuntimeContract`
 -- 直接报内部错）。
 --
@@ -624,39 +624,39 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- （不是内建：base 是唯一真源，名字集中在此处，不再散落）。
 -- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是 `EffLabel f`），
 -- `rowRestrict : Type -> Row -> Row`（axiom，由编译器按标签值结构相等归约）。
--- | 效应行族 `Base.Effect.Core.Row`（Type-1 数据）。
+-- | 效应行族 `Base.Effect.Kernel.Row`（Type-1 数据）。
 export effRowFamilyName : String
 effRowFamilyName = langItemText LiEffRowFamilyName
 
--- | 空行构造子 `Base.Effect.Core.Row.Nil`。
+-- | 空行构造子 `Base.Effect.Kernel.Row.Nil`。
 export effRowNilCtor : String
 effRowNilCtor = langItemText LiEffRowNilCtor
 
--- | 行扩展构造子 `Base.Effect.Core.Row.(::)`（标签 + 尾行）。
+-- | 行扩展构造子 `Base.Effect.Kernel.Row.(::)`（标签 + 尾行）。
 export effRowConsCtor : String
 effRowConsCtor = langItemText LiEffRowConsCtor
 
--- | 行删除 `Base.Effect.Core.rowRestrict`（axiom，由编译器归约）。
+-- | 行删除 `Base.Effect.Kernel.rowRestrict`（axiom，由编译器归约）。
 export effRowRestrictName : String
 effRowRestrictName = langItemText LiEffRowRestrictName
 
--- | 行拼接 `Base.Effect.Core.rowExtend`（axiom，由编译器归约：Nil 单位 + `::` 递归）。
+-- | 行拼接 `Base.Effect.Kernel.rowExtend`（axiom，由编译器归约：Nil 单位 + `::` 递归）。
 export effRowExtendName : String
 effRowExtendName = langItemText LiEffRowExtendName
 
--- | 无实例名的行标签 `Core.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
+-- | 无实例名的行标签 `Prelude.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
 export effLabelName : String
 effLabelName = langItemText LiEffLabelName
 
--- | 效应动作类型 `Base.Effect.Core.Eff`（`Eff : Row -> Type -> Type`，用户面效果类型）。
+-- | 效应动作类型 `Base.Effect.Kernel.Eff`（`Eff : Row -> Type -> Type`，用户面效果类型）。
 export effTypeName : String
 effTypeName = langItemText LiEffTypeName
 
--- | 结构记录字段条目 `Core.Field`（`Field : String -> Type -> Type`）。
+-- | 结构记录字段条目 `Prelude.Field`（`Field : String -> Type -> Type`）。
 export fieldTypeName : String
 fieldTypeName = langItemText LiFieldTypeName
 
--- | 结构记录类型 `Core.Struct`（`Struct : Row -> Type`）。
+-- | 结构记录类型 `Prelude.Struct`（`Struct : Row -> Type`）。
 export structTypeName : String
 structTypeName = langItemText LiStructTypeName
 
@@ -669,12 +669,12 @@ mutOpName = langItemText LiMutOpName
 export effHostOpName : String
 effHostOpName = langItemText LiEffHostOpName
 
--- | `Base.Effect.Core.EffUnit`：Eff 的 dummy thunk 参数类型（codegen 包 `MkEff` 时用作
+-- | `Base.Effect.Kernel.EffUnit`：Eff 的 dummy thunk 参数类型（codegen 包 `MkEff` 时用作
 -- `fun (_ : EffUnit) -> ...` 的标注；不进求值语义）。
 export effUnitTypeName : String
 effUnitTypeName = langItemText LiEffUnitTypeName
 
--- | `Base.Effect.Core.Eff.MkEff`：Eff 的唯一构造子（codegen 构造宿主原语动作时引用）。
+-- | `Base.Effect.Kernel.Eff.MkEff`：Eff 的唯一构造子（codegen 构造宿主原语动作时引用）。
 export effMkCtor : String
 effMkCtor = langItemText LiEffMkCtor
 
@@ -684,9 +684,9 @@ builtinTypeNames =
   append (append typeIntrinsicNames intrinsicSourceTypeNames) typeIntrinsicCtorNames
 
 -- ---------------------------------------------------------------
--- interp 归约标签（Core.Eval 按它归约；OpNone = 不在 interp 归约）
+-- interp 归约标签（`Vunac.Core.Eval` 按它归约；OpNone = 不在 interp 归约）
 -- ---------------------------------------------------------------
--- | interp 归约标签（`Core.Eval` 按它归约；`OpNone` = 不在 interp 归约）。
+-- | interp 归约标签（`Vunac.Core.Eval` 按它归约；`OpNone` = 不在 interp 归约）。
 export data IntrinsicOp(..) : Type where
   OpNone : IntrinsicOp
   OpAdd : IntrinsicOp
@@ -812,10 +812,10 @@ typeReturnsEff _ = False
 export typeIntrinsicNames : List String
 typeIntrinsicNames = [intTypeName, strTypeName, floatTypeName]
 
--- | 由 `Core` 的 `axiom` 声明类型身份的内建类型：编译器只保留它们的 intrinsic 元数据
+-- | 由 `Prelude` 的 `axiom` 声明类型身份的内建类型：编译器只保留它们的 intrinsic 元数据
 -- （kind / arity / 运行时表示 / 操作），不再在 `BuiltinEnv` 里合成同名声明。
-export coreDeclaredTypeNames : List String
-coreDeclaredTypeNames = [intTypeName, strTypeName, floatTypeName, arrayTypeName, linFunTypeName]
+export builtinDeclaredTypeNames : List String
+builtinDeclaredTypeNames = [intTypeName, strTypeName, floatTypeName, arrayTypeName, linFunTypeName]
 
 -- | `Int` primitive 类型的源码名字。
 export intTypeName : String
@@ -1041,11 +1041,11 @@ fromFloatTypeName = langItemText LiFromFloatTypeName
 export fromFloatMethodName : String
 fromFloatMethodName = langItemText LiFromFloatMethodName
 
--- | 所有内建声明（基础表；浮点表另立，见 `floatIntrinsics`）。用户可见项进 Loader/prelude；
+-- | 所有内建声明（基础表；浮点表另立，见 `floatIntrinsics`）。用户可见项进 Loader/内建名单；
 -- 内部 `bi_*` 只服务 codegen。分成两张表是为了让每段列表字面量的项大小留在
 -- 自举锚点的擦除检查 fuel 内（bootstrap 约束，见 docs/reference/compiler/bootstrap.md）。
 baseIntrinsics : List Intrinsic
--- 效果原语（`prim_*` 名；任何包可直接使用，推荐经 `Base.Effect.Core` 标签 + handler）。
+-- 效果原语（`prim_*` 名；任何包可直接使用，推荐经 `Base.Effect.Kernel` 标签 + handler）。
 -- 精化器合成的比较/相等特化名（内部：不对用户源码可见）。
 -- 内建类型构造子 Array 的原语（纯函数，不触碰外部世界）。
 -- 空数组字面量：non-expansive 的 `[||]`，让 `HashMap` 的空表这类零参多态值可泛化。
@@ -1059,7 +1059,7 @@ baseIntrinsics : List Intrinsic
 -- 供工具链的 stderr 报告使用；`prim_fail` 供工具链的 fuel 耗尽路径使用。
 -- 内部 cast（`visible = False`）：只由精化器插入，runtime 是恒等（不产生操作）；
 -- 运行时位置的不透明擦除依赖值靠它进出（见 docs/reference/language/effects.md §5/§6）。
--- 运行时续延：一次性 effect handler，只供 `Base.Effect.Core` 的包装使用；类型在源码层由 Base.Effect.Core 的 API 收紧，
+-- 运行时续延：一次性 effect handler，只供 `Base.Effect.Kernel` 的包装使用；类型在源码层由 Base.Effect.Kernel 的 API 收紧，
 -- 运行时表达式经 `toObj` / `fromObj` 桥接（与不透明 cast 同一套表示）。
 -- 原生睡眠：微秒；真实实现是 `nanosleep`（阻塞，非忙等）。
 -- clock 族（与 effTimeUs 同族）；interp 不归约（OpNone），效果程序只 compile+run。
@@ -1200,7 +1200,7 @@ effIntrinsics : List Intrinsic
 -- 内建 ConsoleOp 宿主打印（宿主原语叶子不在行里）。
 -- 带内建 FsOp 行的宿主原语（entry 自动预装用）。
 -- 带内建效应行的宿主原语（Clock/Env/Process/Stdin）。
--- 显式效应机器的装箱/拆箱（运行时恒等；见 Base.Effect.Core.Obj）。
+-- 显式效应机器的装箱/拆箱（运行时恒等；见 Base.Effect.Kernel.Obj）。
 -- MutRef 的私有单元原语：类型 `@vuna@Cell a` 不对用户开放，
 -- 只能由精化器在 `withMutRef` 作用域里合成引用。
 -- MutArray 的私有原地数组原语：类型 `@vuna@MArray a` 不对用户开放，
@@ -1210,10 +1210,10 @@ effIntrinsics : List Intrinsic
 -- MutBuffer 的私有字节缓冲原语：类型 `@vuna@MBuffer` 不对用户开放。
 effIntrinsics =
   [
-    Intrinsic RtPrimToObj (IPi "a" $ IFun (IVar "a") $ IGlobal "Base.Effect.Core.Obj") OpNone False,
+    Intrinsic RtPrimToObj (IPi "a" $ IFun (IVar "a") $ IGlobal "Base.Effect.Kernel.Obj") OpNone False,
     Intrinsic
       RtPrimFromObj
-      (IPi "a" $ IFun (IGlobal "Base.Effect.Core.Obj") $ IVar "a")
+      (IPi "a" $ IFun (IGlobal "Base.Effect.Kernel.Obj") $ IVar "a")
       OpNone
       False,
     Intrinsic RtEffTimeUs (IEffHost IInt) OpNone True,
@@ -1353,7 +1353,7 @@ effIntrinsics =
 
 -- | 文本日志 / 可观测性的隐藏原语（`visible = False`）：只由内置宏 `log!` / `mark!`
 -- 展开与 `Base.Log` / 生态库 `Obs` 引用，用户源码不可写。签名在此表；
--- `Elab.BuiltinEnv` 会把它们补进 内建 globals（不进用户可见名单），`Core.Eval`
+-- `Elab.BuiltinEnv` 会把它们补进 内建 globals（不进用户可见名单），`Vunac.Core.Eval`
 -- 在 interp 里归约为 no-op。
 export internalIntrinsics : List Intrinsic
 internalIntrinsics =
@@ -1382,9 +1382,9 @@ obsIntrinsicNames =
     obsSampleStopIntrinsicName
   ]
 
--- | 隐藏原语名清单：iface 覆盖性检查把它们视作 prelude 名字（不归属任何模块）。
+-- | 隐藏原语名清单：iface 覆盖性检查把它们视作内建名字（不归属任何模块）。
 export internalIntrinsicNames : List String
--- `@vuna@discardLinFun` 没有运行时符号（lowering 直接降成 `MkUnit`），但它是 prelude
+-- `@vuna@discardLinFun` 没有运行时符号（lowering 直接降成 `MkUnit`），但它是内建
 -- 共享名字；必须进 iface ownership 名单，否则 `build` 写精化单元时报 `unowned`。
 internalIntrinsicNames = append (map intrinsicName internalIntrinsics) [discardLinFunName]
 
@@ -1451,15 +1451,15 @@ isIntrinsicName name =
     Just i => intrinsicVisible i
     Nothing => False
 
--- | 用户可见的内建声明子集（进 Loader / prelude）。
+-- | 用户可见的内建声明子集（进 Loader / 内建名单）。
 export userIntrinsics : List Intrinsic
 userIntrinsics = filter intrinsicVisible allIntrinsics
 
--- | 用户可见的内建值名字（prelude 全局与「禁止重定义」名单共用）。
+-- | 用户可见的内建值名字（全局内建名字与「禁止重定义」名单共用）。
 export builtinValueNames : List String
 builtinValueNames = map intrinsicName userIntrinsics
 
--- | prelude 的内建名字面：primitive 类型名 + 内建类型构造子 + 用户可见内建值。
+-- | Prelude 的内建名字面：primitive 类型名 + 内建类型构造子 + 用户可见内建值。
 -- Loader、`Elab` 与 `Elab.Sig` 的顶层量化名单都从这里派生。
 export builtinIntrinsicNames : List String
 builtinIntrinsicNames = append builtinTypeNames builtinValueNames

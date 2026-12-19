@@ -1,7 +1,7 @@
 -- Vunac.Loader.Resolve：名字解析。
 --
 -- 从模块/导出表查询（`Loader.Modules`）出发，把 parse 后的声明与表达式解析成带模块前缀
--- 的名字；同时负责 DT prelude 名字放行（`builtinArity` 也在这里）。
+-- 的名字；同时负责 DT 内建名字放行（`builtinArity` 也在这里）。
 -- 导出表计算、加载流程与 flatten 在 `Loader.Flatten`。
 module Vunac.Loader.Resolve where
 
@@ -21,7 +21,6 @@ import Vunac.Loader.Modules
 import Vunac.Loader.Selectors
 import Vunac.Base.Intrinsics
 import Vunac.Base.TupleArity
-import Base.Effect.CoreApi as EffTypes
 
 -- 解析器递归的显式 fuel（保留 1G，逐点写清楚 measure 与上界）。
 --
@@ -77,10 +76,10 @@ isBuiltinName name =
     Just _arity => True
     Nothing => False
 
--- DT prelude 里在 Loader 阶段必须放行的名字（名单唯一真源是 `Frontend.Name.dtBuiltinNames`）。
+-- DT 内建名字里在 Loader 阶段必须放行的名字（名单唯一真源是 `Frontend.Name.dtBuiltinNames`）。
 --
 -- 经 Loader 加载的 DT 程序里，`Int` / `String` / `Bool` / 运算符号 / `str*` 都要能被
--- 解析。这里只放行**纯解析**，语义仍由 `Elab` 的 prelude 决定。
+-- 解析。这里只放行**纯解析**，语义仍由 `Elab` 的内建名字表决定。
 --
 -- `show` / `eq` / `neq` / `lt` / `le` / `gt` / `ge` 不在放行表里：class 与
 -- 实例在库（`Base.Class.Show` / `Base.Class.Eq` / `Base.Class.Ord`），裸名必须经 import 的导出表解析。
@@ -1122,7 +1121,7 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
     icFuel "resolver"
   else
     case expr of
-      -- `_` / `?name` 是洞，不是可解析的名字（`_` 也走 prelude 名单，命名洞必须
+      -- `_` / `?name` 是洞，不是可解析的名字（`_` 也走内建名单，命名洞必须
       -- 在这里直接放行，否则会报 unbound variable）。
       EVar name sp => if isHoleName name then OkC (EVar name sp) else if startsWith "!" name && strLength name > 1 then hiddenRef name sp else if isMacroRefName name then OkC (EVar (macroRefTarget name) sp) else if isMacroSyntaxName name then icInternal "unexpanded macro invocation ${name}" else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (EVar name sp) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownVariable name) name) else if containsDot name then resolveDottedExpr modules label prefix ns imports scope name sp else Vunac.Base.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveGlobal modules label prefix ns imports scope name)) (\n => checkDebugConstruct ns.nsRelease sp name n scope)
       -- 内置宏标记必须在 `Loader.Expand` 里展开；走到这里说明展开漏了（internal error，
@@ -1407,7 +1406,7 @@ resolveDottedTypeName modules label prefix ns imports name =
                     case hits of
                       [] =>
                         case resolveCtorDotted modules label prefix ns imports name of
-                          -- 依赖类型索引里的限定构造子（`Base.Effect.Core.Row.Nil`）：类型查找失败后退化到构造子命名空间。
+                          -- 依赖类型索引里的限定构造子（`Base.Effect.Kernel.Row.Nil`）：类型查找失败后退化到构造子命名空间。
                           OkC t => OkC t
                           ErrC _ => rnNoLoc2 (TypeNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
                       _ => Vunac.Base.Check.bind (unifyEntryPairs label "type" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
@@ -1706,7 +1705,7 @@ ctorPairTargets modules ((m, e) :: rest) =
 -- 可在定义体里引用的前导隐式 binder 的域（唯一清单）：`String` 名、`Type`、行 `Row`。
 -- 精化器把前导隐式 binder 都绑成擦除的 lambda，body 的类型位置用得到它们。名字同时给出
 -- 短名与 canonical 名：源码里 `String` / `Row` 尚未被解析成模块前缀，经 import 后引用的是
--- canonical 名（`Base.Data.String.String` / `Base.Effect.Core.Row`），两种形态都认。
+-- canonical 名（`Base.Data.String.String` / `Base.Effect.Kernel.Row`），两种形态都认。
 -- 其它域（`{x : a}` / `{n : Nat}`）不是可引用的隐式 binder——子句体按名字引用它们会报
 -- `RN_UnknownVariable`（负例 `dt_err/43_implicit_unnameable`）。
 implicitBinderDomainNames : List String

@@ -9,8 +9,8 @@
 -- 显式 kind `Nat -> Type -> Type` 把它固定在类型层，newtype 让表示就是字段本身。
 module Base.Container.MutVec where
 
-import Core
-import Base.Effect.Core
+import Prelude
+import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.Scope
 import Base.Class.Monad

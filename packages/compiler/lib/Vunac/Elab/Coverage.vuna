@@ -209,7 +209,7 @@ export familyOfShortCtors : List (String, Bool, List (String, Int)) -> List Stri
 familyOfShortCtors table shorts =
   case familyNamed table listFamilyName of
     -- 列表字面量哨兵只可能来自 `RsListNil` / `RsListCons`：优先取 canonical 列表族，
-    -- 不受其它同名构造子（`Core.Row.Nil` / `Core.Row.::`）干扰。
+    -- 不受其它同名构造子（`Prelude.Row.Nil` / `Prelude.Row.::`）干扰。
     Just e =>
       if entryHasShort shorts e then
         familyOfEntryMaybe e
@@ -238,7 +238,7 @@ familyOfShortCtorsGo (e :: rest) shorts found =
     familyOfShortCtorsGo rest shorts found
 
 -- | 表项是否含任一候选短名。索引族不参与：它们自己也要走可达集合判据，
--- 不能因为短名相同就把可判族（`Core.List` 与索引族 `Core.Vec` 的 `Nil` / `::`）
+-- 不能因为短名相同就把可判族（`Prelude.List` 与索引族 `Prelude.Vec` 的 `Nil` / `::`）
 -- 当成歧义。
 entryHasShort : List String -> (String, Bool, List (String, Int)) -> Bool
 entryHasShort shorts (_, judgeable, entries) = judgeable && anyShortCtor shorts entries

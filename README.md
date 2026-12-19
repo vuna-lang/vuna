@@ -30,7 +30,7 @@ PR 只走轻量检查，绿灯后进入合并队列，由队列保持线性历�
 ## 目录
 
 ```text
-packages/prelude/    Core 内建层
+packages/prelude/    Prelude 隐式内建模块
 packages/base/       标准库与 Obs
 packages/compiler/   编译器库
 packages/test/       测试夹具库
@@ -43,7 +43,7 @@ scripts/             门禁、发布与开发脚本
 nix/                 flake 构建图
 ```
 
-`vuna` 是单一可执行入口，编译器命令与 `vuna test` 都在其中；`prelude`、`base`、`test`
+`vuna` 是单一可执行入口，编译器命令与 `vuna test` 都在其中；`Prelude`、`Base`、`Test`
 三个内置库随编译器安装分发到 vuna home，运行时只从那里加载源码，不内嵌精化产物，也不接受
 环境变量或项目依赖覆盖。详细地图见 `docs/architecture.md`。
 

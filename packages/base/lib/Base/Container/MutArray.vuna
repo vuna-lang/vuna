@@ -5,8 +5,8 @@
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 module Base.Container.MutArray where
 
-import Core
-import Base.Effect.Core
+import Prelude
+import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.Scope
 import Base.Class.Monad

@@ -15,9 +15,7 @@ import Base
 import Base.Data.List as List
 import Vunac.Base.Check
 import Vunac.Base.EnvVar
-import Base.Effect.Core
 import Base.Effect.Env
-import Base.Effect.CoreApi as EffTypes
 import Base.Class.Monad
 
 -- ---------------------------------------------------------------
@@ -39,12 +37,33 @@ obsMark name = @vuna@obs@mark name
 export obsSpan : String -> String -> (Int -> a) -> a
 obsSpan name cat f = @vuna@obs@span name cat f
 
--- | 包住一个 `Eff` 动作的跨度：begin → action → end，`finally` 保证 abort 路径也结束跨度。
+-- | 本地 cleanup 登记 / 释放：编译器源码只经 Base 门面使用效应类型与 `effPrim`，
+-- 不直接依赖效应内核模块的新旧路径；与 Base 的 bracket/finally 同语义。
+pushCleanup : {r : Row} -> (Int -> Int) -> Eff r Int
+pushCleanup th = effPrim (\_ => prim_cleanupPush th)
+
+popCleanup : {r : Row} -> Eff r Int
+popCleanup = effPrim (\_ => prim_cleanupPop 0)
+
+bracketLocal : {res : Type} -> {a : Type} -> {r : Row} -> Eff r res -> (res -> Eff r Int) -> (res -> Eff r a) -> Eff r a
+bracketLocal acquire release use =
+  do
+    res <- acquire
+    _ <- pushCleanup (\_ => runEff (release res))
+    a <- use res
+    _ <- popCleanup
+    release res
+    pure a
+
+finallyLocal : {a : Type} -> {r : Row} -> Eff r a -> Eff r Int -> Eff r a
+finallyLocal comp cleanup = bracketLocal (pure 0) (\_ => cleanup) (\_ => comp)
+
+-- | 包住一个 `Eff` 动作的跨度：begin → action → end，cleanup 保证 abort 路径也结束跨度。
 export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> Eff r a -> Eff r a
 obsSpanEff name cat action =
   do
     tok <- pure (@vuna@obs@spanBegin name cat)
-    finally action (pure (@vuna@obs@spanEnd tok))
+    finallyLocal action (pure (@vuna@obs@spanEnd tok))
 
 -- | 开始采样：`mode` 为 `"cpu"` / `"mem"` / `"both"`，`intervalUs` 是采样间隔。
 export obsSampleStart : String -> Int -> Int

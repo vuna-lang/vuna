@@ -4,8 +4,8 @@
 -- 与 `Base.Effect.Error` 同一机制，不需要擦行的一等子计算或运行时 self 原语。
 module Base.Effect.ScopedError where
 
-import Core
-import Base.Effect.Core
+import Prelude
+import Base.Effect.Kernel
 import Base.Class.Monad
 import Base.Data.Result
 
@@ -16,11 +16,11 @@ export data ExnOp(..) : Type -> Type where
 
 -- | 通过命名实例抛异常；返回类型任意（不恢复续延）。
 export throwExn : String -> {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a
-throwExn msg = sendCore (EffLabel ExnOp) "exn" (ThrowExn msg)
+throwExn msg = sendEffect (EffLabel ExnOp) "exn" (ThrowExn msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。
 export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (i -> b) -> b) -> Eff (EffLabel ExnOp :: r) a -> Eff r b
-handleExn ret opH comp = handleCoreAt (EffLabel ExnOp) "exn" ret opH comp
+handleExn ret opH comp = handleEffectAt (EffLabel ExnOp) "exn" ret opH comp
 
 -- | 内部：handler 的操作解释——`ThrowExn` 变 `Err`（不恢复续延）。
 exnOpH : {a : Type} -> (i : Type) -> (o : ExnOp i) -> (i -> Result a) -> Result a
