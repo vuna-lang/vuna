@@ -598,6 +598,19 @@ ecPutSols ec sols2 =
     soltbl2 = HashMap.insertAll delta (ecSolTbl ec)
   in { ec | ecSols = sols2, ecSolTbl = soltbl2 }
 
+-- | 替换一个已解元变量的解（保留解表其余条目与索引同步）。
+export ecReplaceSol : Ec -> Int -> Value -> Ec
+ecReplaceSol ec m v =
+  { ec
+    | ecSols = (m, v) :: removeSolKey m (ecSols ec),
+    ecSolTbl = HashMap.insert m v (ecSolTbl ec)
+  }
+
+removeSolKey : Int -> List (Int, Value) -> List (Int, Value)
+removeSolKey m [] = []
+removeSolKey m ((k, v) :: rest) =
+  if k == m then removeSolKey m rest else (k, v) :: removeSolKey m rest
+
 -- 元变量创建深度段表：从 `DtProgram.dtProgDepths` 重建精化状态时连同解表一起恢复，
 -- 否则后续求解读不到导入程序里的元变量深度（`newMeta` 之外的唯一登记入口）。
 -- 只在起始状态（`ecOfProgram`）调用；导入程序的元变量编号都小于之后新建的编号。
