@@ -12,9 +12,9 @@ let
     pkgs.binutils
   ];
 
-  # CI e2e / 本地 `.#check` 的 PATH：native 的 cc/as/ld、Node（vscode 脚本）加上
+  # CI e2e 与本地 devShell 的 PATH：native 的 cc/as/ld、Node（vscode 脚本）加上
   # 脚本用到的 git/jq，以及 workflow / shell 脚本的静态检查工具。
-  e2eTools =
+  devTools =
     pkgs:
     nativeTools pkgs
     ++ [
@@ -32,7 +32,7 @@ in
   inherit
     systems
     nativeTools
-    e2eTools
+    devTools
     ;
 
   pkgsFor = system: nixpkgs.legacyPackages.${system};

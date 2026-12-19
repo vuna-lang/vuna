@@ -3,7 +3,7 @@
 单人项目，改动走轻量 PR：
 
 ```console
-nix develop .#check
+nix develop
 git switch -c <type>/<slug> origin/main
 # 改代码；必要时运行 smoke/ 或目标命令
 scripts/gate.sh local

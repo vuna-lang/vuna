@@ -5,9 +5,9 @@ set -eu
 
 root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
-vuna=${VUNA:-}
+vuna=${VUNA:-${VUNA_STAGE0:-}}
 if [ -z "$vuna" ]; then
-  echo "smoke: 请在 nix develop 里运行（VUNA 未设置）" >&2
+  echo "smoke: 请在 nix develop 里运行或设置 VUNA" >&2
   exit 2
 fi
 PATH="$(dirname "$vuna"):$PATH"
