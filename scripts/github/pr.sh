@@ -6,8 +6,8 @@
 #   scripts/github/pr.sh wait [<pr|branch>] [timeout] [interval]
 #   scripts/github/pr.sh status [branch]
 #
-# open 依次做：前置校验 -> push -> gh pr create -> arm -> 守候。
-# 守候默认阻塞到合并或需要人工处理的状态；交互时用 --no-wait。
+# open 依次做：前置校验 -> push -> gh pr create -> 守候。
+# 守候默认阻塞到合并或需要人工处理的状态；检查全绿后由 merge-queue.sh 入队；交互时用 --no-wait。
 # wait / status 直接转给 merge-queue.sh：队列状态与退出码只有那一个实现。
 #
 # open 自己的失败码（10-15/17），守候沿用 merge-queue.sh 的 0-7/124：
@@ -28,9 +28,9 @@ usage() {
 usage: pr.sh <command> [args]
 
   open [--title T] [--body-file F | --body TEXT]
-       [--draft] [--no-arm] [--no-wait]
+       [--draft] [--no-wait]
        [--wait-timeout S] [--dry-run] [--json] [--no-fetch]
-                             校验 -> push -> 建 PR -> arm -> 守候（默认阻塞）
+                             校验 -> push -> 建 PR -> 守候（默认阻塞，全绿后自动入队）
                              --dry-run 不触网，只打印计划
                              --json 与 --no-wait 一起用，输出单行结果
   wait [<pr|branch>] [timeout] [interval]
@@ -78,7 +78,6 @@ title=""
 body_file=""
 body=""
 draft=false
-arm=1
 wait_mode=true
 wait_timeout=1800
 dry_run=false
@@ -101,10 +100,6 @@ while [ $# -gt 0 ]; do
       ;;
     --draft)
       draft=true
-      shift
-      ;;
-    --no-arm)
-      arm=0
       shift
       ;;
     --no-wait)
@@ -232,12 +227,11 @@ if [ "$dry_run" = true ]; then
   echo "  body: $body_path"
   echo "  push: git push -u origin HEAD"
   echo "  create: gh pr create --base main --head $branch --title '<title>' --body-file <body>$([ "$draft" = true ] && echo ' --draft')"
-  echo "  arm: 非 draft 时 scripts/github/merge-queue.sh arm <pr>"
-  echo "  wait: $([ "$wait_mode" = true ] && echo "${wait_timeout}s" || echo '跳过')"
+  echo "  wait: $([ "$wait_mode" = true ] && echo "全绿后入队并守候 ${wait_timeout}s" || echo '跳过')"
   exit 0
 fi
 
-# ---------- push / create / arm ----------
+# ---------- push / create ----------
 
 git push -u origin HEAD || die 14 "git push 失败：先处理分支状态（脚本不 force push）"
 
@@ -252,20 +246,11 @@ case "$pr" in
   '' | *[!0-9]*) die 15 "无法解析 PR 编号: ${url:-<空>}" ;;
 esac
 
-armed=false
-if [ "$draft" = false ] && [ "${arm:-1}" = 1 ]; then
-  if "$merge_queue" arm "$pr"; then
-    armed=true
-  else
-    echo "pr.sh: arm 失败，可用 scripts/github/merge-queue.sh arm $pr 重试" >&2
-  fi
-fi
-
 if [ "$json" = true ]; then
-  printf '{"number":%s,"url":"%s","created":%s,"armed":%s,"draft":%s}\n' \
-    "$pr" "$url" "$created" "$armed" "$draft"
+  printf '{"number":%s,"url":"%s","created":%s,"draft":%s}\n' \
+    "$pr" "$url" "$created" "$draft"
 else
-  echo "pr=$pr url=$url created=$created armed=$armed"
+  echo "pr=$pr url=$url created=$created"
 fi
 
 if [ "$wait_mode" = true ]; then
