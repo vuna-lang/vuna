@@ -7,6 +7,9 @@
   Prelude / Base / Test 源码；不可用环境变量或项目依赖覆盖。
 - **发布极简**：发布只包含 `vuna` 与 vuna home，不产 `.s`；默认 app 是 pin 的上一版二进制。
 - **效应显式化**：`Eff r a` 是唯一动作类型，未处理效应是类型错误；宿主行只在 Base 关闭。
+- **行式记录**：`Struct` 是唯一积表示（字段按 label 规范排序，行擦除）；名义记录用 `newtype`
+  字段语法包住 `Struct`，运行时即 `Struct` 值；闭形字段访问静态定位，开行投影由调用点计算
+  offset 证据，不再有 `HasField`。
 - **自举锚点固定二进制**：`bootstrap.lock` 指向发布产物；stage2 == stage3 作为 fixed point。
 - **门禁极简**：本地 stage0 elab，PR stage1 elab，发版 stage2==stage3 + stage2 elab。
 - **质量靠类型而非大语料**：不维护大规模 golden 测试，仅留极少量运行时冒烟。
