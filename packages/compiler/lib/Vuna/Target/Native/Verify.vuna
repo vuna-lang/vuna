@@ -35,44 +35,33 @@ isLocalLabel l = startsWith "." l
 export verifyFunc : NativeFunc -> List String
 verifyFunc f =
   append
-    (verifyFrame f)
-    (append (verifySlots f) $ append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ verifyExits f)
+    (verifySlots f)
+    (append (verifyCalleeSaved f) $ append (verifyLocalLabels f) $ verifyExits f)
 
 -- | 把一条违反挂到函数标签上。
 funcErr : NativeFunc -> String -> String
 funcErr f msg = "${f.nfLabel}: ${msg}"
 
--- | 帧大小必须非负且是 16 的倍数。
-verifyFrame : NativeFunc -> List String
-verifyFrame f =
-  if f.nfFrame < 0 then
-    [funcErr f "帧大小为负"]
-  else if f.nfFrame - (f.nfFrame / 16) * 16 /= 0 then
-    [funcErr f "帧大小不是 16 的倍数"]
-  else
-    []
-
 -- | `[rbp+off]` 在本帧内：帧头 `-8` 到最深的槽。
--- | 本帧（`-8` 到 `-nfFrame`）或调用者一侧（`[rbp]` 旧 rbp、`[rbp+8]` 返回地址、
+-- | 本帧（`-8` 到 `-frameSizeBytes nfFrame`）或调用者一侧（`[rbp]` 旧 rbp、`[rbp+8]` 返回地址、
 -- `[rbp+16]` 起来参区；trap / 回溯会读）。
 fitsFrame : NativeFunc -> Int -> Bool
-fitsFrame f off = (off <= 0 - 8 && off >= 0 - f.nfFrame) || off >= 0
+fitsFrame f off = (off <= 0 - 8 && off >= 0 - frameSizeBytes f.nfFrame) || off >= 0
 
 -- | 一个内存基址的帧内 / 实参序号约束。
 checkMemRef : NativeFunc -> MemRef -> List String
 checkMemRef _ (SlotRef _) = []
 checkMemRef f (RawSlotRef n) =
-  if n < 0 then
-    [funcErr f "槽序号为负"]
-  else if f.nfFrame > 0 && not (fitsFrame f (nativeSlotOff n)) then
-    [funcErr f "槽越出帧（`nativeSlotOff ${strFromInt n}`）"]
+  if frameSizeBytes f.nfFrame > 0 && not (fitsFrame f (nativeSlotOff (natToInt n))) then
+    [funcErr f "槽越出帧（`nativeSlotOff ${strFromInt (natToInt n)}`）"]
   else
     []
-checkMemRef f (ArgRef i) =
-  if i < nativeMaxArgs then [funcErr f "走栈实参序号小于 `nativeMaxArgs`"] else []
+checkMemRef _ (ArgRef _) = []
 checkMemRef _ HdrRef = []
+checkMemRef _ SavedRbpRef = []
+checkMemRef _ RetAddrRef = []
 checkMemRef f (PtrRef Rbp off) =
-  if f.nfFrame > 0 && not (fitsFrame f off) then
+  if frameSizeBytes f.nfFrame > 0 && not (fitsFrame f off) then
     [funcErr f "`[rbp${strFromInt off}]` 越出帧"]
   else
     []

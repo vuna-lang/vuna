@@ -39,11 +39,10 @@ nativeArgRegs = [Rdi, Rsi, Rdx, Rcx, R8, R9]
 export nativeMaxArgs : Int
 nativeMaxArgs = 6
 
--- | 第 i（从 0 起）个参数在**被调用方**栈帧里的地址（仅 i >= 6 有效）：
---   `[rbp]` = 旧 rbp、`[rbp+8]` = 返回地址、`[rbp+16]` = 第 7 个参数。
---   调用方按**逆序**压栈（最后一个先压），所以第 7 个参数在最低地址。
-export nativeStackArgOff : Int -> Int
-nativeStackArgOff i = 16 + 8 * (i - nativeMaxArgs)
+-- | 第 k 个走栈实参槽（0 起）的 rbp 偏移：`[rbp+16]` 起。
+--   调用方按**逆序**压栈（最后一个先压），所以第 7 个参数（槽 0）在最低地址。
+export nativeStackArgSlotOff : Nat -> Int
+nativeStackArgSlotOff slot = 16 + 8 * natToInt slot
 
 -- | 帧头保留槽：固定 `[rbp-8]`，prologue 写 0。GC 逐帧保守扫，不读它；保留它是为了
 --   槽偏移与帧布局稳定。
@@ -55,8 +54,12 @@ export nativeSlotOff : Int -> Int
 nativeSlotOff slot = 0 - 8 * (slot + 2)
 
 -- | 帧槽的 rbp 偏移 -> slot 序号（`nativeSlotOff` 的逆；仅用于把偏移表还原为裸槽号）。
-export nativeSlotFromOff : Int -> Int
-nativeSlotFromOff off = (0 - off) / 8 - 2
+export nativeSlotFromOff : Int -> Nat
+nativeSlotFromOff off = natFromInt ((0 - off) / 8 - 2)
+
+-- | 类型层有界的帧槽偏移：`Fin slots` 保证越界槽写不出来。
+export frameSlot : (slots : Nat) -> Fin slots -> Int
+frameSlot _ i = nativeSlotOff (natToInt (finToNat i))
 
 -- | 栈帧字节数：一个保留槽 + `slots` 个槽，上取整到 16。
 export nativeFrameBytes : Int -> Int
@@ -85,9 +88,11 @@ nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
 --   活跃性 / 寄存器提升 / 结构与产物校验都从这里取槽偏移，不再各自匹配 `OpMem Rbp off`。
 export nativeMemRefOff : MemRef -> Maybe Int
 nativeMemRefOff (SlotRef sid) = Just (nativeSlotOff (slotIdOf sid))
-nativeMemRefOff (RawSlotRef n) = Just (nativeSlotOff n)
+nativeMemRefOff (RawSlotRef n) = Just (nativeSlotOff (natToInt n))
 nativeMemRefOff HdrRef = Just nativeDescriptorOff
-nativeMemRefOff (ArgRef i) = Just (nativeStackArgOff i)
+nativeMemRefOff (ArgRef slot) = Just (nativeStackArgSlotOff slot)
+nativeMemRefOff SavedRbpRef = Just 0
+nativeMemRefOff RetAddrRef = Just 8
 nativeMemRefOff (PtrRef Rbp off) = Just off
 nativeMemRefOff _ = Nothing
 
@@ -99,7 +104,7 @@ nativeFrameOffOf _ = Nothing
 -- | 操作数是否是帧槽访问（发射器句柄或手写固定布局的裸槽）。
 export frameSlotOffOf : Operand -> Maybe Int
 frameSlotOffOf (OpMem (SlotRef sid)) = Just (nativeSlotOff (slotIdOf sid))
-frameSlotOffOf (OpMem (RawSlotRef n)) = Just (nativeSlotOff n)
+frameSlotOffOf (OpMem (RawSlotRef n)) = Just (nativeSlotOff (natToInt n))
 frameSlotOffOf _ = Nothing
 
 -- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
@@ -432,7 +437,7 @@ nativePrologue frame = nativePrologueOf frame []
 
 -- | prologue + 把**从不写**的帧槽也清 0：死存储删除留下的洞会残留旧值，
 --   逐帧保守扫根会把它当指针。`holes` 是槽序号（见 `Native.Live.unwrittenSlots`）。
-export nativePrologueOf : Int -> List Int -> List Instr
+export nativePrologueOf : Int -> List Nat -> List Instr
 nativePrologueOf frame holes =
   append
     [(IOp (IPush Rbp)), (IOp (IMov (OpReg Rbp) (OpReg Rsp)))]
@@ -461,13 +466,13 @@ rtFunc name frame body =
     actual = (raw + 15) / 16 * 16
   in NativeFunc
     (nativeRtLabel name)
-    actual
+    (frameSizeOfBytes actual)
     (append (nativePrologue actual) $ append (mapRetTo endLabel body) $ append [(IOp (ILabel endLabel))] nativeEpilogue)
     nativeRuntimeModule
 
 -- | 直接以 ret/exit 结束、无 prologue 的入口/陷阱。
 export rtRawFunc : String -> List Instr -> NativeFunc
-rtRawFunc name body = NativeFunc (nativeRtLabel name) 0 body nativeRuntimeModule
+rtRawFunc name body = NativeFunc (nativeRtLabel name) frameSizeZero body nativeRuntimeModule
 
 -- ---------------------------------------------------------------
 -- 稳定命名

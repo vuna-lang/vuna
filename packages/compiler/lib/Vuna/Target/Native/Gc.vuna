@@ -984,7 +984,7 @@ trapAppend label =
   ]
 
 -- | 同 `trapAppend`，源指针来自帧槽（case 定义名）。
-trapAppendSlot : Int -> List Instr
+trapAppendSlot : Nat -> List Instr
 trapAppendSlot slot =
   [
     (IOp (IMov (OpReg Rdi) (OpReg R13))),
@@ -1014,7 +1014,7 @@ trapDecLabel label =
   ]
 
 -- | 十进制的帧槽值接到当前行。
-trapDecSlot : Int -> List Instr
+trapDecSlot : Nat -> List Instr
 trapDecSlot slot =
   [
     (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef slot)))),
@@ -1024,7 +1024,7 @@ trapDecSlot slot =
   ]
 
 -- | 十六进制的帧槽值接到当前行。
-trapHexSlot : Int -> List Instr
+trapHexSlot : Nat -> List Instr
 trapHexSlot slot =
   [
     (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef slot)))),
@@ -1044,7 +1044,7 @@ trapEndLine =
   ]
 
 -- | 按位追加一个 flag 名（`slot` 里是 header 的 flag 位）。
-trapFlag : Int -> Int -> String -> String -> List Instr
+trapFlag : Nat -> Int -> String -> String -> List Instr
 trapFlag slot bit label skip =
   append
     [(IOp (IMov (OpReg R10) (OpMem (RawSlotRef slot)))), (IOp (IBinReg "and" R10 (OpImm bit))), (IOp (ITest R10 R10)), (IOp (IJcc "jz" skip))]
@@ -1089,7 +1089,7 @@ gcFreeAuditFn =
 -- | `rdi` = site（NUL 结尾）、`rsi` = tag（-1 = 无）、`rdx` = scrutinee、`rcx` = 调用点
 --   PC、`r8` = 调用者 rbp。写完报告后 `exit_group(2)`。
 -- | 把长度头字符串（`Rsi` 槽）拷进当前行，超过 900 字节截断。
-trapAppendMsgSlot : Int -> List Instr
+trapAppendMsgSlot : Nat -> List Instr
 trapAppendMsgSlot slot =
   [
     (IOp (IMov (OpReg Rsi) (OpMem (RawSlotRef slot)))),
@@ -1297,7 +1297,7 @@ gcTrapReportFn =
   rtFunc
     "gc_trap_report"
     1160
-    (append [(IOp (IMov (OpMem (RawSlotRef 0)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef 1)) (OpReg Rsi))), (IOp (IMov (OpMem (RawSlotRef 2)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef 3)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef 4)) (OpReg R8))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef Rbp 8)))), (IOp (IMov (OpMem (RawSlotRef 5)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef Rbp 0)))), (IOp (IMov (OpMem (RawSlotRef 6)) (OpReg Rax))), (IOp (IBinReg "add" Rax (OpImm 16))), (IOp (IMov (OpMem (RawSlotRef 7)) (OpReg Rax))), (IOp (ILeaMem R12 Rbp (nativeSlotOff 143))), (IOp (IMov (OpReg R13) (OpReg R12)))] $ append (trapDispatch "head" trapHead ".Ltrap_site" (append (trapAppend "trap_msg_unknown_kind") trapEndLine)) $ append trapSiteLine $ append (trapDispatch "fields" trapFieldsLine ".Ltrap_tail" []) trapTail)
+    (append [(IOp (IMov (OpMem (RawSlotRef 0)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef 1)) (OpReg Rsi))), (IOp (IMov (OpMem (RawSlotRef 2)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef 3)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef 4)) (OpReg R8))), (IOp (IMov (OpReg Rax) (OpMem RetAddrRef))), (IOp (IMov (OpMem (RawSlotRef 5)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem SavedRbpRef))), (IOp (IMov (OpMem (RawSlotRef 6)) (OpReg Rax))), (IOp (IBinReg "add" Rax (OpImm 16))), (IOp (IMov (OpMem (RawSlotRef 7)) (OpReg Rax))), (IOp (ILeaMem R12 Rbp (nativeSlotOff 143))), (IOp (IMov (OpReg R13) (OpReg R12)))] $ append (trapDispatch "head" trapHead ".Ltrap_site" (append (trapAppend "trap_msg_unknown_kind") trapEndLine)) $ append trapSiteLine $ append (trapDispatch "fields" trapFieldsLine ".Ltrap_tail" []) trapTail)
 
 export nativeGcFuncs : List NativeFunc
 nativeGcFuncs =

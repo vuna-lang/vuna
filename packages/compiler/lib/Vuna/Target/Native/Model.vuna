@@ -174,17 +174,17 @@ reg8Text R13 = "r13b"
 reg8Text R14 = "r14b"
 reg8Text R15 = "r15b"
 
--- | 帧槽句柄：只能由 `freshSlotId` / 帧发射器发出，承载槽序号；`Native.Model`
+-- | 帧槽句柄：只能由 `freshSlotId` / 帧发射器发出，承载非负槽序号；`Native.Model`
 -- 用不透明句柄区分「发射器发出的槽」与手写固定布局里的裸槽序号。
 export data SlotId : Type where
-  MkSlotId : Int -> SlotId
+  MkSlotId : Nat -> SlotId
 
 -- | 槽句柄的序号（渲染 / 偏移查询的唯一擦除点）。
 export slotIdOf : SlotId -> Int
-slotIdOf (MkSlotId n) = n
+slotIdOf (MkSlotId n) = natToInt n
 
 -- | 从当前槽计数发下一个槽句柄与新的槽计数。
-export freshSlotId : Int -> (SlotId, Int)
+export freshSlotId : Nat -> (SlotId, Nat)
 freshSlotId n = (MkSlotId n, n + 1)
 
 -- | 操作数：寄存器 / 立即数 / `[base + off]` / `[base + index + off]`（scale 1）/
@@ -195,12 +195,16 @@ freshSlotId n = (MkSlotId n, n + 1)
 export data MemRef(..) : Type where
   -- | 发射器发出的帧槽句柄：只能由帧布局发出，不存在越界槽。
   SlotRef : SlotId -> MemRef
-  -- | 手写固定布局里的裸帧槽序号（运行时 / 桥接边界，由 `Verify` 检查）。
-  RawSlotRef : Int -> MemRef
+  -- | 手写固定布局里的裸帧槽序号（非负；运行时 / 桥接边界，由 `Verify` 检查上界）。
+  RawSlotRef : Nat -> MemRef
   -- | 帧头保留槽 `[rbp-8]`。
   HdrRef : MemRef
-  -- | 走栈实参（第 i 个实参，i >= `nativeMaxArgs`；偏移由 `nativeStackArgOff` 定义）。
-  ArgRef : Int -> MemRef
+  -- | 调用者帧的旧 rbp `[rbp]`。
+  SavedRbpRef : MemRef
+  -- | 调用者帧的返回地址 `[rbp+8]`。
+  RetAddrRef : MemRef
+  -- | 走栈实参槽（0 起：第 0 个在 `[rbp+16]`；偏移由 `nativeStackArgSlotOff` 定义）。
+  ArgRef : Nat -> MemRef
   -- | 普通指针 + 字节偏移（堆对象字段、数组元素、宿主缓冲）。
   PtrRef : Reg -> Int -> MemRef
 
@@ -466,13 +470,32 @@ export data FnKind(..) : Type where
   FnFramed : FnKind
   FnSyscall : FnKind
 
--- | 一个函数：标签、帧大小（字节，16 倍数）、指令体、所属模块路径；栈约定由
---   `nativeFuncKind` 从帧与函数体推导。
+-- | 帧大小：按 16 字节块计数，所以非负且对齐由类型保证（`Native.Verify` 不再
+--   需要另行检查帧大小）。
+export data FrameSize : Type where
+  MkFrameSize : Nat -> FrameSize
+
+export frameSizeZero : FrameSize
+frameSizeZero = MkFrameSize 0
+
+-- | 把字节数规范成对齐的帧大小；非正数归零。
+export frameSizeOfBytes : Int -> FrameSize
+frameSizeOfBytes bytes =
+  MkFrameSize (natFromInt (if bytes <= 0 then 0 else (bytes + 15) / 16))
+
+export frameSizeBytes : FrameSize -> Int
+frameSizeBytes (MkFrameSize blocks) = natToInt blocks * 16
+
+export frameSizeIsZero : FrameSize -> Bool
+frameSizeIsZero (MkFrameSize blocks) = natToInt blocks == 0
+
+-- | 一个函数：标签、帧大小、指令体、所属模块路径；栈约定由 `nativeFuncKind`
+--   从帧与函数体推导。
 --   `nfModule` 是模块路径段（如 `["Vuna", "Compiler", "Native", "Render"]`）；
 --   `["runtime"]` 是运行时/桥接文件，`["Main"]` 是入口（含无模块头的 ad-hoc 文件）。
 export newtype NativeFunc(..) where
   nfLabel : String
-  nfFrame : Int
+  nfFrame : FrameSize
   nfBody : List Instr
   nfModule : List String
 
@@ -487,7 +510,7 @@ hasSyscall (_ :: rest) = hasSyscall rest
 --   所以 `FnKind` 与帧 / syscall 不可能不一致。
 export nativeFuncKind : NativeFunc -> FnKind
 nativeFuncKind f =
-  if f.nfFrame == 0 then FnLeaf else if hasSyscall f.nfBody then FnSyscall else FnFramed
+  if frameSizeIsZero f.nfFrame then FnLeaf else if hasSyscall f.nfBody then FnSyscall else FnFramed
 
 -- | 只读数据：标签 + 原始文本（无长度头；只用于运行时常量）。
 export newtype NativeRodata(..) where
