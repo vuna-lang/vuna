@@ -8,7 +8,7 @@ import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Data.Maybe as Maybe
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Apps.Tool.Changed.Model
 import Apps.Tool.Changed.Code
 import Apps.Tool.Changed.Graph

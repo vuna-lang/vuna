@@ -19,12 +19,12 @@
 module Vunac.Driver.Compile.IfaceStore where
 
 import Base
-import Vunac.Base.Encoding
-import Vunac.Base.Check
-import Vunac.Base.CompilerObs
-import Vunac.Base.Loc
-import Vunac.Base.Store
-import Vunac.Base.Walk
+import Vunac.Common.Encoding
+import Vunac.Common.Check
+import Vunac.Common.CompilerObs
+import Vunac.Common.Loc
+import Vunac.Common.Store
+import Vunac.Common.Walk
 import Vunac.Driver.Cache
 import Vunac.Driver.Iface
 import Vunac.Driver.Compile.Scan

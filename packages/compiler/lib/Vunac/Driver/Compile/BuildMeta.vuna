@@ -12,10 +12,10 @@
 module Vunac.Driver.Compile.BuildMeta where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.Encoding
-import Vunac.Base.Hash
-import Vunac.Base.Walk
+import Vunac.Common.Check
+import Vunac.Common.Encoding
+import Vunac.Common.Hash
+import Vunac.Common.Walk
 import Vunac.Loader.ContentAddress
 import Vunac.Loader.ClosureGraph
 import Vunac.Loader.CompilerId

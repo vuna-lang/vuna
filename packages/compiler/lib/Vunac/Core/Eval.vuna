@@ -9,14 +9,14 @@
 module Vunac.Core.Eval where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
 import Base.Data.Int as Int
 import Vunac.Core.Term
 import Vunac.Core.NatView
 import Vunac.Core.Row
-import Vunac.Base.Intrinsics
-import Vunac.Base.CompilerObs
+import Vunac.Common.Intrinsics
+import Vunac.Common.CompilerObs
 
 -- ---------------------------------------------------------------
 -- 环境与求值（beta）
@@ -713,7 +713,7 @@ strPrim3 [a, b, c] f =
     Nothing => Nothing
 strPrim3 sp f = Nothing
 
--- 内建归约：唯一真源是 `Vunac.Base.Intrinsics` 的名字表 + 归约标签。
+-- 内建归约：唯一真源是 `Vunac.Common.Intrinsics` 的名字表 + 归约标签。
 -- 表查找是 O(1) 哈希（不再需要首字符预筛）。
 -- 行删除：`Base.Effect.Kernel.rowRestrict` 是公理；这里按标签的类型值做结构相等
 -- 判断后再移除。类型族里重复变量（`rowRestrict e (Cons e r)`）不会强制相等，不能用于此。

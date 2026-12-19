@@ -31,12 +31,12 @@
 module Vunac.Elab.Coverage where
 
 import Base
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Base.Data.String as String
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
 

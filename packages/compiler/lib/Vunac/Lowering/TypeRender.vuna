@@ -2,7 +2,7 @@
 module Vunac.Lowering.TypeRender where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vunac.Core.Term
@@ -13,7 +13,7 @@ import Vunac.Core.Struct
 import Base.Data.Sort as Sort
 import Vunac.Elab.Types
 import Vunac.Elab.Representation
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
@@ -224,18 +224,18 @@ ctorFieldTys levels table defs dataTbl (keep :: flags) (opq :: opqs) ((name, rig
           next = applyClosure clo $ VNeutral $ NVar pname lvl []
         in if keep then
           if opq then
-            Vunac.Base.Check.bind (ctorFieldTys levels table defs dataTbl flags opqs rest (lvl + 1) next slot) (
+            Vunac.Common.Check.bind (ctorFieldTys levels table defs dataTbl flags opqs rest (lvl + 1) next slot) (
                 \p =>
                   case p of
                     -- 不透明字段：整个字段渲染成不命名的运行时值；不消耗类型参数槽。
                     (tys, slot3) => OkC (IrTyOpaque :: tys, slot3)
               )
           else
-            Vunac.Base.Check.bind (renderFieldTy levels table defs dataTbl lvl dom slot) (
+            Vunac.Common.Check.bind (renderFieldTy levels table defs dataTbl lvl dom slot) (
                 \p =>
                   case p of
                     (text, slot2) =>
-                      Vunac.Base.Check.bind (ctorFieldTys levels table defs dataTbl flags opqs rest (lvl + 1) next slot2) (
+                      Vunac.Common.Check.bind (ctorFieldTys levels table defs dataTbl flags opqs rest (lvl + 1) next slot2) (
                           \q =>
                             case q of
                               (tys, slot3) => OkC (text :: tys, slot3)
@@ -249,14 +249,14 @@ ctorFieldTys levels table defs dataTbl (keep :: flags) (opq :: opqs) ((name, rig
 
 ctorArityNeed : HashMap String DtData -> List Int -> HashMap String (List Int) -> HashMap String Term -> List DtData -> DtCtor -> Check Int
 ctorArityNeed dataTbl levels table defs datas c =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf datas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels))
     (\p => OkC (secondOf p - listLength levels))
 
 dataArityNeed : HashMap String DtData -> List Int -> HashMap String (List Int) -> HashMap String Term -> List DtData -> List DtCtor -> Check Int
 dataArityNeed dataTbl levels table defs datas ctors =
-  Vunac.Base.Check.bind
-    (Vunac.Base.Check.traverse (ctorArityNeed dataTbl levels table defs datas) ctors)
+  Vunac.Common.Check.bind
+    (Vunac.Common.Check.traverse (ctorArityNeed dataTbl levels table defs datas) ctors)
     (\ns => OkC (listLength levels + maxIntListIn ns))
 
 maxIntListIn : List Int -> Int
@@ -745,7 +745,7 @@ ctorKeptFieldTys env ctor =
               Just c =>
                 let
                   levels = lookupTyParamsIn env.lwTyParams family
-                in Vunac.Base.Check.bind
+                in Vunac.Common.Check.bind
                   (ctorFieldTys levels env.lwTyParams env.lwDefBodies env.lwDataTbl keepFlags (ctorOpaqueFlagsOf env.lwDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels))
                   (\p => OkC (firstOf p))
 
@@ -769,9 +769,9 @@ tyDeclsOf defs dataTbl tyParams unboxed allDatas subset =
 export tyDeclsGo : HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> List DtData -> Check (List IrTyDecl)
 tyDeclsGo defs dataTbl table allDatas unboxed [] = OkC []
 tyDeclsGo defs dataTbl table allDatas unboxed (d :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (tyDeclOf defs dataTbl table allDatas unboxed d)
-    (\decl => Vunac.Base.Check.bind (tyDeclsGo defs dataTbl table allDatas unboxed rest) (\tail => OkC ((::) decl tail)))
+    (\decl => Vunac.Common.Check.bind (tyDeclsGo defs dataTbl table allDatas unboxed rest) (\tail => OkC ((::) decl tail)))
 
 export tyDeclOf : HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> DtData -> Check IrTyDecl
 tyDeclOf defs dataTbl table allDatas unboxed d =
@@ -780,7 +780,7 @@ tyDeclOf defs dataTbl table allDatas unboxed d =
     arity = listLength levels
   in case lookupUnboxedInfo (dtDataName d) unboxed of
     Just (c, idx) =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) arity)
         (
           \p =>
@@ -792,7 +792,7 @@ tyDeclOf defs dataTbl table allDatas unboxed d =
       if hasRecordRepr d then
         case dtDataCtors d of
           [c] =>
-            Vunac.Base.Check.bind (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) arity) (
+            Vunac.Common.Check.bind (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) arity) (
                 \p =>
                   let
                     fields = recordRtFields d
@@ -811,7 +811,7 @@ tyDeclOf defs dataTbl table allDatas unboxed d =
               )
           _ => icInternal "record family must have exactly one constructor: ${dtDataName d}"
       else
-        Vunac.Base.Check.bind (dataArityNeed dataTbl levels table defs allDatas (dtDataCtors d)) (\fullArity => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\c => Vunac.Base.Check.bind (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels)) (\p => OkC (dtCtorName c, firstOf p))) (dtDataCtors d)) (\ctors => OkC (IrVariantDecl (dtDataName d) fullArity ctors)))
+        Vunac.Common.Check.bind (dataArityNeed dataTbl levels table defs allDatas (dtDataCtors d)) (\fullArity => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\c => Vunac.Common.Check.bind (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels)) (\p => OkC (dtCtorName c, firstOf p))) (dtDataCtors d)) (\ctors => OkC (IrVariantDecl (dtDataName d) fullArity ctors)))
 
 -- 类型声明里引用到的全局族名（去重、首现顺序）。后端据此算跨单元类型依赖。
 export tyDeclRefs : List IrTyDecl -> List String

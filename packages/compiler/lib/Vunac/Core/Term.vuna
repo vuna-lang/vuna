@@ -11,9 +11,9 @@
 module Vunac.Core.Term where
 
 export import Base (Data.not)
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 export import Base.Data (not)
 
 -- ---------------------------------------------------------------

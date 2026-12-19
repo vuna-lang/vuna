@@ -4,12 +4,12 @@
 module Vunac.Frontend.Parser.State where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Budget
 import Vunac.Frontend.Cst
 import Vunac.Frontend.Lexer
-import Vunac.Base.ErrorCatalog.LexParse
+import Vunac.Common.ErrorCatalog.LexParse
 
 -- | 解析模式。决定「语义级语法错误」是否致命：
 --   * `PmStrict`：编译器路径。非线性格（重复 binder）等**语法层被借用的语义检查**
@@ -155,7 +155,7 @@ withExtent kind toSem st k =
     nid = st.nextNodeId
     next = if st.subStream then nid - 1 else nid + 1
     opened = openNodeState st kind nid next
-  in Vunac.Base.Check.step (k opened) (
+  in Vunac.Common.Check.step (k opened) (
       \v, st1 =>
         case st.eventMode of
           EvFull => OkC (v, closeWithSem nid (toSem v) st1)
@@ -520,7 +520,7 @@ layoutAtOrBelow st col =
 --   与 `withExtent` 一致，不需要补恢复。
 export withLayout : Layout -> PState -> (PState -> Check (a, PState)) -> Check (a, PState)
 withLayout frame st k =
-  Vunac.Base.Check.step
+  Vunac.Common.Check.step
     (k { st | layoutStackOf = frame :: st.layoutStackOf })
     (\v, st1 => OkC (v, { st1 | layoutStackOf = st.layoutStackOf }))
 

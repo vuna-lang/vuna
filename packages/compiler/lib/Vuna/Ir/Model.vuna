@@ -15,12 +15,12 @@
 --     `let rec` 分组文本、运行时模板）只属于后端。IR 里的名字一律是源码名或**目标中立的
 --     运行时符号**（`Ir.Runtime` 的契约条目），不含目标侧前缀或后端表达式。
 --
--- 边界：本模块只 import Base 的纯数据结构与 `Vunac.Base.Loc` 的 `Span`，
+-- 边界：本模块只 import Base 的纯数据结构与 `Vunac.Common.Loc` 的 `Span`，
 -- 不下钻 Core / Elab / Intrinsics / Lowering。
 module Vuna.Ir.Model where
 
 import Base
-import Vunac.Base.Loc
+import Vunac.Common.Loc
 import Vuna.Ir.Sym
 
 -- ---------------------------------------------------------------

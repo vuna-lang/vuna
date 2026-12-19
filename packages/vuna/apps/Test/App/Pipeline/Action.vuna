@@ -18,8 +18,8 @@ import Base.Effect.MutOp
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Host
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Tool.SourceScan
 import Apps.Test.App.InProc

@@ -7,7 +7,7 @@
 module Vunac.Elab.Termination.Visit where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
 import Vunac.Frontend.Ast
 import Vunac.Frontend.AstWalk

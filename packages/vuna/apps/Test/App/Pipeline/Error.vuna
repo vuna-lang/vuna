@@ -7,8 +7,8 @@ import Base.Data.List
 import Base.Data.String
 import Base.Data.Unit
 import qualified Apps.Tool.Cli.Args
-import Vunac.Base.Check
-import Vunac.Base.Diagnostic
+import Vunac.Common.Check
+import Vunac.Common.Diagnostic
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve

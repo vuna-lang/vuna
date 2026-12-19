@@ -6,7 +6,7 @@ module Apps.Tool.Changed.Code where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Lexer
 
 -- | 两个源码版本是否在忽略注释 / 空白后完全相同。

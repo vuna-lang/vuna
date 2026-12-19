@@ -12,11 +12,11 @@ import Base
 import Vunac.Frontend.Cst
 import Base.Data.List as List
 import Base.Data.String as String
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
-import Vunac.Base.ErrorCatalog
-import Vunac.Base.Intrinsics
-import Vunac.Base.ErrorCatalog.Usage
+import Vunac.Common.ErrorCatalog
+import Vunac.Common.Intrinsics
+import Vunac.Common.ErrorCatalog.Usage
 import Vunac.Frontend.Ast
 import Vunac.Loader.Modules
 import Vunac.Frontend.Packages.Pkg

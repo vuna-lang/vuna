@@ -13,7 +13,7 @@ module Vuna.Ir.EffectDispatch where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 

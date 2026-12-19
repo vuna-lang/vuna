@@ -17,7 +17,7 @@ module Vunac.Frontend.AstWalk where
 import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Frontend.Ast
 
 -- ---------------------------------------------------------------
@@ -272,166 +272,166 @@ mapExpr f (e@(EVar _ _)) = OkC e
 mapExpr f (e@(EInt _ _)) = OkC e
 mapExpr f (e@(EStr _ _)) = OkC e
 mapExpr f (e@(EFloat _ _)) = OkC e
-mapExpr f (ELam ps body sp) = Vunac.Base.Check.bind (f body) (\body2 => OkC (ELam ps body2 sp))
+mapExpr f (ELam ps body sp) = Vunac.Common.Check.bind (f body) (\body2 => OkC (ELam ps body2 sp))
 mapExpr f (EApp fn args sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f fn)
-    (\fn2 => Vunac.Base.Check.bind (mapExprList f args) (\args2 => OkC (EApp fn2 args2 sp)))
+    (\fn2 => Vunac.Common.Check.bind (mapExprList f args) (\args2 => OkC (EApp fn2 args2 sp)))
 mapExpr f (EPi name implicit qty dom cod sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f dom)
-    (\dom2 => Vunac.Base.Check.bind (f cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+    (\dom2 => Vunac.Common.Check.bind (f cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
 mapExpr f (ELet binds body rec_ sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapBindingExpr f binds)
-    (\binds2 => Vunac.Base.Check.bind (f body) (\body2 => OkC (ELet binds2 body2 rec_ sp)))
+    (\binds2 => Vunac.Common.Check.bind (f body) (\body2 => OkC (ELet binds2 body2 rec_ sp)))
 mapExpr f (ECase scrut alts sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f scrut)
-    (\scrut2 => Vunac.Base.Check.bind (mapAltExpr f alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+    (\scrut2 => Vunac.Common.Check.bind (mapAltExpr f alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
 mapExpr f (EIf c t el sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f c)
-    (\c2 => Vunac.Base.Check.bind (f t) (\t2 => Vunac.Base.Check.bind (f el) (\el2 => OkC (EIf c2 t2 el2 sp))))
+    (\c2 => Vunac.Common.Check.bind (f t) (\t2 => Vunac.Common.Check.bind (f el) (\el2 => OkC (EIf c2 t2 el2 sp))))
 mapExpr f (EField base fname sp) =
-  Vunac.Base.Check.bind (f base) (\base2 => OkC (EField base2 fname sp))
+  Vunac.Common.Check.bind (f base) (\base2 => OkC (EField base2 fname sp))
 mapExpr f (ERecord name fields sp) =
-  Vunac.Base.Check.bind (mapFieldExprs f fields) (\fields2 => OkC (ERecord name fields2 sp))
+  Vunac.Common.Check.bind (mapFieldExprs f fields) (\fields2 => OkC (ERecord name fields2 sp))
 mapExpr f (ERecUpdate base fields sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f base)
-    (\base2 => Vunac.Base.Check.bind (mapFieldExprs f fields) (\fields2 => OkC (ERecUpdate base2 fields2 sp)))
+    (\base2 => Vunac.Common.Check.bind (mapFieldExprs f fields) (\fields2 => OkC (ERecUpdate base2 fields2 sp)))
 mapExpr f (EDo stmts sp) =
-  Vunac.Base.Check.bind (mapDoStmtExpr f stmts) (\stmts2 => OkC (EDo stmts2 sp))
+  Vunac.Common.Check.bind (mapDoStmtExpr f stmts) (\stmts2 => OkC (EDo stmts2 sp))
 mapExpr f (EInterp parts sp) =
-  Vunac.Base.Check.bind (mapInterpExpr f parts) (\parts2 => OkC (EInterp parts2 sp))
+  Vunac.Common.Check.bind (mapInterpExpr f parts) (\parts2 => OkC (EInterp parts2 sp))
 
 export mapExprList : (Expr -> Check Expr) -> List Expr -> Check (List Expr)
 mapExprList _ [] = OkC []
 mapExprList f (e :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f e)
-    (\e2 => Vunac.Base.Check.bind (mapExprList f rest) (\rest2 => OkC (e2 :: rest2)))
+    (\e2 => Vunac.Common.Check.bind (mapExprList f rest) (\rest2 => OkC (e2 :: rest2)))
 
 mapBindingExpr : (Expr -> Check Expr) -> List Binding -> Check (List Binding)
 mapBindingExpr _ [] = OkC []
 mapBindingExpr f (b :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapBindingOneExpr f b)
-    (\b2 => Vunac.Base.Check.bind (mapBindingExpr f rest) (\rest2 => OkC (b2 :: rest2)))
+    (\b2 => Vunac.Common.Check.bind (mapBindingExpr f rest) (\rest2 => OkC (b2 :: rest2)))
 
 mapBindingOneExpr : (Expr -> Check Expr) -> Binding -> Check Binding
 mapBindingOneExpr f b =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapBindingValueExpr f b.bindValue)
-    (\v2 => Vunac.Base.Check.bind (mapBindingSigExpr f b.bindSig) (\s2 => OkC (Binding b.bindPat v2 s2 b.bindRef)))
+    (\v2 => Vunac.Common.Check.bind (mapBindingSigExpr f b.bindSig) (\s2 => OkC (Binding b.bindPat v2 s2 b.bindRef)))
 
 mapBindingValueExpr : (Expr -> Check Expr) -> BindingValue -> Check BindingValue
-mapBindingValueExpr f (BVal e) = Vunac.Base.Check.bind (f e) (\e2 => OkC (BVal e2))
+mapBindingValueExpr f (BVal e) = Vunac.Common.Check.bind (f e) (\e2 => OkC (BVal e2))
 mapBindingValueExpr f (BClauses cls) =
-  Vunac.Base.Check.bind (mapClauseExpr f cls) (\cls2 => OkC (BClauses cls2))
+  Vunac.Common.Check.bind (mapClauseExpr f cls) (\cls2 => OkC (BClauses cls2))
 
 mapBindingSigExpr : (Expr -> Check Expr) -> Maybe BindingSig -> Check (Maybe BindingSig)
 mapBindingSigExpr _ Nothing = OkC Nothing
 mapBindingSigExpr f (Just s) =
-  Vunac.Base.Check.bind
-    (Vunac.Base.Check.traverse f s.sigCtx)
-    (\ctx2 => Vunac.Base.Check.bind (f s.sigType) (\ty2 => OkC (Just ({ s | sigCtx = ctx2, sigType = ty2 }))))
+  Vunac.Common.Check.bind
+    (Vunac.Common.Check.traverse f s.sigCtx)
+    (\ctx2 => Vunac.Common.Check.bind (f s.sigType) (\ty2 => OkC (Just ({ s | sigCtx = ctx2, sigType = ty2 }))))
 
 mapClauseExpr : (Expr -> Check Expr) -> List LocalClause -> Check (List LocalClause)
 mapClauseExpr _ [] = OkC []
 mapClauseExpr f (c :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f c.lcBody)
-    (\body2 => Vunac.Base.Check.bind (mapClauseExpr f rest) (\rest2 => OkC (LocalClause c.lcPats body2 c.lcRef c.lcHead :: rest2)))
+    (\body2 => Vunac.Common.Check.bind (mapClauseExpr f rest) (\rest2 => OkC (LocalClause c.lcPats body2 c.lcRef c.lcHead :: rest2)))
 
 mapAltExpr : (Expr -> Check Expr) -> List Alt -> Check (List Alt)
 mapAltExpr _ [] = OkC []
 mapAltExpr f (a :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f a.altBody)
-    (\body2 => Vunac.Base.Check.bind (mapAltExpr f rest) (\rest2 => OkC (Alt a.altPat body2 a.altRef :: rest2)))
+    (\body2 => Vunac.Common.Check.bind (mapAltExpr f rest) (\rest2 => OkC (Alt a.altPat body2 a.altRef :: rest2)))
 
 export mapFieldExprs : (Expr -> Check Expr) -> List (String, Expr) -> Check (List (String, Expr))
 mapFieldExprs _ [] = OkC []
 mapFieldExprs f (field :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f (secondOf field))
-    (\v2 => Vunac.Base.Check.bind (mapFieldExprs f rest) (\rest2 => OkC ((firstOf field, v2) :: rest2)))
+    (\v2 => Vunac.Common.Check.bind (mapFieldExprs f rest) (\rest2 => OkC ((firstOf field, v2) :: rest2)))
 
 mapDoStmtExpr : (Expr -> Check Expr) -> List DoStmt -> Check (List DoStmt)
 mapDoStmtExpr _ [] = OkC []
 mapDoStmtExpr f (s :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapOneDoStmtExpr f s)
-    (\s2 => Vunac.Base.Check.bind (mapDoStmtExpr f rest) (\rest2 => OkC (s2 :: rest2)))
+    (\s2 => Vunac.Common.Check.bind (mapDoStmtExpr f rest) (\rest2 => OkC (s2 :: rest2)))
 
 mapOneDoStmtExpr : (Expr -> Check Expr) -> DoStmt -> Check DoStmt
-mapOneDoStmtExpr f (DBind pat e sp) = Vunac.Base.Check.bind (f e) (\e2 => OkC (DBind pat e2 sp))
-mapOneDoStmtExpr f (DExpr e sp) = Vunac.Base.Check.bind (f e) (\e2 => OkC (DExpr e2 sp))
+mapOneDoStmtExpr f (DBind pat e sp) = Vunac.Common.Check.bind (f e) (\e2 => OkC (DBind pat e2 sp))
+mapOneDoStmtExpr f (DExpr e sp) = Vunac.Common.Check.bind (f e) (\e2 => OkC (DExpr e2 sp))
 mapOneDoStmtExpr f (DLet binds sp) =
-  Vunac.Base.Check.bind (mapBindingExpr f binds) (\binds2 => OkC (DLet binds2 sp))
+  Vunac.Common.Check.bind (mapBindingExpr f binds) (\binds2 => OkC (DLet binds2 sp))
 
 export mapInterpExpr : (Expr -> Check Expr) -> List InterpPart -> Check (List InterpPart)
 mapInterpExpr _ [] = OkC []
 mapInterpExpr f (p :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapOneInterpExpr f p)
-    (\p2 => Vunac.Base.Check.bind (mapInterpExpr f rest) (\rest2 => OkC (p2 :: rest2)))
+    (\p2 => Vunac.Common.Check.bind (mapInterpExpr f rest) (\rest2 => OkC (p2 :: rest2)))
 
 mapOneInterpExpr : (Expr -> Check Expr) -> InterpPart -> Check InterpPart
 mapOneInterpExpr f (IPText s) = OkC (IPText s)
-mapOneInterpExpr f (IPHole e) = Vunac.Base.Check.bind (f e) (\e2 => OkC (IPHole e2))
+mapOneInterpExpr f (IPHole e) = Vunac.Common.Check.bind (f e) (\e2 => OkC (IPHole e2))
 
 -- | 模式对表达式不透明（Expand 用）：只重写 Expr，Pat 原样保留。
 export mapExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> Expr -> Check Expr
 mapExprPat f g (ELet binds body rec_ sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapBindingExprPat f g binds)
-    (\binds2 => Vunac.Base.Check.bind (f body) (\body2 => OkC (ELet binds2 body2 rec_ sp)))
+    (\binds2 => Vunac.Common.Check.bind (f body) (\body2 => OkC (ELet binds2 body2 rec_ sp)))
 mapExprPat f g (ECase scrut alts sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f scrut)
-    (\scrut2 => Vunac.Base.Check.bind (mapAltExprPat f g alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+    (\scrut2 => Vunac.Common.Check.bind (mapAltExprPat f g alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
 mapExprPat f g (EDo stmts sp) =
-  Vunac.Base.Check.bind (mapDoStmtExprPat f g stmts) (\stmts2 => OkC (EDo stmts2 sp))
+  Vunac.Common.Check.bind (mapDoStmtExprPat f g stmts) (\stmts2 => OkC (EDo stmts2 sp))
 mapExprPat f g e = mapExpr f e
 
 mapBindingExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> List Binding -> Check (List Binding)
 mapBindingExprPat _ _ [] = OkC []
 mapBindingExprPat f g (b :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapBindingOneExprPat f g b)
-    (\b2 => Vunac.Base.Check.bind (mapBindingExprPat f g rest) (\rest2 => OkC (b2 :: rest2)))
+    (\b2 => Vunac.Common.Check.bind (mapBindingExprPat f g rest) (\rest2 => OkC (b2 :: rest2)))
 
 mapBindingOneExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> Binding -> Check Binding
 mapBindingOneExprPat f g b =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (g b.bindPat)
-    (\pat2 => Vunac.Base.Check.bind (mapBindingValueExpr f b.bindValue) (\v2 => Vunac.Base.Check.bind (mapBindingSigExpr f b.bindSig) (\s2 => OkC (Binding pat2 v2 s2 b.bindRef))))
+    (\pat2 => Vunac.Common.Check.bind (mapBindingValueExpr f b.bindValue) (\v2 => Vunac.Common.Check.bind (mapBindingSigExpr f b.bindSig) (\s2 => OkC (Binding pat2 v2 s2 b.bindRef))))
 
 mapAltExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> List Alt -> Check (List Alt)
 mapAltExprPat _ _ [] = OkC []
 mapAltExprPat f g (a :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (g a.altPat)
-    (\pat2 => Vunac.Base.Check.bind (f a.altBody) (\body2 => Vunac.Base.Check.bind (mapAltExprPat f g rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2))))
+    (\pat2 => Vunac.Common.Check.bind (f a.altBody) (\body2 => Vunac.Common.Check.bind (mapAltExprPat f g rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2))))
 
 mapDoStmtExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> List DoStmt -> Check (List DoStmt)
 mapDoStmtExprPat _ _ [] = OkC []
 mapDoStmtExprPat f g (s :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapOneDoStmtExprPat f g s)
-    (\s2 => Vunac.Base.Check.bind (mapDoStmtExprPat f g rest) (\rest2 => OkC (s2 :: rest2)))
+    (\s2 => Vunac.Common.Check.bind (mapDoStmtExprPat f g rest) (\rest2 => OkC (s2 :: rest2)))
 
 mapOneDoStmtExprPat : (Expr -> Check Expr) -> (Pat -> Check Pat) -> DoStmt -> Check DoStmt
 mapOneDoStmtExprPat f g (DBind pat e sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (g pat)
-    (\pat2 => Vunac.Base.Check.bind (f e) (\e2 => OkC (DBind pat2 e2 sp)))
-mapOneDoStmtExprPat f g (DExpr e sp) = Vunac.Base.Check.bind (f e) (\e2 => OkC (DExpr e2 sp))
+    (\pat2 => Vunac.Common.Check.bind (f e) (\e2 => OkC (DBind pat2 e2 sp)))
+mapOneDoStmtExprPat f g (DExpr e sp) = Vunac.Common.Check.bind (f e) (\e2 => OkC (DExpr e2 sp))
 mapOneDoStmtExprPat f g (DLet binds sp) =
-  Vunac.Base.Check.bind (mapBindingExprPat f g binds) (\binds2 => OkC (DLet binds2 sp))
+  Vunac.Common.Check.bind (mapBindingExprPat f g binds) (\binds2 => OkC (DLet binds2 sp))
 
 -- | 返回 binder 表的模式代数：每个构造子一个钩子，子节点已经先折叠。
 -- 名字解析 / binder 检查这类需要返回值的 pass 用它，避免再抄一遍 7 个构造子
@@ -451,127 +451,127 @@ foldPatAlg alg (PWild ref) = alg.paWild ref
 foldPatAlg alg (PInt n ref) = alg.paInt n ref
 foldPatAlg alg (PStr s ref) = alg.paStr s ref
 foldPatAlg alg (PAs name inner ref) =
-  Vunac.Base.Check.bind (foldPatAlg alg inner) (\p => alg.paAs name p ref)
+  Vunac.Common.Check.bind (foldPatAlg alg inner) (\p => alg.paAs name p ref)
 foldPatAlg alg (PCon name pats ref) =
-  Vunac.Base.Check.bind (foldPatAlgList alg pats) (\ps => alg.paCon name ps ref)
+  Vunac.Common.Check.bind (foldPatAlgList alg pats) (\ps => alg.paCon name ps ref)
 foldPatAlg alg (PRecord name fields ref) =
-  Vunac.Base.Check.bind (foldPatAlgFields alg fields) (\fs => alg.paRecord name fs ref)
+  Vunac.Common.Check.bind (foldPatAlgFields alg fields) (\fs => alg.paRecord name fs ref)
 
 foldPatAlgList : PatAlg -> List Pat -> Check (List (Pat, List String))
 foldPatAlgList _ [] = OkC []
 foldPatAlgList alg (p :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (foldPatAlg alg p)
-    (\p2 => Vunac.Base.Check.bind (foldPatAlgList alg rest) (\rest2 => OkC (p2 :: rest2)))
+    (\p2 => Vunac.Common.Check.bind (foldPatAlgList alg rest) (\rest2 => OkC (p2 :: rest2)))
 
 foldPatAlgFields : PatAlg -> List (String, Pat) -> Check (List ((String, Pat), List String))
 foldPatAlgFields _ [] = OkC []
 foldPatAlgFields alg (field :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (foldPatAlg alg (secondOf field))
-    (\p2 => Vunac.Base.Check.bind (foldPatAlgFields alg rest) (\rest2 => OkC (((firstOf field, firstOf p2), secondOf p2) :: rest2)))
+    (\p2 => Vunac.Common.Check.bind (foldPatAlgFields alg rest) (\rest2 => OkC (((firstOf field, firstOf p2), secondOf p2) :: rest2)))
 
 export mapPat : (Pat -> Check Pat) -> Pat -> Check Pat
 mapPat f (p@(PVar _ _)) = OkC p
 mapPat f (p@(PWild _)) = OkC p
 mapPat f (p@(PInt _ _)) = OkC p
 mapPat f (p@(PStr _ _)) = OkC p
-mapPat f (PAs name inner sp) = Vunac.Base.Check.bind (f inner) (\inner2 => OkC (PAs name inner2 sp))
+mapPat f (PAs name inner sp) = Vunac.Common.Check.bind (f inner) (\inner2 => OkC (PAs name inner2 sp))
 mapPat f (PCon name pats sp) =
-  Vunac.Base.Check.bind (mapPatList f pats) (\pats2 => OkC (PCon name pats2 sp))
+  Vunac.Common.Check.bind (mapPatList f pats) (\pats2 => OkC (PCon name pats2 sp))
 mapPat f (PRecord name fields sp) =
-  Vunac.Base.Check.bind (mapPatFields f fields) (\fields2 => OkC (PRecord name fields2 sp))
+  Vunac.Common.Check.bind (mapPatFields f fields) (\fields2 => OkC (PRecord name fields2 sp))
 
 mapPatList : (Pat -> Check Pat) -> List Pat -> Check (List Pat)
 mapPatList _ [] = OkC []
 mapPatList f (p :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f p)
-    (\p2 => Vunac.Base.Check.bind (mapPatList f rest) (\rest2 => OkC (p2 :: rest2)))
+    (\p2 => Vunac.Common.Check.bind (mapPatList f rest) (\rest2 => OkC (p2 :: rest2)))
 
 mapPatFields : (Pat -> Check Pat) -> List (String, Pat) -> Check (List (String, Pat))
 mapPatFields _ [] = OkC []
 mapPatFields f (field :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f (secondOf field))
-    (\p2 => Vunac.Base.Check.bind (mapPatFields f rest) (\rest2 => OkC ((firstOf field, p2) :: rest2)))
+    (\p2 => Vunac.Common.Check.bind (mapPatFields f rest) (\rest2 => OkC ((firstOf field, p2) :: rest2)))
 
 -- | 声明的重建：Expr / Pat / class 参数 kind 各一个回调；instance 体用 `declF`
 -- 继续下降（各 pass 的形状限制留在自己的 `declF` 里）。
 export mapDeclWith : (Expr -> Check Expr) -> (Pat -> Check Pat) -> (Decl -> Check Decl) -> (ClassParam -> Check ClassParam) -> Decl -> Check Decl
 mapDeclWith ef pf df tf (DData name params kind ctors derivings viaField dataKind style lin mkind sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (ef kind)
-    (\kind2 => Vunac.Base.Check.bind (mapCtors ef ctors) (\ctors2 => OkC (DData name params kind2 ctors2 derivings viaField dataKind style lin mkind sp)))
+    (\kind2 => Vunac.Common.Check.bind (mapCtors ef ctors) (\ctors2 => OkC (DData name params kind2 ctors2 derivings viaField dataKind style lin mkind sp)))
 mapDeclWith ef pf df tf (DAxiom name ty mkind sp) =
-  Vunac.Base.Check.bind (ef ty) (\ty2 => OkC (DAxiom name ty2 mkind sp))
+  Vunac.Common.Check.bind (ef ty) (\ty2 => OkC (DAxiom name ty2 mkind sp))
 mapDeclWith ef pf df tf (DSig name ctx ty sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapExprList ef ctx)
-    (\ctx2 => Vunac.Base.Check.bind (ef ty) (\ty2 => OkC (DSig name ctx2 ty2 sp)))
+    (\ctx2 => Vunac.Common.Check.bind (ef ty) (\ty2 => OkC (DSig name ctx2 ty2 sp)))
 mapDeclWith ef pf df tf (DFun name pats body sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapPatList pf pats)
-    (\pats2 => Vunac.Base.Check.bind (ef body) (\body2 => OkC (DFun name pats2 body2 sp)))
+    (\pats2 => Vunac.Common.Check.bind (ef body) (\body2 => OkC (DFun name pats2 body2 sp)))
 mapDeclWith ef pf df tf (DRecord name params fields derivings viaField lin mkind sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapFields ef fields)
     (\fields2 => OkC (DRecord name params fields2 derivings viaField lin mkind sp))
 mapDeclWith ef pf df tf (DClass name params supers methods sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapClassParams tf params)
-    (\params2 => Vunac.Base.Check.bind (mapExprList ef supers) (\supers2 => Vunac.Base.Check.bind (mapClassMethods ef methods) (\methods2 => OkC (DClass name params2 supers2 methods2 sp))))
+    (\params2 => Vunac.Common.Check.bind (mapExprList ef supers) (\supers2 => Vunac.Common.Check.bind (mapClassMethods ef methods) (\methods2 => OkC (DClass name params2 supers2 methods2 sp))))
 mapDeclWith ef pf df tf (DInstance ctxE head methods sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (mapExprList ef ctxE)
-    (\ctx2 => Vunac.Base.Check.bind (ef head) (\head2 => Vunac.Base.Check.bind (mapDeclsWith df methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
+    (\ctx2 => Vunac.Common.Check.bind (ef head) (\head2 => Vunac.Common.Check.bind (mapDeclsWith df methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
 mapDeclWith ef pf df tf (DEffect ename params ops sp) =
-  Vunac.Base.Check.bind (mapEffOps ef ops) (\ops2 => OkC (DEffect ename params ops2 sp))
+  Vunac.Common.Check.bind (mapEffOps ef ops) (\ops2 => OkC (DEffect ename params ops2 sp))
 mapDeclWith ef pf df tf (DAlias name entries sp) =
-  Vunac.Base.Check.bind (mapExprList ef entries) (\entries2 => OkC (DAlias name entries2 sp))
+  Vunac.Common.Check.bind (mapExprList ef entries) (\entries2 => OkC (DAlias name entries2 sp))
 
 -- | 逐条映射 operation 的类型表达式。
 mapEffOps : (Expr -> Check Expr) -> List EffOp -> Check (List EffOp)
 mapEffOps _ [] = OkC []
 mapEffOps f (op :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f op.effOpType)
-    (\ty2 => Vunac.Base.Check.bind (mapEffOps f rest) (\rest2 => OkC (EffOp op.effOpKind op.effOpName ty2 op.effOpRef :: rest2)))
+    (\ty2 => Vunac.Common.Check.bind (mapEffOps f rest) (\rest2 => OkC (EffOp op.effOpKind op.effOpName ty2 op.effOpRef :: rest2)))
 
 mapCtors : (Expr -> Check Expr) -> List Ctor -> Check (List Ctor)
 mapCtors _ [] = OkC []
 mapCtors f (c :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f c.ctorType)
-    (\ty2 => Vunac.Base.Check.bind (mapCtors f rest) (\rest2 => OkC (Ctor c.ctorName ty2 c.ctorArity c.ctorRef :: rest2)))
+    (\ty2 => Vunac.Common.Check.bind (mapCtors f rest) (\rest2 => OkC (Ctor c.ctorName ty2 c.ctorArity c.ctorRef :: rest2)))
 
 mapFields : (Expr -> Check Expr) -> List FieldDecl -> Check (List FieldDecl)
 mapFields _ [] = OkC []
 mapFields f (field :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f field.fieldType)
-    (\ty2 => Vunac.Base.Check.bind (mapFields f rest) (\rest2 => OkC (FieldDecl field.fieldName ty2 field.fieldRef :: rest2)))
+    (\ty2 => Vunac.Common.Check.bind (mapFields f rest) (\rest2 => OkC (FieldDecl field.fieldName ty2 field.fieldRef :: rest2)))
 
 mapClassMethods : (Expr -> Check Expr) -> List ClassMethod -> Check (List ClassMethod)
 mapClassMethods _ [] = OkC []
 mapClassMethods f (m :: rest) =
-  Vunac.Base.Check.bind
-    (Vunac.Base.Check.traverse f m.classMethodCtx)
-    (\ctx2 => Vunac.Base.Check.bind (f m.classMethodType) (\ty2 => Vunac.Base.Check.bind (mapClassMethods f rest) (\rest2 => OkC (ClassMethod m.classMethodName ctx2 ty2 m.classMethodRef :: rest2))))
+  Vunac.Common.Check.bind
+    (Vunac.Common.Check.traverse f m.classMethodCtx)
+    (\ctx2 => Vunac.Common.Check.bind (f m.classMethodType) (\ty2 => Vunac.Common.Check.bind (mapClassMethods f rest) (\rest2 => OkC (ClassMethod m.classMethodName ctx2 ty2 m.classMethodRef :: rest2))))
 
 mapClassParams : (ClassParam -> Check ClassParam) -> List ClassParam -> Check (List ClassParam)
 mapClassParams _ [] = OkC []
 mapClassParams f (p :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f p)
-    (\p2 => Vunac.Base.Check.bind (mapClassParams f rest) (\rest2 => OkC (p2 :: rest2)))
+    (\p2 => Vunac.Common.Check.bind (mapClassParams f rest) (\rest2 => OkC (p2 :: rest2)))
 
 export mapDeclsWith : (Decl -> Check Decl) -> List Decl -> Check (List Decl)
 mapDeclsWith _ [] = OkC []
 mapDeclsWith f (d :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f d)
-    (\d2 => Vunac.Base.Check.bind (mapDeclsWith f rest) (\rest2 => OkC (d2 :: rest2)))
+    (\d2 => Vunac.Common.Check.bind (mapDeclsWith f rest) (\rest2 => OkC (d2 :: rest2)))
 
 -- ---------------------------------------------------------------
 -- 作用域下降
@@ -585,33 +585,33 @@ mapScopedExpr f scope (EInt n sp) = OkC (EInt n sp)
 mapScopedExpr f scope (EStr s sp) = OkC (EStr s sp)
 mapScopedExpr f scope (EFloat raw sp) = OkC (EFloat raw sp)
 mapScopedExpr f scope (ELam params body sp) =
-  Vunac.Base.Check.bind (f (append (map firstOf params) scope) body) (\b => OkC (ELam params b sp))
+  Vunac.Common.Check.bind (f (append (map firstOf params) scope) body) (\b => OkC (ELam params b sp))
 mapScopedExpr f scope (EApp fn args sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f scope fn)
-    (\fn2 => Vunac.Base.Check.bind (mapScopedExprList f scope args) (\args2 => OkC (EApp fn2 args2 sp)))
+    (\fn2 => Vunac.Common.Check.bind (mapScopedExprList f scope args) (\args2 => OkC (EApp fn2 args2 sp)))
 mapScopedExpr f scope (EPi name implicit qty dom cod sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f scope dom)
-    (\dom2 => Vunac.Base.Check.bind (f (name :: scope) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+    (\dom2 => Vunac.Common.Check.bind (f (name :: scope) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
 mapScopedExpr f scope (ECase scrut alts sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f scope scrut)
-    (\scrut2 => Vunac.Base.Check.bind (mapScopedAlts f scope alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+    (\scrut2 => Vunac.Common.Check.bind (mapScopedAlts f scope alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
 mapScopedExpr f scope (EIf c t el sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f scope c)
-    (\c2 => Vunac.Base.Check.bind (f scope t) (\t2 => Vunac.Base.Check.bind (f scope el) (\el2 => OkC (EIf c2 t2 el2 sp))))
+    (\c2 => Vunac.Common.Check.bind (f scope t) (\t2 => Vunac.Common.Check.bind (f scope el) (\el2 => OkC (EIf c2 t2 el2 sp))))
 mapScopedExpr f scope (EField base fname sp) =
-  Vunac.Base.Check.bind (f scope base) (\b => OkC (EField b fname sp))
+  Vunac.Common.Check.bind (f scope base) (\b => OkC (EField b fname sp))
 mapScopedExpr f scope (ERecord name fields sp) =
-  Vunac.Base.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ERecord name fs sp))
+  Vunac.Common.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ERecord name fs sp))
 mapScopedExpr f scope (ERecUpdate base fields sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f scope base)
-    (\b => Vunac.Base.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ERecUpdate b fs sp)))
+    (\b => Vunac.Common.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ERecUpdate b fs sp)))
 mapScopedExpr f scope (EInterp parts sp) =
-  Vunac.Base.Check.bind (mapInterpExpr (f scope) parts) (\ps => OkC (EInterp ps sp))
+  Vunac.Common.Check.bind (mapInterpExpr (f scope) parts) (\ps => OkC (EInterp ps sp))
 mapScopedExpr f scope (ELet _ _ _ _) = icInternal "mapScopedExpr: caller must handle ELet"
 mapScopedExpr f scope (EDo _ _) = icInternal "mapScopedExpr: caller must handle EDo"
 
@@ -619,18 +619,18 @@ mapScopedExpr f scope (EDo _ _) = icInternal "mapScopedExpr: caller must handle 
 -- 引入的 binder）。`ELet` / `EDo` 仍由 pass 自己处理。
 export mapScopedExprPat : (List String -> Expr -> Check Expr) -> (Pat -> Check (Pat, List String)) -> List String -> Expr -> Check Expr
 mapScopedExprPat f pf scope (ECase scrut alts sp) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f scope scrut)
-    (\scrut2 => Vunac.Base.Check.bind (mapScopedAltsPat f pf scope alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+    (\scrut2 => Vunac.Common.Check.bind (mapScopedAltsPat f pf scope alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
 mapScopedExprPat f pf scope e = mapScopedExpr f scope e
 
 mapScopedAltsPat : (List String -> Expr -> Check Expr) -> (Pat -> Check (Pat, List String)) -> List String -> List Alt -> Check (List Alt)
 mapScopedAltsPat _ _ _ [] = OkC []
 mapScopedAltsPat f pf scope (a :: rest) =
-  Vunac.Base.Check.bind (pf a.altPat) (
+  Vunac.Common.Check.bind (pf a.altPat) (
       \p =>
         case p of
-          (pat2, bound) => Vunac.Base.Check.bind (f (append bound scope) a.altBody) (\body2 => Vunac.Base.Check.bind (mapScopedAltsPat f pf scope rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
+          (pat2, bound) => Vunac.Common.Check.bind (f (append bound scope) a.altBody) (\body2 => Vunac.Common.Check.bind (mapScopedAltsPat f pf scope rest) (\rest2 => OkC (Alt pat2 body2 a.altRef :: rest2)))
     )
 
 mapScopedExprList : (List String -> Expr -> Check Expr) -> List String -> List Expr -> Check (List Expr)
@@ -639,9 +639,9 @@ mapScopedExprList f scope es = mapExprList (f scope) es
 mapScopedAlts : (List String -> Expr -> Check Expr) -> List String -> List Alt -> Check (List Alt)
 mapScopedAlts _ _ [] = OkC []
 mapScopedAlts f scope (a :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (f (append (patBinders a.altPat) scope) a.altBody)
-    (\body2 => Vunac.Base.Check.bind (mapScopedAlts f scope rest) (\rest2 => OkC (Alt a.altPat body2 a.altRef :: rest2)))
+    (\body2 => Vunac.Common.Check.bind (mapScopedAlts f scope rest) (\rest2 => OkC (Alt a.altPat body2 a.altRef :: rest2)))
 
 -- ---------------------------------------------------------------
 -- 作用域表

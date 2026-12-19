@@ -30,7 +30,7 @@ import Vuna.Target.Native.Model
 import Vuna.Target.Native.ObsRuntime
 import Vuna.Target.Native.Pal
 import Vuna.Target.Native.Select
-import Vunac.Base.EnvVar
+import Vunac.Common.EnvVar
 
 -- ---------------------------------------------------------------
 -- 常量与只读数据

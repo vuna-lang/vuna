@@ -34,7 +34,7 @@ import Vuna.Ir.Sym
 import Vuna.Ir.PassTable as PassTable
 import Vuna.Ir.Synthetic as Synthetic
 import Vuna.Ir.TailMark as Tail
-import Vunac.Base.CompilerObs as Obs
+import Vunac.Common.CompilerObs as Obs
 
 -- | 单次内联允许的体节点数（只收直线小函数）。
 inlineSize : Int

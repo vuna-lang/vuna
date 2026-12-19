@@ -13,18 +13,18 @@ module Vunac.Frontend.Packages.Content where
 
 import Base
 import Vunac.Frontend.Canonical.Pkg
-import Vunac.Base.Check
-import Vunac.Base.GitIgnore
-import Vunac.Base.SkipDir
+import Vunac.Common.Check
+import Vunac.Common.GitIgnore
+import Vunac.Common.SkipDir
 import Vunac.Frontend.Manifest
-import Vunac.Base.Hash
+import Vunac.Common.Hash
 import Base.Data.List as List
 import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs
 
 -- | 收集时跳过的目录名（包内容角色；与 `Driver.Compile` 的构建扫描同源）。
--- 名单真源在 `Vunac.Base.SkipDir`（闭合枚举 + 角色），此处只是角色绑定。
+-- 名单真源在 `Vunac.Common.SkipDir`（闭合枚举 + 角色），此处只是角色绑定。
 export skipSourceDir : String -> Bool
 skipSourceDir name = skipDirIn SRPackage name
 

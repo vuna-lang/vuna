@@ -7,10 +7,10 @@ module Vunac.Loader.Modules where
 
 import Base
 import Vunac.Frontend.Cst
-import Vunac.Base.ErrorCatalog.Load
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog.Resolve
-import Vunac.Base.Hash
+import Vunac.Common.ErrorCatalog.Load
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog.Resolve
+import Vunac.Common.Hash
 import Vunac.Loader.ClosureGraph
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
@@ -574,7 +574,7 @@ modulesExportingFromIdx pick ((m, midx) :: rest) name =
       case pick idx name of
         [] => modulesExportingFromIdx pick rest name
         entries =>
-          Vunac.Base.Check.bind
+          Vunac.Common.Check.bind
             (modulesExportingFromIdx pick rest name)
             (\more => OkC (append (map (\e => (m, e)) entries) more))
 

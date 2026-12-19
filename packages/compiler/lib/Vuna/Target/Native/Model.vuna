@@ -8,7 +8,7 @@
 --   * 带长度头的只读字符串字面量（`NativeStrLit`）；
 --   * 字节级读写、`rep movsb` / `repe cmpsb` 与 `[rip + label]` 操作数。
 --
--- 边界：本模块 import Base 的纯数据结构与 `Vunac.Base.Loc` 的 `Span`；不 import
+-- 边界：本模块 import Base 的纯数据结构与 `Vunac.Common.Loc` 的 `Span`；不 import
 -- Core / Elab / Intrinsics / Lowering（由 `checks.ir-boundary` 的 native 规则守护）。
 module Vuna.Target.Native.Model where
 
@@ -18,7 +18,7 @@ import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vunac.Base.Loc
+import Vunac.Common.Loc
 
 -- | native 后端的可预期失败：目标能力限制 / 不支持的输入 / 生成器不变量破坏。
 export data NativeErr(..) : Type where

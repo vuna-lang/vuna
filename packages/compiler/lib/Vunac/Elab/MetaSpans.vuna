@@ -10,7 +10,7 @@ module Vunac.Elab.MetaSpans where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv

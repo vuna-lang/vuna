@@ -6,7 +6,7 @@
 module Vunac.Driver.Dt.BuiltinElab where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Core.Term
 import Vunac.Frontend.Ast
 import Vunac.Elab.Types
@@ -31,7 +31,7 @@ export elabProgramWithBuiltinFrom : PackageContext -> Maybe String -> Ec -> List
 elabProgramWithBuiltinFrom _ctx entryMain startEc startGlobals decls =
   let
     start = depStartOf []
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (dtElabFullWithPrepared startEc (append startGlobals (secondOf start)) [] [] entryMain decls)
     (\prog => OkC prog)
 
@@ -44,7 +44,7 @@ export elabProgramWithIfaces : List ElabUnit -> Maybe String -> List Decl -> Che
 elabProgramWithIfaces ifaces entryMain decls =
   let
     start = depStartOf (depProgramsOf ifaces)
-  in Vunac.Base.Check.bind
+  in Vunac.Common.Check.bind
     (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap euRecordsOf ifaces) (concatMap euPreparedOf ifaces) entryMain decls)
     (\prog => OkC (assembleWithIfaces ifaces prog))
 

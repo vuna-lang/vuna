@@ -28,11 +28,11 @@ import Base.Data.Maybe as Maybe
 import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Vunac.Loader.ContentAddress
-import Vunac.Base.Hash
-import Vunac.Base.EnvVar
-import Vunac.Base.Loc
-import Vunac.Base.Version
-import Vunac.Base.VunaHome
+import Vunac.Common.Hash
+import Vunac.Common.EnvVar
+import Vunac.Common.Loc
+import Vunac.Common.Version
+import Vunac.Common.VunaHome
 
 -- | 产物目录里的身份文件名（与 `build.sh` / `build-meta.json` 同级）。
 export buildIdFileName : String
@@ -58,7 +58,7 @@ export fingerprintOfStat : String -> Int -> Int -> Int
 fingerprintOfStat exe size mtime = textHashOf "${exe}:${size}:${mtime}"
 
 export textHashOf : String -> Int
-textHashOf s = Vunac.Base.Hash.contentKey s
+textHashOf s = Vunac.Common.Hash.contentKey s
 
 -- | 当前程序的编译器身份（缓存 tag；`Int` 形态见 `compilerFingerprintEff`）。
 export compilerTagEff : {r : Row} -> Eff (EffLabel FsOp :: EffLabel EnvOp :: r) String

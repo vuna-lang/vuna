@@ -3,16 +3,16 @@ module Vunac.Elab.Term.Impl where
 
 import Base
 import Base.Data.List as List
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Base.Container.HashMap as HashMap
-import Vunac.Base.CompilerObs
+import Vunac.Common.CompilerObs
 import Base.Data.Nat as Nat
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
 import Vunac.Core.Row
 import Vunac.Core.Struct
-import Vunac.Base.ErrorCatalog
+import Vunac.Common.ErrorCatalog
 import Vunac.Elab.Case
 import Vunac.Elab.Dict
 import Vunac.Elab.Coverage
@@ -22,7 +22,7 @@ import Vunac.Elab.MetaSpans
 import Vunac.Elab.BuiltinEnv
 import Vunac.Elab.Records
 import Vunac.Elab.Sig
-import Vunac.Base.Intrinsics
+import Vunac.Common.Intrinsics
 import Vunac.Elab.Types
 import Vunac.Elab.Term.Support
 import Vunac.Frontend.Ast
@@ -76,25 +76,25 @@ elabConAltFuel fuel globals ctx ec dd idxs scrutVal expected cname args psp body
     case findCtorIn cname (dtDataCtors dd) of
       Nothing => tcErr2 psp (UnknownConstructorInCase (ctorDisplayName cname) (dtDataName dd)) (ctorDisplayName cname) (dtDataName dd)
       Just ctor =>
-        Vunac.Base.Check.bind (onErrDiag (withFallbackSpan psp) (bindCtorTele (ctorDisplayName cname) (ctorFieldLabels dd ctor) ctx (dtCtorType ctor) args)) (
+        Vunac.Common.Check.bind (onErrDiag (withFallbackSpan psp) (bindCtorTele (ctorDisplayName cname) (ctorFieldLabels dd ctor) ctx (dtCtorType ctor) args)) (
             \p =>
               case p of
                 (branchCtx, binders, leftover) =>
                   if nonEmpty leftover then
                     tcErr1 psp (BranchTooManyArgs (ctorDisplayName cname)) (ctorDisplayName cname)
                   else
-                    Vunac.Base.Check.bind (onErrDiag (withFallbackSpan psp) $ unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) $ map (\v => refineValue [] defaultFuel v) idxs) (
+                    Vunac.Common.Check.bind (onErrDiag (withFallbackSpan psp) $ unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) $ map (\v => refineValue [] defaultFuel v) idxs) (
                         \refsIdx =>
                           case branchAfterUnify ec branchCtx refsIdx of
                             BranchImpossibleIndex => tcErr0 psp ImpossibleBranchIndex
                             BranchImpossibleEmptyCtx => tcErr0 psp ImpossibleBranchEmptyCtx
                             BranchOk =>
-                              Vunac.Base.Check.bind (reflectScrutinee ec (ctxDepth branchCtx) refsIdx (ctorValueIn branchCtx ctor) scrutVal) (
+                              Vunac.Common.Check.bind (reflectScrutinee ec (ctxDepth branchCtx) refsIdx (ctorValueIn branchCtx ctor) scrutVal) (
                                   \refs2 =>
                                     let
                                       refinedExpected = refineValue refs2 defaultFuel expected
                                       branchCtx2 = ctxRefine branchCtx refs2
-                                    in Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals branchCtx2 ec body refinedExpected) (
+                                    in Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals branchCtx2 ec body refinedExpected) (
                                         \pb =>
                                           case pb of
                                             (bodyTerm, ec2) =>
@@ -120,7 +120,7 @@ elabCaseAltsFuel fuel globals ctx ec scrutTy dd idxs scrutVal expected (alt :: r
       (pat, body) =>
         case pat of
           PCon cname args psp =>
-            Vunac.Base.Check.bind (elabConAltFuel (fuel - 1) globals ctx ec dd idxs scrutVal expected (cname) args (nodeRefSpan psp) body) (
+            Vunac.Common.Check.bind (elabConAltFuel (fuel - 1) globals ctx ec dd idxs scrutVal expected (cname) args (nodeRefSpan psp) body) (
                 \p =>
                   case p of
                     (altTerm, ec1) => elabCaseAltsFuel (fuel - 1) globals ctx ec1 scrutTy dd idxs scrutVal expected rest (altTerm :: acc)
@@ -146,7 +146,7 @@ elabCatchAllFuel fuel globals ctx ec scrutTy _dd _idxs expected rest acc body pn
     in if nonEmpty rest then
       tcErr0 psp CatchAllNotLast
     else
-      Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
+      Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
           \pb =>
             case pb of
               (bodyTerm, ec2) =>
@@ -219,7 +219,7 @@ recordArgsWithDoms : Nat -> Ctx -> Ec -> List Value -> List Pat -> Check Ec
 recordArgsWithDoms _ _ ec _ [] = OkC ec
 recordArgsWithDoms 0 _ ec _ _ = OkC ec
 recordArgsWithDoms (Succ fuel) ctx ec (dom :: doms) (a :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (recordPatBindings fuel ctx ec dom a)
     (\ec1 => recordArgsWithDoms fuel ctx ec1 doms rest)
 recordArgsWithDoms (Succ fuel) ctx ec [] args = OkC ec
@@ -263,7 +263,7 @@ recordRecordFields (Succ fuel) ctx ec dd idxs ((fname, pat) :: rest) =
     Just fm =>
       let
         dom = eval (reverse idxs) fm.dtFieldType
-      in Vunac.Base.Check.bind
+      in Vunac.Common.Check.bind
         (recordPatBindings fuel ctx ec dom pat)
         (\ec1 => recordRecordFields fuel ctx ec1 dd idxs rest)
 
@@ -283,7 +283,7 @@ recordAltBindings (Succ fuel) ctx ty ((p, _) :: rest) ec =
   if not ec.ecCollectLocals then
     OkC ec
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (recordPatBindings fuel ctx ec ty p)
       (\ec1 => recordAltBindings fuel ctx ty rest ec1)
 
@@ -302,7 +302,7 @@ recordClauseArgs (Succ fuel) ctx ec ty (p :: rest) =
       in if implicit then
         recordClauseArgs fuel ctx2 ec ty2 (p :: rest)
       else
-        Vunac.Base.Check.bind
+        Vunac.Common.Check.bind
           (recordPatBindings fuel ctx ec dom p)
           (\ec1 => recordClauseArgs fuel ctx2 ec1 ty2 rest)
     _ => OkC ec
@@ -316,7 +316,7 @@ recordClausesGo : Nat -> Ctx -> Value -> List (List Pat, Expr) -> Ec -> Check Ec
 recordClausesGo _ _ _ [] ec = OkC ec
 recordClausesGo 0 _ _ _ ec = OkC ec
 recordClausesGo (Succ fuel) ctx ty ((pats, _) :: rest) ec =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (recordClauseArgs fuel ctx ec ty pats)
     (\ec1 => recordClausesGo fuel ctx ty rest ec1)
 
@@ -331,14 +331,14 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec scrut) (
+    Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec scrut) (
         \ps =>
           case ps of
             (scrutTerm, scrutTy, ec1) =>
               if natLitCaseFast ec1 scrutTy alts then
-                Vunac.Base.Check.step (checkCaseAltsFlat ec1 alts) (\_, ec3 => checkNatLitCaseFuel (fuel - 1) globals ctx ec3 (natToIntTerm scrutTerm) scrutTerm natTyValue alts expected sp)
+                Vunac.Common.Check.step (checkCaseAltsFlat ec1 alts) (\_, ec3 => checkNatLitCaseFuel (fuel - 1) globals ctx ec3 (natToIntTerm scrutTerm) scrutTerm natTyValue alts expected sp)
               else
-                Vunac.Base.Check.bind (resolveOverAlts ec1 ctx scrutTy alts) (
+                Vunac.Common.Check.bind (resolveOverAlts ec1 ctx scrutTy alts) (
                     \q =>
                       case q of
                         (alts2, ec2) =>
@@ -346,9 +346,9 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
                             -- Nat 字面量模式与构造子混用时走矩阵；矩阵按 `Zero` / `Succ` 视图消费字面量，
                             -- 不再为长字面量构造深层模式链。
                             caseFuel = max (fuel - 1) $ coverageFuelFor $ map (\alt => [firstOf alt]) alts2
-                          in Vunac.Base.Check.bind (recordAltBindings (natFromInt 1024) ctx scrutTy alts2 ec2) (
+                          in Vunac.Common.Check.bind (recordAltBindings (natFromInt 1024) ctx scrutTy alts2 ec2) (
                               \ec2b =>
-                                Vunac.Base.Check.step (checkCaseAltsFlat ec2b alts2) (
+                                Vunac.Common.Check.step (checkCaseAltsFlat ec2b alts2) (
                                     \_, ec3 =>
                                       if isNatTy ec3 scrutTy && allPIntAlts alts2 then
                                         let
@@ -461,7 +461,7 @@ checkCaseMatrixFuel fuel globals ctx ec scrut alts expected sp =
       name = "nd_scrut${ctxDepth ctx}"
       clauses = map (\alt => ([firstOf alt], secondOf alt)) alts
       table = ctorFamilyTable ec
-    in Vunac.Base.Check.bind (multiToCaseExpr table clauses name) (\bodyExpr => improveExhaustive table (\_ => matrixOf clauses) sp (checkEFuel (fuel - 1) globals ctx ec (ELet [Binding (PVar name (detachedNodeRef sp)) (BVal scrut) Nothing (detachedNodeRef sp)] bodyExpr False (detachedNodeRef sp)) expected))
+    in Vunac.Common.Check.bind (multiToCaseExpr table clauses name) (\bodyExpr => improveExhaustive table (\_ => matrixOf clauses) sp (checkEFuel (fuel - 1) globals ctx ec (ELet [Binding (PVar name (detachedNodeRef sp)) (BVal scrut) Nothing (detachedNodeRef sp)] bodyExpr False (detachedNodeRef sp)) expected))
 
 export checkCaseFamFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 checkCaseFamFuel fuel globals ctx ec scrutTerm scrutTy alts expected sp =
@@ -489,11 +489,11 @@ checkStructCaseFuel fuel globals ctx ec scrutTerm scrutTy alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (structShapeOfValue ec sp scrutTy) (
+    Vunac.Common.Check.bind (structShapeOfValue ec sp scrutTy) (
         \shape =>
           let
             fam = structFamilyOfFields shape
-          in Vunac.Base.Check.bind (structCaseAltsFuel (fuel - 1) globals ctx ec shape scrutTy fam alts expected []) (
+          in Vunac.Common.Check.bind (structCaseAltsFuel (fuel - 1) globals ctx ec shape scrutTy fam alts expected []) (
               \p =>
                 case p of
                   (altTerms, ec1) =>
@@ -521,11 +521,11 @@ structCaseAltsFuel fuel globals ctx ec shape scrutTy fam alts expected acc =
               else
                 tcErr2 (nodeRefSpan psp) (CaseBranchTooFewArgs (ctorDisplayName cname) (joinEffectLabels (structFieldLabels shape))) (ctorDisplayName cname) (joinEffectLabels (structFieldLabels shape))
             else
-              Vunac.Base.Check.bind (structCaseBindArgsFuel (fuel - 1) ctx shape args (nodeRefSpan psp) []) (
+              Vunac.Common.Check.bind (structCaseBindArgsFuel (fuel - 1) ctx shape args (nodeRefSpan psp) []) (
                   \q =>
                     case q of
                       (ctxBranch, binders) =>
-                        Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctxBranch ec body expected) (
+                        Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctxBranch ec body expected) (
                             \pb =>
                               case pb of
                                 (bodyTerm, ec1) =>
@@ -537,14 +537,14 @@ structCaseAltsFuel fuel globals ctx ec shape scrutTy fam alts expected acc =
               rig = rigOfLinearValue ec scrutTy
               ctx2 = if pname == "_" then ctx else ctxBindValue pname scrutTy ctx
               binders = if pname == "_" then [] else [Binder pname rig (spanAtName pname (nodeRefSpan psp))]
-            in Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
+            in Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
                 \pb =>
                   case pb of
                     (bodyTerm, ec1) =>
                       structCaseAltsFuel (fuel - 1) globals ctx ec1 shape scrutTy fam rest expected (CaseAlt "" binders bodyTerm :: acc)
               )
           PWild psp =>
-            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+            Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \pb =>
                   case pb of
                     (bodyTerm, ec1) =>
@@ -582,14 +582,14 @@ checkBoolCaseFuel fuel globals ctx ec scrutTerm alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (boolAltFuel (fuel - 1) globals ctx ec alts boolTrueCtor expected sp) (
+    Vunac.Common.Check.bind (boolAltFuel (fuel - 1) globals ctx ec alts boolTrueCtor expected sp) (
         \p =>
           case p of
             (trueBody, catchAll, ec1) =>
               case catchAll of
                 Just falseBody => OkC (TIf scrutTerm trueBody falseBody, ec1)
                 Nothing =>
-                  Vunac.Base.Check.bind (boolAltFuel (fuel - 1) globals ctx ec1 alts boolFalseCtor expected sp) (
+                  Vunac.Common.Check.bind (boolAltFuel (fuel - 1) globals ctx ec1 alts boolFalseCtor expected sp) (
                       \q =>
                         case q of
                           (falseBody, _, ec2) => OkC (TIf scrutTerm trueBody falseBody, ec2)
@@ -623,7 +623,7 @@ boolAltGoFuel fuel globals ctx ec (alt :: rest) target expected sp catchAll =
         case pat of
           PCon cname _args _psp =>
             if cname == target then
-              Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+              Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                   \p =>
                     case p of
                       (bodyTerm, ec1) => OkC (bodyTerm, catchAll, ec1)
@@ -631,13 +631,13 @@ boolAltGoFuel fuel globals ctx ec (alt :: rest) target expected sp catchAll =
             else
               boolAltGoFuel (fuel - 1) globals ctx ec rest target expected sp catchAll
           PVar _pname _psp =>
-            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+            Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => boolAltGoFuel (fuel - 1) globals ctx ec1 rest target expected sp (Just bodyTerm)
               )
           PWild _psp =>
-            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+            Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => boolAltGoFuel (fuel - 1) globals ctx ec1 rest target expected sp (Just bodyTerm)
@@ -656,7 +656,7 @@ checkLitCaseFuel fuel globals ctx ec scrutTerm tyName alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (checkLitAltsFuel (fuel - 1) globals ctx ec scrutTerm tyName alts expected sp) (
+    Vunac.Common.Check.bind (checkLitAltsFuel (fuel - 1) globals ctx ec scrutTerm tyName alts expected sp) (
         \p =>
           case p of
             (term, hasDefault, ec1) =>
@@ -680,13 +680,13 @@ checkLitAltsFuel fuel globals ctx ec scrutTerm tyName (alt :: rest) expected sp 
           PInt n _psp => litAltStepFuel (fuel - 1) globals ctx ec scrutTerm tyName (TInt n) body rest expected sp
           PStr s _psp => litAltStepFuel (fuel - 1) globals ctx ec scrutTerm tyName (TStr s) body rest expected sp
           PVar pname psp =>
-            Vunac.Base.Check.bind (checkLitBoundVarFuel (fuel - 1) globals ctx ec scrutTerm tyName pname body expected (spanAtName pname (nodeRefSpan psp)) sp) (
+            Vunac.Common.Check.bind (checkLitBoundVarFuel (fuel - 1) globals ctx ec scrutTerm tyName pname body expected (spanAtName pname (nodeRefSpan psp)) sp) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
               )
           PWild _psp =>
-            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+            Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
@@ -701,11 +701,11 @@ litAltStepFuel fuel globals ctx ec scrutTerm tyName litTerm body rest expected s
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+    Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
         \p =>
           case p of
             (bodyTerm, ec1) =>
-              Vunac.Base.Check.bind (checkLitAltsFuel (fuel - 1) globals ctx ec1 scrutTerm tyName rest expected sp) (
+              Vunac.Common.Check.bind (checkLitAltsFuel (fuel - 1) globals ctx ec1 scrutTerm tyName rest expected sp) (
                   \q =>
                     case q of
                       (restTerm, hasDefault, ec2) => OkC (TIf (TApp (TApp (TGlobal (litEqName tyName)) scrutTerm Rig1 spanEmpty) litTerm Rig1 spanEmpty) bodyTerm restTerm, hasDefault, ec2)
@@ -722,7 +722,7 @@ checkLitBoundVarFuel fuel globals ctx ec scrutTerm tyName name body expected bin
       -- ctxBindValue 的第二个参数是**类型值**——这里绑 scrutinee 的类型，不是值本身。
       ctx2 = ctxBindValue name (VNeutral (NGlobal tyName [])) ctx
       rig = piBinderRig False $ VNeutral $ NGlobal tyName []
-    in Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
+    in Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
         \p =>
           case p of
             -- 兜底变量必须真的绑到 scrutinee 上，否则体里对它的引用会指向不存在的 binder
@@ -767,7 +767,7 @@ checkNatLitCaseFuel fuel globals ctx ec cmpTerm bindTerm binderTy alts expected 
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (checkNatLitAltsFuel (fuel - 1) globals ctx ec cmpTerm bindTerm binderTy alts expected sp) (
+    Vunac.Common.Check.bind (checkNatLitAltsFuel (fuel - 1) globals ctx ec cmpTerm bindTerm binderTy alts expected sp) (
         \p =>
           case p of
             (term, hasDefault, ec1) =>
@@ -788,13 +788,13 @@ checkNatLitAltsFuel fuel globals ctx ec cmpTerm bindTerm binderTy (alt :: rest) 
         case pat of
           PInt n _psp => natLitAltStepFuel (fuel - 1) globals ctx ec cmpTerm bindTerm binderTy (TInt n) body rest expected sp
           PVar pname psp =>
-            Vunac.Base.Check.bind (checkNatLitBoundVarFuel (fuel - 1) globals ctx ec bindTerm binderTy pname body expected (spanAtName pname (nodeRefSpan psp)) sp) (
+            Vunac.Common.Check.bind (checkNatLitBoundVarFuel (fuel - 1) globals ctx ec bindTerm binderTy pname body expected (spanAtName pname (nodeRefSpan psp)) sp) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
               )
           PWild _psp =>
-            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+            Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
                 \p =>
                   case p of
                     (bodyTerm, ec1) => OkC (bodyTerm, True, ec1)
@@ -809,11 +809,11 @@ natLitAltStepFuel fuel globals ctx ec cmpTerm bindTerm binderTy litTerm body res
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
+    Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec body expected) (
         \p =>
           case p of
             (bodyTerm, ec1) =>
-              Vunac.Base.Check.bind (checkNatLitAltsFuel (fuel - 1) globals ctx ec1 cmpTerm bindTerm binderTy rest expected sp) (
+              Vunac.Common.Check.bind (checkNatLitAltsFuel (fuel - 1) globals ctx ec1 cmpTerm bindTerm binderTy rest expected sp) (
                   \q =>
                     case q of
                       (restTerm, hasDefault, ec2) => OkC (TIf (TApp (TApp (TGlobal "bi_eq_int") cmpTerm Rig1 spanEmpty) litTerm Rig1 spanEmpty) bodyTerm restTerm, hasDefault, ec2)
@@ -828,7 +828,7 @@ checkNatLitBoundVarFuel fuel globals ctx ec bindTerm binderTy name body expected
     let
       ctx2 = ctxBindValue name binderTy ctx
       rig = piBinderRig False binderTy
-    in Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
+    in Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
         \p =>
           case p of
             (bodyTerm, ec2) => OkC (TApp (TLam name rig Nothing binderSp bodyTerm) bindTerm Rig1 spanEmpty, ec2)
@@ -842,7 +842,7 @@ checkCaseOfFuel fuel globals ctx ec scrutTerm scrutTy fam idxs alts expected sp 
     case dtDataLookupEc ec fam of
       Nothing => tcErr0 sp NotInductiveFamily
       Just dd =>
-        Vunac.Base.Check.bind (elabCaseAltsFuel (fuel - 1) globals ctx ec scrutTy dd idxs (evalCtx ctx scrutTerm) expected alts []) (
+        Vunac.Common.Check.bind (elabCaseAltsFuel (fuel - 1) globals ctx ec scrutTy dd idxs (evalCtx ctx scrutTerm) expected alts []) (
             \p =>
               case p of
                 (altTerms, ec2) => checkCaseDone ec2 ctx dd idxs alts expected sp scrutTerm altTerms
@@ -861,7 +861,7 @@ inferCaseEFuel fuel globals ctx ec scrut alts sp =
       (metaTerm, ec1) =>
         let
           metaTy = evalCtx ctx metaTerm
-        in Vunac.Base.Check.bind (checkCaseFuel (fuel - 1) globals ctx ec1 scrut alts metaTy sp) (
+        in Vunac.Common.Check.bind (checkCaseFuel (fuel - 1) globals ctx ec1 scrut alts metaTy sp) (
             \p =>
               case p of
                 (term, ec2) => OkC (term, metaTy, ec2)
@@ -878,7 +878,7 @@ checkCondBoolFuel fuel globals ctx ec c sp =
     case checkEFuel (fuel - 1) globals ctx ec c boolTyValue of
       OkC pc => OkC pc
       ErrC _ =>
-        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec c) (
+        Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec c) (
             \pc =>
               case pc of
                 (cTerm, cTy, ec1) => if isBoolType cTy then OkC (cTerm, ec1) else errAt sp "if condition must be ${boolTypeName} (got ${showValueAt (ctxDepth ctx) cTy})"
@@ -958,7 +958,7 @@ performCallExpr globals ec opTy op sp =
   case perfFamilyOfValue ec opTy of
     Nothing => tcErr1 sp (EffResFamilyMissing (showValueAt 6 opTy)) (showValueAt 6 opTy)
     Just (PerfFamily canon _ _) =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (opFamilyArityOf globals ec canon sp)
         (\k => OkC (EApp (EVar (effPerformEffectLabelName) (detachedNodeRef sp)) [EStr canon (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
 
@@ -968,7 +968,7 @@ performTagCallExpr globals ec opTy op tag sp =
   case perfFamilyOfValue ec opTy of
     Nothing => tcErr1 sp (EffResFamilyMissing (showValueAt 6 opTy)) (showValueAt 6 opTy)
     Just (PerfFamily canon _ _) =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (opFamilyArityOf globals ec canon sp)
         (\k => OkC (EApp (EVar effPerformEffectTaggedName (detachedNodeRef sp)) [taggedEntry canon k tag (detachedNodeRef sp), EStr (instanceKey canon tag) (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
 
@@ -1037,11 +1037,11 @@ inferPerformAmbientFuel fuel globals ctx ec op expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
+    Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
         \p =>
           case p of
             (_, opTy, ec1) =>
-              Vunac.Base.Check.bind (performCallExprIn globals ec1 opTy op sp expected) (
+              Vunac.Common.Check.bind (performCallExprIn globals ec1 opTy op sp expected) (
                   \callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr
                 )
       )
@@ -1237,7 +1237,7 @@ handleClauseFamily : Ec -> String -> Span -> Check String
 handleClauseFamily ec cname sp =
   case classify cname of
     Just (RsOverCtor short targets) =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (resolveOverCtor ec sp Nothing short targets)
         (\canon => handleFamilyOfCtor ec canon sp)
     _ => handleFamilyOfCtor ec cname sp
@@ -1365,7 +1365,7 @@ recordFieldExprs (fm :: rest) clauses sp =
   case providedForField fm.dtFieldName clauses of
     [] => tcErr1 sp (RecordMissingField fm.dtFieldName) fm.dtFieldName
     c :: [] =>
-      Vunac.Base.Check.bind (recordFieldExprs rest clauses sp) (
+      Vunac.Common.Check.bind (recordFieldExprs rest clauses sp) (
           \more => OkC (providedExprOf c :: more)
         )
     _ :: second :: _ => tcErr0 (providedSpanOf second) RecordDuplicateField
@@ -1407,11 +1407,11 @@ validatePerOpHandlerFuel fuel globals ctx ec sp opH =
                              let
                                fieldMetas = dtDataFields rdd
                                fieldNames = map dtFieldName fieldMetas
-                             in Vunac.Base.Check.bind (checkUnknownProvided fieldNames clauses) (
+                             in Vunac.Common.Check.bind (checkUnknownProvided fieldNames clauses) (
                                  \_ =>
-                                   Vunac.Base.Check.bind (recordFieldExprs fieldMetas clauses sp) (
+                                   Vunac.Common.Check.bind (recordFieldExprs fieldMetas clauses sp) (
                                        \fieldExprs =>
-                                         Vunac.Base.Check.bind
+                                         Vunac.Common.Check.bind
                                            (inferEFuel (fuel - 1) globals ctx ec (EApp (EVar rdd.dtDataName (detachedNodeRef sp)) fieldExprs (detachedNodeRef sp)))
                                            (\_ => OkC MkUnit)
                                      )
@@ -1532,11 +1532,11 @@ handleCallExprWith globals ec expr sp target =
     Just (tagM, comp, ret, opH) =>
       case opH of
         ELam (_ :: _ :: _) (ECase _ alts _) _ =>
-          Vunac.Base.Check.bind (handleClauseFamilies ec (altsToPairs alts)) (
+          Vunac.Common.Check.bind (handleClauseFamilies ec (altsToPairs alts)) (
               \fam =>
                 case perfFamilyOfCanonical fam of
                   Nothing => tcErr1 (nodeRefSpan sp) (HandleFamilyUnsupported fam) fam
-                  Just (PerfFamily canon _ _) => Vunac.Base.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (\k => OkC (handleCall target tagM canon k comp ret opH sp))
+                  Just (PerfFamily canon _ _) => Vunac.Common.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (\k => OkC (handleCall target tagM canon k comp ret opH sp))
             )
         _ => icInternal "malformed handle marker"
 
@@ -1655,11 +1655,11 @@ handleTaggedFamilyOf : List (String, Term) -> Ec -> Expr -> Span -> Check (Strin
 handleTaggedFamilyOf globals ec opH sp =
   case opH of
     ELam (_ :: _ :: _) (ECase _ alts _) _ =>
-      Vunac.Base.Check.bind (handleClauseFamilies ec (altsToPairs alts)) (
+      Vunac.Common.Check.bind (handleClauseFamilies ec (altsToPairs alts)) (
           \fam =>
             case perfFamilyOfCanonical fam of
               Nothing => tcErr1 sp (HandleFamilyUnsupported fam) fam
-              Just (PerfFamily canon _ _) => Vunac.Base.Check.bind (opFamilyArityOf globals ec canon sp) (\k => OkC (canon, k))
+              Just (PerfFamily canon _ _) => Vunac.Common.Check.bind (opFamilyArityOf globals ec canon sp) (\k => OkC (canon, k))
         )
     _ => icInternal "malformed handle marker"
 
@@ -1719,7 +1719,7 @@ inferMaskTaggedFuel fuel globals ctx ec tag body sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec body) (
+    Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec body) (
         \p =>
           case p of
             (bodyTerm, bodyTy, ec1) =>
@@ -1785,14 +1785,14 @@ firstSuccessElseFirstError run (candidate :: rest) =
 -- | 一次推断尝试：构造候选调用后按推断检查。
 handleInferCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> HandleTarget -> Check (Term, Value, Ec)
 handleInferCandidate fuel globals ctx ec expr candidate =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (handleCandidateCall globals ec expr (exprRef expr) candidate)
     (\callExpr => inferEFuel (fuel - 1) globals ctx ec callExpr)
 
 -- | 一次 check 尝试：构造候选调用后按期望类型检查。
 handleCheckCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> HandleTarget -> Check (Term, Ec)
 handleCheckCandidate fuel globals ctx ec expr expected candidate =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (handleCandidateCall globals ec expr (exprRef expr) candidate)
     (\callExpr => checkEFuel (fuel - 1) globals ctx ec callExpr expected)
 
@@ -1809,20 +1809,20 @@ inferEFuel fuel globals ctx ec expr =
           Nothing =>
             case handleOperand expr of
               Just (_comp, _ret, opH) =>
-                Vunac.Base.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
+                Vunac.Common.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
                     \_ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
                   )
               Nothing =>
                 case handleTagOperand expr of
                   Just (tag, _comp, _ret, opH) =>
-                    Vunac.Base.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
+                    Vunac.Common.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
                         \_ =>
-                          Vunac.Base.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
+                          Vunac.Common.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
                               \info =>
-                                Vunac.Base.Check.bind (firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst) (
+                                Vunac.Common.Check.bind (firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst) (
                                     \res =>
                                       case res of
-                                        (term, ty, ec1) => Vunac.Base.Check.bind (checkNoDuplicateTaggedResult ec1 (firstOf info) tag (exprSpan expr) ty) (\_ => OkC res)
+                                        (term, ty, ec1) => Vunac.Common.Check.bind (checkNoDuplicateTaggedResult ec1 (firstOf info) tag (exprSpan expr) ty) (\_ => OkC res)
                                   )
                             )
                       )
@@ -1832,22 +1832,22 @@ inferEFuel fuel globals ctx ec expr =
                       Nothing =>
                         case performOperand expr of
                           Just (op, _) =>
-                            Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
+                            Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
                                 \p =>
                                   case p of
-                                    (_, opTy, ec1) => Vunac.Base.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
+                                    (_, opTy, ec1) => Vunac.Common.Check.bind (performCallExpr globals ec1 opTy op (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
                               )
                           Nothing =>
                             case performTagOperand expr of
                               Just (tag, op, _) =>
-                                Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
+                                Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec op) (
                                     \p =>
                                       case p of
-                                        (_, opTy, ec1) => Vunac.Base.Check.bind (performTagCallExpr globals ec1 opTy op tag (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
+                                        (_, opTy, ec1) => Vunac.Common.Check.bind (performTagCallExpr globals ec1 opTy op tag (exprSpan expr)) (\callExpr => inferEFuel (fuel - 1) globals ctx ec1 callExpr)
                                   )
                               Nothing =>
                                 case listLitElems expr of
-                                  Just elems => Vunac.Base.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
+                                  Just elems => Vunac.Common.Check.bind (expandListLit ec listFamilyName elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
                                   Nothing => inferEFuelCore fuel globals ctx ec expr
 
 -- | 推断方向的入口：先解释 do 标记链，其余形状交给 `inferEFuelCorePlain`。
@@ -1858,7 +1858,7 @@ inferEFuelCore fuel globals ctx ec expr =
   else if doMarkerHead expr then
     case decodeDoBlock expr of
       Just chain =>
-        Vunac.Base.Check.bind (inferDoBlockFuel (fuel - 1) globals ctx ec chain) (
+        Vunac.Common.Check.bind (inferDoBlockFuel (fuel - 1) globals ctx ec chain) (
             \r =>
               case r of
                 Just p => OkC p
@@ -1885,7 +1885,7 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
           -- `_` 与 `?name` 都必须有期望类型（inference 位无法给洞定类型）。
           _ =>
             case classify (name) of
-              Just (RsOverCtor short targets) => Vunac.Base.Check.bind (resolveOverCtor ec (nodeRefSpan sp) Nothing short targets) (\t => inferVarRef globals ctx ec t (nodeRefSpan sp))
+              Just (RsOverCtor short targets) => Vunac.Common.Check.bind (resolveOverCtor ec (nodeRefSpan sp) Nothing short targets) (\t => inferVarRef globals ctx ec t (nodeRefSpan sp))
               Just (RsOverValue short targets) => tcErr2 (nodeRefSpan sp) (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
               _ => if isHoleName (name) then tcErr0 (nodeRefSpan sp) HoleNoExpectedType else inferVarRef globals ctx ec (name) (nodeRefSpan sp)
       EInt n sp => OkC (TInt n, VNeutral (NGlobal intTypeName []), ec)
@@ -1906,15 +1906,15 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) Nothing
       ELam names body sp => inferLamFuel (fuel - 1) globals ctx ec names body (nodeRefSpan sp)
       EIf c t e sp =>
-        Vunac.Base.Check.bind (checkCondBoolFuel (fuel - 1) globals ctx ec c (nodeRefSpan sp)) (
+        Vunac.Common.Check.bind (checkCondBoolFuel (fuel - 1) globals ctx ec c (nodeRefSpan sp)) (
             \pc =>
               case pc of
                 (cTerm, ec1) =>
-                  Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec1 t) (
+                  Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec1 t) (
                       \pt =>
                         case pt of
                           (tTerm, tTy, ec2) =>
-                            Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec2 e) (
+                            Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec2 e) (
                                 \pe =>
                                   case pe of
                                     (eTerm, eTy, ec3) =>
@@ -1923,7 +1923,7 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
                                       else if isNatTy ec3 tTy && isIntTy ec3 eTy then
                                         OkC (TIf cTerm (natToIntTerm tTerm) eTerm, intTyValue, ec3)
                                       else
-                                        Vunac.Base.Check.bind (convEc ec3 (ctxDepth ctx) tTy eTy) (
+                                        Vunac.Common.Check.bind (convEc ec3 (ctxDepth ctx) tTy eTy) (
                                             \ec4 =>
                                               let
                                                 branchOpaque = isOpaqueRuntimeTyIn ec4 ctx tTy
@@ -2041,7 +2041,7 @@ inferStructTailFieldsFuel fuel globals ctx ec fields acc =
     case fields of
       [] => OkC (reverse acc, ec)
       (label, e) :: rest =>
-        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec e) (
+        Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec e) (
             \p =>
               case p of
                 (_, ty, ec1) => inferStructTailFieldsFuel (fuel - 1) globals ctx ec1 rest ((label, ty) :: acc)
@@ -2054,7 +2054,7 @@ resolveOpenStructLitTail fuel globals ctx ec fields expected sp =
     Just (m, staticFields) =>
       let
         extras = filter (\p => not (memStructField (firstOf p) staticFields)) fields
-      in Vunac.Base.Check.bind (inferStructTailFieldsFuel (fuel - 1) globals ctx ec extras []) (
+      in Vunac.Common.Check.bind (inferStructTailFieldsFuel (fuel - 1) globals ctx ec extras []) (
           \p =>
             let
               tyFields = firstOf p
@@ -2074,9 +2074,9 @@ checkStructLitFuel fuel globals ctx ec fields expected sp =
     case firstDuplicateFieldName fields of
       Just dup => tcErr1 sp (DuplicateField dup) dup
       Nothing =>
-        Vunac.Base.Check.bind (resolveOpenStructLitTail (fuel - 1) globals ctx ec fields expected sp) (
+        Vunac.Common.Check.bind (resolveOpenStructLitTail (fuel - 1) globals ctx ec fields expected sp) (
             \ec0 =>
-              Vunac.Base.Check.bind (structShapeOfValue ec0 sp expected) (
+              Vunac.Common.Check.bind (structShapeOfValue ec0 sp expected) (
                   \shape =>
                     case firstUnknownStructField shape fields of
                       Just unknown => tcErr1 (fieldExprSpan unknown fields sp) (RecordUnknownField unknown) unknown
@@ -2084,7 +2084,7 @@ checkStructLitFuel fuel globals ctx ec fields expected sp =
                         case firstMissingStructField shape fields of
                           Just missing => tcErr1 sp (RecordMissingField missing) missing
                           Nothing =>
-                            Vunac.Base.Check.bind (checkStructLitFieldsFuel (fuel - 1) globals ctx ec0 shape fields []) (
+                            Vunac.Common.Check.bind (checkStructLitFieldsFuel (fuel - 1) globals ctx ec0 shape fields []) (
                                 \p =>
                                   case p of
                                     (terms, ec1) => OkC (TMk (structFamilyOfFields shape) terms, ec1)
@@ -2103,7 +2103,7 @@ checkStructLitFieldsFuel fuel globals ctx ec shape provided acc =
         case lookupFieldExpr f.structFieldLabel provided of
           Nothing => icInternal "struct literal field disappeared after validation"
           Just e =>
-            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec e (structFieldType f)) (
+            Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec e (structFieldType f)) (
                 \p =>
                   case p of
                     (term, ec1) => checkStructLitFieldsFuel (fuel - 1) globals ctx ec1 rest provided ((term, RigOmega) :: acc)
@@ -2217,7 +2217,7 @@ structUpdateArgsFuel fuel globals ctx ec shape provided n acc =
       f :: rest =>
         case lookupFieldExpr f.structFieldLabel provided of
           Just e =>
-            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec e (structFieldType f)) (
+            Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec e (structFieldType f)) (
                 \p =>
                   case p of
                     (term, ec1) => structUpdateArgsFuel (fuel - 1) globals ctx ec1 rest provided n ((term, RigOmega) :: acc)
@@ -2233,7 +2233,7 @@ elabStructUpdateFuel fuel globals ctx ec baseTerm baseTy fields sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (structShapeOfValue ec sp baseTy) (
+    Vunac.Common.Check.bind (structShapeOfValue ec sp baseTy) (
         \shape =>
           case firstDuplicateFieldName fields of
             Just dup => tcErr1 sp (DuplicateField dup) dup
@@ -2247,7 +2247,7 @@ elabStructUpdateFuel fuel globals ctx ec baseTerm baseTy fields sp =
                     tele = structUpdateTele n
                     ctxExt = structUpdateCtx shape ctx
                     idxs = structUpdateIndices shape fields
-                  in Vunac.Base.Check.bind (structUpdateArgsFuel (fuel - 1) globals ctxExt ec shape fields n []) (
+                  in Vunac.Common.Check.bind (structUpdateArgsFuel (fuel - 1) globals ctxExt ec shape fields n []) (
                       \p =>
                         let
                           args = firstOf p
@@ -2464,7 +2464,7 @@ elabEFieldFuel fuel globals ctx ec base fname sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec base) (
+    Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec base) (
         \pb =>
           case pb of
             (baseTerm, baseTy, ec1) =>
@@ -2476,7 +2476,7 @@ elabEFieldFuel fuel globals ctx ec base fname sp =
                     -- record 族只有参数、没有索引，因此 projection 不需要再走 `elabConAltFuel` 的
                     -- 索引合一 / 不透明字段 cast，字段类型直接来自结构化字段表。
                     Just _ =>
-                      Vunac.Base.Check.bind (recordFieldPlan ec1 baseTy fname sp) (
+                      Vunac.Common.Check.bind (recordFieldPlan ec1 baseTy fname sp) (
                           \plan =>
                             let
                               arity = length plan.planData.dtDataParams
@@ -2496,7 +2496,7 @@ elabERecUpdateFuel fuel globals ctx ec base fields sp =
     case fields of
       [] => errAt sp "record update needs at least one field"
       _ =>
-        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec base) (
+        Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec base) (
             \pb =>
               case pb of
                 (baseTerm, baseTy, ec1) =>
@@ -2506,11 +2506,11 @@ elabERecUpdateFuel fuel globals ctx ec base fields sp =
                       if hasDuplicateFieldNames fields then
                         errAt sp "duplicate field in record update"
                       else
-                        Vunac.Base.Check.bind (recordUpdatePlan ec1 baseTy fields sp) (
+                        Vunac.Common.Check.bind (recordUpdatePlan ec1 baseTy fields sp) (
                             \plan =>
                               let
                                 body = EApp (EVar ((dtCtorName plan.upCtor)) (detachedNodeRef sp)) plan.upBodyArgs (detachedNodeRef sp)
-                              in Vunac.Base.Check.bind (elabConAltFuel (fuel - 1) globals ctx ec1 plan.upData plan.upIdxs (evalCtx ctx baseTerm) baseTy (dtCtorName plan.upCtor) (recordFieldPats plan.upFieldCount sp) sp body) (
+                              in Vunac.Common.Check.bind (elabConAltFuel (fuel - 1) globals ctx ec1 plan.upData plan.upIdxs (evalCtx ctx baseTerm) baseTy (dtCtorName plan.upCtor) (recordFieldPats plan.upFieldCount sp) sp body) (
                                   \q =>
                                     case q of
                                       -- 重建体装进 `TRecUpd` 原语（带记录身份）；语义仍是单分支 case。
@@ -2525,13 +2525,13 @@ inferAnnFuel fuel globals ctx ec value ty _sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec ty) (
+    Vunac.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec ty) (
         \pt =>
           case pt of
             (tyTerm, _, ec1) =>
               let
                 tyVal = eval (ctxEnv CtxEnvDeclared ctx) tyTerm
-              in Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 value tyVal) (
+              in Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 value tyVal) (
                   \p =>
                     case p of
                       (term, ec2) => OkC (term, tyVal, ec2)
@@ -2549,13 +2549,13 @@ inferLocalSigFuel fuel globals ctx ec args sp =
   else
     case args of
       value :: ty :: ctxExprs =>
-        Vunac.Base.Check.bind (elabLocalSigType (fuel - 1) globals ctx ec ctxExprs ty sp) (
+        Vunac.Common.Check.bind (elabLocalSigType (fuel - 1) globals ctx ec ctxExprs ty sp) (
             \p =>
               case p of
                 (tyTerm, ec1) =>
                   let
                     tyVal = eval (ctxEnv CtxEnvDeclared ctx) tyTerm
-                  in Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 value tyVal) (
+                  in Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 value tyVal) (
                       \q =>
                         case q of
                           (term, ec2) =>
@@ -2573,13 +2573,13 @@ elabLocalSigType fuel globals ctx ec ctxExprs ty sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec (quantifyLocalSig (\n => isJust (ctxLookup n ctx) || HashMap.member n (ecGlobalsTbl ec)) ctxExprs ty sp)) (
+    Vunac.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec (quantifyLocalSig (\n => isJust (ctxLookup n ctx) || HashMap.member n (ecGlobalsTbl ec)) ctxExprs ty sp)) (
         \pt =>
           case pt of
             (tyTerm, _, ec1) =>
               let
                 leadCtx = leadingImplicitCtxGo ctx tyTerm
-              in Vunac.Base.Check.bind (elabSigDictDomains (fuel - 1) globals leadCtx ec1 ctxExprs sp) (
+              in Vunac.Common.Check.bind (elabSigDictDomains (fuel - 1) globals leadCtx ec1 ctxExprs sp) (
                   \q =>
                     case q of
                       (doms, ec2) =>
@@ -2609,13 +2609,13 @@ elabSigDictDomains fuel globals ctx ec (cx :: rest) sp =
                 if length kinds /= length argExprs then
                   tcErr0 (exprSpan cx) ConstraintNotDict
                 else
-                  Vunac.Base.Check.bind (checkArgsAtKinds (fuel - 1) globals ctx ec argExprs kinds sp) (
+                  Vunac.Common.Check.bind (checkArgsAtKinds (fuel - 1) globals ctx ec argExprs kinds sp) (
                       \p =>
                         case p of
                           (argTerms, ec1) =>
                             let
                               dom = foldAppTerms (TGlobal (dictTypeName cls)) (map (\a => (a, Rig0)) argTerms)
-                            in Vunac.Base.Check.bind (elabSigDictDomains (fuel - 1) globals ctx ec1 rest sp) (
+                            in Vunac.Common.Check.bind (elabSigDictDomains (fuel - 1) globals ctx ec1 rest sp) (
                                 \r =>
                                   case r of
                                     (tvs, ec2) => OkC (dom :: tvs, ec2)
@@ -2634,11 +2634,11 @@ checkPiCodFuel fuel globals ctx ec cod sp =
   case arrowRowParts cod of
     Nothing => checkTypeFuel fuel globals ctx ec cod
     Just p =>
-      Vunac.Base.Check.bind (elabArrowRowFuel fuel globals ctx ec (firstOf p) (secondOf p)) (
+      Vunac.Common.Check.bind (elabArrowRowFuel fuel globals ctx ec (firstOf p) (secondOf p)) (
           \q =>
             case q of
               (rowTerm, ec1) =>
-                Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec1 (secondOf p)) (
+                Vunac.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec1 (secondOf p)) (
                     \pt =>
                       case pt of
                         (bodyTerm, bodySort, ec2) =>
@@ -2656,7 +2656,7 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec dom) (
+    Vunac.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec dom) (
         \pd =>
           case pd of
             (domTerm, domSort, ec1) =>
@@ -2679,7 +2679,7 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
               else if badLinQty then
                 tcErr1 sp (LinearTypeNeedsOne name) name
               else
-                Vunac.Base.Check.bind (checkPiCodFuel (fuel - 1) globals ctx2 ec1 cod sp) (
+                Vunac.Common.Check.bind (checkPiCodFuel (fuel - 1) globals ctx2 ec1 cod sp) (
                     \pc =>
                       case pc of
                         (codTerm, codSort, ec2) =>
@@ -2690,7 +2690,7 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                             -- `Eff : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
                             Just r =>
                               if levelEq codSort levelZero then
-                                Vunac.Base.Check.bind (checkEffRowValue ec2 sp (evalCtx ctx r)) (
+                                Vunac.Common.Check.bind (checkEffRowValue ec2 sp (evalCtx ctx r)) (
                                     \_ => OkC (TPi name implicit piRig r domTerm (effCodomainTerm r codTerm sp), VType (levelMax domSort levelZero), ec2)
                                   )
                               else
@@ -2718,7 +2718,7 @@ inferArrowFuel fuel globals ctx ec dom cod sp =
       if emptyRowSurface rowExpr then
         inferPiRowFuel (fuel - 1) globals ctx ec "_" False Nothing emptyRowTerm Nothing dom body sp
       else
-        Vunac.Base.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx ec rowExpr body) (
+        Vunac.Common.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx ec rowExpr body) (
             \p =>
               case p of
                 (rowTerm, ec1) => inferPiRowFuel (fuel - 1) globals ctx ec1 "_" False Nothing emptyRowTerm (Just rowTerm) dom body sp
@@ -2754,14 +2754,14 @@ arrowRowTermFuel fuel globals ctx ec rowExpr =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (
+    Vunac.Common.Check.bind (
         case listLitParts rowExpr of
           Just (elems, tail) => expandRowLit ec elems (openRowTail tail) (exprSpan rowExpr)
           Nothing => OkC rowExpr
-      ) (\rowE => Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec rowE (eval [] (TGlobal effRowFamilyName))) (
+      ) (\rowE => Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec rowE (eval [] (TGlobal effRowFamilyName))) (
           \p =>
             case p of
-              (rowTerm, ec1) => Vunac.Base.Check.bind (checkEffRowValue ec1 (exprSpan rowExpr) (evalCtx ctx rowTerm)) (\_ => OkC (rowTerm, ec1))
+              (rowTerm, ec1) => Vunac.Common.Check.bind (checkEffRowValue ec1 (exprSpan rowExpr) (evalCtx ctx rowTerm)) (\_ => OkC (rowTerm, ec1))
         ))
 
 -- 期望结果类型已知（带 hint）且名字是 `Base.Class.Num` 方法投影、期望类型又不是内建
@@ -2798,15 +2798,15 @@ skipArithSpecForHint ec name (Just expected) = skipArithSpecForExpected ec name 
 inferOverCtorAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> String -> List String -> Check (Term, Value, Ec)
 inferOverCtorAppFuel fuel globals ctx ec _fn args sp hint short targets =
   if length targets <= 1 then
-    Vunac.Base.Check.bind (resolveOverCtor ec sp Nothing short targets) (\t => inferAppFuel fuel globals ctx ec (EVar t (detachedNodeRef sp)) args sp hint)
+    Vunac.Common.Check.bind (resolveOverCtor ec sp Nothing short targets) (\t => inferAppFuel fuel globals ctx ec (EVar t (detachedNodeRef sp)) args sp hint)
   else
     case lastArgOf args of
-      Nothing => Vunac.Base.Check.bind (resolveOverCtor ec sp Nothing short targets) (\t => inferAppFuel fuel globals ctx ec (EVar t (detachedNodeRef sp)) args sp hint)
+      Nothing => Vunac.Common.Check.bind (resolveOverCtor ec sp Nothing short targets) (\t => inferAppFuel fuel globals ctx ec (EVar t (detachedNodeRef sp)) args sp hint)
       Just lastArg =>
-        Vunac.Base.Check.bind (inferEFuel fuel globals ctx ec lastArg) (
+        Vunac.Common.Check.bind (inferEFuel fuel globals ctx ec lastArg) (
             \p =>
               case p of
-                (_, argTy, ec1) => Vunac.Base.Check.bind (resolveOverCtor ec1 sp (Just argTy) short targets) (\t => inferAppFuel fuel globals ctx ec1 (EVar t (detachedNodeRef sp)) args sp hint)
+                (_, argTy, ec1) => Vunac.Common.Check.bind (resolveOverCtor ec1 sp (Just argTy) short targets) (\t => inferAppFuel fuel globals ctx ec1 (EVar t (detachedNodeRef sp)) args sp hint)
           )
 
 -- | 实参列表的最后一个显式实参。
@@ -2847,7 +2847,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                 Nothing =>
                   case dtCtorLookupEc ec (name) of
                     Just ctor =>
-                      Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] (dtCtorType ctor)) args sp hint) (
+                      Vunac.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] (dtCtorType ctor)) args sp hint) (
                           \pa =>
                             case pa of
                               (argTerms, resTy, ec2) => OkC (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms), resTy, ec2)
@@ -2858,18 +2858,18 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                         -- `==`（裸 `==` 的运行时默认是整数比较，字符串比较会得到错误的产物）。
                         Just tyTerm =>
                           if skipArithSpecForHint ec (name) hint then
-                            Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp hint) (
+                            Vunac.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp hint) (
                                 \pa =>
                                   case pa of
                                     (argTerms, resTy, ec2) => OkC (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms), resTy, ec2)
                               )
                           else
-                            Vunac.Base.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
+                            Vunac.Common.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
                                 \mspec =>
                                   case mspec of
                                     Just pair => OkC pair
                                     Nothing =>
-                                      Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp hint) (
+                                      Vunac.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp hint) (
                                           \pa =>
                                             case pa of
                                               (argTerms, resTy, ec2) => OkC (stampAppSpan sp (ctorAppTermEc ec2 (TGlobal (name)) argTerms), resTy, ec2)
@@ -2880,7 +2880,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                         -- 模式）仍直接构造 `EVar "=="` 这类内部生成名，且实例方法体没有签名、走推断。
                         -- 因此推断位置在没有 globals 项时也要先试运算符特化，再报 UnknownName。
                         Nothing =>
-                          Vunac.Base.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
+                          Vunac.Common.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
                               \mspec =>
                                 case mspec of
                                   Just pair => OkC pair
@@ -2895,7 +2895,7 @@ inferAppGeneralFuel fuel globals ctx ec fn args sp hint =
   else
     case fn of
       EVar name _vsp =>
-        Vunac.Base.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
+        Vunac.Common.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
             \mspec =>
               case mspec of
                 Just pair => OkC pair
@@ -2908,11 +2908,11 @@ inferAppGeneralGoFuel fuel globals ctx ec fn args sp hint =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec fn) (
+    Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec fn) (
         \pf =>
           case pf of
             (fnTerm, fnTy, ec1) =>
-              Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec1 fnTy args sp hint) (
+              Vunac.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec1 fnTy args sp hint) (
                   \pa =>
                     case pa of
                       (argTerms, resTy, ec2) => OkC (stampAppSpan sp (ctorAppTermEc ec2 fnTerm argTerms), resTy, ec2)
@@ -2957,14 +2957,14 @@ litFamilyCtor ec fam short =
 expandListLitGo : String -> String -> List Expr -> Span -> Check Expr
 expandListLitGo nilName consName [] sp = OkC $ EVar (nilName) $ detachedNodeRef sp
 expandListLitGo nilName consName (e :: rest) sp =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (expandListLitGo nilName consName rest sp)
     (\t => OkC (EApp (EVar (consName) (detachedNodeRef sp)) [e, t] (detachedNodeRef sp)))
 
 expandRowListLitGo : Ec -> String -> List Expr -> Expr -> Span -> Check Expr
 expandRowListLitGo _ _ [] tail _ = OkC tail
 expandRowListLitGo ec consName (e :: rest) tail sp =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (expandRowListLitGo ec consName rest tail sp)
     (\t => OkC (rowEntryTerm ec consName e t sp))
 
@@ -3170,7 +3170,7 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                       TMeta m => m
                       _ => 0
                     po = PendingOffset metaId label targetIdx (Just sp)
-                  in Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx (po :: pending)) (
+                  in Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx (po :: pending)) (
                       \p =>
                         case p of
                           (argTerms, resTy, ec3) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec3)
@@ -3180,13 +3180,13 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                 if dictArgUnsolvedMeta ec dom then
                   deferDictBinderFuel (fuel - 1) globals ctx ec dom clo args sp hint
                 else
-                  Vunac.Base.Check.bind (constrainDictDomFuel (fuel - 1) globals ec ctx dom args sp) (
+                  Vunac.Common.Check.bind (constrainDictDomFuel (fuel - 1) globals ec ctx dom args sp) (
                       \ec0 =>
                         case searchInstanceIn globals ctx ec0 (forceVal ec0 dom) sp of
                           OkC (instTerm, ec1) =>
                             let
                               ty2 = applyClosure clo (evalCtx ctx instTerm)
-                            in Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 ty2 args sp hint explicitIdx pending) (
+                            in Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 ty2 args sp hint explicitIdx pending) (
                                 \q =>
                                   case q of
                                     (argTerms, resTy, ec2) => OkC ((::) (instTerm, RigOmega) argTerms, resTy, ec2)
@@ -3196,7 +3196,7 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
               else if isImplicitDomain ctx ec dom then
                 case newMetaAt sp ctx ec of
                   (metaTerm, ec1) =>
-                    Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx pending) (
+                    Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx pending) (
                         \p =>
                           case p of
                             (argTerms, resTy, ec2) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec2)
@@ -3218,11 +3218,11 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                           Just ec1 => ec1
                       else
                         ec
-              in Vunac.Base.Check.bind (rigForLinearDomain ec0 sp name rig dom) (
+              in Vunac.Common.Check.bind (rigForLinearDomain ec0 sp name rig dom) (
                   \argRig =>
-                    Vunac.Base.Check.bind (expandArgListLit ec0 dom a) (
+                    Vunac.Common.Check.bind (expandArgListLit ec0 dom a) (
                         \a2 =>
-                          Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec0 a2 dom) (
+                          Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec0 a2 dom) (
                               \p =>
                                 case p of
                                   (aTerm, ec1) =>
@@ -3230,9 +3230,9 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                                       splitPending = splitPendingOffsets explicitIdx pending
                                       matching = firstOf splitPending
                                       remainingPending = secondOf splitPending
-                                    in Vunac.Base.Check.bind (resolvePendingOffsetGoals ec1 ctx dom aTerm sp matching) (
+                                    in Vunac.Common.Check.bind (resolvePendingOffsetGoals ec1 ctx dom aTerm sp matching) (
                                         \ec2 =>
-                                          Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec2 (applyClosure clo (evalCtx ctx aTerm)) rest sp Nothing (explicitIdx + 1) remainingPending) (
+                                          Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec2 (applyClosure clo (evalCtx ctx aTerm)) rest sp Nothing (explicitIdx + 1) remainingPending) (
                                               \q =>
                                                 case q of
                                                   (argTerms, resTy, ec3) => OkC ((::) (aTerm, argRig) argTerms, resTy, ec3)
@@ -3247,15 +3247,15 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
             case args of
               [] => OkC ([], forced, ec)
               a :: rest =>
-                Vunac.Base.Check.bind (rigForLinearDomain ec sp "_" (piBinderRig False dom) dom) (
+                Vunac.Common.Check.bind (rigForLinearDomain ec sp "_" (piBinderRig False dom) dom) (
                     \argRig2 =>
-                      Vunac.Base.Check.bind (expandArgListLit ec dom a) (
+                      Vunac.Common.Check.bind (expandArgListLit ec dom a) (
                           \a2 =>
-                            Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec a2 dom) (
+                            Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec a2 dom) (
                                 \p =>
                                   case p of
                                     (aTerm, ec1) =>
-                                      Vunac.Base.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 cod rest sp Nothing (explicitIdx + 1) pending) (
+                                      Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 cod rest sp Nothing (explicitIdx + 1) pending) (
                                           \q =>
                                             case q of
                                               (argTerms, resTy, ec2) => OkC ((::) (aTerm, argRig2) argTerms, resTy, ec2)
@@ -3284,7 +3284,7 @@ deferDictBinderFuel fuel globals ctx ec dom clo args sp hint =
       m = ecNext ec
     in case newMetaAt sp ctx ec of
       (metaTerm, ec1) =>
-        Vunac.Base.Check.bind (inferArgsGo (fuel - 1) globals ctx (ecAddConstraint ec1 m (forceVal ec1 dom) (Just sp) (ctxDepth ctx)) (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
+        Vunac.Common.Check.bind (inferArgsGo (fuel - 1) globals ctx (ecAddConstraint ec1 m (forceVal ec1 dom) (Just sp) (ctxDepth ctx)) (applyClosure clo (eval (ctxEnv CtxEnvDeclared ctx) metaTerm)) args sp hint) (
             \p =>
               case p of
                 (argTerms, resTy, ec2) => OkC ((::) (metaTerm, RigOmega) argTerms, resTy, ec2)
@@ -3309,7 +3309,7 @@ constrainDictDomFuel fuel globals ec ctx dom args sp =
               -- 但只把 `?a` 的解带回真实 ec，`inferEFuel (fuel - 1)` 新建的孤儿元变量随副本丢弃——
               -- 否则 `bind (pure 41)` 的 `pure` 类参数（`?3`）会变成未解孤儿报错。
               VMeta a [] =>
-                Vunac.Base.Check.bind (constrainDictDomGoKFuel (fuel - 1) globals ec ctx argTy argKind args sp) (
+                Vunac.Common.Check.bind (constrainDictDomGoKFuel (fuel - 1) globals ec ctx argTy argKind args sp) (
                     \ecProbe =>
                       case metaLookup a (ecSolTbl ecProbe) of
                         Just v =>
@@ -3474,33 +3474,33 @@ specializeArithCheckOpFuel fuel globals ctx ec op args expected sp =
     case args of
       [a, b] =>
         if isNatTy ec expected then
-          Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec a natTyValue) (
+          Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec a natTyValue) (
               \pa =>
                 case pa of
                   (aTerm, ec1) =>
-                    Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 b natTyValue) (
+                    Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 b natTyValue) (
                         \pb =>
                           case pb of
                             (bTerm, ec2) => OkC (Just (natApp2 sp op aTerm bTerm, ec2))
                       )
             )
         else if isIntTy ec expected then
-          Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec a intTyValue) (
+          Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec a intTyValue) (
               \pa =>
                 case pa of
                   (aTerm, ec1) =>
-                    Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 b intTyValue) (
+                    Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 b intTyValue) (
                         \pb =>
                           case pb of
                             (bTerm, ec2) => OkC (Just (intApp2 sp op aTerm bTerm, ec2))
                       )
             )
         else if isFloatTy ec expected then
-          Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec a floatTyValue) (
+          Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec a floatTyValue) (
               \pa =>
                 case pa of
                   (aTerm, ec1) =>
-                    Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 b floatTyValue) (
+                    Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 b floatTyValue) (
                         \pb =>
                           case pb of
                             (bTerm, ec2) => OkC (Just (floatApp2 sp op aTerm bTerm, ec2))
@@ -3529,11 +3529,11 @@ specializeArithAppOpFuel fuel globals ctx ec op args sp =
   else
     case args of
       [a, b] =>
-        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec a) (
+        Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec a) (
             \pa =>
               case pa of
                 (aTerm, aTy, ec1) =>
-                  Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec1 b) (
+                  Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec1 b) (
                       \pb =>
                         case pb of
                           (bTerm, bTy, ec2) =>
@@ -3545,11 +3545,11 @@ specializeArithAppOpFuel fuel globals ctx ec op args sp =
                               OkC (Just (floatApp2 sp op aTerm bTerm, floatTyValue, ec2))
                             else if isNatTy ec2 aTy && isIntTy ec2 bTy then
                               case isEIntExpr b of
-                                Just n => Vunac.Base.Check.bind (natLitResult (exprSpan b) n) (\bNat => OkC (Just (natApp2 sp op aTerm bNat, natTyValue, ec2)))
+                                Just n => Vunac.Common.Check.bind (natLitResult (exprSpan b) n) (\bNat => OkC (Just (natApp2 sp op aTerm bNat, natTyValue, ec2)))
                                 Nothing => OkC (Just (intApp2 sp op (natToIntTerm aTerm) bTerm, intTyValue, ec2))
                             else if isIntTy ec2 aTy && isNatTy ec2 bTy then
                               case isEIntExpr a of
-                                Just n => Vunac.Base.Check.bind (natLitResult (exprSpan a) n) (\aNat => OkC (Just (natApp2 sp op aNat bTerm, natTyValue, ec2)))
+                                Just n => Vunac.Common.Check.bind (natLitResult (exprSpan a) n) (\aNat => OkC (Just (natApp2 sp op aNat bTerm, natTyValue, ec2)))
                                 Nothing => OkC (Just (intApp2 sp op aTerm (natToIntTerm bTerm), intTyValue, ec2))
                             else
                               OkC Nothing
@@ -3573,17 +3573,17 @@ checkEFuel fuel globals ctx ec expr expected =
               -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRestrict 版，行多态 comp 先试
               -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
               Just (comp, _ret, opH) =>
-                Vunac.Base.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
+                Vunac.Common.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
                     \_ => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
                   )
               Nothing =>
                 case handleTagOperand expr of
                   Just (tag, comp, _, opH) =>
-                    Vunac.Base.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
+                    Vunac.Common.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
                         \_ =>
-                          Vunac.Base.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
+                          Vunac.Common.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
                               \info =>
-                                Vunac.Base.Check.bind (checkNoDuplicateTaggedResult ec (firstOf info) tag (exprSpan expr) expected) (
+                                Vunac.Common.Check.bind (checkNoDuplicateTaggedResult ec (firstOf info) tag (exprSpan expr) expected) (
                                     \_ => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
                                   )
                             )
@@ -3607,9 +3607,9 @@ checkEFuel fuel globals ctx ec expr expected =
                                           Just p => listLitFamily ec (forceVal ec (secondOf p))
                                           Nothing => listLitFamily ec (forceVal ec expected)
                                     in if isNilListTail tail then
-                                         Vunac.Base.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                                         Vunac.Common.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
                                        else if fam == effRowFamilyName then
-                                         Vunac.Base.Check.bind (expandRowLit ec elems (openRowTail tail) (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                                         Vunac.Common.Check.bind (expandRowLit ec elems (openRowTail tail) (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
                                        else
                                          checkEffOrPureFuel fuel globals ctx ec expr expected
                                   Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
@@ -3764,7 +3764,7 @@ checkEFuelNoRow fuel globals ctx ec expr expected =
   else if doMarkerHead expr then
     case decodeDoBlock expr of
       Just chain =>
-        Vunac.Base.Check.bind (checkDoBlockFuel (fuel - 1) globals ctx ec chain expected) (
+        Vunac.Common.Check.bind (checkDoBlockFuel (fuel - 1) globals ctx ec chain expected) (
             \r =>
               case r of
                 Just p => OkC p
@@ -3886,7 +3886,7 @@ resolveOverValueAppTarget fuel globals ctx ec short targets args expected sp =
       case args of
         [] => tcErr2 sp (AmbiguousName short (joinWithAt targets)) short (joinWithAt targets)
         arg :: _ =>
-          Vunac.Base.Check.bind (overValueAppArgMatchesAll (fuel - 1) globals ctx ec arg matched) (
+          Vunac.Common.Check.bind (overValueAppArgMatchesAll (fuel - 1) globals ctx ec arg matched) (
               \oks =>
                 case selectByBools matched oks of
                   [t] => OkC t
@@ -3917,14 +3917,14 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             (metaTerm, ec1) => OkC (metaTerm, ec1)
         else
           case classify (name) of
-            Just (RsOverCtor short targets) => Vunac.Base.Check.bind (resolveOverCtor ec (nodeRefSpan sp) (Just expected) short targets) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) sp) [] expected (nodeRefSpan sp))
-            Just (RsOverValue short targets) => Vunac.Base.Check.bind (resolveOverValueTarget globals ctx ec short targets expected (nodeRefSpan sp)) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) sp) [] expected (nodeRefSpan sp))
+            Just (RsOverCtor short targets) => Vunac.Common.Check.bind (resolveOverCtor ec (nodeRefSpan sp) (Just expected) short targets) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) sp) [] expected (nodeRefSpan sp))
+            Just (RsOverValue short targets) => Vunac.Common.Check.bind (resolveOverValueTarget globals ctx ec short targets expected (nodeRefSpan sp)) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) sp) [] expected (nodeRefSpan sp))
             _ => checkAppFuel (fuel - 1) globals ctx ec (EVar name sp) [] expected (nodeRefSpan sp)
       EInt n sp =>
         case forceVal ec expected of
           VNeutral (NGlobal g []) =>
             if g == natTypeName then
-              Vunac.Base.Check.bind (natLitResult (nodeRefSpan sp) n) (\t => OkC (t, ec))
+              Vunac.Common.Check.bind (natLitResult (nodeRefSpan sp) n) (\t => OkC (t, ec))
             else if g == intTypeName then
               checkByInferFuel (fuel - 1) globals ctx ec expr expected
             else
@@ -4126,13 +4126,13 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
       EApp (EVar n fsp) [v, t] sp =>
         case classify (n) of
           Just RsAscribe =>
-            Vunac.Base.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec t) (
+            Vunac.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec t) (
                 \pt =>
                   case pt of
                     (tyTerm, _, ec1) => checkEFuel (fuel - 1) globals ctx ec1 v (eval (ctxEnv CtxEnvDeclared ctx) tyTerm)
               )
           Just RsLocalSig =>
-            Vunac.Base.Check.bind (inferLocalSigFuel (fuel - 1) globals ctx ec [v, t] (nodeRefSpan sp)) (
+            Vunac.Common.Check.bind (inferLocalSigFuel (fuel - 1) globals ctx ec [v, t] (nodeRefSpan sp)) (
                 \p =>
                   case p of
                     (term, _, ec1) => OkC (term, ec1)
@@ -4141,7 +4141,7 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
       EApp (EVar n fsp) args sp =>
         case classify (n) of
           Just RsLocalSig =>
-            Vunac.Base.Check.bind (inferLocalSigFuel (fuel - 1) globals ctx ec args (nodeRefSpan sp)) (
+            Vunac.Common.Check.bind (inferLocalSigFuel (fuel - 1) globals ctx ec args (nodeRefSpan sp)) (
                 \p =>
                   case p of
                     (term, _, ec1) => OkC (term, ec1)
@@ -4155,17 +4155,17 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
       -- 回退沿用条件已精化后的 `ec1`；**诊断不跟着回退**：回退也失败时报首个失败分支
       -- 的错误——位置与期望类型都来自那个分支，而不是整体的推断失配。
       EIf c t e sp =>
-        Vunac.Base.Check.bind (checkCondBoolFuel (fuel - 1) globals ctx ec c (nodeRefSpan sp)) (
+        Vunac.Common.Check.bind (checkCondBoolFuel (fuel - 1) globals ctx ec c (nodeRefSpan sp)) (
             \pc =>
               case pc of
                 (cTerm, ec1) =>
                   let
                     attempt =
-                      Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 t expected) (
+                      Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 t expected) (
                           \pt =>
                             case pt of
                               (tTerm, ec2) =>
-                                Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec2 e expected) (
+                                Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec2 e expected) (
                                     \pe =>
                                       case pe of
                                         (eTerm, ec3) => OkC (TIf cTerm tTerm eTerm, ec3)
@@ -4612,9 +4612,9 @@ checkLetFuel fuel globals ctx ec binds body rec_ expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (checkBindingSigs rec_ binds)
-      (\_ => Vunac.Base.Check.bind (letBindsToPairs (fuel - 1) ec binds) (\binds2 => checkLetGoFuel (fuel - 1) globals ctx ec binds2 body rec_ expected sp))
+      (\_ => Vunac.Common.Check.bind (letBindsToPairs (fuel - 1) ec binds) (\binds2 => checkLetGoFuel (fuel - 1) globals ctx ec binds2 body rec_ expected sp))
 
 -- 把 `ELocalFun`（where/let 多 clause 函数）用 `Elab.Match.multiToExpr` 的模式矩阵
 -- 降级成普通表达式（lambda + case/if），与顶层 DFun 的 `elabFunDef` 走同一条路径。
@@ -4653,21 +4653,21 @@ expandLocalFunsF fuel ec e =
       EInt n sp => OkC (EInt n sp)
       EStr s sp => OkC (EStr s sp)
       EFloat raw sp => OkC (EFloat raw sp)
-      ELam names body sp => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec body) (\b2 => OkC (ELam names b2 sp))
-      EApp fn args sp => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec fn) (\fn2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (expandLocalFunsF (fuel - 1) ec) args) (\args2 => OkC (EApp fn2 args2 sp)))
-      EPi name implicit qty dom cod sp => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec dom) (\dom2 => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
-      ELet binds body rec_ sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (expandBindingF (fuel - 1) ec) binds) (\binds2 => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec body) (\body2 => OkC (ELet binds2 body2 rec_ sp)))
-      ECase scrut alts sp => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec scrut) (\scrut2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (expandAltF (fuel - 1) ec) alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
-      EIf c t el sp => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec c) (\c2 => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec t) (\t2 => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec el) (\el2 => OkC (EIf c2 t2 el2 sp))))
-      EField base fname sp => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec base) (\base2 => OkC (EField base2 fname sp))
-      ERecord rname fields sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\fv => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields) (\fields2 => OkC (ERecord rname fields2 sp))
-      ERecUpdate base fields sp => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec base) (\base2 => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (\fv => Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields) (\fields2 => OkC (ERecUpdate base2 fields2 sp)))
-      EDo stmts sp => Vunac.Base.Check.bind (Vunac.Base.Check.traverse (expandDoStmtF (fuel - 1) ec) stmts) (\stmts2 => OkC (EDo stmts2 sp))
+      ELam names body sp => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec body) (\b2 => OkC (ELam names b2 sp))
+      EApp fn args sp => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec fn) (\fn2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (expandLocalFunsF (fuel - 1) ec) args) (\args2 => OkC (EApp fn2 args2 sp)))
+      EPi name implicit qty dom cod sp => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec dom) (\dom2 => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+      ELet binds body rec_ sp => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (expandBindingF (fuel - 1) ec) binds) (\binds2 => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec body) (\body2 => OkC (ELet binds2 body2 rec_ sp)))
+      ECase scrut alts sp => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec scrut) (\scrut2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (expandAltF (fuel - 1) ec) alts) (\alts2 => OkC (ECase scrut2 alts2 sp)))
+      EIf c t el sp => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec c) (\c2 => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec t) (\t2 => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec el) (\el2 => OkC (EIf c2 t2 el2 sp))))
+      EField base fname sp => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec base) (\base2 => OkC (EField base2 fname sp))
+      ERecord rname fields sp => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\fv => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields) (\fields2 => OkC (ERecord rname fields2 sp))
+      ERecUpdate base fields sp => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec base) (\base2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (\fv => Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields) (\fields2 => OkC (ERecUpdate base2 fields2 sp)))
+      EDo stmts sp => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (expandDoStmtF (fuel - 1) ec) stmts) (\stmts2 => OkC (EDo stmts2 sp))
       EInterp _ _ => OkC e
 
 expandBindingF : Int -> Ec -> Binding -> Check Binding
 expandBindingF fuel ec b =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (expandBindingValueF (fuel - 1) ec b)
     (\e2 => OkC ({ b | bindValue = BVal e2 }))
 
@@ -4712,18 +4712,18 @@ isNatDomExpr (Just dom) =
 
 expandAltF : Int -> Ec -> Alt -> Check Alt
 expandAltF fuel ec alt =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (expandLocalFunsF (fuel - 1) ec alt.altBody)
     (\b2 => OkC ({ alt | altBody = b2 }))
 
 expandDoStmtF : Int -> Ec -> DoStmt -> Check DoStmt
 expandDoStmtF fuel ec (DBind pat value sp) =
-  Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec value) (\v2 => OkC (DBind pat v2 sp))
+  Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec value) (\v2 => OkC (DBind pat v2 sp))
 expandDoStmtF fuel ec (DExpr value sp) =
-  Vunac.Base.Check.bind (expandLocalFunsF (fuel - 1) ec value) (\v2 => OkC (DExpr v2 sp))
+  Vunac.Common.Check.bind (expandLocalFunsF (fuel - 1) ec value) (\v2 => OkC (DExpr v2 sp))
 expandDoStmtF fuel ec (DLet binds sp) =
-  Vunac.Base.Check.bind
-    (Vunac.Base.Check.traverse (expandBindingF (fuel - 1) ec) binds)
+  Vunac.Common.Check.bind
+    (Vunac.Common.Check.traverse (expandBindingF (fuel - 1) ec) binds)
     (\b2 => OkC (DLet b2 sp))
 
 pairsToBindings : List (Pat, Expr) -> List Binding
@@ -4747,13 +4747,13 @@ localClausesToPairs (c :: rest) = (c.lcPats, c.lcBody) :: localClausesToPairs re
 letBindsToPairs : Int -> Ec -> List Binding -> Check (List (Pat, Expr))
 letBindsToPairs fuel ec [] = OkC []
 letBindsToPairs fuel ec (b :: rest) =
-  Vunac.Base.Check.bind
+  Vunac.Common.Check.bind
     (bindingToExpr fuel ec b)
-    (\e => Vunac.Base.Check.bind (letBindsToPairs (fuel - 1) ec rest) (\r => OkC ((b.bindPat, e) :: r)))
+    (\e => Vunac.Common.Check.bind (letBindsToPairs (fuel - 1) ec rest) (\r => OkC ((b.bindPat, e) :: r)))
 
 bindingToExpr : Int -> Ec -> Binding -> Check Expr
 bindingToExpr fuel ec b =
-  Vunac.Base.Check.bind (expandBindingValueF (fuel - 1) ec b) (
+  Vunac.Common.Check.bind (expandBindingValueF (fuel - 1) ec b) (
       \value =>
         case b.bindSig of
           Just sig => OkC (EApp (EVar (reservedText RsLocalSig) sig.sigRef) (value :: sig.sigType :: sig.sigCtx) sig.sigRef)
@@ -4766,9 +4766,9 @@ inferLetFuel fuel globals ctx ec binds body rec_ sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind
+    Vunac.Common.Check.bind
       (checkBindingSigs rec_ binds)
-      (\_ => Vunac.Base.Check.bind (letBindsToPairs (fuel - 1) ec binds) (\binds2 => inferLetGoFuel (fuel - 1) globals ctx ec binds2 body rec_ sp))
+      (\_ => Vunac.Common.Check.bind (letBindsToPairs (fuel - 1) ec binds) (\binds2 => inferLetGoFuel (fuel - 1) globals ctx ec binds2 body rec_ sp))
 
 -- ---------------------------------------------------------------
 -- 局部 let / where 绑定泛化
@@ -5028,7 +5028,7 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
         let
           value = secondOf bnd
           startNext = ecNext ec
-        in Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
+        in Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
             \pv =>
               case pv of
                 (valueTerm, valueTy, ec1) =>
@@ -5037,7 +5037,7 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
                     rig = rigOfLinearValue ecGen valueTy1
                     ctx2 = ctxBindValue name valueTy1 ctx
                     ec1a = recordBinderAt name (binderSpanFor name (nodeRefSpan psp)) ctx2 ecGen
-                  in Vunac.Base.Check.bind (checkLetGoFuel (fuel - 1) globals ctx2 ec1a rest body rec_ expected sp) (
+                  in Vunac.Common.Check.bind (checkLetGoFuel (fuel - 1) globals ctx2 ec1a rest body rec_ expected sp) (
                       \pb =>
                         case pb of
                           (bodyTerm, ec2) =>
@@ -5049,13 +5049,13 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
       PWild psp =>
         let
           value = secondOf bnd
-        in Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
+        in Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
             \pv =>
               case pv of
                 (valueTerm, valueTy, ec1) =>
                   let
                     rig = rigOfLinearValue ec valueTy
-                  in Vunac.Base.Check.bind (checkLetGoFuel (fuel - 1) globals ctx ec1 rest body rec_ expected sp) (
+                  in Vunac.Common.Check.bind (checkLetGoFuel (fuel - 1) globals ctx ec1 rest body rec_ expected sp) (
                       \pb =>
                         case pb of
                           -- 通配 let 的体是在**不 bind 名字**的上下文里检查的，但落项时仍套一层 TLam "_"：
@@ -5098,7 +5098,7 @@ inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
   else
     let
       startNext = ecNext ec
-    in Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
+    in Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
         \pv =>
           case pv of
             (valueTerm, valueTy, ec1) =>
@@ -5107,7 +5107,7 @@ inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
                 rig = rigOfLinearValue ecGen valueTy1
                 ctx2 = ctxBindValue name valueTy1 ctx
                 ec1a = recordBinderAt name binderSp ctx2 ecGen
-              in Vunac.Base.Check.bind (inferLetGoFuel (fuel - 1) globals ctx2 ec1a rest body rec_ sp) (
+              in Vunac.Common.Check.bind (inferLetGoFuel (fuel - 1) globals ctx2 ec1a rest body rec_ sp) (
                   \pb =>
                     case pb of
                       (bodyTerm, bodyTy, ec2) =>
@@ -5122,13 +5122,13 @@ inferLetIgnoredFuel fuel globals ctx ec value rest body rec_ binderSp sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
+    Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec value) (
         \pv =>
           case pv of
             (valueTerm, valueTy, ec1) =>
               let
                 rig = rigOfLinearValue ec valueTy
-              in Vunac.Base.Check.bind (inferLetGoFuel (fuel - 1) globals ctx ec1 rest body rec_ sp) (
+              in Vunac.Common.Check.bind (inferLetGoFuel (fuel - 1) globals ctx ec1 rest body rec_ sp) (
                   \pb =>
                     case pb of
                       (bodyTerm, bodyTy, ec2) => OkC (TApp (TLam "_" rig Nothing binderSp (shift 0 1 bodyTerm)) valueTerm Rig1 spanEmpty, bodyTy, ec2)
@@ -5494,7 +5494,7 @@ validateTermRowTypesGo ec sp fuel stack =
     case stack of
       [] => OkC MkUnit
       t :: rest =>
-        Vunac.Base.Check.bind (nodeRowCheck ec sp t) (
+        Vunac.Common.Check.bind (nodeRowCheck ec sp t) (
             \_ => validateTermRowTypesGo ec sp (fuel - 1) (append (termAllChildren t) rest)
           )
 
@@ -5516,7 +5516,7 @@ validateDataRows ec datas =
     dd :: rest =>
       let
         kindSp = spanEmpty
-      in Vunac.Base.Check.bind (validateTermRowTypes ec kindSp (dtDataKind dd)) (
+      in Vunac.Common.Check.bind (validateTermRowTypes ec kindSp (dtDataKind dd)) (
           \_ => validateCtorRows ec (dtDataCtors dd) rest
         )
 
@@ -5530,7 +5530,7 @@ validateCtorRows ec ctors datas =
           case dtCtorSpan ctor of
             Just s => s
             Nothing => spanEmpty
-      in Vunac.Base.Check.bind (validateTermRowTypes ec sp (dtCtorType ctor)) (
+      in Vunac.Common.Check.bind (validateTermRowTypes ec sp (dtCtorType ctor)) (
           \_ => validateCtorRows ec rest datas
         )
 
@@ -5544,7 +5544,7 @@ validateDefRows ec defs datas =
           case dtDefSpan d of
             Just s => s
             Nothing => spanEmpty
-      in Vunac.Base.Check.bind (validateTermRowTypes ec sp (dtDefType d)) (
+      in Vunac.Common.Check.bind (validateTermRowTypes ec sp (dtDefType d)) (
           \_ => validateDefRows ec rest datas
         )
 
@@ -5743,7 +5743,7 @@ inferLamFuel fuel globals ctx ec names body sp =
           TMeta m =>
             let
               ecDir = ecSetDirect ec1 True
-            in Vunac.Base.Check.bind (checkLamFuel (fuel - 1) globals ctx ecDir names body (evalCtx ctx metaTerm) sp) (
+            in Vunac.Common.Check.bind (checkLamFuel (fuel - 1) globals ctx ecDir names body (evalCtx ctx metaTerm) sp) (
                 \p =>
                   case p of
                     (term, ec2) =>
@@ -5795,7 +5795,7 @@ export checkLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, S
 checkLamFuel fuel globals ctx ec names body expected sp =
   let
     keep = ecIsDirect ec
-  in Vunac.Base.Check.bind (checkLamFuelGo fuel globals ctx ec names body expected sp) (
+  in Vunac.Common.Check.bind (checkLamFuelGo fuel globals ctx ec names body expected sp) (
       \p =>
         case p of
           (term, ec1) => OkC (term, ecSetDirect ec1 keep)
@@ -5823,7 +5823,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
               v = freshVarValue pname lvl
               ctx2 = ctxBindValue pname dom ctx
               expected2 = applyClosure clo v
-            in Vunac.Base.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecDir ((name, nameSp) :: rest) body expected2 sp) (
+            in Vunac.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecDir ((name, nameSp) :: rest) body expected2 sp) (
                 \p =>
                   case p of
                     (inner, ec1) => OkC (TLam pname rig (lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) expected2) spanEmpty inner, ec1)
@@ -5837,9 +5837,9 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
             ctx2 = ctxBindValue name dom ctx
             ecA = recordBinderAt name nameSp ctx2 ecDir
             expected2 = applyClosure clo v
-          in Vunac.Base.Check.bind (rigForLinearDomain ec sp name rig dom) (
+          in Vunac.Common.Check.bind (rigForLinearDomain ec sp name rig dom) (
               \lamRig =>
-                Vunac.Base.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body expected2 sp) (
+                Vunac.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body expected2 sp) (
                     \p =>
                       case p of
                         -- lambda 形参与定义参数同一条规则——隐式 binder 恒擦除（隐式实参由
@@ -5872,7 +5872,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                   piVal = VPi "_" False RigOmega emptyRowValue domVal (Closure [] codTerm)
                 in case solveMeta (ecDefTbl ec2) (ecSolsP ec2) lvl m [] piVal of
                   OkC sols2 =>
-                    Vunac.Base.Check.bind (checkLamFuelGo (fuel - 1) globals ctx (ecSetDirect (ecPutSolsOf ec2 sols2) True) ((name, nameSp) :: rest) body piVal sp) (
+                    Vunac.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx (ecSetDirect (ecPutSolsOf ec2 sols2) True) ((name, nameSp) :: rest) body piVal sp) (
                         \p =>
                           case p of
                             (term, ec3) => OkC (term, patchSolvedLamType ec3 ctx m)
@@ -5887,9 +5887,9 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
               lvl = ctxDepth ctx
               ctx2 = ctxBindValue name dom ctx
               ecA = recordBinderAt name nameSp ctx2 ec
-            in Vunac.Base.Check.bind (rigForLinearDomain ec sp name (piBinderRig False dom) dom) (
+            in Vunac.Common.Check.bind (rigForLinearDomain ec sp name (piBinderRig False dom) dom) (
                 \lamRig =>
-                  Vunac.Base.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body cod sp) (
+                  Vunac.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body cod sp) (
                       \p =>
                         case p of
                           (inner, ec1) =>
@@ -5981,7 +5981,7 @@ checkTypeInferFuel fuel globals ctx ec expr =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec expr) (
+    Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec expr) (
         \p =>
           case p of
             (term, ty, ec1) =>
@@ -6004,7 +6004,7 @@ checkOverCtorAppFuel fuel globals ctx ec expected short targets args sp vsp =
       case lastArgOf args of
         Nothing => ErrC e
         Just lastArg =>
-          Vunac.Base.Check.bind (inferEFuel fuel globals ctx ec lastArg) (
+          Vunac.Common.Check.bind (inferEFuel fuel globals ctx ec lastArg) (
               \p =>
                 case p of
                   (_, argTy, ec1) =>
@@ -6023,7 +6023,7 @@ checkAppFuel fuel globals ctx ec fn args expected sp =
         if isOverCtorName (name) then
           checkOverCtorAppFuel (fuel - 1) globals ctx ec expected (overCtorShort (name)) (overCtorTargets (name)) args sp vsp
         else if isOverValueName (name) then
-          Vunac.Base.Check.bind (resolveOverValueAppTarget (fuel - 1) globals ctx ec (overValueShort (name)) (overValueTargets (name)) args expected sp) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) vsp) args expected sp)
+          Vunac.Common.Check.bind (resolveOverValueAppTarget (fuel - 1) globals ctx ec (overValueShort (name)) (overValueTargets (name)) args expected sp) (\t => checkAppFuel (fuel - 1) globals ctx ec (EVar (t) vsp) args expected sp)
         else
           case ctxLookup (name) ctx of
             -- 值与构造子混排的重载候选：按**应用结果类型**选（与 check 位的裸名同口径）。
@@ -6067,10 +6067,10 @@ checkAppUnderTypeFuel fuel globals ctx ec name args expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (inferAppUnderTypeFuel (fuel - 1) globals ctx ec name args sp) (
+    Vunac.Common.Check.bind (inferAppUnderTypeFuel (fuel - 1) globals ctx ec name args sp) (
         \p =>
           case p of
-            (term, lvl, ec1) => Vunac.Base.Check.bind (convEc ec1 (ctxDepth ctx) expected (VType lvl)) (\ec2 => OkC (term, ec2))
+            (term, lvl, ec1) => Vunac.Common.Check.bind (convEc ec1 (ctxDepth ctx) expected (VType lvl)) (\ec2 => OkC (term, ec2))
       )
 
 export inferAppUnderTypeFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Term, Level, Ec)
@@ -6081,13 +6081,13 @@ inferAppUnderTypeFuel fuel globals ctx ec name args sp =
     case typeHeadLookup globals ec name of
       Nothing => tcErr1 sp (UnknownName name) name
       Just tyTerm =>
-        Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp Nothing) (
+        Vunac.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] tyTerm) args sp Nothing) (
             \pa =>
               case pa of
                 (argTerms, resTy, ec1) =>
                   case typeLevelOf (forceVal ec1 resTy) of
                     Just lvl =>
-                      Vunac.Base.Check.bind (validateTypeRowApp ec1 ctx sp name argTerms) (
+                      Vunac.Common.Check.bind (validateTypeRowApp ec1 ctx sp name argTerms) (
                           \_ => OkC (typeAppTerm ec1 name argTerms, lvl, ec1)
                         )
                     Nothing => tcErr1 sp (AppliedNotType name) name
@@ -6111,7 +6111,7 @@ checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
   else
     case forceVal ec expected of
       VType _ =>
-        Vunac.Base.Check.bind (onErrDiag (withFallbackSpan sp) (checkTypeFuel (fuel - 1) globals ctx ec expr)) (
+        Vunac.Common.Check.bind (onErrDiag (withFallbackSpan sp) (checkTypeFuel (fuel - 1) globals ctx ec expr)) (
             \p =>
               case p of
                 (term, _, ec2) => OkC (term, ec2)
@@ -6127,7 +6127,7 @@ checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
                 if isTypeName globals ec (name) then
                   case typeHeadLookup globals ec (name) of
                     Nothing => tcErr1 sp (UnknownName (name)) (name)
-                    Just kindTerm => Vunac.Base.Check.bind (onErrDiag (withFallbackSpan sp) $ convEc ec (ctxDepth ctx) expected $ eval [] kindTerm) (\ec1 => OkC (typeHeadTerm ec1 (name), ec1))
+                    Just kindTerm => Vunac.Common.Check.bind (onErrDiag (withFallbackSpan sp) $ convEc ec (ctxDepth ctx) expected $ eval [] kindTerm) (\ec1 => OkC (typeHeadTerm ec1 (name), ec1))
                 else
                   onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
           EApp (EVar name _) args _ =>
@@ -6138,11 +6138,11 @@ checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
                   case typeHeadLookup globals ec (name) of
                     Nothing => tcErr1 sp (UnknownName (name)) (name)
                     Just kindTerm =>
-                      Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] kindTerm) args sp Nothing) (
+                      Vunac.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] kindTerm) args sp Nothing) (
                           \pa =>
                             case pa of
                               (argTerms, resTy, ec1) =>
-                                Vunac.Base.Check.bind (validateTypeRowApp ec1 ctx sp name argTerms) (
+                                Vunac.Common.Check.bind (validateTypeRowApp ec1 ctx sp name argTerms) (
                                     \_ =>
                                       case convEc ec1 (ctxDepth ctx) expected resTy of
                                         OkC ec2 => OkC (typeAppTerm ec2 (name) argTerms, ec2)
@@ -6174,11 +6174,11 @@ checkArgsAtKinds fuel globals ctx ec (a :: arest) (k :: ks) sp =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Vunac.Base.Check.bind (checkTypeAtKindFuel (fuel - 1) globals ctx ec a k sp) (
+    Vunac.Common.Check.bind (checkTypeAtKindFuel (fuel - 1) globals ctx ec a k sp) (
         \q =>
           case q of
             (t, ec1) =>
-              Vunac.Base.Check.bind (checkArgsAtKinds (fuel - 1) globals ctx ec1 arest ks sp) (
+              Vunac.Common.Check.bind (checkArgsAtKinds (fuel - 1) globals ctx ec1 arest ks sp) (
                   \r =>
                     case r of
                       (ts, ec2) => OkC ((::) t ts, ec2)
@@ -6197,17 +6197,17 @@ specializeEqAppFuel fuel globals ctx ec name args sp =
   else if isEqMethod ec name then
     case args of
       [a, b] =>
-        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec a) (
+        Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec a) (
             \pa =>
               case pa of
                 (aTerm, aTy, ec1) =>
-                  Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec1 b) (
+                  Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec1 b) (
                       \pb =>
                         case pb of
                           (bTerm, bTy, ec2) =>
                             case coerceNatOperands ec2 aTy bTy aTerm bTerm of
                               Just (tys, tA, tB) => specializeEqTy globals ctx name tA tB sp (firstOf tys) ec2
-                              Nothing => Vunac.Base.Check.bind (convEc ec2 (ctxDepth ctx) aTy bTy) (\ec3 => specializeEqTy globals ctx name aTerm bTerm sp aTy ec3)
+                              Nothing => Vunac.Common.Check.bind (convEc ec2 (ctxDepth ctx) aTy bTy) (\ec3 => specializeEqTy globals ctx name aTerm bTerm sp aTy ec3)
                     )
           )
       _ => OkC Nothing
@@ -6221,17 +6221,17 @@ specializeCmpAppFuel fuel globals ctx ec name args sp =
   else if isCmpMethod ec name then
     case args of
       [a, b] =>
-        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec a) (
+        Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec a) (
             \pa =>
               case pa of
                 (aTerm, aTy, ec1) =>
-                  Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec1 b) (
+                  Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec1 b) (
                       \pb =>
                         case pb of
                           (bTerm, bTy, ec2) =>
                             case coerceNatOperands ec2 aTy bTy aTerm bTerm of
                               Just (tys, tA, tB) => specializeCmpTy globals ctx name tA tB sp (firstOf tys) ec2
-                              Nothing => Vunac.Base.Check.bind (convEc ec2 (ctxDepth ctx) aTy bTy) (\ec3 => specializeCmpTy globals ctx name aTerm bTerm sp aTy ec3)
+                              Nothing => Vunac.Common.Check.bind (convEc ec2 (ctxDepth ctx) aTy bTy) (\ec3 => specializeCmpTy globals ctx name aTerm bTerm sp aTy ec3)
                     )
           )
       _ => OkC Nothing
@@ -6247,17 +6247,17 @@ specializeOpAppFuel fuel globals ctx ec name args sp =
   else if name == interpMethodName then
     specializeInterpPrimApp (fuel - 1) globals ctx ec name args sp
   else
-    Vunac.Base.Check.bind (specializeEqAppFuel (fuel - 1) globals ctx ec name args sp) (
+    Vunac.Common.Check.bind (specializeEqAppFuel (fuel - 1) globals ctx ec name args sp) (
         \r =>
           case r of
             Just pair => OkC (Just pair)
             Nothing =>
-              Vunac.Base.Check.bind (specializeCmpAppFuel (fuel - 1) globals ctx ec name args sp) (
+              Vunac.Common.Check.bind (specializeCmpAppFuel (fuel - 1) globals ctx ec name args sp) (
                   \r2 =>
                     case r2 of
                       Just pair => OkC (Just pair)
                       Nothing =>
-                        Vunac.Base.Check.bind (specializeBoolAppFuel (fuel - 1) globals ctx ec name args sp) (
+                        Vunac.Common.Check.bind (specializeBoolAppFuel (fuel - 1) globals ctx ec name args sp) (
                             \r3 =>
                               case r3 of
                                 Just pair => OkC (Just pair)
@@ -6284,7 +6284,7 @@ specializeInterpPrimApp fuel globals ctx ec _name args _sp =
   else
     case args of
       [e] =>
-        Vunac.Base.Check.bind (inferEFuel (fuel - 1) globals ctx ec e) (
+        Vunac.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec e) (
             \pa =>
               case pa of
                 (eTerm, eTy, ec1) =>
@@ -6324,11 +6324,11 @@ specializeBoolAppFuel fuel globals ctx ec name args sp =
   else if name == "&&" || name == "||" then
     case args of
       [a, b] =>
-        Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec a boolTyValue) (
+        Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec a boolTyValue) (
             \pa =>
               case pa of
                 (aTerm, ec1) =>
-                  Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 b boolTyValue) (
+                  Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 b boolTyValue) (
                       \pb =>
                         case pb of
                           (bTerm, ec2) => OkC (Just (boolShortCircuit name aTerm bTerm, boolTyValue, ec2))
@@ -6345,7 +6345,7 @@ checkAppGeneralFuel fuel globals ctx ec fn args expected sp =
   else
     case fn of
       EVar name _vsp =>
-        Vunac.Base.Check.bind (specializeArithCheckFuel (fuel - 1) globals ctx ec (name) args expected sp) (
+        Vunac.Common.Check.bind (specializeArithCheckFuel (fuel - 1) globals ctx ec (name) args expected sp) (
             \arith =>
               case arith of
                 Just (term, ec2) => OkC (term, ec2)
@@ -6353,13 +6353,13 @@ checkAppGeneralFuel fuel globals ctx ec fn args expected sp =
                   if skipArithSpecForExpected ec (name) expected then
                     checkByInferFuel (fuel - 1) globals ctx ec (EApp fn args (detachedNodeRef sp)) expected
                   else
-                    Vunac.Base.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
+                    Vunac.Common.Check.bind (specializeOpAppFuel (fuel - 1) globals ctx ec (name) args sp) (
                         \mspec =>
                           case mspec of
                             Just (term, termTy, ec1) =>
                               case coerceTerm ec1 expected termTy term of
                                 Just coerced => OkC (coerced, ec1)
-                                Nothing => Vunac.Base.Check.bind (convEc ec1 (ctxDepth ctx) expected termTy) (\ec2 => OkC (term, ec2))
+                                Nothing => Vunac.Common.Check.bind (convEc ec1 (ctxDepth ctx) expected termTy) (\ec2 => OkC (term, ec2))
                             Nothing => checkByInferFuel (fuel - 1) globals ctx ec (EApp fn args (detachedNodeRef sp)) expected
                       )
           )
@@ -6476,13 +6476,13 @@ resolveOverPatFuel (Succ k) ec ctx expected pat =
             Just c => resolveCtorPatFuel k ec ctx expected (dtCtorName c) args (nodeRefSpan sp)
             Nothing => OkC (PCon ("__list_literal__") args sp, ec)
         Just (RsOverCtor short targets) =>
-          Vunac.Base.Check.bind
+          Vunac.Common.Check.bind
             (resolveOverCtor ec (nodeRefSpan sp) (Just expected) short targets)
             (\target => resolveCtorPatFuel k ec ctx expected target args (nodeRefSpan sp))
         _ => resolveCtorPatFuel k ec ctx expected (name) args (nodeRefSpan sp)
     PInt _ _ => OkC (pat, ec)
     PAs name inner sp =>
-      Vunac.Base.Check.bind (resolveOverPatFuel k ec ctx expected inner) (
+      Vunac.Common.Check.bind (resolveOverPatFuel k ec ctx expected inner) (
           \q =>
             case q of
               (inner2, ec1) => OkC (PAs name inner2 sp, ec1)
@@ -6503,7 +6503,7 @@ resolveStructPatFuel k ec ctx expected fields sp =
   if k <= 0 then
     icFuel "pattern resolve"
   else
-    Vunac.Base.Check.bind (structShapeOfValue ec sp expected) (
+    Vunac.Common.Check.bind (structShapeOfValue ec sp expected) (
         \shape =>
           case firstDuplicateFieldName fields of
             Just dup => tcErr1 sp (DuplicateField dup) dup
@@ -6511,7 +6511,7 @@ resolveStructPatFuel k ec ctx expected fields sp =
               case firstUnknownStructField shape fields of
                 Just unknown => tcErr1 sp (RecordUnknownField unknown) unknown
                 Nothing =>
-                  Vunac.Base.Check.bind (resolveStructPatFields k ec ctx shape fields []) (
+                  Vunac.Common.Check.bind (resolveStructPatFields k ec ctx shape fields []) (
                       \p =>
                         case p of
                           (pats, ec1) => OkC (PCon (structFamilyOfFields shape) pats (detachedNodeRef sp), ec1)
@@ -6530,7 +6530,7 @@ resolveStructPatFields k ec ctx shape fields acc =
             Nothing =>
               resolveStructPatFields k2 ec ctx rest fields (PWild (detachedNodeRef (patSpan (firstPatOf fields))) :: acc)
             Just pat =>
-              Vunac.Base.Check.bind (resolveOverPatFuel k2 ec ctx (structFieldType f) pat) (
+              Vunac.Common.Check.bind (resolveOverPatFuel k2 ec ctx (structFieldType f) pat) (
                   \q =>
                     case q of
                       (pat2, ec1) => resolveStructPatFields k2 ec1 ctx rest fields (pat2 :: acc)
@@ -6550,7 +6550,7 @@ resolveCtorPatFuel (Succ k) ec ctx expected cname args sp =
       case ctorFamilyArgs ec ctx ctor expected of
         Nothing => OkC (PCon (cname) args (detachedNodeRef sp), ec)
         Just (seedArgs, ty2, ec1) =>
-          Vunac.Base.Check.bind (resolvePatArgsFuel k ec1 ctx ty2 args) (
+          Vunac.Common.Check.bind (resolvePatArgsFuel k ec1 ctx ty2 args) (
               \q =>
                 case q of
                   (args2, ec2) => OkC (PCon (cname) args2 (detachedNodeRef sp), ec2)
@@ -6572,11 +6572,11 @@ resolvePatArgsFuel (Succ k) ec ctx ty args =
           in if implicit then
             resolvePatArgsFuel k ec ctx2 ty2 (a :: rest)
           else
-            Vunac.Base.Check.bind (resolveOverPatFuel k ec ctx dom a) (
+            Vunac.Common.Check.bind (resolveOverPatFuel k ec ctx dom a) (
                 \p =>
                   case p of
                     (a2, ec1) =>
-                      Vunac.Base.Check.bind (resolvePatArgsFuel k ec1 ctx2 ty2 rest) (
+                      Vunac.Common.Check.bind (resolvePatArgsFuel k ec1 ctx2 ty2 rest) (
                           \q =>
                             case q of
                               (rest2, ec2) => OkC ((::) a2 rest2, ec2)
@@ -6595,11 +6595,11 @@ resolveOverAltsGo (Succ k) ec ctx ty alts =
   case alts of
     [] => OkC ([], ec)
     (pat, body) :: rest =>
-      Vunac.Base.Check.bind (resolveOverPatFuel (natFromInt 512) ec ctx ty pat) (
+      Vunac.Common.Check.bind (resolveOverPatFuel (natFromInt 512) ec ctx ty pat) (
           \p =>
             case p of
               (pat2, ec1) =>
-                Vunac.Base.Check.bind (resolveOverAltsGo k ec1 ctx ty rest) (
+                Vunac.Common.Check.bind (resolveOverAltsGo k ec1 ctx ty rest) (
                     \q =>
                       case q of
                         (rest2, ec2) => OkC ((::) (pat2, body) rest2, ec2)
@@ -6619,11 +6619,11 @@ resolveOverFunPatsGo (Succ k) ec ctx ty clauses =
   case clauses of
     [] => OkC ([], ec)
     (pats, body) :: rest =>
-      Vunac.Base.Check.bind (resolveClausePatsFuel (natFromInt 512) ec ctx ty pats) (
+      Vunac.Common.Check.bind (resolveClausePatsFuel (natFromInt 512) ec ctx ty pats) (
           \q =>
             case q of
               (pats2, ec1) =>
-                Vunac.Base.Check.bind (resolveOverFunPatsGo k ec1 ctx ty rest) (
+                Vunac.Common.Check.bind (resolveOverFunPatsGo k ec1 ctx ty rest) (
                     \r =>
                       case r of
                         (rest2, ec2) => OkC ((::) (pats2, body) rest2, ec2)
@@ -6646,11 +6646,11 @@ resolveClausePatsFuel (Succ k) ec ctx ty pats =
           in if implicit then
             resolveClausePatsFuel k ec ctx2 ty2 (p :: rest)
           else
-            Vunac.Base.Check.bind (resolveOverPatFuel k ec ctx dom p) (
+            Vunac.Common.Check.bind (resolveOverPatFuel k ec ctx dom p) (
                 \q =>
                   case q of
                     (p2, ec1) =>
-                      Vunac.Base.Check.bind (resolveClausePatsFuel k ec1 ctx2 ty2 rest) (
+                      Vunac.Common.Check.bind (resolveClausePatsFuel k ec1 ctx2 ty2 rest) (
                           \r =>
                             case r of
                               (rest2, ec2) => OkC ((::) p2 rest2, ec2)
@@ -6668,7 +6668,7 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
       Just ctor =>
         case ctorFamilyArgs ec ctx ctor expected of
           Just (seedArgs, ty2, ec0) =>
-            Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec0 ty2 args sp Nothing) (
+            Vunac.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec0 ty2 args sp Nothing) (
                 \pa =>
                   case pa of
                     (argTerms, resTy, ec1) =>
@@ -6682,7 +6682,7 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
                             ErrC e => tcErr2 sp (CtorError (ctorDisplayName name) (diagText e)) (ctorDisplayName name) (diagText e)
               )
           Nothing =>
-            Vunac.Base.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] (dtCtorType ctor)) args sp Nothing) (
+            Vunac.Common.Check.bind (inferArgsFuel (fuel - 1) globals ctx ec (eval [] (dtCtorType ctor)) args sp Nothing) (
                 \pa =>
                   case pa of
                     (argTerms, resTy, ec1) =>
@@ -6978,7 +6978,7 @@ planDoBlock fuel globals ctx ec sp bindName headTerm bindTyTerm shape mVal aVal 
             case forceVal ec (applyClosure cloM mVal) of
               VPi _ True _ _ domD _ =>
                 if isDictDomain ec domD then
-                  Vunac.Base.Check.bind (doDictStep (fuel - 1) globals ctx ec sp domD) (
+                  Vunac.Common.Check.bind (doDictStep (fuel - 1) globals ctx ec sp domD) (
                       \dp =>
                         case dp of
                           (dictTerm, ec1) => OkC $ Just $ DoPlan bindName headTerm (quote (ctxDepth ctx) mVal) mVal aVal dictTerm rigE rigL rigInner elemFirst ec1
@@ -7037,15 +7037,15 @@ elabDoChain fuel globals ctx ec plan steps last =
               aVal = evalCtx ctx aTerm
               mArgTy = applyValue plan.planMVal aVal
               ctx2 = ctxBindValue binder aVal ctx
-            in Vunac.Base.Check.bind (rigForLinearDomain ec1 sp "_" plan.planRigE mArgTy) (
+            in Vunac.Common.Check.bind (rigForLinearDomain ec1 sp "_" plan.planRigE mArgTy) (
                 \argRig =>
-                  Vunac.Base.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 e mArgTy) (
+                  Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 e mArgTy) (
                       \p =>
                         case p of
                           (eTerm, ec2) =>
-                            Vunac.Base.Check.bind (rigForLinearDomain ec2 sp binder plan.planInnerRig aVal) (
+                            Vunac.Common.Check.bind (rigForLinearDomain ec2 sp binder plan.planInnerRig aVal) (
                                 \lamRig =>
-                                  Vunac.Base.Check.bind (elabDoChain (fuel - 1) globals ctx2 ec2 plan rest last) (
+                                  Vunac.Common.Check.bind (elabDoChain (fuel - 1) globals ctx2 ec2 plan rest last) (
                                       \q =>
                                         case q of
                                           (inner, ec3) => OkC (doBindAppTerm ec2 ec3 ctx sp binderSp plan binder aVal eTerm argRig lamRig inner, ec3)
@@ -7067,12 +7067,12 @@ checkDoBlockFuel fuel globals ctx ec chain expected =
       Just (headTerm, bindTyTerm, shape) =>
         case splitDoExpected ec expected of
           Just (mVal, aVal) =>
-            Vunac.Base.Check.bind (planDoBlock (fuel - 1) globals ctx ec chain.doChainSpan chain.doChainCanonical headTerm bindTyTerm shape mVal aVal) (
+            Vunac.Common.Check.bind (planDoBlock (fuel - 1) globals ctx ec chain.doChainSpan chain.doChainCanonical headTerm bindTyTerm shape mVal aVal) (
                 \mp =>
                   case mp of
                     Nothing => OkC Nothing
                     Just plan =>
-                      Vunac.Base.Check.bind (elabDoChain (fuel - 1) globals ctx plan.planEc plan chain.doChainSteps chain.doChainLast) (
+                      Vunac.Common.Check.bind (elabDoChain (fuel - 1) globals ctx plan.planEc plan chain.doChainSteps chain.doChainLast) (
                           \q =>
                             case q of
                               (term, ec1) => OkC (Just (term, resolveDictGoals globals ec1))
@@ -7086,15 +7086,15 @@ checkDoBlockFuel fuel globals ctx ec chain expected =
                     let
                       mVal = evalCtx ctx mTerm
                       aVal = evalCtx ctx aTerm
-                    in Vunac.Base.Check.bind (planDoBlock (fuel - 1) globals ctx ec2 chain.doChainSpan chain.doChainCanonical headTerm bindTyTerm shape mVal aVal) (
+                    in Vunac.Common.Check.bind (planDoBlock (fuel - 1) globals ctx ec2 chain.doChainSpan chain.doChainCanonical headTerm bindTyTerm shape mVal aVal) (
                         \mp =>
                           case mp of
                             Nothing => OkC Nothing
                             Just plan =>
-                              Vunac.Base.Check.bind (elabDoChain (fuel - 1) globals ctx plan.planEc plan chain.doChainSteps chain.doChainLast) (
+                              Vunac.Common.Check.bind (elabDoChain (fuel - 1) globals ctx plan.planEc plan chain.doChainSteps chain.doChainLast) (
                                   \q =>
                                     case q of
-                                      (term, ec3) => Vunac.Base.Check.bind (convEc ec3 (ctxDepth ctx) expected (applyValue plan.planMVal plan.planAVal)) (\ec4 => OkC (Just (term, resolveDictGoals globals ec4)))
+                                      (term, ec3) => Vunac.Common.Check.bind (convEc ec3 (ctxDepth ctx) expected (applyValue plan.planMVal plan.planAVal)) (\ec4 => OkC (Just (term, resolveDictGoals globals ec4)))
                                 )
                       )
 
@@ -7116,12 +7116,12 @@ inferDoBlockFuel fuel globals ctx ec chain =
                   mVal = evalCtx ctx mTerm
                   aVal = evalCtx ctx aTerm
                   resultTy = applyValue mVal aVal
-                in Vunac.Base.Check.bind (planDoBlock (fuel - 1) globals ctx ec2 chain.doChainSpan chain.doChainCanonical headTerm bindTyTerm shape mVal aVal) (
+                in Vunac.Common.Check.bind (planDoBlock (fuel - 1) globals ctx ec2 chain.doChainSpan chain.doChainCanonical headTerm bindTyTerm shape mVal aVal) (
                     \mp =>
                       case mp of
                         Nothing => OkC Nothing
                         Just plan =>
-                          Vunac.Base.Check.bind (elabDoChain (fuel - 1) globals ctx plan.planEc plan chain.doChainSteps chain.doChainLast) (
+                          Vunac.Common.Check.bind (elabDoChain (fuel - 1) globals ctx plan.planEc plan chain.doChainSteps chain.doChainLast) (
                               \q =>
                                 case q of
                                   (term, ec3) => OkC (Just (term, resultTy, ec3))

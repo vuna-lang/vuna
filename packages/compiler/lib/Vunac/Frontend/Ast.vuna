@@ -2,7 +2,7 @@
 module Vunac.Frontend.Ast where
 
 import Base
-import Vunac.Base.Check
+import Vunac.Common.Check
 export module Vunac.Frontend.Reserved
 
 -- 保留 / 合成名的编码（`?hole` / `@vuna@...` / `#...`）在 `Frontend.Reserved`；

@@ -3,7 +3,7 @@
 -- `io` 是普通的 `Row` 定义（行缩写 = 行值）：箭头行与 `[...]` 里出现 `Row` 类型的名字时
 -- 按**集合并**展开，所以 `{io, ClockOp}` 就是并集、重复条目折叠成一个。
 --
--- 每一项都必须是 entry 能预装 handler 的内建家族（`Vunac.Base.Intrinsics.builtinEffects`
+-- 每一项都必须是 entry 能预装 handler 的内建家族（`Vunac.Common.Intrinsics.builtinEffects`
 -- 的闭合集合）；新增家族时这里要同步加上，否则 `{io}` 的入口行会缺一项。
 module Base.Effect.Io where
 

@@ -10,9 +10,9 @@
 module Vunac.Loader.Effects where
 
 import Base
-import Vunac.Base.Check
-import Vunac.Base.ErrorCatalog.Elab
-import Vunac.Base.Intrinsics
+import Vunac.Common.Check
+import Vunac.Common.ErrorCatalog.Elab
+import Vunac.Common.Intrinsics
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Reserved
 
@@ -24,10 +24,10 @@ expandEffects prefix [] = OkC []
 expandEffects prefix (d :: rest) =
   case d of
     DEffect name params ops ref =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (expandEffects prefix rest)
         (\rest2 => OkC (append (expandEffectDecl prefix name params ops ref) rest2))
-    _ => Vunac.Base.Check.bind (expandEffects prefix rest) (\rest2 => OkC (d :: rest2))
+    _ => Vunac.Common.Check.bind (expandEffects prefix rest) (\rest2 => OkC (d :: rest2))
 
 -- | 规范名：`mangle` 的同口径（Effects 不依赖 Loader.Modules）。
 canonicalName : String -> String -> String
@@ -188,10 +188,10 @@ expandAliases [] = OkC []
 expandAliases (d :: rest) =
   case d of
     DAlias name entries ref =>
-      Vunac.Base.Check.bind
+      Vunac.Common.Check.bind
         (expandAliases rest)
         (\rest2 => OkC (append (aliasDecls name entries ref) rest2))
-    _ => Vunac.Base.Check.bind (expandAliases rest) (\rest2 => OkC (d :: rest2))
+    _ => Vunac.Common.Check.bind (expandAliases rest) (\rest2 => OkC (d :: rest2))
 
 -- | 一条行缩写降级出的两条声明（同 span：诊断与 doc 都指向 `alias` 那一行）。
 aliasDecls : String -> List Expr -> NodeRef -> List Decl

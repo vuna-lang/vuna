@@ -1,0 +1,180 @@
+-- | 编译器已知的 source-level 身份（类型 / 构造子 / class / 方法 / 效应入口）。
+--
+-- 这是这些名字的**唯一文本来源**：消费方用 `langItemText` / `findLangItem`，
+-- 不再各自手写 canonical 字符串。名字文本只在这里出现一次。
+module Vunac.Common.LangItem where
+
+import Base
+import Base.Container.HashMap
+import Base.Class.Enumerate
+
+-- | 编译器已知的 source-level 身份。
+export data LangItem(..) : Type where
+  LiArrayTypeName : LangItem
+  LiLinFunTypeName : LangItem
+  LiUnitTypeName : LangItem
+  LiUnitCtorName : LangItem
+  LiVecTypeName : LangItem
+  LiVecGetName : LangItem
+  LiVecFlatMarkerName : LangItem
+  LiEffSendEffectName : LangItem
+  LiEffSendEffectIdName : LangItem
+  LiEffPerformEffectName : LangItem
+  LiEffPerformEffectLabelName : LangItem
+  LiEffPerformEffectTaggedName : LangItem
+  LiEffTaggedName : LangItem
+  LiEffSigFnName : LangItem
+  LiEffHandleWithName : LangItem
+  LiEffHandleWithAtName : LangItem
+  LiEffHandleWithLabelName : LangItem
+  LiEffHandleWithAtLabelName : LangItem
+  LiEffHandleWithTaggedName : LangItem
+  LiEffHandleWithAtTaggedName : LangItem
+  LiEffWeakenName : LangItem
+  LiEffRaiseName : LangItem
+  LiEffRunName : LangItem
+  LiEffMainRunName : LangItem
+  LiAssertIntrinsicName : LangItem
+  LiTodoIntrinsicName : LangItem
+  LiEffRowFamilyName : LangItem
+  LiEffRowNilCtor : LangItem
+  LiEffRowConsCtor : LangItem
+  LiEffRowRestrictName : LangItem
+  LiEffRowExtendName : LangItem
+  LiEffLabelName : LangItem
+  LiEffTypeName : LangItem
+  LiEffHostOpName : LangItem
+  LiEffUnitTypeName : LangItem
+  LiEffMkCtor : LangItem
+  LiFieldTypeName : LangItem
+  LiStructTypeName : LangItem
+  LiMutOpName : LangItem
+  LiIntTypeName : LangItem
+  LiStrTypeName : LangItem
+  LiFloatTypeName : LangItem
+  LiBoolTypeName : LangItem
+  LiBoolTrueCtor : LangItem
+  LiBoolFalseCtor : LangItem
+  LiNatTypeName : LangItem
+  LiNatZeroCtor : LangItem
+  LiNatSuccCtor : LangItem
+  LiFinTypeName : LangItem
+  LiFinZeroCtor : LangItem
+  LiFinSuccCtor : LangItem
+  LiFinToNatName : LangItem
+  LiFinOfNatSuccName : LangItem
+  LiListFamilyName : LangItem
+  LiListNilCtor : LangItem
+  LiListConsCtor : LangItem
+  LiHasFieldLabelName : LangItem
+  LiHasFieldClassName : LangItem
+  LiHasFieldGetFieldName : LangItem
+  LiHasFieldMethodName : LangItem
+  LiInterpTypeName : LangItem
+  LiInterpMethodName : LangItem
+  LiFromStringTypeName : LangItem
+  LiFromStringMethodName : LangItem
+  LiFromIntTypeName : LangItem
+  LiFromIntMethodName : LangItem
+  LiFromFloatTypeName : LangItem
+  LiFromFloatMethodName : LangItem
+  LiOrderingTypeName : LangItem
+  LiEqClassName : LangItem
+  LiOrdClassName : LangItem
+  LiNumClassName : LangItem
+  LiShowClassName : LangItem
+  LiNumAddName : LangItem
+  LiNumSubName : LangItem
+  LiNumPlusName : LangItem
+  LiNumMinusName : LangItem
+  LiDispatchIdIntrinsicName : LangItem
+deriving (Enumerate)
+
+-- | 身份的 canonical 文本（唯一来源）。
+export langItemText : LangItem -> String
+langItemText LiArrayTypeName = "Prelude.Array"
+langItemText LiLinFunTypeName = "Prelude.LinFun"
+langItemText LiUnitTypeName = "Prelude.Unit"
+langItemText LiUnitCtorName = "Prelude.Unit.MkUnit"
+langItemText LiVecTypeName = "Prelude.Vec"
+langItemText LiVecGetName = "Base.Data.Vec.get"
+langItemText LiVecFlatMarkerName = "Prelude._VecFlatMarker"
+langItemText LiEffSendEffectName = "Base.Effect.Kernel.sendEffect"
+langItemText LiEffSendEffectIdName = "Prelude.sendEffectId"
+langItemText LiEffPerformEffectName = "Base.Effect.Kernel.performEffect"
+langItemText LiEffPerformEffectLabelName = "Base.Effect.Kernel.performEffectLabel"
+langItemText LiEffPerformEffectTaggedName = "Base.Effect.Kernel.performEffectTagged"
+langItemText LiEffTaggedName = "Base.Effect.Kernel.EffTagged"
+langItemText LiEffSigFnName = "Base.Effect.Kernel.sigFn"
+langItemText LiEffHandleWithName = "Base.Effect.Kernel.handleWith"
+langItemText LiEffHandleWithAtName = "Base.Effect.Kernel.handleWithAt"
+langItemText LiEffHandleWithLabelName = "Base.Effect.Kernel.handleWithLabel"
+langItemText LiEffHandleWithAtLabelName = "Base.Effect.Kernel.handleWithAtLabel"
+langItemText LiEffHandleWithTaggedName = "Base.Effect.Kernel.handleWithTagged"
+langItemText LiEffHandleWithAtTaggedName = "Base.Effect.Kernel.handleWithAtTagged"
+langItemText LiEffWeakenName = "Prelude.weaken"
+langItemText LiEffRaiseName = "Prelude.raise"
+langItemText LiEffRunName = "Prelude.runPure"
+langItemText LiEffMainRunName = "Prelude.runMain"
+langItemText LiAssertIntrinsicName = "assert"
+langItemText LiTodoIntrinsicName = "todo"
+langItemText LiEffRowFamilyName = "Prelude.Row"
+langItemText LiEffRowNilCtor = "Prelude.Row.Nil"
+langItemText LiEffRowConsCtor = "Prelude.Row.::"
+langItemText LiEffRowRestrictName = "Prelude.rowRestrict"
+langItemText LiEffRowExtendName = "Prelude.rowExtend"
+langItemText LiEffLabelName = "Prelude.EffLabel"
+langItemText LiEffTypeName = "Prelude.Eff"
+langItemText LiEffHostOpName = "Prelude.HostOp"
+langItemText LiEffUnitTypeName = "Prelude.EffUnit"
+langItemText LiEffMkCtor = "Prelude.Eff.MkEff"
+langItemText LiFieldTypeName = "Prelude.Field"
+langItemText LiStructTypeName = "Prelude.Struct"
+langItemText LiMutOpName = "Base.Effect.MutOp.MutOp"
+langItemText LiIntTypeName = "Prelude.Int"
+langItemText LiStrTypeName = "Prelude.String"
+langItemText LiFloatTypeName = "Prelude.Float"
+langItemText LiBoolTypeName = "Prelude.Bool"
+langItemText LiBoolTrueCtor = "Prelude.Bool.True"
+langItemText LiBoolFalseCtor = "Prelude.Bool.False"
+langItemText LiNatTypeName = "Prelude.Nat"
+langItemText LiNatZeroCtor = "Prelude.Nat.Zero"
+langItemText LiNatSuccCtor = "Prelude.Nat.Succ"
+langItemText LiFinTypeName = "Prelude.Fin"
+langItemText LiFinZeroCtor = "Prelude.Fin.FZero"
+langItemText LiFinSuccCtor = "Prelude.Fin.FSucc"
+langItemText LiFinToNatName = "Prelude.finToNat"
+langItemText LiFinOfNatSuccName = "Base.Data.Vec.finOfNatSucc"
+langItemText LiListFamilyName = "Prelude.List"
+langItemText LiListNilCtor = "Prelude.List.Nil"
+langItemText LiListConsCtor = "Prelude.List.::"
+langItemText LiHasFieldLabelName = "Prelude.FieldLabel"
+langItemText LiHasFieldClassName = "Prelude.HasField"
+langItemText LiHasFieldGetFieldName = "Prelude.getField"
+langItemText LiHasFieldMethodName = "getField"
+langItemText LiInterpTypeName = "Prelude.Interp"
+langItemText LiInterpMethodName = "Prelude.interp"
+langItemText LiFromStringTypeName = "Prelude.FromString"
+langItemText LiFromStringMethodName = "Prelude.fromString"
+langItemText LiFromIntTypeName = "Prelude.FromInt"
+langItemText LiFromIntMethodName = "Prelude.fromInt"
+langItemText LiFromFloatTypeName = "Prelude.FromFloat"
+langItemText LiFromFloatMethodName = "Prelude.fromFloat"
+langItemText LiOrderingTypeName = "Prelude.Ordering"
+langItemText LiEqClassName = "Prelude.Eq"
+langItemText LiOrdClassName = "Prelude.Ord"
+langItemText LiNumClassName = "Prelude.Num"
+langItemText LiShowClassName = "Prelude.Show"
+langItemText LiNumAddName = "Prelude.add"
+langItemText LiNumSubName = "Prelude.sub"
+langItemText LiNumPlusName = "Prelude.+"
+langItemText LiNumMinusName = "Prelude.-"
+langItemText LiDispatchIdIntrinsicName = "effectId"
+
+-- | 文本 → 身份；由 `allValues` 建一次表。
+langItemTbl : HashMap String LangItem
+langItemTbl = HashMap.insertAll (map (\i => (langItemText i, i)) allValues) (HashMap.fromList [])
+
+-- | 按 canonical 文本查身份；不是编译器已知名字时返回 `Nothing`。
+export findLangItem : String -> Maybe LangItem
+findLangItem s = HashMap.lookup s langItemTbl

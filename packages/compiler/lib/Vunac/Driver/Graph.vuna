@@ -8,7 +8,7 @@ module Vunac.Driver.Graph where
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
-import Vunac.Base.Check
+import Vunac.Common.Check
 import Vunac.Loader.ContentAddress
 import Vunac.Loader.ClosureGraph
 import Vuna.Ir.PassTable

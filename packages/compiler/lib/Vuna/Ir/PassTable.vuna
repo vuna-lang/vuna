@@ -13,8 +13,8 @@ import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vunac.Base.Check
-import Vunac.Base.CompilerObs
+import Vunac.Common.Check
+import Vunac.Common.CompilerObs
 import Vuna.Ir.Model
 import Vuna.Ir.Validate
 
