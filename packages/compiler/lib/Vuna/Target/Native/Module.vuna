@@ -5421,6 +5421,37 @@ runNativePipeline shared unit seeds (p :: rest) st =
     tailP = runNativePipeline shared unit seeds rest st1
   in (firstOf tailP, (nativePassSpec p, st1.nsDefs) :: secondOf tailP)
 
+record MixedNativePlan where
+  mnpMachine : List IrDef
+  mnpDirect : List IrDef
+  mnpOrdered : List IrDef
+  mnpSeeds : List String
+
+defGlobalRefs : IrDef -> List String
+defGlobalRefs d =
+  case irDefBody d of
+    Nothing => []
+    Just b => irGlobalsOf b
+
+fuseMixedDirect : List IrDef -> List IrDef
+fuseMixedDirect defs =
+  let
+    u = IrUnit [] [IrGroup True defs] False [] Nothing
+  in concatMap irGroupDefs (Direct.directUnit (\_ => Nothing) u).irUnitGroups
+
+mixedNativePlanOf : List String -> DirectEffect.MixedLowering -> MixedNativePlan
+mixedNativePlanOf seeds0 plan =
+  let
+    machineSeeds = append machineSeedRoots seeds0
+    machineReach = reachableDefsByRefs (\_ => False) 0 machineSeeds plan.mlMachineDefs
+    directRoots = concatMap defGlobalRefs machineReach
+    directNameSet = HashMap.fromList (map (\n => (n, True)) plan.mlDirectNames)
+    matchedRoots = filter (\n => HashMap.member n directNameSet) directRoots
+    directRaw = reachableDefsByRefs (\_ => False) 0 matchedRoots plan.mlDirectDefs
+    directFused = fuseMixedDirect directRaw
+    directReach = reachableDefsByRefs (\_ => False) 0 matchedRoots directFused
+  in MixedNativePlan machineReach directReach (append machineReach directReach) machineSeeds
+
 buildWithDump : OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
 buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
   let
@@ -5492,20 +5523,52 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                       Nothing => probeLowered
                   directEffectOn = Maybe.isJust directLowered
                   machineOn = not directOn && not directEffectOn && usesMachineLoop reachPre
-                  seeds = if machineOn then append machineSeedRoots seeds0 else seeds0
+                  mixedLower =
+                    if directOn || Maybe.isJust probeLowered then
+                      Nothing
+                    else
+                      DirectEffect.lowerMixed seeds0 defs
+                  _ = case mixedLower of
+                        Nothing => 0
+                        Just mixed => obsCountAt 2 "native.direct.mixed.direct" mixed.mlDirectCount
+                  _ = case mixedLower of
+                        Nothing => 0
+                        Just mixed => obsCountAt 2 "native.direct.mixed.residual" (length mixed.mlResidualDefs)
+                  mixedPlan =
+                    case mixedLower of
+                      Nothing => Nothing
+                      Just mixed => Just (mixedNativePlanOf seeds0 mixed)
+                  machineSeeds = if machineOn then append machineSeedRoots seeds0 else seeds0
+                  seeds =
+                    case mixedPlan of
+                      Just plan => plan.mnpSeeds
+                      Nothing => machineSeeds
                   -- 纯程序必须用融合后的可达集：`__direct` twin 只出现在 body 引用里，
                   -- 回到 `reachPre` 会把 twin 连同 bind 融合一起丢掉。
-                  ordered =
+                  orderedBase =
                     case directLowered of
                       Just lowered => lowered
-                      Nothing => if machineOn then reachableDefs seeds defs else if directOn then reachFused else reachPre
+                      Nothing => if machineOn then reachableDefs machineSeeds defs else if directOn then reachFused else reachPre
+                  ordered =
+                    case mixedPlan of
+                      Just plan => plan.mnpOrdered
+                      Nothing => orderedBase
                   cpsIn =
                     if directOn then
                       annotateDefs (map Synthetic.effCaseToLetDef ordered)
                     else
                       case directLowered of
                         Just _ => annotateDefs (map Synthetic.effCaseToLetDef ordered)
-                        Nothing => PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered)
+                        Nothing =>
+                          case mixedPlan of
+                            Just plan =>
+                              case PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine plan.mnpMachine) of
+                                Err msg => Err msg
+                                Ok machineCps =>
+                                  case annotateDefs (map Synthetic.effCaseToLetDef plan.mnpDirect) of
+                                    Err msg => Err msg
+                                    Ok directAnn => Ok (append machineCps directAnn)
+                            Nothing => PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered)
                 in case cpsIn of
                   Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
                   Ok cps0 =>
