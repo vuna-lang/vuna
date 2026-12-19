@@ -181,7 +181,7 @@ export data Eff : Row -> Type -> Type where
   MkEff : {r : Row} -> {a : Type} -> (EffUnit -> a) -> Eff r a
 
 -- | 构造：把一个按需 thunk 包成动作（`EffUnit` 只是 dummy 实参，不是世界令牌）。
--- 必须在这里显式构造 `MkEff` 的 λ：CPS 只给 `MkEff`/`MkScoped` 的直接 λ 补续延参数，
+-- 必须在这里显式构造 `MkEff` 的 λ：CPS 只给 `MkEff` 的直接 λ 补续延参数，
 -- 调用点的 λ 经函数值传进来时不会被改写。
 export effPrim : {r : Row} -> {a : Type} -> (EffUnit -> a) -> Eff r a
 effPrim f = MkEff (\_ => f effUnit)

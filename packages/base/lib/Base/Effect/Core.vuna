@@ -31,33 +31,6 @@ import Base.Class.Eq
 import Base.Class.Num
 import Base.Class.Ord
 
--- | 仅供作用域 handler 实现内部使用：在嵌套 handler 下运行子计算，外层运行时 handler 继续处理行 `r`；普通用户用 `runPure`。
--- | 一等子计算值（scoped op 的载荷）：构造子不导出，只能经 `scope` 从已检查行的动作构造。
--- 行信息在 `scope` 的签名里检查一次，之后被擦除——handler 只需要在当前 handler 下重跑它。
-export data Scoped a : Type where
-  -- | 私有构造子：包住一个延迟执行的 thunk（`Int` 是 dummy 实参，不是世界令牌）。
-  MkScoped : (Int -> a) -> Scoped a
-
--- | 把 `Eff (e :: r) a` 包成一等子计算：行检查发生在这里（`e`/`r` 由 comp 的行解出）。
-export scope : {e : Type} -> {r : Row} -> {a : Type} -> Eff (e :: r) a -> Scoped a
-scope comp = MkScoped (\_ => runThunk comp effUnit)
-
--- | 在当前 handler 下运行子计算（scoped handler 的 clause 用）：运行时用 opH 执行期间
--- 记下的 (key, name, ret, opH) 重新装同一层 handler，返回该 handler 的 answer。
--- 只在 handler 的 opH 内有效；answer 类型 `b` 由调用点决定（信任入口）。
-export handleScoped : {a : Type} -> {b : Type} -> Scoped a -> b
-handleScoped (MkScoped th) = prim_effectSelf th
-
--- | `handleScoped (scope comp)` 的便捷形式；保留给只需要子计算的动作的场景。
-export handleSelf : {e : Type} -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (e :: r) a -> b
-handleSelf comp = handleScoped (scope comp)
-
--- | 直接运行子计算（handler 的 `ret` 恒等时用）：不重装 handler、不应用 `ret`，
--- 子计算发出的其它效应继续由当前 handler 链解释。动作适配层用 `TestActionOp` 时
--- `ret` 是恒等，走这条路径可避免在 handler clause 内再嵌套一层 `Effect.Deep`。
-export handleScopedDirect : {a : Type} -> Scoped a -> a
-handleScopedDirect (MkScoped th) = th 0
-
 -- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key 是运行时 handler 路由键，op 是操作值；运行时按 keyId 找到 handler。这里按名字现算 id（源码层入口）；`sendCoreId` 是 lowering 之后的零哈希形式。
 export sendCore : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (o : op) -> Eff r x
 sendCore e key o = sendCoreId e key (effectId key) o
@@ -117,6 +90,12 @@ toObj x = @vuna@prim@toObj x
 -- | 拆箱：运行时恒等（调用点自己保证它确实装着目标类型）。
 export fromObj : {a : Type} -> Obj -> a
 fromObj o = @vuna@prim@fromObj o
+
+-- BOOTSTRAP-TODO(0.1.0-alpha.13): 旧锚点编译的 `packages/vuna` 仍写 `runScoped $ scope $ comp`；
+-- `scope` 现在把行动作包成空行动作（`effPrim` + `runEff`，不再构造 `Scoped`）。锚点前进后迁移调用点并删除。
+-- | 把行动作擦成空行（兼容旧调用点的 `scope` 名称；运行时恒等）。
+export scope : {e : Type} -> {r : Row} -> {a : Type} -> Eff (e :: r) a -> Eff [] a
+scope comp = effPrim (\_ => runEff comp)
 
 -- ---------------------------------------------------------------
 -- 一次性续延（LinFun）的线性 handler 入口
@@ -221,8 +200,7 @@ export data Control v(..) : Type where
   MkDone : v -> Control v
   MkApply : (v -> Control v) -> v -> Control v
   MkPerform : Int -> v -> (v -> Control v) -> Control v
-  MkHandle : Int -> (v -> v) -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v) -> (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Control v
-  MkSelf : (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Control v
+  MkHandle : Int -> (v -> v) -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> Control v) -> (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Control v
   MkPushCleanup : Cleanup -> (v -> Control v) -> Control v
   MkPopCleanup : (v -> Control v) -> Control v
   MkSeed : MSt v -> Control v -> Control v
@@ -232,7 +210,7 @@ export data Control v(..) : Type where
 
 -- | handler frame：key id、ret、opH、comp、kOuter、prev、cleanup 深度、id。
 export data Frame v(..) : Type where
-  MkFrame : Int -> (v -> v) -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v) -> (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Maybe (Frame v) -> Int -> Int -> Frame v
+  MkFrame : Int -> (v -> v) -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> Control v) -> (v -> (v -> Control v) -> Control v) -> (v -> Control v) -> Maybe (Frame v) -> Int -> Int -> Frame v
 
 -- | 续延上下文：本次 resume 的 prompt、交付续延、外层上下文、占用的续延槽。
 export data Ctx v(..) : Type where
@@ -272,7 +250,7 @@ frameKey (MkFrame key _ _ _ _ _ _ _) = key
 frameRet : Frame v -> (v -> v)
 frameRet (MkFrame _ ret _ _ _ _ _ _) = ret
 
-frameOpH : Frame v -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> (Scoped ((v -> Control v) -> Control v) -> v) -> Control v)
+frameOpH : Frame v -> (v -> (v -> Rest v -> Control v) -> (v -> Control v) -> Control v)
 frameOpH (MkFrame _ _ opH _ _ _ _ _) = opH
 
 frameKOuter : Frame v -> (v -> Control v)
@@ -411,30 +389,6 @@ findFrame fuel key masked chain =
       Nothing => Nothing
       Just f => if frameKey f == key && not (idMemo (frameIdOf f) masked) then Just f else findFrame (fuel - 1) key masked (framePrev f)
 
--- | handler clause 里的 `handleScoped`：在**当前帧**上跑嵌套机器，返回该计算的答案值。
--- 嵌套循环沿用当前 used/next，但 ctx 从空开始（与 wat 的 `$rt_mRun` 一致）。
--- `Scoped` 的载荷是「延迟 thunk」：`scope comp = MkScoped (\_ => runThunk comp effUnit)`，
--- 运行时已带 CPS 续延参数，所以这里按 `Int -> (k -> Control)` 实例化。
-machineScoped : Int -> MSt ObjTy -> Frame ObjTy -> Scoped ((ObjTy -> Control ObjTy) -> Control ObjTy) -> ObjTy
-machineScoped fuel st f (MkScoped th) =
-  let
-    -- 作用域子计算在**当前**链下运行：`f` 只提供同一层 handler 的 key/ret/opH。
-    -- 不能用 `framePrev f`——续延重装后帧的 prev 是创建时的快照，可能比当前链短。
-    frame =
-      MkFrame
-        (frameKey f)
-        (frameRet f)
-        (frameOpH f)
-        (\_ => th 0)
-        (\x => MkDone x)
-        st.msFrames
-        st.msCleanDepth
-        st.msNext
-  in runGo
-    (fuel - 1)
-    (MSt (Just frame) Nothing st.msUsed (st.msNext + 1) st.msFree st.msEpoch st.msCleanups st.msCleanDepth (maskPop (frameIdOf f) st.msMasked))
-    ((th 0) (\x => MkReturn frame x))
-
 -- | 驱动到 `Done`：单层循环。`step` 只做一次派发，把「新状态 + 下一个 Control」
 -- 交回循环——续延在 `step` 的实参位置求值后 `step` 立即返回，帧被释放，所以 resume
 -- 链不占 wasm 栈（2000 次顺序 perform 也不会爆栈）。
@@ -453,9 +407,6 @@ runGo fuel st c =
         case step fuel st c of
           (st1, c1) => runGo (fuel - 1) st1 c1
       MkHandle _ _ _ _ _ =>
-        case step fuel st c of
-          (st1, c1) => runGo (fuel - 1) st1 c1
-      MkSelf _ _ =>
         case step fuel st c of
           (st1, c1) => runGo (fuel - 1) st1 c1
       MkPushCleanup _ _ =>
@@ -572,26 +523,7 @@ step fuel st (MkPerform key op k) =
         (frameOpH frame)
           op
           (\v => \rest => MkSeed st1 (MkResume frame k slot epoch v rest))
-          (\r => MkKDone frame r)
-          (\th => machineScoped (fuel - 1) st1 frame th))
-step fuel st (MkSelf th k) =
-  case st.msFrames of
-    Nothing => prim_fail "handleScoped outside handler"
-    Just f =>
-      let
-        frame =
-          MkFrame (frameKey f) (frameRet f) (frameOpH f) th k st.msFrames st.msCleanDepth st.msNext
-      in (MSt
-          (Just frame)
-          st.msCtx
-          st.msUsed
-          (st.msNext + 1)
-          st.msFree
-          st.msEpoch
-          st.msCleanups
-          st.msCleanDepth
-          (maskPop (frameIdOf f) st.msMasked),
-        (th (toObj 0)) (\x => MkReturn frame x))
+          (\r => MkKDone frame r))
 step fuel st (MkHandle key ret opH comp kOuter) =
   let
     frame = MkFrame key ret opH comp kOuter st.msFrames st.msCleanDepth st.msNext

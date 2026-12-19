@@ -19,10 +19,8 @@ export module Vunac.Base.RuntimeSym
 export data IrRtMachineSym(..) : Type where
   RtIrCpsPerform : IrRtMachineSym
   RtIrCpsHandle : IrRtMachineSym
-  RtIrCpsSelf : IrRtMachineSym
   RtIrMPerform : IrRtMachineSym
   RtIrMHandle : IrRtMachineSym
-  RtIrMSelf : IrRtMachineSym
   RtIrMApply : IrRtMachineSym
   RtIrMRunEff : IrRtMachineSym
   RtIrMRun : IrRtMachineSym
@@ -33,7 +31,6 @@ export data IrRtMachineSym(..) : Type where
   RtIrDResumeNt : IrRtMachineSym
   RtIrDHandleA : IrRtMachineSym
   RtIrDHandleInline : IrRtMachineSym
-  RtIrDSelf : IrRtMachineSym
 deriving (Enumerate)
 
 -- | IR 节点携带的运行时符号：契约符号或机器符号。
@@ -62,10 +59,8 @@ irRtSymText (RtM s) = irRtMachineSymText s
 export irRtMachineSymText : IrRtMachineSym -> String
 irRtMachineSymText RtIrCpsPerform = "@ir@cps@perform"
 irRtMachineSymText RtIrCpsHandle = "@ir@cps@handle"
-irRtMachineSymText RtIrCpsSelf = "@ir@cps@self"
 irRtMachineSymText RtIrMPerform = "@ir@m@perform"
 irRtMachineSymText RtIrMHandle = "@ir@m@handle"
-irRtMachineSymText RtIrMSelf = "@ir@m@self"
 irRtMachineSymText RtIrMApply = "@ir@m@apply"
 irRtMachineSymText RtIrMRunEff = "@ir@m@runEff"
 irRtMachineSymText RtIrMRun = "@ir@m@run"
@@ -76,7 +71,6 @@ irRtMachineSymText RtIrDResume = "@ir@d@resume"
 irRtMachineSymText RtIrDResumeNt = "@ir@d@resumeNt"
 irRtMachineSymText RtIrDHandleA = "@ir@d@handleA"
 irRtMachineSymText RtIrDHandleInline = "@ir@d@handleInline"
-irRtMachineSymText RtIrDSelf = "@ir@d@self"
 
 -- | 文本 → 符号：由 `irRtAllSyms` 建一次表（新增构造子自动进入解码）。
 symTbl : HashMap String IrRtSym

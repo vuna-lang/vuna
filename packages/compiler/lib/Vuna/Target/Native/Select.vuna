@@ -89,7 +89,6 @@ scalarPlanOf (RtC RtPrimVecFromArray) = Nothing
 scalarPlanOf (RtC RtPrimVecGet) = Just (ScalarArrayGet, nativeRtLabel "array_get")
 scalarPlanOf (RtC RtEffectPerformId) = Nothing
 scalarPlanOf (RtC RtEffectHandleId) = Nothing
-scalarPlanOf (RtC RtEffectSelf) = Nothing
 scalarPlanOf (RtC RtCleanupPush) = Nothing
 scalarPlanOf (RtC RtCleanupPop) = Nothing
 scalarPlanOf (RtC RtFail) = Nothing
@@ -233,10 +232,8 @@ scalarPlanOf (RtC RtIrShowFloat) = Nothing
 scalarPlanOf (RtC RtIrShowBool) = Nothing
 scalarPlanOf (RtM RtIrCpsPerform) = Nothing
 scalarPlanOf (RtM RtIrCpsHandle) = Nothing
-scalarPlanOf (RtM RtIrCpsSelf) = Nothing
 scalarPlanOf (RtM RtIrMPerform) = Nothing
 scalarPlanOf (RtM RtIrMHandle) = Nothing
-scalarPlanOf (RtM RtIrMSelf) = Nothing
 scalarPlanOf (RtM RtIrMApply) = Nothing
 scalarPlanOf (RtM RtIrMRunEff) = Nothing
 scalarPlanOf (RtM RtIrMRun) = Nothing
@@ -247,7 +244,6 @@ scalarPlanOf (RtM RtIrDResume) = Nothing
 scalarPlanOf (RtM RtIrDResumeNt) = Nothing
 scalarPlanOf (RtM RtIrDHandleA) = Nothing
 scalarPlanOf (RtM RtIrDHandleInline) = Nothing
-scalarPlanOf (RtM RtIrDSelf) = Nothing
 
 -- | 原始展开序列：`a` / `b` 是实参寄存器（一元 / 零元的 `b` 只作 scratch），返回结果
 --   寄存器与指令。算术是 64 位二补码，天然按 2^64 回绕；位运算只发逐位指令。
