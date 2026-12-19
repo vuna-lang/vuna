@@ -24,6 +24,47 @@ export record RowShape(..) where
   -- | 尾行。
   rowTail : RowTail
 
+-- | 行条目的身份类别：结构字段 / 效应标签 / 标记 / 未定条目变量 / 其它具体类型。
+export data RowEntryKind(..) : Type where
+  RowEntryField : RowEntryKind
+  RowEntryEffect : RowEntryKind
+  RowEntryMarker : RowEntryKind
+  RowEntryUnknown : RowEntryKind
+  RowEntryOther : RowEntryKind
+
+-- | 按已 force 的条目值分类（只看类型构造子头；未解 meta / 刚性变量视为未定）。
+export classifyRowEntry : Value -> RowEntryKind
+classifyRowEntry v =
+  case v of
+    VNeutral (NGlobal g _sp) =>
+      if g == fieldTypeName then
+        RowEntryField
+      else if g == effLabelName then
+        RowEntryEffect
+      else if g == effTaggedName then
+        RowEntryEffect
+      else if g == mutOpName then
+        RowEntryMarker
+      else if g == effHostOpName then
+        RowEntryMarker
+      else
+        RowEntryOther
+    VNeutral (NVar _ _ _) => RowEntryUnknown
+    VMeta _ _ => RowEntryUnknown
+    VType _ => RowEntryOther
+    VPi _ _ _ _ _ _ => RowEntryOther
+    VLam _ _ _ => RowEntryOther
+    VApp _ _ => RowEntryOther
+    VCon _ _ => RowEntryOther
+    VCase _ _ => RowEntryOther
+    VProj _ _ _ _ _ => RowEntryOther
+    VInt _ => RowEntryOther
+    VStr _ => RowEntryOther
+    VBool _ => RowEntryOther
+    VIf _ _ _ => RowEntryOther
+    VFloat _ => RowEntryOther
+    VNat _ => RowEntryOther
+
 -- | 条目列表是否为空。
 export isNilRowList : List Value -> Bool
 isNilRowList [] = True
