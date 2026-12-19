@@ -27,6 +27,7 @@ import Base.Data.Maybe as Maybe
 import Base.Data.String as String
 import Base.Container.HashMap as HashMap
 import Vunac.Base.Check
+import Vunac.Base.CompilerObs as Obs
 import Vunac.Base.Hash
 import Vunac.Base.Intrinsics
 import Vuna.Ir.Model
@@ -5469,7 +5470,16 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                   -- 证明不了就整程序回退 CPS（不产出半套协议）。Direct 融合会新增
                   -- `__direct` 双发射，所以先做一次便宜的探测，再在融合后的定义上重跑；
                   -- 重跑若因形状变化失败，仍用探测结果（只是少了 bind 融合）。
-                  probeLowered = if directOn then Nothing else DirectEffect.lowerFromSeeds seeds0 reachPre
+                  probeDetail = if directOn then Nothing else Just (DirectEffect.lowerDetail seeds0 reachPre)
+                  _ = case probeDetail of
+                        Nothing => 0
+                        Just detail => obsCountAt 2 "native.direct.defs" detail.dlDirectCount
+                  _ = case probeDetail of
+                        Nothing => 0
+                        Just detail => obsCountAt 2 "native.direct.residual" detail.dlResidualCount
+                  probeLowered = case probeDetail of
+                    Nothing => Nothing
+                    Just detail => detail.dlResult
                   fuseEffects = Maybe.isJust probeLowered
                   fuseDirect = directOn || fuseEffects
                   unit = if fuseDirect then Direct.directUnit (\_ => Nothing) unit0 else unit0
