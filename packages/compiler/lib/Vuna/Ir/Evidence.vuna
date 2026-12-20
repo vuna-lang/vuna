@@ -1,14 +1,18 @@
--- Vuna.Ir.Evidence：closed pure tail-resumptive handler 的静态绑定切片。
+-- Vuna.Ir.Evidence：evidence 静态绑定与运行时字段闭包切片。
 --
--- 本模块只做 IR → IR 的局部特化：识别 `handleWith*` 的纯 tail-resumptive 子句，
--- 把被直接调用的目标函数 clone 成 `f@ev`，在 clone 内把该 key 的静态构造子 perform
--- 直接替换为子句表达式包出的纯动作，再用 clone 调用替换 handler 安装。clone 体内
--- 仍可能发同 key perform 的可达 helper 也递归 clone 为 `g@ev`，捕获值沿隐藏参数传递。
--- 非直接调用的 comp 走局部消 handler：直接改写 comp 内的静态 perform；不同 key 的
--- 嵌套 handler 作为透传边界（同 key / 动态 key 仍保守回退）。未命中的形状全部原样
--- 保留，交给后续 DirectEffect / CPS 的整数 keyId 帧链路径处理。
+-- 本模块只做 IR → IR 的局部特化：
+--   * 纯 tail-resumptive 子句：直接 clone 被调目标 `f@ev`，把该 key 的静态构造子
+--     perform 替换为子句表达式包出的纯动作；捕获值沿隐藏参数传递；
+--   * answer-row / 带效应 tail-resumptive 子句：规约 do 编码，把唯一尾恢复 `k v`
+--     换成 `pure v` 动作；直接目标用 per-op 运行时 evidence 字段闭包（隐藏参数，
+--     捕获由闭包承载；perform 直接调用字段并传 payload，不构造 op 值）；
+--   * 可达 helper、更高阶 / 部分应用函数值、局部 / 嵌套 handler 与薄转发包装层
+--     （`handleConsole` 等）递归 clone / 展开；clone 体里的嵌套 handler 继续处理；
+--   * 动态 key、未知回调 / 一等 handler 值（自由函数或 Eff 类型 binder）、同 key
+--     阻塞 handler、多射 / 非尾恢复等无法证明安全的形状原样回退，交给后续
+--     DirectEffect / CPS 的整数 keyId 帧链路径处理，绝不错误消除 handler。
 --
--- 边界：只 import Base 与 `Vuna.Ir.*`；不改后端、运行时与函数 arity/ABI。
+-- 边界：只 import Base 与 `Vuna.Ir.*`；不改后端、运行时与纯函数 arity/ABI。
 module Vuna.Ir.Evidence where
 
 import Base
