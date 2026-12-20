@@ -343,6 +343,7 @@ checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyFun d c) =
   Vunac.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
+checkTyArityIn decls slots (IrTyAction a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyData fam args) =
   case tyDeclArityOf decls fam of
     Just n =>

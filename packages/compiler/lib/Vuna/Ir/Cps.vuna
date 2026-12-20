@@ -641,8 +641,7 @@ mFreshTailK n ty = mkBinderAt (cpsSynthId 7 n 0) ("__mchTK" ++ strFromInt n) ty
 -- | λ 的结果类型是不是 `Eff r a`：机器化 CPS 据此区分 `a -> Eff r b` 与普通函数。
 -- `Eff` 的运行时实参记成 `[IrTyOpaque]`（结果类型不可命名时）；这里只比族名。
 isEffResultTy : Maybe IrTy -> Bool
-isEffResultTy (Just (IrTyData fam _)) = fam == irEffTypeName
-isEffResultTy _ = False
+isEffResultTy = irTyMaybeIsAction
 
 
 -- | 用续延 K 跑一个 Eff 值：`Eff` 就是 thunk，直接 `runEff eff K`。
@@ -1235,6 +1234,7 @@ sameIrTy (IrTyArray a) (IrTyArray b) = sameIrTy a b
 sameIrTy (IrTyRef a) (IrTyRef b) = sameIrTy a b
 sameIrTy (IrTyData f xs) (IrTyData g ys) = f == g && sameIrTyList xs ys
 sameIrTy (IrTyFun a b) (IrTyFun c d) = sameIrTy a c && sameIrTy b d
+sameIrTy (IrTyAction a) (IrTyAction b) = sameIrTy a b
 sameIrTy _ _ = False
 
 -- | `IrTy` 列表的逐项结构相等。

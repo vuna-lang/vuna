@@ -147,6 +147,7 @@ irKindOfTyGo fuel decls ty =
       IrTyVar _ => KVar
       IrTyOpaque => KOpaque
       IrTyBoxed => KRef
+      IrTyAction _ => KRef
       -- 去装箱族：运行时就是它唯一保留字段的表示，按字段类型继续判。
       IrTyData fam args =>
         case Layout.irDeclOf fam decls of

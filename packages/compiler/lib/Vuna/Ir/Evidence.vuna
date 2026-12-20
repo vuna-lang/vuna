@@ -1698,8 +1698,7 @@ wrapCloneApplied defs cloneName origName caps applied st =
                              resTyAnnot =
                                if irTyAnnotatable resTy then resTy
                                else case resTy of
-                                 IrTyData fam _ =>
-                                   if fam == irEffTypeName then IrTyData irEffTypeName [IrTyOpaque] else IrTyOpaque
+                                 IrTyAction _ => IrTyAction IrTyOpaque
                                  _ => IrTyOpaque
                              call = appendExtraArgs (applyAllIr (IrGlobal cloneName) (append applied (map (\b => IrVar b) bs))) caps
                              st2 = EvidenceSpecState st.essUsed st.essMemo st.essClones (st.essNextId + restAr)
@@ -1969,8 +1968,9 @@ tySafeForDecls safe ty =
     IrTyArray a => tySafeForDecls safe a
     IrTyRef _ => False
     IrTyFun _ _ => False
+    IrTyAction _ => False
     IrTyData fam args =>
-      fam /= irEffTypeName && memStr fam safe && allSafeTys safe args
+      memStr fam safe && allSafeTys safe args
 
 allSafeTys : List String -> List IrTy -> Bool
 allSafeTys safe [] = True
@@ -2020,9 +2020,9 @@ tySafeDeclFieldIn safe decls ty =
     IrTyArray a => tySafeDeclFieldIn safe decls a
     IrTyRef _ => False
     IrTyFun _ _ => False
+    IrTyAction _ => False
     IrTyData fam args =>
-      fam /= irEffTypeName
-        && memStr fam safe
+      memStr fam safe
         && allSafeFieldsIn safe decls args
 
 -- | 从类型声明计算不含函数 / Eff / 不透明值 / Ref 的纯数据族。
@@ -2053,7 +2053,8 @@ tyEffectFree safe ty =
     IrTyArray a => tyEffectFree safe a
     IrTyRef _ => False
     IrTyFun _ _ => False
-    IrTyData fam args => fam /= irEffTypeName && memStr fam safe && allSafeTys safe args
+    IrTyAction _ => False
+    IrTyData fam args => memStr fam safe && allSafeTys safe args
 
 -- | 自由 binder（不在本表达式内绑定）里出现非纯数据 / 函数 / Eff 类型的引用：
 --   它可能在运行时调用未改写的回调或动作，从而绕过本次 handler 消除。
