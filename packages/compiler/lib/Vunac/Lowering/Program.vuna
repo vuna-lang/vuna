@@ -462,7 +462,7 @@ sigArrowTys fuel ty =
 effResultTyOf : Term -> Maybe IrTy
 effResultTyOf t =
   case headGlobalOf t of
-    Just g => if g == effTypeName then Just (IrTyData irEffTypeName [IrTyOpaque]) else Nothing
+    Just g => if g == effTypeName then Just (IrTyAction IrTyOpaque) else Nothing
     Nothing => Nothing
 
 headGlobalOf : Term -> Maybe String

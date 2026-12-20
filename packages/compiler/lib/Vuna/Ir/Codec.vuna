@@ -103,6 +103,7 @@ encIrTy fuel ty acc =
       IrTyData f xs => B.encTag 8 $ B.encStr f $ encIrTys (fuel - 1) xs acc
       IrTyFun d c => B.encTag 9 $ encIrTy (fuel - 1) d $ encIrTy (fuel - 1) c acc
       IrTyBoxed => B.encTag 10 acc
+      IrTyAction a => B.encTag 11 (encIrTy (fuel - 1) a acc)
 
 encIrTys : Int -> List IrTy -> List String -> List String
 encIrTys fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrTysGo fuel xs acc
@@ -162,6 +163,7 @@ decIrTyTag 7 fuel c = decIrTyWrap IrTyRef fuel c
 decIrTyTag 8 fuel c = decIrTyData fuel c
 decIrTyTag 9 fuel c = decIrTyFun fuel c
 decIrTyTag 10 fuel c = Just (IrTyBoxed, c)
+decIrTyTag 11 fuel c = decIrTyWrap IrTyAction fuel c
 decIrTyTag _ fuel c = Nothing
 
 decIrTyWrap : (IrTy -> IrTy) -> Int -> B.Cur -> Maybe (IrTy, B.Cur)
