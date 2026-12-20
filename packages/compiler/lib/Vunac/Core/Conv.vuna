@@ -885,12 +885,9 @@ termScopedTo created depth extra levels (TPi name implicit rig row dom cod) =
 termScopedTo created depth extra levels (TLam name rig slot _ body) =
   let
     slotOk =
-      case slot of
+      case slot.lamBinderTy of
         Nothing => True
-        Just (_, bt, _) =>
-          case bt of
-            Nothing => True
-            Just ty => termScopedTo created depth extra levels ty
+        Just ty => termScopedTo created depth extra levels ty
   in slotOk && termScopedTo created depth (extra + 1) levels body
 termScopedTo created depth extra levels (TApp f a rig _sp) =
   termScopedTo created depth extra levels f && termScopedTo created depth extra levels a
@@ -988,22 +985,18 @@ absPatternBody n created depth extra levels (TPi name implicit rig row dom cod) 
     (absPatternBody n created depth extra levels dom)
     (absPatternBody n created depth (extra + 1) levels cod)
 absPatternBody n created depth extra levels (TLam name rig slot sp body) =
-  let
-    slot2 =
-      case slot of
-        Nothing => Nothing
-        Just (mark, bt, rt) =>
-          let
-            bt2 =
-              case bt of
-                Nothing => Nothing
-                Just t => Just (absPatternBody n created depth extra levels t)
-            rt2 =
-              case rt of
-                Nothing => Nothing
-                Just t => Just (absPatternBody n created depth (extra + 1) levels t)
-          in Just (mark, bt2, rt2)
-  in TLam name rig slot2 sp (absPatternBody n created depth (extra + 1) levels body)
+  case slot of
+    LamSlot origin mark bt rt =>
+      let
+        bt2 =
+          case bt of
+            Nothing => Nothing
+            Just t => Just (absPatternBody n created depth extra levels t)
+        rt2 =
+          case rt of
+            Nothing => Nothing
+            Just t => Just (absPatternBody n created depth (extra + 1) levels t)
+      in TLam name rig (LamSlot origin mark bt2 rt2) sp (absPatternBody n created depth (extra + 1) levels body)
 absPatternBody n created depth extra levels (TApp f a rig sp) =
   TApp
     (absPatternBody n created depth extra levels f)
@@ -1027,7 +1020,7 @@ absPatternBody n created depth extra levels t = t
 wrapPatternLams : List (String, Int) -> Term -> Term
 wrapPatternLams [] body = body
 wrapPatternLams ((name, lvl) :: rest) body =
-  TLam name RigOmega Nothing spanEmpty (wrapPatternLams rest body)
+  TLam name RigOmega (lamSlotEmpty LamValue) spanEmpty (wrapPatternLams rest body)
 
 -- 闭包环境：按 level 复原创建点的上下文变量。第一个条目对应 level `depth-1`；创建深度
 -- 之后的 level 在作用域检查后不可能被引用（占位 0，避免 levelEscapes 误判）。

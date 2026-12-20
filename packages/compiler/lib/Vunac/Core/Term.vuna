@@ -155,12 +155,13 @@ export data Term(..) : Type where
   -- 旧式显式 `A -> Eff row B` 的 row 为空、余域是 `Eff` 应用，仅作内核兼容保留。
   -- BOOTSTRAP-TODO(0.1.0-alpha.21): 删除旧式 `Eff` 余域后只剩直接余域形态。
   TPi : String -> Bool -> Rig -> Term -> Term -> Term -> Term
-  -- Lambda：名字、multiplicity、类型槽（派生信息，`Nothing` 表示未记录）、
-  -- binder 自身的源码位置（合成 binder 用 `spanEmpty`）、体。
-  -- 类型槽是 `Pair binderTy resultTy`：binder 类型在外层上下文里（不引用该 binder
-  -- 自己），结果类型在 binder 的作用域里。binder span 只服务诊断
-  -- （未使用/遮蔽/线性用量），不参与语义与编码。
-  TLam : String -> Rig -> Maybe (LamMark, Maybe Term, Maybe Term) -> Span -> Term -> Term
+  -- Lambda：名字、multiplicity、类型槽、binder 自身的源码位置（合成 binder 用
+  -- `spanEmpty`）、体。类型槽 = 必选的语义角色 `LamOrigin` + 可选类型注记
+  -- （binder 类型在外层上下文里，不引用该 binder 自己；结果类型在 binder 的作用域里）。
+  -- 角色决定 Lowering 产出的 IR λ 语义；类型注记只服务代码生成与诊断，绝不参与
+  -- CPS / 直接化等 pass 的控制流。binder span 只服务诊断（未使用/遮蔽/线性用量），
+  -- 不参与语义与编码。
+  TLam : String -> Rig -> LamSlot -> Span -> Term -> Term
   -- 应用：函数、实参、multiplicity、**源码 span**（表达式级定位；合成应用用 `spanEmpty`）。
   -- span 只服务诊断 / codegen 位置，不参与语义与编码。
   TApp : Term -> Term -> Rig -> Span -> Term
@@ -354,9 +355,8 @@ termSizeAltTerms : List CaseAlt -> List Term
 termSizeAltTerms [] = []
 termSizeAltTerms (alt :: rest) = caseAltBody alt :: termSizeAltTerms rest
 
-termSizeSlotTerms : Maybe (LamMark, Maybe Term, Maybe Term) -> List Term
-termSizeSlotTerms Nothing = []
-termSizeSlotTerms (Just (_, a, b)) = append (termSizeMaybeTerms a) (termSizeMaybeTerms b)
+termSizeSlotTerms : LamSlot -> List Term
+termSizeSlotTerms slot = append (termSizeMaybeTerms slot.lamBinderTy) (termSizeMaybeTerms slot.lamResultTy)
 
 termSizeMaybeTerms : Maybe Term -> List Term
 termSizeMaybeTerms Nothing = []
@@ -529,10 +529,7 @@ termHasUnsolvedMetaFuel fuel sols t =
       TPi _name _implicit _rig row dom cod => termHasUnsolvedMetaFuel (fuel - 1) sols row || termHasUnsolvedMetaFuel (fuel - 1) sols dom || termHasUnsolvedMetaFuel (fuel - 1) sols cod
       TLam _name _rig slot _ body =>
         let
-          tys =
-            case slot of
-              Nothing => False
-              Just (_, binderTy, resultTy) => termHasUnsolvedMetaMaybeFuel (fuel - 1) sols binderTy || termHasUnsolvedMetaMaybeFuel (fuel - 1) sols resultTy
+          tys = termHasUnsolvedMetaMaybeFuel (fuel - 1) sols slot.lamBinderTy || termHasUnsolvedMetaMaybeFuel (fuel - 1) sols slot.lamResultTy
         in tys || termHasUnsolvedMetaFuel (fuel - 1) sols body
       TApp f a _rig _sp => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
       TCon _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
@@ -649,10 +646,9 @@ termAnyScopedKids pred depth (TIf c th el) =
   termAnyScoped pred depth c || termAnyScoped pred depth th || termAnyScoped pred depth el
 termAnyScopedKids pred depth (TFloat _) = False
 
-termAnyScopedSlot : (Int -> Term -> Bool) -> Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Bool
-termAnyScopedSlot pred depth Nothing = False
-termAnyScopedSlot pred depth (Just (_, a, b)) =
-  termAnyScopedMaybe pred depth a || termAnyScopedMaybe pred (depth + 1) b
+termAnyScopedSlot : (Int -> Term -> Bool) -> Int -> LamSlot -> Bool
+termAnyScopedSlot pred depth slot =
+  termAnyScopedMaybe pred depth slot.lamBinderTy || termAnyScopedMaybe pred (depth + 1) slot.lamResultTy
 
 termAnyScopedMaybe : (Int -> Term -> Bool) -> Int -> Maybe Term -> Bool
 termAnyScopedMaybe pred depth Nothing = False
@@ -682,52 +678,86 @@ mapTermMaybe f Nothing = Nothing
 mapTermMaybe f (Just t) = Just (f t)
 
 -- ---------------------------------------------------------------
--- λ 类型槽（binder 类型 + 结果类型）
+-- λ 类型槽：必选语义角色 + binder 类型 + 结果类型
 -- ---------------------------------------------------------------
 --
--- `TLam` 的槽：`Maybe (Pair LamMark (Pair (Maybe Term) (Maybe Term)))`。外层 `Nothing`
--- 表示没有记录；`LamMark` 是结构的 λ 标记（不再把标记编进 binder 名），两项类型各自可缺。
+-- 角色是闭合集合：Lowering 据此决定 IR λ 的角色（`IrLamRole`），CPS 只按角色
+-- 决定是否把续延 λ 展开。binderTy / resultTy 是可缺注记，只服务代码生成与诊断；
+-- 注记精度变化不得改变任何 pass 的控制流。
+export data LamOrigin(..) : Type where
+  -- | 顶层定义参数（含生成的定义参数 / 字典 binder）。
+  LamDefParam : LamOrigin
+  -- | let / 模式绑定降级出的 β-redex λ。
+  LamLetBeta : LamOrigin
+  -- | 动作 thunk 体（`MkEff (\u => ...)` 的内层 λ）。
+  LamThunk : LamOrigin
+  -- | 效应续延 λ（do bind / 直接返回动作的 λ，CPS 需按续延展开）。
+  LamContinuation : LamOrigin
+  -- | 普通值 λ（用户函数、合成 CPS 续延等）。
+  LamValue : LamOrigin
+
 export data LamMark(..) : Type where
   LamPlain : LamMark
   LamLinearClosure : LamMark
 
-export lamMarkOf : Maybe (LamMark, Maybe Term, Maybe Term) -> LamMark
-lamMarkOf Nothing = LamPlain
-lamMarkOf (Just (m, _, _)) = m
+-- | λ 槽：角色必选，类型注记可缺。
+export newtype LamSlot(..) where
+  lamOrigin : LamOrigin
+  lamMark : LamMark
+  lamBinderTy : Maybe Term
+  lamResultTy : Maybe Term
 
-export lamSlotTys : Maybe (LamMark, Maybe Term, Maybe Term) -> Maybe (Maybe Term, Maybe Term)
-lamSlotTys Nothing = Nothing
-lamSlotTys (Just (_, a, b)) = Just (a, b)
+export mkLamSlot : LamOrigin -> LamMark -> Maybe Term -> Maybe Term -> LamSlot
+mkLamSlot origin mark binderTy resultTy = LamSlot origin mark binderTy resultTy
 
-export lamBinderTyOf : Maybe (LamMark, Maybe Term, Maybe Term) -> Maybe Term
-lamBinderTyOf slot =
-  case lamSlotTys slot of
-    Nothing => Nothing
-    Just p => firstOf p
+export lamSlotOf : LamOrigin -> Maybe Term -> Maybe Term -> LamSlot
+lamSlotOf origin binderTy resultTy = LamSlot origin LamPlain binderTy resultTy
 
-export lamResultTyOf : Maybe (LamMark, Maybe Term, Maybe Term) -> Maybe Term
-lamResultTyOf slot =
-  case lamSlotTys slot of
-    Nothing => Nothing
-    Just p => secondOf p
+export lamSlotEmpty : LamOrigin -> LamSlot
+lamSlotEmpty origin = LamSlot origin LamPlain Nothing Nothing
 
-export lamTyOf : Maybe Term -> Maybe Term -> Maybe (LamMark, Maybe Term, Maybe Term)
-lamTyOf Nothing Nothing = Nothing
-lamTyOf binderTy resultTy = Just (LamPlain, binderTy, resultTy)
+export lamSlotWithMark : LamSlot -> LamMark -> LamSlot
+lamSlotWithMark slot mark = LamSlot slot.lamOrigin mark slot.lamBinderTy slot.lamResultTy
 
-export markLamLinear : Maybe (LamMark, Maybe Term, Maybe Term) -> Maybe (LamMark, Maybe Term, Maybe Term)
-markLamLinear slot =
-  let
-    tys =
-      case lamSlotTys slot of
-        Nothing => (Nothing, Nothing)
-        Just p => p
-  in Just (LamLinearClosure, firstOf tys, secondOf tys)
+export lamSlotMapTys : (Term -> Term) -> (Term -> Term) -> LamSlot -> LamSlot
+lamSlotMapTys fb fr slot =
+  LamSlot
+    slot.lamOrigin
+    slot.lamMark
+    (mapTermMaybe fb slot.lamBinderTy)
+    (mapTermMaybe fr slot.lamResultTy)
 
-export lamTyWithBinder : Maybe Term -> Maybe (LamMark, Maybe Term, Maybe Term)
+export lamSlotMapBinder : (Term -> Term) -> LamSlot -> LamSlot
+lamSlotMapBinder f slot = LamSlot slot.lamOrigin slot.lamMark (mapTermMaybe f slot.lamBinderTy) slot.lamResultTy
+
+export lamSlotMapResult : (Term -> Term) -> LamSlot -> LamSlot
+lamSlotMapResult f slot = LamSlot slot.lamOrigin slot.lamMark slot.lamBinderTy (mapTermMaybe f slot.lamResultTy)
+
+export lamMarkOf : LamSlot -> LamMark
+lamMarkOf slot = slot.lamMark
+
+export lamBinderTyOf : LamSlot -> Maybe Term
+lamBinderTyOf slot = slot.lamBinderTy
+
+export lamResultTyOf : LamSlot -> Maybe Term
+lamResultTyOf slot = slot.lamResultTy
+
+export lamOriginOf : LamSlot -> LamOrigin
+lamOriginOf slot = slot.lamOrigin
+
+export lamTyOfOrigin : LamOrigin -> Maybe Term -> Maybe Term -> LamSlot
+lamTyOfOrigin origin binderTy resultTy = LamSlot origin LamPlain binderTy resultTy
+
+export lamTyOf : Maybe Term -> Maybe Term -> LamSlot
+lamTyOf binderTy resultTy = LamSlot LamValue LamPlain binderTy resultTy
+
+export markLamLinear : LamSlot -> LamSlot
+markLamLinear slot = LamSlot slot.lamOrigin LamLinearClosure slot.lamBinderTy slot.lamResultTy
+
+export lamTyWithBinder : Maybe Term -> LamSlot
 lamTyWithBinder binderTy = lamTyOf binderTy Nothing
 
-export lamTyWithResult : Maybe Term -> Maybe (LamMark, Maybe Term, Maybe Term)
+export lamTyWithResult : Maybe Term -> LamSlot
 lamTyWithResult resultTy = lamTyOf Nothing resultTy
 
 -- ---------------------------------------------------------------
@@ -760,22 +790,18 @@ mapTermScoped mode depth (TPi n im r row dom cod) =
     (mapTermScoped mode depth dom)
     (mapTermScoped mode (depth + 1) cod)
 mapTermScoped mode depth (TLam n r slot sp body) =
-  let
-    slot2 =
-      case slot of
-        Nothing => Nothing
-        Just (mark, bt, rt) =>
-          let
-            bt2 =
-              case bt of
-                Nothing => Nothing
-                Just t => Just (mapTermScoped mode depth t)
-            rt2 =
-              case rt of
-                Nothing => Nothing
-                Just t => Just (mapTermScoped mode (depth + 1) t)
-          in Just (mark, bt2, rt2)
-  in TLam n r slot2 sp (mapTermScoped mode (depth + 1) body)
+  case slot of
+    LamSlot origin mark bt rt =>
+      let
+        bt2 =
+          case bt of
+            Nothing => Nothing
+            Just t => Just (mapTermScoped mode depth t)
+        rt2 =
+          case rt of
+            Nothing => Nothing
+            Just t => Just (mapTermScoped mode (depth + 1) t)
+      in TLam n r (LamSlot origin mark bt2 rt2) sp (mapTermScoped mode (depth + 1) body)
 mapTermScoped mode depth (TApp f a r sp) =
   TApp (mapTermScoped mode depth f) (mapTermScoped mode depth a) r sp
 mapTermScoped mode depth (TCon c args) =
@@ -837,13 +863,18 @@ recordFieldMap fuel fieldCount ctor tele arity depth t =
       TPi n im r row dom cod =>
         TPi n im r (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth row) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth dom) (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) cod)
       TLam n r slot sp body =>
-        let
-          slot2 =
-            case slot of
-              Nothing => Nothing
-              Just (mark, bt, rt) =>
-                Just (mark, mapTermMaybe (\x => recordFieldMap (fuel - 1) fieldCount ctor tele arity depth x) bt, mapTermMaybe (\x => recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) x) rt)
-        in TLam n r slot2 sp (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) body)
+        case slot of
+          LamSlot origin mark bt rt =>
+            let
+              bt2 =
+                case bt of
+                  Nothing => Nothing
+                  Just x => Just (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth x)
+              rt2 =
+                case rt of
+                  Nothing => Nothing
+                  Just x => Just (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) x)
+            in TLam n r (LamSlot origin mark bt2 rt2) sp (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) body)
       TApp f a r sp =>
         TApp (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth f) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth a) r sp
       TCon c args =>
@@ -937,11 +968,20 @@ substMetasArgs fuel resolve depth [] = []
 substMetasArgs fuel resolve depth ((a, rig) :: rest) =
   (substMetasFuel fuel resolve depth a, rig) :: substMetasArgs fuel resolve depth rest
 
-substMetasSlot : Int -> (Int -> Int -> Maybe Term) -> Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Maybe (LamMark, Maybe Term, Maybe Term)
-substMetasSlot fuel resolve depth Nothing = Nothing
-substMetasSlot fuel resolve depth (Just (m, a, b)) =
-  Just
-    (m, mapTermMaybe (substMetasFuel fuel resolve depth) a, mapTermMaybe (substMetasFuel fuel resolve (depth + 1)) b)
+substMetasSlot : Int -> (Int -> Int -> Maybe Term) -> Int -> LamSlot -> LamSlot
+substMetasSlot fuel resolve depth slot =
+  case slot of
+    LamSlot origin mark bt rt =>
+      let
+        bt2 =
+          case bt of
+            Nothing => Nothing
+            Just t => Just (substMetasFuel fuel resolve depth t)
+        rt2 =
+          case rt of
+            Nothing => Nothing
+            Just t => Just (substMetasFuel fuel resolve (depth + 1) t)
+      in LamSlot origin mark bt2 rt2
 
 substMetasAlt : Int -> (Int -> Int -> Maybe Term) -> Int -> CaseAlt -> CaseAlt
 substMetasAlt fuel resolve depth (CaseAlt n bs b) =
@@ -1008,7 +1048,7 @@ insertLamBinder name idx t = insertLamBinderGo name idx 0 t
 export insertLamBinderGo : String -> Int -> Int -> Term -> Term
 insertLamBinderGo name idx depth (TLam n r mty sp b) =
   if depth == idx then
-    TLam n r mty sp $ TLam name RigOmega Nothing spanEmpty $ shift 0 1 b
+    TLam n r mty sp $ TLam name RigOmega (lamSlotEmpty LamDefParam) spanEmpty $ shift 0 1 b
   else
     TLam n r mty sp (insertLamBinderGo name idx (depth + 1) b)
 insertLamBinderGo name idx depth t = t

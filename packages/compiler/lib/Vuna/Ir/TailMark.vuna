@@ -35,7 +35,7 @@ annotateDefsWith arityOf defs = map (annotateDef arityOf) defs
 
 annotateDef : (String -> Maybe Int) -> IrDef -> IrDef
 annotateDef arityOf (IrDef name arity deps ty body recOk initGuard span) =
-  IrDef name arity deps ty (annotateAt (tailFuelOf body) arityOf True body) recOk initGuard span
+  IrDef name arity deps ty (IrDefBody body.defParams body.defResultTy (annotateAt (tailFuelOf body.defExpr) arityOf True body.defExpr)) recOk initGuard span
 
 -- | 对一段函数体做标记（顶层就是结果位置）。codegen 合成效应 thunk 时用。
 export annotateBody : (String -> Maybe Int) -> Ir -> Ir
@@ -158,8 +158,8 @@ annotateAltMaybe fuel arityOf tail (Just alt) = Just (annotateAlt fuel arityOf t
 export tmcCandidate : IrDef -> Bool
 tmcCandidate (IrDef name _ _ _ body _ _ _) =
   let
-    -- 定义体是「λ 包住函数体」：剥掉外层 λ，函数体才是结果位置。
-    core = tmcStripLams body
+    -- 顶层参数已在定义头；表达式体可能仍是返回函数 λ，剥掉后才是结果位置。
+    core = tmcStripLams body.defExpr
   in case tmcProbe (64 + 16 * irSize core) name True False core of
     (ok, ctorField) => ok && ctorField
 

@@ -144,10 +144,9 @@ famAsPiDomainAlts : String -> List CaseAlt -> Bool
 famAsPiDomainAlts fam [] = False
 famAsPiDomainAlts fam (a :: rest) = famAsPiDomain fam a.caseAltBody || famAsPiDomainAlts fam rest
 
-famAsPiDomainSlot : String -> Maybe (LamMark, Maybe Term, Maybe Term) -> Bool
-famAsPiDomainSlot fam Nothing = False
-famAsPiDomainSlot fam (Just (_, binderTy, resTy)) =
-  famAsPiDomainMaybe fam binderTy || famAsPiDomainMaybe fam resTy
+famAsPiDomainSlot : String -> LamSlot -> Bool
+famAsPiDomainSlot fam slot =
+  famAsPiDomainMaybe fam slot.lamBinderTy || famAsPiDomainMaybe fam slot.lamResultTy
 
 famAsPiDomainMaybe : String -> Maybe Term -> Bool
 famAsPiDomainMaybe fam Nothing = False

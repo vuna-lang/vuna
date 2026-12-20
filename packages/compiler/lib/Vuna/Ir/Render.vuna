@@ -140,7 +140,7 @@ renderIr fuel e =
       IrBool b => if b then "true" else "false"
       IrFloatLit s => "f:" ++ s
       IrLet bs rhs body => "(let [" ++ binderList bs ++ "] " ++ renderIr (fuel - 1) rhs ++ " " ++ renderIr (fuel - 2) body ++ ")"
-      IrLam bs rt body => "(lam [" ++ binderList bs ++ "]:" ++ tyTextMaybe rt ++ " " ++ renderIr (fuel - 1) body ++ ")"
+      IrLam bs spec body => "(lam " ++ lamRoleText spec.irLamRole ++ " [" ++ binderList bs ++ "]:" ++ tyTextMaybe spec.irLamResultTy ++ " " ++ renderIr (fuel - 1) body ++ ")"
       IrApp appTy _ _ =>
         let
           p = renderApp (fuel - 1) e
@@ -154,8 +154,14 @@ renderIr fuel e =
 
 -- | 单个定义：`def 名字/元数 : 签名 = body`。
 export renderDef : IrDef -> String
+lamRoleText : IrLamRole -> String
+lamRoleText IrLamBeta = "beta"
+lamRoleText IrLamThunk = "thunk"
+lamRoleText IrLamContinuation = "continuation"
+lamRoleText IrLamValue = "value"
+
 renderDef (IrDef n ar _ ty body _ _ _) =
-  "def " ++ n ++ "/" ++ strFromInt ar ++ defSigText ty ++ " = " ++ renderIr 2000 body
+  "def " ++ n ++ "/" ++ strFromInt ar ++ defSigText ty ++ " = " ++ renderIr 2000 (defBodyAsIr body)
 
 -- | 定义签名的可选类型部分（无类型时为空串）。
 defSigText : Maybe IrTy -> String

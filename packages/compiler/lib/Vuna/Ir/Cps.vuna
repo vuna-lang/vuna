@@ -241,7 +241,7 @@ identityCont : Ir
 identityCont =
   let
     v = mkBinderAt (cpsFixedId 1) "__cpsId" IrTyOpaque
-  in IrLam [v] (Just IrTyOpaque) (IrVar v)
+  in IrLam [v] (mkIrLamSpec IrLamValue (Just IrTyOpaque)) (IrVar v)
 
 -- ---------------------------------------------------------------
 -- CPS 变换
@@ -264,22 +264,22 @@ cpsExpr fuel env e k =
       IrCase caseTy _ scrut alts =>
         let
           v = freshV fuel (tyOrOpaque caseTy)
-          kCase = IrLam [v] (Just ans) $ IrCase caseTy (Just ans) (IrVar v) $ mapAltCps (fuel - 1) env alts k
+          kCase = IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ IrCase caseTy (Just ans) (IrVar v) $ mapAltCps (fuel - 1) env alts k
         in cpsExpr (fuel - 1) env scrut kCase
       IrNatCase scrut fresh zero succ catch =>
         let
           v = freshV fuel IrTyInt
-          kCase = IrLam [v] (Just ans) $ IrNatCase (IrVar v) fresh (cpsAltMaybe (fuel - 1) env zero k) (cpsAltMaybe (fuel - 1) env succ k) $ cpsAltMaybe (fuel - 1) env catch k
+          kCase = IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ IrNatCase (IrVar v) fresh (cpsAltMaybe (fuel - 1) env zero k) (cpsAltMaybe (fuel - 1) env succ k) $ cpsAltMaybe (fuel - 1) env catch k
         in cpsExpr (fuel - 1) env scrut kCase
       IrIf c t el =>
         let
           v = freshV fuel IrTyBool
-          kIf = IrLam [v] (Just ans) $ IrIf (IrVar v) (cpsExpr (fuel - 1) env t k) $ cpsExpr (fuel - 1) env el k
+          kIf = IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ IrIf (IrVar v) (cpsExpr (fuel - 1) env t k) $ cpsExpr (fuel - 1) env el k
         in cpsExpr (fuel - 1) env c kIf
       IrLet bs scrut body =>
         let
           v = freshV fuel (boundTy scrut)
-          kLet = IrLam [v] (Just ans) $ IrLet bs (IrVar v) $ cpsExpr (fuel - 1) env body k
+          kLet = IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ IrLet bs (IrVar v) $ cpsExpr (fuel - 1) env body k
         in cpsExpr (fuel - 1) env scrut kLet
       IrCast cFrom cTo inner => IrCast cFrom cTo (cpsExpr (fuel - 1) env inner k)
       IrVar _ => cpsFeed fuel e k
@@ -328,7 +328,7 @@ cpsArgs fuel env args head acc k =
         let
           v = freshV fuel (boundTy a)
           ans = answerTyOf k
-        in cpsExpr (fuel - 1) env a $ IrLam [v] (Just ans) $ cpsArgs (fuel - 1) env rest head (IrVar v :: acc) k
+        in cpsExpr (fuel - 1) env a $ IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ cpsArgs (fuel - 1) env rest head (IrVar v :: acc) k
 
 -- | thunk 运行点：把 `k` 追加为最后一个实参。
 cpsThunkCall : Int -> Ir -> List Ir -> Ir -> Ir
@@ -347,7 +347,7 @@ cpsPureApp fuel env args head k =
   let
     v = freshV fuel (boundTy head)
     ans = answerTyOf k
-  in cpsExpr (fuel - 1) env head $ IrLam [v] (Just ans) $ cpsArgs (fuel - 1) env args (IrVar v) [] k
+  in cpsExpr (fuel - 1) env head $ IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ cpsArgs (fuel - 1) env args (IrVar v) [] k
 
 -- | 应用脊椎：识别 thunk 运行 / CPS 原语；其余按纯应用处理（按值序 CPS）。
 cpsApp : Int -> List IrBinder -> Ir -> Ir -> Ir
@@ -398,15 +398,15 @@ transformDirect fuel e =
       IrCtor family ctor tyArgs args =>
         if isThunkCtor family ctor then
           case args of
-            [IrLam bs rt body] =>
+            [IrLam bs spec body] =>
               let
                 ans =
-                  case rt of
+                  case spec.irLamResultTy of
                     Just ty => ty
                     Nothing => rtHeadTy body
                 k = freshK fuel (IrTyFun (boundTy body) ans)
                 body1 = cpsExpr (fuel - 1) [] body (IrVar k)
-              in IrCtor family ctor tyArgs [IrLam (append bs [k]) (Just ans) body1]
+              in IrCtor family ctor tyArgs [IrLam (append bs [k]) (mkIrLamSpec spec.irLamRole (Just ans)) body1]
             _ => IrCtor family ctor tyArgs (mapDirect (fuel - 1) args)
         else
           IrCtor family ctor tyArgs (mapDirect (fuel - 1) args)
@@ -417,8 +417,8 @@ transformDirect fuel e =
           k = freshK fuel (IrTyFun ans ans)
           argBs = map (\i => freshA fuel i IrTyOpaque) (range 0 arity)
           applied = applyAll (transformDirect (fuel - 1) prim) (map IrVar argBs)
-          inner = IrCtor family ctor Nothing [IrLam [u, k] (Just ans) (feedValue ans (IrVar k) applied)]
-        in if arity <= 0 then inner else IrLam argBs (Just IrTyBoxed) inner
+          inner = IrCtor family ctor Nothing [IrLam [u, k] (mkIrLamSpec IrLamThunk (Just ans)) (feedValue ans (IrVar k) applied)]
+        in if arity <= 0 then inner else IrLam argBs (mkIrLamSpec IrLamValue (Just IrTyBoxed)) inner
       IrProj base family field resTy => IrProj (transformDirect (fuel - 1) base) family field resTy
       IrRecUpd base family fields resTy => IrRecUpd (transformDirect (fuel - 1) base) family (mapFieldsDirect (fuel - 1) fields) resTy
       IrRtApp sym args => IrRtApp sym (mapDirect (fuel - 1) args)
@@ -484,11 +484,11 @@ transformDef fuel d =
     case d of
       IrDef name arity deps sigTy body recOk initGuard span =>
         if name == runEffName || name == runMainName then
-          case trampolineBody name body of
+          case trampolineBody name body.defExpr of
             Err msg => Err msg
-            Ok body1 => Ok (IrDef name arity deps sigTy body1 recOk initGuard span)
+            Ok body1 => Ok (IrDef name arity deps sigTy (IrDefBody body.defParams body.defResultTy body1) recOk initGuard span)
         else
-          Ok (IrDef name arity deps sigTy (transformDirect (fuel - 1) body) recOk initGuard span)
+          Ok (IrDef name arity deps sigTy (IrDefBody body.defParams body.defResultTy (transformDirect (fuel - 1) body.defExpr)) recOk initGuard span)
 
 transformDefs : Int -> List IrDef -> Result (List IrDef)
 transformDefs fuel xs =
@@ -644,13 +644,6 @@ isEffResultTy : Maybe IrTy -> Bool
 isEffResultTy (Just (IrTyData fam _)) = fam == irEffTypeName
 isEffResultTy _ = False
 
-isEffContLambda : Maybe IrTy -> Bool
-isEffContLambda = isEffResultTy
-
--- | λ 体已经是 `MkEff (\u K -> …)`（mCps 已包过），避免后处理重复包一层。
-isEffThunkBody : Ir -> Bool
-isEffThunkBody (IrCtor family ctor _ [IrLam _ _ _]) = family == irEffTypeName && ctor == irEffMkCtor
-isEffThunkBody _ = False
 
 -- | 用续延 K 跑一个 Eff 值：`Eff` 就是 thunk，直接 `runEff eff K`。
 mRunEffTerm : Ir -> Ir -> Ir
@@ -661,16 +654,16 @@ mNoResumption = mkBinderAt (cpsFixedId 3) "@vuna@noresume" IrTyOpaque
 
 -- | do 块续延 λ：保持一个参数（`>>=` 仍按 1 参调用），返回一个 Eff，其 thunk
 -- 以 (u, K) 运行；resumption 的 kRest 接成 K。
-mEffContLambda : Int -> IrBinder -> IrTy -> List IrBinder -> Maybe IrTy -> Ir -> Ir
-mEffContLambda fuel r ans bs rt body =
+mEffContLambda : Int -> IrBinder -> IrTy -> List IrBinder -> IrLamSpec -> Ir -> Ir
+mEffContLambda fuel r ans bs spec body =
   let
     kd = mFreshK fuel (IrTyFun IrTyOpaque ans)
     u = mkBinderAt (cpsFixedId 4) "__mEffU" IrTyOpaque
     v = mFreshV fuel (boundTy body)
   in IrLam
     bs
-    rt
-    (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u, kd] (Just ans) (mCps (fuel - 1) r (IrLam [v] (Just ans) $ mRunEffTerm (IrVar v) $ IrVar kd) body)])
+    (mkIrLamSpec IrLamValue spec.irLamResultTy)
+    (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u, kd] (mkIrLamSpec IrLamThunk (Just ans)) (mCps (fuel - 1) r (IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ mRunEffTerm (IrVar v) $ IrVar kd) body)])
 
 mCpsAlts : Int -> IrBinder -> Ir -> List IrAlt -> List IrAlt
 mCpsAlts fuel r k alts =
@@ -703,7 +696,7 @@ mCpsArgs fuel r k sym args acc =
         let
           v = mFreshV fuel (boundTy a)
           ans = answerTyOf k
-        in mCps (fuel - 1) r (IrLam [v] (Just ans) (mCpsArgs (fuel - 1) r k sym rest (IrVar v :: acc))) a
+        in mCps (fuel - 1) r (IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) (mCpsArgs (fuel - 1) r k sym rest (IrVar v :: acc))) a
 
 -- | 逐个 CPS 一个应用脊（head + args），最后 `applyAll` 交给 k。
 -- 预算耗尽时退化成直接应用（与 `mCps` 的 `fuel <= 0` 分支同口径）：保留真实 head 与实参，
@@ -723,7 +716,7 @@ mCpsApply fuel r k parts =
         let
           v = mFreshV fuel (boundTy x)
           ans = answerTyOf k
-        in mCps (fuel - 1) r (IrLam [v] (Just ans) (mCpsApplyArgs (fuel - 1) r k rest [] v)) x
+        in mCps (fuel - 1) r (IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) (mCpsApplyArgs (fuel - 1) r k rest [] v)) x
 
 mCpsApplyArgs : Int -> IrBinder -> Ir -> List Ir -> List Ir -> IrBinder -> Ir
 mCpsApplyArgs fuel r k args acc headV =
@@ -736,7 +729,7 @@ mCpsApplyArgs fuel r k args acc headV =
         let
           v = mFreshV fuel (boundTy a)
           ans = answerTyOf k
-        in mCps (fuel - 1) r (IrLam [v] (Just ans) (mCpsApplyArgs (fuel - 1) r k rest (IrVar v :: acc) headV)) a
+        in mCps (fuel - 1) r (IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) (mCpsApplyArgs (fuel - 1) r k rest (IrVar v :: acc) headV)) a
 
 -- | handler clause 顶层的 kDone（`mFreshTailK`）：resume 在尾位置时用它标记段边界。
 isTailCont : Ir -> Bool
@@ -757,26 +750,26 @@ mCps fuel r k e =
       IrLet bs rhs body =>
         let
           v = mFreshV fuel (boundTy rhs)
-          cont = IrLam [v] (Just ans) $ IrLet bs (IrVar v) $ mCps (fuel - 1) r k body
+          cont = IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ IrLet bs (IrVar v) $ mCps (fuel - 1) r k body
         in mCps (fuel - 1) r cont rhs
       IrCase caseTy _ scrut alts =>
         let
           v = mFreshV fuel (tyOrOpaque caseTy)
-          cont = IrLam [v] (Just ans) $ IrCase caseTy (Just ans) (IrVar v) $ mCpsAlts (fuel - 2) r k alts
+          cont = IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ IrCase caseTy (Just ans) (IrVar v) $ mCpsAlts (fuel - 2) r k alts
         in mCps (fuel - 1) r cont scrut
       IrIf c t el =>
         let
           v = mFreshV fuel IrTyBool
-          cont = IrLam [v] (Just ans) $ IrIf (IrVar v) (mCps (fuel - 2) r k t) $ mCps (fuel - 2) r k el
+          cont = IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ IrIf (IrVar v) (mCps (fuel - 2) r k t) $ mCps (fuel - 2) r k el
         in mCps (fuel - 1) r cont c
       IrNatCase scrut fr z su ca =>
         let
           v = mFreshV fuel IrTyInt
-          cont = IrLam [v] (Just ans) $ IrNatCase (IrVar v) fr (mCpsAltM (fuel - 2) r k z) (mCpsAltM (fuel - 2) r k su) $ mCpsAltM (fuel - 2) r k ca
+          cont = IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ IrNatCase (IrVar v) fr (mCpsAltM (fuel - 2) r k z) (mCpsAltM (fuel - 2) r k su) $ mCpsAltM (fuel - 2) r k ca
         in mCps (fuel - 1) r cont scrut
       IrCast cFrom cTo x => IrCast cFrom cTo (mCps (fuel - 1) r k x)
       IrRtApp sym args => mCpsArgs (fuel - 1) r k sym args []
-      IrLam bs rt body => if isEffContLambda rt then feedValue ans k (mEffContLambda (fuel - 1) r ans bs rt body) else feedValue ans k e
+      IrLam bs spec body => if irLamIsContinuation spec then feedValue ans k (mEffContLambda (fuel - 1) r ans bs spec body) else feedValue ans k e
       IrApp _ _ _ =>
         let
           p = flattenApp e
@@ -800,13 +793,13 @@ mHandlerLam fuel bs body =
   let
     ans = boundTy body
   in case mResumption bs of
-    Nothing => IrLam bs (Just ans) (mHandlers (fuel - 1) body)
+    Nothing => IrLam bs (mkIrLamSpec IrLamValue (Just ans)) (mHandlers (fuel - 1) body)
     Just r =>
       let
         kd = mFreshTailK fuel (IrTyFun (boundTy body) ans)
       in IrLam
         (append bs [kd])
-        (Just ans)
+        (mkIrLamSpec IrLamValue (Just ans))
         (mCps (fuel - 1) r (IrVar kd) body)
 
 -- | 把 clause 的运行时参数分成协议前缀（op + resumption）与 answer 参数。
@@ -939,7 +932,7 @@ mDetachedExpr fuel r kd e =
           _ =>
             let
               rv = mFreshV fuel (IrTyFun IrTyOpaque IrTyOpaque)
-              answerCont = IrLam [rv] (Just IrTyOpaque) $ IrApp (Just (IrTyOpaque, IrTyOpaque)) kd $ applyAll (IrVar rv) extras
+              answerCont = IrLam [rv] (mkIrLamSpec IrLamValue (Just IrTyOpaque)) $ IrApp (Just (IrTyOpaque, IrTyOpaque)) kd $ applyAll (IrVar rv) extras
               rest = IrCtor "Base.Effect.Kernel.Rest" "Base.Effect.Kernel.Rest.MkRestCont" Nothing [answerCont]
               resumed = IrApp (Just (IrTyFun IrTyBoxed IrTyBoxed, IrTyBoxed)) call rest
             in IrApp (Just (IrTyFun IrTyBoxed IrTyOpaque, IrTyOpaque)) (IrGlobal runDetachedName) resumed
@@ -1142,7 +1135,7 @@ mDoneCont =
     v = mkBinderAt (cpsFixedId 5) "__mDoneV" IrTyOpaque
   in IrLam
     [v]
-    (Just IrTyOpaque)
+    (mkIrLamSpec IrLamValue (Just IrTyOpaque))
     (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt irMDoneName) (IrVar v))
 
 mTrampolineBody : String -> Ir -> Result Ir
@@ -1169,10 +1162,7 @@ mTrampolineBody name _ = Err ("machine CPS: unexpected trampoline shape: " ++ na
 -- （`o -> k -> b`，其中 `k` 是函数）。`IrDef` 的运行时签名由 Lowering 写入；
 -- 签名里不可命名的部分落 `IrTyOpaque` 时回退到 arity / 组合子名字。
 mBodyOf : IrDef -> Ir
-mBodyOf d =
-  case irDefBody d of
-    Just b => b
-    Nothing => IrInt 0
+mBodyOf d = irDefFullBody d
 
 newtype HandlerTables where
   htArities : List (String, Int)
@@ -1443,12 +1433,12 @@ mCleanupDef n body =
     case body of
       IrLam bs _ _ =>
         case lastBinderOf bs of
-          Just th => Just $ IrLam bs (Just IrTyOpaque) $ IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (Just IrTyOpaque) (IrCtor machineCtl (machineCtl ++ ".MkPushCleanup") Nothing [IrCtor "Base.Effect.Kernel.Cleanup" "Base.Effect.Kernel.Cleanup.MkCleanup" Nothing [IrVar th], IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
+          Just th => Just $ IrLam bs (mkIrLamSpec IrLamValue (Just IrTyOpaque)) $ IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) (IrCtor machineCtl (machineCtl ++ ".MkPushCleanup") Nothing [IrCtor "Base.Effect.Kernel.Cleanup" "Base.Effect.Kernel.Cleanup.MkCleanup" Nothing [IrVar th], IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
           Nothing => Nothing
       _ => Nothing
   else if n == cleanupPopName then
     case body of
-      IrLam bs _ _ => Just $ IrLam bs (Just IrTyOpaque) $ IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (Just IrTyOpaque) (IrCtor machineCtl (machineCtl ++ ".MkPopCleanup") Nothing [IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
+      IrLam bs _ _ => Just $ IrLam bs (mkIrLamSpec IrLamValue (Just IrTyOpaque)) $ IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) (IrCtor machineCtl (machineCtl ++ ".MkPopCleanup") Nothing [IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
       _ => Nothing
   else
     Nothing
@@ -1471,13 +1461,13 @@ mHandlerFun sigTy fuel body =
               ans = boundTy inner
               kd = mFreshTailK fuel (IrTyFun (boundTy inner) ans)
             in case extra of
-              [] => IrLam (append prefix [kd]) (Just ans) $ mCps (fuel - 1) r (IrVar kd) inner
+              [] => IrLam (append prefix [kd]) (mkIrLamSpec IrLamValue (Just ans)) $ mCps (fuel - 1) r (IrVar kd) inner
               _ =>
                 let
                   -- answer 是函数：clause 返回 `b`（尾部参数属于答案），机器调用它时
                   -- 立刻拿到答案函数并弹帧；答案函数被外部应用时由 `runDetached` 恢复。
-                  answer = IrLam extra (Just ans) $ mDetachedExpr (fuel - 1) r (IrVar kd) inner
-                in IrLam (append prefix [kd]) (Just ans) (feedValue ans (IrVar kd) answer)
+                  answer = IrLam extra (mkIrLamSpec IrLamValue (Just ans)) $ mDetachedExpr (fuel - 1) r (IrVar kd) inner
+                in IrLam (append prefix [kd]) (mkIrLamSpec IrLamValue (Just ans)) (feedValue ans (IrVar kd) answer)
       _ => body
 
 -- | 顶层函数的运行时 arity（擦除 binder 不计）。延迟 answer 的 clause 把 answer 参数
@@ -1494,11 +1484,12 @@ mDef handlers fuel d =
     case d of
       IrDef n ar deps sigTy body r g sp =>
         let
+          full = defBodyAsIr body
           marked = memName n handlers
           h =
-            case mCleanupDef n body of
+            case mCleanupDef n full of
               Just b1 => b1
-              Nothing => if marked then mHandlerFun sigTy (fuel - 1) body else body
+              Nothing => if marked then mHandlerFun sigTy (fuel - 1) full else full
           ar2 = if marked then lamRuntimeArity (ar + 1) h else ar
           -- handler def 的运行时 arity 多出 kDone 一个参数，原签名不再匹配；
           -- 其余 def 的签名在 CPS 前后不变，原样保留。
@@ -1507,10 +1498,10 @@ mDef handlers fuel d =
           deps1 = if irMentionsGlobal runDetachedName b then addDepOnce runDetachedName deps else deps
         in if n == runEffName || n == runMainName then
           case mTrampolineBody n b of
-            Ok b1 => IrDef n ar2 deps1 sigTy1 b1 r g sp
-            Err _ => IrDef n ar2 deps1 sigTy1 b r g sp
+            Ok b1 => IrDef n ar2 deps1 sigTy1 (splitDefBodyIr b1) r g sp
+            Err _ => IrDef n ar2 deps1 sigTy1 (splitDefBodyIr b) r g sp
         else
-          IrDef n ar2 deps1 sigTy1 b r g sp
+          IrDef n ar2 deps1 sigTy1 (splitDefBodyIr b) r g sp
 
 mDefs : List String -> Int -> List IrDef -> List IrDef
 mDefs handlers fuel ds =
@@ -1610,7 +1601,7 @@ mMarked fuel e =
     e
   else
     case e of
-      IrLam bs rt body => if isEffContLambda rt && not (isEffThunkBody body) then mEffContLambda (fuel - 1) mNoResumption IrTyOpaque bs rt body else IrLam bs rt (mMarked (fuel - 1) body)
+      IrLam bs spec body => if irLamIsContinuation spec then mEffContLambda (fuel - 1) mNoResumption IrTyOpaque bs spec body else IrLam bs spec (mMarked (fuel - 1) body)
       IrRtApp sym args => IrRtApp sym (mMarkedList (fuel - 1) args)
       IrCtor fam ctor tys args => IrCtor fam ctor tys (mMarkedList (fuel - 1) args)
       IrProj b fam x resTy => IrProj (mMarked (fuel - 1) b) fam x resTy
@@ -1670,12 +1661,12 @@ mMarkedAltM fuel m =
 
 mMarkedDef : IrDef -> IrDef
 mMarkedDef (IrDef n ar deps sigTy body r g sp) =
-  IrDef n ar deps sigTy (mMarked (cpsFuelOfBody body) body) r g sp
+  IrDef n ar deps sigTy (IrDefBody body.defParams body.defResultTy (mMarked (cpsFuelOfBody body.defExpr) body.defExpr)) r g sp
 
 -- ---------------------------------------------------------------
 mApplysDef : IrDef -> IrDef
 mApplysDef (IrDef n ar deps sigTy body r g sp) =
-  IrDef n ar deps sigTy (mApplys (cpsFuelOfBody body) body) r g sp
+  IrDef n ar deps sigTy (IrDefBody body.defParams body.defResultTy (mApplys (cpsFuelOfBody body.defExpr) body.defExpr)) r g sp
 
 -- | 方案 2 第一层：选择性 CPS 后把 handler clause 改成 (o, k, kDone)，resumption 为 (v, kRest)。
 -- ---------------------------------------------------------------
@@ -1878,10 +1869,10 @@ anyMachineAltM (Just alt) = mentionsMachine (irAltBodyOf alt)
 mStepsDef : IrDef -> IrDef
 mStepsDef (IrDef n ar deps sigTy body r g sp) =
   let
-    body2 = mSteps (cpsFuelOfBody body) body
+    body2 = mSteps (cpsFuelOfBody body.defExpr) body.defExpr
     deps2 =
       if irMentionsGlobal machineRunGlobal body2 then addDepOnce machineRunGlobal deps else deps
-  in IrDef n ar deps2 sigTy body2 r g sp
+  in IrDef n ar deps2 sigTy (IrDefBody body.defParams body.defResultTy body2) r g sp
 
 -- | 机器链的分段：每一步是「前一步输出 → 结果」，顺序与 span 名字的唯一真源。
 cpsMachineStages : List IrDef -> List (PassSpec, List IrDef -> Result (List IrDef))

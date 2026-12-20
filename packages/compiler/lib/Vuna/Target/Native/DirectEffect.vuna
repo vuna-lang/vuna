@@ -162,9 +162,9 @@ clauseGlobalsOfAltM fuel m =
 clauseGlobalsOfDef : IrDef -> List String
 -- | 单定义体里的 opH 全局函数名。
 clauseGlobalsOfDef d =
-  case irDefBody d of
-    Nothing => []
-    Just b => clauseGlobalsOf (64 + 8 * irSize b) b
+  let
+    b = irDefFullBody d
+  in clauseGlobalsOf (64 + 8 * irSize b) b
 
 -- | 一个命名 clause 的克隆：来源定义、克隆后的定义、是否是 answer row。
 newtype ClauseClone where
@@ -205,29 +205,28 @@ collectClauseClonesGo (g :: rest) used defs acc =
   case findDefByName g defs of
     Nothing => collectClauseClonesGo rest used defs acc
     Just d =>
-      case irDefBody d of
+      let
+        body = irDefFullBody d
+      in case transformClauseRes (defIsAnswer d) (clauseBodyResultTy d body) body of
         Nothing => collectClauseClonesGo rest used defs acc
-        Just body =>
-          case transformClauseRes (defIsAnswer d) (clauseBodyResultTy d body) body of
-            Nothing => collectClauseClonesGo rest used defs acc
-            Just info =>
-              let
-                name = cloneNameOf g used
-                clone =
-                  IrDef
-                    name
-                    (irDefArity d)
-                    (irDefDeps d)
-                    (irDefTy d)
-                    info.ciBody
-                    (irDefRecValueOk d)
-                    (irDefInitGuard d)
-                    (irDefSpan d)
-              in collectClauseClonesGo
-                rest
-                (name :: used)
-                defs
-                (ClauseClone g clone info.ciAnswer info.ciInline :: acc)
+        Just info =>
+          let
+            name = cloneNameOf g used
+            clone =
+              IrDef
+                name
+                (irDefArity d)
+                (irDefDeps d)
+                (irDefTy d)
+                (splitDefBodyIr info.ciBody)
+                (irDefRecValueOk d)
+                (irDefInitGuard d)
+                (irDefSpan d)
+          in collectClauseClonesGo
+            rest
+            (name :: used)
+            defs
+            (ClauseClone g clone info.ciAnswer info.ciInline :: acc)
 
 -- | 按出现顺序去重字符串。
 dedupeNames : List String -> List String
@@ -266,9 +265,8 @@ newtype Wrapper where
 -- | 包装层：体是单个 handler 组合子调用，参数各最多用一次（避免代换复制实参）。
 wrapperOfDef : IrDef -> Maybe Wrapper
 wrapperOfDef d =
-  case irDefBody d of
-    Nothing => Nothing
-    Just (IrLam bs _ body) =>
+  case irDefFullBody d of
+    IrLam bs _ body =>
       let
         rbs = runtimeBindersOf bs
         p = flattenApp body
@@ -581,8 +579,8 @@ inlineDefsOnceGo ws acc (d :: rest) =
 inlineDefOnce : List (String, Wrapper) -> IrDef -> (IrDef, Bool)
 inlineDefOnce ws (IrDef name ar deps ty body r g sp) =
   let
-    q = inlineWrappersIn ws (64 + 8 * irSize body) body
-  in (IrDef name ar deps ty (firstOf q) r g sp, secondOf q)
+    q = inlineWrappersIn ws (64 + 8 * irSize body.defExpr) body.defExpr
+  in (IrDef name ar deps ty (IrDefBody body.defParams body.defResultTy (firstOf q)) r g sp, secondOf q)
 
 -- | 反复内联包装层直到不再变化（包装链最多几层，16 足够）。
 inlineWrappers : Int -> List IrDef -> List IrDef
@@ -684,13 +682,12 @@ targetSafe safeData defMap n =
 --   纯值接口的 machine 值允许被 direct 世界调用（反向 adapter 的同步调用面）。
 defRefsMachine : List String -> HashMap String IrDef -> HashMap String Bool -> IrDef -> Bool
 defRefsMachine safeData defMap ms d =
-  case irDefBody d of
-    Nothing => False
-    Just b =>
-      foldl
-        (\acc, n => acc || (HashMap.member n ms && not (targetSafe safeData defMap n)))
-        False
-        (irGlobalsOf b)
+  let
+    b = defBodyAsIr (irDefBodyParts d)
+  in foldl
+       (\acc, n => acc || (HashMap.member n ms && not (targetSafe safeData defMap n)))
+       False
+       (irGlobalsOf b)
 
 -- | 反向污点传播：引用不安全残余定义的 direct 候选也归 machine。
 taintMachineStep : List String -> HashMap String IrDef -> List IrDef -> HashMap String Bool -> HashMap String Bool -> (HashMap String Bool, Bool)
@@ -765,9 +762,9 @@ cloneDirectDef cm d =
     IrDef old ar deps ty body r g sp =>
       let
         new = cloneLookup old cm
-        body1 = mapGlobalsIn cm.cmMap (64 + 8 * irSize body) body
+        body1 = mapGlobalsIn cm.cmMap (64 + 8 * irSize body.defExpr) body.defExpr
         deps1 = dedupeNames (map (rewriteGlobalIn cm.cmMap) deps)
-      in IrDef new ar deps1 ty body1 r g sp
+      in IrDef new ar deps1 ty (IrDefBody body.defParams body.defResultTy body1) r g sp
 
 -- | 机器定义只把「接口不含 Eff / 未知类型」的 direct 调用改到 clone；其它保留原版。
 buildSafeRewriteMap : List String -> CloneMap -> List IrDef -> HashMap String String
@@ -866,9 +863,9 @@ rewriteSafeGlobals tbl d =
   case d of
     IrDef n ar deps ty body r g sp =>
       let
-        body1 = mapGlobalsIn tbl (64 + 8 * irSize body) body
+        body1 = mapGlobalsIn tbl (64 + 8 * irSize body.defExpr) body.defExpr
         deps1 = dedupeNames (map (rewriteGlobalIn tbl) deps)
-      in IrDef n ar deps1 ty body1 r g sp
+      in IrDef n ar deps1 ty (IrDefBody body.defParams body.defResultTy body1) r g sp
 
 -- | 递归改写 IR 里的全局引用；没有变化时保持结构，binder id 不动。
 mapGlobalsIn : HashMap String String -> Int -> Ir -> Ir
@@ -1044,7 +1041,7 @@ buildHandle keyId ret opH comp next =
         [f]
         (IrRtApp (RtM RtIrDHandle) [keyId, ret, opH, IrVar f])
     body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
-  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing body], next + 2)
+  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body], next + 2)
 
 -- | 栈内 inline handler：`MkEff (\u -> case comp of MkEff f -> @ir@d@handleInline … f)`。
 --   运行时不建 fiber，`comp` 直接在调用方栈上跑；只用于每条路径恰好尾 resume 一次的 clause。
@@ -1060,7 +1057,7 @@ buildHandleInline keyId ret opH comp next =
         [f]
         (IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, IrVar f])
     body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
-  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing body], next + 2)
+  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body], next + 2)
 
 -- | answer row：`d_handle_a` 返回普通值 `a`，外面再包一层 `MkEff` 让 handler 的运行时
 --   值仍是 `Eff t a`（`joinEff` 照常跑它）。`MkEff` 透明，内层 lambda 就是那个 thunk。
@@ -1079,8 +1076,8 @@ buildHandleAnswer keyId ret opH comp next =
         [f]
         (IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, IrVar f])
     innerBody = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
-    inner = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u2] Nothing innerBody]
-  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] Nothing inner], next + 3)
+    inner = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) innerBody]
+  in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) inner], next + 3)
 
 -- ---------------------------------------------------------------
 -- clause 改写：`k v` → `@ir@d@resume k v`
@@ -1203,37 +1200,38 @@ isUnknownResultTy _ = False
 transformClauseRes : Bool -> Maybe IrTy -> Ir -> Maybe ClauseInfo
 transformClauseRes isAns fallbackTy opH0 =
   case stripClauseWrap opH0 of
-    IrLam bs rt body =>
+    IrLam bs spec body =>
       case runtimeBindersOf bs of
         [op, k] =>
           if not (isFunBinder k) then
             Nothing
           else
             let
-              rtEff = case rt of
-                        Just t => if isUnknownResultTy t then fallbackTy else rt
+              rtEff = case spec.irLamResultTy of
+                        Just t => if isUnknownResultTy t then fallbackTy else spec.irLamResultTy
                         Nothing => fallbackTy
+              spec2 = irLamSpecSetTy spec rtEff
             in if isAns || isAnswerTy rtEff then
-                 transformAnswerClause bs rtEff k body
+                 transformAnswerClause bs spec2 k body
                else
                  case clauseGo (64 + 8 * irSize body) True k body of
                    Nothing => Nothing
                    -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
                    -- 只接纯结果；非尾 resume 的返回值就是 handler 的 answer，结果类型必须是
                    -- 可直接返回的数据值（Eff / 函数答案仍回退 CPS）。
-                   Just rw => if rw.crUses == 0 then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs rtEff rw.crBody) False False) else Nothing else if rw.crNonTail then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs rtEff rw.crBody) False False) else Nothing else Just $ ClauseInfo (IrLam bs rtEff rw.crBody) False $ inlineClause rw
+                   Just rw => if rw.crUses == 0 then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing else if rw.crNonTail then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing else Just $ ClauseInfo (IrLam bs spec2 rw.crBody) False $ inlineClause rw
         _ => Nothing
     _ => Nothing
 
 -- | answer row：clause 体是 `MkEff (\u -> inner)`（do 块）或直接的 `Eff` 表达式。
 --   先把 `>>=` / `pure` 的立即 lambda 应用 β 归约，resume 才回到可识别的位置。
-transformAnswerClause : List IrBinder -> Maybe IrTy -> IrBinder -> Ir -> Maybe ClauseInfo
-transformAnswerClause bs rt k body =
+transformAnswerClause : List IrBinder -> IrLamSpec -> IrBinder -> Ir -> Maybe ClauseInfo
+transformAnswerClause bs spec k body =
   let
     body1 = betaReduceAll (64 + 8 * irSize body) body
   in case answerGo (64 + 8 * irSize body1) k body1 of
     Nothing => Nothing
-    Just rw => Just (ClauseInfo (IrLam bs rt rw.crBody) True False)
+    Just rw => Just (ClauseInfo (IrLam bs spec rw.crBody) True False)
 
 -- | answer row 的 clause 体：顶层按「产出 `Eff` 值」的位置遍历。
 --
@@ -1753,8 +1751,8 @@ rewriteDefsGo clones next (d :: rest) =
 rewriteDef : List ClauseClone -> Int -> IrDef -> (IrDef, Int)
 rewriteDef clones next (d@(IrDef name ar deps ty body r g sp)) =
   let
-    p = rewriteExpr clones (64 + 8 * irSize body) next body
-  in (IrDef name ar deps ty (firstOf p) r g sp, secondOf p)
+    p = rewriteExpr clones (64 + 8 * irSize body.defExpr) next body.defExpr
+  in (IrDef name ar deps ty (IrDefBody body.defParams body.defResultTy (firstOf p)) r g sp, secondOf p)
 
 -- | 结构化改写：展开 handler 调用、把 perform 换掉，并递归子项。
 rewriteExpr : List ClauseClone -> Int -> Int -> Ir -> (Ir, Int)
@@ -1913,10 +1911,7 @@ rewriteAltM clones fuel next m =
 -- ---------------------------------------------------------------
 -- | 单个定义是否还残留没降掉的效应协议。
 defHasResidual : IrDef -> Bool
-defHasResidual d =
-  case irDefBody d of
-    Nothing => False
-    Just b => residualExpr b
+defHasResidual d = residualExpr (defBodyAsIr (irDefBodyParts d))
 
 -- | 可达定义里残留效应协议的定义名（保持定义表顺序）。
 export residualDefNames : List IrDef -> List String
