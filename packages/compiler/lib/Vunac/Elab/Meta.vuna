@@ -199,10 +199,7 @@ termMetasAll (TType l) = []
 termMetasAll (TPi n implicit rig _row dom cod) = append (termMetasAll dom) (termMetasAll cod)
 termMetasAll (TLam n rig slot _ body) =
   let
-    tys =
-      case slot of
-        Nothing => []
-        Just (_, b, r) => append (termMetasAllMaybe b) (termMetasAllMaybe r)
+    tys = append (termMetasAllMaybe slot.lamBinderTy) (termMetasAllMaybe slot.lamResultTy)
   in append tys (termMetasAll body)
 termMetasAll (TApp f a rig _sp) = append (termMetasAll f) (termMetasAll a)
 termMetasAll (TCon c args) = concatMap (\p => termMetasAll (firstOf p)) args
@@ -791,7 +788,7 @@ methodArgTermsGo (rig :: rest) nFields i arity =
 export methodArgLams : List Rig -> Int -> Term -> Term
 methodArgLams [] i body = body
 methodArgLams (rig :: rest) i body =
-  TLam "x${i}" rig Nothing spanEmpty (methodArgLams rest (i + 1) body)
+  TLam "x${i}" rig (lamSlotEmpty LamDefParam) spanEmpty (methodArgLams rest (i + 1) body)
 
 -- 方法显式参数的 multiplicity 表：逐 binder 按域判断（域是宇宙 ⇒ Rig0 擦除）。
 -- 字典字段 binder 用 `_` 前缀（编译器生成的内部 binder，不参与 UN_UnusedBinder /
@@ -1362,22 +1359,18 @@ wrapOpaqueUsesFuel fuel depth idxs t =
       TBool b => TBool b
       TPi name implicit rig row dom cod => TPi name implicit rig row (wrapOpaqueUsesFuel (fuel - 1) depth idxs dom) (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs cod)
       TLam name rig slot sp body =>
-        let
-          slot2 =
-            case slot of
-              Nothing => Nothing
-              Just (mark, bt, rt) =>
-                let
-                  bt2 =
-                    case bt of
-                      Nothing => Nothing
-                      Just t => Just (wrapOpaqueUsesFuel (fuel - 1) depth idxs t)
-                  rt2 =
-                    case rt of
-                      Nothing => Nothing
-                      Just t => Just (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs t)
-                in Just (mark, bt2, rt2)
-        in TLam name rig slot2 sp (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs body)
+        case slot of
+          LamSlot origin mark bt rt =>
+            let
+              bt2 =
+                case bt of
+                  Nothing => Nothing
+                  Just t => Just (wrapOpaqueUsesFuel (fuel - 1) depth idxs t)
+              rt2 =
+                case rt of
+                  Nothing => Nothing
+                  Just t => Just (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs t)
+            in TLam name rig (LamSlot origin mark bt2 rt2) sp (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs body)
       TApp f a rig sp => TApp (wrapOpaqueUsesFuel (fuel - 1) depth idxs f) (wrapOpaqueUsesFuel (fuel - 1) depth idxs a) rig sp
       TCon c args => TCon c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
       TMk c args => TMk c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
@@ -1717,7 +1710,7 @@ etaCtorLa name i ((_, rig) :: rest) args =
   in TLam
     binder
     rig
-    Nothing
+    (lamSlotEmpty LamValue)
     spanEmpty
     (etaCtorLa name (i + 1) rest (append args [(TVar binder (length rest) (Span "" 0 0 0 0 0 0), rig)]))
 

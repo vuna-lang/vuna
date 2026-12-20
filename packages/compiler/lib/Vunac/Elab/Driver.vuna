@@ -1287,7 +1287,7 @@ synthMainShowGo ec globals defs sp tyVal =
               TLam
                 "x"
                 Rig1
-                Nothing
+                (lamSlotEmpty LamDefParam)
                 spanEmpty
                 (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) (TVar "x" 0 (Span "" 0 0 0 0 0 0)) Rig1 spanEmpty)
             def =
@@ -1473,10 +1473,7 @@ termHasMeta m (TType l) = False
 termHasMeta m (TPi n implicit rig _row dom cod) = termHasMeta m dom || termHasMeta m cod
 termHasMeta m (TLam n rig slot _ body) =
   let
-    tys =
-      case slot of
-        Nothing => False
-        Just (_, b, r) => termHasMetaMaybe m b || termHasMetaMaybe m r
+    tys = termHasMetaMaybe m slot.lamBinderTy || termHasMetaMaybe m slot.lamResultTy
   in tys || termHasMeta m body
 termHasMeta m (TApp f a rig _sp) = termHasMeta m f || termHasMeta m a
 termHasMeta m (TCon c args) = anyArgHasMeta m args
@@ -1515,10 +1512,7 @@ termHasAnyMeta (TType l) = False
 termHasAnyMeta (TPi n implicit rig _row dom cod) = termHasAnyMeta dom || termHasAnyMeta cod
 termHasAnyMeta (TLam n rig slot _ body) =
   let
-    tys =
-      case slot of
-        Nothing => False
-        Just (_, b, r) => termHasAnyMetaMaybe b || termHasAnyMetaMaybe r
+    tys = termHasAnyMetaMaybe slot.lamBinderTy || termHasAnyMetaMaybe slot.lamResultTy
   in tys || termHasAnyMeta body
 termHasAnyMeta (TApp f a rig _sp) = termHasAnyMeta f || termHasAnyMeta a
 termHasAnyMeta (TCon c args) = anyArgHasAnyMeta args

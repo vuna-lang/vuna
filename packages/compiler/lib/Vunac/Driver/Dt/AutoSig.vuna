@@ -111,10 +111,7 @@ metaIdsOf (TMeta m) = [m]
 metaIdsOf (TPi _ _ _ _ dom cod) = append (metaIdsOf dom) (metaIdsOf cod)
 metaIdsOf (TLam _ _ slot _ body) =
   let
-    tys =
-      case slot of
-        Nothing => []
-        Just (_, b, r) => append (metaIdsOfMaybe b) (metaIdsOfMaybe r)
+    tys = append (metaIdsOfMaybe slot.lamBinderTy) (metaIdsOfMaybe slot.lamResultTy)
   in append tys (metaIdsOf body)
 metaIdsOf (TApp f a _ _sp) = append (metaIdsOf f) (metaIdsOf a)
 metaIdsOf (TCon _ args) = metaIdsOfArgs args
@@ -148,10 +145,7 @@ maxMetaArity m (TApp f a r sp) =
 maxMetaArity m (TPi _ _ _ _ dom cod) = imax (maxMetaArity m dom) (maxMetaArity m cod)
 maxMetaArity m (TLam _ _ slot _ body) =
   let
-    tys =
-      case slot of
-        Nothing => 0
-        Just (_, b, r) => imax (maxMetaArityMaybe m b) (maxMetaArityMaybe m r)
+    tys = imax (maxMetaArityMaybe m slot.lamBinderTy) (maxMetaArityMaybe m slot.lamResultTy)
   in imax tys (maxMetaArity m body)
 maxMetaArity m (TCon _ args) = maxMetaArityArgs m args
 maxMetaArity m (TCase scrut alts) = imax (maxMetaArity m scrut) (maxMetaArityAlts m alts)

@@ -176,6 +176,49 @@ export newtype IrAlt(..) where
   irAltBody : Ir
 
 -- ---------------------------------------------------------------
+-- λ 角色（闭合集合）
+-- ---------------------------------------------------------------
+-- | 表达式 λ 的语义角色。Lowering 在 Core 侧就按 `LamOrigin` 定死；CPS / 直接化
+--   等 pass 只按角色决定语义变换，不再看可缺的类型注记。新增角色时所有 `case`
+--   必须同步（闭合 enum 穷尽匹配）。
+export data IrLamRole(..) : Type where
+  -- | let / 模式绑定降级出的 β-redex λ。
+  IrLamBeta : IrLamRole
+  -- | 动作 thunk 体（`MkEff` 构造子里的 thunk λ）。
+  IrLamThunk : IrLamRole
+  -- | 效应续延 λ（do bind / 返回动作的 λ）：CPS 按续延展开。
+  IrLamContinuation : IrLamRole
+  -- | 普通值 λ（用户函数、合成 CPS 续延、handler clause 等）。
+  IrLamValue : IrLamRole
+
+-- | λ 节点的角色 + 体运行时结果类型注记（注记可缺，只服务代码生成 / 诊断）。
+export newtype IrLamSpec(..) where
+  irLamRole : IrLamRole
+  irLamResultTy : Maybe IrTy
+
+export mkIrLamSpec : IrLamRole -> Maybe IrTy -> IrLamSpec
+mkIrLamSpec role ty = IrLamSpec role ty
+
+export irLamSpecSetTy : IrLamSpec -> Maybe IrTy -> IrLamSpec
+irLamSpecSetTy spec ty = IrLamSpec spec.irLamRole ty
+
+export irLamIsContinuation : IrLamSpec -> Bool
+irLamIsContinuation spec =
+  case spec.irLamRole of
+    IrLamContinuation => True
+    IrLamBeta => False
+    IrLamThunk => False
+    IrLamValue => False
+
+export irLamIsThunk : IrLamSpec -> Bool
+irLamIsThunk spec =
+  case spec.irLamRole of
+    IrLamThunk => True
+    IrLamBeta => False
+    IrLamContinuation => False
+    IrLamValue => False
+
+-- ---------------------------------------------------------------
 -- IR 节点
 -- ---------------------------------------------------------------
 export data Ir(..) : Type where
@@ -212,8 +255,8 @@ export data Ir(..) : Type where
   -- 因此体的 de Bruijn 下标不变；只有非擦除 binder 进渲染的 pattern。
   IrLet : List IrBinder -> Ir -> Ir -> Ir
   -- | lambda 链（只含运行时 binder；无运行时 binder 时退化成体）。
-  -- 第二个字段是体（链的最终结果）的运行时类型；未知时 `Nothing`。
-  IrLam : List IrBinder -> Maybe IrTy -> Ir -> Ir
+  -- 第二个字段是闭合角色 + 体（链的最终结果）的运行时类型注记；类型注记未知时 `Nothing`。
+  IrLam : List IrBinder -> IrLamSpec -> Ir -> Ir
   -- | 应用（擦除实参已在 Lowering 丢弃）。第一个字段是函数类型与结果类型
   -- （`IrTyFun` 的域/余域；未知时 `Nothing`）。
   IrApp : Maybe (IrTy, IrTy) -> Ir -> Ir -> Ir
@@ -254,7 +297,7 @@ irResultTyFuel fuel ir =
       IrBool _ => Just IrTyBool
       IrFloatLit _ => Just IrTyFloat
       IrLet _ _ body => irResultTyFuel (fuel - 1) body
-      IrLam bs bodyTy _ => irLamTyFuel (fuel - 1) bodyTy bs
+      IrLam bs spec _ => irLamTyFuel (fuel - 1) spec.irLamResultTy bs
       IrApp appTy _ _ =>
         case appTy of
           Just p => Just (secondOf p)
@@ -328,11 +371,41 @@ export data IrTyDecl(..) : Type where
 -- 只剩运行时定义（类型级定义 / axiom 已被 Lowering 分区掉）。
 -- `irDefDeps` 是运行时引用到的顶层定义（Core 遍历顺序的去重表）：SCC 分组吃它，
 -- 分组结果与迁移前逐项一致。
-export data IrDef(..) : Type where
-  -- | 运行时定义：名字、运行时参数个数、依赖、签名类型、体、递归值形状合法、入口期求值守卫、span。
-  IrDef : String -> Int -> List String -> Maybe IrTy -> Ir -> Bool -> Bool -> Maybe Span -> IrDef
+-- | 定义体：顶层运行时参数与体表达式**分开**存放。顶层定义参数不再是表达式 `IrLam`，
+--   因此任何 pass 都不可能把定义参数 λ 误当成续延 / β-redex；参数表只含运行时 binder。
+export newtype IrDefBody(..) where
+  defParams : List IrBinder
+  defResultTy : Maybe IrTy
+  defExpr : Ir
 
--- | 受限 FFI 定义：名字、`external` 运行时类型、C 符号名、span。
+export mkIrDefBody : List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
+mkIrDefBody params resultTy body = IrDefBody params resultTy body
+
+-- | 把旧式「定义体是外层 IrLam 链」的形态拆成参数表 + 表达式体。
+--   只拆一层（Lowering 已把连续 TLam 合并成一条链）。
+export splitDefBodyIr : Ir -> IrDefBody
+splitDefBodyIr ir =
+  case ir of
+    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body
+    _ => IrDefBody [] Nothing ir
+
+-- | 把定义参数重新装配成 `IrLam` 形态（只给仍需读取函数形参与结果标注的消费者）。
+export defBodyAsIr : IrDefBody -> Ir
+defBodyAsIr db =
+  if isEmptyBinderList db.defParams then
+    db.defExpr
+  else
+    IrLam db.defParams (mkIrLamSpec IrLamValue db.defResultTy) db.defExpr
+
+isEmptyBinderList : List IrBinder -> Bool
+isEmptyBinderList [] = True
+isEmptyBinderList (_ :: _) = False
+
+export data IrDef(..) : Type where
+  -- | 运行时定义：名字、运行时参数个数、依赖、签名类型、定义体（参数 + 结果标注 + 表达式）、
+  --   递归值形状合法、入口期求值守卫、span。
+  IrDef : String -> Int -> List String -> Maybe IrTy -> IrDefBody -> Bool -> Bool -> Maybe Span -> IrDef
+
 export irDefName : IrDef -> String
 irDefName (IrDef name arity deps ty body recOk initGuard span) = name
 
@@ -346,7 +419,25 @@ export irDefTy : IrDef -> Maybe IrTy
 irDefTy (IrDef name arity deps ty body recOk initGuard span) = ty
 
 export irDefBody : IrDef -> Maybe Ir
-irDefBody (IrDef name arity deps ty body recOk initGuard span) = Just body
+irDefBody (IrDef name arity deps ty body recOk initGuard span) = Just body.defExpr
+
+export irDefBodyParts : IrDef -> IrDefBody
+irDefBodyParts (IrDef name arity deps ty body recOk initGuard span) = body
+
+export irDefParams : IrDef -> List IrBinder
+irDefParams (IrDef name arity deps ty body recOk initGuard span) = body.defParams
+
+export irDefResultTy : IrDef -> Maybe IrTy
+irDefResultTy (IrDef name arity deps ty body recOk initGuard span) = body.defResultTy
+
+-- | 定义体的完整 `Ir` 视图（顶层参数重新包成 `IrLam`）。
+export irDefFullBody : IrDef -> Ir
+irDefFullBody (IrDef name arity deps ty body recOk initGuard span) = defBodyAsIr body
+
+-- | 只替换定义体表达式，保留参数 / 结果标注与其余元数据。
+export irDefSetBodyExpr : IrDef -> Ir -> IrDef
+irDefSetBodyExpr (IrDef name arity deps ty body recOk initGuard span) expr =
+  IrDef name arity deps ty (IrDefBody body.defParams body.defResultTy expr) recOk initGuard span
 
 -- | 零参定义作为 `let rec` 右值是否合法（`let rec` 只接受函数 / 构造子应用）。
 export irDefRecValueOk : IrDef -> Bool

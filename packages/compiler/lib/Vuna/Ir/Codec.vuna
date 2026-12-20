@@ -373,8 +373,9 @@ encIrCases fuel (IrBool b) acc = B.encTag 11 (B.encBool b acc)
 encIrCases fuel (IrFloatLit s) acc = B.encTag 12 (B.encStr s acc)
 encIrCases fuel (IrLet bs scrut body) acc =
   B.encTag 13 $ encBinders (fuel - 1) bs $ encIr (fuel - 1) scrut $ encIr (fuel - 1) body acc
-encIrCases fuel (IrLam bs bodyTy body) acc =
-  B.encTag 14 $ encBinders (fuel - 1) bs $ encIrTyM (fuel - 1) bodyTy $ encIr (fuel - 1) body acc
+encIrCases fuel (IrLam bs spec body) acc =
+  B.encTag 14 $ encBinders (fuel - 1) bs $ encIrLamRole spec.irLamRole $ encIrTyM (fuel - 1) spec.irLamResultTy $ encIr (fuel - 1) body acc
+
 encIrCases fuel (IrApp appTy f a) acc =
   B.encTag 15 $ encAppTy (fuel - 1) appTy $ encIr (fuel - 1) f $ encIr (fuel - 1) a acc
 encIrCases fuel (IrTail inner) acc = B.encTag 16 (encIr (fuel - 1) inner acc)
@@ -393,6 +394,14 @@ encIrCases fuel (IrEffThunk fam ctor unitTy arity prim) acc =
   B.encTag
     21
     (B.encStr fam $ B.encStr ctor $ encIrTy (fuel - 1) unitTy $ B.encInt arity $ encIr (fuel - 1) prim acc)
+
+encIrLamRole : IrLamRole -> List String -> List String
+encIrLamRole role acc =
+  case role of
+    IrLamBeta => B.encTag 0 acc
+    IrLamThunk => B.encTag 1 acc
+    IrLamContinuation => B.encTag 2 acc
+    IrLamValue => B.encTag 3 acc
 
 encIrs : Int -> List Ir -> List String -> List String
 encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
@@ -543,14 +552,31 @@ decIrLet2 : Int -> B.Cur -> List IrBinder -> Ir -> Maybe (Ir, B.Cur)
 decIrLet2 fuel c bs scrut = B.thenPair (decIr fuel c) (\body, c1 => Just (IrLet bs scrut body, c1))
 
 decIrLam : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrLam fuel c = B.thenPair (decBinders fuel c) (\bs, c1 => decIrLam1 fuel c1 bs)
+decIrLam fuel c =
+  B.thenPair (decBinders fuel c) (
+    \bs, c1 =>
+      B.thenPair (decIrLamRole c1) (
+        \role, c2 =>
+          B.thenPair (decIrTyM fuel c2) (
+            \bodyTy, c3 => B.thenPair (decIr fuel c3) (\body, c4 => Just (IrLam bs (mkIrLamSpec role bodyTy) body, c4))
+          )
+      )
+  )
 
-decIrLam1 : Int -> B.Cur -> List IrBinder -> Maybe (Ir, B.Cur)
-decIrLam1 fuel c bs = B.thenPair (decIrTyM fuel c) (\bodyTy, c1 => decIrLam2 fuel c1 bs bodyTy)
-
-decIrLam2 : Int -> B.Cur -> List IrBinder -> Maybe IrTy -> Maybe (Ir, B.Cur)
-decIrLam2 fuel c bs bodyTy =
-  B.thenPair (decIr fuel c) (\body, c1 => Just (IrLam bs bodyTy body, c1))
+decIrLamRole : B.Cur -> Maybe (IrLamRole, B.Cur)
+decIrLamRole c =
+  case B.decTag 16 c of
+    Nothing => Nothing
+    Just p =>
+      let
+        tag = firstOf p
+        rest = secondOf p
+      in case tag of
+           0 => Just (IrLamBeta, rest)
+           1 => Just (IrLamThunk, rest)
+           2 => Just (IrLamContinuation, rest)
+           3 => Just (IrLamValue, rest)
+           _ => Nothing
 
 decIrApp : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrApp fuel c =
@@ -724,7 +750,12 @@ encDef fuel decl acc =
     acc
   else
     case decl of
-      IrDef name arity deps ty body recOk initGuard span => B.encTag 0 $ B.encStr name $ B.encInt arity $ encStrs deps $ encIrTyM (fuel - 1) ty $ encIr (fuel - 1) body $ B.encBool recOk $ B.encBool initGuard $ encSpanM span acc
+      IrDef name arity deps ty body recOk initGuard span =>
+        B.encTag 0 $ B.encStr name $ B.encInt arity $ encStrs deps $ encIrTyM (fuel - 1) ty $
+          encBinders (fuel - 1) body.defParams $
+          encIrTyM (fuel - 1) body.defResultTy $
+          encIr (fuel - 1) body.defExpr $
+          B.encBool recOk $ B.encBool initGuard $ encSpanM span acc
 
 decDef : Int -> B.Cur -> Maybe (IrDef, B.Cur)
 decDef fuel c =
@@ -753,19 +784,27 @@ decDefRec3 fuel c name arity deps =
 
 decDefRec4 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> Maybe (IrDef, B.Cur)
 decDefRec4 fuel c name arity deps ty =
-  B.thenPair (decIr fuel c) (\body, c1 => decDefRec5 fuel c1 name arity deps ty body)
+  B.thenPair (decBinders fuel c) (\params, c1 => decDefRec4a fuel c1 name arity deps ty params)
 
-decDefRec5 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> Ir -> Maybe (IrDef, B.Cur)
+decDefRec4a : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> List IrBinder -> Maybe (IrDef, B.Cur)
+decDefRec4a fuel c name arity deps ty params =
+  B.thenPair (decIrTyM fuel c) (\resultTy, c1 => decDefRec4b fuel c1 name arity deps ty params resultTy)
+
+decDefRec4b : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> List IrBinder -> Maybe IrTy -> Maybe (IrDef, B.Cur)
+decDefRec4b fuel c name arity deps ty params resultTy =
+  B.thenPair (decIr fuel c) (\expr, c1 => decDefRec5 fuel c1 name arity deps ty (IrDefBody params resultTy expr))
+
+decDefRec5 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> IrDefBody -> Maybe (IrDef, B.Cur)
 decDefRec5 fuel c name arity deps ty body =
   B.thenPair (B.decBool fuel c) (\recOk, c1 => decDefRec6 fuel c1 name arity deps ty body recOk)
 
-decDefRec6 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> Ir -> Bool -> Maybe (IrDef, B.Cur)
+decDefRec6 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> IrDefBody -> Bool -> Maybe (IrDef, B.Cur)
 decDefRec6 fuel c name arity deps ty body recOk =
   B.thenPair
     (B.decBool fuel c)
     (\initGuard, c1 => decDefRec7 fuel c1 name arity deps ty body recOk initGuard)
 
-decDefRec7 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> Ir -> Bool -> Bool -> Maybe (IrDef, B.Cur)
+decDefRec7 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> IrDefBody -> Bool -> Bool -> Maybe (IrDef, B.Cur)
 decDefRec7 fuel c name arity deps ty body recOk initGuard =
   B.thenPair
     (decSpanM fuel c)

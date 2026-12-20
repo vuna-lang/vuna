@@ -40,7 +40,7 @@ simplifyDefs recs (d :: rest) = simplifyDef recs d :: simplifyDefs recs rest
 
 simplifyDef : List (String, List (Int, String)) -> IrDef -> IrDef
 simplifyDef recs (IrDef name ar deps ty body recOk guard span) =
-  IrDef name ar deps ty (simplify recs True (fuelOf body) body) recOk guard span
+  IrDef name ar deps ty (IrDefBody body.defParams body.defResultTy (simplify recs True (fuelOf body.defExpr) body.defExpr)) recOk guard span
 
 -- | 结构规模给足预算：每条规则都让项变小，fuel 只防意外循环。
 fuelOf : Ir -> Int
@@ -166,7 +166,7 @@ rewrite recs tail (IrEffThunk _ _ _ _ _) = Nothing
 --     体顶部那层去掉，避免双层 `IrTail`；
 --   * 非尾位置：体里的标记全部失效，按 `Tail.stripTail` 清掉（与 native 内联的
 --     处理一致；嵌套 lambda 的标记也一并清掉，保守但不会把普通调用误发成尾调用）。
-rewriteBeta : Bool -> List IrBinder -> Maybe IrTy -> Ir -> Ir -> Maybe Ir
+rewriteBeta : Bool -> List IrBinder -> IrLamSpec -> Ir -> Ir -> Maybe Ir
 rewriteBeta tail [] _ _ _ = Nothing
 rewriteBeta tail (b :: rest) rt body arg =
   if betaOk b arg body then

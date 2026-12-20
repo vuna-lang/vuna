@@ -352,7 +352,7 @@ fuse eff fuel eAct0 kAct fam ctor u a =
                 Just _ => body
                 Nothing =>
                   IrCase Nothing Nothing eAct [IrAlt (Just (irEffTypeName, irEffMkCtor)) [a2] body]
-  in IrCtor fam ctor Nothing [IrLam [u2] Nothing caseBody]
+  in IrCtor fam ctor Nothing [IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) caseBody]
 
 -- ---------------------------------------------------------------
 -- 遍历：先递归子项（找嵌套的 bind），再尝试融合
@@ -571,7 +571,7 @@ etaTwin n ar0 u =
         (range 0 ar0)
     argVars = map (\x => IrVar x) xs
     action = applyAll (IrGlobal n) argVars
-  in IrLam (append xs [u]) Nothing $ IrApp Nothing (IrCast Nothing Nothing action) $ IrVar u
+  in IrLam (append xs [u]) (mkIrLamSpec IrLamValue Nothing) $ IrApp Nothing (IrCast Nothing Nothing action) $ IrVar u
 
 -- | 体内是否还有 Eff thunk 节点。只有这类定义会被融合/双发射改写；其余定义
 --   原样保留 binder 名（`safeIr` 的唯一化只在改写后的作用域里才必要）。
@@ -645,14 +645,21 @@ hasEffNode fuel ir =
       IrBool _ => False
       IrFloatLit _ => False
 
+safeDefBody : Int -> IrDefBody -> IrDefBody
+safeDefBody fuel db =
+  let
+    bs2 = map safeBinder db.defParams
+    expr2 = renameAll db.defParams bs2 db.defExpr
+  in IrDefBody bs2 db.defResultTy (safeIr (fuel - 1) expr2)
+
 -- | 原定义（bind 融合后；只有含 Eff thunk 的体才做名字唯一化）。
 directOriginal : (String -> Maybe Int) -> IrDef -> IrDef
 directOriginal eff (IrDef n ar deps sigTy body r g sp) =
   let
-    body1 = directIr eff (128 + 8 * irSize body) body
+    body1 = IrDefBody body.defParams body.defResultTy (directIr eff (128 + 8 * irSize body.defExpr) body.defExpr)
     body2 =
-      if hasEffNode (128 + 8 * irSize body) body then
-        safeIr (256 + 8 * irSize body1) body1
+      if hasEffNode (128 + 8 * irSize body.defExpr) body.defExpr then
+        safeDefBody (256 + 8 * irSize body1.defExpr) body1
       else
         body1
   in IrDef n ar deps sigTy body2 r g sp
@@ -664,18 +671,18 @@ directTwin eff (IrDef n ar deps sigTy body r g sp) =
     Just ar0 =>
       if ar0 > 0 then
         let
-          body1 = directIr eff (128 + 8 * irSize body) body
+          body1 = IrDefBody body.defParams body.defResultTy (directIr eff (128 + 8 * irSize body.defExpr) body.defExpr)
           u = IrBinder (0 - 2100000000) (IrBUser "__effTok") False Nothing
           twinBody =
-            case body1 of
-              IrLam bs _ b =>
+            case body1.defParams of
+              bs =>
                 if listLen bs == ar0 then
                   let
-                    b2 = runAction eff (128 + 8 * irSize b) b (IrVar u)
-                  in IrLam (append bs [u]) Nothing (safeIr (256 + 8 * irSize b2) b2)
+                    b2 = runAction eff (128 + 8 * irSize body1.defExpr) body1.defExpr (IrVar u)
+                    raw = IrDefBody (append bs [u]) Nothing b2
+                  in safeDefBody (256 + 8 * irSize b2) raw
                 else
-                  etaTwin n ar0 u
-              _ => etaTwin n ar0 u
+                  splitDefBodyIr (etaTwin n ar0 u)
         in [IrDef (n ++ "__direct") (ar0 + 1) deps sigTy twinBody r g sp]
       else
         []

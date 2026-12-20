@@ -49,8 +49,8 @@ effThunkIr arity prim =
   let
     bs = effArgBinders arity
     applied = applyAllIr prim (map (\b => IrVar b) bs)
-    thunk = IrLam [effUnitBinder] Nothing applied
-  in if arity <= 0 then thunk else IrLam bs Nothing thunk
+    thunk = IrLam [effUnitBinder] (mkIrLamSpec IrLamThunk Nothing) applied
+  in if arity <= 0 then thunk else IrLam bs (mkIrLamSpec IrLamValue Nothing) thunk
 
 -- ---------------------------------------------------------------
 -- `case e of MkEff f -> body` 规范化成 `let f = e in body`
@@ -125,7 +125,7 @@ effCaseToLetAltM fuel m =
 
 export effCaseToLetDef : IrDef -> IrDef
 effCaseToLetDef (IrDef n ar deps sigTy body r g sp) =
-  IrDef n ar deps sigTy (effCaseToLet (64 + 8 * irSize body) body) r g sp
+  IrDef n ar deps sigTy (IrDefBody body.defParams body.defResultTy (effCaseToLet (64 + 8 * irSize body.defExpr) body.defExpr)) r g sp
 
 -- ---------------------------------------------------------------
 -- 位置标注剥离（后端入口）
@@ -183,16 +183,7 @@ stripDef : IrDef -> IrDef
 stripDef d =
   case irDefBody d of
     Nothing => d
-    Just body =>
-      IrDef
-        (irDefName d)
-        (irDefArity d)
-        (irDefDeps d)
-        (irDefTy d)
-        (stripRtLocs body)
-        (irDefRecValueOk d)
-        (irDefInitGuard d)
-        (irDefSpan d)
+    Just body => irDefSetBodyExpr d (stripRtLocs body)
 
 -- | 入口展示节点剥标注（main / handlers 等字段不变）。
 stripEntry : Maybe IrEntry -> Maybe IrEntry

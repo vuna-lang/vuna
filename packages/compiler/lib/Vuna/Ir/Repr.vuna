@@ -322,7 +322,7 @@ kidsOf decls defs env (IrEffThunk _ _ _ _ prim) = walk decls defs env prim
 walkDefs : List IrTyDecl -> List IrDef -> List IrDef -> Repr
 walkDefs decls defs [] = rpEmpty
 walkDefs decls defs ((IrDef _ _ _ _ body _ _ _) :: rest) =
-  rpAdd (walk decls defs [] body) (walkDefs decls defs rest)
+  rpAdd (walk decls defs [] (defBodyAsIr body)) (walkDefs decls defs rest)
 
 -- | binder（槽）与值位置的 kind 分布。缺类型的 binder 按绑定点推断。
 export reprOfDefs : List IrTyDecl -> List IrDef -> Repr
