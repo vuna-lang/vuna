@@ -272,7 +272,7 @@ ptrBaseOfReg R14 = Just PR14
 ptrBaseOfReg R15 = Just PR15
 ptrBaseOfReg Rbp = Nothing
 
--- | 内存操作数的基址。帧槽 / 帧头 / 走栈实参 / 线程块字段各有命名来源，`PtrRef`
+-- | 内存操作数的基址。帧槽 / 帧头 / 走栈实参各有命名来源，`PtrRef`
 -- 只承载普通指针（对象字段、数组、宿主缓冲）。字节偏移是这些来源的函数，不在
 -- 构造点上手写；`Native.Verify` 用同一份 `Abi` 偏移检查生成码。
 export data MemRef(..) : Type where
@@ -296,16 +296,6 @@ export data MemRef(..) : Type where
 export rawSlot : Nat -> MemRef
 rawSlot n = RawSlotRef (MkSlotId (Succ n) (Fin.finLast n))
 
--- | 当前线程块的字段（`fs:[off]`）。命名字段闭合。
-export data ThreadBlockField(..) : Type where
-  TbStackTop : ThreadBlockField
-  TbHostStatus : ThreadBlockField
-  TbScratch : ThreadBlockField
-  TbCleanup : ThreadBlockField
-  TbId : ThreadBlockField
-  TbMagic : ThreadBlockField
-deriving (Eq)
-
 -- | 操作数：寄存器 / 立即数 / 内存 / 索引寻址 / `rip` 相对。
 export data Operand(..) : Type where
   OpReg : Reg -> Operand
@@ -324,32 +314,12 @@ export data Operand(..) : Type where
 export data Op(..) : Type where
   -- | `mov dst, src`（dst 是内存时渲染 `qword ptr`）。
   IMov : Operand -> Operand -> Op
-  -- | `mov <reg32>, dword ptr <op>`（读 32 位原子/状态字）。
+  -- | `mov <reg32>, dword ptr <op>`（读 32 位状态字）。
   IMov32 : Reg -> Operand -> Op
   -- | `mov dword ptr <op>, <reg32>`。
   IMov32Mem : Operand -> Reg -> Op
   -- | `cmp dword ptr <op>, imm32`。
   ICmp32 : Operand -> Int -> Op
-  -- | `lock cmpxchg dword ptr <op>, <reg32>`（expected 在 eax）。
-  ILockCmpxchg32 : Operand -> Reg -> Op
-  -- | `lock cmpxchg qword ptr <op>, <reg>`（expected 在 rax）。
-  ILockCmpxchg64 : Operand -> Reg -> Op
-  -- | `lock xadd qword ptr <op>, <reg>`（原子交换后相加：`reg` 收旧值，内存收旧值 + `reg`）。
-  ILockXadd64 : Operand -> Reg -> Op
-  -- | `xchg dword ptr <op>, <reg32>`（隐式 lock，返回旧值）。
-  IXchg32 : Operand -> Reg -> Op
-  -- | `xchg qword ptr <op>, <reg>`（隐式 lock，seq_cst store）。
-  IXchg64 : Operand -> Reg -> Op
-  -- | `lock bts qword ptr <op>, imm`（原子置位，CF = 原来的那一位）。
-  ILockBts : Operand -> Int -> Op
-  -- | `lock inc dword ptr <op>` / `lock dec qword ptr <op>`。
-  ILockInc32 : Operand -> Op
-  ILockInc64 : Operand -> Op
-  ILockDec64 : Operand -> Op
-  -- | `mov <reg>, qword ptr fs:[off]`（当前线程 线程块字段）。
-  IMovFsLoad : Reg -> ThreadBlockField -> Op
-  -- | `mov qword ptr fs:[off], <reg>`。
-  IMovFsStore : ThreadBlockField -> Reg -> Op
   -- | `mov byte ptr <op>, imm8`（字符串缓冲写入）。
   IMovByteOp : Operand -> Int -> Op
   -- | `mov byte ptr <op>, r8`（字符串缓冲写入）。
@@ -465,7 +435,7 @@ nativeCallerSavedRegs = [Rax, Rcx, Rdx, Rsi, Rdi, R8, R9, R10, R11]
 export nativeCalleeSavedRegs : List Reg
 nativeCalleeSavedRegs = [Rbx, R12, R13, R14, R15]
 
--- | 指令写到的通用寄存器（含隐式写入：调用 / 除法 / `rep` / 原子操作）。
+-- | 指令写到的通用寄存器（含隐式写入：调用 / 除法 / `rep`）。
 export instrWrittenRegs : Instr -> List Reg
 instrWrittenRegs (ICall _) = nativeCallerSavedRegs
 instrWrittenRegs (ICallReg _) = nativeCallerSavedRegs
@@ -487,7 +457,6 @@ opWrittenRegs (ISetcc _ d) = [d]
 opWrittenRegs (INeg d) = [d]
 opWrittenRegs (IPop d) = [d]
 opWrittenRegs (ITrunc32 d) = [d]
-opWrittenRegs (IMovFsLoad d _) = [d]
 opWrittenRegs (IXmmToReg d _) = [d]
 opWrittenRegs (IXmmToInt d _) = [d]
 opWrittenRegs ISyscall = nativeCallerSavedRegs
@@ -497,11 +466,6 @@ opWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
 opWrittenRegs ICqo = [Rdx]
 opWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
 opWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
-opWrittenRegs (ILockCmpxchg32 _ _) = [Rax]
-opWrittenRegs (ILockCmpxchg64 _ _) = [Rax]
-opWrittenRegs (ILockXadd64 _ r) = [r]
-opWrittenRegs (IXchg32 _ r) = [r]
-opWrittenRegs (IXchg64 _ r) = [r]
 opWrittenRegs _ = []
 
 -- | 指令里的操作数（内存基址、`rip` 目标都从这里取；含隐式操作数）。
@@ -514,15 +478,6 @@ opOperands (IMov a b) = [a, b]
 opOperands (IMov32 _ op) = [op]
 opOperands (IMov32Mem op _) = [op]
 opOperands (ICmp32 op _) = [op]
-opOperands (ILockCmpxchg32 op _) = [op]
-opOperands (ILockCmpxchg64 op _) = [op]
-opOperands (ILockXadd64 op _) = [op]
-opOperands (IXchg32 op _) = [op]
-opOperands (IXchg64 op _) = [op]
-opOperands (ILockBts op _) = [op]
-opOperands (ILockInc32 op) = [op]
-opOperands (ILockInc64 op) = [op]
-opOperands (ILockDec64 op) = [op]
 opOperands (IMovByteOp op _) = [op]
 opOperands (IMovByteRegOp op _) = [op]
 opOperands (IMovzx _ src) = [src]

@@ -37,8 +37,6 @@ export data EnvVar(..) : Type where
   EVNativeStackMib : EnvVar
   -- | wall-clock 总超时（毫秒）。
   EVNativeTimeoutMs : EnvVar
-  -- | 可用核数上限。
-  EVNativeCpus : EnvVar
   -- | 子进程继承 `VUNA_NATIVE_*` 预算。
   EVNativeInherit : EnvVar
 
@@ -58,7 +56,6 @@ envVarName EVObsSample = "VUNA_OBS_SAMPLE"
 envVarName EVNativeMemLimitBytes = "VUNA_NATIVE_MEM_LIMIT_BYTES"
 envVarName EVNativeStackMib = "VUNA_NATIVE_STACK_MIB"
 envVarName EVNativeTimeoutMs = "VUNA_NATIVE_TIMEOUT_MS"
-envVarName EVNativeCpus = "VUNA_NATIVE_CPUS"
 envVarName EVNativeInherit = "VUNA_NATIVE_INHERIT"
 
 -- | 读取已登记的环境变量（未设置或空串都返回空串）。

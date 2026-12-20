@@ -605,16 +605,6 @@ replaceReadReg d s ((IOp (IJmpMem src))) = (IOp (IJmpMem (substOpRead d s src)))
 replaceReadReg d s ((IOp (IMov32 dst src))) = (IOp (IMov32 dst (substOpRead d s src)))
 replaceReadReg d s ((IOp (IMov32Mem op x))) = (IOp (IMov32Mem (substOpRead d s op) (substReadReg d s x)))
 replaceReadReg d s ((IOp (ICmp32 op imm))) = (IOp (ICmp32 (substOpRead d s op) imm))
-replaceReadReg d s ((IOp (ILockCmpxchg32 op x))) = (IOp (ILockCmpxchg32 (substOpRead d s op) (substReadReg d s x)))
-replaceReadReg d s ((IOp (ILockCmpxchg64 op x))) = (IOp (ILockCmpxchg64 (substOpRead d s op) (substReadReg d s x)))
-replaceReadReg d s ((IOp (ILockXadd64 op x))) = (IOp (ILockXadd64 (substOpRead d s op) (substReadReg d s x)))
-replaceReadReg d s ((IOp (IXchg32 op x))) = (IOp (IXchg32 (substOpRead d s op) (substReadReg d s x)))
-replaceReadReg d s ((IOp (IXchg64 op x))) = (IOp (IXchg64 (substOpRead d s op) (substReadReg d s x)))
-replaceReadReg d s ((IOp (ILockBts op imm))) = (IOp (ILockBts (substOpRead d s op) imm))
-replaceReadReg d s ((IOp (ILockInc32 op))) = (IOp (ILockInc32 (substOpRead d s op)))
-replaceReadReg d s ((IOp (ILockInc64 op))) = (IOp (ILockInc64 (substOpRead d s op)))
-replaceReadReg d s ((IOp (ILockDec64 op))) = (IOp (ILockDec64 (substOpRead d s op)))
-replaceReadReg d s ((IOp (IMovFsStore off x))) = (IOp (IMovFsStore off (substReadReg d s x)))
 replaceReadReg d s ((IOp (IMovByteOp op imm))) = (IOp (IMovByteOp (substOpRead d s op) imm))
 replaceReadReg d s ((IOp (IMovByteRegOp op x))) = (IOp (IMovByteRegOp (substOpRead d s op) (substReadReg d s x)))
 replaceReadReg d s ((IOp (IDiv x))) = (IOp (IDiv (substReadReg d s x)))
@@ -917,22 +907,12 @@ memRefReadsReg r (PtrRef base _) = sameReg r (ptrBaseReg base)
 memRefReadsReg _ _ = False
 
 -- | 指令是否读通用寄存器（含隐式读：`IBin` 的 rax、`IDiv` 的 rax/rdx、
---   `cqo` 的 rax、`rep` 的 rcx/rsi/rdi、`cmpxchg` 的 rax 等）。
+--   `cqo` 的 rax、`rep` 的 rcx/rsi/rdi 等）。
 export instrReadsReg : Reg -> Instr -> Bool
 instrReadsReg r ((IOp (IMov _ src))) = operandReadsReg r src
 instrReadsReg r ((IOp (IMov32 _ src))) = operandReadsReg r src
 instrReadsReg r ((IOp (IMov32Mem op src))) = operandReadsReg r op || sameReg r src
 instrReadsReg r ((IOp (ICmp32 op _))) = operandReadsReg r op
-instrReadsReg r ((IOp (ILockCmpxchg32 op x))) = operandReadsReg r op || sameReg r x || sameReg r Rax
-instrReadsReg r ((IOp (ILockCmpxchg64 op x))) = operandReadsReg r op || sameReg r x || sameReg r Rax
-instrReadsReg r ((IOp (ILockXadd64 op x))) = operandReadsReg r op || sameReg r x
-instrReadsReg r ((IOp (IXchg32 op x))) = operandReadsReg r op || sameReg r x
-instrReadsReg r ((IOp (IXchg64 op x))) = operandReadsReg r op || sameReg r x
-instrReadsReg r ((IOp (ILockBts op _))) = operandReadsReg r op
-instrReadsReg r ((IOp (ILockInc32 op))) = operandReadsReg r op
-instrReadsReg r ((IOp (ILockInc64 op))) = operandReadsReg r op
-instrReadsReg r ((IOp (ILockDec64 op))) = operandReadsReg r op
-instrReadsReg r ((IOp (IMovFsStore _ src))) = sameReg r src
 instrReadsReg r ((IOp (IMovByteOp op _))) = operandReadsReg r op
 instrReadsReg r ((IOp (IMovByteRegOp op src))) = operandReadsReg r op || sameReg r src
 instrReadsReg r ((IOp (IMovzx _ src))) = operandReadsReg r src
@@ -965,7 +945,7 @@ instrReadsReg r ((IOp (IXmmFromReg _ x))) = sameReg r x
 instrReadsReg _ _ = False
 
 -- | 指令是否写通用寄存器（含隐式写：`lea`、32-bit 装载、`IBin` 的 rax、
---   `xchg` 的寄存器、`cmpxchg` 的 rax、`rep` 的 rcx/rsi/rdi、`movq` 到 GP 等）。
+--   `rep` 的 rcx/rsi/rdi、`movq` 到 GP 等）。
 export instrWritesReg : Reg -> Instr -> Bool
 instrWritesReg r ((IOp (IMov (OpReg dst) _))) = sameReg r dst
 instrWritesReg r ((IOp (IMov32 dst _))) = sameReg r dst
@@ -975,7 +955,6 @@ instrWritesReg r ((IOp (ILeaScale dst _ _ _))) = sameReg r dst
 instrWritesReg r ((IOp (ITrunc32 x))) = sameReg r x
 instrWritesReg r ((IOp (IMovzx dst _))) = sameReg r dst
 instrWritesReg r (IOp IMovzxAl) = sameReg r Rax
-instrWritesReg r ((IOp (IMovFsLoad dst _))) = sameReg r dst
 instrWritesReg r ((IOp (IBin _ _))) = sameReg r Rax
 instrWritesReg r ((IOp (IBinReg _ dst _))) = sameReg r dst
 instrWritesReg r ((IOp (ISetcc _ dst))) = sameReg r dst
@@ -984,11 +963,6 @@ instrWritesReg r ((IOp (INeg x))) = sameReg r x
 instrWritesReg r ((IOp (IPop x))) = sameReg r x
 instrWritesReg r ((IOp (IXmmToInt x _))) = sameReg r x
 instrWritesReg r ((IOp (IXmmToReg x _))) = sameReg r x
-instrWritesReg r ((IOp (IXchg32 _ dst))) = sameReg r dst
-instrWritesReg r ((IOp (IXchg64 _ dst))) = sameReg r dst
-instrWritesReg r ((IOp (ILockCmpxchg32 _ _))) = sameReg r Rax
-instrWritesReg r ((IOp (ILockCmpxchg64 _ _))) = sameReg r Rax
-instrWritesReg r ((IOp (ILockXadd64 _ dst))) = sameReg r dst
 instrWritesReg r (IOp IRepMovsb) = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
 instrWritesReg r (IOp IRepeCmpsb) = sameReg r Rcx || sameReg r Rsi || sameReg r Rdi
 instrWritesReg _ (ICall _) = True
