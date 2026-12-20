@@ -185,7 +185,7 @@ labelIndexOf p =
   let
     b = secondOf p
   in case (blkInstrs b) of
-    ((IOp (ILabel l))) :: _ => [(l, firstOf p)]
+    ((IOp (ILabel l))) :: _ => [(labelString l, firstOf p)]
     _ => []
 
 -- | 全函数跳转表的目标（`IQuadLabel` 标签 → 块序号，升序去重）。
@@ -200,18 +200,18 @@ blockTableTargets labels b =
   foldl (\acc, i => mergeUnion acc (instrTableTarget labels i)) [] (blkInstrs b)
 
 instrTableTarget : HashMap String Int -> Instr -> List Int
-instrTableTarget labels ((IOp (IQuadLabel l))) = maybeToList (HashMap.lookup l labels)
+instrTableTarget labels ((IOp (IQuadLabel l))) = maybeToList (HashMap.lookup (labelString l) labels)
 instrTableTarget _ _ = []
 
 -- | 块的后继序号。
 succIndices : HashMap String Int -> List Int -> Int -> Block -> List Int
 succIndices labels tableSuccs i b =
   case blockLast b of
-    Just ((IOp (IJmp l))) => maybeToList (HashMap.lookup l labels)
+    Just ((IOp (IJmp l))) => maybeToList (HashMap.lookup (labelString l) labels)
     Just ((IOp (IJmpReg _))) => []
     Just ((IOp (IJmpMem _))) => tableSuccs
     Just (IOp IRet) => []
-    Just ((IOp (IJcc _ l))) => append (maybeToList (HashMap.lookup l labels)) [i + 1]
+    Just ((IOp (IJcc _ l))) => append (maybeToList (HashMap.lookup (labelString l) labels)) [i + 1]
     _ => [i + 1]
 
 -- | 有没有回边（尾递归循环 / 普通循环）：同一帧会被再次使用。

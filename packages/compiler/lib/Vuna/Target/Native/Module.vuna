@@ -131,14 +131,6 @@ mapIdxGo : Int -> (Int -> a -> b) -> List a -> List b
 mapIdxGo _ _ [] = []
 mapIdxGo i f (x :: rest) = f i x :: mapIdxGo (i + 1) f rest
 
--- | 局部标签句柄：构造子不导出，只有 `freshLabel` / `allocLabels` 能发出句柄，
---   渲染时经 `labelText` 擦除。
-export data Label : Type where
-  MkLabel : String -> Label
-
-export labelText : Label -> String
-labelText (MkLabel s) = s
-
 newtype FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
@@ -159,7 +151,7 @@ newtype FGen where
   -- | 当前函数的标签；自递归尾调用只在它非空时启用。
   fgSelfLabel : String
   -- | 自递归尾调用的回边标签；空串表示当前函数没有循环头。
-  fgSelfLoop : String
+  fgSelfLoop : LocalLabel
   -- | 自递归尾调用要写回的形参槽（按参数顺序）。
   fgSelfParams : List Slot
   -- | 形参 binder（与 `fgSelfParams` 同序）：判断实参求值是否还会读某个形参槽。
@@ -201,12 +193,11 @@ freshSlotCls cls st =
     p = freshSlot st
   in (firstOf p, setSlotCls (firstOf p) cls (secondOf p))
 
-freshLabel : FGen -> (Label, FGen)
+freshLabel : FGen -> (LocalLabel, FGen)
 freshLabel st =
   let
-    label = MkLabel (nativeJumpLabel st.fgNextLabel)
-    st1 = { st | fgNextLabel = st.fgNextLabel + 1 }
-  in (label, st1)
+    p = newLabel st.fgNextLabel
+  in (firstOf p, { st | fgNextLabel = secondOf p })
 
 storeSlot : Slot -> List Instr
 storeSlot slot = [(IOp (IMov (OpMem $ slotMem slot) (OpReg Rax)))]
@@ -654,7 +645,7 @@ genTailCall fuel st label args =
     internal "native codegen fuel exhausted"
   else
     case directArgLoads st nativeArgRegs args of
-      Just loads => NOk (append loads [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmp label))], st)
+      Just loads => NOk (append loads [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmp (rawLabel label)))], st)
       Nothing =>
         nbind (genArgs (fuel - 1) st args) (
             \p =>
@@ -718,7 +709,7 @@ tailCallSlotsInstrs label slots =
     stackSlots = drop nativeMaxArgs slots
   in append
     (tailStackArgMoves nativeMaxArgs nativeMaxArgs stackSlots)
-    (append (loadArgRegs nativeArgRegs regSlots) [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmp label))])
+    (append (loadArgRegs nativeArgRegs regSlots) [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp (IJmp (rawLabel label)))])
 
 -- ---------------------------------------------------------------
 -- 函数值（顶层函数 / 运行时符号）
@@ -752,7 +743,7 @@ closureArgLoad i =
 valueWrapperFunc : List String -> String -> Int -> String -> NativeFunc
 valueWrapperFunc modPath label arity target =
   if arity <= length closureArgRegs then
-    NativeFunc label frameSizeZero (append (wrapperShifts arity) [(IOp (IJmp target))]) modPath
+    NativeFunc label frameSizeZero (append (wrapperShifts arity) [(IOp (IJmp (rawLabel target)))]) modPath
   else
     let
       -- 无栈帧 wrapper：闭包 ABI 的实参寄存器（`rsi..r9`）整体下移一格就是标准 ABI
@@ -939,9 +930,11 @@ genApplyCall st isTail clo args =
   let
     k = length args
     idx = st.fgNextLabel
-    lSlow = nativeJumpLabel idx
-    lEnd = nativeJumpLabel (idx + 1)
-    st1 = { st | fgNextLabel = idx + 2 }
+    lp = newLabel idx
+    lSlow = firstOf lp
+    lp2 = newLabel (secondOf lp)
+    lEnd = firstOf lp2
+    st1 = { st | fgNextLabel = secondOf lp2 }
     pad = nativeStackPadBytes k
     pushes = concatMap pushOne (reverse args)
     head = if pad == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm 8)))]
@@ -1252,7 +1245,7 @@ genGlobalCall fuel st isTail name args =
       Just d =>
         let
           arity = irDefArity d
-        in if isTail && st.fgSelfLoop /= "" && st.fgSelfLabel == nativeFuncLabel name && arity == length args then
+        in if isTail && labelString st.fgSelfLoop /= "" && st.fgSelfLabel == nativeFuncLabel name && arity == length args then
           genSelfTailCall (fuel - 1) st args
         else if arity == length args then
           if isTail && tailCallFits st (nativeStackArgCount arity nativeMaxArgs) then genTailCall (fuel - 1) st (nativeFuncLabel name) args else genSaturatedCall (fuel - 1) st (nativeFuncLabel name) args
@@ -1284,7 +1277,7 @@ staticPartialApply st keyBase target arity args =
           key = nativeName (keyBase ++ "_" ++ strFromInt arity ++ "_" ++ strFromInt (length args) ++ "_" ++ immKey imms)
           codeLabel = "vuna_partial_shim_" ++ key
           cloLabel = "vuna_static_partial_" ++ key
-          body = append (receivedMoves (length args) (arity - length args)) (append (capturedMoves 0 imms) [(IOp (IJmp target))])
+          body = append (receivedMoves (length args) (arity - length args)) (append (capturedMoves 0 imms) [(IOp (IJmp (rawLabel target)))])
           st1 = if hasFuncLabel codeLabel st.fgLams then st else { st | fgLams = append st.fgLams [NativeFunc codeLabel frameSizeZero body st.fgModule] }
           st2 = if hasNativeClosure cloLabel st1.fgStatics then st1 else { st1 | fgStatics = append st1.fgStatics [NativeClosure cloLabel codeLabel (arity - length args)] }
         in Just ([(IOp (ILea Rax cloLabel))], st2)
@@ -1433,9 +1426,9 @@ strInline st sym args =
           (Just loadS, Just loadI) =>
             let
               slowP = freshLabel st
-              slow = labelText (firstOf slowP)
+              slow = firstOf slowP
               doneP = freshLabel (secondOf slowP)
-              done = labelText (firstOf doneP)
+              done = firstOf doneP
               body = append loadS (append loadI [(IOp (IMov (OpReg R10) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg R11) (OpImm 0))), (IOp (IJcc "jl" slow)), (IOp (ICmp (OpReg R11) (OpReg R10))), (IOp (IJcc "jge" slow)), (IOp (IMovzx Rax (OpMemX Rax R11 8))), (IOp (IJmp done)), (IOp (ILabel slow)), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp (ILabel done))])
             in Just (body, secondOf doneP)
           _ => Nothing
@@ -2120,7 +2113,7 @@ natAddBranch st [a, b] =
         Just (rB, inB, _) =>
           let
             lP = freshLabel st
-            l = labelText (firstOf lP)
+            l = firstOf lP
             hot =
               [
                 (IOp (IBinReg "add" rA (OpReg rB))),
@@ -2614,10 +2607,10 @@ genExprAt fuel st isTail ir =
                     let
                       -- 条件是标量比较：直接发 `cmp` + 反向 `jcc`，不再物化 0/1 再 `test`。
                       lElseP = freshLabel st
-                      lElse = labelText (firstOf lElseP)
+                      lElse = firstOf lElseP
                       st1 = secondOf lElseP
                       lEndP = freshLabel st1
-                      lEnd = labelText (firstOf lEndP)
+                      lEnd = firstOf lEndP
                       st2 = secondOf lEndP
                       -- 两个分支各自带上守卫推导出的区间事实；分支结束恢复到外层。
                       thenSt = withThen st2 c
@@ -2636,10 +2629,10 @@ genExprAt fuel st isTail ir =
                         \p =>
                           let
                             lElseP = freshLabel (secondOf p)
-                            lElse = labelText (firstOf lElseP)
+                            lElse = firstOf lElseP
                             st1 = secondOf lElseP
                             lEndP = freshLabel st1
-                            lEnd = labelText (firstOf lEndP)
+                            lEnd = firstOf lEndP
                             st2 = secondOf lEndP
                           in nbind (genExprAt (fuel - 1) st2 isTail t) (
                               \pt =>
@@ -2688,7 +2681,7 @@ genBoolChain fuel st args isAnd =
             \p =>
               let
                 lEndP = freshLabel (secondOf p)
-                lEnd = labelText (firstOf lEndP)
+                lEnd = firstOf lEndP
                 st1 = secondOf lEndP
                 cond = if isAnd then "je" else "jne"
               in nbind (genExpr (fuel - 1) st1 b) (\q => NOk (append (firstOf p) (append [(IOp (ITest Rax Rax)), (IOp (IJcc cond lEnd))] (append (firstOf q) [(IOp (ILabel lEnd))])), secondOf q))
@@ -2911,7 +2904,7 @@ genSwitch fuel st isTail plan =
       span = maxList (map firstOf plan.swAlts)
       count = length plan.swAlts
       lp = allocLabels (count + 3) st
-      labels = map labelText (firstOf lp)
+      labels = firstOf lp
       tagLabels = zipTags (map firstOf plan.swAlts) (take count labels)
       tableL = nth count labels
       fbL = nth (count + 1) labels
@@ -2920,7 +2913,7 @@ genSwitch fuel st isTail plan =
         \sp =>
           let
             scrutInstrs = firstOf sp
-            dispatch = append scrutInstrs [(IOp (ICmp (OpReg Rax) (OpImm span))), (IOp (IJcc "ja" fbL)), (IOp (ILea R11 tableL)), (IOp (IJmpMem (OpMemS R11 Rax 8))), (IOp (IAlign 3)), (IOp (ILabel tableL))]
+            dispatch = append scrutInstrs [(IOp (ICmp (OpReg Rax) (OpImm span))), (IOp (IJcc "ja" fbL)), (IOp (ILea R11 (labelString tableL))), (IOp (IJmpMem (OpMemS R11 Rax 8))), (IOp (IAlign 3)), (IOp (ILabel tableL))]
             table = tableEntries span tagLabels fbL tableL
           in nbind (genSwitchArms (fuel - 1) (secondOf sp) isTail endL plan.swAlts tagLabels) (
               \ap =>
@@ -2933,7 +2926,7 @@ genSwitch fuel st isTail plan =
             )
       )
 
-genSwitchArms : Int -> FGen -> Bool -> String -> List (Int, Ir) -> List (Int, String) -> NRes (List Instr, FGen)
+genSwitchArms : Int -> FGen -> Bool -> LocalLabel -> List (Int, Ir) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
 genSwitchArms fuel st isTail endL arms tagLabels =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
@@ -2945,10 +2938,10 @@ genSwitchArms fuel st isTail endL arms tagLabels =
           Nothing => internal "switch arm label missing"
           Just l => nbind (genExprAt (fuel - 1) st isTail arm) (\p => nbind (genSwitchArms (fuel - 1) (secondOf p) isTail endL rest tagLabels) (\q => NOk (append [(IOp (ILabel l))] (append (firstOf p) $ append [(IOp (IJmp endL))] $ firstOf q), secondOf q)))
 
-tableEntries : Int -> List (Int, String) -> String -> String -> List Instr
+tableEntries : Int -> List (Int, LocalLabel) -> LocalLabel -> LocalLabel -> List Instr
 tableEntries span tagLabels fbL tableL = tableEntriesList (range 0 (span + 1)) tagLabels fbL tableL
 
-tableEntriesList : List Int -> List (Int, String) -> String -> String -> List Instr
+tableEntriesList : List Int -> List (Int, LocalLabel) -> LocalLabel -> LocalLabel -> List Instr
 tableEntriesList [] _ _ _ = []
 tableEntriesList (i :: rest) tagLabels fbL tableL =
   let
@@ -2958,19 +2951,19 @@ tableEntriesList (i :: rest) tagLabels fbL tableL =
         Nothing => fbL
   in (IOp (IQuadLabel l)) :: tableEntriesList rest tagLabels fbL tableL
 
-lookupTagLabel : Int -> List (Int, String) -> Maybe String
+lookupTagLabel : Int -> List (Int, LocalLabel) -> Maybe LocalLabel
 lookupTagLabel _ [] = Nothing
 lookupTagLabel k ((k2, l) :: rest) = if k == k2 then Just l else lookupTagLabel k rest
 
-zipTags : List Int -> List String -> List (Int, String)
+zipTags : List Int -> List LocalLabel -> List (Int, LocalLabel)
 zipTags [] _ = []
 zipTags _ [] = []
 zipTags (k :: ks) (l :: ls) = (k, l) :: zipTags ks ls
 
-allocLabels : Int -> FGen -> (List Label, FGen)
+allocLabels : Int -> FGen -> (List LocalLabel, FGen)
 allocLabels n st = allocLabelsGo n st []
 
-allocLabelsGo : Int -> FGen -> List Label -> (List Label, FGen)
+allocLabelsGo : Int -> FGen -> List LocalLabel -> (List LocalLabel, FGen)
 allocLabelsGo n st acc =
   if n <= 0 then
     (reverse acc, st)
@@ -2979,8 +2972,8 @@ allocLabelsGo n st acc =
       p = freshLabel st
     in allocLabelsGo (n - 1) (secondOf p) (firstOf p :: acc)
 
-nth : Int -> List String -> String
-nth _ [] = ""
+nth : Int -> List LocalLabel -> LocalLabel
+nth _ [] = rawLabel ""
 nth n (x :: rest) = if n == 0 then x else nth (n - 1) rest
 
 minInt2 : Int -> Int -> Int
@@ -3087,7 +3080,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" "" [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgObsSites st1.fgOwnerIdx st1.fgDefTbl st1.fgDefIdx
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -3516,9 +3509,9 @@ genVariantAltsGo fuel st isTail sc tagSlot ctors alts all =
               Just tag =>
                 let
                   lNextP = freshLabel st
-                  lNext = labelText (firstOf lNextP)
+                  lNext = firstOf lNextP
                   lEndP = freshLabel (secondOf lNextP)
-                  lEnd = labelText (firstOf lEndP)
+                  lEnd = firstOf lEndP
                 in nbind (genVariantArm (fuel - 1) (secondOf lEndP) isTail sc alt) (\a => nbind (genVariantAltsGo (fuel - 1) (secondOf a) isTail sc tagSlot ctors rest all) (\r => NOk (cat [[(IOp (ICmp (OpMem $ slotMem tagSlot) (OpImm tag))), (IOp (IJcc "jne" lNext))], firstOf a, [(IOp (IJmp lEnd)), (IOp (ILabel lNext))], firstOf r, [(IOp (ILabel lEnd))]], secondOf r)))
 
 -- | 变体分支：按 keep 形状绑定字段（tag 占 index 0），再求值分支体。
@@ -3635,10 +3628,10 @@ genNatCaseAt fuel st isTail pre slotSc reuseSucc scrut zero succ catch =
   else
     let
       lzP = freshLabel st
-      lz = labelText (firstOf lzP)
+      lz = firstOf lzP
       st1 = secondOf lzP
       lendP = freshLabel st1
-      lend = labelText (firstOf lendP)
+      lend = firstOf lendP
       st2 = secondOf lendP
       zeroAlt =
         case zero of
@@ -3839,13 +3832,13 @@ loopRotateOf name (IrIf c t e) =
     Nothing
 loopRotateOf _ _ = Nothing
 
-dropLastSelfJump : String -> List Instr -> Maybe (List Instr)
+dropLastSelfJump : LocalLabel -> List Instr -> Maybe (List Instr)
 dropLastSelfJump _ [] = Nothing
 dropLastSelfJump label (i :: rest) =
   case rest of
     [] =>
       case i of
-        (IOp (IJmp l)) => if l == label then Just [] else Nothing
+        (IOp (IJmp l)) => if sameLabel l label then Just [] else Nothing
         _ => Nothing
     _ =>
       case dropLastSelfJump label rest of
@@ -3860,7 +3853,7 @@ loopAlignLimit = 16
 alignSmallLoop : List Instr -> List Instr
 alignSmallLoop body = if length body <= loopAlignLimit then [(IOp (IAlign 4))] else []
 
-genLoopBody : Int -> FGen -> Ir -> String -> String -> NRes (List Instr, FGen)
+genLoopBody : Int -> FGen -> Ir -> String -> LocalLabel -> NRes (List Instr, FGen)
 genLoopBody fuel st inner name loopLabel =
   case loopRotateOf name inner of
     Nothing => genExpr fuel st inner
@@ -3870,10 +3863,10 @@ genLoopBody fuel st inner name loopLabel =
         Just cb =>
           let
             lbP = freshLabel st
-            lb = labelText (firstOf lbP)
+            lb = firstOf lbP
             st1 = secondOf lbP
             lcP = freshLabel st1
-            lc = labelText (firstOf lcP)
+            lc = firstOf lcP
             st2 = secondOf lcP
             bodySt =
               if rot.lrBodyIsElse then withElse st2 st rot.lrCond else withThen st2 rot.lrCond
@@ -3921,7 +3914,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
         modPath
         name
         ""
-        ""
+        (rawLabel "")
         []
         []
         pfacts
@@ -3977,7 +3970,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                 let
                   stB = secondOf bp
                   loopP = freshLabel stB
-                  loopLabel = labelText (firstOf loopP)
+                  loopLabel = firstOf loopP
                   stLoop = { (secondOf loopP) | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = slotsOfBinders rbs stB.fgSlots, fgSelfBinds = rbs }
                 in nbind (genLoopBody (nativeFuelOfBody inner) stLoop inner name loopLabel) (
                     \q =>
@@ -4443,9 +4436,9 @@ instrLabelRefs ((IOp (IMulSigned _))) = []
 instrLabelRefs (IOp IRepMovsb) = []
 instrLabelRefs (IOp IRepeCmpsb) = []
 instrLabelRefs ((IOp (ILabel _))) = []
-instrLabelRefs ((IOp (IJmp l))) = [l]
+instrLabelRefs ((IOp (IJmp l))) = [labelString l]
 instrLabelRefs ((IOp (IJmpReg _))) = []
-instrLabelRefs ((IOp (IJcc _ l))) = [l]
+instrLabelRefs ((IOp (IJcc _ l))) = [labelString l]
 instrLabelRefs (ICall l) = [l]
 instrLabelRefs (ICallReg _) = []
 instrLabelRefs ((IOp (IXmmLoad _ op))) = operandLabelRefs op
@@ -4466,7 +4459,7 @@ instrLabelRefs (IOp IRet) = []
 instrLabelRefs (IOp ISyscall) = []
 instrLabelRefs ((IOp (IPush _))) = []
 instrLabelRefs ((IOp (IPop _))) = []
-instrLabelRefs ((IOp (IQuadLabel l))) = [l]
+instrLabelRefs ((IOp (IQuadLabel l))) = [labelString l]
 instrLabelRefs ((IOp (IJmpMem op))) = operandLabelRefs op
 instrLabelRefs ((IOp (IAlign _))) = []
 instrLabelRefs (IOp INop) = []
@@ -4716,9 +4709,9 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
           (IOp (IBinReg "and" Rsp (OpImm (0 - 16)))),
           ICall (nativeRtLabel "init_stack"),
           (IOp (ITest Rax Rax)),
-          (IOp (IJcc "jz" ".Lstart_keep_stack")),
+          (IOp (IJcc "jz" (rawLabel ".Lstart_keep_stack"))),
           (IOp (IMov (OpReg Rsp) (OpReg Rax))),
-          (IOp (ILabel ".Lstart_keep_stack"))
+          (IOp (ILabel (rawLabel ".Lstart_keep_stack")))
         ]
     initMemGc =
       if not needs.inHeap then
@@ -4847,10 +4840,10 @@ nlistMaxArityOf (Just lf) fams =
 bridgeFnExits : String -> Nat -> List Instr -> NativeFunc
 bridgeFnExits name slots body =
   let
-    endLabel = "${nativeRtLabel name}_end"
+    endLabel = rawLabel "${nativeRtLabel name}_end"
   in bridgeFn name slots (append (mapRetToLocal endLabel body) [(IOp (ILabel endLabel))])
 
-mapRetToLocal : String -> List Instr -> List Instr
+mapRetToLocal : LocalLabel -> List Instr -> List Instr
 mapRetToLocal label [] = []
 mapRetToLocal label ((IOp IRet) :: rest) = (IOp (IJmp label)) :: mapRetToLocal label rest
 mapRetToLocal label (i :: rest) = i :: mapRetToLocal label rest
@@ -4880,7 +4873,7 @@ getArgsFn d =
   in bridgeFnExits
     "getArgs"
     3
-    [(IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpReg Rax) (OpRip argcLabel))), (IOp (IBinReg "sub" Rax (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rax))), (IOp (ILabel ".Lrt_getargs_loop")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (ICmp (OpReg Rcx) (OpImm 1))), (IOp (IJcc "jl" ".Lrt_getargs_done")), (IOp (IMov (OpReg Rdx) (OpRip argvLabel))), (IOp (IMov (OpReg Rax) (OpReg Rcx))), (IOp (IBinReg "shl" Rax (OpImm 3))), (IOp (IBinReg "add" Rax (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax 0)))), ICall (nativeRtLabel "str_from_c"), (IOp (IMov (OpMem (RawSlotRef s)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef s)))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef acc)))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rcx))), (IOp (IJmp ".Lrt_getargs_loop")), (IOp (ILabel ".Lrt_getargs_done")), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef acc))))]
+    [(IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpReg Rax) (OpRip argcLabel))), (IOp (IBinReg "sub" Rax (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_getargs_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (ICmp (OpReg Rcx) (OpImm 1))), (IOp (IJcc "jl" (rawLabel ".Lrt_getargs_done"))), (IOp (IMov (OpReg Rdx) (OpRip argvLabel))), (IOp (IMov (OpReg Rax) (OpReg Rcx))), (IOp (IBinReg "shl" Rax (OpImm 3))), (IOp (IBinReg "add" Rax (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax 0)))), ICall (nativeRtLabel "str_from_c"), (IOp (IMov (OpMem (RawSlotRef s)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef s)))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef acc)))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_getargs_loop"))), (IOp (ILabel (rawLabel ".Lrt_getargs_done"))), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef acc))))]
 
 -- | 插入排序的一个节点：`rdi` = 已排序表头（nil 是 nil 单元）、`rsi` = 待插入单元
 --   （tail 已指向 nil 单元）-> rax = 新表头。改接的是已有单元，写屏障登记被改的容器
@@ -4890,7 +4883,7 @@ insertSortedFn d =
   bridgeFnExits
     "insert_sorted"
     3
-    [(IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rdi))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_is_before")), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsi 8)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 8)))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jle" ".Lrt_is_before")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rcx))), (IOp (ILabel ".Lrt_is_walk")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx 16)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_is_append")), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRdi 8)))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRdx 8)))), ICall (nativeRtLabel "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jle" ".Lrt_is_splice")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx 16)))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rcx))), (IOp (IJmp ".Lrt_is_walk")), (IOp (ILabel ".Lrt_is_splice")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRcx 16)))), (IOp (IMov (OpMem (PtrRef PRdx 16)) (OpReg R8))), (IOp (IMov (OpMem (PtrRef PRcx 16)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 0))), (IOp IRet), (IOp (ILabel ".Lrt_is_append")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpMem (PtrRef PRcx 16)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 0))), (IOp IRet), (IOp (ILabel ".Lrt_is_before")), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMov (OpMem (PtrRef PRdx 16)) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpReg Rdx)))]
+    [(IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rdi))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_is_before"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsi 8)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 8)))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jle" (rawLabel ".Lrt_is_before"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_is_walk"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx 16)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_is_append"))), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRdi 8)))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRdx 8)))), ICall (nativeRtLabel "str_compare"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jle" (rawLabel ".Lrt_is_splice"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx 16)))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_is_walk"))), (IOp (ILabel (rawLabel ".Lrt_is_splice"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRcx 16)))), (IOp (IMov (OpMem (PtrRef PRdx 16)) (OpReg R8))), (IOp (IMov (OpMem (PtrRef PRcx 16)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 0))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_is_append"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpMem (PtrRef PRcx 16)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 0))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_is_before"))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMov (OpMem (PtrRef PRdx 16)) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpReg Rdx)))]
 
 -- | 对一条 List 做插入排序（`Sys.readdir` 的 `List.sort compare` 语义）；单元原地改接。
 sortListFn : NListDesc -> NativeFunc
@@ -4900,7 +4893,7 @@ sortListFn d =
   in bridgeFnExits
     "sort_list"
     4
-    [(IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rax))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rax))), (IOp (ILabel ".Lrt_sl_loop")), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 3))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_sl_done")), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 16)))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 0))), (IOp (IMov (OpReg Rsi) (OpMem $ RawSlotRef 3))), ICall (nativeRtLabel "insert_sorted"), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rax))), (IOp (IJmp ".Lrt_sl_loop")), (IOp (ILabel ".Lrt_sl_done")), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 0)))]
+    [(IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rax))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_sl_loop"))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 3))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_sl_done"))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 16)))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "write_barrier"), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 0))), (IOp (IMov (OpReg Rsi) (OpMem $ RawSlotRef 3))), ICall (nativeRtLabel "insert_sorted"), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_sl_loop"))), (IOp (ILabel (rawLabel ".Lrt_sl_done"))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 0)))]
 
 -- | 把 `List String` 拼成 shell 命令行（每个实参单引号包裹，内部 `'` 写成 `'\''`），
 --   写进 `rt_cmd_buf`；返回命令串起点（C 字符串）。
@@ -4912,7 +4905,7 @@ buildCmdFn d =
   bridgeFnExits
     "build_cmd"
     3
-    [(IOp (IMovFsLoad Rax TbScratch)), (IOp (IBinReg "add" Rax (OpImm scratchCmdOff))), (IOp (IMovByteOp (OpMem (PtrRef PRax 0)) 101)), (IOp (IMovByteOp (OpMem (PtrRef PRax 1)) 120)), (IOp (IMovByteOp (OpMem (PtrRef PRax 2)) 101)), (IOp (IMovByteOp (OpMem (PtrRef PRax 3)) 99)), (IOp (IMovByteOp (OpMem (PtrRef PRax 4)) 32)), (IOp (IBinReg "add" Rax (OpImm 5))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rax))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rdi))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpImm 1))), (IOp (ILabel ".Lrt_bc_loop")), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_bc_done")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (ICmp (OpReg Rcx) (OpImm 1))), (IOp (IJcc "je" ".Lrt_bc_nosep")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 32)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (ILabel ".Lrt_bc_nosep")), (IOp (IMov (OpMem $ RawSlotRef 2) (OpImm 0))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 0)))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (ILeaMem R11 R8 8)), (IOp (ILabel ".Lrt_bc_chars")), (IOp (ICmp (OpReg R10) (OpReg R9))), (IOp (IJcc "jge" ".Lrt_bc_chars_done")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovzx Rax (OpMemX R11 R10 0))), (IOp (ICmp (OpReg Rax) (OpImm 39))), (IOp (IJcc "je" ".Lrt_bc_quote")), (IOp (IMovByteRegOp (OpMem (PtrRef PRcx 0)) Rax)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IJmp ".Lrt_bc_next")), (IOp (ILabel ".Lrt_bc_quote")), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 1)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 2)) 39)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 3)) 39)), (IOp (IBinReg "add" Rcx (OpImm 4))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (ILabel ".Lrt_bc_next")), (IOp (IBinReg "add" R10 (OpImm 1))), (IOp (IJmp ".Lrt_bc_chars")), (IOp (ILabel ".Lrt_bc_chars_done")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (IJmp ".Lrt_bc_loop")), (IOp (ILabel ".Lrt_bc_done")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 0)), (IOp (IMovFsLoad Rax TbScratch)), (IOp (IBinReg "add" Rax (OpImm scratchCmdOff)))]
+    [(IOp (IMovFsLoad Rax TbScratch)), (IOp (IBinReg "add" Rax (OpImm scratchCmdOff))), (IOp (IMovByteOp (OpMem (PtrRef PRax 0)) 101)), (IOp (IMovByteOp (OpMem (PtrRef PRax 1)) 120)), (IOp (IMovByteOp (OpMem (PtrRef PRax 2)) 101)), (IOp (IMovByteOp (OpMem (PtrRef PRax 3)) 99)), (IOp (IMovByteOp (OpMem (PtrRef PRax 4)) 32)), (IOp (IBinReg "add" Rax (OpImm 5))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rax))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rdi))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_bc_loop"))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bc_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 2))), (IOp (ICmp (OpReg Rcx) (OpImm 1))), (IOp (IJcc "je" (rawLabel ".Lrt_bc_nosep"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 32)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_bc_nosep"))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpImm 0))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg R9) (OpMem (PtrRef PR8 0)))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (ILeaMem R11 R8 8)), (IOp (ILabel (rawLabel ".Lrt_bc_chars"))), (IOp (ICmp (OpReg R10) (OpReg R9))), (IOp (IJcc "jge" (rawLabel ".Lrt_bc_chars_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovzx Rax (OpMemX R11 R10 0))), (IOp (ICmp (OpReg Rax) (OpImm 39))), (IOp (IJcc "je" (rawLabel ".Lrt_bc_quote"))), (IOp (IMovByteRegOp (OpMem (PtrRef PRcx 0)) Rax)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bc_next"))), (IOp (ILabel (rawLabel ".Lrt_bc_quote"))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 1)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 2)) 39)), (IOp (IMovByteOp (OpMem (PtrRef PRcx 3)) 39)), (IOp (IBinReg "add" Rcx (OpImm 4))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_bc_next"))), (IOp (IBinReg "add" R10 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_bc_chars"))), (IOp (ILabel (rawLabel ".Lrt_bc_chars_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 39)), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_bc_loop"))), (IOp (ILabel (rawLabel ".Lrt_bc_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IMovByteOp (OpMem (PtrRef PRcx 0)) 0)), (IOp (IMovFsLoad Rax TbScratch)), (IOp (IBinReg "add" Rax (OpImm scratchCmdOff)))]
 
 -- | `tryRunIn` / `runIn`：`rdi` = dir、`rsi` = `List String` → rax = 退出码（-1 = 失败）。
 tryRunInFn : NListDesc -> NativeFunc
@@ -4929,8 +4922,8 @@ tryRunInFn _d =
 argvArenaBody : NListDesc -> String -> Int -> List Instr -> List Instr
 argvArenaBody d prefix argc0 prefill =
   append
-    [(IOp (IMov (OpMem $ RawSlotRef 4) (OpReg Rdi))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rdi))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpImm argc0))), (IOp (IMov (OpMem $ RawSlotRef 5) (OpImm 0))), (IOp (ILabel "${prefix}_size")), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc "je" "${prefix}_alloc")), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 5))), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpMem $ RawSlotRef 5) (OpReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (IJmp "${prefix}_size")), (IOp (ILabel "${prefix}_alloc")), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "shl" Rdi (OpImm 3))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 5))), (IOp (IBinReg "add" Rdi (OpReg Rax))), ICall (nativeRtLabel "alloc_leaf"), (IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rcx)))]
-    (append prefill [(IOp (IMov (OpMem $ RawSlotRef 0) (OpImm argc0))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 4))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (ILabel "${prefix}_fill")), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc "je" "${prefix}_done")), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg Rsi) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpMem $ RawSlotRef 6) (OpReg Rsi))), ICall (nativeRtLabel "str_copy_into"), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 3))), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 6))), (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (IJmp "${prefix}_fill")), (IOp (ILabel "${prefix}_done")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 3))), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpImm 0)))])
+    [(IOp (IMov (OpMem $ RawSlotRef 4) (OpReg Rdi))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rdi))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpImm argc0))), (IOp (IMov (OpMem $ RawSlotRef 5) (OpImm 0))), (IOp (ILabel (rawLabel "${prefix}_size"))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel "${prefix}_alloc"))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 5))), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpMem $ RawSlotRef 5) (OpReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (IJmp (rawLabel "${prefix}_size"))), (IOp (ILabel (rawLabel "${prefix}_alloc"))), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "shl" Rdi (OpImm 3))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 5))), (IOp (IBinReg "add" Rdi (OpReg Rax))), ICall (nativeRtLabel "alloc_leaf"), (IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rcx)))]
+    (append prefill [(IOp (IMov (OpMem $ RawSlotRef 0) (OpImm argc0))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 4))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (ILabel (rawLabel "${prefix}_fill"))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel "${prefix}_done"))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRax 8)))), (IOp (IMov (OpReg Rsi) (OpMem $ RawSlotRef 2))), (IOp (IMov (OpMem $ RawSlotRef 6) (OpReg Rsi))), ICall (nativeRtLabel "str_copy_into"), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 3))), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 6))), (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 0) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 1))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax 16)))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (IJmp (rawLabel "${prefix}_fill"))), (IOp (ILabel (rawLabel "${prefix}_done"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 0))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem $ RawSlotRef 3))), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpImm 0)))])
 
 -- | `spawn`：`rdi` = `List String` -> rax = 子进程 pid（argv[0] = 本进程路径；
 --   其余实参复制进按需分配的 argv arena）。
@@ -4966,7 +4959,7 @@ tryReadDirFn d =
   in bridgeFnExits
     "tryReadDir"
     6
-    [(IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (IMovFsStore TbHostStatus Rax)), ICall (nativeRtLabel "str_to_c"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "dir_open"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jl" ".Lrt_rd_fail")), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 1))), ICall (nativeRtLabel "dir_names"), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 1))), ICall (nativeRtLabel "dir_close"), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 2))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jl" ".Lrt_rd_fail")), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem $ RawSlotRef 4) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 2))), (IOp (IBinReg "sub" Rax (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rax))), (IOp (ILabel ".Lrt_rd_loop")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 3))), (IOp (ICmp (OpReg Rcx) (OpImm 0))), (IOp (IJcc "jl" ".Lrt_rd_built")), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 3))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMovFsLoad Rdx TbScratch)), (IOp (IBinReg "add" Rdx (OpImm scratchDirNamesOff))), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRdx 0)))), ICall (nativeRtLabel "str_from_c"), (IOp (IMov (OpMem $ RawSlotRef 5) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 5))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 4))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rcx))), (IOp (IMov (OpMem $ RawSlotRef 4) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 3))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rcx))), (IOp (IJmp ".Lrt_rd_loop")), (IOp (ILabel ".Lrt_rd_built")), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 4))), ICall (nativeRtLabel "sort_list"), (IOp IRet), (IOp (ILabel ".Lrt_rd_fail")), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "fs_fail"), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag)))]
+    [(IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (IMovFsStore TbHostStatus Rax)), ICall (nativeRtLabel "str_to_c"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "dir_open"), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jl" (rawLabel ".Lrt_rd_fail"))), (IOp (IMov (OpMem $ RawSlotRef 1) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 1))), ICall (nativeRtLabel "dir_names"), (IOp (IMov (OpMem $ RawSlotRef 2) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 1))), ICall (nativeRtLabel "dir_close"), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 2))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jl" (rawLabel ".Lrt_rd_fail"))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem $ RawSlotRef 4) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem $ RawSlotRef 2))), (IOp (IBinReg "sub" Rax (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_rd_loop"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 3))), (IOp (ICmp (OpReg Rcx) (OpImm 0))), (IOp (IJcc "jl" (rawLabel ".Lrt_rd_built"))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 3))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMovFsLoad Rdx TbScratch)), (IOp (IBinReg "add" Rdx (OpImm scratchDirNamesOff))), (IOp (IBinReg "add" Rdx (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRdx 0)))), ICall (nativeRtLabel "str_from_c"), (IOp (IMov (OpMem $ RawSlotRef 5) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 5))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 4))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rcx))), (IOp (IMov (OpMem $ RawSlotRef 4) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem $ RawSlotRef 3))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem $ RawSlotRef 3) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_rd_loop"))), (IOp (ILabel (rawLabel ".Lrt_rd_built"))), (IOp (IMov (OpReg Rdi) (OpMem $ RawSlotRef 4))), ICall (nativeRtLabel "sort_list"), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_rd_fail"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "fs_fail"), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag)))]
 
 -- | `strUnpack`：rdi = String -> rax = List Int（从末字节向前构造 cons）。
 strUnpackFn : NListDesc -> NativeFunc
@@ -4980,7 +4973,7 @@ strUnpackFn d =
   in bridgeFn
     "strUnpack"
     4
-    [(IOp (IMov (OpMem (RawSlotRef s)) (OpReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpImm 0))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef s)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx 0)))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (ILabel ".Lrt_bridge_unpack_loop")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" ".Lrt_bridge_unpack_done")), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (RawSlotRef s)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMovzx Rdx (OpMemX Rsi Rcx 0))), (IOp (IMov (OpMem (RawSlotRef b)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef b)))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rdx))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef acc)))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IJmp ".Lrt_bridge_unpack_loop")), (IOp (ILabel ".Lrt_bridge_unpack_done")), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef acc))))]
+    [(IOp (IMov (OpMem (RawSlotRef s)) (OpReg Rdi))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpImm 0))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef s)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRcx 0)))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_bridge_unpack_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_bridge_unpack_done"))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (RawSlotRef s)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMovzx Rdx (OpMemX Rsi Rcx 0))), (IOp (IMov (OpMem (RawSlotRef b)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef b)))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rdx))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef acc)))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_bridge_unpack_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_unpack_done"))), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef acc))))]
 
 -- | `strPack`：rdi = List Int -> rax = String。两遍：数长度 → 分配 → 填字节。
 strPackFn : NListDesc -> NativeFunc
@@ -4994,7 +4987,7 @@ strPackFn d =
   in bridgeFn
     "strPack"
     5
-    [(IOp (IMov (OpMem (RawSlotRef lst)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef n)) (OpImm 0))), (IOp (ILabel ".Lrt_bridge_pack_count")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_bridge_pack_counted")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef n)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_pack_count")), (IOp (ILabel ".Lrt_bridge_pack_counted")), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef n)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (RawSlotRef out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef lst)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (ILabel ".Lrt_bridge_pack_fill")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_bridge_pack_done")), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rcx))), (IOp (IJmp ".Lrt_bridge_pack_fill")), (IOp (ILabel ".Lrt_bridge_pack_done")), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef out))))]
+    [(IOp (IMov (OpMem (RawSlotRef lst)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef n)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_count"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_pack_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef n)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_pack_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef n)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (RawSlotRef out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef lst)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_pack_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_pack_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_pack_done"))), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef out))))]
 
 -- | `strConcatMany`：rdi = List String -> rax = String。两遍：求和 → 分配 → `rep movsb`。
 strConcatManyFn : NListDesc -> NativeFunc
@@ -5010,7 +5003,7 @@ strConcatManyFn d =
   in bridgeFn
     "strConcatMany"
     7
-    [(IOp (IMov (OpMem (RawSlotRef lst)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef total)) (OpImm 0))), (IOp (ILabel ".Lrt_bridge_cm_count")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_bridge_cm_counted")), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IBinReg "add" Rcx (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (RawSlotRef total)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_cm_count")), (IOp (ILabel ".Lrt_bridge_cm_counted")), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef total)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (RawSlotRef out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef lst)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (ILabel ".Lrt_bridge_cm_fill")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_bridge_cm_done")), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpMem (RawSlotRef src)) (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (RawSlotRef len)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "add" Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (RawSlotRef src)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef len)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "add" Rcx (OpMem (RawSlotRef len)))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_cm_fill")), (IOp (ILabel ".Lrt_bridge_cm_done")), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef out))))]
+    [(IOp (IMov (OpMem (RawSlotRef lst)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef total)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_cm_count"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_cm_counted"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IBinReg "add" Rcx (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (RawSlotRef total)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_cm_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_cm_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef total)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (RawSlotRef out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef lst)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_cm_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_cm_done"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpMem (RawSlotRef src)) (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (RawSlotRef len)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "add" Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (RawSlotRef src)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef len)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "add" Rcx (OpMem (RawSlotRef len)))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_cm_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_cm_done"))), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef out))))]
 
 -- | `arrayFromList`：rdi = List -> rax = 新数组 `[len][elem...]`。
 arrayFromListFn : NListDesc -> NativeFunc
@@ -5025,7 +5018,7 @@ arrayFromListFn d =
   in bridgeFn
     "arrayFromList"
     5
-    [(IOp (IMov (OpMem (RawSlotRef lst)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef n)) (OpImm 0))), (IOp (ILabel ".Lrt_bridge_afl_count")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_bridge_afl_counted")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef n)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_afl_count")), (IOp (ILabel ".Lrt_bridge_afl_counted")), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef n)))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "shl" Rdi (OpImm 3))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (RawSlotRef arr)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef lst)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (ILabel ".Lrt_bridge_afl_fill")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_bridge_afl_done")), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpMemX Rdx Rcx 0) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_afl_fill")), (IOp (ILabel ".Lrt_bridge_afl_done")), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef arr))))]
+    [(IOp (IMov (OpMem (RawSlotRef lst)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef n)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_count"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef n)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_afl_count"))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_counted"))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef n)))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "shl" Rdi (OpImm 3))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (RawSlotRef arr)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpImm 0))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef lst)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_fill"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpMemX Rdx Rcx 0) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef idx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef idx)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef cur)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IMov (OpMem (RawSlotRef cur)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_afl_fill"))), (IOp (ILabel (rawLabel ".Lrt_bridge_afl_done"))), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef arr))))]
 
 -- | `arrayToList`：rdi = 数组 -> rax = List（从末元素向前构造 cons）。
 arrayToListFn : NListDesc -> NativeFunc
@@ -5040,7 +5033,7 @@ arrayToListFn d =
   in bridgeFn
     "arrayToList"
     5
-    [(IOp (IMov (OpMem (RawSlotRef arr)) (OpReg Rdi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpMem (RawSlotRef n)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpImm 0))), (IOp (ILabel ".Lrt_bridge_atl_loop")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" ".Lrt_bridge_atl_done")), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg R8) (OpMemX Rdx Rcx 0))), (IOp (IMov (OpMem (RawSlotRef elem)) (OpReg R8))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef elem)))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg R8))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef acc)))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IJmp ".Lrt_bridge_atl_loop")), (IOp (ILabel ".Lrt_bridge_atl_done")), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef acc))))]
+    [(IOp (IMov (OpMem (RawSlotRef arr)) (OpReg Rdi))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpMem (RawSlotRef n)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlNilTag))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_atl_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_bridge_atl_done"))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef arr)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMov (OpReg R8) (OpMemX Rdx Rcx 0))), (IOp (IMov (OpMem (RawSlotRef elem)) (OpReg R8))), (IOp (IMov (OpReg Rdi) (OpImm cell))), ICall (nativeRtLabel "alloc"), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nlConsTag))), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef elem)))), (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg R8))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef acc)))), (IOp (IMov (OpMem (PtrRef PRax 16)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef acc)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_bridge_atl_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_atl_done"))), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef acc))))]
 
 -- | 内部 helper：rdi = List、rsi = k -> rax = 第 k 个元素（调用方保证 k < 长度）。
 strArgAtFn : NativeFunc
@@ -5048,7 +5041,7 @@ strArgAtFn =
   bridgeFn
     "strArgAt"
     0
-    [(IOp (ILabel ".Lrt_bridge_argat_loop")), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJcc "jle" ".Lrt_bridge_argat_done")), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 16)))), (IOp (IMov (OpReg Rdi) (OpReg Rdx))), (IOp (IBinReg "sub" Rsi (OpImm 1))), (IOp (IJmp ".Lrt_bridge_argat_loop")), (IOp (ILabel ".Lrt_bridge_argat_done")), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 8))))]
+    [(IOp (ILabel (rawLabel ".Lrt_bridge_argat_loop"))), (IOp (ICmp (OpReg Rsi) (OpImm 0))), (IOp (IJcc "jle" (rawLabel ".Lrt_bridge_argat_done"))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 16)))), (IOp (IMov (OpReg Rdi) (OpReg Rdx))), (IOp (IBinReg "sub" Rsi (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_bridge_argat_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_argat_done"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi 8))))]
 
 -- | `strSubstTemplate`：rdi = 模板、rsi = List String -> rax = 展开后的 String。
 --   语义与 `dtp_substTemplate` 一致：`<digits>` 且下标存在则替换，否则原样保留。
@@ -5074,7 +5067,7 @@ strSubstTemplateFn d =
   in bridgeFn
     "strSubstTemplate"
     12
-    (cat [[(IOp (IMov (OpMem (RawSlotRef tmpl)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef args)) (OpReg Rsi))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpMem (RawSlotRef n)) (OpReg Rdx))), (IOp (IMov (OpReg Rdx) (OpReg Rsi))), (IOp (IMov (OpReg Rcx) (OpImm 0))), (IOp (ILabel ".Lrt_bridge_st_na_loop")), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" ".Lrt_bridge_st_na_done")), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IJmp ".Lrt_bridge_st_na_loop")), (IOp (ILabel ".Lrt_bridge_st_na_done")), (IOp (IMov (OpMem (RawSlotRef na)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef total)) (OpImm 0))), (IOp (IMov (OpMem (RawSlotRef i)) (OpImm 0)))], [(IOp (ILabel ".Lrt_bridge_st_c_loop")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (ICmp (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" ".Lrt_bridge_st_c_done")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc "jne" ".Lrt_bridge_st_c_plain")), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef j)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef k)) (OpImm 0))), (IOp (ILabel ".Lrt_bridge_st_c_digits")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (ICmp (OpReg Rdx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" ".Lrt_bridge_st_c_digits_done")), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc "jl" ".Lrt_bridge_st_c_digits_done")), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc "jg" ".Lrt_bridge_st_c_digits_done")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef k)))), (IOp (IBinReg "imul" Rcx (OpImm 10))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IBinReg "sub" Rcx (OpImm 48))), (IOp (IMov (OpMem (RawSlotRef k)) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef j)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_st_c_digits")), (IOp (ILabel ".Lrt_bridge_st_c_digits_done")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (ICmp (OpReg Rdx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" ".Lrt_bridge_st_c_plain")), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc "jne" ".Lrt_bridge_st_c_plain")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc "jle" ".Lrt_bridge_st_c_plain")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef k)))), (IOp (ICmp (OpReg Rcx) (OpMem (RawSlotRef na)))), (IOp (IJcc "jge" ".Lrt_bridge_st_c_literal")), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "strArgAt"), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IBinReg "add" Rcx (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef total)) (OpReg Rcx))), (IOp (IJmp ".Lrt_bridge_st_c_advance")), (IOp (ILabel ".Lrt_bridge_st_c_literal")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (IBinReg "sub" Rdx (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IBinReg "add" Rcx (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef total)) (OpReg Rcx))), (IOp (IJmp ".Lrt_bridge_st_c_advance")), (IOp (ILabel ".Lrt_bridge_st_c_advance")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_st_c_loop")), (IOp (ILabel ".Lrt_bridge_st_c_plain")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef total)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IJmp ".Lrt_bridge_st_c_loop")), (IOp (ILabel ".Lrt_bridge_st_c_done"))], [(IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef total)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (RawSlotRef out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef oidx)) (OpImm 0))), (IOp (IMov (OpMem (RawSlotRef i)) (OpImm 0)))], [(IOp (ILabel ".Lrt_bridge_st_f_loop")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (ICmp (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" ".Lrt_bridge_st_f_done")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc "jne" ".Lrt_bridge_st_f_plain")), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef j)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef k)) (OpImm 0))), (IOp (ILabel ".Lrt_bridge_st_f_digits")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (ICmp (OpReg Rdx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" ".Lrt_bridge_st_f_digits_done")), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc "jl" ".Lrt_bridge_st_f_digits_done")), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc "jg" ".Lrt_bridge_st_f_digits_done")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef k)))), (IOp (IBinReg "imul" Rcx (OpImm 10))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IBinReg "sub" Rcx (OpImm 48))), (IOp (IMov (OpMem (RawSlotRef k)) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef j)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_st_f_digits")), (IOp (ILabel ".Lrt_bridge_st_f_digits_done")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (ICmp (OpReg Rdx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" ".Lrt_bridge_st_f_plain")), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc "jne" ".Lrt_bridge_st_f_plain")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc "jle" ".Lrt_bridge_st_f_plain")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef k)))), (IOp (ICmp (OpReg Rcx) (OpMem (RawSlotRef na)))), (IOp (IJcc "jge" ".Lrt_bridge_st_f_literal")), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "strArgAt"), (IOp (IMov (OpMem (RawSlotRef arg)) (OpReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))), (IOp (IMov (OpMem (RawSlotRef len)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IBinReg "add" Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (RawSlotRef arg)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef len)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IBinReg "add" Rcx (OpMem (RawSlotRef len)))), (IOp (IMov (OpMem (RawSlotRef oidx)) (OpReg Rcx))), (IOp (IJmp ".Lrt_bridge_st_f_advance")), (IOp (ILabel ".Lrt_bridge_st_f_literal")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef i)))), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef j)))), (IOp (ILabel ".Lrt_bridge_st_f_lit_loop")), (IOp (ICmp (OpReg Rdx) (OpReg R8))), (IOp (IJcc "jg" ".Lrt_bridge_st_f_advance")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem Rcx Rcx 8)), (IOp (IMovzx Rax (OpMemX Rcx Rdx 0))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef oidx)) (OpReg Rcx))), (IOp (IJmp ".Lrt_bridge_st_f_lit_loop")), (IOp (ILabel ".Lrt_bridge_st_f_plain")), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef oidx)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IJmp ".Lrt_bridge_st_f_loop")), (IOp (ILabel ".Lrt_bridge_st_f_advance")), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rdx))), (IOp (IJmp ".Lrt_bridge_st_f_loop")), (IOp (ILabel ".Lrt_bridge_st_f_done")), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef out))))]])
+    (cat [[(IOp (IMov (OpMem (RawSlotRef tmpl)) (OpReg Rdi))), (IOp (IMov (OpMem (RawSlotRef args)) (OpReg Rsi))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpMem (RawSlotRef n)) (OpReg Rdx))), (IOp (IMov (OpReg Rdx) (OpReg Rsi))), (IOp (IMov (OpReg Rcx) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_na_loop"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_st_na_done"))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_na_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_na_done"))), (IOp (IMov (OpMem (RawSlotRef na)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef total)) (OpImm 0))), (IOp (IMov (OpMem (RawSlotRef i)) (OpImm 0)))], [(IOp (ILabel (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (ICmp (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_c_done"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc "jne" (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef j)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef k)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_digits"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (ICmp (OpReg Rdx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc "jl" (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc "jg" (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef k)))), (IOp (IBinReg "imul" Rcx (OpImm 10))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IBinReg "sub" Rcx (OpImm 48))), (IOp (IMov (OpMem (RawSlotRef k)) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef j)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_digits"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (ICmp (OpReg Rdx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc "jne" (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc "jle" (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef k)))), (IOp (ICmp (OpReg Rcx) (OpMem (RawSlotRef na)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_c_literal"))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "strArgAt"), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IBinReg "add" Rcx (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef total)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_literal"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (IBinReg "sub" Rdx (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IBinReg "add" Rcx (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef total)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef total)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_done")))], [(IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef total)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (RawSlotRef out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef total)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (RawSlotRef oidx)) (OpImm 0))), (IOp (IMov (OpMem (RawSlotRef i)) (OpImm 0)))], [(IOp (ILabel (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (ICmp (OpReg Rcx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_f_done"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc "jne" (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef j)) (OpReg Rdx))), (IOp (IMov (OpMem (RawSlotRef k)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_digits"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (ICmp (OpReg Rdx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc "jl" (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc "jg" (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef k)))), (IOp (IBinReg "imul" Rcx (OpImm 10))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IBinReg "sub" Rcx (OpImm 48))), (IOp (IMov (OpMem (RawSlotRef k)) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef j)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_digits"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (ICmp (OpReg Rdx) (OpMem (RawSlotRef n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc "jne" (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc "jle" (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef k)))), (IOp (ICmp (OpReg Rcx) (OpMem (RawSlotRef na)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_f_literal"))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "strArgAt"), (IOp (IMov (OpMem (RawSlotRef arg)) (OpReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))), (IOp (IMov (OpMem (RawSlotRef len)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IBinReg "add" Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (RawSlotRef arg)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef len)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IBinReg "add" Rcx (OpMem (RawSlotRef len)))), (IOp (IMov (OpMem (RawSlotRef oidx)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_literal"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef i)))), (IOp (IMov (OpReg R8) (OpMem (RawSlotRef j)))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_lit_loop"))), (IOp (ICmp (OpReg Rdx) (OpReg R8))), (IOp (IJcc "jg" (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem Rcx Rcx 8)), (IOp (IMovzx Rax (OpMemX Rcx Rdx 0))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef oidx)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_lit_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (IMov (OpReg Rdi) (OpMem (RawSlotRef out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef oidx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef oidx)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (RawSlotRef i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (IMov (OpReg Rdx) (OpMem (RawSlotRef j)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (RawSlotRef i)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_done"))), (IOp (IMov (OpReg Rax) (OpMem (RawSlotRef out))))]])
 
 -- | 程序声明 canonical `List` 族时生成四个桥接函数（+ 内部 `strArgAt`）。
 nativeBridgeFuncs : Maybe IrListFam -> List IrTyDecl -> List NativeFunc
