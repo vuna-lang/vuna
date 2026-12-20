@@ -151,6 +151,7 @@ newtype HandlerPlan where
   hpKey : String
   hpClauses : List EvidenceClause
   hpCaptures : List IrBinder
+  hpSafe : List String
 
 extractClause : IrBinder -> IrBinder -> IrAlt -> Maybe EvidenceClause
 extractClause o k alt =
@@ -197,8 +198,8 @@ clauseCapturesOf : List EvidenceClause -> List IrBinder
 clauseCapturesOf [] = []
 clauseCapturesOf (c :: rest) = append c.ecCaptures (clauseCapturesOf rest)
 
-extractHandler : String -> Ir -> Maybe HandlerPlan
-extractHandler key opH =
+extractHandler : List String -> String -> Ir -> Maybe HandlerPlan
+extractHandler safe key opH =
   case stripWrap opH of
     IrLam bs _ body =>
       case runtimeBindersOf bs of
@@ -210,7 +211,7 @@ extractHandler key opH =
                   Nothing => Nothing
                   Just cs =>
                     if lenIr cs > 0 then
-                      Just (HandlerPlan key cs (dedupeBinders (clauseCapturesOf cs)))
+                      Just (HandlerPlan key cs (dedupeBinders (clauseCapturesOf cs)) safe)
                     else
                       Nothing
               else
@@ -888,6 +889,7 @@ newtype EvCtx where
   evCtxDefs : List IrDef
   evCtxSelf : String
   evCtxBody : Ir
+  evCtxSafe : List String
 
 captureBinderBase : Int
 captureBinderBase = 500000000000000000
@@ -912,7 +914,7 @@ remapClause env c =
 
 remapPlan : HandlerPlan -> List (Int, Ir) -> List IrBinder -> HandlerPlan
 remapPlan plan env caps =
-  HandlerPlan plan.hpKey (map (\c => remapClause env c) plan.hpClauses) caps
+  HandlerPlan plan.hpKey (map (\c => remapClause env c) plan.hpClauses) caps plan.hpSafe
 
 captureTyOf : IrBinder -> IrTy
 captureTyOf b =
@@ -1311,6 +1313,192 @@ specGlobalsAltM defs plan caps selfName selfClone fuel (Just a) st =
       Nothing => Nothing
       Just q => Just (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf q)), secondOf q)
 
+tyDeclNameOfEv : IrTyDecl -> String
+tyDeclNameOfEv (IrVariantDecl fam _ _) = fam
+tyDeclNameOfEv (IrRecordDecl fam _ _ _) = fam
+tyDeclNameOfEv (IrUnboxedDecl fam _ _) = fam
+
+declFieldsOfEv : IrTyDecl -> List IrTy
+declFieldsOfEv (IrVariantDecl _ _ ctors) = concatMap (\c => secondOf c) ctors
+declFieldsOfEv (IrRecordDecl _ _ _ fs) = fs
+declFieldsOfEv (IrUnboxedDecl _ _ t) = [t]
+
+tySafeForDecls : List String -> IrTy -> Bool
+tySafeForDecls safe ty =
+  case ty of
+    IrTyVar _ => True
+    IrTyInt => True
+    IrTyStr => True
+    IrTyBool => True
+    IrTyFloat => True
+    IrTyOpaque => False
+    IrTyBoxed => False
+    IrTyArray a => tySafeForDecls safe a
+    IrTyRef _ => False
+    IrTyFun _ _ => False
+    IrTyData fam args =>
+      fam /= irEffTypeName && memStr fam safe && allSafeTys safe args
+
+allSafeTys : List String -> List IrTy -> Bool
+allSafeTys safe [] = True
+allSafeTys safe (t :: rest) = tySafeForDecls safe t && allSafeTys safe rest
+
+safeDataFixEv : Int -> List IrTyDecl -> List String -> List String
+safeDataFixEv fuel decls safe =
+  if fuel <= 0 then
+    safe
+  else
+    let
+      next = filter (\n => famSafeIn n safe decls) safe
+    in if length next == length safe then safe else safeDataFixEv (fuel - 1) decls next
+
+famSafeIn : String -> List String -> List IrTyDecl -> Bool
+famSafeIn n safe decls =
+  case findTyDeclEv n decls of
+    Nothing => False
+    Just d => declFieldsSafeIn safe decls d
+
+findTyDeclEv : String -> List IrTyDecl -> Maybe IrTyDecl
+findTyDeclEv _ [] = Nothing
+findTyDeclEv n (d :: rest) = if tyDeclNameOfEv d == n then Just d else findTyDeclEv n rest
+
+declFieldsSafeIn : List String -> List IrTyDecl -> IrTyDecl -> Bool
+declFieldsSafeIn safe decls d =
+  case d of
+    IrVariantDecl _ _ ctors => allSafeFieldsIn safe decls (concatMap (\c => secondOf c) ctors)
+    IrRecordDecl _ _ _ fs => allSafeFieldsIn safe decls fs
+    IrUnboxedDecl _ _ t => tySafeDeclFieldIn safe decls t
+
+allSafeFieldsIn : List String -> List IrTyDecl -> List IrTy -> Bool
+allSafeFieldsIn safe decls [] = True
+allSafeFieldsIn safe decls (t :: rest) =
+  tySafeDeclFieldIn safe decls t && allSafeFieldsIn safe decls rest
+
+tySafeDeclFieldIn : List String -> List IrTyDecl -> IrTy -> Bool
+tySafeDeclFieldIn safe decls ty =
+  case ty of
+    IrTyVar _ => True
+    IrTyInt => True
+    IrTyStr => True
+    IrTyBool => True
+    IrTyFloat => True
+    IrTyOpaque => False
+    IrTyBoxed => False
+    IrTyArray a => tySafeDeclFieldIn safe decls a
+    IrTyRef _ => False
+    IrTyFun _ _ => False
+    IrTyData fam args =>
+      fam /= irEffTypeName
+        && memStr fam safe
+        && allSafeFieldsIn safe decls args
+
+-- | 从类型声明计算不含函数 / Eff / 不透明值 / Ref 的纯数据族。
+safeDataFamilies : List IrTyDecl -> List String
+safeDataFamilies decls =
+  let
+    allNames = map tyDeclNameOfEv decls
+    fuel = length decls + 2
+  in safeDataFixEv fuel decls allNames
+
+-- | binder 的运行时类型是否能保证不含函数 / Eff（可捕获 key 执行）。
+binderTySafe : List String -> IrBinder -> Bool
+binderTySafe safe b =
+  case b.irBinderTy of
+    Nothing => False
+    Just ty => tyEffectFree safe ty
+
+tyEffectFree : List String -> IrTy -> Bool
+tyEffectFree safe ty =
+  case ty of
+    IrTyVar _ => False
+    IrTyInt => True
+    IrTyStr => True
+    IrTyBool => True
+    IrTyFloat => True
+    IrTyOpaque => False
+    IrTyBoxed => False
+    IrTyArray a => tyEffectFree safe a
+    IrTyRef _ => False
+    IrTyFun _ _ => False
+    IrTyData fam args => fam /= irEffTypeName && memStr fam safe && allSafeTys safe args
+
+-- | 自由 binder（不在本表达式内绑定）里出现非纯数据 / 函数 / Eff 类型的引用：
+--   它可能在运行时调用未改写的回调或动作，从而绕过本次 handler 消除。
+exprHasUnsafeFree : List String -> List Int -> Int -> Ir -> Bool
+exprHasUnsafeFree safe bound fuel e =
+  if fuel <= 0 then
+    True
+  else
+    case e of
+      IrVar b =>
+        if memInt b.irBinderId bound then False else not (binderTySafe safe b)
+      IrCtor _ _ _ args => anyUnsafeFree safe bound (fuel - 1) args
+      IrProj base _ _ _ => exprHasUnsafeFree safe bound (fuel - 1) base
+      IrRecUpd base _ fs _ =>
+        exprHasUnsafeFree safe bound (fuel - 1) base || anyUnsafeFreeFields safe bound (fuel - 1) fs
+      IrRtApp _ args => anyUnsafeFree safe bound (fuel - 1) args
+      IrCast _ _ inner => exprHasUnsafeFree safe bound (fuel - 1) inner
+      IrLet bs rhs body =>
+        exprHasUnsafeFree safe bound (fuel - 1) rhs
+          || exprHasUnsafeFree safe (append (binderIdsOf bs) bound) (fuel - 1) body
+      IrLam bs _ body =>
+        exprHasUnsafeFree safe (append (binderIdsOf bs) bound) (fuel - 1) body
+      IrApp _ f a =>
+        exprHasUnsafeFree safe bound (fuel - 1) f || exprHasUnsafeFree safe bound (fuel - 1) a
+      IrTail inner => exprHasUnsafeFree safe bound (fuel - 1) inner
+      IrIf c t el =>
+        exprHasUnsafeFree safe bound (fuel - 1) c
+          || (exprHasUnsafeFree safe bound (fuel - 1) t || exprHasUnsafeFree safe bound (fuel - 1) el)
+      IrCase _ _ sc alts =>
+        exprHasUnsafeFree safe bound (fuel - 1) sc || anyUnsafeFreeAlts safe bound (fuel - 1) alts
+      IrNatCase sc _ z su ca =>
+        exprHasUnsafeFree safe bound (fuel - 1) sc
+          || (anyUnsafeFreeAltM safe bound (fuel - 1) z || (anyUnsafeFreeAltM safe bound (fuel - 1) su || anyUnsafeFreeAltM safe bound (fuel - 1) ca))
+      IrConcatMany xs => anyUnsafeFree safe bound (fuel - 1) xs
+      IrEffThunk _ _ _ _ prim => exprHasUnsafeFree safe bound (fuel - 1) prim
+      IrGlobal _ => False
+      IrRt _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+
+anyUnsafeFree : List String -> List Int -> Int -> List Ir -> Bool
+anyUnsafeFree _ _ _ [] = False
+anyUnsafeFree safe bound fuel (x :: rest) =
+  exprHasUnsafeFree safe bound (fuel - 1) x || anyUnsafeFree safe bound (fuel - 1) rest
+
+anyUnsafeFreeFields : List String -> List Int -> Int -> List (String, Ir) -> Bool
+anyUnsafeFreeFields _ _ _ [] = False
+anyUnsafeFreeFields safe bound fuel (p :: rest) =
+  exprHasUnsafeFree safe bound (fuel - 1) (secondOf p) || anyUnsafeFreeFields safe bound (fuel - 1) rest
+
+anyUnsafeFreeAlts : List String -> List Int -> Int -> List IrAlt -> Bool
+anyUnsafeFreeAlts _ _ _ [] = False
+anyUnsafeFreeAlts safe bound fuel (a :: rest) =
+  exprHasUnsafeFree safe (append (binderIdsOf a.irAltBinders) bound) (fuel - 1) a.irAltBody
+    || anyUnsafeFreeAlts safe bound (fuel - 1) rest
+
+anyUnsafeFreeAltM : List String -> List Int -> Int -> Maybe IrAlt -> Bool
+anyUnsafeFreeAltM _ _ _ Nothing = False
+anyUnsafeFreeAltM safe bound fuel (Just a) =
+  exprHasUnsafeFree safe (append (binderIdsOf a.irAltBinders) bound) (fuel - 1) a.irAltBody
+
+topLamBinders : Ir -> List IrBinder
+topLamBinders (IrLam bs _ body) = append bs (topLamBinders body)
+topLamBinders _ = []
+
+bodyTopLamsUnsafe : List String -> Ir -> Bool
+bodyTopLamsUnsafe safe body =
+  let
+    bs = topLamBinders body
+    runtimeBs = runtimeBindersOf bs
+  in anyBinderUnsafe safe runtimeBs
+
+anyBinderUnsafe : List String -> List IrBinder -> Bool
+anyBinderUnsafe safe [] = False
+anyBinderUnsafe safe (b :: rest) = not (binderTySafe safe b) || anyBinderUnsafe safe rest
+
 cloneDef : List IrDef -> HandlerPlan -> Int -> String -> String -> EvidenceSpecState -> Maybe (String, EvidenceSpecState)
 cloneDef defs plan fuel target cloneName st =
   if fuel <= 0 then
@@ -1362,6 +1550,8 @@ cloneDef defs plan fuel target cloneName st =
                                (irDefSpan d)
                            st3 = EvidenceSpecState st2.essUsed st2.essMemo (newDef :: st2.essClones) st2.essNextId
                          in if mentionsBlockingHandler plan.hpKey (64 + 8 * irSize body3) body3 || mentionsHandledPerform plan.hpKey (64 + 8 * irSize body3) body3 then
+                              Nothing
+                            else if bodyTopLamsUnsafe plan.hpSafe body3 || exprHasUnsafeFree plan.hpSafe (binderIdsOf (topLamBinders body3)) (64 + 8 * irSize body3) body3 then
                               Nothing
                             else if not (allGlobalsResolved plan defs st2.essUsed others) then
                               Nothing
@@ -1429,6 +1619,10 @@ tryLocalHandler defs used selfName selfBody plan comp =
                   Nothing
                 else if mentionsHandledPerform plan.hpKey outFuel comp2 then
                   Nothing
+                else if exprHasUnsafeFree plan.hpSafe [] outFuel comp2 then
+                  Nothing
+                else if not (allGlobalsResolved plan defs st.essUsed (irGlobalsOf comp2)) then
+                  Nothing
                 else if memStr selfName (irGlobalsOf comp) && not (localSelfSafe plan.hpKey selfBody comp) then
                   Nothing
                 else
@@ -1470,7 +1664,7 @@ trySpecializeHandler ctx used e =
           case stripWrap hc.hcKey of
             IrStr key =>
               if isIdentityRet hc.hcRet then
-                case extractHandler key hc.hcOpH of
+                case extractHandler ctx.evCtxSafe key hc.hcOpH of
                   Nothing => Nothing
                   Just plan =>
                     case directCallOf ctx.evCtxDefs hc.hcComp of
@@ -1666,27 +1860,31 @@ transformAltM ctx used fuel m =
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
-transformDefsGo : List IrDef -> List String -> List IrDef -> EvDefsT
-transformDefsGo _ used [] = EvDefsT [] used
-transformDefsGo defs used (d :: rest) =
+transformDefsGo : List String -> List IrDef -> List String -> List IrDef -> EvDefsT
+transformDefsGo _ _ used [] = EvDefsT [] used
+transformDefsGo safe defs used (d :: rest) =
   case d of
     IrDef name ar deps ty body recOk initGuard span =>
       let
-        ctx = EvCtx defs name body
+        ctx = EvCtx defs name body safe
         fuel = 64 + 8 * irSize body
         p = transformIr ctx used fuel body
         deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
         def2 = IrDef name ar deps2 ty p.evIr recOk initGuard span
         used2 = append (map irDefName p.evClones) used
-        q = transformDefsGo defs used2 rest
+        q = transformDefsGo safe defs used2 rest
       in EvDefsT (append (def2 :: p.evClones) q.evdDefs) q.evdUsed
 
 -- | 对整个定义表跑切片；未命中形状原样返回。
 export evidenceDefs : List IrDef -> List IrDef
-evidenceDefs defs =
+evidenceDefs defs = evidenceDefsWith [] defs
+
+-- | 带「不含函数 / Eff / 不透明值」安全数据族知识的定义切片。
+export evidenceDefsWith : List String -> List IrDef -> List IrDef
+evidenceDefsWith safe defs =
   let
     used = map irDefName defs
-  in (transformDefsGo defs used defs).evdDefs
+  in (transformDefsGo safe defs used defs).evdDefs
 
 allDigitsFrom : String -> Int -> Int -> Bool
 allDigitsFrom s i fuel =
@@ -1746,7 +1944,8 @@ evidenceUnit u =
   let
     origDefs = concatMap irGroupDefs u.irUnitGroups
     origNames = map irDefName origDefs
-    newDefs = evidenceDefs origDefs
+    safeFams = safeDataFamilies u.irUnitTyDecls
+    newDefs = evidenceDefsWith safeFams origDefs
     clones = filterDefsNotIn origNames newDefs
     groups2 = rebuildGroups origNames newDefs clones u.irUnitGroups
   in IrUnit u.irUnitTyDecls groups2 u.irUnitHasListFamily u.irUnitTypeRefs u.irUnitEntry
