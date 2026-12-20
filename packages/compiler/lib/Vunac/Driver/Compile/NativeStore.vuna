@@ -24,7 +24,7 @@ import Base.Effect.Fs as EffFs
 
 -- | native 产物的 codec 版本段。
 export nativeUnitObjectCodec : String
-nativeUnitObjectCodec = "native-unit 1"
+nativeUnitObjectCodec = "native-unit 2"
 
 -- | 帧 codec（常量；输入摘要与模块键都在载荷里）。
 export nativeUnitCodecOf : String
