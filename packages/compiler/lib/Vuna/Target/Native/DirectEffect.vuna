@@ -208,7 +208,7 @@ collectClauseClonesGo (g :: rest) used defs acc =
       case irDefBody d of
         Nothing => collectClauseClonesGo rest used defs acc
         Just body =>
-          case transformClause (defIsAnswer d) body of
+          case transformClauseRes (defIsAnswer d) (clauseBodyResultTy d body) body of
             Nothing => collectClauseClonesGo rest used defs acc
             Just info =>
               let
@@ -1168,22 +1168,60 @@ altMResumes _ Nothing = True
 altMResumes fuel (Just a) = everyPathResumes (fuel - 1) (irAltBodyOf a)
 
 transformClause : Bool -> Ir -> Maybe ClauseInfo
-transformClause isAns opH0 =
+transformClause isAns opH0 = transformClauseRes isAns Nothing opH0
+
+-- | 按签名箭头剥掉恰好 `n` 个运行时参数，得到函数体结果类型（保留函数答案类型）。
+peelArrows : Int -> Maybe IrTy -> Maybe IrTy
+peelArrows n ty =
+  if n <= 0 then
+    ty
+  else
+    case ty of
+      Just (IrTyFun _ cod) => peelArrows (n - 1) (Just cod)
+      _ => Nothing
+
+-- | 命名 clause 的 lambda 结果类型：从定义签名按 lambda 运行时形参数剥出。
+clauseBodyResultTy : IrDef -> Ir -> Maybe IrTy
+clauseBodyResultTy d body =
+  case stripClauseWrap body of
+    IrLam bs _ _ => peelArrows (lenBinders bs) (irDefTy d)
+    _ => Nothing
+
+lenBinders : List IrBinder -> Int
+lenBinders [] = 0
+lenBinders (_ :: rest) = 1 + lenBinders rest
+
+-- | 结果标注缺失 / 已擦成不透明值时，是否需要用签名结果兜底。
+isUnknownResultTy : IrTy -> Bool
+isUnknownResultTy IrTyOpaque = True
+isUnknownResultTy IrTyBoxed = True
+isUnknownResultTy (IrTyVar _) = True
+isUnknownResultTy _ = False
+
+-- | 命名 clause 的函数体 lambda 可能不带结果类型标注（或已被擦成 `Opaque`）；
+--   abort / answer 判据用定义签名剥出的函数体结果类型兜底，内联 lambda 仍走自身标注。
+transformClauseRes : Bool -> Maybe IrTy -> Ir -> Maybe ClauseInfo
+transformClauseRes isAns fallbackTy opH0 =
   case stripClauseWrap opH0 of
     IrLam bs rt body =>
       case runtimeBindersOf bs of
         [op, k] =>
           if not (isFunBinder k) then
             Nothing
-          else if isAns || isAnswerTy rt then
-            transformAnswerClause bs rt k body
           else
-            case clauseGo (64 + 8 * irSize body) True k body of
-              Nothing => Nothing
-              -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
-              -- 只接纯结果；非尾 resume 的返回值就是 handler 的 answer，结果类型必须是
-              -- 可直接返回的数据值（Eff / 函数答案仍回退 CPS）。
-              Just rw => if rw.crUses == 0 then if isAbortResult rt then Just (ClauseInfo (IrLam bs rt rw.crBody) False False) else Nothing else if rw.crNonTail then if isAbortResult rt then Just (ClauseInfo (IrLam bs rt rw.crBody) False False) else Nothing else Just $ ClauseInfo (IrLam bs rt rw.crBody) False $ inlineClause rw
+            let
+              rtEff = case rt of
+                        Just t => if isUnknownResultTy t then fallbackTy else rt
+                        Nothing => fallbackTy
+            in if isAns || isAnswerTy rtEff then
+                 transformAnswerClause bs rtEff k body
+               else
+                 case clauseGo (64 + 8 * irSize body) True k body of
+                   Nothing => Nothing
+                   -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
+                   -- 只接纯结果；非尾 resume 的返回值就是 handler 的 answer，结果类型必须是
+                   -- 可直接返回的数据值（Eff / 函数答案仍回退 CPS）。
+                   Just rw => if rw.crUses == 0 then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs rtEff rw.crBody) False False) else Nothing else if rw.crNonTail then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs rtEff rw.crBody) False False) else Nothing else Just $ ClauseInfo (IrLam bs rtEff rw.crBody) False $ inlineClause rw
         _ => Nothing
     _ => Nothing
 
