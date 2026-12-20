@@ -61,6 +61,10 @@ nativeSlotFromOff off = natFromInt ((0 - off) / 8 - 2)
 export frameSlot : (slots : Nat) -> Fin slots -> Int
 frameSlot _ i = nativeSlotOff (natToInt (finToNat i))
 
+-- | 槽句柄的帧内偏移：用句柄自身的容量与 `Fin` 下标走 `frameSlot`。
+export slotFrameOff : SlotId -> Int
+slotFrameOff sid = frameSlot (slotIdSize sid) (slotIdFin sid)
+
 -- | 栈帧字节数：一个保留槽 + `slots` 个槽，上取整到 16。
 export nativeFrameBytes : Int -> Int
 nativeFrameBytes slots =
@@ -87,8 +91,8 @@ nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
 -- | 内存基址 -> 帧内字节偏移（帧头 / 帧槽 / 走栈实参 / 调用者引用）；非帧地址给 `Nothing`。
 --   活跃性 / 寄存器提升 / 结构与产物校验都从这里取槽偏移，不再各自匹配 `OpMem Rbp off`。
 export nativeMemRefOff : MemRef -> Maybe Int
-nativeMemRefOff (SlotRef sid) = Just (nativeSlotOff (slotIdOf sid))
-nativeMemRefOff (RawSlotRef n) = Just (nativeSlotOff (natToInt n))
+nativeMemRefOff (SlotRef sid) = Just (slotFrameOff sid)
+nativeMemRefOff (RawSlotRef sid) = Just (slotFrameOff sid)
 nativeMemRefOff HdrRef = Just nativeDescriptorOff
 nativeMemRefOff (ArgRef slot) = Just (nativeStackArgSlotOff slot)
 nativeMemRefOff SavedRbpRef = Just 0
@@ -102,8 +106,8 @@ nativeFrameOffOf _ = Nothing
 
 -- | 操作数是否是帧槽访问（发射器句柄或手写固定布局的裸槽）。
 export frameSlotOffOf : Operand -> Maybe Int
-frameSlotOffOf (OpMem (SlotRef sid)) = Just (nativeSlotOff (slotIdOf sid))
-frameSlotOffOf (OpMem (RawSlotRef n)) = Just (nativeSlotOff (natToInt n))
+frameSlotOffOf (OpMem (SlotRef sid)) = Just (slotFrameOff sid)
+frameSlotOffOf (OpMem (RawSlotRef sid)) = Just (slotFrameOff sid)
 frameSlotOffOf _ = Nothing
 
 -- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
@@ -440,7 +444,7 @@ export nativePrologueOf : Int -> List Nat -> List Instr
 nativePrologueOf frame holes =
   append
     [(IOp (IPush Rbp)), (IOp (IMov (OpReg Rbp) (OpReg Rsp)))]
-    (append (if frame == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm frame)))]) (if frame == 0 then [] else (IOp (IMov (OpMem HdrRef) (OpImm 0))) :: map (\slot => (IOp (IMov (OpMem (RawSlotRef slot)) (OpImm 0)))) holes))
+    (append (if frame == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm frame)))]) (if frame == 0 then [] else (IOp (IMov (OpMem HdrRef) (OpImm 0))) :: map (\slot => (IOp (IMov (OpMem (rawSlot slot)) (OpImm 0)))) holes))
 
 -- | 固定 epilogue：mov rsp, rbp; pop rbp; ret。
 export nativeEpilogue : List Instr
