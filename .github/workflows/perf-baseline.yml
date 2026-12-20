@@ -1,6 +1,6 @@
 name: perf-baseline
 
-# 发布后异步补充性能基线：不占用 release 发布时长，失败不影响已发布的 Release。
+# 发布后异步补充性能与零 GC 基线：不占用 release 发布时长，失败不影响已发布的 Release。
 # release.yml 成功创建 Release 时上传 `release-published` marker；只有本次 workflow_run
 # 的 run 里下载得到 marker 才对这一版跑基线（anchor job 失败不阻塞基线）。
 # 历史版本补录 / 失败重跑用 workflow_dispatch（输入 tag 或版本号）。
@@ -80,7 +80,7 @@ jobs:
               gh release view perf-baselines --json assets 2>/dev/null |
                 jq -e --arg n "$manifest" 'any(.assets[]; .name == $n)' >/dev/null
           }; then
-            echo "$tag 已有完整性能基线，跳过（force 才重跑）"
+            echo "$tag 已有完整性能 / 零 GC 基线，跳过（force 才重跑）"
             echo "run=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -109,7 +109,7 @@ jobs:
           push: false
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
-      - name: 跑性能基线并更新 Release
+      - name: 跑性能与零 GC 基线并更新 Release
         if: steps.v.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}

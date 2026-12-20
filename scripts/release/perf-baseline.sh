@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 发布后性能基线：下载该版本的发布物，用发布物里的 vuna 跑 programs + artifacts
 # （native），对比最近一个带基线的历史 Release，上传读数资产并更新 Release 说明。
+# 零 GC 进度从同一次 programs 读数派生，不额外跑基准。
 #
 # 用法（仓库根目录；需要 gh 已认证，CI 在 `nix develop` 里跑）：
 #   bash scripts/release/perf-baseline.sh --version VERSION [--repo DIR] [--force]
@@ -8,7 +9,8 @@
 # 资产（挂在 Release 上）：
 #   readings-<version>-programs.json
 #   readings-<version>-artifacts.json
-#   readings-<version>-manifest.json    记录发布物摘要/编译器摘要/各资产 sha256/runner
+#   readings-<version>-zero-gc.json      native 稳态分配 / 回收次数与 zero-gc 状态
+#   readings-<version>-manifest.json     记录发布物摘要/编译器摘要/各资产 sha256/runner
 #
 # manifest 最后上传，作为「该版本基线完整」的标记；`--force` 才覆盖已存在的基线。
 # 本脚本只把回归写进摘要，不因 bench --check 的 WARN/FAIL 退出（发布已不可回滚）。
@@ -87,6 +89,7 @@ tag="v$VERSION"
 manifest_name="readings-$VERSION-manifest.json"
 programs_asset="readings-$VERSION-programs.json"
 artifacts_asset="readings-$VERSION-artifacts.json"
+zero_gc_asset="readings-$VERSION-zero-gc.json"
 legacy_release="perf-baselines"
 
 repo_slug=${GH_REPO:-}
@@ -236,12 +239,17 @@ if find_previous_baseline; then
   }
   verify_asset "readings-$prev_version-programs.json" "$prev_programs"
   verify_asset "readings-$prev_version-artifacts.json" "$prev_artifacts"
+  sh "$script_root/bench/zero-gc.sh" "$prev_programs" \
+    --json-out "$WORK/prev/zero-gc-cases.json" >/dev/null
 else
   echo "perf-baseline: 没有更早的基线资产，本次记为首个基线" >&2
 fi
 
 out_programs="$WORK/out/$programs_asset"
 out_artifacts="$WORK/out/$artifacts_asset"
+out_zero_gc="$WORK/out/$zero_gc_asset"
+zero_gc_cases="$WORK/current-zero-gc-cases.json"
+zero_gc_diff="$WORK/zero-gc-diff.json"
 programs_log="$WORK/programs.log"
 artifacts_log="$WORK/artifacts.log"
 
@@ -354,6 +362,7 @@ run_suite_in() {
 
 echo "== programs（native，5 runs / 2 warmup）==" >&2
 run_programs
+sh "$script_root/bench/zero-gc.sh" "$out_programs" --json-out "$zero_gc_cases" >/dev/null
 
 echo "== artifacts（native，3 runs）==" >&2
 artifacts_rc=0
@@ -466,16 +475,94 @@ emit_runtime_rows() {
   fi
 }
 
+zero_gc_total=$(jq -r '.cases | length' "$zero_gc_cases")
+zero_gc_zero=$(jq -r '[.cases[] | select(.status == "zero-gc")] | length' "$zero_gc_cases")
+zero_gc_alloc=$(jq -r '[.cases[] | select(.status == "allocates")] | length' "$zero_gc_cases")
+zero_gc_na=$(jq -r '[.cases[] | select(.status == "n/a")] | length' "$zero_gc_cases")
+if [ -n "$prev_programs" ]; then
+  jq -n --slurpfile cur "$zero_gc_cases" --slurpfile old "$WORK/prev/zero-gc-cases.json" '
+    def key: (.name + "|" + (.backend // "native"));
+    ($old[0].cases | map({key: key, value: .}) | from_entries) as $old_map
+    | ($cur[0].cases | map({key: key, value: .}) | from_entries) as $cur_map
+    | ([$cur[0].cases[] | select($old_map[key] == null)]) as $added
+    | ([$old[0].cases[] | select($cur_map[key] == null)]) as $removed
+    | ([$cur[0].cases[] | . as $c | ($old_map[key]) as $o | select($o != null) | {c: $c, o: $o}]) as $common
+    | {
+        common: ($common | length),
+        added: ($added | length),
+        removed: ($removed | length),
+        common_zero_old: ([$common[] | select(.o.status == "zero-gc")] | length),
+        common_zero_cur: ([$common[] | select(.c.status == "zero-gc")] | length),
+        common_alloc_old: ([$common[].o.steady_alloc_bytes | select(type == "number")] | add // 0),
+        common_alloc_cur: ([$common[].c.steady_alloc_bytes | select(type == "number")] | add // 0),
+        new_zero: [$common[]
+          | select(.o.status != "zero-gc" and .c.status == "zero-gc")
+          | {name: .c.name, tier: .c.tier, backend: .c.backend,
+             old_status: .o.status, old_bytes: .o.steady_alloc_bytes}],
+        lost_zero: [$common[]
+          | select(.o.status == "zero-gc" and .c.status != "zero-gc")
+          | {name: .c.name, tier: .c.tier, backend: .c.backend,
+             cur_status: .c.status, cur_bytes: .c.steady_alloc_bytes}],
+        reduced: ([$common[]
+          | select(.o.status == "allocates" and .c.status == "allocates")
+          | select((.o.steady_alloc_bytes | type) == "number" and (.c.steady_alloc_bytes | type) == "number")
+          | select(.c.steady_alloc_bytes < .o.steady_alloc_bytes)
+          | {name: .c.name, tier: .c.tier, backend: .c.backend,
+             old: .o.steady_alloc_bytes, cur: .c.steady_alloc_bytes,
+             delta: (.c.steady_alloc_bytes - .o.steady_alloc_bytes),
+             pct: (if .o.steady_alloc_bytes > 0 then
+                     ((.c.steady_alloc_bytes - .o.steady_alloc_bytes) / .o.steady_alloc_bytes * 100)
+                   else null end)}]
+          | sort_by(.delta)),
+        increased: ([$common[]
+          | select(.o.status == "allocates" and .c.status == "allocates")
+          | select((.o.steady_alloc_bytes | type) == "number" and (.c.steady_alloc_bytes | type) == "number")
+          | select(.c.steady_alloc_bytes > .o.steady_alloc_bytes)
+          | {name: .c.name, tier: .c.tier, backend: .c.backend,
+             old: .o.steady_alloc_bytes, cur: .c.steady_alloc_bytes,
+             delta: (.c.steady_alloc_bytes - .o.steady_alloc_bytes),
+             pct: (if .o.steady_alloc_bytes > 0 then
+                     ((.c.steady_alloc_bytes - .o.steady_alloc_bytes) / .o.steady_alloc_bytes * 100)
+                   else null end)}]
+          | sort_by(.delta) | reverse)
+      }' >"$zero_gc_diff"
+fi
+
+emit_zero_gc_transition_rows() { # new_zero | lost_zero
+  local kind=$1
+  jq -r --arg k "$kind" '
+    .[$k][] | [
+      .name,
+      (if $k == "new_zero" then .old_status else .cur_status end),
+      ((if $k == "new_zero" then .old_bytes else .cur_bytes end) // "-" | tostring)
+    ] | @tsv
+  ' "$zero_gc_diff" | awk -F '\t' 'NR <= 8 { printf "| %s | %s | %s |\n", $1, $2, $3 }'
+}
+
+emit_zero_gc_change_rows() { # reduced | increased
+  local kind=$1
+  jq -r --arg k "$kind" '
+    .[$k][] | [
+      .name, (.old | tostring), (.cur | tostring), (.delta | tostring),
+      (if .pct == null then "" else (.pct | tostring) end)
+    ] | @tsv
+  ' "$zero_gc_diff" | awk -F '\t' '
+    NR <= 8 {
+      if ($5 == "") printf "| %s | %s | %s | %+.0f |\n", $1, $2, $3, $4
+      else printf "| %s | %s | %s | %+.0f (%+.1f%%) |\n", $1, $2, $3, $4, $5
+    }'
+}
+
 {
   echo '<!-- perf-baseline:start -->'
   echo '## 性能基线'
   echo
   echo "- 编译器：\`v$VERSION\`（commit \`${commit:0:12}\`，build-version \`$build_version\`）"
   if [ "$assets_release" = "$tag" ]; then
-    echo "- 基线资产：\`$programs_asset\`、\`$artifacts_asset\`、\`$manifest_name\`"
+    echo "- 基线资产：\`$programs_asset\`、\`$artifacts_asset\`、\`$zero_gc_asset\`、\`$manifest_name\`"
   else
     server_url=${GITHUB_SERVER_URL:-https://github.com}
-    echo "- 基线资产：旧发布不可变，存于 [\`$assets_release\`](${server_url}/${repo_slug}/releases/tag/$assets_release)：\`$programs_asset\`、\`$artifacts_asset\`、\`$manifest_name\`"
+    echo "- 基线资产：旧发布不可变，存于 [\`$assets_release\`](${server_url}/${repo_slug}/releases/tag/$assets_release)：\`$programs_asset\`、\`$artifacts_asset\`、\`$zero_gc_asset\`、\`$manifest_name\`"
   fi
   if [ -n "$prev_version" ]; then
     echo "- 对比版本：\`v$prev_version\` → \`v$VERSION\`（只列跨机器可比指标；绝对耗时见资产 JSON）"
@@ -519,11 +606,111 @@ emit_runtime_rows() {
       echo
     fi
   fi
+  echo
+  echo '### 零 GC 进度'
+  echo
+  echo "\`native\` 稳态口径（入口之后到退出）；共 $zero_gc_total 项：\`zero-gc\` $zero_gc_zero、\`allocates\` $zero_gc_alloc、\`n/a\` $zero_gc_na。"
+  echo
+  if [ -z "$prev_programs" ]; then
+    echo '无上一版基线，下一版起展示零 GC 变化。'
+  else
+    zg_common=$(jq -r '.common' "$zero_gc_diff")
+    zg_added=$(jq -r '.added' "$zero_gc_diff")
+    zg_removed=$(jq -r '.removed' "$zero_gc_diff")
+    zg_zero_old=$(jq -r '.common_zero_old' "$zero_gc_diff")
+    zg_zero_cur=$(jq -r '.common_zero_cur' "$zero_gc_diff")
+    zg_sum_old=$(jq -r '.common_alloc_old' "$zero_gc_diff")
+    zg_sum_cur=$(jq -r '.common_alloc_cur' "$zero_gc_diff")
+    zg_zero_delta=$(printf '%+d' "$((zg_zero_cur - zg_zero_old))")
+    zg_sum_delta=$(awk -v c="$zg_sum_cur" -v o="$zg_sum_old" 'BEGIN { printf "%+.0f", c - o }')
+    zg_sum_pct=$(awk -v c="$zg_sum_cur" -v o="$zg_sum_old" 'BEGIN {
+      if (o > 0) printf "%+.1f%%", (c - o) / o * 100
+      else printf "-"
+    }')
+    echo "- 对比版本：\`v$prev_version\` → \`v$VERSION\`（共同用例 $zg_common 项，新增 $zg_added 项、移除 $zg_removed 项）"
+    echo "- 零 GC 用例：$zg_zero_old → $zg_zero_cur（$zg_zero_delta）"
+    echo "- 共同用例稳态分配合计：$zg_sum_old → $zg_sum_cur 字节（$zg_sum_delta 字节，$zg_sum_pct）"
+    zg_new_n=$(jq -r '.new_zero | length' "$zero_gc_diff")
+    zg_lost_n=$(jq -r '.lost_zero | length' "$zero_gc_diff")
+    zg_reduced_n=$(jq -r '.reduced | length' "$zero_gc_diff")
+    zg_increased_n=$(jq -r '.increased | length' "$zero_gc_diff")
+    if [ "$zg_new_n" -eq 0 ] && [ "$zg_lost_n" -eq 0 ] &&
+      [ "$zg_reduced_n" -eq 0 ] && [ "$zg_increased_n" -eq 0 ]; then
+      echo
+      echo '共同用例的零 GC 状态与稳态分配均无变化。'
+    else
+      echo
+      echo '仅列有变化的共同用例（每表最多 8 条，完整数据见资产 JSON）。'
+      if [ "$zg_new_n" -gt 0 ]; then
+        echo
+        echo "**新进入零 GC（$zg_new_n 项）**"
+        echo
+        echo '| 用例 | 上版状态 | 上版稳态字节 |'
+        echo '| --- | --- | ---: |'
+        emit_zero_gc_transition_rows new_zero
+      fi
+      if [ "$zg_lost_n" -gt 0 ]; then
+        echo
+        echo "**退出零 GC（$zg_lost_n 项）**"
+        echo
+        echo '| 用例 | 本版状态 | 本版稳态字节 |'
+        echo '| --- | --- | ---: |'
+        emit_zero_gc_transition_rows lost_zero
+      fi
+      if [ "$zg_reduced_n" -gt 0 ]; then
+        echo
+        echo "**稳态分配减少（$zg_reduced_n 项）**"
+        echo
+        echo '| 用例 | 上版稳态字节 | 本版稳态字节 | 变化 |'
+        echo '| --- | ---: | ---: | ---: |'
+        emit_zero_gc_change_rows reduced
+      fi
+      if [ "$zg_increased_n" -gt 0 ]; then
+        echo
+        echo "**稳态分配增加（$zg_increased_n 项）**"
+        echo
+        echo '| 用例 | 上版稳态字节 | 本版稳态字节 | 变化 |'
+        echo '| --- | ---: | ---: | ---: |'
+        emit_zero_gc_change_rows increased
+      fi
+    fi
+  fi
+  echo
+  echo "完整读数见 \`$zero_gc_asset\`。"
   echo '<!-- perf-baseline:end -->'
 } >"$summary"
 
 programs_sha256=$(sha256sum "$out_programs" | awk '{ print $1 }')
 artifacts_sha256=$(sha256sum "$out_artifacts" | awk '{ print $1 }')
+jq -n \
+  --arg version "$VERSION" \
+  --arg tag "$tag" \
+  --arg commit "$commit" \
+  --arg compiler_sha256 "$compiler_sha256" \
+  --arg p_name "$programs_asset" \
+  --arg p_sha "$programs_sha256" \
+  --arg prev_version "$prev_version" \
+  --arg prev_assets_release "$prev_assets_release" \
+  --arg timestamp "$timestamp" \
+  --slurpfile zg "$zero_gc_cases" \
+  '{
+    schema: "zero-gc-baseline 1",
+    version: $version,
+    tag: $tag,
+    commit: $commit,
+    compiler_sha256: $compiler_sha256,
+    source: { name: $p_name, sha256: $p_sha },
+    baseline: (if $prev_version == "" then null else { version: $prev_version, tag: ("v" + $prev_version), assets_release: $prev_assets_release } end),
+    timestamp: $timestamp,
+    summary: {
+      total: ($zg[0].cases | length),
+      zero_gc: ([$zg[0].cases[] | select(.status == "zero-gc")] | length),
+      allocates: ([$zg[0].cases[] | select(.status == "allocates")] | length),
+      na: ([$zg[0].cases[] | select(.status == "n/a")] | length)
+    },
+    cases: $zg[0].cases
+  }' >"$out_zero_gc"
+zero_gc_sha256=$(sha256sum "$out_zero_gc" | awk '{ print $1 }')
 if [[ $nproc =~ ^[0-9]+$ ]]; then nproc_json=$nproc; else nproc_json=null; fi
 jq -n \
   --arg version "$VERSION" \
@@ -543,6 +730,8 @@ jq -n \
   --arg a_sha "$artifacts_sha256" \
   --arg a_tag "$artifacts_bench_tag" \
   --arg a_quick "$artifacts_quick" \
+  --arg z_name "$zero_gc_asset" \
+  --arg z_sha "$zero_gc_sha256" \
   --arg p_skipped "$skipped_programs" \
   --arg timestamp "$timestamp" \
   --arg arch "$arch" \
@@ -562,7 +751,8 @@ jq -n \
     baseline: (if $prev_version == "" then null else { version: $prev_version, tag: ("v" + $prev_version), assets_release: $prev_assets_release } end),
     assets: [
       { name: $p_name, sha256: $p_sha },
-      { name: $a_name, sha256: $a_sha }
+      { name: $a_name, sha256: $a_sha },
+      { name: $z_name, sha256: $z_sha }
     ],
     config: {
       programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only", source_tag: $p_tag, skipped: ($p_skipped | split(", ") | map(select(. != ""))) },
@@ -577,7 +767,7 @@ echo "== 性能基线摘要 =="
 cat "$summary"
 
 echo "== 上传 $assets_release 基线资产 ==" >&2
-gh release upload "$assets_release" "$out_programs" "$out_artifacts" --clobber
+gh release upload "$assets_release" "$out_programs" "$out_artifacts" "$out_zero_gc" --clobber
 gh release upload "$assets_release" "$WORK/out/$manifest_name" --clobber
 
 echo "== 更新 $tag Release 说明 ==" >&2
@@ -604,4 +794,4 @@ awk '
 } >"$WORK/notes.md"
 gh release edit "$tag" --notes-file "$WORK/notes.md"
 
-echo "perf-baseline: v$VERSION 完成（programs=$programs_verdict artifacts=$artifacts_verdict）" >&2
+echo "perf-baseline: v$VERSION 完成（programs=$programs_verdict artifacts=$artifacts_verdict zero_gc=$zero_gc_zero/$zero_gc_total）" >&2
