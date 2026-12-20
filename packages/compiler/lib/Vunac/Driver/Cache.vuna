@@ -55,8 +55,11 @@ fixDef rigs tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm rigs tbl 0 ty) sp
 fixCtor : ArgRigs -> HashMap Int Value -> DtCtor -> DtCtor
 fixCtor rigs tbl (DtCtor n fam tele ty sp) = DtCtor n fam tele (fixTerm rigs tbl 0 ty) sp
 
-fixFieldMeta : ArgRigs -> HashMap Int Value -> DtFieldMeta -> DtFieldMeta
-fixFieldMeta rigs tbl (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm rigs tbl 0 fty)
+fixFieldMeta : ArgRigs -> HashMap Int Value -> Int -> DtFieldMeta -> DtFieldMeta
+fixFieldMeta rigs tbl arity (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm rigs tbl (arity + fi) fty)
+
+fixFieldMetas : ArgRigs -> HashMap Int Value -> Int -> List DtFieldMeta -> List DtFieldMeta
+fixFieldMetas rigs tbl arity fields = map (\f => fixFieldMeta rigs tbl arity f) fields
 
 fixData : ArgRigs -> HashMap Int Value -> DtData -> DtData
 fixData rigs tbl (DtData n ps ctors kind viaClasses lin isNewtype fields isRec) =
@@ -68,7 +71,7 @@ fixData rigs tbl (DtData n ps ctors kind viaClasses lin isNewtype fields isRec) 
     viaClasses
     lin
     isNewtype
-    (map (fixFieldMeta rigs tbl) fields)
+    (fixFieldMetas rigs tbl (length ps) fields)
     isRec
 
 -- 投影签名是闭合的 Pi 链（`{p} -> {d} -> <方法类型>`）；字段类型精化在**全部类参数** binder
@@ -143,10 +146,10 @@ ctorsValid : List DtCtor -> Bool
 ctorsValid [] = True
 ctorsValid (c :: rest) = termValidAt 0 (dtCtorType c) && ctorsValid rest
 
--- 字段类型处在外层上下文（只剩族参数）：`arity` 之外的自由变量与负索引都不可重建。
+-- 字段类型处在族参数 + 前序字段的上下文：允许的自由变量深度为 `arity + fieldIndex`。
 fieldsValid : Int -> List DtFieldMeta -> Bool
 fieldsValid arity [] = True
-fieldsValid arity (f :: rest) = termValidAt arity f.dtFieldType && fieldsValid arity rest
+fieldsValid arity (f :: rest) = termValidAt (arity + f.dtFieldIndex) f.dtFieldType && fieldsValid arity rest
 
 datasValid : List DtData -> Bool
 datasValid [] = True
@@ -238,7 +241,7 @@ fieldIssues : Int -> List DtFieldMeta -> String
 fieldIssues arity [] = ""
 fieldIssues arity (f :: rest) =
   let
-    issue = termIssueAt arity f.dtFieldType
+    issue = termIssueAt (arity + f.dtFieldIndex) f.dtFieldType
   in if issue == "" then fieldIssues arity rest else "${f.dtFieldName} field:${issue}"
 
 datasIssue : List DtData -> String

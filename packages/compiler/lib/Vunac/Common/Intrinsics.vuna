@@ -656,6 +656,21 @@ fieldTypeName = langItemText LiFieldTypeName
 export structTypeName : String
 structTypeName = langItemText LiStructTypeName
 
+-- | 依赖对类型 `Prelude.Sigma`（`Sigma : (a : Type) -> (a -> Type) -> Type`）。
+export sigmaTypeName : String
+sigmaTypeName = langItemText LiSigmaTypeName
+
+-- | 依赖对构造子 `Prelude.Sigma.MkSigma`。
+export sigmaCtorName : String
+sigmaCtorName = langItemText LiSigmaCtorName
+
+-- | 依赖对投影 `Prelude.fst` / `Prelude.snd`。
+export sigmaFstName : String
+sigmaFstName = langItemText LiSigmaFstName
+
+export sigmaSndName : String
+sigmaSndName = langItemText LiSigmaSndName
+
 -- | 本地可变状态标记 `Base.Effect.MutOp.MutOp`（裸行条目，不经 `EffLabel` 包装）。
 export mutOpName : String
 mutOpName = langItemText LiMutOpName

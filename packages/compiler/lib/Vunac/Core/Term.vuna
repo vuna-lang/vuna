@@ -806,6 +806,69 @@ mapTermScoped mode depth (TIf c th el) =
   TIf (mapTermScoped mode depth c) (mapTermScoped mode depth th) (mapTermScoped mode depth el)
 mapTermScoped mode depth (TFloat raw) = TFloat raw
 
+-- | 依赖记录字段类型搬到字段选择器作用域（族参数 + `p`）：前序字段变量变成 `p.<field>`
+-- 投影，族参数变量整体后移一位（新 `p` binder 插在参数与字段类型之间）。
+export recordFieldTypeUnderP : Int -> String -> List (String, Rig) -> Int -> Term -> Term
+recordFieldTypeUnderP fieldCount ctor tele arity t =
+  recordFieldMap (128 + 4 * termSize t) fieldCount ctor tele arity 0 t
+
+recordFieldMap : Int -> Int -> String -> List (String, Rig) -> Int -> Int -> Term -> Term
+recordFieldMap fuel fieldCount ctor tele arity depth t =
+  if fuel <= 0 then
+    t
+  else
+    case t of
+      TVar n i sp =>
+        if i < depth then
+          TVar n i sp
+        else
+          let
+            outer = i - depth
+          in if outer < fieldCount then
+               let
+                 j = fieldCount - 1 - outer
+               in TProj (TVar "p" depth spanEmpty) ctor tele (arity + j) j
+             else
+               TVar n (depth + 1 + (outer - fieldCount)) sp
+      TMeta m => TMeta m
+      TGlobal g => TGlobal g
+      TType l => TType l
+      TPi n im r row dom cod =>
+        TPi n im r (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth row) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth dom) (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) cod)
+      TLam n r slot sp body =>
+        let
+          slot2 =
+            case slot of
+              Nothing => Nothing
+              Just (mark, bt, rt) =>
+                Just (mark, mapTermMaybe (\x => recordFieldMap (fuel - 1) fieldCount ctor tele arity depth x) bt, mapTermMaybe (\x => recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) x) rt)
+        in TLam n r slot2 sp (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) body)
+      TApp f a r sp =>
+        TApp (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth f) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth a) r sp
+      TCon c args =>
+        TCon c (map (\p => (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth (firstOf p), secondOf p)) args)
+      TNat n => TNat n
+      TMk c args =>
+        TMk c (map (\p => (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth (firstOf p), secondOf p)) args)
+      TRecord c args =>
+        TRecord c (map (\p => (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth (firstOf p), secondOf p)) args)
+      TProj base c tele0 i fi =>
+        TProj (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base) c tele0 i fi
+      TProjAt base offset fieldTy =>
+        TProjAt (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth offset) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth fieldTy)
+      TRecUpd base c tele0 idxs body =>
+        TRecUpd (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base) c tele0 idxs (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + length tele0) body)
+      TCase s alts =>
+        TCase
+          (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth s)
+          (map (\alt => CaseAlt (caseAltName alt) (caseAltBinders alt) (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + length (caseAltBinders alt)) (caseAltBody alt))) alts)
+      TInt n => TInt n
+      TStr s => TStr s
+      TBool b => TBool b
+      TIf c th el =>
+        TIf (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth c) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth th) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth el)
+      TFloat raw => TFloat raw
+
 export shift : Int -> Int -> Term -> Term
 shift depth amount t = mapTermScoped (MapShift amount) depth t
 

@@ -2582,7 +2582,13 @@ parseAtomBase fuel st =
       PTok (TKw "Type") p => OkC (EVar "Type" (detachedNodeRef $ spanOf st $ advance st), advance st)
       PTok (TSym "(") p =>
         case binderHead (advance st) of
-          Just qn => if piArrowAhead (advance st) then parsePiBinder (fuel - 1) st (firstOf qn) (secondOf qn) False "(" ")" else parseParenAtom (fuel - 1) st
+          Just qn =>
+            if piArrowAhead (advance st) then
+              parsePiBinder (fuel - 1) st (firstOf qn) (secondOf qn) False "(" ")"
+            else if sigmaArrowAhead (advance st) then
+              parseSigmaBinder (fuel - 1) st (firstOf qn) (secondOf qn)
+            else
+              parseParenAtom (fuel - 1) st
           -- `(+)` / `(+ e)` section。`(e op)` 由 parseInfix 的右 section 分支处理。
           Nothing =>
             case sectionOpAt st of
@@ -2702,7 +2708,7 @@ parseParenAtom fuel st =
               st2 = advance st1
             in OkC (EVar (reservedText RsTupleUnit) (detachedNodeRef (spanOf st st2)), st2)
           else
-            Vunac.Common.Check.step (parseExpr (fuel - 1) st1) (\first, st2 => if atSym st2 "," then Vunac.Common.Check.step (parseParenTupleRest (fuel - 1) (advance st2) [first]) (\elems, st3 => Vunac.Common.Check.bind (foldTupleExprs (spanOf st st3) elems) (\e => OkC (e, st3))) else if atSym st2 ":" then Vunac.Common.Check.step (parseExpr (fuel - 1) (advance st2)) (\ty, st3 => Vunac.Common.Check.bind (expectSym st3 ")") (\st4 => OkC (EApp (EVar (reservedText RsAscribe) $ detachedNodeRef $ spanOf st st2) [first, ty] (detachedNodeRef (spanOf st st4)), st4))) else Vunac.Common.Check.bind (expectSym st2 ")") (\st3 => OkC (first, st3)))
+            Vunac.Common.Check.step (parseExpr (fuel - 1) st1) (\first, st2 => if atSym st2 "," then Vunac.Common.Check.step (parseParenTupleRest (fuel - 1) (advance st2) [first]) (\elems, st3 => Vunac.Common.Check.bind (foldTupleExprs (spanOf st st3) elems) (\e => OkC (e, st3))) else if atSym st2 "**" then Vunac.Common.Check.step (parseExpr (fuel - 1) (advance st2)) (\second, st3 => Vunac.Common.Check.bind (expectSym st3 ")") (\st4 => let sp = spanOf st st4 in OkC (EApp (EVar (reservedText RsSigmaPair) (detachedNodeRef sp)) [first, second] (detachedNodeRef sp), st4))) else if atSym st2 ":" then Vunac.Common.Check.step (parseExpr (fuel - 1) (advance st2)) (\ty, st3 => Vunac.Common.Check.bind (expectSym st3 ")") (\st4 => OkC (EApp (EVar (reservedText RsAscribe) $ detachedNodeRef $ spanOf st st2) [first, ty] (detachedNodeRef (spanOf st st4)), st4))) else Vunac.Common.Check.bind (expectSym st2 ")") (\st3 => OkC (first, st3)))
       )
 
 -- 元组剩余元素：进入时已消费逗号；收齐后要求 `)`。
@@ -2808,6 +2814,52 @@ parsePiBinder fuel st qty names implicit openSym closeSym =
                 )
           )
         )
+
+-- Sigma binder：`(x : A) ** B`。只接受单个简单 binder 名，余域用表达式解析。
+parseSigmaBinder : Int -> PState -> Maybe Qty -> List String -> Check (Expr, PState)
+parseSigmaBinder fuel st qty names =
+  if fuel <= 0 then
+    icFuel "parser"
+  else if anyDottedName names then
+    ps0 st PiBinderNameNotSimple
+  else
+    case qty of
+      Just _ => ps1 st (ExpectedToken "single Sigma binder") "single Sigma binder"
+      Nothing =>
+        case names of
+          [binderName] =>
+            Vunac.Common.Check.bind
+              (expectSym st "(")
+              (\st1 =>
+                Vunac.Common.Check.bind (consumeQty st1 qty) (
+                    \st2 =>
+                      Vunac.Common.Check.step (parsePiNames (fuel - 1) st2) (
+                          \names2, st3 =>
+                            Vunac.Common.Check.bind (expectSym st3 ":") (
+                                \st4 =>
+                                  Vunac.Common.Check.step (parseExpr (fuel - 1) st4) (
+                                      \dom, st5 =>
+                                        Vunac.Common.Check.bind (expectSym st5 ")") (
+                                            \st6 =>
+                                              Vunac.Common.Check.bind (expectSym st6 "**") (
+                                                  \st7 =>
+                                                    Vunac.Common.Check.step (parseExpr (fuel - 1) st7) (
+                                                        \cod, st8 =>
+                                                          let
+                                                            sp = spanOf st st8
+                                                            ref = detachedNodeRef sp
+                                                            bsp = spanOf st st8
+                                                            lam = ELam [(binderName, bsp)] cod ref
+                                                          in OkC (EApp (EVar (reservedText RsSigmaType) ref) [dom, lam] ref, st8)
+                                                      )
+                                                )
+                                          )
+                                    )
+                              )
+                        )
+                  )
+              )
+          _ => ps1 st (ExpectedToken "single Sigma binder") "single Sigma binder"
 
 -- | Pi binder 的余域：`->` 后可紧跟箭头效应行（`{r : Row} ->{F | r} B`），也可普通表达式。
 parsePiCod : Int -> PState -> Check (Expr, PState)
@@ -4111,7 +4163,7 @@ parsePatternAtomBase fuel st =
             st2 = advance (advance st)
           in OkC (PCon (reservedText RsTupleUnit) [] (detachedNodeRef (spanOf st st2)), st2)
         else
-          Vunac.Common.Check.step (parsePatternSingle (fuel - 1) (advance st)) (\first, st1 => if atSym st1 "," then Vunac.Common.Check.step (parsePatternTupleRest (fuel - 1) (advance st1) [first]) (\pats, st2 => Vunac.Common.Check.bind (foldTuplePats (spanOf st st2) pats) (\p => OkC (p, st2))) else Vunac.Common.Check.bind (expectSym st1 ")") (\st2 => OkC (first, st2)))
+          Vunac.Common.Check.step (parsePatternSingle (fuel - 1) (advance st)) (\first, st1 => if atSym st1 "," then Vunac.Common.Check.step (parsePatternTupleRest (fuel - 1) (advance st1) [first]) (\pats, st2 => Vunac.Common.Check.bind (foldTuplePats (spanOf st st2) pats) (\p => OkC (p, st2))) else if atSym st1 "**" then Vunac.Common.Check.step (parsePatternSingle (fuel - 1) (advance st1)) (\second, st2 => Vunac.Common.Check.bind (expectSym st2 ")") (\st3 => let sp = spanOf st st3 in OkC (PCon (reservedText RsSigmaPair) [first, second] (detachedNodeRef sp), st3))) else Vunac.Common.Check.bind (expectSym st1 ")") (\st2 => OkC (first, st2)))
       PTok (TSym "[") p => parseListPattern (fuel - 1) st
       -- 闭行结构记录模式 `{ x = a, y = b }`（名字空串 = 匿名，期望类型在精化期定形状）。
       PTok (TSym "{") p =>

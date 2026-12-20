@@ -478,6 +478,21 @@ dottedNameFollowedBy st s =
 export piArrowAhead : PState -> Bool
 piArrowAhead st = piArrowAheadGo 1 st.toksOf
 
+-- | `(x : A) ** B` 的闭括号后是否紧跟 `**`（与 `piArrowAhead` 同形）。
+export sigmaArrowAhead : PState -> Bool
+sigmaArrowAhead st = sigmaArrowAheadGo 1 st.toksOf
+
+sigmaArrowAheadGo : Int -> List PTok -> Bool
+sigmaArrowAheadGo depth [] = False
+sigmaArrowAheadGo depth ((PTok (TSym "(") _) :: rest) = sigmaArrowAheadGo (depth + 1) rest
+sigmaArrowAheadGo depth ((PTok (TSym ")") _) :: rest) =
+  if depth == 1 then sigmaAt rest else sigmaArrowAheadGo (depth - 1) rest
+sigmaArrowAheadGo depth (_ :: rest) = sigmaArrowAheadGo depth rest
+
+sigmaAt : List PTok -> Bool
+sigmaAt ((PTok (TSym "**") _) :: _) = True
+sigmaAt _ = False
+
 piArrowAheadGo : Int -> List PTok -> Bool
 piArrowAheadGo depth [] = False
 piArrowAheadGo depth ((PTok (TSym "(") _) :: rest) = piArrowAheadGo (depth + 1) rest
@@ -765,6 +780,7 @@ isSyntaxSym op =
     "=>" => True
     "<-" => True
     "\\" => True
+    "**" => True
     "." => True
     ".." => True
     "@" => True
