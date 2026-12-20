@@ -2,7 +2,7 @@ name: release
 
 # 手动发版（只允许在 main 上触发）：stage0 → stage1 → stage2 → stage3；断言 stage2 == stage3，
 # stage2 检查当前源码通过，然后打包产物并创建 tag / Release。发布后 anchor job 自动把
-# bootstrap.lock 直推到这一版，不再另开 PR；性能基线由 perf-baseline.yml 异步补挂。
+# bootstrap.lock 直推到这一版，不再另开 PR；性能与零 GC 基线由 perf-baseline.yml 异步补挂。
 on:
   workflow_dispatch:
 
