@@ -186,33 +186,73 @@ wrapLambdas (n :: rest) body =
   ELam [(n, spanEmpty)] (wrapLambdas rest body) (detachedNodeRef spanEmpty)
 
 -- 按列递归。params 是**尚未消耗**的位置名（与剩余模式列一一对应）。该列含内建字面量模式
--- （Int / String）：生成嵌套 if 链——`f 0 = a; f 1 = b; f n = c` → `if pos == 0 then a else
--- if pos == 1 then b else c`；变量/通配 clause 在字面量之后提供 fallback（体按剩余列递归构建）。
+-- （Int / String）：对列里出现的每个字面量生成显式分支——`f 0 = a; f 1 = b; f n = c` →
+-- `if pos == 0 then a else if pos == 1 then b else c`。
+--
+-- 字面量列必须按「该列所有字面量头」分支，不能遇到变量/通配行就把整列剥掉：变量行只有在
+-- 剩余列全部匹配时才命中，后面同列的字面量/构造子行在它剩余列失败后仍然可达。
 litAltExpr : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
 litAltExpr table clauses pos restParams fb fuel =
-  if fuel <= 0 then icFuel "pattern matrix" else litAltExprGo table clauses pos restParams fb fuel
+  if fuel <= 0 then icFuel "pattern matrix" else litAltChain table (litHeads clauses) clauses pos restParams fb fuel
 
-litAltExprGo : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
-litAltExprGo table clauses pos restParams fb fuel =
+-- | 该列所有字面量头（按首次出现顺序去重）。
+litHeads : List (List Pat, Expr) -> List Pat
+litHeads [] = []
+litHeads ((p :: ps, body) :: rest) =
+  case p of
+    PInt _ _ => addLitHead p (litHeads rest)
+    PStr _ _ => addLitHead p (litHeads rest)
+    _ => litHeads rest
+litHeads (([], body) :: rest) = litHeads rest
+
+addLitHead : Pat -> List Pat -> List Pat
+addLitHead p heads = if anyLitHead p heads then heads else p :: heads
+
+anyLitHead : Pat -> List Pat -> Bool
+anyLitHead _ [] = False
+anyLitHead p (q :: rest) = if sameLitPat p q then True else anyLitHead p rest
+
+sameLitPat : Pat -> Pat -> Bool
+sameLitPat (PInt n _) (PInt m _) = n == m
+sameLitPat (PStr s _) (PStr t _) = s == t
+sameLitPat _ _ = False
+
+-- | 字面量分支链：每个字面量 L 的 then 臂收「字面量 == L 的行 + 变量/通配行」，保持原顺序；
+-- 所有字面量都不匹配时落到只由变量/通配行组成的兜底矩阵（没有则要求显式 fallback）。
+litAltChain : List (String, Bool, List (String, Int)) -> List Pat -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
+litAltChain table heads clauses pos restParams fb fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
-    case clauses of
+    case heads of
+      [] => litDefault table clauses pos restParams fb (fuel - 1)
+      lit :: rest =>
+        Vunac.Common.Check.bind
+          (buildColumnExpr table (litBranchClauses lit pos clauses) restParams fb (fuel - 1))
+          (
+            \bodyExpr =>
+              Vunac.Common.Check.bind
+                (litAltChain table rest clauses pos restParams fb (fuel - 1))
+                (\restExpr => OkC (EIf (litTest pos lit) bodyExpr restExpr (detachedNodeRef (patSpan lit))))
+          )
+
+-- 字面量测试表达式：`pos == lit`。
+litTest : String -> Pat -> Expr
+litTest pos lit =
+  EApp
+    (EVar "==" (detachedNodeRef spanEmpty))
+    [EVar pos (detachedNodeRef spanEmpty), litPatExpr lit]
+    (detachedNodeRef (patSpan lit))
+
+-- 字面量都不匹配时的兜底：只保留变量/通配行（剥掉该列并改写头变量名）。
+litDefault : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
+litDefault table clauses pos restParams fb fuel =
+  if fuel <= 0 then
+    icFuel "pattern matrix"
+  else
+    case prepVarColumn pos (filterFallback clauses) of
       [] => tcErr0 fb IntStringCaseNeedsFallback
-      (p :: ps, body) :: rest =>
-        case p of
-          PVar _pname _psp => buildColumnExpr table (prepVarColumn pos clauses) restParams fb (fuel - 1)
-          PWild _psp => buildColumnExpr table (stripFirstCol clauses) restParams fb (fuel - 1)
-          PAs _ _ _ => Vunac.Common.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Common.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
-          PCon _ _ _ => Vunac.Common.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Common.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
-          PInt _ _ => Vunac.Common.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Common.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
-          PStr _ _ => Vunac.Common.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Common.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
-          PRecord _ _ _ => Vunac.Common.Check.bind (litAltExprGo table rest pos restParams fb (fuel - 1)) (\restExpr => Vunac.Common.Check.bind (buildColumnExpr table (litBranchClauses p pos clauses) restParams fb (fuel - 1)) (\bodyExpr => OkC (EIf (EApp (EVar ("==") $ detachedNodeRef $ Span "" 0 0 0 0 0 0) [EVar (pos) (detachedNodeRef (Span "" 0 0 0 0 0 0)), litPatExpr p] $ detachedNodeRef $ patSpan p) bodyExpr restExpr $ detachedNodeRef $ patSpan p)))
-      -- 该字面量分支的子矩阵不只是「当前行 + 剩余列」——同一字面量的后续行与
-      -- 变量/通配行也匹配这个字面量，必须一起进入子矩阵，否则内层列会缺分支
-      -- （`TCon "a" [] => ...; TCon "b" _ => ...; TCon _ _ => ...` 报 missing Cons，
-      -- 且 `f "a" [] = 1; f "a" _ = 2; f _ _ = 3` 会丢掉第二条同字面量分支）。
-      ([], body) :: rest => tcErr0 fb ClauseTooManyPatterns
+      fbs => buildColumnExpr table fbs restParams fb (fuel - 1)
 
 -- 字面量分支的子矩阵：同字面量的行 + 变量/通配行（它们也匹配该字面量），保持原顺序；
 -- 其它字面量的行不匹配这个值。变量/通配行要把该列的头变量改名成 scrutinee 位置名
@@ -529,13 +569,6 @@ allVarHeads (c :: rest) =
   case c of
     (p :: ps, body) => isVarPatD p && allVarHeads rest
     ([], body) => False
-
-stripFirstCol : List (List Pat, Expr) -> List (List Pat, Expr)
-stripFirstCol [] = []
-stripFirstCol (c :: rest) =
-  case c of
-    ([], body) => c :: stripFirstCol rest
-    (p :: ps, body) => (ps, body) :: stripFirstCol rest
 
 -- | 剥掉第一列，并把**每个 clause 自己**的 head 变量改名成位置名。
 --
