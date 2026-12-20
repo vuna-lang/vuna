@@ -271,6 +271,16 @@ fi
 if grep -q 'VUNA_CORE_STATE' "$artifacts_repo/bench/artifact.sh"; then
   artifacts_quick=1
 fi
+# 五包 workspace 之后（alpha.11+）bench/artifacts 的单文件用例位于 workspace 内，
+# 编译器会同时注入 workspace 成员 prelude/base 与自身 vuna home 的内置库，报重复包名/歧义模块。
+# artifacts 改在去掉根 workspace manifest 的临时源树里跑；各包自己的 manifest 保留。
+if [ "$artifacts_repo" = "$REPO" ] && grep -q '"packages/vuna"' "$REPO/vuna.toml" 2>/dev/null; then
+  artifacts_repo="$WORK/art-src"
+  artifacts_bench_tag=$tag
+  mkdir -p "$artifacts_repo"
+  git archive "$tag" | tar -x -C "$artifacts_repo"
+  rm -f "$artifacts_repo/vuna.toml"
+fi
 
 programs_args=(--compiler "$VUNA_BIN" --target native --runs 5 --warmup 2 --json "$out_programs")
 artifacts_args=(--compiler "$VUNA_BIN" --target native --runs 3 --json "$out_artifacts")
