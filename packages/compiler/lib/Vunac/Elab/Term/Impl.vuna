@@ -1061,24 +1061,19 @@ senderCtorNameOf ec canon name =
            c :: _ => Just (dtCtorName c)
            [] => Nothing
 
-globalTypeResultOf : Int -> Ec -> Value -> Maybe (Value, Bool)
+globalTypeResultOf : Int -> Ec -> Value -> Maybe (Value, List Value)
 globalTypeResultOf fuel ec v =
   if fuel <= 0 then
     Nothing
   else
     case forceVal ec v of
-      VPi _ implicit _ _ dom clo =>
+      VPi _ _ _ row _ clo =>
         let
-          hasRow =
-            implicit
-              && (case forceVal ec dom of
-                    VNeutral (NGlobal g _) => g == effRowFamilyName
-                    _ => False)
           rest = applyClosure clo (VNeutral (NVar "_" 0 []))
         in case globalTypeResultOf (fuel - 1) ec rest of
-             Just (res, seenRow) => Just (res, hasRow || seenRow)
+             Just p => Just (firstOf p, addRowValue row (secondOf p))
              Nothing => Nothing
-      _ => Just (v, False)
+      _ => Just (v, [])
 
 entryDefaultFamilyCanon : Ec -> Value -> Maybe String
 entryDefaultFamilyCanon ec entry =
@@ -1111,27 +1106,37 @@ senderPerformExpr globals ec name args expected sp =
         Nothing => Nothing
         Just tyTerm =>
           case globalTypeResultOf 64 ec (eval [] tyTerm) of
-            Just (resTy, True) =>
-              case effRowAndResult resTy of
-                Nothing => Nothing
-                Just p =>
-                  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 (firstOf p) of
-                    Nothing => Nothing
-                    Just shape =>
-                      case rowFirstDefaultFamilyCanon ec (rowEntries shape) of
+            Just p =>
+              let
+                resTy = firstOf p
+                rows = secondOf p
+                rowMaybe =
+                  case rows of
+                    [] =>
+                      case effRowAndResult resTy of
+                        Just q => Just (firstOf q)
                         Nothing => Nothing
-                        Just canon =>
-                          case expectedAmbientPick ec canon expected of
-                            Just (AmbientTagged _) =>
-                              case senderCtorNameOf ec canon name of
-                                Nothing => Nothing
-                                Just ctorName =>
-                                  let
-                                    r = detachedNodeRef sp
-                                    opExpr = if isNilExprList args then EVar ctorName r else EApp (EVar ctorName r) args r
-                                  in Just (EApp (EVar (reservedText RsPerform) r) [opExpr] r)
-                            _ => Nothing
-            _ => Nothing
+                    _ => Just (combineRowValues rows)
+              in case rowMaybe of
+                   Nothing => Nothing
+                   Just rowVal =>
+                     case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 rowVal of
+                       Nothing => Nothing
+                       Just shape =>
+                         case rowFirstDefaultFamilyCanon ec (rowEntries shape) of
+                           Nothing => Nothing
+                           Just canon =>
+                             case expectedAmbientPick ec canon expected of
+                               Just (AmbientTagged _) =>
+                                 case senderCtorNameOf ec canon name of
+                                   Nothing => Nothing
+                                   Just ctorName =>
+                                     let
+                                       r = detachedNodeRef sp
+                                       opExpr = if isNilExprList args then EVar ctorName r else EApp (EVar ctorName r) args r
+                                     in Just (EApp (EVar (reservedText RsPerform) r) [opExpr] r)
+                               _ => Nothing
+            Nothing => Nothing
 
 isNilExprList : List Expr -> Bool
 isNilExprList [] = True
@@ -2568,6 +2573,7 @@ inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
 -- | Pi 余域的类型检查：兼容 `{r : Row} ->{F | r} B`（箭头行直接跟在 Pi binder 后）：
 -- 行与体都在 binder 内（`ctx` 已含该 binder）精化，结果仍是 `Eff row body`。
 -- 此时 `row` 可能引用 binder，不能塞进 TPi 的擦除 row 字段（它在 binder 外求值）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.21): 零参箭头行也改直接余域后删除此过渡。
 checkPiCodFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Span -> Check (Term, Level, Ec)
 checkPiCodFuel fuel globals ctx ec cod sp =
   case arrowRowParts cod of
@@ -2626,17 +2632,14 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                             piRig = if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty
                           in case effRow of
                             Nothing =>
-                              let
-                                outRow =
-                                  case arrowRowParts cod of
-                                    Just _ => directArrowRowMarkerTerm
-                                    Nothing => rowTerm
-                              in OkC (TPi name implicit piRig outRow domTerm codTerm, VType (levelMax domSort codSort), ec2)
+                              -- 零参箭头行余域仍是内核动作 `Eff`（见 checkPiCodFuel），
+                              -- 不需要用 marker row 激活 direct 检查。
+                              OkC (TPi name implicit piRig rowTerm domTerm codTerm, VType (levelMax domSort codSort), ec2)
                             -- `Eff : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
                             Just r =>
                               if levelEq codSort levelZero then
                                 Vunac.Common.Check.bind (checkEffRowValue ec2 sp (evalCtx ctx r)) (
-                                    \_ => OkC (TPi name implicit piRig r domTerm (effCodomainTerm r codTerm sp), VType (levelMax domSort levelZero), ec2)
+                                    \_ => OkC (TPi name implicit piRig r domTerm codTerm, VType (levelMax domSort levelZero), ec2)
                                   )
                               else
                                 let
@@ -2645,19 +2648,6 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                                 in tcTypeMismatch sp expectedSort actualSort
                   )
       )
-
--- | 箭头行的表示：行同时写入 Pi 的擦除 row 字段，并把余域写成 `Eff r B`，使现有
--- 运行时的动作值表示不变；body 侧按 direct style 检查（见 `checkLamFuel`）。
-effCodomainTerm : Term -> Term -> Span -> Term
-effCodomainTerm rowTerm codTerm sp =
-  TApp (TApp (TGlobal effTypeName) (shift 0 1 rowTerm) Rig0 sp) codTerm Rig0 sp
-
--- 零参箭头行（`{r : Row} ->{F | r} B`）的行依赖隐式 binder，不能写入 TPi 的擦除
--- row 字段；用一个合法的 non-Nil 标记行让 checking 侧仍能识别 direct-style 函数体。
--- 行只参与精化期的 direct 激活，函数值比较按余域 `Eff row B` 进行（见 Conv）。
-directArrowRowMarkerTerm : Term
-directArrowRowMarkerTerm =
-  TCon effRowConsCtor [(TGlobal mutOpName, Rig0), (TCon effRowNilCtor [], Rig0)]
 
 -- | 匿名箭头：codomain 上的 `@vuna@arrow@row` 标记给出效应行；没有标记时是普通 Pi。
 -- 显式空行 `{}` 与不写行等价（余域不加 `Eff` 层），也不参与位置检查。
@@ -3099,19 +3089,38 @@ goalSpanOf maybeSp fallback =
     Just s => s
     Nothing => fallback
 
+-- | 应用消费箭头行后，把累积的非空行并成一个动作类型 `Eff rows result`。
+-- 纯调用（所有箭头行都是 Nil）保持直接结果类型。
+combineRowValues : List Value -> Value
+combineRowValues [] = emptyRowValue
+combineRowValues (r :: rest) =
+  case rest of
+    [] => r
+    _ => VNeutral (NGlobal effRowExtendName [r, combineRowValues rest])
+
+addRowValue : Value -> List Value -> List Value
+addRowValue row rows =
+  if isNilRowValueDirect row then rows else append rows [row]
+
+wrapRowResult : List Value -> Value -> Value
+wrapRowResult rows res =
+  case rows of
+    [] => res
+    _ => effTypeValueOf (combineRowValues rows) res
+
 export inferArgsGo : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Ec)
 inferArgsGo fuel globals ctx ec ty args sp hint =
-  inferArgsGoPos fuel globals ctx ec ty args sp hint 0 []
+  inferArgsGoPos fuel globals ctx ec ty args sp hint 0 [] []
 
-inferArgsGoPos : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Int -> List PendingOffset -> Check (List (Term, Rig), Value, Ec)
-inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
+inferArgsGoPos : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Int -> List PendingOffset -> List Value -> Check (List (Term, Rig), Value, Ec)
+inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending rows =
   if fuel <= 0 then
     icFuel "inference"
   else
     let
       forced = forceVal ec ty
     in case forced of
-      VPi name implicit rig _row dom clo =>
+      VPi name implicit rig row dom clo =>
         if implicit then
           case structOffsetBinderParts name of
             Just (targetIdx, label, _seq) =>
@@ -3122,7 +3131,8 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                       TMeta m => m
                       _ => 0
                     po = PendingOffset metaId label targetIdx (Just sp)
-                  in Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx (po :: pending)) (
+                    rows2 = addRowValue row rows
+                  in Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx (po :: pending) rows2) (
                       \p =>
                         case p of
                           (argTerms, resTy, ec3) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec3)
@@ -3138,7 +3148,8 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                           OkC (instTerm, ec1) =>
                             let
                               ty2 = applyClosure clo (evalCtx ctx instTerm)
-                            in Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 ty2 args sp hint explicitIdx pending) (
+                              rows2 = addRowValue row rows
+                            in Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 ty2 args sp hint explicitIdx pending rows2) (
                                 \q =>
                                   case q of
                                     (argTerms, resTy, ec2) => OkC ((::) (instTerm, RigOmega) argTerms, resTy, ec2)
@@ -3148,7 +3159,9 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
               else if isImplicitDomain ctx ec dom then
                 case newMetaAt sp ctx ec of
                   (metaTerm, ec1) =>
-                    Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx pending) (
+                    let
+                      rows2 = addRowValue row rows
+                    in Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 (applyClosure clo (evalCtx ctx metaTerm)) args sp hint explicitIdx pending rows2) (
                         \p =>
                           case p of
                             (argTerms, resTy, ec2) => OkC ((::) (metaTerm, rig) argTerms, resTy, ec2)
@@ -3157,14 +3170,14 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                 tcErr0 sp ImplicitParamKind
         else
           case args of
-            [] => OkC ([], forced, ec)
+            [] => OkC ([], wrapRowResult rows forced, ec)
             a :: rest =>
               let
                 ec0 =
                   case hint of
                     Nothing => ec
                     Just expected =>
-                      if remainingExplicitPis 64 ctx ec forced == length args then
+                      if remainingExplicitPis 64 ctx ec forced == length args && not (piRowEffectful ec forced) then
                         case tryUseHint ctx expected ec forced of
                           Nothing => ec
                           Just ec1 => ec1
@@ -3182,9 +3195,10 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                                       splitPending = splitPendingOffsets explicitIdx pending
                                       matching = firstOf splitPending
                                       remainingPending = secondOf splitPending
+                                      rows2 = addRowValue row rows
                                     in Vunac.Common.Check.bind (resolvePendingOffsetGoals ec1 ctx dom aTerm sp matching) (
                                         \ec2 =>
-                                          Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec2 (applyClosure clo (evalCtx ctx aTerm)) rest sp Nothing (explicitIdx + 1) remainingPending) (
+                                          Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec2 (applyClosure clo (evalCtx ctx aTerm)) rest sp Nothing (explicitIdx + 1) remainingPending rows2) (
                                               \q =>
                                                 case q of
                                                   (argTerms, resTy, ec3) => OkC ((::) (aTerm, argRig) argTerms, resTy, ec3)
@@ -3197,7 +3211,7 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
         case linFunArgs ec forced of
           Just (dom, cod) =>
             case args of
-              [] => OkC ([], forced, ec)
+              [] => OkC ([], wrapRowResult rows forced, ec)
               a :: rest =>
                 Vunac.Common.Check.bind (rigForLinearDomain ec sp "_" (piBinderRig False dom) dom) (
                     \argRig2 =>
@@ -3207,7 +3221,7 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                                 \p =>
                                   case p of
                                     (aTerm, ec1) =>
-                                      Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 cod rest sp Nothing (explicitIdx + 1) pending) (
+                                      Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 cod rest sp Nothing (explicitIdx + 1) pending rows) (
                                           \q =>
                                             case q of
                                               (argTerms, resTy, ec2) => OkC ((::) (aTerm, argRig2) argTerms, resTy, ec2)
@@ -3217,14 +3231,14 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending =
                   )
           Nothing =>
             case args of
-              [] => OkC ([], forced, ec)
+              [] => OkC ([], wrapRowResult rows forced, ec)
               a :: _rest => tcErr0 (exprSpan a) TooManyArgs
       -- `LinFun` 只可能是 `VNeutral`；其余头部（类型 / 值 / 构造子）都不能当函数用，
       -- 统一落到 TooManyArgs。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ =>
         case args of
-          [] => OkC ([], forced, ec)
+          [] => OkC ([], wrapRowResult rows forced, ec)
           a :: _rest => tcErr0 (exprSpan a) TooManyArgs
 
 export deferDictBinderFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> Closure -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Ec)
@@ -4233,6 +4247,17 @@ directIsEffType ec ty =
     Just _ => True
     Nothing => False
 
+-- | 动作值/一阶 handler 的边界：旧式 `Eff r a` 与新的 `() ->{r} a` 箭头行 thunk
+-- 都按动作值传参，direct-style 预处理不自动执行实参。
+directIsActionValueType : Ec -> Value -> Bool
+directIsActionValueType ec ty =
+  if directIsEffType ec ty then
+    True
+  else
+    case forceVal ec ty of
+      VPi _ _ _ row _ _ => not (isNilRowValueDirect row)
+      _ => False
+
 -- | 轻量探针：在当前上下文里试推一个表达式，判断它的结果类型是否是 `Eff`。
 -- 只用来决定 direct-style 里是否需要绑定；推导产生的元变量/解随返回的 Ec 丢弃。
 directProbeAction : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Bool
@@ -4246,18 +4271,24 @@ directProbeAction fuel globals ctx ec expr =
 
 directTypeResultIsEff : Int -> Ec -> Value -> Int -> Bool
 directTypeResultIsEff fuel ec v argsLeft =
+  directTypeResultIsEffSeen fuel ec v argsLeft False
+
+directTypeResultIsEffSeen : Int -> Ec -> Value -> Int -> Bool -> Bool
+directTypeResultIsEffSeen fuel ec v argsLeft seen =
   if fuel <= 0 then
     False
   else
     case forceVal ec v of
-      VPi _ implicit _ _ _ clo =>
-        if implicit then
-          directTypeResultIsEff (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) argsLeft
-        else if argsLeft > 0 then
-          directTypeResultIsEff (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) (argsLeft - 1)
-        else
-          False
-      _ => argsLeft == 0 && directIsEffType ec v
+      VPi _ implicit _ row _ clo =>
+        let
+          seen2 = seen || not (isNilRowValueDirect row)
+        in if implicit then
+             directTypeResultIsEffSeen (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) argsLeft seen2
+           else if argsLeft > 0 then
+             directTypeResultIsEffSeen (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) (argsLeft - 1) seen2
+           else
+             False
+      _ => argsLeft == 0 && (seen || directIsEffType ec v)
 
 directAppHeadIsEff : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Bool
 directAppHeadIsEff fuel globals ctx ec fn args =
@@ -4312,7 +4343,7 @@ directArgActionFlags fuel ec v args =
         case args of
           [] => []
           _ :: rest =>
-            directIsEffType ec dom :: directArgActionFlags (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) rest
+            directIsActionValueType ec dom :: directArgActionFlags (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) rest
     _ => []
 
 directArgFlagHead : List Bool -> Bool
@@ -4601,17 +4632,57 @@ isNothingMaybe Nothing = True
 isNothingMaybe (Just _) = False
 
 -- | 箭头行函数体入口：direct-style 预处理 + 按 `Eff r a` 期望检查。
+isPiExpectedValue : Ec -> Value -> Bool
+isPiExpectedValue ec expected =
+  case forceVal ec expected of
+    VPi _ _ _ _ _ _ => True
+    _ => False
+
+-- | 把累积的箭头行合并成一个行值（无行 = 空行）。
+combineDirectRows : List Value -> Value
+combineDirectRows [] = emptyRowValue
+combineDirectRows (r :: rest) =
+  case rest of
+    [] => r
+    _ => VNeutral (NGlobal effRowExtendName [r, combineDirectRows rest])
+
+-- | 体期望的动作类型：direct 行非空时内部按 `Eff rows expected` 检查
+-- （运行时仍是动作 thunk，保留函数返回动作的旧内核协议；见阶段二 TODO）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.21): 内核动作表示迁移后删除本包装。
+-- 若期望本身已经是 `Eff rows a`（嵌套 continuation 已合成），不再重复包一层。
+directBodyExpected : Ec -> Value -> Value
+directBodyExpected ec expected =
+  case ecDirectRowsOf ec of
+    [] => expected
+    rows =>
+      let
+        combined = combineDirectRows rows
+      in case effRowAndResult (forceVal ec expected) of
+           Just p =>
+             case valueEqFuel 64 (forceVal ec (firstOf p)) (forceVal ec combined) of
+               Just True => expected
+               _ => effTypeValueOf combined expected
+           Nothing => effTypeValueOf combined expected
+
 export checkDirectBodyFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkDirectBodyFuel fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
-  else if ecIsDirect ec then
+  else if isPiExpectedValue ec expected then
+    -- 期望本身仍是函数类型（多 clause 合成的 lambda / 函数值）：由 lambda 检查消费 Pi，
+    -- 不能在函数值外面再包一层动作。
+    checkEFuel (fuel - 1) globals ctx (ecSetDirect ec False) expr expected
+  else if ecIsDirect ec || not (isNilListV (ecDirectRowsOf ec)) then
     let
       out = directTransformFuel fuel globals ctx (ecSetDirect ec False) 0 expr
       ec1 = ecSetDirect ec False
-    in checkEFuel (fuel - 1) globals ctx ec1 out.dsExpr expected
+    in checkEFuel (fuel - 1) globals ctx ec1 out.dsExpr (directBodyExpected ec1 expected)
   else
     checkEFuel (fuel - 1) globals ctx ec expr expected
+
+isNilListV : List a -> Bool
+isNilListV [] = True
+isNilListV _ = False
 
 export checkLetFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Binding -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
 checkLetFuel fuel globals ctx ec binds body rec_ expected sp =
@@ -5207,6 +5278,23 @@ remainingExplicitPis fuel ctx ec v =
           Just (_dom, cod) => 1 + remainingExplicitPis (fuel - 1) ctx ec cod
           Nothing => 0
 
+-- | 函数链后续是否携带非空箭头行（direct 效应函数不能把期望 Eff 直接 hint 给结果 meta）。
+piRowEffectful : Ec -> Value -> Bool
+piRowEffectful ec v = piRowEffectfulFuel 64 ec v
+
+piRowEffectfulFuel : Int -> Ec -> Value -> Bool
+piRowEffectfulFuel fuel ec v =
+  if fuel <= 0 then
+    True
+  else
+    case forceVal ec v of
+      VPi _ _ _ row _ clo =>
+        if not (isNilRowValueDirect row) then
+          True
+        else
+          piRowEffectfulFuel (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 [])))
+      _ => False
+
 -- 残余结果 meta 头 + 期望刚性头时，先把剩余显式 binder 用**新鲜 meta** 实例化取残余
 -- 结果，再 conv 期望类型；成功就把这次 early solve 带回（`?m`/`?b` 同时解出），失败丢弃
 -- 整份快照，调用方照常检查实参。
@@ -5763,20 +5851,20 @@ inferLamFuel fuel globals ctx ec names body sp =
               )
           _ => icInternal "newMetaAt did not return a meta"
 
--- | 若箭头余域是 `Eff row b`，取出绑定子作用域里的行项。
-effCodomainRowOfTerm : Term -> Maybe Term
-effCodomainRowOfTerm (TApp (TApp (TGlobal g) rowArg _ _) _ _ _) =
-  if g == effTypeName then Just rowArg else Nothing
-effCodomainRowOfTerm _ = Nothing
+-- | 推断出的余域若还是过渡形态 `Eff row b`，拆出（行项，直接结果 b）。
+effCodomainPartsOfTerm : Term -> Maybe (Term, Term)
+effCodomainPartsOfTerm (TApp (TApp (TGlobal g) rowArg _ _) bodyArg _ _) =
+  if g == effTypeName then Just (rowArg, bodyArg) else Nothing
+effCodomainPartsOfTerm _ = Nothing
 
--- | 把推断出的 λ 类型里最后一个箭头补上箭头行字段；外层箭头行保持为空。
+-- | 把推断出的 λ 类型里最后一个箭头补上箭头行字段并把过渡 `Eff` 余域还原成直接结果。
 patchInferredArrowRow : Term -> Term
 patchInferredArrowRow (TPi n im rig row dom cod) =
   case cod of
     TPi _ _ _ _ _ _ => TPi n im rig row dom (patchInferredArrowRow cod)
     _ =>
-      case effCodomainRowOfTerm cod of
-        Just rowAtBinder => TPi n im rig (shift 0 (-1) rowAtBinder) dom cod
+      case effCodomainPartsOfTerm cod of
+        Just p => TPi n im rig (shift 0 (-1) (firstOf p)) dom (secondOf p)
         Nothing => TPi n im rig row dom cod
 patchInferredArrowRow t = t
 
@@ -5801,11 +5889,21 @@ export checkLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, S
 checkLamFuel fuel globals ctx ec names body expected sp =
   let
     keep = ecIsDirect ec
-  in Vunac.Common.Check.bind (checkLamFuelGo fuel globals ctx ec names body expected sp) (
+    keepRows = ecDirectRowsOf ec
+    ecStart = ecSetDirectRows ec []
+  in Vunac.Common.Check.bind (checkLamFuelGo fuel globals ctx ecStart names body expected sp) (
       \p =>
         case p of
-          (term, ec1) => OkC (term, ecSetDirect ec1 keep)
+          (term, ec1) => OkC (term, ecSetDirectRows (ecSetDirect ec1 keep) keepRows)
     )
+
+-- | λ 槽类型补回内核动作层：箭头行非空时 lambda 返回 `Eff row result`（旧 thunk 协议）。
+lambdaSlotResult : Value -> Value -> Value
+lambdaSlotResult row expected =
+  if isNilRowValueDirect row then
+    expected
+  else
+    effTypeValueOf row expected
 
 checkLamFuelGo : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
 checkLamFuelGo fuel globals ctx ec [] body expected sp =
@@ -5819,7 +5917,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
     in case forced of
       VPi pname implicit rig row dom clo =>
         let
-          ecDir = ecSetDirect ec (ecIsDirect ec || rowNeedsDirect ec row)
+          ecDir = if implicit && piZeroArgArrowDirect ec dom clo then ecSetDirect ec True else ecPushPiRow ec row
         in if implicit then
           if isDictDomain ec dom || isImplicitDomain ctx ec dom then
             let
@@ -5829,10 +5927,11 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
               v = freshVarValue pname lvl
               ctx2 = ctxBindValue pname dom ctx
               expected2 = applyClosure clo v
+              slotRes = lambdaSlotResult row expected2
             in Vunac.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecDir ((name, nameSp) :: rest) body expected2 sp) (
                 \p =>
                   case p of
-                    (inner, ec1) => OkC (TLam pname rig (lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) expected2) spanEmpty inner, ec1)
+                    (inner, ec1) => OkC (TLam pname rig (lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) slotRes) spanEmpty inner, ec1)
               )
           else
             tcErr0 sp ImplicitParamKind
@@ -5843,6 +5942,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
             ctx2 = ctxBindValue name dom ctx
             ecA = recordBinderAt name nameSp ctx2 ecDir
             expected2 = applyClosure clo v
+            slotRes = lambdaSlotResult row expected2
           in Vunac.Common.Check.bind (rigForLinearDomain ec sp name rig dom) (
               \lamRig =>
                 Vunac.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body expected2 sp) (
@@ -5857,7 +5957,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                             -- 普通 Pi 位置：保留旧的保守位置检查（`Elab.Usage.checkDefCapture`）。
                             -- do 块的 bind 续延 λ 会捕获线性 `k`，这里不能直接拒绝；
                             -- 类型定向的 `LinFun` 路径在下面的 `VNeutral` 分支单独处理。
-                            slot0 = lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) expected2
+                            slot0 = lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) slotRes
                             slot = if ctxHasLinear ec ctx then if termHasOuterLinear ec ctx2 inner then markLamLinear slot0 else slot0 else slot0
                           in OkC (TLam name lamRig slot nameSp inner2, ec1)
                   )

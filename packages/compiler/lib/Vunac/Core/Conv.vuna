@@ -256,6 +256,33 @@ convFuel fuel defs sols depth a b =
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 y2
 
+isEffValue : Value -> Bool
+isEffValue (VNeutral (NGlobal g (_ :: _ :: _))) = g == effTypeName
+isEffValue _ = False
+
+rowIsEmptyConv : Value -> Bool
+rowIsEmptyConv (VCon c args) = c == effRowNilCtor && isNilList args
+rowIsEmptyConv _ = False
+
+-- | 过渡兼容：纯函数（空行 + 元变量余域）对 direct 箭头行函数，优先把元变量解成旧式
+-- `Eff row cod`，失败再按纯函数提升（直接余域）比较。
+convPiBridgeCod : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Value -> Check Sols
+convPiBridgeCod fuel defs sols depth pureCod rowEff codEff =
+  let
+    wrapped = VNeutral (NGlobal effTypeName [rowEff, codEff])
+  in case convFuel fuel defs sols depth pureCod wrapped of
+       OkC s => OkC s
+       ErrC _ => convFuel fuel defs sols depth pureCod codEff
+
+-- | Pi 的有效（效应行，直接余域）：旧余域是 `Eff row cod` 时把它折回 row/cod。
+-- BOOTSTRAP-TODO(0.1.0-alpha.21): 删除旧式 `Eff` 余域后只保留直接余域分支。
+effPiParts : Value -> Value -> (Value, Value)
+effPiParts row cod =
+  case cod of
+    VNeutral (NGlobal g (rowE :: codE :: _)) =>
+      if g == effTypeName then (rowE, codE) else (row, cod)
+    _ => (row, cod)
+
 convBothFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
 convBothFuel fuel defs sols depth a b =
   if fuel <= 0 then
@@ -266,20 +293,37 @@ convBothFuel fuel defs sols depth a b =
         case b of
           VType j => if levelEq i j then OkC sols else mismatchAt depth a b
           _ => mismatchAt depth a b
-      -- 过渡表示下箭头行有两个载体：`TPi` 的擦除 row 字段（direct-style 检查用）与
-      -- `Eff r b` 余域（运行时语义用）。旧的 monadic 函数 `a -> Eff r b` 写 row 为空，
-      -- 与 `a ->{r} b` 的运行时表示相同；比较函数值时以余域为准，忽略 row 字段，让
-      -- 两种写法在迁移期可直接互传。
-      VPi name implicit _rig _row dom cod =>
+      -- 箭头行统一表示：`TPi` 的擦除 row 字段携带效应行，余域直接是结果类型。
+      -- 旧式显式 `A -> Eff r B` 的 row 为空、余域是 `Eff` 应用，二者不再按余域互认。
+      -- BOOTSTRAP-TODO(0.1.0-alpha.21): 删除旧式显式 `Eff` 兼容路径后行比较只剩集合语义。
+      -- 过渡兼容：旧式 `A -> Eff row B`（含零参箭头行的 marker row）与新式
+      -- `A ->{row} B` 看成同一个函数类型（有效 row + 直接余域）。阶段二删掉旧余域后
+      -- 只剩右侧形态。
+      VPi name implicit _rig row dom cod =>
         case b of
-          VPi _name2 implicit2 _rig2 _row2 dom2 cod2 =>
+          VPi _name2 implicit2 _rig2 row2 dom2 cod2 =>
             if implicit == implicit2 then
-              Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols depth dom dom2) (
-                  \sols2 =>
-                    let
-                      v = freshVar name depth
-                    in convFuel (fuel - 1) defs sols2 (depth + 1) (applyClosure cod v) (applyClosure cod2 v)
-                )
+              let
+                v = freshVar name depth
+                pA = effPiParts row (applyClosure cod v)
+                pB = effPiParts row2 (applyClosure cod2 v)
+                rowA = firstOf pA
+                codA = secondOf pA
+                rowB = firstOf pB
+                codB = secondOf pB
+              in Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols depth dom dom2) (
+                   \sols2 =>
+                     if rowIsEmptyConv rowA && rowIsEmptyConv rowB then
+                       convFuel (fuel - 1) defs sols2 (depth + 1) codA codB
+                     else if rowIsEmptyConv rowA then
+                       convPiBridgeCod (fuel - 1) defs sols2 (depth + 1) codA rowB codB
+                     else if rowIsEmptyConv rowB then
+                       convPiBridgeCod (fuel - 1) defs sols2 (depth + 1) codB rowA codA
+                     else
+                       Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols2 depth rowA rowB) (
+                           \sols3 => convFuel (fuel - 1) defs sols3 (depth + 1) codA codB
+                         )
+                 )
             else
               mismatchAt depth a b
           _ => mismatchAt depth a b
