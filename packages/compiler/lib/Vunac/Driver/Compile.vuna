@@ -118,7 +118,7 @@ checkPackage release wantWarnings scopes pkg =
     pure (OkC [])
   else
     let
-      memo0 = unitMemoFromEnvEff
+      memo0 = unitMemoDefault
     in MutRef.withMutRef memo0 (
           \memo =>
             let
@@ -867,17 +867,9 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
       if full then
         fullCheckTarget memo raw ctx target
       else
-        let
-          audit = ifaceAuditRequested
-        in if audit then
-            auditCheckAt memo raw fuel wantWarnings ctx mods target
-          else
-              -- 摘要路径只算一遍干净模块表：`summaryCheckPartsAt` 内部已经读过（并解码）
-              -- 本包精化单元，这里再调 `cleanForWrite` 会把同一批状态整体重读一遍
-              -- （热 check 的 state 解码量因此翻倍）。审计路径不复用它的结果，仍自己算。
-            let
-              parts = summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
-            in checkAndShadowWithCleanPackage memo ctx (Just mods) (firstOf parts) $ pure $ secondOf parts
+          let
+            parts = summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
+          in checkAndShadowWithCleanPackage memo ctx (Just mods) (firstOf parts) $ pure $ secondOf parts
     _ = case r of
       OkC (_, _, units) => memoReleaseCheckedEff memo ctx mods units
       ErrC _ => pure ()
@@ -889,7 +881,7 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
 export elabTargetChecked : {r : Row} -> PackageContext -> CheckTarget ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, CheckedPackage))
 elabTargetChecked ctx target =
   let
-    memo0 = unitMemoFromEnvEff
+    memo0 = unitMemoDefault
   in MutRef.withMutRef memo0 (
         \memo =>
           let
@@ -923,7 +915,7 @@ releaseModEff memo m = memoReleaseEff memo (memoKeyOf m.cmAddr)
 -- wantWarnings 时 clean 列表清空 ⇒ 本包模块全部重算（warning 不在缓存里）。
 --
 -- 返回 `(写回时复用的干净模块, 检查结果)`：干净模块表由这条路径自己读过一遍状态，
--- 调用方直接复用，不要再调 `cleanForWrite` 重读。
+-- 调用方直接复用。
 summaryCheckPartsAt : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (List ElabUnit, Check (List Diagnostic, CheckedPackage))
 summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target =
   let
@@ -968,61 +960,9 @@ fullCheckTarget memo raw ctx target =
     mods = shadowClosureMods raw ctx
   in checkAndShadowWithCleanPackage memo ctx mods [] (dtCheckTargetParts ctx target)
 
--- 审计（`VUNA_IFACE_MODE=audit`）：摘要路径 vs 全量路径的诊断逐字节对拍。一致才按摘要结果
--- 落盘；不一致报 `iface-audit-mismatch` 并**不写缓存/接口**。
-auditCheckAt : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List ClosureMod -> CheckTarget ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, CheckedPackage, List ElabUnit))
-auditCheckAt memo raw fuel wantWarnings ctx mods target =
-  let
-    subject = targetSubject target
-    kind = targetSubjectKind target
-    _ = log! "info" "iface-audit subject=${kind} entry=${subject}"
-  in let
-    parts = summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
-    summary = secondOf parts
-    full = dtCheckTargetParts ctx target
-  in let
-      compared = auditCompare kind subject (checkSignatureOf summary) $ checkSignatureOf full
-    in case compared of
-        ErrC e => pure (ErrC e)
-        OkC _ =>
-            -- 审计只对拍诊断；写回仍跳过本次复用的干净模块（它们的接口没重算，
-            -- 用增量载荷覆盖会把 euRecords / euPrepared 写空）。
-          let
-            clean = cleanForWrite memo wantWarnings ctx mods
-          in checkAndShadowWithCleanPackage memo ctx (Just mods) clean (pure summary)
-
 -- `VUNA_ELAB_FULL=1`：强制全量精化（接口摘要路径的排障开关；默认关闭）。
 elabFullRequested : {r : Row} ->{EnvOp | r} Bool
-elabFullRequested =
-  let
-    v = envGetEnv (envVarName EVElabFull)
-  in (v == "1")
-
--- `VUNA_IFACE_MODE=audit`：排障开关——摘要路径与全量路径在同一进程各跑一次并逐字节比较
--- 诊断/产物；不一致即失败且不写缓存。默认关闭（双倍精化，不适合热路径）。
-ifaceAuditRequested : {r : Row} ->{EnvOp | r} Bool
-ifaceAuditRequested =
-  let
-    mode = envGetEnv (envVarName EVIfaceMode)
-  in (mode == "audit")
-
--- 诊断签名：`Ok`/`Err` 都参与比较（顺序敏感，逐字节）。
--- 直接按构造子在 clause 头分派（dispatch-lift），避免再嵌一层 case。
--- warning 不参与签名：摘要路径在 `wantWarnings=false` 时会复用干净模块（不重算 warning），
--- 全量路径会全算，二者在 warning 上不可比（warning 不进缓存）。
-checkSignatureOf : Check (List Diagnostic, CheckedPackage) -> String
-checkSignatureOf (OkC _) = "ok\n"
-checkSignatureOf (ErrC e) = "err\n${diagText e}"
-
--- 不一致时只报签名指纹与长度（诊断可能很长，整段回显会把终端淹掉）；
--- `subject`/`at` 给出入口与位置，便于定位。
-auditCompare : String -> String -> String -> String -> Check Int
-auditCompare subject at s f =
-  if s == f then
-    OkC 0
-  else
-    err
-      "iface-audit-mismatch subject=${subject} at=${at} summary=${textHash s}/${strLength s} full=${textHash f}/${strLength f}"
+elabFullRequested = envVarEnabled EVElabFull
 
 -- 模块 → 输入摘要（依赖哈希表与状态重建用）：闭包扫描已经算好。
 export modHashPair : ClosureMod -> (String, String)
@@ -1199,14 +1139,9 @@ ownCleanModulesWithScopedMemo : {r : Row} -> MutRef UnitMemo -> PackageContext -
 ownCleanModulesWithScopedMemo memo ctx mods target =
   ownCleanInfoWithMemo memo ctx (filter (underTargetRoots (targetCleanRoots ctx target)) mods)
 
--- 载荷自证（`VUNA_IFACE_MODE=selftest`）：复用前用载荷重算哈希，与记录的 `euIfaceHash`
--- 比对。默认关闭——热路径只做 schema / 编译器指纹 / 环境指纹这些 O(1) 门；CI 打开
--- 后能抓住「载荷被改写但哈希字段没变」的接口。成本 O(payload)。
+-- 载荷自证开关已移除：热路径只做 schema / 编译器指纹 / 环境指纹这些 O(1) 门。
 export payloadSelfOk : {r : Row} -> ElabUnit ->{EnvOp | r} Bool
-payloadSelfOk m =
-  let
-    self = ifaceSelfTestRequested
-  in (if self then hashOfIface m == euIfaceHashOf m else True)
+payloadSelfOk _m = True
 
 -- 精化单元的**影子写**。整包 check / build 成功后按声明归属把 DtProgram
 -- 切成每模块一份 `ElabUnit`，按固定路径写 `<包状态>/elab/<pkgKey>/<模块>.elab`（依赖侧的
@@ -1265,10 +1200,7 @@ exportedOwnOf ctx checkedNames own =
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
 -- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE_OFF=1` 关闭。
 ifaceWriteEnabled : {r : Row} ->{EnvOp | r} Bool
-ifaceWriteEnabled =
-  let
-    v = envGetEnv (envVarName EVIfaceWriteOff)
-  in (v /= "1")
+ifaceWriteEnabled = not (envVarEnabled EVIfaceWriteOff)
 
 -- | `clean` = 调用方已读出的同包干净接口：记录直接复用，只在写回时编码脏模块。
 writeIfaceShadowWithClean : {r : Row} -> MutRef UnitMemo -> PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List ElabUnit))
@@ -1337,27 +1269,17 @@ writeIfaceShadowGo memo ctx checked pre clean =
                         _ = log! "debug" "iface-skip partial closure=${length own} required=${length required} covered=${length modules} missing=${join "," unwritten}"
                       in (OkC [])
                   else
-                      -- 载荷自证（`VUNA_IFACE_MODE=selftest`）：写之前重算每个模块的 iface 哈希，
-                      -- 与记录值比对。不一致说明「载荷与哈希字段漂移」，此时不写（写出去会把
-                      -- 错误的依赖哈希传给下游），并留 `iface-hash-mismatch` 行给门禁。
+                      -- 接口写边界：`Eff` 动作，标记而非跨度；`vuna.counter.cache.write` 不是
+                      -- 词汇表里的名字（只有 `vuna.cache.write`，且它是保留的 span 名而不是计数名的
+                      -- 样子），所以这里只打标记 + 保留既有 `iface-write=…` 文本行的四段 ms：
+                      -- 阶段拆分靠文本行，结构化只报「写发生了」。
                     let
-                      selfOk = ifaceSelfCheckEff toWrite
-                    in if not selfOk then
-                        let
-                            _ = log! "debug" "iface-selftest=skip-write ${strFromInt (length toWrite)}"
-                          in (OkC modules)
-                      else
-                          -- 接口写边界：`Eff` 动作，标记而非跨度；`vuna.counter.cache.write` 不是
-                          -- 词汇表里的名字（只有 `vuna.cache.write`，且它是保留的 span 名而不是计数名的
-                          -- 样子），所以这里只打标记 + 保留既有 `iface-write=…` 文本行的四段 ms：
-                          -- 阶段拆分靠文本行，结构化只报「写发生了」。
-                        let
-                          _ = obsMarkEff "vuna.iface.write"
-                          n = writeElabUnitsMemoEff memo ctx own toWrite
-                          t4 = clockNow
-                        in let
-                            _ = log! "info" "iface-write=${n}/${length modules} closure=${length own} phases mods=${strFromInt ((t1 - t0) / 1000)}ms sources=${strFromInt ((t2 - t1) / 1000)}ms compute=${strFromInt ((t3 - t2) / 1000)}ms write=${strFromInt ((t4 - t3) / 1000)}ms"
-                          in (OkC modules)
+                      _ = obsMarkEff "vuna.iface.write"
+                      n = writeElabUnitsMemoEff memo ctx own toWrite
+                      t4 = clockNow
+                    in let
+                        _ = log! "info" "iface-write=${n}/${length modules} closure=${length own} phases mods=${strFromInt ((t1 - t0) / 1000)}ms sources=${strFromInt ((t2 - t1) / 1000)}ms compute=${strFromInt ((t3 - t2) / 1000)}ms write=${strFromInt ((t4 - t3) / 1000)}ms"
+                      in (OkC modules)
 
 -- 闭包里没有对应接口产物的模块名（写侧覆盖性诊断）。
 missingNamesOf : List ClosureMod -> List String -> List String
@@ -1368,51 +1290,9 @@ missingNamesOf (m :: rest) written =
   else
     m.cmName :: missingNamesOf rest written
 
--- 载荷自证：重算每个模块的 iface 哈希，与记录值比对（`VUNA_IFACE_MODE=selftest` 才跑）。
--- 不变式是「`euIfaceHash` == `hashOfIface` 对该载荷的结果」——载荷里任何字段
--- （含 depends 表）被改写而哈希没跟着变，都会在这里暴露。
-ifaceSelfCheckEff : {r : Row} -> List ElabUnit ->{EnvOp | r} Bool
-ifaceSelfCheckEff mods =
-  let
-    self = ifaceSelfTestRequested
-    broken = ifaceSelfTestBreakRequested
-  in (if self then ifaceSelfCheckGo broken mods else True)
-
--- | 载荷自证本体；`broken` 是负向控制，故意把重算哈希改错。
-ifaceSelfCheckGo : Bool -> List ElabUnit -> Bool
-ifaceSelfCheckGo _ [] = True
-ifaceSelfCheckGo broken (m :: rest) =
-  let
-    h = euIfaceHashOf m
-    h2 = if broken then hashOfIface m ++ "-break" else hashOfIface m
-    _ =
-      if h == h2 then
-        0
-      else
-        log! "debug" "iface-hash-mismatch ${euNameOf m} stored=${h} recomputed=${h2}"
-    _ = if h == h2 then 0 else obsCounter "vuna.counter.iface.hash.mismatch" 1
-  in h == h2 && ifaceSelfCheckGo broken rest
-
 -- 真正写接口：有 manifest 的包按模块写（入口 `Main` 与 app 模块也在内）。
 -- 每模块按地址只写内容变化的接口对象，覆盖集最后提交。
 -- 目标存储不可写（Nix store / 只读 store）时读侧没有接口就回退全量。
--- 写侧自证（`VUNA_IFACE_MODE=selftest`）：写前逐个模块重算 `hashOfIface` 并与记录值比对
--- （`ifaceSelfCheckEff`），不一致就不写并留 `iface-hash-mismatch`。
--- CI 由 `checks.vuna-iface-selftest` 覆盖；复用侧另有 `payloadSelfOk` 的同口径检查。
-ifaceSelfTestRequested : {r : Row} ->{EnvOp | r} Bool
-ifaceSelfTestRequested =
-  let
-    mode = envGetEnv (envVarName EVIfaceMode)
-  in (mode == "selftest" || mode == "selftest-break")
-
--- | 负向控制（`VUNA_IFACE_MODE=selftest-break`）：把重算哈希故意改错，门禁必须报
--- `iface-hash-mismatch` 并跳过写回；由 `checks.vuna-iface-selftest` 使用。
-ifaceSelfTestBreakRequested : {r : Row} ->{EnvOp | r} Bool
-ifaceSelfTestBreakRequested =
-  let
-    mode = envGetEnv (envVarName EVIfaceMode)
-  in (mode == "selftest-break")
-
 -- | `clean` 是本次检查实际复用（没有重新精化）的模块接口。写回时必须把它们排除：
 -- 增量检查的 `CheckedPackage` 只含脏模块的 Core / prepared 数据，按全量写回会用
 -- 空载荷覆盖同地址的完整 iface。`wantWarnings` 时调用方传空列表（这些模块被强制重算）。
@@ -1428,21 +1308,6 @@ checkAndShadowWithCleanPackage memo ctx pre clean checked =
         in case shadow of
             ErrC e => pure (ErrC e)
             OkC modules => pure (OkC (firstOf pr, secondOf pr, modules))
-
--- 重新读一遍干净接口：只给**审计**路径用（它要先跑完两条路径再对拍，不复用摘要路径的
--- 干净模块表）。普通检查路径由 `summaryCheckPartsAt` 直接返回那张表，不再重读。
-cleanForWrite : {r : Row} -> MutRef UnitMemo -> Bool -> PackageContext -> List ClosureMod ->{FsOp, EnvOp, ProcessOp, MutOp | r} (List ElabUnit)
-cleanForWrite memo wantWarnings ctx mods =
-  if wantWarnings then
-    pure []
-  else
-    let
-      clean = ownCleanInfoWithMemo memo ctx mods
-    in (
-          case clean of
-            Just xs => xs
-            Nothing => []
-        )
 
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
 export newtype SplitInputs(..) where

@@ -33,7 +33,7 @@ import Test.Report
 export runCaseModule : {r : Row} -> String -> String -> List Case ->{ConsoleOp, ClockOp, FsOp, ProcessOp, EnvOp | r} String
 runCaseModule caseKey casePrefix cases =
   let
-    explain = envFlag "VUNA_CASE_EXPLAIN"
+    explain = envFlag TEVCaseExplain
   in if explain then
       let
         _ = printInnerCases casePrefix cases
@@ -41,10 +41,10 @@ runCaseModule caseKey casePrefix cases =
     else
       let
         env = readRunEnv (caseDirKey caseKey)
-        filters = envLines "VUNA_CASE_FILTERS"
-        caseFilters = envLines "VUNA_CASE_CASES"
-        failFast = envFlag "VUNA_CASE_FAIL_FAST"
-        strictSkips = envFlag "VUNA_CASE_STRICT_SKIPS"
+        filters = envLines TEVCaseFilters
+        caseFilters = envLines TEVCaseCases
+        failFast = envFlag TEVCaseFailFast
+        strictSkips = envFlag TEVCaseStrictSkips
         caseMode = not (listEmpty caseFilters)
         innerFilters = if caseMode then caseFilters else filters
         opts = { defaultOpts | optsFilters = innerFilters, optsFailFast = failFast, optsStrictSkips = strictSkips }
@@ -73,7 +73,7 @@ runCaseModule caseKey casePrefix cases =
 export runCaseBundle : {r : Row} -> List (String, String, List Case) ->{ConsoleOp, ClockOp, FsOp, ProcessOp, EnvOp | r} String
 runCaseBundle entries =
   let
-    which = envGetEnv "VUNA_CASE_MODULE"
+    which = readTestEnvVar TEVCaseModule
   in case bundleEntryOf which entries of
       Just (key, prefix, cases) => runCaseModule key prefix cases
       Nothing =>
@@ -107,7 +107,7 @@ printInnerCase prefix c =
 prepareInnerResults : {r : Row} -> Int ->{FsOp, EnvOp | r} Unit
 prepareInnerResults total =
   let
-    path = envGetEnv "VUNA_CASE_RESULTS"
+    path = readTestEnvVar TEVCaseResults
   in if path == "" then
       pure MkUnit
     else
@@ -120,7 +120,7 @@ prepareInnerResults total =
 innerSink : {r : Row} -> CaseResult ->{FsOp, EnvOp | r} Unit
 innerSink r =
   let
-    path = envGetEnv "VUNA_CASE_RESULTS"
+    path = readTestEnvVar TEVCaseResults
   in if path == "" then
       pure MkUnit
     else
@@ -144,8 +144,8 @@ readRunEnv : {r : Row} -> String ->{EnvOp | r} Env
 readRunEnv caseKey =
   let
     tmpBase = envGetEnv "TMPDIR"
-    storeEnv = envGetEnv "VUNA_PKG_STATE"
-    repoEnv = envGetEnv "VUNA_SUITE_ROOT"
+    storeEnv = readTestEnvVar TEVPkgState
+    repoEnv = readTestEnvVar TEVSuiteRoot
     tmpRoot = if tmpBase == "" then "/tmp" else tmpBase
     tmp = "${tmpRoot}/case-${caseKey}"
     store = if storeEnv == "" then "${tmpRoot}/store" else storeEnv
@@ -154,17 +154,17 @@ readRunEnv caseKey =
   in (mkEnv tmp store baseDir repo)
 
 -- | 读一个换行分隔的多值环境变量。
-envLines : {r : Row} -> String ->{EnvOp | r} (List String)
+envLines : {r : Row} -> TestEnvVar ->{EnvOp | r} (List String)
 envLines key =
   let
-    raw = envGetEnv key
+    raw = readTestEnvVar key
   in (if raw == "" then [] else filter (\line => not (line == "")) (split "\n" raw))
 
 -- | 读一个布尔环境变量（`"1"` = true）。
-envFlag : {r : Row} -> String ->{EnvOp | r} Bool
+envFlag : {r : Row} -> TestEnvVar ->{EnvOp | r} Bool
 envFlag key =
   let
-    raw = envGetEnv key
+    raw = readTestEnvVar key
   in (raw == "1")
 
 -- | 给 inner case 名 加模块前缀（空前缀 = 原样）。

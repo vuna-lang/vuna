@@ -6,6 +6,8 @@
 
 import Base
 import Vunac.Common.Check
+import Vunac.Common.EnvVar
+import Apps.EnvVar
 import Vunac.Common.Walk
 import Vunac.Common.Store
 import Vunac.Tool.Build
@@ -573,10 +575,10 @@ warmBaseStore env =
     else
       let
         exe = EffEnv.envExecPath
-        declared = EffEnv.envGetEnv "VUNAC"
-        fallback = EffEnv.envGetEnv "VUNA"
+        declared = readToolEnvVar TEVunac
+        fallback = readToolEnvVar TEVVuna
         compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
-        _ = EffProcess.childRunIn env.envRepo ["env", "VUNA_PKG_STATE=${env.envStore}", compiler, "elab", env.envBase]
+        _ = EffProcess.childRunIn env.envRepo ["env", "${envVarName EVPkgState}=${env.envStore}", compiler, "elab", env.envBase]
       in MkUnit
 
 -- | 内部：构造驱动器选项。
@@ -613,7 +615,7 @@ makeEnv : {r : Row} -> String -> List Package ->{EnvOp, ClockOp, FsOp | r} TEnv.
 makeEnv root pkgs =
   let
     baseDir = TEnv.tempBaseEff
-    store = envGetEnv "VUNA_PKG_STATE"
+    store = readEnvVar EVPkgState
     now = clockNow
     tmp = "${baseDir}/vuna-test-${strFromInt now}"
     pkgDir =
@@ -859,14 +861,14 @@ materializePackage : {r : Row} -> PkgTestOpts -> Package -> List PkgTestSpec -> 
 materializePackage opts pkg specs sidecars =
   let
     exe = EffEnv.envExecPath
-    declared = EffEnv.envGetEnv "VUNA"
+    declared = readToolEnvVar TEVVuna
     vuna = (if declared == "" then vunaOf exe else declared)
-    declaredC = EffEnv.envGetEnv "VUNAC"
+    declaredC = readToolEnvVar TEVunac
     vunac = (if declaredC == "" then vuna else declaredC)
     repo = projectRootEff (packageDir pkg)
-    bootstrap = EffEnv.envGetEnv "VUNA_STAGE0"
-    buildJobs = EffEnv.envGetEnv "VUNA_BUILD_JOBS"
-    dev = EffEnv.envGetEnv "VUNA_DEV"
+    bootstrap = readToolEnvVar TEVStage0
+    buildJobs = readToolEnvVar TEVBuildJobs
+    dev = readToolEnvVar TEVDev
     sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" bootstrap buildJobs dev
     builtinSides = filter isBuiltinSidecar sidecars
     execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
@@ -987,7 +989,7 @@ newtype SideCtx where
 
 -- | 内部：侧车 → `Test.Case`；解析失败是发现失败（`Broken`），不静默跳过。
 --
--- `cap` 是 `--timeout` / `VUNA_TEST_TIMEOUT_SECS` 给出的包内 case 预算上限（`<= 0` = 未给出）：
+-- `cap` 是 `--timeout` 给出的包内 case 预算上限（`<= 0` = 未给出）：
 -- 侧车的每条观测取 `min(cap, observe.timeout)`，让 `--timeout` 对 模块 case 与 sidecar 同口径。
 sidecarCase : SideCtx -> Int -> CaseToml.Sidecar -> TCase.Case
 sidecarCase sctx cap sidecar =
@@ -1417,16 +1419,16 @@ sideEnvPrefix sctx env sidecar caseTmp =
         "TMPDIR=${caseTmp}",
         "XDG_CACHE_HOME=${caseTmp}/cache",
         "XDG_STATE_HOME=${caseTmp}/state",
-        "VUNA=${sctx.sctxVuna}",
-        "VUNAC=${sctx.sctxVunac}",
-        "VUNA_SUITE_ROOT=${sctx.sctxRepo}",
-        "VUNA_TEST_ROOT=${sctx.sctxTestRoot}",
-        "VUNA_PKG_STATE=${store}"
+        "${toolEnvName TEVVuna}=${sctx.sctxVuna}",
+        "${toolEnvName TEVunac}=${sctx.sctxVunac}",
+        "${toolEnvName TEVSuiteRoot}=${sctx.sctxRepo}",
+        "${toolEnvName TEVTestRoot}=${sctx.sctxTestRoot}",
+        "${envVarName EVPkgState}=${store}"
       ]
     optional =
       filter
         (\x => x /= "")
-        [optEnv "VUNA_STAGE0" sctx.sctxBootstrap, optEnv "VUNA_BUILD_JOBS" sctx.sctxBuildJobs, optEnv "VUNA_DEV" sctx.sctxDev]
+        [optEnv (toolEnvName TEVStage0) sctx.sctxBootstrap, optEnv (toolEnvName TEVBuildJobs) sctx.sctxBuildJobs, optEnv (toolEnvName TEVDev) sctx.sctxDev]
   in append ["env"] (append fixed optional)
 
 -- | 内部：可选环境变量（空值丢弃）。
@@ -1586,23 +1588,23 @@ caseRunArgv env cache selector bin =
     failFast = if cache.pcFailFast then "1" else ""
     strict = if cache.pcStrictSkips then "1" else ""
     explain = if cache.pcExplain then "1" else ""
-    devEnv = if cache.pcDev == "" then [] else ["VUNA_DEV=${cache.pcDev}"]
+    devEnv = if cache.pcDev == "" then [] else ["${toolEnvName TEVDev}=${cache.pcDev}"]
     fixed =
       [
         "env",
         "TMPDIR=${env.envTmp}",
-        "VUNA_PKG_STATE=${env.envStore}",
-        "VUNA_CASE_FILTERS=${filters}",
-        "VUNA_CASE_CASES=${cases}",
-        "VUNA_CASE_FAIL_FAST=${failFast}",
-        "VUNA_CASE_STRICT_SKIPS=${strict}",
-        "VUNA_CASE_EXPLAIN=${explain}",
-        "VUNA_CASE_MODULE=${selector}",
-        "VUNA=${cache.pcVuna}",
-        "VUNA_STAGE0=${cache.pcBootstrap}",
-        "VUNA_BUILD_JOBS=${cache.pcBuildJobs}",
-        "VUNA_SUITE_ROOT=${cache.pcRepo}",
-        "VUNA_TEST_ROOT=${cache.pcTestRoot}"
+        "${envVarName EVPkgState}=${env.envStore}",
+        "${toolEnvName TEVCaseFilters}=${filters}",
+        "${toolEnvName TEVCaseCases}=${cases}",
+        "${toolEnvName TEVCaseFailFast}=${failFast}",
+        "${toolEnvName TEVCaseStrictSkips}=${strict}",
+        "${toolEnvName TEVCaseExplain}=${explain}",
+        "${toolEnvName TEVCaseModule}=${selector}",
+        "${toolEnvName TEVVuna}=${cache.pcVuna}",
+        "${toolEnvName TEVStage0}=${cache.pcBootstrap}",
+        "${toolEnvName TEVBuildJobs}=${cache.pcBuildJobs}",
+        "${toolEnvName TEVSuiteRoot}=${cache.pcRepo}",
+        "${toolEnvName TEVTestRoot}=${cache.pcTestRoot}"
       ]
   in append fixed (append devEnv [bin])
 
@@ -2113,7 +2115,7 @@ buildFailed caseDir msg =
 withResultsEnv : String -> List String -> List String
 withResultsEnv path argv =
   case reverse argv of
-    bin :: rest => reverse (bin :: ("VUNA_CASE_RESULTS=${path}" :: rest))
+    bin :: rest => reverse (bin :: ("${toolEnvName TEVCaseResults}=${path}" :: rest))
     [] => argv
 
 -- | 内部：把 wrapper 写出的 inner case 结果（`id<TAB>status<TAB>ms`）转成 bundle 事件；

@@ -4,7 +4,7 @@
 -- 编译器身份不进 key（进程内是常量，跨进程仍由帧 `tag` 负责）。memo 丢失只意味着多解码
 -- 一次，不影响正确性。
 --
--- 表有字节预算（`VUNA_MEMO_MIB`，缺省 64；`0` / `VUNA_MEMO_OFF=1` 关闭）。淘汰分三层：
+-- 表有固定字节预算（64 MiB）。淘汰分三层：
 --   1. 依赖计数：查询图给出每个节点的依赖方数量，依赖方完成时递减；到 0 即可丢。
 --   2. 代际：顶层 scope 换代，淘汰两代前仍无人认领的条目。
 --   3. 预算：仍超预算时按最久未用淘汰。
@@ -13,7 +13,6 @@ module Vunac.Driver.Compile.UnitMemo where
 
 import Base
 import Vunac.Common.CompilerObs
-import Vunac.Common.EnvVar
 import Vunac.Common.Hash
 import Vunac.Driver.Graph
 import Vunac.Driver.Iface
@@ -21,8 +20,6 @@ import Vunac.Loader.ClosureGraph
 import Base.Container.HashMap as HashMap
 import Base.Container.MutRef
 import Base.Data.List as List
-import Base.Data.String as String
-import Base.Effect.Env as EffEnv
 import Base.Effect.MutOp
 
 -- | 预算上限（MiB）；缺省 64，`0` 关闭。
@@ -104,17 +101,9 @@ emptyEvicts = MemoEvicts 0 0 0
 export memoKeyOf : String -> Int
 memoKeyOf addr = digestIntOf addr
 
--- | 从环境构造会话 memo。`VUNA_MEMO_OFF=1` 或预算为 0 都关闭。
-export unitMemoFromEnvEff : {r : Row} ->{EnvOp | r} UnitMemo
-unitMemoFromEnvEff =
-  let
-    off = envGetEnv (envVarName EVMemoOff)
-    rawMb = envGetEnv (envVarName EVMemoMib)
-  in let
-      mb = String.parseIntOr memoDefaultBudgetMb rawMb
-      enabled = off /= "1" && mb > 0
-      budget = if mb > 0 then mb * 1024 * 1024 else 0
-    in pure (emptyUnitMemo enabled budget)
+-- | 默认会话 memo：启用，预算 64 MiB。
+export unitMemoDefault : UnitMemo
+unitMemoDefault = emptyUnitMemo True (memoDefaultBudgetMb * 1024 * 1024)
 
 -- ---------------------------------------------------------------
 -- 纯策略

@@ -129,19 +129,10 @@ readNamesFile parsed =
             text = fsReadFile path
           in OkC $ Just $ filter (\line => not (line == "")) $ map trim $ lines text
 
--- | 内部：单测超时秒数——未设置 / 空 → 120，0 关闭，非数字 → 120（不静默放大）。
-testTimeoutSecs : {r : Row} -> Int ->{EnvOp | r} Int
+-- | 内部：单测超时秒数——未给 flag / 非正 → 120，0 关闭。
+testTimeoutSecs : Int -> Int
 testTimeoutSecs flagValueSecs =
-  if flagValueSecs > 0 then
-    pure flagValueSecs
-  else
-    let
-      env = envGetEnv "VUNA_TEST_TIMEOUT_SECS"
-    in (
-          case String.parseInt env of
-            Nothing => 120
-            Just n => if n < 0 then 120 else n
-        )
+  if flagValueSecs > 0 then flagValueSecs else 120
 
 -- | 内部：在一个目录上运行测试——目录必须先存在（exit 2），manifest 载入失败 exit 1。
 testRun : {r : Row} -> Parsed -> Int -> Int -> String -> String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Int
@@ -191,14 +182,12 @@ allTests parsed jobs timeout exec =
 -- `--list` / `--inventory` / `--explain`（不执行）、`--audit` / `--audit-ledger`（全量审计）、
 -- `--fail-fast`（跨 worker 的顺序没有意义）、`--watch`（父进程退出后 worker 无人收）、
 -- `--last-failed`（失败列表由各 worker 各写一份，合并会丢）、
--- 以及调用方自己给了 `--shard`。`VUNA_TEST_WORKERS=0` 可强制关掉。
+-- 以及调用方自己给了 `--shard`。
 processWorkers : {r : Row} -> Parsed -> Int ->{ProcessOp, EnvOp, FsOp | r} (Maybe Int)
 processWorkers parsed jobs =
-  let
-    off = envGetEnv "VUNA_TEST_WORKERS"
-  in if off == "0" || not (workersApply parsed jobs) then
+  if not (workersApply parsed jobs) then
       pure Nothing
-    else
+  else
       let
         args = EffProcess.selfArgs
         n = workerCount parsed jobs

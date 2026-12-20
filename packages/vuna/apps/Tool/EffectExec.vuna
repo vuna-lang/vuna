@@ -5,6 +5,7 @@
 module Apps.Tool.EffectExec where
 
 import Base
+import Apps.EnvVar
 import Vunac.Common.Check
 import Vunac.Common.Walk
 import Vunac.Common.Store
@@ -24,24 +25,10 @@ effectPackageName = "vuna-effect"
 effectBinaryName : String
 effectBinaryName = "vuna-effect"
 
--- | 内部：`VUNA_EFFECT_TARGET` 选目标（缺省 `native`）。只给夹具 / 排障用，产品面没有 flag。
-effectTargetEff : {r : Row} -> Int ->{EnvOp | r} String
-effectTargetEff _ =
-  let
-    env = envGetEnv "VUNA_EFFECT_TARGET"
-  in (if env == "" then "native" else env)
-
 -- | 编译并运行一段入口源码，返回进程退出码（非 0 是程序结果，不是工具失败）。
 export runEffectSource : {r : Row} -> PackageContext -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runEffectSource ctx source printResult =
-  let
-    target = effectTargetEff 0
-  in runEffectOn target ctx source printResult
-
--- | 内部：按目标分派；未知目标明确报错（不静默回落 native）。
-runEffectOn : {r : Row} -> String -> PackageContext -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
-runEffectOn "native" ctx source printResult = runNativeEffect ctx source printResult
-runEffectOn target _ _ _ = pure (err "VUNA_EFFECT_TARGET: unsupported target `${target}` (native)")
+  runNativeEffect ctx source printResult
 
 -- | 内部：native 目标——合成包后走 `$VUNA build --target native`。
 runNativeEffect : {r : Row} -> PackageContext -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
@@ -68,7 +55,7 @@ runNativeEffect ctx source _ =
 packEffectPackage : {r : Row} -> String -> String ->{EnvOp, ProcessOp | r} Int
 packEffectPackage pkgDir outDir =
   let
-    vunaEnv = envGetEnv "VUNA"
+    vunaEnv = readToolEnvVar TEVVuna
     prog = if vunaEnv == "" then "vuna" else vunaEnv
   in childRunIn "." [prog, "build", pkgDir, "--target", "native", "--out", outDir]
 
