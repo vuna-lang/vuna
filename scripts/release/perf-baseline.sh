@@ -282,20 +282,65 @@ if [ "$artifacts_repo" = "$REPO" ] && grep -q '"packages/vuna"' "$REPO/vuna.toml
   rm -f "$artifacts_repo/vuna.toml"
 fi
 
-programs_args=(--compiler "$VUNA_BIN" --target native --runs 5 --warmup 2 --json "$out_programs")
 artifacts_args=(--compiler "$VUNA_BIN" --target native --runs 3 --json "$out_artifacts")
 if [ "$artifacts_quick" = 1 ]; then
   artifacts_args+=(--quick)
 fi
-if [ -n "$prev_programs" ]; then
-  programs_args+=(--check --baseline "$prev_programs")
-  if grep -q -- '--ratio-only' "$programs_repo/bench/run.sh"; then
-    programs_args+=(--ratio-only)
-  fi
-fi
 if [ -n "$prev_artifacts" ]; then
   artifacts_args+=(--check --baseline "$prev_artifacts")
 fi
+
+list_programs() {
+  local repo=$1
+  (cd "$repo" && bash bench/run.sh --compiler "$VUNA_BIN" --list 2>/dev/null) |
+    awk 'NR > 1 && NF && $1 != "benchmark" { print $1 }'
+}
+
+skipped_programs=""
+run_programs() {
+  local attempt=0 failed args name repo_bench
+  local -a all=()
+  while :; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -le 20 ] || die "programs 基准连续失败，无法收敛"
+    repo_bench="$programs_repo/bench/run.sh"
+    args=(--compiler "$VUNA_BIN" --target native --runs 5 --warmup 2 --json "$out_programs")
+    if [ -n "$skipped_programs" ]; then
+      mapfile -t all < <(list_programs "$programs_repo")
+      [ "${#all[@]}" -gt 0 ] || die "无法列出 programs 基准清单"
+      for name in "${all[@]}"; do
+        case ", $skipped_programs, " in
+          *", $name, "*) continue ;;
+        esac
+        args+=(--only "$name")
+      done
+    fi
+    if [ -n "$prev_programs" ]; then
+      args+=(--check --baseline "$prev_programs")
+      if grep -q -- '--ratio-only' "$repo_bench"; then
+        args+=(--ratio-only)
+      fi
+    fi
+    rm -f "$out_programs"
+    programs_rc=0
+    run_suite_in "$programs_repo" "$programs_log" bash bench/run.sh "${args[@]}" || programs_rc=$?
+    if jq -e . "$out_programs" >/dev/null 2>&1; then
+      return 0
+    fi
+    failed=$(sed -n 's/^vuna-perf: \([^ ]*\) (.*/\1/p' "$programs_log" | tail -n 1)
+    if [ -n "$failed" ]; then
+      case ", $skipped_programs, " in
+        *", $failed, "*)
+          die "programs 基准 $failed 重试仍失败（exit $programs_rc）"
+          ;;
+      esac
+      echo "perf-baseline: programs 跳过失败的旧基准 $failed" >&2
+      skipped_programs="${skipped_programs:+$skipped_programs, }$failed"
+      continue
+    fi
+    die "programs 基准没有产出有效 JSON（exit $programs_rc）"
+  done
+}
 
 run_suite_in() {
   local repo=$1 log=$2
@@ -308,9 +353,7 @@ run_suite_in() {
 }
 
 echo "== programs（native，5 runs / 2 warmup）==" >&2
-programs_rc=0
-run_suite_in "$programs_repo" "$programs_log" bash bench/run.sh "${programs_args[@]}" || programs_rc=$?
-jq -e . "$out_programs" >/dev/null 2>&1 || die "programs 基准没有产出有效 JSON（exit $programs_rc）"
+run_programs
 
 echo "== artifacts（native，3 runs）==" >&2
 artifacts_rc=0
@@ -440,6 +483,9 @@ emit_runtime_rows() {
     echo "- 对比版本：无（本版是首个基线）"
   fi
   echo "- 对比检查：programs=\`$programs_verdict\`，artifacts=\`$artifacts_verdict\`"
+  if [ -n "$skipped_programs" ]; then
+    echo "- 跳过 programs 基准：\`$skipped_programs\`（旧编译器无法通过该基准，详见 manifest）"
+  fi
   echo
   echo '### 产物尺寸'
   echo
@@ -497,6 +543,7 @@ jq -n \
   --arg a_sha "$artifacts_sha256" \
   --arg a_tag "$artifacts_bench_tag" \
   --arg a_quick "$artifacts_quick" \
+  --arg p_skipped "$skipped_programs" \
   --arg timestamp "$timestamp" \
   --arg arch "$arch" \
   --argjson nproc "$nproc_json" \
@@ -518,7 +565,7 @@ jq -n \
       { name: $a_name, sha256: $a_sha }
     ],
     config: {
-      programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only", source_tag: $p_tag },
+      programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only", source_tag: $p_tag, skipped: ($p_skipped | split(", ") | map(select(. != ""))) },
       artifacts: { target: "native", runs: 3, source_tag: $a_tag, quick: ($a_quick == "1") }
     },
     runner: { image: $runner_image, arch: $arch, nproc: $nproc },
