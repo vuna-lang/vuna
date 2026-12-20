@@ -26,7 +26,9 @@
    把 `readings-<version>-programs.json` / `readings-<version>-artifacts.json` /
    `readings-<version>-manifest.json` 挂成 Release 资产，并更新 Release 说明里的「性能基线」段。
    说明只展示跨机器可比指标（产物字节、相对手写 C 的 CPU/RSS ratio）；绝对耗时留在 JSON 资产。
-   基线失败不影响已发布 Release；基线任务不占用发布时长。
+   基线失败不影响已发布 Release；基线任务不占用发布时长。仓库关闭了 immutable releases 以支持
+   发布后补挂资产；已存在的不可变 Release（alpha.0-20）的基线资产改存专用可变 Release
+   `perf-baselines`，这些版本的 Release 说明仍会更新并链接到该存储。
 
 ## 质量策略
 
