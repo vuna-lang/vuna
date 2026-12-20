@@ -102,7 +102,8 @@ applyParamsExpr e [] _ = e
 applyParamsExpr e (p :: rest) r =
   applyParamsExpr (EApp e [EVar p r] r) rest r
 
--- | 一个操作的 sender：`<op> : {params…} -> {r} -> args -> Eff (EffLabel (<Family> params…) :: r) R`。
+-- | 一个操作的 sender：`<op> : {params…} -> {r} -> args ->{EffLabel (<Family> params…) | r} R`。
+-- 直接风格动作边界：最后一个箭头携带效应行，无参数操作是零参箭头行。
 senderDecls : String -> String -> List String -> EffOp -> List Decl
 senderDecls prefix effectName params op =
   let
@@ -115,8 +116,8 @@ senderDecls prefix effectName params op =
     rv = EVar "r" r
     labelArg = applyParamsExpr (EVar family r) params r
     labelTy = EApp (EVar "EffLabel" r) [labelArg] r
-    rowTy = EApp (EVar "::" r) [labelTy, rv] r
-    result = foldArrows args (EApp (EVar "Eff" r) [rowTy, res] r) r
+    rowTail = EApp (EVar (reservedText RsListCons) r) [labelTy, rv] r
+    result = foldArrowsRow args rowTail res r
     sigR = EPi "r" True Nothing (EVar "Row" r) result r
     sigTy = wrapEffectParams params sigR r
     argNames = argNameList args 0
@@ -128,6 +129,13 @@ senderDecls prefix effectName params op =
         [EApp (EVar "EffLabel" r) [labelArg] r, EStr (canonicalName prefix family) r, ctor]
         r
   in [DSig name [] sigTy r, DFun name pats body r]
+
+-- | 参数箭头链，最后一个箭头携带效应行：`a -> b ->{row} R` 编码成
+-- `a -> (b -> @arrow@row [row, R])`；零参数时结果本身是箭头行标记。
+foldArrowsRow : List Expr -> Expr -> Expr -> NodeRef -> Expr
+foldArrowsRow [] row res r = EApp (EVar (reservedText RsArrowRow) r) [row, res] r
+foldArrowsRow (arg :: rest) row res r =
+  mkArrow arg (foldArrowsRow rest row res r) r
 
 -- | 把 effect 声明的类型参数包成前导隐式 Pi（`effect ask(a)` → `{a : Type} -> …`）。
 wrapEffectParams : List String -> Expr -> NodeRef -> Expr

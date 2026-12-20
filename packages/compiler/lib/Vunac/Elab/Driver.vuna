@@ -857,6 +857,7 @@ dtEvalExprInInfoCore prog expr =
             []
             False
             []
+            []
       in Vunac.Common.Check.bind (inferE globals emptyCtx ec0 expr) (
           \p =>
             case p of
@@ -1154,16 +1155,33 @@ mainArityErr sp ty =
 data MainEntryShape : Type where
   -- | 入口本身零参（`Eff r a` 或普通值）。
   MeValue : MainEntryShape
-  -- | 单参数 `Unit` 函数：携带余域项，它就是 wrapper 的类型。
-  MeUnitFn : Term -> MainEntryShape
+  -- | 单参数 `Unit` 函数：携带箭头行与余域项。
+  MeUnitFn : Term -> Term -> MainEntryShape
   -- | 其它 Pi 形状（多个参数、domain 不是 `Unit`、隐式 binder）。
   MeUnsupported : MainEntryShape
 
 -- | 入口类型 → 形状。只接受显式、单个、domain 是内建 `Unit`、余域不再是 Pi 的箭头。
 mainEntryShapeOf : Term -> MainEntryShape
-mainEntryShapeOf (TPi _ implicit _ _row dom cod) =
-  if implicit || not (isUnitDomain dom) || mainHasParams cod then MeUnsupported else MeUnitFn cod
+mainEntryShapeOf (TPi _ implicit _ row dom cod) =
+  if implicit || not (isUnitDomain dom) || mainHasParams cod then MeUnsupported else MeUnitFn row cod
 mainEntryShapeOf _ = MeValue
+
+rowTermIsNil : Term -> Bool
+rowTermIsNil (TCon c args) = c == effRowNilCtor && isNilTermArgs args
+rowTermIsNil _ = False
+
+isNilTermArgs : List a -> Bool
+isNilTermArgs [] = True
+isNilTermArgs _ = False
+
+-- | `() ->{r} a` wrapper 的结果类型：非空行仍落成内核动作 `Eff r a`，空行就是直接结果。
+-- BOOTSTRAP-TODO(0.1.0-alpha.21): 内核动作表示迁移后 wrapper 直接用箭头行结果。
+mainUnitWrapperTy : Term -> Term -> Span -> Term
+mainUnitWrapperTy row cod sp =
+  if rowTermIsNil row then
+    cod
+  else
+    TApp (TApp (TGlobal effTypeName) row Rig0 sp) cod Rig0 sp
 
 -- | 内建 `Unit` 类型项（`()` 在类型位置的归一结果）。
 isUnitDomain : Term -> Bool
@@ -1185,14 +1203,14 @@ synthMainEntry (Just mainName) defs =
       in case mainEntryShapeOf ty of
         MeValue => OkC (Just mainName, defs)
         MeUnsupported => mainEntryUnsupported sp ty
-        MeUnitFn cod =>
+        MeUnitFn row cod =>
           let
             unitTerm = TGlobal unitCtorName
-            -- wrapper 的类型是余域项代入入口实参：依赖 `Unit` 的余域也保持良构。
+            -- wrapper 的类型是余域项代入入口实参；非空箭头行保持内核动作形态供 entry 执行。
             wrapper =
               DtDef
                 mainEntryDefName
-                (substVarAt 0 unitTerm cod)
+                (mainUnitWrapperTy row (substVarAt 0 unitTerm cod) sp)
                 (TApp (TGlobal mainName) unitTerm RigOmega sp)
                 (Just sp)
           in OkC (Just mainEntryDefName, append defs [wrapper])

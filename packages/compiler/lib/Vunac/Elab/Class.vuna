@@ -1681,10 +1681,11 @@ checkDefIn : List (String, Term) -> Ctx -> Ec -> List Pat -> Expr -> Value -> Sp
 checkDefIn globals ctx0 ec pats body expected sp =
   let
     keep = ecIsDirect ec
+    keepRows = ecDirectRowsOf ec
   in Check.bind (checkBinders globals ctx0 ec pats body expected sp) (
       \p =>
         case p of
-          (term, ec1) => OkC (term, ecSetDirect ec1 keep)
+          (term, ec1) => OkC (term, ecSetDirectRows (ecSetDirect ec1 keep) keepRows)
     )
 
 export checkDef : List (String, Term) -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
@@ -1736,7 +1737,7 @@ checkBodyAtEndFuel fuel globals ctx ec body expected sp =
     case forceVal ec expected of
       VPi name implicit rig row dom clo =>
         let
-          ecDir = ecSetDirect ec (rowNeedsDirect ec row)
+          ecDir = if implicit && piZeroArgArrowDirect ec dom clo then ecSetDirect ec True else ecPushPiRow ec row
         in if implicit then
              if isDictDomain ec dom then
                bindDictBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
@@ -1760,7 +1761,7 @@ checkBindersFuel fuel globals ctx ec [] body expected sp =
     in case forced of
       VPi name implicit rig row dom clo =>
         let
-          ecDir = ecSetDirect ec (rowNeedsDirect ec row)
+          ecDir = if implicit && piZeroArgArrowDirect ec dom clo then ecSetDirect ec True else ecPushPiRow ec row
         in if implicit then
              if isDictDomain ec dom then
                bindDictBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
@@ -1769,7 +1770,8 @@ checkBindersFuel fuel globals ctx ec [] body expected sp =
              else
                tcErr0 sp ImplicitParamKind
            else
-             Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ecDir body expected sp)) (
+             -- 显式 Pi 由 checkBodyAtEndFuel 统一处理（避免同一行被压入两次）。
+             Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkBodyAtEndFuel (fuel - 1) globals ctx ec body expected sp)) (
                  \p => Check.bind (obsCheck "vuna.elab.term.goals" (\_ => resolveGoalsCtx globals ctx (secondOf p) sp)) (\ec2 => OkC (firstOf p, ec2))
              )
       _ => Check.bind (obsCheck "vuna.elab.term.body" (\_ => checkDirectBody globals ctx ec body expected)) (
@@ -1784,7 +1786,7 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
     in case forced of
       VPi name implicit rig row dom clo =>
         let
-          ecDir = ecSetDirect ec (rowNeedsDirect ec row)
+          ecDir = if implicit && piZeroArgArrowDirect ec dom clo then ecSetDirect ec True else ecPushPiRow ec row
         in if implicit then
              if isDictDomain ec dom then
                bindDictBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo (pat :: rest) body sp
@@ -1794,8 +1796,8 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
                tcErr0 sp ImplicitParamKind
            else
              case pat of
-               PVar pname psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig pname rest body dom clo (spanAtName pname (nodeRefSpan psp)) sp
-               PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig "_" rest body dom clo (nodeRefSpan psp) sp
+               PVar pname psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig row pname rest body dom clo (spanAtName pname (nodeRefSpan psp)) sp
+               PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig row "_" rest body dom clo (nodeRefSpan psp) sp
                PAs _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PCon _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PInt _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
@@ -1803,8 +1805,8 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
                PRecord _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
       _ => tcErr0 sp DefMoreParams
 
-bindOnePatternFuel : Int -> List (String, Term) -> Ctx -> Ec -> Rig -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
-bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
+bindOnePatternFuel : Int -> List (String, Term) -> Ctx -> Ec -> Rig -> Value -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
+bindOnePatternFuel fuel globals ctx ec rig row pname pats body dom clo binderSp sp =
   if fuel <= 0 then
     icFuel "binder check"
   else
@@ -1813,15 +1815,18 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
       v = freshVarValue pname lvl
       ctx2 = ctxBindValue pname dom ctx
       ecA = ctxRecordBinder pname binderSp ctx2 ec
+      expected2 = applyClosure clo v
+      slotRes = if isNilRowValueDirect row then expected2 else VNeutral (NGlobal effTypeName [row, expected2])
     in Check.bind (rigForLinearDomain ec sp pname rig dom) (
         \erasure =>
-          Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body (applyClosure clo v) sp) (
+          Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body expected2 sp) (
               \p =>
                 case p of
                   (inner, ec1) =>
                     let
                       inner2 = if opaqueRuntimeBinder ec1 ctx erasure dom then wrapOpaqueUses [0] inner else inner
-                    in OkC (TLam pname erasure Nothing binderSp inner2, ec1)
+                      slot = lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) slotRes
+                    in OkC (TLam pname erasure slot binderSp inner2, ec1)
             )
       )
 
@@ -1892,6 +1897,6 @@ export bindIndexBinder : List (String, Term) -> Ctx -> Ec -> Rig -> String -> Va
 bindIndexBinder a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 =
   bindIndexBinderFuel 512 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
 
-export bindOnePattern : List (String, Term) -> Ctx -> Ec -> Rig -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
-bindOnePattern a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 =
-  bindOnePatternFuel 512 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11
+export bindOnePattern : List (String, Term) -> Ctx -> Ec -> Rig -> Value -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
+bindOnePattern a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 =
+  bindOnePatternFuel 512 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12

@@ -13,6 +13,7 @@ import Base.Data.String
 import Vunac.Core.Term
 import Vunac.Core.Eval
 import Vunac.Core.Conv
+import Vunac.Common.Intrinsics
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
 
@@ -402,6 +403,8 @@ export newtype Ec(..) where
   ecErrors : List Diagnostic
   -- | 正在检查带效应行的函数体：`let` 中的效应动作按 direct style 自动绑定。
   ecDirect : Bool
+  -- | 当前 direct-style 函数体的箭头效应行（外到内累积；空 = 非箭头行体）。
+  ecDirectRows : List Value
   -- | 开行结构投影的偏移证据目标（函数体提升 + 调用点求解共用，以 ogLift 区分）。
   ecOffsetList : List OffsetGoal
 
@@ -436,7 +439,7 @@ ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
-ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct offsets) =
+ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets) =
   reverse defs
 
 -- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
@@ -456,11 +459,11 @@ ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
 -- | 全实例表（`InstStore` 的 list 权威视图）。
 export ecInstList : Ec -> List DtInst
-ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct offsets) =
+ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets) =
   insts.instsList
 
 export ecInstsFamily : Ec -> String -> List DtInst
-ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct offsets) fam =
+ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets) fam =
   instStoreFamily insts fam
 
 -- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
@@ -470,7 +473,7 @@ ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts clas
 -- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
 -- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
 export ecInstsAudit : Ec -> Bool
-ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct offsets) =
+ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets) =
   let
     pairs = HashMap.toList insts.instsByFamily
     list = insts.instsList
@@ -600,6 +603,7 @@ ecEmpty =
     []
     False
     []
+    []
 
 -- | 开启 / 关闭 direct-style 体检查。
 export ecSetDirect : Ec -> Bool -> Ec
@@ -608,6 +612,52 @@ ecSetDirect ec on = { ec | ecDirect = on }
 -- | 当前是否在 direct-style 函数体内。
 export ecIsDirect : Ec -> Bool
 ecIsDirect ec = ec.ecDirect
+
+-- | 设置当前 direct-style 体的累积效应行。
+export ecSetDirectRows : Ec -> List Value -> Ec
+ecSetDirectRows ec rows = { ec | ecDirectRows = rows }
+
+-- | 当前 direct-style 体的累积效应行（外到内）。
+export ecDirectRowsOf : Ec -> List Value
+ecDirectRowsOf ec = ec.ecDirectRows
+
+-- | 在现有行上追加一条箭头行（非空行才记）。
+export ecAddDirectRow : Ec -> Value -> Ec
+ecAddDirectRow ec row = { ec | ecDirectRows = append (ecDirectRows ec) [row] }
+
+-- | 行值是否为空行（语法上的 `Nil`；未解/开放行保守视为非空）。
+export isNilRowValueDirect : Value -> Bool
+isNilRowValueDirect (VCon c args) = c == effRowNilCtor && isNilListArgs args
+isNilRowValueDirect _ = False
+
+isNilListArgs : List Value -> Bool
+isNilListArgs [] = True
+isNilListArgs _ = False
+
+-- | 进入一个 Pi 体：非空箭头行压入 direct-style 行栈并开启 direct 检查；空行保持现状。
+export ecPushPiRow : Ec -> Value -> Ec
+ecPushPiRow ec row =
+  if isNilRowValueDirect row then
+    ec
+  else
+    ecSetDirect (ecAddDirectRow ec row) True
+
+-- | 零参箭头行 `{r : Row} ->{F | r} B` 的 kernel 形态仍是隐式 Row Pi + `Eff` 余域；
+-- 它没有显式参数，需要激活 direct-style 体检查但不能把行压进 direct 行栈。
+export piZeroArgArrowDirect : Ec -> Value -> Closure -> Bool
+piZeroArgArrowDirect ec dom clo =
+  let
+    domIsRow =
+      case forceVal ec dom of
+        VNeutral (NGlobal g _) => g == effRowFamilyName
+        _ => False
+    cod = forceVal ec (applyClosure clo (VNeutral (NVar "_" 0 [])))
+  in domIsRow && codIsEffNonNil cod
+
+codIsEffNonNil : Value -> Bool
+codIsEffNonNil (VNeutral (NGlobal g (row :: _))) =
+  g == effTypeName && not (isNilRowValueDirect row)
+codIsEffNonNil _ = False
 
 -- | 开启 / 关闭局部 binder 类型收集（工具查询路径开启）。
 export ecSetCollectLocals : Ec -> Bool -> Ec
