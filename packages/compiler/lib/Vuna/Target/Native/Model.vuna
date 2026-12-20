@@ -276,10 +276,10 @@ ptrBaseOfReg Rbp = Nothing
 -- 只承载普通指针（对象字段、数组、宿主缓冲）。字节偏移是这些来源的函数，不在
 -- 构造点上手写；`Native.Verify` 用同一份 `Abi` 偏移检查生成码。
 export data MemRef(..) : Type where
-  -- | 发射器发出的帧槽句柄：只能由帧布局发出，不存在越界槽。
+  -- | 发射器发出的帧槽句柄：只能由帧布局发出；落到目标函数帧内仍由 `Verify` 检查。
   SlotRef : SlotId -> MemRef
   -- | 手写固定布局里的裸帧槽（运行时 / 桥接边界）。构造点先经 `rawSlot` 把序号
-  --   装进有界槽句柄；实际帧上界仍由 `Verify` 对 `RawSlotRef` 的帧检查兜底。
+  --   装进有界槽句柄；实际帧上界由 `Verify` 检查。
   RawSlotRef : SlotId -> MemRef
   -- | 帧头保留槽 `[rbp-8]`。
   HdrRef : MemRef
