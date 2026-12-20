@@ -130,7 +130,14 @@ renderFamilyArgs fuel levels table defs dataTbl usedPats args =
           -- 保证 `IrTyData` 的 arity 与声明一致。
           Nothing => IrTyOpaque :: renderFamilyArgs (fuel - 1) levels table defs dataTbl rest args
 
--- 显式 Pi 结构化渲染（`(Int -> a)` 这类）；带隐式量词的 Pi 整体不透明。
+rowIsEmptyVal : Value -> Bool
+rowIsEmptyVal (VCon c args) = c == effRowNilCtor && isNilList args
+rowIsEmptyVal _ = False
+
+isNilList : List a -> Bool
+isNilList [] = True
+isNilList _ = False
+
 export renderPiTy : List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
 renderPiTy levels table defs dataTbl lvl v = renderPiTyFuel 256 levels table defs dataTbl lvl v
 
@@ -140,9 +147,17 @@ renderPiTyFuel fuel levels table defs dataTbl lvl v =
     renderTyFuel fuel levels table defs dataTbl v
   else
     case v of
-      VPi name _implicit rig _row dom clo =>
+      VPi name _implicit rig row dom clo =>
         let
-          next = applyClosure clo $ VNeutral $ NVar name lvl []
+          next0 = applyClosure clo $ VNeutral $ NVar name lvl []
+          -- 阶段一内核仍沿用动作 thunk 协议：`A ->{r} B` 在 IR 里按
+          -- `A -> Eff r B` 标注，Direct/CPS/Evidence 才能识别动作返回。
+          -- BOOTSTRAP-TODO(0.1.0-alpha.21): 换成语义化的 IR 动作表示后删除。
+          next =
+            if rowIsEmptyVal row then
+              next0
+            else
+              VNeutral (NGlobal effTypeName [row, next0])
         in if rigIsErased rig then renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next else IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next)
       _ => renderTyFuel fuel levels table defs dataTbl v
 
@@ -316,16 +331,22 @@ annotTyOfFuel fuel dflt env binders t =
       TBool _ => Just IrTyBool
       TFloat _ => Just IrTyFloat
       TIf _ t _ => annotTyOfFuel (fuel - 1) dflt env binders t
-      TPi name _implicit rig _row dom cod =>
+      TPi name _implicit rig row dom cod =>
         if rigIsErased rig then
           dflt
         else
           case annotTyOfFuel (fuel - 1) dflt env binders dom of
             Nothing => Nothing
             Just domTy =>
-              case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) cod of
-                Nothing => Nothing
-                Just codTy => Just (IrTyFun domTy codTy)
+              let
+                codWrapped =
+                  if rowTermIsEmpty row then
+                    cod
+                  else
+                    TApp (TApp (TGlobal effTypeName) (shift 0 1 row) Rig0 spanEmpty) cod Rig0 spanEmpty
+              in case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) codWrapped of
+                   Nothing => Nothing
+                   Just codTy => Just (IrTyFun domTy codTy)
       TMeta _ => dflt
       TType _ => dflt
       TLam _ _ _ _ _ => dflt
@@ -644,8 +665,19 @@ effArityHeadTy (TApp f _ _ _sp) = effArityHeadTy f
 effArityHeadTy (TRecord g _) = g == irEffTypeName
 effArityHeadTy _ = False
 
+rowTermIsEmpty : Term -> Bool
+rowTermIsEmpty (TCon c args) = c == effRowNilCtor && isNilList args
+rowTermIsEmpty _ = False
+
 effArityPeelTy : Int -> Term -> Maybe Int
-effArityPeelTy n (TPi _ _ rig _ _ cod) = effArityPeelTy (if rigIsErased rig then n else n + 1) cod
+effArityPeelTy n (TPi _ _ rig row _ cod) =
+  let
+    n2 = if rigIsErased rig then n else n + 1
+  in if rowTermIsEmpty row then
+       effArityPeelTy n2 cod
+     else
+       -- 箭头行直接余域：该 Pi 返回动作。
+       Just n2
 effArityPeelTy n t = if effArityHeadTy t then Just n else Nothing
 
 export effArityOfTy : Term -> Maybe Int
