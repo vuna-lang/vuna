@@ -14,6 +14,7 @@ module Vuna.Target.Native.Model where
 
 import Base
 import Base.Data.Bool as Bool
+import Base.Data.Fin as Fin
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -174,18 +175,27 @@ reg8Text R13 = "r13b"
 reg8Text R14 = "r14b"
 reg8Text R15 = "r15b"
 
--- | 帧槽句柄：只能由 `freshSlotId` / 帧发射器发出，承载非负槽序号；`Native.Model`
--- 用不透明句柄区分「发射器发出的槽」与手写固定布局里的裸槽序号。
+-- | 帧槽句柄：构造子不导出，由 `freshSlotId` / 帧发射器发出。句柄自带所在槽区的
+--   容量 `slots` 与有界下标 `Fin slots`，越出自身界的槽构造不出来；`Native.Model`
+--   用不透明句柄区分「发射器发出的槽」与手写固定布局里的裸槽边界。
 export data SlotId : Type where
-  MkSlotId : Nat -> SlotId
+  MkSlotId : (slots : Nat) -> Fin slots -> SlotId
 
--- | 槽句柄的序号（渲染 / 偏移查询的唯一擦除点）。
+-- | 槽句柄所在槽区的容量。
+export slotIdSize : SlotId -> Nat
+slotIdSize (MkSlotId slots _) = slots
+
+-- | 槽句柄的有界下标（`frameSlot` 的直接输入）。
+export slotIdFin : (sid : SlotId) -> Fin (slotIdSize sid)
+slotIdFin (MkSlotId _ i) = i
+
+-- | 槽句柄的序号（渲染 / 表查询的擦除点）。
 export slotIdOf : SlotId -> Int
-slotIdOf (MkSlotId n) = natToInt n
+slotIdOf sid = natToInt (finToNat (slotIdFin sid))
 
--- | 从当前槽计数发下一个槽句柄与新的槽计数。
+-- | 从当前槽计数发下一个槽句柄与新的槽计数；新句柄的界是 `n + 1`，下标是最后一个。
 export freshSlotId : Nat -> (SlotId, Nat)
-freshSlotId n = (MkSlotId n, n + 1)
+freshSlotId n = (MkSlotId (Succ n) (Fin.finLast n), Succ n)
 
 -- | 控制流标签句柄：构造子不导出。发射器局部标签由 `newLabel` 发出；手写固定布局与
 --   外部符号标签经 `rawLabel` 边界进入。
@@ -268,8 +278,9 @@ ptrBaseOfReg Rbp = Nothing
 export data MemRef(..) : Type where
   -- | 发射器发出的帧槽句柄：只能由帧布局发出，不存在越界槽。
   SlotRef : SlotId -> MemRef
-  -- | 手写固定布局里的裸帧槽序号（非负；运行时 / 桥接边界，由 `Verify` 检查上界）。
-  RawSlotRef : Nat -> MemRef
+  -- | 手写固定布局里的裸帧槽（运行时 / 桥接边界）。构造点先经 `rawSlot` 把序号
+  --   装进有界槽句柄；实际帧上界仍由 `Verify` 对 `RawSlotRef` 的帧检查兜底。
+  RawSlotRef : SlotId -> MemRef
   -- | 帧头保留槽 `[rbp-8]`。
   HdrRef : MemRef
   -- | 调用者帧的旧 rbp `[rbp]`。
@@ -280,6 +291,10 @@ export data MemRef(..) : Type where
   ArgRef : Nat -> MemRef
   -- | 普通指针 + 字节偏移（堆对象字段、数组元素、宿主缓冲）。
   PtrRef : PtrBase -> Int -> MemRef
+
+-- | 手写固定布局的裸槽边界：把非负槽序号装进自带 `Fin` 证明的槽句柄（界 = 序号 + 1）。
+export rawSlot : Nat -> MemRef
+rawSlot n = RawSlotRef (MkSlotId (Succ n) (Fin.finLast n))
 
 -- | 当前线程块的字段（`fs:[off]`）。命名字段闭合。
 export data ThreadBlockField(..) : Type where

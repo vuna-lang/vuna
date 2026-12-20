@@ -394,7 +394,7 @@ argBindOffs : Frame -> List Int -> List (Int, Reg)
 argBindOffs f scalars =
   filter
     (\p => memIntList (firstOf p) scalars)
-    (map (\p => (nativeSlotOff (slotOf (firstOf p)), secondOf p)) f.frArgBinds)
+    (map (\p => (slotOff (firstOf p), secondOf p)) f.frArgBinds)
 
 hasRepMov : List Instr -> Bool
 hasRepMov instrs = foldl (\acc, i => acc || repMovInstr i) False instrs
@@ -426,7 +426,7 @@ export promoteLoops : Frame -> List Instr -> RegPlan
 promoteLoops frame instrs =
   let
     scalarOffs =
-      map (\p => nativeSlotOff (firstOf p)) (filter (\p => isScalarCls (secondOf p)) frame.frKinds)
+      map (\p => slotOff (firstOf p)) (filter (\p => isScalarCls (secondOf p)) frame.frKinds)
     binds = argBindOffs frame scalarOffs
   in if not (frameReused False instrs) then
     let

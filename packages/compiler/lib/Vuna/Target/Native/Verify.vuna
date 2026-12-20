@@ -51,9 +51,9 @@ fitsFrame f off = (off <= 0 - 8 && off >= 0 - frameSizeBytes f.nfFrame) || off >
 -- | 一个内存基址的帧内 / 实参序号约束。
 checkMemRef : NativeFunc -> MemRef -> List String
 checkMemRef _ (SlotRef _) = []
-checkMemRef f (RawSlotRef n) =
-  if frameSizeBytes f.nfFrame > 0 && not (fitsFrame f (nativeSlotOff (natToInt n))) then
-    [funcErr f "槽越出帧（`nativeSlotOff ${strFromInt (natToInt n)}`）"]
+checkMemRef f (RawSlotRef sid) =
+  if frameSizeBytes f.nfFrame > 0 && not (fitsFrame f (slotFrameOff sid)) then
+    [funcErr f "槽越出帧（`nativeSlotOff ${strFromInt (slotIdOf sid)}`）"]
   else
     []
 checkMemRef _ (ArgRef _) = []
