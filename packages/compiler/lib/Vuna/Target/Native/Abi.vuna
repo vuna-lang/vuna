@@ -271,71 +271,24 @@ export nativeGcForceMajorLabel : String
 nativeGcForceMajorLabel = "rt_gc_force_major"
 
 -- ---------------------------------------------------------------
--- 主线程块（%fs 基址）
+-- 宿主状态与 scratch（单线程进程级 `.bss`）
 -- ---------------------------------------------------------------
--- | 当前线程块的字段偏移（`%fs` 基址；`Runtime.init_thread_block` 建立）。
-export nativeThreadBlockStackTopOff : Int
-nativeThreadBlockStackTopOff = 8
-
 -- | 宿主状态槽（fs / process 的 `try*` 写这里，`@vuna@prim_eff_hostStatus` 读）。
-export nativeThreadBlockHostStatusOff : Int
-nativeThreadBlockHostStatusOff = 32
+export nativeHostStatusLabel : String
+nativeHostStatusLabel = "rt_host_status"
 
--- | 宿主 scratch 块基址（可达代码需要宿主叶子时由 `init_thread_block_scratch` mmap；
+-- | 宿主 scratch 块基址（可达代码需要宿主叶子时由 `init_host_scratch` mmap；
 --   各段偏移见下面的 `scratch*Off`）。不需要的程序这一格保持 0。
-export nativeThreadBlockScratchOff : Int
-nativeThreadBlockScratchOff = 40
-
--- | `bracket` / `finally` cleanup 链头（堆节点 `[closure][next]`，
---   `prim_cleanupPush/Pop` 维护）。
-export nativeThreadBlockCleanupOff : Int
-nativeThreadBlockCleanupOff = 48
-
--- | 逻辑线程标识（单线程主线程恒为 0；trap / 观测读它）。
-export nativeThreadBlockIdOff : Int
-nativeThreadBlockIdOff = 56
-
--- | 线程块的 magic：trap 报告沿 `rbp` / 线程块读字段前核对它，坏指针显式失败。
---   值必须放进 `cmp mem, imm32`。
-export nativeThreadBlockMagicOff : Int
-nativeThreadBlockMagicOff = 64
-
-export nativeThreadBlockMagic : Int
-nativeThreadBlockMagic = 1413697057
-
--- | 线程块字节数：字段 0..72（主线程块仍按此尺寸预留）。
-export nativeThreadBlockBytes : Int
-nativeThreadBlockBytes = 256
-
--- | 线程块字段 -> `fs` 偏移。生成码不手写这些数字；新增字段漏接会编译失败。
-export threadBlockFieldOff : ThreadBlockField -> Int
-threadBlockFieldOff TbStackTop = nativeThreadBlockStackTopOff
-threadBlockFieldOff TbHostStatus = nativeThreadBlockHostStatusOff
-threadBlockFieldOff TbScratch = nativeThreadBlockScratchOff
-threadBlockFieldOff TbCleanup = nativeThreadBlockCleanupOff
-threadBlockFieldOff TbId = nativeThreadBlockIdOff
-threadBlockFieldOff TbMagic = nativeThreadBlockMagicOff
-
--- | 命名字段清单：`Native.Verify` 用它检查每个字段都落在线程块里。
-export threadBlockFields : List ThreadBlockField
-threadBlockFields =
-  [
-    TbStackTop,
-    TbHostStatus,
-    TbScratch,
-    TbCleanup,
-    TbId,
-    TbMagic
-  ]
+export nativeHostScratchLabel : String
+nativeHostScratchLabel = "rt_host_scratch"
 
 -- ---------------------------------------------------------------
 -- 宿主 scratch 块
 -- ---------------------------------------------------------------
 -- 宿主叶子（fs / process / 时钟 / tty）需要若干固定缓冲：路径、stat、getdents、命令行、
--- spawn arena、8 MiB 读缓冲、timespec / termios / affinity。可达代码出现
--- 宿主 scratch 访问时，`init_thread_block_scratch` 在 `init_thread_block` 之后 mmap 一块
--- 零页区，指针放在线程块的 `nativeThreadBlockScratchOff`；各叶子用
--- `mov r, fs:[scratch]; add r, <偏移>` 取自己那段。
+-- spawn arena、8 MiB 读缓冲、timespec / termios。可达代码出现
+-- 宿主 scratch 访问时，`init_host_scratch` mmap 一块零页区，指针放在 `rt_host_scratch`；
+-- 各叶子用 `mov r, [rip rt_host_scratch]; add r, <偏移>` 取自己那段。
 export scratchPathOff : Int
 scratchPathOff = 0
 
@@ -413,10 +366,6 @@ scratchEnvChildOff = scratchPtyOff + 8
 -- | 整块大小（所有段都是 8 字节倍数，mmap 后各段自然对齐）。
 export scratchBytes : Int
 scratchBytes = scratchEnvChildOff + 8192
-
--- | 线程块（`.bss`；`%fs` 基址）。
-export nativeMainThreadBlockLabel : String
-nativeMainThreadBlockLabel = "rt_main_thread_block"
 
 -- | 零参顶层定义的缓存区（CAF）：`[caf_begin, caf_end)` 是连续的 8 字节槽，
 --   每个零参定义一格，`_start` 求值一次后写入；GC 按这段区间扫根。

@@ -49,9 +49,6 @@ sysNr "readlink" = 89
 sysNr "setpgid" = 109
 sysNr "setsid" = 112
 sysNr "getpgid" = 121
-sysNr "arch_prctl" = 158
-sysNr "sched_setaffinity" = 203
-sysNr "sched_getaffinity" = 204
 sysNr "getdents64" = 217
 sysNr "clock_gettime" = 228
 sysNr "pipe2" = 293
@@ -97,10 +94,6 @@ mmapFlagsAnonNoReserve = 16418
 -- | `mprotect` 保护位：不可访问（溢出护栏页）。
 export protNone : Int
 protNone = 0
-
--- | `arch_prctl` 的 `ARCH_SET_FS`（主线程建立线程块的 `%fs` 基址）。
-export archSetFs : Int
-archSetFs = 4098
 
 -- | 新建普通文件 / 目录的权限位（`0666` / `0755`；受 umask 约束）。
 export modeFileDefault : Int
@@ -175,10 +168,6 @@ pathMaxBytes = 4096
 
 export pathMaxUsable : Int
 pathMaxUsable = 4095
-
--- | `cpu_set_t`（1024 bit）。
-export cpuSetBytes : Int
-cpuSetBytes = 128
 
 -- | `struct itimerval` / `rt_sigaction` 的 act / `struct timespec` / `struct termios`。
 export itimerBytes : Int

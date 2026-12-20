@@ -1,7 +1,7 @@
 -- native 后端的两代标记-清扫 GC（非移动）。
 --
 -- 根集：沿 `rbp` 链逐帧保守扫（帧内每个机器字都当候选指针）、当前 fiber 栈、
--- 挂起 fiber 的栈与 handler 表、`.bss` 的 cleanup 链头与 CAF 求值区。
+-- 挂起 fiber 的栈与 handler / cleanup 槽、CAF 求值区。
 --
 -- 两代：
 --   * 新分配的块都是年轻代；块头 `nativeOldFlag` 置位即老代；
@@ -72,7 +72,7 @@ gcQuarantineLabel = "rt_gc_quarantine"
 gcQuarantineTabLabel : String
 gcQuarantineTabLabel = "rt_gc_quarantine_tab"
 
--- | 隔离环的插入序号（`lock xadd`）：序号唯一，槽位按序号取模，环满时覆盖最早的一格。
+-- | 隔离环的插入序号：槽位按序号取模，环满时覆盖最早的一格。
 gcQuarantinePosLabel : String
 gcQuarantinePosLabel = "rt_gc_quarantine_pos"
 
@@ -214,8 +214,8 @@ gcBoundLabel = "rt_gc_bound"
 
 -- | fiber 表与段布局。每个槽 64 字节：
 --   `sp / lo / hi / state / mapBase / mapBytes / handlers`。
---   挂起 fiber（state = 1）的 `[sp, hi)` 是普通保守根，扫描方式与线程块的
---   `[saved_rsp, top)` 相同；`state = 2` 是正在运行的 fiber（它的栈就是当前栈）。
+--   挂起 fiber（state = 1）的 `[sp, hi)` 是普通保守根；`state = 2` 是正在运行的 fiber
+--   （它的栈就是当前栈）。
 --   `handlers` 是 fiber 的 handler 帧链头（堆对象），每轮 GC 也作为根扫描。
 -- | 主 fiber 的段表槽（与 `rt_fiber_main` 静态槽同一份数据）。
 export fiberMainLabel : String
@@ -408,7 +408,7 @@ nativeGcBss =
 
 export nativeGcRodata : List NativeRodata
 nativeGcRodata =
-  [NativeRodata (nativeDataLabel "gc_quarantine_kv") (" quarantine=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad") ("  gc.bad: kind=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_count") (" count=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_class") (" class=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_wid") (" wid=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_blk") (" blk=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_corrupt_free") ("vuna: runtime error: gc free list corrupt\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_corrupt_header") ("vuna: runtime error: gc bad block header\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_n") ("gc n=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_live") (" live=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_alloc") (" alloc=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_cards") (" cards=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gen_minor") (" gen=minor" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gen_full") (" gen=full" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_span") (" span=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_segs") (" segs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mapped") (" mapped=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_objs") (" objs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gcus") (" gcus=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_start") ("gcstart" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_end") ("gcend" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_total") (" total=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_count") (" n=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_alloc_prefix") ("alloc " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_eq") ("=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_nl") ("\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_hex_digits") "0123456789abcdef", NativeRodata (nativeDataLabel "gc_site") ("  site: " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_tag") (" tag=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_obj") (" obj=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_header") (" header=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_size") (" size=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_flags") (" flags=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_not_heap") (" (not in heap)" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_thread") ("  thread=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_pc") (" pc=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_rsp") (" rsp=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_rbp") (" rbp=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_state") ("  gc: running=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last") (" last=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last_minor") ("minor" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last_full") ("full" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_count_kv") (" count=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_live_kv") (" live=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mapped_kv") (" mapped=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_segs_kv") (" segs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_trace") ("  trace:" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_trace_na") (" (unavailable)" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_space") (" " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_dash") ("-" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_free_flag") (" free" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_old_flag") (" old" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mark_flag") (" mark" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_leaf_flag") (" leaf" ++ strPack [0]), NativeRodata (nativeDataLabel "trap_site_unknown") ("unknown" ++ strPack [0]), NativeRodata (nativeDataLabel "site_fperform_none") ("fiber_perform: no handler for effect" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dhandle_status") ("d_handle: handler status is neither done nor performed" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_used") ("d_resume: resumption already used" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_tail") ("d_resume: tail fiber_switch returned" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_used") ("d_resume_nt: resumption already used" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_kind") ("d_resume_nt: resumption is not inline" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_status") ("d_resume_nt: handler status is neither done nor performed" ++ strPack [0]), NativeRodata (nativeDataLabel "site_fselftest_resume") ("fiber_selftest: d_resume returned" ++ strPack [0])]
+  [NativeRodata (nativeDataLabel "gc_quarantine_kv") (" quarantine=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad") ("  gc.bad: kind=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_count") (" count=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_class") (" class=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_wid") (" wid=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_blk") (" blk=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_corrupt_free") ("vuna: runtime error: gc free list corrupt\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_corrupt_header") ("vuna: runtime error: gc bad block header\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_n") ("gc n=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_live") (" live=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_alloc") (" alloc=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_cards") (" cards=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gen_minor") (" gen=minor" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gen_full") (" gen=full" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_span") (" span=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_segs") (" segs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mapped") (" mapped=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_objs") (" objs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gcus") (" gcus=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_start") ("gcstart" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_end") ("gcend" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_total") (" total=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_count") (" n=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_alloc_prefix") ("alloc " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_eq") ("=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_nl") ("\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_hex_digits") "0123456789abcdef", NativeRodata (nativeDataLabel "gc_site") ("  site: " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_tag") (" tag=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_obj") (" obj=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_header") (" header=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_size") (" size=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_flags") (" flags=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_not_heap") (" (not in heap)" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_pc") (" pc=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_rsp") (" rsp=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_rbp") (" rbp=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_state") ("  gc: running=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last") (" last=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last_minor") ("minor" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last_full") ("full" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_count_kv") (" count=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_live_kv") (" live=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mapped_kv") (" mapped=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_segs_kv") (" segs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_trace") ("  trace:" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_trace_na") (" (unavailable)" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_space") (" " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_dash") ("-" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_free_flag") (" free" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_old_flag") (" old" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mark_flag") (" mark" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_leaf_flag") (" leaf" ++ strPack [0]), NativeRodata (nativeDataLabel "trap_site_unknown") ("unknown" ++ strPack [0]), NativeRodata (nativeDataLabel "site_fperform_none") ("fiber_perform: no handler for effect" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dhandle_status") ("d_handle: handler status is neither done nor performed" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_used") ("d_resume: resumption already used" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_tail") ("d_resume: tail fiber_switch returned" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_used") ("d_resume_nt: resumption already used" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_kind") ("d_resume_nt: resumption is not inline" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_status") ("d_resume_nt: handler status is neither done nor performed" ++ strPack [0]), NativeRodata (nativeDataLabel "site_fselftest_resume") ("fiber_selftest: d_resume returned" ++ strPack [0])]
 
 -- ---------------------------------------------------------------
 -- 初始化：env 只影响运行时行为，不进 codegen
@@ -495,34 +495,34 @@ gcSweepFn =
 -- ---------------------------------------------------------------
 -- 隔离表：延迟复用清扫放出的死块
 -- ---------------------------------------------------------------
--- | `rdi` = 块头 → 挂进**全局**尺寸类链表（`rt_free_tbl` / `rt_huge_free`）。块头已经带
---   `free`，第二个字改写为链表 next。只在 GC 主线程调用。
-gcFreePushGlobalFn : NativeFunc
-gcFreePushGlobalFn =
+-- | `rdi` = 块头 → 挂进尺寸类链表（`rt_free_tbl` / `rt_huge_free`）。块头已经带
+--   `free`，第二个字改写为链表 next。只在 GC 调用。
+gcFreePushFn : NativeFunc
+gcFreePushFn =
   rtRawFunc
-    "gc_free_push_global"
+    "gc_free_push"
     [(IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi 0)))), (IOp (IBinReg "and" R8 (OpImm (0 - 16)))), (IOp (ICmp (OpReg R8) (OpImm nativeMaxClassBytes))), (IOp (IJcc "ja" (rawLabel ".Lgfp_huge"))), (IOp (IMov (OpReg R9) (OpImm nativeMinBlockBytes))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (ILabel (rawLabel ".Lgfp_idx"))), (IOp (ICmp (OpReg R9) (OpReg R8))), (IOp (IJcc "jae" (rawLabel ".Lgfp_idx_done"))), (IOp (IBinReg "shl" R9 (OpImm 1))), (IOp (IBinReg "add" R10 (OpImm 1))), (IOp (IJmp (rawLabel ".Lgfp_idx"))), (IOp (ILabel (rawLabel ".Lgfp_idx_done"))), (IOp (IBinReg "shl" R10 (OpImm 3))), (IOp (ILea Rdx nativeFreeTableLabel)), (IOp (IBinReg "add" Rdx (OpReg R10))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpReg Rdi))), (IOp IRet), (IOp (ILabel (rawLabel ".Lgfp_huge"))), (IOp (IMov (OpReg Rax) (OpRip nativeHugeFreeLabel))), (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))), (IOp (IMov (OpRip nativeHugeFreeLabel) (OpReg Rdi))), (IOp IRet)]
 
 -- | `rdi` = 块头、`rsi` = wid（`-1` = 全局）→ 记进隔离环。块的第二个字写当前回收代数
---   （`rt_gc_count`）。槽位由 `rt_gc_quarantine_pos` 的 `lock xadd` 唯一分配；
---   `xchg` 取出被覆盖的旧块：环满时这就是最早的条目，就地提前释放（FIFO）。
+--   （`rt_gc_count`）。槽位按 `rt_gc_quarantine_pos` 的序号取模，递增后写入；
+--   取出被覆盖的旧块：环满时这就是最早的条目，就地提前释放（FIFO）。
 --   调用方已把块头写成 `free | size`，第二字在这一刻起是「代数 / next」复用槽。
 gcQuarantinePushFn : NativeFunc
 gcQuarantinePushFn =
   rtFunc
     "gc_quarantine_push"
     16
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpRip gcCountLabel))), (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (ILockXadd64 (OpRip gcQuarantinePosLabel) Rcx)), (IOp (IMov (OpReg R8) (OpRip gcQuarantineLabel))), (IOp (IBinReg "sub" R8 (OpImm 1))), (IOp (IBinReg "and" Rcx (OpReg R8))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (ILea R9 gcQuarantineTabLabel)), (IOp (IBinReg "add" R9 (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))), (IOp (IXchg64 (OpMem (PtrRef PR9 0)) Rax)), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lgqp_done"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "gc_free_push_global"), (IOp (ILabel (rawLabel ".Lgqp_done"))), (IOp IRet)]
+    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpRip gcCountLabel))), (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpRip gcQuarantinePosLabel))), (IOp (IMov (OpReg R8) (OpReg Rcx))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IMov (OpRip gcQuarantinePosLabel) (OpReg R8))), (IOp (IMov (OpReg R8) (OpRip gcQuarantineLabel))), (IOp (IBinReg "sub" R8 (OpImm 1))), (IOp (IBinReg "and" Rcx (OpReg R8))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (ILea R9 gcQuarantineTabLabel)), (IOp (IBinReg "add" R9 (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR9 0)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 0)))), (IOp (IMov (OpMem (PtrRef PR9 0)) (OpReg Rcx))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lgqp_done"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "gc_free_push"), (IOp (ILabel (rawLabel ".Lgqp_done"))), (IOp IRet)]
 
 -- | 把隔离到期的块挂回全局尺寸类链：`代数 + 容量 <= rt_gc_count` 即已隔离 `N` 轮回收。
---   只在 GC 主线程调用；返回释放后仍在环里的块数（写进
+--   只在 GC 调用；返回释放后仍在环里的块数（写进
 --   `rt_gc_quarantine_count`，`gc_log` 的 `quarantine=` 读它）。
 gcQuarantineReleaseFn : NativeFunc
 gcQuarantineReleaseFn =
   rtFunc
     "gc_quarantine_release"
     32
-    [(IOp (IMov (OpReg R10) (OpRip gcQuarantineLabel))), (IOp (ITest R10 R10)), (IOp (IJcc "jz" (rawLabel ".Lgqr_done"))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg R10))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg R8))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg R8))), (IOp (ILabel (rawLabel ".Lgqr_loop"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 1)))), (IOp (ICmp (OpReg R9) (OpMem (rawSlot 0)))), (IOp (IJcc "jae" (rawLabel ".Lgqr_scan_done"))), (IOp (IBinReg "shl" R9 (OpImm 3))), (IOp (ILea R11 gcQuarantineTabLabel)), (IOp (IBinReg "add" R11 (OpReg R9))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 0)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lgqr_next"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR8 8)))), (IOp (IBinReg "add" Rax (OpMem (rawSlot 0)))), (IOp (ICmp (OpReg Rax) (OpRip gcCountLabel))), (IOp (IJcc "jbe" (rawLabel ".Lgqr_release"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 2)))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg R9))), (IOp (IJmp (rawLabel ".Lgqr_next"))), (IOp (ILabel (rawLabel ".Lgqr_release"))), (IOp (IMov (OpMem (PtrRef PR11 0)) (OpImm 0))), (IOp (IMov (OpReg Rdi) (OpReg R8))), ICall (nativeRtLabel "gc_free_push_global"), (IOp (ILabel (rawLabel ".Lgqr_next"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 1)))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg R9))), (IOp (IJmp (rawLabel ".Lgqr_loop"))), (IOp (ILabel (rawLabel ".Lgqr_scan_done"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 2)))), (IOp (IMov (OpRip gcQuarantineCountLabel) (OpReg R9))), (IOp (IMov (OpReg Rax) (OpReg R9))), (IOp (ILabel (rawLabel ".Lgqr_done"))), (IOp IRet)]
+    [(IOp (IMov (OpReg R10) (OpRip gcQuarantineLabel))), (IOp (ITest R10 R10)), (IOp (IJcc "jz" (rawLabel ".Lgqr_done"))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg R10))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg R8))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg R8))), (IOp (ILabel (rawLabel ".Lgqr_loop"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 1)))), (IOp (ICmp (OpReg R9) (OpMem (rawSlot 0)))), (IOp (IJcc "jae" (rawLabel ".Lgqr_scan_done"))), (IOp (IBinReg "shl" R9 (OpImm 3))), (IOp (ILea R11 gcQuarantineTabLabel)), (IOp (IBinReg "add" R11 (OpReg R9))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PR11 0)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lgqr_next"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR8 8)))), (IOp (IBinReg "add" Rax (OpMem (rawSlot 0)))), (IOp (ICmp (OpReg Rax) (OpRip gcCountLabel))), (IOp (IJcc "jbe" (rawLabel ".Lgqr_release"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 2)))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg R9))), (IOp (IJmp (rawLabel ".Lgqr_next"))), (IOp (ILabel (rawLabel ".Lgqr_release"))), (IOp (IMov (OpMem (PtrRef PR11 0)) (OpImm 0))), (IOp (IMov (OpReg Rdi) (OpReg R8))), ICall (nativeRtLabel "gc_free_push"), (IOp (ILabel (rawLabel ".Lgqr_next"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 1)))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg R9))), (IOp (IJmp (rawLabel ".Lgqr_loop"))), (IOp (ILabel (rawLabel ".Lgqr_scan_done"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 2)))), (IOp (IMov (OpRip gcQuarantineCountLabel) (OpReg R9))), (IOp (IMov (OpReg Rax) (OpReg R9))), (IOp (ILabel (rawLabel ".Lgqr_done"))), (IOp IRet)]
 
 -- ---------------------------------------------------------------
 -- 诊断行 → stderr：
@@ -609,7 +609,6 @@ export data GcRootSource(..) : Type where
   GcRootFiberHandlers : GcRootSource
   GcRootMainFiber : GcRootSource
   GcRootCaf : GcRootSource
-  GcRootCleanupSelf : GcRootSource
   GcRootCards : GcRootSource
 deriving (Enumerate)
 
@@ -671,9 +670,6 @@ gcRootScanOf GcRootMainFiber =
 gcRootScanOf GcRootCaf =
   MkScannedCode
     (CBlock [(ILea Rdi nativeCafBeginLabel), (ILea Rsi nativeCafEndLabel)] $ CScan ScanWords (CNil))
--- 当前线程的 cleanup 链头。
-gcRootScanOf GcRootCleanupSelf =
-  MkScannedCode (CBlock [(IMovFsLoad Rdi TbCleanup)] $ CScan ScanTry (CNil))
 -- 卡片表：本轮脏卡片覆盖的字节范围（minor 回收）。
 gcRootScanOf GcRootCards =
   MkScannedCode
@@ -1206,12 +1202,11 @@ trapSiteLine =
     [(IOp (ILabel (rawLabel ".Ltrap_site")))]
     (append (trapAppend "gc_site") $ append (trapAppendSlot 1) $ append (trapAppend "gc_nl") trapEndLine)
 
--- | 统一的 thread / pc / rsp / rbp 行。
-trapThreadLine : List Instr
-trapThreadLine =
+-- | 统一的 pc / rsp / rbp 行。
+trapContextLine : List Instr
+trapContextLine =
   append
-    (trapAppend "gc_thread")
-    (append [(IOp (IMovFsLoad R10 TbMagic)), (IOp (ICmp (OpReg R10) (OpImm nativeThreadBlockMagic))), (IOp (IJcc "jne" (rawLabel ".Ltrap_tid_none"))), (IOp (IMovFsLoad R10 TbId)), (IOp (IJmp (rawLabel ".Ltrap_tid_done"))), (IOp (ILabel (rawLabel ".Ltrap_tid_none"))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (ILabel (rawLabel ".Ltrap_tid_done"))), (IOp (IMov (OpMem (rawSlot 8)) (OpReg R10)))] $ append (trapDecSlot 8) $ append (trapAppend "gc_pc") $ append (trapHexSlot 5) $ append (trapAppend "gc_rsp") $ append (trapHexSlot 7) $ append (trapAppend "gc_rbp") $ append (trapHexSlot 6) $ append (trapAppend "gc_nl") trapEndLine)
+    (trapAppend "gc_pc") $ append (trapHexSlot 5) $ append (trapAppend "gc_rsp") $ append (trapHexSlot 7) $ append (trapAppend "gc_rbp") $ append (trapHexSlot 6) $ append (trapAppend "gc_nl") trapEndLine
 
 -- | 统一的 GC 状态行。
 trapGcLine : List Instr
@@ -1252,10 +1247,7 @@ trapTraceLine =
   let
     setup =
       [
-        (IOp (IMovFsLoad R10 TbMagic)),
-        (IOp (ICmp (OpReg R10) (OpImm nativeThreadBlockMagic))),
-        (IOp (IJcc "jne" (rawLabel ".Ltrap_tr_na"))),
-        (IOp (IMovFsLoad R10 TbStackTop)),
+        (IOp (IMov (OpReg R10) (OpRip nativeStackTopLabel))),
         (IOp (ITest R10 R10)),
         (IOp (IJcc "jz" (rawLabel ".Ltrap_tr_na"))),
         (IOp (IMov (OpMem (rawSlot 13)) (OpReg R10))),
@@ -1272,12 +1264,12 @@ trapTraceLine =
     (trapAppend "gc_trace")
     (append setup $ append loop $ append [(IOp (ILabel (rawLabel ".Ltrap_tr_na")))] $ append (trapAppend "gc_trace_na") $ append [(IOp (ILabel (rawLabel ".Ltrap_tr_done")))] $ append (trapAppend "gc_nl") trapEndLine)
 
--- | 所有 kind 共享的尾部：线程 / GC / gc.bad / trace / exit。
+-- | 所有 kind 共享的尾部：上下文 / GC / gc.bad / trace / exit。
 trapTail : List Instr
 trapTail =
   append
     [(IOp (ILabel (rawLabel ".Ltrap_tail")))]
-    (append trapThreadLine $ append trapGcLine $ append trapBadLine $ append trapTraceLine [(IOp (IMov (OpReg Rax) (OpImm (sysNr "exit_group")))), (IOp (IMov (OpReg Rdi) (OpImm 2))), (IOp ISyscall)])
+    (append trapContextLine $ append trapGcLine $ append trapBadLine $ append trapTraceLine [(IOp (IMov (OpReg Rax) (OpImm (sysNr "exit_group")))), (IOp (IMov (OpReg Rdi) (OpImm 2))), (IOp ISyscall)])
 
 -- | `rdi=kind`、`rsi=site`、`rdx/rcx/r8` = 三个字段值；进入后不再返回。
 gcTrapReportFn : NativeFunc
@@ -1306,7 +1298,7 @@ nativeGcFuncs =
     gcProbeEndFn,
     gcDiagCountFn,
     gcSweepFn,
-    gcFreePushGlobalFn,
+    gcFreePushFn,
     gcQuarantinePushFn,
     gcQuarantineReleaseFn,
     gcAppendFn,

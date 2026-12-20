@@ -27,7 +27,7 @@ import Vuna.Target.Native.Model
 indent : String -> String
 indent line = "  " ++ line
 
--- | 64 位寄存器的 32 位视图（原子/标志指令用）。
+-- | 64 位寄存器的 32 位视图（32 位访存指令用）。
 reg32Text : Reg -> String
 reg32Text Rax = "eax"
 reg32Text Rcx = "ecx"
@@ -124,19 +124,6 @@ renderOp (IMov dst src) = renderMov dst src
 renderOp (IMov32 r op) = "mov ${reg32Text r}, dword ptr ${renderOperand op}"
 renderOp (IMov32Mem op r) = "mov dword ptr ${renderOperand op}, ${reg32Text r}"
 renderOp (ICmp32 op imm) = "cmp dword ptr ${renderOperand op}, ${strFromInt imm}"
-renderOp (ILockCmpxchg32 op r) = "lock cmpxchg dword ptr ${renderOperand op}, ${reg32Text r}"
-renderOp (ILockCmpxchg64 op r) = "lock cmpxchg qword ptr ${renderOperand op}, ${regText r}"
-renderOp (ILockXadd64 op r) = "lock xadd qword ptr ${renderOperand op}, ${regText r}"
-renderOp (IXchg32 op r) = "xchg dword ptr ${renderOperand op}, ${reg32Text r}"
-renderOp (IXchg64 op r) = "xchg qword ptr ${renderOperand op}, ${regText r}"
-renderOp (ILockBts op bit) = "lock bts qword ptr ${renderOperand op}, ${strFromInt bit}"
-renderOp (ILockInc32 op) = "lock inc dword ptr ${renderOperand op}"
-renderOp (ILockInc64 op) = "lock inc qword ptr ${renderOperand op}"
-renderOp (ILockDec64 op) = "lock dec qword ptr ${renderOperand op}"
-renderOp (IMovFsLoad r f) =
-  "mov ${regText r}, qword ptr fs:[${strFromInt (threadBlockFieldOff f)}]"
-renderOp (IMovFsStore f r) =
-  "mov qword ptr fs:[${strFromInt (threadBlockFieldOff f)}], ${regText r}"
 renderOp (IMovByteOp op imm) = "mov ${renderByteOp op}, ${strFromInt imm}"
 renderOp (IMovByteRegOp op src) = "mov ${renderByteOp op}, ${reg8Text src}"
 renderOp (IMovzx dst src) = "movzx ${regText dst}, ${renderByteOp src}"
