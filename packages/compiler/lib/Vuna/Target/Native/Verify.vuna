@@ -1,8 +1,12 @@
--- 生成码的结构校验（每次 codegen 都跑）。
+-- 生成码的层语法检查（每次 codegen 都跑）。
 --
--- 类型层表达「这是哪种基址」（`MemRef` / `ThreadBlockField`），但「走栈裸槽在帧内、
--- callee-saved 先存后写、局部标签存在、有帧的函数只有单出口」这些性质只能对着指令流判。这里做一次
--- 线性扫描：违反即 `NativeInternal`（映射为 `IC_InvariantViolated`），不是运行期 trap。
+-- 类型能表达的约束（槽号有界、帧大小对齐、`FnKind` 分类、普通指针基址闭合）不再在这里
+-- 重复检查。这里只覆盖留在动态边界上的不变量，按两个层入口组织：
+--   * `verifyFunc`：`NativeFunc` 层——槽引用落帧、callee-saved 先存后写、局部标签在
+--     本函数内定义且唯一、有帧函数单出口；
+--   * `verifyProgram`：`NativeProgram` 层——线程块字段、`.bss` 尺寸与标签唯一、逐函数
+--     层检查、模块缓存边界、跨函数引用有定义。
+-- 违反即 `NativeInternal`（映射为 `IC_InvariantViolated`），不是运行期 trap。
 --
 -- 只 import Base 与 `Native.{Abi,Model}`；不 import IR，也不改产物。
 module Vuna.Target.Native.Verify where
@@ -29,7 +33,7 @@ isLocalLabel : String -> Bool
 isLocalLabel l = startsWith "." l
 
 -- ---------------------------------------------------------------
--- 单函数
+-- 函数层（`NativeFunc`）：完整的残差语法检查
 -- ---------------------------------------------------------------
 -- | 一个函数的全部结构违反（空 = 通过）。
 export verifyFunc : NativeFunc -> List String
@@ -48,14 +52,19 @@ funcErr f msg = "${f.nfLabel}: ${msg}"
 fitsFrame : NativeFunc -> Int -> Bool
 fitsFrame f off = (off <= 0 - 8 && off >= 0 - frameSizeBytes f.nfFrame) || off >= 0
 
--- | 一个内存基址的帧内 / 实参序号约束。
-checkMemRef : NativeFunc -> MemRef -> List String
-checkMemRef _ (SlotRef _) = []
-checkMemRef f (RawSlotRef sid) =
+-- | 一个槽句柄必须落在这个函数的帧内。发射器句柄的 `Fin` 只保证不越出来源帧，
+--   跨帧混用（两个帧的句柄类型相同）仍由这里按目标函数帧大小兜底。
+checkSlotInFrame : NativeFunc -> SlotId -> List String
+checkSlotInFrame f sid =
   if frameSizeBytes f.nfFrame > 0 && not (fitsFrame f (slotFrameOff sid)) then
     [funcErr f "槽越出帧（`nativeSlotOff ${strFromInt (slotIdOf sid)}`）"]
   else
     []
+
+-- | 一个内存基址的帧内 / 实参序号约束。
+checkMemRef : NativeFunc -> MemRef -> List String
+checkMemRef f (SlotRef sid) = checkSlotInFrame f sid
+checkMemRef f (RawSlotRef sid) = checkSlotInFrame f sid
 checkMemRef _ (ArgRef _) = []
 checkMemRef _ HdrRef = []
 checkMemRef _ SavedRbpRef = []
@@ -209,9 +218,10 @@ hasRet ((IOp IRet) :: _) = True
 hasRet (_ :: rest) = hasRet rest
 
 -- ---------------------------------------------------------------
--- 程序
+-- 程序层（`NativeProgram`）：完整的残差语法检查
 -- ---------------------------------------------------------------
--- | 程序级校验：线程块字段、标签唯一、逐函数结构、跨函数引用。
+-- | 程序级校验：数据表（线程块 / `.bss` / 标签唯一）、逐函数层结构、模块缓存边界、
+--   跨函数引用。顺序固定，第一个违反由调用方转成 `NativeInternal`。
 export verifyProgram : NativeProgram -> List String
 verifyProgram p =
   concatMap
