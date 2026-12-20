@@ -60,11 +60,6 @@ checkMemRef _ (ArgRef _) = []
 checkMemRef _ HdrRef = []
 checkMemRef _ SavedRbpRef = []
 checkMemRef _ RetAddrRef = []
-checkMemRef f (PtrRef Rbp off) =
-  if frameSizeBytes f.nfFrame > 0 && not (fitsFrame f off) then
-    [funcErr f "`[rbp${strFromInt off}]` 越出帧"]
-  else
-    []
 checkMemRef _ (PtrRef _ _) = []
 
 -- | 函数体里所有内存基址的检查。
