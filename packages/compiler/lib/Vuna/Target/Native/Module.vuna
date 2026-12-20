@@ -5295,28 +5295,33 @@ runNativePass shared unit seeds NpAliasAgain st =
 runNativePass shared unit seeds NpFloatLets st =
   { st | nsDefs = PassTable.passSpan nativeFloatLets (\_ => Inline.inlineFloatLetsDefs st.nsDefs) }
 
--- | 跑管线并返回最终状态与需要保留的每步输出（供 `withStageChecks` / `--after` dump 共用）。
---   普通构建只需要首（CPS）末两步做校验：不保留中间快照，避免整条链的 IR 同时驻留
---   堆上把自举编译的峰值内存推高数倍；全量校验与 `--after` dump 仍需完整链。
-runNativePipeline : Bool -> List (String, List (Int, String)) -> IrUnit -> List String -> List NativePass -> NativeState -> (NativeState, List (PassSpec, List IrDef))
-runNativePipeline keep shared unit seeds [] st = (st, [])
-runNativePipeline keep shared unit seeds (p :: rest) st =
-  if keep then
-    let
-      st1 = runNativePass shared unit seeds p st
-      tailP = runNativePipeline True shared unit seeds rest st1
-    in (firstOf tailP, (nativePassSpec p, st1.nsDefs) :: secondOf tailP)
-  else
-    runNativePipelineLast shared unit seeds (p :: rest) st
+-- | 普通构建的管线结果：最终状态 + 至多一个链尾阶段快照。
+--   类型上不持有“整条链的输出列表”，因此普通构建不可能把中间 IR 全部留在堆上。
+export newtype NativePipelineEnds(..) where
+  npeState : NativeState
+  npeLast : Maybe (PassSpec, List IrDef)
 
-runNativePipelineLast : List (String, List (Int, String)) -> IrUnit -> List String -> List NativePass -> NativeState -> (NativeState, List (PassSpec, List IrDef))
-runNativePipelineLast shared unit seeds [] st = (st, [])
-runNativePipelineLast shared unit seeds (p :: rest) st =
+-- | 全量校验 / `--after` dump 的管线结果：最终状态 + 每个阶段输出。
+export newtype NativePipelineTrace(..) where
+  nptState : NativeState
+  nptStages : List (PassSpec, List IrDef)
+
+runNativePipelineEnds : List (String, List (Int, String)) -> IrUnit -> List String -> List NativePass -> NativeState -> NativePipelineEnds
+runNativePipelineEnds shared unit seeds [] st = NativePipelineEnds st Nothing
+runNativePipelineEnds shared unit seeds (p :: rest) st =
   let
     st1 = runNativePass shared unit seeds p st
   in case rest of
-       [] => (st1, [(nativePassSpec p, st1.nsDefs)])
-       _ => runNativePipelineLast shared unit seeds rest st1
+       [] => NativePipelineEnds st1 (Just (nativePassSpec p, st1.nsDefs))
+       _ => runNativePipelineEnds shared unit seeds rest st1
+
+runNativePipelineTrace : List (String, List (Int, String)) -> IrUnit -> List String -> List NativePass -> NativeState -> NativePipelineTrace
+runNativePipelineTrace shared unit seeds [] st = NativePipelineTrace st []
+runNativePipelineTrace shared unit seeds (p :: rest) st =
+  let
+    st1 = runNativePass shared unit seeds p st
+    tailP = runNativePipelineTrace shared unit seeds rest st1
+  in NativePipelineTrace tailP.nptState ((nativePassSpec p, st1.nsDefs) :: tailP.nptStages)
 
 newtype MixedNativePlan where
   mnpMachine : List IrDef
@@ -5460,7 +5465,16 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                       shared = (irProgSharedOf program).irSharedRecordFields
                       st0 = NativeState cps0 (recursiveDefNames unit) False [] cps0 cps0
                       keepStages = fullChecks || hasStageDump dump
-                      pipeline = runNativePipeline keepStages shared unit seeds (nativePipeline level) st0
+                      pipeline =
+                        if keepStages then
+                          case runNativePipelineTrace shared unit seeds (nativePipeline level) st0 of
+                            NativePipelineTrace endSt0 traceStages => (endSt0, traceStages)
+                        else
+                          case runNativePipelineEnds shared unit seeds (nativePipeline level) st0 of
+                            NativePipelineEnds endSt0 lastStage =>
+                              case lastStage of
+                                Nothing => (endSt0, [])
+                                Just last => (endSt0, [last])
                       endSt = firstOf pipeline
                       cpsFloatLets = endSt.nsDefs
                       cpsOrdered = endSt.nsPruned
