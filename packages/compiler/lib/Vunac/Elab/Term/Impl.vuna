@@ -727,7 +727,7 @@ checkLitBoundVarFuel fuel globals ctx ec scrutTerm tyName name body expected bin
           case p of
             -- 兜底变量必须真的绑到 scrutinee 上，否则体里对它的引用会指向不存在的 binder
             -- （擦除检查：index 落到别的 binder 上，报 type-level binding used at runtime）。
-            (bodyTerm, ec2) => OkC (TApp (TLam name rig Nothing binderSp bodyTerm) scrutTerm Rig1 spanEmpty, ec2)
+            (bodyTerm, ec2) => OkC (TApp (TLam name rig (lamSlotEmpty LamLetBeta) binderSp bodyTerm) scrutTerm Rig1 spanEmpty, ec2)
       )
 
 -- Nat 字面量 case 的快速路径：模式全是字面量/变量/通配且带兜底时降成 `bi_eq_int` if 链，
@@ -831,7 +831,7 @@ checkNatLitBoundVarFuel fuel globals ctx ec bindTerm binderTy name body expected
     in Vunac.Common.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
         \p =>
           case p of
-            (bodyTerm, ec2) => OkC (TApp (TLam name rig Nothing binderSp bodyTerm) bindTerm Rig1 spanEmpty, ec2)
+            (bodyTerm, ec2) => OkC (TApp (TLam name rig (lamSlotEmpty LamLetBeta) binderSp bodyTerm) bindTerm Rig1 spanEmpty, ec2)
       )
 
 export checkCaseOfFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> String -> List Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
@@ -3648,7 +3648,7 @@ tryPureBody fuel globals ctx ec expr p =
             rowTerm = quote lvl (firstOf p)
             resTerm = quote lvl (secondOf p)
             inner = shift 0 1 (firstOf q)
-            thunk = TLam "_" RigOmega Nothing spanEmpty inner
+            thunk = TLam "_" RigOmega (lamSlotEmpty LamThunk) spanEmpty inner
           in Just
             (TCon effMkCtor (zipTeleRigs [rowTerm, resTerm, thunk] (dtCtorTelescope ctor)), secondOf q)
 
@@ -4870,16 +4870,15 @@ termLocalMetaIds t = reverse (secondOf (foldTermPlain collectLocalMetaIds (False
 
 -- 只收集处于 Row 位置的元变量（TPi row 字段、`Eff` 行实参、`Row.::` 尾）。
 -- 结构遍历与 `rowLocalMetaIds` 互递归，用显式 fuel 满足 SCT。
-slotRowMetaIds : Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> List Int
-slotRowMetaIds fuel Nothing = []
-slotRowMetaIds fuel (Just (_, b, r)) =
+slotRowMetaIds : Int -> LamSlot -> List Int
+slotRowMetaIds fuel slot =
   let
     idsB =
-      case b of
+      case slot.lamBinderTy of
         Nothing => []
         Just t => rowLocalMetaIds (fuel - 1) False t
     idsR =
-      case r of
+      case slot.lamResultTy of
         Nothing => []
         Just t => rowLocalMetaIds (fuel - 1) False t
   in append idsB idsR
@@ -5050,7 +5049,7 @@ substLocalGens gens t = substLocalGensGo gens 0 (length gens) t
 wrapLocalLams : List LocalGen -> Term -> Term
 wrapLocalLams [] t = t
 wrapLocalLams (g :: rest) t =
-  TLam g.lgName Rig0 Nothing spanEmpty (wrapLocalLams rest t)
+  TLam g.lgName Rig0 (lamSlotEmpty LamValue) spanEmpty (wrapLocalLams rest t)
 
 wrapLocalPis : List LocalGen -> Term -> Term
 wrapLocalPis [] t = t
@@ -5120,7 +5119,7 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
                           (bodyTerm, ec2) =>
                             let
                               bodyTerm2 = if opaqueRuntimeBinder ec2 ctx rig valueTy1 then wrapOpaqueUses [0] bodyTerm else bodyTerm
-                            in OkC (TApp (TLam name rig Nothing (spanAtName name (nodeRefSpan psp)) bodyTerm2) valueTerm1 Rig1 spanEmpty, ec2)
+                            in OkC (TApp (TLam name rig (lamSlotEmpty LamLetBeta) (spanAtName name (nodeRefSpan psp)) bodyTerm2) valueTerm1 Rig1 spanEmpty, ec2)
                     )
           )
       PWild psp =>
@@ -5137,7 +5136,7 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
                         case pb of
                           -- 通配 let 的体是在**不 bind 名字**的上下文里检查的，但落项时仍套一层 TLam "_"：
                           -- 体的 de Bruijn 索引必须整体 shift 1，否则所有外层引用都会指向错 binder。
-                          (bodyTerm, ec2) => OkC (TApp (TLam "_" rig Nothing (nodeRefSpan psp) (shift 0 1 bodyTerm)) valueTerm Rig1 spanEmpty, ec2)
+                          (bodyTerm, ec2) => OkC (TApp (TLam "_" rig (lamSlotEmpty LamLetBeta) (nodeRefSpan psp) (shift 0 1 bodyTerm)) valueTerm Rig1 spanEmpty, ec2)
                     )
           )
       -- let 模式解构（`let (MkPoint x y) = p in ...`）等价单分支 case：
@@ -5190,7 +5189,7 @@ inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
                       (bodyTerm, bodyTy, ec2) =>
                         let
                           bodyTerm2 = if opaqueRuntimeBinder ec2 ctx rig valueTy1 then wrapOpaqueUses [0] bodyTerm else bodyTerm
-                        in OkC (TApp (TLam name rig Nothing binderSp bodyTerm2) valueTerm1 Rig1 spanEmpty, bodyTy, ec2)
+                        in OkC (TApp (TLam name rig (lamSlotEmpty LamLetBeta) binderSp bodyTerm2) valueTerm1 Rig1 spanEmpty, bodyTy, ec2)
                 )
       )
 
@@ -5208,7 +5207,7 @@ inferLetIgnoredFuel fuel globals ctx ec value rest body rec_ binderSp sp =
               in Vunac.Common.Check.bind (inferLetGoFuel (fuel - 1) globals ctx ec1 rest body rec_ sp) (
                   \pb =>
                     case pb of
-                      (bodyTerm, bodyTy, ec2) => OkC (TApp (TLam "_" rig Nothing binderSp (shift 0 1 bodyTerm)) valueTerm Rig1 spanEmpty, bodyTy, ec2)
+                      (bodyTerm, bodyTy, ec2) => OkC (TApp (TLam "_" rig (lamSlotEmpty LamLetBeta) binderSp (shift 0 1 bodyTerm)) valueTerm Rig1 spanEmpty, bodyTy, ec2)
                 )
       )
 
@@ -5785,7 +5784,7 @@ tryStructSubsume ctx ec expected actual term =
                            ec1 = secondOf q
                            famE = structFamilyOfFields expFields
                            depth = ctxDepth ctx
-                           slot = lamTyOf (Just (quote depth actual)) (Just (quote (depth + 1) expected))
+                           slot = lamTyOfOrigin LamLetBeta (Just (quote depth actual)) (Just (quote (depth + 1) expected))
                            lam = TLam "_structCoerce" RigOmega slot spanEmpty (TMk famE args)
                            coerced = TApp lam term RigOmega spanEmpty
                          in Just (coerced, ec1)
@@ -5905,6 +5904,15 @@ lambdaSlotResult row expected =
   else
     effTypeValueOf row expected
 
+-- | 由结果类型决定 λ 的 Core 角色：结果是动作（内核 `Eff r a`）的 λ 标记为续延，
+--   其余是普通值 λ。只读精化后显式类型，不依赖 Lowering 的类型注记精度。
+lamOriginForResult : Ec -> Value -> LamOrigin
+lamOriginForResult ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g (_ :: _ :: _)) =>
+      if g == effTypeName then LamContinuation else LamValue
+    _ => LamValue
+
 checkLamFuelGo : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
 checkLamFuelGo fuel globals ctx ec [] body expected sp =
   if fuel <= 0 then icFuel "inference" else checkDirectBodyFuel (fuel - 1) globals ctx ec body expected
@@ -5931,7 +5939,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
             in Vunac.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecDir ((name, nameSp) :: rest) body expected2 sp) (
                 \p =>
                   case p of
-                    (inner, ec1) => OkC (TLam pname rig (lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) slotRes) spanEmpty inner, ec1)
+                    (inner, ec1) => OkC (TLam pname rig (lamTyOfOrigin (lamOriginForResult ec1 slotRes) (Just (quote lvl dom)) $ Just $ quote (lvl + 1) slotRes) spanEmpty inner, ec1)
               )
           else
             tcErr0 sp ImplicitParamKind
@@ -5957,7 +5965,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                             -- 普通 Pi 位置：保留旧的保守位置检查（`Elab.Usage.checkDefCapture`）。
                             -- do 块的 bind 续延 λ 会捕获线性 `k`，这里不能直接拒绝；
                             -- 类型定向的 `LinFun` 路径在下面的 `VNeutral` 分支单独处理。
-                            slot0 = lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) slotRes
+                            slot0 = lamTyOfOrigin (lamOriginForResult ec1 slotRes) (Just (quote lvl dom)) $ Just $ quote (lvl + 1) slotRes
                             slot = if ctxHasLinear ec ctx then if termHasOuterLinear ec ctx2 inner then markLamLinear slot0 else slot0 else slot0
                           in OkC (TLam name lamRig slot nameSp inner2, ec1)
                   )
@@ -6001,7 +6009,7 @@ checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                           (inner, ec1) =>
                             let
                               inner2 = if opaqueRuntimeBinder ec1 ctx lamRig dom then wrapOpaqueUses [0] inner else inner
-                              slot = lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) cod
+                              slot = lamTyOfOrigin (lamOriginForResult ec1 cod) (Just (quote lvl dom)) $ Just $ quote (lvl + 1) cod
                             in OkC (TLam name lamRig slot nameSp inner2, ec1)
                     )
               )
@@ -7105,8 +7113,9 @@ doBindAppTerm ecLinear ecPaper ctx _sp binderSp plan binder aVal eTerm argRig la
     depth = ctxDepth ctx
     ctx2 = ctxBindValue binder aVal ctx
     inner2 = if opaqueRuntimeBinder ecPaper ctx lamRig aVal then wrapOpaqueUses [0] inner else inner
+    resVal = applyValue plan.planMVal plan.planAVal
     slot0 =
-      lamTyOf Nothing $ Just $ shift 0 1 $ quote depth $ applyValue plan.planMVal plan.planAVal
+      lamTyOfOrigin (lamOriginForResult ecPaper resVal) Nothing $ Just $ shift 0 1 $ quote depth resVal
     slot =
       if ctxHasLinear ecLinear ctx then
         if termHasOuterLinear ecLinear ctx2 inner then markLamLinear slot0 else slot0

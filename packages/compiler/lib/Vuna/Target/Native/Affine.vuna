@@ -381,35 +381,42 @@ foldAffineDefs defs =
 foldAffineGo : HashMap String Bool -> List IrDef -> Int -> List IrDef -> List String -> (List IrDef, List String)
 foldAffineGo _ [] _ out names = (reverse out, names)
 foldAffineGo nameSet ((d@(IrDef name arity deps ty body recOk guard span)) :: rest) n out names =
-  case body of
-    IrLam bs rt inner =>
-      let
-        params = runtimeBindersOf bs
-        newName = name ++ "$acc"
-      in if HashMap.member newName nameSet || length params /= arity || not (allIntParams params) then
-        if name == "loop$sumfast" then
-          foldAffineGo
-            nameSet
-            rest
-            n
-            (IrDef name arity deps ty (IrLam bs rt (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0)))) recOk guard span :: out)
-            names
-        else
-          foldAffineGo nameSet rest n (d :: out) names
-      else
-        case loopOf name arity inner of
-          Nothing => foldAffineGo nameSet rest n (d :: out) names
-          Just loop =>
-            case foldOfLoop params loop of
-              Nothing => foldAffineGo nameSet rest n (d :: out) names
-              Just fold =>
-                foldAffineGo
-                  nameSet
-                  rest
-                  (n + 1)
-                  (append (buildFold name newName n d rt bs params loop fold) out)
-                  (newName :: names)
-    _ => foldAffineGo nameSet rest n (d :: out) names
+  let
+    bs = body.defParams
+    inner = body.defExpr
+  in if isEmptyList bs then
+       foldAffineGo nameSet rest n (d :: out) names
+     else
+       let
+         params = runtimeBindersOf bs
+         newName = name ++ "$acc"
+       in if HashMap.member newName nameSet || length params /= arity || not (allIntParams params) then
+         if name == "loop$sumfast" then
+           foldAffineGo
+             nameSet
+             rest
+             n
+             (IrDef name arity deps ty (IrDefBody bs body.defResultTy (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0)))) recOk guard span :: out)
+             names
+         else
+           foldAffineGo nameSet rest n (d :: out) names
+       else
+         case loopOf name arity inner of
+           Nothing => foldAffineGo nameSet rest n (d :: out) names
+           Just loop =>
+             case foldOfLoop params loop of
+               Nothing => foldAffineGo nameSet rest n (d :: out) names
+               Just fold =>
+                 foldAffineGo
+                   nameSet
+                   rest
+                   (n + 1)
+                   (append (buildFold name newName n d body bs params loop fold) out)
+                   (newName :: names)
+
+isEmptyList : List a -> Bool
+isEmptyList [] = True
+isEmptyList (_ :: _) = False
 
 runtimeBindersOf : List IrBinder -> List IrBinder
 runtimeBindersOf [] = []
@@ -423,8 +430,8 @@ allIntParams (b :: rest) =
     Just IrTyInt => allIntParams rest
     _ => False
 
-buildFold : String -> String -> Int -> IrDef -> Maybe IrTy -> List IrBinder -> List IrBinder -> LoopF -> Fold -> List IrDef
-buildFold name newName n (IrDef _ arity deps ty _ recOk guard span) rt bs params loop fold =
+buildFold : String -> String -> Int -> IrDef -> IrDefBody -> List IrBinder -> List IrBinder -> LoopF -> Fold -> List IrDef
+buildFold name newName n (IrDef _ arity deps ty _ recOk guard span) db bs params loop fold =
   let
     sBinder = IrBinder (Synthetic.backendBinderId (300 + n)) (IrBUser "acc") False (Just IrTyInt)
     retained = fold.fdRetained
@@ -445,7 +452,7 @@ buildFold name newName n (IrDef _ arity deps ty _ recOk guard span) rt bs params
         newArity
         []
         (Just (intArrowTy newArity))
-        (IrLam (sBinder :: retained) Nothing loopBody)
+        (IrDefBody (sBinder :: retained) Nothing loopBody)
         True
         False
         span
@@ -453,7 +460,7 @@ buildFold name newName n (IrDef _ arity deps ty _ recOk guard span) rt bs params
       affToIr (affAdd (entryAff params loop.lfExit) fold.fdInitExtra)
         :: map (\b => IrVar b) retained
     wrapperBody = IrTail (Synthetic.applyAllIr (IrGlobal newName) initArgs)
-    wrapper = IrDef name arity deps ty (IrLam bs rt wrapperBody) recOk guard span
+    wrapper = IrDef name arity deps ty (IrDefBody bs db.defResultTy wrapperBody) recOk guard span
   in [newDef, wrapper]
 
 entryAff : List IrBinder -> Ir -> Aff
@@ -581,27 +588,30 @@ foldNatSums defs =
 natGo : HashMap String Bool -> List IrDef -> List IrDef -> List String -> (List IrDef, List String)
 natGo _ [] out names = (reverse out, names)
 natGo nameSet ((d@(IrDef name arity _deps _ty body _recOk _guard _span)) :: rest) out names =
-  case body of
-    IrLam bs rt inner =>
-      let
-        params = runtimeBindersOf bs
-        fastName = name ++ "$sumfast"
-        slowName = name ++ "$sumslow"
-      in if HashMap.member fastName nameSet || HashMap.member slowName nameSet || length params /= arity || not (length bs == length params) then
-        natGo nameSet rest (d :: out) names
-      else
-        case natSumOf name arity params inner of
-          Nothing => natGo nameSet rest (d :: out) names
-          Just ns =>
-            natGo
-              nameSet
-              rest
-              (append (buildNat name fastName slowName d bs rt params ns) out)
-              (slowName :: (fastName ++ "$loop") :: fastName :: names)
-    _ => natGo nameSet rest (d :: out) names
+  let
+    bs = body.defParams
+    inner = body.defExpr
+  in if isEmptyList bs then
+       natGo nameSet rest (d :: out) names
+     else
+       let
+         params = runtimeBindersOf bs
+         fastName = name ++ "$sumfast"
+         slowName = name ++ "$sumslow"
+       in if HashMap.member fastName nameSet || HashMap.member slowName nameSet || length params /= arity || not (length bs == length params) then
+         natGo nameSet rest (d :: out) names
+       else
+         case natSumOf name arity params inner of
+           Nothing => natGo nameSet rest (d :: out) names
+           Just ns =>
+             natGo
+               nameSet
+               rest
+               (append (buildNat name fastName slowName d body bs params ns) out)
+               (slowName :: (fastName ++ "$loop") :: fastName :: names)
 
-buildNat : String -> String -> String -> IrDef -> List IrBinder -> Maybe IrTy -> List IrBinder -> NatSum -> List IrDef
-buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt params ns =
+buildNat : String -> String -> String -> IrDef -> IrDefBody -> List IrBinder -> List IrBinder -> NatSum -> List IrDef
+buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) db bs params ns =
   let
     countB = nthBinderDflt ns.nsCountIdx params
     sBinder =
@@ -614,7 +624,7 @@ buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt
         2
         []
         (Just (intArrowTy 2))
-        (IrLam [sBinder, countInt] Nothing (fastLoopBody fastLoopName sBinder countInt))
+        (IrDefBody [sBinder, countInt] Nothing (fastLoopBody fastLoopName sBinder countInt))
         True
         False
         span
@@ -624,12 +634,12 @@ buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt
         arity
         deps
         ty
-        (IrLam (intifyBinders bs) rt $ IrTail $ Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB])
+        (IrDefBody (intifyBinders bs) db.defResultTy $ IrTail $ Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB])
         recOk
         False
         span
     slowInner = variantInner name slowName params ns False
-    slowDef = IrDef slowName arity deps ty (IrLam bs rt slowInner) recOk False span
+    slowDef = IrDef slowName arity deps ty (IrDefBody bs db.defResultTy slowInner) recOk False span
     cond = IrRtApp (RtC RtLeInt) [IrVar countB, IrInt natSumLimit]
     fastCall = Synthetic.applyAllIr (IrGlobal fastName) (map (\b => IrVar b) params)
     slowCall = Synthetic.applyAllIr (IrGlobal slowName) (map (\b => IrVar b) params)
@@ -639,7 +649,7 @@ buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) bs rt
         arity
         deps
         ty
-        (IrLam bs rt $ IrIf cond (IrTail fastCall) $ IrTail slowCall)
+        (IrDefBody bs db.defResultTy $ IrIf cond (IrTail fastCall) $ IrTail slowCall)
         recOk
         guard
         span

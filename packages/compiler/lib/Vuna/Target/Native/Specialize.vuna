@@ -106,7 +106,9 @@ irKeyBody (IrStr s) = "s" ++ wrapKey s
 irKeyBody (IrBool b) = if b then "B1" else "B0"
 irKeyBody (IrFloatLit s) = "f" ++ wrapKey s
 irKeyBody (IrLet bs scrut body) = "l" ++ bindersKey bs ++ irKey scrut ++ irKey body
-irKeyBody (IrLam bs ty body) = "L" ++ bindersKey bs ++ tyKey ty ++ irKey body
+irKeyBody (IrLam bs spec body) =
+  "L" ++ bindersKey bs ++ lamRoleKey spec.irLamRole ++ tyKey spec.irLamResultTy ++ irKey body
+
 irKeyBody (IrApp _ f a) = "a" ++ irKey f ++ irKey a
 irKeyBody (IrTail inner) = "e" ++ irKey inner
 irKeyBody (IrIf c t e) = "I" ++ irKey c ++ irKey t ++ irKey e
@@ -117,6 +119,12 @@ irKeyBody (IrNatCase scrut fresh z s c) =
 irKeyBody (IrConcatMany parts) = "y" ++ irsKey parts
 irKeyBody (IrEffThunk fam ctor ty arity prim) =
   "h" ++ wrapKey fam ++ wrapKey ctor ++ tyKey (Just ty) ++ wrapKey (strFromInt arity) ++ irKey prim
+
+lamRoleKey : IrLamRole -> String
+lamRoleKey IrLamBeta = "b"
+lamRoleKey IrLamThunk = "h"
+lamRoleKey IrLamContinuation = "c"
+lamRoleKey IrLamValue = "v"
 
 -- 子键序列：`0` = 空，`1` = 非空；每个元素键自带长度前缀，拼接无歧义。
 irsKey : List Ir -> String
@@ -227,8 +235,11 @@ fnKeyOf tbl ir =
 partialArity : HashMap String IrDef -> String -> Maybe Int
 partialArity tbl n =
   case HashMap.lookup n tbl of
-    Just (IrDef _ _ _ _ (IrLam bs _ _) _ _ _) => Just $ toInt $ length $ runtimeBindersOf bs
-    _ => Nothing
+    Just d =>
+      let
+        bs = runtimeBindersOf (irDefParams d)
+      in if isEmptyList bs then Nothing else Just (toInt (length bs))
+    Nothing => Nothing
 
 -- | 部分应用的实参只收平凡值：特化会把实参复制进体里，复杂表达式不在这里重复求值。
 allSimpleArg : List Ir -> Bool
@@ -543,36 +554,36 @@ specializeCall st name args =
     Just d =>
       case d of
         IrDef _ _arity _ _ body _ _ _ =>
-          case body of
-            IrLam bs lamTy inner =>
-              let
-                rbs = runtimeBindersOf bs
-              in if length rbs /= length args then
-                Nothing
-              else
-                case firstSpecializable st.spTbl rbs inner args of
-                  Nothing => Nothing
-                  Just (pos, bId, arg) =>
-                    let
-                      key = name ++ "@" ++ strFromInt pos ++ "@" ++ irKey arg
-                    in case lookupClone key st.spClones of
-                      Just cn => Just (cn, pos, st)
-                      Nothing =>
-                        if st.spCount >= cloneBudget || perDefOf name st.spPerDef >= perDefBudget then
-                          Nothing
-                        else
-                          let
-                            cn = name ++ "$s" ++ strFromInt st.spNext
-                            body1 = substIr bId arg inner
-                            body2 = rewriteSelf (64 + 8 * irSize body1) name cn pos (irKey arg) body1
-                            -- 被特化的形参已经替换进体里：克隆**不再接收**它，
-                            -- 调用点也把那个实参丢掉（它是静态函数值，求值无副作用）。
-                            cloneBs = dropRuntimeBinderAt pos bs
-                            cloneArity = length (runtimeBindersOf bs) - 1
-                            clone = IrDef cn cloneArity (irDefDeps d) (irDefTy d) (IrLam cloneBs lamTy body2) (irDefRecValueOk d) (irDefInitGuard d) (irDefSpan d)
-                            st1 = { st | spTbl = HashMap.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef name st.spPerDef }
-                          in Just (cn, pos, st1)
-            _ => Nothing
+          let
+            bs = body.defParams
+            lamTy = body.defResultTy
+            inner = body.defExpr
+            rbs = runtimeBindersOf bs
+          in if length rbs /= length args then
+               Nothing
+             else
+               case firstSpecializable st.spTbl rbs inner args of
+                 Nothing => Nothing
+                 Just (pos, bId, arg) =>
+                   let
+                     key = name ++ "@" ++ strFromInt pos ++ "@" ++ irKey arg
+                   in case lookupClone key st.spClones of
+                     Just cn => Just (cn, pos, st)
+                     Nothing =>
+                       if st.spCount >= cloneBudget || perDefOf name st.spPerDef >= perDefBudget then
+                         Nothing
+                       else
+                         let
+                           cn = name ++ "$s" ++ strFromInt st.spNext
+                           body1 = substIr bId arg inner
+                           body2 = rewriteSelf (64 + 8 * irSize body1) name cn pos (irKey arg) body1
+                           -- 被特化的形参已经替换进体里：克隆**不再接收**它，
+                           -- 调用点也把那个实参丢掉（它是静态函数值，求值无副作用）。
+                           cloneBs = dropRuntimeBinderAt pos bs
+                           cloneArity = length (runtimeBindersOf bs) - 1
+                           clone = IrDef cn cloneArity (irDefDeps d) (irDefTy d) (IrDefBody cloneBs lamTy body2) (irDefRecValueOk d) (irDefInitGuard d) (irDefSpan d)
+                           st1 = { st | spTbl = HashMap.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef name st.spPerDef }
+                         in Just (cn, pos, st1)
 
 lookupClone : String -> List (String, String) -> Maybe String
 lookupClone _ [] = Nothing
@@ -734,7 +745,7 @@ drain fuel st (d :: rest) =
       IrDef _ _ _ _ body _ _ _ =>
         let
           name = irDefName d
-          p = rwIr (64 + 8 * irSize body) st body
+          p = rwIr (64 + 8 * irSize body.defExpr) st body.defExpr
           st1 = secondOf p
           d2 = replaceDefBody d (firstOf p)
           pending = st1.spPending
@@ -742,8 +753,7 @@ drain fuel st (d :: rest) =
         in drain (fuel - 1) st2 (append rest pending)
 
 replaceDefBody : IrDef -> Ir -> IrDef
-replaceDefBody (IrDef nm ar deps ty _ recOk guard span) body =
-  IrDef nm ar deps ty body recOk guard span
+replaceDefBody d body = irDefSetBodyExpr d body
 
 finishSp : Sp -> List IrDef
 finishSp st = orderDefs st (reverse st.spOrder)

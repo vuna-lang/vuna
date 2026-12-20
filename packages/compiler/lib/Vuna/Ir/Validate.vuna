@@ -143,9 +143,14 @@ checkBinderTys shared decls (d :: rest) =
       \_ =>
         Vunac.Common.Check.bind (checkDefArityVsSig d) (
             \_ =>
-              case irDefBody d of
-                Nothing => checkBinderTys shared decls rest
-                Just body => Vunac.Common.Check.bind (checkBinderTysWork shared (8 * irSize body + 64) decls [body]) (\_ => checkBinderTys shared decls rest)
+              let
+                bodyDef = irDefBodyParts d
+              in Vunac.Common.Check.bind (checkBinderTysOf decls bodyDef.defParams) (
+                  \_ =>
+                    Vunac.Common.Check.bind (checkIrTyM decls bodyDef.defResultTy) (
+                        \_ => Vunac.Common.Check.bind (checkBinderTysWork shared (8 * irSize bodyDef.defExpr + 64) decls [bodyDef.defExpr]) (\_ => checkBinderTys shared decls rest)
+                      )
+                )
           )
     )
 
@@ -188,11 +193,11 @@ checkBinderTysWork shared fuel decls work =
       ir :: rest => Vunac.Common.Check.bind (checkNodeBinderTys shared decls ir) (\_ => checkBinderTysWork shared (fuel - 1) decls (append (irChildren ir) rest))
 
 checkNodeBinderTys : IrShared -> List IrTyDecl -> Ir -> Check Int
-checkNodeBinderTys shared decls (IrLam bs resultTy _) =
+checkNodeBinderTys shared decls (IrLam bs spec _) =
   if anyErasedBinder bs then
     icInternal "IR lambda carries an erased binder placeholder"
   else
-    Vunac.Common.Check.bind (checkBinderTysOf decls bs) (\_ => checkNodeTy decls "lambda" resultTy)
+    Vunac.Common.Check.bind (checkBinderTysOf decls bs) (\_ => checkNodeTy decls "lambda" spec.irLamResultTy)
 checkNodeBinderTys shared decls (IrLet bs scrut body) = checkBinderTysOf decls bs
 checkNodeBinderTys shared decls (IrCase caseTy resultTy _ alts) =
   Vunac.Common.Check.bind
@@ -415,8 +420,10 @@ checkScopedDefs (d :: rest) =
   case irDefBody d of
     Nothing => checkScopedDefs rest
     Just body =>
-      Vunac.Common.Check.bind
-        (checkScopedWork (scopedFuelOf body + 1) [([], body)])
+      let
+        scope = irDefParams d
+      in Vunac.Common.Check.bind
+        (checkScopedWork (scopedFuelOf body + 1) [(scope, body)])
         (\_ => checkScopedDefs rest)
 
 scopedFuelOf : Ir -> Int

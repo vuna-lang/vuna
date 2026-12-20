@@ -1213,7 +1213,7 @@ quoteFuelWith rigs fuel depth v =
     case v of
       VType l => TType l
       VPi name implicit rig row dom cod => TPi name implicit rig (quoteFuelWith rigs (fuel - 1) depth row) (quoteFuelWith rigs (fuel - 1) depth dom) $ quoteFuelWith rigs (fuel - 1) (depth + 1) $ applyClosure cod $ freshVar name depth
-      VLam name rig clo => TLam name rig Nothing spanEmpty $ quoteFuelWith rigs (fuel - 1) (depth + 1) $ applyClosure clo $ freshVar name depth
+      VLam name rig clo => TLam name rig (lamSlotEmpty LamValue) spanEmpty $ quoteFuelWith rigs (fuel - 1) (depth + 1) $ applyClosure clo $ freshVar name depth
       VNeutral n => quoteNeutralFuelWith rigs (fuel - 1) depth n
       VMeta m sp => applyTermSpine (TMeta m) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
       VCon c args => TCon c (quoteArgValuesWith rigs (argRigsFor rigs c) (fuel - 1) depth args)

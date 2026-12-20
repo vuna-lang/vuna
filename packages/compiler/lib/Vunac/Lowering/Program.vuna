@@ -219,7 +219,7 @@ finOfNatSuccIr =
     ib = IrBinder (-1002) (IrBUser "i") False Nothing
   in IrLam
     [kb, ib]
-    (Just IrTyInt)
+    (mkIrLamSpec IrLamValue (Just IrTyInt))
     (IrIf (IrRtApp (RtC RtGtInt) [IrVar ib, IrVar kb]) (IrVar kb) (IrVar ib))
 
 -- | 顶层名引用：Nat / Fin 构造子 / 程序构造子 / 内建 / 普通运行时定义。
@@ -291,6 +291,7 @@ newtype LamParam where
   lamParamName : String
   lamParamRig : Rig
   lamParamTy : Maybe Term
+  lamParamOrigin : LamOrigin
 
 newtype LamChainIn where
   lamChainBinders : List LamParam
@@ -305,10 +306,68 @@ collectLamChainIn (TLam name rig slot _ body) =
       case p.lamChainResultTy of
         Just _ => p.lamChainResultTy
         Nothing => lamResultTyOf slot
-  in LamChainIn (LamParam name rig (lamBinderTyOf slot) :: p.lamChainBinders) p.lamChainBody result
+  in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
 collectLamChainIn t = LamChainIn [] t Nothing
 
-lowerLamFuel : Int -> LwEnv -> LwSt -> List IrBinder -> String -> Rig -> Maybe (LamMark, Maybe Term, Maybe Term) -> Span -> Term -> Check (Ir, LwSt)
+-- λ 链的 IR 角色：只要有续延 λ 就是续延；否则 thunk；纯 β-redex 链是 beta；
+-- 其余（用户函数 / CPS 合成）是普通值。只读 Core 侧显式 `LamOrigin`，不读类型注记精度。
+export data LamOriginKind(..) : Type where
+  LamKindCont : LamOriginKind
+  LamKindThunk : LamOriginKind
+  LamKindBeta : LamOriginKind
+  LamKindOther : LamOriginKind
+
+lamOriginKind : LamOrigin -> LamOriginKind
+lamOriginKind LamDefParam = LamKindOther
+lamOriginKind LamLetBeta = LamKindBeta
+lamOriginKind LamThunk = LamKindThunk
+lamOriginKind LamContinuation = LamKindCont
+lamOriginKind LamValue = LamKindOther
+
+lamKindIsCont : LamOriginKind -> Bool
+lamKindIsCont k =
+  case k of
+    LamKindCont => True
+    LamKindThunk => False
+    LamKindBeta => False
+    LamKindOther => False
+
+lamKindIsThunk : LamOriginKind -> Bool
+lamKindIsThunk k =
+  case k of
+    LamKindCont => False
+    LamKindThunk => True
+    LamKindBeta => False
+    LamKindOther => False
+
+lamKindIsBeta : LamOriginKind -> Bool
+lamKindIsBeta k =
+  case k of
+    LamKindCont => False
+    LamKindThunk => False
+    LamKindBeta => True
+    LamKindOther => False
+
+anyLamOrigin : (LamOriginKind -> Bool) -> List LamParam -> Bool
+anyLamOrigin pred [] = False
+anyLamOrigin pred (p :: rest) = pred (lamOriginKind p.lamParamOrigin) || anyLamOrigin pred rest
+
+allLamOrigins : (LamOriginKind -> Bool) -> List LamParam -> Bool
+allLamOrigins pred [] = True
+allLamOrigins pred (p :: rest) = pred (lamOriginKind p.lamParamOrigin) && allLamOrigins pred rest
+
+chainLamRole : List LamParam -> IrLamRole
+chainLamRole params =
+  if anyLamOrigin lamKindIsCont params then
+    IrLamContinuation
+  else if anyLamOrigin lamKindIsThunk params then
+    IrLamThunk
+  else if allLamOrigins lamKindIsBeta params then
+    IrLamBeta
+  else
+    IrLamValue
+
+lowerLamFuel : Int -> LwEnv -> LwSt -> List IrBinder -> String -> Rig -> LamSlot -> Span -> Term -> Check (Ir, LwSt)
 lowerLamFuel fuel env st binders name rig slot sp body =
   if fuel <= 0 then
     icFuel "ir-lower"
@@ -346,13 +405,20 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
                   case resultIr of
                     Just _ => resultIr
                     Nothing => irResultTyOf b
-              in OkC (IrLam (filter (\x => not (binderErasedOf x)) bs) (justTy resultIr2) b, st2)
+              in OkC (IrLam (filter (\x => not (binderErasedOf x)) bs) (mkIrLamSpec (chainLamRole params) (justTy resultIr2)) b, st2)
       )
 
 -- 顶层定义体：签名箭头与 λ 链的运行时 binder 逐位对应时用签名回填 binder 类型
 -- （其余情形按 Core 侧注解 lowering）。
-lowerDefBodyTerm : LwEnv -> LwSt -> Term -> Maybe IrTy -> Check (Ir, LwSt)
+lowerDefBodyTerm : LwEnv -> LwSt -> Term -> Maybe IrTy -> Check (IrDefBody, LwSt)
 lowerDefBodyTerm env st body defTy =
+  Vunac.Common.Check.bind (lowerDefBodyIr env st body defTy) (
+    \p => case p of
+      (ir, st2) => OkC (splitDefBodyIr ir, st2)
+  )
+
+lowerDefBodyIr : LwEnv -> LwSt -> Term -> Maybe IrTy -> Check (Ir, LwSt)
+lowerDefBodyIr env st body defTy =
   case collectLamChainIn body of
     LamChainIn [] _ _ => lowerTerm env st [] body
     LamChainIn params inner resultTy =>
@@ -1676,9 +1742,9 @@ lowerDef env st d =
         defTy = Just $ renderPiTy [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 $ eval [] $ dtDefType d
       in case lowerDefBodyTerm env st body defTy of
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
-        OkC (bodyIr, st2) =>
+        OkC (bodyDef, st2) =>
           OkC
-            (IrDef (dtDefName d) (runtimeArityIn body) (factsDepsOf env (dtDefName d)) defTy bodyIr (recursiveValueAllowedIn body) (initGuardOf env False (dtDefName d) body) (dtDefSpan d), st2)
+            (IrDef (dtDefName d) (runtimeArityIn body) (factsDepsOf env (dtDefName d)) defTy bodyDef (recursiveValueAllowedIn body) (initGuardOf env False (dtDefName d) body) (dtDefSpan d), st2)
     Nothing =>
       ErrC
         (withContext (dtDefSpan d) (dtDefName d) (diagNoLoc SevError PhInternal CatInternal "IC_AxiomRuntime" "axiom reached runtime code generation (partition must erase it)"))

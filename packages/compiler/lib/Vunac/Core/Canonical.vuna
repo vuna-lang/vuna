@@ -223,7 +223,7 @@ decTerm fuel bytes =
                   Just (r, b3) =>
                     case decTerm (fuel - 1) b3 of
                       Nothing => Nothing
-                      Just (body, b4) => Just (TLam n r Nothing noSpan body, b4)
+                      Just (body, b4) => Just (TLam n r (lamSlotEmpty LamValue) noSpan body, b4)
           6 =>
             case decTerm (fuel - 1) b1 of
               Nothing => Nothing

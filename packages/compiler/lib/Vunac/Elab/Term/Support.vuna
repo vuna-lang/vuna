@@ -110,12 +110,12 @@ selectorTerm : DtData -> DtCtor -> DtFieldMeta -> Term
 selectorTerm dd ctor fm =
   selectorParamLams
     dd.dtDataParams
-    (TLam "p" RigOmega Nothing spanEmpty (TProj (TVar "p" 0 spanEmpty) (dtCtorName ctor) (drop (length dd.dtDataParams) (dtCtorTelescope ctor)) (length dd.dtDataParams + fm.dtFieldIndex) fm.dtFieldIndex))
+    (TLam "p" RigOmega (lamSlotEmpty LamDefParam) spanEmpty (TProj (TVar "p" 0 spanEmpty) (dtCtorName ctor) (drop (length dd.dtDataParams) (dtCtorTelescope ctor)) (length dd.dtDataParams + fm.dtFieldIndex) fm.dtFieldIndex))
 
 selectorParamLams : List (String, Rig) -> Term -> Term
 selectorParamLams [] body = body
 selectorParamLams ((paramName, paramRig) :: rest) body =
-  TLam paramName paramRig Nothing spanEmpty (selectorParamLams rest body)
+  TLam paramName paramRig (lamSlotEmpty LamDefParam) spanEmpty (selectorParamLams rest body)
 
 -- 签名项是否以隐式 Pi 开头并最终落到值（{a : Type} -> Result a）；显式 Pi 不算。
 export allImplicitPrefix : Term -> Bool

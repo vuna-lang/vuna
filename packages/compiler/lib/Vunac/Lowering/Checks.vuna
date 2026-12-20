@@ -435,10 +435,9 @@ checkTermScopesMaybe : Int -> Maybe Term -> Check Int
 checkTermScopesMaybe depth Nothing = OkC 0
 checkTermScopesMaybe depth (Just t) = checkTermScopes depth t
 
-checkTermScopesSlot : Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Check Int
-checkTermScopesSlot depth Nothing = OkC 0
-checkTermScopesSlot depth (Just (_, a, b)) =
-  Vunac.Common.Check.bind (checkTermScopesMaybe depth a) (\_ => checkTermScopesMaybe (depth + 1) b)
+checkTermScopesSlot : Int -> LamSlot -> Check Int
+checkTermScopesSlot depth slot =
+  Vunac.Common.Check.bind (checkTermScopesMaybe depth slot.lamBinderTy) (\_ => checkTermScopesMaybe (depth + 1) slot.lamResultTy)
 
 checkTermScopesArgs : Int -> List (Term, Rig) -> Check Int
 checkTermScopesArgs depth [] = OkC 0

@@ -81,26 +81,25 @@ inlineDefs recNames defs =
   in (reverse st.inlOut, st.inlCount > 0)
 
 runtimeArityOfDef : IrDef -> Int
-runtimeArityOfDef (IrDef _ _ _ _ (IrLam bs _ _) _ _ _) = length (runtimeBindersOf bs)
-runtimeArityOfDef (IrDef _ _ _ _ _ _ _ _) = 0 - 1
+runtimeArityOfDef d = length (runtimeBindersOf (irDefParams d))
 
 -- | 体的内联资格：有初始化守卫、体太大、体里带 lambda 都不收。
 inlinableBodyOfDef : IrDef -> Bool
 inlinableBodyOfDef (IrDef _ _ _ _ body _ guard _) =
   if guard then
     False
+  else if isEmptyList (runtimeBindersOf body.defParams) then
+    False
   else
-    case body of
-      IrLam _ _ inner => bodySmallEnough inner && not (hasLam inner)
-      _ => False
+    bodySmallEnough body.defExpr && not (hasLam body.defExpr)
 
 inlineOne : List IrDef -> Inl -> IrDef -> Inl
 inlineOne defs st (IrDef nm ar deps ty body recOk guard span) =
   let
-    started = { st | inlFuel = rwFuelOf body }
-    p = rw (rwFuelOf body) defs body started
+    started = { st | inlFuel = rwFuelOf (defBodyAsIr body) }
+    p = rw (rwFuelOf (defBodyAsIr body)) defs body.defExpr started
     st2 = secondOf p
-    d2 = IrDef nm ar deps ty (firstOf p) recOk guard span
+    d2 = IrDef nm ar deps ty (IrDefBody body.defParams body.defResultTy (firstOf p)) recOk guard span
   in { st2 | inlOut = d2 :: st2.inlOut }
 
 rwFuelOf : Ir -> Int
@@ -370,22 +369,20 @@ tryInline _defs name args st =
       Just True =>
         case HashMap.lookup name st.inlDefs of
           Just (IrDef _ _ _ _ body _ _ _) =>
-            case body of
-              IrLam bs _ inner =>
-                let
-                  rbs = runtimeBindersOf bs
-                in if length rbs /= length args then
-                  Nothing
-                else if not (allInlinableArg st.inlArity args) then
-                  Nothing
-                else
-                  case inlineReps st.inlNext rbs args inner of
-                    (subs, lets, next2) =>
-                      let
-                        body2 = Tail.stripTail $ wrapInlineLets lets $ inlineBody subs inner
-                        st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
-                      in Just (body2, st2)
-              _ => Nothing
+            let
+              rbs = runtimeBindersOf body.defParams
+              inner = body.defExpr
+            in if length rbs /= length args then
+                 Nothing
+               else if not (allInlinableArg st.inlArity args) then
+                 Nothing
+               else
+                 case inlineReps st.inlNext rbs args inner of
+                   (subs, lets, next2) =>
+                     let
+                       body2 = Tail.stripTail $ wrapInlineLets lets $ inlineBody subs inner
+                       st2 = { st | inlUsed = st.inlUsed + 1, inlCount = st.inlCount + 1, inlNext = next2, inlHits = st.inlHits + 1 }
+                     in Just (body2, st2)
           _ => Nothing
       _ => Nothing
 
@@ -682,6 +679,10 @@ runtimeBindersOf [] = []
 runtimeBindersOf (b :: rest) =
   if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
 
+isEmptyList : List a -> Bool
+isEmptyList [] = True
+isEmptyList (_ :: _) = False
+
 -- | 定义名 -> 定义，首次出现者胜（与线性查找同义）；一遍只建一次表。
 defTblOf : List IrDef -> HashMap String IrDef
 defTblOf defs =
@@ -737,8 +738,8 @@ tailInlineOne recNames order arities defs st (IrDef nm ar deps ty body recOk gua
     { st | tiOut = IrDef nm ar deps ty body recOk guard span :: st.tiOut }
   else
     let
-      p = tailRw 4 recNames order arities defs nm (indexOfName nm order) body st
-      d2 = IrDef nm ar deps ty (firstOf p) recOk guard span
+      p = tailRw 4 recNames order arities defs nm (indexOfName nm order) body.defExpr st
+      d2 = IrDef nm ar deps ty (IrDefBody body.defParams body.defResultTy (firstOf p)) recOk guard span
     in { (secondOf p) | tiOut = d2 :: (secondOf p).tiOut }
 
 -- | 只有尾位置递归；`IrTail` / `IrIf` 两支 / `IrLet` 体 / case 臂是透明位置。
@@ -835,24 +836,22 @@ tryTailInline arities _current name args st =
         if guard then
           Nothing
         else
-          case body of
-            IrLam bs _ inner =>
-              let
-                rbs = runtimeBindersOf bs
-              in if length rbs /= length args then
-                Nothing
-              else if not (allInlinableArg arities args) then
-                Nothing
-              else if irSize inner > tailInlineSize then
-                Nothing
-              else if hasLam inner then
-                Nothing
-              else
-                let
-                  body2 = inlineBody (pairBinders rbs args) inner
-                  st2 = { st | tiUsed = st.tiUsed + 1, tiChanged = True }
-                in Just (body2, st2)
-            _ => Nothing
+          let
+            rbs = runtimeBindersOf body.defParams
+            inner = body.defExpr
+          in if length rbs /= length args then
+               Nothing
+             else if not (allInlinableArg arities args) then
+               Nothing
+             else if irSize inner > tailInlineSize then
+               Nothing
+             else if hasLam inner then
+               Nothing
+             else
+               let
+                 body2 = inlineBody (pairBinders rbs args) inner
+                 st2 = { st | tiUsed = st.tiUsed + 1, tiChanged = True }
+               in Just (body2, st2)
 
 nameOrder : List IrDef -> Int -> List (String, Int) -> List (String, Int)
 nameOrder [] _ acc = acc
@@ -895,8 +894,11 @@ firstLsrPlan (d :: rest) =
     Nothing => firstLsrPlan rest
 
 lsrPlanOf : IrDef -> Maybe LsrPlan
-lsrPlanOf (IrDef name arity _ _ (IrLam bs _ inner) _ _ _) =
-  case inner of
+lsrPlanOf (IrDef name arity _ _ body _ _ _) =
+  let
+    bs = body.defParams
+    inner = body.defExpr
+  in case inner of
     IrIf (IrRtApp (RtC RtLeInt) [IrVar n, IrInt 0]) _ rest =>
       case lsrSelfArgs name rest of
         Just args =>
@@ -919,8 +921,6 @@ lsrPlanOf (IrDef name arity _ _ (IrLam bs _ inner) _ _ _) =
               Nothing => Nothing
         Nothing => Nothing
     _ => Nothing
-lsrPlanOf (IrDef name arity _ _ _ _ _ _) = Nothing
-
 lsrSelfArgs : String -> Ir -> Maybe (List Ir)
 lsrSelfArgs name (IrTail inner) = lsrSelfArgs name inner
 lsrSelfArgs name (ir@(IrApp _ _ _)) =
@@ -1072,10 +1072,10 @@ lsrCallersGo _ [] = Just MkUnit
 lsrCallersGo plan ((IrDef name _ _ _ body _ _ _) :: rest) =
   if name == plan.lsrName then
     lsrCallersGo plan rest
-  else if lsrCountGlobal plan.lsrName body == 0 then
+  else if lsrCountGlobal plan.lsrName body.defExpr == 0 then
     lsrCallersGo plan rest
   else
-    case lsrCallerArgs plan body of
+    case lsrCallerArgs plan body.defExpr of
       Just args =>
         if length args == plan.lsrArity then
           case lsrArgAt plan.lsrIdx args of
@@ -1171,10 +1171,13 @@ lsrFindInAlts name (a :: rest) =
 
 lsrApply : LsrPlan -> IrDef -> IrDef
 lsrApply plan (IrDef name ar deps ty body recOk guard span) =
-  if name == plan.lsrName then
-    IrDef name ar deps ty (lsrRewriteBody plan body) recOk guard span
-  else
-    IrDef name ar deps ty (lsrRewriteCaller (lsrFuelOf body) plan body) recOk guard span
+  let
+    expr1 =
+      if name == plan.lsrName then
+        lsrRewriteBody plan body.defExpr
+      else
+        lsrRewriteCaller (lsrFuelOf body.defExpr) plan body.defExpr
+  in IrDef name ar deps ty (IrDefBody body.defParams body.defResultTy expr1) recOk guard span
 
 lsrFuelOf : Ir -> Int
 lsrFuelOf ir = 64 + 8 * irSize ir
@@ -1299,7 +1302,7 @@ simplifyDefs = map simplifyDef
 
 simplifyDef : IrDef -> IrDef
 simplifyDef (IrDef nm ar deps ty body recOk guard span) =
-  IrDef nm ar deps ty (simplifyIr body) recOk guard span
+  IrDef nm ar deps ty (IrDefBody body.defParams body.defResultTy (simplifyIr body.defExpr)) recOk guard span
 
 simplifyIr : Ir -> Ir
 simplifyIr (IrTail inner) = IrTail (simplifyTail inner)
@@ -1404,7 +1407,7 @@ inlineFloatLetsDefs = map inlineFloatLetsDef
 
 inlineFloatLetsDef : IrDef -> IrDef
 inlineFloatLetsDef (IrDef nm ar deps ty body recOk guard span) =
-  IrDef nm ar deps ty (floatLetsIr body) recOk guard span
+  IrDef nm ar deps ty (IrDefBody body.defParams body.defResultTy (floatLetsIr body.defExpr)) recOk guard span
 
 floatLetsIr : Ir -> Ir
 floatLetsIr (IrLet [b] scrut body) =
@@ -1608,8 +1611,8 @@ mergeDefsGo (d :: rest) n =
 mergeTailDef : IrDef -> Int -> (IrDef, Int)
 mergeTailDef (IrDef n a deps ty body recOk guard span) k =
   let
-    p = mergeTailIr body k
-  in (IrDef n a deps ty (firstOf p) recOk guard span, secondOf p)
+    p = mergeTailIr body.defExpr k
+  in (IrDef n a deps ty (IrDefBody body.defParams body.defResultTy (firstOf p)) recOk guard span, secondOf p)
 
 mergeTailIr : Ir -> Int -> (Ir, Int)
 mergeTailIr (IrLam bs rt inner) k =
@@ -1708,7 +1711,7 @@ floatDefs defs = map floatDef defs
 
 floatDef : IrDef -> IrDef
 floatDef (IrDef nm ar deps ty body recOk guard span) =
-  IrDef nm ar deps ty (floatIr body) recOk guard span
+  IrDef nm ar deps ty (IrDefBody body.defParams body.defResultTy (floatIr body.defExpr)) recOk guard span
 
 floatIr : Ir -> Ir
 floatIr (IrApp ty f a) = floatApp ty (floatIr f) (floatIr a)
@@ -1820,20 +1823,19 @@ cseDefs defs = map cseDef defs
 cseDef : IrDef -> IrDef
 cseDef (IrDef nm ar deps ty body recOk guard span) =
   let
-    body1 =
-      case body of
-        IrLam bs rt inner =>
-          if irSize inner > 512 then
-            body
-          else
-            case findCse (binderIds bs) inner inner of
-              Just (key, expr) =>
-                let
-                  b = IrBinder (Synthetic.backendBinderId 500) (IrBUser "__cse") False Nothing
-                in IrLam bs rt $ IrLet [b] expr $ replaceCse key b inner
-              Nothing => body
-        _ => body
-  in IrDef nm ar deps ty body1 recOk guard span
+    bs = body.defParams
+    inner = body.defExpr
+    expr1 =
+      if isEmptyList bs || irSize inner > 512 then
+        inner
+      else
+        case findCse (binderIds bs) inner inner of
+          Just (key, expr) =>
+            let
+              b = IrBinder (Synthetic.backendBinderId 500) (IrBUser "__cse") False Nothing
+            in IrLet [b] expr (replaceCse key b inner)
+          Nothing => inner
+  in IrDef nm ar deps ty (IrDefBody bs body.defResultTy expr1) recOk guard span
 
 findCse : List Int -> Ir -> Ir -> Maybe (String, Ir)
 findCse params whole (ir@(IrRtApp _ _)) =

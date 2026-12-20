@@ -247,13 +247,13 @@ projectionBodyOpaque fieldOpaque ctor fieldIdx rigs nFields nParams =
     lamArgs = methodArgLams rigs 0 caseTerm
   in projectionParamLams
     (projectionParamNames nParams)
-    (TLam "_d" RigOmega Nothing spanEmpty lamArgs)
+    (TLam "_d" RigOmega (lamSlotEmpty LamDefParam) spanEmpty lamArgs)
 
 -- 参数 lambda 链：单参数用 `_p`，多参数用 `_p0 .. _p{n-1}`。
 projectionParamLams : List String -> Term -> Term
 projectionParamLams [] body = body
 projectionParamLams (nm :: rest) body =
-  TLam nm Rig0 Nothing spanEmpty (projectionParamLams rest body)
+  TLam nm Rig0 (lamSlotEmpty LamDefParam) spanEmpty (projectionParamLams rest body)
 
 projectionParamNames : Int -> List String
 projectionParamNames n = if n == 1 then ["_p"] else map (\i => "_p${i}") (range 0 n)
@@ -717,7 +717,7 @@ instValueOf info ctor fields =
 
 instTeleLam : Term -> List (String, Term) -> Term
 instTeleLam body [] = body
-instTeleLam body ((n, k) :: rest) = TLam n Rig0 Nothing spanEmpty (instTeleLam body rest)
+instTeleLam body ((n, k) :: rest) = TLam n Rig0 (lamSlotEmpty LamDefParam) spanEmpty (instTeleLam body rest)
 
 instCtxLam : Term -> Int -> Int -> Term
 instCtxLam body nCtx k = instCtxLamGo body (nCtx - k) k
@@ -727,7 +727,7 @@ instCtxLamGo body remaining k =
   if remaining <= 0 then
     body
   else
-    TLam (ctxDictName k) RigOmega Nothing spanEmpty (instCtxLamGo body (remaining - 1) (k + 1))
+    TLam (ctxDictName k) RigOmega (lamSlotEmpty LamDefParam) spanEmpty (instCtxLamGo body (remaining - 1) (k + 1))
 
 -- 字典类型：`Π tele(Rig0). Π ctx(Rig1). head`（head/ctx 域里的 tele 引用按嵌在 ctx 之下移位）。
 instTypeOf : InstSigInfo -> Term
@@ -918,12 +918,13 @@ substInstParamsGo n args depth (TIf c th el) =
     (\c2 => Check.bind (substInstParamsGo n args depth th) (\th2 => Check.bind (substInstParamsGo n args depth el) (\el2 => OkC (TIf c2 th2 el2))))
 substInstParamsGo n args depth t = OkC t
 
-substInstParamsSlot : Int -> List Term -> Int -> Maybe (LamMark, Maybe Term, Maybe Term) -> Check (Maybe (LamMark, Maybe Term, Maybe Term))
-substInstParamsSlot n args depth Nothing = OkC Nothing
-substInstParamsSlot n args depth (Just (mark, bt, rt)) =
-  Check.bind
-    (substInstParamsMaybe n args depth bt)
-    (\bt2 => Check.bind (substInstParamsMaybe n args (depth + 1) rt) (\rt2 => OkC (Just (mark, bt2, rt2))))
+substInstParamsSlot : Int -> List Term -> Int -> LamSlot -> Check LamSlot
+substInstParamsSlot n args depth slot =
+  case slot of
+    LamSlot origin mark bt rt =>
+      Check.bind
+        (substInstParamsMaybe n args depth bt)
+        (\bt2 => Check.bind (substInstParamsMaybe n args (depth + 1) rt) (\rt2 => OkC (LamSlot origin mark bt2 rt2)))
 
 substInstParamsMaybe : Int -> List Term -> Int -> Maybe Term -> Check (Maybe Term)
 substInstParamsMaybe n args depth Nothing = OkC Nothing
@@ -1078,22 +1079,18 @@ substMetaTermGo m rep depth (t@(TMeta n)) = if n == m then shift 0 depth rep els
 substMetaTermGo m rep depth (TPi n i r row dom cod) =
   TPi n i r row (substMetaTermGo m rep depth dom) (substMetaTermGo m rep (depth + 1) cod)
 substMetaTermGo m rep depth (TLam n r slot sp b) =
-  let
-    slot2 =
-      case slot of
-        Nothing => Nothing
-        Just (mark, bt, rt) =>
-          let
-            bt2 =
-              case bt of
-                Nothing => Nothing
-                Just t => Just (substMetaTermGo m rep depth t)
-            rt2 =
-              case rt of
-                Nothing => Nothing
-                Just t => Just (substMetaTermGo m rep (depth + 1) t)
-          in Just (mark, bt2, rt2)
-  in TLam n r slot2 sp (substMetaTermGo m rep (depth + 1) b)
+  case slot of
+    LamSlot origin mark bt rt =>
+      let
+        bt2 =
+          case bt of
+            Nothing => Nothing
+            Just t => Just (substMetaTermGo m rep depth t)
+        rt2 =
+          case rt of
+            Nothing => Nothing
+            Just t => Just (substMetaTermGo m rep (depth + 1) t)
+      in TLam n r (LamSlot origin mark bt2 rt2) sp (substMetaTermGo m rep (depth + 1) b)
 substMetaTermGo m rep depth (TApp f a r sp) =
   TApp (substMetaTermGo m rep depth f) (substMetaTermGo m rep depth a) r sp
 substMetaTermGo m rep depth (TCon c args) =
@@ -1287,7 +1284,7 @@ wrapDictLams names t = wrapDictLamsGo names (shift 0 (length names) t)
 
 wrapDictLamsGo : List String -> Term -> Term
 wrapDictLamsGo [] t = t
-wrapDictLamsGo (name :: rest) t = TLam name RigOmega Nothing spanEmpty (wrapDictLamsGo rest t)
+wrapDictLamsGo (name :: rest) t = TLam name RigOmega (lamSlotEmpty LamDefParam) spanEmpty (wrapDictLamsGo rest t)
 
 -- 体里被提升的元变量换成对应字典变量；`Core.Term.substMetaVar` 的 q 是 binder level + 1。
 substPlannedMetas : List DictPlan -> Term -> Term
@@ -1449,22 +1446,18 @@ injectDictGoFuel fuel defName dName appPos depth t =
   else
     case t of
       TLam n r slot sp b =>
-        let
-          slot2 =
-            case slot of
-              Nothing => Nothing
-              Just (mark, bt, rt) =>
-                let
-                  bt2 =
-                    case bt of
-                      Nothing => Nothing
-                      Just t => Just (injectDictGoFuel (fuel - 1) defName dName appPos depth t)
-                  rt2 =
-                    case rt of
-                      Nothing => Nothing
-                      Just t => Just (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) t)
-                in Just (mark, bt2, rt2)
-        in TLam n r slot2 sp (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) b)
+        case slot of
+          LamSlot origin mark bt rt =>
+            let
+              bt2 =
+                case bt of
+                  Nothing => Nothing
+                  Just t => Just (injectDictGoFuel (fuel - 1) defName dName appPos depth t)
+              rt2 =
+                case rt of
+                  Nothing => Nothing
+                  Just t => Just (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) t)
+            in TLam n r (LamSlot origin mark bt2 rt2) sp (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) b)
       TPi n i r row d c => TPi n i r row (injectDictGoFuel (fuel - 1) defName dName appPos depth d) (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) c)
       TApp f a r sp =>
         case flattenTaggedApp t of
@@ -1705,7 +1698,7 @@ bindDictBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
     in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
         \p =>
           case p of
-            (inner, ec1) => OkC (TLam name rig Nothing spanEmpty inner, ec1)
+            (inner, ec1) => OkC (TLam name rig (lamSlotEmpty LamDefParam) spanEmpty inner, ec1)
       )
 
 -- 隐式索引 binder（`{n : Nat}`）：绑成擦除的 lambda（Rig0），体在扩展上下文里继续。
@@ -1722,7 +1715,7 @@ bindIndexBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
     in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
         \p =>
           case p of
-            (inner, ec1) => OkC (TLam name rig Nothing spanEmpty inner, ec1)
+            (inner, ec1) => OkC (TLam name rig (lamSlotEmpty LamDefParam) spanEmpty inner, ec1)
       )
 
 -- 模式用完后仍剩 Pi：隐式 Pi 继续绑定（字典 / index binder 由精化器插入）；显式 Pi 交给
@@ -1825,7 +1818,7 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
                   (inner, ec1) =>
                     let
                       inner2 = if opaqueRuntimeBinder ec1 ctx erasure dom then wrapOpaqueUses [0] inner else inner
-                    in OkC (TLam pname erasure Nothing binderSp inner2, ec1)
+                    in OkC (TLam pname erasure (lamSlotEmpty LamDefParam) binderSp inner2, ec1)
             )
       )
 

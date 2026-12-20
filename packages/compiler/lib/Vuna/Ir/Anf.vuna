@@ -310,8 +310,8 @@ countAltM fuel m =
 anfDef : Int -> IrDef -> IrDef
 anfDef fuel (IrDef name arity deps ty body recOk initGuard span) =
   let
-    b = anf (fuel - 1) (fuel + countAnfBinders (fuel - 1) body) body
-  in IrDef name arity deps ty (letsIn b.anfLets b.anfExpr) recOk initGuard span
+    b = anf (fuel - 1) (fuel + countAnfBinders (fuel - 1) body.defExpr) body.defExpr
+  in IrDef name arity deps ty (IrDefBody body.defParams body.defResultTy (letsIn b.anfLets b.anfExpr)) recOk initGuard span
 
 anfDefs : Int -> List IrDef -> List IrDef
 anfDefs fuel defs =
