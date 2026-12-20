@@ -1284,18 +1284,18 @@ loadProjectModulesWithPreloadedGo ctx names preloaded =
 
 -- 入口以**源码字符串**给出（REPL 的表达式求值）：入口不落盘（import 仍按上下文的
 -- roots 从磁盘解析）；自动注入的 Prelude 与文件入口同规则（ad-hoc 单文件也自动注入）。
-export loadProjectSource : {r : Row} -> PackageContext -> String -> String ->{FsOp | r} (Check Project)
-loadProjectSource ctx label source = loadProjectSourceWithPreloaded ctx label source []
+export loadProjectSource : {r : Row} -> ParseMode -> PackageContext -> String -> String ->{FsOp | r} (Check Project)
+loadProjectSource mode ctx label source = loadProjectSourceWithPreloaded mode ctx label source []
 
--- | 入口以源码字符串给出，依赖包模块可预置（零 parse）。
-export loadProjectSourceWithPreloaded : {r : Row} -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
-loadProjectSourceWithPreloaded ctx label source preloaded =
-  loadProjectSourceWithPreloadedGo ctx label source preloaded
+-- | 入口以源码字符串给出，依赖包模块可预置（零 parse）。解析模式由调用方显式给出。
+export loadProjectSourceWithPreloaded : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
+loadProjectSourceWithPreloaded mode ctx label source preloaded =
+  loadProjectSourceWithPreloadedGo mode ctx label source preloaded
 
-loadProjectSourceWithPreloadedGo : {r : Row} -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
-loadProjectSourceWithPreloadedGo ctx label source preloaded =
+loadProjectSourceWithPreloadedGo : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
+loadProjectSourceWithPreloadedGo mode ctx label source preloaded =
   let
-    parsed = parseFileWithPathMode PmTool label source
+    parsed = parseFileWithPathMode mode label source
   in case parsed of
       ErrC e => pure (ErrC e)
       OkC parsed =>
@@ -1338,33 +1338,33 @@ loadProjectSourceWithPreloadedGo ctx label source preloaded =
 -- `resolveProject` 做名字解析；入口声明与入口 imports 都保持为空（调用方只需要逐模块
 -- 已解析的声明）。把模块的 imports 复制进入口会让 `resolveProjectKeeping` 在**没有声明**
 -- 的合成入口上再判一次 unused import，对模块文件里的每个 import 都产生误报。
-export loadModuleSource : {r : Row} -> PackageContext -> String -> String ->{FsOp | r} (Check Project)
-loadModuleSource ctx label source = loadModuleSourceWithPreloaded ctx label source []
+export loadModuleSource : {r : Row} -> ParseMode -> PackageContext -> String -> String ->{FsOp | r} (Check Project)
+loadModuleSource mode ctx label source = loadModuleSourceWithPreloaded mode ctx label source []
 
--- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。
-export loadModuleSourceWithPreloaded : {r : Row} -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
-loadModuleSourceWithPreloaded ctx label source preloaded =
-  loadModuleSourceWithPreloadedRaw ctx label source preloaded
+-- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。解析模式由调用方显式给出。
+export loadModuleSourceWithPreloaded : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
+loadModuleSourceWithPreloaded mode ctx label source preloaded =
+  loadModuleSourceWithPreloadedRaw mode ctx label source preloaded
 
-loadModuleSourceWithPreloadedRaw : {r : Row} -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
-loadModuleSourceWithPreloadedRaw ctx label source preloaded =
+loadModuleSourceWithPreloadedRaw : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
+loadModuleSourceWithPreloadedRaw mode ctx label source preloaded =
   case moduleNameOfPathIn (contextScanRoots ctx) label of
-    Just (name, _) => loadNamedModuleSource ctx label name source preloaded
+    Just (name, _) => loadNamedModuleSource mode ctx label name source preloaded
     -- 路径推不出模块名（不在根里，或文件名不是合法模块名，比如 LSP 打开的 `sp ace.vuna`）：
     -- 有模块头就按头里的名字加载，没有才是匿名入口。
     Nothing =>
       let
-        parsed = parseFileWithPathMode PmTool label source
+        parsed = parseFileWithPathMode mode label source
       in case parsed of
           ErrC e => pure (ErrC e)
           OkC parsedFile =>
             case (firstOf parsedFile).sourceFileModDecl of
-              Just (ModDecl name _ _ _ _ _ _) => loadNamedModuleSource ctx label name source preloaded
-              Nothing => loadProjectSourceWithPreloadedGo ctx label source preloaded
+              Just (ModDecl name _ _ _ _ _ _) => loadNamedModuleSource mode ctx label name source preloaded
+              Nothing => loadProjectSourceWithPreloadedGo mode ctx label source preloaded
 
 -- | 以源码字符串给出一个具名模块：路径名 + 可选模块头。
-loadNamedModuleSource : {r : Row} -> PackageContext -> String -> String -> String -> List Module ->{FsOp | r} (Check Project)
-loadNamedModuleSource ctx label name source preloaded =
+loadNamedModuleSource : {r : Row} -> ParseMode -> PackageContext -> String -> String -> String -> List Module ->{FsOp | r} (Check Project)
+loadNamedModuleSource mode ctx label name source preloaded =
     -- 声明为 app 入口的文件在单文件路径上保持入口语义（内存缓冲也按入口精化）。
   let
     appEntryR = contextAppEntryOfPath ctx label
@@ -1372,7 +1372,7 @@ loadNamedModuleSource ctx label name source preloaded =
       case appEntryR of
         OkC (Just _) => Just (entryMainOf name)
         _ => Nothing
-    parsed = parseFileWithPathMode PmTool label source
+    parsed = parseFileWithPathMode mode label source
   in case parsed of
       ErrC e => pure (ErrC e)
       OkC parsed =>
