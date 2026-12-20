@@ -245,19 +245,6 @@ joinEffNilOuter m =
               MkEff g => g u
     )
 
--- | 展平「内层行 Nil」的嵌套动作：`Eff r (Eff [] a) -> Eff r a`（运行时恒等）。
--- 与 `joinEffNilOuter` 对称：`joinEff` 在 `rowExtend r []` 上需要归约，而检查器在
--- 隐式参数未解时不归约；库级 handler（answer 是 `Eff []`）用这个显式形式避开该限制。
-export joinEffNilInner : {r : Row} -> {a : Type} -> Eff r (Eff [] a) -> Eff r a
-joinEffNilInner m =
-  MkEff (
-      \u =>
-        case m of
-          MkEff f =>
-            case f u of
-              MkEff g => g u
-    )
-
 -- | 内部：丢掉行首条目（运行时恒等）。供 `Host.hostSync` 与可变作用域的标记关闭使用
 -- （`MutOp` 没有操作，关掉它是标记消除，不是 handler 解释）。
 export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> Eff (e :: r) a -> Eff r a
@@ -278,16 +265,6 @@ weakenRow _ e =
 -- | 把行已处理干净的动作放进任意行：`Eff [] a -> Eff r a`（运行时恒等；行只是擦除索引）。
 export raise : {r : Row} -> {a : Type} -> Eff [] a -> Eff r a
 raise e =
-  MkEff (
-      \u =>
-        case e of
-          MkEff f => f u
-    )
-
--- | 显式行提升：`raise` 的 r 由上下文推断；这里由显式行值给出，避免 do 绑定里
--- r 未解。运行时恒等。
-export raiseTo : (r : Row) -> {a : Type} -> Eff [] a -> Eff r a
-raiseTo _ e =
   MkEff (
       \u =>
         case e of
