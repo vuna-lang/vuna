@@ -207,7 +207,7 @@ export nativeParams : PassSpec
 nativeParams = PassSpec "native.params" "native" "fold" PsProgram PcProgram False False True
 
 -- | pass 之间的作用域校验（`Passes.checkHeadBefore` + `checkAfterAll`）：默认只校验链首
--- 输入与首末两步的输出；`VUNA_STAGE_CHECK=all` 打开全量。
+-- 输入与首末两步的输出。
 export nativeValidate : PassSpec
 nativeValidate = PassSpec "native.validate" "native" "mark" PsProgram PcProgram False False True
 

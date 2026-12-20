@@ -559,13 +559,12 @@ disp() {
   if [ -n "${1:-}" ]; then printf '%s' "$1"; else printf '%s' '-'; fi
 }
 
-# 一个样本：timestat 一次运行同时给墙钟 / CPU / 峰值 RSS，并按后端打开 GC 诊断。
+# 一个样本：timestat 一次运行同时给墙钟 / CPU / 峰值 RSS。
 # 读全局 MS_TARGET / MS_K / MS_LOG / MS_CMD（调用方 take_sample 填好）。
 # 结果写进 SAMPLE_WALL_MS / SAMPLE_CPU_MS / SAMPLE_RSS_KB / SAMPLE_RC。
 measure_sample() {
   local -a envs=()
   case $MS_TARGET in
-    native) envs+=(--env VUNA_NATIVE_GC_LOG=1) ;;
     wasm) envs+=(--env VN_PERF_STATS=1) ;;
   esac
   "$TIMESTAT" --timeout-ms "$RUN_TIMEOUT_MS" --repeat "$MS_K" --log "$MS_LOG" \
@@ -812,11 +811,7 @@ gc_measure() { # name target
       stline=$(grep ' gcstart ' "$log" | tail -n 1 || true)
       enline=$(grep ' gcend ' "$log" | tail -n 1 || true)
       if [ "$agg" = "NA" ]; then
-        # 没有堆（或进程没分配到触发 GC 的量）：启动与稳态分配都按 0 记。
-        GCU_STEADY_ALLOC[$key]=0
-        GCU_STEADY_COLL_MINOR[$key]=0
-        GCU_STEADY_COLL_FULL[$key]=0
-        GCU_STARTUP_ALLOC[$key]=0
+        : # 无 GC 诊断输出：字段保持未设，JSON 写 null。
       else
         read -r alloc cmin cfull gc_time live mapped <<<"$agg"
         GCU_ALLOC[$key]=$alloc

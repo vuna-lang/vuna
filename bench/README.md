@@ -2,14 +2,13 @@
 
 本目录是生成程序、工具链与产物的测量设施。各脚本分工：
 
-| 设施                       | 测什么                                                                                                                                     | 入口                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| `bench/bootstrap.sh`       | 构建链（锚点 → stage1 → product / self）墙钟、`.s` 文本尺寸、codegen 计数                                                                  | `nix develop -c bash bench/bootstrap.sh`        |
-| `bench/run.sh`             | **生成程序运行时**（native / wasm vs 手写 C）；另记每个后端的产物文件数 / 二进制大小 / 构建耗时                                            | `nix develop -c bash bench/run.sh`              |
-| `bench/artifact.sh`        | **产物基线**：`.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix develop -c bash bench/artifact.sh`         |
-| `bench/compiler.sh`        | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                          | `bash bench/compiler.sh`                        |
-| `bench/compiler-phases.sh` | 把 `VUNA_NATIVE_GC_LOG` 的 `live` / `mapped` 按 `VUNA_LOG=info` 的阶段边界分桶                                                             | `sh bench/compiler-phases.sh -- <vuna args...>` |
-| `bench/native.sh`          | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                              | `bash bench/native.sh`（需 `result-native`）    |
+| 设施                 | 测什么                                                                                                                                     | 入口                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `bench/bootstrap.sh` | 构建链（锚点 → stage1 → product / self）墙钟、`.s` 文本尺寸、codegen 计数                                                                  | `nix develop -c bash bench/bootstrap.sh`     |
+| `bench/run.sh`       | **生成程序运行时**（native / wasm vs 手写 C）；另记每个后端的产物文件数 / 二进制大小 / 构建耗时                                            | `nix develop -c bash bench/run.sh`           |
+| `bench/artifact.sh`  | **产物基线**：`.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix develop -c bash bench/artifact.sh`      |
+| `bench/compiler.sh`  | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                          | `bash bench/compiler.sh`                     |
+| `bench/native.sh`    | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                              | `bash bench/native.sh`（需 `result-native`） |
 
 ## 口径
 
@@ -21,13 +20,8 @@
 - **GC 指标（native / wasm）**：JSON 的 `gc` 对象统一为 `alloc_bytes` /
   `alloc_bytes_per_op` / `collections_minor` / `collections_full` / `gc_time_us` /
   `gc_time_us_per_op` / `live_bytes` / `top_heap_bytes` / `mapped_bytes` / `memory_bytes`；
-  不可得的字段写 `null`，不省略。native 汇总全部 `VUNA_NATIVE_GC_LOG` 行（`gcus` 末值为
-  累计 GC 时间，`alloc` 之和是到末次 GC 的下界），wasm 只记 `memory_bytes`。
-  另有 `gc.startup.alloc_bytes`（入口之前的初始化分配）与 `gc.steady`（入口之后到退出：
-  `alloc_bytes` / `alloc_bytes_per_op` / `collections_minor` / `collections_full` /
-  `gc_time_us`）。steady 是零 GC 进度的口径：native 取 `gcend total/n/gcus` 与 `gcstart`
-  之差（精确累计，不是下界），wasm 为 `null`。`sh bench/zero-gc.sh <report.json>` 把结果按
-  steady 分配排序成进度表；这些读数**只记录、不参与 `--check` 门禁**。
+  不可得的字段写 `null`，不省略。native 的 GC 诊断开关已移除，相关字段记 `null`；
+  wasm 只记 `memory_bytes`。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna 侧用字面量 N。`vuna Int` 是 **64 位**补码，输出依赖回绕的用例在 C
   侧配 `cc_flags=-fwrapv`（同为 2^64 回绕）。
@@ -193,9 +187,3 @@ compiler 包。基线是本机录制（`bash bench/record.sh --only compiler`，
 GC 分配统计。跨机器/跨输入规模
 的可比口径可以看 `bench/compiler-growth.sh`（手动运行，不进门禁）；用法见
 [tooling.md](../docs/tooling.md)。
-
-`bench/compiler-phases.sh` 用同一份命令把堆读数归到阶段：同时打开 `VUNA_LOG=info` 与
-`VUNA_NATIVE_GC_LOG`，按阶段行的时间戳给 `gc n=` 行分桶，打印每个阶段结束时的
-`live(full)` / `mapped` 与阶段内的分配量 / 累计 GC 时间。它要求被执行的二进制自身带
-新运行时（用当前源码重建的 `vunac` 或 `src-vunac`），拿自举锚点编译的产品二进制只会得到
-最后一列。

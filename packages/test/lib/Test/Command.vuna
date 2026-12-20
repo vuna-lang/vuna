@@ -29,7 +29,7 @@ caseDir tag =
 export vunaPath : {r : Row} ->{TestEnv | r} String
 vunaPath =
   let
-    declared = TEnv.hostGetEnv "VUNA"
+    declared = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVVuna)
     compiler = compilerPath
   in (
         case declared of
@@ -41,8 +41,8 @@ vunaPath =
 export compilerPath : {r : Row} ->{TestEnv | r} String
 compilerPath =
   let
-    declaredV = TEnv.hostGetEnv "VUNA"
-    declaredC = TEnv.hostGetEnv "VUNAC"
+    declaredV = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVVuna)
+    declaredC = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVVunac)
   in (
         case declaredV of
           Just p => if p == "" then "vuna" else p
@@ -56,7 +56,7 @@ compilerPath =
 export devPath : {r : Row} ->{TestEnv | r} String
 devPath =
   let
-    declared = TEnv.hostGetEnv "VUNA_DEV"
+    declared = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVDev)
   in case declared of
       Just p => if p == "" then devPathFallback else pure p
       Nothing => devPathFallback
@@ -117,7 +117,7 @@ export repoRoot : {r : Row} ->{TestEnv | r} String
 repoRoot =
   let
     env = TEnv.askEnv
-    v = TEnv.hostGetEnv "VUNA_SUITE_ROOT"
+    v = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVSuiteRoot)
   in (fromMaybe env.envRepo v)
 
 -- | 跑一条 argv（cwd = 仓库根）：注入用例私有 `TMPDIR` / XDG 与调用方给的额外环境。
@@ -139,7 +139,7 @@ runArgvIn cwd tag extra stdin argv =
         ("TMPDIR", root),
         ("XDG_CACHE_HOME", "${root}/cache"),
         ("XDG_STATE_HOME", "${root}/state"),
-        ("VUNA_PKG_STATE", env.envStore)
+        (TEnv.testEnvVarName TEnv.TEVPkgState, env.envStore)
       ]
     envPrefix = map envArg (append caseEnv extra)
     fullArgv = append ["env"] (append envPrefix argv)

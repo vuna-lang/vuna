@@ -11,8 +11,7 @@
 --     `vuna build` 把它写进产物目录；发布自举产物时 `build-id` 随 `bin/vunac` 一起打包。
 --   * 其他包的 `build-id` = 构建它的编译器的身份（继承）。
 --
--- 运行时读取顺序：`VUNA_COMPILER_SRC_TAG`（排障/测试）→ vuna home 的
--- `lib/vuna/build-id` 或构建产物根的 `build-id` →
+-- 运行时读取顺序：vuna home 的 `lib/vuna/build-id` 或构建产物根的 `build-id` →
 -- 路径 + 大小 + mtime 兜底（未安装的临时产物；保守，但换目录/重建就会换代）。
 --
 -- 为什么不用二进制内容哈希：身份由**语义面**决定（本包源闭包 + 依赖身份摘要），
@@ -29,7 +28,6 @@ import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Vunac.Loader.ContentAddress
 import Vunac.Common.Hash
-import Vunac.Common.EnvVar
 import Vunac.Common.Loc
 import Vunac.Common.Version
 import Vunac.Common.VunaHome
@@ -64,22 +62,17 @@ textHashOf s = Vunac.Common.Hash.contentKey s
 export compilerTagEff : {r : Row} ->{FsOp, EnvOp | r} String
 compilerTagEff =
   let
-    override = envGetEnv (envVarName EVCompilerSrcTag)
-  in if override /= "" then
-      pure override
-    else
-      let
-        exe = envExecPath
-        saved = readBuildIdNear exe
-      in case saved of
-          Just id => pure id
-          Nothing =>
-            let
-              sizeOpt = fsFileSize exe
-              mtime = fmap (fromMaybe 0) (fsFileMtime exe)
-            in case sizeOpt of
-                Nothing => pure vunaVersion
-                Just size => pure "stat:${strFromInt (fingerprintOfStat exe (natToInt size) mtime)}"
+    exe = envExecPath
+    saved = readBuildIdNear exe
+  in case saved of
+      Just id => pure id
+      Nothing =>
+        let
+          sizeOpt = fsFileSize exe
+          mtime = fmap (fromMaybe 0) (fsFileMtime exe)
+        in case sizeOpt of
+            Nothing => pure vunaVersion
+            Just size => pure "stat:${strFromInt (fingerprintOfStat exe (natToInt size) mtime)}"
 
 -- | 缓存命名空间 tag：编译器**二进制**身份（安装时由 nix 写入 `cache-tag`）。
 --
@@ -89,16 +82,11 @@ compilerTagEff =
 export cacheTagEff : {r : Row} ->{FsOp, EnvOp | r} String
 cacheTagEff =
   let
-    override = envGetEnv (envVarName EVCompilerBinTag)
-  in if override /= "" then
-      pure override
-    else
-      let
-        exe = envExecPath
-        found = readNamedNear exe cacheTagFileName
-      in case found of
-          Just t => pure t
-          Nothing => compilerTagEff
+    exe = envExecPath
+    found = readNamedNear exe cacheTagFileName
+  in case found of
+      Just t => pure t
+      Nothing => compilerTagEff
 
 -- | 缓存 tag 文件名。
 cacheTagFileName : String

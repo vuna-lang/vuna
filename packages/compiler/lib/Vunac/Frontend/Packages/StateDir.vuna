@@ -87,7 +87,7 @@ pkgDirWritableEff pkgDir =
 export pkgStateDirEff : {r : Row} -> String ->{FsOp, EnvOp | r} String
 pkgStateDirEff pkgDir =
   let
-    override = envGetEnv (envVarName EVPkgState)
+    override = readEnvVar EVPkgState
   in if override /= "" then
       pure override
     else
