@@ -4736,12 +4736,6 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
         (\n => [ICall (nativeFuncLabel n), (IOp (IMov (OpRip (nativeCafCellLabel n)) (OpReg Rax)))])
         cafs
     threadBlockInit = if needs.inScratch then "init_thread_block_scratch" else "init_thread_block"
-    -- P0：栈切换自检放在线程块 / GC 初始化之后、CAF 之前（`gc_collect` 依赖线程块）；
-    -- 未设置 `VUNA_NATIVE_FIBER_SELFTEST` 时只有一次 `env_lookup`。
-    -- 自检依赖堆（分配 + `gc_collect`）：只在程序本来就带堆时接入，避免把整条
-    -- allocator/GC 拉进纯算术程序的可达集。
-    selftest = if needs.inHeap then [ICall (nativeRtLabel "fiber_selftest")] else []
-    -- 启动 / 退出累计读数（`gcstart` / `gcend`，仅 `VUNA_NATIVE_GC_LOG` 打开时写）。
     -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
     gcProbeStartInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []
     gcProbeEndInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []
@@ -4766,7 +4760,7 @@ startFunc show mainName runMainM handlers cafs needs obsSites siteCount =
     callMain =
       append
         [(IOp (IBinReg "and" Rsp (OpImm (0 - 16)))), (IOp (IMov (OpRip nativeStackTopLabel) (OpReg Rsp))), ICall (nativeRtLabel threadBlockInit)]
-        (append selftest $ append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart $ append runPart dumpSites)
+        (append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart $ append runPart dumpSites)
     printer =
       case show of
         EntryShowNone => []

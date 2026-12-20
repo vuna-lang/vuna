@@ -17,6 +17,8 @@
 
 import Base
 import Vunac.Common.Check
+import Vunac.Common.EnvVar
+import Apps.EnvVar
 import Vunac.Common.Walk
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe
@@ -75,45 +77,41 @@ newtype CmdResult where
 -- ---------------------------------------------------------------
 -- 小工具
 -- ---------------------------------------------------------------
--- | 内部：读环境变量；未设置时是空串。
-envVar : {r : Row} -> String ->{EnvOp | r} String
-envVar name = envGetEnv name
-
--- | 内部：读环境变量，未设置或为空串时给回退值。
-envOr : {r : Row} -> String -> String ->{EnvOp | r} String
-envOr name fallback =
+-- | 内部：读工具层环境变量，未设置或为空串时给回退值。
+toolEnvOr : {r : Row} -> ToolEnvVar -> String ->{EnvOp | r} String
+toolEnvOr key fallback =
   let
-    value = envVar name
+    value = readToolEnvVar key
   in (if value == "" then fallback else value)
 
 -- | 内部：读一对 `(键, 值)`；空串与未设置同义，由覆盖表查表时统一处理。
-envPairOf : {r : Row} -> String ->{EnvOp | r} (String, String)
-envPairOf name =
-  let
-    value = envVar name
-  in (name, value)
+envPairOfCompiler : {r : Row} -> EnvVar ->{EnvOp | r} (String, String)
+envPairOfCompiler v = (envVarName v, readEnvVar v)
 
--- | suite 子进程需要继承的变量（只列编译器 / 工具链实际读取的键）。
-cliInheritedEnv : List String
-cliInheritedEnv =
+envPairOfOs : {r : Row} -> String ->{EnvOp | r} (String, String)
+envPairOfOs name = (name, envGetEnv name)
+
+-- | suite 子进程显式继承的编译器键（新增变量默认不进入子进程）。
+cliInheritedCompilerVars : List EnvVar
+cliInheritedCompilerVars =
   [
-    "VUNA_PKG_STATE",
-    "VUNA_LOG",
-    "VUNA_LOG_SCOPE",
-    "VUNA_LOG_FORMAT",
-    "VUNA_LOG_FILE",
-    "VUNA_OBS",
-    "VUNA_OBS_SAMPLE",
-    "VUNA_ELAB_FULL",
-    "VUNA_IFACE_MODE",
-    "VUNA_IFACE_TOOL",
-    "VUNA_IFACE_WRITE_OFF",
-    "VUNA_COMPILER_BIN_TAG",
-    "VUNA_COMPILER_SRC_TAG",
-    "HOME",
-    "XDG_CACHE_HOME",
-    "TMPDIR"
+    EVPkgState,
+    EVLog,
+    EVLogScope,
+    EVLogFormat,
+    EVLogFile,
+    EVObs,
+    EVObsSample,
+    EVElabFull,
+    EVIfaceWriteOff
   ]
+
+cliInheritedOsKeys : List String
+cliInheritedOsKeys = ["HOME", "XDG_CACHE_HOME", "TMPDIR"]
+
+cliInheritedEnv : {r : Row} ->{EnvOp | r} (List (String, String))
+cliInheritedEnv =
+  append (mapEff envPairOfCompiler cliInheritedCompilerVars) (mapEff envPairOfOs cliInheritedOsKeys)
 
 -- | 内部：`Int` → 十进制字符串。
 strOfInt : Int -> String
@@ -346,7 +344,7 @@ runCmdMerged env tag cwd secs argv = runCmdWith True env tag cwd secs argv
 withEnv : Env -> List String -> List String
 withEnv env argv =
   append
-    ["env", "VUNA=${env.envVuna}", "VUNAC=${env.envVunac}", "VUNA_STAGE0=${env.envBootstrap}", "VUNA_BUILD_JOBS=${env.envBuildJobs}", "VUNA_SUITE_ROOT=${env.envRoot}", "VUNA_TEST_ROOT=${env.envTestRoot}"]
+    ["env", "${toolEnvName TEVVuna}=${env.envVuna}", "${toolEnvName TEVunac}=${env.envVunac}", "${toolEnvName TEVStage0}=${env.envBootstrap}", "${toolEnvName TEVBuildJobs}=${env.envBuildJobs}", "${toolEnvName TEVSuiteRoot}=${env.envRoot}", "${toolEnvName TEVTestRoot}=${env.envTestRoot}"]
     argv
 
 -- 对象库是输入寻址的：同一输入同一路径、原子写，日常 check/build 与测试共用同一根
@@ -358,7 +356,7 @@ withEnvIfaceAt env storeOverride argv =
   if storeOverride == "" then
     withEnv env (append ["env", "TMPDIR=${env.envTmp}"] argv)
   else
-    withEnv env (append ["env", "TMPDIR=${env.envTmp}", "VUNA_PKG_STATE=${storeOverride}"] argv)
+    withEnv env (append ["env", "TMPDIR=${env.envTmp}", "${envVarName EVPkgState}=${storeOverride}"] argv)
 
 -- | 预热依赖接口：`vuna elab <base>` 把 base 的模块接口写进包状态
 -- （`VUNA_PKG_STATE/iface`），worker 共用同一根，因此后续 check/interp 只精化自己的
@@ -676,13 +674,8 @@ costPairText p = "${firstOf p}\t${strOfInt (secondOf p)}"
 detectJobs : {r : Row} -> Env ->{FsOp, EnvOp, ProcessOp | r} Int
 detectJobs env =
   let
-    override = envVar "VUNA_TEST_JOBS"
-  in if override /= "" then
-      pure $ positiveOrOne $ parseLeadingInt override
-    else
-      let
-        r = runCmd env "jobs-probe" "." 10 ["nproc"]
-      in (positiveOrOne $ parseLeadingInt $ trim r.cmdOut)
+    r = runCmd env "jobs-probe" "." 10 ["nproc"]
+  in (positiveOrOne $ parseLeadingInt $ trim r.cmdOut)
 
 -- | 内部：探测结果 → 并发数：缺失或非正数一律回落 1。
 positiveOrOne : Maybe Int -> Int
@@ -704,37 +697,9 @@ resolveJobs env opts suite =
 
 -- | 收尾：写耗时表与上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
 -- （`--strict-skips` 时 `skip` 也算失败）。
--- | 「允许失败」清单（`VUNA_TEST_ALLOW_FAIL` 指向的文件，一行一条、`#` 注释）：
--- 命中且失败的结果按 `skip` 计。用于把参考通道独有用例从浏览器可跑面门禁里排除。
+-- | 允许失败清单已移除（保留空表口径）。
 allowFailIds : {r : Row} -> Env ->{FsOp, EnvOp | r} (List String)
-allowFailIds _env =
-  let
-    path = envVar "VUNA_TEST_ALLOW_FAIL"
-  in if path == "" then
-      pure []
-    else
-      let
-        exists = pathExistsFile path
-      in if exists then
-          let
-            text = fsReadFile path
-          in filter isAllowLine $ linesOf text
-        else
-          pure []
-
-isAllowLine : String -> Bool
-isAllowLine line = if line == "" then False else if startsWith "#" line then False else True
-
-linesOf : String -> List String
-linesOf text = map trim (splitOnChar 10 text)
-
-splitOnChar : Int -> String -> List String
-splitOnChar c s = splitOnChars c (strUnpack s) []
-
-splitOnChars : Int -> List Int -> List Int -> List String
-splitOnChars c [] acc = [strPack (reverse acc)]
-splitOnChars c (x :: rest) acc =
-  if x == c then strPack (reverse acc) :: splitOnChars c rest [] else splitOnChars c rest (x :: acc)
+allowFailIds _env = pure []
 
 finishResults : {r : Row} -> Env -> SuiteOpts -> Suite -> List String -> List TReport.CaseResult ->{FsOp, ConsoleOp, EnvOp, ProcessOp | r} Int
 finishResults env opts suite _allowIds rawResults =
@@ -1075,12 +1040,12 @@ runDriverWith sink sinkIO env driver =
 driverStore : {r : Row} -> Env ->{EnvOp | r} String
 driverStore env =
   let
-    explicit = envVar "VUNA_PKG_STATE"
+    explicit = readEnvVar EVPkgState
   in if explicit /= "" then
       pure explicit
     else
       let
-        home = envVar "HOME"
+        home = envGetEnv "HOME"
       in (if home == "" then "${env.envTmp}/store" else "${home}/.vuna/test-state")
 
 -- | 内部：Driver 看到的根 `Env`（每个 case 在 suite `Env` 下物化）。
@@ -1498,11 +1463,11 @@ runSuiteOnce sess opts suite =
     cacheExists = pathExistsDir cacheDir
     _ = if cacheExists then 0 else ensureDirPath cacheDir
     vunaSelf = envExecPath
-    vuna = envOr "VUNA" "${Apps.Tool.Cli.Args.parentOf vunaSelf}/vuna"
-    vunac = envOr "VUNAC" vuna
-    vunaBootstrap = envOr "VUNA_STAGE0" "vuna"
+    vuna = toolEnvOr TEVVuna "${Apps.Tool.Cli.Args.parentOf vunaSelf}/vuna"
+    vunac = toolEnvOr TEVunac vuna
+    vunaBootstrap = toolEnvOr TEVStage0 "vuna"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
-    buildJobs = envOr "VUNA_BUILD_JOBS" "1"
+    buildJobs = toolEnvOr TEVBuildJobs "1"
     -- 跨 run 的构建桶：`build/` 里的对象与内容哈希随 run 复用，公共闭包只编译一次。
     buildFp = cacheTagFingerprintEff
     buildDir = "${cacheDir}/build/${strOfInt buildFp}-${strOfInt baseHash}"
@@ -1510,7 +1475,7 @@ runSuiteOnce sess opts suite =
     _ = MutRef.write sess (sessionNew "${tmp}/iface-session")
     discovered0 = discoverCases suite
     orphans = familyOrphans suite
-    inheritedEnv = mapEff envPairOf cliInheritedEnv
+    inheritedEnv = cliInheritedEnv
   in let
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
       env = Env root root testRoot tmp vuna vunac vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile (suiteInterpCompile suite)

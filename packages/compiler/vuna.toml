@@ -95,7 +95,6 @@ modules = [
   "Vunac.Driver.CheckPolicy",
   "Vunac.Driver.Compile.BuildMeta",
   "Vunac.Driver.Compile.IfaceStore",
-  "Vunac.Driver.Compile.IrStore",
   "Vunac.Driver.Compile.NativeEntry",
   "Vunac.Driver.Compile.NativeStore",
   "Vunac.Driver.Compile.Scan",

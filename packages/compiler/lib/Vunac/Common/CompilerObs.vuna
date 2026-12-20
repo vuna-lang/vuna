@@ -78,7 +78,7 @@ obsSampleStop n = @vuna@obs@sampleStop n
 export withSample : {r : Row} -> Eff (EffLabel EnvOp :: r) a ->{EnvOp | r} a
 withSample action =
   let
-    mode = envGetEnv (envVarName EVObsSample)
+    mode = readEnvVar EVObsSample
     wanted = mode /= ""
     _ = if wanted then (obsSampleStart "" 0) else 0
     result = action
