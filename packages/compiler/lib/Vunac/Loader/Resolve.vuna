@@ -869,6 +869,7 @@ resolvePatAlg _fuel modules label prefix ns imports =
             case classify name of
               Just (RsTuple a) => Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ resolveCtor modules label prefix ns imports $ tupleFamilyName a) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
               Just RsTupleUnit => Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
+              Just RsSigmaPair => OkC (PCon (sigmaCtorName) (map firstOf parts) sp, concatMap secondOf parts)
               _ => if isMacroRefName name then OkC (PCon (macroRefTarget name) (map firstOf parts) sp, concatMap secondOf parts) else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
     (\name => \fields => \sp => if name == "" then OkC (PRecord "" (map firstOf fields) sp, concatMap secondOf fields) else if isMacroRefName name then OkC (PRecord (macroRefTarget name) (map firstOf fields) sp, concatMap secondOf fields) else Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtor modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
@@ -1133,6 +1134,13 @@ resolveExprRaw fuel modules label prefix ns imports scope expr =
       EInterp parts sp => Vunac.Common.Check.bind (mapInterpExpr (resolveExpr (fuel - 1) modules label prefix ns imports scope) parts) (\ps => OkC (lowerTemplate sp ps))
       -- λ 的参数只做 binder 形状检查；体在扩展后的作用域里解析（`mapScopedExpr`）。
       ELam params body sp => Vunac.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ Vunac.Common.Check.traverse (checkBinder label) $ map firstOf params) (\_ => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (ELam params body sp))
+      EApp (EVar name nsp) args sp =>
+        case classify name of
+          Just RsSigmaPair =>
+            Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveExpr (fuel - 1) modules label prefix ns imports scope) args) (
+              \args2 => OkC (EApp (EVar (sigmaCtorName) (detachedNodeRef (nodeRefSpan nsp))) args2 (detachedNodeRef (nodeRefSpan sp)))
+            )
+          _ => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (EApp (EVar name nsp) args sp)
       EApp fn args sp => mapScopedExpr (resolveExpr (fuel - 1) modules label prefix ns imports) scope (EApp fn args sp)
       -- `EPi` 只做**结构递归解析**，不在这里判定「是否允许」：依赖类型是 DT 的核心语法，
       -- 放行判定的责任交给下游检查器（`Elab` 精化）。
@@ -1517,7 +1525,18 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       -- DT 的层级（`Type 1`）与洞（`_`）在这里只做结构放行，语义由下游检查器决定。
       -- `Type` 头的实参是层级字面量，不是名字：不解析实参，只放行整个应用；
       -- `->` 或普通类型头仍逐项解析（共用 `resolveTypeApp`）。
-      EApp (f@(EVar head _)) args sp => if isUniverseName head then OkC ty else resolveTypeApp fuel modules label prefix ns imports bound f args sp
+      EApp (f@(EVar head hsp)) args sp =>
+        case classify head of
+          Just RsSigmaType =>
+            case args of
+              [dom, ELam ps body lsp] =>
+                Vunac.Common.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (
+                  \dom2 => Vunac.Common.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (append (map firstOf ps) bound) body) (
+                    \body2 => OkC (EApp (EVar (sigmaTypeName) (detachedNodeRef (nodeRefSpan hsp))) [dom2, ELam ps body2 lsp] (detachedNodeRef (nodeRefSpan sp)))
+                  )
+                )
+              _ => psErr0At (nodeRefSpan sp) ExpectedExpression
+          _ => if isUniverseName head then OkC ty else resolveTypeApp fuel modules label prefix ns imports bound f args sp
       -- 类型表达式里的字面量：Int / String 都放行（`Vec 3 a` / `Reader "books" Int`）；
       -- 其它表达式仍报 invalid type expression。
       EInt n _ => OkC ty
@@ -1526,6 +1545,11 @@ resolveTypeExprScopedRaw fuel modules label prefix ns imports bound ty =
       EApp fn args sp => resolveTypeApp fuel modules label prefix ns imports bound fn args sp
       -- 同上——只做结构递归，允许与否交给下游检查器。
       EPi name implicit qty dom cod sp => Vunac.Common.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Vunac.Common.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+      -- 类型级 λ（Sigma 类型语法归一后的 `Sigma A (\x => B)` 等）：binder 名加入 bound。
+      ELam params body sp =>
+        Vunac.Common.Check.bind
+          (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ Vunac.Common.Check.traverse (checkBinder label) $ map firstOf params)
+          (\_ => Vunac.Common.Check.bind (resolveTypeExprScoped (fuel - 1) modules label prefix ns imports (append (map firstOf params) bound) body) (\body2 => OkC (ELam params body2 sp)))
       -- 兜底只产生统一诊断，不按构造子分派（抛错形状见 `invalidTypeExpr`）：新增构造子
       -- 默认仍报同一 `InvalidTypeExpression`，不需要在这里补分支。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
@@ -1565,7 +1589,7 @@ resolveDecl modules label prefix ns imports d =
               \pp =>
                 case pp of
                   (params2, boundParams) =>
-                    Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordField modules label prefix ns imports boundParams) fields) (
+                    Vunac.Common.Check.bind (resolveRecordFields modules label prefix ns imports boundParams fields []) (
                       \fields2 =>
                         Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (
                           \ds2 => OkC (DRecord dn params2 fields2 ds2 viaField lin mkind sp)
@@ -1628,6 +1652,14 @@ resolveRecordParamsGo modules label prefix ns imports bound (p :: rest) acc =
       case q of
         (p2, bound2) => resolveRecordParamsGo modules label prefix ns imports bound2 rest (p2 :: acc)
     )
+
+-- 字段按声明顺序解析：每个字段类型的作用域 = 参数 + 更早的字段名。
+resolveRecordFields : List Module -> String -> String -> Namespaces -> List Import -> List String -> List FieldDecl -> List FieldDecl -> Check (List FieldDecl)
+resolveRecordFields modules label prefix ns imports bound [] acc = OkC (reverse acc)
+resolveRecordFields modules label prefix ns imports bound (f :: rest) acc =
+  Vunac.Common.Check.bind
+    (resolveRecordField modules label prefix ns imports bound f)
+    (\f2 => resolveRecordFields modules label prefix ns imports (fieldName f :: bound) rest (f2 :: acc))
 
 resolveRecordField : List Module -> String -> String -> Namespaces -> List Import -> List String -> FieldDecl -> Check FieldDecl
 resolveRecordField modules label prefix ns imports bound (FieldDecl fname ty r) =

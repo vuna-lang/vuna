@@ -65,6 +65,10 @@ export data Reserved(..) : Type where
   RsTupleUnit : Reserved
   -- 类型标注 `(e : T)`：parser 保持 `@vuna@ascribe` 应用，由 Elab 在应用处按标注类型检查。
   RsAscribe : Reserved
+  -- 依赖对类型 `(x : A) ** B`：parser 编码成 `@vuna@sigma [A, \x => B]`。
+  RsSigmaType : Reserved
+  -- 依赖对构造/模式 `(x ** y)`：parser 编码成 `@vuna@sigma@pair [x, y]` / PCon。
+  RsSigmaPair : Reserved
   -- 局部签名（`where` / `let` 的 `name : [C a =>] Ty`）：精化器内部合成
   -- `@vuna@localSig [value, ty, ctx...]`，由 Elab 量化自由名、插隐式字典 Pi 后按签名检查。
   RsLocalSig : Reserved
@@ -126,6 +130,12 @@ rsTupleUnitText = "@vuna@tuple@unit"
 
 rsAscribeText : String
 rsAscribeText = "@vuna@ascribe"
+
+rsSigmaTypeText : String
+rsSigmaTypeText = "@vuna@sigma"
+
+rsSigmaPairText : String
+rsSigmaPairText = "@vuna@sigma@pair"
 
 -- 局部签名标记：`@vuna@localSig [value, ty, ctx...]`，只在精化器内部由 `bindingToExpr`
 -- 合成（源码层不可写），由 `inferLocalSigFuel` 消费。
@@ -206,6 +216,8 @@ reservedText RsListCons = rsListConsText
 reservedText (RsTuple a) = "${rsTuplePrefix}${strFromInt (tupleArityInt a)}"
 reservedText RsTupleUnit = rsTupleUnitText
 reservedText RsAscribe = rsAscribeText
+reservedText RsSigmaType = rsSigmaTypeText
+reservedText RsSigmaPair = rsSigmaPairText
 reservedText RsLocalSig = rsLocalSigText
 reservedText RsPerform = rsPerformText
 reservedText RsPerformTag = rsPerformTagText
@@ -244,6 +256,10 @@ classify name =
       Nothing => Nothing
   else if name == rsAscribeText then
     Just RsAscribe
+  else if name == rsSigmaTypeText then
+    Just RsSigmaType
+  else if name == rsSigmaPairText then
+    Just RsSigmaPair
   else if name == rsLocalSigText then
     Just RsLocalSig
   else if name == rsPerformText then
@@ -316,6 +332,8 @@ isParserSurface RsListCons = True
 isParserSurface (RsTuple _) = True
 isParserSurface RsTupleUnit = True
 isParserSurface RsAscribe = True
+isParserSurface RsSigmaType = True
+isParserSurface RsSigmaPair = True
 isParserSurface RsLocalSig = False
 isParserSurface RsPerform = True
 isParserSurface RsPerformTag = True

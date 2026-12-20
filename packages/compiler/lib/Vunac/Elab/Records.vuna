@@ -108,20 +108,20 @@ recordRetType dname params sp =
 
 -- 构造子类型用一等的 `EPi` 表示（不是 `EVar "->"` 的语法编码）：这是记录降级的
 -- **输出**，交给下游检查器，不应当依赖某个检查器对箭头语法的特殊处理。
--- binder 名只带**位置**信息（`@vuna@record@arg<i>`），不编码字段名——字段身份
--- 由 `RecordMeta` / `DtData.dtDataFields` 的结构化字段表承载。
+-- 字段 binder 使用声明字段名，后续字段类型才能引用前序字段值；字段身份仍由
+-- `RecordMeta` / `DtData.dtDataFields` 的结构化字段表承载。
 export recordArrowType : List FieldDecl -> Expr -> Span -> Expr
-recordArrowType fields ret sp = recordArrowTypeGo 0 fields ret sp
+recordArrowType fields ret sp = recordArrowTypeGo fields ret sp
 
-recordArrowTypeGo : Int -> List FieldDecl -> Expr -> Span -> Expr
-recordArrowTypeGo i [] ret sp = ret
-recordArrowTypeGo i (f :: fs) ret sp =
+recordArrowTypeGo : List FieldDecl -> Expr -> Span -> Expr
+recordArrowTypeGo [] ret sp = ret
+recordArrowTypeGo (f :: fs) ret sp =
   EPi
-    (recordArgBinderName i)
+    (fieldName f)
     False
     Nothing
     (fieldType f)
-    (recordArrowTypeGo (i + 1) fs ret sp)
+    (recordArrowTypeGo fs ret sp)
     (detachedNodeRef sp)
 
 -- 记录构造子类型显式带族参数（`elabCtor` 用首 binder 名判断，字段 binder 已不是 `_`）。
@@ -154,7 +154,16 @@ desugarRecordDecl records d =
         (Vunac.Common.Check.traverse (desugarPattern records) pats)
         (\pats2 => Vunac.Common.Check.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
     DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _ _sp => OkC d
-    DRecord _name _params _fields _derivings _viaField _lin _ _sp => OkC d
+    DRecord rname rparams rfields rderiv via lin mkind rsp =>
+      let
+        names = recordParamNames rparams
+        fieldNames = map (\f => (fieldName f, f)) rfields
+        declared = map (\p => (firstOf p, firstOf p)) fieldNames
+        allNames = append (map (\n => (n, n)) names) declared
+      in if hasDuplicateFieldNames allNames then
+           ErrC (duplicateFieldMsg (nodeRefSpan rsp))
+         else
+           OkC (DRecord rname rparams rfields rderiv via lin mkind rsp)
     DClass _name _params _supers _methods _sp => OkC d
     DInstance ctxE head methods sp =>
       Vunac.Common.Check.bind

@@ -28,6 +28,7 @@ import Vunac.Common.Intrinsics
 import Vunac.Common.TupleArity
 import Vunac.Elab.Records
 import Vunac.Loader.Selectors
+import Vunac.Frontend.AstWalk
 
 -- 类名最后一段：`Base.Class.Show.Show` → `Show`（只用于诊断展示）。
 classShortName : String -> String
@@ -104,8 +105,10 @@ collectDerivings all (d :: rest) =
         collectDerivings all rest
       else
         Vunac.Common.Check.bind
-          (recordDerivingsFor all name params fields derivings sp)
-          (\insts => Vunac.Common.Check.bind (collectDerivings all rest) (\more => OkC (append insts more)))
+          (checkRecordDerivings fields derivings sp)
+          (\_ => Vunac.Common.Check.bind
+            (recordDerivingsFor all name params fields derivings sp)
+            (\insts => Vunac.Common.Check.bind (collectDerivings all rest) (\more => OkC (append insts more))))
     DAxiom _ _ _ _ => collectDerivings all rest
     DSig _ _ _ _ => collectDerivings all rest
     DFun _ _ _ _ => collectDerivings all rest
@@ -113,6 +116,36 @@ collectDerivings all (d :: rest) =
     DInstance _ _ _ _ => collectDerivings all rest
     -- `effect` 不带 `deriving`。
     DEffect _ _ _ _ => collectDerivings all rest
+
+-- | 记录是否有字段引用了更早的字段（依赖字段的实例约束依赖运行时值，不能机械派生）。
+recordFieldDependsOn : List String -> FieldDecl -> Bool
+recordFieldDependsOn prev f =
+  foldExpr (\acc, e => case e of
+    EVar name _ => acc || memName name prev
+    _ => acc) False f.fieldType
+
+recordFieldsDependentGo : List String -> List FieldDecl -> Bool
+recordFieldsDependentGo prev [] = False
+recordFieldsDependentGo prev (f :: rest) =
+  recordFieldDependsOn prev f || recordFieldsDependentGo (f.fieldName :: prev) rest
+
+recordFieldsDependent : List FieldDecl -> Bool
+recordFieldsDependent fields = recordFieldsDependentGo [] fields
+
+checkRecordDerivings : List FieldDecl -> List String -> NodeRef -> Check Unit
+checkRecordDerivings fields derivings sp =
+  if recordFieldsDependent fields then
+    checkNoValueDerivings derivings (nodeRefSpan sp)
+  else
+    OkC MkUnit
+
+checkNoValueDerivings : List String -> Span -> Check Unit
+checkNoValueDerivings [] sp = OkC MkUnit
+checkNoValueDerivings (t :: rest) sp =
+  if t == selectorDerivingName then
+    checkNoValueDerivings rest sp
+  else
+    tcErr1 sp (DeriveDependentRecordField (classShortName t)) (classShortName t)
 
 -- | record 的派生骨架——字段箭头（不含族参数 Pi）+ 返回记录类型；构造子名 = record 名。
 recordCtorOf : String -> List RecordParam -> List FieldDecl -> NodeRef -> Ctor

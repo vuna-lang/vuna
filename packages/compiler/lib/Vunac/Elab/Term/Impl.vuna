@@ -2361,15 +2361,16 @@ newtype UpdateAccessPlan where
   upBodyArgs : List Expr
 
 -- | 解析字段访问：校验 base 是单构造子 record，按字段表定位字段并求出字段类型。
-recordFieldPlan : Ec -> Value -> String -> Span -> Check FieldAccessPlan
-recordFieldPlan ec baseTy fname sp =
+-- 字段类型可以依赖前序字段：前序字段代入为对 base 值的投影。
+recordFieldPlan : Ec -> Value -> Value -> String -> Span -> Check FieldAccessPlan
+recordFieldPlan ec baseVal baseTy fname sp =
   case recordTypeOf ec baseTy of
     Nothing => errAt sp "cannot resolve record type for field ${fname}; add a type signature"
     Just (dd, ctor, idxs) =>
       case recordFieldLookup fname dd of
         Nothing => errAt sp "record type has no field ${fname}"
         Just (fi, nFields, dom) =>
-          OkC $ FieldAccessPlan dd ctor idxs dd.dtDataName fi nFields $ eval (reverse idxs) dom
+          OkC $ FieldAccessPlan dd ctor idxs dd.dtDataName fi nFields $ recordFieldTypeAt ctor (length dd.dtDataParams) idxs baseVal fi dom
 
 -- | 解析 record 更新：校验字段都存在，并为重建构造子生成逐字段实参。
 recordUpdatePlan : Ec -> Value -> List (String, Expr) -> Span -> Check UpdateAccessPlan
@@ -2404,7 +2405,7 @@ elabEFieldFuel fuel globals ctx ec base fname sp =
                     -- record 族只有参数、没有索引，因此 projection 不需要再走 `elabConAltFuel` 的
                     -- 索引合一 / 不透明字段 cast，字段类型直接来自结构化字段表。
                     Just _ =>
-                      Vunac.Common.Check.bind (recordFieldPlan ec1 baseTy fname sp) (
+                      Vunac.Common.Check.bind (recordFieldPlan ec1 (evalCtx ctx baseTerm) baseTy fname sp) (
                           \plan =>
                             let
                               arity = length plan.planData.dtDataParams
@@ -2414,7 +2415,14 @@ elabEFieldFuel fuel globals ctx ec base fname sp =
                         )
                     Nothing =>
                       case forceVal ec1 baseTy of
-                        VNeutral (NGlobal g _sp2) => errAt sp "type ${g} is not a record"
+                        VNeutral (NGlobal g _sp2) =>
+                          if g == sigmaTypeName && (fname == "fst" || fname == "snd") then
+                            let
+                              projName = if fname == "fst" then sigmaFstName else sigmaSndName
+                              appExpr = EApp (EVar projName (detachedNodeRef sp)) [base] (detachedNodeRef sp)
+                            in inferEFuel (fuel - 1) globals ctx ec1 appExpr
+                          else
+                            errAt sp "type ${g} is not a record"
                         _ => errAt sp "cannot resolve field ${fname}; add a record or struct type annotation"
       )
 

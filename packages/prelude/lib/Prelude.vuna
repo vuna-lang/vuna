@@ -140,6 +140,19 @@ export data Ordering(..) : Type where
   EQ : Ordering
   GT : Ordering
 
+-- | 依赖对类型（Sigma）：`(x : A) ** B` 的类型含义。构造子用 `data` 形式声明，
+-- 保持锚点可编译；语法 `(x : A) ** B` / `(x ** y)` 与投影 `fst` / `snd` 由编译器提供。
+export data Sigma(..) : (a : Type) -> (a -> Type) -> Type where
+  MkSigma : {a : Type} -> {b : a -> Type} -> (fst : a) -> (snd : b fst) -> Sigma a b
+
+-- | 依赖对的第一个投影。
+export fst : {a : Type} -> {b : a -> Type} -> Sigma a b -> a
+fst (MkSigma x _) = x
+
+-- | 依赖对的第二个投影。
+export snd : {a : Type} -> {b : a -> Type} -> (p : Sigma a b) -> b (fst p)
+snd (MkSigma _ y) = y
+
 -- ---------------------------------------------------------------
 -- 核心应用算子
 -- ---------------------------------------------------------------

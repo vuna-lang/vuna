@@ -337,9 +337,8 @@ elabDataHeadsNoProgress globals ec (ds :: rest) =
     OkC _ => icInternal "data head registration made no progress"
 
 -- | 按结构化字段表把 record 字段写进 `DtData`（普通 data 为空表）。
--- 字段类型取自构造子 telescope 的字段域，用 `shift 0 (-i)` 去掉前序字段 binder 的
--- de Bruijn 槽位（record 字段类型只依赖族参数）⇒ 精化期无需占位值即可求值。
--- 域引用前序字段时会移位出负索引：这里报内部错（表面语法写不出这种字段类型）。
+-- 字段类型保存构造子 telescope 字段域的原始形态（族参数 + 前序字段上下文）；
+-- 具体投影/选择器按 base 值实例化，见 `Elab.Types.recordFieldTypeAt`。
 dtFieldsOfRecord : List RecordMeta -> String -> Int -> List DtCtor -> Check (List DtFieldMeta)
 dtFieldsOfRecord records dname arity ctors =
   case lookupRecord dname records of
@@ -354,20 +353,12 @@ skipParamPis n (t@(TPi name implicit rig _row dom cod)) =
   if n <= 0 then t else skipParamPis (n - 1) cod
 skipParamPis n t = t
 
--- | 字段 `i` 的域是否只依赖族参数：`shift 0 (-i)` 去掉前序字段 binder 槽位后
--- 不得留下负索引（负索引在求值时会被当成最内层变量）。
-export recordFieldIndependent : Int -> Term -> Bool
-recordFieldIndependent i dom = not $ hasNegativeVar $ shift 0 (0 - i) dom
-
 dtFieldsOfRecordGo : List RecordFieldMeta -> Int -> Term -> Check (List DtFieldMeta)
 dtFieldsOfRecordGo [] i ty = OkC []
 dtFieldsOfRecordGo (f :: rest) i (TPi name implicit rig _row dom cod) =
-  if not (recordFieldIndependent i dom) then
-    icInternal "record field `${f.recordFieldName}` references a previous field"
-  else
-    Vunac.Common.Check.bind
-      (dtFieldsOfRecordGo rest (i + 1) cod)
-      (\more => OkC (DtFieldMeta f.recordFieldName i (shift 0 (0 - i) dom) :: more))
+  Vunac.Common.Check.bind
+    (dtFieldsOfRecordGo rest (i + 1) cod)
+    (\more => OkC (DtFieldMeta f.recordFieldName i dom :: more))
 dtFieldsOfRecordGo (_ :: _) i ty =
   icInternal "record field table is longer than the constructor telescope"
 

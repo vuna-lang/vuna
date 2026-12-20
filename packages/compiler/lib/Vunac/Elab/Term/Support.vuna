@@ -72,7 +72,7 @@ elabFieldSelector ctx ec recordName fieldName sp =
           [ctor] =>
             case fieldMetaOf fieldName (dtDataFields dd) of
               Nothing => errAt sp "record ${recordName} has no field ${fieldName}"
-              Just fm => OkC (selectorTerm dd ctor fm, eval (ctxEnv CtxEnvDeclared ctx) (selectorType dd fm), ec)
+              Just fm => OkC (selectorTerm dd ctor fm, eval (ctxEnv CtxEnvDeclared ctx) (selectorType dd ctor fm), ec)
           _ => errAt sp "record ${recordName} is malformed: expected exactly one constructor"
 
 -- | 按名字查字段元数据（字段表线性扫）。
@@ -81,14 +81,19 @@ fieldMetaOf name [] = Nothing
 fieldMetaOf name (fm :: rest) = if fm.dtFieldName == name then Just fm else fieldMetaOf name rest
 
 -- | 选择器的类型：族参数改成隐式 Pi（与构造子类型同形），末位接 `(p : R params) -> T`。
-selectorType : DtData -> DtFieldMeta -> Term
-selectorType dd fm = selectorPiTail dd fm (dtDataKind dd)
+-- 字段类型若依赖前序字段，把前序字段变量替换成 `p.<field>` 投影。
+selectorType : DtData -> DtCtor -> DtFieldMeta -> Term
+selectorType dd ctor fm = selectorPiTail dd ctor fm (dtDataKind dd)
 
-selectorPiTail : DtData -> DtFieldMeta -> Term -> Term
-selectorPiTail dd fm (TPi name implicit rig _row dom cod) =
-  TPi name True rig emptyRowTerm dom (selectorPiTail dd fm cod)
-selectorPiTail dd fm _ =
-  TPi "p" False RigOmega emptyRowTerm (recordTypeApp dd) (shift 0 1 fm.dtFieldType)
+selectorPiTail : DtData -> DtCtor -> DtFieldMeta -> Term -> Term
+selectorPiTail dd ctor fm (TPi name implicit rig _row dom cod) =
+  TPi name True rig emptyRowTerm dom (selectorPiTail dd ctor fm cod)
+selectorPiTail dd ctor fm _ =
+  let
+    arity = length dd.dtDataParams
+    tele = drop arity (dtCtorTelescope ctor)
+    body = recordFieldTypeUnderP fm.dtFieldIndex (dtCtorName ctor) tele arity fm.dtFieldType
+  in TPi "p" False RigOmega emptyRowTerm (recordTypeApp dd) body
 
 -- | 记录类型应用 `R p_0 .. p_{n-1}`（索引按当前 Pi 链的深度）。
 recordTypeApp : DtData -> Term
