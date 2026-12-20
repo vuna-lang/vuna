@@ -953,6 +953,22 @@ newtype EvidenceSpecState where
   essUsed : List String
   essMemo : List (String, String)
   essClones : List IrDef
+  essNextId : Int
+
+-- | 同一 handler site 内已占用名字时，为目标/helper 分配唯一 clone 名：
+--   `g@ev`，冲突时 `g@ev2`、`g@ev3` …（多 handler site 各自独立绑定）。
+freshEvName : String -> List String -> String
+freshEvName base used =
+  let cand = base ++ "@ev"
+  in if memStr cand used then freshEvNameBump base used 2 (lenIr used + 2) else cand
+
+freshEvNameBump : String -> List String -> Int -> Int -> String
+freshEvNameBump base used n fuel =
+  if fuel <= 0 then
+    base ++ "@ev" ++ strFromInt n
+  else
+    let cand = base ++ "@ev" ++ strFromInt n
+    in if memStr cand used then freshEvNameBump base used (n + 1) (fuel - 1) else cand
 
 lookupMemo : String -> List (String, String) -> Maybe String
 lookupMemo _ [] = Nothing
@@ -975,10 +991,8 @@ ensureGlobalClone defs plan fuel n st =
     Just c => Just (c, st)
     Nothing =>
       let
-        cloneName = n ++ "@ev"
-      in if memStr cloneName st.essUsed then
-           Nothing
-         else cloneDef defs plan (fuel - 1) n cloneName st
+        cloneName = freshEvName n st.essUsed
+      in cloneDef defs plan (fuel - 1) n cloneName st
 
 spineVals : List EvSpineArg -> List Ir
 spineVals [] = []
@@ -997,6 +1011,84 @@ specSpineArgs defs plan caps selfName selfClone fuel (a :: rest) st =
           Nothing => Nothing
           Just q => Just (EvSpineArg a.esaTy (firstOf p) :: firstOf q, secondOf q)
 
+-- | 剥掉恰好 `n` 个函数箭头后的结果类型 / 前 `n` 个参数域。
+peelFunN : Int -> IrTy -> Maybe IrTy
+peelFunN n ty =
+  if n <= 0 then
+    Just ty
+  else
+    case ty of
+      IrTyFun _ cod => peelFunN (n - 1) cod
+      _ => Nothing
+
+arrowDomainsN : Int -> IrTy -> Maybe (List IrTy)
+arrowDomainsN n ty =
+  if n <= 0 then
+    Just []
+  else
+    case ty of
+      IrTyFun dom cod =>
+        case arrowDomainsN (n - 1) cod of
+          Nothing => Nothing
+          Just rest => Just (dom :: rest)
+      _ => Nothing
+
+wrapBinderBase : Int
+wrapBinderBase = 600000000000000000
+
+-- | 高阶/部分应用引用带隐藏捕获参数的 clone 时，包一层 λ 把捕获值补上：
+--   `helper@ev x bias` 的裸值或部分应用在值位置仍保持原函数类型。
+wrapCloneApplied : List IrDef -> String -> String -> List Ir -> List Ir -> EvidenceSpecState -> Maybe (Ir, EvidenceSpecState)
+wrapCloneApplied defs cloneName origName caps applied st =
+  case findDef origName defs of
+    Nothing => Nothing
+    Just d =>
+      let
+        ar = irDefArity d
+        restAr = ar - lenIr applied
+      in if restAr < 0 then
+           Nothing
+         else if restAr == 0 then
+           Just (appendExtraArgs (applyAllIr (IrGlobal cloneName) applied) caps, st)
+         else
+           case irDefTy d of
+             Nothing => Nothing
+             Just ty =>
+               case peelFunN (lenIr applied) ty of
+                 Nothing => Nothing
+                 Just remTy =>
+                   case arrowDomainsN restAr remTy of
+                     Nothing => Nothing
+                     Just doms =>
+                       case peelFunN restAr remTy of
+                         Nothing => Nothing
+                         Just resTy =>
+                           let
+                             baseId = lenIr st.essUsed * 1000000 + st.essNextId
+                             mkBinderAtI i dom =
+                               IrBinder
+                                 (0 - (wrapBinderBase + baseId + i))
+                                 (IrBUser ("__evW" ++ strFromInt i))
+                                 False
+                                 (Just (if irTyAnnotatable dom then dom else IrTyOpaque))
+                             bs = mapIdxBs mkBinderAtI doms
+                             resTyAnnot =
+                               if irTyAnnotatable resTy then resTy
+                               else case resTy of
+                                 IrTyData fam _ =>
+                                   if fam == irEffTypeName then IrTyData irEffTypeName [IrTyOpaque] else IrTyOpaque
+                                 _ => IrTyOpaque
+                             call = appendExtraArgs (applyAllIr (IrGlobal cloneName) (append applied (map (\b => IrVar b) bs))) caps
+                             st2 = EvidenceSpecState st.essUsed st.essMemo st.essClones (st.essNextId + restAr)
+                           in Just (IrLam bs (Just resTyAnnot) call, st2)
+
+mapIdxBs : (Int -> IrTy -> IrBinder) -> List IrTy -> List IrBinder
+mapIdxBs f xs = mapIdxBsGo f 0 xs
+
+mapIdxBsGo : (Int -> IrTy -> IrBinder) -> Int -> List IrTy -> List IrBinder
+mapIdxBsGo f i [] = []
+mapIdxBsGo f i (x :: rest) = f i x :: mapIdxBsGo f (i + 1) rest
+
 specGlobalBare : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> String -> EvidenceSpecState -> Maybe (Ir, EvidenceSpecState)
 specGlobalBare defs plan caps selfName selfClone fuel n st =
   if n == selfName then
@@ -1005,7 +1097,7 @@ specGlobalBare defs plan caps selfName selfClone fuel n st =
     else if lenIr caps == 0 then
       Just (IrGlobal selfClone, st)
     else
-      Nothing
+      wrapCloneApplied defs selfClone n caps [] st
   else if isAnyHandlerName n then
     Nothing
   else if not (globalUnsafe plan.hpKey defs n) then
@@ -1017,7 +1109,7 @@ specGlobalBare defs plan caps selfName selfClone fuel n st =
         if lenIr caps == 0 then
           Just (IrGlobal (firstOf p), secondOf p)
         else
-          Nothing
+          wrapCloneApplied defs (firstOf p) n caps [] (secondOf p)
 
 specGlobalApp : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> String -> List EvSpineArg -> EvidenceSpecState -> Maybe (Ir, EvidenceSpecState)
 specGlobalApp defs plan caps selfName selfClone fuel n args st =
@@ -1033,7 +1125,7 @@ specGlobalApp defs plan caps selfName selfClone fuel n args st =
           else if lenIr caps == 0 then
             Just (buildEvSpine (IrGlobal selfClone) args, st)
           else
-            Nothing
+            wrapCloneApplied defs selfClone selfName caps (spineVals args) st
         else if not (globalUnsafe plan.hpKey defs n) then
           Just (buildEvSpine (IrGlobal n) args, st)
         else
@@ -1047,7 +1139,7 @@ specGlobalApp defs plan caps selfName selfClone fuel n args st =
                  else if lenIr caps == 0 then
                    Just (buildEvSpine (IrGlobal c) args, secondOf p)
                  else
-                   Nothing
+                   wrapCloneApplied defs c n caps (spineVals args) (secondOf p)
 
 specGlobals : List IrDef -> HandlerPlan -> List Ir -> String -> String -> Int -> Ir -> EvidenceSpecState -> Maybe (Ir, EvidenceSpecState)
 specGlobals defs plan caps selfName selfClone fuel e st =
@@ -1237,7 +1329,7 @@ cloneDef defs plan fuel target cloneName st =
             freshVars = map (\b => IrVar b) freshCaps
             remap = map captureRemapEntry pairs
             plan2 = remapPlan plan remap freshCaps
-            st1 = EvidenceSpecState (cloneName :: st.essUsed) ((target, cloneName) :: st.essMemo) st.essClones
+            st1 = EvidenceSpecState (cloneName :: st.essUsed) ((target, cloneName) :: st.essMemo) st.essClones st.essNextId
           in if mentionsBlockingHandler plan.hpKey (64 + 8 * irSize body) body then
                Nothing
              else case extendCloneBody (irDefArity d) freshCaps body of
@@ -1268,7 +1360,7 @@ cloneDef defs plan fuel target cloneName st =
                                (irDefRecValueOk d)
                                (irDefInitGuard d)
                                (irDefSpan d)
-                           st3 = EvidenceSpecState st2.essUsed st2.essMemo (newDef :: st2.essClones)
+                           st3 = EvidenceSpecState st2.essUsed st2.essMemo (newDef :: st2.essClones) st2.essNextId
                          in if mentionsBlockingHandler plan.hpKey (64 + 8 * irSize body3) body3 || mentionsHandledPerform plan.hpKey (64 + 8 * irSize body3) body3 then
                               Nothing
                             else if not (allGlobalsResolved plan defs st2.essUsed others) then
@@ -1289,11 +1381,11 @@ allGlobalsResolved plan defs cloned (n :: rest) =
 specializeTarget : List IrDef -> List String -> String -> List Ir -> HandlerPlan -> Maybe Specialized
 specializeTarget defs used target callArgs plan =
   let
-    cloneName = target ++ "@ev"
+    cloneName = freshEvName target used
     captures = plan.hpCaptures
     fuelBound = 64 + 8 * lenIr defs * 1024
-    st0 = EvidenceSpecState used [] []
-  in if memStr cloneName used || lenIr captures > 64 then
+    st0 = EvidenceSpecState used [] [] 0
+  in if lenIr captures > 64 then
        Nothing
      else if not (allPure callArgs) then
        Nothing
@@ -1321,7 +1413,7 @@ tryLocalHandler defs used selfName selfBody plan comp =
   let
     caps = map (\b => IrVar b) plan.hpCaptures
     fuelBound = 64 + 8 * lenIr defs * 1024
-    st0 = EvidenceSpecState used [] []
+    st0 = EvidenceSpecState used [] [] 0
     compFuel = 64 + 8 * irSize comp
   in case rewritePerforms plan compFuel comp of
        Nothing => Nothing
@@ -1596,10 +1688,26 @@ evidenceDefs defs =
     used = map irDefName defs
   in (transformDefsGo defs used defs).evdDefs
 
+allDigitsFrom : String -> Int -> Int -> Bool
+allDigitsFrom s i fuel =
+  if fuel <= 0 then
+    False
+  else if i >= strLength s then
+    True
+  else
+    let c = strAt s i
+    in if c >= 48 && c <= 57 then allDigitsFrom s (i + 1) (fuel - 1) else False
+
+isEvCloneOf : String -> String -> Bool
+isEvCloneOf base cloneName =
+  let prefix = base ++ "@ev"
+      lp = strLength prefix
+  in startsWith prefix cloneName && allDigitsFrom cloneName lp (strLength cloneName - lp + 1)
+
 cloneTargetOf : List String -> String -> Maybe String
 cloneTargetOf [] _ = Nothing
 cloneTargetOf (n :: rest) cloneName =
-  if cloneName == n ++ "@ev" then Just n else cloneTargetOf rest cloneName
+  if isEvCloneOf n cloneName then Just n else cloneTargetOf rest cloneName
 
 collectDefsByName : List IrDef -> List String -> List IrDef
 collectDefsByName defs [] = []
