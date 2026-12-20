@@ -24,6 +24,7 @@ import Vunac.Tool.Session
 import Vunac.Tool.Build
 import Vunac.Common.Diagnostic.Dedupe
 import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Parser.State
 import Vunac.Loader.Modules
 import Apps.Test.App.Pipeline.Session
 import Base.Effect.Console as EffConsole
@@ -115,7 +116,7 @@ modulesForFile path =
         in if moduleFile then
             let
               text = fsReadFile path
-              checked = dtCheckSourceChecked ctx path text
+              checked = dtCheckSourceChecked PmStrict ctx path text
             in (
                   case checked of
                     ErrC e => ErrC e

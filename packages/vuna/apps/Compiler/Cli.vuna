@@ -22,6 +22,7 @@ import Vunac.Common.ErrorCatalog.Usage
 import Vunac.Common.EnvVar
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
+import Vunac.Frontend.Parser.State
 import Vunac.Common.Walk
 import Vunac.Driver.Compile
 import Vunac.Driver.Compile.UnitMemo
@@ -1537,7 +1538,7 @@ checkTestSourcesIncremental ctx mods table cache (path :: rest) code o =
       log!
         "debug"
         "tests-incremental path=${path} deps=${strFromInt depCount} clean=${strFromInt cleanCount}"
-    checked = dtCheckSourceIncremental ctx path text (firstOf split) (secondOf split) cache False
+    checked = dtCheckSourceIncremental PmStrict ctx path text (firstOf split) (secondOf split) cache False
   in case checked of
       ErrC e =>
         let
