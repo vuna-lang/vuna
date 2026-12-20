@@ -123,8 +123,10 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
 
 - 读数**不进仓库**：发布创建后 `perf-baseline.yml` 异步跑 programs + artifacts（native），
   把当版读数挂成 Release 资产：`readings-<version>-programs.json`、
-  `readings-<version>-artifacts.json`，以及记录发布物/编译器 sha256 与资产摘要的
-  `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」摘要。
+  `readings-<version>-artifacts.json`、`readings-<version>-zero-gc.json`（从同一份 programs
+  读数的 native steady 派生，逐 case 记录状态与稳态分配），以及记录发布物/编译器 sha256
+  与资产摘要的 `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」
+  摘要与「零 GC 进度」（相对上一版的状态 / 稳态分配变化）。
   回归对比的参照是「最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
   专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
   [process.md](../docs/process.md)。

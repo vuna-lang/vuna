@@ -10,6 +10,8 @@
 #
 # 这只读报告、不起构建；生成报告用：
 #   nix develop -c bash bench/run.sh --target all --json /tmp/programs.json
+# 发布后的零 GC 基线资产 `readings-<version>-zero-gc.json` 也从同一份 programs 读数派生，
+# 见 `scripts/release/perf-baseline.sh`。
 set -eu
 
 report=${1:?usage: zero-gc.sh REPORT.json [--json-out FILE]}
