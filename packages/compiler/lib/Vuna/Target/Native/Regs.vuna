@@ -862,9 +862,9 @@ backTargetsGo : List String -> List String -> List Instr -> List String
 backTargetsGo seen acc [] = acc
 backTargetsGo seen acc (i :: rest) =
   case i of
-    (IOp (ILabel l)) => backTargetsGo (l :: seen) acc rest
-    (IOp (IJmp l)) => backTargetsGo seen (addBack l seen acc) rest
-    (IOp (IJcc _ l)) => backTargetsGo seen (addBack l seen acc) rest
+    (IOp (ILabel l)) => backTargetsGo (labelString l :: seen) acc rest
+    (IOp (IJmp l)) => backTargetsGo seen (addBack (labelString l) seen acc) rest
+    (IOp (IJcc _ l)) => backTargetsGo seen (addBack (labelString l) seen acc) rest
     -- 回边目标判定：只有 `ILabel` / `IJmp` / `IJcc` 参与，其余指令不改变标签可见集。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => backTargetsGo seen acc rest
@@ -993,7 +993,7 @@ newtype ThrGuard where
 
 dispAt : List Instr -> Maybe ThrDisp
 dispAt (((IOp (ICmp (OpReg r) (OpImm hi)))) :: ((IOp (IJcc "ja" fb))) :: ((IOp (ILea t tbl))) :: ((IOp (IJmpMem (OpMemS base idx 8)))) :: _) =
-  if sameReg t base && sameReg r idx then Just (ThrDisp r hi fb tbl) else Nothing
+  if sameReg t base && sameReg r idx then Just (ThrDisp r hi (labelString fb) tbl) else Nothing
 dispAt _ = Nothing
 
 collectDisps : List Instr -> List (String, ThrDisp)
@@ -1001,7 +1001,7 @@ collectDisps (i :: rest) =
   case i of
     (IOp (ILabel l)) =>
       case dispAt rest of
-        Just d => (l, d) :: collectDisps rest
+        Just d => (labelString l, d) :: collectDisps rest
         Nothing => collectDisps rest
     _ => collectDisps rest
 collectDisps [] = []
@@ -1011,8 +1011,8 @@ tableArms : List Instr -> Maybe (List String)
 tableArms (((IOp (IAlign _))) :: rest) = tableArms rest
 tableArms (((IOp (IQuadLabel l))) :: rest) =
   case tableArms rest of
-    Just ls => Just (l :: ls)
-    Nothing => Just [l]
+    Just ls => Just (labelString l :: ls)
+    Nothing => Just [labelString l]
 tableArms _ = Nothing
 
 collectTables : List Instr -> List (String, List String)
@@ -1020,7 +1020,7 @@ collectTables (i :: rest) =
   case i of
     (IOp (ILabel l)) =>
       case tableArms rest of
-        Just arms => (l, arms) :: collectTables rest
+        Just arms => (labelString l, arms) :: collectTables rest
         Nothing => collectTables rest
     _ => collectTables rest
 collectTables [] = []
@@ -1048,7 +1048,7 @@ collectGuards (i :: rest) =
     (IOp (ILabel l)) =>
       case rest of
         t :: ((IOp (IJcc cc tgt))) :: more =>
-          if guardTest t then (ThrGuard l t cc tgt) :: collectGuards more else collectGuards rest
+          if guardTest t then (ThrGuard (labelString l) t cc (labelString tgt)) :: collectGuards more else collectGuards rest
         _ => collectGuards rest
     _ => collectGuards rest
 collectGuards [] = []
@@ -1081,14 +1081,14 @@ fallLabelOf g = g.tgLabel ++ "x"
 
 -- | 把守卫块里第一条 `jcc` 之后插一个兜底标签（回边的「退出」目标）。
 insertFallLabel : String -> List Instr -> List Instr
-insertFallLabel lbl (((IOp (IJcc cc t))) :: rest) = (IOp (IJcc cc t)) :: (IOp (ILabel lbl)) :: rest
+insertFallLabel lbl (((IOp (IJcc cc t))) :: rest) = (IOp (IJcc cc t)) :: (IOp (ILabel (rawLabel lbl))) :: rest
 insertFallLabel lbl (i :: rest) = i :: insertFallLabel lbl rest
 insertFallLabel _ [] = []
 
 addFallLabelToBlock : List ThrGuard -> List Instr -> List Instr
 addFallLabelToBlock guards (((IOp (ILabel l))) :: rest) =
-  case lookupGuard l guards of
-    Just _ => (IOp (ILabel l)) :: insertFallLabel (l ++ "x") rest
+  case lookupGuard (labelString l) guards of
+    Just _ => (IOp (ILabel l)) :: insertFallLabel (labelString l ++ "x") rest
     Nothing => (IOp (ILabel l)) :: rest
 addFallLabelToBlock _ instrs = instrs
 
@@ -1242,7 +1242,7 @@ threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
     Just (pre, term, _rest2) =>
       case term of
         (IOp (IJmp g)) =>
-          case lookupGuard g guards of
+          case lookupGuard (labelString g) guards of
             Just guard =>
               case lookupDisp guard.tgTarget disps of
                 Just d =>
@@ -1253,7 +1253,7 @@ threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
                           let
                             caseK = targetOfConst d tables k
                             fall = fallLabelOf guard
-                            tail = if nextBlockLabel rest == Just caseK then [] else [(IOp (IJmp caseK))]
+                            tail = if nextBlockLabel rest == Just caseK then [] else [(IOp (IJmp (rawLabel caseK)))]
                             tests =
                               if fastGuardEdge guard pre caseK safeArms safeDisps then
                                 []
@@ -1261,7 +1261,7 @@ threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
                                 [guard.tgTest]
                             pre2 =
                               if memReg d.tdReg deadRegs then dropConstWrite d.tdReg pre else pre
-                          in append pre2 (append (append tests [(IOp (IJcc inv fall))]) tail)
+                          in append pre2 (append (append tests [(IOp (IJcc inv (rawLabel fall)))]) tail)
                         Nothing => block
                     Nothing =>
                       case zeroOneEdge d guard pre tables rest of
@@ -1276,7 +1276,7 @@ quadRefCount : String -> List Instr -> Int
 quadRefCount lbl instrs = length (filter (\i => isQuadOf lbl i) instrs)
 
 isQuadOf : String -> Instr -> Bool
-isQuadOf lbl ((IOp (IQuadLabel l))) = l == lbl
+isQuadOf lbl ((IOp (IQuadLabel l))) = labelString l == lbl
 isQuadOf _ _ = False
 
 safeArmLabels : List Instr -> List (String, List String) -> List String
@@ -1316,7 +1316,7 @@ lastInstr (i :: rest) =
 nextBlockLabel : List (List Instr) -> Maybe String
 nextBlockLabel (b :: _) =
   case b of
-    ((IOp (ILabel l))) :: _ => Just l
+    ((IOp (ILabel l))) :: _ => Just (labelString l)
     _ => Nothing
 nextBlockLabel [] = Nothing
 
@@ -1380,7 +1380,7 @@ newtype SelMatch where
 
 matchSel : List Instr -> Maybe SelMatch
 matchSel (((IOp (ICmp (OpReg Rax) b))) :: ((IOp (IJcc cc lbl))) :: ((IOp (IMov (OpReg Rax) c))) :: ((IOp (ILabel lbl2))) :: ((IOp (IMov (OpReg d) (OpReg Rax)))) :: after) =
-  if lbl == lbl2 then Just (SelMatch [] b cc lbl c d after) else Nothing
+  if sameLabel lbl lbl2 then Just (SelMatch [] b cc (labelString lbl) c d after) else Nothing
 matchSel (i :: rest) =
   case i of
     (IOp (IBinReg _ Rax src)) =>
@@ -1397,8 +1397,8 @@ labelRefCount : String -> List Instr -> Int
 labelRefCount lbl instrs = foldl (\acc, i => acc + refOf lbl i) 0 instrs
 
 refOf : String -> Instr -> Int
-refOf lbl ((IOp (IJmp l))) = if l == lbl then 1 else 0
-refOf lbl ((IOp (IJcc _ l))) = if l == lbl then 1 else 0
+refOf lbl ((IOp (IJmp l))) = if labelString l == lbl then 1 else 0
+refOf lbl ((IOp (IJcc _ l))) = if labelString l == lbl then 1 else 0
 refOf _ _ = 0
 
 foldSelectPass : List Instr -> List Instr
@@ -1468,19 +1468,19 @@ selectEmit a m =
     OpImm _ =>
       append
         init
-        (append middle (append cmp [(IOp (IJcc m.smCc m.smLabel)), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel m.smLabel))]))
+        (append middle (append cmp [(IOp (IJcc m.smCc (rawLabel m.smLabel))), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel (rawLabel m.smLabel)))]))
     OpMemX _ _ _ =>
       append
         init
-        (append middle (append cmp [(IOp (IJcc m.smCc m.smLabel)), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel m.smLabel))]))
+        (append middle (append cmp [(IOp (IJcc m.smCc (rawLabel m.smLabel))), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel (rawLabel m.smLabel)))]))
     OpMemS _ _ _ =>
       append
         init
-        (append middle (append cmp [(IOp (IJcc m.smCc m.smLabel)), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel m.smLabel))]))
+        (append middle (append cmp [(IOp (IJcc m.smCc (rawLabel m.smLabel))), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel (rawLabel m.smLabel)))]))
     OpRip _ =>
       append
         init
-        (append middle (append cmp [(IOp (IJcc m.smCc m.smLabel)), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel m.smLabel))]))
+        (append middle (append cmp [(IOp (IJcc m.smCc (rawLabel m.smLabel))), (IOp (IMov (OpReg m.smDst) m.smSlow)), (IOp (ILabel (rawLabel m.smLabel)))]))
 
 -- ---------------------------------------------------------------
 -- 两级守卫旋转
@@ -1514,7 +1514,7 @@ rotateGuardBlock guards i b rest =
     Just (pre, term, _rest2) =>
       case term of
         (IOp (IJmp g)) =>
-          case lookupGuard g guards of
+          case lookupGuard (labelString g) guards of
             Just g0 =>
               case rotatedBlock g0 guards i pre rest of
                 Just out => out
@@ -1551,7 +1551,7 @@ rotatedEdge g0 g1 pre =
   case invertJcc g0.tgCc of
     Just inv0 =>
       Just
-        (append pre [g1.tgTest, (IOp (IJcc g1.tgCc g1.tgTarget)), g0.tgTest, (IOp (IJcc inv0 (fallLabelOf g0))), (IOp (IJmp (fallLabelOf g1)))])
+        (append pre [g1.tgTest, (IOp (IJcc g1.tgCc (rawLabel g1.tgTarget))), g0.tgTest, (IOp (IJcc inv0 (rawLabel (fallLabelOf g0)))), (IOp (IJmp (rawLabel (fallLabelOf g1))))])
     Nothing => Nothing
 
 -- | 若守卫测的寄存器在回边处是常量，直接给出它走哪边（继续 / 兜底）。
@@ -1593,7 +1593,7 @@ resolveGuardEdge guards fuel pre g =
     Nothing
   else
     case guardOutcome pre g of
-      Just holds => Just ([(IOp (IJmp (if holds then g.tgTarget else fallLabelOf g)))], True)
+      Just holds => Just ([(IOp (IJmp (rawLabel (if holds then g.tgTarget else fallLabelOf g))))], True)
       Nothing =>
         case invertJcc g.tgCc of
           Nothing => Nothing
@@ -1601,9 +1601,9 @@ resolveGuardEdge guards fuel pre g =
             case lookupGuard g.tgTarget guards of
               Just g2 =>
                 case resolveGuardEdge guards (fuel - 1) pre g2 of
-                  Just p => Just (g.tgTest :: (IOp (IJcc inv (fallLabelOf g))) :: firstOf p, secondOf p)
+                  Just p => Just (g.tgTest :: (IOp (IJcc inv (rawLabel (fallLabelOf g)))) :: firstOf p, secondOf p)
                   Nothing => Nothing
-              Nothing => Just ([g.tgTest, (IOp (IJcc inv (fallLabelOf g))), (IOp (IJmp g.tgTarget))], False)
+              Nothing => Just ([g.tgTest, (IOp (IJcc inv (rawLabel (fallLabelOf g)))), (IOp (IJmp (rawLabel g.tgTarget)))], False)
 
 -- | 链尾 `jmp L` 若正好是下一个物理块，就去掉（落在下一块上）。
 trimFallthrough : List (List Instr) -> List Instr -> List Instr
@@ -1620,7 +1620,7 @@ dropLastJmp l (i :: rest) =
   case rest of
     [] =>
       case i of
-        (IOp (IJmp m)) => if m == l then Just [] else Nothing
+        (IOp (IJmp m)) => if labelString m == l then Just [] else Nothing
         _ => Nothing
     _ =>
       case dropLastJmp l rest of
@@ -1647,7 +1647,7 @@ rotateSelfBlocks (b :: rest) =
           case selfGuard g of
             Just (r, cc, target) =>
               if sameReg (firstOf p) r && secondOf p >= 1 && cc == "jg" then
-                append b $ append [(IOp (IJcc "jg" target))] $ rotateSelfBlocks (g :: more)
+                append b $ append [(IOp (IJcc "jg" (rawLabel target)))] $ rotateSelfBlocks (g :: more)
               else
                 append b (rotateSelfBlocks (g :: more))
             Nothing => append b (rotateSelfBlocks (g :: more))
@@ -1669,7 +1669,7 @@ selfBodySub _ = Nothing
 -- | 守卫块恰好是 `ILabel; test r, r; jcc cc target`。
 selfGuard : List Instr -> Maybe (Reg, String, String)
 selfGuard [(IOp (ILabel _)), (IOp (ITest r1 r2)), (IOp (IJcc cc target))] =
-  if sameReg r1 r2 then Just (r1, cc, target) else Nothing
+  if sameReg r1 r2 then Just (r1, cc, labelString target) else Nothing
 selfGuard _ = Nothing
 
 -- ---------------------------------------------------------------
@@ -1732,12 +1732,12 @@ guardTestAt _ _ = False
 labelBefore : Int -> List Instr -> Maybe String
 labelBefore idx instrs =
   case nthInstr (idx - 1) instrs of
-    Just ((IOp (ILabel g))) => Just g
+    Just ((IOp (ILabel g))) => Just (labelString g)
     _ => Nothing
 
 refsLabel : String -> Instr -> Bool
-refsLabel g ((IOp (IJmp l))) = l == g
-refsLabel g ((IOp (IJcc _ l))) = l == g
+refsLabel g ((IOp (IJmp l))) = labelString l == g
+refsLabel g ((IOp (IJcc _ l))) = labelString l == g
 refsLabel _ _ = False
 
 allBefore : Int -> List (Int, Instr) -> Bool
@@ -1791,10 +1791,10 @@ targetGo : List String -> List String -> List Instr -> List String
 targetGo seen acc [] = acc
 targetGo seen acc (i :: rest) =
   case i of
-    (IOp (ILabel l)) => targetGo (l :: seen) acc rest
+    (IOp (ILabel l)) => targetGo (labelString l :: seen) acc rest
     (IOp (IJcc _ l)) =>
-      if memStr l seen && not (memStr l acc) then
-        targetGo seen (l :: acc) rest
+      if memStr (labelString l) seen && not (memStr (labelString l) acc) then
+        targetGo seen (labelString l :: acc) rest
       else
         targetGo seen acc rest
     -- 向后 `jcc` 目标：只有 `ILabel` / `IJcc` 参与；与 `backTargetsGo`（`jmp` + `jcc`）
@@ -1808,7 +1808,7 @@ alignGo aligned targets (i :: rest) =
   case i of
     (IOp (IAlign _)) => i :: alignGo True targets rest
     (IOp (ILabel l)) =>
-      if memStr l targets && not aligned && blockLength rest <= 16 && blockLength rest > 0 then
+      if memStr (labelString l) targets && not aligned && blockLength rest <= 16 && blockLength rest > 0 then
         (IOp (IAlign 4)) :: i :: alignGo True targets rest
       else
         i :: alignGo False targets rest
@@ -1848,8 +1848,8 @@ zeroOneEdge d guard pre tables rest =
               arm1 = secondOf p
               fall = fallLabelOf guard
               tests = if fastGuardOnTest guard pre then [] else [guard.tgTest]
-              tail = if nextBlockLabel rest == Just arm0 then [(IOp (IJmp arm1))] else [(IOp (ITest d.tdReg d.tdReg)), (IOp (IJcc "je" arm0)), (IOp (IJmp arm1))]
-            in Just $ append pre $ append (append tests [(IOp (IJcc inv fall))]) tail
+              tail = if nextBlockLabel rest == Just arm0 then [(IOp (IJmp (rawLabel arm1)))] else [(IOp (ITest d.tdReg d.tdReg)), (IOp (IJcc "je" (rawLabel arm0))), (IOp (IJmp (rawLabel arm1)))]
+            in Just $ append pre $ append (append tests [(IOp (IJcc inv (rawLabel fall)))]) tail
 
 zeroOneArms : ThrDisp -> List (String, List String) -> Maybe (String, String)
 zeroOneArms d tables =

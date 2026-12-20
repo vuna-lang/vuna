@@ -295,9 +295,9 @@ scalarInstrs ScalarArrayGet a b =
   (a,
     [
       (IOp (ICmp (OpReg b) (OpImm 0))),
-      (IOp (IJcc "jl" (nativeRtLabel "trap_array_oob_codegen"))),
+      (IOp (IJcc "jl" (rawLabel (nativeRtLabel "trap_array_oob_codegen")))),
       (IOp (ICmp (OpReg b) (OpMem (ptrRefZero a)))),
-      (IOp (IJcc "jge" (nativeRtLabel "trap_array_oob_codegen"))),
+      (IOp (IJcc "jge" (rawLabel (nativeRtLabel "trap_array_oob_codegen")))),
       (IOp (ILeaMem a a 8)),
       (IOp (IMov (OpReg a) (OpMemS a b 8)))
     ])
@@ -483,7 +483,7 @@ peephole (i :: rest) =
             Nothing => i :: peephole rest
         (IOp (IJmp target)) =>
           case next of
-            (IOp (ILabel here)) => if target == here then peephole rest else i :: peephole rest
+            (IOp (ILabel here)) => if sameLabel target here then peephole rest else i :: peephole rest
             _ => i :: peephole rest
         (IOp (IMov (OpReg scratch) (OpImm n))) =>
           if not (immFits32 n) || not (isScratchReg scratch) then
@@ -654,7 +654,7 @@ dropRedundantTests targets (i :: rest) =
     ((IOp (ILabel l))) :: more =>
       case more of
         ((IOp (ITest r1 r2))) :: ((IOp (IJcc cc target))) :: tail =>
-          if sameReg r1 r2 && not (HashMap.member l targets) && flagReuseSafe cc i r1 then
+          if sameReg r1 r2 && not (HashMap.member (labelString l) targets) && flagReuseSafe cc i r1 then
             i :: (IOp (ILabel l)) :: (IOp (IJcc cc target)) :: dropRedundantTests targets tail
           else
             i :: dropRedundantTests targets rest
@@ -839,7 +839,7 @@ dropUnreachableGo _ _ [] = []
 dropUnreachableGo dead targets (i :: rest) =
   case i of
     (IOp (ILabel l)) =>
-      if dead && not (HashMap.member l targets) then
+      if dead && not (HashMap.member (labelString l) targets) then
         dropUnreachableGo True targets rest
       else
         i :: dropUnreachableGo False targets rest
@@ -864,10 +864,10 @@ jumpTargets : List Instr -> HashMap String Bool
 jumpTargets instrs = foldl (\acc, i => addJumpTarget i acc) (HashMap.ofNames []) instrs
 
 addJumpTarget : Instr -> HashMap String Bool -> HashMap String Bool
-addJumpTarget ((IOp (IJmp l))) acc = HashMap.insert l True acc
-addJumpTarget ((IOp (IJcc _ l))) acc = HashMap.insert l True acc
+addJumpTarget ((IOp (IJmp l))) acc = HashMap.insert (labelString l) True acc
+addJumpTarget ((IOp (IJcc _ l))) acc = HashMap.insert (labelString l) True acc
 addJumpTarget ((IOp (ILea _ l))) acc = HashMap.insert l True acc
-addJumpTarget ((IOp (IQuadLabel l))) acc = HashMap.insert l True acc
+addJumpTarget ((IOp (IQuadLabel l))) acc = HashMap.insert (labelString l) True acc
 addJumpTarget _ acc = acc
 
 immFits32 : Int -> Bool

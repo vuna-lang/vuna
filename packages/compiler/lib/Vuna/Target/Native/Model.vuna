@@ -187,6 +187,25 @@ slotIdOf (MkSlotId n) = natToInt n
 export freshSlotId : Nat -> (SlotId, Nat)
 freshSlotId n = (MkSlotId n, n + 1)
 
+-- | 控制流标签句柄：构造子不导出。发射器局部标签由 `newLabel` 发出；手写固定布局与
+--   外部符号标签经 `rawLabel` 边界进入。
+export data LocalLabel : Type where
+  MkLocalLabel : String -> LocalLabel
+
+export labelString : LocalLabel -> String
+labelString (MkLocalLabel s) = s
+
+export rawLabel : String -> LocalLabel
+rawLabel s = MkLocalLabel s
+
+-- | 从当前计数发出一个文件局部标签 `.L<n>` 与新的计数。
+export newLabel : Int -> (LocalLabel, Int)
+newLabel n = (MkLocalLabel (".L" ++ strFromInt n), n + 1)
+
+-- | 两个标签是否同名。
+export sameLabel : LocalLabel -> LocalLabel -> Bool
+sameLabel a b = labelString a == labelString b
+
 -- | 普通指针基址：排除 `rbp`。帧内访问只能走上面命名的帧槽 / 帧头 / 调用者
 --   引用构造子，不能借普通指针绕过。
 export data PtrBase(..) : Type where
@@ -357,13 +376,13 @@ export data Op(..) : Type where
   -- | `repe cmpsb`（rdi/rsi 为两段字节，rcx=字节数；相等时 ZF=1）。
   IRepeCmpsb : Op
   -- | 标签定义。
-  ILabel : String -> Op
+  ILabel : LocalLabel -> Op
   -- | `jmp label`。
-  IJmp : String -> Op
+  IJmp : LocalLabel -> Op
   -- | `jmp reg`（续延恢复时的非局部跳转）。
   IJmpReg : Reg -> Op
   -- | `jcc label`。
-  IJcc : String -> String -> Op
+  IJcc : String -> LocalLabel -> Op
   -- | `movsd xmm<n>, qword ptr <op>`。
   IXmmLoad : Int -> Operand -> Op
   -- | `movsd qword ptr <op>, xmm<n>`。
@@ -406,7 +425,7 @@ export data Op(..) : Type where
   -- | 空指令（保留给生成器的占位/调试）。
   INop : Op
   -- | 跳转表条目：`.quad label`（native 固定 no-pie 链接，绝对地址可直接用）。
-  IQuadLabel : String -> Op
+  IQuadLabel : LocalLabel -> Op
   -- | `jmp qword ptr [operand]`（跳转表）。
   IJmpMem : Operand -> Op
   -- | `.p2align n`。

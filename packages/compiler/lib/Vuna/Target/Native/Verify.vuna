@@ -142,7 +142,7 @@ firstUnsavedWrite saved (r :: rest) =
 -- ---------------------------------------------------------------
 -- | 标签指令的标签名。
 labelOf : Instr -> Maybe String
-labelOf ((IOp (ILabel l))) = Just l
+labelOf ((IOp (ILabel l))) = Just (labelString l)
 labelOf _ = Nothing
 
 -- | 局部标签：不得重号，跳转目标必须存在。
@@ -160,9 +160,9 @@ verifyLocalLabels f =
 
 -- | 指令里引用的局部标签（`jmp` / `jcc` / 跳转表条目）。
 localRefs : Instr -> List String
-localRefs ((IOp (IJmp l))) = if isLocalLabel l then [l] else []
-localRefs ((IOp (IJcc _ l))) = if isLocalLabel l then [l] else []
-localRefs ((IOp (IQuadLabel l))) = if isLocalLabel l then [l] else []
+localRefs ((IOp (IJmp l))) = if isLocalLabel (labelString l) then [labelString l] else []
+localRefs ((IOp (IJcc _ l))) = if isLocalLabel (labelString l) then [labelString l] else []
+localRefs ((IOp (IQuadLabel l))) = if isLocalLabel (labelString l) then [labelString l] else []
 localRefs _ = []
 
 -- | 重复出现的元素（保留首次重复）。
@@ -337,8 +337,8 @@ funcRefs i =
 -- | 调用 / 跳转 / `lea` 的目标标签。
 nonzeroRefs : Instr -> List String
 nonzeroRefs (ICall l) = [l]
-nonzeroRefs ((IOp (IJmp l))) = [l]
-nonzeroRefs ((IOp (IJcc _ l))) = [l]
+nonzeroRefs ((IOp (IJmp l))) = [labelString l]
+nonzeroRefs ((IOp (IJcc _ l))) = [labelString l]
 nonzeroRefs ((IOp (ILea _ l))) = [l]
 nonzeroRefs _ = []
 
