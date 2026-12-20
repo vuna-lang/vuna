@@ -87,12 +87,39 @@ tag="v$VERSION"
 manifest_name="readings-$VERSION-manifest.json"
 programs_asset="readings-$VERSION-programs.json"
 artifacts_asset="readings-$VERSION-artifacts.json"
+legacy_release="perf-baselines"
+
+repo_slug=${GH_REPO:-}
+if [ -z "$repo_slug" ]; then
+  repo_slug=$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || true)
+fi
+[ -n "$repo_slug" ] || die "无法确定仓库名（设置 GH_REPO 或在仓库目录内运行）"
+
+release_has_asset() { # release, asset-name
+  local assets
+  assets=$(gh release view "$1" --json assets 2>/dev/null) || return 1
+  printf '%s' "$assets" | jq -e --arg n "$2" 'any(.assets[]; .name == $n)' >/dev/null
+}
+
+existing_assets_release=""
+if release_has_asset "$tag" "$manifest_name"; then
+  existing_assets_release=$tag
+elif release_has_asset "$legacy_release" "$manifest_name"; then
+  existing_assets_release=$legacy_release
+fi
+if [ "$FORCE" != 1 ] && [ -n "$existing_assets_release" ]; then
+  echo "perf-baseline: $tag 已有完整基线（$existing_assets_release 的 $manifest_name）；需要重跑请加 --force" >&2
+  exit 0
+fi
 
 release_assets=$(gh release view "$tag" --json assets 2>/dev/null) || die "Release $tag 不存在"
-if [ "$FORCE" != 1 ] && printf '%s' "$release_assets" |
-  jq -e --arg n "$manifest_name" 'any(.assets[]; .name == $n)' >/dev/null; then
-  echo "perf-baseline: $tag 已有完整基线（$manifest_name）；需要重跑请加 --force" >&2
-  exit 0
+release_immutable=$(gh api "repos/$repo_slug/releases/tags/$tag" 2>/dev/null | jq -r '.immutable // false') ||
+  die "读取 Release $tag 的不可变状态失败"
+assets_release=$tag
+if [ "$release_immutable" = true ]; then
+  assets_release=$legacy_release
+  gh release view "$assets_release" >/dev/null 2>&1 ||
+    die "旧发布不可变，需要专用存储 Release $assets_release"
 fi
 # alpha.0-8 的发布归档叫 vuna-*；alpha.9-10 只有 vunac-*；alpha.11 起统一为 vuna-*。
 asset=""
@@ -159,6 +186,7 @@ find_previous_baseline() {
     prev_tags+=("$t")
   done
   [ "$seen" = 1 ] || die "git tag 中没有 $current_tag"
+  legacy_assets=$(gh release view "$legacy_release" --json assets 2>/dev/null || printf '{"assets":[]}')
   for ((i = ${#prev_tags[@]} - 1; i >= 0; i--)); do
     pt=${prev_tags[$i]}
     pv=${pt#v}
@@ -167,6 +195,13 @@ find_previous_baseline() {
       printf '%s' "$assets" | jq -e --arg n "$pm" 'any(.assets[]; .name == $n)' >/dev/null; then
       prev_tag=$pt
       prev_version=$pv
+      prev_assets_release=$pt
+      return 0
+    fi
+    if printf '%s' "$legacy_assets" | jq -e --arg n "$pm" 'any(.assets[]; .name == $n)' >/dev/null; then
+      prev_tag=$pt
+      prev_version=$pv
+      prev_assets_release=$legacy_release
       return 0
     fi
   done
@@ -175,12 +210,13 @@ find_previous_baseline() {
 
 prev_tag=""
 prev_version=""
+prev_assets_release=""
 prev_programs=""
 prev_artifacts=""
 
 if find_previous_baseline; then
-  echo "perf-baseline: 对比上一版 $prev_tag" >&2
-  gh release download "$prev_tag" \
+  echo "perf-baseline: 对比上一版 $prev_tag（资产在 $prev_assets_release）" >&2
+  gh release download "$prev_assets_release" \
     --pattern "readings-$prev_version-manifest.json" \
     --pattern "readings-$prev_version-programs.json" \
     --pattern "readings-$prev_version-artifacts.json" \
@@ -377,7 +413,12 @@ emit_runtime_rows() {
   echo '## 性能基线'
   echo
   echo "- 编译器：\`v$VERSION\`（commit \`${commit:0:12}\`，build-version \`$build_version\`）"
-  echo "- 基线资产：\`$programs_asset\`、\`$artifacts_asset\`、\`$manifest_name\`"
+  if [ "$assets_release" = "$tag" ]; then
+    echo "- 基线资产：\`$programs_asset\`、\`$artifacts_asset\`、\`$manifest_name\`"
+  else
+    server_url=${GITHUB_SERVER_URL:-https://github.com}
+    echo "- 基线资产：旧发布不可变，存于 [\`$assets_release\`](${server_url}/${repo_slug}/releases/tag/$assets_release)：\`$programs_asset\`、\`$artifacts_asset\`、\`$manifest_name\`"
+  fi
   if [ -n "$prev_version" ]; then
     echo "- 对比版本：\`v$prev_version\` → \`v$VERSION\`（只列跨机器可比指标；绝对耗时见资产 JSON）"
   else
@@ -430,8 +471,10 @@ jq -n \
   --arg build_version "$build_version" \
   --arg release_asset "$asset" \
   --arg release_asset_sha256 "$release_hex" \
+  --arg assets_release "$assets_release" \
   --arg compiler_sha256 "$compiler_sha256" \
   --arg prev_version "$prev_version" \
+  --arg prev_assets_release "$prev_assets_release" \
   --arg p_name "$programs_asset" \
   --arg p_sha "$programs_sha256" \
   --arg p_tag "$programs_bench_tag" \
@@ -452,8 +495,9 @@ jq -n \
     build_version: $build_version,
     release_asset: $release_asset,
     release_asset_sha256: $release_asset_sha256,
+    assets_release: $assets_release,
     compiler_sha256: $compiler_sha256,
-    baseline: (if $prev_version == "" then null else { version: $prev_version, tag: ("v" + $prev_version) } end),
+    baseline: (if $prev_version == "" then null else { version: $prev_version, tag: ("v" + $prev_version), assets_release: $prev_assets_release } end),
     assets: [
       { name: $p_name, sha256: $p_sha },
       { name: $a_name, sha256: $a_sha }
@@ -470,9 +514,9 @@ jq -n \
 echo "== 性能基线摘要 =="
 cat "$summary"
 
-echo "== 上传 $tag 基线资产 ==" >&2
-gh release upload "$tag" "$out_programs" "$out_artifacts" --clobber
-gh release upload "$tag" "$WORK/out/$manifest_name" --clobber
+echo "== 上传 $assets_release 基线资产 ==" >&2
+gh release upload "$assets_release" "$out_programs" "$out_artifacts" --clobber
+gh release upload "$assets_release" "$WORK/out/$manifest_name" --clobber
 
 echo "== 更新 $tag Release 说明 ==" >&2
 gh release view "$tag" --json body --jq '.body // ""' >"$WORK/body.md"

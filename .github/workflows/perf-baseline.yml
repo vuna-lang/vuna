@@ -73,8 +73,13 @@ jobs:
             echo "Release $tag 不存在" >&2
             exit 1
           }
-          if [ "$force" != "true" ] && gh release view "$tag" --json assets |
-            jq -e --arg n "readings-$version-manifest.json" 'any(.assets[]; .name == $n)' >/dev/null; then
+          manifest="readings-$version-manifest.json"
+          if [ "$force" != "true" ] && {
+            gh release view "$tag" --json assets |
+              jq -e --arg n "$manifest" 'any(.assets[]; .name == $n)' >/dev/null ||
+              gh release view perf-baselines --json assets 2>/dev/null |
+                jq -e --arg n "$manifest" 'any(.assets[]; .name == $n)' >/dev/null
+          }; then
             echo "$tag 已有完整性能基线，跳过（force 才重跑）"
             echo "run=false" >> "$GITHUB_OUTPUT"
             exit 0

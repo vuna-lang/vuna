@@ -125,8 +125,9 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
   把当版读数挂成 Release 资产：`readings-<version>-programs.json`、
   `readings-<version>-artifacts.json`，以及记录发布物/编译器 sha256 与资产摘要的
   `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」摘要。
-  回归对比的参照是「最近一个带完整 manifest 的发布」；实现见
-  `scripts/release/perf-baseline.sh`，流程见 [process.md](../docs/process.md)。
+  回归对比的参照是「最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
+  专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
+  [process.md](../docs/process.md)。
 - `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（显式目录）→
   `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
   并只报告，不会静默当通过。
