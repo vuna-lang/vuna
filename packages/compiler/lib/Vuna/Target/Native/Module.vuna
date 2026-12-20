@@ -3413,6 +3413,7 @@ genCaseAlts fuel st isTail caseTy sc alts =
 
 caseFamilyOf : Maybe IrTy -> List IrAlt -> Maybe String
 caseFamilyOf (Just (IrTyData family _)) _ = Just family
+caseFamilyOf (Just (IrTyAction _)) _ = Just irEffTypeName
 caseFamilyOf _ alts = caseFamilyOfAlts alts
 
 caseFamilyOfAlts : List IrAlt -> Maybe String

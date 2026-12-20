@@ -50,6 +50,7 @@ tyText (IrTyArray x) = "Array " ++ tyText x
 tyText (IrTyRef x) = "Ref " ++ tyText x
 tyText (IrTyData n args) = n ++ " " ++ String.join " " (map tyText args)
 tyText (IrTyFun a b) = "(" ++ tyText a ++ " -> " ++ tyText b ++ ")"
+tyText (IrTyAction a) = "Action " ++ tyText a
 
 -- | 可选类型：缺省写 `?`。
 tyTextMaybe : Maybe IrTy -> String

@@ -54,6 +54,9 @@ export data IrTy(..) : Type where
   IrTyData : String -> List IrTy -> IrTy
   -- | 显式函数类型（隐式 Pi 已剥掉）。
   IrTyFun : IrTy -> IrTy -> IrTy
+  -- | 动作值类型（运行时的效应 thunk 边界）。payload 是结果值的运行时类型；
+  --   未知时落 `IrTyOpaque`。动作身份由构造子决定，不再用数据族名比较。
+  IrTyAction : IrTy -> IrTy
 
 -- | 用类型实参替换 `IrTyVar` 槽；越界/缺失的槽落 `IrTyOpaque`。
 export irTySubstVars : List IrTy -> IrTy -> IrTy
@@ -68,6 +71,7 @@ irTySubstVars args (IrTyArray a) = IrTyArray (irTySubstVars args a)
 irTySubstVars args (IrTyRef a) = IrTyRef (irTySubstVars args a)
 irTySubstVars args (IrTyData f xs) = IrTyData f (map (\x => irTySubstVars args x) xs)
 irTySubstVars args (IrTyFun d c) = IrTyFun (irTySubstVars args d) (irTySubstVars args c)
+irTySubstVars args (IrTyAction a) = IrTyAction (irTySubstVars args a)
 
 irTyVarAt : List IrTy -> Int -> IrTy
 irTyVarAt [] _ = IrTyOpaque
@@ -98,6 +102,17 @@ irTyAnnotatable (IrTyArray a) = irTyAnnotatable a
 irTyAnnotatable (IrTyRef a) = irTyAnnotatable a
 irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
 irTyAnnotatable (IrTyFun a b) = if irTyAnnotatable a then irTyAnnotatable b else False
+irTyAnnotatable (IrTyAction a) = irTyAnnotatable a
+
+-- | 类型是否是动作值（结构化构造子；不看族名）。
+export irTyIsAction : IrTy -> Bool
+irTyIsAction (IrTyAction _) = True
+irTyIsAction _ = False
+
+-- | 结果类型槽是不是动作值。
+export irTyMaybeIsAction : Maybe IrTy -> Bool
+irTyMaybeIsAction Nothing = False
+irTyMaybeIsAction (Just ty) = irTyIsAction ty
 
 allAnnotatableIrTys : List IrTy -> Bool
 allAnnotatableIrTys [] = True

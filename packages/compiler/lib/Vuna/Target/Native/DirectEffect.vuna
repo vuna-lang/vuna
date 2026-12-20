@@ -794,8 +794,9 @@ irTyUnsafe safeData IrTyOpaque = True
 irTyUnsafe safeData IrTyBoxed = True
 irTyUnsafe safeData (IrTyArray a) = irTyUnsafe safeData a
 irTyUnsafe safeData (IrTyRef a) = True
+irTyUnsafe safeData (IrTyAction _) = True
 irTyUnsafe safeData (IrTyData fam args) =
-  fam == irEffTypeName || not (memName fam safeData) || anyIrUnsafe safeData args
+  not (memName fam safeData) || anyIrUnsafe safeData args
 irTyUnsafe safeData (IrTyFun a b) = irTyUnsafe safeData a || irTyUnsafe safeData b
 irTyUnsafe safeData _ = False
 
@@ -854,8 +855,9 @@ declTySafe safe IrTyBool = True
 declTySafe safe IrTyFloat = True
 declTySafe safe (IrTyArray a) = declTySafe safe a
 declTySafe safe (IrTyRef _) = False
+declTySafe safe (IrTyAction _) = False
 declTySafe safe (IrTyData fam args) =
-  fam /= irEffTypeName && memName fam safe && allDeclTySafe safe args
+  memName fam safe && allDeclTySafe safe args
 declTySafe safe (IrTyFun _ _) = False
 
 rewriteSafeGlobals : HashMap String String -> IrDef -> IrDef
@@ -1040,7 +1042,7 @@ buildHandle keyId ret opH comp next =
         (Just (irEffTypeName, irEffMkCtor))
         [f]
         (IrRtApp (RtM RtIrDHandle) [keyId, ret, opH, IrVar f])
-    body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
+    body = IrCase (Just (IrTyAction IrTyOpaque)) Nothing comp [alt]
   in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body], next + 2)
 
 -- | 栈内 inline handler：`MkEff (\u -> case comp of MkEff f -> @ir@d@handleInline … f)`。
@@ -1056,7 +1058,7 @@ buildHandleInline keyId ret opH comp next =
         (Just (irEffTypeName, irEffMkCtor))
         [f]
         (IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, IrVar f])
-    body = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
+    body = IrCase (Just (IrTyAction IrTyOpaque)) Nothing comp [alt]
   in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body], next + 2)
 
 -- | answer row：`d_handle_a` 返回普通值 `a`，外面再包一层 `MkEff` 让 handler 的运行时
@@ -1075,7 +1077,7 @@ buildHandleAnswer keyId ret opH comp next =
         (Just (irEffTypeName, irEffMkCtor))
         [f]
         (IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, IrVar f])
-    innerBody = IrCase (Just (IrTyData irEffTypeName [])) Nothing comp [alt]
+    innerBody = IrCase (Just (IrTyAction IrTyOpaque)) Nothing comp [alt]
     inner = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) innerBody]
   in (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) inner], next + 3)
 
@@ -1090,7 +1092,7 @@ newtype ClauseInfo where
 
 -- | 结果类型是 `Eff`：answer row。
 isAnswerTy : Maybe IrTy -> Bool
-isAnswerTy (Just (IrTyData fam _)) = fam == irEffTypeName
+isAnswerTy (Just (IrTyAction _)) = True
 isAnswerTy _ = False
 
 -- | 签名的最右结果类型（剥掉函数箭头）。
@@ -1430,7 +1432,8 @@ betaReduceAltM fuel m =
 -- | abort clause 的结果必须是可命名的非 `Eff` / 非函数类型；`Opaque` 无法证明，
 --   保守拒绝。
 isAbortResult : Maybe IrTy -> Bool
-isAbortResult (Just (IrTyData fam _)) = fam /= irEffTypeName
+isAbortResult (Just (IrTyAction _)) = False
+isAbortResult (Just (IrTyData _ _)) = True
 isAbortResult (Just IrTyInt) = True
 isAbortResult (Just IrTyStr) = True
 isAbortResult (Just IrTyBool) = True

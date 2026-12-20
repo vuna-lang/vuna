@@ -66,7 +66,7 @@ renderStructTyFuel fuel levels table defs dataTbl rowVal =
 renderTyGlobal : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> String -> List Value -> IrTy
 renderTyGlobal fuel levels table defs dataTbl g sp =
   if g == effTypeName then
-    IrTyData irEffTypeName [IrTyOpaque]
+    IrTyAction IrTyOpaque
   else if g == structTypeName then
     case sp of
       rowVal :: _ => renderStructTyFuel fuel levels table defs dataTbl rowVal
@@ -192,7 +192,9 @@ renderFieldTy levels table defs dataTbl lvl (VNeutral n) slot =
             case reprTyIr g of
               Just t => OkC (t, slot)
               Nothing =>
-                if HashMap.member g dataTbl then
+                if g == effTypeName then
+                  OkC (IrTyAction IrTyOpaque, slot)
+                else if HashMap.member g dataTbl then
                   OkC
                     (IrTyData g (renderFamilyArgs 256 levels table defs dataTbl (lookupTyParamsIn table g) sp), slot)
                 else
@@ -365,12 +367,15 @@ annotConTy fuel dflt env c args =
     case HashMap.lookup c env.lwCtors of
       Nothing => dflt
       Just (family, _) =>
-        case reprTyIr family of
-          Just t => Just t
-          Nothing =>
-            case ctorTypeArgsOf env c args of
-              Just tys => Just (IrTyData family tys)
-              Nothing => dflt
+        if family == effTypeName then
+          Just (IrTyAction IrTyOpaque)
+        else
+          case reprTyIr family of
+            Just t => Just t
+            Nothing =>
+              case ctorTypeArgsOf env c args of
+                Just tys => Just (IrTyData family tys)
+                Nothing => dflt
 
 -- 外层 binder 的运行时类型（de Bruijn 下标；最近绑定在前）。
 -- 擦除占位只占槽位、运行时类型不可命名，因此恒返回 `Nothing`。
@@ -442,7 +447,9 @@ annotHeadTy fuel dflt env binders g args =
           [] => Just t
           _ => dflt
       Nothing =>
-        if HashMap.member g env.lwDataTbl then
+        if g == effTypeName then
+          Just (IrTyAction IrTyOpaque)
+        else if HashMap.member g env.lwDataTbl then
           case annotFamilyArgs (fuel - 1) dflt env binders (lookupTyParamsIn env.lwTyParams g) args of
             Nothing => Nothing
             Just tys => Just (IrTyData g tys)
@@ -875,4 +882,5 @@ tyNamesInto IrTyBoxed acc = acc
 tyNamesInto (IrTyArray a) acc = tyNamesInto a acc
 tyNamesInto (IrTyRef a) acc = tyNamesInto a acc
 tyNamesInto (IrTyFun d c) acc = tyNamesInto c (tyNamesInto d acc)
+tyNamesInto (IrTyAction a) acc = tyNamesInto a acc
 tyNamesInto (IrTyData fam args) acc = foldlTyNames args (pushDep fam acc)
