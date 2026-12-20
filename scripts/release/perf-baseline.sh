@@ -266,6 +266,11 @@ if grep -q 'OCAMLOPT_BIN' "$REPO/bench/run.sh"; then
   artifacts_bench_tag=$compat_tag
   artifacts_quick=1
 fi
+# alpha.3-10 的 artifacts self 编译编译器源码时需要 Nix 生成的 CoreState/CoreSurface
+# （VUNA_CORE_STATE），这里没有该构建期产物，跳过 self。
+if grep -q 'VUNA_CORE_STATE' "$artifacts_repo/bench/artifact.sh"; then
+  artifacts_quick=1
+fi
 
 programs_args=(--compiler "$VUNA_BIN" --target native --runs 5 --warmup 2 --json "$out_programs")
 artifacts_args=(--compiler "$VUNA_BIN" --target native --runs 3 --json "$out_artifacts")
