@@ -4,7 +4,7 @@
 -- 重复检查。这里只覆盖留在动态边界上的不变量，按两个层入口组织：
 --   * `verifyFunc`：`NativeFunc` 层——槽引用落帧、callee-saved 先存后写、局部标签在
 --     本函数内定义且唯一、有帧函数单出口；
---   * `verifyProgram`：`NativeProgram` 层——线程块字段、`.bss` 尺寸与标签唯一、逐函数
+--   * `verifyProgram`：`NativeProgram` 层——`.bss` 尺寸与标签唯一、逐函数
 --     层检查、模块缓存边界、跨函数引用有定义。
 -- 违反即 `NativeInternal`（映射为 `IC_InvariantViolated`），不是运行期 trap。
 --
@@ -220,13 +220,13 @@ hasRet (_ :: rest) = hasRet rest
 -- ---------------------------------------------------------------
 -- 程序层（`NativeProgram`）：完整的残差语法检查
 -- ---------------------------------------------------------------
--- | 程序级校验：数据表（线程块 / `.bss` / 标签唯一）、逐函数层结构、模块缓存边界、
+-- | 程序级校验：数据表（`.bss` / 标签唯一）、逐函数层结构、模块缓存边界、
 --   跨函数引用。顺序固定，第一个违反由调用方转成 `NativeInternal`。
 export verifyProgram : NativeProgram -> List String
 verifyProgram p =
   concatMap
     (\x => x)
-    [verifyThreadBlock, uniqueErrs "函数" (map funcLabelOf p.npFuncs), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), concatMap verifyFunc p.npFuncs, verifyCacheShape p, verifyRefs p]
+    [uniqueErrs "函数" (map funcLabelOf p.npFuncs), uniqueErrs "`bss`" (map bssLabelOf p.npBss), map bssNegErr (filter bssNegative p.npBss), concatMap verifyFunc p.npFuncs, verifyCacheShape p, verifyRefs p]
 
 -- | 模块缓存形态：命中单元（文本非空）与本次发射的函数严格不相交，key 不重复。
 --
@@ -267,17 +267,6 @@ bssNegErr b = "bss `${b.nbLabel}`: 负尺寸"
 -- | 一组标签里的重号报告。
 uniqueErrs : String -> List String -> List String
 uniqueErrs kind labels = map (\l => "${kind}标签重复定义 `${l}`") (duplicates labels)
-
--- | 线程块字段必须落在线程块字节数内。
-verifyThreadBlock : List String
-verifyThreadBlock =
-  let
-    named = filter (\f => not (inThreadBlock (threadBlockFieldOff f))) threadBlockFields
-  in map (\f => "线程块字段越界：`${strFromInt (threadBlockFieldOff f)}`") named
-
--- | 偏移加一个机器字仍在给定字节数内。
-inThreadBlock : Int -> Bool
-inThreadBlock off = off >= 0 && off + 8 <= nativeThreadBlockBytes
 
 -- | 每个跨函数 / 数据引用都要有定义（模块内 `.L` 标签由 `verifyFunc` 单独判）。
 verifyRefs : NativeProgram -> List String
