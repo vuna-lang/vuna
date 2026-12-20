@@ -6,8 +6,8 @@
 -- 后段的 pass（`Regs` / `Live`）、栈图、prologue 与 `NativeFunc.nfFrame` 用同一个布局，
 -- 不再各自回看发射器的状态。
 --
--- 槽不复用：槽序号即分配顺序，`frSlots` 是槽句柄与 `RawSlotRef` 的界。取寄存器 / 复用槽属于
--- 寄存器分配，不在这一层。
+-- 槽不复用：槽序号即分配顺序，`frSlots` 是生成槽句柄的分配上界；手写 `rawSlot`
+-- 的帧界仍由 `Verify` 兜底。取寄存器 / 复用槽属于寄存器分配，不在这一层。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
 module Vuna.Target.Native.Frame where
@@ -28,6 +28,10 @@ export data Slot : Type where
 export slotOf : Slot -> Int
 slotOf (MkSlot sid) = slotIdOf sid
 
+-- | 槽句柄的帧内偏移（经 `Abi.slotFrameOff` / `frameSlot`）。
+export slotOff : Slot -> Int
+slotOff (MkSlot sid) = slotFrameOff sid
+
 -- | 模型层的槽句柄（发射器把它写进 `MemRef.SlotRef`）。
 export modelSlotId : Slot -> SlotId
 modelSlotId (MkSlot sid) = sid
@@ -38,10 +42,10 @@ sameSlot a b = slotOf a == slotOf b
 
 -- | 一个函数的栈帧布局。
 export newtype Frame(..) where
-  -- | 已分配的槽数（也是 `SlotId` / `RawSlotRef` 的界）。
+  -- | 已分配的槽数（生成槽句柄的分配上界）。
   frSlots : Nat
-  -- | 槽序号 → 运行时 kind（GC 栈图的输入）。捕获槽继承父帧的 kind；GC 不用它。
-  frKinds : List (Int, NCls)
+  -- | 槽句柄 → 运行时 kind（GC 栈图的输入）。捕获槽继承父帧的 kind；GC 不用它。
+  frKinds : List (Slot, NCls)
   -- | 本函数**来参区**可复用的字节数（调用方压的栈实参 + 对齐洞）。
   --   尾调用把新实参写回 `[rbp+16...]`，超过这段就会踩调用者的帧，只能回退普通调用。
   frArgRoom : Int
@@ -83,17 +87,17 @@ allocSlots n f =
     in (firstOf p :: firstOf q, secondOf q)
 
 -- | 登记槽的 kind。槽不复用，所以表只增不减。
-export noteSlotCls : Int -> NCls -> Frame -> Frame
+export noteSlotCls : Slot -> NCls -> Frame -> Frame
 noteSlotCls slot cls f = { f | frKinds = (slot, cls) :: f.frKinds }
 
 -- | 槽的 kind；未登记按 `NClsMissing`（可能是指针）处理，照样进栈图。
-export slotClsAt : Int -> List (Int, NCls) -> NCls
+export slotClsAt : Slot -> List (Slot, NCls) -> NCls
 slotClsAt _ [] = NClsMissing
-slotClsAt slot (p :: rest) = if firstOf p == slot then secondOf p else slotClsAt slot rest
+slotClsAt slot (p :: rest) = if sameSlot slot (firstOf p) then secondOf p else slotClsAt slot rest
 
 -- | 槽句柄的 kind；未登记按 `NClsMissing`（可能是指针）处理，照样进栈图。
 export slotClsOf : Frame -> Slot -> NCls
-slotClsOf f sl = slotClsAt (slotOf sl) f.frKinds
+slotClsOf f sl = slotClsAt sl f.frKinds
 
 -- | 帧大小（字节）：一个保留槽 + `frSlots` 个槽，上取整到 16。
 export frameBytes : Frame -> Int

@@ -316,9 +316,9 @@ nubInts (x :: rest) = if memInt x rest then nubInts rest else x :: nubInts rest
 -- ---------------------------------------------------------------
 -- 重写：在最后一次读之后清零
 -- ---------------------------------------------------------------
-ptrMapOf : List (Int, NCls) -> HashMap Int Bool
+ptrMapOf : List (Slot, NCls) -> HashMap Int Bool
 ptrMapOf slotCls =
-  HashMap.fromList (map (\p => (nativeSlotOff (firstOf p), isPtrCls (secondOf p))) slotCls)
+  HashMap.fromList (map (\p => (slotOff (firstOf p), isPtrCls (secondOf p))) slotCls)
 
 isPtrCls : NCls -> Bool
 isPtrCls NClsScalar = False
@@ -326,7 +326,7 @@ isPtrCls NClsStatic = False
 isPtrCls _ = True
 
 clearSlot : Int -> Instr
-clearSlot off = (IOp (IMov (OpMem (RawSlotRef (nativeSlotFromOff off))) (OpImm 0)))
+clearSlot off = (IOp (IMov (OpMem (rawSlot (nativeSlotFromOff off))) (OpImm 0)))
 
 teardownOrRet : Instr -> Bool
 teardownOrRet (IOp IRet) = True
