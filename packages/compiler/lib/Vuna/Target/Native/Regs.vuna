@@ -188,14 +188,19 @@ blockBoundary _ = False
 
 operandUsesReg : Reg -> Operand -> Bool
 operandUsesReg r (OpReg x) = sameReg r x
-operandUsesReg r (OpMem (PtrRef base _)) = sameReg r base
+operandUsesReg r (OpMem (PtrRef base _)) = sameReg r (ptrBaseReg base)
 operandUsesReg r (OpMemX base idx _) = sameReg r base || sameReg r idx
 operandUsesReg _ _ = False
 
 replaceOperandReg : Reg -> Reg -> Operand -> Operand
 replaceOperandReg s src (OpReg x) = if sameReg s x then OpReg src else OpReg x
 replaceOperandReg s src (OpMem (PtrRef base off)) =
-  if sameReg s base then OpMem (PtrRef src off) else OpMem (PtrRef base off)
+  if sameReg s (ptrBaseReg base) then
+    case ptrBaseOfReg src of
+      Just b => OpMem (PtrRef b off)
+      Nothing => OpMem (PtrRef base off)
+  else
+    OpMem (PtrRef base off)
 replaceOperandReg s src (OpMemX base idx off) =
   if sameReg s base then
     OpMemX src idx off
@@ -1937,7 +1942,7 @@ setsFlagsOp op =
 
 operandReads : Reg -> Operand -> Bool
 operandReads s (OpReg r) = sameReg s r
-operandReads s (OpMem (PtrRef b off)) = sameReg s b
+operandReads s (OpMem (PtrRef b off)) = sameReg s (ptrBaseReg b)
 operandReads _ _ = False
 
 -- ---------------------------------------------------------------

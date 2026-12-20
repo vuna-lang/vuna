@@ -187,8 +187,62 @@ slotIdOf (MkSlotId n) = natToInt n
 export freshSlotId : Nat -> (SlotId, Nat)
 freshSlotId n = (MkSlotId n, n + 1)
 
--- | 操作数：寄存器 / 立即数 / `[base + off]` / `[base + index + off]`（scale 1）/
--- `[rip + label]`。`off` 可为负；索引只用于字节访问（字符串数据）。
+-- | 普通指针基址：排除 `rbp`。帧内访问只能走上面命名的帧槽 / 帧头 / 调用者
+--   引用构造子，不能借普通指针绕过。
+export data PtrBase(..) : Type where
+  PRax : PtrBase
+  PRcx : PtrBase
+  PRdx : PtrBase
+  PRsi : PtrBase
+  PRdi : PtrBase
+  PRsp : PtrBase
+  PR8 : PtrBase
+  PR9 : PtrBase
+  PR10 : PtrBase
+  PR11 : PtrBase
+  PRbx : PtrBase
+  PR12 : PtrBase
+  PR13 : PtrBase
+  PR14 : PtrBase
+  PR15 : PtrBase
+
+-- | 普通指针基址对应的寄存器（渲染 / 寄存器改写用）。
+export ptrBaseReg : PtrBase -> Reg
+ptrBaseReg PRax = Rax
+ptrBaseReg PRcx = Rcx
+ptrBaseReg PRdx = Rdx
+ptrBaseReg PRsi = Rsi
+ptrBaseReg PRdi = Rdi
+ptrBaseReg PRsp = Rsp
+ptrBaseReg PR8 = R8
+ptrBaseReg PR9 = R9
+ptrBaseReg PR10 = R10
+ptrBaseReg PR11 = R11
+ptrBaseReg PRbx = Rbx
+ptrBaseReg PR12 = R12
+ptrBaseReg PR13 = R13
+ptrBaseReg PR14 = R14
+ptrBaseReg PR15 = R15
+
+-- | 寄存器转普通指针基址；`rbp` 没有对应的 `PtrBase`。
+export ptrBaseOfReg : Reg -> Maybe PtrBase
+ptrBaseOfReg Rax = Just PRax
+ptrBaseOfReg Rcx = Just PRcx
+ptrBaseOfReg Rdx = Just PRdx
+ptrBaseOfReg Rsi = Just PRsi
+ptrBaseOfReg Rdi = Just PRdi
+ptrBaseOfReg Rsp = Just PRsp
+ptrBaseOfReg R8 = Just PR8
+ptrBaseOfReg R9 = Just PR9
+ptrBaseOfReg R10 = Just PR10
+ptrBaseOfReg R11 = Just PR11
+ptrBaseOfReg Rbx = Just PRbx
+ptrBaseOfReg R12 = Just PR12
+ptrBaseOfReg R13 = Just PR13
+ptrBaseOfReg R14 = Just PR14
+ptrBaseOfReg R15 = Just PR15
+ptrBaseOfReg Rbp = Nothing
+
 -- | 内存操作数的基址。帧槽 / 帧头 / 走栈实参 / 线程块字段各有命名来源，`PtrRef`
 -- 只承载普通指针（对象字段、数组、宿主缓冲）。字节偏移是这些来源的函数，不在
 -- 构造点上手写；`Native.Verify` 用同一份 `Abi` 偏移检查生成码。
@@ -206,7 +260,7 @@ export data MemRef(..) : Type where
   -- | 走栈实参槽（0 起：第 0 个在 `[rbp+16]`；偏移由 `nativeStackArgSlotOff` 定义）。
   ArgRef : Nat -> MemRef
   -- | 普通指针 + 字节偏移（堆对象字段、数组元素、宿主缓冲）。
-  PtrRef : Reg -> Int -> MemRef
+  PtrRef : PtrBase -> Int -> MemRef
 
 -- | 当前线程块的字段（`fs:[off]`）。命名字段闭合。
 export data ThreadBlockField(..) : Type where
