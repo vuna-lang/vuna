@@ -294,12 +294,14 @@ irLamTyFuel fuel bodyTy bs =
                 Just ty => Just (IrTyFun ty inner)
                 Nothing => Just (IrTyFun IrTyOpaque inner)
 
--- | `Eff` 的运行时类型名与构造子名：宿主效应直连时后端构造纯动作（`MkEff (\\u => r)`）用。
+-- | IR 自有的动作 thunk 族名与构造子名：阶段一由 Lowering 从源码 `Prelude.Eff` /
+-- `MkEff` 映射而来，后续 pass / Evidence / 后端只认 IR 自己的名字，不再依赖源码数据族。
+-- BOOTSTRAP-TODO(0.1.0-alpha.21): 源码删除 `Eff` 后把名字收敛成最终内核动作表示。
 export irEffTypeName : String
-irEffTypeName = "Prelude.Eff"
+irEffTypeName = "@vuna@ir@action"
 
 export irEffMkCtor : String
-irEffMkCtor = "Prelude.Eff.MkEff"
+irEffMkCtor = "@vuna@ir@action@Mk"
 
 -- | 行提升 `raise : Eff [] a -> Eff r a` 的名字；行是擦除索引，运行时恒等。
 export irEffRaiseName : String

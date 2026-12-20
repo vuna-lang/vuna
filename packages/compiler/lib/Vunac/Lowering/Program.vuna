@@ -264,7 +264,7 @@ lowerIntrinsicRef env i =
     lowerBridgeGuard
       env
       sym
-      (IrEffThunk effTypeName effMkCtor effUnitTyIn (intrinsicArity i) (IrRt sym))
+      (IrEffThunk irEffTypeName irEffMkCtor effUnitTyIn (intrinsicArity i) (IrRt sym))
   else
     lowerBridgeGuard env sym (IrRt sym)
 
@@ -396,7 +396,7 @@ sigArrowTys fuel ty =
 effResultTyOf : Term -> Maybe IrTy
 effResultTyOf t =
   case headGlobalOf t of
-    Just g => if g == irEffTypeName then Just (IrTyData irEffTypeName [IrTyOpaque]) else Nothing
+    Just g => if g == effTypeName then Just (IrTyData irEffTypeName [IrTyOpaque]) else Nothing
     Nothing => Nothing
 
 headGlobalOf : Term -> Maybe String
@@ -504,7 +504,7 @@ foldAppTerm f (p :: rest) = foldAppTerm (TApp f (firstOf p) (secondOf p) spanEmp
 isEffBuilder : Term -> Bool
 isEffBuilder field =
   case conHeadOf $ peelLams $ stripEraseHead field of
-    Just c => c == irEffMkCtor
+    Just c => c == effMkCtor
     Nothing => False
 
 dictFieldOf : LwEnv -> String -> String -> Int -> Maybe Term
@@ -942,8 +942,9 @@ lowerConAppNonChainFuel fuel env st binders c args =
 lowerConAppFinish : LwEnv -> LwSt -> List IrBinder -> String -> String -> List (Term, Rig) -> List (Term, Rig) -> List Ir -> Check (Ir, LwSt)
 lowerConAppFinish env st binders family c args runtimeArgs irs =
   let
-    runtimeFamily = recordRuntimeFamilyOf env family
-    ctorName = if isStructFamilyName runtimeFamily then runtimeFamily else c
+    runtimeFamily0 = recordRuntimeFamilyOf env family
+    runtimeFamily = if c == effMkCtor then irEffTypeName else runtimeFamily0
+    ctorName = if c == effMkCtor then irEffMkCtor else if isStructFamilyName runtimeFamily0 then runtimeFamily0 else c
   in Vunac.Common.Check.bind (recordArgsInLayout env family irs) (
       \irs2 =>
         Vunac.Common.Check.bind (recordTermsInLayout env family runtimeArgs) (
@@ -1235,8 +1236,9 @@ lowerArmFuel fuel env scrutTy st outer alt =
                       argTys = map (irTySubstVars (irTyDataArgsOf scrutTy)) fieldTys
                       typed = typedPats argTys (aePatsOf bound)
                       bound2 = retagAltEnv bound typed
-                      runtimeFamily = recordRuntimeFamilyOf env family
-                      runtimeCtor = if isStructFamilyName runtimeFamily then runtimeFamily else caseAltName alt
+                      runtimeFamily0 = recordRuntimeFamilyOf env family
+                      runtimeFamily = if caseAltName alt == effMkCtor then irEffTypeName else runtimeFamily0
+                      runtimeCtor = if caseAltName alt == effMkCtor then irEffMkCtor else if isStructFamilyName runtimeFamily0 then runtimeFamily0 else caseAltName alt
                     in Vunac.Common.Check.bind (recordAltBindersInLayout env family typed) (
                         \altBinders =>
                           Vunac.Common.Check.bind (lowerArmBodyFuel (fuel - 1) env bound2 (caseAltBody alt)) (

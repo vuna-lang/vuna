@@ -240,7 +240,9 @@ checkTyArityListM decls (Just tys) = checkTyArityList decls tys
 --   跨单元构造子在 `decls` 里查不到）。查不到 = IR 引用了未声明的构造子。
 checkCtorArity : IrShared -> String -> String -> Int -> Check Int
 checkCtorArity shared family ctor nargs =
-  case irSharedCtorShapeOf ctor shared.irSharedCtorShapes of
+  if family == irEffTypeName && ctor == irEffMkCtor then
+    if nargs == 1 then OkC 0 else icInternal "IR action thunk constructor takes exactly one runtime argument"
+  else case irSharedCtorShapeOf ctor shared.irSharedCtorShapes of
     Nothing => icInternal "IR references an undeclared constructor: `${ctor}`"
     Just (fam, flags) =>
       if fam == family then
