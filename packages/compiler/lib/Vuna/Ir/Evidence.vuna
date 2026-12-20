@@ -152,6 +152,7 @@ newtype HandlerPlan where
   hpClauses : List EvidenceClause
   hpCaptures : List IrBinder
   hpAnswer : Bool
+  hpRuntime : Bool
   hpSafe : List String
 
 extractClause : IrBinder -> IrBinder -> IrAlt -> Maybe EvidenceClause
@@ -229,7 +230,7 @@ extractHandler defs safe key isAnswer opH =
                   Nothing => Nothing
                   Just cs =>
                     if lenIr cs > 0 then
-                      Just (HandlerPlan key cs (dedupeBinders (clauseCapturesOf cs)) isAnswer safe)
+                      Just (HandlerPlan key cs (dedupeBinders (clauseCapturesOf cs)) isAnswer False safe)
                     else
                       Nothing
               else
@@ -466,7 +467,7 @@ mkPureEffAction v = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.e
 resumeArgEv : IrBinder -> Ir -> Maybe Ir
 resumeArgEv k e =
   let
-    p = flattenApp e
+    p = flattenApp (stripWrap e)
     h = stripWrap (firstOf p)
     args = secondOf p
   in case h of
@@ -477,6 +478,10 @@ resumeArgEv k e =
              _ => Nothing
          else
            Nothing
+       IrRt (RtC RtErase) =>
+         case args of
+           kv :: v :: [] => if isVarOf k kv then if countVarEv (64 + 8 * irSize v) k v == 0 then Just v else Nothing else Nothing
+           _ => Nothing
        _ => Nothing
 
 rewriteResumeEv : IrBinder -> Int -> Ir -> Maybe (Ir, Int)
@@ -494,8 +499,7 @@ rewriteResumeEv k fuel e =
       IrFloatLit _ => Just (e, 0)
       IrApp _ _ _ =>
         case resumeArgEv k e of
-          Just v =>
-            if isPureExpr v then Just (mkPureEffAction v, 1) else Nothing
+          Just v => Just (mkPureEffAction v, 1)
           Nothing =>
             case e of
               IrApp ty f a =>
@@ -815,15 +819,23 @@ rewriteOnePerform plan op0 =
         case lookupClause fam ctor plan.hpClauses of
           Nothing => Nothing
           Just c =>
-            case zipClauseArgs c.ecBinders args of
-              Nothing => Nothing
-              Just env =>
-                let
-                  expr = substIr env c.ecExpr
-                in if plan.hpAnswer then
-                     Just expr
-                   else
-                     Just (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.effUnitBinder] Nothing expr])
+            if plan.hpRuntime then
+              case clauseIndexOf fam ctor plan.hpClauses 0 of
+                Nothing => Nothing
+                Just idx =>
+                  case nthBinderEv idx plan.hpCaptures of
+                    Nothing => Nothing
+                    Just field => Just (applyAllIr (IrVar field) args)
+            else
+              case zipClauseArgs c.ecBinders args of
+                Nothing => Nothing
+                Just env =>
+                  let
+                    expr = substIr env c.ecExpr
+                  in if plan.hpAnswer then
+                       Just expr
+                     else
+                       Just (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.effUnitBinder] Nothing expr])
     _ => Nothing
 
 rewritePerforms : HandlerPlan -> Int -> Ir -> Maybe Ir
@@ -1319,6 +1331,85 @@ defUnsafe key d =
       mentionsHandledPerform key (64 + 8 * irSize body) body
         || mentionsBlockingHandler key (64 + 8 * irSize body) body
 
+globalsForUnsafe : String -> Int -> Ir -> List String
+globalsForUnsafe key fuel e =
+  if fuel <= 0 then
+    []
+  else
+    case e of
+      IrApp _ _ _ =>
+        let
+          p = flattenApp e
+          head = firstOf p
+          args = secondOf p
+        in case head of
+             IrGlobal name =>
+               case performArgsOf name args of
+                 Just pa =>
+                   case stripWrap pa.paKey of
+                     IrStr s => if s == key then append [name] (globalsForUnsafeList key (fuel - 1) args) else globalsForUnsafeList key (fuel - 1) args
+                     _ => append [name] (globalsForUnsafeList key (fuel - 1) args)
+                 Nothing => append [name] (globalsForUnsafeList key (fuel - 1) args)
+             _ => append (globalsForUnsafe key (fuel - 1) head) (globalsForUnsafeList key (fuel - 1) args)
+      IrGlobal n => if isAnyHandlerName n then [] else [n]
+      IrRt _ => []
+      IrVar _ => []
+      IrInt _ => []
+      IrStr _ => []
+      IrBool _ => []
+      IrFloatLit _ => []
+      IrCtor _ _ _ args => globalsForUnsafeList key (fuel - 1) args
+      IrProj base _ _ _ => globalsForUnsafe key (fuel - 1) base
+      IrRecUpd base _ fs _ => append (globalsForUnsafe key (fuel - 1) base) (globalsForUnsafeFields key (fuel - 1) fs)
+      IrRtApp _ args => globalsForUnsafeList key (fuel - 1) args
+      IrCast _ _ inner => globalsForUnsafe key (fuel - 1) inner
+      IrLet _ rhs body => append (globalsForUnsafe key (fuel - 1) rhs) (globalsForUnsafe key (fuel - 1) body)
+      IrLam _ _ body => globalsForUnsafe key (fuel - 1) body
+      IrTail inner => globalsForUnsafe key (fuel - 1) inner
+      IrIf c t el => append (globalsForUnsafe key (fuel - 1) c) (append (globalsForUnsafe key (fuel - 1) t) (globalsForUnsafe key (fuel - 1) el))
+      IrCase _ _ sc alts => append (globalsForUnsafe key (fuel - 1) sc) (globalsForUnsafeAlts key (fuel - 1) alts)
+      IrNatCase sc _ z su ca =>
+        append (globalsForUnsafe key (fuel - 1) sc)
+          (append (globalsForUnsafeAltM key (fuel - 1) z) (append (globalsForUnsafeAltM key (fuel - 1) su) (globalsForUnsafeAltM key (fuel - 1) ca)))
+      IrConcatMany xs => globalsForUnsafeList key (fuel - 1) xs
+      IrEffThunk _ _ _ _ prim => globalsForUnsafe key (fuel - 1) prim
+
+globalsForUnsafeList : String -> Int -> List Ir -> List String
+globalsForUnsafeList key fuel xs =
+  if fuel <= 0 then
+    []
+  else
+    case xs of
+      [] => []
+      x :: rest => append (globalsForUnsafe key (fuel - 1) x) (globalsForUnsafeList key (fuel - 1) rest)
+
+globalsForUnsafeFields : String -> Int -> List (String, Ir) -> List String
+globalsForUnsafeFields key fuel fs =
+  if fuel <= 0 then
+    []
+  else
+    case fs of
+      [] => []
+      p :: rest => append (globalsForUnsafe key (fuel - 1) (secondOf p)) (globalsForUnsafeFields key (fuel - 1) rest)
+
+globalsForUnsafeAlts : String -> Int -> List IrAlt -> List String
+globalsForUnsafeAlts key fuel alts =
+  if fuel <= 0 then
+    []
+  else
+    case alts of
+      [] => []
+      a :: rest => append (globalsForUnsafe key (fuel - 1) a.irAltBody) (globalsForUnsafeAlts key (fuel - 1) rest)
+
+globalsForUnsafeAltM : String -> Int -> Maybe IrAlt -> List String
+globalsForUnsafeAltM key fuel m =
+  if fuel <= 0 then
+    []
+  else
+    case m of
+      Nothing => []
+      Just a => globalsForUnsafe key (fuel - 1) a.irAltBody
+
 refsUnsafe : String -> List IrDef -> Int -> List String -> List String -> Bool
 refsUnsafe key defs fuel visited names =
   if fuel <= 0 then
@@ -1341,7 +1432,7 @@ refsUnsafe key defs fuel visited names =
                 case irDefBody d of
                   Nothing => refsUnsafe key defs (fuel - 1) (n :: visited) rest
                   Just body =>
-                    refsUnsafe key defs (fuel - 1) (n :: visited) (append (irGlobalsOf body) rest)
+                    refsUnsafe key defs (fuel - 1) (n :: visited) (append (globalsForUnsafe key (64 + 8 * irSize body) body) rest)
 
 -- ---------------------------------------------------------------
 -- 目标 clone
@@ -1414,7 +1505,36 @@ remapClause env c =
 
 remapPlan : HandlerPlan -> List (Int, Ir) -> List IrBinder -> HandlerPlan
 remapPlan plan env caps =
-  HandlerPlan plan.hpKey (map (\c => remapClause env c) plan.hpClauses) caps plan.hpAnswer plan.hpSafe
+  HandlerPlan plan.hpKey (map (\c => remapClause env c) plan.hpClauses) caps plan.hpAnswer plan.hpRuntime plan.hpSafe
+
+runtimeFieldBase : Int
+runtimeFieldBase = 550000000000000000
+
+fieldBindersFor : Int -> List EvidenceClause -> List IrBinder
+fieldBindersFor _ [] = []
+fieldBindersFor n (c :: rest) =
+  IrBinder (0 - (runtimeFieldBase + n)) (IrBUser ("__evField" ++ strFromInt n)) False (Just IrTyOpaque) :: fieldBindersFor (n + 1) rest
+
+runtimePlanOf : HandlerPlan -> HandlerPlan
+runtimePlanOf plan =
+  HandlerPlan plan.hpKey plan.hpClauses (fieldBindersFor 0 plan.hpClauses) plan.hpAnswer True plan.hpSafe
+
+clauseFieldClosure : EvidenceClause -> Ir
+clauseFieldClosure c = IrLam c.ecBinders Nothing c.ecExpr
+
+nthBinderEv : Int -> List IrBinder -> Maybe IrBinder
+nthBinderEv i xs =
+  if i < 0 then
+    Nothing
+  else
+    case xs of
+      [] => Nothing
+      b :: rest => if i == 0 then Just b else nthBinderEv (i - 1) rest
+
+clauseIndexOf : String -> String -> List EvidenceClause -> Int -> Maybe Int
+clauseIndexOf _ _ [] _ = Nothing
+clauseIndexOf fam ctor (c :: rest) i =
+  if c.ecFam == fam && c.ecCtor == ctor then Just i else clauseIndexOf fam ctor rest (i + 1)
 
 captureTyOf : IrBinder -> IrTy
 captureTyOf b =
@@ -1656,19 +1776,31 @@ specGlobals defs plan caps selfName selfClone fuel e st =
           args = secondOf p
         in case head of
           IrGlobal n =>
-            case handlerCallKey n (spineVals args) of
-              Just (Just hk) =>
-                if hk == plan.hpKey then
-                  Nothing
-                else
-                  case specSpineArgs defs plan caps selfName selfClone (fuel - 1) args st of
-                    Nothing => Nothing
-                    Just q => Just (buildEvSpine (IrGlobal n) (firstOf q), secondOf q)
-              Just Nothing => Nothing
+            case performArgsOf n (spineVals args) of
+              Just pa =>
+                case stripWrap pa.paKey of
+                  IrStr s =>
+                    if s == plan.hpKey then
+                      Nothing
+                    else
+                      case specSpineArgs defs plan caps selfName selfClone (fuel - 1) args st of
+                        Nothing => Nothing
+                        Just q => Just (buildEvSpine (IrGlobal n) (firstOf q), secondOf q)
+                  _ => Nothing
               Nothing =>
-                case specSpineArgs defs plan caps selfName selfClone (fuel - 1) args st of
-                  Nothing => Nothing
-                  Just q => specGlobalApp defs plan caps selfName selfClone (fuel - 1) n (firstOf q) (secondOf q)
+                case handlerCallKey n (spineVals args) of
+                  Just (Just hk) =>
+                    if hk == plan.hpKey then
+                      Nothing
+                    else
+                      case specSpineArgs defs plan caps selfName selfClone (fuel - 1) args st of
+                        Nothing => Nothing
+                        Just q => Just (buildEvSpine (IrGlobal n) (firstOf q), secondOf q)
+                  Just Nothing => Nothing
+                  Nothing =>
+                    case specSpineArgs defs plan caps selfName selfClone (fuel - 1) args st of
+                      Nothing => Nothing
+                      Just q => specGlobalApp defs plan caps selfName selfClone (fuel - 1) n (firstOf q) (secondOf q)
           _ =>
             case specGlobals defs plan caps selfName selfClone (fuel - 1) head st of
               Nothing => Nothing
@@ -2049,7 +2181,9 @@ cloneDef defs plan fuel target cloneName st =
                                (irDefInitGuard d)
                                (irDefSpan d)
                            st3 = EvidenceSpecState st2.essUsed st2.essMemo (newDef :: st2.essClones) st2.essNextId
-                         in if mentionsBlockingHandler plan.hpKey (64 + 8 * irSize body3) body3 || mentionsHandledPerform plan.hpKey (64 + 8 * irSize body3) body3 then
+                         in if mentionsBlockingHandler plan.hpKey (64 + 8 * irSize body3) body3 then
+                              Nothing
+                            else if mentionsHandledPerform plan.hpKey (64 + 8 * irSize body3) body3 then
                               Nothing
                             else if exprHasUnsafeFree plan.hpSafe (binderIdsOf (topLamBinders body3)) (64 + 8 * irSize body3) body3 then
                               Nothing
@@ -2099,7 +2233,11 @@ specializeTarget defs used target callArgs plan =
        Just q =>
          let
            state = secondOf q
-           callCaptures = map (\b => IrVar b) captures
+           callCaptures =
+             if plan.hpRuntime then
+               map clauseFieldClosure plan.hpClauses
+             else
+               map (\b => IrVar b) captures
            allArgs = append callArgs callCaptures
          in Just (Specialized (applyAllIr (IrGlobal cloneName) allArgs) state.essClones)
 
@@ -2310,6 +2448,26 @@ retModeOf defs ret =
             Nothing
         _ => Nothing
 
+tryBindAnswer : EvCtx -> List String -> String -> HandlerCall -> Maybe Specialized
+tryBindAnswer ctx used key hc =
+  case extractHandler ctx.evCtxDefs ctx.evCtxSafe key True hc.hcOpH of
+    Nothing => Nothing
+    Just plan0 =>
+      let
+        raw =
+          case directCallOf ctx.evCtxDefs hc.hcComp of
+            Just target =>
+              case target of
+                (g, callArgs) =>
+                  case specializeTarget ctx.evCtxDefs used g callArgs (runtimePlanOf plan0) of
+                    Just sp => Just sp
+                    Nothing => tryLocalHandler ctx.evCtxDefs used ctx.evCtxSelf ctx.evCtxBody plan0 hc.hcComp
+            Nothing => tryLocalHandler ctx.evCtxDefs used ctx.evCtxSelf ctx.evCtxBody plan0 hc.hcComp
+      in case raw of
+           Nothing => Nothing
+           Just sp =>
+             Just (Specialized (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.effUnitBinder] Nothing sp.spIr]) sp.spClones)
+
 tryBindHandler : EvCtx -> List String -> HandlerCall -> Maybe Specialized
 tryBindHandler ctx used hc =
   case stripWrap hc.hcKey of
@@ -2317,29 +2475,22 @@ tryBindHandler ctx used hc =
       case retModeOf ctx.evCtxDefs hc.hcRet of
         Nothing => Nothing
         Just isAnswer =>
-          if not isAnswer && not (isIdentityRet hc.hcRet) then
+          if isAnswer then
+            tryBindAnswer ctx used key hc
+          else if not (isIdentityRet hc.hcRet) then
             Nothing
           else
-            case extractHandler ctx.evCtxDefs ctx.evCtxSafe key isAnswer hc.hcOpH of
+            case extractHandler ctx.evCtxDefs ctx.evCtxSafe key False hc.hcOpH of
               Nothing => Nothing
               Just plan =>
-                let
-                  raw =
-                    case directCallOf ctx.evCtxDefs hc.hcComp of
-                      Nothing => tryLocalHandler ctx.evCtxDefs used ctx.evCtxSelf ctx.evCtxBody plan hc.hcComp
-                      Just target =>
-                        case target of
-                          (g, callArgs) =>
-                            case specializeTarget ctx.evCtxDefs used g callArgs plan of
-                              Just sp => Just sp
-                              Nothing => tryLocalHandler ctx.evCtxDefs used ctx.evCtxSelf ctx.evCtxBody plan hc.hcComp
-                in case raw of
-                     Nothing => Nothing
-                     Just sp =>
-                       if plan.hpAnswer then
-                         Just (Specialized (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.effUnitBinder] Nothing sp.spIr]) sp.spClones)
-                       else
-                         Just sp
+                case directCallOf ctx.evCtxDefs hc.hcComp of
+                  Nothing => tryLocalHandler ctx.evCtxDefs used ctx.evCtxSelf ctx.evCtxBody plan hc.hcComp
+                  Just target =>
+                    case target of
+                      (g, callArgs) =>
+                        case specializeTarget ctx.evCtxDefs used g callArgs plan of
+                          Just sp => Just sp
+                          Nothing => tryLocalHandler ctx.evCtxDefs used ctx.evCtxSelf ctx.evCtxBody plan hc.hcComp
     _ => Nothing
 
 trySpecializeHandler : EvCtx -> List String -> Ir -> Maybe Specialized
@@ -2540,20 +2691,43 @@ transformAltM ctx used fuel m =
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
+transformClones : List String -> List IrDef -> List String -> Int -> List IrDef -> EvDefsT
+transformClones safe defsAll used fuel clones =
+  if fuel <= 0 then
+    EvDefsT clones used
+  else
+    case clones of
+      [] => EvDefsT [] used
+      d :: rest =>
+        case d of
+          IrDef name ar deps ty body recOk initGuard span =>
+            let
+              ctx = EvCtx defsAll name body safe
+              p = transformIr ctx used (64 + 8 * irSize body) body
+              deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
+              def2 = IrDef name ar deps2 ty p.evIr recOk initGuard span
+              used1 = append (map irDefName p.evClones) used
+              cr = transformClones safe (append p.evClones defsAll) used1 (fuel - 1) p.evClones
+              defsAll2 = append cr.evdDefs defsAll
+              qr = transformClones safe defsAll2 cr.evdUsed (fuel - 1) rest
+            in EvDefsT (append (def2 :: cr.evdDefs) qr.evdDefs) qr.evdUsed
+
 transformDefsGo : List String -> List IrDef -> List String -> List IrDef -> EvDefsT
 transformDefsGo _ _ used [] = EvDefsT [] used
-transformDefsGo safe defs used (d :: rest) =
+transformDefsGo safe defsAll used (d :: rest) =
   case d of
     IrDef name ar deps ty body recOk initGuard span =>
       let
-        ctx = EvCtx defs name body safe
+        ctx = EvCtx defsAll name body safe
         fuel = 64 + 8 * irSize body
         p = transformIr ctx used fuel body
         deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
         def2 = IrDef name ar deps2 ty p.evIr recOk initGuard span
-        used2 = append (map irDefName p.evClones) used
-        q = transformDefsGo safe defs used2 rest
-      in EvDefsT (append (def2 :: p.evClones) q.evdDefs) q.evdUsed
+        used1 = append (map irDefName p.evClones) used
+        cr = transformClones safe (append p.evClones defsAll) used1 (lenIr p.evClones + 8) p.evClones
+        defsAll2 = append cr.evdDefs defsAll
+        q = transformDefsGo safe defsAll2 cr.evdUsed rest
+      in EvDefsT (append (def2 :: cr.evdDefs) q.evdDefs) q.evdUsed
 
 -- | 对整个定义表跑切片；未命中形状原样返回。
 export evidenceDefs : List IrDef -> List IrDef
