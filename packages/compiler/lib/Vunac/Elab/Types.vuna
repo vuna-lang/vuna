@@ -59,13 +59,40 @@ export newtype DtCtor(..) where
   dtCtorSpan : Maybe Span
 
 -- | 一条 record 字段的 Core 元数据（名字 / 声明序号 / 字段类型）。
--- `dtFieldType` 处在**外层上下文**（只剩族参数）里：构造子 telescope 的字段域已按
--- 序号 shift 掉前序字段 binder（record 字段类型不能引用前序字段），因此投影时
--- `eval (reverse idxs) dtFieldType` 即可，无需 `@vuna@record@dep` 占位值。
+-- `dtFieldType` 处在构造子 telescope 的上下文里：族参数 + 前序字段（与 `DtCtor` 的
+-- 字段域一致）。投影/选择器用 `recordFieldTypeAt` 按前序字段的投影值实例化。
 export newtype DtFieldMeta(..) where
   dtFieldName : String
   dtFieldIndex : Int
   dtFieldType : Term
+
+-- | 记录字段投影值：base 规约到构造子值时直接取字段，否则保留可比较的 `VProj`。
+recordProjectionValue : String -> List (String, Rig) -> Int -> Value -> Int -> Value
+recordProjectionValue ctor tele arity baseVal j =
+  let
+    i = arity + j
+  in case baseVal of
+    VCon _ args =>
+      case argAt i args of
+        Just a => a
+        Nothing => VProj baseVal ctor tele i j
+    _ => VProj baseVal ctor tele i j
+
+recordPrevProjectionValues : String -> List (String, Rig) -> Int -> Value -> Int -> List Value
+recordPrevProjectionValues ctor tele arity baseVal fieldIndex =
+  if fieldIndex <= 0 then
+    []
+  else
+    recordProjectionValue ctor tele arity baseVal (fieldIndex - 1) :: recordPrevProjectionValues ctor tele arity baseVal (fieldIndex - 1)
+
+-- | 按记录类型实参与 base 值实例化第 fieldIndex 个字段类型：前序字段绑定到对 base 的投影，
+-- 族参数绑定到记录类型实参（`reverse idxs` 与 de Bruijn 环境顺序一致）。
+export recordFieldTypeAt : DtCtor -> Int -> List Value -> Value -> Int -> Term -> Value
+recordFieldTypeAt ctor arity idxs baseVal fieldIndex dom =
+  let
+    tele = drop arity (dtCtorTelescope ctor)
+    prev = recordPrevProjectionValues (dtCtorName ctor) tele arity baseVal fieldIndex
+  in eval (append prev (reverse idxs)) dom
 
 -- 一个归纳族（索引族）。params 来自 kind 的 Pi binder（域是宇宙的擦除）。
 export newtype DtData(..) where

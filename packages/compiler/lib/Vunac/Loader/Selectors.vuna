@@ -193,12 +193,46 @@ checkOneField all r f topNames =
     OkC [selectorSigDecl r f, selectorFunDecl r f]
 
 -- 生成的签名：族参数是隐式 `{a : Type}`，末位 `(p : R params) -> 字段类型`。
+-- 字段类型引用前序字段时，替换成对 `p` 的投影 `p.<field>`。
 selectorSigDecl : SelectorRecord -> FieldDecl -> Decl
 selectorSigDecl r f = DSig f.fieldName [] (selectorSigType r f) f.fieldRef
 
 selectorSigType : SelectorRecord -> FieldDecl -> Expr
 selectorSigType r f =
-  paramPis r.srParams f.fieldRef (EPi "p" False Nothing (recordTypeExpr r) f.fieldType f.fieldRef)
+  let
+    prev = fieldNamesBefore f.fieldName r.srFields
+    body = substFieldRefs prev [] f.fieldType
+  in paramPis r.srParams f.fieldRef (EPi "p" False Nothing (recordTypeExpr r) body f.fieldRef)
+
+fieldNamesBefore : String -> List FieldDecl -> List String
+fieldNamesBefore name [] = []
+fieldNamesBefore name (f :: rest) =
+  if f.fieldName == name then [] else f.fieldName :: fieldNamesBefore name rest
+
+substFieldRefs : List String -> List String -> Expr -> Expr
+substFieldRefs prev bound e =
+  case e of
+    EVar name sp =>
+      if memName name prev && not (memName name bound) then
+        EVar "p.${name}" sp
+      else EVar name sp
+    EInt n sp => EInt n sp
+    EStr s sp => EStr s sp
+    EFloat raw sp => EFloat raw sp
+    ELam ps body sp => ELam ps (substFieldRefs prev (append (map firstOf ps) bound) body) sp
+    EApp fn args sp => EApp (substFieldRefs prev bound fn) (map (substFieldRefs prev bound) args) sp
+    EPi name implicit qty dom cod sp =>
+      EPi name implicit qty (substFieldRefs prev bound dom) (substFieldRefs prev (name :: bound) cod) sp
+    ELet binds body rec_ sp => ELet binds (substFieldRefs prev bound body) rec_ sp
+    ECase scrut alts sp => ECase (substFieldRefs prev bound scrut) alts sp
+    EIf c t el sp => EIf (substFieldRefs prev bound c) (substFieldRefs prev bound t) (substFieldRefs prev bound el) sp
+    EField base fname sp => EField (substFieldRefs prev bound base) fname sp
+    ERecord name fields sp =>
+      ERecord name (map (\p => (firstOf p, substFieldRefs prev bound (secondOf p))) fields) sp
+    ERecUpdate base fields sp =>
+      ERecUpdate (substFieldRefs prev bound base) (map (\p => (firstOf p, substFieldRefs prev bound (secondOf p))) fields) sp
+    EDo stmts sp => EDo stmts sp
+    EInterp parts sp => EInterp parts sp
 
 paramPis : List RecordParam -> NodeRef -> Expr -> Expr
 paramPis [] ref body = body

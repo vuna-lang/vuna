@@ -47,6 +47,10 @@ export data LangItem(..) : Type where
   LiEffMkCtor : LangItem
   LiFieldTypeName : LangItem
   LiStructTypeName : LangItem
+  LiSigmaTypeName : LangItem
+  LiSigmaCtorName : LangItem
+  LiSigmaFstName : LangItem
+  LiSigmaSndName : LangItem
   LiMutOpName : LangItem
   LiIntTypeName : LangItem
   LiStrTypeName : LangItem
@@ -124,6 +128,10 @@ langItemText LiEffUnitTypeName = "Prelude.EffUnit"
 langItemText LiEffMkCtor = "Prelude.Eff.MkEff"
 langItemText LiFieldTypeName = "Prelude.Field"
 langItemText LiStructTypeName = "Prelude.Struct"
+langItemText LiSigmaTypeName = "Prelude.Sigma"
+langItemText LiSigmaCtorName = "Prelude.Sigma.MkSigma"
+langItemText LiSigmaFstName = "Prelude.fst"
+langItemText LiSigmaSndName = "Prelude.snd"
 langItemText LiMutOpName = "Base.Effect.MutOp.MutOp"
 langItemText LiIntTypeName = "Prelude.Int"
 langItemText LiStrTypeName = "Prelude.String"
