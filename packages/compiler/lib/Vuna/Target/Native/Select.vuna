@@ -251,6 +251,13 @@ scalarPlanOf (RtM RtIrDHandleInline) = Nothing
 -- | 原始展开序列：`a` / `b` 是实参寄存器（一元 / 零元的 `b` 只作 scratch），返回结果
 --   寄存器与指令。算术是 64 位二补码，天然按 2^64 回绕；位运算只发逐位指令。
 --   可能改写两个实参寄存器，调用方把两者都当临时寄存器回收。
+-- | 动态寄存器作为 0 偏移指针基址：`rbp+0` 恰好是调用者旧 rbp。
+ptrRefZero : Reg -> MemRef
+ptrRefZero r =
+  case ptrBaseOfReg r of
+    Just b => PtrRef b 0
+    Nothing => SavedRbpRef
+
 export scalarInstrs : ScalarOp -> Reg -> Reg -> (Reg, List Instr)
 scalarInstrs (ScalarWrap op) a b = (a, [(IOp (IBinReg op a (OpReg b)))])
 scalarInstrs (ScalarBitOp op) a b = (a, [(IOp (IBinReg op a (OpReg b)))])
@@ -289,7 +296,7 @@ scalarInstrs ScalarArrayGet a b =
     [
       (IOp (ICmp (OpReg b) (OpImm 0))),
       (IOp (IJcc "jl" (nativeRtLabel "trap_array_oob_codegen"))),
-      (IOp (ICmp (OpReg b) (OpMem (PtrRef a 0)))),
+      (IOp (ICmp (OpReg b) (OpMem (ptrRefZero a)))),
       (IOp (IJcc "jge" (nativeRtLabel "trap_array_oob_codegen"))),
       (IOp (ILeaMem a a 8)),
       (IOp (IMov (OpReg a) (OpMemS a b 8)))
@@ -615,9 +622,18 @@ replaceReadReg d s ((IOp (IDivUnsigned x))) = (IOp (IDivUnsigned (substReadReg d
 replaceReadReg d s ((IOp (IMulSigned x))) = (IOp (IMulSigned (substReadReg d s x)))
 replaceReadReg d s i = i
 
+substReadPtrBase : Reg -> Reg -> PtrBase -> PtrBase
+substReadPtrBase d s base =
+  if sameReg d (ptrBaseReg base) then
+    case ptrBaseOfReg s of
+      Just b => b
+      Nothing => base
+  else
+    base
+
 substOpRead : Reg -> Reg -> Operand -> Operand
 substOpRead d s (OpReg x) = OpReg (substReadReg d s x)
-substOpRead d s (OpMem (PtrRef base off)) = OpMem (PtrRef (substReadReg d s base) off)
+substOpRead d s (OpMem (PtrRef base off)) = OpMem (PtrRef (substReadPtrBase d s base) off)
 substOpRead d s (OpMemX base idx off) = OpMemX (substReadReg d s base) (substReadReg d s idx) off
 substOpRead d s (OpMemS base idx scale) =
   OpMemS (substReadReg d s base) (substReadReg d s idx) scale
@@ -897,7 +913,7 @@ operandReadsReg _ (OpImm _) = False
 operandReadsReg _ (OpRip _) = False
 
 memRefReadsReg : Reg -> MemRef -> Bool
-memRefReadsReg r (PtrRef base _) = sameReg r base
+memRefReadsReg r (PtrRef base _) = sameReg r (ptrBaseReg base)
 memRefReadsReg _ _ = False
 
 -- | 指令是否读通用寄存器（含隐式读：`IBin` 的 rax、`IDiv` 的 rax/rdx、
