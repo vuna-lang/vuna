@@ -1796,8 +1796,8 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
                tcErr0 sp ImplicitParamKind
            else
              case pat of
-               PVar pname psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig row pname rest body dom clo (spanAtName pname (nodeRefSpan psp)) sp
-               PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig row "_" rest body dom clo (nodeRefSpan psp) sp
+               PVar pname psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig pname rest body dom clo (spanAtName pname (nodeRefSpan psp)) sp
+               PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig "_" rest body dom clo (nodeRefSpan psp) sp
                PAs _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PCon _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PInt _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
@@ -1805,8 +1805,10 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
                PRecord _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
       _ => tcErr0 sp DefMoreParams
 
-bindOnePatternFuel : Int -> List (String, Term) -> Ctx -> Ec -> Rig -> Value -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
-bindOnePatternFuel fuel globals ctx ec rig row pname pats body dom clo binderSp sp =
+-- | 定义参数的模式绑定。TLam 槽保持为空：顶层签名由定义携带；把结果类型写进槽会让
+--   Lowering 给定义/字典方法的 λ 标注动作返回，续延标记随后把整段函数体再 CPS 展开。
+bindOnePatternFuel : Int -> List (String, Term) -> Ctx -> Ec -> Rig -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
+bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
   if fuel <= 0 then
     icFuel "binder check"
   else
@@ -1815,18 +1817,15 @@ bindOnePatternFuel fuel globals ctx ec rig row pname pats body dom clo binderSp 
       v = freshVarValue pname lvl
       ctx2 = ctxBindValue pname dom ctx
       ecA = ctxRecordBinder pname binderSp ctx2 ec
-      expected2 = applyClosure clo v
-      slotRes = if isNilRowValueDirect row then expected2 else VNeutral (NGlobal effTypeName [row, expected2])
     in Check.bind (rigForLinearDomain ec sp pname rig dom) (
         \erasure =>
-          Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body expected2 sp) (
+          Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body (applyClosure clo v) sp) (
               \p =>
                 case p of
                   (inner, ec1) =>
                     let
                       inner2 = if opaqueRuntimeBinder ec1 ctx erasure dom then wrapOpaqueUses [0] inner else inner
-                      slot = lamTyOf (Just (quote lvl dom)) $ Just $ quote (lvl + 1) slotRes
-                    in OkC (TLam pname erasure slot binderSp inner2, ec1)
+                    in OkC (TLam pname erasure Nothing binderSp inner2, ec1)
             )
       )
 
@@ -1897,6 +1896,6 @@ export bindIndexBinder : List (String, Term) -> Ctx -> Ec -> Rig -> String -> Va
 bindIndexBinder a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 =
   bindIndexBinderFuel 512 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
 
-export bindOnePattern : List (String, Term) -> Ctx -> Ec -> Rig -> Value -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
-bindOnePattern a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 =
-  bindOnePatternFuel 512 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12
+export bindOnePattern : List (String, Term) -> Ctx -> Ec -> Rig -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
+bindOnePattern a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 =
+  bindOnePatternFuel 512 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11
