@@ -25,6 +25,7 @@ import Vunac.Common.Diagnostic
 import Vunac.Tool.Session
 import Vunac.Tool.Build
 import Vunac.Frontend.Packages.Pkg
+import Vunac.Frontend.Parser.State
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
@@ -164,7 +165,7 @@ sessionCheckSample sess baseDir source =
                 -- 同一分派：无 `module` 头 = 入口语义（尾部跑未使用定义扫描）；
                 -- 带头的库模块导出面未知，不能报未使用定义。
                 moduleFile = (dtSourceHasModuleHeader source text)
-                result = if moduleFile then dtCheckSourceIncremental ctx source text ifaces [] (sesAuxOf s) False else dtCheckEntrySourceIncremental ctx source text ifaces [] (sesAuxOf s)
+                result = if moduleFile then dtCheckSourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s) False else dtCheckEntrySourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s)
               in applyCheckResult sess s baseDir ifaces result
 
 -- | 内部：把增量 check 结果写回会话并包装成样本；`applied = False` 视为会话不可用
