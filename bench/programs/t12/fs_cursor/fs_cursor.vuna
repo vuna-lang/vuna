@@ -19,21 +19,21 @@ byteSum s (Succ m) acc = byteSum s m (acc + strAt s (natToInt m))
 chunkSum : String -> Int -> Int
 chunkSum s acc = byteSum s (natFromInt (strLength s)) acc
 
-pass : {r : Row} -> String -> Int ->{FsOp | r} Int
+pass : String -> Int ->{FsOp | r} Int
 pass path acc =
   do
     cur <- fsFileCursor path 4096
     (total, _) <- EffCursor.foldC 16 (\a, chunk => chunkSum chunk a) acc cur
     pure total
 
-passes : {r : Row} -> Nat -> String -> Int ->{FsOp | r} Int
+passes : Nat -> String -> Int ->{FsOp | r} Int
 passes 0 _ acc = pure acc
 passes (Succ m) path acc =
   do
     next <- pass path acc
     passes m path next
 
-main : (() ->{EnvOp, FsOp} Int)
+main : () ->{EnvOp, FsOp} Int
 main =
   do
     d <- envGetEnv "TMPDIR"

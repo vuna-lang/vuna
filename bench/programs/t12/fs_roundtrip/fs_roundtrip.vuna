@@ -9,7 +9,7 @@ import Base.Data.Nat as Nat
 content : String
 content = "vuna-bench-fs-roundtrip"
 
-rounds : {r : Row} -> Nat -> String -> Int ->{FsOp | r} Int
+rounds : Nat -> String -> Int ->{FsOp | r} Int
 rounds 0 _ acc = pure acc
 rounds (Succ m) path acc =
   do
@@ -18,7 +18,7 @@ rounds (Succ m) path acc =
     _ <- fsRemoveFile path
     rounds m path (acc + strLength back)
 
-main : (() ->{EnvOp, FsOp} Int)
+main : () ->{EnvOp, FsOp} Int
 main =
   do
     d <- envGetEnv "TMPDIR"
