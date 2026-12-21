@@ -35,7 +35,6 @@ import Vuna.Ir.Codec
 import Vuna.Ir.Sym
 import Vuna.Ir.Kinds as Kinds
 import Vuna.Ir.PassTable
-import Vuna.Ir.Cps
 import Vuna.Ir.Direct as Direct
 import Vuna.Ir.Analysis
 import Vuna.Ir.RuntimeContract
@@ -2124,11 +2123,9 @@ natAddBranch st [a, b] =
           in Just (instrs, secondOf lP)
 natAddBranch _ _ = Nothing
 
--- | 擦除包装：`prim_erase` / `toObj` / `fromObj` 都是恒等。
+-- | 擦除包装：`prim_erase` 是恒等。
 isEraseSym : IrRtSym -> Bool
 isEraseSym (RtC RtErase) = True
-isEraseSym (RtC RtPrimToObj) = True
-isEraseSym (RtC RtPrimFromObj) = True
 isEraseSym _ = False
 
 -- | 零参常量桩（调试 / 可观测性叶子）的内联值。
@@ -2294,7 +2291,7 @@ genEffThunk fuel st arity prim =
   else
     genExpr (fuel - 1) st $ annotateBody (nativeArityOf st) $ Synthetic.effThunkIr arity prim
 
--- | 生成预算按定义体规模派生（每节点最多几步递归，与 `Ir.Cps` 的 `cpsFuelOfBody` 同口径）。
+-- | 生成预算按定义体规模派生（每节点最多几步递归）。
 --   固定 100000 会让大定义体在没有任何不变式被破坏时报 fuel exhausted。
 nativeFuelOfBody : Ir -> Int
 nativeFuelOfBody body = 64 + 16 * irSize body
@@ -5323,31 +5320,16 @@ runNativePipelineTrace shared unit seeds (p :: rest) st =
     tailP = runNativePipelineTrace shared unit seeds rest st1
   in NativePipelineTrace tailP.nptState ((nativePassSpec p, st1.nsDefs) :: tailP.nptStages)
 
-newtype MixedNativePlan where
-  mnpMachine : List IrDef
-  mnpDirect : List IrDef
-  mnpOrdered : List IrDef
-  mnpSeeds : List String
-
-fuseMixedDirect : List IrDef -> List IrDef
-fuseMixedDirect defs =
-  let
-    u = IrUnit [] [IrGroup True defs] False [] Nothing
-  in concatMap irGroupDefs (Direct.directUnit (\_ => Nothing) u).irUnitGroups
-
-mixedNativePlanOf : List String -> DirectEffect.MixedLowering -> MixedNativePlan
-mixedNativePlanOf seeds0 plan =
-  let
-    machineSeeds = append machineSeedRoots seeds0
-    combined = append plan.mlMachineDefs plan.mlDirectDefs
-    directNameSet = HashMap.fromList (map (\n => (n, True)) plan.mlDirectNames)
-    allReach = reachableDefsByRefs (\_ => False) 0 machineSeeds combined
-    machineReach = filter (\d => not (HashMap.member (irDefName d) directNameSet)) allReach
-    directRaw = filter (\d => HashMap.member (irDefName d) directNameSet) allReach
-    directFused = fuseMixedDirect directRaw
-    directRoots = map irDefName directRaw
-    directReach = reachableDefsByRefs (\_ => False) 0 directRoots directFused
-  in MixedNativePlan machineReach directReach (append machineReach directReach) machineSeeds
+residualNamesText : Int -> List String -> String
+residualNamesText _ [] = ""
+residualNamesText fuel (x :: rest) =
+  case rest of
+    [] => x
+    _ :: _ =>
+      if fuel <= 1 then
+        x ++ ", …"
+      else
+        x ++ ", " ++ residualNamesText (fuel - 1) rest
 
 buildWithDump : OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Maybe String -> NativeBuildResult
 buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
@@ -5376,9 +5358,6 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
               Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: custom Show entry is not supported yet"
               Just show =>
                 let
-                  -- 机器循环只在 lowering 产出 `@ir@m@run` 时才需要：CPS 把它改写成
-                  -- `machineRun`，而那条依赖是 CPS 之后才补的（可达性在 CPS 之前算）。
-                  -- 纯程序（无 handler / 无效应）不注入，也就不再整份带进产物。
                   baseSeeds =
                     case runMainM of
                       Just rm => append [mainName, rm] (irEntryHandlersOf e)
@@ -5393,105 +5372,81 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                       EntryShowStr => baseSeeds
                       EntryShowBool => baseSeeds
                   reachPre = reachableDefs seeds0 defs0
-                  -- 所有程序统一先尝试 tail-resumptive direct lowering（不再按程序级
-                  -- effect op 门控跳过纯程序）；证明不了再尝试闭合组的 mixed direct/machine，
-                  -- 最后才整程序回退 CPS。Direct 融合会新增 `__direct` 双发射，所以先做一次
+                  -- 所有程序统一走 direct lowering；无法静态证明的 handler 形状在编译期明确拒绝，
+                  -- 不再回退到其他执行机器。Direct 融合会新增 `__direct` 双发射，所以先做一次
                   -- 便宜的探测，再在融合后的定义上重跑；重跑若因形状变化失败，仍用探测结果。
                   probeDetail = DirectEffect.lowerDetail seeds0 reachPre
                   _ = obsCountAt 2 "native.direct.defs" probeDetail.dlDirectCount
                   _ = obsCountAt 2 "native.direct.residual" probeDetail.dlResidualCount
-                  probeLowered = probeDetail.dlResult
-                  fuseEffects = Maybe.isJust probeLowered
-                  unit = if fuseEffects then Direct.directUnit (\_ => Nothing) unit0 else unit0
-                  defs = concatMap irGroupDefs unit.irUnitGroups
-                  reachFused = if fuseEffects then reachableDefsByRefs (\_ => False) 0 seeds0 defs else reachPre
-                  reLowered = if fuseEffects then DirectEffect.lowerFromSeeds seeds0 reachFused else Nothing
-                  directLowered =
-                    case reLowered of
-                      Just lowered => Just lowered
-                      Nothing => probeLowered
-                  directEffectOn = Maybe.isJust directLowered
-                  machineOn = not directEffectOn && usesMachineLoop reachPre
-                  safeData = DirectEffect.safeDataFamilies unit0.irUnitTyDecls
-                  mixedLower =
-                    if Maybe.isJust probeLowered then
-                      Nothing
-                    else
-                      DirectEffect.lowerMixedWithSafeData safeData seeds0 defs
-                  _ = case mixedLower of
-                        Nothing => 0
-                        Just mixed => obsCountAt 2 "native.direct.mixed.direct" mixed.mlDirectCount
-                  _ = case mixedLower of
-                        Nothing => 0
-                        Just mixed => obsCountAt 2 "native.direct.mixed.residual" (length mixed.mlResidualDefs)
-                  mixedPlan =
-                    case mixedLower of
-                      Nothing => Nothing
-                      Just mixed => Just (mixedNativePlanOf seeds0 mixed)
-                  machineSeeds = if machineOn then append machineSeedRoots seeds0 else seeds0
-                  seeds =
-                    case mixedPlan of
-                      Just plan => plan.mnpSeeds
-                      Nothing => machineSeeds
-                  -- direct 程序必须用融合后的可达集：`__direct` twin 只出现在 body 引用里，
-                  -- 回到 `reachPre` 会把 twin 连同 bind 融合一起丢掉。
-                  orderedBase =
-                    case directLowered of
-                      Just lowered => lowered
-                      Nothing => if machineOn then reachableDefs machineSeeds defs else reachPre
-                  ordered =
-                    case mixedPlan of
-                      Just plan => plan.mnpOrdered
-                      Nothing => orderedBase
-                  cpsIn =
-                    case directLowered of
-                      Just _ => annotateDefs (map Synthetic.effCaseToLetDef ordered)
-                      Nothing =>
-                        case mixedPlan of
-                          Just plan =>
-                            case PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine plan.mnpMachine) of
-                              Err msg => Err msg
-                              Ok machineCps =>
-                                case annotateDefs (map Synthetic.effCaseToLetDef plan.mnpDirect) of
-                                  Err msg => Err msg
-                                  Ok directAnn => Ok (append machineCps directAnn)
-                          Nothing => PassTable.passSpan PassTable.nativeCps (\_ => cpsDefsMachine ordered)
-                in case cpsIn of
-                  Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
-                  Ok cps0 =>
+                in case probeDetail.dlResult of
+                  Nothing =>
                     let
-                      -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
-                      -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
-                      shared = (irProgSharedOf program).irSharedRecordFields
-                      st0 = NativeState cps0 (recursiveDefNames unit) False [] cps0 cps0
-                      keepStages = fullChecks || hasStageDump dump
-                      pipeline =
-                        if keepStages then
-                          case runNativePipelineTrace shared unit seeds (nativePipeline level) st0 of
-                            NativePipelineTrace endSt0 traceStages => (endSt0, traceStages)
-                        else
-                          case runNativePipelineEnds shared unit seeds (nativePipeline level) st0 of
-                            NativePipelineEnds endSt0 lastStage =>
-                              case lastStage of
-                                Nothing => (endSt0, [])
-                                Just last => (endSt0, [last])
-                      endSt = firstOf pipeline
-                      cpsFloatLets = endSt.nsDefs
-                      cpsOrdered = endSt.nsPruned
-                      cpsAliased = endSt.nsAliased
-                      recNamesAll = append endSt.nsAccNames endSt.nsRecNames
-                      stages = (PassTable.nativeCps, cps0) :: secondOf pipeline
-                      pools = PassTable.passSpan PassTable.nativeReach (\_ => modulePools cpsOrdered)
-                      fpools = moduleFloatPools cpsOrdered
-                      allocs = allocatingDefNames cpsAliased
-                      -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
-                      -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
-                      pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf cpsFloatLets)
-                      obsSites = (irProgSharedOf program).irSharedObsSites
-                      siteCount = length cpsFloatLets
-                      obsSiteRodata = if obsSites then mapIdx (\i, d => NativeRodata (nativeDataLabel (allocNameLabel i)) (irDefName d ++ strPack [0])) cpsFloatLets else []
-                      obsSiteBss = if obsSites then [NativeBss allocCountsLabel (8 * siteCount) 8] else []
-                    in withStageChecks fullChecks stages ordered (
+                      names = probeDetail.dlResidualDefs
+                      namesText = residualNamesText 5 names
+                      reason = probeDetail.dlResidualReason
+                      msg =
+                        "native target: unsupported effect handler shape: only statically saturated, statically provable one-shot direct handlers are supported"
+                          ++ " (first-class/partial handlers, dynamic keys, multi-shot or escaping resumptions are rejected)"
+                          ++ (if reason == "" then "" else "; detected: " ++ reason)
+                          ++ (if namesText == "" then "" else "; residual definitions: " ++ namesText)
+                      err = NativeUnsupported msg
+                      first = case names of
+                        n :: _ => n
+                        [] => ""
+                    in NativeBuildOutcome $ NativeRejected (
+                         case findDef first defs0 of
+                           Just d => NativeAt (irDefSpan d) first err
+                           Nothing => err
+                       )
+                  Just probeLowered =>
+                    let
+                      unit = Direct.directUnit (\_ => Nothing) unit0
+                      defs = concatMap irGroupDefs unit.irUnitGroups
+                      -- direct 程序必须用融合后的可达集：`__direct` twin 只出现在 body 引用里，
+                      -- 回到 `reachPre` 会把 twin 连同 bind 融合一起丢掉。
+                      reachFused = reachableDefsByRefs (\_ => False) 0 seeds0 defs
+                      reLowered = DirectEffect.lowerFromSeeds seeds0 reachFused
+                      ordered =
+                        case reLowered of
+                          Just lowered => lowered
+                          Nothing => probeLowered
+                      directAnnotated = PassTable.passSpan PassTable.nativeDirect (\_ => annotateDefs (map Synthetic.effCaseToLetDef ordered))
+                    in case directAnnotated of
+                      Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
+                      Ok direct0 =>
+                        let
+                          -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
+                          -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
+                          shared = (irProgSharedOf program).irSharedRecordFields
+                          st0 = NativeState direct0 (recursiveDefNames unit) False [] direct0 direct0
+                          keepStages = fullChecks || hasStageDump dump
+                          pipeline =
+                            if keepStages then
+                              case runNativePipelineTrace shared unit seeds0 (nativePipeline level) st0 of
+                                NativePipelineTrace endSt0 traceStages => (endSt0, traceStages)
+                            else
+                              case runNativePipelineEnds shared unit seeds0 (nativePipeline level) st0 of
+                                NativePipelineEnds endSt0 lastStage =>
+                                  case lastStage of
+                                    Nothing => (endSt0, [])
+                                    Just last => (endSt0, [last])
+                          endSt = firstOf pipeline
+                          finalDefs = endSt.nsDefs
+                          finalOrdered = endSt.nsPruned
+                          finalAliased = endSt.nsAliased
+                          recNamesAll = append endSt.nsAccNames endSt.nsRecNames
+                          stages = (PassTable.nativeDirect, direct0) :: secondOf pipeline
+                          pools = PassTable.passSpan PassTable.nativeReach (\_ => modulePools finalOrdered)
+                          fpools = moduleFloatPools finalOrdered
+                          allocs = allocatingDefNames finalAliased
+                          -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
+                          -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
+                          pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf finalDefs)
+                          obsSites = (irProgSharedOf program).irSharedObsSites
+                          siteCount = length finalDefs
+                          obsSiteRodata = if obsSites then mapIdx (\i, d => NativeRodata (nativeDataLabel (allocNameLabel i)) (irDefName d ++ strPack [0])) finalDefs else []
+                          obsSiteBss = if obsSites then [NativeBss allocCountsLabel (8 * siteCount) 8] else []
+                        in withStageChecks fullChecks stages ordered (
                         \_ =>
                           case dump of
                             Just name =>
@@ -5501,12 +5456,12 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                             Nothing =>
                               NativeBuildOutcome (
                                   let
-                                    defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) cpsFloatLets) (HashMap.fromList [])
+                                    defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) (HashMap.fromList [])
                                     famDigest = famsDigestOf unit.irUnitTyDecls
-                                    depBudget = 8 + length cpsFloatLets + depEdgeTotal cpsFloatLets
-                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf cpsFloatLets) (defIdxOf cpsFloatLets) (HashMap.ofNames recNamesAll) cpsFloatLets pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls obsSites famDigest defDigestTbl depBudget
-                                  in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts cpsFloatLets) of
-                                    NFail err => NativeRejected (nativeAuditEnrich err cpsOrdered)
+                                    depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
+                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls obsSites famDigest defDigestTbl depBudget
+                                  in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
+                                    NFail err => NativeRejected (nativeAuditEnrich err finalOrdered)
                                     NOk q =>
                                       let
                                         (progFuncs, statics0, cachedTexts, cachedRefs, cachedRuntimeLines, unitWrites) = q
@@ -5533,7 +5488,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                                             )
                                         facts = firstOf initRes
                                         needs = secondOf initRes
-                                        start = startFunc show mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName cpsOrdered) needs obsSites siteCount
+                                        start = startFunc show mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName finalOrdered) needs obsSites siteCount
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
                                         liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start
@@ -5556,6 +5511,6 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult dump =
                                         usesLog = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "log_on", nativeRtLabel "log_emit"]
                                         logBssAll = if usesLog then logBss else []
                                         logRodataAll = if usesLog then logRodata else []
-                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else verifyOutcome (NativeProgram (append nativeRodata $ append logRodataAll $ append obsRodataAll obsSiteRodata) (append nativeBss $ append logBssAll $ append obsBssAll $ append obsSiteBss $ cafBssOf cpsOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats cachedTexts cachedRefs cachedRuntimeLines unitWrites)
+                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else verifyOutcome (NativeProgram (append nativeRodata $ append logRodataAll $ append obsRodataAll obsSiteRodata) (append nativeBss $ append logBssAll $ append obsBssAll $ append obsSiteBss $ cafBssOf finalOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats cachedTexts cachedRefs cachedRuntimeLines unitWrites)
                                 )
                       )

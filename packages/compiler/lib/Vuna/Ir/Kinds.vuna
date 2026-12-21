@@ -4,7 +4,7 @@
 -- 落在哪种机器表示」是每个后端都要回答的问题：
 --   * native 给 GC 栈图登记槽 kind（`Target.Native.Repr` 原本自带一份同名表）；
 --   * wasm 按 kind 选 local 的值类型（`i64` / `i31` / `anyref`）；
---   * `vuna dev ir dump --after repr|repr-cps` 报槽 kind 分布（D125 的输入）。
+--   * `vuna dev ir dump --after repr` 报槽 kind 分布（D125 的输入）。
 -- 各写一份必然漂移（跨层根因「多真源手工同步」），所以判据只留这里一份。
 --
 -- kind 是**目标中立**的：它只说「这是整数 / 浮点 / 布尔 / 字符串 / 堆引用」，
@@ -243,8 +243,6 @@ irRtKindOfContract RtStrAt = RtKInt
 irRtKindOfContract RtStrSubstring = RtKRef
 irRtKindOfContract RtStrShow = RtKRef
 irRtKindOfContract RtErase = RtKDependent
-irRtKindOfContract RtPrimToObj = RtKDependent
-irRtKindOfContract RtPrimFromObj = RtKDependent
 irRtKindOfContract RtNatAdd = RtKInt
 irRtKindOfContract RtNatSub = RtKInt
 irRtKindOfContract RtNatMul = RtKInt
@@ -408,14 +406,6 @@ irRtKindOfContract RtIrShowBool = RtKRef
 irRtKindOfContract RtStructGetAt = RtKDependent
 
 irRtKindOfMachine : IrRtMachineSym -> IrRtKind
-irRtKindOfMachine RtIrCpsPerform = RtKUnknown
-irRtKindOfMachine RtIrCpsHandle = RtKUnknown
-irRtKindOfMachine RtIrMPerform = RtKUnknown
-irRtKindOfMachine RtIrMHandle = RtKUnknown
-irRtKindOfMachine RtIrMApply = RtKUnknown
-irRtKindOfMachine RtIrMRunEff = RtKRef
-irRtKindOfMachine RtIrMRun = RtKUnknown
-irRtKindOfMachine RtIrMDone = RtKUnknown
 irRtKindOfMachine RtIrDPerform = RtKUnknown
 irRtKindOfMachine RtIrDHandle = RtKUnknown
 irRtKindOfMachine RtIrDResume = RtKUnknown
@@ -445,7 +435,7 @@ irKindEnvLookup id (p :: rest) =
 -- | 一个值位置的 kind。控制构造（`let` / `if` / 尾标记）不产出独立的值，返回 `Nothing`。
 --
 -- `env` 是当前作用域的 binder kind 表；找不到的 binder 落 `KMissing`，不当错误——
--- CPS 合成的 Lam 形参可能真的没有类型可推（D125）。
+-- 合成 / 擦除后的 Lam 形参可能真的没有类型可推（D125）。
 export irKindOfValue : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Ir -> Maybe IrKind
 irKindOfValue decls defs env (IrVar b) =
   case irKindOfTy decls b.irBinderTy of

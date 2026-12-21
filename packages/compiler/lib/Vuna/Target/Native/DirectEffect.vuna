@@ -1,7 +1,7 @@
 -- Vuna.Target.Native.DirectEffect：把 tail-resumptive 的库级 handler 降成
 -- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
 --
--- 输入是 CPS 之前、派发 pass 之后的可达定义：`handleWithAtId` / `handleEffectAtId`
+-- 输入是派发 pass 之后的可达定义：`handleWithAtId` / `handleEffectAtId`
 -- 等入口一层层转发 `opH`，最终在 `prim_effectHandleId` 上安装 handler。这里把**调用点**
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
@@ -10,22 +10,21 @@
 --
 -- 只接受可以证明「每个 handler 的 clause 每条执行路径最多 resume 一次」的程序：
 -- answer 行（`opH` 返回动作）先把 do 块的 `>>=` β 归约，再用 `@ir@d@handleA` 在弹帧
--- 前把答案 动作求值成普通值。续延逃逸 / 多射 / 函数答案仍整体回退到 CPS（返回
--- `Nothing`），不在这里做部分 lowering。命名 clause 会克隆改写，cleanup 由运行时按
--- fiber 收尾。
+-- 前把答案 动作求值成普通值。续延逃逸 / 多射 / 函数答案等无法静态证明的形状不做
+-- 部分 lowering（返回 `Nothing`），由调用方在编译期明确拒绝。命名 clause 会克隆改写，
+-- cleanup 由运行时按 fiber 收尾。
 --
 -- 边界：只 import `Ir` 层与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
 module Vuna.Target.Native.DirectEffect where
 
 import Base
-import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 import Vuna.Ir.Analysis
 import Vuna.Ir.Synthetic as Synthetic
 
--- | 降级 pass 合成 binder 的保留 id 区间（与 Lowering 正数、CPS / ANF / 后端区间不相交）。
+-- | 降级 pass 合成 binder 的保留 id 区间（与 Lowering 正数、ANF / 后端区间不相交）。
 directEffectIdBase : Int
 directEffectIdBase = 400000000000000000
 
@@ -596,14 +595,141 @@ inlineWrappers fuel defs =
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
--- | 降级判定的可见结果：整组能否降级、残留协议的定义名，以及 direct / residual
---   两组定义的划分与计数。`ldResult` 为 `Nothing` 时与旧行为一样整组回退 CPS。
+-- | 降级判定的可见结果：整组能否降级、残留协议的定义名与首个不支持原因，以及
+--   direct / residual 两组定义的划分与计数。`ldResult` 为 `Nothing` 时调用方在
+--   编译期报告不支持，不再回退其他执行机器。
 export newtype DirectLowerDetail(..) where
   dlResult : Maybe (List IrDef)
   dlResidualDefs : List String
   dlDirectDefs : List String
   dlDirectCount : Int
   dlResidualCount : Int
+  dlResidualReason : String
+
+-- | 首个残留节点的人可读原因（用于编译期诊断，指出不支持的形状）。
+residualReasonExpr : Int -> Ir -> Maybe String
+residualReasonExpr fuel e =
+  if fuel <= 0 then
+    Nothing
+  else
+    case e of
+      IrGlobal n =>
+        if isHandlerCombinator n then
+          Just ("handler combinator `${n}` was not eliminated (requires a statically saturated one-shot handler call)")
+        else
+          Nothing
+      IrRt (RtC s) =>
+        if residualContract s then
+          Just "effect primitive was not lowered to direct effect"
+        else
+          Nothing
+      IrRtApp (RtC s) args =>
+        if residualContract s then
+          Just "effect primitive application was not lowered to direct effect"
+        else
+          anyResidualReason (fuel - 1) args
+      IrRtApp _ args => anyResidualReason (fuel - 1) args
+      IrCtor _ _ _ args => anyResidualReason (fuel - 1) args
+      IrProj base _ _ _ => residualReasonExpr (fuel - 1) base
+      IrRecUpd base _ fs _ =>
+        case residualReasonExpr (fuel - 1) base of
+          Just r => Just r
+          Nothing => residualReasonFields (fuel - 1) fs
+      IrCast _ _ inner => residualReasonExpr (fuel - 1) inner
+      IrLet _ rhs body =>
+        case residualReasonExpr (fuel - 1) rhs of
+          Just r => Just r
+          Nothing => residualReasonExpr (fuel - 1) body
+      IrLam _ _ body => residualReasonExpr (fuel - 1) body
+      IrApp _ f a =>
+        case residualReasonExpr (fuel - 1) f of
+          Just r => Just r
+          Nothing => residualReasonExpr (fuel - 1) a
+      IrTail inner => residualReasonExpr (fuel - 1) inner
+      IrIf c t el =>
+        case residualReasonExpr (fuel - 1) c of
+          Just r => Just r
+          Nothing =>
+            case residualReasonExpr (fuel - 1) t of
+              Just r => Just r
+              Nothing => residualReasonExpr (fuel - 1) el
+      IrCase _ _ sc alts =>
+        case residualReasonExpr (fuel - 1) sc of
+          Just r => Just r
+          Nothing => residualReasonAlts (fuel - 1) alts
+      IrNatCase sc _ z su ca =>
+        case residualReasonExpr (fuel - 1) sc of
+          Just r => Just r
+          Nothing =>
+            case residualReasonAltM (fuel - 1) z of
+              Just r => Just r
+              Nothing =>
+                case residualReasonAltM (fuel - 1) su of
+                  Just r => Just r
+                  Nothing => residualReasonAltM (fuel - 1) ca
+      IrConcatMany xs => anyResidualReason (fuel - 1) xs
+      IrActionThunk _ _ _ _ prim => residualReasonExpr (fuel - 1) prim
+      IrVar _ => Nothing
+      IrRt _ => Nothing
+      IrInt _ => Nothing
+      IrStr _ => Nothing
+      IrBool _ => Nothing
+      IrFloatLit _ => Nothing
+
+anyResidualReason : Int -> List Ir -> Maybe String
+anyResidualReason fuel xs =
+  if fuel <= 0 then
+    Nothing
+  else
+    case xs of
+      [] => Nothing
+      x :: rest =>
+        case residualReasonExpr (fuel - 1) x of
+          Just r => Just r
+          Nothing => anyResidualReason (fuel - 1) rest
+
+residualReasonFields : Int -> List (String, Ir) -> Maybe String
+residualReasonFields fuel fs =
+  if fuel <= 0 then
+    Nothing
+  else
+    case fs of
+      [] => Nothing
+      p :: rest =>
+        case residualReasonExpr (fuel - 1) (secondOf p) of
+          Just r => Just r
+          Nothing => residualReasonFields (fuel - 1) rest
+
+residualReasonAlts : Int -> List IrAlt -> Maybe String
+residualReasonAlts fuel alts =
+  if fuel <= 0 then
+    Nothing
+  else
+    case alts of
+      [] => Nothing
+      a :: rest =>
+        case residualReasonExpr (fuel - 1) a.irAltBody of
+          Just r => Just r
+          Nothing => residualReasonAlts (fuel - 1) rest
+
+residualReasonAltM : Int -> Maybe IrAlt -> Maybe String
+residualReasonAltM fuel m =
+  if fuel <= 0 then
+    Nothing
+  else
+    case m of
+      Nothing => Nothing
+      Just a => residualReasonExpr (fuel - 1) a.irAltBody
+
+firstResidualReason : List IrDef -> String
+firstResidualReason [] = ""
+firstResidualReason (d :: rest) =
+  if defHasResidual d then
+    case residualReasonExpr (64 + 8 * irSize (defBodyAsIr (irDefBodyParts d))) (defBodyAsIr (irDefBodyParts d)) of
+      Just r => r
+      Nothing => "residual effect lowering protocol"
+  else
+    firstResidualReason rest
 
 -- | 尝试把可达定义整体降成 direct 效应，并返回逐定义的判定明细。
 export lowerDetail : List String -> List IrDef -> DirectLowerDetail
@@ -617,328 +743,19 @@ lowerDetail seeds defs =
     residual = residualDefNames reach1
     direct = directDefNames reach1
     result = if length residual == 0 then Just reach1 else Nothing
-  in DirectLowerDetail result residual direct (length direct) (length residual)
+    reason = if length residual == 0 then "" else firstResidualReason reach1
+  in DirectLowerDetail result residual direct (length direct) (length residual) reason
 
--- | 尝试把可达定义整体降成 direct 效应；不能证明 tail-resumptive 时返回 `Nothing`
---   （调用方继续走 `Ir.Cps`）。成功时返回**重算可达性之后**的定义表。
+-- | 尝试把可达定义整体降成 direct 效应；不能静态证明时返回 `Nothing`（调用方在
+--   编译期报不支持）。成功时返回**重算可达性之后**的定义表。
 export lowerFromSeeds : List String -> List IrDef -> Maybe (List IrDef)
 lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
-
--- | 混合降级计划：machine 定义保持原样（安全接口的 direct 调用改成克隆引用），
---   direct 定义是独立命名的 clone，不参与 CPS。两组只在纯值接口上互通：
---   - direct 定义引用其他 direct 定义时走 clone；引用接口纯值的 machine 定义时
---     同步调用 machine 原版（其内部 handler / cleanup / delayed answer 在 machine
---     world 内收口）；引用不安全接口的 machine 定义会反向污点回 machine；
---   - machine 定义只对接口纯值的 direct 定义改调到 clone，含动作 / 未知类型的接口
---     继续用 machine 原版。
-export newtype MixedLowering(..) where
-  mlMachineDefs : List IrDef
-  mlDirectDefs : List IrDef
-  mlDirectNames : List String
-  mlResidualDefs : List String
-  mlDirectCount : Int
-
--- | 混合降级入口：整组不能证明 direct 时，把互不依赖残余协议的闭合子组克隆成
---   独立 direct 世界；没有可提取的 direct 组时返回 `Nothing`（调用方走原 CPS）。
---   `safeData` 是可跨 world 的纯数据族（字段不含函数 / 动作 / 不透明值）；
---   空表时所有 `IrTyData` 都按不安全处理。
-export lowerMixed : List String -> List IrDef -> Maybe MixedLowering
-lowerMixed seeds defs = lowerMixedWithSafeData [] seeds defs
-
--- | 带数据结构知识的安全接口判据入口：从 `IrTyDecl` 计算可跨 world 的纯数据族。
-export lowerMixedWithSafeData : List String -> List String -> List IrDef -> Maybe MixedLowering
-lowerMixedWithSafeData safeData seeds defs =
-  let
-    inlined = inlineWrappers 16 defs
-    clonePairs = collectClauseClones inlined
-    rewritten = rewriteDefs clonePairs inlined
-    withClones = append rewritten (map cloneDefOf clonePairs)
-    reach1 = reachableDefsByRefs (\_ => False) 0 seeds withClones
-    residual0 = residualDefNames reach1
-    defMap = HashMap.insertAll (map (\d => (irDefName d, d)) reach1) (HashMap.fromList [])
-    machine0 = HashMap.insertAll (map (\n => (n, True)) residual0) (HashMap.fromList [])
-    machineSet = taintMachine (length reach1 + 8) defMap safeData reach1 machine0
-    directCandidates = filter (\d => not (HashMap.member (irDefName d) machineSet)) reach1
-    used0 = append (map irDefName defs) (map irDefName reach1)
-    cm = buildDirectCloneMap directCandidates used0
-    directDefs = map (cloneDirectDef cm) directCandidates
-    safeMap = buildSafeRewriteMap safeData cm directCandidates
-    machineDefs = map (\d => rewriteSafeGlobals safeMap d) defs
-    directNames = map irDefName directDefs
-    residualNames = map irDefName (filter (\d => HashMap.member (irDefName d) machineSet) reach1)
-  in if length directCandidates == 0 then
-       Nothing
-     else
-       Just (MixedLowering machineDefs directDefs directNames residualNames (length directDefs))
-
--- | 目标定义能否作为纯值接口从 direct 世界调用 machine 原版。
-targetSafe : List String -> HashMap String IrDef -> String -> Bool
-targetSafe safeData defMap n =
-  case HashMap.lookup n defMap of
-    Nothing => False
-    Just t => interfaceSafe safeData t
-
--- | 单个定义体是否引用了「不安全的 machine 定义」（含动作 / 未知接口）。
---   纯值接口的 machine 值允许被 direct 世界调用（反向 adapter 的同步调用面）。
-defRefsMachine : List String -> HashMap String IrDef -> HashMap String Bool -> IrDef -> Bool
-defRefsMachine safeData defMap ms d =
-  let
-    b = defBodyAsIr (irDefBodyParts d)
-  in foldl
-       (\acc, n => acc || (HashMap.member n ms && not (targetSafe safeData defMap n)))
-       False
-       (irGlobalsOf b)
-
--- | 反向污点传播：引用不安全残余定义的 direct 候选也归 machine。
-taintMachineStep : List String -> HashMap String IrDef -> List IrDef -> HashMap String Bool -> HashMap String Bool -> (HashMap String Bool, Bool)
-taintMachineStep _ _ [] ms acc = (acc, False)
-taintMachineStep safeData defMap (d :: rest) orig acc =
-  let
-    name = irDefName d
-  in if HashMap.member name acc then
-       taintMachineStep safeData defMap rest orig acc
-     else if defRefsMachine safeData defMap orig d then
-       taintMachineStep safeData defMap rest orig (HashMap.insert name True acc)
-     else
-       taintMachineStep safeData defMap rest orig acc
-
-taintMachine : Int -> HashMap String IrDef -> List String -> List IrDef -> HashMap String Bool -> HashMap String Bool
-taintMachine fuel defMap safeData defs ms =
-  if fuel <= 0 then
-    ms
-  else
-    let
-      p = taintMachineStep safeData defMap defs ms ms
-    in if secondOf p then taintMachine (fuel - 1) defMap safeData defs (firstOf p) else ms
-
--- | clone 名不冲突：`<name>@dir`，冲突时递增后缀。
-directCloneName : String -> List String -> String
-directCloneName g used =
-  let
-    base = g ++ "@dir"
-  in if memName base used then directCloneNameBump g used 1000 else base
-
-directCloneNameBump : String -> List String -> Int -> String
-directCloneNameBump g used fuel =
-  if fuel <= 0 then
-    g ++ "@dir" ++ strFromInt 1000
-  else
-    let
-      cand = g ++ "@dir" ++ strFromInt fuel
-    in if memName cand used then directCloneNameBump g used (fuel - 1) else cand
-
-newtype CloneMap where
-  cmMap : HashMap String String
-  cmUsed : List String
-
-buildDirectCloneMap : List IrDef -> List String -> CloneMap
-buildDirectCloneMap defs used = buildDirectCloneMapGo defs (CloneMap (HashMap.fromList []) used)
-
-buildDirectCloneMapGo : List IrDef -> CloneMap -> CloneMap
-buildDirectCloneMapGo [] cm = cm
-buildDirectCloneMapGo (d :: rest) cm =
-  let
-    old = irDefName d
-    new = directCloneName old cm.cmUsed
-  in buildDirectCloneMapGo rest (CloneMap (HashMap.insert old new cm.cmMap) (new :: cm.cmUsed))
-
-cloneLookup : String -> CloneMap -> String
-cloneLookup n cm =
-  case HashMap.lookup n cm.cmMap of
-    Just x => x
-    Nothing => n
-
--- | 目标在 clone 表里就换成 clone 名；否则原样保留。
-rewriteGlobalIn : HashMap String String -> String -> String
-rewriteGlobalIn tbl n =
-  case HashMap.lookup n tbl of
-    Just x => x
-    Nothing => n
-
--- | 复制一个 direct clone：体里与依赖表里的 direct 目标都改指 clone 名。
-cloneDirectDef : CloneMap -> IrDef -> IrDef
-cloneDirectDef cm d =
-  case d of
-    IrDef old ar deps ty body r g sp =>
-      let
-        new = cloneLookup old cm
-        body1 = mapGlobalsIn cm.cmMap (64 + 8 * irSize body.defExpr) body.defExpr
-        deps1 = dedupeNames (map (rewriteGlobalIn cm.cmMap) deps)
-      in IrDef new ar deps1 ty (IrDefBody body.defParams body.defResultTy body1) r g sp
-
--- | 机器定义只把「接口不含动作 / 未知类型」的 direct 调用改到 clone；其它保留原版。
-buildSafeRewriteMap : List String -> CloneMap -> List IrDef -> HashMap String String
-buildSafeRewriteMap safeData cm defs =
-  foldl
-    (\tbl, d =>
-      let
-        name = irDefName d
-      in if interfaceSafe safeData d then HashMap.insert name (cloneLookup name cm) tbl else tbl
-    )
-    (HashMap.fromList [])
-    defs
-
--- | 跨 world 直呼的安全接口：签名必须存在且完全由纯可命名值组成。
---   含动作、`Opaque`、`Boxed` 或类型变量都保守视为不可跨 world。
-interfaceSafe : List String -> IrDef -> Bool
-interfaceSafe safeData d =
-  case irDefTy d of
-    Nothing => False
-    Just t => not (irTyUnsafe safeData t)
-
--- | 签名类型能否跨 world：纯数据族必须来自 `safeData`（字段不含函数 / 动作 / 不透明值），
---   且类型实参本身安全；类型变量 / Opaque / Boxed / Ref / 动作都保守视为不安全。
-irTyUnsafe : List String -> IrTy -> Bool
-irTyUnsafe safeData (IrTyVar _) = True
-irTyUnsafe safeData IrTyOpaque = True
-irTyUnsafe safeData IrTyBoxed = True
-irTyUnsafe safeData (IrTyArray a) = irTyUnsafe safeData a
-irTyUnsafe safeData (IrTyRef a) = True
-irTyUnsafe safeData (IrTyAction _) = True
-irTyUnsafe safeData (IrTyData fam args) =
-  not (memName fam safeData) || anyIrUnsafe safeData args
-irTyUnsafe safeData (IrTyFun a b) = irTyUnsafe safeData a || irTyUnsafe safeData b
-irTyUnsafe safeData _ = False
-
-anyIrUnsafe : List String -> List IrTy -> Bool
-anyIrUnsafe safeData [] = False
-anyIrUnsafe safeData (t :: rest) = irTyUnsafe safeData t || anyIrUnsafe safeData rest
-
--- | 从类型声明计算字段里不含函数 / 动作 / 不透明值 / Ref 的纯数据族（最大不动点，允许递归族）。
-export safeDataFamilies : List IrTyDecl -> List String
-safeDataFamilies decls =
-  let
-    all = map tyDeclNameOf decls
-    fuel = length decls + 2
-  in safeDataFix fuel decls all
-
-tyDeclNameOf : IrTyDecl -> String
-tyDeclNameOf (IrVariantDecl fam _ _) = fam
-tyDeclNameOf (IrRecordDecl fam _ _ _) = fam
-tyDeclNameOf (IrUnboxedDecl fam _ _) = fam
-
-tyDeclFieldTys : IrTyDecl -> List IrTy
-tyDeclFieldTys (IrVariantDecl _ _ ctors) = concatMap secondOf ctors
-tyDeclFieldTys (IrRecordDecl _ _ _ fs) = fs
-tyDeclFieldTys (IrUnboxedDecl _ _ t) = [t]
-
-safeDataFix : Int -> List IrTyDecl -> List String -> List String
-safeDataFix fuel decls safe =
-  if fuel <= 0 then
-    safe
-  else
-    let
-      next = filter (\fam => familyFieldsSafe safe fam decls) safe
-    in if length next == length safe then safe else safeDataFix (fuel - 1) decls next
-
-familyFieldsSafe : List String -> String -> List IrTyDecl -> Bool
-familyFieldsSafe safe fam decls =
-  case lookupDecl fam decls of
-    Nothing => False
-    Just d => allDeclTySafe safe (tyDeclFieldTys d)
-
-lookupDecl : String -> List IrTyDecl -> Maybe IrTyDecl
-lookupDecl _ [] = Nothing
-lookupDecl fam (d :: rest) = if tyDeclNameOf d == fam then Just d else lookupDecl fam rest
-
-allDeclTySafe : List String -> List IrTy -> Bool
-allDeclTySafe safe [] = True
-allDeclTySafe safe (t :: rest) = declTySafe safe t && allDeclTySafe safe rest
-
-declTySafe : List String -> IrTy -> Bool
-declTySafe safe (IrTyVar _) = True
-declTySafe safe IrTyOpaque = False
-declTySafe safe IrTyBoxed = False
-declTySafe safe IrTyInt = True
-declTySafe safe IrTyStr = True
-declTySafe safe IrTyBool = True
-declTySafe safe IrTyFloat = True
-declTySafe safe (IrTyArray a) = declTySafe safe a
-declTySafe safe (IrTyRef _) = False
-declTySafe safe (IrTyAction _) = False
-declTySafe safe (IrTyData fam args) =
-  memName fam safe && allDeclTySafe safe args
-declTySafe safe (IrTyFun _ _) = False
-
-rewriteSafeGlobals : HashMap String String -> IrDef -> IrDef
-rewriteSafeGlobals tbl d =
-  case d of
-    IrDef n ar deps ty body r g sp =>
-      let
-        body1 = mapGlobalsIn tbl (64 + 8 * irSize body.defExpr) body.defExpr
-        deps1 = dedupeNames (map (rewriteGlobalIn tbl) deps)
-      in IrDef n ar deps1 ty (IrDefBody body.defParams body.defResultTy body1) r g sp
-
--- | 递归改写 IR 里的全局引用；没有变化时保持结构，binder id 不动。
-mapGlobalsIn : HashMap String String -> Int -> Ir -> Ir
-mapGlobalsIn tbl fuel e =
-  if fuel <= 0 then
-    e
-  else
-    case e of
-      IrGlobal n => IrGlobal (rewriteGlobalIn tbl n)
-      IrCtor f c ty args => IrCtor f c ty (mapGlobalsList tbl (fuel - 1) args)
-      IrProj base f x ty => IrProj (mapGlobalsIn tbl (fuel - 1) base) f x ty
-      IrRecUpd base f fs ty => IrRecUpd (mapGlobalsIn tbl (fuel - 1) base) f (mapGlobalsFields tbl (fuel - 1) fs) ty
-      IrRtApp sym args => IrRtApp sym (mapGlobalsList tbl (fuel - 1) args)
-      IrCast cFrom cTo inner => IrCast cFrom cTo (mapGlobalsIn tbl (fuel - 1) inner)
-      IrLet bs rhs body => IrLet bs (mapGlobalsIn tbl (fuel - 1) rhs) (mapGlobalsIn tbl (fuel - 1) body)
-      IrLam bs rt body => IrLam bs rt (mapGlobalsIn tbl (fuel - 1) body)
-      IrApp ty f a => IrApp ty (mapGlobalsIn tbl (fuel - 1) f) (mapGlobalsIn tbl (fuel - 1) a)
-      IrTail inner => IrTail (mapGlobalsIn tbl (fuel - 1) inner)
-      IrIf c t el => IrIf (mapGlobalsIn tbl (fuel - 1) c) (mapGlobalsIn tbl (fuel - 1) t) (mapGlobalsIn tbl (fuel - 1) el)
-      IrCase ct rt sc alts => IrCase ct rt (mapGlobalsIn tbl (fuel - 1) sc) (mapGlobalsAlts tbl (fuel - 1) alts)
-      IrNatCase sc fr z su ca => IrNatCase (mapGlobalsIn tbl (fuel - 1) sc) fr (mapGlobalsAltM tbl (fuel - 1) z) (mapGlobalsAltM tbl (fuel - 1) su) (mapGlobalsAltM tbl (fuel - 1) ca)
-      IrConcatMany xs => IrConcatMany (mapGlobalsList tbl (fuel - 1) xs)
-      IrActionThunk f c u ar prim => IrActionThunk f c u ar (mapGlobalsIn tbl (fuel - 1) prim)
-      IrVar _ => e
-      IrRt _ => e
-      IrInt _ => e
-      IrStr _ => e
-      IrBool _ => e
-      IrFloatLit _ => e
-
-mapGlobalsList : HashMap String String -> Int -> List Ir -> List Ir
-mapGlobalsList tbl fuel xs =
-  if fuel <= 0 then
-    xs
-  else
-    case xs of
-      [] => []
-      x :: rest => mapGlobalsIn tbl (fuel - 1) x :: mapGlobalsList tbl (fuel - 1) rest
-
-mapGlobalsFields : HashMap String String -> Int -> List (String, Ir) -> List (String, Ir)
-mapGlobalsFields tbl fuel fs =
-  if fuel <= 0 then
-    fs
-  else
-    case fs of
-      [] => []
-      (name, x) :: rest => (name, mapGlobalsIn tbl (fuel - 1) x) :: mapGlobalsFields tbl (fuel - 1) rest
-
-mapGlobalsAlts : HashMap String String -> Int -> List IrAlt -> List IrAlt
-mapGlobalsAlts tbl fuel alts =
-  if fuel <= 0 then
-    alts
-  else
-    case alts of
-      [] => []
-      a :: rest => IrAlt a.irAltCtor a.irAltBinders (mapGlobalsIn tbl (fuel - 1) a.irAltBody) :: mapGlobalsAlts tbl (fuel - 1) rest
-
-mapGlobalsAltM : HashMap String String -> Int -> Maybe IrAlt -> Maybe IrAlt
-mapGlobalsAltM tbl fuel m =
-  if fuel <= 0 then
-    m
-  else
-    case m of
-      Nothing => Nothing
-      Just a => Just (IrAlt a.irAltCtor a.irAltBinders (mapGlobalsIn tbl (fuel - 1) a.irAltBody))
 
 -- ---------------------------------------------------------------
 -- 调用点展开
 -- ---------------------------------------------------------------
 -- | handler 安装点的全局名有两组：派发后的实际入口是 `Prelude.*Id`（`Base.Effect.Kernel.*`
---   只是库层同名入口）；两组都要认，漏网时回退 CPS 而不是生成半套协议。
+--   只是库层同名入口）；两组都要认，漏网时保留残留并由调用方在编译期拒绝而不是生成半套协议。
 --   带实例 tag 的入口只登记在 `effectHandlerNames`：它们的实参顺序是 `handleWith` 的
 --   （comp 在 ret / opH 之前），由 wrapper 内联成 `handleEffectAtId` 后才按 Id 版展开。
 effectHandlerNames : List String
@@ -1220,7 +1037,7 @@ transformClauseRes isAns fallbackTy opH0 =
                    Nothing => Nothing
                    -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
                    -- 只接纯结果；非尾 resume 的返回值就是 handler 的 answer，结果类型必须是
-                   -- 可直接返回的数据值（动作 / 函数答案仍回退 CPS）。
+                   -- 可直接返回的数据值（动作 / 函数答案不支持 direct lowering）。
                    Just rw => if rw.crUses == 0 then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing else if rw.crNonTail then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing else Just $ ClauseInfo (IrLam bs spec2 rw.crBody) False $ inlineClause rw
         _ => Nothing
     _ => Nothing
@@ -1934,8 +1751,8 @@ directDefNamesGo [] acc = reverse acc
 directDefNamesGo (d :: rest) acc =
   if defHasResidual d then directDefNamesGo rest acc else directDefNamesGo rest (irDefName d :: acc)
 
--- | 剩下任何 handler 安装入口 / 宿主效应机器原语都说明这次 lowering 不完整：
---   整程序回退 CPS，绝不产出半套协议。
+-- | 剩下任何 handler 安装入口 / 效应原语都说明这次 lowering 不完整：
+--   返回残留并由调用方在编译期拒绝，绝不产出半套协议。
 residualExpr : Ir -> Bool
 residualExpr (IrGlobal n) = isHandlerCombinator n
 residualExpr (IrRt (RtC s)) = residualContract s

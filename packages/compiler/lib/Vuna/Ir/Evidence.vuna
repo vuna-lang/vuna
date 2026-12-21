@@ -10,7 +10,8 @@
 --     （`handleConsole` 等）递归 clone / 展开；clone 体里的嵌套 handler 继续处理；
 --   * 动态 key、未知回调 / 一等 handler 值（自由函数或 动作类型 binder）、同 key
 --     阻塞 handler、多射 / 非尾恢复等无法证明安全的形状原样回退，交给后续
---     DirectEffect / CPS 的整数 keyId 帧链路径处理，绝不错误消除 handler。
+--     DirectEffect 的整数 keyId 帧链路径处理，绝不错误消除 handler；DirectEffect 无法
+--     静态降级的形状会在编译期明确拒绝。
 --
 -- 边界：只 import Base 与 `Vuna.Ir.*`；不改后端、运行时与纯函数 arity/ABI。
 module Vuna.Ir.Evidence where

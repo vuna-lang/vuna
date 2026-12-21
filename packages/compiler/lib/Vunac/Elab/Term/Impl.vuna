@@ -6594,7 +6594,7 @@ checkAppGeneralFuel fuel globals ctx ec fn args expected sp =
 -- 检查方向构造子应用的**族参数反推**（只对恒等结果索引的构造子生效）。
 --
 -- 先 `inferArgsFuel`（隐式族参数插元变量）再与期望类型统一会出问题。对字段类型依赖
--- 族参数的构造子（CPS 动作的 `(a -> ans) -> ((op : f) -> (res op -> ans) -> ans) -> ans`），
+-- 族参数的构造子（效应续延编码的 `(a -> ans) -> ((op : f) -> (res op -> ans) -> ans) -> ans`），
 -- 检查字段 lambda 时 `res`/`a` 还是元变量，`alg op k` 会要求解 `?a ≡ res op` 这类
 -- flex-flex 约束（`res` 在 λ 内才绑定）→
 -- `cannot solve metavariable (solution would escape its scope)`。

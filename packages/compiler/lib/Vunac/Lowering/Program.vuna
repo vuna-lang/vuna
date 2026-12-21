@@ -310,7 +310,7 @@ collectLamChainIn (TLam name rig slot _ body) =
 collectLamChainIn t = LamChainIn [] t Nothing
 
 -- λ 链的 IR 角色：只要有续延 λ 就是续延；否则 thunk；纯 β-redex 链是 beta；
--- 其余（用户函数 / CPS 合成）是普通值。只读 Core 侧显式 `LamOrigin`，不读类型注记精度。
+-- 其余（用户函数 / 合成续延）是普通值。只读 Core 侧显式 `LamOrigin`，不读类型注记精度。
 export data LamOriginKind(..) : Type where
   LamKindCont : LamOriginKind
   LamKindThunk : LamOriginKind
@@ -394,7 +394,7 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
             case annotTyOf env envB t of
               Just ty => Just ty
               -- 族实参不可命名（类型变量、擦除占位）时仍要留下「结果是动作」这一位：
-              -- 机器化 CPS 只按它判定 `a -> () ->{r} b`（见 Ir.Cps.isEffResultTy）。
+              -- direct lowering / Evidence 按它判定 `a -> () ->{r} b` 的动作边界。
               Nothing => effResultTyOf t
     in Vunac.Common.Check.bind (lowerTermFuel (fuel - 1) env stIds envB inner) (
         \p =>

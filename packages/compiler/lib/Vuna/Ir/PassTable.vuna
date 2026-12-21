@@ -109,37 +109,13 @@ export passSpan : PassSpec -> (Int -> a) -> a
 passSpan spec f = obsPure (passEventName spec.psName) f
 
 -- ---------------------------------------------------------------
--- IR 链（`Ir.Cps.cpsDefsMachine`）
--- ---------------------------------------------------------------
-export irCps : PassSpec
-irCps = PassSpec "ir.cps" "ir" "lower" PsProgram PcProgram True True True
-
-export irMachineHandlers : PassSpec
-irMachineHandlers = PassSpec "ir.machine.handlers" "ir" "lower" PsProgram PcProgram False True True
-
-export irMachineMark : PassSpec
-irMachineMark = PassSpec "ir.machine.mark" "ir" "mark" PsProgram PcProgram False True True
-
-export irMachineApply : PassSpec
-irMachineApply = PassSpec "ir.machine.apply" "ir" "lower" PsProgram PcProgram False True True
-
-export irMachineSteps : PassSpec
-irMachineSteps = PassSpec "ir.machine.steps" "ir" "mark" PsProgram PcProgram False True True
-
-export irTailAnnotate : PassSpec
-irTailAnnotate = PassSpec "ir.tail.annotate" "ir" "mark" PsProgram PcProgram False True True
-
-export irPasses : List PassSpec
-irPasses = [irCps, irMachineHandlers, irMachineMark, irMachineApply, irMachineSteps, irTailAnnotate]
-
--- ---------------------------------------------------------------
 -- native 链（`Target.Native.Module.build`）
 -- ---------------------------------------------------------------
-export nativeCps : PassSpec
-nativeCps = PassSpec "native.cps" "native" "lower" PsProgram PcProgram True True True
+export nativeDirect : PassSpec
+nativeDirect = PassSpec "native.direct" "native" "lower" PsProgram PcProgram True True True
 
 -- | 共享 IR 化简（`Ir.Simplify`）：known-ctor / β / 投影折叠。实现放在 IR 层，
---   native 链在 CPS 之后先跑它；wasm 接入时复用同一入口。
+--   native 链在 direct lowering 之后先跑它；wasm 接入时复用同一入口。
 export nativeIrSimplify : PassSpec
 nativeIrSimplify = PassSpec "native.ir-simplify" "native" "fold" PsTerm PcModule False True True
 
@@ -265,7 +241,7 @@ nativeDispatch = PassSpec "native.dispatch" "native" "fold" PsFunc PcModule Fals
 export nativePasses : List PassSpec
 nativePasses =
   [
-    nativeCps,
+    nativeDirect,
     nativeIrSimplify,
     nativeSpecialize,
     nativeLsr,
@@ -323,7 +299,7 @@ wasmPasses = [wasmHostRewrite, wasmPrune, wasmCps, wasmAnf, wasmTailAnnotate]
 
 -- | 全部 pass 名字（供 `--only` 校验与观测词汇表使用）。
 export allPassNames : List String
-allPassNames = map psNameOf $ append irPasses $ append nativePasses wasmPasses
+allPassNames = map psNameOf $ append nativePasses wasmPasses
 
 psNameOf : PassSpec -> String
 psNameOf spec = spec.psName
@@ -334,7 +310,7 @@ findPass name [] = Nothing
 findPass name (spec :: rest) = if spec.psName == name then Just spec else findPass name rest
 
 -- | 一步之后的 scoped 校验（`psCheckAfter`）：定义名唯一 + `IrVar` 指向语法作用域内的
--- binder。不查运行时符号契约（CPS / 机器 / 后端内部符号不在 `Ir.Runtime` 里）。返回的
+-- binder。不查运行时符号契约（direct lowering / 后端内部符号不在 `Ir.Runtime` 里）。返回的
 -- 错误带 pass 名，驱动直接把它当作该步失败。
 export checkPassAfter : PassSpec -> List IrDef -> Result Int
 checkPassAfter spec ds =

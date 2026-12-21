@@ -1054,8 +1054,7 @@ baseIntrinsics : List Intrinsic
 -- 供工具链的 stderr 报告使用；`prim_fail` 供工具链的 fuel 耗尽路径使用。
 -- 内部 cast（`visible = False`）：只由精化器插入，runtime 是恒等（不产生操作）；
 -- 运行时位置的不透明擦除依赖值靠它进出（见 docs/reference/language/effects.md §5/§6）。
--- 运行时续延：一次性 effect handler，只供 `Base.Effect.Kernel` 的包装使用；类型在源码层由 Base.Effect.Kernel 的 API 收紧，
--- 运行时表达式经 `toObj` / `fromObj` 桥接（与不透明 cast 同一套表示）。
+-- 运行时续延：一次性 effect handler，只供 `Base.Effect.Kernel` 的包装使用；类型在源码层由 Base.Effect.Kernel 的 API 收紧。
 -- 原生睡眠：微秒；真实实现是 `nanosleep`（阻塞，非忙等）。
 -- clock 族（与 effTimeUs 同族）；interp 不归约（OpNone），效果程序只 compile+run。
 -- `Base.Effect.Clock` 与工具链的 sleep 都直接使用它。
@@ -1063,7 +1062,6 @@ baseIntrinsics : List Intrinsic
 -- `+ - * /` 只作为 codegen / interp 的映射目标（源码里的 `+` 等由 Loader
 -- 换成 `Base.Class.Num` 的方法别名，精化期再特化回这四个内建），因此不再对用户源码可见。
 -- 位运算（可见：库与编译器直接用；语义见 `IntrinsicOp` 的注释与 primitives.md）。
--- 显式效应机器的装箱/拆箱（运行时恒等；见 Base.Internal.Obj）。
 baseIntrinsics =
   [
     Intrinsic RtAdd (IFun IInt (IFun IInt IInt)) OpAdd False,
@@ -1195,7 +1193,6 @@ effIntrinsics : List Intrinsic
 -- 内建 ConsoleOp 宿主打印（宿主原语叶子不在行里）。
 -- 带内建 FsOp 行的宿主原语（entry 自动预装用）。
 -- 带内建效应行的宿主原语（Clock/Env/Process/Stdin）。
--- 显式效应机器的装箱/拆箱（运行时恒等；见 Base.Effect.Kernel.Obj）。
 -- MutRef 的私有单元原语：类型 `@vuna@Cell a` 不对用户开放，
 -- 只能由精化器在 `withMutRef` 作用域里合成引用。
 -- MutArray 的私有原地数组原语：类型 `@vuna@MArray a` 不对用户开放，
@@ -1205,12 +1202,6 @@ effIntrinsics : List Intrinsic
 -- MutBuffer 的私有字节缓冲原语：类型 `@vuna@MBuffer` 不对用户开放。
 effIntrinsics =
   [
-    Intrinsic RtPrimToObj (IPi "a" $ IFun (IVar "a") $ IGlobal "Base.Effect.Kernel.Obj") OpNone False,
-    Intrinsic
-      RtPrimFromObj
-      (IPi "a" $ IFun (IGlobal "Base.Effect.Kernel.Obj") $ IVar "a")
-      OpNone
-      False,
     Intrinsic RtEffTimeUs (IActionHost IInt) OpNone True,
     Intrinsic RtPrimEffSleep (IFun IInt (IActionHost IInt)) OpNone False,
     Intrinsic RtPrimMrefNew (IPi "a" $ IFun (IVar "a") $ ICell $ IVar "a") OpNone False,
@@ -1410,8 +1401,8 @@ floatIntrinsicNames =
     "bi_ge_float"
   ]
 
--- | 效应机器原语：`perform` / `handle` / `self` 与 bracket 的 cleanup 登记。
--- 这份名单由 Lowering 用来标记 `IrShared.irSharedUsesEff`（程序是否碰到效应机器）；
+-- | 效应运行时原语：`perform` / `handle` 与 bracket 的 cleanup 登记。
+-- 这份名单由 Lowering 用来标记 `IrShared.irSharedUsesEff`（程序是否碰到效应运行时）；
 -- 不碰效应的纯程序因此不会命中它。
 export effIntrinsicNames : List String
 effIntrinsicNames =

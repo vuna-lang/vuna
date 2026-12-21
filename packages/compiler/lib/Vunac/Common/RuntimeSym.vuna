@@ -35,8 +35,6 @@ export data IrRtContractSym(..) : Type where
   RtStrSubstring : IrRtContractSym
   RtStrShow : IrRtContractSym
   RtErase : IrRtContractSym
-  RtPrimToObj : IrRtContractSym
-  RtPrimFromObj : IrRtContractSym
   RtNatAdd : IrRtContractSym
   RtNatSub : IrRtContractSym
   RtNatMul : IrRtContractSym
@@ -229,8 +227,6 @@ irRtContractSymText RtStrAt = "strAt"
 irRtContractSymText RtStrSubstring = "strSubstring"
 irRtContractSymText RtStrShow = "strShow"
 irRtContractSymText RtErase = "prim_erase"
-irRtContractSymText RtPrimToObj = "@vuna@prim@toObj"
-irRtContractSymText RtPrimFromObj = "@vuna@prim@fromObj"
 irRtContractSymText RtNatAdd = "natAdd"
 irRtContractSymText RtNatSub = "natSub"
 irRtContractSymText RtNatMul = "natMul"
@@ -426,8 +422,6 @@ rtTargetSupportOf RtStrAt = RtSupportAll
 rtTargetSupportOf RtStrSubstring = RtSupportAll
 rtTargetSupportOf RtStrShow = RtSupportAll
 rtTargetSupportOf RtErase = RtSupportAll
-rtTargetSupportOf RtPrimToObj = RtSupportAll
-rtTargetSupportOf RtPrimFromObj = RtSupportAll
 rtTargetSupportOf RtNatAdd = RtSupportAll
 rtTargetSupportOf RtNatSub = RtSupportAll
 rtTargetSupportOf RtNatMul = RtSupportAll
