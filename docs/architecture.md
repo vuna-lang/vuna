@@ -46,9 +46,10 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，只有 Base handler 能关闭；用户面是
 `Base.Effect.*` 标签 + handler。native 运行时带单线程 fiber 调度器与 GC。
 native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态 handler / evidence
-绑定，`DirectEffect` 再把可证明的 tail-resumptive handler 降成 direct 原语（含 answer-row
-与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler 直接报编译期错误，不再
-回退到其他执行机器。效应续延是一次性的：二次 resume 是错误，当前不支持多射续延。
+绑定，`DirectEffect` 再把可证明的 tail-resumptive / abort handler 降成 direct 原语（含
+answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler
+直接报编译期错误，不再回退到其他执行机器。效应续延是一次性的：二次 resume 是错误，
+当前不支持多射续延。
 
 ## 自举
 
