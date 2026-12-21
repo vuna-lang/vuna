@@ -706,8 +706,13 @@ cleanupFix fuel instrs =
     in if length once == length instrs then once else cleanupFix (fuel - 1) once
 
 cleanupOnce : List Instr -> List Instr
-cleanupOnce [] = []
-cleanupOnce (i :: rest) =
+cleanupOnce instrs = List.reverse (cleanupOnceGo instrs [])
+
+-- | 尾递归 accumulator 实现（acc 为逆序结果）：大函数的指令表很长，逐项非尾递归
+--   会把自举编译器的自带栈打穿。
+cleanupOnceGo : List Instr -> List Instr -> List Instr
+cleanupOnceGo [] acc = acc
+cleanupOnceGo (i :: rest) acc =
   case rest of
     next :: more =>
       case (i, next) of
@@ -715,62 +720,67 @@ cleanupOnce (i :: rest) =
         -- 紧跟的 `add d, c` 再并进位移。只对 2/3/5/9 倍（scale 1/2/4/8）动手。
         ((IOp (IMov (OpReg d) (OpReg s))), (IOp (IBinReg "imul" dst (OpImm k)))) =>
           if not (sameReg d dst) then
-            i :: cleanupOnce rest
+            cleanupOnceGo rest (i :: acc)
           else
             case leaScaleOf k of
               Just scale =>
                 case more of
-                  ((IOp (IBinReg "add" dst (OpImm c)))) :: tail => if sameReg dst d && immFits32 c then (IOp (ILeaScale d s scale c)) :: cleanupOnce tail else (IOp (ILeaScale d s scale 0)) :: cleanupOnce rest
-                  _ => (IOp (ILeaScale d s scale 0)) :: cleanupOnce more
-              Nothing => i :: cleanupOnce rest
+                  ((IOp (IBinReg "add" dst (OpImm c)))) :: tail =>
+                    if sameReg dst d && immFits32 c then
+                      cleanupOnceGo tail ((IOp (ILeaScale d s scale c)) :: acc)
+                    else
+                      cleanupOnceGo rest ((IOp (ILeaScale d s scale 0)) :: acc)
+                  _ => cleanupOnceGo more ((IOp (ILeaScale d s scale 0)) :: acc)
+              Nothing => cleanupOnceGo rest (i :: acc)
         ((IOp (IBinReg "imul" dst (OpImm k))), (IOp (IBinReg "add" dst2 (OpImm c)))) =>
           case leaScaleOf k of
             Just scale =>
               if sameReg dst dst2 && immFits32 c then
-                (IOp (ILeaScale dst dst scale c)) :: cleanupOnce more
+                cleanupOnceGo more ((IOp (ILeaScale dst dst scale c)) :: acc)
               else
-                i :: cleanupOnce rest
-            Nothing => i :: cleanupOnce rest
+                cleanupOnceGo rest (i :: acc)
+            Nothing => cleanupOnceGo rest (i :: acc)
         ((IOp (IBinReg "imul" d (OpImm k))), _) =>
           case leaScaleOf k of
-            Just scale => (IOp (ILeaScale d d scale 0)) :: cleanupOnce rest
-            Nothing => i :: cleanupOnce rest
+            Just scale => cleanupOnceGo rest ((IOp (ILeaScale d d scale 0)) :: acc)
+            Nothing => cleanupOnceGo rest (i :: acc)
         -- `and dst, 0xFFFF_FFFF`：`and r64, imm32` 编码不了 4G-1，改用一次 32 位写
         -- （`mov dst32, dst32`）——写低 32 位并零扩展，等价且更短。
         ((IOp (IMov (OpReg m) (OpImm mask))), (IOp (IBinReg "and" dst (OpReg src)))) =>
           if sameReg src m && not (sameReg dst m) && mask == 4294967295 then
-            (IOp (ITrunc32 dst)) :: cleanupOnce more
+            cleanupOnceGo more ((IOp (ITrunc32 dst)) :: acc)
           else
-            i :: cleanupOnce rest
+            cleanupOnceGo rest (i :: acc)
         ((IOp (IMov (OpReg Rax) (OpImm k))), (IOp (IMov (OpReg r) (OpReg Rax)))) =>
           if sameReg r Rax then
-            i :: cleanupOnce rest
+            cleanupOnceGo rest (i :: acc)
           else if raxSafeAfter more then
-            (IOp (IMov (OpReg r) (OpImm k))) :: cleanupOnce more
+            cleanupOnceGo more ((IOp (IMov (OpReg r) (OpImm k))) :: acc)
           else
-            i :: cleanupOnce rest
+            cleanupOnceGo rest (i :: acc)
         ((IOp (IMov (OpReg Rax) (OpMem (PtrRef base off)))), (IOp (IMov (OpReg r) (OpReg Rax)))) =>
           if sameReg r Rax then
-            i :: cleanupOnce rest
+            cleanupOnceGo rest (i :: acc)
           else if raxSafeAfter more then
-            (IOp (IMov (OpReg r) (OpMem (PtrRef base off)))) :: cleanupOnce more
+            cleanupOnceGo more ((IOp (IMov (OpReg r) (OpMem (PtrRef base off)))) :: acc)
           else
-            i :: cleanupOnce rest
+            cleanupOnceGo rest (i :: acc)
         ((IOp (IMov (OpReg Rax) (OpReg r))), (IOp (ICmp (OpReg Rax) (OpImm k)))) =>
           if isCalleeSaved r && raxSafeAfter more then
-            (IOp (ICmp (OpReg r) (OpImm k))) :: cleanupOnce more
+            cleanupOnceGo more ((IOp (ICmp (OpReg r) (OpImm k))) :: acc)
           else
-            i :: cleanupOnce rest
+            cleanupOnceGo rest (i :: acc)
         ((IOp (IMov (OpReg Rax) (OpReg r))), (IOp (ITest Rax Rax))) =>
           if isCalleeSaved r && raxSafeAfter more then
-            (IOp (ITest r r)) :: cleanupOnce more
+            cleanupOnceGo more ((IOp (ITest r r)) :: acc)
           else
-            i :: cleanupOnce rest
+            cleanupOnceGo rest (i :: acc)
         ((IOp (IMov (OpReg r1) (OpReg r2))), _) =>
-          if sameReg r1 r2 then cleanupOnce rest else i :: cleanupOnce rest
-        ((IOp (ICmp (OpReg r) (OpImm 0))), _) => (IOp (ITest r r)) :: cleanupOnce rest
-        _ => i :: cleanupOnce rest
-    [] => [i]
+          if sameReg r1 r2 then cleanupOnceGo rest acc else cleanupOnceGo rest (i :: acc)
+        ((IOp (ICmp (OpReg r) (OpImm 0))), _) =>
+          cleanupOnceGo rest ((IOp (ITest r r)) :: acc)
+        _ => cleanupOnceGo rest (i :: acc)
+    [] => i :: acc
 
 -- | 折叠掉 rax 的旧值后它是否可以丢：后续在写 rax 之前不能读它。
 --   switch 的 `mov rax, [table+rax*8]` 会读 rax，必须拦住。
