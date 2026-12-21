@@ -268,6 +268,43 @@ liveFix fuel labels tableSuccs blocks uses defs live =
     in if secondOf p then liveFix (fuel - 1) labels tableSuccs blocks uses defs (firstOf p) else Just (firstOf p)
 
 -- ---------------------------------------------------------------
+-- 调用点之后的活跃槽
+-- ---------------------------------------------------------------
+-- | 每个 `ICall l` 指令之后仍然活跃的帧槽偏移（升序）。显式堆栈降级用它只保存续点
+--   需要的槽；不动点不收敛时返回 `Nothing`，调用方退回保存全部槽。
+export liveOutsAtCalls : List Instr -> Maybe (List (String, List Int))
+liveOutsAtCalls instrs =
+  let
+    blocks = blocksOf instrs
+    labels = labelMapOf blocks
+    tableSuccs = tableTargetsOf blocks labels
+    uses = map blockUses blocks
+    defs = map blockDefs blocks
+    init = HashMap.fromList $ map (\p => (firstOf p, [])) $ zipIdxFrom 0 blocks
+  in case liveFix 64 labels tableSuccs blocks uses defs init of
+       Nothing => Nothing
+       Just live => Just (concatMap (blockLiveOuts labels tableSuccs live) (zipIdxFrom 0 blocks))
+
+blockLiveOuts : HashMap String Int -> List Int -> HashMap Int (List Int) -> (Int, Block) -> List (String, List Int)
+blockLiveOuts labels tableSuccs live p =
+  let
+    i = firstOf p
+    b = secondOf p
+    out = succLive labels tableSuccs live i b
+  in scanLiveOuts (reverse (blkInstrs b)) out
+
+scanLiveOuts : List Instr -> List Int -> List (String, List Int)
+scanLiveOuts [] _ = []
+scanLiveOuts (i :: rest) after =
+  let
+    here =
+      case i of
+        ICall l => [(l, after)]
+        _ => []
+    before = mergeUnion (instrSlotReads i) (mergeDiff after (instrSlotWrites i))
+  in append here (scanLiveOuts rest before)
+
+-- ---------------------------------------------------------------
 -- 循环携带的槽
 -- ---------------------------------------------------------------
 -- | 块内「先读后写」的槽：写在读之前的槽不算入口活（块级并集会把迭代内临时也高估成
