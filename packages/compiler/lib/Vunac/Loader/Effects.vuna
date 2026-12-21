@@ -5,7 +5,7 @@
 --
 -- 结果索引族 `capitalize(effect) ++ "Op" : Type -> Type` 的构造子与 sender 按操作表逐一生成：
 -- `fun print : String -> Nat` → `Print : String -> ConsoleOp Nat` 与
--- `print : {r : Row} -> String -> Eff (EffLabel ConsoleOp :: r) Nat`。
+-- `print : {r : Row} -> String -> () ->{ConsoleOp | r} Nat`。
 module Vunac.Loader.Effects where
 
 import Base

@@ -6,7 +6,7 @@
 -- `chrome://tracing` / Perfetto，或经 `vuna dev obs convert` 换算成 `.cpuprofile` /
 -- speedscope / folded。
 --
--- 叶子原语都是**纯函数**（返回 `Int` 或 `Bool`，无 `Eff`）：深部纯函数照样能埋探针，
+-- 叶子原语都是**纯函数**（返回 `Int` 或 `Bool`，无动作）：深部纯函数照样能埋探针，
 -- 不需要把签名 effect 化；开关是 ambient 运行时配置，与文本日志 `log!` 同形态。
 --
 -- 开关、成本纪律与事件词汇表见 `docs/reference/tooling/observability.md`。
@@ -42,12 +42,12 @@ obsCounter name value = @vuna@obs@counter name value
 export obsMark : String -> Int
 obsMark name = @vuna@obs@mark name
 
--- | 开始一个 `Eff` 跨度：返回 token（关闭时为 0）。与 `obsSpanEnd` 配对；因为
--- `Eff` 动作不能被纯 thunk 包住，跨度边界需要在执行期记录（`obsSpanEff`）。
+-- | 开始一个动作跨度：返回 token（关闭时为 0）。与 `obsSpanEnd` 配对；因为
+-- 动作不能被纯 thunk 包住，跨度边界需要在执行期记录（`obsSpanEff`）。
 export obsSpanBegin : String -> String -> Int
 obsSpanBegin name cat = @vuna@obs@spanBegin name cat
 
--- | 结束一个 `Eff` 跨度：按 token 找开始时间并写 `ph:"X"` 事件；未知/0 token 静默返回 0。
+-- | 结束一个动作跨度：按 token 找开始时间并写 `ph:"X"` 事件；未知/0 token 静默返回 0。
 export obsSpanEnd : Int -> Int
 obsSpanEnd tok = @vuna@obs@spanEnd tok
 
@@ -64,9 +64,9 @@ obsSpan name cat f = @vuna@obs@span name cat f
 export obsSpanP : String -> (Int -> a) -> a
 obsSpanP name f = obsSpan name "vuna.user" f
 
--- | 包住一个 `Eff` 动作的跨度：begin → action → end，`finally` 保证 abort 路径也结束
+-- | 包住一个动作的跨度：begin → action → end，`finally` 保证 abort 路径也结束
 -- 跨度。用于缓存读写 / 文件段落这类「动作本身就是工作单元」的边界。
-export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> Eff r a ->{ | r} a
+export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> ( () ->{ | r} a ) ->{ | r} a
 obsSpanEff name cat action =
   let
     tok = (obsSpanBegin name cat)

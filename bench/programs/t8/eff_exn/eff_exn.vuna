@@ -2,17 +2,17 @@
 -- release 在两条路径上都恰好执行一次。每轮 3–4 次 perform（catchExn / tryWith /
 -- bracketExn 各一次；抛出路径多一次 throwExn），测 tryWith / catchExn / bracketExn 与 cleanup 的成本。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Base.Effect.ScopedError as EffExn
 import Base.Data.Nat as Nat
 import Base.Data.Result
 
-release : {r : Row} -> MutRef Int -> Eff (MutOp :: r) Int
+release : {r : Row} -> MutRef Int -> (() ->{MutOp | r} Int)
 release counter = MutRef.modify counter (\c => c + 1) >> pure 0
 
-step : {r : Row} -> MutRef Int -> Nat -> Int -> Eff (MutOp :: EffLabel ExnOp :: r) Int
+step : {r : Row} -> MutRef Int -> Nat -> Int -> (() ->{MutOp, ExnOp | r} Int)
 step counter 0 acc = pure acc
 step counter (Succ m) acc =
   do

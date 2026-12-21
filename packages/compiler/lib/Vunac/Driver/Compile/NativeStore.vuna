@@ -24,7 +24,7 @@ import Base.Effect.Fs as EffFs
 
 -- | native 产物的 codec 版本段。
 export nativeUnitObjectCodec : String
-nativeUnitObjectCodec = "native-unit 2"
+nativeUnitObjectCodec = "native-unit 3"
 
 -- | 帧 codec（常量；输入摘要与模块键都在载荷里）。
 export nativeUnitCodecOf : String
@@ -39,35 +39,35 @@ export nativeUnitTagOf : String -> String
 nativeUnitTagOf identity = "${nativeUnitTagDomain}/${hashHex identity}"
 
 -- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
-nativeBaseDirEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
-nativeBaseDirEff ctx m =
+nativeBaseDirAction : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
+nativeBaseDirAction ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
-    Just root => pkgStateDirEff (rootPkgDir root)
-    Nothing => pkgStateDirEff (contextDir ctx)
+    Just root => pkgStateDirAction (rootPkgDir root)
+    Nothing => pkgStateDirAction (contextDir ctx)
 
 -- | 模块 native 产物目录（读路径，不创建）。
-export nativeUnitDirEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
-nativeUnitDirEff ctx m =
+export nativeUnitDirAction : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
+nativeUnitDirAction ctx m =
   let
-    state = nativeBaseDirEff ctx m
+    state = nativeBaseDirAction ctx m
   in (pkgNativeDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 模块 native 产物文件（读路径，不创建）。
 export nativeUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
 nativeUnitPathEff ctx m =
   let
-    dir = nativeUnitDirEff ctx m
+    dir = nativeUnitDirAction ctx m
   in "${dir}/${modulePathOf m.cmName}.s"
 
 -- | 本包模块 native 产物文件（写路径：创建目录）。
 export ownNativeUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
 ownNativeUnitPathEff ctx m =
   let
-    state = ensurePkgStateDirEff (contextDir ctx)
+    state = ensurePkgStateDirAction (contextDir ctx)
   in let
       path = "${pkgNativeDirOf (scopedStateDir state) m.cmPkgKey}/${modulePathOf m.cmName}.s"
     in let
-      _ = ensureDirEff (strLength path + 2) (parentOfPath path)
+      _ = ensureDirAction (strLength path + 2) (parentOfPath path)
     in path
 
 -- | 当前编译器身份的帧 tag。
@@ -96,7 +96,7 @@ readNativeUnitEff ctx m =
   let
     path = nativeUnitPathEff ctx m
     tag = currentNativeTagEff
-  in obsSpanEff "vuna.cache.lookup" "vuna.cache" (
+  in obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
         let
           exists = fsFileExists path
         in if exists then
@@ -113,5 +113,5 @@ writeNativeUnitEff ctx m cache =
   let
     path = ownNativeUnitPathEff ctx m
     tag = currentNativeTagEff
-  in obsSpanEff "vuna.cache.write" "vuna.cache"
-      $ storeWriteIfChangedEff tag nativeUnitCodecOf path (encTop encUnitCache cache)
+  in obsSpanEff "vuna.cache.write" "vuna.cache" (\_ =>
+      storeWriteIfChangedEff tag nativeUnitCodecOf path (encTop encUnitCache cache))

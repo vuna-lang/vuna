@@ -94,7 +94,7 @@ processErrorText (ProcessTooManyChildren p) = "process: ${p}: too many concurren
 processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ProcessOp`。
-export handleProcess : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> Eff ((EffLabel ProcessOp) :: r) a ->{ | r} b
+export handleProcess : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel ProcessOp) :: r} a ) ->{ | r} b
 handleProcess ret opH comp = handleEffectAt (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" ret opH comp
 
 -- | 内部：以 `onExit` 决定 `SelfExit c` 语义的宿主操作解释——真实路径传 `exit`（进程结束、不返回），观察路径传 `pure`（退出码交给续延）。answer 行是宿主行。
@@ -159,7 +159,7 @@ processOpHIOWith i op k =
       in if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "resize" ok else k n
 
 -- | 宿主 handler：由调用方传入 `onExit`，结果行删除 `ProcessOp`，answer 是宿主行动作。
-export handleProcessHostWith : {a : Type} -> {r : Row} -> Eff (EffLabel ProcessOp :: r) a ->{ | r} (Eff [HostOp] a)
+export handleProcessHostWith : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ | r} (( () ->{HostOp} a ))
 handleProcessHostWith comp =
   handleEffectAt (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (\a => pure a) processOpHIOWith comp
 
@@ -232,13 +232,13 @@ processOpHIOWithHost i op k =
         ok = processHostStatus
       in if ok /= 0 then processFail (processErrorOfCode "resize" ok) else k n
 
--- | 带行的宿主 handler（`onExit` 由调用方给出）：删掉 `ProcessOp`，answer 是 `Eff [ProcessErrorOp]`（不导出）。
-handleProcessHostWithHost : {a : Type} -> {r : Row} -> Eff (EffLabel ProcessOp :: r) a ->{ | r} (Eff [ProcessErrorOp] a)
+-- | 带行的宿主 handler（`onExit` 由调用方给出）：删掉 `ProcessOp`，answer 是 `() ->{ProcessErrorOp} a`（不导出）。
+handleProcessHostWithHost : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ | r} (( () ->{ProcessErrorOp} a ))
 handleProcessHostWithHost comp =
   handleEffectAt (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (\a => pure a) processOpHIOWithHost comp
 
 -- | entry 自动预装用（泛化 r）：真实退出路径 `SelfExit` 走 `@vuna@prim_eff_exit_process_host`，失败收口行 `ProcessErrorOp` 接到行尾。
-runProcessHost : {r : Row} -> {a : Type} -> Eff (EffLabel ProcessOp :: r) a -> Eff (rowExtend r [ProcessErrorOp]) a
+runProcessHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) -> ( () ->{ | rowExtend r [ProcessErrorOp]} a )
 runProcessHost comp = joinEff (handleProcessHostWithHost comp)
 
 -- | 内部：`runProcessError` 的成功侧 `ret`——值包装成 `Ok`。
@@ -252,20 +252,20 @@ processErrorOpHR i op _ =
     ProcessFail e => Err (processErrorText e)
 
 -- | 把进程启动失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `ProcessErrorOp`。
-export runProcessError : {a : Type} -> {r : Row} -> Eff (EffLabel ProcessErrorOp :: r) a ->{ | r} (Result a)
+export runProcessError : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} (Result a)
 runProcessError comp =
   handleEffectAt (EffLabel ProcessErrorOp) "Base.Effect.Process.ProcessErrorOp" processErrorRet processErrorOpHR comp
 
 -- | worker / 子计算用：安装默认实例的真实 handler（`SelfExit` 走真实退出），启动失败收成 `Result`。
 -- | worker / 子计算用：删掉 `ProcessOp`，启动失败收成 `Err`（结果行不变）。
-export runProcessIn : {r : Row} -> {a : Type} -> Eff (EffLabel ProcessOp :: r) a ->{ | r} (Result a)
+export runProcessIn : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ | r} (Result a)
 runProcessIn comp =
   let
     inner = handleProcessHostWithHost comp
   in raise (runProcessError inner)
 
 -- | entry 预装的失败收口：打印诊断并以退出码 1 结束（不导出）。
-runProcessErrorHost : {r : Row} -> {a : Type} -> Eff (EffLabel ProcessErrorOp :: r) a ->{ | r} a
+runProcessErrorHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a
 runProcessErrorHost comp =
   let
     res = runProcessError comp

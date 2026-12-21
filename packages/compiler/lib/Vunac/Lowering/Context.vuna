@@ -83,7 +83,7 @@ lwDefBodyOf name env =
     Just d => dtDefBody d
     Nothing => Nothing
 
--- | 顶层名（含 class 选择子）的类型项：Eff 返回函数的 token ABI 用它判定。
+-- | 顶层名（含 class 选择子）的类型项：动作返回函数的 token ABI 用它判定。
 export lwGlobalTyOf : String -> LwEnv -> Maybe Term
 lwGlobalTyOf name env = HashMap.lookup name env.lwGlobals
 

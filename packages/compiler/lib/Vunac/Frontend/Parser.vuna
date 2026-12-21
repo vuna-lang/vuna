@@ -2377,29 +2377,27 @@ parseArrowRowCod fuel st =
             )
       )
 
--- | 行条目：逗号分隔的点号名，后面可跟开行尾 `| <尾变量>`；空 `{}` 与 `{ | r}` 合法。
+-- | 行条目：逗号分隔的条目表达式，后面可跟开行尾 `| <尾表达式>`；空 `{}` 与 `{ | r}` 合法。
 parseArrowRowEntries : Int -> PState -> List Expr -> Check (List Expr, Maybe Expr, PState)
 parseArrowRowEntries fuel st acc =
   if fuel <= 0 then
     icFuel "parser"
   else if atSym st "|" then
-    parseArrowRowTail st acc
+    parseArrowRowTail fuel st acc
   else if atSym st "}" then
     OkC (reverse acc, Nothing, st)
   else
-    Vunac.Common.Check.step (expectDottedIdent st) (
-        \name, st1 =>
-          let
-            entry = EVar name $ detachedNodeRef $ spanOf st st1
-          in if atSym st1 "," then Vunac.Common.Check.bind (expectSym st1 ",") (\st2 => parseArrowRowEntries (fuel - 1) st2 (entry :: acc)) else if atSym st1 "|" then parseArrowRowTail st1 (entry :: acc) else OkC (reverse (entry :: acc), Nothing, st1)
+    Vunac.Common.Check.step (parseExpr (fuel - 1) st) (
+        \entry, st1 =>
+          if atSym st1 "," then Vunac.Common.Check.bind (expectSym st1 ",") (\st2 => parseArrowRowEntries (fuel - 1) st2 (entry :: acc)) else if atSym st1 "|" then parseArrowRowTail (fuel - 1) st1 (entry :: acc) else OkC (reverse (entry :: acc), Nothing, st1)
       )
 
--- | 开行尾：`| <点号名>`（行变量）。
-parseArrowRowTail : PState -> List Expr -> Check (List Expr, Maybe Expr, PState)
-parseArrowRowTail st acc =
+-- | 开行尾：`| <行表达式>`（行变量 / `rowRestrict e r` 等行项）。
+parseArrowRowTail : Int -> PState -> List Expr -> Check (List Expr, Maybe Expr, PState)
+parseArrowRowTail fuel st acc =
   Vunac.Common.Check.bind
     (expectSym st "|")
-    (\st1 => Vunac.Common.Check.step (expectDottedIdent st1) (\name, st2 => OkC (reverse acc, Just (EVar name $ detachedNodeRef $ spanOf st1 st2), st2)))
+    (\st1 => Vunac.Common.Check.step (parseExpr (fuel - 1) st1) (\tail, st2 => OkC (reverse acc, Just tail, st2)))
 
 -- | 与列表字面量同形的行表达式（`Nil` / `::` 保留名）；开行尾单列在 `tail`。
 arrowRowListExpr : NodeRef -> List Expr -> Maybe Expr -> Expr

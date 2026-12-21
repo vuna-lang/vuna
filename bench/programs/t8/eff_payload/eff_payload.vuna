@@ -1,7 +1,7 @@
 -- 效应基准：自定义 op 携带三字段 record，handler 投影字段后 resume；测带 payload 的
 -- perform/resume 成本。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 newtype Span where
@@ -12,7 +12,7 @@ newtype Span where
 effect span
   fun askSpan : Span -> Int
 
-loop : Nat -> Int -> Eff [SpanOp] Int
+loop : Nat -> Int -> (() ->{SpanOp} Int)
 loop 0 acc = pure acc
 loop (Succ m) acc =
   do

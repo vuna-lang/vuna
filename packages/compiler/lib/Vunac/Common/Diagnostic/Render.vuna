@@ -272,7 +272,7 @@ headerOf lang d =
   else
     "${severityName d.diagSeverity}[${d.diagCode}]: ${msg}"
 
--- `lang` 只是显式参数（`en` / `zh`）：没有 ambient 语言状态；片段读取是 Eff。
+-- `lang` 只是显式参数（`en` / `zh`）：没有 ambient 语言状态；片段读取是动作。
 export renderHuman : {r : Row} -> String -> Diagnostic ->{FsOp | r} String
 renderHuman lang d =
   let

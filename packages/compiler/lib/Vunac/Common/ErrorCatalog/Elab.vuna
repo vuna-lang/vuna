@@ -627,7 +627,7 @@ tcTemplate TC_DebugConstructInRelease =
   "<0> is only available in debug builds (remove it before a release build)"
 tcTemplate TC_MainArity = "main must not take parameters (got <0>)"
 tcTemplate TC_MainEntryUnsupported =
-  "main must be an `Eff r a` action or a one-argument `Unit` function `() ->{r} a` (got <0>)"
+  "main must be an action `() ->{r} a` or a one-argument `Unit` function (got <0>)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
 tcDesc : TcCode -> String
@@ -720,7 +720,7 @@ tcDesc TC_LinearFieldNeedsLinearFamily = "非线性族的字段不能是线性�
 tcDesc TC_UnhandledEffects = "效果运行入口仍有未处理效应（行必须为 Nil）"
 tcDesc TC_EffectRowMismatch = "效应行不匹配（多出标签、未解行尾或纯位置含动作）"
 tcDesc TC_StructRowBadEntry = "Struct 行的条目必须是 Field entry"
-tcDesc TC_EffRowBadEntry = "Eff / 箭头行的条目必须是 effect 或 marker entry"
+tcDesc TC_EffRowBadEntry = "动作 / 箭头行的条目必须是 effect 或 marker entry"
 tcDesc TC_DuplicateField = "字段名重复"
 tcDesc TC_StructRowNotClosed = "结构记录的行不是闭行"
 tcDesc TC_StructTypeExpected = "需要 Struct 类型"
@@ -728,7 +728,7 @@ tcDesc TC_StructLiteralNeedsType = "结构记录字面量需要已知的 Struct 
 tcDesc TC_DebugConstructInRelease = "release 构建里使用 assert、todo 等 debug-only 构造"
 tcDesc TC_MainArity = "main 带形参（入口必须零参）"
 tcDesc TC_MainEntryUnsupported =
-  "入口 main 的形状必须是 `Eff r a` 动作或单参数 Unit 函数 `() ->{r} a`"
+  "入口 main 的形状必须是动作 `() ->{r} a` 或单参数 Unit 函数"
 tcDesc TC_EffResFamilyMissing = "找不到效应结果族"
 tcDesc TC_EffectDeclUnsupported = "effect 声明使用了当前不支持的形式"
 tcDesc TC_AmbiguousCtor = "构造子歧义：存在多个候选"

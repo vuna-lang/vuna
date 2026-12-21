@@ -49,7 +49,7 @@ lockOps : LockOps [TEnv.TestActionOp, TEnv.TestEnv]
 lockOps = MkLockOps Action.makeDirExclusive Action.sleepMicros Action.removeTree Action.ensureDir
 
 -- | 在构建桶锁内执行动作；正常路径释放锁。
-export withBuildLock : {a : Type} -> String -> Eff [TEnv.TestActionOp, TEnv.TestEnv] a ->{TEnv.TestActionOp, TEnv.TestEnv} a
+export withBuildLock : {a : Type} -> String -> (() ->{TEnv.TestActionOp, TEnv.TestEnv} a) ->{TEnv.TestActionOp, TEnv.TestEnv} a
 withBuildLock = Lock.withBuildLock lockOps
 
 -- | 跑 `build.sh`，产物名固定为 `prog`（native 脚本按参数输出到当前目录）。

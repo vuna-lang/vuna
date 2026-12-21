@@ -1832,12 +1832,38 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
 elabFunDefIn : List (String, Term) -> Ctx -> Ec -> List (List Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 elabFunDefIn globals ctx0 ec [] expected sp = tcErr0 sp FunctionNoClauses
 elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
-  if allVarPats pats then
-    obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)
-  else
-    elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
+  let
+    keepDirect = ecIsDirect ec
+    keepRows = ecDirectRowsOf ec
+    restore r =
+      (firstOf r, ecSetDirectRows (ecSetDirect (secondOf r) keepDirect) keepRows)
+  in case actionRowAndResult (forceVal ec expected) of
+    Just p =>
+      if isActionUnitPatterns pats then
+        Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 (ecSetDirect (ecAddDirectRow ec (firstOf p)) True) [] body expected sp)) (\r => OkC (restore r))
+      else if allVarPats pats then
+        Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
+      else
+        elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
+    Nothing =>
+      if allVarPats pats then
+        Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
+      else
+        elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
 elabFunDefIn globals ctx0 ec clauses expected sp =
   elabFunDefMulti globals ctx0 ec clauses expected sp
+
+actionRowAndResult : Value -> Maybe (Value, Value)
+actionRowAndResult (VNeutral (NGlobal g (r :: a :: _))) =
+  if g == actionTypeName then Just (r, a) else Nothing
+actionRowAndResult _ = Nothing
+
+isActionUnitPatterns : List Pat -> Bool
+isActionUnitPatterns [] = True
+isActionUnitPatterns [PWild _] = True
+isActionUnitPatterns [PVar "_" _] = True
+isActionUnitPatterns [PCon c [] _] = c == unitCtorName || lastSeg c == "MkUnit"
+isActionUnitPatterns _ = False
 
 -- | 多个 clause / 方程左端模式的精化入口（MULTI / CHECKDEF 打点）。
 -- 索引族 / 未知族的 clause 有用性需要**第一列的可达构造子集合**（名字集合不够：

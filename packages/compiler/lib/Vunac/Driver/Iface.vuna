@@ -22,7 +22,7 @@
 -- 读侧只读帧头就能判断（tag / codec / 长度之外）这份产物是不是当前输入 + 当前编译器的
 -- 产物；不匹配即按 miss 处理。写侧只写内容变化的模块。
 --
--- 效果显式化：接口对象的读、写、存在性探测全部显式在 `Eff r` 里；纯构造
+-- 效果显式化：接口对象的读、写、存在性探测全部显式在 `() ->{r} a` 里；纯构造
 -- （接口哈希、覆盖性检查、布局计算）保持纯函数。
 module Vunac.Driver.Iface where
 
@@ -344,7 +344,7 @@ mergeDefLocsFrom (Just old) mi =
 -- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
 -- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
 ifaceHashVersion : String
-ifaceHashVersion = "vuna-iface-hash 21 (direct arrow row)"
+ifaceHashVersion = "vuna-iface-hash 22 (action arrow row)"
 
 -- ---------------------------------------------------------------
 -- 哈希：接口身份需要强哈希，不能用通用容器哈希

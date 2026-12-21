@@ -151,7 +151,7 @@ checkPackageAt dir =
 export isPackageDir : {r : Row} -> String ->{FsOp | r} Bool
 isPackageDir path =
   let
-    isDir = pathExistsDirEff path
+    isDir = pathExistsDirAction path
   in if not isDir then
       pure False
     else
@@ -160,8 +160,8 @@ isPackageDir path =
       in hasManifest
 
 -- | 内部：路径存在且是目录。
-pathExistsDirEff : {r : Row} -> String ->{FsOp | r} Bool
-pathExistsDirEff path =
+pathExistsDirAction : {r : Row} -> String ->{FsOp | r} Bool
+pathExistsDirAction path =
   let
     exists = fsFileExists path
   in if not exists then False else fsIsDirectory path

@@ -636,7 +636,7 @@ moduleVisibleTo roots importerPkg m =
     Nothing => True
     Just root => rootAllows importerPkg root (moduleNameOf m)
 
--- 模块根候选的**存在性探测**是宿主动作，显式在 `Eff []` 里；
+-- 模块根候选的**存在性探测**是宿主动作，显式在 `() ->{}` 里；
 -- 可见性判定与候选分类保持纯。
 export collectModuleFiles : {r : Row} -> List Root -> String -> String -> List (String, Root) -> List String ->{FsOp | r} (List (String, Root), List String)
 collectModuleFiles [] name importerPkg allowed hidden = pure (reverse allowed, reverse hidden)

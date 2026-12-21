@@ -20,12 +20,12 @@ import Vunac.Lowering.Context
 -- ---------------------------------------------------------------
 -- 入口（main 钩子）的已决策形态
 -- ---------------------------------------------------------------
--- 判据：main 是动作（`Eff r a`）还是普通值；动作再按行收集
+-- 判据：main 是动作（`() ->{r} a`）还是普通值；动作再按行收集
 -- 内建宿主 handler（行顺序：后出现的包在外层）。
 actionResultTyIn : Term -> Maybe (String, Term)
 actionResultTyIn (TApp (TApp fn row _ _sp) arg _ _sp2) =
   case fn of
-    TGlobal g => if g == effTypeName then Just ("eff", arg) else Nothing
+    TGlobal g => if g == actionTypeName then Just ("eff", arg) else Nothing
     _ => Nothing
 actionResultTyIn _ = Nothing
 
@@ -56,7 +56,7 @@ export mainRowTags : List (String, Term) -> Term -> List String
 mainRowTags defTbl (TApp (TApp fn row _ _sp) _ _ _sp2) =
   case fn of
     TGlobal g =>
-      if g == effTypeName then
+      if g == actionTypeName then
         collectBuiltinRowTags
           $ quote 0 $ force (HashMap.fromList defTbl) solsEmpty defaultFuel (eval [] row)
       else
@@ -120,7 +120,7 @@ lowerEntryOf entryMain defs =
 
 -- 不论 main 行是否为空（有无内建宿主标签），统一由隐藏的 `runMain` 关闭动作入口。
 mainRunNameOf : List String -> String
-mainRunNameOf _ = effMainRunName
+mainRunNameOf _ = actionMainRunName
 
 -- 只保留有宿主实现的内建标签（`builtinEffectImplOf` 为空则跳过）。
 filterMapRunHost : List String -> List String

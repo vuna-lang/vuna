@@ -271,7 +271,7 @@ walk decls defs env ir =
         IrCase _ _ _ _ => rpEmpty
         IrNatCase _ _ _ _ _ => rpEmpty
         IrConcatMany _ => rpEmpty
-        IrEffThunk _ _ _ _ _ => rpEmpty
+        IrActionThunk _ _ _ _ _ => rpEmpty
     ownV =
       case Kinds.irKindOfValue decls defs env ir of
         Just k =>
@@ -316,7 +316,7 @@ kidsOf decls defs env (IrNatCase scrut _ z s c) =
     (walk decls defs env scrut)
     (rpAdd (walkNatAlt decls defs env z) $ rpAdd (walkNatAlt decls defs env s) $ walkNatAlt decls defs env c)
 kidsOf decls defs env (IrConcatMany parts) = walkList decls defs env parts
-kidsOf decls defs env (IrEffThunk _ _ _ _ prim) = walk decls defs env prim
+kidsOf decls defs env (IrActionThunk _ _ _ _ prim) = walk decls defs env prim
 
 -- | 遍历定义表。
 walkDefs : List IrTyDecl -> List IrDef -> List IrDef -> Repr

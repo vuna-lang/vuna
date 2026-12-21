@@ -65,7 +65,7 @@ dtEvalExpr ctx program exprSource =
           OkC p => dtEvalExprIn (firstOf p) ((secondOf p))
       )
 
--- REPL：表达式求值 + 类型文本。REPL 用类型判断是否为 `Eff [] a`（决定是否走
+-- REPL：表达式求值 + 类型文本。REPL 用类型判断是否为 `() ->{} a`（决定是否走
 -- compile+run）；类型文本经 `showTerm` 渲染 zonk 后的类型，可直接写回合成签名的
 -- `main : <type>`。
 export dtEvalExprInfo : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (String, String))

@@ -46,11 +46,11 @@ acquireBuildLock ops dir fuel =
         in acquireBuildLock ops dir (fuel - 1)
 
 -- | 在构建桶锁内执行动作；正常路径释放锁。
-export withBuildLock : {r : Row} -> {a : Type} -> LockOps r -> String -> Eff r a ->{ | r} a
+export withBuildLock : {r : Row} -> {a : Type} -> LockOps r -> String -> (() ->{ | r} a) ->{ | r} a
 withBuildLock ops dir action =
   let
     _ = lockEnsureDir ops dir
     locked = acquireBuildLock ops dir buildLockFuel
-    r = action
+    r = action ()
     _ = if locked then lockRemoveTree ops "${dir}/.lock" else MkUnit
   in r

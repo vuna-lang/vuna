@@ -28,7 +28,7 @@ export stdinReadBytes : {r : Row} -> Nat ->{StdinOp | r} (Maybe String)
 stdinReadBytes k = readBytes k
 
 -- | 一阶 handler：结果行删除 `StdinOp`。
-export handleStdin : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (i -> b) -> b) -> Eff ((EffLabel StdinOp) :: r) a ->{ | r} b
+export handleStdin : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel StdinOp) :: r} a ) ->{ | r} b
 handleStdin ret opH comp = handleEffectAt (EffLabel StdinOp) "Base.Effect.Stdin.StdinOp" ret opH comp
 
 -- ---------------------------------------------------------------
@@ -49,11 +49,11 @@ stdinOpHIOHost i op k =
         ok = @vuna@prim_eff_hostStatus
       in if ok == 1 then k Nothing else k (Just v)
 
--- | 带行的宿主 handler：删掉 `StdinOp`，answer 是 `Eff [HostOp]`（不导出）。
-handleStdinHostHost : {a : Type} -> {r : Row} -> Eff (EffLabel StdinOp :: r) a ->{ | r} (Eff [HostOp] a)
+-- | 带行的宿主 handler：删掉 `StdinOp`，answer 是 `() ->{HostOp} a`（不导出）。
+handleStdinHostHost : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel StdinOp :: r} a ) ->{ | r} (( () ->{HostOp} a ))
 handleStdinHostHost comp =
   handleEffectAt (EffLabel StdinOp) "Base.Effect.Stdin.StdinOp" (\a => pure a) stdinOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `StdinOp` 的 send 翻译成宿主 intrinsic。
-runStdinHost : {r : Row} -> {a : Type} -> Eff (EffLabel StdinOp :: r) a -> Eff (rowExtend r [HostOp]) a
+runStdinHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel StdinOp :: r} a ) -> ( () ->{ | rowExtend r [HostOp]} a )
 runStdinHost comp = joinEff (handleStdinHostHost comp)

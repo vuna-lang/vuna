@@ -5,16 +5,16 @@
 -- （perform 派发 + opH 的固定成本；opH 的 resume 走尾路径后不压 ctx）+ 宿主叶子成本。
 -- 所以比值里含 vuna 侧那 N 次零字节 write 的常数，W5 的前后对比不受影响）。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 import Base.Data.Nat as Nat
 
-loop : Nat -> Int -> Eff [ConsoleOp] Int
+loop : Nat -> Int -> (() ->{ConsoleOp} Int)
 loop 0 acc = pure acc
 loop (Succ m) acc =
   do
     _ <- consolePrint ""
     loop m (acc + 1)
 
-main : Eff [ConsoleOp] Int
+main : (() ->{ConsoleOp} Int)
 main = loop (natFromInt 5000) 0

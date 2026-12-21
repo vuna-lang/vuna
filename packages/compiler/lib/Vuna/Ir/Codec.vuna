@@ -392,7 +392,7 @@ encIrCases fuel (IrNatCase scrut fresh zero succ catch) acc =
     19
     (encIr (fuel - 1) scrut $ B.encInt fresh $ encAltM (fuel - 1) zero $ encAltM (fuel - 1) succ $ encAltM (fuel - 1) catch acc)
 encIrCases fuel (IrConcatMany parts) acc = B.encTag 20 (encIrs (fuel - 1) parts acc)
-encIrCases fuel (IrEffThunk fam ctor unitTy arity prim) acc =
+encIrCases fuel (IrActionThunk fam ctor unitTy arity prim) acc =
   B.encTag
     21
     (B.encStr fam $ B.encStr ctor $ encIrTy (fuel - 1) unitTy $ B.encInt arity $ encIr (fuel - 1) prim acc)
@@ -656,7 +656,7 @@ decIrEffThunk3 fuel c fam ctor unitTy =
 
 decIrEffThunk4 : Int -> B.Cur -> String -> String -> IrTy -> Int -> Maybe (Ir, B.Cur)
 decIrEffThunk4 fuel c fam ctor unitTy arity =
-  B.thenPair (decIr fuel c) (\prim, c1 => Just (IrEffThunk fam ctor unitTy arity prim, c1))
+  B.thenPair (decIr fuel c) (\prim, c1 => Just (IrActionThunk fam ctor unitTy arity prim, c1))
 
 decIrs : Int -> B.Cur -> Maybe (List Ir, B.Cur)
 decIrs fuel c =

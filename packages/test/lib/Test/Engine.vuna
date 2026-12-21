@@ -192,11 +192,11 @@ runProjectMixedOn sink host opts env p =
   runProjectWithOn sink host opts env p
 
 -- | 标准效果行的顺序执行；并行由 CLI 子进程 worker 承担。
-export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff [] (List CaseResult)
+export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet -> ( () ->{} (List CaseResult) )
 runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => pure MkUnit) opts cost env p
 
 -- | 同 `runProjectParIO`，每条结果完成时写一行（顺序实时回调）。
-export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet -> Eff [] (List CaseResult)
+export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet -> ( () ->{} (List CaseResult) )
 runProjectParIOWith sink opts cost env p =
   let
     selected = casesOf (selectProject opts p)
@@ -212,20 +212,20 @@ runProjectParIOWith sink opts cost env p =
 liftProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult ->{EffMut.MutOp, EffFs.FsOp, EffConsole.ConsoleOp, EffClock.ClockOp, EffEnv.EnvOp, EffProcess.ProcessOp} Unit
 liftProgress sink done r = raise $ EffConsole.runConsoleIn $ sink done r
 
--- | 内部：闭合行里的回调（`Eff []` 上下文用）。
-closeProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult -> Eff [] Unit
+-- | 内部：闭合行里的回调（`() ->{}` 上下文用）。
+closeProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult -> ( () ->{} Unit )
 closeProgress sink done r = EffConsole.runConsoleIn (sink done r)
 
--- | 内部：按顺序补发回调。
-notifyResults : {r : Row} -> (Int -> CaseResult ->{ | r} Unit) -> Int -> List CaseResult ->{ | r} Unit
+-- | 内部：按顺序补发回调（闭合行里的纯动作）。
+notifyResults : (Int -> CaseResult -> ( () ->{} Unit )) -> Int -> List CaseResult -> ( () ->{} Unit )
 notifyResults sink _ [] = pure MkUnit
 notifyResults sink done (r :: rest) =
   let
     notified = sink done r
   in notifyResults sink (done + 1) rest
 
--- | 内部：把标准行收成 `Eff []`。
-runRowPure : {a : Type} -> Eff (EffMut.MutOp :: EffLabel EffFs.FsOp :: EffLabel EffConsole.ConsoleOp :: EffLabel EffClock.ClockOp :: EffLabel EffEnv.EnvOp :: EffLabel EffProcess.ProcessOp :: Nil) a -> Eff [] (Result a)
+-- | 内部：把标准行收成 `() ->{}`。
+runRowPure : {a : Type} -> ( () ->{ | EffMut.MutOp :: EffLabel EffFs.FsOp :: EffLabel EffConsole.ConsoleOp :: EffLabel EffClock.ClockOp :: EffLabel EffEnv.EnvOp :: EffLabel EffProcess.ProcessOp :: Nil} a ) -> ( () ->{} (Result a) )
 runRowPure comp = RowRun.runTestRow comp
 
 -- | 内部：行收口失败时给每个 case 记失败。
@@ -265,7 +265,7 @@ exitCode opts results =
 
 -- | 执行 case 体：先装 `TestEnv` handler（`HostCall` 交给调用方的宿主解释器），再装
 -- `TestActionOp` handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
-runBodyWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Eff [TestActionOp, TestEnv] Unit ->{ | r} Bundle
+runBodyWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> ( () ->{TestActionOp, TestEnv} Unit ) ->{ | r} Bundle
 runBodyWith host env body =
   let
     go : MutRef.MutRef Bundle ->{MutOp | r} Bundle
@@ -277,13 +277,13 @@ runBodyWith host env body =
 
 -- | 内部：装 `TestEnv` handler，把行收成 `[]`。bundle 经 `MutRef` 原地累加，答案的行是
 -- 调用方的宿主行（与其它宿主 handler 同形，用 `joinEffNilOuter` 展平）。
-handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> Eff [TestEnv] Unit -> Eff Nil (Eff (MutOp :: r) (Bundle, Unit))
+handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | MutOp :: r} (Bundle, Unit) )) )
 handleTest host env ref body =
   handleEffectAt (EffLabel TestEnv) "test" (bodyRet ref) (testOpHWith host env ref) body
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
-bodyRet : {r : Row} -> MutRef.MutRef Bundle -> Unit ->{MutOp | r} (Bundle, Unit)
-bodyRet ref u =
+bodyRet : {r : Row} -> MutRef.MutRef Bundle -> Unit -> (() ->{ | MutOp :: r} (Bundle, Unit))
+bodyRet ref u = \_ =>
   let
     b = MutRef.read ref
   in (b, u)

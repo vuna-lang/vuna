@@ -238,7 +238,7 @@ storeReadEff tag codec path =
 -- | 读 + 校验「头里的内容地址 == 期望值」（不重算；见 `storeDecodeAs`）。
 export storeReadAsEff : {r : Row} -> String -> String -> String -> String ->{FsOp | r} (Maybe String)
 storeReadAsEff tag codec digest path =
-  obsSpanEff "vuna.cache.lookup" "vuna.cache" (
+  obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
       let
         exists = fsFileExists path
       in if exists then
@@ -293,8 +293,8 @@ export storeRemoveEff : {r : Row} -> String ->{FsOp | r} Int
 storeRemoveEff path = fsRemoveFile path
 
 -- | 逐级创建目录（`fsMakeDir` 只建一层）。路径是文件系统图，用显式 fuel 守卫。
-export storeEnsureDirEff : {r : Row} -> String ->{FsOp, ProcessOp | r} Int
-storeEnsureDirEff path = storeEnsureDirFuel 256 path
+export storeEnsureDirAction : {r : Row} -> String ->{FsOp, ProcessOp | r} Int
+storeEnsureDirAction path = storeEnsureDirFuel 256 path
 
 -- | 建目录（幂等）。
 --

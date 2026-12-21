@@ -9,7 +9,7 @@
 -- `Diagnostic`）；`Base.Check`（字符串错误）只留给 `base/` 标准库内部。因此这里
 -- **不再重导出 `Base.Check`**；仍需要字符串错误的代码应显式 import `Base.Check`。
 --
--- `Eff` 类型由隐式 Prelude 模块提供，编译器/工具链直接使用即可。
+-- 动作类型由隐式 Prelude 模块提供，编译器/工具链直接使用即可。
 module Vunac.Common.Check where
 
 import Base
@@ -22,26 +22,6 @@ export module Vunac.Common.Diagnostic
 export bind : Check a -> (a -> Check b) -> Check b
 bind (OkC x) k = k x
 bind (ErrC e) k = ErrC e
-
--- | 显式效果外壳：`EffCheck a` 是 `Eff [] a` 的 record 包装，给 shell 层用；
--- 纯核心继续用 `Check`，不引入效果。
-export newtype EffCheck a(..) where
-  effCheckRun : Eff [] a
-
--- | 取出底层 `Eff [] a`（在 `main`/CLI 边界执行一次）。
-export runEffCheck : EffCheck a -> Eff [] a
-runEffCheck m = m.effCheckRun
-
-instance Functor EffCheck where
-  fmap f m = EffCheck (fmap f m.effCheckRun)
-
-instance Applicative EffCheck where
-  pure x = EffCheck (pure x)
-  ap mf mx = EffCheck (ap mf.effCheckRun mx.effCheckRun)
-  liftA2 f ma mb = EffCheck (liftA2 f ma.effCheckRun mb.effCheckRun)
-
-instance Monad EffCheck where
-  (>>=) m k = EffCheck (m.effCheckRun >>= (\x => (k x).effCheckRun))
 
 -- | 处理 `Check (Pair a b)` 的双参数绑定（状态传递用）。
 export step : Check (a, b) -> (a -> b -> Check c) -> Check c

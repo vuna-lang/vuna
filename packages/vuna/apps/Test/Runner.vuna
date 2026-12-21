@@ -1770,7 +1770,7 @@ runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
     _ = TEnv.hostEnsureDir caseDir
     _ = TEnv.hostEnsureDir outDir
     _ =
-      Lock.withBuildLock buildLockOps buildDir (
+      Lock.withBuildLock buildLockOps buildDir (\_ =>
           let
             compiled = compilePreparedUnit cache ctx wrapper buildDir (buildBudgetOf spec)
           in case compiled of
@@ -1801,13 +1801,13 @@ runCachedCase env cache spec cacheDir argvFor =
       Lock.withBuildLock
         buildLockOps
         buildDir
-        (runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test"))
+        (\_ => runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test"))
   in MkUnit
 
 -- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
 storeBinary : PkgTestCache -> String -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 storeBinary _cache cacheDir buildDir caseDir key =
-  Lock.withBuildLock buildLockOps cacheDir (storeBinaryIn cacheDir buildDir caseDir key)
+  Lock.withBuildLock buildLockOps cacheDir (\_ => storeBinaryIn cacheDir buildDir caseDir key)
 
 -- | 内部：落缓存本体（调用方已持有 `cacheDir` 锁）。
 storeBinaryIn : String -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
