@@ -40,10 +40,10 @@ Prelude（包名 `vuna-prelude`）/ Base（`vuna-base`）/ Test（`vuna-test`）
 ## 门禁
 
 ```console
-# 本地：stage0 构建当前源码编译器后检查全仓（锚点解析过渡见 TODO.md）
+# 本地：stage0 检查全仓
 scripts/gate.sh local
 
-# PR：stage0 编出 stage1，再用 stage1 检查全仓（CI 跑同一个脚本）
+# PR：stage0 与 stage1 分别检查全仓（CI 跑同一个脚本）
 scripts/gate.sh pr
 
 # 发版：stage0 → stage1 → stage2 → stage3；固定点 + stage2 检查通过
