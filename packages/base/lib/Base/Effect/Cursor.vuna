@@ -24,7 +24,7 @@ export data Cursor : Row -> Type -> Type -> Type where
   MkCursor : {r : Row} -> {s : Type} -> {a : Type} -> s -> (s ->{ | r} (Maybe a, s)) -> Cursor r s a
 
 -- | 用初始状态与一步函数建游标。
-export cursorOfState : {r : Row} -> {s : Type} -> {a : Type} -> s -> (s ->{ | r} (Maybe a, s)) -> Cursor r s a
+export cursorOfState : {s : Type} -> {a : Type} -> s -> (s ->{ | r} (Maybe a, s)) -> Cursor r s a
 cursorOfState s step = MkCursor s step
 
 -- | 前进一格：返回元素（EOF 给 `Nothing`）与前进后的游标。
@@ -36,7 +36,7 @@ export mapC : (a -> b) -> Cursor r s a -> Cursor r s b
 mapC f (MkCursor s step) = MkCursor s (mapStep f step)
 
 -- | 逐步映射游标的一步函数。
-mapStep : {r : Row} -> (a -> b) -> (s ->{ | r} (Maybe a, s)) -> s ->{ | r} (Maybe b, s)
+mapStep : (a -> b) -> (s ->{ | r} (Maybe a, s)) -> s ->{ | r} (Maybe b, s)
 mapStep f step s =
   step s >>= \p =>
       case p of
@@ -47,7 +47,7 @@ export ofList : List a -> Cursor r (List a) a
 ofList xs = MkCursor xs ofListStep
 
 -- | 把 `List` 当作源的推进函数。
-ofListStep : {r : Row} -> List a ->{ | r} (Maybe a, List a)
+ofListStep : List a ->{ | r} (Maybe a, List a)
 ofListStep [] = pure (Nothing, [])
 ofListStep (x :: rest) = pure (Just x, rest)
 

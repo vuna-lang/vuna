@@ -169,11 +169,11 @@ jobValueOf : Job a -> a
 jobValueOf j = j.jobValue
 
 -- | 顺序执行（宿主解释器由调用方提供）。
-export runWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Driver ->{ | r} (List CaseResult)
+export runWith : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Driver ->{ | r} (List CaseResult)
 runWith host env d = runWithOn (\_, _ => pure MkUnit) host env d
 
 -- | 顺序执行并逐条回调（`done` 从 1 开始）。
-export runWithOn : {r : Row} -> (Int -> CaseResult ->{ | r} Unit) -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Driver ->{ | r} (List CaseResult)
+export runWithOn : (Int -> CaseResult ->{ | r} Unit) -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Driver ->{ | r} (List CaseResult)
 runWithOn sink host env d = runProjectWithOn sink host d.driverOpts.driverEngine env (selectedOf d)
 
 -- | 标准效果行的执行（进程内顺序；进程级并行由 CLI 子进程 worker 承担）。

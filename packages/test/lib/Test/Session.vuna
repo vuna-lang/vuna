@@ -15,7 +15,7 @@ import Base.Effect.Process
 import Test.Env
 
 -- | 以管道启动会话（stdin / stdout 接管，stderr 继承父进程）。
-export spawnPiped : {r : Row} -> List String ->{TestActionOp | r} Int
+export spawnPiped : List String ->{TestActionOp | r} Int
 spawnPiped args = runAction (dropEffHead (spawnPipedIn args))
 
 -- | 内部：`ChildSpawnPiped` 的实际动作行。
@@ -23,7 +23,7 @@ spawnPipedIn : List String ->{ProcessOp} Int
 spawnPipedIn args = childSpawnPiped args
 
 -- | 以 pty 启动会话（`cols` 列、`rows` 行）。
-export spawnPty : {r : Row} -> Int -> Int -> List String ->{TestActionOp | r} Int
+export spawnPty : Int -> Int -> List String ->{TestActionOp | r} Int
 spawnPty cols rows args = runAction (dropEffHead (spawnPtyIn cols rows args))
 
 -- | 内部：`ChildSpawnPty` 的实际动作行。
@@ -31,7 +31,7 @@ spawnPtyIn : Int -> Int -> List String ->{ProcessOp} Int
 spawnPtyIn cols rows args = childSpawnPty cols rows args
 
 -- | 向会话写全部字节。
-export sendBytes : {r : Row} -> Int -> String ->{TestActionOp | r} Int
+export sendBytes : Int -> String ->{TestActionOp | r} Int
 sendBytes sid text = runAction (dropEffHead (writeIn sid text))
 
 -- | 内部：`ChildWrite` 的实际动作行。
@@ -39,7 +39,7 @@ writeIn : Int -> String ->{ProcessOp} Int
 writeIn sid text = childWrite sid text
 
 -- | 从会话读最多 `maxBytes` 字节；`timeoutMicros < 0` 无限等待、`0` 只轮询。
-export readBytes : {r : Row} -> Int -> Int -> Int ->{TestActionOp | r} ChildReadResult
+export readBytes : Int -> Int -> Int ->{TestActionOp | r} ChildReadResult
 readBytes sid maxBytes timeoutMicros = runAction (dropEffHead (readIn sid maxBytes timeoutMicros))
 
 -- | 内部：`ChildRead` 的实际动作行。
@@ -47,7 +47,7 @@ readIn : Int -> Int -> Int ->{ProcessOp} ChildReadResult
 readIn sid maxBytes timeoutMicros = childRead sid (natFromInt maxBytes) timeoutMicros
 
 -- | 关闭会话的父进程端。
-export closeSession : {r : Row} -> Int ->{TestActionOp | r} Int
+export closeSession : Int ->{TestActionOp | r} Int
 closeSession sid = runAction (dropEffHead (closeIn sid))
 
 -- | 内部：`ChildClose` 的实际动作行。
@@ -55,7 +55,7 @@ closeIn : Int ->{ProcessOp} Int
 closeIn sid = childClose sid
 
 -- | 设置 pty 窗口尺寸。
-export resizePty : {r : Row} -> Int -> Int -> Int ->{TestActionOp | r} Int
+export resizePty : Int -> Int -> Int ->{TestActionOp | r} Int
 resizePty sid cols rows = runAction (dropEffHead (resizeIn sid cols rows))
 
 -- | 内部：`ChildResize` 的实际动作行。
@@ -63,7 +63,7 @@ resizeIn : Int -> Int -> Int ->{ProcessOp} Int
 resizeIn sid cols rows = childResize sid cols rows
 
 -- | 读一段文本直到满足 `done`；超时、EOF 或次数用尽时返回已读内容。
-export readUntil : {r : Row} -> Int -> Int -> Int -> (String -> Bool) -> String ->{TestActionOp | r} String
+export readUntil : Int -> Int -> Int -> (String -> Bool) -> String ->{TestActionOp | r} String
 readUntil fuel sid timeoutMicros done acc =
   if fuel <= 0 || done acc then
     pure acc
