@@ -135,6 +135,21 @@ newtype TmcCtx where
   tmcOff : Slot
   tmcSelf : String
 
+-- | 显式堆栈递归降级上下文：sp = 保存帧链头，res = 恢复结果 / 分配临时槽。
+newtype HeapCtx where
+  hcSp : Slot
+  hcRes : Slot
+  hcSelf : String
+  hcArity : Int
+  hcParams : List Slot
+  hcDone : LocalLabel
+
+-- | 一个非尾自调用点的占位：代码生成后补成保存当前帧 + 跳回循环的展开序列。
+newtype HeapCall where
+  hcallMarker : String
+  hcallArgs : List Slot
+  hcallResume : LocalLabel
+
 newtype FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
@@ -186,6 +201,10 @@ newtype FGen where
   fgDefLocLabel : String
   -- | TMC 降级上下文；`Nothing` 表示普通直接风格生成（嵌套 lambda 内一律清空）。
   fgTmc : Maybe TmcCtx
+  -- | 显式堆栈递归降级上下文（与 TMC 互斥；嵌套 lambda 内一律清空）。
+  fgHeap : Maybe HeapCtx
+  -- | 本次生成收集到的非尾自调用占位。
+  fgHeapCalls : List HeapCall
 
 freshSlot : FGen -> (Slot, FGen)
 freshSlot st =
@@ -1290,6 +1309,19 @@ genGlobalCall fuel st isTail name args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
+    case st.fgHeap of
+      Just hctx =>
+        if name == hctx.hcSelf && hctx.hcArity == length args then
+          genHeapSelfCall (fuel - 1) st hctx args
+        else
+          genGlobalCallNormal (fuel - 1) st isTail name args
+      Nothing => genGlobalCallNormal (fuel - 1) st isTail name args
+
+genGlobalCallNormal : Int -> FGen -> Bool -> String -> List Ir -> NRes (List Instr, FGen)
+genGlobalCallNormal fuel st isTail name args =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
     case lookupDef st name of
       Nothing => internal "undefined global in native codegen: ${name}"
       Just d =>
@@ -2344,7 +2376,7 @@ genEffThunk fuel st arity prim =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    genExpr (fuel - 1) { st | fgTmc = Nothing } $ annotateBody (nativeArityOf st) $ Synthetic.effThunkIr arity prim
+    genExpr (fuel - 1) { st | fgTmc = Nothing, fgHeap = Nothing } $ annotateBody (nativeArityOf st) $ Synthetic.effThunkIr arity prim
 
 -- | 生成预算按定义体规模派生（每节点最多几步递归）。
 --   固定 100000 会让大定义体在没有任何不变式被破坏时报 fuel exhausted。
@@ -2696,6 +2728,214 @@ tmcFinalizeInstrs st ctx =
       ]
   in (ins, st1)
 
+-- ---------------------------------------------------------------
+-- 显式堆栈递归降级（非 TMC 的任意非尾自递归）
+-- ---------------------------------------------------------------
+-- 当前 native 栈帧只保留一份；非尾自调用时把当前帧槽拷进堆块（保守扫描），
+-- 记下恢复标签后把实参写回形参槽并跳回循环头；叶子返回时弹堆帧恢复槽与续点。
+-- 只处理自引用全是饱和直接调用、且存在非尾自调用的函数；嵌套 lambda / thunk 拒绝。
+
+heapSelfShape : Int -> String -> Int -> Ir -> Bool
+heapSelfShape fuel self arity ir =
+  if fuel <= 0 then
+    True
+  else
+    case ir of
+      IrLam _ _ inner => not (irMentionsGlobal self inner)
+      IrEffThunk _ inner => not (irMentionsGlobal self inner)
+      IrApp _ _ _ =>
+        let
+          p = flattenApp ir
+          head = firstOf p
+          args = secondOf p
+        in case head of
+             IrGlobal n =>
+               if n == self then
+                 length args == arity && not (foldl (\acc, a => acc || irMentionsGlobal self a) False args)
+               else
+                 foldl (\acc, x => acc && heapSelfShape (fuel - 1) self arity x) True (head :: args)
+             _ => foldl (\acc, x => acc && heapSelfShape (fuel - 1) self arity x) True (head :: args)
+      IrGlobal n => n /= self
+      _ => foldl (\acc, x => acc && heapSelfShape (fuel - 1) self arity x) True (irChildren ir)
+
+heapNonTailGo : Int -> String -> Bool -> Ir -> Bool
+heapNonTailGo fuel self inTail ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrTail inner => heapNonTailGo (fuel - 1) self True inner
+      IrLam _ _ inner => False
+      IrEffThunk _ _ => False
+      IrLet _ scrut body =>
+        heapNonTailGo (fuel - 1) self False scrut || heapNonTailGo (fuel - 1) self inTail body
+      IrIf c t e =>
+        heapNonTailGo (fuel - 1) self False c || heapNonTailGo (fuel - 1) self inTail t || heapNonTailGo (fuel - 1) self inTail e
+      IrCase _ _ scrut alts =>
+        heapNonTailGo (fuel - 1) self False scrut || heapNonTailAlts (fuel - 1) self inTail alts
+      IrNatCase scrut _ z s c =>
+        heapNonTailGo (fuel - 1) self False scrut || heapNonTailAltM (fuel - 1) self inTail z || heapNonTailAltM (fuel - 1) self inTail s || heapNonTailAltM (fuel - 1) self inTail c
+      IrCast _ _ inner => heapNonTailGo (fuel - 1) self inTail inner
+      IrApp _ _ _ =>
+        let
+          p = flattenApp ir
+          head = firstOf p
+          args = secondOf p
+        in case head of
+             IrGlobal n => if n == self then not inTail else heapNonTailAny (fuel - 1) self (head :: args)
+             _ => heapNonTailAny (fuel - 1) self (head :: args)
+      IrGlobal n => n == self && not inTail
+      IrVar _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+      IrRt _ => False
+      IrCtor _ _ _ args => heapNonTailAny (fuel - 1) self args
+      IrProj base _ _ _ => heapNonTailGo (fuel - 1) self False base
+      IrRecUpd base _ fields _ => heapNonTailGo (fuel - 1) self False base || heapNonTailAny (fuel - 1) self (map secondOf fields)
+      IrRtApp _ args => heapNonTailAny (fuel - 1) self args
+      IrConcatMany parts => heapNonTailAny (fuel - 1) self parts
+
+heapNonTailAny : Int -> String -> List Ir -> Bool
+heapNonTailAny fuel self xs =
+  foldl (\acc, x => acc || heapNonTailGo (fuel - 1) self False x) False xs
+
+heapNonTailAlts : Int -> String -> Bool -> List IrAlt -> Bool
+heapNonTailAlts fuel self inTail alts =
+  foldl (\acc, a => acc || heapNonTailGo (fuel - 1) self inTail (irAltBodyOf a)) False alts
+
+heapNonTailAltM : Int -> String -> Bool -> Maybe IrAlt -> Bool
+heapNonTailAltM _ _ _ Nothing = False
+heapNonTailAltM fuel self inTail (Just a) = heapNonTailGo (fuel - 1) self inTail (irAltBodyOf a)
+
+nativeHeapCandidate : String -> Int -> Bool -> Ir -> Bool
+nativeHeapCandidate name arity hasFloat body =
+  arity > 0 && not hasFloat && heapSelfShape (64 + 16 * irSize body) name arity body && heapNonTailGo (64 + 16 * irSize body) name True body
+
+heapInitInstrs : HeapCtx -> List Instr
+heapInitInstrs ctx =
+  [
+    (IOp (IMov (OpMem $ slotMem ctx.hcSp) (OpImm 0))),
+    (IOp (IMov (OpMem $ slotMem ctx.hcRes) (OpImm 0)))
+  ]
+
+heapSavedIndices : Int -> HeapCtx -> List Int
+heapSavedIndices total ctx =
+  filter (\i => i /= slotOf ctx.hcSp && i /= slotOf ctx.hcRes) (range 0 total)
+
+heapCopyOut : List Int -> Int -> List Instr
+heapCopyOut [] _ = []
+heapCopyOut (i :: rest) k =
+  append
+    [
+      (IOp (IMov (OpReg Rax) (OpMem (rawSlot (natFromInt i))))),
+      (IOp (IMov (OpMem (PtrRef PRdx (16 + 8 * k))) (OpReg Rax)))
+    ]
+    (heapCopyOut rest (k + 1))
+
+heapCopyIn : List Int -> Int -> List Instr
+heapCopyIn [] _ = []
+heapCopyIn (i :: rest) k =
+  append
+    [
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx (16 + 8 * k))))),
+      (IOp (IMov (OpMem (rawSlot (natFromInt i))) (OpReg Rax)))
+    ]
+    (heapCopyIn rest (k + 1))
+
+heapCopyArgs : List Slot -> List Slot -> List Instr
+heapCopyArgs [] _ = []
+heapCopyArgs _ [] = []
+heapCopyArgs (a :: rest) (p :: prest) =
+  append
+    [
+      (IOp (IMov (OpReg Rax) (OpMem $ slotMem a))),
+      (IOp (IMov (OpMem $ slotMem p) (OpReg Rax)))
+    ]
+    (heapCopyArgs rest prest)
+
+heapSaveInstrs : Int -> HeapCtx -> HeapCall -> LocalLabel -> List Instr
+heapSaveInstrs total ctx call loopLabel =
+  let
+    ids = heapSavedIndices total ctx
+    payload = 16 + 8 * listLengthI ids
+  in append
+    [
+      (IOp (IMov (OpReg Rdi) (OpImm payload))),
+      ICall (nativeRtLabel "alloc_fast"),
+      (IOp (IMov (OpMem $ slotMem ctx.hcRes) (OpReg Rax))),
+      (IOp (ILea R10 (labelString call.hcallResume))),
+      (IOp (IMov (OpReg Rdx) (OpMem $ slotMem ctx.hcRes))),
+      (IOp (IMov (OpMem (PtrRef PRdx 0)) (OpReg R10))),
+      (IOp (IMov (OpReg R10) (OpMem $ slotMem ctx.hcSp))),
+      (IOp (IMov (OpMem (PtrRef PRdx 8)) (OpReg R10)))
+    ]
+    (append
+      (heapCopyOut ids 0)
+      (append
+        [
+          (IOp (IMov (OpReg Rax) (OpMem $ slotMem ctx.hcRes))),
+          (IOp (IMov (OpMem $ slotMem ctx.hcSp) (OpReg Rax)))
+        ]
+        (append (heapCopyArgs call.hcallArgs ctx.hcParams) [(IOp (IJmp loopLabel))])))
+
+heapReturnInstrs : Int -> HeapCtx -> List Instr
+heapReturnInstrs total ctx =
+  let
+    ids = heapSavedIndices total ctx
+  in append
+    [
+      (IOp (ICmp (OpMem $ slotMem ctx.hcSp) (OpImm 0))),
+      (IOp (IJcc "je" ctx.hcDone)),
+      (IOp (IMov (OpMem $ slotMem ctx.hcRes) (OpReg Rax))),
+      (IOp (IMov (OpReg Rdx) (OpMem $ slotMem ctx.hcSp))),
+      (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdx 0)))),
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))),
+      (IOp (IMov (OpMem $ slotMem ctx.hcSp) (OpReg Rax)))
+    ]
+    (append
+      (heapCopyIn ids 0)
+      [
+        (IOp (IMov (OpReg Rax) (OpMem $ slotMem ctx.hcRes))),
+        (IOp (IJmpReg R11)),
+        (IOp (ILabel ctx.hcDone))
+      ])
+
+findHeapCall : String -> List HeapCall -> Maybe HeapCall
+findHeapCall _ [] = Nothing
+findHeapCall marker (h :: rest) = if h.hcallMarker == marker then Just h else findHeapCall marker rest
+
+heapExpandInstrs : Int -> HeapCtx -> List HeapCall -> LocalLabel -> List Instr -> List Instr
+heapExpandInstrs total ctx calls loopLabel instrs =
+  case instrs of
+    [] => []
+    (ICall marker) :: rest =>
+      case findHeapCall marker calls of
+        Just call => append (heapSaveInstrs total ctx call loopLabel) (heapExpandInstrs total ctx calls loopLabel rest)
+        Nothing => (ICall marker) :: heapExpandInstrs total ctx calls loopLabel rest
+    i :: rest => i :: heapExpandInstrs total ctx calls loopLabel rest
+
+genHeapSelfCall : Int -> FGen -> HeapCtx -> List Ir -> NRes (List Instr, FGen)
+genHeapSelfCall fuel st ctx args =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else if length args /= ctx.hcArity then
+    internal "heap self call arity mismatch"
+  else
+    nbind (genArgs (fuel - 1) st args) (
+        \p =>
+          let
+            (qInstrs, argSlots, st1) = p
+            lp = freshLabel st1
+            resume = firstOf lp
+            st2 = secondOf lp
+            marker = "__vuna_hs@" ++ labelString resume
+            callRec = HeapCall marker argSlots resume
+            st3 = { st2 | fgHeapCalls = callRec :: st2.fgHeapCalls }
+          in NOk (append qInstrs [(ICall marker), (IOp (ILabel resume))], st3)
+      )
+
 genTmcCtor : Int -> FGen -> TmcCtx -> String -> String -> List Ir -> NRes (List Instr, FGen)
 genTmcCtor fuel st ctx family ctor args =
   if fuel <= 0 then
@@ -2791,9 +3031,12 @@ genTmcResult fuel st ctx ir =
 --   `IrApp` 是透明位置；实参、scrutinee、构造字段一律按值位置生成。
 genExprAt : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
 genExprAt fuel st isTail ir =
-  case st.fgTmc of
-    Just ctx => if isTail then genTmcResult fuel st ctx ir else genExprCore fuel st False ir
-    Nothing => genExprCore fuel st isTail ir
+  case st.fgHeap of
+    Just _ => genExprCore fuel st False ir
+    Nothing =>
+      case st.fgTmc of
+        Just ctx => if isTail then genTmcResult fuel st ctx ir else genExprCore fuel st False ir
+        Nothing => genExprCore fuel st isTail ir
 
 genExprCore : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
 genExprCore fuel st isTail ir =
@@ -3342,7 +3585,7 @@ genLamValue fuel st bs body =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else if length (runtimeBinders bs) == 0 then
-    genExpr (fuel - 1) { st | fgTmc = Nothing } body
+    genExpr (fuel - 1) { st | fgTmc = Nothing, fgHeap = Nothing } body
   else
     let
       rbs = runtimeBinders bs
@@ -3355,7 +3598,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing []
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4218,6 +4461,8 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
         debug
         defLocLabel
         Nothing
+        Nothing
+        []
   in if arity == 0 then
     nbind (genExpr (nativeFuelOfBody body) st0 body) (
         \p =>
@@ -4250,7 +4495,9 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
       -- 浮点形参拆箱：槽里存 raw `f64` 位。浮点运算读点直接 `movsd` 进 xmm，
       -- 逃逸读点先装盒；写点只有来参落位与自递归尾调用写回。
       stB0 = { st0 | fgFloatBinds = concatMap (\b => if isFloatParamBinder st0 b then [binderIdOf b] else []) rbs, fgFloatRegs = floatParamRegs st0 rbs }
+      hasFloatParam = foldl (\acc, b => acc || isFloatParamBinder stB0 b) False rbs
       useTmc = nativeTmcCandidate name arity body
+      useHeap = not useTmc && nativeHeapCandidate name arity hasFloatParam body
     in if length rbs /= arity then
       internal "function body lambda arity mismatch: ${name}"
     else
@@ -4261,44 +4508,69 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
               loopP = freshLabel stB
               loopLabel = firstOf loopP
               stLP = secondOf loopP
-              tmcAlloc =
+              paramSlots = slotsOfBinders rbs stB.fgSlots
+              ctxAlloc =
                 if useTmc then
                   let
                     rP = freshSlot stLP
                     dP = freshSlot (secondOf rP)
                     oP = freshSlotCls NClsScalar (secondOf dP)
                     ctx = TmcCtx (firstOf rP) (firstOf dP) (firstOf oP) name
-                  in (Just ctx, secondOf oP)
+                  in ((Just ctx, Nothing), secondOf oP)
+                else if useHeap then
+                  let
+                    spP = freshSlot stLP
+                    resP = freshSlot (secondOf spP)
+                    doneP = freshLabel (secondOf resP)
+                    ctx = HeapCtx (firstOf spP) (firstOf resP) name arity paramSlots (firstOf doneP)
+                  in ((Nothing, Just ctx), secondOf doneP)
                 else
-                  (Nothing, stLP)
-              ctxM = firstOf tmcAlloc
-              stC = secondOf tmcAlloc
-              stLoop = { stC | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = slotsOfBinders rbs stB.fgSlots, fgSelfBinds = rbs, fgTmc = ctxM }
+                  ((Nothing, Nothing), stLP)
+              tmcCtx = firstOf (firstOf ctxAlloc)
+              heapCtx = secondOf (firstOf ctxAlloc)
+              stC = secondOf ctxAlloc
+              stLoop = { stC | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = paramSlots, fgSelfBinds = rbs, fgTmc = tmcCtx, fgHeap = heapCtx, fgHeapCalls = [] }
               bodyGen =
-                case ctxM of
+                case tmcCtx of
                   Just _ => genExprAt (nativeFuelOfBody body) stLoop True body
-                  Nothing => genLoopBody (nativeFuelOfBody body) stLoop body name loopLabel
+                  Nothing =>
+                    case heapCtx of
+                      Just _ => genExprAt (nativeFuelOfBody body) stLoop False body
+                      Nothing => genLoopBody (nativeFuelOfBody body) stLoop body name loopLabel
             in nbind bodyGen (
                 \q =>
                   let
                     st1 = secondOf q
-                    (bodyInstrs, stF) =
-                      case ctxM of
-                        Just ctx =>
-                          let
-                            fin = tmcFinalizeInstrs st1 ctx
-                          in (append (firstOf q) (firstOf fin), secondOf fin)
-                        Nothing => (firstOf q, st1)
-                    body0 = append (firstOf bp) $ append (tmcZeroInstrs ctxM) $ append (alignSmallLoop (firstOf q)) $ append [(IOp (ILabel loopLabel))] bodyInstrs
-                    -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
-                    bodySpill = spillReloadFloatRegs stF.fgFrame.frSpills body0
-                    promoted = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole bodySpill
-                    frame = firstOf promoted
-                    core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
-                    instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
-                    holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
-                    mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf frame holes instrs)) modPath
-                  in NOk (append stF.fgLams [mainF], stF.fgNextLabel, stF.fgStatics)
+                  in case heapCtx of
+                       Just hctx =>
+                         let
+                           total = natToInt st1.fgFrame.frSlots
+                           expanded = heapExpandInstrs total hctx st1.fgHeapCalls loopLabel (firstOf q)
+                           bodyAll = append (firstOf bp) $ append (heapInitInstrs hctx) $ append (alignSmallLoop expanded) $ append [(IOp (ILabel loopLabel))] $ append expanded (heapReturnInstrs total hctx)
+                           frame = st1.fgFrame
+                           instrs = Passes.epilogue frame bodyAll
+                           holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
+                           mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf frame holes instrs)) modPath
+                         in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
+                       Nothing =>
+                         let
+                           (bodyInstrs, stF) =
+                             case tmcCtx of
+                               Just ctx =>
+                                 let
+                                   fin = tmcFinalizeInstrs st1 ctx
+                                 in (append (firstOf q) (firstOf fin), secondOf fin)
+                               Nothing => (firstOf q, st1)
+                           body0 = append (firstOf bp) $ append (tmcZeroInstrs tmcCtx) $ append (alignSmallLoop (firstOf q)) $ append [(IOp (ILabel loopLabel))] bodyInstrs
+                           -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
+                           bodySpill = spillReloadFloatRegs stF.fgFrame.frSpills body0
+                           promoted = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole bodySpill
+                           frame = firstOf promoted
+                           core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
+                           instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
+                           holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
+                           mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf frame holes instrs)) modPath
+                         in NOk (append stF.fgLams [mainF], stF.fgNextLabel, stF.fgStatics)
               )
         )
 
