@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # 发布后性能基线：下载该版本的发布物，用发布物里的 vuna 跑 programs（生产趟）
 # 与 obs（观测趟，native），对比最近一个带基线的历史 Release，上传读数资产并更新
-# Release 说明。零 GC 进度从 obs 读数派生；旧版本没有 obs 报告时退回 programs.gc。
+# Release 说明。新版本的 zero_gc 状态直接嵌在 obs 报告里（native.zero_gc /
+# summary.zero_gc）；旧版本没有 obs 报告时才单独上传 zero-gc 资产（从 programs.gc 派生）。
 #
 # 用法（仓库根目录；需要 gh 已认证，CI 在 `nix develop` 里跑）：
 #   bash scripts/release/perf-baseline.sh --version VERSION [--repo DIR] [--force]
 #
 # 资产（挂在 Release 上）：
 #   readings-<version>-programs.json     生产趟：二进制尺寸 + 编译器构建 + 程序运行时间/空间
-#   readings-<version>-obs.json          观测趟：compiler counters + 程序 GC 分配/回收（新版本）
-#   readings-<version>-zero-gc.json      native 稳态分配 / 回收次数与 zero-gc 状态
+#   readings-<version>-obs.json          观测趟：compiler counters + 程序 GC 分配/回收 + zero_gc 状态（新版本）
+#   readings-<version>-zero-gc.json      仅旧版本（无 obs 报告）的兼容派生资产
 #   readings-<version>-manifest.json     记录发布物摘要/编译器摘要/各资产 sha256/runner
 #
 # manifest 最后上传，作为「该版本基线完整」的标记；`--force` 才覆盖已存在的基线。
@@ -548,7 +549,8 @@ emit_zero_gc_change_rows() { # reduced | increased
   echo "- 编译器：\`v$VERSION\`（commit \`${commit:0:12}\`，build-version \`$build_version\`，二进制 $compiler_binary_bytes 字节；stage2 == stage3）"
   asset_names="\`$programs_asset\`"
   [ -n "$out_obs" ] && asset_names="$asset_names、\`$obs_asset\`"
-  asset_names="$asset_names、\`$zero_gc_asset\`、\`$manifest_name\`"
+  [ -z "$out_obs" ] && asset_names="$asset_names、\`$zero_gc_asset\`"
+  asset_names="$asset_names、\`$manifest_name\`"
   if [ "$assets_release" = "$tag" ]; then
     echo "- 基线资产：$asset_names"
   else
@@ -680,25 +682,31 @@ emit_zero_gc_change_rows() { # reduced | increased
     fi
   fi
   echo
-  echo "完整读数见 \`$zero_gc_asset\`。"
+  if [ -n "$out_obs" ]; then
+    echo "完整读数见 \`$obs_asset\`（含 native.zero_gc 状态与观测数据）。"
+  else
+    echo "完整读数见 \`$zero_gc_asset\`。"
+  fi
   echo '<!-- perf-baseline:end -->'
 } >"$summary"
 
 programs_sha256=$(sha256sum "$out_programs" | awk '{ print $1 }')
 obs_sha256=""
 [ -n "$out_obs" ] && obs_sha256=$(sha256sum "$out_obs" | awk '{ print $1 }')
-jq -n \
-  --arg version "$VERSION" \
-  --arg tag "$tag" \
-  --arg commit "$commit" \
-  --arg compiler_sha256 "$compiler_sha256" \
-  --arg p_name "$programs_asset" \
-  --arg p_sha "$programs_sha256" \
-  --arg prev_version "$prev_version" \
-  --arg prev_assets_release "$prev_assets_release" \
-  --arg timestamp "$timestamp" \
-  --slurpfile zg "$zero_gc_cases" \
-  '{
+zero_gc_sha256=""
+if [ -z "$out_obs" ]; then
+  jq -n \
+    --arg version "$VERSION" \
+    --arg tag "$tag" \
+    --arg commit "$commit" \
+    --arg compiler_sha256 "$compiler_sha256" \
+    --arg p_name "$programs_asset" \
+    --arg p_sha "$programs_sha256" \
+    --arg prev_version "$prev_version" \
+    --arg prev_assets_release "$prev_assets_release" \
+    --arg timestamp "$timestamp" \
+    --slurpfile zg "$zero_gc_cases" \
+    '{
     schema: "zero-gc-baseline 1",
     version: $version,
     tag: $tag,
@@ -715,7 +723,8 @@ jq -n \
     },
     cases: $zg[0].cases
   }' >"$out_zero_gc"
-zero_gc_sha256=$(sha256sum "$out_zero_gc" | awk '{ print $1 }')
+  zero_gc_sha256=$(sha256sum "$out_zero_gc" | awk '{ print $1 }')
+fi
 if [[ $nproc =~ ^[0-9]+$ ]]; then nproc_json=$nproc; else nproc_json=null; fi
 jq -n \
   --arg version "$VERSION" \
@@ -734,7 +743,7 @@ jq -n \
   --arg p_tag "$programs_bench_tag" \
   --arg o_name "$([ -n "$out_obs" ] && printf '%s' "$obs_asset")" \
   --arg o_sha "$obs_sha256" \
-  --arg z_name "$zero_gc_asset" \
+  --arg z_name "$([ -z "$out_obs" ] && printf '%s' "$zero_gc_asset")" \
   --arg z_sha "$zero_gc_sha256" \
   --arg p_skipped "$skipped_programs" \
   --arg timestamp "$timestamp" \
@@ -756,9 +765,9 @@ jq -n \
     baseline: (if $prev_version == "" then null else { version: $prev_version, tag: ("v" + $prev_version), assets_release: $prev_assets_release } end),
     assets: ([
       { name: $p_name, sha256: $p_sha }
-    ] + (if $o_name == "" then [] else [{ name: $o_name, sha256: $o_sha }] end) + [
-      { name: $z_name, sha256: $z_sha }
-    ]),
+    ] + (if $o_name == "" then [] else [{ name: $o_name, sha256: $o_sha }] end) + (
+      if $z_name == "" then [] else [{ name: $z_name, sha256: $z_sha }] end
+    )),
     config: {
       programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only", source_tag: $p_tag, skipped: ($p_skipped | split(", ") | map(select(. != ""))) },
       obs: (if $o_name == "" then null else { target: "native", source_tag: $p_tag } end)
@@ -772,8 +781,9 @@ echo "== 性能基线摘要 =="
 cat "$summary"
 
 echo "== 上传 $assets_release 基线资产 ==" >&2
-upload_assets=("$out_programs" "$out_zero_gc")
+upload_assets=("$out_programs")
 [ -n "$out_obs" ] && upload_assets+=("$out_obs")
+[ -z "$out_obs" ] && upload_assets+=("$out_zero_gc")
 gh release upload "$assets_release" "${upload_assets[@]}" --clobber
 gh release upload "$assets_release" "$WORK/out/$manifest_name" --clobber
 

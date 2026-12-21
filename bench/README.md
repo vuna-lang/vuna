@@ -22,9 +22,10 @@
 - **观测趟（`--obs`）**：同一 stage2、独立空 store 重新构建，打开 `VUNA_OBS`（默认 level 2，
   `--obs-level` 可调）收集编译器 `ph:"C"` counter 次数；程序另用 `VUNA_NATIVE_GC_LOG=1`
   单独跑一次，收 GC 分配/回收次数。观测 JSON 的 `benchmarks.<name>.native` 包含
-  `compiler.counters` 与 `gc`（`alloc_bytes` / `alloc_bytes_per_op` / `collections_*` /
+  `compiler.counters`、`gc`（`alloc_bytes` / `alloc_bytes_per_op` / `collections_*` /
   `gc_time_us` / `live_bytes` / `top_heap_bytes` / `mapped_bytes` / `startup` / `steady`；
-  不可得写 `null`）。观测趟不产时间/RSS 基线，不参与生产阈值。
+  不可得写 `null`）以及 `zero_gc`（`status` + 稳态分配/回收字段）；顶层 `summary.zero_gc`
+  给出总数统计。观测趟不产时间/RSS 基线，不参与生产阈值。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna 侧用字面量 N。`vuna Int` 是 **64 位**补码，输出依赖回绕的用例在 C
   侧配 `cc_flags=-fwrapv`（同为 2^64 回绕）。
@@ -118,11 +119,11 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
 
 - 读数**不进仓库**：发布创建后 `perf-baseline.yml` 异步跑 programs（生产趟）+ obs（观测趟，
   native），把当版读数挂成 Release 资产：`readings-<version>-programs.json`、
-  `readings-<version>-obs.json`、`readings-<version>-zero-gc.json`（从 obs 读数的
-  native steady 派生，逐 case 记录状态与稳态分配），以及记录发布物/编译器 sha256
-  与资产摘要的 `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」
-  摘要与「零 GC 进度」（相对上一版的状态 / 稳态分配变化）。旧版本没有 obs 报告时，
-  零 GC 退回从当版 programs.json 的 `gc` 派生。
+  `readings-<version>-obs.json`（含每个用例的 `native.zero_gc` 与 `summary.zero_gc`，
+  不再单独上传 zero-gc 资产），以及记录发布物/编译器 sha256 与资产摘要的
+  `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」摘要与
+  「零 GC 进度」（相对上一版的状态 / 稳态分配变化）。旧版本没有 obs 报告时保留兼容路径：
+  退回从当版 programs.json 的 `gc` 派生并上传独立的 zero-gc 资产。
   回归对比的参照是「最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
   专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
   [process.md](../docs/process.md)。
