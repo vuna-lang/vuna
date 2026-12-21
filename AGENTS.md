@@ -40,7 +40,7 @@ Prelude（包名 `vuna-prelude`）/ Base（`vuna-base`）/ Test（`vuna-test`）
 ## 门禁
 
 ```console
-# 本地：stage0 检查全仓（改完并自行验证目标行为后跑这个）
+# 本地：stage0 构建当前源码编译器后检查全仓（锚点解析过渡见 TODO.md）
 scripts/gate.sh local
 
 # PR：stage0 编出 stage1，再用 stage1 检查全仓（CI 跑同一个脚本）
@@ -54,7 +54,7 @@ scripts/release/bootstrap.sh bootstrap
 - 禁止本地过度验证：本地只验证目标行为和改动包，收尾或开 PR 前跑一次 `scripts/gate.sh local`；
   不要在本地跑 `scripts/release/bootstrap.sh`、发布打包或重复全量自举链（fixed point 与发布产物由
   release workflow / CI 验证），也不要并发跑多个全仓门禁或为“保险”反复重跑。
-- 全仓 stage0/stage1 自检是分钟级；迭代中先检查改动的包，结束或开 PR 前再跑完整门禁。
+- 全仓本地 / PR 自检是分钟级；迭代中先检查改动的包，结束或开 PR 前再跑完整门禁。
 - 运行时/codegen 行为用 `smoke/` 极少量程序或目标命令手动验证；只有类型系统无法阻止的
   关键回归才补最小冒烟。
 - 改 `packages/compiler` 前先确认锚点能编译新源码。新语法先以旧语法落地。
