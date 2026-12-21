@@ -12,16 +12,16 @@ vuna 是以 **依赖类型 + 显式效应** 为核心函数的编程语言，本
 ```console
 nix develop                         # 开发 shell：stage0-vuna + native cc + 格式化
 nix run .# -- --version              # 默认 package 是 bootstrap.lock 钉住的 stage0 vuna
-scripts/gate.sh local               # 本地门禁：stage0 检查整个仓库
+scripts/gate.sh local               # 本地门禁：当前源码编译器检查整个仓库
 ```
 
 ## 门禁
 
-| 场景 | 命令                                     | 要求                                         |
-| ---- | ---------------------------------------- | -------------------------------------------- |
-| 本地 | `scripts/gate.sh local`                  | stage0（`bootstrap.lock` 锚点）`elab .` 通过 |
-| PR   | `scripts/gate.sh pr`（CI 自动）          | 用 stage0 编出 stage1，stage1 `elab .` 通过  |
-| 发版 | `scripts/release/bootstrap.sh bootstrap` | stage2 == stage3，且 stage2 `elab .` 通过    |
+| 场景 | 命令                                     | 要求                                                      |
+| ---- | ---------------------------------------- | --------------------------------------------------------- |
+| 本地 | `scripts/gate.sh local`                  | stage0 构建 `.#src-vuna`，其 `elab .` 通过（过渡见 TODO） |
+| PR   | `scripts/gate.sh pr`（CI 自动）          | 用 stage0 编出 stage1，stage1 `elab .` 通过               |
+| 发版 | `scripts/release/bootstrap.sh bootstrap` | stage2 == stage3，且 stage2 `elab .` 通过                 |
 
 日常开发在改完并用 `smoke/` 或目标命令手动验证后，以本地门禁为准；类型系统无法覆盖的
 运行时/codegen 行为用 `smoke/` 极少量冒烟（`scripts/smoke.sh`）或 `vuna test` 回归。
