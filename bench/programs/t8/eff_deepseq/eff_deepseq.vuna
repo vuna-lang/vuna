@@ -6,7 +6,7 @@ import Base.Data.Nat as Nat
 effect p
   fun p : Int -> Int
 
-sum : Nat -> (() ->{POp} Int)
+sum : Nat ->{POp} Int
 sum 0 = pure 0
 sum (Succ m) =
   do

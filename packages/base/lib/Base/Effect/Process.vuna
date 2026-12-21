@@ -238,7 +238,7 @@ handleProcessHostWithHost comp =
   handleEffectAt (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (\a => pure a) processOpHIOWithHost comp
 
 -- | entry 自动预装用（泛化 r）：真实退出路径 `SelfExit` 走 `@vuna@prim_eff_exit_process_host`，失败收口行 `ProcessErrorOp` 接到行尾。
-runProcessHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) -> ( () ->{ | rowExtend r [ProcessErrorOp]} a )
+runProcessHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ | rowExtend r [ProcessErrorOp]} a
 runProcessHost comp = joinEff (handleProcessHostWithHost comp)
 
 -- | 内部：`runProcessError` 的成功侧 `ret`——值包装成 `Ok`。

@@ -42,5 +42,5 @@ handleTtyHostHost : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel TtyOp :: r} a
 handleTtyHostHost comp = handleEffectAt (EffLabel TtyOp) "Base.Effect.Tty.TtyOp" (\a => pure a) ttyOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `TtyOp` 的 send 翻译成宿主 intrinsic。
-runTtyHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel TtyOp :: r} a ) -> ( () ->{ | rowExtend r [HostOp]} a )
+runTtyHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel TtyOp :: r} a ) ->{ | rowExtend r [HostOp]} a
 runTtyHost comp = joinEff (handleTtyHostHost comp)
