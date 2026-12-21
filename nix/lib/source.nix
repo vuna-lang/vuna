@@ -1,8 +1,7 @@
 # 源码输入：区域、包路径与每个派生的源码过滤。
 #
 # `srcRoot` 是 flake 的 git 源（`self.outPath`）。每个派生只拿「本包 + 传递依赖」的
-# lib / app / vuna.toml，各自得到独立的 store 路径：改一个包只失效引用它的派生
-# （改 wasm 后端不再连带 stage1 与其它插件）。
+# lib / app / vuna.toml，各自得到独立的 store 路径：改一个包只失效引用它的派生。
 {
   lib,
   srcRoot,
