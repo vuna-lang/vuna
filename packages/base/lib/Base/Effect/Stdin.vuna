@@ -10,6 +10,7 @@ import Base.Class.Eq
 import Base.Data.Maybe
 import Base.Class.Monad
 import Base.Data.Nat
+import Base.Data.String
 
 -- | 标准输入操作：`ReadLine` / `ReadBytes`（最多 n 字节）。
 export effect stdin
@@ -33,6 +34,9 @@ handleStdin ret opH comp = handleEffectAt (EffLabel StdinOp) "Base.Effect.Stdin.
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
 -- ---------------------------------------------------------------
+stdinStatusAfterString : String ->{HostOp} Int
+stdinStatusAfterString s = if strLength s >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+
 -- | 带 `StdinOp` 行的 op 解释：宿主原语读入后按状态槽区分 EOF，再写穿继续（answer 行是宿主行 `[HostOp]`）。
 stdinOpHIOHost : {a : Type} -> (i : Type) -> (o : StdinOp i) -> (i ->{HostOp} a) ->{HostOp} a
 stdinOpHIOHost i op k =
@@ -40,12 +44,12 @@ stdinOpHIOHost i op k =
     ReadLine =>
       let
         v = @vuna@host@readLine
-        ok = @vuna@prim_eff_hostStatus
+        ok = stdinStatusAfterString v
       in if ok == 1 then k Nothing else k (Just v)
     ReadBytes n =>
       let
         v = @vuna@host@readBytes (natToInt n)
-        ok = @vuna@prim_eff_hostStatus
+        ok = stdinStatusAfterString v
       in if ok == 1 then k Nothing else k (Just v)
 
 -- | 带行的宿主 handler：删掉 `StdinOp`，answer 是 `() ->{HostOp} a`（不导出）。
