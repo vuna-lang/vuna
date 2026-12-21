@@ -1191,8 +1191,22 @@ run_obs_bench() { # name
   note "  counters=$ncounters gc=$([ "${OBS_OK[$name]}" = true ] && printf ok || printf "${OBS_SKIP[$name]:-failed}")"
 }
 
+obs_zero_gc_status() { # name:target
+  local key=$1
+  if [ -z "${GCU_STEADY_ALLOC[$key]:-}" ]; then
+    printf 'n/a'
+  elif [ "${GCU_STEADY_ALLOC[$key]}" -eq 0 ] 2>/dev/null &&
+    [ "${GCU_STEADY_COLL_MINOR[$key]:-0}" -eq 0 ] 2>/dev/null &&
+    [ "${GCU_STEADY_COLL_FULL[$key]:-0}" -eq 0 ] 2>/dev/null; then
+    printf 'zero-gc'
+  else
+    printf 'allocates'
+  fi
+}
+
 emit_obs_json() {
   local first=1 name
+  local zg_total=0 zg_zero=0 zg_allocates=0 zg_na=0
   printf '{\n'
   printf '  "schema": "vuna-obs-baseline 1",\n'
   printf '  "meta": {\n'
@@ -1218,12 +1232,28 @@ emit_obs_json() {
     fi
     printf ', "gc": '
     emit_gc_object "$name" native
+    local gkey="$name:native" zstatus zalloc zallocop zminor zfull
+    zstatus=$(obs_zero_gc_status "$gkey")
+    zalloc=$(json_or_null "${GCU_STEADY_ALLOC[$gkey]:-}")
+    zallocop=$(json_or_null "${GCU_STEADY_ALLOC_OP[$gkey]:-}")
+    zminor=$(json_or_null "${GCU_STEADY_COLL_MINOR[$gkey]:-}")
+    zfull=$(json_or_null "${GCU_STEADY_COLL_FULL[$gkey]:-}")
+    printf ', "zero_gc": { "status": "%s", "steady_alloc_bytes": %s, "steady_alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s }' \
+      "$zstatus" "$zalloc" "$zallocop" "$zminor" "$zfull"
+    zg_total=$((zg_total + 1))
+    case $zstatus in
+      zero-gc) zg_zero=$((zg_zero + 1)) ;;
+      allocates) zg_allocates=$((zg_allocates + 1)) ;;
+      *) zg_na=$((zg_na + 1)) ;;
+    esac
     local cj=${OBS_COUNTERS["$name"]:-}
     [ -n "$cj" ] || cj='{}'
     printf ', "compiler": { "counters": %s } }\n' "$cj"
     printf '    }'
   done
-  printf '\n  }\n}\n'
+  printf '\n  },\n'
+  printf '  "summary": { "zero_gc": { "total": %s, "zero_gc": %s, "allocates": %s, "n/a": %s } }\n}\n' \
+    "$zg_total" "$zg_zero" "$zg_allocates" "$zg_na"
 }
 
 if [ "$NODE_VERSION" != n/a ]; then measure_node_floor; fi
