@@ -487,25 +487,33 @@ if [ -n "$prev_programs" ]; then
     | ([$cur[0].cases[] | select($old_map[key] == null)]) as $added
     | ([$old[0].cases[] | select($cur_map[key] == null)]) as $removed
     | ([$cur[0].cases[] | . as $c | ($old_map[key]) as $o | select($o != null) | {c: $c, o: $o}]) as $common
+    | ([$common[] | select(.o.status != "n/a" and .c.status != "n/a")]) as $measured
+    | ([$common[] | select(.o.status != "n/a" and .c.status == "n/a")]) as $lost_data
+    | ([$common[] | select(.o.status == "n/a" and .c.status != "n/a")]) as $gained_data
+    | ([$measured[]
+        | select((.o.steady_alloc_bytes | type) == "number" and (.c.steady_alloc_bytes | type) == "number")]) as $paired
     | {
         common: ($common | length),
         added: ($added | length),
         removed: ($removed | length),
-        common_zero_old: ([$common[] | select(.o.status == "zero-gc")] | length),
-        common_zero_cur: ([$common[] | select(.c.status == "zero-gc")] | length),
-        common_alloc_old: ([$common[].o.steady_alloc_bytes | select(type == "number")] | add // 0),
-        common_alloc_cur: ([$common[].c.steady_alloc_bytes | select(type == "number")] | add // 0),
-        new_zero: [$common[]
-          | select(.o.status != "zero-gc" and .c.status == "zero-gc")
+        common_measured: ($measured | length),
+        common_lost_data: ($lost_data | length),
+        common_gained_data: ($gained_data | length),
+        common_zero_old: ([$measured[] | select(.o.status == "zero-gc")] | length),
+        common_zero_cur: ([$measured[] | select(.c.status == "zero-gc")] | length),
+        common_alloc_cases: ($paired | length),
+        common_alloc_old: ([$paired[].o.steady_alloc_bytes] | add // 0),
+        common_alloc_cur: ([$paired[].c.steady_alloc_bytes] | add // 0),
+        new_zero: [$measured[]
+          | select(.o.status == "allocates" and .c.status == "zero-gc")
           | {name: .c.name, tier: .c.tier, backend: .c.backend,
              old_status: .o.status, old_bytes: .o.steady_alloc_bytes}],
-        lost_zero: [$common[]
-          | select(.o.status == "zero-gc" and .c.status != "zero-gc")
+        lost_zero: [$measured[]
+          | select(.o.status == "zero-gc" and .c.status == "allocates")
           | {name: .c.name, tier: .c.tier, backend: .c.backend,
              cur_status: .c.status, cur_bytes: .c.steady_alloc_bytes}],
-        reduced: ([$common[]
+        reduced: ([$paired[]
           | select(.o.status == "allocates" and .c.status == "allocates")
-          | select((.o.steady_alloc_bytes | type) == "number" and (.c.steady_alloc_bytes | type) == "number")
           | select(.c.steady_alloc_bytes < .o.steady_alloc_bytes)
           | {name: .c.name, tier: .c.tier, backend: .c.backend,
              old: .o.steady_alloc_bytes, cur: .c.steady_alloc_bytes,
@@ -514,9 +522,8 @@ if [ -n "$prev_programs" ]; then
                      ((.c.steady_alloc_bytes - .o.steady_alloc_bytes) / .o.steady_alloc_bytes * 100)
                    else null end)}]
           | sort_by(.delta)),
-        increased: ([$common[]
+        increased: ([$paired[]
           | select(.o.status == "allocates" and .c.status == "allocates")
-          | select((.o.steady_alloc_bytes | type) == "number" and (.c.steady_alloc_bytes | type) == "number")
           | select(.c.steady_alloc_bytes > .o.steady_alloc_bytes)
           | {name: .c.name, tier: .c.tier, backend: .c.backend,
              old: .o.steady_alloc_bytes, cur: .c.steady_alloc_bytes,
@@ -615,63 +622,76 @@ emit_zero_gc_change_rows() { # reduced | increased
     echo '无上一版基线，下一版起展示零 GC 变化。'
   else
     zg_common=$(jq -r '.common' "$zero_gc_diff")
+    zg_measured=$(jq -r '.common_measured' "$zero_gc_diff")
     zg_added=$(jq -r '.added' "$zero_gc_diff")
     zg_removed=$(jq -r '.removed' "$zero_gc_diff")
+    zg_lost_data=$(jq -r '.common_lost_data' "$zero_gc_diff")
+    zg_gained_data=$(jq -r '.common_gained_data' "$zero_gc_diff")
     zg_zero_old=$(jq -r '.common_zero_old' "$zero_gc_diff")
     zg_zero_cur=$(jq -r '.common_zero_cur' "$zero_gc_diff")
+    zg_alloc_cases=$(jq -r '.common_alloc_cases' "$zero_gc_diff")
     zg_sum_old=$(jq -r '.common_alloc_old' "$zero_gc_diff")
     zg_sum_cur=$(jq -r '.common_alloc_cur' "$zero_gc_diff")
-    zg_zero_delta=$(printf '%+d' "$((zg_zero_cur - zg_zero_old))")
-    zg_sum_delta=$(awk -v c="$zg_sum_cur" -v o="$zg_sum_old" 'BEGIN { printf "%+.0f", c - o }')
-    zg_sum_pct=$(awk -v c="$zg_sum_cur" -v o="$zg_sum_old" 'BEGIN {
-      if (o > 0) printf "%+.1f%%", (c - o) / o * 100
-      else printf "-"
-    }')
-    echo "- 对比版本：\`v$prev_version\` → \`v$VERSION\`（共同用例 $zg_common 项，新增 $zg_added 项、移除 $zg_removed 项）"
-    echo "- 零 GC 用例：$zg_zero_old → $zg_zero_cur（$zg_zero_delta）"
-    echo "- 共同用例稳态分配合计：$zg_sum_old → $zg_sum_cur 字节（$zg_sum_delta 字节，$zg_sum_pct）"
-    zg_new_n=$(jq -r '.new_zero | length' "$zero_gc_diff")
-    zg_lost_n=$(jq -r '.lost_zero | length' "$zero_gc_diff")
-    zg_reduced_n=$(jq -r '.reduced | length' "$zero_gc_diff")
-    zg_increased_n=$(jq -r '.increased | length' "$zero_gc_diff")
-    if [ "$zg_new_n" -eq 0 ] && [ "$zg_lost_n" -eq 0 ] &&
-      [ "$zg_reduced_n" -eq 0 ] && [ "$zg_increased_n" -eq 0 ]; then
-      echo
-      echo '共同用例的零 GC 状态与稳态分配均无变化。'
+    echo "- 对比版本：\`v$prev_version\` → \`v$VERSION\`（共同用例 $zg_common 项，其中双边可测 $zg_measured 项，新增 $zg_added 项、移除 $zg_removed 项）"
+    if [ "$zg_measured" -eq 0 ]; then
+      echo '- 零 GC 进度：没有同时具备 GC 读数的共同用例，无法与上一版比较。'
     else
-      echo
-      echo '仅列有变化的共同用例（每表最多 8 条，完整数据见资产 JSON）。'
-      if [ "$zg_new_n" -gt 0 ]; then
-        echo
-        echo "**新进入零 GC（$zg_new_n 项）**"
-        echo
-        echo '| 用例 | 上版状态 | 上版稳态字节 |'
-        echo '| --- | --- | ---: |'
-        emit_zero_gc_transition_rows new_zero
+      zg_zero_delta=$(printf '%+d' "$((zg_zero_cur - zg_zero_old))")
+      echo "- 零 GC 用例（双边可测共同用例）：$zg_zero_old → $zg_zero_cur（$zg_zero_delta）"
+      if [ "$zg_alloc_cases" -gt 0 ]; then
+        zg_sum_delta=$(awk -v c="$zg_sum_cur" -v o="$zg_sum_old" 'BEGIN { printf "%+.0f", c - o }')
+        zg_sum_pct=$(awk -v c="$zg_sum_cur" -v o="$zg_sum_old" 'BEGIN {
+          if (o > 0) printf "%+.1f%%", (c - o) / o * 100
+          else printf "-"
+        }')
+        echo "- 共同用例稳态分配合计（双边可测 $zg_alloc_cases 项）：$zg_sum_old → $zg_sum_cur 字节（$zg_sum_delta 字节，$zg_sum_pct）"
       fi
-      if [ "$zg_lost_n" -gt 0 ]; then
-        echo
-        echo "**退出零 GC（$zg_lost_n 项）**"
-        echo
-        echo '| 用例 | 本版状态 | 本版稳态字节 |'
-        echo '| --- | --- | ---: |'
-        emit_zero_gc_transition_rows lost_zero
+      if [ "$zg_lost_data" -gt 0 ] || [ "$zg_gained_data" -gt 0 ]; then
+        echo "- 读数变化：上版有读数 / 本版 n/a $zg_lost_data 项；上版 n/a / 本版有读数 $zg_gained_data 项（不计入零 GC 状态与分配合计）"
       fi
-      if [ "$zg_reduced_n" -gt 0 ]; then
+      zg_new_n=$(jq -r '.new_zero | length' "$zero_gc_diff")
+      zg_lost_n=$(jq -r '.lost_zero | length' "$zero_gc_diff")
+      zg_reduced_n=$(jq -r '.reduced | length' "$zero_gc_diff")
+      zg_increased_n=$(jq -r '.increased | length' "$zero_gc_diff")
+      if [ "$zg_new_n" -eq 0 ] && [ "$zg_lost_n" -eq 0 ] &&
+        [ "$zg_reduced_n" -eq 0 ] && [ "$zg_increased_n" -eq 0 ]; then
         echo
-        echo "**稳态分配减少（$zg_reduced_n 项）**"
+        echo '双边可测共同用例的零 GC 状态与稳态分配均无变化。'
+      else
         echo
-        echo '| 用例 | 上版稳态字节 | 本版稳态字节 | 变化 |'
-        echo '| --- | ---: | ---: | ---: |'
-        emit_zero_gc_change_rows reduced
-      fi
-      if [ "$zg_increased_n" -gt 0 ]; then
-        echo
-        echo "**稳态分配增加（$zg_increased_n 项）**"
-        echo
-        echo '| 用例 | 上版稳态字节 | 本版稳态字节 | 变化 |'
-        echo '| --- | ---: | ---: | ---: |'
-        emit_zero_gc_change_rows increased
+        echo '仅列有变化的双边可测共同用例（每表最多 8 条，完整数据见资产 JSON）。'
+        if [ "$zg_new_n" -gt 0 ]; then
+          echo
+          echo "**新进入零 GC（$zg_new_n 项）**"
+          echo
+          echo '| 用例 | 上版状态 | 上版稳态字节 |'
+          echo '| --- | --- | ---: |'
+          emit_zero_gc_transition_rows new_zero
+        fi
+        if [ "$zg_lost_n" -gt 0 ]; then
+          echo
+          echo "**退出零 GC（$zg_lost_n 项）**"
+          echo
+          echo '| 用例 | 本版状态 | 本版稳态字节 |'
+          echo '| --- | --- | ---: |'
+          emit_zero_gc_transition_rows lost_zero
+        fi
+        if [ "$zg_reduced_n" -gt 0 ]; then
+          echo
+          echo "**稳态分配减少（$zg_reduced_n 项）**"
+          echo
+          echo '| 用例 | 上版稳态字节 | 本版稳态字节 | 变化 |'
+          echo '| --- | ---: | ---: | ---: |'
+          emit_zero_gc_change_rows reduced
+        fi
+        if [ "$zg_increased_n" -gt 0 ]; then
+          echo
+          echo "**稳态分配增加（$zg_increased_n 项）**"
+          echo
+          echo '| 用例 | 上版稳态字节 | 本版稳态字节 | 变化 |'
+          echo '| --- | ---: | ---: | ---: |'
+          emit_zero_gc_change_rows increased
+        fi
       fi
     fi
   fi
