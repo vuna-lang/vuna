@@ -45,4 +45,18 @@ check smoke/console "hello"
 check smoke/effect "mock out:hello;value 7"
 check smoke/struct "7 10 10"
 check smoke/record "1 20 3 312"
+
+# 高阶递归（闭包参数调用）在 `--opt 0` 下保持间接调用，用 1 MiB 初始栈跑 100000 层，
+# 覆盖低水位检查 + 栈搬迁增长路径。
+stack_out="$tmp/out-stack"
+mkdir -p "$stack_out"
+if ! "$vuna" build --opt 0 --out "$stack_out" smoke/stack >/dev/null 2>&1; then
+  echo "smoke: smoke/stack 构建失败" >&2
+  exit 1
+fi
+stack_bin=$(find "$stack_out" -type f -path '*/bin/*' | head -n 1)
+if [ -z "$stack_bin" ] || ! stack_got=$(VUNA_NATIVE_STACK_MIB=1 "$stack_bin" 2>/dev/null | tr -d '\r' | head -n 1) || [ "$stack_got" != "100000" ]; then
+  echo "smoke: smoke/stack 输出不符合预期：want=100000 got=${stack_got:-}" >&2
+  exit 1
+fi
 echo "smoke: ok"

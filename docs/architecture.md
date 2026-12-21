@@ -52,12 +52,19 @@ native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态
 answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler
 直接报编译期错误，不再回退到其他执行机器。效应续延是一次性的：二次 resume 是错误，
 当前不支持多射续延。
-native 自带栈是大虚拟地址 `MAP_NORESERVE` 映射（主栈 512 MiB、fiber 64 MiB），底部
-护栏页由 SIGSEGV handler（altstack）转成确定性 `stack overflow` 错误，大栈帧按页探测；
-单递归且自引用全在结果位置 / 构造子末字段的函数做 TMC 原地构造降级（带写屏障）；其余
-自递归与互递归 SCC 中全是饱和直接调用且存在非尾调用的组做显式堆栈降级：组内共享按最大
-槽数填充的活动帧，非尾调用只把续点活跃槽存进 GC 堆上的 16 KiB 分块影子栈（保守扫描），
-尾调用安全并行拷贝后直接跳转；高阶递归仍受栈预算约束（运行时统一方案见 gh#1510）。
+native 主线程与 fiber 各有一块独立可增长栈：启动只映射较小初始容量（主线程默认 1 MiB，
+fiber 256 KiB，均为 `MAP_NORESERVE` + 一页 `PROT_NONE` 护栏；`VUNA_NATIVE_STACK_MIB`
+只设置主线程初始容量）。函数序言拿 `rsp - frame` 与当前 fiber 的低水位阈值比较，触底时
+由运行时搬迁到更大的映射（容量翻倍到满足活跃帧 + 当前帧 + 余量，上限 128 MiB），同步
+把活跃栈内指向旧栈的指针字整体加偏移（同保守 GC 的扫描口径）、修复 fiber 槽
+（`sp/lo/hi/mapBase/mapBytes`）、`rt_stack_limit` / `rt_stack_top` 与 handler 快照里的
+结构性栈指针，旧映射 `munmap`。增长超限写确定性 `stack overflow`
+（exit 2），`mmap` 失败报 `oom`；漏检或进程栈护栏页仍由 SIGSEGV handler（altstack）转成
+同样的确定性错误，大栈帧按页探测。单递归且自引用全在结果位置 / 构造子末字段的函数做
+TMC 原地构造降级（带写屏障）；其余自递归与互递归 SCC 中全是饱和直接调用且存在非尾调用
+的组做显式堆栈降级：组内共享按最大槽数填充的活动帧，非尾调用只把续点活跃槽存进 GC 堆上
+的 16 KiB 分块影子栈（保守扫描），尾调用安全并行拷贝后直接跳转；这些局部降级仍不依赖
+运行时栈检查，高阶递归与间接深调用链由统一的可增长栈兜底。
 
 ## 自举
 

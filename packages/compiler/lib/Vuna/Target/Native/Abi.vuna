@@ -248,6 +248,15 @@ nativeMemSlackBytes = 268435456
 export nativeStackTopLabel : String
 nativeStackTopLabel = "rt_stack_top"
 
+-- | 当前 fiber 的栈低水位阈值：函数序言拿 `rsp - frame` 与它比较，低则调用
+--   `nativeStackGrowTarget` 搬迁增长。0 = 不管理（沿用进程栈）。
+export nativeStackLimitLabel : String
+nativeStackLimitLabel = "rt_stack_limit"
+
+-- | 栈增长运行时入口（保存活跃帧到更大的 mmap 区并修复栈指针 / 根）。
+export nativeStackGrowTarget : String
+nativeStackGrowTarget = "rt_stack_grow"
+
 -- | 分配快速路径开关：1 = GC stress / 限额都未开启，16/32B 叶子可跳过检查。
 export allocFastLabel : String
 allocFastLabel = "rt_alloc_fast_mode"

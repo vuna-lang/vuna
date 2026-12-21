@@ -27,7 +27,7 @@
 #   * 每个样本由 `bench/lib/timestat` 一次运行同时给出三个指标：墙钟（CLOCK_MONOTONIC）、
 #     CPU（wait4 rusage 的 user+sys，微秒级）、峰值 RSS（ru_maxrss）；每项先 warmup 再跑
 #     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值。
-#   * native 进程由入口自带栈运行（默认 512 MiB 虚拟，独立于 `ulimit -s`）；`stack_policy`
+#   * native 进程由入口自带栈运行（默认 1 MiB 初始虚拟、按需增长，独立于 `ulimit -s`）；`stack_policy`
 #     记进 JSON。
 #   * 对照列：手写 C（`c_ref`，有 `.c` 就测）。被测后端对 C 给 `vs_c` 的墙钟、CPU、RSS
 #     三套比值；没有 C 对照的用例只记录绝对值。
