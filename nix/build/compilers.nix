@@ -38,7 +38,7 @@ let
     cp -a --reflink=auto --no-preserve=mode ${vunaLib}/store/. "$VUNA_PKG_STATE/"
     chmod -R u+w "$VUNA_PKG_STATE"
     vuna=${compiler}/bin/vuna
-    "$vuna" build --target native --out "$TMPDIR/native" packages/vuna
+    "$vuna" build --out "$TMPDIR/native" packages/vuna
     bin=$(find "$TMPDIR/native" -type f -path '*/bin/*' | head -n 1)
     [ -n "$bin" ] || { echo "vuna: build produced no binary" >&2; exit 1; }
     cp "$bin" "$out/bin/vuna"
@@ -99,7 +99,7 @@ let
         export VUNA_ELAB_FULL=1
         export VUNA_IFACE_WRITE_OFF=1
         vuna=${prev}/bin/vuna
-        "$vuna" build --target native --opt 3 --out "$TMPDIR/stage" packages/vuna
+        "$vuna" build --opt 3 --out "$TMPDIR/stage" packages/vuna
         bin=$(find "$TMPDIR/stage" -type f -path '*/bin/*' | head -n 1)
         [ -n "$bin" ] || { echo "stage: build produced no binary" >&2; exit 1; }
         cp "$bin" "$out/bin/vuna"

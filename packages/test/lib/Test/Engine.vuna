@@ -46,8 +46,6 @@ export newtype EngineOpts where
   optsCosts : List String
   -- | 只跑这些矩阵分类（空 = 不过滤）。
   optsMatrices : List String
-  -- | 只跑这些后端（`all` 恒真；空 = 不过滤）。
-  optsBackends : List String
   -- | 并行度（`<= 0` 表示不并行；进程内执行始终顺序，进程级并行由 CLI 子进程 worker 承担）。
   optsJobs : Int
   -- | 首个失败后把剩余 case 记为 skip。
@@ -57,7 +55,7 @@ export newtype EngineOpts where
 
 -- | 默认条件：全跑、顺序执行、skip 不算失败。
 export defaultOpts : EngineOpts
-defaultOpts = EngineOpts [] [] [] [] [] [] 1 False False
+defaultOpts = EngineOpts [] [] [] [] [] 1 False False
 
 -- | 按成本层选择。
 export selectCosts : List String -> CaseSet -> CaseSet
@@ -72,11 +70,6 @@ export selectMatrices : List String -> CaseSet -> CaseSet
 selectMatrices ms p =
   if listEmpty ms then p else { p | projectCases = filter (matchesMatrixLabel ms) p.projectCases }
 
--- | 按后端选择（`all` 恒真；空 = 不过滤；其余命中 `backend:` 标签）。
-export selectBackends : List String -> CaseSet -> CaseSet
-selectBackends bs p =
-  if listEmpty bs then p else { p | projectCases = filter (matchesBackendLabel bs) p.projectCases }
-
 -- | 按子串过滤（id 或任一 tag 含子串）。
 export selectFilters : List String -> CaseSet -> CaseSet
 selectFilters pats p =
@@ -87,12 +80,12 @@ selectFilters pats p =
       | projectCases = filter (\c => matchesAny (caseNameOf c) (caseTagsOf c) pats) p.projectCases
     }
 
--- | 按条件选择 case（过滤顺序：id → tag → cost → 矩阵 → 后端 → 子串）。
+-- | 按条件选择 case（过滤顺序：id → tag → cost → 矩阵 → 子串）。
 export selectProject : EngineOpts -> CaseSet -> CaseSet
 selectProject opts p =
   selectFilters
     opts.optsFilters
-    (selectBackends opts.optsBackends $ selectMatrices opts.optsMatrices $ selectCosts opts.optsCosts $ selectTags opts.optsTags $ selectIds opts.optsIds p)
+    (selectMatrices opts.optsMatrices $ selectCosts opts.optsCosts $ selectTags opts.optsTags $ selectIds opts.optsIds p)
 
 -- | 把选中的 case 分成 `optsJobs` 个桶（权重暂定 1；耗时表接入后由调用方填 `Job`）。
 export planJobs : EngineOpts -> CaseSet -> List (List (Job Case))
@@ -377,10 +370,6 @@ hasAnyTag (t :: rest) tags = if memName t tags then True else hasAnyTag rest tag
 matchesMatrixLabel : List String -> Case -> Bool
 matchesMatrixLabel patterns c = anyLabelPattern patterns (caseLabelsOf c)
 
--- | 内部：case 是否命中任一后端模式。
-matchesBackendLabel : List String -> Case -> Bool
-matchesBackendLabel patterns c = anyBackendLabel patterns (caseLabelsOf c)
-
 -- | 内部：`--matrix` 模式命中标签表：`layer:<层>` 精确匹配层次标签，其余匹配 `matrix:<分类>`。
 anyLabelPattern : List String -> List String -> Bool
 anyLabelPattern [] _ = False
@@ -391,17 +380,6 @@ anyLabelPattern (pat :: rest) labels =
     True
   else
     anyLabelPattern rest labels
-
--- | 内部：`--backend` 模式命中标签表：`all` 恒真，其余匹配 `backend:<目标>`。
-anyBackendLabel : List String -> List String -> Bool
-anyBackendLabel [] _ = False
-anyBackendLabel (b :: rest) labels =
-  if b == "all" then
-    True
-  else if memName ("backend:" ++ b) labels then
-    True
-  else
-    anyBackendLabel rest labels
 
 -- | 内部：id 或 tag 命中任一子串。
 matchesAny : String -> List String -> List String -> Bool

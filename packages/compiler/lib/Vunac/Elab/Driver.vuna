@@ -1147,9 +1147,9 @@ mainArityErr sp ty =
 -- `() ->{r} a` 形状入口的零参 wrapper
 -- ---------------------------------------------------------------
 -- | 入口形状。入口既可以是零参的 `() ->{r} a` 动作值（普通值同理），也可以是单参数
--- `Unit` 函数。后者的定义 arity 是 1，而 IR 入口与 native / wasm 都只接受零参入口，所以
+-- `Unit` 函数。后者的定义 arity 是 1，而 IR 入口与 native 只接受零参入口，所以
 -- 收尾阶段合成零参定义 `@vuna@main_entry = main MkUnit` 并把入口名指向它：`IrEntry`、
--- IR codec 与两个后端看到的仍是「零参、类型是入口结果类型」的定义。
+-- IR codec 与 native 后端看到的仍是「零参、类型是入口结果类型」的定义。
 data MainEntryShape : Type where
   -- | 入口本身零参（`() ->{r} a` 动作值或普通值）。
   MeValue : MainEntryShape

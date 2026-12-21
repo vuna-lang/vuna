@@ -79,8 +79,6 @@ export newtype SuiteOpts(..) where
   suiteCosts : List String
   -- | 可重复的 `--matrix`；空 = 全部。
   suiteMatrices : List String
-  -- | 可重复的 `--backend`；空 = 只跑声明里的默认目标（native）。
-  suiteBackends : List String
   -- | 可重复的 `--area`：按 case 的 `area:<名>` tag **精确**筛选（空 = 全部）。
   suiteAreas : List String
   -- | `--names-file`：只跑文件中列出的 case 名（`Nothing` = 不限制）。
@@ -123,7 +121,6 @@ defaultSuiteOpts =
     False
     False
     False
-    []
     []
     []
     []
@@ -192,8 +189,8 @@ export newtype Family(..) where
   familyExclude : List String
   -- | 文件名子串白名单（非空时只收命中的文件）。
   familyInclude : List String
-  -- | 后端矩阵分类（`matrix` 键）：`tool`（缺省，不产生目标代码）/ `pure` /
-  -- `pure-cross` / `effect-common` / `effect-native` / `effect-wasm`。
+  -- | 矩阵分类（`matrix` 键）：`tool`（缺省，不产生目标代码）/ `pure` /
+  -- `effect-native`。
   familyMatrix : String
   -- | 影响 area（`areas` 键）：该族能检出哪一类改动；每个 case 派生 `area:<名>` tag。
   familyAreas : List String
@@ -631,7 +628,7 @@ buildFamily suite entries name =
                                       (Family name suite.suiteOwner dir kind opts.familyOptEntry interpOn (boolOr False flags.familyFlagCheck) compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout flags.familyFlagTimeout) excludeList includeList matrix areas False "" [] [] [])
                                   else
                                     err
-                                      (sectionText section ++ ": matrix must be tool/pure/pure-cross/effect-common/effect-native/effect-wasm, got `${matrix}`")
+                                      (sectionText section ++ ": matrix must be tool/pure/effect-native, got `${matrix}`")
 
 -- | 内部：`entry` 目录型的 case 形态由入口决定；只有 `auto` 的期望后缀推导适用。
 entryKindError : FamilyKind -> Maybe String -> Maybe String

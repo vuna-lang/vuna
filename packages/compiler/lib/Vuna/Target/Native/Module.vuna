@@ -8,7 +8,7 @@
 --
 -- 生成策略（见 docs/reference/backends/native.md）：
 --   * 从 entry main 沿 `irDefDeps` 收集可达定义，只生成可达函数；不可达的 base
---     定义不检查（与 wasm 的 `collectNeeded` 同策略）；
+--     定义不检查；
 --   * 不做寄存器分配：binder 与中间值都走 `[rbp - 8*(slot+1)]`；
 --   * 调用约定在 `Native.Abi`；运行时符号在 `Native.Runtime`；
 --   * 每个模块一个汇编文件（`runtime.s` + 模块路径目录）；字符串字面量按模块池
@@ -1274,7 +1274,7 @@ genKnownApply fuel st isTail head args kc =
 
 -- | 全局应用。`irDefArity` 为 0 的定义是 η-收缩后的别名（body 本身就是函数值）：
 --   别名链解析到运行时叶子或目标定义时直接调用（饱和则内联标量叶子），否则
---   取它的值再应用实参（与 wasm 侧 `genGlobalRef` 同口径）。
+--   取它的值再应用实参。
 genGlobalCall : Int -> FGen -> Bool -> String -> List Ir -> NRes (List Instr, FGen)
 genGlobalCall fuel st isTail name args =
   if fuel <= 0 then
@@ -2891,7 +2891,7 @@ genApp fuel st isTail ir =
 -- ---------------------------------------------------------------
 -- 闭包
 -- ---------------------------------------------------------------
--- 表示（与 wasm 侧同一决策）：闭包 = 堆对象 `[code ptr][captured...]`。
+-- 表示：闭包 = 堆对象 `[code ptr][captured...]`。
 -- 调用约定：`rdi` = 闭包自身（env 基址），实参从 `rsi` 起（第 6 个起压栈）。
 -- 捕获策略：只把 body 真正引用到的（含嵌套 lambda 递归可见的）binder 拷进闭包；
 -- 没有捕获时闭包是只读常量（`vuna_static_*`），不分配。
@@ -3134,7 +3134,7 @@ genLamValue fuel st bs body =
   else
     let
       rbs = runtimeBinders bs
-      -- 同 wasm：env 按「最外层 → 最内层」排，入口 pushBinder 后最内层同名 binder 在表头。
+      -- env 按「最外层 → 最内层」排，入口 pushBinder 后最内层同名 binder 在表头。
       caps = captureList (reverse st.fgSlots) body
       ncap = length caps
       arity = length rbs
@@ -3182,7 +3182,7 @@ genLamValue fuel st bs body =
 -- ---------------------------------------------------------------
 -- data / record
 -- ---------------------------------------------------------------
--- 对象布局（与 wasm 侧同一表示决策）：
+-- 对象布局：
 --   * 变体 = 堆对象：`[obj+0]` = tag（i64），`[obj+8]` 起 = 该构造子自己的运行时字段；
 --   * record = 堆对象：`[obj+0]` 起就是字段（没有 tag）。
 -- 分配走 bump 堆（`rt_alloc`）；对象只写后读，不做初始化。

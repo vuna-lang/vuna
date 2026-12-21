@@ -85,7 +85,7 @@ hasTestTags t =
     || isJust t.tfTimeout
     || isJust t.tfIsolate
     || isJust t.tfMatrix
-    || not (isEmpty t.tfAreas) || not (isEmpty t.tfTags) || not (isEmpty t.tfBackends)
+    || not (isEmpty t.tfAreas) || not (isEmpty t.tfTags)
 
 -- | 内部：列表是否为空。
 isEmpty : List a -> Bool
@@ -104,13 +104,12 @@ buildSpec modTags binding caseTags =
     areas = append modTags.tfAreas caseTags.tfAreas
     rawTags = append modTags.tfTags caseTags.tfTags
     matrix = pick caseTags.tfMatrix modTags.tfMatrix
-    backends = append modTags.tfBackends caseTags.tfBackends
     timeout = pickInt caseTags.tfTimeout modTags.tfTimeout
     iso = pickBool caseTags.tfIsolate modTags.tfIsolate
     matrixTags = if matrix == "" then [] else Matrix.tagsOf matrix
     meta =
       TCase.Meta
-        (append (map areaTag areas) $ append rawTags $ append matrixTags $ map backendTag backends)
+        (append (map areaTag areas) $ append rawTags matrixTags)
         cost
         []
         TCase.InProc
@@ -148,9 +147,6 @@ pickBool Nothing Nothing = False
 areaTag : String -> String
 areaTag a = "area:${a}"
 
-backendTag : String -> String
-backendTag b = "backend:${b}"
-
 -- ---------------------------------------------------------------
 -- docstring tag
 -- ---------------------------------------------------------------
@@ -163,10 +159,9 @@ newtype TagFields where
   tfTimeout : Maybe Int
   tfIsolate : Maybe Bool
   tfMatrix : Maybe String
-  tfBackends : List String
 
 emptyTags : TagFields
-emptyTags = TagFields Nothing Nothing [] [] Nothing Nothing Nothing []
+emptyTags = TagFields Nothing Nothing [] [] Nothing Nothing Nothing
 
 -- | 解析一段 docstring：只有以 `@` 开头的行算 tag，其余是描述。
 parseTags : String -> Check TagFields
@@ -201,7 +196,6 @@ parseTag text acc =
         "area" => OkC { acc | tfAreas = append acc.tfAreas [value] }
         "tag" => OkC { acc | tfTags = append acc.tfTags [value] }
         "matrix" => OkC { acc | tfMatrix = Just value }
-        "backend" => OkC { acc | tfBackends = append acc.tfBackends [value] }
         "timeout" =>
           case parseInt value of
             Just n => OkC { acc | tfTimeout = Just n }

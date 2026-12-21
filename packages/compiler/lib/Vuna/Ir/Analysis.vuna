@@ -391,7 +391,7 @@ reachableNames fuel pending defTbl seen =
 -- 节点遍历（后端共用的纯分析）
 -- ---------------------------------------------------------------
 -- | 一个 IR 项里的全部字符串字面量（含 `IrConcatMany` 的叶子），按出现顺序。
--- native / wasm 的字符串池都吃这一份，避免各自维护一份节点分派。
+-- 后端的字符串池都吃这一份，避免各自维护一份节点分派。
 export irStringsOf : Ir -> List String
 irStringsOf (IrStr s) = [s]
 irStringsOf (IrCtor _ _ _ args) = concatMap irStringsOf args
@@ -430,7 +430,7 @@ irStringsOfAltMaybe Nothing = []
 irStringsOfAltMaybe (Just alt) = irStringsOfAlt alt
 
 -- | 一个 IR 项里的全部浮点字面量原文（含 `IrConcatMany` 的叶子），按出现顺序。
--- native 的浮点常量池吃这一份；wasm 直接内联 `f64.const`，不用池。
+-- native 的浮点常量池吃这一份。
 export irFloatLitsOf : Ir -> List String
 irFloatLitsOf (IrFloatLit raw) = [raw]
 irFloatLitsOf (IrCtor _ _ _ args) = concatMap irFloatLitsOf args
@@ -514,7 +514,7 @@ globalsOfAltMaybe Nothing = []
 globalsOfAltMaybe (Just a) = globalsOfAlt a
 
 -- | 按「定义体引用 + 依赖表」求可达闭包。`keepDep` 过滤依赖表里的名字
--- （wasm 的宿主直连改写要用它剪掉被替换掉的定义），其余调用方传恒真。
+-- （可按需剪掉被替换掉的定义），其余调用方传恒真。
 -- 名字表一次建好；预算 = 种子数 + 依赖边数 + 体引用的扫描成本上界。
 export reachableDefsByRefs : (String -> Bool) -> Int -> List String -> List IrDef -> List IrDef
 reachableDefsByRefs keepDep fuel roots defs =

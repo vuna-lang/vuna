@@ -1,8 +1,7 @@
 -- Vuna.Target.Native.Render：NativeProgram -> Intel 语法汇编文件集。
 --
 -- 输出是 canonical 的（D16 同构）：段顺序、缩进、指令文本固定；不嵌入时间戳/
--- 绝对路径，同一 IR 的文件集逐字节确定。`.wasm` 之于 wasm 相当于这里的 ELF：
--- 二进制只保证行为（链接工具版本由 Nix 提供）。
+-- 绝对路径，同一 IR 的文件集逐字节确定。链接出的 ELF 只保证行为（链接工具版本由 Nix 提供）。
 --
 -- 版面：`runtime.s`（`.rodata` 运行时常量 → `.bss` → `.text` 运行时函数），每个模块一个
 -- `<Module/Path>.s`（自己的 `.rodata` 字面量池 + `.text` 函数）；每个文件以

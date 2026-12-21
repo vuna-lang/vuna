@@ -34,19 +34,19 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
--- | 按目标名编译：检查 + Lowering，再把 IR 交给后端（当前只有进程内 native）。
+-- | 编译：检查 + Lowering，再把 IR 交给进程内 native 后端。
 --   默认 O2（测试 / 旧调用方不需要知道级别）。
-export compileBackend : {r : Row} -> PackageContext -> String -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-compileBackend ctx target entry printResult outDir =
-  compileBackendWith PassTable.Opt2 ctx target entry printResult outDir
+export compileBackend : {r : Row} -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackend ctx entry printResult outDir =
+  compileBackendWith PassTable.Opt2 ctx entry printResult outDir
 
-export compileBackendWith : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-compileBackendWith level ctx target entry printResult outDir =
-  compileBackendWithOpts level ctx target entry printResult outDir False
+export compileBackendWith : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackendWith level ctx entry printResult outDir =
+  compileBackendWithOpts level ctx entry printResult outDir False
 
 -- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
-export compileBackendWithOpts : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Bool ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-compileBackendWithOpts level ctx target entry printResult outDir debug =
+export compileBackendWithOpts : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> Bool ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackendWithOpts level ctx entry printResult outDir debug =
   let
     _ = ensureDirPath outDir
     -- 与 elab 共用同一条接口摘要 / 增量装配路径：build 直接复用 elab 写下的缓存，
@@ -62,11 +62,11 @@ compileBackendWithOpts level ctx target entry printResult outDir debug =
         in case lowered of
             ErrC e => pure (ErrC e)
             OkC loweredProgram =>
-              dispatch level ctx target entry (Evidence.evidenceProgram loweredProgram) printResult outDir debug
+              runNativeBackend level ctx entry (Evidence.evidenceProgram loweredProgram) printResult outDir debug
 
-export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-compileBackendWithObs level ctx target entry printResult outDir =
-  compileBackendWithOpts level ctx target entry printResult outDir False
+export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackendWithObs level ctx entry printResult outDir =
+  compileBackendWithOpts level ctx entry printResult outDir False
 
 -- | codegen 的 lowering 入口：默认模块级装配，`useWhole` 保留整程序单单元路径作对拍开关。
 export lowerProgramForCodegen : Bool -> String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
@@ -86,12 +86,6 @@ lowerProgramForCodegenEff _ctx entryMain datas defs globals =
 findModByName : String -> List ClosureMod -> Maybe ClosureMod
 findModByName _ [] = Nothing
 findModByName name (m :: rest) = if m.cmName == name then Just m else findModByName name rest
-
-dispatch : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> IrProgram -> Bool -> String -> Bool ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-dispatch level ctx "native" entry program printResult outDir debug =
-  runNativeBackend level ctx entry program printResult outDir debug
-dispatch _level _ctx target _entry _program _printResult _outDir _debug =
-  pure $ ErrC $ diagNoLoc SevError PhCodegen CatCodegen "" "target `${target}` is not supported (only native is built in)"
 
 -- | native 位置路径归一：模块根 / 包目录 / 入口所在目录都会去前缀，剩下的相对路径
 --   与 CWD 无关；入口文件自身（ad-hoc 单文件）去入口目录后只剩文件名。

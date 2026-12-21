@@ -1,6 +1,6 @@
 -- | 效果程序的唯一执行入口：把「带 main 的完整入口源码」编译到私有临时目录再运行。
 --
--- 与 `vuna build` 同一条链路：合成包后走 `vuna build --target native`；
+-- 与 `vuna build` 同一条链路：合成包后走 `vuna build`；
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
 
 import Base
@@ -29,7 +29,7 @@ export runEffectSource : {r : Row} -> PackageContext -> String -> Bool ->{FsOp, 
 runEffectSource ctx source printResult =
   runNativeEffect ctx source printResult
 
--- | 内部：native 目标——合成包后走 `$VUNA build --target native`。
+-- | 内部：native 目标——合成包后走 `$VUNA build`。
 runNativeEffect : {r : Row} -> PackageContext -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 runNativeEffect ctx source _ =
   let
@@ -50,13 +50,13 @@ runNativeEffect ctx source _ =
               runCode = childRunIn "${dir}/out" ["bin/${effectBinaryName}"]
             in cleanupDir dir (OkC runCode)
 
--- | 内部：子进程 `$VUNA build --target native --out OUT PKG`（输出布局 `OUT/bin/<包名>`）。
+-- | 内部：子进程 `$VUNA build --out OUT PKG`（输出布局 `OUT/bin/<包名>`）。
 packEffectPackage : {r : Row} -> String -> String ->{EnvOp, ProcessOp | r} Int
 packEffectPackage pkgDir outDir =
   let
     vunaEnv = readToolEnvVar TEVVuna
     prog = if vunaEnv == "" then "vuna" else vunaEnv
-  in childRunIn "." [prog, "build", pkgDir, "--target", "native", "--out", outDir]
+  in childRunIn "." [prog, "build", pkgDir, "--out", outDir]
 
 -- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/apps/Main.vuna`）并加载上下文。
 prepareEffectPackage : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check PackageContext)

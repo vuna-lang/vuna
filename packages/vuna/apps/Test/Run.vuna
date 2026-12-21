@@ -427,10 +427,6 @@ caseMatches opts c =
       case opts.suiteMatrices of
         [] => True
         pats => Matrix.matchesAny pats c.caseMatrix
-    backendOk =
-      case opts.suiteBackends of
-        [] => True
-        wanted => Matrix.backendSelected wanted c.caseMatrix
     areaOk =
       case opts.suiteAreas of
         [] => True
@@ -439,7 +435,7 @@ caseMatches opts c =
       case opts.suiteNames of
         Nothing => True
         Just names => memName c.caseName names
-  in onlyOk && filterOk && costOk && matrixOk && backendOk && areaOk && idsOk
+  in onlyOk && filterOk && costOk && matrixOk && areaOk && idsOk
 
 -- | 内部：`--area` 是**精确**匹配 `area:<名>` tag（`--filter` 仍是子串，容易误命中）。
 areaSelected : List String -> Case -> Bool
@@ -733,7 +729,7 @@ suiteDriver : SuiteOpts -> Suite -> List TReport.CaseResult -> TDriver.Driver
 suiteDriver opts suite _results =
   let
     engine : TEngine.EngineOpts
-    engine = TEngine.EngineOpts [] [] [] [] [] [] 1 opts.suiteFailFast opts.suiteStrictSkips
+    engine = { TEngine.defaultOpts | optsFailFast = opts.suiteFailFast, optsStrictSkips = opts.suiteStrictSkips }
     report : TDriver.ReportKind
     report = if opts.suiteJSON then TDriver.ReportJsonl else TDriver.ReportPretty
     dopts : TDriver.DriverOpts
@@ -960,16 +956,15 @@ driverOf env0 opts suite jobs allowIds costs cases =
   let
     engine : TEngine.EngineOpts
     engine =
-      TEngine.EngineOpts
-        []
-        (append opts.suiteOnly opts.suiteFilter)
-        (map (\a => "area:${a}") opts.suiteAreas)
-        opts.suiteCosts
-        opts.suiteMatrices
-        opts.suiteBackends
-        jobs
-        opts.suiteFailFast
-        opts.suiteStrictSkips
+      { TEngine.defaultOpts |
+        optsFilters = append opts.suiteOnly opts.suiteFilter,
+        optsTags = map (\a => "area:${a}") opts.suiteAreas,
+        optsCosts = opts.suiteCosts,
+        optsMatrices = opts.suiteMatrices,
+        optsJobs = jobs,
+        optsFailFast = opts.suiteFailFast,
+        optsStrictSkips = opts.suiteStrictSkips
+      }
     report : TDriver.ReportKind
     report = if opts.suiteJSON then TDriver.ReportJsonl else TDriver.ReportPretty
     shard : Maybe (Int, Int)
@@ -1000,7 +995,7 @@ bindCase env0 c =
       TCase.Meta
         c.caseTags
         c.caseCost
-        (Matrix.labelsOf c.caseMatrix)
+        (Matrix.tagsOf c.caseMatrix)
         c.caseLane
         TCase.Shared
         timeout
@@ -1128,7 +1123,7 @@ listSuiteNext env opts suite cases =
   in 0
 
 -- | `--inventory`：每个 case 一行 JSON（form / id / owner / family / cost / matrix / tags /
--- areas / backends / stages / inputs），不编译也不执行。`--all` 时各 family 依次输出，供文档
+-- areas / stages / inputs），不编译也不执行。`--all` 时各 family 依次输出，供文档
 -- 数字与切片下限生成器消费。
 printInventory : {r : Row} -> Env -> List Case ->{ConsoleOp | r} Int
 printInventory env cases =
@@ -1147,7 +1142,6 @@ inventoryLine env c =
     c.caseMatrix
     c.caseTags
     (areasOfCase c)
-    (Matrix.targetsOf c.caseMatrix)
     (TStage.stageNames c.caseStages)
     (map (stripRoot env) c.caseInputs)
 
@@ -1477,7 +1471,7 @@ runSuiteOnce sess opts suite =
     inheritedEnv = cliInheritedEnv
   in let
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunac vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir opts.suiteBackends sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile (suiteInterpCompile suite)
+      env = Env root root testRoot tmp vuna vunac vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile (suiteInterpCompile suite)
       -- 默认护栏：已声明 family 目录里的孤儿夹具（精确 source 认领）。
       cases0 = filterCases opts $ append discovered $ auditCases orphans
       -- 包状态目录由父进程环境决定（`VUNA_PKG_STATE`），缺省是 suite 专用根
