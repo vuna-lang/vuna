@@ -378,9 +378,11 @@ scalarFallback (Just NClsScalar) _ = NClsScalar
 -- vuna-check: disable-next-line UN_CatchAllHidesCtor
 scalarFallback _ declared = declared
 
--- | 使用侧标量证明：binder 只要出现在标量操作（算术 / 位运算 / Nat / 比较 /
---   Int-Nat 转换 / show Int）的操作数、`if` 条件、`NatCase` scrutinee 或标量 cast 里，
---   它的运行时表示就只能是未装箱标量。找不到证据返回 False（保守按指针处理）。
+-- | 使用侧标量证明：binder **本身**作为标量操作（算术 / 位运算 / Nat / 比较 /
+--   Int-Nat 转换 / show Int）的操作数、`if` 条件、`NatCase` scrutinee 或标量 cast
+--   的操作数出现时，它的运行时表示才只能是未装箱标量。不能递归搜子表达式：
+--   `length args == 0` 的结果是标量，但 `args` 仍是指针。找不到证据返回 False（保守
+--   按指针处理）。
 scalarUseOf : FGen -> Int -> Ir -> Bool
 scalarUseOf st id e = scalarUseGo (64 + 8 * irSize e) st id e
 
@@ -391,10 +393,10 @@ scalarUseGo fuel st id e =
   else
     case e of
       IrVar _ => False
-      IrRtApp sym args => (isScalarRtSym sym && anyMentions (fuel - 1) id args) || anyScalarChild (fuel - 1) st id (irChildren e)
+      IrRtApp sym args => (isScalarRtSym sym && anyDirectOperand st id args) || anyScalarChild (fuel - 1) st id (irChildren e)
       IrIf c t el => scrutineeEvidence (fuel - 1) st id c || scalarUseGo (fuel - 1) st id t || scalarUseGo (fuel - 1) st id el
       IrNatCase sc _ z su ca => scrutineeEvidence (fuel - 1) st id sc || altMScalar (fuel - 1) st id z || altMScalar (fuel - 1) st id su || altMScalar (fuel - 1) st id ca
-      IrCast from to inner => if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then mentionsBinder (fuel - 1) id inner || scalarUseGo (fuel - 1) st id inner else scalarUseGo (fuel - 1) st id inner
+      IrCast from to inner => if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then directScalarMention st id inner || scalarUseGo (fuel - 1) st id inner else scalarUseGo (fuel - 1) st id inner
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => anyScalarChild (fuel - 1) st id (irChildren e)
 
@@ -411,17 +413,18 @@ scrutineeEvidence fuel st id e =
 anyScalarChild : Int -> FGen -> Int -> List Ir -> Bool
 anyScalarChild fuel st id xs = foldl (\acc, x => acc || scalarUseGo fuel st id x) False xs
 
-mentionsBinder : Int -> Int -> Ir -> Bool
-mentionsBinder fuel id e =
-  if fuel <= 0 then
-    False
-  else
-    case e of
-      IrVar b => b.irBinderId == id
-      _ => foldl (\acc, x => acc || mentionsBinder (fuel - 1) id x) False (irChildren e)
+-- | 表达式自身（允许穿过两端都是标量的 cast）就是该 binder 的引用。
+directScalarMention : FGen -> Int -> Ir -> Bool
+directScalarMention st id e =
+  case e of
+    IrVar b => b.irBinderId == id
+    IrCast from to inner =>
+      if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then directScalarMention st id inner else False
+    -- vuna-check: disable-next-line UN_CatchAllHidesCtor
+    _ => False
 
-anyMentions : Int -> Int -> List Ir -> Bool
-anyMentions fuel id xs = foldl (\acc, x => acc || mentionsBinder fuel id x) False xs
+anyDirectOperand : FGen -> Int -> List Ir -> Bool
+anyDirectOperand st id xs = foldl (\acc, x => acc || directScalarMention st id x) False xs
 
 altMScalar : Int -> FGen -> Int -> Maybe IrAlt -> Bool
 altMScalar _ _ _ Nothing = False
@@ -825,31 +828,34 @@ bodyMayCall (_ :: rest) = bodyMayCall rest
 --   小帧且无调用的叶子跳过检查（热路径零开销）；小帧有调用只比 `rsp` 与阈值。
 stackCheckInstrs : String -> Frame -> Bool -> List Instr
 stackCheckInstrs label f mayCall =
-  let
-    required = frameBytes f + 8
-    okLabel = rawLabel (".Lchk_ok_" ++ nativeName label)
-  in if required <= 4096 && not mayCall then
+  if stackCheckRequired f <= 4096 && not mayCall then
     []
-  else if required <= 4096 then
+  else if stackCheckRequired f <= 4096 then
     -- 常见小帧：热路径只比较 rsp 与阈值（帧本身 < 余量里的安全垫），慢路径再算
     -- 请求下界交给增长运行时。
     [
       (IOp (ICmp (OpReg Rsp) (OpRip nativeStackLimitLabel))),
-      (IOp (IJcc "jae" okLabel)),
-      (IOp (ILeaMem R10 Rsp (0 - required))),
+      (IOp (IJcc "jae" (stackCheckOkLabel label))),
+      (IOp (ILeaMem R10 Rsp (0 - stackCheckRequired f))),
       ICall nativeStackGrowTarget,
-      (IOp (ILabel okLabel))
+      (IOp (ILabel (stackCheckOkLabel label)))
     ]
   else
     -- 大帧：必须按 `rsp - (frame + push rbp)` 比较，否则一次 `sub rsp` 可能直接
     -- 跨过阈值 / 护栏。
     [
-      (IOp (ILeaMem R10 Rsp (0 - required))),
+      (IOp (ILeaMem R10 Rsp (0 - stackCheckRequired f))),
       (IOp (ICmp (OpReg R10) (OpRip nativeStackLimitLabel))),
-      (IOp (IJcc "jae" okLabel)),
+      (IOp (IJcc "jae" (stackCheckOkLabel label))),
       ICall nativeStackGrowTarget,
-      (IOp (ILabel okLabel))
+      (IOp (ILabel (stackCheckOkLabel label)))
     ]
+
+stackCheckRequired : Frame -> Int
+stackCheckRequired f = frameBytes f + 8
+
+stackCheckOkLabel : String -> LocalLabel
+stackCheckOkLabel label = rawLabel (".Lchk_ok_" ++ nativeName label)
 
 -- | 去掉一个函数里的栈低水位检查序列（程序静态无递归 / 无间接调用时，入口不发
 --   自带栈初始化；检查只会读到 0 阈值，整段移除让普通非递归路径零开销）。
