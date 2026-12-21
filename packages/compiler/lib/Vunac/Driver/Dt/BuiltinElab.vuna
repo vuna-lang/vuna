@@ -3,7 +3,6 @@
 -- `Prelude` 不再作为源码模块进入加载表（Loader 只预置它的接口），因此任何「直接
 -- `elabProgramFull`」的全量路径都必须显式把内建接口的闭合产物 / record / 终止性上下文
 -- 作为起始状态，否则 `Prelude` 的类、实例与不可变全局在精化期不可见。
-module Vunac.Driver.Dt.BuiltinElab where
 
 import Base
 import Vunac.Common.Check

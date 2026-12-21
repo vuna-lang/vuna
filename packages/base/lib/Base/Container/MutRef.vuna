@@ -4,7 +4,6 @@
 -- 所以 `() ->{}` 里读不到任何句柄。句柄本身可以存进 record、从函数返回、被闭包捕获。
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 -- 读写都是原地操作（同一块存储），不是函数式 state 的线程化。
-module Base.Container.MutRef where
 
 import Prelude
 import Base.Effect.Kernel

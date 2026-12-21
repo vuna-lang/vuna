@@ -13,7 +13,6 @@
 --   * `RecordMeta` 的字段**类型表达式**纳入编码：字段类型变化会让依赖方判脏。
 --
 -- 解码器只服务 roundtrip 自检/测试（`decXComplete` 入口）；生产写侧只编码。
-module Vunac.Elab.Canonical where
 
 import Base
 import Base.Data.Bool as Bool

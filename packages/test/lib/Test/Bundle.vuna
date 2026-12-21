@@ -1,7 +1,6 @@
 -- | 一个 case 的观测产物：结构化事件、stdout/stderr、断言、产物路径与 trace 引用。
 --
 -- bundle 是断言与报告的**唯一数据源**：报告不重新执行 case，只读 bundle。
-module Test.Bundle where
 
 import Base
 import Base.Data.Bool

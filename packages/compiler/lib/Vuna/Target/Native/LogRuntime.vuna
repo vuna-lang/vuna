@@ -11,7 +11,6 @@
 -- 关闭路径只有一次 `.bss` 读取 + 整数比较；阈值 / scope / 格式在首次门控时惰性读入并缓存。
 -- 行在 `rt_log_state_line` 里拼好后一次 `write`。
 -- 运行时直接用 syscall，不分配堆，因此 `log_on` / `log_emit` 仍留在 `pureRtLabels`。
-module Vuna.Target.Native.LogRuntime where
 
 import Base
 import Base.Data.List as List

@@ -24,7 +24,6 @@
 --
 -- 效果显式化：接口对象的读、写、存在性探测全部显式在 `() ->{r} a` 里；纯构造
 -- （接口哈希、覆盖性检查、布局计算）保持纯函数。
-module Vunac.Driver.Iface where
 
 import Base
 import Vunac.Frontend.Canonical.Ast
@@ -91,7 +90,7 @@ export newtype ElabUnit(..) where
   -- 「首次全量构建」与「后续增量构建」的产物位置表不一致，产物身份就破了。
   euDefLocs : List (String, String, Int)
   -- 名字 → docstring（内建模块的产物用；常规 `check` 写精化单元时为空表）。
-  -- 键约定：`""` 是模块头 doc，顶层声明用名字本身，成员用 `父名.成员名`。
+  -- 键约定：`""` 是模块 doc，顶层声明用名字本身，成员用 `父名.成员名`。
   -- **不进 `euIfaceHash`**：注释变化不是语义变化。
   euDocs : List (String, String)
 

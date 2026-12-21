@@ -5,7 +5,6 @@
 -- 需要一个与单元上下文无关的编号：`canonicalizeDef` 只在一个定义的内部重编号，
 -- 不同定义 / 单元之间可以复用编号（`IrBinder` 的约定只要求沿作用域链唯一）。
 -- 装配成程序级 IR 时用 `renumberDefFrom` 按 SCC 顺序再串成互不相交的编号区间。
-module Vuna.Ir.Canonical where
 
 import Base
 import Base.Container.HashMap as HashMap

@@ -10,7 +10,6 @@
 -- **不再重导出 `Base.Check`**；仍需要字符串错误的代码应显式 import `Base.Check`。
 --
 -- 动作类型由隐式 Prelude 模块提供，编译器/工具链直接使用即可。
-module Vunac.Common.Check where
 
 import Base
 import Base.Class.Monad as Monad

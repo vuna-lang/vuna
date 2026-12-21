@@ -7,7 +7,6 @@
 -- 泛化规则：类型里残余的未解元变量是定义边界上的自由类型变量，按出现顺序编号成
 -- 隐式 `{tN : Type}`；元变量的 kind 由它在类型项里被应用的最大元数决定
 -- （`Type -> … -> Type`）。超过 8 个类型参数时要求用户显式写签名。
-module Vunac.Driver.Dt.AutoSig where
 
 import Base
 import Vunac.Common.Check

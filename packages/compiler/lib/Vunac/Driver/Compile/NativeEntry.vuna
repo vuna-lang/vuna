@@ -2,7 +2,6 @@
 --
 -- `vuna test` 先判 `main` 的类别；只有 动作入口需要产码。这里把同一份
 -- `PreparedTestEntry` 交给 lowering 与 native 后端，不再重新加载、重新精化。
-module Vunac.Driver.Compile.NativeEntry where
 
 import Base
 import Vunac.Common.Check

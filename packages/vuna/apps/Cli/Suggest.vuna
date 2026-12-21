@@ -2,7 +2,6 @@
 --
 -- 只做两类近距离判定（同一长度差一位、短一串前缀）；不引入编辑距离矩阵——命令与 flag
 -- 都是短标识符，这两类覆盖实际拼写错误，且失败时只是不给建议，不影响退出码。
-module Apps.Cli.Suggest where
 
 import Base
 import Base.Data.List as List

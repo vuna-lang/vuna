@@ -7,7 +7,6 @@
 -- `Runtime.nativeRtTarget` 交叉校验。
 --
 -- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Abi,Model}`。
-module Vuna.Target.Native.Select where
 
 import Base
 import Base.Data.Bool as Bool

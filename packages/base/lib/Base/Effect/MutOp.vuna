@@ -4,7 +4,6 @@
 -- 句柄自身是普通值（[Base.Container.MutRef] 等），单元身份由值携带；分配与读写要求
 -- `() ->{MutOp | r} a`，作用域入口（`with*`）在结束时用 `dropEffHead` 关闭标记，因此
 -- `() ->{}` 里读不到任何句柄。纯度判据见 [Base.Effect.Host]。
-module Base.Effect.MutOp where
 
 import Prelude
 

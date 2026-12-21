@@ -2,7 +2,6 @@
 -- | 解码是严格的：长度不是 4 的倍数、字母表之外、padding 出现在中间或超过两个都返回 `Nothing`。
 -- 编码一次 `strPack` 收口（每 3 字节只产生 4 个字节码，不构造"每组一个 String"）；
 -- 解码按索引扫描，不经过 `strUnpack` / 分组列表。
-module Base.Data.Base64 where
 
 import Prelude
 import Base.Data.Bits

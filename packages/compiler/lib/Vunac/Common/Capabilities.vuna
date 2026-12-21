@@ -11,7 +11,6 @@
 --
 -- 入口行告警（`rowCapabilityWarnings`）也只在这里有一份：wasm 与 native 插件从 entry 的
 -- 行标签取出标签列表后共用它，后端不再各写一张会漂移的表。
-module Vunac.Common.Capabilities where
 
 import Base
 import Vunac.Common.Check

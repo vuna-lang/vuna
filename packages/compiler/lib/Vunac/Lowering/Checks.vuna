@@ -9,7 +9,6 @@
 --     （`termUseInto`：运行时依赖 + float / tracing / obs 旗标，一次遍历）。
 -- SCC 分组已迁到 `Vuna.Ir.Analysis`（IR 层，不依赖 Core 的具体含义之外的东西）；
 -- 本模块只提供输入它的「名字级」分析。不产后端文本。
-module Vunac.Lowering.Checks where
 
 import Base
 import Base.Data.List as List

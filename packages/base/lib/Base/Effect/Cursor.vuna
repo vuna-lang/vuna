@@ -5,7 +5,6 @@
 -- 可变存储，所以游标可以存进数据结构、跨作用域传。只提供**有界**消费者
 -- （`takeC` / `foldC`），循环由 `Int` 上界守卫，库内没有无界递归。
 -- 源由调用方给：`stdinReadLine` / `stdinReadBytes`、`List`、按块读文件的 `fsFileCursor`。
-module Base.Effect.Cursor where
 
 import Prelude
 import Base.Effect.Kernel

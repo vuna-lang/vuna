@@ -7,7 +7,6 @@
 -- 「编译器指纹 + 包名 + manifest 内容 + 闭包源文件 stat」缓存，失效时重建。
 --
 -- 包扫描 / 身份表 / 整包接口读写仍由 `Vunac.Driver.Compile` 提供，本模块只消费。
-module Vunac.Driver.Compile.ToolSession where
 
 import Base
 import Base.Container.HashMap as HashMap
@@ -46,7 +45,7 @@ toolImportsOfSource ctx label source =
     pair = toolHeaderOfSource ctx label source
   in (secondOf pair)
 
--- | 源码头解析结果：`(模块名, 隐式补全后的 import 名)`；无 module 头时模块名为空串。
+-- | 源码头解析结果：`(模块名, 隐式补全后的 import 名)`；匿名模块的模块名为空串。
 toolHeaderOfSource : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (String, List String)
 toolHeaderOfSource ctx label source =
   let
@@ -55,16 +54,12 @@ toolHeaderOfSource ctx label source =
       ErrC _ => pure ("", [])
       OkC hdr =>
         let
-          imports = hdr.shImports
-        in case hdr.shModDecl of
-          Just (ModDecl dname _ _ _ _ _ _) =>
-            let
-              names = toolImportNamesOf ctx dname imports
-            in (dname, names)
-          Nothing =>
-            let
-              names = toolImportNamesOf ctx "" imports
-            in ("", names)
+          dname =
+            case moduleIdentityOfPath (contextScanRoots ctx) label of
+              NamedModule name _ => name
+              AnonymousModule => ""
+          names = toolImportNamesOf ctx dname hdr.shImports
+        in (dname, names)
 
 toolImportNamesOf : {r : Row} -> PackageContext -> String -> List Import ->{FsOp | r} (List String)
 toolImportNamesOf ctx current imports =

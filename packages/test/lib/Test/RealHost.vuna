@@ -4,7 +4,6 @@
 -- 子进程输出经捕获 helper 落到 `procOutDir`（stdout / stderr 两个文件）再读回，因此
 -- `HostRun` 的返回值是「退出码 + 捕获输出 + 超时标记」，与 mock 解释器同形。
 -- 适配层把它作为 `Test.Engine.runProjectWith` 的解释器；纯测试用 `Test.Host.runHostMock`。
-module Test.RealHost where
 
 import Base
 import Base.Data.Bool

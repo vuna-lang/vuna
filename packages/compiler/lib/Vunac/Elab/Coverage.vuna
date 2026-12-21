@@ -28,7 +28,6 @@
 --   * 各行必须等长：`where` / `let` 允许不同 arity 的方程，矩阵算法不适用于那种组。
 --
 -- 参数个数用**显式** Pi binder 数（模式只写显式子模式，隐式族参数由精化器插入）。
-module Vunac.Elab.Coverage where
 
 import Base
 import Vunac.Common.Intrinsics

@@ -3,7 +3,6 @@
 -- 其余两两拆半归并，递归深度由列表长度上界的 fuel 守卫，归并步本身尾递归。
 -- 稳定性：归并相等时取左侧（`le x y` 成立），插入排序只在 `le y x` 成立时前插。
 -- `mergeSort` 的 `<=` 是 Ord 方法别名；显式 import 保证类存在与单元顺序。
-module Base.Data.Sort where
 
 import Prelude
 import Base.Data.List

@@ -2,7 +2,6 @@
 -- 唯一路径是 DT：精化（Elab）→ 擦除检查；codegen 由 `Vunac.Driver.Target` /
 -- 各后端负责，这里不产后端文件。
 -- `build-meta.json` 的读写与同哈希跳过在本模块的 `BuildMeta` 子模块。
-module Vunac.Driver.Compile where
 
 import Base
 import Base.Container.HashMap as HashMap

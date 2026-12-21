@@ -6,7 +6,6 @@
 -- 剪枝、每层加载该目录的 `.gitignore`。
 --
 -- 内建 `fsIsDirectory` 对不存在的路径会抛异常，因此进入目录前先判存在。
-module Vunac.Common.Walk where
 
 import Base
 import Vunac.Common.Check

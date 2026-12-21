@@ -16,7 +16,6 @@
 -- `hash = "sha256:<64 hex>"`（裸 64 位十六进制也接受）。
 -- parseManifest 只解析，不检查文件是否存在；validateManifest 做结构校验。
 -- 本模块不做文件 I/O：调用方用自己的 fsReadFile 读入内容后传入。
-module Vunac.Frontend.Manifest where
 
 import Base
 import Vunac.Common.Check

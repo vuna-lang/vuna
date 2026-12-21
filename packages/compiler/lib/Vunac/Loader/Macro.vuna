@@ -4,7 +4,6 @@
 -- 处理只依赖定义模块自己的命名空间与 import 闭包，不展开其它宏；嵌套调用在
 -- `Loader.Expand` 里按定义模块的表递归展开（循环由展开栈报 `RN_MacroCycle`）。
 -- 模板保留普通 `Expr` 形状，参数洞就是参数名的 `EVar`。
-module Vunac.Loader.Macro where
 
 import Base
 import Base.Data.List as List

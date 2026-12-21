@@ -2,7 +2,6 @@
 --
 -- 读取点与 native rodata 键都经 `envVarName` / `readEnvVar`，新增变量必须在这里登记；
 -- 默认值与取值语义归读取点与所属域。测试 / 工具层的协议键不在这里。
-module Vunac.Common.EnvVar where
 
 import Base
 import Base.Effect.Env

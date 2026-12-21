@@ -2,7 +2,6 @@
 --
 -- 子句挂在 data / record / newtype / axiom 上：`field` / `sum` 的字段必须真实存在于 record，
 -- `opaque` 只允许落在类型层 axiom 上。
-module Vunac.Elab.Metric where
 
 import Base
 import Vunac.Common.Check

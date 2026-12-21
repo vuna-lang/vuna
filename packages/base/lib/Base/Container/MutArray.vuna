@@ -3,7 +3,6 @@
 -- 读写下标是 `Nat`，越界是宿主 trap（与 `arrayGet` 一致）；`set` 写穿同一块存储，
 -- 不返回新数组。分配与读写要求 `MutOp :: r`，`withMutArray` 在结束时关闭标记。
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
-module Base.Container.MutArray where
 
 import Prelude
 import Base.Effect.Kernel

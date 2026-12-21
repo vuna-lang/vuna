@@ -3,7 +3,6 @@
 -- 从模块/导出表查询（`Loader.Modules`）出发，把 parse 后的声明与表达式解析成带模块前缀
 -- 的名字；同时负责 DT 内建名字放行（`builtinArity` 也在这里）。
 -- 导出表计算、加载流程与 flatten 在 `Loader.Flatten`。
-module Vunac.Loader.Resolve where
 
 import Base
 import Base.Data.List as List

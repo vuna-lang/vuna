@@ -2,7 +2,6 @@
 --
 -- 这是名字编码的**唯一真源**（`Frontend.Ast` 重导出本模块；
 -- 两套 AST 的 `Expr` / `Pat` / `Decl` 形状各自独立，只有这里的名字编码共享）。
-module Vunac.Frontend.Reserved where
 
 import Base
 import Base.Data.String as String

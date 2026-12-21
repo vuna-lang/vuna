@@ -2,13 +2,11 @@
 --
 -- 只负责「加载 → 精化 → 检查 → 告警收尾」，不 import `Vunac.Driver.Dt`；
 -- 对 `Dt` 零出边。`Dt` 的 split / eval 入口从这里取 `CheckedPackage` 与增量核心。
-module Vunac.Driver.Dt.Check where
 
 import Base
 import Vunac.Common.Check
 import Vunac.Common.CompilerObs
 import Vunac.Frontend.Ast
-import Vunac.Frontend.Parser
 import Vunac.Frontend.Parser.State
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Loader.Modules
@@ -153,39 +151,42 @@ dtCheck ctx entry =
 
 -- 单文件检查的两个入口（`vuna elab <file.vuna>`）。
 --
--- 带 `module` 头的文件按**库模块**语义检查：与 LSP 打开同包库文件走同一条
--- `loadModuleSource` + `elabProgramFull` + `checkDtProgramOf` 链（含用量/遮蔽告警），
--- 但**不**跑未使用定义扫描（单模块文件的包导出面未知，会把导出函数全报成未使用），
--- 也不写 iface / check 缓存。无头文件仍走入口语义（`dtCheck`）。
-export dtFileHasModuleHeader : {r : Row} -> String ->{FsOp, EnvOp, ProcessOp | r} Bool
-dtFileHasModuleHeader path =
+-- 分派只看 loader 的入口身份：声明为 app 入口 → 入口语义；路径落在标准模块根内
+-- 且各段都是合法模块名 → **库模块**语义（与 LSP 打开同包库文件走同一条
+-- `loadModuleSource` + `elabProgramFull` + `checkDtProgramOf` 链，不跑未使用定义扫描）；
+-- 其余（ad-hoc / 小写或非法路径段 / 不在模块根内）→ 匿名入口语义（`dtCheck`）。
+export data FileCheckMode(..) : Type where
+  FcmEntry : FileCheckMode
+  FcmModule : FileCheckMode
+
+-- | 单文件 check 的唯一分派判定（CLI、suite、会话共用）。
+export dtFileCheckModeOfPath : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp | r} (Check FileCheckMode)
+dtFileCheckModeOfPath ctx path =
   let
-    text = fsReadFile path
-  in (dtSourceHasModuleHeader path text)
+    absolute = absolutePath path
+    appEntryR = contextAppEntryOfPath ctx absolute
+  in case appEntryR of
+      ErrC e => pure (ErrC e)
+      OkC (Just _) => pure (OkC FcmEntry)
+      OkC Nothing =>
+        case moduleIdentityOfPath (contextScanRoots ctx) absolute of
+          NamedModule _ _ => pure (OkC FcmModule)
+          AnonymousModule => pure (OkC FcmEntry)
 
--- | 源码文本是否带 `module` 头（`dtFileHasModuleHeader` 的纯判定；调用方已读文本时用）。
-export dtSourceHasModuleHeader : String -> String -> Bool
-dtSourceHasModuleHeader path text =
-  case parseSource path text of
-    ErrC _ => False
-    OkC parsedFile =>
-      case parsedFile of
-        SourceFile (Just _) _ _ _ _ _ _ _ => True
-        _ => False
-
--- | 按库模块检查单个文件（调用方已确认带 `module` 头）。
+-- | 按库模块检查单个文件（调用方已确认是路径推导出的具名模块）。
 export dtCheckModuleFile : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
 dtCheckModuleFile ctx path =
   let
-    text = fsReadFile path
-    checked = dtCheckSourceChecked PmStrict ctx path text
+    absolute = absolutePath path
+    text = fsReadFile absolute
+    checked = dtCheckSourceChecked PmStrict ctx absolute text
   in (
         case checked of
           ErrC e => ErrC e
           OkC p => OkC (firstOf p)
       )
 
--- LSP：把内存里的源码当入口（无模块头）或库模块（有模块头）加载并精化。
+-- LSP：把内存里的源码按路径身份当匿名入口或具名库模块加载并精化。
 -- 返回空 warning 列表；错误串仍是带 `<label>:line:col` 的稳定诊断，LSP 自行解析。
 export dtCheckSource : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
 dtCheckSource ctx label source = dtCheckSourceMode PmTool ctx label source

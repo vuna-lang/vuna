@@ -4,7 +4,6 @@
 -- 与 `Base.Data.List` 的 `Nil` / `(::)` 在无期望族的表达式上产生 `TC_AmbiguousCtor`。这里只导出
 -- 动作类型、行类型、行成员约束与组合子，需要显式行构造（`Op@n :: r` / `Nil`）的代码
 -- 仍导入 `Base.Effect.Kernel`。
-module Base.Effect.KernelApi where
 
 export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, weaken, runThunk, effUnit, runEff)
 export import Base.Effect.Kernel (weakenRow, raise, sendEffect, performEffectLabel, performEffectTagged, EffTagged, handleEffect, handleEffectLin, discardLinFun, EffSig, sigFn, sigOf, handleWithLabel, handleWithAtLabel, handleWithTagged, handleWithAtTagged, bracket, finally, joinEff, joinEffNilOuter)

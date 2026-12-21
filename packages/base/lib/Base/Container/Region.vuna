@@ -9,7 +9,6 @@
 -- 刚性类型变量检查，所以 body 的返回类型 `a` 不能提到 `s`：令牌不能直接返回，也不能经
 -- helper / 线性包装返回（逃逸在类型层被拒，见 regions.md §3）。线性再保证写链恰好消费
 -- 一次，两者合起来，`withRegion` 内的缓冲一定在 `finish` / `release` 处被消费。
-module Base.Container.Region where
 
 import Prelude
 import Base.Data.Int

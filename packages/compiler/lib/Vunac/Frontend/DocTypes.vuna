@@ -3,7 +3,6 @@
 -- `DocBlock` 是源码里一个已识别的 docstring 块（`-- |` 行块或 `{- | -}` 块）；
 -- `DocTable` 是按模块整理好的查询表：模块文档、顶层名 -> doc、`父名<TAB>成员名` -> doc。
 -- 普通注释不会出现在这里，只有 [Vunac.Frontend.DocComments] 识别出的 doc block 才会进入。
-module Vunac.Frontend.DocTypes where
 
 import Base
 import Vunac.Common.Check
@@ -23,7 +22,7 @@ export newtype DocBlock(..) where
 
 -- | 按模块整理的 docstring 查询表。
 export newtype DocTable(..) where
-  -- | 模块头 docstring；空串表示没有。
+  -- | 模块 docstring（文件顶部、首个 import/声明之前的列 1 doc block）；空串表示没有。
   docTableModuleDoc : String
   -- | 顶层名 -> docstring；没有 doc 的名字不出现。
   docTableDecls : List (String, String)

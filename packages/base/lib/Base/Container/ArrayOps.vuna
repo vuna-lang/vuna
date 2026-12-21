@@ -3,7 +3,6 @@
 -- `set` 越界是宿主 `Invalid_argument`。`HashMap` 只依赖本模块，避免
 -- `Array -> MutDynArray -> Effect.Kernel -> HashMap -> Array` 的模块环；`map` / `init` 在
 -- [Base.Container.Array] 里实现。
-module Base.Container.ArrayOps where
 
 import Prelude
 import Base.Data.Bool

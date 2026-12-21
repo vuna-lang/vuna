@@ -2,7 +2,6 @@
 -- 延迟字典元变量的回填（resolveDictGoals）、运算符特化（==、<、&& 等降到内建/方法投影）。
 -- 这一层必须在 `Elab.Term` 之前：`inferArgs` 的隐式字典插入要调用它。
 -- 消费方直接 import 本模块；没有 `Elab` 门面。
-module Vunac.Elab.Dict where
 
 import Base
 import Base.Data.List as List

@@ -39,7 +39,7 @@ parseCases path source =
     ErrC e => ErrC e
     OkC (sf, comments) =>
       let
-        table = docTableOf sf.sourceFileModDecl sf.sourceFileDecls comments
+        table = docTableOf sf comments
       in case parseTags table.docTableModuleDoc of
         ErrC e => ErrC e
         OkC modTags =>
@@ -48,15 +48,9 @@ parseCases path source =
           else
             collect table modTags (exportedNames sf) sf.sourceFileDecls [] []
 
--- | 内部：模块头与逐定义导出的名字（`case_*` 必须在这里出现）。
+-- | 内部：逐定义导出的名字（`case_*` 必须在这里出现）。
 exportedNames : SourceFile -> List String
-exportedNames sf =
-  let
-    modExports =
-      case sf.sourceFileModDecl of
-        Just m => m.modDeclExports
-        Nothing => []
-  in append (map exportSpecName modExports) (map exportSpecName sf.sourceFileExports)
+exportedNames sf = map exportSpecName sf.sourceFileExports
 
 -- ---------------------------------------------------------------
 -- 声明收集

@@ -2,7 +2,6 @@
 --
 -- `vuna build --target native`（[Vunac.Driver.CompilerCli]）与工具链的动作程序执行
 -- （`Vuna.Toolkit.EffectExec`）共用同一份脚本与链接流程，避免链接脚本出现两份。
-module Vunac.Driver.NativeBuild where
 
 import Base
 import Vunac.Common.Check

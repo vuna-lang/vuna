@@ -9,7 +9,6 @@
 -- 内部调用已经是新 arity，原样跳过。
 --
 -- 边界：本模块只 import `Ir.Model` 与 Base 的纯数据结构；不 import 后端。
-module Vuna.Ir.EffectDispatch where
 
 import Base
 import Base.Data.List as List

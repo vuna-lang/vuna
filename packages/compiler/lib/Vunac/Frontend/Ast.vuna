@@ -1,5 +1,4 @@
 -- Vunac.Frontend.Ast：语法类型与 AST 辅助函数。
-module Vunac.Frontend.Ast where
 
 import Base
 import Vunac.Common.Check
@@ -299,7 +298,7 @@ export data Decl(..) : Type where
   -- 作为 `EffLabel <族>` 的 op 族与 sender 由 Loader 展开（`Loader.Effects`）。
   DEffect : String -> List String -> List EffOp -> NodeRef -> Decl
 
--- 模块头与导出项。
+-- 导出项。
 -- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。
 -- XTypeSome 是 `T(A, B)`（D11：data 构造子 / class 方法子集；顺序无语义）。
 -- XNamespace 是 `export module C [as X]`：不带 alias 时平铺重导出 C，带 alias 时只导出命名空间路径。
@@ -347,28 +346,12 @@ opacitySpecName (OpacitySpec name kind sp) = name
 export opacitySpecSpan : OpacitySpec -> Span
 opacitySpecSpan (OpacitySpec name kind sp) = sp
 
--- 模块头：模块名、是否写了显式导出列表、导出项、身份 + span；
--- D11：逐定义导出/重导出/归约修饰符也挂在模块头（入口文件没有模块头，不需要它们）。
-export newtype ModDecl(..) where
-  modDeclName : String
-  modDeclHasExportList : Bool
-  modDeclExportItems : List ExportItem
-  modDeclExports : List ExportSpec
-  modDeclReexports : List ExportItem
-  modDeclOpacity : List OpacitySpec
-  modDeclRef : NodeRef
-
-export modDeclSpan : ModDecl -> Span
-modDeclSpan m = nodeRefSpan m.modDeclRef
-
--- parser 的产物：可选模块头 + imports + fixity/别名声明 + 顶层声明。
+-- parser 的产物：imports + fixity/别名声明 + 顶层声明 + 逐定义导出/重导出/归约修饰符。
 export newtype SourceFile(..) where
-  sourceFileModDecl : Maybe ModDecl
   sourceFileImports : List Import
   sourceFileFixities : List FixityDecl
   sourceFileMacros : List MacroDecl
   sourceFileDecls : List Decl
-  -- 无模块头的模块文件也要能逐定义 export（入口文件在 Flatten 丢弃这些字段）。
   sourceFileExports : List ExportSpec
   sourceFileReexports : List ExportItem
   sourceFileOpacity : List OpacitySpec

@@ -1,5 +1,4 @@
 -- | native 后端的能力告警构造（不再有外部进程插件入口）。
-module Vuna.Target.Native.Plugin where
 
 import Base
 import Vuna.Target.Native.Model

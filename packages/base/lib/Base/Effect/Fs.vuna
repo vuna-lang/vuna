@@ -4,7 +4,6 @@
 -- `() ->{FsErrorOp} a`，由 `runFsHost` 用 `joinEff` 把失败收口行接到行尾。
 -- 同一程序因此可以同时装 mock handler（如纯 answer 的内存表）与真实宿主 handler，或用两个
 -- mock 实例做对照；行条目按实例名区分，所有操作与 handler 都显式带实例名。
-module Base.Effect.Fs where
 
 import Prelude
 import Base.Effect.Kernel

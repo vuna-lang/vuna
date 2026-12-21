@@ -10,7 +10,6 @@
 -- 名字解析（arity/放行/能力）在 `Loader.Resolve`，运行时实现在各后端
 -- （`Vuna.Target.Native.Runtime` / `Vuna.Target.Wasm.Runtime`），
 -- interp 归约在 `Vunac.Core.Eval`——三处都消费同一张表。
-module Vunac.Elab.BuiltinEnv where
 
 import Base
 import Vunac.Common.Check

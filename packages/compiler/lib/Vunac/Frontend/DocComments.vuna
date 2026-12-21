@@ -4,12 +4,12 @@
 -- `-- ^ ...`（尾随），同列、行号连续的 `--` 续行，空行结束；块注释 `{- | ... -}` /
 -- `{-| ... -}`（前置）与 `{- ^ ... -}`（尾随），剥离首部标记后按最小公共缩进 dedent。
 --
--- 关联：前置 doc block 归到第一个行号更大、列相同、行距不超过 2 行、中间没有其他注释的目标
--- （模块头 / 顶层声明 / 构造子 / 字段 / class 方法）；尾随 doc block 归到同一行、列在注释
--- 左侧的目标（模块头不参与）。两种位置同时存在时前置优先，孤儿 doc 忽略。
+-- 关联：文件顶部、首个 import/声明之前的列 1 前置 doc block 是模块 docstring；其余前置
+-- doc block 归到第一个行号更大、列相同、行距不超过 2 行、中间没有其他注释的目标
+-- （顶层声明 / 构造子 / 字段 / class 方法）；尾随 doc block 归到同一行、列在注释左侧的目标。
+-- 两种位置同时存在时前置优先，孤儿 doc 忽略。
 --
 -- 顶层签名 `DSig` 与同名 `DFun`：doc 写在签名前或首子句前都归到该名字（先出现者优先）。
-module Vunac.Frontend.DocComments where
 
 import Base
 import Vunac.Common.Check
@@ -20,26 +20,20 @@ import Vunac.Frontend.DocTypes
 -- ---------------------------------------------------------------
 -- 目标
 -- ---------------------------------------------------------------
--- | 一个可挂 docstring 的目标：模块头、顶层声明或类型成员。
+-- | 一个可挂 docstring 的目标：顶层声明或类型成员。
 --
--- `kind` 取 `module` / `decl` / `member`；成员的 parent 是所属 `data` / `record` / `class` 名。
+-- `kind` 取 `decl` / `member`；成员的 parent 是所属 `data` / `record` / `class` 名。
 newtype DocTarget where
   -- | 目标起始行号（1 基）。
   targetLine : Int
   -- | 目标起始列号（1 基）；前置关联要求列与 doc block 相同。
   targetCol : Int
-  -- | 目标种类：`module` / `decl` / `member`。
+  -- | 目标种类：`decl` / `member`。
   targetKind : String
-  -- | 目标名：模块名、顶层名或成员名。
+  -- | 目标名：顶层名或成员名。
   targetName : String
   -- | 成员所属的类型名；非成员为空串。
   targetParent : String
-
--- | 模块头目标；没有模块声明时为空表。
-moduleTargets : Maybe ModDecl -> List DocTarget
-moduleTargets Nothing = []
-moduleTargets (Just (ModDecl name hasList items _ _ _ sp)) =
-  [DocTarget (spanStartLine (nodeRefSpan sp)) (spanStartCol (nodeRefSpan sp)) "module" name ""]
 
 -- | 内部：逐个声明展开目标表。
 targetsOfDecls : List Decl -> List DocTarget
@@ -286,7 +280,7 @@ dropLeadingSpacesChars n chars =
 -- ---------------------------------------------------------------
 -- 关联
 -- ---------------------------------------------------------------
--- | 关联结果：已被占用的目标下标、顶层 doc 表、成员 doc 表与模块 doc。
+-- | 关联结果：已被占用的目标下标、顶层 doc 表与成员 doc 表。
 newtype Assign where
   -- | 已被 doc block 占用的目标下标，保证一个目标只收一份 doc。
   assignUsed : List Int
@@ -294,14 +288,12 @@ newtype Assign where
   assignDecls : List (String, String)
   -- | `父名<TAB>成员名` -> docstring。
   assignMembers : List (String, String)
-  -- | 模块头 docstring；空串表示还没有。
-  assignModuleDoc : String
 
 -- | 内部：逐块做前置关联，返回累积结果。
 assignBlocks : List Comment -> List (Int, DocTarget) -> List DocBlock -> Assign
-assignBlocks comments targets blocks = assignBlocksGo comments targets blocks (Assign [] [] [] "")
+assignBlocks comments targets blocks = assignBlocksGo comments targets blocks (Assign [] [] [])
 
--- | 内部：前置关联主循环；模块头只认第一个 doc，成员键是 `父名<TAB>成员名`。
+-- | 内部：前置关联主循环；成员键是 `父名<TAB>成员名`。
 assignBlocksGo : List Comment -> List (Int, DocTarget) -> List DocBlock -> Assign -> Assign
 assignBlocksGo comments targets [] acc = acc
 assignBlocksGo comments targets (b :: rest) acc =
@@ -311,28 +303,21 @@ assignBlocksGo comments targets (b :: rest) acc =
       let
         acc2 =
           case targetKind t of
-            "module" =>
-              if acc.assignModuleDoc == "" then
-                Assign acc.assignUsed acc.assignDecls acc.assignMembers b.docBlockText
-              else
-                acc
             "member" =>
               Assign
                 acc.assignUsed
                 acc.assignDecls
                 (insertDoc "${targetParent t}\t${targetName t}" b.docBlockText acc.assignMembers)
-                acc.assignModuleDoc
             _ =>
               Assign
                 acc.assignUsed
                 (insertDoc (targetName t) b.docBlockText acc.assignDecls)
                 acc.assignMembers
-                acc.assignModuleDoc
       in assignBlocksGo
         comments
         targets
         rest
-        (Assign (idx :: acc2.assignUsed) acc2.assignDecls acc2.assignMembers acc2.assignModuleDoc)
+        (Assign (idx :: acc2.assignUsed) acc2.assignDecls acc2.assignMembers)
 
 -- | 内部：为该块选第一个合格的前置目标（行号更大、同列、行距不超过 2、中间无其他注释），已占用的目标跳过。
 pickTarget : List Comment -> List (Int, DocTarget) -> List Int -> DocBlock -> Maybe (Int, DocTarget)
@@ -345,8 +330,8 @@ pickTarget comments ((idx, t) :: rest) used b =
   else
     pickTarget comments rest used b
 
--- | 内部：在前置关联的结果上追加尾随 doc；只认非模块目标（模块头不参与），被前置占用的
--- 目标不复用。同一目标两种位置都有时前置优先（`insertDoc` 先到先得）。
+-- | 内部：在前置关联的结果上追加尾随 doc；被前置占用的目标不复用。
+-- 同一目标两种位置都有时前置优先（`insertDoc` 先到先得）。
 assignTrailBlocks : List Comment -> List (Int, DocTarget) -> List DocBlock -> Assign -> Assign
 assignTrailBlocks comments targets blocks acc = assignTrailBlocksGo comments targets blocks acc
 
@@ -365,18 +350,16 @@ assignTrailBlocksGo comments targets (b :: rest) acc =
                 acc.assignUsed
                 acc.assignDecls
                 (insertDoc "${targetParent t}\t${targetName t}" b.docBlockText acc.assignMembers)
-                acc.assignModuleDoc
             _ =>
               Assign
                 acc.assignUsed
                 (insertDoc (targetName t) b.docBlockText acc.assignDecls)
                 acc.assignMembers
-                acc.assignModuleDoc
       in assignTrailBlocksGo
         comments
         targets
         rest
-        (Assign (idx :: acc2.assignUsed) acc2.assignDecls acc2.assignMembers acc2.assignModuleDoc)
+        (Assign (idx :: acc2.assignUsed) acc2.assignDecls acc2.assignMembers)
 
 -- | 内部：选最近的合格尾随目标（同一行、列在目标右侧）。
 pickTrailTarget : List Comment -> List (Int, DocTarget) -> List Int -> DocBlock -> Maybe (Int, DocTarget)
@@ -386,7 +369,7 @@ pickTrailTarget _comments targets used b = pickTrailTargetGo used b targets Noth
 pickTrailTargetGo : List Int -> DocBlock -> List (Int, DocTarget) -> Maybe (Int, DocTarget) -> Maybe (Int, DocTarget)
 pickTrailTargetGo used b [] best = best
 pickTrailTargetGo used b ((idx, t) :: rest) best =
-  if memInt idx used || targetKind t == "module" then
+  if memInt idx used then
     pickTrailTargetGo used b rest best
   else if not (trailAdjacent b t) then
     pickTrailTargetGo used b rest best
@@ -445,19 +428,89 @@ removeDoc key ((k, v) :: rest) = if k == key then rest else (k, v) :: removeDoc 
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
--- | 入口：从模块头、声明与注释构造 `DocTable`。
+-- | 内部：一个源码位置的行号。
+spanStartLineOf : Span -> Int
+spanStartLineOf sp = spanStartLine sp
+
+-- | 内部：import 的起始行。
+importStartLine : Import -> Int
+importStartLine i = spanStartLineOf (importSpan i)
+
+-- | 内部：fixity 声明的起始行。
+fixityStartLine : FixityDecl -> Int
+fixityStartLine f = spanStartLineOf (fixitySpan f)
+
+-- | 内部：宏声明的起始行。
+macroStartLine : MacroDecl -> Int
+macroStartLine m = spanStartLineOf (macroDeclSpan m)
+
+-- | 内部：顶层声明的起始行。
+declStartLine : Decl -> Int
+declStartLine d = spanStartLineOf (declSpan d)
+
+-- | 内部：逐定义导出修饰的起始行。
+exportStartLine : ExportSpec -> Int
+exportStartLine e = spanStartLineOf (exportSpecSpan e)
+
+-- | 内部：重导出项的起始行。
+reexportStartLine : ExportItem -> Int
+reexportStartLine i = spanStartLineOf (exportItemSpan i)
+
+-- | 内部：归约修饰的起始行。
+opacityStartLine : OpacitySpec -> Int
+opacityStartLine o = spanStartLineOf (opacitySpecSpan o)
+
+-- | 内部：列表里的最小行号；空表返回哨兵。
+minLine : Int -> List Int -> Int
+minLine acc [] = acc
+minLine acc (x :: rest) = if x < acc then minLine x rest else minLine acc rest
+
+-- | 内部：首个 import / fixity / 宏 / 声明 / 导出修饰的行号；空文件给大哨兵。
+firstContentLineOf : SourceFile -> Int
+firstContentLineOf sf =
+  minLine
+    1000000000
+    (append
+      (map importStartLine sf.sourceFileImports)
+      (append
+        (map fixityStartLine sf.sourceFileFixities)
+        (append
+          (map macroStartLine sf.sourceFileMacros)
+          (append
+            (map declStartLine sf.sourceFileDecls)
+            (append
+              (map exportStartLine sf.sourceFileExports)
+              (append (map reexportStartLine sf.sourceFileReexports) (map opacityStartLine sf.sourceFileOpacity)))))))
+
+-- | 内部：模块 docstring 的约定目标——文件顶部、首个 import/声明之前的列 1 前置 doc block。
+-- 返回（模块 doc, 剩余前置块）。
+takeModuleDoc : List DocBlock -> Int -> (String, List DocBlock)
+takeModuleDoc blocks firstLine =
+  case blocks of
+    [] => ("", [])
+    b :: rest =>
+      if b.docBlockCol == 1 && b.docBlockEndLine < firstLine then
+        (b.docBlockText, rest)
+      else
+        ("", blocks)
+
+-- | 入口：从源文件、声明与注释构造 `DocTable`。
 --
--- 前置关联先跑、尾随关联后跑，因此同一目标两种位置都有 doc 时前置优先；输出顺序与源码一致。
-export docTableOf : Maybe ModDecl -> List Decl -> List Comment -> DocTable
-docTableOf hdr decls comments =
+-- 文件顶部（首个 import/声明之前）列 1 的前置 doc block 作为模块 doc；其余块按前置 / 尾随规则
+-- 归到顶层声明与类型成员。前置关联先跑、尾随关联后跑，因此同一目标两种位置都有 doc 时前置优先。
+export docTableOf : SourceFile -> List Comment -> DocTable
+docTableOf sf comments =
   let
-    blocks = docBlocksOf comments
+    blocks0 = docBlocksOf comments
     trailBlocks = trailBlocksOf comments
-    targets = indexTargets (append (moduleTargets hdr) (targetsOfDecls decls)) 0 []
+    split = takeModuleDoc blocks0 (firstContentLineOf sf)
+    moduleDoc = firstOf split
+    blocks = secondOf split
+    targets = indexTargets (targetsOfDecls sf.sourceFileDecls) 0 []
     assigned = assignBlocks comments targets blocks
     assigned2 = assignTrailBlocks comments targets trailBlocks assigned
   in DocTable
-    assigned2.assignModuleDoc
+    moduleDoc
     (reverse assigned2.assignDecls)
     (reverse assigned2.assignMembers)
 

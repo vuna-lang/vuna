@@ -3,7 +3,6 @@
 -- 它**不编译进模块**：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
 -- 由 vuna home 的 `lib/vuna/build-version` 承载；产品与 `src-vuna` 写入；
 -- 没有这个文件时回退 [Vunac.Common.Version.vunaVersion]。
-module Vunac.Common.BuildVersion where
 
 import Base
 import Base.Data.List as List

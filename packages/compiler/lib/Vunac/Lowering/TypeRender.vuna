@@ -1,5 +1,4 @@
 -- Core → IR 的**类型表面**：类型参数槽渲染、`IrTy`、类型声明。纯函数（不进项）。
-module Vunac.Lowering.TypeRender where
 
 import Base
 import Vunac.Common.Check

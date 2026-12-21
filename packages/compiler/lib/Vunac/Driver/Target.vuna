@@ -1,6 +1,5 @@
 -- | 目标后端驱动：检查 + Lowering 之后，把 IR 交给后端。
 -- 当前只有进程内 native 后端；不接受外部后端插件二进制。
-module Vunac.Driver.Target where
 
 import Base
 import Base.Data.List as List

@@ -17,7 +17,6 @@
 --   * 生成器带 fuel，越界报 `NativeInternal`，不 panic。
 --
 -- 边界：只 import Base、`Vunac.Common`、`Vuna.Ir` 与 `Native.*`。
-module Vuna.Target.Native.Module where
 
 import Base
 import Base.Data.Bool as Bool
@@ -103,7 +102,7 @@ internal msg = NFail (NativeInternal msg)
 -- ---------------------------------------------------------------
 -- 模块归属
 -- -----------------------------------------------------------
--- | 定义的全限定名 -> 模块路径。无模块头的定义（ad-hoc 文件）归入入口模块 `Main`。
+-- | 定义的全限定名 -> 模块路径。匿名入口定义（ad-hoc 文件）归入入口模块 `Main`。
 modulePathOf : String -> List String
 modulePathOf name =
   let

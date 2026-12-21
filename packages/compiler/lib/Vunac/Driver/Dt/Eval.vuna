@@ -2,7 +2,6 @@
 --
 -- 只依赖 `Dt.Load` / `Dt.Check` / `Dt.Repl` / `Dt.Interp` 与已抽出的纯层子模块，
 -- 不 import 任何 `Dt` 模块（`Vunac.Driver.Dt` 已不再存在）。
-module Vunac.Driver.Dt.Eval where
 
 import Base
 import Vunac.Common.Check

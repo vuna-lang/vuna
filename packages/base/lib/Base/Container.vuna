@@ -3,7 +3,6 @@
 -- 只提供路径（不扁平重导出）：这些模块在 `insert` / `remove` / `fromList` / `toList` / `size`
 -- 上同名，扁平重导出会让使用点产生歧义。`import Base.Container.HashMap as HashMap` 后同时可用
 -- 非限定名与 `HashMap.` 限定名。
-module Base.Container where
 
 export module Prelude
 export module Base.Container.MutArray as MutArray

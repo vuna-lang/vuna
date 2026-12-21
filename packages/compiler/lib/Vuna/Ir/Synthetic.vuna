@@ -9,7 +9,6 @@
 -- 调用方自己拼 `IrApp (Just …)`，不复用这里的版本。
 --
 -- 边界：本模块只 import `Ir.Model` / `Ir.Sym`；不 import Core/Elab/Intrinsics 与任何后端。
-module Vuna.Ir.Synthetic where
 
 import Base
 import Vuna.Ir.Model

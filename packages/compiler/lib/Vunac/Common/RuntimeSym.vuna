@@ -7,7 +7,6 @@
 -- 名字文本（`@vuna@host@…` / `@ir@…`）只在这里出现一次：它同时是 codec 的线格式与
 -- 诊断 / `vuna dev ir` 的显示名。`allValues` 由 `deriving (Enumerate)` 按声明顺序生成
 -- （列表顺序 = 契约顺序）；枚举只保证穷尽，不做 Eq / Ord 实例——比较都用构造子模式。
-module Vunac.Common.RuntimeSym where
 
 import Base
 import Base.Data.List as List

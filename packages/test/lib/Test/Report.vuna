@@ -1,7 +1,6 @@
 -- | 报告：把 `CaseResult` 渲染成 pretty / JSONL / JUnit 与 `--list` 输出。
 --
 -- 报告只读 bundle 与结果，不重新执行 case；转义在这里统一处理（JSON 字符串 / XML 文本）。
-module Test.Report where
 
 import Base
 import Base.Data.Bool

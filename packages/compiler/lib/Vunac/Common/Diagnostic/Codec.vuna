@@ -7,7 +7,6 @@
 --
 -- 位置路径的规范化（绝对 → 包相对）在 `Driver.Compile` 的存储边界做，本模块只编码
 -- 值本身；因此同一份内容在不同 checkout 下编码一致。
-module Vunac.Common.Diagnostic.Codec where
 
 import Base
 import Vunac.Common.Check

@@ -7,7 +7,6 @@
 -- `allValues` 生成，新增错误构造子若没接上码/模板/说明就**编译失败**。
 --
 -- 约定：符号语义稳定、只增不删；一个码只承载一种语义；占位符 `<k>` 每个只出现一次。
-module Vunac.Common.ErrorCatalog.Elab where
 
 import Base
 import Vunac.Common.Check

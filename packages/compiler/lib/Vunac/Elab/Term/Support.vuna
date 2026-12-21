@@ -1,5 +1,4 @@
 -- Vunac.Elab.Term.Support：Term 的非递归叶子 helper（无组内递归）。
-module Vunac.Elab.Term.Support where
 
 import Base
 import Vunac.Common.Check

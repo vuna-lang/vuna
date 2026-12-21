@@ -22,7 +22,6 @@
 -- 死存储（写了但整函数不读的槽）与这条无关，总是删掉。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
-module Vuna.Target.Native.Live where
 
 import Base
 import Base.Container.HashMap as HashMap

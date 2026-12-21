@@ -2,7 +2,6 @@
 --
 -- 执行器只负责把输入变成 `Observation`；期望与判定留在框架侧，断言只有
 -- `Test.Observe.checkObservation` 一条路径。
-module Test.Exec where
 
 import Base
 import Base.Data.Bool

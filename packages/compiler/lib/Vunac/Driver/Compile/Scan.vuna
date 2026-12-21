@@ -6,7 +6,6 @@
 --
 -- 「什么算包内容」的判据与 `.gitignore` 同一份（`Packages.Content.skipSourceDir`），
 -- 避免出现两套规则。
-module Vunac.Driver.Compile.Scan where
 
 import Base
 import Vunac.Common.Check

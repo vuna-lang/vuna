@@ -3,7 +3,6 @@
 -- 只放：Module / Project / ExportEntry / ExportRef 的类型与访问器、import 表的纯函数
 -- 校验、模块根查找（`findModuleFile`）、模块表与导出表的查询。名字解析在 Resolve，
 -- 导出表计算、加载流程与 flatten 在 Flatten；门面 `Vunac.Loader` 重导出这些入口。
-module Vunac.Loader.Modules where
 
 import Base
 import Vunac.Frontend.Cst
@@ -36,7 +35,7 @@ export newtype Module(..) where
   moduleFixitiesOf : List FixityDecl
   -- | 本模块自己的宏声明（定义期处理后：模板自由名已限定、binder 已换卫生名）。
   moduleMacrosOf : List MacroDecl
-  -- | 模块头导出列表里 `module X` 重导出的 import 名（`import X` / `import X as Y`
+  -- | 重导出项里 `module X` / 命名空间重导出的 import 名（`import X` / `import X as Y`
   -- 统一成 `X`）。resolve 期把它们并入 used-import 集合，`UN_UnusedImport` 才不会把
   -- 「只用于重导出」的 import 报成未使用（used-set 在加载期标记、resolve 期被重置）。
   moduleReexportsOf : List String
@@ -285,7 +284,7 @@ findImportModule (imp :: rest) name =
       Just alias => if alias == name then Just (importName imp) else findImportModule rest name
       Nothing => findImportModule rest name
 
--- 模块头导出列表里 `module X` 对应的 import 名（去重、保持出现顺序）。加载期算好放进
+-- 重导出项里 `module X` 对应的 import 名（去重、保持出现顺序）。加载期算好放进
 -- `Module.moduleReexportsOf`，resolve 期并入 used-import 集合。
 export reexportedImportNames : List Import -> List ExportItem -> List String
 reexportedImportNames imports items = reexportedImportNamesGo imports items []
@@ -335,12 +334,6 @@ importByPrefix (imp :: rest) name =
         Just alias => alias
         Nothing => imp.importName
   in if startsWith "${prefix}." name then Just (importName imp) else importByPrefix rest name
-
--- | 有显式导出列表时才算重导出；无 module 头 / 隐式导出 = []。
-export reexportedImportNamesOfHeader : List Import -> Maybe ModDecl -> List String
-reexportedImportNamesOfHeader imports (Just (ModDecl _ True items _ _ _ _)) =
-  reexportedImportNames imports items
-reexportedImportNamesOfHeader imports _ = []
 
 _joinNames : List String -> String
 _joinNames [] = ""

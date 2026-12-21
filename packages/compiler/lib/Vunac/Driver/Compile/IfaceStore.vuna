@@ -16,7 +16,6 @@
 --
 -- 读侧一律「读到即自证」：帧头不符 / 解码失败都当作缺失，调用方回退全量；写侧按内容
 -- 比较（字节相同返回 0），`iface-write=0/N` 是「缓存已稳定」最直接的信号。
-module Vunac.Driver.Compile.IfaceStore where
 
 import Base
 import Vunac.Common.Encoding
