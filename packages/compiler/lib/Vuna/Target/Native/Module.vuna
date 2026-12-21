@@ -3621,12 +3621,15 @@ genApp fuel st isTail ir =
   else
     case flattenApp ir of
       (head, args) =>
-        case head of
+        let
+          nArgs = length args
+        in case head of
           IrGlobal name => genGlobalCall (fuel - 1) st isTail name args
           IrLam bs _ body =>
             let
               rbs = runtimeBinders bs
-            in if length args > 0 && length rbs == length args then genLamApp (fuel - 1) st isTail rbs args body else genApplyHead (fuel - 1) st isTail head args
+              nRbs = length rbs
+            in if nArgs > 0 && nRbs == nArgs then genLamApp (fuel - 1) st isTail rbs args body else genApplyHead (fuel - 1) st isTail head args
           IrRt s =>
             case s of
               RtC RtIrNatSucc =>
@@ -3644,75 +3647,75 @@ genApp fuel st isTail ir =
           -- 直接调用；其余求值成闭包后交给 `rt_apply`（饱和 / 部分 / 过度统一处理）。
           IrVar _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrCtor _ _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrProj _ _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrRecUpd _ _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrRtApp _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrCast _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrInt _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrStr _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrBool _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrFloatLit _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrLet _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrApp _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrTail _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrIf _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrCase _ _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrNatCase _ _ _ _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrConcatMany _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
           IrEffThunk _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
+              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
 
 -- ---------------------------------------------------------------
