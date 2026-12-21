@@ -118,6 +118,10 @@ pathTooLongMessage = "vuna: runtime error: path too long\n"
 export rmtreeDeepMessage : String
 rmtreeDeepMessage = "vuna: runtime error: directory tree too deep or stack too low\n"
 
+-- | 触碰栈护栏页：零开销栈检查的确定性失败（SIGSEGV handler 直接写 stderr + exit 2）。
+export stackOverflowMessage : String
+stackOverflowMessage = "vuna: runtime error: stack overflow\n"
+
 -- | trap 报告的消息 / 前缀 / 字段 / site 只读串。
 export nativeTrapRodata : List NativeRodata
 nativeTrapRodata =
@@ -130,6 +134,7 @@ nativeTrapRodata =
     NativeRodata (nativeDataLabel "trap_msg_unhandled") (unhandledMessage ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_msg_path_long") (pathTooLongMessage ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_msg_rmtree_deep") (rmtreeDeepMessage ++ strPack [0]),
+    NativeRodata (nativeDataLabel "stack_overflow") (stackOverflowMessage ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_prefix_err") (errPrefix ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_prefix_assert") (assertPrefix ++ strPack [0]),
     NativeRodata (nativeDataLabel "trap_prefix_todo") (todoPrefix ++ strPack [0]),
@@ -245,6 +250,28 @@ forwardTsLabel = "rt_forward_ts"
 forwardDflActLabel : String
 forwardDflActLabel = "rt_forward_dfl_act"
 
+-- | 主 fiber 自带栈的护栏页基址（= mmap 返回地址）；0 = 沿用进程栈 / 未建。
+stackGuardLabel : String
+stackGuardLabel = "rt_stack_guard"
+
+-- | SIGSEGV handler 的独立 `rt_sigaction` act（不与 SIGALRM / 转发复用）。
+segvActLabel : String
+segvActLabel = "rt_segv_act"
+
+-- | 护栏页故障时切换的备用信号栈（栈已耗尽，信号帧不能压在故障栈上）。
+altStackLabel : String
+altStackLabel = "rt_alt_stack"
+
+altStackDescLabel : String
+altStackDescLabel = "rt_alt_stack_desc"
+
+altStackBytes : Int
+altStackBytes = 65536
+
+-- | `SA_RESTORER | SA_SIGINFO | SA_ONSTACK`（x86-64 Linux）。
+segvSigActionFlags : Int
+segvSigActionFlags = 67108864 + 4 + 134217728
+
 -- | 转发的终止信号集（`rt_sigprocmask` 的位掩码）：SIGHUP(1) / SIGINT(2) / SIGQUIT(3) /
 --   SIGTERM(15) ⇒ 第 0/1/2/14 位。
 forwardSignalSet : Int
@@ -261,7 +288,7 @@ forwardGraceNanos = 20000000
 export nativeBss : List NativeBss
 nativeBss =
   append
-    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss nativeHostStatusLabel 8 8, NativeBss nativeHostScratchLabel 8 8, NativeBss allocFastLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss vdsoClockPtrLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss sessionPidsLabel 512 8, NativeBss sessionRfdsLabel 512 8, NativeBss sessionWfdsLabel 512 8, NativeBss timeoutArmedLabel 8 8, NativeBss forkBlockLabel 8 8, NativeBss forwardOnLabel 8 8, NativeBss forwardTsLabel 16 8, NativeBss forwardDflActLabel 32 8, NativeBss memLimitLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
+    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss nativeHostStatusLabel 8 8, NativeBss nativeHostScratchLabel 8 8, NativeBss allocFastLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss vdsoClockPtrLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss sessionPidsLabel 512 8, NativeBss sessionRfdsLabel 512 8, NativeBss sessionWfdsLabel 512 8, NativeBss timeoutArmedLabel 8 8, NativeBss forkBlockLabel 8 8, NativeBss forwardOnLabel 8 8, NativeBss forwardTsLabel 16 8, NativeBss forwardDflActLabel 32 8, NativeBss stackGuardLabel 8 8, NativeBss segvActLabel sigActBytes 8, NativeBss altStackDescLabel 24 8, NativeBss altStackLabel altStackBytes 16, NativeBss memLimitLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
     nativeGcBss
 
 -- ---------------------------------------------------------------
@@ -1823,7 +1850,7 @@ initStackFn : NativeFunc
 initStackFn =
   rtRawFunc
     "init_stack"
-    [(IOp (ILea Rdi (nativeDataLabel "env_stack"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_is_default"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "parse_u64"), (IOp (ITest Rdx Rdx)), (IOp (IJcc "jz" (rawLabel ".Lrt_is_default"))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_is_none"))), (IOp (IBinReg "shl" Rax (OpImm 20))), (IOp (IJmp (rawLabel ".Lrt_is_alloc"))), (IOp (ILabel (rawLabel ".Lrt_is_default"))), (IOp (IMov (OpReg Rax) (OpImm (nativeStackDefaultMb * 1048576)))), (IOp (ILabel (rawLabel ".Lrt_is_alloc"))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpReg Rax))), (IOp (IMov (OpReg Rdx) (OpImm mmapProtReadWrite))), (IOp (IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ITest Rax Rax)), (IOp (IJcc "jl" (rawLabel ".Lrt_is_none"))), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (IBinReg "add" R10 (OpReg Rsi))), (IOp (IBinReg "and" R10 (OpImm (0 - 16)))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpImm 4096))), (IOp (IMov (OpReg Rdx) (OpImm protNone))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mprotect")))), (IOp ISyscall), (IOp (IMov (OpReg Rax) (OpReg R10))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_is_none"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp IRet)]
+    [(IOp (ILea Rdi (nativeDataLabel "env_stack"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_is_default"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "parse_u64"), (IOp (ITest Rdx Rdx)), (IOp (IJcc "jz" (rawLabel ".Lrt_is_default"))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_is_none"))), (IOp (IBinReg "shl" Rax (OpImm 20))), (IOp (IJmp (rawLabel ".Lrt_is_alloc"))), (IOp (ILabel (rawLabel ".Lrt_is_default"))), (IOp (IMov (OpReg Rax) (OpImm (nativeStackDefaultMb * 1048576)))), (IOp (ILabel (rawLabel ".Lrt_is_alloc"))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpReg Rax))), (IOp (IMov (OpReg Rdx) (OpImm mmapProtReadWrite))), (IOp (IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ITest Rax Rax)), (IOp (IJcc "jl" (rawLabel ".Lrt_is_none"))), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (IMov (OpRip stackGuardLabel) (OpReg Rax))), (IOp (IBinReg "add" R10 (OpReg Rsi))), (IOp (IBinReg "and" R10 (OpImm (0 - 16)))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpImm 4096))), (IOp (IMov (OpReg Rdx) (OpImm protNone))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mprotect")))), (IOp ISyscall), (IOp (IMov (OpReg Rax) (OpReg R10))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_is_none"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp IRet)]
 
 -- | `VUNA_NATIVE_MEM_LIMIT_BYTES` → `rt_mem_limit`（缺省 1 GiB；`0` = 不限）。
 initMemFn : NativeFunc
@@ -1848,6 +1875,97 @@ initTimeoutFn =
 sigreturnStubFn : NativeFunc
 sigreturnStubFn =
   rtRawFunc "sigreturn_stub" [(IOp (IMov (OpReg Rax) (OpImm (sysNr "rt_sigreturn")))), (IOp ISyscall)]
+
+-- | 装 SIGSEGV handler 与备用信号栈：栈护栏页故障发生时当前栈已耗尽，信号帧必须
+--   落在 altstack 上；handler 自身只做 syscall（write / exit_group），不分配。
+installSegvFn : NativeFunc
+installSegvFn =
+  rtRawFunc
+    "install_segv"
+    [
+      (IOp (ILea Rdi altStackDescLabel)),
+      (IOp (ILea Rax altStackLabel)),
+      (IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg Rax))),
+      (IOp (IBinReg "xor" Rax (OpReg Rax))),
+      (IOp (IMov (OpMem (PtrRef PRdi 8)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rax) (OpImm altStackBytes))),
+      (IOp (IMov (OpMem (PtrRef PRdi 16)) (OpReg Rax))),
+      (IOp (IBinReg "xor" Rsi (OpReg Rsi))),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "sigaltstack")))),
+      (IOp ISyscall),
+      (IOp (ILea R10 segvActLabel)),
+      (IOp (ILea Rax (nativeRtLabel "sigsegv"))),
+      (IOp (IMov (OpMem (PtrRef PR10 0)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rax) (OpImm segvSigActionFlags))),
+      (IOp (IMov (OpMem (PtrRef PR10 8)) (OpReg Rax))),
+      (IOp (ILea Rax (nativeRtLabel "sigreturn_stub"))),
+      (IOp (IMov (OpMem (PtrRef PR10 16)) (OpReg Rax))),
+      (IOp (IBinReg "xor" Rax (OpReg Rax))),
+      (IOp (IMov (OpMem (PtrRef PR10 24)) (OpReg Rax))),
+      (IOp (IMov (OpReg Rdi) (OpImm 11))),
+      (IOp (IMov (OpReg Rsi) (OpReg R10))),
+      (IOp (IBinReg "xor" Rdx (OpReg Rdx))),
+      (IOp (IMov (OpReg R10) (OpImm 8))),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "rt_sigaction")))),
+      (IOp ISyscall),
+      (IOp IRet)
+    ]
+
+-- | SIGSEGV handler（`siginfo.si_addr` 在 `[rsi+16]`）：地址落进当前栈护栏页
+--   （或护栏页下方一跳以内，防大帧跳过单页）就是可预期的栈溢出：写固定文本、
+--   exit_group(2)。其它地址恢复默认处置并重发信号，不掩盖真实段错误。
+sigsegvFn : NativeFunc
+sigsegvFn =
+  rtRawFunc
+    "sigsegv"
+    [
+      (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsi 16)))),
+      (IOp (IMov (OpReg Rcx) (OpRip fiberCurLabel))),
+      (IOp (ITest Rcx Rcx)),
+      (IOp (IJcc "jz" (rawLabel ".Lrt_sv_main"))),
+      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRcx fiberMapBaseOff)))),
+      (IOp (ITest Rdx Rdx)),
+      (IOp (IJcc "jz" (rawLabel ".Lrt_sv_main"))),
+      (IOp (IMov (OpReg Rcx) (OpReg Rdx))),
+      (IOp (IJmp (rawLabel ".Lrt_sv_check"))),
+      (IOp (ILabel (rawLabel ".Lrt_sv_main"))),
+      (IOp (IMov (OpReg Rcx) (OpRip stackGuardLabel))),
+      (IOp (ILabel (rawLabel ".Lrt_sv_check"))),
+      (IOp (ITest Rcx Rcx)),
+      (IOp (IJcc "jz" (rawLabel ".Lrt_sv_other"))),
+      (IOp (IMov (OpReg Rdx) (OpReg Rcx))),
+      (IOp (IBinReg "sub" Rdx (OpImm 1048576))),
+      (IOp (ICmp (OpReg Rax) (OpReg Rdx))),
+      (IOp (IJcc "jb" (rawLabel ".Lrt_sv_other"))),
+      (IOp (IMov (OpReg Rdx) (OpReg Rcx))),
+      (IOp (IBinReg "add" Rdx (OpImm 4096))),
+      (IOp (ICmp (OpReg Rax) (OpReg Rdx))),
+      (IOp (IJcc "jae" (rawLabel ".Lrt_sv_other"))),
+      (IOp (IMov (OpReg Rdi) (OpImm 2))),
+      (IOp (ILea Rsi (nativeDataLabel "stack_overflow"))),
+      (IOp (IMov (OpReg Rdx) (OpImm (strLength stackOverflowMessage)))),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "write")))),
+      (IOp ISyscall),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "exit_group")))),
+      (IOp (IMov (OpReg Rdi) (OpImm 2))),
+      (IOp ISyscall),
+      (IOp (ILabel (rawLabel ".Lrt_sv_other"))),
+      (IOp (IMov (OpReg Rdi) (OpImm 11))),
+      (IOp (ILea Rsi forwardDflActLabel)),
+      (IOp (IBinReg "xor" Rdx (OpReg Rdx))),
+      (IOp (IMov (OpReg R10) (OpImm 8))),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "rt_sigaction")))),
+      (IOp ISyscall),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "getpid")))),
+      (IOp ISyscall),
+      (IOp (IMov (OpReg Rdi) (OpReg Rax))),
+      (IOp (IMov (OpReg Rsi) (OpImm 11))),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "kill")))),
+      (IOp ISyscall),
+      (IOp (IMov (OpReg Rax) (OpImm (sysNr "exit_group")))),
+      (IOp (IMov (OpReg Rdi) (OpImm 139))),
+      (IOp ISyscall)
+    ]
 
 -- | SIGALRM handler：逐个收掉在跑的子进程组 → 写固定文本 → exit 2。
 --   只做 async-signal-safe 的事（getpgid / kill / write / exit_group），不分配、不拿锁；
@@ -1992,13 +2110,13 @@ fiberAlloc1Label = "rt_fiber_alloc1"
 fiberPerfIters : Int
 fiberPerfIters = 100000
 
--- | 每个 fiber 的栈容量（不含 4 KiB 护栏页）。
+-- | 每个 fiber 的栈虚拟容量（不含 4 KiB 护栏页）。
 --
 -- handler 的计算跑在子 fiber 上，深度递归会直接吃掉这块栈：20000 层约 5 MiB
--- （case `105b_native_effects` 的 9m），512 KiB 在约 3000 层就撞护栏。栈低水位
--- 触发的分段增长还没接，先把固定容量给足；映射是 `MAP_NORESERVE`，物理页按需提交。
+-- （case `105b_native_effects` 的 9m）。映射是 `MAP_NORESERVE`：只占虚拟地址，
+-- 物理页按需提交；护栏页故障由 SIGSEGV handler 转成确定性栈溢出错误。
 fiberStackBytes : Int
-fiberStackBytes = 16777216
+fiberStackBytes = 67108864
 
 -- | 自检的切换次数。
 fiberIters : Int
@@ -2478,7 +2596,7 @@ dSelftestCompFn =
 export nativeRtFuncs : List NativeFunc
 nativeRtFuncs =
   append
-    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, hostStatusFn, hostReadLineFn, hostReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, tryIsDirFn, tryReadFileFn, tryReadFileRangeFn, tryWriteFileFn, tryWriteFileAtomicFn, tryMakeDirFn, tryMakeDirExclusiveFn, tryRemoveFileFn, tryRenameFn, trySymlinkFn, removeTreeFn, tryRemoveTreeFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, marrSetFn, mbufNewFn, mbufGrowFn, mbufAppendFn, mbufAppendRefFn, mbufAppendCharFn, mbufAppendCharRefFn, mbufLenFn, mbufClearFn, mbufClearRefFn, mbufToStringFn, regionNewFn, regionGrowFn, regionAppendFn, regionAppendCharFn, regionFinishFn, regionReleaseFn, regionClearFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
+    [intBinary "add" "add", intBinary "sub" "sub", intBinary "mul" "imul", divFn, intBitBinary "bit_and" "and", intBitBinary "bit_or" "or", intBitBinary "bit_xor" "xor", bitNotFn, bitShlFn, bitShrFn, intCompare "eq_int" "sete", intCompare "neq_int" "setne", intCompare "lt_int" "setl", intCompare "le_int" "setle", intCompare "gt_int" "setg", intCompare "ge_int" "setge", natAddFn, natSubFn, natMulFn, natDivFn, natToIntFn, natFromIntFn, natSuccFn, strAllocFn, strLengthFn, strConcatFn, bytesEqFn, bytesCmpFn, strEqFn, strNeqFn, strCompareFn, strCompareFnOf "str_lt" "setl", strCompareFnOf "str_le" "setle", strCompareFnOf "str_gt" "setg", strCompareFnOf "str_ge" "setge", strFromIntFn, strAtFn, strSubstringFn, strHashFn, effectIdFn, strShowFn, printIntFn, printBoolFn, printStrFn, assertFn, primFailFn, todoFn, trapMsgFn, trapAssertFn, trapTodoFn, allocFn, allocAnyFn, allocFastFn, allocClassFn 16 0, allocClassFn 32 1, allocLeafFn, applyFn, applyExactFn, applyShimFn, strFromBytesFn, strFromCFn, strOneCharFn, strEmptyFn, getenvFn, getcwdFn, execPathFn, realPathFn, nowUsFn, sleepUsFn, isTtyFn, hostStatusFn, hostReadLineFn, hostReadBytesFn, cleanupPushFn, cleanupPopFn, cleanupsUnwindFn, cleanupsUnwindToFn, fsFailFn, strToCFn, strToC2Fn, strCopyIntoFn, cStrCpyFn, u64ToDecFn, statPathFn, lstatPathFn, fileExistsFn, fileMtimeFn, fileSizeFn, tryIsDirFn, tryReadFileFn, tryReadFileRangeFn, tryWriteFileFn, tryWriteFileAtomicFn, tryMakeDirFn, tryMakeDirExclusiveFn, tryRemoveFileFn, tryRenameFn, trySymlinkFn, removeTreeFn, tryRemoveTreeFn, dirOpenFn, dirNamesFn, dirCloseFn, childPushFn, childDropFn, killChildTreeFn, sigBlockFn, sigUnblockFn, cmdRunShFn, spawnExecFn, spawnPipedFn, spawnPtyFn, childWriteFn, childReadFn, childCloseFn, childResizeFn, sessionAddFn, sessionFindFn, sessionClearFn, execArgvPathFn, waitPidFn, exitWithFn, trapImpossibleFn, trapImpossibleAtFn, trapCaseFn, trapUnhandledFn, trapDivZeroFn, trapArrayOobFn, trapArrayOobCodegenFn, trapOomFn, trapPathLongFn, trapMemLimitFn, initStackFn, initMemFn, initTimeoutFn, initVdsoFn, envLookupFn, parseU64Fn, envFilterFn, sigreturnStubFn, installSegvFn, sigsegvFn, sigalrmFn, forwardInstallFn, forwardArmFn, forwardHandlerFn, arrayEmptyFn, arrayLengthFn, arrayGetFn, structGetAtFn, arraySetFn, arrayInsertAtFn, arrayRemoveAtFn, arrayMakeFn, arrayCopyFn, marrSetFn, mbufNewFn, mbufGrowFn, mbufAppendFn, mbufAppendRefFn, mbufAppendCharFn, mbufAppendCharRefFn, mbufLenFn, mbufClearFn, mbufClearRefFn, mbufToStringFn, regionNewFn, regionGrowFn, regionAppendFn, regionAppendCharFn, regionFinishFn, regionReleaseFn, regionClearFn, dynNewFn, dynGrowFn, dynPushFn, dynGetFn, dynSetFn, dynLenFn, dynClearFn, dynToArrayFn, trapRmtreeDeepFn, pow2CeilFn, eraseFn, mrefNewFn, mrefReadFn, mrefWriteFn, effPrintFn "prim_eff_print" 1, effPrintFn "prim_eff_eprint" 2, effExitFn, floatFromIntFn, intFromFloatFn, floatBinFn "float_add" "add", floatBinFn "float_sub" "sub", floatBinFn "float_mul" "mul", floatBinFn "float_div" "div", floatCmpFn "float_eq" (floatOrderedCmp "sete"), floatCmpFn "float_neq" floatNeqCmp, floatCmpFn "float_lt" (floatOrderedCmp "setb"), floatCmpFn "float_le" (floatOrderedCmp "setbe"), floatCmpFn "float_gt" (floatOrderedCmp "seta"), floatCmpFn "float_ge" (floatOrderedCmp "setae"), floatAbsFn, floatSqrtFn]
     (append [initRuntimeStateFn, initHostScratchFn, fiberNewFn, fiberFreeFn, fiberSwitchFn, fiberSwitchTailFn, restoreHandlerLoopFn, switchToHandlerFn, fiberEntryFn, fiberPerformFn, dChildEntryFn, dHandleImplFn, dHandleFn, dHandleAFn, dHandleInlineFn, dPerformFn, dResumeFn, dResumeNtFn, dSelftestRetFn, dSelftestOphFn, dSelftestCompFn, opDoubleFn, opAdd100Fn] $ append nativeGcFuncs $ append obsRuntimeFuncs logRuntimeFuncs)
 
 -- | IR 符号 → 运行时函数标签：按 `IrRtSym` 穷尽匹配。

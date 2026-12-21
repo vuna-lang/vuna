@@ -48,6 +48,7 @@ sysNr "readlink" = 89
 sysNr "setpgid" = 109
 sysNr "setsid" = 112
 sysNr "getpgid" = 121
+sysNr "sigaltstack" = 131
 sysNr "getdents64" = 217
 sysNr "clock_gettime" = 228
 sysNr "pipe2" = 293
