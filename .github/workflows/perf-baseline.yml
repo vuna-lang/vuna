@@ -3,17 +3,13 @@ name: perf-baseline
 # 发布后异步补充性能与零 GC 基线：不占用 release 发布时长，失败不影响已发布的 Release。
 # release.yml 成功创建 Release 时上传 `release-published` marker；只有本次 workflow_run
 # 的 run 里下载得到 marker 才对这一版跑基线（anchor job 失败不阻塞基线）。
-# 历史版本补录 / 失败重跑用 workflow_dispatch（输入 tag 或版本号）。
+# 失败重跑用 workflow_dispatch（对最近一个 Release 强制重跑）。
 on:
   workflow_run:
     workflows: [release]
     types: [completed]
   workflow_dispatch:
     inputs:
-      version:
-        description: "已发布版本（如 0.1.0-alpha.20；空 = 最近一个 Release）"
-        required: false
-        default: ""
       force:
         description: "已有完整基线时也重跑并覆盖"
         type: boolean
@@ -40,19 +36,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-          INPUT_VERSION: ${{ inputs.version }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
           version=""
           force=false
           if [ "$EVENT" = "workflow_dispatch" ]; then
-            version=${INPUT_VERSION#v}
             force=${INPUT_FORCE:-false}
-            if [ -z "$version" ]; then
-              tag=$(gh release list --exclude-drafts --limit 100 --json tagName,publishedAt \
-                --jq '[.[] | select(.tagName | test("^v[0-9]"))] | sort_by(.publishedAt) | last | .tagName // empty')
-              version=${tag#v}
-            fi
+            tag=$(gh release list --exclude-drafts --limit 100 --json tagName,publishedAt \
+              --jq '[.[] | select(.tagName | test("^v[0-9]"))] | sort_by(.publishedAt) | last | .tagName // empty')
+            version=${tag#v}
           else
             tmp=$(mktemp -d)
             if ! gh run download "$RUN_ID" -n release-published -D "$tmp" >/dev/null 2>&1; then
@@ -91,7 +83,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # 工具链脚本用默认分支（含最新的 perf-baseline.sh 与本 workflow），benchmark 源码
-      # 用发布 tag：既保证口径与发布物对应，也能为还没有该脚本的历史 tag 补录。
+      # 用发布 tag：保证口径与发布物对应。
       - uses: actions/checkout@v4
         if: steps.v.outputs.run == 'true'
         with:
