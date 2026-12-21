@@ -1,21 +1,21 @@
 -- 效应基准：每轮单独安装一次 handler、perform 一次再拆掉，测 MkHandle/finish 的固定成本。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect p
   fun p : Int -> Int
 
-tick : Eff [POp] Int
+tick : (() ->{POp} Int)
 tick = perform (P 1)
 
-once : Eff [] Int
+once : (() ->{} Int)
 once =
   handle tick {
     P v k -> k v
   }
 
-loop : Nat -> Eff [] Int
+loop : Nat -> (() ->{} Int)
 loop 0 = pure 0
 loop (Succ m) =
   do

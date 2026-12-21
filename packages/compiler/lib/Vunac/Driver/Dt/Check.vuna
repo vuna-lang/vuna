@@ -54,7 +54,7 @@ dtCheckTargetParts ctx target =
       dtCheckPartsWithProgram
         (contextPackageName ctx)
         []
-        (dtLoadParts ctx target)
+        (\_ => dtLoadParts ctx target)
   in (addUnusedWarns ctx r)
 
 -- | 与 `dtCheckTargetParts` 同一条精化路径，但只把 codegen 需要的东西带出这一帧：
@@ -74,10 +74,10 @@ dtCheckTargetProgram ctx target =
       )
 
 -- | 全量路径：依赖模块从源码加载、`Prelude` 以产物作为起始依赖；整条闭包按源码精化。
-dtCheckPartsWithProgram : {r : Row} -> String -> List ElabUnit -> Eff r (Check ResolvedProject) ->{ | r} (Check (List Diagnostic, CheckedPackage))
+dtCheckPartsWithProgram : {r : Row} -> String -> List ElabUnit -> (() ->{ | r} (Check ResolvedProject)) ->{ | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckPartsWithProgram _pkg builtin loaded =
   let
-    loadedR = loaded
+    loadedR = loaded ()
   in (
         case loadedR of
           ErrC e => ErrC e
@@ -567,7 +567,7 @@ dtCheckSourceChecked mode ctx label source =
       OkC project =>
         let
           _ = obsMarkEff "vuna.resolve"
-        in dtCheckPartsWithProgram (contextPackageName ctx) [] $ pure $ resolveProjectWith (contextRelease ctx) project
+        in dtCheckPartsWithProgram (contextPackageName ctx) [] (\_ => pure (resolveProjectWith (contextRelease ctx) project))
 
 export dtCheckTargetIncrementalParts : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =

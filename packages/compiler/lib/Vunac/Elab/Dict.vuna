@@ -1016,8 +1016,8 @@ cmpRuntimeName sp method tyName =
 export dictArgUnsolvedMeta : Ec -> Value -> Bool
 dictArgUnsolvedMeta ec dom = anyUnsolvedMetaArg ec (dictClassArgs ec dom)
 
--- 结构判定：类参数里**嵌套**的未解 meta 也算未解（`Eff ?r` 的行 meta 是典型）。
--- 只看裸 `VMeta` 会让 `Monad (Eff ?r)` 在行 meta 解出前就搜索实例，拿到带 meta
+-- 结构判定：类参数里**嵌套**的未解 meta 也算未解（`() ->{?r} a` 的行 meta 是典型）。
+-- 只看裸 `VMeta` 会让 `Monad (() ->{?r} a)` 在行 meta 解出前就搜索实例，拿到带 meta
 -- 的字典项/提升成隐式参数（codegen 阶段单态化失败）。
 anyUnsolvedMetaArg : Ec -> List Value -> Bool
 anyUnsolvedMetaArg ec [] = False

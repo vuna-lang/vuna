@@ -22,7 +22,7 @@ fromDynArray m = @vuna@prim_dynToArray (MutDynArray.raw m)
 
 -- | 对每个元素应用函数，返回新数组（O(n)；构建期走 `MutDynArray`，收尾一次拷贝）。
 --   构建期是纯函数内部的短生命周期，用 `Mut*` 的 effectful 形式：`push` 会被
---   direct 化，不会为每个元素额外造一层 Eff thunk。
+--   direct 化，不会为每个元素额外造一层 Action thunk。
 export map : (a -> b) -> Array a -> Array b
 map f a = MutDynArray.withMutDynArrayPure (\out => mapFrom f a out 0 (arrayLength a))
 

@@ -8,7 +8,7 @@
 --     捕获由闭包承载；perform 直接调用字段并传 payload，不构造 op 值）；
 --   * 可达 helper、更高阶 / 部分应用函数值、局部 / 嵌套 handler 与薄转发包装层
 --     （`handleConsole` 等）递归 clone / 展开；clone 体里的嵌套 handler 继续处理；
---   * 动态 key、未知回调 / 一等 handler 值（自由函数或 Eff 类型 binder）、同 key
+--   * 动态 key、未知回调 / 一等 handler 值（自由函数或 动作类型 binder）、同 key
 --     阻塞 handler、多射 / 非尾恢复等无法证明安全的形状原样回退，交给后续
 --     DirectEffect / CPS 的整数 keyId 帧链路径处理，绝不错误消除 handler。
 --
@@ -277,7 +277,7 @@ countVarEv fuel b e =
       IrNatCase sc _ z su ca =>
         countVarEv (fuel - 1) b sc + (countAltMEv (fuel - 1) b z + (countAltMEv (fuel - 1) b su + countAltMEv (fuel - 1) b ca))
       IrConcatMany xs => countListEv (fuel - 1) b xs
-      IrEffThunk _ _ _ _ prim => countVarEv (fuel - 1) b prim
+      IrActionThunk _ _ _ _ prim => countVarEv (fuel - 1) b prim
       IrGlobal _ => 0
       IrRt _ => 0
       IrInt _ => 0
@@ -402,7 +402,7 @@ evBetaAll fuel e =
       IrNatCase sc fr z su ca =>
         IrNatCase (evBetaAll (fuel - 1) sc) fr (betaAltMEv (fuel - 1) z) (betaAltMEv (fuel - 1) su) (betaAltMEv (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (betaListEv (fuel - 1) xs)
-      IrEffThunk f c u ar prim => IrEffThunk f c u ar (evBetaAll (fuel - 1) prim)
+      IrActionThunk f c u ar prim => IrActionThunk f c u ar (evBetaAll (fuel - 1) prim)
 
 -- | 把被立即应用的 λ（且体内含 k）降成 let：保留 CBV 对实参的求值，同时不让 k 落在逃逸 λ 里。
 liftAppliedK : IrBinder -> Int -> Ir -> Ir
@@ -444,7 +444,7 @@ liftAppliedK k fuel e =
       IrCase ct rt sc alts => IrCase ct rt (liftAppliedK k (fuel - 1) sc) (liftAltsK k (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (liftAppliedK k (fuel - 1) sc) fr (liftAltMK k (fuel - 1) z) (liftAltMK k (fuel - 1) su) (liftAltMK k (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (map (\x => liftAppliedK k (fuel - 1) x) xs)
-      IrEffThunk f c u ar prim => IrEffThunk f c u ar (liftAppliedK k (fuel - 1) prim)
+      IrActionThunk f c u ar prim => IrActionThunk f c u ar (liftAppliedK k (fuel - 1) prim)
 
 liftFieldsK : IrBinder -> Int -> List (String, Ir) -> List (String, Ir)
 liftFieldsK _ _ [] = []
@@ -462,8 +462,8 @@ foldLetsEv : List (IrBinder, Ir) -> Ir -> Ir
 foldLetsEv [] body = body
 foldLetsEv ((b, a) :: rest) body = IrLet [b] a (foldLetsEv rest body)
 
-mkPureEffAction : Ir -> Ir
-mkPureEffAction v = IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.effUnitBinder] (mkIrLamSpec IrLamThunk Nothing) v]
+mkPureAction : Ir -> Ir
+mkPureAction v = IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [Synthetic.effUnitBinder] (mkIrLamSpec IrLamThunk Nothing) v]
 
 resumeArgEv : IrBinder -> Ir -> Maybe Ir
 resumeArgEv k e =
@@ -500,7 +500,7 @@ rewriteResumeEv k fuel e =
       IrFloatLit _ => Just (e, 0)
       IrApp _ _ _ =>
         case resumeArgEv k e of
-          Just v => Just (mkPureEffAction v, 1)
+          Just v => Just (mkPureAction v, 1)
           Nothing =>
             case e of
               IrApp ty f a =>
@@ -515,7 +515,7 @@ rewriteResumeEv k fuel e =
                         Just ra => Just (IrApp ty (firstOf rf) (firstOf ra), secondOf ra)
               _ => Nothing
       IrCtor fam ctor tys args =>
-        if fam == irEffTypeName && ctor == irEffMkCtor then
+        if fam == irActionTypeName && ctor == irActionMkCtor then
           case args of
             IrLam bs rt body :: [] =>
               case rewriteResumeEv k (fuel - 1) body of
@@ -603,7 +603,7 @@ rewriteResumeEv k fuel e =
         case rewriteResumeListEv k (fuel - 1) xs of
           Nothing => Nothing
           Just r => Just (IrConcatMany (firstOf r), secondOf r)
-      IrEffThunk f c u ar prim =>
+      IrActionThunk f c u ar prim =>
         if countVarEv (fuel - 1) k prim > 0 then
           Nothing
         else
@@ -675,7 +675,7 @@ evFreeBinders bound e =
       append (evFreeBinders bound sc)
         (append (evFreeAltM bound z) (append (evFreeAltM bound su) (evFreeAltM bound ca)))
     IrConcatMany xs => concatMap (evFreeBinders bound) xs
-    IrEffThunk _ _ _ _ prim => evFreeBinders bound prim
+    IrActionThunk _ _ _ _ prim => evFreeBinders bound prim
     IrGlobal _ => []
     IrRt _ => []
     IrInt _ => []
@@ -761,7 +761,7 @@ substIr env e =
     IrNatCase sc fr z su ca =>
       IrNatCase (substIr env sc) fr (substAltM env z) (substAltM env su) (substAltM env ca)
     IrConcatMany xs => IrConcatMany (map (\x => substIr env x) xs)
-    IrEffThunk f c u ar prim => IrEffThunk f c u ar (substIr env prim)
+    IrActionThunk f c u ar prim => IrActionThunk f c u ar (substIr env prim)
     IrGlobal _ => e
     IrRt _ => e
     IrInt _ => e
@@ -836,7 +836,7 @@ rewriteOnePerform plan op0 =
                   in if plan.hpAnswer then
                        Just expr
                      else
-                       Just (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.effUnitBinder] (mkIrLamSpec IrLamThunk Nothing) expr])
+                       Just (IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [Synthetic.effUnitBinder] (mkIrLamSpec IrLamThunk Nothing) expr])
     _ => Nothing
 
 rewritePerforms : HandlerPlan -> Int -> Ir -> Maybe Ir
@@ -963,10 +963,10 @@ rewritePerforms plan fuel e =
         case rewriteList plan (fuel - 1) xs of
           Nothing => Nothing
           Just xs2 => Just (IrConcatMany xs2)
-      IrEffThunk f c u ar prim =>
+      IrActionThunk f c u ar prim =>
         case rewritePerforms plan (fuel - 1) prim of
           Nothing => Nothing
-          Just prim2 => Just (IrEffThunk f c u ar prim2)
+          Just prim2 => Just (IrActionThunk f c u ar prim2)
       IrVar _ => Just e
       IrGlobal n => if isAnyHandlerName n then Nothing else Just e
       IrRt _ => Just e
@@ -1085,7 +1085,7 @@ mentionsHandledPerform key fuel e =
           || anyMentionsHandledAltM key (fuel - 1) su
           || anyMentionsHandledAltM key (fuel - 1) ca
       IrConcatMany xs => anyMentionsHandled key (fuel - 1) xs
-      IrEffThunk _ _ _ _ prim => mentionsHandledPerform key (fuel - 1) prim
+      IrActionThunk _ _ _ _ prim => mentionsHandledPerform key (fuel - 1) prim
 
 anyMentionsHandled : String -> Int -> List Ir -> Bool
 anyMentionsHandled _ _ [] = False
@@ -1174,7 +1174,7 @@ mentionsBlockingHandler key fuel e =
           || anyMentionsBlockingHandlerAltM key (fuel - 1) su
           || anyMentionsBlockingHandlerAltM key (fuel - 1) ca
       IrConcatMany xs => anyMentionsBlockingHandler key (fuel - 1) xs
-      IrEffThunk _ _ _ _ prim => mentionsBlockingHandler key (fuel - 1) prim
+      IrActionThunk _ _ _ _ prim => mentionsBlockingHandler key (fuel - 1) prim
 
 anyMentionsBlockingHandler : String -> Int -> List Ir -> Bool
 anyMentionsBlockingHandler _ _ [] = False
@@ -1235,7 +1235,7 @@ countHandlerCalls fuel e =
           + countHandlerCallsAltM (fuel - 1) su
           + countHandlerCallsAltM (fuel - 1) ca
       IrConcatMany xs => countHandlerCallsList (fuel - 1) xs
-      IrEffThunk _ _ _ _ prim => countHandlerCalls (fuel - 1) prim
+      IrActionThunk _ _ _ _ prim => countHandlerCalls (fuel - 1) prim
 
 countHandlerCallsList : Int -> List Ir -> Int
 countHandlerCallsList _ [] = 0
@@ -1303,7 +1303,7 @@ countKeyPerforms key fuel e =
           + countKeyPerformsAltM key (fuel - 1) su
           + countKeyPerformsAltM key (fuel - 1) ca
       IrConcatMany xs => countKeyPerformsList key (fuel - 1) xs
-      IrEffThunk _ _ _ _ prim => countKeyPerforms key (fuel - 1) prim
+      IrActionThunk _ _ _ _ prim => countKeyPerforms key (fuel - 1) prim
 
 countKeyPerformsList : String -> Int -> List Ir -> Int
 countKeyPerformsList _ _ [] = 0
@@ -1373,7 +1373,7 @@ globalsForUnsafe key fuel e =
         append (globalsForUnsafe key (fuel - 1) sc)
           (append (globalsForUnsafeAltM key (fuel - 1) z) (append (globalsForUnsafeAltM key (fuel - 1) su) (globalsForUnsafeAltM key (fuel - 1) ca)))
       IrConcatMany xs => globalsForUnsafeList key (fuel - 1) xs
-      IrEffThunk _ _ _ _ prim => globalsForUnsafe key (fuel - 1) prim
+      IrActionThunk _ _ _ _ prim => globalsForUnsafe key (fuel - 1) prim
 
 globalsForUnsafeList : String -> Int -> List Ir -> List String
 globalsForUnsafeList key fuel xs =
@@ -1880,10 +1880,10 @@ specGlobals defs plan caps selfName selfClone fuel e st =
         case specGlobalsList defs plan caps selfName selfClone (fuel - 1) xs st of
           Nothing => Nothing
           Just q => Just (IrConcatMany (firstOf q), secondOf q)
-      IrEffThunk f c u ar prim =>
+      IrActionThunk f c u ar prim =>
         case specGlobals defs plan caps selfName selfClone (fuel - 1) prim st of
           Nothing => Nothing
-          Just q => Just (IrEffThunk f c u ar (firstOf q), secondOf q)
+          Just q => Just (IrActionThunk f c u ar (firstOf q), secondOf q)
       IrGlobal n =>
         if isAnyHandlerName n then
           Nothing
@@ -2025,7 +2025,7 @@ tySafeDeclFieldIn safe decls ty =
       memStr fam safe
         && allSafeFieldsIn safe decls args
 
--- | 从类型声明计算不含函数 / Eff / 不透明值 / Ref 的纯数据族。
+-- | 从类型声明计算不含函数 / 动作 / 不透明值 / Ref 的纯数据族。
 safeDataFamilies : List IrTyDecl -> List String
 safeDataFamilies decls =
   let
@@ -2033,7 +2033,7 @@ safeDataFamilies decls =
     fuel = length decls + 2
   in safeDataFixEv fuel decls allNames
 
--- | binder 的运行时类型是否能保证不含函数 / Eff（可捕获 key 执行）。
+-- | binder 的运行时类型是否能保证不含函数 / 动作（可捕获 key 执行）。
 binderTySafe : List String -> IrBinder -> Bool
 binderTySafe safe b =
   case b.irBinderTy of
@@ -2056,7 +2056,7 @@ tyEffectFree safe ty =
     IrTyAction _ => False
     IrTyData fam args => memStr fam safe && allSafeTys safe args
 
--- | 自由 binder（不在本表达式内绑定）里出现非纯数据 / 函数 / Eff 类型的引用：
+-- | 自由 binder（不在本表达式内绑定）里出现非纯数据 / 函数 / 动作类型的引用：
 --   它可能在运行时调用未改写的回调或动作，从而绕过本次 handler 消除。
 exprHasUnsafeFree : List String -> List Int -> Int -> Ir -> Bool
 exprHasUnsafeFree safe bound fuel e =
@@ -2089,7 +2089,7 @@ exprHasUnsafeFree safe bound fuel e =
         exprHasUnsafeFree safe bound (fuel - 1) sc
           || (anyUnsafeFreeAltM safe bound (fuel - 1) z || (anyUnsafeFreeAltM safe bound (fuel - 1) su || anyUnsafeFreeAltM safe bound (fuel - 1) ca))
       IrConcatMany xs => anyUnsafeFree safe bound (fuel - 1) xs
-      IrEffThunk _ _ _ _ prim => exprHasUnsafeFree safe bound (fuel - 1) prim
+      IrActionThunk _ _ _ _ prim => exprHasUnsafeFree safe bound (fuel - 1) prim
       IrGlobal _ => False
       IrRt _ => False
       IrInt _ => False
@@ -2406,13 +2406,13 @@ resolveRetLam defs fuel ret =
           Just d => resolveRetLam defs (fuel - 1) (irDefFullBody d)
       _ => Nothing
 
-isPureEffReturnOf : IrBinder -> Ir -> Bool
-isPureEffReturnOf a body =
+isPureActionReturnOf : IrBinder -> Ir -> Bool
+isPureActionReturnOf a body =
   let
     b1 = evBetaAll (64 + 8 * irSize body) body
   in case stripWrap b1 of
        IrCtor fam ctor _ args =>
-         if fam == irEffTypeName && ctor == irEffMkCtor then
+         if fam == irActionTypeName && ctor == irActionMkCtor then
            case args of
              IrLam lamBs _ inner :: [] =>
                case runtimeBindersOf lamBs of
@@ -2433,7 +2433,7 @@ retModeOf defs ret =
         [a] =>
           if isVarOf a body then
             Just False
-          else if isPureEffReturnOf a body then
+          else if isPureActionReturnOf a body then
             Just True
           else
             Nothing
@@ -2457,7 +2457,7 @@ tryBindAnswer ctx used key hc =
       in case raw of
            Nothing => Nothing
            Just sp =>
-             Just (Specialized (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [Synthetic.effUnitBinder] (mkIrLamSpec IrLamThunk Nothing) sp.spIr]) sp.spClones)
+             Just (Specialized (IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [Synthetic.effUnitBinder] (mkIrLamSpec IrLamThunk Nothing) sp.spIr]) sp.spClones)
 
 tryBindHandler : EvCtx -> List String -> HandlerCall -> Maybe Specialized
 tryBindHandler ctx used hc =
@@ -2613,10 +2613,10 @@ transformIr ctx used fuel e =
         let
           p = transformIrList ctx used (fuel - 1) xs
         in EvT (IrConcatMany p.evlIrs) p.evlClones p.evlUsed
-      IrEffThunk f c u ar prim =>
+      IrActionThunk f c u ar prim =>
         let
           p = transformIr ctx used (fuel - 1) prim
-        in EvT (IrEffThunk f c u ar p.evIr) p.evClones p.evUsed
+        in EvT (IrActionThunk f c u ar p.evIr) p.evClones p.evUsed
       IrVar _ => EvT e [] used
       IrGlobal _ => EvT e [] used
       IrRt _ => EvT e [] used
@@ -2726,7 +2726,7 @@ transformDefsGo safe defsAll used (d :: rest) =
 export evidenceDefs : List IrDef -> List IrDef
 evidenceDefs defs = evidenceDefsWith [] defs
 
--- | 带「不含函数 / Eff / 不透明值」安全数据族知识的定义切片。
+-- | 带「不含函数 / 动作 / 不透明值」安全数据族知识的定义切片。
 export evidenceDefsWith : List String -> List IrDef -> List IrDef
 evidenceDefsWith safe defs =
   let

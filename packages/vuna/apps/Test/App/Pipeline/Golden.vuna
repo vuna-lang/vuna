@@ -76,7 +76,7 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
     buildDir = if wantCompileA && compileOk then Build.buildCacheDir env staging else staging
     built =
       if wantCompileA && compileOk then
-        Build.withBuildLock buildDir (
+        Build.withBuildLock buildDir (\_ =>
             let
               syncCode = Build.syncBuildDir env staging buildDir
               buildR = Build.runBuild env "${caseName}-build" buildDir timeout

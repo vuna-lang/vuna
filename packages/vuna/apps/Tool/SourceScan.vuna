@@ -7,7 +7,7 @@
 -- 内建 `fsIsDirectory` 对**不存在的路径**会抛异常（直接终止进程），所以任何来自用户输入的
 -- 路径都必须先用 [Apps.Tool.SourceScan.pathExistsDir] 判存在，不要直接调用 `fsIsDirectory`。
 --
--- 目录遍历、存在性判定与读文件全部显式在 `Eff r` 里，纯过滤/路径/名称逻辑
+-- 目录遍历、存在性判定与读文件全部显式在 `() ->{r} a` 里，纯过滤/路径/名称逻辑
 -- （`skipGenerated` 等）保持纯函数。
 module Apps.Tool.SourceScan where
 

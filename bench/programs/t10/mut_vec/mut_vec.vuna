@@ -9,7 +9,7 @@ import Base.Data.Fin as Fin
 import Base.Data.Nat as Nat
 import Base.Class.Monad
 
-sweep : {n : Nat} -> {r : Row} -> MutVec n Int -> List (Fin n) -> Int -> Eff (MutOp :: r) Int
+sweep : {n : Nat} -> {r : Row} -> MutVec n Int -> List (Fin n) -> Int -> (() ->{MutOp | r} Int)
 sweep v fs acc =
   case fs of
     [] => pure acc
@@ -19,7 +19,7 @@ sweep v fs acc =
         MutVec.set v f (x + 10)
         sweep v rest (acc + x)
 
-total : {n : Nat} -> {r : Row} -> MutVec n Int -> List (Fin n) -> Int -> Eff (MutOp :: r) Int
+total : {n : Nat} -> {r : Row} -> MutVec n Int -> List (Fin n) -> Int -> (() ->{MutOp | r} Int)
 total v fs acc =
   case fs of
     [] => pure acc

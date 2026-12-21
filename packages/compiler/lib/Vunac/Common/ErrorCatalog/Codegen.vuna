@@ -86,7 +86,7 @@ cgCode e = cgCodeText (cgCodeOf e)
 cgTemplate : CgCode -> String
 cgTemplate CG_DependencyCycle = "dependency cycle between runtime definitions"
 cgTemplate CG_InterpCannotExecuteEffects =
-  "interp cannot execute effects (main : Eff [] a), so compile and run the program instead"
+  "interp cannot execute effects (main : () ->{} a), so compile and run the program instead"
 cgTemplate CG_MainNotValue = "main does not reduce to a value (stuck at <0>)"
 cgTemplate CG_NoMain = "no main definition"
 cgTemplate CG_TypeUsedAtRuntime = "a type is used at runtime"

@@ -1,8 +1,8 @@
 import Base
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
-prog : Eff [ConsoleOp] Int
+prog : (() ->{ConsoleOp} Int)
 prog = consolePrint "hello" >>= \_ => pure 7
 
 mret : Int -> (Int, String)

@@ -23,7 +23,7 @@ export throwExn : String -> {a : Type} -> {r : Row} ->{ExnOp | r} a
 throwExn msg = sendEffect (EffLabel ExnOp) "Base.Effect.ScopedError.ExnOp" (ThrowExn msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。
-export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (i -> b) -> b) -> Eff (EffLabel ExnOp :: r) a ->{ | r} b
+export handleExn : {a : Type} -> {b : Type} -> {r : Row} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (i -> b) -> b) -> ( () ->{ | EffLabel ExnOp :: r} a ) ->{ | r} b
 handleExn ret opH comp = handleEffectAt (EffLabel ExnOp) "Base.Effect.ScopedError.ExnOp" ret opH comp
 
 -- | 内部：handler 的操作解释——`ThrowExn` 变 `Err`（不恢复续延）。
@@ -33,16 +33,16 @@ exnOpH i op k =
     ThrowExn s => Err s
 
 -- | 把 `ExnOp` 收成 `Result`；结果行删除 `ExnOp`。
-export runExn : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a ->{ | r} (Result a)
+export runExn : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ExnOp :: r} a ) ->{ | r} (Result a)
 runExn comp = handleExn (\a => Ok a) exnOpH comp
 
 -- | 作用域 catch：在 `comp` 内安装临时 `ExnOp` handler，成功给 `Ok`、抛出给 `Err`；
 -- 结果提升回外层 `ExnOp` 行，后续仍可由外层 handler 处理。
-export tryWith : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a ->{ExnOp | r} (Result a)
+export tryWith : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ExnOp :: r} a ) ->{ExnOp | r} (Result a)
 tryWith comp = weaken (handleExn (\a => Ok a) exnOpH comp)
 
 -- | 作用域 catch：成功原样返回，`Err s` 交给 `fallback`（仍在该 exn handler 下继续）。
-export catchExn : {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) a -> (String ->{ExnOp | r} a) ->{ExnOp | r} a
+export catchExn : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ExnOp :: r} a ) -> (String ->{ExnOp | r} a) ->{ExnOp | r} a
 catchExn comp fallback =
   let
     res = tryWith comp
@@ -51,7 +51,7 @@ catchExn comp fallback =
       Err s => fallback s
 
 -- | exn 版 bracket：acquire → use → release；use 成功或抛异常都会 release，异常在 release 之后重新抛出。
-export bracketExn : {res : Type} -> {a : Type} -> {r : Row} -> Eff (EffLabel ExnOp :: r) res -> (res ->{ExnOp | r} Int) -> (res ->{ExnOp | r} a) ->{ExnOp | r} a
+export bracketExn : {res : Type} -> {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ExnOp :: r} res ) -> (res ->{ExnOp | r} Int) -> (res ->{ExnOp | r} a) ->{ExnOp | r} a
 bracketExn acquire release use =
   let
     res = acquire

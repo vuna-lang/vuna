@@ -29,7 +29,7 @@ runtimeBody env timeout caseName source expectedErr expectedExit =
         let
           outdir = Build.buildCacheDir env staging
           built =
-            Build.withBuildLock outdir (
+            Build.withBuildLock outdir (\_ =>
                 let
                   _ = Build.syncBuildDir env staging outdir
                   b = Build.runBuild env "${caseName}-build" outdir timeout

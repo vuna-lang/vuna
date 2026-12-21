@@ -199,7 +199,7 @@ export newtype IrAlt(..) where
 export data IrLamRole(..) : Type where
   -- | let / 模式绑定降级出的 β-redex λ。
   IrLamBeta : IrLamRole
-  -- | 动作 thunk 体（`MkEff` 构造子里的 thunk λ）。
+  -- | Action thunk 体（`MkAction` 构造子里的 thunk λ）。
   IrLamThunk : IrLamRole
   -- | 效应续延 λ（do bind / 返回动作的 λ）：CPS 按续延展开。
   IrLamContinuation : IrLamRole
@@ -288,8 +288,8 @@ export data Ir(..) : Type where
   IrNatCase : Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Ir
   -- | `++` 链展平：`String.concat "" [a; b; c]`。
   IrConcatMany : List Ir -> Ir
-  -- | 装箱动作构造：族名、构造子名、`EffUnit` 运行时类型、原语运行时 arity、原语节点。
-  IrEffThunk : String -> String -> IrTy -> Int -> Ir -> Ir
+  -- | 装箱动作构造：族名、构造子名、`ActionUnit` 运行时类型、原语运行时 arity、原语节点。
+  IrActionThunk : String -> String -> IrTy -> Int -> Ir -> Ir
 
 -- | IR 节点的运行时结果类型：只读节点自带的类型槽，未知返回 `Nothing`。
 -- 不重新推导类型，因此不会引入第二套精化；只把 Lowering 已经决定的类型槽
@@ -330,7 +330,7 @@ irResultTyFuel fuel ir =
       IrRt _ => Just IrTyBoxed
       IrRtApp _ _ => Nothing
       IrNatCase _ _ _ _ _ => Nothing
-      IrEffThunk _ _ _ _ _ => Just IrTyBoxed
+      IrActionThunk _ _ _ _ _ => Just IrTyBoxed
 
 -- lambda 链的运行时函数类型：只含非擦除 binder；binder 类型未记录时域落
 -- `IrTyOpaque`（体类型才是调用点的结果，域不可命名不影响 `IrApp` 的结果类型）。
@@ -352,18 +352,17 @@ irLamTyFuel fuel bodyTy bs =
                 Just ty => Just (IrTyFun ty inner)
                 Nothing => Just (IrTyFun IrTyOpaque inner)
 
--- | IR 自有的动作 thunk 族名与构造子名：阶段一由 Lowering 从源码 `Prelude.Eff` /
--- `MkEff` 映射而来，后续 pass / Evidence / 后端只认 IR 自己的名字，不再依赖源码数据族。
--- BOOTSTRAP-TODO(0.1.0-alpha.21): 源码删除 `Eff` 后把名字收敛成最终内核动作表示。
-export irEffTypeName : String
-irEffTypeName = "@vuna@ir@action"
+-- | IR 自有的Action thunk 族名与构造子名：Lowering 从源码隐藏动作类型 `Prelude.Action` /
+-- `MkAction` 映射而来，后续 pass / Evidence / 后端只认 IR 自己的名字，不再依赖源码数据族。
+export irActionTypeName : String
+irActionTypeName = "@vuna@action"
 
-export irEffMkCtor : String
-irEffMkCtor = "@vuna@ir@action@Mk"
+export irActionMkCtor : String
+irActionMkCtor = "@vuna@action@Mk"
 
--- | 行提升 `raise : Eff [] a -> Eff r a` 的名字；行是擦除索引，运行时恒等。
-export irEffRaiseName : String
-irEffRaiseName = "Prelude.raise"
+-- | 行提升 `raise : () ->{} a -> () ->{r} a` 的名字；行是擦除索引，运行时恒等。
+export irActionRaiseName : String
+irActionRaiseName = "Prelude.raise"
 
 -- ---------------------------------------------------------------
 -- 类型声明
@@ -481,7 +480,7 @@ export newtype IrEntry(..) where
   irEntryShow : Ir
   -- | main 运行时值定义的源码名（通常是 `main`）。
   irEntryMain : String
-  -- | main 是否是动作（`Eff r a`）：True 时先跑 `runMain` 与宿主 handler。
+  -- | main 是否是动作（`() ->{r} a`）：True 时先跑 `runMain` 与宿主 handler。
   irEntryIsAction : Bool
   -- | 动作 main 的 `runMain` 源码名（非动作为 Nothing）。
   irEntryRunMain : Maybe String
@@ -669,7 +668,7 @@ irChildren (IrNatCase scrut fresh zero succ catch) =
     [scrut]
     (append (maybeAltBodies zero) $ append (maybeAltBodies succ) $ maybeAltBodies catch)
 irChildren (IrConcatMany parts) = parts
-irChildren (IrEffThunk family ctor unitTy arity prim) = [prim]
+irChildren (IrActionThunk family ctor unitTy arity prim) = [prim]
 irChildren (IrTail inner) = [inner]
 irChildren (IrVar _) = []
 irChildren (IrGlobal _) = []
@@ -742,7 +741,7 @@ irSizeChildren (IrCase _ _ scrut alts) = irSize scrut + irSizeAlts alts
 irSizeChildren (IrNatCase scrut fresh zero succ catch) =
   irSize scrut + irSizeAlt zero + irSizeAlt succ + irSizeAlt catch
 irSizeChildren (IrConcatMany parts) = irSizeList parts
-irSizeChildren (IrEffThunk family ctor unitTy arity prim) = irSize prim
+irSizeChildren (IrActionThunk family ctor unitTy arity prim) = irSize prim
 irSizeChildren (IrVar _) = 0
 irSizeChildren (IrGlobal _) = 0
 irSizeChildren (IrRt _) = 0

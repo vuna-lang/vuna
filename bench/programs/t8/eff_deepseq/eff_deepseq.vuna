@@ -1,12 +1,12 @@
 -- 效应基准：非尾递归的每一层都 perform 一次（深度 2000 → 1），测深栈上的顺序续延。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect p
   fun p : Int -> Int
 
-sum : Nat -> Eff [POp] Int
+sum : Nat -> (() ->{POp} Int)
 sum 0 = pure 0
 sum (Succ m) =
   do

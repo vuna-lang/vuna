@@ -1,7 +1,7 @@
 /* eff_host 的 C 对照：与 eff_host.vuna 同语义；C 侧把两层 handler 都内联成直接
  * 调用：Console handler 的 opH 每轮先 perform Tick 1，再以 0 resume 回 `consolePrint`；
  * 外层 Tick handler 把 n 原样交回。派发顺序与次数一致。
- * 测 handler 的 answer 本身是 Eff（answer row）时每轮额外一次派发的成本。 */
+ * 测 handler 的 answer 本身是 动作（answer row）时每轮额外一次派发的成本。 */
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -6,5 +6,5 @@
 -- 仍导入 `Base.Effect.Kernel`。
 module Base.Effect.KernelApi where
 
-export import Prelude (Eff(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, weaken, runThunk, effUnit, runEff)
+export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, weaken, runThunk, effUnit, runEff)
 export import Base.Effect.Kernel (weakenRow, raise, sendEffect, performEffectLabel, performEffectTagged, EffTagged, handleEffect, handleEffectLin, discardLinFun, EffSig, sigFn, sigOf, handleWithLabel, handleWithAtLabel, handleWithTagged, handleWithAtTagged, bracket, finally, joinEff, joinEffNilOuter)

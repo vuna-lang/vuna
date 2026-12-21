@@ -5,7 +5,7 @@
 -- `test` 命令由统一入口的 `Apps.Test.Plugin` 分发。
 --
 -- 效果显式化：命令分发后的执行、打印/诊断/警告、workspace 并行 spawn/wait、recovery
--- 路径全部显式在 `Eff r` 里；纯逻辑（参数解析、help/usage 文本、路径判断、诊断文本
+-- 路径全部显式在 `() ->{r} a` 里；纯逻辑（参数解析、help/usage 文本、路径判断、诊断文本
 -- 拼装）保持纯函数。`CliOpts` 也没有 ambient 存储：入口构造一次后作为显式参数沿命令链
 -- 传递，需要写回的地方（manifest 诊断配置、sarif/json 收集）返回更新后的 `CliOpts`
 -- （`Pair Int CliOpts`）。
@@ -242,10 +242,10 @@ markFormatExplicit o =
     o.optAppName
 
 -- 显式 state 辅助：把不改 opts 的动作结果带回（退出码 + 当前 CliOpts）。
-withOpts : {r : Row} -> CliOpts -> Eff r Int ->{ | r} (Int, CliOpts)
+withOpts : {r : Row} -> CliOpts -> (() ->{ | r} Int) ->{ | r} (Int, CliOpts)
 withOpts o m =
   let
-    code = m
+    code = m ()
   in (code, o)
 
 diagExitFor : Diagnostic -> Int
@@ -707,19 +707,19 @@ stripMaxErrorsGo (arg :: rest) acc n =
 runCompilerCliFor1 : {r : Row} -> String -> List String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp | r} (Int, CliOpts)
 runCompilerCliFor1 prog args o =
   case args of
-    [] => withOpts o (usageErr prog)
+    [] => withOpts o (\_ => usageErr prog)
     arg :: rest =>
       case arg of
         "elab" => checkArgs prog rest o
         "build" => buildArgs prog rest o
-        "version" => withOpts o (printVersion 0)
-        "--version" => withOpts o (printVersion 0)
-        "help" => withOpts o (helpFor prog)
+        "version" => withOpts o (\_ => printVersion 0)
+        "--version" => withOpts o (\_ => printVersion 0)
+        "help" => withOpts o (\_ => helpFor prog)
         _ =>
           if startsWith "-" arg then
-            withOpts o (removedFlag prog arg)
+            withOpts o (\_ => removedFlag prog arg)
           else
-            withOpts o (unknownCommand prog arg)
+            withOpts o (\_ => unknownCommand prog arg)
 
 printVersion : {r : Row} -> Int ->{ConsoleOp, FsOp, EnvOp | r} Int
 printVersion _ =
@@ -887,17 +887,17 @@ isKnownTarget t = t == "wasm" || t == "native"
 -- ---------------------------------------------------------------
 -- | CLI 辅助：checkArgs（参数/退出码约定见 tooling.md）。
 checkArgs : {r : Row} -> String -> List String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)
-checkArgs prog [] o = withOpts o (usageErr prog)
+checkArgs prog [] o = withOpts o (\_ => usageErr prog)
 checkArgs prog ("--release" :: rest) o = checkArgs prog rest (markRelease o)
 checkArgs prog ("--fix" :: rest) o = checkArgs prog rest (markFix o)
 checkArgs prog ("--app" :: rest) o =
   case rest of
     name :: more =>
       if startsWith "-" name then
-        withOpts o (removedFlag prog name)
+        withOpts o (\_ => removedFlag prog name)
       else
         checkArgs prog more (markAppName name o)
-    [] => withOpts o (usageErr prog)
+    [] => withOpts o (\_ => usageErr prog)
 checkArgs prog ("--tests" :: rest) o = checkArgs prog rest (markCheckScope checkScopesTests o)
 checkArgs prog ("--internal-tests-shard" :: idx :: count :: rest) o =
   checkArgs prog rest (markTestsShard (parseIntOr idx 0) (parseIntOr count 1) o)
@@ -908,11 +908,11 @@ checkArgs prog ("--internal-tests-files" :: spec :: rest) o =
 checkArgs prog ("--internal-tests-warm" :: rest) o = checkArgs prog rest (markTestsWarm o)
 checkArgs prog (arg :: rest) o =
   if startsWith "-" arg then
-    withOpts o (removedFlag prog arg)
+    withOpts o (\_ => removedFlag prog arg)
   else
     case rest of
       [] => checkEmit arg o
-      _ => withOpts o (usageErr prog)
+      _ => withOpts o (\_ => usageErr prog)
 
 -- | CLI 辅助：checkEmit（参数/退出码约定见 tooling.md）。
 checkEmit : {r : Row} -> String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)
@@ -924,7 +924,7 @@ checkEmit path o =
         isDir = fsIsDirectory path
       in if isDir then checkPkgDir path o else checkFileEntry path o
     else
-      withOpts o (dtPathErr path)
+      withOpts o (\_ => dtPathErr path)
 
 checkPkgDir : {r : Row} -> String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)
 checkPkgDir dir o =
@@ -1963,74 +1963,74 @@ buildParse prog emitOnly printResult out dir pkg entry args o =
       case rest of
         level :: more =>
           if startsWith "-" level then
-            withOpts o (removedFlag prog level)
+            withOpts o (\_ => removedFlag prog level)
           else
             case parseWasmOptLevel level of
               Just n => buildParse prog emitOnly printResult out dir pkg entry more (markWasmOpt n o)
-              Nothing => withOpts o (usageErr prog)
-        [] => withOpts o (usageErr prog)
+              Nothing => withOpts o (\_ => usageErr prog)
+        [] => withOpts o (\_ => usageErr prog)
     "--opt" :: rest =>
       case rest of
         level :: more =>
           if startsWith "-" level then
-            withOpts o (removedFlag prog level)
+            withOpts o (\_ => removedFlag prog level)
           else
             case parseWasmOptLevel level of
               Just n => buildParse prog emitOnly printResult out dir pkg entry more (markOptLevel n o)
-              Nothing => withOpts o (usageErr prog)
-        [] => withOpts o (usageErr prog)
+              Nothing => withOpts o (\_ => usageErr prog)
+        [] => withOpts o (\_ => usageErr prog)
     "--target" :: t :: rest =>
       if isKnownTarget t then
         buildParse prog emitOnly printResult out dir pkg entry rest (markTarget t o)
       else
-        withOpts o (usageErr prog)
+        withOpts o (\_ => usageErr prog)
     "--out" :: rest =>
       case rest of
         outDir :: more =>
           if startsWith "-" outDir then
-            withOpts o (removedFlag prog outDir)
+            withOpts o (\_ => removedFlag prog outDir)
           else
             case out of
               Nothing => buildParse prog emitOnly printResult (Just outDir) dir pkg entry more o
-              Just _ => withOpts o (usageErr prog)
-        [] => withOpts o (usageErr prog)
+              Just _ => withOpts o (\_ => usageErr prog)
+        [] => withOpts o (\_ => usageErr prog)
     "--entry" :: rest =>
       case rest of
         file :: more =>
           if startsWith "-" file then
-            withOpts o (removedFlag prog file)
+            withOpts o (\_ => removedFlag prog file)
           else
             case entry of
               Nothing => buildParse prog emitOnly printResult out dir pkg (Just file) more o
-              Just _ => withOpts o (usageErr prog)
-        [] => withOpts o (usageErr prog)
+              Just _ => withOpts o (\_ => usageErr prog)
+        [] => withOpts o (\_ => usageErr prog)
     "--app" :: rest =>
       case rest of
         name :: more =>
           if startsWith "-" name then
-            withOpts o (removedFlag prog name)
+            withOpts o (\_ => removedFlag prog name)
           else
             case o.optAppName of
               Nothing => buildParse prog emitOnly printResult out dir pkg entry more (markAppName name o)
-              Just _ => withOpts o (usageErr prog)
-        [] => withOpts o (usageErr prog)
+              Just _ => withOpts o (\_ => usageErr prog)
+        [] => withOpts o (\_ => usageErr prog)
     "--package" :: rest =>
       case rest of
         name :: more =>
           if startsWith "-" name then
-            withOpts o (removedFlag prog name)
+            withOpts o (\_ => removedFlag prog name)
           else
             case pkg of
               Nothing => buildParse prog emitOnly printResult out dir (Just name) entry more o
-              Just _ => withOpts o (usageErr prog)
-        [] => withOpts o (usageErr prog)
+              Just _ => withOpts o (\_ => usageErr prog)
+        [] => withOpts o (\_ => usageErr prog)
     arg :: rest =>
       if startsWith "-" arg then
-        withOpts o (removedFlag prog arg)
+        withOpts o (\_ => removedFlag prog arg)
       else
         case dir of
           Nothing => buildParse prog emitOnly printResult out (Just arg) pkg entry rest o
-          Just _ => withOpts o (usageErr prog)
+          Just _ => withOpts o (\_ => usageErr prog)
 
 -- | `--entry FILE`：显式文件入口（单入口语义，产物名 = 包名）。默认按 manifest 的
 -- `[apps]` 声明逐个构建（没有 `[apps]` 时是隐式默认 app）。
@@ -2054,7 +2054,7 @@ buildRun emitOnly printResult dir outM pkgM entryM o =
                   Just _ => pure False
                   Nothing => isSingleLibraryPackage (workspaceAllPackages workspace)
             in if libOnly then
-                withOpts o $ printErr $ libraryOnlyMessage $ workspaceAllPackages workspace
+                withOpts o (\_ => printErr (libraryOnlyMessage (workspaceAllPackages workspace)))
               else
                 case selectBuildTargets pkgM (workspaceAllPackages workspace) of
                   ErrC e => printDiag o e
@@ -2302,7 +2302,7 @@ buildOneGo noCompile multiOut outM entryM pkg o =
       in if exists then
           buildApp noCompile multiOut outM pkg (AppEntry "entry" (packageName pkg) "" entry) [] o
         else
-          withOpts o (printErr "no such entry file: ${entry}")
+          withOpts o (\_ => printErr "no such entry file: ${entry}")
     Nothing =>
       let
         entriesR = packageAppEntries pkg

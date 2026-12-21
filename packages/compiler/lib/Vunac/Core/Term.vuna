@@ -152,8 +152,6 @@ export data Term(..) : Type where
   TType : Level -> Term
   -- Pi：名字、是否隐式、binder 的 multiplicity、效应行、域、codomain。
   -- 行是擦除索引（kind `Row`）；箭头行的 row 字段携带效应行，codomain 直接是结果类型。
-  -- 旧式显式 `A -> Eff row B` 的 row 为空、余域是 `Eff` 应用，仅作内核兼容保留。
-  -- BOOTSTRAP-TODO(0.1.0-alpha.21): 删除旧式 `Eff` 余域后只剩直接余域形态。
   TPi : String -> Bool -> Rig -> Term -> Term -> Term -> Term
   -- Lambda：名字、multiplicity、类型槽、binder 自身的源码位置（合成 binder 用
   -- `spanEmpty`）、体。类型槽 = 必选的语义角色 `LamOrigin` + 可选类型注记
@@ -689,7 +687,7 @@ export data LamOrigin(..) : Type where
   LamDefParam : LamOrigin
   -- | let / 模式绑定降级出的 β-redex λ。
   LamLetBeta : LamOrigin
-  -- | 动作 thunk 体（`MkEff (\u => ...)` 的内层 λ）。
+  -- | Action thunk 体（`MkAction (\u => ...)` 的内层 λ）。
   LamThunk : LamOrigin
   -- | 效应续延 λ（do bind / 直接返回动作的 λ，CPS 需按续延展开）。
   LamContinuation : LamOrigin

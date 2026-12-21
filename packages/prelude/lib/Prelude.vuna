@@ -23,7 +23,7 @@ infixl 1 |>
 -- Prelude：语言内建模块。随编译器分发，不可替换。
 --
 -- 只放语言形式必需的身份与最小实例：primitive 类型、canonical 数据族、运算符 / 字面量 /
--- do / 插值 / 记录用到的 class、`Eff`/`Row`、内置类型的 `Show`，以及全局可见的核心应用算子
+-- do / 插值 / 记录用到的 class、`Action`/`Row`、内置类型的 `Show`，以及全局可见的核心应用算子
 -- `$` / `|>`。helper 与生态类型留在 `base`；本模块不 import `Base.*`。
 
 -- ---------------------------------------------------------------
@@ -187,95 +187,95 @@ export axiom rowRestrict : Type -> Row -> Row
 -- | 行拼接（编译器归约）。
 export axiom rowExtend : Row -> Row -> Row
 
--- | `Eff` thunk 的 dummy 实参类型。
-data EffUnit : Type where
-  MkEffUnit : EffUnit
+-- | `Action` thunk 的 dummy 实参类型。
+data ActionUnit : Type where
+  MkActionUnit : ActionUnit
 
 -- | dummy 实参值（表示层组合子用；不是世界令牌）。
-export effUnit : EffUnit
-effUnit = MkEffUnit
+export effUnit : ActionUnit
+effUnit = MkActionUnit
 
 -- | 抽象效应动作。
-export data Eff : Row -> Type -> Type where
-  MkEff : {r : Row} -> {a : Type} -> (EffUnit -> a) -> Eff r a
+export data Action : Row -> Type -> Type where
+  MkAction : {r : Row} -> {a : Type} -> (ActionUnit -> a) -> Action r a
 
--- | 构造：把一个按需 thunk 包成动作（`EffUnit` 只是 dummy 实参，不是世界令牌）。
--- 必须在这里显式构造 `MkEff` 的 λ：CPS 只给 `MkEff` 的直接 λ 补续延参数，
+-- | 构造：把一个按需 thunk 包成动作（`ActionUnit` 只是 dummy 实参，不是世界令牌）。
+-- 必须在这里显式构造 `MkAction` 的 λ：CPS 只给 `MkAction` 的直接 λ 补续延参数，
 -- 调用点的 λ 经函数值传进来时不会被改写。
-export effPrim : {r : Row} -> {a : Type} -> (EffUnit -> a) -> Eff r a
-effPrim f = MkEff (\_ => f effUnit)
+export effPrim : {r : Row} -> {a : Type} -> (ActionUnit -> a) -> Action r a
+effPrim f = MkAction (\_ => f effUnit)
 
 -- | 取出动作的按需 thunk；调用方决定何时应用 dummy 实参。
-export runThunk : {r : Row} -> {a : Type} -> Eff r a -> EffUnit -> a
+export runThunk : {r : Row} -> {a : Type} -> Action r a -> ActionUnit -> a
 runThunk e =
   case e of
-    MkEff f => f
+    MkAction f => f
 
 -- | 运行动作（应用 dummy 实参）。
-export runEff : {r : Row} -> {a : Type} -> Eff r a -> a
-runEff e = runThunk e MkEffUnit
+export runEff : {r : Row} -> {a : Type} -> Action r a -> a
+runEff e = runThunk e MkActionUnit
 
--- | 入口执行任意行（内建族 handler 折叠后行里带 `HostOp`；纯 `Eff []` 的 main 也走这里）。
-export runMain : {r : Row} -> {a : Type} -> Eff r a -> a
-runMain e = runThunk e MkEffUnit
+-- | 入口执行任意行（内建族 handler 折叠后行里带 `HostOp`；纯 `Action []` 的 main 也走这里）。
+export runMain : {r : Row} -> {a : Type} -> Action r a -> a
+runMain e = runThunk e MkActionUnit
 
 -- | 展平 handler 的 answer：宿主 handler 的 `runX = joinEff (handleXHost …)`。
--- | 展平 `Eff r (Eff t a)`：把内层动作的行并到外层（`rowExtend r t`），运行时恒等。
+-- | 展平 `Action r (Action t a)`：把内层动作的行并到外层（`rowExtend r t`），运行时恒等。
 -- answer 行是 Nil 的 handler 经右单位归约（`rowExtend r Nil = r`）保持原签名。
-export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> Eff r (Eff t a) -> Eff (rowExtend r t) a
+export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> Action r (Action t a) -> Action (rowExtend r t) a
 joinEff m =
-  MkEff (
+  MkAction (
       \u =>
         case m of
-          MkEff f =>
+          MkAction f =>
             case f u of
-              MkEff g => g u
+              MkAction g => g u
     )
 
--- | 展平「外层行 Nil」的嵌套动作：`Eff [] (Eff r a) -> Eff r a`（运行时恒等）。
+-- | 展平「外层行 Nil」的嵌套动作：`Action [] (Action r a) -> Action r a`（运行时恒等）。
 -- `joinEff` 在 `rowExtend [] r` 上需要归约，而检查器在隐式参数未解时不归约；
 -- 宿主 handler 的 `runX = joinEffNilOuter (handleXHost …)` 用这个显式形式避开该限制。
-export joinEffNilOuter : {r : Row} -> {a : Type} -> Eff [] (Eff r a) -> Eff r a
+export joinEffNilOuter : {r : Row} -> {a : Type} -> Action [] (Action r a) -> Action r a
 joinEffNilOuter m =
-  MkEff (
+  MkAction (
       \u =>
         case m of
-          MkEff f =>
+          MkAction f =>
             case f u of
-              MkEff g => g u
+              MkAction g => g u
     )
 
 -- | 内部：丢掉行首条目（运行时恒等）。供 `Host.hostSync` 与可变作用域的标记关闭使用
 -- （`MutOp` 没有操作，关掉它是标记消除，不是 handler 解释）。
-export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> Eff (e :: r) a -> Eff r a
+export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> Action (e :: r) a -> Action r a
 dropEffHead comp =
   case comp of
-    MkEff f => MkEff f
+    MkAction f => MkAction f
 
--- | 行扩展：`Eff r a` 在行尾接上 `t`（`rowExtend r t`，运行时恒等）。
--- 用于把单效应动作（`Eff [FsOp]`）提升到更宽的行。
-export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Eff r a -> Eff (rowExtend r t) a
+-- | 行扩展：`Action r a` 在行尾接上 `t`（`rowExtend r t`，运行时恒等）。
+-- 用于把单效应动作（`Action [FsOp]`）提升到更宽的行。
+export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Action r a -> Action (rowExtend r t) a
 weakenRow _ e =
-  MkEff (
+  MkAction (
       \u =>
         case e of
-          MkEff f => f u
+          MkAction f => f u
     )
 
--- | 把行已处理干净的动作放进任意行：`Eff [] a -> Eff r a`（运行时恒等；行只是擦除索引）。
-export raise : {r : Row} -> {a : Type} -> Eff [] a -> Eff r a
+-- | 把行已处理干净的动作放进任意行：`Action [] a -> Action r a`（运行时恒等；行只是擦除索引）。
+export raise : {r : Row} -> {a : Type} -> Action [] a -> Action r a
 raise e =
-  MkEff (
+  MkAction (
       \u =>
         case e of
-          MkEff f => f u
+          MkAction f => f u
     )
 
 -- | 把动作弱化到更长的行。
-export weaken : {label : Type} -> {r : Row} -> {a : Type} -> Eff r a -> Eff (label :: r) a
+export weaken : {label : Type} -> {r : Row} -> {a : Type} -> Action r a -> Action (label :: r) a
 weaken comp =
   case comp of
-    MkEff f => MkEff f
+    MkAction f => MkAction f
 
 -- | 宿主行标记：出现在行里表示可能观察或改变外部世界。
 export data HostOp : Type -> Type where
@@ -338,7 +338,7 @@ export class FromFloat a(..) where
   fromFloat : Float -> a
 
 -- ---------------------------------------------------------------
--- 最小实例：插值 / 字面量恒等 / Eff 组合
+-- 最小实例：插值 / 字面量恒等 / Action 组合
 -- ---------------------------------------------------------------
 -- | 列表展示正文（不含开头 `[`）。
 showParts : Show a => List a -> String
@@ -445,61 +445,61 @@ instance FromInt Int where
 instance FromFloat Float where
   fromFloat x = x
 
-instance Functor (Eff r) where
+instance Functor (Action r) where
   fmap f e =
-    MkEff (
+    MkAction (
         \u =>
           case e of
-            MkEff g => f (g u)
+            MkAction g => f (g u)
       )
 
-instance Monad (Eff r) where
+instance Monad (Action r) where
   (>>=) e k =
-    MkEff (
+    MkAction (
         \u =>
           case e of
-            MkEff f =>
+            MkAction f =>
               case k (f u) of
-                MkEff g => g u
+                MkAction g => g u
       )
 
-instance Applicative (Eff r) where
-  pure x = MkEff (\_ => x)
+instance Applicative (Action r) where
+  pure x = MkAction (\_ => x)
   ap mf mx =
-    MkEff (
+    MkAction (
         \u =>
           case mf of
-            MkEff fg =>
+            MkAction fg =>
               case mx of
-                MkEff fb => fg u (fb u)
+                MkAction fb => fg u (fb u)
       )
   liftA2 f ma mb =
-    MkEff (
+    MkAction (
         \u =>
           case ma of
-            MkEff fa =>
+            MkAction fa =>
               case mb of
-                MkEff fb => f (fa u) (fb u)
+                MkAction fb => f (fa u) (fb u)
       )
 
 -- | 派发 id 版核心发送：keyId 由 lowering 的派发 pass 填好。
-export sendEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> Eff r x
-sendEffectId e key keyId o = MkEff (\_ => prim_effectPerformId key keyId o)
+export sendEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> Action r x
+sendEffectId e key keyId o = MkAction (\_ => prim_effectPerformId key keyId o)
 
 -- | 派发 id 版核心 handler。
-export handleEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Eff r a -> Eff (rowRestrict e r) b
+export handleEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Action r a -> Action (rowRestrict e r) b
 handleEffectId e key keyId ret opH comp =
-  MkEff (
+  MkAction (
       \u =>
         case comp of
-          MkEff f => prim_effectHandleId key keyId ret opH f u
+          MkAction f => prim_effectHandleId key keyId ret opH f u
     )
 
 -- | 行首条目版核心 handler。
-export handleEffectAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Eff (e :: er) a -> Eff er b
+export handleEffectAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Action (e :: er) a -> Action er b
 handleEffectAtId e key keyId ret opH comp =
-  MkEff (
+  MkAction (
       \u =>
         case comp of
-          MkEff f => prim_effectHandleId key keyId ret opH f u
+          MkAction f => prim_effectHandleId key keyId ret opH f u
     )

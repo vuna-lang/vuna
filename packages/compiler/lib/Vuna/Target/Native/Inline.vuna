@@ -182,7 +182,7 @@ rwGo fuel defs ir st =
         IrCase _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrNatCase _ _ _ _ _ => rwApp (fuel - 1) defs head args st
         IrConcatMany _ => rwApp (fuel - 1) defs head args st
-        IrEffThunk _ _ _ _ _ => rwApp (fuel - 1) defs head args st
+        IrActionThunk _ _ _ _ _ => rwApp (fuel - 1) defs head args st
     IrCtor fam ctor ty args => mapList (fuel - 1) (IrCtor fam ctor ty) defs args st
     IrProj base fam field ty =>
       let
@@ -243,10 +243,10 @@ rwGo fuel defs ir st =
         pc = mapAltMaybe (fuel - 1) defs c (secondOf psm)
       in (IrNatCase (firstOf ps) f (firstOf pz) (firstOf psm) (firstOf pc), secondOf pc)
     IrConcatMany parts => mapList (fuel - 1) IrConcatMany defs parts st
-    IrEffThunk fam ctor ty arity prim =>
+    IrActionThunk fam ctor ty arity prim =>
       let
         p = rw (fuel - 1) defs prim st
-      in (IrEffThunk fam ctor ty arity (firstOf p), secondOf p)
+      in (IrActionThunk fam ctor ty arity (firstOf p), secondOf p)
     IrVar _ => (ir, st)
     IrGlobal _ => (ir, st)
     IrRt _ => (ir, st)
@@ -402,7 +402,7 @@ hasLam (IrIf c t e) = hasLam c || hasLam t || hasLam e
 hasLam (IrCase _ _ s alts) = hasLam s || anyHasLamAlts alts
 hasLam (IrNatCase s _ z a b) = hasLam s || anyHasLamAltM z || anyHasLamAltM a || anyHasLamAltM b
 hasLam (IrConcatMany parts) = anyHasLam parts
-hasLam (IrEffThunk _ _ _ _ prim) = hasLam prim
+hasLam (IrActionThunk _ _ _ _ prim) = hasLam prim
 hasLam _ = False
 
 anyHasLam : List Ir -> Bool
@@ -558,7 +558,7 @@ countBinderUses id (IrRtApp _ args) = sumUses id args
 countBinderUses id (IrCast _ _ inner) = countBinderUses id inner
 countBinderUses id (IrTail inner) = countBinderUses id inner
 countBinderUses id (IrConcatMany parts) = sumUses id parts
-countBinderUses id (IrEffThunk _ _ _ _ prim) = countBinderUses id prim
+countBinderUses id (IrActionThunk _ _ _ _ prim) = countBinderUses id prim
 countBinderUses _ _ = 0
 
 sumUses : Int -> List Ir -> Int
@@ -656,8 +656,8 @@ inlineBody reps (IrRtApp sym args) = IrRtApp sym (map (inlineBody reps) args)
 inlineBody reps (IrCast from to inner) = IrCast from to (inlineBody reps inner)
 inlineBody reps (IrTail inner) = IrTail (inlineBody reps inner)
 inlineBody reps (IrConcatMany parts) = IrConcatMany (map (inlineBody reps) parts)
-inlineBody reps (IrEffThunk fam ctor ty arity prim) =
-  IrEffThunk fam ctor ty arity (inlineBody reps prim)
+inlineBody reps (IrActionThunk fam ctor ty arity prim) =
+  IrActionThunk fam ctor ty arity (inlineBody reps prim)
 inlineBody _ ir = ir
 
 inlineAlt : List (Int, Ir) -> IrAlt -> IrAlt
@@ -808,7 +808,7 @@ tailRw fuel recNames order arities defs current meIdx ir st =
       IrBool _ => (ir, st)
       IrFloatLit _ => (ir, st)
       IrConcatMany _ => (ir, st)
-      IrEffThunk _ _ _ _ _ => (ir, st)
+      IrActionThunk _ _ _ _ _ => (ir, st)
 
 tailRwAltM : Int -> List String -> List (String, Int) -> HashMap String Int -> List IrDef -> String -> Int -> Maybe IrAlt -> TInl -> (Maybe IrAlt, TInl)
 tailRwAltM _ _ _ _ _ _ _ Nothing st = (Nothing, st)
@@ -970,7 +970,7 @@ lsrSubKs id (IrNatCase s _ z su c) =
     (lsrSubKs id s)
     (append (lsrSubKsAltM id z) $ append (lsrSubKsAltM id su) $ lsrSubKsAltM id c)
 lsrSubKs id (IrConcatMany parts) = lsrSubKsList id parts
-lsrSubKs id (IrEffThunk _ _ _ _ prim) = lsrSubKs id prim
+lsrSubKs id (IrActionThunk _ _ _ _ prim) = lsrSubKs id prim
 lsrSubKs id _ = []
 
 lsrSubKsList : Int -> List Ir -> List Int
@@ -1005,7 +1005,7 @@ lsrCountVar id (IrCase _ _ s alts) = lsrCountVar id s + lsrCountAlts id alts
 lsrCountVar id (IrNatCase s _ z su c) =
   lsrCountVar id s + lsrCountAltM id z + lsrCountAltM id su + lsrCountAltM id c
 lsrCountVar id (IrConcatMany parts) = lsrCountList id parts
-lsrCountVar id (IrEffThunk _ _ _ _ prim) = lsrCountVar id prim
+lsrCountVar id (IrActionThunk _ _ _ _ prim) = lsrCountVar id prim
 lsrCountVar id _ = 0
 
 lsrCountGlobal : String -> Ir -> Int
@@ -1027,7 +1027,7 @@ lsrCountGlobal name (IrNatCase s _ z su c) =
   lsrCountGlobal name s
     + lsrCountGlobalAltM name z + lsrCountGlobalAltM name su + lsrCountGlobalAltM name c
 lsrCountGlobal name (IrConcatMany parts) = lsrCountGlobalList name parts
-lsrCountGlobal name (IrEffThunk _ _ _ _ prim) = lsrCountGlobal name prim
+lsrCountGlobal name (IrActionThunk _ _ _ _ prim) = lsrCountGlobal name prim
 lsrCountGlobal name _ = 0
 
 lsrCountList : Int -> List Ir -> Int
@@ -1117,7 +1117,7 @@ lsrFindChildCall name (IrCase _ _ s alts) =
   lsrFindEither name (lsrFindCallArgs name s) (lsrFindInAlts name alts)
 lsrFindChildCall name (IrNatCase s _ z su c) = lsrFindFirstAlt name s z su c
 lsrFindChildCall name (IrConcatMany parts) = lsrFindInList name parts
-lsrFindChildCall name (IrEffThunk _ _ _ _ prim) = lsrFindCallArgs name prim
+lsrFindChildCall name (IrActionThunk _ _ _ _ prim) = lsrFindCallArgs name prim
 lsrFindChildCall _ _ = Nothing
 
 lsrFindEither : String -> Maybe (List Ir) -> Maybe (List Ir) -> Maybe (List Ir)
@@ -1206,7 +1206,7 @@ lsrRw fuel id k ir =
       IrCase ty r s alts => IrCase ty r (lsrRw (fuel - 1) id k s) (map (lsrRwAlt (fuel - 1) id k) alts)
       IrNatCase s fr z su c => IrNatCase (lsrRw (fuel - 1) id k s) fr (lsrRwAltM (fuel - 1) id k z) (lsrRwAltM (fuel - 1) id k su) (lsrRwAltM (fuel - 1) id k c)
       IrConcatMany parts => IrConcatMany (map (\x => lsrRw (fuel - 1) id k x) parts)
-      IrEffThunk fam ctor ty ar prim => IrEffThunk fam ctor ty ar (lsrRw (fuel - 1) id k prim)
+      IrActionThunk fam ctor ty ar prim => IrActionThunk fam ctor ty ar (lsrRw (fuel - 1) id k prim)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -1252,7 +1252,7 @@ lsrRewriteCaller fuel plan ir =
       IrCase ty r s alts => IrCase ty r (lsrRewriteCaller (fuel - 1) plan s) (map (lsrCallerAlt (fuel - 1) plan) alts)
       IrNatCase s fr z su c => IrNatCase (lsrRewriteCaller (fuel - 1) plan s) fr (lsrCallerAltM (fuel - 1) plan z) (lsrCallerAltM (fuel - 1) plan su) (lsrCallerAltM (fuel - 1) plan c)
       IrConcatMany parts => IrConcatMany (map (\x => lsrRewriteCaller (fuel - 1) plan x) parts)
-      IrEffThunk fam ctor ty ar prim => IrEffThunk fam ctor ty ar (lsrRewriteCaller (fuel - 1) plan prim)
+      IrActionThunk fam ctor ty ar prim => IrActionThunk fam ctor ty ar (lsrRewriteCaller (fuel - 1) plan prim)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -1443,7 +1443,7 @@ floatLetsIr (IrCase ty rt scrut alts) = IrCase ty rt (floatLetsIr scrut) (map fl
 floatLetsIr (IrNatCase scrut fresh z s c) =
   IrNatCase (floatLetsIr scrut) fresh (floatLetsAltM z) (floatLetsAltM s) (floatLetsAltM c)
 floatLetsIr (IrConcatMany parts) = IrConcatMany (map floatLetsIr parts)
-floatLetsIr (IrEffThunk f c ty ar prim) = IrEffThunk f c ty ar (floatLetsIr prim)
+floatLetsIr (IrActionThunk f c ty ar prim) = IrActionThunk f c ty ar (floatLetsIr prim)
 floatLetsIr ir = ir
 
 floatLetsAlt : IrAlt -> IrAlt
@@ -1532,7 +1532,7 @@ usesAny id (IrCase _ _ scrut alts) = usesAny id scrut + usesAnyAlts id alts
 usesAny id (IrNatCase scrut _ z s c) =
   usesAny id scrut + usesAnyAltM id z + usesAnyAltM id s + usesAnyAltM id c
 usesAny id (IrConcatMany parts) = usesAnyList id parts
-usesAny id (IrEffThunk _ _ _ _ prim) = usesAny id prim
+usesAny id (IrActionThunk _ _ _ _ prim) = usesAny id prim
 usesAny id _ = 0
 
 usesAnyList : Int -> List Ir -> Int
@@ -1567,7 +1567,7 @@ usesOutsideLams id (IrCase _ _ scrut alts) = usesOutsideLams id scrut + usesOuts
 usesOutsideLams id (IrNatCase scrut _ z s c) =
   usesOutsideLams id scrut + usesOutsideAltM id z + usesOutsideAltM id s + usesOutsideAltM id c
 usesOutsideLams id (IrConcatMany parts) = usesOutsideList id parts
-usesOutsideLams id (IrEffThunk _ _ _ _ prim) = usesOutsideLams id prim
+usesOutsideLams id (IrActionThunk _ _ _ _ prim) = usesOutsideLams id prim
 usesOutsideLams id _ = 0
 
 usesOutsideList : Int -> List Ir -> Int
@@ -1878,7 +1878,7 @@ findCse params whole (IrRecUpd base _ fields _) =
 findCse params whole (IrCast _ _ inner) = findCse params whole inner
 findCse params whole (IrTail inner) = findCse params whole inner
 findCse params whole (IrConcatMany parts) = findCseList params whole parts
-findCse params whole (IrEffThunk _ _ _ _ prim) = findCse params whole prim
+findCse params whole (IrActionThunk _ _ _ _ prim) = findCse params whole prim
 findCse _ _ _ = Nothing
 
 findCseList : List Int -> Ir -> List Ir -> Maybe (String, Ir)
@@ -2007,7 +2007,7 @@ childrenOf (IrRtApp _ args) = args
 childrenOf (IrCast _ _ inner) = [inner]
 childrenOf (IrTail inner) = [inner]
 childrenOf (IrConcatMany parts) = parts
-childrenOf (IrEffThunk _ _ _ _ prim) = [prim]
+childrenOf (IrActionThunk _ _ _ _ prim) = [prim]
 childrenOf _ = []
 
 altBodies : List (Maybe IrAlt) -> List Ir
@@ -2038,8 +2038,8 @@ replaceCse key b (IrRecUpd base fam fields ty) =
 replaceCse key b (IrCast from to inner) = IrCast from to (replaceCse key b inner)
 replaceCse key b (IrTail inner) = IrTail (replaceCse key b inner)
 replaceCse key b (IrConcatMany parts) = IrConcatMany (map (replaceCse key b) parts)
-replaceCse key b (IrEffThunk fam ctor ty arity prim) =
-  IrEffThunk fam ctor ty arity (replaceCse key b prim)
+replaceCse key b (IrActionThunk fam ctor ty arity prim) =
+  IrActionThunk fam ctor ty arity (replaceCse key b prim)
 replaceCse _ _ ir = ir
 
 replaceAltCse : String -> IrBinder -> IrAlt -> IrAlt

@@ -95,17 +95,17 @@ ityToTermEnv env IFloat = floatTy
 ityToTermEnv env IBool = boolTy
 ityToTermEnv env INat = TGlobal natTypeName
 ityToTermEnv env (IList elem) = TApp (TGlobal listFamilyName) (ityToTermEnv env elem) Rig0 spanEmpty
--- 统一动作类型入口：`Eff [] a`（行必须是 Nil；宿主交互走 `HostOp`）。
-ityToTermEnv env (IEff elem) =
+-- 统一动作类型入口：`() ->{} a`（行必须是 Nil；宿主交互走 `HostOp`）。
+ityToTermEnv env (IAction elem) =
   TApp
-    (TApp (TGlobal effTypeName) (TCon effRowNilCtor []) Rig0 spanEmpty)
+    (TApp (TGlobal actionTypeName) (TCon effRowNilCtor []) Rig0 spanEmpty)
     (ityToTermEnv env elem)
     Rig0
     spanEmpty
--- 宿主原语的类型：`Eff [EffLabel HostOp] a`（裸标签包成无实例名的行条目）。
-ityToTermEnv env (IEffHost elem) =
+-- 宿主原语的类型：`() ->{HostOp} a`（裸标签包成无实例名的行条目）。
+ityToTermEnv env (IActionHost elem) =
   TApp
-    (TApp (TGlobal effTypeName) (TCon effRowConsCtor [(TApp (TGlobal effLabelName) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)]) Rig0 spanEmpty)
+    (TApp (TGlobal actionTypeName) (TCon effRowConsCtor [(TApp (TGlobal effLabelName) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)]) Rig0 spanEmpty)
     (ityToTermEnv env elem)
     Rig0
     spanEmpty

@@ -171,10 +171,10 @@ anf fuel next e =
           su = anfAltMaybe (fuel - 1) z.anfNext succ
           ca = anfAltMaybe (fuel - 1) su.anfNext catch
         in mkAnf s.anfLets (IrNatCase s.anfExpr fresh z.anfAltM su.anfAltM ca.anfAltM) ca.anfNext
-      IrEffThunk family ctor unitTy arity prim =>
+      IrActionThunk family ctor unitTy arity prim =>
         let
           p = anf (fuel - 1) next prim
-        in mkAnf p.anfLets (IrEffThunk family ctor unitTy arity p.anfExpr) p.anfNext
+        in mkAnf p.anfLets (IrActionThunk family ctor unitTy arity p.anfExpr) p.anfNext
       -- 尾标记在 ANF 之后生成；这里只是防御性透明处理。
       IrTail inner => anf (fuel - 1) next inner
 
@@ -258,7 +258,7 @@ countAnfBinders fuel e =
       IrCase _ _ s alts => countAnfBinders (fuel - 1) s + countAnfAlts (fuel - 1) alts
       IrNatCase s _ z su ca => countAnfBinders (fuel - 1) s + countAltM (fuel - 1) z + countAltM (fuel - 1) su + countAltM (fuel - 1) ca
       IrConcatMany xs => countAnfList (fuel - 1) xs
-      IrEffThunk _ _ _ _ p => countAnfBinders (fuel - 1) p
+      IrActionThunk _ _ _ _ p => countAnfBinders (fuel - 1) p
       IrTail inner => countAnfBinders (fuel - 1) inner
 
 countBs : List IrBinder -> Int

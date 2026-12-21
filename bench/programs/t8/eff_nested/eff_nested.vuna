@@ -1,12 +1,12 @@
 -- 效应基准：N 层 handler 嵌套，内层完成后再在外层 perform；测 handler 帧链与回退。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect p
   fun p : Int -> Int
 
-layer : Nat -> Eff [POp] Int
+layer : Nat -> (() ->{POp} Int)
 layer 0 = pure 0
 layer (Succ m) =
   weakenRow [POp] (

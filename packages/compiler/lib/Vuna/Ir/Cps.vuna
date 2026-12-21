@@ -1,8 +1,8 @@
--- Vuna.Ir.Cps：把 `Eff` 的 thunk 降到显式 CPS。
+-- Vuna.Ir.Cps：把 动作的 thunk 降到显式 CPS。
 --
 -- 只改写**效应 thunk**，纯代码保持直接风格：
---   * `MkEff` 的 lambda 增加 continuation 参数 `k`；
---   * thunk 的运行点（`case e of MkEff f => f u`、`runThunk e u`）追加 `k`；
+--   * `MkAction` 的 lambda 增加 continuation 参数 `k`；
+--   * thunk 的运行点（`case e of MkAction f => f u`、`runThunk e u`）追加 `k`；
 --   * `prim_effectPerformId` / `prim_effectHandleId` 换成 CPS
 --     运行时符号（`@ir@cps@*`），由后端实现；
 --   * `runEff` / `runMain` 是 trampoline 边界，传 identity。
@@ -222,9 +222,9 @@ mapFieldsDirect fuel xs =
       [] => []
       p :: rest => (firstOf p, transformDirect (fuel - 1) (secondOf p)) :: mapFieldsDirect (fuel - 1) rest
 
--- | thunk 构造子：`MkEff`。
+-- | thunk 构造子：`MkAction`。
 isThunkCtor : String -> String -> Bool
-isThunkCtor family ctor = family == irEffTypeName && ctor == irEffMkCtor
+isThunkCtor family ctor = family == irActionTypeName && ctor == irActionMkCtor
 
 isThunkAlt : IrAlt -> Bool
 isThunkAlt alt =
@@ -232,7 +232,7 @@ isThunkAlt alt =
     Just (family, ctor) => isThunkCtor family ctor
     Nothing => False
 
--- | 一个 case 分支引入的 thunk binder（只对 `MkEff` 分支）。
+-- | 一个 case 分支引入的 thunk binder（只对 `MkAction` 分支）。
 thunkBindersOfAlt : IrAlt -> List IrBinder
 thunkBindersOfAlt alt = if isThunkAlt alt then runtimeBinders alt.irAltBinders else []
 
@@ -296,7 +296,7 @@ cpsExpr fuel env e k =
       IrLam _ _ _ => cpsFeed fuel e k
       IrTail _ => cpsFeed fuel e k
       IrConcatMany _ => cpsFeed fuel e k
-      IrEffThunk _ _ _ _ _ => cpsFeed fuel e k
+      IrActionThunk _ _ _ _ _ => cpsFeed fuel e k
 
 cpsAlt : Int -> List IrBinder -> IrAlt -> Ir -> IrAlt
 cpsAlt fuel env alt k =
@@ -384,7 +384,7 @@ cpsApp fuel env e k =
       IrCase _ _ _ _ => cpsPureApp (fuel - 1) env args head k
       IrNatCase _ _ _ _ _ => cpsPureApp (fuel - 1) env args head k
       IrConcatMany _ => cpsPureApp (fuel - 1) env args head k
-      IrEffThunk _ _ _ _ _ => cpsPureApp (fuel - 1) env args head k
+      IrActionThunk _ _ _ _ _ => cpsPureApp (fuel - 1) env args head k
 
 -- ---------------------------------------------------------------
 -- 直接风格部分：只改写嵌套的 thunk 构造
@@ -410,7 +410,7 @@ transformDirect fuel e =
             _ => IrCtor family ctor tyArgs (mapDirect (fuel - 1) args)
         else
           IrCtor family ctor tyArgs (mapDirect (fuel - 1) args)
-      IrEffThunk family ctor unitTy arity prim =>
+      IrActionThunk family ctor unitTy arity prim =>
         let
           ans = rtHeadTy prim
           u = freshU fuel unitTy
@@ -458,7 +458,7 @@ transformAltMaybe fuel m =
 -- ---------------------------------------------------------------
 -- 定义级：trampoline 边界
 -- ---------------------------------------------------------------
--- `runEff e` / `runMain e` 的体是 `runThunk e MkEffUnit`；在 CPS 里
+-- `runEff e` / `runMain e` 的体是 `runThunk e MkActionUnit`；在 CPS 里
 -- 这个运行点需要 identity continuation。
 trampolineBody : String -> Ir -> Result Ir
 trampolineBody name (IrLam bs rt inner) =
@@ -638,20 +638,20 @@ mFreshK n ty = mkBinderAt (cpsSynthId 6 n 0) ("__mchK" ++ strFromInt n) ty
 mFreshTailK : Int -> IrTy -> IrBinder
 mFreshTailK n ty = mkBinderAt (cpsSynthId 7 n 0) ("__mchTK" ++ strFromInt n) ty
 
--- | λ 的结果类型是不是 `Eff r a`：机器化 CPS 据此区分 `a -> Eff r b` 与普通函数。
--- `Eff` 的运行时实参记成 `[IrTyOpaque]`（结果类型不可命名时）；这里只比族名。
+-- | λ 的结果类型是不是 `() ->{r} a`：机器化 CPS 据此区分 `a -> () ->{r} b` 与普通函数。
+-- 动作的运行时实参记成 `[IrTyOpaque]`（结果类型不可命名时）；这里只比族名。
 isEffResultTy : Maybe IrTy -> Bool
 isEffResultTy = irTyMaybeIsAction
 
 
--- | 用续延 K 跑一个 Eff 值：`Eff` 就是 thunk，直接 `runEff eff K`。
+-- | 用续延 K 跑一个 动作值：动作就是 thunk，直接 `runEff eff K`。
 mRunEffTerm : Ir -> Ir -> Ir
 mRunEffTerm eff k = IrRtApp irMRunEffName [eff, k]
 
 mNoResumption : IrBinder
 mNoResumption = mkBinderAt (cpsFixedId 3) "@vuna@noresume" IrTyOpaque
 
--- | do 块续延 λ：保持一个参数（`>>=` 仍按 1 参调用），返回一个 Eff，其 thunk
+-- | do 块续延 λ：保持一个参数（`>>=` 仍按 1 参调用），返回一个 动作，其 thunk
 -- 以 (u, K) 运行；resumption 的 kRest 接成 K。
 mEffContLambda : Int -> IrBinder -> IrTy -> List IrBinder -> IrLamSpec -> Ir -> Ir
 mEffContLambda fuel r ans bs spec body =
@@ -662,7 +662,7 @@ mEffContLambda fuel r ans bs spec body =
   in IrLam
     bs
     (mkIrLamSpec IrLamValue spec.irLamResultTy)
-    (IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [u, kd] (mkIrLamSpec IrLamThunk (Just ans)) (mCps (fuel - 1) r (IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ mRunEffTerm (IrVar v) $ IrVar kd) body)])
+    (IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [u, kd] (mkIrLamSpec IrLamThunk (Just ans)) (mCps (fuel - 1) r (IrLam [v] (mkIrLamSpec IrLamValue (Just ans)) $ mRunEffTerm (IrVar v) $ IrVar kd) body)])
 
 mCpsAlts : Int -> IrBinder -> Ir -> List IrAlt -> List IrAlt
 mCpsAlts fuel r k alts =
@@ -785,7 +785,7 @@ mCps fuel r k e =
       IrFloatLit _ => feedValue ans k e
       IrTail _ => feedValue ans k e
       IrConcatMany _ => feedValue ans k e
-      IrEffThunk _ _ _ _ _ => feedValue ans k e
+      IrActionThunk _ _ _ _ _ => feedValue ans k e
 
 mHandlerLam : Int -> List IrBinder -> Ir -> Ir
 mHandlerLam fuel bs body =
@@ -950,7 +950,7 @@ mDetachedExpr fuel r kd e =
           IrCase caseTy resTy scrut alts => IrCase caseTy resTy (mDetachedExpr (fuel - 1) r kd scrut) (mDetAlts (fuel - 1) r kd alts)
           IrNatCase scrut fr z su ca => IrNatCase (mDetachedExpr (fuel - 1) r kd scrut) fr (mDetAltM (fuel - 1) r kd z) (mDetAltM (fuel - 1) r kd su) (mDetAltM (fuel - 1) r kd ca)
           IrConcatMany parts => IrConcatMany (mDetList (fuel - 1) r kd parts)
-          IrEffThunk fam ctor unitTy arity prim => IrEffThunk fam ctor unitTy arity (mDetachedExpr (fuel - 1) r kd prim)
+          IrActionThunk fam ctor unitTy arity prim => IrActionThunk fam ctor unitTy arity (mDetachedExpr (fuel - 1) r kd prim)
           IrVar _ => e
           IrGlobal _ => e
           IrRt _ => e
@@ -1031,7 +1031,7 @@ mHandlers fuel e =
       IrCase caseTy resTy s alts => IrCase caseTy resTy (mHandlers (fuel - 1) s) (mHandlersAlts (fuel - 1) alts)
       IrNatCase s fr z su ca => IrNatCase (mHandlers (fuel - 1) s) fr (mHandlersAltM (fuel - 1) z) (mHandlersAltM (fuel - 1) su) (mHandlersAltM (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (mListH (fuel - 1) xs)
-      IrEffThunk fam ctor u arity prim => IrEffThunk fam ctor u arity (mHandlers (fuel - 1) prim)
+      IrActionThunk fam ctor u arity prim => IrActionThunk fam ctor u arity (mHandlers (fuel - 1) prim)
       IrVar _ => e
       IrGlobal _ => e
       IrRt _ => e
@@ -1083,7 +1083,7 @@ mSyms fuel e =
       IrCase caseTy resTy sc alts => IrCase caseTy resTy (mSyms (fuel - 1) sc) (mSymsAltsM (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (mSyms (fuel - 1) sc) fr (mSymsAltMM (fuel - 1) z) (mSymsAltMM (fuel - 1) su) (mSymsAltMM (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (mListS (fuel - 1) xs)
-      IrEffThunk f c u a pr => IrEffThunk f c u a (mSyms (fuel - 1) pr)
+      IrActionThunk f c u a pr => IrActionThunk f c u a (mSyms (fuel - 1) pr)
       IrVar _ => e
       IrGlobal _ => e
       IrInt _ => e
@@ -1157,7 +1157,7 @@ mTrampolineBody name _ = Err ("machine CPS: unexpected trampoline shape: " ++ na
 -- ---------------------------------------------------------------
 -- handler clause 收集（按运行时签名判定，arity / 名字只作回退）
 -- ---------------------------------------------------------------
--- handler 组合子的签名结果行是 `Eff`，且至少一个参数是 opH clause
+-- handler 组合子的签名结果行是动作，且至少一个参数是 opH clause
 -- （`o -> k -> b`，其中 `k` 是函数）。`IrDef` 的运行时签名由 Lowering 写入；
 -- 签名里不可命名的部分落 `IrTyOpaque` 时回退到 arity / 组合子名字。
 mBodyOf : IrDef -> Ir
@@ -1243,7 +1243,7 @@ sameIrTyList [] [] = True
 sameIrTyList (x :: xs) (y :: ys) = sameIrTy x y && sameIrTyList xs ys
 sameIrTyList _ _ = False
 
--- handler 组合子：运行时至少两个参数、结果行是 Eff，且某个参数是 opH clause。
+-- handler 组合子：运行时至少两个参数、结果行是动作，且某个参数是 opH clause。
 isHandlerCombinatorTy : IrTy -> Bool
 isHandlerCombinatorTy ty =
   funArity ty >= 2 && isEffResultTy (Just (funResult ty)) && hasClauseParam ty
@@ -1347,7 +1347,7 @@ collectHandlerGlobals t fuel e =
       IrCase _caseTy _ s alts => append (collectHandlerGlobals t (fuel - 1) s) (collectHandlerGlobalsAlts t (fuel - 1) alts)
       IrNatCase s _ z su ca => append (collectHandlerGlobals t (fuel - 1) s) $ append (collectHandlerGlobalsAltM t (fuel - 1) z) $ append (collectHandlerGlobalsAltM t (fuel - 1) su) $ collectHandlerGlobalsAltM t (fuel - 1) ca
       IrConcatMany xs => collectHandlerGlobalsList t (fuel - 1) xs
-      IrEffThunk _ _ _ _ pr => collectHandlerGlobals t (fuel - 1) pr
+      IrActionThunk _ _ _ _ pr => collectHandlerGlobals t (fuel - 1) pr
       IrVar _ => []
       IrGlobal _ => []
       IrRt _ => []
@@ -1433,12 +1433,12 @@ mCleanupDef n body =
     case body of
       IrLam bs _ _ =>
         case lastBinderOf bs of
-          Just th => Just $ IrLam bs (mkIrLamSpec IrLamValue (Just IrTyOpaque)) $ IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) (IrCtor machineCtl (machineCtl ++ ".MkPushCleanup") Nothing [IrCtor "Base.Effect.Kernel.Cleanup" "Base.Effect.Kernel.Cleanup.MkCleanup" Nothing [IrVar th], IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
+          Just th => Just $ IrLam bs (mkIrLamSpec IrLamValue (Just IrTyOpaque)) $ IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) (IrCtor machineCtl (machineCtl ++ ".MkPushCleanup") Nothing [IrCtor "Base.Effect.Kernel.Cleanup" "Base.Effect.Kernel.Cleanup.MkCleanup" Nothing [IrVar th], IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
           Nothing => Nothing
       _ => Nothing
   else if n == cleanupPopName then
     case body of
-      IrLam bs _ _ => Just $ IrLam bs (mkIrLamSpec IrLamValue (Just IrTyOpaque)) $ IrCtor irEffTypeName irEffMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) (IrCtor machineCtl (machineCtl ++ ".MkPopCleanup") Nothing [IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
+      IrLam bs _ _ => Just $ IrLam bs (mkIrLamSpec IrLamValue (Just IrTyOpaque)) $ IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [mkBinderAt (cpsFixedId 6) "__mCleanU" IrTyOpaque, mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed)] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) (IrCtor machineCtl (machineCtl ++ ".MkPopCleanup") Nothing [IrVar (mkBinderAt (cpsFixedId 7) "__mCleanK" (IrTyFun IrTyOpaque IrTyBoxed))])]
       _ => Nothing
   else
     Nothing
@@ -1543,7 +1543,7 @@ mApplys fuel e =
       IrCase caseTy resTy sc alts => IrCase caseTy resTy (mApplys (fuel - 1) sc) (mApplysAlts (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (mApplys (fuel - 1) sc) fr (mApplysAltM (fuel - 1) z) (mApplysAltM (fuel - 1) su) (mApplysAltM (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (mApplysList (fuel - 1) xs)
-      IrEffThunk fam ctor u ar prim => IrEffThunk fam ctor u ar (mApplys (fuel - 1) prim)
+      IrActionThunk fam ctor u ar prim => IrActionThunk fam ctor u ar (mApplys (fuel - 1) prim)
       IrVar _ => e
       IrGlobal _ => e
       IrRt _ => e
@@ -1590,7 +1590,7 @@ mApplysAltM fuel m =
       Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ mApplys (fuel - 1) a.irAltBody
 
 -- ---------------------------------------------------------------
--- do 块续延：`\v -> <Eff>` → `\v K -> runEff <Eff> K`
+-- do 块续延：`\v -> <动作>` → `\v K -> runEff <动作> K`
 -- ---------------------------------------------------------------
 -- handler 体里的续延 λ 由 `mCps` 负责（那里能拿到 resumption binder）；其余 def
 -- 走这里。已经带 K 的（`mCps` 处理过的）不会再次命中，因为最后一个 binder 换成
@@ -1613,7 +1613,7 @@ mMarked fuel e =
       IrCase caseTy resTy sc alts => IrCase caseTy resTy (mMarked (fuel - 1) sc) (mMarkedAlts (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (mMarked (fuel - 1) sc) fr (mMarkedAltM (fuel - 1) z) (mMarkedAltM (fuel - 1) su) (mMarkedAltM (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (mMarkedList (fuel - 1) xs)
-      IrEffThunk fam ctor u ar prim => IrEffThunk fam ctor u ar (mMarked (fuel - 1) prim)
+      IrActionThunk fam ctor u ar prim => IrActionThunk fam ctor u ar (mMarked (fuel - 1) prim)
       IrVar _ => e
       IrGlobal _ => e
       IrRt _ => e
@@ -1738,7 +1738,7 @@ mSteps fuel e =
       IrCase caseTy resTy sc alts => IrCase caseTy resTy (mSteps (fuel - 1) sc) (mStepsAlts (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (mSteps (fuel - 1) sc) fr (mStepsAltM (fuel - 1) z) (mStepsAltM (fuel - 1) su) (mStepsAltM (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (mStepsList (fuel - 1) xs)
-      IrEffThunk fam ctor u ar prim => IrEffThunk fam ctor u ar (mSteps (fuel - 1) prim)
+      IrActionThunk fam ctor u ar prim => IrActionThunk fam ctor u ar (mSteps (fuel - 1) prim)
       IrVar _ => e
       IrGlobal _ => e
       IrRt _ => e
@@ -1842,7 +1842,7 @@ mentionsMachine (IrCase _ _ scrut alts) = mentionsMachine scrut || anyMachineAlt
 mentionsMachine (IrNatCase scrut _ z s c) =
   mentionsMachine scrut || (anyMachineAltM z || (anyMachineAltM s || anyMachineAltM c))
 mentionsMachine (IrConcatMany parts) = anyMachine parts
-mentionsMachine (IrEffThunk _ _ _ _ prim) = mentionsMachine prim
+mentionsMachine (IrActionThunk _ _ _ _ prim) = mentionsMachine prim
 mentionsMachine _ = False
 
 -- 机器符号组（`RtM`）就是 CPS 协议名；契约符号不是。

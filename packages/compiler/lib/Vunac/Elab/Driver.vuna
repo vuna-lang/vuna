@@ -1059,13 +1059,13 @@ findDefByName : String -> List DtDef -> Maybe DtDef
 findDefByName name [] = Nothing
 findDefByName name (d :: rest) = if dtDefName d == name then Just d else findDefByName name rest
 
--- main 结果类型拆掉动作层后的内层类型：`Eff [] a`（纯入口）或 `Eff [内建宿主效应] a`
--- （entry 用隐藏的 `runMain` 执行；行必须是 Nil 或内建效应行，否则入口检查报
--- TC_UnhandledEffects）。返回 ("eff"/"other", 内层类型)；非动作 main 的内层就是它自己。
+-- main 结果类型拆掉动作层后的内层类型：`() ->{} a`（纯入口）或
+-- `() ->{内建宿主效应} a`（entry 用隐藏的 `runMain` 执行；行必须是 Nil 或内建效应行，
+-- 否则入口检查报 TC_UnhandledEffects）。返回 ("eff"/"other", 内层类型)；非动作 main 的内层就是它自己。
 mainActionOf : Term -> (String, Term)
 mainActionOf (ty@(TApp (TApp fn row _ _sp) arg _ _sp2)) =
   case fn of
-    TGlobal g => if g == effTypeName then ("eff", arg) else ("other", ty)
+    TGlobal g => if g == actionTypeName then ("eff", arg) else ("other", ty)
     _ => ("other", ty)
 mainActionOf ty = ("other", ty)
 
@@ -1101,12 +1101,12 @@ isBuiltinHostRowValue (VCon g args) =
     False
 isBuiltinHostRowValue _ = False
 
--- | 入口行检查：`main : Eff [] a` 或 `Eff [内建宿主效应] a`；其余行报未处理效应。
+-- | 入口行检查：`main : () ->{} a` 或 `() ->{内建宿主效应} a`；其余行报未处理效应。
 mainEntryRowCheck : Ec -> List (String, Term) -> Span -> Term -> Check Int
 mainEntryRowCheck ec bodies sp (TApp (TApp fn row _ _sp) _ _ _sp2) =
   case fn of
     TGlobal g =>
-      if g == effTypeName then
+      if g == actionTypeName then
         let
           rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] row)
         in if isNilRowValue ec rowV then
@@ -1136,7 +1136,7 @@ mainHasParams : Term -> Bool
 mainHasParams (TPi _ _ _ _ _ _) = True
 mainHasParams _ = False
 
--- | `TC_MainArity`：结果类型（剥掉动作层之后）是函数类型，即 `main : Eff r (a -> b)`。
+-- | `TC_MainArity`：结果类型（剥掉动作层之后）是函数类型，即 `main : () ->{r} (a -> b)`。
 -- 「入口自身是箭头」的形状由 `synthMainEntry` 按 `MainEntryShape` 判定。
 mainArityErr : Span -> Term -> Check a
 mainArityErr sp ty =
@@ -1147,13 +1147,12 @@ mainArityErr sp ty =
 -- ---------------------------------------------------------------
 -- `() ->{r} a` 形状入口的零参 wrapper
 -- ---------------------------------------------------------------
--- | 入口形状。入口既可以是零参的 `Eff r a` 值（普通值同理），也可以是单参数 `Unit`
--- 函数：箭头行落在余域上，`() ->{r} a` 就是 `() -> Eff r a`，`() ->{} a` 就是 `() -> a`。
--- 后者的定义 arity 是 1，而 IR 入口与 native / wasm 都只接受零参入口，所以收尾阶段
--- 合成零参定义 `@vuna@main_entry = main MkUnit` 并把入口名指向它：`IrEntry`、IR
--- codec 与两个后端看到的仍是「零参、类型是入口结果类型」的定义。
+-- | 入口形状。入口既可以是零参的 `() ->{r} a` 动作值（普通值同理），也可以是单参数
+-- `Unit` 函数。后者的定义 arity 是 1，而 IR 入口与 native / wasm 都只接受零参入口，所以
+-- 收尾阶段合成零参定义 `@vuna@main_entry = main MkUnit` 并把入口名指向它：`IrEntry`、
+-- IR codec 与两个后端看到的仍是「零参、类型是入口结果类型」的定义。
 data MainEntryShape : Type where
-  -- | 入口本身零参（`Eff r a` 或普通值）。
+  -- | 入口本身零参（`() ->{r} a` 动作值或普通值）。
   MeValue : MainEntryShape
   -- | 单参数 `Unit` 函数：携带箭头行与余域项。
   MeUnitFn : Term -> Term -> MainEntryShape
@@ -1174,14 +1173,13 @@ isNilTermArgs : List a -> Bool
 isNilTermArgs [] = True
 isNilTermArgs _ = False
 
--- | `() ->{r} a` wrapper 的结果类型：非空行仍落成内核动作 `Eff r a`，空行就是直接结果。
--- BOOTSTRAP-TODO(0.1.0-alpha.21): 内核动作表示迁移后 wrapper 直接用箭头行结果。
+-- | `Unit` 函数入口 wrapper 的结果类型：非空行折成动作值 `Action r a`，空行就是直接结果。
 mainUnitWrapperTy : Term -> Term -> Span -> Term
 mainUnitWrapperTy row cod sp =
   if rowTermIsNil row then
     cod
   else
-    TApp (TApp (TGlobal effTypeName) row Rig0 sp) cod Rig0 sp
+    TApp (TApp (TGlobal actionTypeName) row Rig0 sp) cod Rig0 sp
 
 -- | 内建 `Unit` 类型项（`()` 在类型位置的归一结果）。
 isUnitDomain : Term -> Bool
@@ -1222,7 +1220,7 @@ mainEntryUnsupported sp ty =
     st = showTerm ty
   in tcErr1 sp (MainEntryUnsupported st) st
 
--- 收尾阶段合成 `@vuna@main_show`（以及 `Eff []` main 的 `@vuna@main_run`）；
+-- 收尾阶段合成 `@vuna@main_show`（以及动作 main 的 `@vuna@main_run`）；
 -- main 不存在、入口行、参数与 Show 的判断都在这里。`entryMain` 是入口绑定全名
 -- （`Nothing` = 本次精化没有入口，不合成）；`synthMainEntry` 合成 wrapper 后传进来的
 -- 是这个 wrapper 的名字，所以下面的判断都按「零参、类型是入口结果类型」进行。

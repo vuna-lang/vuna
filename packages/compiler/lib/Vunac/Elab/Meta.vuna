@@ -626,7 +626,7 @@ hasOutOfScopeVarAlts alts = anyNegativeVarAlts alts
 
 -- 族的 kind 里的**参数**（前导的宇宙域 binder，`data Foo a : ...` 的 a）补成隐式 `EPi`，
 -- 遇到第一个非宇宙域 binder（索引：`Nat` / `Row` / `a -> Type`）即停。
--- 不能把 kind 的**每个** binder 都补成 `{_ : Type}`：`data Eff : Row -> Type -> Type`
+-- 不能把 kind 的**每个** binder 都补成 `{_ : Type}`：`data Action : Row -> Type -> Type`
 -- 没有参数，它的 binder 全是索引，全补会给构造子凭空加一个域为 `Type` 的隐式 binder，
 -- 字段宇宙层级检查随后报「sorts into Type 1, above the family level」。
 export prependFamParams : Term -> Expr -> Span -> Expr
@@ -1413,7 +1413,7 @@ isLinearTypeFuel fuel ec v =
     case forceVal ec v of
       VNeutral n =>
         case n of
-          -- 非线性族带线性实参时，值里可能夹带线性值（`List Token` / `Eff r Token`）。
+          -- 非线性族带线性实参时，值里可能夹带线性值（`List Token` / `() ->{r} Token`）。
           NGlobal g sp => if g == linFunTypeName then True else if dataLinearName ec g then True else anyLinearVals (fuel - 1) ec sp
           NVar _name _lvl _sp => False
       VCon c _args => ctorLinearName ec c
@@ -1447,7 +1447,7 @@ ctorLinearName ec c =
     Just ctor => dataLinearName ec (dtCtorFamily ctor)
     Nothing => False
 
--- | 非线性类型构造子带线性实参（`List Token` / `Eff r Token`）：返回该构造子名。
+-- | 非线性类型构造子带线性实参（`List Token` / `() ->{r} Token`）：返回该构造子名。
 -- `Pi` 与内建 `LinFun`、以及声明为 `linear` 的族豁免。
 export linearContainmentOf : Ec -> Value -> Maybe String
 linearContainmentOf ec v =

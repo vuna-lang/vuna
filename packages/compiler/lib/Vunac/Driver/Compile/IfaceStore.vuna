@@ -6,7 +6,7 @@
 -- 它的文件最多成为孤儿，可直接删除（只影响命中率，见 docs/reference/compiler/cache.md）。
 --
 -- 内容寻址仍然保留，但从**文件名**搬到了**帧头**：文件是标准 `Store` framing，codec 写成
--- `elab-unit 3@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
+-- `elab-unit 5@<输入摘要>`。输入摘要就是 `ClosureMod.cmAddr`（包身份 / 模块名 / 源摘要 /
 -- 包环境 / 直接依赖源摘要）。读侧只需一次有界前缀读拿到帧头，比对 codec 就知道这份产物
 -- 是不是当前输入的产物；不匹配按 miss 处理，绝不静默复用。
 --
@@ -47,9 +47,9 @@ import Base.Effect.MutOp
 -- 对象族与路径
 -- ---------------------------------------------------------------
 export elabUnitObjectCodec : String
-elabUnitObjectCodec = "elab-unit 4"
+elabUnitObjectCodec = "elab-unit 5"
 
--- | 帧 codec：`elab-unit 3@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
+-- | 帧 codec：`elab-unit 5@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
 -- 分隔符不能是 `|`（`Store` 的帧头用它分段）。
 export elabUnitCodecOf : String -> String
 elabUnitCodecOf key = "${elabUnitObjectCodec}@${key}"
@@ -90,24 +90,24 @@ export elabUnitPathOf : String -> ClosureMod -> String
 elabUnitPathOf dir m = "${dir}/${modulePathOf m.cmName}.elab"
 
 -- 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
-elabUnitBaseDirEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
-elabUnitBaseDirEff ctx m =
+elabUnitBaseDirAction : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
+elabUnitBaseDirAction ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
-    Just root => pkgStateDirEff (rootPkgDir root)
-    Nothing => pkgStateDirEff (contextDir ctx)
+    Just root => pkgStateDirAction (rootPkgDir root)
+    Nothing => pkgStateDirAction (contextDir ctx)
 
 -- | 精化单元目录（读路径，不创建）。
-export elabUnitDirEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
-elabUnitDirEff ctx m =
+export elabUnitDirAction : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
+elabUnitDirAction ctx m =
   let
-    state = elabUnitBaseDirEff ctx m
+    state = elabUnitBaseDirAction ctx m
   in (pkgElabDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 精化单元文件（读路径，不创建）。
 export elabUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
 elabUnitPathEff ctx m =
   let
-    dir = elabUnitDirEff ctx m
+    dir = elabUnitDirAction ctx m
   in (elabUnitPathOf dir m)
 
 -- | 模块精化单元文件（写路径：创建模块所属包的状态 / 模块上级目录）。
@@ -119,13 +119,13 @@ ownElabUnitPathEff ctx m =
   let
     state =
       case rootOfName m.cmPkg (contextAllRoots ctx) of
-        Just root => ensurePkgStateDirEff (rootPkgDir root)
-        Nothing => ensurePkgStateDirEff (contextDir ctx)
+        Just root => ensurePkgStateDirAction (rootPkgDir root)
+        Nothing => ensurePkgStateDirAction (contextDir ctx)
   in let
       dir = pkgElabDirOf (scopedStateDir state) m.cmPkgKey
       path = elabUnitPathOf dir m
     in let
-      _ = ensureDirEff (strLength path + 2) (parentOfPath path)
+      _ = ensureDirAction (strLength path + 2) (parentOfPath path)
     in path
 
 -- ---------------------------------------------------------------
@@ -137,7 +137,7 @@ elabUnitHeaderMatchesEff ctx m =
   let
     path = elabUnitPathEff ctx m
     identity = cacheTagEff
-    h = obsSpanEff "vuna.cache.lookup" "vuna.cache" (storeReadHeaderEff path)
+    h = obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ => storeReadHeaderEff path)
   in (
         case h of
           Just hdr =>
@@ -213,7 +213,7 @@ readElabUnitWithSizeEff ctx m =
   let
     path = elabUnitPathEff ctx m
     tag = currentElabUnitTagEff
-  in obsSpanEff "vuna.cache.lookup" "vuna.cache" (
+  in obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
         let
           exists = fsFileExists path
         in if exists then
@@ -479,7 +479,7 @@ writeElabUnitOfModEff ctx m st =
     prev = if length (euDefLocsOf st) > 0 then Nothing else readElabUnitOfModEff ctx m
   in let
       st2 = mergeDefLocsFrom prev st
-    in obsSpanEff "vuna.cache.write" "vuna.cache" $ storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path $ encElabUnit st2
+    in obsSpanEff "vuna.cache.write" "vuna.cache" (\_ => storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path $ encElabUnit st2)
 
 -- 按模块名匹配闭包节点后逐模块写；只统计**内容变化**的写入。
 export writeElabUnits : {r : Row} -> PackageContext -> List ClosureMod -> List ElabUnit ->{FsOp, EnvOp | r} Int
@@ -504,7 +504,7 @@ writeElabUnitOfModMemoEff memo ctx m st =
       st2 = mergeDefLocsFrom prev st
       payload = encElabUnit st2
     in let
-      bytes = obsSpanEff "vuna.cache.write" "vuna.cache" (storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path payload)
+      bytes = obsSpanEff "vuna.cache.write" "vuna.cache" (\_ => storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path payload)
       _ = memoInsertWriteEff memo (memoKeyOf m.cmAddr) st2 (strLength payload * memoPayloadFactor)
     in bytes
 

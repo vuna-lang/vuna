@@ -642,7 +642,7 @@ ecPushPiRow ec row =
   else
     ecSetDirect (ecAddDirectRow ec row) True
 
--- | 零参箭头行 `{r : Row} ->{F | r} B` 的 kernel 形态仍是隐式 Row Pi + `Eff` 余域；
+-- | 零参箭头行 `{r : Row} ->{F | r} B` 的 kernel 形态仍是隐式 Row Pi + 动作余域；
 -- 它没有显式参数，需要激活 direct-style 体检查但不能把行压进 direct 行栈。
 export piZeroArgArrowDirect : Ec -> Value -> Closure -> Bool
 piZeroArgArrowDirect ec dom clo =
@@ -656,7 +656,7 @@ piZeroArgArrowDirect ec dom clo =
 
 codIsEffNonNil : Value -> Bool
 codIsEffNonNil (VNeutral (NGlobal g (row :: _))) =
-  g == effTypeName && not (isNilRowValueDirect row)
+  g == actionTypeName && not (isNilRowValueDirect row)
 codIsEffNonNil _ = False
 
 -- | 开启 / 关闭局部 binder 类型收集（工具查询路径开启）。
