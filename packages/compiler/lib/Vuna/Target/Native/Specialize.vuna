@@ -571,7 +571,7 @@ specializeCall st name args =
                    in case lookupClone key st.spClones of
                      Just cn => Just (cn, pos, st)
                      Nothing =>
-                       if st.spCount >= cloneBudget || perDefOf name st.spPerDef >= perDefBudget then
+                       if st.spCount >= cloneBudget || perDefOf (rootNameOf name) st.spPerDef >= perDefBudget then
                          Nothing
                        else
                          let
@@ -584,7 +584,7 @@ specializeCall st name args =
                            cloneArity = length (runtimeBindersOf bs) - 1
                            cloneDeps = depsWithBody (irDefDeps d) body2
                            clone = IrDef cn cloneArity cloneDeps (irDefTy d) (IrDefBody cloneBs lamTy body2) (irDefRecValueOk d) (irDefInitGuard d) (irDefSpan d)
-                           st1 = { st | spTbl = HashMap.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef name st.spPerDef }
+                           st1 = { st | spTbl = HashMap.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef (rootNameOf name) st.spPerDef }
                          in Just (cn, pos, st1)
 
 lookupClone : String -> List (String, String) -> Maybe String
@@ -775,20 +775,25 @@ orderDefs st (n :: rest) =
 
 -- | 程序级特化：返回（可能变长的）定义表。
 export specializeDefs : List IrDef -> List IrDef
-specializeDefs defs = specializeRounds 1 defs
+specializeDefs defs = specializeRounds PassTable.defaultOptConfig.ocSpecRounds defs
 
 -- | 每个调用点一次只特化一个形参（克隆成本按「一个形参 + 实参指纹」计）。一个函数带
 --   多个字典形参时（`pipe` 同时吃 Monad / Functor / Applicative），下一轮会继续把
---   剩下的字典代进去；轮数用完就停，语义不变，只丢优化。
+--   剩下的字典代进去；轮数用完就停，语义不变，只丢优化。克隆预算跨轮累计，且按
+--   原始定义（剥掉 `$s*` 后缀）计，嵌套克隆不能绕过每个定义的预算。
 specializeRounds : Int -> List IrDef -> List IrDef
-specializeRounds n defs =
+specializeRounds n defs = specializeRoundsGo n 0 [] defs
+
+specializeRoundsGo : Int -> Int -> List (String, Int) -> List IrDef -> List IrDef
+specializeRoundsGo n used perDef defs =
   if n <= 0 then
     defs
   else
     let
-      -- 每轮从「当前定义数」起编号：克隆名 `name$s<n>` 跨轮不会撞（上一轮最多 64 个，远小于定义数）。
-      ds = finishSp (drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] [] (length defs) 0 []) defs)
-    in if length ds == length defs then defs else specializeRounds (n - 1) ds
+      -- 每轮从「当前定义数」起编号：克隆名 `name$s<n>` 跨轮不会撞。
+      done = drain (length defs + cloneBudget + 16) (Sp (defTblOf defs) [] [] [] (length defs) used perDef) defs
+      ds = finishSp done
+    in if length ds == length defs then defs else specializeRoundsGo (n - 1) done.spCount done.spPerDef ds
 
 -- | 克隆名 `<原定义>$s<n>`（嵌套克隆 `a$s1$s2` 的原定义是 `a`）。
 export originOf : String -> Maybe String
@@ -796,6 +801,12 @@ originOf name =
   case split "$s" name of
     first :: _ :: _ => Just first
     _ => Nothing
+
+rootNameOf : String -> String
+rootNameOf name =
+  case originOf name of
+    Just orig => orig
+    Nothing => name
 
 -- | 把「克隆的递归性与原定义一致」并进递归名单：克隆体是原体的复制，递归帧的
 --   死槽清零也必须覆盖它们，否则每层残留槽都会钉住对象。
