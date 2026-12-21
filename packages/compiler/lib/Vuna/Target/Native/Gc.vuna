@@ -217,11 +217,13 @@ gcFrameLabel = "rt_gc_frame"
 gcBoundLabel : String
 gcBoundLabel = "rt_gc_bound"
 
--- | fiber 表与段布局。每个槽 64 字节：
---   `sp / lo / hi / state / mapBase / mapBytes / handlers`。
+-- | fiber 表与段布局。每个槽 96 字节：
+--   `sp / lo / hi / state / mapBase / mapBytes / handlers / cleanups /
+--    shadowBase / shadowTop / shadowEnd`。
 --   挂起 fiber（state = 1）的 `[sp, hi)` 是普通保守根；`state = 2` 是正在运行的 fiber
 --   （它的栈就是当前栈）。
 --   `handlers` 是 fiber 的 handler 帧链头（堆对象），每轮 GC 也作为根扫描。
+--   `[shadowBase, shadowTop)` 是显式堆栈降级的影子栈活跃区，独立于 GC 堆，按根扫描。
 -- | 主 fiber 的段表槽（与 `rt_fiber_main` 静态槽同一份数据）。
 export fiberMainLabel : String
 fiberMainLabel = "rt_fiber_main"
@@ -246,9 +248,13 @@ fiberScanILabel = "rt_fiber_scan_i"
 export fiberHandlerScanILabel : String
 fiberHandlerScanILabel = "rt_fiber_handler_scan_i"
 
+-- | 纤维影子栈活跃区扫描的游标。
+export fiberShadowScanILabel : String
+fiberShadowScanILabel = "rt_fiber_shadow_scan_i"
+
 -- | 一个段表槽的字节数。
 export fiberSlotBytes : Int
-fiberSlotBytes = 64
+fiberSlotBytes = 96
 
 -- | 槽内 `sp` 偏移（挂起时的保存栈指针）。
 export fiberSpOff : Int
@@ -281,6 +287,18 @@ fiberHandlersOff = 48
 -- | 槽内 cleanup 链头偏移（堆对象；作为 GC 根扫描）。
 export fiberCleanupsOff : Int
 fiberCleanupsOff = 56
+
+-- | 槽内显式堆栈影子栈映射基址（mmap `MAP_NORESERVE`，非 GC 堆）。
+export fiberShadowBaseOff : Int
+fiberShadowBaseOff = 64
+
+-- | 槽内影子栈当前活跃栈顶（`[base, top)` 是 GC 根区间）。
+export fiberShadowTopOff : Int
+fiberShadowTopOff = 72
+
+-- | 槽内影子栈映射上限。
+export fiberShadowEndOff : Int
+fiberShadowEndOff = 80
 
 -- | 槽状态：已挂起，栈段是 GC 根。
 export fiberStateSuspended : Int
@@ -390,6 +408,7 @@ nativeGcBss =
     NativeBss fiberNLabel 8 8,
     NativeBss fiberScanILabel 8 8,
     NativeBss fiberHandlerScanILabel 8 8,
+    NativeBss fiberShadowScanILabel 8 8,
     NativeBss gcBoundLabel 8 8,
     NativeBss gcMinorLabel 8 8,
     NativeBss gcMinorRunsLabel 8 8,
@@ -425,7 +444,7 @@ initGcFn : NativeFunc
 initGcFn =
   rtRawFunc
     "init_gc"
-    [(IOp (ILea Rax fiberMainLabel)), (IOp (IMov (OpMem (PtrRef PRax fiberHiOff)) (OpReg Rsp))), (IOp (IMov (OpMem (PtrRef PRax fiberStateOff)) (OpImm fiberStateRunning))), (IOp (IBinReg "xor" Rcx (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRax fiberSpOff)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRax fiberHandlersOff)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRax fiberCleanupsOff)) (OpReg Rcx))), (IOp (IMov (OpRip fiberCurLabel) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpImm nativeGcMinDefaultBytes))), (IOp (IMov (OpRip gcMinLabel) (OpReg Rax))), (IOp (IMov (OpRip gcThresholdLabel) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpRip gcPaceLabel) (OpReg Rcx))), (IOp (ILea Rdi (nativeDataLabel "env_gc_log"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lgc_init_nolog"))), (IOp (IMovzx Rdx (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rdx) (OpImm 49))), (IOp (IJcc "jne" (rawLabel ".Lgc_init_nolog"))), (IOp (IMovzx Rdx (OpMem (PtrRef PRax 1)))), (IOp (ITest Rdx Rdx)), (IOp (IJcc "jnz" (rawLabel ".Lgc_init_nolog"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpRip gcLogLabel) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lgc_init_nolog"))), (IOp IRet)]
+    [(IOp (ILea Rax fiberMainLabel)), (IOp (IMov (OpMem (PtrRef PRax fiberHiOff)) (OpReg Rsp))), (IOp (IMov (OpMem (PtrRef PRax fiberStateOff)) (OpImm fiberStateRunning))), (IOp (IBinReg "xor" Rcx (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRax fiberSpOff)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRax fiberHandlersOff)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRax fiberCleanupsOff)) (OpReg Rcx))), (IOp (IMov (OpRip fiberCurLabel) (OpReg Rax))), (IOp (ILea Rdi fiberMainLabel)), ICall (nativeRtLabel "shadow_stack_init"), (IOp (IMov (OpReg Rax) (OpImm nativeGcMinDefaultBytes))), (IOp (IMov (OpRip gcMinLabel) (OpReg Rax))), (IOp (IMov (OpRip gcThresholdLabel) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpRip gcPaceLabel) (OpReg Rcx))), (IOp (ILea Rdi (nativeDataLabel "env_gc_log"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lgc_init_nolog"))), (IOp (IMovzx Rdx (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rdx) (OpImm 49))), (IOp (IJcc "jne" (rawLabel ".Lgc_init_nolog"))), (IOp (IMovzx Rdx (OpMem (PtrRef PRax 1)))), (IOp (ITest Rdx Rdx)), (IOp (IJcc "jnz" (rawLabel ".Lgc_init_nolog"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpRip gcLogLabel) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lgc_init_nolog"))), (IOp IRet)]
 
 -- ---------------------------------------------------------------
 -- 标记栈
@@ -617,6 +636,7 @@ export data GcRootSource(..) : Type where
   GcRootFiberHandlers : GcRootSource
   GcRootMainFiber : GcRootSource
   GcRootCaf : GcRootSource
+  GcRootShadowStacks : GcRootSource
   GcRootCards : GcRootSource
 deriving (Enumerate)
 
@@ -666,14 +686,18 @@ gcRootScanOf GcRootFrameGap =
 gcRootScanOf GcRootFiberStacks =
   MkScannedCode
     (CBlock [(IBinReg "xor" Rax (OpReg Rax)), (IMov (OpRip fiberScanILabel) (OpReg Rax)), (ILabel (rawLabel ".Lgc_fiber_loop")), (IMov (OpReg Rax) (OpRip fiberScanILabel)), (ICmp (OpReg Rax) (OpRip fiberNLabel)), (IJcc "jae" (rawLabel ".Lgc_fiber_done")), (IMov (OpReg Rdx) (OpReg Rax)), (IBinReg "imul" Rdx (OpImm fiberSlotBytes)), (ILea Rcx fiberTabLabel), (IBinReg "add" Rcx (OpReg Rdx)), (ICmp (OpMem (PtrRef PRcx fiberStateOff)) (OpImm fiberStateSuspended)), (IJcc "jne" (rawLabel ".Lgc_fiber_stack_next")), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberSpOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberHiOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_fiber_stack_next")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_fiber_stack_next"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_fiber_stack_next")), (IMov (OpReg Rax) (OpRip fiberScanILabel)), (IBinReg "add" Rax (OpImm 1)), (IMov (OpRip fiberScanILabel) (OpReg Rax)), (IJmp (rawLabel ".Lgc_fiber_loop")), (ILabel (rawLabel ".Lgc_fiber_done"))] (CNil))
--- 纤维槽的 handler / cleanup 头部两个字（每个槽都扫）。
+-- 纤维槽的 handler / cleanup 头部两个字（只扫这 16 字节，不扫影子栈字段）。
 gcRootScanOf GcRootFiberHandlers =
   MkScannedCode
-    (CBlock [(IBinReg "xor" Rax (OpReg Rax)), (IMov (OpRip fiberHandlerScanILabel) (OpReg Rax)), (ILabel (rawLabel ".Lgc_fiber_h_loop")), (IMov (OpReg Rax) (OpRip fiberHandlerScanILabel)), (ICmp (OpReg Rax) (OpRip fiberNLabel)), (IJcc "jae" (rawLabel ".Lgc_fiber_h_done")), (IMov (OpReg Rdx) (OpReg Rax)), (IBinReg "imul" Rdx (OpImm fiberSlotBytes)), (ILea Rcx fiberTabLabel), (IBinReg "add" Rcx (OpReg Rdx)), (IBinReg "add" Rcx (OpReg Rdx)), (IMov (OpReg Rdi) (OpReg Rcx)), (IBinReg "add" Rdi (OpImm fiberHandlersOff)), (IMov (OpReg Rsi) (OpReg Rdi)), (IBinReg "add" Rsi (OpImm (fiberSlotBytes - fiberHandlersOff)))] $ CScan ScanWords $ CBlock [(IMov (OpReg Rax) (OpRip fiberHandlerScanILabel)), (IBinReg "add" Rax (OpImm 1)), (IMov (OpRip fiberHandlerScanILabel) (OpReg Rax)), (IJmp (rawLabel ".Lgc_fiber_h_loop")), (ILabel (rawLabel ".Lgc_fiber_h_done"))] (CNil))
+    (CBlock [(IBinReg "xor" Rax (OpReg Rax)), (IMov (OpRip fiberHandlerScanILabel) (OpReg Rax)), (ILabel (rawLabel ".Lgc_fiber_h_loop")), (IMov (OpReg Rax) (OpRip fiberHandlerScanILabel)), (ICmp (OpReg Rax) (OpRip fiberNLabel)), (IJcc "jae" (rawLabel ".Lgc_fiber_h_done")), (IMov (OpReg Rdx) (OpReg Rax)), (IBinReg "imul" Rdx (OpImm fiberSlotBytes)), (ILea Rcx fiberTabLabel), (IBinReg "add" Rcx (OpReg Rdx)), (IMov (OpReg Rdi) (OpReg Rcx)), (IBinReg "add" Rdi (OpImm fiberHandlersOff)), (IMov (OpReg Rsi) (OpReg Rdi)), (IBinReg "add" Rsi (OpImm 16))] $ CScan ScanWords $ CBlock [(IMov (OpReg Rax) (OpRip fiberHandlerScanILabel)), (IBinReg "add" Rax (OpImm 1)), (IMov (OpRip fiberHandlerScanILabel) (OpReg Rax)), (IJmp (rawLabel ".Lgc_fiber_h_loop")), (ILabel (rawLabel ".Lgc_fiber_h_done"))] (CNil))
 -- 主纤维：handler / cleanup 头部，挂起时再扫它的栈。
 gcRootScanOf GcRootMainFiber =
   MkScannedCode
-    (CBlock [(ILea Rcx fiberMainLabel), (IMov (OpReg Rdi) (OpReg Rcx)), (IBinReg "add" Rdi (OpImm fiberHandlersOff)), (IMov (OpReg Rsi) (OpReg Rdi)), (IBinReg "add" Rsi (OpImm (fiberSlotBytes - fiberHandlersOff)))] $ CScan ScanWords $ CBlock [(ILea Rcx fiberMainLabel), (ICmp (OpMem (PtrRef PRcx fiberStateOff)) (OpImm fiberStateSuspended)), (IJcc "jne" (rawLabel ".Lgc_main_done")), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberSpOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberHiOff))), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_main_done"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_main_done"))] (CNil))
+    (CBlock [(ILea Rcx fiberMainLabel), (IMov (OpReg Rdi) (OpReg Rcx)), (IBinReg "add" Rdi (OpImm fiberHandlersOff)), (IMov (OpReg Rsi) (OpReg Rdi)), (IBinReg "add" Rsi (OpImm 16))] $ CScan ScanWords $ CBlock [(ILea Rcx fiberMainLabel), (ICmp (OpMem (PtrRef PRcx fiberStateOff)) (OpImm fiberStateSuspended)), (IJcc "jne" (rawLabel ".Lgc_main_done")), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberSpOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberHiOff))), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_main_done"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_main_done"))] (CNil))
+-- 显式堆栈影子栈：每个活跃 fiber（含主 fiber）扫 `[shadowBase, shadowTop)`。
+gcRootScanOf GcRootShadowStacks =
+  MkScannedCode
+    (CBlock [(IBinReg "xor" Rax (OpReg Rax)), (IMov (OpRip fiberShadowScanILabel) (OpReg Rax)), (ILabel (rawLabel ".Lgc_shadow_loop")), (IMov (OpReg Rax) (OpRip fiberShadowScanILabel)), (ICmp (OpReg Rax) (OpRip fiberNLabel)), (IJcc "jae" (rawLabel ".Lgc_shadow_main")), (IMov (OpReg Rdx) (OpReg Rax)), (IBinReg "imul" Rdx (OpImm fiberSlotBytes)), (ILea Rcx fiberTabLabel), (IBinReg "add" Rcx (OpReg Rdx)), (ICmp (OpMem (PtrRef PRcx fiberStateOff)) (OpImm 0)), (IJcc "je" (rawLabel ".Lgc_shadow_next")), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberShadowBaseOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberShadowTopOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_shadow_next")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_shadow_next"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_shadow_next")), (IMov (OpReg Rax) (OpRip fiberShadowScanILabel)), (IBinReg "add" Rax (OpImm 1)), (IMov (OpRip fiberShadowScanILabel) (OpReg Rax)), (IJmp (rawLabel ".Lgc_shadow_loop")), (ILabel (rawLabel ".Lgc_shadow_main")), (ILea Rcx fiberMainLabel), (IMov (OpReg Rdi) (OpMem (PtrRef PRcx fiberShadowBaseOff))), (IMov (OpReg Rsi) (OpMem (PtrRef PRcx fiberShadowTopOff))), (ITest Rdi Rdi), (IJcc "jz" (rawLabel ".Lgc_shadow_done")), (ICmp (OpReg Rdi) (OpReg Rsi)), (IJcc "jae" (rawLabel ".Lgc_shadow_done"))] $ CScan ScanWords $ CBlock [(ILabel (rawLabel ".Lgc_shadow_done"))] (CNil))
 -- CAF 区：`rt_caf_begin..rt_caf_end`。
 gcRootScanOf GcRootCaf =
   MkScannedCode

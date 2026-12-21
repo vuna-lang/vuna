@@ -135,14 +135,11 @@ newtype TmcCtx where
   tmcOff : Slot
   tmcSelf : String
 
--- | 显式堆栈降级的固定隐藏槽（每个堆模式函数都占槽 0..4，形参从槽 5 起）：
---   sp = 顶层保存帧指针，res = 恢复结果临时槽，base/top/end = 当前影子栈块状态。
+-- | 显式堆栈降级的固定隐藏槽（每个堆模式函数都占槽 0..1，形参从槽 2 起）：
+--   sp = 当前影子栈帧指针，res = 恢复结果临时槽。
 newtype HiddenSlots where
   hsSp : Slot
   hsRes : Slot
-  hsBase : Slot
-  hsTop : Slot
-  hsEnd : Slot
 
 -- | 显式堆栈递归降级上下文（单递归或互递归 SCC 共用一套帧布局 / 调度约定）。
 newtype HeapCtx where
@@ -228,6 +225,9 @@ newtype FGen where
   fgHeap : Maybe HeapCtx
   -- | 本次生成收集到的非尾自调用占位。
   fgHeapCalls : List HeapCall
+  -- | 定义体变体后缀（普通体为空；显式堆栈降级的 native / heap 双体各带唯一后缀，
+  --   避免同一模块里嵌套 lambda 的标签撞名）。
+  fgNameSuffix : String
 
 freshSlot : FGen -> (Slot, FGen)
 freshSlot st =
@@ -2830,13 +2830,18 @@ tmcFinalizeInstrs st ctx =
 -- ---------------------------------------------------------------
 -- 显式堆栈递归降级（非 TMC 的任意非尾递归；单递归与互递归 SCC）
 -- ---------------------------------------------------------------
--- 组内所有函数共享同一活动 native 帧（按组最大槽数填充）与固定隐藏槽 0..4；
--- 非尾组内调用把当前活跃槽按 liveness 存进 GC 堆上的分块影子栈（16 KiB 块，
--- 头存续点 / 先前帧 / 先前块状态），再跳到目标函数循环头；返回时弹帧恢复。
+-- 组内所有函数共享同一活动 native 帧（按组最大槽数填充）与固定隐藏槽 0..1；
+-- 非尾组内调用把当前活跃槽按 liveness 存进当前 fiber 私有的影子栈（mmap
+-- MAP_NORESERVE，非 GC 堆，GC 按活跃区间保守扫描），再跳到目标函数循环头；
+-- 返回时弹帧恢复。影子栈帧头只存续点和先前帧指针，不写写屏障，也不分配 GC 对象。
 -- 组内尾调用只做安全并行拷贝后直接跳转，不分配。嵌套 lambda / thunk 拒绝。
 
 heapLoopLabel : String -> LocalLabel
 heapLoopLabel name = rawLabel ("vuna_heap_loop_" ++ nativeName name)
+
+-- | 堆模式函数的隐藏槽个数；形参槽从 `heapParamBase` 起。
+heapParamBase : Int
+heapParamBase = 2
 
 allocHeapHidden : FGen -> (HiddenSlots, FGen)
 allocHeapHidden st =
@@ -2845,20 +2850,11 @@ allocHeapHidden st =
     st1 = secondOf p0
     p1 = freshSlot st1
     st2 = secondOf p1
-    p2 = freshSlot st2
-    st3 = secondOf p2
-    p3 = freshSlot st3
-    st4 = secondOf p3
-    p4 = freshSlot st4
-    st5 = secondOf p4
-  in (HiddenSlots (firstOf p0) (firstOf p1) (firstOf p2) (firstOf p3) (firstOf p4), st5)
+  in (HiddenSlots (firstOf p0) (firstOf p1), st2)
 
+-- | 影子栈帧头：续点指针 + 先前帧指针。
 heapHeaderBytes : Int
-heapHeaderBytes = 40
-
--- | 默认影子栈块载荷字节数：请求 16368 -> 加 8 字节块头对齐到 16 KiB 尺寸类。
-heapChunkBytes : Int
-heapChunkBytes = 16368
+heapHeaderBytes = 16
 
 heapMemberArity : List (String, Int) -> String -> Maybe Int
 heapMemberArity [] _ = Nothing
@@ -3063,11 +3059,7 @@ nubNats (x :: rest) =
 heapInitInstrs : HiddenSlots -> List Instr
 heapInitInstrs h =
   [
-    (IOp (IMov (OpMem $ slotMem h.hsSp) (OpImm 0))),
-    (IOp (IMov (OpMem $ slotMem h.hsRes) (OpImm 0))),
-    (IOp (IMov (OpMem $ slotMem h.hsBase) (OpImm 0))),
-    (IOp (IMov (OpMem $ slotMem h.hsTop) (OpImm 0))),
-    (IOp (IMov (OpMem $ slotMem h.hsEnd) (OpImm 0)))
+    (IOp (IMov (OpMem $ slotMem h.hsSp) (OpImm 0)))
   ]
 
 heapSlotIndexOfOff : Int -> Int
@@ -3093,15 +3085,14 @@ lookupCallLive marker ((m, offs) :: rest) =
 heapCallSlotsFor : Int -> Maybe (List (String, List Int)) -> HeapCall -> List Int
 heapCallSlotsFor ownSlots liveM call =
   let
-    argIdx = map slotOf call.hcallArgs
     liveIdx =
       case liveM of
-        Nothing => range 5 ownSlots
+        Nothing => range heapParamBase ownSlots
         Just liveness =>
           case lookupCallLive call.hcallMarker liveness of
-            Nothing => range 5 ownSlots
+            Nothing => range heapParamBase ownSlots
             Just offs => map heapSlotIndexOfOff offs
-    valid = filter (\i => i >= 5 && i < ownSlots) (append liveIdx argIdx)
+    valid = filter (\i => i >= heapParamBase && i < ownSlots) liveIdx
   in sortUniqueInts valid
 
 enrichOneHeapCall : Int -> Maybe (List (String, List Int)) -> HeapCall -> HeapCall
@@ -3110,16 +3101,6 @@ enrichOneHeapCall ownSlots liveM c =
 
 enrichHeapCalls : Int -> Maybe (List (String, List Int)) -> List HeapCall -> List HeapCall
 enrichHeapCalls ownSlots liveM calls = map (enrichOneHeapCall ownSlots liveM) calls
-
-heapSavedPos : Int -> List Int -> Maybe Int
-heapSavedPos _ [] = Nothing
-heapSavedPos target (x :: rest) =
-  if x == target then
-    Just 0
-  else
-    case heapSavedPos target rest of
-      Nothing => Nothing
-      Just k => Just (k + 1)
 
 heapStoreLiveSlots : Int -> List Int -> List Instr
 heapStoreLiveSlots _ [] = []
@@ -3147,31 +3128,8 @@ heapHeaderInstrs h resume =
     (IOp (ILea Rax (labelString resume))),
     (IOp (IMov (OpMem (PtrRef PR10 0)) (OpReg Rax))),
     (IOp (IMov (OpReg Rax) (OpMem $ slotMem h.hsSp))),
-    (IOp (IMov (OpMem (PtrRef PR10 8)) (OpReg Rax))),
-    (IOp (IMov (OpReg Rax) (OpMem $ slotMem h.hsBase))),
-    (IOp (IMov (OpMem (PtrRef PR10 16)) (OpReg Rax))),
-    (IOp (IMov (OpReg Rax) (OpMem $ slotMem h.hsTop))),
-    (IOp (IMov (OpMem (PtrRef PR10 24)) (OpReg Rax))),
-    (IOp (IMov (OpReg Rax) (OpMem $ slotMem h.hsEnd))),
-    (IOp (IMov (OpMem (PtrRef PR10 32)) (OpReg Rax)))
+    (IOp (IMov (OpMem (PtrRef PR10 8)) (OpReg Rax)))
   ]
-
-heapArgCopyInstrs : List Int -> List Int -> Int -> NRes (List Instr)
-heapArgCopyInstrs [] _ _ = NOk []
-heapArgCopyInstrs (src :: rest) saved dst =
-  case heapSavedPos src saved of
-    Nothing => internal "heap saved slot missing for call argument"
-    Just pos =>
-      nbind (heapArgCopyInstrs rest saved (dst + 1)) (
-          \tail =>
-            NOk
-              (append
-                [
-                  (IOp (IMov (OpReg Rax) (OpMem (PtrRef PR10 (heapHeaderBytes + 8 * pos))))),
-                  (IOp (IMov (OpMem (rawSlot (natFromInt dst))) (OpReg Rax)))
-                ]
-                tail)
-        )
 
 heapResumeInstrs : HiddenSlots -> HeapCall -> List Instr
 heapResumeInstrs h call =
@@ -3185,60 +3143,34 @@ heapSaveInstrs ctx call =
     h = ctx.hcHidden
     slots = call.hcallSlots
     payload = heapHeaderBytes + 8 * listLengthI slots
-    chunkSize = if payload > heapChunkBytes then payload else heapChunkBytes
     lFits = rawLabel (labelString call.hcallResume ++ "_hf")
-    lReady = rawLabel (labelString call.hcallResume ++ "_hr")
     targetLoop = heapLoopLabel call.hcallTarget
     pre =
       [
-        (IOp (IMov (OpReg R10) (OpMem $ slotMem h.hsTop))),
+        (IOp (IMov (OpReg Rdx) (OpRip fiberCurLabel))),
+        (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdx fiberShadowTopOff)))),
         (IOp (IMov (OpReg R11) (OpReg R10))),
         (IOp (IBinReg "add" R11 (OpImm payload))),
-        (IOp (ICmp (OpReg R11) (OpMem $ slotMem h.hsEnd))),
+        (IOp (ICmp (OpReg R11) (OpMem (PtrRef PRdx fiberShadowEndOff)))),
         (IOp (IJcc "jbe" lFits)),
-        (IOp (IMov (OpReg Rdi) (OpImm chunkSize))),
-        ICall (nativeRtLabel "heap_chunk_alloc"),
-        (IOp (IMov (OpReg R10) (OpReg Rax)))
+        ICall (nativeRtLabel "shadow_overflow"),
+        (IOp (ILabel lFits))
       ]
-    newChunkHeader =
+    header =
       append
         (heapHeaderInstrs h call.hcallResume)
         [
-          (IOp (IMov (OpMem $ slotMem h.hsBase) (OpReg R10))),
-          (IOp (ILeaMem Rax R10 payload)),
-          (IOp (IMov (OpMem $ slotMem h.hsTop) (OpReg Rax))),
-          (IOp (ILeaMem Rax R10 chunkSize)),
-          (IOp (IMov (OpMem $ slotMem h.hsEnd) (OpReg Rax))),
-          (IOp (IJmp lReady))
+          (IOp (IMov (OpMem (PtrRef PRdx fiberShadowTopOff)) (OpReg R11))),
+          (IOp (IMov (OpMem $ slotMem h.hsSp) (OpReg R10)))
         ]
-    fitsHeader =
-      append
-        (heapHeaderInstrs h call.hcallResume)
-        [
-          (IOp (ILeaMem Rax R10 payload)),
-          (IOp (IMov (OpMem $ slotMem h.hsTop) (OpReg Rax)))
-        ]
-    ready =
-      [
-        (IOp (IMov (OpMem $ slotMem h.hsSp) (OpReg R10)))
-      ]
-  in nbind (heapArgCopyInstrs (map slotOf call.hcallArgs) slots 5) (
-      \argCopy =>
-        NOk
-          (append pre
-            (append newChunkHeader
-              (append [(IOp (ILabel lFits))]
-                (append fitsHeader
-                  (append [(IOp (ILabel lReady))]
-                    (append ready
-                      (append (heapStoreLiveSlots heapHeaderBytes slots)
-                        (append argCopy
-                          (append
-                            -- 影子栈块可复用且可能已晋升老代：批量写入活跃槽后补写屏障，避免
-                            -- 年轻代指针漏扫导致对象被提前回收。
-                            [(IOp (IMov (OpReg Rdi) (OpMem $ slotMem h.hsBase))), ICall (nativeRtLabel "write_barrier"), (IOp (IJmp targetLoop)), (IOp (ILabel call.hcallResume))]
-                            (heapResumeInstrs h call))))))))))
-    )
+  in NOk
+      (append pre
+        (append header
+          (append (heapStoreLiveSlots heapHeaderBytes slots)
+            (append (heapTailMoveInstrs call.hcallArgs call.hcallTargetArity)
+              (append
+                [(IOp (IJmp targetLoop)), (IOp (ILabel call.hcallResume))]
+                (heapResumeInstrs h call))))))
 
 heapReturnInstrs : HeapCtx -> List Instr
 heapReturnInstrs ctx =
@@ -3253,12 +3185,8 @@ heapReturnInstrs ctx =
        (IOp (IMov (OpReg R10) (OpReg Rdx))),
        (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 8)))),
        (IOp (IMov (OpMem $ slotMem h.hsSp) (OpReg Rax))),
-       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 16)))),
-       (IOp (IMov (OpMem $ slotMem h.hsBase) (OpReg Rax))),
-       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 24)))),
-       (IOp (IMov (OpMem $ slotMem h.hsTop) (OpReg Rax))),
-       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 32)))),
-       (IOp (IMov (OpMem $ slotMem h.hsEnd) (OpReg Rax))),
+       (IOp (IMov (OpReg Rax) (OpRip fiberCurLabel))),
+       (IOp (IMov (OpMem (PtrRef PRax fiberShadowTopOff)) (OpReg R10))),
        (IOp (IMov (OpReg Rax) (OpMem $ slotMem h.hsRes))),
        (IOp (IJmpReg R11)),
        (IOp (ILabel ctx.hcDone))
@@ -3353,7 +3281,7 @@ heapTailMoveInstrs : List Slot -> Int -> List Instr
 heapTailMoveInstrs argSlots arity =
   let
     srcs = map slotOf argSlots
-    dsts = range 5 (5 + arity)
+    dsts = range heapParamBase (heapParamBase + arity)
   in heapMoveGo (16 + 4 * length srcs) (heapMakeMoves srcs dsts)
 
 genHeapCall : Int -> FGen -> HeapCtx -> Bool -> String -> Int -> List Ir -> NRes (List Instr, FGen)
@@ -4038,11 +3966,11 @@ genLamValue fuel st bs body =
       ncap = length caps
       arity = length rbs
       idx = st.fgNextLabel
-      lamName = "vuna_${nativeName st.fgOwner}_lam${strFromInt idx}"
+      lamName = "vuna_${nativeName st.fgOwner}${st.fgNameSuffix}_lam${strFromInt idx}"
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing []
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4844,10 +4772,10 @@ genLoopBody fuel st inner name loopLabel =
                   )
             )
 
--- | 生成一个定义；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是文件局部
---   符号，计数按模块保存；重编号不会跨模块扩散）。
-genDefFunc : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
-genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM (IrDef name arity _ _ bodyDef _ _ span) =
+-- | 生成一个定义体的普通/堆变体；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是
+--   文件局部符号，计数按模块保存；重编号不会跨模块扩散）。
+genDefFuncVariant : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
+genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM forceNative nameSuffix (IrDef name arity _ _ bodyDef _ _ span) =
   let
     body = bodyDef.defExpr
     defParams = bodyDef.defParams
@@ -4878,6 +4806,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
       else
         []
     defLocInstrs = append defILoc (if defLocLabel == "" then [] else setCurLocInstrs defLocLabel)
+    outLabel = nativeFuncLabel name ++ nameSuffix
     st0 =
       FGen
         defs
@@ -4907,6 +4836,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
         Nothing
         Nothing
         []
+        nameSuffix
   in if arity == 0 then
     nbind (genExpr (nativeFuelOfBody body) st0 body) (
         \p =>
@@ -4929,8 +4859,8 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                 let
                   instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
                   holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
-                in append defLocInstrs $ frameBodyOf (nativeFuncLabel name) frame holes instrs
-            mainF = NativeFunc (nativeFuncLabel name) frameSizeV mainBody modPath
+                in append defLocInstrs $ frameBodyOf outLabel frame holes instrs
+            mainF = NativeFunc outLabel frameSizeV mainBody modPath
           in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics 0)
       )
   else
@@ -4940,11 +4870,11 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
       -- 逃逸读点先装盒；写点只有来参落位与自递归尾调用写回。
       stB0 = { st0 | fgFloatBinds = concatMap (\b => if isFloatParamBinder st0 b then [binderIdOf b] else []) rbs, fgFloatRegs = floatParamRegs st0 rbs }
       hasFloatParam = foldl (\acc, b => acc || isFloatParamBinder stB0 b) False rbs
-      useGroup = case heapGroupM of
+      useGroup = (not forceNative) && (case heapGroupM of
                    Just _ => True
-                   Nothing => False
-      useTmc = not useGroup && nativeTmcCandidate name arity body
-      useHeap = useGroup || (not useTmc && nativeHeapCandidate name arity hasFloatParam body)
+                   Nothing => False)
+      useTmc = not forceNative && not useGroup && nativeTmcCandidate name arity body
+      useHeap = not forceNative && (useGroup || (not useTmc && nativeHeapCandidate name arity hasFloatParam body))
       members =
         case heapGroupM of
           Just p => p.hgpMembers
@@ -5017,7 +4947,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                                  holesBase = holesOf frame instrs
                                  padHoles = if totalSlots > ownSlots then map natFromInt (range ownSlots totalSlots) else []
                                  holes = nubNats (append holesBase padHoles)
-                                 mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf (nativeFuncLabel name) frame holes instrs)) modPath
+                                 mainF = NativeFunc outLabel (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
                                in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics ownSlots)
                            )
                        Nothing =>
@@ -5037,11 +4967,84 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                            core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
                            instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
                            holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
-                           mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf (nativeFuncLabel name) frame holes instrs)) modPath
+                           mainF = NativeFunc outLabel (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
                            finalSlots = natToInt stF.fgFrame.frSlots
                          in NOk (DefGen (append stF.fgLams [mainF]) stF.fgNextLabel stF.fgStatics finalSlots)
               )
         )
+
+-- | 直接形式的堆候选定义：生成 native / heap 双体与按当前 native 栈用量分派的入口。
+--   浅层递归走原生栈（普通 call/ret），栈用量超过阈值后由入口自动切到显式堆栈体；
+--   这样既保住栈安全，也避免浅层递归为保存/恢复影子帧付出固定开销。
+heapNativeStackBytes : Int
+heapNativeStackBytes = 1048576
+
+dualHeapDef : List IrTyDecl -> IrDef -> Bool
+dualHeapDef fams d =
+  let
+    name = irDefName d
+    arity = irDefArity d
+  in case irDefBody d of
+    Nothing => False
+    Just b =>
+      arity > 0 && not (heapDefBadFloat fams d) && not (nativeTmcCandidate name arity b) && nativeHeapCandidate name arity False b
+
+genDefFunc : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
+  genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM False "" d
+
+nativeFuncsInsnCount : List NativeFunc -> Int
+nativeFuncsInsnCount [] = 0
+nativeFuncsInsnCount (f :: rest) = listLengthI f.nfBody + nativeFuncsInsnCount rest
+
+-- | 原生快路径体的大小上限：只给小的递归定义保留双体（浅层热点走原生栈，且
+--   二进制尺寸不因每个大递归定义都复制一份原生体而膨胀）。超限时入口仍是
+--   直接转堆体的薄壳，行为不变。
+heapDualNativeInsnLimit : Int
+heapDualNativeInsnLimit = 200
+
+genDualDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
+  let
+    name = irDefName d
+    modPath = modulePathOf name
+    nativeLabel = nativeFuncLabel name ++ "__native"
+    heapLabel = nativeFuncLabel name ++ "__heap"
+  in case genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM False "__heap" d of
+       NFail e => NFail e
+       NOk heapDg =>
+         case genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams heapDg.dgNext pfacts debug heapGroupM True "__native" d of
+           NFail e => NFail e
+           NOk nativeDg =>
+             if nativeFuncsInsnCount nativeDg.dgFuncs > heapDualNativeInsnLimit then
+               let
+                 disp = NativeFunc (nativeFuncLabel name) frameSizeZero [(IOp (IJmp (rawLabel heapLabel)))] modPath
+               in NOk (DefGen (append [disp] heapDg.dgFuncs) heapDg.dgNext heapDg.dgStatics heapDg.dgSlots)
+             else
+               let
+                 dispBody =
+                   [
+                     (IOp (IMov (OpReg R10) (OpRip fiberCurLabel))),
+                     (IOp (IMov (OpReg R10) (OpMem (PtrRef PR10 fiberHiOff)))),
+                     (IOp (IBinReg "sub" R10 (OpReg Rsp))),
+                     (IOp (ICmp (OpReg R10) (OpImm heapNativeStackBytes))),
+                     (IOp (IJcc "jae" (rawLabel heapLabel))),
+                     (IOp (IJmp (rawLabel nativeLabel)))
+                   ]
+                 disp = NativeFunc (nativeFuncLabel name) frameSizeZero dispBody modPath
+               in NOk
+                    (DefGen
+                      (append [disp] (append heapDg.dgFuncs nativeDg.dgFuncs))
+                      nativeDg.dgNext
+                      (append heapDg.dgStatics nativeDg.dgStatics)
+                      heapDg.dgSlots)
+
+genChosenDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genChosenDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
+  if dualHeapDef fams d then
+    genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d
+  else
+    genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d
 
 -- | 每个模块的 `.L` 编号计数（`.L` 是文件局部符号，编号在模块内累加；同一模块的定义可能
 --   在可达性顺序里不连续，所以计数必须按模块保存而不是靠「上一个定义」判断）。
@@ -5082,7 +5085,7 @@ probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams debug pro
   case chosen of
     [] => NOk acc
     ((d, f) :: rest) =>
-      case genDefFunc all defTbl defIdx recSet pools floats allocSet fams 0 f debug (Just probePlan) d of
+      case genDefFuncVariant all defTbl defIdx recSet pools floats allocSet fams 0 f debug (Just probePlan) False "__probe" d of
         NFail e => NFail (NativeAt (irDefSpan d) (irDefName d) e)
         NOk dg =>
           let
@@ -5096,7 +5099,7 @@ genGroupFinal defTbl defIdx recSet all pools floats allocSet fams debug plan ((d
   let
     key = moduleKeyOf (irDefName d)
     start = labelCountOf key labels
-  in case genDefFunc all defTbl defIdx recSet pools floats allocSet fams start f debug (Just plan) d of
+  in case genDualDef all defTbl defIdx recSet pools floats allocSet fams start f debug (Just plan) d of
     NFail e => NFail (NativeAt (irDefSpan d) (irDefName d) e)
     NOk dg =>
       genGroupFinal
@@ -5180,7 +5183,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams labels pf
                              )
                     )
              Nothing =>
-               case genDefFunc all defTbl defIdx recSet pools floats allocSet fams start defFacts debug Nothing d of
+               case genChosenDef all defTbl defIdx recSet pools floats allocSet fams start defFacts debug Nothing d of
                  NFail e => NFail (NativeAt (irDefSpan d) (irDefName d) e)
                  NOk dg =>
                    let
@@ -5220,7 +5223,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams labels pf
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 5"
+    keyVersion = "native-unit-codegen 6"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugDefTbl (map irDefName ownDefs)
     closureDigests = String.join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -5529,6 +5532,7 @@ dedupeClosuresGo seen (c :: rest) =
 export newtype InitNeeds(..) where
   inHeap : Bool
   inStack : Bool
+  inShadow : Bool
   inScratch : Bool
   inClock : Bool
 
@@ -5747,6 +5751,7 @@ initNeedsWith facts live =
   in InitNeeds
     (anyInSet liveSet ["rt_alloc", "rt_alloc_leaf"] || anyFacts (\x => anyMem ["rt_heap_ptr", "rt_arena_end"] (ffRefsOf x)) liveFacts)
     (hasCallCycleFacts facts live || anyFacts ffIndirectOf liveFacts)
+    (anyFacts (\x => anyMem [nativeRtLabel "shadow_overflow"] (ffRefsOf x)) liveFacts)
     (anyFacts ffScratchOf liveFacts)
     (anyInSet liveSet ["rt_now_us"])
 
@@ -5863,10 +5868,17 @@ startFunc show mainName runMainM handlers cafs needs =
       concatMap
         (\n => [ICall (nativeFuncLabel n), (IOp (IMov (OpRip (nativeCafCellLabel n)) (OpReg Rax)))])
         cafs
+    shadowInitInstrs =
+      if not needs.inShadow then
+        []
+      else if needs.inHeap then
+        []
+      else
+        [(IOp (ILea Rdi fiberMainLabel)), ICall (nativeRtLabel "shadow_stack_init")]
     runtimeInitInstrs =
       append
         [ICall (nativeRtLabel "init_runtime_state")]
-        (append (if needs.inStack then [ICall (nativeRtLabel "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtLabel "init_host_scratch")] else []))
+        (append shadowInitInstrs $ append (if needs.inStack then [ICall (nativeRtLabel "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtLabel "init_host_scratch")] else []))
     -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
     gcProbeStartInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []
     gcProbeEndInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []
