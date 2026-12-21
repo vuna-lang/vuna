@@ -154,10 +154,14 @@ annotateAltMaybe fuel arityOf tail (Just alt) = Just (annotateAlt fuel arityOf t
 -- 不满足的形状（自引用当值用、在 lambda 里、在非末字段、在实参里）一律返回 False。
 -- | 单递归定义是否是 TMC 候选：自引用全在结果位置，且至少一次落在构造子末字段。
 export tmcCandidate : IrDef -> Bool
-tmcCandidate (IrDef name _ _ _ body _ _ _) =
+tmcCandidate (IrDef name _ _ _ body _ _ _) = tmcCandidateBody name body.defExpr
+
+-- | 同 `tmcCandidate`，直接看函数体表达式（native 在代码生成阶段对最终定义调用）。
+export tmcCandidateBody : String -> Ir -> Bool
+tmcCandidateBody name bodyExpr =
   let
     -- 顶层参数已在定义头；表达式体可能仍是返回函数 λ，剥掉后才是结果位置。
-    core = tmcStripLams body.defExpr
+    core = tmcStripLams bodyExpr
   in case tmcProbe (64 + 16 * irSize core) name True False core of
     (ok, ctorField) => ok && ctorField
 

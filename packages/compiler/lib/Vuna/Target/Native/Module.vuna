@@ -127,6 +127,14 @@ mapIdxGo : Int -> (Int -> a -> b) -> List a -> List b
 mapIdxGo _ _ [] = []
 mapIdxGo i f (x :: rest) = f i x :: mapIdxGo (i + 1) f rest
 
+-- | TMC（尾递归模构造子）降级状态：结果根对象 + 待填的最后一个字段位置。
+--   只对单递归、自引用全在结果位置 / 构造子末字段的命中函数启用。
+newtype TmcCtx where
+  tmcRoot : Slot
+  tmcDest : Slot
+  tmcOff : Slot
+  tmcSelf : String
+
 newtype FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
@@ -176,6 +184,8 @@ newtype FGen where
   fgDebug : Bool
   -- | 当前定义的 `文件:行:列` 字符串标签（入口写 `rt_cur_loc`；空串表示无）。
   fgDefLocLabel : String
+  -- | TMC 降级上下文；`Nothing` 表示普通直接风格生成（嵌套 lambda 内一律清空）。
+  fgTmc : Maybe TmcCtx
 
 freshSlot : FGen -> (Slot, FGen)
 freshSlot st =
@@ -2334,7 +2344,7 @@ genEffThunk fuel st arity prim =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
-    genExpr (fuel - 1) st $ annotateBody (nativeArityOf st) $ Synthetic.effThunkIr arity prim
+    genExpr (fuel - 1) { st | fgTmc = Nothing } $ annotateBody (nativeArityOf st) $ Synthetic.effThunkIr arity prim
 
 -- | 生成预算按定义体规模派生（每节点最多几步递归）。
 --   固定 100000 会让大定义体在没有任何不变式被破坏时报 fuel exhausted。
@@ -2580,11 +2590,213 @@ onlyZeroDigits : List Int -> Bool
 onlyZeroDigits [] = True
 onlyZeroDigits (c :: rest) = if c == 48 || c == 46 then onlyZeroDigits rest else False
 
+-- | 表达式里是否出现某个顶层定义名（含嵌套子项）。
+irMentionsGlobal : String -> Ir -> Bool
+irMentionsGlobal name ir = irMentionsGlobalGo (64 + 16 * irSize ir) name ir
+
+irMentionsGlobalGo : Int -> String -> Ir -> Bool
+irMentionsGlobalGo fuel name ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrGlobal n => n == name
+      _ => foldl (\acc, x => acc || irMentionsGlobalGo (fuel - 1) name x) False (irChildren ir)
+
+-- | TMC 的更严判据：每次自引用都必须是饱和直接应用；拒绝把递归名当值 / 欠应用。
+tmcSelfSaturated : Int -> String -> Ir -> Bool
+tmcSelfSaturated arity self ir = tmcSelfSaturatedGo (64 + 16 * irSize ir) arity self ir
+
+tmcSelfSaturatedGo : Int -> Int -> String -> Ir -> Bool
+tmcSelfSaturatedGo fuel arity self ir =
+  if fuel <= 0 then
+    True
+  else
+    case ir of
+      IrApp _ _ _ =>
+        let
+          p = flattenApp ir
+          head = firstOf p
+          args = secondOf p
+        in case head of
+             IrGlobal n =>
+               if n == self then
+                 length args == arity && not (foldl (\acc, a => acc || irMentionsGlobalGo (fuel - 1) self a) False args)
+               else
+                 foldl (\acc, x => acc && tmcSelfSaturatedGo (fuel - 1) arity self x) True (head :: args)
+             _ => foldl (\acc, x => acc && tmcSelfSaturatedGo (fuel - 1) arity self x) True (head :: args)
+      IrGlobal n => n /= self
+      _ => foldl (\acc, x => acc && tmcSelfSaturatedGo (fuel - 1) arity self x) True (irChildren ir)
+
+nativeTmcCandidate : String -> Int -> Ir -> Bool
+nativeTmcCandidate name arity body =
+  arity > 0 && tmcCandidateBody name body && tmcSelfSaturated arity name body
+
+tmcZeroInstrs : Maybe TmcCtx -> List Instr
+tmcZeroInstrs Nothing = []
+tmcZeroInstrs (Just ctx) =
+  [
+    (IOp (IMov (OpMem $ slotMem ctx.tmcRoot) (OpImm 0))),
+    (IOp (IMov (OpMem $ slotMem ctx.tmcDest) (OpImm 0))),
+    (IOp (IMov (OpMem $ slotMem ctx.tmcOff) (OpImm 0)))
+  ]
+
+-- | 把刚分配的新构造子接到结果链尾：根为空时记 root；否则写进上一个末字段并记写屏障，
+--   然后把 destination 推进到新对象的末字段。
+tmcLinkInstrs : FGen -> TmcCtx -> Slot -> Int -> (List Instr, FGen)
+tmcLinkInstrs st ctx obj n =
+  let
+    lRootP = freshLabel st
+    lRoot = firstOf lRootP
+    st1 = secondOf lRootP
+    lDoneP = freshLabel st1
+    lDone = firstOf lDoneP
+    st2 = secondOf lDoneP
+    ins =
+      [
+        (IOp (ICmp (OpMem $ slotMem ctx.tmcRoot) (OpImm 0))),
+        (IOp (IJcc "jne" lRoot)),
+        (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
+        (IOp (IMov (OpMem $ slotMem ctx.tmcRoot) (OpReg Rax))),
+        (IOp (IJmp lDone)),
+        (IOp (ILabel lRoot)),
+        (IOp (IMov (OpReg Rcx) (OpMem $ slotMem ctx.tmcDest))),
+        (IOp (IMov (OpReg R8) (OpMem $ slotMem ctx.tmcOff))),
+        (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
+        (IOp (IMov (OpMemX Rcx R8 0) (OpReg Rax))),
+        (IOp (IMov (OpReg Rdi) (OpReg Rcx))),
+        ICall (nativeRtLabel "write_barrier"),
+        (IOp (ILabel lDone)),
+        (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
+        (IOp (IMov (OpMem $ slotMem ctx.tmcDest) (OpReg Rax))),
+        (IOp (IMov (OpReg Rax) (OpImm (8 * n)))),
+        (IOp (IMov (OpMem $ slotMem ctx.tmcOff) (OpReg Rax)))
+      ]
+  in (ins, st2)
+
+-- | 函数返回前的 TMC 收尾：rax = 最终叶子值。已有结果链就把叶子填进最后一个洞并返回根；
+--   没有链则原样返回叶子。
+tmcFinalizeInstrs : FGen -> TmcCtx -> (List Instr, FGen)
+tmcFinalizeInstrs st ctx =
+  let
+    lDoneP = freshLabel st
+    lDone = firstOf lDoneP
+    st1 = secondOf lDoneP
+    ins =
+      [
+        (IOp (ICmp (OpMem $ slotMem ctx.tmcRoot) (OpImm 0))),
+        (IOp (IJcc "je" lDone)),
+        (IOp (IMov (OpReg Rcx) (OpMem $ slotMem ctx.tmcDest))),
+        (IOp (IMov (OpReg R8) (OpMem $ slotMem ctx.tmcOff))),
+        (IOp (IMov (OpMemX Rcx R8 0) (OpReg Rax))),
+        (IOp (IMov (OpReg Rdi) (OpReg Rcx))),
+        ICall (nativeRtLabel "write_barrier"),
+        (IOp (IMov (OpReg Rax) (OpMem $ slotMem ctx.tmcRoot))),
+        (IOp (ILabel lDone))
+      ]
+  in (ins, st1)
+
+genTmcCtor : Int -> FGen -> TmcCtx -> String -> String -> List Ir -> NRes (List Instr, FGen)
+genTmcCtor fuel st ctx family ctor args =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    case reverse args of
+      [] => genExprCore (fuel - 1) st False (IrCtor family ctor Nothing args)
+      last :: revPrefix =>
+        let
+          prefix = reverse revPrefix
+        in nbind (genArgs (fuel - 1) st prefix) (
+            \p =>
+              let
+                (pInstrs, pSlots, st1) = p
+              in case Layout.irDeclOf family st1.fgFams of
+                   Just (IrVariantDecl _ _ ctors) =>
+                     case Layout.irCtorTagIn ctors ctor of
+                       Nothing => internal "unknown constructor in native codegen: ${ctor}"
+                       Just tag =>
+                         case Layout.irCtorArityIn ctors ctor of
+                           Nothing => internal "unknown constructor in native codegen: ${ctor}"
+                           Just n =>
+                             if listLengthI args /= n then
+                               internal "constructor `${ctor}` applied to the wrong number of arguments"
+                             else
+                               let
+                                 (allocIns, obj, st2) = genAlloc st1 (1 + n)
+                                 link = tmcLinkInstrs st2 ctx obj n
+                               in nbind (genTmcResult (fuel - 1) (secondOf link) ctx last) (
+                                   \q =>
+                                     NOk (cat [pInstrs, allocIns, setObjImm obj 0 tag, storeSlotFields obj 1 pSlots, setObjImm obj (8 * n) 0, firstOf link, firstOf q], secondOf q)
+                                 )
+                   Just (IrRecordDecl _ n _ _) =>
+                     if listLengthI args /= n then
+                       internal "record `${family}` constructed with the wrong number of fields"
+                     else
+                       let
+                         (allocIns, obj, st2) = genAlloc st1 n
+                         link = tmcLinkInstrs st2 ctx obj n
+                       in nbind (genTmcResult (fuel - 1) (secondOf link) ctx last) (
+                           \q =>
+                             NOk (cat [pInstrs, allocIns, storeSlotFields obj 0 pSlots, setObjImm obj (8 * (n - 1)) 0, firstOf link, firstOf q], secondOf q)
+                         )
+                   _ => internal "constructor `${ctor}` has no runtime family: ${family}"
+          )
+
+genTmcResult : Int -> FGen -> TmcCtx -> Ir -> NRes (List Instr, FGen)
+genTmcResult fuel st ctx ir =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else if not (irMentionsGlobal ctx.tmcSelf ir) then
+    -- 叶子结果（不含自引用）：按普通值位置生成，rax 落到函数末尾的 TMC 收尾。
+    genExprCore (fuel - 1) st False ir
+  else
+    case ir of
+      IrTail inner => genTmcResult (fuel - 1) st ctx inner
+      IrCast _ _ inner => genTmcResult (fuel - 1) st ctx inner
+      IrRtApp (RtC RtIrAt) args =>
+        case args of
+          [IrStr file, IrInt line, IrInt col, inner] =>
+            if not (validLoc file line) then
+              genTmcResult (fuel - 1) st ctx inner
+            else
+              case poolLabelOf (locationText file line col) st.fgPool of
+                Nothing => internal "location string missing from native pool: ${file}:${strFromInt line}:${strFromInt col}"
+                Just label =>
+                  let
+                    locInstr = if st.fgDebug then [(IOp (ILoc file line col))] else []
+                    restore = if st.fgDefLocLabel == "" then [clearCurLocInstr] else setCurLocInstrs st.fgDefLocLabel
+                  in nbind (genTmcResult (fuel - 1) st ctx inner) (
+                      \p => NOk (append locInstr (append (setCurLocInstrs label) (append (firstOf p) restore)), secondOf p)
+                    )
+          _ => internal "malformed @ir@at annotation"
+      IrIf _ _ _ => genExprCore (fuel - 1) st True ir
+      IrLet _ _ _ => genExprCore (fuel - 1) st True ir
+      IrCase _ _ _ _ => genExprCore (fuel - 1) st True ir
+      IrNatCase _ _ _ _ _ => genExprCore (fuel - 1) st True ir
+      IrCtor family ctor _ args => genTmcCtor (fuel - 1) st ctx family ctor args
+      IrApp _ _ _ =>
+        let
+          p = flattenApp ir
+        in case firstOf p of
+             IrGlobal name =>
+               if name == ctx.tmcSelf then
+                 genSelfTailCall (fuel - 1) st (secondOf p)
+               else
+                 genExprCore (fuel - 1) st False ir
+             _ => genExprCore (fuel - 1) st False ir
+      _ => genExprCore (fuel - 1) st False ir
+
 -- | `isTail` 表示结果位置。只有「结果就是本函数返回值」的位置才允许尾调用：
 --   `IrLet` 的 body、`IrIf` 两支、`IrCase` / `IrNatCase` 各臂、`IrCast` 内层与
 --   `IrApp` 是透明位置；实参、scrutinee、构造字段一律按值位置生成。
 genExprAt : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
 genExprAt fuel st isTail ir =
+  case st.fgTmc of
+    Just ctx => if isTail then genTmcResult fuel st ctx ir else genExprCore fuel st False ir
+    Nothing => genExprCore fuel st isTail ir
+
+genExprCore : Int -> FGen -> Bool -> Ir -> NRes (List Instr, FGen)
+genExprCore fuel st isTail ir =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else
@@ -3130,7 +3342,7 @@ genLamValue fuel st bs body =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
   else if length (runtimeBinders bs) == 0 then
-    genExpr (fuel - 1) st body
+    genExpr (fuel - 1) { st | fgTmc = Nothing } body
   else
     let
       rbs = runtimeBinders bs
@@ -3143,7 +3355,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -4005,6 +4217,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
         defIdx
         debug
         defLocLabel
+        Nothing
   in if arity == 0 then
     nbind (genExpr (nativeFuelOfBody body) st0 body) (
         \p =>
@@ -4037,6 +4250,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
       -- 浮点形参拆箱：槽里存 raw `f64` 位。浮点运算读点直接 `movsd` 进 xmm，
       -- 逃逸读点先装盒；写点只有来参落位与自递归尾调用写回。
       stB0 = { st0 | fgFloatBinds = concatMap (\b => if isFloatParamBinder st0 b then [binderIdOf b] else []) rbs, fgFloatRegs = floatParamRegs st0 rbs }
+      useTmc = nativeTmcCandidate name arity body
     in if length rbs /= arity then
       internal "function body lambda arity mismatch: ${name}"
     else
@@ -4046,21 +4260,45 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
               stB = secondOf bp
               loopP = freshLabel stB
               loopLabel = firstOf loopP
-              stLoop = { (secondOf loopP) | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = slotsOfBinders rbs stB.fgSlots, fgSelfBinds = rbs }
-            in nbind (genLoopBody (nativeFuelOfBody body) stLoop body name loopLabel) (
+              stLP = secondOf loopP
+              tmcAlloc =
+                if useTmc then
+                  let
+                    rP = freshSlot stLP
+                    dP = freshSlot (secondOf rP)
+                    oP = freshSlotCls NClsScalar (secondOf dP)
+                    ctx = TmcCtx (firstOf rP) (firstOf dP) (firstOf oP) name
+                  in (Just ctx, secondOf oP)
+                else
+                  (Nothing, stLP)
+              ctxM = firstOf tmcAlloc
+              stC = secondOf tmcAlloc
+              stLoop = { stC | fgSelfLabel = nativeFuncLabel name, fgSelfLoop = loopLabel, fgSelfParams = slotsOfBinders rbs stB.fgSlots, fgSelfBinds = rbs, fgTmc = ctxM }
+              bodyGen =
+                case ctxM of
+                  Just _ => genExprAt (nativeFuelOfBody body) stLoop True body
+                  Nothing => genLoopBody (nativeFuelOfBody body) stLoop body name loopLabel
+            in nbind bodyGen (
                 \q =>
                   let
                     st1 = secondOf q
-                    body0 = append (firstOf bp) $ append (alignSmallLoop (firstOf q)) $ append [(IOp (ILabel loopLabel))] $ firstOf q
+                    (bodyInstrs, stF) =
+                      case ctxM of
+                        Just ctx =>
+                          let
+                            fin = tmcFinalizeInstrs st1 ctx
+                          in (append (firstOf q) (firstOf fin), secondOf fin)
+                        Nothing => (firstOf q, st1)
+                    body0 = append (firstOf bp) $ append (tmcZeroInstrs ctxM) $ append (alignSmallLoop (firstOf q)) $ append [(IOp (ILabel loopLabel))] bodyInstrs
                     -- 常驻 xmm 的浮点形参在调用前后溢出/重载（槽是权威副本）；要在死槽清零之前。
-                    bodySpill = spillReloadFloatRegs st1.fgFrame.frSpills body0
-                    promoted = Passes.regs st1.fgFrame $ Passes.deadSlots st1.fgFrame $ Passes.peephole bodySpill
+                    bodySpill = spillReloadFloatRegs stF.fgFrame.frSpills body0
+                    promoted = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole bodySpill
                     frame = firstOf promoted
                     core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
                     instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
                     holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
                     mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf frame holes instrs)) modPath
-                  in NOk (append st1.fgLams [mainF], st1.fgNextLabel, st1.fgStatics)
+                  in NOk (append stF.fgLams [mainF], stF.fgNextLabel, stF.fgStatics)
               )
         )
 
@@ -4730,7 +4968,7 @@ startFunc show mainName runMainM handlers cafs needs =
         ]
     -- 运行时初始化：自带栈（默认 512 MiB 虚拟，独立于 `ulimit -s`）、内存预算 /
     -- 超时（其余全部来自 env，不进 codegen）。只发程序用得到的部分；
-    -- 超时是任何程序都适用的兜底，总是发。
+    -- 超时是任何程序都适用的兜底，总是发；有真递归 / 间接调用时再装 SIGSEGV 护栏 handler。
     initStackInstrs =
       if not needs.inStack then
         []
