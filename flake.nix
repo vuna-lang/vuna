@@ -6,7 +6,7 @@
   nixConfig = {
     extra-substituters = [ "https://vuna-lang.cachix.org" ];
     extra-trusted-public-keys = [
-      "vuna-lang.cachix.org-1:ev2NdpUc0g168HjFRXLl3+7bAxULY94mHrjJt2/pb4="
+      "vuna-lang.cachix.org-1:ev2NdpUc0g168HjFRXL5l3+7bAxULY94mHrjJt2/pb4="
     ];
     connect-timeout = 10;
   };
