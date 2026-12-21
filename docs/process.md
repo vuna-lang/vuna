@@ -31,7 +31,9 @@
    `native.gc.steady` 派生），不额外跑基准、也不再单独上传 zero-gc 资产；缺少 GC 读数的
    用例记 `n/a`，不计入零 GC 状态变化或稳态分配合计。旧版本没有 obs 报告时保留兼容路径：
    从 programs 的 `gc` 派生并上传独立的 zero-gc 资产。
-   说明只展示跨机器可比指标（产物字节、相对手写 C 的 CPU/RSS ratio）；绝对耗时留在 JSON 资产。
+   说明只展示跨机器可比指标（产物字节、相对手写 C 的 CPU/RSS ratio、native 稳态分配）；
+   顶部只列 |变化| > 10% 的项（回退 / 改善分列）与零 GC 状态切换，完整数据和口径说明
+   折叠在 `<details>` 中；绝对耗时留在 JSON 资产。
    基线失败不影响已发布 Release；基线任务不占用发布时长。仓库关闭了 immutable releases 以支持
    发布后补挂资产；已存在的不可变 Release（alpha.0-20）的基线资产改存专用可变 Release
    `perf-baselines`，这些版本的 Release 说明仍会更新并链接到该存储。
