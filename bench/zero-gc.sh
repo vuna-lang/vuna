@@ -7,10 +7,10 @@
 # 状态：
 #   zero-gc     启动之后分配 0 字节且没有回收（子集内的目标状态）
 #   allocates   启动之后仍有分配（看 alloc_bytes / alloc_bytes_per_op）
-#   n/a         该后端没有读数（wasm 不插桩；或程序没有堆）
+#   n/a         没有读数（或程序没有堆）
 #
 # 这只读报告、不起构建；生成报告用：
-#   nix develop -c bash bench/run.sh --obs --target native --json /tmp/obs.json
+#   nix develop -c bash bench/run.sh --obs --json /tmp/obs.json
 # 新版本的零 GC 状态已嵌入 obs 报告自身（native.zero_gc + summary.zero_gc）；
 # 本脚本保留为纯渲染 / 旧版 programs.json 兼容派生入口（--json-out 仅供内部对比）。
 set -eu

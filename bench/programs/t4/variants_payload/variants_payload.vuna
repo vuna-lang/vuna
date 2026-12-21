@@ -1,6 +1,6 @@
 import Base
 
--- 带 payload 的递归 variant：平衡表达式树 + 逐 tag 求值（深度 17，wasm 栈安全）。
+-- 带 payload 的递归 variant：平衡表达式树 + 逐 tag 求值（深度 17）。
 data Expr : Type where
   Lit : Int -> Expr
   Add : Expr -> Expr -> Expr

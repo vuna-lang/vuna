@@ -82,38 +82,12 @@ bench/programs/
 | t12  | Fs 读写 / 删除                          | `fs_roundtrip`                                         |
 | t12  | Fs 分块游标（`Cursor`）                 | `fs_cursor`                                            |
 
-## 目标矩阵
+## 目标
 
-默认 `targets=native,wasm`；用例必须显式声明例外，不能依赖“wasm 跑挂了再静默
-`run_ok=false`”。
-
-| tier | all 目标                                                                   | 例外（显式 `targets=`）                                 |
-| ---- | -------------------------------------------------------------------------- | ------------------------------------------------------- |
-| t3   | 除 `closures`                                                              | `closures` → `native`                                   |
-| t4   | 全部                                                                       | —                                                       |
-| t5   | `gc_retain` `gc_large_obj` `gc_promote`                                    | `gc_low_live` `gc_array_churn` `gc_pressure` → `native` |
-| t6   | 除下列                                                                     | `list_recursion` `sorting` → `native`                   |
-| t7   | 全部                                                                       | —                                                       |
-| t8   | 全部                                                                       | —                                                       |
-| t9   | 全部                                                                       | —                                                       |
-| t10  | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec` | —                                                       |
-| t12  | `host_clock` `host_env`                                                    | `fs_roundtrip` `fs_cursor` → `native`                   |
-
-规则：
-
-- 每个 tier 至少保留 3 个 `all` 目标用例；新增用例默认先按 `all` 写，实测栈 / 构建
-  限制后再降级并在本表登记。
-- t5 的 `gc_low_live` / `gc_array_churn` / `gc_pressure` 保留非尾累加循环（机制本身），在
-  V8 默认栈上 trap；同层的 `gc_retain` / `gc_large_obj` / `gc_promote` 已给 wasm 覆盖。
-- t10 的 `mut_vec` 依赖 native 高阶特化的实参指纹（`Native.Specialize.irKey` 是整棵 IR
-  的结构编码）：递归里 `Vec.tabulate` 逐层构造新的闭合闭包，指纹不能把不同层认成同一个值；
-  `Base.Container.MutDynArray` / `MutBuffer` 的 `dynGrow` / `mbufGrow` 在容量足够时早退
-  （native / wasm 一致）。
-- 非 wasm 用例必须在 `.bench` 写 `targets=`；`--check` 把它记成 `excluded`，不是
-  `run_ok=false`。
-- wasm 的 1 MB 栈是浏览器路径的真实边界：非尾递归的机制（如 `list_recursion` 的
-  `1 + sum rest`、`sorting` 的归并）保留在 `native`，不要为了凑 wasm 覆盖把
-  机制改掉。
+所有用例只在 native 目标上运行。t10 的 `mut_vec` 依赖 native 高阶特化的实参指纹
+（`Native.Specialize.irKey` 是整棵 IR 的结构编码）：递归里 `Vec.tabulate` 逐层构造新的
+闭合闭包，指纹不能把不同层认成同一个值；`Base.Container.MutDynArray` / `MutBuffer` 的
+`dynGrow` / `mbufGrow` 在容量足够时早退。
 
 ## 用例类型
 
@@ -130,12 +104,11 @@ bench/programs/
 | `<name>.vuna`     | vuna 实现                                                | 是   |
 | `<name>.c`        | 手写 C 对照（N 从 argv 读，sidecar 写 `n=`）             | 是   |
 | `<name>.out`      | golden（各端输出必须逐字节一致）                         | 是   |
-| `<name>.bench`    | `ops=` / `n=` / `repeat=` / `targets=` 等 sidecar 元数据 | 是   |
+| `<name>.bench`    | `ops=` / `n=` / `repeat=` 等 sidecar 元数据              | 是   |
 | `<name>.bench` 键 | 作用                                                     | 必需 |
 | `ops=N`           | 每操作数（报 wall/cpu 的 ns/op）                         | 否   |
 | `n=N`             | 传给 C 对照的 argv（可含多个参数）                       | 是   |
 | `repeat=N`        | 单次采样内重复次数（小项用）                             | 否   |
-| `targets=a,b`     | 只在这些后端上跑（native / wasm）                        | 否   |
 | `timeout_x=N`     | 超时 = N × 参照耗时（C 对照；没有 C 时取第一个被测后端） | 否   |
 | `timeout_ms=N`    | 绝对超时（优先于 `timeout_x`）                           | 否   |
 | `cc_flags=...`    | 额外 cc 参数（如 `-fwrapv`、T0 的 `-nostdlib`）          | 否   |
@@ -169,5 +142,3 @@ bench/programs/
 
 - **Process / Stdin / Tty / Net / Exit**：耗时或输出由 OS / 终端 / 网络环境决定，runner
   没有 per-case stdin/env 隔离；Console 已由 t8 覆盖。
-- **Fs 的 wasm 目标**：bench 的 wasm 宿主默认 preopen 当前工作目录（仓库根），绝对
-  `${TMPDIR}` 路径在 preopen 之外；要上 wasm 需要给 runner 加 per-case cwd / `--dir`。

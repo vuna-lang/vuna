@@ -7,7 +7,7 @@
 # 两趟口径（同一 stage2 编译器）：
 #   * 生产趟（默认）：每个 tier 的 vuna 示例按 `--opt 3` 构建并运行，只收时间/空间指标：
 #     最终二进制字节、编译器构建 wall/CPU/峰值 RSS（外部工具链单列）、生成程序运行
-#     wall/CPU/峰值 RSS；不统计 `.s`/`.wat` 文本，也不在计时样本里打开 GC 诊断。
+#     wall/CPU/峰值 RSS；不统计 `.s` 文本，也不在计时样本里打开 GC 诊断。
 #   * 观测趟（`--obs`）：同一编译器/优化级别、独立空 store 重新构建，开 `VUNA_OBS`
 #     收编译器 counter 次数（`ph:"C"`，不含时间字段），并单独跑一次程序收 GC 分配/
 #     回收次数；输出独立报告，不参与生产基线的阈值。
@@ -18,28 +18,25 @@
 #   * 可选 `<name>.bench` sidecar（`key=value`）：
 #       repeat=N      每次计时采样内重复运行 N 次（默认 1；小项 / 启动成本用）
 #       ops=N         该程序一次运行的代表性操作数（默认 0 = 不报 ns/op）
-#       targets=a,b   只在这些 target 上跑（native / wasm；默认全部）
 #       c=path        额外参与 C 对照链接的 C 源（相对 case 所在目录）
 #       n=N           C 对照的 argv（有 <name>.c 时用）
 #       cc_flags=...  C 对照的额外 cc 参数
 #       timeout_x=N   运行超时 = N × 参照耗时（缺省按 tier）
 #       timeout_ms=N  绝对运行超时
 #       skip=1        不参与默认集合
-#   * `--target` 选择被测后端：native（默认）/ wasm / both / all。
 #   * 每个样本由 `bench/lib/timestat` 一次运行同时给出三个指标：墙钟（CLOCK_MONOTONIC）、
 #     CPU（wait4 rusage 的 user+sys，微秒级）、峰值 RSS（ru_maxrss）；每项先 warmup 再跑
 #     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值。
 #   * native 进程由入口自带栈运行（默认 512 MiB 虚拟，独立于 `ulimit -s`）；`stack_policy`
 #     记进 JSON。
 #   * 对照列：手写 C（`c_ref`，有 `.c` 就测）。被测后端对 C 给 `vs_c` 的墙钟、CPU、RSS
-#     三套比值；没有 C 对照的用例只记录绝对值。wasm 先减掉固定地板（空 node 进程的墙钟 /
-#     CPU / RSS），另记 wasm 线性内存。
-#   * 每个后端另记最终二进制 `artifact.binary_bytes`（wasm 是 `wasm_bytes`）、构建
+#     三套比值；没有 C 对照的用例只记录绝对值。
+#   * 另记最终二进制 `artifact.binary_bytes`、构建
 #     `build{codegen_ms,codegen_cpu_ms,codegen_rss_kb,toolchain_ms,toolchain_cpu_ms,
-#     toolchain_rss_kb,postprocess_ms,postprocess_cpu_ms}`（二进制由 flake 固定工具链生成，
-#     大小跨机器可比；耗时/RSS 只同机可比，负载波动时看 CPU）。
+#     toolchain_rss_kb}`（二进制由 flake 固定工具链生成，大小跨机器可比；耗时/RSS 只同机
+#     可比，负载波动时看 CPU）。
 #   * 基线是上一版发布的读数（`readings-<version>-…`，见 bench/lib/readings.sh 的解析顺序）；
-#     `--check` 只比本次实际跑的 target / benchmark，并报告 `new` / `missing`。
+#     `--check` 只比本次实际跑的 benchmark，并报告 `new` / `missing`。
 #   * `--ratio-only`（发布门禁口径）：只判 `vs_c` 的 CPU / RSS ratio 与产物字节，墙钟与
 #     绝对毫秒只报告。
 set -euo pipefail
@@ -63,7 +60,7 @@ TIER_FILTER=""
 C_REF=auto
 OBS_MODE=0
 OBS_LEVEL=${VUNA_OBS_LEVEL:-2}
-TARGET=native
+TARGETS="native"
 STORE_MODE=isolated
 # 运行超时：每个 case 用参照实现（手写 C；没有 C 时用第一个被测后端）的实测时间推导，
 # 0 = 不限。`timeout_x` 的缺省按 tier 给（见 tier_timeout_x）。
@@ -84,7 +81,6 @@ usage: bench/run.sh [options]
 options:
   --runs N               采样数（每个样本同时给墙钟 / CPU / 峰值 RSS，默认 3）
   --warmup N             计时前预热次数（默认 1；golden 校验那次也计一次）
-  --target T             被测后端：native / wasm / both / all（默认 native）
   --only NAME            只跑一个基准（可重复）
   --tier T               只跑某个机制层（如 t1；可重复）
   --c-ref MODE           手写 C 对照：auto（有 <name>.c 就跑，默认）/ on / off
@@ -102,7 +98,7 @@ options:
   --json FILE|-          写出 JSON 报告；`-` 表示只输出 JSON
   --baseline FILE        基线 JSON（默认取「上一版发布」的读数：$VUNA_READINGS_DIR → 本机录制）
   --check                与基线对比；默认软告警（WARN），--strict 时 exit 1
-  --accept PATTERN       接受某项回归（glob，匹配 <name> 或 <name>:<target>；可重复，也可用 $VUNA_ACCEPT）
+  --accept PATTERN       接受某项回归（glob，匹配 <name> 或 <name>:native；可重复，也可用 $VUNA_ACCEPT）
   --ratio-only           比 vs_c / 产物尺寸，不比绝对毫秒；CPU ratio 只判灾难级（默认 2×）
   --ratio-cpu-fail-threshold N  ratio-only 下 CPU ratio 的 FAIL 阈值（默认 200）
   --threshold N          WARN 阈值，百分比（默认 20）
@@ -145,15 +141,6 @@ while [ $# -gt 0 ]; do
       ;;
     --warmup=*)
       WARMUP=${1#*=}
-      shift
-      ;;
-    --target)
-      [ $# -ge 2 ] || die "--target needs a value"
-      TARGET=$2
-      shift 2
-      ;;
-    --target=*)
-      TARGET=${1#*=}
       shift
       ;;
     --only)
@@ -362,15 +349,6 @@ case $OBS_LEVEL in '' | *[!0-9]*) die "--obs-level must be a non-negative intege
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
 case $RATIO_CPU_FAIL_THRESHOLD in '' | *[!0-9]*) die "--ratio-cpu-fail-threshold must be a non-negative integer (percent)" ;; esac
 [ "$RATIO_CPU_FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--ratio-cpu-fail-threshold must be >= --threshold"
-case $TARGET in
-  native) TARGETS="native" ;;
-  wasm) TARGETS="wasm" ;;
-  both | all) TARGETS="native wasm" ;;
-  *) die "--target must be native, wasm, both or all" ;;
-esac
-if [ "$OBS_MODE" = 1 ] && [ "$TARGET" != native ]; then
-  die "--obs 目前只支持 --target native"
-fi
 
 REPO=$PWD
 [ -d "$REPO/bench/programs" ] || die "run from the repo root (bench/programs not found)"
@@ -427,12 +405,6 @@ discover_benchmarks() {
   BENCHES=$(printf '%s' "$BENCHES" | sort)
 }
 
-target_allowed() { # target allowed_csv
-  local t=$1 a=$2
-  [ -z "$a" ] && return 0
-  case ",$a," in *",$t,"*) return 0 ;; *) return 1 ;; esac
-}
-
 discover_benchmarks
 [ -n "$BENCHES" ] || die "no benchmarks found under bench/programs/t*/*"
 
@@ -450,16 +422,15 @@ if [ -n "$TIER_FILTER" ]; then
 fi
 
 if [ "$LIST" = 1 ]; then
-  printf '  %-16s %-6s %-14s %-6s %s\n' benchmark tier targets repeat notes
+  printf '  %-16s %-6s %-6s %s\n' benchmark tier repeat notes
   for name in $BENCHES; do
-    t=$(bench_meta "$name" targets "native,wasm")
     r=$(bench_meta "$name" repeat 1)
     c=$(bench_meta "$name" c "")
     o=$(bench_meta "$name" ops 0)
     extra=""
     [ -n "$c" ] && extra="c=$c"
     [ "$o" != 0 ] && extra="$extra ops=$o"
-    printf '  %-16s %-6s %-14s %-6s %s\n' "$name" "${BENCH_TIER[$name]}" "$t" "$r" "$extra"
+    printf '  %-16s %-6s %-6s %s\n' "$name" "${BENCH_TIER[$name]}" "$r" "$extra"
   done
   exit 0
 fi
@@ -467,37 +438,7 @@ fi
 command -v "$VUNA_BIN" >/dev/null 2>&1 || die "vuna not found: $VUNA_BIN"
 # timestat（三指标采样）与手写 C 对照都要 cc。
 command -v "$CC_BIN" >/dev/null 2>&1 || die "cc not found: $CC_BIN（timestat 与手写 C 对照需要）"
-# wasm 的执行宿主是仓库自带的 Node/V8 宿主：与浏览器同一套 WebAssembly API 和 host 层。
-WASM_RUNNER=${VUNA_WASM_RUNNER:-${WASM_RUNNER:-$REPO/wasm-host/run.mjs}}
-WASM_OPT_BIN=${WASM_OPT_BIN:-wasm-opt}
-WASM_OPT_FLAGS="--enable-gc --enable-bulk-memory --enable-tail-call --enable-reference-types"
-WASM_OPT_LEVEL=${WASM_OPT_LEVEL:-3}
-NODE_BIN=${NODE:-node}
-NODE_VERSION=n/a
-NODE_STARTUP_MS=n/a
-NODE_STARTUP_CPU_MS=n/a
-NODE_RSS_KB=n/a
-WASM_ENGINE_VERSION=n/a
-case " $TARGETS " in
-  *" native "*)
-    STACK_POLICY=self-managed
-    ;;
-  *) STACK_POLICY=n/a ;;
-esac
-case " $TARGETS " in
-  *" wasm "*)
-    command -v "$NODE_BIN" >/dev/null 2>&1 || die "node not found（wasm 基准用 JS 宿主执行）"
-    command -v wasm-tools >/dev/null 2>&1 || die "wasm-tools not found（wasm 产物需要 wasm-tools parse）"
-    command -v "$WASM_OPT_BIN" >/dev/null 2>&1 || die "wasm-opt not found（wasm 产物需要 binaryen）"
-    [ -f "$WASM_RUNNER" ] || die "wasm JS host runner not found: $WASM_RUNNER"
-    NODE_VERSION=$("$NODE_BIN" --version 2>/dev/null || printf 'unknown')
-    if [ "$STACK_POLICY" = n/a ]; then
-      STACK_POLICY="node (V8 wasm stack ~1 MB default; --stack-size scales, browsers fixed)"
-    else
-      STACK_POLICY="$STACK_POLICY; node (V8 wasm stack ~1 MB default; --stack-size scales, browsers fixed)"
-    fi
-    ;;
-esac
+STACK_POLICY=self-managed
 
 if [ "$OBS_MODE" = 1 ] && [ "$CHECK" = 1 ]; then
   die "--obs 不支持 --check（观测报告独立记录）"
@@ -536,7 +477,6 @@ if [ "$OBS_MODE" = 1 ]; then
   command -v jq >/dev/null 2>&1 || die "jq not found（--obs 解析 trace 需要 jq；use: nix develop -c bash bench/run.sh）"
 fi
 
-# wasm 的固定地板在 median_of 定义之后测（见 measure_node_floor）。
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 ARCH=$(uname -m)
 NPROC=$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 'unknown')
@@ -547,7 +487,6 @@ VUNA_SHA256=$(sha256sum "$VUNA_PATH" 2>/dev/null | cut -d' ' -f1 || printf 'unkn
 [ -n "$VUNA_SHA256" ] || VUNA_SHA256=unknown
 VUNA_BYTES=$(wc -c <"$VUNA_PATH" 2>/dev/null | tr -d ' ' || true)
 case $VUNA_BYTES in '' | *[!0-9]*) VUNA_BYTES=null ;; esac
-WASM_OPT_VERSION=$("$WASM_OPT_BIN" --version 2>/dev/null | head -n 1 || printf 'unknown')
 GIT_HEAD=unknown
 GIT_DIRTY=false
 if command -v git >/dev/null 2>&1 && git rev-parse --git-dir >/dev/null 2>&1; then
@@ -611,32 +550,10 @@ measure_sample() {
   SAMPLE_RC=${rc:-1}
 }
 
-# wasm 的固定地板：空 node 进程的墙钟 / CPU / RSS。三个 net_* = 绝对值 - 地板；
-# 地板只含宿主本身，模块编译与实例化留在被测值里（它们也是 wasm 的真实成本）。
-measure_node_floor() {
-  local i w u s r rc
-  local -a walls=() cpus=() rsses=()
-  for i in 1 2 3 4 5; do
-    "$TIMESTAT" --timeout-ms 10000 -- "$NODE_BIN" -e '' >"$WORK/node.floor" 2>/dev/null || true
-    w=0
-    u=0
-    s=0
-    r=0
-    rc=1
-    read -r w u s r rc <"$WORK/node.floor" || true
-    walls+=("$(awk -v v="${w:-0}" 'BEGIN { printf "%.3f", v / 1000 }')")
-    cpus+=("$(awk -v u="${u:-0}" -v s="${s:-0}" 'BEGIN { printf "%.3f", (u + s) / 1000 }')")
-    rsses+=("${r:-0}")
-  done
-  NODE_STARTUP_MS=$(median_of "${walls[@]}")
-  NODE_STARTUP_CPU_MS=$(median_of "${cpus[@]}")
-  NODE_RSS_KB=$(median_of "${rsses[@]}" | awk '{ printf "%.0f", $1 }')
-}
+# native 产物由入口自带栈运行。
+run_target() { vuna_run_target "$2"; }
 
-# native 产物由入口自带栈运行；wasm 产物由 JS 宿主执行。
-run_target() { vuna_run_target "$1" "$2"; }
-
-# 运行超时：按 ms 包一层 coreutils timeout（native / wasm 统一；退出码 124 = 超时）。
+# 运行超时：按 ms 包一层 coreutils timeout（退出码 124 = 超时）。
 # 只用在 golden 校验与参照探测上——同一二进制、同一 N 已经证明会返回之后，计时与
 # 采样直接跑裸程序：wrapper 的 fork 成本会污染小项，`timeout` 进程还会污染 RSS。
 timeout_secs() { awk -v m="$1" 'BEGIN { printf "%.3f", m / 1000 }'; }
@@ -649,10 +566,7 @@ run_timed() { # target prog timeout_ms
   fi
   local secs
   secs=$(timeout_secs "$ms")
-  case $target in
-    wasm) timeout -s TERM -k 2 "$secs" "$NODE_BIN" "$WASM_RUNNER" "$prog" ;;
-    *) timeout -s TERM -k 2 "$secs" "$prog" ;;
-  esac
+  timeout -s TERM -k 2 "$secs" "$prog"
 }
 
 # native 默认栈探针：固定 8 MiB soft limit，记录程序能否正常退出（信息性）。
@@ -725,7 +639,7 @@ selected() {
   esac
 }
 
-declare -A MED CPU NET CPU_NET RSS RSS_NET WALLVALS CPUVALS \
+declare -A MED CPU RSS WALLVALS CPUVALS \
   C_RATIO CPU_C_RATIO RSS_C_RATIO \
   DEFAULT_STACK SKIP CASE_TIMEOUT \
   GCU_ALLOC GCU_ALLOC_OP GCU_COLL_MINOR GCU_COLL_FULL GCU_TIME GCU_TIME_OP \
@@ -735,7 +649,6 @@ declare -A MED CPU NET CPU_NET RSS RSS_NET WALLVALS CPUVALS \
   ART_BYTES ART_LINES SAMPLE_LOG \
   BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
   BUILD_CG_CPU_MS BUILD_TC_CPU_MS BUILD_CG_RSS BUILD_TC_RSS \
-  BUILD_POST_MS BUILD_POST_CPU_MS BUILD_POST_RSS \
   OBS_COUNTERS OBS_OK OBS_SKIP
 ORDER=()
 OBS_ORDER=()
@@ -743,7 +656,7 @@ OBS_ORDER=()
 artifact_measure() { # name target dir
   local name=$1 target=$2 dir=$3
   local bin
-  bin=$(vuna_binary_path "$target" "$dir")
+  bin=$(vuna_binary_path "$dir")
   BIN_BYTES["$name:$target"]=$(wc -c <"$bin" | tr -d ' ')
 }
 
@@ -754,16 +667,13 @@ build_target() { # name target dir
   csrc=$(bench_meta "$name" c "")
   local -a csrcs=()
   [ -n "$csrc" ] && csrcs=("${BENCH_DIR[$name]}/$csrc")
-  vuna_build_target "${BENCH_DIR[$name]}/$name.vuna" "$target" "$dir" "${csrcs[@]}" || return 1
+  vuna_build_target "${BENCH_DIR[$name]}/$name.vuna" "$dir" "${csrcs[@]}" || return 1
   BUILD_CG_MS["$name:$target"]=$LAST_CODEGEN_MS
   BUILD_TC_MS["$name:$target"]=$LAST_TOOLCHAIN_MS
   BUILD_CG_CPU_MS["$name:$target"]=$LAST_CODEGEN_CPU_MS
   BUILD_TC_CPU_MS["$name:$target"]=$LAST_TOOLCHAIN_CPU_MS
   BUILD_CG_RSS["$name:$target"]="${LAST_CODEGEN_RSS_KB:-}"
   BUILD_TC_RSS["$name:$target"]="${LAST_TOOLCHAIN_RSS_KB:-}"
-  BUILD_POST_MS["$name:$target"]=$LAST_POST_MS
-  BUILD_POST_CPU_MS["$name:$target"]=$LAST_POST_CPU_MS
-  BUILD_POST_RSS["$name:$target"]="${LAST_POST_RSS_KB:-}"
 }
 
 # 采样一个数据点并累积三指标；返回 2 = 超时，1 = 其它失败，0 = ok。
@@ -775,10 +685,7 @@ take_sample() { # name target prog repeat [arg...]
   MS_K=$k
   MS_LOG=$WORK/$name.$target.sample
   SAMPLE_LOG["$name:$target"]=$MS_LOG
-  case $target in
-    wasm) MS_CMD=("$NODE_BIN" "$WASM_RUNNER" "$prog") ;;
-    *) MS_CMD=("$prog" "$@") ;;
-  esac
+  MS_CMD=("$prog" "$@")
   measure_sample
   local rc=$SAMPLE_RC
   if [ "$rc" -ne 0 ]; then
@@ -864,7 +771,6 @@ gc_measure() { # name target
         read -r GCU_STEADY_COLL_MINOR[$key] GCU_STEADY_COLL_FULL[$key] <<<"$sm"
       fi
       ;;
-    wasm) return 0 ;;
   esac
   if [ "${ops:-0}" -gt 0 ] 2>/dev/null; then
     if [ -n "${GCU_ALLOC[$key]:-}" ]; then
@@ -886,12 +792,11 @@ run_bench() { # name
   local name=$1
   local bdir=${BENCH_DIR[$name]}
   local src=$bdir/$name.vuna
-  local golden repeat allowed csrc
+  local golden repeat csrc
   [ -f "$src" ] || die "missing benchmark: $src"
   [ -f "$bdir/$name.out" ] || die "missing golden: $name.out"
   golden=$(cat "$bdir/$name.out")
   repeat=$(bench_meta "$name" repeat 1)
-  allowed=$(bench_meta "$name" targets "")
   csrc=$(bench_meta "$name" c "")
 
   note "== $name =="
@@ -930,24 +835,12 @@ run_bench() { # name
   local active=""
   local t dir
   for t in $TARGETS; do
-    if ! target_allowed "$t" "$allowed"; then
-      SKIP["$name:$t"]=excluded
-      continue
-    fi
     active+=" $t"
     dir=$WORK/$name-$t
     if ! build_target "$name" "$t" "$dir"; then
-      # wasm 的构建失败记成跳过（后端拒绝该程序）；native 仍是硬失败。
-      if [ "$t" = wasm ]; then
-        SKIP["$name:$t"]=build
-        continue
-      fi
       die "$name ($t): build failed (see $WORK/$name.$t.*.log)"
     fi
-    case $t in
-      wasm) PROGS[$t]=$dir/main.wasm ;;
-      *) PROGS[$t]=$dir/prog ;;
-    esac
+    PROGS[$t]=$dir/prog
     artifact_measure "$name" "$t" "$dir"
   done
 
@@ -975,11 +868,6 @@ run_bench() { # name
     if [ "$rc" -eq 2 ]; then
       SKIP["$name:$t"]=timeout
       note "  $t timeout after ${RUN_TIMEOUT_MS}ms"
-      continue
-    fi
-    # wasm 在浏览器路径上可能超出 V8 的 wasm 栈（非尾深递归），记跳过而不是中断整轮。
-    if [ "$t" = wasm ]; then
-      SKIP["$name:$t"]=run
       continue
     fi
     actual=$(capture_target "$t" "${PROGS[$t]}" 2>&1 || true)
@@ -1037,11 +925,6 @@ run_bench() { # name
     MED["$name:$t"]=$(median_of ${WALLVALS["$name:$t"]})
     CPU["$name:$t"]=$(median_of ${CPUVALS["$name:$t"]})
     [ -n "${RSS["$name:$t"]:-}" ] || RSS["$name:$t"]=0
-    if [ "$t" = wasm ]; then
-      NET["$name:$t"]=$(awk -v m="${MED["$name:$t"]}" -v f="$NODE_STARTUP_MS" 'BEGIN { d = m - f; if (d < 0) d = 0; printf "%.3f", d }')
-      CPU_NET["$name:$t"]=$(awk -v m="${CPU["$name:$t"]}" -v f="$NODE_STARTUP_CPU_MS" 'BEGIN { d = m - f; if (d < 0) d = 0; printf "%.3f", d }')
-      RSS_NET["$name:$t"]=$(awk -v m="${RSS["$name:$t"]:-0}" -v f="$NODE_RSS_KB" 'BEGIN { d = m - f; if (d < 0) d = 0; printf "%.0f", d }')
-    fi
   done
 
   # native 默认栈探针：只在计时之外记录，崩溃不中断基线。
@@ -1057,13 +940,7 @@ run_bench() { # name
   local c_ref_cpu=${CPU["$name:c_ref"]:-0}
   for t in $TARGETS; do
     [ -n "${SKIP["$name:$t"]:-}" ] && continue
-    # wasm 的比值一律用 net（减掉 node 地板）：宿主启动不是被测代码的成本。
     local w=${MED["$name:$t"]} c=${CPU["$name:$t"]} r=${RSS["$name:$t"]:-0}
-    if [ "$t" = wasm ]; then
-      w=${NET["$name:$t"]}
-      c=${CPU_NET["$name:$t"]}
-      r=${RSS_NET["$name:$t"]}
-    fi
     if [ -n "${MED["$name:c_ref"]:-}" ]; then
       C_RATIO["$name:$t"]=$(ratio_of "$w" "${MED["$name:c_ref"]}")
       CPU_C_RATIO["$name:$t"]=$(ratio_of "$c" "$c_ref_cpu")
@@ -1084,11 +961,7 @@ run_bench() { # name
     fi
     local csuffix=""
     [ -n "${C_RATIO["$name:$t"]:-}" ] && csuffix="  vs_c ${C_RATIO["$name:$t"]}x/${CPU_C_RATIO["$name:$t"]}x/${RSS_C_RATIO["$name:$t"]}x"
-    if [ "$t" = wasm ]; then
-      note "  $t ${MED["$name:$t"]} ms / ${CPU["$name:$t"]} cpu / ${RSS["$name:$t"]:-0} KB (net ${NET["$name:$t"]} / ${CPU_NET["$name:$t"]} cpu / ${RSS_NET["$name:$t"]} KB)$csuffix"
-    else
-      note "  $t ${MED["$name:$t"]} ms / ${CPU["$name:$t"]} cpu / ${RSS["$name:$t"]:-0} KB$csuffix"
-    fi
+    note "  $t ${MED["$name:$t"]} ms / ${CPU["$name:$t"]} cpu / ${RSS["$name:$t"]:-0} KB$csuffix"
   done
   if [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
     note "  native default_stack_ok=${DEFAULT_STACK["$name:native"]}"
@@ -1121,18 +994,10 @@ run_obs_bench() { # name
   local name=$1
   local bdir=${BENCH_DIR[$name]}
   local src=$bdir/$name.vuna
-  local golden repeat allowed csrc
+  local golden repeat csrc
   [ -f "$src" ] || die "missing benchmark: $src"
   [ -f "$bdir/$name.out" ] || die "missing golden: $name.out"
   golden=$(cat "$bdir/$name.out")
-  allowed=$(bench_meta "$name" targets "")
-  if ! target_allowed native "$allowed"; then
-    OBS_ORDER+=("$name")
-    OBS_OK["$name"]=false
-    OBS_SKIP["$name"]=excluded
-    OBS_COUNTERS["$name"]='{}'
-    return 0
-  fi
   csrc=$(bench_meta "$name" c "")
   local -a csrcs=()
   [ -n "$csrc" ] && csrcs=("${bdir}/$csrc")
@@ -1146,7 +1011,7 @@ run_obs_bench() { # name
   export VUNA_OBS="$OBS_LEVEL"
   export VUNA_OBS_FILE="$dir/obs.jsonl"
   note "== $name (obs) =="
-  if ! vuna_build_target "$src" native "$dir" "${csrcs[@]}"; then
+  if ! vuna_build_target "$src" "$dir" "${csrcs[@]}"; then
     note "  obs build failed (see $dir.codegen.log)"
     OBS_SKIP["$name"]=build
     OBS_COUNTERS["$name"]='{}'
@@ -1256,8 +1121,6 @@ emit_obs_json() {
     "$zg_total" "$zg_zero" "$zg_allocates" "$zg_na"
 }
 
-if [ "$NODE_VERSION" != n/a ]; then measure_node_floor; fi
-
 if [ "$OBS_MODE" = 1 ]; then
   for name in $BENCHES; do
     selected "$name" && run_obs_bench "$name"
@@ -1304,25 +1167,16 @@ emit_backend() {
     cpu_nsop=$(awk -v ms="${CPU["$name:$target"]:-0}" -v n="$ops" 'BEGIN { printf "%.3f", ms * 1000000 / n }')
     printf ', "ops": %s, "ns_per_op": %s, "cpu_ns_per_op": %s' "$ops" "$nsop" "$cpu_nsop"
   fi
-  if [ "$target" = wasm ] && [ -n "${NET["$name:$target"]:-}" ]; then
-    printf ', "net_median_ms": %s, "net_cpu_ms": %s, "net_rss_kb": %s' \
-      "${NET["$name:$target"]}" "${CPU_NET["$name:$target"]:-0}" "${RSS_NET["$name:$target"]:-0}"
-  fi
   if [ "$target" = c_ref ]; then
     printf ', "artifact": { "source_bytes": %s, "source_lines": %s, "binary_bytes": %s }' \
       "${ART_BYTES["$name:$target"]}" "${ART_LINES["$name:$target"]}" "${BIN_BYTES["$name:$target"]:-0}"
   elif [ -n "${BIN_BYTES["$name:$target"]:-}" ]; then
-    if [ "$target" = wasm ]; then
-      printf ', "artifact": { "wasm_bytes": %s }' "${BIN_BYTES["$name:$target"]:-0}"
-    else
-      printf ', "artifact": { "binary_bytes": %s }' "${BIN_BYTES["$name:$target"]:-0}"
-    fi
+    printf ', "artifact": { "binary_bytes": %s }' "${BIN_BYTES["$name:$target"]:-0}"
   fi
   if [ -n "${BUILD_CG_MS["$name:$target"]:-}" ]; then
-    printf ', "build": { "codegen_ms": %s, "codegen_cpu_ms": %s, "codegen_rss_kb": %s, "toolchain_ms": %s, "toolchain_cpu_ms": %s, "toolchain_rss_kb": %s, "postprocess_ms": %s, "postprocess_cpu_ms": %s, "postprocess_rss_kb": %s }' \
+    printf ', "build": { "codegen_ms": %s, "codegen_cpu_ms": %s, "codegen_rss_kb": %s, "toolchain_ms": %s, "toolchain_cpu_ms": %s, "toolchain_rss_kb": %s }' \
       "${BUILD_CG_MS["$name:$target"]}" "$(json_or_null "${BUILD_CG_CPU_MS["$name:$target"]:-}")" "$(json_or_null "${BUILD_CG_RSS["$name:$target"]:-}")" \
-      "${BUILD_TC_MS["$name:$target"]:-0}" "$(json_or_null "${BUILD_TC_CPU_MS["$name:$target"]:-}")" "$(json_or_null "${BUILD_TC_RSS["$name:$target"]:-}")" \
-      "${BUILD_POST_MS["$name:$target"]:-0}" "$(json_or_null "${BUILD_POST_CPU_MS["$name:$target"]:-}")" "$(json_or_null "${BUILD_POST_RSS["$name:$target"]:-}")"
+      "${BUILD_TC_MS["$name:$target"]:-0}" "$(json_or_null "${BUILD_TC_CPU_MS["$name:$target"]:-}")" "$(json_or_null "${BUILD_TC_RSS["$name:$target"]:-}")"
   fi
   if [ "$target" = native ] && [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
     printf ', "default_stack_ok": %s' "${DEFAULT_STACK["$name:native"]}"
@@ -1346,17 +1200,11 @@ emit_json() {
   printf '    "loadavg": "%s",\n' "$(json_escape "$LOADAVG")"
   printf '    "runs": %s,\n' "$RUNS"
   printf '    "warmup": %s,\n' "$WARMUP"
-  printf '    "target": "%s",\n' "$TARGET"
+  printf '    "target": "native",\n'
   printf '    "store_mode": "%s",\n' "$STORE_MODE"
   printf '    "opt_level": %s,\n' "${VUNA_OPT_LEVEL:-3}"
   printf '    "mode": "prod",\n'
   printf '    "stack_policy": "%s",\n' "$(json_escape "$STACK_POLICY")"
-  printf '    "wasm_host_runner": "%s",\n' "$(json_escape "$WASM_RUNNER")"
-  printf '    "wasm_opt": "%s",\n' "$(json_escape "$WASM_OPT_VERSION")"
-  printf '    "node": "%s",\n' "$(json_escape "$NODE_VERSION")"
-  printf '    "node_startup_ms": %s,\n' "$(case $NODE_STARTUP_MS in '' | *[!0-9.]*) printf 'null' ;; *) printf '%s' "$NODE_STARTUP_MS" ;; esac)"
-  printf '    "node_startup_cpu_ms": %s,\n' "$(case $NODE_STARTUP_CPU_MS in '' | *[!0-9.]*) printf 'null' ;; *) printf '%s' "$NODE_STARTUP_CPU_MS" ;; esac)"
-  printf '    "node_rss_kb": %s,\n' "$(case $NODE_RSS_KB in '' | *[!0-9]*) printf 'null' ;; *) printf '%s' "$NODE_RSS_KB" ;; esac)"
   printf '    "wall_method": "CLOCK_MONOTONIC around fork+wait (bench/lib/timestat)",\n'
   printf '    "cpu_method": "wait4 rusage user+sys (bench/lib/timestat)",\n'
   printf '    "rss_method": "wait4 ru_maxrss on every timed sample; max over samples"\n'
@@ -1388,10 +1236,6 @@ emit_json() {
       if [ -n "${C_RATIO["$name:$t"]:-}" ]; then
         printf '"%s": { "vs_c": %s, "cpu_vs_c": %s, "rss_vs_c": %s' \
           "$t" "${C_RATIO["$name:$t"]}" "${CPU_C_RATIO["$name:$t"]}" "${RSS_C_RATIO["$name:$t"]}"
-        if [ "$t" = wasm ] && [ -n "${NET["$name:$t"]:-}" ]; then
-          printf ', "net_median_ms": %s, "net_cpu_ms": %s, "net_rss_kb": %s' \
-            "${NET["$name:$t"]}" "${CPU_NET["$name:$t"]:-0}" "${RSS_NET["$name:$t"]:-0}"
-        fi
         printf ' }'
       else
         printf '"%s": {}' "$t"
@@ -1440,24 +1284,21 @@ print_table() {
   done
 
   note ""
-  note "-- 内存口径（rss = 样本峰值；wasm 另给 net = 减空 node 地板；vs_c = 对手写 C）"
-  printf '  %-16s %-6s %-10s %12s %12s %10s\n' benchmark tier backend rss_kb net_rss_kb vs_c_rss
-  local rss_net
+  note "-- 内存口径（rss = 样本峰值；vs_c = 对手写 C）"
+  printf '  %-16s %-6s %-10s %12s %10s\n' benchmark tier backend rss_kb vs_c_rss
   for name in "${ORDER[@]}"; do
     tier=${BENCH_TIER[$name]}
     if [ -n "${MED["$name:c_ref"]:-}" ]; then
-      printf '  %-16s %-6s %-10s %12s %12s %10s\n' "$name" "$tier" c_ref \
-        "${RSS["$name:c_ref"]:-0}" "-" "-"
+      printf '  %-16s %-6s %-10s %12s %10s\n' "$name" "$tier" c_ref \
+        "${RSS["$name:c_ref"]:-0}" "-"
     fi
     for t in $TARGETS; do
       if [ -n "${SKIP["$name:$t"]:-}" ]; then
-        printf '  %-16s %-6s %-10s %12s %12s %10s\n' "$name" "$tier" "$t" "-" "-" "skipped"
+        printf '  %-16s %-6s %-10s %12s %10s\n' "$name" "$tier" "$t" "-" "skipped"
         continue
       fi
-      rss_net=-
-      [ "$t" = wasm ] && [ -n "${RSS_NET["$name:$t"]:-}" ] && rss_net=${RSS_NET["$name:$t"]}
-      printf '  %-16s %-6s %-10s %12s %12s %10s\n' "$name" "$tier" "$t" \
-        "${RSS["$name:$t"]:-0}" "$rss_net" "$(disp "${RSS_C_RATIO["$name:$t"]:-}")"
+      printf '  %-16s %-6s %-10s %12s %10s\n' "$name" "$tier" "$t" \
+        "${RSS["$name:$t"]:-0}" "$(disp "${RSS_C_RATIO["$name:$t"]:-}")"
     done
   done
 
@@ -1472,7 +1313,7 @@ geomean_of() { # 每行一个数
 
 print_tier_table() {
   note ""
-  note "-- 分层汇总：几何平均 vs 手写 C；wasm 用 net 口径，无 C 对照显示 -"
+  note "-- 分层汇总：几何平均 vs 手写 C；无 C 对照显示 -"
   printf '  %-6s %-10s %12s %12s %12s %6s\n' tier backend wall cpu rss cases
   local tiers tier t name n vals_w vals_c vals_r
   tiers=$(for name in "${ORDER[@]}"; do printf '%s\n' "${BENCH_TIER[$name]}"; done | sort -u)
@@ -1502,22 +1343,21 @@ print_tier_table() {
 # 产物/构建表：最终二进制大小、编译器构建 wall/CPU/RSS、外部工具链 wall/CPU/RSS。
 print_artifact_table() {
   note ""
-  printf '  %-16s %-11s %10s %10s %10s %10s %10s %10s %10s %8s\n' \
-    benchmark backend bin_bytes cg_ms cg_cpu cg_rss tc_ms tc_cpu tc_rss opt_ms
+  printf '  %-16s %-11s %10s %10s %10s %10s %10s %10s %10s\n' \
+    benchmark backend bin_bytes cg_ms cg_cpu cg_rss tc_ms tc_cpu tc_rss
   local name t
   for name in "${ORDER[@]}"; do
     for t in $TARGETS; do
       [ -n "${SKIP["$name:$t"]:-}" ] && continue
-      printf '  %-16s %-11s %10s %10s %10s %10s %10s %10s %10s %8s\n' "$name" "$t" \
+      printf '  %-16s %-11s %10s %10s %10s %10s %10s %10s %10s\n' "$name" "$t" \
         "${BIN_BYTES["$name:$t"]:-0}" \
         "${BUILD_CG_MS["$name:$t"]:-0}" "${BUILD_CG_CPU_MS["$name:$t"]:-n/a}" "${BUILD_CG_RSS["$name:$t"]:-n/a}" \
-        "${BUILD_TC_MS["$name:$t"]:-0}" "${BUILD_TC_CPU_MS["$name:$t"]:-n/a}" "${BUILD_TC_RSS["$name:$t"]:-n/a}" \
-        "${BUILD_POST_MS["$name:$t"]:-0}"
+        "${BUILD_TC_MS["$name:$t"]:-0}" "${BUILD_TC_CPU_MS["$name:$t"]:-n/a}" "${BUILD_TC_RSS["$name:$t"]:-n/a}"
     done
   done
 }
 
-# 从基线读一个 ratio：kind = wall|cpu|rss（wasm 的值本身已是 net 口径）。
+# 从基线读一个 ratio：kind = wall|cpu|rss。
 baseline_ratio() { # name target kind
   local name=$1 target=$2 kind=$3 field v
   case $kind in
@@ -1532,25 +1372,19 @@ baseline_ratio() { # name target kind
 }
 
 baseline_abs() { # name target kind(wall|cpu|rss)
-  local field=median_ms net_field=net_median_ms
+  local field=median_ms
   case ${3:-wall} in
-    cpu)
-      field=cpu_ms
-      net_field=net_cpu_ms
-      ;;
-    rss)
-      field=rss_kb
-      net_field=net_rss_kb
-      ;;
+    cpu) field=cpu_ms ;;
+    rss) field=rss_kb ;;
   esac
-  jq -r --arg n "$1" --arg t "$2" --arg f "$field" --arg nf "$net_field" \
-    'if $t == "wasm" then (.benchmarks[$n][$t][$nf] // .benchmarks[$n][$t][$f]) else .benchmarks[$n][$t][$f] end // empty' "$BASELINE"
+  jq -r --arg n "$1" --arg t "$2" --arg f "$field" \
+    '.benchmarks[$n][$t][$f] // empty' "$BASELINE"
 }
 
 baseline_artifact() { # name target
   jq -r --arg n "$1" --arg t "$2" '
-    .benchmarks[$n][$t].artifact as $a
-    | (($a.binary_bytes // $a.wasm_bytes // (if $t == "wasm" then $a.wat_bytes else $a.bytes end))) // empty' "$BASELINE"
+    .benchmarks[$n][$t].artifact
+    | (.binary_bytes // .bytes // empty)' "$BASELINE"
 }
 
 # 统一比较：current / baseline → "delta_% verdict"。$4=threshold $5=fail-threshold。
@@ -1564,16 +1398,13 @@ judge_delta() { # cur base threshold fail
   }'
 }
 
-# ratio-only：CPU ratio 在测量太小时不判。rusage 只有微秒级、进程启动占大头；wasm 的
-# net 还要减掉 node 地板，地板估计的少量误差会放大成整倍差。两条下限：当前与 C 的 CPU
-# 都 >= 2ms；wasm 的 net >= 2x 地板（与 `bench/README.md` 的 net 口径一致）。
+# ratio-only：CPU ratio 在测量太小时不判。rusage 只有微秒级、进程启动占大头。
+# 下限：当前与 C 的 CPU 都 >= 2ms。
 cpu_ratio_skip() { # name target
   local cur=${CPU["$1:$2"]:-0}
-  [ "$2" = wasm ] && [ -n "${CPU_NET["$1:$2"]:-}" ] && cur=${CPU_NET["$1:$2"]}
   local ref=${CPU["$1:c_ref"]:-0}
-  awk -v c="$cur" -v r="$ref" -v f="${NODE_STARTUP_CPU_MS:-0}" -v t="$2" 'BEGIN {
+  awk -v c="$cur" -v r="$ref" 'BEGIN {
     if (c + 0 < 2 || r + 0 < 2) exit 0
-    if (t == "wasm" && c + 0 < 2 * (f + 0)) exit 0
     exit 1
   }'
 }
@@ -1601,7 +1432,7 @@ compare_baseline() {
   note "loadavg: 基线 $base_load / 当前 $LOADAVG（wall 与 RSS 读数都受宿主负载影响）"
   note "threshold: WARN ${THRESHOLD}% / FAIL ${FAIL_THRESHOLD}% / artifact ${ARTIFACT_THRESHOLD}%"
   if [ "$RATIO_ONLY" = 1 ]; then
-    note "ratio-only: CPU ratio FAIL ${RATIO_CPU_FAIL_THRESHOLD}%（灾难级；<2ms 或 net<2x 地板的小项只报告）"
+    note "ratio-only: CPU ratio FAIL ${RATIO_CPU_FAIL_THRESHOLD}%（灾难级；<2ms 的小项只报告）"
   fi
   printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' benchmark backend metric cur base delta result
   local warns=0 fails=0 ok=0 news=0 missing=0 accepts=0 name t cur basev delta verdict metric
@@ -1611,7 +1442,7 @@ compare_baseline() {
         printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" wall "-" "-" "-" "skipped(${SKIP["$name:$t"]})"
         continue
       fi
-      # 有 C 对照的用例先比三个 ratio（wasm 的比值本身已是减地板的 net 口径）。
+      # 有 C 对照的用例先比三个 ratio。
       local metric cur label basev curabs unit
       if [ -n "${C_RATIO["$name:$t"]:-}" ]; then
         for metric in wall cpu rss; do
@@ -1656,31 +1487,20 @@ compare_baseline() {
           case $metric in
             cpu)
               curabs=${CPU["$name:$t"]}
-              [ "$t" = wasm ] && [ -n "${CPU_NET["$name:$t"]:-}" ] && curabs=${CPU_NET["$name:$t"]}
               unit=ms
               ;;
             rss)
               curabs=${RSS["$name:$t"]:-0}
-              [ "$t" = wasm ] && [ -n "${RSS_NET["$name:$t"]:-}" ] && curabs=${RSS_NET["$name:$t"]}
               unit=KB
               ;;
             *)
               curabs=${MED["$name:$t"]}
-              [ "$t" = wasm ] && [ -n "${NET["$name:$t"]:-}" ] && curabs=${NET["$name:$t"]}
               unit=ms
               ;;
           esac
           basev=$(baseline_abs "$name" "$t" "$metric")
           if [ -n "$basev" ]; then
             read -r delta verdict <<<"$(judge_delta "$curabs" "$basev" "$THRESHOLD" "$FAIL_THRESHOLD")"
-            # wasm 的 net 是「绝对值 - 地板」：net 不到地板两倍时地板噪声主导，只作参考。
-            if [ "$t" = wasm ] && [ "$metric" != rss ]; then
-              local floor=$NODE_STARTUP_MS
-              [ "$metric" = cpu ] && floor=$NODE_STARTUP_CPU_MS
-              if awk -v v="$curabs" -v f="$floor" 'BEGIN { exit !(v + 0 < 2 * (f + 0)) }'; then
-                verdict=info
-              fi
-            fi
             if [ "$verdict" = WARN ] || [ "$verdict" = FAIL ]; then
               if readings_accepted "$name" "$t"; then verdict=accepted; fi
             fi
@@ -1707,8 +1527,7 @@ compare_baseline() {
       fi
       # 编译器构建指标（仅同口径/同机有意义；跨版本只报 new）
       if [ -n "${BUILD_CG_MS["$name:$t"]:-}" ]; then
-        for metric in codegen_ms codegen_cpu_ms codegen_rss_kb toolchain_ms toolchain_cpu_ms toolchain_rss_kb postprocess_ms; do
-          if [ "$metric" = postprocess_ms ] && [ "$t" != wasm ]; then continue; fi
+        for metric in codegen_ms codegen_cpu_ms codegen_rss_kb toolchain_ms toolchain_cpu_ms toolchain_rss_kb; do
           case $metric in
             codegen_ms) cur=${BUILD_CG_MS["$name:$t"]:-} ;;
             codegen_cpu_ms) cur=${BUILD_CG_CPU_MS["$name:$t"]:-} ;;
@@ -1716,7 +1535,6 @@ compare_baseline() {
             toolchain_ms) cur=${BUILD_TC_MS["$name:$t"]:-} ;;
             toolchain_cpu_ms) cur=${BUILD_TC_CPU_MS["$name:$t"]:-} ;;
             toolchain_rss_kb) cur=${BUILD_TC_RSS["$name:$t"]:-} ;;
-            postprocess_ms) cur=${BUILD_POST_MS["$name:$t"]:-} ;;
           esac
           [ -n "$cur" ] || continue
           basev=$(jq -r --arg n "$name" --arg t "$t" --arg k "$metric" '.benchmarks[$n][$t].build[$k] // empty' "$BASELINE")

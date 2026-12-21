@@ -1,5 +1,5 @@
 -- host_env：宿主 Env 效应。每轮读一次 HOME（结果丢弃）并计数，输出循环次数。
--- wasm 宿主没有环境变量，envGetEnv 返回空串；native 返回真实值。
+-- native 宿主返回真实环境变量值。
 
 import Base.Effect.Kernel
 import Base.Effect.Env as EffEnv

@@ -4,7 +4,7 @@ import Base.Data.Nat as Nat
 import Base.Data.String
 import Base.Data.Maybe
 
--- 单个值的往返；拆出循环体，让 loop 保持直接尾调用（wasm 栈只占常量帧）。
+-- 单个值的往返；拆出循环体，让 loop 保持直接尾调用（栈只占常量帧）。
 step : Int -> Int
 step i =
   let
