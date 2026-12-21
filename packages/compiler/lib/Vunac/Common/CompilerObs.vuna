@@ -4,7 +4,7 @@
 -- 规范见 `docs/reference/tooling/observability.md`。
 --
 -- `Check a`（`OkC` / `ErrC`）的阶段跨度把「求值 + 构造 Check」整体放进 thunk 里，
--- 错误路径也照样写出带 `args.error` 的 `X` 事件。`Eff r` 的动作不能被纯跨度包住
+-- 错误路径也照样写出带 `args.error` 的 `X` 事件。`() ->{r} a` 的动作不能被纯跨度包住
 -- （执行发生在 runner 里），那些边界用 `vuna.mark.*` 瞬时标记记录（`obsMark`），
 -- 时间轴上是零宽度点。
 --
@@ -45,25 +45,25 @@ pushCleanup th = effPrim (\_ => prim_cleanupPush th)
 popCleanup : {r : Row} ->{ | r} Int
 popCleanup = effPrim (\_ => prim_cleanupPop 0)
 
-bracketLocal : {res : Type} -> {a : Type} -> {r : Row} -> Eff r res -> (res ->{ | r} Int) -> (res ->{ | r} a) ->{ | r} a
+bracketLocal : {res : Type} -> {a : Type} -> {r : Row} -> (() ->{ | r} res) -> (res ->{ | r} Int) -> (res ->{ | r} a) ->{ | r} a
 bracketLocal acquire release use =
   let
-    res = acquire
+    res = acquire ()
     _ = pushCleanup (\_ => runEff (release res))
     a = use res
     _ = popCleanup
     _ = release res
   in a
 
-finallyLocal : {a : Type} -> {r : Row} -> Eff r a -> Eff r Int ->{ | r} a
-finallyLocal comp cleanup = bracketLocal (pure 0) (\_ => cleanup) (\_ => comp)
+finallyLocal : {a : Type} -> {r : Row} -> (() ->{ | r} a) -> (() ->{ | r} Int) ->{ | r} a
+finallyLocal comp cleanup = bracketLocal (\_ => 0) (\_ => cleanup ()) (\_ => comp ())
 
--- | 包住一个 `Eff` 动作的跨度：begin → action → end，cleanup 保证 abort 路径也结束跨度。
-export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> Eff r a ->{ | r} a
+-- | 包住一个动作的跨度：begin → action → end，cleanup 保证 abort 路径也结束跨度。
+export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> (() ->{ | r} a) ->{ | r} a
 obsSpanEff name cat action =
   let
     tok = (@vuna@obs@spanBegin name cat)
-  in finallyLocal action (pure (@vuna@obs@spanEnd tok))
+  in finallyLocal action (\_ => @vuna@obs@spanEnd tok)
 
 -- | 开始采样：`mode` 为 `"cpu"` / `"mem"` / `"both"`，`intervalUs` 是采样间隔。
 export obsSampleStart : String -> Int -> Int
@@ -75,13 +75,13 @@ obsSampleStop n = @vuna@obs@sampleStop n
 
 -- | 入口自采样：`VUNA_OBS_SAMPLE` 非空时用 `obsSampleStart "" 0` / `obsSampleStop 0`
 -- 把整段主体括起来（空串与未设置都算关闭；`obsSampleStart` 在观测关闭时是空操作）。
-export withSample : {r : Row} -> Eff (EffLabel EnvOp :: r) a ->{EnvOp | r} a
+export withSample : {r : Row} -> (() ->{EnvOp | r} a) ->{EnvOp | r} a
 withSample action =
   let
     mode = readEnvVar EVObsSample
     wanted = mode /= ""
     _ = if wanted then (obsSampleStart "" 0) else 0
-    result = action
+    result = action ()
     _ = if wanted then (obsSampleStop 0) else 0
   in result
 
@@ -115,11 +115,11 @@ obsDefCheckAt minLevel name def f =
 export obsDefCheck : String -> String -> (Int -> Check a) -> Check a
 obsDefCheck name def f = obsDefCheckAt 2 name def f
 
--- | 带分类的 Effect 阶段标记（`Eff r` 边界用；零宽度 instant）。
+-- | 带分类的 Effect 阶段标记（`() ->{r} a` 边界用；零宽度 instant）。
 export obsMarkEff : {r : Row} -> String ->{ | r} Int
 obsMarkEff name = effPrim (\_ => obsMark name)
 
--- | `Eff r` 边界上的计数（`ph:"C"`，`args.value`）：用于缓存命中 / 落盘这类
+-- | `() ->{r} a` 边界上的计数（`ph:"C"`，`args.value`）：用于缓存命中 / 落盘这类
 -- 「发生了几次」的归因。关闭时与 `obsMarkEff` 同口径（一次 `Lazy.force` + 分支）。
 -- 实参 `v` 由调用方给常量，别传 O(n) 表达式（关闭时也不会跳过实参求值）。
 export obsCountEff : {r : Row} -> String -> Int ->{ | r} Int

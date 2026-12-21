@@ -101,8 +101,8 @@ simplifyChildren recs tail fuel (IrNatCase scrut fresh zero succ catch) =
     (simplifyAltM recs tail fuel succ)
     (simplifyAltM recs tail fuel catch)
 simplifyChildren recs tail fuel (IrConcatMany parts) = IrConcatMany (simplifyList recs fuel parts)
-simplifyChildren recs tail fuel (IrEffThunk fam ctor unitTy arity prim) =
-  IrEffThunk fam ctor unitTy arity (simplify recs False fuel prim)
+simplifyChildren recs tail fuel (IrActionThunk fam ctor unitTy arity prim) =
+  IrActionThunk fam ctor unitTy arity (simplify recs False fuel prim)
 
 simplifyList : List (String, List (Int, String)) -> Int -> List Ir -> List Ir
 simplifyList recs fuel [] = []
@@ -156,7 +156,7 @@ rewrite recs tail (IrIf _ _ _) = Nothing
 rewrite recs tail (IrCase _ _ _ _) = Nothing
 rewrite recs tail (IrNatCase _ _ _ _ _) = Nothing
 rewrite recs tail (IrConcatMany _) = Nothing
-rewrite recs tail (IrEffThunk _ _ _ _ _) = Nothing
+rewrite recs tail (IrActionThunk _ _ _ _ _) = Nothing
 
 -- | β：`(λx :: rest. body) arg`。
 --
@@ -317,8 +317,8 @@ subst b repl (IrNatCase scrut fresh zero succ catch) =
     (substAltM b repl succ)
     (substAltM b repl catch)
 subst b repl (IrConcatMany parts) = IrConcatMany (substList b repl parts)
-subst b repl (IrEffThunk fam ctor unitTy arity prim) =
-  IrEffThunk fam ctor unitTy arity (subst b repl prim)
+subst b repl (IrActionThunk fam ctor unitTy arity prim) =
+  IrActionThunk fam ctor unitTy arity (subst b repl prim)
 
 substList : IrBinder -> Ir -> List Ir -> List Ir
 substList b repl [] = []
@@ -370,7 +370,7 @@ usesBinder b (IrCase _ _ scrut alts) = usesBinder b scrut + usesBinderAlts b alt
 usesBinder b (IrNatCase scrut _ zero succ catch) =
   usesBinder b scrut + usesBinderAltM b zero + usesBinderAltM b succ + usesBinderAltM b catch
 usesBinder b (IrConcatMany parts) = usesBinderList b parts
-usesBinder b (IrEffThunk _ _ _ _ prim) = usesBinder b prim
+usesBinder b (IrActionThunk _ _ _ _ prim) = usesBinder b prim
 
 usesBinderList : IrBinder -> List Ir -> Int
 usesBinderList b [] = 0
@@ -433,4 +433,4 @@ isTotal ir =
       IrCase _ _ _ _ => False
       IrNatCase _ _ _ _ _ => False
       IrConcatMany _ => False
-      IrEffThunk _ _ _ _ _ => False
+      IrActionThunk _ _ _ _ _ => False

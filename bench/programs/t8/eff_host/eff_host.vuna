@@ -1,13 +1,13 @@
--- 效应基准：Console handler 的 answer 是 Eff（answer row），每轮额外发一个 Tick。
+-- 效应基准：Console handler 的 answer 是动作（answer row），每轮额外发一个 Tick。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 import Base.Data.Nat as Nat
 
 effect tick
   fun tick : Int -> Int
 
-loop : Nat -> Eff [ConsoleOp] Int
+loop : Nat -> (() ->{ConsoleOp} Int)
 loop 0 = pure 0
 loop (Succ m) =
   do
@@ -15,10 +15,10 @@ loop (Succ m) =
     y <- loop m
     pure (y + 1)
 
-ret : Int -> Eff [TickOp] Int
+ret : Int -> (() ->{TickOp} Int)
 ret a = pure a
 
-opH : (i : Type) -> (o : ConsoleOp i) -> (i -> Eff [TickOp] Int) -> Eff [TickOp] Int
+opH : (i : Type) -> (o : ConsoleOp i) -> (i -> (() ->{TickOp} Int)) -> (() ->{TickOp} Int)
 opH i (Print s) k =
   do
     _ <- perform (Tick 1)

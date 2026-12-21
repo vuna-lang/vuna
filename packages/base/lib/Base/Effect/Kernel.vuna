@@ -1,11 +1,11 @@
--- | 库级通用效应的核心：效应行 `Row`、抽象动作 `Eff r a`，以及一阶 handler 原语 `sendEffect` / `handleEffect`。
+-- | 库级通用效应的核心：效应行 `Row`、抽象动作 `() ->{r} a`，以及一阶 handler 原语 `sendEffect` / `handleEffect`。
 --
 -- 表示：行是 Type-1 数据，只存**效应标签**（`Type`），本身是擦除索引；行条目是
 -- `EffLabel f`（默认实例，`f : Type -> Type`，以结果类型为索引）或
 -- `EffTagged f "tag"`（显式实例 tag），运行时按 key 找到已安装的 handler。
 -- `mask @tag <action>`（编译器行减法）只在类型层删去该条目，不改变运行时表示；
 -- 同一 `(f, tag)` 的嵌套重复安装由精化器报 `TC_DuplicateEffectInstance`。
--- `Eff r a` 是不导出构造子的抽象动作，内部只是私有 dummy thunk——没有世界令牌，dummy
+-- `() ->{r} a` 是不导出构造子的抽象动作，内部只是私有 dummy thunk——没有世界令牌，dummy
 -- 参数只用于延迟执行。
 -- 续延由运行时提供（native 堆 handler 帧 / 库机器），语义是**一次性**：resume 两次由运行时
 -- 拒绝；需要静态 resume-once 的 handler 用 `handleEffectLin`（`LinFun`）。标签就是效应的
@@ -13,12 +13,12 @@
 --
 -- 边界：只支持一阶效应——op 是普通值，不包含子计算；高阶 / 作用域需求由具体效应模块
 -- 用嵌套 handler 实现（如 `Base.Effect.ScopedError`）。效应 wrapper 直接要求行里带
--- 对应条目（`Eff (EffLabel Op :: r)`），不再有成员证明；
+-- 对应条目（`() ->{Op | r} a`），不再有成员证明；
 -- `sendEffect` / `handleEffect` 是信任边界内的核心原语。handler 的结果行用 `rowRestrict`：
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
 module Base.Effect.Kernel where
 
-export import Prelude (Eff(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, effUnit, weaken, runThunk, runEff, joinEff, joinEffNilOuter, dropEffHead, weakenRow, raise)
+export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, effUnit, weaken, runThunk, runEff, joinEff, joinEffNilOuter, dropEffHead, weakenRow, raise)
 import Base.Class.Monad
 import Base.Container.HashMap as HashMap
 import Base.Data.Bool
@@ -34,7 +34,7 @@ import Base.Class.Num
 import Base.Class.Ord
 
 -- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key 是运行时 handler 路由键，op 是操作值；运行时按 keyId 找到 handler。这里按名字现算 id（源码层入口）；`sendEffectId` 是 lowering 之后的零哈希形式。
-export sendEffect : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (o : op) -> Eff r x
+export sendEffect : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (o : op) -> ( () ->{ | r} x )
 sendEffect e key o = sendEffectId e key (effectId key) o
 
 -- | 带实例 tag 的行条目：`f` 是 op 族，`tag` 是类型级实例名（`EffTagged ConsoleOp "mock"`）。
@@ -46,32 +46,32 @@ export data EffTagged : (Type -> Type) -> String -> Type where
 -- | 效应签名包装：把家族 `Type -> Type` 包成可作擦除量传递的值。类型级函数不能作显式实参，降级点只能经 `sigFn` 构造、在类型位置经 `sigOf` 取回。
 export data EffSig : Type 1 where
   -- | 包住结果索引族 `Type -> Type`。
-  MkEffSig : (f : Type -> Type) -> EffSig
+  MkSig : (f : Type -> Type) -> EffSig
 
 -- | 效应签名的构造入口：`handle`/`perform` 降级点只能经函数构造，不能直接引用构造子名。
 export sigFn : (f : Type -> Type) -> EffSig
-sigFn f = MkEffSig f
+sigFn f = MkSig f
 
 -- | 从包装里取出签名族：`sigOf sig i` 在类型位置按 `sig` 的族求值（NbE 归约）。
 export sigOf : (0 sig : EffSig) -> Type -> Type
-sigOf (MkEffSig f) = f
+sigOf (MkSig f) = f
 
 -- | 无实例名的 `perform` 降级目标：被发送的条目是 `EffLabel (sigOf sig)`。
-export performEffectLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {i : Type} -> (o : sigOf sig i) -> Eff (EffLabel (sigOf sig) :: r) i
+export performEffectLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {i : Type} -> (o : sigOf sig i) -> ( () ->{ | EffLabel (sigOf sig) :: r} i )
 performEffectLabel key sig o = sendEffectId (EffLabel (sigOf sig)) key (effectId key) o
 
 -- | 带实例 tag 的 `perform` 降级目标：行首条目 `e` 由调用方按 op 族与 tag 构造
 -- （`e = EffTagged (sigOf sig) tag`）；`e` 与 `sig` 的一致性由调用点保证。
-export performEffectTagged : (e : Type) -> (key : String) -> (0 sig : EffSig) -> {r : Row} -> {i : Type} -> (o : sigOf sig i) -> Eff (e :: r) i
+export performEffectTagged : (e : Type) -> (key : String) -> (0 sig : EffSig) -> {r : Row} -> {i : Type} -> (o : sigOf sig i) -> ( () ->{ | e :: r} i )
 performEffectTagged e key sig o = sendEffectId e key (effectId key) o
 
 -- | 核心 handler：`ret` 处理正常返回，`opH` 处理每个操作，结果行删除标签 `e`（`rowRestrict e r`）；key 必须与 `sendEffect` 匹配。
-export handleEffect : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (a -> b) -> h -> Eff r a -> Eff (rowRestrict e r) b
+export handleEffect : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (a -> b) -> h -> ( () ->{ | r} a ) -> ( () ->{ | rowRestrict e r} b )
 handleEffect e key ret opH comp = handleEffectId e key (effectId key) ret opH comp
 
 -- | 派发 id 版核心 handler。
 -- | 行首条目版核心 handler：`comp` 的行首就是被处理的标签，结果行直接是 `er`，不需要 `rowRestrict` 归约。用于 comp 的行尚未具体化的降级路径。
-export handleEffectAt : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (a -> b) -> h -> Eff (e :: er) a -> Eff er b
+export handleEffectAt : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (a -> b) -> h -> ( () ->{ | e :: er} a ) -> ( () ->{ | er} b )
 handleEffectAt e key ret opH comp = handleEffectAtId e key (effectId key) ret opH comp
 
 -- | 派发 id 版行首 handler。
@@ -104,11 +104,11 @@ discardLinFun k = @vuna@discardLinFun k
 -- | 线性版核心 handler：`opH` 接收一次性续延 `LinFun i b`，其余同 `handleEffect`。
 -- 普通 handler 用 `handleEffect`（续延是 `i -> b`，可丢弃/多射由运行时拒绝）；需要
 -- resume-once 静态保证的效应用这个入口。`LinFun` 运行时是裸函数，不需要适配器。
-export handleEffectLin : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRestrict e r) b
+export handleEffectLin : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> ( () ->{ | r} a ) -> ( () ->{ | rowRestrict e r} b )
 handleEffectLin e key ret opH comp = handleEffectLinId e key (effectId key) ret opH comp
 
 -- | 派发 id 版线性 handler。
-export handleEffectLinId : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> Eff r a -> Eff (rowRestrict e r) b
+export handleEffectLinId : (e : Type) -> {r : Row} -> {f : Type -> Type} -> {a : Type} -> {b : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> ((i : Type) -> (o : f i) -> (1 k : LinFun i b) -> b) -> ( () ->{ | r} a ) -> ( () ->{ | rowRestrict e r} b )
 handleEffectLinId e key keyId ret opH comp = handleEffectId e key keyId ret opH comp
 
 -- ---------------------------------------------------------------
@@ -117,37 +117,37 @@ handleEffectLinId e key keyId ret opH comp = handleEffectId e key keyId ret opH 
 -- `handle` 的降级点（`Elab/Term/Impl.handleCallExpr`）把效应签名 `Type -> Type` 当**值**传：类型级函数不能作显式实参（不标擦除则族名会进运行时），所以用 `EffSig` 包装 + 显式擦除量，由 `sigFn` 构造。
 -- 参数顺序是求解顺序的一部分：`comp` 在 `ret` 之前，先由 comp 解出 `a`，ret 体才不会被 Numeric 默认成 `Int`；`{w}` 放最后，`r` 已由 comp 解出，`rowRestrict` 的归约需要 label 当场解掉（`Vunac.Core.Eval.rowRestrictReduce`）。
 -- | 无实例名的 `handleWith`：被处理条目是 `EffLabel (sigOf sig)`。
-export handleWithLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: r) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff r b
+export handleWithLabel : (key : String) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: r} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> ( () ->{ | r} b )
 handleWithLabel key sig comp ret opH = handleWithAtLabel key sig comp ret opH
 
 -- | 派发 id 版 `handleWithLabel`。
-export handleWithLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: r) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff r b
+export handleWithLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: r} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> ( () ->{ | r} b )
 handleWithLabelId key keyId sig comp ret opH = handleWithAtLabelId key keyId sig comp ret opH
 
--- | 无实例名的行首 `handle`：`comp : Eff (EffLabel (sigOf sig) :: er) a`。
-export handleWithAtLabel : (key : String) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff er b
+-- | 无实例名的行首 `handle`：`comp : () ->{EffLabel (sigOf sig) | er} a`。
+export handleWithAtLabel : (key : String) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: er} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> ( () ->{ | er} b )
 handleWithAtLabel key sig comp ret opH = handleWithAtLabelId key (effectId key) sig comp ret opH
 
 -- | 派发 id 版 `handleWithAtLabel`。
-export handleWithAtLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (EffLabel (sigOf sig) :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff er b
+export handleWithAtLabelId : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: er} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> ( () ->{ | er} b )
 handleWithAtLabelId key keyId sig comp ret opH =
   handleEffectAtId (EffLabel (sigOf sig)) key keyId ret opH comp
 
 -- | 带实例 tag 的 `handleWith`：被处理条目是调用方给的 `e`（`e = EffTagged (sigOf sig) tag`）。
-export handleWithTagged : (e : Type) -> (key : String) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (e :: r) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff r b
+export handleWithTagged : (e : Type) -> (key : String) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | e :: r} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> ( () ->{ | r} b )
 handleWithTagged e key sig comp ret opH = handleWithAtTagged e key sig comp ret opH
 
 -- | 派发 id 版 `handleWithTagged`。
-export handleWithTaggedId : (e : Type) -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> Eff (e :: r) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff r b
+export handleWithTaggedId : (e : Type) -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | e :: r} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> ( () ->{ | r} b )
 handleWithTaggedId e key keyId sig comp ret opH = handleWithAtTaggedId e key keyId sig comp ret opH
 
--- | 带实例 tag 的行首 `handle`：`comp : Eff (e :: er) a`，结果行就是 `er`。
-export handleWithAtTagged : (e : Type) -> (key : String) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (e :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff er b
+-- | 带实例 tag 的行首 `handle`：`comp : () ->{e | er} a`，结果行就是 `er`。
+export handleWithAtTagged : (e : Type) -> (key : String) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | e :: er} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> ( () ->{ | er} b )
 handleWithAtTagged e key sig comp ret opH =
   handleWithAtTaggedId e key (effectId key) sig comp ret opH
 
 -- | 派发 id 版 `handleWithAtTagged`。
-export handleWithAtTaggedId : (e : Type) -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> Eff (e :: er) a -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> Eff er b
+export handleWithAtTaggedId : (e : Type) -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {er : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | e :: er} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) -> ( () ->{ | er} b )
 handleWithAtTaggedId e key keyId sig comp ret opH = handleEffectAtId e key keyId ret opH comp
 
 -- ---------------------------------------------------------------
@@ -156,14 +156,14 @@ handleWithAtTaggedId e key keyId sig comp ret opH = handleEffectAtId e key keyId
 -- | 通用 bracket：acquire → use → release。cleanup 由运行时 handler 的**退出钩子**驱动——use 里任意效应 abort（`Exn` throw、自定义 abort、调度器硬中止）都会在退出时执行 release；正常返回路径在带内 pop + release。边界：release 只能访问外层 handler、自身异常被吞，硬中止路径只能做无效应清理。
 -- | 机器 cleanup 登记：CPS lowering 把这两个入口改写成 Control 步骤
 -- （`MkPushCleanup`/`MkPopCleanup`），弹帧时按帧深度跑。类型层面的实现只是宿主原语。
-pushCleanup : {r : Row} -> (Int -> Int) -> Eff r Int
+pushCleanup : {r : Row} -> (Int -> Int) -> ( () ->{ | r} Int )
 pushCleanup th = effPrim (\_ => prim_cleanupPush th)
 
-popCleanup : {r : Row} -> Eff r Int
+popCleanup : {r : Row} -> ( () ->{ | r} Int )
 popCleanup = effPrim (\_ => prim_cleanupPop 0)
 
 -- | 资源获取/释放：`bracket acquire release use` 在 `use` 结束后执行 `release`。
-export bracket : {res : Type} -> {a : Type} -> {r : Row} -> Eff r res -> (res -> Eff r Int) -> (res -> Eff r a) -> Eff r a
+export bracket : {res : Type} -> {a : Type} -> {r : Row} -> ( () ->{ | r} res ) -> (res -> ( () ->{ | r} Int )) -> (res -> ( () ->{ | r} a )) -> ( () ->{ | r} a )
 bracket acquire release use =
   acquire >>= \res =>
     pushCleanup (\_ => runEff (release res)) >>= \_ =>
@@ -173,7 +173,7 @@ bracket acquire release use =
             pure a
 
 -- | `finally action cleanup`：action 正常返回 / 异常 / 其它效应 abort 都执行 cleanup，最后返回 action 的结果。等价于 `bracket (pure 0) (\_ => cleanup) (\_ => comp)`。
-export finally : {a : Type} -> {r : Row} -> Eff r a -> Eff r Int -> Eff r a
+export finally : {a : Type} -> {r : Row} -> ( () ->{ | r} a ) -> ( () ->{ | r} Int ) -> ( () ->{ | r} a )
 finally comp cleanup = bracket (pure 0) (\_ => cleanup) (\_ => comp)
 
 ObjTy : Type
@@ -557,7 +557,7 @@ unwind fuel st frame r =
     Nothing => finish fuel st frame r
 
 -- | 从链上摘掉一帧（保留它之后安装的帧）：弹帧不能只看 `framePrev`，
--- 因为 answer 是 Eff 的 handler 会在 inner 帧仍安装时先收口（wat 的链式弹法会连带丢掉）。
+-- 因为 answer 是动作的 handler 会在 inner 帧仍安装时先收口（wat 的链式弹法会连带丢掉）。
 removeFrame : Int -> Frame v -> Maybe (Frame v) -> Maybe (Frame v)
 removeFrame fuel f chain =
   if fuel <= 0 then

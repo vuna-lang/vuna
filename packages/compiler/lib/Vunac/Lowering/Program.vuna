@@ -255,7 +255,7 @@ lowerGlobalRef env name =
           Nothing => OkC (IrGlobal name)
 
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
--- 返回 Eff 的内建包成 thunk（`IrEffThunk`）；其余按值引用。
+-- 返回动作的内建包成 thunk（`IrActionThunk`）；其余按值引用。
 lowerIntrinsicRef : LwEnv -> Intrinsic -> Check Ir
 lowerIntrinsicRef env i =
   let
@@ -264,7 +264,7 @@ lowerIntrinsicRef env i =
     lowerBridgeGuard
       env
       sym
-      (IrEffThunk irEffTypeName irEffMkCtor effUnitTyIn (intrinsicArity i) (IrRt sym))
+      (IrActionThunk irActionTypeName irActionMkCtor actionUnitTyIn (intrinsicArity i) (IrRt sym))
   else
     lowerBridgeGuard env sym (IrRt sym)
 
@@ -281,8 +281,8 @@ lowerBridgeGuard env sym ir =
   else
     OkC ir
 
-effUnitTyIn : IrTy
-effUnitTyIn = IrTyData effUnitTypeName []
+actionUnitTyIn : IrTy
+actionUnitTyIn = IrTyData actionUnitTypeName []
 
 -- 多参数 lambda 链合并。
 -- 擦除 binder 只占 de Bruijn 位置、不作为运行时参数。
@@ -393,8 +393,8 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
           Just t =>
             case annotTyOf env envB t of
               Just ty => Just ty
-              -- 族实参不可命名（类型变量、擦除占位）时仍要留下「结果是 Eff」这一位：
-              -- 机器化 CPS 只按它判定 `a -> Eff r b`（见 Ir.Cps.isEffResultTy）。
+              -- 族实参不可命名（类型变量、擦除占位）时仍要留下「结果是动作」这一位：
+              -- 机器化 CPS 只按它判定 `a -> () ->{r} b`（见 Ir.Cps.isEffResultTy）。
               Nothing => effResultTyOf t
     in Vunac.Common.Check.bind (lowerTermFuel (fuel - 1) env stIds envB inner) (
         \p =>
@@ -458,11 +458,11 @@ sigArrowTys fuel ty =
           Just rest => Just (dom :: rest)
       _ => Just []
 
--- | 结果类型不可命名时的族身份：只认 `Eff`（实体是数据族，运行时类型实参无用途）。
+-- | 结果类型不可命名时的族身份：只认 动作（实体是数据族，运行时类型实参无用途）。
 effResultTyOf : Term -> Maybe IrTy
 effResultTyOf t =
   case headGlobalOf t of
-    Just g => if g == effTypeName then Just (IrTyAction IrTyOpaque) else Nothing
+    Just g => if g == actionTypeName then Just (IrTyAction IrTyOpaque) else Nothing
     Nothing => Nothing
 
 headGlobalOf : Term -> Maybe String
@@ -511,12 +511,12 @@ bindersOfParamsHint env outer hints id (p :: rest) =
   in (b :: firstOf tail, secondOf tail)
 
 -- ---------------------------------------------------------------
--- 已知字典的 class 投影内联（Eff 的 thunk builder）
+-- 已知字典的 class 投影内联（动作的 thunk builder）
 -- ---------------------------------------------------------------
 -- `Monad.>>=` / `Applicative.pure` 等投影在 lowering 里是 `TApp (TGlobal p) dict …`：
 -- 字典 `dict` 是程序级的 `TGlobal`，体是 `\tele => \ctx => TCon MkDict fields`。
--- 把字段直接应用到方法实参，`>>=` 的 `MkEff`/`case` 就变成 caller 里可见的语法树，
--- 供 Eff 融合（`Ir.Direct`）消掉每个 bind/pure 的闭包。
+-- 把字段直接应用到方法实参，`>>=` 的 `MkAction`/`case` 就变成 caller 里可见的语法树，
+-- 供 动作融合（`Ir.Direct`）消掉每个 bind/pure 的闭包。
 peelLams : Term -> Term
 peelLams (TLam _ _ _ _ body) = peelLams body
 peelLams t = t
@@ -570,7 +570,7 @@ foldAppTerm f (p :: rest) = foldAppTerm (TApp f (firstOf p) (secondOf p) spanEmp
 isEffBuilder : Term -> Bool
 isEffBuilder field =
   case conHeadOf $ peelLams $ stripEraseHead field of
-    Just c => c == effMkCtor
+    Just c => c == actionMkCtor
     Nothing => False
 
 dictFieldOf : LwEnv -> String -> String -> Int -> Maybe Term
@@ -611,7 +611,7 @@ dictNameOf (TGlobal d) = Just d
 dictNameOf (TApp f _ r _sp) = if rigIsErased r then dictNameOf f else Nothing
 dictNameOf _ = Nothing
 
--- | 投影调用 `p dict a…` → 字典字段应用（只在字段是 `Eff` thunk builder 时触发）。
+-- | 投影调用 `p dict a…` → 字典字段应用（只在字段是 Action thunk builder 时触发）。
 effFieldAppIn : LwEnv -> Term -> Maybe Term
 effFieldAppIn env t =
   case flattenAppSpine t of
@@ -1009,8 +1009,8 @@ lowerConAppFinish : LwEnv -> LwSt -> List IrBinder -> String -> String -> List (
 lowerConAppFinish env st binders family c args runtimeArgs irs =
   let
     runtimeFamily0 = recordRuntimeFamilyOf env family
-    runtimeFamily = if c == effMkCtor then irEffTypeName else runtimeFamily0
-    ctorName = if c == effMkCtor then irEffMkCtor else if isStructFamilyName runtimeFamily0 then runtimeFamily0 else c
+    runtimeFamily = if c == actionMkCtor then irActionTypeName else runtimeFamily0
+    ctorName = if c == actionMkCtor then irActionMkCtor else if isStructFamilyName runtimeFamily0 then runtimeFamily0 else c
   in Vunac.Common.Check.bind (recordArgsInLayout env family irs) (
       \irs2 =>
         Vunac.Common.Check.bind (recordTermsInLayout env family runtimeArgs) (
@@ -1303,8 +1303,8 @@ lowerArmFuel fuel env scrutTy st outer alt =
                       typed = typedPats argTys (aePatsOf bound)
                       bound2 = retagAltEnv bound typed
                       runtimeFamily0 = recordRuntimeFamilyOf env family
-                      runtimeFamily = if caseAltName alt == effMkCtor then irEffTypeName else runtimeFamily0
-                      runtimeCtor = if caseAltName alt == effMkCtor then irEffMkCtor else if isStructFamilyName runtimeFamily0 then runtimeFamily0 else caseAltName alt
+                      runtimeFamily = if caseAltName alt == actionMkCtor then irActionTypeName else runtimeFamily0
+                      runtimeCtor = if caseAltName alt == actionMkCtor then irActionMkCtor else if isStructFamilyName runtimeFamily0 then runtimeFamily0 else caseAltName alt
                     in Vunac.Common.Check.bind (recordAltBindersInLayout env family typed) (
                         \altBinders =>
                           Vunac.Common.Check.bind (lowerArmBodyFuel (fuel - 1) env bound2 (caseAltBody alt)) (
@@ -1934,8 +1934,8 @@ ivarBound env (ICell e) = ivarBound env e
 ivarBound env (IMArray e) = ivarBound env e
 ivarBound env (IMDynArray e) = ivarBound env e
 ivarBound env IMBuffer = True
-ivarBound env (IEff e) = ivarBound env e
-ivarBound env (IEffHost e) = ivarBound env e
+ivarBound env (IAction e) = ivarBound env e
+ivarBound env (IActionHost e) = ivarBound env e
 ivarBound env (IFun a b) = ivarBound env a && ivarBound env b
 ivarBound env (IFun1 a b) = ivarBound env a && ivarBound env b
 ivarBound env (ILinFun a b) = ivarBound env a && ivarBound env b

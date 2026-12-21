@@ -61,7 +61,7 @@ import Vunac.Elab.Types
 -- ---------------------------------------------------------------
 -- 效果辅助
 -- ---------------------------------------------------------------
--- 「逐项执行并收集 / 拼接」是 `Base.Walk` 的三个 Eff 列表工具（`mapEff` / `mapMaybeEff` /
+-- 「逐项执行并收集 / 拼接」是 `Base.Walk` 的三个 效果列表工具（`mapEff` / `mapMaybeEff` /
 -- `concatMapEff`）；这里不再各留一份同形实现。
 
 -- | `vuna elab` 的检查面。多个 flag 可叠加；CLI 默认只开 `--lib`。
@@ -407,8 +407,8 @@ ifaceModsWithRaw _pkgs mods0 =
     srcTbl = srcTblOf mods
   in map (withAddr srcTbl) mods
 
--- | 闭包扫描（读源 + 分配地址）的唯一 Eff 边界：进入 / 退出各打一个零宽度的
--- `vuna.iface.compute` 标记（`Eff` 动作不能被纯跨度包住）。check 与工具路径都经过这里，
+-- | 闭包扫描（读源 + 分配地址）的唯一 动作边界：进入 / 退出各打一个零宽度的
+-- `vuna.iface.compute` 标记（动作不能被纯跨度包住）。check 与工具路径都经过这里，
 -- 标记随扫描走，不再只挂在 `ifaceModsEff` 这一个入口上。
 scanClosureModsEff : {r : Row} -> PackageContext -> List ClosurePkg ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (List ClosureMod, Int)
 scanClosureModsEff ctx pkgs =
@@ -869,7 +869,7 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
       else
           let
             parts = summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
-          in checkAndShadowWithCleanPackage memo ctx (Just mods) (firstOf parts) $ pure $ secondOf parts
+          in checkAndShadowWithCleanPackage memo ctx (Just mods) (firstOf parts) (\_ => pure (secondOf parts))
     _ = case r of
       OkC (_, _, units) => memoReleaseCheckedEff memo ctx mods units
       ErrC _ => pure ()
@@ -958,7 +958,7 @@ fullCheckTarget memo raw ctx target =
     _ = log! "debug" "cache-path=full"
   in let
     mods = shadowClosureMods raw ctx
-  in checkAndShadowWithCleanPackage memo ctx mods [] (dtCheckTargetParts ctx target)
+  in checkAndShadowWithCleanPackage memo ctx mods [] (\_ => dtCheckTargetParts ctx target)
 
 -- `VUNA_ELAB_FULL=1`：强制全量精化（接口摘要路径的排障开关；默认关闭）。
 elabFullRequested : {r : Row} ->{EnvOp | r} Bool
@@ -1216,9 +1216,9 @@ writeIfaceShadowGo memo ctx checked pre clean =
   else if not (shadowAllowed ctx) then
     pure (OkC [])
   else
-      -- 包状态根先落定：包目录不可写时回退到用户缓存根（`StateDir.pkgStateDirEff`）。
+      -- 包状态根先落定：包目录不可写时回退到用户缓存根（`StateDir.pkgStateDirAction`）。
     let
-      _ = ensurePkgStateDirEff (contextDir ctx)
+      _ = ensurePkgStateDirAction (contextDir ctx)
     in let
         _ = log! "info" "iface-shadow-start"
         -- 闭包只算一次：让 `depElabUnitKeyTable` 自己再跑一遍 `ifaceModsEff`（那是「读全部源文件
@@ -1269,7 +1269,7 @@ writeIfaceShadowGo memo ctx checked pre clean =
                         _ = log! "debug" "iface-skip partial closure=${length own} required=${length required} covered=${length modules} missing=${join "," unwritten}"
                       in (OkC [])
                   else
-                      -- 接口写边界：`Eff` 动作，标记而非跨度；`vuna.counter.cache.write` 不是
+                      -- 接口写边界：动作，标记而非跨度；`vuna.counter.cache.write` 不是
                       -- 词汇表里的名字（只有 `vuna.cache.write`，且它是保留的 span 名而不是计数名的
                       -- 样子），所以这里只打标记 + 保留既有 `iface-write=…` 文本行的四段 ms：
                       -- 阶段拆分靠文本行，结构化只报「写发生了」。
@@ -1296,10 +1296,10 @@ missingNamesOf (m :: rest) written =
 -- | `clean` 是本次检查实际复用（没有重新精化）的模块接口。写回时必须把它们排除：
 -- 增量检查的 `CheckedPackage` 只含脏模块的 Core / prepared 数据，按全量写回会用
 -- 空载荷覆盖同地址的完整 iface。`wantWarnings` 时调用方传空列表（这些模块被强制重算）。
-checkAndShadowWithCleanPackage : {r : Row} -> MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> List ElabUnit -> Eff (EffLabel FsOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: MutOp :: r) (Check (List Diagnostic, CheckedPackage)) ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, CheckedPackage, List ElabUnit))
+checkAndShadowWithCleanPackage : {r : Row} -> MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> List ElabUnit -> (() ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, CheckedPackage)) ) ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, CheckedPackage, List ElabUnit))
 checkAndShadowWithCleanPackage memo ctx pre clean checked =
   let
-    checkedR = checked
+    checkedR = checked ()
   in case checkedR of
       ErrC e => pure (ErrC e)
       OkC pr =>

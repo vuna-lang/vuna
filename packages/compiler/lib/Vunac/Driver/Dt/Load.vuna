@@ -67,7 +67,7 @@ dtLoad ctx entry =
 
 -- | 接口摘要：加载 + resolve 并保留模块归属（入口 / 库包两条入口）。
 --
--- 阶段边界用**瞬时标记**（`vuna.load` / `vuna.resolve`）：`loadProject*` 是 `Eff` 动作，
+-- 阶段边界用**瞬时标记**（`vuna.load` / `vuna.resolve`）：`loadProject*` 是动作，
 -- 不能被纯跨度包住（执行发生在 runner 里），时间轴上只能是零宽度点（规范 §2）；
 -- 与 `log!` 文本行并存（文本行是既有口径，case 会 grep 它）。
 export dtLoadParts : {r : Row} -> PackageContext -> CheckTarget ->{FsOp, EnvOp, ProcessOp | r} (Check ResolvedProject)

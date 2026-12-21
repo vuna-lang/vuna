@@ -126,10 +126,10 @@ canonIr next env ir =
       let
         (parts2, n1) = canonIrs next env parts
       in (IrConcatMany parts2, n1)
-    IrEffThunk fam ctor unitTy arity prim =>
+    IrActionThunk fam ctor unitTy arity prim =>
       let
         (prim2, n1) = canonIr next env prim
-      in (IrEffThunk fam ctor unitTy arity prim2, n1)
+      in (IrActionThunk fam ctor unitTy arity prim2, n1)
 
 -- | 列表遍历（共享同一编号空间）。
 canonIrs : Int -> HashMap Int IrBinder -> List Ir -> (List Ir, Int)

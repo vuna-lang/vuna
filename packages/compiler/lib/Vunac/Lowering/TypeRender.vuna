@@ -65,7 +65,7 @@ renderStructTyFuel fuel levels table defs dataTbl rowVal =
 
 renderTyGlobal : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> String -> List Value -> IrTy
 renderTyGlobal fuel levels table defs dataTbl g sp =
-  if g == effTypeName then
+  if g == actionTypeName then
     IrTyAction IrTyOpaque
   else if g == structTypeName then
     case sp of
@@ -152,14 +152,13 @@ renderPiTyFuel fuel levels table defs dataTbl lvl v =
       VPi name _implicit rig row dom clo =>
         let
           next0 = applyClosure clo $ VNeutral $ NVar name lvl []
-          -- 阶段一内核仍沿用动作 thunk 协议：`A ->{r} B` 在 IR 里按
-          -- `A -> Eff r B` 标注，Direct/CPS/Evidence 才能识别动作返回。
-          -- BOOTSTRAP-TODO(0.1.0-alpha.21): 换成语义化的 IR 动作表示后删除。
+          -- 箭头行函数在 IR 里以 `IrTyAction` 标注返回动作边界，
+          -- Direct/CPS/Evidence 据此识别动作返回。
           next =
             if rowIsEmptyVal row then
               next0
             else
-              VNeutral (NGlobal effTypeName [row, next0])
+              VNeutral (NGlobal actionTypeName [row, next0])
         in if rigIsErased rig then renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next else IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next)
       _ => renderTyFuel fuel levels table defs dataTbl v
 
@@ -192,7 +191,7 @@ renderFieldTy levels table defs dataTbl lvl (VNeutral n) slot =
             case reprTyIr g of
               Just t => OkC (t, slot)
               Nothing =>
-                if g == effTypeName then
+                if g == actionTypeName then
                   OkC (IrTyAction IrTyOpaque, slot)
                 else if HashMap.member g dataTbl then
                   OkC
@@ -347,7 +346,7 @@ annotTyOfFuel fuel dflt env binders t =
                   if rowTermIsEmpty row then
                     cod
                   else
-                    TApp (TApp (TGlobal effTypeName) (shift 0 1 row) Rig0 spanEmpty) cod Rig0 spanEmpty
+                    TApp (TApp (TGlobal actionTypeName) (shift 0 1 row) Rig0 spanEmpty) cod Rig0 spanEmpty
               in case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) codWrapped of
                    Nothing => Nothing
                    Just codTy => Just (IrTyFun domTy codTy)
@@ -367,7 +366,7 @@ annotConTy fuel dflt env c args =
     case HashMap.lookup c env.lwCtors of
       Nothing => dflt
       Just (family, _) =>
-        if family == effTypeName then
+        if family == actionTypeName then
           Just (IrTyAction IrTyOpaque)
         else
           case reprTyIr family of
@@ -447,7 +446,7 @@ annotHeadTy fuel dflt env binders g args =
           [] => Just t
           _ => dflt
       Nothing =>
-        if g == effTypeName then
+        if g == actionTypeName then
           Just (IrTyAction IrTyOpaque)
         else if HashMap.member g env.lwDataTbl then
           case annotFamilyArgs (fuel - 1) dflt env binders (lookupTyParamsIn env.lwTyParams g) args of
@@ -662,16 +661,16 @@ countRuntimeArgs ((_, rig) :: rest) =
   if rigIsErased rig then countRuntimeArgs rest else 1 + countRuntimeArgs rest
 
 -- ---------------------------------------------------------------
--- Eff 返回类型的 arity（`Ir.Direct` 的 `__direct` 双发射判据）
+-- 动作返回类型的 arity（`Ir.Direct` 的 `__direct` 双发射判据）
 -- ---------------------------------------------------------------
 --
--- 剥掉 `TPi` 前缀层、只数非擦除 binder，并要求最终的头是 Eff 族
--- （`TGlobal` / `TRecord` 或其应用）。不是 Eff 返回则 `Nothing`。
+-- 剥掉 `TPi` 前缀层、只数非擦除 binder，并要求最终的头是 Action 族
+-- （`TGlobal` / `TRecord` 或其应用）。不是动作返回则 `Nothing`。
 -- 判据读的是 Core 的项形状，所以只能在 Lowering 里。
 effArityHeadTy : Term -> Bool
-effArityHeadTy (TGlobal g) = g == effTypeName
+effArityHeadTy (TGlobal g) = g == actionTypeName
 effArityHeadTy (TApp f _ _ _sp) = effArityHeadTy f
-effArityHeadTy (TRecord g _) = g == effTypeName
+effArityHeadTy (TRecord g _) = g == actionTypeName
 effArityHeadTy _ = False
 
 rowTermIsEmpty : Term -> Bool

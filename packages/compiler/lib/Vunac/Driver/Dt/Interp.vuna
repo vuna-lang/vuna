@@ -4,7 +4,7 @@
 -- 路径上调用；`vuna test` 用 `mainInfoOfDefs` 决定执行方式（纯 main 走求值，动作 main
 -- 走编译 + 运行）。
 --
--- interp 是**纯**的：只归约，不执行效果。动作 main（`Eff` 行）在这里一律报错，
+-- interp 是**纯**的：只归约，不执行效果。动作 main（动作行）在这里一律报错，
 -- 而不是「尝试归约、卡住才报错」——后者会把效果静默丢弃（`do consolePrint "hi";
 -- pure 7` 也会算出一个值），对用户是误导。
 module Vunac.Driver.Dt.Interp where
@@ -40,7 +40,7 @@ lookupMainKind : String -> List (String, String) -> Maybe String
 lookupMainKind g [] = Nothing
 lookupMainKind g (p :: rest) = if firstOf p == g then Just (secondOf p) else lookupMainKind g rest
 
--- | main 的类别 + 行里的内建宿主标签（声明顺序；非 `Eff` main 为空表）。
+-- | main 的类别 + 行里的内建宿主标签（声明顺序；非动作 main 为空表）。
 -- 标签来自入口 lowering 的同一份提取（`Lowering.Entry.mainRowTags`），与 entry 预装
 -- handler 的口径一致。
 export newtype MainInfo(..) where
@@ -59,8 +59,8 @@ mainInfoOfDefs entry entryMain defs =
   case findMainDef entryMain defs of
     Nothing => cgErr0At (Span entry 1 1 1 1 0 0) NoMain
     Just mainDef =>
-      if mainActionKind (dtDefType mainDef) == "Eff" then
-        OkC $ MainInfo "Eff" $ mainRowTags (defTableOf defs) $ dtDefType mainDef
+      if mainActionKind (dtDefType mainDef) == "Action" then
+        OkC $ MainInfo "Action" $ mainRowTags (defTableOf defs) $ dtDefType mainDef
       else
         case force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel $ eval [] $ dtDefType mainDef of
           VNeutral n =>
@@ -93,7 +93,7 @@ evalDtMain program = evalDtMainCore program
 -- 核心求值器对 `main` 的求值边界（含 Float）：
 --   - 纯 `main : Int/Nat/String/Bool/Float`：核心求值并展示值（Float 用
 --     `string_of_float` 规范文本，与产物一致）；
---   - `main : Eff [] a`：**一律报错**。效果程序只走 compile + 运行。
+--   - `main : () ->{} a` 等动作入口：**一律报错**。效果程序只走 compile + 运行。
 evalDtMainCore : DtProgram -> Check String
 evalDtMainCore program =
   case program.dtProgEntryMain of
@@ -149,11 +149,11 @@ stuckText v =
     s = showValueAt 6 v
   in if strLength s > 300 then substring 0 300 s ++ "…" else s
 
--- | main 的动作层类别："Eff"（行已处理干净的 Eff 入口）/ ""（纯 main）。
+-- | main 的动作层类别："Action"（行已处理干净的动作入口）/ ""（纯 main）。
 mainActionKind : Term -> String
 mainActionKind (TApp (TApp fn row _ _sp) _ _ _sp2) =
   case fn of
-    TGlobal g => if g == effTypeName then "Eff" else ""
+    TGlobal g => if g == actionTypeName then "Action" else ""
     _ => ""
 mainActionKind _ = ""
 

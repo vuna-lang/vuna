@@ -951,7 +951,7 @@ maskTagOperand _ = Nothing
 
 -- 由 op 的类型值构造降级调用表达式：`performEffect <n=洞> "<key>" <sig> <op>`。
 -- 效应签名 `sig` 包住 op 族（按显式参数个数 k 补洞：`ConsoleOp` k=0、`StateOp` k=1），
--- 结果类型由 op 的索引决定（`o : sigOf sig i` ⇒ `Eff r i`）。
+-- 结果类型由 op 的索引决定（`o : sigOf sig i` ⇒ `() ->{r} i`）。
 -- 纯函数（不递归、不调精化器），避免把大段逻辑塞进 inferEFuel 体内。
 performCallExpr : List (String, Term) -> Ec -> Value -> Expr -> Span -> Check Expr
 performCallExpr globals ec opTy op sp =
@@ -1046,8 +1046,8 @@ inferPerformAmbientFuel fuel globals ctx ec op expected sp =
                 )
       )
 
--- | 期望是 `Eff` 行时，判断 `effect` 生成的 sender 调用能否改写成未注解 `perform`：
--- sender 的签名形如 `{params…} -> {r : Row} -> args -> Eff (EffLabel (<Family …>) :: r) R`，
+-- | 期望是动作行时，判断 `effect` 生成的 sender 调用能否改写成未注解 `perform`：
+-- sender 的签名形如 `{params…} -> {r : Row} -> args -> () ->{<Family …> | r} R`，
 -- 且该族的构造子名 = sender 短名首字母大写（与 `Loader.Effects` 展开一致）。
 -- 只有在期望行里该族最近的条目是 `EffTagged` 时才改写；默认实例保持原调用。
 senderCtorNameOf : Ec -> String -> String -> Maybe String
@@ -1206,7 +1206,7 @@ withOperand _ = Nothing
 
 -- | 一等 handler 的两个糖标记（在 `with` / `handle` / `perform` 之前分派）：
 --   * `handler` 值 `@vuna@handler [ret, opH]` → `\comp -> @vuna@handle [comp, ret, opH]`：
---     `handleWith*` 的部分应用，类型是普通函数值 `Eff (EffLabel F :: r) a -> Eff r b`，
+--     `handleWith*` 的部分应用，类型是普通函数值 `() ->{F | r} a -> () ->{r} b`，
 --     隐式 `r` / `a` / `b` 按使用点实例化，不需要 rank-2；
 --   * `with <handler>` `@vuna@with@h [h, body]` → `EApp h [body]`：普通应用。
 -- 两个产物都回到现有 handle / 应用路径，族 / 穷尽性 / 行删除 / 降级 / 运行时不变。
@@ -1628,9 +1628,9 @@ rowSubtractEntry ec entry row =
     Nothing => Nothing
     Just shape => Just (rowPrepend (rowRemoveEntry ec entry (rowEntries shape)) (rowTailValueOf (rowTail shape)))
 
--- | 构造 `Eff row result` 类型值。
+-- | 构造 `() ->{row} result` 类型值。
 effTypeValueOf : Value -> Value -> Value
-effTypeValueOf row result = VNeutral (NGlobal effTypeName [row, result])
+effTypeValueOf row result = VNeutral (NGlobal actionTypeName [row, result])
 
 -- | 重复实例检查：检查带 tag 的 handler 时，期望结果行里不能再出现同一个
 -- `EffTagged F tag`（内层 handler 的结果行恢复外层被处理的条目 = 同 tag 嵌套重复）。
@@ -1658,7 +1658,7 @@ handleTaggedFamilyOf globals ec opH sp =
     _ => icInternal "malformed handle marker"
 
 -- | `mask @tag <action>` 的 check 路径：期望行里找带该 tag 的 `EffTagged` 条目，
--- 删掉该条目后按更小的行检查 action，结果仍交回原来的 `Eff r a`（运行时行擦除恒等）。
+-- 删掉该条目后按更小的行检查 action，结果仍交回原来的 `() ->{r} a`（运行时行擦除恒等）。
 checkMaskTaggedFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> Span -> Value -> Check (Term, Ec)
 checkMaskTaggedFuel fuel globals ctx ec tag body sp expected =
   if fuel <= 0 then
@@ -2570,10 +2570,9 @@ export inferPiFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -
 inferPiFuel fuel globals ctx ec name implicit qty dom cod sp =
   inferPiRowFuel fuel globals ctx ec name implicit qty emptyRowTerm Nothing dom cod sp
 
--- | Pi 余域的类型检查：兼容 `{r : Row} ->{F | r} B`（箭头行直接跟在 Pi binder 后）：
--- 行与体都在 binder 内（`ctx` 已含该 binder）精化，结果仍是 `Eff row body`。
--- 此时 `row` 可能引用 binder，不能塞进 TPi 的擦除 row 字段（它在 binder 外求值）。
--- BOOTSTRAP-TODO(0.1.0-alpha.21): 零参箭头行也改直接余域后删除此过渡。
+-- | Pi 余域的类型检查：`{r : Row} ->{F | r} B`（箭头行直接跟在 Pi binder 后）。
+-- 行与体都在 binder 内（`ctx` 已含该 binder）精化，结果是隐藏动作类型 `Action row body`；
+-- `row` 可能引用 binder，不能塞进 TPi 的外层擦除 row 字段。
 checkPiCodFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Span -> Check (Term, Level, Ec)
 checkPiCodFuel fuel globals ctx ec cod sp =
   case arrowRowParts cod of
@@ -2588,14 +2587,14 @@ checkPiCodFuel fuel globals ctx ec cod sp =
                       case pt of
                         (bodyTerm, bodySort, ec2) =>
                           if levelEq bodySort levelZero then
-                            OkC (TApp (TApp (TGlobal effTypeName) rowTerm Rig0 sp) bodyTerm Rig0 sp, levelZero, ec2)
+                            OkC (TApp (TApp (TGlobal actionTypeName) rowTerm Rig0 sp) bodyTerm Rig0 sp, levelZero, ec2)
                           else tcTypeMismatch sp (showValue (VType levelZero)) (showValue (VType bodySort))
                   )
         )
 
 -- | Pi 精化。`rowTerm` 是 `TPi` 的擦除 row 字段；
 -- `effRow` 给出箭头行的效应：同时写入 Pi 的 row 字段，并在过渡表示下把余域精化成
--- `Eff r cod`（运行时仍是动作值），供 checking 侧识别 direct-style 函数体。
+-- `() ->{r} cod`（运行时仍是动作值），供 checking 侧识别 direct-style 函数体。
 export inferPiRowFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Bool -> Maybe Qty -> Term -> Maybe Term -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
 inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
   if fuel <= 0 then
@@ -2632,10 +2631,9 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                             piRig = if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty
                           in case effRow of
                             Nothing =>
-                              -- 零参箭头行余域仍是内核动作 `Eff`（见 checkPiCodFuel），
-                              -- 不需要用 marker row 激活 direct 检查。
+                              -- 零参箭头行余域已折成隐藏动作类型 `Action`（见 checkPiCodFuel）。
                               OkC (TPi name implicit piRig rowTerm domTerm codTerm, VType (levelMax domSort codSort), ec2)
-                            -- `Eff : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
+                            -- `Action : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
                             Just r =>
                               if levelEq codSort levelZero then
                                 Vunac.Common.Check.bind (checkEffRowValue ec2 sp (evalCtx ctx r)) (
@@ -2650,14 +2648,30 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
       )
 
 -- | 匿名箭头：codomain 上的 `@vuna@arrow@row` 标记给出效应行；没有标记时是普通 Pi。
--- 显式空行 `{}` 与不写行等价（余域不加 `Eff` 层），也不参与位置检查。
+-- `() ->{r} a` 是动作值边界：统一构造为隐藏的动作类型 `Action r a`（源码不写类型名）。
 inferArrowFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
 inferArrowFuel fuel globals ctx ec dom cod sp =
   case arrowRowParts cod of
     Nothing =>
       inferPiRowFuel (fuel - 1) globals ctx ec "_" False Nothing emptyRowTerm Nothing dom cod sp
     Just (rowExpr, body) =>
-      if emptyRowSurface rowExpr then
+      if isUnitTypeExpr dom then
+        Vunac.Common.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx ec rowExpr body) (
+            \p =>
+              case p of
+                (rowTerm, ec1) =>
+                  Vunac.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec1 body) (
+                      \pt =>
+                        case pt of
+                          (bodyTerm, bodySort, ec2) =>
+                            if levelEq bodySort levelZero then
+                              let
+                                term = TApp (TApp (TGlobal actionTypeName) rowTerm Rig0 sp) bodyTerm Rig0 sp
+                              in OkC (term, VType levelZero, ec2)
+                            else tcTypeMismatch sp (showValue (VType levelZero)) (showValue (VType bodySort))
+                    )
+          )
+      else if emptyRowSurface rowExpr then
         inferPiRowFuel (fuel - 1) globals ctx ec "_" False Nothing emptyRowTerm Nothing dom body sp
       else
         Vunac.Common.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx ec rowExpr body) (
@@ -2665,6 +2679,23 @@ inferArrowFuel fuel globals ctx ec dom cod sp =
               case p of
                 (rowTerm, ec1) => inferPiRowFuel (fuel - 1) globals ctx ec1 "_" False Nothing emptyRowTerm (Just rowTerm) dom body sp
           )
+
+isUnitTypeExpr : Expr -> Bool
+isUnitTypeExpr (EVar n _) = n == unitTypeName || n == "Unit" || lastSeg n == "MkUnit"
+isUnitTypeExpr _ = False
+
+actionRowAndResult : Value -> Maybe (Value, Value)
+actionRowAndResult (VNeutral (NGlobal g (r :: a :: _))) =
+  if g == actionTypeName then Just (r, a) else Nothing
+actionRowAndResult _ = Nothing
+
+isUnitActionCallArgs : List Expr -> Bool
+isUnitActionCallArgs [EVar n _] = lastSeg n == "MkUnit" || n == unitCtorName
+isUnitActionCallArgs _ = False
+
+isUnitActionCallTy : Value -> Bool
+isUnitActionCallTy (VNeutral (NGlobal g [_row, _res])) = g == actionTypeName
+isUnitActionCallTy _ = False
 
 -- | 行表达式是否是显式空行（`{}`；闭集合的空尾）。
 emptyRowSurface : Expr -> Bool
@@ -2681,12 +2712,20 @@ isArrowSurface (EPi _ _ _ _ _ _) = True
 isArrowSurface _ = False
 
 -- | 箭头效应行的共同入口：先查位置（行只能写在最后一个箭头上），再按 `Row` 展开行表达式。
+-- 返回动作值的箭头行（`A ->{r} (() ->{s} B)`）允许出现在非末位：内层就是动作值边界。
 elabArrowRowFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Check (Term, Ec)
 elabArrowRowFuel fuel globals ctx ec rowExpr body =
-  if isArrowSurface body then
+  if isArrowSurface body && not (isActionArrowSurface body) then
     tcErr0 (exprSpan rowExpr) EffectArrowPlacement
   else
     arrowRowTermFuel fuel globals ctx ec rowExpr
+
+isActionArrowSurface : Expr -> Bool
+isActionArrowSurface (EApp (EVar "->" _) [_dom, cod] _) =
+  case arrowRowParts cod of
+    Just _ => True
+    Nothing => False
+isActionArrowSurface _ = False
 
 -- | 箭头效应行的精化：按 `Row` 期望族展开行表达式（裸标签包成 `EffLabel`），
 -- 再按 `Row` 检查。开行尾的尾变量同样按 `Row` 检查（kind 不对报现有不匹配诊断）；
@@ -3089,7 +3128,7 @@ goalSpanOf maybeSp fallback =
     Just s => s
     Nothing => fallback
 
--- | 应用消费箭头行后，把累积的非空行并成一个动作类型 `Eff rows result`。
+-- | 应用消费箭头行后，把累积的非空行并成一个动作类型 `() ->{rows} result`。
 -- 纯调用（所有箭头行都是 Nil）保持直接结果类型。
 combineRowValues : List Value -> Value
 combineRowValues [] = emptyRowValue
@@ -3116,6 +3155,8 @@ inferArgsGoPos : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -
 inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending rows =
   if fuel <= 0 then
     icFuel "inference"
+  else if isUnitActionCallTy (forceVal ec ty) && isUnitActionCallArgs args then
+    OkC ([], forceVal ec ty, ec)
   else
     let
       forced = forceVal ec ty
@@ -3567,7 +3608,7 @@ checkEFuel fuel globals ctx ec expr expected =
                                 case listLitParts expr of
                                   Just (elems, tail) =>
                                     let
-                                      -- 期望是 `Eff r a` 时字面量属于动作的结果类型 `a`，不能拿 `Eff` 当列表族。
+                                      -- 期望是 `() ->{r} a` 时字面量属于动作的结果类型 `a`，不能拿 动作当列表族。
                                       fam =
                                         case effRowAndResult (forceVal ec expected) of
                                           Just p => listLitFamily ec (forceVal ec (secondOf p))
@@ -3580,10 +3621,10 @@ checkEFuel fuel globals ctx ec expr expected =
                                          checkEffOrPureFuel fuel globals ctx ec expr expected
                                   Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
 
--- | 期望是 `Eff r a`：动作形态（do / perform / handle）直接按动作检查；纯值形态与
+-- | 期望是 `() ->{r} a`：动作形态（do / perform / handle）直接按动作检查；纯值形态与
 -- 「结果类型由头部决定」的形态（变量 / 字段 / 应用）先按纯值 `a` 检查并包成
--- `MkEff (\_ => 项)`（运行时即 `pure`）；其余形态（`if` / `case` / `let`）按动作分派，
--- 由子表达式各自完成纯体提升。箭头行的过渡语义让纯体落到 `Eff` 动作位置。
+-- `MkAction (\_ => 项)`（运行时即 `pure`）；其余形态（`if` / `case` / `let`）按动作分派，
+-- 由子表达式各自完成纯体提升。箭头行的过渡语义让纯体落到动作位置。
 checkEffOrPureFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkEffOrPureFuel fuel globals ctx ec expr expected =
   let
@@ -3604,8 +3645,8 @@ checkEffOrPureFuel fuel globals ctx ec expr expected =
         asAction
       else
         -- 结果位置是未解 meta（do bind 的续延结果常如此）时，不能直接按动作检查纯体
-        -- （`List.Nil` / `natToInt x` 会被整段判成 `Eff`）。先推断头部：明确是 `Eff`
-        -- 才是动作；明确非 `Eff` 走纯体提升。仅当推断结果仍是 meta 头且期望结果未定
+        -- （`List.Nil` / `natToInt x` 会被整段判成 动作）。先推断头部：明确是动作
+        -- 才是动作；明确非动作走纯体提升。仅当推断结果仍是 meta 头且期望结果未定
         -- 时保持动作检查，让期望结果解出 `pure` 等重载方法的具体实例。
         case inferEFuel (fuel - 1) globals ctx ec expr of
           ErrC _ => pureBodyOrAction fuel globals ctx ec expr expected p
@@ -3620,7 +3661,7 @@ checkEffOrPureFuel fuel globals ctx ec expr expected =
                 else
                   pureBodyOrAction fuel globals ctx ec expr expected p
 
--- | 纯体：按 `Eff r a` 的结果类型 `a` 检查表达式并包成动作；纯体检查失败按动作检查。
+-- | 纯体：按 `() ->{r} a` 的结果类型 `a` 检查表达式并包成动作；纯体检查失败按动作检查。
 pureBodyOrAction : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> (Value, Value) -> Check (Term, Ec)
 pureBodyOrAction fuel globals ctx ec expr expected p =
   let
@@ -3634,13 +3675,13 @@ pureBodyOrAction fuel globals ctx ec expr expected p =
     Just r => OkC r
     Nothing => asAction
 
--- | 按纯值检查并包成 `MkEff (\_ => 项)`；检查失败返回 `Nothing`。
+-- | 按纯值检查并包成 `MkAction (\_ => 项)`；检查失败返回 `Nothing`。
 tryPureBody : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> (Value, Value) -> Maybe (Term, Ec)
 tryPureBody fuel globals ctx ec expr p =
   case checkEFuel (fuel - 1) globals ctx ec expr (secondOf p) of
     ErrC _ => Nothing
     OkC q =>
-      case dtCtorLookupEc (secondOf q) effMkCtor of
+      case dtCtorLookupEc (secondOf q) actionMkCtor of
         Nothing => Nothing
         Just ctor =>
           let
@@ -3650,7 +3691,7 @@ tryPureBody fuel globals ctx ec expr p =
             inner = shift 0 1 (firstOf q)
             thunk = TLam "_" RigOmega (lamSlotEmpty LamThunk) spanEmpty inner
           in Just
-            (TCon effMkCtor (zipTeleRigs [rowTerm, resTerm, thunk] (dtCtorTelescope ctor)), secondOf q)
+            (TCon actionMkCtor (zipTeleRigs [rowTerm, resTerm, thunk] (dtCtorTelescope ctor)), secondOf q)
 
 -- | 只可能是动作的表面形态：`do` 块、`perform`、`handle`。
 isActionSurface : Expr -> Bool
@@ -3676,7 +3717,6 @@ isPureValueSurface : Expr -> Bool
 isPureValueSurface (EInt _ _) = True
 isPureValueSurface (EStr _ _) = True
 isPureValueSurface (EFloat _ _) = True
-isPureValueSurface (ELam _ _ _) = True
 isPureValueSurface (ERecord _ _ _) = True
 isPureValueSurface (ERecUpdate _ _ _) = True
 isPureValueSurface (EInterp _ _) = True
@@ -4168,11 +4208,11 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
 -- ---------------------------------------------------------------
 -- direct-style 体：把纯表达式里的效应子表达式自动绑成 monad bind 链
 -- ---------------------------------------------------------------
--- 箭头行函数体在过渡表示下仍是 `Eff r a` 动作。direct-style 允许在纯表达式里直接
+-- 箭头行函数体在过渡表示下仍是 `() ->{r} a` 动作。direct-style 允许在纯表达式里直接
 -- 调用效应函数（参数、构造子参数、if 条件、case scrutinee、let 右值等）；这里在
--- 进入体时把严格求值位置里类型为 `Eff` 的子表达式依次降成 `Prelude.>>=` 绑定，最终
--- 交回普通 `Eff`/do 检查。只在箭头行函数体入口做一次，嵌套箭头行 λ 由 `checkLamFuel`
--- 各自处理；普通 `Eff r a` 动作与 old `do` 不受影响。
+-- 进入体时把严格求值位置里类型为 动作的子表达式依次降成 `Prelude.>>=` 绑定，最终
+-- 交回普通 动作/do 检查。只在箭头行函数体入口做一次，嵌套箭头行 λ 由 `checkLamFuel`
+-- 各自处理；普通 `() ->{r} a` 动作与 old `do` 不受影响。
 directEffBindCanon : String
 directEffBindCanon = "Prelude.>>="
 
@@ -4247,7 +4287,7 @@ directIsEffType ec ty =
     Just _ => True
     Nothing => False
 
--- | 动作值/一阶 handler 的边界：旧式 `Eff r a` 与新的 `() ->{r} a` 箭头行 thunk
+-- | 动作值/一阶 handler 的边界：`() ->{r} a` 动作值与箭头行 thunk
 -- 都按动作值传参，direct-style 预处理不自动执行实参。
 directIsActionValueType : Ec -> Value -> Bool
 directIsActionValueType ec ty =
@@ -4258,7 +4298,7 @@ directIsActionValueType ec ty =
       VPi _ _ _ row _ _ => not (isNilRowValueDirect row)
       _ => False
 
--- | 轻量探针：在当前上下文里试推一个表达式，判断它的结果类型是否是 `Eff`。
+-- | 轻量探针：在当前上下文里试推一个表达式，判断它的结果类型是否是动作。
 -- 只用来决定 direct-style 里是否需要绑定；推导产生的元变量/解随返回的 Ec 丢弃。
 directProbeAction : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Bool
 directProbeAction fuel globals ctx ec expr =
@@ -4309,7 +4349,7 @@ directAppHeadIsEff fuel globals ctx ec fn args =
                 Nothing => False
     _ => False
 
--- 取被调用函数值的类型，用于判断显式形参里哪些是动作值参数（域是 `Eff`）。
+-- 取被调用函数值的类型，用于判断显式形参里哪些是动作值参数（域是动作）。
 -- 只查局部 binder / 构造子 / 全局表，不做完整推断，避免 direct 变换引入额外开销。
 directFnTypeValue : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Maybe Value
 directFnTypeValue fuel globals ctx ec fn =
@@ -4497,20 +4537,38 @@ directTransformAppFuel fuel globals ctx ec counter fn args sp whole =
                                         directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
                                 _ => directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
 
+isUnitCallArgExpr : Expr -> Bool
+isUnitCallArgExpr (EVar n _) = lastSeg n == "MkUnit" || n == unitCtorName
+isUnitCallArgExpr _ = False
+
+isActionUnitCallExpr : List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Bool
+isActionUnitCallExpr globals ctx ec fn args =
+  case args of
+    [a] =>
+      if isUnitCallArgExpr a then
+        case directFnTypeValue 32 globals ctx ec fn of
+          Just ty => directIsEffType ec ty
+          Nothing => False
+      else False
+    _ => False
+
 directTransformAppGeneralFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> Expr -> List Expr -> Span -> Expr -> DirectStep
 directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole =
-  let
-    fs = directTransformFuel (fuel - 1) globals ctx ec counter fn
-    fb = directStepBound (exprSpan fn) fs
-    argFlags =
-      case directFnTypeValue (fuel - 1) globals ctx ec fn of
-        Just fnTy => directArgActionFlags (fuel - 1) ec fnTy args
-        Nothing => []
-    argsOut = directTransformListFuel (fuel - 1) globals ctx ec fb.dbNext argFlags args
-    body0 = EApp fb.dbExpr argsOut.dlExprs (detachedNodeRef sp)
-    body1 = directWithBinds sp (append fb.dbBinds argsOut.dlBinds) body0
-    nodeAct = directAppHeadIsEff (fuel - 1) globals ctx ec fn args || directProbeAction (fuel - 1) globals ctx ec whole
-  in DirectStep body1 (nodeAct || fb.dbAny || argsOut.dlAny) argsOut.dlNext
+  if isActionUnitCallExpr globals ctx ec fn args then
+    DirectStep whole True counter
+  else
+    let
+      fs = directTransformFuel (fuel - 1) globals ctx ec counter fn
+      fb = directStepBound (exprSpan fn) fs
+      argFlags =
+        case directFnTypeValue (fuel - 1) globals ctx ec fn of
+          Just fnTy => directArgActionFlags (fuel - 1) ec fnTy args
+          Nothing => []
+      argsOut = directTransformListFuel (fuel - 1) globals ctx ec fb.dbNext argFlags args
+      body0 = EApp fb.dbExpr argsOut.dlExprs (detachedNodeRef sp)
+      body1 = directWithBinds sp (append fb.dbBinds argsOut.dlBinds) body0
+      nodeAct = directAppHeadIsEff (fuel - 1) globals ctx ec fn args || directProbeAction (fuel - 1) globals ctx ec whole
+    in DirectStep body1 (nodeAct || fb.dbAny || argsOut.dlAny) argsOut.dlNext
 
 directTransformListFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Bool -> List Expr -> DirectList
 directTransformListFuel fuel globals ctx ec counter flags exprs =
@@ -4631,7 +4689,7 @@ isNothingMaybe : Maybe a -> Bool
 isNothingMaybe Nothing = True
 isNothingMaybe (Just _) = False
 
--- | 箭头行函数体入口：direct-style 预处理 + 按 `Eff r a` 期望检查。
+-- | 箭头行函数体入口：direct-style 预处理 + 按 `() ->{r} a` 期望检查。
 isPiExpectedValue : Ec -> Value -> Bool
 isPiExpectedValue ec expected =
   case forceVal ec expected of
@@ -4646,10 +4704,46 @@ combineDirectRows (r :: rest) =
     [] => r
     _ => VNeutral (NGlobal effRowExtendName [r, combineDirectRows rest])
 
--- | 体期望的动作类型：direct 行非空时内部按 `Eff rows expected` 检查
--- （运行时仍是动作 thunk，保留函数返回动作的旧内核协议；见阶段二 TODO）。
--- BOOTSTRAP-TODO(0.1.0-alpha.21): 内核动作表示迁移后删除本包装。
--- 若期望本身已经是 `Eff rows a`（嵌套 continuation 已合成），不再重复包一层。
+-- | 行值结构相等（含未解元变量按编号相等，供 direct body 判「已是同一动作」）。
+rowValueEqFuel : Int -> Value -> Value -> Bool
+rowValueEqFuel fuel a b =
+  if fuel <= 0 then
+    False
+  else
+    case a of
+      VMeta ma _ => case b of
+        VMeta mb _ => ma == mb
+        _ => False
+      VCon ca aa => case b of
+        VCon cb bb => ca == cb && rowListEq fuel aa bb
+        _ => False
+      VNeutral na => case b of
+        VNeutral nb => case na of
+          NGlobal ga spa => case nb of
+            NGlobal gb spb => ga == gb && rowListEq fuel spa spb
+            _ => False
+          NVar na0 la spa => case nb of
+            NVar nb0 lb spb => na0 == nb0 && la == lb && rowListEq fuel spa spb
+            _ => False
+        _ => False
+      _ => case valueEqFuel fuel a b of
+        Just True => True
+        _ => False
+
+rowListEq : Int -> List Value -> List Value -> Bool
+rowListEq fuel xs ys =
+  if fuel <= 0 then
+    False
+  else
+    case xs of
+      [] => case ys of
+        [] => True
+        _ => False
+      x :: xr => case ys of
+        y :: yr => rowValueEqFuel (fuel - 1) x y && rowListEq (fuel - 1) xr yr
+        [] => False
+
+-- | 体期望的动作类型：direct 行非空时内部按 `Action rows expected` 检查。
 directBodyExpected : Ec -> Value -> Value
 directBodyExpected ec expected =
   case ecDirectRowsOf ec of
@@ -4659,9 +4753,10 @@ directBodyExpected ec expected =
         combined = combineDirectRows rows
       in case effRowAndResult (forceVal ec expected) of
            Just p =>
-             case valueEqFuel 64 (forceVal ec (firstOf p)) (forceVal ec combined) of
-               Just True => expected
-               _ => effTypeValueOf combined expected
+             if rowValueEqFuel 64 (forceVal ec (firstOf p)) (forceVal ec combined) then
+               expected
+             else
+               effTypeValueOf combined expected
            Nothing => effTypeValueOf combined expected
 
 export checkDirectBodyFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
@@ -4868,7 +4963,7 @@ collectLocalMetaIds st _ = st
 termLocalMetaIds : Term -> List Int
 termLocalMetaIds t = reverse (secondOf (foldTermPlain collectLocalMetaIds (False, []) t))
 
--- 只收集处于 Row 位置的元变量（TPi row 字段、`Eff` 行实参、`Row.::` 尾）。
+-- 只收集处于 Row 位置的元变量（TPi row 字段、动作行实参、`Row.::` 尾）。
 -- 结构遍历与 `rowLocalMetaIds` 互递归，用显式 fuel 满足 SCT。
 slotRowMetaIds : Int -> LamSlot -> List Int
 slotRowMetaIds fuel slot =
@@ -4895,7 +4990,7 @@ altsRowMetaIds fuel (alt :: rest) =
 
 effAppPartsLocal : Term -> Maybe (Term, Term)
 effAppPartsLocal (TApp (TApp (TGlobal g) row _ _) cod _ _) =
-  if g == effTypeName then Just (row, cod) else Nothing
+  if g == actionTypeName then Just (row, cod) else Nothing
 effAppPartsLocal _ = Nothing
 
 rowLocalMetaIds : Int -> Bool -> Term -> List Int
@@ -5277,7 +5372,7 @@ remainingExplicitPis fuel ctx ec v =
           Just (_dom, cod) => 1 + remainingExplicitPis (fuel - 1) ctx ec cod
           Nothing => 0
 
--- | 函数链后续是否携带非空箭头行（direct 效应函数不能把期望 Eff 直接 hint 给结果 meta）。
+-- | 函数链后续是否携带非空箭头行（direct 效应函数不能把期望动作直接 hint 给结果 meta）。
 piRowEffectful : Ec -> Value -> Bool
 piRowEffectful ec v = piRowEffectfulFuel 64 ec v
 
@@ -5356,16 +5451,16 @@ inferEFuelHint fuel globals ctx ec expr expected =
 -- ---------------------------------------------------------------
 -- 运行入口的未处理效应诊断
 -- ---------------------------------------------------------------
--- 期望类型是 `Eff [] a`、实际类型是 `Eff r a`（r 为具体非空行）时，报
+-- 期望类型是 `() ->{} a`、实际类型是 `() ->{r} a`（r 为具体非空行）时，报
 -- `TC_UnhandledEffects` 并列出标签，而不是裸的 `TC_TypeMismatch`。
 -- 触发位置不限于 `runMain`：任何要求 Nil 行的期望都适用。
--- | 从 `Eff row a` 值里取出 (row, a)；不是 Eff 应用返回 Nothing。
+-- | 从 `() ->{row} a` 值里取出 (row, a)；不是动作应用返回 Nothing。
 effRowAndResult : Value -> Maybe (Value, Value)
 effRowAndResult (VNeutral (NGlobal g (r :: a :: _))) =
-  if g == effTypeName then Just (r, a) else Nothing
+  if g == actionTypeName then Just (r, a) else Nothing
 effRowAndResult _ = Nothing
 
--- | 从 `Eff row a` 值里取出 row；不是 Eff 应用返回 Nothing。
+-- | 从 `() ->{row} a` 值里取出 row；不是动作应用返回 Nothing。
 export effRowOfValue : Value -> Maybe Value
 effRowOfValue v =
   case effRowAndResult v of
@@ -5542,14 +5637,14 @@ checkEffRowValue ec sp row =
     Nothing => OkC MkUnit
     Just shape => checkEffRowEntries ec sp (rowEntries shape)
 
--- | 类型应用形成 `Struct r` / `Eff r a` 时校验行实参。
+-- | 类型应用形成 `Struct r` / `() ->{r} a` 时校验行实参。
 validateTypeRowApp : Ec -> Ctx -> Span -> String -> List (Term, Rig) -> Check Unit
 validateTypeRowApp ec ctx sp name argTerms =
   if name == structTypeName then
     case argTerms of
       (rowTerm, _) :: _ => checkStructRowValue ec sp (evalCtx ctx rowTerm)
       [] => OkC MkUnit
-  else if name == effTypeName then
+  else if name == actionTypeName then
     case argTerms of
       (rowTerm, _) :: _ => checkEffRowValue ec sp (evalCtx ctx rowTerm)
       [] => OkC MkUnit
@@ -5564,7 +5659,7 @@ isRowEntryKindError d =
 -- 程序收尾的行条目复检
 -- ---------------------------------------------------------------
 -- 签名阶段的省略行缩写可能尚未进入 delta 表（正文稍后才精化），所以最终定义表固定后
--- 再对全部类型里的 `Struct` / `Eff` / `TPi` 行项复检一次；未解 meta / 开放尾仍放行。
+-- 再对全部类型里的 `Struct` / 动作 / `TPi` 行项复检一次；未解 meta / 开放尾仍放行。
 nodeRowCheck : Ec -> Span -> Term -> Check Unit
 nodeRowCheck ec sp t =
   case t of
@@ -5572,11 +5667,11 @@ nodeRowCheck ec sp t =
     TApp (TGlobal g) row _ _ =>
       if g == structTypeName then
         checkStructRowValue ec sp (eval [] row)
-      else if g == effTypeName then
+      else if g == actionTypeName then
         checkEffRowValue ec sp (eval [] row)
       else OkC MkUnit
     TApp (TApp (TGlobal g) row _ _) _ _ _ =>
-      if g == effTypeName then checkEffRowValue ec sp (eval [] row) else OkC MkUnit
+      if g == actionTypeName then checkEffRowValue ec sp (eval [] row) else OkC MkUnit
     _ => OkC MkUnit
 
 validateTermRowTypesGo : Ec -> Span -> Int -> List Term -> Check Unit
@@ -5695,11 +5790,11 @@ effectRowMismatch ec depth fuel expected actual =
                ErrC _ => Nothing
            Nothing => Nothing
 
--- 自动 Effect 行 lift。conv 失配时若「期望 = `Eff (Cons e tail) a`」且「实际的行与
+-- 自动 Effect 行 lift。conv 失配时若「期望 = `() ->{e | tail} a`」且「实际的行与
 -- tail 相等」，就用 `Base.Effect.Kernel.weaken` 把实际动作提升到更大的行（运行时是恒等，只是类型
 -- 层面的行扩宽）。**不调用 `checkEFuel`**（只构造项，避免与 checkByInferFuel 形成 SCT
 -- 互递归）；weaken 不在作用域时不触发，由调用方回退常规诊断（`TC_UnhandledEffects` 或
--- 普通 mismatch）。期望是 `Eff []` 时也不触发：那是未处理效应，必须报 `TC_UnhandledEffects`。
+-- 普通 mismatch）。期望是 `() ->{}` 时也不触发：那是未处理效应，必须报 `TC_UnhandledEffects`。
 -- 行包含判断（actual 行 ⊆ expected 行，按 label 值相等，无序）。
 -- 行是擦除索引，提升后运行时恒等，不插入项。
 sameLabelValue : Ec -> Value -> Value -> Bool
@@ -5726,7 +5821,7 @@ rowSubValue ec fuel actual expected =
         RowOpen _ => False
     Nothing => False
 
--- | 行子集提升：`actual : Eff r a` 用在期望 `Eff s a` 的位置，`r` 闭合且 `r ⊆ s` 时
+-- | 行子集提升：`actual : () ->{r} a` 用在期望 `() ->{s} a` 的位置，`r` 闭合且 `r ⊆ s` 时
 -- 直接返回项（行擦除，运行时恒等）。开放的实际行不提升。
 tryRowSubsume : Int -> Ec -> Value -> Value -> Maybe Ec
 tryRowSubsume depth ec expected actual =
@@ -5821,7 +5916,7 @@ checkByInferFuel fuel globals ctx ec expr expected =
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
 -- | 推断位置的 λ：用元变量承接参数域与结果类型，借 checking 路径按 direct style
--- 检查体；从结果类型中取出 `Eff r b` 的 `r`，把最后一个箭头的擦除 row 字段补成 `r`，
+-- 检查体；从结果类型中取出 `() ->{r} b` 的 `r`，把最后一个箭头的擦除 row 字段补成 `r`，
 -- 使推断出的 `\x => e` 与用户写出的 `A ->{r} B` 具有同一类型表示。
 export inferLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Span -> Check (Term, Value, Ec)
 inferLamFuel fuel globals ctx ec names body sp =
@@ -5850,13 +5945,13 @@ inferLamFuel fuel globals ctx ec names body sp =
               )
           _ => icInternal "newMetaAt did not return a meta"
 
--- | 推断出的余域若还是过渡形态 `Eff row b`，拆出（行项，直接结果 b）。
+-- | 推断出的余域若还是过渡形态 `() ->{row} b`，拆出（行项，直接结果 b）。
 effCodomainPartsOfTerm : Term -> Maybe (Term, Term)
 effCodomainPartsOfTerm (TApp (TApp (TGlobal g) rowArg _ _) bodyArg _ _) =
-  if g == effTypeName then Just (rowArg, bodyArg) else Nothing
+  if g == actionTypeName then Just (rowArg, bodyArg) else Nothing
 effCodomainPartsOfTerm _ = Nothing
 
--- | 把推断出的 λ 类型里最后一个箭头补上箭头行字段并把过渡 `Eff` 余域还原成直接结果。
+-- | 把推断出的 λ 类型里最后一个箭头补上箭头行字段并把过渡动作余域还原成直接结果。
 patchInferredArrowRow : Term -> Term
 patchInferredArrowRow (TPi n im rig row dom cod) =
   case cod of
@@ -5896,7 +5991,7 @@ checkLamFuel fuel globals ctx ec names body expected sp =
           (term, ec1) => OkC (term, ecSetDirectRows (ecSetDirect ec1 keep) keepRows)
     )
 
--- | λ 槽类型补回内核动作层：箭头行非空时 lambda 返回 `Eff row result`（旧 thunk 协议）。
+-- | λ 槽类型补回内核动作层：箭头行非空时 lambda 返回 `() ->{row} result`（旧 thunk 协议）。
 lambdaSlotResult : Value -> Value -> Value
 lambdaSlotResult row expected =
   if isNilRowValueDirect row then
@@ -5904,19 +5999,32 @@ lambdaSlotResult row expected =
   else
     effTypeValueOf row expected
 
--- | 由结果类型决定 λ 的 Core 角色：结果是动作（内核 `Eff r a`）的 λ 标记为续延，
+-- | 由结果类型决定 λ 的 Core 角色：结果是动作（内核 `() ->{r} a`）的 λ 标记为续延，
 --   其余是普通值 λ。只读精化后显式类型，不依赖 Lowering 的类型注记精度。
 lamOriginForResult : Ec -> Value -> LamOrigin
 lamOriginForResult ec v =
   case forceVal ec v of
     VNeutral (NGlobal g (_ :: _ :: _)) =>
-      if g == effTypeName then LamContinuation else LamValue
+      if g == actionTypeName then LamContinuation else LamValue
     _ => LamValue
 
 checkLamFuelGo : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
-checkLamFuelGo fuel globals ctx ec [] body expected sp =
+checkLamFuelGo fuel globals ctx ec names body expected sp =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case actionRowAndResult (forceVal ec expected) of
+      Just p =>
+        case names of
+          [(_, _)] =>
+            checkDirectBodyFuel (fuel - 1) globals ctx (ecSetDirect (ecAddDirectRow ec (firstOf p)) True) body (secondOf p)
+          _ => checkLamFuelGoPi fuel globals ctx ec names body expected sp
+      Nothing => checkLamFuelGoPi fuel globals ctx ec names body expected sp
+
+checkLamFuelGoPi : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
+checkLamFuelGoPi fuel globals ctx ec [] body expected sp =
   if fuel <= 0 then icFuel "inference" else checkDirectBodyFuel (fuel - 1) globals ctx ec body expected
-checkLamFuelGo fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
+checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -6486,14 +6594,14 @@ checkAppGeneralFuel fuel globals ctx ec fn args expected sp =
 -- 检查方向构造子应用的**族参数反推**（只对恒等结果索引的构造子生效）。
 --
 -- 先 `inferArgsFuel`（隐式族参数插元变量）再与期望类型统一会出问题。对字段类型依赖
--- 族参数的构造子（CPS `Eff` 的 `(a -> ans) -> ((op : f) -> (res op -> ans) -> ans) -> ans`），
+-- 族参数的构造子（CPS 动作的 `(a -> ans) -> ((op : f) -> (res op -> ans) -> ans) -> ans`），
 -- 检查字段 lambda 时 `res`/`a` 还是元变量，`alg op k` 会要求解 `?a ≡ res op` 这类
 -- flex-flex 约束（`res` 在 λ 内才绑定）→
 -- `cannot solve metavariable (solution would escape its scope)`。
 -- 这里先把期望类型 `F r1..rk` 的实参喂进 telescope 的前 k 个隐式族 binder，检查字段时
 -- 索引已经是具体值。
 --
--- 只对**恒等结果索引**生效：结果 `F x1..xk` 的 xi 必须就是第 i 个 binder 本身（如 `Eff`）。
+-- 只对**恒等结果索引**生效：结果 `F x1..xk` 的 xi 必须就是第 i 个 binder 本身（如 动作）。
 -- `Vec (Succ n) a` 这类非恒等索引的 binder 不等于结果索引，喂进去会造出错误索引
 -- （会把 `Cons` 的 n 喂成结果长度，导致 `Nil` 期望 1 得到 0）。
 -- 构造子类型末尾的族应用 `F r1..rk` 的实参（跳过 Pi 链）。

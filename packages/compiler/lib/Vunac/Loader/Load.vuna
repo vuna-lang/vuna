@@ -46,7 +46,7 @@ import Base.Effect.Fs as EffFs
 -- 它的编码口径**故意丢 span**（它是 iface 哈希输入，移动代码不能改依赖方摘要），用它会让
 -- 进程里所有诊断位置退化成 `:0:0`、codegen 的 `dt_def_locs` 整表变成 `":0"`。
 --
--- 缓存读写、模块文件探测与读盘都是宿主动作，显式在 `Eff r` 里；
+-- 缓存读写、模块文件探测与读盘都是宿主动作，显式在 `() ->{r} a` 里；
 -- 导出表计算、flatten 与 resolve 保持纯函数。
 -- | 解析一个源文件：lex 一次，再走语法分析。所有加载路径都走这里。
 -- 编译器路径用 `PmStrict`（语义级语法错误致命）；只需要 AST 的工具（fixity 解析）用
@@ -206,7 +206,7 @@ findOwnFn name (d :: rest) =
     DClass _ _ _ _ _ => findOwnFn name rest
     DInstance _ _ _ _ => findOwnFn name rest
 
--- | 类型级 axiom：kind 以 `Type` 结尾（如 `Eff : Row -> Type -> Type`）。
+-- | 类型级 axiom：kind 以 `Type` 结尾（如 `Action : Row -> Type -> Type`）。
 -- 这类名字在**类型位置**是类型构造子，导出条目必须记成 `"type"`（与 data/record
 -- 同一条解析路径）；`rowRestrict : Type -> Row -> Row` 这类返回 `Row` 的仍是值。
 export typeKindAxiom : String -> List Decl -> Bool
@@ -1431,7 +1431,7 @@ headerItemsOf (Just (ModDecl _ _ items _ _ _ _)) = items
 -- 但 fixity **声明表必须按文件重算**（local + 该文件自己的 import 闭包）——不同文件的
 -- imports 不同，跨文件复用声明表会让 fmt 给 `::`/`+` 等打出错误的括号。
 -- 返回值同时带回更新后的模块表，供调用方继续复用。
--- parse 读 lex 缓存 / 探测模块文件是宿主动作，外壳显式 `Eff r`；声明表计算保持纯。
+-- parse 读 lex 缓存 / 探测模块文件是宿主动作，外壳显式 `() ->{r} a`；声明表计算保持纯。
 export fixitiesForSourceIn : {r : Row} -> PackageContext -> List Module -> String -> String ->{FsOp | r} (Check (List Module, List FixityDecl))
 fixitiesForSourceIn ctx modules0 label source =
   let

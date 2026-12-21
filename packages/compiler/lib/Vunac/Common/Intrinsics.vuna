@@ -11,7 +11,7 @@
 --   - `Vunac.Core.Eval`：按 IntrinsicOp 归约。
 --
 -- 身份规则：内置实体按**声明的 symbol**判定，不按短名/lastName：
---   - Int / String 是语言 primitive 类型；动作类型由 base 的 `Base.Effect.Kernel.Eff` 承载；
+--   - Int / String 是语言 primitive 类型；动作类型由 base 的 `Base.Effect.Kernel.动作` 承载；
 --   - Bool / List / Nat 是 base 的普通 data，身份 = 完整限定名
 --     `Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`（常量在本模块的 canonical 族表）；
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
@@ -39,10 +39,10 @@ export data BuiltinTy(..) : Type where
   INat : BuiltinTy
   -- `Base.Data.List.List <arg>`：族身份固定为 base 的普通 data 声明
   IList : BuiltinTy -> BuiltinTy
-  -- `Base.Effect.Kernel.Eff Base.Effect.Kernel.Row.Nil arg`：统一动作类型；codegen 包一层 `MkEff`。
-  IEff : BuiltinTy -> BuiltinTy
-  -- `Base.Effect.Kernel.Eff (Base.Effect.Host.HostOp :: Nil) arg`：宿主原语的类型（会碰外部世界）。
-  IEffHost : BuiltinTy -> BuiltinTy
+  -- `Prelude.Action Prelude.Row.Nil arg`：统一动作类型；codegen 包一层 `MkAction`。
+  IAction : BuiltinTy -> BuiltinTy
+  -- `Prelude.Action (Base.Effect.Host.HostOp :: Nil) arg`：宿主原语的类型（会碰外部世界）。
+  IActionHost : BuiltinTy -> BuiltinTy
   IFun : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 参数 binder 为 1 的函数（线性 continuation）；只给底层原语用。
   IFun1 : BuiltinTy -> BuiltinTy -> BuiltinTy
@@ -291,7 +291,7 @@ builtinKindOfTagRest tag (kind :: rest) =
   if builtinEffectTag kind == tag then Just kind else builtinKindOfTagRest tag rest
 
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
--- `init` / 入口 `main : Eff r a` 的展开走 `Prelude.runMain`；handler 实现名
+-- `init` / 入口 `main : () ->{r} a` 的展开走 `Prelude.runMain`；handler 实现名
 -- 来自 `builtinEffects` 表；收尾合成的入口展示 / wrapper（`@vuna@main_show`、
 -- `@vuna@main_entry`）只被 main 钩子与 `IrEntry` 引用。`UN_UnusedDefinition` 用这份
 -- 名单豁免（删掉它们会让可执行包在运行期找不到入口）。
@@ -440,10 +440,10 @@ pickHostSupport _ s = "none"
 -- | `sendEffect` 的两种名字：派发前的源码形与派发 pass 之后的 `*Id` 形；后端的静态
 -- 直连改写必须同时认（`isSendEffectName`）。
 export effSendEffectName : String
-effSendEffectName = langItemText LiEffSendEffectName
+effSendEffectName = langItemText LiActionSendEffectName
 
 export effSendEffectIdName : String
-effSendEffectIdName = langItemText LiEffSendEffectIdName
+effSendEffectIdName = langItemText LiActionSendEffectIdName
 
 -- | 是否是 `sendEffect` 入口（两种名字）。
 export isSendEffectName : String -> Bool
@@ -451,55 +451,55 @@ isSendEffectName name = name == effSendEffectName || name == effSendEffectIdName
 
 -- | `perform` 降级的目标：`Base.Effect.Kernel.performEffect`。
 export effPerformEffectName : String
-effPerformEffectName = langItemText LiEffPerformEffectName
+effPerformEffectName = langItemText LiActionPerformEffectName
 
 -- | `perform` 的无实例名降级目标：`Base.Effect.Kernel.performEffectLabel`。
 export effPerformEffectLabelName : String
-effPerformEffectLabelName = langItemText LiEffPerformEffectLabelName
+effPerformEffectLabelName = langItemText LiActionPerformEffectLabelName
 
 -- | 带实例 tag 的 `perform` 降级目标：`Base.Effect.Kernel.performEffectTagged`。
 export effPerformEffectTaggedName : String
-effPerformEffectTaggedName = langItemText LiEffPerformEffectTaggedName
+effPerformEffectTaggedName = langItemText LiActionPerformEffectTaggedName
 
 -- | 带实例 tag 的行条目类型：`Base.Effect.Kernel.EffTagged`。
 export effTaggedName : String
-effTaggedName = langItemText LiEffTaggedName
+effTaggedName = langItemText LiActionTaggedName
 
 -- | handle 的效应签名包装：`Base.Effect.Kernel.sigFn`。
 export effSigFnName : String
-effSigFnName = langItemText LiEffSigFnName
+effSigFnName = langItemText LiActionSigFnName
 
 -- | handle 降级的目标（rowRestrict 版）：`Base.Effect.Kernel.handleWith`。
 export effHandleWithName : String
-effHandleWithName = langItemText LiEffHandleWithName
+effHandleWithName = langItemText LiActionHandleWithName
 
 -- | handle 降级的目标（行首条目版）：`Base.Effect.Kernel.handleWithAt`。
 export effHandleWithAtName : String
-effHandleWithAtName = langItemText LiEffHandleWithAtName
+effHandleWithAtName = langItemText LiActionHandleWithAtName
 
 -- | 无实例名的 rowRestrict 版降级目标：`Base.Effect.Kernel.handleWithLabel`。
 export effHandleWithLabelName : String
-effHandleWithLabelName = langItemText LiEffHandleWithLabelName
+effHandleWithLabelName = langItemText LiActionHandleWithLabelName
 
 -- | 无实例名的行首版本：`Base.Effect.Kernel.handleWithAtLabel`。
 export effHandleWithAtLabelName : String
-effHandleWithAtLabelName = langItemText LiEffHandleWithAtLabelName
+effHandleWithAtLabelName = langItemText LiActionHandleWithAtLabelName
 
 -- | 带实例 tag 的 rowRestrict 版降级目标：`Base.Effect.Kernel.handleWithTagged`。
 export effHandleWithTaggedName : String
-effHandleWithTaggedName = langItemText LiEffHandleWithTaggedName
+effHandleWithTaggedName = langItemText LiActionHandleWithTaggedName
 
 -- | 带实例 tag 的行首版本：`Base.Effect.Kernel.handleWithAtTagged`。
 export effHandleWithAtTaggedName : String
-effHandleWithAtTaggedName = langItemText LiEffHandleWithAtTaggedName
+effHandleWithAtTaggedName = langItemText LiActionHandleWithAtTaggedName
 
 -- | 行扩展入口：`Base.Effect.Kernel.weaken`（运行时恒等，只改类型）。
 export effWeakenName : String
-effWeakenName = langItemText LiEffWeakenName
+effWeakenName = langItemText LiActionWeakenName
 
 -- | 行内操作执行入口：`Base.Effect.Kernel.raise`。
 export effRaiseName : String
-effRaiseName = langItemText LiEffRaiseName
+effRaiseName = langItemText LiActionRaiseName
 
 -- | 表现层 cast：精化器在「运行时位置出现不可命名的擦除依赖类型」时插入
 -- （见 docs/reference/language/effects.md §5/§6）。隐藏 intrinsic：只供精化器引用，
@@ -521,8 +521,8 @@ mainEntryDefName = "@vuna@main_entry"
 
 -- | main 入口的隐藏执行名（`Prelude.runMain`，未导出）：codegen 的 main 钩子引用它，
 -- 无论行是否为空都统一由它执行动作 `main`。
-export effMainRunName : String
-effMainRunName = langItemText LiEffMainRunName
+export actionMainRunName : String
+actionMainRunName = langItemText LiActionMainRunName
 
 -- ---------------------------------------------------------------
 -- 调试构造：语言级 debug 名字
@@ -585,11 +585,11 @@ obsCounterIntrinsicName = "@vuna@obs@counter"
 export obsMarkIntrinsicName : String
 obsMarkIntrinsicName = "@vuna@obs@mark"
 
--- | `Eff` 跨度开始：`name -> cat -> token`。
+-- | 动作跨度开始：`name -> cat -> token`。
 export obsSpanBeginIntrinsicName : String
 obsSpanBeginIntrinsicName = "@vuna@obs@spanBegin"
 
--- | `Eff` 跨度结束：`token -> 0`。
+-- | 动作跨度结束：`token -> 0`。
 export obsSpanEndIntrinsicName : String
 obsSpanEndIntrinsicName = "@vuna@obs@spanEnd"
 
@@ -622,31 +622,31 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- `rowRestrict : Type -> Row -> Row`（axiom，由编译器按标签值结构相等归约）。
 -- | 效应行族 `Base.Effect.Kernel.Row`（Type-1 数据）。
 export effRowFamilyName : String
-effRowFamilyName = langItemText LiEffRowFamilyName
+effRowFamilyName = langItemText LiActionRowFamilyName
 
 -- | 空行构造子 `Base.Effect.Kernel.Row.Nil`。
 export effRowNilCtor : String
-effRowNilCtor = langItemText LiEffRowNilCtor
+effRowNilCtor = langItemText LiActionRowNilCtor
 
 -- | 行扩展构造子 `Base.Effect.Kernel.Row.(::)`（标签 + 尾行）。
 export effRowConsCtor : String
-effRowConsCtor = langItemText LiEffRowConsCtor
+effRowConsCtor = langItemText LiActionRowConsCtor
 
 -- | 行删除 `Base.Effect.Kernel.rowRestrict`（axiom，由编译器归约）。
 export effRowRestrictName : String
-effRowRestrictName = langItemText LiEffRowRestrictName
+effRowRestrictName = langItemText LiActionRowRestrictName
 
 -- | 行拼接 `Base.Effect.Kernel.rowExtend`（axiom，由编译器归约：Nil 单位 + `::` 递归）。
 export effRowExtendName : String
-effRowExtendName = langItemText LiEffRowExtendName
+effRowExtendName = langItemText LiActionRowExtendName
 
 -- | 无实例名的行标签 `Prelude.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
 export effLabelName : String
-effLabelName = langItemText LiEffLabelName
+effLabelName = langItemText LiActionLabelName
 
--- | 效应动作类型 `Base.Effect.Kernel.Eff`（`Eff : Row -> Type -> Type`，用户面效果类型）。
-export effTypeName : String
-effTypeName = langItemText LiEffTypeName
+-- | 效应动作类型 `Base.Effect.Kernel.动作`（`Action : Row -> Type -> Type`，用户面效果类型）。
+export actionTypeName : String
+actionTypeName = langItemText LiActionTypeName
 
 -- | 结构记录字段条目 `Prelude.Field`（`Field : String -> Type -> Type`）。
 export fieldTypeName : String
@@ -676,18 +676,18 @@ export mutOpName : String
 mutOpName = langItemText LiMutOpName
 
 -- | 宿主行标记 `Base.Effect.Host.HostOp`：出现在行里表示可能碰外部世界；
--- 宿主原语类型固定为 `Eff (HostOp :: Nil) a`，`rowRestrict` 不对它归约。
+-- 宿主原语类型固定为 `() ->{HostOp} a`，`rowRestrict` 不对它归约。
 export effHostOpName : String
-effHostOpName = langItemText LiEffHostOpName
+effHostOpName = langItemText LiActionHostOpName
 
--- | `Base.Effect.Kernel.EffUnit`：Eff 的 dummy thunk 参数类型（codegen 包 `MkEff` 时用作
--- `fun (_ : EffUnit) -> ...` 的标注；不进求值语义）。
-export effUnitTypeName : String
-effUnitTypeName = langItemText LiEffUnitTypeName
+-- | `Base.Effect.Kernel.ActionUnit`：动作的 dummy thunk 参数类型（codegen 包 `MkAction` 时用作
+-- `fun (_ : ActionUnit) -> ...` 的标注；不进求值语义）。
+export actionUnitTypeName : String
+actionUnitTypeName = langItemText LiActionUnitTypeName
 
--- | `Base.Effect.Kernel.Eff.MkEff`：Eff 的唯一构造子（codegen 构造宿主原语动作时引用）。
-export effMkCtor : String
-effMkCtor = langItemText LiEffMkCtor
+-- | `Base.Effect.Kernel.动作.MkAction`：动作的唯一构造子（codegen 构造宿主原语动作时引用）。
+export actionMkCtor : String
+actionMkCtor = langItemText LiActionMkCtor
 
 -- | 内建类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export builtinTypeNames : List String
@@ -806,14 +806,14 @@ intrinsicArity i = arityOfType (intrinsicSignature i)
 
 -- thunk 模式是 `fun args -> fun _ -> rt args`：
 -- 零参原语因此是真正的值而不是每次求值的表达式。
--- | 该内建是否返回 Eff 动作（`IEff` 在签名尾部）。
+-- | 该内建是否返回动作（`IAction` 在签名尾部）。
 export intrinsicReturnsEff : Intrinsic -> Bool
 intrinsicReturnsEff i = typeReturnsEff (intrinsicSignature i)
 
--- | `BuiltinTy` 尾部是否为 `IEff` / `IEffHost`（供 codegen 包 `MkEff`）。
+-- | `BuiltinTy` 尾部是否为 `IAction` / `IActionHost`（供 codegen 包 `MkAction`）。
 typeReturnsEff : BuiltinTy -> Bool
-typeReturnsEff (IEff _) = True
-typeReturnsEff (IEffHost _) = True
+typeReturnsEff (IAction _) = True
+typeReturnsEff (IActionHost _) = True
 typeReturnsEff (IFun _ cod) = typeReturnsEff cod
 typeReturnsEff (IFun1 _ cod) = typeReturnsEff cod
 typeReturnsEff (IPi _ cod) = typeReturnsEff cod
@@ -1188,8 +1188,8 @@ floatIntrinsics =
     Intrinsic RtGeFloat (IFun IFloat (IFun IFloat IBool)) OpGeF False
   ]
 
--- | Eff 动作版本的宿主原语：名字是隐藏的 `@vuna@prim_eff_*`，
--- 类型为 `Eff [] a`。单独成表是为了让每段列表字面量
+-- | 动作版本的宿主原语：名字是隐藏的 `@vuna@prim_eff_*`，
+-- 类型为 `() ->{} a`。单独成表是为了让每段列表字面量
 -- 留在锚点的 fuel 内（同 `floatIntrinsics`）。
 effIntrinsics : List Intrinsic
 -- 内建 ConsoleOp 宿主打印（宿主原语叶子不在行里）。
@@ -1211,13 +1211,13 @@ effIntrinsics =
       (IPi "a" $ IFun (IGlobal "Base.Effect.Kernel.Obj") $ IVar "a")
       OpNone
       False,
-    Intrinsic RtEffTimeUs (IEffHost IInt) OpNone True,
-    Intrinsic RtPrimEffSleep (IFun IInt (IEffHost IInt)) OpNone False,
+    Intrinsic RtEffTimeUs (IActionHost IInt) OpNone True,
+    Intrinsic RtPrimEffSleep (IFun IInt (IActionHost IInt)) OpNone False,
     Intrinsic RtPrimMrefNew (IPi "a" $ IFun (IVar "a") $ ICell $ IVar "a") OpNone False,
-    Intrinsic RtPrimMrefRead (IPi "a" $ IFun (ICell (IVar "a")) $ IEff $ IVar "a") OpNone False,
+    Intrinsic RtPrimMrefRead (IPi "a" $ IFun (ICell (IVar "a")) $ IAction $ IVar "a") OpNone False,
     Intrinsic
       RtPrimMrefWrite
-      (IPi "a" $ IFun (ICell (IVar "a")) $ IFun (IVar "a") $ IEff IInt)
+      (IPi "a" $ IFun (ICell (IVar "a")) $ IFun (IVar "a") $ IAction IInt)
       OpNone
       False,
     Intrinsic
@@ -1227,12 +1227,12 @@ effIntrinsics =
       False,
     Intrinsic
       RtPrimMarrGet
-      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IEff $ IVar "a")
+      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IAction $ IVar "a")
       OpNone
       False,
     Intrinsic
       RtPrimMarrSet
-      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IEff IInt)
+      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IAction IInt)
       OpNone
       False,
     Intrinsic RtPrimMarrLen (IPi "a" (IFun (IMArray (IVar "a")) IInt)) OpNone False,
@@ -1254,31 +1254,31 @@ effIntrinsics =
     Intrinsic RtPrimDynNew (IPi "a" $ IFun IInt $ IMDynArray $ IVar "a") OpNone False,
     Intrinsic
       RtPrimDynGet
-      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IEff $ IVar "a")
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IAction $ IVar "a")
       OpNone
       False,
     Intrinsic
       RtPrimDynSet
-      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IEff IInt)
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IAction IInt)
       OpNone
       False,
     Intrinsic
       RtPrimDynPush
-      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun (IVar "a") $ IEff IInt)
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun (IVar "a") $ IAction IInt)
       OpNone
       False,
     Intrinsic RtPrimDynLen (IPi "a" (IFun (IMDynArray (IVar "a")) IInt)) OpNone False,
-    Intrinsic RtPrimDynClear (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IEff IInt) OpNone False,
+    Intrinsic RtPrimDynClear (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IAction IInt) OpNone False,
     Intrinsic
       RtPrimDynToArray
       (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IArray $ IVar "a")
       OpNone
       False,
     Intrinsic RtPrimMbufNew (IFun IInt IMBuffer) OpNone False,
-    Intrinsic RtPrimMbufAppend (IFun IMBuffer $ IFun IStr $ IEff IInt) OpNone False,
-    Intrinsic RtPrimMbufAppendChar (IFun IMBuffer $ IFun IInt $ IEff IInt) OpNone False,
+    Intrinsic RtPrimMbufAppend (IFun IMBuffer $ IFun IStr $ IAction IInt) OpNone False,
+    Intrinsic RtPrimMbufAppendChar (IFun IMBuffer $ IFun IInt $ IAction IInt) OpNone False,
     Intrinsic RtPrimMbufLen (IFun IMBuffer IInt) OpNone False,
-    Intrinsic RtPrimMbufClear (IFun IMBuffer (IEff IInt)) OpNone False,
+    Intrinsic RtPrimMbufClear (IFun IMBuffer (IAction IInt)) OpNone False,
     Intrinsic RtPrimMbufToString (IFun IMBuffer IStr) OpNone False,
     Intrinsic RtPrimRegionAppend (IFun IMBuffer (IFun IStr IMBuffer)) OpNone False,
     Intrinsic RtPrimRegionAppendChar (IFun IMBuffer (IFun IInt IMBuffer)) OpNone False,
@@ -1286,64 +1286,64 @@ effIntrinsics =
     Intrinsic RtPrimRegionNew (IFun IInt IMBuffer) OpNone False,
     Intrinsic RtPrimRegionFinish (IFun IMBuffer IStr) OpNone False,
     Intrinsic RtPrimRegionRelease (IFun IMBuffer IInt) OpNone False,
-    Intrinsic RtPrimEffPrint (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostPrint (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffEprint (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffReadLine (IEffHost IStr) OpNone False,
-    Intrinsic RtPrimEffReadBytes (IFun IInt (IEffHost IStr)) OpNone False,
-    Intrinsic RtPrimEffGetArgs (IEffHost (IList IStr)) OpNone False,
+    Intrinsic RtPrimEffPrint (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostPrint (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtPrimEffEprint (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtPrimEffReadLine (IActionHost IStr) OpNone False,
+    Intrinsic RtPrimEffReadBytes (IFun IInt (IActionHost IStr)) OpNone False,
+    Intrinsic RtPrimEffGetArgs (IActionHost (IList IStr)) OpNone False,
     Intrinsic
       RtHostTryReadFileRange
-      (IFun IStr $ IFun IInt $ IFun IInt $ IEffHost IStr)
+      (IFun IStr $ IFun IInt $ IFun IInt $ IActionHost IStr)
       OpNone
       False,
-    Intrinsic RtHostFileExists (IFun IStr (IEffHost IBool)) OpNone False,
-    Intrinsic RtHostFileMtime (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostFileSize (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffHostStatus (IEffHost IInt) OpNone False,
-    Intrinsic RtHostTryReadFile (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic RtHostTryWriteFile (IFun IStr $ IFun IStr $ IEffHost IInt) OpNone False,
-    Intrinsic RtHostTryWriteFileAtomic (IFun IStr $ IFun IStr $ IEffHost IInt) OpNone False,
-    Intrinsic RtHostTryReadDir (IFun IStr $ IEffHost $ IList IStr) OpNone False,
-    Intrinsic RtHostTryIsDirectory (IFun IStr (IEffHost IBool)) OpNone False,
-    Intrinsic RtHostTryMakeDir (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostTryRemoveFile (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostTryRemoveTree (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostTryRename (IFun IStr $ IFun IStr $ IEffHost IInt) OpNone False,
-    Intrinsic RtHostTrySymlink (IFun IStr $ IFun IStr $ IEffHost IInt) OpNone False,
-    Intrinsic RtHostTryMakeDirExclusive (IFun IStr (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostIsTty (IEffHost IBool) OpNone False,
-    Intrinsic RtHostTryRunIn (IFun IStr $ IFun (IList IStr) $ IEffHost IInt) OpNone False,
-    Intrinsic RtPrimEffExit (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffRunIn (IFun IStr $ IFun (IList IStr) $ IEffHost IInt) OpNone False,
-    Intrinsic RtEffTimeUsHost (IEffHost IInt) OpNone True,
-    Intrinsic RtHostSleep (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostGetenv (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic RtHostGetcwd (IEffHost IStr) OpNone False,
-    Intrinsic RtHostExecPath (IEffHost IStr) OpNone False,
-    Intrinsic RtHostRealPath (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic RtPrimEffGetArgsProcessHost (IEffHost (IList IStr)) OpNone False,
-    Intrinsic RtPrimEffExitProcessHost (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostExitOp (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtHostReadLine (IEffHost IStr) OpNone False,
-    Intrinsic RtHostReadBytes (IFun IInt (IEffHost IStr)) OpNone False,
-    Intrinsic RtHostGetArgs (IEffHost (IList IStr)) OpNone False,
-    Intrinsic RtPrimEffSpawn (IFun (IList IStr) (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffSpawnPiped (IFun (IList IStr) (IEffHost IInt)) OpNone False,
+    Intrinsic RtHostFileExists (IFun IStr (IActionHost IBool)) OpNone False,
+    Intrinsic RtHostFileMtime (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostFileSize (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtPrimEffHostStatus (IActionHost IInt) OpNone False,
+    Intrinsic RtHostTryReadFile (IFun IStr (IActionHost IStr)) OpNone False,
+    Intrinsic RtHostTryWriteFile (IFun IStr $ IFun IStr $ IActionHost IInt) OpNone False,
+    Intrinsic RtHostTryWriteFileAtomic (IFun IStr $ IFun IStr $ IActionHost IInt) OpNone False,
+    Intrinsic RtHostTryReadDir (IFun IStr $ IActionHost $ IList IStr) OpNone False,
+    Intrinsic RtHostTryIsDirectory (IFun IStr (IActionHost IBool)) OpNone False,
+    Intrinsic RtHostTryMakeDir (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostTryRemoveFile (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostTryRemoveTree (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostTryRename (IFun IStr $ IFun IStr $ IActionHost IInt) OpNone False,
+    Intrinsic RtHostTrySymlink (IFun IStr $ IFun IStr $ IActionHost IInt) OpNone False,
+    Intrinsic RtHostTryMakeDirExclusive (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostIsTty (IActionHost IBool) OpNone False,
+    Intrinsic RtHostTryRunIn (IFun IStr $ IFun (IList IStr) $ IActionHost IInt) OpNone False,
+    Intrinsic RtPrimEffExit (IFun IInt (IActionHost IInt)) OpNone False,
+    Intrinsic RtPrimEffRunIn (IFun IStr $ IFun (IList IStr) $ IActionHost IInt) OpNone False,
+    Intrinsic RtEffTimeUsHost (IActionHost IInt) OpNone True,
+    Intrinsic RtHostSleep (IFun IInt (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostGetenv (IFun IStr (IActionHost IStr)) OpNone False,
+    Intrinsic RtHostGetcwd (IActionHost IStr) OpNone False,
+    Intrinsic RtHostExecPath (IActionHost IStr) OpNone False,
+    Intrinsic RtHostRealPath (IFun IStr (IActionHost IStr)) OpNone False,
+    Intrinsic RtPrimEffGetArgsProcessHost (IActionHost (IList IStr)) OpNone False,
+    Intrinsic RtPrimEffExitProcessHost (IFun IInt (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostExitOp (IFun IInt (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostReadLine (IActionHost IStr) OpNone False,
+    Intrinsic RtHostReadBytes (IFun IInt (IActionHost IStr)) OpNone False,
+    Intrinsic RtHostGetArgs (IActionHost (IList IStr)) OpNone False,
+    Intrinsic RtPrimEffSpawn (IFun (IList IStr) (IActionHost IInt)) OpNone False,
+    Intrinsic RtPrimEffSpawnPiped (IFun (IList IStr) (IActionHost IInt)) OpNone False,
     Intrinsic
       RtPrimEffSpawnPty
-      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IEffHost IInt)
+      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IActionHost IInt)
       OpNone
       False,
-    Intrinsic RtPrimEffChildWrite (IFun IInt $ IFun IStr $ IEffHost IInt) OpNone False,
-    Intrinsic RtPrimEffChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IEffHost IStr) OpNone False,
-    Intrinsic RtPrimEffChildClose (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IEffHost IInt) OpNone False,
-    Intrinsic RtPrimEffWait (IFun IInt (IEffHost IInt)) OpNone False,
-    Intrinsic RtPrimEffGetenv (IFun IStr (IEffHost IStr)) OpNone False,
-    Intrinsic RtPrimEffGetcwd (IEffHost IStr) OpNone False,
-    Intrinsic RtPrimEffExecPath (IEffHost IStr) OpNone False,
-    Intrinsic RtPrimEffRealPath (IFun IStr (IEffHost IStr)) OpNone False
+    Intrinsic RtPrimEffChildWrite (IFun IInt $ IFun IStr $ IActionHost IInt) OpNone False,
+    Intrinsic RtPrimEffChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IActionHost IStr) OpNone False,
+    Intrinsic RtPrimEffChildClose (IFun IInt (IActionHost IInt)) OpNone False,
+    Intrinsic RtPrimEffChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IActionHost IInt) OpNone False,
+    Intrinsic RtPrimEffWait (IFun IInt (IActionHost IInt)) OpNone False,
+    Intrinsic RtPrimEffGetenv (IFun IStr (IActionHost IStr)) OpNone False,
+    Intrinsic RtPrimEffGetcwd (IActionHost IStr) OpNone False,
+    Intrinsic RtPrimEffExecPath (IActionHost IStr) OpNone False,
+    Intrinsic RtPrimEffRealPath (IFun IStr (IActionHost IStr)) OpNone False
   ]
 
 -- | 文本日志 / 可观测性的隐藏原语（`visible = False`）：只由内置宏 `log!` / `mark!`

@@ -1,12 +1,12 @@
 -- 效应基准：尾递归里顺序 perform + resume（浅续延），测一次 handler 派发的成本。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect tick
   fun tick : Int -> Int
 
-loop : Nat -> Int -> Eff [TickOp] Int
+loop : Nat -> Int -> (() ->{TickOp} Int)
 loop 0 acc = pure acc
 loop (Succ m) acc =
   do

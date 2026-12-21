@@ -13,7 +13,7 @@
 -- 没有 manifest 的文件只有 ad-hoc 上下文（Base 同样只来自随包内置库），此时包名为空。
 -- `Root` 只作为包上下文的内部模块根（类型 + 访问器导出，构造子不导出）。
 -- 效果显式化：manifest 读盘、存在性探测、cwd / 环境 / 可执行文件路径全部显式在
--- `Eff []` 里；路径规范化、依赖图校验、包/上下文构造等纯逻辑保持纯函数。
+-- `() ->{}` 里；路径规范化、依赖图校验、包/上下文构造等纯逻辑保持纯函数。
 module Vunac.Frontend.Packages.Pkg where
 
 import Base
@@ -1192,13 +1192,13 @@ locateBuiltin name =
     _ => pure $ pkgInvalid "unknown bundled package: ${name}"
 
 -- 内置包的目录探测是动作（零参顶层值会在模块初始化时求值），调用方传 Unit 触发。
-export locatePrelude : {r : Row} -> Unit ->{FsOp, EnvOp | r} (Check String)
+export locatePrelude : {r : Row} -> (u : Unit) ->{FsOp, EnvOp | r} (Check String)
 locatePrelude _ = locateBuiltin "vuna-prelude"
 
-export locateBase : {r : Row} -> Unit ->{FsOp, EnvOp | r} (Check String)
+export locateBase : {r : Row} -> (u : Unit) ->{FsOp, EnvOp | r} (Check String)
 locateBase _ = locateBuiltin "vuna-base"
 
-export locateTest : {r : Row} -> Unit ->{FsOp, EnvOp | r} (Check String)
+export locateTest : {r : Row} -> (u : Unit) ->{FsOp, EnvOp | r} (Check String)
 locateTest _ = locateBuiltin "vuna-test"
 
 -- 加载某个包自动注入的内置依赖（按 builtinDepsFor 固定顺序）。

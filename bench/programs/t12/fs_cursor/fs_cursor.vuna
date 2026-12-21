@@ -1,7 +1,7 @@
 -- fs_cursor：宿主 Fs 分块游标。写入 64 KiB 确定内容，再按 4 KiB 块读 N 遍并累加字节和。
 -- 路径取 ${TMPDIR:-/tmp} 下的临时文件，不写仓库；输出与 N 成正比。
 
-import Base.Effect.Kernel as Eff
+import Base.Effect.Kernel
 import Base.Effect.Cursor as EffCursor
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
@@ -19,21 +19,21 @@ byteSum s (Succ m) acc = byteSum s m (acc + strAt s (natToInt m))
 chunkSum : String -> Int -> Int
 chunkSum s acc = byteSum s (natFromInt (strLength s)) acc
 
-pass : {r : Row} -> String -> Int -> Eff (EffLabel FsOp :: r) Int
+pass : {r : Row} -> String -> Int -> (() ->{FsOp | r} Int)
 pass path acc =
   do
     cur <- fsFileCursor path 4096
     (total, _) <- EffCursor.foldC 16 (\a, chunk => chunkSum chunk a) acc cur
     pure total
 
-passes : {r : Row} -> Nat -> String -> Int -> Eff (EffLabel FsOp :: r) Int
+passes : {r : Row} -> Nat -> String -> Int -> (() ->{FsOp | r} Int)
 passes 0 _ acc = pure acc
 passes (Succ m) path acc =
   do
     next <- pass path acc
     passes m path next
 
-main : Eff [EnvOp, FsOp] Int
+main : (() ->{EnvOp, FsOp} Int)
 main =
   do
     d <- envGetEnv "TMPDIR"

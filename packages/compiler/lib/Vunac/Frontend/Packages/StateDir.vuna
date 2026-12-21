@@ -72,7 +72,7 @@ pkgDirWritableEff pkgDir =
       res =
         runFsIn (
             let
-              _ = ensureDirEff (strLength probe + 2) dir
+              _ = ensureDirAction (strLength probe + 2) dir
               _ = fsWriteFile probe ""
               _ = fsRemoveFile probe
             in True
@@ -84,8 +84,8 @@ pkgDirWritableEff pkgDir =
         )
 
 -- | 解析当前包的状态目录（不创建）。
-export pkgStateDirEff : {r : Row} -> String ->{FsOp, EnvOp | r} String
-pkgStateDirEff pkgDir =
+export pkgStateDirAction : {r : Row} -> String ->{FsOp, EnvOp | r} String
+pkgStateDirAction pkgDir =
   let
     override = readEnvVar EVPkgState
   in if override /= "" then
@@ -100,11 +100,11 @@ pkgStateDirEff pkgDir =
         in (pkgStateDirOfEnv pkgDir "" writable cacheRoot)
 
 -- | 解析并确保状态目录存在；建不出来时让 `FsErrorOp` 直接冒泡（不静默丢弃缓存）。
-export ensurePkgStateDirEff : {r : Row} -> String ->{FsOp, EnvOp | r} String
-ensurePkgStateDirEff pkgDir =
+export ensurePkgStateDirAction : {r : Row} -> String ->{FsOp, EnvOp | r} String
+ensurePkgStateDirAction pkgDir =
   let
-    dir = pkgStateDirEff pkgDir
-    _ = ensureDirEff (strLength dir + 2) dir
+    dir = pkgStateDirAction pkgDir
+    _ = ensureDirAction (strLength dir + 2) dir
   in dir
 
 -- | 精化单元根目录（每个包一个子目录，按模块名镜像）。
@@ -132,8 +132,8 @@ export pkgNativeDirOf : String -> String -> String
 pkgNativeDirOf stateDir pkgKey = "${nativeDirOf stateDir}/${pkgKey}"
 
 -- | 递归建目录（`fsMakeDir` 只建一层）；fuel 用路径长度上界守卫。
-export ensureDirEff : {r : Row} -> Int -> String ->{FsOp | r} Int
-ensureDirEff fuel path =
+export ensureDirAction : {r : Row} -> Int -> String ->{FsOp | r} Int
+ensureDirAction fuel path =
   if fuel <= 0 then
     pure 1
   else if path == "" || path == "." || path == "/" then
@@ -145,7 +145,7 @@ ensureDirEff fuel path =
         pure 0
       else
         let
-          _ = ensureDirEff (fuel - 1) (parentOfPath path)
+          _ = ensureDirAction (fuel - 1) (parentOfPath path)
           stillMissing = pathIsDir path
         in if stillMissing then 0 else fsMakeDir path
 
