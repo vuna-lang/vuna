@@ -13,7 +13,7 @@ let
   ];
 
   # CI e2e 与本地 devShell 的 PATH：native 的 cc/as/ld、Node（vscode 脚本）加上
-  # 脚本用到的 git/jq，以及 workflow / shell 脚本的静态检查工具。
+  # 脚本用到的 git/jq/gh，以及 workflow / shell 脚本的静态检查工具。
   devTools =
     pkgs:
     nativeTools pkgs
@@ -23,6 +23,8 @@ let
       pkgs.procps
       pkgs.git
       pkgs.jq
+      # PR / 合并队列与发布、性能基线脚本都通过 gh 访问 GitHub。
+      pkgs.gh
       pkgs.actionlint
       pkgs.shellcheck
       pkgs.nodejs
