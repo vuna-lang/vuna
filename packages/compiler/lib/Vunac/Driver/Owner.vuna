@@ -8,7 +8,6 @@
 -- 归属来源只有 Loader-resolved 的声明结构：声明名、`DInstance` 头（与 Elab 同一
 -- `instanceSymbol` 实现）、`DData`/`DRecord` 的 deriving 实例名、`DClass` 的方法投影名与
 -- `Dict_<class>`。推导不到的带点名字回落到「模块前缀必须是已知模块」，否则报错。
-module Vunac.Driver.Owner where
 
 import Base
 import Vunac.Common.Check

@@ -18,7 +18,6 @@
 -- 用户宏：定义在 `macro name p1 p2 = body`（`Loader.Macro` 已在定义期把模板自由名
 -- 落到定义模块、把模板 binder 换成 `#macro…`）。展开做成参数替换；模板里的嵌套宏
 -- 按**定义模块**的可见表递归展开，循环报 `RN_MacroCycle`。
-module Vunac.Loader.Expand where
 
 import Base
 import Base.Data.List as List

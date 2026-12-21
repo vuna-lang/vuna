@@ -15,7 +15,6 @@
 --   - Bool / List / Nat 是 base 的普通 data，身份 = 完整限定名
 --     `Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`（常量在本模块的 canonical 族表）；
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
-module Vunac.Common.Intrinsics where
 
 import Base
 import Vunac.Common.Check

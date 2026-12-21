@@ -1,4 +1,3 @@
-module Base.Data.Nat where
 
 export import Prelude (Nat(..), plus, minus, mult, toInt)
 import Base.Data.Int

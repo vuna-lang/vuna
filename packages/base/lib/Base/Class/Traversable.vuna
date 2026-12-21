@@ -1,7 +1,6 @@
 -- | 可遍历容器（方法 `mapM`）：`mapM : (a -> f b) -> t a -> f (t b)`，对每个元素执行 `f` 计算并收集结果，`f` 是 Applicative。
 --
 -- 方法名用 `mapM` 而不是 `traverse`：`Base.Data.Result.traverse` 是 List + Result 的具体组合子（编译器大量使用），保留它避免同名短名冲突。
-module Base.Class.Traversable where
 
 import Prelude
 

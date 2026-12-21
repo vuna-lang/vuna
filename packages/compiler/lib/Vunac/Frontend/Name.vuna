@@ -1,6 +1,5 @@
 -- | 名字身份：局部 / 全局 / 内建 / 宏 / 洞，唯一的字符串分类入口，以及内建名字在
 -- AST 形状里的识别（预置名 / 语法标记）。
-module Vunac.Frontend.Name where
 
 import Base
 import Base.Data.List as List

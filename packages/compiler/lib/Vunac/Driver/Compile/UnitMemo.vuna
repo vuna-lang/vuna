@@ -9,7 +9,6 @@
 --   2. 代际：顶层 scope 换代，淘汰两代前仍无人认领的条目。
 --   3. 预算：仍超预算时按最久未用淘汰。
 -- 取值期间（scope 内）访问过的条目被 pin，淘汰只在安全点发生，且从不删 pinned 条目。
-module Vunac.Driver.Compile.UnitMemo where
 
 import Base
 import Vunac.Common.CompilerObs

@@ -17,7 +17,6 @@
 -- 对应条目（`() ->{Op | r} a`），不再有成员证明；
 -- `sendEffect` / `handleEffect` 是信任边界内的核心原语。handler 的结果行用 `rowRestrict`：
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
-module Base.Effect.Kernel where
 
 export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, effUnit, weaken, runThunk, runEff, joinEff, joinEffNilOuter, dropEffHead, weakenRow, raise)
 import Base.Class.Monad

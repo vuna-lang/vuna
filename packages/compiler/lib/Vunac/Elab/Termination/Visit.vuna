@@ -4,7 +4,6 @@
 --   * `WalkStr`：收集 size-change 边（关系 + 诊断边），盲调用记 `waValid = False`；
 --   * `WalkSite`：收集调用站点（含盲站点），供 SCT / fuel 线程判据消费；
 --   * `WalkPos`：收集正性事实候选，不带投影 / 绑定尺寸扩展，也不认 HOF。
-module Vunac.Elab.Termination.Visit where
 
 import Base
 import Vunac.Common.Check

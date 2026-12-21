@@ -19,7 +19,6 @@
 --
 -- 边界：本模块只 import `Ir.Model` 与 `Ir.Layout`；不 import Core / Elab / Intrinsics，
 -- 也不 import 任何后端。纯函数、确定性、无 fuel 预算外的截断。
-module Vuna.Ir.Kinds where
 
 import Base
 import Base.Data.Bool as Bool

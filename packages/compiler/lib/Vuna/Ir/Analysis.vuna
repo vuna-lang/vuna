@@ -6,7 +6,6 @@
 -- 分组算法从迁移前的 `Checks` 原样搬来（Kosaraju：完成序 → 反向图收集 → 依赖
 -- 就绪排序）。分组顺序决定 `let` / `let rec ... and ...` 的落盘顺序，必须与迁移前
 -- **逐项一致**才能做到产物逐字节相同。
-module Vuna.Ir.Analysis where
 
 import Base
 import Vunac.Common.Check

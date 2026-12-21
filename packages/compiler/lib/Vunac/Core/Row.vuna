@@ -4,7 +4,6 @@
 -- 不是名字），所以 `[A, B]` 与 `[B, A]` 相等，重复条目等价于一个。
 -- 标签的相等由调用方给：编解码路径用值的定义性相等（conv），求值路径用结构相等。
 -- 本模块只处理已经取出的 `List Value`，不负责 force（见 `Core.Eval.rowShapeOf`）。
-module Vunac.Core.Row where
 
 import Base
 import Vunac.Core.Term

@@ -1,5 +1,4 @@
 -- | 目录遍历跳过名单的唯一真源：闭合枚举（名字 + 角色），消费点按角色取子集。
-module Vunac.Common.SkipDir where
 
 import Base
 import Base.Class.Enumerate

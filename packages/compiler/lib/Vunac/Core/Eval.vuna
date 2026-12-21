@@ -6,7 +6,6 @@
 --
 -- 定义性相等（beta + delta + eta）在 Vunac.Core.Conv；本模块是它的下游依赖。
 -- 依赖 Core.Term 的表示层与纯数据操作。
-module Vunac.Core.Eval where
 
 import Base
 import Vunac.Common.Check

@@ -4,7 +4,6 @@
 -- `Succ` 是它的视图；本模块是**唯一**把两种形态互相识别的入口，求值、conv、
 -- 索引合一、覆盖率与降级都走 `natView`，项层折回走 `natTermValue`，不再各自匹配
 -- 构造子名或维护链长/燃料启发式。
-module Vunac.Core.NatView where
 
 import Base
 import Base.Data.Int as Int

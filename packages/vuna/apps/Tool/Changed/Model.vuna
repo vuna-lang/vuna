@@ -1,7 +1,6 @@
 -- | `vuna-dev changed` 的纯模型：改动类别、路径分类与包图反向闭包。
 --
 -- 分类只看路径；`.vuna` 是否只改注释由调用方用 lexer 再细化（[Vuna.Dev.Changed.Code]）。
-module Apps.Tool.Changed.Model where
 
 import Base
 import Base.Data.List as List

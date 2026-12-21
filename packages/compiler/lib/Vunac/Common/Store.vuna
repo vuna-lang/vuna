@@ -27,7 +27,6 @@
 --
 -- 代价：写侧多一次内容地址（本机 ~2.2 ms/MB）；读侧同样。check marker 载荷为 0 字节，
 -- split/unit 载荷只在 miss 路径写。
-module Vunac.Common.Store where
 
 import Base
 import Vunac.Common.Check

@@ -3,7 +3,6 @@
 -- 这里只做**节点形状与调度层**：源摘要 / 模块接口 / pass 结果统一成 `GraphNode`；
 -- 有效性仍由对象库回答，源码扫描由 `Driver.Compile.ScanMode` 提供。当前接的是模块接口
 -- 节点（`ClosureMod.cmAddr`），后续再加源摘要与 pass 节点时复用同一张表。
-module Vunac.Driver.Graph where
 
 import Base
 import Base.Data.List as List

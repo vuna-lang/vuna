@@ -3,7 +3,6 @@
 -- 构造器不导出。
 -- base 模块不自动注入 Prelude，运算符 fixity 与实例需要显式 import。
 -- `meld` / `push` 的 `<=` 提升成 `Dict_Ord`；显式 import 保证类存在与单元顺序。
-module Base.Container.PriorityQueue where
 
 import Prelude
 import Base.Data.Bool

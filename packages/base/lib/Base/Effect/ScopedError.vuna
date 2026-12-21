@@ -2,7 +2,6 @@
 --
 -- `tryWith` 在子计算内安装临时 handler，捕获 `ThrowExn` 后把结果提升回外层 `ExnOp` 行；
 -- 与 `Base.Effect.Error` 同一机制，不需要擦行的一等子计算或运行时 self 原语。
-module Base.Effect.ScopedError where
 
 import Prelude
 import Base.Effect.Kernel

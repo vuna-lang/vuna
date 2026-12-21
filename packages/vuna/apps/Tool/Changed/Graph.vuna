@@ -3,7 +3,6 @@
 -- 传播只关心「谁依赖我」，所以把 `[dependencies]`、`[app-dependencies]`、
 -- `[test-dependencies]` 三组边都记进 `pnDeps`；具体是哪一组由改动路径决定
 -- （`lib` 传播、`app`/`tests` 只影响自己包）。
-module Apps.Tool.Changed.Graph where
 
 import Base
 import Base.Data.List as List

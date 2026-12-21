@@ -8,7 +8,6 @@
 --
 -- 字符串转义：解析接受 `\"` `\\` `\/` `\b` `\f` `\n` `\r` `\t` 与 `\uXXXX`（按 UTF-8 编码，
 -- 代理对不合并）；输出把 < 0x20 的控制字符转成 `\u00XX`，其余字符原样输出。
-module Apps.Json where
 
 import Base
 import Base.Data.List as List

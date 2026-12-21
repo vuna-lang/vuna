@@ -17,7 +17,6 @@
 -- binder 名在 def 末尾统一按 id 唯一化，避免融合后同名遮蔽。
 --
 -- 边界：只 import `Ir.Model`，不 import 任何 target。
-module Vuna.Ir.Direct where
 
 import Base
 import Vuna.Ir.Model

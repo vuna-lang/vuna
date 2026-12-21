@@ -3,7 +3,6 @@
 -- 只做语法：哪些 flag 被允许、每个 flag 吃几个值、`--` 之后一律当位置参数。
 -- flag 的含义（某个开关打开什么行为）留在各命令实现里；失败给结构化 `ArgErr`，
 -- 由调用方决定文案、退出码与「已删除 flag」的提示来源。
-module Apps.Cli.Args where
 
 import Base
 import Apps.Cli.Command

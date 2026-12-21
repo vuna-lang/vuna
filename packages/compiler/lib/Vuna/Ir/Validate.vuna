@@ -7,7 +7,6 @@
 --
 -- 谁 import 谁：
 -- 数据定义在 `Ir.Model`，运行时符号契约在 `Ir.Runtime`，SCC 分组在 `Ir.Analysis`。
-module Vuna.Ir.Validate where
 
 import Base
 import Base.Data.Maybe as Maybe

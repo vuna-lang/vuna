@@ -13,7 +13,6 @@
 --
 -- 门禁：产物逐字节确定。因此本模块的遍历顺序、
 -- fresh 编号分配顺序、分支与实参顺序都不能随实现方式变化。
-module Vunac.Lowering.Program where
 
 import Base
 import Vunac.Common.Check

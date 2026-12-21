@@ -7,7 +7,6 @@
 --
 -- 句柄是 newtype：`n` 不参与运行时字段，record 参数的 kind 无法从字段反推；
 -- 显式 kind `Nat -> Type -> Type` 把它固定在类型层，newtype 让表示就是字段本身。
-module Base.Container.MutVec where
 
 import Prelude
 import Base.Effect.Kernel

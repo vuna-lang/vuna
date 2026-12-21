@@ -2,7 +2,6 @@
 -- 同名字段由唯一一个 record 用 `deriving (Selectors)` 认领，多个 record 同时认领、或共享
 -- 字段无人认领都是错误。`Loader.Flatten` 在解析后、导出表计算前调用：生成的声明与源码声明
 -- 走同一条解析/精化路径，导出跟随 record 类型。
-module Vunac.Loader.Selectors where
 
 import Base
 import Vunac.Common.Check

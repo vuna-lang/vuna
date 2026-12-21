@@ -9,7 +9,6 @@
 --
 -- case 的 body 在发现时已经可执行；桶相关环境由 body 自己从 `Test.Env` 读取，
 -- Driver 不再做第二遍物化。
-module Test.Driver where
 
 import Base
 import Base.Data.Bool

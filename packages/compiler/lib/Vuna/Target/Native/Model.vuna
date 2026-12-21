@@ -10,7 +10,6 @@
 --
 -- 边界：本模块 import Base 的纯数据结构与 `Vunac.Common.Loc` 的 `Span`；不 import
 -- Core / Elab / Intrinsics / Lowering（由 `checks.ir-boundary` 的 native 规则守护）。
-module Vuna.Target.Native.Model where
 
 import Base
 import Base.Data.Bool as Bool
@@ -535,7 +534,7 @@ frameSizeIsZero (MkFrameSize blocks) = natToInt blocks == 0
 -- | 一个函数：标签、帧大小、指令体、所属模块路径；栈约定由 `nativeFuncKind`
 --   从帧与函数体推导。
 --   `nfModule` 是模块路径段（如 `["Vuna", "Compiler", "Native", "Render"]`）；
---   `["runtime"]` 是运行时/桥接文件，`["Main"]` 是入口（含无模块头的 ad-hoc 文件）。
+--   `["runtime"]` 是运行时/桥接文件，`["Main"]` 是入口（含匿名入口 ad-hoc 文件）。
 export newtype NativeFunc(..) where
   nfLabel : String
   nfFrame : FrameSize

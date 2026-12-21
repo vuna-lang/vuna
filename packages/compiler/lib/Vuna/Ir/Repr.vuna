@@ -6,7 +6,6 @@
 -- （外加 native 独有的 `.rodata` 静态闭包事实），wasm 用同一份判据选 local 值类型。
 --
 -- 边界：只 import `Ir.Model` 与 `Ir.Kinds`；不 import 编译器阶段，也不 import 任何后端。
-module Vuna.Ir.Repr where
 
 import Base
 import Base.Data.List as List

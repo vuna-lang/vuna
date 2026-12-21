@@ -2,7 +2,6 @@
 --
 -- 两者在 EOF 时给 `Nothing`，不把 EOF 与空串混成一个值（空行是 `Just ""`）。真实 handler
 -- 直调 `@vuna@prim_eff_*`，EOF 由宿主状态槽区分。
-module Base.Effect.Stdin where
 
 import Prelude
 import Base.Effect.Kernel

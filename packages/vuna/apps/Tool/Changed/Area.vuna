@@ -1,7 +1,6 @@
 -- | 改动路径 → suite 用例 area（`vuna test --area` 与 `vuna-dev changed` 的展示字段）。
 --
 -- 门禁触发已改用 `pkg:*` / `kind:*`；这里不再参与 verify 计划。
-module Apps.Tool.Changed.Area where
 
 import Base
 import Base.Data.List as List

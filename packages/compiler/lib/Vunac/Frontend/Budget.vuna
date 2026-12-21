@@ -1,5 +1,4 @@
 -- | 游标式递归的线性 fuel 预算：`每项步数 × 剩余量 + 固定松弛`。
-module Vunac.Frontend.Budget where
 
 import Base
 

@@ -1,4 +1,3 @@
-module Base.Data.Fin where
 
 export import Prelude (Fin(..), finToNat)
 import Base.Data.Int

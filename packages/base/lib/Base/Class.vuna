@@ -1,6 +1,5 @@
 -- | class 门面：class、类型层定义与转换（字面量 / 显式）。既扁平重导出（`import Base.Class` 直接用名字），
 -- 也提供命名空间路径（`import Base.Class.Monad as Monad`）。
-module Base.Class where
 
 export module Prelude
 export module Base.Class.Eq

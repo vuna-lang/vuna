@@ -3,7 +3,6 @@
 -- 对外名字集合不变，门面仍是 `Vunac.Common.ErrorCatalog`。arity 同样由
 -- `CgError : Nat -> Type` 的构造子索引锁定；
 -- `cgAll` 是 `gen-errors` 的文档遍历源。
-module Vunac.Common.ErrorCatalog.Codegen where
 
 import Base
 import Vunac.Common.Check

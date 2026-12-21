@@ -8,7 +8,6 @@
 -- 的 body 仍按普通调用生成）。
 --
 -- 边界：只 import `Ir.Model` 与 Base 的纯数据结构。
-module Vuna.Ir.TailMark where
 
 import Base
 import Base.Container.HashMap as HashMap

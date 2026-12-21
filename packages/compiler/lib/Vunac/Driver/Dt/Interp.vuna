@@ -7,7 +7,6 @@
 -- interp 是**纯**的：只归约，不执行效果。动作 main（动作行）在这里一律报错，
 -- 而不是「尝试归约、卡住才报错」——后者会把效果静默丢弃（`do consolePrint "hi";
 -- pure 7` 也会算出一个值），对用户是误导。
-module Vunac.Driver.Dt.Interp where
 
 import Base
 import Vunac.Common.Check

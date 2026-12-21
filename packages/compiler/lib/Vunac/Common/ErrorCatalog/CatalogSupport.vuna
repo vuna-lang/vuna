@@ -7,7 +7,6 @@
 --   3. 给诊断补位置/定义级上下文（`withDiagSpan` / `withDiagDef`）。
 -- code / 模板 / arity 仍由各域枚举唯一持有（`ErrorCatalog.Elab` / `ErrorCatalog.Codegen`）。
 -- 本模块不依赖 `Elab/Types`（避免 Elab ↔ ErrorCatalog 成环）。
-module Vunac.Common.ErrorCatalog.CatalogSupport where
 
 import Base
 import Vunac.Common.Check

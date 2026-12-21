@@ -22,7 +22,6 @@
 -- 且函数内没有 call/div/syscall 才会被选中）。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Frame,Live,Model,Repr}`；不改 ABI 与帧大小。
-module Vuna.Target.Native.Regs where
 
 import Base
 import Base.Data.Bool as Bool

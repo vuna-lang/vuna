@@ -3,7 +3,6 @@
 -- `Struct r` 的运行时布局只由闭行里按 label 排序的字段名决定：字段类型是运行时
 -- 类型实参，不需要为每种字段类型另造一个族。族名由排序后的 label 表编码（长度前缀），
 -- 同一布局在跨模块 lowering 里得到同一个名字，不需要额外的 `RecordMeta` 或接口字段。
-module Vunac.Core.Struct where
 
 import Base
 import Base.Container.HashMap as HashMap

@@ -3,7 +3,6 @@
 -- 断言是**值**而不是副作用：case 体用 `Test.Env.check` 收集 soft 断言（全部执行），用
 -- `Test.Env.hardFail` 中止（不再恢复续延）。归一化把机器相关路径、地址与耗时折成稳定文本，
 -- 让快照可以入库。
-module Test.Expect where
 
 import Base
 import Base.Data.Bool

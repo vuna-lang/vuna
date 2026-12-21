@@ -3,7 +3,6 @@
 -- 纯数据：只吃 `Package` / `Dependency` 与 `PackageContext`，不读盘、不扫描。
 -- 「什么影响检查与代码生成」由这一份决定 —— `[diagnostics]`（纯显示配置）与
 -- `[registry]`（取包位置）**不进**指纹，改诊断格式不会让整包与依赖方接口失效。
-module Vunac.Driver.Compile.Semantics where
 
 import Base
 import Vunac.Common.Check

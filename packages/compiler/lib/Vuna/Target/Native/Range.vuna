@@ -8,7 +8,6 @@
 -- 独立的溢出判定 helper，codegen 不再用它省 wrap（64 位算术本身按 2^64 回绕）。
 --
 -- 边界：只 import Base 与 `Native.Abi`；不依赖 codegen，便于单测。
-module Vuna.Target.Native.Range where
 
 import Base
 import Base.Data.Bool as Bool

@@ -1,6 +1,5 @@
 -- | 数据门面：核心数据类型与 helper。既扁平重导出（`import Base.Data` 直接用名字），
 -- 也提供命名空间路径（`import Base.Data.List as List`，按模块名区分同名操作）。
-module Base.Data where
 
 export module Prelude
 export module Base.Data.Tuple

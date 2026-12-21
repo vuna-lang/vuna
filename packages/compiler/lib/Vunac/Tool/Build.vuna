@@ -1,7 +1,6 @@
 -- | 工具侧构建 API：编译 / 接口 / 原生构建的稳定投影。
 --
 -- 只列工具真正需要的入口（显式 allowlist）；新增能力先在这里加一行。
-module Vunac.Tool.Build where
 
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Driver.Compile.Semantics as Semantics

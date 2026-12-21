@@ -14,7 +14,6 @@
 --     静态降级的形状会在编译期明确拒绝。
 --
 -- 边界：只 import Base 与 `Vuna.Ir.*`；不改后端、运行时与纯函数 arity/ABI。
-module Vuna.Ir.Evidence where
 
 import Base
 import Base.Data.List as List

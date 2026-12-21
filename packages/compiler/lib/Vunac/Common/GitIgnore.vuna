@@ -14,7 +14,6 @@
 --
 -- 不支持：`[...]` 字符类、`\ ` 转义尾随空格、`.git/info/exclude` 与全局 excludesFile。
 -- 这些形态在仓库的 `.gitignore` 里没有出现；遇到时按字面字符处理。
-module Vunac.Common.GitIgnore where
 
 import Base
 import Vunac.Common.Check

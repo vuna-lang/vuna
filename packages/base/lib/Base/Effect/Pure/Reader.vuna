@@ -1,7 +1,6 @@
 -- | 库级 Reader monad：表示是 `e -> a` 的纯函数，`do` 依赖本模块的 `Functor` / `Monad` 实例。
 --
 -- handler 是 `runReader`；`localPure` 在局部改写环境。
-module Base.Effect.Pure.Reader where
 
 import Prelude
 

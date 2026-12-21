@@ -2,7 +2,6 @@
 --
 -- 与 `vuna build` 同一条链路：合成包后走 `vuna build --target native`；
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
-module Apps.Tool.EffectExec where
 
 import Base
 import Apps.EnvVar

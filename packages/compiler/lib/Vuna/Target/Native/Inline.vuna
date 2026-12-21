@@ -19,7 +19,6 @@
 -- `IrTail` 只对原定义成立，带进非尾位置会让 codegen 提前跳走。
 --
 -- 边界：只 import Base 与 `Vuna.Ir.*`；不改 ABI、运行时与栈帧布局。
-module Vuna.Target.Native.Inline where
 
 import Base
 import Base.Data.Bool as Bool

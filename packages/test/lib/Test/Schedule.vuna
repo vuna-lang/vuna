@@ -1,7 +1,6 @@
 -- | 调度：把带权重的 job 分到 `k` 个桶（LPT：重 job 优先进当前最轻的桶）。
 --
 -- 分桶结果只由输入决定（权重降序 + 稳定插入），同一份输入在任意并行度下得到同一组桶。
-module Test.Schedule where
 
 import Base
 import Base.Data.Int

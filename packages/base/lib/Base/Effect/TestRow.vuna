@@ -2,7 +2,6 @@
 --
 -- 与 entry 的 handler 链同一套实现，但结果行保持为空，供纯 `() ->{}` 的执行入口用；
 -- `MutOp` 是纯标记，用 `dropEffHead` 擦掉。
-module Base.Effect.TestRow where
 
 import Prelude
 import Base.Effect.Clock

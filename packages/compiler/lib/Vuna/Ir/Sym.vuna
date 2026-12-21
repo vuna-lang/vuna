@@ -6,7 +6,6 @@
 --
 -- 边界：只 import Base 的纯数据结构与 `Vunac.Common.RuntimeSym`；不 import Intrinsics / Core /
 -- 任何后端。
-module Vuna.Ir.Sym where
 
 import Base
 import Base.Container.HashMap

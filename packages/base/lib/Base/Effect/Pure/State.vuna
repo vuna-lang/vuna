@@ -1,7 +1,6 @@
 -- | 库级 State monad：表示是 `s -> Pair a s` 的纯函数，没有语言级效应；`do` 依赖本模块的 `Functor` / `Monad` 实例。
 --
 -- 运行入口是 `runState`（唯一 handler），`evalState` / `execState` 只取结果或最终状态。
-module Base.Effect.Pure.State where
 
 import Prelude
 import Base.Data.Tuple

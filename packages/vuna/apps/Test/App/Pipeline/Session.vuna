@@ -162,11 +162,18 @@ sessionCheckSample sess baseDir source =
                 text = fsReadFile source
                 s = MutRef.read sess
                 -- 与全量单文件路径（`InProc.checkFile` → `dtCheck` / `dtCheckModuleFile`）
-                -- 同一分派：无 `module` 头 = 入口语义（尾部跑未使用定义扫描）；
-                -- 带头的库模块导出面未知，不能报未使用定义。
-                moduleFile = (dtSourceHasModuleHeader source text)
-                result = if moduleFile then dtCheckSourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s) False else dtCheckEntrySourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s)
-              in applyCheckResult sess s baseDir ifaces result
+                -- 同一分派：按 loader 路径身份区分入口与具名库模块。
+                mode = dtFileCheckModeOfPath ctx source
+              in case mode of
+                  ErrC e => pure $ Just $ CheckSample (Just e) []
+                  OkC FcmModule =>
+                    let
+                      result = dtCheckSourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s) False
+                    in applyCheckResult sess s baseDir ifaces result
+                  OkC FcmEntry =>
+                    let
+                      result = dtCheckEntrySourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s)
+                    in applyCheckResult sess s baseDir ifaces result
 
 -- | 内部：把增量 check 结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。

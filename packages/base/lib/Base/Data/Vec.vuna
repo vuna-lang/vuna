@@ -1,4 +1,3 @@
-module Base.Data.Vec where
 
 export import Prelude (Vec(..), vecToList)
 import Base.Data.Int

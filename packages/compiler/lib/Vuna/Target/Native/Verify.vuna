@@ -9,7 +9,6 @@
 -- 违反即 `NativeInternal`（映射为 `IC_InvariantViolated`），不是运行期 trap。
 --
 -- 只 import Base 与 `Native.{Abi,Model}`；不 import IR，也不改产物。
-module Vuna.Target.Native.Verify where
 
 import Base
 import Base.Container.HashMap as HashMap

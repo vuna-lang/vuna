@@ -3,7 +3,6 @@
 --
 -- 本模块是元组族的库声明落点；编译器通过 `Vunac.Common.TupleArity` 的族名把元组语法
 -- 解析到这里。实例由 `deriving` 生成（`Show` 走产品格式 `(a, b, c)`，其余逐字段）。
-module Base.Data.Tuple where
 
 import Prelude
 import Base.Class.Eq

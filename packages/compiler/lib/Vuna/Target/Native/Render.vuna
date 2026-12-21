@@ -9,7 +9,6 @@
 -- `.intel_syntax noprefix` 开头、`.note.GNU-stack` 结尾。
 --
 -- 边界：只 import Base 与 `Native.{Model,Abi}`。
-module Vuna.Target.Native.Render where
 
 import Base
 import Base.Container.HashMap as HashMap

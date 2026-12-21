@@ -1,7 +1,6 @@
 -- | 工具侧精化数据投影：终止性访问器、调用点与容错精化信息。
 --
 -- 只列工具真正需要的入口（显式 allowlist）；新增能力先在这里加一行。
-module Vunac.Tool.Elab where
 
 export import Vunac.Elab.Driver (DtElabInfo(..), DtGoalInfo(..), DtLocalBindInfo(..), dtElabInfoEmpty, elabInfoWithPrepared, elabOfProgramTolerant)
 export import Vunac.Elab.Termination.Measure (ctorNamesOf, groupDefs, lookupGroup, projectionOfDef, sizeOfVarStrict, strSizeEntries)

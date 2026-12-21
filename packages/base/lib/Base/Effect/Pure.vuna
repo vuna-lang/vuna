@@ -2,7 +2,6 @@
 --
 -- `Base.Effect.Pure.State` 是 `s -> Pair a s` 的纯表示；运行时状态用值层 `MutRef`
 -- 或显式穿参，不再提供 handler 版本。
-module Base.Effect.Pure where
 
 import Prelude
 export module Base.Effect.Pure.State as State

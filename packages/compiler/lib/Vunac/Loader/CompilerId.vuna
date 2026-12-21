@@ -16,7 +16,6 @@
 --
 -- 为什么不用二进制内容哈希：身份由**语义面**决定（本包源闭包 + 依赖身份摘要），
 -- 产物字节不进身份。
-module Vunac.Loader.CompilerId where
 
 import Base
 import Base.Data.Nat as Nat

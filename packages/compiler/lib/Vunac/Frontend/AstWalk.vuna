@@ -12,7 +12,6 @@
 --
 -- 子节点顺序固定为源码顺序（函数在实参前，左到右）；`Binding` 固定为
 -- pat → value → sig。顺序会影响诊断先后与 binder 可见性，pass 不要按方便重排。
-module Vunac.Frontend.AstWalk where
 
 import Base
 import Base.Data.List as List

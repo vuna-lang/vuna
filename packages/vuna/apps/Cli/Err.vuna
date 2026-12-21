@@ -1,7 +1,6 @@
 -- | 命令的统一错误出口：0（成功）/ 1（语义失败）/ 2（用法或前提不满足）。
 --
 -- 文案前缀与退出码语义只有一处；命令表由调用方传入，因此本模块不绑定某张具体的表。
-module Apps.Cli.Err where
 
 import Base
 import Apps.Cli.Command

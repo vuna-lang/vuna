@@ -10,7 +10,6 @@
 -- 的帧界仍由 `Verify` 兜底。取寄存器 / 复用槽属于寄存器分配，不在这一层。
 --
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
-module Vuna.Target.Native.Frame where
 
 import Base
 import Base.Data.Int as Int

@@ -10,7 +10,6 @@
 --   2. **摘要里的擦除位残 meta 已冻结成负编号**（`Driver/Cache.freezeCachedProgram`，
 --      写精化单元时完成）：负号与 fresh 编号（从 0 起）天然不相交，读侧直接合并，不做
 --      任何重编号。
-module Vunac.Driver.Dt.ElabStart where
 
 import Base
 import Vunac.Common.Check

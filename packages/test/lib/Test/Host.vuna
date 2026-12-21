@@ -6,7 +6,6 @@
 --
 -- 操作全部是**全函数**（读不到给 `Nothing`、进程结果带退出码），失败判定留给断言层，
 -- 这样 mock 与 real 可以用同一份输入对拍。
-module Test.Host where
 
 import Base
 import Base.Container.MutRef as MutRef

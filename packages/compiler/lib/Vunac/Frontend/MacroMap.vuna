@@ -8,7 +8,6 @@
 -- 展开期的生成节点由 `Ast.synthNodeRef` 给出 id：span 是调用点、id 由调用点区间起点决定
 -- （`synthNodeIdBase + offset`）。因此任何 AST 节点只要 `Ast.isSynthNodeRef` 成立，就能
 -- 用 `macroCallSynthId` 在调用表里找到它的来源；这正是 D115 的 source map 的两端。
-module Vunac.Frontend.MacroMap where
 
 import Base
 import Base.Data.List as List
