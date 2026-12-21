@@ -170,7 +170,7 @@ nCountsOfKinds c =
     c.kcMissing
     c.kcSymbol
 
--- | 确定性报告文本（`vuna dev ir dump --after repr|repr-cps`）。
+-- | 确定性报告文本（`vuna dev ir dump --after repr`）。
 export nReprReport : String -> List IrTyDecl -> List IrDef -> String
 nReprReport mode decls defs =
   let

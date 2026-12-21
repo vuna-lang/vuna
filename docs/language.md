@@ -8,7 +8,9 @@
   `effect name(params)` 可声明 `fun` / `ctl` / `val` / `final ctl` 操作并生成结果索引操作族与 sender；
   同时生成 per-op handler 记录类型 `<族名>Handler`（每 op 一个字段，续延域是该 op 的结果类型），
   handler 子句统一按记录字段检查并报缺失 / 未知 / 重复字段；没有记录的手工 `data ...Op` 族不支持
-  `handle` 子句语法。运行时仍降到统一的 `opH + case` 协议。
+  `handle` 子句语法。效应续延是一次性的（one-shot）：二次 resume 是错误，当前不支持多射
+  续延与线性效应；native 只保留 direct 效应 lowering，无法静态证明的 handler 形状在编译期
+  报错拒绝。
   带箭头效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置（函数/构造子实参、`if` / `case` /
   记录字段等）里的效应动作自动按求值顺序绑定，纯表达式自动提升到当前行；`() ->{r} a` 类型的形参是动作值，
   传给这类形参的实参不会被自动绑定执行。零参箭头行（`{r : Row} ->{F | r} B`）的体同样按 direct style 检查；

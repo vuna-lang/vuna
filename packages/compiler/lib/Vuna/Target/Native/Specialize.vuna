@@ -232,7 +232,7 @@ fnKeyOf tbl ir =
     IrConcatMany _ => Nothing
     IrActionThunk _ _ _ _ _ => Nothing
 
--- | 顶层定义在 CPS 后的运行时 binder 数（部分应用判定用）。
+-- | 顶层定义在 lowering 后的运行时 binder 数（部分应用判定用）。
 partialArity : HashMap String IrDef -> String -> Maybe Int
 partialArity tbl n =
   case HashMap.lookup n tbl of

@@ -6,7 +6,7 @@
 -- 逐字相同，只有错误文本与 `IrApp` 的类型槽不同。IR 形状不属于目标，所以放在 IR 层。
 --
 -- `IrApp` 的类型槽：本模块一律用 `Nothing`（两端原本就是 `IrApp Nothing`）。需要类型槽的
--- 调用方自己拼 `IrApp (Just …)`，CPS 的 `applyAll` 就是那种情形，不复用这里的版本。
+-- 调用方自己拼 `IrApp (Just …)`，不复用这里的版本。
 --
 -- 边界：本模块只 import `Ir.Model` / `Ir.Sym`；不 import Core/Elab/Intrinsics 与任何后端。
 module Vuna.Ir.Synthetic where
@@ -20,7 +20,7 @@ export applyAllIr : Ir -> List Ir -> Ir
 applyAllIr f [] = f
 applyAllIr f (a :: rest) = applyAllIr (IrApp Nothing f a) rest
 
--- | 后端合成 binder 的保留 id 区间：负值且远离 Lowering / CPS / ANF 的编号。
+-- | 后端合成 binder 的保留 id 区间：负值且远离 Lowering / ANF 的编号。
 export backendBinderId : Int -> Int
 backendBinderId n = 0 - (200000000000000000 + n)
 
@@ -56,7 +56,7 @@ effThunkIr arity prim =
 -- `case e of MkAction f -> body` 规范化成 `let f = e in body`
 -- ---------------------------------------------------------------
 -- Action 在运行时就是 thunk（`MkAction` 不分配，见 `Ir.Synthetic.effThunkIr`），
--- 所以拆构造子就是取值本身。CPS 输出统一成 `let` 之后，两个后端吃同一形态
+-- 所以拆构造子就是取值本身。direct lowering 输出统一成 `let` 之后，两个后端吃同一形态
 -- （都不会对闭包做 tag 分派）。
 export effCaseToLet : Int -> Ir -> Ir
 effCaseToLet fuel e =

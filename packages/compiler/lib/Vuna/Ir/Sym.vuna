@@ -1,8 +1,8 @@
 -- | IR 运行时符号（`IrRt` / `IrRtApp` 的载荷）：`IrRtContractSym` ∪ `IrRtMachineSym`。
 --
 -- 契约符号定义在 `Vunac.Common.RuntimeSym`（与 `Intrinsics` 同层，避免成环），本模块
--- 重导出契约集并补上只有 IR pass（Cps）才产出的机器符号。名字文本同时是 codec 线格式与
--- 诊断 / `vuna dev ir` 的显示名；`deriving (Enumerate)` 保证两个子集都穷尽。
+-- 重导出契约集并补上只有 native direct lowering 才产出的内部协议符号。名字文本同时是
+-- codec 线格式与诊断 / `vuna dev ir` 的显示名；`deriving (Enumerate)` 保证两个子集都穷尽。
 --
 -- 边界：只 import Base 的纯数据结构与 `Vunac.Common.RuntimeSym`；不 import Intrinsics / Core /
 -- 任何后端。
@@ -15,16 +15,8 @@ import Base.Class.Enumerate
 import Vunac.Common.RuntimeSym
 export module Vunac.Common.RuntimeSym
 
--- | 机器符号（14 条）：只有 IR pass（Cps / native direct lowering）产出。
+-- | 内部 lowering 协议符号（6 条）：只有 native direct lowering 产出。
 export data IrRtMachineSym(..) : Type where
-  RtIrCpsPerform : IrRtMachineSym
-  RtIrCpsHandle : IrRtMachineSym
-  RtIrMPerform : IrRtMachineSym
-  RtIrMHandle : IrRtMachineSym
-  RtIrMApply : IrRtMachineSym
-  RtIrMRunEff : IrRtMachineSym
-  RtIrMRun : IrRtMachineSym
-  RtIrMDone : IrRtMachineSym
   RtIrDPerform : IrRtMachineSym
   RtIrDHandle : IrRtMachineSym
   RtIrDResume : IrRtMachineSym
@@ -57,14 +49,6 @@ irRtSymText (RtM s) = irRtMachineSymText s
 
 -- | 机器符号文本。
 export irRtMachineSymText : IrRtMachineSym -> String
-irRtMachineSymText RtIrCpsPerform = "@ir@cps@perform"
-irRtMachineSymText RtIrCpsHandle = "@ir@cps@handle"
-irRtMachineSymText RtIrMPerform = "@ir@m@perform"
-irRtMachineSymText RtIrMHandle = "@ir@m@handle"
-irRtMachineSymText RtIrMApply = "@ir@m@apply"
-irRtMachineSymText RtIrMRunEff = "@ir@m@runEff"
-irRtMachineSymText RtIrMRun = "@ir@m@run"
-irRtMachineSymText RtIrMDone = "@ir@m@done"
 irRtMachineSymText RtIrDPerform = "@ir@d@perform"
 irRtMachineSymText RtIrDHandle = "@ir@d@handle"
 irRtMachineSymText RtIrDResume = "@ir@d@resume"

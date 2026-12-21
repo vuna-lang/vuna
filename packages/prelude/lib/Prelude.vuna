@@ -200,8 +200,8 @@ export data Action : Row -> Type -> Type where
   MkAction : {r : Row} -> {a : Type} -> (ActionUnit -> a) -> Action r a
 
 -- | 构造：把一个按需 thunk 包成动作（`ActionUnit` 只是 dummy 实参，不是世界令牌）。
--- 必须在这里显式构造 `MkAction` 的 λ：CPS 只给 `MkAction` 的直接 λ 补续延参数，
--- 调用点的 λ 经函数值传进来时不会被改写。
+-- 必须在这里显式构造 `MkAction` 的 λ：直接效应 lowering / 后端只展开 `MkAction`
+-- 直接包裹的 thunk，调用点的 λ 经函数值传进来时不会被改写。
 export effPrim : {r : Row} -> {a : Type} -> (ActionUnit -> a) -> Action r a
 effPrim f = MkAction (\_ => f effUnit)
 

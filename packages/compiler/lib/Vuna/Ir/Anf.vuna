@@ -1,6 +1,6 @@
 -- Vuna.Ir.Anf：把 IR 规范成 ANF（A-normal form）。
 --
--- 给效应 thunk 的 CPS/Step 变换与直接风格 codegen 提供一阶输入：每条非简单表达式先绑定到 `IrLet`，
+-- 给直接风格 codegen 提供一阶输入：每条非简单表达式先绑定到 `IrLet`，
 -- 调用/构造/运行时操作只消费简单值。变换保持求值顺序与作用域，只增加 let。
 --
 -- binder 名字用**单调 next 计数**（不是路径 depth），兄弟分支也不会撞名；这是
@@ -71,7 +71,7 @@ isSimple (IrFloatLit _) = True
 isSimple (IrCtor _ _ _ []) = True
 isSimple _ = False
 
--- | ANF 合成 binder 的保留 id 区间（与 Lowering 正数、CPS 的 kind 区间不相交）。
+-- | ANF 合成 binder 的保留 id 区间（与 Lowering 正数、后端合成区间不相交）。
 anfIdBase : Int
 anfIdBase = 100000000000000000
 
@@ -231,7 +231,7 @@ anfAltMaybe fuel next m =
           b = anf (fuel - 1) next a.irAltBody
         in AnfAltM (Just $ IrAlt a.irAltCtor a.irAltBinders $ letsIn b.anfLets b.anfExpr) b.anfNext
 
--- | 统计本定义里已有的 `__anf<n>` binder 个数。第二次 ANF（CPS 输出再规范化）必须从
+-- | 统计本定义里已有的 `__anf<n>` binder 个数。
 --   高一位的编号开始，否则会与第一次 ANF 的 binder 同名，后端按名字解析时会静默错绑。
 countAnfBinders : Int -> Ir -> Int
 countAnfBinders fuel e =

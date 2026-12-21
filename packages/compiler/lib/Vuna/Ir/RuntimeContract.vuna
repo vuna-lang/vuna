@@ -8,7 +8,7 @@
 --   * `Lower`：产生契约符号（`RtC`）；用 `irRtBridgesList` 决定 List 桥接护栏；在
 --     program-level check 上做 `Intrinsics` ↔ 符号表的一致性检查（`checkRuntimeContract`）；
 --   * `Ir.validateUnit`：校验饱和应用 arity 与 `irInlineArity` 一致；
---   * IR pass（Cps）：产生机器符号（`RtM`）；
+--   * native direct lowering pass（`Target.Native.DirectEffect`）：产生内部 lowering 协议符号（`RtM`）；
 --   * 后端：对符号实现「符号 → 目标文本/目标代码」，不得自己猜名字。
 --
 -- 符号文本（`@vuna@host@…` / `@ir@…`）只在 `Ir.Sym` 里出现一次。能力按
@@ -101,7 +101,6 @@ irRtTargets (RtM RtIrDResume) = ["native"]
 irRtTargets (RtM RtIrDResumeNt) = ["native"]
 irRtTargets (RtM RtIrDHandleA) = ["native"]
 irRtTargets (RtM RtIrDHandleInline) = ["native"]
-irRtTargets (RtM _) = irRtAllTargets
 
 rtSupportTargets : RtTargetSupport -> List String
 rtSupportTargets RtSupportAll = irRtAllTargets
@@ -111,15 +110,6 @@ rtSupportTargets RtSupportNone = []
 -- | 某个 target 是否支持该符号（后端拒绝与文档能力矩阵的唯一判据）。
 export irRtSupports : String -> IrRtSym -> Bool
 irRtSupports target sym = memName target (irRtTargets sym)
-
--- | CPS 之前的效应原语：`Ir.Cps` 会把它们改写成 `@ir@cps@*`，不进入后端实现表。
-export irRtPreCpsSyms : List IrRtSym
-irRtPreCpsSyms = map RtC [RtEffectPerformId, RtEffectHandleId]
-
-export irRtIsPreCpsSym : IrRtSym -> Bool
-irRtIsPreCpsSym (RtC RtEffectPerformId) = True
-irRtIsPreCpsSym (RtC RtEffectHandleId) = True
-irRtIsPreCpsSym _ = False
 
 -- | 调用点可能抛出运行时错误（越界 / 除零 / 断言）的符号。
 --

@@ -137,7 +137,7 @@ export data IrBName(..) : Type where
 
 export newtype IrBinder(..) where
   -- | 稳定身份：同一次 lowering / pass 产物里**沿作用域链唯一**。
-  --   正值 = Lowering 分配；负值 = 各 pass 的保留区间（CPS / ANF / 后端合成）；
+  --   正值 = Lowering 分配；负值 = 各 pass 的保留区间（ANF / 后端合成）；
   --   `0` = 擦除占位（占槽位但不进运行时，`IrVar` 不得引用）。
   irBinderId : Int
   irBinderName : IrBName
@@ -193,7 +193,7 @@ export newtype IrAlt(..) where
 -- ---------------------------------------------------------------
 -- λ 角色（闭合集合）
 -- ---------------------------------------------------------------
--- | 表达式 λ 的语义角色。Lowering 在 Core 侧就按 `LamOrigin` 定死；CPS / 直接化
+-- | 表达式 λ 的语义角色。Lowering 在 Core 侧就按 `LamOrigin` 定死；后续 pass
 --   等 pass 只按角色决定语义变换，不再看可缺的类型注记。新增角色时所有 `case`
 --   必须同步（闭合 enum 穷尽匹配）。
 export data IrLamRole(..) : Type where
@@ -201,9 +201,9 @@ export data IrLamRole(..) : Type where
   IrLamBeta : IrLamRole
   -- | Action thunk 体（`MkAction` 构造子里的 thunk λ）。
   IrLamThunk : IrLamRole
-  -- | 效应续延 λ（do bind / 返回动作的 λ）：CPS 按续延展开。
+  -- | 效应续延 λ（do bind / 返回动作的 λ）。
   IrLamContinuation : IrLamRole
-  -- | 普通值 λ（用户函数、合成 CPS 续延、handler clause 等）。
+  -- | 普通值 λ（用户函数、合成续延、handler clause 等）。
   IrLamValue : IrLamRole
 
 -- | λ 节点的角色 + 体运行时结果类型注记（注记可缺，只服务代码生成 / 诊断）。
@@ -524,7 +524,7 @@ export newtype IrShared(..) where
   irSharedCtorShapes : List (String, String, List Bool)
   -- | 程序是否用到宿主原语（宿主 IO / 进程 / 网络 / 时钟）。
   irSharedUsesHost : Bool
-  -- | 程序是否用到效应机器（perform / handle / self / bracket cleanup 的隐藏原语）。
+  -- | 程序是否用到效应运行时（perform / handle / bracket cleanup 的隐藏原语）。
   -- 动作入口总会用到，由装配侧再并上。
   irSharedUsesEff : Bool
   -- | `Vec` 是否用平坦数组表示（源码里存在 `@vuna@vec_flat` 标记）。
@@ -610,7 +610,6 @@ irInlineArity "bi_lt_float" = 2
 irInlineArity "bi_le_float" = 2
 irInlineArity "bi_gt_float" = 2
 irInlineArity "bi_ge_float" = 2
-irInlineArity "@ir@m@runEff" = 2
 irInlineArity "@ir@d@perform" = 2
 irInlineArity "@ir@d@handle" = 4
 irInlineArity "@ir@d@resume" = 2
