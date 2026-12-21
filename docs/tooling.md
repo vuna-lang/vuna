@@ -13,6 +13,21 @@
   同名 manifest 依赖被忽略，不能覆盖。
 - 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb / perf 与格式化；
   `scripts/dev/dev-loop.sh` 增量重建当前 `vuna` 后执行目标命令。
+- 调试：
+  - 运行时错误默认向 stderr 写首行 `vuna: runtime error: <原因>`（稳定契约），随后输出
+    `  at <文件>:<行>:<列>`：可能失败的运行时调用取表达式位置，其余 trap 取所在定义的
+    起点位置；路径相对化（模块根 / 包目录 / 入口目录）。不打印 Vuna 调用栈，调用栈交给
+    标准工具。
+  - `vuna build --debug` 是显式调试构建：native 额外发射 `.file` / `.loc` 到 `.s`，并让
+    `build.sh` 用 `cc -g` 生成 DWARF 行表；普通构建不产 DWARF，`.s` 仍保持逐字节确定、
+    只有相对路径，调试/普通构建的模块 cache 键互不混用。
+  - 标准工具直接消费行表：`gdb`（按 `.vuna` 行断点 / 单步 / `bt`，在包/入口目录下运行或
+    `directory <源码根>`）、`addr2line -e <bin> <pc>`、`perf record -g -- <bin>` /
+    `perf report`（需要 `--debug` 产物定位到 `.vuna` 行；未 strip 产物保留符号）。
+- 观测：`Base.Obs` / `Vunac.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，
+  关闭时零成本，打开（`VUNA_OBS=1..2`）写 Chrome Trace Event JSONL 到 `VUNA_OBS_FILE` 或
+  `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`，用 Perfetto / `chrome://tracing` 直接打开。CPU / 内存
+  分析交给 `perf` 等标准工具，不再维护自研采样器或离线转换命令。
 - 测试：扩展回归用 `vuna test`；类型系统无法覆盖的运行时/codegen 行为用 `smoke/` 冒烟
   （`scripts/smoke.sh`）。
 - 性能：`bench/` 保留为手动基准，不参与门禁；`nix build .#src-vuna` 构建当前源码的 `vuna`。

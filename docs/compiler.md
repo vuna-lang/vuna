@@ -26,3 +26,4 @@ scripts/release/bootstrap.sh bootstrap        # 完整链 + fixed point + stage2
 编译器按源文件内容与依赖接口摘要做增量检查与代码生成；接口缓存保存在
 `VUNA_PKG_STATE` 下，`build` 与 `elab` 共用同一份精化 / 接口缓存。`Prelude` 模块由随安装分发的
 prelude 包源码在运行时加载并缓存，二进制不内嵌精化产物。检查/精化/码生成始终只有 DT 一条路径。
+`build --debug` 的模块产码缓存键带 debug 标记，与普通构建产物互不复用。
