@@ -11,7 +11,7 @@
   无 manifest 的单文件只有 ad-hoc 上下文。`Prelude` / `Base` / `Test` 是所有包的隐式内置依赖，
   只从安装目录的 `lib/vuna/packages/{prelude,base,test}` 读取并缓存到 `VUNA_PKG_STATE`；
   同名 manifest 依赖被忽略，不能覆盖。
-- 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb 与格式化；
+- 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb / perf 与格式化；
   `scripts/dev/dev-loop.sh` 增量重建当前 `vuna` 后执行目标命令。
 - 测试：扩展回归用 `vuna test`；类型系统无法覆盖的运行时/codegen 行为用 `smoke/` 冒烟
   （`scripts/smoke.sh`）。
