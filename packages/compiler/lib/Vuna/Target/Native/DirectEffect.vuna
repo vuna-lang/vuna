@@ -287,6 +287,13 @@ allForwardable (b :: rest) body =
     n = usesBinder (64 + 8 * irSize body) b body
   in (if n <= 1 then True else isScalarBinder b && n <= 4) && allForwardable rest body
 
+-- | β 归约前检查：每个运行时形参恰好出现一次。出现 0 次会丢掉实参求值（动作副作用），
+--   出现多次会复制求值；这两种都保留立即 lambda 应用，交给 clauseGo 按值改写。
+allUsedOnce : List IrBinder -> Ir -> Bool
+allUsedOnce [] _ = True
+allUsedOnce (b :: rest) body =
+  usesBinder (64 + 8 * irSize body) b body == 1 && allUsedOnce rest body
+
 -- | binder 的运行时类型是可直接复制的标量。
 isScalarBinder : IrBinder -> Bool
 isScalarBinder b =
@@ -1155,8 +1162,23 @@ answerAltM fuel k m =
           Nothing => Nothing
           Just r => Just (AltRewrite (Just (IrAlt a.irAltCtor a.irAltBinders r.crBody)) r.crUses r.crNonTail)
 
+-- | 非单次使用的形参改成 let 链：保持实参严格求值一次，又去掉 lambda 包装，
+--   让 `answerGo` / `clauseGo` 能继续看到体内的续延 `k v`。
+bindArgsAsLets : Int -> List IrBinder -> List Ir -> Ir -> Ir
+bindArgsAsLets fuel bs args body =
+  if fuel <= 0 then
+    body
+  else
+    case bs of
+      [] => body
+      b :: brest =>
+        case args of
+          [] => body
+          a :: arest => IrLet [b] a (bindArgsAsLets (fuel - 1) brest arest body)
+
 -- | 归约 clause 里「立即 lambda 应用」的 β-redex（do 块展开后的 `>>=` / `pure`
---   实例体），让 `k v` 回到 case / 应用脊上。只代换不复制大实参的 redex。
+--   实例体），让 `k v` 回到 case / 应用脊上。只代换每个形参恰好用一次的 redex；
+--   其余改 let 链，避免丢弃实参求值或复制动作副作用。
 betaReduceAll : Int -> Ir -> Ir
 betaReduceAll fuel e =
   if fuel <= 0 then
@@ -1171,7 +1193,7 @@ betaReduceAll fuel e =
         in case h of
           IrLam bs _ inner =>
             case zipBinderArgs (runtimeBindersOf bs) args of
-              Just env => if allForwardable (runtimeBindersOf bs) inner then betaReduceAll (fuel - 1) (substArgs (64 + 8 * (irSize inner + irSizeOfList args)) env inner) else applyAllIr h args
+              Just env => if allUsedOnce (runtimeBindersOf bs) inner then betaReduceAll (fuel - 1) (substArgs (64 + 8 * (irSize inner + irSizeOfList args)) env inner) else betaReduceAll (fuel - 1) (bindArgsAsLets (fuel - 1) (runtimeBindersOf bs) args inner)
               Nothing => applyAllIr h args
           _ => applyAllIr h args
       IrCtor f c ty xs => IrCtor f c ty (betaReduceList (fuel - 1) xs)
@@ -1434,8 +1456,19 @@ clauseGo fuel isTail k e =
         case clauseList (fuel - 1) k args of
           Nothing => Nothing
           Just l => Just (ClauseRewrite (IrRtApp sym l.lrItems) l.lrUses l.lrNonTail)
-      -- 续延从 lambda / 效应 thunk 里逃出去：整条 clause 回退。
-      IrLam _ _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
+      -- 动作 thunk λ 是 answer 值的本体：do 块展开后它可能落在 let 右值 / 实参位置，
+      -- 仍需进入体内改写续延，否则 `k v` 被当成逃逸使整条 clause 回退。
+      IrLam lamBs lamRt inner =>
+        if irLamIsThunk lamRt then
+          case runtimeBindersOf lamBs of
+            [_] =>
+              case clauseGo (fuel - 1) False k inner of
+                Nothing => Nothing
+                Just rw => Just (ClauseRewrite (IrLam lamBs lamRt rw.crBody) rw.crUses rw.crNonTail)
+            _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
+        else
+          if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
+      -- 续延从效应 thunk 里逃出去：整条 clause 回退。
       IrEffThunk _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
 
 -- | 应用脊：resume 形状按位置选择原语；其它调用逐项严格改写。
