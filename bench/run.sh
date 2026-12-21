@@ -559,12 +559,13 @@ disp() {
   if [ -n "${1:-}" ]; then printf '%s' "$1"; else printf '%s' '-'; fi
 }
 
-# 一个样本：timestat 一次运行同时给墙钟 / CPU / 峰值 RSS。
+# 一个样本：timestat 一次运行同时给墙钟 / CPU / 峰值 RSS，并按后端打开 GC 诊断。
 # 读全局 MS_TARGET / MS_K / MS_LOG / MS_CMD（调用方 take_sample 填好）。
 # 结果写进 SAMPLE_WALL_MS / SAMPLE_CPU_MS / SAMPLE_RSS_KB / SAMPLE_RC。
 measure_sample() {
   local -a envs=()
   case $MS_TARGET in
+    native) envs+=(--env VUNA_NATIVE_GC_LOG=1) ;;
     wasm) envs+=(--env VN_PERF_STATS=1) ;;
   esac
   "$TIMESTAT" --timeout-ms "$RUN_TIMEOUT_MS" --repeat "$MS_K" --log "$MS_LOG" \
@@ -810,9 +811,7 @@ gc_measure() { # name target
       ' || true)
       stline=$(grep ' gcstart ' "$log" | tail -n 1 || true)
       enline=$(grep ' gcend ' "$log" | tail -n 1 || true)
-      if [ "$agg" = "NA" ]; then
-        : # 无 GC 诊断输出：字段保持未设，JSON 写 null。
-      else
+      if [ "$agg" != "NA" ]; then
         read -r alloc cmin cfull gc_time live mapped <<<"$agg"
         GCU_ALLOC[$key]=$alloc
         GCU_COLL_MINOR[$key]=$cmin
@@ -821,30 +820,35 @@ gc_measure() { # name target
         GCU_LIVE[$key]=$live
         GCU_TOP[$key]=$mapped
         GCU_MAPPED[$key]=$mapped
-        if [ -n "$stline" ] && [ -n "$enline" ]; then
-          stot=$(printf '%s' "$stline" | sed -n 's/.* total=\([0-9][0-9]*\).*/\1/p')
-          etot=$(printf '%s' "$enline" | sed -n 's/.* total=\([0-9][0-9]*\).*/\1/p')
-          sn=$(printf '%s' "$stline" | sed -n 's/.* n=\([0-9][0-9]*\).*/\1/p')
-          en=$(printf '%s' "$enline" | sed -n 's/.* n=\([0-9][0-9]*\).*/\1/p')
-          sgc=$(printf '%s' "$stline" | sed -n 's/.* gcus=\([0-9][0-9]*\).*/\1/p')
-          egc=$(printf '%s' "$enline" | sed -n 's/.* gcus=\([0-9][0-9]*\).*/\1/p')
-          GCU_STARTUP_ALLOC[$key]=${stot:-}
-          GCU_STEADY_ALLOC[$key]=$((${etot:-0} - ${stot:-0}))
-          GCU_STEADY_TIME[$key]=$((${egc:-0} - ${sgc:-0}))
-          sm=$(grep ' gc n=' "$log" | awk -v s="${sn:-0}" '
-            {
-              n = 0; gen = ""
-              for (i = 1; i <= NF; i++) {
-                split($i, kv, "=")
-                if (kv[1] == "n") n = kv[2] + 0
-                if (kv[1] == "gen") gen = kv[2]
-              }
-              if (n > s) { if (gen == "minor") mi++; else if (gen == "full") fu++ }
-            }
-            END { printf "%d %d", mi + 0, fu + 0 }
-          ')
-          read -r GCU_STEADY_COLL_MINOR[$key] GCU_STEADY_COLL_FULL[$key] <<<"$sm"
+      fi
+      # 没有 gcstart/gcend 说明本产物没有打开 GC 诊断（或没有堆）；保持字段未设，
+      # JSON 写 null，不把「没测量到」当成 0 分配。
+      if [ -n "$stline" ] && [ -n "$enline" ]; then
+        stot=$(printf '%s' "$stline" | sed -n 's/.* total=\([0-9][0-9]*\).*/\1/p')
+        etot=$(printf '%s' "$enline" | sed -n 's/.* total=\([0-9][0-9]*\).*/\1/p')
+        sn=$(printf '%s' "$stline" | sed -n 's/.* n=\([0-9][0-9]*\).*/\1/p')
+        sgc=$(printf '%s' "$stline" | sed -n 's/.* gcus=\([0-9][0-9]*\).*/\1/p')
+        egc=$(printf '%s' "$enline" | sed -n 's/.* gcus=\([0-9][0-9]*\).*/\1/p')
+        if [ -n "$stot" ] && [ -n "$etot" ]; then
+          GCU_STARTUP_ALLOC[$key]=$stot
+          GCU_STEADY_ALLOC[$key]=$((etot - stot))
         fi
+        if [ -n "$sgc" ] && [ -n "$egc" ]; then
+          GCU_STEADY_TIME[$key]=$((egc - sgc))
+        fi
+        sm=$(grep ' gc n=' "$log" | awk -v s="${sn:-0}" '
+          {
+            n = 0; gen = ""
+            for (i = 1; i <= NF; i++) {
+              split($i, kv, "=")
+              if (kv[1] == "n") n = kv[2] + 0
+              if (kv[1] == "gen") gen = kv[2]
+            }
+            if (n > s) { if (gen == "minor") mi++; else if (gen == "full") fu++ }
+          }
+          END { printf "%d %d", mi + 0, fu + 0 }
+        ' || true)
+        read -r GCU_STEADY_COLL_MINOR[$key] GCU_STEADY_COLL_FULL[$key] <<<"$sm"
       fi
       ;;
     wasm)

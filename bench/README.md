@@ -20,7 +20,8 @@
 - **GC 指标（native / wasm）**：JSON 的 `gc` 对象统一为 `alloc_bytes` /
   `alloc_bytes_per_op` / `collections_minor` / `collections_full` / `gc_time_us` /
   `gc_time_us_per_op` / `live_bytes` / `top_heap_bytes` / `mapped_bytes` / `memory_bytes`；
-  不可得的字段写 `null`，不省略。native 的 GC 诊断开关已移除，相关字段记 `null`；
+  不可得的字段写 `null`，不省略。native 采样时设 `VUNA_NATIVE_GC_LOG=1` 打开运行时 GC
+  诊断行；没有诊断输出（未打开开关 / 没有堆）时相关字段记 `null`（`n/a`），不当成 0 分配。
   wasm 只记 `memory_bytes`。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna 侧用字面量 N。`vuna Int` 是 **64 位**补码，输出依赖回绕的用例在 C
