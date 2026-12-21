@@ -12,5 +12,5 @@ loop (Succ m) acc =
     _ <- clockNow
     loop m (acc + 1)
 
-main : (() ->{ClockOp} Int)
+main : () ->{ClockOp} Int
 main = loop (natFromInt 200000) 0

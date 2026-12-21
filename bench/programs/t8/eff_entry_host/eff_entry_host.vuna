@@ -16,5 +16,5 @@ loop (Succ m) acc =
     _ <- consolePrint ""
     loop m (acc + 1)
 
-main : (() ->{ConsoleOp} Int)
+main : () ->{ConsoleOp} Int
 main = loop (natFromInt 5000) 0

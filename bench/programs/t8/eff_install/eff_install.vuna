@@ -6,10 +6,10 @@ import Base.Data.Nat as Nat
 effect p
   fun p : Int -> Int
 
-tick : (() ->{POp} Int)
+tick : () ->{POp} Int
 tick = perform (P 1)
 
-once : (() ->{} Int)
+once : () ->{} Int
 once =
   handle tick {
     P v k -> k v
