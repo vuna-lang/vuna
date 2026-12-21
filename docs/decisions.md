@@ -13,4 +13,9 @@
 - **自举锚点固定二进制**：`bootstrap.lock` 指向发布产物；stage2 == stage3 作为 fixed point。
 - **门禁极简**：本地 stage0 elab，PR stage1 elab，发版 stage2==stage3 + stage2 elab。
 - **质量靠类型而非大语料**：不维护大规模 golden 测试，仅留极少量运行时冒烟。
+- **调试信息接标准工具**：默认构建不产 DWARF，`.s` 保持逐字节确定、只含相对路径；显式
+  `build --debug` 发射 DWARF 行表（只做行表，不做 Vuna 类型 / 变量 DWARF，也不另造 JSON
+  Source Map）交给 gdb / addr2line / perf。运行时错误默认带 `file:line:col`，调用栈不自研。
+- **观测收敛**：Obs 只保留语言语义层的 span / mark / counter 与 Chrome Trace JSONL；
+  CPU / 内存分析用 `perf` 等标准工具，不再维护自研采样器、分配归因与离线转换工具。
 - **仓库为 agent 开发优化**：文档、规则和流程各保留一个真源，控制仓库总字节数。
