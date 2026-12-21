@@ -235,6 +235,26 @@ fsHostStatus = hostSync @vuna@prim_eff_hostStatus
 fsFailAt : {a : Type} -> FsError ->{FsErrorOp} a
 fsFailAt e = sendEffect (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (FsFail e)
 
+-- 先强制 try* 动作结果再读宿主状态槽：动作是惰性 thunk，若结果只在后续分支使用，
+-- 直接读 state 会读到上一次失败残留的状态码。
+fsStatusAfterString : String ->{ | r} Int
+fsStatusAfterString s = if strLength s >= 0 then fsHostStatus else fsHostStatus
+
+fsStatusAfterInt : Int ->{ | r} Int
+fsStatusAfterInt n = if n >= 0 then fsHostStatus else fsHostStatus
+
+fsStatusAfterNat : Nat ->{ | r} Int
+fsStatusAfterNat n = if natToInt n >= 0 then fsHostStatus else fsHostStatus
+
+fsStatusAfterBool : Bool ->{ | r} Int
+fsStatusAfterBool b = if b then fsHostStatus else fsHostStatus
+
+fsStatusAfterList : List a ->{ | r} Int
+fsStatusAfterList xs =
+  case xs of
+    [] => fsHostStatus
+    _ :: _ => fsHostStatus
+
 -- | 带 `FsOp` 行的 op 解释：try 原语失败时读状态槽抛 typed error，答案行是 `[FsErrorOp]`。
 fsOpHIOHost : {a : Type} -> (i : Type) -> (o : FsOp i) -> (i ->{FsErrorOp} a) ->{FsErrorOp} a
 fsOpHIOHost i op k =
@@ -242,17 +262,17 @@ fsOpHIOHost i op k =
     ReadFile p =>
       let
         s = hostSync (@vuna@host@tryReadFile p)
-        ok = fsHostStatus
+        ok = fsStatusAfterString s
       in if ok /= 0 then fsFailAt (fsErrorOfCode "readFile ${p}" ok) else k s
     ReadFileRange p offset length =>
       let
         s = hostSync (@vuna@host@tryReadFileRange p offset length)
-        ok = fsHostStatus
+        ok = fsStatusAfterString s
       in if ok /= 0 then fsFailAt (fsErrorOfCode "readFileRange ${p}" ok) else k s
     WriteFile p s =>
       let
         written = hostSync (@vuna@host@tryWriteFile p s)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt written
       in if ok /= 0 then
           fsFailAt (fsErrorOfCode "writeFile ${p}" ok)
         else
@@ -260,47 +280,47 @@ fsOpHIOHost i op k =
     WriteFileAtomic p s =>
       let
         written = hostSync (@vuna@host@tryWriteFileAtomic p s)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt written
       in if ok /= 0 then fsFailAt (fsErrorOfCode "writeFileAtomic ${p}" ok) else k (strLength s)
     ReadDir p =>
       let
         xs = hostSync (@vuna@host@tryReadDir p)
-        ok = fsHostStatus
+        ok = fsStatusAfterList xs
       in if ok /= 0 then fsFailAt (fsErrorOfCode "readDir ${p}" ok) else k (sortEntries xs)
     IsDirectory p =>
       let
         b = hostSync (@vuna@host@tryIsDirectory p)
-        ok = fsHostStatus
+        ok = fsStatusAfterBool b
       in if ok /= 0 then fsFailAt (fsErrorOfCode "isDirectory ${p}" ok) else k b
     MakeDir p =>
       let
         made = hostSync (@vuna@host@tryMakeDir p)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt made
       in if ok /= 0 then fsFailAt (fsErrorOfCode "makeDir ${p}" ok) else k 0
     RemoveFile p =>
       let
         removed = hostSync (@vuna@host@tryRemoveFile p)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt removed
       in if ok /= 0 then fsFailAt (fsErrorOfCode "removeFile ${p}" ok) else k 0
     RemoveTree p =>
       let
         removed = hostSync (@vuna@host@tryRemoveTree p)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt removed
       in if ok /= 0 then fsFailAt (fsErrorOfCode "removeTree ${p}" ok) else k 0
     Rename src dst =>
       let
         renamed = hostSync (@vuna@host@tryRename src dst)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt renamed
       in if ok /= 0 then fsFailAt (fsErrorOfCode "rename ${src} -> ${dst}" ok) else k 0
     Symlink target link =>
       let
         linked = hostSync (@vuna@host@trySymlink target link)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt linked
       in if ok /= 0 then fsFailAt (fsErrorOfCode "symlink ${target} -> ${link}" ok) else k 0
     MakeDirExclusive p =>
       let
         made = hostSync (@vuna@host@tryMakeDirExclusive p)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt made
       in if ok == 0 then
           k True
         else if ok == 6 then
@@ -314,12 +334,12 @@ fsOpHIOHost i op k =
     FileMtime p =>
       let
         n = hostSync (@vuna@host@fileMtime p)
-        ok = fsHostStatus
+        ok = fsStatusAfterInt n
       in if ok /= 0 then k Nothing else k (Just n)
     FileSize p =>
       let
         n = fmap natFromInt (hostSync (@vuna@host@fileSize p))
-        ok = fsHostStatus
+        ok = fsStatusAfterNat n
       in if ok /= 0 then k Nothing else k (Just n)
 
 -- | 带行的宿主 handler：删掉 `FsOp`，answer 是 `() ->{FsErrorOp} a`（不导出）。
