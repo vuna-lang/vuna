@@ -57,13 +57,13 @@ export encDtDefs : List DtDef -> List String -> List String
 encDtDefs ds acc = encList encDtDef ds acc
 
 -- | 源码 span（只进**载荷**，不进接口语义哈希；路径/行号变化不应让依赖方失效）。
-encSpan : Span -> List String -> List String
+export encSpan : Span -> List String -> List String
 encSpan s acc =
   encStr
     s.spanFile
     (encInt s.spanStartLine $ encInt s.spanStartCol $ encInt s.spanEndLine $ encInt s.spanEndCol $ encInt s.spanStartOffset $ encInt s.spanEndOffset acc)
 
-decSpan : Int -> Cur -> Maybe (Span, Cur)
+export decSpan : Int -> Cur -> Maybe (Span, Cur)
 decSpan fuel c =
   thenPair
     (decStr (fuel - 1) c)

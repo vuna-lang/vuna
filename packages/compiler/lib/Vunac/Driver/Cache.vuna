@@ -17,6 +17,7 @@ import Base
 import Vunac.Common.Check
 import Vunac.Common.Encoding
 import Vunac.Common.Hash
+import Vunac.Common.Loc
 import Vunac.Core.Canonical
 import Vunac.Elab.Canonical
 import Base.Container.HashMap as HashMap
@@ -446,19 +447,223 @@ freezeCachedProgram modName (CachedProgram datas defs globals insts classes name
 -- ---------------------------------------------------------------
 -- 载荷编码（CachedProgram 落盘 / 载荷自描述）
 -- ---------------------------------------------------------------
--- 与 `Canonical.Elab` 的 iface 哈希输入同格式：`DtData`/`DtDef`/`DtInst`/`DtClass`
--- 逐个走 `Canonical.Elab` 的编码器（span 丢弃），`globals` 用 `(名字, 项)` 对。
--- 读侧用同一批解码器还原；span 只能还原成 `Nothing`（不影响消费方：位置表由 Lowering
--- 从 `DtDef` 的 span 生成，干净模块的行由 `Iface.euDefLocs` 补回，这里只服务缓存命中判定
--- 与增量精化的起点，不产出用户可见位置）。
---
+-- `DtData`/`DtInst`/`DtClass` 走 `Canonical.Elab`（span 丢弃）；`DtDef` 额外保留
+-- body 内所有 `TApp` 的源码 span（位置表 / 运行时错误位置要在缓存命中后仍可用；
+-- span 不进 iface 哈希，移动代码不改变依赖方摘要）。写侧 `Iface` 先用 `norm` 归一
+-- 路径；读侧还原 span 列表并重新挂回 TApp。
+encDefAppSpans : Term -> List String -> List String
+encDefAppSpans t acc = encList encSpan (termAppSpans t) acc
+
+encDtDefWithSpans : DtDef -> List String -> List String
+encDtDefWithSpans (DtDef name ty body _) acc =
+  encTag 0 $ encStr name $ encTerm ty $ encTerm body $ encDefAppSpans body acc
+encDtDefWithSpans (DtAxiom name ty _) acc = encTag 1 $ encStr name $ encTerm ty acc
+
+decDtDefWithSpans : Int -> Cur -> Maybe (DtDef, Cur)
+decDtDefWithSpans fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decTag fuel bytes) (
+        \tag, b1 =>
+          case tag of
+            0 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decTerm (fuel - 1) b3) (\body, b4 => thenPair (decList decSpan (fuel - 1) b4) (\sps, b5 => let
+              (body2, _rest) = attachTermAppSpans (2 * termSize body + 2) sps body
+            in Just (DtDef name ty body2 Nothing, b5)))))
+            1 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => Just (DtAxiom name ty Nothing, b3)))
+            _ => Nothing
+      )
+
+-- | `TApp` 的 span 列表（前序，与 `attachTermAppSpans` 同遍历顺序）。
+export termAppSpans : Term -> List Span
+termAppSpans t = termAppSpansFuel (2 * termSize t + 2) t
+
+termAppSpansFuel : Int -> Term -> List Span
+termAppSpansFuel fuel t =
+  if fuel <= 0 then
+    []
+  else
+    case t of
+      TVar _ _ _ => []
+      TMeta _ => []
+      TGlobal _ => []
+      TType _ => []
+      TPi _ _ _ row dom cod => append (termAppSpansFuel (fuel - 1) row) (append (termAppSpansFuel (fuel - 1) dom) (termAppSpansFuel (fuel - 1) cod))
+      TLam _ _ _ _ body => termAppSpansFuel (fuel - 1) body
+      TApp f a _ sp => sp :: append (termAppSpansFuel (fuel - 1) f) (termAppSpansFuel (fuel - 1) a)
+      TCon _ args => termAppSpansArgs (fuel - 1) args
+      TMk _ args => termAppSpansArgs (fuel - 1) args
+      TCase scrut alts => append (termAppSpansFuel (fuel - 1) scrut) (termAppSpansAlts (fuel - 1) alts)
+      TProj base _ _ _ _ => termAppSpansFuel (fuel - 1) base
+      TRecUpd base _ _ _ body => append (termAppSpansFuel (fuel - 1) base) (termAppSpansFuel (fuel - 1) body)
+      TInt _ => []
+      TStr _ => []
+      TBool _ => []
+      TIf c t2 el => append (termAppSpansFuel (fuel - 1) c) (append (termAppSpansFuel (fuel - 1) t2) (termAppSpansFuel (fuel - 1) el))
+      TFloat _ => []
+      TRecord _ args => termAppSpansArgs (fuel - 1) args
+      TNat _ => []
+      TProjAt base offset fieldTy => append (termAppSpansFuel (fuel - 1) base) (append (termAppSpansFuel (fuel - 1) offset) (termAppSpansFuel (fuel - 1) fieldTy))
+
+termAppSpansArgs : Int -> List (Term, Rig) -> List Span
+termAppSpansArgs _ [] = []
+termAppSpansArgs fuel (p :: rest) = append (termAppSpansFuel (fuel - 1) (firstOf p)) (termAppSpansArgs (fuel - 1) rest)
+
+termAppSpansAlts : Int -> List CaseAlt -> List Span
+termAppSpansAlts _ [] = []
+termAppSpansAlts fuel (a :: rest) = append (termAppSpansFuel (fuel - 1) (caseAltBody a)) (termAppSpansAlts (fuel - 1) rest)
+
+-- | 把 span 列表按同一前序挂回 `TApp`；返回新项与剩余 span。
+export attachTermAppSpans : Int -> List Span -> Term -> (Term, List Span)
+attachTermAppSpans fuel sps t =
+  if fuel <= 0 then
+    (t, sps)
+  else
+    case t of
+      TApp f a r _ =>
+        case sps of
+          sp :: rest =>
+            let
+              pf = attachTermAppSpans (fuel - 1) rest f
+              pa = attachTermAppSpans (fuel - 1) (secondOf pf) a
+            in (TApp (firstOf pf) (firstOf pa) r sp, secondOf pa)
+          [] => (TApp f a r spanEmpty, [])
+      TPi n i r row dom cod =>
+        let
+          p1 = attachTermAppSpans (fuel - 1) sps row
+          p2 = attachTermAppSpans (fuel - 1) (secondOf p1) dom
+          p3 = attachTermAppSpans (fuel - 1) (secondOf p2) cod
+        in (TPi n i r (firstOf p1) (firstOf p2) (firstOf p3), secondOf p3)
+      TLam n r slot sp body =>
+        let
+          p = attachTermAppSpans (fuel - 1) sps body
+        in (TLam n r slot sp (firstOf p), secondOf p)
+      TCon c args =>
+        let
+          p = attachTermsAppSpans (fuel - 1) sps args
+        in (TCon c (firstOf p), secondOf p)
+      TMk c args =>
+        let
+          p = attachTermsAppSpans (fuel - 1) sps args
+        in (TMk c (firstOf p), secondOf p)
+      TCase scrut alts =>
+        let
+          ps = attachTermAppSpans (fuel - 1) sps scrut
+          pa = attachAltsAppSpans (fuel - 1) (secondOf ps) alts
+        in (TCase (firstOf ps) (firstOf pa), secondOf pa)
+      TProj base c tele idx n =>
+        let
+          pb = attachTermAppSpans (fuel - 1) sps base
+        in (TProj (firstOf pb) c tele idx n, secondOf pb)
+      TRecUpd base c tele idxs body =>
+        let
+          pb = attachTermAppSpans (fuel - 1) sps base
+          pbody = attachTermAppSpans (fuel - 1) (secondOf pb) body
+        in (TRecUpd (firstOf pb) c tele idxs (firstOf pbody), secondOf pbody)
+      TIf c t2 el =>
+        let
+          p1 = attachTermAppSpans (fuel - 1) sps c
+          p2 = attachTermAppSpans (fuel - 1) (secondOf p1) t2
+          p3 = attachTermAppSpans (fuel - 1) (secondOf p2) el
+        in (TIf (firstOf p1) (firstOf p2) (firstOf p3), secondOf p3)
+      TRecord c args =>
+        let
+          p = attachTermsAppSpans (fuel - 1) sps args
+        in (TRecord c (firstOf p), secondOf p)
+      TProjAt base offset fieldTy =>
+        let
+          p1 = attachTermAppSpans (fuel - 1) sps base
+          p2 = attachTermAppSpans (fuel - 1) (secondOf p1) offset
+          p3 = attachTermAppSpans (fuel - 1) (secondOf p2) fieldTy
+        in (TProjAt (firstOf p1) (firstOf p2) (firstOf p3), secondOf p3)
+      _ => (t, sps)
+
+attachTermsAppSpans : Int -> List Span -> List (Term, Rig) -> (List (Term, Rig), List Span)
+attachTermsAppSpans _ sps [] = ([], sps)
+attachTermsAppSpans fuel sps (p :: rest) =
+  let
+    px = attachTermAppSpans (fuel - 1) sps (firstOf p)
+    pr = attachTermsAppSpans (fuel - 1) (secondOf px) rest
+  in ((firstOf px, secondOf p) :: firstOf pr, secondOf pr)
+
+attachAltsAppSpans : Int -> List Span -> List CaseAlt -> (List CaseAlt, List Span)
+attachAltsAppSpans _ sps [] = ([], sps)
+attachAltsAppSpans fuel sps (a :: rest) =
+  let
+    pa = attachTermAppSpans (fuel - 1) sps (caseAltBody a)
+    pr = attachAltsAppSpans (fuel - 1) (secondOf pa) rest
+  in (CaseAlt (caseAltName a) (caseAltBinders a) (firstOf pa) :: firstOf pr, secondOf pr)
+
+-- | 归一所有 `TApp` span 的文件路径（写侧与位置表同口径）。
+mapTermAppSpans : (Span -> Span) -> Term -> Term
+mapTermAppSpans f t = mapTermAppSpansFuel (2 * termSize t + 2) f t
+
+mapTermAppSpansFuel : Int -> (Span -> Span) -> Term -> Term
+mapTermAppSpansFuel fuel f t =
+  if fuel <= 0 then
+    t
+  else
+    case t of
+      TVar n i sp => TVar n i (f sp)
+      TMeta _ => t
+      TGlobal _ => t
+      TType _ => t
+      TPi n i r row dom cod => TPi n i r (mapTermAppSpansFuel (fuel - 1) f row) (mapTermAppSpansFuel (fuel - 1) f dom) (mapTermAppSpansFuel (fuel - 1) f cod)
+      TLam n r slot sp body => TLam n r slot (f sp) (mapTermAppSpansFuel (fuel - 1) f body)
+      TApp fn a r sp => TApp (mapTermAppSpansFuel (fuel - 1) f fn) (mapTermAppSpansFuel (fuel - 1) f a) r (f sp)
+      TCon c args => TCon c (mapTermAppSpansArgs (fuel - 1) f args)
+      TMk c args => TMk c (mapTermAppSpansArgs (fuel - 1) f args)
+      TCase scrut alts => TCase (mapTermAppSpansFuel (fuel - 1) f scrut) (mapTermAppSpansAlts (fuel - 1) f alts)
+      TProj base c tele idx n => TProj (mapTermAppSpansFuel (fuel - 1) f base) c tele idx n
+      TRecUpd base c tele idxs body => TRecUpd (mapTermAppSpansFuel (fuel - 1) f base) c tele idxs (mapTermAppSpansFuel (fuel - 1) f body)
+      TInt _ => t
+      TStr _ => t
+      TBool _ => t
+      TIf c t2 el => TIf (mapTermAppSpansFuel (fuel - 1) f c) (mapTermAppSpansFuel (fuel - 1) f t2) (mapTermAppSpansFuel (fuel - 1) f el)
+      TFloat _ => t
+      TRecord c args => TRecord c (mapTermAppSpansArgs (fuel - 1) f args)
+      TNat _ => t
+      TProjAt base offset fieldTy => TProjAt (mapTermAppSpansFuel (fuel - 1) f base) (mapTermAppSpansFuel (fuel - 1) f offset) (mapTermAppSpansFuel (fuel - 1) f fieldTy)
+
+mapTermAppSpansArgs : Int -> (Span -> Span) -> List (Term, Rig) -> List (Term, Rig)
+mapTermAppSpansArgs _ _ [] = []
+mapTermAppSpansArgs fuel f (p :: rest) = (mapTermAppSpansFuel (fuel - 1) f (firstOf p), secondOf p) :: mapTermAppSpansArgs (fuel - 1) f rest
+
+mapTermAppSpansAlts : Int -> (Span -> Span) -> List CaseAlt -> List CaseAlt
+mapTermAppSpansAlts _ _ [] = []
+mapTermAppSpansAlts fuel f (a :: rest) = CaseAlt (caseAltName a) (caseAltBinders a) (mapTermAppSpansFuel (fuel - 1) f (caseAltBody a)) :: mapTermAppSpansAlts (fuel - 1) f rest
+
+normSpanFile : (String -> String) -> Span -> Span
+normSpanFile norm sp =
+  if spanFile sp == "" then
+    sp
+  else
+    Span (norm (spanFile sp)) (spanStartLine sp) (spanStartCol sp) (spanEndLine sp) (spanEndCol sp) (spanStartOffset sp) (spanEndOffset sp)
+
+normalizeDefAppSpans : (String -> String) -> DtDef -> DtDef
+normalizeDefAppSpans norm d =
+  case d of
+    DtDef n ty body sp => DtDef n (mapTermAppSpans (normSpanFile norm) ty) (mapTermAppSpans (normSpanFile norm) body) sp
+    DtAxiom n ty sp => DtAxiom n (mapTermAppSpans (normSpanFile norm) ty) sp
+
+-- | 缓存载荷里 def body 的位置路径归一（与 `euDefLocs` 用同一个 `norm`）。
+export normalizeCachedProgramSpans : (String -> String) -> CachedProgram -> CachedProgram
+normalizeCachedProgramSpans norm (CachedProgram datas defs globals insts classes names) =
+  CachedProgram
+    datas
+    (map (normalizeDefAppSpans norm) defs)
+    (map (\p => (firstOf p, mapTermAppSpans (normSpanFile norm) (secondOf p))) globals)
+    insts
+    classes
+    names
+
 -- | `CachedProgram` 的规范编码。
 export encCachedProgram : CachedProgram -> List String -> List String
 encCachedProgram cp acc =
   encList
     encDtData
     cp.cachedDatas
-    (encList encDtDef cp.cachedDefs $ encList encGlobalPair cp.cachedGlobals $ encList encDtInst cp.cachedInsts $ encList encDtClass cp.cachedClasses $ encList encStr cp.cachedOpaque acc)
+    (encList encDtDefWithSpans cp.cachedDefs $ encList encGlobalPair cp.cachedGlobals $ encList encDtInst cp.cachedInsts $ encList encDtClass cp.cachedClasses $ encList encStr cp.cachedOpaque acc)
 
 encGlobalPair : (String, Term) -> List String -> List String
 encGlobalPair (n, t) acc = encStr n (encTerm t acc)
@@ -474,7 +679,7 @@ export decCachedProgram : Int -> Cur -> Maybe (CachedProgram, Cur)
 decCachedProgram fuel c =
   thenPair
     (decList decDtData (fuel - 1) c)
-    (\datas, b1 => thenPair (decList decDtDef (fuel - 1) b1) (\defs, b2 => thenPair (decList decGlobalPair (fuel - 1) b2) (\globals, b3 => thenPair (decList decDtInst (fuel - 1) b3) (\insts, b4 => thenPair (decList decDtClass (fuel - 1) b4) (\classes, b5 => thenPair (decList decStr (fuel - 1) b5) (\names, b6 => Just (CachedProgram datas defs globals insts classes names, b6)))))))
+    (\datas, b1 => thenPair (decList decDtDefWithSpans (fuel - 1) b1) (\defs, b2 => thenPair (decList decGlobalPair (fuel - 1) b2) (\globals, b3 => thenPair (decList decDtInst (fuel - 1) b3) (\insts, b4 => thenPair (decList decDtClass (fuel - 1) b4) (\classes, b5 => thenPair (decList decStr (fuel - 1) b5) (\names, b6 => Just (CachedProgram datas defs globals insts classes names, b6)))))))
 
 -- | 定义位置表条目：vuna 全名 → (spanFile, spanStartLine)。精化单元自带这张表
 -- （运行时回溯不依赖模块源码）。
