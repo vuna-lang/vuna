@@ -1,4 +1,4 @@
-# devShell：稳定工具链（stage0-vuna、native cc、gdb、格式化与开发工具）。
+# devShell：稳定工具链（stage0-vuna、native cc、gdb / perf、格式化与开发工具）。
 # 不包含当前源码构建的 `vuna`，避免源码 dirty 每次令 devShell 失效；
 # 当前 native 编译器由 `scripts/dev/dev-loop.sh`（或 `nix build .#src-vuna`）按需构建。
 {
@@ -14,6 +14,7 @@ let
 
   shellPackages = devTools ++ [
     pkgs.gdb
+    pkgs.perf
     pkgs.nixfmt
     treefmt
     stage0Vuna
