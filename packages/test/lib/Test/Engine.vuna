@@ -278,6 +278,7 @@ runBodyWith host env body =
 -- 调用方的宿主行（与其它宿主 handler 同形，用 `joinEffNilOuter` 展平）。
 handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | MutOp :: r} (Bundle, Unit) )) )
 handleTest host env ref body =
+  -- opH 内联成 lambda：direct-only lowering 需要直接看见子句体，不能传 partial handler。
   handleEffectAt
     (EffLabel TestEnv)
     "test"
