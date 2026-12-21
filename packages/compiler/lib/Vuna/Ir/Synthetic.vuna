@@ -11,6 +11,7 @@
 -- 边界：本模块只 import `Ir.Model` / `Ir.Sym`；不 import Core/Elab/Intrinsics 与任何后端。
 
 import Base
+import Vunac.Common.Loc
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 
@@ -129,9 +130,8 @@ effCaseToLetDef (IrDef n ar deps sigTy body r g sp) =
 -- ---------------------------------------------------------------
 -- 位置标注剥离（后端入口）
 -- ---------------------------------------------------------------
--- `@ir@at` 是 Lowering 给可能失败的调用点加的位置标注；后端只要**求值等于内层表达式**。
--- 在各后端进入自己的 pass 链之前统一剥掉，后续遍历 / 发射不感知标注，产物逐字节与没有
--- 标注时一致。
+-- `@ir@at` 是 Lowering 给可能失败的调用点加的位置标注；native 消费它产出运行时错误位置
+-- 与调试行表。`stripRtLocs*` 仍保留给只在语义层消费 IR 的调用方。
 -- | 递归剥掉 `@ir@at` 位置标注（后端进入 pass 链前统一调用）。
 export stripRtLocs : Ir -> Ir
 stripRtLocs (IrRtApp (RtC RtIrAt) [_file, _line, _col, inner]) = stripRtLocs inner
@@ -190,3 +190,75 @@ stripEntry Nothing = Nothing
 stripEntry (Just e) =
   Just
     (IrEntry (stripRtLocs (irEntryShowOf e)) (irEntryMainOf e) (irEntryIsActionOf e) (irEntryRunMainOf e) (irEntryHandlersOf e) (irEntryRowTagsOf e))
+
+-- ---------------------------------------------------------------
+-- 位置路径归一（native 入口）
+-- ---------------------------------------------------------------
+-- `@ir@at` 与定义 span 的文件路径按调用方给的规则归一成与 CWD 无关的相对路径；
+-- 其余结构不变。native 代码生成用它同时产出运行时错误位置与调试行表。
+mapSpanPath : (String -> String) -> Span -> Span
+mapSpanPath norm sp =
+  let
+    file = spanFile sp
+    file2 = if file == "" then file else norm file
+  in Span file2 (spanStartLine sp) (spanStartCol sp) (spanEndLine sp) (spanEndCol sp) (spanStartOffset sp) (spanEndOffset sp)
+
+mapMaybeSpanPath : (String -> String) -> Maybe Span -> Maybe Span
+mapMaybeSpanPath _ Nothing = Nothing
+mapMaybeSpanPath norm (Just sp) = Just (mapSpanPath norm sp)
+
+export normalizeRtLocPaths : (String -> String) -> Ir -> Ir
+normalizeRtLocPaths norm (IrRtApp (RtC RtIrAt) [IrStr file, line, col, inner]) =
+  IrRtApp (RtC RtIrAt) [IrStr (norm file), line, col, normalizeRtLocPaths norm inner]
+normalizeRtLocPaths norm (IrCtor fam ctor tys args) = IrCtor fam ctor tys (map (normalizeRtLocPaths norm) args)
+normalizeRtLocPaths norm (IrProj base fam field ty) = IrProj (normalizeRtLocPaths norm base) fam field ty
+normalizeRtLocPaths norm (IrRecUpd base fam fields ty) =
+  IrRecUpd (normalizeRtLocPaths norm base) fam (map (\p => (firstOf p, normalizeRtLocPaths norm (secondOf p))) fields) ty
+normalizeRtLocPaths norm (IrRtApp sym args) = IrRtApp sym (map (normalizeRtLocPaths norm) args)
+normalizeRtLocPaths norm (IrCast from to inner) = IrCast from to (normalizeRtLocPaths norm inner)
+normalizeRtLocPaths norm (IrLet bs scrut body) = IrLet bs (normalizeRtLocPaths norm scrut) (normalizeRtLocPaths norm body)
+normalizeRtLocPaths norm (IrLam bs rt body) = IrLam bs rt (normalizeRtLocPaths norm body)
+normalizeRtLocPaths norm (IrApp ty f a) = IrApp ty (normalizeRtLocPaths norm f) (normalizeRtLocPaths norm a)
+normalizeRtLocPaths norm (IrTail inner) = IrTail (normalizeRtLocPaths norm inner)
+normalizeRtLocPaths norm (IrIf c t el) = IrIf (normalizeRtLocPaths norm c) (normalizeRtLocPaths norm t) (normalizeRtLocPaths norm el)
+normalizeRtLocPaths norm (IrCase scrutTy resTy scrut alts) =
+  IrCase scrutTy resTy (normalizeRtLocPaths norm scrut) (map (normalizeRtLocAlt norm) alts)
+normalizeRtLocPaths norm (IrNatCase scrut fresh z s c) =
+  IrNatCase (normalizeRtLocPaths norm scrut) fresh (mapMaybeRtLocAlt norm z) (mapMaybeRtLocAlt norm s) (mapMaybeRtLocAlt norm c)
+normalizeRtLocPaths norm (IrConcatMany parts) = IrConcatMany (map (normalizeRtLocPaths norm) parts)
+normalizeRtLocPaths norm (IrEffThunk fam ctor unitTy arity prim) =
+  IrEffThunk fam ctor unitTy arity (normalizeRtLocPaths norm prim)
+normalizeRtLocPaths _ ir = ir
+
+normalizeRtLocAlt : (String -> String) -> IrAlt -> IrAlt
+normalizeRtLocAlt norm (IrAlt ctor bs body) = IrAlt ctor bs (normalizeRtLocPaths norm body)
+
+mapMaybeRtLocAlt : (String -> String) -> Maybe IrAlt -> Maybe IrAlt
+mapMaybeRtLocAlt _ Nothing = Nothing
+mapMaybeRtLocAlt norm (Just alt) = Just (normalizeRtLocAlt norm alt)
+
+export normalizeRtLocPathsProgram : (String -> String) -> IrProgram -> IrProgram
+normalizeRtLocPathsProgram norm (IrProgram shared u) = IrProgram shared (normalizeRtLocUnit norm u)
+
+normalizeRtLocUnit : (String -> String) -> IrUnit -> IrUnit
+normalizeRtLocUnit norm (IrUnit decls groups hasList refs entry) =
+  IrUnit decls (map (normalizeRtLocGroup norm) groups) hasList refs (normalizeRtLocEntry norm entry)
+
+normalizeRtLocGroup : (String -> String) -> IrGroup -> IrGroup
+normalizeRtLocGroup norm (IrGroup isRec defs) = IrGroup isRec (map (normalizeRtLocDef norm) defs)
+
+normalizeRtLocDef : (String -> String) -> IrDef -> IrDef
+normalizeRtLocDef norm (IrDef name ar deps sigTy bodyDef recOk initGuard span) =
+  let
+    body2 =
+      IrDefBody
+        bodyDef.defParams
+        bodyDef.defResultTy
+        (normalizeRtLocPaths norm bodyDef.defExpr)
+  in IrDef name ar deps sigTy body2 recOk initGuard (mapMaybeSpanPath norm span)
+
+normalizeRtLocEntry : (String -> String) -> Maybe IrEntry -> Maybe IrEntry
+normalizeRtLocEntry _ Nothing = Nothing
+normalizeRtLocEntry norm (Just e) =
+  Just
+    (IrEntry (normalizeRtLocPaths norm (irEntryShowOf e)) (irEntryMainOf e) (irEntryIsActionOf e) (irEntryRunMainOf e) (irEntryHandlersOf e) (irEntryRowTagsOf e))

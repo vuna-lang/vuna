@@ -9,7 +9,6 @@
 import Base
 import Apps.Compiler.Cli
 import Apps.Test.Plugin as TestPlugin
-import Vunac.Common.CompilerObs
 import Base.Class.Monad as Monad
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
@@ -19,7 +18,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Tty as EffTty
 
 main : () ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp} Int
-main = \_ => withSample (\_ => mainBody ())
+main = \_ => mainBody ()
 
 -- | 内部：入口主体。
 mainBody : () ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp} Int

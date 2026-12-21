@@ -1,7 +1,7 @@
 -- Vunac.Common.CompilerObs：编译器自身的观测插桩（阶段 span / 计数 / 标记 / 采样）。
 --
--- 直接包隐藏运行时原语 `@vuna@obs@*`：编译器在 编译器闭包里，不依赖应用面观测库。
--- 规范见 `docs/reference/tooling/observability.md`。
+-- 直接包隐藏运行时原语 `@vuna@obs@*`：编译器在编译器闭包里，不依赖应用面观测库。
+-- 只发 Chrome Trace 语义事件（span / mark / counter）；采样交给标准工具（见 `docs/tooling.md`）。
 --
 -- `Check a`（`OkC` / `ErrC`）的阶段跨度把「求值 + 构造 Check」整体放进 thunk 里，
 -- 错误路径也照样写出带 `args.error` 的 `X` 事件。`() ->{r} a` 的动作不能被纯跨度包住
@@ -13,14 +13,11 @@
 import Base
 import Base.Data.List as List
 import Vunac.Common.Check
-import Vunac.Common.EnvVar
-import Base.Effect.Env
-import Base.Class.Monad
 
 -- ---------------------------------------------------------------
 -- 原语包装
 -- ---------------------------------------------------------------
--- | 当前观测级别（`0` 关 / `1` 阶段 / `2` 逐定义 / `3` 采样）。
+-- | 当前观测级别（`0` 关 / `1` 阶段 / `2` 逐定义）。
 obsLevel : Int -> Int
 obsLevel n = @vuna@obs@level n
 
@@ -63,26 +60,6 @@ obsSpanEff name cat action =
   let
     tok = (@vuna@obs@spanBegin name cat)
   in finallyLocal action (\_ => @vuna@obs@spanEnd tok)
-
--- | 开始采样：`mode` 为 `"cpu"` / `"mem"` / `"both"`，`intervalUs` 是采样间隔。
-export obsSampleStart : String -> Int -> Int
-obsSampleStart mode intervalUs = @vuna@obs@sampleStart mode intervalUs
-
--- | 停止采样并 flush trace。
-export obsSampleStop : Int -> Int
-obsSampleStop n = @vuna@obs@sampleStop n
-
--- | 入口自采样：`VUNA_OBS_SAMPLE` 非空时用 `obsSampleStart "" 0` / `obsSampleStop 0`
--- 把整段主体括起来（空串与未设置都算关闭；`obsSampleStart` 在观测关闭时是空操作）。
-export withSample : {r : Row} -> (() ->{EnvOp | r} a) ->{EnvOp | r} a
-withSample action =
-  let
-    mode = readEnvVar EVObsSample
-    wanted = mode /= ""
-    _ = if wanted then (obsSampleStart "" 0) else 0
-    result = action ()
-    _ = if wanted then (obsSampleStop 0) else 0
-  in result
 
 -- ---------------------------------------------------------------
 -- Check 形态的阶段 span

@@ -248,22 +248,9 @@ nativeMemSlackBytes = 268435456
 export nativeStackTopLabel : String
 nativeStackTopLabel = "rt_stack_top"
 
--- | 分配点归因：非 0 时指向 `rt_alloc_counts`（`--obs-sample` 构建在入口设置）。
-export allocSitePtrLabel : String
-
--- | 分配快速路径开关：1 = obs/压力/限额都未开启，16/32B 叶子可跳过钩子与检查。
+-- | 分配快速路径开关：1 = GC stress / 限额都未开启，16/32B 叶子可跳过检查。
 export allocFastLabel : String
 allocFastLabel = "rt_alloc_fast_mode"
-
-allocSitePtrLabel = "rt_alloc_sites_ptr"
-
--- | 分配点归因：当前定义下标（函数入口写入）。
-export allocOwnerLabel : String
-allocOwnerLabel = "rt_alloc_owner"
-
--- | 分配点归因：按定义下标的计数数组。
-export allocCountsLabel : String
-allocCountsLabel = "rt_alloc_counts"
 
 -- | 下一次回收强制整堆（分配预算压线时置位；`gc_collect` 读后清零）。
 export nativeGcForceMajorLabel : String

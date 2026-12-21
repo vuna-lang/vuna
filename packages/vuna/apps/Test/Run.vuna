@@ -101,7 +101,6 @@ cliInheritedCompilerVars =
     EVLogFormat,
     EVLogFile,
     EVObs,
-    EVObsSample,
     EVElabFull,
     EVIfaceWriteOff
   ]

@@ -33,6 +33,11 @@ import Vunac.Common.EnvVar
 export gcLiveLabel : String
 gcLiveLabel = "rt_gc_live"
 
+-- | 最近一次进入可能失败的运行时调用时的源码位置（`文件:行:列` 的 C 字符串指针；
+--   0 = 尚无位置）。函数入口写定义位置，`@ir@at` 包裹的调用点临时覆盖，返回后恢复。
+export rtCurLocLabel : String
+rtCurLocLabel = "rt_cur_loc"
+
 -- | 上一次**整堆**回收后的 live（可达字节）。阈值与自动预算用它而不是 `gcLive`：
 --   年轻代回收的 `live` 把老代里还没被整堆回收的不可达块也算进去，拿它定阈值就等于
 --   「这次没清掉的垃圾」直接变成下一轮允许累积的垃圾量，阈值跟着高水位自我抬高。
@@ -342,6 +347,7 @@ export nativeGcBss : List NativeBss
 nativeGcBss =
   [
     NativeBss gcLiveLabel 8 8,
+    NativeBss rtCurLocLabel 8 8,
     NativeBss gcLiveFullLabel 8 8,
     NativeBss gcSinceLabel 8 8,
     NativeBss gcTotalLabel 8 8,
@@ -408,7 +414,7 @@ nativeGcBss =
 
 export nativeGcRodata : List NativeRodata
 nativeGcRodata =
-  [NativeRodata (nativeDataLabel "env_gc_log") (envVarName EVNativeGcLog ++ strPack [0]), NativeRodata (nativeDataLabel "gc_quarantine_kv") (" quarantine=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad") ("  gc.bad: kind=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_count") (" count=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_class") (" class=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_wid") (" wid=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_blk") (" blk=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_corrupt_free") ("vuna: runtime error: gc free list corrupt\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_corrupt_header") ("vuna: runtime error: gc bad block header\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_n") ("gc n=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_live") (" live=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_alloc") (" alloc=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_cards") (" cards=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gen_minor") (" gen=minor" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gen_full") (" gen=full" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_span") (" span=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_segs") (" segs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mapped") (" mapped=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_objs") (" objs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gcus") (" gcus=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_start") ("gcstart" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_end") ("gcend" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_total") (" total=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_count") (" n=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_alloc_prefix") ("alloc " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_eq") ("=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_nl") ("\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_hex_digits") "0123456789abcdef", NativeRodata (nativeDataLabel "gc_site") ("  site: " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_tag") (" tag=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_obj") (" obj=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_header") (" header=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_size") (" size=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_flags") (" flags=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_not_heap") (" (not in heap)" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_pc") (" pc=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_rsp") (" rsp=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_rbp") (" rbp=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_state") ("  gc: running=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last") (" last=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last_minor") ("minor" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last_full") ("full" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_count_kv") (" count=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_live_kv") (" live=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mapped_kv") (" mapped=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_segs_kv") (" segs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_trace") ("  trace:" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_trace_na") (" (unavailable)" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_space") (" " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_dash") ("-" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_free_flag") (" free" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_old_flag") (" old" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mark_flag") (" mark" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_leaf_flag") (" leaf" ++ strPack [0]), NativeRodata (nativeDataLabel "trap_site_unknown") ("unknown" ++ strPack [0]), NativeRodata (nativeDataLabel "site_fperform_none") ("fiber_perform: no handler for effect" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dhandle_status") ("d_handle: handler status is neither done nor performed" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_used") ("d_resume: resumption already used" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_tail") ("d_resume: tail fiber_switch returned" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_used") ("d_resume_nt: resumption already used" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_kind") ("d_resume_nt: resumption is not inline" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_status") ("d_resume_nt: handler status is neither done nor performed" ++ strPack [0]), NativeRodata (nativeDataLabel "site_fselftest_resume") ("fiber_selftest: d_resume returned" ++ strPack [0])]
+  [NativeRodata (nativeDataLabel "env_gc_log") (envVarName EVNativeGcLog ++ strPack [0]), NativeRodata (nativeDataLabel "gc_quarantine_kv") (" quarantine=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad") ("  gc.bad: kind=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_count") (" count=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_class") (" class=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_bad_wid") (" wid=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_blk") (" blk=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_corrupt_free") ("vuna: runtime error: gc free list corrupt\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_corrupt_header") ("vuna: runtime error: gc bad block header\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_n") ("gc n=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_live") (" live=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_alloc") (" alloc=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_cards") (" cards=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gen_minor") (" gen=minor" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gen_full") (" gen=full" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_span") (" span=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_segs") (" segs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mapped") (" mapped=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_objs") (" objs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_gcus") (" gcus=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_start") ("gcstart" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_end") ("gcend" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_total") (" total=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_count") (" n=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_nl") ("\n" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_hex_digits") "0123456789abcdef", NativeRodata (nativeDataLabel "gc_site") ("  site: " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_at") ("  at " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_tag") (" tag=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_obj") (" obj=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_header") (" header=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_size") (" size=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_flags") (" flags=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_not_heap") (" (not in heap)" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_pc") (" pc=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_rsp") (" rsp=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_rbp") (" rbp=0x" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_state") ("  gc: running=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last") (" last=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last_minor") ("minor" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_last_full") ("full" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_count_kv") (" count=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_live_kv") (" live=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mapped_kv") (" mapped=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_segs_kv") (" segs=" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_trace") ("  trace:" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_trace_na") (" (unavailable)" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_space") (" " ++ strPack [0]), NativeRodata (nativeDataLabel "gc_dash") ("-" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_free_flag") (" free" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_old_flag") (" old" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_mark_flag") (" mark" ++ strPack [0]), NativeRodata (nativeDataLabel "gc_leaf_flag") (" leaf" ++ strPack [0]), NativeRodata (nativeDataLabel "trap_site_unknown") ("unknown" ++ strPack [0]), NativeRodata (nativeDataLabel "site_fperform_none") ("fiber_perform: no handler for effect" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dhandle_status") ("d_handle: handler status is neither done nor performed" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_used") ("d_resume: resumption already used" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_tail") ("d_resume: tail fiber_switch returned" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_used") ("d_resume_nt: resumption already used" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_kind") ("d_resume_nt: resumption is not inline" ++ strPack [0]), NativeRodata (nativeDataLabel "site_dresume_nt_status") ("d_resume_nt: handler status is neither done nor performed" ++ strPack [0]), NativeRodata (nativeDataLabel "site_fselftest_resume") ("fiber_selftest: d_resume returned" ++ strPack [0])]
 
 -- ---------------------------------------------------------------
 -- 初始化：env 只影响运行时行为，不进 codegen
@@ -878,50 +884,6 @@ gcWriteBarrierFn =
     "write_barrier"
     [(IOp (ITest Rdi Rdi)), (IOp (IJcc "jz" (rawLabel ".Lwb_done"))), (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdi (0 - 8))))), (IOp (IMov (OpReg R11) (OpReg R10))), (IOp (IBinReg "and" R11 (OpImm nativeOldFlag))), (IOp (ITest R11 R11)), (IOp (IJcc "jz" (rawLabel ".Lwb_done"))), (IOp (IBinReg "and" R10 (OpImm (0 - 16)))), (IOp (IBinReg "sub" Rdi (OpImm nativeBlockHeaderBytes))), ICall (nativeRtLabel "seg_find"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lwb_done"))), (IOp (IMov (OpReg R9) (OpReg Rdi))), (IOp (IBinReg "sub" R9 (OpReg Rax))), (IOp (IBinReg "sub" R9 (OpImm nativeSegHeaderBytes))), (IOp (IBinReg "shr" R9 (OpImm nativeCardShift))), (IOp (IMov (OpReg Rcx) (OpReg Rdi))), (IOp (IBinReg "add" Rcx (OpReg R10))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IBinReg "sub" Rcx (OpReg Rax))), (IOp (IBinReg "sub" Rcx (OpImm nativeSegHeaderBytes))), (IOp (IBinReg "shr" Rcx (OpImm nativeCardShift))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PRax 32)))), (IOp (ILabel (rawLabel ".Lwb_card"))), (IOp (IMovByteOp (OpMemX R8 R9 0) 1)), (IOp (ICmp (OpReg R9) (OpReg Rcx))), (IOp (IJcc "jae" (rawLabel ".Lwb_done"))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IJmp (rawLabel ".Lwb_card"))), (IOp (ILabel (rawLabel ".Lwb_done"))), (IOp IRet)]
 
--- | 分配点归因的内联前缀：`rt_alloc_sites_ptr` 非 0 时
---   `rt_alloc_counts[rt_alloc_owner]++`。只碰 caller-saved；普通构建里槽是 0，
---   每个分配入口只多一次 load + test。
-export allocSiteHookAt : String -> List Instr
-allocSiteHookAt tag =
-  let
-    skip = ".Lrt_alloc_site_skip_" ++ tag
-  in [
-    (IOp (IMov (OpReg Rcx) (OpRip allocSitePtrLabel))),
-    (IOp (ITest Rcx Rcx)),
-    (IOp (IJcc "jz" (rawLabel skip))),
-    (IOp (IMov (OpReg Rax) (OpRip allocOwnerLabel))),
-    (IOp (IBinReg "shl" Rax (OpImm 3))),
-    (IOp (IMov (OpReg Rdx) (OpMemX Rcx Rax 0))),
-    (IOp (IBinReg "add" Rdx (OpImm 1))),
-    (IOp (IMov (OpMemX Rcx Rax 0) (OpReg Rdx))),
-    (IOp (ILabel (rawLabel skip)))
-  ]
-
--- | 快路径叶子（`alloc_fast` / `alloc16` / `alloc32`）的计数前缀。
-export allocSiteHookAtFast : String -> List Instr
-allocSiteHookAtFast tag =
-  let
-    skip = ".Lrt_alloc_site_skip_" ++ tag
-  in [
-    (IOp (IMov (OpReg Rcx) (OpRip allocSitePtrLabel))),
-    (IOp (ITest Rcx Rcx)),
-    (IOp (IJcc "jz" (rawLabel skip))),
-    (IOp (IMov (OpReg Rax) (OpRip allocOwnerLabel))),
-    (IOp (IBinReg "shl" Rax (OpImm 3))),
-    (IOp (IMov (OpReg Rdx) (OpMemX Rcx Rax 0))),
-    (IOp (IBinReg "add" Rdx (OpImm 1))),
-    (IOp (IMov (OpMemX Rcx Rax 0) (OpReg Rdx))),
-    (IOp (ILabel (rawLabel skip)))
-  ]
-
--- | 分配点计数的一行：`alloc <name>=<count>`（`--obs-sample` 归因构建）。
-gcDiagCountFn : NativeFunc
-gcDiagCountFn =
-  rtFunc
-    "gc_diag_count"
-    32
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (ILea Rdi gcBufLabel)), (IOp (ILea Rsi (nativeDataLabel "gc_alloc_prefix"))), ICall (nativeRtLabel "gc_append"), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg R10))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 0)))), ICall (nativeRtLabel "gc_append"), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (ILea Rdi gcBufLabel)), (IOp (IMov (OpReg Rdi) (OpReg R10))), (IOp (ILea Rsi (nativeDataLabel "gc_eq"))), ICall (nativeRtLabel "gc_append"), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rsi) (OpReg R10))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (ILea Rsi (nativeDataLabel "gc_nl"))), (IOp (IMov (OpReg Rdi) (OpReg R10))), ICall (nativeRtLabel "gc_append"), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (ILea Rdx gcBufLabel)), (IOp (IBinReg "sub" R10 (OpReg Rdx))), (IOp (IMov (OpReg Rdx) (OpReg R10))), (IOp (ILea Rsi gcBufLabel)), (IOp (IMov (OpReg Rdi) (OpImm 2))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp ISyscall), (IOp IRet)]
-
 -- 程序启动 / 退出的累计读数：`gcstart` / `gcend` 各一行，字段是进程累计分配字节、
 -- 回收次数与累计回收微秒。只在 `VUNA_NATIVE_GC_LOG=1` 打开时写，供 bench 求稳态差值。
 gcProbeFn : String -> String -> NativeFunc
@@ -1204,6 +1166,27 @@ trapSiteLine =
     [(IOp (ILabel (rawLabel ".Ltrap_site")))]
     (append (trapAppend "gc_site") $ append (trapAppendSlot 1) $ append (trapAppend "gc_nl") trapEndLine)
 
+-- | 源码位置行（有当前位置时）：`  at 文件:行:列`。位置字符串在模块 `.rodata` 里，
+--   指针存于 `rt_cur_loc`；只读内存，不分配。
+trapLocLine : List Instr
+trapLocLine =
+  append
+    [
+      (IOp (IMov (OpReg R10) (OpRip rtCurLocLabel))),
+      (IOp (ITest R10 R10)),
+      (IOp (IJcc "jz" (rawLabel ".Ltrap_no_loc"))),
+      (IOp (IMov (OpReg Rdi) (OpReg R13))),
+      (IOp (ILea Rsi (nativeDataLabel "gc_at"))),
+      ICall (nativeRtLabel "gc_append"),
+      (IOp (IMov (OpReg R13) (OpReg Rax))),
+      (IOp (IMov (OpReg R10) (OpRip rtCurLocLabel))),
+      (IOp (IMov (OpReg Rdi) (OpReg R13))),
+      (IOp (IMov (OpReg Rsi) (OpReg R10))),
+      ICall (nativeRtLabel "gc_append"),
+      (IOp (IMov (OpReg R13) (OpReg Rax)))
+    ]
+    (append (trapAppend "gc_nl") (append trapEndLine [(IOp (ILabel (rawLabel ".Ltrap_no_loc")))]))
+
 -- | 统一的 pc / rsp / rbp 行。
 trapContextLine : List Instr
 trapContextLine =
@@ -1271,7 +1254,7 @@ trapTail : List Instr
 trapTail =
   append
     [(IOp (ILabel (rawLabel ".Ltrap_tail")))]
-    (append trapContextLine $ append trapGcLine $ append trapBadLine $ append trapTraceLine [(IOp (IMov (OpReg Rax) (OpImm (sysNr "exit_group")))), (IOp (IMov (OpReg Rdi) (OpImm 2))), (IOp ISyscall)])
+    (append trapLocLine $ append trapContextLine $ append trapGcLine $ append trapBadLine $ append trapTraceLine [(IOp (IMov (OpReg Rax) (OpImm (sysNr "exit_group")))), (IOp (IMov (OpReg Rdi) (OpImm 2))), (IOp ISyscall)])
 
 -- | `rdi=kind`、`rsi=site`、`rdx/rcx/r8` = 三个字段值；进入后不再返回。
 gcTrapReportFn : NativeFunc
@@ -1298,7 +1281,6 @@ nativeGcFuncs =
     gcLogFn,
     gcProbeStartFn,
     gcProbeEndFn,
-    gcDiagCountFn,
     gcSweepFn,
     gcFreePushFn,
     gcQuarantinePushFn,

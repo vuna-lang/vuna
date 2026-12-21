@@ -36,10 +36,10 @@ compileTestWrapper ctx entry outDir name =
             ErrC e => pure (ErrC e)
             OkC irProgram =>
               let
-                r = runNativeBackend Opt2 ctx irProgram False outDir
+                r = runNativeBackend Opt2 ctx entry irProgram False outDir False
               in case r of
                   ErrC e => pure (ErrC e)
                   OkC files =>
                     let
-                      _ = fsWriteFile "${outDir}/build.sh" $ nativeBuildScript name $ firstOf files
+                      _ = fsWriteFile "${outDir}/build.sh" $ nativeBuildScript name (firstOf files) False
                     in (OkC (length (firstOf files), checked.checkedWarnings))

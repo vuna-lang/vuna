@@ -163,8 +163,6 @@ export data IrRtContractSym(..) : Type where
   RtObsMark : IrRtContractSym
   RtObsSpanBegin : IrRtContractSym
   RtObsSpanEnd : IrRtContractSym
-  RtObsSampleStart : IrRtContractSym
-  RtObsSampleStop : IrRtContractSym
   RtObsSpanLab : IrRtContractSym
   -- 需要 canonical List 族桥接的符号。
   RtStrUnpack : IrRtContractSym
@@ -353,8 +351,6 @@ irRtContractSymText RtObsCounter = "@vuna@obs@counter"
 irRtContractSymText RtObsMark = "@vuna@obs@mark"
 irRtContractSymText RtObsSpanBegin = "@vuna@obs@spanBegin"
 irRtContractSymText RtObsSpanEnd = "@vuna@obs@spanEnd"
-irRtContractSymText RtObsSampleStart = "@vuna@obs@sampleStart"
-irRtContractSymText RtObsSampleStop = "@vuna@obs@sampleStop"
 irRtContractSymText RtObsSpanLab = "@vuna@obs@spanLab"
 irRtContractSymText RtStrUnpack = "strUnpack"
 irRtContractSymText RtStrPack = "strPack"
@@ -548,8 +544,6 @@ rtTargetSupportOf RtObsCounter = RtSupportAll
 rtTargetSupportOf RtObsMark = RtSupportAll
 rtTargetSupportOf RtObsSpanBegin = RtSupportAll
 rtTargetSupportOf RtObsSpanEnd = RtSupportAll
-rtTargetSupportOf RtObsSampleStart = RtSupportAll
-rtTargetSupportOf RtObsSampleStop = RtSupportAll
 rtTargetSupportOf RtObsSpanLab = RtSupportAll
 rtTargetSupportOf RtStrUnpack = RtSupportAll
 rtTargetSupportOf RtStrPack = RtSupportAll
@@ -574,7 +568,7 @@ rtTargetSupportOf RtPrimEffChildRead = RtSupportNative
 rtTargetSupportOf RtPrimEffChildClose = RtSupportNative
 rtTargetSupportOf RtPrimEffChildResize = RtSupportNative
 rtTargetSupportOf RtIrNatSucc = RtSupportAll
-rtTargetSupportOf RtIrAt = RtSupportNone
+rtTargetSupportOf RtIrAt = RtSupportAll
 rtTargetSupportOf RtIrShowInt = RtSupportAll
 rtTargetSupportOf RtIrShowNat = RtSupportAll
 rtTargetSupportOf RtIrShowStr = RtSupportAll
