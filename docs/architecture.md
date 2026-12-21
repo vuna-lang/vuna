@@ -52,6 +52,10 @@ native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态
 answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler
 直接报编译期错误，不再回退到其他执行机器。效应续延是一次性的：二次 resume 是错误，
 当前不支持多射续延。
+native 自带栈是大虚拟地址 `MAP_NORESERVE` 映射（主栈 512 MiB、fiber 64 MiB），底部
+护栏页由 SIGSEGV handler（altstack）转成确定性 `stack overflow` 错误，大栈帧按页探测；
+单递归且自引用全在结果位置 / 构造子末字段的函数做 TMC 原地构造降级（带写屏障），其余
+递归仍受栈预算约束。
 
 ## 自举
 
