@@ -226,8 +226,8 @@ normalizeRtLocPaths norm (IrCase scrutTy resTy scrut alts) =
 normalizeRtLocPaths norm (IrNatCase scrut fresh z s c) =
   IrNatCase (normalizeRtLocPaths norm scrut) fresh (mapMaybeRtLocAlt norm z) (mapMaybeRtLocAlt norm s) (mapMaybeRtLocAlt norm c)
 normalizeRtLocPaths norm (IrConcatMany parts) = IrConcatMany (map (normalizeRtLocPaths norm) parts)
-normalizeRtLocPaths norm (IrEffThunk fam ctor unitTy arity prim) =
-  IrEffThunk fam ctor unitTy arity (normalizeRtLocPaths norm prim)
+normalizeRtLocPaths norm (IrActionThunk fam ctor unitTy arity prim) =
+  IrActionThunk fam ctor unitTy arity (normalizeRtLocPaths norm prim)
 normalizeRtLocPaths _ ir = ir
 
 normalizeRtLocAlt : (String -> String) -> IrAlt -> IrAlt
