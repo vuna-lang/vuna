@@ -1,6 +1,6 @@
 name: verify
 
-# PR 门禁：stage0 编出 stage1，再用 stage1 检查当前源码。
+# PR 门禁：stage0 与 stage1 分别检查当前源码（stage1 由 stage0 编出）。
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -28,7 +28,7 @@ jobs:
           # 同仓库 PR 与 merge_group 都能写 Cachix；fork PR 无 token，只读缓存。
           push: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) }}
           cache-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: stage1 check
+      - name: stage0 + stage1 check
         run: sh scripts/gate.sh pr
       - name: Cachix push
         if: github.event_name == 'merge_group' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
