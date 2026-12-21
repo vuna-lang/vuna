@@ -125,16 +125,16 @@ export emptyHostMock : HostMock
 emptyHostMock = HostMock [] [] [] 0 "" "" [] (ProcResult 0 "" "" False) []
 
 -- | 只提供时钟的宿主解释器（`Test.Engine` 的兼容入口用）；其余操作直接拒绝。
-export runHostClock : {r : Row} -> (i : Type) -> TestHostOp i ->{ClockOp | r} i
+export runHostClock : (i : Type) -> TestHostOp i ->{ClockOp | r} i
 runHostClock i HostClockNow = clockNow
 runHostClock i _ = prim_fail "test engine: host operation requires a host runner"
 
 -- | mock 宿主解释器：每次调用先记录，再按内存表应答。
-export runHostMock : {r : Row} -> MutRef HostMock -> (i : Type) -> TestHostOp i ->{MutOp | r} i
+export runHostMock : MutRef HostMock -> (i : Type) -> TestHostOp i ->{MutOp | r} i
 runHostMock ref i op = mockOp ref i op (\v => pure v)
 
 -- | 内部：mock 的 op 解释；answer 由调用方给定（`runHostMock` 用恒等）。
-mockOp : {r : Row} -> {a : Type} -> MutRef HostMock -> (i : Type) -> (o : TestHostOp i) -> (i ->{MutOp | r} a) ->{MutOp | r} a
+mockOp : {a : Type} -> MutRef HostMock -> (i : Type) -> (o : TestHostOp i) -> (i ->{MutOp | r} a) ->{MutOp | r} a
 mockOp ref i op k =
   let
     st = MutRef.read ref
@@ -185,11 +185,11 @@ mockOp ref i op k =
         in k st.hmArgs
 
 -- | 在 mock 宿主下运行一段动作，结束后返回最终状态（含调用记录）。
-export withMockHost : {r : Row} -> {b : Type} -> HostMock -> (MutRef HostMock ->{MutOp | r} b) ->{ | r} (b, HostMock)
+export withMockHost : {b : Type} -> HostMock -> (MutRef HostMock ->{MutOp | r} b) ->{ | r} (b, HostMock)
 withMockHost init body = MutRef.withMutRef init (\ref => finishMock body ref)
 
 -- | 内部：跑完 body 后取回最终 mock 状态。
-finishMock : {r : Row} -> {b : Type} -> (MutRef HostMock ->{MutOp | r} b) -> MutRef HostMock ->{MutOp | r} (b, HostMock)
+finishMock : {b : Type} -> (MutRef HostMock ->{MutOp | r} b) -> MutRef HostMock ->{MutOp | r} (b, HostMock)
 finishMock body ref =
   let
     v = body ref

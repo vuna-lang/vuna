@@ -25,5 +25,5 @@ runHost e = runEff e
 -- `raise (pure (runHost e))` 会在构造时就跑原语，零参定义（`fsHostStatus` 这样的
 -- 取值封装）会被顶层 `let` 缓存成常量。`dropEffHead` 是恒等包装（行只在类型层），
 -- 所以它把求值留在动作执行期。
-export hostSync : {r : Row} -> {a : Type} -> ( () ->{HostOp} a ) ->{ | r} a
+export hostSync : {a : Type} -> ( () ->{HostOp} a ) ->{ | r} a
 hostSync e = raise (dropEffHead e)

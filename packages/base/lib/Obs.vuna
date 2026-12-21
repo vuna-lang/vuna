@@ -66,7 +66,7 @@ obsSpanP name f = obsSpan name "vuna.user" f
 
 -- | 包住一个动作的跨度：begin → action → end，`finally` 保证 abort 路径也结束
 -- 跨度。用于缓存读写 / 文件段落这类「动作本身就是工作单元」的边界。
-export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> ( () ->{ | r} a ) ->{ | r} a
+export obsSpanEff : {a : Type} -> String -> String -> ( () ->{ | r} a ) ->{ | r} a
 obsSpanEff name cat action =
   let
     tok = (obsSpanBegin name cat)
