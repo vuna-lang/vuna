@@ -2,13 +2,12 @@
 
 本目录是生成程序、工具链与产物的测量设施。各脚本分工：
 
-| 设施                 | 测什么                                                                                                                                     | 入口                                         |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| `bench/bootstrap.sh` | 构建链（锚点 → stage1 → product / self）墙钟、`.s` 文本尺寸、codegen 计数                                                                  | `nix develop -c bash bench/bootstrap.sh`     |
-| `bench/run.sh`       | **生成程序运行时**（native / wasm vs 手写 C）；另记每个后端的产物文件数 / 二进制大小 / 构建耗时                                            | `nix develop -c bash bench/run.sh`           |
-| `bench/artifact.sh`  | **产物基线**：`.s` / `.wat` 的文件树、字节、行数，最终二进制大小，分段构建时间；按 `minimal` / `hello` / `defs-N` / `mods-N` / `self` 分档 | `nix develop -c bash bench/artifact.sh`      |
-| `bench/compiler.sh`  | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                          | `bash bench/compiler.sh`                     |
-| `bench/native.sh`    | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                              | `bash bench/native.sh`（需 `result-native`） |
+| 设施                 | 测什么                                                                                                                                 | 入口                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `bench/bootstrap.sh` | 构建链（锚点 → stage1 → product / self）墙钟、codegen 计数（不统计 `.s` 文本）                                                         | `nix develop -c bash bench/bootstrap.sh`     |
+| `bench/run.sh`       | **生产趟**：每个 tier 示例的最终二进制大小、编译器构建 wall/CPU/RSS、程序运行 wall/CPU/RSS（native/wasm vs C）；`--obs` 是独立的观测趟 | `nix develop -c bash bench/run.sh [--obs]`   |
+| `bench/compiler.sh`  | **工具链命令**墙钟（单文件 / 整包 check、build、map、fmt，冷/热）                                                                      | `bash bench/compiler.sh`                     |
+| `bench/native.sh`    | 编译器编到 **native** 后的端到端（`check packages/base` / `--full` 加 compiler / `--growth`）                                          | `bash bench/native.sh`（需 `result-native`） |
 
 ## 口径
 
@@ -17,19 +16,20 @@
   [`programs/TIERS.md`](programs/TIERS.md)。没有 C 对照的用例只记绝对值。
 - **三个对照列 × 三个指标**：`c_ref` / `native` / `wasm` 各自测墙钟、CPU（user+sys）、
   峰值 RSS；被测后端对有 C 对照的用例给 `vs_c` 比值，三个指标各一组。
-- **GC 指标（native / wasm）**：JSON 的 `gc` 对象统一为 `alloc_bytes` /
-  `alloc_bytes_per_op` / `collections_minor` / `collections_full` / `gc_time_us` /
-  `gc_time_us_per_op` / `live_bytes` / `top_heap_bytes` / `mapped_bytes` / `memory_bytes`；
-  不可得的字段写 `null`，不省略。native 采样时设 `VUNA_NATIVE_GC_LOG=1` 打开运行时 GC
-  诊断行；没有诊断输出（未打开开关 / 没有堆）时相关字段记 `null`（`n/a`），不当成 0 分配。
-  wasm 只记 `memory_bytes`。
+- **编译器固定 stage2、优化级别固定 `--opt 3`**（与发布链一致；可用 `VUNA_OPT_LEVEL` 覆盖）。
+  生产趟的计时样本不打开任何 GC/Obs 诊断；最终二进制大小只记 `prog` / `main.wasm`，
+  不统计 `.s` / `.wat` 文本。
+- **观测趟（`--obs`）**：同一 stage2、独立空 store 重新构建，打开 `VUNA_OBS`（默认 level 2，
+  `--obs-level` 可调）收集编译器 `ph:"C"` counter 次数；程序另用 `VUNA_NATIVE_GC_LOG=1`
+  单独跑一次，收 GC 分配/回收次数。观测 JSON 的 `benchmarks.<name>.native` 包含
+  `compiler.counters` 与 `gc`（`alloc_bytes` / `alloc_bytes_per_op` / `collections_*` /
+  `gc_time_us` / `live_bytes` / `top_heap_bytes` / `mapped_bytes` / `startup` / `steady`；
+  不可得写 `null`）。观测趟不产时间/RSS 基线，不参与生产阈值。
 - C 对照用 `-O2` 编译，N 从 argv 读（sidecar 的 `n=`，可含多个参数），避免 GCC 把常量
   循环折成闭式；vuna 侧用字面量 N。`vuna Int` 是 **64 位**补码，输出依赖回绕的用例在 C
   侧配 `cc_flags=-fwrapv`（同为 2^64 回绕）。
 - `--target native|wasm|both|all` 选择被测后端（默认 `native`）；`--no-c-ref` 关闭 C 对照。
-- `--alloc-top` 对 native 额外做一次 `--obs-sample` 归因构建：运行后汇总
-  `alloc <def>=<count>` 到 JSON 的 `alloc_top`（不影响计时样本），终端打印 top-5。
-  （`--c-ref on` 则要求每个用例都有 `<name>.c`）。
+- `--c-ref on` 要求每个用例都有 `<name>.c`；`--obs` 只支持 native。
 - 超时用于**首次 golden 校验**：`timeout_x × t_ref + 200ms`，夹在 `--timeout-min-ms`
   （1000）与 `--timeout-max-ms`（30000）之间；`t_ref` 取手写 C 的实测耗时，没有 C 对照时
   取第一个可用被测后端的实测耗时。`timeout_x` 缺省按 tier（t5/t6/t10 为 5，其余 3），
@@ -53,8 +53,7 @@
 - V8 的 wasm 栈约 1 MB 且无开关：非尾深递归的程序会以 `Maximum call stack size exceeded`
   收口，JSON 记 `"run_ok": false`（浏览器路径的真实边界，不是测量设施的限制）。
   wasm 的三个指标先减固定地板（`net_median_ms` / `net_cpu_ms` / `net_rss_kb`），
-  `ratio` 一律用 net；另外仍记 wasm 线性内存 `memory_bytes`（GC 堆的真实口径）。
-  wasm 的 `rss_kb` 是 node 进程量级（~55 MB 起），减地板后才是可比部分。
+  `ratio` 一律用 net；wasm 的 `rss_kb` 是 node 进程量级（~55 MB 起），减地板后才是可比部分。
 - `programs/<name>.out` 是 golden：**每个被测产物与手写 C 都必须输出它**，脚本会在计时前
   各校验一次，输出不一致直接失败（不会拿错误程序刷基线）。
 - `programs/<name>.bench` 的 `ops=N` 声明该程序一次运行的**代表性操作数**（算术步、字节、
@@ -65,7 +64,8 @@
 读数与解读见 [performance.md](../docs/tooling.md)。
 
 - 每项先 `--warmup` 次预热，再跑 `--runs` 个样本：墙钟与 CPU 取**中位数**，峰值 RSS 取
-  **最大值**；每个样本都同时产三个指标，GC 诊断行来自同一样本。
+  **最大值**；每个样本都同时产三个指标。GC 分配/回收与编译器 counter 在单独的 `--obs`
+  观测趟采集，不混入生产计时样本。
 - native 只有**直接饱和尾调用**复用栈帧（[native.md](../docs/compiler.md) §3），
   非尾深递归吃入口自带栈：`_start` 默认 mmap 512 MiB 虚拟栈（`VUNA_NATIVE_STACK_MIB`），
   与 `ulimit -s` 无关，JSON `meta.stack_policy` 记为 `self-managed`；栈页计入峰值 RSS
@@ -84,9 +84,8 @@
   包状态（包内 `.vuna`，或调用方给的 `VUNA_PKG_STATE`）可能留着旧编译器生成的模块接口，
   跨编译器改动后会被复用，读数不可比；要快速迭代用 `--shared-store`。`meta.store_mode`
   记录本次口径。
-- 编译器侧基准（`elab packages/compiler` / `elab .` / `build --emit-only .`）与 runtime 基准共用同一脚本与
-  JSON 结构；构建链墙钟由 `bench/bootstrap.sh` 记录，`bench/run.sh` 的 runtime 段不重复测量
-  编译（含 GC 读数）。
+- 构建链墙钟由 `bench/bootstrap.sh` 记录；`bench/run.sh` 以生产/观测两趟覆盖 tier 示例的
+  产物、编译器构建和程序运行，不再单独测 `.s` 文本。
 
 ## 运行
 
@@ -107,32 +106,33 @@ nix develop -c bash bench/run.sh --target all --runs 5 --warmup 2 --check --rati
                                                        # 发布门禁口径：CPU ratio 只判 2×，RSS / 产物尺寸正常阈值
 ```
 
-本地已有固定二进制时可直接复用（先 `nix build .#src-vuna --out-link result`；`result` 是共享
-out-link，可能指向旧二进制或别的产物，基准读数要求同一二进制、同一口径）：
+本地已有固定二进制时可直接复用（先 `nix build .#src-vuna-stage2 --out-link result-stage2`；
+基准一律用 stage2，`.#src-vuna` 是锚点构建的不同二进制）：
 
 ```console
-VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
+VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --runs 3
+VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
 ```
 
 ## 读数与基线
 
-- 读数**不进仓库**：发布创建后 `perf-baseline.yml` 异步跑 programs + artifacts（native），
-  把当版读数挂成 Release 资产：`readings-<version>-programs.json`、
-  `readings-<version>-artifacts.json`、`readings-<version>-zero-gc.json`（从同一份 programs
-  读数的 native steady 派生，逐 case 记录状态与稳态分配），以及记录发布物/编译器 sha256
+- 读数**不进仓库**：发布创建后 `perf-baseline.yml` 异步跑 programs（生产趟）+ obs（观测趟，
+  native），把当版读数挂成 Release 资产：`readings-<version>-programs.json`、
+  `readings-<version>-obs.json`、`readings-<version>-zero-gc.json`（从 obs 读数的
+  native steady 派生，逐 case 记录状态与稳态分配），以及记录发布物/编译器 sha256
   与资产摘要的 `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」
-  摘要与「零 GC 进度」（相对上一版的状态 / 稳态分配变化）。
+  摘要与「零 GC 进度」（相对上一版的状态 / 稳态分配变化）。旧版本没有 obs 报告时，
+  零 GC 退回从当版 programs.json 的 `gc` 派生。
   回归对比的参照是「最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
   专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
   [process.md](../docs/process.md)。
 - `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（显式目录）→
   `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
   并只报告，不会静默当通过。
-- 录本机读数：`bash bench/record.sh [--only programs|bootstrap|compiler|artifacts|native]`
-  （先 `nix build .#src-vuna --out-link result`；native 项另需 `result-native`）。
-  `programs` 用 `--target all --runs 5 --warmup 2`；`--quick` 只做冒烟。录制一律用仓库
-  构建的二进制（`bench/record.sh` 把 `result/bin/vuna` 传成 `--compiler`）：直接
-  `bash bench/artifact.sh` 会用 PATH 上的 `vuna`，可能命中 profile 里的旧编译器。
+- 录本机读数：`bash bench/record.sh [--only programs|obs|bootstrap|compiler|native]`
+  （先 `nix build .#src-vuna-stage2 --out-link result-stage2`；native 项另需 `result-native`）。
+  `programs` 用 `--target native --runs 5 --warmup 2`；`--quick` 只做冒烟。录制一律用
+  stage2 二进制（`bench/record.sh` 把 `result-stage2/bin/vuna` 传成 `--compiler`）。
 - `--check` 只比本次实际跑的 target / benchmark（`--only eff_*` 就是效应子集）。wasm 一律比
   `net_*`（减 `meta.node_startup_{ms,cpu_ms}` 与 `meta.node_rss_kb`）。
 - 基线是**软门槛**：默认 WARN；`--strict` 把 WARN 变 exit 1，`--fail-threshold`（默认 50%）
@@ -150,33 +150,23 @@ VUNA=$PWD/result/bin/vuna ./bench/run.sh --runs 3
   `nix develop -c bash bench/run.sh --check` 的输出，或
   历史发布读数。
 
-## 产物基线
+## 产物与构建口径
 
-`bench/artifact.sh` 用固定输入测各后端产物（中间文本 + 最终二进制 + 分段构建时间），
-读数与上面同一套机制（发布后的 `readings-<version>-artifacts.json` / 本机录制）：
+产物尺寸、编译器构建时间和生成程序运行时间/空间全部合并在 `bench/run.sh` 的生产报告里，
+用例就是 [`programs/`](programs/TIERS.md) 每个 tier 的 vuna 示例；不再维护独立的产物脚本、
+合成用例或 `.s` 文本基线。口径：
 
-```console
-nix develop -c bash bench/artifact.sh --list
-nix develop -c bash bench/artifact.sh --only hello --check
-bash bench/record.sh --only artifacts                                 # 录一份本机读数
-```
-
-用例：`minimal`（最小可执行程序：纯 Int，runtime + 最小 base 闭包）、`hello`（最小效应
-程序：多一层 `Base.Effect.Kernel` 的 handler 面）、`defs-10/100/1000`（单文件顶层定义数；入口体是直连的
-左嵌套加法链，同时钉住精化入口按表达式规模派生的预算）、`mods-10/100`（包内模块数）、
-`self`（`packages/vuna`；wasm 不支持该目标）。
-
-口径：
-
-- 中间文本：`.s`（native）/ `main.wat`（wasm）的文件树、文件数、字节、行数；
-- 最终二进制：`prog`（native）与 `main.wasm`；
-- 构建：`codegen_ms`（`vuna build --emit-only`）、`toolchain_ms`（cc / `wasm-tools parse`）
-  与 `postprocess_ms`（`wasm-opt`；非 wasm 目标为 0），各带 `*_cpu_ms`（user+sys），
-  另有 `toolchain_warm_ms`（native 为重链、wasm 为 `build.sh` 的编译+优化两段）；
-  每次构建用独立空 `VUNA_PKG_STATE`（`<dir>.store`），codegen 冷热不随宿主缓存漂移；
-- 生成物不含绝对路径/时间戳，工具链由 flake 固定，所以**尺寸与二进制大小跨机器可比**
-  （默认 5% WARN / 20% FAIL，FAIL 退出 1）；**时间只同机可比**，负载波动时看 CPU 口径
-  （20% / 50%，软判定：只报告，不影响退出码；基线 <100ms 的行不判定）。
+- 最终二进制：`prog`（native）与 `main.wasm`（wasm）；只比较这个字节数；
+- 编译器构建：`vuna build --emit-only --opt 3` 的 wall / CPU / 峰值 RSS（`build.codegen_*`），
+  cc / wasm-tools / wasm-opt 作为外部工具链单列（`build.toolchain_*` / `postprocess_*`）；
+  生产趟默认用 `$WORK/store` 独立空对象库（`--shared-store` 可复用调用方状态），
+  观测趟每个 case 用独立空 store；
+- 生成程序运行：干净的 `timestat` 采样 wall / CPU / 峰值 RSS，不打开 GC 诊断；
+- 观测趟：`--obs` 输出的独立报告只含 counter 次数与 GC 分配/回收（见上），不比较时间/RSS；
+- 生成物不含绝对路径/时间戳，工具链由 flake 固定，所以**二进制大小跨机器可比**；
+  **时间/RSS 只同机可比**（CPU 口径优先，负载波动时看 CPU）。
+- `self` 不再单独重编：发布编译器 stage2 == stage3 的固定点产物就是 self 的二进制尺寸参照，
+  由发布基线/ manifest 记录；本机 `nix build .#src-vuna-stage2` 即可得到同一产物。
 
 ## 编译器基准
 

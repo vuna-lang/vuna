@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# 发布后性能基线：下载该版本的发布物，用发布物里的 vuna 跑 programs + artifacts
-# （native），对比最近一个带基线的历史 Release，上传读数资产并更新 Release 说明。
-# 零 GC 进度从同一次 programs 读数派生，不额外跑基准。
+# 发布后性能基线：下载该版本的发布物，用发布物里的 vuna 跑 programs（生产趟）
+# 与 obs（观测趟，native），对比最近一个带基线的历史 Release，上传读数资产并更新
+# Release 说明。零 GC 进度从 obs 读数派生；旧版本没有 obs 报告时退回 programs.gc。
 #
 # 用法（仓库根目录；需要 gh 已认证，CI 在 `nix develop` 里跑）：
 #   bash scripts/release/perf-baseline.sh --version VERSION [--repo DIR] [--force]
 #
 # 资产（挂在 Release 上）：
-#   readings-<version>-programs.json
-#   readings-<version>-artifacts.json
+#   readings-<version>-programs.json     生产趟：二进制尺寸 + 编译器构建 + 程序运行时间/空间
+#   readings-<version>-obs.json          观测趟：compiler counters + 程序 GC 分配/回收（新版本）
 #   readings-<version>-zero-gc.json      native 稳态分配 / 回收次数与 zero-gc 状态
 #   readings-<version>-manifest.json     记录发布物摘要/编译器摘要/各资产 sha256/runner
 #
@@ -88,7 +88,7 @@ done
 tag="v$VERSION"
 manifest_name="readings-$VERSION-manifest.json"
 programs_asset="readings-$VERSION-programs.json"
-artifacts_asset="readings-$VERSION-artifacts.json"
+obs_asset="readings-$VERSION-obs.json"
 zero_gc_asset="readings-$VERSION-zero-gc.json"
 legacy_release="perf-baselines"
 
@@ -175,6 +175,7 @@ case "$build_version" in
   *) die "发布物 build-version=$build_version 与版本 $VERSION 不一致" ;;
 esac
 compiler_sha256=$(sha256sum "$VUNA_BIN" | awk '{ print $1 }')
+compiler_binary_bytes=$(wc -c <"$VUNA_BIN" | tr -d ' ')
 
 find_previous_baseline() {
   local current_tag=$tag
@@ -215,19 +216,16 @@ prev_tag=""
 prev_version=""
 prev_assets_release=""
 prev_programs=""
-prev_artifacts=""
+prev_obs=""
 
 if find_previous_baseline; then
   echo "perf-baseline: 对比上一版 $prev_tag（资产在 $prev_assets_release）" >&2
   gh release download "$prev_assets_release" \
     --pattern "readings-$prev_version-manifest.json" \
     --pattern "readings-$prev_version-programs.json" \
-    --pattern "readings-$prev_version-artifacts.json" \
     --dir "$WORK/prev"
   prev_manifest="$WORK/prev/readings-$prev_version-manifest.json"
   prev_programs="$WORK/prev/readings-$prev_version-programs.json"
-  prev_artifacts="$WORK/prev/readings-$prev_version-artifacts.json"
-
   jq -e --arg v "$prev_version" '.schema == 1 and .version == $v' "$prev_manifest" >/dev/null ||
     die "上一版基线 manifest 无效：$prev_tag"
   verify_asset() {
@@ -238,30 +236,32 @@ if find_previous_baseline; then
     [ "$got" = "$want" ] || die "上一版 $name 的 sha256 不匹配"
   }
   verify_asset "readings-$prev_version-programs.json" "$prev_programs"
-  verify_asset "readings-$prev_version-artifacts.json" "$prev_artifacts"
-  sh "$script_root/bench/zero-gc.sh" "$prev_programs" \
+  prev_obs_name="readings-$prev_version-obs.json"
+  if jq -e --arg n "$prev_obs_name" '.assets[]? | select(.name == $n)' "$prev_manifest" >/dev/null 2>&1; then
+    gh release download "$prev_assets_release" --pattern "$prev_obs_name" --dir "$WORK/prev"
+    prev_obs="$WORK/prev/$prev_obs_name"
+    verify_asset "$prev_obs_name" "$prev_obs"
+  fi
+  prev_gc_source=$prev_programs
+  [ -n "$prev_obs" ] && prev_gc_source=$prev_obs
+  sh "$script_root/bench/zero-gc.sh" "$prev_gc_source" \
     --json-out "$WORK/prev/zero-gc-cases.json" >/dev/null
 else
   echo "perf-baseline: 没有更早的基线资产，本次记为首个基线" >&2
 fi
 
 out_programs="$WORK/out/$programs_asset"
-out_artifacts="$WORK/out/$artifacts_asset"
+out_obs="$WORK/out/$obs_asset"
 out_zero_gc="$WORK/out/$zero_gc_asset"
 zero_gc_cases="$WORK/current-zero-gc-cases.json"
 zero_gc_diff="$WORK/zero-gc-diff.json"
 programs_log="$WORK/programs.log"
-artifacts_log="$WORK/artifacts.log"
+obs_log="$WORK/obs.log"
 
 # alpha.0-2 的基准套件不兼容：programs 的手写 OCaml 对照在新 OCaml 上因 lsl 63 语义
-# 与旧 golden 不一致；artifacts 的 mods 依赖解析会在旧 base manifest 上失败。这三版
-# 统一改用首个去 OCaml 对照的 schema 8 基准套件（alpha.3）；alpha.3 的 artifacts
-# self 会编译 alpha.3 自己的编译器源码，旧 release 二进制编不过，所以跳过 self。
+# 与旧 golden 不一致，统一改用首个去 OCaml 对照的 schema 8 基准套件（alpha.3）。
 programs_repo=$REPO
 programs_bench_tag=$tag
-artifacts_repo=$REPO
-artifacts_bench_tag=$tag
-artifacts_quick=0
 if grep -q 'OCAMLOPT_BIN' "$REPO/bench/run.sh"; then
   compat_tag="v0.1.0-alpha.3"
   git rev-parse -q --verify "$compat_tag^{commit}" >/dev/null ||
@@ -270,32 +270,10 @@ if grep -q 'OCAMLOPT_BIN' "$REPO/bench/run.sh"; then
   mkdir -p "$programs_repo"
   git archive "$compat_tag" | tar -x -C "$programs_repo"
   programs_bench_tag=$compat_tag
-  artifacts_repo="$programs_repo"
-  artifacts_bench_tag=$compat_tag
-  artifacts_quick=1
 fi
-# alpha.3-10 的 artifacts self 编译编译器源码时需要 Nix 生成的 CoreState/CoreSurface
-# （VUNA_CORE_STATE），这里没有该构建期产物，跳过 self。
-if grep -q 'VUNA_CORE_STATE' "$artifacts_repo/bench/artifact.sh"; then
-  artifacts_quick=1
-fi
-# 五包 workspace 之后（alpha.11+）bench/artifacts 的单文件用例位于 workspace 内，
-# 编译器会同时注入 workspace 成员 prelude/base 与自身 vuna home 的内置库，报重复包名/歧义模块。
-# artifacts 改在去掉根 workspace manifest 的临时源树里跑；各包自己的 manifest 保留。
-if [ "$artifacts_repo" = "$REPO" ] && grep -q '"packages/vuna"' "$REPO/vuna.toml" 2>/dev/null; then
-  artifacts_repo="$WORK/art-src"
-  artifacts_bench_tag=$tag
-  mkdir -p "$artifacts_repo"
-  git archive "$tag" | tar -x -C "$artifacts_repo"
-  rm -f "$artifacts_repo/vuna.toml"
-fi
-
-artifacts_args=(--compiler "$VUNA_BIN" --target native --runs 3 --json "$out_artifacts")
-if [ "$artifacts_quick" = 1 ]; then
-  artifacts_args+=(--quick)
-fi
-if [ -n "$prev_artifacts" ]; then
-  artifacts_args+=(--check --baseline "$prev_artifacts")
+supports_obs=0
+if grep -q -- '--obs)' "$programs_repo/bench/run.sh"; then
+  supports_obs=1
 fi
 
 list_programs() {
@@ -362,12 +340,20 @@ run_suite_in() {
 
 echo "== programs（native，5 runs / 2 warmup）==" >&2
 run_programs
-sh "$script_root/bench/zero-gc.sh" "$out_programs" --json-out "$zero_gc_cases" >/dev/null
-
-echo "== artifacts（native，3 runs）==" >&2
-artifacts_rc=0
-run_suite_in "$artifacts_repo" "$artifacts_log" bash bench/artifact.sh "${artifacts_args[@]}" || artifacts_rc=$?
-jq -e . "$out_artifacts" >/dev/null 2>&1 || die "artifacts 基准没有产出有效 JSON（exit $artifacts_rc）"
+obs_verdict="skipped(legacy)"
+if [ "$supports_obs" = 1 ]; then
+  echo "== obs（native，counters + GC）==" >&2
+  obs_rc=0
+  run_suite_in "$programs_repo" "$obs_log" bash bench/run.sh --obs \
+    --compiler "$VUNA_BIN" --target native --json "$out_obs" || obs_rc=$?
+  jq -e . "$out_obs" >/dev/null 2>&1 || die "obs 基准没有产出有效 JSON（exit $obs_rc）"
+  sh "$script_root/bench/zero-gc.sh" "$out_obs" --json-out "$zero_gc_cases" >/dev/null
+  obs_verdict="recorded"
+else
+  out_obs=""
+  # 旧版本没有独立观测趟：当时的 programs 读数自带 gc 字段。
+  sh "$script_root/bench/zero-gc.sh" "$out_programs" --json-out "$zero_gc_cases" >/dev/null
+fi
 
 verdict_of() {
   local log=$1 fallback=$2 found
@@ -376,10 +362,8 @@ verdict_of() {
 }
 if [ -n "$prev_programs" ]; then
   programs_verdict=$(verdict_of "$programs_log" "exit-$programs_rc")
-  artifacts_verdict=$(verdict_of "$artifacts_log" "exit-$artifacts_rc")
 else
   programs_verdict="首个基线"
-  artifacts_verdict="首个基线"
 fi
 
 timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -401,31 +385,28 @@ format_cell() { # cur base（base 为空或 0 表示没有上一版）
 }
 
 emit_artifact_rows() {
-  local c text_cur text_base bin_cur bin_base
-  if [ -n "$prev_artifacts" ]; then
-    while IFS=$'\t' read -r c text_cur text_base bin_cur bin_base; do
-      printf '| %s | %s | %s |\n' "$c" \
-        "$(format_cell "$text_cur" "$text_base")" "$(format_cell "$bin_cur" "$bin_base")"
-    done < <(jq -r --slurpfile old "$prev_artifacts" '
-      .cases | to_entries[]
-      | .key as $c | .value.targets.native as $t
-      | ($old[0].cases[$c].targets.native // null) as $b
-      | [
-          $c,
-          ($t.artifact.bytes | tostring),
-          (if $b == null then "" else ($b.artifact.bytes | tostring) end),
-          ($t.binary.bytes | tostring),
-          (if $b == null then "" else ($b.binary.bytes | tostring) end)
-        ] | @tsv
-    ' "$out_artifacts")
+  local name cur base
+  if [ -n "$prev_programs" ]; then
+    while IFS=$'\t' read -r name cur base; do
+      printf '| %s | %s |\n' "$name" "$(format_cell "$cur" "$base")"
+    done < <(jq -r --slurpfile old "$prev_programs" '
+      .benchmarks | to_entries[]
+      | .key as $n
+      | (.value.native.artifact // {}) as $a
+      | (($a.binary_bytes // $a.wasm_bytes // $a.bytes // 0) | tostring) as $cur
+      | (($old[0].benchmarks[$n].native.artifact // {}) as $b
+         | (($b.binary_bytes // $b.wasm_bytes // $b.bytes // 0) | tostring)) as $base
+      | [$n, $cur, $base] | @tsv
+    ' "$out_programs")
   else
-    while IFS=$'\t' read -r c text_cur bin_cur; do
-      printf '| %s | %s | %s |\n' "$c" "$(format_cell "$text_cur" "")" "$(format_cell "$bin_cur" "")"
+    while IFS=$'\t' read -r name cur; do
+      printf '| %s | %s |\n' "$name" "$(format_cell "$cur" "")"
     done < <(jq -r '
-      .cases | to_entries[]
-      | [.key, (.value.targets.native.artifact.bytes | tostring),
-         (.value.targets.native.binary.bytes | tostring)] | @tsv
-    ' "$out_artifacts")
+      .benchmarks | to_entries[]
+      | .key as $n
+      | (.value.native.artifact // {}) as $a
+      | [$n, (($a.binary_bytes // $a.wasm_bytes // $a.bytes // 0) | tostring)] | @tsv
+    ' "$out_programs")
   fi
 }
 
@@ -564,27 +545,30 @@ emit_zero_gc_change_rows() { # reduced | increased
   echo '<!-- perf-baseline:start -->'
   echo '## 性能基线'
   echo
-  echo "- 编译器：\`v$VERSION\`（commit \`${commit:0:12}\`，build-version \`$build_version\`）"
+  echo "- 编译器：\`v$VERSION\`（commit \`${commit:0:12}\`，build-version \`$build_version\`，二进制 $compiler_binary_bytes 字节；stage2 == stage3）"
+  asset_names="\`$programs_asset\`"
+  [ -n "$out_obs" ] && asset_names="$asset_names、\`$obs_asset\`"
+  asset_names="$asset_names、\`$zero_gc_asset\`、\`$manifest_name\`"
   if [ "$assets_release" = "$tag" ]; then
-    echo "- 基线资产：\`$programs_asset\`、\`$artifacts_asset\`、\`$zero_gc_asset\`、\`$manifest_name\`"
+    echo "- 基线资产：$asset_names"
   else
     server_url=${GITHUB_SERVER_URL:-https://github.com}
-    echo "- 基线资产：旧发布不可变，存于 [\`$assets_release\`](${server_url}/${repo_slug}/releases/tag/$assets_release)：\`$programs_asset\`、\`$artifacts_asset\`、\`$zero_gc_asset\`、\`$manifest_name\`"
+    echo "- 基线资产：旧发布不可变，存于 [\`$assets_release\`](${server_url}/${repo_slug}/releases/tag/$assets_release)：$asset_names"
   fi
   if [ -n "$prev_version" ]; then
     echo "- 对比版本：\`v$prev_version\` → \`v$VERSION\`（只列跨机器可比指标；绝对耗时见资产 JSON）"
   else
     echo "- 对比版本：无（本版是首个基线）"
   fi
-  echo "- 对比检查：programs=\`$programs_verdict\`，artifacts=\`$artifacts_verdict\`"
+  echo "- 对比检查：programs=\`$programs_verdict\`，obs=\`$obs_verdict\`"
   if [ -n "$skipped_programs" ]; then
     echo "- 跳过 programs 基准：\`$skipped_programs\`（旧编译器无法通过该基准，详见 manifest）"
   fi
   echo
   echo '### 产物尺寸'
   echo
-  echo "| 用例 | \`.s\` 字节 | 二进制字节 |"
-  echo '| --- | ---: | ---: |'
+  echo "| 用例 | 二进制字节 |"
+  echo '| --- | ---: |'
   emit_artifact_rows
   echo
   echo '### 运行时（native，相对手写 C）'
@@ -701,7 +685,8 @@ emit_zero_gc_change_rows() { # reduced | increased
 } >"$summary"
 
 programs_sha256=$(sha256sum "$out_programs" | awk '{ print $1 }')
-artifacts_sha256=$(sha256sum "$out_artifacts" | awk '{ print $1 }')
+obs_sha256=""
+[ -n "$out_obs" ] && obs_sha256=$(sha256sum "$out_obs" | awk '{ print $1 }')
 jq -n \
   --arg version "$VERSION" \
   --arg tag "$tag" \
@@ -741,15 +726,14 @@ jq -n \
   --arg release_asset_sha256 "$release_hex" \
   --arg assets_release "$assets_release" \
   --arg compiler_sha256 "$compiler_sha256" \
+  --argjson compiler_binary_bytes "$compiler_binary_bytes" \
   --arg prev_version "$prev_version" \
   --arg prev_assets_release "$prev_assets_release" \
   --arg p_name "$programs_asset" \
   --arg p_sha "$programs_sha256" \
   --arg p_tag "$programs_bench_tag" \
-  --arg a_name "$artifacts_asset" \
-  --arg a_sha "$artifacts_sha256" \
-  --arg a_tag "$artifacts_bench_tag" \
-  --arg a_quick "$artifacts_quick" \
+  --arg o_name "$([ -n "$out_obs" ] && printf '%s' "$obs_asset")" \
+  --arg o_sha "$obs_sha256" \
   --arg z_name "$zero_gc_asset" \
   --arg z_sha "$zero_gc_sha256" \
   --arg p_skipped "$skipped_programs" \
@@ -768,15 +752,16 @@ jq -n \
     release_asset_sha256: $release_asset_sha256,
     assets_release: $assets_release,
     compiler_sha256: $compiler_sha256,
+    compiler_binary_bytes: $compiler_binary_bytes,
     baseline: (if $prev_version == "" then null else { version: $prev_version, tag: ("v" + $prev_version), assets_release: $prev_assets_release } end),
-    assets: [
-      { name: $p_name, sha256: $p_sha },
-      { name: $a_name, sha256: $a_sha },
+    assets: ([
+      { name: $p_name, sha256: $p_sha }
+    ] + (if $o_name == "" then [] else [{ name: $o_name, sha256: $o_sha }] end) + [
       { name: $z_name, sha256: $z_sha }
-    ],
+    ]),
     config: {
       programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only", source_tag: $p_tag, skipped: ($p_skipped | split(", ") | map(select(. != ""))) },
-      artifacts: { target: "native", runs: 3, source_tag: $a_tag, quick: ($a_quick == "1") }
+      obs: (if $o_name == "" then null else { target: "native", source_tag: $p_tag } end)
     },
     runner: { image: $runner_image, arch: $arch, nproc: $nproc },
     timestamp: $timestamp,
@@ -787,7 +772,9 @@ echo "== 性能基线摘要 =="
 cat "$summary"
 
 echo "== 上传 $assets_release 基线资产 ==" >&2
-gh release upload "$assets_release" "$out_programs" "$out_artifacts" "$out_zero_gc" --clobber
+upload_assets=("$out_programs" "$out_zero_gc")
+[ -n "$out_obs" ] && upload_assets+=("$out_obs")
+gh release upload "$assets_release" "${upload_assets[@]}" --clobber
 gh release upload "$assets_release" "$WORK/out/$manifest_name" --clobber
 
 echo "== 更新 $tag Release 说明 ==" >&2
@@ -814,4 +801,4 @@ awk '
 } >"$WORK/notes.md"
 gh release edit "$tag" --notes-file "$WORK/notes.md"
 
-echo "perf-baseline: v$VERSION 完成（programs=$programs_verdict artifacts=$artifacts_verdict zero_gc=$zero_gc_zero/$zero_gc_total）" >&2
+echo "perf-baseline: v$VERSION 完成（programs=$programs_verdict obs=$obs_verdict zero_gc=$zero_gc_zero/$zero_gc_total）" >&2
