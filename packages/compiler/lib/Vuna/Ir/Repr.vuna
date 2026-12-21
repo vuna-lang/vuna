@@ -3,7 +3,7 @@
 -- 判据在 `Vuna.Ir.Kinds`；本模块只负责**遍历**：沿作用域线程化 binder kind 环境，
 -- 统计 binder 槽与值位置的 kind 分布，并把「缺 kind」按绑定点 / 节点形状拆开。
 -- 后端不需要各自再写一份遍历：native 的 `Target.Native.Repr` 只把 `IrKind` 映成槽分类
--- （外加 native 独有的 `.rodata` 静态闭包事实），wasm 用同一份判据选 local 值类型。
+-- （外加 native 独有的 `.rodata` 静态闭包事实）。
 --
 -- 边界：只 import `Ir.Model` 与 `Ir.Kinds`；不 import 编译器阶段，也不 import 任何后端。
 
@@ -73,7 +73,7 @@ kcUnknown c = c.kcOpaque + c.kcMissing + c.kcVar + c.kcSymbol
 export kcPct : Int -> Int -> Int
 kcPct n d = if d <= 0 then 0 else (100 * n) / d
 
--- | 确定性计数文本（native / wasm / dump 共用口径）。
+-- | 确定性计数文本（native / dump 共用口径）。
 export kcText : KindCounts -> String
 kcText c =
   "total="

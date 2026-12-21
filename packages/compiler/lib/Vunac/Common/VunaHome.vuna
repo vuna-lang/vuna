@@ -2,7 +2,7 @@
 --
 -- home 由可执行文件位置向上查 `lib/vuna/layout` 得到；随编译器分发的内置库只从这个 home
 -- 读取（没有环境变量覆盖）。构建树 / 未安装布局没有这个标记时，调用方按各自域报安装错误
--- （如 base / prelude / test 定位失败），wasm 宿主仍可显式指定 `VUNA_WASM_RUNNER`。
+-- （如 base / prelude / test 定位失败）。
 
 import Base
 import Base.Effect.Env as EffEnv
@@ -49,7 +49,3 @@ preludeDirOf home = pathInHome home "${packagesRelPath}/prelude"
 -- | 测试夹具库（test）包目录：`<home>/lib/vuna/packages/test`。
 export testDirOf : String -> String
 testDirOf home = pathInHome home "${packagesRelPath}/test"
-
--- | wasm 宿主导出（`run.mjs` 所在目录）：`<home>/lib/vuna/wasm-host`。
-export wasmHostDirOf : String -> String
-wasmHostDirOf home = pathInHome home "lib/vuna/wasm-host"

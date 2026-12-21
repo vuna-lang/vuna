@@ -97,7 +97,6 @@ testOptsOf parsed jobs timeout shard names =
     (flagValues parsed "cost")
     (flagValues parsed "matrix")
     (flagValues parsed "area")
-    (flagValues parsed "backend")
     (flagValues parsed "case")
     shard
     (flagSet parsed "list")
@@ -380,7 +379,6 @@ suiteOptsOf parsed jobs timeout exec shard repeat seed names =
     (flagSet parsed "audit")
     (flagValues parsed "cost")
     (flagValues parsed "matrix")
-    (flagValues parsed "backend")
     (flagValues parsed "area")
     names
     (flagSet parsed "inventory")

@@ -13,7 +13,7 @@ import Base.Data.Tuple.Ops
 import Base.Class.Num
 import Base.Class.Ord
 
--- | 内部：以 `Int` 计长度（尾递归，wasm 的 1 MB 栈也能量长表）。
+-- | 内部：以 `Int` 计长度（尾递归，避免深栈）。
 lenInt : List a -> Int
 lenInt xs = lenIntGo 0 xs
 

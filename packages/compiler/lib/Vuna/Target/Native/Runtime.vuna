@@ -306,7 +306,7 @@ natToIntFn = rtFunc "nat_to_int" 0 [(IOp (IMov (OpReg Rax) (OpReg Rdi)))]
 -- Int 运算
 -- ---------------------------------------------------------------
 divFn : NativeFunc
--- `min_int / -1` 在 x86 上触发 #DE；wasm 与 eval 都返回 `min_int`。
+-- `min_int / -1` 在 x86 上触发 #DE；eval 也返回 `min_int`。
 divFn =
   rtFunc
     "div"
@@ -465,8 +465,7 @@ strHashFn =
     0
     [(IOp (IMov (OpReg R8) (OpMem (PtrRef PRdi 0)))), (IOp (ILeaMem Rsi Rdi 8)), (IOp (IMov (OpReg R9) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_hash4_loop"))), (IOp (ICmp (OpReg R8) (OpImm 4))), (IOp (IJcc "jb" (rawLabel ".Lrt_hash_tail"))), (IOp (IMov32 Rax (OpMem (PtrRef PRsi 0)))), (IOp (IMov (OpReg Rcx) (OpReg Rax))), (IOp (IBinReg "and" Rcx (OpImm 255))), (IOp (IBinReg "imul" Rcx (OpImm 2248091))), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IBinReg "shr" Rdx (OpImm 8))), (IOp (IBinReg "and" Rdx (OpImm 255))), (IOp (IBinReg "imul" Rdx (OpImm 17161))), (IOp (IBinReg "add" Rcx (OpReg Rdx))), (IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IBinReg "shr" Rdx (OpImm 16))), (IOp (IBinReg "and" Rdx (OpImm 255))), (IOp (IBinReg "imul" Rdx (OpImm 131))), (IOp (IBinReg "add" Rcx (OpReg Rdx))), (IOp (IBinReg "shr" Rax (OpImm 24))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IBinReg "imul" R9 (OpImm 294499921))), (IOp (IBinReg "add" R9 (OpReg Rcx))), (IOp (IBinReg "add" Rsi (OpImm 4))), (IOp (IBinReg "sub" R8 (OpImm 4))), (IOp (IJmp (rawLabel ".Lrt_hash4_loop"))), (IOp (ILabel (rawLabel ".Lrt_hash_tail"))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_hash_done"))), (IOp (ILabel (rawLabel ".Lrt_hash_loop"))), (IOp (IMovzx Rax (OpMem (PtrRef PRsi 0)))), (IOp (IBinReg "imul" R9 (OpImm 131))), (IOp (IBinReg "add" R9 (OpReg Rax))), (IOp (IBinReg "add" Rsi (OpImm 1))), (IOp (IBinReg "sub" R8 (OpImm 1))), (IOp (IJcc "jnz" (rawLabel ".Lrt_hash_loop"))), (IOp (ILabel (rawLabel ".Lrt_hash_done"))), (IOp (IMov (OpReg Rax) (OpReg R9))), (IOp IRet)]
 
--- | `effectId`：FNV-1a 32 位、最后取低 30 位。与 wasm 的 `$rt_effectId`
---   逐字节一致（派发 id 必须两个后端相同）。
+-- | `effectId`：FNV-1a 32 位、最后取低 30 位。
 effectIdFn : NativeFunc
 effectIdFn =
   rtFunc
@@ -486,7 +485,7 @@ strShowFn =
 -- ---------------------------------------------------------------
 -- 浮点（IEEE-754 double）
 -- ---------------------------------------------------------------
--- 表示与 wasm 的 `$float` struct 同一决策：堆对象 `[f64]`。运算在 xmm 上做。
+-- 表示：堆对象 `[f64]`。运算在 xmm 上做。
 floatBox : List Instr
 floatBox =
   [
@@ -595,7 +594,7 @@ effExitFn =
 -- ---------------------------------------------------------------
 -- 数组（不可变、copy-on-write）
 -- ---------------------------------------------------------------
--- 布局与 wasm 侧同一决策：`[len][elem0][elem1]...`，每个元素一个机器字
+-- 布局：`[len][elem0][elem1]...`，每个元素一个机器字
 -- （Int 未装箱；String / 对象 / 闭包都是指针）。`arraySet` 复制整块再写，原数组不变。
 -- | 空数组 `[||]`：`[0]` = 长度 0（后续 `arraySet` 走 COW，不会原地改它）。
 arrayEmptyFn : NativeFunc
@@ -757,7 +756,7 @@ mbufToStringFn =
 -- 句柄仍是 `[data][len][cap]`，但用 `alloc_leaf` 分配（不扫描 payload 指针、不写屏障）；
 -- `data` 指向 `mmap` 的匿名页，`cap` 就是 `munmap` 长度（内核按页向上取整）。增长时
 -- `mmap` 新块 + 复制 + `munmap` 旧块；`finish` / `release` 立即归还。region 的线性消费
--- 保证同一块只会被释放一次。wasm 后端不走这些函数，region 的存储来源不变。
+-- 保证同一块只会被释放一次。
 -- | `region_new`：rdi = 初始容量 -> rax = 新句柄；负载从 `mmap` 匿名页开始。
 regionNewFn : NativeFunc
 regionNewFn =
@@ -1107,7 +1106,7 @@ trapPathLongFn =
 -- ---------------------------------------------------------------
 -- 断言 / 未实现占位 / 显式失败
 -- ---------------------------------------------------------------
--- 失败报告协议（与 wasm 后端同一文本）：
+-- 失败报告协议：
 --   stderr `vuna: runtime error: <msg>\n`，exit 2。
 --
 -- 失败路径**不分配**（不走 `str_concat`）：前缀是 `.rodata` 裸文本，msg 是带长度头的

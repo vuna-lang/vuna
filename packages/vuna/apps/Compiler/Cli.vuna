@@ -55,7 +55,7 @@ import Base.Effect.Tty as EffTty
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
 compilerUsageLines prog = """  ${prog} elab [--release] [--tests] [--fix] [--app NAME] (<file.vuna> | <package-dir>)
-  ${prog} build [--release] [--debug] [--opt N] [--out DIR] [--app NAME] [--target native|wasm] [--emit-only] (<file.vuna> | [DIR])
+  ${prog} build [--release] [--debug] [--opt N] [--out DIR] [--app NAME] [--emit-only] (<file.vuna> | [DIR])
   --format FMT          诊断格式：human | short | json | sarif | github（manifest 可设默认）
   --app NAME            多入口包选择 app（匹配 app 名或产物名）
   --tests               检查 tests/ 下全部模块（测试上下文）
@@ -63,7 +63,6 @@ compilerUsageLines prog = """  ${prog} elab [--release] [--tests] [--fix] [--app
   --release             发布构建：拒绝 assert / todo 等调试专用构造
   --debug               调试构建：生成 DWARF 行表（.file / .loc），供 gdb / perf / addr2line
   --opt N               vuna 侧 IR 优化级别（0–3，默认 2）
-  --target native|wasm  后端目标
   --out DIR             构建产物目录
   --emit-only           只产后端文件与 build.sh，不链接 / 汇编
   ${prog} test [DIR] [--all] [--jobs N]  运行测试（见 `${prog} test --help`）
@@ -98,9 +97,7 @@ newtype CliOpts where
   optShowCascade : Bool
   optWithSources : Bool
   optFailFast : Bool
-  optTarget : String
-  optWasmOpt : Int
-  -- | vuna 侧 IR 优化级别（0..3，默认 2）；`--wasm-opt` 是 binaryen 的级别，两者独立。
+  -- | vuna 侧 IR 优化级别（0..3，默认 2）。
   optOptLevel : Int
   -- | `check --fix`：消费可安全应用的 warning suggestion（当前只放行 `UN_UnusedImport`）。
   optFix : Bool
@@ -158,12 +155,9 @@ markTestsFiles spec o = { o | optTestsFiles = Just (split "," spec) }
 markTestsWarm : CliOpts -> CliOpts
 markTestsWarm o = { o | optTestsWarm = True }
 
--- | 设置 wasm 产物的 binaryen 优化级别（`--wasm-opt N`，0 表示不优化）。
+-- | 设置 `--app-name`：多入口包选一个 app。
 markAppName : String -> CliOpts -> CliOpts
 markAppName name o = { o | optAppName = Just name }
-
-markWasmOpt : Int -> CliOpts -> CliOpts
-markWasmOpt n o = { o | optWasmOpt = n }
 
 -- | 设置 vuna 侧 IR 优化级别（`--opt N`，0..3；缺省 2）。
 markOptLevel : Int -> CliOpts -> CliOpts
@@ -175,38 +169,6 @@ cliOptLevel o =
   case PassTable.optLevelOfInt o.optOptLevel of
     Just l => l
     Nothing => PassTable.Opt2
-
--- | 选择后端目标：native | wasm。
-markTarget : String -> CliOpts -> CliOpts
-markTarget t o =
-  CliOpts
-    o.optDiagFormat
-    o.optDiagLang
-    o.optLangExplicit
-    o.optDenyWarnings
-    o.optShowWarnings
-    o.optFormatExplicit
-    o.optWarningsExplicit
-    o.optDenyExplicit
-    o.optMaxErrors
-    o.optContinueOnError
-    o.optSarifItems
-    o.optRelease
-    o.optDebug
-    o.optShowCascade
-    o.optWithSources
-    o.optFailFast
-    t
-    o.optWasmOpt
-    o.optOptLevel
-    o.optFix
-    o.optCheckScopes
-    o.optCheckRules
-    o.optTestsShard
-    o.optTestsShardCap
-    o.optTestsFiles
-    o.optTestsWarm
-    o.optAppName
 
 -- | 强制「格式由命令行显式给出」（机器格式的单文档契约用；成员 manifest 不得改格式）。
 -- 位构造而非记录更新：记录更新在该位置触发当前精化器的 erased binder 问题。
@@ -229,8 +191,6 @@ markFormatExplicit o =
     o.optShowCascade
     o.optWithSources
     o.optFailFast
-    o.optTarget
-    o.optWasmOpt
     o.optOptLevel
     o.optFix
     o.optCheckScopes
@@ -344,8 +304,6 @@ applyManifestOpts (Just pkg) o =
     o.optShowCascade
     o.optWithSources
     o.optFailFast
-    o.optTarget
-    o.optWasmOpt
     o.optOptLevel
     o.optFix
     o.optCheckScopes
@@ -647,7 +605,7 @@ runCompilerCliFor prog args =
       explicit = case found of
         Just _ => True
         Nothing => False
-      opts = CliOpts fmt "en" False False False explicit False False 20 False [] False False False False False "native" 3 2 False Nothing [] Nothing Nothing Nothing False Nothing
+      opts = CliOpts fmt "en" False False False explicit False False 20 False [] False False False False False 2 False Nothing [] Nothing Nothing Nothing False Nothing
     in if anyHelp (firstOf stripped) then
       helpFor prog
     else if case found of
@@ -676,9 +634,9 @@ parseIntChars (c :: cs) acc count fallback =
   else
     acc
 
--- | `--wasm-opt N`：只接受 0–3（binaryen 的 -O0..-O3）。
-parseWasmOptLevel : String -> Maybe Int
-parseWasmOptLevel s =
+-- | `--opt N`：只接受 0–3。
+parseOptLevel : String -> Maybe Int
+parseOptLevel s =
   let
     n = parseIntOr s (0 - 1)
   in if n >= 0 && n <= 3 then Just n else Nothing
@@ -877,10 +835,6 @@ executablePackageAt label dir =
         in case entriesR of
             ErrC e => pure (ErrC e)
             OkC entries => if length entries > 0 then pure (OkC pkg) else pure (err "${label}: library package ${packageName pkg} has no app declaration (an executable package is required)")
-
--- | `--target` 的合法取值（未知目标必须是参数错误）。
-isKnownTarget : String -> Bool
-isKnownTarget t = t == "wasm" || t == "native"
 
 -- ---------------------------------------------------------------
 -- check：文件入口（包上下文）或包目录（可执行包 check 入口；库包 check [export].modules）
@@ -1953,31 +1907,16 @@ buildParse prog emitOnly printResult out dir pkg entry args o =
     "--no-print" :: rest => buildParse prog emitOnly False out dir pkg entry rest o
     "--release" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markRelease o)
     "--debug" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markDebug o)
-    "--wasm-opt" :: rest =>
-      case rest of
-        level :: more =>
-          if startsWith "-" level then
-            withOpts o (\_ => removedFlag prog level)
-          else
-            case parseWasmOptLevel level of
-              Just n => buildParse prog emitOnly printResult out dir pkg entry more (markWasmOpt n o)
-              Nothing => withOpts o (\_ => usageErr prog)
-        [] => withOpts o (\_ => usageErr prog)
     "--opt" :: rest =>
       case rest of
         level :: more =>
           if startsWith "-" level then
             withOpts o (\_ => removedFlag prog level)
           else
-            case parseWasmOptLevel level of
+            case parseOptLevel level of
               Just n => buildParse prog emitOnly printResult out dir pkg entry more (markOptLevel n o)
               Nothing => withOpts o (\_ => usageErr prog)
         [] => withOpts o (\_ => usageErr prog)
-    "--target" :: t :: rest =>
-      if isKnownTarget t then
-        buildParse prog emitOnly printResult out dir pkg entry rest (markTarget t o)
-      else
-        withOpts o (\_ => usageErr prog)
     "--out" :: rest =>
       case rest of
         outDir :: more =>
@@ -2074,7 +2013,7 @@ buildFileRun emitOnly printResult path outM o =
           outDir = defaultOutputDir outM
           name = "prog"
         in let
-          r = compileBackendWithOpts (cliOptLevel o1) ctx o1.optTarget absolute printResult outDir o1.optDebug
+          r = compileBackendWithOpts (cliOptLevel o1) ctx absolute printResult outDir o1.optDebug
         in case r of
             ErrC e =>
               let
@@ -2083,8 +2022,8 @@ buildFileRun emitOnly printResult path outM o =
             OkC p =>
               let
                 scriptPath = "${outDir}/build.sh"
-                scriptBytes = backendBuildScript o1.optTarget name (firstOf p) o1.optWasmOpt o1.optDebug
-                artifactPath = backendArtifactPath o1.optTarget outDir name
+                scriptBytes = nativeBuildScript name (firstOf p) o1.optDebug
+                artifactPath = backendArtifactPath outDir name
               in let
                 _ = fsWriteFile scriptPath scriptBytes
                 code =
@@ -2094,7 +2033,7 @@ buildFileRun emitOnly printResult path outM o =
                     in 0
                   else
                     let
-                      _ = if backendNeedsBinDir o1.optTarget then ensureDirPath "${outDir}/bin" else 0
+                      _ = ensureDirPath "${outDir}/bin"
                       c = childRunIn outDir ["sh", "build.sh"]
                     in if c == 0 then
                         let
@@ -2102,7 +2041,7 @@ buildFileRun emitOnly printResult path outM o =
                         in 0
                       else
                         let
-                          _ = consolePrint (backendBuildFailedMsg o1.optTarget c)
+                          _ = consolePrint (nativeBuildFailedMsg c)
                         in 1
               in if code == 0 then
                   finishWarningsDir (secondOf p) o1 outDir 0
@@ -2180,70 +2119,38 @@ buildTargets noCompile multiOut outM entryM (pkg :: rest) code o =
       next = if firstOf r > code then firstOf r else code
     in buildTargets noCompile multiOut outM entryM rest next (secondOf r)
 
--- | wasm 产物的 `build.sh`：`wasm-tools parse` 汇编；`optLevel > 0` 时再跑
--- `wasm-opt -ON`（binaryen 的必需特性开关见 docs/reference/backends/wasm.md §1）。
--- 优化只作用于 `.wasm`，`main.wat` 仍是 canonical 产物。binaryen 对 name section 的
--- label 子节（`wasm-tools` 会写）只发警告，因此它的 stderr 先落临时日志、仅在失败时
--- 回显，避免正常构建往 stdout/stderr 掺噪声。
-wasmBuildScript : Int -> String
-wasmBuildScript optLevel =
-  let
-    assemble = "wasm-tools parse main.wat -o main.wasm\n"
-  in if optLevel <= 0 then
-    "#!/bin/sh\nset -eu\ncd \"$(dirname \"$0\")\"\n${assemble}"
-  else
-    let
-      features = "--enable-gc --enable-bulk-memory --enable-tail-call --enable-reference-types"
-      level = strFromInt optLevel
-      optimize = "if ! wasm-opt ${features} -g -O${level} main.wasm -o main.wasm.tmp 2>opt.log; then\n  cat opt.log >&2\n  rm -f opt.log main.wasm.tmp\n  exit 1\nfi\nrm -f opt.log\nmv main.wasm.tmp main.wasm\n"
-    in "#!/bin/sh\nset -eu\ncd \"$(dirname \"$0\")\"\n${assemble}${optimize}"
-
 -- | 所有 build 目标共用的输出目录布局。
 buildOutDir : Bool -> Maybe String -> Package -> String
 buildOutDir multiOut (Just out) pkg = if multiOut then "${out}/${packageName pkg}" else out
 buildOutDir _ Nothing pkg = "${packageDir pkg}/.output"
 
--- | 后端目标的产物路径：wasm 是 `.wat`/`.wasm`，native 是 `bin/<name>`。
-backendWrittenPath : String -> String -> String
-backendWrittenPath target outDir =
-  if target == "wasm" then "${outDir}/main.wat" else "${outDir}/build.sh"
+-- | 构建产物路径：native 二进制在 `bin/<name>`。
+backendArtifactPath : String -> String -> String
+backendArtifactPath outDir name = "${outDir}/bin/${name}"
 
-backendArtifactPath : String -> String -> String -> String
-backendArtifactPath target outDir name =
-  if target == "wasm" then "${outDir}/main.wasm" else "${outDir}/bin/${name}"
+nativeBuildFailedMsg : Int -> String
+nativeBuildFailedMsg c = "native link failed: cc exited ${strFromInt c}\n"
 
-backendNeedsBinDir : String -> Bool
-backendNeedsBinDir target = target == "native"
-
-backendBuildScript : String -> String -> List String -> Int -> Bool -> String
-backendBuildScript "native" name files _ debug = nativeBuildScript name files debug
-backendBuildScript _ _ _ optLevel _ = wasmBuildScript optLevel
-
-backendBuildFailedMsg : String -> Int -> String
-backendBuildFailedMsg "native" c = "native link failed: cc exited ${strFromInt c}\n"
-backendBuildFailedMsg _ c = "wasm assembly failed: build.sh exited ${strFromInt c}\n"
-
--- | native / wasm 的 build：`compileBackend` 产后端文件集与 build.sh；非 `--emit-only`
--- 时跑 build.sh 链接 / 汇编，再统一消费告警。
-buildBackendOne : {r : Row} -> PackageContext -> String -> String -> String -> String -> Bool -> Maybe String -> Package -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)
-buildBackendOne ctx target entry name outDir noCompile outM pkg o =
+-- | build：`compileBackend` 产后端文件集与 build.sh；非 `--emit-only`
+-- 时跑 build.sh 链接，再统一消费告警。
+buildBackendOne : {r : Row} -> PackageContext -> String -> String -> String -> Bool -> Maybe String -> Package -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)
+buildBackendOne ctx entry name outDir noCompile outM pkg o =
   let
     scriptPath = "${outDir}/build.sh"
-    writtenPath = backendWrittenPath target outDir
-    artifactPath = backendArtifactPath target outDir name
+    artifactPath = backendArtifactPath outDir name
   in let
     fresh =
       if noCompile then
         pure False
       else
-        metaUpToDate outDir ctx entry artifactPath o.optOptLevel target o.optWasmOpt o.optDebug
+        metaUpToDate outDir ctx entry artifactPath o.optOptLevel o.optDebug
   in if fresh then
       let
         _ = consolePrint "up to date: ${artifactPath}\n"
       in (0, o)
     else
       let
-        r = compileBackendWithOpts (cliOptLevel o) ctx target entry True outDir o.optDebug
+        r = compileBackendWithOpts (cliOptLevel o) ctx entry True outDir o.optDebug
       in case r of
           ErrC e =>
             let
@@ -2252,7 +2159,7 @@ buildBackendOne ctx target entry name outDir noCompile outM pkg o =
           OkC p =>
             let
               files = firstOf p
-              scriptBytes = backendBuildScript target name files o.optWasmOpt o.optDebug
+              scriptBytes = nativeBuildScript name files o.optDebug
             in let
               bid = buildIdForEff (packageContext pkg)
               _ = fsWriteFile "${outDir}/build-id" "${bid}\n"
@@ -2260,20 +2167,20 @@ buildBackendOne ctx target entry name outDir noCompile outM pkg o =
               code =
                 if noCompile then
                   let
-                    _ = consolePrint "wrote ${writtenPath}\n"
+                    _ = consolePrint "wrote ${scriptPath}\n"
                   in 0
                 else
                   let
-                    _ = if backendNeedsBinDir target then ensureDirPath "${outDir}/bin" else 0
+                    _ = ensureDirPath "${outDir}/bin"
                     c = childRunIn outDir ["sh", "build.sh"]
                   in if c == 0 then
                       let
-                        _ = writeBuildMeta outDir ctx entry True o.optOptLevel target o.optWasmOpt o.optDebug
+                        _ = writeBuildMeta outDir ctx entry True o.optOptLevel o.optDebug
                         _ = consolePrint "wrote ${artifactPath}\n"
                       in 0
                     else
                       let
-                        _ = consolePrint (backendBuildFailedMsg target c)
+                        _ = consolePrint (nativeBuildFailedMsg c)
                       in 1
             in if code == 0 then
                 finishWarningsDir (secondOf p) o outDir 0
@@ -2342,9 +2249,7 @@ buildApp noCompile multiOut outM pkg app all o =
           outDir = appOutDirOf (buildOutDir multiOut outM pkg) all app
           entry = app.appEntryPath
           name = app.appEntryBin
-        in case o.optTarget of
-          "wasm" => buildBackendOne ctx "wasm" entry name outDir noCompile outM pkg o
-          _ => buildBackendOne ctx "native" entry name outDir noCompile outM pkg o
+        in buildBackendOne ctx entry name outDir noCompile outM pkg o
 
 -- | 入口构建/检查的 app 上下文（含 `[app-dependencies]` 与 release 旗标）。
 appContextEff : {r : Row} -> Bool -> Package ->{FsOp, EnvOp | r} (Check PackageContext)

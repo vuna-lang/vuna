@@ -29,7 +29,7 @@ instanceName cname headExpr = sanitizeInstName "${baseNameOf cname}_${derivedIns
 
 -- | codegen 的字典符号：类短名 + **完整类名的 16 位十六进制摘要（64 bit）** + head 名。
 --
--- 摘要让不同模块的同名类也得到不同符号，同时把符号长度控制在 wat / 汇编可读的
+-- 摘要让不同模块的同名类也得到不同符号，同时把符号长度控制在汇编可读的
 -- 范围内（完整类名直接进符号会让生成行的长度失控）。显示名仍走 `instanceName`。
 export instanceSymbol : String -> Expr -> String
 instanceSymbol cname headExpr =
@@ -42,7 +42,7 @@ classDigest cname = String.substring 0 16 $ digestHex $ digestOfString cname
 --
 -- `$` 不是源码标识符字符，所以编码无歧义：`A.B` → `A$46$B`，源码里的 `A_B` 仍是
 -- `A_B`。实例名不带 `.`（后端不会把它误判成模块前缀）；`$` 由各后端按自己的
--- 标识符规则再渲染（wasm `_x36_`、native 汇编符号允许 `$`）。
+-- 标识符规则再渲染（native 汇编符号允许 `$`）。
 export sanitizeInstName : String -> String
 sanitizeInstName s = strPack $ concatMap instNameChar $ strUnpack s
 

@@ -1,7 +1,7 @@
 -- 尾位置标记 pass。
 --
 -- `IrTail` 只是注解：求值与原节点相同，表示该节点处在函数结果位置。尾位置规则
--- 集中在这里，native / wasm 只消费标记并发射各自的尾调用指令。
+-- 集中在这里，native 后端只消费标记并发射尾调用指令。
 --
 -- 运行位置：native direct lowering 之后、native 优化管线之前。`IrEffThunk` 的 prim
 -- 是模板，不在这里标记；后端把它塞进合成的 lambda 时不标记（效应 thunk / eta wrapper
@@ -48,7 +48,6 @@ annotateDefs defs =
   in Ok (annotateDefsWith (arityOfTable tbl) defs)
 
 -- | 去掉当前求值上下文里的尾标记，但保留 `IrLam` body 内的标记（那是函数体）。
---   wasm 的零参定义在 `_start` 里内联求值，不能按函数返回位置发 `return_call`。
 export stripTail : Ir -> Ir
 stripTail ir = stripTailAt (tailFuelOf ir) ir
 
@@ -180,7 +179,7 @@ tmcProbe fuel self tail dest ir =
       IrFloatLit _ => (True, False)
       IrRt _ => (True, False)
       IrGlobal name => if name == self then if tail || dest then (True, dest) else (False, False) else (True, False)
-      -- 已有尾标记（native / wasm 的 pass 会加）：按结果位置继续。
+      -- 已有尾标记（native 的 pass 会加）：按结果位置继续。
       IrTail inner => tmcProbe (fuel - 1) self True dest inner
       IrCast _ _ inner => tmcProbe (fuel - 1) self tail dest inner
       IrApp _ _ _ => tmcApp (fuel - 1) self tail dest ir

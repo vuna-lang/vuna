@@ -387,11 +387,9 @@ irRtContractSymText RtStructGetAt = "@vuna@struct@getAt"
 export irRtContractAllSyms : List IrRtContractSym
 irRtContractAllSyms = allValues
 
--- | 契约符号的目标支持类：`RtSupportAll` = native 与 wasm 都实现，`RtSupportNative` = 只有
--- native，`RtSupportNone` = 两个后端都不实现。
+-- | 契约符号的目标支持类：`RtSupportAll` = 产品后端都实现，`RtSupportNone` = 不实现。
 export data RtTargetSupport(..) : Type where
   RtSupportAll : RtTargetSupport
-  RtSupportNative : RtTargetSupport
   RtSupportNone : RtTargetSupport
 
 -- | 契约符号 → 支持类。按构造子穷尽：新增契约符号必须在这里给出决定。
@@ -471,7 +469,7 @@ rtTargetSupportOf RtLtFloat = RtSupportAll
 rtTargetSupportOf RtLeFloat = RtSupportAll
 rtTargetSupportOf RtGtFloat = RtSupportAll
 rtTargetSupportOf RtGeFloat = RtSupportAll
-rtTargetSupportOf RtEffTimeUs = RtSupportNative
+rtTargetSupportOf RtEffTimeUs = RtSupportAll
 rtTargetSupportOf RtPrimEffSleep = RtSupportAll
 rtTargetSupportOf RtPrimMrefNew = RtSupportAll
 rtTargetSupportOf RtPrimMrefRead = RtSupportAll
@@ -557,16 +555,16 @@ rtTargetSupportOf RtArrayToList = RtSupportAll
 rtTargetSupportOf RtPrimEffGetArgs = RtSupportAll
 rtTargetSupportOf RtHostTryReadDir = RtSupportAll
 rtTargetSupportOf RtHostTryRunIn = RtSupportAll
-rtTargetSupportOf RtPrimEffRunIn = RtSupportNative
+rtTargetSupportOf RtPrimEffRunIn = RtSupportAll
 rtTargetSupportOf RtPrimEffGetArgsProcessHost = RtSupportAll
 rtTargetSupportOf RtHostGetArgs = RtSupportAll
 rtTargetSupportOf RtPrimEffSpawn = RtSupportAll
-rtTargetSupportOf RtPrimEffSpawnPiped = RtSupportNative
-rtTargetSupportOf RtPrimEffSpawnPty = RtSupportNative
-rtTargetSupportOf RtPrimEffChildWrite = RtSupportNative
-rtTargetSupportOf RtPrimEffChildRead = RtSupportNative
-rtTargetSupportOf RtPrimEffChildClose = RtSupportNative
-rtTargetSupportOf RtPrimEffChildResize = RtSupportNative
+rtTargetSupportOf RtPrimEffSpawnPiped = RtSupportAll
+rtTargetSupportOf RtPrimEffSpawnPty = RtSupportAll
+rtTargetSupportOf RtPrimEffChildWrite = RtSupportAll
+rtTargetSupportOf RtPrimEffChildRead = RtSupportAll
+rtTargetSupportOf RtPrimEffChildClose = RtSupportAll
+rtTargetSupportOf RtPrimEffChildResize = RtSupportAll
 rtTargetSupportOf RtIrNatSucc = RtSupportAll
 rtTargetSupportOf RtIrAt = RtSupportAll
 rtTargetSupportOf RtIrShowInt = RtSupportAll

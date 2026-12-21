@@ -114,7 +114,7 @@ export nativeDirect : PassSpec
 nativeDirect = PassSpec "native.direct" "native" "lower" PsProgram PcProgram True True True
 
 -- | 共享 IR 化简（`Ir.Simplify`）：known-ctor / β / 投影折叠。实现放在 IR 层，
---   native 链在 direct lowering 之后先跑它；wasm 接入时复用同一入口。
+--   native 链在 direct lowering 之后先跑它。
 export nativeIrSimplify : PassSpec
 nativeIrSimplify = PassSpec "native.ir-simplify" "native" "fold" PsTerm PcModule False True True
 
@@ -275,30 +275,9 @@ nativePasses =
     nativeDispatch
   ]
 
--- ---------------------------------------------------------------
--- wasm 链（`Target.Wasm.Module.build`；顺序声明随后端接线一起用）
--- ---------------------------------------------------------------
-export wasmCps : PassSpec
-wasmCps = PassSpec "wasm.cps" "wasm" "lower" PsProgram PcProgram False True True
-
-export wasmHostRewrite : PassSpec
-wasmHostRewrite = PassSpec "wasm.host-rewrite" "wasm" "lower" PsDef PcModule True True True
-
-export wasmPrune : PassSpec
-wasmPrune = PassSpec "wasm.prune" "wasm" "prune" PsProgram PcProgram False True True
-
-export wasmAnf : PassSpec
-wasmAnf = PassSpec "wasm.anf" "wasm" "lower" PsDef PcModule False True True
-
-export wasmTailAnnotate : PassSpec
-wasmTailAnnotate = PassSpec "wasm.tail.annotate" "wasm" "mark" PsProgram PcProgram False True True
-
-export wasmPasses : List PassSpec
-wasmPasses = [wasmHostRewrite, wasmPrune, wasmCps, wasmAnf, wasmTailAnnotate]
-
 -- | 全部 pass 名字（供 `--only` 校验与观测词汇表使用）。
 export allPassNames : List String
-allPassNames = map psNameOf $ append nativePasses wasmPasses
+allPassNames = map psNameOf nativePasses
 
 psNameOf : PassSpec -> String
 psNameOf spec = spec.psName

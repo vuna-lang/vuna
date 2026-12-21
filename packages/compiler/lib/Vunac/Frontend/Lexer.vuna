@@ -839,7 +839,7 @@ lexSingleStringToken fuel body p =
 -- 的 trivia 都取自这一次扫描）。每个 token 扣 1 步；token 内部各扫描器自己扣步，
 -- 每步至少消费 1 个字符（上界见 `sourceFuel`）。
 -- 主循环是**尾递归**（token 逆序累积，出口一次 `reverse`）：递归深度等于源码 token 数，
--- 非尾形式在固定大小的 wasm 栈上会被大文件（如编译器自身的模块）耗尽。
+-- 非尾形式在固定大小的栈上会被大文件（如编译器自身的模块）耗尽。
 export lexCharsWith : Int -> List Comment -> Chars -> Check (List PTok, List Comment)
 lexCharsWith fuel acc0 cs =
   case lexCharsWithRev fuel acc0 [] cs of

@@ -1,7 +1,7 @@
 -- 槽与值的运行时 kind：native 的槽分类 `NCls` 与报告投影。
 --
 -- 判据（类型 → kind、值位置 → kind）在 `Ir.Kinds`，遍历在 `Ir.Repr`；两者都在
--- `vuna-ir`，wasm 与 dump 共用。本模块只做 **native 独有的一层**：
+-- `vuna-ir`，dump 与后端共用。本模块只做 **native 独有的一层**：
 --   * 把 `IrKind` 映到本后端的槽分类 `NCls`（native 把 Float 装箱在堆上，所以
 --     `KFloat` 记 `Ptr`；`IrRt sym` 作为值是 `.rodata` 静态闭包，记 `Static`——
 --     这是 native 独有的表示，不写进共享判据）；
