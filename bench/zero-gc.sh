@@ -1,5 +1,6 @@
 #!/bin/sh
-# 零 GC 进度看板：读 `bench/run.sh --json` 的产物，按稳态分配列出每个 case 的状态。
+# 零 GC 进度看板：读 `bench/run.sh --obs --json` 的观测报告（或旧版 programs.json 的 gc），
+# 按稳态分配列出每个 case 的状态。
 #
 #   sh bench/zero-gc.sh REPORT.json [--json-out FILE]
 #
@@ -9,8 +10,8 @@
 #   n/a         该后端没有读数（wasm 不插桩；或程序没有堆）
 #
 # 这只读报告、不起构建；生成报告用：
-#   nix develop -c bash bench/run.sh --target all --json /tmp/programs.json
-# 发布后的零 GC 基线资产 `readings-<version>-zero-gc.json` 也从同一份 programs 读数派生，
+#   nix develop -c bash bench/run.sh --obs --target native --json /tmp/obs.json
+# 发布后的零 GC 基线资产 `readings-<version>-zero-gc.json` 从同一份 obs 读数派生，
 # 见 `scripts/release/perf-baseline.sh`。
 set -eu
 

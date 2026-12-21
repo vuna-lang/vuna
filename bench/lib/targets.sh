@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# 产物构建与度量（`bench/run.sh` 与 `bench/artifact.sh` 共用）。
+# 产物构建与度量（`bench/run.sh` 与 `bench/bootstrap.sh` 共用）。
 #
 # 调用方在 source 前设置：VUNA_BIN、CC_BIN、WASM_RUNNER、WASM_OPT_BIN、WASM_OPT_FLAGS、
-# WASM_OPT_LEVEL、NODE_BIN、REPO。
-# 本文件只负责「编译一个输入 → 布局确定的产物目录 → 收集文件树 / 二进制 / 耗时」，
+# WASM_OPT_LEVEL、NODE_BIN、REPO；可选 TIMESTAT_BIN（有它时 wall / CPU / 峰值 RSS 同采）。
+# 本文件只负责「编译一个输入 → 布局确定的产物目录 → 收集二进制 / 耗时 / RSS」，
 # 不解析命令行、不打印表格。
 #
 # 产物口径：
+#   * 统一按发布口径 `--opt 3` 编译（可用 VUNA_OPT_LEVEL 覆盖）；
 #   * native：`vuna build --emit-only` 写 `.s` 文件集，`cc` 按固定参数链接出静态 `prog`；
 #   * wasm：`vuna build --emit-only` 写 `main.wat`，`wasm-tools parse` 汇编成 `main.wasm`，
 #           再经 `wasm-opt -O3` 优化（与 `build.sh` 的默认阶段一致）。
@@ -17,13 +18,34 @@
 vuna_now_ms() { date +%s%3N; }
 
 # vuna_time_cmd <log> <cmd...>：输出重定向到 log，设置
-#   LAST_WALL_MS（墙钟）、LAST_CPU_MS（user+sys，毫秒）。
-# 用 bash 内建 `time`（`TIMEFORMAT='%R %U %S'`）测量，因此 `cmd` 可以是 shell 函数
-# （外部 GNU time 无法 exec 函数）。CPU 时间不受宿主负载影响，可与同机基线直接比；
-# 墙钟只在机器空闲时参考。
+#   LAST_WALL_MS（墙钟毫秒）、LAST_CPU_MS（user+sys 毫秒）、LAST_RSS_KB（峰值 RSS KiB，可为空）。
+# 有 TIMESTAT_BIN 时对外部命令用 bench/lib/timestat 同采三指标；shell 函数（链接 / 后处理）
+# 退回 bash 内建 time（无 RSS，避免 exec 不了函数）。
 vuna_time_cmd() {
   local log=$1
   shift
+  LAST_WALL_MS=0
+  LAST_CPU_MS=""
+  LAST_RSS_KB=""
+  if [ -n "${TIMESTAT_BIN:-}" ] && [ -x "$TIMESTAT_BIN" ] && ! declare -F "$1" >/dev/null 2>&1; then
+    local out=$log.timestat rc=0 w u s r code
+    "$TIMESTAT_BIN" --timeout-ms "${VUNA_BUILD_TIMEOUT_MS:-0}" --log "$log" -- "$@" \
+      >"$out" 2>"$out.err" || rc=$?
+    if [ -s "$out" ]; then
+      w=0
+      u=0
+      s=0
+      r=0
+      code=$rc
+      read -r w u s r code <"$out" || true
+      LAST_WALL_MS=$(awk -v v="${w:-0}" 'BEGIN { printf "%d", (v + 500) / 1000 }')
+      LAST_CPU_MS=$(awk -v u="${u:-0}" -v s="${s:-0}" 'BEGIN { printf "%d", (u + s + 500) / 1000 }')
+      LAST_RSS_KB=${r:-0}
+      rc=${code:-$rc}
+    fi
+    rm -f "$out" "$out.err"
+    return "$rc"
+  fi
   local tf rc wall user sys saved_tf
   tf=$(mktemp "$(dirname "$log")/.vuna-time.XXXXXX" 2>/dev/null) || {
     "$@" >"$log" 2>&1
@@ -48,15 +70,7 @@ vuna_time_cmd() {
   return "$rc"
 }
 
-vuna_target_ext() {
-  case $1 in
-    native) printf 's' ;;
-    wasm) printf 'wat' ;;
-    *) printf '' ;;
-  esac
-}
-
-# 单独跑该后端的工具链（编译已由 vuna 完成）。用于测量热重链/重新汇编。
+# 单独跑该后端的工具链（编译已由 vuna 完成）。用于测量链接 / 汇编耗时。
 vuna_toolchain() { # target dir [extra.c ...]
   local target=$1 dir=$2
   shift 2
@@ -85,21 +99,22 @@ vuna_postprocess() { # target dir
 }
 
 # vuna_build_target <src> <target> <dir> [extra.c ...]
-# 成功返回 0；LAST_CODEGEN_MS / LAST_CODEGEN_CPU_MS / LAST_TOOLCHAIN_MS /
-# LAST_TOOLCHAIN_CPU_MS 记录本次编译 / 工具链耗时。
+# 成功返回 0；LAST_CODEGEN_{MS,CPU_MS,RSS_KB} / LAST_TOOLCHAIN_{MS,CPU_MS,RSS_KB} /
+# LAST_POST_{MS,CPU_MS,RSS_KB} 记录本次编译 / 工具链 / 后处理读数。
 vuna_build_target() {
   local src=$1 target=$2 dir=$3
   shift 3
   local -a csrcs=("$@")
   mkdir -p "$dir"
   if ! vuna_time_cmd "$dir.codegen.log" \
-    "$VUNA_BIN" build --emit-only --target "$target" --out "$dir" "$src"; then
+    "$VUNA_BIN" build --emit-only --opt "${VUNA_OPT_LEVEL:-3}" --target "$target" --out "$dir" "$src"; then
     printf 'codegen failed (%s): %s\n' "$target" "$dir.codegen.log" >&2
     tail -n 20 "$dir.codegen.log" >&2 || true
     return 1
   fi
   LAST_CODEGEN_MS=$LAST_WALL_MS
   LAST_CODEGEN_CPU_MS=$LAST_CPU_MS
+  LAST_CODEGEN_RSS_KB=$LAST_RSS_KB
   if ! vuna_time_cmd "$dir.toolchain.log" \
     vuna_toolchain "$target" "$dir" "${csrcs[@]}"; then
     printf 'toolchain failed (%s): %s\n' "$target" "$dir.toolchain.log" >&2
@@ -108,6 +123,7 @@ vuna_build_target() {
   fi
   LAST_TOOLCHAIN_MS=$LAST_WALL_MS
   LAST_TOOLCHAIN_CPU_MS=$LAST_CPU_MS
+  LAST_TOOLCHAIN_RSS_KB=$LAST_RSS_KB
   if ! vuna_time_cmd "$dir.postprocess.log" vuna_postprocess "$target" "$dir"; then
     printf 'postprocess failed (%s): %s\n' "$target" "$dir.postprocess.log" >&2
     tail -n 20 "$dir.postprocess.log" >&2 || true
@@ -115,96 +131,7 @@ vuna_build_target() {
   fi
   LAST_POST_MS=$LAST_WALL_MS
   LAST_POST_CPU_MS=$LAST_CPU_MS
-}
-
-# 热工具链一次调用：native 走完整重链；wasm 重新汇编 + 优化。设置
-# LAST_WARM_MS / LAST_WARM_CPU_MS（不能放命令替换里调用）。
-vuna_toolchain_warm() { # target dir [extra.c ...]
-  local target=$1 dir=$2
-  shift 2
-  if ! vuna_time_cmd "$dir.warm.log" vuna_pipeline_warm "$target" "$dir" "$@"; then
-    printf 'warm toolchain failed (%s): %s\n' "$target" "$dir.warm.log" >&2
-    tail -n 20 "$dir.warm.log" >&2 || true
-    return 1
-  fi
-  LAST_WARM_MS=$LAST_WALL_MS
-  LAST_WARM_CPU_MS=$LAST_CPU_MS
-}
-
-# 热路径的完整外部流程：工具链 + 后处理（与 `build.sh` 的阶段顺序一致）。
-vuna_pipeline_warm() { # target dir [extra.c ...]
-  local target=$1 dir=$2
-  shift 2
-  vuna_toolchain "$target" "$dir" "$@" || return $?
-  vuna_postprocess "$target" "$dir" || return $?
-}
-
-# 产物文本的统计：files / bytes / lines / max_path / max_bytes / max_lines / binary。
-# 每行 `<key>\t<value>`，便于调用方 read。
-vuna_artifact_stats() { # target dir
-  local target=$1 dir=$2
-  if [ "$target" = wasm ]; then
-    local b l
-    b=$(wc -c <"$dir/main.wat" | tr -d ' ')
-    l=$(wc -l <"$dir/main.wat" | tr -d ' ')
-    printf 'files\t1\n'
-    printf 'bytes\t%s\n' "$b"
-    printf 'lines\t%s\n' "$l"
-    printf 'max_path\tmain.wat\n'
-    printf 'max_bytes\t%s\n' "$b"
-    printf 'max_lines\t%s\n' "$l"
-    printf 'binary\t%s\n' "$(wc -c <"$dir/main.wasm" | tr -d ' ')"
-    return 0
-  fi
-  local ext files total_bytes total_lines max_path max_bytes max_lines
-  local f b l
-  ext=$(vuna_target_ext "$target")
-  files=0
-  total_bytes=0
-  total_lines=0
-  max_path=''
-  max_bytes=0
-  max_lines=0
-  while IFS= read -r f; do
-    b=$(wc -c <"$f" | tr -d ' ')
-    l=$(wc -l <"$f" | tr -d ' ')
-    files=$((files + 1))
-    total_bytes=$((total_bytes + b))
-    total_lines=$((total_lines + l))
-    if [ "$b" -gt "$max_bytes" ]; then
-      max_bytes=$b
-      max_lines=$l
-      max_path=${f#"$dir"/}
-    fi
-  done < <(find "$dir" -name "*.$ext" -type f | LC_ALL=C sort)
-  local bin=0
-  [ -f "$dir/prog" ] && bin=$(wc -c <"$dir/prog" | tr -d ' ')
-  printf 'files\t%s\n' "$files"
-  printf 'bytes\t%s\n' "$total_bytes"
-  printf 'lines\t%s\n' "$total_lines"
-  printf 'max_path\t%s\n' "$max_path"
-  printf 'max_bytes\t%s\n' "$max_bytes"
-  printf 'max_lines\t%s\n' "$max_lines"
-  printf 'binary\t%s\n' "$bin"
-}
-
-# 文件树：每行 `<相对路径>\t<bytes>\t<lines>`，按路径排序。
-vuna_artifact_tree() { # target dir
-  local target=$1 dir=$2
-  if [ "$target" = wasm ]; then
-    printf 'main.wat\t%s\t%s\n' \
-      "$(wc -c <"$dir/main.wat" | tr -d ' ')" \
-      "$(wc -l <"$dir/main.wat" | tr -d ' ')"
-    return 0
-  fi
-  local ext f rel
-  ext=$(vuna_target_ext "$target")
-  while IFS= read -r f; do
-    rel=${f#"$dir"/}
-    printf '%s\t%s\t%s\n' "$rel" \
-      "$(wc -c <"$f" | tr -d ' ')" \
-      "$(wc -l <"$f" | tr -d ' ')"
-  done < <(find "$dir" -name "*.$ext" -type f | LC_ALL=C sort)
+  LAST_POST_RSS_KB=$LAST_RSS_KB
 }
 
 vuna_binary_path() { # target dir
