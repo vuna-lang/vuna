@@ -811,10 +811,71 @@ tailCallSlotsInstrs label slots =
 holesOf : Frame -> List Instr -> List Nat
 holesOf f body = unwrittenSlots (frameBytes f) body
 
--- | 封帧之后的完整函数体：保存 callee-saved、建帧（含清洞）、体。
-frameBodyOf : Frame -> List Nat -> List Instr -> List Instr
-frameBodyOf f holes body =
-  append (Regs.prologueOf f.frSaved) (append (nativePrologueOf (frameBytes f) holes) body)
+-- | 函数体里是否有普通 / 间接调用（尾调用拆帧后跳转，不累积栈；无调用的叶子函数
+--   只占一帧，调用方检查时余量已覆盖它）。
+bodyMayCall : List Instr -> Bool
+bodyMayCall [] = False
+bodyMayCall (ICall _ :: _) = True
+bodyMayCall (ICallReg _ :: _) = True
+bodyMayCall (_ :: rest) = bodyMayCall rest
+
+-- | 栈低水位检查：`rsp - (frame + push rbp)` 低于当前 fiber 的阈值时调用增长运行时。
+--   放在 callee-saved push 之后、`push rbp` 之前：已压入的保存寄存器随活跃栈一起
+--   搬迁，且 `Verify.prologueSaved` 仍能在第一个 label 前看到这些 push。
+--   小帧且无调用的叶子跳过检查（热路径零开销）；小帧有调用只比 `rsp` 与阈值。
+stackCheckInstrs : String -> Frame -> Bool -> List Instr
+stackCheckInstrs label f mayCall =
+  let
+    required = frameBytes f + 8
+    okLabel = rawLabel (".Lchk_ok_" ++ nativeName label)
+  in if required <= 4096 && not mayCall then
+    []
+  else if required <= 4096 then
+    -- 常见小帧：热路径只比较 rsp 与阈值（帧本身 < 余量里的安全垫），慢路径再算
+    -- 请求下界交给增长运行时。
+    [
+      (IOp (ICmp (OpReg Rsp) (OpRip nativeStackLimitLabel))),
+      (IOp (IJcc "jae" okLabel)),
+      (IOp (ILeaMem R10 Rsp (0 - required))),
+      ICall nativeStackGrowTarget,
+      (IOp (ILabel okLabel))
+    ]
+  else
+    -- 大帧：必须按 `rsp - (frame + push rbp)` 比较，否则一次 `sub rsp` 可能直接
+    -- 跨过阈值 / 护栏。
+    [
+      (IOp (ILeaMem R10 Rsp (0 - required))),
+      (IOp (ICmp (OpReg R10) (OpRip nativeStackLimitLabel))),
+      (IOp (IJcc "jae" okLabel)),
+      ICall nativeStackGrowTarget,
+      (IOp (ILabel okLabel))
+    ]
+
+-- | 去掉一个函数里的栈低水位检查序列（程序静态无递归 / 无间接调用时，入口不发
+--   自带栈初始化；检查只会读到 0 阈值，整段移除让普通非递归路径零开销）。
+stripStackChecks : List Instr -> List Instr
+stripStackChecks instrs = stripStackGo instrs []
+stripStackGo : List Instr -> List Instr -> List Instr
+stripStackGo [] acc = reverse acc
+stripStackGo ((IOp (ICmp (OpReg Rsp) (OpRip nativeStackLimitLabel))) :: (IOp (IJcc cc ok)) :: (IOp (ILeaMem R10 Rsp off)) :: (ICall g) :: (IOp (ILabel ok2)) :: rest) acc =
+  if g == nativeStackGrowTarget && sameLabel ok ok2 then
+    stripStackGo rest acc
+  else
+    stripStackGo rest ((IOp (ILabel ok2)) :: ICall g :: (IOp (ILeaMem R10 Rsp off)) :: (IOp (IJcc cc ok)) :: (IOp (ICmp (OpReg Rsp) (OpRip nativeStackLimitLabel))) :: acc)
+stripStackGo ((IOp (ILeaMem R10 Rsp off)) :: (IOp (ICmp (OpReg R10) (OpRip nativeStackLimitLabel))) :: (IOp (IJcc cc ok)) :: (ICall g) :: (IOp (ILabel ok2)) :: rest) acc =
+  if g == nativeStackGrowTarget && sameLabel ok ok2 then
+    stripStackGo rest acc
+  else
+    stripStackGo rest ((IOp (ILabel ok2)) :: ICall g :: (IOp (IJcc cc ok)) :: (IOp (ICmp (OpReg R10) (OpRip nativeStackLimitLabel))) :: (IOp (ILeaMem R10 Rsp off)) :: acc)
+stripStackGo (i :: rest) acc = stripStackGo rest (i :: acc)
+
+stripFuncChecks : NativeFunc -> NativeFunc
+stripFuncChecks (NativeFunc l f b m) = NativeFunc l f (stripStackChecks b) m
+
+-- | 封帧之后的完整函数体：保存 callee-saved、栈低水位检查、建帧（含清洞）、体。
+frameBodyOf : String -> Frame -> List Nat -> List Instr -> List Instr
+frameBodyOf label f holes body =
+  append (Regs.prologueOf f.frSaved) (append (stackCheckInstrs label f (bodyMayCall body)) (append (nativePrologueOf (frameBytes f) holes) body))
 
 nativeFuncLabelOf : NativeFunc -> String
 nativeFuncLabelOf f = f.nfLabel
@@ -846,7 +907,7 @@ valueWrapperFunc modPath label arity target =
       frame = secondOf p
       loads = concatMap (\x => x) (mapIdx (\i, sl => append (closureArgLoad i) [(IOp (IMov (OpMem $ slotMem sl) (OpReg Rax)))]) slots)
       body = append loads (tailCallSlotsInstrs target slots)
-    in NativeFunc label (frameSizeOfBytes (frameBytes frame)) (frameBodyOf frame (holesOf frame body) body) modPath
+    in NativeFunc label (frameSizeOfBytes (frameBytes frame)) (frameBodyOf label frame (holesOf frame body) body) modPath
 
 -- | 闭包 ABI → 标准 ABI 的实参搬运（`arity <= 5` 时全在寄存器里）。
 wrapperShifts : Int -> List Instr
@@ -3988,7 +4049,7 @@ genLamValue fuel st bs body =
                         lamRegs = Passes.regs stF.fgFrame $ Passes.deadSlots stF.fgFrame $ Passes.peephole lamBody
                         frame = firstOf lamRegs
                         lamInstrs = append (Passes.cacheSlots $ Passes.setcc $ Passes.cleanup $ secondOf lamRegs) (Regs.epilogueOf frame.frSaved)
-                        lamFunc = NativeFunc lamName (frameSizeOfBytes (frameBytes frame)) (frameBodyOf frame (holesOf frame lamInstrs) lamInstrs) st.fgModule
+                        lamFunc = NativeFunc lamName (frameSizeOfBytes (frameBytes frame)) (frameBodyOf lamName frame (holesOf frame lamInstrs) lamInstrs) st.fgModule
                         lams = append st1.fgLams (append stF.fgLams [lamFunc])
                       in if ncap == 0 then
                         let
@@ -4862,7 +4923,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                 let
                   instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
                   holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
-                in append defLocInstrs $ frameBodyOf frame holes instrs
+                in append defLocInstrs $ frameBodyOf (nativeFuncLabel name) frame holes instrs
             mainF = NativeFunc (nativeFuncLabel name) frameSizeV mainBody modPath
           in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics 0)
       )
@@ -4950,7 +5011,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                                  holesBase = holesOf frame instrs
                                  padHoles = if totalSlots > ownSlots then map natFromInt (range ownSlots totalSlots) else []
                                  holes = nubNats (append holesBase padHoles)
-                                 mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf frame holes instrs)) modPath
+                                 mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf (nativeFuncLabel name) frame holes instrs)) modPath
                                in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics ownSlots)
                            )
                        Nothing =>
@@ -4970,7 +5031,7 @@ genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                            core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
                            instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
                            holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
-                           mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf frame holes instrs)) modPath
+                           mainF = NativeFunc (nativeFuncLabel name) (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf (nativeFuncLabel name) frame holes instrs)) modPath
                            finalSlots = natToInt stF.fgFrame.frSlots
                          in NOk (DefGen (append stF.fgLams [mainF]) stF.fgNextLabel stF.fgStatics finalSlots)
               )
@@ -5892,7 +5953,7 @@ bridgeFn name slots body =
   in NativeFunc
     (nativeRtLabel name)
     (frameSizeOfBytes (frameBytes frame))
-    (frameBodyOf frame (holesOf frame instrs) instrs)
+    (frameBodyOf (nativeRtLabel name) frame (holesOf frame instrs) instrs)
     nativeRuntimeModule
 
 nlistCellBytes : NListDesc -> Int
@@ -6534,7 +6595,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult debug d
                                         (progFuncs, statics0, cachedTexts, cachedRefs, cachedRuntimeLines, unitWrites) = q
                                         statics = dedupeClosures statics0
                                         bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
-                                        baseFuncs = dedupeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
+                                        rawFuncs = dedupeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
                                         -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
                                         printerSeeds =
                                           case show of
@@ -6550,11 +6611,13 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult debug d
                                           PassTable.passSpan PassTable.nativeInit (
                                               \_ =>
                                                 let
-                                                  facts = funcFactsOf baseFuncs
-                                                in (facts, initNeedsWith facts (reachFuncLabelsWith facts renderSeeds))
+                                                  f0 = funcFactsOf rawFuncs
+                                                in (f0, initNeedsWith f0 (reachFuncLabelsWith f0 renderSeeds))
                                             )
-                                        facts = firstOf initRes
+                                        rawFacts = firstOf initRes
                                         needs = secondOf initRes
+                                        baseFuncs = if needs.inStack then rawFuncs else map stripFuncChecks rawFuncs
+                                        facts = if needs.inStack then rawFacts else funcFactsOf baseFuncs
                                         start = startFunc show mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName finalOrdered) needs
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
