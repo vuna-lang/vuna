@@ -452,9 +452,13 @@ floatCompareInstrs sym = floatCompareInstrsAt 0 1 sym
 -- | `jmp` 的目标就是下一条标签时删掉跳转；立即数装进 scratch 后只被下一条
 --   二元/比较指令消费时，把 scratch 折进立即数操作数。
 export peephole : List Instr -> List Instr
-peephole [] = []
-peephole [one] = [one]
-peephole (i :: rest) =
+peephole instrs = List.reverse (peepholeGo instrs [])
+
+-- | 尾递归 accumulator 实现（acc 为逆序结果）：调试位置标记让大函数指令表很长，
+--   非尾递归会打穿自举编译器的自带栈。
+peepholeGo : List Instr -> List Instr -> List Instr
+peepholeGo [] acc = acc
+peepholeGo (i :: rest) acc =
   case rest of
     next :: more =>
       case i of
@@ -464,30 +468,30 @@ peephole (i :: rest) =
               case next of
                 (IOp (IMov (OpReg Rax) src)) =>
                   case frameSlotOffOf src of
-                    Just s2 => if s1 == s2 then peephole (i :: more) else i :: peephole rest
-                    Nothing => i :: peephole rest
-                _ => i :: peephole rest
-            Nothing => i :: peephole rest
+                    Just s2 => if s1 == s2 then peepholeGo (i :: more) acc else peepholeGo rest (i :: acc)
+                    Nothing => peepholeGo rest (i :: acc)
+                _ => peepholeGo rest (i :: acc)
+            Nothing => peepholeGo rest (i :: acc)
         (IOp (IJmp target)) =>
           case next of
-            (IOp (ILabel here)) => if sameLabel target here then peephole rest else i :: peephole rest
-            _ => i :: peephole rest
+            (IOp (ILabel here)) => if sameLabel target here then peepholeGo rest acc else peepholeGo rest (i :: acc)
+            _ => peepholeGo rest (i :: acc)
         (IOp (IMov (OpReg scratch) (OpImm n))) =>
           if not (immFits32 n) || not (isScratchReg scratch) then
-            i :: peephole rest
+            peepholeGo rest (i :: acc)
           else
             case next of
-              (IOp (IBinReg op dst (OpReg src))) => if sameReg src scratch && not (sameReg dst scratch) && regFreeAhead scratch more then (IOp (IBinReg op dst (OpImm n))) :: peephole more else i :: peephole rest
-              (IOp (IBin op (OpReg src))) => if sameReg src scratch && regFreeAhead scratch more then (IOp (IBin op (OpImm n))) :: peephole more else i :: peephole rest
-              (IOp (ICmp left (OpReg src))) => if sameReg src scratch && regFreeAhead scratch more then (IOp (ICmp left (OpImm n))) :: peephole more else i :: peephole rest
+              (IOp (IBinReg op dst (OpReg src))) => if sameReg src scratch && not (sameReg dst scratch) && regFreeAhead scratch more then peepholeGo more ((IOp (IBinReg op dst (OpImm n))) :: acc) else peepholeGo rest (i :: acc)
+              (IOp (IBin op (OpReg src))) => if sameReg src scratch && regFreeAhead scratch more then peepholeGo more ((IOp (IBin op (OpImm n))) :: acc) else peepholeGo rest (i :: acc)
+              (IOp (ICmp left (OpReg src))) => if sameReg src scratch && regFreeAhead scratch more then peepholeGo more ((IOp (ICmp left (OpImm n))) :: acc) else peepholeGo rest (i :: acc)
               -- 窥孔内层：下一条不是「scratch 立即数可折叠」的三种形态就放弃折叠，
               -- 其余指令原样保留。
               -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-              _ => i :: peephole rest
+              _ => peepholeGo rest (i :: acc)
         -- 窥孔外层：这条指令没有可折叠的前驱形态就原样保留。
         -- vuna-check: disable-next-line UN_CatchAllHidesCtor
-        _ => i :: peephole rest
-    [] => [i]
+        _ => peepholeGo rest (i :: acc)
+    [] => i :: acc
 
 -- | 只折叠选择器自己分配的 scratch：其它寄存器可能有更远的用途。
 isScratchReg : Reg -> Bool
