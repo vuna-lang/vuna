@@ -8,7 +8,7 @@ flake 构建图按职责拆分：
 - `anchor.nix`：解包并校验 `bootstrap.lock` 指向的 stage0 `vuna`（`release-vuna`）。
 - `build/compilers.nix`：`src-vuna` / 自举链 `src-vuna-stage1/2/3`；默认 package 是锚点
   `release-vuna`（stage0）。
-- `build/devshells.nix`：默认开发环境（`stage0-vuna`、native cc、gdb、格式化与 e2e 工具）。
+- `build/devshells.nix`：默认开发环境（`stage0-vuna`、native cc、gdb / perf、格式化与 e2e 工具）。
 - 其余 `build/*.nix`：版本模块、库包 store、formatter 与外部包 API。
 
 门禁与发布脚本在 `scripts/`；文档在 `docs/`。
