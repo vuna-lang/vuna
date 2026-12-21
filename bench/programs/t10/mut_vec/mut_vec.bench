@@ -1,3 +1,2 @@
 ops=3000
 n=1000
-targets=native,wasm

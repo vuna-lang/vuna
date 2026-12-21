@@ -97,10 +97,10 @@ OUT=$(cd "$OUT" && pwd)
 if selected programs; then
   echo "== programs =="
   if [ "$QUICK" = 1 ]; then
-    bash bench/run.sh --compiler "$VUNA_BIN" --target native --runs 1 --warmup 0 \
+    bash bench/run.sh --compiler "$VUNA_BIN" --runs 1 --warmup 0 \
       --json "$OUT/programs.json"
   else
-    bash bench/run.sh --compiler "$VUNA_BIN" --target native --runs 5 --warmup 2 \
+    bash bench/run.sh --compiler "$VUNA_BIN" --runs 5 --warmup 2 \
       --json "$OUT/programs.json"
   fi
 fi
@@ -119,7 +119,7 @@ fi
 
 if selected obs; then
   echo "== obs =="
-  bash bench/run.sh --obs --compiler "$VUNA_BIN" --target native \
+  bash bench/run.sh --obs --compiler "$VUNA_BIN" \
     --json "$OUT/obs.json"
 fi
 
