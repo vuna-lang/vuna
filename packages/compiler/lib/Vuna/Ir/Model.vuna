@@ -354,7 +354,7 @@ irLamTyFuel fuel bodyTy bs =
 
 -- | 行提升 `raise : () ->{} a -> () ->{r} a` 的名字；行是擦除索引，运行时恒等。
 export irActionRaiseName : String
-irActionRaiseName = "Prelude.raise"
+irActionRaiseName = "Base.Effect.Kernel.raise"
 
 -- ---------------------------------------------------------------
 -- 类型声明

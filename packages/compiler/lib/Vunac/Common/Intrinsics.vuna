@@ -38,9 +38,9 @@ export data BuiltinTy(..) : Type where
   INat : BuiltinTy
   -- `Base.Data.List.List <arg>`：族身份固定为 base 的普通 data 声明
   IList : BuiltinTy -> BuiltinTy
-  -- `Prelude.Action Prelude.Row.Nil arg`：统一动作类型；codegen 包一层 `MkAction`。
+  -- `Prelude.Action Prelude.Row.Nil arg`：统一动作类型（源码构造壳内建）。
   IAction : BuiltinTy -> BuiltinTy
-  -- `Prelude.Action (Base.Effect.Host.HostOp :: Nil) arg`：宿主原语的类型（会碰外部世界）。
+  -- `Prelude.Action (Prelude.HostOp :: Nil) arg`：宿主原语的类型（会碰外部世界）。
   IActionHost : BuiltinTy -> BuiltinTy
   IFun : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 参数 binder 为 1 的函数（线性 continuation）；只给底层原语用。
@@ -512,10 +512,18 @@ mainShowDefName = "@vuna@main_show"
 export mainEntryDefName : String
 mainEntryDefName = "@vuna@main_entry"
 
--- | main 入口的隐藏执行名（`Prelude.runMain`，未导出）：codegen 的 main 钩子引用它，
+-- | main 入口的隐藏执行名（`Prelude.runMain`，由编译器内建 Prelude 动作内核提供）：codegen 的 main 钩子引用它，
 -- 无论行是否为空都统一由它执行动作 `main`。
 export actionMainRunName : String
 actionMainRunName = langItemText LiActionMainRunName
+
+-- | 动作 thunk 的 dummy 实参类型（编译器内建，不再由 Prelude 源声明）。
+export actionUnitTypeName : String
+actionUnitTypeName = langItemText LiActionUnitTypeName
+
+-- | dummy 实参值（编译器内建，不再由 Prelude 源声明）。
+export effUnitName : String
+effUnitName = langItemText LiActionUnitValueName
 
 -- ---------------------------------------------------------------
 -- 调试构造：语言级 debug 名字
@@ -631,7 +639,7 @@ effRowExtendName = langItemText LiActionRowExtendName
 export effLabelName : String
 effLabelName = langItemText LiActionLabelName
 
--- | 效应动作类型 `Base.Effect.Kernel.动作`（`Action : Row -> Type -> Type`，用户面效果类型）。
+-- | 效应动作类型（`Action : Row -> Type -> Type`，编译器内建壳；用户面是箭头行）。
 export actionTypeName : String
 actionTypeName = langItemText LiActionTypeName
 
@@ -667,7 +675,8 @@ mutOpName = langItemText LiMutOpName
 export effHostOpName : String
 effHostOpName = langItemText LiActionHostOpName
 
--- | `Prelude.Action.MkAction`：源码层隐藏动作构造子（Elab 归约到动作值后，Lowering 直接落 thunk λ）。
+-- | `Prelude.Action.MkAction`：编译器内建的动作构造子（源码名由内建 Prelude 壳提供；
+-- Elab 归约到动作值后，Lowering 直接落 thunk λ）。
 export actionMkCtor : String
 actionMkCtor = langItemText LiActionMkCtor
 
@@ -792,7 +801,7 @@ intrinsicArity i = arityOfType (intrinsicSignature i)
 export intrinsicReturnsEff : Intrinsic -> Bool
 intrinsicReturnsEff i = typeReturnsEff (intrinsicSignature i)
 
--- | `BuiltinTy` 尾部是否为 `IAction` / `IActionHost`（供 codegen 包 `MkAction`）。
+-- | `BuiltinTy` 尾部是否为 `IAction` / `IActionHost`（动作返回内建原语）。
 typeReturnsEff : BuiltinTy -> Bool
 typeReturnsEff (IAction _) = True
 typeReturnsEff (IActionHost _) = True

@@ -5,7 +5,7 @@
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.MutOp
 import Base.Container.Scope
 import Base.Class.Monad
@@ -28,14 +28,14 @@ new = pure (MutBuffer (@vuna@prim_mbufNew (natToInt 0)))
 export append : MutBuffer -> String ->{MutOp | r} Unit
 append m s =
   let
-    _ = raise (@vuna@prim_mbufAppend (raw m) s)
+    _ = Kernel.raise (@vuna@prim_mbufAppend (raw m) s)
   in MkUnit
 
 -- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
 export appendChar : MutBuffer -> Int ->{MutOp | r} Unit
 appendChar m c =
   let
-    _ = raise (@vuna@prim_mbufAppendChar (raw m) c)
+    _ = Kernel.raise (@vuna@prim_mbufAppendChar (raw m) c)
   in MkUnit
 
 -- | 当前字节数。
@@ -46,7 +46,7 @@ size m = pure (natFromInt (@vuna@prim_mbufLen (raw m)))
 export clear : MutBuffer ->{MutOp | r} Unit
 clear m =
   let
-    _ = raise (@vuna@prim_mbufClear (raw m))
+    _ = Kernel.raise (@vuna@prim_mbufClear (raw m))
   in MkUnit
 
 -- | 取当前内容的快照字符串（之后继续追加不影响已取出的串）。
@@ -55,11 +55,11 @@ toString m = pure (@vuna@prim_mbufToString (raw m))
 
 -- | 引入一个空缓冲的作用域：结束时标记关闭、内容丢弃。
 export withMutBuffer : {b : Type} -> (MutBuffer ->{MutOp | r} b) ->{ | r} b
-withMutBuffer body = dropEffHead $ body $ MutBuffer (@vuna@prim_mbufNew (natToInt 0))
+withMutBuffer body = Kernel.dropEffHead $ body $ MutBuffer (@vuna@prim_mbufNew (natToInt 0))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃缓冲。
 export withMutBufferPure : {b : Type} -> (MutBuffer ->{MutOp} b) -> b
-withMutBufferPure body = runThunk (withMutBuffer body) effUnit
+withMutBufferPure body = Kernel.runThunk (withMutBuffer body) MkUnit
 
 -- | 作用域内字节缓冲句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped s : Type where
@@ -79,7 +79,7 @@ appendScoped h str =
   case h of
     MkScoped buf =>
       let
-        _ = runThunk (@vuna@prim_mbufAppend buf str) effUnit
+        _ = Kernel.runThunk (@vuna@prim_mbufAppend buf str) MkUnit
       in MkScoped buf
 
 -- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
@@ -88,7 +88,7 @@ appendCharScoped h c =
   case h of
     MkScoped buf =>
       let
-        _ = runThunk (@vuna@prim_mbufAppendChar buf c) effUnit
+        _ = Kernel.runThunk (@vuna@prim_mbufAppendChar buf c) MkUnit
       in MkScoped buf
 
 -- | 当前字节数。
@@ -103,7 +103,7 @@ clearScoped h =
   case h of
     MkScoped buf =>
       let
-        _ = runThunk (@vuna@prim_mbufClear buf) effUnit
+        _ = Kernel.runThunk (@vuna@prim_mbufClear buf) MkUnit
       in MkScoped buf
 
 -- | 取当前内容的快照字符串（消费句柄）。

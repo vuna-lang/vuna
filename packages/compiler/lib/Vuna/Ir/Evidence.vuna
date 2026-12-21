@@ -802,7 +802,7 @@ performArgsOf name args =
     case args of
       k :: o :: [] => Just (PerformArgs k o)
       _ => Nothing
-  else if name == "Prelude.sendEffectId" || name == "Base.Effect.Kernel.sendEffectId" then
+  else if name == "Base.Effect.Kernel.sendEffectId" then
     case args of
       k :: _id :: o :: [] => Just (PerformArgs k o)
       _ => Nothing
@@ -2310,9 +2310,7 @@ handlerCallOf name args =
     case args of
       key :: _kid :: comp :: ret :: opH :: [] => Just (HandlerCall key comp ret opH)
       _ => Nothing
-  else if name == "Prelude.handleEffectAtId"
-    || name == "Prelude.handleEffectId"
-    || name == "Base.Effect.Kernel.handleEffectAtId"
+  else if name == "Base.Effect.Kernel.handleEffectAtId"
     || name == "Base.Effect.Kernel.handleEffectId"
     || name == "Base.Effect.Kernel.handleEffectLinId" then
     case args of

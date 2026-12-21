@@ -24,9 +24,9 @@ dispatchIdNameOf name arity =
     if arity == 2 then Just effSendEffectIdName else Nothing
   else
     case name of
-      "Base.Effect.Kernel.handleEffect" => if arity == 4 then Just "Prelude.handleEffectId" else Nothing
-      "Base.Effect.Kernel.handleEffectAt" => if arity == 4 then Just "Prelude.handleEffectAtId" else Nothing
-      "Base.Effect.Kernel.handleEffectLin" => if arity == 4 then Just "Prelude.handleEffectLinId" else Nothing
+      "Base.Effect.Kernel.handleEffect" => if arity == 4 then Just "Base.Effect.Kernel.handleEffectId" else Nothing
+      "Base.Effect.Kernel.handleEffectAt" => if arity == 4 then Just "Base.Effect.Kernel.handleEffectAtId" else Nothing
+      "Base.Effect.Kernel.handleEffectLin" => if arity == 4 then Just "Base.Effect.Kernel.handleEffectLinId" else Nothing
       _ => Nothing
 
 -- | 应用脊的一个实参：保留原节点的类型槽（插入的新实参没有槽）。

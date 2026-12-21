@@ -18,7 +18,7 @@
 -- `sendEffect` / `handleEffect` 是信任边界内的核心原语。handler 的结果行用 `rowRestrict`：
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
 
-export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, effUnit, weaken, runThunk, runEff, joinEff, joinEffNilOuter, dropEffHead, weakenRow, raise)
+export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effUnit)
 import Base.Class.Monad
 import Base.Data.Bool
 import Base.Data.Int
@@ -31,6 +31,101 @@ import Base.Data.Unit
 import Base.Class.Eq
 import Base.Class.Num
 import Base.Class.Ord
+
+
+-- ---------------------------------------------------------------
+-- 动作内核（从 Prelude 源码迁入 Base 内部）
+-- ---------------------------------------------------------------
+-- 构造子按内建 canonical 名引用：动作壳由编译器注入 Prelude，旧锚点的 Prelude
+-- 只导出抽象类型 `Action`，不导出构造子名。
+-- | 构造：把一个按需 thunk 包成动作。`Unit` 只作 dummy 实参，不是世界令牌。
+export effPrim : {r : Row} -> {a : Type} -> (Unit -> a) -> Action r a
+effPrim f = @vuna@ctor@MkAction@Prelude.Action.MkAction (\_ => f MkUnit)
+
+-- | 取出动作的按需 thunk 并应用到 dummy 实参。
+export runThunk : {r : Row} -> {a : Type} -> Action r a -> Unit -> a
+runThunk e _ =
+  case e of
+    @vuna@ctor@MkAction@Prelude.Action.MkAction f => f effUnit
+
+-- | 运行动作（应用 dummy 实参）。
+export runEff : {r : Row} -> {a : Type} -> Action r a -> a
+runEff e = runThunk e MkUnit
+
+-- | 展平 handler 的 answer：宿主 handler 的 `runX = joinEff (handleXHost …)`。
+-- | 展平 `Action r (Action t a)`：把内层动作的行并到外层（`rowExtend r t`），运行时恒等。
+export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> Action r (Action t a) -> Action (rowExtend r t) a
+joinEff m =
+  @vuna@ctor@MkAction@Prelude.Action.MkAction (
+      \u =>
+        case m of
+          @vuna@ctor@MkAction@Prelude.Action.MkAction f =>
+            case f u of
+              @vuna@ctor@MkAction@Prelude.Action.MkAction g => g u
+    )
+
+-- | 展平「外层行 Nil」的嵌套动作：`Action [] (Action r a) -> Action r a`（运行时恒等）。
+export joinEffNilOuter : {r : Row} -> {a : Type} -> Action [] (Action r a) -> Action r a
+joinEffNilOuter m =
+  @vuna@ctor@MkAction@Prelude.Action.MkAction (
+      \u =>
+        case m of
+          @vuna@ctor@MkAction@Prelude.Action.MkAction f =>
+            case f u of
+              @vuna@ctor@MkAction@Prelude.Action.MkAction g => g u
+    )
+
+-- | 内部：丢掉行首条目（运行时恒等）。
+export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> Action (e :: r) a -> Action r a
+dropEffHead comp =
+  case comp of
+    @vuna@ctor@MkAction@Prelude.Action.MkAction f => @vuna@ctor@MkAction@Prelude.Action.MkAction f
+
+-- | 行扩展：`Action r a` 在行尾接上 `t`（`rowExtend r t`，运行时恒等）。
+export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Action r a -> Action (rowExtend r t) a
+weakenRow _ e =
+  @vuna@ctor@MkAction@Prelude.Action.MkAction (
+      \u =>
+        case e of
+          @vuna@ctor@MkAction@Prelude.Action.MkAction f => f u
+    )
+
+-- | 把行已处理干净的动作放进任意行：`Action [] a -> Action r a`（运行时恒等；行只是擦除索引）。
+export raise : {r : Row} -> {a : Type} -> Action [] a -> Action r a
+raise e =
+  @vuna@ctor@MkAction@Prelude.Action.MkAction (
+      \u =>
+        case e of
+          @vuna@ctor@MkAction@Prelude.Action.MkAction f => f u
+    )
+
+-- | 把动作弱化到更长的行。
+export weaken : {label : Type} -> {r : Row} -> {a : Type} -> Action r a -> Action (label :: r) a
+weaken comp =
+  case comp of
+    @vuna@ctor@MkAction@Prelude.Action.MkAction f => @vuna@ctor@MkAction@Prelude.Action.MkAction f
+
+-- | 派发 id 版核心发送：keyId 由 lowering 的派发 pass 填好。
+export sendEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> Action r x
+sendEffectId e key keyId o = @vuna@ctor@MkAction@Prelude.Action.MkAction (\_ => prim_effectPerformId key keyId o)
+
+-- | 派发 id 版核心 handler。
+export handleEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Action r a -> Action (rowRestrict e r) b
+handleEffectId e key keyId ret opH comp =
+  @vuna@ctor@MkAction@Prelude.Action.MkAction (
+      \u =>
+        case comp of
+          @vuna@ctor@MkAction@Prelude.Action.MkAction f => prim_effectHandleId key keyId ret opH f u
+    )
+
+-- | 行首条目版核心 handler。
+export handleEffectAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Action (e :: er) a -> Action er b
+handleEffectAtId e key keyId ret opH comp =
+  @vuna@ctor@MkAction@Prelude.Action.MkAction (
+      \u =>
+        case comp of
+          @vuna@ctor@MkAction@Prelude.Action.MkAction f => prim_effectHandleId key keyId ret opH f u
+    )
 
 -- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key 是运行时 handler 路由键，op 是操作值；运行时按 keyId 找到 handler。这里按名字现算 id（源码层入口）；`sendEffectId` 是 lowering 之后的零哈希形式。
 export sendEffect : (e : Type) -> {op : Type} -> {x : Type} -> (key : String) -> (o : op) ->{ | r} x

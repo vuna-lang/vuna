@@ -6,7 +6,7 @@
 -- 就地关闭宿主行。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
 import Base.Data.Bool
 import Base.Class.Monad
@@ -42,4 +42,4 @@ handleTtyHostHost comp = handleEffectAt (EffLabel TtyOp) "Base.Effect.Tty.TtyOp"
 
 -- | entry 自动预装用（泛化 r）：把行头 `TtyOp` 的 send 翻译成宿主 intrinsic。
 runTtyHost : {a : Type} -> ( () ->{ | EffLabel TtyOp :: r} a ) ->{ | rowExtend r [HostOp]} a
-runTtyHost comp = joinEff (handleTtyHostHost comp)
+runTtyHost comp = Kernel.joinEff (handleTtyHostHost comp)

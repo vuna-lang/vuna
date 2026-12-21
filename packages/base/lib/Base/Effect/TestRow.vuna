@@ -6,7 +6,7 @@
 import Prelude
 import Base.Effect.Clock
 import Base.Effect.Console
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.Env
 import Base.Effect.Fs
 import Base.Effect.MutOp
@@ -18,7 +18,7 @@ import Base.Data.Result
 export runTestRow : {a : Type} -> ( () ->{ | MutOp :: EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Nil} a ) -> ( () ->{} (Result a) )
 runTestRow comp0 =
   let
-    comp1 = dropEffHead comp0
+    comp1 = Kernel.dropEffHead comp0
     comp2 = runFsIn comp1
     comp3 = runConsoleIn comp2
     comp4 = runClockIn comp3

@@ -4,7 +4,7 @@
 -- 直调 `@vuna@prim_eff_*`，EOF 由宿主状态槽区分。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
 import Base.Class.Eq
 import Base.Data.Maybe
@@ -59,4 +59,4 @@ handleStdinHostHost comp =
 
 -- | entry 自动预装用（泛化 r）：把行头 `StdinOp` 的 send 翻译成宿主 intrinsic。
 runStdinHost : {a : Type} -> ( () ->{ | EffLabel StdinOp :: r} a ) ->{ | rowExtend r [HostOp]} a
-runStdinHost comp = joinEff (handleStdinHostHost comp)
+runStdinHost comp = Kernel.joinEff (handleStdinHostHost comp)
