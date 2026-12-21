@@ -18,11 +18,11 @@ export effect console
   fun ePrint : String -> Int
 
 -- | 通过命名实例发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `EffLabel ConsoleOp` 条目。
-export consolePrint : String ->{ConsoleOp | r} Nat
+export consolePrint : String ->{ConsoleOp} Nat
 consolePrint s = print s
 
 -- | 通过命名实例 `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
-export consoleEprint : String ->{ConsoleOp | r} Int
+export consoleEprint : String ->{ConsoleOp} Int
 consoleEprint s = ePrint s
 
 -- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `Console n`。`(key, name)` 与对应的 send 匹配。

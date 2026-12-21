@@ -813,11 +813,14 @@ isHostLabel _ = False
 -- 宿主标记 `HostOp` 例外：不归约，源码层没有移除路径（只有 entry 的 `runMain` 关闭它）。
 -- 尾行是未知行变量时，已知前缀里没有匹配就不归约：尾里可能还有该条目。
 -- | 行条目的结构相等。
-rowEqAt : Int -> Value -> Value -> Bool
-rowEqAt fuel a b =
-  case valueEqFuel fuel a b of
-    Just True => True
-    _ => False
+rowEqAt : HashMap String Term -> Sols -> Int -> Value -> Value -> Bool
+rowEqAt defs sols fuel a b =
+  let
+    fa = force defs sols fuel a
+    fb = force defs sols fuel b
+  in case valueEqFuel fuel fa fb of
+       Just True => True
+       _ => False
 
 -- | 尾行值：闭尾是 `Nil`，开尾就是行变量本身。
 rowTailValue : RowTail -> Value
@@ -835,7 +838,7 @@ rowRestrictReduce defs sols fuel e r =
       Nothing => Nothing
       Just shape =>
         let
-          eq = rowEqAt (fuel - 1)
+          eq = rowEqAt defs sols (fuel - 1)
           entries = rowEntries shape
         in if rowContainsBy eq e entries then
           Just $ rowPrepend (rowDeleteBy eq e entries) $ rowTailValue $ rowTail shape
@@ -862,7 +865,7 @@ extendReduce defs sols fuel a b =
               Nothing => Nothing
               Just sb =>
                 let
-                  eq = rowEqAt (fuel - 1)
+                  eq = rowEqAt defs sols (fuel - 1)
                   merged = rowUnionBy eq (rowEntries sa) (rowEntries sb)
                 in case rowTail sb of
                   RowClosed => Just (rowValueOf merged)

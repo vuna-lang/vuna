@@ -21,26 +21,26 @@ export raw : MutArray a -> @vuna@MArray a
 raw (MutArray r) = r
 
 -- | 分配长度为 `cap`、元素全为 `init` 的数组。
-export new : Nat -> a ->{MutOp | r} (MutArray a)
+export new : Nat -> a ->{MutOp} (MutArray a)
 new cap init = pure (MutArray (@vuna@prim_marrNew (natToInt cap) init))
 
 -- | 按下标读元素。
-export get : MutArray a -> Nat ->{MutOp | r} a
+export get : MutArray a -> Nat ->{MutOp} a
 get m i = Kernel.raise (@vuna@prim_marrGet (raw m) (natToInt i))
 
 -- | 按下标原地写元素。
-export set : MutArray a -> Nat -> a ->{MutOp | r} Unit
+export set : MutArray a -> Nat -> a ->{MutOp} Unit
 set m i v =
   let
     _ = Kernel.raise (@vuna@prim_marrSet (raw m) (natToInt i) v)
   in MkUnit
 
 -- | 数组长度（分配时给定的容量）。
-export size : MutArray a ->{MutOp | r} Nat
+export size : MutArray a ->{MutOp} Nat
 size m = pure (natFromInt (@vuna@prim_marrLen (raw m)))
 
 -- | 把当前内容复制成不可变数组（单次 O(n) 拷贝；快照与后续写入互不影响）。
-export toArray : MutArray a ->{MutOp | r} (Array a)
+export toArray : MutArray a ->{MutOp} (Array a)
 toArray m = pure (@vuna@prim_marrToArray (raw m))
 
 -- | 引入一个长度为 `cap`、元素全为 `init` 的作用域：结束时标记关闭、内容丢弃。

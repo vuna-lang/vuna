@@ -20,11 +20,11 @@ export effect stdin
   fun readBytes : Nat -> Maybe String
 
 -- | 通过命名实例读一行；EOF 给 `Nothing`（空行是 `Just ""`）。
-export stdinReadLine : () ->{StdinOp | r} (Maybe String)
+export stdinReadLine : () ->{StdinOp} (Maybe String)
 stdinReadLine = readLine
 
 -- | 通过命名实例最多读 `k` 个字节；有数据就立即返回（可能少于 k），EOF 给 `Nothing`。
-export stdinReadBytes : Nat ->{StdinOp | r} (Maybe String)
+export stdinReadBytes : Nat ->{StdinOp} (Maybe String)
 stdinReadBytes k = readBytes k
 
 -- | 一阶 handler：结果行删除 `StdinOp`。

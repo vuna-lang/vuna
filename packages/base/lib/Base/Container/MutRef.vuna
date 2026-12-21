@@ -21,22 +21,22 @@ export cell : MutRef a -> @vuna@Cell a
 cell (MutRef r) = r
 
 -- | 分配一个新单元（初值由调用方给）。
-export new : a ->{MutOp | r} (MutRef a)
+export new : a ->{MutOp} (MutRef a)
 new x = pure (MutRef (@vuna@prim_mrefNew x))
 
 -- | 读当前值。
-export read : MutRef a ->{MutOp | r} a
+export read : MutRef a ->{MutOp} a
 read m = Kernel.raise (@vuna@prim_mrefRead (cell m))
 
 -- | 原地写新值。
-export write : MutRef a -> a ->{MutOp | r} Unit
+export write : MutRef a -> a ->{MutOp} Unit
 write m v =
   let
     _ = Kernel.raise (@vuna@prim_mrefWrite (cell m) v)
   in MkUnit
 
 -- | 读-改-写一次完成。
-export modify : MutRef a -> (a -> a) ->{MutOp | r} Unit
+export modify : MutRef a -> (a -> a) ->{MutOp} Unit
 modify m f =
   let
     x = read m

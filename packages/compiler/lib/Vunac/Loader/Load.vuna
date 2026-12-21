@@ -670,6 +670,7 @@ isAbstractOpaqueName name = startsWith abstractOpaquePrefix name
 -- 编译器内建的 Prelude 动作内核声明：动作壳不再写在 Prelude 源文件中，但旧锚点
 -- 期间 Base 源码仍通过 canonical 名使用它们；新编译器把这段内建声明注入 Prelude
 -- 模块，使类型身份、构造子与实例在 stage0 / stage1 同形。
+-- BOOTSTRAP-TODO(0.1.0-alpha.23): 锚点升级并完成零参箭头 TPi 统一后删除内建动作注入与门面。
 builtinPreludeActionSource : String
 builtinPreludeActionSource = """
 data ActionUnit : Type where
@@ -722,6 +723,7 @@ instance Applicative (Action r) where
               case mb of
                 MkAction fb => f (fa u) (fb u)
       )
+
 """
 
 builtinPreludeActionDecls : Check (List Decl)
@@ -763,8 +765,7 @@ replaceModule new modules = new :: filter (\m => not (moduleNameOf m == moduleNa
 preludeActionExportEntries : List ExportEntry
 preludeActionExportEntries =
   [
-    ExportEntry { kind = "type", public = "Action", target = actionTypeName, parent = "" },
-    ExportEntry { kind = "ctor", public = "MkAction", target = actionMkCtor, parent = actionTypeName },
+    -- 动作壳本身保持内建/隐藏；只导出 dummy 实参值与入口执行器。
     ExportEntry { kind = "val", public = "effUnit", target = effUnitName, parent = "" },
     ExportEntry { kind = "val", public = "runMain", target = actionMainRunName, parent = "" }
   ]
@@ -774,7 +775,57 @@ computeExports modules prefix imports decls extraExports extraReexports =
   let
     newItems = append (map exportSpecToItem extraExports) extraReexports
     builtinEntries = if prefix == "Prelude" then preludeActionExportEntries else []
-  in Vunac.Common.Check.bind (explicitExports modules prefix decls imports newItems) (\es => OkC (dedupeExportEntries (append es builtinEntries)))
+  in Vunac.Common.Check.bind (explicitExports modules prefix decls imports newItems) (
+      \es =>
+        let
+          effectEntries = effectAliasExportEntries prefix decls es
+        in OkC (dedupeExportEntries (append effectEntries (append es builtinEntries)))
+    )
+
+-- | `export effect console` 同时导出效应名别名 `console`：展开后别名为普通 DSig/DFun，
+-- 这里按「导出的 op 族类型 `<Family>`」找到对应别名声明并补导出条目。
+entryHasTypeTarget : String -> List ExportEntry -> Bool
+entryHasTypeTarget target [] = False
+entryHasTypeTarget target (e :: rest) =
+  if e.kind == "type" && e.target == target && e.parent == "" then True else entryHasTypeTarget target rest
+
+effectAliasExportEntries : String -> List Decl -> List ExportEntry -> List ExportEntry
+effectAliasExportEntries prefix decls entries =
+  effectAliasEntriesGo prefix entries (effectAliasPairs decls)
+
+effectAliasEntriesGo : String -> List ExportEntry -> List (String, String) -> List ExportEntry
+effectAliasEntriesGo prefix entries [] = []
+effectAliasEntriesGo prefix entries (p :: rest) =
+  let
+    alias = firstOf p
+    family = secondOf p
+    famTarget = mangle prefix family
+    exported = entryHasTypeTarget famTarget entries
+    head =
+      if exported then
+        [
+          ExportEntry { kind = "val", public = alias, target = mangle prefix alias, parent = "" },
+          ExportEntry { kind = "type", public = alias, target = mangle prefix alias, parent = "" }
+        ]
+      else []
+  in append head (effectAliasEntriesGo prefix entries rest)
+
+effectAliasPairs : List Decl -> List (String, String)
+effectAliasPairs [] = []
+effectAliasPairs (d :: rest) =
+  case d of
+    DEffect ename _params ops _ =>
+      if effectAliasCollides ename ops then effectAliasPairs rest else append [(ename, effectFamilyName ename)] (effectAliasPairs rest)
+    DFun n pats body _ =>
+      case aliasFamilyHead body of
+        Just fam => if endsWith "Op" fam then append [(n, fam)] (effectAliasPairs rest) else effectAliasPairs rest
+        Nothing => effectAliasPairs rest
+    _ => effectAliasPairs rest
+
+aliasFamilyHead : Expr -> Maybe String
+aliasFamilyHead (EVar n _) = Just n
+aliasFamilyHead (EApp f _ _) = aliasFamilyHead f
+aliasFamilyHead _ = Nothing
 
 notEmpty : List a -> Bool
 notEmpty [] = False

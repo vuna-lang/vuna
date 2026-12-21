@@ -15,8 +15,8 @@ loop (Succ m) acc =
 
 main : Int
 main =
-  runThunk (
+  runEff (
       handle (loop (natFromInt 10000) 0) {
-        Tick n k -> k n
+        fun Tick n -> n
       }
-    ) effUnit
+    )

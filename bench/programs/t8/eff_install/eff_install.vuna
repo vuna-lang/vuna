@@ -12,7 +12,7 @@ tick = perform (P 1)
 once : () ->{} Int
 once =
   handle tick {
-    P v k -> k v
+    fun P v -> v
   }
 
 loop : Nat -> (() ->{} Int)
@@ -24,4 +24,4 @@ loop (Succ m) =
     pure (x + y)
 
 main : Int
-main = runThunk (loop (natFromInt 10000)) effUnit
+main = runEff (loop (natFromInt 10000))

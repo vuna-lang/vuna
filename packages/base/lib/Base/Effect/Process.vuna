@@ -76,7 +76,7 @@ export newtype ProcessErrorOpHandler a b where
   onProcessErrorOpProcessFail : ProcessError -> (a -> b) -> b
 
 -- | 抛出一个进程启动失败（由真实 handler 使用）。
-export processFail : ProcessError ->{ProcessErrorOp | r} a
+export processFail : ProcessError ->{ProcessErrorOp} a
 processFail e = sendEffect (EffLabel ProcessErrorOp) "Base.Effect.Process.ProcessErrorOp" (ProcessFail e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus`）。

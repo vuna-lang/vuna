@@ -1074,31 +1074,40 @@ isBuiltinHostLabel : Value -> Bool
 isBuiltinHostLabel (VNeutral (NGlobal g _)) = isBuiltinEffectTag g
 isBuiltinHostLabel _ = False
 
--- 行条目拆出真正的效应标签（`EffLabel e`）；其它形态原样返回。
-builtinHostLabelOf : Value -> Maybe Value
-builtinHostLabelOf (VNeutral (NGlobal g sp)) =
-  if g == effLabelName then
-    case sp of
-      label :: _ => Just label
-      _ => Nothing
-  else
-    Just $ VNeutral $ NGlobal g sp
-builtinHostLabelOf _ = Nothing
+-- 行条目拆出真正的效应标签（`EffLabel e`）；别名按定义展开（`{console}` → `ConsoleOp`）。
+builtinHostLabelOf : Ec -> Value -> Maybe Value
+builtinHostLabelOf ec label =
+  let
+    forced = forceVal ec label
+  in case forced of
+    VNeutral (NGlobal g sp) =>
+      if g == effLabelName then
+        case sp of
+          inner :: _ => Just (forceVal ec inner)
+          _ => Nothing
+      else
+        Just forced
+    _ => Nothing
 
-isBuiltinHostRowValue : Value -> Bool
-isBuiltinHostRowValue (VCon g args) =
-  if g == effRowNilCtor then
-    True
-  else if g == effRowConsCtor then
-    case args of
-      label :: tail :: _ =>
-        case builtinHostLabelOf label of
-          Just real => isBuiltinHostLabel real && isBuiltinHostRowValue tail
-          Nothing => False
-      _ => False
-  else
+isBuiltinHostRowValue : Ec -> Int -> Value -> Bool
+isBuiltinHostRowValue ec fuel row =
+  if fuel <= 0 then
     False
-isBuiltinHostRowValue _ = False
+  else
+    case forceVal ec row of
+      VCon g args =>
+        if g == effRowNilCtor then
+          True
+        else if g == effRowConsCtor then
+          case args of
+            label :: tail :: _ =>
+              case builtinHostLabelOf ec label of
+                Just real => isBuiltinHostLabel real && isBuiltinHostRowValue ec (fuel - 1) tail
+                Nothing => False
+            _ => False
+        else
+          False
+      _ => False
 
 -- | 入口行检查：`main : () ->{} a` 或 `() ->{内建宿主效应} a`；其余行报未处理效应。
 mainEntryRowCheck : Ec -> List (String, Term) -> Span -> Term -> Check Int
@@ -1110,7 +1119,7 @@ mainEntryRowCheck ec bodies sp (TApp (TApp fn row _ _sp) _ _ _sp2) =
           rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] row)
         in if isNilRowValue ec rowV then
           OkC 0
-        else if isBuiltinHostRowValue rowV then
+        else if isBuiltinHostRowValue ec 64 rowV then
           OkC 0
         else
           case rowEffectLabels 64 ec rowV of
