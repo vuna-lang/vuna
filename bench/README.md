@@ -55,9 +55,10 @@
   **最大值**；每个样本都同时产三个指标。GC 分配/回收与编译器 counter 在单独的 `--obs`
   观测趟采集，不混入生产计时样本。
 - native 只有**直接饱和尾调用**复用栈帧（[native.md](../docs/compiler.md) §3），
-  非尾深递归吃入口自带栈：`_start` 默认 mmap 512 MiB 虚拟栈（`VUNA_NATIVE_STACK_MIB`），
-  与 `ulimit -s` 无关，JSON `meta.stack_policy` 记为 `self-managed`；栈页计入峰值 RSS
-  （未触碰的虚拟部分不提交、不计 RSS）。
+  非尾深递归吃入口自带栈：`_start` 默认 mmap 1 MiB 初始虚拟栈（`VUNA_NATIVE_STACK_MIB`
+  只设初始容量），低水位时按需搬迁增长（上限 128 MiB），与 `ulimit -s` 无关，JSON
+  `meta.stack_policy` 记为 `self-managed`；栈页计入峰值 RSS（未触碰的虚拟部分不提交、
+  不计 RSS）。
 - native 每个 benchmark 另记 `default_stack_ok`：固定 8 MiB soft limit 跑一次、记录能否正常
   退出（探针不参与计时）。自带栈生效时这项应恒为 true；false 说明栈初始化回落到了进程栈。
 - 跨机器只比较 ratio（`wall` / `cpu` / `rss` 各一组）；绝对 ms/KB 不可比。`--check` 默认读

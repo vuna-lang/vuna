@@ -30,7 +30,7 @@ export data EnvVar(..) : Type where
   EVObsDir : EnvVar
   -- | live 堆上限（字节）。
   EVNativeMemLimitBytes : EnvVar
-  -- | 自带栈容量（MiB）。
+  -- | 自带栈初始容量（MiB；按需增长）。
   EVNativeStackMib : EnvVar
   -- | wall-clock 总超时（毫秒）。
   EVNativeTimeoutMs : EnvVar
