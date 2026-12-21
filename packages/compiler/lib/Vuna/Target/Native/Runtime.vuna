@@ -53,9 +53,10 @@ timeoutMessage = "vuna: runtime error: timeout exceeded\n"
 export nativeMemDefaultBytes : Int
 nativeMemDefaultBytes = 1073741824
 
--- | 自带栈的默认容量（MiB）。进程栈由 `RLIMIT_STACK` 决定（常见 8 MiB），
+-- | 自带栈的默认虚拟容量（MiB）。进程栈由 `RLIMIT_STACK` 决定（常见 8 MiB），
 --   自举编译器的深非尾递归远超这个量；启动时 mmap 一块独立栈（`VUNA_NATIVE_STACK_MIB`
---   可覆盖，0 = 沿用进程栈），与 `ulimit -s` 无关。
+--   可覆盖，0 = 沿用进程栈），与 `ulimit -s` 无关。映射是 `MAP_NORESERVE`，护栏页
+--   故障由 SIGSEGV handler 转成确定性 `stack overflow` 错误。
 export nativeStackDefaultMb : Int
 nativeStackDefaultMb = 512
 
