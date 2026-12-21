@@ -1799,7 +1799,7 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
       _ => tcErr0 sp DefMoreParams
 
 -- | 定义参数的模式绑定。TLam 槽保持为空：顶层签名由定义携带；把结果类型写进槽会让
---   Lowering 给定义/字典方法的 λ 标注动作返回，续延标记随后把整段函数体再 CPS 展开。
+--   Lowering 给定义/字典方法的 λ 标注动作返回，保持动作边界语义。
 bindOnePatternFuel : Int -> List (String, Term) -> Ctx -> Ec -> Rig -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
 bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
   if fuel <= 0 then

@@ -614,7 +614,7 @@ firstBadRecName [] recOk = Nothing
 firstBadRecName (n :: rest) recOk = if recOk n then firstBadRecName rest recOk else Just n
 
 -- | 项里是否直接引用某个顶层定义名（只看 `IrGlobal`，不展开被引用定义）。
--- CPS 这类会合成全局引用的 pass 用它维护 `irDefDeps`。
+-- 会合成全局引用的 pass 用它维护 `irDefDeps`。
 export irMentionsGlobal : String -> Ir -> Bool
 irMentionsGlobal name (IrGlobal n) = n == name
 irMentionsGlobal name (IrCtor _ _ _ args) = anyMentions name args

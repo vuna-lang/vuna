@@ -265,7 +265,7 @@ checkIrTyM : List IrTyDecl -> Maybe IrTy -> Check Int
 checkIrTyM decls Nothing = OkC 0
 checkIrTyM decls (Just ty) = checkTyArity decls ty
 
--- | 节点自身的类型槽必填：Lowering 与 CPS 都填 `Just`（不可命名时落
+-- | 节点自身的类型槽必填：Lowering 与各 pass 都填 `Just`（不可命名时落
 --   `IrTyOpaque`）。空槽意味着某个 pass 又把类型清空了，后端只能按形状猜。
 checkNodeTy : List IrTyDecl -> String -> Maybe IrTy -> Check Int
 checkNodeTy decls what Nothing = icInternal "IR node `${what}` has an empty runtime type slot"
@@ -410,7 +410,7 @@ export checkScopedUnit : IrUnit -> Check Int
 checkScopedUnit u = checkScopedDefs (concatMap irGroupDefs u.irUnitGroups)
 
 -- | 只有 defs 时的作用域校验（后端 pass 之间用）：定义名唯一 + 每个 `IrVar`
--- 指向语法作用域内的 binder。不查运行时符号契约（CPS / 机器符号不在契约里）。
+-- 指向语法作用域内的 binder。不查运行时符号契约（direct lowering / 后端内部符号不在契约里）。
 export validateScopedDefs : List IrDef -> Check Int
 validateScopedDefs defs =
   Vunac.Common.Check.bind (Vuna.Ir.Analysis.checkUniqueDefNames defs) (\_ => checkScopedDefs defs)

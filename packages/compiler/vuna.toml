@@ -9,7 +9,6 @@ modules = [
   "Vuna.Ir.Anf",
   "Vuna.Ir.Canonical",
   "Vuna.Ir.Codec",
-  "Vuna.Ir.Cps",
   "Vuna.Ir.Direct",
   "Vuna.Ir.EffectDispatch",
   "Vuna.Ir.FamilyShape",

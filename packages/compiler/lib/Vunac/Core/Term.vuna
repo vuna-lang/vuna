@@ -157,7 +157,7 @@ export data Term(..) : Type where
   -- `spanEmpty`）、体。类型槽 = 必选的语义角色 `LamOrigin` + 可选类型注记
   -- （binder 类型在外层上下文里，不引用该 binder 自己；结果类型在 binder 的作用域里）。
   -- 角色决定 Lowering 产出的 IR λ 语义；类型注记只服务代码生成与诊断，绝不参与
-  -- CPS / 直接化等 pass 的控制流。binder span 只服务诊断（未使用/遮蔽/线性用量），
+  -- 直接化等 pass 的控制流。binder span 只服务诊断（未使用/遮蔽/线性用量），
   -- 不参与语义与编码。
   TLam : String -> Rig -> LamSlot -> Span -> Term -> Term
   -- 应用：函数、实参、multiplicity、**源码 span**（表达式级定位；合成应用用 `spanEmpty`）。
@@ -679,8 +679,8 @@ mapTermMaybe f (Just t) = Just (f t)
 -- λ 类型槽：必选语义角色 + binder 类型 + 结果类型
 -- ---------------------------------------------------------------
 --
--- 角色是闭合集合：Lowering 据此决定 IR λ 的角色（`IrLamRole`），CPS 只按角色
--- 决定是否把续延 λ 展开。binderTy / resultTy 是可缺注记，只服务代码生成与诊断；
+-- 角色是闭合集合：Lowering 据此决定 IR λ 的角色（`IrLamRole`），下游 pass 按角色
+-- 识别语义。binderTy / resultTy 是可缺注记，只服务代码生成与诊断；
 -- 注记精度变化不得改变任何 pass 的控制流。
 export data LamOrigin(..) : Type where
   -- | 顶层定义参数（含生成的定义参数 / 字典 binder）。
@@ -689,9 +689,9 @@ export data LamOrigin(..) : Type where
   LamLetBeta : LamOrigin
   -- | Action thunk 体（`MkAction (\u => ...)` 的内层 λ）。
   LamThunk : LamOrigin
-  -- | 效应续延 λ（do bind / 直接返回动作的 λ，CPS 需按续延展开）。
+  -- | 效应续延 λ（do bind / 直接返回动作的 λ）。
   LamContinuation : LamOrigin
-  -- | 普通值 λ（用户函数、合成 CPS 续延等）。
+  -- | 普通值 λ（用户函数、合成续延等）。
   LamValue : LamOrigin
 
 export data LamMark(..) : Type where

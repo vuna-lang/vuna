@@ -153,7 +153,7 @@ renderPiTyFuel fuel levels table defs dataTbl lvl v =
         let
           next0 = applyClosure clo $ VNeutral $ NVar name lvl []
           -- 箭头行函数在 IR 里以 `IrTyAction` 标注返回动作边界，
-          -- Direct/CPS/Evidence 据此识别动作返回。
+          -- DirectEffect/Evidence 据此识别动作返回。
           next =
             if rowIsEmptyVal row then
               next0

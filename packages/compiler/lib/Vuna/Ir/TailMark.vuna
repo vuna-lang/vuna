@@ -3,9 +3,9 @@
 -- `IrTail` 只是注解：求值与原节点相同，表示该节点处在函数结果位置。尾位置规则
 -- 集中在这里，native / wasm 只消费标记并发射各自的尾调用指令。
 --
--- 运行位置：`Ir.Cps.cpsDefsMachine` 末尾。CPS 会新建/重排 `IrApp` 与 `IrLam`，
--- 因此标记必须在 CPS 之后。`IrActionThunk` 的 prim 是模板，不在这里标记；后端把它
--- 塞进合成的 lambda 时不标记（效应 thunk / eta wrapper 的 body 仍按普通调用生成）。
+-- 运行位置：native direct lowering 之后、native 优化管线之前。`IrActionThunk` 的 prim
+-- 是模板，不在这里标记；后端把它塞进合成的 lambda 时不标记（效应 thunk / eta wrapper
+-- 的 body 仍按普通调用生成）。
 --
 -- 边界：只 import `Ir.Model` 与 Base 的纯数据结构。
 module Vuna.Ir.TailMark where
