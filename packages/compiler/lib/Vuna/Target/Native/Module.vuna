@@ -3340,7 +3340,7 @@ genTmcCtor fuel st ctx family ctor args =
                              else
                                let
                                  (allocIns, obj, st2) = genAlloc st1 (1 + n)
-                                 link = tmcLinkInstrs st2 ctx obj (n - 1)
+                                 link = tmcLinkInstrs st2 ctx obj n
                                in nbind (genTmcResult (fuel - 1) (secondOf link) ctx last) (
                                    \q =>
                                      NOk (cat [pInstrs, allocIns, setObjImm obj 0 tag, storeSlotFields obj 1 pSlots, setObjImm obj (8 * n) 0, firstOf link, firstOf q], secondOf q)
@@ -3351,7 +3351,7 @@ genTmcCtor fuel st ctx family ctor args =
                      else
                        let
                          (allocIns, obj, st2) = genAlloc st1 n
-                         link = tmcLinkInstrs st2 ctx obj n
+                         link = tmcLinkInstrs st2 ctx obj (n - 1)
                        in nbind (genTmcResult (fuel - 1) (secondOf link) ctx last) (
                            \q =>
                              NOk (cat [pInstrs, allocIns, storeSlotFields obj 0 pSlots, setObjImm obj (8 * (n - 1)) 0, firstOf link, firstOf q], secondOf q)
