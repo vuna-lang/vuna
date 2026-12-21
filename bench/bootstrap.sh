@@ -235,7 +235,7 @@ cd "$WORK/src"
 export VUNA_ELAB_FULL=1
 export VUNA_IFACE_WRITE_OFF=1
 
-# 后端构建与链接（bench/lib/targets.sh 的 native 分支）。
+# 后端构建与链接（bench/lib/targets.sh）。
 . "$REPO/bench/lib/targets.sh"
 
 log() {
@@ -288,10 +288,10 @@ measure() {
 # 编译 + 链接一个输入（单文件或包目录）到 dir/prog。
 compile_link() { # src dir
   local src=$1 dir=$2
-  if ! vuna_build_target "$src" native "$dir" >&2; then
+  if ! vuna_build_target "$src" "$dir" >&2; then
     fail_cmd "vuna build --emit-only $src"
   fi
-  if ! vuna_toolchain native "$dir" >&2; then
+  if ! vuna_toolchain "$dir" >&2; then
     fail_cmd "native link $src"
   fi
 }

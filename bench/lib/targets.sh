@@ -1,19 +1,16 @@
 #!/usr/bin/env bash
 # 产物构建与度量（`bench/run.sh` 与 `bench/bootstrap.sh` 共用）。
 #
-# 调用方在 source 前设置：VUNA_BIN、CC_BIN、WASM_RUNNER、WASM_OPT_BIN、WASM_OPT_FLAGS、
-# WASM_OPT_LEVEL、NODE_BIN、REPO；可选 TIMESTAT_BIN（有它时 wall / CPU / 峰值 RSS 同采）。
-# 本文件只负责「编译一个输入 → 布局确定的产物目录 → 收集二进制 / 耗时 / RSS」，
-# 不解析命令行、不打印表格。
+# 调用方在 source 前设置：VUNA_BIN、CC_BIN、REPO；可选 TIMESTAT_BIN（有它时 wall /
+# CPU / 峰值 RSS 同采）。本文件只负责「编译一个输入 → 布局确定的产物目录 → 收集
+# 二进制 / 耗时 / RSS」，不解析命令行、不打印表格。
 #
 # 产物口径：
 #   * 统一按发布口径 `--opt 3` 编译（可用 VUNA_OPT_LEVEL 覆盖）；
-#   * native：`vuna build --emit-only` 写 `.s` 文件集，`cc` 按固定参数链接出静态 `prog`；
-#   * wasm：`vuna build --emit-only` 写 `main.wat`，`wasm-tools parse` 汇编成 `main.wasm`，
-#           再经 `wasm-opt -O3` 优化（与 `build.sh` 的默认阶段一致）。
+#   * native：`vuna build --emit-only` 写 `.s` 文件集，`cc` 按固定参数链接出静态 `prog`。
 #
 # 字节可比性：生成物不含绝对路径/时间戳；`build.sh` 先进入产物目录、用相对模块名编译，
-# 二进制字节不随构建目录漂移。`cc` / `wasm-tools` 由 flake 固定版本，故大小可跨机器比较。
+# 二进制字节不随构建目录漂移。`cc` 由 flake 固定版本，故大小可跨机器比较。
 
 vuna_now_ms() { date +%s%3N; }
 
@@ -70,45 +67,26 @@ vuna_time_cmd() {
   return "$rc"
 }
 
-# 单独跑该后端的工具链（编译已由 vuna 完成）。用于测量链接 / 汇编耗时。
-vuna_toolchain() { # target dir [extra.c ...]
-  local target=$1 dir=$2
-  shift 2
+# 单独跑 native 工具链（编译已由 vuna 完成）。用于测量链接耗时。
+vuna_toolchain() { # dir [extra.c ...]
+  local dir=$1
+  shift
   local -a csrcs=("$@")
-  case $target in
-    native)
-      (cd "$dir" && "$CC_BIN" -static -nostdlib -no-pie -Wl,--build-id=none -o prog \
-        $(find . -name '*.s' -type f | LC_ALL=C sort) "${csrcs[@]}")
-      ;;
-    wasm) (cd "$dir" && wasm-tools parse main.wat -o main.wasm) ;;
-    *) return 2 ;;
-  esac
+  (cd "$dir" && "$CC_BIN" -static -nostdlib -no-pie -Wl,--build-id=none -o prog \
+    $(find . -name '*.s' -type f | LC_ALL=C sort) "${csrcs[@]}")
 }
 
-# 后处理：只对 wasm 有一步（binaryen 的 `-ON`）；其它目标不动产物。
-# 与 `build.sh` 里的阶段一致（`wasm-tools parse` 之后、`mv` 之前）。
-vuna_postprocess() { # target dir
-  local target=$1 dir=$2
-  case $target in
-    wasm)
-      (cd "$dir" && "$WASM_OPT_BIN" $WASM_OPT_FLAGS -g -O"$WASM_OPT_LEVEL" \
-        main.wasm -o main.wasm.tmp 2>opt.log && mv main.wasm.tmp main.wasm && rm -f opt.log)
-      ;;
-    *) return 0 ;;
-  esac
-}
-
-# vuna_build_target <src> <target> <dir> [extra.c ...]
-# 成功返回 0；LAST_CODEGEN_{MS,CPU_MS,RSS_KB} / LAST_TOOLCHAIN_{MS,CPU_MS,RSS_KB} /
-# LAST_POST_{MS,CPU_MS,RSS_KB} 记录本次编译 / 工具链 / 后处理读数。
+# vuna_build_target <src> <dir> [extra.c ...]
+# 成功返回 0；LAST_CODEGEN_{MS,CPU_MS,RSS_KB} / LAST_TOOLCHAIN_{MS,CPU_MS,RSS_KB}
+# 记录本次编译 / 工具链读数。
 vuna_build_target() {
-  local src=$1 target=$2 dir=$3
-  shift 3
+  local src=$1 dir=$2
+  shift 2
   local -a csrcs=("$@")
   mkdir -p "$dir"
   if ! vuna_time_cmd "$dir.codegen.log" \
-    "$VUNA_BIN" build --emit-only --opt "${VUNA_OPT_LEVEL:-3}" --target "$target" --out "$dir" "$src"; then
-    printf 'codegen failed (%s): %s\n' "$target" "$dir.codegen.log" >&2
+    "$VUNA_BIN" build --emit-only --opt "${VUNA_OPT_LEVEL:-3}" --out "$dir" "$src"; then
+    printf 'codegen failed: %s\n' "$dir.codegen.log" >&2
     tail -n 20 "$dir.codegen.log" >&2 || true
     return 1
   fi
@@ -116,40 +94,26 @@ vuna_build_target() {
   LAST_CODEGEN_CPU_MS=$LAST_CPU_MS
   LAST_CODEGEN_RSS_KB=$LAST_RSS_KB
   if ! vuna_time_cmd "$dir.toolchain.log" \
-    vuna_toolchain "$target" "$dir" "${csrcs[@]}"; then
-    printf 'toolchain failed (%s): %s\n' "$target" "$dir.toolchain.log" >&2
+    vuna_toolchain "$dir" "${csrcs[@]}"; then
+    printf 'toolchain failed: %s\n' "$dir.toolchain.log" >&2
     tail -n 20 "$dir.toolchain.log" >&2 || true
     return 1
   fi
   LAST_TOOLCHAIN_MS=$LAST_WALL_MS
   LAST_TOOLCHAIN_CPU_MS=$LAST_CPU_MS
   LAST_TOOLCHAIN_RSS_KB=$LAST_RSS_KB
-  if ! vuna_time_cmd "$dir.postprocess.log" vuna_postprocess "$target" "$dir"; then
-    printf 'postprocess failed (%s): %s\n' "$target" "$dir.postprocess.log" >&2
-    tail -n 20 "$dir.postprocess.log" >&2 || true
-    return 1
-  fi
-  LAST_POST_MS=$LAST_WALL_MS
-  LAST_POST_CPU_MS=$LAST_CPU_MS
-  LAST_POST_RSS_KB=$LAST_RSS_KB
 }
 
-vuna_binary_path() { # target dir
-  case $1 in
-    wasm) printf '%s/main.wasm' "$2" ;;
-    *) printf '%s/prog' "$2" ;;
-  esac
+vuna_binary_path() { # dir
+  printf '%s/prog' "$1"
 }
 
-vuna_run_target() { # target program
-  case $1 in
-    wasm) "$NODE_BIN" "$WASM_RUNNER" "$2" ;;
-    *) "$2" ;;
-  esac
+vuna_run_target() { # program
+  "$1"
 }
 
-vuna_capture_target() { # target program（stdout + stderr）
-  vuna_run_target "$1" "$2" 2>&1
+vuna_capture_target() { # program（stdout + stderr）
+  "$1" 2>&1
 }
 
 vuna_median() { # 若干整数；无参数时输出空串

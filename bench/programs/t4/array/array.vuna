@@ -4,7 +4,7 @@ import Base.Container.Array as Array
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 
--- 尾递归构造 + reverse，wasm 的 1 MB 栈也能跑完整 N。
+-- 尾递归构造 + reverse，避免深栈。
 build : Int -> Int -> List Int -> List Int
 build i k acc = if k <= 0 then List.reverse acc else build (i + 1) (k - 1) (i :: acc)
 

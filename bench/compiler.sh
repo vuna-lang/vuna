@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # vunac-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
 #
-# 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（native / wasm vs 手写 C）；
+# 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（native vs 手写 C）；
 # 本脚本测**编译器/工具链自己的墙钟**（elab / build --emit-only）。
 #
 # 口径：每项先 warmup 再跑 --runs 次取中位数；墙钟与本进程树峰值 RSS 都只有绝对值

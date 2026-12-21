@@ -11,7 +11,7 @@ mkUser j = { id = j, rank = j / 3 }
 mkItem : Int -> ({ id : Int, qty : Int })
 mkItem j = { id = j * 2, qty = j / 5 }
 
--- 单轮贡献；拆出循环体，让 loop 保持直接尾调用（wasm 栈只占常量帧）。
+-- 单轮贡献；拆出循环体，让 loop 保持直接尾调用（栈只占常量帧）。
 step : Int -> Int
 step j = getStructId (mkUser j) + getStructId (mkItem j)
 
