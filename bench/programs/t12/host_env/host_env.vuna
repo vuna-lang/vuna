@@ -12,5 +12,5 @@ loop (Succ m) acc =
     _ <- envGetEnv "HOME"
     loop m (acc + 1)
 
-main : (() ->{EnvOp} Int)
+main : () ->{EnvOp} Int
 main = loop (natFromInt 200000) 0
