@@ -97,12 +97,10 @@ dispatch _level _ctx target _entry _program _printResult _outDir _debug =
 --   与 CWD 无关；入口文件自身（ad-hoc 单文件）去入口目录后只剩文件名。
 nativeLocNorm : PackageContext -> String -> String -> String
 nativeLocNorm ctx entry path =
-  let
-    dir = contextDir ctx
-    afterDir = if dir == "" then path else stripPathPrefix dir path
-    roots0 = map rootDir (contextScanRoots ctx)
-    roots = if dir == "" then append roots0 [parentOfPath entry] else roots0
-  in stripDotSlashPath (stripRootsPath roots afterDir)
+  if contextDir ctx == "" then
+    locationPathUnder (append (map rootDir (contextScanRoots ctx)) [parentOfPath entry]) "" path
+  else
+    ifaceLocNorm ctx path
 
 -- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
 -- 与插件同一实现（`Module.buildWith` + `Render.renderFiles`）。位置路径先归一成与

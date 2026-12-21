@@ -22,7 +22,7 @@
     `build.sh` 用 `cc -g` 生成 DWARF 行表；普通构建不产 DWARF，`.s` 仍保持逐字节确定、
     只有相对路径，调试/普通构建的模块 cache 键互不混用。
   - 标准工具直接消费行表：`gdb`（按 `.vuna` 行断点 / 单步 / `bt`，在包/入口目录下运行或
-    `directory <源码根>`）、`addr2line -e <bin> <pc>`、`perf record -g -- <bin>` /
+    `directory <包目录>`）、`addr2line -e <bin> <pc>`、`perf record -g -- <bin>` /
     `perf report`（需要 `--debug` 产物定位到 `.vuna` 行；未 strip 产物保留符号）。
 - 观测：`Base.Obs` / `Vunac.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，
   关闭时零成本，打开（`VUNA_OBS=1..2`）写 Chrome Trace Event JSONL 到 `VUNA_OBS_FILE` 或

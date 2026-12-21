@@ -716,7 +716,8 @@ mkElabUnitBase rigs pkg parts prog sources clean norm m =
     Nothing =>
       let
         name = moduleNameOf m
-        cp = cpOfModule rigs parts prog name (moduleOpaqueOf m)
+        cp0 = cpOfModule rigs parts prog name (moduleOpaqueOf m)
+        cp = normalizeCachedProgramSpans norm cp0
         records = recordsOfDecls (m.moduleDeclsOf)
         macros = m.moduleMacrosOf
         h =
