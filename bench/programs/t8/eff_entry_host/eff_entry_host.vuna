@@ -9,7 +9,7 @@ import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 import Base.Data.Nat as Nat
 
-loop : Nat -> Int -> (() ->{ConsoleOp} Int)
+loop : Nat -> Int ->{ConsoleOp} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   do

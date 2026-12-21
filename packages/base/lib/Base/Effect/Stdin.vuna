@@ -55,5 +55,5 @@ handleStdinHostHost comp =
   handleEffectAt (EffLabel StdinOp) "Base.Effect.Stdin.StdinOp" (\a => pure a) stdinOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `StdinOp` 的 send 翻译成宿主 intrinsic。
-runStdinHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel StdinOp :: r} a ) -> ( () ->{ | rowExtend r [HostOp]} a )
+runStdinHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel StdinOp :: r} a ) ->{ | rowExtend r [HostOp]} a
 runStdinHost comp = joinEff (handleStdinHostHost comp)

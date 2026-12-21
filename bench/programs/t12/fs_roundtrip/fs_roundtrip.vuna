@@ -9,7 +9,7 @@ import Base.Data.Nat as Nat
 content : String
 content = "vuna-bench-fs-roundtrip"
 
-rounds : {r : Row} -> Nat -> String -> Int -> (() ->{FsOp | r} Int)
+rounds : {r : Row} -> Nat -> String -> Int ->{FsOp | r} Int
 rounds 0 _ acc = pure acc
 rounds (Succ m) path acc =
   do

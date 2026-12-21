@@ -6,7 +6,7 @@ import Base.Container.MutRef as MutRef
 import Base.Data.Nat as Nat
 import Base.Class.Monad
 
-bump : {r : Row} -> MutRef Int -> Nat -> (() ->{MutOp | r} Int)
+bump : {r : Row} -> MutRef Int -> Nat ->{MutOp | r} Int
 bump cell 0 = MutRef.read cell
 bump cell (Succ m) =
   do

@@ -50,7 +50,7 @@ handleClockHostHost comp =
   handleEffectAt (EffLabel ClockOp) "Base.Effect.Clock.ClockOp" (\a => pure a) clockOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `ClockOp` 的 send 翻译成宿主 intrinsic。
-runClockHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel ClockOp :: r} a ) -> ( () ->{ | rowExtend r [HostOp]} a )
+runClockHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel ClockOp :: r} a ) ->{ | rowExtend r [HostOp]} a
 runClockHost comp = joinEff (handleClockHostHost comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `() ->{}`。

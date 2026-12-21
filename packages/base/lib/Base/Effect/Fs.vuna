@@ -331,7 +331,7 @@ handleFsHostHost comp = handleEffectAt (EffLabel FsOp) "Base.Effect.Fs.FsOp" (\a
 -- | 默认实例的真实 fs handler：把行头 `FsOp` 的 send 翻译成宿主 intrinsic，并把失败收口行
 -- `FsErrorOp` 接到行尾。entry 预装与 `() ->{}` 的 worker / 子计算显式安装共用；后者用
 -- `runFsError` 把失败行收口成 `Result`。
-export runFsHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel FsOp :: r} a ) -> ( () ->{ | rowExtend r [FsErrorOp]} a )
+export runFsHost : {r : Row} -> {a : Type} -> ( () ->{ | EffLabel FsOp :: r} a ) ->{ | rowExtend r [FsErrorOp]} a
 runFsHost comp = joinEff (handleFsHostHost comp)
 
 -- | 内部：`runFsError` 的成功侧 `ret`——值包装成 `Ok`。

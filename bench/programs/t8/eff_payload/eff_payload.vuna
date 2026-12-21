@@ -12,7 +12,7 @@ newtype Span where
 effect span
   fun askSpan : Span -> Int
 
-loop : Nat -> Int -> (() ->{SpanOp} Int)
+loop : Nat -> Int ->{SpanOp} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   do

@@ -6,7 +6,7 @@ import Base.Data.Nat as Nat
 effect tick
   fun tick : Int -> Int
 
-loop : Nat -> Int -> (() ->{TickOp} Int)
+loop : Nat -> Int ->{TickOp} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   do
