@@ -87,7 +87,7 @@ export newtype FsErrorOpHandler a b where
   onFsErrorOpFsFail : FsError -> (a -> b) -> b
 
 -- | 抛出一个 fs 失败（由真实 handler 使用；想局部恢复的调用方 catch 它）。
-export fsFail : FsError ->{FsErrorOp | r} a
+export fsFail : FsError ->{FsErrorOp} a
 fsFail e = sendEffect (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (FsFail e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus` 的运行时实现）。
@@ -120,11 +120,11 @@ sortEntries : List String -> List String
 sortEntries xs = sortBy (\a, b => a <= b) (filter (\name => not (isDotEntry name)) xs)
 
 -- | 通过命名实例读整个文件为 String；带行 handler 走 `@vuna@host@tryReadFile` + 状态槽。
-export fsReadFile : String ->{FsOp | r} String
+export fsReadFile : String ->{FsOp} String
 fsReadFile p = readFile p
 
 -- | 通过命名实例按偏移读片段（`offset` 为负按 0；`length <= 0` 或越过 EOF 得空串）。
-export fsReadFileRange : String -> Int -> Int ->{FsOp | r} String
+export fsReadFileRange : String -> Int -> Int ->{FsOp} String
 fsReadFileRange p offset length = readFileRange p offset length
 
 -- | 预读窗口：小块游标一次读这么多，后续块从缓冲区切出，不逐块重开文件。
@@ -169,55 +169,55 @@ fsChunkStep (st@(path, off, chunk, buf, pos)) =
           in pure (Just (strSubstring 0 take s), (path, off + got, chunk, s, take))
 
 -- | 通过命名实例把整串写入文件，返回写入字节数（`Nat`）。
-export fsWriteFile : String -> String ->{FsOp | r} Nat
+export fsWriteFile : String -> String ->{FsOp} Nat
 fsWriteFile p s = writeFile p s
 
 -- | 通过命名实例原子写（写临时文件后 rename）：并发读者只会看到完整旧内容或完整新内容。
-export fsWriteFileAtomic : String -> String ->{FsOp | r} Int
+export fsWriteFileAtomic : String -> String ->{FsOp} Int
 fsWriteFileAtomic p s = writeFileAtomic p s
 
 -- | 通过命名实例列目录（真实 handler 按字符串排序；目录不存在时抛宿主异常）。
-export fsReadDir : String ->{FsOp | r} (List String)
+export fsReadDir : String ->{FsOp} (List String)
 fsReadDir p = readDir p
 
 -- | 通过命名实例判断是否目录（真实 handler 对不存在的路径抛宿主异常）。
-export fsIsDirectory : String ->{FsOp | r} Bool
+export fsIsDirectory : String ->{FsOp} Bool
 fsIsDirectory p = isDirectory p
 
 -- | 通过命名实例建目录（幂等，已存在时返回 0）。
-export fsMakeDir : String ->{FsOp | r} Int
+export fsMakeDir : String ->{FsOp} Int
 fsMakeDir p = makeDir p
 
 -- | 通过命名实例删文件（幂等，不存在时返回 0）。
-export fsRemoveFile : String ->{FsOp | r} Int
+export fsRemoveFile : String ->{FsOp} Int
 fsRemoveFile p = removeFile p
 
 -- | 通过命名实例判断路径是否存在（不存在返回 False，不抛异常）。
-export fsFileExists : String ->{FsOp | r} Bool
+export fsFileExists : String ->{FsOp} Bool
 fsFileExists p = fileExists p
 
 -- | 通过命名实例取 mtime（秒级）；取不到（不存在 / 权限）给 `Nothing`，不把「未知」伪装成 0。
-export fsFileMtime : String ->{FsOp | r} (Maybe Int)
+export fsFileMtime : String ->{FsOp} (Maybe Int)
 fsFileMtime p = fileMtime p
 
 -- | 通过命名实例取文件字节数（`Nat`）；取不到（不存在 / 权限）给 `Nothing`。
-export fsFileSize : String ->{FsOp | r} (Maybe Nat)
+export fsFileSize : String ->{FsOp} (Maybe Nat)
 fsFileSize p = fileSize p
 
 -- | 递归删除文件/目录树（不跟随符号链接；不存在也算成功）。
-export fsRemoveTree : String ->{FsOp | r} Int
+export fsRemoveTree : String ->{FsOp} Int
 fsRemoveTree p = removeTree p
 
 -- | 重命名（同文件系统；目标覆盖由宿主语义决定）。
-export fsRename : String -> String ->{FsOp | r} Int
+export fsRename : String -> String ->{FsOp} Int
 fsRename src dst = rename src dst
 
 -- | 建符号链接（target 是链接内容，link 是链接路径）。
-export fsSymlink : String -> String ->{FsOp | r} Int
+export fsSymlink : String -> String ->{FsOp} Int
 fsSymlink target link = symlink target link
 
 -- | 原子建目录：成功 `True`，已存在 `False`，其它失败按 typed error。
-export fsMakeDirExclusive : String ->{FsOp | r} Bool
+export fsMakeDirExclusive : String ->{FsOp} Bool
 fsMakeDirExclusive p = makeDirExclusive p
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `FsOp`。

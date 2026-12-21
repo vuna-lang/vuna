@@ -31,10 +31,50 @@ expandEffects prefix (d :: rest) =
 canonicalName : String -> String -> String
 canonicalName prefix name = if prefix == "" then name else "${prefix}.${name}"
 
+-- | effect 名别名是否与操作 sender 重名（`effect tick` + `fun tick` 时两者同占值命名空间，
+-- 不能同时声明；这类 effect 仍可用展开族名 `TickOp` 书写行）。
+export effectAliasCollides : String -> List EffOp -> Bool
+effectAliasCollides name ops = memName name (map effOpName ops)
+
 -- | 一个 effect 的完整展开：族声明 + per-op handler 记录 + 每个操作的签名与子句（源码顺序）。
+-- 别名只在不与 sender 重名时生成，避免同名值定义冲突。
 expandEffectDecl : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
 expandEffectDecl prefix name params ops ref =
-  append [familyDecl name params ops ref, handlerRecordDecl name params ops ref] (concatMap (senderDecls prefix name params) ops)
+  append
+    (append
+      [familyDecl name params ops ref, handlerRecordDecl name params ops ref]
+      (if effectAliasCollides name ops then [] else [effectAliasSig name params ref, effectAliasFun name params ref]))
+    (concatMap (senderDecls prefix name params) ops)
+
+-- | 效应名在类型 / 效应行中的别名：`effect console` → `console : Type -> Type`，
+-- `console = ConsoleOp`；参数化效应 `effect state(s : Type)` → `state : Type -> Type -> Type`，
+-- `state s = StateOp s`。类型层定义按 delta 展开，因此 `{console}` / `{state Int}` 与
+-- 展开类型 `EffLabel ConsoleOp` / `EffLabel (StateOp Int)` 定义性相等。
+effectAliasKindExpr : List String -> NodeRef -> Expr
+effectAliasKindExpr params r =
+  foldAliasKind (length params + 1) r
+
+foldAliasKind : Int -> NodeRef -> Expr
+foldAliasKind n r =
+  if n <= 0 then EVar "Type" r else mkArrow (EVar "Type" r) (foldAliasKind (n - 1) r) r
+
+effectAliasSig : String -> List String -> NodeRef -> Decl
+effectAliasSig name params ref =
+  let
+    r = detachedNodeRef (nodeRefSpan ref)
+  in DSig name [] (effectAliasKindExpr params r) r
+
+effectAliasFun : String -> List String -> NodeRef -> Decl
+effectAliasFun name params ref =
+  let
+    r = detachedNodeRef (nodeRefSpan ref)
+    pats = map (\p => PVar p r) params
+    body = foldAppTerm (EVar (effectFamilyName name) r) (map (\p => EVar p r) params) r
+  in DFun name pats body r
+
+foldAppTerm : Expr -> List Expr -> NodeRef -> Expr
+foldAppTerm f [] _ = f
+foldAppTerm f (a :: rest) r = foldAppTerm (EApp f [a] r) rest r
 
 -- | per-op handler 记录：每个 op 一个字段，续延域直接是该 op 声明的结果类型。
 -- 字段名用 `on<族短名><构造子短名>`，避免与构造子/顶层名或同模块另一 effect 的字段冲突。
@@ -43,9 +83,23 @@ handlerRecordDecl name params ops ref =
   let
     r = detachedNodeRef (nodeRefSpan ref)
     family = effectFamilyName name
-    resultParam = handlerResultParam params
+    resultBase = handlerResultParam params
+    resultParam = resultBase ++ "__kind__" ++ opKindTagsGo ops
     fields = map (handlerField family resultParam) ops
   in DRecord (effectHandlerName name) (append (map (\p => bareRecordParam p) params) [bareRecordParam resultParam]) fields [] False False Nothing r
+
+-- | op kind 的紧凑编码（写进 handler 记录的 answer 类型参数名，供精化器交叉校验）。
+opKindTagsGo : List EffOp -> String
+opKindTagsGo [] = ""
+opKindTagsGo (op :: rest) = effectOpKindTag op ++ opKindTagsGo rest
+
+effectOpKindTag : EffOp -> String
+effectOpKindTag op =
+  case effOpKind op of
+    EffOpFun => "f"
+    EffOpCtl => "c"
+    EffOpVal => "v"
+    EffOpFinalCtl => "x"
 
 -- | handler 记录的最后类型参数：handler 结果类型 `b`（避开 effect 已用的参数名）。
 handlerResultParam : List String -> String
@@ -60,17 +114,32 @@ handlerResultParam params =
     "b3"
 
 -- | 一个 op 对应的 handler 记录字段：`<args> -> (<结果类型> -> b) -> b`。
+-- | 操作参数的箭头链：`val` 是零参值操作，整个声明类型都是结果类型；
+-- 其余种类把前导箭头拆成参数与结果。
+opArgsResult : EffOp -> (List Expr, Expr)
+opArgsResult op =
+  case effOpKind op of
+    EffOpVal => ([], effOpType op)
+    _ => splitArrows (effOpType op)
+
 handlerField : String -> String -> EffOp -> FieldDecl
 handlerField family resultParam op =
   let
     r = detachedNodeRef $ nodeRefSpan $ effOpRef op
-    parts = splitArrows (effOpType op)
+    parts = opArgsResult op
     args = firstOf parts
     res = secondOf parts
     b = EVar resultParam r
-    cont = mkArrow res b r
-    body = mkArrow cont b r
-    ty = foldArrows args body r
+    ty =
+      case effOpKind op of
+        EffOpFun => foldArrows args res r
+        EffOpVal => res
+        EffOpCtl =>
+          let
+            cont = mkArrow res b r
+            body = mkArrow cont b r
+          in foldArrows args body r
+        EffOpFinalCtl => foldArrows args b r
     fieldName2 = effectHandlerFieldName family (effectCtorName (effOpName op))
   in FieldDecl fieldName2 ty r
 
@@ -88,7 +157,7 @@ familyCtor : String -> List String -> EffOp -> Ctor
 familyCtor family params op =
   let
     r = detachedNodeRef $ nodeRefSpan $ effOpRef op
-    parts = splitArrows (effOpType op)
+    parts = opArgsResult op
     args = firstOf parts
     res = secondOf parts
     famRes = EApp (applyParamsExpr (EVar family r) params r) [res] r
@@ -101,24 +170,23 @@ applyParamsExpr e [] _ = e
 applyParamsExpr e (p :: rest) r =
   applyParamsExpr (EApp e [EVar p r] r) rest r
 
--- | 一个操作的 sender：`<op> : {params…} -> {r} -> args ->{EffLabel (<Family> params…) | r} R`。
--- 直接风格动作边界：最后一个箭头携带效应行，无参数操作是零参箭头行。
+-- | 一个操作的 sender：`<op> : {params…} -> args ->{EffLabel (<Family> params…)} R`。
+-- 具体效应函数默认闭行；调用点通过行包含 / 行提升适配更大的行。无参数操作是
+-- 零参效应函数 `() ->{...} R`（展开式 `@vuna@arrow@row` 由类型检查器统一构造）。
 senderDecls : String -> String -> List String -> EffOp -> List Decl
 senderDecls prefix effectName params op =
   let
     r = detachedNodeRef $ nodeRefSpan $ effOpRef op
     family = effectFamilyName effectName
     name = effOpName op
-    parts = splitArrows (effOpType op)
+    parts = opArgsResult op
     args = firstOf parts
     res = secondOf parts
-    rv = EVar "r" r
     labelArg = applyParamsExpr (EVar family r) params r
     labelTy = EApp (EVar "EffLabel" r) [labelArg] r
-    rowTail = EApp (EVar (reservedText RsListCons) r) [labelTy, rv] r
+    rowTail = EApp (EVar (reservedText RsListCons) r) [labelTy, EVar (reservedText RsListNil) r] r
     result = foldArrowsRow args rowTail res r
-    sigR = EPi "r" True Nothing (EVar "Row" r) result r
-    sigTy = wrapEffectParams params sigR r
+    sigTy = wrapEffectParams params result r
     argNames = argNameList args 0
     pats = map (\n => PVar n r) argNames
     ctor = ctorApp (effectCtorName name) argNames r

@@ -27,6 +27,7 @@ import Vunac.Elab.Term.Support
 import Vunac.Frontend.Ast
 import Vunac.Frontend.Name
 import Vunac.Frontend.AstWeight
+import Vunac.Frontend.AstWalk
 
 -- 规范形分支的单一精化入口。分支可达性统一问 `branchAfterUnify`（与覆盖率的
 -- `branchVerdict` 用同一个判据）：不可达分支在精化分支体**之前**就报稳定诊断；可达分支
@@ -1270,16 +1271,22 @@ handleFirstClauseFamily ec ((pat, _) :: _) = handleClauseFamilyOfPat ec pat
 -- （缺失 / 未知 / 重复 / 字段类型），通过后再走既有 `opH + case` 降级与运行时路径。
 -- 没有记录的手工 data op 族不再支持 `handle` 子句语法。
 data ProvidedClause : Type where
-  ProvidedClause : String -> Span -> Expr -> ProvidedClause
+  ProvidedClause : String -> Span -> String -> String -> Expr -> ProvidedClause
 
 providedNameOf : ProvidedClause -> String
-providedNameOf (ProvidedClause n _ _) = n
+providedNameOf (ProvidedClause n _ _ _ _) = n
 
 providedSpanOf : ProvidedClause -> Span
-providedSpanOf (ProvidedClause _ sp _) = sp
+providedSpanOf (ProvidedClause _ sp _ _ _) = sp
+
+providedCtorOf : ProvidedClause -> String
+providedCtorOf (ProvidedClause _ _ c _ _) = c
+
+providedKindOf : ProvidedClause -> String
+providedKindOf (ProvidedClause _ _ _ k _) = k
 
 providedExprOf : ProvidedClause -> Expr
-providedExprOf (ProvidedClause _ _ e) = e
+providedExprOf (ProvidedClause _ _ _ _ e) = e
 
 thirdLambdaBinder : List (String, Span) -> Maybe (String, Span)
 thirdLambdaBinder (_ :: _ :: third :: _) = Just third
@@ -1299,14 +1306,6 @@ firstClauseFamilyOfAlts ec (alt :: rest) =
 providedArgBinderName : Int -> String
 providedArgBinderName i = "@vuna@handle@arg" ++ strFromInt i
 
--- | 把子句模式的实参模式拆成 λ binder + 必要的 case 匹配；支持嵌套模式。
-providedFieldLam : String -> List Pat -> Span -> Expr -> Expr
-providedFieldLam kName args sp body =
-  let
-    binders = argBinders args 0
-    lamParams = append (map (\b => (firstOf b, spanEmpty)) binders) [(kName, spanEmpty)]
-  in ELam lamParams (wrapArgCases sp binders body) (detachedNodeRef sp)
-
 argBinders : List Pat -> Int -> List (String, Pat)
 argBinders [] _ = []
 argBinders (p :: rest) i = (providedArgBinderName i, p) :: argBinders rest (i + 1)
@@ -1318,6 +1317,50 @@ wrapArgCases sp ((binder, pat) :: rest) body =
     ref = detachedNodeRef sp
   in ECase (EVar binder ref) [Alt pat (wrapArgCases sp rest body) ref] ref
 
+-- | 声明种类对应的 handler 记录字段表达式形状：
+-- `fun` / `final ctl` 不暴露 `k`；零参操作直接给结果；`val` 是零参值；`ctl` 显式带续延形参。
+providedFieldLamNoK : List Pat -> Span -> Expr -> Expr
+providedFieldLamNoK [] _ body = body
+providedFieldLamNoK args sp body =
+  let
+    binders = argBinders args 0
+    lamParams = map (\b => (firstOf b, spanEmpty)) binders
+  in ELam lamParams (wrapArgCases sp binders body) (detachedNodeRef sp)
+
+providedFieldLam : String -> List Pat -> Span -> Expr -> Expr
+providedFieldLam kName args sp body =
+  let
+    binders = argBinders args 0
+    lamParams = append (map (\b => (firstOf b, spanEmpty)) binders) [(kName, spanEmpty)]
+  in ELam lamParams (wrapArgCases sp binders body) (detachedNodeRef sp)
+
+clauseMarkerOf : Expr -> Maybe (String, Expr)
+clauseMarkerOf (EApp (EVar name _) [inner] _) =
+  case classify name of
+    Just (RsClauseKind kind) => Just (kind, inner)
+    _ => Nothing
+clauseMarkerOf _ = Nothing
+
+-- | 从合成 op λ 的子句体里取出种类与用户写出的体：
+-- `fun`/`val` 在运行时被公共续延包成 `k (marker body)`；`ctl`/`final ctl` 直接是 `marker body`。
+extractClauseMarker : String -> Expr -> Maybe (String, Expr)
+extractClauseMarker kName body =
+  case clauseMarkerOf body of
+    Just p => Just p
+    Nothing =>
+      case body of
+        EApp (EVar n _) [inner] _ =>
+          if n == kName then clauseMarkerOf inner else Nothing
+        _ => Nothing
+
+clauseFieldExpr : String -> String -> List Pat -> Span -> Expr -> Expr
+clauseFieldExpr kind kName args sp body =
+  case kind of
+    "fun" => providedFieldLamNoK args sp body
+    "val" => wrapArgCases sp (argBinders args 0) body
+    "ctl" => providedFieldLam kName args sp body
+    _ => providedFieldLamNoK args sp body
+
 providedClauseOfAlt : Ec -> String -> Alt -> Maybe ProvidedClause
 providedClauseOfAlt ec kName alt =
   case alt.altPat of
@@ -1327,8 +1370,14 @@ providedClauseOfAlt ec kName alt =
         Just ctorFam =>
           let
             fieldName = effectHandlerFieldName (lastSeg ctorFam) (lastSeg cname)
-            fieldLam = providedFieldLam kName args (nodeRefSpan psp) alt.altBody
-          in Just (ProvidedClause fieldName (nodeRefSpan psp) fieldLam)
+          in case extractClauseMarker kName alt.altBody of
+               Nothing => Nothing
+               Just p =>
+                 let
+                   kind = firstOf p
+                   rawBody = secondOf p
+                   fieldExpr = clauseFieldExpr kind kName args (nodeRefSpan psp) rawBody
+                 in Just (ProvidedClause fieldName (nodeRefSpan psp) cname kind fieldExpr)
     _ => Nothing
 
 providedClausesOfAlts : Ec -> String -> List Alt -> Maybe (List ProvidedClause)
@@ -1374,6 +1423,65 @@ checkUnknownProvided fieldNames clauses =
       else
         tcErr1 (providedSpanOf c) (RecordUnknownField (providedNameOf c)) (providedNameOf c)
 
+lastParamName : List (String, Rig) -> String
+lastParamName [] = ""
+lastParamName [(n, _)] = n
+lastParamName (_ :: rest) = lastParamName rest
+
+ctorIndexByName : String -> List DtCtor -> Maybe Int
+ctorIndexByName cname ctors = ctorIndexGo 0 (lastSeg cname) ctors
+
+ctorIndexGo : Int -> String -> List DtCtor -> Maybe Int
+ctorIndexGo _ _ [] = Nothing
+ctorIndexGo i short (c :: rest) =
+  if lastSeg (dtCtorName c) == short then Just i else ctorIndexGo (i + 1) short rest
+
+kindCharName : Int -> Maybe String
+kindCharName c =
+  if c == 102 then
+    Just "fun"
+  else if c == 99 then
+    Just "ctl"
+  else if c == 118 then
+    Just "val"
+  else if c == 120 then
+    Just "finalctl"
+  else
+    Nothing
+
+-- | 从生成的 handler 记录参数名里的种类串取 op 的声明 kind（顺序与 op 族构造子一致）。
+declaredClauseKindOf : Ec -> String -> String -> String -> Maybe String
+declaredClauseKindOf ec famCanon handlerName cname =
+  case dtDataLookupEc ec famCanon of
+    Nothing => Nothing
+    Just opdd =>
+      case ctorIndexByName cname (dtDataCtors opdd) of
+        Nothing => Nothing
+        Just idx =>
+          case dtDataLookupEc ec handlerName of
+            Nothing => Nothing
+            Just rdd =>
+              let
+                pname = lastParamName (dtDataParams rdd)
+                parts = split "__kind__" pname
+              in case parts of
+                   [_, tags] =>
+                     if idx < strLength tags then kindCharName (strAt tags idx) else Nothing
+                   _ => Nothing
+
+checkClauseKinds : Ec -> String -> String -> List ProvidedClause -> Check Unit
+checkClauseKinds ec famCanon handlerName clauses =
+  case clauses of
+    [] => OkC MkUnit
+    c :: rest =>
+      case declaredClauseKindOf ec famCanon handlerName (providedCtorOf c) of
+        Nothing => checkClauseKinds ec famCanon handlerName rest
+        Just declared =>
+          if declared == providedKindOf c then
+            checkClauseKinds ec famCanon handlerName rest
+          else
+            tcErr3 (providedSpanOf c) (EffectClauseKindMismatch (lastSeg (providedCtorOf c)) declared (providedKindOf c)) (lastSeg (providedCtorOf c)) declared (providedKindOf c)
+
 validatePerOpHandlerFuel : Int -> List (String, Term) -> Ctx -> Ec -> Span -> Expr -> Check Unit
 validatePerOpHandlerFuel fuel globals ctx ec sp opH =
   if fuel <= 0 then
@@ -1405,12 +1513,14 @@ validatePerOpHandlerFuel fuel globals ctx ec sp opH =
                                   fieldNames = map dtFieldName fieldMetas
                                 in Vunac.Common.Check.bind (checkUnknownProvided fieldNames clauses) (
                                     \_ =>
-                                      Vunac.Common.Check.bind (recordFieldExprs fieldMetas clauses sp) (
+                                      Vunac.Common.Check.bind (checkClauseKinds ec famCanon handlerName clauses) (
+                                        \_ => Vunac.Common.Check.bind (recordFieldExprs fieldMetas clauses sp) (
                                           \fieldExprs =>
                                             Vunac.Common.Check.bind
                                               (inferEFuel (fuel - 1) globals ctx ec (EApp (EVar rdd.dtDataName (detachedNodeRef sp)) fieldExprs (detachedNodeRef sp)))
                                               (\_ => OkC MkUnit)
                                         )
+                                      )
                                   )
       _ => OkC MkUnit
 
@@ -1517,6 +1627,19 @@ opFamilyArityOf globals ec canon sp =
         Nothing => tcErr1 sp (EffResFamilyMissing canon) canon
         Just k => OkC k
 
+-- | 去掉 parser 写在子句体上的种类标记（校验完成后，统一 opH / 续延协议只看原表达式）。
+stripClauseMarkers : Int -> Expr -> Check Expr
+stripClauseMarkers fuel e =
+  if fuel <= 0 then
+    OkC e
+  else
+    case e of
+      EApp (EVar name _) [inner] _ =>
+        case classify name of
+          Just (RsClauseKind _) => stripClauseMarkers (fuel - 1) inner
+          _ => mapExpr (stripClauseMarkers (fuel - 1)) e
+      _ => mapExpr (stripClauseMarkers (fuel - 1)) e
+
 -- | 从 handle 标记构造降级调用；`target` 选版本（默认 / 带 tag 两种标记形态共用）。
 handleCallExprWith : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleTarget -> Check Expr
 handleCallExprWith globals ec expr sp target =
@@ -1529,7 +1652,13 @@ handleCallExprWith globals ec expr sp target =
               \fam =>
                 case perfFamilyOfCanonical fam of
                   Nothing => tcErr1 (nodeRefSpan sp) (EffResFamilyMissing fam) fam
-                  Just (PerfFamily canon _ _) => Vunac.Common.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (\k => OkC (handleCall target tagM canon k comp ret opH sp))
+                  Just (PerfFamily canon _ _) =>
+                    Vunac.Common.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (
+                      \k =>
+                        Vunac.Common.Check.bind (stripClauseMarkers 100000 opH) (
+                          \opH2 => OkC (handleCall target tagM canon k comp ret opH2 sp)
+                        )
+                    )
             )
         _ => icInternal "malformed handle marker"
 
@@ -2607,7 +2736,6 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                 domVal = evalCtx ctx domTerm
                 isTypeDom = isTypeDomain domVal
                 isLinDom = isLinearType ec domVal
-                _lvl = ctxDepth ctx
                 ctx2 = ctxBind name domTerm ctx
                 badQty =
                   case qty of
@@ -2630,9 +2758,7 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
                             piRig = if isLinDom then Rig1 else if implicit then implicitBinderRig ec domVal else rigOfQty False isTypeDom qty
                           in case effRow of
                             Nothing =>
-                              -- 零参箭头行余域已折成隐藏动作类型 `Action`（见 checkPiCodFuel）。
                               OkC (TPi name implicit piRig rowTerm domTerm codTerm, VType (levelMax domSort codSort), ec2)
-                            -- `Action : Row -> Type -> Type` 落在 `Type 0`；行项在 binder 内要下移一位。
                             Just r =>
                               if levelEq codSort levelZero then
                                 Vunac.Common.Check.bind (checkEffRowValue ec2 sp (evalCtx ctx r)) (
@@ -2647,7 +2773,7 @@ inferPiRowFuel fuel globals ctx ec name implicit qty rowTerm effRow dom cod sp =
       )
 
 -- | 匿名箭头：codomain 上的 `@vuna@arrow@row` 标记给出效应行；没有标记时是普通 Pi。
--- `() ->{r} a` 是动作值边界：统一构造为隐藏的动作类型 `Action r a`（源码不写类型名）。
+-- 空行 `{}` 与不写效应行等价（普通 Pi，含 `() ->{} a`）。非空零参箭头行保留动作值边界。
 inferArrowFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
 inferArrowFuel fuel globals ctx ec dom cod sp =
   case arrowRowParts cod of
@@ -5512,10 +5638,44 @@ bareLabelParts ec v =
         Nothing
     _ => Nothing
 
+uncapitalizeFirst : String -> String
+uncapitalizeFirst s =
+  if strLength s <= 0 then
+    s
+  else
+    let
+      c = strAt s 0
+    in if c >= 65 && c <= 90 then
+         strPack ((c + 32) :: strUnpack (strSubstring 1 (strLength s - 1) s))
+       else
+         s
+
+-- | op 族名（`ConsoleOp` / `StateOp`）展示为 effect 名（`console` / `state`）；
+-- 参数化族带实参时按 `state Nat` 形式展示。非 `Op` 后缀保留原标签文本。
+effectLabelTextOf : Ec -> Value -> String
+effectLabelTextOf ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) =>
+      let
+        short = shortGlobalName g
+        n = strLength short
+      in if n > 2 && endsWith "Op" short then
+           lowercaseFirst (strSubstring 0 (n - 2) short) ++ labelArgsSuffix sp
+         else
+           rowLabelText ec v
+    _ => rowLabelText ec v
+
+lowercaseFirst : String -> String
+lowercaseFirst = uncapitalizeFirst
+
+labelArgsSuffix : List Value -> String
+labelArgsSuffix [] = ""
+labelArgsSuffix (a :: rest) = " " ++ showValueAt 6 a ++ labelArgsSuffix rest
+
 rowEntryTextOf : Ec -> Value -> String
 rowEntryTextOf ec label =
   case bareLabelParts ec label of
-    Just e => rowLabelText ec e
+    Just e => effectLabelTextOf ec e
     Nothing => rowLabelText ec label
 
 -- | 具体行里的标签列表；遇到未解元变量/未知形态返回 Nothing（不猜）。
@@ -5808,17 +5968,36 @@ sameLabelValue ec a b =
     _ => False
 
 -- 行包含：`actual ⊆ expected`。实际行必须是闭行（开放尾里可能还有条目，不能判包含）。
-rowSubValue : Ec -> Int -> Value -> Value -> Bool
-rowSubValue ec fuel actual expected =
+-- 逐条用 conv 匹配（允许求解 effect 参数等元变量，如 `state ?s` 对 `state Int`）。
+matchRowEntriesSub : Int -> Ec -> List Value -> List Value -> Maybe Ec
+matchRowEntriesSub depth ec actuals expecteds =
+  case actuals of
+    [] => Just ec
+    a :: rest =>
+      case matchExpectedEntry depth ec a expecteds of
+        Nothing => Nothing
+        Just ec2 => matchRowEntriesSub depth ec2 rest expecteds
+
+matchExpectedEntry : Int -> Ec -> Value -> List Value -> Maybe Ec
+matchExpectedEntry depth ec a expecteds =
+  case expecteds of
+    [] => Nothing
+    e :: rest =>
+      case convEc ec depth a e of
+        OkC ec2 => Just ec2
+        ErrC _ => matchExpectedEntry depth ec a rest
+
+rowSubValueEc : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
+rowSubValueEc fuel depth ec actual expected =
   case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel actual of
     Just sa =>
       case rowTail sa of
         RowClosed =>
           case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expected of
-            Just se => rowSubsetBy (sameLabelValue ec) (rowEntries sa) (rowEntries se)
-            Nothing => False
-        RowOpen _ => False
-    Nothing => False
+            Just se => matchRowEntriesSub depth ec (rowEntries sa) (rowEntries se)
+            Nothing => Nothing
+        RowOpen _ => Nothing
+    Nothing => Nothing
 
 -- | 行子集提升：`actual : () ->{r} a` 用在期望 `() ->{s} a` 的位置，`r` 闭合且 `r ⊆ s` 时
 -- 直接返回项（行擦除，运行时恒等）。开放的实际行不提升。
@@ -5832,7 +6011,49 @@ tryRowSubsume depth ec expected actual =
         Just q =>
           case convEc ec depth (secondOf p) (secondOf q) of
             ErrC _ => Nothing
-            OkC ec2 => if rowSubValue ec2 64 (firstOf q) (firstOf p) then Just ec2 else Nothing
+            OkC ec2 => rowSubValueEc 64 depth ec2 (firstOf q) (firstOf p)
+
+-- | 函数类型的行子类型：闭行函数（实际效应行是期望行的子集）可用于期望更大行的上下文。
+-- 行在运行时擦除，只做类型层接受；Pi 余域递归应用同一规则，处理高阶回调。
+tryPiRowSubsume : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
+tryPiRowSubsume fuel depth ec expected actual =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec expected of
+      VPi en ei _ erow edom eclo =>
+        case forceVal ec actual of
+          VPi _ ai _ arow adom aclo =>
+            if ei /= ai then
+              Nothing
+            else
+              let
+                domConv =
+                  case convEc ec depth edom adom of
+                    OkC ecD => Just ecD
+                    ErrC _ => tryEmptyUnitEquiv depth ec edom adom
+              in case domConv of
+                Nothing => Nothing
+                Just ec1 =>
+                  case rowSubValueEc 64 depth ec1 arow erow of
+                    Nothing => Nothing
+                    Just ecR =>
+                      let
+                        v = freshVar en depth
+                      in tryPiRowSubsumeValue (fuel - 1) (depth + 1) ecR (applyClosure eclo v) (applyClosure aclo v)
+          _ => Nothing
+      _ => Nothing
+
+tryPiRowSubsumeValue : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
+tryPiRowSubsumeValue fuel depth ec expected actual =
+  case forceVal ec expected of
+    VPi _ _ _ _ _ _ =>
+      case forceVal ec actual of
+        VPi _ _ _ _ _ _ => tryPiRowSubsume fuel depth ec expected actual
+        _ => Nothing
+    _ => case convEc ec depth expected actual of
+           ErrC _ => tryEmptyUnitEquiv depth ec expected actual
+           OkC ec2 => Just ec2
 
 -- | 结构记录 check 方向的宽度子类型 coercion：实际闭行字段集 ⊇ 期望闭行字段集时，
 -- 构造一个按期望布局重排的新记录（每字段从实际对象投影；用单参数 λ 保证实参只求值一次）。
@@ -5885,6 +6106,51 @@ tryStructSubsume ctx ec expected actual term =
                 _ => Nothing
             _ => Nothing
 
+-- | 空行零参箭头 `() ->{} a`（内部动作值）与普通零参纯函数 `() -> a` 的类型等价。
+-- 两者运行时都是接收一个 dummy Unit 的一元函数，项不变即可互换。
+isUnitValueImpl : Ec -> Value -> Bool
+isUnitValueImpl ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g _) => g == unitTypeName
+    _ => False
+
+isUnitPurePi : Int -> Ec -> Value -> Maybe Value
+isUnitPurePi depth ec v =
+  case forceVal ec v of
+    VPi _ False _ row dom clo =>
+      if isUnitValueImpl ec dom && isNilRowValueDirect (forceVal ec row) then
+        Just (applyClosure clo (freshVar "_" depth))
+      else Nothing
+    _ => Nothing
+
+tryEmptyUnitEquiv : Int -> Ec -> Value -> Value -> Maybe Ec
+tryEmptyUnitEquiv depth ec expected actual =
+  let
+    pe = isUnitPurePi depth ec expected
+    pa = isUnitPurePi depth ec actual
+  in case pe of
+       Just eCod =>
+         case effRowAndResult (forceVal ec actual) of
+           Just p =>
+             if isNilRowValueDirect (forceVal ec (firstOf p)) then
+               case convEc ec depth eCod (secondOf p) of
+                 OkC ec2 => Just ec2
+                 ErrC _ => Nothing
+             else Nothing
+           Nothing => Nothing
+       Nothing =>
+         case pa of
+           Just aCod =>
+             case effRowAndResult (forceVal ec expected) of
+               Just p =>
+                 if isNilRowValueDirect (forceVal ec (firstOf p)) then
+                   case convEc ec depth (secondOf p) aCod of
+                     OkC ec2 => Just ec2
+                     ErrC _ => Nothing
+                 else Nothing
+               Nothing => Nothing
+           Nothing => Nothing
+
 export checkByInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkByInferFuel fuel globals ctx ec expr expected =
   if fuel <= 0 then
@@ -5904,14 +6170,20 @@ checkByInferFuel fuel globals ctx ec expr expected =
                     case tryRowSubsume (ctxDepth ctx) ec1 expected actual of
                       Just ec2 => OkC (term, resolveDictGoals globals ec2)
                       Nothing =>
-                        case unhandledEffectLabel ec1 expected actual of
-                          Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
+                        case tryPiRowSubsume 64 (ctxDepth ctx) ec1 expected actual of
+                          Just ec2 => OkC (term, resolveDictGoals globals ec2)
                           Nothing =>
-                            case effectRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
-                              Just p =>
-                                onErrDiag (\d => withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d)) $
-                                  tcErr2 (exprSpan expr) (EffectRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
-                              Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
+                            case tryEmptyUnitEquiv (ctxDepth ctx) ec1 expected actual of
+                              Just ec2 => OkC (term, resolveDictGoals globals ec2)
+                              Nothing =>
+                                case unhandledEffectLabel ec1 expected actual of
+                                  Just labels => onErrDiag (\d => withEffectLabels labels (withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d))) $ tcErr1 (exprSpan expr) (UnhandledEffects (joinEffectLabels labels)) $ joinEffectLabels labels
+                                  Nothing =>
+                                    case effectRowMismatch ec1 (ctxDepth ctx) 64 expected actual of
+                                      Just p =>
+                                        onErrDiag (\d => withField (FieldEffect "actual: ${showValue actual}") (withField (FieldEffect "expected: ${showValue expected}") d)) $
+                                          tcErr2 (exprSpan expr) (EffectRowMismatch (firstOf p) (secondOf p)) (firstOf p) (secondOf p)
+                                      Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
 -- | 推断位置的 λ：用元变量承接参数域与结果类型，借 checking 路径按 direct style
@@ -6170,7 +6442,24 @@ checkTypeFuel fuel globals ctx ec expr =
       -- 族应用在类型位置按该名字在类型命名空间里的 kind 应用（`Pair` 这类与族同名的构造子
       -- 不能在类型位置被当成值构造子）。`->` / `Type` 是内建形式，仍走常规推断。
       EApp (EVar name sp) args asp =>
-        if name == "->" || name == "Type" then
+        if name == reservedText RsArrowRow then
+          case args of
+            [rowExpr, body] =>
+              Vunac.Common.Check.bind (elabArrowRowFuel (fuel - 1) globals ctx ec rowExpr body) (
+                  \p =>
+                    case p of
+                      (rowTerm, ec1) =>
+                        Vunac.Common.Check.bind (checkTypeFuel (fuel - 1) globals ctx ec1 body) (
+                            \pt =>
+                              case pt of
+                                (bodyTerm, bodySort, ec2) =>
+                                  if levelEq bodySort levelZero then
+                                    OkC (TApp (TApp (TGlobal actionTypeName) rowTerm Rig0 (nodeRefSpan asp)) bodyTerm Rig0 (nodeRefSpan asp), levelZero, ec2)
+                                  else tcTypeMismatch (nodeRefSpan asp) (showValue (VType levelZero)) (showValue (VType bodySort))
+                          )
+                )
+            _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+        else if name == "->" || name == "Type" then
           checkTypeInferFuel (fuel - 1) globals ctx ec expr
         else
           case ctxLookup (name) ctx of

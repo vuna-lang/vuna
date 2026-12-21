@@ -27,17 +27,17 @@ seedStorage : {n : Nat} -> {a : Type} -> Vec n a -> MutVec n a
 seedStorage seed = MkMutVec (@vuna@prim_marrFromArray (@vuna@prim_vecToArray seed))
 
 -- | 分配一个内容来自种子 `Vec n a` 的向量。
-export new : {n : Nat} -> {a : Type} -> Vec n a ->{MutOp | r} (MutVec n a)
+export new : {n : Nat} -> {a : Type} -> Vec n a ->{MutOp} (MutVec n a)
 new seed = pure (seedStorage seed)
 
 -- | 按 `Fin n` 读元素。
-export get : {n : Nat} -> {a : Type} -> MutVec n a -> Fin n ->{MutOp | r} a
+export get : {n : Nat} -> {a : Type} -> MutVec n a -> Fin n ->{MutOp} a
 get m i =
   case m of
     MkMutVec arr => Kernel.raise (@vuna@prim_marrGet arr (natToInt (finToNat i)))
 
 -- | 按 `Fin n` 原地写元素。
-export set : {n : Nat} -> {a : Type} -> MutVec n a -> Fin n -> a ->{MutOp | r} Unit
+export set : {n : Nat} -> {a : Type} -> MutVec n a -> Fin n -> a ->{MutOp} Unit
 set m i v =
   case m of
     MkMutVec arr =>
@@ -46,13 +46,13 @@ set m i v =
       in MkUnit
 
 -- | 向量长度（运行时从存储读出）。
-export size : {n : Nat} -> {a : Type} -> MutVec n a ->{MutOp | r} Nat
+export size : {n : Nat} -> {a : Type} -> MutVec n a ->{MutOp} Nat
 size m =
   case m of
     MkMutVec arr => pure (natFromInt (@vuna@prim_marrLen arr))
 
 -- | 把当前内容复制成 `Vec n a`（单次数组拷贝；快照与后续写入互不影响）。
-export toVec : {n : Nat} -> {a : Type} -> MutVec n a ->{MutOp | r} (Vec n a)
+export toVec : {n : Nat} -> {a : Type} -> MutVec n a ->{MutOp} (Vec n a)
 toVec m =
   case m of
     MkMutVec arr => pure (@vuna@prim_vecFromArray (@vuna@prim_marrToArray arr))

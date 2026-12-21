@@ -15,11 +15,11 @@ export effect clock
   fun sleepMicros : Int -> Int
 
 -- | 通过命名实例读当前时间戳（微秒）。
-export clockNow : () ->{ClockOp | r} Int
+export clockNow : () ->{ClockOp} Int
 clockNow = now
 
 -- | 通过命名实例睡 `us` 微秒；真实 handler 走编译器原生 `@vuna@prim_eff_sleep`（阻塞睡眠，不是忙等）。
-export clockSleepMicros : Int ->{ClockOp | r} Int
+export clockSleepMicros : Int ->{ClockOp} Int
 clockSleepMicros us = sleepMicros us
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ClockOp`。

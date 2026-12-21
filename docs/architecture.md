@@ -41,14 +41,17 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 
 ## 运行时与效应
 
-动作类型统一写作箭头行 `() ->{r} a`，入口接受 `main : () ->{r} a`（`{io}` 是宿主能力
-行缩写）。`() ->{} a` 是纯动作；内部可变状态用 `MutOp` 标记行。
+效应函数类型统一写作箭头行 `A ->{r} B`（含零参 `() ->{r} a`）；省略行与空行 `{}` 都是
+纯函数。入口接受 `main : () ->{r} a`（`{io}` 是宿主能力行缩写）；内部可变状态用 `MutOp`
+标记行。效应行直接写 effect 名（`{console}` / `{state Int}`），解析到结果索引族与
+`EffLabel`；生成 sender 与具体效应函数默认闭行，调用点通过行推断与闭行提升适配。handler
+`handle` / `with` / `handler` 统一接受 `fun` / `val` / `ctl` / `final ctl`，声明 op kind 与
+子句 kind 交叉校验，handler 记录字段类型按 kind 区分是否暴露续延。
 宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，只有 Base handler 能关闭；用户面是
 `Base.Effect.*` 标签 + handler。native 运行时带单线程 fiber 调度器与 GC。
-动作值在 IR 里是 thunk λ（`IrLamThunk`），动作类型用 `IrTyAction` 标注，不再保留
-`Action` / `MkAction` 数据包装；源码动作壳与实例由编译器内建注入 Prelude（不在 Prelude
-源文件中声明），源码层动作内核组合子迁到 `Base.Effect.Kernel`；返回动作的内建原语以
-`IrEffThunk` 标记原语 arity。
+内部动作表示已内建化在编译器内（Prelude 源码不再声明 `Action` / `MkAction` 壳且不对外
+导出，只保留内建隐藏壳；Base/Test 表面只写箭头行）；IR 里动作值仍是 thunk λ（`IrLamThunk`），动作类型用 `IrTyAction` 标注，返回
+动作的内建原语以 `IrEffThunk` 标记原语 arity。
 native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态 handler / evidence
 绑定，`DirectEffect` 再把可证明的 tail-resumptive / abort handler 降成 direct 原语（含
 answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler

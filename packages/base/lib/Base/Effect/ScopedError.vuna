@@ -18,7 +18,7 @@ export newtype ExnOpHandler a b where
   onExnOpThrowExn : String -> (a -> b) -> b
 
 -- | 通过命名实例抛异常；返回类型任意（不恢复续延）。
-export throwExn : String -> {a : Type} -> () ->{ExnOp | r} a
+export throwExn : String -> {a : Type} -> () ->{ExnOp} a
 throwExn msg = sendEffect (EffLabel ExnOp) "Base.Effect.ScopedError.ExnOp" (ThrowExn msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。

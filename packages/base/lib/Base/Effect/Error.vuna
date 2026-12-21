@@ -15,7 +15,7 @@ export newtype ErrorOpHandler a b where
   onErrorOpThrow : String -> (a -> b) -> b
 
 -- | 通过命名实例抛出错误；返回类型任意（直接丢弃续延，不恢复）。
-export throw : String ->{ErrorOp | r} a
+export throw : String ->{ErrorOp} a
 throw msg = sendEffect (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" (Throw msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ErrorOp`。

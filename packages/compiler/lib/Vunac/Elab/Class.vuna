@@ -1836,19 +1836,43 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
     keepRows = ecDirectRowsOf ec
     restore r =
       (firstOf r, ecSetDirectRows (ecSetDirect (secondOf r) keepDirect) keepRows)
-  in case actionRowAndResult (forceVal ec expected) of
-    Just p =>
-      if isActionUnitPatterns pats then
-        Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 (ecSetDirect (ecAddDirectRow ec (firstOf p)) True) [] body expected sp)) (\r => OkC (restore r))
+    -- 零参效应函数 `() ->{r} a`（以及统一的纯 `() -> a`）与 `Unit` 函数的定义糖：
+    -- `f = body` / `f () = body` / `f _ = body` 都按体检查（非空行转 direct style），
+    -- 生成显式 Unit 参数的 λ。`f = g`（体本身是同型函数值）回退到普通值检查。
+    tryUnitBody =
+      Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec [PWild (detachedNodeRef sp)] body expected sp)) (\r => OkC (restore r))
+    fallbackValue =
+      Check.bind (obsCheck "vuna.elab.term" (\_ => checkE globals ctx0 (ecSetDirectRows (ecSetDirect ec False) []) body expected)) (\r => OkC (restore r))
+  in case forceVal ec expected of
+    VPi _ implicit _ _ dom _ =>
+      if not implicit && isUnitTypeValue ec dom && isActionUnitPatterns pats then
+        case tryUnitBody of
+          OkC r => OkC r
+          ErrC e =>
+            if patsEmpty pats then
+              case fallbackValue of
+                OkC r => OkC r
+                ErrC _ => ErrC e
+            else
+              ErrC e
       else if allVarPats pats then
         Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
       else
         elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
-    Nothing =>
-      if allVarPats pats then
-        Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
-      else
-        elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
+    _ =>
+      case actionRowAndResult (forceVal ec expected) of
+        Just p =>
+          if isActionUnitPatterns pats then
+            Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 (ecSetDirect (ecAddDirectRow ec (firstOf p)) True) [] body expected sp)) (\r => OkC (restore r))
+          else if allVarPats pats then
+            Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
+          else
+            elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
+        Nothing =>
+          if allVarPats pats then
+            Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
+          else
+            elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
 elabFunDefIn globals ctx0 ec clauses expected sp =
   elabFunDefMulti globals ctx0 ec clauses expected sp
 
@@ -1856,6 +1880,16 @@ actionRowAndResult : Value -> Maybe (Value, Value)
 actionRowAndResult (VNeutral (NGlobal g (r :: a :: _))) =
   if g == actionTypeName then Just (r, a) else Nothing
 actionRowAndResult _ = Nothing
+
+isUnitTypeValue : Ec -> Value -> Bool
+isUnitTypeValue ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g _) => g == unitTypeName
+    _ => False
+
+patsEmpty : List Pat -> Bool
+patsEmpty [] = True
+patsEmpty _ = False
 
 isActionUnitPatterns : List Pat -> Bool
 isActionUnitPatterns [] = True

@@ -21,36 +21,36 @@ export raw : MutBuffer -> @vuna@MBuffer
 raw (MutBuffer r) = r
 
 -- | 分配一个空缓冲。
-export new : () ->{MutOp | r} MutBuffer
+export new : () ->{MutOp} MutBuffer
 new = pure (MutBuffer (@vuna@prim_mbufNew (natToInt 0)))
 
 -- | 追加一个字符串的字节。
-export append : MutBuffer -> String ->{MutOp | r} Unit
+export append : MutBuffer -> String ->{MutOp} Unit
 append m s =
   let
     _ = Kernel.raise (@vuna@prim_mbufAppend (raw m) s)
   in MkUnit
 
 -- | 追加一个字节（取低 8 位，不做 UTF-8 校验）。
-export appendChar : MutBuffer -> Int ->{MutOp | r} Unit
+export appendChar : MutBuffer -> Int ->{MutOp} Unit
 appendChar m c =
   let
     _ = Kernel.raise (@vuna@prim_mbufAppendChar (raw m) c)
   in MkUnit
 
 -- | 当前字节数。
-export size : MutBuffer ->{MutOp | r} Nat
+export size : MutBuffer ->{MutOp} Nat
 size m = pure (natFromInt (@vuna@prim_mbufLen (raw m)))
 
 -- | 清空内容（容量保留）。
-export clear : MutBuffer ->{MutOp | r} Unit
+export clear : MutBuffer ->{MutOp} Unit
 clear m =
   let
     _ = Kernel.raise (@vuna@prim_mbufClear (raw m))
   in MkUnit
 
 -- | 取当前内容的快照字符串（之后继续追加不影响已取出的串）。
-export toString : MutBuffer ->{MutOp | r} String
+export toString : MutBuffer ->{MutOp} String
 toString m = pure (@vuna@prim_mbufToString (raw m))
 
 -- | 引入一个空缓冲的作用域：结束时标记关闭、内容丢弃。
