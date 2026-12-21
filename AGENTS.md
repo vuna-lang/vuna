@@ -43,7 +43,7 @@ Prelude（包名 `vuna-prelude`）/ Base（`vuna-base`）/ Test（`vuna-test`）
 # 本地：stage0 检查全仓
 scripts/gate.sh local
 
-# PR：stage0 与 stage1 分别检查全仓（CI 跑同一个脚本）
+# PR：stage0 与 stage1 分别检查全仓（CI 并行跑 stage0 / stage1 job，verify / gate 聚合）
 scripts/gate.sh pr
 
 # 发版：stage0 → stage1 → stage2 → stage3；固定点 + stage2 检查通过
