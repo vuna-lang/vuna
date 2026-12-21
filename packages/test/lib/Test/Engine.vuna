@@ -276,9 +276,48 @@ runBodyWith host env body =
 
 -- | 内部：装 `TestEnv` handler，把行收成 `[]`。bundle 经 `MutRef` 原地累加，答案的行是
 -- 调用方的宿主行（与其它宿主 handler 同形，用 `joinEffNilOuter` 展平）。
-handleTest : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | MutOp :: r} (Bundle, Unit) )) )
+handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | MutOp :: r} (Bundle, Unit) )) )
 handleTest host env ref body =
-  handleEffectAt (EffLabel TestEnv) "test" (bodyRet ref) (testOpHWith host env ref) body
+  handleEffectAt
+    (EffLabel TestEnv)
+    "test"
+    (bodyRet ref)
+    ((\i, o, k => case o of
+      AskEnv => k env
+      Emit kind payload =>
+        let
+          b = MutRef.read ref
+          written = MutRef.write ref (addEvent kind payload b)
+        in k MkUnit
+      Check e =>
+        let
+          b = MutRef.read ref
+          written = MutRef.write ref (addExpectation e b)
+        in k MkUnit
+      HardFail f =>
+        let
+          b = MutRef.read ref
+          written = MutRef.write ref (addFailure f b)
+        in bodyRet ref MkUnit
+      Skip why =>
+        let
+          b = MutRef.read ref
+          written = MutRef.write ref ({ b | bundleSkip = Just why })
+        in bodyRet ref MkUnit
+      ExitCase code =>
+        let
+          b = MutRef.read ref
+          written =
+            MutRef.write
+              ref
+              (addExpectation (expectTrue "exit" False "case exited with code ${strFromInt code}") (addEvent "exit" (strFromInt code) b))
+        in bodyRet ref MkUnit
+      HostCall op =>
+        let
+          v = weaken (host i op)
+        in k v
+    ) : (i : Type) -> (o : TestEnv i) -> (i ->{MutOp | r} (Bundle, Unit)) ->{MutOp | r} (Bundle, Unit))
+    body
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
 bodyRet : MutRef.MutRef Bundle -> Unit -> (() ->{ | MutOp :: r} (Bundle, Unit))
@@ -286,42 +325,6 @@ bodyRet ref u = \_ =>
   let
     b = MutRef.read ref
   in (b, u)
-
--- | 内部：`TestEnv` 的 op 解释；bundle 原地累加（`MutRef`），`HostCall` 走宿主解释器。
-testOpHWith : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> (i : Type) -> (o : TestEnv i) -> (i ->{MutOp | r} (Bundle, Unit)) ->{MutOp | r} (Bundle, Unit)
-testOpHWith host env ref i AskEnv k = k env
-testOpHWith host env ref i (Emit kind payload) k =
-  let
-    b = MutRef.read ref
-    written = MutRef.write ref (addEvent kind payload b)
-  in k MkUnit
-testOpHWith host env ref i (Check e) k =
-  let
-    b = MutRef.read ref
-    written = MutRef.write ref (addExpectation e b)
-  in k MkUnit
-testOpHWith host env ref i (HardFail f) _ =
-  let
-    b = MutRef.read ref
-    written = MutRef.write ref (addFailure f b)
-  in bodyRet ref MkUnit
-testOpHWith host env ref i (Skip why) _ =
-  let
-    b = MutRef.read ref
-    written = MutRef.write ref ({ b | bundleSkip = Just why })
-  in bodyRet ref MkUnit
-testOpHWith host env ref i (ExitCase code) _ =
-  let
-    b = MutRef.read ref
-    written =
-      MutRef.write
-        ref
-        (addExpectation (expectTrue "exit" False "case exited with code ${strFromInt code}") (addEvent "exit" (strFromInt code) b))
-  in bodyRet ref MkUnit
-testOpHWith host env ref i (HostCall op) k =
-  let
-    v = weaken (host i op)
-  in k v
 
 -- | 内部：项目的 case 列表（显式投影）。
 casesOf : CaseSet -> List Case
