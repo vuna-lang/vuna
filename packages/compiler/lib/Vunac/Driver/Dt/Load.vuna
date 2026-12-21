@@ -3,7 +3,6 @@
 -- 只负责「加载 + resolve 并保留模块归属」：不精化、不检查、不写回。`Dt.Check` 与
 -- `Compile` / `Target` / `IrDump` 从这里取 `CheckTarget` 与加载函数。本模块不 import
 -- `Vunac.Driver.Dt`，对 `Dt` 零出边。
-module Vunac.Driver.Dt.Load where
 
 import Base
 import Vunac.Common.Check

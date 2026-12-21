@@ -15,7 +15,6 @@
 --
 -- 这样 Lowering 只需在运行时位置用「运行时 binder 表」解析 `TVar`，类型位置仍用
 -- 原上下文；产物与「直接 lowering」逐字节一致。
-module Vunac.Lowering.ErasedView where
 
 import Base
 import Base.Data.List as List

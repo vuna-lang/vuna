@@ -2,7 +2,6 @@
 --
 -- 进程内代码与子进程产出同一形状（退出码 / stdout / stderr / 超时 / 值 / 产物），
 -- 所以断言只写一遍；执行器只负责把输入变成 `Observation`（见 `Test.Exec`）。
-module Test.Observe where
 
 import Base
 import Base.Data.Bool

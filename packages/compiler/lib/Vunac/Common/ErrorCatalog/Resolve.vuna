@@ -5,7 +5,6 @@
 -- 不唯一」或「宏调用形状不对」，与模块图加载（LD_）和类型检查（TC_）分开。消息体与旧
 -- 实现逐字一致（旧 label 前缀由 span/上下文承载，不再拼进消息）。
 -- 宏展开错误也归入本域：展开发生在名字解析之前、同样只依赖名字与 span，足够同构。
-module Vunac.Common.ErrorCatalog.Resolve where
 
 import Base
 import Vunac.Common.Check
@@ -36,7 +35,6 @@ export data RnError(..) : Nat -> Type where
   InvalidTypeExpression : String -> RnError 1
   InvalidVariableName : String -> RnError 1
   ModuleAliasConflict : String -> RnError 1
-  ModuleNameMismatch : String -> RnError 1
   ModuleNotImported : String -> RnError 1
   TypeHasNoConstructor : String -> String -> RnError 2
   UnknownConstructor : String -> RnError 1
@@ -99,7 +97,6 @@ data RnCode : Type where
   RN_InvalidTypeExpression : RnCode
   RN_InvalidVariableName : RnCode
   RN_ModuleAliasConflict : RnCode
-  RN_ModuleNameMismatch : RnCode
   RN_ModuleNotImported : RnCode
   RN_TypeHasNoConstructor : RnCode
   RN_UnknownConstructor : RnCode
@@ -150,7 +147,6 @@ rnCodeOf (InvalidTopLevelName _) = RN_InvalidTopLevelName
 rnCodeOf (InvalidTypeExpression _) = RN_InvalidTypeExpression
 rnCodeOf (InvalidVariableName _) = RN_InvalidVariableName
 rnCodeOf (ModuleAliasConflict _) = RN_ModuleAliasConflict
-rnCodeOf (ModuleNameMismatch _) = RN_ModuleNameMismatch
 rnCodeOf (ModuleNotImported _) = RN_ModuleNotImported
 rnCodeOf (TypeHasNoConstructor _ _) = RN_TypeHasNoConstructor
 rnCodeOf (UnknownConstructor _) = RN_UnknownConstructor
@@ -198,7 +194,6 @@ rnTemplate RN_InvalidTopLevelName = "invalid top-level name <0>"
 rnTemplate RN_InvalidTypeExpression = "invalid type expression (<0>)"
 rnTemplate RN_InvalidVariableName = "invalid variable name <0>"
 rnTemplate RN_ModuleAliasConflict = "module alias <0> conflicts with an imported module"
-rnTemplate RN_ModuleNameMismatch = "module name mismatch: source declares <0>"
 rnTemplate RN_ModuleNotImported = "module <0> is not imported"
 rnTemplate RN_TypeHasNoConstructor = "type <0> has no constructor <1>"
 rnTemplate RN_UnknownConstructor = "unknown constructor <0>"
@@ -254,7 +249,6 @@ rnDesc RN_InvalidTopLevelName = "非法顶层名"
 rnDesc RN_InvalidTypeExpression = "非法类型表达式"
 rnDesc RN_InvalidVariableName = "非法变量名"
 rnDesc RN_ModuleAliasConflict = "模块别名与导入冲突"
-rnDesc RN_ModuleNameMismatch = "模块名不匹配"
 rnDesc RN_ModuleNotImported = "模块未被导入"
 rnDesc RN_TypeHasNoConstructor = "类型没有该构造子"
 rnDesc RN_UnknownConstructor = "未知构造子"

@@ -17,7 +17,6 @@
 --
 -- 边界：本模块只 import Base 的纯数据结构与 `Vunac.Common.Loc` 的 `Span`，
 -- 不下钻 Core / Elab / Intrinsics / Lowering。
-module Vuna.Ir.Model where
 
 import Base
 import Vunac.Common.Loc

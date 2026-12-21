@@ -28,6 +28,12 @@
 - **定义与值**：`[package]` manifest 声明包；入口恒为 `apps/Main.vuna`；ad-hoc 单文件只有
   ad-hoc 上下文并自动获得 `Prelude`，`Base` 需显式 import。记录、class / 实例、参数化 `deriving`、
   模式匹配与效应 handler 的完整规则以编译器类型检查和 `packages/compiler/lib` 源码为准。
+- **模块身份**：文件不写 `module` 声明，模块名只由路径与标准模块根（`lib/`、`apps/`、`tests/`）
+  推导；相对路径各段必须是合法模块名段（`[A-Z][A-Za-z0-9_]*`），`lib/` 用裸名、`apps/` 加
+  `Apps.` 前缀、`tests/` 加 `Tests.` 前缀。任一路径段首字母小写、含非法字符或文件不在模块根内
+  即为匿名模块：不可被导入，只能单文件 check 或作为 ad-hoc 入口；manifest 声明的 app 入口即使
+  在 `apps/` 模块根内也走入口语义。导出只用逐定义 `export` 与 `export import` / `export module`；
+  文件顶部、首个 import/声明之前的列 1 `-- |` doc block 是模块文档。
 - **结构记录**：`{ x : Int, y : Bool }` 是闭行 `Struct` 类型（`{ x : Int | r }` 写开行类型）；
   支持字面量 `{ x = 1, y = 2 }`、投影 `p.x`、更新 `{ p | x = 3 }` 与闭行模式
   `{ x = a, y = b }`。字段按 label 规范排序；闭形状投影静态定位，开行投影由调用点计算

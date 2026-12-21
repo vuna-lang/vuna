@@ -17,7 +17,6 @@
 --
 -- 依赖包的声明仍作为 SCT 上下文传入（来自模块接口），但**本包**的定义一律来自精化
 -- 产物；跨包调用按规范名连边，实例方法按字典分组，不再依赖源码层的短名对齐。
-module Vunac.Elab.Termination.Input where
 
 import Base
 import Base.Data.List as List

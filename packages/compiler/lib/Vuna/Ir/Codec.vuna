@@ -11,7 +11,6 @@
 --
 -- 边界：只编码 `Vuna.Ir.Model` 的形状 + `Span`（定义位置，供诊断）。不含任何
 -- 目标文本、名字转义或后端决策。
-module Vuna.Ir.Codec where
 
 import Base
 import Vuna.Ir.Model

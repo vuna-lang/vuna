@@ -15,7 +15,6 @@
 -- cleanup 由运行时按 fiber 收尾。
 --
 -- 边界：只 import `Ir` 层与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
-module Vuna.Target.Native.DirectEffect where
 
 import Base
 import Base.Data.List as List

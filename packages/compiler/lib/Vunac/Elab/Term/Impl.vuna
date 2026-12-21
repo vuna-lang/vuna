@@ -1,5 +1,4 @@
 -- Vunac.Elab.Term.Impl：项检查的 fuel 版实现（组内互递归只经 *Fuel 名）。
-module Vunac.Elab.Term.Impl where
 
 import Base
 import Base.Data.List as List

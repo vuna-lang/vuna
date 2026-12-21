@@ -6,17 +6,16 @@
 --
 -- 一个 case 一个文件而不是单张表：`--jobs N` 的 worker 各跑一个分片，同一 case 只由
 -- 一个进程执行，按 case 写文件不需要跨进程合并。
-module Apps.Tool.Changed.Trace where
 
 import Base
 import Base.Data.Sha1
 import Base.Data.Sort
 import Vunac.Common.Check
 import Vunac.Common.Walk
-import Vunac.Frontend.Parser
-import Vunac.Frontend.Ast
+import Vunac.Frontend.Packages.Pkg
 import Apps.Tool.Changed.Model
 import Apps.Tool.Cli.Args as Args
+import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
@@ -136,22 +135,20 @@ writeTrace root id digest modules =
     _ = fsWriteFile (traceFileOf root id) ("${id}\t${digest}\n${join "\n" modules}\n")
   in MkUnit
 
--- | 文件的模块名（`module X where` 头）；没有头或解析失败给 `Nothing`。
+-- | 文件的模块名（路径推导的具名模块）；匿名或路径不在模块根内给 `Nothing`。
 --
--- 只用于把「改动的 `lib/` 文件」映射回 trace 里的模块名；没有头的入口文件由调用方按
+-- 只用于把「改动的 `lib/` 文件」映射回 trace 里的模块名；匿名文件由调用方按
 -- 包级保守处理（trace 不参与收紧）。
-export moduleNameOfFile : {r : Row} -> String ->{FsOp | r} (Maybe String)
+export moduleNameOfFile : {r : Row} -> String ->{FsOp, EnvOp | r} (Maybe String)
 moduleNameOfFile path =
   let
-    text = fsReadFile path
-  in (
-        case parseHeaderSource path text of
-          ErrC _ => Nothing
-          OkC header =>
-            case header.shModDecl of
-              Nothing => Nothing
-              Just modDecl => Just modDecl.modDeclName
-      )
+    ctxR = contextForFile path
+  in case ctxR of
+      ErrC _ => pure Nothing
+      OkC ctx =>
+        case moduleIdentityOfPath (contextScanRoots ctx) path of
+          NamedModule name _ => pure (Just name)
+          AnonymousModule => pure Nothing
 
 -- | 所有 case trace 里出现过的模块：用来判断「改动的模块有没有任何夹具覆盖」。
 export coveredModules : {r : Row} -> String ->{FsOp | r} (List String)
@@ -188,16 +185,16 @@ absPath root path = if startsWith "/" path then path else "${root}/${path}"
 
 -- | 本次改动的代码文件（`lib/` / `apps/`）→ 模块名。
 --
--- 第二个分量是「是否全部映射成功」：有入口文件（无 `module` 头）或语法错误的改动时
--- 为 `False`，调用方据此关掉 trace 收紧、按包级保守跑。
-export changedModulesOf : {r : Row} -> String -> List FileChange ->{FsOp | r} (List String, Bool)
+-- 第二个分量是「是否全部映射成功」：有匿名文件或已被删除的改动时为 `False`，
+-- 调用方据此关掉 trace 收紧、按包级保守跑。
+export changedModulesOf : {r : Row} -> String -> List FileChange ->{FsOp, EnvOp | r} (List String, Bool)
 changedModulesOf root files =
   let
     pairs = mapEff (moduleOfChange root) (filter isCodeFile files)
   in (nubNames (mapMaybe firstOf pairs), allMapped (map secondOf pairs))
 
--- | 内部：一个代码文件 → 模块名；非 `.vuna`、没有模块头或**已被删除**都算映射失败。
-moduleOfChange : {r : Row} -> String -> FileChange ->{FsOp | r} (Maybe String, Bool)
+-- | 内部：一个代码文件 → 模块名；非 `.vuna`、匿名或**已被删除**都算映射失败。
+moduleOfChange : {r : Row} -> String -> FileChange ->{FsOp, EnvOp | r} (Maybe String, Bool)
 moduleOfChange root f =
   if endsWith ".vuna" (fcPath f) then
     let

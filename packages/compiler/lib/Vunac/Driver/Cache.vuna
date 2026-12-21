@@ -12,7 +12,6 @@
 -- 字段都是「本包自己的声明」：datas（kind + 构造子类型）、defs（type + body，body 是
 -- delta 展开的唯一来源）、globals（签名面）、insts（tele / 约束 / 头）、classes。
 -- 依赖闭包由调用方逐包读取并在 `depStartOf` 去重合并。
-module Vunac.Driver.Cache where
 
 import Base
 import Vunac.Common.Check

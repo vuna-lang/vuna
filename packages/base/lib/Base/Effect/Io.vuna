@@ -5,7 +5,6 @@
 --
 -- 每一项都必须是 entry 能预装 handler 的内建家族（`Vunac.Common.Intrinsics.builtinEffects`
 -- 的闭合集合）；新增家族时这里要同步加上，否则 `{io}` 的入口行会缺一项。
-module Base.Effect.Io where
 
 import Prelude
 import Base.Effect.Clock

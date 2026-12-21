@@ -9,7 +9,6 @@
 --
 -- 摘要口径见 `Canonical.Pkg`：内容摘要含全部文件字节；语义身份把文件折成内容摘要、
 -- 且 `path` 依赖记 `"path"`（可变输入）。两者都不含绝对路径、mtime、遍历顺序。
-module Vunac.Frontend.Packages.Content where
 
 import Base
 import Vunac.Frontend.Canonical.Pkg

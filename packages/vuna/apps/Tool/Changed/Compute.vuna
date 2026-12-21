@@ -2,7 +2,6 @@
 -- `test --changed` 共用）。
 --
 -- 只返回结构化结果；文本 / JSON 渲染由调用方决定。
-module Apps.Tool.Changed.Compute where
 
 import Base
 import Base.Data.List as List

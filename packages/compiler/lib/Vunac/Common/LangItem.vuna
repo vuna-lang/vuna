@@ -2,7 +2,6 @@
 --
 -- 这是这些名字的**唯一文本来源**：消费方用 `langItemText` / `findLangItem`，
 -- 不再各自手写 canonical 字符串。名字文本只在这里出现一次。
-module Vunac.Common.LangItem where
 
 import Base
 import Base.Container.HashMap

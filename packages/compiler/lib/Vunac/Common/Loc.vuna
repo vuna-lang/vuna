@@ -1,5 +1,4 @@
 -- | 编译器底层源码位置与路径工具（不含 `Result`；诊断结果类型在 `Diagnostic`）。
-module Vunac.Common.Loc where
 
 import Base
 

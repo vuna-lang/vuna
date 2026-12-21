@@ -6,7 +6,6 @@
 --
 -- 受影响集合由调用方给：本地开发循环用**直接改动的包**（不传播），PR 门禁用
 -- `crCodeDirs` / `crTestDirs`（沿依赖图的闭包）。判定本身与 profile 无关。
-module Apps.Tool.Changed.Case where
 
 import Base
 import Base.Data.List

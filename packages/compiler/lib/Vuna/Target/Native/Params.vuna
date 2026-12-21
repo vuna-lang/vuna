@@ -9,7 +9,6 @@
 -- 的守卫下才有下界，否则不动点永远在漂移。
 --
 -- 边界：只 import Base、`Vuna.Ir` 与 `Native.*`；不改 ABI / 运行时。
-module Vuna.Target.Native.Params where
 
 import Base
 import Base.Data.Bool as Bool

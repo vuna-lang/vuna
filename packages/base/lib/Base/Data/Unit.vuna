@@ -1,4 +1,3 @@
-module Base.Data.Unit where
 
 export import Prelude (Unit(..))
 import Base.Class.Hashable

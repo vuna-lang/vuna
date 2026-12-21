@@ -3,7 +3,6 @@
 -- 抛出 helper（`icFuel` / `icInternal`）在 `Vunac.Common.Diagnostic`（所有编译器模块都可见）。
 -- 渲染时阶段 = Internal，`diagInternal = True`；渲染器输出 internal compiler error，
 -- 退出码 2。
-module Vunac.Common.ErrorCatalog.Internal where
 
 import Base
 import Base.Data.Nat as Nat

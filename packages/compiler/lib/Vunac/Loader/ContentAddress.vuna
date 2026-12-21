@@ -11,7 +11,6 @@
 --
 -- 分段用 `Vunac.Common.Encoding` 的 `[n:…]`/`s<len>:` 自定界编码再取 SHA-256：不用「拼字符串
 -- 再加分隔符」，因为那会 reintroduce `("a","bc")` 与 `("ab","c")` 同键的歧义。
-module Vunac.Loader.ContentAddress where
 
 import Base
 import Base.Data.List as List
@@ -33,7 +32,7 @@ export addrOf : List String -> String
 addrOf parts = hashHex (encTop (encList encStr) (addrSchema :: parts))
 
 -- ---------------------------------------------------------------
--- 模块头（header）的依赖边
+-- 源码头（import 区）的依赖边
 --
 -- import 名单是 parse 的产物。抽取口径只有 `importNamesOfHeader` 一处：闭包扫描走
 -- header-only 解析，加载路径走全量解析，两者都从这里取边。
@@ -57,7 +56,7 @@ dedupNames : List String -> List String
 dedupNames [] = []
 dedupNames (x :: rest) = if memName x rest then dedupNames rest else (::) x (dedupNames rest)
 
--- | 模块头的依赖边：显式 import（含 `export module` 合成的 import）+ 去重。
+-- | 源码头（import 区）的依赖边：显式 import（含 `export module` 合成的 import）+ 去重。
 export importNamesOfHeader : List Import -> List ExportItem -> List String
 importNamesOfHeader imports reexports =
   dedupNames $ append (map importNameOf imports) $ concatMap exportItemDep reexports

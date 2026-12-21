@@ -1,4 +1,3 @@
-module Base.Class.Ord where
 
 import Prelude
 import Base.Class.Hashable

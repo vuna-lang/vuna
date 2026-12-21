@@ -8,7 +8,6 @@
 --   -- vuna-check: disable UN_Xxx
 --   -- vuna-check: enable UN_Xxx
 --   -- vuna-check: ignore-file
-module Vunac.Driver.CheckPolicy where
 
 import Base
 import Base.Data.String as String

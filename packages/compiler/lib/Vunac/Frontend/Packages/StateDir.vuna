@@ -5,7 +5,6 @@
 --
 -- 目录名已进遍历跳过名单的唯一真源 `Base.SkipDir`（`.vuna` 是 `SKVuna`，包内容 /
 -- 工具遍历 / 索引扫描 / 清理四个角色都覆盖），因此状态产物不会进入包内容摘要。
-module Vunac.Frontend.Packages.StateDir where
 
 import Base
 import Base.Effect.Env as EffEnv

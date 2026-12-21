@@ -4,7 +4,6 @@
 -- 依赖 / 干净模块产物构造的起始 `Ec` + globals、以及冻结后的闭合产物（组装与收窄范围
 -- 检查复用）。key = 包名 + 参与模块名 + 接口哈希；iface 集合一变即失配（保守但正确）。
 -- 只吃数据面，不做 I/O。
-module Vunac.Driver.Dt.SessionCache where
 
 import Base
 import Vunac.Core.Term

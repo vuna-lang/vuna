@@ -9,7 +9,6 @@
 -- 拼装）保持纯函数。`CliOpts` 也没有 ambient 存储：入口构造一次后作为显式参数沿命令链
 -- 传递，需要写回的地方（manifest 诊断配置、sarif/json 收集）返回更新后的 `CliOpts`
 -- （`Pair Int CliOpts`）。
-module Apps.Compiler.Cli where
 
 import Base
 import Base.Data.String as String
@@ -1811,17 +1810,11 @@ checkFileEntry path o =
         let
           ctx = contextWithRelease o.optRelease ctx0
           o1 = applyDiagConfig (contextPackageOf ctx) o
-        in let
-          appEntryR = contextAppEntryOfPath ctx absolute
-        in case appEntryR of
+          mode = dtFileCheckModeOfPath ctx absolute
+        in case mode of
             ErrC e => printDiag o1 e
-            OkC (Just _) => checkEntryFile ctx absolute o1
-            OkC Nothing =>
-                -- 声明为 app 入口的文件即使写了模块头也保持入口语义；其余文件有
-                -- `module` 头才是库模块，无头文件是入口（`dtCheckModuleFile` 不报未使用定义）。
-              let
-                hasHeader = dtFileHasModuleHeader absolute
-              in if hasHeader then checkModuleFileEntry ctx absolute o1 else checkEntryFile ctx absolute o1
+            OkC FcmEntry => checkEntryFile ctx absolute o1
+            OkC FcmModule => checkModuleFileEntry ctx absolute o1
 
 -- | 单文件 check 的 warning 收尾：`--fix` 时仍显示剩余 warning。
 finishFileWarnings : {r : Row} -> String -> List Diagnostic -> CliOpts ->{FsOp, ConsoleOp | r} (Int, CliOpts)
@@ -1884,7 +1877,7 @@ checkModuleFileFixes ctx path o passes =
                     ErrC e => printDiag o e
                     OkC (count, _) => if count == 0 then finishFileWarnings path ws o else checkModuleFileFixes ctx path o (passes - 1)
 
--- 入口文件检查（无 module 头；唯一支持 `--continue-on-error` 恢复的路径）。
+-- 入口文件检查（唯一支持 `--continue-on-error` 恢复的路径）。
 checkEntryFile : {r : Row} -> PackageContext -> String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)
 checkEntryFile ctx path o =
   if o.optFix then

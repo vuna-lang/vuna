@@ -10,7 +10,6 @@
 --   * `rawAt`/`rawNoLoc` 只用于尚未分类的裸消息。
 --
 -- 本模块不 import `Check`（避免 Check -> Diagnostic -> Check 成环）：Span 来自 `Loc`。
-module Vunac.Common.Diagnostic where
 
 import Base
 import Vunac.Common.Loc

@@ -15,7 +15,6 @@
 --
 -- 边界：只 import `Ir.*`、`Common.Intrinsics` 的纯映射与 Base；不 import 后端，
 -- 也不做跨定义内联、不做严格性分析、不引入表示决策。
-module Vuna.Ir.Simplify where
 
 import Base
 import Base.Data.Bool as Bool

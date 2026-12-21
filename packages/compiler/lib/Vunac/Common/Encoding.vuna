@@ -26,7 +26,6 @@
 -- 燃料（显式 `Int`）仍然保留并逐原子递减：光标前进不体现在参数结构上，`Nat`/结构递归
 -- 无法证明终止（与 `storeEnsureDirAction` 的 fuel 同级惯例）。每次进入递归组 fuel 严格下降。
 -- 解析只在**载荷读回**与 roundtrip 自检里用；写侧只编码。
-module Vunac.Common.Encoding where
 
 import Base
 import Base.Data.Bool as Bool

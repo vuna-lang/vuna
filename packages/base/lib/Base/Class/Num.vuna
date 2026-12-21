@@ -1,3 +1,2 @@
-module Base.Class.Num where
 
 import Prelude

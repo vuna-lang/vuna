@@ -16,7 +16,6 @@
 --   * `env_lookup(rdi=c_key) -> rax=c_value | 0`；`parse_u64(rdi=c_str) -> rax, rdx=valid`；
 --   * span 栈放在 `.bss`：`rt_obs_spans` 按嵌套深度下标复用（begin/end 严格配对时
 --     任意数量的顺序 span 都不会覆盖外层）；事件行在 `rt_obs_line` 里拼好后一次 `write`。
-module Vuna.Target.Native.ObsRuntime where
 
 import Base
 import Base.Data.List as List

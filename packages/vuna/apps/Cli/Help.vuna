@@ -3,7 +3,6 @@
 -- 三种形态：总览（按分组列出顶层命令）、分支帮助（列出直接子命令）、单命令帮助
 -- （用法 + options + 补充说明）。`delegated` 命令的正文由调用方提供（插件里转发编译器
 -- 用法文本），本模块不绑定任何具体实现。
-module Apps.Cli.Help where
 
 import Base
 import Apps.Cli.Command

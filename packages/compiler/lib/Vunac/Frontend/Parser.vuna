@@ -1,5 +1,4 @@
 -- vuna 源码 parser：offside layout，返回 AST 与 imports；表示层产物是无损树 + AST 载荷。
-module Vunac.Frontend.Parser where
 
 import Base
 import Base.Data.List as List
@@ -335,10 +334,6 @@ declRefAt st ds end = NodeRef ds.declStartId (spanFromStart (fileOf st) ds.declS
 -- 语义载荷：节点区间产出的 AST 值挂到树节点上（`withExtent` 的 `toSem`）。
 -- 这些映射是「AST 是树的投影」的唯一接线点：除这里外，树与 AST 不互相引用。
 -- ---------------------------------------------------------------
-semModHead : Maybe ModDecl -> Maybe CstSem
-semModHead Nothing = Nothing
-semModHead (Just m) = Just (SemModHead m)
-
 semImport : Import -> Maybe CstSem
 semImport i = Just (SemImport i)
 
@@ -347,9 +342,6 @@ semReexportImport p = Just $ SemReexportImport (firstOf p) $ secondOf p
 
 semExportNamespace : ExportItem -> Maybe CstSem
 semExportNamespace item = Just (SemExportNamespace item)
-
-semExportItem : ExportItem -> Maybe CstSem
-semExportItem item = Just (SemExportItem item)
 
 semFixity : FixityDecl -> Maybe CstSem
 semFixity f = Just (SemFixity f)
@@ -409,14 +401,13 @@ semHandleRet _ = Nothing
 semHandleOp : HandleOp -> Maybe CstSem
 semHandleOp op = Just $ SemAlt $ handleAlt op
 
--- | 只解析模块头与 import 区（不含声明区）：闭包扫描只要依赖边，不需要为整文件做语法分析。
+-- | 只解析 import 区（不含声明区）：闭包扫描只要依赖边，不需要为整文件做语法分析。
 export newtype SourceHeader(..) where
-  shModDecl : Maybe ModDecl
   shImports : List Import
   shReexports : List ExportItem
 
--- | 只解析模块头与 import 区（`module` / `import` / `export import` / `export module`）。
--- 与 `parseSourceFile` 共用 `parseModDecl` / `parseImports`，区别只是不进入声明区。
+-- | 只解析 import 区（`import` / `export import` / `export module`）。
+-- 与 `parseSourceFile` 共用 `parseImports`，区别只是不进入声明区。
 export parseHeaderTokens : String -> String -> List PTok -> Check SourceHeader
 parseHeaderTokens file source toks =
   case parseHeaderRun file source toks of
@@ -430,10 +421,10 @@ parseHeaderRun file source toks =
   let
     st0 = mkState file source toks PmStrict EvNone
   in Vunac.Common.Check.step
-    (parseModDecl st0)
-    (\hdr, st1 => Vunac.Common.Check.step (parseImports (stateFuel st1) st1) (\imp, st2 => OkC (SourceHeader hdr (firstOf imp) (secondOf imp), st2)))
+    (parseImports (stateFuel st0) st0)
+    (\imp, st1 => OkC (SourceHeader (firstOf imp) (secondOf imp), st1))
 
--- | header 解析的初始字节预算：模块头 + import 区通常远小于这个值，一次词法即可收工。
+-- | header 解析的初始字节预算：import 区通常远小于这个值，一次词法即可收工。
 headerBudget : Int
 headerBudget = 4096
 
@@ -474,79 +465,49 @@ headerAttempt budget file source =
             st = secondOf p
           in if more && st.toksLeft < 2 then (OkC (firstOf p), True) else (OkC (firstOf p), False)
 
--- 把逐定义导出/重导出/归约修饰符挂到模块头上；入口文件没有模块头（这些信息也无下游）。
--- 可选模块头：`module M (导出项, ...) where`；列表省略 = 导出全部。
+-- 模块身份只由路径推导；文件从 import 区开始，没有 `module` 声明。
 parseSourceFile : Bool -> PState -> Check ((SourceFile, PState), List Diagnostic)
 parseSourceFile recover st =
-  Vunac.Common.Check.step (parseModDecl st) (
-      \hdr, st1 =>
-        Vunac.Common.Check.step (parseImports (stateFuel st1) st1) (
-            \imp, st2 =>
-              case imp of
-                (imports, reexports) =>
-                  if isEof st2 then
-                    OkC ((SourceFile hdr imports [] [] [] [] reexports [], st2), [])
-                  else
-                    case peekPos st2 of
-                      Pos _line col _ _ =>
-                        let
-                          stD = { st2 | layoutStackOf = LayoutBlock col :: st2.layoutStackOf }
-                        in Vunac.Common.Check.bind (parseDecls recover (stateFuel stD) stD col emptyDeclAcc emptyDeclBlock) (
-                            \r =>
-                              case r of
-                                (p, st3, errs) =>
-                                  case p of
-                                    -- 收尾 token 不是 EOF 也是语法错误，但已收集的诊断必须一起交回：
-                                    -- 并进同一批，不要用单条首错覆盖它们。
-                                    DeclAcc fixities decls exports opacity macros =>
-                                      let
-                                        sf = SourceFile hdr imports fixities macros decls exports reexports opacity
-                                      in if isEof st3 then OkC ((sf, st3), errs) else if recover then OkC ((sf, st3), append errs [endOfInputDiag st3]) else ps0 st3 ExpectedEndOfInput
-                          )
-          )
+  Vunac.Common.Check.step (parseImports (stateFuel st) st) (
+      \imp, st2 =>
+        case imp of
+          (imports, reexports) =>
+            if isEof st2 then
+              OkC ((SourceFile imports [] [] [] [] reexports [], st2), [])
+            else
+              case peekPos st2 of
+                Pos _line col _ _ =>
+                  let
+                    stD = { st2 | layoutStackOf = LayoutBlock col :: st2.layoutStackOf }
+                  in Vunac.Common.Check.bind (parseDecls recover (stateFuel stD) stD col emptyDeclAcc emptyDeclBlock) (
+                      \r =>
+                        case r of
+                          (p, st3, errs) =>
+                            case p of
+                              -- 收尾 token 不是 EOF 也是语法错误，但已收集的诊断必须一起交回：
+                              -- 并进同一批，不要用单条首错覆盖它们。
+                              DeclAcc fixities decls exports opacity macros =>
+                                let
+                                  sf = SourceFile imports fixities macros decls exports reexports opacity
+                                in if isEof st3 then OkC ((sf, st3), errs) else if recover then OkC ((sf, st3), append errs [endOfInputDiag st3]) else ps0 st3 ExpectedEndOfInput
+                    )
     )
 
-parseModDecl : PState -> Check (Maybe ModDecl, PState)
-parseModDecl st =
-  if atKw st "module" then
-    withExtent CstModHeadKind semModHead st (\st0 => parseModDeclBody st0)
-  else
-    OkC (Nothing, st)
-
-parseModDeclBody : PState -> Check (Maybe ModDecl, PState)
-parseModDeclBody st =
-  if atKw st "module" then
-    Vunac.Common.Check.bind
-      (expectKw st "module")
-      (\st1 => Vunac.Common.Check.step (expectDottedIdent st1) (\name, st2 => if atSym st2 "(" then Vunac.Common.Check.step (parseExportItems True st2) (\items, st3 => Vunac.Common.Check.bind (expectKw st3 "where") (\st4 => OkC (Just (ModDecl name True items [] [] [] $ NodeRef st.openNodeId $ spanOf st st4), st4))) else Vunac.Common.Check.bind (expectKw st2 "where") (\st3 => OkC (Just (ModDecl name False [] [] [] [] $ NodeRef st.openNodeId $ spanOf st st3), st3))))
-  else
-    OkC (Nothing, st)
-
--- | 导出项列表（模块头与重导出共用）。`anchored` 只对模块头为真：模块头导出项是
--- 注释锚点，重导出项不是；两者源码形状相同，只能由调用点区分。
-parseExportItems : Bool -> PState -> Check (List ExportItem, PState)
-parseExportItems anchored st =
+-- | 重导出项列表（`export import ... (...)`）。
+parseExportItems : PState -> Check (List ExportItem, PState)
+parseExportItems st =
   Vunac.Common.Check.bind
     (expectSym st "(")
-    (\st1 => if atSym st1 ")" then OkC ([], advance st1) else parseExportItemsFrom anchored (stateFuel st1) st1)
+    (\st1 => if atSym st1 ")" then OkC ([], advance st1) else parseExportItemsFrom (stateFuel st1) st1)
 
-parseExportItemsFrom : Bool -> Int -> PState -> Check (List ExportItem, PState)
-parseExportItemsFrom anchored fuel st =
+parseExportItemsFrom : Int -> PState -> Check (List ExportItem, PState)
+parseExportItemsFrom fuel st =
   if fuel <= 0 then
     icFuel "parser"
   else
     Vunac.Common.Check.step
-      (parseExportItemAt anchored st)
-      (\item, st1 => if atSym st1 "," then Vunac.Common.Check.step (parseExportItemsFrom anchored (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) item rest, st2)) else Vunac.Common.Check.bind (expectSym st1 ")") (\st2 => OkC ([item], st2)))
-
-parseExportItemAt : Bool -> PState -> Check (ExportItem, PState)
-parseExportItemAt True st =
-  withExtent
-    CstExportItemKind
-    semExportItem
-    st
-    (\st0 => Vunac.Common.Check.step (parseExportItem st0) (\item, st1 => OkC (withExportItemRef (NodeRef st0.openNodeId (spanOf st st1)) item, st1)))
-parseExportItemAt False st = parseExportItem st
+      (parseExportItem st)
+      (\item, st1 => if atSym st1 "," then Vunac.Common.Check.step (parseExportItemsFrom (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) item rest, st2)) else Vunac.Common.Check.bind (expectSym st1 ")") (\st2 => OkC ([item], st2)))
 
 parseExportItem : PState -> Check (ExportItem, PState)
 parseExportItem st =
@@ -625,7 +586,7 @@ parseReexportTail : Import -> PState -> Check ((Import, List ExportItem), PState
 parseReexportTail imp st =
   if atSym st "(" then
     Vunac.Common.Check.step
-      (parseExportItems False st)
+      (parseExportItems st)
       (\items, st1 => OkC ((imp, map (qualifyExportItem (reexportPrefix imp)) items), st1))
   else
     Vunac.Common.Check.bind (expectSym st "(") (\st1 => OkC ((imp, []), st1))

@@ -7,7 +7,6 @@
 -- 结果写进模块级缓存；真正缓存还要看输入指纹（见 cache.md「中间表示不建域」的边界）。
 -- `OptLevel` / `OptConfig` 是级别的唯一真源：级别只选择 pass 集合与预算，不改变任何
 -- 单个 pass 的语义。
-module Vuna.Ir.PassTable where
 
 import Base
 import Base.Data.List as List

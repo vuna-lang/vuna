@@ -10,7 +10,6 @@
 -- 依赖包的模块恒放行：跨包方向由 `[export]` 与依赖包自己的 `[layers]` 管。
 -- 包入口 `apps/Main.vuna` 是普通模块 `Apps.Main`，和 app 模块一样参与检查；未声明匹配层时
 -- 仍不约束（opt-in）。匿名入口（ad-hoc / REPL）没有模块名，不参与检查。
-module Vunac.Loader.Layers where
 
 import Base
 import Vunac.Common.Check

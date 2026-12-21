@@ -7,7 +7,6 @@
 -- 必须在入口期求值一次再读全局。
 --
 -- 边界：本模块只 import `Ir.Model` 与 `Ir.Tail`；不 import Core/Elab/Intrinsics 与任何后端。
-module Vuna.Ir.Alias where
 
 import Base
 import Vuna.Ir.Model

@@ -2,7 +2,6 @@
 -- 操作复杂度与 [Base.Container.TreeMap] 一致（`insert` / `remove` / `member` O(log n)，`size` O(1)）。
 -- 构造器不导出。
 -- base 模块不自动注入 Prelude，限定名与实例需要显式 import。
-module Base.Container.TreeSet where
 
 import Prelude
 import Base.Data.Bool

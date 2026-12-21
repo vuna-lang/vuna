@@ -35,7 +35,6 @@
 -- 都传 `(fuel - 1)`，因此每次回到同一函数 fuel 严格下降。只在 roundtrip 自检 /
 -- 测试里用（生产写侧只编码）。`decXComplete` 用整串长度当 fuel，并要求恰好消费完，
 -- 是测试入口。
-module Vunac.Frontend.Canonical.Ast where
 
 import Base
 import Base.Class.Enumerate
@@ -1162,7 +1161,7 @@ decDeclsComplete s =
 -- span 不参与编码（`dec*` 只能还原 `noSpan`），与 hash 输入口径一致；因此它不能当
 -- 缓存载荷——命中时诊断位置会全变 `:0:0`。parse 一律从源文本 lex。
 --
--- | `ExportItem`：模块头/重导出的一条导出项；tag 来自 `exportItemTags`。
+-- | `ExportItem`：重导出的一条导出项；tag 来自 `exportItemTags`。
 export encExportItem : ExportItem -> List String -> List String
 encExportItem (XBare name _) acc = encTagAt exportItemTags ExportItemTagBare (encStr name acc)
 encExportItem (XTypeAll name _) acc = encTagAt exportItemTags ExportItemTagTypeAll (encStr name acc)
@@ -1191,20 +1190,10 @@ encOpacity OpacityAbstract acc = encTagAt opacityTags OpacityTagAbstract acc
 encOpacitySpec : OpacitySpec -> List String -> List String
 encOpacitySpec o acc = encStr o.opacityName (encOpacity o.opacityKind acc)
 
--- | `ModDecl`：模块名 / 是否有显式导出表 / 导出项 / span（丢弃）。
-export encModDecl : ModDecl -> List String -> List String
-encModDecl m acc =
-  encStr
-    m.modDeclName
-    (encBool m.modDeclHasExportList $ encList encExportItem m.modDeclExportItems $ encList encExportSpec m.modDeclExports $ encList encExportItem m.modDeclReexports $ encList encOpacitySpec m.modDeclOpacity acc)
-
--- | `SourceFile`：可选模块头 / imports / fixity / 宏 / 顶层声明。
+-- | `SourceFile`：imports / fixity / 宏 / 顶层声明 / 导出修饰。
 export encSourceFile : SourceFile -> List String -> List String
 encSourceFile f acc =
-  encMaybe
-    encModDecl
-    f.sourceFileModDecl
-    (encList encImport f.sourceFileImports $ encList encFixity f.sourceFileFixities $ encList encMacroDecl f.sourceFileMacros $ encList encDecl f.sourceFileDecls $ encList encExportSpec f.sourceFileExports $ encList encExportItem f.sourceFileReexports $ encList encOpacitySpec f.sourceFileOpacity acc)
+  encList encImport f.sourceFileImports $ encList encFixity f.sourceFileFixities $ encList encMacroDecl f.sourceFileMacros $ encList encDecl f.sourceFileDecls $ encList encExportSpec f.sourceFileExports $ encList encExportItem f.sourceFileReexports $ encList encOpacitySpec f.sourceFileOpacity acc
 
 -- `Import` / `FixityDecl` 的规范编码与解码也在这里（iface 哈希输入侧），是本仓库的
 -- 唯一实现；`Canonical.Elab` 侧的接口哈希直接复用这里的定义，所以本模块不能反过来
@@ -1286,13 +1275,6 @@ decOpacitySpec fuel c =
     (decStr (fuel - 1) c)
     (\name, b1 => thenPair (decOpacity (fuel - 1) b1) (\kind, b2 => Just (OpacitySpec name kind noSpan, b2)))
 
--- | 解析 `ModDecl`。
-export decModDecl : Int -> Cur -> Maybe (ModDecl, Cur)
-decModDecl fuel c =
-  thenPair
-    (decStr (fuel - 1) c)
-    (\name, b1 => thenPair (decBool (fuel - 1) b1) (\hasList, b2 => thenPair (decList decExportItem (fuel - 1) b2) (\items, b3 => thenPair (decList decExportSpec (fuel - 1) b3) (\exports, b4 => thenPair (decList decExportItem (fuel - 1) b4) (\reexports, b5 => thenPair (decList decOpacitySpec (fuel - 1) b5) (\opacity, b6 => Just (ModDecl name hasList items exports reexports opacity noNodeRef, b6)))))))
-
 -- | 解析 `Import`。
 export decImport : Int -> Cur -> Maybe (Import, Cur)
 decImport fuel c =
@@ -1324,5 +1306,5 @@ decSourceFileComplete s =
 decSourceFileGo : Int -> Cur -> Maybe (SourceFile, Cur)
 decSourceFileGo fuel c =
   thenPair
-    (decMaybe decModDecl (fuel - 1) c)
-    (\modDecl, b1 => thenPair (decList decImport (fuel - 1) b1) (\imports, b2 => thenPair (decList decFixity (fuel - 1) b2) (\fixities, b3 => thenPair (decList decMacroDecl (fuel - 1) b3) (\macros, b3b => thenPair (decList decDecl (fuel - 1) b3b) (\decls, b4 => thenPair (decList decExportSpec (fuel - 1) b4) (\exports, b5 => thenPair (decList decExportItem (fuel - 1) b5) (\reexports, b6 => thenPair (decList decOpacitySpec (fuel - 1) b6) (\opacity, b7 => Just (SourceFile modDecl imports fixities macros decls exports reexports opacity, b7)))))))))
+    (decList decImport (fuel - 1) c)
+    (\imports, b1 => thenPair (decList decFixity (fuel - 1) b1) (\fixities, b2 => thenPair (decList decMacroDecl (fuel - 1) b2) (\macros, b3 => thenPair (decList decDecl (fuel - 1) b3) (\decls, b4 => thenPair (decList decExportSpec (fuel - 1) b4) (\exports, b5 => thenPair (decList decExportItem (fuel - 1) b5) (\reexports, b6 => thenPair (decList decOpacitySpec (fuel - 1) b6) (\opacity, b7 => Just (SourceFile imports fixities macros decls exports reexports opacity, b7))))))))

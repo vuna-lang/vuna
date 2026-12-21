@@ -4,7 +4,6 @@
 -- `Materialize` / `ElabStart` / `Aux`），不 import `Vunac.Driver.Dt`。
 -- `Dt` 的表达式求值入口（`dtEvalExpr*`）从这里取 `replProgram*`，REPL 与 LSP 直接
 -- 调用本模块的 `dtInferDefTypes` / `dtBindingTypes` / `dtGoals*` / `dtElabSourceTolerant`。
-module Vunac.Driver.Dt.Repl where
 
 import Base
 import Vunac.Common.Check
@@ -172,31 +171,28 @@ dtInferDefTypes ctx program targets defSource =
   else
     case parseSource "<repl>" defSource of
       ErrC e => pure (ErrC e)
-      OkC (SourceFile hdr _ _ _ defDecls _ _ _) =>
-        case hdr of
-          Just _ => pure (err "自动签名不支持模块文件")
-          Nothing =>
-            case aritiesOf targets defDecls of
-              ErrC e => pure (ErrC e)
-              OkC arities =>
-                let
-                  (bEc, bGlobals) = builtinStart ctx
-                  (entries, ecStart) = allocTelescopes emptyCtx bEc arities
-                  startGlobals = append (append entries builtinGlobals) bGlobals
-                in let
-                  allDeclsR = loadReplDecls ctx (program ++ "\n" ++ defSource ++ "\n")
-                in (
-                      case allDeclsR of
+      OkC (SourceFile _ _ _ defDecls _ _ _) =>
+        case aritiesOf targets defDecls of
+          ErrC e => pure (ErrC e)
+          OkC arities =>
+            let
+              (bEc, bGlobals) = builtinStart ctx
+              (entries, ecStart) = allocTelescopes emptyCtx bEc arities
+              startGlobals = append (append entries builtinGlobals) bGlobals
+            in let
+              allDeclsR = loadReplDecls ctx (program ++ "\n" ++ defSource ++ "\n")
+            in (
+                  case allDeclsR of
+                    ErrC e => ErrC e
+                    OkC allDecls =>
+                      case elabProgramWithBuiltinFrom ctx (Just "main") ecStart startGlobals allDecls of
                         ErrC e => ErrC e
-                        OkC allDecls =>
-                          case elabProgramWithBuiltinFrom ctx (Just "main") ecStart startGlobals allDecls of
-                            ErrC e => ErrC e
-                            OkC prog =>
-                              let
-                                taken = topNames allDecls
-                                (ecOut, _) = ecOfProgram prog
-                              in inferEachType targets prog ecOut taken
-                    )
+                        OkC prog =>
+                          let
+                            taken = topNames allDecls
+                            (ecOut, _) = ecOfProgram prog
+                          in inferEachType targets prog ecOut taken
+                )
 
 -- 每个 target 一条 `?d1 -> ... -> ?dn -> ?r`（域匿名 binder，结果元变量）。
 allocTelescopes : Ctx -> Ec -> List (String, Int) -> (List (String, Term), Ec)

@@ -6,7 +6,6 @@
 --
 -- 权重本身按 `weightCap` 截断：它只服务预算派生，语法树规模远低于这个上界；用固定燃料让
 -- 终止性证明与树的形状无关（record 字段上的互递归不构成 SCT 的下降关系）。
-module Vunac.Frontend.AstWeight where
 
 import Base
 import Base.Data.List as List

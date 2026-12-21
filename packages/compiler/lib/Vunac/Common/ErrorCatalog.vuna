@@ -29,7 +29,6 @@
 -- 对外名字集合是这些模块的并集，调用点只认本门面。
 -- 本模块是**编译器侧**真源，进编译器闭包（被 `vuna elab .` 自检）。产品 CLI 包 `Lint/Diagnostics` 与
 -- Frontend/Diagnostics 单向 import 本模块；compiler 永不 import `vuna` 包。
-module Vunac.Common.ErrorCatalog where
 
 import Base
 import Base.Data.String as String

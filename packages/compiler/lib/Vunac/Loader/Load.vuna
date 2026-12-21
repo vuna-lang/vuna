@@ -4,7 +4,6 @@
 -- 导出表，再按 import 图递归加载（含自动注入的 Prelude）。
 -- 入口统一吃 `PackageContext`（最近 manifest 的包 + 依赖闭包 roots）；DT 精化由
 -- `Driver.Dt` 按「依赖序列 + 入口声明」拼接。
-module Vunac.Loader.Load where
 
 import Base
 import Vunac.Frontend.Cst
@@ -76,8 +75,8 @@ parseWith mode path src toks =
         [] => OkC (parsed, surface)
         e :: rest => ErrC (withChildren rest e)
 
--- | 只解析模块头与 import 区（依赖边）：闭包扫描用，不付声明区的语法分析，
--- 词法也只走到 header 区结束（见 `parseHeaderSource`）。
+-- | 只解析 import 区（依赖边）：闭包扫描用，不付声明区的语法分析，
+-- 词法也只走到 import 区结束（见 `parseHeaderSource`）。
 export parseHeaderWithPath : {r : Row} -> String -> String ->{FsOp | r} (Check SourceHeader)
 parseHeaderWithPath path src =
   case obsPure "vuna.parse.header" (\_ => parseHeaderSource path src) of
@@ -644,14 +643,6 @@ exportItemsAll tbl prefix decls imports (item :: rest) =
     (exportItemEntries tbl prefix decls imports item)
     (\es => Vunac.Common.Check.bind (exportItemsAll tbl prefix decls imports rest) (\tail => OkC (append es tail)))
 
-validateModuleHeader : String -> Maybe ModDecl -> Check Unit
-validateModuleHeader label Nothing = OkC MkUnit
-validateModuleHeader label (Just (ModDecl declared hasList items _ _ _ sp)) =
-  if declared == label then
-    OkC MkUnit
-  else
-    rnAt1 (nodeRefSpan sp) (ModuleNameMismatch declared) declared
-
 opaqueNamesOf : String -> List OpacitySpec -> List String
 opaqueNamesOf prefix [] = []
 opaqueNamesOf prefix (o :: rest) =
@@ -691,7 +682,7 @@ entryModuleOfSource pkg name modules imports implicit sf surface =
   case withSelectors name sf.sourceFileDecls of
     ErrC e => ErrC e
     OkC declsSel =>
-      case computeExports modules name sf.sourceFileModDecl imports declsSel sf.sourceFileExports sf.sourceFileReexports of
+      case computeExports modules name imports declsSel sf.sourceFileExports sf.sourceFileReexports of
         ErrC e => ErrC e
         OkC exports =>
           OkC
@@ -704,19 +695,11 @@ entryModuleOfSource pkg name modules imports implicit sf surface =
 replaceModule : Module -> List Module -> List Module
 replaceModule new modules = new :: filter (\m => not (moduleNameOf m == moduleNameOf new)) modules
 
-computeExports : List Module -> String -> Maybe ModDecl -> List Import -> List Decl -> List ExportSpec -> List ExportItem -> Check (List ExportEntry)
-computeExports modules prefix hdr imports decls extraExports extraReexports =
+computeExports : List Module -> String -> List Import -> List Decl -> List ExportSpec -> List ExportItem -> Check (List ExportEntry)
+computeExports modules prefix imports decls extraExports extraReexports =
   let
     newItems = append (map exportSpecToItem extraExports) extraReexports
-    explicit = explicitExports modules prefix decls imports newItems
-  in if notEmpty newItems then
-    case hdr of
-      Just (ModDecl _ hasList _ _ _ _ sp) => if hasList then rnAt1 (nodeRefSpan sp) (DuplicateExport "module header") "module header" else explicit
-      Nothing => explicit
-  else
-    case hdr of
-      Just (ModDecl _ hasList items _ _ _ spHdr) => if hasList then explicitExports modules prefix decls imports items else OkC []
-      Nothing => OkC []
+  in explicitExports modules prefix decls imports newItems
 
 notEmpty : List a -> Bool
 notEmpty [] = False
@@ -961,15 +944,14 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
         else
           pure $ onErrDiag (withImportSpan imp) $ ldErr1 (InvalidModuleName name) name
 
--- | `loadModule` 拿到解析结果后的部分：模块头 / import 校验、import 闭包加载、导出表计算。
+-- | `loadModule` 拿到解析结果后的部分：import 校验、import 闭包加载、导出表计算。
 -- 解析结果可能来自 parse 缓存，所以 `root` 由调用方单独传入。入口模块也是普通模块：
--- 模块头可选、按路径名校验，导出面按普通模块计算。
+-- 导出面按逐定义 `export` 与重导出项计算。
 loadModuleFrom : {r : Row} -> Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) ->{FsOp | r} (Check (List Module, ParseCache))
 loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
   let
     sf = firstOf parsed
     surface = secondOf parsed
-    hdr = sf.sourceFileModDecl
     imports0 = sf.sourceFileImports
     fixities = sf.sourceFileFixities
     macros = sf.sourceFileMacros
@@ -978,41 +960,38 @@ loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
     reexports = sf.sourceFileReexports
     opacity = sf.sourceFileOpacity
     imports = namespaceImportsOf imports0 reexports
-  in case validateModuleHeader name hdr of
-    ErrC e => pure (ErrC e)
-    OkC _ =>
-      case validateImports name imports of
-        ErrC e => pure (ErrC e)
-        OkC _ =>
-          let
-            implicitR =
-              implicitImports
-                (visibleRootsOf rset fromApp (rootName root))
-                (rootName root)
-                name
-                imports
-          in case implicitR of
-              ErrC e => pure (ErrC e)
-              OkC implicit =>
-                let
-                  modulesR = loadAllCached (fuel - 1) rset (rootName root) fromApp modules cache (name :: stack) (append imports implicit)
-                in case modulesR of
-                    ErrC e => pure (ErrC e)
-                    OkC (modules2, cache2) =>
-                      let
-                        imports2 = normalizeImports modules2 imports
-                      in case withSelectors name decls of
-                        ErrC e => pure (ErrC e)
-                        OkC declsSel =>
-                          case computeExports modules2 name hdr imports2 decls exports reexports of
-                            -- 导出表按源码声明算：生成的 selector 不在 decls 里，
-                            -- `ownSelectorEntries` 的 topNames 才不会看见自己。
-                            ErrC e => pure (ErrC e)
-                            OkC exports0 =>
-                              let
-                                visible = fixities
-                                moduleExports = exports0
-                              in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel moduleExports visible macros (append (reexportedImportNamesOfHeader imports2 hdr) (reexportedImportNames imports2 reexports)) (opaqueNamesOf name opacity) (exportIndexOf moduleExports) surface (anyInstanceDecl declsSel)) modules2, cache2))
+  in case validateImports name imports of
+      ErrC e => pure (ErrC e)
+      OkC _ =>
+        let
+          implicitR =
+            implicitImports
+              (visibleRootsOf rset fromApp (rootName root))
+              (rootName root)
+              name
+              imports
+        in case implicitR of
+            ErrC e => pure (ErrC e)
+            OkC implicit =>
+              let
+                modulesR = loadAllCached (fuel - 1) rset (rootName root) fromApp modules cache (name :: stack) (append imports implicit)
+              in case modulesR of
+                  ErrC e => pure (ErrC e)
+                  OkC (modules2, cache2) =>
+                    let
+                      imports2 = normalizeImports modules2 imports
+                    in case withSelectors name decls of
+                      ErrC e => pure (ErrC e)
+                      OkC declsSel =>
+                        case computeExports modules2 name imports2 decls exports reexports of
+                          -- 导出表按源码声明算：生成的 selector 不在 decls 里，
+                          -- `ownSelectorEntries` 的 topNames 才不会看见自己。
+                          ErrC e => pure (ErrC e)
+                          OkC exports0 =>
+                            let
+                              visible = fixities
+                              moduleExports = exports0
+                            in pure (OkC ((::) (Module name (rootName root) imports2 implicit declsSel moduleExports visible macros (reexportedImportNames imports2 reexports) (opaqueNamesOf name opacity) (exportIndexOf moduleExports) surface (anyInstanceDecl declsSel)) modules2, cache2))
 
 -- 包上下文入口：ctx 给出模块根（自己 lib 在最前 + 依赖闭包）与导入方包名
 -- （决定同包/跨包导出可见性与 manifest 能力声明）。
@@ -1034,14 +1013,6 @@ entryScopeOf pkg path =
     pkg
   else
     name
-
--- | 匿名入口（ad-hoc 单文件 / REPL 源码）没有模块名，因此不接受模块头：
--- `headerError` 是「入口不允许这种头」的诊断（文件入口 `LD_ModuleHeaderInEntryFile` /
--- 内存入口 `LD_ModuleHeaderInEntrySource`）。具名入口是普通模块，头按普通模块规则校验。
-checkAnonymousEntryHeader : (Span -> Check Unit) -> Maybe ModDecl -> Check Unit
-checkAnonymousEntryHeader headerError Nothing = OkC MkUnit
-checkAnonymousEntryHeader headerError (Just (ModDecl dname _ _ _ _ _ sp)) =
-  headerError (nodeRefSpan sp)
 
 -- | 包入口精化的额外根：本包 `[export].modules`（减去本次入口模块自身）。
 --
@@ -1199,57 +1170,52 @@ loadProjectFromEntrySource includeExports ctx req preloaded =
             let
               sf = firstOf parsed
               surface = secondOf parsed
-              hdr = sf.sourceFileModDecl
               imports = sf.sourceFileImports
               fixities = sf.sourceFileFixities
               macros = sf.sourceFileMacros
               decls = sf.sourceFileDecls
               entryModule = req.elModule
               rset = { (rootSetFor ctx) | rsEntryModule = entryModule }
-              headerCheck = if entryModule == "" then checkAnonymousEntryHeader (\sp => onErrDiag (withFallbackSpan sp) (ldErr1 (ModuleHeaderInEntryFile req.elPath) req.elPath)) hdr else validateModuleHeader entryModule hdr
-            in case headerCheck of
-              ErrC e => pure (ErrC e)
-              OkC _ =>
-                case validateImports "<entry>" imports of
-                  ErrC e => pure (ErrC e)
-                  OkC _ =>
-                    let
-                      implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) entryModule imports
-                    in case implicitR of
-                        ErrC e => pure (ErrC e)
-                        OkC implicit =>
-                          if entryModule == "" then
-                            let
-                              modulesR = loadEntryClosure ctx rset "" False (allowSelfAppOf ctx req.elPath) preloaded imports implicit includeExports
-                            in (
-                                  case modulesR of
-                                    ErrC e => ErrC e
-                                    OkC modules =>
-                                      let
-                                        imports2 = normalizeImports modules imports
-                                      in case withSelectors "" decls of
-                                        ErrC e => ErrC e
-                                        OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities macros (entryScopeOf (contextPackageName ctx) req.elPath) entryModule (Just entryMainName) surface)
-                                )
-                          else
-                            case entryModuleOfSource (contextPackageName ctx) entryModule preloaded [] [] sf surface of
-                              ErrC e => pure (ErrC e)
-                              OkC prelim =>
-                                let
-                                  modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx req.elPath) (prelim :: preloaded) [entryModule] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded
-                                in case modulesR of
-                                    ErrC e => pure (ErrC e)
-                                    OkC modules1 =>
-                                      let
-                                        exportsR = if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules1 [] (packageExportRoots ctx req.elPackageScope entryModule) else (OkC modules1)
-                                      in case exportsR of
-                                          ErrC e => pure (ErrC e)
-                                          OkC modules =>
-                                            let
-                                              imports2 = normalizeImports modules imports
-                                            in case entryModuleOfSource (contextPackageName ctx) entryModule modules imports2 implicit sf surface of
-                                              ErrC e => pure (ErrC e)
-                                              OkC entryM => pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] [] (replaceModule entryM modules) (contextPackageName ctx) [] [] (entryScopeOf (contextPackageName ctx) req.elPath) entryModule (Just (entryMainOf entryModule)) surface
+            in case validateImports "<entry>" imports of
+                ErrC e => pure (ErrC e)
+                OkC _ =>
+                  let
+                    implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) entryModule imports
+                  in case implicitR of
+                      ErrC e => pure (ErrC e)
+                      OkC implicit =>
+                        if entryModule == "" then
+                          let
+                            modulesR = loadEntryClosure ctx rset "" False (allowSelfAppOf ctx req.elPath) preloaded imports implicit includeExports
+                          in (
+                                case modulesR of
+                                  ErrC e => ErrC e
+                                  OkC modules =>
+                                    let
+                                      imports2 = normalizeImports modules imports
+                                    in case withSelectors "" decls of
+                                      ErrC e => ErrC e
+                                      OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities macros (entryScopeOf (contextPackageName ctx) req.elPath) entryModule (Just entryMainName) surface)
+                              )
+                        else
+                          case entryModuleOfSource (contextPackageName ctx) entryModule preloaded [] [] sf surface of
+                            ErrC e => pure (ErrC e)
+                            OkC prelim =>
+                              let
+                                modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx req.elPath) (prelim :: preloaded) [entryModule] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded
+                              in case modulesR of
+                                  ErrC e => pure (ErrC e)
+                                  OkC modules1 =>
+                                    let
+                                      exportsR = if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules1 [] (packageExportRoots ctx req.elPackageScope entryModule) else (OkC modules1)
+                                    in case exportsR of
+                                        ErrC e => pure (ErrC e)
+                                        OkC modules =>
+                                          let
+                                            imports2 = normalizeImports modules imports
+                                          in case entryModuleOfSource (contextPackageName ctx) entryModule modules imports2 implicit sf surface of
+                                            ErrC e => pure (ErrC e)
+                                            OkC entryM => pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] [] (replaceModule entryM modules) (contextPackageName ctx) [] [] (entryScopeOf (contextPackageName ctx) req.elPath) entryModule (Just (entryMainOf entryModule)) surface
     else
       pure (ldErr1 (EntryFileNotFound req.elPath) req.elPath)
 
@@ -1302,35 +1268,31 @@ loadProjectSourceWithPreloadedGo mode ctx label source preloaded =
         let
           sf = firstOf parsed
           surface = secondOf parsed
-          hdr = sf.sourceFileModDecl
           imports = sf.sourceFileImports
           fixities = sf.sourceFileFixities
           macros = sf.sourceFileMacros
           decls = sf.sourceFileDecls
           rset = rootSetFor ctx
-        in case checkAnonymousEntryHeader (\sp => onErrDiag (withFallbackSpan sp) (ldErr1 (ModuleHeaderInEntrySource label) label)) hdr of
-          ErrC e => pure (ErrC e)
-          OkC _ =>
-            case validateImports "<entry>" imports of
-              ErrC e => pure (ErrC e)
-              OkC _ =>
-                let
-                  implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) "" imports
-                in case implicitR of
-                    ErrC e => pure (ErrC e)
-                    OkC implicit =>
-                      let
-                        modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded
-                      in (
-                            case modulesR of
-                              ErrC e => ErrC e
-                              OkC modules =>
-                                let
-                                  imports2 = normalizeImports modules imports
-                                in case withSelectors "" decls of
-                                  ErrC e => ErrC e
-                                  OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities macros (entryScopeOf (contextPackageName ctx) label) "" (Just entryMainName) surface)
-                          )
+        in case validateImports "<entry>" imports of
+            ErrC e => pure (ErrC e)
+            OkC _ =>
+              let
+                implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) "" imports
+              in case implicitR of
+                  ErrC e => pure (ErrC e)
+                  OkC implicit =>
+                    let
+                      modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded
+                    in (
+                          case modulesR of
+                            ErrC e => ErrC e
+                            OkC modules =>
+                              let
+                                imports2 = normalizeImports modules imports
+                              in case withSelectors "" decls of
+                                ErrC e => ErrC e
+                                OkC declsSel => withLayerCheck (contextAllRoots ctx) (Project declsSel imports2 implicit modules (contextPackageName ctx) fixities macros (entryScopeOf (contextPackageName ctx) label) "" (Just entryMainName) surface)
+                        )
 
 -- 以**源码字符串**给出一个**具名模块**（LSP 打开包内文件时就是这种形态）：模块名由
 -- 路径与模块根决定（`apps/` → `Apps.*`、`lib/` → 裸名），头可选、写了必须匹配。
@@ -1348,21 +1310,12 @@ loadModuleSourceWithPreloaded mode ctx label source preloaded =
 
 loadModuleSourceWithPreloadedRaw : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
 loadModuleSourceWithPreloadedRaw mode ctx label source preloaded =
-  case moduleNameOfPathIn (contextScanRoots ctx) label of
-    Just (name, _) => loadNamedModuleSource mode ctx label name source preloaded
-    -- 路径推不出模块名（不在根里，或文件名不是合法模块名，比如 LSP 打开的 `sp ace.vuna`）：
-    -- 有模块头就按头里的名字加载，没有才是匿名入口。
-    Nothing =>
-      let
-        parsed = parseFileWithPathMode mode label source
-      in case parsed of
-          ErrC e => pure (ErrC e)
-          OkC parsedFile =>
-            case (firstOf parsedFile).sourceFileModDecl of
-              Just (ModDecl name _ _ _ _ _ _) => loadNamedModuleSource mode ctx label name source preloaded
-              Nothing => loadProjectSourceWithPreloadedGo mode ctx label source preloaded
+  case moduleIdentityOfPath (contextScanRoots ctx) label of
+    NamedModule name _ => loadNamedModuleSource mode ctx label name source preloaded
+    -- 路径推不出模块名（不在根里，或路径段不是合法模块名）：匿名入口。
+    AnonymousModule => loadProjectSourceWithPreloadedGo mode ctx label source preloaded
 
--- | 以源码字符串给出一个具名模块：路径名 + 可选模块头。
+-- | 以源码字符串给出一个具名模块：模块名由路径与模块根决定。
 loadNamedModuleSource : {r : Row} -> ParseMode -> PackageContext -> String -> String -> String -> List Module ->{FsOp | r} (Check Project)
 loadNamedModuleSource mode ctx label name source preloaded =
     -- 声明为 app 入口的文件在单文件路径上保持入口语义（内存缓冲也按入口精化）。
@@ -1379,7 +1332,6 @@ loadNamedModuleSource mode ctx label name source preloaded =
         let
           sf = firstOf parsed
           surface = secondOf parsed
-          hdr = sf.sourceFileModDecl
           imports0 = sf.sourceFileImports
           fixities = sf.sourceFileFixities
           macros = sf.sourceFileMacros
@@ -1388,44 +1340,36 @@ loadNamedModuleSource mode ctx label name source preloaded =
           reexports = sf.sourceFileReexports
           opacity = sf.sourceFileOpacity
           rset = rootSetFor ctx
-        in case validateModuleHeader name hdr of
-          ErrC e => pure (ErrC e)
-          OkC _ =>
-            let
-              imports = namespaceImportsOf imports0 reexports
-            in case validateImports name imports of
-              ErrC e => pure (ErrC e)
-              OkC _ =>
-                let
-                  implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) name imports
-                in case implicitR of
-                    ErrC e => pure (ErrC e)
-                    OkC implicit =>
-                      let
-                        modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) name preloaded
-                      in case modulesR of
-                          ErrC e => pure (ErrC e)
-                          OkC modules =>
-                            let
-                              imports2 = normalizeImports modules imports
-                            in case withSelectors name decls of
-                              ErrC e => pure (ErrC e)
-                              OkC declsSel =>
-                                case computeExports modules name hdr imports2 decls exports reexports of
-                                  ErrC e => pure (ErrC e)
-                                  OkC exports2 =>
-                                    let
-                                      visible = fixities
-                                    in pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports2 visible macros (reexportedImportNames imports2 (append (headerItemsOf hdr) reexports)) (opaqueNamesOf name opacity) (exportIndexOf exports2) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] [] (contextPackageName ctx) "" entryMain emptyFixityFacts
-
--- | 模块头里的导出条目（无头为空）。
-headerItemsOf : Maybe ModDecl -> List ExportItem
-headerItemsOf Nothing = []
-headerItemsOf (Just (ModDecl _ _ items _ _ _ _)) = items
+        in let
+          imports = namespaceImportsOf imports0 reexports
+        in case validateImports name imports of
+            ErrC e => pure (ErrC e)
+            OkC _ =>
+              let
+                implicitR = implicitImports (contextAllRoots ctx) (contextPackageName ctx) name imports
+              in case implicitR of
+                  ErrC e => pure (ErrC e)
+                  OkC implicit =>
+                    let
+                      modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) preloaded [] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) name preloaded
+                    in case modulesR of
+                        ErrC e => pure (ErrC e)
+                        OkC modules =>
+                          let
+                            imports2 = normalizeImports modules imports
+                          in case withSelectors name decls of
+                            ErrC e => pure (ErrC e)
+                            OkC declsSel =>
+                              case computeExports modules name imports2 decls exports reexports of
+                                ErrC e => pure (ErrC e)
+                                OkC exports2 =>
+                                  let
+                                    visible = fixities
+                                  in pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] implicit (Module name (contextPackageName ctx) imports2 implicit declsSel exports2 visible macros (reexportedImportNames imports2 reexports) (opaqueNamesOf name opacity) (exportIndexOf exports2) surface (anyInstanceDecl declsSel) :: modules) (contextPackageName ctx) [] [] (contextPackageName ctx) "" entryMain emptyFixityFacts
 
 -- fmt 用的「本文件可见 fixity」——本文件的 `infix*` 声明 ++ 它自己的 import 闭包可见的
 -- 声明（`fixitiesVisibleFrom`；`Module` 只存各模块自己的声明）。只 parse + 加载模块图，
--- **不做精化/名字解析**，因此很便宜；有/无模块头都支持。
+-- **不做精化/名字解析**，因此很便宜；具名模块与匿名入口都支持。
 --
 -- `modules` 是调用方可复用的已加载模块表（按包上下文缓存）：同包多文件只加载一次模块图。
 -- 但 fixity **声明表必须按文件重算**（local + 该文件自己的 import 闭包）——不同文件的
@@ -1460,18 +1404,15 @@ discardParseCache (OkC (modules, fixities, _cache)) = OkC (modules, fixities)
 -- 跨包上下文 import 同一个模块时，模块图仍按上下文各建一份（导出表 / 可见性依赖上下文），
 -- 但源文本只 parse 一次：调用方在多次调用之间串接同一份缓存即可。
 export fixitiesFromParsedCached : {r : Row} -> PackageContext -> List Module -> ParseCache -> String -> SourceFile ->{FsOp | r} (Check (List Module, List FixityDecl, ParseCache))
-fixitiesFromParsedCached ctx modules0 cache label (SourceFile hdr imports0 fixities _macros decls exports reexports opacity) =
+fixitiesFromParsedCached ctx modules0 cache label (SourceFile imports0 fixities _macros decls exports reexports opacity) =
   let
     imports = namespaceImportsOf imports0 reexports
-    -- 模块头存在时以模块名为准（IMPORT 校验与自动注入的 Prelude 都要它）；无头文件用源标签。
-    headerNames =
-      case hdr of
-        Nothing => (label, "")
-        Just (ModDecl name _ _ _ _ _ _) => (name, name)
-    diagLabel = firstOf headerNames
-    currentName = secondOf headerNames
+    currentName =
+      case moduleIdentityOfPath (contextScanRoots ctx) label of
+        NamedModule name _ => name
+        AnonymousModule => ""
     rset = rootSetFor ctx
-  in case validateImports diagLabel imports of
+  in case validateImports label imports of
     ErrC e => pure (ErrC e)
     OkC _ =>
       let

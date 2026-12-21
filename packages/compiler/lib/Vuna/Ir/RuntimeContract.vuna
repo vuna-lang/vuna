@@ -17,7 +17,6 @@
 --
 -- 边界：本模块只 import `Ir.Model` / `Ir.Sym` 与 Base 的纯数据结构；不 import
 -- Core/Elab/Intrinsics 与任何后端（`checks.ir-boundary` 守护）。
-module Vuna.Ir.RuntimeContract where
 
 import Base
 import Base.Data.Bool as Bool

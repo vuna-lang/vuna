@@ -9,7 +9,6 @@
 -- 分支时向量头部就是新 binder；退出时检查并 drop。这样 de Bruijn 搬运由结构遍历本身完成。
 --
 -- 类型级定义的 body 是类型，不参与用量检查（由 `isTypeLayerSignature` 判定）。
-module Vunac.Elab.Usage where
 
 import Base
 import Base.Container.HashMap as HashMap

@@ -1,7 +1,6 @@
 -- | SHA-1 摘要（RFC 3174）。`String` 是字节串，输入按字节直接处理；输出是 20 字节。
 -- | 32-bit 固定宽度算术全部经 [Base.Data.Bits]；消息扩展与压缩轮用 `range` + `foldl` 展开，
 -- | 没有数值递归，因此不需要 fuel。
-module Base.Data.Sha1 where
 
 import Prelude
 import Base.Data.Bits

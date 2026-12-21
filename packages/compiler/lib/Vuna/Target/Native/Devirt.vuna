@@ -9,7 +9,6 @@
 --
 -- 边界：只 import Base、`Vunac.Common.Check`（`Ir.Analysis` 的分组结果）与 `Ir.*`；不改 ABI、
 -- 运行时与栈帧布局。
-module Vuna.Target.Native.Devirt where
 
 import Base
 import Base.Container.HashMap as HashMap

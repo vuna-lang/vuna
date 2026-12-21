@@ -3,7 +3,6 @@
 -- `push` 原地追加，容量不足时按倍数增长；`size` 是已用长度，`clear` 保留容量。
 -- 分配与读写要求 `MutOp :: r`，`withMutDynArray` 在结束时关闭标记。
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
-module Base.Container.MutDynArray where
 
 import Prelude
 import Base.Effect.Kernel

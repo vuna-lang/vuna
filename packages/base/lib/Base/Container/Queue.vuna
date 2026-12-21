@@ -2,7 +2,6 @@
 -- `front` 空时把 `back` 整体反转。`push` / `pop` / `peek` 是 O(1) 摊还（一次反转摊销到该轮全部
 -- `pop`），`size` 由计数字段 O(1) 读取，`toList` 按出队顺序展开。构造器不导出。
 -- base 模块不自动注入 Prelude，运算符 fixity 与实例需要显式 import。
-module Base.Container.Queue where
 
 import Prelude
 import Base.Data.Bool

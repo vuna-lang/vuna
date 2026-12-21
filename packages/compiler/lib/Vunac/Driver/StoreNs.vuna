@@ -3,7 +3,6 @@
 -- 自举锚点（stage 0）与由它构建的 stage / 插件共享 `cache-tag`，但内建 `Prelude` 可能不同
 -- （`Prelude.vuna` 在两次发布之间发生变化）。把内建 Prelude 的源摘要放进状态路径，两代产物各自
 -- 落在自己的命名空间：既不互相覆盖，也不会被误读成对方的结果。
-module Vunac.Driver.StoreNs where
 
 import Base
 

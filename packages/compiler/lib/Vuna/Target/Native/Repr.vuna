@@ -9,7 +9,6 @@
 --
 -- 边界：只 import Base 与 `Ir.Model` / `Ir.Kinds` / `Ir.Repr`；不 import 编译器阶段，
 -- 也不参与 codegen 决策以外的分析。
-module Vuna.Target.Native.Repr where
 
 import Base
 import Base.Data.Bool as Bool

@@ -1,3 +1,2 @@
-module Base.Class.Applicative where
 
 import Prelude

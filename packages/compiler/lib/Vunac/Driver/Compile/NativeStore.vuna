@@ -3,7 +3,6 @@
 -- 路径固定为 `<包状态>/<内建 Prelude 摘要>/native/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
 -- 载荷里的 `NativeUnitCache.nucKey` 是 codegen 输入摘要（由 `Native.Module` 计算）。
 -- 读侧只有帧头 + 载荷都匹配才复用；写侧内容不变返回 0。
-module Vunac.Driver.Compile.NativeStore where
 
 import Base
 import Vunac.Common.Check

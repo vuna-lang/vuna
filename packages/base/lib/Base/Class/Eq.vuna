@@ -1,4 +1,3 @@
-module Base.Class.Eq where
 
 import Prelude
 

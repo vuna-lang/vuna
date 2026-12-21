@@ -6,7 +6,6 @@
 -- 提取桥接 helper 需要的 List 族形状。
 --
 -- 边界：本模块只 import `Ir.Model`；不 import Core/Elab/Intrinsics 与任何后端。
-module Vuna.Ir.FamilyShape where
 
 import Base
 import Base.Data.List as List

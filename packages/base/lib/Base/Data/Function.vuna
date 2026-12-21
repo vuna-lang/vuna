@@ -1,6 +1,5 @@
 -- | 函数组合子：`id` / `const` / `flip` / `compose`。`$`（右结合应用）与 `|>`（正向管道）
 -- 是全局可见的核心应用算子，定义在 `Prelude`。
-module Base.Data.Function where
 
 import Prelude
 

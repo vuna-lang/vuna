@@ -13,7 +13,6 @@
 -- 逐构造子判可达后给出 `CoverProved` / 报缺；clause 有用性用的根列可达集合
 -- （`firstColumnCover`）也由同一个 `branchReachable` 算出，矩阵不再按「构造子名字集合」
 -- 放行索引族。
-module Vunac.Elab.Case where
 
 import Base
 import Base.Data.List as List

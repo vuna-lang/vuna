@@ -2,7 +2,6 @@
 --
 -- 纯数据 + 纯函数，不依赖工具实现、编译器内部或任何效应。编译器、产品入口与插件共用
 -- 同一套类型：帮助渲染、flag 校验、describe 协议都从它派生，命令元数据因此只有一种表示。
-module Apps.Cli.Command where
 
 import Base
 import Base.Data.List as List

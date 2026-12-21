@@ -8,7 +8,6 @@
 -- 先 `fsFileExists` 再 `fsIsDirectory`；[Apps.Tool.Cli.Args.readText] /
 -- [Apps.Tool.Cli.Args.requireExists] / [Apps.Tool.Cli.Args.requireDirectory] 是唯一入口。这些守卫与
 -- 目录创建显式在 `() ->{r} a` 里（错误仍用 `Check` 携带）；纯 flag 解析 API 保持纯函数。
-module Apps.Tool.Cli.Args where
 
 import Base
 import Apps.Cli.Args

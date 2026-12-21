@@ -4,7 +4,6 @@
 -- 诊断格式（`human` / `short`）需要这个判断，所以它必须是一个正常效应：调用方留在自己的行里，
 -- 宿主探测只发生在 base 的宿主 handler 内部（`() ->{HostOp} a`），不靠 `hostSync` 在工具链里
 -- 就地关闭宿主行。
-module Base.Effect.Tty where
 
 import Prelude
 import Base.Effect.Kernel

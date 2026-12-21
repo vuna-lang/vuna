@@ -14,7 +14,6 @@
 --     位置仍是绝对源码位置）——parser 直接拿这段 token 解析成表达式，无需二次词法。
 -- 洞内注释（`--` / `{- -}`）随洞 token 一起被 `skipTrivia` 跳过：插值洞里的注释
 -- **不进入 AST / 注释表**（fmt 会丢失它们），这是已知边界，见 docs/reference/language/syntax.md。
-module Vunac.Frontend.Lexer where
 
 import Base
 import Base.Data.Bits as Bits
@@ -743,7 +742,7 @@ lexHoleTokens fuel depth cs acc =
   else
     case skipTrivia (fuel - 1) cs of
       ErrC e => ErrC e
-      -- 洞内注释随 trivia 丢弃（不进 AST / 注释表）：已知边界，见模块头。
+      -- 洞内注释随 trivia 丢弃（不进 AST / 注释表）：已知边界，见文件头注释。
       OkC cs2 =>
         if charsEmpty cs2 then
           lexErr0At (lexSpanAt (charsPos cs2)) UnterminatedInterpolation

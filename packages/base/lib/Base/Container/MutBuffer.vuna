@@ -3,7 +3,6 @@
 -- 追加原地进行，容量不足时按倍数增长；`toString` 取一次快照（复制成新字符串）。
 -- 分配与读写要求 `MutOp :: r`，`withMutBuffer` 在结束时关闭标记。
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
-module Base.Container.MutBuffer where
 
 import Prelude
 import Base.Effect.Kernel

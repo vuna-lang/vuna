@@ -1,3 +1,2 @@
-module Base.Class.Neg where
 
 import Prelude

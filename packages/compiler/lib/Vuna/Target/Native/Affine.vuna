@@ -12,7 +12,6 @@
 -- 不需要不溢出前提；`E` 必须是纯全函数（只允许仿射算术语），提前求值不改变语义。
 --
 -- 边界：只 import Base 与 `Vuna.Ir.{Analysis,Model,Synthetic,Tail}`；不改 ABI。
-module Vuna.Target.Native.Affine where
 
 import Base
 import Base.Container.HashMap as HashMap
