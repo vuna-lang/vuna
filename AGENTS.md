@@ -64,6 +64,9 @@ scripts/release/bootstrap.sh bootstrap
 
 - `main` 只读；改动都在副 worktree 内进行（主工作区只读），从 `origin/main` 切 `<type>/<slug>`
   分支，保持线性提交，开轻量 PR，绿灯后进合并队列；合并后拆除 worktree。
+- 开 PR 默认不加 `--no-wait`：用 `scripts/github/pr.sh open` 守候，或
+  `scripts/github/pr.sh wait <pr> 1800 60` 按分钟粒度等待；全绿后由脚本入队并继续守候到合并或
+  需要人工处理（冲突 / 检查失败 / 要求修改）。只有用户明确要求不阻塞时才用 `--no-wait`。
 - 提交信息：`type(scope): 中文描述`，一次提交只做一件事。
 - 要修改的模块整篇读；定位文本可用 `rg`，不要通读全仓。
 - 文档只保留一个真源：`README.md`、`AGENTS.md`、`docs/` 下少量页面；改行为时同步精简文档，
