@@ -30,7 +30,7 @@ import Test.Report
 -- `caseKey` 只用于隔离本次 run 的临时目录；`casePrefix` 是模块 id，运行时给每条 inner
 -- case 名 加 `"<模块 id>::"` 前缀，保证跨模块唯一，也让文件级 `--filter` 能命中模块内
 -- 全部 case。
-export runCaseModule : {r : Row} -> String -> String -> List Case ->{ConsoleOp, ClockOp, FsOp, ProcessOp, EnvOp | r} String
+export runCaseModule : String -> String -> List Case ->{ConsoleOp, ClockOp, FsOp, ProcessOp, EnvOp | r} String
 runCaseModule caseKey casePrefix cases =
   let
     explain = envFlag TEVCaseExplain
@@ -70,7 +70,7 @@ runCaseModule caseKey casePrefix cases =
               in ""
 
 -- | 跑 bundle 里的一个模块：`VUNA_CASE_MODULE` 选模块，其余行为与单模块 wrapper 相同。
-export runCaseBundle : {r : Row} -> List (String, String, List Case) ->{ConsoleOp, ClockOp, FsOp, ProcessOp, EnvOp | r} String
+export runCaseBundle : List (String, String, List Case) ->{ConsoleOp, ClockOp, FsOp, ProcessOp, EnvOp | r} String
 runCaseBundle entries =
   let
     which = readTestEnvVar TEVCaseModule
@@ -89,7 +89,7 @@ bundleEntryOf which ((key, prefix, cases) :: rest) =
   if key == which then Just (key, prefix, cases) else bundleEntryOf which rest
 
 -- | `--explain`：按顺序列 inner case。
-printInnerCases : {r : Row} -> String -> List Case ->{ConsoleOp | r} Unit
+printInnerCases : String -> List Case ->{ConsoleOp | r} Unit
 printInnerCases prefix [] = pure MkUnit
 printInnerCases prefix (c :: rest) =
   let
@@ -97,14 +97,14 @@ printInnerCases prefix (c :: rest) =
   in printInnerCases prefix rest
 
 -- | `--explain`：列一个 inner case（不执行）。
-printInnerCase : {r : Row} -> String -> Case ->{ConsoleOp | r} Unit
+printInnerCase : String -> Case ->{ConsoleOp | r} Unit
 printInnerCase prefix c =
   let
     _ = consolePrint "  inner: ${prefix}::${c.caseName}\n"
   in MkUnit
 
 -- | 初始化 inner 结果文件与总数文件（外层据此渲染 `done/total`）。
-prepareInnerResults : {r : Row} -> Int ->{FsOp, EnvOp | r} Unit
+prepareInnerResults : Int ->{FsOp, EnvOp | r} Unit
 prepareInnerResults total =
   let
     path = readTestEnvVar TEVCaseResults
@@ -117,7 +117,7 @@ prepareInnerResults total =
       in MkUnit
 
 -- | 每完成一条 inner case 原子追加一行 TSV（`id<TAB>status<TAB>ms`），供外层实时转发。
-innerSink : {r : Row} -> CaseResult ->{FsOp, EnvOp | r} Unit
+innerSink : CaseResult ->{FsOp, EnvOp | r} Unit
 innerSink r =
   let
     path = readTestEnvVar TEVCaseResults
@@ -140,7 +140,7 @@ caseDirKey : String -> String
 caseDirKey s = join "_" (split "/" s)
 
 -- | 读运行目录；suite 根由适配层以 `VUNA_SUITE_ROOT` 注入，不再把路径烧进 wrapper 源码。
-readRunEnv : {r : Row} -> String ->{EnvOp | r} Env
+readRunEnv : String ->{EnvOp | r} Env
 readRunEnv caseKey =
   let
     tmpBase = envGetEnv "TMPDIR"
@@ -154,14 +154,14 @@ readRunEnv caseKey =
   in (mkEnv tmp store baseDir repo)
 
 -- | 读一个换行分隔的多值环境变量。
-envLines : {r : Row} -> TestEnvVar ->{EnvOp | r} (List String)
+envLines : TestEnvVar ->{EnvOp | r} (List String)
 envLines key =
   let
     raw = readTestEnvVar key
   in (if raw == "" then [] else filter (\line => not (line == "")) (split "\n" raw))
 
 -- | 读一个布尔环境变量（`"1"` = true）。
-envFlag : {r : Row} -> TestEnvVar ->{EnvOp | r} Bool
+envFlag : TestEnvVar ->{EnvOp | r} Bool
 envFlag key =
   let
     raw = readTestEnvVar key

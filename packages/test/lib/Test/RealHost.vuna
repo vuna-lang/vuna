@@ -24,11 +24,11 @@ import Base.Class.Monad
 import Test.Host
 
 -- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。
-export runHostReal : {r : Row} -> (i : Type) -> TestHostOp i ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} i
+export runHostReal : (i : Type) -> TestHostOp i ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} i
 runHostReal i op = hostRealOp i op (\v => pure v)
 
 -- | 内部：真实解释器的 op 解释；answer 由调用方给定（`runHostReal` 用恒等）。
-hostRealOp : {r : Row} -> {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (i ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} a) ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} a
+hostRealOp : {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (i ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} a) ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} a
 hostRealOp i op k =
   case op of
     HostPrint s =>
@@ -87,7 +87,7 @@ hostRealOp i op k =
       in k args
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
-runCaptured : {r : Row} -> ProcRequest ->{FsOp, ProcessOp | r} ProcResult
+runCaptured : ProcRequest ->{FsOp, ProcessOp | r} ProcResult
 runCaptured req =
   let
     outPath = "${req.procOutDir}/stdout"
@@ -121,7 +121,7 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
 setStdin path argv = argv
 
 -- | 内部：读文件；不存在给空串。
-readMaybeFile : {r : Row} -> String ->{FsOp | r} String
+readMaybeFile : String ->{FsOp | r} String
 readMaybeFile path =
   let
     exists = fsFileExists path

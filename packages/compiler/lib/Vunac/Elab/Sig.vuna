@@ -176,6 +176,7 @@ rowTailName row =
 -- | 行尾是变量名时给出名字；零条目开行 `{ | r}` 的行表达式就是尾变量本身。
 tailVarNames : Expr -> List String
 tailVarNames (EVar n _) = if isLowerVarName n then [n] else []
+tailVarNames (EApp _ [_entry, tail] _) = tailVarNames tail
 tailVarNames _ = []
 
 -- 列表 → 表：应用次数取同键最大值；族实参 kind 取同键**首次出现**（与原
