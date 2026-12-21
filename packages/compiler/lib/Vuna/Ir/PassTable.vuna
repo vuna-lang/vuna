@@ -73,17 +73,19 @@ export newtype OptConfig(..) where
   ocTailInlineBudget : Int
   ocSpecClonesPerDef : Int
   ocSpecClonesPerProgram : Int
+  -- | 每个调用点一轮消一个形参；带多个字典形参的函数按轮继续特化，轮数用完就停。
+  ocSpecRounds : Int
 
 -- | 默认级别（O2）沿用既有阈值；O0 / O1 / O3 先只改变集合与预算。
 export defaultOptConfig : OptConfig
-defaultOptConfig = OptConfig Opt2 16 64 600 128 32 8 64
+defaultOptConfig = OptConfig Opt2 16 64 600 128 32 8 64 4
 
 -- | 按级别给出预算配置；O2 就是既有阈值。
 export optConfigOf : OptLevel -> OptConfig
-optConfigOf Opt0 = OptConfig Opt0 0 0 0 0 0 0 0
-optConfigOf Opt1 = OptConfig Opt1 16 64 200 128 32 8 64
+optConfigOf Opt0 = OptConfig Opt0 0 0 0 0 0 0 0 0
+optConfigOf Opt1 = OptConfig Opt1 16 64 200 128 32 8 64 1
 optConfigOf Opt2 = defaultOptConfig
-optConfigOf Opt3 = OptConfig Opt3 24 96 1000 192 48 12 96
+optConfigOf Opt3 = OptConfig Opt3 24 96 1000 192 48 12 96 4
 
 -- | 一个优化步骤的元数据。`psCheckBefore` / `psCheckAfter` / `psDump` 是给驱动的声明，
 -- 不把函数放进记录（不同层的返回类型不同，记录保持可比较、可测试的纯数据）。
