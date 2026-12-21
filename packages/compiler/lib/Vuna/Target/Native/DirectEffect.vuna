@@ -1385,15 +1385,18 @@ clauseGo fuel isTail k e =
                       Nothing => Nothing
                       Just n => Just (ClauseRewrite (IrIf rc.crBody rt1.crBody re.crBody) n (rc.crNonTail || (rt1.crNonTail || re.crNonTail)))
       IrCase ct rt sc alts =>
-        case clauseGo (fuel - 1) False k sc of
-          Nothing => Nothing
-          Just rs =>
-            case clauseAlts (fuel - 1) isTail k alts of
+        case actionCaseUnwrap fuel sc alts of
+          Just body => clauseGo (fuel - 1) isTail k body
+          Nothing =>
+            case clauseGo (fuel - 1) False k sc of
               Nothing => Nothing
-              Just ra =>
-                case addUses rs.crUses ra.asUses of
+              Just rs =>
+                case clauseAlts (fuel - 1) isTail k alts of
                   Nothing => Nothing
-                  Just n => Just (ClauseRewrite (IrCase ct rt rs.crBody ra.asItems) n (rs.crNonTail || ra.asNonTail))
+                  Just ra =>
+                    case addUses rs.crUses ra.asUses of
+                      Nothing => Nothing
+                      Just n => Just (ClauseRewrite (IrCase ct rt rs.crBody ra.asItems) n (rs.crNonTail || ra.asNonTail))
       IrNatCase sc fr z su ca =>
         case clauseGo (fuel - 1) False k sc of
           Nothing => Nothing
@@ -1448,6 +1451,33 @@ clauseGo fuel isTail k e =
       IrLam _ _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
       IrActionThunk _ _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
 
+-- | `case (MkAction f) of MkAction a -> body`：动作构造在运行时透明（就是 f 本身），
+-- 且 `a` 单次使用时可直接把 thunk 代入，露出体内的 resume。
+actionCaseUnwrap : Int -> Ir -> List IrAlt -> Maybe Ir
+actionCaseUnwrap fuel sc alts =
+  case stripClauseWrap sc of
+    IrCtor fam ctor tys [IrLam lamBs lamSpec lamBody] =>
+      if fam == irActionTypeName && ctor == irActionMkCtor then
+        case alts of
+          a :: [] =>
+            case a.irAltCtor of
+              Just pair =>
+                if firstOf pair == irActionTypeName && secondOf pair == irActionMkCtor then
+                  case runtimeBindersOf a.irAltBinders of
+                    b :: [] =>
+                      if usesBinder (fuel - 1) b a.irAltBody == 1 then
+                        Just (substArgs (fuel - 1) [(b.irBinderId, IrLam lamBs lamSpec lamBody)] a.irAltBody)
+                      else
+                        Nothing
+                    _ => Nothing
+                else
+                  Nothing
+              Nothing => Nothing
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
 -- | 应用脊：resume 形状按位置选择原语；其它调用逐项严格改写。
 clauseApp : Int -> Bool -> IrBinder -> Ir -> Maybe ClauseRewrite
 clauseApp fuel isTail k e =
@@ -1462,7 +1492,38 @@ clauseApp fuel isTail k e =
           else
             Nothing
         _ => Nothing
-    Nothing => clauseListApp (fuel - 1) k e
+    Nothing =>
+      let
+        p = flattenApp e
+        head = firstOf p
+        args = secondOf p
+      in case head of
+           -- 立即应用的 lambda（do 编码的续延）：保持实参只求值一次、不复制，
+           -- 只在其体内继续按 tail 位置改写 resume，避免多用途 binder 阻塞静态降级。
+           IrLam bs spec inner =>
+             case zipBinderArgs (runtimeBindersOf bs) args of
+               Just _ => clauseLamApp (fuel - 1) isTail k bs spec inner args
+               Nothing => clauseListApp (fuel - 1) k e
+           _ => clauseListApp (fuel - 1) k e
+
+-- | 立即 lambda 应用：实参严格求值一次，体按当前位置（tail / 非 tail）改写。
+clauseLamApp : Int -> Bool -> IrBinder -> List IrBinder -> IrLamSpec -> Ir -> List Ir -> Maybe ClauseRewrite
+clauseLamApp fuel isTail k bs spec inner args =
+  case clauseList (fuel - 1) k args of
+    Nothing => Nothing
+    Just la =>
+      case clauseGo (fuel - 1) isTail k inner of
+        Nothing => Nothing
+        Just rb =>
+          case addUses la.lrUses rb.crUses of
+            Nothing => Nothing
+            Just n =>
+              Just
+                ( ClauseRewrite
+                    (applyAllIr (IrLam bs spec rb.crBody) la.lrItems)
+                    n
+                    (la.lrNonTail || rb.crNonTail)
+                )
 
 -- | 非 resume 的应用：head 与实参都按非尾位置严格改写。
 clauseListApp : Int -> IrBinder -> Ir -> Maybe ClauseRewrite
