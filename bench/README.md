@@ -105,9 +105,10 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
   native），把当版读数挂成 Release 资产：`readings-<version>-programs.json`、
   `readings-<version>-obs.json`（含每个用例的 `native.zero_gc` 与 `summary.zero_gc`，
   不再单独上传 zero-gc 资产），以及记录发布物/编译器 sha256 与资产摘要的
-  `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」摘要与
-  「零 GC 进度」（相对上一版的状态 / 稳态分配变化）。旧版本没有 obs 报告时保留兼容路径：
-  退回从当版 programs.json 的 `gc` 派生并上传独立的 zero-gc 资产。
+  `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」摘要
+  （顶部只列 >10% 的回退 / 改善与零 GC 状态切换，完整数据与口径说明折叠在
+  `<details>` 中）。旧版本没有 obs 报告时保留兼容路径：退回从当版 programs.json 的
+  `gc` 派生并上传独立的 zero-gc 资产。
   回归对比的参照是「最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
   专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
   [process.md](../docs/process.md)。
