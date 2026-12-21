@@ -1482,6 +1482,14 @@ newtype EvCtx where
   evCtxSelf : String
   evCtxBody : Ir
   evCtxSafe : List String
+  evCtxWrappers : List EvWrapper
+
+-- | 只做透传、体内包含 handler 安装的包装层（如 `runConsoleHost` / `tryWith`）：
+--   调用点原地展开后，handler 安装点露出具体的 `comp`，后续静态绑定照常生效。
+newtype EvWrapper where
+  ewName : String
+  ewParams : List IrBinder
+  ewBody : Ir
 
 captureBinderBase : Int
 captureBinderBase = 500000000000000000
@@ -2393,6 +2401,159 @@ expandWrapperCall ctx fuel name args =
                      _ => Nothing
           _ => Nothing
 
+-- | 运行时形参在体内至多出现一次（代换不复制实参）。
+allAtMostOnceEv : Int -> List IrBinder -> Ir -> Bool
+allAtMostOnceEv fuel [] _ = True
+allAtMostOnceEv fuel (b :: rest) body =
+  countVarEv (fuel - 1) b body <= 1 && allAtMostOnceEv (fuel - 1) rest body
+
+hasDirectHandlerCall : Int -> Ir -> Bool
+hasDirectHandlerCall fuel e =
+  if fuel <= 0 then
+    False
+  else
+    case e of
+      IrApp _ _ _ =>
+        let
+          p = flattenApp e
+          head = firstOf p
+          args = secondOf p
+        in case head of
+             IrGlobal name =>
+               case handlerCallOf name args of
+                 Just _ => True
+                 Nothing => hasDirectHandlerCall (fuel - 1) head || anyDirectHandlerCall (fuel - 1) args
+             _ => hasDirectHandlerCall (fuel - 1) head || anyDirectHandlerCall (fuel - 1) args
+      IrVar _ => False
+      IrGlobal _ => False
+      IrRt _ => False
+      IrInt _ => False
+      IrStr _ => False
+      IrBool _ => False
+      IrFloatLit _ => False
+      IrCtor _ _ _ args => anyDirectHandlerCall (fuel - 1) args
+      IrProj base _ _ _ => hasDirectHandlerCall (fuel - 1) base
+      IrRecUpd base _ fields _ => hasDirectHandlerCall (fuel - 1) base || anyDirectHandlerFields (fuel - 1) fields
+      IrRtApp _ args => anyDirectHandlerCall (fuel - 1) args
+      IrCast _ _ inner => hasDirectHandlerCall (fuel - 1) inner
+      IrLet _ rhs body => hasDirectHandlerCall (fuel - 1) rhs || hasDirectHandlerCall (fuel - 1) body
+      IrLam _ _ body => hasDirectHandlerCall (fuel - 1) body
+      IrTail inner => hasDirectHandlerCall (fuel - 1) inner
+      IrIf c t el => hasDirectHandlerCall (fuel - 1) c || hasDirectHandlerCall (fuel - 1) t || hasDirectHandlerCall (fuel - 1) el
+      IrCase _ _ sc alts => hasDirectHandlerCall (fuel - 1) sc || anyDirectHandlerAlts (fuel - 1) alts
+      IrNatCase sc _ z su ca => hasDirectHandlerCall (fuel - 1) sc || anyDirectHandlerAltM (fuel - 1) z || anyDirectHandlerAltM (fuel - 1) su || anyDirectHandlerAltM (fuel - 1) ca
+      IrConcatMany xs => anyDirectHandlerCall (fuel - 1) xs
+      IrActionThunk _ _ _ _ prim => hasDirectHandlerCall (fuel - 1) prim
+
+anyDirectHandlerCall : Int -> List Ir -> Bool
+anyDirectHandlerCall fuel xs =
+  if fuel <= 0 then
+    False
+  else
+    case xs of
+      [] => False
+      x :: rest => hasDirectHandlerCall (fuel - 1) x || anyDirectHandlerCall (fuel - 1) rest
+
+anyDirectHandlerFields : Int -> List (String, Ir) -> Bool
+anyDirectHandlerFields fuel fs =
+  if fuel <= 0 then
+    False
+  else
+    case fs of
+      [] => False
+      p :: rest => hasDirectHandlerCall (fuel - 1) (secondOf p) || anyDirectHandlerFields (fuel - 1) rest
+
+anyDirectHandlerAlts : Int -> List IrAlt -> Bool
+anyDirectHandlerAlts fuel alts =
+  if fuel <= 0 then
+    False
+  else
+    case alts of
+      [] => False
+      a :: rest => hasDirectHandlerCall (fuel - 1) a.irAltBody || anyDirectHandlerAlts (fuel - 1) rest
+
+anyDirectHandlerAltM : Int -> Maybe IrAlt -> Bool
+anyDirectHandlerAltM fuel m =
+  if fuel <= 0 then
+    False
+  else
+    case m of
+      Nothing => False
+      Just a => hasDirectHandlerCall (fuel - 1) a.irAltBody
+
+anyStrIn : List String -> List String -> Bool
+anyStrIn _ [] = False
+anyStrIn names (x :: rest) = memStr x names || anyStrIn names rest
+
+lookupEvWrapper : List EvWrapper -> String -> Maybe EvWrapper
+lookupEvWrapper [] _ = Nothing
+lookupEvWrapper (w :: rest) name = if w.ewName == name then Just w else lookupEvWrapper rest name
+
+wrapperCandidate : List String -> IrDef -> Maybe EvWrapper
+wrapperCandidate wrappedNames d =
+  case d of
+    IrDef name ar deps ty body recOk initGuard span =>
+      let
+        inner = body.defExpr
+        params = runtimeBindersOf body.defParams
+        fuelBound = 64 + 8 * irSize inner
+      in if memStr name wrappedNames then
+           Nothing
+         else if irSize inner > 192 then
+           Nothing
+         else if not (allAtMostOnceEv fuelBound params inner) then
+           Nothing
+         else if memStr name (irGlobalsOf inner) then
+           Nothing
+         else if hasDirectHandlerCall fuelBound inner || anyStrIn wrappedNames (irGlobalsOf inner) then
+           Just (EvWrapper name params inner)
+         else
+           Nothing
+
+collectWrappersRound : List String -> List IrDef -> List EvWrapper -> List EvWrapper
+collectWrappersRound _ [] acc = acc
+collectWrappersRound wrappedNames (d :: rest) acc =
+  case wrapperCandidate wrappedNames d of
+    Just w => collectWrappersRound wrappedNames rest (append acc [w])
+    Nothing => collectWrappersRound wrappedNames rest acc
+
+collectEvWrappersGo : List IrDef -> List EvWrapper -> Int -> List EvWrapper
+collectEvWrappersGo defs ws fuel =
+  if fuel <= 0 then
+    ws
+  else
+    let
+      names = map ewName ws
+      added = collectWrappersRound names defs []
+    in if lenIr added == 0 then ws else collectEvWrappersGo defs (append ws added) (fuel - 1)
+
+collectEvWrappers : List IrDef -> List EvWrapper
+collectEvWrappers defs = collectEvWrappersGo defs [] 8
+
+tryInlineHandlerWrapper : EvCtx -> List String -> Int -> Ir -> Maybe EvT
+tryInlineHandlerWrapper ctx used fuel e =
+  if fuel <= 0 then
+    Nothing
+  else
+    let
+      p = flattenApp e
+      head = firstOf p
+      args = secondOf p
+    in case head of
+         IrGlobal name =>
+           if isAnyHandlerName name then
+             Nothing
+           else
+             case lookupEvWrapper ctx.evCtxWrappers name of
+               Nothing => Nothing
+               Just w =>
+                 case zipBinderArgPairs w.ewParams args of
+                   Nothing => Nothing
+                   Just pairs =>
+                     let body1 = substIr (pairsEnv pairs) w.ewBody
+                     in Just (transformIr ctx used (fuel - 1) body1)
+         _ => Nothing
+
 resolveRetLam : List IrDef -> Int -> Ir -> Maybe (List IrBinder, Ir)
 resolveRetLam defs fuel ret =
   if fuel <= 0 then
@@ -2543,17 +2704,20 @@ transformIr ctx used fuel e =
           Just sp =>
             let
               newUsed0 = append (map irDefName sp.spClones) used
-              ctx2 = EvCtx (append sp.spClones ctx.evCtxDefs) ctx.evCtxSelf ctx.evCtxBody ctx.evCtxSafe
+              ctx2 = EvCtx (append sp.spClones ctx.evCtxDefs) ctx.evCtxSelf ctx.evCtxBody ctx.evCtxSafe ctx.evCtxWrappers
               inner = transformIr ctx2 newUsed0 (fuel - 1) sp.spIr
             in EvT inner.evIr (append sp.spClones inner.evClones) inner.evUsed
           Nothing =>
-            case e of
-              IrApp ty f a =>
-                let
-                  p = transformIr ctx used (fuel - 1) f
-                  q = transformIr ctx p.evUsed (fuel - 1) a
-                in EvT (IrApp ty p.evIr q.evIr) (append p.evClones q.evClones) q.evUsed
-              _ => EvT e [] used
+            case tryInlineHandlerWrapper ctx used (fuel - 1) e of
+              Just q => q
+              Nothing =>
+                case e of
+                  IrApp ty f a =>
+                    let
+                      p = transformIr ctx used (fuel - 1) f
+                      q = transformIr ctx p.evUsed (fuel - 1) a
+                    in EvT (IrApp ty p.evIr q.evIr) (append p.evClones q.evClones) q.evUsed
+                  _ => EvT e [] used
       IrCtor fam ctor tys args =>
         let
           p = transformIrList ctx used (fuel - 1) args
@@ -2682,8 +2846,8 @@ transformAltM ctx used fuel m =
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
-transformClones : List String -> List IrDef -> List String -> Int -> List IrDef -> EvDefsT
-transformClones safe defsAll used fuel clones =
+transformClones : List EvWrapper -> List String -> List IrDef -> List String -> Int -> List IrDef -> EvDefsT
+transformClones wrappers safe defsAll used fuel clones =
   if fuel <= 0 then
     EvDefsT clones used
   else
@@ -2694,32 +2858,32 @@ transformClones safe defsAll used fuel clones =
           IrDef name ar deps ty body recOk initGuard span =>
             let
               full = defBodyAsIr body
-              ctx = EvCtx defsAll name full safe
+              ctx = EvCtx defsAll name full safe wrappers
               p = transformIr ctx used (64 + 8 * irSize full) body.defExpr
               deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
               def2 = IrDef name ar deps2 ty (IrDefBody body.defParams body.defResultTy p.evIr) recOk initGuard span
               used1 = append (map irDefName p.evClones) used
-              cr = transformClones safe (append p.evClones defsAll) used1 (fuel - 1) p.evClones
+              cr = transformClones wrappers safe (append p.evClones defsAll) used1 (fuel - 1) p.evClones
               defsAll2 = append cr.evdDefs defsAll
-              qr = transformClones safe defsAll2 cr.evdUsed (fuel - 1) rest
+              qr = transformClones wrappers safe defsAll2 cr.evdUsed (fuel - 1) rest
             in EvDefsT (append (def2 :: cr.evdDefs) qr.evdDefs) qr.evdUsed
 
-transformDefsGo : List String -> List IrDef -> List String -> List IrDef -> EvDefsT
-transformDefsGo _ _ used [] = EvDefsT [] used
-transformDefsGo safe defsAll used (d :: rest) =
+transformDefsGo : List EvWrapper -> List String -> List IrDef -> List String -> List IrDef -> EvDefsT
+transformDefsGo _ _ _ used [] = EvDefsT [] used
+transformDefsGo wrappers safe defsAll used (d :: rest) =
   case d of
     IrDef name ar deps ty body recOk initGuard span =>
       let
         full = defBodyAsIr body
-        ctx = EvCtx defsAll name full safe
+        ctx = EvCtx defsAll name full safe wrappers
         fuel = 64 + 8 * irSize full
         p = transformIr ctx used fuel body.defExpr
         deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
         def2 = IrDef name ar deps2 ty (IrDefBody body.defParams body.defResultTy p.evIr) recOk initGuard span
         used1 = append (map irDefName p.evClones) used
-        cr = transformClones safe (append p.evClones defsAll) used1 (lenIr p.evClones + 8) p.evClones
+        cr = transformClones wrappers safe (append p.evClones defsAll) used1 (lenIr p.evClones + 8) p.evClones
         defsAll2 = append cr.evdDefs defsAll
-        q = transformDefsGo safe defsAll2 cr.evdUsed rest
+        q = transformDefsGo wrappers safe defsAll2 cr.evdUsed rest
       in EvDefsT (append (def2 :: cr.evdDefs) q.evdDefs) q.evdUsed
 
 -- | 对整个定义表跑切片；未命中形状原样返回。
@@ -2731,7 +2895,8 @@ export evidenceDefsWith : List String -> List IrDef -> List IrDef
 evidenceDefsWith safe defs =
   let
     used = map irDefName defs
-  in (transformDefsGo safe defs used defs).evdDefs
+    wrappers = collectEvWrappers defs
+  in (transformDefsGo wrappers safe defs used defs).evdDefs
 
 allDigitsFrom : String -> Int -> Int -> Bool
 allDigitsFrom s i fuel =
@@ -2785,17 +2950,59 @@ rebuildGroups origNames newDefs clones groups =
     [] => []
     g :: rest => rebuildGroup origNames newDefs clones g :: rebuildGroups origNames newDefs clones rest
 
+-- | 入口宿主 handler 物化成普通定义：把入口的 `runMain (h main)` 写成 IR，
+--   后续 Evidence / DirectEffect 才能看见 handler 安装点与具体 `comp`。只处理单个
+--   宿主 handler 的入口（多 handler 链保持原入口路径，逐层语义由 direct lowering 处理）。
+newtype EntryMat where
+  emEntry : Maybe IrEntry
+  emGroup : Maybe IrGroup
+
+freshEntryName : List String -> String
+freshEntryName used =
+  if memStr "@vuna@entry_handled" used then "@vuna@entry_handled_2" else "@vuna@entry_handled"
+
+materializeEntry : Maybe IrEntry -> List String -> EntryMat
+materializeEntry entry used =
+  case entry of
+    Nothing => EntryMat Nothing Nothing
+    Just e =>
+      let
+        handlers = irEntryHandlersOf e
+      in case handlers of
+           h :: [] =>
+             if irEntryIsActionOf e then
+               let
+                 name = freshEntryName used
+                 mainExpr = IrApp Nothing (IrGlobal h) (IrGlobal (irEntryMainOf e))
+                 fullExpr =
+                   case irEntryRunMainOf e of
+                     Just rm => IrApp Nothing (IrGlobal rm) mainExpr
+                     Nothing => mainExpr
+                 deps = dedupeStr (irGlobalsOf fullExpr)
+                 def = IrDef name 0 deps Nothing (IrDefBody [] Nothing fullExpr) False False Nothing
+                 entry2 = IrEntry (irEntryShowOf e) name (irEntryIsActionOf e) Nothing [] (irEntryRowTagsOf e)
+               in EntryMat (Just entry2) (Just (IrGroup False [def]))
+             else
+               EntryMat (Just e) Nothing
+           _ => EntryMat (Just e) Nothing
+
 -- | 对整个单元跑切片并保持原 SCC 分组；clone 放到目标定义所在组。
 export evidenceUnit : IrUnit -> IrUnit
 evidenceUnit u =
   let
-    origDefs = concatMap irGroupDefs u.irUnitGroups
+    origDefs0 = concatMap irGroupDefs u.irUnitGroups
+    em = materializeEntry u.irUnitEntry (map irDefName origDefs0)
+    groupsIn =
+      case em.emGroup of
+        Just g => append u.irUnitGroups [g]
+        Nothing => u.irUnitGroups
+    origDefs = concatMap irGroupDefs groupsIn
     origNames = map irDefName origDefs
     safeFams = safeDataFamilies u.irUnitTyDecls
     newDefs = evidenceDefsWith safeFams origDefs
     clones = filterDefsNotIn origNames newDefs
-    groups2 = rebuildGroups origNames newDefs clones u.irUnitGroups
-  in IrUnit u.irUnitTyDecls groups2 u.irUnitHasListFamily u.irUnitTypeRefs u.irUnitEntry
+    groups2 = rebuildGroups origNames newDefs clones groupsIn
+  in IrUnit u.irUnitTyDecls groups2 u.irUnitHasListFamily u.irUnitTypeRefs em.emEntry
 
 filterDefsNotIn : List String -> List IrDef -> List IrDef
 filterDefsNotIn origNames defs =
