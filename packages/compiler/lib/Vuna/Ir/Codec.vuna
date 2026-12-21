@@ -391,10 +391,8 @@ encIrCases fuel (IrNatCase scrut fresh zero succ catch) acc =
     19
     (encIr (fuel - 1) scrut $ B.encInt fresh $ encAltM (fuel - 1) zero $ encAltM (fuel - 1) succ $ encAltM (fuel - 1) catch acc)
 encIrCases fuel (IrConcatMany parts) acc = B.encTag 20 (encIrs (fuel - 1) parts acc)
-encIrCases fuel (IrActionThunk fam ctor unitTy arity prim) acc =
-  B.encTag
-    21
-    (B.encStr fam $ B.encStr ctor $ encIrTy (fuel - 1) unitTy $ B.encInt arity $ encIr (fuel - 1) prim acc)
+encIrCases fuel (IrEffThunk arity prim) acc =
+  B.encTag 21 (B.encInt arity $ encIr (fuel - 1) prim acc)
 
 encIrLamRole : IrLamRole -> List String -> List String
 encIrLamRole role acc =
@@ -639,23 +637,12 @@ decIrConcat : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrConcat fuel c = B.thenPair (decIrs fuel c) (\parts, c1 => Just (IrConcatMany parts, c1))
 
 decIrEffThunk : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrEffThunk fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decIrEffThunk1 fuel c1 fam)
+decIrEffThunk fuel c =
+  B.thenPair (B.decInt fuel c) (\arity, c1 => decIrEffThunk1 fuel c1 arity)
 
-decIrEffThunk1 : Int -> B.Cur -> String -> Maybe (Ir, B.Cur)
-decIrEffThunk1 fuel c fam =
-  B.thenPair (B.decStr fuel c) (\ctor, c1 => decIrEffThunk2 fuel c1 fam ctor)
-
-decIrEffThunk2 : Int -> B.Cur -> String -> String -> Maybe (Ir, B.Cur)
-decIrEffThunk2 fuel c fam ctor =
-  B.thenPair (decIrTy fuel c) (\unitTy, c1 => decIrEffThunk3 fuel c1 fam ctor unitTy)
-
-decIrEffThunk3 : Int -> B.Cur -> String -> String -> IrTy -> Maybe (Ir, B.Cur)
-decIrEffThunk3 fuel c fam ctor unitTy =
-  B.thenPair (B.decInt fuel c) (\arity, c1 => decIrEffThunk4 fuel c1 fam ctor unitTy arity)
-
-decIrEffThunk4 : Int -> B.Cur -> String -> String -> IrTy -> Int -> Maybe (Ir, B.Cur)
-decIrEffThunk4 fuel c fam ctor unitTy arity =
-  B.thenPair (decIr fuel c) (\prim, c1 => Just (IrActionThunk fam ctor unitTy arity prim, c1))
+decIrEffThunk1 : Int -> B.Cur -> Int -> Maybe (Ir, B.Cur)
+decIrEffThunk1 fuel c arity =
+  B.thenPair (decIr fuel c) (\prim, c1 => Just (IrEffThunk arity prim, c1))
 
 decIrs : Int -> B.Cur -> Maybe (List Ir, B.Cur)
 decIrs fuel c =

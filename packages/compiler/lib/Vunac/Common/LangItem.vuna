@@ -42,7 +42,6 @@ export data LangItem(..) : Type where
   LiActionLabelName : LangItem
   LiActionTypeName : LangItem
   LiActionHostOpName : LangItem
-  LiActionUnitTypeName : LangItem
   LiActionMkCtor : LangItem
   LiFieldTypeName : LangItem
   LiStructTypeName : LangItem
@@ -123,7 +122,6 @@ langItemText LiActionRowExtendName = "Prelude.rowExtend"
 langItemText LiActionLabelName = "Prelude.EffLabel"
 langItemText LiActionTypeName = "Prelude.Action"
 langItemText LiActionHostOpName = "Prelude.HostOp"
-langItemText LiActionUnitTypeName = "Prelude.ActionUnit"
 langItemText LiActionMkCtor = "Prelude.Action.MkAction"
 langItemText LiFieldTypeName = "Prelude.Field"
 langItemText LiStructTypeName = "Prelude.Struct"

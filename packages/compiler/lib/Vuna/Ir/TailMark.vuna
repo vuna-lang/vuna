@@ -3,7 +3,7 @@
 -- `IrTail` 只是注解：求值与原节点相同，表示该节点处在函数结果位置。尾位置规则
 -- 集中在这里，native / wasm 只消费标记并发射各自的尾调用指令。
 --
--- 运行位置：native direct lowering 之后、native 优化管线之前。`IrActionThunk` 的 prim
+-- 运行位置：native direct lowering 之后、native 优化管线之前。`IrEffThunk` 的 prim
 -- 是模板，不在这里标记；后端把它塞进合成的 lambda 时不标记（效应 thunk / eta wrapper
 -- 的 body 仍按普通调用生成）。
 --
@@ -78,7 +78,7 @@ stripTailAt fuel ir =
       IrCase caseTy resultTy scrut alts => IrCase caseTy resultTy (stripTailAt (fuel - 1) scrut) (map (stripAlt (fuel - 1)) alts)
       IrNatCase scrut fresh zero succ catch => IrNatCase (stripTailAt (fuel - 1) scrut) fresh (stripAltM (fuel - 1) zero) (stripAltM (fuel - 1) succ) (stripAltM (fuel - 1) catch)
       IrConcatMany parts => IrConcatMany (map (stripTailAt (fuel - 1)) parts)
-      IrActionThunk family ctor unitTy arity prim => IrActionThunk family ctor unitTy arity (stripTailAt (fuel - 1) prim)
+      IrEffThunk arity prim => IrEffThunk arity (stripTailAt (fuel - 1) prim)
 
 stripField : Int -> (String, Ir) -> (String, Ir)
 stripField fuel p = (firstOf p, stripTailAt fuel (secondOf p))
@@ -129,7 +129,7 @@ annotateAt fuel arityOf tail ir =
       IrCase caseTy resultTy scrut alts => IrCase caseTy resultTy (annotateAt (fuel - 1) arityOf False scrut) (map (annotateAlt (fuel - 1) arityOf tail) alts)
       IrNatCase scrut fresh zero succ catch => IrNatCase (annotateAt (fuel - 1) arityOf False scrut) fresh (annotateAltMaybe (fuel - 1) arityOf tail zero) (annotateAltMaybe (fuel - 1) arityOf tail succ) (annotateAltMaybe (fuel - 1) arityOf tail catch)
       IrConcatMany parts => IrConcatMany (map (annotateAt (fuel - 1) arityOf False) parts)
-      IrActionThunk family ctor unitTy arity prim => IrActionThunk family ctor unitTy arity (annotateAt (fuel - 1) arityOf False prim)
+      IrEffThunk arity prim => IrEffThunk arity (annotateAt (fuel - 1) arityOf False prim)
 
 annotateField : Int -> (String -> Maybe Int) -> (String, Ir) -> (String, Ir)
 annotateField fuel arityOf p = (firstOf p, annotateAt fuel arityOf False (secondOf p))
@@ -194,7 +194,7 @@ tmcProbe fuel self tail dest ir =
       IrIf c t el => tmcAnd3 (fuel - 1) self (tmcProbe (fuel - 1) self False False c) (tmcProbe (fuel - 1) self tail dest t) (tmcProbe (fuel - 1) self tail dest el)
       IrCase _ _ scrut alts => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAlts (fuel - 1) self tail dest alts)
       IrNatCase scrut _fresh zero succ catch => tmcAnd3 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAltM (fuel - 1) self tail dest zero) $ tmcAnd2 (fuel - 1) self (tmcAltM (fuel - 1) self tail dest succ) $ tmcAltM (fuel - 1) self tail dest catch
-      IrActionThunk _ _ _ _ prim => tmcProbe (fuel - 1) self False False prim
+      IrEffThunk _ prim => tmcProbe (fuel - 1) self False False prim
 
 -- 应用脊：`f a1 a2` 是 `IrApp (IrApp f a1) a2`；头是自引用时整条脊就是一次自调用。
 tmcApp : Int -> String -> Bool -> Bool -> Ir -> (Bool, Bool)
