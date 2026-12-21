@@ -12,7 +12,7 @@ import Base.Class.Monad
 import Base.Data.Unit
 import Base.Data.Nat
 
--- | 字节缓冲句柄：表示是隐藏的 `@vuna@MBuffer`（wasm `$buf` / native 稳定句柄）。
+-- | 字节缓冲句柄：表示是隐藏的 `@vuna@MBuffer`（native 稳定句柄）。
 export newtype MutBuffer : Type where
   MutBuffer : @vuna@MBuffer -> MutBuffer
 

@@ -11,7 +11,7 @@ import Base.Effect.Host
 import Base.Data.Bool
 import Base.Class.Monad
 
--- | 终端元数据操作：stdout 是否 tty（wasm 的 WASI preview1 没有 isatty，恒 False）。
+-- | 终端元数据操作：stdout 是否 tty。
 export effect tty
   -- | 读 stdout 是否连接终端。
   fun isTty : Bool

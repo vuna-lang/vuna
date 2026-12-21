@@ -3,7 +3,7 @@
 -- 为什么在这里：擦除后 Core 会把 `plus = natAdd`、`foo = bar` 这类 η-收缩定义压成
 -- **零参定义**，体本身就是一个函数值（`IrRt sym` 或 `IrGlobal g`）。谁是别名、别名链
 -- 最终指向哪里，是 IR 的形状事实，不是目标代码；解析出来之后怎么调属于后端
--- （native 直调或内联标量叶子，wasm 直调）。真正的计算型零参定义（CAF）不是别名，
+-- （native 直调或内联标量叶子）。真正的计算型零参定义（CAF）不是别名，
 -- 必须在入口期求值一次再读全局。
 --
 -- 边界：本模块只 import `Ir.Model` 与 `Ir.Tail`；不 import Core/Elab/Intrinsics 与任何后端。

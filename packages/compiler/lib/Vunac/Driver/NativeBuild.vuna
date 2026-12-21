@@ -1,6 +1,6 @@
 -- | 后端构建的共用部分：native 的 `build.sh` 文本与「编译 + 链接到 outDir」。
 --
--- `vuna build --target native`（[Vunac.Driver.CompilerCli]）与工具链的动作程序执行
+-- `vuna build`（[Vunac.Driver.CompilerCli]）与工具链的动作程序执行
 -- （`Vuna.Toolkit.EffectExec`）共用同一份脚本与链接流程，避免链接脚本出现两份。
 
 import Base
@@ -34,7 +34,7 @@ writeNativeToDir ctx entry printResult outDir name =
 export writeNativeToDirDebug : {r : Row} -> PackageContext -> String -> Bool -> String -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
 writeNativeToDirDebug ctx entry printResult outDir name debug =
   let
-    compiled = compileBackendWithOpts Opt2 ctx "native" entry printResult outDir debug
+    compiled = compileBackendWithOpts Opt2 ctx entry printResult outDir debug
   in case compiled of
       ErrC e => pure (ErrC e)
       OkC p =>

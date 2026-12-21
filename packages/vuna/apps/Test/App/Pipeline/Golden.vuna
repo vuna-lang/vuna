@@ -1,4 +1,4 @@
--- | golden 夹具的 `Test.Case` body：单目标与跨后端。
+-- | golden 夹具的 `Test.Case` body。
 
 import Base
 import Base.Data.Bool
@@ -18,29 +18,13 @@ import Apps.Test.App.Pipeline.Build as Build
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
--- | 按矩阵分类与 `--backend` 选择单目标或跨后端 golden。
+-- | 按矩阵分类选择解释执行或独立构建执行的 golden。
 export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 dispatch env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare matrix =
-  let
-    targets = selectedTargets env matrix
-  in if matrixLayerOf matrix == "effect" then
-    crossBody env timeout caseName source expected targets
+  if matrixLayerOf matrix == "effect" then
+    crossBody env timeout caseName source expected
   else
-    case targets of
-      ["native"] => goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare
-      others => crossBody env timeout caseName source expected others
-
--- | 内部：矩阵分类对应的目标。
-selectedTargets : VEnv.Env -> String -> List String
-selectedTargets env matrix =
-  let
-    allowed = matrixTargetsOf matrix
-    wanted = if env.envBackends == [] then ["native"] else env.envBackends
-  in if memName "all" wanted then allowed else filter (\b => memName b allowed) wanted
-
--- | 内部：矩阵分类允许的后端。
-matrixTargetsOf : String -> List String
-matrixTargetsOf = Matrix.targetsOf
+    goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare
 
 -- | 内部：矩阵分层。
 matrixLayerOf : String -> String
@@ -120,54 +104,37 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
     else
       Judge.recordAll expectations
 
--- | 跨后端 golden：同一夹具在每个目标上 pack + 执行。
-export crossBody : VEnv.Env -> Int -> String -> String -> String -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
-crossBody env timeout caseName source expected targets =
+-- | 独立构建执行 golden：同一夹具在新包里 build + 执行。
+export crossBody : VEnv.Env -> Int -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
+crossBody env timeout caseName source expected =
   let
     start = TEnv.hostClockNow
     dir = prepareCrossPackage env caseName source
-    stages = runTargets env timeout caseName dir expected targets
+    stages = runBuilt env timeout caseName dir expected
     _ = Action.removeTree dir
     end = TEnv.hostClockNow
   in Judge.recordAll
-      (append [Judge.withinBudgetExpectation timeout start end "cross-target case"] (TObserve.stagesExpectations stages))
+      (append [Judge.withinBudgetExpectation timeout start end "built golden case"] (TObserve.stagesExpectations stages))
 
--- | 内部：逐个目标 build + run。
-runTargets : VEnv.Env -> Int -> String -> String -> String -> List String ->{TEnv.TestActionOp, TEnv.TestEnv} (List TObserve.Stage)
-runTargets _env _timeout _caseName _dir _expected [] = pure []
-runTargets env timeout caseName dir expected (backend :: rest) =
+-- | 内部：build + run。
+runBuilt : VEnv.Env -> Int -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (List TObserve.Stage)
+runBuilt env timeout caseName dir expected =
   let
-    here = runTarget env timeout caseName dir expected backend
-    more = runTargets env timeout caseName dir expected rest
-  in (append here more)
-
--- | 内部：跑一个目标。
-runTarget : VEnv.Env -> Int -> String -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (List TObserve.Stage)
-runTarget env timeout caseName dir expected backend =
-  let
-    out = "${dir}/${backend}"
-    buildTag = "${caseName}-build-${backend}"
-    prog =
-      if backend == "wasm" then
-        ["node", "${env.envRoot}/wasm-host/run.mjs", "${out}/main.wasm", "--dir", dir]
-      else
-        ["${out}/bin/p"]
-  in let
-    expectedPath = expectedForBackend backend expected
-    expectedText = fmap Action.trimNewlines (Action.readText expectedPath)
+    out = "${dir}/native"
+    expectedText = fmap Action.trimNewlines (Action.readText expected)
     build =
       Action.runMerged
         env
-        buildTag
+        "${caseName}-build"
         dir
         timeout
-        (VEnv.withCaseEnv env dir False [] [env.envVunac, "build", "--target", backend, "--out", out, dir])
+        (VEnv.withCaseEnv env dir False [] [env.envVunac, "build", "--out", out, dir])
   in if build.procExit /= 0 then
-      pure [TObserve.namedStage "build[${backend}]" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
+      pure [TObserve.namedStage "build" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
     else
       let
-        run = Action.runMerged env "${caseName}-run-${backend}" dir timeout (VEnv.withCaseEnv env dir False [] prog)
-      in [TObserve.namedStage "run[${backend}]" (TObserve.observationOfMerged run) [TExpect.EExit 0], TObserve.namedStage "output[${backend}]" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
+        run = Action.runMerged env "${caseName}-run" dir timeout (VEnv.withCaseEnv env dir False [] ["${out}/bin/p"])
+      in [TObserve.namedStage "run" (TObserve.observationOfMerged run) [TExpect.EExit 0], TObserve.namedStage "output" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
 
 -- | 内部：组装单目标各段观测与期望。
 goldenStages : String -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> ProcResult -> Check String -> Check (List Diagnostic) -> Check (Int, List Diagnostic) -> ProcResult -> Bool -> String -> List TObserve.Stage
@@ -239,19 +206,6 @@ prepareCrossPackage env caseName source =
     text = Action.readText source
     _ = Action.writeText "${dir}/apps/Main.vuna" text
   in dir
-
--- | 内部：per-backend 期望文件优先。
-expectedForBackend : String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} String
-expectedForBackend backend expected =
-  let
-    per = "${stripOutSuffix expected}.${backend}.out"
-  in let
-    exists = Action.pathExists per
-  in (if exists then per else expected)
-
--- | 内部：去掉 `.out` 后缀。
-stripOutSuffix : String -> String
-stripOutSuffix path = if endsWith ".out" path then substring 0 (byteLength path - 4) path else path
 
 -- | 内部：interp 文本。
 interpTextOf : Check String -> String

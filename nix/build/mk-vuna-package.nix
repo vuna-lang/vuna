@@ -26,7 +26,6 @@ in
       src,
       compiler,
       deps ? { },
-      target ? "native",
       env ? { },
     }:
     pkgs.runCommand "${pname}-${version}"
@@ -58,7 +57,7 @@ in
         export VUNA_ELAB_FULL=1
         ${concatStringsSep "\n" (mapAttrsToList (k: v: "export ${k}=${v}") env)}
         vuna=${compiler}/bin/vuna
-        "$vuna" build --target ${target} "$TMPDIR/pkg" --out "$out"
+        "$vuna" build "$TMPDIR/pkg" --out "$out"
         # `build` 按 manifest 的包名安装；pname 不同的时候按调用方给的名字落盘。
         if [ ! -f "$out/bin/${pname}" ]; then
           set -- "$out"/bin/*

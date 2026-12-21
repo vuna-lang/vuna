@@ -87,11 +87,10 @@ irRtBridgedNames =
 
 -- | 全部 target 名（能力查询的缺省值）。
 export irRtAllTargets : List String
-irRtAllTargets = ["native", "wasm"]
+irRtAllTargets = ["native"]
 
 -- | 一个符号支持的 target 列表。契约符号的支持类来自
--- `RuntimeSym.rtTargetSupportOf`（按构造子穷尽）；机器符号是 IR pass 内部约定，三个
--- 后端都实现。
+-- `RuntimeSym.rtTargetSupportOf`（按构造子穷尽）；机器符号是 IR pass 内部约定。
 export irRtTargets : IrRtSym -> List String
 irRtTargets (RtC c) = rtSupportTargets (rtTargetSupportOf c)
 irRtTargets (RtM RtIrDPerform) = ["native"]
@@ -103,7 +102,6 @@ irRtTargets (RtM RtIrDHandleInline) = ["native"]
 
 rtSupportTargets : RtTargetSupport -> List String
 rtSupportTargets RtSupportAll = irRtAllTargets
-rtSupportTargets RtSupportNative = ["native"]
 rtSupportTargets RtSupportNone = []
 
 -- | 某个 target 是否支持该符号（后端拒绝与文档能力矩阵的唯一判据）。

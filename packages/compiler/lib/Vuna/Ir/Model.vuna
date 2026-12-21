@@ -1,6 +1,6 @@
 -- Vuna.Ir.Model：擦除后中间表示（IR）的数据定义（唯一真源）。
 --
--- 定位：`Core --Lower--> IR --后端--> 机器码 / wasm`。
+-- 定位：`Core --Lower--> IR --后端--> 机器码`。
 -- IR 是 Core 与各后端之间的显式契约：
 --   * 只有运行时定义进 IR：类型级定义 / axiom 不出现，被擦除的实参不产生节点；
 --     但**擦除 binder 仍占 de Bruijn 槽位**（`irBinderErased`），因此 IR 的下标与

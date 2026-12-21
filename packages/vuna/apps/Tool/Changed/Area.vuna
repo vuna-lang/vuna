@@ -18,8 +18,6 @@ areaOfPath path =
     ["docs"]
   else if startsWith "vscode/" path then
     ["editor"]
-  else if startsWith "wasm-host/" path then
-    ["codegen-wasm"]
   else if startsWith "test/" path || startsWith "bench/" path then
     ["tests"]
   else if startsWith "packages/vuna/tests/" path then
@@ -44,8 +42,6 @@ areaOfPath path =
     ["ir"]
   else if startsWith "packages/base/" path then
     ["base"]
-  else if startsWith "packages/tools/target-wasm/" path then
-    ["codegen-wasm"]
   else
     ["repo"]
 

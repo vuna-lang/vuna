@@ -39,7 +39,7 @@ export newtype Meta where
   metaTags : List String
   -- | 成本层（`fast` / `standard` / `slow`）。
   metaCost : String
-  -- | 执行 / 目标标签（`layer:<层>` / `matrix:<分类>` / `backend:<目标>` 等）。
+  -- | 执行 / 分层标签（`layer:<层>` / `matrix:<分类>` 等）。
   -- 核心只按字符串等值过滤；具体取值由 suite 的 discovery 定义。
   metaLabels : List String
   -- | 执行通道。

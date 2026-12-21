@@ -112,8 +112,7 @@ fsErrorText (FsIo p) = "fs: ${p}: host I/O error"
 
 -- | 目录项规范化：去掉 `.` / `..` 并按字典序排序。
 --
--- WASI `fd_readdir` 会原样返回这两个伪项，native 的 `dir_names` 不返回；这里统一在
--- 标签 handler 收口，两个后端 `fsReadDir` 语义一致。
+-- 这里统一在标签 handler 收口，保证 `fsReadDir` 的语义稳定。
 isDotEntry : String -> Bool
 isDotEntry name = name == "." || name == ".."
 

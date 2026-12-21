@@ -9,7 +9,7 @@ import Vunac.Common.ErrorCatalog.Codegen
 
 -- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦
 -- 执行就 trap（不可用家族在 IR 校验阶段已被拒，这里是行级后备）。能力表与告警构造在
--- `Compiler.Base.Capabilities`（与 wasm 共用一份）。
+-- `Compiler.Base.Capabilities`。
 export entryCapabilityWarnings : String -> IrProgram -> List Diagnostic
 entryCapabilityWarnings target program =
   case program.irProgUnit.irUnitEntry of
