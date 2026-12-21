@@ -6,18 +6,19 @@
 # `bench/*.sh --check` 在没有发布读数时自动用它。
 #
 # 用法（仓库根目录）：
-#   bash bench/record.sh                 # programs + bootstrap + compiler + artifacts + native
+#   bash bench/record.sh                 # programs + obs + bootstrap + compiler + native
 #   bash bench/record.sh --only programs
 #   bash bench/record.sh --quick         # programs 用 runs=1/warmup=0
 #   bash bench/record.sh --out DIR       # 指定输出目录（默认 $VUNA_READINGS_LOCAL_DIR）
 #
-# 需要固定的 vuna 二进制（默认 ./result/bin/vuna；先 `nix build .#src-vuna --out-link result`）。
+# 基准编译器固定为 stage2（发布物 stage3 == stage2 的固定点口径；默认
+# ./result-stage2/bin/vuna，先 `nix build .#src-vuna-stage2 --out-link result-stage2`）。
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
-VUNA_BIN=${VUNA:-$ROOT/result/bin/vuna}
+VUNA_BIN=${VUNA:-$ROOT/result-stage2/bin/vuna}
 OUT=${VUNA_READINGS_LOCAL_DIR:-$HOME/.vuna/readings/local}
 ONLY=""
 QUICK=0
@@ -27,8 +28,8 @@ usage() {
 usage: record [options]
 
 options:
-  --vuna PATH      被测 vuna（默认 $VUNA 或 ./result/bin/vuna）
-  --only NAME      只录制一项：programs / bootstrap / compiler / artifacts / native（可重复）
+  --vuna PATH      被测 vuna（默认 $VUNA 或 ./result-stage2/bin/vuna）
+  --only NAME      只录制一项：programs / obs / bootstrap / compiler / native（可重复）
   --out DIR        输出目录（默认 $VUNA_READINGS_LOCAL_DIR 或 ~/.vuna/readings/local）
   --quick          programs 用 --runs 1 --warmup 0（只做冒烟）
   -h, --help       显示帮助
@@ -88,7 +89,7 @@ selected() {
   esac
 }
 
-[ -x "$VUNA_BIN" ] || die "vuna not found: $VUNA_BIN（先 nix build .#src-vuna --out-link result）"
+[ -x "$VUNA_BIN" ] || die "vuna not found: $VUNA_BIN（先 nix build .#src-vuna-stage2 --out-link result-stage2）"
 VUNA_BIN=$(cd "$(dirname "$VUNA_BIN")" && pwd)/$(basename "$VUNA_BIN")
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -116,10 +117,10 @@ if selected compiler; then
     --baseline "$OUT/compiler.json"
 fi
 
-if selected artifacts; then
-  echo "== artifacts =="
-  bash bench/artifact.sh --compiler "$VUNA_BIN" --runs 3 \
-    --json "$OUT/artifacts.json"
+if selected obs; then
+  echo "== obs =="
+  bash bench/run.sh --obs --compiler "$VUNA_BIN" --target native \
+    --json "$OUT/obs.json"
 fi
 
 if selected native; then

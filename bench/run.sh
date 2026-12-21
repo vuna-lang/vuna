@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 # vuna-perf：生成程序运行时基准（`nix develop -c bash bench/run.sh`）。
 #
-# 与 bench/bootstrap.sh 的分工：bootstrap.sh 测**构建 / 编译**的墙钟与产物尺寸；本脚本测
-# **生成程序运行时**。
+# 与 bench/bootstrap.sh 的分工：bootstrap.sh 测构建链各阶段；本脚本以生产/观测两趟测
+# 每个 tier 示例的产物尺寸、编译器构建与生成程序运行时。
+#
+# 两趟口径（同一 stage2 编译器）：
+#   * 生产趟（默认）：每个 tier 的 vuna 示例按 `--opt 3` 构建并运行，只收时间/空间指标：
+#     最终二进制字节、编译器构建 wall/CPU/峰值 RSS（外部工具链单列）、生成程序运行
+#     wall/CPU/峰值 RSS；不统计 `.s`/`.wat` 文本，也不在计时样本里打开 GC 诊断。
+#   * 观测趟（`--obs`）：同一编译器/优化级别、独立空 store 重新构建，开 `VUNA_OBS`
+#     收编译器 counter 次数（`ph:"C"`，不含时间字段），并单独跑一次程序收 GC 分配/
+#     回收次数；输出独立报告，不参与生产基线的阈值。
 #
 # 口径：
 #   * 每个 benchmark 是 `bench/programs/t<N>/<name>/<name>.vuna`；`.out` 是 golden；
@@ -20,16 +28,16 @@
 #   * `--target` 选择被测后端：native（默认）/ wasm / both / all。
 #   * 每个样本由 `bench/lib/timestat` 一次运行同时给出三个指标：墙钟（CLOCK_MONOTONIC）、
 #     CPU（wait4 rusage 的 user+sys，微秒级）、峰值 RSS（ru_maxrss）；每项先 warmup 再跑
-#     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值；GC 诊断行来自同一样本。
+#     --runs 个样本，墙钟与 CPU 取中位数、RSS 取最大值。
 #   * native 进程由入口自带栈运行（默认 512 MiB 虚拟，独立于 `ulimit -s`）；`stack_policy`
 #     记进 JSON。
 #   * 对照列：手写 C（`c_ref`，有 `.c` 就测）。被测后端对 C 给 `vs_c` 的墙钟、CPU、RSS
 #     三套比值；没有 C 对照的用例只记录绝对值。wasm 先减掉固定地板（空 node 进程的墙钟 /
 #     CPU / RSS），另记 wasm 线性内存。
-#   * 每个后端另记产物指标：中间文本 `files/bytes/lines/max_file`、最终二进制
-#     `binary_bytes`（wasm 是 `wasm_bytes`）、构建耗时 `build{codegen_ms,toolchain_ms,
-#     postprocess_ms}` 与对应的 `*_cpu_ms`（文本与二进制由 flake 固定工具链生成，大小跨机器
-#     可比；耗时只同机可比，负载波动时看 CPU）。
+#   * 每个后端另记最终二进制 `artifact.binary_bytes`（wasm 是 `wasm_bytes`）、构建
+#     `build{codegen_ms,codegen_cpu_ms,codegen_rss_kb,toolchain_ms,toolchain_cpu_ms,
+#     toolchain_rss_kb,postprocess_ms,postprocess_cpu_ms}`（二进制由 flake 固定工具链生成，
+#     大小跨机器可比；耗时/RSS 只同机可比，负载波动时看 CPU）。
 #   * 基线是上一版发布的读数（`readings-<version>-…`，见 bench/lib/readings.sh 的解析顺序）；
 #     `--check` 只比本次实际跑的 target / benchmark，并报告 `new` / `missing`。
 #   * `--ratio-only`（发布门禁口径）：只判 `vs_c` 的 CPU / RSS ratio 与产物字节，墙钟与
@@ -53,7 +61,8 @@ CHECK=0
 ONLY=""
 TIER_FILTER=""
 C_REF=auto
-ALLOC_TOP=0
+OBS_MODE=0
+OBS_LEVEL=${VUNA_OBS_LEVEL:-2}
 TARGET=native
 STORE_MODE=isolated
 # 运行超时：每个 case 用参照实现（手写 C；没有 C 时用第一个被测后端）的实测时间推导，
@@ -79,6 +88,8 @@ options:
   --only NAME            只跑一个基准（可重复）
   --tier T               只跑某个机制层（如 t1；可重复）
   --c-ref MODE           手写 C 对照：auto（有 <name>.c 就跑，默认）/ on / off
+  --obs                  观测趟：原生 counter 次数 + 程序 GC 分配/回收（独立 JSON 报告）
+  --obs-level N          `--obs` 的 VUNA_OBS 级别（默认 2）
   --isolate-store        每次运行用 $WORK/store 的独立空对象库（默认；避免复用旧编译器产物）
   --shared-store         复用调用方的 VUNA_PKG_STATE（快，但跨编译器改动会读到旧产物）
   --timeout-x N          golden 校验超时 = N × 参照实现耗时（默认按 tier：t5/t6/t10 为 5，其余 3）
@@ -184,8 +195,17 @@ while [ $# -gt 0 ]; do
       C_REF=off
       shift
       ;;
-    --alloc-top)
-      ALLOC_TOP=1
+    --obs)
+      OBS_MODE=1
+      shift
+      ;;
+    --obs-level)
+      [ $# -ge 2 ] || die "--obs-level needs a value"
+      OBS_LEVEL=$2
+      shift 2
+      ;;
+    --obs-level=*)
+      OBS_LEVEL=${1#*=}
       shift
       ;;
     --timeout-x)
@@ -338,6 +358,7 @@ case $TIMEOUT_X in *[!0-9]*) die "--timeout-x must be a non-negative integer" ;;
 case $TIMEOUT_MIN_MS in '' | *[!0-9]*) die "--timeout-min-ms must be a non-negative integer" ;; esac
 case $TIMEOUT_MAX_MS in '' | *[!0-9]*) die "--timeout-max-ms must be a non-negative integer" ;; esac
 case $PROBE_TIMEOUT_MS in '' | *[!0-9]*) die "--probe-timeout-ms must be a non-negative integer" ;; esac
+case $OBS_LEVEL in '' | *[!0-9]*) die "--obs-level must be a non-negative integer" ;; esac
 [ "$FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--fail-threshold must be >= --threshold"
 case $RATIO_CPU_FAIL_THRESHOLD in '' | *[!0-9]*) die "--ratio-cpu-fail-threshold must be a non-negative integer (percent)" ;; esac
 [ "$RATIO_CPU_FAIL_THRESHOLD" -ge "$THRESHOLD" ] || die "--ratio-cpu-fail-threshold must be >= --threshold"
@@ -347,12 +368,15 @@ case $TARGET in
   both | all) TARGETS="native wasm" ;;
   *) die "--target must be native, wasm, both or all" ;;
 esac
+if [ "$OBS_MODE" = 1 ] && [ "$TARGET" != native ]; then
+  die "--obs 目前只支持 --target native"
+fi
 
 REPO=$PWD
 [ -d "$REPO/bench/programs" ] || die "run from the repo root (bench/programs not found)"
 [ -d "$REPO/packages/base" ] || die "run from the repo root (packages/base not found)"
 
-# 后端构建与产物度量（与 bench/artifact.sh 共用）。
+# 后端构建与产物度量。
 . "$REPO/bench/lib/targets.sh"
 # 读数基线解析（上一版发布 / 本机录制）。
 . "$REPO/bench/lib/readings.sh"
@@ -475,6 +499,9 @@ case " $TARGETS " in
     ;;
 esac
 
+if [ "$OBS_MODE" = 1 ] && [ "$CHECK" = 1 ]; then
+  die "--obs 不支持 --check（观测报告独立记录）"
+fi
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
   if resolve_reading programs.json; then BASELINE=$READINGS_PATH; fi
   BASELINE_SOURCE=${READINGS_SOURCE:-}
@@ -504,6 +531,10 @@ TIMESTAT=$WORK/timestat
 if ! "$CC_BIN" -O2 -o "$TIMESTAT" "$REPO/bench/lib/timestat.c" >"$WORK/timestat.cc.log" 2>&1; then
   die "cannot build bench/lib/timestat.c (see $WORK/timestat.cc.log)"
 fi
+TIMESTAT_BIN=$TIMESTAT
+if [ "$OBS_MODE" = 1 ]; then
+  command -v jq >/dev/null 2>&1 || die "jq not found（--obs 解析 trace 需要 jq；use: nix develop -c bash bench/run.sh）"
+fi
 
 # wasm 的固定地板在 median_of 定义之后测（见 measure_node_floor）。
 TIMESTAMP=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -514,6 +545,8 @@ VUNA_VERSION=$("$VUNA_BIN" --version 2>/dev/null || printf 'unknown')
 VUNA_PATH=$(command -v "$VUNA_BIN" 2>/dev/null || printf '%s' "$VUNA_BIN")
 VUNA_SHA256=$(sha256sum "$VUNA_PATH" 2>/dev/null | cut -d' ' -f1 || printf 'unknown')
 [ -n "$VUNA_SHA256" ] || VUNA_SHA256=unknown
+VUNA_BYTES=$(wc -c <"$VUNA_PATH" 2>/dev/null | tr -d ' ' || true)
+case $VUNA_BYTES in '' | *[!0-9]*) VUNA_BYTES=null ;; esac
 WASM_OPT_VERSION=$("$WASM_OPT_BIN" --version 2>/dev/null | head -n 1 || printf 'unknown')
 GIT_HEAD=unknown
 GIT_DIRTY=false
@@ -559,17 +592,12 @@ disp() {
   if [ -n "${1:-}" ]; then printf '%s' "$1"; else printf '%s' '-'; fi
 }
 
-# 一个样本：timestat 一次运行同时给墙钟 / CPU / 峰值 RSS，并按后端打开 GC 诊断。
+# 一个样本：timestat 一次运行同时给墙钟 / CPU / 峰值 RSS（生产趟不打开 GC 诊断）。
 # 读全局 MS_TARGET / MS_K / MS_LOG / MS_CMD（调用方 take_sample 填好）。
 # 结果写进 SAMPLE_WALL_MS / SAMPLE_CPU_MS / SAMPLE_RSS_KB / SAMPLE_RC。
 measure_sample() {
-  local -a envs=()
-  case $MS_TARGET in
-    native) envs+=(--env VUNA_NATIVE_GC_LOG=1) ;;
-    wasm) envs+=(--env VN_PERF_STATS=1) ;;
-  esac
   "$TIMESTAT" --timeout-ms "$RUN_TIMEOUT_MS" --repeat "$MS_K" --log "$MS_LOG" \
-    ${envs[@]+"${envs[@]}"} -- "${MS_CMD[@]}" >"$WORK/sample.out" 2>"$WORK/sample.err" || true
+    -- "${MS_CMD[@]}" >"$WORK/sample.out" 2>"$WORK/sample.err" || true
   local w u s r rc
   w=0
   u=0
@@ -703,38 +731,20 @@ declare -A MED CPU NET CPU_NET RSS RSS_NET WALLVALS CPUVALS \
   GCU_ALLOC GCU_ALLOC_OP GCU_COLL_MINOR GCU_COLL_FULL GCU_TIME GCU_TIME_OP \
   GCU_LIVE GCU_TOP GCU_MAPPED GCU_MEM \
   GCU_STEADY_ALLOC GCU_STEADY_ALLOC_OP GCU_STEADY_COLL_MINOR GCU_STEADY_COLL_FULL \
-  GCU_STEADY_TIME GCU_STEADY_TIME_OP GCU_STARTUP_ALLOC ALLOC_TOP_JSON \
-  ART_BYTES ART_LINES WASM_BYTES SAMPLE_LOG \
-  WASM_READ_MS WASM_COMPILE_MS WASM_INSTANTIATE_MS WASM_START_MS \
-  ART_FILES ART_MAX_PATH ART_MAX_BYTES ART_MAX_LINES BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
-  BUILD_CG_CPU_MS BUILD_TC_CPU_MS BUILD_POST_MS BUILD_POST_CPU_MS
+  GCU_STEADY_TIME GCU_STEADY_TIME_OP GCU_STARTUP_ALLOC \
+  ART_BYTES ART_LINES SAMPLE_LOG \
+  BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
+  BUILD_CG_CPU_MS BUILD_TC_CPU_MS BUILD_CG_RSS BUILD_TC_RSS \
+  BUILD_POST_MS BUILD_POST_CPU_MS BUILD_POST_RSS \
+  OBS_COUNTERS OBS_OK OBS_SKIP
 ORDER=()
-
-sum_bytes() { awk '{ s += $1 } END { print s + 0 }'; }
+OBS_ORDER=()
 
 artifact_measure() { # name target dir
   local name=$1 target=$2 dir=$3
-  case $target in
-    native)
-      ART_BYTES["$name:$target"]=$(find "$dir" -name '*.s' -printf '%s\n' | sum_bytes)
-      ART_LINES["$name:$target"]=$(find "$dir" -name '*.s' -exec cat {} + | wc -l | tr -d ' ')
-      ;;
-    wasm)
-      ART_BYTES["$name:$target"]=$(wc -c <"$dir/main.wat" | tr -d ' ')
-      ART_LINES["$name:$target"]=$(wc -l <"$dir/main.wat" | tr -d ' ')
-      WASM_BYTES["$name:$target"]=$(wc -c <"$dir/main.wasm" | tr -d ' ')
-      ;;
-  esac
-  local key val
-  while IFS=$'\t' read -r key val; do
-    case $key in
-      files) ART_FILES["$name:$target"]=$val ;;
-      max_path) ART_MAX_PATH["$name:$target"]=$val ;;
-      max_bytes) ART_MAX_BYTES["$name:$target"]=$val ;;
-      max_lines) ART_MAX_LINES["$name:$target"]=$val ;;
-      binary) BIN_BYTES["$name:$target"]=$val ;;
-    esac
-  done < <(vuna_artifact_stats "$target" "$dir")
+  local bin
+  bin=$(vuna_binary_path "$target" "$dir")
+  BIN_BYTES["$name:$target"]=$(wc -c <"$bin" | tr -d ' ')
 }
 
 # 编译一个被测后端到 <dir>/prog；<name>.bench 的 `c=` 参与链接。
@@ -749,8 +759,11 @@ build_target() { # name target dir
   BUILD_TC_MS["$name:$target"]=$LAST_TOOLCHAIN_MS
   BUILD_CG_CPU_MS["$name:$target"]=$LAST_CODEGEN_CPU_MS
   BUILD_TC_CPU_MS["$name:$target"]=$LAST_TOOLCHAIN_CPU_MS
+  BUILD_CG_RSS["$name:$target"]="${LAST_CODEGEN_RSS_KB:-}"
+  BUILD_TC_RSS["$name:$target"]="${LAST_TOOLCHAIN_RSS_KB:-}"
   BUILD_POST_MS["$name:$target"]=$LAST_POST_MS
   BUILD_POST_CPU_MS["$name:$target"]=$LAST_POST_CPU_MS
+  BUILD_POST_RSS["$name:$target"]="${LAST_POST_RSS_KB:-}"
 }
 
 # 采样一个数据点并累积三指标；返回 2 = 超时，1 = 其它失败，0 = ok。
@@ -851,16 +864,7 @@ gc_measure() { # name target
         read -r GCU_STEADY_COLL_MINOR[$key] GCU_STEADY_COLL_FULL[$key] <<<"$sm"
       fi
       ;;
-    wasm)
-      local line
-      line=$(grep '^VN_PERF_WASM ' "$log" | tail -n 1 || true)
-      [ -n "$line" ] || return 0
-      GCU_MEM[$key]=$(printf '%s' "$line" | sed -n 's/.*memory_bytes=\([0-9][0-9]*\).*/\1/p')
-      WASM_READ_MS[$name]=$(printf '%s' "$line" | sed -n 's/.*read_ms=\([0-9.]*\).*/\1/p')
-      WASM_COMPILE_MS[$name]=$(printf '%s' "$line" | sed -n 's/.*compile_ms=\([0-9.]*\).*/\1/p')
-      WASM_INSTANTIATE_MS[$name]=$(printf '%s' "$line" | sed -n 's/.*instantiate_ms=\([0-9.]*\).*/\1/p')
-      WASM_START_MS[$name]=$(printf '%s' "$line" | sed -n 's/.*start_ms=\([0-9.]*\).*/\1/p')
-      ;;
+    wasm) return 0 ;;
   esac
   if [ "${ops:-0}" -gt 0 ] 2>/dev/null; then
     if [ -n "${GCU_ALLOC[$key]:-}" ]; then
@@ -875,38 +879,6 @@ gc_measure() { # name target
     if [ -n "${GCU_STEADY_TIME[$key]:-}" ]; then
       GCU_STEADY_TIME_OP[$key]=$(awk -v n="${GCU_STEADY_TIME[$key]}" -v o="$ops" 'BEGIN { printf "%.2f", n / o }')
     fi
-  fi
-}
-
-# native 分配点归因：profile 构建后跑一次，取 `alloc <def>=<count>` 的 top-N。
-alloc_top_for() { # name
-  local name=$1
-  local bdir=${BENCH_DIR[$name]}
-  local src=$bdir/$name.vuna
-  local dir=$WORK/$name-alloc
-  local log=$dir.build.log runlog=$dir.run.log
-  mkdir -p "$dir"
-  if ! "$VUNA_BIN" build --emit-only --target native --obs-sample --out "$dir" "$src" >"$log" 2>&1; then
-    note "  alloc-top: build failed (see $log)"
-    ALLOC_TOP_JSON[$name]=null
-    return 0
-  fi
-  if ! vuna_toolchain native "$dir" >"$dir.link.log" 2>&1; then
-    note "  alloc-top: link failed (see $dir.link.log)"
-    ALLOC_TOP_JSON[$name]=null
-    return 0
-  fi
-  timeout 120 "$dir/prog" >/dev/null 2>"$runlog" || true
-  local body
-  body=$(grep -E '^alloc .+=[0-9]+$' "$runlog" | sed 's/^alloc //' | awk -F= '$2 + 0 > 0 { print $2, $1 }' | sort -rn | head -20 | awk '{ printf "%s{\"def\":\"%s\",\"count\":%s}", (NR>1 ? "," : ""), $2, $1 }' || true)
-  if [ -n "$body" ]; then
-    ALLOC_TOP_JSON[$name]="[$body]"
-    local top5
-    top5=$(grep -E '^alloc .+=[0-9]+$' "$runlog" | sed 's/^alloc //' | awk -F= '$2 + 0 > 0 { print $2" "$1 }' | sort -rn | head -5 | awk '{ printf "%s%s=%s", (NR>1 ? " " : ""), $2, $1 }' || true)
-    note "  alloc-top(native): $top5"
-  else
-    ALLOC_TOP_JSON[$name]=null
-    note "  alloc-top: no allocations recorded"
   fi
 }
 
@@ -1059,7 +1031,6 @@ run_bench() { # name
     BIN_BYTES["$name:c_ref"]=$(wc -c <"$creal" | tr -d ' ')
     ART_BYTES["$name:c_ref"]=$(wc -c <"$csrc_ref" | tr -d ' ')
     ART_LINES["$name:c_ref"]=$(wc -l <"$csrc_ref" | tr -d ' ')
-    ART_FILES["$name:c_ref"]=1
   fi
   for t in $TARGETS; do
     [ -n "${SKIP["$name:$t"]:-}" ] && continue
@@ -1071,11 +1042,7 @@ run_bench() { # name
       CPU_NET["$name:$t"]=$(awk -v m="${CPU["$name:$t"]}" -v f="$NODE_STARTUP_CPU_MS" 'BEGIN { d = m - f; if (d < 0) d = 0; printf "%.3f", d }')
       RSS_NET["$name:$t"]=$(awk -v m="${RSS["$name:$t"]:-0}" -v f="$NODE_RSS_KB" 'BEGIN { d = m - f; if (d < 0) d = 0; printf "%.0f", d }')
     fi
-    gc_measure "$name" "$t"
   done
-  if [ "$ALLOC_TOP" = 1 ] && [ -n "${PROGS[native]:-}" ] && [ -z "${SKIP["$name:native"]:-}" ]; then
-    alloc_top_for "$name"
-  fi
 
   # native 默认栈探针：只在计时之外记录，崩溃不中断基线。
   if [ -n "${PROGS[native]:-}" ] && [ -z "${SKIP["$name:native"]:-}" ]; then
@@ -1126,38 +1093,164 @@ run_bench() { # name
   if [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
     note "  native default_stack_ok=${DEFAULT_STACK["$name:native"]}"
   fi
-  for t in $TARGETS; do
-    local gkey="$name:$t"
-    if [ -n "${GCU_ALLOC[$gkey]:-}${GCU_TIME[$gkey]:-}${GCU_LIVE[$gkey]:-}${GCU_MEM[$gkey]:-}" ]; then
-      local galloc gop gsteady gtime glive gcoll
-      galloc=$(disp "${GCU_ALLOC[$gkey]:-}")
-      [ "$galloc" = '-' ] || galloc="${galloc}B"
-      gop=$(disp "${GCU_ALLOC_OP[$gkey]:-}")
-      [ "$gop" = '-' ] || gop="${gop}B/op"
-      gsteady=$(disp "${GCU_STEADY_ALLOC_OP[$gkey]:-}")
-      [ "$gsteady" = '-' ] || gsteady="${gsteady}B/op"
-      gtime=$(disp "${GCU_TIME[$gkey]:-}")
-      [ "$gtime" = '-' ] || gtime="${gtime}us"
-      glive=$(disp "${GCU_LIVE[$gkey]:-}")
-      [ "$glive" = '-' ] || glive="${glive}B"
-      if [ -n "${GCU_COLL_MINOR[$gkey]:-}" ]; then
-        gcoll="${GCU_COLL_MINOR[$gkey]}/${GCU_COLL_FULL[$gkey]:-0}"
+}
+
+emit_gc_object() { # name target
+  local gkey="$1:$2"
+  printf '{ "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s, "startup": { "alloc_bytes": %s }, "steady": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s } }' \
+    "$(json_or_null "${GCU_ALLOC[$gkey]:-}")" \
+    "$(json_or_null "${GCU_ALLOC_OP[$gkey]:-}")" \
+    "$(json_or_null "${GCU_COLL_MINOR[$gkey]:-}")" \
+    "$(json_or_null "${GCU_COLL_FULL[$gkey]:-}")" \
+    "$(json_or_null "${GCU_TIME[$gkey]:-}")" \
+    "$(json_or_null "${GCU_TIME_OP[$gkey]:-}")" \
+    "$(json_or_null "${GCU_LIVE[$gkey]:-}")" \
+    "$(json_or_null "${GCU_TOP[$gkey]:-}")" \
+    "$(json_or_null "${GCU_MAPPED[$gkey]:-}")" \
+    "$(json_or_null "${GCU_MEM[$gkey]:-}")" \
+    "$(json_or_null "${GCU_STARTUP_ALLOC[$gkey]:-}")" \
+    "$(json_or_null "${GCU_STEADY_ALLOC[$gkey]:-}")" \
+    "$(json_or_null "${GCU_STEADY_ALLOC_OP[$gkey]:-}")" \
+    "$(json_or_null "${GCU_STEADY_COLL_MINOR[$gkey]:-}")" \
+    "$(json_or_null "${GCU_STEADY_COLL_FULL[$gkey]:-}")" \
+    "$(json_or_null "${GCU_STEADY_TIME[$gkey]:-}")" \
+    "$(json_or_null "${GCU_STEADY_TIME_OP[$gkey]:-}")"
+}
+
+run_obs_bench() { # name
+  local name=$1
+  local bdir=${BENCH_DIR[$name]}
+  local src=$bdir/$name.vuna
+  local golden repeat allowed csrc
+  [ -f "$src" ] || die "missing benchmark: $src"
+  [ -f "$bdir/$name.out" ] || die "missing golden: $name.out"
+  golden=$(cat "$bdir/$name.out")
+  allowed=$(bench_meta "$name" targets "")
+  if ! target_allowed native "$allowed"; then
+    OBS_ORDER+=("$name")
+    OBS_OK["$name"]=false
+    OBS_SKIP["$name"]=excluded
+    OBS_COUNTERS["$name"]='{}'
+    return 0
+  fi
+  csrc=$(bench_meta "$name" c "")
+  local -a csrcs=()
+  [ -n "$csrc" ] && csrcs=("${bdir}/$csrc")
+  local dir=$WORK/obs-$name
+  mkdir -p "$dir"
+  local saved_pkg=${VUNA_PKG_STATE:-}
+  local saved_obs=${VUNA_OBS-}
+  local saved_obs_file=${VUNA_OBS_FILE-}
+  export VUNA_PKG_STATE="$dir.store"
+  rm -rf "$VUNA_PKG_STATE"
+  export VUNA_OBS="$OBS_LEVEL"
+  export VUNA_OBS_FILE="$dir/obs.jsonl"
+  note "== $name (obs) =="
+  if ! vuna_build_target "$src" native "$dir" "${csrcs[@]}"; then
+    note "  obs build failed (see $dir.codegen.log)"
+    OBS_SKIP["$name"]=build
+    OBS_COUNTERS["$name"]='{}'
+  else
+    OBS_SKIP["$name"]=""
+    if [ -s "$dir/obs.jsonl" ]; then
+      local counters
+      if counters=$(jq -s 'map(select(.ph == "C")) | group_by(.name) | map({key: .[0].name, value: (map(.args.value) | add)}) | from_entries' "$dir/obs.jsonl" 2>"$dir/obs.jq.log"); then
+        OBS_COUNTERS["$name"]=$counters
       else
-        gcoll='-'
+        note "  obs trace parse failed (see $dir/obs.jq.log)"
+        OBS_COUNTERS["$name"]='{}'
       fi
-      note "  gc($t) alloc=$galloc alloc/op=$gop steady/op=$gsteady gc_time=$gtime live=$glive coll=$gcoll"
+    else
+      OBS_COUNTERS["$name"]='{}'
     fi
+    # 单独一次带 GC 诊断的运行：只取分配/回收计数，不计入时间/RSS。
+    local glog=$dir.run.gc.log gout=$dir.run.out rc=0
+    if command -v timeout >/dev/null 2>&1; then
+      VUNA_NATIVE_GC_LOG=1 timeout -s TERM -k 2 "${VUNA_OBS_TIMEOUT_SECS:-300}" "$dir/prog" >"$gout" 2>"$glog" || rc=$?
+    else
+      VUNA_NATIVE_GC_LOG=1 "$dir/prog" >"$gout" 2>"$glog" || rc=$?
+    fi
+    if [ "$rc" -ne 0 ] || [ "$(cat "$gout")" != "$golden" ]; then
+      note "  obs run failed (exit $rc)"
+      [ -z "${OBS_SKIP["$name"]:-}" ] && OBS_SKIP["$name"]=run
+    else
+      SAMPLE_LOG["$name:native"]=$glog
+      gc_measure "$name" native
+    fi
+  fi
+  unset VUNA_OBS VUNA_OBS_FILE
+  [ -n "$saved_obs" ] && export VUNA_OBS="$saved_obs"
+  [ -n "$saved_obs_file" ] && export VUNA_OBS_FILE="$saved_obs_file"
+  if [ -n "$saved_pkg" ]; then export VUNA_PKG_STATE="$saved_pkg"; else unset VUNA_PKG_STATE; fi
+  if [ -z "${OBS_SKIP["$name"]:-}" ]; then OBS_OK["$name"]=true; else OBS_OK["$name"]=false; fi
+  OBS_ORDER+=("$name")
+  local ncounters
+  local cj=${OBS_COUNTERS["$name"]:-}
+  [ -n "$cj" ] || cj='{}'
+  ncounters=$(printf '%s' "$cj" | jq 'length' 2>/dev/null || printf '0')
+  note "  counters=$ncounters gc=$([ "${OBS_OK[$name]}" = true ] && printf ok || printf "${OBS_SKIP[$name]:-failed}")"
+}
+
+emit_obs_json() {
+  local first=1 name
+  printf '{\n'
+  printf '  "schema": "vuna-obs-baseline 1",\n'
+  printf '  "meta": {\n'
+  printf '    "timestamp": "%s",\n' "$(json_escape "$TIMESTAMP")"
+  printf '    "git_head": "%s",\n' "$(json_escape "$GIT_HEAD")"
+  printf '    "git_dirty": %s,\n' "$GIT_DIRTY"
+  printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
+  printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
+  printf '    "opt_level": %s,\n' "${VUNA_OPT_LEVEL:-3}"
+  printf '    "obs_level": %s,\n' "$OBS_LEVEL"
+  printf '    "target": "native",\n'
+  printf '    "store_mode": "isolated-per-case"\n'
+  printf '  },\n'
+  printf '  "benchmarks": {\n'
+  for name in "${OBS_ORDER[@]}"; do
+    [ "$first" = 1 ] || printf ',\n'
+    first=0
+    printf '    "%s": {\n' "$name"
+    printf '      "tier": "%s",\n' "${BENCH_TIER[$name]}"
+    printf '      "native": { "run_ok": %s' "${OBS_OK[$name]}"
+    if [ "${OBS_OK[$name]}" != true ]; then
+      printf ', "skip_reason": "%s"' "${OBS_SKIP[$name]:-failed}"
+    fi
+    printf ', "gc": '
+    emit_gc_object "$name" native
+    local cj=${OBS_COUNTERS["$name"]:-}
+    [ -n "$cj" ] || cj='{}'
+    printf ', "compiler": { "counters": %s } }\n' "$cj"
+    printf '    }'
   done
-  local wkey="$name:wasm"
-  if [ -n "${GCU_MEM[$wkey]:-}" ]; then
-    note "  memory wasm_bytes=${GCU_MEM[$wkey]}"
-  fi
-  if [ -n "${WASM_START_MS[$name]:-}" ]; then
-    note "  startup read=${WASM_READ_MS[$name]:-?}ms compile=${WASM_COMPILE_MS[$name]:-?}ms instantiate=${WASM_INSTANTIATE_MS[$name]:-?}ms start=${WASM_START_MS[$name]:-?}ms"
-  fi
+  printf '\n  }\n}\n'
 }
 
 if [ "$NODE_VERSION" != n/a ]; then measure_node_floor; fi
+
+if [ "$OBS_MODE" = 1 ]; then
+  for name in $BENCHES; do
+    selected "$name" && run_obs_bench "$name"
+  done
+  [ ${#OBS_ORDER[@]} -gt 0 ] || die "no benchmark selected (--only $ONLY)"
+  if [ "$JSON_OUT" = "-" ]; then
+    emit_obs_json
+    exit 0
+  fi
+  for name in "${OBS_ORDER[@]}"; do
+    cj=${OBS_COUNTERS["$name"]:-}
+    [ -n "$cj" ] || cj='{}'
+    note "obs $name counters=$(printf '%s' "$cj" | jq 'length' 2>/dev/null || printf 0) run_ok=${OBS_OK[$name]}"
+  done
+  if [ -n "$JSON_OUT" ]; then
+    if [ "$GIT_DIRTY" = true ]; then
+      note "warning: 工作树有未提交改动，基线会记 git_dirty=true（$JSON_OUT）" >&2
+    fi
+    emit_obs_json >"$JSON_OUT"
+    note "json: $JSON_OUT"
+  fi
+  exit 0
+fi
 
 for name in $BENCHES; do
   selected "$name" && run_bench "$name"
@@ -1188,62 +1281,21 @@ emit_backend() {
   if [ "$target" = c_ref ]; then
     printf ', "artifact": { "source_bytes": %s, "source_lines": %s, "binary_bytes": %s }' \
       "${ART_BYTES["$name:$target"]}" "${ART_LINES["$name:$target"]}" "${BIN_BYTES["$name:$target"]:-0}"
-  elif [ -n "${ART_BYTES["$name:$target"]:-}" ]; then
-    local files max_path max_bytes max_lines
-    files=${ART_FILES["$name:$target"]:-0}
-    max_path=${ART_MAX_PATH["$name:$target"]:-}
-    max_bytes=${ART_MAX_BYTES["$name:$target"]:-0}
-    max_lines=${ART_MAX_LINES["$name:$target"]:-0}
+  elif [ -n "${BIN_BYTES["$name:$target"]:-}" ]; then
     if [ "$target" = wasm ]; then
-      printf ', "artifact": { "wat_bytes": %s, "wat_lines": %s, "wasm_bytes": %s, "files": %s, "max_file": { "path": "%s", "bytes": %s, "lines": %s } }' \
-        "${ART_BYTES["$name:$target"]}" "${ART_LINES["$name:$target"]}" "${WASM_BYTES["$name:$target"]:-0}" \
-        "$files" "$(json_escape "$max_path")" "$max_bytes" "$max_lines"
+      printf ', "artifact": { "wasm_bytes": %s }' "${BIN_BYTES["$name:$target"]:-0}"
     else
-      printf ', "artifact": { "bytes": %s, "lines": %s, "files": %s, "max_file": { "path": "%s", "bytes": %s, "lines": %s }, "binary_bytes": %s }' \
-        "${ART_BYTES["$name:$target"]}" "${ART_LINES["$name:$target"]}" \
-        "$files" "$(json_escape "$max_path")" "$max_bytes" "$max_lines" \
-        "${BIN_BYTES["$name:$target"]:-0}"
+      printf ', "artifact": { "binary_bytes": %s }' "${BIN_BYTES["$name:$target"]:-0}"
     fi
   fi
   if [ -n "${BUILD_CG_MS["$name:$target"]:-}" ]; then
-    printf ', "build": { "codegen_ms": %s, "codegen_cpu_ms": %s, "toolchain_ms": %s, "toolchain_cpu_ms": %s, "postprocess_ms": %s, "postprocess_cpu_ms": %s }' \
-      "${BUILD_CG_MS["$name:$target"]}" "${BUILD_CG_CPU_MS["$name:$target"]:-null}" \
-      "${BUILD_TC_MS["$name:$target"]:-0}" "${BUILD_TC_CPU_MS["$name:$target"]:-null}" \
-      "${BUILD_POST_MS["$name:$target"]:-0}" "${BUILD_POST_CPU_MS["$name:$target"]:-null}"
+    printf ', "build": { "codegen_ms": %s, "codegen_cpu_ms": %s, "codegen_rss_kb": %s, "toolchain_ms": %s, "toolchain_cpu_ms": %s, "toolchain_rss_kb": %s, "postprocess_ms": %s, "postprocess_cpu_ms": %s, "postprocess_rss_kb": %s }' \
+      "${BUILD_CG_MS["$name:$target"]}" "$(json_or_null "${BUILD_CG_CPU_MS["$name:$target"]:-}")" "$(json_or_null "${BUILD_CG_RSS["$name:$target"]:-}")" \
+      "${BUILD_TC_MS["$name:$target"]:-0}" "$(json_or_null "${BUILD_TC_CPU_MS["$name:$target"]:-}")" "$(json_or_null "${BUILD_TC_RSS["$name:$target"]:-}")" \
+      "${BUILD_POST_MS["$name:$target"]:-0}" "$(json_or_null "${BUILD_POST_CPU_MS["$name:$target"]:-}")" "$(json_or_null "${BUILD_POST_RSS["$name:$target"]:-}")"
   fi
-  case "$target" in
-    native | wasm)
-      local gkey="$name:$target"
-      printf ', "gc": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s, "live_bytes": %s, "top_heap_bytes": %s, "mapped_bytes": %s, "memory_bytes": %s, "startup": { "alloc_bytes": %s }, "steady": { "alloc_bytes": %s, "alloc_bytes_per_op": %s, "collections_minor": %s, "collections_full": %s, "gc_time_us": %s, "gc_time_us_per_op": %s } }' \
-        "$(json_or_null "${GCU_ALLOC[$gkey]:-}")" \
-        "$(json_or_null "${GCU_ALLOC_OP[$gkey]:-}")" \
-        "$(json_or_null "${GCU_COLL_MINOR[$gkey]:-}")" \
-        "$(json_or_null "${GCU_COLL_FULL[$gkey]:-}")" \
-        "$(json_or_null "${GCU_TIME[$gkey]:-}")" \
-        "$(json_or_null "${GCU_TIME_OP[$gkey]:-}")" \
-        "$(json_or_null "${GCU_LIVE[$gkey]:-}")" \
-        "$(json_or_null "${GCU_TOP[$gkey]:-}")" \
-        "$(json_or_null "${GCU_MAPPED[$gkey]:-}")" \
-        "$(json_or_null "${GCU_MEM[$gkey]:-}")" \
-        "$(json_or_null "${GCU_STARTUP_ALLOC[$gkey]:-}")" \
-        "$(json_or_null "${GCU_STEADY_ALLOC[$gkey]:-}")" \
-        "$(json_or_null "${GCU_STEADY_ALLOC_OP[$gkey]:-}")" \
-        "$(json_or_null "${GCU_STEADY_COLL_MINOR[$gkey]:-}")" \
-        "$(json_or_null "${GCU_STEADY_COLL_FULL[$gkey]:-}")" \
-        "$(json_or_null "${GCU_STEADY_TIME[$gkey]:-}")" \
-        "$(json_or_null "${GCU_STEADY_TIME_OP[$gkey]:-}")"
-      ;;
-  esac
   if [ "$target" = native ] && [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
     printf ', "default_stack_ok": %s' "${DEFAULT_STACK["$name:native"]}"
-  fi
-  if [ "$target" = native ]; then
-    printf ', "alloc_top": %s' "${ALLOC_TOP_JSON[$name]:-null}"
-  fi
-  if [ "$target" = wasm ] && [ -n "${WASM_START_MS[$name]:-}" ]; then
-    printf ', "startup": { "read_ms": %s, "compile_ms": %s, "instantiate_ms": %s, "start_ms": %s }' \
-      "${WASM_READ_MS[$name]:-null}" "${WASM_COMPILE_MS[$name]:-null}" \
-      "${WASM_INSTANTIATE_MS[$name]:-null}" "${WASM_START_MS[$name]:-null}"
   fi
   printf ' }'
 }
@@ -1251,13 +1303,14 @@ emit_backend() {
 emit_json() {
   local first=1 name t first_t
   printf '{\n'
-  printf '  "schema": 8,\n'
+  printf '  "schema": 9,\n'
   printf '  "meta": {\n'
   printf '    "timestamp": "%s",\n' "$(json_escape "$TIMESTAMP")"
   printf '    "git_head": "%s",\n' "$(json_escape "$GIT_HEAD")"
   printf '    "git_dirty": %s,\n' "$GIT_DIRTY"
   printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
   printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
+  printf '    "compiler_binary_bytes": %s,\n' "$VUNA_BYTES"
   printf '    "arch": "%s",\n' "$(json_escape "$ARCH")"
   printf '    "nproc": %s,\n' "$(case $NPROC in *[!0-9]* | '') printf 'null' ;; *) printf '%s' "$NPROC" ;; esac)"
   printf '    "loadavg": "%s",\n' "$(json_escape "$LOADAVG")"
@@ -1265,6 +1318,8 @@ emit_json() {
   printf '    "warmup": %s,\n' "$WARMUP"
   printf '    "target": "%s",\n' "$TARGET"
   printf '    "store_mode": "%s",\n' "$STORE_MODE"
+  printf '    "opt_level": %s,\n' "${VUNA_OPT_LEVEL:-3}"
+  printf '    "mode": "prod",\n'
   printf '    "stack_policy": "%s",\n' "$(json_escape "$STACK_POLICY")"
   printf '    "wasm_host_runner": "%s",\n' "$(json_escape "$WASM_RUNNER")"
   printf '    "wasm_opt": "%s",\n' "$(json_escape "$WASM_OPT_VERSION")"
@@ -1376,29 +1431,6 @@ print_table() {
     done
   done
 
-  note ""
-  note "-- GC 口径（alloc = 累计分配；steady = 入口之后到退出的分配；gc_time = native gcus；live = 峰值 live；coll = minor/full；只记录，不参与门禁）"
-  printf '  %-16s %-6s %-10s %12s %10s %10s %12s %12s %10s\n' benchmark tier backend alloc_bytes alloc/op steady/op gc_time_us live_bytes coll
-  local galloc gop gsteady gtime glive gcoll gkey
-  for name in "${ORDER[@]}"; do
-    tier=${BENCH_TIER[$name]}
-    for t in $TARGETS; do
-      [ -n "${SKIP["$name:$t"]:-}" ] && continue
-      gkey="$name:$t"
-      galloc=$(disp "${GCU_ALLOC[$gkey]:-}")
-      gop=$(disp "${GCU_ALLOC_OP[$gkey]:-}")
-      gsteady=$(disp "${GCU_STEADY_ALLOC_OP[$gkey]:-}")
-      gtime=$(disp "${GCU_TIME[$gkey]:-}")
-      glive=$(disp "${GCU_LIVE[$gkey]:-}")
-      if [ -n "${GCU_COLL_MINOR[$gkey]:-}" ]; then
-        gcoll="${GCU_COLL_MINOR[$gkey]}/${GCU_COLL_FULL[$gkey]:-0}"
-      else
-        gcoll='-'
-      fi
-      printf '  %-16s %-6s %-10s %12s %10s %10s %12s %12s %10s\n' "$name" "$tier" "$t" \
-        "$galloc" "$gop" "$gsteady" "$gtime" "$glive" "$gcoll"
-    done
-  done
 }
 
 # 分层汇总：每个 tier × 后端一行。几何平均压住单点噪声，max 暴露尾部。
@@ -1437,20 +1469,20 @@ print_tier_table() {
   done
 }
 
-# 产物表：中间文本文件数与最大文件、最终二进制大小、codegen/工具链耗时。
+# 产物/构建表：最终二进制大小、编译器构建 wall/CPU/RSS、外部工具链 wall/CPU/RSS。
 print_artifact_table() {
   note ""
-  printf '  %-16s %-11s %7s %11s %11s %11s %10s %11s %10s %10s %10s %10s\n' \
-    benchmark backend files text_bytes max_file bin_bytes codegen_ms toolchain_ms opt_ms cg_cpu tc_cpu opt_cpu
+  printf '  %-16s %-11s %10s %10s %10s %10s %10s %10s %10s %8s\n' \
+    benchmark backend bin_bytes cg_ms cg_cpu cg_rss tc_ms tc_cpu tc_rss opt_ms
   local name t
   for name in "${ORDER[@]}"; do
     for t in $TARGETS; do
       [ -n "${SKIP["$name:$t"]:-}" ] && continue
-      printf '  %-16s %-11s %7s %11s %11s %11s %10s %11s %10s %10s %10s %10s\n' "$name" "$t" \
-        "${ART_FILES["$name:$t"]:-0}" "${ART_BYTES["$name:$t"]:-0}" \
-        "${ART_MAX_BYTES["$name:$t"]:-0}" "${BIN_BYTES["$name:$t"]:-0}" \
-        "${BUILD_CG_MS["$name:$t"]:-0}" "${BUILD_TC_MS["$name:$t"]:-0}" "${BUILD_POST_MS["$name:$t"]:-0}" \
-        "${BUILD_CG_CPU_MS["$name:$t"]:-n/a}" "${BUILD_TC_CPU_MS["$name:$t"]:-n/a}" "${BUILD_POST_CPU_MS["$name:$t"]:-n/a}"
+      printf '  %-16s %-11s %10s %10s %10s %10s %10s %10s %10s %8s\n' "$name" "$t" \
+        "${BIN_BYTES["$name:$t"]:-0}" \
+        "${BUILD_CG_MS["$name:$t"]:-0}" "${BUILD_CG_CPU_MS["$name:$t"]:-n/a}" "${BUILD_CG_RSS["$name:$t"]:-n/a}" \
+        "${BUILD_TC_MS["$name:$t"]:-0}" "${BUILD_TC_CPU_MS["$name:$t"]:-n/a}" "${BUILD_TC_RSS["$name:$t"]:-n/a}" \
+        "${BUILD_POST_MS["$name:$t"]:-0}"
     done
   done
 }
@@ -1486,7 +1518,9 @@ baseline_abs() { # name target kind(wall|cpu|rss)
 }
 
 baseline_artifact() { # name target
-  jq -r --arg n "$1" --arg t "$2" '(.benchmarks[$n][$t].artifact.bytes // .benchmarks[$n][$t].artifact.wat_bytes) // empty' "$BASELINE"
+  jq -r --arg n "$1" --arg t "$2" '
+    .benchmarks[$n][$t].artifact as $a
+    | (($a.binary_bytes // $a.wasm_bytes // (if $t == "wasm" then $a.wat_bytes else $a.bytes end))) // empty' "$BASELINE"
 }
 
 # 统一比较：current / baseline → "delta_% verdict"。$4=threshold $5=fail-threshold。
@@ -1627,7 +1661,7 @@ compare_baseline() {
       fi
       # 产物字节数
       if [ "$ARTIFACT_THRESHOLD" -gt 0 ]; then
-        cur=${ART_BYTES["$name:$t"]:-}
+        cur=${BIN_BYTES["$name:$t"]:-}
         basev=$(baseline_artifact "$name" "$t")
         if [ -n "$cur" ] && [ -n "$basev" ]; then
           read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$ARTIFACT_THRESHOLD" "$FAIL_THRESHOLD")"
@@ -1640,6 +1674,38 @@ compare_baseline() {
           printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" artifact "${cur}B" "-" "-" "new"
           news=$((news + 1))
         fi
+      fi
+      # 编译器构建指标（仅同口径/同机有意义；跨版本只报 new）
+      if [ -n "${BUILD_CG_MS["$name:$t"]:-}" ]; then
+        for metric in codegen_ms codegen_cpu_ms codegen_rss_kb toolchain_ms toolchain_cpu_ms toolchain_rss_kb postprocess_ms; do
+          if [ "$metric" = postprocess_ms ] && [ "$t" != wasm ]; then continue; fi
+          case $metric in
+            codegen_ms) cur=${BUILD_CG_MS["$name:$t"]:-} ;;
+            codegen_cpu_ms) cur=${BUILD_CG_CPU_MS["$name:$t"]:-} ;;
+            codegen_rss_kb) cur=${BUILD_CG_RSS["$name:$t"]:-} ;;
+            toolchain_ms) cur=${BUILD_TC_MS["$name:$t"]:-} ;;
+            toolchain_cpu_ms) cur=${BUILD_TC_CPU_MS["$name:$t"]:-} ;;
+            toolchain_rss_kb) cur=${BUILD_TC_RSS["$name:$t"]:-} ;;
+            postprocess_ms) cur=${BUILD_POST_MS["$name:$t"]:-} ;;
+          esac
+          [ -n "$cur" ] || continue
+          basev=$(jq -r --arg n "$name" --arg t "$t" --arg k "$metric" '.benchmarks[$n][$t].build[$k] // empty' "$BASELINE")
+          if [ -z "$basev" ]; then
+            printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$metric" "$cur" "-" "-" "new"
+            news=$((news + 1))
+            continue
+          fi
+          if [ "$same_machine" != 1 ]; then
+            printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$metric" "$cur" "$basev" "-" "different-machine"
+            continue
+          fi
+          read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD" "$FAIL_THRESHOLD")"
+          if [ "$verdict" = WARN ] || [ "$verdict" = FAIL ]; then
+            if readings_accepted "$name" "$t"; then verdict=accepted; fi
+          fi
+          case $verdict in WARN) warns=$((warns + 1)) ;; FAIL) fails=$((fails + 1)) ;; new) news=$((news + 1)) ;; accepted) accepts=$((accepts + 1)) ;; *) ok=$((ok + 1)) ;; esac
+          printf '  %-16s %-11s %-8s %10s %10s %10s  %s\n' "$name" "$t" "$metric" "$cur" "$basev" "${delta}%" "$verdict"
+        done
       fi
       # 默认栈探针（信息性）
       if [ "$t" = native ] && [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then

@@ -10,7 +10,7 @@
 #   * anchor_compile / stage1_build：锚点编译编译器源码、链接出 stage1（设置 VUNA_STAGE0 时）；
 #   * stage1_compile / product_compile / product_build：stage1 编译编译器、编译并链接 CLI；
 #   * self_compile / tiny_compile / dt_elab / family_compile：CLI / 单文件 / family 批量编译；
-#   * artifacts：各阶段 `.s` 文本的字节 / 行数 / 行长分布。
+#   * 不再统计各阶段 `.s` 文本尺寸（只保留构建/编译时间与固定点校验）。
 set -euo pipefail
 
 RUNS=3
@@ -32,7 +32,7 @@ usage() {
   cat <<'EOF'
 usage: bench/bootstrap.sh [options]
 
-手动测量 vuna 的构建/编译性能与生成产物尺寸。请在仓库根目录运行。
+手动测量 vuna 的构建/编译性能。请在仓库根目录运行。
 
 options:
   --compiler vuna|bootstrap  被测编译器（默认 vuna = 当前 stage1；bootstrap = VUNA_STAGE0 锚点）
@@ -155,9 +155,8 @@ esac
 REPO=$PWD
 # 读数基线解析（本机录制）。
 . "$REPO/bench/lib/readings.sh"
-[ -f "$REPO/packages/vuna/apps/Main.vuna" ] || die "run from the repo root (cli/apps/Main.vuna not found)"
-[ -d "$REPO/packages/vuna" ] || die "run from the repo root (compiler/vunac not found)"
-[ -d "$REPO/packages/vuna/lib/Vuna" ] || die "run from the repo root (cli/lib/Vuna not found)"
+[ -d "$REPO/packages/vuna" ] || die "run from the repo root (packages/vuna not found)"
+[ -d "$REPO/packages/compiler/lib/Vuna" ] || die "run from the repo root (packages/compiler/lib/Vuna not found)"
 
 abspath() {
   case $1 in
@@ -358,26 +357,6 @@ FAMILY_TOTAL=$(printf '%s\n' packages/compiler/lib/tests/cases/dt/family/*/*.vun
 FAMILY_FAILS=$(wc -l <"$WORK/family.fail" | tr -d ' ')
 FAMILY_OK=$((FAMILY_TOTAL - FAMILY_FAILS))
 
-# ---- 产物指标 ------------------------------------------------------------
-declare -A SIZE
-collect_s() { # key dir
-  local key=$1 dir=$2
-  local f list
-  list=$(find "$dir" -name '*.s' -type f | LC_ALL=C sort)
-  [ -n "$list" ] || return 0
-  SIZE["${key}_files"]=$(printf '%s\n' "$list" | wc -l | tr -d ' ')
-  SIZE["${key}_bytes"]=$(printf '%s\n' "$list" | xargs cat | wc -c | tr -d ' ')
-  SIZE["${key}_lines"]=$(printf '%s\n' "$list" | xargs cat | wc -l | tr -d ' ')
-  SIZE["${key}_max_line"]=$(printf '%s\n' "$list" | xargs cat | awk '{ n = length($0); if (n > m) m = n } END { print m + 0 }')
-  SIZE["${key}_over120"]=$(printf '%s\n' "$list" | xargs cat | awk 'length($0) > 120 { n++ } END { print n + 0 }')
-  SIZE["${key}_over500"]=$(printf '%s\n' "$list" | xargs cat | awk 'length($0) > 500 { n++ } END { print n + 0 }')
-}
-
-collect_s stage1 "$STAGE1_SRC"
-collect_s product "$PRODUCT_SRC"
-collect_s self "$SELF_SRC"
-collect_s tiny "$TINY_SRC"
-
 # ---- 状态 ----------------------------------------------------------------
 TESTS=skipped
 TESTS_SUMMARY=""
@@ -411,17 +390,11 @@ note "compiler: $VUNA_VERSION ($COMPILER)"
 note ""
 printf '  %-24s %8s %8s %8s %8s\n' metric med_ms min_ms max_ms runs
 for k in "${TIMING_KEYS[@]}"; do metric_line "$k"; done
-note ""
-printf '  %-24s %8s %8s %8s %8s\n' artifact files bytes lines max_line
-for k in stage1 product self tiny; do
-  [ -n "${SIZE[${k}_bytes]:-}" ] || continue
-  printf '  %-24s %8s %8s %8s %8s\n' "$k" "${SIZE[${k}_files]}" "${SIZE[${k}_bytes]}" "${SIZE[${k}_lines]}" "${SIZE[${k}_max_line]}"
-done
 
 emit_json() {
   local first=1 k
   printf '{\n'
-  printf '  "schema": 2,\n'
+  printf '  "schema": 3,\n'
   printf '  "meta": {\n'
   printf '    "timestamp": "%s",\n' "$TIMESTAMP"
   printf '    "git_head": "%s",\n' "$GIT_HEAD"
@@ -442,17 +415,6 @@ emit_json() {
     first=0
     printf '    "%s": { "median_ms": %s, "min_ms": %s, "max_ms": %s, "runs": "%s" }' \
       "$k" "${MEDIAN[$k]}" "${MINV[$k]}" "${MAXV[$k]}" "${RUNLIST[$k]# }"
-  done
-  printf '\n  },\n'
-  printf '  "artifacts": {\n'
-  first=1
-  for k in stage1 product self tiny; do
-    [ -n "${SIZE[${k}_bytes]:-}" ] || continue
-    [ "$first" = 1 ] || printf ',\n'
-    first=0
-    printf '    "%s": { "files": %s, "bytes": %s, "lines": %s, "max_line": %s, "over120": %s, "over500": %s }' \
-      "$k" "${SIZE[${k}_files]}" "${SIZE[${k}_bytes]}" "${SIZE[${k}_lines]}" \
-      "${SIZE[${k}_max_line]}" "${SIZE[${k}_over120]}" "${SIZE[${k}_over500]}"
   done
   printf '\n  },\n'
   printf '  "summary": { "family_total": %s, "family_ok": %s, "family_fail": %s, "self_lines_per_sec": "%s", "self_kb_per_sec": "%s", "tests": "%s", "tests_summary": "%s" }\n' \
@@ -495,19 +457,6 @@ compare_baseline() {
     case $verdict in WARN) warns=$((warns + 1)) ;; new) news=$((news + 1)) ;; *) ok=$((ok + 1)) ;; esac
     [ "$same_machine" = 1 ] || verdict="$verdict (跨机器)"
     printf '  %-24s %10s %10s %10s  %s\n' "$k" "$cur" "$basev" "${delta}%" "$verdict"
-  done
-  for k in stage1 product self tiny; do
-    [ -n "${SIZE[${k}_bytes]:-}" ] || continue
-    cur=${SIZE[${k}_bytes]}
-    basev=$(jq -r --arg k "$k" '.artifacts[$k].bytes // empty' "$BASELINE")
-    [ -n "$basev" ] || {
-      printf '  %-24s %10s %10s %10s  %s\n' "${k}_bytes" "$cur" "-" "-" "new"
-      news=$((news + 1))
-      continue
-    }
-    read -r delta verdict <<<"$(judge_delta "$cur" "$basev" "$THRESHOLD")"
-    case $verdict in WARN) warns=$((warns + 1)) ;; *) ok=$((ok + 1)) ;; esac
-    printf '  %-24s %10s %10s %10s  %s\n' "${k}_bytes" "$cur" "$basev" "${delta}%" "$verdict"
   done
   note ""
   note "summary: ok=$ok warn=$warns fail=$fails new=$news"
