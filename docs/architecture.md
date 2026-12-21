@@ -45,6 +45,8 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 行缩写）。`() ->{} a` 是纯动作；内部可变状态用 `MutOp` 标记行。
 宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，只有 Base handler 能关闭；用户面是
 `Base.Effect.*` 标签 + handler。native 运行时带单线程 fiber 调度器与 GC。
+动作值在 IR 里是 thunk λ（`IrLamThunk`），动作类型用 `IrTyAction` 标注，不再保留
+`Action` / `MkAction` 数据包装；返回动作的内建原语以 `IrEffThunk` 标记原语 arity。
 native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态 handler / evidence
 绑定，`DirectEffect` 再把可证明的 tail-resumptive / abort handler 降成 direct 原语（含
 answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler

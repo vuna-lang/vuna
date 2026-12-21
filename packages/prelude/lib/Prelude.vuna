@@ -186,6 +186,8 @@ export axiom rowRestrict : Type -> Row -> Row
 -- | 行拼接（编译器归约）。
 export axiom rowExtend : Row -> Row -> Row
 
+-- BOOTSTRAP-TODO(0.1.0-alpha.22): `Action` / `ActionUnit` / `MkAction` 是过渡到 IR thunk λ
+-- 表示前的源码内核壳；新锚点升级后删除并把动作类型 / 构造收敛为编译器内建表示。
 -- | `Action` thunk 的 dummy 实参类型。
 data ActionUnit : Type where
   MkActionUnit : ActionUnit
@@ -337,7 +339,7 @@ export class FromFloat a(..) where
   fromFloat : Float -> a
 
 -- ---------------------------------------------------------------
--- 最小实例：插值 / 字面量恒等 / Action 组合
+-- 最小实例：插值 / 字面量恒等 / 动作组合
 -- ---------------------------------------------------------------
 -- | 列表展示正文（不含开头 `[`）。
 showParts : Show a => List a -> String

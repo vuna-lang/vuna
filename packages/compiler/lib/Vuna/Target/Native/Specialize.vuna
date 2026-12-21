@@ -47,7 +47,7 @@ freeVarsIn env (IrNatCase scrut _ z s c) =
   append
     (freeVarsIn env scrut)
     (append (freeVarsAltMaybe env z) $ append (freeVarsAltMaybe env s) $ freeVarsAltMaybe env c)
-freeVarsIn env (IrActionThunk _ _ _ _ prim) = freeVarsIn env prim
+freeVarsIn env (IrEffThunk _ prim) = freeVarsIn env prim
 freeVarsIn env (IrCtor _ _ _ args) = concatMap (freeVarsIn env) args
 freeVarsIn env (IrProj base _ _ _) = freeVarsIn env base
 freeVarsIn env (IrRecUpd base _ fields _) =
@@ -116,8 +116,8 @@ irKeyBody (IrNatCase scrut fresh z s c) =
   "N"
     ++ irKey scrut ++ wrapKey (strFromInt fresh) ++ altMaybeKey z ++ altMaybeKey s ++ altMaybeKey c
 irKeyBody (IrConcatMany parts) = "y" ++ irsKey parts
-irKeyBody (IrActionThunk fam ctor ty arity prim) =
-  "h" ++ wrapKey fam ++ wrapKey ctor ++ tyKey (Just ty) ++ wrapKey (strFromInt arity) ++ irKey prim
+irKeyBody (IrEffThunk arity prim) =
+  "h" ++ wrapKey (strFromInt arity) ++ irKey prim
 
 lamRoleKey : IrLamRole -> String
 lamRoleKey IrLamBeta = "b"
@@ -229,7 +229,7 @@ fnKeyOf tbl ir =
     IrCase _ _ _ _ => Nothing
     IrNatCase _ _ _ _ _ => Nothing
     IrConcatMany _ => Nothing
-    IrActionThunk _ _ _ _ _ => Nothing
+    IrEffThunk _ _ => Nothing
 
 -- | 顶层定义在 lowering 后的运行时 binder 数（部分应用判定用）。
 partialArity : HashMap String IrDef -> String -> Maybe Int
@@ -356,8 +356,8 @@ substIr id repl (IrRtApp sym args) = IrRtApp sym (map (\x => substIr id repl x) 
 substIr id repl (IrCast from to inner) = IrCast from to (substIr id repl inner)
 substIr id repl (IrTail inner) = IrTail (substIr id repl inner)
 substIr id repl (IrConcatMany parts) = IrConcatMany (map (\x => substIr id repl x) parts)
-substIr id repl (IrActionThunk fam ctor ty arity prim) =
-  IrActionThunk fam ctor ty arity (substIr id repl prim)
+substIr id repl (IrEffThunk arity prim) =
+  IrEffThunk arity (substIr id repl prim)
 substIr _ _ other = other
 
 substAlt : Int -> Ir -> IrAlt -> IrAlt
@@ -397,7 +397,7 @@ rewriteSelf fuel orig clone pos key ir =
       IrCast from to inner => IrCast from to (rewriteSelf (fuel - 1) orig clone pos key inner)
       IrTail inner => IrTail (rewriteSelf (fuel - 1) orig clone pos key inner)
       IrConcatMany parts => IrConcatMany (map (\x => rewriteSelf (fuel - 1) orig clone pos key x) parts)
-      IrActionThunk fam ctor ty arity prim => IrActionThunk fam ctor ty arity (rewriteSelf (fuel - 1) orig clone pos key prim)
+      IrEffThunk arity prim => IrEffThunk arity (rewriteSelf (fuel - 1) orig clone pos key prim)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -677,10 +677,10 @@ rwIr fuel st ir =
         let
           p = rwList (fuel - 1) st parts
         in (IrConcatMany (firstOf p), secondOf p)
-      IrActionThunk fam ctor ty arity prim =>
+      IrEffThunk arity prim =>
         let
           p = rwIr (fuel - 1) st prim
-        in (IrActionThunk fam ctor ty arity (firstOf p), secondOf p)
+        in (IrEffThunk arity (firstOf p), secondOf p)
       IrVar _ => (ir, st)
       IrGlobal _ => (ir, st)
       IrRt _ => (ir, st)

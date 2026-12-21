@@ -1,17 +1,16 @@
 -- Vuna.Ir.Direct：动作的直接风格化（IR→IR pass）。
 --
--- Action 在目标层是 thunk（`unit -> a`）。Lowering 的字典展开把 `>>=` 变成
--- `\e k -> MkAction (\u -> case e of MkAction a => case (k (a u)) of MkAction b => b u)`；
--- 一次 bind 链因此每段一个 thunk。本 pass 只识别这个 bind 形状，把「运行一个动作」的
--- 语义下沉成一个 token 传递：
+-- 动作在 IR 里就是 thunk λ（`\u -> body`，角色 `IrLamThunk`）。Lowering 的字典展开把 `>>=`
+-- 变成 `\e k -> \u -> let a = e in let b = k (a u) in b u`；一次 bind 链因此每段一个 thunk。
+-- 本 pass 只识别这个 bind 形状，把「运行一个动作」的语义下沉成一个 token 传递：
 --
---   run (MkAction (\u -> body)) t = body[u := t]
+--   run (\u -> body) t = body[u := t]
 --   run (let x = e in a)     t = let x = e in run a t
 --   run (case … )            t = 同结构，各分支 run
 --   run (k (a t))            t = 继续对 k 的结果做同样的事
 --
--- 于是一条 do 链合成一个 `MkAction (\u -> let … in …)`，不再每段分配 thunk。
--- 另外直接化两类叶子：`raise`（行擦除后的恒等）透传内层动作，饱和应用的 `IrActionThunk`
+-- 于是一条 do 链合成一个 `\u -> let … in …`，不再每段分配 thunk。
+-- 另外直接化两类叶子：`raise`（行擦除后的恒等）透传内层动作，饱和应用的 `IrEffThunk`
 -- 直接求值；run 位置的动作函数调用（含尾递归）走 `__direct` 双发射。
 -- 不做通用 β/内联；不改变惰性边界（所有合并都发生在同一个外层 thunk 内）。
 -- binder 名在 def 末尾统一按 id 唯一化，避免融合后同名遮蔽。
@@ -41,7 +40,7 @@ usesFuel fuel b ir =
       IrCase _ _ sc alts => usesFuel (fuel - 1) b sc + usesAlts (fuel - 1) b alts
       IrNatCase sc _ z su ca => usesFuel (fuel - 1) b sc + usesAltM (fuel - 1) b z + usesAltM (fuel - 1) b su + usesAltM (fuel - 1) b ca
       IrConcatMany xs => usesList (fuel - 1) b xs
-      IrActionThunk _ _ _ _ prim => usesFuel (fuel - 1) b prim
+      IrEffThunk _ prim => usesFuel (fuel - 1) b prim
       IrGlobal _ => 0
       IrRt _ => 0
       IrInt _ => 0
@@ -108,7 +107,7 @@ substFuel fuel b arg ir =
       IrCase ct rt sc alts => IrCase ct rt (substFuel (fuel - 1) b arg sc) (substAlts (fuel - 1) b arg alts)
       IrNatCase sc fr z su ca => IrNatCase (substFuel (fuel - 1) b arg sc) fr (substAltM (fuel - 1) b arg z) (substAltM (fuel - 1) b arg su) (substAltM (fuel - 1) b arg ca)
       IrConcatMany xs => IrConcatMany (substList (fuel - 1) b arg xs)
-      IrActionThunk fam ctor u ar prim => IrActionThunk fam ctor u ar (substFuel (fuel - 1) b arg prim)
+      IrEffThunk ar prim => IrEffThunk ar (substFuel (fuel - 1) b arg prim)
       IrGlobal _ => ir
       IrRt _ => ir
       IrInt _ => ir
@@ -162,18 +161,11 @@ binderSafeName b =
 safeBinder : IrBinder -> IrBinder
 safeBinder b = IrBinder b.irBinderId (IrBUser (binderSafeName b)) b.irBinderErased b.irBinderTy
 
-isEffThunk : String -> String -> Bool
-isEffThunk fam ctor = fam == irActionTypeName && ctor == irActionMkCtor
-
-effFieldOf : Ir -> Maybe Ir
-effFieldOf (IrCtor fam ctor _ [x]) = if isEffThunk fam ctor then Just x else Nothing
-effFieldOf _ = Nothing
-
 -- ---------------------------------------------------------------
 -- bind 识别与 token 下沉
 -- ---------------------------------------------------------------
 
--- | `(MkAction (\\u -> body)) t` 打开；`let/case/if` 结构把 token 推进分支。
+-- | `(\\u -> body) t` 打开；`let/case/if` 结构把 token 推进分支。
 applyAll : Ir -> List Ir -> Ir
 applyAll f [] = f
 applyAll f (a :: rest) = applyAll (IrApp Nothing f a) rest
@@ -208,11 +200,11 @@ runFallback eff action token =
     Just direct => direct
     Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
 
--- | 饱和应用的动作内建 thunk（`IrActionThunk`）：直接求值，不先建闭包再应用 dummy token。
+-- | 饱和应用的动作内建 thunk（`IrEffThunk`）：直接求值，不先建闭包再应用 dummy token。
 directThunkValue : Ir -> Maybe Ir
 directThunkValue action =
   case flattenCall action of
-    (IrActionThunk _ _ _ arity prim, args) =>
+    (IrEffThunk arity prim, args) =>
       if listLen args == arity then Just (applyAll prim args) else Nothing
     _ => Nothing
 
@@ -235,8 +227,11 @@ runAction eff fuel action token =
 
 -- | 非叶子节点的解释：bind / let / if / case 结构与兜底运行。
 runActionNode : (String -> Maybe Int) -> Int -> Ir -> Ir -> Ir
-runActionNode eff fuel (action@(IrCtor fam ctor _ [IrLam [u] _ body])) token =
-  if isEffThunk fam ctor then substIr u token body else IrApp Nothing action token
+runActionNode eff fuel (IrLam [u] spec body) token =
+  if irLamIsThunk spec then
+    substIr u token body
+  else
+    IrApp Nothing (IrLam [u] spec body) token
 runActionNode eff fuel (IrLet bs rhs body) token =
   IrLet bs rhs (runAction eff (fuel - 1) body token)
 runActionNode eff fuel (IrIf c t e) token =
@@ -286,33 +281,20 @@ applyCont (IrLam [v] _ body) arg =
   in IrLet [v2] arg (substIr v (IrVar v2) body)
 applyCont k arg = IrApp Nothing k arg
 
--- | 识别 `(\\e k -> MkAction (\\u -> case e of MkAction a => case (k (a u)) of MkAction b => b u)) E K`。
+-- | 识别 `(\\e k -> (\\u -> let a = e in let b = k (a u) in b u)) E K`。
+--   动作值就是 thunk λ，拆动作的 `case e of MkAction a` 在 Lowering 已降成 `let`。
 matchBind : (String -> Maybe Int) -> Int -> Ir -> Maybe Ir
 matchBind eff fuel ir =
   if fuel <= 0 then
     Nothing
   else
     case ir of
-      IrApp _ (IrApp _ (IrLam [e, k] _ (IrCtor fam ctor _ [IrLam [u] _ bindBody])) eAct) kAct =>
-        if isEffThunk fam ctor then
+      IrApp _ (IrApp _ (IrLam [e, k] _ (IrLam [u] thunkSpec bindBody)) eAct) kAct =>
+        if irLamIsThunk thunkSpec then
           case bindBody of
-            IrCase _ _ (IrVar e1) [alt1] =>
-              if sameBinderId e e1 then
-                case irAltBindersOf alt1 of
-                  [a] =>
-                    case irAltBodyOf alt1 of
-                      IrCase _ _ (IrApp _ (IrVar k1) (IrApp _ (IrVar a1) (IrVar u1))) [alt2] =>
-                        if sameBinderId k k1 && sameBinderId a a1 && sameBinderId u u1 then
-                          case irAltBindersOf alt2 of
-                            [b] =>
-                              case irAltBodyOf alt2 of
-                                IrApp _ (IrVar b1) (IrVar u2) => if sameBinderId b b1 && sameBinderId u u2 then Just (fuse eff fuel eAct kAct fam ctor u a) else Nothing
-                                _ => Nothing
-                            _ => Nothing
-                        else
-                          Nothing
-                      _ => Nothing
-                  _ => Nothing
+            IrLet [a] (IrVar e1) (IrLet [b] (IrApp _ (IrVar k1) (IrApp _ (IrVar a1) (IrVar u1))) (IrApp _ (IrVar b1) (IrVar u2))) =>
+              if sameBinderId e e1 && sameBinderId k k1 && sameBinderId a a1 && sameBinderId u u1 && sameBinderId b b1 && sameBinderId u u2 then
+                Just (fuse eff fuel eAct kAct u)
               else
                 Nothing
             _ => Nothing
@@ -320,11 +302,10 @@ matchBind eff fuel ir =
           Nothing
       _ => Nothing
 
-fuse : (String -> Maybe Int) -> Int -> Ir -> Ir -> String -> String -> IrBinder -> IrBinder -> Ir
-fuse eff fuel eAct0 kAct fam ctor u a =
+fuse : (String -> Maybe Int) -> Int -> Ir -> Ir -> IrBinder -> Ir
+fuse eff fuel eAct0 kAct u =
   let
     u2 = safeBinder u
-    a2 = safeBinder a
     eAct =
       case identityLiftOf eAct0 of
         Just inner => inner
@@ -337,21 +318,10 @@ fuse eff fuel eAct0 kAct fam ctor u a =
         Nothing =>
           case direct of
             Just d => d
-            Nothing => IrApp Nothing (IrVar a2) (IrVar u2)
+            Nothing => IrApp Nothing eAct (IrVar u2)
     applied = applyCont kAct arg
     body = runAction eff (fuel - 1) applied (IrVar u2)
-    caseBody =
-      case thunkValue of
-        Just _ => body
-        Nothing =>
-          case effFieldOf eAct of
-            Just x => IrLet [a2] x body
-            Nothing =>
-              case direct of
-                Just _ => body
-                Nothing =>
-                  IrCase Nothing Nothing eAct [IrAlt (Just (irActionTypeName, irActionMkCtor)) [a2] body]
-  in IrCtor fam ctor Nothing [IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) caseBody]
+  in IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) body
 
 -- ---------------------------------------------------------------
 -- 遍历：先递归子项（找嵌套的 bind），再尝试融合
@@ -387,7 +357,7 @@ directChildren eff fuel ir =
       IrCase ct rt sc alts => IrCase ct rt (directIr eff (fuel - 1) sc) (directAlts eff (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (directIr eff (fuel - 1) sc) fr (directAltM eff (fuel - 1) z) (directAltM eff (fuel - 1) su) (directAltM eff (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (directList eff (fuel - 1) xs)
-      IrActionThunk fam ctor u ar prim => IrActionThunk fam ctor u ar (directIr eff (fuel - 1) prim)
+      IrEffThunk ar prim => IrEffThunk ar (directIr eff (fuel - 1) prim)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -461,7 +431,7 @@ safeIr fuel ir =
       IrTail inner => IrTail (safeIr (fuel - 1) inner)
       IrIf c t e => IrIf (safeIr (fuel - 1) c) (safeIr (fuel - 1) t) (safeIr (fuel - 1) e)
       IrConcatMany xs => IrConcatMany (safeList (fuel - 1) xs)
-      IrActionThunk fam ctor u ar prim => IrActionThunk fam ctor u ar (safeIr (fuel - 1) prim)
+      IrEffThunk ar prim => IrEffThunk ar (safeIr (fuel - 1) prim)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -622,9 +592,9 @@ hasEffNode fuel ir =
     False
   else
     case ir of
-      IrCtor fam ctor _ xs => if isEffThunk fam ctor then True else anyHasEff (fuel - 1) xs
-      IrActionThunk _ _ _ _ _ => True
-      IrLam _ _ b => hasEffNode (fuel - 1) b
+      IrCtor _ _ _ xs => anyHasEff (fuel - 1) xs
+      IrEffThunk _ _ => True
+      IrLam _ spec b => irLamIsThunk spec || hasEffNode (fuel - 1) b
       IrLet _ rhs body => hasEffNode (fuel - 1) rhs || hasEffNode (fuel - 1) body
       IrApp _ f a => hasEffNode (fuel - 1) f || hasEffNode (fuel - 1) a
       IrRtApp _ xs => anyHasEff (fuel - 1) xs

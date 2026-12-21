@@ -1,7 +1,7 @@
 -- Vuna.Ir.Synthetic：后端在降级期合成的 IR 片段（助记符 + 保留 binder 区间）。
 --
--- 为什么在这里：native 与 wasm 都要把 `IrActionThunk` 展开成
--- `MkAction (\_ => prim args)`，并把零参定义 eta 展开成 `\p… => f p…`。两端的这段
+-- 为什么在这里：native 与 wasm 都要把 `IrEffThunk` 展开成
+-- `\_ => prim args`，并把零参定义 eta 展开成 `\p… => f p…`。两端的这段
 -- 构造曾经各写一份（`applyAllIr` / `backendBinderId` / `effUnitBinder` / `effArgBinders`），
 -- 逐字相同，只有错误文本与 `IrApp` 的类型槽不同。IR 形状不属于目标，所以放在 IR 层。
 --
@@ -43,7 +43,7 @@ etaBinders n =
     (range 0 n)
 
 -- | 效应原语包装成 `\_ => prim args`；arity > 0 时再包一层参数 lambda。
---   Action 在运行时就是 thunk 本身（不分配构造子），所以这里不套 `MkAction`。
+--   动作值在 IR 里就是 thunk λ 本身（不分配数据构造子）。
 export effThunkIr : Int -> Ir -> Ir
 effThunkIr arity prim =
   let
@@ -51,81 +51,6 @@ effThunkIr arity prim =
     applied = applyAllIr prim (map (\b => IrVar b) bs)
     thunk = IrLam [effUnitBinder] (mkIrLamSpec IrLamThunk Nothing) applied
   in if arity <= 0 then thunk else IrLam bs (mkIrLamSpec IrLamValue Nothing) thunk
-
--- ---------------------------------------------------------------
--- `case e of MkAction f -> body` 规范化成 `let f = e in body`
--- ---------------------------------------------------------------
--- Action 在运行时就是 thunk（`MkAction` 不分配，见 `Ir.Synthetic.effThunkIr`），
--- 所以拆构造子就是取值本身。direct lowering 输出统一成 `let` 之后，两个后端吃同一形态
--- （都不会对闭包做 tag 分派）。
-export effCaseToLet : Int -> Ir -> Ir
-effCaseToLet fuel e =
-  if fuel <= 0 then
-    e
-  else
-    case e of
-      IrCase caseTy resTy scrut [IrAlt (Just (fam, ctor)) bs body] => if fam == irActionTypeName && ctor == irActionMkCtor then IrLet bs (effCaseToLet (fuel - 1) scrut) (effCaseToLet (fuel - 1) body) else IrCase caseTy resTy (effCaseToLet (fuel - 1) scrut) [IrAlt (Just (fam, ctor)) bs (effCaseToLet (fuel - 1) body)]
-      IrCase caseTy resTy scrut alts => IrCase caseTy resTy (effCaseToLet (fuel - 1) scrut) (effCaseToLetAlts (fuel - 1) alts)
-      IrNatCase sc fr z su ca => IrNatCase (effCaseToLet (fuel - 1) sc) fr (effCaseToLetAltM (fuel - 1) z) (effCaseToLetAltM (fuel - 1) su) (effCaseToLetAltM (fuel - 1) ca)
-      IrCtor fam ctor tys args => IrCtor fam ctor tys (effCaseToLetList (fuel - 1) args)
-      IrProj b fam x ty => IrProj (effCaseToLet (fuel - 1) b) fam x ty
-      IrRecUpd b fam fs ty => IrRecUpd (effCaseToLet (fuel - 1) b) fam (effCaseToLetFields (fuel - 1) fs) ty
-      IrCast cFrom cTo x => IrCast cFrom cTo (effCaseToLet (fuel - 1) x)
-      IrLet bs rhs body => IrLet bs (effCaseToLet (fuel - 1) rhs) (effCaseToLet (fuel - 1) body)
-      IrLam bs rt body => IrLam bs rt (effCaseToLet (fuel - 1) body)
-      IrApp ty f a => IrApp ty (effCaseToLet (fuel - 1) f) (effCaseToLet (fuel - 1) a)
-      IrTail inner => IrTail (effCaseToLet (fuel - 1) inner)
-      IrIf c t el => IrIf (effCaseToLet (fuel - 1) c) (effCaseToLet (fuel - 1) t) (effCaseToLet (fuel - 1) el)
-      IrConcatMany xs => IrConcatMany (effCaseToLetList (fuel - 1) xs)
-      IrActionThunk fam ctor u ar prim => IrActionThunk fam ctor u ar (effCaseToLet (fuel - 1) prim)
-      IrRtApp sym args => IrRtApp sym (effCaseToLetList (fuel - 1) args)
-      IrVar _ => e
-      IrGlobal _ => e
-      IrRt _ => e
-      IrInt _ => e
-      IrStr _ => e
-      IrBool _ => e
-      IrFloatLit _ => e
-
-effCaseToLetList : Int -> List Ir -> List Ir
-effCaseToLetList fuel xs =
-  if fuel <= 0 then
-    xs
-  else
-    case xs of
-      [] => []
-      x :: rest => effCaseToLet (fuel - 1) x :: effCaseToLetList (fuel - 1) rest
-
-effCaseToLetFields : Int -> List (String, Ir) -> List (String, Ir)
-effCaseToLetFields fuel fs =
-  if fuel <= 0 then
-    fs
-  else
-    case fs of
-      [] => []
-      p :: rest => (firstOf p, effCaseToLet (fuel - 1) (secondOf p)) :: effCaseToLetFields (fuel - 1) rest
-
-effCaseToLetAlts : Int -> List IrAlt -> List IrAlt
-effCaseToLetAlts fuel alts =
-  if fuel <= 0 then
-    alts
-  else
-    case alts of
-      [] => []
-      a :: rest => IrAlt a.irAltCtor a.irAltBinders (effCaseToLet (fuel - 1) a.irAltBody) :: effCaseToLetAlts (fuel - 1) rest
-
-effCaseToLetAltM : Int -> Maybe IrAlt -> Maybe IrAlt
-effCaseToLetAltM fuel m =
-  if fuel <= 0 then
-    m
-  else
-    case m of
-      Nothing => Nothing
-      Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ effCaseToLet (fuel - 1) a.irAltBody
-
-export effCaseToLetDef : IrDef -> IrDef
-effCaseToLetDef (IrDef n ar deps sigTy body r g sp) =
-  IrDef n ar deps sigTy (IrDefBody body.defParams body.defResultTy (effCaseToLet (64 + 8 * irSize body.defExpr) body.defExpr)) r g sp
 
 -- ---------------------------------------------------------------
 -- 位置标注剥离（后端入口）
@@ -151,8 +76,8 @@ stripRtLocs (IrCase scrutTy resTy scrut alts) =
 stripRtLocs (IrNatCase scrut fresh z s c) =
   IrNatCase (stripRtLocs scrut) fresh (mapMaybeStripAlt z) (mapMaybeStripAlt s) (mapMaybeStripAlt c)
 stripRtLocs (IrConcatMany parts) = IrConcatMany (map stripRtLocs parts)
-stripRtLocs (IrActionThunk fam ctor unitTy arity prim) =
-  IrActionThunk fam ctor unitTy arity (stripRtLocs prim)
+stripRtLocs (IrEffThunk arity prim) =
+  IrEffThunk arity (stripRtLocs prim)
 stripRtLocs ir = ir
 
 -- | 单条 case 分支的剥标注（分支体递归）。
@@ -226,8 +151,8 @@ normalizeRtLocPaths norm (IrCase scrutTy resTy scrut alts) =
 normalizeRtLocPaths norm (IrNatCase scrut fresh z s c) =
   IrNatCase (normalizeRtLocPaths norm scrut) fresh (mapMaybeRtLocAlt norm z) (mapMaybeRtLocAlt norm s) (mapMaybeRtLocAlt norm c)
 normalizeRtLocPaths norm (IrConcatMany parts) = IrConcatMany (map (normalizeRtLocPaths norm) parts)
-normalizeRtLocPaths norm (IrActionThunk fam ctor unitTy arity prim) =
-  IrActionThunk fam ctor unitTy arity (normalizeRtLocPaths norm prim)
+normalizeRtLocPaths norm (IrEffThunk arity prim) =
+  IrEffThunk arity (normalizeRtLocPaths norm prim)
 normalizeRtLocPaths _ ir = ir
 
 normalizeRtLocAlt : (String -> String) -> IrAlt -> IrAlt
