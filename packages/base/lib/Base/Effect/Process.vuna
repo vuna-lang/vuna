@@ -11,6 +11,7 @@ import Base.Class.Eq
 import Base.Class.Monad
 import Base.Data.List
 import Base.Data.Nat
+import Base.Data.String
 import Base.Data.Result
 
 -- | 交互式子进程的读结果：有数据 / 对端关闭（EOF）/ 在给定超时内没有数据。
@@ -96,6 +97,14 @@ processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 export handleProcess : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel ProcessOp) :: r} a ) ->{ | r} b
 handleProcess ret opH comp = handleEffectAt (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" ret opH comp
 
+-- 先强制动作结果再读宿主状态槽：动作结果是惰性 thunk，直接先读 status 会读到上一次
+-- 失败残留的状态码（下文两套 handler 同此约定）。
+procHostStatusAfterInt : Int ->{HostOp} Int
+procHostStatusAfterInt n = if n >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+
+procHostStatusAfterString : String ->{HostOp} Int
+procHostStatusAfterString s = if strLength s >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+
 -- | 内部：以 `onExit` 决定 `SelfExit c` 语义的宿主操作解释——真实路径传 `exit`（进程结束、不返回），观察路径传 `pure`（退出码交给续延）。answer 行是宿主行。
 processOpHIOWith : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (i ->{HostOp} a) ->{HostOp} a
 processOpHIOWith i op k =
@@ -112,32 +121,32 @@ processOpHIOWith i op k =
     ChildSpawn args =>
       let
         h = @vuna@prim_eff_spawn args
-        ok = hostSync @vuna@prim_eff_hostStatus
+        ok = procHostStatusAfterInt h
       in if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "spawn" ok else k h
     ChildWait h =>
       let
         c = @vuna@prim_eff_wait h
-        ok = hostSync @vuna@prim_eff_hostStatus
+        ok = procHostStatusAfterInt c
       in if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "wait" ok else k c
     ChildSpawnPiped args =>
       let
         h = @vuna@prim_eff_spawnPiped args
-        ok = hostSync @vuna@prim_eff_hostStatus
+        ok = procHostStatusAfterInt h
       in if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "spawnPiped" ok else k h
     ChildSpawnPty cols rows args =>
       let
         h = @vuna@prim_eff_spawnPty cols rows args
-        ok = hostSync @vuna@prim_eff_hostStatus
+        ok = procHostStatusAfterInt h
       in if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "spawnPty" ok else k h
     ChildWrite h s =>
       let
         n = @vuna@prim_eff_childWrite h s
-        ok = hostSync @vuna@prim_eff_hostStatus
+        ok = procHostStatusAfterInt n
       in if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "write" ok else k n
     ChildRead h n t =>
       let
         s = @vuna@prim_eff_childRead h (natToInt n) t
-        ok = hostSync @vuna@prim_eff_hostStatus
+        ok = procHostStatusAfterString s
       in if ok == 1 then
           k ChildEof
         else if ok == 2 then
@@ -149,12 +158,12 @@ processOpHIOWith i op k =
     ChildClose h =>
       let
         n = @vuna@prim_eff_childClose h
-        ok = hostSync @vuna@prim_eff_hostStatus
+        ok = procHostStatusAfterInt n
       in if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "close" ok else k n
     ChildResize h cols rows =>
       let
         n = @vuna@prim_eff_childResize h cols rows
-        ok = hostSync @vuna@prim_eff_hostStatus
+        ok = procHostStatusAfterInt n
       in if ok /= 0 then prim_fail $ processErrorText $ processErrorOfCode "resize" ok else k n
 
 -- | 宿主 handler：由调用方传入 `onExit`，结果行删除 `ProcessOp`，answer 是宿主行动作。
@@ -169,6 +178,12 @@ handleProcessHostWith comp =
 processHostStatus : () ->{ | r} Int
 processHostStatus = hostSync @vuna@prim_eff_hostStatus
 
+procStatusAfterInt : Int ->{ | r} Int
+procStatusAfterInt n = if n >= 0 then processHostStatus else processHostStatus
+
+procStatusAfterString : String ->{ | r} Int
+procStatusAfterString s = if strLength s >= 0 then processHostStatus else processHostStatus
+
 -- | 带 `ProcessOp` 行的 op 解释：启动失败读状态槽抛 typed error，答案行是 `[ProcessErrorOp]`。
 processOpHIOWithHost : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (i ->{ProcessErrorOp} a) ->{ProcessErrorOp} a
 processOpHIOWithHost i op k =
@@ -181,37 +196,37 @@ processOpHIOWithHost i op k =
     ChildRunIn dir args =>
       let
         c = hostSync (@vuna@host@tryRunIn dir args)
-        ok = processHostStatus
+        ok = procStatusAfterInt c
       in if ok /= 0 then processFail (processErrorOfCode "runIn ${dir}" ok) else k c
     ChildSpawn args =>
       let
         h = hostSync (@vuna@prim_eff_spawn args)
-        ok = processHostStatus
+        ok = procStatusAfterInt h
       in if ok /= 0 then processFail (processErrorOfCode "spawn" ok) else k h
     ChildWait h =>
       let
         c = hostSync (@vuna@prim_eff_wait h)
-        ok = processHostStatus
+        ok = procStatusAfterInt c
       in if ok /= 0 then processFail (processErrorOfCode "wait" ok) else k c
     ChildSpawnPiped args =>
       let
         h = hostSync (@vuna@prim_eff_spawnPiped args)
-        ok = processHostStatus
+        ok = procStatusAfterInt h
       in if ok /= 0 then processFail (processErrorOfCode "spawnPiped" ok) else k h
     ChildSpawnPty cols rows args =>
       let
         h = hostSync (@vuna@prim_eff_spawnPty cols rows args)
-        ok = processHostStatus
+        ok = procStatusAfterInt h
       in if ok /= 0 then processFail (processErrorOfCode "spawnPty" ok) else k h
     ChildWrite h s =>
       let
         n = hostSync (@vuna@prim_eff_childWrite h s)
-        ok = processHostStatus
+        ok = procStatusAfterInt n
       in if ok /= 0 then processFail (processErrorOfCode "write" ok) else k n
     ChildRead h n t =>
       let
         s = hostSync (@vuna@prim_eff_childRead h (natToInt n) t)
-        ok = processHostStatus
+        ok = procStatusAfterString s
       in if ok == 1 then
           k ChildEof
         else if ok == 2 then
@@ -223,12 +238,12 @@ processOpHIOWithHost i op k =
     ChildClose h =>
       let
         n = hostSync (@vuna@prim_eff_childClose h)
-        ok = processHostStatus
+        ok = procStatusAfterInt n
       in if ok /= 0 then processFail (processErrorOfCode "close" ok) else k n
     ChildResize h cols rows =>
       let
         n = hostSync (@vuna@prim_eff_childResize h cols rows)
-        ok = processHostStatus
+        ok = procStatusAfterInt n
       in if ok /= 0 then processFail (processErrorOfCode "resize" ok) else k n
 
 -- | 带行的宿主 handler（`onExit` 由调用方给出）：删掉 `ProcessOp`，answer 是 `() ->{ProcessErrorOp} a`（不导出）。
