@@ -198,7 +198,7 @@ export newtype IrAlt(..) where
 export data IrLamRole(..) : Type where
   -- | let / 模式绑定降级出的 β-redex λ。
   IrLamBeta : IrLamRole
-  -- | Action thunk 体（`MkAction` 构造子里的 thunk λ）。
+  -- | 动作 thunk λ 体（效应动作值就是按需求值的 thunk）。
   IrLamThunk : IrLamRole
   -- | 效应续延 λ（do bind / 返回动作的 λ）。
   IrLamContinuation : IrLamRole
@@ -287,8 +287,9 @@ export data Ir(..) : Type where
   IrNatCase : Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Ir
   -- | `++` 链展平：`String.concat "" [a; b; c]`。
   IrConcatMany : List Ir -> Ir
-  -- | 装箱动作构造：族名、构造子名、`ActionUnit` 运行时类型、原语运行时 arity、原语节点。
-  IrActionThunk : String -> String -> IrTy -> Int -> Ir -> Ir
+  -- | 返回动作的内建原语包装：原语运行时 arity + 原语节点。动作值在 IR 里就是
+  --   thunk λ；这个节点只标记「调用该原语得到 () -> a 的函数壳」，供 Direct 饱和展开。
+  IrEffThunk : Int -> Ir -> Ir
 
 -- | IR 节点的运行时结果类型：只读节点自带的类型槽，未知返回 `Nothing`。
 -- 不重新推导类型，因此不会引入第二套精化；只把 Lowering 已经决定的类型槽
@@ -329,7 +330,7 @@ irResultTyFuel fuel ir =
       IrRt _ => Just IrTyBoxed
       IrRtApp _ _ => Nothing
       IrNatCase _ _ _ _ _ => Nothing
-      IrActionThunk _ _ _ _ _ => Just IrTyBoxed
+      IrEffThunk _ _ => Just IrTyBoxed
 
 -- lambda 链的运行时函数类型：只含非擦除 binder；binder 类型未记录时域落
 -- `IrTyOpaque`（体类型才是调用点的结果，域不可命名不影响 `IrApp` 的结果类型）。
@@ -350,14 +351,6 @@ irLamTyFuel fuel bodyTy bs =
               case b.irBinderTy of
                 Just ty => Just (IrTyFun ty inner)
                 Nothing => Just (IrTyFun IrTyOpaque inner)
-
--- | IR 自有的Action thunk 族名与构造子名：Lowering 从源码隐藏动作类型 `Prelude.Action` /
--- `MkAction` 映射而来，后续 pass / Evidence / 后端只认 IR 自己的名字，不再依赖源码数据族。
-export irActionTypeName : String
-irActionTypeName = "@vuna@action"
-
-export irActionMkCtor : String
-irActionMkCtor = "@vuna@action@Mk"
 
 -- | 行提升 `raise : () ->{} a -> () ->{r} a` 的名字；行是擦除索引，运行时恒等。
 export irActionRaiseName : String
@@ -395,11 +388,16 @@ export mkIrDefBody : List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
 mkIrDefBody params resultTy body = IrDefBody params resultTy body
 
 -- | 把旧式「定义体是外层 IrLam 链」的形态拆成参数表 + 表达式体。
---   只拆一层（Lowering 已把连续 TLam 合并成一条链）。
+--   只拆一层（Lowering 已把连续 TLam 合并成一条链）。动作 thunk λ（`IrLamThunk`）
+--   是零参动作定义的值本体，不是函数形参表，必须留在表达式里。
 export splitDefBodyIr : Ir -> IrDefBody
 splitDefBodyIr ir =
   case ir of
-    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body
+    IrLam bs spec body =>
+      if irLamIsThunk spec then
+        IrDefBody [] Nothing ir
+      else
+        IrDefBody bs spec.irLamResultTy body
     _ => IrDefBody [] Nothing ir
 
 -- | 把定义参数重新装配成 `IrLam` 形态（只给仍需读取函数形参与结果标注的消费者）。
@@ -663,7 +661,7 @@ irChildren (IrNatCase scrut fresh zero succ catch) =
     [scrut]
     (append (maybeAltBodies zero) $ append (maybeAltBodies succ) $ maybeAltBodies catch)
 irChildren (IrConcatMany parts) = parts
-irChildren (IrActionThunk family ctor unitTy arity prim) = [prim]
+irChildren (IrEffThunk arity prim) = [prim]
 irChildren (IrTail inner) = [inner]
 irChildren (IrVar _) = []
 irChildren (IrGlobal _) = []
@@ -736,7 +734,7 @@ irSizeChildren (IrCase _ _ scrut alts) = irSize scrut + irSizeAlts alts
 irSizeChildren (IrNatCase scrut fresh zero succ catch) =
   irSize scrut + irSizeAlt zero + irSizeAlt succ + irSizeAlt catch
 irSizeChildren (IrConcatMany parts) = irSizeList parts
-irSizeChildren (IrActionThunk family ctor unitTy arity prim) = irSize prim
+irSizeChildren (IrEffThunk arity prim) = irSize prim
 irSizeChildren (IrVar _) = 0
 irSizeChildren (IrGlobal _) = 0
 irSizeChildren (IrRt _) = 0

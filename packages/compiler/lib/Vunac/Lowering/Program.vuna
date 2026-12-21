@@ -254,7 +254,7 @@ lowerGlobalRef env name =
           Nothing => OkC (IrGlobal name)
 
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
--- 返回动作的内建包成 thunk（`IrActionThunk`）；其余按值引用。
+-- 返回动作的内建包成 thunk（`IrEffThunk`）；其余按值引用。
 lowerIntrinsicRef : LwEnv -> Intrinsic -> Check Ir
 lowerIntrinsicRef env i =
   let
@@ -263,7 +263,7 @@ lowerIntrinsicRef env i =
     lowerBridgeGuard
       env
       sym
-      (IrActionThunk irActionTypeName irActionMkCtor actionUnitTyIn (intrinsicArity i) (IrRt sym))
+      (IrEffThunk (intrinsicArity i) (IrRt sym))
   else
     lowerBridgeGuard env sym (IrRt sym)
 
@@ -279,9 +279,6 @@ lowerBridgeGuard env sym ir =
       cgErr1 (ListBridgeRequired (irRtSymText sym)) (irRtSymText sym)
   else
     OkC ir
-
-actionUnitTyIn : IrTy
-actionUnitTyIn = IrTyData actionUnitTypeName []
 
 -- 多参数 lambda 链合并。
 -- 擦除 binder 只占 de Bruijn 位置、不作为运行时参数。
@@ -1006,37 +1003,47 @@ lowerConAppNonChainFuel fuel env st binders c args =
 -- nominal record 在运行时重基到 Struct 布局族：构造直接生成 Struct 对象。
 lowerConAppFinish : LwEnv -> LwSt -> List IrBinder -> String -> String -> List (Term, Rig) -> List (Term, Rig) -> List Ir -> Check (Ir, LwSt)
 lowerConAppFinish env st binders family c args runtimeArgs irs =
-  let
-    runtimeFamily0 = recordRuntimeFamilyOf env family
-    runtimeFamily = if c == actionMkCtor then irActionTypeName else runtimeFamily0
-    ctorName = if c == actionMkCtor then irActionMkCtor else if isStructFamilyName runtimeFamily0 then runtimeFamily0 else c
-  in Vunac.Common.Check.bind (recordArgsInLayout env family irs) (
-      \irs2 =>
-        Vunac.Common.Check.bind (recordTermsInLayout env family runtimeArgs) (
-            \runtimeArgs2 =>
-              let
-                ctorTys =
-                  if isStructFamilyName runtimeFamily then
-                    Just (map (\p => maybeOpaqueTy (annotRunTyOf env binders (firstOf p))) runtimeArgs2)
-                  else
-                    ctorTypeArgsOf env c args
-              in if env.lwShared.irSharedVecFlat && family == vecTypeName then
-                case Loc.lastSeg c of
-                  -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
-                  "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
-                  "::" =>
-                    case irs2 of
-                      [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
-                      _ => icInternal "Vec cons must have exactly two runtime arguments"
-                  _ => OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
-              else if HashMap.member family env.lwUnboxed then
-                case irs2 of
-                  [only] => OkC (only, st)
-                  _ => OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
-              else
-                OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
-          )
-    )
+  if c == actionMkCtor then
+    -- 动作在 IR 里就是按需求值的 thunk λ 本身：`MkAction f` 不保留数据包装。
+    -- 源码里的 `MkAction` 实参 λ 是按普通函数检查的，这里统一标成 thunk 角色，
+    -- 后续 Direct / Evidence / DirectEffect 只按这一形状识别动作值。
+    case irs of
+      [thunk] =>
+        case thunk of
+          IrLam bs spec body => OkC (IrLam bs (mkIrLamSpec IrLamThunk spec.irLamResultTy) body, st)
+          _ => OkC (thunk, st)
+      _ => icInternal "MkAction expects exactly one thunk argument"
+  else
+    let
+      runtimeFamily = recordRuntimeFamilyOf env family
+      ctorName = if isStructFamilyName runtimeFamily then runtimeFamily else c
+    in Vunac.Common.Check.bind (recordArgsInLayout env family irs) (
+        \irs2 =>
+          Vunac.Common.Check.bind (recordTermsInLayout env family runtimeArgs) (
+              \runtimeArgs2 =>
+                let
+                  ctorTys =
+                    if isStructFamilyName runtimeFamily then
+                      Just (map (\p => maybeOpaqueTy (annotRunTyOf env binders (firstOf p))) runtimeArgs2)
+                    else
+                      ctorTypeArgsOf env c args
+                in if env.lwShared.irSharedVecFlat && family == vecTypeName then
+                  case Loc.lastSeg c of
+                    -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
+                    "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
+                    "::" =>
+                      case irs2 of
+                        [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
+                        _ => icInternal "Vec cons must have exactly two runtime arguments"
+                    _ => OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
+                else if HashMap.member family env.lwUnboxed then
+                  case irs2 of
+                    [only] => OkC (only, st)
+                    _ => OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
+                else
+                  OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
+            )
+      )
 
 -- | record 构造实参按声明顺序对齐；落进 `IrCtor` 前换成规范布局顺序。
 recordArgsInLayout : LwEnv -> String -> List Ir -> Check (List Ir)
@@ -1213,6 +1220,14 @@ allCatchAll : List CaseAlt -> Bool
 allCatchAll [] = True
 allCatchAll (alt :: rest) = if caseAltName alt == "" then allCatchAll rest else False
 
+-- 动作构造 `MkAction` 在 IR 里就是 thunk λ 本身：`case e of MkAction f -> body` 降成
+-- `let f = e in body`，不需要运行时 tag 分派。
+singleActionCaseAlt : List CaseAlt -> Maybe CaseAlt
+singleActionCaseAlt alts =
+  case alts of
+    [alt] => if caseAltName alt == actionMkCtor then Just alt else Nothing
+    _ => Nothing
+
 -- 去装箱 case 降级成 `let`：单构造子 + 单运行时字段，其余分支必须全是 catch-all。
 lowerUnboxedCaseAlt : LwEnv -> List CaseAlt -> Maybe CaseAlt
 lowerUnboxedCaseAlt env [] = Nothing
@@ -1301,9 +1316,8 @@ lowerArmFuel fuel env scrutTy st outer alt =
                       argTys = map (irTySubstVars (irTyDataArgsOf scrutTy)) fieldTys
                       typed = typedPats argTys (aePatsOf bound)
                       bound2 = retagAltEnv bound typed
-                      runtimeFamily0 = recordRuntimeFamilyOf env family
-                      runtimeFamily = if caseAltName alt == actionMkCtor then irActionTypeName else runtimeFamily0
-                      runtimeCtor = if caseAltName alt == actionMkCtor then irActionMkCtor else if isStructFamilyName runtimeFamily0 then runtimeFamily0 else caseAltName alt
+                      runtimeFamily = recordRuntimeFamilyOf env family
+                      runtimeCtor = if isStructFamilyName runtimeFamily then runtimeFamily else caseAltName alt
                     in Vunac.Common.Check.bind (recordAltBindersInLayout env family typed) (
                         \altBinders =>
                           Vunac.Common.Check.bind (lowerArmBodyFuel (fuel - 1) env bound2 (caseAltBody alt)) (
@@ -1453,24 +1467,27 @@ lowerCaseFuel fuel env st outer scrut alts =
             (scrutIr, st1) =>
               let
                 scrutTy = annotRunTyOf env outer scrut
-              in case lowerUnboxedCaseAlt env alts of
+              in case singleActionCaseAlt alts of
                 Just alt => lowerUnboxedCaseFuel (fuel - 1) env st1 outer scrut alt
                 Nothing =>
-                  if isUnboxedScrutTy env scrutTy && allCatchAll alts then
-                    Vunac.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
-                        \q =>
-                          case q of
-                            -- 去装箱族的纯 catch-all（`case u of _ => …`）：scrutinee 本身就是字段值，
-                            -- 没有 tag 可匹配，直接把它绑到分支 binder。
-                            (arm :: _, _, st2) => OkC (IrLet (irAltBindersOf arm) scrutIr (irAltBodyOf arm), st2)
-                            ([], _, st2) => OkC (IrLet [] scrutIr (IrInt 0), st2)
-                      )
-                  else
-                    Vunac.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
-                        \q =>
-                          case q of
-                            (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy || flatVecArms env arms then Vunac.Common.Check.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase (justTy (recordRuntimeCaseTy env scrutTy)) (justTy resultTy) scrutIr arms, st2)
-                      )
+                  case lowerUnboxedCaseAlt env alts of
+                    Just alt => lowerUnboxedCaseFuel (fuel - 1) env st1 outer scrut alt
+                    Nothing =>
+                      if isUnboxedScrutTy env scrutTy && allCatchAll alts then
+                        Vunac.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
+                            \q =>
+                              case q of
+                                -- 去装箱族的纯 catch-all（`case u of _ => …`）：scrutinee 本身就是字段值，
+                                -- 没有 tag 可匹配，直接把它绑到分支 binder。
+                                (arm :: _, _, st2) => OkC (IrLet (irAltBindersOf arm) scrutIr (irAltBodyOf arm), st2)
+                                ([], _, st2) => OkC (IrLet [] scrutIr (IrInt 0), st2)
+                          )
+                      else
+                        Vunac.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
+                            \q =>
+                              case q of
+                                (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy || flatVecArms env arms then Vunac.Common.Check.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase (justTy (recordRuntimeCaseTy env scrutTy)) (justTy resultTy) scrutIr arms, st2)
+                          )
       )
 
 -- | case scrutinee 的运行时类型：nominal record 的检查类型映射到 Struct 布局族。

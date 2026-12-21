@@ -244,9 +244,7 @@ checkTyArityListM decls (Just tys) = checkTyArityList decls tys
 --   跨单元构造子在 `decls` 里查不到）。查不到 = IR 引用了未声明的构造子。
 checkCtorArity : IrShared -> String -> String -> Int -> Check Int
 checkCtorArity shared family ctor nargs =
-  if family == irActionTypeName && ctor == irActionMkCtor then
-    if nargs == 1 then OkC 0 else icInternal "IR action thunk constructor takes exactly one runtime argument"
-  else case irSharedCtorShapeOf ctor shared.irSharedCtorShapes of
+  case irSharedCtorShapeOf ctor shared.irSharedCtorShapes of
     Nothing => icInternal "IR references an undeclared constructor: `${ctor}`"
     Just (fam, flags) =>
       if fam == family then
@@ -459,7 +457,7 @@ scopedChildren scope (IrNatCase scrut fresh zero succ catch) =
     [(scope, scrut)]
     (append (altWork scope (maybeAlts zero)) $ append (altWork scope (maybeAlts succ)) $ altWork scope $ maybeAlts catch)
 scopedChildren scope (IrConcatMany parts) = map (\a => (scope, a)) parts
-scopedChildren scope (IrActionThunk family ctor unitTy arity prim) = [(scope, prim)]
+scopedChildren scope (IrEffThunk arity prim) = [(scope, prim)]
 scopedChildren scope (IrTail inner) = [(scope, inner)]
 scopedChildren scope (IrVar b) = []
 scopedChildren scope (IrGlobal name) = []

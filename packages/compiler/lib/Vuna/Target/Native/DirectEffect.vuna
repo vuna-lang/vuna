@@ -95,7 +95,7 @@ clauseGlobalsOf fuel e =
       IrCase _ _ sc alts => append (clauseGlobalsOf (fuel - 1) sc) (clauseGlobalsOfAlts (fuel - 1) alts)
       IrNatCase sc _ z su ca => append (clauseGlobalsOf (fuel - 1) sc) $ append (clauseGlobalsOfAltM (fuel - 1) z) $ append (clauseGlobalsOfAltM (fuel - 1) su) $ clauseGlobalsOfAltM (fuel - 1) ca
       IrConcatMany xs => clauseGlobalsOfList (fuel - 1) xs
-      IrActionThunk _ _ _ _ prim => clauseGlobalsOf (fuel - 1) prim
+      IrEffThunk _ prim => clauseGlobalsOf (fuel - 1) prim
       IrVar _ => []
       IrGlobal _ => []
       IrRt _ => []
@@ -347,7 +347,7 @@ substArgs fuel env e =
       IrCase ct rt sc alts => IrCase ct rt (substArgs (fuel - 1) env sc) (substArgsAlts (fuel - 1) env alts)
       IrNatCase sc fr z su ca => IrNatCase (substArgs (fuel - 1) env sc) fr (substArgsAltM (fuel - 1) env z) (substArgsAltM (fuel - 1) env su) (substArgsAltM (fuel - 1) env ca)
       IrConcatMany xs => IrConcatMany (substArgsList (fuel - 1) env xs)
-      IrActionThunk f c u ar prim => IrActionThunk f c u ar (substArgs (fuel - 1) env prim)
+      IrEffThunk ar prim => IrEffThunk ar (substArgs (fuel - 1) env prim)
       IrGlobal _ => e
       IrRt _ => e
       IrInt _ => e
@@ -488,10 +488,10 @@ inlineWrappersIn ws fuel e =
         let
           q = inlineListIn ws (fuel - 1) xs
         in (IrConcatMany (firstOf q), secondOf q)
-      IrActionThunk f c u ar prim =>
+      IrEffThunk ar prim =>
         let
           q = inlineWrappersIn ws (fuel - 1) prim
-        in (IrActionThunk f c u ar (firstOf q), secondOf q)
+        in (IrEffThunk ar (firstOf q), secondOf q)
       IrVar _ => (e, False)
       IrGlobal _ => (e, False)
       IrRt _ => (e, False)
@@ -667,7 +667,7 @@ residualReasonExpr fuel e =
                   Just r => Just r
                   Nothing => residualReasonAltM (fuel - 1) ca
       IrConcatMany xs => anyResidualReason (fuel - 1) xs
-      IrActionThunk _ _ _ _ prim => residualReasonExpr (fuel - 1) prim
+      IrEffThunk _ prim => residualReasonExpr (fuel - 1) prim
       IrVar _ => Nothing
       IrRt _ => Nothing
       IrInt _ => Nothing
@@ -846,56 +846,35 @@ buildHandleFor True _ keyId ret opH comp next = buildHandleAnswer keyId ret opH 
 buildHandleFor False True keyId ret opH comp next = buildHandleInline keyId ret opH comp next
 buildHandleFor False False keyId ret opH comp next = buildHandle keyId ret opH comp next
 
--- | `MkAction (\u -> case comp of MkAction f -> @ir@d@handle keyId ret opH f)`。
+-- | `\u -> @ir@d@handle keyId ret opH comp`。动作值本身就是 thunk λ，不再套 Action 构造子。
 buildHandle : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
 buildHandle keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dHandleU" ++ strFromInt next)
-    fN = next + 1
-    f = freshBinderAt fN ("__dHandleF" ++ strFromInt fN)
-    alt =
-      IrAlt
-        (Just (irActionTypeName, irActionMkCtor))
-        [f]
-        (IrRtApp (RtM RtIrDHandle) [keyId, ret, opH, IrVar f])
-    body = IrCase (Just (IrTyAction IrTyOpaque)) Nothing comp [alt]
-  in (IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body], next + 2)
+    body = IrRtApp (RtM RtIrDHandle) [keyId, ret, opH, comp]
+  in (IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body, next + 1)
 
--- | 栈内 inline handler：`MkAction (\u -> case comp of MkAction f -> @ir@d@handleInline … f)`。
+-- | 栈内 inline handler：`\u -> @ir@d@handleInline keyId ret opH comp`。
 --   运行时不建 fiber，`comp` 直接在调用方栈上跑；只用于每条路径恰好尾 resume 一次的 clause。
 buildHandleInline : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
 buildHandleInline keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dInlineU" ++ strFromInt next)
-    fN = next + 1
-    f = freshBinderAt fN ("__dInlineF" ++ strFromInt fN)
-    alt =
-      IrAlt
-        (Just (irActionTypeName, irActionMkCtor))
-        [f]
-        (IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, IrVar f])
-    body = IrCase (Just (IrTyAction IrTyOpaque)) Nothing comp [alt]
-  in (IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body], next + 2)
+    body = IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, comp]
+  in (IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body, next + 1)
 
--- | answer row：`d_handle_a` 返回普通值 `a`，外面再包一层 `MkAction` 让 handler 的运行时
---   值仍是 `() ->{t} a`（`joinEff` 照常跑它）。`MkAction` 透明，内层 lambda 就是那个 thunk。
+-- | answer row：`d_handle_a` 返回普通值 `a`，外面再包一层动作 thunk 让 handler 的运行时
+--   值仍是 `() ->{t} a`（`joinEff` 照常跑它）。
 buildHandleAnswer : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
 buildHandleAnswer keyId ret opH comp next =
   let
     uN = next
     u = freshBinderAt uN ("__dAnsU" ++ strFromInt uN)
-    fN = next + 1
-    f = freshBinderAt fN ("__dAnsF" ++ strFromInt fN)
-    u2N = next + 2
+    u2N = next + 1
     u2 = freshBinderAt u2N ("__dAnsU2" ++ strFromInt u2N)
-    alt =
-      IrAlt
-        (Just (irActionTypeName, irActionMkCtor))
-        [f]
-        (IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, IrVar f])
-    innerBody = IrCase (Just (IrTyAction IrTyOpaque)) Nothing comp [alt]
-    inner = IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) innerBody]
-  in (IrCtor irActionTypeName irActionMkCtor Nothing [IrLam [u] (mkIrLamSpec IrLamThunk Nothing) inner], next + 3)
+    innerBody = IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, comp]
+    inner = IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) innerBody
+  in (IrLam [u] (mkIrLamSpec IrLamThunk Nothing) inner, next + 2)
 
 -- ---------------------------------------------------------------
 -- clause 改写：`k v` → `@ir@d@resume k v`
@@ -929,7 +908,7 @@ defIsAnswer d = isAnswerTy $ resultTyOf $ irDefTy d
 -- | 只接受 `\op k -> body` 且 `k : _ -> _`：clause 的每条执行路径上最多 resume 一次。
 --   resume 在尾位置时改成 `@ir@d@resume`（不返回）；非尾位置改成 `@ir@d@resumeNt`
 --   （续延是「调用」，运行时把 comp 的答案交回来）。abort 路径（不 resume）原样保留。
---   answer row 的 resume 全在 `MkAction` thunk 里，统一走 `resumeNt`；运行时 `d_handle_a`
+--   answer row 的 resume 全在动作 thunk λ 里，统一走 `resumeNt`；运行时 `d_handle_a`
 --   在弹帧前把返回的动作求值成普通值。
 -- | 每条路径都恰好一次尾 resume，且 clause 内不重装同一层 handler：
 --   `crUses == 1` / `not crNonTail` 已保证至多一次，这里补“至少一次”。
@@ -1052,7 +1031,7 @@ transformClauseRes isAns fallbackTy opH0 =
         _ => Nothing
     _ => Nothing
 
--- | answer row：clause 体是 `MkAction (\u -> inner)`（do 块）或直接的动作表达式。
+-- | answer row：clause 体是动作 thunk λ（do 块）或直接的动作表达式。
 --   先把 `>>=` / `pure` 的立即 lambda 应用 β 归约，resume 才回到可识别的位置。
 transformAnswerClause : List IrBinder -> IrLamSpec -> IrBinder -> Ir -> Maybe ClauseInfo
 transformAnswerClause bs spec k body =
@@ -1065,8 +1044,8 @@ transformAnswerClause bs spec k body =
 -- | answer row 的 clause 体：顶层按「产出动作值」的位置遍历。
 --
 --   真实的宿主 handler 常写成 `case op of GetEnv n => do v <- prim; k v`：`case` 在
---   `MkAction` 外面，每个分支各有一个 `MkAction` thunk。这里在 `case` / `if` / `let` /
---   `NatCase` 的**结果位置**继续按 answer row 处理，碰到 `MkAction` 就把 thunk 体交给
+--   动作 thunk λ 外面，每个分支各有一个动作 thunk λ。这里在 `case` / `if` / `let` /
+--   `NatCase` 的**结果位置**继续按 answer row 处理，碰到动作 thunk λ 就把 λ 体交给
 --   `clauseGo`（resume 一律非尾：`d_resume_nt`）。其它形状退回严格遍历，续延一旦进
 --   lambda / thunk 就整体拒绝。
 answerGo : Int -> IrBinder -> Ir -> Maybe ClauseRewrite
@@ -1075,13 +1054,13 @@ answerGo fuel k e =
     Nothing
   else
     case e of
-      IrCtor fam ctor ty [IrLam lamBs lamRt inner] =>
-        if fam == irActionTypeName && ctor == irActionMkCtor then
+      IrLam lamBs lamRt inner =>
+        if irLamIsThunk lamRt then
           case runtimeBindersOf lamBs of
             [_] =>
               case clauseGo (fuel - 1) False k inner of
                 Nothing => Nothing
-                Just rw => Just (ClauseRewrite (IrCtor fam ctor ty [IrLam lamBs lamRt rw.crBody]) rw.crUses rw.crNonTail)
+                Just rw => Just (ClauseRewrite (IrLam lamBs lamRt rw.crBody) rw.crUses rw.crNonTail)
             _ => Nothing
         else
           clauseGo (fuel - 1) False k e
@@ -1207,7 +1186,7 @@ betaReduceAll fuel e =
       IrCase ct rt sc alts => IrCase ct rt (betaReduceAll (fuel - 1) sc) (betaReduceAlts (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (betaReduceAll (fuel - 1) sc) fr (betaReduceAltM (fuel - 1) z) (betaReduceAltM (fuel - 1) su) (betaReduceAltM (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (betaReduceList (fuel - 1) xs)
-      IrActionThunk f c u ar prim => IrActionThunk f c u ar (betaReduceAll (fuel - 1) prim)
+      IrEffThunk ar prim => IrEffThunk ar (betaReduceAll (fuel - 1) prim)
       IrVar _ => e
       IrGlobal _ => e
       IrRt _ => e
@@ -1396,18 +1375,15 @@ clauseGo fuel isTail k e =
                       Nothing => Nothing
                       Just n => Just (ClauseRewrite (IrIf rc.crBody rt1.crBody re.crBody) n (rc.crNonTail || (rt1.crNonTail || re.crNonTail)))
       IrCase ct rt sc alts =>
-        case actionCaseUnwrap fuel sc alts of
-          Just body => clauseGo (fuel - 1) isTail k body
-          Nothing =>
-            case clauseGo (fuel - 1) False k sc of
+        case clauseGo (fuel - 1) False k sc of
+          Nothing => Nothing
+          Just rs =>
+            case clauseAlts (fuel - 1) isTail k alts of
               Nothing => Nothing
-              Just rs =>
-                case clauseAlts (fuel - 1) isTail k alts of
+              Just ra =>
+                case addUses rs.crUses ra.asUses of
                   Nothing => Nothing
-                  Just ra =>
-                    case addUses rs.crUses ra.asUses of
-                      Nothing => Nothing
-                      Just n => Just (ClauseRewrite (IrCase ct rt rs.crBody ra.asItems) n (rs.crNonTail || ra.asNonTail))
+                  Just n => Just (ClauseRewrite (IrCase ct rt rs.crBody ra.asItems) n (rs.crNonTail || ra.asNonTail))
       IrNatCase sc fr z su ca =>
         case clauseGo (fuel - 1) False k sc of
           Nothing => Nothing
@@ -1460,34 +1436,7 @@ clauseGo fuel isTail k e =
           Just l => Just (ClauseRewrite (IrRtApp sym l.lrItems) l.lrUses l.lrNonTail)
       -- 续延从 lambda / 效应 thunk 里逃出去：整条 clause 回退。
       IrLam _ _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
-      IrActionThunk _ _ _ _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
-
--- | `case (MkAction f) of MkAction a -> body`：动作构造在运行时透明（就是 f 本身），
--- 且 `a` 单次使用时可直接把 thunk 代入，露出体内的 resume。
-actionCaseUnwrap : Int -> Ir -> List IrAlt -> Maybe Ir
-actionCaseUnwrap fuel sc alts =
-  case stripClauseWrap sc of
-    IrCtor fam ctor tys [IrLam lamBs lamSpec lamBody] =>
-      if fam == irActionTypeName && ctor == irActionMkCtor then
-        case alts of
-          a :: [] =>
-            case a.irAltCtor of
-              Just pair =>
-                if firstOf pair == irActionTypeName && secondOf pair == irActionMkCtor then
-                  case runtimeBindersOf a.irAltBinders of
-                    b :: [] =>
-                      if usesBinder (fuel - 1) b a.irAltBody == 1 then
-                        Just (substArgs (fuel - 1) [(b.irBinderId, IrLam lamBs lamSpec lamBody)] a.irAltBody)
-                      else
-                        Nothing
-                    _ => Nothing
-                else
-                  Nothing
-              Nothing => Nothing
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
+      IrEffThunk _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
 
 -- | 应用脊：resume 形状按位置选择原语；其它调用逐项严格改写。
 clauseApp : Int -> Bool -> IrBinder -> Ir -> Maybe ClauseRewrite
@@ -1729,9 +1678,9 @@ rewriteExpr clones fuel next e =
       IrConcatMany xs =>
         case rewriteList clones (fuel - 1) next xs of
           q => (IrConcatMany (firstOf q), secondOf q)
-      IrActionThunk f c u ar prim =>
+      IrEffThunk ar prim =>
         case rewriteExpr clones (fuel - 1) next prim of
-          q => (IrActionThunk f c u ar (firstOf q), secondOf q)
+          q => (IrEffThunk ar (firstOf q), secondOf q)
       IrRtApp sym args =>
         case rewriteList clones (fuel - 1) next args of
           q => (IrRtApp sym (firstOf q), secondOf q)
@@ -1842,7 +1791,7 @@ residualExpr (IrCase _ _ sc alts) = residualExpr sc || anyResidualAlts alts
 residualExpr (IrNatCase sc _ z su ca) =
   residualExpr sc || (residualAltM z || (residualAltM su || residualAltM ca))
 residualExpr (IrConcatMany xs) = anyResidual xs
-residualExpr (IrActionThunk _ _ _ _ prim) = residualExpr prim
+residualExpr (IrEffThunk _ prim) = residualExpr prim
 residualExpr (IrVar _) = False
 residualExpr (IrRt _) = False
 residualExpr (IrInt _) = False
@@ -1900,7 +1849,7 @@ usesBinder fuel k e =
       IrCase _ _ sc alts => usesBinder (fuel - 1) k sc + usesAlts (fuel - 1) k alts
       IrNatCase sc _ z su ca => usesBinder (fuel - 1) k sc + (usesAltM (fuel - 1) k z + (usesAltM (fuel - 1) k su + usesAltM (fuel - 1) k ca))
       IrConcatMany xs => usesList (fuel - 1) k xs
-      IrActionThunk _ _ _ _ prim => usesBinder (fuel - 1) k prim
+      IrEffThunk _ prim => usesBinder (fuel - 1) k prim
       IrGlobal _ => 0
       IrRt _ => 0
       IrInt _ => 0

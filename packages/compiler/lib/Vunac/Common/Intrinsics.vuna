@@ -673,12 +673,7 @@ mutOpName = langItemText LiMutOpName
 export effHostOpName : String
 effHostOpName = langItemText LiActionHostOpName
 
--- | `Base.Effect.Kernel.ActionUnit`：动作的 dummy thunk 参数类型（codegen 包 `MkAction` 时用作
--- `fun (_ : ActionUnit) -> ...` 的标注；不进求值语义）。
-export actionUnitTypeName : String
-actionUnitTypeName = langItemText LiActionUnitTypeName
-
--- | `Base.Effect.Kernel.动作.MkAction`：动作的唯一构造子（codegen 构造宿主原语动作时引用）。
+-- | `Prelude.Action.MkAction`：源码层隐藏动作构造子（Elab 归约到动作值后，Lowering 直接落 thunk λ）。
 export actionMkCtor : String
 actionMkCtor = langItemText LiActionMkCtor
 

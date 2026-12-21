@@ -1170,7 +1170,7 @@ knownCalleeFuel fuel defs known ir =
       IrCase _ _ _ _ => Nothing
       IrNatCase _ _ _ _ _ => Nothing
       IrConcatMany _ => Nothing
-      IrActionThunk _ _ _ _ _ => Nothing
+      IrEffThunk _ _ => Nothing
 
 lookupKnown : Int -> List (Int, KnownCallee) -> Maybe KnownCallee
 lookupKnown _ [] = Nothing
@@ -1227,7 +1227,7 @@ globalCallee fuel defs name =
                 IrCase _ _ _ _ => Nothing
                 IrNatCase _ _ _ _ _ => Nothing
                 IrConcatMany _ => Nothing
-                IrActionThunk _ _ _ _ _ => Nothing
+                IrEffThunk _ _ => Nothing
 
 -- | 已知闭包被部分应用后的剩余 arity（与 `rt_apply` 的 shim 同口径）；不是部分应用时未知。
 partialCallee : Maybe KnownCallee -> Int -> Maybe KnownCallee
@@ -1545,7 +1545,7 @@ floatTree st (x :: rest) ir =
     IrCase _ _ _ _ => Nothing
     IrNatCase _ _ _ _ _ => Nothing
     IrConcatMany _ => Nothing
-    IrActionThunk _ _ _ _ _ => Nothing
+    IrEffThunk _ _ => Nothing
 
 floatTreeBin : FGen -> List Int -> String -> List Ir -> Maybe (Int, List Instr, List Int)
 floatTreeBin st pool sym [a, b] =
@@ -2319,9 +2319,9 @@ genFloatLit st raw =
     Nothing => internal "float literal missing from native pool: ${raw}"
 
 -- ---------------------------------------------------------------
--- Action thunk（效应原语包装成 `MkAction (fun _ => prim args)`）
+-- 效应原语 thunk（返回动作的内建原语包装成 `fun _ => prim args`）
 -- ---------------------------------------------------------------
--- | 效应原语包装成 `MkAction (\_ => prim args)`（构造细节在 `Ir.Synthetic`）；
+-- | 效应原语包装成 thunk `\_ => prim args`（构造细节在 `Ir.Synthetic`）；
 -- native 额外把新合成的 lambda 重新标尾位置。
 nativeArityOf : FGen -> String -> Maybe Int
 nativeArityOf st name =
@@ -2705,7 +2705,7 @@ genExprAt fuel st isTail ir =
             else
               genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity label
       IrFloatLit raw => genFloatLit st raw
-      IrActionThunk _family _ctor _unitTy arity prim => genEffThunk (fuel - 1) st arity prim
+      IrEffThunk arity prim => genEffThunk (fuel - 1) st arity prim
       IrTail inner => genExprAt (fuel - 1) st True inner
 
 -- `@ir@at [文件, 行, 列, 表达式]`：求值等于内层表达式，同时把当前位置写进
@@ -2883,7 +2883,7 @@ genApp fuel st isTail ir =
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrActionThunk _ _ _ _ _ =>
+          IrEffThunk _ _ =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if length args == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
@@ -3061,7 +3061,7 @@ binderRefsChildren (IrNatCase scrut _ zero succ catch) =
     (binderRefsOf scrut)
     (append (binderRefsAlt zero) $ append (binderRefsAlt succ) $ binderRefsAlt catch)
 binderRefsChildren (IrConcatMany parts) = binderRefsList parts
-binderRefsChildren (IrActionThunk _ _ _ _ prim) = binderRefsOf prim
+binderRefsChildren (IrEffThunk _ prim) = binderRefsOf prim
 binderRefsChildren _ = []
 
 binderRefsList : List Ir -> List Int
@@ -3319,11 +3319,6 @@ genCtor : Int -> FGen -> String -> String -> List Ir -> NRes (List Instr, FGen)
 genCtor fuel st family ctor args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
-  else if family == irActionTypeName && ctor == irActionMkCtor then
-    case args of
-      -- 动作就是 thunk 本身：`MkAction f` 不分配，直接求值 `f`。
-      [x] => genExpr (fuel - 1) st x
-      _ => internal "action thunk must have exactly one argument"
   else if zeroFieldTagZero st family ctor then
     NOk ([(IOp (ILea Rax zeroCtorLabel))], st)
   else
@@ -3480,7 +3475,6 @@ genCaseAlts fuel st isTail caseTy sc alts =
 
 caseFamilyOf : Maybe IrTy -> List IrAlt -> Maybe String
 caseFamilyOf (Just (IrTyData family _)) _ = Just family
-caseFamilyOf (Just (IrTyAction _)) _ = Just irActionTypeName
 caseFamilyOf _ alts = caseFamilyOfAlts alts
 
 caseFamilyOfAlts : List IrAlt -> Maybe String
@@ -3847,8 +3841,8 @@ resolveAliasStep fuel defs (IrNatCase scrut fresh z s0 c) =
     (resolveAltM fuel defs c)
 resolveAliasStep fuel defs (IrConcatMany parts) =
   IrConcatMany (map (resolveAliasIn fuel defs) parts)
-resolveAliasStep fuel defs (IrActionThunk f c ty ar prim) =
-  IrActionThunk f c ty ar (resolveAliasIn fuel defs prim)
+resolveAliasStep fuel defs (IrEffThunk ar prim) =
+  IrEffThunk ar (resolveAliasIn fuel defs prim)
 resolveAliasStep _ _ ir = ir
 
 resolveAlt : Int -> HashMap String IrDef -> IrAlt -> IrAlt
@@ -4344,7 +4338,7 @@ irMayAllocate : Ir -> Bool
 irMayAllocate (IrCtor _ _ _ _) = True
 irMayAllocate (IrRecUpd _ _ _ _) = True
 irMayAllocate (IrConcatMany _) = True
-irMayAllocate (IrActionThunk _ _ _ _ _) = True
+irMayAllocate (IrEffThunk _ _) = True
 irMayAllocate (IrLam _ _ _) = True
 irMayAllocate (IrRt sym) = rtMayAllocate sym
 irMayAllocate (IrRtApp sym args) = rtMayAllocate sym || anyMayAllocate args
@@ -5459,7 +5453,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult debug d
                         case reLowered of
                           Just lowered => lowered
                           Nothing => probeLowered
-                      directAnnotated = PassTable.passSpan PassTable.nativeDirect (\_ => annotateDefs (map Synthetic.effCaseToLetDef ordered))
+                      directAnnotated = PassTable.passSpan PassTable.nativeDirect (\_ => annotateDefs ordered)
                     in case directAnnotated of
                       Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
                       Ok direct0 =>
