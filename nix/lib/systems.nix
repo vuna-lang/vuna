@@ -28,8 +28,6 @@ let
       pkgs.nodejs
       # 发布物是 tar.zst：release 的打包/校验与 perf-baseline 的解包都要 zstd。
       pkgs.zstd
-      # alpha.0-2 的历史基线用当时的 bench 脚本，programs 需要手写 OCaml 对照的 ocamlopt。
-      pkgs.ocaml
     ];
 in
 {
