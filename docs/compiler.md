@@ -7,13 +7,14 @@
 
 ## 阶段
 
-- stage0：锚点，检查当前源码全仓（本地门禁）。
+- stage0：锚点，构建当前编译器；本地门禁暂用其产出的 `.#src-vuna` 检查当前源码全仓
+  （alpha.21 锚点早于当前箭头动作表面，见 `TODO.md`）。
 - stage1：stage0 编译当前源码得到的 `vuna`；PR 门禁用它检查当前源码全仓。
 - stage2 / stage3：stage1 / stage2 依次编译同一份源码；发布判据 `stage2 == stage3` 且 stage2
   检查当前源码通过。
 
 ```console
-scripts/gate.sh local                         # stage0 elab
+scripts/gate.sh local                         # stage0 构建 src-vuna 后 elab
 scripts/gate.sh pr                            # stage1 elab
 scripts/release/bootstrap.sh bootstrap        # 完整链 + fixed point + stage2 elab
 ```

@@ -11,7 +11,7 @@
   字段语法包住 `Struct`，运行时即 `Struct` 值；闭形字段访问静态定位，开行投影由调用点计算
   offset 证据，不再有 `HasField`。
 - **自举锚点固定二进制**：`bootstrap.lock` 指向发布产物；stage2 == stage3 作为 fixed point。
-- **门禁极简**：本地 stage0 elab，PR stage1 elab，发版 stage2==stage3 + stage2 elab。
+- **门禁极简**：本地 stage0 构建的当前源码编译器 elab，PR stage1 elab，发版 stage2==stage3 + stage2 elab。
 - **质量靠类型而非大语料**：不维护大规模 golden 测试，仅留极少量运行时冒烟。
 - **调试信息接标准工具**：默认构建不产 DWARF，`.s` 保持逐字节确定、只含相对路径；显式
   `build --debug` 发射 DWARF 行表（只做行表，不做 Vuna 类型 / 变量 DWARF，也不另造 JSON
