@@ -26,7 +26,8 @@
    把 `readings-<version>-programs.json` / `readings-<version>-artifacts.json` /
    `readings-<version>-zero-gc.json` / `readings-<version>-manifest.json` 挂成 Release 资产，
    并更新 Release 说明里的「性能基线」段（含 native「零 GC 进度」的稳态分配与状态变化对比）。
-   零 GC 资产从同一次 programs 读数的 native `gc.steady` 派生，不额外跑基准。
+   零 GC 资产从同一次 programs 读数的 native `gc.steady` 派生，不额外跑基准；缺少 GC
+   读数的用例记 `n/a`，不计入零 GC 状态变化或稳态分配合计。
    说明只展示跨机器可比指标（产物字节、相对手写 C 的 CPU/RSS ratio）；绝对耗时留在 JSON 资产。
    基线失败不影响已发布 Release；基线任务不占用发布时长。仓库关闭了 immutable releases 以支持
    发布后补挂资产；已存在的不可变 Release（alpha.0-20）的基线资产改存专用可变 Release
