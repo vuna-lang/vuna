@@ -99,7 +99,6 @@ else
     # 模块：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。
     module = ''
       -- | 构建期生成的版本号：仓库根 `vuna.toml` 的 `[workspace] version`。
-      module Vunac.Common.Version where
 
       import Base
 
