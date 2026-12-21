@@ -39,6 +39,8 @@ export data EnvVar(..) : Type where
   EVNativeTimeoutMs : EnvVar
   -- | 子进程继承 `VUNA_NATIVE_*` 预算。
   EVNativeInherit : EnvVar
+  -- | native 产物 GC 诊断行（bench 稳态分配读数）。
+  EVNativeGcLog : EnvVar
 
 -- | 进程环境里的键名（磁盘 / 进程 ABI）：读取点与 native rodata 都从这里取。
 export envVarName : EnvVar -> String
@@ -57,6 +59,7 @@ envVarName EVNativeMemLimitBytes = "VUNA_NATIVE_MEM_LIMIT_BYTES"
 envVarName EVNativeStackMib = "VUNA_NATIVE_STACK_MIB"
 envVarName EVNativeTimeoutMs = "VUNA_NATIVE_TIMEOUT_MS"
 envVarName EVNativeInherit = "VUNA_NATIVE_INHERIT"
+envVarName EVNativeGcLog = "VUNA_NATIVE_GC_LOG"
 
 -- | 读取已登记的环境变量（未设置或空串都返回空串）。
 export readEnvVar : {r : Row} -> EnvVar ->{EnvOp | r} String
