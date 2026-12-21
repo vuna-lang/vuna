@@ -4771,7 +4771,7 @@ startFunc show mainName runMainM handlers cafs needs =
     runtimeInitInstrs =
       append
         [ICall (nativeRtLabel "init_runtime_state")]
-        (if needs.inScratch then [ICall (nativeRtLabel "init_host_scratch")] else [])
+        (append (if needs.inStack then [ICall (nativeRtLabel "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtLabel "init_host_scratch")] else []))
     -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
     gcProbeStartInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []
     gcProbeEndInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []

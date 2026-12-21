@@ -373,13 +373,22 @@ nativeCafCellLabel name = "rt_caf_${nativeName name}"
 export nativePrologue : Int -> List Instr
 nativePrologue frame = nativePrologueOf frame []
 
--- | prologue + 把**从不写**的帧槽也清 0：死存储删除留下的洞会残留旧值，
+-- | 大帧按页探测：`sub rsp, frame` 一次跨过护栏页时，先逐页写 0 触发缺页 /
+--   护栏页错误；小帧（<= 4 KiB）零开销。
+probeFrameInstrs : Int -> List Instr
+probeFrameInstrs frame =
+  if frame <= 4096 then
+    []
+  else
+    map (\i => (IOp (IMov (OpMem (PtrRef PRsp (i * 4096))) (OpImm 0)))) (List.range 0 ((frame + 4095) / 4096))
+
+-- | prologue + 大帧探测 + 把**从不写**的帧槽也清 0：死存储删除留下的洞会残留旧值，
 --   逐帧保守扫根会把它当指针。`holes` 是槽序号（见 `Native.Live.unwrittenSlots`）。
 export nativePrologueOf : Int -> List Nat -> List Instr
 nativePrologueOf frame holes =
   append
     [(IOp (IPush Rbp)), (IOp (IMov (OpReg Rbp) (OpReg Rsp)))]
-    (append (if frame == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm frame)))]) (if frame == 0 then [] else (IOp (IMov (OpMem HdrRef) (OpImm 0))) :: map (\slot => (IOp (IMov (OpMem (rawSlot slot)) (OpImm 0)))) holes))
+    (append (if frame == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm frame)))]) (append (if frame == 0 then [] else probeFrameInstrs frame) (if frame == 0 then [] else (IOp (IMov (OpMem HdrRef) (OpImm 0))) :: map (\slot => (IOp (IMov (OpMem (rawSlot slot)) (OpImm 0)))) holes)))
 
 -- | 固定 epilogue：mov rsp, rbp; pop rbp; ret。
 export nativeEpilogue : List Instr
