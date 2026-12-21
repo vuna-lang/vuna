@@ -1035,9 +1035,20 @@ transformClauseRes isAns fallbackTy opH0 =
                  case clauseGo (64 + 8 * irSize body) True k body of
                    Nothing => Nothing
                    -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
-                   -- 只接纯结果；非尾 resume 的返回值就是 handler 的 answer，结果类型必须是
-                   -- 可直接返回的数据值（动作 / 函数答案不支持 direct lowering）。
-                   Just rw => if rw.crUses == 0 then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing else if rw.crNonTail then if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing else Just $ ClauseInfo (IrLam bs spec2 rw.crBody) False $ inlineClause rw
+                   -- 尾 resume + abort 混合的 clause 也可走栈内 inline handler（abort 由
+                   -- d_perform 恢复栈快照并回退本层 cleanup）。非尾 resume 的返回值就是
+                   -- handler 的 answer，仍需结果类型可直接返回（动作 / 函数答案不支持）。
+                   Just rw =>
+                     if rw.crNonTail then
+                       if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing
+                     else if rw.crUses == 0 then
+                       if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False True) else Nothing
+                     else if isAbortResult rtEff then
+                       Just (ClauseInfo (IrLam bs spec2 rw.crBody) False True)
+                     else if inlineClause rw then
+                       Just (ClauseInfo (IrLam bs spec2 rw.crBody) False True)
+                     else
+                       Nothing
         _ => Nothing
     _ => Nothing
 
