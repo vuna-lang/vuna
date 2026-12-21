@@ -6,7 +6,7 @@ import Base.Data.Nat as Nat
 effect tick
   fun tick : Int -> Int
 
-sum : Nat -> (() ->{TickOp} Int)
+sum : Nat ->{TickOp} Int
 sum 0 = perform (Tick 1)
 sum (Succ m) =
   do

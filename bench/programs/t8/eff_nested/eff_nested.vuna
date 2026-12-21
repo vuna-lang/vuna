@@ -6,7 +6,7 @@ import Base.Data.Nat as Nat
 effect p
   fun p : Int -> Int
 
-layer : Nat -> (() ->{POp} Int)
+layer : Nat ->{POp} Int
 layer 0 = pure 0
 layer (Succ m) =
   weakenRow [POp] (
