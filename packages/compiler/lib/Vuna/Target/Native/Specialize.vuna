@@ -582,7 +582,8 @@ specializeCall st name args =
                            -- 调用点也把那个实参丢掉（它是静态函数值，求值无副作用）。
                            cloneBs = dropRuntimeBinderAt pos bs
                            cloneArity = length (runtimeBindersOf bs) - 1
-                           clone = IrDef cn cloneArity (irDefDeps d) (irDefTy d) (IrDefBody cloneBs lamTy body2) (irDefRecValueOk d) (irDefInitGuard d) (irDefSpan d)
+                           cloneDeps = depsWithBody (irDefDeps d) body2
+                           clone = IrDef cn cloneArity cloneDeps (irDefTy d) (IrDefBody cloneBs lamTy body2) (irDefRecValueOk d) (irDefInitGuard d) (irDefSpan d)
                            st1 = { st | spTbl = HashMap.insert cn clone st.spTbl, spPending = append st.spPending [clone], spClones = (key, cn) :: st.spClones, spNext = st.spNext + 1, spCount = st.spCount + 1, spPerDef = bumpPerDef name st.spPerDef }
                          in Just (cn, pos, st1)
 
@@ -753,8 +754,14 @@ drain fuel st (d :: rest) =
           st2 = { st1 | spTbl = HashMap.insert name d2 st1.spTbl, spOrder = name :: st1.spOrder, spPending = [] }
         in drain (fuel - 1) st2 (append rest pending)
 
+-- | 代入 / 改写会把新的 `IrGlobal`（字典 CAF、实例方法、克隆本身）带进体里；
+--   deps 必须并上这些新引用，否则 native 模块缓存键沿 `irDefDeps` 展开时会漏依赖。
+depsWithBody : List String -> Ir -> List String
+depsWithBody deps body = List.nubNames (append deps (Analysis.irGlobalsOf body))
+
 replaceDefBody : IrDef -> Ir -> IrDef
-replaceDefBody d body = irDefSetBodyExpr d body
+replaceDefBody (IrDef name arity deps ty body recOk initGuard span) expr =
+  IrDef name arity (depsWithBody deps expr) ty (IrDefBody body.defParams body.defResultTy expr) recOk initGuard span
 
 finishSp : Sp -> List IrDef
 finishSp st = orderDefs st (reverse st.spOrder)
