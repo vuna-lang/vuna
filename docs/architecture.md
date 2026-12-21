@@ -55,7 +55,8 @@ answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot 
 native 自带栈是大虚拟地址 `MAP_NORESERVE` 映射（主栈 512 MiB、fiber 64 MiB），底部
 护栏页由 SIGSEGV handler（altstack）转成确定性 `stack overflow` 错误，大栈帧按页探测；
 单递归且自引用全在结果位置 / 构造子末字段的函数做 TMC 原地构造降级（带写屏障），其余
-递归仍受栈预算约束。
+单递归直接自调用的非尾递归把帧存进堆块链（保守扫描）做显式堆栈降级；互递归 / 高阶递归
+仍受栈预算约束。
 
 ## 自举
 
