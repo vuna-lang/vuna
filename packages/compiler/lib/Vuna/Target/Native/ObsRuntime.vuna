@@ -1,13 +1,11 @@
 -- native 后端的**可观测性运行时**（`@vuna@obs@*` 的实现）。
 --
--- 口径见 `docs/reference/tooling/observability.md`：trace 是 Chrome Trace Event JSONL
--- （schema `vuna-obs 1`），写进 `VUNA_OBS_FILE`，否则 `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`；
--- 关闭时每个原语只做一次整数比较、不读时钟、不分配、不碰文件。
+-- trace 是 Chrome Trace Event JSONL（schema `vuna-obs 1`），写进 `VUNA_OBS_FILE`，
+-- 否则 `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`；关闭时每个原语只做一次整数比较、不读时钟、
+-- 不分配、不碰文件。
 --
--- 覆盖 level 1–2 的叶子事件：mark（`i`）、counter（`C`）、span（`X`，含 label 与嵌套），
--- level 3 的 CPU / 内存采样（`obs_sample_start/stop`），以及 `sampleStop` 时的 GC / RSS
--- 读数。采样按 domain 各用一条固定 4096 槽环（只保留最后 4096 条），每条槽记录捕获时刻；
--- `sampleStop` 按 `ts` 归并写出，并写 `vuna.mark.obs.sample.window.*` 说明覆盖范围，
+-- 只覆盖语言语义层的事件：mark（`i`）、counter（`C`）、span（`X`，含 label 与嵌套）。
+-- CPU / 内存分析交给 `perf` 等标准工具（调试构建的 DWARF 行表负责落到 `.vuna` 行）；
 -- 所有事件受固定 64 MiB 硬上限保护。
 --
 -- 实现约定（与本文件其它运行时函数一致）：
@@ -18,10 +16,7 @@
 --     任意数量的顺序 span 都不会覆盖外层）；事件行在 `rt_obs_line` 里拼好后一次 `write`。
 
 import Base
-import Base.Data.List as List
-import Base.Data.String as String
 import Vuna.Target.Native.Abi
-import Vuna.Target.Native.Gc
 import Vuna.Target.Native.Model
 import Vuna.Target.Native.Pal
 import Vunac.Common.EnvVar
@@ -29,7 +24,7 @@ import Vunac.Common.EnvVar
 -- ---------------------------------------------------------------
 -- 全局状态（`.bss`）
 -- ---------------------------------------------------------------
--- | 观测级别：`-1` 未初始化，`0` 关闭，`1..3` 打开。
+-- | 观测级别：`-1` 未初始化，`0` 关闭，`1..2` 打开。
 export obsLevelLabel : String
 obsLevelLabel = "rt_obs_state_level"
 
@@ -62,73 +57,9 @@ obsLineLabel = "rt_obs_state_line"
 obsLineBytes : Int
 obsLineBytes = 4096
 
--- | 开采样（level 3，CPU）：`1` = 正在采样。
-obsSampleOnLabel : String
-obsSampleOnLabel = "rt_obs_state_sample_on"
-
--- | 采样计数（也是 reservoir 的「看到过多少」）。
-obsSampleSeenLabel : String
-obsSampleSeenLabel = "rt_obs_state_sample_seen"
-
--- | CPU 样本环：写满后覆盖最早的一条（只保留最后 `obsSampleSlots` 条）。
---
--- 每槽 `{ frame[16], depth, ts }`：`frame[0]` 是叶（被中断点的 PC），其余是沿
--- `rbp` 链取得的返回地址（已 `-1` 指回 call 指令）。`depth` 在 `+128`、
--- `ts`（捕获时刻的 epoch 微秒）在 `+136`，槽大小 144 字节。
-obsSampleRingLabel : String
-obsSampleRingLabel = "rt_obs_state_sample_ring"
-
-obsSampleSlots : Int
-obsSampleSlots = 4096
-
--- | 内存样本环（按分配字节数抽样）。
-obsMemRingLabel : String
-obsMemRingLabel = "rt_obs_state_mem_ring"
-
--- | 是否正在做内存采样（level 3 `mode = mem|both`）：`1` = 开。
-export obsSampleMemLabel : String
-obsSampleMemLabel = "rt_obs_state_sample_mem"
-
--- | 内存采样「见过」的分配字节数；除以 2^16 就是样本序号。
-obsMemSeenLabel : String
-obsMemSeenLabel = "rt_obs_state_mem_seen"
-
--- | 每 64 KiB 分配记一条样本。
-obsMemPeriodShift : Int
-obsMemPeriodShift = 16
-
--- | 样本槽里的栈帧数上限与布局。
-export obsSampleFrames : Int
-obsSampleFrames = 16
-
-export obsSampleSlotBytes : Int
-obsSampleSlotBytes = 144
-
-obsSampleDepthOff : Int
-obsSampleDepthOff = obsSampleFrames * 8
-
--- | 槽内捕获时刻（epoch 微秒）的偏移。
-obsSampleTsOff : Int
-obsSampleTsOff = obsSampleDepthOff + 8
-
--- | `setitimer(ITIMER_PROF)` 的 `struct itimerval`（32 B）。
-obsSampleTimerLabel : String
-obsSampleTimerLabel = "rt_obs_state_sample_timer"
-
--- | `rt_sigaction(SIGPROF)` 的 act（32 B）。
-obsSampleActLabel : String
-obsSampleActLabel = "rt_obs_state_sample_act"
-
 -- | 拼路径用的缓冲。
 obsPathLabel : String
 obsPathLabel = "rt_obs_state_path"
-
--- | `/proc/self/status` 读取缓冲与路径缓冲（RSS 读数用）。
-obsStatusBufLabel : String
-obsStatusBufLabel = "rt_obs_state_status"
-
-obsProcPathLabel : String
-obsProcPathLabel = "rt_obs_state_proc_path"
 
 -- | 已写事件的累计字节数与「已截断」标志（trace 体积上限）。
 obsBytesLabel : String
@@ -141,11 +72,7 @@ obsTruncLabel = "rt_obs_state_trunc"
 obsMaxLabel : String
 obsMaxLabel = "rt_obs_state_max"
 
--- | 观测到的峰值 RSS（跨多次 `sampleStop` 单调递增）。
-obsPeakRssLabel : String
-obsPeakRssLabel = "rt_obs_state_peak_rss"
-
--- | trace 上限：64 MiB。栈展开 / 采样 / 高频事件都不会把磁盘写爆。
+-- | trace 上限：64 MiB。高频事件不会把磁盘写爆。
 obsMaxDefault : Int
 obsMaxDefault = 67108864
 
@@ -227,64 +154,6 @@ fragJsonl = csv ".jsonl"
 hexDigits : String
 hexDigits = "0123456789abcdef"
 
-envSampleKey : String
-envSampleKey = csv (envVarName EVObsSample)
-
-fragSampleName : String
-fragSampleName = csv ",\"name\":\"vuna.sample.cpu\",\"args\":{\"stack\":[\""
-
-fragSampleMemName : String
-fragSampleMemName = csv ",\"name\":\"vuna.sample.mem\",\"args\":{\"stack\":[\""
-
-fragSampleMid : String
-fragSampleMid = csv "\"],\"domain\":"
-
-fragSampleEnd : String
-fragSampleEnd = csv "}}\n"
-
-fragSampleCounter : String
-fragSampleCounter = csv ",\"name\":\"vuna.counter.sample.cpu\",\"args\":{\"value\":"
-
-fragSampleMemCounter : String
-fragSampleMemCounter = csv ",\"name\":\"vuna.counter.sample.mem\",\"args\":{\"value\":"
-
--- | CPU 采样覆盖标记的名字与 `args` 前缀。
-fragSampleWindowCpu : String
-fragSampleWindowCpu =
-  csv ",\"name\":\"vuna.mark.obs.sample.window.cpu\",\"cat\":\"vuna.mark\",\"args\":{\"seen\":"
-
--- | 内存采样覆盖标记的名字与 `args` 前缀。
-fragSampleWindowMem : String
-fragSampleWindowMem =
-  csv ",\"name\":\"vuna.mark.obs.sample.window.mem\",\"cat\":\"vuna.mark\",\"args\":{\"seen\":"
-
--- | 覆盖标记的 `args.kept` 字段前缀。
-fragWindowKept : String
-fragWindowKept = csv ",\"kept\":"
-
--- | 覆盖标记的 `args.first` 字段前缀。
-fragWindowFirst : String
-fragWindowFirst = csv ",\"first\":"
-
--- | 覆盖标记的 `args.last` 字段前缀。
-fragWindowLast : String
-fragWindowLast = csv ",\"last\":"
-
-fragHeapWords : String
-fragHeapWords = csv ",\"name\":\"vuna.counter.heap.words\",\"args\":{\"value\":"
-
-fragAllocWords : String
-fragAllocWords = csv ",\"name\":\"vuna.counter.alloc.words\",\"args\":{\"value\":"
-
-fragRss : String
-fragRss = csv ",\"name\":\"vuna.counter.mem.rss_bytes\",\"args\":{\"value\":"
-
-fragPeakRss : String
-fragPeakRss = csv ",\"name\":\"vuna.counter.mem.peak_rss_bytes\",\"args\":{\"value\":"
-
-fragRssNa : String
-fragRssNa = csv ",\"name\":\"vuna.mark.mem.rss.unavailable\",\"cat\":\"vuna.mark\"}\n"
-
 -- | trace 超过上限后写一次的固定标记行（直接 `write`，不再走拼装路径）。
 fragTruncLine : String
 fragTruncLine =
@@ -293,18 +162,6 @@ fragTruncLine =
 
 truncLineBytes : Int
 truncLineBytes = 91
-
-procDefault : String
-procDefault = csv "/proc"
-
-procStatusSuffix : String
-procStatusSuffix = csv "/self/status"
-
-needleRss : String
-needleRss = csv "VmRSS:"
-
-needleHwm : String
-needleHwm = csv "VmHWM:"
 
 -- ---------------------------------------------------------------
 -- 数据区
@@ -335,28 +192,7 @@ obsRodata =
     NativeRodata (nativeDataLabel "obs.slash.vuna") fragSlashVuna,
     NativeRodata (nativeDataLabel "obs.jsonl") fragJsonl,
     NativeRodata (nativeDataLabel "obs.hex") hexDigits,
-    NativeRodata (nativeDataLabel "obs.env.sample") envSampleKey,
-    NativeRodata (nativeDataLabel "obs.sample.name") fragSampleName,
-    NativeRodata (nativeDataLabel "obs.sample.mem.name") fragSampleMemName,
-    NativeRodata (nativeDataLabel "obs.sample.mid") fragSampleMid,
-    NativeRodata (nativeDataLabel "obs.sample.end") fragSampleEnd,
-    NativeRodata (nativeDataLabel "obs.sample.counter") fragSampleCounter,
-    NativeRodata (nativeDataLabel "obs.sample.mem.counter") fragSampleMemCounter,
-    NativeRodata (nativeDataLabel "obs.sample.window.cpu") fragSampleWindowCpu,
-    NativeRodata (nativeDataLabel "obs.sample.window.mem") fragSampleWindowMem,
-    NativeRodata (nativeDataLabel "obs.window.kept") fragWindowKept,
-    NativeRodata (nativeDataLabel "obs.window.first") fragWindowFirst,
-    NativeRodata (nativeDataLabel "obs.window.last") fragWindowLast,
-    NativeRodata (nativeDataLabel "obs.counter.heap.words") fragHeapWords,
-    NativeRodata (nativeDataLabel "obs.counter.alloc.words") fragAllocWords,
-    NativeRodata (nativeDataLabel "obs.counter.rss") fragRss,
-    NativeRodata (nativeDataLabel "obs.counter.peak.rss") fragPeakRss,
-    NativeRodata (nativeDataLabel "obs.rss.na") fragRssNa,
-    NativeRodata (nativeDataLabel "obs.trunc.line") fragTruncLine,
-    NativeRodata (nativeDataLabel "obs.proc.default") procDefault,
-    NativeRodata (nativeDataLabel "obs.proc.status") procStatusSuffix,
-    NativeRodata (nativeDataLabel "obs.needle.rss") needleRss,
-    NativeRodata (nativeDataLabel "obs.needle.hwm") needleHwm
+    NativeRodata (nativeDataLabel "obs.trunc.line") fragTruncLine
   ]
 
 export obsBss : List NativeBss
@@ -369,20 +205,9 @@ obsBss =
     NativeBss obsSpansLabel (obsSpanSlots * obsSpanSlotBytes) 8,
     NativeBss obsLineLabel obsLineBytes 8,
     NativeBss obsPathLabel pathMaxBytes 8,
-    NativeBss obsSampleOnLabel 8 8,
-    NativeBss obsSampleSeenLabel 8 8,
-    NativeBss obsSampleMemLabel 8 8,
-    NativeBss obsMemSeenLabel 8 8,
-    NativeBss obsSampleRingLabel (obsSampleSlots * obsSampleSlotBytes) 8,
-    NativeBss obsMemRingLabel (obsSampleSlots * obsSampleSlotBytes) 8,
-    NativeBss obsSampleTimerLabel 32 8,
-    NativeBss obsSampleActLabel 32 8,
-    NativeBss obsStatusBufLabel 4096 8,
-    NativeBss obsProcPathLabel 256 8,
     NativeBss obsBytesLabel 8 8,
     NativeBss obsTruncLabel 8 8,
-    NativeBss obsMaxLabel 8 8,
-    NativeBss obsPeakRssLabel 8 8
+    NativeBss obsMaxLabel 8 8
   ]
 
 -- ---------------------------------------------------------------
@@ -400,7 +225,7 @@ obsWriteFn =
 --   `rsi` = 目的、`rdx` = 目的上限；返回新游标（超限就停在那里）。
 --
 -- 覆盖 `"` / `\` / LF / CR / TAB / 其它 `<0x20`（`\u00xx`）。名字几乎都是标识符，
--- 这里只是保证任意 `Obs` 名字都能被 `vuna-dev obs validate` 接受。
+-- 这里只是保证任意 `Obs` 名字都能被标准 Chrome Trace 查看器解析。
 obsEscFn : NativeFunc
 -- 目的只剩不到 8 字节就停（最长转义 `\u00xx` 是 6 字节）。
 obsEscFn =
@@ -419,7 +244,7 @@ obsLevelFn =
   rtFunc
     "obs_level"
     8
-    [(IOp (IMov (OpReg Rax) (OpRip obsLevelLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_obs_lv_cached"))), (IOp (ILea Rdi (nativeDataLabel "obs.env.level"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_lv_off"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "parse_u64"), (IOp (ITest Rdx Rdx)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_lv_off"))), (IOp (ICmp (OpReg Rax) (OpImm 3))), (IOp (IJcc "jle" (rawLabel ".Lrt_obs_lv_store"))), (IOp (IMov (OpReg Rax) (OpImm 3))), (IOp (IJmp (rawLabel ".Lrt_obs_lv_store"))), (IOp (ILabel (rawLabel ".Lrt_obs_lv_off"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_obs_lv_store"))), (IOp (IMov (OpReg Rcx) (OpReg Rax))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpRip obsLevelLabel) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "getpid")))), (IOp ISyscall), (IOp (IMov (OpRip obsPidLabel) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_obs_lv_cached"))), (IOp (IBinReg "sub" Rax (OpImm 1)))]
+    [(IOp (IMov (OpReg Rax) (OpRip obsLevelLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_obs_lv_cached"))), (IOp (ILea Rdi (nativeDataLabel "obs.env.level"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_lv_off"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "parse_u64"), (IOp (ITest Rdx Rdx)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_lv_off"))), (IOp (ICmp (OpReg Rax) (OpImm 2))), (IOp (IJcc "jle" (rawLabel ".Lrt_obs_lv_store"))), (IOp (IMov (OpReg Rax) (OpImm 2))), (IOp (IJmp (rawLabel ".Lrt_obs_lv_store"))), (IOp (ILabel (rawLabel ".Lrt_obs_lv_off"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_obs_lv_store"))), (IOp (IMov (OpReg Rcx) (OpReg Rax))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpRip obsLevelLabel) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "getpid")))), (IOp ISyscall), (IOp (IMov (OpRip obsPidLabel) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_obs_lv_cached"))), (IOp (IBinReg "sub" Rax (OpImm 1)))]
 
 -- | 拼 trace 路径：`VUNA_OBS_FILE` 优先，否则 `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`；
 --   两者都没有 ⇒ 返回 0（静默关闭）。
@@ -507,127 +332,6 @@ obsSpanLabFn =
     48
     [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rdx))), ICall (nativeRtLabel "obs_level"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_spl_call"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), ICall (nativeRtLabel "obs_span_begin"), (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rax))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "je" (rawLabel ".Lrt_obs_spl_no_lab"))), (IOp (IMov (OpReg R8) (OpReg Rax))), (IOp (IBinReg "sub" R8 (OpImm 1))), (IOp (IBinReg "and" R8 (OpImm 255))), (IOp (IBinReg "shl" R8 (OpImm 5))), (IOp (ILea R9 obsSpansLabel)), (IOp (IBinReg "add" R9 (OpReg R8))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))), (IOp (IMov (OpMem (PtrRef PR9 24)) (OpReg R10))), (IOp (ILabel (rawLabel ".Lrt_obs_spl_no_lab"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IBinReg "xor" Rsi (OpReg Rsi))), (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi 0)))), ICallReg R11, (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 4)))), ICall (nativeRtLabel "obs_span_end"), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 5)))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_obs_spl_call"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IBinReg "xor" Rsi (OpReg Rsi))), (IOp (IMov (OpReg R11) (OpMem (PtrRef PRdi 0)))), ICallReg R11, (IOp IRet)]
 
--- | 48-bit 十六进制（`0x` + 12 位）：采样栈帧在 native 上就是 PC。
-obsHexFn : NativeFunc
-obsHexFn =
-  rtFunc
-    "obs_hex"
-    0
-    [(IOp (IMovByteOp (OpMem (PtrRef PRsi 0)) 48)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 1)) 120)), (IOp (IBinReg "add" Rsi (OpImm 2))), (IOp (IMov (OpReg Rcx) (OpImm 44))), (IOp (ILea R8 (nativeDataLabel "obs.hex"))), (IOp (ILabel (rawLabel ".Lrt_obs_hex_loop"))), (IOp (IMov (OpReg Rax) (OpReg Rdi))), (IOp (IBinReg "shr" Rax (OpReg Rcx))), (IOp (IBinReg "and" Rax (OpImm 15))), (IOp (IMovzx R9 (OpMemX R8 Rax 0))), (IOp (IMovByteRegOp (OpMem (PtrRef PRsi 0)) R9)), (IOp (IBinReg "add" Rsi (OpImm 1))), (IOp (IBinReg "sub" Rcx (OpImm 4))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_hex_loop"))), (IOp (IMov (OpReg Rax) (OpReg Rsi)))]
-
--- | `obs_stack_fill(slot, leaf, bp, sp)`：把 `leaf` 与沿 `rbp` 链取得的返回地址
---   写进样本槽，返回写入的帧数（写 `depth`）。
---
--- 链走到 `bp == 0`、帧对齐 / 单调性 / 与 `sp` 的距离（≤ 8 MiB）任一不成立就停；
--- 返回地址统一 `-1` 指回 `call` 指令，`addr2line` 才能落到调用行。只在信号处理器
--- 与分配钩子里用，不调用、不分配、不拿锁。
-obsStackFillFn : NativeFunc
-obsStackFillFn =
-  rtFunc
-    "obs_stack_fill"
-    48
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PRdi 0)) (OpReg Rsi))), (IOp (IMov (OpReg R9) (OpImm 1))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg R9))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg R9))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 1)))), (IOp (ILabel (rawLabel ".Lrt_obs_sf_loop"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 5)))), (IOp (ICmp (OpReg R9) (OpImm 32))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_sf_done"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 3)))), (IOp (ICmp (OpReg R9) (OpImm obsSampleFrames))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_sf_done"))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sf_done"))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 2)))), (IOp (ICmp (OpReg R8) (OpReg R10))), (IOp (IJcc "jl" (rawLabel ".Lrt_obs_sf_done"))), (IOp (IMov (OpReg R11) (OpReg R8))), (IOp (IBinReg "sub" R11 (OpReg R10))), (IOp (ICmp (OpReg R11) (OpImm 8388608))), (IOp (IJcc "ja" (rawLabel ".Lrt_obs_sf_done"))), (IOp (IMov (OpReg R11) (OpReg R8))), (IOp (IBinReg "and" R11 (OpImm 7))), (IOp (ITest R11 R11)), (IOp (IJcc "jnz" (rawLabel ".Lrt_obs_sf_done"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 5)))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg R9))), (IOp (IMov (OpReg R11) (OpMem (PtrRef PR8 8)))), (IOp (ITest R11 R11)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sf_skip"))), (IOp (IBinReg "sub" R11 (OpImm 1))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rcx) (OpReg R9))), (IOp (IBinReg "shl" Rcx (OpImm 3))), (IOp (IMov (OpMemX R10 Rcx 0) (OpReg R11))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg R9))), (IOp (ILabel (rawLabel ".Lrt_obs_sf_skip"))), (IOp (IMov (OpReg R8) (OpMem (PtrRef PR8 0)))), (IOp (IJmp (rawLabel ".Lrt_obs_sf_loop"))), (IOp (ILabel (rawLabel ".Lrt_obs_sf_done"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 0)))), (IOp (IMov (OpMem (PtrRef PR10 obsSampleDepthOff)) (OpReg R9))), (IOp (IMov (OpReg Rax) (OpReg R9)))]
-
--- | `obs_sample_emit(ring, start, count, name_frag)`：按捕获顺序把环里从 `start`
---   起的 `count` 槽写成采样事件（`start + i` 对槽数取模）。`name_frag` 是带
---   `"name":"vuna.sample.*","args":{"stack":["` 的 C 字符串；帧之间写 `","`，
---   随后补 `],"domain":0}`。事件的 `ts` 是该槽记录的捕获时刻，不是写出时刻。
-obsSampleEmitFn : NativeFunc
-obsSampleEmitFn =
-  rtFunc
-    "obs_sample_emit"
-    72
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot 8)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_obs_sme_loop"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 8)))), (IOp (ICmp (OpReg R8) (OpMem (rawSlot 2)))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_sme_done"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 1)))), (IOp (IBinReg "add" R9 (OpReg R8))), (IOp (IBinReg "and" R9 (OpImm (obsSampleSlots - 1)))), (IOp (IMov (OpReg R10) (OpReg R9))), (IOp (IBinReg "shl" R10 (OpImm 7))), (IOp (IMov (OpReg R11) (OpReg R9))), (IOp (IBinReg "shl" R11 (OpImm 4))), (IOp (IBinReg "add" R10 (OpReg R11))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" R9 (OpReg R10))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg R9))), (IOp (ILea Rdi (nativeDataLabel "obs.mark.head"))), (IOp (ILea Rsi obsLineLabel)), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 4)))), (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PR9 obsSampleTsOff)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.pid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpRip obsPidLabel))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.tid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 4)))), (IOp (IMov (OpReg R9) (OpMem (PtrRef PR9 obsSampleDepthOff)))), (IOp (ICmp (OpReg R9) (OpImm obsSampleFrames))), (IOp (IJcc "jle" (rawLabel ".Lrt_obs_sme_depth_ok"))), (IOp (IMov (OpReg R9) (OpImm obsSampleFrames))), (IOp (ILabel (rawLabel ".Lrt_obs_sme_depth_ok"))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg R9))), (IOp (IMov (OpMem (rawSlot 7)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_obs_sme_frame"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 7)))), (IOp (ICmp (OpReg R8) (OpMem (rawSlot 6)))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_sme_after"))), (IOp (ICmp (OpReg R8) (OpImm 0))), (IOp (IJcc "je" (rawLabel ".Lrt_obs_sme_nocomma"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMovByteOp (OpMem (PtrRef PRsi 0)) 34)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 1)) 44)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 2)) 34)), (IOp (IBinReg "add" Rsi (OpImm 3))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rsi))), (IOp (ILabel (rawLabel ".Lrt_obs_sme_nocomma"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 4)))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 7)))), (IOp (IBinReg "shl" R8 (OpImm 3))), (IOp (IMov (OpReg Rdi) (OpMemX R9 R8 0))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "obs_hex"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 7)))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg R8))), (IOp (IJmp (rawLabel ".Lrt_obs_sme_frame"))), (IOp (ILabel (rawLabel ".Lrt_obs_sme_after"))), (IOp (ILea Rdi (nativeDataLabel "obs.sample.mid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.sample.end"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "obs_write"), (IOp (IMov (OpReg R8) (OpMem (rawSlot 8)))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 8)) (OpReg R8))), (IOp (IJmp (rawLabel ".Lrt_obs_sme_loop"))), (IOp (ILabel (rawLabel ".Lrt_obs_sme_done"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | `obs_sample_window(name_frag, seen, kept, first, last)`：写一条覆盖说明标记。
---   `args.seen` 是抽样前的总数，`args.kept` 是实际保留的样本数，`first` / `last` 是
---   保留样本里最早 / 最晚的捕获时刻（epoch 微秒）。
-obsSampleWindowFn : NativeFunc
-obsSampleWindowFn =
-  rtFunc
-    "obs_sample_window"
-    48
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg R8))), ICall (nativeRtLabel "obs_sink"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sw_zero"))), (IOp (ILea Rdi (nativeDataLabel "obs.mark.head"))), (IOp (ILea Rsi obsLineLabel)), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), ICall (nativeRtLabel "now_us"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.pid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpRip obsPidLabel))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.tid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.window.kept"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.window.first"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.window.last"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 4)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.counter.end"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "obs_write"), (IOp (IMov (OpReg Rax) (OpImm 0))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_obs_sw_zero"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | `obs_sample_counter(name_frag, value)`：写 `vuna.counter.sample.{cpu,mem}`。
---   `name_frag` 从 `,"name":"…","args":{"value":` 开始，后面补计数与 `}}`。
-obsSampleCounterFn : NativeFunc
-obsSampleCounterFn =
-  rtFunc
-    "obs_sample_counter"
-    32
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (ILea Rdi (nativeDataLabel "obs.counter.head"))), (IOp (ILea Rsi obsLineLabel)), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), ICall (nativeRtLabel "now_us"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.pid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpRip obsPidLabel))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.tid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.counter.end"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "obs_write"), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | SIGPROF handler：CPU 采样。只做计数自增、读 `ucontext`、沿 `rbp` 链取栈，
---   并用一次 `clock_gettime(CLOCK_REALTIME)` syscall 记录捕获时刻；`obs_stack_fill`
---   只读内存 + 写样本槽，不分配、不拿锁。
---
--- `SA_SIGINFO` 下第三个参数（`rdx`）是 `ucontext_t*`：`REG_RBP` 在 `+120`、
--- `REG_RSP` 在 `+160`、`REG_RIP` 在 `+168`（x86-64 Linux 固定布局）。
-obsSigprofFn : NativeFunc
-obsSigprofFn =
-  rtRawFunc
-    "obs_sigprof"
-    [(IOp (IMov (OpReg Rax) (OpRip obsSampleOnLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sig_done"))), (IOp (IMov (OpReg R8) (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpRip obsSampleSeenLabel))), (IOp (IMov (OpReg R9) (OpReg Rax))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IMov (OpRip obsSampleSeenLabel) (OpReg R9))), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (IBinReg "and" R10 (OpImm (obsSampleSlots - 1)))), (IOp (IMov (OpReg R11) (OpReg R10))), (IOp (IBinReg "shl" R11 (OpImm 7))), (IOp (IMov (OpReg Rcx) (OpReg R10))), (IOp (IBinReg "shl" Rcx (OpImm 4))), (IOp (IBinReg "add" R11 (OpReg Rcx))), (IOp (ILea R9 obsSampleRingLabel)), (IOp (IBinReg "add" R9 (OpReg R11))), (IOp (IMov (OpReg R13) (OpReg R9))), (IOp (IBinReg "sub" Rsp (OpImm 16))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpReg Rsp))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "clock_gettime")))), (IOp ISyscall), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsp 0)))), (IOp (IBinReg "imul" Rax (OpImm 1000000))), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsp 8)))), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IMov (OpReg Rcx) (OpImm 1000))), (IOp (IDivUnsigned Rcx)), (IOp (IBinReg "add" Rax (OpReg R10))), (IOp (IBinReg "add" Rsp (OpImm 16))), (IOp (IMov (OpMem (PtrRef PR13 obsSampleTsOff)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg R9))), (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PR8 168)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR8 120)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR8 160)))), ICall (nativeRtLabel "obs_stack_fill"), (IOp (ILabel (rawLabel ".Lrt_obs_sig_done"))), (IOp IRet)]
-
--- | `obs_mem_tick(size, ret, bp, sp)`：分配钩子。从 `alloc` 入口调用，按分配字节数
---   每 64 KiB 记一条样本；关闭时 `alloc` 里的标志检查直接跳过，不会进这里。
-obsMemTickFn : NativeFunc
-obsMemTickFn =
-  rtFunc
-    "obs_mem_tick"
-    64
-    [(IOp (IMov (OpReg Rax) (OpRip obsSampleMemLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_mt_zero"))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpRip obsMemSeenLabel))), (IOp (IMov (OpReg R9) (OpReg Rax))), (IOp (IBinReg "add" R9 (OpMem (rawSlot 0)))), (IOp (IMov (OpRip obsMemSeenLabel) (OpReg R9))), (IOp (IMov (OpReg R8) (OpReg Rax))), (IOp (IBinReg "shr" R8 (OpImm obsMemPeriodShift))), (IOp (IMov (OpReg R10) (OpReg R9))), (IOp (IBinReg "shr" R10 (OpImm obsMemPeriodShift))), (IOp (ICmp (OpReg R8) (OpReg R10))), (IOp (IJcc "je" (rawLabel ".Lrt_obs_mt_zero"))), (IOp (IBinReg "and" R8 (OpImm (obsSampleSlots - 1)))), (IOp (IMov (OpReg R11) (OpReg R8))), (IOp (IBinReg "shl" R11 (OpImm 7))), (IOp (IMov (OpReg R10) (OpReg R8))), (IOp (IBinReg "shl" R10 (OpImm 4))), (IOp (IBinReg "add" R11 (OpReg R10))), (IOp (ILea R9 obsMemRingLabel)), (IOp (IBinReg "add" R9 (OpReg R11))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg R9))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (ILeaMem Rsi Rbp (nativeSlotOff 7))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "clock_gettime")))), (IOp ISyscall), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 7)))), (IOp (IBinReg "imul" Rax (OpImm 1000000))), (IOp (IMov (OpReg R10) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 6)))), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IMov (OpReg Rcx) (OpImm 1000))), (IOp (IDivUnsigned Rcx)), (IOp (IBinReg "add" Rax (OpReg R10))), (IOp (IMov (OpMem (PtrRef PR9 obsSampleTsOff)) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), (IOp (IBinReg "sub" Rsi (OpImm 1))), (IOp (IMov (OpReg Rdi) (OpReg R9))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 3)))), ICall (nativeRtLabel "obs_stack_fill"), (IOp (ILabel (rawLabel ".Lrt_obs_mt_zero"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | `obs_sample_start(mode, intervalUs)`：CPU 采样（`ITIMER_PROF` + SIGPROF）与/或
---   内存采样（`alloc` 钩子，按分配字节数抽样）。
---   `mode` 为空串时看 `VUNA_OBS_SAMPLE`；`cpu`（缺省）/`mem`/`both`。
-obsSampleStartFn : NativeFunc
-obsSampleStartFn =
-  rtFunc
-    "obs_sample_start"
-    40
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), ICall (nativeRtLabel "obs_sink"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_ss_zero"))), (IOp (IMov (OpReg R8) (OpImm 0))), (IOp (IMov (OpReg R9) (OpImm 1))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_ss_env"))), (IOp (ICmp (OpReg Rcx) (OpImm 3))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_check_both"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 8)))), (IOp (ICmp (OpReg Rax) (OpImm 109))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 9)))), (IOp (ICmp (OpReg Rax) (OpImm 101))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 10)))), (IOp (ICmp (OpReg Rax) (OpImm 109))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IJmp (rawLabel ".Lrt_obs_ss_mem_only"))), (IOp (ILabel (rawLabel ".Lrt_obs_ss_check_both"))), (IOp (ICmp (OpReg Rcx) (OpImm 4))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 8)))), (IOp (ICmp (OpReg Rax) (OpImm 98))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 9)))), (IOp (ICmp (OpReg Rax) (OpImm 111))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 10)))), (IOp (ICmp (OpReg Rax) (OpImm 116))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 11)))), (IOp (ICmp (OpReg Rax) (OpImm 104))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMov (OpReg R8) (OpImm 1))), (IOp (IMov (OpReg R9) (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_obs_ss_both"))), (IOp (ILabel (rawLabel ".Lrt_obs_ss_env"))), (IOp (ILea Rdi (nativeDataLabel "obs.env.sample"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rcx (OpMem (PtrRef PRax 0)))), (IOp (ICmp (OpReg Rcx) (OpImm 109))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_env_both"))), (IOp (IMovzx Rcx (OpMem (PtrRef PRax 1)))), (IOp (ICmp (OpReg Rcx) (OpImm 101))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rcx (OpMem (PtrRef PRax 2)))), (IOp (ICmp (OpReg Rcx) (OpImm 109))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rcx (OpMem (PtrRef PRax 3)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_ss_mem_only"))), (IOp (IJmp (rawLabel ".Lrt_obs_ss_both"))), (IOp (ILabel (rawLabel ".Lrt_obs_ss_env_both"))), (IOp (ICmp (OpReg Rcx) (OpImm 98))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rcx (OpMem (PtrRef PRax 1)))), (IOp (ICmp (OpReg Rcx) (OpImm 111))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rcx (OpMem (PtrRef PRax 2)))), (IOp (ICmp (OpReg Rcx) (OpImm 116))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rcx (OpMem (PtrRef PRax 3)))), (IOp (ICmp (OpReg Rcx) (OpImm 104))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMovzx Rcx (OpMem (PtrRef PRax 4)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jnz" (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMov (OpReg R8) (OpImm 1))), (IOp (IMov (OpReg R9) (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_obs_ss_both"))), (IOp (ILabel (rawLabel ".Lrt_obs_ss_mem_only"))), (IOp (IMov (OpReg R9) (OpImm 0))), (IOp (IMov (OpReg R8) (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_obs_ss_both"))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg R8))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm 0))), (IOp (IMov (OpRip obsSampleSeenLabel) (OpReg Rax))), (IOp (IMov (OpRip obsMemSeenLabel) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 3)))), (IOp (IMov (OpRip obsSampleOnLabel) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 2)))), (IOp (IMov (OpRip obsSampleMemLabel) (OpReg Rax))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (IMov (OpRip allocFastLabel) (OpReg R9))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 3)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_ss_zero"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 1)))), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jg" (rawLabel ".Lrt_obs_ss_iv_ok"))), (IOp (IMov (OpReg Rax) (OpImm 1000))), (IOp (ILabel (rawLabel ".Lrt_obs_ss_iv_ok"))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rax))), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IMov (OpReg Rcx) (OpImm 1000000))), (IOp (IDivUnsigned Rcx)), (IOp (ILea R10 obsSampleTimerLabel)), (IOp (IMov (OpMem (PtrRef PR10 0)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PR10 8)) (OpReg Rdx))), (IOp (IMov (OpMem (PtrRef PR10 16)) (OpReg Rax))), (IOp (IMov (OpMem (PtrRef PR10 24)) (OpReg Rdx))), (IOp (ILea R10 obsSampleActLabel)), (IOp (ILea Rax (nativeRtLabel "obs_sigprof"))), (IOp (IMov (OpMem (PtrRef PR10 0)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpImm 67108868))), (IOp (IMov (OpMem (PtrRef PR10 8)) (OpReg Rax))), (IOp (ILea Rax (nativeRtLabel "sigreturn_stub"))), (IOp (IMov (OpMem (PtrRef PR10 16)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PR10 24)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm 27))), (IOp (IMov (OpReg Rsi) (OpReg R10))), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IMov (OpReg R10) (OpImm 8))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "rt_sigaction")))), (IOp ISyscall), (IOp (IMov (OpReg Rdi) (OpImm 2))), (IOp (ILea Rsi obsSampleTimerLabel)), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "setitimer")))), (IOp ISyscall), (IOp (ILabel (rawLabel ".Lrt_obs_ss_zero"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | `obs_sample_stop(n)`：停表，把 CPU / 内存样本环按捕获时刻归并写成
---   `vuna.sample.{cpu,mem}`（`args.stack` 叶在前、`args.domain` 恒为 0），再写各自的
---   `vuna.counter.sample.*` 与覆盖标记 `vuna.mark.obs.sample.window.*`。
---
--- 两路样本的捕获区间重叠，按 `ts` 归并输出，保证事件时间不倒退。
-obsSampleStopFn : NativeFunc
-obsSampleStopFn =
-  rtFunc
-    "obs_sample_stop"
-    128
-    [ICall (nativeRtLabel "obs_sink"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sst_zero"))), (IOp (IMov (OpReg Rax) (OpRip obsSampleOnLabel))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpRip obsSampleMemLabel))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (IMov (OpRip obsSampleOnLabel) (OpReg Rax))), (IOp (IMov (OpRip obsSampleMemLabel) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpImm 2))), (IOp (ILea Rsi obsSampleTimerLabel)), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "setitimer")))), (IOp ISyscall), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sst_cpu_none"))), (IOp (IMov (OpReg R8) (OpRip obsSampleSeenLabel))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg R8))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (IMov (OpReg R10) (OpImm obsSampleSlots))), (IOp (ICmp (OpReg R9) (OpReg R10))), (IOp (IJcc "jle" (rawLabel ".Lrt_obs_sst_cpu_kept_ok"))), (IOp (IMov (OpReg R9) (OpReg R10))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_cpu_kept_ok"))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg R9))), (IOp (IMov (OpReg R11) (OpReg R8))), (IOp (ICmp (OpReg R11) (OpReg R10))), (IOp (IJcc "jl" (rawLabel ".Lrt_obs_sst_cpu_start_zero"))), (IOp (IBinReg "and" R11 (OpImm (obsSampleSlots - 1)))), (IOp (IJmp (rawLabel ".Lrt_obs_sst_cpu_start_ok"))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_cpu_start_zero"))), (IOp (IBinReg "xor" R11 (OpReg R11))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_cpu_start_ok"))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg R11))), (IOp (IJmp (rawLabel ".Lrt_obs_sst_cpu_done"))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_cpu_none"))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg R8))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg R8))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg R8))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_cpu_done"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 1)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sst_mem_none"))), (IOp (IMov (OpReg R8) (OpRip obsMemSeenLabel))), (IOp (IBinReg "shr" R8 (OpImm obsMemPeriodShift))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg R8))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (IMov (OpReg R10) (OpImm obsSampleSlots))), (IOp (ICmp (OpReg R9) (OpReg R10))), (IOp (IJcc "jle" (rawLabel ".Lrt_obs_sst_mem_kept_ok"))), (IOp (IMov (OpReg R9) (OpReg R10))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_mem_kept_ok"))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg R9))), (IOp (IMov (OpReg R11) (OpReg R8))), (IOp (ICmp (OpReg R11) (OpReg R10))), (IOp (IJcc "jl" (rawLabel ".Lrt_obs_sst_mem_start_zero"))), (IOp (IBinReg "and" R11 (OpImm (obsSampleSlots - 1)))), (IOp (IJmp (rawLabel ".Lrt_obs_sst_mem_start_ok"))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_mem_start_zero"))), (IOp (IBinReg "xor" R11 (OpReg R11))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_mem_start_ok"))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg R11))), (IOp (IJmp (rawLabel ".Lrt_obs_sst_mem_done"))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_mem_none"))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg R8))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg R8))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg R8))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_mem_done"))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (IMov (OpMem (rawSlot 8)) (OpReg R8))), (IOp (IMov (OpMem (rawSlot 9)) (OpReg R8))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_merge"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 8)))), (IOp (ICmp (OpReg R8) (OpMem (rawSlot 3)))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_sst_mem_only"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 4)))), (IOp (IBinReg "add" R9 (OpReg R8))), (IOp (IBinReg "and" R9 (OpImm (obsSampleSlots - 1)))), (IOp (IMov (OpMem (rawSlot 10)) (OpReg R9))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 10)))), (IOp (IMov (OpReg R10) (OpReg R9))), (IOp (IBinReg "shl" R10 (OpImm 7))), (IOp (IMov (OpReg R11) (OpReg R9))), (IOp (IBinReg "shl" R11 (OpImm 4))), (IOp (IBinReg "add" R10 (OpReg R11))), (IOp (ILea Rcx obsSampleRingLabel)), (IOp (IMov (OpReg Rax) (OpMemX Rcx R10 obsSampleTsOff))), (IOp (IMov (OpMem (rawSlot 14)) (OpReg Rax))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 9)))), (IOp (ICmp (OpReg R8) (OpMem (rawSlot 6)))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_sst_emit_cpu"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 7)))), (IOp (IBinReg "add" R9 (OpReg R8))), (IOp (IBinReg "and" R9 (OpImm (obsSampleSlots - 1)))), (IOp (IMov (OpMem (rawSlot 11)) (OpReg R9))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 11)))), (IOp (IMov (OpReg R10) (OpReg R9))), (IOp (IBinReg "shl" R10 (OpImm 7))), (IOp (IMov (OpReg R11) (OpReg R9))), (IOp (IBinReg "shl" R11 (OpImm 4))), (IOp (IBinReg "add" R10 (OpReg R11))), (IOp (ILea Rcx obsMemRingLabel)), (IOp (IMov (OpReg Rax) (OpMemX Rcx R10 obsSampleTsOff))), (IOp (IMov (OpMem (rawSlot 15)) (OpReg Rax))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 14)))), (IOp (ICmp (OpReg R8) (OpMem (rawSlot 15)))), (IOp (IJcc "jle" (rawLabel ".Lrt_obs_sst_emit_cpu"))), (IOp (IJmp (rawLabel ".Lrt_obs_sst_emit_mem"))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_emit_cpu"))), (IOp (ILea Rdi obsSampleRingLabel)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 10)))), (IOp (IMov (OpReg Rdx) (OpImm 1))), (IOp (ILea Rcx (nativeDataLabel "obs.sample.name"))), ICall (nativeRtLabel "obs_sample_emit"), (IOp (IMov (OpReg R8) (OpMem (rawSlot 8)))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 8)) (OpReg R8))), (IOp (IJmp (rawLabel ".Lrt_obs_sst_merge"))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_emit_mem"))), (IOp (ILea Rdi obsMemRingLabel)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 11)))), (IOp (IMov (OpReg Rdx) (OpImm 1))), (IOp (ILea Rcx (nativeDataLabel "obs.sample.mem.name"))), ICall (nativeRtLabel "obs_sample_emit"), (IOp (IMov (OpReg R8) (OpMem (rawSlot 9)))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 9)) (OpReg R8))), (IOp (IJmp (rawLabel ".Lrt_obs_sst_merge"))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_mem_only"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 9)))), (IOp (ICmp (OpReg R8) (OpMem (rawSlot 6)))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_sst_after"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 7)))), (IOp (IBinReg "add" R9 (OpReg R8))), (IOp (IBinReg "and" R9 (OpImm (obsSampleSlots - 1)))), (IOp (IMov (OpMem (rawSlot 11)) (OpReg R9))), (IOp (ILea Rdi obsMemRingLabel)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 11)))), (IOp (IMov (OpReg Rdx) (OpImm 1))), (IOp (ILea Rcx (nativeDataLabel "obs.sample.mem.name"))), ICall (nativeRtLabel "obs_sample_emit"), (IOp (IMov (OpReg R8) (OpMem (rawSlot 9)))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IMov (OpMem (rawSlot 9)) (OpReg R8))), (IOp (IJmp (rawLabel ".Lrt_obs_sst_mem_only"))), (IOp (ILabel (rawLabel ".Lrt_obs_sst_after"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sst_no_cpu_counter"))), (IOp (ILea Rdi (nativeDataLabel "obs.sample.counter"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), ICall (nativeRtLabel "obs_sample_counter"), (IOp (ILabel (rawLabel ".Lrt_obs_sst_no_cpu_counter"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 1)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sst_no_mem_counter"))), (IOp (ILea Rdi (nativeDataLabel "obs.sample.mem.counter"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "obs_sample_counter"), (IOp (ILabel (rawLabel ".Lrt_obs_sst_no_mem_counter"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 2)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sst_no_cpu_window"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 4)))), (IOp (IMov (OpReg R10) (OpReg R9))), (IOp (IBinReg "shl" R10 (OpImm 7))), (IOp (IMov (OpReg R11) (OpReg R9))), (IOp (IBinReg "shl" R11 (OpImm 4))), (IOp (IBinReg "add" R10 (OpReg R11))), (IOp (ILea Rcx obsSampleRingLabel)), (IOp (IMov (OpReg Rax) (OpMemX Rcx R10 obsSampleTsOff))), (IOp (IMov (OpMem (rawSlot 14)) (OpReg Rax))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 4)))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))), (IOp (IBinReg "add" R9 (OpReg R10))), (IOp (IBinReg "sub" R9 (OpImm 1))), (IOp (IBinReg "and" R9 (OpImm (obsSampleSlots - 1)))), (IOp (IMov (OpMem (rawSlot 10)) (OpReg R9))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 10)))), (IOp (IMov (OpReg R10) (OpReg R9))), (IOp (IBinReg "shl" R10 (OpImm 7))), (IOp (IMov (OpReg R11) (OpReg R9))), (IOp (IBinReg "shl" R11 (OpImm 4))), (IOp (IBinReg "add" R10 (OpReg R11))), (IOp (ILea Rcx obsSampleRingLabel)), (IOp (IMov (OpReg Rax) (OpMemX Rcx R10 obsSampleTsOff))), (IOp (IMov (OpMem (rawSlot 15)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.sample.window.cpu"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 14)))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 15)))), ICall (nativeRtLabel "obs_sample_window"), (IOp (ILabel (rawLabel ".Lrt_obs_sst_no_cpu_window"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 5)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_sst_no_mem_window"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 7)))), (IOp (IMov (OpReg R10) (OpReg R9))), (IOp (IBinReg "shl" R10 (OpImm 7))), (IOp (IMov (OpReg R11) (OpReg R9))), (IOp (IBinReg "shl" R11 (OpImm 4))), (IOp (IBinReg "add" R10 (OpReg R11))), (IOp (ILea Rcx obsMemRingLabel)), (IOp (IMov (OpReg Rax) (OpMemX Rcx R10 obsSampleTsOff))), (IOp (IMov (OpMem (rawSlot 14)) (OpReg Rax))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 7)))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 6)))), (IOp (IBinReg "add" R9 (OpReg R10))), (IOp (IBinReg "sub" R9 (OpImm 1))), (IOp (IBinReg "and" R9 (OpImm (obsSampleSlots - 1)))), (IOp (IMov (OpMem (rawSlot 11)) (OpReg R9))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 11)))), (IOp (IMov (OpReg R10) (OpReg R9))), (IOp (IBinReg "shl" R10 (OpImm 7))), (IOp (IMov (OpReg R11) (OpReg R9))), (IOp (IBinReg "shl" R11 (OpImm 4))), (IOp (IBinReg "add" R10 (OpReg R11))), (IOp (ILea Rcx obsMemRingLabel)), (IOp (IMov (OpReg Rax) (OpMemX Rcx R10 obsSampleTsOff))), (IOp (IMov (OpMem (rawSlot 15)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.sample.window.mem"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 6)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 14)))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 15)))), ICall (nativeRtLabel "obs_sample_window"), (IOp (ILabel (rawLabel ".Lrt_obs_sst_no_mem_window"))), ICall (nativeRtLabel "obs_read_rss"), ICall (nativeRtLabel "obs_gc_counters"), (IOp (ILabel (rawLabel ".Lrt_obs_sst_zero"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | 分配钩子的内联前缀：`alloc` / `alloc_fast` / `alloc16` / `alloc32` 入口共用。
---   `tag` 只用于生成本函数内唯一的跳过标签；关闭时只做一次 load + test + 跳转。
-export obsMemHookAt : String -> List Instr
-obsMemHookAt tag = obsMemHookSizeAt tag (0 - 1)
-
--- | 固定块大小的入口（`alloc16` / `alloc32`）用这个：调用点没有把 payload 放进
---   `rdi`，尺寸直接给常量。
-export obsMemHookSizeAt : String -> Int -> List Instr
-obsMemHookSizeAt tag size =
-  let
-    skip = ".Lrt_obs_mem_hook_skip_" ++ tag
-    sizeLoad =
-      if size < 0 then (IOp (IMov (OpReg Rdi) (OpMem (PtrRef PRsp 0)))) else (IOp (IMov (OpReg Rdi) (OpImm size)))
-  in [
-    (IOp (IMov (OpReg Rax) (OpRip obsSampleMemLabel))),
-    (IOp (ITest Rax Rax)),
-    (IOp (IJcc "jz" (rawLabel skip))),
-    (IOp (IPush Rdi)),
-    (IOp (IMov (OpReg Rdx) (OpReg Rbp))),
-    (IOp (IMov (OpReg Rsi) (OpMem (PtrRef PRsp 8)))),
-    (IOp (IMov (OpReg Rcx) (OpReg Rsp))),
-    sizeLoad,
-    ICall (nativeRtLabel "obs_mem_tick"),
-    (IOp (IPop Rdi)),
-    (IOp (ILabel (rawLabel skip)))
-  ]
-
 -- | trace 字节上限：固定 64 MiB。
 obsBytesLimitFn : NativeFunc
 obsBytesLimitFn =
@@ -635,50 +339,6 @@ obsBytesLimitFn =
     "obs_bytes_limit"
     16
     [(IOp (IMov (OpReg Rax) (OpImm obsMaxDefault)))]
-
--- | 在 `/proc/self/status` 缓冲里找 `needle` 并解析其后的十进制值。
---   `rdi` = buf、`rsi` = 长度、`rdx` = NUL 结尾的 needle；找不到返回 0。
-obsStatusMetricFn : NativeFunc
-obsStatusMetricFn =
-  rtFunc
-    "obs_status_metric"
-    40
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (ILabel (rawLabel ".Lrt_obs_metric_scan"))), (IOp (IMov (OpReg Rcx) (OpReg R9))), (IOp (IBinReg "add" Rcx (OpImm 6))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot 1)))), (IOp (IJcc "jg" (rawLabel ".Lrt_obs_metric_none"))), (IOp (IMovzx R8 (OpMemX Rdi R9 0))), (IOp (IMovzx R11 (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg R8) (OpReg R11))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_metric_next"))), (IOp (IMovzx R8 (OpMemX Rdi R9 1))), (IOp (IMovzx R11 (OpMem (PtrRef PRdx 1)))), (IOp (ICmp (OpReg R8) (OpReg R11))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_metric_next"))), (IOp (IMovzx R8 (OpMemX Rdi R9 2))), (IOp (IMovzx R11 (OpMem (PtrRef PRdx 2)))), (IOp (ICmp (OpReg R8) (OpReg R11))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_metric_next"))), (IOp (IMovzx R8 (OpMemX Rdi R9 3))), (IOp (IMovzx R11 (OpMem (PtrRef PRdx 3)))), (IOp (ICmp (OpReg R8) (OpReg R11))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_metric_next"))), (IOp (IMovzx R8 (OpMemX Rdi R9 4))), (IOp (IMovzx R11 (OpMem (PtrRef PRdx 4)))), (IOp (ICmp (OpReg R8) (OpReg R11))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_metric_next"))), (IOp (IMovzx R8 (OpMemX Rdi R9 5))), (IOp (IMovzx R11 (OpMem (PtrRef PRdx 5)))), (IOp (ICmp (OpReg R8) (OpReg R11))), (IOp (IJcc "jne" (rawLabel ".Lrt_obs_metric_next"))), (IOp (IMov (OpReg Rcx) (OpReg R9))), (IOp (IBinReg "add" Rcx (OpImm 6))), (IOp (ILabel (rawLabel ".Lrt_obs_metric_space"))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot 1)))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_metric_none"))), (IOp (IMovzx R8 (OpMemX Rdi Rcx 0))), (IOp (ICmp (OpReg R8) (OpImm 32))), (IOp (IJcc "jg" (rawLabel ".Lrt_obs_metric_digits"))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_obs_metric_space"))), (IOp (ILabel (rawLabel ".Lrt_obs_metric_digits"))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (ILabel (rawLabel ".Lrt_obs_metric_digit"))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot 1)))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_metric_ret"))), (IOp (IMovzx R8 (OpMemX Rdi Rcx 0))), (IOp (ICmp (OpReg R8) (OpImm 48))), (IOp (IJcc "jl" (rawLabel ".Lrt_obs_metric_ret"))), (IOp (ICmp (OpReg R8) (OpImm 57))), (IOp (IJcc "jg" (rawLabel ".Lrt_obs_metric_ret"))), (IOp (IBinReg "sub" R8 (OpImm 48))), (IOp (IBinReg "imul" R10 (OpImm 10))), (IOp (IBinReg "add" R10 (OpReg R8))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_obs_metric_digit"))), (IOp (ILabel (rawLabel ".Lrt_obs_metric_ret"))), (IOp (IMov (OpReg Rax) (OpReg R10))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_obs_metric_next"))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_obs_metric_scan"))), (IOp (ILabel (rawLabel ".Lrt_obs_metric_none"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | 拼一条固定 name 的 mark（`rdi` = `,"name":"…","cat":"vuna.mark"}\n` 片段）。
-obsFixedMarkFn : NativeFunc
-obsFixedMarkFn =
-  rtFunc
-    "obs_fixed_mark"
-    24
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), ICall (nativeRtLabel "obs_sink"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_fm_zero"))), (IOp (ILea Rdi (nativeDataLabel "obs.mark.head"))), (IOp (ILea Rsi obsLineLabel)), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), ICall (nativeRtLabel "now_us"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.pid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpRip obsPidLabel))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.tid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rdx) (OpImm obsLineBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "obs_write"), (IOp (IMov (OpReg Rax) (OpImm 0))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_obs_fm_zero"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | 读 `/proc/self/status` 的 `VmRSS` / `VmHWM`（KiB → 字节），
---   写 `vuna.counter.mem.{rss,peak_rss}_bytes`；读不到写 `vuna.mark.mem.rss.unavailable`。
-obsReadRssFn : NativeFunc
-obsReadRssFn =
-  rtFunc
-    "obs_read_rss"
-    48
-    [(IOp (ILea Rax (nativeDataLabel "obs.proc.default"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (ILea Rsi obsProcPathLabel)), (IOp (IMov (OpReg Rdx) (OpImm 256))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpReg Rsi) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "obs.proc.status"))), (IOp (IMov (OpReg Rdx) (OpImm 256))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpReg Rdi) (OpImm atFdCwd))), (IOp (ILea Rsi obsProcPathLabel)), (IOp (IMov (OpReg Rdx) (OpImm oCloexec))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "openat")))), (IOp ISyscall), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jl" (rawLabel ".Lrt_obs_rss_na"))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi obsStatusBufLabel)), (IOp (IMov (OpReg Rdx) (OpImm 4095))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "read")))), (IOp ISyscall), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "close")))), (IOp ISyscall), (IOp (IMov (OpReg R8) (OpMem (rawSlot 1)))), (IOp (ICmp (OpReg R8) (OpImm 0))), (IOp (IJcc "jle" (rawLabel ".Lrt_obs_rss_na"))), (IOp (ILea Rdi obsStatusBufLabel)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), (IOp (ILea Rdx (nativeDataLabel "obs.needle.rss"))), ICall (nativeRtLabel "obs_status_metric"), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (ILea Rdi obsStatusBufLabel)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), (IOp (ILea Rdx (nativeDataLabel "obs.needle.hwm"))), ICall (nativeRtLabel "obs_status_metric"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 2)))), (IOp (IBinReg "or" R8 (OpMem (rawSlot 3)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_rss_na"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 2)))), (IOp (IBinReg "shl" R8 (OpImm 10))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 3)))), (IOp (IBinReg "shl" R9 (OpImm 10))), (IOp (ICmp (OpReg R9) (OpReg R8))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_peak_ge_rss"))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (ILabel (rawLabel ".Lrt_obs_peak_ge_rss"))), (IOp (IMov (OpReg R10) (OpRip obsPeakRssLabel))), (IOp (ICmp (OpReg R9) (OpReg R10))), (IOp (IJcc "jge" (rawLabel ".Lrt_obs_peak_ge_prev"))), (IOp (IMov (OpReg R9) (OpReg R10))), (IOp (ILabel (rawLabel ".Lrt_obs_peak_ge_prev"))), (IOp (IMov (OpRip obsPeakRssLabel) (OpReg R9))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg R9))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_rss_skip"))), (IOp (ILea Rdi (nativeDataLabel "obs.counter.rss"))), (IOp (IMov (OpReg Rsi) (OpReg R8))), ICall (nativeRtLabel "obs_sample_counter"), (IOp (ILabel (rawLabel ".Lrt_obs_rss_skip"))), (IOp (ILea Rdi (nativeDataLabel "obs.counter.peak.rss"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 4)))), ICall (nativeRtLabel "obs_sample_counter"), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_obs_rss_na"))), (IOp (ILea Rdi (nativeDataLabel "obs.rss.na"))), ICall (nativeRtLabel "obs_fixed_mark"), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
-
--- | `obs_exit_flush`：进程离开宿主层之前的收尾。开过采样就走与显式 `sampleStop`
---   相同的停表 / 归并 / 写出路径；没开采样时只做两次 load + 一个分支，不读 env、
---   不建 trace 文件。入口的两条离开路径（`selfExit` / 正常返回）都调它。
-obsExitFlushFn : NativeFunc
-obsExitFlushFn =
-  rtFunc
-    "obs_exit_flush"
-    8
-    [(IOp (IMov (OpReg Rax) (OpRip obsSampleOnLabel))), (IOp (IBinReg "or" Rax (OpRip obsSampleMemLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_obs_ef_done"))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), ICall (nativeRtLabel "obs_sample_stop"), (IOp (ILabel (rawLabel ".Lrt_obs_ef_done"))), (IOp (IMov (OpReg Rax) (OpImm 0)))]
-
--- | 写 native GC 的进程级读数（words）：`heap.words` = 当前 live、`alloc.words` = 累计分配。
-obsGcCountersFn : NativeFunc
-obsGcCountersFn =
-  rtFunc
-    "obs_gc_counters"
-    16
-    [(IOp (IMov (OpReg Rax) (OpRip gcLiveLabel))), (IOp (IBinReg "shr" Rax (OpImm 3))), (IOp (ILea Rdi (nativeDataLabel "obs.counter.heap.words"))), (IOp (IMov (OpReg Rsi) (OpReg Rax))), ICall (nativeRtLabel "obs_sample_counter"), (IOp (IMov (OpReg Rax) (OpRip gcTotalLabel))), (IOp (IBinReg "shr" Rax (OpImm 3))), (IOp (ILea Rdi (nativeDataLabel "obs.counter.alloc.words"))), (IOp (IMov (OpReg Rsi) (OpReg Rax))), ICall (nativeRtLabel "obs_sample_counter"), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
 
 export obsRuntimeFuncs : List NativeFunc
 obsRuntimeFuncs =
@@ -696,19 +356,5 @@ obsRuntimeFuncs =
     obsSpanEndFn,
     obsSpanFn,
     obsSpanLabFn,
-    obsHexFn,
-    obsStackFillFn,
-    obsSampleEmitFn,
-    obsSampleWindowFn,
-    obsSampleCounterFn,
-    obsSigprofFn,
-    obsMemTickFn,
-    obsSampleStartFn,
-    obsSampleStopFn,
-    obsExitFlushFn,
-    obsBytesLimitFn,
-    obsStatusMetricFn,
-    obsFixedMarkFn,
-    obsReadRssFn,
-    obsGcCountersFn
+    obsBytesLimitFn
   ]

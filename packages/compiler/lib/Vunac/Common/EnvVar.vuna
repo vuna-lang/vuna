@@ -28,8 +28,6 @@ export data EnvVar(..) : Type where
   EVObsFile : EnvVar
   -- | trace 输出目录。
   EVObsDir : EnvVar
-  -- | 采样种类。
-  EVObsSample : EnvVar
   -- | live 堆上限（字节）。
   EVNativeMemLimitBytes : EnvVar
   -- | 自带栈容量（MiB）。
@@ -53,7 +51,6 @@ envVarName EVLogFile = "VUNA_LOG_FILE"
 envVarName EVObs = "VUNA_OBS"
 envVarName EVObsFile = "VUNA_OBS_FILE"
 envVarName EVObsDir = "VUNA_OBS_DIR"
-envVarName EVObsSample = "VUNA_OBS_SAMPLE"
 envVarName EVNativeMemLimitBytes = "VUNA_NATIVE_MEM_LIMIT_BYTES"
 envVarName EVNativeStackMib = "VUNA_NATIVE_STACK_MIB"
 envVarName EVNativeTimeoutMs = "VUNA_NATIVE_TIMEOUT_MS"

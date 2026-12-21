@@ -553,7 +553,7 @@ logEmitIntrinsicName = "@vuna@log@emit"
 -- ---------------------------------------------------------------
 -- 可观测性（`obs`）隐藏原语
 -- ---------------------------------------------------------------
--- 规范见 `docs/reference/tooling/observability.md`。与文本日志同一策略：`@vuna@` 前缀 ⇒
+-- 规范见 `docs/tooling.md`。与文本日志同一策略：`@vuna@` 前缀 ⇒
 -- `Loader.Resolve` 直通、`Elab.BuiltinEnv` 只补签名（用户源码写不出来）、`Vunac.Core.Eval`
 -- 归约成 no-op、`Ir.Runtime` 契约与两个后端的实现表对齐（漏一处 `checkRuntimeContract`
 -- 直接报内部错）。
@@ -592,13 +592,7 @@ obsSpanBeginIntrinsicName = "@vuna@obs@spanBegin"
 export obsSpanEndIntrinsicName : String
 obsSpanEndIntrinsicName = "@vuna@obs@spanEnd"
 
--- | 开始采样：`"cpu"|"mem"|"both" -> 间隔(us) -> 0`。
-export obsSampleStartIntrinsicName : String
-obsSampleStartIntrinsicName = "@vuna@obs@sampleStart"
 
--- | 停止采样并 flush：`Int -> 0`。
-export obsSampleStopIntrinsicName : String
-obsSampleStopIntrinsicName = "@vuna@obs@sampleStop"
 
 -- | `assert`：debug-only 断言（release 构建拒绝）。
 export assertIntrinsicName : String
@@ -1343,7 +1337,7 @@ effIntrinsics =
 export internalIntrinsics : List Intrinsic
 internalIntrinsics =
   append
-    [Intrinsic RtLogOn (IFun IInt (IFun IStr IBool)) OpNone False, Intrinsic RtLogEmit (IFun IInt $ IFun IStr $ IFun IStr IInt) OpNone False, Intrinsic RtObsLevel (IFun IInt IInt) OpNone False, Intrinsic RtObsSpan (IPi "a" $ IFun IStr $ IFun IStr $ IFun (IFun IInt (IVar "a")) $ IVar "a") OpNone False, Intrinsic RtObsSpanLab (IPi "a" $ IFun IStr $ IFun IStr $ IFun IStr $ IFun (IFun IInt (IVar "a")) $ IVar "a") OpNone False, Intrinsic RtObsCounter (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsMark (IFun IStr IInt) OpNone False, Intrinsic RtObsSpanBegin (IFun IStr (IFun IStr IInt)) OpNone False, Intrinsic RtObsSpanEnd (IFun IInt IInt) OpNone False, Intrinsic RtObsSampleStart (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsSampleStop (IFun IInt IInt) OpNone False]
+    [Intrinsic RtLogOn (IFun IInt (IFun IStr IBool)) OpNone False, Intrinsic RtLogEmit (IFun IInt $ IFun IStr $ IFun IStr IInt) OpNone False, Intrinsic RtObsLevel (IFun IInt IInt) OpNone False, Intrinsic RtObsSpan (IPi "a" $ IFun IStr $ IFun IStr $ IFun (IFun IInt (IVar "a")) $ IVar "a") OpNone False, Intrinsic RtObsSpanLab (IPi "a" $ IFun IStr $ IFun IStr $ IFun IStr $ IFun (IFun IInt (IVar "a")) $ IVar "a") OpNone False, Intrinsic RtObsCounter (IFun IStr (IFun IInt IInt)) OpNone False, Intrinsic RtObsMark (IFun IStr IInt) OpNone False, Intrinsic RtObsSpanBegin (IFun IStr (IFun IStr IInt)) OpNone False, Intrinsic RtObsSpanEnd (IFun IInt IInt) OpNone False]
     (filter (\i => not (intrinsicVisible i)) effIntrinsics)
 
 -- | 文本日志原语名：codegen 据此按需追加文本日志 runtime（`usesTrace`）。
@@ -1362,9 +1356,7 @@ obsIntrinsicNames =
     obsCounterIntrinsicName,
     obsMarkIntrinsicName,
     obsSpanBeginIntrinsicName,
-    obsSpanEndIntrinsicName,
-    obsSampleStartIntrinsicName,
-    obsSampleStopIntrinsicName
+    obsSpanEndIntrinsicName
   ]
 
 -- | 隐藏原语名清单：iface 覆盖性检查把它们视作内建名字（不归属任何模块）。

@@ -1,10 +1,12 @@
 -- | 应用面可观测性库：隐藏运行时原语（`@vuna@obs@*`）的薄包装。
 --
--- 默认关闭（`VUNA_OBS=1..3` / `--obs` / `--obs-level N`）：关闭时每次调用只付一次
+-- 默认关闭（`VUNA_OBS=1..2`）：关闭时每次调用只付一次
 -- `Lazy.force` + 一个布尔分支，不分配、不读时钟、不碰文件。打开后事件写 Chrome Trace
--- Event JSONL（`ph:"X"` 跨度 / `ph:"C"` 计数 / `ph:"i"` 日志与采样），可直接拖进
--- `chrome://tracing` / Perfetto，或经 `vuna dev obs convert` 换算成 `.cpuprofile` /
--- speedscope / folded。
+-- Event JSONL（`ph:"X"` 跨度 / `ph:"C"` 计数 / `ph:"i"` 标记），可直接拖进
+-- `chrome://tracing` / Perfetto。
+--
+-- 只负责任务语义层的跨度 / 计数 / 标记；CPU 与内存分析交给 `perf` 等标准工具
+-- （调试构建的 DWARF 行表让 `perf` 能落到 `.vuna` 行）。
 --
 -- 叶子原语都是**纯函数**（返回 `Int` 或 `Bool`，无动作）：深部纯函数照样能埋探针，
 -- 不需要把签名 effect 化；开关是 ambient 运行时配置，与文本日志 `log!` 同形态。
@@ -22,7 +24,7 @@ import Base.Class.Ord
 -- ---------------------------------------------------------------
 -- 级别与开关
 -- ---------------------------------------------------------------
--- | 当前观测级别（`0` 关 / `1` 阶段 / `2` 逐定义 / `3` 采样）。哑 `Int` 实参承载开关查询，避免在源码层出现「纯值读进程配置」的形态。
+-- | 当前观测级别（`0` 关 / `1` 阶段 / `2` 逐定义）。哑 `Int` 实参承载开关查询，避免在源码层出现「纯值读进程配置」的形态。
 export obsLevel : Int -> Int
 obsLevel n = @vuna@obs@level n
 
@@ -70,25 +72,3 @@ obsSpanEff name cat action =
   let
     tok = (obsSpanBegin name cat)
   in finally action (pure (obsSpanEnd tok))
-
--- ---------------------------------------------------------------
--- 采样
--- ---------------------------------------------------------------
--- | 开始采样：`mode` 为 `"cpu"` / `"mem"` / `"both"`，`intervalUs` 是采样间隔（`<= 0` 用默认 1000us）。CPU 采样走 `ITIMER_PROF` + `SIGPROF`，只计 CPU 时间；内存采样走 `Gc.Memprof` 分配回调。样本环按捕获时刻记录、`args.domain` 恒为 0；`obsSampleStop` 时合并写出。
-export obsSampleStart : String -> Int -> Int
-obsSampleStart mode intervalUs = @vuna@obs@sampleStart mode intervalUs
-
--- | 停止采样并 flush trace；返回 0。与 `obsSampleStart` 配对使用；入口离开宿主层时
--- （`selfExit` / 正常返回）运行时也会按同一条路径补一次，采样中退出不会丢样本。
-export obsSampleStop : Int -> Int
-obsSampleStop n = @vuna@obs@sampleStop n
-
--- | 采样一段计算：开始、执行、停止（异常也保证停止）。典型用法是包住整个 `main` 热点
--- 或一次基准循环。`mode` / `intervalUs` 语义同 `obsSampleStart`。
-export obsSample : String -> Int -> (Int -> a) -> a
-obsSample mode intervalUs f =
-  let
-    _ = @vuna@obs@sampleStart mode intervalUs
-    r = f 0
-    _ = @vuna@obs@sampleStop 0
-  in r

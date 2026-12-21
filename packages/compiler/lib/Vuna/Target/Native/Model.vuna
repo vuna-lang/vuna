@@ -414,6 +414,9 @@ export data Op(..) : Type where
   IJmpMem : Operand -> Op
   -- | `.p2align n`。
   IAlign : Int -> Op
+  -- | 源码位置标记（调试行表用）：`ILoc 文件 行 列`。不产机器码，只由渲染器翻译成
+  --   `.file` / `.loc` 指令；默认构建不生成。
+  ILoc : String -> Int -> Int -> Op
 
 -- | 完整指令：普通指令与调用层分开；`Op` 里不可能出现调用。
 export data Instr(..) : Type where
