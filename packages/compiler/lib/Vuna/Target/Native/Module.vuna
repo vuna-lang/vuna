@@ -3166,7 +3166,10 @@ heapSaveInstrs ctx call =
                     (append ready
                       (append (heapStoreLiveSlots heapHeaderBytes slots)
                         (append argCopy
-                          (append [(IOp (IJmp targetLoop)), (IOp (ILabel call.hcallResume))]
+                          (append
+                            -- 影子栈块可复用且可能已晋升老代：批量写入活跃槽后补写屏障，避免
+                            -- 年轻代指针漏扫导致对象被提前回收。
+                            [(IOp (IMov (OpReg Rdi) (OpMem $ slotMem h.hsBase))), ICall (nativeRtLabel "write_barrier"), (IOp (IJmp targetLoop)), (IOp (ILabel call.hcallResume))]
                             (heapResumeInstrs h call))))))))))
     )
 
