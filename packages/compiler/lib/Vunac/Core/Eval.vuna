@@ -990,10 +990,6 @@ obsReduce g sp =
     Just (VInt 0)
   else if g == obsSpanEndIntrinsicName then
     Just (VInt 0)
-  else if g == obsSampleStartIntrinsicName then
-    Just (VInt 0)
-  else if g == obsSampleStopIntrinsicName then
-    Just (VInt 0)
   else if g == obsSpanIntrinsicName then
     case sp of
       _ :: _ :: k :: _ => Just $ applyValue k $ VInt 0

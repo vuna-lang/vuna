@@ -153,6 +153,7 @@ renderOp (IJmp l) = "jmp ${labelString l}"
 renderOp (IQuadLabel label) = ".quad ${labelString label}"
 renderOp (IJmpMem op) = "jmp qword ptr ${renderOperand op}"
 renderOp (IAlign n) = ".p2align ${strFromInt n}"
+renderOp (ILoc _ _ _) = ""
 renderOp (IJmpReg r) = "jmp ${regText r}"
 renderOp (IJcc cond l) = "${cond} ${labelString l}"
 renderOp (IXmmLoad n op) = "movsd xmm${strFromInt n}, qword ptr ${renderOperand op}"
@@ -278,10 +279,58 @@ dedupeBlocks ((label, block) :: rest) seen acc =
   else
     dedupeBlocks rest (HashMap.insert label True seen) (block :: acc)
 
+-- | 函数体内出现的源码文件路径（按首次出现顺序，供 `.file` 编号与 `.loc` 查表）。
+locFilesInBody : List Instr -> List String
+locFilesInBody [] = []
+locFilesInBody (IOp (ILoc file _ _) :: rest) =
+  if memString file (locFilesInBody rest) then locFilesInBody rest else file :: locFilesInBody rest
+locFilesInBody (_ :: rest) = locFilesInBody rest
+
+-- | 一组函数按顺序收集源码文件路径（去重）。
+locFilesOfFuncs : List NativeFunc -> List String
+locFilesOfFuncs [] = []
+locFilesOfFuncs (f :: rest) =
+  let
+    acc = locFilesOfFuncs rest
+    here = locFilesInBody f.nfBody
+    keep = filter (\p => not (memString p acc)) here
+  in append keep acc
+
+mapIdxText : (Int -> String -> String) -> List String -> List String
+mapIdxText f xs = mapIdxTextGo 0 f xs
+
+mapIdxTextGo : Int -> (Int -> String -> String) -> List String -> List String
+mapIdxTextGo _ _ [] = []
+mapIdxTextGo i f (x :: rest) = f i x :: mapIdxTextGo (i + 1) f rest
+
+locFileIndex : List String -> String -> Int
+locFileIndex paths file = locFileIndexGo paths file 1
+
+locFileIndexGo : List String -> String -> Int -> Int
+locFileIndexGo [] _ _ = 0
+locFileIndexGo (p :: rest) file i = if p == file then i else locFileIndexGo rest file (i + 1)
+
+locLineText : List String -> String -> Int -> Int -> List String
+locLineText paths file line col =
+  if line <= 0 then
+    []
+  else
+    let
+      idx = locFileIndex paths file
+      col1 = if col < 1 then 1 else col
+    in if idx <= 0 then [] else [indent ".loc ${strFromInt idx} ${strFromInt line} ${strFromInt col1}"]
+
+renderInstrLines : List String -> Instr -> List String
+renderInstrLines paths (IOp (ILoc file line col)) = locLineText paths file line col
+renderInstrLines _ i = [indent (renderInstr i)]
+
 -- | 函数标签跨文件可见（模块之间的调用、`_start` 调 `main`），所以全部 `.globl`。
 export renderFunc : NativeFunc -> List String
-renderFunc f =
-  append [".globl ${f.nfLabel}", "${f.nfLabel}:"] (map (\i => indent (renderInstr i)) f.nfBody)
+renderFunc f = renderFuncWith [] f
+
+renderFuncWith : List String -> NativeFunc -> List String
+renderFuncWith paths f =
+  append [".globl ${f.nfLabel}", "${f.nfLabel}:"] (concatMap (renderInstrLines paths) f.nfBody)
 
 -- ---------------------------------------------------------------
 -- 程序
@@ -381,7 +430,10 @@ renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
     rodataSection = if isEmpty rodataPart then [] else ".section .rodata" :: rodataPart
     bssPart = if isRuntime then concatMap renderBss p.npBss else []
     bssSection = if isEmpty bssPart then [] else ".section .bss" :: bssPart
-    freshLines = concatMap renderFunc funcs
+    locPaths = locFilesOfFuncs funcs
+    fileLines = mapIdxText (\i, path => ".file ${strFromInt (i + 1)} \"${asmString path}\"") locPaths
+    fileSection = if isEmpty fileLines then [] else fileLines
+    freshLines = concatMap (renderFuncWith locPaths) funcs
     cachedRuntime = if isRuntime then concatMap (\x => x) p.npCachedRuntimeLines else []
     -- 运行时文件同时收 fresh 函数与各模块缓存片段；同一标签（如值包装）可能两边都有。
     -- 合并后按标签去重 + 排序：定义只有一份，且输出顺序与缓存命中与否无关。
@@ -391,7 +443,7 @@ renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
       else
         freshLines
     textSection = ".section .text" :: textLines
-    body = append [".intel_syntax noprefix"] $ append rodataSection $ append bssSection textSection
+    body = append [".intel_syntax noprefix"] $ append fileSection $ append rodataSection $ append bssSection textSection
   in join "\n" (append body [".section .note.GNU-stack,\"\",@progbits"]) ++ "\n"
 
 -- | 程序 -> 文件集（相对路径, 文本）。`runtime.s` 携带 `.rodata` 常量、`.bss` 与

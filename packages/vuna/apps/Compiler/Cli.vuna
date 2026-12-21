@@ -55,12 +55,13 @@ import Base.Effect.Tty as EffTty
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
 compilerUsageLines prog = """  ${prog} elab [--release] [--tests] [--fix] [--app NAME] (<file.vuna> | <package-dir>)
-  ${prog} build [--release] [--opt N] [--out DIR] [--app NAME] [--target native|wasm] [--emit-only] (<file.vuna> | [DIR])
+  ${prog} build [--release] [--debug] [--opt N] [--out DIR] [--app NAME] [--target native|wasm] [--emit-only] (<file.vuna> | [DIR])
   --format FMT          诊断格式：human | short | json | sarif | github（manifest 可设默认）
   --app NAME            多入口包选择 app（匹配 app 名或产物名）
   --tests               检查 tests/ 下全部模块（测试上下文）
   --fix                 应用可安全自动修复的 warning suggestion
   --release             发布构建：拒绝 assert / todo 等调试专用构造
+  --debug               调试构建：生成 DWARF 行表（.file / .loc），供 gdb / perf / addr2line
   --opt N               vuna 侧 IR 优化级别（0–3，默认 2）
   --target native|wasm  后端目标
   --out DIR             构建产物目录
@@ -92,6 +93,8 @@ newtype CliOpts where
   optContinueOnError : Bool
   optSarifItems : List Diagnostic
   optRelease : Bool
+  -- | 调试构建：native 发射 `.file` / `.loc` 行表（默认关，不改变普通产物）。
+  optDebug : Bool
   optShowCascade : Bool
   optWithSources : Bool
   optFailFast : Bool
@@ -105,8 +108,6 @@ newtype CliOpts where
   optCheckScopes : Maybe CheckScopes
   -- | `[check.rules]` 的原始规则表；语义由 `Vunac.Driver.CheckPolicy` 校验。
   optCheckRules : List (String, String)
-  -- | 归因构建：native 产物在分配入口按当前定义计数（`--obs-sample`，默认关）。
-  optObsSample : Bool
   -- | `check --tests` 的进程分片角色（内部标记；`Just (i, k)` = 第 i 片 / 共 k 片）。
   optTestsShard : Maybe (Int, Int)
   -- | 工作区调度给成员包的 `check --tests` 分片上限（内部标记；`Nothing` = 按 CPU 数）。
@@ -122,9 +123,9 @@ newtype CliOpts where
 markRelease : CliOpts -> CliOpts
 markRelease o = { o | optRelease = True }
 
--- | `--obs-sample`：归因构建，native 分配入口按当前定义计数并在退出时打印。
-markObsSample : CliOpts -> CliOpts
-markObsSample o = { o | optObsSample = True }
+-- | `--debug`：生成 DWARF 源码行表。
+markDebug : CliOpts -> CliOpts
+markDebug o = { o | optDebug = True }
 
 -- | `check --fix`：应用可安全自动修复的 warning suggestion。
 markFix : CliOpts -> CliOpts
@@ -191,6 +192,7 @@ markTarget t o =
     o.optContinueOnError
     o.optSarifItems
     o.optRelease
+    o.optDebug
     o.optShowCascade
     o.optWithSources
     o.optFailFast
@@ -200,7 +202,6 @@ markTarget t o =
     o.optFix
     o.optCheckScopes
     o.optCheckRules
-    o.optObsSample
     o.optTestsShard
     o.optTestsShardCap
     o.optTestsFiles
@@ -224,6 +225,7 @@ markFormatExplicit o =
     o.optContinueOnError
     o.optSarifItems
     o.optRelease
+    o.optDebug
     o.optShowCascade
     o.optWithSources
     o.optFailFast
@@ -233,7 +235,6 @@ markFormatExplicit o =
     o.optFix
     o.optCheckScopes
     o.optCheckRules
-    o.optObsSample
     o.optTestsShard
     o.optTestsShardCap
     o.optTestsFiles
@@ -339,6 +340,7 @@ applyManifestOpts (Just pkg) o =
     o.optContinueOnError
     o.optSarifItems
     o.optRelease
+    o.optDebug
     o.optShowCascade
     o.optWithSources
     o.optFailFast
@@ -348,7 +350,6 @@ applyManifestOpts (Just pkg) o =
     o.optFix
     o.optCheckScopes
     man.manifestCheckRules
-    o.optObsSample
     o.optTestsShard
     o.optTestsShardCap
     o.optTestsFiles
@@ -646,7 +647,7 @@ runCompilerCliFor prog args =
       explicit = case found of
         Just _ => True
         Nothing => False
-      opts = CliOpts fmt "en" False False False explicit False False 20 False [] False False False False "native" 3 2 False Nothing [] False Nothing Nothing Nothing False Nothing
+      opts = CliOpts fmt "en" False False False explicit False False 20 False [] False False False False False "native" 3 2 False Nothing [] Nothing Nothing Nothing False Nothing
     in if anyHelp (firstOf stripped) then
       helpFor prog
     else if case found of
@@ -1951,7 +1952,7 @@ buildParse prog emitOnly printResult out dir pkg entry args o =
     "--no-compile" :: rest => buildParse prog True printResult out dir pkg entry rest o
     "--no-print" :: rest => buildParse prog emitOnly False out dir pkg entry rest o
     "--release" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markRelease o)
-    "--obs-sample" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markObsSample o)
+    "--debug" :: rest => buildParse prog emitOnly printResult out dir pkg entry rest (markDebug o)
     "--wasm-opt" :: rest =>
       case rest of
         level :: more =>
@@ -2073,7 +2074,7 @@ buildFileRun emitOnly printResult path outM o =
           outDir = defaultOutputDir outM
           name = "prog"
         in let
-          r = compileBackendWithObs (cliOptLevel o1) ctx o1.optTarget absolute printResult outDir o1.optObsSample
+          r = compileBackendWithOpts (cliOptLevel o1) ctx o1.optTarget absolute printResult outDir o1.optDebug
         in case r of
             ErrC e =>
               let
@@ -2082,7 +2083,7 @@ buildFileRun emitOnly printResult path outM o =
             OkC p =>
               let
                 scriptPath = "${outDir}/build.sh"
-                scriptBytes = backendBuildScript o1.optTarget name (firstOf p) o1.optWasmOpt
+                scriptBytes = backendBuildScript o1.optTarget name (firstOf p) o1.optWasmOpt o1.optDebug
                 artifactPath = backendArtifactPath o1.optTarget outDir name
               in let
                 _ = fsWriteFile scriptPath scriptBytes
@@ -2214,9 +2215,9 @@ backendArtifactPath target outDir name =
 backendNeedsBinDir : String -> Bool
 backendNeedsBinDir target = target == "native"
 
-backendBuildScript : String -> String -> List String -> Int -> String
-backendBuildScript "native" name files _ = nativeBuildScript name files
-backendBuildScript _ _ _ optLevel = wasmBuildScript optLevel
+backendBuildScript : String -> String -> List String -> Int -> Bool -> String
+backendBuildScript "native" name files _ debug = nativeBuildScript name files debug
+backendBuildScript _ _ _ optLevel _ = wasmBuildScript optLevel
 
 backendBuildFailedMsg : String -> Int -> String
 backendBuildFailedMsg "native" c = "native link failed: cc exited ${strFromInt c}\n"
@@ -2235,14 +2236,14 @@ buildBackendOne ctx target entry name outDir noCompile outM pkg o =
       if noCompile then
         pure False
       else
-        metaUpToDate outDir ctx entry artifactPath o.optOptLevel target o.optWasmOpt
+        metaUpToDate outDir ctx entry artifactPath o.optOptLevel target o.optWasmOpt o.optDebug
   in if fresh then
       let
         _ = consolePrint "up to date: ${artifactPath}\n"
       in (0, o)
     else
       let
-        r = compileBackendWithObs (cliOptLevel o) ctx target entry True outDir o.optObsSample
+        r = compileBackendWithOpts (cliOptLevel o) ctx target entry True outDir o.optDebug
       in case r of
           ErrC e =>
             let
@@ -2251,7 +2252,7 @@ buildBackendOne ctx target entry name outDir noCompile outM pkg o =
           OkC p =>
             let
               files = firstOf p
-              scriptBytes = backendBuildScript target name files o.optWasmOpt
+              scriptBytes = backendBuildScript target name files o.optWasmOpt o.optDebug
             in let
               bid = buildIdForEff (packageContext pkg)
               _ = fsWriteFile "${outDir}/build-id" "${bid}\n"
@@ -2267,7 +2268,7 @@ buildBackendOne ctx target entry name outDir noCompile outM pkg o =
                     c = childRunIn outDir ["sh", "build.sh"]
                   in if c == 0 then
                       let
-                        _ = writeBuildMeta outDir ctx entry True o.optOptLevel target o.optWasmOpt
+                        _ = writeBuildMeta outDir ctx entry True o.optOptLevel target o.optWasmOpt o.optDebug
                         _ = consolePrint "wrote ${artifactPath}\n"
                       in 0
                     else

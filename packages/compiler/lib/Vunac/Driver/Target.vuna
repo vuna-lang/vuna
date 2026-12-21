@@ -7,6 +7,7 @@ import Base.Data.String as String
 import Vunac.Common.Check
 import Vunac.Common.Diagnostic
 import Vunac.Common.ErrorCatalog.Codegen
+import Vunac.Common.Loc
 import Vunac.Common.Walk
 import Vunac.Driver.Compile
 import Vunac.Driver.Compile.NativeStore
@@ -41,11 +42,11 @@ compileBackend ctx target entry printResult outDir =
 
 export compileBackendWith : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
 compileBackendWith level ctx target entry printResult outDir =
-  compileBackendWithObs level ctx target entry printResult outDir False
+  compileBackendWithOpts level ctx target entry printResult outDir False
 
--- | 归因构建：`forceObs` 为真时把分配入口计数编进 native 产物（`--obs-sample`）。
-export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Bool ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-compileBackendWithObs level ctx target entry printResult outDir forceObs =
+-- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
+export compileBackendWithOpts : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String -> Bool ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackendWithOpts level ctx target entry printResult outDir debug =
   let
     _ = ensureDirPath outDir
     -- 与 elab 共用同一条接口摘要 / 增量装配路径：build 直接复用 elab 写下的缓存，
@@ -61,7 +62,11 @@ compileBackendWithObs level ctx target entry printResult outDir forceObs =
         in case lowered of
             ErrC e => pure (ErrC e)
             OkC loweredProgram =>
-              dispatch level ctx target (forceObsProgram forceObs (Evidence.evidenceProgram loweredProgram)) printResult outDir
+              dispatch level ctx target entry (Evidence.evidenceProgram loweredProgram) printResult outDir debug
+
+export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackendWithObs level ctx target entry printResult outDir =
+  compileBackendWithOpts level ctx target entry printResult outDir False
 
 -- | codegen 的 lowering 入口：默认模块级装配，`useWhole` 保留整程序单单元路径作对拍开关。
 export lowerProgramForCodegen : Bool -> String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
@@ -82,26 +87,33 @@ findModByName : String -> List ClosureMod -> Maybe ClosureMod
 findModByName _ [] = Nothing
 findModByName name (m :: rest) = if m.cmName == name then Just m else findModByName name rest
 
-forceObsProgram : Bool -> IrProgram -> IrProgram
-forceObsProgram False p = p
-forceObsProgram True p = { p | irProgShared = { p.irProgShared | irSharedObsSites = True } }
-
-dispatch : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-dispatch level ctx "native" program printResult outDir =
-  runNativeBackend level ctx program printResult outDir
-dispatch _level _ctx target _program _printResult _outDir =
+dispatch : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> String -> IrProgram -> Bool -> String -> Bool ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+dispatch level ctx "native" entry program printResult outDir debug =
+  runNativeBackend level ctx entry program printResult outDir debug
+dispatch _level _ctx target _entry _program _printResult _outDir _debug =
   pure $ ErrC $ diagNoLoc SevError PhCodegen CatCodegen "" "target `${target}` is not supported (only native is built in)"
 
--- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
--- 与插件同一实现（`Module.buildWith` + `Render.renderFiles`）。统一在这里剥位置标注并做
--- 目标能力校验，CLI 与测试入口共用。
-export runNativeBackend : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-runNativeBackend level ctx program printResult outDir =
+-- | native 位置路径归一：模块根 / 包目录 / 入口所在目录都会去前缀，剩下的相对路径
+--   与 CWD 无关；入口文件自身（ad-hoc 单文件）去入口目录后只剩文件名。
+nativeLocNorm : PackageContext -> String -> String -> String
+nativeLocNorm ctx entry path =
   let
-    program0 = stripLocProgram program
+    dir = contextDir ctx
+    afterDir = if dir == "" then path else stripPathPrefix dir path
+    roots0 = map rootDir (contextScanRoots ctx)
+    roots = if dir == "" then append roots0 [parentOfPath entry] else roots0
+  in stripDotSlashPath (stripRootsPath roots afterDir)
+
+-- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
+-- 与插件同一实现（`Module.buildWith` + `Render.renderFiles`）。位置路径先归一成与
+-- CWD 无关的相对路径（运行时错误与调试行表共用），再交给后端做目标能力校验。
+export runNativeBackend : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+runNativeBackend level ctx entry program printResult outDir debug =
+  let
+    program0 = normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program
   in case validateTarget "native" program0.irProgUnit of
     ErrC e => pure (ErrC e)
-    OkC _ => emitNativeProgram level ctx program0 printResult outDir
+    OkC _ => emitNativeProgram level ctx program0 printResult outDir debug
 
 -- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
 --   失败点有定义 span 时补主位置与 `in \`<name>\`` 上下文。
@@ -122,15 +134,16 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
-emitNativeProgram : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-emitNativeProgram level ctx program printResult outDir =
+emitNativeProgram : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Bool ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+emitNativeProgram level ctx program printResult outDir debug =
   let
     identity = cacheTagEff
     mods = ifaceModsWithoutClockEff ctx
     cached = readNativeCachesEff ctx mods
     fullChecks = False
-    salt = "${identity}|${strFromInt (optLevelToInt level)}"
-  in case NativeModule.buildWithLevelCache level fullChecks salt cached program printResult of
+    dbgText = if debug then "1" else "0"
+    salt = "${identity}|${strFromInt (optLevelToInt level)}|debug=${dbgText}"
+  in case NativeModule.buildWithLevelCacheDebug level fullChecks salt cached program printResult debug of
         NativeModel.NativeRejected err => pure $ ErrC $ nativeErrDiag err
         NativeModel.NativeOk mod =>
           let
@@ -183,6 +196,6 @@ writeNativeFiles outDir (f :: rest) =
     _ = fsWriteFile "${outDir}/${firstOf f}" (secondOf f)
   in writeNativeFiles outDir rest
 
--- | 别名：`@ir@at` 标注的剥离入口（其它目标用）。
+-- | 别名：`@ir@at` 标注的剥离入口（仍保留给只在语义层消费 IR 的调用方）。
 stripLocProgram : IrProgram -> IrProgram
 stripLocProgram = Vuna.Ir.Synthetic.stripRtLocsProgram
