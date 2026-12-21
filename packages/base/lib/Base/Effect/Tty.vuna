@@ -17,7 +17,7 @@ export effect tty
   fun isTty : Bool
 
 -- | 通过命名实例读 stdout 是否连接终端。
-export ttyIsTty : () ->{TtyOp | r} Bool
+export ttyIsTty : () ->{TtyOp} Bool
 ttyIsTty = isTty
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `TtyOp`。

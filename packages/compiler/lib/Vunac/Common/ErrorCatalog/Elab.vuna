@@ -141,6 +141,8 @@ export data TcError(..) : Nat -> Type where
   AmbiguousInstance : String -> String -> TcError 2
   -- 同一 `(op 族, tag)` 实例在嵌套 handler 中重复安装。
   DuplicateEffectInstance : String -> String -> TcError 2
+  -- handler 子句种类与 effect 声明的 op kind 不一致。
+  EffectClauseKindMismatch : String -> String -> String -> TcError 3
   -- `mask @tag` 的 tag 不在当前效应行里。
   MaskInstanceMissing : String -> TcError 1
   -- `mask @tag` 的 tag 在行里对应多个 op 族，无法确定被减去的条目。
@@ -285,6 +287,7 @@ data TcCode : Type where
   TC_AmbiguousName : TcCode
   TC_AmbiguousInstance : TcCode
   TC_DuplicateEffectInstance : TcCode
+  TC_EffectClauseKindMismatch : TcCode
   TC_MaskInstanceMissing : TcCode
   TC_MaskInstanceAmbiguous : TcCode
   TC_AppliedNotType : TcCode
@@ -424,6 +427,7 @@ tcCodeOf (AmbiguousCtor _ _) = TC_AmbiguousCtor
 tcCodeOf (AmbiguousName _ _) = TC_AmbiguousName
 tcCodeOf (AmbiguousInstance _ _) = TC_AmbiguousInstance
 tcCodeOf (DuplicateEffectInstance _ _) = TC_DuplicateEffectInstance
+tcCodeOf (EffectClauseKindMismatch _ _ _) = TC_EffectClauseKindMismatch
 tcCodeOf (MaskInstanceMissing _) = TC_MaskInstanceMissing
 tcCodeOf (MaskInstanceAmbiguous _) = TC_MaskInstanceAmbiguous
 tcCodeOf (AppliedNotType _) = TC_AppliedNotType
@@ -554,6 +558,8 @@ tcTemplate TC_AmbiguousName = "ambiguous name <0> (candidates: <1>)"
 tcTemplate TC_AmbiguousInstance = "ambiguous instance for <0> (candidates: <1>)"
 tcTemplate TC_DuplicateEffectInstance =
   "duplicate effect instance <0>@<1>: the same tag cannot be installed twice in a nested handler"
+tcTemplate TC_EffectClauseKindMismatch =
+  "handler clause kind mismatch for <0>: operation is declared as <1>, clause is <2>"
 tcTemplate TC_MaskInstanceMissing =
   "mask @<0>: no effect instance with this tag is present in the expected row"
 tcTemplate TC_MaskInstanceAmbiguous =
@@ -734,6 +740,7 @@ tcDesc TC_AmbiguousCtor = "构造子歧义：存在多个候选"
 tcDesc TC_AmbiguousName = "名字歧义：存在多个候选"
 tcDesc TC_AmbiguousInstance = "实例歧义：存在多个候选"
 tcDesc TC_DuplicateEffectInstance = "同一 effect 实例 tag 嵌套重复安装"
+tcDesc TC_EffectClauseKindMismatch = "handler 子句种类与 effect 声明的 op kind 不一致"
 tcDesc TC_MaskInstanceMissing = "mask 的 tag 不在当前效应行里"
 tcDesc TC_MaskInstanceAmbiguous = "mask 的 tag 在效应行里对应多个 op 族"
 tcDesc TC_AppliedNotType = "应用结果不是类型"

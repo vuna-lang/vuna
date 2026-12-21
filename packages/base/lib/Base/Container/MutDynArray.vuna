@@ -25,47 +25,47 @@ export raw : MutDynArray a -> @vuna@MDynArray a
 raw (MutDynArray r) = r
 
 -- | 分配一个空容器。
-export new : () ->{MutOp | r} (MutDynArray a)
+export new : () ->{MutOp} (MutDynArray a)
 new = pure (MutDynArray (@vuna@prim_dynNew (natToInt 0)))
 
 -- | 按下标读元素；越界是宿主 trap。
-export get : MutDynArray a -> Nat ->{MutOp | r} a
+export get : MutDynArray a -> Nat ->{MutOp} a
 get m i = Kernel.raise (@vuna@prim_dynGet (raw m) (natToInt i))
 
 -- | 按下标原地写元素；越界是宿主 trap。
-export set : MutDynArray a -> Nat -> a ->{MutOp | r} Unit
+export set : MutDynArray a -> Nat -> a ->{MutOp} Unit
 set m i v =
   let
     _ = Kernel.raise (@vuna@prim_dynSet (raw m) (natToInt i) v)
   in MkUnit
 
 -- | 在末尾原地追加元素（必要时增长容量）。
-export push : MutDynArray a -> a ->{MutOp | r} Unit
+export push : MutDynArray a -> a ->{MutOp} Unit
 push m v =
   let
     _ = Kernel.raise (@vuna@prim_dynPush (raw m) v)
   in MkUnit
 
 -- | 已用长度。
-export size : MutDynArray a ->{MutOp | r} Nat
+export size : MutDynArray a ->{MutOp} Nat
 size m = pure (natFromInt (@vuna@prim_dynLen (raw m)))
 
 -- | 清空内容（容量保留）。
-export clear : MutDynArray a ->{MutOp | r} Unit
+export clear : MutDynArray a ->{MutOp} Unit
 clear m =
   let
     _ = Kernel.raise (@vuna@prim_dynClear (raw m))
   in MkUnit
 
 -- | 把已用前缀复制成列表（按当前顺序）。
-export toList : MutDynArray a ->{MutOp | r} (List a)
+export toList : MutDynArray a ->{MutOp} (List a)
 toList m =
   let
     n = size m
   in toListFrom m 0 (natToInt n) []
 
 -- | 内部：`toList` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-toListFrom : MutDynArray a -> Int -> Int -> List a ->{MutOp | r} (List a)
+toListFrom : MutDynArray a -> Int -> Int -> List a ->{MutOp} (List a)
 toListFrom m i k acc =
   if k <= 0 then
     pure (reverse acc)

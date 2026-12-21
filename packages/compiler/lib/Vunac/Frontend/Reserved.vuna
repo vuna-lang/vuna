@@ -109,6 +109,9 @@ export data Reserved(..) : Type where
   RsDoIgnore : String -> Reserved
   -- 字段选择器 `R.f`：记录 canonical 名 + 字段名；Loader 在模块名解析失败后合成。
   RsFieldSel : String -> String -> Reserved
+  -- handler 子句种类标记（`fun` / `val` / `ctl` / `finalctl`）：parser 包在子句体上，
+  -- 精化器据此做声明 op kind 交叉校验，随后剥除再走统一 opH / 续延协议。
+  RsClauseKind : String -> Reserved
 
 -- 线上编码的原子段；只在 `reservedText` / `classify` 各引用一次。
 rsListNilText : String
@@ -208,6 +211,9 @@ rsDoIgnorePrefix = "@vuna@do@ignore@"
 rsFieldSelPrefix : String
 rsFieldSelPrefix = "@vuna@select@"
 
+rsClauseKindPrefix : String
+rsClauseKindPrefix = "@vuna@clause@"
+
 -- | 表面标记 → 线上字符串。
 export reservedText : Reserved -> String
 reservedText RsListNil = rsListNilText
@@ -237,6 +243,7 @@ reservedText (RsMacroRef canonical) = "${rsMacroRefPrefix}${canonical}"
 reservedText (RsDoBind canonical) = "${rsDoBindPrefix}${canonical}"
 reservedText (RsDoIgnore canonical) = "${rsDoIgnorePrefix}${canonical}"
 reservedText (RsFieldSel recName fldName) = "${rsFieldSelPrefix}${recName}@${fldName}"
+reservedText (RsClauseKind kind) = "${rsClauseKindPrefix}${kind}"
 
 -- | 线上字符串 → 表面标记（不是表面标记给 `Nothing`）。
 export classify : String -> Maybe Reserved
@@ -303,6 +310,8 @@ classify name =
     Just $ RsDoIgnore $ dropNamePrefix rsDoIgnorePrefix name
   else if startsWith rsFieldSelPrefix name then
     fieldSelParts name
+  else if startsWith rsClauseKindPrefix name then
+    Just $ RsClauseKind $ dropNamePrefix rsClauseKindPrefix name
   else
     Nothing
 
@@ -353,6 +362,7 @@ isParserSurface (RsMacroRef _) = False
 isParserSurface (RsDoBind _) = False
 isParserSurface (RsDoIgnore _) = False
 isParserSurface (RsFieldSel _ _) = False
+isParserSurface (RsClauseKind _) = True
 
 -- | 丢掉空串（`a@b@` 的尾段是构造 `overCtorName name []` 的形态，不是候选）。
 dropEmpty : List String -> List String

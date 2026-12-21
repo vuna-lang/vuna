@@ -1,11 +1,11 @@
--- | 库级通用效应的核心：效应行 `Row`、抽象动作 `() ->{r} a`，以及一阶 handler 原语 `sendEffect` / `handleEffect`。
+-- | 库级通用效应的核心：效应行 `Row`、抽象动作 `() ->{ | r} a`，以及一阶 handler 原语 `sendEffect` / `handleEffect`。
 --
 -- 表示：行是 Type-1 数据，只存**效应标签**（`Type`），本身是擦除索引；行条目是
 -- `EffLabel f`（默认实例，`f : Type -> Type`，以结果类型为索引）或
 -- `EffTagged f "tag"`（显式实例 tag），运行时按 key 找到已安装的 handler。
 -- `mask @tag <action>`（编译器行减法）只在类型层删去该条目，不改变运行时表示；
 -- 同一 `(f, tag)` 的嵌套重复安装由精化器报 `TC_DuplicateEffectInstance`。
--- `() ->{r} a` 是不导出构造子的抽象动作；IR 中动作值就是 thunk λ（无 `Action` 数据包装），
+-- `() ->{ | r} a` 是零参效应函数；IR 中动作值就是 thunk λ（无数据包装），
 -- dummy 参数只用于延迟执行。
 -- 续延由 native 直接效应运行时（堆 handler 帧 + fiber）提供，语义是**一次性**：resume
 -- 两次由运行时拒绝；需要静态 resume-once 的 handler 用 `handleEffectLin`（`LinFun`）。
@@ -18,7 +18,8 @@
 -- `sendEffect` / `handleEffect` 是信任边界内的核心原语。handler 的结果行用 `rowRestrict`：
 -- 它不是类型族，由编译器按标签类型的值结构相等归约。
 
-export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effUnit)
+import Prelude as P
+export import Prelude (Row(..), EffLabel(..), rowRestrict, rowExtend)
 import Base.Class.Monad
 import Base.Data.Bool
 import Base.Data.Int
@@ -34,27 +35,24 @@ import Base.Class.Ord
 
 
 -- ---------------------------------------------------------------
--- 动作内核（从 Prelude 源码迁入 Base 内部）
+-- 动作内核：源码只写箭头行；构造/解构动作壳走编译器内建内核（不暴露类型名）。
 -- ---------------------------------------------------------------
--- 构造子按内建 canonical 名引用：动作壳由编译器注入 Prelude，旧锚点的 Prelude
--- 只导出抽象类型 `Action`，不导出构造子名。
 -- | 构造：把一个按需 thunk 包成动作。`Unit` 只作 dummy 实参，不是世界令牌。
-export effPrim : {r : Row} -> {a : Type} -> (Unit -> a) -> Action r a
+export effPrim : {r : Row} -> {a : Type} -> (Unit -> a) -> ( () ->{ | r} a )
 effPrim f = @vuna@ctor@MkAction@Prelude.Action.MkAction (\_ => f MkUnit)
 
 -- | 取出动作的按需 thunk 并应用到 dummy 实参。
-export runThunk : {r : Row} -> {a : Type} -> Action r a -> Unit -> a
+export runThunk : {r : Row} -> {a : Type} -> ( () ->{ | r} a ) -> Unit -> a
 runThunk e _ =
   case e of
-    @vuna@ctor@MkAction@Prelude.Action.MkAction f => f effUnit
+    @vuna@ctor@MkAction@Prelude.Action.MkAction f => f P.effUnit
 
 -- | 运行动作（应用 dummy 实参）。
-export runEff : {r : Row} -> {a : Type} -> Action r a -> a
+export runEff : {r : Row} -> {a : Type} -> ( () ->{ | r} a ) -> a
 runEff e = runThunk e MkUnit
 
 -- | 展平 handler 的 answer：宿主 handler 的 `runX = joinEff (handleXHost …)`。
--- | 展平 `Action r (Action t a)`：把内层动作的行并到外层（`rowExtend r t`），运行时恒等。
-export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> Action r (Action t a) -> Action (rowExtend r t) a
+export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> ( () ->{ | r} ( () ->{ | t} a ) ) -> ( () ->{ | rowExtend r t} a )
 joinEff m =
   @vuna@ctor@MkAction@Prelude.Action.MkAction (
       \u =>
@@ -64,8 +62,8 @@ joinEff m =
               @vuna@ctor@MkAction@Prelude.Action.MkAction g => g u
     )
 
--- | 展平「外层行 Nil」的嵌套动作：`Action [] (Action r a) -> Action r a`（运行时恒等）。
-export joinEffNilOuter : {r : Row} -> {a : Type} -> Action [] (Action r a) -> Action r a
+-- | 展平「外层行 Nil」的嵌套动作：`() ->{} (() ->{ | r} a) -> () ->{ | r} a`（运行时恒等）。
+export joinEffNilOuter : {r : Row} -> {a : Type} -> ( () ->{} ( () ->{ | r} a ) ) -> ( () ->{ | r} a )
 joinEffNilOuter m =
   @vuna@ctor@MkAction@Prelude.Action.MkAction (
       \u =>
@@ -76,13 +74,13 @@ joinEffNilOuter m =
     )
 
 -- | 内部：丢掉行首条目（运行时恒等）。
-export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> Action (e :: r) a -> Action r a
+export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> ( () ->{ | e :: r} a ) -> ( () ->{ | r} a )
 dropEffHead comp =
   case comp of
     @vuna@ctor@MkAction@Prelude.Action.MkAction f => @vuna@ctor@MkAction@Prelude.Action.MkAction f
 
--- | 行扩展：`Action r a` 在行尾接上 `t`（`rowExtend r t`，运行时恒等）。
-export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> Action r a -> Action (rowExtend r t) a
+-- | 行扩展：行尾接上 `t`（`rowExtend r t`，运行时恒等）。
+export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> ( () ->{ | r} a ) -> ( () ->{ | rowExtend r t} a )
 weakenRow _ e =
   @vuna@ctor@MkAction@Prelude.Action.MkAction (
       \u =>
@@ -90,8 +88,8 @@ weakenRow _ e =
           @vuna@ctor@MkAction@Prelude.Action.MkAction f => f u
     )
 
--- | 把行已处理干净的动作放进任意行：`Action [] a -> Action r a`（运行时恒等；行只是擦除索引）。
-export raise : {r : Row} -> {a : Type} -> Action [] a -> Action r a
+-- | 把行已处理干净的动作放进任意行（运行时恒等；行只是擦除索引）。
+export raise : {r : Row} -> {a : Type} -> ( () ->{} a ) -> ( () ->{ | r} a )
 raise e =
   @vuna@ctor@MkAction@Prelude.Action.MkAction (
       \u =>
@@ -100,17 +98,17 @@ raise e =
     )
 
 -- | 把动作弱化到更长的行。
-export weaken : {label : Type} -> {r : Row} -> {a : Type} -> Action r a -> Action (label :: r) a
+export weaken : {label : Type} -> {r : Row} -> {a : Type} -> ( () ->{ | r} a ) -> ( () ->{ | label :: r} a )
 weaken comp =
   case comp of
     @vuna@ctor@MkAction@Prelude.Action.MkAction f => @vuna@ctor@MkAction@Prelude.Action.MkAction f
 
 -- | 派发 id 版核心发送：keyId 由 lowering 的派发 pass 填好。
-export sendEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> Action r x
+export sendEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> ( () ->{ | r} x )
 sendEffectId e key keyId o = @vuna@ctor@MkAction@Prelude.Action.MkAction (\_ => prim_effectPerformId key keyId o)
 
 -- | 派发 id 版核心 handler。
-export handleEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Action r a -> Action (rowRestrict e r) b
+export handleEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> ( () ->{ | r} a ) -> ( () ->{ | rowRestrict e r} b )
 handleEffectId e key keyId ret opH comp =
   @vuna@ctor@MkAction@Prelude.Action.MkAction (
       \u =>
@@ -119,7 +117,7 @@ handleEffectId e key keyId ret opH comp =
     )
 
 -- | 行首条目版核心 handler。
-export handleEffectAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> Action (e :: er) a -> Action er b
+export handleEffectAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> ( () ->{ | e :: er} a ) -> ( () ->{ | er} b )
 handleEffectAtId e key keyId ret opH comp =
   @vuna@ctor@MkAction@Prelude.Action.MkAction (
       \u =>
