@@ -4,7 +4,7 @@
 -- 与 `Base.Effect.Error` 同一机制，不需要擦行的一等子计算或运行时 self 原语。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Class.Monad
 import Base.Data.Result
 
@@ -38,7 +38,7 @@ runExn comp = handleExn (\a => Ok a) exnOpH comp
 -- | 作用域 catch：在 `comp` 内安装临时 `ExnOp` handler，成功给 `Ok`、抛出给 `Err`；
 -- 结果提升回外层 `ExnOp` 行，后续仍可由外层 handler 处理。
 export tryWith : {a : Type} -> ( () ->{ | EffLabel ExnOp :: r} a ) ->{ExnOp | r} (Result a)
-tryWith comp = weaken (handleExn (\a => Ok a) exnOpH comp)
+tryWith comp = Kernel.weaken (handleExn (\a => Ok a) exnOpH comp)
 
 -- | 作用域 catch：成功原样返回，`Err s` 交给 `fallback`（仍在该 exn handler 下继续）。
 export catchExn : {a : Type} -> ( () ->{ | EffLabel ExnOp :: r} a ) -> (String ->{ExnOp | r} a) ->{ExnOp | r} a

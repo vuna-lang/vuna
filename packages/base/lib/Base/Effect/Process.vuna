@@ -5,7 +5,7 @@
 -- （`@vuna@prim_eff_exit_process_host`，不返回），并把失败收口行 `ProcessErrorOp` 接到行尾。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
 import Base.Class.Eq
 import Base.Class.Monad
@@ -253,7 +253,7 @@ handleProcessHostWithHost comp =
 
 -- | entry 自动预装用（泛化 r）：真实退出路径 `SelfExit` 走 `@vuna@prim_eff_exit_process_host`，失败收口行 `ProcessErrorOp` 接到行尾。
 runProcessHost : {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ | rowExtend r [ProcessErrorOp]} a
-runProcessHost comp = joinEff (handleProcessHostWithHost comp)
+runProcessHost comp = Kernel.joinEff (handleProcessHostWithHost comp)
 
 -- | 内部：`runProcessError` 的成功侧 `ret`——值包装成 `Ok`。
 processErrorRet : {a : Type} -> a -> Result a
@@ -276,7 +276,7 @@ export runProcessIn : {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ 
 runProcessIn comp =
   let
     inner = handleProcessHostWithHost comp
-  in raise (runProcessError inner)
+  in Kernel.raise (runProcessError inner)
 
 -- | entry 预装的失败收口：打印诊断并以退出码 1 结束（不导出）。
 runProcessErrorHost : {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a

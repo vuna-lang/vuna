@@ -667,14 +667,79 @@ opaqueBaseName name =
 export isAbstractOpaqueName : String -> Bool
 isAbstractOpaqueName name = startsWith abstractOpaquePrefix name
 
+-- 编译器内建的 Prelude 动作内核声明：动作壳不再写在 Prelude 源文件中，但旧锚点
+-- 期间 Base 源码仍通过 canonical 名使用它们；新编译器把这段内建声明注入 Prelude
+-- 模块，使类型身份、构造子与实例在 stage0 / stage1 同形。
+builtinPreludeActionSource : String
+builtinPreludeActionSource = """
+data ActionUnit : Type where
+  MkActionUnit : ActionUnit
+
+effUnit : ActionUnit
+effUnit = MkActionUnit
+
+data Action : Row -> Type -> Type where
+  MkAction : {r : Row} -> {a : Type} -> (ActionUnit -> a) -> Action r a
+
+runMain : {r : Row} -> {a : Type} -> Action r a -> a
+runMain e =
+  case e of
+    MkAction f => f effUnit
+
+instance Functor (Action r) where
+  fmap f e =
+    MkAction (
+        \\u =>
+          case e of
+            MkAction g => f (g u)
+      )
+
+instance Monad (Action r) where
+  (>>=) e k =
+    MkAction (
+        \\u =>
+          case e of
+            MkAction f =>
+              case k (f u) of
+                MkAction g => g u
+      )
+
+instance Applicative (Action r) where
+  pure x = MkAction (\\_ => x)
+  ap mf mx =
+    MkAction (
+        \\u =>
+          case mf of
+            MkAction fg =>
+              case mx of
+                MkAction fb => fg u (fb u)
+      )
+  liftA2 f ma mb =
+    MkAction (
+        \\u =>
+          case ma of
+            MkAction fa =>
+              case mb of
+                MkAction fb => f (fa u) (fb u)
+      )
+"""
+
+builtinPreludeActionDecls : Check (List Decl)
+builtinPreludeActionDecls =
+  Vunac.Common.Check.bind (parseSource "<builtin-prelude-action>" builtinPreludeActionSource) (\sf => OkC sf.sourceFileDecls)
+
 -- 解析后的声明 + 自动生成的字段选择器（`Loader.Selectors` 的规则）：冲突直接让加载失败。
 -- `effect` 在这里先展开成普通声明，后面的选择器、导出表与精化都只看展开后的形态。
 -- `prefix` 是模块前缀（`effect` 的 sender key 用它拼规范名，与 `handle` 配对）。
 withSelectors : String -> List Decl -> Check (List Decl)
 withSelectors prefix decls =
   Vunac.Common.Check.bind
-    (expandEffects prefix decls)
-    (\expanded => Vunac.Common.Check.bind (selectorDecls expanded) (\gen => OkC (append expanded gen)))
+    (if prefix == "Prelude" then builtinPreludeActionDecls else OkC [])
+    (\builtinDecls =>
+      let decls0 = append decls builtinDecls
+      in Vunac.Common.Check.bind
+        (expandEffects prefix decls0)
+        (\expanded => Vunac.Common.Check.bind (selectorDecls expanded) (\gen => OkC (append expanded gen))))
 
 -- | 入口模块是普通模块：声明、导出表、fixity、宏都按模块处理（`main` 也只是普通顶层名）。
 entryModuleOfSource : String -> String -> List Module -> List Import -> List Import -> SourceFile -> FixityFacts -> Check Module
@@ -695,11 +760,21 @@ entryModuleOfSource pkg name modules imports implicit sf surface =
 replaceModule : Module -> List Module -> List Module
 replaceModule new modules = new :: filter (\m => not (moduleNameOf m == moduleNameOf new)) modules
 
+preludeActionExportEntries : List ExportEntry
+preludeActionExportEntries =
+  [
+    ExportEntry { kind = "type", public = "Action", target = actionTypeName, parent = "" },
+    ExportEntry { kind = "ctor", public = "MkAction", target = actionMkCtor, parent = actionTypeName },
+    ExportEntry { kind = "val", public = "effUnit", target = effUnitName, parent = "" },
+    ExportEntry { kind = "val", public = "runMain", target = actionMainRunName, parent = "" }
+  ]
+
 computeExports : List Module -> String -> List Import -> List Decl -> List ExportSpec -> List ExportItem -> Check (List ExportEntry)
 computeExports modules prefix imports decls extraExports extraReexports =
   let
     newItems = append (map exportSpecToItem extraExports) extraReexports
-  in explicitExports modules prefix decls imports newItems
+    builtinEntries = if prefix == "Prelude" then preludeActionExportEntries else []
+  in Vunac.Common.Check.bind (explicitExports modules prefix decls imports newItems) (\es => OkC (dedupeExportEntries (append es builtinEntries)))
 
 notEmpty : List a -> Bool
 notEmpty [] = False

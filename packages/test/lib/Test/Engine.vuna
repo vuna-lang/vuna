@@ -18,7 +18,7 @@ import Base.Data.Unit
 import Base.Container.MutRef as MutRef
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.MutOp as EffMut
@@ -202,7 +202,7 @@ runProjectParIOWith sink opts cost env p =
 
 -- | 内部：顺序路径的回调提升到标准行（`runConsoleIn` 就地收口 console）。
 liftProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult ->{EffMut.MutOp, EffFs.FsOp, EffConsole.ConsoleOp, EffClock.ClockOp, EffEnv.EnvOp, EffProcess.ProcessOp} Unit
-liftProgress sink done r = raise $ EffConsole.runConsoleIn $ sink done r
+liftProgress sink done r = Kernel.raise $ EffConsole.runConsoleIn $ sink done r
 
 -- | 内部：闭合行里的回调（`() ->{}` 上下文用）。
 closeProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult -> ( () ->{} Unit )
@@ -263,7 +263,7 @@ runBodyWith host env body =
     go : MutRef.MutRef Bundle ->{MutOp | r} Bundle
     go ref =
       let
-        done = joinEffNilOuter $ handleTest host env ref (dropEffHead body)
+        done = Kernel.joinEffNilOuter $ handleTest host env ref (Kernel.dropEffHead body)
       in MutRef.read ref
   in withMutRef emptyBundle go
 
@@ -308,7 +308,7 @@ handleTest host env ref body =
         in bodyRet ref MkUnit
       HostCall op =>
         let
-          v = weaken (host i op)
+          v = Kernel.weaken (host i op)
         in k v
     ) : (i : Type) -> (o : TestEnv i) -> (i ->{MutOp | r} (Bundle, Unit)) ->{MutOp | r} (Bundle, Unit))
     body

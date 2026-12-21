@@ -9,13 +9,13 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Nat
 import Base.Data.String
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.Process
 import Test.Env
 
 -- | 以管道启动会话（stdin / stdout 接管，stderr 继承父进程）。
 export spawnPiped : List String ->{TestActionOp | r} Int
-spawnPiped args = runAction (dropEffHead (spawnPipedIn args))
+spawnPiped args = runAction (Kernel.dropEffHead (spawnPipedIn args))
 
 -- | 内部：`ChildSpawnPiped` 的实际动作行。
 spawnPipedIn : List String ->{ProcessOp} Int
@@ -23,7 +23,7 @@ spawnPipedIn args = childSpawnPiped args
 
 -- | 以 pty 启动会话（`cols` 列、`rows` 行）。
 export spawnPty : Int -> Int -> List String ->{TestActionOp | r} Int
-spawnPty cols rows args = runAction (dropEffHead (spawnPtyIn cols rows args))
+spawnPty cols rows args = runAction (Kernel.dropEffHead (spawnPtyIn cols rows args))
 
 -- | 内部：`ChildSpawnPty` 的实际动作行。
 spawnPtyIn : Int -> Int -> List String ->{ProcessOp} Int
@@ -31,7 +31,7 @@ spawnPtyIn cols rows args = childSpawnPty cols rows args
 
 -- | 向会话写全部字节。
 export sendBytes : Int -> String ->{TestActionOp | r} Int
-sendBytes sid text = runAction (dropEffHead (writeIn sid text))
+sendBytes sid text = runAction (Kernel.dropEffHead (writeIn sid text))
 
 -- | 内部：`ChildWrite` 的实际动作行。
 writeIn : Int -> String ->{ProcessOp} Int
@@ -39,7 +39,7 @@ writeIn sid text = childWrite sid text
 
 -- | 从会话读最多 `maxBytes` 字节；`timeoutMicros < 0` 无限等待、`0` 只轮询。
 export readBytes : Int -> Int -> Int ->{TestActionOp | r} ChildReadResult
-readBytes sid maxBytes timeoutMicros = runAction (dropEffHead (readIn sid maxBytes timeoutMicros))
+readBytes sid maxBytes timeoutMicros = runAction (Kernel.dropEffHead (readIn sid maxBytes timeoutMicros))
 
 -- | 内部：`ChildRead` 的实际动作行。
 readIn : Int -> Int -> Int ->{ProcessOp} ChildReadResult
@@ -47,7 +47,7 @@ readIn sid maxBytes timeoutMicros = childRead sid (natFromInt maxBytes) timeoutM
 
 -- | 关闭会话的父进程端。
 export closeSession : Int ->{TestActionOp | r} Int
-closeSession sid = runAction (dropEffHead (closeIn sid))
+closeSession sid = runAction (Kernel.dropEffHead (closeIn sid))
 
 -- | 内部：`ChildClose` 的实际动作行。
 closeIn : Int ->{ProcessOp} Int
@@ -55,7 +55,7 @@ closeIn sid = childClose sid
 
 -- | 设置 pty 窗口尺寸。
 export resizePty : Int -> Int -> Int ->{TestActionOp | r} Int
-resizePty sid cols rows = runAction (dropEffHead (resizeIn sid cols rows))
+resizePty sid cols rows = runAction (Kernel.dropEffHead (resizeIn sid cols rows))
 
 -- | 内部：`ChildResize` 的实际动作行。
 resizeIn : Int -> Int -> Int ->{ProcessOp} Int

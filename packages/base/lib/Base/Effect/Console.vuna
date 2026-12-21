@@ -5,7 +5,7 @@
 -- `@vuna@prim_eff_eprint`；`runConsoleHost` 是 entry 预装用的已展平宿主 handler。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
 import Base.Data.Nat
 import Base.Class.Monad
@@ -61,7 +61,7 @@ handleConsoleHostHost comp =
 -- | entry 自动预装用：把行头 ConsoleOp 的 send 翻译成宿主 intrinsic，并把该标签删掉、
 -- 在结果行尾接上宿主行。
 runConsoleHost : {a : Type} -> ( () ->{ | EffLabel ConsoleOp :: r} a ) ->{ | rowExtend r [HostOp]} a
-runConsoleHost comp = joinEff (handleConsoleHostHost comp)
+runConsoleHost comp = Kernel.joinEff (handleConsoleHostHost comp)
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `() ->{}`。
 -- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。

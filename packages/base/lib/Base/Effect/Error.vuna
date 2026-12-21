@@ -1,7 +1,7 @@
 -- | 一阶 Error 效应 + 作用域 catch：`catch n comp fallback` 在 comp 内安装临时 Error handler，`Throw` 截获后不恢复续延（一次性续延直接丢弃），返回 `Result` 给外层，再在 handler 之外执行 `fallback`。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Class.Monad
 import Base.Data.Result
 
@@ -47,5 +47,5 @@ runError comp = handleEffectAt (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" er
 export catch : {a : Type} -> ( () ->{ | EffLabel ErrorOp :: r} a ) -> (String ->{ErrorOp | r} a) ->{ErrorOp | r} a
 catch comp fallback =
   let
-    res = weaken (handleError errorRet errorOpH comp)
+    res = Kernel.weaken (handleError errorRet errorOpH comp)
   in catchResult fallback res
