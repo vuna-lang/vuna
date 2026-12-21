@@ -5,5 +5,5 @@
 -- 动作类型、行类型、行成员约束与组合子，需要显式行构造（`Op@n :: r` / `Nil`）的代码
 -- 仍导入 `Base.Effect.Kernel`。
 
-export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effPrim, weaken, runThunk, effUnit, runEff)
-export import Base.Effect.Kernel (weakenRow, raise, sendEffect, performEffectLabel, performEffectTagged, EffTagged, handleEffect, handleEffectLin, discardLinFun, EffSig, sigFn, sigOf, handleWithLabel, handleWithAtLabel, handleWithTagged, handleWithAtTagged, bracket, finally, joinEff, joinEffNilOuter)
+export import Prelude (Action(..), Row(..), EffLabel(..), rowRestrict, rowExtend, effUnit)
+export import Base.Effect.Kernel (effPrim, weaken, runThunk, runEff, weakenRow, raise, sendEffect, sendEffectId, performEffectLabel, performEffectTagged, EffTagged, handleEffect, handleEffectId, handleEffectLin, handleEffectAtId, handleEffectLinId, discardLinFun, EffSig, sigFn, sigOf, handleWithLabel, handleWithAtLabel, handleWithTagged, handleWithAtTagged, bracket, finally, joinEff, joinEffNilOuter)

@@ -6,7 +6,7 @@
 -- mock 实例做对照；行条目按实例名区分，所有操作与 handler 都显式带实例名。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
 import Base.Effect.Cursor
 import Base.Class.Eq
@@ -350,7 +350,7 @@ handleFsHostHost comp = handleEffectAt (EffLabel FsOp) "Base.Effect.Fs.FsOp" (\a
 -- `FsErrorOp` 接到行尾。entry 预装与 `() ->{}` 的 worker / 子计算显式安装共用；后者用
 -- `runFsError` 把失败行收口成 `Result`。
 export runFsHost : {a : Type} -> ( () ->{ | EffLabel FsOp :: r} a ) ->{ | rowExtend r [FsErrorOp]} a
-runFsHost comp = joinEff (handleFsHostHost comp)
+runFsHost comp = Kernel.joinEff (handleFsHostHost comp)
 
 -- | 内部：`runFsError` 的成功侧 `ret`——值包装成 `Ok`。
 fsErrorRet : {a : Type} -> a -> Result a
@@ -372,7 +372,7 @@ export runFsIn : {a : Type} -> ( () ->{ | EffLabel FsOp :: r} a ) ->{ | r} (Resu
 runFsIn comp =
   let
     inner = handleFsHostHost comp
-  in raise (runFsError inner)
+  in Kernel.raise (runFsError inner)
 
 -- | entry 预装的失败收口：把 fs 失败打印成诊断并以退出码 1 结束（不导出）。
 runFsErrorHost : {a : Type} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} a

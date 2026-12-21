@@ -9,7 +9,7 @@
 -- 显式 kind `Nat -> Type -> Type` 把它固定在类型层，newtype 让表示就是字段本身。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.MutOp
 import Base.Container.Scope
 import Base.Class.Monad
@@ -34,7 +34,7 @@ new seed = pure (seedStorage seed)
 export get : {n : Nat} -> {a : Type} -> MutVec n a -> Fin n ->{MutOp | r} a
 get m i =
   case m of
-    MkMutVec arr => raise (@vuna@prim_marrGet arr (natToInt (finToNat i)))
+    MkMutVec arr => Kernel.raise (@vuna@prim_marrGet arr (natToInt (finToNat i)))
 
 -- | 按 `Fin n` 原地写元素。
 export set : {n : Nat} -> {a : Type} -> MutVec n a -> Fin n -> a ->{MutOp | r} Unit
@@ -42,7 +42,7 @@ set m i v =
   case m of
     MkMutVec arr =>
       let
-        _ = raise (@vuna@prim_marrSet arr (natToInt (finToNat i)) v)
+        _ = Kernel.raise (@vuna@prim_marrSet arr (natToInt (finToNat i)) v)
       in MkUnit
 
 -- | 向量长度（运行时从存储读出）。
@@ -59,11 +59,11 @@ toVec m =
 
 -- | 引入一个内容来自种子 `Vec n a` 的作用域：结束时标记关闭、内容丢弃。
 export withMutVec : {n : Nat} -> {a : Type} -> {b : Type} -> Vec n a -> (MutVec n a ->{MutOp | r} b) ->{ | r} b
-withMutVec seed body = dropEffHead $ body $ seedStorage seed
+withMutVec seed body = Kernel.dropEffHead $ body $ seedStorage seed
 
 -- | 纯端点：body 只剩标记行，执行完丢弃向量。
 export withMutVecPure : {n : Nat} -> {a : Type} -> {b : Type} -> Vec n a -> (MutVec n a ->{MutOp} b) -> b
-withMutVecPure seed body = runThunk (withMutVec seed body) effUnit
+withMutVecPure seed body = Kernel.runThunk (withMutVec seed body) MkUnit
 
 -- | 作用域内向量句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped : Type -> Nat -> Type -> Type where
@@ -82,7 +82,7 @@ export getScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a)
 getScoped h i =
   case h of
     MkScoped arr =>
-      MkScopedRead (MkScoped arr) (runThunk (@vuna@prim_marrGet arr (natToInt (finToNat i))) effUnit)
+      MkScopedRead (MkScoped arr) (Kernel.runThunk (@vuna@prim_marrGet arr (natToInt (finToNat i))) MkUnit)
 
 -- | 按 `Fin n` 原地写元素。
 export setScoped : {s : Type} -> {n : Nat} -> {a : Type} -> (1 h : Scoped s n a) -> Fin n -> a -> Scoped s n a
@@ -90,7 +90,7 @@ setScoped h i v =
   case h of
     MkScoped arr =>
       let
-        _ = runThunk (@vuna@prim_marrSet arr (natToInt (finToNat i)) v) effUnit
+        _ = Kernel.runThunk (@vuna@prim_marrSet arr (natToInt (finToNat i)) v) MkUnit
       in MkScoped arr
 
 -- | 向量长度。

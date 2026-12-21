@@ -5,7 +5,7 @@
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 
 import Prelude
-import Base.Effect.Kernel
+import Base.Effect.Kernel as Kernel
 import Base.Effect.MutOp
 import Base.Container.Scope
 import Base.Class.Monad
@@ -26,13 +26,13 @@ new cap init = pure (MutArray (@vuna@prim_marrNew (natToInt cap) init))
 
 -- | 按下标读元素。
 export get : MutArray a -> Nat ->{MutOp | r} a
-get m i = raise (@vuna@prim_marrGet (raw m) (natToInt i))
+get m i = Kernel.raise (@vuna@prim_marrGet (raw m) (natToInt i))
 
 -- | 按下标原地写元素。
 export set : MutArray a -> Nat -> a ->{MutOp | r} Unit
 set m i v =
   let
-    _ = raise (@vuna@prim_marrSet (raw m) (natToInt i) v)
+    _ = Kernel.raise (@vuna@prim_marrSet (raw m) (natToInt i) v)
   in MkUnit
 
 -- | 数组长度（分配时给定的容量）。
@@ -45,11 +45,11 @@ toArray m = pure (@vuna@prim_marrToArray (raw m))
 
 -- | 引入一个长度为 `cap`、元素全为 `init` 的作用域：结束时标记关闭、内容丢弃。
 export withMutArray : {a : Type} -> {b : Type} -> Nat -> a -> (MutArray a ->{MutOp | r} b) ->{ | r} b
-withMutArray cap init body = dropEffHead $ body $ MutArray (@vuna@prim_marrNew (natToInt cap) init)
+withMutArray cap init body = Kernel.dropEffHead $ body $ MutArray (@vuna@prim_marrNew (natToInt cap) init)
 
 -- | 纯端点：body 只剩标记行，执行完丢弃数组。
 export withMutArrayPure : {a : Type} -> {b : Type} -> Nat -> a -> (MutArray a ->{MutOp} b) -> b
-withMutArrayPure cap init body = runThunk (withMutArray cap init body) effUnit
+withMutArrayPure cap init body = Kernel.runThunk (withMutArray cap init body) MkUnit
 
 -- | 作用域内定长数组句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped s a : Type where
@@ -67,7 +67,7 @@ newScoped _ cap init = MkScoped (@vuna@prim_marrNew (natToInt cap) init)
 export getScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> ScopedRead (Scoped s a) a
 getScoped h i =
   case h of
-    MkScoped arr => MkScopedRead (MkScoped arr) (runThunk (@vuna@prim_marrGet arr (natToInt i)) effUnit)
+    MkScoped arr => MkScopedRead (MkScoped arr) (Kernel.runThunk (@vuna@prim_marrGet arr (natToInt i)) MkUnit)
 
 -- | 按下标原地写元素。
 export setScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> a -> Scoped s a
@@ -75,7 +75,7 @@ setScoped h i v =
   case h of
     MkScoped arr =>
       let
-        _ = runThunk (@vuna@prim_marrSet arr (natToInt i) v) effUnit
+        _ = Kernel.runThunk (@vuna@prim_marrSet arr (natToInt i) v) MkUnit
       in MkScoped arr
 
 -- | 数组长度。

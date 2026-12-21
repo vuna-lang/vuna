@@ -41,6 +41,8 @@ export data LangItem(..) : Type where
   LiActionRowExtendName : LangItem
   LiActionLabelName : LangItem
   LiActionTypeName : LangItem
+  LiActionUnitTypeName : LangItem
+  LiActionUnitValueName : LangItem
   LiActionHostOpName : LangItem
   LiActionMkCtor : LangItem
   LiFieldTypeName : LangItem
@@ -97,7 +99,7 @@ langItemText LiVecTypeName = "Prelude.Vec"
 langItemText LiVecGetName = "Base.Data.Vec.get"
 langItemText LiVecFlatMarkerName = "Prelude._VecFlatMarker"
 langItemText LiActionSendEffectName = "Base.Effect.Kernel.sendEffect"
-langItemText LiActionSendEffectIdName = "Prelude.sendEffectId"
+langItemText LiActionSendEffectIdName = "Base.Effect.Kernel.sendEffectId"
 langItemText LiActionPerformEffectName = "Base.Effect.Kernel.performEffect"
 langItemText LiActionPerformEffectLabelName = "Base.Effect.Kernel.performEffectLabel"
 langItemText LiActionPerformEffectTaggedName = "Base.Effect.Kernel.performEffectTagged"
@@ -109,8 +111,8 @@ langItemText LiActionHandleWithLabelName = "Base.Effect.Kernel.handleWithLabel"
 langItemText LiActionHandleWithAtLabelName = "Base.Effect.Kernel.handleWithAtLabel"
 langItemText LiActionHandleWithTaggedName = "Base.Effect.Kernel.handleWithTagged"
 langItemText LiActionHandleWithAtTaggedName = "Base.Effect.Kernel.handleWithAtTagged"
-langItemText LiActionWeakenName = "Prelude.weaken"
-langItemText LiActionRaiseName = "Prelude.raise"
+langItemText LiActionWeakenName = "Base.Effect.Kernel.weaken"
+langItemText LiActionRaiseName = "Base.Effect.Kernel.raise"
 langItemText LiActionMainRunName = "Prelude.runMain"
 langItemText LiAssertIntrinsicName = "assert"
 langItemText LiTodoIntrinsicName = "todo"
@@ -121,6 +123,8 @@ langItemText LiActionRowRestrictName = "Prelude.rowRestrict"
 langItemText LiActionRowExtendName = "Prelude.rowExtend"
 langItemText LiActionLabelName = "Prelude.EffLabel"
 langItemText LiActionTypeName = "Prelude.Action"
+langItemText LiActionUnitTypeName = "Prelude.ActionUnit"
+langItemText LiActionUnitValueName = "Prelude.effUnit"
 langItemText LiActionHostOpName = "Prelude.HostOp"
 langItemText LiActionMkCtor = "Prelude.Action.MkAction"
 langItemText LiFieldTypeName = "Prelude.Field"
