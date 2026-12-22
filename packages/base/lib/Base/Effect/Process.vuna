@@ -6,7 +6,6 @@
 
 import Prelude
 import Base.Effect.Kernel as Kernel
-import Base.Effect.Abort as Abort
 import Base.Effect.Host
 import Base.Class.Eq
 import Base.Data.List
@@ -68,12 +67,12 @@ export data ProcessError(..) : Type where
 
 -- | 进程错误效应：复用共享 `AbortOp ProcessError`（abort，不恢复续延）。
 export ProcessErrorOp : Type -> Type
-ProcessErrorOp = Abort.AbortOp ProcessError
+ProcessErrorOp = Kernel.AbortOp ProcessError
 
 -- | 抛出一个进程启动失败（由真实 handler 使用）。
 export processFail : ProcessError ->{ProcessErrorOp} a
 processFail e =
-  performEffect "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") (sigFn (\i => ProcessErrorOp i)) (Abort.Abort e)
+  performEffect "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") (sigFn (\i => ProcessErrorOp i)) (Kernel.Abort e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus`）。
 export processErrorOfCode : String -> Int -> ProcessError
@@ -265,7 +264,7 @@ processErrorRet a = Ok a
 processErrorOpHR : {a : Type} -> (i : Type) -> (o : ProcessErrorOp i) -> (i -> Result a) -> Result a
 processErrorOpHR i op _ =
   case op of
-    Abort.Abort e => Err (processErrorText e)
+    Kernel.Abort e => Err (processErrorText e)
 
 -- | 把进程启动失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `ProcessErrorOp`。
 export runProcessError : {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} (Result a)

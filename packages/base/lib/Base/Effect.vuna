@@ -3,7 +3,6 @@
 --
 
 export module Base.Effect.Kernel as Kernel
-export module Base.Effect.Abort as Abort
 export module Base.Effect.Host as Host
 export module Base.Effect.MutOp as MutOp
 export module Base.Effect.Cursor as Cursor

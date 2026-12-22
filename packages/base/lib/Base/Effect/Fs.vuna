@@ -7,7 +7,6 @@
 
 import Prelude
 import Base.Effect.Kernel as Kernel
-import Base.Effect.Abort as Abort
 import Base.Effect.Host
 import Base.Effect.Cursor
 import Base.Class.Eq
@@ -77,12 +76,12 @@ export data FsError(..) : Type where
 
 -- | fs 错误效应：复用共享 `AbortOp FsError`（abort，不恢复续延；`res` 只是占位）。
 export FsErrorOp : Type -> Type
-FsErrorOp = Abort.AbortOp FsError
+FsErrorOp = Kernel.AbortOp FsError
 
 -- | 抛出一个 fs 失败（由真实 handler 使用；想局部恢复的调用方 catch 它）。
 export fsFail : FsError ->{FsErrorOp} a
 fsFail e =
-  performEffect "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") (sigFn (\i => FsErrorOp i)) (Abort.Abort e)
+  performEffect "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") (sigFn (\i => FsErrorOp i)) (Kernel.Abort e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus` 的运行时实现）。
 export fsErrorOfCode : String -> Int -> FsError
@@ -353,7 +352,7 @@ fsErrorRet a = Ok a
 fsErrorOpHR : {a : Type} -> (i : Type) -> (o : FsErrorOp i) -> (i -> Result a) -> Result a
 fsErrorOpHR i op _ =
   case op of
-    Abort.Abort e => Err (fsErrorText e)
+    Kernel.Abort e => Err (fsErrorText e)
 
 -- | 把 fs 失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `FsErrorOp`。
 export runFsError : {a : Type} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} (Result a)
