@@ -462,7 +462,9 @@ gcGrowMarkFn =
 -- ---------------------------------------------------------------
 -- | `rdi` = 栈/堆里的一个机器字。只有指向真实块起点（块起点位图校验，超大单块段判首块）
 --   且块大小是 2 的幂的 payload 才标记并压栈；否则这个字指向的是对象内部 / 旧字段，
---   继续把它当块头标记会改坏那个字。可能清掉所有 caller-saved 寄存器（标记栈扩容路径）。
+--   继续把它当块头标记会改坏那个字。位图由分配器的 bump 路径在产生新块起点时增量置位
+--   （空闲链复用不产生新起点），GC 前不需要重扫堆重建。可能清掉所有 caller-saved 寄存器
+--   （标记栈扩容路径）。
 gcTryFn : NativeFunc
 gcTryFn =
   rtRawFunc
@@ -772,8 +774,7 @@ gcCollectPreamble =
     (IOp (IMov (OpReg Rax) (OpRip fiberCurLabel))),
     (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRax fiberHiOff)))),
     (IOp (IBinReg "sub" Rax (OpReg Rsp))),
-    (IOp (IMov (OpRip gcSpanLabel) (OpReg Rax))),
-    ICall (nativeRtLabel "gc_block_bits")
+    (IOp (IMov (OpRip gcSpanLabel) (OpReg Rax)))
   ]
 
 -- | `gc_collect` 的后半：mark 栈排空、清扫、隔离环释放、日志与下一次阈值。
@@ -1289,60 +1290,12 @@ gcTrapReportFn =
     1160
     (append [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg R8))), (IOp (IMov (OpReg Rax) (OpMem RetAddrRef))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem SavedRbpRef))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg Rax))), (IOp (IBinReg "add" Rax (OpImm 16))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg Rax))), (IOp (ILeaMem R12 Rbp (nativeSlotOff 143))), (IOp (IMov (OpReg R13) (OpReg R12)))] $ append (trapDispatch "head" trapHead ".Ltrap_site" (append (trapAppend "trap_msg_unknown_kind") trapEndLine)) $ append trapSiteLine $ append (trapDispatch "fields" trapFieldsLine ".Ltrap_tail" []) trapTail)
 
--- | 标记前刷新各段的块起点位图：只有真实块头才会被 gc_try 标记，
---   避免把对象 payload 里恰好像块头的字（例如 4096）当成块头改坏。
---   位图每 16 字节 1 bit；`[40]=0` 的超大单块段不建位图，由 gc_try 单独判首块。
-gcRebuildBlockBitsFn : NativeFunc
-gcRebuildBlockBitsFn =
-  rtRawFunc
-    "gc_block_bits"
-    [
-      (IOp (IMov (OpReg R10) (OpRip nativeSegsLabel))),
-      (IOp (ILabel (rawLabel ".Lgc_bb_seg"))),
-      (IOp (ITest R10 R10)),
-      (IOp (IJcc "jz" (rawLabel ".Lgc_bb_done"))),
-      (IOp (IMov (OpReg R11) (OpMem (PtrRef PR10 40)))),
-      (IOp (ITest R11 R11)),
-      (IOp (IJcc "jz" (rawLabel ".Lgc_bb_next_seg"))),
-      (IOp (IMov (OpReg R8) (OpReg R10))),
-      (IOp (IBinReg "add" R8 (OpImm nativeSegHeaderBytes))),
-      (IOp (IMov (OpReg R9) (OpMem (PtrRef PR10 16)))),
-      (IOp (ILabel (rawLabel ".Lgc_bb_blk"))),
-      (IOp (ICmp (OpReg R8) (OpReg R9))),
-      (IOp (IJcc "jae" (rawLabel ".Lgc_bb_next_seg"))),
-      (IOp (IMov (OpReg Rcx) (OpReg R8))),
-      (IOp (IBinReg "sub" Rcx (OpReg R10))),
-      (IOp (IBinReg "sub" Rcx (OpImm nativeSegHeaderBytes))),
-      (IOp (IMov (OpReg Rdx) (OpReg Rcx))),
-      (IOp (IBinReg "shr" Rdx (OpImm 7))),
-      (IOp (IBinReg "and" Rdx (OpImm (0 - 8)))),
-      (IOp (IMov (OpReg Rax) (OpReg R11))),
-      (IOp (IBinReg "add" Rax (OpReg Rdx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))),
-      (IOp (IBinReg "shr" Rcx (OpImm 4))),
-      (IOp (IBinReg "and" Rcx (OpImm 63))),
-      (IOp (IMov (OpReg Rsi) (OpImm 1))),
-      (IOp (IBinReg "shl" Rsi (OpReg Rcx))),
-      (IOp (IBinReg "or" Rdx (OpReg Rsi))),
-      (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rdx))),
-      (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR8 0)))),
-      (IOp (IBinReg "and" Rdx (OpImm (0 - 16)))),
-      (IOp (IBinReg "add" R8 (OpReg Rdx))),
-      (IOp (IJmp (rawLabel ".Lgc_bb_blk"))),
-      (IOp (ILabel (rawLabel ".Lgc_bb_next_seg"))),
-      (IOp (IMov (OpReg R10) (OpMem (PtrRef PR10 0)))),
-      (IOp (IJmp (rawLabel ".Lgc_bb_seg"))),
-      (IOp (ILabel (rawLabel ".Lgc_bb_done"))),
-      (IOp IRet)
-    ]
-
 export nativeGcFuncs : List NativeFunc
 nativeGcFuncs =
   [
     initGcFn,
     gcCollectFn,
     gcTryFn,
-    gcRebuildBlockBitsFn,
     gcWriteBarrierFn,
     gcScanWordsFn,
     segFindFn,
