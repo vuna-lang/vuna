@@ -10,7 +10,7 @@ import Compiler.Common.ErrorCatalog.Resolve
 import Compiler.Frontend.Ast
 
 -- 一条 record 的选择器视图：名字 / 参数 / 字段表 / 是否显式认领 / 线性标记 / 声明范围。
-newtype SelectorRecord where
+record SelectorRecord where
   srName : String
   srParams : List RecordParam
   srFields : List FieldDecl

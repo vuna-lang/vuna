@@ -112,7 +112,7 @@ cgDesc CG_UnsolvedMetavarRuntime = "运行时代码中存在未解元变量"
 cgDesc CG_BackendRejected = "后端拒绝生成该程序（目标能力或后端不变式）"
 cgDesc CG_RuntimeSymbolUnsupported = "运行时符号在该目标上不可用"
 
-export newtype CgEntry(..) where
+export record CgEntry(..) where
   cgEntryCode : String
   cgEntryTemplate : String
   cgEntryDesc : String

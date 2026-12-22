@@ -2,7 +2,7 @@ import Base
 import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
-newtype R where
+record R where
   b : Int
   a : Int
   c : Int

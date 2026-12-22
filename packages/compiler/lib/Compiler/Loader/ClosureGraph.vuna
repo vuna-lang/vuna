@@ -12,7 +12,7 @@ import Compiler.Common.Check
 -- 闭包节点（纯数据）
 -- ---------------------------------------------------------------
 -- | 一个包在闭包里的身份 / 环境（地址计算的输入）。
-export newtype ClosurePkg(..) where
+export record ClosurePkg(..) where
   peName : String
   peDir : String
   peKey : String
@@ -20,7 +20,7 @@ export newtype ClosurePkg(..) where
 
 -- | 一个模块在闭包里的全部输入：包身份 / 模块名 / 源码路径 / 内容地址与 62-bit 键 /
 -- header import 边 / 接口地址。
-export newtype ClosureMod(..) where
+export record ClosureMod(..) where
   cmPkg : String
   cmPkgKey : String
   cmPkgEnv : String

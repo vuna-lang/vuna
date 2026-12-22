@@ -44,7 +44,6 @@ import Compiler.Frontend.Manifest
 import Compiler.Common.CompilerObs
 import Compiler.Common.EnvVar
 import Base.Data.List as List
-import Base.Data.Sort as Sort
 import Base.Data.Nat as Nat
 import Base.Container.MutRef
 import Base.Effect.Clock as EffClock
@@ -64,7 +63,7 @@ import Compiler.Elab.Types
 -- `concatMapEff`）；这里不再各留一份同形实现。
 
 -- | `vuna elab` 的检查面。多个 flag 可叠加；CLI 默认只开 `--lib`。
-export newtype CheckScopes(..) where
+export record CheckScopes(..) where
   csLib : Bool
   csApp : Bool
   csTests : Bool
@@ -689,7 +688,7 @@ closurePairLess : (ClosureMod, ElabUnit) -> (ClosureMod, ElabUnit) -> Bool
 closurePairLess a b = closureOrderLess (firstOf a) (firstOf b)
 
 orderClosurePairs : List (ClosureMod, ElabUnit) -> List (ClosureMod, ElabUnit)
-orderClosurePairs pairs = Sort.sortBy closurePairLess pairs
+orderClosurePairs pairs = List.sortBy closurePairLess pairs
 
 pkgEq : String -> ClosureMod -> Bool
 pkgEq p m = m.cmPkg == p
@@ -1284,7 +1283,7 @@ checkAndShadowWithCleanPackage memo ctx target pre clean checked =
             OkC modules => pure (OkC (firstOf pr, secondOf pr, modules))
 
 -- | 一次 build 命令共用的输入：闭包扫描 + 依赖接口。
-export newtype SplitInputs(..) where
+export record SplitInputs(..) where
   siClosure : List ClosureMod
   siDepIfaces : Maybe (List ElabUnit)
 

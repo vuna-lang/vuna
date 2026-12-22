@@ -53,7 +53,6 @@ export data IrRtContractSym(..) : Type where
   -- 不参与位置标注（`irRtMayRaise` 为 False）。
   RtPrimVecGet : IrRtContractSym
   RtEffectPerformId : IrRtContractSym
-  RtEffectHandleId : IrRtContractSym
   RtEffectHandleIdAction : IrRtContractSym
   RtCleanupPush : IrRtContractSym
   RtCleanupPop : IrRtContractSym
@@ -242,7 +241,6 @@ irRtContractSymText RtPrimVecToArray = "@vuna@prim_vecToArray"
 irRtContractSymText RtPrimVecFromArray = "@vuna@prim_vecFromArray"
 irRtContractSymText RtPrimVecGet = "@vuna@prim_vecGet"
 irRtContractSymText RtEffectPerformId = "prim_effectPerformId"
-irRtContractSymText RtEffectHandleId = "prim_effectHandleId"
 irRtContractSymText RtEffectHandleIdAction = "prim_effectHandleIdAction"
 irRtContractSymText RtCleanupPush = "prim_cleanupPush"
 irRtContractSymText RtCleanupPop = "prim_cleanupPop"
@@ -434,7 +432,6 @@ rtTargetSupportOf RtPrimVecToArray = RtSupportNone
 rtTargetSupportOf RtPrimVecFromArray = RtSupportNone
 rtTargetSupportOf RtPrimVecGet = RtSupportAll
 rtTargetSupportOf RtEffectPerformId = RtSupportAll
-rtTargetSupportOf RtEffectHandleId = RtSupportAll
 rtTargetSupportOf RtEffectHandleIdAction = RtSupportAll
 rtTargetSupportOf RtCleanupPush = RtSupportAll
 rtTargetSupportOf RtCleanupPop = RtSupportAll

@@ -15,7 +15,7 @@ import Compiler.Elab.Termination.Measure
 import Compiler.Frontend.AstWeight
 
 -- 调用站点：caller 在什么尺寸上下文里调用了组内 callee。
-export newtype Site where
+export record Site where
   siteCaller : String
   siteCallee : String
   siteArgs : List Expr
@@ -41,7 +41,7 @@ data WalkMode : Type where
   WalkSite : WalkMode
   WalkPos : WalkMode
 
-newtype WalkCfg where
+record WalkCfg where
   wcMode : WalkMode
   wcComp : List String
   wcCtors : List String
@@ -55,7 +55,7 @@ newtype WalkCfg where
 
 -- 单一累加器：每种模式只写自己那几格（`WalkPos` 只动 `waPos` / `waNeg`，
 -- `WalkSite` 只动 `waSites`，`WalkStr` 只动 `waValid` / `waEdges`）。
-newtype WalkAcc where
+record WalkAcc where
   waValid : Bool
   waEdges : List (((String, String), Int), Span)
   waSites : List Site

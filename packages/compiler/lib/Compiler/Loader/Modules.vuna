@@ -13,7 +13,6 @@ import Compiler.Common.Hash
 import Compiler.Loader.ClosureGraph
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
-import Base.Data.Sort as Sort
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Lexer
 import Base.Class.Eq as Eq
@@ -25,7 +24,7 @@ import Base.Effect.Fs as EffFs
 -- 每个字段都是**本模块自己的**数据：`moduleFixitiesOf` 只存本模块的 `infix*` 声明，
 -- 可见表由调用方按 import 闭包拼（`Loader.Flatten.fixitiesVisibleFrom` / `moduleFixitiesVisible`；
 -- 中缀重排见 `Frontend.Fixity`）。
-export newtype Module(..) where
+export record Module(..) where
   moduleNameOf : String
   modulePackageOf : String
   moduleImportsOf : List Import
@@ -54,7 +53,7 @@ export newtype Module(..) where
 -- `apps/Main.vuna` 是普通模块 `Apps.Main`，在 `projectModules` 里；入口字段只服务
 -- ad-hoc / REPL 的匿名入口。entryPkg 用于按包限制 effectful 内建；entryFixities
 -- 是匿名入口自己的 fixity 声明。
-export newtype Project(..) where
+export record Project(..) where
   projectEntryDecls : List Decl
   projectEntryImports : List Import
   projectImplicitImports : List Import
@@ -84,7 +83,7 @@ moduleAllImportsOf (Module n p is imps ds es fx _macros _ _ _ _ hasInst) = appen
 --   ctors  = 构造子命名空间（data 构造子 / record 名 / class 方法；导出 kind "ctor"）
 --   types  = 类型命名空间（data / record / class 的类型名；导出 kind "type"）
 -- 解析位置决定查哪个表：类型位置只查 types；值位置按 values → ctors → types（类型当项）。
-export newtype Namespaces(..) where
+export record Namespaces(..) where
   nsValues : List String
   nsCtors : List String
   nsTypes : List String
@@ -114,14 +113,14 @@ export newtype Namespaces(..) where
 -- kind 用字符串区分两套命名空间：val（函数/值）、ctor（构造器）、type（类型名）。
 -- ctor 条目额外记录所属数据类型的定义名，供 `T(..)` 重导出保持源模块的抽象性。
 -- 模块导出表条目：公开名、定义处名字、所属类型（仅 ctor）。
-export newtype ExportEntry(..) where
+export record ExportEntry(..) where
   kind : String
   public : String
   target : String
   parent : String
 deriving (Eq)
 
-export newtype ExportRef(..) where
+export record ExportRef(..) where
   refKind : String
   refTarget : String
   refParent : String
@@ -790,7 +789,7 @@ moduleOrderLess a b =
 
 -- | 依赖在前（外部依赖也在前，跨包/同包一视同仁）。
 export moduleTopoOrder : List Module -> List Module
-moduleTopoOrder mods = topoOrderBy moduleNameOf moduleTopoDeps (Sort.sortBy moduleOrderLess mods)
+moduleTopoOrder mods = topoOrderBy moduleNameOf moduleTopoDeps (List.sortBy moduleOrderLess mods)
 
 -- | 模块顺序下逐模块拼接声明：依赖模块在前，入口声明放最后。DT 精化要求定义先于使用。
 export moduleTopoDecls : List Decl -> List Module -> List Decl

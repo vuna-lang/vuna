@@ -102,7 +102,7 @@ isZero _ = False
 -- 应用脊 / 构造子实参的 rig 来源：符号名 → 该签名 Pi 前缀的 multiplicity 列表。
 -- 值表示不携带实参 rig，所以「值 → 项」必须由调用方按签名给出来源。
 -- 没有签名信息的展示 / 相等路径用 `noArgRigs`（空表，调用方按 `RigOmega` 处理）。
-export newtype ArgRigs(..) where
+export record ArgRigs(..) where
   argRigsFor : String -> List Rig
 
 export noArgRigs : ArgRigs
@@ -183,7 +183,7 @@ export data Term(..) : Type where
 
 -- binder（case 分支的构造子字段）：名字、multiplicity、binder 自身的源码位置。
 -- span 只服务诊断（未使用/遮蔽/线性用量），不参与语义与编码；合成 binder 用 `spanEmpty`。
-export newtype Binder(..) where
+export record Binder(..) where
   binderName : String
   binderRig : Rig
   binderSpan : Span
@@ -212,12 +212,12 @@ export bindersOfPairs : List (String, Rig) -> List Binder
 bindersOfPairs ps = map binderOfPair ps
 
 -- case 分支：构造子名 + 绑定子（名字 / multiplicity / 位置）+ 体。
-export newtype CaseAlt(..) where
+export record CaseAlt(..) where
   caseAltName : String
   caseAltBinders : List Binder
   caseAltBody : Term
 
-export newtype Closure(..) where
+export record Closure(..) where
   closureEnv : List Value
   closureBody : Term
 
@@ -264,7 +264,7 @@ export emptyRowValue : Value
 emptyRowValue = VCon effRowNilCtor []
 
 -- case 分支的值形态：绑定子 + 悬挂在「绑定子入环境后」的闭包。
-export newtype VCaseAlt(..) where
+export record VCaseAlt(..) where
   vCaseAltName : String
   vCaseAltBinders : List (String, Rig)
   vCaseAltClosure : Closure
@@ -424,7 +424,7 @@ metaLookupList i ((j, t) :: rest) = if i == j then Just t else metaLookupList i 
 -- `solsCons` 这几处组装）。带解表的路径用 `solsOf` 连同创建深度段表一起给出；
 -- `solsEmpty` / `solsFromList` 不含深度，只给 zonk / 显示这类不求解的路径用——
 -- 求解点读到其中的未登记元变量会报内部不变量错误（不拿当前深度顶替）。
-export newtype Sols(solsTbl, solsList, solsDepth, solsNext) where
+export record Sols(solsTbl, solsList, solsDepth, solsNext) where
   solsTbl : HashMap Int Value
   solsList : List (Int, Value)
   solsDepth : List (Int, Int)
@@ -639,7 +639,7 @@ export data LamMark(..) : Type where
   LamLinearClosure : LamMark
 
 -- | λ 槽：角色必选，类型注记可缺。
-export newtype LamSlot(..) where
+export record LamSlot(..) where
   lamOrigin : LamOrigin
   lamMark : LamMark
   lamBinderTy : Maybe Term

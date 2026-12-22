@@ -17,7 +17,7 @@ import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Cst
 
 -- | 一次宏调用：名字 + 实参个数 + 调用点（树节点身份与区间）。
-export newtype MacroCall(..) where
+export record MacroCall(..) where
   macroCallName : String
   macroCallArity : Int
   macroCallRef : NodeRef

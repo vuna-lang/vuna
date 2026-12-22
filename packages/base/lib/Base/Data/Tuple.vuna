@@ -9,20 +9,20 @@ import Base.Class.Eq
 import Base.Class.Hashable
 import Base.Class.Ord
 -- | 二元组。
-export newtype Tuple2 a b(..) where
+export record Tuple2 a b(..) where
   t2_0 : a
   t2_1 : b
 deriving (Show, Eq, Ord, Hashable)
 
 -- | 三元组。
-export newtype Tuple3 a b c(..) where
+export record Tuple3 a b c(..) where
   t3_0 : a
   t3_1 : b
   t3_2 : c
 deriving (Show, Eq, Ord, Hashable)
 
 -- | 四元组。
-export newtype Tuple4 a b c d(..) where
+export record Tuple4 a b c d(..) where
   t4_0 : a
   t4_1 : b
   t4_2 : c
@@ -30,7 +30,7 @@ export newtype Tuple4 a b c d(..) where
 deriving (Show, Eq, Ord, Hashable)
 
 -- | 五元组。
-export newtype Tuple5 a b c d e(..) where
+export record Tuple5 a b c d e(..) where
   t5_0 : a
   t5_1 : b
   t5_2 : c
@@ -39,7 +39,7 @@ export newtype Tuple5 a b c d e(..) where
 deriving (Show, Eq, Ord, Hashable)
 
 -- | 六元组。
-export newtype Tuple6 a b c d e f(..) where
+export record Tuple6 a b c d e f(..) where
   t6_0 : a
   t6_1 : b
   t6_2 : c
@@ -49,7 +49,7 @@ export newtype Tuple6 a b c d e f(..) where
 deriving (Show, Eq, Ord, Hashable)
 
 -- | 七元组。
-export newtype Tuple7 a b c d e f g(..) where
+export record Tuple7 a b c d e f g(..) where
   t7_0 : a
   t7_1 : b
   t7_2 : c
@@ -60,7 +60,7 @@ export newtype Tuple7 a b c d e f g(..) where
 deriving (Show, Eq, Ord, Hashable)
 
 -- | 八元组。
-export newtype Tuple8 a b c d e f g h(..) where
+export record Tuple8 a b c d e f g h(..) where
   t8_0 : a
   t8_1 : b
   t8_2 : c

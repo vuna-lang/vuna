@@ -33,7 +33,7 @@ import Base.Effect.Process as EffProcess
 -- 模块级接口：一次成功 check 的**完整输入面**。接口摘要要按模块归属切
 -- `DtProgram`，所以 check 的出口需要保留加载/解析后的模块表与入口声明。
 -- Loader 顺序是依赖者在前的反序。
-export newtype CheckedPackage(..) where
+export record CheckedPackage(..) where
   checkedProgram : DtProgram
   checkedModules : List Module
   checkedEntryDecls : List Decl
@@ -240,7 +240,7 @@ checkedOfCore (_, checked, _) = checked
 -- `dtIncr*` 系列只从这一个值读精化状态，不再逐层拆成位置参数。
 -- `diBuiltinIfaces` 是内建（`Prelude`）接口：装配整程序时与全量路径一样放在最前，
 -- 否则 lowering / codegen 看不到内建 data / global / instance / class。
-export newtype DtIncrInput(..) where
+export record DtIncrInput(..) where
   diCtx : PackageContext
   diResolved : ResolvedProject
   diDepIfaces : List ElabUnit
@@ -264,7 +264,7 @@ dtIncrementalChecked inp =
 -- 增量路径的装配结果：起始环境（依赖包 / 干净同包模块）+ 本次要精化的 decls。
 -- strict（`dtIncrementalCheckedCore`）与容错洞查询（`dtElabIncrementalCore`）共用，
 -- 两条路只在「精化后怎么收尾」上不同。
-newtype DtIncrSetup where
+record DtIncrSetup where
   dsStartEc : Ec
   dsStartGlobals : List (String, Term)
   dsPrepared : List Decl

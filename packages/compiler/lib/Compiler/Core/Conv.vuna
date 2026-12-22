@@ -678,7 +678,7 @@ convOneAltFuel fuel pairs defs sols depth a b =
 -- 每层新 binder 因此不影响身份；binder 名不参与（两侧定义的 binder 名可以不同）。
 -- 解表规模一并记录：中途新增解会改写展开结果，那时不认命中，仍走原来的展开路径
 -- （保守失败，不静默判等）。
-newtype StuckPair where
+record StuckPair where
   pairDepth : Int
   pairSols : Nat
   pairLeft : Value

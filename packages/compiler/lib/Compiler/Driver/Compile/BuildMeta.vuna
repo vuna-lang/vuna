@@ -21,7 +21,6 @@ import Compiler.Loader.CompilerId
 import Compiler.Driver.Compile.Semantics
 import Compiler.Driver.Compile.Scan
 import Base.Data.List as List
-import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
@@ -49,7 +48,7 @@ rootSources root =
   let
     mods = scanRootsEff ScanDigest [root] []
     pairs = map closurePairOf mods
-  in (Sort.sortBy (\a, b => firstOf a <= firstOf b) pairs)
+  in (List.sortBy (\a, b => firstOf a <= firstOf b) pairs)
 
 closurePairOf : ClosureMod -> (String, Int)
 closurePairOf m = (m.cmName, m.cmKey)
@@ -106,7 +105,7 @@ dependencyHashes ctx =
                   h = rootHash r
                 in (rootName r, h)
             ) deps
-      in (Sort.sortBy (\a, b => firstOf a <= firstOf b) pairs)
+      in (List.sortBy (\a, b => firstOf a <= firstOf b) pairs)
 
 -- ---------------------------------------------------------------
 -- 编译器身份的归属与产物里的 `build-id`

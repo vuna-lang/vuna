@@ -10,7 +10,7 @@ import Compiler.Common.Check
 -- | 一个已识别的 docstring 块及其源码位置；正文已剥掉标记与公共缩进。
 --
 -- 行块每行去掉一个前导空格，块注释按非空行的最小公共缩进 dedent。
-export newtype DocBlock(..) where
+export record DocBlock(..) where
   -- | docstring 正文（行块按换行拼接，右侧去空白）。
   docBlockText : String
   -- | 块首行行号（1 基）。
@@ -21,7 +21,7 @@ export newtype DocBlock(..) where
   docBlockCol : Int
 
 -- | 按模块整理的 docstring 查询表。
-export newtype DocTable(..) where
+export record DocTable(..) where
   -- | 模块 docstring（文件顶部、首个 import/声明之前的列 1 doc block）；空串表示没有。
   docTableModuleDoc : String
   -- | 顶层名 -> docstring；没有 doc 的名字不出现。

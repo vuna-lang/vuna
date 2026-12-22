@@ -18,7 +18,7 @@ import Compiler.Ir.Kinds as Kinds
 -- 计数
 -- ---------------------------------------------------------------
 -- | 按 `IrKind` 分开的计数（九个构造子各一栏，未知四类不合并）。
-export newtype KindCounts(..) where
+export record KindCounts(..) where
   kcInt : Int
   kcFloat : Int
   kcBool : Int
@@ -64,7 +64,7 @@ kcBump Kinds.KSymbol c = { c | kcSymbol = c.kcSymbol + 1 }
 -- 分析结果
 -- ---------------------------------------------------------------
 -- | 一次分析的结果：binder / 值分布与缺 kind 的归因。
-export newtype Repr(..) where
+export record Repr(..) where
   rpBinders : KindCounts
   rpValues : KindCounts
   -- | 缺 kind 的 binder，按绑定位置拆开。
@@ -97,7 +97,7 @@ rpAdd a b =
 -- 绑定环境（推断）
 -- ---------------------------------------------------------------
 -- | 绑定遍历的中间状态：环境、计数、缺 kind 个数。
-export newtype Bind(..) where
+export record Bind(..) where
   nbEnv : List (Int, IrKind)
   nbCounts : KindCounts
   nbMissing : Int

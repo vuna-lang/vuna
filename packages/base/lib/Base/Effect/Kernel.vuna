@@ -67,36 +67,23 @@ performEffect key keyId sig o = prim_effectPerformId key keyId o
 export performEffectTagged : (0 tag : String) -> {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> (o : sigOf sig i) ->{ | EffTagged (sigOf sig) tag :: r} i
 performEffectTagged tag key keyId sig o = prim_effectPerformId key keyId o
 
--- | 旧锚点（0.1.0-alpha.23）的 `effect` 声明展开仍生成 `sendEffect`，旧 Base/Test 调用点
--- 仍用 `sendEffectId` / `handleEffectAtId`；只保留到锚点升级。见 TODO.md（0.1.0-alpha.24）。
-export sendEffect : (e : Type) -> {op : Type} -> {x : Type} -> (key : String) -> (o : op) ->{ | r} x
-sendEffect e key o = prim_effectPerformId key (effectId key) o
-
-export sendEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> ( () ->{ | r} x )
-sendEffectId e key keyId o = prim_effectPerformId key keyId o
-
-export handleEffectAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> ( () ->{ | e :: er} a ) -> ( () ->{ | er} b )
-handleEffectAtId e key keyId ret opH comp =
-  prim_effectHandleId key keyId ret opH (\_ => P.runMain comp) MkUnit
-
 -- | 库级类型化 `handle` 原语（默认实例）：`ret` 处理正常返回，`opH` 统一处理每个操作，
--- 结果行删除 `EffLabel (sigOf sig)`。`At` / `rowRestrict` 的旧入口组合已移除，
--- 行删除统一由行集合语义完成。
+-- 结果行删除 `EffLabel (sigOf sig)`。行删除统一由行集合语义完成。
 export handleEffect : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: r} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) ->{ | r} b
 handleEffect key keyId sig comp ret opH =
-  prim_effectHandleId key keyId ret opH (\_ => P.runMain comp) MkUnit
+  prim_effectHandleIdAction key keyId ret opH comp
 
 -- | 带实例 tag 的类型化 `handle` 原语：行条目是 `EffTagged (sigOf sig) tag`。
 export handleEffectTagged : (0 tag : String) -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffTagged (sigOf sig) tag :: r} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) ->{ | r} b
 handleEffectTagged tag key keyId sig comp ret opH =
-  prim_effectHandleId key keyId ret opH (\_ => P.runMain comp) MkUnit
+  prim_effectHandleIdAction key keyId ret opH comp
 
 -- | 库级通用 handler 原语：`opH` 是任意形状的 handler 实现（含 answer 行 / 带宿主行的
 -- opH）；`ret : a -> b`，返回 `() ->{r} b` 动作。供 Base 效应包装层实现通用 handler，
--- 不是第二套语义：底层仍是同一个 `prim_effectHandleId`。
+-- 不是第二套语义：底层仍是同一个 `prim_effectHandleIdAction`。
 export handleEffectRaw : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> ( () ->{ | e :: r} a ) -> ( () ->{ | r} b )
 handleEffectRaw e key keyId ret opH comp =
-  prim_effectHandleId key keyId ret opH (\_ => P.runMain comp) MkUnit
+  prim_effectHandleIdAction key keyId ret opH comp
 
 -- ---------------------------------------------------------------
 -- 一次性续延辅助

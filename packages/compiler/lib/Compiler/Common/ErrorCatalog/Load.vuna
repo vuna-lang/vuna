@@ -36,8 +36,6 @@ export module Base.Data.Bits
 export module Base.Data.Bits as Bits
 export module Base.Data.Sha1
 export module Base.Data.Sha1 as Sha1
-export module Base.Data.Sort
-export module Base.Data.Sort as Sort
 export module Base.Log
 export module Base.Log as Log
 
@@ -101,7 +99,7 @@ ldDesc LD_ModuleNotFound = "模块未找到"
 ldDesc LD_ModuleNotExported = "模块未被包导出"
 ldDesc LD_LayerViolation = "跨层导入"
 
-export newtype LdEntry(..) where
+export record LdEntry(..) where
   ldEntryCode : String
   ldEntryTemplate : String
   ldEntryDesc : String

@@ -1,6 +1,5 @@
 -- 文本切分：按行 / 逗号拆词，trim 后按前后缀过滤，再用 Ord String 排序并 join。
 
-import Base.Data.Sort as Sort
 import Base.Data.String
 import Base.Data.List
 
@@ -21,6 +20,6 @@ main =
     text = strConcatMany (map (\i => "  w${i},alpha  \n") (range 0 2000))
     ls = lines text
     ws = textWords ls
-    sorted = Sort.mergeSort ws
+    sorted = mergeSort ws
     joined = join ":" sorted
   in foldl (\a, _ => a + 1) 0 ws + strLength joined + strLength (unlines ls)

@@ -21,7 +21,7 @@ import Base.Effect.MutOp
 
 -- | 子进程请求：argv、工作目录、超时（秒；`0` = 不限）、是否把 stderr 并入 stdout、
 -- 捕获目录与可选 stdin。
-export newtype ProcRequest where
+export record ProcRequest where
   -- | 命令与参数。
   procArgv : List String
   -- | 工作目录。
@@ -36,7 +36,7 @@ export newtype ProcRequest where
   procStdin : Maybe String
 
 -- | 子进程结果：退出码、捕获输出与超时标记。
-export newtype ProcResult where
+export record ProcResult where
   -- | 退出码（启动失败由适配层映射成非零码或断言）。
   procExit : Int
   -- | 捕获的 stdout。
@@ -83,7 +83,7 @@ export data HostMode(..) : Type where
   Real : HostMode
 
 -- | 宿主策略。
-export newtype HostPolicy where
+export record HostPolicy where
   -- | 用哪套实现。
   hostMode : HostMode
   -- | mock 模式下是否记录调用（`Mock` 且为 True 时 `Test.Bundle` 才能对拍）。
@@ -98,7 +98,7 @@ export mockHostPolicy : HostPolicy
 mockHostPolicy = HostPolicy Mock True
 
 -- | mock 宿主的初始状态：文件 / 环境 / 参数 / 固定时钟 / 子进程应答 / 调用记录。
-export newtype HostMock where
+export record HostMock where
   -- | 内存文件表（路径 → 内容）。
   hmFiles : List (String, String)
   -- | 环境变量表。

@@ -383,7 +383,7 @@ export pkgInvalid : String -> Check a
 pkgInvalid msg = pkgNoLoc (Invalid msg) [msg]
 
 -- | 诊断域实现：Compiler.Common.ErrorCatalog.Package.PkgEntry（目录/模板见 diagnostics.md）。
-export newtype PkgEntry(..) where
+export record PkgEntry(..) where
   pkgEntryCode : String
   pkgEntryTemplate : String
   pkgEntryDesc : String

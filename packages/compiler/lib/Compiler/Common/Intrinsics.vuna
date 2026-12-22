@@ -88,7 +88,7 @@ arityOfType _ = 0
 -- 名字恒可见（内建类型层），各后端按固定运行时表示渲染（见 `Ir.Model` 的 `IrTy`）。
 -- 参数个数的唯一真源在此；Elab.BuiltinEnv 据此生成 kind，后端据此渲染。
 -- | 内建类型构造子：带参数的类型构造子，名字恒可见，参数个数在此定。
-export newtype TypeIntrinsic(..) where
+export record TypeIntrinsic(..) where
   -- | 构造子的源码名字（`Array` / `@vuna@Cell` 等）。
   typeIntrinsicCtorName : String
   -- | 类型参数个数。
@@ -211,7 +211,7 @@ export data HostClass(..) : Type where
   HostAbort : String -> String -> HostClass
 
 -- | 内建宿主效应：标签全名 → entry 预装的 handler + 直连分类。
-newtype BuiltinEffect where
+record BuiltinEffect where
   -- | 行标签的全名（base 的 op 族类型）。
   beTag : String
   -- | entry 预装的正常 handler 实现名（空串 = 只允许行、没有 handler）。
@@ -406,7 +406,7 @@ builtinEffectExistsRest tag (e :: rest) =
 -- ---------------------------------------------------------------
 
 
-newtype HostSupport where
+record HostSupport where
   hsTag : String
   hsNative : String
 
@@ -701,7 +701,7 @@ export data IntrinsicOp(..) : Type where
 -- 内建 → 运行时符号是**类型关系**：名字写错=编译失败，不再靠 check 期的名字表比对。
 -- 每个内建直接持有契约符号，源码名由 `irRtContractSymText` 派生。
 -- | 内建声明：运行时符号、签名形状、interp 归约标签、可见性。
-export newtype Intrinsic where
+export record Intrinsic where
   -- | 运行时符号（契约符号；名字 = `irRtContractSymText`）。
   intrinsicSym : IrRtContractSym
   -- | 签名形状（`BuiltinTy`）。
@@ -874,7 +874,7 @@ export data FamilyRepr(..) : Type where
   FamReprBoxed : FamilyRepr
 
 -- | 一个 canonical 族：完整符号、固定构造子、运行时表示类别。
-export newtype CanonicalFamily where
+export record CanonicalFamily where
   cfName : String
   cfCtors : List String
   cfRepr : FamilyRepr
@@ -1061,12 +1061,7 @@ baseIntrinsics =
       (IPi "a" $ IPi "b" $ IFun IStr $ IFun IInt $ IFun (IVar "a") $ IVar "b")
       OpNone
       True,
-    Intrinsic
-      RtEffectHandleId
-      (IPi "u" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IFun (IVar "u") (IVar "a")) $ IFun (IVar "u") $ IVar "b")
-      OpNone
-      True,
-    -- 新锚点兼容：直接接收零参动作 `() ->{r} a`（旧 `prim_effectHandleId` 保留到后续锚点清理完成）。
+    -- handler 安装原语：直接接收零参动作 `() ->{r} a`。
     Intrinsic
       RtEffectHandleIdAction
       (IPiRow "r" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IActionRow "r" (IVar "a")) $ IVar "b")
@@ -1338,7 +1333,6 @@ effIntrinsicNames =
   [
     "prim_effectPerformId",
     "effectId",
-    "prim_effectHandleId",
     "prim_effectHandleIdAction",
     "prim_cleanupPush",
     "prim_cleanupPop"

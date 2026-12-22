@@ -34,7 +34,7 @@ import Test.Report
 import Test.Schedule
 
 -- | 一次运行的选择条件与执行开关。
-export newtype EngineOpts where
+export record EngineOpts where
   -- | 只跑这些 id（空 = 不过滤）。
   optsIds : List String
   -- | 只跑 id / tag 含这些子串的 case（空 = 不过滤）。
@@ -263,7 +263,7 @@ runBodyWith host env body =
 handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | MutOp :: r} (Bundle, Unit) )) )
 handleTest host env ref body =
   -- opH 内联成 lambda：direct-only lowering 需要直接看见子句体，不能传 partial handler。
-  handleEffectAtId
+  handleEffectRaw
     (EffLabel TestEnv)
     "test"
     (effectId "test")

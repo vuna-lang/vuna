@@ -15,7 +15,7 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
 -- | 用自举锚点编译、build、执行，并比较产物输出。
-export bootstrapBody : VEnv.Env -> Int -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
+export bootstrapBody : VEnv.Env -> Int -> String -> String -> String ->{HostOp, TEnv.TestEnv} Unit
 bootstrapBody env timeout caseName source expected =
   let
     outdir = Action.uniqueOutDir env caseName

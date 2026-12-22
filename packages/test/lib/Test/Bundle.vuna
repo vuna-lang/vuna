@@ -12,14 +12,14 @@ import Base.Data.Unit
 import Test.Expect
 
 -- | 一条结构化事件（`kind` 由事件词汇表决定，`payload` 是字符串化内容）。
-export newtype Event where
+export record Event where
   -- | 事件种类（例如 `stdout` / `diag` / `artifact`）。
   eventKind : String
   -- | 事件内容。
   eventData : String
 
 -- | 一个 case 的完整观测。
-export newtype Bundle where
+export record Bundle where
   -- | 结构化事件，按产生顺序。
   bundleEvents : List Event
   -- | 合并后的标准输出。
