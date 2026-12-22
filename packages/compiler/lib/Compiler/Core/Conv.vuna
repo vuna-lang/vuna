@@ -1148,8 +1148,6 @@ solveMetaFuel fuel defs sols depth m sp rhs =
                     Nothing => Compiler.Common.Check.bind (solveMetaFuel (fuel - 1) defs sols depth m [] (VMeta n [])) (\sols2 => convSpinesFuel (fuel - 1) defs sols2 depth sp sp2 (VMeta m sp) rhs)
               _ => solveMetaPattern (fuel - 1) defs sols depth m sp rhs
 
-export solveMetaNew : HashMap String Term -> Sols -> Int -> Int -> Value -> Check Sols
-solveMetaNew _defs sols depth m rhs = solveMetaEmpty sols depth m rhs
 
 export conv : HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
 conv a1 a2 a3 a4 a5 =
@@ -1161,29 +1159,6 @@ conv a1 a2 a3 a4 a5 =
         "conv-in: ${showTerm (quote a3 a4)} <> ${showTerm (quote a3 a5)} |v: ${showValueAt a3 a4} <> ${showValueAt a3 a5} @${a3}"
   in convFuel convFuelBase a1 a2 a3 a4 a5
 
-export convBoth : HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
-convBoth a1 a2 a3 a4 a5 = convBothFuel convFuelBase a1 a2 a3 a4 a5
-
-export convCaseAlts : HashMap String Term -> Sols -> Int -> List VCaseAlt -> List VCaseAlt -> Check Sols
-convCaseAlts a1 a2 a3 a4 a5 = convCaseAltsFuel convFuelBase [] a1 a2 a3 a4 a5
-
-export convOneAlt : HashMap String Term -> Sols -> Int -> VCaseAlt -> VCaseAlt -> Check Sols
-convOneAlt a1 a2 a3 a4 a5 = convOneAltFuel convFuelBase [] a1 a2 a3 a4 a5
-
-export convValueLists : HashMap String Term -> Sols -> Int -> List Value -> List Value -> Check Sols
-convValueLists a1 a2 a3 a4 a5 = convValueListsFuel convFuelBase a1 a2 a3 a4 a5
-
-export convNeutral : HashMap String Term -> Sols -> Int -> Neutral -> Neutral -> Value -> Value -> Check Sols
-convNeutral a1 a2 a3 a4 a5 a6 a7 = convNeutralFuel convFuelBase a1 a2 a3 a4 a5 a6 a7
-
-export convSpines : HashMap String Term -> Sols -> Int -> List Value -> List Value -> Value -> Value -> Check Sols
-convSpines a1 a2 a3 a4 a5 a6 a7 = convSpinesFuel convFuelBase a1 a2 a3 a4 a5 a6 a7
-
-export etaLeft : HashMap String Term -> Sols -> Int -> Value -> String -> Closure -> Check Sols
-etaLeft a1 a2 a3 a4 a5 a6 = etaLeftFuel convFuelBase a1 a2 a3 a4 a5 a6
-
-export etaRight : HashMap String Term -> Sols -> Int -> String -> Closure -> Value -> Check Sols
-etaRight a1 a2 a3 a4 a5 a6 = etaRightFuel convFuelBase a1 a2 a3 a4 a5 a6
 
 export solveMeta : HashMap String Term -> Sols -> Int -> Int -> List Value -> Value -> Check Sols
 solveMeta a1 a2 a3 a4 a5 a6 =

@@ -1057,8 +1057,6 @@ loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
 -- （决定同包/跨包导出可见性与 manifest 能力声明）。
 -- loadProject 返回 flatten 前的形态：包入口在模块表里，匿名入口的声明单独保存，
 -- 供分离编译使用。
-export loadProject : {r : Row} -> PackageContext -> String ->{FsOp | r} (Check Project)
-loadProject ctx entry = loadProjectWithPreloaded ctx entry []
 
 -- | 入口文件的内置宏 scope（`log!`）：basename 去掉 `.vuna`，取不到时退回包名。
 -- 模块文件的 scope 由 `moduleNameOf` 给出；入口的 scope 从路径取（模块名固定、
@@ -1131,9 +1129,6 @@ loadEntryClosure ctx rset entryModule allowApp preloaded imports implicit =
 export loadProjectWithPreloaded : {r : Row} -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
 loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode ctx entry preloaded
 
--- | 兼容入口：入口闭包本就不额外拉入导出面，与 `loadProjectWithPreloaded` 同义。
-export loadProjectWithPreloadedNoExports : {r : Row} -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
-loadProjectWithPreloadedNoExports ctx entry preloaded = loadProjectWithPreloadedMode ctx entry preloaded
 
 -- | 入口加载请求：入口文件路径 + 入口模块名（空串 = 匿名入口）。
 newtype EntryLoad where
@@ -1234,8 +1229,6 @@ loadProjectFromEntrySource ctx req preloaded =
       pure (ldErr1 (EntryFileNotFound req.elPath) req.elPath)
 
 -- 模块集合入口：按显式模块名加载闭包；允许的可见根由上下文决定。
-export loadProjectModules : {r : Row} -> PackageContext -> List String ->{FsOp | r} (Check Project)
-loadProjectModules ctx names = loadProjectModulesWithPreloaded ctx names []
 
 export loadProjectModulesWithPreloaded : {r : Row} -> PackageContext -> List String -> List Module ->{FsOp | r} (Check Project)
 loadProjectModulesWithPreloaded ctx names preloaded =
@@ -1269,8 +1262,6 @@ loadProjectModulesWithPreloadedMode allowApp ctx names preloaded =
 
 -- 入口以**源码字符串**给出（REPL 的表达式求值）：入口不落盘（import 仍按上下文的
 -- roots 从磁盘解析）；自动注入的 Prelude 与文件入口同规则（ad-hoc 单文件也自动注入）。
-export loadProjectSource : {r : Row} -> ParseMode -> PackageContext -> String -> String ->{FsOp | r} (Check Project)
-loadProjectSource mode ctx label source = loadProjectSourceWithPreloaded mode ctx label source []
 
 -- | 入口以源码字符串给出，依赖包模块可预置（零 parse）。解析模式由调用方显式给出。
 export loadProjectSourceWithPreloaded : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
@@ -1319,8 +1310,6 @@ loadProjectSourceWithPreloadedGo mode ctx label source preloaded =
 -- `resolveProject` 做名字解析；入口声明与入口 imports 都保持为空（调用方只需要逐模块
 -- 已解析的声明）。把模块的 imports 复制进入口会让 `resolveProjectKeeping` 在**没有声明**
 -- 的合成入口上再判一次 unused import，对模块文件里的每个 import 都产生误报。
-export loadModuleSource : {r : Row} -> ParseMode -> PackageContext -> String -> String ->{FsOp | r} (Check Project)
-loadModuleSource mode ctx label source = loadModuleSourceWithPreloaded mode ctx label source []
 
 -- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。解析模式由调用方显式给出。
 export loadModuleSourceWithPreloaded : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{FsOp | r} (Check Project)
@@ -1395,69 +1384,9 @@ loadNamedModuleSource mode ctx label name source preloaded =
 -- imports 不同，跨文件复用声明表会让 fmt 给 `::`/`+` 等打出错误的括号。
 -- 返回值同时带回更新后的模块表，供调用方继续复用。
 -- parse 读 lex 缓存 / 探测模块文件是宿主动作，外壳显式 `() ->{r} a`；声明表计算保持纯。
-export fixitiesForSourceIn : {r : Row} -> PackageContext -> List Module -> String -> String ->{FsOp | r} (Check (List Module, List FixityDecl))
-fixitiesForSourceIn ctx modules0 label source =
-  let
-    parsed = parseFileWithPathMode PmTool label source
-  in case parsed of
-      ErrC e => pure (ErrC e)
-      OkC parsedFile => fixitiesFromParsed ctx modules0 label (firstOf parsedFile)
 
--- | 同 `fixitiesForSourceIn`，但源码**已经**解析过（工具路径一次词法的产物）。
---
--- 工具（lint / index / doc）本来就要为规则或 docstring 解析一遍；再为 fixity 解析一遍是
--- 同一份源码的第二次完整语法分析。这里只做「加载 import 闭包的模块图 + 拼接声明表」。
-export fixitiesFromParsed : {r : Row} -> PackageContext -> List Module -> String -> SourceFile ->{FsOp | r} (Check (List Module, List FixityDecl))
-fixitiesFromParsed ctx modules0 label sf =
-  let
-    looked = fixitiesFromParsedCached ctx modules0 emptyParseCache label sf
-  in (discardParseCache looked)
-
--- | 内部：丢掉缓存，只留（模块表, 可见 fixity）。
-discardParseCache : Check (List Module, List FixityDecl, ParseCache) -> Check (List Module, List FixityDecl)
-discardParseCache (ErrC e) = ErrC e
-discardParseCache (OkC (modules, fixities, _cache)) = OkC (modules, fixities)
-
--- | 同 `fixitiesFromParsed`，但把模块源码的 parse 缓存穿过这次加载（并带回推进后的缓存）。
---
--- 跨包上下文 import 同一个模块时，模块图仍按上下文各建一份（导出表 / 可见性依赖上下文），
--- 但源文本只 parse 一次：调用方在多次调用之间串接同一份缓存即可。
-export fixitiesFromParsedCached : {r : Row} -> PackageContext -> List Module -> ParseCache -> String -> SourceFile ->{FsOp | r} (Check (List Module, List FixityDecl, ParseCache))
-fixitiesFromParsedCached ctx modules0 cache label (SourceFile imports0 fixities _macros decls exports reexports opacity) =
-  let
-    imports = namespaceImportsOf imports0 reexports
-    currentName =
-      case moduleIdentityOfPath (contextScanRoots ctx) label of
-        NamedModule name _ => name
-        AnonymousModule => ""
-    rset = rootSetFor ctx
-  in case validateImports label imports of
-    ErrC e => pure (ErrC e)
-    OkC _ =>
-      let
-        implicitR =
-          implicitImports (contextAllRoots ctx) (contextPackageName ctx) currentName imports
-      in case implicitR of
-          ErrC e => pure (ErrC e)
-          OkC implicit =>
-            let
-              modulesR = loadAllCached loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx label) modules0 cache [] (append imports implicit)
-            in (
-                  case modulesR of
-                    ErrC e => ErrC e
-                    OkC (modules, cache2) => OkC (modules, fixitiesVisibleFrom modules (append imports implicit) fixities, cache2)
-                )
 
 -- 单文件便捷入口（LSP formatting / fmt 探针）：不跨调用复用模块表。
-export fixitiesForSource : {r : Row} -> PackageContext -> String -> String ->{FsOp | r} (Check (List FixityDecl))
-fixitiesForSource ctx label source =
-  let
-    pairR = fixitiesForSourceIn ctx [] label source
-  in (
-        case pairR of
-          ErrC e => ErrC e
-          OkC p => OkC (secondOf p)
-      )
 
 -- | 解析结果：逐模块已解析（未 flatten）的声明、模块表，以及本次解析产生的
 -- warning（unused import）。warning 是显式字段：名字解析期不维护 used-set，
@@ -1470,8 +1399,6 @@ export newtype ResolvedProject(..) where
   rpEntryMain : Maybe String
 
 -- 返回逐模块已解析（未 flatten）的声明 + 本次解析产生的 warning（unused import）。
-export resolveProject : Project -> Check ResolvedProject
-resolveProject project = resolveProjectKeeping False [] project
 
 -- | 带 release 模式的解析入口（CLI 路径显式传入 `--release`）。
 export resolveProjectWith : Bool -> Project -> Check ResolvedProject

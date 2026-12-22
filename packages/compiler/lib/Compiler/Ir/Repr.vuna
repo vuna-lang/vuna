@@ -59,42 +59,6 @@ kcBump Kinds.KMissing c = { c | kcMissing = c.kcMissing + 1 }
 kcBump Kinds.KVar c = { c | kcVar = c.kcVar + 1 }
 kcBump Kinds.KSymbol c = { c | kcSymbol = c.kcSymbol + 1 }
 
--- | 所有栏之和。
-export kcTotal : KindCounts -> Int
-kcTotal c =
-  c.kcInt
-    + c.kcFloat + c.kcBool + c.kcStr + c.kcRef + c.kcOpaque + c.kcMissing + c.kcVar + c.kcSymbol
-
--- | 未知 = 四个未知类之和；`KVar` / `KSymbol` 也算未知（表示未定）。
-export kcUnknown : KindCounts -> Int
-kcUnknown c = c.kcOpaque + c.kcMissing + c.kcVar + c.kcSymbol
-
--- | 百分比；分母为 0 记 0。
-export kcPct : Int -> Int -> Int
-kcPct n d = if d <= 0 then 0 else (100 * n) / d
-
--- | 确定性计数文本（native / dump 共用口径）。
-export kcText : KindCounts -> String
-kcText c =
-  "total="
-    ++ strFromInt (kcTotal c)
-    ++ " int="
-    ++ strFromInt c.kcInt
-    ++ " float="
-    ++ strFromInt c.kcFloat
-    ++ " bool="
-    ++ strFromInt c.kcBool
-    ++ " str="
-    ++ strFromInt c.kcStr
-    ++ " ref="
-    ++ strFromInt c.kcRef
-    ++ " unknown="
-    ++ strFromInt (kcUnknown c)
-    ++ " (opaque="
-    ++ strFromInt c.kcOpaque
-    ++ " missing="
-    ++ strFromInt c.kcMissing
-    ++ " var=" ++ strFromInt c.kcVar ++ " symbol=" ++ strFromInt c.kcSymbol ++ ")"
 
 -- ---------------------------------------------------------------
 -- 分析结果
@@ -320,7 +284,3 @@ walkDefs : List IrTyDecl -> List IrDef -> List IrDef -> Repr
 walkDefs decls defs [] = rpEmpty
 walkDefs decls defs ((IrDef _ _ _ _ body _ _ _) :: rest) =
   rpAdd (walk decls defs [] (defBodyAsIr body)) (walkDefs decls defs rest)
-
--- | binder（槽）与值位置的 kind 分布。缺类型的 binder 按绑定点推断。
-export reprOfDefs : List IrTyDecl -> List IrDef -> Repr
-reprOfDefs decls defs = walkDefs decls defs defs

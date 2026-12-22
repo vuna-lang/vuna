@@ -148,20 +148,11 @@ nonzeroIntDivisor _ = False
 export irRtBridgesList : IrRtSym -> Bool
 irRtBridgesList sym = memName (irRtSymText sym) irRtBridgedNames
 
--- | 契约本体（Lowering 允许产出的符号；顺序 = `Ir.Sym` 声明顺序）。
-export irRtContract : List IrRtSym
-irRtContract = irRtContractSyms
 
 -- | 全部契约符号名（文档 / 测试 / 旧的按名表用）。
 export irRtNames : List String
 irRtNames = map irRtSymText irRtContractSyms
 
--- | 名字是否是契约符号（测试与按名输入用）。
-export irRtIsKnown : String -> Bool
-irRtIsKnown name =
-  case irRtSymOfText name of
-    Just s => irRtIsContractSym s
-    Nothing => False
 
 -- ---------------------------------------------------------------
 -- IR 项的符号引用（纯结构遍历）

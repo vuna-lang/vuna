@@ -84,9 +84,6 @@ dependentsOn key nodes = map gnKey (filter (dependsOn key) nodes)
 dependsOn : String -> GraphNode -> Bool
 dependsOn key n = isIfaceNode n && memName key n.gnDeps
 
--- | 优化 pass 节点：线性链（每个 pass 依赖前一个），key = `pass:<name>`。
-export passNodesOf : List PassSpec -> List GraphNode
-passNodesOf specs = passNodesGo Nothing specs
 
 passNodesGo : Maybe String -> List PassSpec -> List GraphNode
 passNodesGo _ [] = []
@@ -113,20 +110,6 @@ export newtype PlannedNode(..) where
   pnNode : GraphNode
   pnAction : NodeAction
 
--- | 按依赖层给出每个节点的动作；层内顺序保持输入顺序。`isHit` 由调用方提供
--- （接口对象存在 / clean 判定 / 已有 pass 产物），图本身不做 I/O。
-export planLayers : (String -> Bool) -> List GraphNode -> Check (List (List PlannedNode))
-planLayers isHit nodes =
-  case topoLayers gnKey gnDeps nodes of
-    ErrC e => ErrC e
-    OkC layers => OkC (map (map (planNode isHit)) layers)
-
-planNode : (String -> Bool) -> GraphNode -> PlannedNode
-planNode isHit n = PlannedNode n (if isHit n.gnKey then NodeHit else NodeRecompute)
-
--- | 计划摘要：命中 / 重算节点数。
-export planSummary : List (List PlannedNode) -> (Int, Int)
-planSummary layers = planSummaryGo layers 0 0
 
 planSummaryGo : List (List PlannedNode) -> Int -> Int -> (Int, Int)
 planSummaryGo [] hits misses = (hits, misses)

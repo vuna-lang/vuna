@@ -15,7 +15,6 @@
 
 import Base
 import Base.Data.List as List
-import Compiler.Common.Check
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Cst
 

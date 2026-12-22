@@ -16,8 +16,6 @@ import Compiler.Common.Intrinsics
 -- ---------------------------------------------------------------------------
 -- 类参数的 kind 推断（多参数 class 逐参数调用）：参数名被应用了 k 个实参就当
 -- `Type -> ... -> Type`（k 个箭头），从未被应用就是 `Type`。
-export classParamKindOf : String -> List (String, Expr) -> Term
-classParamKindOf pname methods = arityFun (methodMaxAppArity pname methods) (TType levelZero)
 
 -- class 方法（含约束前缀）里的应用次数：约束里的类参数应用也算（`m : D f => f a -> ...`
 -- 让 `f` 是 `Type -> Type`）。
@@ -35,9 +33,6 @@ export arityFun : Int -> Term -> Term
 arityFun n res =
   if n <= 0 then res else TPi "_" False Rig0 emptyRowTerm (TType levelZero) (arityFun (n - 1) res)
 
-methodMaxAppArity : String -> List (String, Expr) -> Int
-methodMaxAppArity pname methods =
-  maxIntList (map (\m => exprMaxAppArity pname (secondOf m)) methods)
 
 maxIntList : List Int -> Int
 maxIntList [] = 0
@@ -227,28 +222,10 @@ piBoundNames (EPi n implicit _ dom cod sp) = n :: piBoundNames cod
 piBoundNames _ = []
 
 -- 签名里的小写变量名（含点的限定名 / 投影不算候选）。
-export exprLowerVars : Expr -> List String
-exprLowerVars e = foldExpr addLowerName [] e
 
 -- 隐式量化的候选：小写名字里**不含点**的那些。含点的名字是类型位置的点号投影
 -- （`r.size`）或限定名，由 Loader 拆成投影 / canonical 名；漏到这里的含点名不能
 -- 当类型变量绑成隐式参数（否则拼错的 `r.nosuch` 会被静默接受）。
-addLowerName : List String -> Expr -> List String
-addLowerName acc (EVar n _) = if isLowerVarName n then n :: acc else acc
-addLowerName acc (EInt _ _) = acc
-addLowerName acc (EStr _ _) = acc
-addLowerName acc (EFloat _ _) = acc
-addLowerName acc (ELam _ _ _) = acc
-addLowerName acc (EApp _ _ _) = acc
-addLowerName acc (EPi _ _ _ _ _ _) = acc
-addLowerName acc (ELet _ _ _ _) = acc
-addLowerName acc (ECase _ _ _) = acc
-addLowerName acc (EIf _ _ _ _) = acc
-addLowerName acc (EField _ _ _) = acc
-addLowerName acc (ERecord _ _ _) = acc
-addLowerName acc (ERecUpdate _ _ _) = acc
-addLowerName acc (EDo _ _) = acc
-addLowerName acc (EInterp _ _) = acc
 
 dropPiBound : List String -> List String -> List String
 dropPiBound names [] = names
@@ -316,8 +293,6 @@ topQuantBanned defined = HashMap.ofNames (append defined dtBuiltinNames)
 -- banned 集按**模块作用域**计算——只排除「与签名同一模块里另有定义」的
 -- 名字。程序级 flatten 后模块边界落在名字的模块前缀（最后一段之前）上；入口文件的
 -- 顶层名没有前缀（空串）。跨模块同名小写名不再让签名里的类型变量被误当全局名。
-export bannedForModule : String -> List String -> HashMap String Bool
-bannedForModule sigName defined = topQuantBanned (filterNamesInModule sigName defined)
 
 filterNamesInModule : String -> List String -> List String
 filterNamesInModule sigName [] = []

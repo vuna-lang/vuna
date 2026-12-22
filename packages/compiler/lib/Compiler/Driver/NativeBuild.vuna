@@ -6,7 +6,6 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Ir.PassTable as PassTable
-import Compiler.Driver.Compile
 import Compiler.Driver.Target
 import Compiler.Frontend.Packages.Pkg
 import Base.Effect.Clock as EffClock
@@ -41,20 +40,3 @@ writeNativeToDirDebug ctx entry printResult outDir name debug =
         let
           _ = fsWriteFile "${outDir}/build.sh" $ nativeBuildScript name (firstOf p) debug
         in OkC $ length $ firstOf p
-
--- | 编译入口到 native 文件集、写 `build.sh` 并链接出 `bin/<name>`。
-export buildNativeToDir : {r : Row} -> PackageContext -> String -> Bool -> String -> String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
-buildNativeToDir ctx entry printResult outDir name =
-  buildNativeToDirDebug ctx entry printResult outDir name False
-
-export buildNativeToDirDebug : {r : Row} -> PackageContext -> String -> Bool -> String -> String -> Bool ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check Int)
-buildNativeToDirDebug ctx entry printResult outDir name debug =
-  let
-    compiled = writeNativeToDirDebug ctx entry printResult outDir name debug
-  in case compiled of
-      ErrC e => pure (ErrC e)
-      OkC _ =>
-        let
-          _ = ensureDirPath "${outDir}/bin"
-          code = childRunIn outDir ["sh", "build.sh"]
-        in if code == 0 then (OkC 0) else (err "native link failed: `sh build.sh` exited ${strFromInt code} in ${outDir}")

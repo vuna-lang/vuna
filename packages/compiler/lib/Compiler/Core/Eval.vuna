@@ -85,8 +85,6 @@ evalRecUpdFuel fuel base c tele idxs clo =
 
 -- 求值分支体时重新播种自己的预算：`fuel` 只数扫描了多少个分支，
 -- 不能再兼作分支体的求值深度。
-export evalArgTerms : List Value -> List (Term, Rig) -> List Value
-evalArgTerms env args = evalArgTermsFuel (length args + 1) env args
 
 evalArgTermsFuel : Int -> List Value -> List (Term, Rig) -> List Value
 evalArgTermsFuel fuel env args =
@@ -116,8 +114,6 @@ evalConValue c args =
 
 -- case 求值：命中构造子则把该构造子的实参绑进分支闭包，否则卡住。
 -- 构造子实参按「最近绑定在前」入环境（与 ctxBind 的 de Bruijn 约定一致）。
-export evalCase : Value -> List VCaseAlt -> Value
-evalCase scrut alts = evalCaseFuel (length alts + 1) scrut alts
 
 evalCaseFuel : Int -> Value -> List VCaseAlt -> Value
 evalCaseFuel fuel scrut alts =
@@ -400,8 +396,6 @@ natSatMul a b = if a <= 0 || b <= 0 then 0 else if a > natMax / b then natMax el
 natTruncSub : Int -> Int -> Int
 natTruncSub a b = if a <= b then 0 else a - b
 
-export natValue : Int -> Value
-natValue n = VNat (natClamp n)
 
 export natValueMaybe : Int -> Maybe Value
 natValueMaybe n = Just $ VNat $ natClamp n
@@ -631,9 +625,6 @@ boolPrim2 [a, b] f =
 boolPrim2 sp f = Nothing
 
 -- 零参 Prelude 常量：True/False 在 globals 里是 TGlobal，需要在求值时归约成 VBool。
-export primConst : List Value -> Value -> Maybe Value
-primConst [] v = Just v
-primConst sp v = Nothing
 
 export strPrim2 : List Value -> (String -> String -> Value) -> Maybe Value
 strPrim2 [a, b] f =
@@ -719,18 +710,6 @@ genericPrim2 [a, b] pred =
     Nothing => Nothing
 genericPrim2 sp pred = Nothing
 
-export strPrim3 : List Value -> (String -> String -> String -> Value) -> Maybe Value
-strPrim3 [a, b, c] f =
-  case asStr a of
-    Just x =>
-      case asStr b of
-        Just y =>
-          case asStr c of
-            Just z => Just (f x y z)
-            Nothing => Nothing
-        Nothing => Nothing
-    Nothing => Nothing
-strPrim3 sp f = Nothing
 
 -- 内建归约：唯一真源是 `Compiler.Common.Intrinsics` 的名字表 + 归约标签。
 -- 表查找是 O(1) 哈希（不再需要首字符预筛）。
@@ -1282,11 +1261,7 @@ quoteFuelWith rigs fuel depth v =
       VIf c th el => TIf (quoteFuelWith rigs (fuel - 1) depth c) (quoteFuelWith rigs (fuel - 1) depth (evalClosure th)) $ quoteFuelWith rigs (fuel - 1) depth $ evalClosure el
 
 -- 分支绑定子的 level 约定：第一个实参 level 最低（quote 后 index 最大）。
-export quoteCaseAlt : Int -> VCaseAlt -> CaseAlt
-quoteCaseAlt = quoteCaseAltWith noArgRigs
 
-export quoteCaseAltWith : ArgRigs -> Int -> VCaseAlt -> CaseAlt
-quoteCaseAltWith rigs depth alt = quoteCaseAltFuelWith rigs quoteFuelBound depth alt
 
 quoteCaseAltFuelWith : ArgRigs -> Int -> Int -> VCaseAlt -> CaseAlt
 quoteCaseAltFuelWith rigs fuel depth alt0 =
@@ -1301,8 +1276,6 @@ quoteCaseAltFuelWith rigs fuel depth alt0 =
           body = quoteFuelWith rigs (fuel - 1) (depth + n) (applyClosureBinder clo argVals)
         in CaseAlt name (bindersOfPairs binders) body
 
-export quoteArgValues : Int -> List Value -> List (Term, Rig)
-quoteArgValues depth vs = quoteArgValuesWith noArgRigs [] quoteFuelBound depth vs
 
 -- | 构造子 / 全局应用脊的实参：第 i 个位置读签名 Pi 前缀的第 i 个 rig（缺省 `RigOmega`）。
 quoteArgValuesWith : ArgRigs -> List Rig -> Int -> Int -> List Value -> List (Term, Rig)
@@ -1326,11 +1299,6 @@ applyClosureBinder (Closure env body) args = eval (append (reverse args) env) bo
 export freshVar : String -> Int -> Value
 freshVar name level = VNeutral (NVar name level [])
 
-export quoteNeutral : Int -> Neutral -> Term
-quoteNeutral = quoteNeutralWith noArgRigs
-
-export quoteNeutralWith : ArgRigs -> Int -> Neutral -> Term
-quoteNeutralWith rigs depth n = quoteNeutralFuelWith rigs quoteFuelBound depth n
 
 quoteNeutralFuelWith : ArgRigs -> Int -> Int -> Neutral -> Term
 quoteNeutralFuelWith rigs fuel depth n =
@@ -1387,41 +1355,6 @@ quoteSolvedWith rigs depth v =
     q = quoteWith rigs depth v
   in if hasNegativeVar q then Nothing else Just q
 
--- | 「已解且闭」的解内联（`quote 0` 后无自由变量、无负索引）：调用方只持有 list 解表时使用。
-export substSolvedMetas : List (Int, Value) -> Term -> Term
-substSolvedMetas = substSolvedMetasWith noArgRigs
-
-export substSolvedMetasWith : ArgRigs -> List (Int, Value) -> Term -> Term
-substSolvedMetasWith rigs sols t = substMetas (closedSolvedWith rigs sols) 0 t
-
-closedSolvedWith : ArgRigs -> List (Int, Value) -> Int -> Int -> Maybe Term
-closedSolvedWith rigs sols _ m =
-  case metaLookupList m sols of
-    Nothing => Nothing
-    Just v =>
-      let
-        q = quoteWith rigs 0 v
-      in if hasNegativeVar q || hasFreeTermVar 0 q then Nothing else Just q
-
--- | 按**给定深度** quote 解：在定义体的 binder 上下文里内联时用（与表版同一策略）。
-export substSolvedMetasAt : Int -> List (Int, Value) -> Term -> Term
-substSolvedMetasAt = substSolvedMetasAtWith noArgRigs
-
-export substSolvedMetasAtWith : ArgRigs -> Int -> List (Int, Value) -> Term -> Term
-substSolvedMetasAtWith rigs d [] t = t
-substSolvedMetasAtWith rigs d sols t = substMetas (atSolvedWith rigs sols) d t
-
-export substSolvedMetasAtGo : Int -> List (Int, Value) -> Term -> Term
-substSolvedMetasAtGo = substSolvedMetasAtGoWith noArgRigs
-
-export substSolvedMetasAtGoWith : ArgRigs -> Int -> List (Int, Value) -> Term -> Term
-substSolvedMetasAtGoWith rigs depth sols t = substMetas (atSolvedWith rigs sols) depth t
-
-atSolvedWith : ArgRigs -> List (Int, Value) -> Int -> Int -> Maybe Term
-atSolvedWith rigs sols depth m =
-  case metaLookupList m sols of
-    Nothing => Nothing
-    Just v => quoteSolvedWith rigs depth v
 
 isNilList : List a -> Bool
 isNilList [] = True
@@ -1471,29 +1404,16 @@ normalizeFuelBound = 262144
 export normalize : HashMap String Term -> Sols -> Int -> Value -> Value
 normalize a1 a2 a3 a4 = normalizeFuel a3 a1 a2 a3 a4
 
-export normalizeCase : HashMap String Term -> Sols -> Int -> Value -> List VCaseAlt -> Value
-normalizeCase a1 a2 a3 a4 a5 = normalizeCaseFuel a3 a1 a2 a3 a4 a5
-
-export normalizeNeutral : HashMap String Term -> Sols -> Int -> Neutral -> Value
-normalizeNeutral a1 a2 a3 a4 = normalizeNeutralFuel a3 a1 a2 a3 a4
-
-export normalizeIf : HashMap String Term -> Sols -> Int -> Value -> Closure -> Closure -> Value
-normalizeIf a1 a2 a3 a4 a5 a6 = normalizeIfFuel a3 a1 a2 a3 a4 a5 a6
 
 -- 已解元变量的**深度感知**内联（接口摘要 zonk 与字典提升共用的唯一入口）。
 -- `depth` 是 `?m` 出现点的 binder 深度：解是 level 形态的 Value，必须按出现点深度 quote，
 -- 否则 binder 下的解会得到错位的 de Bruijn 索引（按深度 0 quote 整项会产生
 -- `TVar "b" (-1)` 这类越界索引；`lookupEnv` 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder）。
 -- 策略（`quoteSolvedWith`）与遍历（`Core.Term.substMetas*`）都不在这里重复实现。
-export substSolvedMetasAtTbl : HashMap Int Value -> Int -> Term -> Term
-substSolvedMetasAtTbl = substSolvedMetasAtTblWith noArgRigs
 
 export substSolvedMetasAtTblWith : ArgRigs -> HashMap Int Value -> Int -> Term -> Term
 substSolvedMetasAtTblWith rigs sols depth t = substMetas (tblSolvedWith rigs sols) depth t
 
--- | 固定 fuel 的入口：不想为每次调用派生 `termSize` 的热路径（`Elab.Meta.zonkTerm`）用它。
-export substSolvedMetasAtTblFuel : Int -> HashMap Int Value -> Int -> Term -> Term
-substSolvedMetasAtTblFuel = substSolvedMetasAtTblFuelWith noArgRigs
 
 export substSolvedMetasAtTblFuelWith : ArgRigs -> Int -> HashMap Int Value -> Int -> Term -> Term
 substSolvedMetasAtTblFuelWith rigs fuel sols depth t =

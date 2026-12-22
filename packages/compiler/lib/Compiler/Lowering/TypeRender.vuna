@@ -675,8 +675,6 @@ effArityPeelTy n (TPi _ _ rig row dom cod) =
     let n2 = if rigIsErased rig then n else n + 1 in Just n2
 effArityPeelTy _ _ = Nothing
 
-export effArityOfTy : Term -> Maybe Int
-effArityOfTy ty = effArityPeelTy 0 ty
 
 peelIrFuns : Int -> Maybe IrTy -> Maybe IrTy
 peelIrFuns n Nothing = Nothing

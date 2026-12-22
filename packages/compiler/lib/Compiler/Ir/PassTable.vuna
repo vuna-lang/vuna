@@ -79,12 +79,6 @@ export newtype OptConfig(..) where
 export defaultOptConfig : OptConfig
 defaultOptConfig = OptConfig Opt2 16 64 600 128 32 8 64 4
 
--- | 按级别给出预算配置；O2 就是既有阈值。
-export optConfigOf : OptLevel -> OptConfig
-optConfigOf Opt0 = OptConfig Opt0 0 0 0 0 0 0 0 0
-optConfigOf Opt1 = OptConfig Opt1 16 64 200 128 32 8 64 1
-optConfigOf Opt2 = defaultOptConfig
-optConfigOf Opt3 = OptConfig Opt3 24 96 1000 192 48 12 96 4
 
 -- | 一个优化步骤的元数据。`psCheckBefore` / `psCheckAfter` / `psDump` 是给驱动的声明，
 -- 不把函数放进记录（不同层的返回类型不同，记录保持可比较、可测试的纯数据）。
@@ -237,50 +231,6 @@ nativeCacheSlots = PassSpec "native.cache-slots" "native" "fold" PsFunc PcModule
 export nativeDispatch : PassSpec
 nativeDispatch = PassSpec "native.dispatch" "native" "fold" PsFunc PcModule False False True
 
-export nativePasses : List PassSpec
-nativePasses =
-  [
-    nativeDirect,
-    nativeIrSimplify,
-    nativeSpecialize,
-    nativeLsr,
-    nativeInline,
-    nativeInlineAgain,
-    nativeDevirt,
-    nativeLetFloat,
-    nativeCse,
-    nativeInlineTail,
-    nativeSimplify,
-    nativeIrSimplifyAgain,
-    nativeMergeTailIf,
-    nativeAlias,
-    nativeFoldNatSums,
-    nativeFoldAffine,
-    nativePrune,
-    nativeAliasAgain,
-    nativeFloatLets,
-    nativeReach,
-    nativeParams,
-    nativeValidate,
-    nativeEmit,
-    nativeInit,
-    nativePeephole,
-    nativeDeadSlots,
-    nativeRegs,
-    nativeCleanup,
-    nativeFoldSlotRoundTrips,
-    nativeHoistLoopConsts,
-    nativeSetcc,
-    nativeCacheSlots,
-    nativeDispatch
-  ]
-
--- | 全部 pass 名字（供 `--only` 校验与观测词汇表使用）。
-export allPassNames : List String
-allPassNames = map psNameOf nativePasses
-
-psNameOf : PassSpec -> String
-psNameOf spec = spec.psName
 
 -- | 按名字查表。
 export findPass : String -> List PassSpec -> Maybe PassSpec

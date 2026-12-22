@@ -51,46 +51,6 @@ export data IrKind(..) : Type where
   -- | 运行时符号的结果 kind 没有登记。
   KSymbol : IrKind
 
-export irKindText : IrKind -> String
-irKindText KInt = "int"
-irKindText KFloat = "float"
-irKindText KBool = "bool"
-irKindText KStr = "str"
-irKindText KRef = "ref"
-irKindText KOpaque = "unknown:opaque"
-irKindText KMissing = "unknown:missing"
-irKindText KVar = "unknown:var"
-irKindText KSymbol = "unknown:symbol"
-
--- | 所有后端都按未装箱标量表示、不进堆的 kind（`KInt` / `KBool`）。
---   `KFloat` 不在这里：native 目前把 Float 装箱在堆上，属于各后端自己的表示决策，
---   不能写进共享判据。
-export irKindIsScalar : IrKind -> Bool
-irKindIsScalar KInt = True
-irKindIsScalar KBool = True
-irKindIsScalar _ = False
-
--- | 数值族（整数 / 浮点 / 布尔）：语义上可参与算术与比较。
-export irKindIsNumeric : IrKind -> Bool
-irKindIsNumeric KInt = True
-irKindIsNumeric KFloat = True
-irKindIsNumeric KBool = True
-irKindIsNumeric _ = False
-
--- | 是否是**确定**的 kind（不是四个未知类）。
-export irKindIsKnown : IrKind -> Bool
-irKindIsKnown KInt = True
-irKindIsKnown KFloat = True
-irKindIsKnown KBool = True
-irKindIsKnown KStr = True
-irKindIsKnown KRef = True
-irKindIsKnown _ = False
-
--- | 是否一定是堆值（两端同表示：字符串与引用）。
-export irKindIsHeap : IrKind -> Bool
-irKindIsHeap KStr = True
-irKindIsHeap KRef = True
-irKindIsHeap _ = False
 
 export irKindIsMissing : IrKind -> Bool
 irKindIsMissing KMissing = True
@@ -99,10 +59,6 @@ irKindIsMissing _ = False
 -- ---------------------------------------------------------------
 -- 类型 → kind
 -- ---------------------------------------------------------------
--- | 剥掉 `n` 层 `IrTyFun`，返回 `(定义域表, 余域)`；形状不是恰好 `n` 元函数时
---   `Nothing`（调用方据此保守处理，而不是猜）。
-export irTyFunSplit : Int -> Maybe IrTy -> Maybe (List IrTy, IrTy)
-irTyFunSplit n mty = irTyFunSplitGo n mty []
 
 irTyFunSplitGo : Int -> Maybe IrTy -> List IrTy -> Maybe (List IrTy, IrTy)
 irTyFunSplitGo n mty acc =
@@ -177,25 +133,6 @@ export data IrRtKind(..) : Type where
   RtKUnknown : IrRtKind
 deriving (Enumerate)
 
-export irRtKindText : IrRtKind -> String
-irRtKindText RtKInt = "int"
-irRtKindText RtKUnit = "unit"
-irRtKindText RtKBool = "bool"
-irRtKindText RtKFloat = "float"
-irRtKindText RtKRef = "ref"
-irRtKindText RtKDependent = "unknown:var"
-irRtKindText RtKUnknown = "unknown:symbol"
-
--- | 运行时符号的结果 kind → 运行时类型槽：能给确定的就写成确定类型，堆引用写成
---   `IrTyBoxed`（类型不可命名但表示确定为堆值），随实参/元素而定的落 `IrTyOpaque`。
-export irRtKindToTy : IrRtKind -> IrTy
-irRtKindToTy RtKInt = IrTyInt
-irRtKindToTy RtKUnit = IrTyInt
-irRtKindToTy RtKBool = IrTyBool
-irRtKindToTy RtKFloat = IrTyFloat
-irRtKindToTy RtKRef = IrTyBoxed
-irRtKindToTy RtKDependent = IrTyOpaque
-irRtKindToTy RtKUnknown = IrTyOpaque
 
 -- | 运行时符号的结果 kind → 值 kind（后端按统一口径选表示用）。
 export irRtKindToValue : IrRtKind -> IrKind
@@ -413,15 +350,6 @@ irRtKindOfMachine RtIrDHandleInline = RtKUnknown
 -- ---------------------------------------------------------------
 -- binder / 值位置的 kind
 -- ---------------------------------------------------------------
--- | binder 的 kind：声明类型优先；缺类型时用绑定点的推断值。
-export irBinderKind : List IrTyDecl -> Maybe IrKind -> IrBinder -> IrKind
-irBinderKind decls fallback b =
-  case irKindOfTy decls b.irBinderTy of
-    KMissing =>
-      case fallback of
-        Just k => k
-        Nothing => KMissing
-    k => k
 
 -- | 按 binder 身份（稳定 id）查环境；名字只是渲染，不承担身份。
 export irKindEnvLookup : Int -> List (Int, IrKind) -> Maybe IrKind

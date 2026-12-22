@@ -33,9 +33,6 @@ export newtype DocTable(..) where
 export docForDecl : DocTable -> String -> String
 docForDecl table name = lookupPair name (docTableDecls table)
 
--- | 查 `data` / `record` / `class` 成员（构造子 / 字段 / 方法）的 docstring；没有 doc 时返回空串。
-export docForMember : DocTable -> String -> String -> String
-docForMember table parent name = lookupPair "${parent}\t${name}" (docTableMembers table)
 
 -- | 内部：在 `(键, 值)` 表里取第一个匹配键的值；没有匹配时为空串。
 lookupPair : String -> List (String, String) -> String

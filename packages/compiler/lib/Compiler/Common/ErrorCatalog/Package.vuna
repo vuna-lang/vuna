@@ -192,9 +192,6 @@ pkgCodeOf (IdentityMismatch _ _) = PKG_IdentityMismatch
 pkgCodeOf (ProvenanceMismatch _ _) = PKG_ProvenanceMismatch
 pkgCodeOf (DuplicatePackageName _ _ _) = PKG_DuplicatePackageName
 
--- | 诊断码派生：pkgCode。
-export pkgCode : {n : Nat} -> PkgError n -> String
-pkgCode e = pkgCodeText (pkgCodeOf e)
 
 -- ---------------------------------------------------------------
 -- 模板（按码给出，占位符 `<0>`/`<1>`）
@@ -363,9 +360,6 @@ pkgNoLoc e args = ErrC $ withAbsent NsPackageGraph $ pkgMsg e args
 export pkgNoLoc1 : PkgError 1 -> String -> Check a
 pkgNoLoc1 e a0 = pkgNoLoc e [a0]
 
--- | 诊断域实现：Compiler.Common.ErrorCatalog.Package.pkgAt0（目录/模板见 diagnostics.md）。
-export pkgAt0 : String -> Int -> PkgError 0 -> Check a
-pkgAt0 path line e = pkgAt path line e []
 
 -- | 诊断域实现：Compiler.Common.ErrorCatalog.Package.pkgAt1（目录/模板见 diagnostics.md）。
 export pkgAt1 : String -> Int -> PkgError 1 -> String -> Check a
@@ -383,9 +377,6 @@ pkgPath0 path e = pkgPath path e []
 export pkgPath1 : String -> PkgError 1 -> String -> Check a
 pkgPath1 path e a0 = pkgPath path e [a0]
 
--- | 诊断域实现：Compiler.Common.ErrorCatalog.Package.pkgPath2（目录/模板见 diagnostics.md）。
-export pkgPath2 : String -> PkgError 2 -> String -> String -> Check a
-pkgPath2 path e a0 a1 = pkgPath path e [a0, a1]
 
 -- | 诊断域实现：Compiler.Common.ErrorCatalog.Package.pkgInvalid（目录/模板见 diagnostics.md）。
 export pkgInvalid : String -> Check a

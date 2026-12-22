@@ -109,13 +109,6 @@ multiToExprWith reach table clauses =
               in Compiler.Common.Check.bind (buildColumnExpr table clauses names (firstPatSpan clauses) $ coverageFuelFor $ matrixOf clauses) (\body => OkC (wrapLambdas names body))
           )
 
--- | 每个子句必须匹配到前面子句没覆盖的值。
---   语法层已经挡掉「被单条前置子句蕴含」（`PS_ClauseShadowed`），这里补**并集**覆盖
---   （`True` / `False` 之后再来 `_`）。只有 `CoverProved` 才报不可达；
---   `CoverUnknown`（索引族 / 未知族 / 重载构造子 / 燃料耗尽）不能证明不可达，不报。
---   列数不一致的组（`where` / `let` 允许少模式的 catch-all）不判。
-export checkReachable : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> Check Bool
-checkReachable table clauses = checkReachableWith Nothing table clauses
 
 export checkReachableWith : Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> Check Bool
 checkReachableWith reach table clauses =

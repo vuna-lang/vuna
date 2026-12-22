@@ -346,9 +346,6 @@ hostClassRuntimeNames (HostAbort key impl) = [key, impl]
 export builtinEffects : List BuiltinEffect
 builtinEffects = map builtinEffectOf allValues
 
--- | 全部内建效应标签，顺序同 `builtinEffects`；测试与文档从枚举派生，不再手写清单。
-export builtinEffectTags : List String
-builtinEffectTags = map builtinEffectTag allValues
 
 -- | 标签对应的 `runXHost` 实现名；不是内建宿主效应时返回空串。
 export builtinEffectImplOf : String -> String
@@ -368,9 +365,6 @@ builtinEffectErrorRunHostOfRest tag [] = ""
 builtinEffectErrorRunHostOfRest tag (e :: rest) =
   if e.beTag == tag then e.beErrorImpl else builtinEffectErrorRunHostOfRest tag rest
 
--- | entry 预装项（`runXHost` / `runXErrorHost`）的接入方式；不认识的实现名返回 Nothing。
-export hostClassOf : String -> Maybe HostClass
-hostClassOf name = hostClassOfRest name builtinEffects
 
 hostClassOfRest : String -> List BuiltinEffect -> Maybe HostClass
 hostClassOfRest name [] = Nothing
@@ -382,10 +376,6 @@ hostClassOfRest name (e :: rest) =
   else
     hostClassOfRest name rest
 
--- | `performEffect` 的 key → 直连方式（`HostDirect` / `HostAbort` 都带 key；正常与失败收口
---   两列都查）。
-export hostClassOfSendKey : String -> Maybe HostClass
-hostClassOfSendKey key = hostClassOfSendKeyRest key builtinEffects
 
 hostClassOfSendKeyRest : String -> List BuiltinEffect -> Maybe HostClass
 hostClassOfSendKeyRest key [] = Nothing
@@ -414,23 +404,7 @@ builtinEffectExistsRest tag (e :: rest) =
 -- ---------------------------------------------------------------
 -- 内建宿主能力矩阵：标签 × 后端
 -- ---------------------------------------------------------------
--- | 产品后端名（构建只支持 native）。
-export hostTargetNames : List String
-hostTargetNames = ["native"]
 
--- | 内建宿主标签在 native 目标上的实现程度。
---
--- `full` = 标签下全部 op 都有宿主实现；`partial` = 至少一条 op 缺实现；
--- `none` = 没有这个家族的宿主实现。未知标签 / 未知后端一律 `none`。
---
--- 证据（改表时必须同步核对）：`Target.Native.Runtime.hostLeafGroups` 覆盖
--- fs / clock / process / env，没有 stdin。
-export hostSupportOf : String -> String -> String
-hostSupportOf target tag = pickHostSupport target (findHostSupport tag hostSupportTable)
-
--- | 某个后端上不可依赖（非 `full`）的标签子集，保持输入顺序（含 `partial`）。
-export unsupportedHostTags : String -> List String -> List String
-unsupportedHostTags target tags = filter (\t => hostSupportOf target t /= "full") tags
 
 newtype HostSupport where
   hsTag : String
@@ -439,26 +413,11 @@ newtype HostSupport where
 unknownHostSupport : HostSupport
 unknownHostSupport = HostSupport "" "none"
 
--- | 标签 → native 实现程度。
-hostSupportTable : List HostSupport
-hostSupportTable =
-  [
-    HostSupport "Base.Effect.Console.ConsoleOp" "full",
-    HostSupport "Base.Effect.Fs.FsOp" "full",
-    HostSupport "Base.Effect.Clock.ClockOp" "full",
-    HostSupport "Base.Effect.Env.EnvOp" "full",
-    HostSupport "Base.Effect.Process.ProcessOp" "full",
-    HostSupport "Base.Effect.Stdin.StdinOp" "full",
-    HostSupport "Base.Effect.Tty.TtyOp" "full"
-  ]
 
 findHostSupport : String -> List HostSupport -> HostSupport
 findHostSupport tag [] = unknownHostSupport
 findHostSupport tag (s :: rest) = if s.hsTag == tag then s else findHostSupport tag rest
 
-pickHostSupport : String -> HostSupport -> String
-pickHostSupport "native" s = s.hsNative
-pickHostSupport _ s = "none"
 
 -- | 默认实例 `perform` 降级目标：`Base.Effect.Kernel.performEffect`。
 export effPerformEffectName : String
@@ -476,9 +435,6 @@ effHandleEffectName = langItemText LiActionHandleEffectName
 export effHandleEffectTaggedName : String
 effHandleEffectTaggedName = langItemText LiActionHandleEffectTaggedName
 
--- | 库级通用 handler 原语：`Base.Effect.Kernel.handleEffectRaw`（opH 类型不被签名约束）。
-export effHandleEffectRawName : String
-effHandleEffectRawName = langItemText LiActionHandleEffectRawName
 
 -- | 带实例 tag 的行条目类型：`Base.Effect.Kernel.EffTagged`。
 export effTaggedName : String
@@ -579,7 +535,6 @@ obsSpanBeginIntrinsicName = "@vuna@obs@spanBegin"
 -- | 动作跨度结束：`token -> 0`。
 export obsSpanEndIntrinsicName : String
 obsSpanEndIntrinsicName = "@vuna@obs@spanEnd"
-
 
 
 -- | `assert`：debug-only 断言（release 构建拒绝）。

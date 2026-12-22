@@ -201,42 +201,13 @@ deriving (Eq, Enumerate)
 metricKindTags : List MetricKindTag
 metricKindTags = allValues
 
-data ExportItemTag : Type where
-  ExportItemTagBare : ExportItemTag
-  ExportItemTagTypeAll : ExportItemTag
-  ExportItemTagTypeSome : ExportItemTag
-  ExportItemTagModule : ExportItemTag
-  ExportItemTagNamespace : ExportItemTag
-deriving (Eq, Enumerate)
 
-exportItemTags : List ExportItemTag
-exportItemTags = allValues
 
-data ExportMembersTag : Type where
-  ExportMembersTagNone : ExportMembersTag
-  ExportMembersTagAll : ExportMembersTag
-  ExportMembersTagOnly : ExportMembersTag
-deriving (Eq, Enumerate)
 
-exportMembersTags : List ExportMembersTag
-exportMembersTags = allValues
 
-data ExportSpecTag : Type where
-  ExportSpecTagValue : ExportSpecTag
-  ExportSpecTagType : ExportSpecTag
-deriving (Eq, Enumerate)
 
-exportSpecTags : List ExportSpecTag
-exportSpecTags = allValues
 
-data OpacityTag : Type where
-  OpacityTagOpaque : OpacityTag
-  OpacityTagTransparent : OpacityTag
-  OpacityTagAbstract : OpacityTag
-deriving (Eq, Enumerate)
 
-opacityTags : List OpacityTag
-opacityTags = allValues
 
 -- ---------------------------------------------------------------
 -- 编码（累积器风格：`encX x acc` 把 x 的分片前插到 acc）
@@ -1062,82 +1033,6 @@ decDeclsItems fuel n bytes acc =
       Nothing => Nothing
       Just (x, b1) => decDeclsItems (fuel - 1) (n - 1) b1 (x :: acc)
 
--- | 整串解析 `Pat`：用串长当 fuel，并要求恰好消费完。
-export decPatComplete : String -> Maybe Pat
-decPatComplete s =
-  case decPat (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `Expr`：用串长当 fuel，并要求恰好消费完。
-export decExprComplete : String -> Maybe Expr
-decExprComplete s =
-  case decExpr (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `Decl`：用串长当 fuel，并要求恰好消费完。
-export decDeclComplete : String -> Maybe Decl
-decDeclComplete s =
-  case decDecl (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `Qty`：用串长当 fuel，并要求恰好消费完。
-export decQtyComplete : String -> Maybe Qty
-decQtyComplete s =
-  case decQty (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `InterpPart`：用串长当 fuel，并要求恰好消费完。
-export decInterpPartComplete : String -> Maybe InterpPart
-decInterpPartComplete s =
-  case decInterpPart (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `DoStmt`：用串长当 fuel，并要求恰好消费完。
-export decDoStmtComplete : String -> Maybe DoStmt
-decDoStmtComplete s =
-  case decDoStmt (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `Ctor`：用串长当 fuel，并要求恰好消费完。
-export decCtorComplete : String -> Maybe Ctor
-decCtorComplete s =
-  case decCtor (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `FieldDecl`：用串长当 fuel，并要求恰好消费完。
-export decFieldComplete : String -> Maybe FieldDecl
-decFieldComplete s =
-  case decField (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `ClassParam`：用串长当 fuel，并要求恰好消费完。
-export decClassParamComplete : String -> Maybe ClassParam
-decClassParamComplete s =
-  case decClassParam (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析 `ClassMethod`：用串长当 fuel，并要求恰好消费完。
-export decClassMethodComplete : String -> Maybe ClassMethod
-decClassMethodComplete s =
-  case decClassMethod (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
--- | 整串解析声明表（`decDecls` 的 roundtrip 入口）。
-export decDeclsComplete : String -> Maybe (List Decl)
-decDeclsComplete s =
-  case decDecls (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
 
 -- ---------------------------------------------------------------
 -- 载荷层：整文件 `SourceFile`
@@ -1146,39 +1041,7 @@ decDeclsComplete s =
 -- span 不参与编码（`dec*` 只能还原 `noSpan`），与 hash 输入口径一致；因此它不能当
 -- 缓存载荷——命中时诊断位置会全变 `:0:0`。parse 一律从源文本 lex。
 --
--- | `ExportItem`：重导出的一条导出项；tag 来自 `exportItemTags`。
-export encExportItem : ExportItem -> List String -> List String
-encExportItem (XBare name _) acc = encTagAt exportItemTags ExportItemTagBare (encStr name acc)
-encExportItem (XTypeAll name _) acc = encTagAt exportItemTags ExportItemTagTypeAll (encStr name acc)
-encExportItem (XTypeSome name members _) acc =
-  encTagAt exportItemTags ExportItemTagTypeSome $ encStr name $ encList encStr members acc
-encExportItem (XModule name _) acc = encTagAt exportItemTags ExportItemTagModule (encStr name acc)
-encExportItem (XNamespace name alias _) acc =
-  encTagAt exportItemTags ExportItemTagNamespace $ encStr name $ encMaybe encStr alias acc
 
-encExportMembers : ExportMembers -> List String -> List String
-encExportMembers EMNone acc = encTagAt exportMembersTags ExportMembersTagNone acc
-encExportMembers EMAll acc = encTagAt exportMembersTags ExportMembersTagAll acc
-encExportMembers (EMOnly members) acc =
-  encTagAt exportMembersTags ExportMembersTagOnly (encList encStr members acc)
-
-encExportSpec : ExportSpec -> List String -> List String
-encExportSpec (ESValue name _) acc = encTagAt exportSpecTags ExportSpecTagValue (encStr name acc)
-encExportSpec (ESType name members _) acc =
-  encTagAt exportSpecTags ExportSpecTagType $ encStr name $ encExportMembers members acc
-
-encOpacity : Opacity -> List String -> List String
-encOpacity OpacityOpaque acc = encTagAt opacityTags OpacityTagOpaque acc
-encOpacity OpacityTransparent acc = encTagAt opacityTags OpacityTagTransparent acc
-encOpacity OpacityAbstract acc = encTagAt opacityTags OpacityTagAbstract acc
-
-encOpacitySpec : OpacitySpec -> List String -> List String
-encOpacitySpec o acc = encStr o.opacityName (encOpacity o.opacityKind acc)
-
--- | `SourceFile`：imports / fixity / 宏 / 顶层声明 / 导出修饰。
-export encSourceFile : SourceFile -> List String -> List String
-encSourceFile f acc =
-  encList encImport f.sourceFileImports $ encList encFixity f.sourceFileFixities $ encList encMacroDecl f.sourceFileMacros $ encList encDecl f.sourceFileDecls $ encList encExportSpec f.sourceFileExports $ encList encExportItem f.sourceFileReexports $ encList encOpacitySpec f.sourceFileOpacity acc
 
 -- `Import` / `FixityDecl` 的规范编码与解码也在这里（iface 哈希输入侧），是本仓库的
 -- 唯一实现；`Canonical.Elab` 侧的接口哈希直接复用这里的定义，所以本模块不能反过来
@@ -1196,69 +1059,6 @@ encFixity f acc = encStr f.fixityOp $ encInt f.fixityLevel $ encInt f.fixityAsso
 export encMacroDecl : MacroDecl -> List String -> List String
 encMacroDecl m acc = encStr m.macroName $ encList encStr m.macroParams $ encExpr m.macroBody acc
 
--- | 解析 `ExportItem`：tag 落回 `exportItemTags` 再穷尽匹配。
-export decExportItem : Int -> Cur -> Maybe (ExportItem, Cur)
-decExportItem fuel c =
-  if fuel <= 0 then
-    Nothing
-  else
-    thenPair (decTag fuel c) (
-        \tag, b1 =>
-          case tagOfIndex exportItemTags tag of
-            Nothing => Nothing
-            Just ExportItemTagBare => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XBare n noNodeRef, b2))
-            Just ExportItemTagTypeAll => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XTypeAll n noNodeRef, b2))
-            Just ExportItemTagTypeSome => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decList decStr (fuel - 1) b2) (\ms, b3 => Just (XTypeSome n ms noNodeRef, b3)))
-            Just ExportItemTagModule => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (XModule n noNodeRef, b2))
-            Just ExportItemTagNamespace => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decMaybe decStr (fuel - 1) b2) (\alias, b3 => Just (XNamespace n alias noNodeRef, b3)))
-      )
-
-decExportMembers : Int -> Cur -> Maybe (ExportMembers, Cur)
-decExportMembers fuel c =
-  if fuel <= 0 then
-    Nothing
-  else
-    thenPair (decTag fuel c) (
-        \tag, b1 =>
-          case tagOfIndex exportMembersTags tag of
-            Nothing => Nothing
-            Just ExportMembersTagNone => Just (EMNone, b1)
-            Just ExportMembersTagAll => Just (EMAll, b1)
-            Just ExportMembersTagOnly => thenPair (decList decStr (fuel - 1) b1) (\ms, b2 => Just (EMOnly ms, b2))
-      )
-
-decExportSpec : Int -> Cur -> Maybe (ExportSpec, Cur)
-decExportSpec fuel c =
-  if fuel <= 0 then
-    Nothing
-  else
-    thenPair (decTag fuel c) (
-        \tag, b1 =>
-          case tagOfIndex exportSpecTags tag of
-            Nothing => Nothing
-            Just ExportSpecTagValue => thenPair (decStr (fuel - 1) b1) (\n, b2 => Just (ESValue n noSpan, b2))
-            Just ExportSpecTagType => thenPair (decStr (fuel - 1) b1) (\n, b2 => thenPair (decExportMembers (fuel - 1) b2) (\ms, b3 => Just (ESType n ms noSpan, b3)))
-      )
-
-decOpacity : Int -> Cur -> Maybe (Opacity, Cur)
-decOpacity fuel c =
-  if fuel <= 0 then
-    Nothing
-  else
-    thenPair (decTag fuel c) (
-        \tag, b1 =>
-          case tagOfIndex opacityTags tag of
-            Nothing => Nothing
-            Just OpacityTagOpaque => Just (OpacityOpaque, b1)
-            Just OpacityTagTransparent => Just (OpacityTransparent, b1)
-            Just OpacityTagAbstract => Just (OpacityAbstract, b1)
-      )
-
-decOpacitySpec : Int -> Cur -> Maybe (OpacitySpec, Cur)
-decOpacitySpec fuel c =
-  thenPair
-    (decStr (fuel - 1) c)
-    (\name, b1 => thenPair (decOpacity (fuel - 1) b1) (\kind, b2 => Just (OpacitySpec name kind noSpan, b2)))
 
 -- | 解析 `Import`。
 export decImport : Int -> Cur -> Maybe (Import, Cur)
@@ -1280,16 +1080,3 @@ decMacroDecl fuel c =
   thenPair
     (decStr (fuel - 1) c)
     (\name, b1 => thenPair (decList decStr (fuel - 1) b1) (\params, b2 => thenPair (decExpr (fuel - 1) b2) (\body, b3 => Just (MacroDecl name params body noNodeRef, b3))))
-
--- | 整串解析 `SourceFile`（AST 缓存载荷入口）：要求恰好消费完。
-export decSourceFileComplete : String -> Maybe SourceFile
-decSourceFileComplete s =
-  case decSourceFileGo (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (v, rest) => if curAtEnd rest then Just v else Nothing
-
-decSourceFileGo : Int -> Cur -> Maybe (SourceFile, Cur)
-decSourceFileGo fuel c =
-  thenPair
-    (decList decImport (fuel - 1) c)
-    (\imports, b1 => thenPair (decList decFixity (fuel - 1) b1) (\fixities, b2 => thenPair (decList decMacroDecl (fuel - 1) b2) (\macros, b3 => thenPair (decList decDecl (fuel - 1) b3) (\decls, b4 => thenPair (decList decExportSpec (fuel - 1) b4) (\exports, b5 => thenPair (decList decExportItem (fuel - 1) b5) (\reexports, b6 => thenPair (decList decOpacitySpec (fuel - 1) b6) (\opacity, b7 => Just (SourceFile imports fixities macros decls exports reexports opacity, b7))))))))

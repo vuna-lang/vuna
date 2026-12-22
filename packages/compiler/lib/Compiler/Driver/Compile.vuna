@@ -75,13 +75,6 @@ export newtype CheckScopes(..) where
 export checkScopesLib : CheckScopes
 checkScopesLib = CheckScopes True False False Nothing
 
--- | 入口面。
-export checkScopesApp : CheckScopes
-checkScopesApp = CheckScopes False True False Nothing
-
--- | 测试面。
-export checkScopesTests : CheckScopes
-checkScopesTests = CheckScopes False False True Nothing
 
 -- | 库面 + 入口（仓内测试引擎的包级 check 沿用旧口径）。
 export checkScopesLibApp : CheckScopes
@@ -1101,9 +1094,6 @@ collectClean dirty0 cands =
 modNameIn : List String -> ClosureMod -> Bool
 modNameIn names m = memName m.cmName names
 
--- | 同 `ownCleanInfo`，闭包由调用方传入（复用摘要路径的那次扫描）。
-export ownCleanModulesWith : {r : Row} -> PackageContext -> List ClosureMod ->{FsOp, EnvOp, ProcessOp | r} (Maybe (List ElabUnit))
-ownCleanModulesWith ctx mods = ownCleanInfoWith ctx mods
 
 -- | 干净模块预置的可见根：`TargetModules` 只认 lib 面；入口与 app 模块面还要本包 `apps/` 根。
 targetCleanRoots : PackageContext -> CheckTarget -> List Root

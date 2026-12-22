@@ -80,9 +80,6 @@ ldCodeOf (ModuleNotFound _ _) = LD_ModuleNotFound
 ldCodeOf (ModuleNotExported _ _) = LD_ModuleNotExported
 ldCodeOf LayerViolation = LD_LayerViolation
 
--- | 诊断码派生：ldCode。
-export ldCode : {n : Nat} -> LdError n -> String
-ldCode e = ldCodeText (ldCodeOf e)
 
 -- ---------------------------------------------------------------
 -- 模板（按码给出，占位符 `<0>`/`<1>`）
@@ -125,9 +122,6 @@ ldMsg e args =
 export ldErr : {n : Nat} -> LdError n -> Vec.Vec n String -> Check a
 ldErr e args = ErrC (ldMsg e args)
 
--- | 零元加载诊断（`Check` 里直接是 `ErrC`）。
-export ldErr0 : LdError 0 -> Check a
-ldErr0 e = ldErr e []
 
 -- | 一元加载诊断（实参填 `<0>`）。
 export ldErr1 : LdError 1 -> String -> Check a

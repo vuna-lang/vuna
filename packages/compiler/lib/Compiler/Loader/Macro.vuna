@@ -59,9 +59,6 @@ export newtype MacroEnv(..) where
   macroEnvEntry : MacroTable
   macroEnvModules : List (String, MacroTable)
 
-export emptyMacroEnv : MacroEnv
--- | 空展开环境。
-emptyMacroEnv = MacroEnv emptyMacroTable []
 
 export tableForSite : MacroEnv -> String -> Maybe MacroTable
 -- | 按展开点取可见表（空模块名 = 入口）。

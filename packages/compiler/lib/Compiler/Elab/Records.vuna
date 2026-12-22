@@ -300,8 +300,6 @@ prepareDeclsWith auxDecls decls0 =
 -- （`checkType` / `checkAppUnderType`），所以「类型名与构造子同名」不冲突
 -- （`data Pair where Pair : ...` 本身也被支持）；派生 `Show` 因此输出 `(Point 1 2)`
 -- 而不是泄漏内部名 `(MkPoint 1 2)`。
-ctorName : String -> String
-ctorName dname = dname
 
 desugarExpr : List (String, List String) -> Expr -> Check Expr
 desugarExpr a1 a2 = desugarExprFuel (exprBudget 512 a2) a1 a2

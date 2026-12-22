@@ -455,10 +455,3 @@ decTermTag TagProjAt fuel b1 =
           case decTerm (fuel - 1) b3 of
             Nothing => Nothing
             Just (fieldTy, b4) => Just (TProjAt base offset fieldTy, b4)
-
--- | 解析整串（要求恰好消费完）：roundtrip 测试入口。
-export decTermComplete : String -> Maybe Term
-decTermComplete s =
-  case decTerm (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (t, rest) => if curAtEnd rest then Just t else Nothing

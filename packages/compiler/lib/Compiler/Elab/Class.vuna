@@ -222,9 +222,6 @@ methodProjType tname params pKinds methodTy =
 -- `rigs` 是方法显式参数各自的 multiplicity（从方法签名逐 binder 取，`piBinderRig` 判据与
 -- 实例方法体一致）。**lambda 链与应用点必须用同一份 rigs**：擦除位既不生成运行时形参、也不传
 -- 实参——两侧都跳过，才能与由 `checkDef` 生成的实例方法体（同样按 rig 跳过擦除位）严格对齐。
-export projectionBody : String -> Int -> List Rig -> Int -> Int -> Term
-projectionBody ctor fieldIdx rigs nFields nParams =
-  projectionBodyOpaque False ctor fieldIdx rigs nFields nParams
 
 -- 字典字段（= 方法类型）在运行时不可表示时，字典构造子的字段落不透明槽位（`IrTyOpaque`）。
 -- 源码 case 由 `Elab.Term.Impl.opaqueBranchIndices` 给分支 binder 的每个使用点包表现层 cast；
@@ -258,9 +255,6 @@ projectionParamNames : Int -> List String
 projectionParamNames n = if n == 1 then ["_p"] else map (\i => "_p${i}") (range 0 n)
 
 -- 投影定义表：每个方法一条 `m = <投影定义体>`；字段号从父类字段之后开始。
-export projectionDefs : String -> Int -> List (String, Expr) -> List Term -> Int -> List (String, Term)
-projectionDefs tname nParams methods fieldTys nFields =
-  projectionDefsOpaque (map (\_ => False) fieldTys) tname nParams methods fieldTys nFields
 
 -- 按 `opaqueFields`（与方法同序）决定每个投影体是否给字典字段变量包 cast。
 projectionDefsOpaque : List Bool -> String -> Int -> List (String, Expr) -> List Term -> Int -> List (String, Term)
@@ -278,9 +272,6 @@ flagAt : Int -> List Bool -> Bool
 flagAt i [] = False
 flagAt i (b :: rest) = if i <= 0 then b else flagAt (i - 1) rest
 
-export projectionDefsGo : String -> Int -> List (String, Expr) -> List Term -> Int -> Int -> List (String, Term)
-projectionDefsGo ctor nParams methods fieldTys idx nFields =
-  projectionDefsOpaqueGo (map (\_ => False) fieldTys) ctor nParams methods fieldTys idx nFields
 
 -- 实例落点静态检查（孤儿实例）。
 --
@@ -982,8 +973,6 @@ elabInstanceMethodIn : List (String, Term) -> Ctx -> Ec -> Term -> List (List Pa
 elabInstanceMethodIn globals ctx ec mty clauses =
   elabFunDefIn globals ctx ec clauses (evalCtx ctx mty) (clauseSpanOf clauses)
 
-export elabInstanceMethod : List (String, Term) -> Ec -> Term -> List (List Pat, Expr) -> Check (Term, Ec)
-elabInstanceMethod globals ec mty clauses = elabInstanceMethodIn globals emptyCtx ec mty clauses
 
 -- ---------------------------------------------------------------
 -- 实例 context 的字典消解
@@ -1428,8 +1417,6 @@ injectDictGo defName dName appPos depth t =
 injectBudgetFor : Term -> Int
 injectBudgetFor t = 64 + 4 * termSize t
 
-altBudgetFor : CaseAlt -> Int
-altBudgetFor (CaseAlt _ bs body) = injectBudgetFor body + length bs
 
 injectDictGoFuel : Int -> String -> String -> Int -> Int -> Term -> Term
 injectDictGoFuel fuel defName dName appPos depth t =
@@ -1471,9 +1458,6 @@ injectDictGoFuel fuel defName dName appPos depth t =
       TBool _ => t
       TFloat _ => t
 
-export injectAltGo : String -> String -> Int -> Int -> CaseAlt -> CaseAlt
-injectAltGo defName dName appPos depth alt =
-  injectAltGoFuel (altBudgetFor alt) defName dName appPos depth alt
 
 injectAltGoFuel : Int -> String -> String -> Int -> Int -> CaseAlt -> CaseAlt
 injectAltGoFuel fuel defName dName appPos depth alt =
@@ -1483,9 +1467,6 @@ injectAltGoFuel fuel defName dName appPos depth alt =
     case alt of
       CaseAlt n bs b => CaseAlt n bs (injectDictGoFuel (fuel - 1) defName dName appPos (depth + length bs) b)
 
-export rewriteTaggedSpine : String -> String -> Int -> Int -> String -> List (Term, Rig) -> Term
-rewriteTaggedSpine defName dName appPos depth g args =
-  rewriteTaggedSpineFuel (64 + 4 * spineSize args) defName dName appPos depth g args
 
 spineSize : List (Term, Rig) -> Int
 spineSize [] = 0
@@ -1616,8 +1597,6 @@ elabClassesGo (d :: rest) globals ec ds gs cs ps =
     )
 
 -- 逐条精化 instance：定义体进 Ec 的 defs（实例表），头类型进 globals。
-export elabInstances : List (Decl, Span) -> List DtClass -> List DtData -> List (String, Term) -> Ec -> Check (List (String, Term), Ec)
-elabInstances decls classes datas globals ec = elabInstancesGo decls classes datas globals ec []
 
 export elabInstancesGo : List (Decl, Span) -> List DtClass -> List DtData -> List (String, Term) -> Ec -> List (String, Term) -> Check (List (String, Term), Ec)
 elabInstancesGo [] classes datas globals ec acc = OkC (reverse acc, ec)
@@ -1671,8 +1650,6 @@ checkDefIn globals ctx0 ec pats body expected sp =
           (term, ec1) => OkC (term, ecSetDirectRows (ecSetDirect ec1 keep) keepRows)
     )
 
-export checkDef : List (String, Term) -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
-checkDef globals ec pats body expected sp = checkDefIn globals emptyCtx ec pats body expected sp
 
 -- 显式约束的隐式字典 binder：自动绑定（不消耗 pattern）、绑成 `TLam Rig1`，body 经 `localDictLookup` 命中声明假设。
 bindDictBinderFuel : Int -> List (String, Term) -> Ctx -> Ec -> Rig -> String -> Value -> Closure -> List Pat -> Expr -> Span -> Check (Term, Ec)
@@ -1957,11 +1934,3 @@ elabFunDef globals ec clauses expected sp = elabFunDefIn globals emptyCtx ec cla
 
 export checkBinders : List (String, Term) -> Ctx -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
 checkBinders a1 a2 a3 a4 a5 a6 a7 = checkBindersFuel 512 a1 a2 a3 a4 a5 a6 a7
-
-export bindIndexBinder : List (String, Term) -> Ctx -> Ec -> Rig -> String -> Value -> Closure -> List Pat -> Expr -> Span -> Check (Term, Ec)
-bindIndexBinder a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 =
-  bindIndexBinderFuel 512 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10
-
-export bindOnePattern : List (String, Term) -> Ctx -> Ec -> Rig -> String -> List Pat -> Expr -> Value -> Closure -> Span -> Span -> Check (Term, Ec)
-bindOnePattern a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 =
-  bindOnePatternFuel 512 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11

@@ -119,17 +119,11 @@ export rootLayers : Root -> List Layer
 rootLayers root = root.rootLayerRules
 
 -- rootName 的别名（Loader/CLI 侧更常用的叫法）。
-export rootPackage : Root -> String
-rootPackage root = rootName root
 
 -- 上下文包名：ad-hoc 为空串；Loader 用它判同包可见性与效果内建。
 export contextPackageOf : PackageContext -> Maybe Package
 contextPackageOf ctx = ctx.contextPackage
 
--- | 只替换包名。编译器提供的内建模块属于被服务模块的包（`Base.*` → `base`），
--- 不是当前编译单元；归属错了会破坏跨包可见性与接口身份。
-export contextWithPackageName : String -> PackageContext -> PackageContext
-contextWithPackageName pkg ctx = { ctx | contextPackageName = pkg }
 
 -- | 上下文身份：包目录 + 各模块根（目录 + 模块名前缀）。普通包上下文与测试上下文的
 -- `contextDir` 相同，但 roots 不同（测试上下文多一个 `<pkg>/tests`）；缓存 / 分组键必须用
@@ -701,8 +695,6 @@ export newtype Workspace(..) where
   workspaceRoot : Maybe Package
   workspaceMembers : List Package
 
-export workspaceRootOf : Workspace -> Maybe Package
-workspaceRootOf workspace = workspace.workspaceRoot
 
 export workspaceMembersOf : Workspace -> List Package
 workspaceMembersOf workspace = workspace.workspaceMembers
@@ -968,18 +960,6 @@ filterAppEntries (Just name) entries = filter (appEntryMatches name) entries
 appEntryMatches : String -> AppEntry -> Bool
 appEntryMatches name entry = entry.appEntryName == name || entry.appEntryBin == name
 
--- | 按 `--app-name` 选入口：匹配 app 名或产物名；不存在时报错并列出可选 app。
-export selectAppEntries : Maybe String -> List AppEntry -> Check (List AppEntry)
-selectAppEntries Nothing entries = OkC entries
-selectAppEntries (Just name) entries =
-  let
-    picked = filterAppEntries (Just name) entries
-  in if length picked > 0 then
-    OkC picked
-  else
-    let
-      detail = "no such app: ${name} (apps: ${join "," (map appEntryName entries)})"
-    in pkgNoLoc1 (Invalid detail) detail
 
 -- | 包的入口集合：manifest `[apps]` 的声明；没有 `[apps]` 时只有隐式默认 app。
 -- 默认 app 的入口模块 = `apps/` 根下的 `Apps.Main`。
@@ -1095,10 +1075,6 @@ contextSelfAppRoots ctx =
 export contextScanRoots : PackageContext -> List Root
 contextScanRoots ctx = append (contextAllRoots ctx) (contextSelfAppRoots ctx)
 
--- | 编译器提供的内建模块用的最小上下文：只有模块根，没有包对象 / app 根。
--- 包名固定为 `prelude`（`Prelude` 的声明身份），隐式导入由调用方关闭。
-export contextForBuiltin : List Root -> PackageContext
-contextForBuiltin roots = PackageContext "" Nothing roots [] "prelude" False
 
 -- | `apps/`（入口）上下文：lib 根 + `[app-dependencies]` 的根；本包 `apps/` 根由 loader 追加。
 export packageAppContext : {r : Row} -> Package ->{FsOp, EnvOp | r} (Check PackageContext)
@@ -1152,15 +1128,6 @@ findManifestDirMaybe startDir =
 
 -- `findManifestDir` 保留给 fmt / index 这类「向上找 workspace 根」的工具；
 -- 包上下文一律走 `contextForFile` / `contextForDir`。
-export findManifestDir : {r : Row} -> String ->{FsOp | r} (Check String)
-findManifestDir startDir =
-  let
-    found = findManifestDirMaybe startDir
-  in (
-        case found of
-          Just dir => OkC dir
-          Nothing => pkgNoLoc (NoManifestUpward (normalizePath startDir)) [normalizePath startDir]
-      )
 
 -- ---------------------------------------------------------------- 内置包定位
 -- Prelude / Base / Test 只由随编译器安装的 vuna home 决定（home 由可执行文件位置向上查
@@ -1205,14 +1172,10 @@ locateBuiltin name =
     _ => pure $ pkgInvalid "unknown bundled package: ${name}"
 
 -- 内置包的目录探测是动作（零参顶层值会在模块初始化时求值），调用方传 Unit 触发。
-export locatePrelude : {r : Row} -> (u : Unit) ->{FsOp, EnvOp | r} (Check String)
-locatePrelude _ = locateBuiltin "vuna-prelude"
 
 export locateBase : {r : Row} -> (u : Unit) ->{FsOp, EnvOp | r} (Check String)
 locateBase _ = locateBuiltin "vuna-base"
 
-export locateTest : {r : Row} -> (u : Unit) ->{FsOp, EnvOp | r} (Check String)
-locateTest _ = locateBuiltin "vuna-test"
 
 -- 加载某个包自动注入的内置依赖（按 builtinDepsFor 固定顺序）。
 loadBuiltinDeps : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String ->{FsOp, EnvOp, MutOp | r} (Check (List Package))

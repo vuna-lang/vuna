@@ -874,8 +874,6 @@ dirResult : String -> String
 dirResult dir = if dir == "" then "/" else dir
 
 -- 依赖路径的相对解析基础：manifest 目录 + 相对路径（与 `Pkg.joinPath` 同一归一化口径）。
-export resolveManifestPath : Manifest -> String -> String
-resolveManifestPath manifest rel = joinPath (manifestDir manifest.manifestPath) rel
 
 -- | `[diagnostics].lang`：只接受 en/zh。
 validateDiagLang : String -> Maybe String -> Check Int

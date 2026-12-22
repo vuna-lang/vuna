@@ -57,11 +57,6 @@ irDefAliasStep d =
           IrNatCase _ _ _ _ _ => Nothing
           IrConcatMany _ => Nothing
 
--- | 沿零参别名链解析到终点：`IrAliasRt`（运行时叶子），或 `IrAliasGlobal` 指向一个
--- **有参**定义。链上任何一跳不是别名（CAF）就返回 `Nothing`，调用方回退「求值成
--- 闭包再应用」。`fuel` 防环，命中自身环同样返回 `Nothing`。
-export irAliasTargetOf : Int -> List IrDef -> String -> Maybe IrRtAlias
-irAliasTargetOf fuel defs name = irAliasGo fuel defs name name
 
 irAliasGo : Int -> List IrDef -> String -> String -> Maybe IrRtAlias
 irAliasGo fuel defs name origin =

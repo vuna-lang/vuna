@@ -87,21 +87,6 @@ nativeStackPadBytes k = if k - k / 2 * 2 == 1 then 8 else 0
 export nativeTailRoomBytes : Int -> Int
 nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
 
--- | 内存基址 -> 帧内字节偏移（帧头 / 帧槽 / 走栈实参 / 调用者引用）；非帧地址给 `Nothing`。
---   活跃性 / 寄存器提升 / 结构与产物校验都从这里取槽偏移，不再各自匹配 `OpMem Rbp off`。
-export nativeMemRefOff : MemRef -> Maybe Int
-nativeMemRefOff (SlotRef sid) = Just (slotFrameOff sid)
-nativeMemRefOff (RawSlotRef sid) = Just (slotFrameOff sid)
-nativeMemRefOff HdrRef = Just nativeDescriptorOff
-nativeMemRefOff (ArgRef slot) = Just (nativeStackArgSlotOff slot)
-nativeMemRefOff SavedRbpRef = Just 0
-nativeMemRefOff RetAddrRef = Just 8
-nativeMemRefOff (PtrRef _ _) = Nothing
-
--- | 操作数是帧内地址时返回 rbp 相对偏移；其它基址（对象指针、`rip`）给 `Nothing`。
-export nativeFrameOffOf : Operand -> Maybe Int
-nativeFrameOffOf (OpMem m) = nativeMemRefOff m
-nativeFrameOffOf _ = Nothing
 
 -- | 操作数是否是帧槽访问（发射器句柄或手写固定布局的裸槽）。
 export frameSlotOffOf : Operand -> Maybe Int

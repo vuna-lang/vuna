@@ -75,16 +75,6 @@ export newtype LwEnv where
   -- | 本程序的入口绑定全名（`Apps.Main.main` / 匿名入口的 `main`；"" = 没有入口）。
   lwEntryMain : String
 
--- | 定义体的 Core 项（未擦除前；delta 展开 / 字典字段内联用）。
-export lwDefBodyOf : String -> LwEnv -> Maybe Term
-lwDefBodyOf name env =
-  case HashMap.lookup name env.lwDefTbl of
-    Just d => dtDefBody d
-    Nothing => Nothing
-
--- | 顶层名（含 class 选择子）的类型项：动作返回函数的 token ABI 用它判定。
-export lwGlobalTyOf : String -> LwEnv -> Maybe Term
-lwGlobalTyOf name env = HashMap.lookup name env.lwGlobals
 
 export lwEnvShared : LwEnv -> IrShared
 lwEnvShared (LwEnv shared datas datatbl typs uinfo recs ctors opqs unboxed hasList defs origDefs tbl bodies runtimeTbl globals facts unit _entryMain) =
