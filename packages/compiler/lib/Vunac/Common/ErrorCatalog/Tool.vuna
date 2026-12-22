@@ -1,4 +1,4 @@
--- | TOOL_ 域：工具命令（CLI / 插件）错误的目录项与模板。
+-- | TOOL_ 域：工具命令（CLI）错误的目录项与模板。
 -- Vunac.Common.ErrorCatalog.Tool：TOOL_ 域的**目录真源**（code + 模板 + 说明）。
 -- 抛出入门 `err` 在 `Vunac.Common.Diagnostic`；消息是命令自己的完整文本，模板只做占位。
 

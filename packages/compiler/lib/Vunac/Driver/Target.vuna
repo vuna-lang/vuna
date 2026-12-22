@@ -1,10 +1,10 @@
--- | 目标后端驱动：检查 + Lowering 之后，把 IR 交给后端。
--- 当前只有进程内 native 后端；不接受外部后端插件二进制。
+-- | 目标后端驱动：检查 + Lowering 之后，把 IR 交给进程内 native 后端。
 
 import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Vunac.Common.Check
+import Vunac.Common.Capabilities
 import Vunac.Common.Diagnostic
 import Vunac.Common.ErrorCatalog.Codegen
 import Vunac.Common.Loc
@@ -27,7 +27,6 @@ import Vuna.Ir.Validate
 import Vuna.Target.Native.Model as NativeModel
 import Vuna.Target.Native.Module as NativeModule
 import Vuna.Target.Native.Render as NativeRender
-import Vuna.Target.Native.Plugin as NativePlugin
 import Vuna.Target.Native.UnitCache
 import Base.Effect.Clock as EffClock
 import Base.Effect.Env as EffEnv
@@ -141,7 +140,16 @@ emitNativeProgram level ctx program printResult outDir debug =
           in let
             _ = writeNativeFiles outDir files
             _ = writeNativeCachesEff ctx mods files mod.npUnitWrites
-          in (OkC (map firstOf files, NativePlugin.entryCapabilityWarnings "native" program))
+          in (OkC (map firstOf files, entryCapabilityWarnings "native" program))
+
+-- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦
+-- 执行就 trap（不可用家族在 IR 校验阶段已被拒，这里是行级后备）。能力表与告警构造在
+-- `Vunac.Common.Capabilities`。
+entryCapabilityWarnings : String -> IrProgram -> List Diagnostic
+entryCapabilityWarnings target program =
+  case program.irProgUnit.irUnitEntry of
+    Nothing => []
+    Just entry => rowCapabilityWarnings target entry.irEntryRowTags
 
 -- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
 readNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod ->{FsOp, EnvOp | r} (List (String, NativeUnitCache))

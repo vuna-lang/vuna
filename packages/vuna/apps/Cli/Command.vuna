@@ -1,7 +1,7 @@
 -- | 命令面数据模型：分组、flag 形态、命令元数据与表查询。
 --
--- 纯数据 + 纯函数，不依赖工具实现、编译器内部或任何效应。编译器、产品入口与插件共用
--- 同一套类型：帮助渲染、flag 校验、describe 协议都从它派生，命令元数据因此只有一种表示。
+-- 纯数据 + 纯函数，不依赖工具实现、编译器内部或任何效应。帮助渲染与 flag 校验
+-- 都从它派生，命令元数据因此只有一种表示。
 
 import Base
 import Base.Data.List as List
@@ -21,6 +21,7 @@ export data Group(..) : Type where
   GMeta : Group
   -- | 开发/维护（默认只列出入口一行）。
   GDev : Group
+deriving (Eq)
 
 -- | 一节的标题（顺序由帮助渲染固定）。
 export groupTitle : Group -> String
@@ -30,24 +31,6 @@ groupTitle GDeps = "依赖与缓存"
 groupTitle GService = "交互与服务"
 groupTitle GMeta = "帮助与版本"
 groupTitle GDev = "开发与维护"
-
--- | 分组的协议名（describe 用；与本地化标题分开，避免把展示文本当标识）。
-export groupName : Group -> String
-groupName GCore = "core"
-groupName GInspect = "inspect"
-groupName GDeps = "deps"
-groupName GService = "service"
-groupName GMeta = "meta"
-groupName GDev = "dev"
-
-export groupOf : String -> Maybe Group
-groupOf "core" = Just GCore
-groupOf "inspect" = Just GInspect
-groupOf "deps" = Just GDeps
-groupOf "service" = Just GService
-groupOf "meta" = Just GMeta
-groupOf "dev" = Just GDev
-groupOf _ = Nothing
 
 -- | 一个 flag 的形态：开关、取单值、取可重复值。
 export data ArgSpec(..) : Type where
@@ -63,19 +46,6 @@ export specName : ArgSpec -> String
 specName (BoolFlag name) = name
 specName (ValueFlag name) = name
 specName (MultiValueFlag name) = name
-
--- | flag 形态的协议名（describe 用）。
-export specKind : ArgSpec -> String
-specKind (BoolFlag _) = "bool"
-specKind (ValueFlag _) = "value"
-specKind (MultiValueFlag _) = "multi"
-
--- | 协议名 + flag 名 → 形态；不认识的给 `Nothing`。
-export specOfKind : String -> String -> Maybe ArgSpec
-specOfKind "bool" name = Just (BoolFlag name)
-specOfKind "value" name = Just (ValueFlag name)
-specOfKind "multi" name = Just (MultiValueFlag name)
-specOfKind _ name = Nothing
 
 -- | 一个 flag 的帮助条目：解析形态 + 取值占位（开关为空串）+ 一行说明。
 export newtype FlagDoc(..) where
@@ -102,8 +72,6 @@ export newtype Cmd(..) where
   cmdNotes : List String
   -- | 是否出现在总览里（子命令只在 `vuna help <父>` 里列）。
   cmdInOverview : Bool
-  -- | flag 与帮助由另一实现提供（帮助渲染另行处理）。
-  cmdDelegated : Bool
 
 -- | 内部：开关类 flag。
 export boolFlag : String -> String -> FlagDoc
@@ -118,23 +86,19 @@ export multiFlag : String -> String -> String -> FlagDoc
 multiFlag name meta help = FlagDoc (MultiValueFlag name) meta help
 
 -- | 内部：构造一条命令。
-export mkCmd : List String -> Group -> String -> String -> List FlagDoc -> List String -> Bool -> Bool -> Cmd
-mkCmd path group summary synopsis flags notes overview delegated =
-  Cmd path group summary synopsis flags notes overview delegated
+export mkCmd : List String -> Group -> String -> String -> List FlagDoc -> List String -> Bool -> Cmd
+mkCmd path group summary synopsis flags notes overview =
+  Cmd path group summary synopsis flags notes overview
 
 -- | 内部：构造一条不接线的子命令（帮助里有、总览里不列）。
 export subCmd : List String -> Group -> String -> String -> List FlagDoc -> List String -> Cmd
 subCmd path group summary synopsis flags notes =
-  mkCmd path group summary synopsis flags notes False False
+  mkCmd path group summary synopsis flags notes False
 
 -- | 内部：构造一条总览里的命令。
 export topCmd : List String -> Group -> String -> String -> List FlagDoc -> List String -> Cmd
 topCmd path group summary synopsis flags notes =
-  mkCmd path group summary synopsis flags notes True False
-
--- | 内部：构造一条由其它实现解析 flag 的命令。
-export delegatedCmd : List String -> Group -> String -> String -> Cmd
-delegatedCmd path group summary synopsis = mkCmd path group summary synopsis [] [] True True
+  mkCmd path group summary synopsis flags notes True
 
 -- | 表查询：按路径精确查找。
 export findCmdIn : List String -> List Cmd -> Maybe Cmd

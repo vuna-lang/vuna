@@ -1,6 +1,6 @@
 # vuna home 布局：数据固定在 `lib/vuna/`，二进制在 `bin/` 或 `libexec/vuna/`。
 #
-# 每个输出（bundle、插件、stage 编译器、anchor 解包）都装同一份 `lib/vuna/`：
+# 每个输出（bundle、stage 编译器、anchor 解包）都装同一份 `lib/vuna/`：
 #
 #   lib/vuna/layout                     # 布局标记与版本（编译器的 home 搜索锚点）
 #   lib/vuna/packages/{prelude,base,test}/ # 随编译器分发的内置库源码
