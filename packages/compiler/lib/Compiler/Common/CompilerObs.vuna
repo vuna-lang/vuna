@@ -2,7 +2,7 @@
 --
 -- 编译期关闭路径保持与运行时原语一致的形态：关闭时直接返回 0 / 直接调用 `f 0`。
 --
--- BOOTSTRAP-TODO(0.1.0-alpha.24): 当前锚点（alpha.23）的 firstPartyPackages 只认旧包名，
+-- BOOTSTRAP-TODO(0.1.0-alpha.25): 当前锚点（alpha.24）的 firstPartyPackages 只认旧包名，
 -- 包名改为 `compiler` 后编译器源码不能直接引用 `@vuna@obs@*` 隐藏原语；本版暂将观测
 -- 退化为 no-op。锚点升级到包含 `compiler` 第一方包名的版本后，恢复直调
 -- `@vuna@obs@*` 原语（连同逐定义 span 的 `spanLab` label），并删除本兼容块。
