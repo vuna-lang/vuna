@@ -3442,7 +3442,9 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending rows =
                                       splitPending = splitPendingOffsets explicitIdx pending
                                       matching = firstOf splitPending
                                       remainingPending = secondOf splitPending
-                                      rows2 = addRowValue row rows
+                                      -- 零参动作 `() ->{r} a` 的 Unit 形参就是动作 thunk 自身的隐藏参数：
+                                      -- 应用到 `()` 即执行动作并直接得到结果，不能再把行包回动作类型。
+                                      rows2 = if isUnitTypeValueIn dom then rows else addRowValue row rows
                                     in Vunac.Common.Check.bind (resolvePendingOffsetGoals ec1 ctx dom aTerm sp matching) (
                                         \ec2 =>
                                           Vunac.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec2 (applyClosure clo (evalCtx ctx aTerm)) rest sp hint (explicitIdx + 1) remainingPending rows2) (
