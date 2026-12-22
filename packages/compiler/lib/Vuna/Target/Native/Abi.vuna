@@ -163,14 +163,21 @@ nativeClassCount = 23
 export nativeFreeTableBytes : Int
 nativeFreeTableBytes = 256
 
--- | 段头字节数：`[0]=next [8]=end [16]=bump [24]=kind [32]=cards`；
---   块区从段头之后开始（`[40..47]` 是对齐填充）。
+-- | 段头字节数：`[0]=next [8]=end [16]=bump [24]=kind [32]=cards [40]=block_bits`；
+--   块区从段头之后开始。`[40]` 指向该段的块起点位图（每 16 字节 1 bit；0 = 超大单块段）。
 export nativeSegHeaderBytes : Int
 nativeSegHeaderBytes = 48
 
 -- | 初始堆缓冲大小（1 MiB；`.bss` 零填充，不占 ELF 文件体积）。
 export nativeHeapBytes : Int
 nativeHeapBytes = 1048576
+
+-- | 初始堆段的块起点位图（`.bss`；1 bit / 16 字节）。
+export nativeHeapBlockBitsLabel : String
+nativeHeapBlockBitsLabel = "rt_heap_block_bits"
+
+export nativeHeapBlockBitsBytes : Int
+nativeHeapBlockBitsBytes = nativeHeapBytes / 128
 
 -- | 卡片大小 2^9 = 512 字节：写屏障按卡片记脏，年轻代回收只扫脏卡片覆盖的区间。
 export nativeCardShift : Int
