@@ -1,8 +1,8 @@
 -- Vuna.Target.Native.DirectEffect：把 tail-resumptive 的库级 handler 降成
 -- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
 --
--- 输入是 lowering 之后的可达定义：`handleWithAtId` / `handleEffectAtId`
--- 等入口一层层转发 `opH`，最终在 `prim_effectHandleId` 上安装 handler。这里把**调用点**
+-- 输入是 lowering 之后的可达定义：`handleEffect` / `handleEffectRaw` 等入口一层层
+-- 转发 `opH`，最终在 `prim_effectHandleId` 上安装 handler。这里把**调用点**
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
 -- `handleConsole` / `handleReader` 这类只做转发的包装层先原地内联：安装点的 `opH`
@@ -77,7 +77,7 @@ clauseGlobalsOf fuel e =
         in case head of
           IrGlobal n =>
             if isExpandableCombinator n && length args >= 5 then
-              case nthIr 3 args of
+              case handlerOpHOf n args of
                 Just opH => append (globalClauseOf opH) inner
                 Nothing => inner
             else
@@ -251,7 +251,7 @@ expandOpH clones opH0 =
 -- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
 -- ---------------------------------------------------------------
 -- 用户的 handler 常经一层小包装到达安装点（`handleConsole ret opH comp =
--- handleEffectAtId … ret opH comp`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
+-- handleEffectRaw … ret opH comp`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
 -- clause 本体，无法把 `k v` 改写成 resume。这里先把「只做转发」的包装层原地展开，
 -- 展平后 `opH` 恢复成调用点的全局函数或内联 lambda，命名 clause 克隆照常生效。
 -- | 可内联的包装层：运行时参数列表 + 转发的组合子调用体。
@@ -773,33 +773,25 @@ lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 -- ---------------------------------------------------------------
 -- | handler 安装点的全局名（`Base.Effect.Kernel.*` 及其 `*Id` 入口）：
 --   漏网时保留残留并由调用方在编译期拒绝而不是生成半套协议。
---   带实例 tag 的入口只登记在 `effectHandlerNames`：它们的实参顺序是 `handleWith` 的
---   （comp 在 ret / opH 之前），由 wrapper 内联成 `handleEffectAtId` 后才按 Id 版展开。
+--   `handleEffect` 由 `handle` 语法降级使用（comp 在 ret / opH 之前），`handleEffectRaw`
+--   由 Base 通用 handler 包装层使用（ret / opH 在 comp 之前）；两者都直接展开成 `d_handle`。
 effectHandlerNames : List String
 effectHandlerNames =
   [
     "Base.Effect.Kernel.handleEffect",
-    "Base.Effect.Kernel.handleEffectAt",
-    "Base.Effect.Kernel.handleEffectLin",
-    "Base.Effect.Kernel.handleWithLabel",
-    "Base.Effect.Kernel.handleWithAtLabel",
-    "Base.Effect.Kernel.handleWithLabelId",
-    "Base.Effect.Kernel.handleWithAtLabelId",
-    "Base.Effect.Kernel.handleWithTagged",
-    "Base.Effect.Kernel.handleWithAtTagged",
-    "Base.Effect.Kernel.handleWithTaggedId",
-    "Base.Effect.Kernel.handleWithAtTaggedId"
+    "Base.Effect.Kernel.handleEffectTagged",
+    "Base.Effect.Kernel.handleEffectRaw",
+    "Base.Effect.Kernel.handleEffectAtId"
   ]
 
--- | Id 版入口（能直接展开成 `d_handle`）。
+-- | 可直接展开成 `d_handle` 的入口（都带 keyId）。
 effectHandlerIdNames : List String
 effectHandlerIdNames =
   [
-    "Base.Effect.Kernel.handleEffectId",
-    "Base.Effect.Kernel.handleEffectAtId",
-    "Base.Effect.Kernel.handleEffectLinId",
-    "Base.Effect.Kernel.handleWithLabelId",
-    "Base.Effect.Kernel.handleWithAtLabelId"
+    "Base.Effect.Kernel.handleEffect",
+    "Base.Effect.Kernel.handleEffectTagged",
+    "Base.Effect.Kernel.handleEffectRaw",
+    "Base.Effect.Kernel.handleEffectAtId"
   ]
 
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是直接展开的
@@ -811,7 +803,38 @@ isHandlerCombinator n = memName n effectHandlerNames || memName n effectHandlerI
 isExpandableCombinator : String -> Bool
 isExpandableCombinator n = memName n effectHandlerIdNames
 
--- | `handleEffect*` / `handleWith*LabelId` 的实参顺序：key 之后是 keyId、ret、opH、comp。
+-- | handler 展开所需的实参位置。
+newtype HandlerArgs where
+  haKeyId : Ir
+  haRet : Ir
+  haComp : Ir
+  haOpH : Ir
+
+-- | 按入口拆出 `d_handle` 需要的实参：
+--   `handleEffect`（类型化语法）：key、keyId、comp、ret、opH；
+--   `handleEffectRaw`（通用库原语）：key、keyId、ret、opH、comp。
+handlerArgsOf : String -> List Ir -> Maybe HandlerArgs
+handlerArgsOf name args =
+  if name == "Base.Effect.Kernel.handleEffect"
+    || name == "Base.Effect.Kernel.handleEffectTagged" then
+    case (nthIr 1 args, nthIr 2 args, nthIr 3 args, nthIr 4 args) of
+      (Just keyId, Just comp, Just ret, Just opH) => Just (HandlerArgs keyId ret comp opH)
+      _ => Nothing
+  else if name == "Base.Effect.Kernel.handleEffectRaw"
+    || name == "Base.Effect.Kernel.handleEffectAtId" then
+    case (nthIr 1 args, nthIr 2 args, nthIr 3 args, nthIr 4 args) of
+      (Just keyId, Just ret, Just opH, Just comp) => Just (HandlerArgs keyId ret comp opH)
+      _ => Nothing
+  else
+    Nothing
+
+handlerOpHOf : String -> List Ir -> Maybe Ir
+handlerOpHOf name args =
+  case handlerArgsOf name args of
+    Just ids => Just ids.haOpH
+    Nothing => Nothing
+
+-- | 展开可内联的 handler 组合子调用。
 expandHandlerCall : List ClauseClone -> String -> List Ir -> Int -> Maybe (Ir, Int)
 expandHandlerCall clones name args next =
   if not (isExpandableCombinator name) then
@@ -819,28 +842,12 @@ expandHandlerCall clones name args next =
   else if length args /= 5 then
     Nothing
   else
-    case nthIr 3 args of
+    case handlerArgsOf name args of
       Nothing => Nothing
-      Just opH0 =>
-        case expandOpH clones opH0 of
+      Just ids =>
+        case expandOpH clones ids.haOpH of
           Nothing => Nothing
-          Just info =>
-            case argIdsOf args of
-              Nothing => Nothing
-              Just ids => Just (buildHandleFor info.ciAnswer info.ciInline ids.haKeyId ids.haRet info.ciBody ids.haComp next)
-
--- | handler 展开所需的实参位置。
-newtype HandlerArgs where
-  haKeyId : Ir
-  haRet : Ir
-  haComp : Ir
-
--- | 取出 `d_handle` 需要的 keyId / ret / comp。
-argIdsOf : List Ir -> Maybe HandlerArgs
-argIdsOf args =
-  case (nthIr 1 args, nthIr 2 args, nthIr 4 args) of
-    (Just keyId, Just ret, Just comp) => Just (HandlerArgs keyId ret comp)
-    _ => Nothing
+          Just info => Just (buildHandleFor info.ciAnswer info.ciInline ids.haKeyId ids.haRet info.ciBody ids.haComp next)
 
 -- | 列表下标访问（越界返回 `Nothing`）。
 nthIr : Int -> List Ir -> Maybe Ir

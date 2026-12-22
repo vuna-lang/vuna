@@ -19,7 +19,6 @@ import Base.Data.String
 import Base.Data.Unit
 import Base.Effect.Console as EffConsole
 import Base.Effect.Kernel
-import Base.Effect.KernelApi
 import Test.Bundle
 import Test.Case
 import Test.Engine

@@ -11,7 +11,6 @@
 -- 关闭时全部退化为一次 `Lazy.force` + 直接调用（见规范 §6）。
 
 import Base
-import Base.Effect.KernelApi as BaseKernel
 import Base.Data.List as List
 import Vunac.Common.Check
 

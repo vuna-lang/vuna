@@ -191,10 +191,12 @@ senderDecls prefix effectName params op =
     pats = map (\n => PVar n r) argNames
     ctor = ctorApp (effectCtorName name) argNames r
     key = canonicalName prefix family
+    sigBody = EApp (applyParamsExpr (EVar family r) params r) [EVar handleSigBinderName r] r
+    sigExpr = EApp (EVar "sigFn" r) [ELam [(handleSigBinderName, spanEmpty)] sigBody r] r
     body =
       EApp
-        (EVar "sendEffectId" r)
-        [EApp (EVar "EffLabel" r) [labelArg] r, EStr key r, EApp (EVar "effectId" r) [EStr key r] r, ctor]
+        (EVar "performEffect" r)
+        [EStr key r, EApp (EVar "effectId" r) [EStr key r] r, sigExpr, ctor]
         r
   in [DSig name [] sigTy r, DFun name pats body r]
 

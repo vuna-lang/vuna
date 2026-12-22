@@ -51,6 +51,7 @@ modules = [
   "Base.Data.Vec",
   "Base.Effect",
   "Base.Effect.Clock",
+  "Base.Effect.Abort",
   "Base.Effect.Console",
   "Base.Effect.Kernel",
   "Base.Effect.Cursor",
@@ -69,7 +70,6 @@ modules = [
   "Base.Effect.TestRow",
   "Base.Effect.Stdin",
   "Base.Effect.Tty",
-  "Base.Effect.KernelApi",
 
   "Base.Class",
   "Base.Class.Applicative",

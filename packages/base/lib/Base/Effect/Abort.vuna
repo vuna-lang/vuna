@@ -1,0 +1,16 @@
+-- | 共享的通用 abort 效应机制：一个 `AbortOp e` 族、单个 `Abort e` 操作与通用
+-- per-op handler 记录。`Error` / `ScopedError` / `Fs` / `Process` 的单操作失败效应都
+-- 复用它（各自用不同的运行时分派 key，行标签按 payload 类型区分），不再各写一套
+-- `data ...Op` + `...OpHandler`。
+
+import Prelude
+import Base.Effect.Kernel as Kernel
+
+-- | 通用 abort 操作族：携带 payload 类型 `e`，结果索引任意（调用点决定返回类型）。
+export data AbortOp e a(..) : Type where
+  -- | 抛出一个 `e` 类型的失败；结果索引 `a` 由调用点决定，不恢复续延。
+  Abort : e -> AbortOp e a
+
+-- | 通用 per-op handler 记录（与 `effect` 生成的记录同形）。
+export newtype AbortOpHandler e a b where
+  onAbortOpAbort : e -> (a -> b) -> b

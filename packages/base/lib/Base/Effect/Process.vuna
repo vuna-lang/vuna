@@ -6,6 +6,7 @@
 
 import Prelude
 import Base.Effect.Kernel as Kernel
+import Base.Effect.Abort as Abort
 import Base.Effect.Host
 import Base.Class.Eq
 import Base.Class.Monad
@@ -66,18 +67,14 @@ export data ProcessError(..) : Type where
   -- | 其它宿主启动错误。
   ProcessHostIo : String -> ProcessError
 
--- | 进程错误效应：单操作 `ProcessFail`（abort，不恢复续延）。
-export data ProcessErrorOp(..) : Type -> Type where
-  -- | 抛出进程启动失败。
-  ProcessFail : {a : Type} -> ProcessError -> ProcessErrorOp a
-
--- | per-op handler 记录（结果索引可任意，所以索引作为记录参数）。
-export newtype ProcessErrorOpHandler a b where
-  onProcessErrorOpProcessFail : ProcessError -> (a -> b) -> b
+-- | 进程错误效应：复用共享 `AbortOp ProcessError`（abort，不恢复续延）。
+export ProcessErrorOp : Type -> Type
+ProcessErrorOp = Abort.AbortOp ProcessError
 
 -- | 抛出一个进程启动失败（由真实 handler 使用）。
 export processFail : ProcessError ->{ProcessErrorOp} a
-processFail e = sendEffectId (EffLabel ProcessErrorOp) "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") (ProcessFail e)
+processFail e =
+  performEffect "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") (sigFn (\i => ProcessErrorOp i)) (Abort.Abort e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus`）。
 export processErrorOfCode : String -> Int -> ProcessError
@@ -95,7 +92,7 @@ processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ProcessOp`。
 export handleProcess : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel ProcessOp) :: r} a ) ->{ | r} b
-handleProcess ret opH comp = handleEffectAtId (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") ret opH comp
+handleProcess ret opH comp = handleEffectRaw (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") ret opH comp
 
 -- 先强制动作结果再读宿主状态槽：动作结果是惰性 thunk，直接先读 status 会读到上一次
 -- 失败残留的状态码（下文两套 handler 同此约定）。
@@ -175,7 +172,7 @@ processHostRetErr a = pure a
 -- | 宿主 handler：由调用方传入 `onExit`，结果行删除 `ProcessOp`，answer 是宿主行动作。
 export handleProcessHostWith : {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ | r} (( () ->{HostOp} a ))
 handleProcessHostWith comp =
-  handleEffectAtId (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") processHostRet processOpHIOWith comp
+  handleEffectRaw (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") processHostRet processOpHIOWith comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -255,7 +252,7 @@ processOpHIOWithHost i op k =
 -- | 带行的宿主 handler（`onExit` 由调用方给出）：删掉 `ProcessOp`，answer 是 `() ->{ProcessErrorOp} a`（不导出）。
 handleProcessHostWithHost : {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ | r} (( () ->{ProcessErrorOp} a ))
 handleProcessHostWithHost comp =
-  handleEffectAtId (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") processHostRetErr processOpHIOWithHost comp
+  handleEffectRaw (EffLabel ProcessOp) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") processHostRetErr processOpHIOWithHost comp
 
 -- | entry 自动预装用（泛化 r）：真实退出路径 `SelfExit` 走 `@vuna@prim_eff_exit_process_host`，失败收口行 `ProcessErrorOp` 接到行尾。
 runProcessHost : {a : Type} -> ( () ->{ | EffLabel ProcessOp :: r} a ) ->{ | rowExtend r [ProcessErrorOp]} a
@@ -265,16 +262,16 @@ runProcessHost comp = runMain (runMain (handleProcessHostWithHost comp))
 processErrorRet : {a : Type} -> a -> Result a
 processErrorRet a = Ok a
 
--- | 内部：`runProcessError` 的 op 解释——`ProcessFail e` 直接变 `Err (processErrorText e)`（不恢复续延）。
+-- | 内部：`runProcessError` 的 op 解释——`Abort e` 直接变 `Err (processErrorText e)`（不恢复续延）。
 processErrorOpHR : {a : Type} -> (i : Type) -> (o : ProcessErrorOp i) -> (i -> Result a) -> Result a
 processErrorOpHR i op _ =
   case op of
-    ProcessFail e => Err (processErrorText e)
+    Abort.Abort e => Err (processErrorText e)
 
 -- | 把进程启动失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `ProcessErrorOp`。
 export runProcessError : {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} (Result a)
 runProcessError comp =
-  handleEffectAtId (EffLabel ProcessErrorOp) "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") processErrorRet processErrorOpHR comp
+  handleEffectRaw (EffLabel ProcessErrorOp) "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") processErrorRet processErrorOpHR comp
 
 -- | worker / 子计算用：安装默认实例的真实 handler（`SelfExit` 走真实退出），启动失败收成 `Result`。
 -- | worker / 子计算用：删掉 `ProcessOp`，启动失败收成 `Err`（结果行不变）。
