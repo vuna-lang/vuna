@@ -3,7 +3,7 @@
 -- 编译器与 native 运行时的键在 `Compiler.Common.EnvVar`；这里只放应用 / 测试工具自己的键。
 
 import Base
-import Base.Effect.Env
+import Base.Effect.Env as EffEnv
 
 -- | 工具层环境变量。
 export data ToolEnvVar(..) : Type where
@@ -39,5 +39,5 @@ toolEnvName TEVCaseStrictSkips = "VUNA_CASE_STRICT_SKIPS"
 toolEnvName TEVCaseModule = "VUNA_CASE_MODULE"
 toolEnvName TEVCaseResults = "VUNA_CASE_RESULTS"
 
-export readToolEnvVar : {r : Row} -> ToolEnvVar ->{EnvOp | r} String
+export readToolEnvVar : {r : Row} -> ToolEnvVar ->{EffEnv.env | r} String
 readToolEnvVar v = envGetEnv (toolEnvName v)

@@ -5,7 +5,7 @@
 --
 -- 结果索引族 `capitalize(effect) ++ "Op" : Type -> Type` 的构造子与 sender 按操作表逐一生成：
 -- `fun print : String -> Nat` → `Print : String -> ConsoleOp Nat` 与
--- `print : {r : Row} -> String -> () ->{ConsoleOp | r} Nat`。
+-- `print : String ->{console} Nat`（行条目写 effect 名别名；与操作 sender 重名时退回展开族名）。
 
 import Base
 import Compiler.Common.Check
@@ -40,11 +40,13 @@ effectAliasCollides name ops = memName name (map effOpName ops)
 -- 别名只在不与 sender 重名时生成，避免同名值定义冲突。
 expandEffectDecl : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
 expandEffectDecl prefix name params ops ref =
-  append
+  let
+    hasAlias = not (effectAliasCollides name ops)
+  in append
     (append
       [familyDecl name params ops ref, handlerRecordDecl name params ops ref]
-      (if effectAliasCollides name ops then [] else [effectAliasSig name params ref, effectAliasFun name params ref]))
-    (concatMap (senderDecls prefix name params) ops)
+      (if hasAlias then [effectAliasSig name params ref, effectAliasFun name params ref] else []))
+    (concatMap (senderDecls prefix name params hasAlias) ops)
 
 -- | 效应名在类型 / 效应行中的别名：`effect console` → `console : Type -> Type`，
 -- `console = ConsoleOp`；参数化效应 `effect state(s : Type)` → `state : Type -> Type -> Type`，
@@ -170,11 +172,12 @@ applyParamsExpr e [] _ = e
 applyParamsExpr e (p :: rest) r =
   applyParamsExpr (EApp e [EVar p r] r) rest r
 
--- | 一个操作的 sender：`<op> : {params…} -> args ->{EffLabel (<Family> params…)} R`。
+-- | 一个操作的 sender：`<op> : {params…} -> args ->{<Effect> params…} R`。
+-- 行条目使用 effect 名别名（`console` / `state s`），与操作 sender 重名时退回展开族名；
 -- 具体效应函数默认闭行；调用点通过行包含 / 行提升适配更大的行。无参数操作是
 -- 零参效应函数 `() ->{...} R`（展开式 `@vuna@arrow@row` 由类型检查器统一构造）。
-senderDecls : String -> String -> List String -> EffOp -> List Decl
-senderDecls prefix effectName params op =
+senderDecls : String -> String -> List String -> Bool -> EffOp -> List Decl
+senderDecls prefix effectName params hasAlias op =
   let
     r = detachedNodeRef $ nodeRefSpan $ effOpRef op
     family = effectFamilyName effectName
@@ -182,7 +185,8 @@ senderDecls prefix effectName params op =
     parts = opArgsResult op
     args = firstOf parts
     res = secondOf parts
-    labelArg = applyParamsExpr (EVar family r) params r
+    labelHead = if hasAlias then EVar effectName r else EVar family r
+    labelArg = applyParamsExpr labelHead params r
     labelTy = EApp (EVar "EffLabel" r) [labelArg] r
     rowTail = EApp (EVar (reservedText RsListCons) r) [labelTy, EVar (reservedText RsListNil) r] r
     result = foldArrowsRow args rowTail res r

@@ -24,7 +24,7 @@ g 1 b = b
 g a 1 = a
 g a b = a * b
 
-main : () ->{ConsoleOp} Int
+main : () ->{EffConsole.console} Int
 main () =
   let
     _ = consolePrint "${toInt (f (C 2) (C 3))} ${toInt (f (C 2) (C 1))} ${g 2 3} ${g 2 1}\n"

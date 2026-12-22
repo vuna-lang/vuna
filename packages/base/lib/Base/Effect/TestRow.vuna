@@ -14,10 +14,10 @@ import Base.Effect.Process
 import Base.Data.Result
 
 -- | 收口标准测试行：`MutOp` → fs → console → clock → env → process。
-export runTestRow : {a : Type} -> ( () ->{ | MutOp :: EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Nil} a ) -> ( () ->{} (Result a) )
+export runTestRow : {a : Type} -> ( () ->{MutOp, fs, console, clock, env, process} a ) -> ( () ->{} (Result a) )
 runTestRow comp0 =
   let
-    comp1 : () ->{ | EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Nil} a
+    comp1 : () ->{MutOp, fs, console, clock, env, process} a
     comp1 = \_ => runMain comp0
     comp2 = runFsIn comp1
     comp3 = runConsoleIn comp2

@@ -12,21 +12,21 @@ import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Clock
-import Base.Effect.Console
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
 import Base.Effect.Kernel
-import Base.Effect.Env
-import Base.Effect.Fs
-import Base.Effect.Process
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
 import Base.Class.Eq
 import Test.Host
 
 -- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。
-export runHostReal : (i : Type) -> TestHostOp i ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} i
+export runHostReal : (i : Type) -> TestHostOp i ->{EffConsole.console, EffFs.fs, EffProcess.process, EffEnv.env, EffClock.clock | r} i
 runHostReal i op = hostRealOp i op (\v => pure v)
 
 -- | 内部：真实解释器的 op 解释；answer 由调用方给定（`runHostReal` 用恒等）。
-hostRealOp : {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (i ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} a) ->{ConsoleOp, FsOp, ProcessOp, EnvOp, ClockOp | r} a
+hostRealOp : {a : Type} -> (i : Type) -> (o : TestHostOp i) -> (i ->{EffConsole.console, EffFs.fs, EffProcess.process, EffEnv.env, EffClock.clock | r} a) ->{EffConsole.console, EffFs.fs, EffProcess.process, EffEnv.env, EffClock.clock | r} a
 hostRealOp i op k =
   case op of
     HostPrint s =>
@@ -85,7 +85,7 @@ hostRealOp i op k =
       in k args
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
-runCaptured : ProcRequest ->{FsOp, ProcessOp | r} ProcResult
+runCaptured : ProcRequest ->{EffFs.fs, EffProcess.process | r} ProcResult
 runCaptured req =
   let
     outPath = "${req.procOutDir}/stdout"
@@ -119,7 +119,7 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
 setStdin path argv = argv
 
 -- | 内部：读文件；不存在给空串。
-readMaybeFile : String ->{FsOp | r} String
+readMaybeFile : String ->{EffFs.fs | r} String
 readMaybeFile path =
   let
     exists = fsFileExists path

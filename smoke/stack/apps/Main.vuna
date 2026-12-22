@@ -10,7 +10,7 @@ step k n = k (n - 1)
 rec : Int -> Int
 rec n = if n <= 0 then 0 else 1 + step rec n
 
-main : () ->{ConsoleOp} Int
+main : () ->{EffConsole.console} Int
 main () =
   let
     _ = consolePrint "${rec 100000}\n"
