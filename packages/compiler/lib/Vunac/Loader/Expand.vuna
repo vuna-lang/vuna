@@ -12,7 +12,7 @@
 --   * `log! "level" msg` → `if @vuna@log@on level scope then @vuna@log@emit level scope msg else 0`
 --     （`scope` 是本模块名，展开期烘入；关闭或被 `VUNA_LOG_SCOPE` 过滤时 `msg` 不求值）；
 --   * `mark! name` → `@vuna@obs@mark name`：瞬时标记事件（`VUNA_OBS` 分级开关；
---     实参在关闭级别下仍会求值，需要时用 `Obs.obsOn 0` 自行判）。
+--     实参在关闭级别下仍会求值，需要时用 `@vuna@obs@level` 自行判）。
 --
 -- 用户宏：定义在 `macro name p1 p2 = body`（`Loader.Macro` 已在定义期把模板自由名
 -- 落到定义模块、把模板 binder 换成 `#macro…`）。展开做成参数替换；模板里的嵌套宏

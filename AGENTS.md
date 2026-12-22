@@ -10,7 +10,7 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 
 ## 目录
 
-- `packages/prelude/`：Prelude 隐式内建模块；`packages/base/`：标准库与 Obs
+- `packages/prelude/`：Prelude 隐式内建模块；`packages/base/`：标准库
 - `packages/compiler/`：编译器库；`packages/test/`：测试夹具库
 - `packages/vuna/`：单一 `vuna` 应用入口（无 lib）
 - `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟

@@ -1,13 +1,10 @@
 -- | 效应门面：效应协议内核、类型面、handler 原语与宿主效应模块。
 -- 只提供路径（`import Base.Effect.Fs as Fs`），不扁平重导出：各效应模块有同名 handler 入口。
 --
--- `Pure` 子树是纯表示（无运行时 handler），见 [Base.Effect.Pure]。
 
 export module Base.Effect.Kernel as Kernel
 export module Base.Effect.Abort as Abort
 export module Base.Effect.Host as Host
-export module Base.Effect.Error as Error
-export module Base.Effect.ScopedError as ScopedError
 export module Base.Effect.MutOp as MutOp
 export module Base.Effect.Cursor as Cursor
 export module Base.Effect.Fs as Fs
@@ -17,5 +14,3 @@ export module Base.Effect.Env as Env
 export module Base.Effect.Stdin as Stdin
 export module Base.Effect.Tty as Tty
 export module Base.Effect.Process as Process
-export module Base.Effect.Io as Io
-export module Base.Effect.Pure as Pure

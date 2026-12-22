@@ -31,7 +31,7 @@ PR 只走轻量检查，绿灯后进入合并队列，由队列保持线性历�
 
 ```text
 packages/prelude/    Prelude 隐式内建模块
-packages/base/       标准库与 Obs
+packages/base/       标准库
 packages/compiler/   编译器库
 packages/test/       测试夹具库
 packages/vuna/       单一 vuna 入口应用
