@@ -5790,6 +5790,8 @@ startFunc show mainName runMainM handlers cafs needs =
           (IOp (IMov (OpMem (PtrRef PRax 24)) (OpReg Rcx))),
           (IOp (ILea Rcx nativeHeapCardsLabel)),
           (IOp (IMov (OpMem (PtrRef PRax 32)) (OpReg Rcx))),
+          (IOp (ILea Rcx nativeHeapBlockBitsLabel)),
+          (IOp (IMov (OpMem (PtrRef PRax 40)) (OpReg Rcx))),
           (IOp (IMov (OpRip nativeSegsLabel) (OpReg Rax))),
           (IOp (IMov (OpRip nativeCurSegLabel) (OpReg Rax))),
           (IOp (IMov (OpReg Rcx) (OpReg Rdx))),
