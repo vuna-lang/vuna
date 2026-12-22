@@ -353,3 +353,39 @@ instance FromInt Int where
 
 instance FromFloat Float where
   fromFloat x = x
+
+-- ---------------------------------------------------------------
+-- 常用函数组合子与 Ord 辅助
+-- ---------------------------------------------------------------
+
+-- | 恒等函数。
+export id : a -> a
+id x = x
+
+-- | 常函数：忽略第二个参数。
+export const : a -> b -> a
+const x _ = x
+
+-- | 交换二元函数的前两个参数。
+export flip : (a -> b -> c) -> b -> a -> c
+flip f x y = f y x
+
+-- | 函数组合：`compose f g x` ≡ `f (g x)`。
+export compose : (b -> c) -> (a -> b) -> a -> c
+compose f g x = f (g x)
+
+-- | 三值比较：`LT` / `EQ` / `GT`。
+export compare : Ord a => a -> a -> Ordering
+compare x y = if x < y then LT else if y < x then GT else EQ
+
+-- | 较小值。
+export min : Ord a => a -> a -> a
+min x y = if x <= y then x else y
+
+-- | 较大值。
+export max : Ord a => a -> a -> a
+max x y = if x <= y then y else x
+
+-- | 夹在区间 `[lo, hi]` 内。
+export clamp : Ord a => a -> a -> a -> a
+clamp lo hi x = max lo (min hi x)

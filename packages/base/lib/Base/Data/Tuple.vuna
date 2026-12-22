@@ -8,8 +8,6 @@ import Prelude
 import Base.Class.Eq
 import Base.Class.Hashable
 import Base.Class.Ord
-import Base.Class.Show
-
 -- | 二元组。
 export newtype Tuple2 a b(..) where
   t2_0 : a

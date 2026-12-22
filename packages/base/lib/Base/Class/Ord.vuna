@@ -37,18 +37,6 @@ instance Ord Ordering where
   (>) a b = b < a
   (>=) a b = b <= a
 
-export compare : Ord a => a -> a -> Ordering
-compare x y = if x < y then LT else if y < x then GT else EQ
-
-export min : Ord a => a -> a -> a
-min x y = if x <= y then x else y
-
-export max : Ord a => a -> a -> a
-max x y = if x <= y then y else x
-
-export clamp : Ord a => a -> a -> a -> a
-clamp lo hi x = max lo (min hi x)
-
 instance Hashable Ordering where
   hash o =
     case o of

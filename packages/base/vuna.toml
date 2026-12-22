@@ -6,8 +6,8 @@ name = "vuna-base"
 
 
 # 标准库的模块面就是公开面：所有 `Base.*` 模块都可跨包 import（叶子模块不设隐藏边界）。
-# 门面（`Base` / `Base.Data` / `Base.Class` / `Base.Container` / `Base.Effect(.Kernel/.Pure)`）
-# 仍是推荐入口：它们做扁平重导出，leaf 只在需要具体实现/类型时才 import。
+# 门面（`Base` / `Base.Data` / `Base.Container` / `Base.Effect`）仍是推荐入口：
+# 它们做扁平重导出，leaf 只在需要具体实现/类型时才 import。
 # 新增 leaf 要同时加进这份名单，否则依赖方会报 `LD_ModuleNotExported`。
 [export]
 modules = [
@@ -25,7 +25,6 @@ modules = [
   "Base.Data.Bool",
   "Base.Data.Fin",
   "Base.Data.Float",
-  "Base.Data.Function",
   "Base.Data.Int",
   "Base.Data.List",
   "Base.Log",
@@ -61,7 +60,6 @@ modules = [
   "Base.Class.Hashable",
   "Base.Class.Monoid",
   "Base.Class.Ord",
-  "Base.Class.Show",
   "Base.Class.Traversable",
 
 ]

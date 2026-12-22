@@ -5,8 +5,6 @@
 import Base
 import Base.Data.Nat as Nat
 import Base.Class.Enumerate
-import Base.Class.Show
-
 -- | TOOL_ 域错误：唯一的失败载荷，`<0>` 是命令自己的完整文本。
 export data ToolError(..) : Nat -> Type where
   -- arity 1：`<0>` = 工具的完整错误文本（已含命令/参数上下文）。
