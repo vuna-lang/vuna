@@ -39,14 +39,14 @@ import Base.Effect.Process as EffProcess
 importNameStr : Import -> String
 importNameStr (Import n alias q sp) = n
 
-toolImportsOfSource : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (List String)
+toolImportsOfSource : {r : Row} -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (List String)
 toolImportsOfSource ctx label source =
   let
     pair = toolHeaderOfSource ctx label source
   in (secondOf pair)
 
 -- | 源码头解析结果：`(模块名, 隐式补全后的 import 名)`；匿名模块的模块名为空串。
-toolHeaderOfSource : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (String, List String)
+toolHeaderOfSource : {r : Row} -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (String, List String)
 toolHeaderOfSource ctx label source =
   let
     parsed = parseHeaderWithPath label source
@@ -61,7 +61,7 @@ toolHeaderOfSource ctx label source =
           names = toolImportNamesOf ctx dname hdr.shImports
         in (dname, names)
 
-toolImportNamesOf : {r : Row} -> PackageContext -> String -> List Import ->{FsOp | r} (List String)
+toolImportNamesOf : {r : Row} -> PackageContext -> String -> List Import ->{EffFs.fs | r} (List String)
 toolImportNamesOf ctx current imports =
   let
     implicitR = implicitImports (contextRoots ctx) (contextPackageName ctx) current imports
@@ -95,7 +95,7 @@ isNeededMod needed m = memName m.cmName needed
 toolDepModsOf : PackageContext -> List ClosureMod -> List String -> List ClosureMod
 toolDepModsOf ctx mods needed = filter (isNeededMod needed) (depModsOf ctx mods)
 
-export depIfacesForToolSource : {r : Row} -> PackageContext -> String -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Maybe (List ElabUnit))
+export depIfacesForToolSource : {r : Row} -> PackageContext -> String -> String ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (Maybe (List ElabUnit))
 depIfacesForToolSource ctx label source =
   let
     mods = ifaceModsEff ctx
@@ -107,7 +107,7 @@ depIfacesForToolSource ctx label source =
     in readElabUnitListInEff ctx depMods
 
 -- REPL：program 是「imports + 定义」的源码，闭包同样从它的 import 算。
-export depIfacesForToolProgram : {r : Row} -> PackageContext -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Maybe (List ElabUnit))
+export depIfacesForToolProgram : {r : Row} -> PackageContext -> String ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (Maybe (List ElabUnit))
 depIfacesForToolProgram ctx program = depIfacesForToolSource ctx "<repl>" program
 
 -- | 按需补接口表：只读**本文件 import 闭包里**还没有探测过的模块，返回
@@ -118,7 +118,7 @@ depIfacesForToolProgram ctx program = depIfacesForToolSource ctx "<repl>" progra
 --
 -- 没有接口的模块不进预置（按源码精化，正确性不变）。被检查文件自己必须排除——它若命中
 -- 接口就不会再被精化，等于跳过这次检查。
-export ensureIfacesForSource : {r : Row} -> PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (List (String, Maybe ElabUnit), (List ElabUnit, List ElabUnit))
+export ensureIfacesForSource : {r : Row} -> PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (List (String, Maybe ElabUnit), (List ElabUnit, List ElabUnit))
 ensureIfacesForSource ctx mods table label source =
   let
     header = toolHeaderOfSource ctx label source
@@ -134,7 +134,7 @@ ensureIfacesForSource ctx mods table label source =
   in (table2, (depIfaces, cleanIfaces))
 
 -- | 内部：逐个探测缺失模块的接口（头不匹配 / 没有接口也记 `Nothing`，避免下个文件重探）。
-fillIfaces : {r : Row} -> PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> List String ->{FsOp, EnvOp | r} (List (String, Maybe ElabUnit))
+fillIfaces : {r : Row} -> PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> List String ->{EffFs.fs, EffEnv.env | r} (List (String, Maybe ElabUnit))
 fillIfaces _ _ table [] = pure table
 fillIfaces ctx mods table (name :: rest) =
   case findIfaceMod name mods of
@@ -169,7 +169,7 @@ isCleanIfaceOf pkgName pair =
 
 -- | 单文件检查的分片权重：该文件 import 闭包的模块数 + 1（闭包越大，精化越贵）。
 -- 分片计划只用它做负载均衡，不参与正确性。
-export closureWeightsForSources : {r : Row} -> PackageContext -> List ClosureMod -> List String ->{FsOp, EnvOp, ProcessOp | r} (List (Int, String))
+export closureWeightsForSources : {r : Row} -> PackageContext -> List ClosureMod -> List String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (List (Int, String))
 closureWeightsForSources _ _ [] = pure []
 closureWeightsForSources ctx mods (path :: rest) =
   let
@@ -200,7 +200,7 @@ export record ToolContext(..) where
   tcStats : List SourceInfo
 
 -- 内容哈希（与缓存 key / 接口源信息同一函数）：工具链侧比较 buffer 与磁盘内容用。
-export sourceInfoForPath : {r : Row} -> String ->{FsOp | r} SourceInfo
+export sourceInfoForPath : {r : Row} -> String ->{EffFs.fs | r} SourceInfo
 sourceInfoForPath path =
   let
     raw = fsReadFile path
@@ -208,7 +208,7 @@ sourceInfoForPath path =
     size = fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize path)
   in (SourceInfo path (payloadDigest raw) mtime size)
 
-export toolNowSec : {r : Row} ->{ClockOp | r} Int
+export toolNowSec : {r : Row} ->{EffClock.clock | r} Int
 toolNowSec =
   let
     us = clockNow
@@ -221,7 +221,7 @@ mtimeSafetyWindowSec = 5
 
 -- 校验：文件还在，且（mtime+size 快路径）或（内容哈希）与记录一致。
 -- 安全窗如上：记录的 mtime 距会话建立不足窗口时，同秒内同大小编辑不可分辨 ⇒ 回读哈希。
-export sourceFresh : {r : Row} -> Int -> SourceInfo ->{FsOp | r} Bool
+export sourceFresh : {r : Row} -> Int -> SourceInfo ->{EffFs.fs | r} Bool
 sourceFresh builtSec si =
   let
       path = siPathOf si
@@ -240,7 +240,7 @@ sourceFresh builtSec si =
               content = fsReadFile path
             in (payloadDigest content == siHashOf si)
 
-export toolSessionFresh : {r : Row} -> Int -> List SourceInfo ->{FsOp | r} Bool
+export toolSessionFresh : {r : Row} -> Int -> List SourceInfo ->{EffFs.fs | r} Bool
 toolSessionFresh builtSec [] = pure True
 toolSessionFresh builtSec (si :: rest) =
   let
@@ -249,7 +249,7 @@ toolSessionFresh builtSec (si :: rest) =
 
 -- 惰性工具接口 + 会话上下文：与 `depIfacesForToolSource` 同一套校验，
 -- 额外返回依赖哈希表 / 本包 manifest / 闭包 / 校验面。
-export depIfacesForToolSourceDetailed : {r : Row} -> PackageContext -> String -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Maybe ToolContext)
+export depIfacesForToolSourceDetailed : {r : Row} -> PackageContext -> String -> String ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (Maybe ToolContext)
 depIfacesForToolSourceDetailed ctx label source =
   let
     _ = obsMarkEff "vuna.tool.ifaces.lookup"
@@ -274,7 +274,7 @@ depIfacesForToolSourceDetailed ctx label source =
             stats = mapEff statOfClosureMod depMods
           in Just $ ToolContext ifs depHashes needed ownNames stats
 
-statOfClosureMod : {r : Row} -> ClosureMod ->{FsOp | r} SourceInfo
+statOfClosureMod : {r : Row} -> ClosureMod ->{EffFs.fs | r} SourceInfo
 statOfClosureMod m =
   let
     mtime = fmap (fromMaybe 0) (fsFileMtime m.cmPath)
@@ -284,7 +284,7 @@ statOfClosureMod m =
 -- 本包干净模块：按**对象地址**读本包模块接口，再做源内容 / 依赖链校验。
 -- 只读 `needed` 里的模块（闭包子集）；`exclude` 是当前正在编辑的模块名（buffer 可能与
 -- 磁盘不同，不能复用它的 iface）。
-export toolCleanOwnModules : {r : Row} -> PackageContext -> ToolContext -> Int -> Maybe String -> List String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (List ElabUnit)
+export toolCleanOwnModules : {r : Row} -> PackageContext -> ToolContext -> Int -> Maybe String -> List String ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (List ElabUnit)
 toolCleanOwnModules ctx tool builtSec exclude needed =
   let
     mods = ifaceModsEff ctx
@@ -311,13 +311,13 @@ ownCleanWanted needed exclude m =
 --   2. 依赖链判据（本包模块的 `euDepHashes` 必须命中「依赖表 或 已收干净模块」）——纯定点。
 -- 第 2 步必须定点而不是单遍：候选顺序是闭包枚举顺序（不保证拓扑序），单遍会把「依赖还没
 -- 被接受」的模块误判成脏，连锁把大半包判脏（实测根包 27 个候选里 16 个这样被拒）。
-toolCleanGo : {r : Row} -> Int -> List (String, String) -> List ElabUnit -> List ElabUnit ->{FsOp, EnvOp | r} (List ElabUnit)
+toolCleanGo : {r : Row} -> Int -> List (String, String) -> List ElabUnit -> List ElabUnit ->{EffFs.fs, EffEnv.env | r} (List ElabUnit)
 toolCleanGo builtSec depTbl cands cleanRev =
   let
     ok = cleanSelfOk builtSec cands []
   in (cleanFixpoint (length ok + 1) depTbl ok cleanRev)
 
-cleanSelfOk : {r : Row} -> Int -> List ElabUnit -> List ElabUnit ->{FsOp, EnvOp | r} (List ElabUnit)
+cleanSelfOk : {r : Row} -> Int -> List ElabUnit -> List ElabUnit ->{EffFs.fs, EffEnv.env | r} (List ElabUnit)
 cleanSelfOk builtSec [] acc = pure (reverse acc)
 cleanSelfOk builtSec (m :: rest) acc =
   let
@@ -366,7 +366,7 @@ cleanPass depTbl (m :: rest) cleanRev acc =
 
 -- 单精化单元写回：LSP 每次成功请求后只写「当前模块」的状态对象。语义与整包 elabUnitOfPackage
 -- 一致（见 `Iface.elabUnitOfModule`）；有缺口/其他脏模块时返回 Err，调用方静默跳过（不影响诊断）。
-export toolWriteModuleState : {r : Row} -> PackageContext -> ToolContext -> List ElabUnit -> CheckedPackage -> String -> SourceInfo ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check ElabUnit)
+export toolWriteModuleState : {r : Row} -> PackageContext -> ToolContext -> List ElabUnit -> CheckedPackage -> String -> SourceInfo ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (Check ElabUnit)
 toolWriteModuleState ctx tool clean checked name si =
   let
       norm = ifaceLocNorm ctx
@@ -379,7 +379,7 @@ toolWriteModuleState ctx tool clean checked name si =
           in (OkC st)
 
 -- | 单模块写回的只读写降级：失败静默跳过（诊断/会话缓存不受影响）。
-writeElabUnitGuarded : {r : Row} -> PackageContext -> ElabUnit ->{FsOp, ClockOp, EnvOp, ProcessOp | r} Int
+writeElabUnitGuarded : {r : Row} -> PackageContext -> ElabUnit ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} Int
 writeElabUnitGuarded ctx st =
   if contextPackageName ctx == "" then
     pure 0
@@ -392,7 +392,7 @@ writeElabUnitGuarded ctx st =
 
 -- 冷启动（没有工具会话）：依赖哈希从磁盘接口汇总，干净模块按现有判定重算；
 -- 写回尽力而为（LSP-only 会话逐步变热），失败不影响诊断。
-export toolWriteElabUnitCold : {r : Row} -> PackageContext -> CheckedPackage -> String -> SourceInfo ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check ElabUnit)
+export toolWriteElabUnitCold : {r : Row} -> PackageContext -> CheckedPackage -> String -> SourceInfo ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (Check ElabUnit)
 toolWriteElabUnitCold ctx checked name si =
   let
     clean = cleanIfacesOrEmpty ctx
@@ -410,7 +410,7 @@ toolWriteElabUnitCold ctx checked name si =
 -- 工具路径（LSP 冷启动写单模块接口）复用的干净模块：记录原样写回，避免用增量路径缺失的
 -- 整包 sols 重算导致签名面的 zonk 结果漂移。命令行 check/build 走
 -- writeIfaceShadow 的同一次 `ownCleanInfo` 读取，不经过这里。
-cleanIfacesOrEmpty : {r : Row} -> PackageContext ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (List ElabUnit)
+cleanIfacesOrEmpty : {r : Row} -> PackageContext ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (List ElabUnit)
 cleanIfacesOrEmpty ctx =
   let
     clean = ownCleanInfo ctx

@@ -179,7 +179,7 @@ export runIO : Env -> Driver -> ( () ->{} (List CaseResult) )
 runIO env d = runIOWith (\_, _ => pure MkUnit) env d
 
 -- | 标准效果行的执行并逐条回调；回调行只含 `ConsoleOp`（桶内就地收口后写行）。
-export runIOWith : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Env -> Driver -> ( () ->{} (List CaseResult) )
+export runIOWith : (Int -> CaseResult ->{EffConsole.console} Unit) -> Env -> Driver -> ( () ->{} (List CaseResult) )
 runIOWith sink env d =
   runProjectParIOWith sink d.driverOpts.driverEngine (costOfCase d) env (selectedOf d)
 

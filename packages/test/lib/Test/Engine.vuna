@@ -179,7 +179,7 @@ export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet -> ( () -
 runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => pure MkUnit) opts cost env p
 
 -- | 同 `runProjectParIO`，每条结果完成时写一行（顺序实时回调）。
-export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet -> ( () ->{} (List CaseResult) )
+export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.console} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet -> ( () ->{} (List CaseResult) )
 runProjectParIOWith sink opts cost env p =
   let
     selected = casesOf (selectProject opts p)
@@ -192,11 +192,11 @@ runProjectParIOWith sink opts cost env p =
         Ok rs => pure rs
 
 -- | 内部：顺序路径的回调提升到标准行（`runConsoleIn` 就地收口 console）。
-liftProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult ->{EffMut.MutOp, EffFs.FsOp, EffConsole.ConsoleOp, EffClock.ClockOp, EffEnv.EnvOp, EffProcess.ProcessOp} Unit
+liftProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult ->{EffMut.MutOp, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} Unit
 liftProgress sink done r = EffConsole.runConsoleIn $ sink done r
 
 -- | 内部：闭合行里的回调（`() ->{}` 上下文用）。
-closeProgress : (Int -> CaseResult ->{EffConsole.ConsoleOp} Unit) -> Int -> CaseResult -> ( () ->{} Unit )
+closeProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult -> ( () ->{} Unit )
 closeProgress sink done r = EffConsole.runConsoleIn (sink done r)
 
 -- | 内部：按顺序补发回调（闭合行里的纯动作）。
@@ -208,7 +208,7 @@ notifyResults sink done (r :: rest) =
   in notifyResults sink (done + 1) rest
 
 -- | 内部：把标准行收成 `() ->{}`。
-runRowPure : {a : Type} -> ( () ->{ | EffMut.MutOp :: EffLabel EffFs.FsOp :: EffLabel EffConsole.ConsoleOp :: EffLabel EffClock.ClockOp :: EffLabel EffEnv.EnvOp :: EffLabel EffProcess.ProcessOp :: Nil} a ) -> ( () ->{} (Result a) )
+runRowPure : {a : Type} -> ( () ->{EffMut.MutOp, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} a ) -> ( () ->{} (Result a) )
 runRowPure comp = RowRun.runTestRow comp
 
 -- | 内部：行收口失败时给每个 case 记失败。

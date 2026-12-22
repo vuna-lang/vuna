@@ -27,7 +27,7 @@ export textHash : String -> Int
 textHash s = contentKey s
 
 -- | 目录遍历（模块根内的 `.vuna`）。`.gitignore` 与包内容跳过名单同一份。
-export collectVunaMeta : {r : Row} -> String ->{FsOp | r} (List String)
+export collectVunaMeta : {r : Row} -> String ->{EffFs.fs | r} (List String)
 collectVunaMeta dir = collectFilesEff skipSourceDir (\name => endsWith ".vuna" name) dir
 
 export dropPrefixMeta : String -> String -> String
@@ -70,7 +70,7 @@ export data ScanMode(..) : Type where
 -- | 唯一的「目录遍历 + 读文件 + 摘要（+ header import）」实现。
 -- `ScanDigest` 忽略 `pkgs`（用 root 名占位，调用方只取名字/键）；`ScanImports` 只扫
 -- 在包表里有记录的 root（包表里没有的 root 静默跳过）。
-export scanRootsEff : {r : Row} -> ScanMode -> List Root -> List ClosurePkg ->{FsOp | r} (List ClosureMod)
+export scanRootsEff : {r : Row} -> ScanMode -> List Root -> List ClosurePkg ->{EffFs.fs | r} (List ClosureMod)
 scanRootsEff mode roots pkgs =
   let
     per =
@@ -88,13 +88,13 @@ scanRootsEff mode roots pkgs =
 digestPkgFor : Root -> ClosurePkg
 digestPkgFor r = ClosurePkg (rootName r) (rootDir r) "" ""
 
-scanRootEff : {r : Row} -> ScanMode -> ClosurePkg -> Root -> List ClosureMod ->{FsOp | r} (List ClosureMod)
+scanRootEff : {r : Row} -> ScanMode -> ClosurePkg -> Root -> List ClosureMod ->{EffFs.fs | r} (List ClosureMod)
 scanRootEff mode pe root _acc =
   let
     paths = collectVunaMeta (rootDir root)
   in mapEff (\p => scanModEff mode pe root p) paths
 
-scanModEff : {r : Row} -> ScanMode -> ClosurePkg -> Root -> String ->{FsOp | r} ClosureMod
+scanModEff : {r : Row} -> ScanMode -> ClosurePkg -> Root -> String ->{EffFs.fs | r} ClosureMod
 scanModEff mode pe root p =
   let
     raw = fsReadFile p
@@ -117,5 +117,5 @@ scanModEff mode pe root p =
         in (ClosureMod pe.peName pe.peKey pe.peEnv name p src key imports "")
 
 -- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。
-export closureModsEff : {r : Row} -> PackageContext -> List ClosurePkg ->{FsOp | r} (List ClosureMod)
+export closureModsEff : {r : Row} -> PackageContext -> List ClosurePkg ->{EffFs.fs | r} (List ClosureMod)
 closureModsEff ctx pkgs = scanRootsEff ScanImports (contextScanRoots ctx) pkgs

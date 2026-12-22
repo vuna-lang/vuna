@@ -5,12 +5,12 @@ import Base.Effect.Kernel
 import Base.Effect.Clock as EffClock
 import Base.Data.Nat as Nat
 
-loop : Nat -> Int ->{ClockOp} Int
+loop : Nat -> Int ->{EffClock.clock} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   do
     _ <- clockNow
     loop m (acc + 1)
 
-main : () ->{ClockOp} Int
+main : () ->{EffClock.clock} Int
 main = loop (natFromInt 200000) 0

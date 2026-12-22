@@ -18,14 +18,14 @@ export packagesRelPath : String
 packagesRelPath = "lib/vuna/packages"
 
 -- | 从当前可执行文件向上找 home（最多 4 层）；未安装布局给 `Nothing`。
-export vunaHomeEff : {r : Row} ->{FsOp, EnvOp | r} (Maybe String)
+export vunaHomeEff : {r : Row} ->{EffFs.fs, EffEnv.env | r} (Maybe String)
 vunaHomeEff =
   let
     exe = envExecPath
   in searchHome 4 (parentOfPath exe)
 
 -- | 内部：逐级向上查标记文件。
-searchHome : {r : Row} -> Int -> String ->{FsOp, EnvOp | r} (Maybe String)
+searchHome : {r : Row} -> Int -> String ->{EffFs.fs, EffEnv.env | r} (Maybe String)
 searchHome fuel dir =
   if fuel <= 0 then
     pure Nothing

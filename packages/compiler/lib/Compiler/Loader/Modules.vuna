@@ -593,7 +593,7 @@ moduleVisibleTo roots importerPkg m =
 
 -- 模块根候选的**存在性探测**是宿主动作，显式在 `() ->{}` 里；
 -- 可见性判定与候选分类保持纯。
-export collectModuleFiles : {r : Row} -> List Root -> String -> String -> List (String, Root) -> List String ->{FsOp | r} (List (String, Root), List String)
+export collectModuleFiles : {r : Row} -> List Root -> String -> String -> List (String, Root) -> List String ->{EffFs.fs | r} (List (String, Root), List String)
 collectModuleFiles [] name importerPkg allowed hidden = pure (reverse allowed, reverse hidden)
 collectModuleFiles (root :: rest) name importerPkg allowed hidden =
   case rootModulePath root name of
@@ -619,7 +619,7 @@ candidateDir candidate = rootDir (secondOf candidate)
 withImporterSpan : Span -> Diagnostic -> Diagnostic
 withImporterSpan sp d = if spanFile sp == "" then d else withFallbackSpan sp d
 
-export findModuleFile : {r : Row} -> List Root -> String -> String -> Span ->{FsOp | r} (Check (String, Root))
+export findModuleFile : {r : Row} -> List Root -> String -> String -> Span ->{EffFs.fs | r} (Check (String, Root))
 findModuleFile roots name importerPkg importerSpan =
   let
     collected = collectModuleFiles roots name importerPkg [] []

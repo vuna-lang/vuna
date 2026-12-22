@@ -48,7 +48,7 @@ export record ChangedResult where
   crFiles : List FileChange
 
 -- | 计算 `base` 相对工作树的改动。`root` 是仓库根（绝对路径）。
-export computeChanged : {r : Row} -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check ChangedResult)
+export computeChanged : {r : Row} -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check ChangedResult)
 computeChanged root base =
   let
     nodesR = loadNodes root
@@ -130,7 +130,7 @@ parseStatusLine line =
     _ => Nothing
 
 -- | 内部：逐条分类（含 `.vuna` 注释-only 细化）。
-classifyAll : {r : Row} -> String -> String -> List PkgNode -> List (String, String) ->{FsOp, EnvOp, ProcessOp | r} (List FileChange)
+classifyAll : {r : Row} -> String -> String -> List PkgNode -> List (String, String) ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (List FileChange)
 classifyAll _ _ _ [] = pure []
 classifyAll root base nodes (entry :: rest) =
   let
@@ -139,7 +139,7 @@ classifyAll root base nodes (entry :: rest) =
   in (change :: others)
 
 -- | 内部：单条分类。
-classifyEntry : {r : Row} -> String -> String -> List PkgNode -> (String, String) ->{FsOp, EnvOp, ProcessOp | r} FileChange
+classifyEntry : {r : Row} -> String -> String -> List PkgNode -> (String, String) ->{EffFs.fs, EffEnv.env, EffProcess.process | r} FileChange
 classifyEntry root base nodes (status, path) =
   let
     pair = classifyPath (dirTable nodes) path
@@ -149,7 +149,7 @@ classifyEntry root base nodes (status, path) =
   in (FileChange path refined pkg)
 
 -- | 内部：只对修改过的 `.vuna` 代码做「是否只改注释」判定。
-refineKind : {r : Row} -> String -> String -> String -> ChangeKind -> String ->{FsOp, EnvOp, ProcessOp | r} ChangeKind
+refineKind : {r : Row} -> String -> String -> String -> ChangeKind -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} ChangeKind
 refineKind root base status kind path =
   if status == "M" && endsWith ".vuna" path && isCodeKind kind then
     let
@@ -167,7 +167,7 @@ isCodeKind : ChangeKind -> Bool
 isCodeKind k = kindEq k CLib || kindEq k CApp || kindEq k CTest
 
 -- | 内部：取 base 版本的文件内容。
-gitShow : {r : Row} -> String -> String -> String -> String ->{FsOp, ProcessOp | r} (Maybe String)
+gitShow : {r : Row} -> String -> String -> String -> String ->{EffFs.fs, EffProcess.process | r} (Maybe String)
 gitShow root base path out =
   let
     code =
@@ -180,7 +180,7 @@ gitShow root base path out =
       pure Nothing
 
 -- | 内部：取工作树版本的文件内容；不存在给 `Nothing`。
-readNew : {r : Row} -> String -> String ->{FsOp | r} (Maybe String)
+readNew : {r : Row} -> String -> String ->{EffFs.fs | r} (Maybe String)
 readNew root path =
   let
     abs = "${root}/${path}"

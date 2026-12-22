@@ -22,7 +22,7 @@ import Compiler.Elab.Driver
 
 
 -- 核心求值器：精化后用 NbE + delta 求 main 的值并 show（与 codegen 结果对照）。
-export dtEvalFile : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check String)
+export dtEvalFile : {r : Row} -> PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check String)
 dtEvalFile ctx entry =
   let
     partsR = dtLoadParts ctx (TargetEntry entry)
@@ -39,7 +39,7 @@ dtEvalFile ctx entry =
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
 -- 加载/合成定义的细节在 `Dt.Repl`；这里只做 DT 求值并 show。
-export dtEvalExpr : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check String)
+export dtEvalExpr : {r : Row} -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check String)
 dtEvalExpr ctx program exprSource =
   let
     pR = replProgramFull ctx program exprSource
@@ -52,7 +52,7 @@ dtEvalExpr ctx program exprSource =
 -- REPL：表达式求值 + 类型文本。REPL 用类型判断是否为 `() ->{} a`（决定是否走
 -- compile+run）；类型文本经 `showTerm` 渲染 zonk 后的类型，可直接写回合成签名的
 -- `main : <type>`。
-export dtEvalExprInfo : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (String, String))
+export dtEvalExprInfo : {r : Row} -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (String, String))
 dtEvalExprInfo ctx program exprSource =
   let
     pR = replProgramFull ctx program exprSource
@@ -63,7 +63,7 @@ dtEvalExprInfo ctx program exprSource =
       )
 
 -- REPL 会话入口：复用 termAux 预处理缓存，返回更新后的缓存。
-export dtEvalExprInfoWithAuxCache : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check ((String, String), Maybe AuxCache))
+export dtEvalExprInfoWithAuxCache : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check ((String, String), Maybe AuxCache))
 dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
   let
     pR = replProgramWithIfacesAux ctx program exprSource ifaces cache
@@ -81,7 +81,7 @@ dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
 -- 同包模块以接口预置，只精化当前入口），但需要整包组装后的 `CheckedPackage`——依赖
 -- 模块的 defs 要在场，`evalDtMain` 才能归约跨模块调用（`needPackage = True`）。
 -- 第一分量沿用后者的语义：False = 本路径不适用（调用方回退全量）。
-export dtEvalSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check (Bool, String, Maybe AuxCache))
+export dtEvalSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (Bool, String, Maybe AuxCache))
 dtEvalSourceIncremental ctx label source depIfaces cache =
   let
     rR = dtCheckSourceIncremental PmStrict ctx label source depIfaces [] cache True

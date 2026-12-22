@@ -15,7 +15,7 @@ pat r =
   case r of
     R { c = x, a = y, b = z } => x * 100 + y * 10 + z
 
-main : () ->{ConsoleOp} Int
+main : () ->{EffConsole.console} Int
 main () =
   let
     u = { mk | b = 20 }

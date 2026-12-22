@@ -2,7 +2,7 @@ import Base
 import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
-prog : () ->{ConsoleOp} Int
+prog : () ->{EffConsole.console} Int
 prog = consolePrint "hello" >>= \_ => pure 7
 
 mret : Int -> (Int, String)
@@ -18,7 +18,7 @@ mopH i op k =
       case k 0 of
         (a, log) => (a, ("err:" ++ s ++ ";") ++ log)
 
-main : () ->{ConsoleOp} Int
+main : () ->{EffConsole.console} Int
 main () =
   case runMain (handleConsole mret mopH prog) of
     (n, log) =>

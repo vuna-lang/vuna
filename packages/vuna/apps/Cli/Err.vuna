@@ -8,25 +8,25 @@ import Apps.Cli.Suggest
 import Base.Effect.Console as EffConsole
 
 -- | 用法 / 前提错误：打印并返回 2。
-export toolError : {r : Row} -> String ->{ConsoleOp | r} Int
+export toolError : {r : Row} -> String ->{EffConsole.console | r} Int
 toolError e =
   let
     _ = consolePrint "error: ${e}\n"
   in 2
 
 -- | 被检查代码或查询的语义失败：打印并返回 1。
-export toolFailure : {r : Row} -> String ->{ConsoleOp | r} Int
+export toolFailure : {r : Row} -> String ->{EffConsole.console | r} Int
 toolFailure e =
   let
     _ = consolePrint "error: ${e}\n"
   in 1
 
 -- | 输入路径存在性守卫：打印第一个缺失路径并返回 2。
-export missingPathError : {r : Row} -> String ->{ConsoleOp | r} Int
+export missingPathError : {r : Row} -> String ->{EffConsole.console | r} Int
 missingPathError path = toolError "no such file: ${path}"
 
 -- | 用法错误：打印该命令的用法行与帮助入口，返回 2。`fallback` 用于路径未登记的情况。
-export usageErrorIn : {r : Row} -> List Cmd -> String -> List String ->{ConsoleOp | r} Int
+export usageErrorIn : {r : Row} -> List Cmd -> String -> List String ->{EffConsole.console | r} Int
 usageErrorIn cmds fallback path =
   let
     _ = consolePrint (usageTextIn cmds fallback path)
@@ -46,7 +46,7 @@ joinWords [one] = one
 joinWords (one :: rest) = "${one} ${joinWords rest}"
 
 -- | 未知子命令：打印候选建议与帮助入口，返回 2。
-export unknownSubcommand : {r : Row} -> List String -> String -> List String ->{ConsoleOp | r} Int
+export unknownSubcommand : {r : Row} -> List String -> String -> List String ->{EffConsole.console | r} Int
 unknownSubcommand parent bad candidates =
   let
     _ = consolePrint (unknownSubcommandText (joinWords parent) bad candidates)
@@ -61,7 +61,7 @@ unknownSubcommandText parent bad candidates =
     Nothing => "error: unknown `vuna ${parent}` subcommand `${bad}`\nrun `vuna help ${parent}`\n"
 
 -- | 已移除 / 已改名的命令：打印迁移提示并返回 2。
-export removedCommand : {r : Row} -> String -> String ->{ConsoleOp | r} Int
+export removedCommand : {r : Row} -> String -> String ->{EffConsole.console | r} Int
 removedCommand name hint =
   let
     _ = consolePrint "error: `${name}` has been removed; ${hint}\n"
