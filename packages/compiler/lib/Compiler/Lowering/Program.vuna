@@ -463,15 +463,11 @@ sigArrowTys fuel ty =
           Just rest => Just (dom :: rest)
       _ => Just []
 
--- | 结果类型不可命名时的族身份：只认零参效应箭头 `() ->{r} a`（实体是动作 thunk）。
+-- | 结果类型不可命名时的族身份：零参箭头 `() ->{r} a`（含空行纯动作）统一按动作边界标注。
 effResultTyOf : Term -> Maybe IrTy
-effResultTyOf (TPi _ False _ row dom _cod) =
-  if isUnitTypeDomTerm dom && not (isEmptyRowTerm row) then Just (IrTyAction IrTyOpaque) else Nothing
+effResultTyOf (TPi _ False _ _row dom _cod) =
+  if isUnitTypeDomTerm dom then Just (IrTyAction IrTyOpaque) else Nothing
 effResultTyOf _ = Nothing
-
-isEmptyRowTerm : Term -> Bool
-isEmptyRowTerm (TCon c args) = c == effRowNilCtor && List.length args == 0
-isEmptyRowTerm _ = False
 
 isUnitTypeDomTerm : Term -> Bool
 isUnitTypeDomTerm (TGlobal g) = g == unitTypeName
