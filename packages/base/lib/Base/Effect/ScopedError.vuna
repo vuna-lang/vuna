@@ -19,11 +19,11 @@ export newtype ExnOpHandler a b where
 
 -- | 通过命名实例抛异常；返回类型任意（不恢复续延）。
 export throwExn : String -> {a : Type} -> () ->{ExnOp} a
-throwExn msg = sendEffect (EffLabel ExnOp) "Base.Effect.ScopedError.ExnOp" (ThrowExn msg)
+throwExn msg = sendEffectId (EffLabel ExnOp) "Base.Effect.ScopedError.ExnOp" (effectId "Base.Effect.ScopedError.ExnOp") (ThrowExn msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出；结果行删除 `ExnOp`。
 export handleExn : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ExnOp i) -> (i -> b) -> b) -> ( () ->{ | EffLabel ExnOp :: r} a ) ->{ | r} b
-handleExn ret opH comp = handleEffectAt (EffLabel ExnOp) "Base.Effect.ScopedError.ExnOp" ret opH comp
+handleExn ret opH comp = handleEffectAtId (EffLabel ExnOp) "Base.Effect.ScopedError.ExnOp" (effectId "Base.Effect.ScopedError.ExnOp") ret opH comp
 
 -- | 内部：handler 的操作解释——`ThrowExn` 变 `Err`（不恢复续延）。
 exnOpH : {a : Type} -> (i : Type) -> (o : ExnOp i) -> (i -> Result a) -> Result a

@@ -36,19 +36,15 @@ vunaPath =
           Nothing => compiler
       )
 
--- | 被测统一入口（`VUNAC` 仅作兼容别名；缺省 `vuna`）。
+-- | 被测统一入口（`VUNA`；缺省 `vuna`）。
 export compilerPath : () ->{TestEnv | r} String
 compilerPath =
   let
     declaredV = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVVuna)
-    declaredC = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVVunac)
   in (
         case declaredV of
           Just p => if p == "" then "vuna" else p
-          Nothing =>
-            case declaredC of
-              Just p => if p == "" then "vuna" else p
-              Nothing => "vuna"
+          Nothing => "vuna"
       )
 
 -- | 被测 `vuna-dev`：优先 `VUNA_DEV`，否则取 `vuna` 同目录。

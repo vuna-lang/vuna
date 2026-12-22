@@ -867,9 +867,9 @@ inferCaseEFuel fuel globals ctx ec scrut alts sp =
                 (term, ec2) => OkC (term, metaTy, ec2)
           )
 
--- `if` 条件：先按 Prelude 的 `Bool` 检查——保住 `==`/`/=` 的 Int/String **特化**
+-- `if` 条件：先按 `Prelude.Bool` 检查——保住 `==`/`/=` 的 Int/String **特化**
 -- （推断位会把隐式类型实参留在 spine 上，运行时的 primReduce 归约不了）；失败再按
--- 推断收下真实 `Base.Data.Bool.Bool` 条件（`Base.Data.List.filter` 的 `if p x`）。
+-- 推断收下真实 `Prelude.Bool` 条件（`Base.Data.List.filter` 的 `if p x`）。
 export checkCondBoolFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Span -> Check (Term, Ec)
 checkCondBoolFuel fuel globals ctx ec c sp =
   if fuel <= 0 then
@@ -885,7 +885,7 @@ checkCondBoolFuel fuel globals ctx ec c sp =
           )
 
 -- 变量解析顺序：局部上下文 → 本程序的数据构造子 → 全局签名。构造子必须排在全局之前：
--- 本程序数据构造子（canonical Bool 的 `Base.Data.Bool.True/False` 精化成 `TBool`）先于全局签名。
+-- 本程序数据构造子（canonical Bool 的 `Prelude.Bool.True/False` 精化成 `TBool`）先于全局签名。
 -- ---------------------------------------------------------------
 -- `perform <op>` 降级
 -- ---------------------------------------------------------------

@@ -1,12 +1,8 @@
--- Vuna.Ir.EffectDispatch：效应派发的字符串路由 → 整数 id。
+-- Vuna.Ir.EffectDispatch：效应派发的字面量路由 key → 整数 id。
 --
--- Elab 产出 `performEffectLabel key sig op`；基库包装调用 `sendEffect … "Base.Effect.Console.ConsoleOp" …`。
--- 这些应用的**第一个运行时实参**是路由 key：本 pass 把它换成同族的 `*Id` 入口，并在
--- key 后面插入 `effectId` 实参。字面量在这里折成整数常量，变量留给运行时 `effectId`。
--- 运行时的 handler 匹配因此只比整数。
---
--- 只改写**旧 arity** 的调用点（2 = `sendEffect`，4 = `handleEffect*`）：基库里显式传 id 的
--- 内部调用已经是新 arity，原样跳过。
+-- 效应发射与 Base 包装层直接调用 `*Id` 入口并把 `effectId "<key>"` 作为路由 id 传入。
+-- 本 pass 在 Evidence / direct lowering 之前把 `effectId` 的字面量应用折成整数常量；
+-- 变量路由保留运行时 `effectId`。运行时的 handler 匹配因此只比整数。
 --
 -- 边界：本模块只 import `Ir.Model` 与 Base 的纯数据结构；不 import 后端。
 
@@ -16,69 +12,7 @@ import Vunac.Common.Intrinsics
 import Vuna.Ir.Model
 import Vuna.Ir.Sym
 
--- | 派发入口的旧 arity → 整数 id 版的入口名。命中时在 key 后面插入 id 实参：
--- `f key rest…` → `fId key (idOf key) rest…`。
-dispatchIdNameOf : String -> Int -> Maybe String
-dispatchIdNameOf name arity =
-  if name == effSendEffectName then
-    if arity == 2 then Just effSendEffectIdName else Nothing
-  else
-    case name of
-      "Base.Effect.Kernel.handleEffect" => if arity == 4 then Just "Base.Effect.Kernel.handleEffectId" else Nothing
-      "Base.Effect.Kernel.handleEffectAt" => if arity == 4 then Just "Base.Effect.Kernel.handleEffectAtId" else Nothing
-      "Base.Effect.Kernel.handleEffectLin" => if arity == 4 then Just "Base.Effect.Kernel.handleEffectLinId" else Nothing
-      _ => Nothing
-
--- | 应用脊的一个实参：保留原节点的类型槽（插入的新实参没有槽）。
-newtype SpineArg where
-  saTy : Maybe (IrTy, IrTy)
-  saValue : Ir
-
-flattenSpine : Ir -> (Ir, List SpineArg)
-flattenSpine (IrApp ty f a) =
-  let
-    p = flattenSpine f
-  in (firstOf p, append (secondOf p) [SpineArg ty a])
-flattenSpine x = (x, [])
-
-buildSpine : Ir -> List SpineArg -> Ir
-buildSpine head [] = head
-buildSpine head (a :: rest) = buildSpine (IrApp a.saTy head a.saValue) rest
-
-argCount : List SpineArg -> Int
-argCount [] = 0
-argCount (_ :: rest) = 1 + argCount rest
-
--- | 路由值 → id 实参：字面量折成常量，其余留运行时 `effectId`。
-dispatchIdArg : Ir -> Ir
-dispatchIdArg (IrStr s) = IrInt (dispatchIdOf s)
-dispatchIdArg e = IrRtApp (RtC RtEffectId) [e]
-
--- | 一个应用脊的派发改写：旧 arity 命中时在 key 后面插入 id 实参。
--- 只在**最外层**调用：子前缀（`f key`）不是调用点，不能按旧 arity 改写。
-dispatchSpine : Ir -> List SpineArg -> Ir
-dispatchSpine (head@(IrGlobal name)) args =
-  case dispatchIdNameOf name (argCount args) of
-    Just idName =>
-      case args of
-        a :: rest =>
-          buildSpine
-            (IrGlobal idName)
-            (a :: SpineArg (Just (IrTyOpaque, IrTyOpaque)) (dispatchIdArg a.saValue) :: rest)
-        _ => buildSpine head args
-    Nothing => buildSpine head args
-dispatchSpine head args = buildSpine head args
-
-dispatchSpineArgs : Int -> List SpineArg -> List SpineArg
-dispatchSpineArgs fuel args =
-  if fuel <= 0 then
-    args
-  else
-    case args of
-      [] => []
-      a :: rest => SpineArg a.saTy (dispatch (fuel - 1) a.saValue) :: dispatchSpineArgs (fuel - 1) rest
-
--- | 结构化遍历：先递归子项，再把应用脊改写成派发形式。
+-- | 结构化遍历：先递归子项，再把字面量 `effectId` 路由折成整数常量。
 dispatch : Int -> Ir -> Ir
 dispatch fuel e =
   if fuel <= 0 then
@@ -95,10 +29,7 @@ dispatch fuel e =
       IrCtor f c ty args => IrCtor f c ty (dispatchList (fuel - 1) args)
       IrProj base f field ty => IrProj (dispatch (fuel - 1) base) f field ty
       IrRecUpd base f fields ty => IrRecUpd (dispatch (fuel - 1) base) f (dispatchFields (fuel - 1) fields) ty
-      IrApp ty f a =>
-        let
-          p = flattenSpine (IrApp ty f a)
-        in dispatchSpine (dispatch (fuel - 1) (firstOf p)) $ dispatchSpineArgs (fuel - 1) $ secondOf p
+      IrApp ty f a => IrApp ty (dispatch (fuel - 1) f) (dispatch (fuel - 1) a)
       IrIf c t el => IrIf (dispatch (fuel - 1) c) (dispatch (fuel - 1) t) (dispatch (fuel - 1) el)
       IrCase ty rty scrut alts => IrCase ty rty (dispatch (fuel - 1) scrut) (dispatchAlts (fuel - 1) alts)
       IrNatCase scrut fresh z s c => IrNatCase (dispatch (fuel - 1) scrut) fresh (dispatchAltM (fuel - 1) z) (dispatchAltM (fuel - 1) s) (dispatchAltM (fuel - 1) c)

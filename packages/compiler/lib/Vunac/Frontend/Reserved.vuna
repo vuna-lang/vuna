@@ -123,10 +123,6 @@ rsListConsText = "@vuna@list@cons"
 rsTuplePrefix : String
 rsTuplePrefix = "@vuna@tuple@"
 
--- 旧编码：arity 2 曾写成 `@vuna@tuple@pair`。只为读旧接口缓存保留，parser 不再产生。
-rsTuplePairLegacyText : String
-rsTuplePairLegacyText = "@vuna@tuple@pair"
-
 rsTupleUnitText : String
 rsTupleUnitText = "@vuna@tuple@unit"
 
@@ -254,8 +250,6 @@ classify name =
     Just RsListCons
   else if name == rsTupleUnitText then
     Just RsTupleUnit
-  else if name == rsTuplePairLegacyText then
-    Just (RsTuple Arity2)
   else if startsWith rsTuplePrefix name then
     case tupleArityOfInt $ String.parseIntOr (0 - 1) $ dropNamePrefix rsTuplePrefix name of
       Just a => Just (RsTuple a)
