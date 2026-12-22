@@ -16,19 +16,13 @@ export data LangItem(..) : Type where
   LiVecTypeName : LangItem
   LiVecGetName : LangItem
   LiVecFlatMarkerName : LangItem
-  LiActionSendEffectName : LangItem
-  LiActionSendEffectIdName : LangItem
   LiActionPerformEffectName : LangItem
-  LiActionPerformEffectLabelName : LangItem
   LiActionPerformEffectTaggedName : LangItem
+  LiActionHandleEffectName : LangItem
+  LiActionHandleEffectTaggedName : LangItem
+  LiActionHandleEffectRawName : LangItem
   LiActionTaggedName : LangItem
   LiActionSigFnName : LangItem
-  LiActionHandleWithName : LangItem
-  LiActionHandleWithAtName : LangItem
-  LiActionHandleWithLabelName : LangItem
-  LiActionHandleWithAtLabelName : LangItem
-  LiActionHandleWithTaggedName : LangItem
-  LiActionHandleWithAtTaggedName : LangItem
   LiActionMainRunName : LangItem
   LiAssertIntrinsicName : LangItem
   LiTodoIntrinsicName : LangItem
@@ -92,19 +86,13 @@ langItemText LiUnitCtorName = "Prelude.Unit.MkUnit"
 langItemText LiVecTypeName = "Prelude.Vec"
 langItemText LiVecGetName = "Base.Data.Vec.get"
 langItemText LiVecFlatMarkerName = "Prelude._VecFlatMarker"
-langItemText LiActionSendEffectName = "Base.Effect.Kernel.sendEffect"
-langItemText LiActionSendEffectIdName = "Base.Effect.Kernel.sendEffectId"
 langItemText LiActionPerformEffectName = "Base.Effect.Kernel.performEffect"
-langItemText LiActionPerformEffectLabelName = "Base.Effect.Kernel.performEffectLabel"
 langItemText LiActionPerformEffectTaggedName = "Base.Effect.Kernel.performEffectTagged"
+langItemText LiActionHandleEffectName = "Base.Effect.Kernel.handleEffect"
+langItemText LiActionHandleEffectTaggedName = "Base.Effect.Kernel.handleEffectTagged"
+langItemText LiActionHandleEffectRawName = "Base.Effect.Kernel.handleEffectRaw"
 langItemText LiActionTaggedName = "Base.Effect.Kernel.EffTagged"
 langItemText LiActionSigFnName = "Base.Effect.Kernel.sigFn"
-langItemText LiActionHandleWithName = "Base.Effect.Kernel.handleWith"
-langItemText LiActionHandleWithAtName = "Base.Effect.Kernel.handleWithAt"
-langItemText LiActionHandleWithLabelName = "Base.Effect.Kernel.handleWithLabel"
-langItemText LiActionHandleWithAtLabelName = "Base.Effect.Kernel.handleWithAtLabel"
-langItemText LiActionHandleWithTaggedName = "Base.Effect.Kernel.handleWithTagged"
-langItemText LiActionHandleWithAtTaggedName = "Base.Effect.Kernel.handleWithAtTagged"
 langItemText LiActionMainRunName = "Prelude.runMain"
 langItemText LiAssertIntrinsicName = "assert"
 langItemText LiTodoIntrinsicName = "todo"

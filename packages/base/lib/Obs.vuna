@@ -17,7 +17,6 @@ import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Effect.Kernel
-import Base.Effect.KernelApi
 import Base.Class.Monad
 import Base.Class.Ord
 

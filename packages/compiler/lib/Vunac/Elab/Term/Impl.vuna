@@ -891,7 +891,7 @@ checkCondBoolFuel fuel globals ctx ec c sp =
 -- ---------------------------------------------------------------
 -- 族约定：op 族 `M.XxxOp : <params…> -> Type -> Type`（最后一个是结果索引）；标签 =
 -- `EffLabel (<M.Xxx> <params…>)`（按 kind 的显式参数个数 k 补洞）；key = op 族规范名。
--- 降级目标：`Base.Effect.Kernel.performEffect <n=洞> "<key>" (sigFn (\i => <M.Xxx> <params…> i)) <op>`；
+-- 降级目标：`Base.Effect.Kernel.performEffect <entry> "<key>" (effectId "<key>") <sig> <op>`；
 -- 结果类型 = op 的索引。行条目是 `EffLabel (sigOf sig)`，由降级目标的返回行直接给出。
 data PerfFamily : Type where
   PerfFamily : String -> String -> String -> PerfFamily
@@ -949,9 +949,9 @@ maskTagOperand (EApp (EVar name _) [tagExpr, body] asp) =
     _ => Nothing
 maskTagOperand _ = Nothing
 
--- 由 op 的类型值构造降级调用表达式：`performEffect <n=洞> "<key>" <sig> <op>`。
+-- 由 op 的类型值构造降级调用表达式：`performEffect <entry> "<key>" (effectId "<key>") <sig> <op>`。
 -- 效应签名 `sig` 包住 op 族（按显式参数个数 k 补洞：`ConsoleOp` k=0、`StateOp` k=1），
--- 结果类型由 op 的索引决定（`o : sigOf sig i` ⇒ `() ->{r} i`）。
+-- 行条目与 `sig` 共用同一个 binder，保证参数化 effect 的洞落在同一组元变量上。
 -- 纯函数（不递归、不调精化器），避免把大段逻辑塞进 inferEFuel 体内。
 performCallExpr : List (String, Term) -> Ec -> Value -> Expr -> Span -> Check Expr
 performCallExpr globals ec opTy op sp =
@@ -960,7 +960,9 @@ performCallExpr globals ec opTy op sp =
     Just (PerfFamily canon _ _) =>
       Vunac.Common.Check.bind
         (opFamilyArityOf globals ec canon sp)
-        (\k => OkC (EApp (EVar (effPerformEffectLabelName) (detachedNodeRef sp)) [EStr canon (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
+        (\k =>
+          let ref = detachedNodeRef sp
+          in OkC (EApp (EVar effPerformEffectName ref) [EStr canon ref, EApp (EVar dispatchIdIntrinsicName ref) [EStr canon ref] ref, handleSigArg canon k ref, op] ref))
 
 -- | 带实例 tag 的 `perform` 降级：条目 `EffTagged <op族> "tag"`，key 是 `canon@tag`。
 performTagCallExpr : List (String, Term) -> Ec -> Value -> Expr -> String -> Span -> Check Expr
@@ -970,7 +972,11 @@ performTagCallExpr globals ec opTy op tag sp =
     Just (PerfFamily canon _ _) =>
       Vunac.Common.Check.bind
         (opFamilyArityOf globals ec canon sp)
-        (\k => OkC (EApp (EVar effPerformEffectTaggedName (detachedNodeRef sp)) [taggedEntry canon k tag (detachedNodeRef sp), EStr (instanceKey canon tag) (detachedNodeRef sp), handleSigArg canon k (detachedNodeRef sp), op] (detachedNodeRef sp)))
+        (\k =>
+          let
+            ref = detachedNodeRef sp
+            key = instanceKey canon tag
+          in OkC (EApp (EVar effPerformEffectTaggedName ref) [EStr tag ref, EStr key ref, EApp (EVar dispatchIdIntrinsicName ref) [EStr key ref] ref, handleSigArg canon k ref, op] ref))
 
 -- | 期望行里与该 op 族最接近的活跃实例。行条目按表示顺序排列（内层 / 最近 handler 在前）。
 data AmbientPick : Type where
@@ -1142,22 +1148,20 @@ isNilExprList : List Expr -> Bool
 isNilExprList [] = True
 isNilExprList _ = False
 
--- | 带 tag 的行条目类型：`EffTagged (<Op> <族参数洞…>) "tag"`。
-taggedEntry : String -> Int -> String -> NodeRef -> Expr
-taggedEntry canon k tag sp = EApp (EVar effTaggedName sp) [handleOpArg canon k sp, EStr tag sp] sp
-
 -- | 实例 key：默认实例是 op 族规范名，带 tag 的是 `canon@tag`。
 instanceKey : String -> String -> String
 instanceKey canon tag = canon ++ "@" ++ tag
+
+instanceKeyOf : Maybe String -> String -> String
+instanceKeyOf Nothing canon = canon
+instanceKeyOf (Just tag) canon = instanceKey canon tag
 
 -- ---------------------------------------------------------------
 -- 标记：`EApp (EVar "@vuna@handle") [comp, ret, opH]`（Ast.handleSyntax）。`opH` 是
 -- `ELam [o, k] (ECase (EVar o) alts)` 的合成形态；族由 alts 的构造子推出来。
 -- 两个降级目标（顺序 = base 侧签名）：
---   * `handleWithLabel`：输入行首就是被处理条目；结果行是尾行
---     （条目可以在行中任意位置）。
---   * `handleWithAt`：被处理条目在 comp 的行首，结果行就是剩下的行；
---     只在 check 位置 rowRestrict 版失败后重试（comp 是行多态表达式时用）。
+--   单一降级目标 `handleEffect`：行条目带 tag 时用 `EffTagged`，默认实例用 `EffLabel`；
+--   结果行删除被处理条目（行集合语义）。
 -- 两版都按 `<Op> : <params…> -> Type -> Type` 推族参数个数（State/Reader k = 1；
 -- 标签/签名按 k 补洞，结果索引由构造子匹配收窄）。
 handleOperand : Expr -> Maybe (Expr, Expr, Expr)
@@ -1206,7 +1210,7 @@ withOperand _ = Nothing
 
 -- | 一等 handler 的两个糖标记（在 `with` / `handle` / `perform` 之前分派）：
 --   * `handler` 值 `@vuna@handler [ret, opH]` → `\comp -> @vuna@handle [comp, ret, opH]`：
---     `handleWith*` 的部分应用，类型是普通函数值 `() ->{F | r} a -> () ->{r} b`，
+--     `handleEffect` 的部分应用，类型是普通函数值 `() ->{F | r} a -> () ->{r} b`，
 --     隐式 `r` / `a` / `b` 按使用点实例化，不需要 rank-2；
 --   * `with <handler>` `@vuna@with@h [h, body]` → `EApp h [body]`：普通应用。
 -- 两个产物都回到现有 handle / 应用路径，族 / 穷尽性 / 行删除 / 降级 / 运行时不变。
@@ -1525,7 +1529,7 @@ validatePerOpHandlerFuel fuel globals ctx ec sp opH =
       _ => OkC MkUnit
 
 -- | op 族 kind 的显式参数个数（链尾必须是 `Type`，且每个显式参数的域必须是宇宙）：
--- `ConsoleOp : Type -> Type` → 0，`StateOp s : Type -> Type` → 1；`ExnOp : Row -> Type -> Type`
+-- `ConsoleOp : Type -> Type` → 0，`StateOp s : Type -> Type` → 1；`BadOp : Row -> Type -> Type`
 -- 的 `Row` 域被拒（Nothing）。显式宇宙域 Pi 的个数减去末尾的结果索引箭头。
 handleOpArity : Term -> Maybe Int
 handleOpArity kind =
@@ -1569,36 +1573,16 @@ handleSigArg canon k sp =
     [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar (handleSigBinderName) sp] sp) sp]
     sp
 
--- | handle 的降级目标：rowRestrict 版或行首条目版。
-export data HandleTarget(..) : Type where
-  HandleTargetAtLabel : HandleTarget
-  HandleTargetRowRemLabel : HandleTarget
-
-handleTargetFn : HandleTarget -> Maybe String -> String
-handleTargetFn HandleTargetAtLabel Nothing = effHandleWithAtLabelName
-handleTargetFn HandleTargetRowRemLabel Nothing = effHandleWithLabelName
-handleTargetFn HandleTargetAtLabel (Just _) = effHandleWithAtTaggedName
-handleTargetFn HandleTargetRowRemLabel (Just _) = effHandleWithTaggedName
-
--- | 降级调用构造：`target` 选版本；带 tag 时第一个实参是闭合条目
--- `EffTagged <op族> "tag"`，key 是 `canon@tag`。
--- 实参顺序：`[entry?, key, sig, comp, ret, opH]`（entry 是擦除实参）。
-handleCall : HandleTarget -> Maybe String -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
-handleCall target tagM canon k comp ret opH sp =
-  EApp
-    (EVar (handleTargetFn target tagM) sp)
-    (append (taggedEntryArgs tagM canon k sp) [EStr (taggedKey tagM canon) sp, handleSigArg canon k sp, comp, handleRetArg ret, opH])
-    sp
-
--- | 带 tag 时的条目实参；默认实例没有 entry 实参。
-taggedEntryArgs : Maybe String -> String -> Int -> NodeRef -> List Expr
-taggedEntryArgs Nothing _ _ _ = []
-taggedEntryArgs (Just tag) canon k sp = [taggedEntry canon k tag sp]
-
--- | 实例 key：默认实例是 op 族规范名，带 tag 的是 `canon@tag`。
-taggedKey : Maybe String -> String -> String
-taggedKey Nothing canon = canon
-taggedKey (Just tag) canon = instanceKey canon tag
+-- | `handle` 降级调用：默认实例走 `handleEffect`，带 tag 走 `handleEffectTagged`。
+-- 实参顺序：`[tag?, key, keyId, sig, comp, ret, opH]`（tag / sig 是擦除实参）。
+handleCall : Maybe String -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
+handleCall tagM canon k comp ret opH sp =
+  let
+    key = instanceKeyOf tagM canon
+    common = [EStr key sp, EApp (EVar dispatchIdIntrinsicName sp) [EStr key sp] sp, handleSigArg canon k sp, comp, handleRetArg ret, opH]
+  in case tagM of
+       Nothing => EApp (EVar effHandleEffectName sp) common sp
+       Just tag => EApp (EVar effHandleEffectTaggedName sp) (EStr tag sp :: common) sp
 
 -- | op 族的 kind：data 族优先（含导入模块），否则查 globals。
 handleOpKind : List (String, Term) -> Ec -> String -> Maybe Term
@@ -1640,9 +1624,9 @@ stripClauseMarkers fuel e =
           _ => mapExpr (stripClauseMarkers (fuel - 1)) e
       _ => mapExpr (stripClauseMarkers (fuel - 1)) e
 
--- | 从 handle 标记构造降级调用；`target` 选版本（默认 / 带 tag 两种标记形态共用）。
-handleCallExprWith : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleTarget -> Check Expr
-handleCallExprWith globals ec expr sp target =
+-- | 从 handle 标记构造降级调用（默认 / 带 tag 两种标记形态共用同一路径）。
+handleCallExprWith : List (String, Term) -> Ec -> Expr -> NodeRef -> Check Expr
+handleCallExprWith globals ec expr sp =
   case handleSyntaxParts expr of
     Nothing => icInternal "handle marker expected"
     Just (tagM, comp, ret, opH) =>
@@ -1656,7 +1640,7 @@ handleCallExprWith globals ec expr sp target =
                     Vunac.Common.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (
                       \k =>
                         Vunac.Common.Check.bind (stripClauseMarkers 100000 opH) (
-                          \opH2 => OkC (handleCall target tagM canon k comp ret opH2 sp)
+                          \opH2 => OkC (handleCall tagM canon k comp ret opH2 sp)
                         )
                     )
             )
@@ -1884,59 +1868,18 @@ inferMaskTaggedFuel fuel globals ctx ec tag body sp =
                              in OkC (bodyTerm, effTypeValueOf resultRow resultTy, ec1)
       )
 
--- ---------------------------------------------------------------
--- handle 降级候选表
--- ---------------------------------------------------------------
--- 两个候选 = 版本（行首条目 / rowRestrict）：
---   * 行首版把被处理条目放在 comp 行首、结果行就是剩余行，不需要 `rowRestrict` 归约
---     （comp 的行仍是未解 meta 时只有它能收口）；rowRestrict 版才允许条目不在行首。
--- comp 是裸变量、行已具体时先试 rowRestrict；行多态 comp 先试行首版。
--- | comp 是裸变量：行通常已具体，rowRestrict 版让被处理条目可以在行中任意位置。
-export isSimpleComp : Expr -> Bool
-isSimpleComp (EVar _ _) = True
-isSimpleComp _ = False
-
--- | 候选 → 降级调用。
-handleCandidateCall : List (String, Term) -> Ec -> Expr -> NodeRef -> HandleTarget -> Check Expr
-handleCandidateCall globals ec expr sp target = handleCallExprWith globals ec expr sp target
-
-handleCandidatesHeadFirst : List HandleTarget
-handleCandidatesHeadFirst = [HandleTargetAtLabel, HandleTargetRowRemLabel]
-
-handleCandidatesRowFirst : List HandleTarget
-handleCandidatesRowFirst = [HandleTargetRowRemLabel, HandleTargetAtLabel]
-
--- | 裸变量 comp 用顺序 B，其余（行多态 comp）用顺序 A；推断位固定用顺序 A。
-export handleCandidateOrder : Bool -> List HandleTarget
-handleCandidateOrder True = handleCandidatesRowFirst
-handleCandidateOrder False = handleCandidatesHeadFirst
-
--- | 依序尝试候选：第一个成功即返回；全部失败时返回**第一个**候选的错误。
--- 顺序即优先级：首个候选是该形状下最贴近用户意图的降级目标（行已具体 → rowRestrict，行未定 →
--- 行首默认版），后续只是回退；回退失败通常是未解 meta 在调用点 conv 卡住，比首个候选的
--- 具体诊断更间接，不能让它盖掉首个错误。
-export firstSuccessElseFirstError : (a -> Check b) -> List a -> Check b
-firstSuccessElseFirstError run [] = icInternal "handle candidate table is empty"
-firstSuccessElseFirstError run (candidate :: rest) =
-  case run candidate of
-    OkC r => OkC r
-    ErrC e1 =>
-      case firstSuccessElseFirstError run rest of
-        OkC r => OkC r
-        ErrC _ => ErrC e1
-
--- | 一次推断尝试：构造候选调用后按推断检查。
-handleInferCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> HandleTarget -> Check (Term, Value, Ec)
-handleInferCandidate fuel globals ctx ec expr candidate =
+-- | 推断一个 handle 标记：只有一条统一降级路径。
+handleInfer : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
+handleInfer fuel globals ctx ec expr =
   Vunac.Common.Check.bind
-    (handleCandidateCall globals ec expr (exprRef expr) candidate)
+    (handleCallExprWith globals ec expr (exprRef expr))
     (\callExpr => inferEFuel (fuel - 1) globals ctx ec callExpr)
 
--- | 一次 check 尝试：构造候选调用后按期望类型检查。
-handleCheckCandidate : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> HandleTarget -> Check (Term, Ec)
-handleCheckCandidate fuel globals ctx ec expr expected candidate =
+-- | 检查一个 handle 标记：只有一条统一降级路径。
+handleCheck : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
+handleCheck fuel globals ctx ec expr expected =
   Vunac.Common.Check.bind
-    (handleCandidateCall globals ec expr (exprRef expr) candidate)
+    (handleCallExprWith globals ec expr (exprRef expr))
     (\callExpr => checkEFuel (fuel - 1) globals ctx ec callExpr expected)
 
 tryInferEffMethod : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Maybe (Term, Value, Ec))
@@ -2017,7 +1960,7 @@ inferEFuelRest fuel globals ctx ec expr =
             case handleOperand expr of
               Just (_comp, _ret, opH) =>
                 Vunac.Common.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
-                    \_ => firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst
+                    \_ => handleInfer fuel globals ctx ec expr
                   )
               Nothing =>
                 case handleTagOperand expr of
@@ -2026,7 +1969,7 @@ inferEFuelRest fuel globals ctx ec expr =
                         \_ =>
                           Vunac.Common.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
                               \info =>
-                                Vunac.Common.Check.bind (firstSuccessElseFirstError (handleInferCandidate fuel globals ctx ec expr) handleCandidatesHeadFirst) (
+                                Vunac.Common.Check.bind (handleInfer fuel globals ctx ec expr) (
                                     \res =>
                                       case res of
                                         (term, ty, ec1) => Vunac.Common.Check.bind (checkNoDuplicateTaggedResult ec1 (firstOf info) tag (exprSpan expr) ty) (\_ => OkC res)
@@ -3232,13 +3175,21 @@ isRowTypeTerm ec ty =
     VNeutral (NGlobal fam _) => fam == effRowFamilyName
     _ => False
 
--- | 行 cons 的实参：显式写的 `EffLabel f` / `Field` 与标记类型原样使用，其余裸标签包成 `EffLabel`。
+-- | 行 cons 的实参：显式写的 `EffLabel f` / `EffTagged f tag` / `Field` 与标记类型原样使用，
+-- 其余裸标签包成 `EffLabel`。
 rowConsArgs : Ec -> Expr -> Expr -> Span -> List Expr
 rowConsArgs ec e t sp = [rowConsEntry ec e sp, t]
 
 rowConsEntry : Ec -> Expr -> Span -> Expr
 rowConsEntry ec (e@(EApp (EVar n _) _ _)) sp =
-  if n == effLabelName || n == fieldTypeName then e else if rowEntryIsMarkerName ec n then e else wrapRowEntry e sp
+  if n == effLabelName
+    || n == effTaggedName
+    || n == fieldTypeName then
+    e
+  else if rowEntryIsMarkerName ec n then
+    e
+  else
+    wrapRowEntry e sp
 rowConsEntry ec (e@(EVar n _)) sp =
   if rowEntryIsMarkerName ec n then e else wrapRowEntry e sp
 rowConsEntry ec e sp = wrapRowEntry e sp
@@ -3952,11 +3903,9 @@ checkEFuelNormal fuel globals ctx ec expr expected =
           Just rewritten => checkEFuel (fuel - 1) globals ctx ec rewritten expected
           Nothing =>
             case handleOperand expr of
-              -- 候选顺序见 `handleCandidateOrder`：裸变量 comp 先试 rowRestrict 版，行多态 comp 先试
-              -- 行首默认版；候选全失败时保留首个候选的错误（`firstSuccessElseFirstError`）。
-              Just (comp, _ret, opH) =>
+              Just (_comp, _ret, opH) =>
                 Vunac.Common.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
-                    \_ => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+                    \_ => handleCheck fuel globals ctx ec expr expected
                   )
               Nothing =>
                 case handleTagOperand expr of
@@ -3966,7 +3915,7 @@ checkEFuelNormal fuel globals ctx ec expr expected =
                           Vunac.Common.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
                               \info =>
                                 Vunac.Common.Check.bind (checkNoDuplicateTaggedResult ec (firstOf info) tag (exprSpan expr) expected) (
-                                    \_ => firstSuccessElseFirstError (handleCheckCandidate fuel globals ctx ec expr expected) $ handleCandidateOrder $ isSimpleComp comp
+                                    \_ => handleCheck fuel globals ctx ec expr expected
                                   )
                             )
                       )

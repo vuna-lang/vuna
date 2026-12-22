@@ -22,7 +22,7 @@ ttyIsTty = isTty
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `TtyOp`。
 export handleTty : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : TtyOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel TtyOp) :: r} a ) ->{ | r} b
-handleTty ret opH comp = handleEffectAtId (EffLabel TtyOp) "Base.Effect.Tty.TtyOp" (effectId "Base.Effect.Tty.TtyOp") ret opH comp
+handleTty ret opH comp = handleEffectRaw (EffLabel TtyOp) "Base.Effect.Tty.TtyOp" (effectId "Base.Effect.Tty.TtyOp") ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -41,7 +41,7 @@ ttyHostRet a = pure a
 
 -- | 带行的宿主 handler：删掉 `TtyOp`，answer 是 `() ->{HostOp} a`（不导出）。
 handleTtyHostHost : {a : Type} -> ( () ->{ | EffLabel TtyOp :: r} a ) ->{ | r} (( () ->{HostOp} a ))
-handleTtyHostHost comp = handleEffectAtId (EffLabel TtyOp) "Base.Effect.Tty.TtyOp" (effectId "Base.Effect.Tty.TtyOp") ttyHostRet ttyOpHIOHost comp
+handleTtyHostHost comp = handleEffectRaw (EffLabel TtyOp) "Base.Effect.Tty.TtyOp" (effectId "Base.Effect.Tty.TtyOp") ttyHostRet ttyOpHIOHost comp
 
 -- | entry 自动预装用（泛化 r）：把行头 `TtyOp` 的 send 翻译成宿主 intrinsic。
 runTtyHost : {a : Type} -> ( () ->{ | EffLabel TtyOp :: r} a ) ->{ | rowExtend r [HostOp]} a

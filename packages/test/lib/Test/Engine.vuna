@@ -247,8 +247,8 @@ exitCode opts results =
   in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
 
 -- | 执行 case 体：先装 `TestEnv` handler（`HostCall` 交给调用方的宿主解释器），再装
--- `TestActionOp` handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
-runBodyWith : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> ( () ->{TestActionOp, TestEnv} Unit ) ->{ | r} Bundle
+-- `HostOp` handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
+runBodyWith : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> ( () ->{HostOp, TestEnv} Unit ) ->{ | r} Bundle
 runBodyWith host env body =
   let
     go : MutRef.MutRef Bundle ->{MutOp | r} Bundle

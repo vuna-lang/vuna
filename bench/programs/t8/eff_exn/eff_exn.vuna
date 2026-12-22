@@ -6,13 +6,14 @@ import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Base.Effect.ScopedError as EffExn
+import Base.Effect.Error as EffError
 import Base.Data.Nat as Nat
 import Base.Data.Result
 
 release : MutRef Int ->{MutOp | r} Int
 release counter = MutRef.modify counter (\c => c + 1) >> pure 0
 
-step : MutRef Int -> Nat -> Int ->{MutOp, ExnOp | r} Int
+step : MutRef Int -> Nat -> Int ->{MutOp, EffError.ErrorOp | r} Int
 step counter 0 acc = pure acc
 step counter (Succ m) acc =
   do

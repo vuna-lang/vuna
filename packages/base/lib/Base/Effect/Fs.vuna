@@ -7,6 +7,7 @@
 
 import Prelude
 import Base.Effect.Kernel as Kernel
+import Base.Effect.Abort as Abort
 import Base.Effect.Host
 import Base.Effect.Cursor
 import Base.Class.Eq
@@ -77,18 +78,14 @@ export data FsError(..) : Type where
   -- | 其它宿主错误。
   FsIo : String -> FsError
 
--- | fs 错误效应：单操作 `FsFail`（abort，不恢复续延；`res` 只是占位）。
-export data FsErrorOp(..) : Type -> Type where
-  -- | 抛出 fs 失败。
-  FsFail : {a : Type} -> FsError -> FsErrorOp a
-
--- | per-op handler 记录（结果索引可任意，所以索引作为记录参数）。
-export newtype FsErrorOpHandler a b where
-  onFsErrorOpFsFail : FsError -> (a -> b) -> b
+-- | fs 错误效应：复用共享 `AbortOp FsError`（abort，不恢复续延；`res` 只是占位）。
+export FsErrorOp : Type -> Type
+FsErrorOp = Abort.AbortOp FsError
 
 -- | 抛出一个 fs 失败（由真实 handler 使用；想局部恢复的调用方 catch 它）。
 export fsFail : FsError ->{FsErrorOp} a
-fsFail e = sendEffectId (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") (FsFail e)
+fsFail e =
+  performEffect "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") (sigFn (\i => FsErrorOp i)) (Abort.Abort e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus` 的运行时实现）。
 export fsErrorOfCode : String -> Int -> FsError
@@ -222,7 +219,7 @@ fsMakeDirExclusive p = makeDirExclusive p
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `FsOp`。
 export handleFs : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel FsOp) :: r} a ) ->{ | r} b
-handleFs ret opH comp = handleEffectAtId (EffLabel FsOp) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") ret opH comp
+handleFs ret opH comp = handleEffectRaw (EffLabel FsOp) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出）
@@ -230,10 +227,6 @@ handleFs ret opH comp = handleEffectAtId (EffLabel FsOp) "Base.Effect.Fs.FsOp" (
 -- | 宿主状态槽（`@vuna@prim_eff_hostStatus`）：try 原语把失败码留在这里，0 = 成功。
 fsHostStatus : () ->{ | r} Int
 fsHostStatus = hostSync @vuna@prim_eff_hostStatus
-
--- | 带行解释内部用的 typed 失败：标签已是行首的固定条目，直接 send。
-fsFailAt : {a : Type} -> FsError ->{FsErrorOp} a
-fsFailAt e = sendEffectId (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") (FsFail e)
 
 -- 先强制 try* 动作结果再读宿主状态槽：动作是惰性 thunk，若结果只在后续分支使用，
 -- 直接读 state 会读到上一次失败残留的状态码。
@@ -263,60 +256,60 @@ fsOpHIOHost i op k =
       let
         s = hostSync (@vuna@host@tryReadFile p)
         ok = fsStatusAfterString s
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "readFile ${p}" ok) else k s
+      in if ok /= 0 then fsFail (fsErrorOfCode "readFile ${p}" ok) else k s
     ReadFileRange p offset length =>
       let
         s = hostSync (@vuna@host@tryReadFileRange p offset length)
         ok = fsStatusAfterString s
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "readFileRange ${p}" ok) else k s
+      in if ok /= 0 then fsFail (fsErrorOfCode "readFileRange ${p}" ok) else k s
     WriteFile p s =>
       let
         written = hostSync (@vuna@host@tryWriteFile p s)
         ok = fsStatusAfterInt written
       in if ok /= 0 then
-          fsFailAt (fsErrorOfCode "writeFile ${p}" ok)
+          fsFail (fsErrorOfCode "writeFile ${p}" ok)
         else
           k $ natFromInt $ strLength s
     WriteFileAtomic p s =>
       let
         written = hostSync (@vuna@host@tryWriteFileAtomic p s)
         ok = fsStatusAfterInt written
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "writeFileAtomic ${p}" ok) else k (strLength s)
+      in if ok /= 0 then fsFail (fsErrorOfCode "writeFileAtomic ${p}" ok) else k (strLength s)
     ReadDir p =>
       let
         xs = hostSync (@vuna@host@tryReadDir p)
         ok = fsStatusAfterList xs
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "readDir ${p}" ok) else k (sortEntries xs)
+      in if ok /= 0 then fsFail (fsErrorOfCode "readDir ${p}" ok) else k (sortEntries xs)
     IsDirectory p =>
       let
         b = hostSync (@vuna@host@tryIsDirectory p)
         ok = fsStatusAfterBool b
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "isDirectory ${p}" ok) else k b
+      in if ok /= 0 then fsFail (fsErrorOfCode "isDirectory ${p}" ok) else k b
     MakeDir p =>
       let
         made = hostSync (@vuna@host@tryMakeDir p)
         ok = fsStatusAfterInt made
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "makeDir ${p}" ok) else k 0
+      in if ok /= 0 then fsFail (fsErrorOfCode "makeDir ${p}" ok) else k 0
     RemoveFile p =>
       let
         removed = hostSync (@vuna@host@tryRemoveFile p)
         ok = fsStatusAfterInt removed
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "removeFile ${p}" ok) else k 0
+      in if ok /= 0 then fsFail (fsErrorOfCode "removeFile ${p}" ok) else k 0
     RemoveTree p =>
       let
         removed = hostSync (@vuna@host@tryRemoveTree p)
         ok = fsStatusAfterInt removed
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "removeTree ${p}" ok) else k 0
+      in if ok /= 0 then fsFail (fsErrorOfCode "removeTree ${p}" ok) else k 0
     Rename src dst =>
       let
         renamed = hostSync (@vuna@host@tryRename src dst)
         ok = fsStatusAfterInt renamed
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "rename ${src} -> ${dst}" ok) else k 0
+      in if ok /= 0 then fsFail (fsErrorOfCode "rename ${src} -> ${dst}" ok) else k 0
     Symlink target link =>
       let
         linked = hostSync (@vuna@host@trySymlink target link)
         ok = fsStatusAfterInt linked
-      in if ok /= 0 then fsFailAt (fsErrorOfCode "symlink ${target} -> ${link}" ok) else k 0
+      in if ok /= 0 then fsFail (fsErrorOfCode "symlink ${target} -> ${link}" ok) else k 0
     MakeDirExclusive p =>
       let
         made = hostSync (@vuna@host@tryMakeDirExclusive p)
@@ -326,7 +319,7 @@ fsOpHIOHost i op k =
         else if ok == 6 then
           k False
         else
-          fsFailAt (fsErrorOfCode "makeDirExclusive ${p}" ok)
+          fsFail (fsErrorOfCode "makeDirExclusive ${p}" ok)
     FileExists p =>
       let
         b = hostSync (@vuna@host@fileExists p)
@@ -347,7 +340,7 @@ fsHostRet a = pure a
 
 -- | 带行的宿主 handler：删掉 `FsOp`，answer 是 `() ->{FsErrorOp} a`（不导出）。
 handleFsHostHost : {a : Type} -> ( () ->{ | EffLabel FsOp :: r} a ) ->{ | r} (( () ->{FsErrorOp} a ))
-handleFsHostHost comp = handleEffectAtId (EffLabel FsOp) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") fsHostRet fsOpHIOHost comp
+handleFsHostHost comp = handleEffectRaw (EffLabel FsOp) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") fsHostRet fsOpHIOHost comp
 
 -- | 默认实例的真实 fs handler：把行头 `FsOp` 的 send 翻译成宿主 intrinsic，并把失败收口行
 -- `FsErrorOp` 接到行尾。entry 预装与 `() ->{}` 的 worker / 子计算显式安装共用；后者用
@@ -359,15 +352,15 @@ runFsHost comp = runMain (runMain (handleFsHostHost comp))
 fsErrorRet : {a : Type} -> a -> Result a
 fsErrorRet a = Ok a
 
--- | 内部：`runFsError` 的 op 解释——`FsFail e` 直接变 `Err (fsErrorText e)`（不恢复续延）。
+-- | 内部：`runFsError` 的 op 解释——`Abort e` 直接变 `Err (fsErrorText e)`（不恢复续延）。
 fsErrorOpHR : {a : Type} -> (i : Type) -> (o : FsErrorOp i) -> (i -> Result a) -> Result a
 fsErrorOpHR i op _ =
   case op of
-    FsFail e => Err (fsErrorText e)
+    Abort.Abort e => Err (fsErrorText e)
 
 -- | 把 fs 失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `FsErrorOp`。
 export runFsError : {a : Type} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} (Result a)
-runFsError comp = handleEffectAtId (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") fsErrorRet fsErrorOpHR comp
+runFsError comp = handleEffectRaw (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") fsErrorRet fsErrorOpHR comp
 
 -- | 在 `() ->{}` 的 worker / 子计算里跑默认 fs 行：安装真实 handler，把失败收口成 `Result`。
 -- | worker / 子计算用：删掉 `FsOp`，失败收成 `Err`（结果行不变）。

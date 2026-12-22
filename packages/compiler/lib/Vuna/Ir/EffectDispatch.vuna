@@ -1,8 +1,8 @@
 -- Vuna.Ir.EffectDispatch：效应派发的字面量路由 key → 整数 id。
 --
--- 效应发射与 Base 包装层直接调用 `*Id` 入口并把 `effectId "<key>"` 作为路由 id 传入。
--- 本 pass 在 Evidence / direct lowering 之前把 `effectId` 的字面量应用折成整数常量；
--- 变量路由保留运行时 `effectId`。运行时的 handler 匹配因此只比整数。
+-- 效应发射与 Base 包装层把 `effectId "<key>"` 作为路由 id 传入 `performEffect` /
+-- `handleEffect*`。本 pass 在 Evidence / direct lowering 之前把 `effectId` 的字面量应用
+-- 折成整数常量；变量路由保留运行时 `effectId`。运行时的 handler 匹配因此只比整数。
 --
 -- 边界：本模块只 import `Ir.Model` 与 Base 的纯数据结构；不 import 后端。
 
