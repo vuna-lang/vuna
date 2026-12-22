@@ -84,6 +84,7 @@ isPureRtSym (RtC s) =
     && not (startsWith "@ir@" t)
     && t /= "prim_effectPerformId"
     && t /= "prim_effectHandleId"
+    && t /= "prim_effectHandleIdAction"
     && t /= "effectId"
     && t /= "prim_fail"
     && t /= "prim_assert"

@@ -68,12 +68,17 @@ export data BuiltinTy(..) : Type where
   IVec : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 隐式 `Nat` binder（`{n : Nat} -> ...`）；`IPi` 只能绑类型变量。
   IPiNat : String -> BuiltinTy -> BuiltinTy
+  -- 隐式行 binder（`{r : Row} -> ...`）。
+  IPiRow : String -> BuiltinTy -> BuiltinTy
+  -- 带行变量的零参效应箭头 `() ->{r} a`（`r` 是外层 `IPiRow` 绑定的行变量）。
+  IActionRow : String -> BuiltinTy -> BuiltinTy
 
 -- | 签名形状的函数 arity：`IFun`/`IFun1` 各计 1，隐式 `IPi` 不计，其余为 0。
 export arityOfType : BuiltinTy -> Int
 arityOfType (IFun _ cod) = 1 + arityOfType cod
 arityOfType (IFun1 _ cod) = 1 + arityOfType cod
 arityOfType (IPi _ cod) = arityOfType cod
+arityOfType (IPiRow _ cod) = arityOfType cod
 arityOfType _ = 0
 
 -- ---------------------------------------------------------------
@@ -777,9 +782,11 @@ intrinsicReturnsEff i = typeReturnsEff (intrinsicSignature i)
 typeReturnsEff : BuiltinTy -> Bool
 typeReturnsEff (IAction _) = True
 typeReturnsEff (IActionHost _) = True
+typeReturnsEff (IActionRow _ _) = True
 typeReturnsEff (IFun _ cod) = typeReturnsEff cod
 typeReturnsEff (IFun1 _ cod) = typeReturnsEff cod
 typeReturnsEff (IPi _ cod) = typeReturnsEff cod
+typeReturnsEff (IPiRow _ cod) = typeReturnsEff cod
 typeReturnsEff _ = False
 
 -- | 语言 primitive 类型名（Bool 不在其中：它是 Prelude 的普通 data 声明）。
@@ -1104,6 +1111,12 @@ baseIntrinsics =
       (IPi "u" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IFun (IVar "u") (IVar "a")) $ IFun (IVar "u") $ IVar "b")
       OpNone
       True,
+    -- 新锚点兼容：直接接收零参动作 `() ->{r} a`（旧 `prim_effectHandleId` 保留到后续锚点清理完成）。
+    Intrinsic
+      RtEffectHandleIdAction
+      (IPiRow "r" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IActionRow "r" (IVar "a")) $ IVar "b")
+      OpNone
+      True,
     Intrinsic RtCleanupPush (IFun (IFun IInt IInt) IInt) OpNone True,
     Intrinsic RtCleanupPop (IFun IInt IInt) OpNone True,
     Intrinsic RtFail (IPi "a" $ IFun IStr $ IVar "a") OpNone True,
@@ -1371,6 +1384,7 @@ effIntrinsicNames =
     "prim_effectPerformId",
     "effectId",
     "prim_effectHandleId",
+    "prim_effectHandleIdAction",
     "prim_cleanupPush",
     "prim_cleanupPop"
   ]

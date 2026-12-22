@@ -1904,6 +1904,7 @@ residualExpr (IrFloatLit _) = False
 residualContract : IrRtContractSym -> Bool
 residualContract RtEffectPerformId = True
 residualContract RtEffectHandleId = True
+residualContract RtEffectHandleIdAction = True
 residualContract _ = False
 
 -- | 列表里是否有残留。
