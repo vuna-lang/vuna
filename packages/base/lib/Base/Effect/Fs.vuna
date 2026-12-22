@@ -13,8 +13,6 @@ import Base.Effect.Cursor
 import Base.Class.Eq
 import Base.Data.Maybe
 import Base.Data.Nat
-import Base.Class.Monad
-import Base.Class.Num
 import Base.Class.Ord
 import Base.Data.Bool
 import Base.Data.List

@@ -13,8 +13,6 @@ import Base.Data.Tuple
 import Base.Data.Tuple.Ops
 import Base.Class.Eq
 import Base.Class.Foldable
-import Base.Class.Functor
-import Base.Class.Num
 import Base.Class.Show
 
 -- | 持久 FIFO 队列；构造器不导出。

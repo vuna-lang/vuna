@@ -8,11 +8,9 @@ import Prelude
 import Base.Effect.Kernel as Kernel
 import Base.Effect.MutOp
 import Base.Container.Scope
-import Base.Class.Monad
 import Base.Data.Int
 import Base.Data.List
 import Base.Data.Nat
-import Base.Class.Num
 import Base.Class.Ord
 import Base.Data.Unit
 

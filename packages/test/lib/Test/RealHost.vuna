@@ -19,7 +19,6 @@ import Base.Effect.Env
 import Base.Effect.Fs
 import Base.Effect.Process
 import Base.Class.Eq
-import Base.Class.Monad
 import Test.Host
 
 -- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。

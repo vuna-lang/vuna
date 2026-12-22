@@ -6,7 +6,6 @@ import Base.Data.Bool
 import Base.Class.Eq
 import Base.Class.Hashable
 import Base.Class.Foldable
-import Base.Class.Monad
 import Base.Class.Monoid
 import Base.Class.Traversable
 import Base.Class.Ord

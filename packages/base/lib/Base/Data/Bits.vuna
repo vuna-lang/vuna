@@ -1,7 +1,6 @@
 -- | 位运算：命名入口 + 32-bit 固定宽度包装。`Int` 是 64 位二进制补码；移位计数 `n < 0 || n >= 64` 时结果为 0，`shr` 是逻辑右移（高位补 0）。宽度策略留在库里、不进原语：SHA-256 / 编码 / 校验和这类算法用 `mask32` / `add32` / `rotr32` 表达固定 32-bit 算术。
 
 import Prelude
-import Base.Class.Num
 
 -- | 按位与（64-bit）。
 export band : Int -> Int -> Int

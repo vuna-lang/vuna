@@ -9,7 +9,6 @@ import Prelude
 import Base.Effect.Kernel as Kernel
 import Base.Effect.MutOp
 import Base.Container.Scope
-import Base.Class.Monad
 import Base.Data.Unit
 
 -- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`（native heap cell）。

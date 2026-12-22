@@ -7,7 +7,6 @@
 import Base
 import Apps.Compiler.Cli
 import Apps.Test.Cli as TestCli
-import Base.Class.Monad as Monad
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
