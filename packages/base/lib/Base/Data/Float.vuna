@@ -10,7 +10,6 @@ import Base.Data.Nat
 import Base.Class.Ord
 import Base.Data.Tuple
 import Base.Data.Tuple.Ops
-import Base.Class.Show
 import Base.Data.String
 
 -- 方法体写内建运算符，由精化器特化成 `bi_*_float`（`+` 是 `add` 别名，不自递归）。

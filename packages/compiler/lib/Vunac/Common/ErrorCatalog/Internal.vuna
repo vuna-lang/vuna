@@ -7,8 +7,6 @@
 import Base
 import Base.Data.Nat as Nat
 import Base.Class.Enumerate
-import Base.Class.Show
-
 export data IcError(..) : Nat -> Type where
   -- arity 1：`<0>` = 阶段/子系统（"inference"/"parser"/"codegen"…）
   FuelExhausted : String -> IcError 1

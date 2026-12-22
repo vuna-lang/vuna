@@ -4,13 +4,13 @@
 -- 的构造子骨架机械生成。因此这里把它展开成 `DInstance`，交给既有的实例精化（字典编码
 -- + 实例搜索）处理。
 --
--- class 声明、方法投影与内建类型实例的权威定义都在 `Base.Class.Show` / `Base.Class.Eq` /
+-- class 声明、方法投影与内建类型实例的权威定义都在 `Prelude.Show` / `Base.Class.Eq` /
 -- `Base.Class.Ord`（编译器不注入内建 class/实例）。本模块拿到的 derivings 名字已经由
--- Loader 解析成完整类名（`Base.Class.Show.Show`）。因此：
+-- Loader 解析成完整类名（`Prelude.Show`）。因此：
 --   - 实例头与派生规则都按**解析后的完整类名**匹配（用户模块里同短名的 class 不会被
 --     当成内建类；不在支持列表的类报 `DeriveUnsupportedKind`）；
 --   - 方法体里对同类方法的递归调用（`show` / `eq` / `lt` / `le`）必须用解析后的
---     **投影全局名**（`Base.Class.Show.show` …）：Loader 不复写裸方法名，裸名解析不到投影。
+--     **投影全局名**（`Prelude.show` …）：Loader 不复写裸方法名，裸名解析不到投影。
 --
 -- 生成规则（`tests/cases/classes/0{3,4,5}_*` 覆盖）：
 --   Show：`show (C x1 ..) = "(" ++ "C" ++ " " ++ show x1 ++ .. ++ ")"`；零参 ⇒ `"C"`。
@@ -29,7 +29,7 @@ import Vunac.Elab.Records
 import Vunac.Loader.Selectors
 import Vunac.Frontend.AstWalk
 
--- 类名最后一段：`Base.Class.Show.Show` → `Show`（只用于诊断展示）。
+-- 类名最后一段：`Prelude.Show` → `Show`（只用于诊断展示）。
 classShortName : String -> String
 classShortName tname = lastSeg tname
 

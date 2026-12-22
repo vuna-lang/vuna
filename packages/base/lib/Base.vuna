@@ -5,10 +5,8 @@ import Base.Data.Int
 export module Prelude
 export module Base.Data.Tuple
 export module Base.Data.Tuple.Ops
-export module Base.Data.Function
 export module Base.Data.Bits
 export module Base.Data.Bool
-export module Base.Class.Show
 export module Base.Class.Eq
 export module Base.Class.Ord
 export module Base.Class.Foldable
