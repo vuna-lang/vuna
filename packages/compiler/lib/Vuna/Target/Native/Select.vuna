@@ -88,6 +88,7 @@ scalarPlanOf (RtC RtPrimVecFromArray) = Nothing
 scalarPlanOf (RtC RtPrimVecGet) = Just (ScalarArrayGet, nativeRtLabel "array_get")
 scalarPlanOf (RtC RtEffectPerformId) = Nothing
 scalarPlanOf (RtC RtEffectHandleId) = Nothing
+scalarPlanOf (RtC RtEffectHandleIdAction) = Nothing
 scalarPlanOf (RtC RtCleanupPush) = Nothing
 scalarPlanOf (RtC RtCleanupPop) = Nothing
 scalarPlanOf (RtC RtFail) = Nothing
