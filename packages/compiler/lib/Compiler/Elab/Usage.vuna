@@ -454,9 +454,6 @@ withUseSpans (sp :: rest) d = withUseSpans rest (withField (FieldSpan "use" sp) 
 warnAt : Ec -> Span -> {n : Nat} -> WarnError n -> Vec.Vec n String -> Ec
 warnAt ec sp e args = ecAddWarning ec (warnDiagAt sp e args)
 
--- | arity 0 的 warning。
-export warnAt0 : Ec -> Span -> WarnError 0 -> Ec
-warnAt0 ec sp e = warnAt ec sp e []
 
 -- | arity 1 的 warning。
 export warnAt1 : Ec -> Span -> WarnError 1 -> String -> Ec

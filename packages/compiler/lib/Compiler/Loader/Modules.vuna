@@ -78,9 +78,6 @@ export newtype Project(..) where
 export moduleAllImportsOf : Module -> List Import
 moduleAllImportsOf (Module n p is imps ds es fx _macros _ _ _ _ hasInst) = append is imps
 
-export projectEntryAllImports : Project -> List Import
-projectEntryAllImports (Project ds is imps ms pkg fx _macros entryName entryModule _entryMain surface) =
-  append is imps
 
 -- 解析期的三个命名空间，与导出表 kind 一一对应，**不拍平**。
 --   values = 值命名空间（DFun / 签名 / 实例名；导出 kind "val"）
@@ -171,12 +168,6 @@ isAppRoot root =
     RootApp => True
     _ => False
 
--- | 该模块根是否是包的测试目录。
-export isTestRoot : Root -> Bool
-isTestRoot root =
-  case rootKind root of
-    RootTest => True
-    _ => False
 
 export mangle : String -> String -> String
 mangle prefix name = if prefix == "" then name else "${prefix}.${name}"
@@ -457,21 +448,6 @@ entriesByName name idx =
     Just es => es
     Nothing => []
 
--- | 表版本的 `exportIndexOfModule`（解析期热路径：每次按名字查导出都走这里）。
--- 真实模块名是常见路径，只查一次表；只有命名空间路径才走回退解析。
-export exportIndexOfModuleIn : HashMap String Module -> String -> Check (HashMap String (List ExportEntry))
-exportIndexOfModuleIn tbl name =
-  case HashMap.lookup name tbl of
-    Just m => OkC m.moduleExportIndexOf
-    Nothing =>
-      let
-        segs = splitOnDot name
-      in case resolvePathModuleIn tbl segs (List.length segs - 1) of
-        Just real =>
-          case HashMap.lookup real tbl of
-            Just m => OkC m.moduleExportIndexOf
-            Nothing => missingModule name
-        Nothing => missingModule name
 
 -- | 模块名 → 导出索引（未加载的模块返回 `Nothing`，调用方按原来的 `missingModule` 报错）。
 moduleExportIdxOpt : HashMap String Module -> String -> Maybe (HashMap String (List ExportEntry))
@@ -490,8 +466,6 @@ lookupExport kinds name [] = Nothing
 lookupExport kinds name (e :: rest) =
   if memName e.kind kinds && e.public == name then Just e else lookupExport kinds name rest
 
-export findExportValue : List ExportEntry -> String -> Maybe ExportEntry
-findExportValue entries name = lookupExport ["val", "ctor"] name entries
 
 -- | 同名值/构造子条目的全部候选（重导出后可能来自不同 target）。
 export findExportValues : List ExportEntry -> String -> List ExportEntry
@@ -500,8 +474,6 @@ findExportValues entries name = filterKinds ["val", "ctor"] name entries
 export findExportTypes : List ExportEntry -> String -> List ExportEntry
 findExportTypes entries name = filterKinds ["type"] name entries
 
-export findExportModules : List ExportEntry -> String -> List ExportEntry
-findExportModules entries name = filterKinds ["module"] name entries
 
 filterKinds : List String -> String -> List ExportEntry -> List ExportEntry
 filterKinds kinds name [] = []
@@ -511,8 +483,6 @@ filterKinds kinds name (e :: rest) =
   else
     filterKinds kinds name rest
 
-export findExportCtor : List ExportEntry -> String -> Maybe ExportEntry
-findExportCtor entries name = lookupExport ["ctor"] name entries
 
 -- | 同名构造子可以有多条导出（不同族、不同 target）。裸名解析要拿全集。
 export findExportCtors : List ExportEntry -> String -> List ExportEntry
@@ -537,8 +507,6 @@ findExportModule entries name = lookupExport ["module"] name entries
 export findExportModuleIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
 findExportModuleIn idx name = lookupExport ["module"] name (entriesByName name idx)
 
-export findExportValueIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
-findExportValueIn idx name = lookupExport ["val", "ctor"] name (entriesByName name idx)
 
 export findExportValuesIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
 findExportValuesIn idx name = filterKinds ["val", "ctor"] name (entriesByName name idx)
@@ -546,14 +514,10 @@ findExportValuesIn idx name = filterKinds ["val", "ctor"] name (entriesByName na
 export findExportTypesIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
 findExportTypesIn idx name = filterKinds ["type"] name (entriesByName name idx)
 
-export findExportCtorIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
-findExportCtorIn idx name = lookupExport ["ctor"] name (entriesByName name idx)
 
 export findExportCtorsIn : HashMap String (List ExportEntry) -> String -> List ExportEntry
 findExportCtorsIn idx name = filterCtors name (entriesByName name idx)
 
-export findExportTypeIn : HashMap String (List ExportEntry) -> String -> Maybe ExportEntry
-findExportTypeIn idx name = lookupExport ["type"] name (entriesByName name idx)
 
 -- | 通用实现：按顺序扫描每个 open 模块的导出索引，收集 `(模块名, 条目)`；
 -- 模块未加载时按原来的 `missingModule` 报错。

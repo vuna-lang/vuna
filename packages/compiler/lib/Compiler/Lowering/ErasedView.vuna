@@ -139,9 +139,6 @@ eraseArgs allowErased ctx (a :: rest) =
 -- ---------------------------------------------------------------
 -- 校验
 -- ---------------------------------------------------------------
--- | 运行时位置的下标必须落在运行时 binder 表内（`ctx` 只收运行时 binder）。
-export validateErased : Term -> Check Int
-validateErased t = validateErasedIn [] t
 
 validateErasedIn : List Bool -> Term -> Check Int
 validateErasedIn ctx t =

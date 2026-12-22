@@ -297,13 +297,6 @@ lexTokensOfFrom source start toks =
 lineCurAt : Pos -> LineCur
 lineCurAt p = LineCur (posOffset p) (posLine p) (posCol p) (posOffset p)
 
--- | 把源码切成无损 token 流（每个 token 带前置 trivia）；编译器 lexer 拒绝源码
--- （词法错误）时返回 `Nothing`。
-export lexCst : String -> Maybe (List CstToken)
-lexCst source =
-  case lexSourceWithComments source of
-    ErrC _ => Nothing
-    OkC (toks, comments) => Just (obsPure "vuna.parse.cst" (\_ => lexTokensOf source toks comments))
 
 -- | 取 trivia 的原文（`renderCst` 用；具名函数而非 lambda，字段投影需要已知的记录类型）。
 triviaTextOf : Trivia -> String
@@ -313,16 +306,6 @@ triviaTextOf tr = tr.triviaText
 renderParts : CstToken -> List String
 renderParts t = append (map triviaTextOf t.cstLeading) [t.cstText]
 
--- | 把 token 流逐字节还原成源码。
-export renderCst : List CstToken -> String
-renderCst toks = strConcatMany (concatMap renderParts toks)
-
--- | `renderCst (lexCst s)` 是否逐字节等于 `s`；词法失败时为 `False`。
-export roundtripOk : String -> Bool
-roundtripOk s =
-  case lexCst s of
-    Nothing => False
-    Just toks => renderCst toks == s
 
 -- ---------------------------------------------------------------
 -- 节点树：由 parser 发出的区间组装
@@ -439,20 +422,6 @@ export nodeSpan : CstNode -> Span
 nodeSpan (CstLeaf t) = t.cstSpan
 nodeSpan (CstBranch _ _ sp _ _ _) = sp
 
--- | 分支节点的表面形状；叶节点没有。
-export nodeSurface : CstNode -> CstSurface
-nodeSurface (CstLeaf _) = emptyCstSurface
-nodeSurface (CstBranch _ _ _ surface _ _) = surface
-
--- | 分支节点的 id；叶节点没有身份。
-export nodeId : CstNode -> Maybe Int
-nodeId (CstLeaf _) = Nothing
-nodeId (CstBranch _ nid _ _ _ _) = Just nid
-
--- | 节点的 kind；叶节点给 `Nothing`。
-export nodeKind : CstNode -> Maybe CstKind
-nodeKind (CstLeaf _) = Nothing
-nodeKind (CstBranch k _ _ _ _ _) = Just k
 
 -- | 树的两种 children 投影。**这是「洞子树是否下降」的唯一判定点**：所有遍历都从
 -- `cstChildren` 取子节点，不自己写 `kids` / `surface.cstHoleTrees` 的组合。
@@ -484,35 +453,6 @@ cstWalkFuel = 1000000
 export nodeChildren : CstNode -> List CstNode
 nodeChildren node = cstChildren ProjBytes node
 
--- | 节点投影的 children（`cstChildren ProjNodes` 的具名入口）。
-export nodeChildrenAll : CstNode -> List CstNode
-nodeChildrenAll node = cstChildren ProjNodes node
-
--- | 叶 token；分支给 `Nothing`。
-export nodeToken : CstNode -> Maybe CstToken
-nodeToken (CstLeaf t) = Just t
-nodeToken (CstBranch _ _ _ _ _ _) = Nothing
-
--- | 节点种类的短名（叶为 `"leaf"`）；工具侧做结构断言与 dump 时不需要对
--- `CstKind` 自建相等。
-export nodeKindTag : CstNode -> String
-nodeKindTag (CstLeaf _) = "leaf"
-nodeKindTag (CstBranch k _ _ _ _ _) = cstKindTag k
-
-export cstKindTag : CstKind -> String
-cstKindTag CstFileKind = "file"
-cstKindTag CstImportKind = "import"
-cstKindTag CstFixityKind = "fixity"
-cstKindTag CstDeclKind = "decl"
-cstKindTag CstCtorKind = "ctor"
-cstKindTag CstFieldKind = "field"
-cstKindTag CstMethodKind = "method"
-cstKindTag CstBindingKind = "binding"
-cstKindTag CstAltKind = "alt"
-cstKindTag CstExprKind = "expr"
-cstKindTag CstPatKind = "pat"
-cstKindTag CstDoStmtKind = "doStmt"
-cstKindTag CstMacroKind = "macro"
 
 -- ---------------------------------------------------------------
 -- 建树：由 parser 给出的区间组装
@@ -742,12 +682,6 @@ emptyKey = 0 - 1
 export emptyFixityFacts : FixityFacts
 emptyFixityFacts = FixityFacts emptyParenTable [] []
 
--- | 从树派生 fixity 需要的事实（主树 + 模板洞子树）。
-export fixityFactsOf : CstNode -> FixityFacts
-fixityFactsOf root =
-  let
-    entries = factsGo cstWalkFuel root emptyFactEntries
-  in FixityFacts (HashMap.fromList entries.feParens) entries.feBackticks entries.feSections
 
 -- | 查一个表达式节点的括号层数（没有条目 = 0）。
 export parenDepthOfFacts : FixityFacts -> Int -> Int
@@ -844,32 +778,6 @@ surfaceIndexOfParts parens backticks sections interps holeRoots =
     liveInterps = List.filter (\p => secondOf p) interps
   in SurfaceIndex (HashMap.fromList parenEntries) backtickEntries sectionEntries liveInterps
 
--- | 空表面事实表（没有括号 / 反引号 / section / 模板标记）。
-export emptySurfaceIndex : SurfaceIndex
-emptySurfaceIndex = SurfaceIndex emptyParenTable [] [] []
-
--- | 表达式节点的括号层数（没有条目 = 0）。
-export parenDepthOfSurface : SurfaceIndex -> Int -> Int
-parenDepthOfSurface ix nid =
-  case HashMap.lookup nid ix.siParens of
-    Just n => n
-    Nothing => 0
-
--- | 这一层是不是**反引号写法**的中缀链步。
-export backtickOfSurface : SurfaceIndex -> Int -> Bool
-backtickOfSurface ix nid = lookupBacktick nid ix.siBackticks
-
--- | 按 span 起点查 section 写法。
-export sectionOfSurface : SurfaceIndex -> Span -> Maybe SectionShape
-sectionOfSurface ix sp = lookupSection (spanStartOffset sp) ix.siSections
-
--- | 按 span 起点查模板是否 `"""` 形式；没有条目按单行形式。
-export interpMultiOfSurface : SurfaceIndex -> Span -> Bool
-interpMultiOfSurface ix sp = lookupInterp (spanStartOffset sp) ix.siInterps
-
--- | 树的叶序列（源码顺序）。无损断言用它对齐 token 流。
-export collectLeaves : CstNode -> List CstToken
-collectLeaves node = collectLeavesAt cstWalkFuel node
 
 collectLeavesAt : Int -> CstNode -> List CstToken
 collectLeavesAt fuel node =
@@ -880,10 +788,6 @@ collectLeavesAt fuel node =
       CstLeaf t => [t]
       _ => concatMap (collectLeavesAt (fuel - 1)) (cstChildren ProjBytes node)
 
--- | 先序的分支节点表（id → 节点）。走节点投影（含模板洞子树），与 `cstIndexOf` /
--- `factsGo` 的范围一致。
-nodeTable : CstNode -> List (Int, CstNode)
-nodeTable n = nodeTableAt 1000000 n
 
 -- 洞子树挂在 surface 里而不是构造子字段，SCT 看不到结构下降；用显式 fuel（树深度上界
 -- 远小于 10^6，合法输入不可达）。
@@ -896,32 +800,12 @@ nodeTableAt fuel node =
       CstLeaf _ => []
       CstBranch _ nid _ _ _ _ => (nid, node) :: concatMap (nodeTableAt (fuel - 1)) (cstChildren ProjNodes node)
 
--- | 整棵树的「id → 节点」索引。节点身份只此一处：span、kind、children 都从这里取，
--- 而不是再按区间比较。
-export nodeIndex : CstNode -> HashMap Int CstNode
-nodeIndex tree = HashMap.fromList (nodeTable tree)
 
--- | 表面事实的查询索引：`id → 节点` 与 `span 起点 → 节点`。只做定位，不复制事实
--- （事实在节点字段 `CstSurface` 上）。
---
--- 只收**带事实**的节点（有括号层数或反引号 → id 表；有 section 或模板标记 → span 表），
--- 所以表的大小与事实条数同阶；主树与模板洞的子树一起走。
-export newtype CstIndex(..) where
-  ciById : HashMap Int CstNode
-  ciBySpan : HashMap Int CstNode
 
 newtype IndexAcc where
   iaById : List (Int, CstNode)
   iaBySpan : List (Int, CstNode)
 
-emptyIndexAcc : IndexAcc
-emptyIndexAcc = IndexAcc [] []
-
-export cstIndexOf : CstNode -> CstIndex
-cstIndexOf root =
-  let
-    acc = indexGo cstWalkFuel root emptyIndexAcc
-  in CstIndex (HashMap.fromList acc.iaById) (HashMap.fromList acc.iaBySpan)
 
 indexGo : Int -> CstNode -> IndexAcc -> IndexAcc
 indexGo fuel node acc = if fuel <= 0 then acc else indexStep fuel node acc
@@ -947,63 +831,10 @@ indexGoList : Int -> List CstNode -> IndexAcc -> IndexAcc
 indexGoList _ [] acc = acc
 indexGoList fuel (n :: rest) acc = indexGoList fuel rest (indexGo (fuel - 1) n acc)
 
--- | 空索引（没有源码位置的位置：接口解码出来的 AST、合成节点）。
-export emptyCstIndex : CstIndex
-emptyCstIndex = CstIndex emptyNodeTable emptyNodeTable
 
 -- 空 HashMap 的字面量会退化成弱类型变量（同 `emptyParenTable`）：用一条 `-1` 哨兵钉住
 -- 类型再删掉它。
-emptyNodeTable : HashMap Int CstNode
-emptyNodeTable =
-  HashMap.remove
-    emptyKey
-    (HashMap.fromList [(emptyKey, CstBranch CstFileKind emptyKey spanEmpty emptyCstSurface Nothing [])])
 
--- | 表达式节点的括号层数（没有条目 = 0）。
-export parenDepthOfIndex : CstIndex -> Int -> Int
-parenDepthOfIndex ix nid =
-  case HashMap.lookup nid ix.ciById of
-    Just n =>
-      let
-        s = nodeSurface n
-      in s.cstParenDepth
-    Nothing => 0
-
--- | 这一层是不是**反引号写法**的中缀链步。
-export backtickOfIndex : CstIndex -> Int -> Bool
-backtickOfIndex ix nid =
-  case HashMap.lookup nid ix.ciById of
-    Just n =>
-      let
-        s = nodeSurface n
-      in s.cstBacktick
-    Nothing => False
-
--- | 按 span 起点查 section 写法（同一起点上的节点字段一致：建树时按起点统一写入）。
-export sectionOfIndex : CstIndex -> Span -> Maybe SectionShape
-sectionOfIndex ix sp =
-  case HashMap.lookup (spanStartOffset sp) ix.ciBySpan of
-    Just n =>
-      let
-        s = nodeSurface n
-      in s.cstSection
-    Nothing => Nothing
-
--- | 按 span 起点查模板是否 `"""` 形式；没有条目按单行形式。
-export interpMultiOfIndex : CstIndex -> Span -> Bool
-interpMultiOfIndex ix sp =
-  case HashMap.lookup (spanStartOffset sp) ix.ciBySpan of
-    Just n =>
-      let
-        s = nodeSurface n
-      in case s.cstInterpMulti of
-        Just True => True
-        _ => False
-    Nothing => False
-
--- | 节点树逐字节还原源码（叶按源码顺序输出前置 trivia + token 原文）。
-export renderCstTree : CstNode -> String
-renderCstTree node = renderCstTreeAt cstWalkFuel node
 
 renderCstTreeAt : Int -> CstNode -> String
 renderCstTreeAt fuel node =
@@ -1017,13 +848,6 @@ renderCstTreeAt fuel node =
 -- ---------------------------------------------------------------
 -- 条目锚点（注释归属的挂载点）
 -- ---------------------------------------------------------------
--- | 树上 kind 满足 `keep` 的条目节点（先序）：给出 `(id, span)`。
---
--- 锚点集合就是渲染器的挂载点；注释归属按节点 id 查槽，顺序无关（调用方会按起点排序）。
--- | 注释锚点投影：只走主树。洞内注释在词法阶段随 trivia 丢弃（`Lexer` 的已知边界），
--- 洞内节点没有可挂的注释；这不是遗漏，与 `nodeChildren` 同口径。
-export anchorRefsOfTree : (CstKind -> Bool) -> CstNode -> List (Int, Span)
-anchorRefsOfTree keep node = anchorRefsAt keep cstWalkFuel node
 
 anchorRefsAt : (CstKind -> Bool) -> Int -> CstNode -> List (Int, Span)
 anchorRefsAt keep fuel node =
@@ -1045,10 +869,6 @@ export data SectionShape(..) : Type where
   SectionLeft : String -> SectionShape
   SectionRight : String -> SectionShape
 
-export sectionOpOf : SectionShape -> String
-sectionOpOf (SectionOp op) = op
-sectionOpOf (SectionLeft op) = op
-sectionOpOf (SectionRight op) = op
 
 -- ---------------------------------------------------------------
 -- 派生：事件流上的括号层数

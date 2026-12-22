@@ -22,8 +22,6 @@ import Compiler.Frontend.Ast
 -- ---------------------------------------------------------------
 -- 只读子节点
 -- ---------------------------------------------------------------
-export exprChildren : Expr -> List Expr
-exprChildren e = exprChildrenOnto e []
 
 -- 子节点直接 cons 到 `tail`：折叠的工作队列把它接到剩余工作上，不再
 -- `append (exprChildren e) rest` 把子节点列表复制一遍。
@@ -134,8 +132,6 @@ paramKindExprs (p :: rest) =
     Nothing => paramKindExprs rest
     Just e => e :: paramKindExprs rest
 
-export patChildren : Pat -> List Pat
-patChildren p = patChildrenOnto p []
 
 -- | 把模式子节点按源码序直接 cons 到 `tail`。
 patChildrenOnto : Pat -> List Pat -> List Pat
@@ -247,8 +243,6 @@ foldExprWork fuel f acc work =
       [] => acc
       e :: rest => foldExprWork (fuel - 1) f (f acc e) (exprChildrenOnto e rest)
 
-export foldPat : (a -> Pat -> a) -> a -> Pat -> a
-foldPat f acc p = foldPatWork walkFuel f acc [p]
 
 foldPatWork : Int -> (a -> Pat -> a) -> a -> List Pat -> a
 foldPatWork fuel f acc work =
@@ -663,23 +657,6 @@ mapScopedAlts f scope (a :: rest) =
 -- ---------------------------------------------------------------
 -- `Nothing` = 该构造子的 binder 可见性不是静态子节点表能表达的（顺序 `let` / do 链），
 -- 由 pass 自己的钩子处理；`Just kids` 里的每个子节点都已带好扩展后的 scope。
-export scopedExprChildren : List String -> Expr -> Maybe (List (List String, Expr))
-scopedExprChildren scope (EVar _ _) = Just []
-scopedExprChildren scope (EInt _ _) = Just []
-scopedExprChildren scope (EStr _ _) = Just []
-scopedExprChildren scope (EFloat _ _) = Just []
-scopedExprChildren scope (ELam ps body _) = Just [(append (map firstOf ps) scope, body)]
-scopedExprChildren scope (EApp fn args _) = Just (sameScope scope (fn :: args))
-scopedExprChildren scope (EPi name _ _ dom cod _) = Just [(scope, dom), (name :: scope, cod)]
-scopedExprChildren scope (ELet _ _ _ _) = Nothing
-scopedExprChildren scope (ECase scrut alts _) = Just ((scope, scrut) :: scopedAlts scope alts)
-scopedExprChildren scope (EIf c t el _) = Just (sameScope scope [c, t, el])
-scopedExprChildren scope (EField base _ _) = Just (sameScope scope [base])
-scopedExprChildren scope (ERecord _ fields _) = Just $ sameScope scope $ map secondOf fields
-scopedExprChildren scope (ERecUpdate base fields _) =
-  Just (sameScope scope (base :: map secondOf fields))
-scopedExprChildren scope (EDo _ _) = Nothing
-scopedExprChildren scope (EInterp parts _) = Just $ sameScope scope $ interpExprsOnto parts []
 
 scopedAlts : List String -> List Alt -> List (List String, Expr)
 scopedAlts _ [] = []

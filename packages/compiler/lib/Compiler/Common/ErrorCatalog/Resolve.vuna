@@ -172,9 +172,6 @@ rnCodeOf (MacroArity _ _ _) = RN_MacroArity
 rnCodeOf (AmbiguousName _ _ _) = RN_AmbiguousName
 rnCodeOf (AmbiguousMacro _ _ _) = RN_AmbiguousMacro
 
--- | 诊断码派生：rnCode。
-export rnCode : {n : Nat} -> RnError n -> String
-rnCode e = rnCodeText (rnCodeOf e)
 
 -- ---------------------------------------------------------------
 -- 模板（按码给出，占位符 `<0>`/`<1>`）
@@ -305,9 +302,6 @@ rnAt2 sp e a0 a1 = rnErr sp e [a0, a1]
 export rnAt3 : Span -> RnError 3 -> String -> String -> String -> Check a
 rnAt3 sp e a0 a1 a2 = rnErr sp e [a0, a1, a2]
 
--- | 诊断域实现：Compiler.Common.ErrorCatalog.Resolve.rnNoLoc0（目录/模板见 diagnostics.md）。
-export rnNoLoc0 : RnError 0 -> Check a
-rnNoLoc0 e = rnNoLoc e []
 
 -- | 诊断域实现：Compiler.Common.ErrorCatalog.Resolve.rnNoLoc1（目录/模板见 diagnostics.md）。
 export rnNoLoc1 : RnError 1 -> String -> Check a

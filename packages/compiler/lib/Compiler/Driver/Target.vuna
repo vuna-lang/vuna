@@ -33,15 +33,6 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
--- | 编译：检查 + Lowering，再把 IR 交给进程内 native 后端。
---   默认 O2（测试 / 旧调用方不需要知道级别）。
-export compileBackend : {r : Row} -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-compileBackend ctx entry printResult outDir =
-  compileBackendWith PassTable.Opt2 ctx entry printResult outDir
-
-export compileBackendWith : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-compileBackendWith level ctx entry printResult outDir =
-  compileBackendWithOpts level ctx entry printResult outDir False
 
 -- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
 export compileBackendWithOpts : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> Bool ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
@@ -63,9 +54,6 @@ compileBackendWithOpts level ctx entry printResult outDir debug =
             OkC loweredProgram =>
               runNativeBackend level ctx entry (Evidence.evidenceProgram loweredProgram) printResult outDir debug
 
-export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
-compileBackendWithObs level ctx entry printResult outDir =
-  compileBackendWithOpts level ctx entry printResult outDir False
 
 -- | codegen 的 lowering 入口：模块级装配。
 export lowerProgramForCodegen : String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
@@ -193,7 +181,3 @@ writeNativeFiles outDir (f :: rest) =
     _ = ensureDirPath (parentOfPath "${outDir}/${firstOf f}")
     _ = fsWriteFile "${outDir}/${firstOf f}" (secondOf f)
   in writeNativeFiles outDir rest
-
--- | 别名：`@ir@at` 标注的剥离入口（仍保留给只在语义层消费 IR 的调用方）。
-stripLocProgram : IrProgram -> IrProgram
-stripLocProgram = Compiler.Ir.Synthetic.stripRtLocsProgram

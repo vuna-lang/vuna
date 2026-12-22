@@ -101,15 +101,6 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
           )
     )
 
-export replProgramWithIfaces : {r : Row} -> PackageContext -> String -> String -> List ElabUnit ->{FsOp, EnvOp, ProcessOp | r} (Check (DtProgram, Expr))
-replProgramWithIfaces ctx program exprSource ifaces =
-  let
-    r = replProgramWithIfacesAux ctx program exprSource ifaces Nothing
-  in (
-        case r of
-          ErrC e => ErrC e
-          OkC p => OkC (firstOf p)
-      )
 
 -- 会话入口带 termAux 预处理缓存（同一条加载/精化路径，缓存只是省的固定开销）。
 export replProgramWithIfacesAux : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check ((DtProgram, Expr), Maybe AuxCache))
@@ -261,18 +252,6 @@ dtBindingTypes ctx program =
       )
 
 -- LSP hover：内存源码的洞目标（容错查询）。
-export dtGoalsSource : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List DtGoalInfo))
-dtGoalsSource ctx label source =
-  let
-    projectR = loadModuleSourceWithPreloaded PmTool ctx label source []
-  in (
-        case projectR of
-          ErrC e => ErrC e
-          OkC project =>
-            case resolveProjectWith (contextRelease ctx) project of
-              ErrC e => ErrC e
-              OkC resolved => goalsOfProgram $ dtProjectDecls $ resolvedParts resolved
-      )
 
 -- | LSP hover：内存源码的洞目标 + 局部 binder 类型（容错查询）。
 export dtElabSourceTolerant : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check DtElabInfo)
@@ -286,14 +265,4 @@ dtElabSourceTolerant ctx label source =
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
               OkC resolved => elabOfProgramTolerant $ dtProjectDecls $ resolvedParts resolved
-      )
-
-export dtGoalsSourceTolerant : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List DtGoalInfo))
-dtGoalsSourceTolerant ctx label source =
-  let
-    infoR = dtElabSourceTolerant ctx label source
-  in (
-        case infoR of
-          ErrC e => ErrC e
-          OkC info => OkC info.dtElabGoals
       )

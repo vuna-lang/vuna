@@ -109,15 +109,10 @@ fixInst rigs tbl (DtInst n sym key tele ctxE head sp) =
     (fixTerm rigs tbl nTele head)
     sp
 
-export cachedOfProgram : DtProgram -> CachedProgram
-cachedOfProgram prog =
-  cachedOfProgramWithRigs (argRigsOfProgram prog) (HashMap.fromList (dtProgSols prog)) prog
 
 -- 整包 sols 的 HashMap Int 可能很大（数万条）。接口写侧按模块切片后仍要按**整包**
 -- sols 做一次深度 zonk；把表做成显式参数，调用方（Iface 的 `ProgParts`）整包只建一次
 -- （逐模块重建是 O(#模块 × #sols)）。
-export cachedOfProgramWith : HashMap Int Value -> DtProgram -> CachedProgram
-cachedOfProgramWith = cachedOfProgramWithRigs noArgRigs
 
 -- | 接口摘要的 zonk 需要整包签名来还原实参 rig（切片后的 `slice` 只有本模块的
 --   globals/insts，跨模块字典解要由调用方把整包视图传进来）。
@@ -354,26 +349,6 @@ classesIssue (c :: rest) =
     issue = classIssue c
   in if issue == "" then classesIssue rest else issue
 
-export cachedProgramIssue : CachedProgram -> String
-cachedProgramIssue (CachedProgram datas defs globals insts classes _) =
-  let
-    datasI = datasIssue datas
-    defsI = defsIssue defs
-    globalsI = globalsIssue globals
-    instsI = instsIssue insts
-    classesI = classesIssue classes
-  in if datasI /= "" then
-    "datas ${datasI}"
-  else if defsI /= "" then
-    "defs ${defsI}"
-  else if globalsI /= "" then
-    "globals ${globalsI}"
-  else if instsI /= "" then
-    "insts ${instsI}"
-  else if classesI /= "" then
-    "classes ${classesI}"
-  else
-    ""
 
 -- ---------------------------------------------------------------
 -- 冻结擦除位残 meta
@@ -661,12 +636,6 @@ encCachedProgram cp acc =
 encGlobalPair : (String, Term) -> List String -> List String
 encGlobalPair (n, t) acc = encStr n (encTerm t acc)
 
--- | 解析 `CachedProgram`（整串入口：要求恰好消费完）。
-export decCachedProgramComplete : String -> Maybe CachedProgram
-decCachedProgramComplete s =
-  case decCachedProgram (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (cp, rest) => if curAtEnd rest then Just cp else Nothing
 
 export decCachedProgram : Int -> Cur -> Maybe (CachedProgram, Cur)
 decCachedProgram fuel c =

@@ -55,21 +55,6 @@ dtCheckTargetParts ctx target =
         (\_ => dtLoadParts ctx target)
   in (addUnusedWarns ctx r)
 
--- | 与 `dtCheckTargetParts` 同一条精化路径，但只把 codegen 需要的东西带出这一帧：
---   `DtProgram` 与诊断。模块表（整棵解析后的 AST）与入口声明随本函数的帧一起消失，
---   lowering / 发码期间不再被保守扫描当成根。
-export dtCheckTargetProgram : {r : Row} -> PackageContext -> CheckTarget ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, DtProgram))
-dtCheckTargetProgram ctx target =
-  let
-    r = dtCheckTargetParts ctx target
-  in (
-        case r of
-          ErrC e => ErrC e
-          OkC pair =>
-            let
-              pkg = secondOf pair
-            in OkC (firstOf pair, pkg.checkedProgram)
-      )
 
 -- | 全量路径：依赖模块从源码加载、`Prelude` 以产物作为起始依赖；整条闭包按源码精化。
 dtCheckPartsWithProgram : {r : Row} -> String -> List ElabUnit -> (() ->{ | r} (Check ResolvedProject)) ->{ | r} (Check (List Diagnostic, CheckedPackage))
@@ -206,39 +191,6 @@ dtCheckSourceMode mode ctx label source =
 -- 安全阀：同包模块自己的 import 可能带出闭包外的依赖模块（它们会被 Loader 从源码
 -- 加载、却没有 artifact 注入 ⇒ 假 TC_UnknownName）。发现任何依赖模块缺 artifact 就整体
 -- 回退全量路径：宁可慢，不能静默给出错误诊断。
-export dtCheckSourceWithIfaces : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List ElabUnit ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
-dtCheckSourceWithIfaces mode ctx label source ifaces =
-  let
-    _ = log! "debug" "iface-source=check modules=${length ifaces}"
-  in let
-    projectR =
-      loadModuleSourceWithPreloaded
-        mode
-        ctx
-        label
-        source
-        (modulesOfIfaces ifaces)
-  in case projectR of
-      ErrC e => pure (ErrC e)
-      OkC project =>
-        case filterProjectToImports (contextPackageName ctx) project of
-          (filtered, mods) =>
-            let
-              missing = missingDepModules (contextPackageName ctx) mods (map euNameOf ifaces)
-              _ = if length missing > 0 then log! "debug" "iface-fallback=check missing=${join "," missing}" else 0
-            in if length missing == 0 then
-              pure (
-                  case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered of
-                    ErrC e => ErrC e
-                    OkC resolved =>
-                      let
-                        deps = depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
-                      in case dtCheckOursParts ctx resolved deps ifaces of
-                        ErrC e => ErrC e
-                        OkC p => OkC (firstOf p)
-                )
-            else
-              dtCheckSourceMode mode ctx label source
 
 dtCheckOursParts : PackageContext -> ResolvedProject -> List CachedProgram -> List ElabUnit -> Check (List Diagnostic, CheckedPackage)
 dtCheckOursParts ctx resolved deps ifaces =
@@ -544,15 +496,6 @@ dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
                         OkC r => OkC (True, firstOf r, secondOf r)
       )
 
-export dtGoalsSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check (Bool, List DtGoalInfo, Maybe AuxCache))
-dtGoalsSourceIncremental ctx label source depIfaces cleanIfaces cache =
-  let
-    r = dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache
-  in (
-        case r of
-          ErrC e => ErrC e
-          OkC (ok, info, aux) => OkC (ok, info.dtElabGoals, aux)
-      )
 
 -- 全量 checked（无 iface / 安全阀回退时用）：与 `dtCheckSource` 同一条加载/精化路径，
 -- 但保留 CheckedPackage（LSP 冷启动写回单模块接口用）。

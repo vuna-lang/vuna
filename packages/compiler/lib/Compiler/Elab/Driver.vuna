@@ -879,11 +879,6 @@ dtEvalExprInInfoCore prog expr =
 
 -- 精化入口。先做 record 降级（`Elab.Records.prepareDecls`）——record 是纯记法。
 -- 没有 trusted/检查豁免；终止性对每个包、每个模块一致执行。
-export elabProgramFull : List Decl -> Check DtProgram
-elabProgramFull decls =
-  Compiler.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls decls)) (
-      \ds => Compiler.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (\ds2 => elabProgramGoWith ecEmpty builtinGlobals ds2)
-    )
 
 -- 单遍逐定义恢复：返回收集到的错误（源序）。空列表 = 通过。
 -- 只有「定义体 / 实例体」阶段的错误可恢复（失败声明回滚后跳过，继续下一个）；
@@ -910,35 +905,15 @@ elabProgramErrors decls =
           )
     )
 
-export elabProgramGo : List Decl -> Check DtProgram
-elabProgramGo decls = elabProgramGoWith ecEmpty builtinGlobals decls
 
 -- 接口摘要路径的完整入口：与 elabProgramFull 同一条前置降级链（record / deriving），
 -- 但起始 Ec / globals 由依赖摘要注入。
-export elabProgramFullWith : Ec -> List (String, Term) -> List Decl -> Check DtProgram
-elabProgramFullWith startEc startGlobals decls =
-  elabProgramFullWithAux startEc startGlobals [] decls
 
 -- termAux：只供终止性分析使用的「依赖包声明」（跨包投影/构造子/子句关系）；不参与精化。
 -- 依赖包自己的终止性已在它自己的 check 里验过（本路径只报告本包函数的失败）。
-export elabProgramFullWithAux : Ec -> List (String, Term) -> List Decl -> List Decl -> Check DtProgram
-elabProgramFullWithAux startEc startGlobals termAux decls =
-  Compiler.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDeclsWith termAux decls)) (
-      \ds =>
-        Compiler.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (
-            \ds2 =>
-              Compiler.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls termAux)) (
-                  \ads =>
-                    Compiler.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ads)) (\ads2 => elabProgramGoWithAux startEc startGlobals Nothing ads2 ds2)
-                )
-          )
-    )
 
 -- 接口摘要第一步：起始状态（依赖包的签名 globals + Ec 摘要）参数化，供
 -- 「只精化本包 decls、复用依赖包摘要」的调用方注入。行为与 elabProgramGo 完全一致。
-export elabProgramGoWith : Ec -> List (String, Term) -> List Decl -> Check DtProgram
-elabProgramGoWith startEc startGlobals decls =
-  elabProgramGoWithAux startEc startGlobals Nothing [] decls
 
 -- 精化到「定义体 + 实例体」完成的状态。收尾校验（未解洞/用量/终止性）与工具查询
 -- （洞目标）都从这里分叉：未解洞只让 strict 收尾失败；`goalsOfProgramTolerant` 仍可读 goals。
@@ -1621,14 +1596,6 @@ ctxEntriesAt ((name, ty) :: rest) idx depth =
   (name, showValueAt depth (eval (ctxEnvAt ((name, ty) :: rest) 0 depth) (shift 0 (idx + 1) ty)))
     :: ctxEntriesAt rest (idx + 1) depth
 
-export goalsOfProgram : List Decl -> Check (List DtGoalInfo)
-goalsOfProgram decls =
-  Compiler.Common.Check.bind (elabProgramFull decls) (
-      \prog =>
-        let
-          ec = firstOf (ecOfProgram prog)
-        in OkC $ map (goalInfoOf ec) $ dtProgGoals prog
-    )
 
 -- 工具查询的**容错**入口：洞未解（此时严格收尾会因 TC_UnsolvedHole 失败）时仍返回
 -- 洞目标与上下文快照；用量/终止性校验也跳过（它们不影响洞的显示）。
@@ -1640,9 +1607,6 @@ elabOfProgramTolerant decls =
       \ds => Compiler.Common.Check.bind (expandDerivings ds) (\ds2 => Compiler.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals ecEmpty True) builtinGlobals ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
-export goalsOfProgramTolerant : List Decl -> Check (List DtGoalInfo)
-goalsOfProgramTolerant decls =
-  Compiler.Common.Check.bind (elabOfProgramTolerant decls) (\info => OkC info.dtElabGoals)
 
 -- 容错洞查询的**注入环境**版本：起始 Ec / globals / termAux 由调用方给（增量路径把
 -- 依赖包与干净同包模块的产物预置进去），只对 `decls` 做容错精化并取洞目标。
@@ -1656,9 +1620,6 @@ elabInfoWithPrepared startEc startGlobals decls =
       \ds => Compiler.Common.Check.bind (expandDerivings ds) (\ds2 => Compiler.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals startEc True) startGlobals ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
-export elabProgram : List Decl -> Check (List DtData, List DtDef)
-elabProgram decls =
-  Compiler.Common.Check.bind (elabProgramFull decls) (\prog => OkC (dtProgDatas prog, dtProgDefs prog))
 
 -- 接口摘要：从依赖包的缓存 DtProgram 重建精化起始状态（datas / insts / classes /
 -- sols / next / globals 表）。`elabProgramGoWith` 用它作为 startEc / startGlobals，

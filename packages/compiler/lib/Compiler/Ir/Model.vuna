@@ -105,15 +105,6 @@ irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
 irTyAnnotatable (IrTyFun a b) = if irTyAnnotatable a then irTyAnnotatable b else False
 irTyAnnotatable (IrTyAction a) = irTyAnnotatable a
 
--- | 类型是否是动作值（结构化构造子；不看族名）。
-export irTyIsAction : IrTy -> Bool
-irTyIsAction (IrTyAction _) = True
-irTyIsAction _ = False
-
--- | 结果类型槽是不是动作值。
-export irTyMaybeIsAction : Maybe IrTy -> Bool
-irTyMaybeIsAction Nothing = False
-irTyMaybeIsAction (Just ty) = irTyIsAction ty
 
 allAnnotatableIrTys : List IrTy -> Bool
 allAnnotatableIrTys [] = True
@@ -171,13 +162,6 @@ mkIrBinderErased = IrBinder 0 IrBWild True Nothing
 export mkIrBinderArm : Int -> Int -> IrBinder
 mkIrBinderArm id n = IrBinder id (IrBArm n) False Nothing
 
--- | Nat case scrutinee binder：稳定 id + 渲染序号。
-export mkIrBinderNat : Int -> Int -> IrBinder
-mkIrBinderNat id n = IrBinder id (IrBNat n) False Nothing
-
--- | 丢弃 binder（`let _ = e in ...` 的 `_`）。
-export mkIrBinderWild : Int -> IrBinder
-mkIrBinderWild id = IrBinder id IrBWild False Nothing
 
 -- ---------------------------------------------------------------
 -- case 分支
@@ -219,13 +203,6 @@ mkIrLamSpec role ty = IrLamSpec role ty
 export irLamSpecSetTy : IrLamSpec -> Maybe IrTy -> IrLamSpec
 irLamSpecSetTy spec ty = IrLamSpec spec.irLamRole ty
 
-export irLamIsContinuation : IrLamSpec -> Bool
-irLamIsContinuation spec =
-  case spec.irLamRole of
-    IrLamContinuation => True
-    IrLamBeta => False
-    IrLamThunk => False
-    IrLamValue => False
 
 export irLamIsThunk : IrLamSpec -> Bool
 irLamIsThunk spec =
@@ -381,8 +358,6 @@ export newtype IrDefBody(..) where
   defResultTy : Maybe IrTy
   defExpr : Ir
 
-export mkIrDefBody : List IrBinder -> Maybe IrTy -> Ir -> IrDefBody
-mkIrDefBody params resultTy body = IrDefBody params resultTy body
 
 -- | 把旧式「定义体是外层 IrLam 链」的形态拆成参数表 + 表达式体。
 --   只拆一层（Lowering 已把连续 TLam 合并成一条链）。动作 thunk λ（`IrLamThunk`）
@@ -435,17 +410,11 @@ irDefBodyParts (IrDef name arity deps ty body recOk initGuard span) = body
 export irDefParams : IrDef -> List IrBinder
 irDefParams (IrDef name arity deps ty body recOk initGuard span) = body.defParams
 
-export irDefResultTy : IrDef -> Maybe IrTy
-irDefResultTy (IrDef name arity deps ty body recOk initGuard span) = body.defResultTy
 
 -- | 定义体的完整 `Ir` 视图（顶层参数重新包成 `IrLam`）。
 export irDefFullBody : IrDef -> Ir
 irDefFullBody (IrDef name arity deps ty body recOk initGuard span) = defBodyAsIr body
 
--- | 只替换定义体表达式，保留参数 / 结果标注与其余元数据。
-export irDefSetBodyExpr : IrDef -> Ir -> IrDef
-irDefSetBodyExpr (IrDef name arity deps ty body recOk initGuard span) expr =
-  IrDef name arity deps ty (IrDefBody body.defParams body.defResultTy expr) recOk initGuard span
 
 -- | 零参定义作为 `let rec` 右值是否合法（`let rec` 只接受函数 / 构造子应用）。
 export irDefRecValueOk : IrDef -> Bool

@@ -93,9 +93,6 @@ skipDirRoles SKCorpus = [SRPackage, SRGenerated]
 skipDirRoles SKCases = [SRGenerated, SRIndex]
 skipDirRoles SKCaseTmp = [SRPackage, SRGenerated, SRIndex]
 
--- | 某角色下要跳过的目录名集合（展示 / 测试用；遍历热路径用 `skipDirIn`，不建这张表）。
-export skipsFor : SkipRole -> List String
-skipsFor role = map skipDirName (filter (\d => mem role (skipDirRoles d)) allValues)
 
 -- | 按条目名判定是否跳过（某个角色下）。遍历每遇到一个目录条目都调用，逐项比较该名字
 -- 是否属于该角色，不分配中间列表。
@@ -106,8 +103,3 @@ skipDirInGo : SkipRole -> String -> List SkipDir -> Bool
 skipDirInGo role name [] = False
 skipDirInGo role name (d :: rest) =
   if skipDirName d == name && mem role (skipDirRoles d) then True else skipDirInGo role name rest
-
--- | `result-*` 是 out-link 的兄弟目录（`result-<name>`）：名字族不在闭合项里，只清理
--- 路径需要按前缀剪掉。
-export isResultSibling : String -> Bool
-isResultSibling name = startsWith "result-" name

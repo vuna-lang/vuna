@@ -88,14 +88,6 @@ decDtDataShape fuel bytes =
               DtDataShapeTagRecord => thenPair (decList decDtFieldMeta (fuel - 1) b1) (\fields, b2 => thenPair (decDtCtor (fuel - 1) b2) (\c, b3 => Just (DtDataRecord fields c, b3)))
     )
 
--- | `DtDef`：有体定义 / axiom；span 丢弃。
-export encDtDef : DtDef -> List String -> List String
-encDtDef (DtDef name ty body _) acc = encTagAt dtDefTags DtDefTagDef $ encStr name $ encTerm ty $ encTerm body acc
-encDtDef (DtAxiom name ty _) acc = encTagAt dtDefTags DtDefTagAxiom $ encStr name $ encTerm ty acc
-
--- | 定义表（iface 的 `cachedDefs`）：元素数 + 逐个编码。
-export encDtDefs : List DtDef -> List String -> List String
-encDtDefs ds acc = encList encDtDef ds acc
 
 -- | 源码 span（只进**载荷**，不进接口语义哈希；路径/行号变化不应让依赖方失效）。
 export encSpan : Span -> List String -> List String
@@ -156,9 +148,6 @@ encBinder (n, r) acc = encStr n (encRig r acc)
 export encExportEntry : ExportEntry -> List String -> List String
 encExportEntry e acc = encStr e.kind $ encStr e.public $ encStr e.target $ encStr e.parent acc
 
--- | 导出表（元素数 + 逐条）。
-export encExportEntries : List ExportEntry -> List String -> List String
-encExportEntries es acc = encList encExportEntry es acc
 
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用）
@@ -201,25 +190,6 @@ decDtData fuel bytes =
     (decStr (fuel - 1) bytes)
     (\name, b1 => thenPair (decList decBinder (fuel - 1) b1) (\params, b2 => thenPair (decDtDataShape (fuel - 1) b2) (\shape, b3 => thenPair (decTerm (fuel - 1) b3) (\kind, b4 => thenPair (decList decStr (fuel - 1) b4) (\viaClasses, b5 => thenPair (decBool (fuel - 1) b5) (\lin, b6 => Just (DtData name params shape kind viaClasses lin, b6)))))))
 
--- | 解析 `DtDef`：tag 落回 `dtDefTags` 再穷尽匹配。
-export decDtDef : Int -> Cur -> Maybe (DtDef, Cur)
-decDtDef fuel bytes =
-  if fuel <= 0 then
-    Nothing
-  else
-    thenPair (decTag fuel bytes) (
-        \tag, b1 =>
-          case tagOfIndex dtDefTags tag of
-            Nothing => Nothing
-            Just dtag =>
-              case dtag of
-                DtDefTagDef => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decTerm (fuel - 1) b3) (\body, b4 => Just (DtDef name ty body Nothing, b4))))
-                DtDefTagAxiom => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => Just (DtAxiom name ty Nothing, b3)))
-      )
-
--- | 解析定义表。
-export decDtDefs : Int -> Cur -> Maybe (List DtDef, Cur)
-decDtDefs fuel bytes = if fuel <= 0 then Nothing else decList decDtDef fuel bytes
 
 -- | 解析 `DtInst`（含可选声明 span）。
 export decDtInst : Int -> Cur -> Maybe (DtInst, Cur)
@@ -241,14 +211,3 @@ decExportEntry fuel bytes =
   thenPair
     (decStr (fuel - 1) bytes)
     (\kind, b1 => thenPair (decStr (fuel - 1) b1) (\public, b2 => thenPair (decStr (fuel - 1) b2) (\target, b3 => thenPair (decStr (fuel - 1) b3) (\parent, b4 => Just (ExportEntry kind public target parent, b4)))))
-
--- | 解析导出表。
-export decExportEntries : Int -> Cur -> Maybe (List ExportEntry, Cur)
-decExportEntries fuel bytes = if fuel <= 0 then Nothing else decList decExportEntry fuel bytes
-
--- | 定义表整串 roundtrip 入口。
-export decDtDefsComplete : String -> Maybe (List DtDef)
-decDtDefsComplete s =
-  case decDtDefs (strLength s) (curOf s) of
-    Nothing => Nothing
-    Just (ds, rest) => if curAtEnd rest then Just ds else Nothing

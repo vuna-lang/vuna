@@ -603,14 +603,7 @@ zonkFuelMax = 1000000
 -- quote 出来的项里出现负 index：解引用了当前项作用域外的变量，不能替换。
 -- 判据与遍历**只有一份**：`Core.Term.hasNegativeVar`（含 `TProj`/`TRecUpd`/`TProjAt`
 -- 分支）。这里保留旧名作为薄转发（调用点零改动），新增核心节点时必须同步 Core 的那份。
-export hasOutOfScopeVar : Term -> Bool
-hasOutOfScopeVar t = hasNegativeVar t
 
-export hasOutOfScopeVarArgs : List (Term, Rig) -> Bool
-hasOutOfScopeVarArgs args = anyNegativeVarArgs args
-
-export hasOutOfScopeVarAlts : List CaseAlt -> Bool
-hasOutOfScopeVarAlts alts = anyNegativeVarAlts alts
 
 -- 族的 kind 里的**参数**（前导的宇宙域 binder，`data Foo a : ...` 的 a）补成隐式 `EPi`，
 -- 遇到第一个非宇宙域 binder（索引：`Nat` / `Row` / `a -> Type`）即停。
@@ -758,9 +751,6 @@ collectInstDecls (d :: rest) acc =
     _ => collectInstDecls rest acc
 
 -- 单参数接口的参数名（elabClass 已校验 length params == 1）。
-export paramNameOf : List String -> String
-paramNameOf [] = "_"
-paramNameOf (p :: rest) = p
 
 -- 方法参数 x_i 的 (项, rig)：index = n + (ar - 1 - i)。
 export methodArgTerms : List Rig -> Int -> List (Term, Rig)
@@ -833,8 +823,6 @@ isBlanketInst (DtInst name sym key tele ctx head sp) = isBlanketInstHead (length
 -- 把方法类型里对类参数的引用（de Bruijn 0）替换成实例头实参。
 -- 字段类型是在 `{a : Type}` 之下检查的闭合项，所以类参数恒为 index 0；
 -- 这里按 **索引** 替换（不按名字），避免上游换名失效。
-export substClassParam : String -> Term -> Term -> Term
-substClassParam _pname arg ty = substVarAt 0 arg ty
 
 -- 字面量比较的运行时函数名（`==` 的跨类型特化；codegen 按名字映射）。
 export litEqName : String -> String
@@ -1521,8 +1509,6 @@ rigForLinearDomain ec sp name rig dom =
         OkC rig
 
 -- case 分支字段：线性域强制 1（构造侧已经检查过；这里防御手写的不安全值）。
-export rigCaseField : Ec -> Value -> Rig -> Rig
-rigCaseField ec dom rig = if isLinearType ec dom then Rig1 else rig
 
 -- let 绑定：线性值必须按 1 绑定；其余默认 ω。
 export rigOfLinearValue : Ec -> Value -> Rig
@@ -1631,8 +1617,6 @@ ctorRefTermOf (Just ctor) name =
 export ctorRefTermEc : Ec -> String -> Term
 ctorRefTermEc ec name = ctorRefTermOf (dtCtorLookupEc ec name) name
 
-export ctorRefTerm : List DtData -> String -> Term
-ctorRefTerm datas name = ctorRefTermOf (dtCtorLookup name datas) name
 
 -- 构造子应用必须饱和成 TCon，求值器才能给 case 造出 VCon（中性 NGlobal 命不中分支）。
 -- 未饱和应用做 η 展开（与 `ctorRefTerm` 共用 `etaCtorTerm`），
@@ -1652,18 +1636,6 @@ ctorAppTermEc ec (TGlobal g) args =
     Nothing => foldAppTerms (TGlobal g) args
 ctorAppTermEc ec fn args = foldAppTerms fn args
 
-export ctorAppTerm : List DtData -> Term -> List (Term, Rig) -> Term
-ctorAppTerm datas (TGlobal g) args =
-  case dtCtorLookup g datas of
-    Just ctor =>
-      if isBoolCanonical (dtCtorFamily ctor) then
-        boolCtorTerm g
-      else if length args >= length (dtCtorTelescope ctor) then
-        mkCtorTerm datas ctor g args
-      else
-        etaCtorTerm ctor args
-    Nothing => foldAppTerms (TGlobal g) args
-ctorAppTerm datas fn args = foldAppTerms fn args
 
 -- | 构造子应用唯一规范形态：饱和 `TCon`（构造子名 + 完整实参，含擦除位）。
 mkCtorTerm : List DtData -> DtCtor -> String -> List (Term, Rig) -> Term

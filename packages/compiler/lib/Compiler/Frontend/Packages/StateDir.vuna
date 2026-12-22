@@ -114,13 +114,6 @@ elabDirOf stateDir = "${stateDir}/elab"
 export pkgElabDirOf : String -> String -> String
 pkgElabDirOf stateDir pkgKey = "${elabDirOf stateDir}/${pkgKey}"
 
--- | 模块 IR 单元根目录。
-export irDirOf : String -> String
-irDirOf stateDir = "${stateDir}/ir"
-
--- | 某个包的 IR 单元目录（与精化单元同一 `pkgKey` 隔离）。
-export pkgIrDirOf : String -> String -> String
-pkgIrDirOf stateDir pkgKey = "${irDirOf stateDir}/${pkgKey}"
 
 -- | native 模块产物根目录。
 export nativeDirOf : String -> String

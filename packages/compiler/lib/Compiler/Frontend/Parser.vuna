@@ -123,44 +123,7 @@ parseSourceDetailed file source =
             c.pcFin.templateHoles
       in OkC (ParsedSource (AstView.ofTree cst) c.pcComments c.pcToks cst toks)
 
--- | 工具级「轻事实」投影：与 `parseSourceDetailed` 同一次词法、同一棵 AST，但**不建无损树**，
--- 也**不组装 trivia token 流**。
---
--- 需要逐条目节点的 span 与表面事实的消费者（格式化 / 注释归属 / 语义标注）用它：节点事实
--- 在事件流上单趟收集（栈上只留种类、节点 id 与起点 token），表面事实由 parser 直出的四张表
--- 派生。要按 token 边界切原文、或要整棵树（宏展开、无损还原）的消费者仍走
--- `parseSourceDetailed`。
-export newtype SurfaceSource(..) where
-  -- | 语法树（与 `parseSourceDetailed` 同一个 `AstView` 投影）。
-  ssFile : SourceFile
-  -- | 注释表（源码顺序）。
-  ssComments : List Comment
-  -- | 词法 token 流（token 自身的位置与原文边界，不含前置 trivia）。
-  ssRawToks : List PTok
-  -- | `keepAnchor` 选中的条目节点（源码顺序）：节点 id 与 span。
-  ssAnchors : List (Int, Span)
-  -- | 表面事实查询表（括号层数 / 反引号 / section / 模板多行）。
-  ssSurface : SurfaceIndex
 
--- | 轻事实投影入口。`keepAnchor` 决定哪些节点种类需要 span（其余节点只走栈、不留事实）。
-export parseSurfaceSource : (CstKind -> Bool) -> String -> String -> Check SurfaceSource
-parseSurfaceSource keepAnchor file source =
-  case parseSourceCore EvFull file source of
-    ErrC e => ErrC e
-    OkC c =>
-      let
-        events = eventsOf c.pcFin
-        holes = concatMap secondOf c.pcFin.templateHoles
-        surface =
-          surfaceIndexOfParts
-            (parenEntriesOf c.pcToks events)
-            c.pcFin.backtickShapes
-            c.pcFin.sectionShapes
-            c.pcFin.interpMultis
-            holes
-        walk = surfaceWalk keepAnchor source c.pcToks events
-      in OkC
-        (SurfaceSource (AstView.ofSems walk.swSems) c.pcComments c.pcToks walk.swAnchors surface)
 
 -- | 事件流轻走的产物：顶层节点的语义载荷 + 选中节点的 `(id, span)`。
 newtype SurfaceWalk where
@@ -174,9 +137,6 @@ newtype SurfFrame where
   sfAt : Int
   sfStart : Maybe PTok
 
--- | 事件流上的轻走（`surfaceWalkGo` 的入口）。
-surfaceWalk : (CstKind -> Bool) -> String -> List PTok -> List NodeEvent -> SurfaceWalk
-surfaceWalk keep src toks events = surfaceWalkGo keep src toks toks Nothing 0 [] [] [] events
 
 -- | 事件流上的单趟走：事件里的下标是**绝对** token 下标，`live` 是尚未消费的后缀
 -- （`cursor` 是已消费个数，`lastTok` 是刚被消费掉的那个 token）。
@@ -297,11 +257,6 @@ parseSource file source =
     OkC (sf, comments) => OkC sf
 
 -- 单表达式解析（REPL / 工具用）：整段输入必须恰好是一个表达式。
-export parseExpressionSource : String -> Check Expr
-parseExpressionSource source =
-  Compiler.Common.Check.bind
-    (lexSource source)
-    (\toks => Compiler.Common.Check.step (parseExpr (stateFuel (mkState "<expr>" source toks PmStrict EvNone)) (mkState "<expr>" source toks PmStrict EvNone)) (\e, st => if isEof st then OkC e else ps0 st ExpectedEndOfExpr))
 
 -- 解析器累加器（导出/重导出/归约修饰符与声明一起收集）。
 newtype DeclAcc where
@@ -406,13 +361,6 @@ export newtype SourceHeader(..) where
   shImports : List Import
   shReexports : List ExportItem
 
--- | 只解析 import 区（`import` / `export import` / `export module`）。
--- 与 `parseSourceFile` 共用 `parseImports`，区别只是不进入声明区。
-export parseHeaderTokens : String -> String -> List PTok -> Check SourceHeader
-parseHeaderTokens file source toks =
-  case parseHeaderRun file source toks of
-    ErrC e => ErrC e
-    OkC p => OkC (firstOf p)
 
 -- | 同 `parseHeaderTokens`，但把 parse 终态一起交回：调用方据此判断预算是否
 -- 停在「还没法判定 import 区结束」的位置。
@@ -3525,12 +3473,6 @@ handleOpTail fuel stStart st kind cname pats psp nid kname =
       (expectSym st "->")
       (\st1 => Compiler.Common.Check.step (parseExpr (fuel - 1) st1) (\body, st2 => OkC ((HandleOp kind cname pats psp (NodeRef nid (spanOf stStart st2)) kname body), st2)))
 
--- | op 子句的续延 binder 名（只有 `ctl` 相关；其它种类的合成名由句柄块统一决定）。
-handleOpKName : HandleOp -> String
-handleOpKName (HandleOp kind _ _ _ _ k _) =
-  case kind of
-    WithClauseCtl => k
-    _ => handleContBinderName
 
 -- | 统一续延 binder 名：所有 `ctl` 子句必须用同一个名字；没有 `ctl` 用合成名。
 handleOpsContinuationName : List HandleOp -> Check String
@@ -4356,12 +4298,6 @@ foldTuplePats sp pats =
 
 -- 文件加载专用：开启解析恢复（收集多个语法错误），调用范围外恢复短路。
 -- 返回「(解析结果, fixity 事实) + 恢复期收集到的非致命诊断」（诊断按出现顺序；空 = 没有语法错误）。
--- | 文件加载专用：开启解析恢复并显式返回多条语法错误。
-export parseSourceRecovering : String -> String -> Check ((SourceFile, FixityFacts), List Diagnostic)
-parseSourceRecovering file source =
-  Compiler.Common.Check.bind
-    (lexSource source)
-    (\toks => parseSourceRecoveringTokens file source PmStrict toks)
 
 -- 从**已有 token 流**解析（加载路径复用同一次词法）：与 `parseSourceRecovering` 逐字节等价，
 -- 只是跳过 lex。位置全部来自 token 自身，因此诊断 span 与冷路径一致。

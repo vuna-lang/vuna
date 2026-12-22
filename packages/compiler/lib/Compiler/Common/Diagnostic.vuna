@@ -217,27 +217,6 @@ diagNoLoc sev phase cat code msg =
     (Just NsSynthetic)
     Volatile
 
--- | 带主 label 的源码诊断。
-export diagAt : Span -> Severity -> Phase -> Category -> String -> String -> Diagnostic
-diagAt sp sev phase cat code msg =
-  Diagnostic
-    0
-    sev
-    phase
-    cat
-    code
-    msg
-    [Label (Just sp) "" LabelPrimary Nothing]
-    []
-    []
-    []
-    []
-    OriginDirect
-    []
-    False
-    Nothing
-    Nothing
-    Stable
 
 -- | 工具错误诊断：`TOOL_Error` + 命令自己的完整文本（phase = Tool，无源码位置）。
 export toolMsg : String -> Diagnostic
@@ -271,11 +250,6 @@ rawAt sp msg =
   ErrC
     (Diagnostic 0 SevError PhElab CatTypes "" msg [Label (Just sp) "" LabelPrimary Nothing] [] [] [] [] OriginDirect [] False Nothing Nothing Stable)
 
--- | 尚未分类且无位置的裸消息。
-export rawNoLoc : String -> Check a
-rawNoLoc msg =
-  ErrC
-    (Diagnostic 0 SevError PhElab CatTypes "" msg [] [] [] [] [] OriginDirect [] False Nothing (Just NsSynthetic) Volatile)
 
 -- ---------------------------------------------------------------
 -- 组合（不修改原值）
@@ -294,9 +268,6 @@ normalizeSite d =
   else
     d
 
--- | 改写诊断的稳定性（缓存边界用：路径不可规范化时标 Volatile）。
-export withStability : Stability -> Diagnostic -> Diagnostic
-withStability s d = { d | diagStability = s }
 
 -- | 对诊断（含 children）的每个 label span 的文件部分做变换（路径规范化/还原）。
 export mapSpanFile : (String -> String) -> Diagnostic -> Diagnostic
@@ -371,31 +342,6 @@ withField f d =
     d.diagAbsent
     d.diagStability
 
--- | 追加一条 note。
-export withNote : String -> Diagnostic -> Diagnostic
-withNote n d =
-  Diagnostic
-    d.diagId
-    d.diagSeverity
-    d.diagPhase
-    d.diagCategory
-    d.diagCode
-    d.diagMessage
-    d.diagLabels
-    d.diagFields
-    d.diagTrace
-    (append d.diagNotes [n])
-    d.diagSuggestions
-    d.diagOrigin
-    d.diagChildren
-    d.diagInternal
-    d.diagIce
-    d.diagAbsent
-    d.diagStability
-
--- | 追加一条 help（渲染为 `help: ...`）。
-export withHelp : String -> Diagnostic -> Diagnostic
-withHelp h d = withNote "help: ${h}" d
 
 -- | 追加一条建议。
 export withSuggestion : Suggestion -> Diagnostic -> Diagnostic
@@ -441,27 +387,6 @@ withTrace t d =
     d.diagAbsent
     d.diagStability
 
--- | 改写来源（级联标记用）。
-export withOrigin : Origin -> Diagnostic -> Diagnostic
-withOrigin o d =
-  Diagnostic
-    d.diagId
-    d.diagSeverity
-    d.diagPhase
-    d.diagCategory
-    d.diagCode
-    d.diagMessage
-    d.diagLabels
-    d.diagFields
-    d.diagTrace
-    d.diagNotes
-    d.diagSuggestions
-    o
-    d.diagChildren
-    d.diagInternal
-    d.diagIce
-    d.diagAbsent
-    d.diagStability
 
 -- | 定义级诊断：主位置 + `in \`name\`` 上下文标签。
 export withContext : Maybe Span -> String -> Diagnostic -> Diagnostic
@@ -501,27 +426,6 @@ diagText d =
     body = if d.diagCode == "" then d.diagMessage else "[${d.diagCode}] ${d.diagMessage}"
   in locPrefixOf d.diagLabels ++ contextPrefixOf d.diagLabels ++ body
 
--- | 替换首行消息（保留 code / 位置 / 字段 / 建议；用于把同一错误说得更具体）。
-export withMessage : String -> Diagnostic -> Diagnostic
-withMessage msg d =
-  Diagnostic
-    d.diagId
-    d.diagSeverity
-    d.diagPhase
-    d.diagCategory
-    d.diagCode
-    msg
-    d.diagLabels
-    d.diagFields
-    d.diagTrace
-    d.diagNotes
-    d.diagSuggestions
-    d.diagOrigin
-    d.diagChildren
-    d.diagInternal
-    d.diagIce
-    d.diagAbsent
-    d.diagStability
 
 -- | 在消息末尾追加细节（不改变 code/位置；用于把阶段细节并进首行）。
 export appendMessage : String -> Diagnostic -> Diagnostic
@@ -709,22 +613,6 @@ primaryLabelOf (l :: rest) =
     Label _ _ LabelPrimary _ => Just l
     _ => primaryLabelOf rest
 
-sameSeverity : Severity -> Severity -> Bool
-sameSeverity SevError SevError = True
-sameSeverity SevWarning SevWarning = True
-sameSeverity SevNote SevNote = True
-sameSeverity SevHelp SevHelp = True
-sameSeverity _ _ = False
-
--- | 两条诊断是否「同一位置 + 同一码 + 同一消息」（去重用；忽略字段/建议）。
-export sameDiag : Diagnostic -> Diagnostic -> Bool
-sameDiag a b =
-  a.diagCode
-    == b.diagCode
-    && a.diagMessage
-    == b.diagMessage
-    && sameSeverity a.diagSeverity b.diagSeverity
-    && labelSpanOf a.diagLabels == labelSpanOf b.diagLabels
 
 labelSpanOf : List Label -> List (String, Int, Int, Int)
 labelSpanOf [] = []

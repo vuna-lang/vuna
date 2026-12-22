@@ -159,33 +159,6 @@ currentElabUnitTagEff =
     identity = cacheTagEff
   in (elabUnitTagOf identity)
 
--- | 未命中的原因（解释用；`Nothing` = 命中）。与 `elabUnitHeaderMatchesEff` 同口径：
--- 身份不符报 `compiler-identity`，身份相同而输入摘要不符报 `input-changed`，
--- 文件缺失报 `no-iface`，头命中但载荷不可解码报 `corrupt-payload`。
-export elabUnitMissReasonEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} (Maybe String)
-elabUnitMissReasonEff ctx m =
-  let
-    path = elabUnitPathEff ctx m
-    tag = currentElabUnitTagEff
-    h = storeReadHeaderEff path
-  in case h of
-      Nothing => pure (Just "no-iface")
-      Just hdr =>
-        if hdr.hTag == tag then
-          if hdr.hCodec == elabUnitCodecOf m.cmAddr then
-            let
-              st = readElabUnitOfModEff ctx m
-            in (
-                  case st of
-                    Just _ => Nothing
-                    Nothing => Just "corrupt-payload"
-                )
-          else
-            pure (Just "input-changed")
-        else if hdr.hCodec == elabUnitCodecOf m.cmAddr then
-          pure (Just "compiler-identity")
-        else
-          pure (Just "input-changed")
 
 -- | 从整段字节解析精化单元：帧头 tag（编译器身份）与 codec（输入摘要）必须匹配，
 -- 载荷必须通过 `storeDecode`。
@@ -339,15 +312,6 @@ lookupPlanned _ [] = Nothing
 lookupPlanned name ((n, st) :: rest) = if n == name then st else lookupPlanned name rest
 
 -- 依赖面：all-or-nothing。先只读头；缺一个 / 不匹配就整批回退，不读任何载荷。
--- | 当前包自己导出 `Prelude`（编译 `prelude` 包 / 生成内建产物）：它的状态必须走正常读路径。
-export ctxOwnsBuiltin : PackageContext -> Bool
-ctxOwnsBuiltin ctx =
-  case ctx.contextPackage of
-    Nothing => False
-    Just pkg =>
-      case packageExports pkg of
-        Nothing => False
-        Just names => memName "Prelude" names
 
 elabUnitHeadersOkEff : {r : Row} -> PackageContext -> List ClosureMod ->{FsOp, EnvOp | r} Bool
 elabUnitHeadersOkEff ctx [] = pure True
@@ -388,12 +352,6 @@ readElabUnitListInEff ctx mods =
 -- ---------------------------------------------------------------
 -- memo 变体：读路径与 check 会话共用，公开的无 memo 入口保持不变。
 -- ---------------------------------------------------------------
--- | 带会话 memo 的整包接口读取（all-or-nothing）。
-export readElabUnitListInMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod ->{FsOp, EnvOp, MutOp | r} (Maybe (List ElabUnit))
-readElabUnitListInMemoEff memo ctx mods =
-  let
-    ok = elabUnitHeadersOkMemoEff memo ctx mods
-  in if ok then readAllElabUnitsMemoEff memo ctx mods else Nothing
 
 -- | 带会话 memo 的帧头判定：表内命中即视为可用。
 elabUnitHeadersOkMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod ->{FsOp, EnvOp, MutOp | r} Bool
@@ -427,31 +385,6 @@ readAllElabUnitsMemoEff memo ctx (m :: rest) =
                 Just ys => Just (x :: ys)
             )
 
--- | 带会话 memo 的逐模块部分读取（缺失跳过）。
-export readElabUnitListPartialMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod ->{FsOp, EnvOp, MutOp | r} (List ElabUnit)
-readElabUnitListPartialMemoEff memo ctx mods =
-  case topoLayers modNameOf modImportsOf mods of
-    ErrC _ => readElabUnitListPartialSeqMemoEff memo ctx mods
-    OkC layers =>
-      let
-        ordered = concatMap (map modPair) layers
-        hits = mapEff (\p => readPlannedElabUnitMemo memo ctx (secondOf p)) ordered
-        hitsN = countElabUnitHits hits
-        missN = length hits - hitsN
-        _ = log! "info" "iface-plan hits=${strFromInt hitsN} miss=${strFromInt missN}"
-      in (collectPlanned mods hits)
-
--- | 带会话 memo 的「先判头、再读载荷」。
-readPlannedElabUnitMemo : {r : Row} -> MutRef UnitMemo -> PackageContext -> ClosureMod ->{FsOp, EnvOp, MutOp | r} (String, Maybe ElabUnit)
-readPlannedElabUnitMemo memo ctx m =
-  let
-    ok = elabUnitHeaderMatchesMemoEff memo ctx m
-  in if ok then
-      let
-        st = readElabUnitMemoEff memo ctx m
-      in (m.cmName, st)
-    else
-      pure (m.cmName, Nothing)
 
 -- | 带会话 memo 的顺序部分读取（拓扑成环时用）。
 readElabUnitListPartialSeqMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod ->{FsOp, EnvOp, MutOp | r} (List ElabUnit)

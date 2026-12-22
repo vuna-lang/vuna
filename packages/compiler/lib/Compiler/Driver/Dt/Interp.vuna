@@ -24,63 +24,13 @@ import Compiler.Lowering.Entry
 -- ---------------------------------------------------------------
 -- main 的类别
 -- ---------------------------------------------------------------
--- | `vuna test` 的 main 结果类型名（展示用）；其它类型归 `Other`。
-mainKindNames : List (String, String)
-mainKindNames =
-  [(intTypeName, "Int"), (natTypeName, "Nat"), (strTypeName, "String"), (boolTypeName, "Bool")]
 
-mainKindForName : String -> Check String
-mainKindForName g =
-  case lookupMainKind g mainKindNames of
-    Just k => OkC k
-    Nothing => OkC "Other"
 
 lookupMainKind : String -> List (String, String) -> Maybe String
 lookupMainKind g [] = Nothing
 lookupMainKind g (p :: rest) = if firstOf p == g then Just (secondOf p) else lookupMainKind g rest
 
--- | main 的类别 + 行里的内建宿主标签（声明顺序；非动作 main 为空表）。
--- 标签来自入口 lowering 的同一份提取（`Lowering.Entry.mainRowTags`），与 entry 预装
--- handler 的口径一致。
-export newtype MainInfo(..) where
-  miKind : String
-  miHostTags : List String
 
-mainInfoForName : String -> Check MainInfo
-mainInfoForName g =
-  case mainKindForName g of
-    ErrC e => ErrC e
-    OkC k => OkC (MainInfo k [])
-
--- | 从已精化的定义表判入口 main 的类别（`entryMain` 是入口绑定全名）。
-export mainInfoOfDefs : String -> String -> List DtDef -> Check MainInfo
-mainInfoOfDefs entry entryMain defs =
-  case findMainDef entryMain defs of
-    Nothing => cgErr0At (Span entry 1 1 1 1 0 0) NoMain
-    Just mainDef =>
-      if mainActionKind (dtDefType mainDef) == "Action" then
-        OkC $ MainInfo "Action" $ mainRowTags (defTableOf defs) $ dtDefType mainDef
-      else
-        case force (HashMap.fromList (defTableOf defs)) solsEmpty defaultFuel $ eval [] $ dtDefType mainDef of
-          VNeutral n =>
-            case n of
-              NGlobal g sp =>
-                case sp of
-                  [] => mainInfoForName g
-                  _ => OkC (MainInfo "Other" [])
-              _ => OkC (MainInfo "Other" [])
-          _ => OkC (MainInfo "Other" [])
-
--- | 从一个程序判入口 main 的类别（入口名来自 `dtProgEntryMain`）。
-export mainInfoOfProgram : String -> DtProgram -> Check MainInfo
-mainInfoOfProgram spanFile program =
-  case program.dtProgEntryMain of
-    Nothing => cgErr0At (Span spanFile 1 1 1 1 0 0) NoMain
-    Just entryMain => mainInfoOfDefs spanFile entryMain (dtProgDefs program)
-
--- | 纯测试 main 的类别（结果值可直接比较）。
-export isPureTestKind : String -> Bool
-isPureTestKind kind = kind == "String" || kind == "Int" || kind == "Nat" || kind == "Bool"
 
 -- ---------------------------------------------------------------
 -- main 的求值

@@ -211,8 +211,6 @@ splitMetaOf units entryDecls =
     (HashMap.fromList defOwners)
     (HashMap.fromList dataOwners)
 
-export lookupModuleOf : List (String, String) -> String -> Maybe String
-lookupModuleOf pairs name = lookupPair name pairs
 
 export knownModuleOrErr : List String -> String -> String -> Check String
 knownModuleOrErr knownModules what name =

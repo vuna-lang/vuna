@@ -25,9 +25,6 @@ mkDiag sev phase cat code msg = diagNoLoc sev phase cat code msg
 export withDiagSpan : Span -> Diagnostic -> Diagnostic
 withDiagSpan sp d = withLabel (Label (Just sp) "" LabelPrimary Nothing) d
 
--- | 定义级诊断：主位置 + `in \`name\`` 上下文标签（旧字符串前缀的结构化替代）。
-export withDiagDef : Maybe Span -> String -> Diagnostic -> Diagnostic
-withDiagDef msp name d = withContext msp name d
 
 -- | 分块拼接：`tcAll` / `cgAll` 按 ≤8 项分块后按顺序还原成一张表。
 -- 分块只为控制单段列表字面量的规模；拼接保持顺序不变。

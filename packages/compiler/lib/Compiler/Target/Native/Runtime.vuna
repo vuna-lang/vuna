@@ -2585,9 +2585,6 @@ shadowOverflowFn =
       (IOp ISyscall)
     ]
 
--- | 自检的切换次数。
-fiberIters : Int
-fiberIters = 100000
 
 -- | 每个 fiber 的 GC 哨兵 = `fiberMagicBase + id`。
 fiberMagicBase : Int
