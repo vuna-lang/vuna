@@ -7,8 +7,6 @@ import Base.Data.Int as Int
 import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.Nat
-import Base.Class.Neg
-import Base.Class.Num
 import Base.Class.Ord
 import Base.Data.Tuple
 import Base.Data.Tuple.Ops

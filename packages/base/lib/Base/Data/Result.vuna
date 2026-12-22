@@ -8,7 +8,6 @@ import Base.Class.Eq
 import Base.Class.Hashable
 import Base.Data.List
 import Base.Class.Foldable
-import Base.Class.Monad
 import Base.Class.Traversable
 import Base.Data.Tuple
 import Base.Data.Tuple.Ops

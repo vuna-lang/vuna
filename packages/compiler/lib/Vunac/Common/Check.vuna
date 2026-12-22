@@ -12,7 +12,6 @@
 -- 动作类型由隐式 Prelude 模块提供，编译器/工具链直接使用即可。
 
 import Base
-import Base.Class.Monad as Monad
 export module Vunac.Common.Loc
 export module Vunac.Common.Diagnostic
 

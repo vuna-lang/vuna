@@ -11,9 +11,7 @@ import Base.Class.Hashable
 import Base.Class.Ord
 import Base.Data.Int
 import Base.Data.Nat
-import Base.Class.Template
 import Base.Class.Monoid
-import Base.Class.Num
 
 -- | UTF-8 字节长度（度量是 `Nat`；底层 `strLength` 仍是 Int 原语）。
 export byteLength : String -> Nat
