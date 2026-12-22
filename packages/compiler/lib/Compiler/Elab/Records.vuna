@@ -1,0 +1,321 @@
+-- Compiler.Elab.Records：`record` 的**语法降级**。
+--
+-- 字段名与顺序只来自统一族声明 `DFamily` 的 `FamilyRecord` 字段表；本模块把 record
+-- 表达式/模式降级成对合成位置构造子的引用（构造子名 = record 名）。Core 字段元数据
+-- 在精化期由同一声明一次性派生进 `DtDataRecord`，不再有独立持久化的 `RecordMeta`。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Common.ErrorCatalog.Elab
+import Compiler.Common.ErrorCatalog.CatalogSupport
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Name
+import Compiler.Frontend.AstWeight
+
+-- 记录字段名表由统一族声明派生：本表只在一次降级/检查过程中使用，不落盘、不进接口。
+-- 字段元数据的唯一源码输入是 `DFamily` 的 `FamilyRecord` 字段声明；Core 侧字段表在
+-- 精化期由同一声明一次性派生（`DtDataRecord`），不存在第二份可独立维护的权威副本。
+export lookupRecordFields : String -> List (String, List String) -> Maybe (List String)
+lookupRecordFields name [] = Nothing
+lookupRecordFields name ((n, fields) :: rest) =
+  if n == name then Just fields else lookupRecordFields name rest
+
+export fieldNamesOf : List (a, b) -> List a
+fieldNamesOf [] = []
+fieldNamesOf ((n, t) :: rest) = n :: fieldNamesOf rest
+
+export lookupProvided : String -> List (String, a) -> Maybe a
+lookupProvided fname [] = Nothing
+lookupProvided fname ((n, e) :: rest) = if n == fname then Just e else lookupProvided fname rest
+
+export hasDuplicateFieldNames : List (String, a) -> Bool
+hasDuplicateFieldNames [] = False
+hasDuplicateFieldNames ((n, e) :: rest) =
+  case lookupProvided n rest of
+    Just _ => True
+    Nothing => hasDuplicateFieldNames rest
+
+export missingFieldMsg : Span -> String -> Diagnostic
+missingFieldMsg sp fname = withDiagSpan sp (tcMsg (RecordMissingField fname) [fname])
+
+export unknownFieldMsg : Span -> String -> Diagnostic
+unknownFieldMsg sp fname = withDiagSpan sp (tcMsg (RecordUnknownField fname) [fname])
+
+export duplicateFieldMsg : Span -> Diagnostic
+duplicateFieldMsg sp = withDiagSpan sp (tcMsg RecordDuplicateField [])
+
+hasUnknownFields : List String -> List (String, a) -> Bool
+hasUnknownFields fieldNames [] = False
+hasUnknownFields fieldNames ((n, v) :: rest) =
+  if memName n fieldNames then hasUnknownFields fieldNames rest else True
+
+export firstUnknownFieldMsg : Span -> List String -> List (String, a) -> Diagnostic
+firstUnknownFieldMsg sp fieldNames [] = unknownFieldMsg sp ""
+firstUnknownFieldMsg sp fieldNames ((n, v) :: rest) =
+  if memName n fieldNames then firstUnknownFieldMsg sp fieldNames rest else unknownFieldMsg sp n
+
+-- 从统一族声明收集记录字段名表（源码侧派生视图，不持久化）。
+export recordTablesOfDecls : List Decl -> List (String, List String)
+recordTablesOfDecls [] = []
+recordTablesOfDecls (d :: rest) =
+  case d of
+    DFamily dname _params _kind (FamilyRecord fields) _derivings _viaField _lin _ _sp =>
+      (dname, map fieldName fields) :: recordTablesOfDecls rest
+    _ => recordTablesOfDecls rest
+
+-- 族参数变量表达式：每个族参数引用一次（构造子返回类型用）。
+recordParamVarExprs : List RecordParam -> Span -> List Expr
+recordParamVarExprs params sp = map (recordParamVarExpr sp) params
+
+recordParamVarExpr : Span -> RecordParam -> Expr
+recordParamVarExpr sp p = EVar p.recordParamName (detachedNodeRef sp)
+
+export recordRetType : String -> List RecordParam -> Span -> Expr
+recordRetType dname params sp =
+  EApp (EVar (dname) (detachedNodeRef sp)) (recordParamVarExprs params sp) (detachedNodeRef sp)
+
+-- 构造子类型用一等的 `EPi` 表示（不是 `EVar "->"` 的语法编码）：这是记录降级的
+-- **输出**，交给下游检查器，不应当依赖某个检查器对箭头语法的特殊处理。
+-- 字段 binder 使用声明字段名，后续字段类型才能引用前序字段值；字段身份仍由
+-- `DtDataRecord` 的字段表承载。
+export recordArrowType : List FieldDecl -> Expr -> Span -> Expr
+recordArrowType fields ret sp = recordArrowTypeGo fields ret sp
+
+recordArrowTypeGo : List FieldDecl -> Expr -> Span -> Expr
+recordArrowTypeGo [] ret sp = ret
+recordArrowTypeGo (f :: fs) ret sp =
+  EPi
+    (fieldName f)
+    False
+    Nothing
+    (fieldType f)
+    (recordArrowTypeGo fs ret sp)
+    (detachedNodeRef sp)
+
+-- 记录构造子类型显式带族参数（`elabCtor` 用首 binder 名判断，字段 binder 已不是 `_`）。
+-- | 把记录族参数包成显式 Pi（implicit=True），供精化期合成构造子/派生使用。
+-- 裸参数域为 `Type`；显式 typed/value 参数使用声明的域（字段类型可引用该参数）。
+export recordParamPis : List RecordParam -> Expr -> Span -> Expr
+recordParamPis [] ret sp = ret
+recordParamPis (p :: rest) ret sp =
+  EPi
+    p.recordParamName
+    True
+    Nothing
+    (recordParamDomainExpr p (detachedNodeRef sp))
+    (recordParamPis rest ret sp)
+    (detachedNodeRef sp)
+
+-- | 组装记录合成构造子的完整类型：族参数 Pi + 字段箭头 + 返回记录类型。
+export recordCtorType : List RecordParam -> List FieldDecl -> Expr -> Span -> Expr
+recordCtorType params fields ret sp = recordParamPis params (recordArrowType fields ret sp) sp
+
+-- 记录语法降级：构造 → 构造器应用；记录模式 → 构造器模式（按声明顺序补 PWild）。
+export desugarRecords : List (String, List String) -> List Decl -> Check (List Decl)
+desugarRecords records decls = Compiler.Common.Check.sequence (map (desugarRecordDecl records) decls)
+
+desugarRecordDecl : List (String, List String) -> Decl -> Check Decl
+desugarRecordDecl records d =
+  case d of
+    DFun name pats body sp =>
+      Compiler.Common.Check.bind
+        (Compiler.Common.Check.sequence (map (desugarPattern records) pats))
+        (\pats2 => Compiler.Common.Check.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
+    DFamily rname rparams rkind (FamilyRecord rfields) rderiv via lin mkind rsp =>
+      let
+        names = recordParamNames rparams
+        fieldNames = map (\f => (fieldName f, f)) rfields
+        declared = map (\p => (firstOf p, firstOf p)) fieldNames
+        allNames = append (map (\n => (n, n)) names) declared
+      in if hasDuplicateFieldNames allNames then
+           ErrC (duplicateFieldMsg (nodeRefSpan rsp))
+         else
+           OkC (DFamily rname rparams rkind (FamilyRecord rfields) rderiv via lin mkind rsp)
+    DFamily _name _params _kind (FamilyVariants _ _ _) _derivings _viaField _lin _ _sp => OkC d
+    DClass _name _params _supers _methods _sp => OkC d
+    DInstance ctxE head methods sp =>
+      Compiler.Common.Check.bind
+        (Compiler.Common.Check.sequence (map (desugarRecordDecl records) methods))
+        (\ms => OkC (DInstance ctxE head ms sp))
+    DSig _name _ctx _ty _sp => OkC d
+    -- axiom 的类型表达式里可能有 record 语法吗？类型位置不走 record 降级
+    -- （record 是值层记法），原样返回。
+    DAxiom _name _ty _ _sp => OkC d
+    -- `effect` 的类型位置同样是纯类型表达式，不含 record 值层记法。
+    DEffect _name _params _ops _sp => OkC d
+
+desugarPattern : List (String, List String) -> Pat -> Check Pat
+desugarPattern records pat = desugarPatternFuel (patBudget 64 pat) records pat
+
+desugarPatternFuel : Int -> List (String, List String) -> Pat -> Check Pat
+desugarPatternFuel fuel records pat =
+  if fuel <= 0 then
+    icFuel "record pattern desugar"
+  else
+    case pat of
+      PWild sp => OkC (PWild sp)
+      PVar n sp => OkC (PVar n sp)
+      PAs n inner sp => Compiler.Common.Check.bind (desugarPatternFuel (fuel - 1) records inner) (\p => OkC (PAs n p sp))
+      PInt n sp => OkC (PInt n sp)
+      PStr s sp => OkC (PStr s sp)
+      PCon name pats sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\x => desugarPatternFuel (fuel - 1) records x) pats)) (\ps => OkC (PCon name ps sp))
+      PRecord name fields sp =>
+        if name == "" then
+          Compiler.Common.Check.bind
+            (Compiler.Common.Check.sequence (map (\f => Compiler.Common.Check.bind (desugarPatternFuel (fuel - 1) records (secondOf f)) (\p2 => OkC ((firstOf f, p2)))) fields))
+            (\fields2 => OkC (PRecord "" fields2 sp))
+        else
+          case lookupRecordFields name records of
+            Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
+            Just fnames => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnames fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnames fields) else Compiler.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\ps => OkC (PCon name ps sp))
+
+desugarRecordPatternFieldsFuel : Int -> List (String, List String) -> List String -> List (String, Pat) -> Span -> Check (List Pat)
+desugarRecordPatternFieldsFuel fuel records fdefs provided sp =
+  if fuel <= 0 then
+    icFuel "record pattern desugar"
+  else
+    case fdefs of
+      [] => OkC []
+      fname :: rest =>
+        case lookupProvided fname provided of
+          Nothing => Compiler.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records rest provided sp) (\ps => OkC (PWild (detachedNodeRef sp) :: ps))
+          Just p => Compiler.Common.Check.bind (desugarPatternFuel (fuel - 1) records p) (\p2 => Compiler.Common.Check.bind (desugarRecordPatternFieldsFuel (fuel - 1) records rest provided sp) (\ps => OkC (p2 :: ps)))
+
+desugarExprFuel : Int -> List (String, List String) -> Expr -> Check Expr
+desugarExprFuel fuel records e =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    case e of
+      EVar _n _sp => OkC e
+      EInt _n _sp => OkC e
+      EStr _s _sp => OkC e
+      EFloat _raw _sp => OkC e
+      ELam ps b sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records b) (\b2 => OkC (ELam ps b2 sp))
+      EApp f args sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records f) (\f2 => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarExprFuel (fuel - 1) records) args)) (\a2 => OkC (EApp f2 a2 sp)))
+      ELet binds body rec_ sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarBindFuel (fuel - 1) records) binds)) (\b2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records body) (\body2 => OkC (ELet b2 body2 rec_ sp)))
+      ECase scrut alts sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records scrut) (\s2 => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarAltFuel (fuel - 1) records) alts)) (\a2 => OkC (ECase s2 (map (expandCaseAs s2) a2) sp)))
+      EIf c t el sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records c) (\c2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records t) (\t2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records el) (\e2 => OkC (EIf c2 t2 e2 sp))))
+      -- 字段访问/更新的消歧需要 base 的类型，留给精化期按结构化字段表查表。
+      EField base fname sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => OkC (EField b fname sp))
+      ERecord name fields sp =>
+        if name == "" then
+          Compiler.Common.Check.bind
+            (Compiler.Common.Check.sequence (map (\f => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records (secondOf f)) (\v2 => OkC ((firstOf f, v2)))) fields))
+            (\fields2 => OkC (ERecord "" fields2 sp))
+        else
+          case lookupRecordFields name records of
+            Nothing => tcErr1 (nodeRefSpan sp) (UnknownRecord (name)) (name)
+            Just fnames => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnames fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnames fields) else Compiler.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar name sp) vs sp))
+      ERecUpdate base fields sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarFieldValueFuel (fuel - 1) records) fields)) (\fs => OkC (ERecUpdate b fs sp)))
+      EDo stmts sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarDoStmtFuel (fuel - 1) records) stmts)) (\s2 => OkC (EDo s2 sp))
+      -- EPi 的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。
+      EPi name implicit qty dom cod sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records dom) (\d2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EPi name implicit qty d2 c2 sp)))
+      EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
+
+desugarDoStmtFuel : Int -> List (String, List String) -> DoStmt -> Check DoStmt
+desugarDoStmtFuel fuel records stmt =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    case stmt of
+      DBind p e sp => Compiler.Common.Check.bind (desugarPatternFuel (fuel - 1) records p) (\p2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records e) (\e2 => OkC (DBind p2 e2 sp)))
+      DExpr e sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records e) (\e2 => OkC (DExpr e2 sp))
+      DLet binds sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarBindFuel (fuel - 1) records) binds)) (\b2 => OkC (DLet b2 sp))
+
+desugarRecordValuesFuel : Int -> List (String, List String) -> List String -> List (String, Expr) -> Span -> Check (List Expr)
+desugarRecordValuesFuel fuel records [] provided sp =
+  if fuel <= 0 then icFuel "record desugar" else OkC []
+desugarRecordValuesFuel fuel records (fname :: rest) provided sp =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    case lookupProvided fname provided of
+      Nothing => ErrC (missingFieldMsg sp fname)
+      Just v => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records v) (\v2 => Compiler.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records rest provided sp) (\vs => OkC (v2 :: vs)))
+
+desugarFieldValueFuel : Int -> List (String, List String) -> (String, Expr) -> Check (String, Expr)
+desugarFieldValueFuel fuel records (fname, v) =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records v) (\v2 => OkC (fname, v2))
+
+desugarBindFuel : Int -> List (String, List String) -> Binding -> Check Binding
+desugarBindFuel fuel records b =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    Compiler.Common.Check.bind
+      (desugarPatternFuel (fuel - 1) records b.bindPat)
+      (\p2 => Compiler.Common.Check.bind (desugarBindingValueFuel (fuel - 1) records b.bindValue) (\v2 => Compiler.Common.Check.bind (desugarBindingSigFuel (fuel - 1) records b.bindSig) (\s2 => OkC ({ b | bindPat = p2, bindValue = v2, bindSig = s2 }))))
+
+desugarBindingValueFuel : Int -> List (String, List String) -> BindingValue -> Check BindingValue
+desugarBindingValueFuel fuel records (BVal e) =
+  Compiler.Common.Check.bind (desugarExprFuel fuel records e) (\e2 => OkC (BVal e2))
+desugarBindingValueFuel fuel records (BClauses cs) =
+  Compiler.Common.Check.bind
+    (Compiler.Common.Check.sequence (map (desugarLocalClauseFuel fuel records) cs))
+    (\c2 => OkC (BClauses c2))
+
+desugarBindingSigFuel : Int -> List (String, List String) -> Maybe BindingSig -> Check (Maybe BindingSig)
+desugarBindingSigFuel fuel records Nothing = OkC Nothing
+desugarBindingSigFuel fuel records (Just s) =
+  Compiler.Common.Check.bind
+    (Compiler.Common.Check.sequence (map (\cx => desugarExprFuel fuel records cx) s.sigCtx))
+    (\ctx2 => Compiler.Common.Check.bind (desugarExprFuel fuel records s.sigType) (\t2 => OkC (Just ({ s | sigCtx = ctx2, sigType = t2 }))))
+
+-- 局部函数 clause（参数模式列表 + body）。
+desugarLocalClauseFuel : Int -> List (String, List String) -> LocalClause -> Check LocalClause
+desugarLocalClauseFuel fuel records clause =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    Compiler.Common.Check.bind
+      (Compiler.Common.Check.sequence (map (desugarPatternFuel (fuel - 1) records) clause.lcPats))
+      (\p2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records clause.lcBody) (\b2 => OkC ({ clause | lcPats = p2, lcBody = b2 })))
+
+desugarAltFuel : Int -> List (String, List String) -> Alt -> Check Alt
+desugarAltFuel fuel records alt =
+  if fuel <= 0 then
+    icFuel "record desugar"
+  else
+    Compiler.Common.Check.bind
+      (desugarPatternFuel (fuel - 1) records alt.altPat)
+      (\p2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records alt.altBody) (\b2 => OkC ({ alt | altPat = p2, altBody = b2 })))
+
+-- DT 的一步式入口：完成 record 表达式/模式的语法降级（记录头从统一族声明派生）。
+-- 返回的 decls 保留统一族声明；依赖包 record 头只贡献字段名视图，供本包字段访问/更新/模式使用。
+export prepareDecls : List Decl -> Check (List Decl)
+prepareDecls decls0 = prepareDeclsWith [] decls0
+
+-- 接口摘要路径：auxDecls 是依赖模块的统一族声明（含 record 头）。
+export prepareDeclsWith : List Decl -> List Decl -> Check (List Decl)
+prepareDeclsWith auxDecls decls0 =
+  let
+    records = append (recordTablesOfDecls auxDecls) (recordTablesOfDecls decls0)
+  in desugarRecords records decls0
+
+-- 记录的构造子名：记录名本身。Elab 在值位置先查构造子表、类型位置走 globals
+-- （`checkType` / `checkAppUnderType`），所以「类型名与构造子同名」不冲突
+-- （`data Pair where Pair : ...` 本身也被支持）；派生 `Show` 因此输出 `(Point 1 2)`
+-- 而不是泄漏内部名 `(MkPoint 1 2)`。
+ctorName : String -> String
+ctorName dname = dname
+
+desugarExpr : List (String, List String) -> Expr -> Check Expr
+desugarExpr a1 a2 = desugarExprFuel (exprBudget 512 a2) a1 a2
+
+-- case 分支左端的 as-pattern（`y@pat => body`）：等价于 `pat => let y = <scrutinee> in body`。
+-- 纯语言里 scrutinee 可重复求值；常见形态（scrutinee 是变量）无额外开销。
+expandCaseAs : Expr -> Alt -> Alt
+expandCaseAs scrut alt = expandCaseAsGo scrut alt.altPat alt.altBody alt.altRef
+
+expandCaseAsGo : Expr -> Pat -> Expr -> NodeRef -> Alt
+expandCaseAsGo scrut (PAs n inner psp) body ref =
+  expandCaseAsGo
+    scrut
+    inner
+    (ELet [Binding (PVar n psp) (BVal scrut) Nothing psp] body False psp)
+    ref
+expandCaseAsGo scrut pat body ref = Alt pat body ref

@@ -39,11 +39,3 @@ packages/*/*/tests/fixtures/**/main
 .vuna-web/
 .local-tmp/
 
-
-# 构建期生成：编译器内嵌的 Core 精化产物（真源 packages/shared/prelude/lib/Core.vuna）。
-# 由 `vuna-core-state` 派生 / devShell / 构建派生生成，不入库。
-/packages/compiler/vunac-driver/lib/Vunac/Builtin/CoreState.vuna
-
-# 构建期生成：`Core` 的 fixity 投影（真源 packages/shared/prelude/lib/Core.vuna）。
-# 由 `vuna-core-state` 派生 / devShell / 构建派生生成，不入库。
-/packages/tools/toolkit-core/lib/Vuna/Toolkit/CoreSurface.vuna

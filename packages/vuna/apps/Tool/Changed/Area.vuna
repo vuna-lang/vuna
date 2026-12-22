@@ -26,13 +26,13 @@ areaOfPath path =
     ["tests"]
   else if isFrontendLoad path then
     ["compiler-frontend-load"]
-  else if startsWith "packages/compiler/lib/Vunac/Frontend/Canonical/" path then
+  else if startsWith "packages/compiler/lib/Compiler/Frontend/Canonical/" path then
     ["compiler-frontend"]
-  else if startsWith "packages/compiler/lib/Vunac/Frontend/" path then
+  else if startsWith "packages/compiler/lib/Compiler/Frontend/" path then
     ["compiler-frontend-syntax"]
   else if isCompilerCore path then
     ["compiler-core"]
-  else if startsWith "packages/compiler/lib/Vuna/Target/Native/" path then
+  else if startsWith "packages/compiler/lib/Compiler/Target/Native/" path then
     ["codegen-native"]
   else if startsWith "packages/vuna" path then
     ["compiler-core"]
@@ -56,20 +56,20 @@ areasOfChange f = areaOfPath f.fcPath
 -- | 内部：frontend load 的入口文件 / 目录。
 isFrontendLoad : String -> Bool
 isFrontendLoad path =
-  startsWith "packages/compiler/lib/Vunac/Frontend/Packages/" path
+  startsWith "packages/compiler/lib/Compiler/Frontend/Packages/" path
     || path
-    == "packages/compiler/lib/Vunac/Frontend/Manifest.vuna"
+    == "packages/compiler/lib/Compiler/Frontend/Manifest.vuna"
     || path
-    == "packages/compiler/lib/Vunac/Frontend/Toml.vuna"
-    || path == "packages/compiler/lib/Vunac/Frontend/MacroMap.vuna"
+    == "packages/compiler/lib/Compiler/Frontend/Toml.vuna"
+    || path == "packages/compiler/lib/Compiler/Frontend/MacroMap.vuna"
 
 -- | 内部：编译器核心（elab / core / loader / lowering）。
 isCompilerCore : String -> Bool
 isCompilerCore path =
-  startsWith "packages/compiler/lib/Vunac/Elab/" path
-    || startsWith "packages/compiler/lib/Vunac/Core/" path
-    || startsWith "packages/compiler/lib/Vunac/Loader/" path
-    || startsWith "packages/compiler/lib/Vunac/Lowering/" path
+  startsWith "packages/compiler/lib/Compiler/Elab/" path
+    || startsWith "packages/compiler/lib/Compiler/Core/" path
+    || startsWith "packages/compiler/lib/Compiler/Loader/" path
+    || startsWith "packages/compiler/lib/Compiler/Lowering/" path
 
 -- | 内部：文档路径。
 isDocs : String -> Bool

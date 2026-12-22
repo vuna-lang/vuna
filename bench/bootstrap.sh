@@ -156,7 +156,7 @@ REPO=$PWD
 # 读数基线解析（本机录制）。
 . "$REPO/bench/lib/readings.sh"
 [ -d "$REPO/packages/vuna" ] || die "run from the repo root (packages/vuna not found)"
-[ -d "$REPO/packages/compiler/lib/Vuna" ] || die "run from the repo root (packages/compiler/lib/Vuna not found)"
+[ -d "$REPO/packages/compiler/lib/Compiler" ] || die "run from the repo root (packages/compiler/lib/Compiler not found)"
 
 abspath() {
   case $1 in

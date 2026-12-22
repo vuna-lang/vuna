@@ -1,0 +1,490 @@
+-- x86-64 SysV 的调用约定、栈帧、字符串对象布局、稳定命名。
+--
+-- 平台契约（见 docs/reference/backends/native.md）：
+--   * 参数寄存器按序 rdi, rsi, rdx, rcx, r8, r9；返回 rax；
+--   * 每个函数 `push rbp; mov rbp, rsp; sub rsp, frame`，frame 为 16 的倍数；
+--   * 所有 binder / 中间值走 `[rbp - 8*(slot+1)]`；热点循环携带的标量槽由
+--     `Native.Regs` 提升到 callee-saved `rbx` / `r12`–`r15`（prologue / epilogue 保存）；
+--   * 其它生成代码只使用 caller-saved 寄存器，运行时不用 `rbx` / `r12`–`r15`；
+--   * 名字由 Vuna 全限定名派生，转义成 `[A-Za-z0-9_]`，不按位置编号。
+--
+-- 值表示：
+--   * `Int` / `Nat` 是 64-bit 二进制补码机器字（`Nat` 恒为非负，饱和在 `Int.maxInt`）；
+--   * `String` 值是**指向长度头的指针**：`[ptr]` = 字节数（i64），`[ptr+8 ..]` = 字节；
+--     字符串不可变，所有构造都分配新对象；
+--   * 堆对象前有一个 8 字节块头 `[size | flags]`（见下），指针指向块头之后的 payload；
+--   * 堆是段链表（`.bss` 起始段 + `mmap` 新段），空闲块按尺寸类复用，标记-清扫 GC
+--     见 `Compiler.Target.Native.Gc`。
+--
+-- 边界：只 import Base 与 `Native.Model`。
+
+import Base
+import Base.Data.Bool as Bool
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.String as String
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.Pal
+
+-- | 运行时/桥接函数所属的模块路径（渲染成根目录的 `runtime.s`）。
+export nativeRuntimeModule : List String
+nativeRuntimeModule = ["runtime"]
+
+-- | 参数寄存器（SysV AMD64 的整型前六个）。
+export nativeArgRegs : List Reg
+nativeArgRegs = [Rdi, Rsi, Rdx, Rcx, R8, R9]
+
+-- | 寄存器传参的个数上限；更多参数走栈（SysV AMD64：第 7 个起在 `[rbp+16]` 起）。
+export nativeMaxArgs : Int
+nativeMaxArgs = 6
+
+-- | 第 k 个走栈实参槽（0 起）的 rbp 偏移：`[rbp+16]` 起。
+--   调用方按**逆序**压栈（最后一个先压），所以第 7 个参数（槽 0）在最低地址。
+export nativeStackArgSlotOff : Nat -> Int
+nativeStackArgSlotOff slot = 16 + 8 * natToInt slot
+
+-- | 帧头保留槽：固定 `[rbp-8]`，prologue 写 0。GC 逐帧保守扫，不读它；保留它是为了
+--   槽偏移与帧布局稳定。
+export nativeDescriptorOff : Int
+nativeDescriptorOff = 0 - 8
+
+-- | slot 序号（从 0 起）-> rbp 偏移（负数）；`[rbp-8]` 是帧头保留槽。
+export nativeSlotOff : Int -> Int
+nativeSlotOff slot = 0 - 8 * (slot + 2)
+
+-- | 帧槽的 rbp 偏移 -> slot 序号（`nativeSlotOff` 的逆；仅用于把偏移表还原为裸槽号）。
+export nativeSlotFromOff : Int -> Nat
+nativeSlotFromOff off = natFromInt ((0 - off) / 8 - 2)
+
+-- | 类型层有界的帧槽偏移：`Fin slots` 保证越界槽写不出来。
+export frameSlot : (slots : Nat) -> Fin slots -> Int
+frameSlot _ i = nativeSlotOff (natToInt (finToNat i))
+
+-- | 槽句柄的帧内偏移：用句柄自身的容量与 `Fin` 下标走 `frameSlot`。
+export slotFrameOff : SlotId -> Int
+slotFrameOff sid = frameSlot (slotIdSize sid) (slotIdFin sid)
+
+-- | 栈帧字节数：一个保留槽 + `slots` 个槽，上取整到 16。
+export nativeFrameBytes : Int -> Int
+nativeFrameBytes slots =
+  let
+    raw = 8 * (slots + 1)
+  in if raw == 0 then 0 else (raw + 15) / 16 * 16
+
+-- | 走栈的实参个数（`arity` 个实参里前 `regs` 个在寄存器里）。
+export nativeStackArgCount : Int -> Int -> Int
+nativeStackArgCount arity regs =
+  let
+    k = arity - regs
+  in if k <= 0 then 0 else k
+
+-- | 调用方为 16 字节对齐在栈实参**上方**留的洞：栈实参个数为奇数时 8 字节。
+export nativeStackPadBytes : Int -> Int
+nativeStackPadBytes k = if k - k / 2 * 2 == 1 then 8 else 0
+
+-- | 尾调用可写进调用方来参区的字节数（栈实参区 + 对齐洞）。
+--   尾调用把新实参写回 `[rbp+16...]`；超过这段就会踩调用者的帧。
+export nativeTailRoomBytes : Int -> Int
+nativeTailRoomBytes k = 8 * k + nativeStackPadBytes k
+
+-- | 内存基址 -> 帧内字节偏移（帧头 / 帧槽 / 走栈实参 / 调用者引用）；非帧地址给 `Nothing`。
+--   活跃性 / 寄存器提升 / 结构与产物校验都从这里取槽偏移，不再各自匹配 `OpMem Rbp off`。
+export nativeMemRefOff : MemRef -> Maybe Int
+nativeMemRefOff (SlotRef sid) = Just (slotFrameOff sid)
+nativeMemRefOff (RawSlotRef sid) = Just (slotFrameOff sid)
+nativeMemRefOff HdrRef = Just nativeDescriptorOff
+nativeMemRefOff (ArgRef slot) = Just (nativeStackArgSlotOff slot)
+nativeMemRefOff SavedRbpRef = Just 0
+nativeMemRefOff RetAddrRef = Just 8
+nativeMemRefOff (PtrRef _ _) = Nothing
+
+-- | 操作数是帧内地址时返回 rbp 相对偏移；其它基址（对象指针、`rip`）给 `Nothing`。
+export nativeFrameOffOf : Operand -> Maybe Int
+nativeFrameOffOf (OpMem m) = nativeMemRefOff m
+nativeFrameOffOf _ = Nothing
+
+-- | 操作数是否是帧槽访问（发射器句柄或手写固定布局的裸槽）。
+export frameSlotOffOf : Operand -> Maybe Int
+frameSlotOffOf (OpMem (SlotRef sid)) = Just (slotFrameOff sid)
+frameSlotOffOf (OpMem (RawSlotRef sid)) = Just (slotFrameOff sid)
+frameSlotOffOf _ = Nothing
+
+-- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
+export nativeMaxInt : Int
+nativeMaxInt = Int.maxInt
+
+-- | `Int` 的最小值（`-2^63`）。
+export nativeMinInt : Int
+nativeMinInt = Int.minInt
+
+-- | 寄存器身份：槽里没有 `Eq Reg`，渲染文本即身份。
+export sameReg : Reg -> Reg -> Bool
+sameReg a b = regText a == regText b
+
+-- ---------------------------------------------------------------
+-- 字符串对象布局、堆与 GC 布局
+-- ---------------------------------------------------------------
+-- | 字符串长度头的大小（字节）；数据紧跟在头之后。
+export nativeStrHeaderBytes : Int
+nativeStrHeaderBytes = 8
+
+-- | 每个堆对象前的块头字节数（对象指针 = 块头 + 8）。
+export nativeBlockHeaderBytes : Int
+nativeBlockHeaderBytes = 8
+
+-- | 块头低 4 位是标志；高位是块总字节数（16 对齐）。
+export nativeMarkFlag : Int
+nativeMarkFlag = 1
+
+export nativeFreeFlag : Int
+nativeFreeFlag = 2
+
+-- | payload 里没有指针（字符串、Float），标记时不扫。
+export nativeLeafFlag : Int
+nativeLeafFlag = 4
+
+-- | 老代块：年轻代回收跳过；晋升与整堆回收时置位。
+export nativeOldFlag : Int
+nativeOldFlag = 8
+
+-- | 最小块（块头 + 8 字节 payload）。
+export nativeMinBlockBytes : Int
+nativeMinBlockBytes = 16
+
+-- | 尺寸类上限：更大的块进 `rt_huge_free` 首次适配链。
+export nativeMaxClassBytes : Int
+nativeMaxClassBytes = 67108864
+
+-- | 尺寸类个数（16 B .. 64 MiB，2 的幂）。
+export nativeClassCount : Int
+nativeClassCount = 23
+
+-- | 尺寸类空闲链表的字节数（按类序号索引）。
+export nativeFreeTableBytes : Int
+nativeFreeTableBytes = 256
+
+-- | 段头字节数：`[0]=next [8]=end [16]=bump [24]=kind [32]=cards [40]=block_bits`；
+--   块区从段头之后开始。`[40]` 指向该段的块起点位图（每 16 字节 1 bit；0 = 超大单块段）。
+export nativeSegHeaderBytes : Int
+nativeSegHeaderBytes = 48
+
+-- | 初始堆缓冲大小（1 MiB；`.bss` 零填充，不占 ELF 文件体积）。
+export nativeHeapBytes : Int
+nativeHeapBytes = 1048576
+
+-- | 初始堆段的块起点位图（`.bss`；1 bit / 16 字节）。
+export nativeHeapBlockBitsLabel : String
+nativeHeapBlockBitsLabel = "rt_heap_block_bits"
+
+export nativeHeapBlockBitsBytes : Int
+nativeHeapBlockBitsBytes = nativeHeapBytes / 128
+
+-- | 卡片大小 2^9 = 512 字节：写屏障按卡片记脏，年轻代回收只扫脏卡片覆盖的区间。
+export nativeCardShift : Int
+nativeCardShift = 9
+
+export nativeCardBytes : Int
+nativeCardBytes = 512
+
+-- | 初始堆段的静态卡片表（每段一张；新段的表在 `alloc` 里 `mmap`）。
+export nativeHeapCardsLabel : String
+nativeHeapCardsLabel = "rt_heap_cards"
+
+export nativeHeapCardTableBytes : Int
+nativeHeapCardTableBytes = (nativeHeapBytes + nativeCardBytes - 1) / nativeCardBytes
+
+-- | 初始堆段的段头标签（紧跟 1 MiB 缓冲）。
+export nativeHeapSegLabel : String
+nativeHeapSegLabel = "rt_heap_seg"
+
+-- | 堆缓冲标签（`.bss`）。
+export nativeHeapLabel : String
+nativeHeapLabel = "rt_heap"
+
+-- | 堆结束标签（`.bss` 里紧跟缓冲）。
+export nativeHeapEndLabel : String
+nativeHeapEndLabel = "rt_heap_end"
+
+-- | 当前段的分配指针（bump）。
+export nativeHeapPtrLabel : String
+nativeHeapPtrLabel = "rt_heap_ptr"
+
+-- | 当前 arena 段的结束地址。
+export nativeArenaEndLabel : String
+nativeArenaEndLabel = "rt_arena_end"
+
+-- | 段链表头（新段插在表头）。
+export nativeSegsLabel : String
+nativeSegsLabel = "rt_segs"
+
+-- | 当前 bump 段（段头地址）。
+export nativeCurSegLabel : String
+nativeCurSegLabel = "rt_cur_seg"
+
+-- | 尺寸类空闲链表（`nativeClassCount` 项）。
+export nativeFreeTableLabel : String
+nativeFreeTableLabel = "rt_free_tbl"
+
+-- | 超大块空闲链（首次适配）。
+export nativeHugeFreeLabel : String
+nativeHugeFreeLabel = "rt_huge_free"
+
+-- | GC 缺省下限（也是缺省触发阈值）：4 MiB。
+--
+--   非移动清扫的成本按 `mapped` 走：阈值 1 MiB 时每个分配字节平均要被扫两次
+--   （回收后 `mapped ≈ live + 阈值`，每轮只产出 1 MiB 新分配），而 4 MiB 把
+--   固定开销摊到 4 倍分配上。实测 `gc_promote` / `hashmap_collide` /
+--   `gc_low_live` / `gc_array_churn` 的回收 CPU 时间降 30–40%，RSS 不变
+--   （堆增长仍在既有常驻页内）。
+export nativeGcMinDefaultBytes : Int
+nativeGcMinDefaultBytes = 4194304
+
+-- | live 堆预算（`VUNA_NATIVE_MEM_LIMIT_BYTES`；0 = 不限）。`alloc` 与 `gc_collect` 都读它。
+export nativeMemLimitLabel : String
+nativeMemLimitLabel = "rt_mem_limit"
+
+-- | 默认内存预算的余量：缺省预算 = `max(1 GiB, 2 × live + 这个值)`，每次回收后按
+--   实际 live 抬高（只升不降），让 live 接近上限的进程不必每次分配都做整堆回收。
+export nativeMemSlackBytes : Int
+nativeMemSlackBytes = 268435456
+
+-- ---------------------------------------------------------------
+-- GC 根槽（保守标记的 `.bss` 白名单）
+-- ---------------------------------------------------------------
+-- | 当前 active 栈的栈顶（GC 扫描 `[rsp, rt_stack_top)`）。
+export nativeStackTopLabel : String
+nativeStackTopLabel = "rt_stack_top"
+
+-- | 当前 fiber 的栈低水位阈值：函数序言拿 `rsp - frame` 与它比较，低则调用
+--   `nativeStackGrowTarget` 搬迁增长。0 = 不管理（沿用进程栈）。
+export nativeStackLimitLabel : String
+nativeStackLimitLabel = "rt_stack_limit"
+
+-- | 栈增长运行时入口（保存活跃帧到更大的 mmap 区并修复栈指针 / 根）。
+export nativeStackGrowTarget : String
+nativeStackGrowTarget = "rt_stack_grow"
+
+-- | 分配快速路径开关：1 = GC stress / 限额都未开启，16/32B 叶子可跳过检查。
+export allocFastLabel : String
+allocFastLabel = "rt_alloc_fast_mode"
+
+-- | 下一次回收强制整堆（分配预算压线时置位；`gc_collect` 读后清零）。
+export nativeGcForceMajorLabel : String
+nativeGcForceMajorLabel = "rt_gc_force_major"
+
+-- ---------------------------------------------------------------
+-- 宿主状态与 scratch（单线程进程级 `.bss`）
+-- ---------------------------------------------------------------
+-- | 宿主状态槽（fs / process 的 `try*` 写这里，`@vuna@prim_eff_hostStatus` 读）。
+export nativeHostStatusLabel : String
+nativeHostStatusLabel = "rt_host_status"
+
+-- | 宿主 scratch 块基址（可达代码需要宿主叶子时由 `init_host_scratch` mmap；
+--   各段偏移见下面的 `scratch*Off`）。不需要的程序这一格保持 0。
+export nativeHostScratchLabel : String
+nativeHostScratchLabel = "rt_host_scratch"
+
+-- ---------------------------------------------------------------
+-- 宿主 scratch 块
+-- ---------------------------------------------------------------
+-- 宿主叶子（fs / process / 时钟 / tty）需要若干固定缓冲：路径、stat、getdents、命令行、
+-- spawn arena、8 MiB 读缓冲、timespec / termios。可达代码出现
+-- 宿主 scratch 访问时，`init_host_scratch` mmap 一块零页区，指针放在 `rt_host_scratch`；
+-- 各叶子用 `mov r, [rip rt_host_scratch]; add r, <偏移>` 取自己那段。
+export scratchPathOff : Int
+scratchPathOff = 0
+
+-- | `rename` / `symlink` / 原子写的 tmp 路径要同时持有两个 C 路径。
+export scratchPath2Off : Int
+scratchPath2Off = scratchPathOff + pathMaxBytes
+
+-- | `stat` / `lstat` 的 `struct stat`。
+export scratchStatOff : Int
+scratchStatOff = scratchPath2Off + pathMaxBytes
+
+-- | `getdents64` 的读取缓冲（32 KiB）与 `tryReadDir` 的名字数组。
+export scratchDirBufOff : Int
+scratchDirBufOff = scratchStatOff + statBufBytes
+
+-- | 名字指针数组（32768 项 = 256 KiB）+ 字符串 arena（2 MiB）。`dir_names` 把每个
+--   `d_name` 复制进 arena，指针数组因此不会随 `getdents64` 的下一批覆盖而失效。
+export dirNamesPointersCap : Int
+dirNamesPointersCap = 32768
+
+export dirNamesPointersBytes : Int
+dirNamesPointersBytes = 262144
+
+export dirNamesArenaBytes : Int
+dirNamesArenaBytes = 2097152
+
+export dirNamesRegionBytes : Int
+dirNamesRegionBytes = 2359296
+
+export scratchDirNamesOff : Int
+scratchDirNamesOff = scratchDirBufOff + 32768
+
+-- | `runIn` 的 shell 命令行与 `/bin/sh` 自己的 argv 数组。`spawn` 的 argv 按实际
+--   长度分配，不占 scratch。
+export scratchCmdOff : Int
+scratchCmdOff = scratchDirNamesOff + dirNamesRegionBytes
+
+-- | `runIn` 在 fork 前后用的 `pipe2` fd 对（前 8 字节）：子进程的 `chdir` 失败把负
+--   errno 从这里回传给父进程。父进程不再改进程级 cwd。
+export scratchPipeOff : Int
+scratchPipeOff = scratchCmdOff + 65536
+
+-- | 交互式管道会话的第二对 fd（stdin 管道 / stdout 管道各 8 字节）。
+export scratchPipe2Off : Int
+scratchPipe2Off = scratchPipeOff + 8
+
+export scratchShArgvOff : Int
+scratchShArgvOff = scratchPipeOff + pathMaxBytes
+
+-- | `tryReadFileRange` 的读缓冲（单次 `length` 的 8 MiB 上界）。
+export scratchReadOff : Int
+scratchReadOff = scratchShArgvOff + 32
+
+-- | `clock_gettime` / `nanosleep` 的 timespec 与 `ioctl(TCGETS)` 的 termios。
+export scratchTsOff : Int
+scratchTsOff = scratchReadOff + 8388608
+
+export scratchTermiosOff : Int
+scratchTermiosOff = scratchTsOff + timespecBytes
+
+-- | pty 的 `struct winsize`、`struct pollfd` 与 ptn / unlock int。
+export scratchWinsizeOff : Int
+scratchWinsizeOff = scratchTermiosOff + termiosBytes
+
+export scratchPollOff : Int
+scratchPollOff = scratchWinsizeOff + winsizeBytes
+
+export scratchPtyOff : Int
+scratchPtyOff = scratchPollOff + pollfdBytes
+
+-- | `env_filter` 给子进程挑环境变量用的数组。
+export scratchEnvChildOff : Int
+scratchEnvChildOff = scratchPtyOff + 8
+
+-- | 整块大小（所有段都是 8 字节倍数，mmap 后各段自然对齐）。
+export scratchBytes : Int
+scratchBytes = scratchEnvChildOff + 8192
+
+-- | 零参顶层定义的缓存区（CAF）：`[caf_begin, caf_end)` 是连续的 8 字节槽，
+--   每个零参定义一格，`_start` 求值一次后写入；GC 按这段区间扫根。
+export nativeCafBeginLabel : String
+nativeCafBeginLabel = "rt_caf_begin"
+
+export nativeCafEndLabel : String
+nativeCafEndLabel = "rt_caf_end"
+
+-- | 单个零参定义的缓存槽标签（与 `nativeName` 同编码）。
+export nativeCafCellLabel : String -> String
+nativeCafCellLabel name = "rt_caf_${nativeName name}"
+
+-- ---------------------------------------------------------------
+-- 函数框架
+-- ---------------------------------------------------------------
+-- | 固定 prologue：push rbp; mov rbp, rsp; sub rsp, frame; 帧头保留槽置 0。
+--   `frame=0` 只可能出现在不带保留槽的哨兵函数上（入口 `_start`）。
+export nativePrologue : Int -> List Instr
+nativePrologue frame = nativePrologueOf frame []
+
+-- | 大帧按页探测：`sub rsp, frame` 一次跨过护栏页时，先逐页写 0 触发缺页 /
+--   护栏页错误；小帧（<= 4 KiB）零开销。
+probeFrameInstrs : Int -> List Instr
+probeFrameInstrs frame =
+  if frame <= 4096 then
+    []
+  else
+    map (\i => (IOp (IMov (OpMem (PtrRef PRsp (i * 4096))) (OpImm 0)))) (List.range 0 ((frame + 4095) / 4096))
+
+-- | prologue + 大帧探测 + 把**从不写**的帧槽也清 0：死存储删除留下的洞会残留旧值，
+--   逐帧保守扫根会把它当指针。`holes` 是槽序号（见 `Native.Live.unwrittenSlots`）。
+export nativePrologueOf : Int -> List Nat -> List Instr
+nativePrologueOf frame holes =
+  append
+    [(IOp (IPush Rbp)), (IOp (IMov (OpReg Rbp) (OpReg Rsp)))]
+    (append (if frame == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm frame)))]) (append (if frame == 0 then [] else probeFrameInstrs frame) (if frame == 0 then [] else (IOp (IMov (OpMem HdrRef) (OpImm 0))) :: map (\slot => (IOp (IMov (OpMem (rawSlot slot)) (OpImm 0)))) holes)))
+
+-- | 固定 epilogue：mov rsp, rbp; pop rbp; ret。
+export nativeEpilogue : List Instr
+nativeEpilogue = [(IOp (IMov (OpReg Rsp) (OpReg Rbp))), (IOp (IPop Rbp)), (IOp IRet)]
+
+-- | 把体内 `IRet` 改写成跳到 `endLabel`（单出口）。
+export mapRetTo : LocalLabel -> List Instr -> List Instr
+mapRetTo label [] = []
+mapRetTo label (i :: rest) =
+  case i of
+    (IOp IRet) => (IOp (IJmp label)) :: mapRetTo label rest
+    _ => i :: mapRetTo label rest
+
+-- | 有 prologue/epilogue 的运行时函数：**单出口**。`frame` 是调用方声明的槽区字节数；
+--   实际帧在槽区之上多一个机器字（`[rbp-8]` 帧头保留槽），再上取整到 16 —— 栈在
+--   `call` 前必须 16 对齐（SysV），帧大小是这条不变量的一半。
+export rtFunc : String -> Int -> List Instr -> NativeFunc
+rtFunc name frame body =
+  let
+    endLabel = rawLabel "${nativeRtLabel name}_end"
+    raw = frame + 8
+    actual = (raw + 15) / 16 * 16
+  in NativeFunc
+    (nativeRtLabel name)
+    (frameSizeOfBytes actual)
+    (append (nativePrologue actual) $ append (mapRetTo endLabel body) $ append [(IOp (ILabel endLabel))] nativeEpilogue)
+    nativeRuntimeModule
+
+-- | 直接以 ret/exit 结束、无 prologue 的入口/陷阱。
+export rtRawFunc : String -> List Instr -> NativeFunc
+rtRawFunc name body = NativeFunc (nativeRtLabel name) frameSizeZero body nativeRuntimeModule
+
+-- ---------------------------------------------------------------
+-- 稳定命名
+-- ---------------------------------------------------------------
+isNativeNameChar : Int -> Bool
+isNativeNameChar c = c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 95
+
+nativeNameChar : Int -> String
+nativeNameChar c = if isNativeNameChar c then strPack [c] else "_x${strFromInt c}_"
+
+-- | Vuna 全限定名 -> 汇编标识符片段（只含 `[A-Za-z0-9_]`）。
+export nativeName : String -> String
+nativeName name = strPack $ concatMap (\c => strUnpack (nativeNameChar c)) $ strUnpack name
+
+-- | 用户定义的函数标签。
+export nativeFuncLabel : String -> String
+nativeFuncLabel name = "vuna_${nativeName name}"
+
+-- | 运行时函数标签。
+export nativeRtLabel : String -> String
+nativeRtLabel name = "rt_${nativeName name}"
+
+-- | 顶层函数当值时的静态 wrapper 标签（诚实反映「这是函数值」）。
+export nativeGlobalValueLabel : String -> String
+nativeGlobalValueLabel name = "vuna_gv_${nativeName name}"
+
+-- | 运行时符号当值时的 wrapper 标签。
+export nativeRtValueLabel : String -> String
+nativeRtValueLabel sym = "rt_gv_${nativeName sym}"
+
+-- | 固定尺寸类的专用分配叶子（`alloc16` / `alloc32`）：调用点只发 `call`，
+--   尺寸类选择、空闲链与 bump 都在叶子内完成。
+export nativeAllocClassLabel : Int -> String
+nativeAllocClassLabel cls = nativeRtLabel ("alloc" ++ strFromInt cls)
+
+-- | 程序入口标签（固定）。
+export nativeEntryLabel : String
+nativeEntryLabel = "_start"
+
+-- | 内部 label：按模块内生成顺序编号（同一 IR 的编号稳定）。`.L` 前缀是 GNU as 的
+-- **文件局部**符号：不同模块文件可以重号，标签重编号也不会跨文件扩散。
+-- | 只读数据标签（运行时常量）。
+export nativeDataLabel : String -> String
+nativeDataLabel name = "rt_data_${nativeName name}"
+
+-- | 字符串字面量标签（带长度头）。字面量池按模块切分，标签是文件局部的 `.Llit_<n>`。
+export nativeStrLitLabel : Int -> String
+nativeStrLitLabel n = ".Llit_${strFromInt n}"
+
+-- | 浮点字面量标签（`.double` 数据）。同样按模块切分，文件局部 `.Lflt_<n>`。
+export nativeFloatLitLabel : Int -> String
+nativeFloatLitLabel n = ".Lflt_${strFromInt n}"

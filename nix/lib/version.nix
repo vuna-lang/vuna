@@ -93,7 +93,7 @@ else
       full
       ;
 
-    # 构建期生成的 `Vunac.Common.Version`：只带发布序列上的 `VERSION`。
+    # 构建期生成的 `Compiler.Common.Version`：只带发布序列上的 `VERSION`。
     #
     # 完整版本串（`.local.<短 sha>[.<时刻>]`）写进产物旁的 `build-version` 文件，不编译进
     # 模块：模块内容一变，所有库派生都会失效，跨 PR 的缓存会全部落空。

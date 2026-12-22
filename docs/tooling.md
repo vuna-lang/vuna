@@ -5,7 +5,7 @@
     链接；`--emit-only` 只产后端文件与 `build.sh`）/ `version` / `help`
   - 测试：`test`
   - 命令与 flag 以 `vuna help` 与用法文本为准。
-- 环境变量：编译器与 native 运行时的键只在 `Vunac.Common.EnvVar` 闭合登记，工具 / 测试协议键
+- 环境变量：编译器与 native 运行时的键只在 `Compiler.Common.EnvVar` 闭合登记，工具 / 测试协议键
   在各自工具层登记；新增变量不自动进入子进程继承面。
 - 包：根 `vuna.toml` 声明 workspace；包内 manifest 声明 `[dependencies]` 与 `[layers]`。
   无 manifest 的单文件只有 ad-hoc 上下文。`Prelude` / `Base` / `Test` 是所有包的隐式内置依赖，
@@ -28,10 +28,11 @@
   - 标准工具直接消费行表：`gdb`（按 `.vuna` 行断点 / 单步 / `bt`，在包/入口目录下运行或
     `directory <包目录>`）、`addr2line -e <bin> <pc>`、`perf record -g -- <bin>` /
     `perf report`（需要 `--debug` 产物定位到 `.vuna` 行；未 strip 产物保留符号）。
-- 观测：`Vunac.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，
+- 观测：`Compiler.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，
   关闭时零成本，打开（`VUNA_OBS=1..2`）写 Chrome Trace Event JSONL 到 `VUNA_OBS_FILE` 或
   `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`，用 Perfetto / `chrome://tracing` 直接打开。CPU / 内存
-  分析交给 `perf` 等标准工具，不再维护自研采样器或离线转换命令。
+  分析交给 `perf` 等标准工具，不再维护自研采样器或离线转换命令。编译器自身观测本版暂按
+  锚点兼容关闭（见 `TODO.md`）。
 - 测试：扩展回归用 `vuna test`；类型系统无法覆盖的运行时/codegen 行为用 `smoke/` 冒烟
   （`scripts/smoke.sh`）。
 - 性能：`bench/` 保留为手动基准，不参与门禁；`nix build .#src-vuna` 构建当前源码的 `vuna`。

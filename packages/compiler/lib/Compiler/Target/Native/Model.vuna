@@ -1,0 +1,622 @@
+-- native 后端的汇编数据模型。
+--
+-- 产物是按模块切分的 Intel 语法汇编文件集（`runtime.s` + 每模块一个 `.s`）；本模块
+-- 只描述程序结构，渲染在 `Native.Render`，IR -> 程序在 `Native.Module`。模型覆盖
+-- Int/Nat/Bool 的纯切片，
+-- 加**字符串**（堆对象 = 长度头 + 字节）与最小 bump 堆，因此有：
+--   * `.bss` 段（堆缓冲 + 堆指针）；
+--   * 带长度头的只读字符串字面量（`NativeStrLit`）；
+--   * 字节级读写、`rep movsb` / `repe cmpsb` 与 `[rip + label]` 操作数。
+--
+-- 边界：本模块 import Base 的纯数据结构与 `Compiler.Common.Loc` 的 `Span`；不 import
+-- Core / Elab / Intrinsics / Lowering（由 `checks.ir-boundary` 的 native 规则守护）。
+
+import Base
+import Base.Data.Bool as Bool
+import Base.Data.Fin as Fin
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Compiler.Common.Loc
+
+-- | native 后端的可预期失败：目标能力限制 / 不支持的输入 / 生成器不变量破坏。
+export data NativeErr(..) : Type where
+  NativeUnsupported : String -> NativeErr
+  NativeNoMain : NativeErr
+  NativeInternal : String -> NativeErr
+  -- | 失败发生在某个定义上：附该定义的源码位置与名字，文本分类不变。
+  NativeAt : Maybe Span -> String -> NativeErr -> NativeErr
+
+-- | 后端错误的展示文本（不含源码位置）。
+export nativeErrText : NativeErr -> String
+nativeErrText (NativeUnsupported msg) = msg
+nativeErrText NativeNoMain = "native target: no main definition"
+nativeErrText (NativeInternal msg) = "internal native backend error: " ++ msg
+nativeErrText (NativeAt _ _ err) = nativeErrText err
+
+-- | 失败点（定义 span + 名字）；没有定位信息时 `Nothing`。
+export nativeErrSite : NativeErr -> Maybe (Maybe Span, String)
+nativeErrSite (NativeAt sp name _) = Just (sp, name)
+nativeErrSite _ = Nothing
+
+-- ---------------------------------------------------------------
+-- 运行时 trap 的闭合种类
+-- ---------------------------------------------------------------
+-- | 所有 native 运行时失败的闭合种类。`trap_report` 按 kind 决定首行文本与字段，
+--   site 给出定义/子系统，a/b/c 是 kind 对应的三个值。新增一种 trap 必须同时补
+--   这里、`Gc` 的 head/fields 分支与 golden 测试，漏接会编译失败。
+export data TrapKind(..) : Type where
+  TrapImpossible : TrapKind
+  TrapOom : TrapKind
+  TrapMemLimit : TrapKind
+  TrapDivZero : TrapKind
+  TrapArrayOob : TrapKind
+  TrapUnhandled : TrapKind
+  TrapPathLong : TrapKind
+  TrapRmtreeDeep : TrapKind
+  TrapAssert : TrapKind
+  TrapTodo : TrapKind
+  TrapFail : TrapKind
+  TrapGcBadHeader : TrapKind
+  TrapGcFreeList : TrapKind
+deriving (Enumerate)
+
+-- | 运行时入口的数值编码（与 `Gc.trap_report` 的分派链一致）。
+export trapKindCode : TrapKind -> Int
+trapKindCode TrapImpossible = 0
+trapKindCode TrapOom = 1
+trapKindCode TrapMemLimit = 2
+trapKindCode TrapDivZero = 3
+trapKindCode TrapArrayOob = 4
+trapKindCode TrapUnhandled = 5
+trapKindCode TrapPathLong = 6
+trapKindCode TrapRmtreeDeep = 7
+trapKindCode TrapAssert = 8
+trapKindCode TrapTodo = 9
+trapKindCode TrapFail = 10
+trapKindCode TrapGcBadHeader = 11
+trapKindCode TrapGcFreeList = 12
+
+-- | 生成内部 label 用的稳定短名；与 `trapKindCode` 同序。
+export trapKindTag : TrapKind -> String
+trapKindTag TrapImpossible = "impossible"
+trapKindTag TrapOom = "oom"
+trapKindTag TrapMemLimit = "mem_limit"
+trapKindTag TrapDivZero = "divzero"
+trapKindTag TrapArrayOob = "array_oob"
+trapKindTag TrapUnhandled = "unhandled"
+trapKindTag TrapPathLong = "path_long"
+trapKindTag TrapRmtreeDeep = "rmtree_deep"
+trapKindTag TrapAssert = "assert"
+trapKindTag TrapTodo = "todo"
+trapKindTag TrapFail = "fail"
+trapKindTag TrapGcBadHeader = "gc_bad_header"
+trapKindTag TrapGcFreeList = "gc_free_list"
+
+-- ---------------------------------------------------------------
+-- 寄存器与操作数
+-- ---------------------------------------------------------------
+-- | x86-64 通用寄存器。`rbx` / `r12`–`r15` 是 callee-saved：运行时不用它们，
+--   生成代码只在标量槽提升（`Native.Regs`）时使用，并由函数自己保存恢复。
+export data Reg(..) : Type where
+  Rax : Reg
+  Rcx : Reg
+  Rdx : Reg
+  Rsi : Reg
+  Rdi : Reg
+  Rbp : Reg
+  Rsp : Reg
+  R8 : Reg
+  R9 : Reg
+  R10 : Reg
+  R11 : Reg
+  Rbx : Reg
+  R12 : Reg
+  R13 : Reg
+  R14 : Reg
+  R15 : Reg
+
+-- | 64 位寄存器名。
+export regText : Reg -> String
+regText Rax = "rax"
+regText Rcx = "rcx"
+regText Rdx = "rdx"
+regText Rsi = "rsi"
+regText Rdi = "rdi"
+regText Rbp = "rbp"
+regText Rsp = "rsp"
+regText R8 = "r8"
+regText R9 = "r9"
+regText R10 = "r10"
+regText R11 = "r11"
+regText Rbx = "rbx"
+regText R12 = "r12"
+regText R13 = "r13"
+regText R14 = "r14"
+regText R15 = "r15"
+
+-- | 32 位别名（`mov r32, r32` 就是零扩展到 32 位，用于 `& 0xFFFF_FFFF`）。
+export reg32Text : Reg -> String
+reg32Text Rax = "eax"
+reg32Text Rcx = "ecx"
+reg32Text Rdx = "edx"
+reg32Text Rsi = "esi"
+reg32Text Rdi = "edi"
+reg32Text Rbp = "ebp"
+reg32Text Rsp = "esp"
+reg32Text R8 = "r8d"
+reg32Text R9 = "r9d"
+reg32Text R10 = "r10d"
+reg32Text R11 = "r11d"
+reg32Text Rbx = "ebx"
+reg32Text R12 = "r12d"
+reg32Text R13 = "r13d"
+reg32Text R14 = "r14d"
+reg32Text R15 = "r15d"
+
+-- | 8-bit 别名（`setcc` / 字节存储用）。
+export reg8Text : Reg -> String
+reg8Text Rax = "al"
+reg8Text Rcx = "cl"
+reg8Text Rdx = "dl"
+reg8Text Rsi = "sil"
+reg8Text Rdi = "dil"
+reg8Text Rbp = "bpl"
+reg8Text Rsp = "spl"
+reg8Text R8 = "r8b"
+reg8Text R9 = "r9b"
+reg8Text R10 = "r10b"
+reg8Text R11 = "r11b"
+reg8Text Rbx = "bl"
+reg8Text R12 = "r12b"
+reg8Text R13 = "r13b"
+reg8Text R14 = "r14b"
+reg8Text R15 = "r15b"
+
+-- | 帧槽句柄：构造子不导出，由 `freshSlotId` / 帧发射器发出。句柄自带所在槽区的
+--   容量 `slots` 与有界下标 `Fin slots`，越出自身界的槽构造不出来；`Native.Model`
+--   用不透明句柄区分「发射器发出的槽」与手写固定布局里的裸槽边界。
+export data SlotId : Type where
+  MkSlotId : (slots : Nat) -> Fin slots -> SlotId
+
+-- | 槽句柄所在槽区的容量。
+export slotIdSize : SlotId -> Nat
+slotIdSize (MkSlotId slots _) = slots
+
+-- | 槽句柄的有界下标（`frameSlot` 的直接输入）。
+export slotIdFin : (sid : SlotId) -> Fin (slotIdSize sid)
+slotIdFin (MkSlotId _ i) = i
+
+-- | 槽句柄的序号（渲染 / 表查询的擦除点）。
+export slotIdOf : SlotId -> Int
+slotIdOf sid = natToInt (finToNat (slotIdFin sid))
+
+-- | 从当前槽计数发下一个槽句柄与新的槽计数；新句柄的界是 `n + 1`，下标是最后一个。
+export freshSlotId : Nat -> (SlotId, Nat)
+freshSlotId n = (MkSlotId (Succ n) (Fin.finLast n), Succ n)
+
+-- | 控制流标签句柄：构造子不导出。发射器局部标签由 `newLabel` 发出；手写固定布局与
+--   外部符号标签经 `rawLabel` 边界进入。
+export data LocalLabel : Type where
+  MkLocalLabel : String -> LocalLabel
+
+export labelString : LocalLabel -> String
+labelString (MkLocalLabel s) = s
+
+export rawLabel : String -> LocalLabel
+rawLabel s = MkLocalLabel s
+
+-- | 从当前计数发出一个文件局部标签 `.L<n>` 与新的计数。
+export newLabel : Int -> (LocalLabel, Int)
+newLabel n = (MkLocalLabel (".L" ++ strFromInt n), n + 1)
+
+-- | 两个标签是否同名。
+export sameLabel : LocalLabel -> LocalLabel -> Bool
+sameLabel a b = labelString a == labelString b
+
+-- | 普通指针基址：排除 `rbp`。帧内访问只能走上面命名的帧槽 / 帧头 / 调用者
+--   引用构造子，不能借普通指针绕过。
+export data PtrBase(..) : Type where
+  PRax : PtrBase
+  PRcx : PtrBase
+  PRdx : PtrBase
+  PRsi : PtrBase
+  PRdi : PtrBase
+  PRsp : PtrBase
+  PR8 : PtrBase
+  PR9 : PtrBase
+  PR10 : PtrBase
+  PR11 : PtrBase
+  PRbx : PtrBase
+  PR12 : PtrBase
+  PR13 : PtrBase
+  PR14 : PtrBase
+  PR15 : PtrBase
+
+-- | 普通指针基址对应的寄存器（渲染 / 寄存器改写用）。
+export ptrBaseReg : PtrBase -> Reg
+ptrBaseReg PRax = Rax
+ptrBaseReg PRcx = Rcx
+ptrBaseReg PRdx = Rdx
+ptrBaseReg PRsi = Rsi
+ptrBaseReg PRdi = Rdi
+ptrBaseReg PRsp = Rsp
+ptrBaseReg PR8 = R8
+ptrBaseReg PR9 = R9
+ptrBaseReg PR10 = R10
+ptrBaseReg PR11 = R11
+ptrBaseReg PRbx = Rbx
+ptrBaseReg PR12 = R12
+ptrBaseReg PR13 = R13
+ptrBaseReg PR14 = R14
+ptrBaseReg PR15 = R15
+
+-- | 寄存器转普通指针基址；`rbp` 没有对应的 `PtrBase`。
+export ptrBaseOfReg : Reg -> Maybe PtrBase
+ptrBaseOfReg Rax = Just PRax
+ptrBaseOfReg Rcx = Just PRcx
+ptrBaseOfReg Rdx = Just PRdx
+ptrBaseOfReg Rsi = Just PRsi
+ptrBaseOfReg Rdi = Just PRdi
+ptrBaseOfReg Rsp = Just PRsp
+ptrBaseOfReg R8 = Just PR8
+ptrBaseOfReg R9 = Just PR9
+ptrBaseOfReg R10 = Just PR10
+ptrBaseOfReg R11 = Just PR11
+ptrBaseOfReg Rbx = Just PRbx
+ptrBaseOfReg R12 = Just PR12
+ptrBaseOfReg R13 = Just PR13
+ptrBaseOfReg R14 = Just PR14
+ptrBaseOfReg R15 = Just PR15
+ptrBaseOfReg Rbp = Nothing
+
+-- | 内存操作数的基址。帧槽 / 帧头 / 走栈实参各有命名来源，`PtrRef`
+-- 只承载普通指针（对象字段、数组、宿主缓冲）。字节偏移是这些来源的函数，不在
+-- 构造点上手写；`Native.Verify` 用同一份 `Abi` 偏移检查生成码。
+export data MemRef(..) : Type where
+  -- | 发射器发出的帧槽句柄：只能由帧布局发出；落到目标函数帧内仍由 `Verify` 检查。
+  SlotRef : SlotId -> MemRef
+  -- | 手写固定布局里的裸帧槽（运行时 / 桥接边界）。构造点先经 `rawSlot` 把序号
+  --   装进有界槽句柄；实际帧上界由 `Verify` 检查。
+  RawSlotRef : SlotId -> MemRef
+  -- | 帧头保留槽 `[rbp-8]`。
+  HdrRef : MemRef
+  -- | 调用者帧的旧 rbp `[rbp]`。
+  SavedRbpRef : MemRef
+  -- | 调用者帧的返回地址 `[rbp+8]`。
+  RetAddrRef : MemRef
+  -- | 走栈实参槽（0 起：第 0 个在 `[rbp+16]`；偏移由 `nativeStackArgSlotOff` 定义）。
+  ArgRef : Nat -> MemRef
+  -- | 普通指针 + 字节偏移（堆对象字段、数组元素、宿主缓冲）。
+  PtrRef : PtrBase -> Int -> MemRef
+
+-- | 手写固定布局的裸槽边界：把非负槽序号装进自带 `Fin` 证明的槽句柄（界 = 序号 + 1）。
+export rawSlot : Nat -> MemRef
+rawSlot n = RawSlotRef (MkSlotId (Succ n) (Fin.finLast n))
+
+-- | 操作数：寄存器 / 立即数 / 内存 / 索引寻址 / `rip` 相对。
+export data Operand(..) : Type where
+  OpReg : Reg -> Operand
+  OpImm : Int -> Operand
+  OpMem : MemRef -> Operand
+  OpMemX : Reg -> Reg -> Int -> Operand
+  -- | `[base + index*scale]`（跳转表用；scale 固定为 8）。
+  OpMemS : Reg -> Reg -> Int -> Operand
+  OpRip : String -> Operand
+
+-- ---------------------------------------------------------------
+-- 指令
+-- ---------------------------------------------------------------
+-- | 当前指令面。所有二元运算的「左/目标」由构造子决定；`IBin` 固定以 rax 为目标，
+-- `IBinReg` 显式给目标寄存器。字节读写用 `rep movsb` / `repe cmpsb`。
+export data Op(..) : Type where
+  -- | `mov dst, src`（dst 是内存时渲染 `qword ptr`）。
+  IMov : Operand -> Operand -> Op
+  -- | `mov <reg32>, dword ptr <op>`（读 32 位状态字）。
+  IMov32 : Reg -> Operand -> Op
+  -- | `mov dword ptr <op>, <reg32>`。
+  IMov32Mem : Operand -> Reg -> Op
+  -- | `cmp dword ptr <op>, imm32`。
+  ICmp32 : Operand -> Int -> Op
+  -- | `mov byte ptr <op>, imm8`（字符串缓冲写入）。
+  IMovByteOp : Operand -> Int -> Op
+  -- | `mov byte ptr <op>, r8`（字符串缓冲写入）。
+  IMovByteRegOp : Operand -> Reg -> Op
+  -- | `movzx dst, byte ptr <op>`（读字符串字节）。
+  IMovzx : Reg -> Operand -> Op
+  -- | `movzx rax, al`（`setcc` 之后把 Bool 变成 0/1）。
+  IMovzxAl : Op
+  -- | `lea reg, [rip + label]`（只读数据）。
+  ILea : Reg -> String -> Op
+  -- | `lea reg, [base + off]`。
+  ILeaMem : Reg -> Reg -> Int -> Op
+  -- | `lea dst, [base + base*scale + off]`（乘加强度削减用；scale ∈ 1/2/4/8）。
+  ILeaScale : Reg -> Reg -> Int -> Int -> Op
+  -- | `op rax, operand`。
+  IBin : String -> Operand -> Op
+  -- | `op reg, operand`。
+  IBinReg : String -> Reg -> Operand -> Op
+  -- | `cmp dst, src`。
+  ICmp : Operand -> Operand -> Op
+  -- | `cmovcc dst, src`（`dst` 必须是寄存器；`src` 是寄存器/内存）。
+  ICmov : String -> Reg -> Operand -> Op
+  -- | `test r1, r2`。
+  ITest : Reg -> Reg -> Op
+  -- | `setcc reg8`（结果只有 0/1，需配合 `IMovzxAl`）。
+  ISetcc : String -> Reg -> Op
+  -- | `neg reg`。
+  INeg : Reg -> Op
+  -- | `cqo`（idiv 前置）。
+  ICqo : Op
+  -- | `idiv reg`（有符号）。
+  IDiv : Reg -> Op
+  -- | `div reg`（无符号）。
+  IDivUnsigned : Reg -> Op
+  -- | `imul reg`（单操作数：`rdx:rax <- rax * reg`，有符号高半）。
+  IMulSigned : Reg -> Op
+  -- | `rep movsb`（rdi=目的、rsi=源、rcx=字节数）。
+  IRepMovsb : Op
+  -- | `repe cmpsb`（rdi/rsi 为两段字节，rcx=字节数；相等时 ZF=1）。
+  IRepeCmpsb : Op
+  -- | 标签定义。
+  ILabel : LocalLabel -> Op
+  -- | `jmp label`。
+  IJmp : LocalLabel -> Op
+  -- | `jmp reg`（续延恢复时的非局部跳转）。
+  IJmpReg : Reg -> Op
+  -- | `jcc label`。
+  IJcc : String -> LocalLabel -> Op
+  -- | `movsd xmm<n>, qword ptr <op>`。
+  IXmmLoad : Int -> Operand -> Op
+  -- | `movsd qword ptr <op>, xmm<n>`。
+  IXmmStore : Operand -> Int -> Op
+  -- | `cvtsi2sd xmm<n>, <reg>`（Int -> double）。
+  IXmmFromInt : Int -> Reg -> Op
+  -- | `cvttsd2si <reg>, xmm<n>`（double -> Int，向零截断）。
+  IXmmToInt : Reg -> Int -> Op
+  -- | 双精度二元指令：`<op>sd xmm<dst>, xmm<src>`。
+  IXmmBin : String -> Int -> Int -> Op
+  -- | 双精度一元指令：`<op>sd xmm<n>, xmm<n>`。
+  IXmmUnop : String -> Int -> Op
+  -- | `ucomisd xmm<a>, xmm<b>`。
+  IXmmCmp : Int -> Int -> Op
+  -- | 浮点比较的**掩码**形式：`<op> xmm<dst>, xmm<src>`，低 64 位写成全 1 / 全 0。
+  --   正向谓词（`cmpltsd` / `cmplesd` / `cmpgtsd` / `cmpgesd` / `cmpeqsd`）表示
+  --   「条件成立」，反向谓词（`cmpnlt…` 等）表示「条件不成立」。
+  IXmmCmpMask : String -> Int -> Int -> Op
+  -- | 同上，右操作数直接取自 `.rodata`（`<op> xmm<dst>, qword ptr <op>`）。
+  IXmmCmpMaskMem : String -> Int -> Operand -> Op
+  -- | 128 位按位二元指令：`andpd` / `andnpd` / `orpd`（掩码选择用）。
+  IXmmMaskBin : String -> Int -> Int -> Op
+  -- | `movapd xmm<dst>, xmm<src>`（寄存器间搬 128 位；只关心低 64 位时也够用）。
+  IXmmMov : Int -> Int -> Op
+  -- | `<op>sd xmm<dst>, qword ptr <op>`：右操作数直接取自 `.rodata` 常量，省掉一次装填。
+  IXmmBinMem : String -> Int -> Operand -> Op
+  -- | `mov r32, r32`：写低 32 位并零扩展，等价于 `and r, 0xFFFF_FFFF`。
+  ITrunc32 : Reg -> Op
+  -- | `movq <reg>, xmm<n>`（按位搬 64 位）。
+  IXmmToReg : Reg -> Int -> Op
+  -- | `movq xmm<n>, <reg>`（按位搬 64 位）。
+  IXmmFromReg : Int -> Reg -> Op
+  -- | `ret`。
+  IRet : Op
+  -- | `syscall`。
+  ISyscall : Op
+  -- | `push reg` / `pop reg`。
+  IPush : Reg -> Op
+  IPop : Reg -> Op
+  -- | 空指令（保留给生成器的占位/调试）。
+  INop : Op
+  -- | 跳转表条目：`.quad label`（native 固定 no-pie 链接，绝对地址可直接用）。
+  IQuadLabel : LocalLabel -> Op
+  -- | `jmp qword ptr [operand]`（跳转表）。
+  IJmpMem : Operand -> Op
+  -- | `.p2align n`。
+  IAlign : Int -> Op
+  -- | 源码位置标记（调试行表用）：`ILoc 文件 行 列`。不产机器码，只由渲染器翻译成
+  --   `.file` / `.loc` 指令；默认构建不生成。
+  ILoc : String -> Int -> Int -> Op
+
+-- | 完整指令：普通指令与调用层分开；`Op` 里不可能出现调用。
+export data Instr(..) : Type where
+  IOp : Op -> Instr
+  -- | `call label`。
+  ICall : String -> Instr
+  -- | `call reg`（寄存器里的代码指针；闭包调用）。
+  ICallReg : Reg -> Instr
+
+-- ---------------------------------------------------------------
+-- 指令的读写集合（闭包 / 校验共用的唯一枚举）
+-- ---------------------------------------------------------------
+-- | 调用会改写全部 caller-saved；callee-saved 由被调方保存。
+export nativeCallerSavedRegs : List Reg
+nativeCallerSavedRegs = [Rax, Rcx, Rdx, Rsi, Rdi, R8, R9, R10, R11]
+
+-- | 跨调用由被调方保证不变的寄存器；生成代码只在显式 `push` / `pop` 之后使用。
+export nativeCalleeSavedRegs : List Reg
+nativeCalleeSavedRegs = [Rbx, R12, R13, R14, R15]
+
+-- | 指令写到的通用寄存器（含隐式写入：调用 / 除法 / `rep`）。
+export instrWrittenRegs : Instr -> List Reg
+instrWrittenRegs (ICall _) = nativeCallerSavedRegs
+instrWrittenRegs (ICallReg _) = nativeCallerSavedRegs
+instrWrittenRegs (IOp op) = opWrittenRegs op
+
+-- | 普通指令写到的通用寄存器。
+opWrittenRegs : Op -> List Reg
+opWrittenRegs (IMov (OpReg d) _) = [d]
+opWrittenRegs (IMov32 d _) = [d]
+opWrittenRegs (IMovzx d _) = [d]
+opWrittenRegs IMovzxAl = [Rax]
+opWrittenRegs (ILeaMem d _ _) = [d]
+opWrittenRegs (ILea d _) = [d]
+opWrittenRegs (ILeaScale d _ _ _) = [d]
+opWrittenRegs (IBin _ _) = [Rax]
+opWrittenRegs (IBinReg _ d _) = [d]
+opWrittenRegs (ICmov _ d _) = [d]
+opWrittenRegs (ISetcc _ d) = [d]
+opWrittenRegs (INeg d) = [d]
+opWrittenRegs (IPop d) = [d]
+opWrittenRegs (ITrunc32 d) = [d]
+opWrittenRegs (IXmmToReg d _) = [d]
+opWrittenRegs (IXmmToInt d _) = [d]
+opWrittenRegs ISyscall = nativeCallerSavedRegs
+opWrittenRegs (IMulSigned _) = [Rax, Rdx]
+opWrittenRegs (IDiv _) = [Rax, Rdx]
+opWrittenRegs (IDivUnsigned _) = [Rax, Rdx]
+opWrittenRegs ICqo = [Rdx]
+opWrittenRegs IRepMovsb = [Rcx, Rsi, Rdi]
+opWrittenRegs IRepeCmpsb = [Rcx, Rsi, Rdi]
+opWrittenRegs _ = []
+
+-- | 指令里的操作数（内存基址、`rip` 目标都从这里取；含隐式操作数）。
+export instrOperands : Instr -> List Operand
+instrOperands (IOp op) = opOperands op
+instrOperands _ = []
+
+opOperands : Op -> List Operand
+opOperands (IMov a b) = [a, b]
+opOperands (IMov32 _ op) = [op]
+opOperands (IMov32Mem op _) = [op]
+opOperands (ICmp32 op _) = [op]
+opOperands (IMovByteOp op _) = [op]
+opOperands (IMovByteRegOp op _) = [op]
+opOperands (IMovzx _ src) = [src]
+opOperands (IBin _ op) = [op]
+opOperands (IBinReg _ _ op) = [op]
+opOperands (ICmp a b) = [a, b]
+opOperands (ICmov _ _ src) = [src]
+opOperands (IJmpMem op) = [op]
+opOperands (IXmmLoad _ op) = [op]
+opOperands (IXmmStore op _) = [op]
+opOperands (IXmmBinMem _ _ src) = [src]
+opOperands (IXmmCmpMaskMem _ _ src) = [src]
+opOperands _ = []
+
+-- | 指令的操作数里出现的内存基址。
+export instrMemRefs : Instr -> List MemRef
+instrMemRefs i = concatMap operandMemRef (instrOperands i)
+
+-- | 操作数里的内存基址（没有则空）。
+operandMemRef : Operand -> List MemRef
+operandMemRef (OpMem m) = [m]
+operandMemRef _ = []
+
+-- ---------------------------------------------------------------
+-- 程序
+-- ---------------------------------------------------------------
+-- | 函数的栈约定：决定帧检查、callee-saved 纪律与单出口要求。
+--   - `FnLeaf`：无帧叶子（入口 / trap / 换栈 / 纯跳转包装），自带寄存器约定；
+--   - `FnFramed`：有帧、单出口，prologue/epilogue 由 `rtFunc` 或生成器给出；
+--   - `FnSyscall`：有帧但直接发 syscall 的手写运行时（如 `gc_collect`），自带寄存器约定。
+export data FnKind(..) : Type where
+  FnLeaf : FnKind
+  FnFramed : FnKind
+  FnSyscall : FnKind
+
+-- | 帧大小：按 16 字节块计数，所以非负且对齐由类型保证（`Native.Verify` 不再
+--   需要另行检查帧大小）。
+export data FrameSize : Type where
+  MkFrameSize : Nat -> FrameSize
+
+export frameSizeZero : FrameSize
+frameSizeZero = MkFrameSize 0
+
+-- | 把字节数规范成对齐的帧大小；非正数归零。
+export frameSizeOfBytes : Int -> FrameSize
+frameSizeOfBytes bytes =
+  MkFrameSize (natFromInt (if bytes <= 0 then 0 else (bytes + 15) / 16))
+
+export frameSizeBytes : FrameSize -> Int
+frameSizeBytes (MkFrameSize blocks) = natToInt blocks * 16
+
+export frameSizeIsZero : FrameSize -> Bool
+frameSizeIsZero (MkFrameSize blocks) = natToInt blocks == 0
+
+-- | 一个函数：标签、帧大小、指令体、所属模块路径；栈约定由 `nativeFuncKind`
+--   从帧与函数体推导。
+--   `nfModule` 是模块路径段（如 `["Vuna", "Compiler", "Native", "Render"]`）；
+--   `["runtime"]` 是运行时/桥接文件，`["Main"]` 是入口（含匿名入口 ad-hoc 文件）。
+export newtype NativeFunc(..) where
+  nfLabel : String
+  nfFrame : FrameSize
+  nfBody : List Instr
+  nfModule : List String
+
+-- | 函数体里是否直接发 syscall（手写运行时叶子 / 自带寄存器约定）。
+export hasSyscall : List Instr -> Bool
+hasSyscall [] = False
+hasSyscall (IOp ISyscall :: _) = True
+hasSyscall (_ :: rest) = hasSyscall rest
+
+-- | 函数帧与函数体决定栈约定：无帧是叶子；有帧且直接发 syscall 的运行时自带寄存器约定；
+--   其余有帧函数受 callee-saved 与单出口纪律约束。分类只在这里按事实推导，不另存字段，
+--   所以 `FnKind` 与帧 / syscall 不可能不一致。
+export nativeFuncKind : NativeFunc -> FnKind
+nativeFuncKind f =
+  if frameSizeIsZero f.nfFrame then FnLeaf else if hasSyscall f.nfBody then FnSyscall else FnFramed
+
+-- | 只读数据：标签 + 原始文本（无长度头；只用于运行时常量）。
+export newtype NativeRodata(..) where
+  nrLabel : String
+  nrText : String
+
+-- | 字符串字面量：标签 + 字节（`.quad <len>` 头 + `.ascii` 体）。运行时值是
+-- **指向长度头的指针**，数据紧跟在头之后（8 字节处）。
+export newtype NativeStrLit(..) where
+  nsLabel : String
+  nsText : String
+
+-- | 浮点字面量：标签 + 汇编文本（`.double <text>`）。运行时值是指向该 8 字节
+-- 只读数据的**指针**，与堆上装箱的 Float 叶子（`[f64]`）同一形状，所以消费方
+-- 无需区分来源；`.rodata` 不在堆段里，GC 的候选指针判据天然忽略它。
+export newtype NativeFloatLit(..) where
+  nflLabel : String
+  nflText : String
+
+-- | `.bss` 条目：标签 + 字节数 + 对齐（0 表示不写 `.align`；堆缓冲与堆指针；
+-- 零填充，不占文件体积）。
+export newtype NativeBss(..) where
+  nbLabel : String
+  nbSize : Int
+  nbAlign : Int
+
+-- | 静态闭包对象：`[code][arity]`，只读，不占堆，不进 GC 段。
+export newtype NativeClosure(..) where
+  ncLabel : String
+  ncCode : String
+  ncArity : Int
+
+-- | 一个待写回的模块单元（缓存 miss 的 codegen 结果）。
+export newtype NativeUnitWrite(..) where
+  nuwModule : String
+  nuwKey : String
+  nuwClosures : List NativeClosure
+  nuwRefs : List String
+  nuwRuntimeFuncs : List NativeFunc
+
+-- | 一个 native 程序（渲染前的结构）。
+--   `npFuncs` 的顺序固定：runtime 函数 → 用户函数（按生成顺序）→ `_start`；
+--   `npModuleLits` / `npModuleFloats` 是每个模块自己的字符串 / 浮点字面量池
+--   （`.Llit_<n>` / `.Lflt_<n>` 是文件局部标签，所以池按模块切分，新增字面量不会
+--   重编号其它模块）。
+--   `npCachedModuleTexts` 是命中的模块 `.s` 原文（渲染时直接使用，不再按 funcs 生成）；
+--   命中单元与 `npFuncs` 严格不相交——发射后阶段（`Native.Passes`）只作用于本次发射的函数，
+--   `Verify.verifyCacheShape` 守这条边界。`npUnitWrites` 是本次 miss 的模块产物，供调用方写回缓存。
+export newtype NativeProgram(..) where
+  npRodata : List NativeRodata
+  npBss : List NativeBss
+  npClosures : List NativeClosure
+  npFuncs : List NativeFunc
+  npModuleLits : List (List String, List NativeStrLit)
+  npModuleFloats : List (List String, List NativeFloatLit)
+  npCachedModuleTexts : List (String, String)
+  npCachedRefs : List String
+  npCachedRuntimeLines : List (List String)
+  npUnitWrites : List NativeUnitWrite
+
+-- | 后端结果：产物或可预期失败。
+export data NativeOutcome(..) : Type where
+  NativeOk : NativeProgram -> NativeOutcome
+  NativeRejected : NativeErr -> NativeOutcome

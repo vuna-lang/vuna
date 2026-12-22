@@ -10,9 +10,9 @@
 import Base
 import Base.Data.Sha1
 import Base.Data.Sort
-import Vunac.Common.Check
-import Vunac.Common.Walk
-import Vunac.Frontend.Packages.Pkg
+import Compiler.Common.Check
+import Compiler.Common.Walk
+import Compiler.Frontend.Packages.Pkg
 import Apps.Tool.Changed.Model
 import Apps.Tool.Cli.Args as Args
 import Base.Effect.Env as EffEnv

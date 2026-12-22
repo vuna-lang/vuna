@@ -1,0 +1,116 @@
+-- | native 模块产物（`.s` + 静态闭包 + 运行时引用）的落盘位置与读写。
+--
+-- 路径固定为 `<包状态>/<内建 Prelude 摘要>/native/<pkgKey>/<模块名路径>.s`；帧 tag 带编译器身份，
+-- 载荷里的 `NativeUnitCache.nucKey` 是 codegen 输入摘要（由 `Native.Module` 计算）。
+-- 读侧只有帧头 + 载荷都匹配才复用；写侧内容不变返回 0。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Common.Encoding
+import Compiler.Common.CompilerObs
+import Compiler.Common.Store
+import Compiler.Driver.Compile.IfaceStore
+import Compiler.Driver.StoreNs
+import Compiler.Frontend.Packages.Pkg
+import Compiler.Frontend.Packages.StateDir
+import Compiler.Loader.ClosureGraph
+import Compiler.Loader.CompilerId
+import Compiler.Loader.ContentAddress
+import Compiler.Loader.Modules
+import Compiler.Target.Native.UnitCache
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+
+-- | native 产物的 codec 版本段。
+export nativeUnitObjectCodec : String
+nativeUnitObjectCodec = "native-unit 3"
+
+-- | 帧 codec（常量；输入摘要与模块键都在载荷里）。
+export nativeUnitCodecOf : String
+nativeUnitCodecOf = nativeUnitObjectCodec
+
+-- | 对象族的 Store tag 域。
+export nativeUnitTagDomain : String
+nativeUnitTagDomain = storeObjectTag SDNativeUnit
+
+-- | 当前编译器身份的帧 tag。
+export nativeUnitTagOf : String -> String
+nativeUnitTagOf identity = "${nativeUnitTagDomain}/${hashHex identity}"
+
+-- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
+nativeBaseDirAction : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
+nativeBaseDirAction ctx m =
+  case rootOfName m.cmPkg (contextAllRoots ctx) of
+    Just root => pkgStateDirAction (rootPkgDir root)
+    Nothing => pkgStateDirAction (contextDir ctx)
+
+-- | 模块 native 产物目录（读路径，不创建）。
+export nativeUnitDirAction : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
+nativeUnitDirAction ctx m =
+  let
+    state = nativeBaseDirAction ctx m
+  in (pkgNativeDirOf (scopedStateDir state) m.cmPkgKey)
+
+-- | 模块 native 产物文件（读路径，不创建）。
+export nativeUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
+nativeUnitPathEff ctx m =
+  let
+    dir = nativeUnitDirAction ctx m
+  in "${dir}/${modulePathOf m.cmName}.s"
+
+-- | 本包模块 native 产物文件（写路径：创建目录）。
+export ownNativeUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} String
+ownNativeUnitPathEff ctx m =
+  let
+    state = ensurePkgStateDirAction (contextDir ctx)
+  in let
+      path = "${pkgNativeDirOf (scopedStateDir state) m.cmPkgKey}/${modulePathOf m.cmName}.s"
+    in let
+      _ = ensureDirAction (strLength path + 2) (parentOfPath path)
+    in path
+
+-- | 当前编译器身份的帧 tag。
+currentNativeTagEff : {r : Row} ->{FsOp, EnvOp | r} String
+currentNativeTagEff =
+  let
+    identity = cacheTagEff
+  in (nativeUnitTagOf identity)
+
+-- | 从整段字节解析模块产物；帧头 tag / codec 必须匹配。
+decodeNativeUnit : String -> String -> Maybe NativeUnitCache
+decodeNativeUnit tag raw =
+  case storeHeaderOfRaw raw of
+    Nothing => Nothing
+    Just hdr =>
+      if hdr.hTag == tag && hdr.hCodec == nativeUnitCodecOf then
+        case storeDecode tag nativeUnitCodecOf raw of
+          Nothing => Nothing
+          Just payload => obsSpan "vuna.cache.decode" "vuna.cache" (\_ => decUnitCacheComplete payload)
+      else
+        Nothing
+
+-- | 读一个模块的 native 产物；帧头不匹配 / 缺失 / 损坏都当没有。
+export readNativeUnitEff : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} (Maybe NativeUnitCache)
+readNativeUnitEff ctx m =
+  let
+    path = nativeUnitPathEff ctx m
+    tag = currentNativeTagEff
+  in obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
+        let
+          exists = fsFileExists path
+        in if exists then
+            let
+              raw = fsReadFile path
+            in (decodeNativeUnit tag raw)
+          else
+            pure Nothing
+      )
+
+-- | 写一个模块的 native 产物（内容不变返回 0）。
+export writeNativeUnitEff : {r : Row} -> PackageContext -> ClosureMod -> NativeUnitCache ->{FsOp, EnvOp | r} Int
+writeNativeUnitEff ctx m cache =
+  let
+    path = ownNativeUnitPathEff ctx m
+    tag = currentNativeTagEff
+  in obsSpanEff "vuna.cache.write" "vuna.cache" (\_ =>
+      storeWriteIfChangedEff tag nativeUnitCodecOf path (encTop encUnitCache cache))

@@ -1,0 +1,1088 @@
+-- | IR 的规范二进制编码 / 解码（缓存摘要与跨进程边界用）。
+--
+-- 为什么需要这一层：native 单元缓存用规范字节计算稳定摘要，跨进程消费也必须能读回。
+-- 编码复用 `Compiler.Common.Encoding` 的原子文法（自定界、规范顺序），因此：
+--   * 同一 IR 值永远编码成同一串字节（字段顺序固定，不含位置无关的抖动）；
+--   * 每个原子都有对应的 `dec*`，`encodeX` + `decodeX` 构成 roundtrip；
+--   * 载荷是文本字节（不是目标文本），后端只按 `Compiler.Ir.Model` 的形状解释。
+--
+-- 解码按「每步一个具名函数」拆开写：`thenPair` 的深层 lambda 嵌套会让精化器的
+-- 推理预算成倍增长（`IC_FuelExhausted`），拆开后每个声明的形状都很浅。
+--
+-- 边界：只编码 `Compiler.Ir.Model` 的形状 + `Span`（定义位置，供诊断）。不含任何
+-- 目标文本、名字转义或后端决策。
+
+import Base
+import Base.Class.Enumerate
+import Compiler.Ir.Model
+import Compiler.Ir.Sym
+import Compiler.Common.Encoding as B
+import Compiler.Common.Loc
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.Tuple.Ops
+import Base.Data.Bool as Bool
+import Base.Data.Int as Int
+import Base.Data.String as String
+
+-- ---------------------------------------------------------------
+-- tag 表：闭合枚举的声明序就是线格式 tag 数字
+-- ---------------------------------------------------------------
+data IrTyTag : Type where
+  IrTyTagVar : IrTyTag
+  IrTyTagInt : IrTyTag
+  IrTyTagStr : IrTyTag
+  IrTyTagBool : IrTyTag
+  IrTyTagFloat : IrTyTag
+  IrTyTagOpaque : IrTyTag
+  IrTyTagArray : IrTyTag
+  IrTyTagRef : IrTyTag
+  IrTyTagData : IrTyTag
+  IrTyTagFun : IrTyTag
+  IrTyTagBoxed : IrTyTag
+  IrTyTagAction : IrTyTag
+deriving (Eq, Enumerate)
+
+irTyTags : List IrTyTag
+irTyTags = allValues
+
+data IrBNameTag : Type where
+  IrBNameTagUser : IrBNameTag
+  IrBNameTagArm : IrBNameTag
+  IrBNameTagNat : IrBNameTag
+  IrBNameTagWild : IrBNameTag
+deriving (Eq, Enumerate)
+
+irBNameTags : List IrBNameTag
+irBNameTags = allValues
+
+data IrTag : Type where
+  IrTagVar : IrTag
+  IrTagGlobal : IrTag
+  IrTagCtor : IrTag
+  IrTagProj : IrTag
+  IrTagRecUpd : IrTag
+  IrTagRt : IrTag
+  IrTagRtApp : IrTag
+  IrTagCast : IrTag
+  IrTagInt : IrTag
+  IrTagStr : IrTag
+  IrTagBool : IrTag
+  IrTagFloatLit : IrTag
+  IrTagLet : IrTag
+  IrTagLam : IrTag
+  IrTagApp : IrTag
+  IrTagTail : IrTag
+  IrTagIf : IrTag
+  IrTagCase : IrTag
+  IrTagNatCase : IrTag
+  IrTagConcatMany : IrTag
+deriving (Eq, Enumerate)
+
+irTags : List IrTag
+irTags = allValues
+
+data IrTyDeclTag : Type where
+  IrTyDeclTagVariant : IrTyDeclTag
+  IrTyDeclTagRecord : IrTyDeclTag
+  IrTyDeclTagUnboxed : IrTyDeclTag
+deriving (Eq, Enumerate)
+
+irTyDeclTags : List IrTyDeclTag
+irTyDeclTags = allValues
+
+data IrDefTag : Type where
+  IrDefTagDef : IrDefTag
+deriving (Eq, Enumerate)
+
+irDefTags : List IrDefTag
+irDefTags = allValues
+
+irLamRoleTags : List IrLamRole
+irLamRoleTags = allValues
+
+-- ---------------------------------------------------------------
+-- 原子封装
+-- ---------------------------------------------------------------
+-- | 编码 `List String`（名字表 / 依赖表 / 标签表）。
+encStrs : List String -> List String -> List String
+encStrs xs acc = B.encList B.encStr xs acc
+
+-- | 编码 `List Bool`（构造子 keep flags）。
+encBools : List Bool -> List String -> List String
+encBools xs acc = B.encList B.encBool xs acc
+
+-- | 解码 `List String`。
+decStrs : Int -> B.Cur -> Maybe (List String, B.Cur)
+decStrs fuel c = B.decList B.decStr fuel c
+
+-- | 解码 `List Bool`。
+decBools : Int -> B.Cur -> Maybe (List Bool, B.Cur)
+decBools fuel c = B.decList B.decBool fuel c
+
+-- ---------------------------------------------------------------
+-- Span
+-- ---------------------------------------------------------------
+encSpan : Span -> List String -> List String
+encSpan sp acc =
+  B.encStr
+    (spanFile sp)
+    (B.encInt (spanStartLine sp) $ B.encInt (spanStartCol sp) $ B.encInt (spanEndLine sp) $ B.encInt (spanEndCol sp) $ B.encInt (spanStartOffset sp) $ B.encInt (spanEndOffset sp) acc)
+
+encSpanM : Maybe Span -> List String -> List String
+encSpanM sp acc = B.encMaybe encSpan sp acc
+
+decSpan : Int -> B.Cur -> Maybe (Span, B.Cur)
+decSpan fuel c = B.thenPair (B.decStr fuel c) (\f, c1 => decSpan1 fuel c1 f)
+
+decSpan1 : Int -> B.Cur -> String -> Maybe (Span, B.Cur)
+decSpan1 fuel c f = B.thenPair (B.decInt fuel c) (\sl, c1 => decSpan2 fuel c1 f sl)
+
+decSpan2 : Int -> B.Cur -> String -> Int -> Maybe (Span, B.Cur)
+decSpan2 fuel c f sl = B.thenPair (B.decInt fuel c) (\sc, c1 => decSpan3 fuel c1 f sl sc)
+
+decSpan3 : Int -> B.Cur -> String -> Int -> Int -> Maybe (Span, B.Cur)
+decSpan3 fuel c f sl sc = B.thenPair (B.decInt fuel c) (\el, c1 => decSpan4 fuel c1 f sl sc el)
+
+decSpan4 : Int -> B.Cur -> String -> Int -> Int -> Int -> Maybe (Span, B.Cur)
+decSpan4 fuel c f sl sc el =
+  B.thenPair (B.decInt fuel c) (\ec, c1 => decSpan5 fuel c1 f sl sc el ec)
+
+decSpan5 : Int -> B.Cur -> String -> Int -> Int -> Int -> Int -> Maybe (Span, B.Cur)
+decSpan5 fuel c f sl sc el ec =
+  B.thenPair (B.decInt fuel c) (\so, c1 => decSpan6 fuel c1 f sl sc el ec so)
+
+decSpan6 : Int -> B.Cur -> String -> Int -> Int -> Int -> Int -> Int -> Maybe (Span, B.Cur)
+decSpan6 fuel c f sl sc el ec so =
+  B.thenPair (B.decInt fuel c) (\eo, c1 => Just (Span f sl sc el ec so eo, c1))
+
+decSpanM : Int -> B.Cur -> Maybe (Maybe Span, B.Cur)
+decSpanM fuel c = B.decMaybe decSpan fuel c
+
+-- ---------------------------------------------------------------
+-- IrTy
+-- ---------------------------------------------------------------
+encIrTy : Int -> IrTy -> List String -> List String
+encIrTy fuel ty acc =
+  if fuel <= 0 then
+    acc
+  else
+    case ty of
+      IrTyVar i => B.encTagAt irTyTags IrTyTagVar (B.encInt i acc)
+      IrTyInt => B.encTagAt irTyTags IrTyTagInt acc
+      IrTyStr => B.encTagAt irTyTags IrTyTagStr acc
+      IrTyBool => B.encTagAt irTyTags IrTyTagBool acc
+      IrTyFloat => B.encTagAt irTyTags IrTyTagFloat acc
+      IrTyOpaque => B.encTagAt irTyTags IrTyTagOpaque acc
+      IrTyArray a => B.encTagAt irTyTags IrTyTagArray (encIrTy (fuel - 1) a acc)
+      IrTyRef a => B.encTagAt irTyTags IrTyTagRef (encIrTy (fuel - 1) a acc)
+      IrTyData f xs => B.encTagAt irTyTags IrTyTagData $ B.encStr f $ encIrTys (fuel - 1) xs acc
+      IrTyFun d c => B.encTagAt irTyTags IrTyTagFun $ encIrTy (fuel - 1) d $ encIrTy (fuel - 1) c acc
+      IrTyBoxed => B.encTagAt irTyTags IrTyTagBoxed acc
+      IrTyAction a => B.encTagAt irTyTags IrTyTagAction (encIrTy (fuel - 1) a acc)
+
+encIrTys : Int -> List IrTy -> List String -> List String
+encIrTys fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrTysGo fuel xs acc
+
+encIrTysGo : Int -> List IrTy -> List String -> List String
+encIrTysGo fuel xs acc =
+  if fuel <= 0 then
+    acc
+  else
+    case xs of
+      [] => acc
+      x :: rest => encIrTy (fuel - 1) x (encIrTysGo (fuel - 1) rest acc)
+
+encIrTyM : Int -> Maybe IrTy -> List String -> List String
+encIrTyM fuel ty acc =
+  if fuel <= 0 then
+    acc
+  else
+    case ty of
+      Nothing => "0" :: acc
+      Just x => "1" :: encIrTy (fuel - 1) x acc
+
+decIrTys : Int -> B.Cur -> Maybe (List IrTy, B.Cur)
+decIrTys fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    case B.curChar c of
+      91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decIrTysGo n (fuel - 1) c1 [])
+      _ => Nothing
+
+decIrTysGo : Int -> Int -> B.Cur -> List IrTy -> Maybe (List IrTy, B.Cur)
+decIrTysGo n fuel c acc =
+  if n <= 0 then
+    Just (reverse acc, c)
+  else if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (decIrTy fuel c) (\x, c1 => decIrTysGo (n - 1) (fuel - 1) c1 (x :: acc))
+
+decIrTy : Int -> B.Cur -> Maybe (IrTy, B.Cur)
+decIrTy fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 => case B.tagOfIndex irTyTags tag of
+      Nothing => Nothing
+      Just ttag => decIrTyTag ttag (fuel - 1) c1)
+
+decIrTyTag : IrTyTag -> Int -> B.Cur -> Maybe (IrTy, B.Cur)
+decIrTyTag IrTyTagVar fuel c = B.thenPair (B.decInt fuel c) (\i, c1 => Just (IrTyVar i, c1))
+decIrTyTag IrTyTagInt fuel c = Just (IrTyInt, c)
+decIrTyTag IrTyTagStr fuel c = Just (IrTyStr, c)
+decIrTyTag IrTyTagBool fuel c = Just (IrTyBool, c)
+decIrTyTag IrTyTagFloat fuel c = Just (IrTyFloat, c)
+decIrTyTag IrTyTagOpaque fuel c = Just (IrTyOpaque, c)
+decIrTyTag IrTyTagArray fuel c = decIrTyWrap IrTyArray fuel c
+decIrTyTag IrTyTagRef fuel c = decIrTyWrap IrTyRef fuel c
+decIrTyTag IrTyTagData fuel c = decIrTyData fuel c
+decIrTyTag IrTyTagFun fuel c = decIrTyFun fuel c
+decIrTyTag IrTyTagBoxed fuel c = Just (IrTyBoxed, c)
+decIrTyTag IrTyTagAction fuel c = decIrTyWrap IrTyAction fuel c
+
+decIrTyWrap : (IrTy -> IrTy) -> Int -> B.Cur -> Maybe (IrTy, B.Cur)
+decIrTyWrap wrap fuel c = B.thenPair (decIrTy fuel c) (\a, c1 => Just (wrap a, c1))
+
+decIrTyData : Int -> B.Cur -> Maybe (IrTy, B.Cur)
+decIrTyData fuel c = B.thenPair (B.decStr fuel c) (\f, c1 => decIrTyData1 fuel c1 f)
+
+decIrTyData1 : Int -> B.Cur -> String -> Maybe (IrTy, B.Cur)
+decIrTyData1 fuel c f = B.thenPair (decIrTys fuel c) (\xs, c1 => Just (IrTyData f xs, c1))
+
+decIrTyFun : Int -> B.Cur -> Maybe (IrTy, B.Cur)
+decIrTyFun fuel c = B.thenPair (decIrTy fuel c) (\d, c1 => decIrTyFun1 fuel c1 d)
+
+decIrTyFun1 : Int -> B.Cur -> IrTy -> Maybe (IrTy, B.Cur)
+decIrTyFun1 fuel c d = B.thenPair (decIrTy fuel c) (\r, c1 => Just (IrTyFun d r, c1))
+
+decIrTyM : Int -> B.Cur -> Maybe (Maybe IrTy, B.Cur)
+decIrTyM fuel c = B.decMaybe decIrTy fuel c
+
+-- ---------------------------------------------------------------
+-- IrBName / IrBinder
+-- ---------------------------------------------------------------
+encBName : IrBName -> List String -> List String
+encBName (IrBUser s) acc = B.encTagAt irBNameTags IrBNameTagUser (B.encStr s acc)
+encBName (IrBArm n) acc = B.encTagAt irBNameTags IrBNameTagArm (B.encInt n acc)
+encBName (IrBNat n) acc = B.encTagAt irBNameTags IrBNameTagNat (B.encInt n acc)
+encBName IrBWild acc = B.encTagAt irBNameTags IrBNameTagWild acc
+
+decBName : Int -> B.Cur -> Maybe (IrBName, B.Cur)
+decBName fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 => case B.tagOfIndex irBNameTags tag of
+      Nothing => Nothing
+      Just ttag => decBNameTag ttag (fuel - 1) c1)
+
+decBNameTag : IrBNameTag -> Int -> B.Cur -> Maybe (IrBName, B.Cur)
+decBNameTag IrBNameTagUser fuel c = B.thenPair (B.decStr fuel c) (\s, c1 => Just (IrBUser s, c1))
+decBNameTag IrBNameTagArm fuel c = B.thenPair (B.decInt fuel c) (\n, c1 => Just (IrBArm n, c1))
+decBNameTag IrBNameTagNat fuel c = B.thenPair (B.decInt fuel c) (\n, c1 => Just (IrBNat n, c1))
+decBNameTag IrBNameTagWild fuel c = Just (IrBWild, c)
+
+encBinder : Int -> IrBinder -> List String -> List String
+encBinder fuel b acc =
+  B.encInt
+    b.irBinderId
+    (encBName b.irBinderName $ B.encBool b.irBinderErased $ encIrTyM (fuel - 1) b.irBinderTy acc)
+
+decBinder : Int -> B.Cur -> Maybe (IrBinder, B.Cur)
+decBinder fuel c = B.thenPair (B.decInt fuel c) (\id, c1 => decBinder0 fuel c1 id)
+
+decBinder0 : Int -> B.Cur -> Int -> Maybe (IrBinder, B.Cur)
+decBinder0 fuel c id = B.thenPair (decBName fuel c) (\name, c1 => decBinder1 fuel c1 id name)
+
+decBinder1 : Int -> B.Cur -> Int -> IrBName -> Maybe (IrBinder, B.Cur)
+decBinder1 fuel c id name =
+  B.thenPair (B.decBool fuel c) (\erased, c1 => decBinder2 fuel c1 id name erased)
+
+decBinder2 : Int -> B.Cur -> Int -> IrBName -> Bool -> Maybe (IrBinder, B.Cur)
+decBinder2 fuel c id name erased =
+  B.thenPair (decIrTyM fuel c) (\ty, c1 => Just (IrBinder id name erased ty, c1))
+
+encBinders : Int -> List IrBinder -> List String -> List String
+encBinders fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encBindersGo fuel xs acc
+
+encBindersGo : Int -> List IrBinder -> List String -> List String
+encBindersGo fuel xs acc =
+  if fuel <= 0 then
+    acc
+  else
+    case xs of
+      [] => acc
+      x :: rest => encBinder (fuel - 1) x (encBindersGo (fuel - 1) rest acc)
+
+decBinders : Int -> B.Cur -> Maybe (List IrBinder, B.Cur)
+decBinders fuel c = B.decList decBinder fuel c
+
+-- ---------------------------------------------------------------
+-- IrAlt
+-- ---------------------------------------------------------------
+encAlt : Int -> IrAlt -> List String -> List String
+encAlt fuel (IrAlt ctor bs body) acc =
+  B.encMaybe
+    (B.encPair B.encStr B.encStr)
+    ctor
+    (encBinders (fuel - 1) bs (encIr (fuel - 1) body acc))
+
+decAlt : Int -> B.Cur -> Maybe (IrAlt, B.Cur)
+decAlt fuel c =
+  B.thenPair (B.decMaybe (B.decPair B.decStr B.decStr) fuel c) (\ctor, c1 => decAlt1 fuel c1 ctor)
+
+decAlt1 : Int -> B.Cur -> Maybe (String, String) -> Maybe (IrAlt, B.Cur)
+decAlt1 fuel c ctor = B.thenPair (decBinders fuel c) (\bs, c1 => decAlt2 fuel c1 ctor bs)
+
+decAlt2 : Int -> B.Cur -> Maybe (String, String) -> List IrBinder -> Maybe (IrAlt, B.Cur)
+decAlt2 fuel c ctor bs = B.thenPair (decIr fuel c) (\body, c1 => Just (IrAlt ctor bs body, c1))
+
+encAlts : Int -> List IrAlt -> List String -> List String
+encAlts fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encAltsGo fuel xs acc
+
+encAltsGo : Int -> List IrAlt -> List String -> List String
+encAltsGo fuel xs acc =
+  if fuel <= 0 then
+    acc
+  else
+    case xs of
+      [] => acc
+      x :: rest => encAlt (fuel - 1) x (encAltsGo (fuel - 1) rest acc)
+
+decAlts : Int -> B.Cur -> Maybe (List IrAlt, B.Cur)
+decAlts fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    case B.curChar c of
+      91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decAltsGo n (fuel - 1) c1 [])
+      _ => Nothing
+
+decAltsGo : Int -> Int -> B.Cur -> List IrAlt -> Maybe (List IrAlt, B.Cur)
+decAltsGo n fuel c acc =
+  if n <= 0 then
+    Just (reverse acc, c)
+  else if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (decAlt fuel c) (\x, c1 => decAltsGo (n - 1) (fuel - 1) c1 (x :: acc))
+
+encAltM : Int -> Maybe IrAlt -> List String -> List String
+encAltM fuel a acc =
+  if fuel <= 0 then
+    acc
+  else
+    case a of
+      Nothing => "0" :: acc
+      Just x => "1" :: encAlt (fuel - 1) x acc
+
+decAltM : Int -> B.Cur -> Maybe (Maybe IrAlt, B.Cur)
+decAltM fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    case B.curChar c of
+      48 => Just (Nothing, B.curSkip c)
+      49 => B.thenPair (decAlt (fuel - 1) (B.curSkip c)) (\a, c1 => Just (Just a, c1))
+      _ => Nothing
+
+-- ---------------------------------------------------------------
+-- Ir：编码
+-- ---------------------------------------------------------------
+encFields : Int -> List (String, Ir) -> List String -> List String
+encFields fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encFieldsGo fuel xs acc
+
+encFieldsGo : Int -> List (String, Ir) -> List String -> List String
+encFieldsGo fuel xs acc =
+  if fuel <= 0 then
+    acc
+  else
+    case xs of
+      [] => acc
+      (k, v) :: rest => B.encStr k $ encIr (fuel - 1) v $ encFieldsGo (fuel - 1) rest acc
+
+decFields : Int -> B.Cur -> Maybe (List (String, Ir), B.Cur)
+decFields fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    case B.curChar c of
+      91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decFieldsGo n (fuel - 1) c1 [])
+      _ => Nothing
+
+decFieldsGo : Int -> Int -> B.Cur -> List (String, Ir) -> Maybe (List (String, Ir), B.Cur)
+decFieldsGo n fuel c acc =
+  if n <= 0 then
+    Just (reverse acc, c)
+  else if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (decField fuel c) (\x, c1 => decFieldsGo (n - 1) (fuel - 1) c1 (x :: acc))
+
+decField : Int -> B.Cur -> Maybe ((String, Ir), B.Cur)
+decField fuel c =
+  B.thenPair (B.decStr fuel c) (\k, c1 => B.thenPair (decIr fuel c1) (\v, c2 => Just ((k, v), c2)))
+
+encIr : Int -> Ir -> List String -> List String
+encIr fuel ir acc = if fuel <= 0 then acc else encIrCases fuel ir acc
+
+encIrCases : Int -> Ir -> List String -> List String
+encIrCases fuel (IrVar b) acc = B.encTagAt irTags IrTagVar (encBinder (fuel - 1) b acc)
+encIrCases fuel (IrGlobal name) acc = B.encTagAt irTags IrTagGlobal (B.encStr name acc)
+encIrCases fuel (IrCtor fam ctor tys args) acc =
+  B.encTagAt
+    irTags
+    IrTagCtor
+    (B.encStr fam $ B.encStr ctor $ B.encMaybe (encIrTys (fuel - 1)) tys $ encIrs (fuel - 1) args acc)
+encIrCases fuel (IrProj base fam field resTy) acc =
+  B.encTagAt irTags IrTagProj $ encIr (fuel - 1) base $ B.encStr fam $ B.encStr field $ encIrTyM (fuel - 1) resTy acc
+encIrCases fuel (IrRecUpd base fam fields resTy) acc =
+  B.encTagAt
+    irTags
+    IrTagRecUpd
+    (encIr (fuel - 1) base $ B.encStr fam $ encFields (fuel - 1) fields $ encIrTyM (fuel - 1) resTy acc)
+encIrCases fuel (IrRt sym) acc = B.encTagAt irTags IrTagRt (B.encStr (irRtSymText sym) acc)
+encIrCases fuel (IrRtApp sym args) acc =
+  B.encTagAt irTags IrTagRtApp $ B.encStr (irRtSymText sym) $ encIrs (fuel - 1) args acc
+encIrCases fuel (IrCast from to inner) acc =
+  B.encTagAt irTags IrTagCast $ encIrTyM (fuel - 1) from $ encIrTyM (fuel - 1) to $ encIr (fuel - 1) inner acc
+encIrCases fuel (IrInt n) acc = B.encTagAt irTags IrTagInt (B.encInt n acc)
+encIrCases fuel (IrStr s) acc = B.encTagAt irTags IrTagStr (B.encStr s acc)
+encIrCases fuel (IrBool b) acc = B.encTagAt irTags IrTagBool (B.encBool b acc)
+encIrCases fuel (IrFloatLit s) acc = B.encTagAt irTags IrTagFloatLit (B.encStr s acc)
+encIrCases fuel (IrLet bs scrut body) acc =
+  B.encTagAt irTags IrTagLet $ encBinders (fuel - 1) bs $ encIr (fuel - 1) scrut $ encIr (fuel - 1) body acc
+encIrCases fuel (IrLam bs spec body) acc =
+  B.encTagAt irTags IrTagLam $ encBinders (fuel - 1) bs $ encIrLamRole spec.irLamRole $ encIrTyM (fuel - 1) spec.irLamResultTy $ encIr (fuel - 1) body acc
+
+encIrCases fuel (IrApp appTy f a) acc =
+  B.encTagAt irTags IrTagApp $ encAppTy (fuel - 1) appTy $ encIr (fuel - 1) f $ encIr (fuel - 1) a acc
+encIrCases fuel (IrTail inner) acc = B.encTagAt irTags IrTagTail (encIr (fuel - 1) inner acc)
+encIrCases fuel (IrIf cond th el) acc =
+  B.encTagAt irTags IrTagIf $ encIr (fuel - 1) cond $ encIr (fuel - 1) th $ encIr (fuel - 1) el acc
+encIrCases fuel (IrCase scrutTy resTy scrut alts) acc =
+  B.encTagAt
+    irTags
+    IrTagCase
+    (encIrTyM (fuel - 1) scrutTy $ encIrTyM (fuel - 1) resTy $ encIr (fuel - 1) scrut $ encAlts (fuel - 1) alts acc)
+encIrCases fuel (IrNatCase scrut fresh zero succ catch) acc =
+  B.encTagAt
+    irTags
+    IrTagNatCase
+    (encIr (fuel - 1) scrut $ B.encInt fresh $ encAltM (fuel - 1) zero $ encAltM (fuel - 1) succ $ encAltM (fuel - 1) catch acc)
+encIrCases fuel (IrConcatMany parts) acc = B.encTagAt irTags IrTagConcatMany (encIrs (fuel - 1) parts acc)
+
+encIrLamRole : IrLamRole -> List String -> List String
+encIrLamRole role acc = B.encTagAt irLamRoleTags role acc
+
+encIrs : Int -> List Ir -> List String -> List String
+encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
+
+encIrsGo : Int -> List Ir -> List String -> List String
+encIrsGo fuel xs acc =
+  if fuel <= 0 then
+    acc
+  else
+    case xs of
+      [] => acc
+      x :: rest => encIr (fuel - 1) x (encIrsGo (fuel - 1) rest acc)
+
+encAppTy : Int -> Maybe (IrTy, IrTy) -> List String -> List String
+encAppTy fuel ty acc =
+  if fuel <= 0 then acc else B.encMaybe (B.encPair (encIrTy (fuel - 1)) (encIrTy (fuel - 1))) ty acc
+
+-- ---------------------------------------------------------------
+-- Ir：解码（每个构造子一个具名函数，保持浅形状）
+-- ---------------------------------------------------------------
+decIr : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIr fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 => case B.tagOfIndex irTags tag of
+      Nothing => Nothing
+      Just itag => decIrTag itag (fuel - 1) c1)
+
+decIrTag : IrTag -> Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrTag IrTagVar fuel c = decIrVar fuel c
+decIrTag IrTagGlobal fuel c = decIrGlobal fuel c
+decIrTag IrTagCtor fuel c = decIrCtor fuel c
+decIrTag IrTagProj fuel c = decIrProj fuel c
+decIrTag IrTagRecUpd fuel c = decIrRecUpd fuel c
+decIrTag IrTagRt fuel c = decIrRt fuel c
+decIrTag IrTagRtApp fuel c = decIrRtApp fuel c
+decIrTag IrTagCast fuel c = decIrCast fuel c
+decIrTag IrTagInt fuel c = decIrInt fuel c
+decIrTag IrTagStr fuel c = decIrStr fuel c
+decIrTag IrTagBool fuel c = decIrBool fuel c
+decIrTag IrTagFloatLit fuel c = decIrFloat fuel c
+decIrTag IrTagLet fuel c = decIrLet fuel c
+decIrTag IrTagLam fuel c = decIrLam fuel c
+decIrTag IrTagApp fuel c = decIrApp fuel c
+decIrTag IrTagTail fuel c = decIrTail fuel c
+decIrTag IrTagIf fuel c = decIrIf fuel c
+decIrTag IrTagCase fuel c = decIrCase fuel c
+decIrTag IrTagNatCase fuel c = decIrNatCase fuel c
+decIrTag IrTagConcatMany fuel c = decIrConcat fuel c
+
+decIrVar : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrVar fuel c = B.thenPair (decBinder fuel c) (\b, c1 => Just (IrVar b, c1))
+
+decIrGlobal : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrGlobal fuel c = B.thenPair (B.decStr fuel c) (\s, c1 => Just (IrGlobal s, c1))
+
+decIrCtor : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrCtor fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decIrCtor1 fuel c1 fam)
+
+decIrCtor1 : Int -> B.Cur -> String -> Maybe (Ir, B.Cur)
+decIrCtor1 fuel c fam = B.thenPair (B.decStr fuel c) (\ctor, c1 => decIrCtor2 fuel c1 fam ctor)
+
+decIrCtor2 : Int -> B.Cur -> String -> String -> Maybe (Ir, B.Cur)
+decIrCtor2 fuel c fam ctor =
+  B.thenPair (B.decMaybe decIrTys fuel c) (\tys, c1 => decIrCtor3 fuel c1 fam ctor tys)
+
+decIrCtor3 : Int -> B.Cur -> String -> String -> Maybe (List IrTy) -> Maybe (Ir, B.Cur)
+decIrCtor3 fuel c fam ctor tys =
+  B.thenPair (decIrs fuel c) (\args, c1 => Just (IrCtor fam ctor tys args, c1))
+
+decIrProj : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrProj fuel c = B.thenPair (decIr fuel c) (\base, c1 => decIrProj1 fuel c1 base)
+
+decIrProj1 : Int -> B.Cur -> Ir -> Maybe (Ir, B.Cur)
+decIrProj1 fuel c base = B.thenPair (B.decStr fuel c) (\fam, c1 => decIrProj2 fuel c1 base fam)
+
+decIrProj2 : Int -> B.Cur -> Ir -> String -> Maybe (Ir, B.Cur)
+decIrProj2 fuel c base fam =
+  B.thenPair (B.decStr fuel c) (\field, c1 => decIrProj3 fuel c1 base fam field)
+
+decIrProj3 : Int -> B.Cur -> Ir -> String -> String -> Maybe (Ir, B.Cur)
+decIrProj3 fuel c base fam field =
+  B.thenPair (decIrTyM fuel c) (\resTy, c1 => Just (IrProj base fam field resTy, c1))
+
+decIrRecUpd : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrRecUpd fuel c = B.thenPair (decIr fuel c) (\base, c1 => decIrRecUpd1 fuel c1 base)
+
+decIrRecUpd1 : Int -> B.Cur -> Ir -> Maybe (Ir, B.Cur)
+decIrRecUpd1 fuel c base = B.thenPair (B.decStr fuel c) (\fam, c1 => decIrRecUpd2 fuel c1 base fam)
+
+decIrRecUpd2 : Int -> B.Cur -> Ir -> String -> Maybe (Ir, B.Cur)
+decIrRecUpd2 fuel c base fam =
+  B.thenPair (decFields fuel c) (\fields, c1 => decIrRecUpd3 fuel c1 base fam fields)
+
+decIrRecUpd3 : Int -> B.Cur -> Ir -> String -> List (String, Ir) -> Maybe (Ir, B.Cur)
+decIrRecUpd3 fuel c base fam fields =
+  B.thenPair (decIrTyM fuel c) (\resTy, c1 => Just (IrRecUpd base fam fields resTy, c1))
+
+decIrRt : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrRt fuel c = B.thenPair (B.decStr fuel c) (\text, c1 => decIrRt1 c1 text)
+
+-- 未知符号是解码错误：新旧编译器混跑时给出明确失败，而不是静默生成错代码。
+decIrRt1 : B.Cur -> String -> Maybe (Ir, B.Cur)
+decIrRt1 c text =
+  case irRtSymOfText text of
+    Just sym => Just (IrRt sym, c)
+    Nothing => Nothing
+
+decIrRtApp : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrRtApp fuel c = B.thenPair (B.decStr fuel c) (\text, c1 => decIrRtApp1 fuel c1 text)
+
+decIrRtApp1 : Int -> B.Cur -> String -> Maybe (Ir, B.Cur)
+decIrRtApp1 fuel c text =
+  case irRtSymOfText text of
+    Just sym => B.thenPair (decIrs fuel c) (\args, c1 => Just (IrRtApp sym args, c1))
+    Nothing => Nothing
+
+decIrCast : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrCast fuel c = B.thenPair (decIrTyM fuel c) (\from, c1 => decIrCast1 fuel c1 from)
+
+decIrCast1 : Int -> B.Cur -> Maybe IrTy -> Maybe (Ir, B.Cur)
+decIrCast1 fuel c from = B.thenPair (decIrTyM fuel c) (\to, c1 => decIrCast2 fuel c1 from to)
+
+decIrCast2 : Int -> B.Cur -> Maybe IrTy -> Maybe IrTy -> Maybe (Ir, B.Cur)
+decIrCast2 fuel c from to =
+  B.thenPair (decIr fuel c) (\inner, c1 => Just (IrCast from to inner, c1))
+
+decIrInt : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrInt fuel c = B.thenPair (B.decInt fuel c) (\n, c1 => Just (IrInt n, c1))
+
+decIrStr : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrStr fuel c = B.thenPair (B.decStr fuel c) (\s, c1 => Just (IrStr s, c1))
+
+decIrBool : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrBool fuel c = B.thenPair (B.decBool fuel c) (\b, c1 => Just (IrBool b, c1))
+
+decIrFloat : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrFloat fuel c = B.thenPair (B.decStr fuel c) (\s, c1 => Just (IrFloatLit s, c1))
+
+decIrLet : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrLet fuel c = B.thenPair (decBinders fuel c) (\bs, c1 => decIrLet1 fuel c1 bs)
+
+decIrLet1 : Int -> B.Cur -> List IrBinder -> Maybe (Ir, B.Cur)
+decIrLet1 fuel c bs = B.thenPair (decIr fuel c) (\scrut, c1 => decIrLet2 fuel c1 bs scrut)
+
+decIrLet2 : Int -> B.Cur -> List IrBinder -> Ir -> Maybe (Ir, B.Cur)
+decIrLet2 fuel c bs scrut = B.thenPair (decIr fuel c) (\body, c1 => Just (IrLet bs scrut body, c1))
+
+decIrLam : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrLam fuel c =
+  B.thenPair (decBinders fuel c) (
+    \bs, c1 =>
+      B.thenPair (decIrLamRole fuel c1) (
+        \role, c2 =>
+          B.thenPair (decIrTyM fuel c2) (
+            \bodyTy, c3 => B.thenPair (decIr fuel c3) (\body, c4 => Just (IrLam bs (mkIrLamSpec role bodyTy) body, c4))
+          )
+      )
+  )
+
+decIrLamRole : Int -> B.Cur -> Maybe (IrLamRole, B.Cur)
+decIrLamRole fuel c =
+  B.thenPair (B.decTag fuel c) (\tag, rest =>
+    case B.tagOfIndex irLamRoleTags tag of
+      Nothing => Nothing
+      Just role => Just (role, rest))
+
+decIrApp : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrApp fuel c =
+  B.thenPair (B.decMaybe (B.decPair decIrTy decIrTy) fuel c) (\appTy, c1 => decIrApp1 fuel c1 appTy)
+
+decIrApp1 : Int -> B.Cur -> Maybe (IrTy, IrTy) -> Maybe (Ir, B.Cur)
+decIrApp1 fuel c appTy = B.thenPair (decIr fuel c) (\f, c1 => decIrApp2 fuel c1 appTy f)
+
+decIrApp2 : Int -> B.Cur -> Maybe (IrTy, IrTy) -> Ir -> Maybe (Ir, B.Cur)
+decIrApp2 fuel c appTy f = B.thenPair (decIr fuel c) (\a, c1 => Just (IrApp appTy f a, c1))
+
+decIrTail : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrTail fuel c = B.thenPair (decIr fuel c) (\inner, c1 => Just (IrTail inner, c1))
+
+decIrIf : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrIf fuel c = B.thenPair (decIr fuel c) (\cond, c1 => decIrIf1 fuel c1 cond)
+
+decIrIf1 : Int -> B.Cur -> Ir -> Maybe (Ir, B.Cur)
+decIrIf1 fuel c cond = B.thenPair (decIr fuel c) (\th, c1 => decIrIf2 fuel c1 cond th)
+
+decIrIf2 : Int -> B.Cur -> Ir -> Ir -> Maybe (Ir, B.Cur)
+decIrIf2 fuel c cond th = B.thenPair (decIr fuel c) (\el, c1 => Just (IrIf cond th el, c1))
+
+decIrCase : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrCase fuel c = B.thenPair (decIrTyM fuel c) (\scrutTy, c1 => decIrCase1 fuel c1 scrutTy)
+
+decIrCase1 : Int -> B.Cur -> Maybe IrTy -> Maybe (Ir, B.Cur)
+decIrCase1 fuel c scrutTy =
+  B.thenPair (decIrTyM fuel c) (\resTy, c1 => decIrCase2 fuel c1 scrutTy resTy)
+
+decIrCase2 : Int -> B.Cur -> Maybe IrTy -> Maybe IrTy -> Maybe (Ir, B.Cur)
+decIrCase2 fuel c scrutTy resTy =
+  B.thenPair (decIr fuel c) (\scrut, c1 => decIrCase3 fuel c1 scrutTy resTy scrut)
+
+decIrCase3 : Int -> B.Cur -> Maybe IrTy -> Maybe IrTy -> Ir -> Maybe (Ir, B.Cur)
+decIrCase3 fuel c scrutTy resTy scrut =
+  B.thenPair (decAlts fuel c) (\alts, c1 => Just (IrCase scrutTy resTy scrut alts, c1))
+
+decIrNatCase : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrNatCase fuel c = B.thenPair (decIr fuel c) (\scrut, c1 => decIrNatCase1 fuel c1 scrut)
+
+decIrNatCase1 : Int -> B.Cur -> Ir -> Maybe (Ir, B.Cur)
+decIrNatCase1 fuel c scrut =
+  B.thenPair (B.decInt fuel c) (\fresh, c1 => decIrNatCase2 fuel c1 scrut fresh)
+
+decIrNatCase2 : Int -> B.Cur -> Ir -> Int -> Maybe (Ir, B.Cur)
+decIrNatCase2 fuel c scrut fresh =
+  B.thenPair (decAltM fuel c) (\zero, c1 => decIrNatCase3 fuel c1 scrut fresh zero)
+
+decIrNatCase3 : Int -> B.Cur -> Ir -> Int -> Maybe IrAlt -> Maybe (Ir, B.Cur)
+decIrNatCase3 fuel c scrut fresh zero =
+  B.thenPair (decAltM fuel c) (\succ, c1 => decIrNatCase4 fuel c1 scrut fresh zero succ)
+
+decIrNatCase4 : Int -> B.Cur -> Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe (Ir, B.Cur)
+decIrNatCase4 fuel c scrut fresh zero succ =
+  B.thenPair (decAltM fuel c) (\catch, c1 => Just (IrNatCase scrut fresh zero succ catch, c1))
+
+decIrConcat : Int -> B.Cur -> Maybe (Ir, B.Cur)
+decIrConcat fuel c = B.thenPair (decIrs fuel c) (\parts, c1 => Just (IrConcatMany parts, c1))
+
+decIrs : Int -> B.Cur -> Maybe (List Ir, B.Cur)
+decIrs fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    case B.curChar c of
+      91 => B.thenPair (B.decListHead (fuel - 1) c) (\n, c1 => decIrsGo n (fuel - 1) c1 [])
+      _ => Nothing
+
+decIrsGo : Int -> Int -> B.Cur -> List Ir -> Maybe (List Ir, B.Cur)
+decIrsGo n fuel c acc =
+  if n <= 0 then
+    Just (reverse acc, c)
+  else if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (decIr fuel c) (\x, c1 => decIrsGo (n - 1) (fuel - 1) c1 (x :: acc))
+
+-- ---------------------------------------------------------------
+-- IrTyDecl
+-- ---------------------------------------------------------------
+encTyDecl : Int -> IrTyDecl -> List String -> List String
+encTyDecl fuel decl acc =
+  if fuel <= 0 then
+    acc
+  else
+    case decl of
+      IrVariantDecl fam arity ctors => B.encTagAt irTyDeclTags IrTyDeclTagVariant $ B.encStr fam $ B.encInt arity $ B.encList (B.encPair B.encStr (encIrTys (fuel - 1))) ctors acc
+      IrRecordDecl fam arity order tys => B.encTagAt irTyDeclTags IrTyDeclTagRecord $ B.encStr fam $ B.encInt arity $ B.encList (B.encPair B.encInt B.encStr) order $ encIrTys (fuel - 1) tys acc
+      IrUnboxedDecl fam arity ty => B.encTagAt irTyDeclTags IrTyDeclTagUnboxed $ B.encStr fam $ B.encInt arity $ encIrTy (fuel - 1) ty acc
+
+decTyDecl : Int -> B.Cur -> Maybe (IrTyDecl, B.Cur)
+decTyDecl fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 => case B.tagOfIndex irTyDeclTags tag of
+      Nothing => Nothing
+      Just dtag => decTyDeclTag dtag (fuel - 1) c1)
+
+decTyDeclTag : IrTyDeclTag -> Int -> B.Cur -> Maybe (IrTyDecl, B.Cur)
+decTyDeclTag IrTyDeclTagVariant fuel c = decTyDeclVariant fuel c
+decTyDeclTag IrTyDeclTagRecord fuel c = decTyDeclRecord fuel c
+decTyDeclTag IrTyDeclTagUnboxed fuel c = decTyDeclUnboxed fuel c
+
+decTyDeclVariant : Int -> B.Cur -> Maybe (IrTyDecl, B.Cur)
+decTyDeclVariant fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decTyDeclVariant1 fuel c1 fam)
+
+decTyDeclVariant1 : Int -> B.Cur -> String -> Maybe (IrTyDecl, B.Cur)
+decTyDeclVariant1 fuel c fam =
+  B.thenPair (B.decInt fuel c) (\arity, c1 => decTyDeclVariant2 fuel c1 fam arity)
+
+decTyDeclVariant2 : Int -> B.Cur -> String -> Int -> Maybe (IrTyDecl, B.Cur)
+decTyDeclVariant2 fuel c fam arity =
+  B.thenPair
+    (B.decList (B.decPair B.decStr decIrTys) fuel c)
+    (\ctors, c1 => Just (IrVariantDecl fam arity ctors, c1))
+
+decTyDeclRecord : Int -> B.Cur -> Maybe (IrTyDecl, B.Cur)
+decTyDeclRecord fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decTyDeclRecord1 fuel c1 fam)
+
+decTyDeclRecord1 : Int -> B.Cur -> String -> Maybe (IrTyDecl, B.Cur)
+decTyDeclRecord1 fuel c fam =
+  B.thenPair (B.decInt fuel c) (\arity, c1 => decTyDeclRecord2 fuel c1 fam arity)
+
+decTyDeclRecord2 : Int -> B.Cur -> String -> Int -> Maybe (IrTyDecl, B.Cur)
+decTyDeclRecord2 fuel c fam arity =
+  B.thenPair
+    (B.decList (B.decPair B.decInt B.decStr) fuel c)
+    (\order, c1 => decTyDeclRecord3 fuel c1 fam arity order)
+
+decTyDeclRecord3 : Int -> B.Cur -> String -> Int -> List (Int, String) -> Maybe (IrTyDecl, B.Cur)
+decTyDeclRecord3 fuel c fam arity order =
+  B.thenPair (decIrTys fuel c) (\tys, c1 => Just (IrRecordDecl fam arity order tys, c1))
+
+decTyDeclUnboxed : Int -> B.Cur -> Maybe (IrTyDecl, B.Cur)
+decTyDeclUnboxed fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decTyDeclUnboxed1 fuel c1 fam)
+
+decTyDeclUnboxed1 : Int -> B.Cur -> String -> Maybe (IrTyDecl, B.Cur)
+decTyDeclUnboxed1 fuel c fam =
+  B.thenPair (B.decInt fuel c) (\arity, c1 => decTyDeclUnboxed2 fuel c1 fam arity)
+
+decTyDeclUnboxed2 : Int -> B.Cur -> String -> Int -> Maybe (IrTyDecl, B.Cur)
+decTyDeclUnboxed2 fuel c fam arity =
+  B.thenPair (decIrTy fuel c) (\ty, c1 => Just (IrUnboxedDecl fam arity ty, c1))
+
+-- ---------------------------------------------------------------
+-- IrDef / IrGroup
+-- ---------------------------------------------------------------
+encDef : Int -> IrDef -> List String -> List String
+encDef fuel decl acc =
+  if fuel <= 0 then
+    acc
+  else
+    case decl of
+      IrDef name arity deps ty body recOk initGuard span =>
+        B.encTagAt irDefTags IrDefTagDef $ B.encStr name $ B.encInt arity $ encStrs deps $ encIrTyM (fuel - 1) ty $
+          encBinders (fuel - 1) body.defParams $
+          encIrTyM (fuel - 1) body.defResultTy $
+          encIr (fuel - 1) body.defExpr $
+          B.encBool recOk $ B.encBool initGuard $ encSpanM span acc
+
+decDef : Int -> B.Cur -> Maybe (IrDef, B.Cur)
+decDef fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    B.thenPair (B.decTag fuel c) (\tag, c1 => case B.tagOfIndex irDefTags tag of
+      Nothing => Nothing
+      Just dtag => decDefTag dtag (fuel - 1) c1)
+
+decDefTag : IrDefTag -> Int -> B.Cur -> Maybe (IrDef, B.Cur)
+decDefTag IrDefTagDef fuel c = decDefRec fuel c
+
+decDefRec : Int -> B.Cur -> Maybe (IrDef, B.Cur)
+decDefRec fuel c = B.thenPair (B.decStr fuel c) (\name, c1 => decDefRec1 fuel c1 name)
+
+decDefRec1 : Int -> B.Cur -> String -> Maybe (IrDef, B.Cur)
+decDefRec1 fuel c name = B.thenPair (B.decInt fuel c) (\arity, c1 => decDefRec2 fuel c1 name arity)
+
+decDefRec2 : Int -> B.Cur -> String -> Int -> Maybe (IrDef, B.Cur)
+decDefRec2 fuel c name arity =
+  B.thenPair (decStrs fuel c) (\deps, c1 => decDefRec3 fuel c1 name arity deps)
+
+decDefRec3 : Int -> B.Cur -> String -> Int -> List String -> Maybe (IrDef, B.Cur)
+decDefRec3 fuel c name arity deps =
+  B.thenPair (decIrTyM fuel c) (\ty, c1 => decDefRec4 fuel c1 name arity deps ty)
+
+decDefRec4 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> Maybe (IrDef, B.Cur)
+decDefRec4 fuel c name arity deps ty =
+  B.thenPair (decBinders fuel c) (\params, c1 => decDefRec4a fuel c1 name arity deps ty params)
+
+decDefRec4a : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> List IrBinder -> Maybe (IrDef, B.Cur)
+decDefRec4a fuel c name arity deps ty params =
+  B.thenPair (decIrTyM fuel c) (\resultTy, c1 => decDefRec4b fuel c1 name arity deps ty params resultTy)
+
+decDefRec4b : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> List IrBinder -> Maybe IrTy -> Maybe (IrDef, B.Cur)
+decDefRec4b fuel c name arity deps ty params resultTy =
+  B.thenPair (decIr fuel c) (\expr, c1 => decDefRec5 fuel c1 name arity deps ty (IrDefBody params resultTy expr))
+
+decDefRec5 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> IrDefBody -> Maybe (IrDef, B.Cur)
+decDefRec5 fuel c name arity deps ty body =
+  B.thenPair (B.decBool fuel c) (\recOk, c1 => decDefRec6 fuel c1 name arity deps ty body recOk)
+
+decDefRec6 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> IrDefBody -> Bool -> Maybe (IrDef, B.Cur)
+decDefRec6 fuel c name arity deps ty body recOk =
+  B.thenPair
+    (B.decBool fuel c)
+    (\initGuard, c1 => decDefRec7 fuel c1 name arity deps ty body recOk initGuard)
+
+decDefRec7 : Int -> B.Cur -> String -> Int -> List String -> Maybe IrTy -> IrDefBody -> Bool -> Bool -> Maybe (IrDef, B.Cur)
+decDefRec7 fuel c name arity deps ty body recOk initGuard =
+  B.thenPair
+    (decSpanM fuel c)
+    (\span, c1 => Just (IrDef name arity deps ty body recOk initGuard span, c1))
+
+encGroup : Int -> IrGroup -> List String -> List String
+encGroup fuel (IrGroup isRec defs) acc = B.encBool isRec (B.encList (encDef (fuel - 1)) defs acc)
+
+decGroup : Int -> B.Cur -> Maybe (IrGroup, B.Cur)
+decGroup fuel c = B.thenPair (B.decBool fuel c) (\isRec, c1 => decGroup1 fuel c1 isRec)
+
+decGroup1 : Int -> B.Cur -> Bool -> Maybe (IrGroup, B.Cur)
+decGroup1 fuel c isRec =
+  B.thenPair (B.decList decDef fuel c) (\defs, c1 => Just (IrGroup isRec defs, c1))
+
+-- ---------------------------------------------------------------
+-- IrEntry
+-- ---------------------------------------------------------------
+encEntry : Int -> IrEntry -> List String -> List String
+encEntry fuel e acc =
+  encIr
+    (fuel - 1)
+    e.irEntryShow
+    (B.encStr e.irEntryMain $ B.encBool e.irEntryIsAction $ B.encMaybe B.encStr e.irEntryRunMain $ encStrs e.irEntryHandlers $ encStrs e.irEntryRowTags acc)
+
+decEntry : Int -> B.Cur -> Maybe (IrEntry, B.Cur)
+decEntry fuel c = B.thenPair (decIr fuel c) (\show, c1 => decEntry1 fuel c1 show)
+
+decEntry1 : Int -> B.Cur -> Ir -> Maybe (IrEntry, B.Cur)
+decEntry1 fuel c show = B.thenPair (B.decStr fuel c) (\main, c1 => decEntry2 fuel c1 show main)
+
+decEntry2 : Int -> B.Cur -> Ir -> String -> Maybe (IrEntry, B.Cur)
+decEntry2 fuel c show main =
+  B.thenPair (B.decBool fuel c) (\isAction, c1 => decEntry3 fuel c1 show main isAction)
+
+decEntry3 : Int -> B.Cur -> Ir -> String -> Bool -> Maybe (IrEntry, B.Cur)
+decEntry3 fuel c show main isAction =
+  B.thenPair
+    (B.decMaybe B.decStr fuel c)
+    (\runMain, c1 => decEntry4 fuel c1 show main isAction runMain)
+
+decEntry4 : Int -> B.Cur -> Ir -> String -> Bool -> Maybe String -> Maybe (IrEntry, B.Cur)
+decEntry4 fuel c show main isAction runMain =
+  B.thenPair
+    (decStrs fuel c)
+    (\handlers, c1 => decEntry5 fuel c1 show main isAction runMain handlers)
+
+decEntry5 : Int -> B.Cur -> Ir -> String -> Bool -> Maybe String -> List String -> Maybe (IrEntry, B.Cur)
+decEntry5 fuel c show main isAction runMain handlers =
+  B.thenPair
+    (decStrs fuel c)
+    (\rowTags, c1 => Just (IrEntry show main isAction runMain handlers rowTags, c1))
+
+-- ---------------------------------------------------------------
+-- IrListFam / IrShared
+-- ---------------------------------------------------------------
+encListFam : IrListFam -> List String -> List String
+encListFam (IrListFam fam nil cons) acc = B.encStr fam $ B.encStr nil $ B.encStr cons acc
+
+decListFam : Int -> B.Cur -> Maybe (IrListFam, B.Cur)
+decListFam fuel c = B.thenPair (B.decStr fuel c) (\fam, c1 => decListFam1 fuel c1 fam)
+
+decListFam1 : Int -> B.Cur -> String -> Maybe (IrListFam, B.Cur)
+decListFam1 fuel c fam = B.thenPair (B.decStr fuel c) (\nil, c1 => decListFam2 fuel c1 fam nil)
+
+decListFam2 : Int -> B.Cur -> String -> String -> Maybe (IrListFam, B.Cur)
+decListFam2 fuel c fam nil =
+  B.thenPair (B.decStr fuel c) (\cons, c1 => Just (IrListFam fam nil cons, c1))
+
+-- | 内部：`(名字, 小整数)` 表（去装箱 / 定义位置）。
+decNamedInt : Int -> B.Cur -> Maybe (List (String, String, Int), B.Cur)
+decNamedInt fuel c =
+  B.decList
+    (\f, c2 => B.thenPair (B.decPair B.decStr (B.decPair B.decStr B.decInt) f c2) (\p, c3 => Just ((firstOf p, firstOf (secondOf p), secondOf (secondOf p)), c3)))
+    fuel
+    c
+
+-- | 内部：构造子形状表 `(构造子名, (族名, keep flags))`。
+decCtorShapes : Int -> B.Cur -> Maybe (List (String, String, List Bool), B.Cur)
+decCtorShapes fuel c =
+  B.decList
+    (\f, c2 => B.thenPair (B.decPair B.decStr (B.decPair B.decStr decBools) f c2) (\p, c3 => Just ((firstOf p, firstOf (secondOf p), secondOf (secondOf p)), c3)))
+    fuel
+    c
+
+-- | 三元组的编码：按字段序展开（与嵌套 pair 的字节完全相同）。
+encNamedInt : (String, String, Int) -> List String -> List String
+encNamedInt (a, b, n) acc = B.encPair B.encStr (B.encPair B.encStr B.encInt) (a, (b, n)) acc
+
+encCtorShape : (String, String, List Bool) -> List String -> List String
+encCtorShape (a, b, flags) acc =
+  B.encPair B.encStr (B.encPair B.encStr encBools) (a, (b, flags)) acc
+
+encShared : IrShared -> List String -> List String
+encShared s acc =
+  B.encList
+    (B.encPair B.encStr $ B.encList $ B.encPair B.encInt B.encStr)
+    s.irSharedRecordFields
+    (B.encMaybe encListFam s.irSharedListFam $ B.encBool s.irSharedUsesFloat $ B.encBool s.irSharedUsesTrace $ B.encBool s.irSharedUsesObs $ B.encList encNamedInt s.irSharedDefLocs $ B.encList encCtorShape s.irSharedCtorShapes $ B.encBool s.irSharedUsesHost $ B.encBool s.irSharedUsesEff $ B.encBool s.irSharedVecFlat acc)
+
+decShared : Int -> B.Cur -> Maybe (IrShared, B.Cur)
+decShared fuel c =
+  B.thenPair
+    (B.decList (B.decPair B.decStr $ B.decList $ B.decPair B.decInt B.decStr) fuel c)
+    (\recFields, c1 => decShared1 fuel c1 recFields)
+
+decShared1 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe (IrShared, B.Cur)
+decShared1 fuel c recFields =
+  B.thenPair (B.decMaybe decListFam fuel c) (\listFam, c1 => decShared2 fuel c1 recFields listFam)
+
+decShared2 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Maybe (IrShared, B.Cur)
+decShared2 fuel c recFields listFam =
+  B.thenPair (B.decBool fuel c) (\usesFloat, c1 => decShared3 fuel c1 recFields listFam usesFloat)
+
+decShared3 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Maybe (IrShared, B.Cur)
+decShared3 fuel c recFields listFam usesFloat =
+  B.thenPair
+    (B.decBool fuel c)
+    (\usesTrace, c1 => decShared4 fuel c1 recFields listFam usesFloat usesTrace)
+
+decShared4 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Maybe (IrShared, B.Cur)
+decShared4 fuel c recFields listFam usesFloat usesTrace =
+  B.thenPair
+    (B.decBool fuel c)
+    (\usesObs, c1 => decShared5 fuel c1 recFields listFam usesFloat usesTrace usesObs)
+
+decShared5 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> Maybe (IrShared, B.Cur)
+decShared5 fuel c recFields listFam usesFloat usesTrace usesObs =
+  B.thenPair
+    (decNamedInt fuel c)
+    (\defLocs, c1 => decShared6 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs)
+
+decShared6 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> Maybe (IrShared, B.Cur)
+decShared6 fuel c recFields listFam usesFloat usesTrace usesObs defLocs =
+  B.thenPair
+    (decCtorShapes fuel c)
+    (\ctorShapes, c1 => decShared7 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes)
+
+decShared7 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, List Bool) -> Maybe (IrShared, B.Cur)
+decShared7 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes =
+  B.thenPair
+    (B.decBool fuel c)
+    (\usesHost, c1 => decShared8 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost)
+
+decShared8 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, List Bool) -> Bool -> Maybe (IrShared, B.Cur)
+decShared8 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost =
+  B.thenPair
+    (B.decBool fuel c)
+    (\usesEff, c1 => decShared9 fuel c1 recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff)
+
+-- | `IrShared` 末位（`irSharedVecFlat`）：接在 `usesEff` 之后。
+decShared9 : Int -> B.Cur -> List (String, List (Int, String)) -> Maybe IrListFam -> Bool -> Bool -> Bool -> List (String, String, Int) -> List (String, String, List Bool) -> Bool -> Bool -> Maybe (IrShared, B.Cur)
+decShared9 fuel c recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff =
+  B.thenPair
+    (B.decBool fuel c)
+    (\vecFlat, c1 => Just (IrShared recFields listFam usesFloat usesTrace usesObs defLocs ctorShapes usesHost usesEff vecFlat, c1))
+
+-- ---------------------------------------------------------------
+-- IrUnit / IrProgram
+-- ---------------------------------------------------------------
+encUnit : Int -> IrUnit -> List String -> List String
+encUnit fuel u acc =
+  if fuel <= 0 then
+    acc
+  else
+    B.encList
+      (encTyDecl (fuel - 1))
+      u.irUnitTyDecls
+      (B.encList (encGroup (fuel - 1)) u.irUnitGroups $ B.encBool u.irUnitHasListFamily $ encStrs u.irUnitTypeRefs $ B.encMaybe (encEntry (fuel - 1)) u.irUnitEntry acc)
+
+decUnit : Int -> B.Cur -> Maybe (IrUnit, B.Cur)
+decUnit fuel c = B.thenPair (B.decList decTyDecl fuel c) (\tyDecls, c1 => decUnit1 fuel c1 tyDecls)
+
+decUnit1 : Int -> B.Cur -> List IrTyDecl -> Maybe (IrUnit, B.Cur)
+decUnit1 fuel c tyDecls =
+  B.thenPair (B.decList decGroup fuel c) (\groups, c1 => decUnit2 fuel c1 tyDecls groups)
+
+decUnit2 : Int -> B.Cur -> List IrTyDecl -> List IrGroup -> Maybe (IrUnit, B.Cur)
+decUnit2 fuel c tyDecls groups =
+  B.thenPair
+    (B.decBool fuel c)
+    (\hasListFamily, c1 => decUnit3 fuel c1 tyDecls groups hasListFamily)
+
+decUnit3 : Int -> B.Cur -> List IrTyDecl -> List IrGroup -> Bool -> Maybe (IrUnit, B.Cur)
+decUnit3 fuel c tyDecls groups hasListFamily =
+  B.thenPair
+    (decStrs fuel c)
+    (\typeRefs, c1 => decUnit4 fuel c1 tyDecls groups hasListFamily typeRefs)
+
+decUnit4 : Int -> B.Cur -> List IrTyDecl -> List IrGroup -> Bool -> List String -> Maybe (IrUnit, B.Cur)
+decUnit4 fuel c tyDecls groups hasListFamily typeRefs =
+  B.thenPair
+    (B.decMaybe decEntry fuel c)
+    (\entry, c1 => Just (IrUnit tyDecls groups hasListFamily typeRefs entry, c1))
+
+-- | 编码预算：IR 节点上限（编码是纯遍历，超出说明结构异常）。
+irEncoderFuel : Int
+irEncoderFuel = 16777216
+
+-- | 编码整个程序 IR（进程边界的写侧）。
+export encodeProgram : IrProgram -> String
+encodeProgram p =
+  B.encTop (\x, acc => encShared (irProgSharedOf x) (encUnit irEncoderFuel (irProgUnitOf x) acc)) p
+
+-- | 解码整个程序 IR（进程边界的读侧）；`fuel` 是节点预算，尾随字节拒绝。
+export decodeProgram : Int -> String -> Maybe IrProgram
+decodeProgram fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else if strLength bytes <= 0 then
+    Nothing
+  else
+    case B.thenPair (decShared fuel (B.curOf bytes)) (\shared, c1 => B.thenPair (decUnit fuel c1) (\unit, c2 => if B.curAtEnd c2 then Just (IrProgram shared unit, c2) else Nothing)) of
+      Just (prog, _) => Just prog
+      Nothing => Nothing
+
+-- | 编码一个单元（分解诊断 / 缓存单单元时用）。
+export encodeUnit : IrUnit -> String
+encodeUnit u = B.encTop (encUnit irEncoderFuel) u
+
+-- | 解码一个单元；`fuel` 是节点预算，尾随字节拒绝。
+export decodeUnit : Int -> String -> Maybe IrUnit
+decodeUnit fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else if strLength bytes <= 0 then
+    Nothing
+  else
+    case B.thenPair (decUnit fuel (B.curOf bytes)) (\unit, c2 => if B.curAtEnd c2 then Just (unit, c2) else Nothing) of
+      Just (unit, _) => Just unit
+      Nothing => Nothing

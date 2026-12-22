@@ -1,0 +1,199 @@
+-- | 目标后端驱动：检查 + Lowering 之后，把 IR 交给进程内 native 后端。
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Compiler.Common.Check
+import Compiler.Common.Capabilities
+import Compiler.Common.Diagnostic
+import Compiler.Common.ErrorCatalog.Codegen
+import Compiler.Common.Loc
+import Compiler.Common.Walk
+import Compiler.Driver.Compile
+import Compiler.Driver.Compile.NativeStore
+import Compiler.Driver.Dt.Check
+import Compiler.Driver.Dt.Load
+import Compiler.Core.Term
+import Compiler.Elab.Types
+import Compiler.Frontend.Packages.Pkg
+import Compiler.Loader.ClosureGraph
+import Compiler.Loader.CompilerId
+import Compiler.Lowering.Program
+import Compiler.Ir.Model
+import Compiler.Ir.Evidence as Evidence
+import Compiler.Ir.PassTable as PassTable
+import Compiler.Ir.Synthetic
+import Compiler.Ir.Validate
+import Compiler.Target.Native.Model as NativeModel
+import Compiler.Target.Native.Module as NativeModule
+import Compiler.Target.Native.Render as NativeRender
+import Compiler.Target.Native.UnitCache
+import Base.Effect.Clock as EffClock
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+
+-- | 编译：检查 + Lowering，再把 IR 交给进程内 native 后端。
+--   默认 O2（测试 / 旧调用方不需要知道级别）。
+export compileBackend : {r : Row} -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackend ctx entry printResult outDir =
+  compileBackendWith PassTable.Opt2 ctx entry printResult outDir
+
+export compileBackendWith : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackendWith level ctx entry printResult outDir =
+  compileBackendWithOpts level ctx entry printResult outDir False
+
+-- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
+export compileBackendWithOpts : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> Bool ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackendWithOpts level ctx entry printResult outDir debug =
+  let
+    _ = ensureDirPath outDir
+    -- 与 elab 共用同一条接口摘要 / 增量装配路径：build 直接复用 elab 写下的缓存，
+    -- 也把本次精化结果写回同一份接口缓存。
+    checked = elabTargetChecked ctx (TargetEntry entry)
+  in case checked of
+      ErrC e => pure (ErrC e)
+      OkC pair =>
+        let
+          program = (secondOf pair).checkedProgram
+          entryMain = fromMaybe "" program.dtProgEntryMain
+          lowered = lowerProgramForCodegenEff ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
+        in case lowered of
+            ErrC e => pure (ErrC e)
+            OkC loweredProgram =>
+              runNativeBackend level ctx entry (Evidence.evidenceProgram loweredProgram) printResult outDir debug
+
+export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> Bool -> String ->{FsOp, ClockOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+compileBackendWithObs level ctx entry printResult outDir =
+  compileBackendWithOpts level ctx entry printResult outDir False
+
+-- | codegen 的 lowering 入口：模块级装配。
+export lowerProgramForCodegen : String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
+lowerProgramForCodegen entryMain datas defs globals =
+  Compiler.Common.Check.bind
+    (mkLwEnv datas defs globals "")
+    (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env))
+
+-- | codegen 的 lowering 入口：固定模块级装配。
+export lowerProgramForCodegenEff : {r : Row} -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{FsOp, EnvOp, ProcessOp | r} (Check IrProgram)
+lowerProgramForCodegenEff _ctx entryMain datas defs globals =
+  pure (lowerProgramForCodegen entryMain datas defs globals)
+
+-- | 装配单元名 → 闭包模块（单元名就是模块名；同名的依赖包模块在 loader 侧已消歧）。
+findModByName : String -> List ClosureMod -> Maybe ClosureMod
+findModByName _ [] = Nothing
+findModByName name (m :: rest) = if m.cmName == name then Just m else findModByName name rest
+
+-- | native 位置路径归一：模块根 / 包目录 / 入口所在目录都会去前缀，剩下的相对路径
+--   与 CWD 无关；入口文件自身（ad-hoc 单文件）去入口目录后只剩文件名。
+nativeLocNorm : PackageContext -> String -> String -> String
+nativeLocNorm ctx entry path =
+  if contextDir ctx == "" then
+    locationPathUnder (append (map rootDir (contextScanRoots ctx)) [parentOfPath entry]) "" path
+  else
+    ifaceLocNorm ctx path
+
+-- | native 内建：直接在进程内跑后端（`Module.buildWith` + `Render.renderFiles`）。
+-- 位置路径先归一成与
+-- CWD 无关的相对路径（运行时错误与调试行表共用），再交给后端做目标能力校验。
+export runNativeBackend : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+runNativeBackend level ctx entry program printResult outDir debug =
+  let
+    program0 = normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program
+  in case validateTarget "native" program0.irProgUnit of
+    ErrC e => pure (ErrC e)
+    OkC _ => emitNativeProgram level ctx program0 printResult outDir debug
+
+-- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
+--   失败点有定义 span 时补主位置与 `in \`<name>\`` 上下文。
+export nativeErrDiag : NativeModel.NativeErr -> Diagnostic
+nativeErrDiag err =
+  let
+    base =
+      case err of
+        NativeModel.NativeNoMain => cgMsg NoMain []
+        NativeModel.NativeUnsupported msg => cgMsg (BackendRejected msg) [msg]
+        NativeModel.NativeInternal msg =>
+          if startsWith "native codegen fuel exhausted" msg then
+            icFuelDiag Nothing "native codegen"
+          else
+            icInternalDiag Nothing ("native backend: " ++ msg)
+        NativeModel.NativeAt _ _ inner => nativeErrDiag inner
+  in case NativeModel.nativeErrSite err of
+    Nothing => base
+    Just (sp, name) => withContext sp name base
+
+emitNativeProgram : {r : Row} -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Bool ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
+emitNativeProgram level ctx program printResult outDir debug =
+  let
+    identity = cacheTagEff
+    mods = ifaceModsWithoutClockEff ctx
+    cached = readNativeCachesEff ctx mods
+    fullChecks = False
+    dbgText = if debug then "1" else "0"
+    salt = "${identity}|${strFromInt (optLevelToInt level)}|debug=${dbgText}"
+  in case NativeModule.buildWithLevelCacheDebug level fullChecks salt cached program printResult debug of
+        NativeModel.NativeRejected err => pure $ ErrC $ nativeErrDiag err
+        NativeModel.NativeOk mod =>
+          let
+            files = NativeRender.renderFiles mod
+          in let
+            _ = writeNativeFiles outDir files
+            _ = writeNativeCachesEff ctx mods files mod.npUnitWrites
+          in (OkC (map firstOf files, entryCapabilityWarnings "native" program))
+
+-- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦
+-- 执行就 trap（不可用家族在 IR 校验阶段已被拒，这里是行级后备）。能力表与告警构造在
+-- `Compiler.Common.Capabilities`。
+entryCapabilityWarnings : String -> IrProgram -> List Diagnostic
+entryCapabilityWarnings target program =
+  case program.irProgUnit.irUnitEntry of
+    Nothing => []
+    Just entry => rowCapabilityWarnings target entry.irEntryRowTags
+
+-- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
+readNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod ->{FsOp, EnvOp | r} (List (String, NativeUnitCache))
+readNativeCachesEff ctx mods = mapMaybeEff (readNativeCacheOne ctx) mods
+
+-- | 读一个模块的 native 产物；缺失 / 损坏按没命中处理。
+readNativeCacheOne : {r : Row} -> PackageContext -> ClosureMod ->{FsOp, EnvOp | r} (Maybe (String, NativeUnitCache))
+readNativeCacheOne ctx m =
+  let
+    c = readNativeUnitEff ctx m
+  in (
+        case c of
+          Just u => Just (m.cmName, u)
+          Nothing => Nothing
+      )
+
+-- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
+writeNativeCachesEff : {r : Row} -> PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite ->{FsOp, EnvOp | r} Int
+writeNativeCachesEff _ _ _ [] = pure 0
+writeNativeCachesEff ctx mods files (w :: rest) =
+  case findModByName w.nuwModule mods of
+    Nothing => writeNativeCachesEff ctx mods files rest
+    Just m =>
+      case lookupPair (nativeFileOfKey w.nuwModule) files of
+        Nothing => writeNativeCachesEff ctx mods files rest
+        Just text =>
+          let
+            runtimeLines = concatMap NativeRender.renderFunc w.nuwRuntimeFuncs
+            _ =
+              writeNativeUnitEff
+                ctx
+                m
+                (NativeUnitCache w.nuwKey text w.nuwClosures w.nuwRefs runtimeLines)
+          in writeNativeCachesEff ctx mods files rest
+
+-- | 把后端文件集写到 `outDir`（父目录按需创建；路径是后端给的相对路径）。
+writeNativeFiles : {r : Row} -> String -> List (String, String) ->{FsOp, ProcessOp | r} Int
+writeNativeFiles _ [] = pure 0
+writeNativeFiles outDir (f :: rest) =
+  let
+    _ = ensureDirPath (parentOfPath "${outDir}/${firstOf f}")
+    _ = fsWriteFile "${outDir}/${firstOf f}" (secondOf f)
+  in writeNativeFiles outDir rest
+
+-- | 别名：`@ir@at` 标注的剥离入口（仍保留给只在语义层消费 IR 的调用方）。
+stripLocProgram : IrProgram -> IrProgram
+stripLocProgram = Compiler.Ir.Synthetic.stripRtLocsProgram

@@ -12,12 +12,12 @@ import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.String
 import Base.Data.Unit
-import Vunac.Common.Check
-import Vunac.Common.Diagnostic
-import Vunac.Frontend.Ast
-import Vunac.Frontend.DocComments
-import Vunac.Frontend.DocTypes
-import Vunac.Frontend.Parser
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
+import Compiler.Frontend.Ast
+import Compiler.Frontend.DocComments
+import Compiler.Frontend.DocTypes
+import Compiler.Frontend.Parser
 import Apps.Test.App.Matrix as Matrix
 import Test.Case as TCase
 

@@ -9,8 +9,8 @@ import Base.Data.Unit
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve
-import Vunac.Common.Check
-import Vunac.Common.Diagnostic
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
 import Apps.Test.App.Pipeline.Action as Action
 import Apps.Test.App.Pipeline.Diag as Diag
 import Apps.Test.App.Pipeline.Env as VEnv

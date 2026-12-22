@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# vunac-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
+# compiler-perf：编译器自身端到端基准（`sh bench/compiler.sh`）。
 #
 # 与 bench/run.sh 的分工：run.sh 测**生成程序运行时**（native vs 手写 C）；
 # 本脚本测**编译器/工具链自己的墙钟**（elab / build --emit-only）。
@@ -63,7 +63,7 @@ export TMPDIR=$WORK
 
 usage() {
   cat <<'EOF'
-usage: vunac-perf [options]
+usage: compiler-perf [options]
 
 在仓库根目录运行（需要 PATH 里的 vuna 或 --compiler）。
 
@@ -88,7 +88,7 @@ EOF
 }
 
 die() {
-  printf 'vunac-perf: %s\n' "$*" >&2
+  printf 'compiler-perf: %s\n' "$*" >&2
   exit 2
 }
 
@@ -215,7 +215,7 @@ measure() { # dir cmd...
     rc=0
     out=$(cd "$dir" && "$TIMESTAT" --timeout-ms "$TIMEOUT_MS" --log "$WORK/run.log" -- "$@") || rc=$?
     if [ "$rc" -ne 0 ]; then
-      printf 'vunac-perf: command failed (exit %s): %s\n' "$rc" "$*" >&2
+      printf 'compiler-perf: command failed (exit %s): %s\n' "$rc" "$*" >&2
       sed -n '1,10p' "$WORK/run.log" >&2 2>/dev/null || true
       return 1
     fi
@@ -227,7 +227,7 @@ measure() { # dir cmd...
     (cd "$dir" && "$@") || rc=$?
     t1=$(date +%s%3N)
     if [ "$rc" -ne 0 ]; then
-      printf 'vunac-perf: command failed (exit %s): %s\n' "$rc" "$*" >&2
+      printf 'compiler-perf: command failed (exit %s): %s\n' "$rc" "$*" >&2
       return 1
     fi
     printf '%s 0\n' $((t1 - t0))
@@ -255,7 +255,7 @@ run_once() {
       rc=0
       (cd "$ROOT" && "$VUNA_BIN" elab . >/dev/null 2>&1) || rc=$?
       [ "$rc" -eq 0 ] || {
-        printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
+        printf 'compiler-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
         return 1
       }
       measure "$ROOT" "$VUNA_BIN" elab .
@@ -272,7 +272,7 @@ run_once() {
       rc=0
       (cd "$ROOT" && "$VUNA_BIN" build --emit-only --out "$WORK/bwarm" packages/vuna >/dev/null 2>&1) || rc=$?
       [ "$rc" -eq 0 ] || {
-        printf 'vunac-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
+        printf 'compiler-perf: %s warmup failed (exit %s)\n' "$name" "$rc" >&2
         return 1
       }
       measure "$ROOT" "$VUNA_BIN" build --emit-only --out "$WORK/bwarm" packages/vuna

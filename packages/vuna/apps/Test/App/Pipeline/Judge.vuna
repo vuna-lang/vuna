@@ -13,8 +13,8 @@ import Base.Data.Unit
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve
-import Vunac.Common.Check
-import Vunac.Common.Diagnostic
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
 
 -- | case 超时断言。
 export withinBudgetExpectation : Int -> Int -> Int -> String -> TExpect.Expectation
