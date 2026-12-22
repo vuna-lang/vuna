@@ -18,6 +18,11 @@
 
 ## 0.1.0-alpha.24
 
+- **`Base.Data.Sort` 兼容门面**：排序实现已并入 `Base.Data.List`，但 0.1.0-alpha.23 锚点自带的
+  `Base.Data.List` 没有 `sortBy` / `mergeSort`，编译器源码暂时仍 `import Base.Data.Sort`。
+  移除条件：锚点升级到包含本次合并的版本后，把调用点改成 `Base.Data.List`，删除
+  `packages/base/lib/Base/Data/Sort.vuna` 与门面/manifest 中的 `Sort` 别名。验收：
+  `scripts/gate.sh local`、stage2 == stage3。
 - **`prim_effectHandleId` 的旧锚点 thunk 协议**（#1528）：0.1.0-alpha.23 锚点仍把
   `prim_effectHandleId` 的 `comp` 参数定义为 `u -> a` 并要求额外的 `u` 实参；当前
   `Base.Effect.Kernel` 以 `\_ => P.runMain comp` 与 `MkUnit` 包装，使同一份源码同时通过旧锚点
