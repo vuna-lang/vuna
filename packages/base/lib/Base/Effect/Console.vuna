@@ -1,4 +1,4 @@
--- | 一阶 console 效应：行标签是 `EffLabel ConsoleOp`，操作只有 `Print` / `EPrint`。
+-- | 一阶 console 效应：行标签是 `console`，操作只有 `Print` / `EPrint`。
 --
 -- 同一程序里可以同时安装多个 console handler（例如 "mock" = 收集器、"real" = 真实
 -- stdout/stderr），行里按实例名区分。真实 handler 直调 `@vuna@prim_eff_print` /
@@ -16,17 +16,17 @@ export effect console
   -- | 写 stderr（结果：仍返回 `Int`，`@vuna@prim_eff_eprint` 未做 Nat 归一化）。
   fun ePrint : String -> Int
 
--- | 通过命名实例发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `EffLabel ConsoleOp` 条目。
-export consolePrint : String ->{ConsoleOp} Nat
+-- | 通过命名实例发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `console` 条目。
+export consolePrint : String ->{console} Nat
 consolePrint s = print s
 
 -- | 通过命名实例 `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
-export consoleEprint : String ->{ConsoleOp} Int
+export consoleEprint : String ->{console} Int
 consoleEprint s = ePrint s
 
 -- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `Console n`。`(key, name)` 与对应的 send 匹配。
-export handleConsole : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel ConsoleOp) :: r} a ) ->{ | r} b
-handleConsole ret opH comp = handleEffectRaw (EffLabel ConsoleOp) "Base.Effect.Console.ConsoleOp" (effectId "Base.Effect.Console.ConsoleOp") ret opH comp
+export handleConsole : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> ( () ->{console | r} a ) ->{ | r} b
+handleConsole ret opH comp = handleEffectRaw (EffLabel console) "Base.Effect.Console.ConsoleOp" (effectId "Base.Effect.Console.ConsoleOp") ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出，用户拿不到）
@@ -56,18 +56,18 @@ consoleHostRet : {a : Type} -> a -> ( () ->{HostOp} a )
 consoleHostRet a = pure a
 
 -- | entry 宿主 handler：删掉 ConsoleOp 标签，答案带宿主行。
-handleConsoleHostHost : {a : Type} -> ( () ->{ | EffLabel ConsoleOp :: r} a ) ->{ | r} (( () ->{HostOp} a ))
+handleConsoleHostHost : {a : Type} -> ( () ->{console | r} a ) ->{ | r} (( () ->{HostOp} a ))
 handleConsoleHostHost comp =
-  handleEffectRaw (EffLabel ConsoleOp) "Base.Effect.Console.ConsoleOp" (effectId "Base.Effect.Console.ConsoleOp") consoleHostRet consoleOpHILib comp
+  handleEffectRaw (EffLabel console) "Base.Effect.Console.ConsoleOp" (effectId "Base.Effect.Console.ConsoleOp") consoleHostRet consoleOpHILib comp
 
 -- | entry 自动预装用：把行头 ConsoleOp 的 send 翻译成宿主 intrinsic，并把该标签删掉、
 -- 在结果行尾接上宿主行。
-runConsoleHost : {a : Type} -> ( () ->{ | EffLabel ConsoleOp :: r} a ) ->{ | rowExtend r [HostOp]} a
+runConsoleHost : {a : Type} -> ( () ->{console | r} a ) ->{ | rowExtend r [HostOp]} a
 runConsoleHost comp = runMain (runMain (handleConsoleHostHost comp))
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `() ->{}`。
 -- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
-export runConsoleIn : {a : Type} -> ( () ->{ | EffLabel ConsoleOp :: r} a ) ->{ | r} a
+export runConsoleIn : {a : Type} -> ( () ->{console | r} a ) ->{ | r} a
 runConsoleIn comp =
   let
     inner = handleConsoleHostHost comp

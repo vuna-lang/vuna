@@ -2,7 +2,7 @@ import Base
 import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
-main : () ->{ConsoleOp} Int
+main : () ->{EffConsole.console} Int
 main () =
   let
     _ = consolePrint (strFromInt (1 + 2 * 3) ++ "\n")

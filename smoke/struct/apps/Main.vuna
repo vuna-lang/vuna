@@ -14,7 +14,7 @@ s1 = { a = True, x = 7 }
 s2 : ({ x : Int, y : Int })
 s2 = { x = 10, y = 20 }
 
-main : () ->{ConsoleOp} Int
+main : () ->{EffConsole.console} Int
 main () =
   let
     q = narrow s2

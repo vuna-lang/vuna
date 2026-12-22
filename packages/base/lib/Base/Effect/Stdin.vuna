@@ -1,4 +1,4 @@
--- | 一阶标准输入效应：标签 `StdinOp` 是命名实例，操作 `ReadLine`（读一行）与 `ReadBytes`（最多读 n 字节，n 是度量 → `Nat`）。
+-- | 一阶标准输入效应：标签 `stdin` 是命名实例，操作 `ReadLine`（读一行）与 `ReadBytes`（最多读 n 字节，n 是度量 → `Nat`）。
 --
 -- 两者在 EOF 时给 `Nothing`，不把 EOF 与空串混成一个值（空行是 `Just ""`）。真实 handler
 -- 直调 `@vuna@prim_eff_*`，EOF 由宿主状态槽区分。
@@ -19,16 +19,16 @@ export effect stdin
   fun readBytes : Nat -> Maybe String
 
 -- | 通过命名实例读一行；EOF 给 `Nothing`（空行是 `Just ""`）。
-export stdinReadLine : () ->{StdinOp} (Maybe String)
+export stdinReadLine : () ->{stdin} (Maybe String)
 stdinReadLine = readLine
 
 -- | 通过命名实例最多读 `k` 个字节；有数据就立即返回（可能少于 k），EOF 给 `Nothing`。
-export stdinReadBytes : Nat ->{StdinOp} (Maybe String)
+export stdinReadBytes : Nat ->{stdin} (Maybe String)
 stdinReadBytes k = readBytes k
 
--- | 一阶 handler：结果行删除 `StdinOp`。
-export handleStdin : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel StdinOp) :: r} a ) ->{ | r} b
-handleStdin ret opH comp = handleEffectRaw (EffLabel StdinOp) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") ret opH comp
+-- | 一阶 handler：结果行删除 `stdin`。
+export handleStdin : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (i -> b) -> b) -> ( () ->{stdin | r} a ) ->{ | r} b
+handleStdin ret opH comp = handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -36,7 +36,7 @@ handleStdin ret opH comp = handleEffectRaw (EffLabel StdinOp) "Base.Effect.Stdin
 stdinStatusAfterString : String ->{HostOp} Int
 stdinStatusAfterString s = if strLength s >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
 
--- | 带 `StdinOp` 行的 op 解释：宿主原语读入后按状态槽区分 EOF，再写穿继续（answer 行是宿主行 `[HostOp]`）。
+-- | 带 `stdin` 行的 op 解释：宿主原语读入后按状态槽区分 EOF，再写穿继续（answer 行是宿主行 `[HostOp]`）。
 stdinOpHIOHost : {a : Type} -> (i : Type) -> (o : StdinOp i) -> (i ->{HostOp} a) ->{HostOp} a
 stdinOpHIOHost i op k =
   case op of
@@ -54,11 +54,11 @@ stdinOpHIOHost i op k =
 stdinHostRet : {a : Type} -> a -> ( () ->{HostOp} a )
 stdinHostRet a = pure a
 
--- | 带行的宿主 handler：删掉 `StdinOp`，answer 是 `() ->{HostOp} a`（不导出）。
-handleStdinHostHost : {a : Type} -> ( () ->{ | EffLabel StdinOp :: r} a ) ->{ | r} (( () ->{HostOp} a ))
+-- | 带行的宿主 handler：删掉 `stdin`，answer 是 `() ->{HostOp} a`（不导出）。
+handleStdinHostHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | r} (( () ->{HostOp} a ))
 handleStdinHostHost comp =
-  handleEffectRaw (EffLabel StdinOp) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") stdinHostRet stdinOpHIOHost comp
+  handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") stdinHostRet stdinOpHIOHost comp
 
--- | entry 自动预装用（泛化 r）：把行头 `StdinOp` 的 send 翻译成宿主 intrinsic。
-runStdinHost : {a : Type} -> ( () ->{ | EffLabel StdinOp :: r} a ) ->{ | rowExtend r [HostOp]} a
+-- | entry 自动预装用（泛化 r）：把行头 `stdin` 的 send 翻译成宿主 intrinsic。
+runStdinHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | rowExtend r [HostOp]} a
 runStdinHost comp = runMain (runMain (handleStdinHostHost comp))
