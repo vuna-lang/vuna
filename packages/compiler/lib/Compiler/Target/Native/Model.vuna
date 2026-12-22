@@ -13,7 +13,7 @@
 
 import Base
 import Base.Data.Bool as Bool
-import Base.Data.Fin as Fin
+import Base.Data.Nat as Nat
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -194,7 +194,7 @@ slotIdOf sid = natToInt (finToNat (slotIdFin sid))
 
 -- | 从当前槽计数发下一个槽句柄与新的槽计数；新句柄的界是 `n + 1`，下标是最后一个。
 export freshSlotId : Nat -> (SlotId, Nat)
-freshSlotId n = (MkSlotId (Succ n) (Fin.finLast n), Succ n)
+freshSlotId n = (MkSlotId (Succ n) (Nat.finLast n), Succ n)
 
 -- | 控制流标签句柄：构造子不导出。发射器局部标签由 `newLabel` 发出；手写固定布局与
 --   外部符号标签经 `rawLabel` 边界进入。
@@ -293,7 +293,7 @@ export data MemRef(..) : Type where
 
 -- | 手写固定布局的裸槽边界：把非负槽序号装进自带 `Fin` 证明的槽句柄（界 = 序号 + 1）。
 export rawSlot : Nat -> MemRef
-rawSlot n = RawSlotRef (MkSlotId (Succ n) (Fin.finLast n))
+rawSlot n = RawSlotRef (MkSlotId (Succ n) (Nat.finLast n))
 
 -- | 操作数：寄存器 / 立即数 / 内存 / 索引寻址 / `rip` 相对。
 export data Operand(..) : Type where

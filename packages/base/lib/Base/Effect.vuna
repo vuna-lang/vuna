@@ -5,7 +5,6 @@
 export module Base.Effect.Kernel as Kernel
 export module Base.Effect.Host as Host
 export module Base.Effect.MutOp as MutOp
-export module Base.Effect.Cursor as Cursor
 export module Base.Effect.Fs as Fs
 export module Base.Effect.Console as Console
 export module Base.Effect.Clock as Clock

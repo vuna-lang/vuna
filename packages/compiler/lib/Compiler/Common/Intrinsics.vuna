@@ -789,7 +789,7 @@ natZeroCtor = langItemText LiNatZeroCtor
 export natSuccCtor : String
 natSuccCtor = langItemText LiNatSuccCtor
 
--- | Fin 的完整符号身份（`Base.Data.Fin.Fin`）；和 Nat 一样运行时表示固定为
+-- | Fin 的完整符号身份（`Prelude.Fin`）；和 Nat 一样运行时表示固定为
 -- 机器整数（FZero=0、FSucc n=n+1 饱和），所以**不生成**变体类型。
 export finTypeName : String
 finTypeName = langItemText LiFinTypeName

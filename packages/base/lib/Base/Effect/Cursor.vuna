@@ -1,2 +1,0 @@
--- | 兼容门面：游标实现已合并进 [Base.Effect.Fs]。
-export import Base.Effect.Fs (Cursor(..), cursorOfState, next, mapC, ofList, takeC, foldC)
