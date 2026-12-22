@@ -27,7 +27,7 @@ import Compiler.Core.Conv
 import Compiler.Elab.Meta
 import Compiler.Elab.Types
 
-export newtype CachedProgram(..) where
+export record CachedProgram(..) where
   cachedDatas : List DtData
   cachedDefs : List DtDef
   cachedGlobals : List (String, Term)

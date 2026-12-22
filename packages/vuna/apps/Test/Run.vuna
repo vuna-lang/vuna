@@ -62,10 +62,10 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.Tty as EffTty
 import Base.Effect.TestRow
-import Base.Data.Sort
+import Base.Data.List
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。
-newtype CmdResult where
+record CmdResult where
   -- | 退出码。
   cmdCode : Int
   -- | stdout（合并输出模式下 stderr 也在这里）。
@@ -1048,11 +1048,11 @@ mkDriverEnv : Env -> String -> TEnv.Env
 mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
 
 -- | 内部：执行 discovery 给的 case body。
-caseBody : Env -> Case ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
+caseBody : Env -> Case ->{HostOp, TEnv.TestEnv} Unit
 caseBody env c = c.caseBodyOf env
 
 -- | 内部：`--repeat` 的 case body：按次数顺序跑，并记录每轮耗时。
-repeatBody : Env -> Case ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
+repeatBody : Env -> Case ->{HostOp, TEnv.TestEnv} Unit
 repeatBody env c =
   let
     durations = runRepeated env c env.envRepeat 0 []
@@ -1064,7 +1064,7 @@ repeatBody env c =
       ("runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=0")
 
 -- | 内部：逐轮执行并收集毫秒耗时。
-runRepeated : Env -> Case -> Int -> Int -> List Int ->{TEnv.TestActionOp, TEnv.TestEnv} (List Int)
+runRepeated : Env -> Case -> Int -> Int -> List Int ->{HostOp, TEnv.TestEnv} (List Int)
 runRepeated env c fuel i acc =
   if fuel <= 0 then
     pure (reverse acc)

@@ -23,7 +23,7 @@ export data Status(..) : Type where
   Skipped : Status
 
 -- | 一个 case 的结果。
-export newtype CaseResult where
+export record CaseResult where
   -- | case 名。
   resultName : String
   -- | 终态。
@@ -34,7 +34,7 @@ export newtype CaseResult where
   resultMs : Int
 
 -- | 一次运行的汇总。
-export newtype Summary where
+export record Summary where
   -- | case 总数。
   summaryTotal : Int
   -- | 失败数。
@@ -116,7 +116,7 @@ errorEvents (e :: rest) =
     errorEvents rest
 
 -- | `--repeat` 的抖动字段（从 bundle 的 `jitter` 事件解析；没有则按单次运行）。
-export newtype JitterFields where
+export record JitterFields where
   -- | 运行次数。
   jfRuns : Int
   -- | 最短耗时（毫秒）。

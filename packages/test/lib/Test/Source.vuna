@@ -9,7 +9,7 @@ import Test.Case
 import Test.Project
 
 -- | 一个测试来源。
-export newtype Source where
+export record Source where
   -- | 来源标签（出现在诊断与报告标题里）。
   sourceLabel : String
   -- | 来源根（发现时的起点；路径锚点迁移只影响发现器，不影响 Driver）。

@@ -32,7 +32,7 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
 -- | 进程内精化会话：依赖接口、包目录与两条路径的 termAux 缓存。
-export newtype Session where
+export record Session where
   -- | 接口镜像根（`${envTmp}/iface`；空 = 不镜像，读源码旁）。
   sesRoot : String
   -- | 当前依赖接口的包目录（base 绝对路径；空 = 尚未建立）。
@@ -50,14 +50,14 @@ sessionNew ifaceRoot = Session ifaceRoot "" [] Nothing Nothing
 
 -- | check 结果样本：`csErr = Just e` 表示精化失败；否则 `csDiags` 是完整诊断表
 -- （含 warning；`--json` 写进 `.diag.json` 的就是这一份）。
-export newtype CheckSample where
+export record CheckSample where
   -- | 精化失败时的诊断（`Nothing` = 成功）。
   csErr : Maybe Diagnostic
   -- | 完整诊断表（含 warning）。
   csDiags : List Diagnostic
 
 -- | interp 结果样本：`esErr = Just e` 表示精化失败；否则 `esText` 是求值展示文本。
-export newtype EvalSample where
+export record EvalSample where
   -- | 精化失败时的诊断（`Nothing` = 成功）。
   esErr : Maybe Diagnostic
   -- | 求值展示文本。

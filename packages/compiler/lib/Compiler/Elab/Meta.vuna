@@ -634,7 +634,7 @@ ctorGlobals [] = []
 ctorGlobals (c :: rest) = (dtCtorName c, dtCtorType c) :: ctorGlobals rest
 
 -- 一个 data 头的两阶段精化结果：族名、完整 kind、参数个数。
-export newtype DataHead(..) where
+export record DataHead(..) where
   dataHeadName : String
   dataHeadKind : Term
   dataHeadArity : Int

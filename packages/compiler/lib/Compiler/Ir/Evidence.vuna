@@ -83,7 +83,6 @@ isPureRtSym (RtC s) =
   in not (startsWith "@vuna@" t)
     && not (startsWith "@ir@" t)
     && t /= "prim_effectPerformId"
-    && t /= "prim_effectHandleId"
     && t /= "prim_effectHandleIdAction"
     && t /= "effectId"
     && t /= "prim_fail"
@@ -145,14 +144,14 @@ collectFieldBinders excluded (p :: rest) =
 -- ---------------------------------------------------------------
 -- 子句提取
 -- ---------------------------------------------------------------
-newtype EvidenceClause where
+record EvidenceClause where
   ecFam : String
   ecCtor : String
   ecBinders : List IrBinder
   ecExpr : Ir
   ecCaptures : List IrBinder
 
-newtype HandlerPlan where
+record HandlerPlan where
   hpKey : String
   hpClauses : List EvidenceClause
   hpCaptures : List IrBinder
@@ -780,26 +779,20 @@ lookupClause fam ctor (c :: rest) =
 -- ---------------------------------------------------------------
 -- perform 改写
 -- ---------------------------------------------------------------
-newtype PerformArgs where
+record PerformArgs where
   paKey : Ir
   paOp : Ir
   paTrail : List Ir
 
 -- | 识别 perform 原语的运行时实参前缀，并保留其后的尾随应用（动作 thunk 的强制
 -- 求值 `... ()` 等）。运行时前缀只含擦除后的实参：默认/带 tag 实例都按
--- key、keyId、op 排列；`sendEffect` 与旧的 `performEffectLabel` 没有 keyId。
+-- key、keyId、op 排列。
 performArgsOf : String -> List Ir -> Maybe PerformArgs
 performArgsOf name args =
   if name == "Base.Effect.Kernel.performEffect"
-    || name == "Base.Effect.Kernel.performEffectTagged"
-    || name == "Base.Effect.Kernel.sendEffectId" then
+    || name == "Base.Effect.Kernel.performEffectTagged" then
     case args of
       k :: _id :: o :: trail => Just (PerformArgs k o trail)
-      _ => Nothing
-  else if name == "Base.Effect.Kernel.sendEffect"
-    || name == "Base.Effect.Kernel.performEffectLabel" then
-    case args of
-      k :: o :: trail => Just (PerformArgs k o trail)
       _ => Nothing
   else
     Nothing
@@ -1429,7 +1422,7 @@ refsUnsafe key defs fuel visited names =
 -- ---------------------------------------------------------------
 -- 目标 clone
 -- ---------------------------------------------------------------
-newtype EvSpineArg where
+record EvSpineArg where
   esaTy : Maybe (IrTy, IrTy)
   esaVal : Ir
 
@@ -1464,11 +1457,11 @@ directCallOf defs comp =
         Nothing => Nothing
     _ => Nothing
 
-newtype Specialized where
+record Specialized where
   spIr : Ir
   spClones : List IrDef
 
-newtype EvCtx where
+record EvCtx where
   evCtxDefs : List IrDef
   evCtxSelf : String
   evCtxBody : Ir
@@ -1477,7 +1470,7 @@ newtype EvCtx where
 
 -- | 只做透传、体内包含 handler 安装的包装层（如 `runConsoleHost` / `tryWith`）：
 --   调用点原地展开后，handler 安装点露出具体的 `comp`，后续静态绑定照常生效。
-newtype EvWrapper where
+record EvWrapper where
   ewName : String
   ewParams : List IrBinder
   ewBody : Ir
@@ -1571,7 +1564,7 @@ extendCloneBody ar caps body =
       _ => Nothing
 
 -- | 单个 handler site 内的递归克隆状态：已占用名字、原定义 → clone 映射、待输出 clone。
-newtype EvidenceSpecState where
+record EvidenceSpecState where
   essUsed : List String
   essMemo : List (String, String)
   essClones : List IrDef
@@ -2265,7 +2258,7 @@ tryLocalHandler defs used selfName selfBody plan comp =
 -- ---------------------------------------------------------------
 -- handler 调用识别
 -- ---------------------------------------------------------------
-newtype HandlerCall where
+record HandlerCall where
   hcKey : Ir
   hcComp : Ir
   hcRet : Ir
@@ -2279,8 +2272,7 @@ handlerCallOf name args =
     case args of
       key :: _kid :: comp :: ret :: opH :: trail => Just (HandlerCall key comp ret opH trail)
       _ => Nothing
-  else if name == "Base.Effect.Kernel.handleEffectRaw"
-    || name == "Base.Effect.Kernel.handleEffectAtId" then
+  else if name == "Base.Effect.Kernel.handleEffectRaw" then
     case args of
       key :: _kid :: ret :: opH :: comp :: trail => Just (HandlerCall key comp ret opH trail)
       _ => Nothing
@@ -2625,32 +2617,32 @@ trySpecializeHandler ctx used e =
 -- ---------------------------------------------------------------
 -- 遍历与克隆收集
 -- ---------------------------------------------------------------
-newtype EvT where
+record EvT where
   evIr : Ir
   evClones : List IrDef
   evUsed : List String
 
-newtype EvIrListT where
+record EvIrListT where
   evlIrs : List Ir
   evlClones : List IrDef
   evlUsed : List String
 
-newtype EvFieldT where
+record EvFieldT where
   evfFields : List (String, Ir)
   evfClones : List IrDef
   evfUsed : List String
 
-newtype EvAltT where
+record EvAltT where
   evaAlts : List IrAlt
   evaClones : List IrDef
   evaUsed : List String
 
-newtype EvAltMT where
+record EvAltMT where
   evamAlt : Maybe IrAlt
   evamClones : List IrDef
   evamUsed : List String
 
-newtype EvDefsT where
+record EvDefsT where
   evdDefs : List IrDef
   evdUsed : List String
 
@@ -2907,7 +2899,7 @@ rebuildGroups origNames newDefs clones groups =
 -- | 入口宿主 handler 物化成普通定义：把入口的 `runMain (h main)` 写成 IR，
 --   后续 Evidence / DirectEffect 才能看见 handler 安装点与具体 `comp`。只处理单个
 --   宿主 handler 的入口（多 handler 链保持原入口路径，逐层语义由 direct lowering 处理）。
-newtype EntryMat where
+record EntryMat where
   emEntry : Maybe IrEntry
   emGroup : Maybe IrGroup
 

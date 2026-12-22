@@ -18,7 +18,6 @@ import Compiler.Common.SkipDir
 import Compiler.Frontend.Manifest
 import Compiler.Common.Hash
 import Base.Data.List as List
-import Base.Data.Sort as Sort
 import Base.Data.String as String
 import Base.Effect.Fs as EffFs
 

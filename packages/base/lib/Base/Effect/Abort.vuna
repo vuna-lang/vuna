@@ -11,5 +11,5 @@ export data AbortOp e a(..) : Type where
   Abort : e -> AbortOp e a
 
 -- | 通用 per-op handler 记录（与 `effect` 生成的记录同形）。
-export newtype AbortOpHandler e a b where
+export record AbortOpHandler e a b where
   onAbortOpAbort : e -> (a -> b) -> b

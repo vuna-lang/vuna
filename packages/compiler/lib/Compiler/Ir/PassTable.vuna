@@ -63,7 +63,7 @@ optLevelOfInt _ = Nothing
 
 -- | 预算与阈值的唯一真源（原先散落在 `Native.Inline` / `Native.Specialize`）。
 --   `ocLevel` 只用于展示 / 测试；预算字段由级别选择。
-export newtype OptConfig(..) where
+export record OptConfig(..) where
   ocLevel : OptLevel
   ocInlineSize : Int
   ocScalarInlineSize : Int
@@ -82,7 +82,7 @@ defaultOptConfig = OptConfig Opt2 16 64 600 128 32 8 64 4
 
 -- | 一个优化步骤的元数据。`psCheckBefore` / `psCheckAfter` / `psDump` 是给驱动的声明，
 -- 不把函数放进记录（不同层的返回类型不同，记录保持可比较、可测试的纯数据）。
-export newtype PassSpec(..) where
+export record PassSpec(..) where
   psName : String
   psLayer : String
   psKind : String

@@ -57,7 +57,7 @@ export data TriviaKind(..) : Type where
   TrivBlockComment : TriviaKind
 
 -- | 一段 trivia：种类 + 源码原文 + span。
-export newtype Trivia(..) where
+export record Trivia(..) where
   -- | trivia 的种类。
   triviaKind : TriviaKind
   -- | 该 trivia 在源码里的原始文本（逐字节）。
@@ -66,7 +66,7 @@ export newtype Trivia(..) where
   triviaSpan : Span
 
 -- | 一个 CST token：形态 tag + 源码原文 + span + 前置 trivia。
-export newtype CstToken(..) where
+export record CstToken(..) where
   -- | token 形态：`ident` / `kw` / `int` / `float` / `str` / `tmpl` / `sym` / `eof`。
   cstTag : String
   -- | 该 token 在源码里的原始文本（逐字节）。
@@ -81,7 +81,7 @@ export newtype CstToken(..) where
 -- ---------------------------------------------------------------
 -- | 位置 + 字节偏移。token 与注释在源码里单向排列，所以游标只前进不后退：
 -- 整份文件的所有偏移由一次前向扫描算出（O(bytes)），不需要行表。
-newtype LineCur where
+record LineCur where
   lcOff : Int
   lcLine : Int
   lcCol : Int
@@ -152,7 +152,7 @@ tokTag TEof = "eof"
 -- trivia 切分
 -- ---------------------------------------------------------------
 -- | 注释的预计算区间：`tcommStart` 含首字符，`tcommEnd` 是尾后偏移。
-newtype TrivComment where
+record TrivComment where
   tcommKind : CKind
   tcommSpan : Span
   tcommStart : Int
@@ -342,7 +342,7 @@ export data CstKind(..) : Type where
   CstMacroKind : CstKind
 
 -- | 表面形状（「怎么写」而不是「是什么」）。挂在产生它的分支节点上。
-export newtype CstSurface(..) where
+export record CstSurface(..) where
   -- | 源码里包着这个表达式的括号层数（`(e)` = 1，`((e))` = 2）。
   cstParenDepth : Int
   -- | 这一层是不是**反引号写法**的中缀链步（``a `f` b``）。
@@ -473,7 +473,7 @@ export data NodeEvent(..) : Type where
   EvClose : Int -> NodeEvent
 
 -- | 建树时的打开帧：kind + id + 起点 span + children（逆序累积）+ 语义载荷。
-newtype NestFrame where
+record NestFrame where
   nfKind : CstKind
   nfId : Int
   nfStart : Span
@@ -666,7 +666,7 @@ lookupHoleTrees nid ((k, trees) :: rest) = if k == nid then Just trees else look
 -- 只读事实作为**派生投影**保留下来；它们不是第二个源：从树派生走 `fixityFactsOf`，
 -- 加载路径不建主树，直接从 parser 的三张表派生（`fixityFactsOfParts`）。
 -- 模板 `"""` 不在这里：只有 Fmt 需要，而 Fmt 有树。
-export newtype FixityFacts(..) where
+export record FixityFacts(..) where
   ffParens : HashMap Int Int
   ffBackticks : List (Int, Bool)
   ffSections : List (Int, SectionShape)
@@ -712,7 +712,7 @@ lookupInterp : Int -> List (Int, Bool) -> Bool
 lookupInterp off [] = False
 lookupInterp off (p :: rest) = if firstOf p == off then secondOf p else lookupInterp off rest
 
-newtype FactEntries where
+record FactEntries where
   feParens : List (Int, Int)
   feBackticks : List (Int, Bool)
   feSections : List (Int, SectionShape)
@@ -759,7 +759,7 @@ fixityFactsOfParts parens backticks sections holeRoots =
 --
 -- 与 `CstIndex` 同值，但不留节点本身：只需要这四项的消费者（格式化器、语义标注）不必为
 -- 「事实挂在节点字段上」付一棵树的代价。空表用 `-1` 哨兵钉住键类型，见 `emptyParenTable`。
-export newtype SurfaceIndex(..) where
+export record SurfaceIndex(..) where
   siParens : HashMap Int Int
   siBackticks : List (Int, Bool)
   siSections : List (Int, SectionShape)
@@ -802,7 +802,7 @@ nodeTableAt fuel node =
 
 
 
-newtype IndexAcc where
+record IndexAcc where
   iaById : List (Int, CstNode)
   iaBySpan : List (Int, CstNode)
 
@@ -884,7 +884,7 @@ export data SectionShape(..) : Type where
 -- `总层数 = 包装层数 + 相邻括号层数` 计算；`structD` 只沿包装链累加，相邻层数不传给父节点。
 -- | 派生用的帧：只记括号判定需要的量（种类 / id / 起点 token 下标 / 首尾邻居 token /
 -- 直接子节点个数与唯一子节点的包装层数），不收集 children。
-newtype ParenFrame where
+record ParenFrame where
   pfKind : CstKind
   pfId : Int
   pfOpen : Int

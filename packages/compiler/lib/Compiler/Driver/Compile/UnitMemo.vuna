@@ -30,7 +30,7 @@ export memoPayloadFactor : Int
 memoPayloadFactor = 4
 
 -- | 一条会话条目：解码后的单元、估算字节与淘汰元数据。
-export newtype MemoEntry(..) where
+export record MemoEntry(..) where
   meUnit : ElabUnit
   meBytes : Int
   mePin : Int
@@ -42,13 +42,13 @@ export newtype MemoEntry(..) where
   meReleased : Bool
 
 -- | 一次安全点上的淘汰计数（按原因分开，供观测与测试）。
-export newtype MemoEvicts(..) where
+export record MemoEvicts(..) where
   evLastDependent : Int
   evBudget : Int
   evGeneration : Int
 
 -- | 会话级精化单元表与会话状态。
-export newtype UnitMemo(..) where
+export record UnitMemo(..) where
   umEntries : HashMap.HashMap Int MemoEntry
   umBytes : Int
   umBudget : Int

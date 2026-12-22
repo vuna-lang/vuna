@@ -51,7 +51,7 @@ dtDefSpan (DtAxiom name ty span) = span
 
 -- 一个构造子。telescope 是「族参数 + 字段」的完整 binder 表（名字 / 擦除标志），
 -- 类型项是闭合的（`{n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a` 形态）。
-export newtype DtCtor(..) where
+export record DtCtor(..) where
   dtCtorName : String
   dtCtorFamily : String
   dtCtorTelescope : List (String, Rig)
@@ -61,7 +61,7 @@ export newtype DtCtor(..) where
 -- | 一条 record 字段的 Core 元数据（名字 / 声明序号 / 字段类型）。
 -- `dtFieldType` 处在构造子 telescope 的上下文里：族参数 + 前序字段（与 `DtCtor` 的
 -- 字段域一致）。投影/选择器用 `recordFieldTypeAt` 按前序字段的投影值实例化。
-export newtype DtFieldMeta(..) where
+export record DtFieldMeta(..) where
   dtFieldName : String
   dtFieldIndex : Int
   dtFieldType : Term
@@ -102,7 +102,7 @@ export data DtDataShape(..) : Type where
   DtDataRecord : List DtFieldMeta -> DtCtor -> DtDataShape
 
 -- 一个归纳族（索引族）。params 来自 kind 的 Pi binder（域是宇宙的擦除）。
-export newtype DtData(..) where
+export record DtData(..) where
   dtDataName : String
   dtDataParams : List (String, Rig)
   dtDataShape : DtDataShape
@@ -143,7 +143,7 @@ dtDataIsRecord d =
 
 -- 一个洞的目标。编号、位置、目标类型（level 形态）、绑定时上下文快照。
 -- `dtGoalName` 是洞的显示名（`_` = 匿名 → `""`；`?name` → `"?name"`）。
-export newtype DtGoal(..) where
+export record DtGoal(..) where
   dtGoalMeta : Int
   dtGoalSpan : Span
   dtGoalType : Value
@@ -154,7 +154,7 @@ export newtype DtGoal(..) where
 -- `dtLocalBindSpan` 是 binder 名的源码位置（`as` 模式用整个模式 span），
 -- `dtLocalBindCtx` 是绑定点的上下文快照（最新在前，含该 binder 自己），
 -- `dtLocalBindType` 在这个上下文的深度下引用其余 binder。
-export newtype DtLocalBind(..) where
+export record DtLocalBind(..) where
   dtLocalBindName : String
   dtLocalBindSpan : Span
   dtLocalBindType : Term
@@ -167,7 +167,7 @@ export data DtSplit(..) : Type where
   DtSplitRecord : List String -> DtSplit
 
 -- 接口（class）声明。参数名表、父类字典域、方法（名字 + 完整投影类型项）。
-export newtype DtClass(..) where
+export record DtClass(..) where
   dtClassName : String
   dtClassParams : List String
   -- 直接父类字典域（在类参数 telescope 下）；字典构造子的前几个字段，顺序即字段序。
@@ -180,7 +180,7 @@ export newtype DtClass(..) where
 -- 已注册实例：定义名 + 实例头类型项（`Show Int` 这类闭合项）+ 是否命名实例。
 -- `as name` 的命名实例**不参与**自动实例搜索（只能 `@name` 选中，与 HM 一致），
 -- 否则 `instance Pretty Color` 与 `instance Pretty Color as fancy` 会撞成歧义。
-export newtype DtInst(..) where
+export record DtInst(..) where
   -- | 显示名（诊断 / 候选列表；类短名 + head 名，见 `Elab.InstName.instanceName`）。
   dtInstName : String
   -- | codegen 的字典符号（完整类名 + head 名，见 `instanceSymbol`）。
@@ -212,7 +212,7 @@ flattenTaggedApp _ = Nothing
 -- 语义真相始终是 `instsList`。字段与构造器不导出：外部只能经 `instStoreEmpty` /
 -- `instStoreOf` / `instStorePush` 维护，经 `ecInsts`（全表）/ `ecInstsFamily`（族桶）读。
 -- | 实例登记表：按登记序排列的权威实例列表，加上按实例头族名（`Dict_<类>`）分桶的派生索引。
-export newtype InstStore where
+export record InstStore where
   instsList : List DtInst
   instsByFamily : HashMap String (List DtInst)
 
@@ -261,7 +261,7 @@ instStoreFamily store fam =
 -- 统一约束存储。`Constraint` 是延迟的字典目标，带稳定 id、延迟点 span 与创建深度
 -- （诊断/作用域检查用；由延迟点填）。
 -- | 一条延迟约束：稳定 id、待解元变量、目标域值、延迟点 span 与创建深度。
-export newtype Constraint(..) where
+export record Constraint(..) where
   conId : Int
   conMeta : Int
   conDom : Value
@@ -270,7 +270,7 @@ export newtype Constraint(..) where
 
 -- | 开行结构投影的偏移证据目标：ogLift=True 是函数体投影待提升成隐式参数；
 -- ogLift=False 是调用点隐式参数待按目标显式实参的闭行算常量偏移。
-export newtype OffsetGoal where
+export record OffsetGoal where
   ogMeta : Int
   ogLabel : String
   ogTargetName : String
@@ -279,28 +279,28 @@ export newtype OffsetGoal where
   ogSpan : Maybe Span
 
 -- | 待处理约束的 FIFO 队列：从表头取、未解目标追加到表尾；入队顺序即求解顺序。
-export newtype PendQueue where
+export record PendQueue where
   pqItems : Queue Constraint
 
 -- | 约束 id 分配器：`iaNext` 是下一条约束的 id，只在入队时推进，分配过的 id 不复用。
-export newtype IdAlloc where
+export record IdAlloc where
   iaNext : Int
 
 -- | 重试表：conId ↦ 上次尝试时的解表长度（epoch）。只有解表增长才值得重试；
 -- 没有进展的目标在 program-level 每轮被跳过（仍留在 pending 里，供定义收尾 lift 用）。
 -- 按 id 索引（Hash），否则记录随尝试次数增长后每次查表都要线性扫。
-export newtype RetryTbl where
+export record RetryTbl where
   rtTried : HashMap Int Int
 
 -- | 上一轮收敛结束时的快照：下一 id 与解表数。两者都没变时整轮必然空转，直接跳过。
-export newtype PassMarker where
+export record PassMarker where
   pmNext : Int
   pmSols : Int
 
 -- | 统一约束存储：待处理队列 / id 分配 / 重试表 / 空转快照各有一个子记录。
 -- 子记录的构造与更新只经本模块的入口（`pending*`、`ecAddConstraint`、`ecRecordTried`、
 -- `ecPutPassMarker`）；调用点不做跨状态的 record-update。
-export newtype ConstraintStore where
+export record ConstraintStore where
   csPending : PendQueue
   csIds : IdAlloc
   csRetry : RetryTbl
@@ -386,7 +386,7 @@ csEmpty =
 --     `ecPutCtorTbl` 只做整表替换，不维护「是否完整」这类派生状态。
 -- 解表同样是「列表 + 索引」：`ecSols` 保留权威顺序，`ecSolTbl` 是它的 O(1) 索引。
 -- 两者只在 `ecPutSols` 一处原子更新；条目数直接取索引的 HashMap 计数，不另存一份。
-export newtype Ec(..) where
+export record Ec(..) where
   ecNext : Int
   ecSols : List (Int, Value)
   ecDefsRev : List (String, Term)
@@ -931,7 +931,7 @@ datasHaveLinear (d :: rest) = dtDataLinear d || datasHaveLinear rest
 -- refinements 是索引精化：level ↦ Value（level 形态，可提到更新的 binder，无需 de Bruijn
 -- 搬运）。代入后的求值环境在精化/绑定点算一次（`ctxEnvRF`，`CtxEnvRefined`），取用侧
 -- O(1) —— 分支里每次类型求值都重建一遍整个环境的话，代价是 O(深度 × 类型尺寸)，实测是热路径。
-export newtype Ctx(..) where
+export record Ctx(..) where
   ctxItems : List (String, Term)
   ctxEnvF : List Value
   ctxRefVals : List (Int, Value)
@@ -1098,7 +1098,7 @@ forceVal ec v = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
 -- 还带上收尾时的 globals / 实例表 / 类表 / 元变量游标——REPL 的表达式求值要在
 -- 与程序相同的环境里精化一条表达式（`dtEvalExprIn`），这些状态不属于「定义」但对
 -- 精化是必需的。
-export newtype DtProgram(..) where
+export record DtProgram(..) where
   dtProgDatas : List DtData
   dtProgDefs : List DtDef
   dtProgGoals : List DtGoal

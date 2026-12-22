@@ -15,7 +15,7 @@ import Compiler.Elab.Termination.Measure
 import Compiler.Elab.Termination.Visit
 import Compiler.Frontend.AstWeight
 
-newtype ScEdge where
+record ScEdge where
   edgeFrom : Int
   edgeTo : Int
   scStrictEdge : Bool

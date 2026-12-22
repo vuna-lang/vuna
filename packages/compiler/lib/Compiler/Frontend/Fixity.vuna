@@ -26,7 +26,7 @@ import Compiler.Common.ErrorCatalog.Resolve
 import Base.Container.HashMap as HashMap
 
 -- 重排上下文：fixity 表 + 从树派生的表面事实（括号边界按节点 id 查）。
-export newtype FixityTable where
+export record FixityTable where
   renameMode : Bool
   fixityDecls : List FixityDecl
   fixFacts : FixityFacts
@@ -91,7 +91,7 @@ lookupFixity t op =
     Nothing => Nothing
 
 -- 链元素：运算符名、是否反引号写法（未声明时按 9 左结合）、右操作数。
-newtype ChainOp where
+record ChainOp where
   chainOp : String
   chainIsBacktick : Bool
   chainRhs : Expr

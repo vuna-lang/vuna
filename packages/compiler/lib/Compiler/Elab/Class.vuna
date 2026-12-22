@@ -427,7 +427,7 @@ instanceHeadParts (EApp fn args sp) =
 instanceHeadParts _ = Nothing
 
 -- 实例 signatrue 的精化结果：类名、tele、ctx 字典域、头实参（tele 内）、结果头。
-newtype InstSigInfo where
+record InstSigInfo where
   instSigClass : String
   instSigTele : List (String, Term)
   instSigCtx : List Term
@@ -1106,7 +1106,7 @@ clauseSpanOf (c :: rest) = exprSpan (secondOf c)
 --
 -- 同一 domain 的多个目标只提升成**一只**字典 binder（否则 `bind ma` / `bind mb` /
 -- `pure` 各产生一只 `Dict_Monad m`，arity 膨胀且泛型调用链上继续复制）。
-newtype DictGoalGroup where
+record DictGoalGroup where
   dictGoalGroupRep : Int
   dictGoalGroupDom : Value
   dictGoalGroupExtras : List Int
@@ -1180,7 +1180,7 @@ solveLiftedMetas ec dName level (m :: rest) =
 -- ---------------------------------------------------------------
 -- 一只待插入的字典 binder。布局是唯一真源：签名插入、λ 插入、元变量解、自调用点补
 -- 实参都从 `dpLevel` 读位置，不再各自手推索引。
-newtype DictPlan where
+record DictPlan where
   -- | binder 名（`#dict<组序号>`，见 `Frontend.Reserved.dictBinderName`）。
   dpName : String
   -- | 最终签名里的 0-based level（从最外层数）。
@@ -1305,7 +1305,7 @@ liftFreeDictGoals defName minCid ec ty body =
 -- ---------------------------------------------------------------
 -- 开行结构投影的偏移证据提升
 -- ---------------------------------------------------------------
-newtype OffsetPlan where
+record OffsetPlan where
   offsetPlanName : String
   offsetPlanLevel : Int
   offsetPlanMeta : Int

@@ -20,7 +20,6 @@ export module Base.Data.Sha1
 export module Base.Data.Nat
 export module Base.Data.Result
 export module Base.Data.String
-export module Base.Data.Sort
 export module Base.Class.Traversable
 export module Base.Data.Unit
 export module Base.Log

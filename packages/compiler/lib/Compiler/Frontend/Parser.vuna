@@ -60,7 +60,7 @@ dottedIdentRest fuel st acc =
 -- trivia token 流（`CstToken`）不在这里组装：只有需要注释归属/原文的工具（fmt / LSP）
 -- 才付那份成本，纯切片消费者（lint / index / doc）不该为它分配。fmt 用
 -- `parsedToks` 是组装好的产物（需要定制组装时可沿用 `Cst.lexTokensOf` 的入口）。
-export newtype ParsedSource(..) where
+export record ParsedSource(..) where
   -- | 语法树（从 `parsedCst` 投影：值在树节点的语义载荷里）。
   parsedFile : SourceFile
   -- | 注释表（源码顺序；抑制指令与 docstring 用）。
@@ -81,7 +81,7 @@ export newtype ParsedSource(..) where
 
 -- | 内部：一次词法 + 语法分析的核心产物。建树还需要 parser 终态（事件流在那里），
 -- 所以两者一起返回；`parseSourceDetailed` 与 `parseSourceWithComments` 共用这一条路径。
-newtype ParsedCore where
+record ParsedCore where
   pcSource : SourceFile
   pcComments : List Comment
   pcToks : List PTok
@@ -126,12 +126,12 @@ parseSourceDetailed file source =
 
 
 -- | 事件流轻走的产物：顶层节点的语义载荷 + 选中节点的 `(id, span)`。
-newtype SurfaceWalk where
+record SurfaceWalk where
   swSems : List (Maybe CstSem)
   swAnchors : List (Int, Span)
 
 -- | 打开中的节点：种类、节点 id、起点 token、起点 token 下标。
-newtype SurfFrame where
+record SurfFrame where
   sfKind : CstKind
   sfId : Int
   sfAt : Int
@@ -259,7 +259,7 @@ parseSource file source =
 -- 单表达式解析（REPL / 工具用）：整段输入必须恰好是一个表达式。
 
 -- 解析器累加器（导出/重导出/归约修饰符与声明一起收集）。
-newtype DeclAcc where
+record DeclAcc where
   declAccFixities : List FixityDecl
   declAccDecls : List Decl
   declAccExports : List ExportSpec
@@ -269,7 +269,7 @@ newtype DeclAcc where
 emptyDeclAcc : DeclAcc
 emptyDeclAcc = DeclAcc [] [] [] [] []
 
-newtype ParsedDecl where
+record ParsedDecl where
   parsedFixity : Maybe FixityDecl
   parsedDecl : Maybe Decl
   parsedExport : Maybe ExportSpec
@@ -277,7 +277,7 @@ newtype ParsedDecl where
   parsedMacro : Maybe MacroDecl
 
 -- | 一个声明构造的起点：节点 id（与建树事件同一个）+ 首 token 位置。
-newtype DeclStart where
+record DeclStart where
   declStartId : Int
   declStartPos : Pos
 
@@ -357,7 +357,7 @@ semHandleOp : HandleOp -> Maybe CstSem
 semHandleOp (HandleOp _ cname pats psp hopRef _ body) = Just $ SemAlt $ Alt (PCon cname pats psp) body hopRef
 
 -- | 只解析 import 区（不含声明区）：闭包扫描只要依赖边，不需要为整文件做语法分析。
-export newtype SourceHeader(..) where
+export record SourceHeader(..) where
   shImports : List Import
   shReexports : List ExportItem
 
@@ -610,7 +610,7 @@ parseImports fuel st =
 -- 判据只看源码顺序：fixity 行、逐定义 export / 归约修饰符行、任何别的声明都结束当前块。
 -- PmStrict 与 PmTool 同判（这是语法形状，不是语义推断）。
 -- ---------------------------------------------------------------
-newtype DeclBlock where
+record DeclBlock where
   dbOpen : Maybe String
   dbClauses : List (List Pat, Span)
   dbFirst : HashMap String Span
@@ -1073,16 +1073,11 @@ parseNewtypeExport lin st ds =
                   \params, st3 =>
                     Compiler.Common.Check.step (parseOptionalMembers st3) (
                         \members, st3b =>
-                          -- BOOTSTRAP-TODO(0.1.0-alpha.24): 旧写法 `export newtype ... where` 映射到记录形态。
-                          if atKw st3b "where" then
-                            Compiler.Common.Check.step (parseNewtypeFieldBody lin name params st3b ds) (
-                                \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
-                              )
-                          else if recordParamsAllBare params then
+                          if recordParamsAllBare params then
                             Compiler.Common.Check.step (parseDataDeclAfterHead DataNewtype lin name (recordParamNames params) st3b ds) (
                                 \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
                               )
-                          else ps1 st3b (ExpectedToken "where") "where"
+                          else ps1 st3b (ExpectedToken "=") "="
                       )
                 )
           )
@@ -1098,7 +1093,7 @@ parseRecordExport lin st ds =
                   \params, st3 =>
                     Compiler.Common.Check.step (parseOptionalMembers st3) (
                         \members, st3b =>
-                          Compiler.Common.Check.step (parseNewtypeFieldBody lin name params st3b ds) (
+                          Compiler.Common.Check.step (parseRecordFieldBody lin name params st3b ds) (
                               \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
                             )
                       )
@@ -1146,7 +1141,7 @@ parseEffectExport st ds =
 
 -- class 头：`[C1 a, C2 b =>] Name params`。父类约束在 class 名之前（Haskell 风格）。
 -- 用 token lookahead 判断是否存在约束前缀：`=>` 出现在 `where` 之前且括号深度为 0。
-newtype ClassHead where
+record ClassHead where
   classHeadName : String
   classHeadParams : List ClassParam
   classHeadSupers : List Expr
@@ -1674,14 +1669,10 @@ parseNewtype lin st ds =
             \name, st2 =>
               Compiler.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (
                   \params, st3 =>
-                    -- BOOTSTRAP-TODO(0.1.0-alpha.24): 旧写法 `newtype ... where` 映射到记录形态；
-                    -- 锚点升级后迁移仓库源码并删除该分支。
-                    if atKw st3 "where" then
-                      parseNewtypeFieldBody lin name params st3 ds
-                    else if recordParamsAllBare params then
+                    if recordParamsAllBare params then
                       parseDataDeclAfterHead DataNewtype lin name (recordParamNames params) st3 ds
                     else
-                      ps1 st3 (ExpectedToken "where") "where"
+                      ps1 st3 (ExpectedToken "=") "="
               )
           )
     )
@@ -1695,16 +1686,16 @@ parseRecord lin st ds =
               Compiler.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (
                   \params, st3 =>
                     if atKw st3 "where" then
-                      parseNewtypeFieldBody lin name params st3 ds
+                      parseRecordFieldBody lin name params st3 ds
                     else
                       ps1 st3 (ExpectedToken "where") "where"
               )
           )
     )
 
--- `record Name params where` / 过渡期 `newtype Name params where` + 缩进字段。
-parseNewtypeFieldBody : Bool -> String -> List RecordParam -> PState -> DeclStart -> Check (Decl, PState)
-parseNewtypeFieldBody lin name params st ds =
+-- `record Name params where` + 缩进字段。
+parseRecordFieldBody : Bool -> String -> List RecordParam -> PState -> DeclStart -> Check (Decl, PState)
+parseRecordFieldBody lin name params st ds =
   Compiler.Common.Check.bind (expectKw st "where") (
       \st1 =>
         Compiler.Common.Check.step (parseFields st1) (
@@ -1724,7 +1715,7 @@ parseNewtypeFieldBody lin name params st ds =
         )
     )
 
--- `data` / `newtype` 共用头部与 `=` / `: kind where` 两种体。
+-- `data` / `record` 共用头部与 `=` / `: kind where` 两种体。
 parseDataLike : String -> DataKind -> Bool -> PState -> DeclStart -> Check (Decl, PState)
 parseDataLike kw kind lin st ds =
   Compiler.Common.Check.bind
@@ -2201,7 +2192,7 @@ parseParams fuel st =
       PTok (TIdent _) _ => Compiler.Common.Check.step (expectDottedIdent st) (\name, st1 => Compiler.Common.Check.step (parseParams (fuel - 1) st1) (\rest, st2 => OkC ((::) name rest, st2)))
       _ => OkC ([], st)
 
--- `newtype` 头参数：裸名字（隐式 `Type`）或 `(a b : Ty)`；后者只在字段记录 `where` 上合法。
+-- `record` 头参数：裸名字（隐式 `Type`）或 `(a b : Ty)`；后者只在字段记录 `where` 上合法。
 parseNewtypeParams : Int -> PState -> Check (List RecordParam, PState)
 parseNewtypeParams fuel st =
   if fuel <= 0 then

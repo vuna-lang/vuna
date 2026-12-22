@@ -2502,7 +2502,7 @@ recordUpdatedIndices dd ((fname, e) :: rest) =
 -- 计划携带（记录名，字段序号）标注——`EField` / `ERecUpdate` 在精化期消歧后的
 -- 显式身份，`TProj` 原语直接消费它。
 -- | 字段访问解析结果：数据族、构造子、索引、记录名、字段序号/总数与字段类型。
-newtype FieldAccessPlan where
+record FieldAccessPlan where
   planData : DtData
   planCtor : DtCtor
   planIdxs : List Value
@@ -2512,7 +2512,7 @@ newtype FieldAccessPlan where
   planType : Value
 
 -- | record 更新解析结果：数据族、构造子、索引、记录名、字段数 / 被改字段序号与重建实参。
-newtype UpdateAccessPlan where
+record UpdateAccessPlan where
   upData : DtData
   upCtor : DtCtor
   upIdxs : List Value
@@ -3276,7 +3276,7 @@ structOffsetLookup ec ty label =
         StructSpineDuplicate l => StructOffsetBadRow l
         StructSpineUnresolved why => StructOffsetOpenRow why
 
-newtype PendingOffset where
+record PendingOffset where
   poMeta : Int
   poLabel : String
   poTargetIdx : Int
@@ -4549,36 +4549,36 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
 directEffBindCanon : String
 directEffBindCanon = "Prelude.>>="
 
-newtype DirectStep where
+record DirectStep where
   dsExpr : Expr
   dsAction : Bool
   dsNext : Int
 
-newtype DirectBound where
+record DirectBound where
   dbExpr : Expr
   dbBinds : List (Expr, String)
   dbAny : Bool
   dbNext : Int
 
-newtype DirectList where
+record DirectList where
   dlExprs : List Expr
   dlBinds : List (Expr, String)
   dlAny : Bool
   dlActArg : Bool
   dlNext : Int
 
-newtype DirectFields where
+record DirectFields where
   dfFields : List (String, Expr)
   dfBinds : List (Expr, String)
   dfAny : Bool
   dfNext : Int
 
-newtype DirectAlts where
+record DirectAlts where
   daAlts : List Alt
   daAny : Bool
   daNext : Int
 
-newtype DirectParts where
+record DirectParts where
   dpParts : List InterpPart
   dpBinds : List (Expr, String)
   dpAny : Bool
@@ -5315,7 +5315,7 @@ inferLetFuel fuel globals ctx ec binds body rec_ sp =
 --   * 其余按 `{t : Type -> … -> Type}` 泛化（按最大应用元数定 kind）。
 -- 值项包一层对应的擦除 TLam，类型项插入 TPi，引用点由既有隐式实参插入机制实例化。
 -- 只泛化本次绑定创建（编号 >= startNext）且未解的元变量，不吞掉外层上下文约束。
-newtype LocalGen where
+record LocalGen where
   lgId : Int
   lgName : String
   lgRow : Bool
@@ -7477,7 +7477,7 @@ data DoChainStep : Type where
 
 -- 拆出来的 do 块：bind canonical 名 + 语句序列 + 末条表达式 + 块 span（= 首条语句 span）。
 -- | 从标记链拆出的 do 块：canonical bind 名、语句序列、末条表达式与块 span。
-newtype DoChain where
+record DoChain where
   doChainCanonical : String
   doChainSteps : List DoChainStep
   doChainLast : Expr
@@ -7565,7 +7565,7 @@ export data DoBindShape(..) : Type where
   DoBindShape : Rig -> Rig -> Rig -> Bool -> DoBindShape
 
 -- bind 签名望远镜里的一层 binder：隐显、rig 与域（域写在外层上下文里）。
-newtype BindPi where
+record BindPi where
   bpImplicit : Bool
   bpRig : Rig
   bpDom : Term
@@ -7701,7 +7701,7 @@ doDictStep fuel globals ctx ec sp dom =
 -- do 块的共享解释计划：bind canonical 名、head 项、共享 m（项/值）、块结果类型 a、字典项、
 -- 三个 rig、以及字典步之后的 Ec。
 -- | do 块的共享解释计划：bind 名、头项、共享 m/a、字典项、三个 rig 与新 Ec。
-newtype DoPlan where
+record DoPlan where
   planBind : String
   planHead : Term
   planMTerm : Term

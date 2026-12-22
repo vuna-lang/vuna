@@ -2,7 +2,7 @@
 -- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
 --
 -- 输入是 lowering 之后的可达定义：`handleEffect` / `handleEffectRaw` 等入口一层层
--- 转发 `opH`，最终在 `prim_effectHandleId` 上安装 handler。这里把**调用点**
+-- 转发 `opH`，最终在 `prim_effectHandleIdAction` 上安装 handler。这里把**调用点**
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
 -- `handleConsole` / `handleReader` 这类只做转发的包装层先原地内联：安装点的 `opH`
@@ -164,7 +164,7 @@ clauseGlobalsOfDef d =
   in clauseGlobalsOf (64 + 8 * irSize b) b
 
 -- | 一个命名 clause 的克隆：来源定义、克隆后的定义、是否是 answer row。
-newtype ClauseClone where
+record ClauseClone where
   ccFrom : String
   ccDef : IrDef
   ccAnswer : Bool
@@ -255,7 +255,7 @@ expandOpH clones opH0 =
 -- clause 本体，无法把 `k v` 改写成 resume。这里先把「只做转发」的包装层原地展开，
 -- 展平后 `opH` 恢复成调用点的全局函数或内联 lambda，命名 clause 克隆照常生效。
 -- | 可内联的包装层：运行时参数列表 + 转发的组合子调用体。
-newtype Wrapper where
+record Wrapper where
   wrBinders : List IrBinder
   wrBody : Ir
 
@@ -616,7 +616,7 @@ inlineWrappers fuel defs =
 -- | 降级判定的可见结果：整组能否降级、残留协议的定义名与首个不支持原因，以及
 --   direct / residual 两组定义的划分与计数。`ldResult` 为 `Nothing` 时调用方在
 --   编译期报告不支持，不再回退其他执行机器。
-export newtype DirectLowerDetail(..) where
+export record DirectLowerDetail(..) where
   dlResult : Maybe (List IrDef)
   dlResidualDefs : List String
   dlDirectDefs : List String
@@ -771,7 +771,7 @@ lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 -- ---------------------------------------------------------------
 -- 调用点展开
 -- ---------------------------------------------------------------
--- | handler 安装点的全局名（`Base.Effect.Kernel.*` 及其 `*Id` 入口）：
+-- | handler 安装点的全局名：
 --   漏网时保留残留并由调用方在编译期拒绝而不是生成半套协议。
 --   `handleEffect` 由 `handle` 语法降级使用（comp 在 ret / opH 之前），`handleEffectRaw`
 --   由 Base 通用 handler 包装层使用（ret / opH 在 comp 之前）；两者都直接展开成 `d_handle`。
@@ -780,8 +780,7 @@ effectHandlerNames =
   [
     "Base.Effect.Kernel.handleEffect",
     "Base.Effect.Kernel.handleEffectTagged",
-    "Base.Effect.Kernel.handleEffectRaw",
-    "Base.Effect.Kernel.handleEffectAtId"
+    "Base.Effect.Kernel.handleEffectRaw"
   ]
 
 -- | 可直接展开成 `d_handle` 的入口（都带 keyId）。
@@ -790,8 +789,7 @@ effectHandlerIdNames =
   [
     "Base.Effect.Kernel.handleEffect",
     "Base.Effect.Kernel.handleEffectTagged",
-    "Base.Effect.Kernel.handleEffectRaw",
-    "Base.Effect.Kernel.handleEffectAtId"
+    "Base.Effect.Kernel.handleEffectRaw"
   ]
 
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是直接展开的
@@ -804,7 +802,7 @@ isExpandableCombinator : String -> Bool
 isExpandableCombinator n = memName n effectHandlerIdNames
 
 -- | handler 展开所需的实参位置。
-newtype HandlerArgs where
+record HandlerArgs where
   haKeyId : Ir
   haRet : Ir
   haComp : Ir
@@ -820,8 +818,7 @@ handlerArgsOf name args =
     case (nthIr 1 args, nthIr 2 args, nthIr 3 args, nthIr 4 args) of
       (Just keyId, Just comp, Just ret, Just opH) => Just (HandlerArgs keyId ret comp opH)
       _ => Nothing
-  else if name == "Base.Effect.Kernel.handleEffectRaw"
-    || name == "Base.Effect.Kernel.handleEffectAtId" then
+  else if name == "Base.Effect.Kernel.handleEffectRaw" then
     case (nthIr 1 args, nthIr 2 args, nthIr 3 args, nthIr 4 args) of
       (Just keyId, Just ret, Just opH, Just comp) => Just (HandlerArgs keyId ret comp opH)
       _ => Nothing
@@ -899,7 +896,7 @@ buildHandleAnswer keyId ret opH comp next =
 -- clause 改写：`k v` → `@ir@d@resume k v`
 -- ---------------------------------------------------------------
 -- | 改写后的 clause 及它是否是 answer row（`opH` 返回动作）。
-newtype ClauseInfo where
+record ClauseInfo where
   ciBody : Ir
   ciAnswer : Bool
   ciInline : Bool
@@ -1334,31 +1331,31 @@ kFreeAt : Int -> IrBinder -> Ir -> Bool
 kFreeAt fuel k e = usesBinder fuel k e == 0
 
 -- | clause 改写结果：改写后的体、每条路径上的 resume 次数、是否出现过非尾 resume。
-newtype ClauseRewrite where
+record ClauseRewrite where
   crBody : Ir
   crUses : Int
   crNonTail : Bool
 
 -- | 实参列表的改写结果。
-newtype ListRewrite where
+record ListRewrite where
   lrItems : List Ir
   lrUses : Int
   lrNonTail : Bool
 
 -- | record 更新字段的改写结果。
-newtype FieldsRewrite where
+record FieldsRewrite where
   frItems : List (String, Ir)
   frUses : Int
   frNonTail : Bool
 
 -- | case 分支列表的改写结果。
-newtype AltsRewrite where
+record AltsRewrite where
   asItems : List IrAlt
   asUses : Int
   asNonTail : Bool
 
 -- | 可选 case 分支的改写结果。
-newtype AltRewrite where
+record AltRewrite where
   atAlt : Maybe IrAlt
   atUses : Int
   atNonTail : Bool
@@ -1903,7 +1900,6 @@ residualExpr (IrFloatLit _) = False
 -- | 是否是本 pass 必须消掉的契约符号。
 residualContract : IrRtContractSym -> Bool
 residualContract RtEffectPerformId = True
-residualContract RtEffectHandleId = True
 residualContract RtEffectHandleIdAction = True
 residualContract _ = False
 

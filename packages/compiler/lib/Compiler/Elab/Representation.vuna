@@ -14,7 +14,7 @@ import Compiler.Frontend.Name
 import Compiler.Common.Intrinsics
 
 -- | 自动去装箱候选：族名、唯一保留字段所在的构造子，以及该字段在完整 telescope 中的下标。
-export newtype UnboxedCand(..) where
+export record UnboxedCand(..) where
   unboxedCandName : String
   unboxedCandCtor : DtCtor
   unboxedCandIndex : Int

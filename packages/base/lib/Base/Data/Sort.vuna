@@ -1,2 +1,0 @@
--- | 兼容门面：排序实现已合并进 [Base.Data.List]。
-export import Base.Data.List (sortBy, mergeSort)

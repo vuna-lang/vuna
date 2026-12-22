@@ -9,7 +9,6 @@ import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Core.Canonical
 import Compiler.Core.Struct
-import Base.Data.Sort as Sort
 import Compiler.Elab.Types
 import Compiler.Elab.Representation
 import Compiler.Common.Intrinsics
@@ -457,7 +456,7 @@ annotStructTermTy fuel dflt env binders rowTerm =
       Nothing => fallbackStructAnnot dflt
       Just fields =>
         let
-          sorted = Sort.sortBy (\a, b => firstOf a <= firstOf b) fields
+          sorted = List.sortBy (\a, b => firstOf a <= firstOf b) fields
           labels = map firstOf sorted
         in if hasDupLabels labels then
              fallbackStructAnnot dflt

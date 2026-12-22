@@ -19,7 +19,6 @@ import Base.Data.List
 import Base.Data.Tuple
 import Base.Data.Tuple.Ops
 import Base.Data.Result
-import Base.Data.Sort
 import Base.Data.String
 
 -- | fs 操作描述：读 / 写 / 原子写 / 列目录 / 判目录 / 建目录 / 删文件 / 存在性 / mtime / size，各带路径参数。

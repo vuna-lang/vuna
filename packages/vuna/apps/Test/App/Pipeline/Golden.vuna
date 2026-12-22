@@ -19,7 +19,7 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
 -- | 按矩阵分类选择解释执行或独立构建执行的 golden。
-export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
+export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String ->{HostOp, TEnv.TestEnv} Unit
 dispatch env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare matrix =
   if matrixLayerOf matrix == "effect" then
     crossBody env timeout caseName source expected
@@ -31,7 +31,7 @@ matrixLayerOf : String -> String
 matrixLayerOf = Matrix.layerOf
 
 -- | 单目标 golden：默认解释执行；`--verify-compile` / `interp_compile` 名单走编译。
-export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
+export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool ->{HostOp, TEnv.TestEnv} Unit
 goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare =
   let
     inInterpCompile = memName caseName env.envInterpCompile
@@ -105,7 +105,7 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
       Judge.recordAll expectations
 
 -- | 独立构建执行 golden：同一夹具在新包里 build + 执行。
-export crossBody : VEnv.Env -> Int -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
+export crossBody : VEnv.Env -> Int -> String -> String -> String ->{HostOp, TEnv.TestEnv} Unit
 crossBody env timeout caseName source expected =
   let
     start = TEnv.hostClockNow
@@ -117,7 +117,7 @@ crossBody env timeout caseName source expected =
       (append [Judge.withinBudgetExpectation timeout start end "built golden case"] (TObserve.stagesExpectations stages))
 
 -- | 内部：build + run。
-runBuilt : VEnv.Env -> Int -> String -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (List TObserve.Stage)
+runBuilt : VEnv.Env -> Int -> String -> String -> String ->{HostOp, TEnv.TestEnv} (List TObserve.Stage)
 runBuilt env timeout caseName dir expected =
   let
     out = "${dir}/native"
@@ -193,7 +193,7 @@ goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk
     (append checkStages $ append compileStages $ append syncStages $ append buildStages $ append runStages compareStages)
 
 -- | 内部：跨后端 case 私有包目录。
-prepareCrossPackage : VEnv.Env -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} String
+prepareCrossPackage : VEnv.Env -> String -> String ->{HostOp, TEnv.TestEnv} String
 prepareCrossPackage env caseName source =
   let
     dir = "${env.envTmp}/x-${Action.safeName caseName}"

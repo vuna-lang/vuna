@@ -803,7 +803,7 @@ loaderFuel = 1048576
 --   * `rootsLib`：本包 `lib/` 模块可见（`[dependencies]`，看不到 app 依赖）；
 --   * `rootsDep`：依赖包模块可见（本包 lib + `[app-dependencies]`）；
 --   * `rootsEntry`：本包入口 / `apps/` 模块可见（lib + app 依赖 + 本包 `apps/`）。
-newtype RootSet where
+record RootSet where
   rootsLib : List Root
   rootsDep : List Root
   rootsEntry : List Root
@@ -872,7 +872,7 @@ rootSetFor ctx =
 -- 键必须是**路径**而不是模块名（仓库里有多个 `Main.vuna`）。
 -- 只缓存成功结果：解析失败照旧报错，不写缓存。
 -- 缓存是与 `modules` 并列的显式累加器（穿进穿出），不是进程级可变全局。
-export newtype ParseCache(..) where
+export record ParseCache(..) where
   parseCacheEntries : HashMap String (SourceFile, FixityFacts)
 
 -- | 空缓存：一次加载 / 一个 worker 的起点。
@@ -1131,7 +1131,7 @@ loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode ctx 
 
 
 -- | 入口加载请求：入口文件路径 + 入口模块名（空串 = 匿名入口）。
-newtype EntryLoad where
+record EntryLoad where
   elPath : String
   elModule : String
 
@@ -1391,7 +1391,7 @@ loadNamedModuleSource mode ctx label name source preloaded =
 -- | 解析结果：逐模块已解析（未 flatten）的声明、模块表，以及本次解析产生的
 -- warning（unused import）。warning 是显式字段：名字解析期不维护 used-set，
 -- 解析完成后按「实际引用的目标」判定。消费方（`Dt`）只从这一个值读精化状态。
-export newtype ResolvedProject(..) where
+export record ResolvedProject(..) where
   rpWarnings : List Diagnostic
   rpDecls : List Decl
   rpModules : List Module
@@ -1425,7 +1425,7 @@ resolveProjectKeeping release keep0 (Project decls imports implicit modules entr
     (\_ => Compiler.Common.Check.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Compiler.Common.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Compiler.Common.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Compiler.Common.Check.bind (desugarApplyOps decls3) (\decls3d => Compiler.Common.Check.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3d)) (\entryDecls => Compiler.Common.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Compiler.Common.Check.bind (resolveModulesKeep release keep tbl prep entryModule modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2) entryMain)))))))))
 
 -- 宏定义期处理的结果：展开环境 + 每个模块自己的（已处理）宏声明。
-newtype MacroPrep where
+record MacroPrep where
   mpEnv : MacroEnv
   mpModules : List (String, List MacroDecl)
 
