@@ -3,9 +3,7 @@ export import Prelude (Vec(..), vecToList)
 import Base.Data.Int
 import Base.Data.String
 import Base.Data.Maybe
-import Base.Class.Num
 import Base.Class.Ord
-import Base.Class.Functor
 import Base.Class.Foldable
 import Base.Class.Eq
 import Base.Container.Array as Array

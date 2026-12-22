@@ -8,7 +8,6 @@ import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
 import Base.Class.Eq
 import Base.Data.Maybe
-import Base.Class.Monad
 import Base.Data.Nat
 import Base.Data.String
 

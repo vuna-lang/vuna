@@ -9,7 +9,6 @@ import Base.Effect.Kernel as Kernel
 import Base.Effect.Abort as Abort
 import Base.Effect.Host
 import Base.Class.Eq
-import Base.Class.Monad
 import Base.Data.List
 import Base.Data.Nat
 import Base.Data.String

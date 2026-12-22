@@ -9,7 +9,6 @@ import Prelude
 import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
 import Base.Data.Bool
-import Base.Class.Monad
 
 -- | 终端元数据操作：stdout 是否 tty。
 export effect tty

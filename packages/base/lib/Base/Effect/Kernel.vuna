@@ -22,7 +22,6 @@
 
 import Prelude as P
 export import Prelude (Row, EffLabel, rowRestrict, rowExtend)
-import Base.Class.Monad
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
@@ -32,7 +31,6 @@ import Base.Data.Tuple.Ops
 import Base.Data.String
 import Base.Data.Unit
 import Base.Class.Eq
-import Base.Class.Num
 import Base.Class.Ord
 
 

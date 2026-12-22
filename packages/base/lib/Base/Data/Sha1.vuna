@@ -8,7 +8,6 @@ import Base.Data.Int
 import Base.Data.List
 import Base.Data.Tuple
 import Base.Data.Tuple.Ops
-import Base.Class.Num
 import Base.Class.Ord
 
 -- | 小写十六进制摘要（40 字符）。

@@ -16,7 +16,6 @@ import Base.Class.Enumerate
 import Vunac.Common.Loc
 import Vunac.Common.ErrorCatalog.Internal
 import Vunac.Common.ErrorCatalog.Tool
-import Base.Class.Monad as Monad
 import Base.Data.List as List
 
 -- ---------------------------------------------------------------

@@ -5,7 +5,6 @@ import Base.Data.Maybe
 import Base.Class.Convert
 import Base.Class.Hashable
 import Base.Class.Monoid
-import Base.Class.Num
 import Base.Class.Ord
 import Base.Class.Eq
 

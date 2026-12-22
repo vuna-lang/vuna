@@ -9,7 +9,6 @@ import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.Bool
 import Base.Class.Foldable
-import Base.Class.Monad
 import Base.Class.Monoid
 import Base.Class.Traversable
 import Base.Class.Eq
@@ -17,7 +16,6 @@ import Base.Class.Hashable
 import Base.Class.Ord
 import Base.Data.Int
 import Base.Class.Show
-import Base.Class.Num
 
 -- | 拼接两个列表：复制 `xs` 的全部 cons 单元、共享 `ys`（代价 O(xs 的长度)）。
 export append : List a -> List a -> List a

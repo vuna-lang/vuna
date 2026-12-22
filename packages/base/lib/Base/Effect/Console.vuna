@@ -8,7 +8,6 @@ import Prelude
 import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
 import Base.Data.Nat
-import Base.Class.Monad
 
 -- | console 操作：`Print` / `EPrint` 各带一个 `String`，结果类型是构造子索引。
 export effect console

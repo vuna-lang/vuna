@@ -3,7 +3,6 @@ export import Prelude (Fin(..), finToNat)
 import Base.Data.Int
 import Base.Data.Maybe
 import Base.Class.Convert
-import Base.Class.Functor
 
 -- | 把 `Fin n` 弱化到 `Fin (Succ n)`。
 export finWeaken : {n : Nat} -> Fin n -> Fin (Succ n)
