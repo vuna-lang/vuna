@@ -25,7 +25,7 @@ bench/programs/
 | t6   | 容器与算法                                   | `-O2` C                           | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `queue` `sorting` `sort_lib` |
 | t7   | 文本（扫描 / 切分 / 解析 / 编码 / 插值）     | `-O2` C                           | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `micro_interp`                                                                            |
 | t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_install` `eff_entry_host` `eff_linear` `eff_payload`                 |
-| t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `traits` `trait_hkt` `trait_num` `trait_hasfield`                                                                                        |
+| t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `classes` `class_hkt` `class_num` `class_hasfield`                                                                                        |
 | t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_dyn`                                                                                                |
 | t12  | 宿主边界（IO）                               | C syscall                         | `host_clock` `host_env` `fs_roundtrip` `fs_cursor`                                                                                                                        |
 
@@ -61,10 +61,10 @@ bench/programs/
 | t8   | 每轮安装 handler                        | `eff_install`                                          |
 | t8   | 线性续延                                | `eff_linear`                                           |
 | t8   | 带 payload 的 op                        | `eff_payload`                                          |
-| t9   | 约束多态 / 多方法字典                   | `traits`                                               |
-| t9   | HKT / 父类约束 / 单子管线               | `trait_hkt`                                            |
-| t9   | 自定义 `Num` / `FromInt`                | `trait_num`                                            |
-| t9   | 开行结构泛型字段访问                    | `trait_hasfield`                                       |
+| t9   | 约束多态 / 多方法字典                   | `classes`                                               |
+| t9   | HKT / 父类约束 / 单子管线               | `class_hkt`                                            |
+| t9   | 自定义 `Num` / `FromInt`                | `class_num`                                            |
+| t9   | 开行结构泛型字段访问                    | `class_hasfield`                                       |
 | t10  | `MutRef`                                | `micro_mut_ref`                                        |
 | t10  | `MutDynArray` 容量增长                  | `mut_dyn`                                              |
 | t12  | Clock 宿主效应                          | `host_clock`                                           |
