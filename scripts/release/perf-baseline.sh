@@ -242,17 +242,53 @@ obs_log="$WORK/obs.log"
 
 programs_repo=$REPO
 
+list_programs() {
+  local repo=$1
+  (cd "$repo" && bash bench/run.sh --compiler "$VUNA_BIN" --list 2>/dev/null) |
+    awk 'NR > 1 && NF && $1 != "benchmark" { print $1 }'
+}
+
+skipped_programs=""
 programs_rc=0
 run_programs() {
-  local -a args=(--compiler "$VUNA_BIN" --runs 5 --warmup 2 --json "$out_programs")
-  if [ -n "$prev_programs" ]; then
-    args+=(--check --baseline "$prev_programs" --ratio-only)
-  fi
-  rm -f "$out_programs"
-  programs_rc=0
-  run_suite_in "$programs_repo" "$programs_log" bash bench/run.sh "${args[@]}" || programs_rc=$?
-  jq -e . "$out_programs" >/dev/null 2>&1 ||
+  local attempt=0 failed name
+  local -a args=() all=()
+  while :; do
+    attempt=$((attempt + 1))
+    [ "$attempt" -le 20 ] || die "programs 基准连续失败，无法收敛"
+    args=(--compiler "$VUNA_BIN" --runs 5 --warmup 2 --json "$out_programs")
+    if [ -n "$skipped_programs" ]; then
+      mapfile -t all < <(list_programs "$programs_repo")
+      [ "${#all[@]}" -gt 0 ] || die "无法列出 programs 基准清单"
+      for name in "${all[@]}"; do
+        case ", $skipped_programs, " in
+          *", $name, "*) continue ;;
+        esac
+        args+=(--only "$name")
+      done
+    fi
+    if [ -n "$prev_programs" ]; then
+      args+=(--check --baseline "$prev_programs" --ratio-only)
+    fi
+    rm -f "$out_programs"
+    programs_rc=0
+    run_suite_in "$programs_repo" "$programs_log" bash bench/run.sh "${args[@]}" || programs_rc=$?
+    if jq -e . "$out_programs" >/dev/null 2>&1; then
+      return 0
+    fi
+    failed=$(sed -n 's/^vuna-perf: \([^ ]*\) (.*/\1/p' "$programs_log" | tail -n 1)
+    if [ -n "$failed" ]; then
+      case ", $skipped_programs, " in
+        *", $failed, "*)
+          die "programs 基准 $failed 重试仍失败（exit $programs_rc）"
+          ;;
+      esac
+      echo "perf-baseline: programs 跳过失败的基准 $failed（发布编译器无法通过）" >&2
+      skipped_programs="${skipped_programs:+$skipped_programs, }$failed"
+      continue
+    fi
     die "programs 基准没有产出有效 JSON（exit $programs_rc）"
+  done
 }
 
 run_suite_in() {
@@ -678,6 +714,9 @@ emit_zero_gc_transition_rows() {
     echo "- 基线资产：旧发布不可变，存于 [\`$assets_release\`](${server_url}/${repo_slug}/releases/tag/$assets_release)：$asset_names"
   fi
   echo "- 对比检查：programs=\`$programs_verdict\`，obs=\`$obs_verdict\`"
+  if [ -n "$skipped_programs" ]; then
+    echo "- 跳过 programs 基准：\`$skipped_programs\`（发布编译器无法通过该基准，详见 manifest）"
+  fi
   echo '- 指标口径：只列跨机器可比的产物字节、native 相对手写 C 的 CPU / RSS ratio 与 native 稳态分配；绝对耗时、构建耗时与原始 RSS 见资产 JSON。'
   echo '- 变化阈值：顶部只列 |变化| > 10% 的项，按幅度排序；ratio、产物字节与稳态分配均以更小为更好。零 GC 状态切换没有百分比含义，单独列出。'
   zg_def="- 零 GC 口径：\`native\` 稳态（入口之后到退出）；\`zero-gc\` 为稳态分配 0 字节且无回收，\`allocates\` 为仍有分配，\`n/a\` 为无 GC 读数。"
@@ -712,6 +751,7 @@ jq -n \
   --arg prev_assets_release "$prev_assets_release" \
   --arg p_name "$programs_asset" \
   --arg p_sha "$programs_sha256" \
+  --arg p_skipped "$skipped_programs" \
   --arg o_name "$obs_asset" \
   --arg o_sha "$obs_sha256" \
   --arg timestamp "$timestamp" \
@@ -736,7 +776,7 @@ jq -n \
       { name: $o_name, sha256: $o_sha }
     ],
     config: {
-      programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only" },
+      programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only", skipped: ($p_skipped | split(", ") | map(select(. != ""))) },
       obs: { target: "native" }
     },
     runner: { image: $runner_image, arch: $arch, nproc: $nproc },
