@@ -441,7 +441,7 @@ insertDep target (dependent :: rest) deps =
     prev = fromMaybe [] (HashMap.lookup dependent deps)
   in insertDep target rest (HashMap.insert dependent (target :: prev) deps)
 
--- | 会话结束：清空条目（安全点读数回落）。
+-- | 会话/分组结束：清空条目与查询图（安全点读数回落；下一组可重新 seed）。
 export memoFinishPure : UnitMemo -> UnitMemo
 memoFinishPure memo =
   { memo
@@ -449,6 +449,10 @@ memoFinishPure memo =
     umBytes = 0,
     umScopeStack = [],
     umScopeDepth = 0,
+    umDeps = HashMap.fromList [],
+    umRemain = HashMap.fromList [],
+    umReleased = HashMap.fromList [],
+    umGraphSeeded = False,
     umActive = False,
     umPendingGraph = []
   }
