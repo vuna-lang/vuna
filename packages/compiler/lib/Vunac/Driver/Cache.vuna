@@ -459,8 +459,8 @@ encDefAppSpans t acc = encList encSpan (termAppSpans t) acc
 
 encDtDefWithSpans : DtDef -> List String -> List String
 encDtDefWithSpans (DtDef name ty body _) acc =
-  encTag 0 $ encStr name $ encTerm ty $ encTerm body $ encDefAppSpans body acc
-encDtDefWithSpans (DtAxiom name ty _) acc = encTag 1 $ encStr name $ encTerm ty acc
+  encTagAt dtDefTags DtDefTagDef $ encStr name $ encTerm ty $ encTerm body $ encDefAppSpans body acc
+encDtDefWithSpans (DtAxiom name ty _) acc = encTagAt dtDefTags DtDefTagAxiom $ encStr name $ encTerm ty acc
 
 decDtDefWithSpans : Int -> Cur -> Maybe (DtDef, Cur)
 decDtDefWithSpans fuel bytes =
@@ -469,12 +469,14 @@ decDtDefWithSpans fuel bytes =
   else
     thenPair (decTag fuel bytes) (
         \tag, b1 =>
-          case tag of
-            0 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decTerm (fuel - 1) b3) (\body, b4 => thenPair (decList decSpan (fuel - 1) b4) (\sps, b5 => let
-              (body2, _rest) = attachTermAppSpans (2 * termSize body + 2) sps body
-            in Just (DtDef name ty body2 Nothing, b5)))))
-            1 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => Just (DtAxiom name ty Nothing, b3)))
-            _ => Nothing
+          case tagOfIndex dtDefTags tag of
+            Nothing => Nothing
+            Just dtag =>
+              case dtag of
+                DtDefTagDef => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decTerm (fuel - 1) b3) (\body, b4 => thenPair (decList decSpan (fuel - 1) b4) (\sps, b5 => let
+                  (body2, _rest) = attachTermAppSpans (2 * termSize body + 2) sps body
+                in Just (DtDef name ty body2 Nothing, b5)))))
+                DtDefTagAxiom => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => Just (DtAxiom name ty Nothing, b3)))
       )
 
 -- | `TApp` 的 span 列表（前序，与 `attachTermAppSpans` 同遍历顺序）。
