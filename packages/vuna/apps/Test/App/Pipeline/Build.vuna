@@ -8,8 +8,8 @@ import Base.Data.String
 import Base.Data.Unit
 import Test.Env as TEnv
 import Test.Host
-import Vunac.Common.Loc
-import Vunac.Tool.Build
+import Compiler.Common.Loc
+import Compiler.Tool.Build
 import Apps.Test.App.Pipeline.Action as Action
 import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Lock as Lock

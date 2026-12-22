@@ -1,0 +1,456 @@
+-- Compiler.Target.Native.Render：NativeProgram -> Intel 语法汇编文件集。
+--
+-- 输出是 canonical 的（D16 同构）：段顺序、缩进、指令文本固定；不嵌入时间戳/
+-- 绝对路径，同一 IR 的文件集逐字节确定。链接出的 ELF 只保证行为（链接工具版本由 Nix 提供）。
+--
+-- 版面：`runtime.s`（`.rodata` 运行时常量 → `.bss` → `.text` 运行时函数），每个模块一个
+-- `<Module/Path>.s`（自己的 `.rodata` 字面量池 + `.text` 函数）；每个文件以
+-- `.intel_syntax noprefix` 开头、`.note.GNU-stack` 结尾。
+--
+-- 边界：只 import Base 与 `Native.{Model,Abi}`。
+
+import Base
+import Base.Container.HashMap as HashMap
+import Base.Data.Bool as Bool
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.String as String
+import Base.Data.Sort as Sort
+import Compiler.Target.Native.Abi
+import Compiler.Target.Native.Model
+
+-- ---------------------------------------------------------------
+-- 文本 helper
+-- ---------------------------------------------------------------
+indent : String -> String
+indent line = "  " ++ line
+
+-- | 64 位寄存器的 32 位视图（32 位访存指令用）。
+reg32Text : Reg -> String
+reg32Text Rax = "eax"
+reg32Text Rcx = "ecx"
+reg32Text Rdx = "edx"
+reg32Text Rsi = "esi"
+reg32Text Rdi = "edi"
+reg32Text Rbp = "ebp"
+reg32Text Rsp = "esp"
+reg32Text R8 = "r8d"
+reg32Text R9 = "r9d"
+reg32Text R10 = "r10d"
+reg32Text R11 = "r11d"
+reg32Text Rbx = "ebx"
+reg32Text R12 = "r12d"
+reg32Text R13 = "r13d"
+reg32Text R14 = "r14d"
+reg32Text R15 = "r15d"
+
+memText : Reg -> Int -> String
+memText base off =
+  if off == 0 then
+    "[${regText base}]"
+  else if off < 0 then
+    "[${regText base}-${strFromInt (0 - off)}]"
+  else
+    "[${regText base}+${strFromInt off}]"
+
+memXText : Reg -> Reg -> Int -> String
+memXText base idx off =
+  if off == 0 then
+    "[${regText base}+${regText idx}]"
+  else if off < 0 then
+    "[${regText base}+${regText idx}-${strFromInt (0 - off)}]"
+  else
+    "[${regText base}+${regText idx}+${strFromInt off}]"
+
+-- | `lea` 的位移后缀：0 省略，负数写 `-n`。
+dispText : Int -> String
+dispText off =
+  if off == 0 then "" else if off < 0 then "-${strFromInt (0 - off)}" else "+${strFromInt off}"
+
+-- | 内存操作数：帧槽 / 帧头 / 走栈实参的字节偏移都从 `Abi` 取。
+memRefText : MemRef -> String
+memRefText (SlotRef sid) = memText Rbp (slotFrameOff sid)
+memRefText (RawSlotRef sid) = memText Rbp (slotFrameOff sid)
+memRefText HdrRef = memText Rbp nativeDescriptorOff
+memRefText SavedRbpRef = memText Rbp 0
+memRefText RetAddrRef = memText Rbp 8
+memRefText (ArgRef slot) = memText Rbp (nativeStackArgSlotOff slot)
+memRefText (PtrRef base off) = memText (ptrBaseReg base) off
+
+renderOperand : Operand -> String
+renderOperand (OpReg r) = regText r
+renderOperand (OpImm n) = strFromInt n
+renderOperand (OpMem m) = memRefText m
+renderOperand (OpMemX base idx off) = memXText base idx off
+renderOperand (OpMemS base idx scale) = "[${regText base}+${regText idx}*${strFromInt scale}]"
+renderOperand (OpRip label) = "[rip + ${label}]"
+
+isMemOperand : Operand -> Bool
+isMemOperand (OpMem _) = True
+isMemOperand (OpMemX _ _ _) = True
+isMemOperand (OpMemS _ _ _) = True
+isMemOperand _ = False
+
+renderMov : Operand -> Operand -> String
+renderMov dst src =
+  if isMemOperand dst then
+    "mov qword ptr ${renderOperand dst}, ${renderOperand src}"
+  else
+    "mov ${renderOperand dst}, ${renderOperand src}"
+
+isShiftOp : String -> Bool
+isShiftOp op = op == "shl" || op == "shr" || op == "sar"
+
+renderBinReg : String -> Reg -> Operand -> String
+renderBinReg op r (OpReg Rcx) =
+  if isShiftOp op then
+    "${op} ${regText r}, cl"
+  else
+    "${op} ${regText r}, ${renderOperand (OpReg Rcx)}"
+renderBinReg op r operand = "${op} ${regText r}, ${renderOperand operand}"
+
+renderByteOp : Operand -> String
+renderByteOp op = "byte ptr ${renderOperand op}"
+
+renderInstr : Instr -> String
+renderInstr (IOp op) = renderOp op
+renderInstr (ICall l) = "call ${l}"
+renderInstr (ICallReg r) = "call ${regText r}"
+
+renderOp : Op -> String
+renderOp (IMov dst src) = renderMov dst src
+renderOp (IMov32 r op) = "mov ${reg32Text r}, dword ptr ${renderOperand op}"
+renderOp (IMov32Mem op r) = "mov dword ptr ${renderOperand op}, ${reg32Text r}"
+renderOp (ICmp32 op imm) = "cmp dword ptr ${renderOperand op}, ${strFromInt imm}"
+renderOp (IMovByteOp op imm) = "mov ${renderByteOp op}, ${strFromInt imm}"
+renderOp (IMovByteRegOp op src) = "mov ${renderByteOp op}, ${reg8Text src}"
+renderOp (IMovzx dst src) = "movzx ${regText dst}, ${renderByteOp src}"
+renderOp IMovzxAl = "movzx rax, al"
+renderOp (ILea r label) = "lea ${regText r}, [rip + ${label}]"
+renderOp (ILeaMem dst base off) = "lea ${regText dst}, ${memText base off}"
+renderOp (ILeaScale dst base scale off) =
+  "lea ${regText dst}, [${regText base}+${regText base}*${strFromInt scale}${dispText off}]"
+renderOp (IBin op operand) = "${op} rax, ${renderOperand operand}"
+renderOp (IBinReg op r operand) = renderBinReg op r operand
+renderOp (ICmp dst src) =
+  if isMemOperand dst then
+    "cmp qword ptr ${renderOperand dst}, ${renderOperand src}"
+  else
+    "cmp ${renderOperand dst}, ${renderOperand src}"
+renderOp (ICmov cond dst src) = "${cond} ${regText dst}, ${renderOperand src}"
+renderOp (ITest a b) = "test ${regText a}, ${regText b}"
+renderOp (ISetcc cond r) = "${cond} ${reg8Text r}"
+renderOp (INeg r) = "neg ${regText r}"
+renderOp ICqo = "cqo"
+renderOp (IDiv r) = "idiv ${regText r}"
+renderOp (IDivUnsigned r) = "div ${regText r}"
+renderOp (IMulSigned r) = "imul ${regText r}"
+renderOp IRepMovsb = "rep movsb"
+renderOp IRepeCmpsb = "repe cmpsb"
+renderOp (ILabel l) = "${labelString l}:"
+renderOp (IJmp l) = "jmp ${labelString l}"
+renderOp (IQuadLabel label) = ".quad ${labelString label}"
+renderOp (IJmpMem op) = "jmp qword ptr ${renderOperand op}"
+renderOp (IAlign n) = ".p2align ${strFromInt n}"
+renderOp (ILoc _ _ _) = ""
+renderOp (IJmpReg r) = "jmp ${regText r}"
+renderOp (IJcc cond l) = "${cond} ${labelString l}"
+renderOp (IXmmLoad n op) = "movsd xmm${strFromInt n}, qword ptr ${renderOperand op}"
+renderOp (IXmmStore op n) = "movsd qword ptr ${renderOperand op}, xmm${strFromInt n}"
+renderOp (IXmmFromInt n r) = "cvtsi2sd xmm${strFromInt n}, ${regText r}"
+renderOp (IXmmToInt r n) = "cvttsd2si ${regText r}, xmm${strFromInt n}"
+renderOp (IXmmBin op d s) = "${op}sd xmm${strFromInt d}, xmm${strFromInt s}"
+renderOp (IXmmBinMem op d src) = "${op}sd xmm${strFromInt d}, qword ptr ${renderOperand src}"
+renderOp (IXmmUnop op n) = "${op}sd xmm${strFromInt n}, xmm${strFromInt n}"
+renderOp (IXmmCmp a b) = "ucomisd xmm${strFromInt a}, xmm${strFromInt b}"
+renderOp (IXmmCmpMask op d s) = "${op} xmm${strFromInt d}, xmm${strFromInt s}"
+renderOp (IXmmCmpMaskMem op d src) = "${op} xmm${strFromInt d}, qword ptr ${renderOperand src}"
+renderOp (IXmmMaskBin op d s) = "${op} xmm${strFromInt d}, xmm${strFromInt s}"
+renderOp (IXmmMov d s) = "movapd xmm${strFromInt d}, xmm${strFromInt s}"
+renderOp (IXmmToReg r n) = "movq ${regText r}, xmm${strFromInt n}"
+renderOp (IXmmFromReg n r) = "movq xmm${strFromInt n}, ${regText r}"
+renderOp IRet = "ret"
+renderOp ISyscall = "syscall"
+renderOp (IPush r) = "push ${regText r}"
+renderOp (ITrunc32 r) = "mov ${reg32Text r}, ${reg32Text r}"
+renderOp (IPop r) = "pop ${regText r}"
+renderOp INop = "nop"
+
+-- ---------------------------------------------------------------
+-- 字符串 -> `.ascii` 字面量
+-- ---------------------------------------------------------------
+-- | 转义：引号与反斜杠用 `\"` / `\\`；可打印 ASCII 原样；其余字节写成三位八进制
+-- `\NNN`（固定三位，避免与后续数字粘成一个转义序列）。
+asmEscapeChar : Int -> String
+asmEscapeChar 34 = "\\\""
+asmEscapeChar 92 = "\\\\"
+asmEscapeChar c = if c >= 32 && c <= 126 then strPack [c] else "\\${padOct c}"
+
+padOct : Int -> String
+padOct c =
+  let
+    a = c / 64
+    b = c / 8 - a * 8
+    d = c - a * 64 - b * 8
+  in "${strFromInt a}${strFromInt b}${strFromInt d}"
+
+asmString : String -> String
+asmString s = strPack $ concatMap (\c => strUnpack (asmEscapeChar c)) $ strUnpack s
+
+renderRodata : NativeRodata -> List String
+renderRodata d = [".globl ${d.nrLabel}", "${d.nrLabel}:", indent ".ascii \"${asmString d.nrText}\""]
+
+-- | 字符串字面量：长度头（`.quad` 字节数）+ `.ascii` 体；运行时值是头地址。
+renderStrLit : NativeStrLit -> List String
+renderStrLit l =
+  [
+    "${l.nsLabel}:",
+    indent ".quad ${strFromInt (strLength l.nsText)}",
+    indent ".ascii \"${asmString l.nsText}\""
+  ]
+
+-- | 浮点字面量：`.align 8` + `.double <文本>`（8 字节只读数据；运行时值是指向它的指针）。
+renderFloatLit : NativeFloatLit -> List String
+renderFloatLit f = [".align 8", "${f.nflLabel}:", indent ".double ${f.nflText}"]
+
+renderBss : NativeBss -> List String
+renderBss b =
+  let
+    alignLine = if b.nbAlign > 0 then [".align ${strFromInt b.nbAlign}"] else []
+    dataLine = if b.nbSize > 0 then [indent ".zero ${strFromInt b.nbSize}"] else []
+  in append [".globl ${b.nbLabel}"] $ append alignLine $ append ["${b.nbLabel}:"] dataLine
+
+renderClosure : NativeClosure -> List String
+renderClosure c =
+  [
+    ".globl ${c.ncLabel}",
+    "${c.ncLabel}:",
+    indent ".quad ${c.ncCode}",
+    indent ".quad ${strFromInt c.ncArity}"
+  ]
+
+-- | 缓存模块的 runtime 片段按函数标签去重（多个模块可能生成同一个 `rt_gv_*` 包装）。
+--   与 `dedupeFuncs` 同口径：保留最后一次出现。
+-- | 缓存 runtime 片段按标签去重（保留最后一次出现）。
+dedupeFuncLines : List String -> List String
+dedupeFuncLines lines =
+  concatMap (\b => b) (dedupeBlocks (reverse (blocksOf lines)) (HashMap.fromList []) [])
+
+-- | 运行时函数块按标签排序（缓存冷 / 暖 / 关闭三种路径输出一致）。
+sortFuncLines : List String -> List String
+sortFuncLines lines =
+  concatMap secondOf $ Sort.sortBy (\a, b => firstOf a <= firstOf b) $ blocksOf lines
+
+-- | 把扁平的函数行切成 `(标签, 块)`。
+blocksOf : List String -> List (String, List String)
+blocksOf lines = blocksOfFuel (length lines + 1) lines
+
+-- | 带 fuel 的切块（结构下降 + 燃料守卫）。
+blocksOfFuel : Int -> List String -> List (String, List String)
+blocksOfFuel fuel [] = []
+blocksOfFuel fuel (l :: rest) =
+  if fuel <= 0 then
+    []
+  else if startsWith ".globl " l then
+    let
+      p = takeBlockBody rest
+    in (String.substring (natFromInt 7) (natFromInt (strLength l - 7)) l, l :: firstOf p) :: blocksOfFuel (fuel - 1) (secondOf p)
+  else
+    blocksOfFuel (fuel - 1) rest
+
+-- | 取一个函数的行，直到下一个 `.globl`。
+takeBlockBody : List String -> (List String, List String)
+takeBlockBody [] = ([], [])
+takeBlockBody (l :: rest) =
+  if startsWith ".globl " l then
+    ([], l :: rest)
+  else
+    let
+      p = takeBlockBody rest
+    in (l :: firstOf p, secondOf p)
+
+-- | 按标签去重函数块（保留最后一次出现）。
+dedupeBlocks : List (String, List String) -> HashMap String Bool -> List (List String) -> List (List String)
+dedupeBlocks [] _ acc = acc
+dedupeBlocks ((label, block) :: rest) seen acc =
+  if HashMap.member label seen then
+    dedupeBlocks rest seen acc
+  else
+    dedupeBlocks rest (HashMap.insert label True seen) (block :: acc)
+
+-- | 函数体内出现的源码文件路径（按首次出现顺序，供 `.file` 编号与 `.loc` 查表）。
+locFilesInBody : List Instr -> List String
+locFilesInBody [] = []
+locFilesInBody (IOp (ILoc file _ _) :: rest) =
+  if memString file (locFilesInBody rest) then locFilesInBody rest else file :: locFilesInBody rest
+locFilesInBody (_ :: rest) = locFilesInBody rest
+
+-- | 一组函数按顺序收集源码文件路径（去重）。
+locFilesOfFuncs : List NativeFunc -> List String
+locFilesOfFuncs [] = []
+locFilesOfFuncs (f :: rest) =
+  let
+    acc = locFilesOfFuncs rest
+    here = locFilesInBody f.nfBody
+    keep = filter (\p => not (memString p acc)) here
+  in append keep acc
+
+mapIdxText : (Int -> String -> String) -> List String -> List String
+mapIdxText f xs = mapIdxTextGo 0 f xs
+
+mapIdxTextGo : Int -> (Int -> String -> String) -> List String -> List String
+mapIdxTextGo _ _ [] = []
+mapIdxTextGo i f (x :: rest) = f i x :: mapIdxTextGo (i + 1) f rest
+
+locFileIndex : List String -> String -> Int
+locFileIndex paths file = locFileIndexGo paths file 1
+
+locFileIndexGo : List String -> String -> Int -> Int
+locFileIndexGo [] _ _ = 0
+locFileIndexGo (p :: rest) file i = if p == file then i else locFileIndexGo rest file (i + 1)
+
+locLineText : List String -> String -> Int -> Int -> List String
+locLineText paths file line col =
+  if line <= 0 then
+    []
+  else
+    let
+      idx = locFileIndex paths file
+      col1 = if col < 1 then 1 else col
+    in if idx <= 0 then [] else [indent ".loc ${strFromInt idx} ${strFromInt line} ${strFromInt col1}"]
+
+renderInstrLines : List String -> Instr -> List String
+renderInstrLines paths (IOp (ILoc file line col)) = locLineText paths file line col
+renderInstrLines _ i = [indent (renderInstr i)]
+
+-- | 函数标签跨文件可见（模块之间的调用、`_start` 调 `main`），所以全部 `.globl`。
+export renderFunc : NativeFunc -> List String
+renderFunc f = renderFuncWith [] f
+
+renderFuncWith : List String -> NativeFunc -> List String
+renderFuncWith paths f =
+  append [".globl ${f.nfLabel}", "${f.nfLabel}:"] (concatMap (renderInstrLines paths) f.nfBody)
+
+-- ---------------------------------------------------------------
+-- 程序
+-- ---------------------------------------------------------------
+-- | 非空判断（避免输出空的 `.section .rodata` / `.section .bss`）。
+isEmpty : List a -> Bool
+isEmpty [] = True
+isEmpty _ = False
+
+memString : String -> List String -> Bool
+memString _ [] = False
+memString s (x :: rest) = s == x || memString s rest
+
+moduleKeyOfFunc : NativeFunc -> String
+moduleKeyOfFunc f = join "." f.nfModule
+
+pushModuleKey : List String -> String -> List String
+pushModuleKey keys k = if memString k keys then keys else append keys [k]
+
+-- | 模块按首次出现顺序（函数 → 字符串池 → 浮点池）；runtime 函数的 `nfModule` 是
+--   `["runtime"]`，所以 `runtime.s` 排第一。
+moduleKeysOf : NativeProgram -> List String
+moduleKeysOf p =
+  let
+    withFuncs = foldl pushModuleKey [] (map moduleKeyOfFunc p.npFuncs)
+    withLits = foldl pushModuleKey withFuncs (map (\q => join "." (firstOf q)) p.npModuleLits)
+    withFloats = foldl pushModuleKey withLits (map (\q => join "." (firstOf q)) p.npModuleFloats)
+    keys = foldl pushModuleKey withFloats (map firstOf p.npCachedModuleTexts)
+  in Sort.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) keys
+
+-- | `runtime.s` 永远排第一，其余按模块 key 字典序；与是否命中缓存无关。
+moduleKeyOrder : String -> String
+moduleKeyOrder key = if key == "runtime" then "" else key
+
+-- | 分组表里的值按**逆序**保存（cons 构建），取用时统一 `reverse`。
+lookupList : String -> HashMap String (List a) -> List a
+lookupList key tbl =
+  case HashMap.lookup key tbl of
+    Just xs => xs
+    Nothing => []
+
+pushFunc : HashMap String (List NativeFunc) -> NativeFunc -> HashMap String (List NativeFunc)
+pushFunc tbl f =
+  let
+    key = moduleKeyOfFunc f
+  in HashMap.insert key (f :: lookupList key tbl) tbl
+
+groupFuncs : List NativeFunc -> HashMap String (List NativeFunc)
+groupFuncs funcs = foldl pushFunc (HashMap.fromList []) funcs
+
+pushLits : HashMap String (List NativeStrLit) -> (List String, List NativeStrLit) -> HashMap String (List NativeStrLit)
+pushLits tbl p =
+  let
+    key = join "." (firstOf p)
+    cur = lookupList key tbl
+  in HashMap.insert key (foldl (\acc, x => append [x] acc) cur (secondOf p)) tbl
+
+groupLits : List (List String, List NativeStrLit) -> HashMap String (List NativeStrLit)
+groupLits groups = foldl pushLits (HashMap.fromList []) groups
+
+pushFloats : HashMap String (List NativeFloatLit) -> (List String, List NativeFloatLit) -> HashMap String (List NativeFloatLit)
+pushFloats tbl p =
+  let
+    key = join "." (firstOf p)
+    cur = lookupList key tbl
+  in HashMap.insert key (foldl (\acc, x => append [x] acc) cur (secondOf p)) tbl
+
+groupFloats : List (List String, List NativeFloatLit) -> HashMap String (List NativeFloatLit)
+groupFloats groups = foldl pushFloats (HashMap.fromList []) groups
+
+-- | 模块 key -> 相对文件路径：`runtime` -> `runtime.s`，`A.B` -> `A/B.s`。
+fileOfKey : String -> String
+fileOfKey key = join "/" (split "." key) ++ ".s"
+
+renderProgramFile : NativeProgram -> HashMap String (List NativeFunc) -> HashMap String (List NativeStrLit) -> HashMap String (List NativeFloatLit) -> String -> String
+renderProgramFile p funcsTbl litsTbl floatsTbl key =
+  case lookupPair key p.npCachedModuleTexts of
+    Just text =>
+      if text == "" then renderFreshProgramFile p funcsTbl litsTbl floatsTbl key else text
+    Nothing => renderFreshProgramFile p funcsTbl litsTbl floatsTbl key
+
+-- | 按模块从函数 / 字面量表现场渲染一份文件（缓存未命中或文本为空时走这里）。
+renderFreshProgramFile : NativeProgram -> HashMap String (List NativeFunc) -> HashMap String (List NativeStrLit) -> HashMap String (List NativeFloatLit) -> String -> String
+renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
+  let
+    isRuntime = key == "runtime"
+    funcs = reverse (lookupList key funcsTbl)
+    -- 每个文件都带 `Int.maxInt` 常量（`.rodata`，mov 装载，不改标志位）：标量计划里的
+    -- Nat 饱和需要它，而 `2^63-1` 不能作为编译器侧字面量出现在源码里。
+    maxConst = [".p2align 3", ".Lnat_max:", ".quad 0x7fffffffffffffff"]
+    rodataLits = concatMap renderStrLit $ reverse $ lookupList key litsTbl
+    rodataFloats = concatMap renderFloatLit $ reverse $ lookupList key floatsTbl
+    rodataConsts = if isRuntime then concatMap renderRodata p.npRodata else []
+    rodataClosures = if isRuntime then concatMap renderClosure p.npClosures else []
+    rodataPart =
+      append maxConst $ append rodataConsts $ append rodataClosures $ append rodataLits rodataFloats
+    rodataSection = if isEmpty rodataPart then [] else ".section .rodata" :: rodataPart
+    bssPart = if isRuntime then concatMap renderBss p.npBss else []
+    bssSection = if isEmpty bssPart then [] else ".section .bss" :: bssPart
+    locPaths = locFilesOfFuncs funcs
+    fileLines = mapIdxText (\i, path => ".file ${strFromInt (i + 1)} \"${asmString path}\"") locPaths
+    fileSection = if isEmpty fileLines then [] else fileLines
+    freshLines = concatMap (renderFuncWith locPaths) funcs
+    cachedRuntime = if isRuntime then concatMap (\x => x) p.npCachedRuntimeLines else []
+    -- 运行时文件同时收 fresh 函数与各模块缓存片段；同一标签（如值包装）可能两边都有。
+    -- 合并后按标签去重 + 排序：定义只有一份，且输出顺序与缓存命中与否无关。
+    textLines =
+      if isRuntime then
+        sortFuncLines $ dedupeFuncLines $ append freshLines cachedRuntime
+      else
+        freshLines
+    textSection = ".section .text" :: textLines
+    body = append [".intel_syntax noprefix"] $ append fileSection $ append rodataSection $ append bssSection textSection
+  in join "\n" (append body [".section .note.GNU-stack,\"\",@progbits"]) ++ "\n"
+
+-- | 程序 -> 文件集（相对路径, 文本）。`runtime.s` 携带 `.rodata` 常量、`.bss` 与
+--   运行时函数；每个模块文件携带自己的字面量池与函数。同一 IR 的输出逐字节确定。
+export renderFiles : NativeProgram -> List (String, String)
+renderFiles p =
+  let
+    funcsTbl = groupFuncs p.npFuncs
+    litsTbl = groupLits p.npModuleLits
+    floatsTbl = groupFloats p.npModuleFloats
+  in map (\k => (fileOfKey k, renderProgramFile p funcsTbl litsTbl floatsTbl k)) (moduleKeysOf p)

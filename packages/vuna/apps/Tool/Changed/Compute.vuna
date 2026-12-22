@@ -7,7 +7,7 @@ import Base
 import Base.Data.List as List
 import Base.Data.String as String
 import Base.Data.Maybe as Maybe
-import Vunac.Common.Check
+import Compiler.Common.Check
 import Apps.Tool.Changed.Model
 import Apps.Tool.Changed.Code
 import Apps.Tool.Changed.Graph
@@ -212,7 +212,7 @@ dirsOf nodes names = nubNames (map (shortDir nodes) names)
 shortDir : List PkgNode -> String -> String
 shortDir nodes name = dirBase (dirOfName nodes name)
 
--- | 内部：目录的末段（case owner 用 `toolkit` / `vunac` 这种短名）。
+-- | 内部：目录的末段（case owner 用 `compiler` 这类目录短名）。
 dirBase : String -> String
 dirBase dir =
   case reverse (split "/" dir) of

@@ -5,10 +5,10 @@
 
 import Base
 import Apps.EnvVar
-import Vunac.Common.Check
-import Vunac.Common.Walk
-import Vunac.Common.Store
-import Vunac.Frontend.Packages.Pkg
+import Compiler.Common.Check
+import Compiler.Common.Walk
+import Compiler.Common.Store
+import Compiler.Frontend.Packages.Pkg
 import Apps.Tool.SourceScan
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

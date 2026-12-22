@@ -1,0 +1,210 @@
+-- Compiler.Driver.Dt.Eval：`main` 的求值入口与测试入口的一次精化。
+--
+-- 只依赖 `Dt.Load` / `Dt.Check` / `Dt.Repl` / `Dt.Interp` 与已抽出的纯层子模块，
+-- 不 import 任何 `Dt` 模块（`Compiler.Driver.Dt` 已不再存在）。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Parser.State
+import Compiler.Frontend.Packages.Pkg
+import Compiler.Loader.Modules
+import Compiler.Elab.Types
+import Compiler.Driver.Iface
+import Compiler.Driver.Dt.Util
+import Compiler.Driver.Dt.Check
+import Compiler.Driver.Dt.BuiltinElab
+import Compiler.Driver.Dt.Repl
+import Compiler.Driver.Dt.Load
+import Compiler.Driver.Dt.Interp
+import Compiler.Driver.Dt.Materialize
+import Compiler.Driver.Dt.Seal
+import Compiler.Driver.Dt.SessionCache
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
+import Compiler.Elab.Driver
+
+-- | 测试入口一次精化的结果：`main` 的类别 / 纯值，以及供 codegen 直接复用的整包结果。
+--
+-- `pteParts` / `pteIfaces` 与 `pteChecked` 同源（同一次加载与装配），所以
+-- `vuna test` 判完类别后直接从这里编出产物，不必再加载、再精化一遍。
+export newtype PreparedTestEntry(..) where
+  pteKind : String
+  pteOutput : String
+  pteParts : (List Decl, List Module)
+  pteIfaces : List ElabUnit
+  pteChecked : CheckedPackage
+
+-- 核心求值器：精化后用 NbE + delta 求 main 的值并 show（与 codegen 结果对照）。
+export dtEvalFile : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check String)
+dtEvalFile ctx entry =
+  let
+    partsR = dtLoadParts ctx (TargetEntry entry)
+  in (
+        case partsR of
+          ErrC e => ErrC e
+          OkC resolved =>
+            let
+              ownDecls = resolved.rpDecls
+              ownModules = resolved.rpModules
+              decls = sealOpaqueDecls ownModules ownDecls
+            in Compiler.Common.Check.bind (elabProgramWithBuiltin ctx resolved.rpEntryMain decls) evalDtMain
+      )
+
+-- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
+-- 加载/合成定义的细节在 `Dt.Repl`；这里只做 DT 求值并 show。
+export dtEvalExpr : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check String)
+dtEvalExpr ctx program exprSource =
+  let
+    pR = replProgramFull ctx program exprSource
+  in (
+        case pR of
+          ErrC e => ErrC e
+          OkC p => dtEvalExprIn (firstOf p) ((secondOf p))
+      )
+
+-- REPL：表达式求值 + 类型文本。REPL 用类型判断是否为 `() ->{} a`（决定是否走
+-- compile+run）；类型文本经 `showTerm` 渲染 zonk 后的类型，可直接写回合成签名的
+-- `main : <type>`。
+export dtEvalExprInfo : {r : Row} -> PackageContext -> String -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (String, String))
+dtEvalExprInfo ctx program exprSource =
+  let
+    pR = replProgramFull ctx program exprSource
+  in (
+        case pR of
+          ErrC e => ErrC e
+          OkC p => dtEvalExprInInfo (firstOf p) ((secondOf p))
+      )
+
+-- REPL 会话入口：复用 termAux 预处理缓存，返回更新后的缓存。
+export dtEvalExprInfoWithAuxCache : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check ((String, String), Maybe AuxCache))
+dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
+  let
+    pR = replProgramWithIfacesAux ctx program exprSource ifaces cache
+  in (
+        case pR of
+          ErrC e => ErrC e
+          OkC p =>
+            case dtEvalExprInInfo (firstOf (firstOf p)) $ secondOf $ firstOf p of
+              ErrC e => ErrC e
+              OkC info => OkC (info, secondOf p)
+      )
+
+export dtEvalExprWithAuxCache : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check (String, Maybe AuxCache))
+dtEvalExprWithAuxCache ctx program exprSource ifaces cache =
+  let
+    pR = replProgramWithIfacesAux ctx program exprSource ifaces cache
+  in (
+        case pR of
+          ErrC e => ErrC e
+          OkC p =>
+            case dtEvalExprIn (firstOf (firstOf p)) $ secondOf $ firstOf p of
+              ErrC e => ErrC e
+              OkC out => OkC (out, secondOf p)
+      )
+
+export dtEvalExprInfoWithIfaces : {r : Row} -> PackageContext -> String -> String -> List ElabUnit ->{FsOp, EnvOp, ProcessOp | r} (Check (String, String))
+dtEvalExprInfoWithIfaces ctx program exprSource ifaces =
+  let
+    pR = replProgramWithIfaces ctx program exprSource ifaces
+  in (
+        case pR of
+          ErrC e => ErrC e
+          OkC p => dtEvalExprInInfo (firstOf p) ((secondOf p))
+      )
+
+export dtEvalExprWithIfaces : {r : Row} -> PackageContext -> String -> String -> List ElabUnit ->{FsOp, EnvOp, ProcessOp | r} (Check String)
+dtEvalExprWithIfaces ctx program exprSource ifaces =
+  let
+    pR = replProgramWithIfaces ctx program exprSource ifaces
+  in (
+        case pR of
+          ErrC e => ErrC e
+          OkC p => dtEvalExprIn (firstOf p) ((secondOf p))
+      )
+
+-- 会话化 interp。与 `dtCheckSourceIncremental` 同一条增量路径（依赖包 / 干净
+-- 同包模块以接口预置，只精化当前入口），但需要整包组装后的 `CheckedPackage`——依赖
+-- 模块的 defs 要在场，`evalDtMain` 才能归约跨模块调用（`needPackage = True`）。
+-- 第一分量沿用后者的语义：False = 本路径不适用（调用方回退全量）。
+export dtEvalSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{FsOp, EnvOp, ProcessOp | r} (Check (Bool, String, Maybe AuxCache))
+dtEvalSourceIncremental ctx label source depIfaces cache =
+  let
+    rR = dtCheckSourceIncremental PmStrict ctx label source depIfaces [] cache True
+  in (
+        case rR of
+          ErrC e => ErrC e
+          OkC (ok, _warns, mChecked, aux) =>
+            case mChecked of
+              Just checked =>
+                case evalDtMain checked.checkedProgram of
+                  ErrC e => ErrC e
+                  OkC out => OkC (ok, out, aux)
+              Nothing => OkC (ok, "", aux)
+      )
+
+-- 测试判据：类别决定是否求值；纯 main 的值文本由 `evalDtMain` 渲染。
+testEntryOutcome : String -> DtProgram -> Check (String, String)
+testEntryOutcome entry prog =
+  case mainInfoOfProgram entry prog of
+    ErrC e => ErrC e
+    OkC info =>
+      if isPureTestKind info.miKind then
+        case evalDtMain prog of
+          ErrC e => ErrC e
+          OkC out => OkC (info.miKind, out)
+      else
+        OkC (info.miKind, "")
+
+-- 无依赖接口：入口闭包全量精化一次（与 `dtSplitProjectParts` 同一装配口径）。
+dtEvalTestEntryFull : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check PreparedTestEntry)
+dtEvalTestEntryFull ctx entry =
+  let
+    partsR = dtLoadParts ctx (TargetEntry entry)
+  in (
+        case partsR of
+          ErrC e => ErrC e
+          OkC resolved =>
+            let
+              parts = resolvedParts resolved
+              loaderWarns = resolvedWarns resolved
+              modules = moduleTopoOrder (secondOf parts)
+              decls = append (concatMap moduleDeclsOf modules) (firstOf parts)
+            in Compiler.Common.Check.bind (elabProgramWithBuiltin ctx resolved.rpEntryMain decls) (
+                \prog =>
+                  let
+                    checked = CheckedPackage prog (secondOf parts) (firstOf parts) [] $ append loaderWarns $ dtProgWarnings prog
+                  in Compiler.Common.Check.bind (testEntryOutcome entry prog) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) parts [] checked))
+              )
+      )
+
+-- | 测试入口的一次精化：依赖包与干净同包模块从接口合并，只精化入口本身；同时给出
+-- `main` 的类别与纯 main 的值文本（非纯 main 不执行，值文本为空），以及本次装配好的
+-- 整包结果。`vuna test` 判完类别后用它直接编出产物——同一入口只加载、只精化
+-- 一次，而不是「判类别一次 + 编译再一次」。
+--
+-- 依赖接口是 all-or-nothing（`depIfacesOfWith` 缺一个就返回 `Nothing`）：没有依赖摘要
+-- 时走全量装配，一次精化入口闭包；同包干净模块缺失只是少预置几个模块，走增量即可。
+export dtEvalTestEntry : {r : Row} -> PackageContext -> String -> Maybe (List ElabUnit) -> Maybe (List ElabUnit) ->{FsOp, EnvOp, ProcessOp | r} (Check PreparedTestEntry)
+dtEvalTestEntry ctx entry Nothing _ = dtEvalTestEntryFull ctx entry
+dtEvalTestEntry ctx entry (Just depIfaces) cleanIfacesM =
+  let
+    cleanIfaces = maybeIfaces cleanIfacesM
+  in let
+    partsR = dtLoadTargetPartsIncremental ctx (TargetEntry entry) depIfaces cleanIfaces
+  in (
+        case partsR of
+          ErrC e => ErrC e
+          OkC resolved =>
+            let
+              pkgName = contextPackageName ctx
+              -- 接口载荷不存 `DtDef` 的 span；codegen 复用这份结果前按 `euDefLocs` 贴回，
+              -- 运行时位置表才与全量路径一致（与 `dtSplitProjectIncremental` 同一口径）。
+              deps = materializedDeps pkgName (resolvedParts resolved) (restoreDefLocsSpans depIfaces)
+              clean = materializedOwn pkgName (resolvedParts resolved) (restoreDefLocsSpans cleanIfaces)
+            in case dtIncrementalCheckedCore (DtIncrInput ctx resolved deps clean [] Nothing) True Nothing of
+              ErrC e => ErrC e
+              OkC (_, Nothing, _) => icInternal "test-entry-package"
+              OkC (_, Just checked, _) => Compiler.Common.Check.bind (testEntryOutcome entry checked.checkedProgram) (\out => OkC (PreparedTestEntry (firstOf out) (secondOf out) (resolvedParts resolved) (append depIfaces cleanIfaces) checked))
+      )

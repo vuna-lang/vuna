@@ -17,16 +17,16 @@
 
 import Base
 import qualified Base.Effect.Kernel as Kernel
-import Vunac.Common.Check
-import Vunac.Common.EnvVar
+import Compiler.Common.Check
+import Compiler.Common.EnvVar
 import Apps.EnvVar
-import Vunac.Common.Walk
+import Compiler.Common.Walk
 import Base.Data.Nat as Nat
 import Base.Data.Maybe as Maybe
-import Vunac.Common.Diagnostic
-import qualified Vunac.Common.Diagnostic.Render
-import Vunac.Loader.CompilerId
-import Vunac.Tool.Build
+import Compiler.Common.Diagnostic
+import qualified Compiler.Common.Diagnostic.Render
+import Compiler.Loader.CompilerId
+import Compiler.Tool.Build
 import qualified Apps.Tool.Cli.Args
 import Apps.Test.App.Expect
 import Apps.Test.App.Pipeline.Env as VEnv
@@ -344,7 +344,7 @@ runCmdMerged env tag cwd secs argv = runCmdWith True env tag cwd secs argv
 withEnv : Env -> List String -> List String
 withEnv env argv =
   append
-    ["env", "${toolEnvName TEVVuna}=${env.envVuna}", "${toolEnvName TEVunac}=${env.envVunac}", "${toolEnvName TEVStage0}=${env.envBootstrap}", "${toolEnvName TEVBuildJobs}=${env.envBuildJobs}", "${toolEnvName TEVSuiteRoot}=${env.envRoot}", "${toolEnvName TEVTestRoot}=${env.envTestRoot}"]
+    ["env", "${toolEnvName TEVVuna}=${env.envVuna}", "${toolEnvName TECompiler}=${env.envCompiler}", "${toolEnvName TEVStage0}=${env.envBootstrap}", "${toolEnvName TEVBuildJobs}=${env.envBuildJobs}", "${toolEnvName TEVSuiteRoot}=${env.envRoot}", "${toolEnvName TEVTestRoot}=${env.envTestRoot}"]
     argv
 
 -- 对象库是输入寻址的：同一输入同一路径、原子写，日常 check/build 与测试共用同一根
@@ -370,7 +370,7 @@ warmIfacesAt env store =
         "iface-warmup"
         env.envCwd
         300
-        (withEnvIfaceAt env store [env.envVunac, "elab", env.envBase])
+        (withEnvIfaceAt env store [env.envCompiler, "elab", env.envBase])
   in r.cmdCode
 
 -- ---------------------------------------------------------------
@@ -573,7 +573,7 @@ printCompiler : {r : Row} -> Env ->{FsOp, ConsoleOp, EnvOp | r} Int
 printCompiler env =
   let
     fp = compilerFingerprintEff
-  in printLine "compiler: ${env.envVunac} (fingerprint ${strOfInt fp})"
+  in printLine "compiler: ${env.envCompiler} (fingerprint ${strOfInt fp})"
 
 not : Bool -> Bool
 not True = False
@@ -1458,7 +1458,7 @@ runSuiteOnce sess opts suite =
     _ = if cacheExists then 0 else ensureDirPath cacheDir
     vunaSelf = envExecPath
     vuna = toolEnvOr TEVVuna "${Apps.Tool.Cli.Args.parentOf vunaSelf}/vuna"
-    vunac = toolEnvOr TEVunac vuna
+    compiler = toolEnvOr TECompiler vuna
     vunaBootstrap = toolEnvOr TEVStage0 "vuna"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
     buildJobs = toolEnvOr TEVBuildJobs "1"
@@ -1472,7 +1472,7 @@ runSuiteOnce sess opts suite =
     inheritedEnv = cliInheritedEnv
   in let
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
-      env = Env root root testRoot tmp vuna vunac vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile (suiteInterpCompile suite)
+      env = Env root root testRoot tmp vuna compiler vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile (suiteInterpCompile suite)
       -- 默认护栏：已声明 family 目录里的孤儿夹具（精确 source 认领）。
       cases0 = filterCases opts $ append discovered $ auditCases orphans
       -- 包状态目录由父进程环境决定（`VUNA_PKG_STATE`），缺省是 suite 专用根

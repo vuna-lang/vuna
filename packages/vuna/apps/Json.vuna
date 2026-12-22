@@ -12,7 +12,7 @@
 import Base
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
-import Vunac.Common.Check
+import Compiler.Common.Check
 import Base.Data.String as String
 
 -- ---------------------------------------------------------------

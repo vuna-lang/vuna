@@ -8,9 +8,9 @@ import Base.Data.Nat
 import Base.Data.String
 import Base.Data.Unit
 import qualified Apps.Tool.Cli.Args
-import Vunac.Common.Check
-import Vunac.Common.Diagnostic
-import qualified Vunac.Common.Diagnostic.Render
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
+import qualified Compiler.Common.Diagnostic.Render
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve
@@ -80,7 +80,7 @@ diagsOfCheck (ErrC e) = flattenErr e
 export blessDiagText : VEnv.Env -> String -> List Diagnostic -> String
 blessDiagText env diagPath ds =
   let
-    raw = Vunac.Common.Diagnostic.Render.renderJsonList "en" ds
+    raw = Compiler.Common.Diagnostic.Render.renderJsonList "en" ds
     dir = Apps.Tool.Cli.Args.parentOf diagPath
     t1 = if endsWith "expected.diag.json" diagPath then replaceAllText "${dir}/" "./" raw else raw
     t2 = replaceAllText "${env.envTestRoot}/" "" t1

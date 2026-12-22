@@ -10,8 +10,8 @@ import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Host
 import Test.Observe as TObserve
-import Vunac.Common.Check
-import Vunac.Common.Diagnostic
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
 import Apps.Test.App.Pipeline.Action as Action
 import Apps.Test.App.Matrix as Matrix
 import Apps.Test.App.Pipeline.Build as Build
@@ -128,7 +128,7 @@ runBuilt env timeout caseName dir expected =
         "${caseName}-build"
         dir
         timeout
-        (VEnv.withCaseEnv env dir False [] [env.envVunac, "build", "--out", out, dir])
+        (VEnv.withCaseEnv env dir False [] [env.envCompiler, "build", "--out", out, dir])
   in if build.procExit /= 0 then
       pure [TObserve.namedStage "build" (TObserve.observationOfMerged build) [TExpect.EExit 0]]
     else

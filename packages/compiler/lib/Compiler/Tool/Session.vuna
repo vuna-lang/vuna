@@ -1,0 +1,13 @@
+-- | 工具侧会话 API：检查 / 求值 / 会话缓存的稳定投影。
+--
+-- 只列工具真正需要的入口（显式 allowlist）；驱动内部实现不从这里漏出。新增能力先在这里
+-- 加一行，工具包不直接 import `Compiler.Driver.*`。
+
+export import Compiler.Driver.Compile.ToolSession (ToolContext(..), depIfacesForToolProgram, depIfacesForToolSource, depIfacesForToolSourceDetailed, sourceInfoForPath, toolNowSec, sourceFresh, toolSessionFresh, toolCleanOwnModules, toolWriteModuleState, toolWriteElabUnitCold)
+export import Compiler.Driver.Dt.Check (CheckedPackage(..), FileCheckMode(..), dtCheck, dtCheckEntrySourceIncremental, dtCheckModuleFile, dtCheckSource, dtCheckSourceChecked, dtCheckSourceIncremental, dtCheckTargetParts, dtElabSourceIncremental, dtFileCheckModeOfPath)
+export import Compiler.Driver.Dt.ElabStart (depProgramsOf, depStartOf)
+export import Compiler.Driver.Dt.Load (CheckTarget(..), ResolvedProject(..), dtLoadParts)
+export import Compiler.Driver.Dt.Eval (dtEvalExpr, dtEvalExprInfo, dtEvalExprInfoWithAuxCache, dtEvalFile, dtEvalSourceIncremental)
+export import Compiler.Driver.Dt.Repl (dtBindingTypes, dtElabSourceTolerant, dtInferDefTypes)
+export import Compiler.Driver.Dt.SessionCache (AuxCache(..))
+export import Compiler.Driver.Dt.Util (dtProjectDecls, resolvedParts)

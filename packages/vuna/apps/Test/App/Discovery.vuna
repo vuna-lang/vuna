@@ -33,7 +33,7 @@ discoverArtifacts testsDir = walk testsDir "" True discoveryFuel
 discoveryFuel : Int
 discoveryFuel = 1048576
 
--- | 内部：燃料耗尽硬失败（与 `Vunac.Common.Walk` 同口径）。
+-- | 内部：燃料耗尽硬失败（与 `Compiler.Common.Walk` 同口径）。
 fuelExhausted : String -> a
 fuelExhausted what = prim_fail "vuna: internal: ${what} fuel exhausted"
 

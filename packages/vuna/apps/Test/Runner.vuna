@@ -6,15 +6,15 @@
 
 import Base
 import qualified Base.Effect.Kernel as Kernel
-import Vunac.Common.Check
-import Vunac.Common.EnvVar
+import Compiler.Common.Check
+import Compiler.Common.EnvVar
 import Apps.EnvVar
-import Vunac.Common.Walk
-import Vunac.Common.Store
-import Vunac.Tool.Build
-import Vunac.Frontend.Packages.Pkg
-import Vunac.Loader.ClosureGraph
-import Vunac.Loader.CompilerId
+import Compiler.Common.Walk
+import Compiler.Common.Store
+import Compiler.Tool.Build
+import Compiler.Frontend.Packages.Pkg
+import Compiler.Loader.ClosureGraph
+import Compiler.Loader.CompilerId
 import Apps.Tool.EffectExec
 import Apps.Tool.Cli.Args as CliArgs
 import Apps.Tool.SourceScan
@@ -571,7 +571,7 @@ warmBaseStore env =
     else
       let
         exe = EffEnv.envExecPath
-        declared = readToolEnvVar TEVunac
+        declared = readToolEnvVar TECompiler
         fallback = readToolEnvVar TEVVuna
         compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
         _ = EffProcess.childRunIn env.envRepo ["env", "${envVarName EVPkgState}=${env.envStore}", compiler, "elab", env.envBase]
@@ -714,7 +714,7 @@ keepSelectedCases ids id cases =
 caseSelected : String -> List String -> TCaseModule.ModuleCaseSpec -> Bool
 caseSelected id ids c = memName "${id}#${c.mcName}" ids
 
--- | 包在 case 名 里的 owner：`vunac` → `compiler`，其它保持包名。
+-- | 包在 case 名里的 owner：去掉 `vuna-` 前缀；`vuna` 与无前缀包保持原名。
 export ownerOf : Package -> String
 ownerOf pkg =
   let
@@ -846,13 +846,13 @@ materializePackage opts pkg specs sidecars =
     exe = EffEnv.envExecPath
     declared = readToolEnvVar TEVVuna
     vuna = (if declared == "" then vunaOf exe else declared)
-    declaredC = readToolEnvVar TEVunac
-    vunac = (if declaredC == "" then vuna else declaredC)
+    declaredC = readToolEnvVar TECompiler
+    compiler = (if declaredC == "" then vuna else declaredC)
     repo = projectRootEff (packageDir pkg)
     bootstrap = readToolEnvVar TEVStage0
     buildJobs = readToolEnvVar TEVBuildJobs
     dev = readToolEnvVar TEVDev
-    sctx = SideCtx vuna vunac repo "${packageDir pkg}/tests" bootstrap buildJobs dev
+    sctx = SideCtx vuna compiler repo "${packageDir pkg}/tests" bootstrap buildJobs dev
     builtinSides = filter isBuiltinSidecar sidecars
     execSides = filter (\s => not (isBuiltinSidecar s)) sidecars
     builtinCases = sideCasesOf sctx opts.pkgTimeout builtinSides
@@ -957,8 +957,8 @@ caseOf cache ctx inputs spec bundle =
 newtype SideCtx where
   -- | 被测 `vuna`（产品面 CLI 入口）。
   sctxVuna : String
-  -- | 编译器（`$VUNAC`：elab / build）。
-  sctxVunac : String
+  -- | 编译器（`$VUNA_COMPILER`：elab / build）。
+  sctxCompiler : String
   -- | 项目（workspace）根。
   sctxRepo : String
   -- | 本包 `tests/` 根。
@@ -1365,7 +1365,7 @@ runSideObserve sctx cap env sidecar caseTmp observe =
       if isRun then
         append
           envPrefix
-          (append ["sh", "-c", buildAndRunScript, "sh", sctx.sctxVunac, buildDir, sidecar.scPkgDir] (TExec.inputArgv exec.eoInput))
+          (append ["sh", "-c", buildAndRunScript, "sh", sctx.sctxCompiler, buildDir, sidecar.scPkgDir] (TExec.inputArgv exec.eoInput))
       else
         append envPrefix $ map subst $ TExec.inputArgv exec.eoInput
     outDir =
@@ -1403,7 +1403,7 @@ sideEnvPrefix sctx env sidecar caseTmp =
         "XDG_CACHE_HOME=${caseTmp}/cache",
         "XDG_STATE_HOME=${caseTmp}/state",
         "${toolEnvName TEVVuna}=${sctx.sctxVuna}",
-        "${toolEnvName TEVunac}=${sctx.sctxVunac}",
+        "${toolEnvName TECompiler}=${sctx.sctxCompiler}",
         "${toolEnvName TEVSuiteRoot}=${sctx.sctxRepo}",
         "${toolEnvName TEVTestRoot}=${sctx.sctxTestRoot}",
         "${envVarName EVPkgState}=${store}"
@@ -1431,14 +1431,14 @@ effectiveTimeout cap declared =
   else
     declared
 
--- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`；`$VUNAC` 先于两者）。
+-- | 内部：展开侧车文本里的变量（`$VUNA_SUITE_ROOT` 必须先于 `$VUNA`；`$VUNA_COMPILER` 先于两者）。
 substSideText : SideCtx -> TEnv.Env -> CaseToml.Sidecar -> String -> String -> String
 substSideText sctx env sidecar caseTmp text =
   let
     sentinel = strPack [1]
     prepared = replaceAll "$VUNA_TEST_ROOT" sctx.sctxTestRoot (replaceAll "$VUNA_SUITE_ROOT" sctx.sctxRepo text)
-    withVunac = replaceAll "$VUNAC" sctx.sctxVunac prepared
-    masked = replaceAll "$VUNA_" sentinel withVunac
+    withCompiler = replaceAll "$VUNA_COMPILER" sctx.sctxCompiler prepared
+    masked = replaceAll "$VUNA_" sentinel withCompiler
     withVuna = replaceAll "$VUNA" sctx.sctxVuna masked
     restored = replaceAll sentinel "$VUNA_" withVuna
   in replaceAll
@@ -1895,7 +1895,7 @@ bundleBuildDirOf env ctx =
 
 -- | 内部：测试入口的 native 产码；产物名固定为 `vuna-test`（`build.sh` 链接到 `bin/vuna-test`）。
 --
--- 走 `vuna build --emit-only` 子进程而不是进程内 `compileTestWrapper`：一次 wrapper 产码要全量
+-- 走 `vuna build --emit-only` 子进程而不是进程内包装：一次 wrapper 产码要全量
 -- 精化入口闭包，模块 case连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
 -- 内存，宿主只保留调度 / 缓存状态。`budget` 是构建预算（见 `buildBudgetOf`），与
 -- case 自身的运行预算分开。
