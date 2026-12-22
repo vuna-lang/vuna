@@ -9,8 +9,6 @@ import Base.Class.Foldable
 import Base.Class.Monoid
 import Base.Class.Traversable
 import Base.Class.Ord
-import Base.Class.Show
-
 -- | 可选值：`Nothing` 表示无值，`Just x` 表示有值；构造子导出，可直接模式匹配。
 export data Maybe a(..) : Type where
   -- | 无值。

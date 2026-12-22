@@ -518,8 +518,8 @@ actionMainRunName = langItemText LiActionMainRunName
 --   * `assert cond "msg" x`：debug-only；失败走 failwith（main 钩子渲染），release
 --     构建由 `Loader.Resolve` 拒绝；
 --   * `todo "msg"`：debug-only 的未实现占位，语义同 assert(False, msg)。
--- 用户面调试输出统一走内置宏 `log!`（见 `docs/reference/tooling/logging.md`）；`DebugShow` 在
--- `Base.Class.Show`、`dbgShow` 在 `Base.Log`（基于 `log! "debug"` 的库层）。
+-- 用户面调试输出统一走内置宏 `log!`（见 `docs/reference/tooling/logging.md`）；`dbgShow` 在
+-- `Base.Log`（基于 `log! "debug"` 的库层）。
 -- ---------------------------------------------------------------
 -- ---------------------------------------------------------------
 -- 文本日志（`log!`）隐藏原语

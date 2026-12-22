@@ -81,7 +81,7 @@ isBuiltinName name =
 -- 解析。这里只放行**纯解析**，语义仍由 `Elab` 的内建名字表决定。
 --
 -- `show` / `eq` / `neq` / `lt` / `le` / `gt` / `ge` 不在放行表里：class 与
--- 实例在库（`Base.Class.Show` / `Base.Class.Eq` / `Base.Class.Ord`），裸名必须经 import 的导出表解析。
+-- 实例在库（`Base.Class.Eq` / `Base.Class.Ord` 等），裸名必须经 import 的导出表解析。
 isDtBuiltinName : String -> Bool
 isDtBuiltinName name = memName name dtBuiltinNames
 
@@ -90,10 +90,10 @@ isDtBuiltinName name = memName name dtBuiltinNames
 -- class 在库里定义，缺 import 是最常见的错误来源。除了常规的
 -- unbound/unknown 诊断，再给一条可操作提示（单文件 / 未 import 的场景）。
 classImportHint : String -> String
-classImportHint "Show" = " (class Show is not in scope; add `import Base.Class.Show`)"
+classImportHint "Show" = " (class Show is not in scope)"
 classImportHint "Eq" = " (class Eq is not in scope; add `import Base.Class.Eq`)"
 classImportHint "Ord" = " (class Ord is not in scope; add `import Base.Class.Ord`)"
-classImportHint "show" = " (class method show; add `import Base.Class.Show`)"
+classImportHint "show" = " (class method show is not in scope)"
 classImportHint "eq" = " (class method eq; add `import Base.Class.Eq`)"
 classImportHint "neq" = " (class method neq; add `import Base.Class.Eq`)"
 classImportHint "lt" = " (class method lt; add `import Base.Class.Ord`)"

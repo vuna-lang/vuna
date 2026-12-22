@@ -13,8 +13,6 @@ import Vunac.Common.ErrorCatalog.CatalogSupport
 import Base.Data.Nat as Nat
 import Base.Data.Vec as Vec
 import Base.Class.Enumerate
-import Base.Class.Show
-
 -- | 诊断域实现：Vunac.Common.ErrorCatalog.Usage.WarnError（目录/模板见 diagnostics.md）。
 export data WarnError(..) : Nat -> Type where
   -- arity 0

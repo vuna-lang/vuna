@@ -1,8 +1,0 @@
-
-import Prelude
-
-export class DebugShow a(..) where
-  debugShow : a -> String
-
-instance Show a => DebugShow a where
-  debugShow x = show x
