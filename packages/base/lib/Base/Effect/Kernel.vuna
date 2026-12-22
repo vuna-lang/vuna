@@ -119,3 +119,16 @@ bracket acquire release use =
 -- | `finally action cleanup`：action 正常返回 / 异常 / 其它效应 abort 都执行 cleanup，最后返回 action 的结果。等价于 `bracket (pure 0) (\_ => cleanup) (\_ => comp)`。
 export finally : {a : Type} -> ( () ->{ | r} a ) -> ( () ->{ | r} Int ) ->{ | r} a
 finally comp cleanup = bracket (pure 0) (\_ => cleanup) (\_ => comp)
+
+-- ---------------------------------------------------------------
+-- 通用 abort 效应机制
+-- ---------------------------------------------------------------
+-- | 通用 abort 操作族：携带 payload 类型 `e`，结果索引任意（调用点决定返回类型）。
+export data AbortOp e a(..) : Type where
+  -- | 抛出一个 `e` 类型的失败；结果索引 `a` 由调用点决定，不恢复续延。
+  Abort : e -> AbortOp e a
+
+-- | 通用 per-op handler 记录（与 `effect` 生成的记录同形）。
+export record AbortOpHandler e a b where
+  onAbortOpAbort : e -> (a -> b) -> b
+
