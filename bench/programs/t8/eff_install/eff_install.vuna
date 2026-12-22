@@ -24,4 +24,4 @@ loop (Succ m) =
     pure (x + y)
 
 main : Int
-main = runEff (loop (natFromInt 10000))
+main = runMain (loop (natFromInt 10000))

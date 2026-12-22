@@ -31,6 +31,7 @@ import Vunac.Elab.Types
 import Vunac.Elab.Representation
 import Vunac.Common.Intrinsics
 import Vuna.Ir.Model
+import Vuna.Ir.Synthetic
 import Vuna.Ir.Canonical
 import Vuna.Ir.EffectDispatch
 import Vuna.Ir.Analysis
@@ -245,7 +246,7 @@ lowerGlobalRef env name =
           Nothing => OkC (IrGlobal name)
 
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
--- 返回动作的内建包成 thunk（`IrEffThunk`）；其余按值引用。
+-- 返回动作的内建包成 thunk λ；其余按值引用。
 lowerIntrinsicRef : LwEnv -> Intrinsic -> Check Ir
 lowerIntrinsicRef env i =
   let
@@ -254,7 +255,7 @@ lowerIntrinsicRef env i =
     lowerBridgeGuard
       env
       sym
-      (IrEffThunk (intrinsicArity i) (IrRt sym))
+      (Synthetic.intrinsicThunkIr (intrinsicArity i) (IrRt sym))
   else
     lowerBridgeGuard env sym (IrRt sym)
 
@@ -285,16 +286,37 @@ newtype LamChainIn where
   lamChainBody : Term
   lamChainResultTy : Maybe Term
 
+lamSlotIsThunk : LamSlot -> Bool
+lamSlotIsThunk slot =
+  case lamOriginOf slot of
+    LamThunk => True
+    _ => False
+
 collectLamChainIn : Term -> LamChainIn
 collectLamChainIn (TLam name rig slot _ body) =
   let
-    p = collectLamChainIn body
+    thunkKind = lamSlotIsThunk slot
+    p = collectLamChainInKind thunkKind body
     result =
       case p.lamChainResultTy of
         Just _ => p.lamChainResultTy
         Nothing => lamResultTyOf slot
   in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
 collectLamChainIn t = LamChainIn [] t Nothing
+
+collectLamChainInKind : Bool -> Term -> LamChainIn
+collectLamChainInKind thunkKind (TLam name rig slot _ body) =
+  if lamSlotIsThunk slot == thunkKind then
+    let
+      p = collectLamChainInKind thunkKind body
+      result =
+        case p.lamChainResultTy of
+          Just _ => p.lamChainResultTy
+          Nothing => lamResultTyOf slot
+    in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
+  else
+    LamChainIn [] (TLam name rig slot spanEmpty body) Nothing
+collectLamChainInKind _ t = LamChainIn [] t Nothing
 
 -- λ 链的 IR 角色：只要有续延 λ 就是续延；否则 thunk；纯 β-redex 链是 beta；
 -- 其余（用户函数 / 合成续延）是普通值。只读 Core 侧显式 `LamOrigin`，不读类型注记精度。
@@ -445,17 +467,19 @@ sigArrowTys fuel ty =
           Just rest => Just (dom :: rest)
       _ => Just []
 
--- | 结果类型不可命名时的族身份：只认 动作（实体是数据族，运行时类型实参无用途）。
+-- | 结果类型不可命名时的族身份：只认零参效应箭头 `() ->{r} a`（实体是动作 thunk）。
 effResultTyOf : Term -> Maybe IrTy
-effResultTyOf t =
-  case headGlobalOf t of
-    Just g => if g == actionTypeName then Just (IrTyAction IrTyOpaque) else Nothing
-    Nothing => Nothing
+effResultTyOf (TPi _ False _ row dom _cod) =
+  if isUnitTypeDomTerm dom && not (isEmptyRowTerm row) then Just (IrTyAction IrTyOpaque) else Nothing
+effResultTyOf _ = Nothing
 
-headGlobalOf : Term -> Maybe String
-headGlobalOf (TGlobal g) = Just g
-headGlobalOf (TApp f _ _ _sp) = headGlobalOf f
-headGlobalOf _ = Nothing
+isEmptyRowTerm : Term -> Bool
+isEmptyRowTerm (TCon c args) = c == effRowNilCtor && List.length args == 0
+isEmptyRowTerm _ = False
+
+isUnitTypeDomTerm : Term -> Bool
+isUnitTypeDomTerm (TGlobal g) = g == unitTypeName
+isUnitTypeDomTerm _ = False
 
 -- lambda 链的 binder 表（外→内）：每个 binder 的注解按它自己的外层上下文解析。
 binderOfParam : LwEnv -> List IrBinder -> Int -> LamParam -> IrBinder
@@ -501,7 +525,7 @@ bindersOfParamsHint env outer hints id (p :: rest) =
 -- ---------------------------------------------------------------
 -- `Monad.>>=` / `Applicative.pure` 等投影在 lowering 里是 `TApp (TGlobal p) dict …`：
 -- 字典 `dict` 是程序级的 `TGlobal`，体是 `\tele => \ctx => TCon MkDict fields`。
--- 把字段直接应用到方法实参，`>>=` 的 `MkAction`/`case` 就变成 caller 里可见的语法树，
+-- 把字段直接应用到方法实参，`>>=` 的动作边界就变成 caller 里可见的语法树，
 -- 供 动作融合（`Ir.Direct`）消掉每个 bind/pure 的闭包。
 peelLams : Term -> Term
 peelLams (TLam _ _ _ _ body) = peelLams body
@@ -553,27 +577,6 @@ foldAppTerm : Term -> List (Term, Rig) -> Term
 foldAppTerm f [] = f
 foldAppTerm f (p :: rest) = foldAppTerm (TApp f (firstOf p) (secondOf p) spanEmpty) rest
 
-isEffBuilder : Term -> Bool
-isEffBuilder field =
-  case conHeadOf $ peelLams $ stripEraseHead field of
-    Just c => c == actionMkCtor
-    Nothing => False
-
-dictFieldOf : LwEnv -> String -> String -> Int -> Maybe Term
-dictFieldOf env defName ctor k =
-  case lwDefBodyOf defName env of
-    Nothing => Nothing
-    Just body =>
-      case stripEraseHead (peelLams body) of
-        TCon c fields =>
-          if c == ctor then
-            case nthTerm k (map firstOf fields) of
-              Just f => if isEffBuilder f then Just f else Nothing
-              Nothing => Nothing
-          else
-            Nothing
-        _ => Nothing
-
 runtimeArg : (Term, Rig) -> Bool
 runtimeArg p = not $ rigIsErased $ secondOf p
 
@@ -591,32 +594,39 @@ discardHelperIn t =
         Nothing
     _ => Nothing
 
--- | 字典项剥掉擦除的类型实参后指向的程序级字典名。
-dictNameOf : Term -> Maybe String
-dictNameOf (TGlobal d) = Just d
-dictNameOf (TApp f _ r _sp) = if rigIsErased r then dictNameOf f else Nothing
-dictNameOf _ = Nothing
+-- | 合成 `Prelude.runMain`：把动作 thunk 应用到 Unit 实参（执行零参效应动作）。
+-- 入口物化与 native main 钩子按名字引用它；源码里的 `runMain` 调用在 `forceEffArgOf`
+-- 直接展开，不依赖这份定义。
+runMainArgBinder : IrBinder
+runMainArgBinder = IrBinder (-777001) (IrBUser "runMainArg") False (Just IrTyOpaque)
 
--- | 投影调用 `p dict a…` → 字典字段应用（只在字段是 Action thunk builder 时触发）。
-effFieldAppIn : LwEnv -> Term -> Maybe Term
-effFieldAppIn env t =
+runMainIrDef : IrDef
+runMainIrDef =
+  let
+    unitVal = IrCtor unitTypeName unitCtorName Nothing []
+    body = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar runMainArgBinder) unitVal
+  in IrDef
+    actionMainRunName
+    1
+    []
+    (Just (IrTyFun (IrTyAction IrTyOpaque) IrTyOpaque))
+    (IrDefBody [runMainArgBinder] (Just IrTyOpaque) body)
+    False
+    False
+    Nothing
+
+-- | `Prelude.runMain e`：把动作 thunk 应用到 Unit 实参（执行零参效应动作）。
+forceEffArgOf : Term -> Maybe Term
+forceEffArgOf t =
   case flattenAppSpine t of
-    (head, args0) =>
-      case head of
-        TGlobal pName =>
-          case projFieldOf (lwDefBodyOf pName env) of
-            Just (ctor, k) =>
-              case filter runtimeArg args0 of
-                (d, _) :: rest =>
-                  case dictNameOf d of
-                    Just dictName =>
-                      case dictFieldOf env dictName ctor k of
-                        Just field => Just (foldAppTerm field rest)
-                        Nothing => Nothing
-                    Nothing => Nothing
-                [] => Nothing
-            Nothing => Nothing
-        _ => Nothing
+    (TGlobal g, args) =>
+      if g == actionMainRunName then
+        case filter runtimeArg args of
+          [e] => Just (firstOf e)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
 
 -- 应用：构造子是饱和的 `TCon`，普通 `TApp` 不再折叠构造子；先试内建内联 / `++` 展平 / 普通应用。
 lowerAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
@@ -626,8 +636,20 @@ lowerAppFuel fuel env st binders f a rig sp =
   else if rigIsErased rig then
     lowerTermFuel (fuel - 1) env st binders f
   else
-    case effFieldAppIn env (TApp f a rig sp) of
-      Just fieldApp => lowerTermFuel (fuel - 1) env st binders fieldApp
+    case forceEffArgOf (TApp f a rig sp) of
+      Just action =>
+        Vunac.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
+            \p =>
+              let
+                unitIr = IrCtor unitTypeName unitCtorName Nothing []
+                actionIr = firstOf p
+              in OkC
+                (IrApp
+                  (justAppTy (appTyOfIr actionIr))
+                  (IrCast Nothing Nothing actionIr)
+                  unitIr,
+                  secondOf p)
+          )
       Nothing =>
         case flattenConcatChainIn (TApp f a rig sp) of
           Just parts =>
@@ -999,17 +1021,6 @@ lowerConAppNonChainFuel fuel env st binders c args =
 -- nominal record 在运行时重基到 Struct 布局族：构造直接生成 Struct 对象。
 lowerConAppFinish : LwEnv -> LwSt -> List IrBinder -> String -> String -> List (Term, Rig) -> List (Term, Rig) -> List Ir -> Check (Ir, LwSt)
 lowerConAppFinish env st binders family c args runtimeArgs irs =
-  if c == actionMkCtor then
-    -- 动作在 IR 里就是按需求值的 thunk λ 本身：`MkAction f` 不保留数据包装。
-    -- 源码里的 `MkAction` 实参 λ 是按普通函数检查的，这里统一标成 thunk 角色，
-    -- 后续 Direct / Evidence / DirectEffect 只按这一形状识别动作值。
-    case irs of
-      [thunk] =>
-        case thunk of
-          IrLam bs spec body => OkC (IrLam bs (mkIrLamSpec IrLamThunk spec.irLamResultTy) body, st)
-          _ => OkC (thunk, st)
-      _ => icInternal "MkAction expects exactly one thunk argument"
-  else
     let
       runtimeFamily = recordRuntimeFamilyOf env family
       ctorName = if isStructFamilyName runtimeFamily then runtimeFamily else c
@@ -1215,14 +1226,6 @@ hasFallbackAlt (alt :: rest) = caseAltName alt == "" || hasFallbackAlt rest
 allCatchAll : List CaseAlt -> Bool
 allCatchAll [] = True
 allCatchAll (alt :: rest) = if caseAltName alt == "" then allCatchAll rest else False
-
--- 动作构造 `MkAction` 在 IR 里就是 thunk λ 本身：`case e of MkAction f -> body` 降成
--- `let f = e in body`，不需要运行时 tag 分派。
-singleActionCaseAlt : List CaseAlt -> Maybe CaseAlt
-singleActionCaseAlt alts =
-  case alts of
-    [alt] => if caseAltName alt == actionMkCtor then Just alt else Nothing
-    _ => Nothing
 
 -- 去装箱 case 降级成 `let`：单构造子 + 单运行时字段，其余分支必须全是 catch-all。
 lowerUnboxedCaseAlt : LwEnv -> List CaseAlt -> Maybe CaseAlt
@@ -1463,27 +1466,24 @@ lowerCaseFuel fuel env st outer scrut alts =
             (scrutIr, st1) =>
               let
                 scrutTy = annotRunTyOf env outer scrut
-              in case singleActionCaseAlt alts of
+              in case lowerUnboxedCaseAlt env alts of
                 Just alt => lowerUnboxedCaseFuel (fuel - 1) env st1 outer scrut alt
                 Nothing =>
-                  case lowerUnboxedCaseAlt env alts of
-                    Just alt => lowerUnboxedCaseFuel (fuel - 1) env st1 outer scrut alt
-                    Nothing =>
-                      if isUnboxedScrutTy env scrutTy && allCatchAll alts then
-                        Vunac.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
-                            \q =>
-                              case q of
-                                -- 去装箱族的纯 catch-all（`case u of _ => …`）：scrutinee 本身就是字段值，
-                                -- 没有 tag 可匹配，直接把它绑到分支 binder。
-                                (arm :: _, _, st2) => OkC (IrLet (irAltBindersOf arm) scrutIr (irAltBodyOf arm), st2)
-                                ([], _, st2) => OkC (IrLet [] scrutIr (IrInt 0), st2)
-                          )
-                      else
-                        Vunac.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
-                            \q =>
-                              case q of
-                                (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy || flatVecArms env arms then Vunac.Common.Check.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase (justTy (recordRuntimeCaseTy env scrutTy)) (justTy resultTy) scrutIr arms, st2)
-                          )
+                  if isUnboxedScrutTy env scrutTy && allCatchAll alts then
+                    Vunac.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
+                        \q =>
+                          case q of
+                            -- 去装箱族的纯 catch-all（`case u of _ => …`）：scrutinee 本身就是字段值，
+                            -- 没有 tag 可匹配，直接把它绑到分支 binder。
+                            (arm :: _, _, st2) => OkC (IrLet (irAltBindersOf arm) scrutIr (irAltBodyOf arm), st2)
+                            ([], _, st2) => OkC (IrLet [] scrutIr (IrInt 0), st2)
+                      )
+                  else
+                    Vunac.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
+                        \q =>
+                          case q of
+                            (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy || flatVecArms env arms then Vunac.Common.Check.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase (justTy (recordRuntimeCaseTy env scrutTy)) (justTy resultTy) scrutIr arms, st2)
+                      )
       )
 
 -- | case scrutinee 的运行时类型：nominal record 的检查类型映射到 Struct 布局族。
@@ -1699,9 +1699,15 @@ lowerUpdFieldsFuel fuel env st binders fields opqs (p :: rest) args =
 -- ---------------------------------------------------------------
 -- 定义、分组、入口
 -- ---------------------------------------------------------------
--- 运行时参数个数：擦除 lambda 不计入。
+-- 运行时参数个数：擦除 lambda 与动作 thunk λ（`() ->{r} a` 的值边界）不计入。
 runtimeArityIn : Term -> Int
-runtimeArityIn (TLam n r _ _ b) = if rigIsErased r then runtimeArityIn b else 1 + runtimeArityIn b
+runtimeArityIn (TLam n r slot _ b) =
+  if lamSlotIsThunk slot then
+    0
+  else if rigIsErased r then
+    runtimeArityIn b
+  else
+    1 + runtimeArityIn b
 runtimeArityIn _ = 0
 
 -- `let rec` 右值形状护栏。
@@ -2067,11 +2073,14 @@ lowerModuleUnitOf env (name, datas, defs) =
 export assembleProgramOf : IrShared -> List String -> List String -> List IrUnit -> Maybe IrEntry -> Check IrProgram
 assembleProgramOf shared defOrder dataOrder units entry =
   let
-    rawDefs = concatMap unitDefsOf units
+    rawDefs0 = concatMap unitDefsOf units
+    hasRunMain = memName actionMainRunName (map irDefName rawDefs0)
+    rawDefs = if hasRunMain then rawDefs0 else append rawDefs0 [runMainIrDef]
+    defOrder2 = if hasRunMain then defOrder else append defOrder [actionMainRunName]
     rawDecls = concatMap unitDeclsOf units
     defTbl = HashMap.insertAll (map (\d => (irDefName d, d)) rawDefs) (HashMap.fromList [])
     declTbl = HashMap.insertAll (map (\d => (tyDeclNameOf d, d)) rawDecls) (HashMap.fromList [])
-  in Vunac.Common.Check.bind (orderedDefsOf defOrder defTbl) (
+  in Vunac.Common.Check.bind (orderedDefsOf defOrder2 defTbl) (
       \allDefs =>
         Vunac.Common.Check.bind (orderedDeclsOf dataOrder declTbl) (
             \allDecls =>
@@ -2234,7 +2243,15 @@ lowerProgramOf datas defs globals entryMain =
       \env0 =>
         let
           env = lwEnvWithEntryMain entryMain env0
-        in Vunac.Common.Check.bind (obsCheck "vuna.codegen.prepare" (\_ => checkProgramOf env)) (\_ => Vunac.Common.Check.bind (obsCheck "vuna.codegen.unit" (\_ => lowerUnitAfterChecks env (map dtDefName defs) (map dtDataName datas))) (\unitIr => Vunac.Common.Check.bind (obsCheck "vuna.codegen.entry" (\_ => lowerEntryOf env.lwEntryMain env.lwDefs)) (\entry => OkC (IrProgram (lwEnvShared env) (IrUnit unitIr.irUnitTyDecls unitIr.irUnitGroups unitIr.irUnitHasListFamily unitIr.irUnitTypeRefs entry)))))
+        in Vunac.Common.Check.bind (obsCheck "vuna.codegen.prepare" (\_ => checkProgramOf env)) (\_ => Vunac.Common.Check.bind (obsCheck "vuna.codegen.unit" (\_ => lowerUnitAfterChecks env (map dtDefName defs) (map dtDataName datas))) (\unitIr => Vunac.Common.Check.bind (obsCheck "vuna.codegen.entry" (\_ => lowerEntryOf env.lwEntryMain env.lwDefs)) (\entry =>
+              let
+                unitIr2 =
+                  if memName actionMainRunName (map irDefName (concatMap irGroupDefs unitIr.irUnitGroups)) then
+                    IrUnit unitIr.irUnitTyDecls unitIr.irUnitGroups unitIr.irUnitHasListFamily unitIr.irUnitTypeRefs entry
+                  else
+                    IrUnit unitIr.irUnitTyDecls (append unitIr.irUnitGroups [IrGroup False [runMainIrDef]]) unitIr.irUnitHasListFamily unitIr.irUnitTypeRefs entry
+              in OkC (IrProgram (lwEnvShared env) unitIr2)
+            )))
     )
 
 -- | 整程序 lowering + 程序级校验（后端插件路径：IR 要交给别的进程消费）。

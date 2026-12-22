@@ -1719,20 +1719,27 @@ checkBodyAtEndFuel fuel globals ctx ec body expected sp =
   else
     case forceVal ec expected of
       VPi name implicit rig row dom clo =>
-        let
-          ecDir = if implicit && piZeroArgArrowDirect ec dom clo then ecSetDirect ec True else ecPushPiRow ec row
-        in if implicit then
-             if isDictDomain ec dom then
-               bindDictBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
-             else if isImplicitDomain ctx ec dom then
-               bindIndexBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
+        if not implicit && isUnitTypeValue ec dom then
+          finishCheckBody globals ctx ec body expected sp
+        else
+          let
+            ecDir = if implicit && piZeroArgArrowDirect ec dom clo then ecSetDirect ec True else ecPushPiRow ec row
+          in if implicit then
+               if isDictDomain ec dom then
+                 bindDictBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
+               else if isImplicitDomain ctx ec dom then
+                 bindIndexBinderFuel (fuel - 1) globals ctx ecDir rig name dom clo [] body sp
+               else
+                 tcErr0 sp ImplicitParamKind
              else
-               tcErr0 sp ImplicitParamKind
-           else
-             Check.bind (checkDirectBody globals ctx ecDir body expected) (
-                 \p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2))
-             )
-      _ => Check.bind (checkDirectBody globals ctx ec body expected) (\p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2)))
+               finishCheckBody globals ctx ecDir body expected sp
+      _ => finishCheckBody globals ctx ec body expected sp
+
+finishCheckBody : List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Span -> Check (Term, Ec)
+finishCheckBody globals ctx ec body expected sp =
+  Check.bind (checkDirectBody globals ctx ec body expected) (
+      \p => Check.bind (resolveGoalsCtx globals ctx (secondOf p) sp) (\ec2 => OkC (firstOf p, ec2))
+    )
 
 checkBindersFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Pat -> Expr -> Value -> Span -> Check (Term, Ec)
 checkBindersFuel fuel globals ctx ec [] body expected sp =
@@ -1835,59 +1842,75 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
     fallbackValue =
       Check.bind (obsCheck "vuna.elab.term" (\_ => checkE globals ctx0 (ecSetDirectRows (ecSetDirect ec False) []) body expected)) (\r => OkC (restore r))
   in case forceVal ec expected of
-    VPi _ implicit _ _ dom _ =>
-      if not implicit && isUnitTypeValue ec dom && isActionUnitPatterns pats then
-        case tryUnitBody of
-          OkC r => OkC r
-          ErrC e =>
-            if patsEmpty pats then
-              case fallbackValue of
-                OkC r => OkC r
-                ErrC _ => ErrC e
-            else
-              ErrC e
+    VPi _ implicit _ row dom clo =>
+      if not implicit && isUnitTypeValue ec dom && isUnitArgPatterns pats then
+        let
+          cod = applyClosure clo (VCon unitCtorName [])
+        in if isNilRowValueDirect (forceVal ec row) then
+             -- 零参纯箭头 `() ->{} a` 与普通 `() -> a` 等价：体既可以是同型零参函数/动作值
+             -- （`f = g` / `f = pure x`），也可以是直接结果（`f = 42`，包成 Unit λ）。
+             let
+               asArrow = Check.bind (obsCheck "vuna.elab.term" (\_ => checkE globals ctx0 (ecSetDirect ec False) body expected)) (\r => OkC (restore r))
+             in case asArrow of
+                  OkC r => OkC r
+                  ErrC e =>
+                    let
+                      pureBody =
+                        Check.bind (obsCheck "vuna.elab.term" (\_ => checkE globals ctx0 (ecSetDirect ec False) body cod)) (
+                            \r =>
+                              case r of
+                                (inner, ec1) =>
+                                  OkC (TLam "_" RigOmega (lamSlotEmpty LamDefParam) sp (shift 0 1 inner), ecSetDirect ec1 keepDirect)
+                          )
+                    in case pureBody of
+                         OkC r => OkC (restore r)
+                         ErrC _ => ErrC e
+           else
+             -- 效应零参函数/动作：体按 direct style 在 row 里检查，结果直接是 thunk λ。
+             let
+               actionBody =
+                 Check.bind (obsCheck "vuna.elab.term" (\_ => checkDirectBody globals ctx0 (ecSetDirect (ecAddDirectRow ec row) True) body cod)) (
+                     \r =>
+                       case r of
+                         (inner, ec1) => OkC (inner, ecSetDirectRows (ecSetDirect ec1 keepDirect) keepRows)
+                   )
+             in case actionBody of
+                  OkC r => OkC (restore r)
+                  ErrC e =>
+                    if patsEmpty pats then
+                      case fallbackValue of
+                        OkC r => OkC r
+                        ErrC _ => ErrC e
+                    else
+                      ErrC e
       else if allVarPats pats then
         Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
       else
         elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
     _ =>
-      case actionRowAndResult (forceVal ec expected) of
-        Just p =>
-          if isActionUnitPatterns pats then
-            Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 (ecSetDirect (ecAddDirectRow ec (firstOf p)) True) [] body expected sp)) (\r => OkC (restore r))
-          else if allVarPats pats then
-            Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
-          else
-            elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
-        Nothing =>
-          if allVarPats pats then
-            Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
-          else
-            elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
+      if allVarPats pats then
+        Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec pats body expected sp)) (\r => OkC (restore r))
+      else
+        elabFunDefMulti globals ctx0 ec [(pats, body)] expected sp
 elabFunDefIn globals ctx0 ec clauses expected sp =
   elabFunDefMulti globals ctx0 ec clauses expected sp
-
-actionRowAndResult : Value -> Maybe (Value, Value)
-actionRowAndResult (VNeutral (NGlobal g (r :: a :: _))) =
-  if g == actionTypeName then Just (r, a) else Nothing
-actionRowAndResult _ = Nothing
 
 isUnitTypeValue : Ec -> Value -> Bool
 isUnitTypeValue ec v =
   case forceVal ec v of
-    VNeutral (NGlobal g _) => g == unitTypeName
+    VNeutral (NGlobal g []) => g == unitTypeName
     _ => False
 
 patsEmpty : List Pat -> Bool
 patsEmpty [] = True
 patsEmpty _ = False
 
-isActionUnitPatterns : List Pat -> Bool
-isActionUnitPatterns [] = True
-isActionUnitPatterns [PWild _] = True
-isActionUnitPatterns [PVar "_" _] = True
-isActionUnitPatterns [PCon c [] _] = c == unitCtorName || lastSeg c == "MkUnit"
-isActionUnitPatterns _ = False
+isUnitArgPatterns : List Pat -> Bool
+isUnitArgPatterns [] = True
+isUnitArgPatterns [PWild _] = True
+isUnitArgPatterns [PVar "_" _] = True
+isUnitArgPatterns [PCon c [] _] = c == unitCtorName || lastSeg c == "MkUnit"
+isUnitArgPatterns _ = False
 
 -- | 多个 clause / 方程左端模式的精化入口（MULTI / CHECKDEF 打点）。
 -- 索引族 / 未知族的 clause 有用性需要**第一列的可达构造子集合**（名字集合不够：

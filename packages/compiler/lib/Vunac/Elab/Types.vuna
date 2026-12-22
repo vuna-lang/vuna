@@ -682,8 +682,15 @@ piZeroArgArrowDirect ec dom clo =
   in domIsRow && codIsEffNonNil cod
 
 codIsEffNonNil : Value -> Bool
-codIsEffNonNil (VNeutral (NGlobal g (row :: _))) =
-  g == actionTypeName && not (isNilRowValueDirect row)
+codIsEffNonNil (VPi _ False _ row dom clo) =
+  case dom of
+    VNeutral (NGlobal g []) =>
+      if g == unitTypeName then
+        case applyClosure clo (VCon unitCtorName []) of
+          _ => not (isNilRowValueDirect row)
+      else
+        False
+    _ => False
 codIsEffNonNil _ = False
 
 -- | 开启 / 关闭局部 binder 类型收集（工具查询路径开启）。
@@ -1021,8 +1028,9 @@ refineValue refs fuel v =
       VIf c th el => VIf (refineValue refs (fuel - 1) c) (refineClo refs (fuel - 1) th) (refineClo refs (fuel - 1) el)
       VMeta m sp => VMeta m (map (refineValue refs (fuel - 1)) sp)
       VType _ => v
-      VPi _ _ _ _ _ _ => v
-      VLam _ _ _ => v
+      VPi name im rig row dom clo =>
+        VPi name im rig (refineValue refs (fuel - 1) row) (refineValue refs (fuel - 1) dom) (refineClo refs (fuel - 1) clo)
+      VLam name rig clo => VLam name rig (refineClo refs (fuel - 1) clo)
       VInt _ => v
       VNat _ => v
       VStr _ => v

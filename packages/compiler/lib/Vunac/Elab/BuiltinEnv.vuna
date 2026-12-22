@@ -94,20 +94,18 @@ ityToTermEnv env IFloat = floatTy
 ityToTermEnv env IBool = boolTy
 ityToTermEnv env INat = TGlobal natTypeName
 ityToTermEnv env (IList elem) = TApp (TGlobal listFamilyName) (ityToTermEnv env elem) Rig0 spanEmpty
--- 统一动作类型入口：`() ->{} a`（行必须是 Nil；宿主交互走 `HostOp`）。
+-- 统一动作类型入口：零参纯箭头 `() ->{} a`（TPi Unit 形，空行）。
 ityToTermEnv env (IAction elem) =
-  TApp
-    (TApp (TGlobal actionTypeName) (TCon effRowNilCtor []) Rig0 spanEmpty)
-    (ityToTermEnv env elem)
-    Rig0
-    spanEmpty
--- 宿主原语的类型：`() ->{HostOp} a`（裸标签包成无实例名的行条目）。
+  TPi "_" False RigOmega emptyRowTerm (TGlobal unitTypeName) (ityToTermEnv ("_" :: env) elem)
+-- 宿主原语的类型：`() ->{HostOp} a`（零参箭头，裸标签包成无实例名的行条目）。
 ityToTermEnv env (IActionHost elem) =
-  TApp
-    (TApp (TGlobal actionTypeName) (TCon effRowConsCtor [(TApp (TGlobal effLabelName) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)]) Rig0 spanEmpty)
-    (ityToTermEnv env elem)
-    Rig0
-    spanEmpty
+  TPi
+    "_"
+    False
+    RigOmega
+    (TCon effRowConsCtor [(TApp (TGlobal effLabelName) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)])
+    (TGlobal unitTypeName)
+    (ityToTermEnv ("_" :: env) elem)
 ityToTermEnv env (IGlobal n) = TGlobal n
 -- cod 在 binder 下：env 加匿名占位，保证外层 IVar 的 de Bruijn 索引随 Pi 深度 shift。
 ityToTermEnv env (IFun a b) =
@@ -176,11 +174,20 @@ internalValueGlobals =
 
 -- | 编译器内建、只在 base 里使用的隐藏 helper。它们没有运行时契约符号：
 -- `discardLinFun` 在 lowering 里直接降成 `MkUnit`，`Vunac.Core.Eval` 也按名字归约。
+forceEffType : Term
+forceEffType =
+  TPi "r" True Rig0 emptyRowTerm (TGlobal effRowFamilyName)
+    (TPi "a" True Rig0 emptyRowTerm (TType levelZero)
+      (TPi "_" False RigOmega emptyRowTerm
+        (TPi "_" False RigOmega (TVar "r" 1 spanEmpty) (TGlobal unitTypeName) (TVar "a" 1 spanEmpty))
+        (TVar "a" 1 spanEmpty)))
+
 export compilerHelperGlobals : List (String, Term)
 compilerHelperGlobals =
   [
     (discardLinFunName,
-      ityToTerm (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal unitTypeName))
+      ityToTerm (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal unitTypeName)),
+    (actionMainRunName, forceEffType)
   ]
 
 export builtinGlobals : List (String, Term)

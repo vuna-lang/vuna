@@ -2,7 +2,7 @@
 --
 -- 它是**标记类型**，没有操作、没有实例名、没有 handler：行条目只需要类型身份。
 -- 句柄自身是普通值（[Base.Container.MutRef] 等），单元身份由值携带；分配与读写要求
--- `() ->{MutOp | r} a`，作用域入口（`with*`）在结束时用 `dropEffHead` 关闭标记，因此
+-- `() ->{MutOp | r} a`，作用域入口（`with*`）在结束时用 `\_ => runMain` 行擦除关闭标记，因此
 -- `() ->{}` 里读不到任何句柄。纯度判据见 [Base.Effect.Host]。
 
 import Prelude

@@ -50,7 +50,7 @@ handleClockHostHost comp =
 
 -- | entry 自动预装用（泛化 r）：把行头 `ClockOp` 的 send 翻译成宿主 intrinsic。
 runClockHost : {a : Type} -> ( () ->{ | EffLabel ClockOp :: r} a ) ->{ | rowExtend r [HostOp]} a
-runClockHost comp = Kernel.joinEff (handleClockHostHost comp)
+runClockHost comp = runMain (runMain (handleClockHostHost comp))
 
 -- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `() ->{}`。
 -- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。

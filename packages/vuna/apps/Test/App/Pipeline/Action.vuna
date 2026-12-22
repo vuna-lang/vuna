@@ -54,7 +54,7 @@ pathExists path = TEnv.hostFileExists path
 
 -- | 原子建目录；已存在给 `False`。
 export makeDirExclusive : String ->{TEnv.TestActionOp, TEnv.TestEnv} Bool
-makeDirExclusive path = TEnv.runAction (Kernel.dropEffHead (makeDirExclusiveIn path))
+makeDirExclusive path = TEnv.runAction (\_ => runMain (makeDirExclusiveIn path))
 
 -- | 内部：原子建目录的实际动作行。
 makeDirExclusiveIn : String ->{FsOp} Bool
@@ -64,7 +64,7 @@ makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 export sleepMicros : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 sleepMicros n =
   let
-    _ = TEnv.runAction (Kernel.dropEffHead (sleepMicrosIn n))
+    _ = TEnv.runAction (\_ => runMain (sleepMicrosIn n))
   in MkUnit
 
 -- | 内部：sleep 的实际动作行。
@@ -73,7 +73,7 @@ sleepMicrosIn n = EffClock.clockSleepMicros n
 
 -- | 收集目录下的源码文件。
 export collectSourceFiles : String ->{TEnv.TestActionOp, TEnv.TestEnv} (List String)
-collectSourceFiles dir = TEnv.runAction (Kernel.dropEffHead (collectSourceFilesIn dir))
+collectSourceFiles dir = TEnv.runAction (\_ => runMain (collectSourceFilesIn dir))
 
 -- | 内部：收集源码文件的实际动作行。
 collectSourceFilesIn : String ->{FsOp} (List String)
@@ -81,7 +81,7 @@ collectSourceFilesIn dir = Apps.Tool.SourceScan.collectSourceFiles dir
 
 -- | 全量进程内 check。
 export check : String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (List Diagnostic))
-check path = TEnv.runAction (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (checkIn path))))
+check path = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (checkIn path))))
 
 -- | 内部：check 的实际动作行。
 checkIn : String ->{FsOp, EnvOp, ProcessOp} (Check (List Diagnostic))
@@ -89,7 +89,7 @@ checkIn path = Apps.Test.App.InProc.checkFile path
 
 -- | 全量进程内 interp。
 export interp : String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check String)
-interp path = TEnv.runAction (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (interpIn path))))
+interp path = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (interpIn path))))
 
 -- | 内部：interp 的实际动作行。
 interpIn : String ->{FsOp, EnvOp, ProcessOp} (Check String)
@@ -97,7 +97,7 @@ interpIn path = Apps.Test.App.InProc.interpFile path
 
 -- | 会话优先的 interp（不可用时同进程内回退全量）。
 export interpSession : VEnv.Env -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check String)
-interpSession env source = TEnv.runAction (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (interpSessionIn env source))))))
+interpSession env source = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (interpSessionIn env source))))))
 
 -- | 内部：会话 interp 的实际动作行。
 interpSessionIn : VEnv.Env -> String ->{FsOp, EnvOp, ProcessOp, ClockOp, MutOp} (Check String)
@@ -106,7 +106,7 @@ interpSessionIn env source =
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
 export checkSessionOnly : VEnv.Env -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (List Diagnostic))
-checkSessionOnly env source = TEnv.runAction (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (checkSessionOnlyIn env source))))))
+checkSessionOnly env source = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (checkSessionOnlyIn env source))))))
 
 -- | 内部：会话 check 的实际动作行。
 checkSessionOnlyIn : VEnv.Env -> String ->{FsOp, EnvOp, ProcessOp, ClockOp, MutOp} (Check (List Diagnostic))
@@ -115,7 +115,7 @@ checkSessionOnlyIn env source =
 
 -- | 进程内 compile 到输出目录。
 export compile : String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (Int, List Diagnostic))
-compile path outDir = TEnv.runAction (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (compileIn path outDir))))))
+compile path outDir = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (compileIn path outDir))))))
 
 -- | 内部：compile 的实际动作行。
 compileIn : String -> String ->{FsOp, EnvOp, ProcessOp, ConsoleOp, ClockOp} (Check (Int, List Diagnostic))
@@ -123,7 +123,7 @@ compileIn path outDir = Apps.Test.App.InProc.compileFile path outDir
 
 -- | 进程内检查一个包目录。
 export checkPackage : String ->{TEnv.TestActionOp, TEnv.TestEnv} (Check (List Diagnostic))
-checkPackage dir = TEnv.runAction (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (checkPackageIn dir)))))
+checkPackage dir = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (checkPackageIn dir)))))
 
 -- | 内部：包目录 check 的实际动作行。
 checkPackageIn : String ->{FsOp, EnvOp, ProcessOp, ClockOp} (Check (List Diagnostic))
@@ -131,7 +131,7 @@ checkPackageIn dir = Apps.Test.App.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
 export checkSession : VEnv.Env -> String ->{TEnv.TestActionOp, TEnv.TestEnv} (Bool, Check (List Diagnostic))
-checkSession env source = TEnv.runAction (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (Kernel.dropEffHead (checkSessionIn env source))))))
+checkSession env source = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (checkSessionIn env source))))))
 
 -- | 内部：会话 check 的实际动作行。
 checkSessionIn : VEnv.Env -> String ->{FsOp, EnvOp, ProcessOp, ClockOp, MutOp} (Bool, Check (List Diagnostic))

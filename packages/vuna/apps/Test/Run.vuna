@@ -1024,7 +1024,7 @@ runDriverWith sink sinkIO env driver =
   in if driver.driverOpts.driverEngine.optsJobs <= 1 || driver.driverOpts.driverEngine.optsFailFast then
       TDriver.runWithOn sink (\i, op => THostReal.runHostReal i op) tenv driver
     else
-      Kernel.raise (TDriver.runIOWith sinkIO tenv driver)
+      TDriver.runIOWith sinkIO tenv driver
 
 -- | 内部：Driver 行里的对象库根（与子进程同口径：尊重 `VUNA_PKG_STATE`）。
 --

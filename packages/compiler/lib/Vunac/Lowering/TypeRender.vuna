@@ -64,9 +64,7 @@ renderStructTyFuel fuel levels table defs dataTbl rowVal =
 
 renderTyGlobal : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> String -> List Value -> IrTy
 renderTyGlobal fuel levels table defs dataTbl g sp =
-  if g == actionTypeName then
-    IrTyAction IrTyOpaque
-  else if g == structTypeName then
+  if g == structTypeName then
     case sp of
       rowVal :: _ => renderStructTyFuel fuel levels table defs dataTbl rowVal
       [] => IrTyOpaque
@@ -135,6 +133,10 @@ rowIsEmptyVal : Value -> Bool
 rowIsEmptyVal (VCon c args) = c == effRowNilCtor && isNilList args
 rowIsEmptyVal _ = False
 
+unitDomValue : Value -> Bool
+unitDomValue (VNeutral (NGlobal g [])) = g == unitTypeName
+unitDomValue _ = False
+
 isNilList : List a -> Bool
 isNilList [] = True
 isNilList _ = False
@@ -151,14 +153,14 @@ renderPiTyFuel fuel levels table defs dataTbl lvl v =
       VPi name _implicit rig row dom clo =>
         let
           next0 = applyClosure clo $ VNeutral $ NVar name lvl []
-          -- 箭头行函数在 IR 里以 `IrTyAction` 标注返回动作边界，
-          -- DirectEffect/Evidence 据此识别动作返回。
-          next =
-            if rowIsEmptyVal row then
-              next0
-            else
-              VNeutral (NGlobal actionTypeName [row, next0])
-        in if rigIsErased rig then renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next else IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next)
+        in if rigIsErased rig then
+             renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0
+           else if rowIsEmptyVal row then
+             IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
+           else if unitDomValue dom then
+             IrTyAction (renderTyFuel (fuel - 1) levels table defs dataTbl next0)
+           else
+             IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (IrTyAction (renderTyFuel (fuel - 1) levels table defs dataTbl next0))
       _ => renderTyFuel fuel levels table defs dataTbl v
 
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
@@ -190,9 +192,7 @@ renderFieldTy levels table defs dataTbl lvl (VNeutral n) slot =
             case reprTyIr g of
               Just t => OkC (t, slot)
               Nothing =>
-                if g == actionTypeName then
-                  OkC (IrTyAction IrTyOpaque, slot)
-                else if HashMap.member g dataTbl then
+                if HashMap.member g dataTbl then
                   OkC
                     (IrTyData g (renderFamilyArgs 256 levels table defs dataTbl (lookupTyParamsIn table g) sp), slot)
                 else
@@ -338,15 +338,15 @@ annotTyOfFuel fuel dflt env binders t =
           case annotTyOfFuel (fuel - 1) dflt env binders dom of
             Nothing => Nothing
             Just domTy =>
-              let
-                codWrapped =
+              case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) cod of
+                Nothing => Nothing
+                Just codTy =>
                   if rowTermIsEmpty row then
-                    cod
+                    Just (IrTyFun domTy codTy)
+                  else if isUnitDomTerm dom then
+                    Just (IrTyAction codTy)
                   else
-                    TApp (TApp (TGlobal actionTypeName) (shift 0 1 row) Rig0 spanEmpty) cod Rig0 spanEmpty
-              in case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) codWrapped of
-                   Nothing => Nothing
-                   Just codTy => Just (IrTyFun domTy codTy)
+                    Just (IrTyFun domTy (IrTyAction codTy))
       TMeta _ => dflt
       TType _ => dflt
       TLam _ _ _ _ _ => dflt
@@ -363,15 +363,12 @@ annotConTy fuel dflt env c args =
     case HashMap.lookup c env.lwCtors of
       Nothing => dflt
       Just (family, _) =>
-        if family == actionTypeName then
-          Just (IrTyAction IrTyOpaque)
-        else
-          case reprTyIr family of
-            Just t => Just t
-            Nothing =>
-              case ctorTypeArgsOf env c args of
-                Just tys => Just (IrTyData family tys)
-                Nothing => dflt
+        case reprTyIr family of
+          Just t => Just t
+          Nothing =>
+            case ctorTypeArgsOf env c args of
+              Just tys => Just (IrTyData family tys)
+              Nothing => dflt
 
 -- 外层 binder 的运行时类型（de Bruijn 下标；最近绑定在前）。
 -- 擦除占位只占槽位、运行时类型不可命名，因此恒返回 `Nothing`。
@@ -442,9 +439,7 @@ annotHeadTy fuel dflt env binders g args =
           [] => Just t
           _ => dflt
       Nothing =>
-        if g == actionTypeName then
-          Just (IrTyAction IrTyOpaque)
-        else if HashMap.member g env.lwDataTbl then
+        if HashMap.member g env.lwDataTbl then
           case annotFamilyArgs (fuel - 1) dflt env binders (lookupTyParamsIn env.lwTyParams g) args of
             Nothing => Nothing
             Just tys => Just (IrTyData g tys)
@@ -659,28 +654,26 @@ countRuntimeArgs ((_, rig) :: rest) =
 -- 动作返回类型的 arity（`Ir.Direct` 的 `__direct` 双发射判据）
 -- ---------------------------------------------------------------
 --
--- 剥掉 `TPi` 前缀层、只数非擦除 binder，并要求最终的头是 Action 族
--- （`TGlobal` 应用脊）。不是动作返回则 `Nothing`。
+-- 剥掉 `TPi` 前缀层、只数非擦除 binder，遇到非空箭头行即动作边界。
+-- 零参效应箭头（域 Unit）的 Unit binder 是 thunk 的隐藏实参，不计入 arity。
 -- 判据读的是 Core 的项形状，所以只能在 Lowering 里。
-effArityHeadTy : Term -> Bool
-effArityHeadTy (TGlobal g) = g == actionTypeName
-effArityHeadTy (TApp f _ _ _sp) = effArityHeadTy f
-effArityHeadTy _ = False
-
 rowTermIsEmpty : Term -> Bool
 rowTermIsEmpty (TCon c args) = c == effRowNilCtor && isNilList args
 rowTermIsEmpty _ = False
 
+isUnitDomTerm : Term -> Bool
+isUnitDomTerm (TGlobal g) = g == unitTypeName
+isUnitDomTerm _ = False
+
 effArityPeelTy : Int -> Term -> Maybe Int
-effArityPeelTy n (TPi _ _ rig row _ cod) =
-  let
-    n2 = if rigIsErased rig then n else n + 1
-  in if rowTermIsEmpty row then
-       effArityPeelTy n2 cod
-     else
-       -- 箭头行直接余域：该 Pi 返回动作。
-       Just n2
-effArityPeelTy n t = if effArityHeadTy t then Just n else Nothing
+effArityPeelTy n (TPi _ _ rig row dom cod) =
+  if rowTermIsEmpty row then
+    let n2 = if rigIsErased rig then n else n + 1 in effArityPeelTy n2 cod
+  else if isUnitDomTerm dom then
+    Just n
+  else
+    let n2 = if rigIsErased rig then n else n + 1 in Just n2
+effArityPeelTy _ _ = Nothing
 
 export effArityOfTy : Term -> Maybe Int
 effArityOfTy ty = effArityPeelTy 0 ty

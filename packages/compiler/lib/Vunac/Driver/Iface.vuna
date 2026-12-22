@@ -331,7 +331,7 @@ mergeDefLocsFrom (Just old) mi =
 -- | 接口哈希的**算法格式版本**：参与哈希输入（与载荷 codec 独立——codec 管载荷布局，
 -- 本版本管摘要算法/分片编码；换算法时旧哈希自然换代）。
 ifaceHashVersion : String
-ifaceHashVersion = "vuna-iface-hash 24 (unified family)"
+ifaceHashVersion = "vuna-iface-hash 25 (unified arrows)"
 
 -- ---------------------------------------------------------------
 -- 哈希：接口身份需要强哈希，不能用通用容器哈希

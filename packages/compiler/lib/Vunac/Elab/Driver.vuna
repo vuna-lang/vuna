@@ -1046,15 +1046,21 @@ findDefByName : String -> List DtDef -> Maybe DtDef
 findDefByName name [] = Nothing
 findDefByName name (d :: rest) = if dtDefName d == name then Just d else findDefByName name rest
 
--- main 结果类型拆掉动作层后的内层类型：`() ->{} a`（纯入口）或
--- `() ->{内建宿主效应} a`（entry 用隐藏的 `runMain` 执行；行必须是 Nil 或内建效应行，
--- 否则入口检查报 TC_UnhandledEffects）。返回 ("eff"/"other", 内层类型)；非动作 main 的内层就是它自己。
+-- 零参箭头（统一 TPi Unit 形）的 (row, result)。
+zeroArgArrowTermParts : Term -> Maybe (Term, Term)
+zeroArgArrowTermParts (TPi _ False _ row dom cod) =
+  if isUnitDomain dom then Just (row, cod) else Nothing
+zeroArgArrowTermParts _ = Nothing
+
+-- main 结果类型拆掉动作层后的内层类型：`() ->{r} a`（非空行由隐藏 runMain 执行；
+-- 行必须是 Nil 或内建效应行，否则入口检查报 TC_UnhandledEffects）。返回
+-- ("eff"/"other", 内层类型)；纯 main 的内层就是它自己。
 mainActionOf : Term -> (String, Term)
-mainActionOf (ty@(TApp (TApp fn row _ _sp) arg _ _sp2)) =
-  case fn of
-    TGlobal g => if g == actionTypeName then ("eff", arg) else ("other", ty)
-    _ => ("other", ty)
-mainActionOf ty = ("other", ty)
+mainActionOf ty =
+  case zeroArgArrowTermParts ty of
+    Just p =>
+      if rowTermIsNil (firstOf p) then ("other", ty) else ("eff", secondOf p)
+    Nothing => ("other", ty)
 
 -- 内建宿主效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
 -- 用隐藏的 `Prelude.runMain` 执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
@@ -1099,24 +1105,21 @@ isBuiltinHostRowValue ec fuel row =
 
 -- | 入口行检查：`main : () ->{} a` 或 `() ->{内建宿主效应} a`；其余行报未处理效应。
 mainEntryRowCheck : Ec -> List (String, Term) -> Span -> Term -> Check Int
-mainEntryRowCheck ec bodies sp (TApp (TApp fn row _ _sp) _ _ _sp2) =
-  case fn of
-    TGlobal g =>
-      if g == actionTypeName then
-        let
-          rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] row)
-        in if isNilRowValue ec rowV then
-          OkC 0
-        else if isBuiltinHostRowValue ec 64 rowV then
-          OkC 0
-        else
-          case rowEffectLabels 64 ec rowV of
-            Just labels => if labels == [] then OkC 0 else tcErr1 sp (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels)
-            Nothing => tcErr1 sp (UnhandledEffects (showTerm row)) (showTerm row)
-      else
+mainEntryRowCheck ec bodies sp ty =
+  case zeroArgArrowTermParts ty of
+    Just p =>
+      let
+        row = firstOf p
+        rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] row)
+      in if isNilRowValue ec rowV then
         OkC 0
-    _ => OkC 0
-mainEntryRowCheck ec bodies sp _ = OkC 0
+      else if isBuiltinHostRowValue ec 64 rowV then
+        OkC 0
+      else
+        case rowEffectLabels 64 ec rowV of
+          Just labels => if labels == [] then OkC 0 else tcErr1 sp (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels)
+          Nothing => tcErr1 sp (UnhandledEffects (showTerm row)) (showTerm row)
+    Nothing => OkC 0
 
 -- main 结果类型是否是内建展示类型（与 Lowering.Env.mainShowRtIr 的集合一致）。
 mainShowBuiltinTy : Value -> Bool
@@ -1155,10 +1158,16 @@ data MainEntryShape : Type where
   -- | 其它 Pi 形状（多个参数、domain 不是 `Unit`、隐式 binder）。
   MeUnsupported : MainEntryShape
 
--- | 入口类型 → 形状。只接受显式、单个、domain 是内建 `Unit`、余域不再是 Pi 的箭头。
+-- | 入口类型 → 形状。零参效应箭头（非空行）直接是动作值；空行零参箭头是纯 Unit 函数，
+-- 合成 wrapper 应用 `main MkUnit`。其它 Pi 形状不支持。
 mainEntryShapeOf : Term -> MainEntryShape
 mainEntryShapeOf (TPi _ implicit _ row dom cod) =
-  if implicit || not (isUnitDomain dom) || mainHasParams cod then MeUnsupported else MeUnitFn row cod
+  if implicit || not (isUnitDomain dom) || mainHasParams cod then
+    MeUnsupported
+  else if rowTermIsNil row then
+    MeUnitFn row cod
+  else
+    MeValue
 mainEntryShapeOf _ = MeValue
 
 rowTermIsNil : Term -> Bool
@@ -1169,13 +1178,9 @@ isNilTermArgs : List a -> Bool
 isNilTermArgs [] = True
 isNilTermArgs _ = False
 
--- | `Unit` 函数入口 wrapper 的结果类型：非空行折成动作值 `Action r a`，空行就是直接结果。
+-- | 纯 `Unit` 函数入口 wrapper 的结果类型就是直接结果。
 mainUnitWrapperTy : Term -> Term -> Span -> Term
-mainUnitWrapperTy row cod sp =
-  if rowTermIsNil row then
-    cod
-  else
-    TApp (TApp (TGlobal actionTypeName) row Rig0 sp) cod Rig0 sp
+mainUnitWrapperTy _row cod _sp = cod
 
 -- | 内建 `Unit` 类型项（`()` 在类型位置的归一结果）。
 isUnitDomain : Term -> Bool

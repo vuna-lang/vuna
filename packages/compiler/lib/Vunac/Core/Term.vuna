@@ -675,7 +675,7 @@ export data LamOrigin(..) : Type where
   LamDefParam : LamOrigin
   -- | let / 模式绑定降级出的 β-redex λ。
   LamLetBeta : LamOrigin
-  -- | Action thunk 体（`MkAction (\u => ...)` 的内层 λ）。
+  -- | 零参效应动作的 thunk 体 λ（`() ->{r} a` 的 `Unit` 参数 binder）。
   LamThunk : LamOrigin
   -- | 效应续延 λ（do bind / 直接返回动作的 λ）。
   LamContinuation : LamOrigin

@@ -202,10 +202,6 @@ devirtKids tbl recs fuel depth (IrConcatMany xs) =
   let
     p = devirtList tbl recs fuel depth xs
   in (IrConcatMany (firstOf p), secondOf p)
-devirtKids tbl recs fuel depth (IrEffThunk arity prim) =
-  let
-    p = devirtIr tbl recs fuel depth prim
-  in (IrEffThunk arity (firstOf p), secondOf p)
 devirtKids _ _ _ _ (IrVar b) = (IrVar b, False)
 devirtKids _ _ _ _ (IrGlobal n) = (IrGlobal n, False)
 devirtKids _ _ _ _ (IrRt sym) = (IrRt sym, False)
@@ -385,8 +381,6 @@ substOne b repl (IrRtApp sym args) = IrRtApp sym (map (\x => substOne b repl x) 
 substOne b repl (IrCast from to inner) = IrCast from to (substOne b repl inner)
 substOne b repl (IrTail inner) = IrTail (substOne b repl inner)
 substOne b repl (IrConcatMany parts) = IrConcatMany (map (\x => substOne b repl x) parts)
-substOne b repl (IrEffThunk arity prim) =
-  IrEffThunk arity (substOne b repl prim)
 substOne _ _ other = other
 
 substAltOne : IrBinder -> Ir -> IrAlt -> IrAlt
@@ -413,7 +407,6 @@ usesBinderValue b (IrCase _ _ sc alts) = usesBinderValue b sc + sumAltsValue b a
 usesBinderValue b (IrNatCase sc _ z su ca) =
   usesBinderValue b sc + (usesAltMValue b z + (usesAltMValue b su + usesAltMValue b ca))
 usesBinderValue b (IrConcatMany xs) = usesListValue b xs
-usesBinderValue b (IrEffThunk _ prim) = usesBinderValue b prim
 usesBinderValue _ (IrGlobal _) = 0
 usesBinderValue _ (IrRt _) = 0
 usesBinderValue _ (IrInt _) = 0

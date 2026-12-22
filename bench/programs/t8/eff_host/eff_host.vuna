@@ -30,8 +30,8 @@ opH i (EPrint s) k =
 
 main : Int
 main =
-  runEff (
-      handle (joinEffNilOuter (handleConsole ret opH (loop (natFromInt 5000)))) {
+  runMain (
+      handle (\_ => runMain (handleConsole ret opH (loop (natFromInt 5000)))) {
         fun Tick n -> n
       }
     )

@@ -38,9 +38,9 @@ export data BuiltinTy(..) : Type where
   INat : BuiltinTy
   -- `Base.Data.List.List <arg>`：族身份固定为 base 的普通 data 声明
   IList : BuiltinTy -> BuiltinTy
-  -- `Prelude.Action Prelude.Row.Nil arg`：统一动作类型（源码构造壳内建）。
+  -- 零参纯效应箭头 `() ->{} a`（统一 TPi Unit 形）。
   IAction : BuiltinTy -> BuiltinTy
-  -- `Prelude.Action (Prelude.HostOp :: Nil) arg`：宿主原语的类型（会碰外部世界）。
+  -- 宿主原语的类型：`() ->{HostOp} a`（零参箭头，会碰外部世界）。
   IActionHost : BuiltinTy -> BuiltinTy
   IFun : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 参数 binder 为 1 的函数（线性 continuation）；只给底层原语用。
@@ -109,6 +109,7 @@ unitCtorName = langItemText LiUnitCtorName
 -- | 编译器内建的一次性续延丢弃入口（隐藏名，只出现在 base；lowering 直接降成 Unit）。
 export discardLinFunName : String
 discardLinFunName = "@vuna@discardLinFun"
+
 
 -- | `Vec` 的 canonical 族名（IR / 签名里用它引用）。
 export vecTypeName : String
@@ -486,14 +487,6 @@ effHandleWithTaggedName = langItemText LiActionHandleWithTaggedName
 export effHandleWithAtTaggedName : String
 effHandleWithAtTaggedName = langItemText LiActionHandleWithAtTaggedName
 
--- | 行扩展入口：`Base.Effect.Kernel.weaken`（运行时恒等，只改类型）。
-export effWeakenName : String
-effWeakenName = langItemText LiActionWeakenName
-
--- | 行内操作执行入口：`Base.Effect.Kernel.raise`。
-export effRaiseName : String
-effRaiseName = langItemText LiActionRaiseName
-
 -- | 表现层 cast：精化器在「运行时位置出现不可命名的擦除依赖类型」时插入
 -- （见 docs/reference/language/effects.md §5/§6）。隐藏 intrinsic：只供精化器引用，
 -- 不对用户源码可见；求值期由 `IntrinsicOp.OpIdentity` 归约成参数本身。
@@ -512,18 +505,10 @@ mainShowDefName = "@vuna@main_show"
 export mainEntryDefName : String
 mainEntryDefName = "@vuna@main_entry"
 
--- | main 入口的隐藏执行名（`Prelude.runMain`，由编译器内建 Prelude 动作内核提供）：codegen 的 main 钩子引用它，
+-- | main 入口的隐藏执行名（`Prelude.runMain`，编译器内建 helper）：codegen 的 main 钩子引用它，
 -- 无论行是否为空都统一由它执行动作 `main`。
 export actionMainRunName : String
 actionMainRunName = langItemText LiActionMainRunName
-
--- | 动作 thunk 的 dummy 实参类型（编译器内建，不再由 Prelude 源声明）。
-export actionUnitTypeName : String
-actionUnitTypeName = langItemText LiActionUnitTypeName
-
--- | dummy 实参值（编译器内建，不再由 Prelude 源声明）。
-export effUnitName : String
-effUnitName = langItemText LiActionUnitValueName
 
 -- ---------------------------------------------------------------
 -- 调试构造：语言级 debug 名字
@@ -639,10 +624,6 @@ effRowExtendName = langItemText LiActionRowExtendName
 export effLabelName : String
 effLabelName = langItemText LiActionLabelName
 
--- | 效应动作类型（`Action : Row -> Type -> Type`，编译器内建壳；用户面是箭头行）。
-export actionTypeName : String
-actionTypeName = langItemText LiActionTypeName
-
 -- | 结构记录字段条目 `Prelude.Field`（`Field : String -> Type -> Type`）。
 export fieldTypeName : String
 fieldTypeName = langItemText LiFieldTypeName
@@ -674,11 +655,6 @@ mutOpName = langItemText LiMutOpName
 -- 宿主原语类型固定为 `() ->{HostOp} a`，`rowRestrict` 不对它归约。
 export effHostOpName : String
 effHostOpName = langItemText LiActionHostOpName
-
--- | `Prelude.Action.MkAction`：编译器内建的动作构造子（源码名由内建 Prelude 壳提供；
--- Elab 归约到动作值后，Lowering 直接落 thunk λ）。
-export actionMkCtor : String
-actionMkCtor = langItemText LiActionMkCtor
 
 -- | 内建类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export builtinTypeNames : List String

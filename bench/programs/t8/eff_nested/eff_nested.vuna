@@ -9,19 +9,17 @@ effect p
 layer : Nat ->{POp} Int
 layer 0 = pure 0
 layer (Succ m) =
-  weakenRow [POp] (
-      handle (
-        do
-          x <- layer m
-          perform (P x)
-      ) {
-        fun P x -> x + 1
-      }
-    )
+  handle (
+    do
+      x <- layer m
+      perform (P x)
+  ) {
+    fun P x -> x + 1
+  }
 
 main : Int
 main =
-  runEff (
+  runMain (
       handle (layer (natFromInt 2000)) {
         fun P n -> n
       }

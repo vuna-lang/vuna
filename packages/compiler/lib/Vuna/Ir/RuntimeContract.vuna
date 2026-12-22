@@ -201,7 +201,6 @@ irSymbolsOf (IrNatCase scrut _ z s c) =
     (irSymbolsOf scrut)
     (append (irSymbolsOfAltMaybe z) $ append (irSymbolsOfAltMaybe s) $ irSymbolsOfAltMaybe c)
 irSymbolsOf (IrConcatMany parts) = concatMap irSymbolsOf parts
-irSymbolsOf (IrEffThunk _ prim) = irSymbolsOf prim
 
 irSymbolsOfField : (String, Ir) -> List (IrRtSym, Maybe Int)
 irSymbolsOfField p = irSymbolsOf (secondOf p)

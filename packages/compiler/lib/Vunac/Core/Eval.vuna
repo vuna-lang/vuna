@@ -871,7 +871,7 @@ rowRestrictReduce defs sols fuel e r =
 
 -- 行拼接：`rowExtend r t` 是公理，编译器按集合归约：
 --   rowExtend Nil t = t；rowExtend r Nil = r；`r` 闭时结果 = `r ∪ t`（重复条目折叠）。
--- 右单位让 `joinEff (handleXHost …)`（answer 行为 Nil 的 handler）保持原签名。
+-- 右单位让嵌套动作（answer 行为 Nil 的 handler）保持原签名。
 extendReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
 extendReduce defs sols fuel a b =
   if fuel <= 0 then
@@ -894,6 +894,13 @@ extendReduce defs sols fuel a b =
                   RowOpen tb => Just (rowPrepend merged tb)
       _ => Nothing
 
+lastMaybe : List a -> Maybe a
+lastMaybe [] = Nothing
+lastMaybe (x :: rest) =
+  case rest of
+    [] => Just x
+    _ => lastMaybe rest
+
 export primReduce : HashMap String Term -> Sols -> Int -> String -> List Value -> Maybe Value
 primReduce defs sols fuel g sp =
   if fuel <= 0 then
@@ -906,6 +913,13 @@ primReduce defs sols fuel g sp =
     case sp of
       a :: b :: _ => extendReduce defs sols (fuel - 1) a b
       _ => Nothing
+  else if g == actionMainRunName then
+    case lastMaybe sp of
+      Just arg =>
+        case force defs sols (fuel - 1) arg of
+          VLam _ _ clo => Just (applyClosure clo (VCon unitCtorName []))
+          _ => Nothing
+      Nothing => Nothing
   else if g == discardLinFunName then
     let
       -- 隐藏 helper：`{a} {b} -> (1 k : LinFun a b) -> Unit`。两个类型实参擦除后

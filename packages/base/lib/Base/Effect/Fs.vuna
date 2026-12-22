@@ -1,7 +1,7 @@
 -- | 一阶文件系统效应（宿主-backed 的完整 fs 面）：标签 `FsOp` 是命名实例，`n` 是 String 实例名，与 Console / Clock / Env / Process 一致。
 --
 -- 操作是描述；真实 handler 直调 `@vuna@host@try*` 原语实现语义。带行 handler 的 answer 是
--- `() ->{FsErrorOp} a`，由 `runFsHost` 用 `joinEff` 把失败收口行接到行尾。
+-- `() ->{FsErrorOp} a`，由 `runFsHost` 用嵌套 `runMain` 把失败收口行接到行尾。
 -- 同一程序因此可以同时装 mock handler（如纯 answer 的内存表）与真实宿主 handler，或用两个
 -- mock 实例做对照；行条目按实例名区分，所有操作与 handler 都显式带实例名。
 
@@ -350,7 +350,7 @@ handleFsHostHost comp = handleEffectAt (EffLabel FsOp) "Base.Effect.Fs.FsOp" (\a
 -- `FsErrorOp` 接到行尾。entry 预装与 `() ->{}` 的 worker / 子计算显式安装共用；后者用
 -- `runFsError` 把失败行收口成 `Result`。
 export runFsHost : {a : Type} -> ( () ->{ | EffLabel FsOp :: r} a ) ->{ | rowExtend r [FsErrorOp]} a
-runFsHost comp = Kernel.joinEff (handleFsHostHost comp)
+runFsHost comp = runMain (runMain (handleFsHostHost comp))
 
 -- | 内部：`runFsError` 的成功侧 `ret`——值包装成 `Ok`。
 fsErrorRet : {a : Type} -> a -> Result a
@@ -372,7 +372,7 @@ export runFsIn : {a : Type} -> ( () ->{ | EffLabel FsOp :: r} a ) ->{ | r} (Resu
 runFsIn comp =
   let
     inner = handleFsHostHost comp
-  in Kernel.raise (runFsError inner)
+  in runFsError inner
 
 -- | entry 预装的失败收口：把 fs 失败打印成诊断并以退出码 1 结束（不导出）。
 runFsErrorHost : {a : Type} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} a

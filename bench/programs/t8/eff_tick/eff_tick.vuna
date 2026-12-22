@@ -15,7 +15,7 @@ loop (Succ m) acc =
 
 main : Int
 main =
-  runEff (
+  runMain (
       handle (loop (natFromInt 20000) 0) {
         fun Tick n -> n
       }
