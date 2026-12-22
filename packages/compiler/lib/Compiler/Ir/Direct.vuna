@@ -206,11 +206,14 @@ runAction eff fuel action token =
 
 -- | 非叶子节点的解释：bind / let / if / case 结构与兜底运行。
 runActionNode : (String -> Maybe Int) -> Int -> Ir -> Ir -> Ir
-runActionNode eff fuel (IrLam [u] spec body) token =
+runActionNode eff fuel lam@(IrLam [u] spec body) token =
   if irLamIsThunk spec then
-    substIr u token body
+    case matchBind eff fuel lam of
+      Just (IrLam [u2] _ fusedBody) => substIr u2 token fusedBody
+      Just fused => IrApp Nothing fused token
+      Nothing => substIr u token body
   else
-    IrApp Nothing (IrLam [u] spec body) token
+    IrApp Nothing lam token
 runActionNode eff fuel (IrLet bs rhs body) token =
   IrLet bs rhs (runAction eff (fuel - 1) body token)
 runActionNode eff fuel (IrIf c t e) token =
@@ -260,7 +263,9 @@ applyCont (IrLam [v] _ body) arg =
   in IrLet [v2] arg (substIr v (IrVar v2) body)
 applyCont k arg = IrApp Nothing k arg
 
--- | 识别 `(\\e k -> (\\u -> let a = e in let b = k (a u) in b u)) E K`。
+-- | 识别 bind 形状：
+--   1. `(\\e k -> (\\u -> let a = e in let b = k (a u) in b u)) E K`（旧字典实例展开）；
+--   2. `\\u -> (k (e u)) u`（Elab 直接构造的 `effBindWithCont`）。
 --   动作值就是 thunk λ，Lowering 已把动作边界降成显式 thunk/应用。
 matchBind : (String -> Maybe Int) -> Int -> Ir -> Maybe Ir
 matchBind eff fuel ir =
@@ -277,6 +282,11 @@ matchBind eff fuel ir =
               else
                 Nothing
             _ => Nothing
+        else
+          Nothing
+      IrLam [u] thunkSpec (IrApp _ (IrApp _ kAct (IrApp _ eAct (IrVar u1))) (IrVar u2)) =>
+        if irLamIsThunk thunkSpec && sameBinderId u u1 && sameBinderId u u2 then
+          Just (fuse eff fuel eAct kAct u)
         else
           Nothing
       _ => Nothing
