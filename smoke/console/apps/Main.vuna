@@ -1,9 +1,11 @@
 import Base
+import Base.Data.Nat
 import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
 main : () ->{ConsoleOp} Int
 main () =
   let
-    _ = consolePrint "hello\n"
-  in 0
+    n = consolePrint "hello\n"
+  in
+    natToInt n
