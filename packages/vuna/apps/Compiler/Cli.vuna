@@ -22,6 +22,7 @@ import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Parser
 import Vunac.Frontend.Parser.State
 import Vunac.Common.Walk
+import Apps.Tool.SourceScan as SourceScan
 import Vunac.Driver.Compile
 import Vunac.Driver.Compile.UnitMemo
 import Vunac.Driver.Compile.BuildMeta
@@ -54,11 +55,10 @@ import Base.Effect.Tty as EffTty
 
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。
 export compilerUsageLines : String -> String
-compilerUsageLines prog = """  ${prog} elab [--release] [--tests] [--fix] [--app NAME] (<file.vuna> | <package-dir>)
+compilerUsageLines prog = """  ${prog} elab [--release] [--fix] (<file.vuna> | <dir>)
   ${prog} build [--release] [--debug] [--opt N] [--out DIR] [--app NAME] [--emit-only] (<file.vuna> | [DIR])
   --format FMT          诊断格式：human | short | json | sarif | github（manifest 可设默认）
-  --app NAME            多入口包选择 app（匹配 app 名或产物名）
-  --tests               检查 tests/ 下全部模块（测试上下文）
+  --app NAME            构建时选择 app（匹配 app 名或产物名）
   --fix                 应用可安全自动修复的 warning suggestion
   --release             发布构建：拒绝 assert / todo 等调试专用构造
   --debug               调试构建：生成 DWARF 行表（.file / .loc），供 gdb / perf / addr2line
@@ -844,15 +844,6 @@ checkArgs : {r : Row} -> String -> List String -> CliOpts ->{FsOp, ConsoleOp, Cl
 checkArgs prog [] o = withOpts o (\_ => usageErr prog)
 checkArgs prog ("--release" :: rest) o = checkArgs prog rest (markRelease o)
 checkArgs prog ("--fix" :: rest) o = checkArgs prog rest (markFix o)
-checkArgs prog ("--app" :: rest) o =
-  case rest of
-    name :: more =>
-      if startsWith "-" name then
-        withOpts o (\_ => removedFlag prog name)
-      else
-        checkArgs prog more (markAppName name o)
-    [] => withOpts o (\_ => usageErr prog)
-checkArgs prog ("--tests" :: rest) o = checkArgs prog rest (markCheckScope checkScopesTests o)
 checkArgs prog ("--internal-tests-shard" :: idx :: count :: rest) o =
   checkArgs prog rest (markTestsShard (parseIntOr idx 0) (parseIntOr count 1) o)
 checkArgs prog ("--internal-tests-shards" :: cap :: rest) o =
@@ -881,12 +872,330 @@ checkEmit path o =
       withOpts o (\_ => dtPathErr path)
 
 checkPkgDir : {r : Row} -> String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)
-checkPkgDir dir o =
+checkPkgDir dir o = checkDirAll dir o
+
+-- ---------------------------------------------------------------
+-- elab 目录计划：扫描所有 .vuna → 按最近 manifest 分组 → 每个文件按位置选上下文与模式
+-- ---------------------------------------------------------------
+checkDirAll : {r : Row} -> String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)
+checkDirAll dir o =
   let
-    pkgsR = workspacePackages dir
-  in case pkgsR of
+    abs = absolutePath dir
+    files = Sort.sortBy (\a, b => a <= b) (SourceScan.collectElabVunaFiles abs)
+  in if length files == 0 then
+      pure (0, o)
+    else
+      let
+        taggedR = tagFilesByManifest files
+      in case taggedR of
+          ErrC e => printDiag o e
+          OkC tagged =>
+            let
+              groups = groupTaggedFiles tagged
+              memo0 = unitMemoDefault
+            in MutRef.withMutRef memo0 (\memo => checkDirGroups memo groups 0 o)
+
+-- 为每个文件找最近的 manifest 目录（空串 = ad-hoc）。
+tagFilesByManifest : {r : Row} -> List String ->{FsOp | r} (Check (List (String, String)))
+tagFilesByManifest files = tagFilesGo files []
+
+tagFilesGo : {r : Row} -> List String -> List (String, String) ->{FsOp | r} (Check (List (String, String)))
+tagFilesGo [] acc = pure (OkC acc)
+tagFilesGo (file :: rest) acc =
+  let
+    found = findManifestDirMaybe (parentOfPath file)
+  in case found of
+      Just dir => tagFilesGo rest ((dir, file) :: acc)
+      Nothing => tagFilesGo rest (("", file) :: acc)
+
+-- 按 manifest 目录聚合后排序（manifest 字典序，文件字典序）。（配对的 sortBy 是纯函数）
+groupTaggedFiles : List (String, String) -> List (String, List String)
+groupTaggedFiles pairs =
+  let
+    sorted =
+      Sort.sortBy
+        (\a, b =>
+          if firstOf a == firstOf b then secondOf a <= secondOf b else firstOf a <= firstOf b)
+        pairs
+  in groupSorted sorted
+
+groupSorted : List (String, String) -> List (String, List String)
+groupSorted [] = []
+groupSorted ((key, file) :: rest) = groupRun key [file] rest
+
+groupRun : String -> List String -> List (String, String) -> List (String, List String)
+groupRun key acc [] = [(key, reverse acc)]
+groupRun key acc ((k, file) :: rest) =
+  if k == key then
+    groupRun key (file :: acc) rest
+  else
+    (key, reverse acc) :: groupRun k [file] rest
+
+-- 目录计划主循环：逐组检查，继续执行以汇总诊断（退出码取最大）。
+checkDirGroups : {r : Row} -> MutRef UnitMemo -> List (String, List String) -> Int -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Int, CliOpts)
+checkDirGroups _ [] code o = pure (code, o)
+checkDirGroups memo ((manifestDir, files) :: rest) code o =
+  let
+    r = checkDirGroup memo manifestDir files o
+    _ = memoFinishEff memo
+  in let
+      code1 = if firstOf r > code then firstOf r else code
+    in if o.optFailFast && firstOf r /= 0 then
+        pure (code1, secondOf r)
+      else
+        checkDirGroups memo rest code1 (secondOf r)
+
+-- 一个 manifest 分组：包目录 / 虚拟 workspace / 无 manifest 三态，分别构造上下文。
+checkDirGroup : {r : Row} -> MutRef UnitMemo -> String -> List String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Int, CliOpts)
+checkDirGroup memo "" files o =
+  case files of
+    [] => pure (0, o)
+    first :: _ =>
+      let ctxR = contextForFile first
+      in case ctxR of
+          ErrC e => printDiag o e
+          OkC ctx =>
+            let ctxR2 = contextWithRelease o.optRelease ctx
+            in checkScopeFiles memo Nothing False ctxR2 files o
+checkDirGroup memo manifestDir files o =
+  let manifestR = loadManifestAt "${manifestDir}/vuna.toml"
+  in case manifestR of
       ErrC e => printDiag o e
-      OkC pkgs => checkPackages pkgs 0 o
+      OkC manifest =>
+        case manifest.manifestName of
+          Nothing =>
+            let wsR = loadWorkspace manifestDir
+            in case wsR of
+                ErrC e => printDiag o e
+                OkC ws =>
+                  let ctx = contextWithRelease o.optRelease (workspaceContext ws)
+                  in checkScopeFiles memo Nothing False ctx files o
+          Just _ =>
+            let pkgR = loadPackage manifestDir
+            in case pkgR of
+                ErrC e => printDiag o e
+                OkC pkg => checkPackageGroup memo pkg files o
+
+-- 包分组：按文件路径分到 lib / apps / tests 三个作用域，各用自己的上下文。
+checkPackageGroup : {r : Row} -> MutRef UnitMemo -> Package -> List String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Int, CliOpts)
+checkPackageGroup memo pkg files o =
+  let
+    appFiles = filter (isAppFileOf pkg) files
+    testFiles = filter (isTestFileOf pkg) files
+    libFiles = filter (isLibFileOf pkg) files
+    libCtx = contextWithRelease o.optRelease (packageContext pkg)
+  in let
+      r1 = checkScopeFiles memo (Just pkg) False libCtx libFiles o
+    in let
+        code1 = firstOf r1
+        o1 = secondOf r1
+      in let
+          r2 =
+            if length appFiles == 0 then
+              pure (code1, o1)
+            else
+              let appCtxR = packageAppContext pkg
+              in case appCtxR of
+                  ErrC e => printDiag o1 e
+                  OkC appCtx0 =>
+                    checkScopeFiles memo (Just pkg) True (contextWithRelease o.optRelease appCtx0) appFiles o1
+        in let
+            code2 = if firstOf r2 > code1 then firstOf r2 else code1
+            o2 = secondOf r2
+          in if length testFiles == 0 then
+              pure (code2, o2)
+            else
+              let testCtxR = packageTestContext pkg
+              in case testCtxR of
+                  ErrC e => printDiag o2 e
+                  OkC testCtx =>
+                    checkScopeFiles memo (Just pkg) False (contextWithRelease o.optRelease testCtx) testFiles o2
+
+isAppFileOf : Package -> String -> Bool
+isAppFileOf pkg file = isUnderAppDir pkg file
+
+isTestFileOf : Package -> String -> Bool
+isTestFileOf pkg file = isTestPathOf pkg file
+
+isLibFileOf : Package -> String -> Bool
+isLibFileOf pkg file = not (isUnderAppDir pkg file) && not (isTestPathOf pkg file)
+
+-- 一个作用域内：具名模块走模块批次（写回接口）；入口文件走增量单文件路径。
+checkScopeFiles : {r : Row} -> MutRef UnitMemo -> Maybe Package -> Bool -> PackageContext -> List String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Int, CliOpts)
+checkScopeFiles _ _ _ _ [] o = pure (0, o)
+checkScopeFiles memo mpkg isApp ctx files o =
+  let
+    clsR = classifyFiles ctx files
+  in case clsR of
+      ErrC e => printGroupDiag mpkg e o
+      OkC (modNames, entries) =>
+        let
+          modTarget =
+            if length modNames == 0 then
+              Nothing
+            else if isApp then
+              Just (TargetAppModules modNames)
+            else
+              Just (TargetModules modNames)
+        in checkScopeJob memo mpkg ctx modTarget entries o
+
+-- 文件分类：FcmModule → 具名模块；FcmEntry → 入口文件（保留原始顺序）。
+classifyFiles : {r : Row} -> PackageContext -> List String ->{FsOp, EnvOp | r} (Check (List String, List String))
+classifyFiles ctx files = classifyGo ctx files [] []
+
+classifyGo : {r : Row} -> PackageContext -> List String -> List String -> List String ->{FsOp, EnvOp | r} (Check (List String, List String))
+classifyGo _ [] mods entries = pure (OkC (reverse mods, reverse entries))
+classifyGo ctx (file :: rest) mods entries =
+  let modeR = dtFileCheckModeOfPath ctx file
+  in case modeR of
+      ErrC e => pure (ErrC e)
+      OkC FcmEntry =>
+        classifyGo ctx rest mods (file :: entries)
+      OkC FcmModule =>
+        case moduleIdentityOfPath (contextScanRoots ctx) file of
+          NamedModule name _ => classifyGo ctx rest (name :: mods) entries
+          AnonymousModule => classifyGo ctx rest mods (file :: entries)
+
+-- 一个作用域的检查主体：模块批次先跑（写接口，供入口增量路径复用），再跑入口文件。
+runScopeCheck : {r : Row} -> MutRef UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget -> List String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic))
+runScopeCheck memo wantWarnings ctx modTarget entries =
+  let modR = runModuleTarget memo wantWarnings ctx modTarget
+  in case modR of
+      ErrC e => pure (ErrC e)
+      OkC modDs =>
+        case modTarget of
+          Nothing => runEntriesPart memo wantWarnings ctx False entries modDs
+          Just _ => runEntriesPart memo wantWarnings ctx True entries modDs
+
+runModuleTarget : {r : Row} -> MutRef UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic))
+runModuleTarget _ _ _ Nothing = pure (OkC [])
+runModuleTarget memo wantWarnings ctx (Just target) =
+  checkTargetsInMemo memo wantWarnings ctx [target]
+
+-- 入口段：无模块批次时先以首个入口目标建依赖接口（一次），其余走共享表的增量路径。
+runEntriesPart : {r : Row} -> MutRef UnitMemo -> Bool -> PackageContext -> Bool -> List String -> List Diagnostic ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic))
+runEntriesPart memo wantWarnings ctx hadModule entries acc =
+  case entries of
+    [] => pure (OkC acc)
+    first :: rest =>
+      if contextPackageName ctx == "" then
+        checkAdhocEntries ctx entries acc
+      else if hadModule then
+        runIncrementalEntries ctx entries acc
+      else
+        let warm = checkTargetsInMemo memo wantWarnings ctx [TargetEntry first]
+        in case warm of
+            ErrC e => pure (ErrC e)
+            OkC ds1 => runIncrementalEntries ctx rest (append acc ds1)
+
+checkAdhocEntries : {r : Row} -> PackageContext -> List String -> List Diagnostic ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
+checkAdhocEntries _ [] acc = pure (OkC acc)
+checkAdhocEntries ctx (path :: rest) acc =
+  let r = checkAdhocEntryEff ctx path
+  in case r of
+      ErrC e => pure (ErrC e)
+      OkC ds => checkAdhocEntries ctx rest (append acc ds)
+
+-- 入口增量路径：同上下文共享闭包扫描 + 接口表 + AuxCache。
+runIncrementalEntries : {r : Row} -> PackageContext -> List String -> List Diagnostic ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
+runIncrementalEntries _ [] acc = pure (OkC acc)
+runIncrementalEntries ctx entries acc =
+  let mods = ifaceModsEff ctx
+  in incrementalEntryGo ctx mods [] Nothing entries acc
+
+incrementalEntryGo : {r : Row} -> PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> Maybe AuxCache -> List String -> List Diagnostic ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Check (List Diagnostic))
+incrementalEntryGo _ _ _ _ [] acc = pure (OkC acc)
+incrementalEntryGo ctx mods table cache (path :: rest) acc =
+  let
+    text = fsReadFile path
+    ensured = ensureIfacesForSource ctx mods table path text
+    table1 = firstOf ensured
+    split = secondOf ensured
+    depIfaces = firstOf split
+    cleanIfaces = secondOf split
+    checked = dtCheckEntrySourceIncremental PmStrict ctx path text depIfaces cleanIfaces cache
+  in case checked of
+      ErrC e => pure (ErrC e)
+      OkC (applied, ws, _checked, cache1) =>
+        if applied then
+          incrementalEntryGo ctx mods table1 cache1 rest (append acc ws)
+        else
+          let fallback = dtCheckTargetParts ctx (TargetEntry path)
+          in case fallback of
+              ErrC e => pure (ErrC e)
+              OkC (ws2, _pkg) => incrementalEntryGo ctx mods table1 cache1 rest (append acc ws2)
+
+checkScopeJob : {r : Row} -> MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Int, CliOpts)
+checkScopeJob memo mpkg ctx modTarget entries o =
+  case modTarget of
+    Nothing =>
+      if length entries == 0 then
+        pure (0, o)
+      else
+        runScopeJob memo mpkg ctx modTarget entries o
+    Just _ => runScopeJob memo mpkg ctx modTarget entries o
+
+runScopeJob : {r : Row} -> MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Int, CliOpts)
+runScopeJob memo mpkg ctx modTarget entries o =
+  let
+    o1 = applyDiagConfig mpkg o
+    wantWarnings =
+      o1.optShowWarnings || o1.optDenyWarnings || o1.optFix || length o1.optCheckRules > 0
+  in if o1.optFix then
+      checkScopeWithFixes memo mpkg ctx modTarget entries wantWarnings o1 checkFixPasses
+    else
+      let r = runScopeCheck memo wantWarnings ctx modTarget entries
+      in case r of
+          ErrC e => printGroupDiag mpkg e o1
+          OkC ws0 =>
+            let pol = applyCheckPolicy o1 ws0
+            in case pol of
+                ErrC e =>
+                  let _ = printDiag o1 e
+                  in pure (2, o1)
+                OkC ws1 => finishScopeWarnings mpkg (dedupeWarnings ws1) o1
+
+checkScopeWithFixes : {r : Row} -> MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> Bool -> CliOpts -> Int ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Int, CliOpts)
+checkScopeWithFixes memo mpkg ctx modTarget entries wantWarnings o passes =
+  let r = runScopeCheck memo (wantWarnings || o.optFix) ctx modTarget entries
+  in case r of
+      ErrC e => printGroupDiag mpkg e o
+      OkC ws0 =>
+        let pol = applyCheckPolicy o ws0
+        in case pol of
+            ErrC e =>
+              let _ = printDiag o e
+              in pure (2, o)
+            OkC ws1 =>
+              let ws = dedupeWarnings ws1
+              in if passes <= 0 then
+                  finishScopeWarnings mpkg ws o
+                else
+                  let fixed = applyFixableWarnings ws
+                  in case fixed of
+                      ErrC e => printDiag o e
+                      OkC (count, _) =>
+                        if count == 0 then finishScopeWarnings mpkg ws o
+                        else checkScopeWithFixes memo mpkg ctx modTarget entries wantWarnings o (passes - 1)
+
+printGroupDiag : {r : Row} -> Maybe Package -> Diagnostic -> CliOpts ->{FsOp, ConsoleOp, EnvOp, ProcessOp | r} (Int, CliOpts)
+printGroupDiag mpkg e o =
+  case mpkg of
+    Nothing => printDiag o e
+    Just pkg => printDiagWithPrefix o "[${packageName pkg}] " e
+
+finishScopeWarnings : {r : Row} -> Maybe Package -> List Diagnostic -> CliOpts ->{FsOp, ConsoleOp | r} (Int, CliOpts)
+finishScopeWarnings mpkg ws o =
+  let
+    shown = if o.optShowWarnings || o.optDenyWarnings || o.optFix then ws else filter isErrorDiag ws
+    failed = if o.optDenyWarnings && length ws > 0 then 1 else if anyErrorDiag ws then 1 else 0
+    prefix =
+      case mpkg of
+        Nothing => ""
+        Just pkg => "[${packageName pkg}] "
+  in let
+    r1 = printDiagList o prefix shown
+  in (failed, secondOf r1)
 
 -- workspace 是检查单元——根包 + [workspace].members 逐个检查，成员错误不被
 -- 根 check 忽略。错误带 `[包名]` 前缀；全部跑完再汇总退出码。
