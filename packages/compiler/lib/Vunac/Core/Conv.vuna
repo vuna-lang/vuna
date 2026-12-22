@@ -77,6 +77,8 @@ fastSame a b =
     VMeta _ _ => False
     VCase _ _ => False
     VProj _ _ _ _ _ => False
+    VRecUpd _ _ _ _ _ => False
+    VProjAt _ _ _ => False
     VIf _ _ _ => False
 
 -- ---------------------------------------------------------------
@@ -255,6 +257,11 @@ convFuel fuel defs sols depth a b =
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 y2
 
+sameIntList : List Int -> List Int -> Bool
+sameIntList [] [] = True
+sameIntList (x :: xs) (y :: ys) = x == y && sameIntList xs ys
+sameIntList _ _ = False
+
 convBothFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value -> Check Sols
 convBothFuel fuel defs sols depth a b =
   if fuel <= 0 then
@@ -301,6 +308,8 @@ convBothFuel fuel defs sols depth a b =
           VCon _ _ => mismatchAt depth a b
           VCase _ _ => mismatchAt depth a b
           VProj _ _ _ _ _ => mismatchAt depth a b
+          VRecUpd _ _ _ _ _ => mismatchAt depth a b
+          VProjAt _ _ _ => mismatchAt depth a b
           VInt _ => mismatchAt depth a b
           VStr _ => mismatchAt depth a b
           VBool _ => mismatchAt depth a b
@@ -336,6 +345,8 @@ convBothFuel fuel defs sols depth a b =
           VApp _ _ => mismatchAt depth a b
           VCase _ _ => mismatchAt depth a b
           VProj _ _ _ _ _ => mismatchAt depth a b
+          VRecUpd _ _ _ _ _ => mismatchAt depth a b
+          VProjAt _ _ _ => mismatchAt depth a b
           VInt _ => mismatchAt depth a b
           VStr _ => mismatchAt depth a b
           VBool _ => mismatchAt depth a b
@@ -344,6 +355,25 @@ convBothFuel fuel defs sols depth a b =
       VProj base c _tele i _fi =>
         case b of
           VProj base2 c2 _tele2 i2 _fi2 => if c == c2 && i == i2 then convFuel (fuel - 1) defs sols depth base base2 else mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VRecUpd base c tele idxs clo =>
+        case b of
+          VRecUpd base2 c2 tele2 idxs2 clo2 =>
+            if c == c2 && length tele == length tele2 && sameIntList idxs idxs2 then
+              Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols depth base base2) (
+                \sols2 =>
+                  let
+                    n = length tele
+                    args = argValsAt tele depth 0
+                  in convFuel (fuel - 1) defs sols2 (depth + n) (applyClosureBinder clo args) (applyClosureBinder clo2 args)
+              )
+            else
+              mismatchAt depth a b
+          _ => mismatchAt depth a b
+      VProjAt base offset _fieldTy =>
+        case b of
+          VProjAt base2 offset2 _fieldTy2 =>
+            Vunac.Common.Check.bind (convFuel (fuel - 1) defs sols depth base base2) (\sols2 => convFuel (fuel - 1) defs sols2 depth offset offset2)
           _ => mismatchAt depth a b
       VApp f x =>
         case b of
@@ -727,6 +757,8 @@ convBranchFuel fuel pairs defs sols depth a b =
           VApp _ _ => mismatchAt depth a2 b2
           VCon _ _ => mismatchAt depth a2 b2
           VProj _ _ _ _ _ => mismatchAt depth a2 b2
+          VRecUpd _ _ _ _ _ => mismatchAt depth a2 b2
+          VProjAt _ _ _ => mismatchAt depth a2 b2
           VInt _ => mismatchAt depth a2 b2
           VNat _ => mismatchAt depth a2 b2
           VStr _ => mismatchAt depth a2 b2
@@ -758,6 +790,14 @@ convBranchFuel fuel pairs defs sols depth a b =
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 b2
       VProj _ _ _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VRecUpd _ _ _ _ _ =>
+        case b2 of
+          VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
+          _ => convBothFuel (fuel - 1) defs sols depth a2 b2
+      VProjAt _ _ _ =>
         case b2 of
           VMeta m sp => solveMetaFuel (fuel - 1) defs sols depth m sp a2
           _ => convBothFuel (fuel - 1) defs sols depth a2 b2
@@ -847,9 +887,6 @@ termScopedTo created depth extra levels (TLam name rig slot _ body) =
 termScopedTo created depth extra levels (TApp f a rig _sp) =
   termScopedTo created depth extra levels f && termScopedTo created depth extra levels a
 termScopedTo created depth extra levels (TCon c args) = argsScopedTo created depth extra levels args
-termScopedTo created depth extra levels (TMk c args) = argsScopedTo created depth extra levels args
-termScopedTo created depth extra levels (TRecord c args) =
-  argsScopedTo created depth extra levels args
 termScopedTo created depth extra levels (TProj base c tele i fi) =
   termScopedTo created depth extra levels base
 termScopedTo created depth extra levels (TProjAt base offset fieldTy) =
@@ -1051,6 +1088,8 @@ solveMetaHoLegacyFuel fuel defs sols depth m sp rhs =
       VCon _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VCase _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VProj _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VRecUpd _ _ _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
+      VProjAt _ _ _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VInt _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VNat _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)
       VStr _ => tcErr1NoLoc (CannotSolveHigherOrder (strFromInt m)) (strFromInt m)

@@ -113,6 +113,10 @@ occursLevel fuel depth lvl v =
       VApp f a => occursLevel (fuel - 1) depth lvl f || occursLevel (fuel - 1) depth lvl a
       VCase scrut _alts => occursLevel (fuel - 1) depth lvl scrut
       VProj base _c _tele _i _fi => occursLevel (fuel - 1) depth lvl base
+      VRecUpd base _c tele _idxs clo =>
+        occursLevel (fuel - 1) depth lvl base
+          || occursLevel (fuel - 1) (depth + length tele) lvl (applyClosureBinder clo (argValsAt tele depth 0))
+      VProjAt base offset _fieldTy => occursLevel (fuel - 1) depth lvl base || occursLevel (fuel - 1) depth lvl offset
       VIf c th el => occursLevel (fuel - 1) depth lvl c || occursLevel (fuel - 1) depth lvl (evalClosure th) || occursLevel (fuel - 1) depth lvl (evalClosure el)
       VType _l => False
       VInt _n => False
@@ -153,6 +157,8 @@ unifyNatLiteral ec acc depth fuel n other =
     VMeta _ _ => unifyIdxConv ec acc depth (VNat n) other
     VCase _ _ => unifyIdxConv ec acc depth (VNat n) other
     VProj _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VRecUpd _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VProjAt _ _ _ => unifyIdxConv ec acc depth (VNat n) other
     VInt _ => unifyIdxConv ec acc depth (VNat n) other
     VStr _ => unifyIdxConv ec acc depth (VNat n) other
     VBool _ => unifyIdxConv ec acc depth (VNat n) other
@@ -185,6 +191,8 @@ unifyIdxRigid ec acc depth fuel a b =
           VApp _ _ => unifyErr
           VCase _ _ => unifyErr
           VProj _ _ _ _ _ => unifyErr
+          VRecUpd _ _ _ _ _ => unifyErr
+          VProjAt _ _ _ => unifyErr
           VInt _ => unifyErr
           VStr _ => unifyErr
           VBool _ => unifyErr
@@ -203,6 +211,8 @@ unifyIdxRigid ec acc depth fuel a b =
           VApp _ _ => unifyIdxConv ec acc depth a b
           VCase _ _ => unifyIdxConv ec acc depth a b
           VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
+          VRecUpd _ _ _ _ _ => unifyIdxConv ec acc depth a b
+          VProjAt _ _ _ => unifyIdxConv ec acc depth a b
           VInt _ => unifyIdxConv ec acc depth a b
           VStr _ => unifyIdxConv ec acc depth a b
           VBool _ => unifyIdxConv ec acc depth a b
@@ -236,6 +246,8 @@ unifyIdxRigid ec acc depth fuel a b =
       VApp _ _ => unifyIdxConv ec acc depth a b
       VCase _ _ => unifyIdxConv ec acc depth a b
       VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
+      VRecUpd _ _ _ _ _ => unifyIdxConv ec acc depth a b
+      VProjAt _ _ _ => unifyIdxConv ec acc depth a b
       VIf _ _ _ => unifyIdxConv ec acc depth a b
 
 -- conv 回落：只判定相等（索引里的 meta 求解读由 conv 的解表负责）。

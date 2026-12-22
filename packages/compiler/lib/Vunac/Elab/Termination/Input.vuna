@@ -317,7 +317,6 @@ convGo cc t acc =
     TType _ => convLeaf cc t acc
     TPi _ _ _ _ _ _ => convLeaf cc t acc
     TCon _ _ => convLeaf cc t acc
-    TMk _ _ => convLeaf cc t acc
     TCase _ _ => convLeaf cc t acc
     TProj _ _ _ _ _ => convLeaf cc t acc
     TProjAt _ _ _ => convLeaf cc t acc
@@ -328,7 +327,6 @@ convGo cc t acc =
     TBool _ => convLeaf cc t acc
     TIf _ _ _ => convLeaf cc t acc
     TFloat _ => convLeaf cc t acc
-    TRecord _ _ => convLeaf cc t acc
 
 -- 普通应用：擦除实参直接丢弃，其余从外到内下降、前插累积（到叶子时正好是书写顺序）。
 convGoApp : ConvCtx -> Term -> List Expr -> Expr
@@ -344,8 +342,6 @@ convLeaf cc t acc =
     TGlobal name => appGlobal cc name acc
     TVar name _ _ => applyAcc cc (EVar (name) (detachedNodeRef cc.ccSpan)) acc
     TCon ctor args => tagApply cc ctor (convArgs cc args) acc
-    TMk ctor args => tagApply cc ctor (convArgs cc args) acc
-    TRecord ctor args => tagApply cc ctor (convArgs cc args) acc
     -- `TProj base ctor tele (族参数个数 + 字段号) 字段号`：字段名按**字段号**取
     -- （`tele` 已经去掉了 record 的族参数）。
     TProj base ctor tele _ fi =>

@@ -83,10 +83,7 @@ eraseTermIn allowErased ctx t =
         (eraseTermIn allowErased ctx f)
         (\f2 => if rigIsErased rig then OkC (TApp f2 a rig sp) else Vunac.Common.Check.bind (eraseTermIn allowErased ctx a) (\a2 => OkC (TApp f2 a2 rig sp)))
     -- 类型位置的实参：保留原样（类型面）。
-    TCon c args => eraseCtorArgs allowErased ctx c args False
-    TMk c args => eraseCtorArgs allowErased ctx c args True
-    TRecord name args =>
-      Vunac.Common.Check.bind (eraseArgs allowErased ctx args) (\args2 => OkC (TRecord name args2))
+    TCon c args => eraseCtorArgs allowErased ctx c args
     TProj base c tele i fi =>
       Vunac.Common.Check.bind
         (eraseTermIn allowErased ctx base)
@@ -120,11 +117,11 @@ eraseAlts allowErased ctx ((CaseAlt name bs body) :: rest) =
     (eraseTermIn allowErased ctx2 body)
     (\body2 => Vunac.Common.Check.bind (eraseAlts allowErased ctx rest) (\rest2 => OkC (CaseAlt name bs body2 :: rest2)))
 
-eraseCtorArgs : Bool -> List Bool -> String -> List (Term, Rig) -> Bool -> Check Term
-eraseCtorArgs allowErased ctx c args isMk =
+eraseCtorArgs : Bool -> List Bool -> String -> List (Term, Rig) -> Check Term
+eraseCtorArgs allowErased ctx c args =
   Vunac.Common.Check.bind
     (eraseArgs allowErased ctx args)
-    (\args2 => OkC (if isMk then TMk c args2 else TCon c args2))
+    (\args2 => OkC (TCon c args2))
 
 -- 只擦运行时实参；`Rig0` 实参是类型面，原样保留。
 eraseArgs : Bool -> List Bool -> List (Term, Rig) -> Check (List (Term, Rig))
@@ -170,8 +167,6 @@ validateErasedIn ctx t =
         (validateErasedIn ctx f)
         (\_ => if rigIsErased rig then OkC 0 else validateErasedIn ctx a)
     TCon _c args => validateErasedArgs ctx args
-    TMk _c args => validateErasedArgs ctx args
-    TRecord _ args => validateErasedArgs ctx args
     TProj base _ _ _ _ => validateErasedIn ctx base
     TProjAt base offset _fieldTy => Vunac.Common.Check.bind (validateErasedIn ctx base) (\_ => validateErasedIn ctx offset)
     TRecUpd base _ _ _ _ => validateErasedIn ctx base

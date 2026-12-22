@@ -53,15 +53,12 @@ evalFuel fuel env t =
       TLam name rig _ _ body => VLam name rig (Closure env body)
       TApp f a _rig _sp => applyValueFuel (fuel - 1) (evalFuel (fuel - 1) env f) (evalFuel (fuel - 1) env a)
       TCon c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
-      TMk c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
-      -- R4：record 类型应用按 `TGlobal name` 的应用脊求值（与 TApp 链归一）。
-      TRecord name args => VNeutral $ NGlobal name $ evalArgTermsFuel (fuel - 1) env args
       TCase scrut alts => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env scrut) (evalAlts env alts)
       TProj base c tele i fi => evalProjFuel (fuel - 1) (evalFuel (fuel - 1) env base) c tele i fi
-      -- 开行投影在精化期保持中性；运行时由 offset 证据定位，不做编译期 iota。
-      TProjAt base offset _fieldTy => VNeutral (NGlobal "@vuna@struct@projAt" [evalFuel (fuel - 1) env base, evalFuel (fuel - 1) env offset])
-      -- R3：记录更新原语的语义 = 单分支 case。
-      TRecUpd base c tele _idxs body => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env base) [evalAlt env (CaseAlt c (bindersOfPairs tele) body)]
+      -- 开行投影在精化期保持卡住；保留 TProjAt 的规范值形态。
+      TProjAt base offset fieldTy => VProjAt (evalFuel (fuel - 1) env base) (evalFuel (fuel - 1) env offset) fieldTy
+      -- 记录更新：base 是匹配构造子时直接把字段绑进重建体闭包。
+      TRecUpd base c tele idxs body => evalRecUpdFuel (fuel - 1) (evalFuel (fuel - 1) env base) c tele idxs (Closure env body)
       TInt n => VInt n
       TNat n => VNat (natClamp n)
       TStr s => VStr s
@@ -76,6 +73,15 @@ evalAlt env (CaseAlt name binders body) = VCaseAlt name (binderPairs binders) (C
 export evalAlts : List Value -> List CaseAlt -> List VCaseAlt
 evalAlts env [] = []
 evalAlts env (alt :: rest) = evalAlt env alt :: evalAlts env rest
+
+evalRecUpdFuel : Int -> Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
+evalRecUpdFuel fuel base c tele idxs clo =
+  if fuel <= 0 then
+    VType levelZero
+  else
+    case base of
+      VCon c2 args => if c2 == c then applyClosureBinder clo args else VRecUpd base c tele idxs clo
+      _ => VRecUpd base c tele idxs clo
 
 -- 求值分支体时重新播种自己的预算：`fuel` 只数扫描了多少个分支，
 -- 不能再兼作分支体的求值深度。
@@ -215,6 +221,8 @@ applyValueFuel fuel f a =
       VCon _ _ => VApp f a
       VCase _ _ => VApp f a
       VProj _ _ _ _ _ => VApp f a
+      VRecUpd _ _ _ _ _ => VApp f a
+      VProjAt _ _ _ => VApp f a
       VInt _ => VApp f a
       VNat _ => VApp f a
       VStr _ => VApp f a
@@ -253,6 +261,14 @@ force defs sols fuel v =
               Just a => force defs sols (fuel - 1) a
               Nothing => VProj b2 c tele i fi
           _ => VProj b2 c tele i fi
+      VRecUpd base c tele idxs clo =>
+        let
+          b2 = force defs sols (fuel - 1) base
+        in case b2 of
+          VCon c2 args => if c2 == c then force defs sols (fuel - 1) (applyClosureBinder clo args) else VRecUpd b2 c tele idxs clo
+          _ => VRecUpd b2 c tele idxs clo
+      VProjAt base offset fieldTy =>
+        VProjAt (force defs sols (fuel - 1) base) (force defs sols (fuel - 1) offset) fieldTy
       VCase scrut alts =>
         let
           s2 = force defs sols (fuel - 1) scrut
@@ -288,6 +304,8 @@ force defs sols fuel v =
           VCon _ _ => VApp f2 a
           VCase _ _ => VApp f2 a
           VProj _ _ _ _ _ => VApp f2 a
+          VRecUpd _ _ _ _ _ => VApp f2 a
+          VProjAt _ _ _ => VApp f2 a
           VInt _ => VApp f2 a
           VNat _ => VApp f2 a
           VStr _ => VApp f2 a
@@ -351,6 +369,8 @@ rowShapeOf defs sols fuel v =
       VApp _ _ => Nothing
       VCase _ _ => Nothing
       VProj _ _ _ _ _ => Nothing
+      VRecUpd _ _ _ _ _ => Nothing
+      VProjAt _ _ _ => Nothing
       VInt _ => Nothing
       VStr _ => Nothing
       VBool _ => Nothing
@@ -760,6 +780,8 @@ valueEqFuel fuel a b =
       VApp _ _ => Nothing
       VCase _ _ => Nothing
       VProj _ _ _ _ _ => Nothing
+      VRecUpd _ _ _ _ _ => Nothing
+      VProjAt _ _ _ => Nothing
       VIf _ _ _ => Nothing
 
 neutralEqFuel : Int -> Neutral -> Neutral -> Maybe Bool
@@ -1112,6 +1134,8 @@ normalizeFuel fuel defs sols evalFuel v =
       VIf c th el => normalizeIfFuel (fuel - 1) defs sols evalFuel c th el
       VCase scrut alts => normalizeCaseFuel (fuel - 1) defs sols evalFuel scrut alts
       VProj base c tele i fi => normalizeProjFuel (fuel - 1) defs sols evalFuel base c tele i fi
+      VRecUpd base c tele idxs clo => normalizeRecUpdFuel (fuel - 1) defs sols evalFuel base c tele idxs clo
+      VProjAt base offset fieldTy => VProjAt (normalizeFuel (fuel - 1) defs sols evalFuel base) (normalizeFuel (fuel - 1) defs sols evalFuel offset) fieldTy
       other@(VType _) => other
       other@(VPi _ _ _ _ _ _) => other
       other@(VLam _ _ _) => other
@@ -1152,6 +1176,17 @@ normalizeProjFuel fuel defs sols evalFuel v c tele i fi =
           Just a => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) a
           Nothing => VProj v c tele i fi
       v2 => VProj v2 c tele i fi
+
+normalizeRecUpdFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
+normalizeRecUpdFuel fuel defs sols evalFuel v c tele idxs clo =
+  if fuel <= 0 then
+    VRecUpd v c tele idxs clo
+  else if evalFuel <= 0 then
+    VRecUpd v c tele idxs clo
+  else
+    case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v of
+      VCon c2 args => if c2 == c then normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyClosureBinder clo args) else VRecUpd (VCon c2 args) c tele idxs clo
+      v2 => VRecUpd v2 c tele idxs clo
 
 normalizeNeutralFuel : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Value
 normalizeNeutralFuel fuel defs sols evalFuel n =
@@ -1218,6 +1253,13 @@ quoteFuelWith rigs fuel depth v =
       VApp f a => TApp (quoteFuelWith rigs (fuel - 1) depth f) (quoteFuelWith rigs (fuel - 1) depth a) RigOmega spanEmpty
       VCase scrut alts => TCase (quoteFuelWith rigs (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuelWith rigs (fuel - 1) depth alt) alts)
       VProj base c tele i fi => TProj (quoteFuelWith rigs (fuel - 1) depth base) c tele i fi
+      VRecUpd base c tele idxs clo =>
+        let
+          n = length tele
+          argVals = argValsAt tele depth 0
+          body = quoteFuelWith rigs (fuel - 1) (depth + n) (applyClosureBinder clo argVals)
+        in TRecUpd (quoteFuelWith rigs (fuel - 1) depth base) c tele idxs body
+      VProjAt base offset fieldTy => TProjAt (quoteFuelWith rigs (fuel - 1) depth base) (quoteFuelWith rigs (fuel - 1) depth offset) fieldTy
       VInt n => TInt n
       VNat n => TNat n
       VStr s => TStr s
@@ -1395,6 +1437,8 @@ showValueAt depth v =
     VApp _ _ => showTerm (quote depth v)
     VCase _ _ => showTerm (quote depth v)
     VProj _ _ _ _ _ => showTerm (quote depth v)
+    VRecUpd _ _ _ _ _ => showTerm (quote depth v)
+    VProjAt _ _ _ => showTerm (quote depth v)
     VInt _ => showTerm (quote depth v)
     VStr _ => showTerm (quote depth v)
     VBool _ => showTerm (quote depth v)

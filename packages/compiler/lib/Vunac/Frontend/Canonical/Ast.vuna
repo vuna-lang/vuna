@@ -556,22 +556,24 @@ encClassMethod (ClassMethod name ctx ty _) acc =
 
 -- | `Decl` 的规范编码：顶层声明；`span` 丢弃；tag 来自 `declTags` 的声明序。
 export encDecl : Decl -> List String -> List String
-encDecl (DData name params kind ctors derivings viaField dataKind style lin mkind _) acc =
-  encTagAt
-    declTags
-    DeclTagData
-    (encStr name $ encStrList params $ encExpr kind $ encCtorList ctors $ encStrList derivings $ encBool viaField $ encDataKind dataKind $ encDataStyle style $ encBool lin $ encMaybeMetric mkind acc)
+encDecl (DFamily name params kind form derivings viaField lin mkind _) acc =
+  case form of
+    FamilyVariants dataKind ctors style =>
+      encTagAt
+        declTags
+        DeclTagData
+        (encStr name $ encRecordParamList params $ encExpr kind $ encCtorList ctors $ encStrList derivings $ encBool viaField $ encDataKind dataKind $ encDataStyle style $ encBool lin $ encMaybeMetric mkind acc)
+    FamilyRecord fields =>
+      encTagAt
+        declTags
+        DeclTagRecord
+        (encStr name $ encRecordParamList params $ encExpr kind $ encFieldList fields $ encStrList derivings $ encBool viaField $ encBool lin $ encMaybeMetric mkind acc)
 encDecl (DAxiom name ty mkind _) acc =
   encTagAt declTags DeclTagAxiom $ encStr name $ encExpr ty $ encMaybeMetric mkind acc
 encDecl (DSig name ctx ty _) acc =
   encTagAt declTags DeclTagSig $ encStr name $ encExprList ctx $ encExpr ty acc
 encDecl (DFun name pats body _) acc =
   encTagAt declTags DeclTagFun $ encStr name $ encPatList pats $ encExpr body acc
-encDecl (DRecord name params fields derivings viaField lin mkind _) acc =
-  encTagAt
-    declTags
-    DeclTagRecord
-    (encStr name $ encRecordParamList params $ encFieldList fields $ encStrList derivings $ encBool viaField $ encBool lin $ encMaybeMetric mkind acc)
 encDecl (DClass name params supers methods _) acc =
   encTagAt
     declTags
@@ -877,13 +879,13 @@ decDecl fuel bytes =
         \tag, b1 =>
           case tagOfIndex declTags tag of
             Nothing => Nothing
-            Just DeclTagData => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => thenPair (decList decCtor (fuel - 1) b4) (\v4, b5 => thenPair (decList decStr (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decDataKind (fuel - 1) b7) (\v7, b8 => thenPair (decDataStyle (fuel - 1) b8) (\v8, b9 => thenPair (decBool (fuel - 1) b9) (\v9, b10 => thenPair (decMaybe decMetricKind (fuel - 1) b10) (\v10, b11 => Just (DData v1 v2 v3 v4 v5 v6 v7 v8 v9 v10 noNodeRef, b11)))))))))))
+            Just DeclTagData => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decRecordParam (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => thenPair (decList decCtor (fuel - 1) b4) (\v4, b5 => thenPair (decList decStr (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decDataKind (fuel - 1) b7) (\v7, b8 => thenPair (decDataStyle (fuel - 1) b8) (\v8, b9 => thenPair (decBool (fuel - 1) b9) (\v9, b10 => thenPair (decMaybe decMetricKind (fuel - 1) b10) (\v10, b11 => Just (DFamily v1 v2 v3 (FamilyVariants v7 v4 v8) v5 v6 v9 v10 noNodeRef, b11)))))))))))
             Just DeclTagAxiom => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decMaybe decMetricKind (fuel - 1) b3) (\v3, b4 => Just (DAxiom v1 v2 v3 noNodeRef, b4))))
             -- 保留的 wire tag：extern 已删除，旧载荷里出现即视为损坏。
             Just DeclTagExtern => Nothing
             Just DeclTagSig => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExprList (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DSig v1 v2 v3 noNodeRef, b4))))
             Just DeclTagFun => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decPatList (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (DFun v1 v2 v3 noNodeRef, b4))))
-            Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decRecordParam (fuel - 1) b2) (\v2, b3 => thenPair (decList decField (fuel - 1) b3) (\v3, b4 => thenPair (decList decStr (fuel - 1) b4) (\v4, b5 => thenPair (decBool (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decMaybe decMetricKind (fuel - 1) b7) (\v7, b8 => Just (DRecord v1 v2 v3 v4 v5 v6 v7 noNodeRef, b8))))))))
+            Just DeclTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decRecordParam (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => thenPair (decList decField (fuel - 1) b4) (\v4, b5 => thenPair (decList decStr (fuel - 1) b5) (\v5, b6 => thenPair (decBool (fuel - 1) b6) (\v6, b7 => thenPair (decBool (fuel - 1) b7) (\v7, b8 => thenPair (decMaybe decMetricKind (fuel - 1) b8) (\v8, b9 => Just (DFamily v1 v2 v3 (FamilyRecord v4) v5 v6 v7 v8 noNodeRef, b9)))))))))
             Just DeclTagClass => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decClassParam (fuel - 1) b2) (\v2, b3 => thenPair (decExprList (fuel - 1) b3) (\vsup, bsup => thenPair (decList decClassMethod (fuel - 1) bsup) (\v3, b4 => Just (DClass v1 v2 vsup v3 noNodeRef, b4)))))
             Just DeclTagInstance => thenPair (decExprList (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decDecls (fuel - 1) b3) (\v3, b4 => Just (DInstance v1 v2 v3 noNodeRef, b4))))
             Just DeclTagEffect => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStr (fuel - 1) b2) (\v2, b3 => thenPair (decEffOpList (fuel - 1) b3) (\v3, b4 => Just (DEffect v1 v2 v3 noNodeRef, b4))))

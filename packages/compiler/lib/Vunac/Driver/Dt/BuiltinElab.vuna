@@ -31,7 +31,7 @@ elabProgramWithBuiltinFrom _ctx entryMain startEc startGlobals decls =
   let
     start = depStartOf []
   in Vunac.Common.Check.bind
-    (dtElabFullWithPrepared startEc (append startGlobals (secondOf start)) [] [] entryMain decls)
+    (dtElabFullWithPrepared startEc (append startGlobals (secondOf start)) [] entryMain decls)
     (\prog => OkC prog)
 
 -- | 起始 `Ec` / globals（REPL 需要在它上面继续分配元变量）。
@@ -44,7 +44,7 @@ elabProgramWithIfaces ifaces entryMain decls =
   let
     start = depStartOf (depProgramsOf ifaces)
   in Vunac.Common.Check.bind
-    (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap euRecordsOf ifaces) (concatMap euPreparedOf ifaces) entryMain decls)
+    (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap euPreparedOf ifaces) entryMain decls)
     (\prog => OkC (assembleWithIfaces ifaces prog))
 
 -- | 把给定接口的整程序视图拼到程序上。

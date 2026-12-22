@@ -60,8 +60,6 @@ termRepresentable datas (TPi name implicit rig _row dom cod) =
   termRepresentable datas dom && termRepresentable datas cod
 termRepresentable datas (TApp f a rig _sp) = termAppHeadRepresentable datas f
 termRepresentable datas (TGlobal g) = knownTypeHead datas g
--- record 类型应用（`TRecord`）与 `TGlobal` 应用同判——看族头是否可命名。
-termRepresentable datas (TRecord name args) = knownTypeHead datas name
 termRepresentable datas (TVar name i _) = True
 termRepresentable datas t = False
 
@@ -146,7 +144,7 @@ substFamArgsGo i j (a :: rest) dom = substFamArgsGo i (j + 1) rest (substVarAt (
 -- 递归候选都拒绝。普通 `data` / `record` 不参与去装箱。
 unboxedCandidateOfData : List DtData -> DtData -> List UnboxedCand
 unboxedCandidateOfData datas d =
-  if not d.dtDataNewtype then
+  if not (dtDataNewtype d) then
     []
   else if isSpecialUnboxFamily (dtDataName d) then
     []

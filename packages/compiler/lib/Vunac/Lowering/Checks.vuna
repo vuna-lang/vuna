@@ -26,38 +26,11 @@ import Vunac.Elab.Types
 import Vunac.Elab.Usage
 
 -- ---------------------------------------------------------------
--- 构造子应用的标准形态
+-- 应用脊展平
 -- ---------------------------------------------------------------
 --
--- 精化器可能把饱和的构造子应用表示成嵌套 `TApp (TApp (TCon c []) a) b`，
--- 也可能直接给 `TCon c [a, b]`。这里统一折叠成 (构造子名, 实参列表)：
--- 擦除/依赖分析按实参自带的擦除标志判断，生成侧好一次性 tupled 出来。
-export flattenConApp : Term -> Maybe (String, List (Term, Rig))
-flattenConApp t =
-  case flattenAppSpine t of
-    (head, args) =>
-      case head of
-        TCon c cargs => Just (c, append cargs args)
-        TMk c cargs => Just (c, append cargs args)
-        TVar _ _ _ => Nothing
-        TMeta _ => Nothing
-        TGlobal _ => Nothing
-        TType _ => Nothing
-        TPi _ _ _ _ _ _ => Nothing
-        TLam _ _ _ _ _ => Nothing
-        TApp _ _ _ _sp => Nothing
-        TCase _ _ => Nothing
-        TProj _ _ _ _ _ => Nothing
-        TProjAt _ _ _ => Nothing
-        TRecUpd _ _ _ _ _ => Nothing
-        TInt _ => Nothing
-        TNat _ => Nothing
-        TStr _ => Nothing
-        TBool _ => Nothing
-        TIf _ _ _ => Nothing
-        TFloat _ => Nothing
-        TRecord _ _ => Nothing
-
+-- 构造子应用在 Core 中是唯一规范形态 `TCon c args`（饱和），普通 `TApp` 不再折叠
+-- 构造子。这里只保留普通应用脊展平。
 -- | 应用脊展平：`TApp (TApp f a) b` → `(f, [a, b])`（一次线性累积，保持原序）。
 export flattenAppSpine : Term -> (Term, List (Term, Rig))
 flattenAppSpine t = flattenAppSpineGo t []
@@ -168,15 +141,9 @@ checkErasureNode fuel typeNames binders t =
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
       TLam name rig _ _ body => checkErasureFuel (fuel - 1) typeNames ((name, rig) :: binders) body
       TApp f a rig _sp =>
-        case flattenConApp t of
-          -- 嵌套在构造子上的应用按构造子实参检查（实参自带擦除标志，比 TApp 的更准）。
-          Just (c, args) => checkConArgsErasureFuel (fuel - 1) typeNames binders args
-          Nothing => if rigIsErased rig then checkErasureFuel (fuel - 1) typeNames binders f else Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders f) (\_ => checkErasureFuel (fuel - 1) typeNames binders a)
+        if rigIsErased rig then checkErasureFuel (fuel - 1) typeNames binders f else Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders f) (\_ => checkErasureFuel (fuel - 1) typeNames binders a)
       -- 构造子应用只看非擦除实参（擦除实参是族参数/索引，允许是类型项）。
       TCon _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
-      TMk _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
-      -- record 类型应用只出现在类型层，不参与运行时擦除检查。
-      TRecord _name _args => OkC 0
       -- case 的分支把「完整 telescope（表面顺序）」压栈后再检查分支体。
       TProj base _c _tele _i _fi => checkErasureFuel (fuel - 1) typeNames binders base
       TProjAt base offset _fieldTy => Vunac.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkErasureFuel (fuel - 1) typeNames binders offset)
@@ -230,13 +197,8 @@ termDepsIntoFuel fuel runtimeNames acc t =
       TPi _name _implicit _rig _row _dom _cod => acc
       TLam _name _rig _ _ body => termDepsIntoFuel (fuel - 1) runtimeNames acc body
       TApp f a rig _sp =>
-        case flattenConApp t of
-          Just (c, args) => termDepsArgsFuel (fuel - 1) runtimeNames acc args
-          Nothing => if rigIsErased rig then termDepsIntoFuel (fuel - 1) runtimeNames acc f else termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc f) a
+        if rigIsErased rig then termDepsIntoFuel (fuel - 1) runtimeNames acc f else termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc f) a
       TCon _c args => termDepsArgsFuel (fuel - 1) runtimeNames acc args
-      TMk _c args => termDepsArgsFuel (fuel - 1) runtimeNames acc args
-      -- 类型应用不产生运行时依赖。
-      TRecord _name _args => acc
       TProj base _c _tele _i _fi => termDepsIntoFuel (fuel - 1) runtimeNames acc base
       TProjAt base offset _fieldTy => termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) offset
       TRecUpd base c tele _idxs body => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) [CaseAlt c (bindersOfPairs tele) body]
@@ -344,8 +306,6 @@ termUseFuel fuel names flagOf live acc t =
       TLam _n _rig _ _ body => termUseFuel (fuel - 1) names flagOf live acc body
       TApp f a rig _sp => termUseFuel (fuel - 1) names flagOf (live && not (rigIsErased rig)) (termUseFuel (fuel - 1) names flagOf live acc f) a
       TCon _c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
-      TMk _c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
-      TRecord _c args => termUseArgsFuel (fuel - 1) names flagOf False acc args
       TProj base _c _tele _i _fi => termUseFuel (fuel - 1) names flagOf live acc base
       TProjAt base offset _fieldTy => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) offset
       TRecUpd base _c _tele _idxs body => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) body
@@ -408,8 +368,6 @@ checkTermScopes depth (TMeta m) = OkC 0
 checkTermScopes depth (TApp f a rig _sp) =
   Vunac.Common.Check.bind (checkTermScopes depth f) (\_ => checkTermScopes depth a)
 checkTermScopes depth (TCon c args) = checkTermScopesArgs depth args
-checkTermScopes depth (TMk c args) = checkTermScopesArgs depth args
-checkTermScopes depth (TRecord c args) = checkTermScopesArgs depth args
 checkTermScopes depth (TLam name rig slot _ body) =
   Vunac.Common.Check.bind (checkTermScopesSlot depth slot) (\_ => checkTermScopes (depth + 1) body)
 checkTermScopes depth (TPi name implicit rig _row dom cod) =

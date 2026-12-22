@@ -944,6 +944,7 @@ exportMarkerFollows st =
     PTok (TSym _) _ => True
     PTok (TKw "data") _ => True
     PTok (TKw "newtype") _ => True
+    PTok (TKw "record") _ => True
     PTok (TKw "class") _ => True
     PTok (TKw "effect") _ => True
     PTok (TKw "axiom") _ => True
@@ -991,6 +992,11 @@ parseExportedPlain op st ds =
         ps1 st (ExpectedToken "value signature") "value signature"
       else
         parseNewtypeExport False st ds
+    PTok (TKw "record") _ =>
+      if opacityGiven op then
+        ps1 st (ExpectedToken "value signature") "value signature"
+      else
+        parseRecordExport False st ds
     PTok (TKw "linear") _ =>
       if opacityGiven op then
         ps1 st (ExpectedToken "value signature") "value signature"
@@ -1063,7 +1069,8 @@ parseLinearExport st ds =
         case peekTok st1 of
           PTok (TKw "data") _ => parseDataExport True st1 ds
           PTok (TKw "newtype") _ => parseNewtypeExport True st1 ds
-          _ => ps1 st1 (ExpectedToken "data/newtype") "data/newtype"
+          PTok (TKw "record") _ => parseRecordExport True st1 ds
+          _ => ps1 st1 (ExpectedToken "data/newtype/record") "data/newtype/record"
     )
 
 -- | 归约修饰符：`opaque f : T` / `transparent f : T`（值定义；不导出）。
@@ -1118,6 +1125,7 @@ parseNewtypeExport lin st ds =
                   \params, st3 =>
                     Vunac.Common.Check.step (parseOptionalMembers st3) (
                         \members, st3b =>
+                          -- BOOTSTRAP-TODO(0.1.0-alpha.24): 旧写法 `export newtype ... where` 映射到记录形态。
                           if atKw st3b "where" then
                             Vunac.Common.Check.step (parseNewtypeFieldBody lin name params st3b ds) (
                                 \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
@@ -1127,6 +1135,24 @@ parseNewtypeExport lin st ds =
                                 \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
                               )
                           else ps1 st3b (ExpectedToken "where") "where"
+                      )
+                )
+          )
+    )
+
+parseRecordExport : Bool -> PState -> DeclStart -> Check (ParsedDecl, PState)
+parseRecordExport lin st ds =
+  Vunac.Common.Check.bind (expectKw st "record") (
+      \st1 =>
+        Vunac.Common.Check.step (expectDottedIdent st1) (
+            \name, st2 =>
+              Vunac.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (
+                  \params, st3 =>
+                    Vunac.Common.Check.step (parseOptionalMembers st3) (
+                        \members, st3b =>
+                          Vunac.Common.Check.step (parseNewtypeFieldBody lin name params st3b ds) (
+                              \decl, st4 => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name members $ declSpan decl) Nothing Nothing, st4)
+                            )
                       )
                 )
           )
@@ -1344,6 +1370,7 @@ parseDeclBody st ds =
   case peekTok st of
     PTok (TKw "data") _ => parseData False st ds
     PTok (TKw "newtype") _ => parseNewtype False st ds
+    PTok (TKw "record") _ => parseRecord False st ds
     PTok (TKw "linear") _ => parseLinearDecl st ds
     PTok (TKw "axiom") _ => parseAxiom st ds
     PTok (TKw "class") _ => parseClass st ds
@@ -1684,7 +1711,8 @@ parseLinearDecl st ds =
         case peekTok st1 of
           PTok (TKw "data") _ => parseData True st1 ds
           PTok (TKw "newtype") _ => parseNewtype True st1 ds
-          _ => ps1 st1 (ExpectedToken "data/newtype") "data/newtype"
+          PTok (TKw "record") _ => parseRecord True st1 ds
+          _ => ps1 st1 (ExpectedToken "data/newtype/record") "data/newtype/record"
     )
 
 parseData : Bool -> PState -> DeclStart -> Check (Decl, PState)
@@ -1698,6 +1726,8 @@ parseNewtype lin st ds =
             \name, st2 =>
               Vunac.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (
                   \params, st3 =>
+                    -- BOOTSTRAP-TODO(0.1.0-alpha.24): 旧写法 `newtype ... where` 映射到记录形态；
+                    -- 锚点升级后迁移仓库源码并删除该分支。
                     if atKw st3 "where" then
                       parseNewtypeFieldBody lin name params st3 ds
                     else if recordParamsAllBare params then
@@ -1708,7 +1738,23 @@ parseNewtype lin st ds =
           )
     )
 
--- `newtype Name params where` + 缩进字段：名义记录的字段语法。
+parseRecord : Bool -> PState -> DeclStart -> Check (Decl, PState)
+parseRecord lin st ds =
+  Vunac.Common.Check.bind (expectKw st "record") (
+      \st1 =>
+        Vunac.Common.Check.step (expectDottedIdent st1) (
+            \name, st2 =>
+              Vunac.Common.Check.step (parseNewtypeParams (stateFuel st2) st2) (
+                  \params, st3 =>
+                    if atKw st3 "where" then
+                      parseNewtypeFieldBody lin name params st3 ds
+                    else
+                      ps1 st3 (ExpectedToken "where") "where"
+              )
+          )
+    )
+
+-- `record Name params where` / 过渡期 `newtype Name params where` + 缩进字段。
 parseNewtypeFieldBody : Bool -> String -> List RecordParam -> PState -> DeclStart -> Check (Decl, PState)
 parseNewtypeFieldBody lin name params st ds =
   Vunac.Common.Check.bind (expectKw st "where") (
@@ -1720,7 +1766,11 @@ parseNewtypeFieldBody lin name params st ds =
                     Vunac.Common.Check.step (parseMetricClause st3) (
                         \mkind, st4 =>
                           case dv of
-                            (derivings, via) => OkC (DRecord name params fields derivings via lin mkind (declRefAt st ds st4), st4)
+                            (derivings, via) =>
+                              let
+                                ref = declRefAt st ds st4
+                                kind = EVar "Type" ref
+                              in OkC (DFamily name params kind (FamilyRecord fields) derivings via lin mkind ref, st4)
                       )
               )
         )
@@ -1734,11 +1784,13 @@ parseDataLike kw kind lin st ds =
     (\st1 => Vunac.Common.Check.step (expectDottedIdent st1) (\name, st2 => Vunac.Common.Check.step (parseParams (stateFuel st2) st2) (\params, st3 => parseDataDeclAfterHead kind lin name params st3 ds)))
 
 parseDataDeclAfterHead : DataKind -> Bool -> String -> List String -> PState -> DeclStart -> Check (Decl, PState)
-parseDataDeclAfterHead kind lin name params st ds =
-  if atSym st "=" then
+parseDataDeclAfterHead kind lin name paramNames st ds =
+  let
+    params = map (\n => bareRecordParam n) paramNames
+  in if atSym st "=" then
     Vunac.Common.Check.bind (expectSym st "=") (
         \st1 =>
-          Vunac.Common.Check.step (parseCompactCtors name params st1) (
+          Vunac.Common.Check.step (parseCompactCtors name paramNames st1) (
               \ctors, st2 =>
                 Vunac.Common.Check.step (parseDeriving st2) (
                     \dv, st3 =>
@@ -1748,7 +1800,7 @@ parseDataDeclAfterHead kind lin name params st ds =
                               (derivings, via) =>
                                 let
                                   ty = EVar "Type" $ detachedNodeRef $ spanOf st st1
-                                  decl = DData name params ty ctors derivings via kind DataCompact lin mkind (declRefAt st ds st4)
+                                  decl = DFamily name params ty (FamilyVariants kind ctors DataCompact) derivings via lin mkind (declRefAt st ds st4)
                                 in OkC (decl, st4)
                         )
                   )
@@ -1768,7 +1820,7 @@ parseDataDeclAfterHead kind lin name params st ds =
                                   Vunac.Common.Check.step (parseMetricClause st5) (
                                       \mkind, st6 =>
                                         case dv of
-                                          (derivings, via) => OkC (DData name params ty ctors derivings via kind DataFull lin mkind (declRefAt st ds st6), st6)
+                                          (derivings, via) => OkC (DFamily name params ty (FamilyVariants kind ctors DataFull) derivings via lin mkind (declRefAt st ds st6), st6)
                                     )
                               )
                         )
@@ -2218,7 +2270,7 @@ parseNewtypeParams fuel st =
             (\st1 => Vunac.Common.Check.step (parsePiNames (fuel - 1) st1) (\names, st2 => Vunac.Common.Check.bind (expectSym st2 ":") (\st3 => Vunac.Common.Check.step (withLayout LayoutOff st3 (\stK => parseExpr (stateFuel stK) stK)) (\ty, st4 => Vunac.Common.Check.bind (expectSym st4 ")") (\st5 => Vunac.Common.Check.step (parseNewtypeParams (fuel - 1) st5) (\rest, st6 => OkC (append (map (\n => RecordParam n (Just ty)) names) rest, st6)))))))
       _ => OkC ([], st)
 
--- 只有裸参数的 `newtype` 头才退回普通 `DData`；显式 typed 参数仅用于字段记录。
+-- 只有裸参数的 `newtype` 头才走构造子体；显式 typed 参数仅用于字段记录。
 recordParamsAllBare : List RecordParam -> Bool
 recordParamsAllBare [] = True
 recordParamsAllBare (p :: rest) =

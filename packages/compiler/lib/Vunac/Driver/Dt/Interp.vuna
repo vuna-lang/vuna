@@ -128,6 +128,8 @@ evalDtMainCore program =
               VApp _ _ => interpMainShow table sols mainVal
               VCase _ _ => interpMainShow table sols mainVal
               VProj _ _ _ _ _ => interpMainShow table sols mainVal
+              VRecUpd _ _ _ _ _ => interpMainShow table sols mainVal
+              VProjAt _ _ _ => interpMainShow table sols mainVal
               VIf _ _ _ => interpMainShow table sols mainVal
 
 -- 非内建 main 类型的展示。Elab 收尾已合成 `@vuna@main_show : T -> String`

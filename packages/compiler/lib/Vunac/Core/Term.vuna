@@ -162,32 +162,30 @@ export data Term(..) : Type where
   -- 应用：函数、实参、multiplicity、**源码 span**（表达式级定位；合成应用用 `spanEmpty`）。
   -- span 只服务诊断 / codegen 位置，不参与语义与编码。
   TApp : Term -> Term -> Rig -> Span -> Term
-  -- 构造子应用（自携每个实参的 multiplicity，与 TApp 一致）。
+  -- 构造子应用（唯一规范形态：饱和应用，自携每个实参的 multiplicity）。
+  -- 未饱和构造子引用在精化期 η 展开为 λ；不得用 `TApp (TCon ...)` 表示部分应用。
   TCon : String -> List (Term, Rig) -> Term
-  -- R3：record 构造原语（记录构造子名 + 实参）：语义与 TCon 相同，codegen 扩展回 TCon。
-  TMk : String -> List (Term, Rig) -> Term
-  -- 依赖模式匹配。CaseAlt 的名字是构造子名（case 已按分支顺序排列）。
+  -- 依赖模式匹配（通用穷尽匹配）。CaseAlt 的名字是构造子名（case 已按分支顺序排列）。
+  -- 与 `TIf` 并存是刻意取舍：if 是 Bool 专用惰性条件快速路径，供 IR switch / 标量优化；
+  -- 两者都在所有遍历点显式接线，不互相展开。
   TCase : Term -> List CaseAlt -> Term
-  -- R3（records-v2）：记录字段投影原语（base、构造子/记录名、字段序号、字段数）。
-  -- 精化期把 `p.x` 从生成的 `case` 改为这个原语；codegen 再按同一形状展开成
-  -- 原有 `TCase`（产物逐字节一致），eval/quote/conv 直接消费它（iota + stuck）。
+  -- 记录字段投影原语（base、记录族/构造子名、字段 telescope、字段序号、字段数）。
+  -- 名义记录与闭行 Struct 共用；eval/quote/conv/lowering 直接消费它（iota + stuck）。
   TProj : Term -> String -> List (String, Rig) -> Int -> Int -> Term
-  -- R3：记录更新原语（base、构造子名、字段 telescope、被改字段序号、重建体）。
-  -- 语义与「单分支 TCase」完全相同（eval 直接按 case 展开），原语只多带记录身份标注。
+  -- 记录更新原语（base、记录族/构造子名、字段 telescope、被改字段序号、重建体）。
+  -- 名义记录与闭行 Struct 共用；重建体是饱和 `TCon` 应用。
   TRecUpd : Term -> String -> List (String, Rig) -> List Int -> Term -> Term
   TInt : Int -> Term
   TStr : String -> Term
   TBool : Bool -> Term
+  -- Bool 专用惰性条件快速路径（条件规范化为 Bool；分支保持 thunk）。见 `TCase` 的分工说明。
   TIf : Term -> Term -> Term -> Term
   -- `Float` 字面量（放末尾保持既有 tag 顺序）。
   TFloat : String -> Term
-  -- R4（records-v2）：record 族的类型应用前导（记录名 + 实参）。语义 = `TGlobal name`
-  -- 的应用脊；只在精化期存在，codegen 展开回 `TApp` 链（产物逐字节一致）。
-  TRecord : String -> List (Term, Rig) -> Term
   -- canonical Nat 字面量：闭合 `Nat` 的唯一规范表示（`0 <= n <= max_int`）。
   -- `Zero` / `Succ` 的值是它的构造子视图，见 `Prelude.Nat`。
   TNat : Int -> Term
-  -- 开行结构记录投影原语：base、运行时 offset 证据项、字段类型项（用于运行时类型注解）。
+  -- 开行结构记录投影原语（唯一规范表示）：base、运行时 offset 证据项、字段类型项。
   TProjAt : Term -> Term -> Term -> Term
 
 -- binder（case 分支的构造子字段）：名字、multiplicity、binder 自身的源码位置。
@@ -247,8 +245,12 @@ export data Value(..) : Type where
   VCon : String -> List Value -> Value
   -- 卡住的 case（scrutinee 是中性值）。
   VCase : Value -> List VCaseAlt -> Value
-  -- R3：卡住的记录投影（base 是中性值）；base 为 VCon 时 eval 直接取字段（iota）。
+  -- 卡住的记录投影（base 是中性值）；base 为 VCon 时 eval 直接取字段（iota）。
   VProj : Value -> String -> List (String, Rig) -> Int -> Int -> Value
+  -- 卡住的记录更新：base、记录构造子、字段 telescope、被改字段序号、重建体闭包。
+  VRecUpd : Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
+  -- 卡住的开行结构投影：base、offset 证据值、字段类型项。
+  VProjAt : Value -> Value -> Term -> Value
   VInt : Int -> Value
   VStr : String -> Value
   VBool : Bool -> Value
@@ -283,7 +285,6 @@ flattenTermApp t = flattenTermAppGo t []
 
 flattenTermAppGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
 flattenTermAppGo (TApp f a rig _sp) acc = flattenTermAppGo f ((a, rig) :: acc)
-flattenTermAppGo (TRecord name args) acc = (TGlobal name, append args acc)
 flattenTermAppGo t acc = (t, acc)
 
 -- | 结果类型 `F r1..rk` 的「头 + 实参」（应用脊展平到左端）。
@@ -291,7 +292,6 @@ export spineOfType : Term -> (String, List Term)
 spineOfType (TApp f a erased _sp) =
   case spineOfType f of
     (h, args) => (h, append args [a])
-spineOfType (TRecord name args) = (name, map firstOf args)
 spineOfType (TGlobal g) = (g, [])
 spineOfType _ = ("", [])
 
@@ -336,8 +336,6 @@ termAllChildren (TLam _ _ slot _ body) = append (termSizeSlotTerms slot) [body]
 termAllChildren (TApp f a _ _sp) = [f, a]
 termAllChildren (TCon _ args) = termSizeArgTerms args
 termAllChildren (TNat _) = []
-termAllChildren (TMk _ args) = termSizeArgTerms args
-termAllChildren (TRecord _ args) = termSizeArgTerms args
 termAllChildren (TCase scrut alts) = scrut :: termSizeAltTerms alts
 termAllChildren (TProj base _ _ _ _) = [base]
 termAllChildren (TProjAt base offset fieldTy) = [base, offset, fieldTy]
@@ -385,8 +383,6 @@ foldTermPlain f acc t =
     TLam _ _ _ _ body => foldTermPlain f acc1 body
     TApp fr a _ _sp => foldTermPlain f (foldTermPlain f acc1 fr) a
     TCon _ args => foldTermArgs f acc1 args
-    TMk _ args => foldTermArgs f acc1 args
-    TRecord _ args => foldTermArgs f acc1 args
     TCase scrut alts => foldTermAlts f (foldTermPlain f acc1 scrut) alts
     TProj base _ _ _ _ => foldTermPlain f acc1 base
     TProjAt base offset fieldTy => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 base) offset) fieldTy
@@ -531,8 +527,6 @@ termHasUnsolvedMetaFuel fuel sols t =
       TApp f a _rig _sp => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
       TCon _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
       TNat _n => False
-      TMk _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
-      TRecord _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
       TProj base _c _tele _i _fi => termHasUnsolvedMetaFuel (fuel - 1) sols base
       TProjAt base offset fieldTy => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols offset || termHasUnsolvedMetaFuel (fuel - 1) sols fieldTy
       TRecUpd base _c _tele _idxs body => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols body
@@ -581,8 +575,6 @@ usesFloatAt names (TLam _ _ _ _ _) = False
 usesFloatAt names (TApp _ _ _ _sp) = False
 usesFloatAt names (TCon _ _) = False
 usesFloatAt names (TNat _) = False
-usesFloatAt names (TMk _ _) = False
-usesFloatAt names (TRecord _ _) = False
 usesFloatAt names (TProj _ _ _ _ _) = False
 usesFloatAt names (TProjAt _ _ _) = False
 usesFloatAt names (TRecUpd _ _ _ _ _) = False
@@ -598,7 +590,6 @@ termGlobalNames t = reverse (foldTermPlain termGlobalNameAt [] t)
 -- | 把项里的全局名（`TGlobal`）与 record 构造子名 cons 到累加器上（逆序）。
 export termGlobalNameAt : List String -> Term -> List String
 termGlobalNameAt acc (TGlobal n) = n :: acc
-termGlobalNameAt acc (TRecord c _) = c :: acc
 termGlobalNameAt acc _ = acc
 
 export defLookup : String -> HashMap String Term -> Maybe Term
@@ -627,8 +618,6 @@ termAnyScopedKids pred depth (TApp f a _ _sp) =
   termAnyScoped pred depth f || termAnyScoped pred depth a
 termAnyScopedKids pred depth (TCon _ args) = termAnyScopedArgs pred depth args
 termAnyScopedKids pred depth (TNat _) = False
-termAnyScopedKids pred depth (TMk _ args) = termAnyScopedArgs pred depth args
-termAnyScopedKids pred depth (TRecord _ args) = termAnyScopedArgs pred depth args
 termAnyScopedKids pred depth (TProj base _ _ _ _) = termAnyScoped pred depth base
 termAnyScopedKids pred depth (TProjAt base offset fieldTy) =
   termAnyScoped pred depth base || termAnyScoped pred depth offset || termAnyScoped pred depth fieldTy
@@ -804,10 +793,6 @@ mapTermScoped mode depth (TApp f a r sp) =
 mapTermScoped mode depth (TCon c args) =
   TCon c (map (\p => (mapTermScoped mode depth (firstOf p), secondOf p)) args)
 mapTermScoped mode depth (TNat n) = TNat n
-mapTermScoped mode depth (TMk c args) =
-  TMk c (map (\p => (mapTermScoped mode depth (firstOf p), secondOf p)) args)
-mapTermScoped mode depth (TRecord c args) =
-  TRecord c (map (\p => (mapTermScoped mode depth (firstOf p), secondOf p)) args)
 mapTermScoped mode depth (TProj base c tele i fi) =
   TProj (mapTermScoped mode depth base) c tele i fi
 mapTermScoped mode depth (TProjAt base offset fieldTy) =
@@ -877,10 +862,6 @@ recordFieldMap fuel fieldCount ctor tele arity depth t =
       TCon c args =>
         TCon c (map (\p => (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth (firstOf p), secondOf p)) args)
       TNat n => TNat n
-      TMk c args =>
-        TMk c (map (\p => (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth (firstOf p), secondOf p)) args)
-      TRecord c args =>
-        TRecord c (map (\p => (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth (firstOf p), secondOf p)) args)
       TProj base c tele0 i fi =>
         TProj (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base) c tele0 i fi
       TProjAt base offset fieldTy =>
@@ -944,8 +925,6 @@ substMetasFuel fuel resolve depth t =
       TLam n r slot sp b => TLam n r (substMetasSlot (fuel - 1) resolve depth slot) sp (substMetasFuel (fuel - 1) resolve (depth + 1) b)
       TApp f a r sp => TApp (substMetasFuel (fuel - 1) resolve depth f) (substMetasFuel (fuel - 1) resolve depth a) r sp
       TCon c args => TCon c (substMetasArgs (fuel - 1) resolve depth args)
-      TMk c args => TMk c (substMetasArgs (fuel - 1) resolve depth args)
-      TRecord c args => TRecord c (substMetasArgs (fuel - 1) resolve depth args)
       TProj base c tele i fi => TProj (substMetasFuel (fuel - 1) resolve depth base) c tele i fi
       TProjAt base offset fieldTy => TProjAt (substMetasFuel (fuel - 1) resolve depth base) (substMetasFuel (fuel - 1) resolve depth offset) (substMetasFuel (fuel - 1) resolve depth fieldTy)
       TRecUpd base c tele idxs body => TRecUpd (substMetasFuel (fuel - 1) resolve depth base) c tele idxs (substMetasFuel (fuel - 1) resolve (depth + length tele) body)
@@ -1113,6 +1092,8 @@ hasUnsolvedMetaValueFuel fuel sols v =
       VCase scrut alts => hasUnsolvedMetaValueFuel (fuel - 1) sols scrut || hasUnsolvedMetaCaseAltsFuel (fuel - 1) sols alts
       -- tele 只有字段名 / multiplicity，不携带值；底座的 lambda 闭包体由值扫描下钻。
       VProj base _c _i _fi _n => hasUnsolvedMetaValueFuel (fuel - 1) sols base
+      VRecUpd base _c _tele _idxs clo => hasUnsolvedMetaValueFuel (fuel - 1) sols base || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
+      VProjAt base offset fieldTy => hasUnsolvedMetaValueFuel (fuel - 1) sols base || hasUnsolvedMetaValueFuel (fuel - 1) sols offset || termHasUnsolvedMetaFuel (fuel - 1) sols fieldTy
       VIf c th el => hasUnsolvedMetaValueFuel (fuel - 1) sols c || hasUnsolvedMetaCloFuel (fuel - 1) sols th || hasUnsolvedMetaCloFuel (fuel - 1) sols el
       VType _l => False
       VInt _n => False
@@ -1183,6 +1164,8 @@ levelEscapes limit depth (VCase scrut alts) =
   levelEscapes limit depth scrut || levelEscapesAlts limit alts
 -- tele 只有字段名 / multiplicity，不携带值；底座里的闭包由值遍历下钻。
 levelEscapes limit depth (VProj base c i fi n) = levelEscapes limit depth base
+levelEscapes limit depth (VRecUpd base c tele idxs clo) = levelEscapes limit depth base || levelEscapesClo limit clo
+levelEscapes limit depth (VProjAt base offset fieldTy) = levelEscapes limit depth base || levelEscapes limit depth offset
 levelEscapes limit depth (VIf c th el) =
   levelEscapes limit depth c || levelEscapesClo limit th || levelEscapesClo limit el
 levelEscapes limit depth (VType l) = False
@@ -1221,8 +1204,6 @@ showTerm (TPi name implicit rig _row dom cod) =
 showTerm (TLam name rig _ _ body) = "\\${name} => ${showTerm body}"
 showTerm (TApp f a rig _sp) = "(${showTerm f} ${showTerm a})"
 showTerm (TCon c args) = "(${c}${showArgTerms args})"
-showTerm (TMk c args) = "(${c}${showArgTerms args})"
-showTerm (TRecord name args) = recordAppShow name args
 showTerm (TProj base c tele i fi) = "${showTerm base}.${c}#${fi}"
 showTerm (TProjAt base offset fieldTy) = "${showTerm base}.@${showTerm offset}"
 showTerm (TRecUpd base c tele idxs body) = "${showTerm base} with ${c} ${showTerm body}"
@@ -1254,7 +1235,6 @@ showTypeSig (TPi name implicit rig _row dom cod) = showPiSig name implicit dom c
 showTypeSig (TCon c []) = c
 showTypeSig (TApp f a rig _sp) = "(" ++ showSigParenIfPi f ++ " " ++ showSigParenIfPi a ++ ")"
 showTypeSig (TCon c args) = "(" ++ c ++ showSigArgs args ++ ")"
-showTypeSig (TRecord name args) = showSigAppText name args
 showTypeSig t = showTerm t
 
 showSigParenIfPi : Term -> String
@@ -1270,16 +1250,6 @@ export showArgTerms : List (Term, Rig) -> String
 showArgTerms [] = ""
 showArgTerms ((a, rig) :: rest) = " ${showTerm a}${showArgTerms rest}"
 
--- | R4：`TRecord name args` 的显示与等价 `TApp` 链一致（嵌套括号，诊断文案不变）。
-recordAppShow : String -> List (Term, Rig) -> String
-recordAppShow s [] = s
-recordAppShow s ((a, _) :: rest) = recordAppShow ("(" ++ s ++ " " ++ showTerm a ++ ")") rest
-
--- | R4：`showTypeSig` 版本（实参按需补 Pi 括号，与 `TApp` 链一致）。
-showSigAppText : String -> List (Term, Rig) -> String
-showSigAppText s [] = s
-showSigAppText s ((a, _) :: rest) =
-  showSigAppText ("(" ++ s ++ " " ++ showSigParenIfPi a ++ ")") rest
 
 export showCoreAlts : List CaseAlt -> String
 showCoreAlts [] = ""

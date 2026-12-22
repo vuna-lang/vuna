@@ -171,10 +171,6 @@ termMetasRuntime (TApp f a rig _sp) =
   if rigIsErased rig then termMetasRuntime f else append (termMetasRuntime f) (termMetasRuntime a)
 termMetasRuntime (TCon c args) =
   concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
-termMetasRuntime (TMk c args) =
-  concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
-termMetasRuntime (TRecord c args) =
-  concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
 termMetasRuntime (TProj base c tele i fi) = termMetasRuntime base
 termMetasRuntime (TProjAt base offset fieldTy) = append (termMetasRuntime base) (termMetasRuntime offset)
 termMetasRuntime (TRecUpd base c tele idxs body) =
@@ -202,8 +198,6 @@ termMetasAll (TLam n rig slot _ body) =
   in append tys (termMetasAll body)
 termMetasAll (TApp f a rig _sp) = append (termMetasAll f) (termMetasAll a)
 termMetasAll (TCon c args) = concatMap (\p => termMetasAll (firstOf p)) args
-termMetasAll (TMk c args) = concatMap (\p => termMetasAll (firstOf p)) args
-termMetasAll (TRecord c args) = concatMap (\p => termMetasAll (firstOf p)) args
 termMetasAll (TProj base c tele i fi) = termMetasAll base
 termMetasAll (TProjAt base offset fieldTy) = append (termMetasAll base) (append (termMetasAll offset) (termMetasAll fieldTy))
 termMetasAll (TRecUpd base c tele idxs body) = append (termMetasAll base) (termMetasAll body)
@@ -284,9 +278,7 @@ collectSigsInto banned builtinBanned paramKinds seen acc (d :: rest) =
         tcErr1 (nodeRefSpan sp) (CannotRedefineBuiltin name) name
       else
         collectSigsInto banned builtinBanned paramKinds seen acc rest
-    DData _name _params _kind _ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      collectSigsInto banned builtinBanned paramKinds seen acc rest
-    DRecord _name _params _fields _derivings _viaField _lin _ _sp =>
+    DFamily _name _params _kind _form _derivings _viaField _lin _ _sp =>
       collectSigsInto banned builtinBanned paramKinds seen acc rest
     DClass _name _params _supers _methods _sp =>
       collectSigsInto banned builtinBanned paramKinds seen acc rest
@@ -315,10 +307,7 @@ export collectDataDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectDataDecls [] acc = reverse acc
 collectDataDecls (d :: rest) acc =
   case d of
-    DData _dname _params _kind _ctors _derivings _viaField _dataKind _style _lin _ sp =>
-      collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
-    -- record 声明直接进 `elabDatas` 精化（不再先降级成 DData）。
-    DRecord _dname _params _fields _derivings _viaField _lin _ sp =>
+    DFamily _dname _params _kind _form _derivings _viaField _lin _ sp =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
     DAxiom _ _ _ _ => collectDataDecls rest acc
     DSig _ _ _ _ => collectDataDecls rest acc
@@ -332,9 +321,7 @@ export dataNamesOf : List Decl -> List String
 dataNamesOf [] = []
 dataNamesOf (d :: rest) =
   case d of
-    DData dname _params _kind _ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      dname :: dataNamesOf rest
-    DRecord dname _params _fields _derivings _viaField _lin _ _sp => dname :: dataNamesOf rest
+    DFamily dname _params _kind _form _derivings _viaField _lin _ _sp => dname :: dataNamesOf rest
     DAxiom _ _ _ _ => dataNamesOf rest
     DSig _ _ _ _ => dataNamesOf rest
     DFun _ _ _ _ => dataNamesOf rest
@@ -474,6 +461,8 @@ expectedFamilyOfFuel fuel ec v =
       VCon _ _ => Nothing
       VCase _ _ => Nothing
       VProj _ _ _ _ _ => Nothing
+      VRecUpd _ _ _ _ _ => Nothing
+      VProjAt _ _ _ => Nothing
       VInt _ => Nothing
       VNat _ => Nothing
       VStr _ => Nothing
@@ -612,7 +601,7 @@ zonkFuelMax : Int
 zonkFuelMax = 1000000
 
 -- quote 出来的项里出现负 index：解引用了当前项作用域外的变量，不能替换。
--- 判据与遍历**只有一份**：`Core.Term.hasNegativeVar`（含 `TRecord`/`TProj`/`TRecUpd`
+-- 判据与遍历**只有一份**：`Core.Term.hasNegativeVar`（含 `TProj`/`TRecUpd`/`TProjAt`
 -- 分支）。这里保留旧名作为薄转发（调用点零改动），新增核心节点时必须同步 Core 的那份。
 export hasOutOfScopeVar : Term -> Bool
 hasOutOfScopeVar t = hasNegativeVar t
@@ -891,6 +880,8 @@ isImplicitDomain ctx ec dom =
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
+      VRecUpd _ _ _ _ _ => False
+      VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
       VStr _ => False
@@ -955,6 +946,8 @@ isKindWithCtxFuel fuel ctx ec v =
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
+      VRecUpd _ _ _ _ _ => False
+      VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
       VStr _ => False
@@ -987,6 +980,8 @@ isTypeLikeWithCtx fuel ctx ec v =
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
+      VRecUpd _ _ _ _ _ => False
+      VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
       VStr _ => False
@@ -1040,6 +1035,8 @@ isTypeLayerSignatureFuel fuel v =
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
+      VRecUpd _ _ _ _ _ => False
+      VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
       VStr _ => False
@@ -1068,6 +1065,8 @@ isTypeDomainFuel fuel v =
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
+      VRecUpd _ _ _ _ _ => False
+      VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
       VStr _ => False
@@ -1243,6 +1242,8 @@ valueOpaqueGo fuel forceV metaOpaque outerNVar headOpaque depth famLevels v =
       VCon _ _ => True
       VCase _ _ => True
       VProj _ _ _ _ _ => True
+      VRecUpd _ _ _ _ _ => True
+      VProjAt _ _ _ => True
       VInt _ => True
       VNat _ => True
       VStr _ => True
@@ -1372,8 +1373,6 @@ wrapOpaqueUsesFuel fuel depth idxs t =
             in TLam name rig (LamSlot origin mark bt2 rt2) sp (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs body)
       TApp f a rig sp => TApp (wrapOpaqueUsesFuel (fuel - 1) depth idxs f) (wrapOpaqueUsesFuel (fuel - 1) depth idxs a) rig sp
       TCon c args => TCon c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
-      TMk c args => TMk c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
-      TRecord name args => TRecord name (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
       TProj base c tele i fi => TProj (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) c tele i fi
       TProjAt base offset fieldTy => TProjAt (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) (wrapOpaqueUsesFuel (fuel - 1) depth idxs offset) (wrapOpaqueUsesFuel (fuel - 1) depth idxs fieldTy)
       TRecUpd base c tele idxs2 body => TRecUpd (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) c tele idxs2 (wrapOpaqueUsesFuel (fuel - 1) (depth + length tele) idxs body)
@@ -1423,6 +1422,8 @@ isLinearTypeFuel fuel ec v =
       VApp _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
+      VRecUpd _ _ _ _ _ => False
+      VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
       VStr _ => False
@@ -1553,10 +1554,8 @@ outerScan ec ctx depth (TPi n i r _row dom cod) = False
 outerScan ec ctx depth (TLam n r _ _ b) = outerScan ec ctx (depth + 1) b
 outerScan ec ctx depth (TApp f a r _sp) = outerScan ec ctx depth f || outerScan ec ctx depth a
 outerScan ec ctx depth (TCon c args) = outerScanArgs ec ctx depth args
-outerScan ec ctx depth (TMk c args) = outerScanArgs ec ctx depth args
 outerScan ec ctx depth (TProj b c tele i fi) = outerScan ec ctx depth b
 outerScan ec ctx depth (TProjAt b off fieldTy) = outerScan ec ctx depth b || outerScan ec ctx depth off
-outerScan ec ctx depth (TRecord c args) = outerScanArgs ec ctx depth args
 outerScan ec ctx depth (TRecUpd b c tele idxs body) =
   outerScan ec ctx depth b || outerScan ec ctx (depth + natToInt (length tele)) body
 outerScan ec ctx depth (TCase s alts) = outerScan ec ctx depth s || outerScanAlts ec ctx depth alts
@@ -1666,14 +1665,9 @@ ctorAppTerm datas (TGlobal g) args =
     Nothing => foldAppTerms (TGlobal g) args
 ctorAppTerm datas fn args = foldAppTerms fn args
 
--- | record 族的构造产出 `TMk` 原语（语义同 `TCon`，多带记录身份）；
--- 普通 data 仍生成 `TCon`。
--- 按 `dtDataIsRecord` 判定（零字段 record 也走 TMk）。
+-- | 构造子应用唯一规范形态：饱和 `TCon`（构造子名 + 完整实参，含擦除位）。
 mkCtorTerm : List DtData -> DtCtor -> String -> List (Term, Rig) -> Term
-mkCtorTerm datas ctor g args =
-  case findDtData (dtCtorFamily ctor) datas of
-    Just dd => if dtDataIsRecord dd then TMk g args else TCon g args
-    Nothing => TCon g args
+mkCtorTerm _datas _ctor g args = TCon g args
 
 -- 构造子**未饱和**引用/应用的 η 展开。
 --

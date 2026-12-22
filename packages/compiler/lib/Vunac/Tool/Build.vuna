@@ -5,7 +5,7 @@
 import Vunac.Frontend.Packages.Pkg
 import Vunac.Driver.Compile.Semantics as Semantics
 export import Vunac.Driver.Compile (SplitInputs(..), checkPackage, checkScopesLibApp, ensureDirPath, ifaceModsEff, ifacesForContextEff, splitInputsOf)
-export import Vunac.Driver.Iface (ElabUnit, SourceInfo(..), euDepHashesOf, euNameOf, euRecordsOf, euSourceOf, hashTextStrong, payloadDigest)
+export import Vunac.Driver.Iface (ElabUnit, SourceInfo(..), euDepHashesOf, euNameOf, euSourceOf, hashTextStrong, payloadDigest)
 export import Vunac.Driver.NativeBuild (writeNativeToDir)
 
 -- | 依赖包列表（`Compile.Semantics` 的投影）。

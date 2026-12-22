@@ -206,11 +206,13 @@ doStmtPatsOnto (s :: rest) tail =
     DLet binds _ => bindingPatsOnto binds (doStmtPatsOnto rest tail)
 
 export declExprs : Decl -> List Expr
-declExprs (DData _ _ kind ctors _ _ _ _ _ _ _) = kind :: ctorTypes ctors
+declExprs (DFamily _ params kind form _ _ _ _ _) =
+  case form of
+    FamilyVariants _ ctors _ => kind :: append (recordParamExprs params) (ctorTypes ctors)
+    FamilyRecord fields => append (append (recordParamExprs params) [kind]) (fieldTypes fields)
 declExprs (DAxiom _ ty _ _) = [ty]
 declExprs (DSig _ ctx ty _) = append ctx [ty]
 declExprs (DFun _ _ body _) = [body]
-declExprs (DRecord _ params fields _ _ _ _ _) = append (recordParamExprs params) (fieldTypes fields)
 declExprs (DClass _ params supers methods _) =
   append (append (paramKindExprs params) supers) (classMethodTypes methods)
 declExprs (DInstance ctxE head methods _) =
@@ -220,10 +222,9 @@ declExprs (DEffect _ _ ops _) = map effOpType ops
 export declPats : Decl -> List Pat
 declPats (DFun _ pats _ _) = pats
 declPats (DInstance _ _ methods _) = concatMap declPats methods
-declPats (DData _ _ _ _ _ _ _ _ _ _ _) = []
+declPats (DFamily _ _ _ _ _ _ _ _ _) = []
 declPats (DAxiom _ _ _ _) = []
 declPats (DSig _ _ _ _) = []
-declPats (DRecord _ _ _ _ _ _ _ _) = []
 declPats (DClass _ _ _ _ _) = []
 declPats (DEffect _ _ _ _) = []
 
@@ -513,10 +514,16 @@ mapPatFields f (field :: rest) =
 -- | 声明的重建：Expr / Pat / class 参数 kind 各一个回调；instance 体用 `declF`
 -- 继续下降（各 pass 的形状限制留在自己的 `declF` 里）。
 export mapDeclWith : (Expr -> Check Expr) -> (Pat -> Check Pat) -> (Decl -> Check Decl) -> (ClassParam -> Check ClassParam) -> Decl -> Check Decl
-mapDeclWith ef pf df tf (DData name params kind ctors derivings viaField dataKind style lin mkind sp) =
-  Vunac.Common.Check.bind
-    (ef kind)
-    (\kind2 => Vunac.Common.Check.bind (mapCtors ef ctors) (\ctors2 => OkC (DData name params kind2 ctors2 derivings viaField dataKind style lin mkind sp)))
+mapDeclWith ef pf df tf (DFamily name params kind form derivings viaField lin mkind sp) =
+  case form of
+    FamilyVariants dataKind ctors style =>
+      Vunac.Common.Check.bind
+        (ef kind)
+        (\kind2 => Vunac.Common.Check.bind (mapCtors ef ctors) (\ctors2 => OkC (DFamily name params kind2 (FamilyVariants dataKind ctors2 style) derivings viaField lin mkind sp)))
+    FamilyRecord fields =>
+      Vunac.Common.Check.bind
+        (ef kind)
+        (\kind2 => Vunac.Common.Check.bind (mapRecordParams ef params) (\params2 => Vunac.Common.Check.bind (mapFields ef fields) (\fields2 => OkC (DFamily name params2 kind2 (FamilyRecord fields2) derivings viaField lin mkind sp))))
 mapDeclWith ef pf df tf (DAxiom name ty mkind sp) =
   Vunac.Common.Check.bind (ef ty) (\ty2 => OkC (DAxiom name ty2 mkind sp))
 mapDeclWith ef pf df tf (DSig name ctx ty sp) =
@@ -527,10 +534,6 @@ mapDeclWith ef pf df tf (DFun name pats body sp) =
   Vunac.Common.Check.bind
     (mapPatList pf pats)
     (\pats2 => Vunac.Common.Check.bind (ef body) (\body2 => OkC (DFun name pats2 body2 sp)))
-mapDeclWith ef pf df tf (DRecord name params fields derivings viaField lin mkind sp) =
-  Vunac.Common.Check.bind
-    (mapRecordParams ef params)
-    (\params2 => Vunac.Common.Check.bind (mapFields ef fields) (\fields2 => OkC (DRecord name params2 fields2 derivings viaField lin mkind sp)))
 mapDeclWith ef pf df tf (DClass name params supers methods sp) =
   Vunac.Common.Check.bind
     (mapClassParams tf params)

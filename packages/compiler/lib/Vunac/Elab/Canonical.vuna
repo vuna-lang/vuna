@@ -1,8 +1,8 @@
 -- | 精化产物 / 接口字段的规范编码（iface 哈希输入）。
 -- Vunac.Elab.Canonical：`Driver/Iface` 接口哈希的输入域。
 --
--- 覆盖：`DtDef` / `DtData` / `DtInst` / `DtClass`（`Elab.Types`）、`RecordMeta`
--- （`Elab.Records`）、`ExportEntry`（`Loader.Modules`）。`FixityDecl` / `Import`
+-- 覆盖：`DtDef` / `DtData` / `DtInst` / `DtClass`（`Elab.Types`）与
+-- `ExportEntry`（`Loader.Modules`）。`FixityDecl` / `Import`
 -- 的规范编码与解码只有一份，在 `Frontend.Canonical.Ast`；这里不重复实现。
 --
 -- 编码口径由 invariant「哈希必须覆盖读方消费的全部语义字段」决定：
@@ -10,7 +10,7 @@
 --     都丢弃；换行、移动代码不改变依赖方的接口哈希。
 --   * **覆盖读方真正消费的字段**：`ExportEntry.parent`（ctor 重导出保持源模块抽象性）
 --     都进哈希。
---   * `RecordMeta` 的字段**类型表达式**纳入编码：字段类型变化会让依赖方判脏。
+--   * 记录字段信息由统一族声明（`Frontend.Canonical.Ast.encDecl`）与 `DtData` 编码覆盖。
 --
 -- 解码器只服务 roundtrip 自检/测试（`decXComplete` 入口）；生产写侧只编码。
 
@@ -23,7 +23,6 @@ import Vunac.Frontend.Canonical.Ast
 import Vunac.Common.Encoding
 import Vunac.Core.Canonical
 import Vunac.Core.Term
-import Vunac.Elab.Records
 import Vunac.Elab.Types
 import Vunac.Frontend.Ast
 import Vunac.Common.Loc
@@ -40,12 +39,31 @@ encDtCtor (DtCtor name family tele ty _) acc =
 encDtFieldMeta : DtFieldMeta -> List String -> List String
 encDtFieldMeta (DtFieldMeta name idx ty) acc = encStr name $ encInt idx $ encTerm ty acc
 
--- | `DtData`：名字 / 参数 / 构造子 / kind / via 类 / 线性 / 表示档位 / 字段表 / 是否 record。
+-- | `DtData`：名字 / 参数 / 形态 / kind / via 类 / 线性。
 export encDtData : DtData -> List String -> List String
-encDtData (DtData name params ctors kind viaClasses lin isNewtype fields isRec) acc =
+encDtData d acc =
   encStr
-    name
-    (encList encBinder params $ encList encDtCtor ctors $ encTerm kind $ encList encStr viaClasses $ encBool lin $ encBool isNewtype $ encList encDtFieldMeta fields $ encBool isRec acc)
+    d.dtDataName
+    (encList encBinder d.dtDataParams $ encDtDataShape d.dtDataShape $ encTerm d.dtDataKind $ encList encStr d.dtDataViaClasses $ encBool d.dtDataLinear acc)
+
+encDtDataShape : DtDataShape -> List String -> List String
+encDtDataShape (DtDataVariants cs) acc = encTag 0 (encList encDtCtor cs acc)
+encDtDataShape (DtDataNewtype cs) acc = encTag 1 (encList encDtCtor cs acc)
+encDtDataShape (DtDataRecord fields c) acc = encTag 2 (encList encDtFieldMeta fields $ encDtCtor c acc)
+
+decDtDataShape : Int -> Cur -> Maybe (DtDataShape, Cur)
+decDtDataShape fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decTag fuel bytes) (
+      \tag, b1 =>
+        case tag of
+          0 => thenPair (decList decDtCtor (fuel - 1) b1) (\cs, b2 => Just (DtDataVariants cs, b2))
+          1 => thenPair (decList decDtCtor (fuel - 1) b1) (\cs, b2 => Just (DtDataNewtype cs, b2))
+          2 => thenPair (decList decDtFieldMeta (fuel - 1) b1) (\fields, b2 => thenPair (decDtCtor (fuel - 1) b2) (\c, b3 => Just (DtDataRecord fields c, b3)))
+          _ => Nothing
+    )
 
 -- | `DtDef`：有体定义 / axiom，tag 0/1；span 丢弃。
 export encDtDef : DtDef -> List String -> List String
@@ -119,22 +137,6 @@ encExportEntry e acc = encStr e.kind $ encStr e.public $ encStr e.target $ encSt
 export encExportEntries : List ExportEntry -> List String -> List String
 encExportEntries es acc = encList encExportEntry es acc
 
--- | record 字段元数据：字段名 / 声明序号 / **字段类型表达式**。
-encRecordFieldMeta : RecordFieldMeta -> List String -> List String
-encRecordFieldMeta f acc =
-  encStr f.recordFieldName $ encInt f.recordFieldIndex $ encExpr (f.recordFieldType) acc
-
--- | `RecordMeta`：名字 / 参数 / 字段表 / 派生 / via / 档位 / 合成构造子 / 线性。
-export encRecordMeta : RecordMeta -> List String -> List String
-encRecordMeta r acc =
-  encStr
-    r.recordMetaName
-    (encList encRecordParam r.recordMetaParams $ encList encRecordFieldMeta r.recordMetaFields $ encList encStr r.recordMetaDerivings $ encBool r.recordMetaDerivingVia $ encStr r.recordMetaCtor $ encBool r.recordMetaLinear acc)
-
--- | record 头表。
-export encRecordMetas : List RecordMeta -> List String -> List String
-encRecordMetas rs acc = encList encRecordMeta rs acc
-
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用）
 -- ---------------------------------------------------------------
@@ -174,7 +176,7 @@ export decDtData : Int -> Cur -> Maybe (DtData, Cur)
 decDtData fuel bytes =
   thenPair
     (decStr (fuel - 1) bytes)
-    (\name, b1 => thenPair (decList decBinder (fuel - 1) b1) (\params, b2 => thenPair (decList decDtCtor (fuel - 1) b2) (\ctors, b3 => thenPair (decTerm (fuel - 1) b3) (\kind, b4 => thenPair (decList decStr (fuel - 1) b4) (\viaClasses, b5 => thenPair (decBool (fuel - 1) b5) (\lin, b6 => thenPair (decBool (fuel - 1) b6) (\isNewtype, b7 => thenPair (decList decDtFieldMeta (fuel - 1) b7) (\fields, b8 => thenPair (decBool (fuel - 1) b8) (\isRec, b9 => Just (DtData name params ctors kind viaClasses lin isNewtype fields isRec, b9))))))))))
+    (\name, b1 => thenPair (decList decBinder (fuel - 1) b1) (\params, b2 => thenPair (decDtDataShape (fuel - 1) b2) (\shape, b3 => thenPair (decTerm (fuel - 1) b3) (\kind, b4 => thenPair (decList decStr (fuel - 1) b4) (\viaClasses, b5 => thenPair (decBool (fuel - 1) b5) (\lin, b6 => Just (DtData name params shape kind viaClasses lin, b6)))))))
 
 -- | 解析 `DtDef`（tag 0/1）。
 export decDtDef : Int -> Cur -> Maybe (DtDef, Cur)
@@ -218,24 +220,6 @@ decExportEntry fuel bytes =
 -- | 解析导出表。
 export decExportEntries : Int -> Cur -> Maybe (List ExportEntry, Cur)
 decExportEntries fuel bytes = if fuel <= 0 then Nothing else decList decExportEntry fuel bytes
-
--- | 解析 record 字段元数据。
-decRecordFieldMeta : Int -> Cur -> Maybe (RecordFieldMeta, Cur)
-decRecordFieldMeta fuel bytes =
-  thenPair
-    (decStr (fuel - 1) bytes)
-    (\name, b1 => thenPair (decInt (fuel - 1) b1) (\idx, b2 => thenPair (decExpr (fuel - 1) b2) (\ty, b3 => Just (RecordFieldMeta name (ty) idx, b3))))
-
--- | 解析 `RecordMeta`。
-export decRecordMeta : Int -> Cur -> Maybe (RecordMeta, Cur)
-decRecordMeta fuel bytes =
-  thenPair
-    (decStr (fuel - 1) bytes)
-    (\name, b1 => thenPair (decList decRecordParam (fuel - 1) b1) (\params, b2 => thenPair (decList decRecordFieldMeta (fuel - 1) b2) (\fields, b3 => thenPair (decList decStr (fuel - 1) b3) (\derivings, b4 => thenPair (decBool (fuel - 1) b4) (\via, b5 => thenPair (decStr (fuel - 1) b5) (\ctor, b6 => thenPair (decBool (fuel - 1) b6) (\lin, b7 => Just (RecordMeta name params fields derivings via ctor lin, b7))))))))
-
--- | 解析 record 头表。
-export decRecordMetas : Int -> Cur -> Maybe (List RecordMeta, Cur)
-decRecordMetas fuel bytes = if fuel <= 0 then Nothing else decList decRecordMeta fuel bytes
 
 -- | 定义表整串 roundtrip 入口。
 export decDtDefsComplete : String -> Maybe (List DtDef)

@@ -2209,7 +2209,7 @@ checkStructLitFuel fuel globals ctx ec fields expected sp =
                             Vunac.Common.Check.bind (checkStructLitFieldsFuel (fuel - 1) globals ctx ec0 shape fields []) (
                                 \p =>
                                   case p of
-                                    (terms, ec1) => OkC (TMk (structFamilyOfFields shape) terms, ec1)
+                                    (terms, ec1) => OkC (TCon (structFamilyOfFields shape) terms, ec1)
                               )
                 )
           )
@@ -2374,7 +2374,7 @@ elabStructUpdateFuel fuel globals ctx ec baseTerm baseTy fields sp =
                         let
                           args = firstOf p
                           ec1 = secondOf p
-                          body = TMk fam args
+                          body = TCon fam args
                         in OkC (TRecUpd baseTerm fam tele idxs body, baseTy, ec1)
                     )
       )
@@ -3557,7 +3557,7 @@ arithNatName "-" = "natSub"
 arithNatName "*" = "natMul"
 arithNatName _ = "natDiv"
 
--- | 给应用项的最外层 `TApp` 盖源码 span（构造子应用是 `TCon`/`TMk`，不改）。
+-- | 给应用项的最外层 `TApp` 盖源码 span（构造子应用是 `TCon`，不改）。
 -- 下层应用脊由各自的精化点自己盖；合成 helper 保持 `spanEmpty`。
 stampAppSpan : Span -> Term -> Term
 stampAppSpan sp (TApp f a r _old) = TApp f a r sp
@@ -4095,6 +4095,14 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VRecUpd _ _ _ _ _ =>
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VProjAt _ _ _ =>
+            case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VInt _ =>
             case literalClassLower globals ctx ec fromIntTypeName fromIntMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
@@ -4161,6 +4169,14 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
             case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VRecUpd _ _ _ _ _ =>
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VProjAt _ _ _ =>
+            case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VInt _ =>
             case literalClassLower globals ctx ec fromStringTypeName fromStringMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
@@ -4224,6 +4240,14 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
           VProj _ _ _ _ _ =>
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VRecUpd _ _ _ _ _ =>
+            case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
+              Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
+              Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
+          VProjAt _ _ _ =>
             case literalClassLower globals ctx ec fromFloatTypeName fromFloatMethodName expr expected (nodeRefSpan sp) of
               Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected
               Nothing => checkByInferFuel (fuel - 1) globals ctx ec expr expected
@@ -5142,8 +5166,6 @@ rowLocalMetaIds fuel inRow t =
             [(label, _), (tail, _)] => append (rowLocalMetaIds (fuel - 1) False label) (rowLocalMetaIds (fuel - 1) True tail)
             _ => argsRowMetaIds (fuel - 1) args
         else argsRowMetaIds (fuel - 1) args
-      TMk _ args => argsRowMetaIds (fuel - 1) args
-      TRecord _ args => argsRowMetaIds (fuel - 1) args
       TProj base _ _ _ _ => rowLocalMetaIds (fuel - 1) False base
       TProjAt base offset fieldTy => append (rowLocalMetaIds (fuel - 1) False base) (append (rowLocalMetaIds (fuel - 1) False offset) (rowLocalMetaIds (fuel - 1) False fieldTy))
       TRecUpd base _ _ _ body =>
@@ -5471,6 +5493,8 @@ isRigidHeadValue ec v =
     VApp _ _ => False
     VCase _ _ => False
     VProj _ _ _ _ _ => False
+    VRecUpd _ _ _ _ _ => False
+    VProjAt _ _ _ => False
     VInt _ => False
     VNat _ => False
     VStr _ => False
@@ -6100,7 +6124,7 @@ tryStructSubsume ctx ec expected actual term =
                            famE = structFamilyOfFields expFields
                            depth = ctxDepth ctx
                            slot = lamTyOfOrigin LamLetBeta (Just (quote depth actual)) (Just (quote (depth + 1) expected))
-                           lam = TLam "_structCoerce" RigOmega slot spanEmpty (TMk famE args)
+                           lam = TLam "_structCoerce" RigOmega slot spanEmpty (TCon famE args)
                            coerced = TApp lam term RigOmega spanEmpty
                          in Just (coerced, ec1)
                 _ => Nothing
@@ -6398,6 +6422,8 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
       VCon _ _ => tcErr0 sp LambdaTooManyParams
       VCase _ _ => tcErr0 sp LambdaTooManyParams
       VProj _ _ _ _ _ => tcErr0 sp LambdaTooManyParams
+      VRecUpd _ _ _ _ _ => tcErr0 sp LambdaTooManyParams
+      VProjAt _ _ _ => tcErr0 sp LambdaTooManyParams
       VInt _ => tcErr0 sp LambdaTooManyParams
       VNat _ => tcErr0 sp LambdaTooManyParams
       VStr _ => tcErr0 sp LambdaTooManyParams
@@ -6409,19 +6435,13 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
 -- 类型名——`inferVarRef` 在值位置优先构造子，所以 `T` 在类型位置若走推断会拿到构造子
 -- 类型。这里**显式查类型命名空间**（`typeLookup`：数据族 + 字典族 + 类型层 def），
 -- 不把「全局项的 kind 是不是宇宙」当命名空间判据。
--- | 类型命名空间里的族头：record 族用 `TRecord` 前导，其余仍是 `TGlobal`。
+-- | 类型命名空间里的族头：统一 `TGlobal`（记录类型应用也是普通应用脊）。
 typeHeadTerm : Ec -> String -> Term
-typeHeadTerm ec name =
-  case dtDataLookupEc ec name of
-    Just dd => if dtDataIsRecord dd then TRecord name [] else TGlobal name
-    Nothing => TGlobal name
+typeHeadTerm _ec name = TGlobal name
 
--- | record 族的类型应用用 `TRecord`（带实参）；普通 data / 类型层 def 仍 `TApp` 链。
+-- | 族类型应用统一为 `TGlobal` 上的 `TApp` 链。
 typeAppTerm : Ec -> String -> List (Term, Rig) -> Term
-typeAppTerm ec name args =
-  case dtDataLookupEc ec name of
-    Just dd => if dtDataIsRecord dd then TRecord name args else foldAppTerms (TGlobal name) args
-    Nothing => foldAppTerms (TGlobal name) args
+typeAppTerm _ec name args = foldAppTerms (TGlobal name) args
 
 export checkTypeFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Level, Ec)
 checkTypeFuel fuel globals ctx ec expr =
@@ -6901,7 +6921,6 @@ ctorSpineOfType : Term -> (String, List Term)
 ctorSpineOfType (TApp f a _ _sp) =
   case ctorSpineOfType f of
     (h, args) => (h, append args [a])
-ctorSpineOfType (TRecord name args) = (name, map firstOf args)
 ctorSpineOfType (TGlobal g) = (g, [])
 ctorSpineOfType _ = ("", [])
 

@@ -74,7 +74,6 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
   let
     modules = moduleTopoOrder (secondOf parts)
     oursOnly = filter (\m => modulePackageOf m == pkgName) modules
-    termRecords = concatMap euRecordsOf ifaces
     ownDecls = concatMap moduleDeclsOf oursOnly
     -- 依赖模块由 iface start 注入（records / prepared 只服务 record 与终止性上下文）；
     -- 同包模块按 dtProjectDecls 的顺序（依赖在前）与入口声明一起精化。
@@ -90,7 +89,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
       \preparedAux =>
         Vunac.Common.Check.bind (splitReplExpr sourceDecls) (
             \p =>
-              Vunac.Common.Check.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux (Just "main") (firstOf p)) (
+              Vunac.Common.Check.bind (dtElabFullWithPrepared (firstOf start) (secondOf start) preparedAux (Just "main") (firstOf p)) (
                   \prog =>
                     let
                       depDatas = concatMap cachedDatas deps

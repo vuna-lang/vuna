@@ -191,6 +191,8 @@ isKeyword s =
     || s
     == "newtype"
     || s
+    == "record"
+    || s
     == "axiom"
     || s
     == "case"
