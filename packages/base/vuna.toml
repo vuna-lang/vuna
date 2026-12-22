@@ -27,7 +27,6 @@ modules = [
   "Base.Data.Float",
   "Base.Data.Int",
   "Base.Data.List",
-  "Base.Log",
   "Base.Data.Maybe",
   "Base.Data.Nat",
   "Base.Data.Result",

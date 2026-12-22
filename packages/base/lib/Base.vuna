@@ -22,6 +22,5 @@ export module Base.Data.Result
 export module Base.Data.String
 export module Base.Class.Traversable
 export module Base.Data.Unit
-export module Base.Log
 
 -- 算术运算符 `+ - * /` 是 `Num` 方法的别名。
