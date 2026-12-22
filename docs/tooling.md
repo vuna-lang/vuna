@@ -28,7 +28,7 @@
   - 标准工具直接消费行表：`gdb`（按 `.vuna` 行断点 / 单步 / `bt`，在包/入口目录下运行或
     `directory <包目录>`）、`addr2line -e <bin> <pc>`、`perf record -g -- <bin>` /
     `perf report`（需要 `--debug` 产物定位到 `.vuna` 行；未 strip 产物保留符号）。
-- 观测：`Base.Obs` / `Vunac.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，
+- 观测：`Vunac.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，
   关闭时零成本，打开（`VUNA_OBS=1..2`）写 Chrome Trace Event JSONL 到 `VUNA_OBS_FILE` 或
   `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`，用 Perfetto / `chrome://tracing` 直接打开。CPU / 内存
   分析交给 `perf` 等标准工具，不再维护自研采样器或离线转换命令。

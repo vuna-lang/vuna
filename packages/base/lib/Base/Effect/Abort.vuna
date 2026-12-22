@@ -1,6 +1,5 @@
 -- | 共享的通用 abort 效应机制：一个 `AbortOp e` 族、单个 `Abort e` 操作与通用
--- per-op handler 记录。`Error` / `ScopedError` / `Fs` / `Process` 的单操作失败效应都
--- 复用它（各自用不同的运行时分派 key，行标签按 payload 类型区分），不再各写一套
+-- per-op handler 记录。`Fs` / `Process` 等单操作失败效应复用它（各自用不同的运行时分派 key，行标签按 payload 类型区分），不再各写一套
 -- `data ...Op` + `...OpHandler`。
 
 import Prelude
