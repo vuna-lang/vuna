@@ -1,4 +1,5 @@
 
+import Prelude
 export import Prelude (Nat(..), plus, minus, mult, toInt)
 import Base.Data.Int
 import Base.Data.Maybe
@@ -54,3 +55,33 @@ instance Convert Nat Int where
 
 instance ConvertMaybe Int Nat where
   convertMaybe = fromIntMaybe
+
+-- ---------------------------------------------------------------
+-- Fin 下标辅助
+-- ---------------------------------------------------------------
+-- | 把 `Fin n` 弱化到 `Fin (Succ n)`。
+export finWeaken : {n : Nat} -> Fin n -> Fin (Succ n)
+finWeaken FZero = FZero
+finWeaken (FSucc j) = FSucc (finWeaken j)
+
+-- | `Fin (Succ n)` 的最后一个下标。
+export finLast : (n : Nat) -> Fin (Succ n)
+finLast 0 = FZero
+finLast (Succ k) = FSucc (finLast k)
+
+-- | `Nat` 转 `Fin n`（越界给 `Nothing`）。
+export finFromNat : (n : Nat) -> Nat -> Maybe (Fin n)
+finFromNat 0 _ = Nothing
+finFromNat (Succ k) 0 = Just FZero
+finFromNat (Succ k) (Succ j) = fmap (\x => FSucc x) (finFromNat k j)
+
+-- | `Int` 转 `Fin n`（负数/越界给 `Nothing`）。
+export finFromInt : (n : Nat) -> Int -> Maybe (Fin n)
+finFromInt n i = if i < 0 then Nothing else finFromNat n (natFromInt i)
+
+instance Convert (Fin n) Nat where
+  convert = finToNat
+
+instance Convert (Fin n) Int where
+  convert j = natToInt (finToNat j)
+
