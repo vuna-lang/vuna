@@ -52,7 +52,13 @@ collectBuiltinRowTags _ = []
 tagOf : (Term, Rig) -> List String -> List String
 tagOf label rest =
   case unwrapNamedTerm (firstOf label) of
-    TGlobal tag => if isBuiltinEffectTag tag then (::) tag rest else rest
+    TGlobal tag =>
+      if isBuiltinEffectTag tag then
+        tag :: rest
+      else
+        case builtinEffectTagOfAlias tag of
+          Just famTag => famTag :: rest
+          Nothing => rest
     _ => rest
 
 -- | 入口行的内建宿主标签（声明顺序）。行里可能带行缩写（`Row` 类型的名字），所以先按
