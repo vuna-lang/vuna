@@ -59,4 +59,4 @@ handleStdinHostHost comp =
 
 -- | entry 自动预装用（泛化 r）：把行头 `StdinOp` 的 send 翻译成宿主 intrinsic。
 runStdinHost : {a : Type} -> ( () ->{ | EffLabel StdinOp :: r} a ) ->{ | rowExtend r [HostOp]} a
-runStdinHost comp = Kernel.joinEff (handleStdinHostHost comp)
+runStdinHost comp = runMain (runMain (handleStdinHostHost comp))

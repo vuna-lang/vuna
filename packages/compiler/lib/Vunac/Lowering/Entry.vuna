@@ -21,11 +21,17 @@ import Vunac.Lowering.Context
 -- ---------------------------------------------------------------
 -- 判据：main 是动作（`() ->{r} a`）还是普通值；动作再按行收集
 -- 内建宿主 handler（行顺序：后出现的包在外层）。
+rowTermIsNilTerm : Term -> Bool
+rowTermIsNilTerm (TCon c args) = c == effRowNilCtor && length args == 0
+rowTermIsNilTerm _ = False
+
+unitTermIs : Term -> Bool
+unitTermIs (TGlobal g) = g == unitTypeName
+unitTermIs _ = False
+
 actionResultTyIn : Term -> Maybe (String, Term)
-actionResultTyIn (TApp (TApp fn row _ _sp) arg _ _sp2) =
-  case fn of
-    TGlobal g => if g == actionTypeName then Just ("eff", arg) else Nothing
-    _ => Nothing
+actionResultTyIn (TPi _ False _ row dom cod) =
+  if unitTermIs dom && not (rowTermIsNilTerm row) then Just ("eff", cod) else Nothing
 actionResultTyIn _ = Nothing
 
 -- | 行条目拆出效应标签项（`EffLabel e`）；其它形态原样返回。
@@ -52,15 +58,12 @@ tagOf label rest =
 -- | 入口行的内建宿主标签（声明顺序）。行里可能带行缩写（`Row` 类型的名字），所以先按
 -- 定义表归约再取条目；`defTbl` 必须与实际精化同源（与 `mainShowIr` 的 `defTbl` 一致）。
 export mainRowTags : List (String, Term) -> Term -> List String
-mainRowTags defTbl (TApp (TApp fn row _ _sp) _ _ _sp2) =
-  case fn of
-    TGlobal g =>
-      if g == actionTypeName then
-        collectBuiltinRowTags
-          $ quote 0 $ force (HashMap.fromList defTbl) solsEmpty defaultFuel (eval [] row)
-      else
-        []
-    _ => []
+mainRowTags defTbl (TPi _ False _ row dom _cod) =
+  if unitTermIs dom then
+    collectBuiltinRowTags
+      $ quote 0 $ force (HashMap.fromList defTbl) solsEmpty defaultFuel (eval [] row)
+  else
+    []
 mainRowTags _ _ = []
 
 -- 展示函数：内建类型（含类型别名折回后的内建类型）用 runtime 展示函数；其它类型用

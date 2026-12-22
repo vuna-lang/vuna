@@ -49,9 +49,10 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 子句 kind 交叉校验，handler 记录字段类型按 kind 区分是否暴露续延。
 宿主原语是隐藏的 `@vuna@prim_eff_*` / `@vuna@host@*`，只有 Base handler 能关闭；用户面是
 `Base.Effect.*` 标签 + handler。native 运行时带单线程 fiber 调度器与 GC。
-内部动作表示已内建化在编译器内（Prelude 源码不再声明 `Action` / `MkAction` 壳且不对外
-导出，只保留内建隐藏壳；Base/Test 表面只写箭头行）；IR 里动作值仍是 thunk λ（`IrLamThunk`），动作类型用 `IrTyAction` 标注，返回
-动作的内建原语以 `IrEffThunk` 标记原语 arity。
+零参效应箭头 `() ->{r} a` 与多参箭头共享 `TPi Unit` 表示，不再有独立 `Action` 数据壳；
+Base/Test 表面只写箭头行。IR 里动作值就是按需求值的 thunk λ（角色 `IrLamThunk`，返回动作的
+内建原语在 Lowering 就落成同形 thunk λ）；`IrTyAction` 仅作 thunk 边界的运行时类型标注，
+不是第二套动作协议。
 native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态 handler / evidence
 绑定，`DirectEffect` 再把可证明的 tail-resumptive / abort handler 降成 direct 原语（含
 answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler

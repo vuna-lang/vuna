@@ -30,20 +30,20 @@ new = pure (MutDynArray (@vuna@prim_dynNew (natToInt 0)))
 
 -- | 按下标读元素；越界是宿主 trap。
 export get : MutDynArray a -> Nat ->{MutOp} a
-get m i = Kernel.raise (@vuna@prim_dynGet (raw m) (natToInt i))
+get m i = @vuna@prim_dynGet (raw m) (natToInt i)
 
 -- | 按下标原地写元素；越界是宿主 trap。
 export set : MutDynArray a -> Nat -> a ->{MutOp} Unit
 set m i v =
   let
-    _ = Kernel.raise (@vuna@prim_dynSet (raw m) (natToInt i) v)
+    _ = @vuna@prim_dynSet (raw m) (natToInt i) v
   in MkUnit
 
 -- | 在末尾原地追加元素（必要时增长容量）。
 export push : MutDynArray a -> a ->{MutOp} Unit
 push m v =
   let
-    _ = Kernel.raise (@vuna@prim_dynPush (raw m) v)
+    _ = @vuna@prim_dynPush (raw m) v
   in MkUnit
 
 -- | 已用长度。
@@ -54,7 +54,7 @@ size m = pure (natFromInt (@vuna@prim_dynLen (raw m)))
 export clear : MutDynArray a ->{MutOp} Unit
 clear m =
   let
-    _ = Kernel.raise (@vuna@prim_dynClear (raw m))
+    _ = @vuna@prim_dynClear (raw m)
   in MkUnit
 
 -- | 把已用前缀复制成列表（按当前顺序）。
@@ -76,11 +76,11 @@ toListFrom m i k acc =
 
 -- | 引入一个空容器的作用域：结束时标记关闭、内容丢弃。
 export withMutDynArray : {a : Type} -> {b : Type} -> (MutDynArray a ->{MutOp | r} b) ->{ | r} b
-withMutDynArray body = Kernel.dropEffHead $ body $ MutDynArray (@vuna@prim_dynNew (natToInt 0))
+withMutDynArray body = \_ => runMain $ body $ MutDynArray (@vuna@prim_dynNew (natToInt 0))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃容器。
 export withMutDynArrayPure : {a : Type} -> {b : Type} -> (MutDynArray a ->{MutOp} b) -> b
-withMutDynArrayPure body = Kernel.runThunk (withMutDynArray body) MkUnit
+withMutDynArrayPure body = runMain (withMutDynArray body)
 
 -- | 作用域内变长容器句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped s a : Type where
@@ -98,7 +98,7 @@ newScoped _ = MkScoped (@vuna@prim_dynNew (natToInt 0))
 export getScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> ScopedRead (Scoped s a) a
 getScoped h i =
   case h of
-    MkScoped arr => MkScopedRead (MkScoped arr) (Kernel.runThunk (@vuna@prim_dynGet arr (natToInt i)) MkUnit)
+    MkScoped arr => MkScopedRead (MkScoped arr) (runMain (@vuna@prim_dynGet arr (natToInt i)))
 
 -- | 按下标原地写元素。
 export setScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> a -> Scoped s a
@@ -106,7 +106,7 @@ setScoped h i v =
   case h of
     MkScoped arr =>
       let
-        _ = Kernel.runThunk (@vuna@prim_dynSet arr (natToInt i) v) MkUnit
+        _ = runMain (@vuna@prim_dynSet arr (natToInt i) v)
       in MkScoped arr
 
 -- | 在末尾原地追加元素。
@@ -115,7 +115,7 @@ pushScoped h v =
   case h of
     MkScoped arr =>
       let
-        _ = Kernel.runThunk (@vuna@prim_dynPush arr v) MkUnit
+        _ = runMain (@vuna@prim_dynPush arr v)
       in MkScoped arr
 
 -- | 已用长度。
@@ -130,7 +130,7 @@ clearScoped h =
   case h of
     MkScoped arr =>
       let
-        _ = Kernel.runThunk (@vuna@prim_dynClear arr) MkUnit
+        _ = runMain (@vuna@prim_dynClear arr)
       in MkScoped arr
 
 -- | 把已用前缀复制成不可变数组（消费句柄）。
@@ -151,7 +151,7 @@ dynToList arr i k acc =
   if k <= 0 then
     reverse acc
   else
-    dynToList arr (i + 1) (k - 1) (Kernel.runThunk (@vuna@prim_dynGet arr i) MkUnit :: acc)
+    dynToList arr (i + 1) (k - 1) (runMain (@vuna@prim_dynGet arr i) :: acc)
 
 -- | 显式释放句柄。
 export releaseScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Unit

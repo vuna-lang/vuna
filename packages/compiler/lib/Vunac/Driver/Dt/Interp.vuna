@@ -152,11 +152,16 @@ stuckText v =
 
 -- | main 的动作层类别："Action"（行已处理干净的动作入口）/ ""（纯 main）。
 mainActionKind : Term -> String
-mainActionKind (TApp (TApp fn row _ _sp) _ _ _sp2) =
-  case fn of
-    TGlobal g => if g == actionTypeName then "Action" else ""
+mainActionKind (TPi _ False _ row dom _cod) =
+  case dom of
+    TGlobal g =>
+      if g == unitTypeName && not (rowTermIsNilInterp row) then "Action" else ""
     _ => ""
 mainActionKind _ = ""
+
+rowTermIsNilInterp : Term -> Bool
+rowTermIsNilInterp (TCon c args) = c == effRowNilCtor && length args == 0
+rowTermIsNilInterp _ = False
 
 findMainDef : String -> List DtDef -> Maybe DtDef
 findMainDef _ [] = Nothing

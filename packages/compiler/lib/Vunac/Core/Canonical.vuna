@@ -64,6 +64,25 @@ deriving (Eq, Enumerate)
 termTags : List TermTag
 termTags = allValues
 
+data LamOriginTag : Type where
+  LamOriginTagDefParam : LamOriginTag
+  LamOriginTagLetBeta : LamOriginTag
+  LamOriginTagThunk : LamOriginTag
+  LamOriginTagContinuation : LamOriginTag
+  LamOriginTagValue : LamOriginTag
+deriving (Eq, Enumerate)
+
+lamOriginTags : List LamOriginTag
+lamOriginTags = allValues
+
+data LamMarkTag : Type where
+  LamMarkTagPlain : LamMarkTag
+  LamMarkTagLinearClosure : LamMarkTag
+deriving (Eq, Enumerate)
+
+lamMarkTags : List LamMarkTag
+lamMarkTags = allValues
+
 -- ---------------------------------------------------------------
 -- 编码
 -- ---------------------------------------------------------------
@@ -112,6 +131,28 @@ encAltsGo (a :: rest) acc = encAlt a (encAltsGo rest acc)
 encInts : List Int -> List String -> List String
 encInts xs acc = encList encInt xs acc
 
+-- | λ 语义角色（闭合 tag）。
+encLamOrigin : LamOrigin -> List String -> List String
+encLamOrigin LamDefParam acc = encTagAt lamOriginTags LamOriginTagDefParam acc
+encLamOrigin LamLetBeta acc = encTagAt lamOriginTags LamOriginTagLetBeta acc
+encLamOrigin LamThunk acc = encTagAt lamOriginTags LamOriginTagThunk acc
+encLamOrigin LamContinuation acc = encTagAt lamOriginTags LamOriginTagContinuation acc
+encLamOrigin LamValue acc = encTagAt lamOriginTags LamOriginTagValue acc
+
+-- | λ 线性闭包标记。
+encLamMark : LamMark -> List String -> List String
+encLamMark LamPlain acc = encTagAt lamMarkTags LamMarkTagPlain acc
+encLamMark LamLinearClosure acc = encTagAt lamMarkTags LamMarkTagLinearClosure acc
+
+-- | λ 槽：角色、mark、可选 binder/result 类型注记（类型注记参与语义/代码生成，
+--   缓存 roundtrip 不能把它们丢掉）。
+encLamSlot : LamSlot -> List String -> List String
+encLamSlot slot acc =
+  encLamOrigin slot.lamOrigin
+    (encLamMark slot.lamMark
+      (encMaybe encTerm slot.lamBinderTy
+        (encMaybe encTerm slot.lamResultTy acc)))
+
 -- | Core 项的规范编码（accumulator 风格：不拷贝子分片）。
 export encTerm : Term -> List String -> List String
 encTerm (TVar n i _) acc = encTagAt termTags TagVar $ encStr n $ encInt i acc
@@ -120,7 +161,8 @@ encTerm (TGlobal g) acc = encTagAt termTags TagGlobal (encStr g acc)
 encTerm (TType l) acc = encTagAt termTags TagType (encInt (levelToInt l) acc)
 encTerm (TPi n i r row d c) acc =
   encTagAt termTags TagPi $ encStr n $ encBool i $ encRig r $ encTerm row $ encTerm d $ encTerm c acc
-encTerm (TLam n r _ _ b) acc = encTagAt termTags TagLam $ encStr n $ encRig r $ encTerm b acc
+encTerm (TLam n r slot _ b) acc =
+  encTagAt termTags TagLam $ encStr n $ encRig r $ encLamSlot slot $ encTerm b acc
 encTerm (TApp f a r _sp) acc = encTagAt termTags TagApp $ encTerm f $ encTerm a $ encRig r acc
 encTerm (TCon c args) acc = encTagAt termTags TagCon $ encStr c $ encArgs args acc
 encTerm (TCase s alts) acc = encTagAt termTags TagCase $ encTerm s $ encAlts alts acc
@@ -203,6 +245,54 @@ decAlt fuel bytes =
               Nothing => Nothing
               Just (body, b3) => Just (CaseAlt n (bindersOfPairs bs) body, b3)
 
+decLamOrigin : Int -> Cur -> Maybe (LamOrigin, Cur)
+decLamOrigin fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decTag fuel c) (
+      \tag, rest =>
+        case tagOfIndex lamOriginTags tag of
+          Nothing => Nothing
+          Just ltag =>
+            case ltag of
+              LamOriginTagDefParam => Just (LamDefParam, rest)
+              LamOriginTagLetBeta => Just (LamLetBeta, rest)
+              LamOriginTagThunk => Just (LamThunk, rest)
+              LamOriginTagContinuation => Just (LamContinuation, rest)
+              LamOriginTagValue => Just (LamValue, rest)
+    )
+
+decLamMark : Int -> Cur -> Maybe (LamMark, Cur)
+decLamMark fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decTag fuel c) (
+      \tag, rest =>
+        case tagOfIndex lamMarkTags tag of
+          Nothing => Nothing
+          Just mtag =>
+            case mtag of
+              LamMarkTagPlain => Just (LamPlain, rest)
+              LamMarkTagLinearClosure => Just (LamLinearClosure, rest)
+    )
+
+decLamSlot : Int -> Cur -> Maybe (LamSlot, Cur)
+decLamSlot fuel c =
+  thenPair (decLamOrigin (fuel - 1) c) (
+    \origin, b1 =>
+      thenPair (decLamMark (fuel - 1) b1) (
+        \mark, b2 =>
+          thenPair (decMaybe decTerm (fuel - 1) b2) (
+            \bt, b3 =>
+              thenPair (decMaybe decTerm (fuel - 1) b3) (
+                \rt, b4 => Just (mkLamSlot origin mark bt rt, b4)
+              )
+          )
+      )
+  )
+
 -- | 解析 Core 项：tag 落回 `termTags` 再穷尽匹配；燃料按剩余字节上界递减。
 export decTerm : Int -> Cur -> Maybe (Term, Cur)
 decTerm fuel bytes =
@@ -263,9 +353,12 @@ decTermTag TagLam fuel b1 =
       case decRig (fuel - 1) b2 of
         Nothing => Nothing
         Just (r, b3) =>
-          case decTerm (fuel - 1) b3 of
+          case decLamSlot (fuel - 1) b3 of
             Nothing => Nothing
-            Just (body, b4) => Just (TLam n r (lamSlotEmpty LamValue) noSpan body, b4)
+            Just (slot, b4) =>
+              case decTerm (fuel - 1) b4 of
+                Nothing => Nothing
+                Just (body, b5) => Just (TLam n r slot noSpan body, b5)
 decTermTag TagApp fuel b1 =
   case decTerm (fuel - 1) b1 of
     Nothing => Nothing

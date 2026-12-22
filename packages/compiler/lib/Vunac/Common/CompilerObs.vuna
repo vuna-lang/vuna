@@ -34,19 +34,18 @@ obsMark name = @vuna@obs@mark name
 export obsSpan : String -> String -> (Int -> a) -> a
 obsSpan name cat f = @vuna@obs@span name cat f
 
--- | 本地 cleanup 登记 / 释放：编译器源码只经 Base 门面使用效应类型与 `effPrim`，
--- 不直接依赖效应内核模块的新旧路径；与 Base 的 bracket/finally 同语义。
+-- | 本地 cleanup 登记 / 释放：与 Base 的 bracket/finally 同语义。
 pushCleanup : {r : Row} -> (Int -> Int) ->{ | r} Int
-pushCleanup th = BaseKernel.effPrim (\_ => prim_cleanupPush th)
+pushCleanup th = prim_cleanupPush th
 
 popCleanup : {r : Row} ->{ | r} Int
-popCleanup = BaseKernel.effPrim (\_ => prim_cleanupPop 0)
+popCleanup = prim_cleanupPop 0
 
 bracketLocal : {res : Type} -> {a : Type} -> {r : Row} -> (() ->{ | r} res) -> (res ->{ | r} Int) -> (res ->{ | r} a) ->{ | r} a
 bracketLocal acquire release use =
   let
     res = acquire ()
-    _ = pushCleanup (\_ => BaseKernel.runEff (release res))
+    _ = pushCleanup (\_ => runMain (release res))
     a = use res
     _ = popCleanup
     _ = release res
@@ -94,10 +93,10 @@ obsDefCheck name def f = obsDefCheckAt 2 name def f
 
 -- | 带分类的 Effect 阶段标记（`() ->{r} a` 边界用；零宽度 instant）。
 export obsMarkEff : {r : Row} -> String ->{ | r} Int
-obsMarkEff name = BaseKernel.effPrim (\_ => obsMark name)
+obsMarkEff name = obsMark name
 
 -- | `() ->{r} a` 边界上的计数（`ph:"C"`，`args.value`）：用于缓存命中 / 落盘这类
 -- 「发生了几次」的归因。关闭时与 `obsMarkEff` 同口径（一次 `Lazy.force` + 分支）。
 -- 实参 `v` 由调用方给常量，别传 O(n) 表达式（关闭时也不会跳过实参求值）。
 export obsCountEff : {r : Row} -> String -> Int ->{ | r} Int
-obsCountEff name v = BaseKernel.effPrim (\_ => obsCounter name v)
+obsCountEff name v = obsCounter name v

@@ -100,9 +100,6 @@ simplifyChildren recs tail fuel (IrNatCase scrut fresh zero succ catch) =
     (simplifyAltM recs tail fuel succ)
     (simplifyAltM recs tail fuel catch)
 simplifyChildren recs tail fuel (IrConcatMany parts) = IrConcatMany (simplifyList recs fuel parts)
-simplifyChildren recs tail fuel (IrEffThunk arity prim) =
-  IrEffThunk arity (simplify recs False fuel prim)
-
 simplifyList : List (String, List (Int, String)) -> Int -> List Ir -> List Ir
 simplifyList recs fuel [] = []
 simplifyList recs fuel (x :: rest) = simplify recs False fuel x :: simplifyList recs fuel rest
@@ -155,7 +152,6 @@ rewrite recs tail (IrIf _ _ _) = Nothing
 rewrite recs tail (IrCase _ _ _ _) = Nothing
 rewrite recs tail (IrNatCase _ _ _ _ _) = Nothing
 rewrite recs tail (IrConcatMany _) = Nothing
-rewrite recs tail (IrEffThunk _ _) = Nothing
 
 -- | β：`(λx :: rest. body) arg`。
 --
@@ -316,9 +312,6 @@ subst b repl (IrNatCase scrut fresh zero succ catch) =
     (substAltM b repl succ)
     (substAltM b repl catch)
 subst b repl (IrConcatMany parts) = IrConcatMany (substList b repl parts)
-subst b repl (IrEffThunk arity prim) =
-  IrEffThunk arity (subst b repl prim)
-
 substList : IrBinder -> Ir -> List Ir -> List Ir
 substList b repl [] = []
 substList b repl (x :: rest) = subst b repl x :: substList b repl rest
@@ -369,7 +362,6 @@ usesBinder b (IrCase _ _ scrut alts) = usesBinder b scrut + usesBinderAlts b alt
 usesBinder b (IrNatCase scrut _ zero succ catch) =
   usesBinder b scrut + usesBinderAltM b zero + usesBinderAltM b succ + usesBinderAltM b catch
 usesBinder b (IrConcatMany parts) = usesBinderList b parts
-usesBinder b (IrEffThunk _ prim) = usesBinder b prim
 
 usesBinderList : IrBinder -> List Ir -> Int
 usesBinderList b [] = 0
@@ -432,4 +424,3 @@ isTotal ir =
       IrCase _ _ _ _ => False
       IrNatCase _ _ _ _ _ => False
       IrConcatMany _ => False
-      IrEffThunk _ _ => False

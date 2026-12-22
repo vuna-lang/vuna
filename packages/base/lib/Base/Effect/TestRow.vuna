@@ -1,7 +1,7 @@
 -- | 把测试/批处理的标准行收成 `() ->{} (Result a)`：逐层删掉标签、宿主原语就地执行。
 --
 -- 与 entry 的 handler 链同一套实现，但结果行保持为空，供纯 `() ->{}` 的执行入口用；
--- `MutOp` 是纯标记，用 `dropEffHead` 擦掉。
+-- `MutOp` 是纯标记，用行擦除 thunk（`\_ => runMain comp0`）关掉。
 
 import Prelude
 import Base.Effect.Clock
@@ -18,14 +18,14 @@ import Base.Data.Result
 export runTestRow : {a : Type} -> ( () ->{ | MutOp :: EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Nil} a ) -> ( () ->{} (Result a) )
 runTestRow comp0 =
   let
-    comp1 = Kernel.dropEffHead comp0
+    comp1 : () ->{ | EffLabel FsOp :: EffLabel ConsoleOp :: EffLabel ClockOp :: EffLabel EnvOp :: EffLabel ProcessOp :: Nil} a
+    comp1 = \_ => runMain comp0
     comp2 = runFsIn comp1
     comp3 = runConsoleIn comp2
     comp4 = runClockIn comp3
     comp5 = runEnvIn comp4
     comp6 = runProcessIn comp5
-  in comp6 >>= \inner =>
-      pure (flattenResult inner)
+  in \_ => flattenResult (runMain comp6)
 
 -- | 内部：展平 `Result (Result a)`。
 flattenResult : Result (Result a) -> Result a
