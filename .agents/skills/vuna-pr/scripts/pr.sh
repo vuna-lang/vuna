@@ -2,9 +2,9 @@
 # 开 PR 并守候到终态的统一入口。
 #
 # 用法:
-#   scripts/github/pr.sh open [选项]
-#   scripts/github/pr.sh wait [<pr|branch>] [timeout] [interval]
-#   scripts/github/pr.sh status [branch]
+#   .agents/skills/vuna-pr/scripts/pr.sh open [选项]
+#   .agents/skills/vuna-pr/scripts/pr.sh wait [<pr|branch>] [timeout] [interval]
+#   .agents/skills/vuna-pr/scripts/pr.sh status [branch]
 #
 # open 依次做：前置校验 -> push -> gh pr create -> 守候。
 # 守候默认阻塞到合并或需要人工处理的状态；检查全绿后由 merge-queue.sh 入队；交互时用 --no-wait。
@@ -20,8 +20,8 @@
 #   17 标题或正文不符合规范
 set -euo pipefail
 
-ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/../.." && pwd)
-merge_queue="$ROOT/scripts/github/merge-queue.sh"
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+merge_queue="$script_dir/merge-queue.sh"
 
 usage() {
   cat <<'EOF'

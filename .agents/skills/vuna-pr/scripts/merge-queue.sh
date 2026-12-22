@@ -2,10 +2,10 @@
 # GitHub 合并队列的常用操作。gh CLI 没有查看 / 移出队列的子命令，这里统一走 GraphQL。
 #
 # 用法:
-#   scripts/github/merge-queue.sh status [branch]
-#   scripts/github/merge-queue.sh enqueue <pr> [--jump]
-#   scripts/github/merge-queue.sh dequeue <pr>
-#   scripts/github/merge-queue.sh wait [<pr|branch>] [timeout-seconds] [interval-seconds]
+#   .agents/skills/vuna-pr/scripts/merge-queue.sh status [branch]
+#   .agents/skills/vuna-pr/scripts/merge-queue.sh enqueue <pr> [--jump]
+#   .agents/skills/vuna-pr/scripts/merge-queue.sh dequeue <pr>
+#   .agents/skills/vuna-pr/scripts/merge-queue.sh wait [<pr|branch>] [timeout-seconds] [interval-seconds]
 #
 # 依赖：gh（已登录，且有 pull-requests: write）、jq。
 #
