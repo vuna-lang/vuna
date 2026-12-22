@@ -22,9 +22,5 @@
 
 ## 0.1.0-alpha.25
 
-- **编译器自身观测的锚点兼容关闭**：0.1.0-alpha.24 锚点的 `firstPartyPackages` 仍只登记旧编译器
-  包名，包名迁为 `compiler` 后 stage0 不能编译直接引用 `@vuna@obs@*` 的
-  `Compiler.Common.CompilerObs`；本版把 `CompilerObs` 暂退化为 no-op。移除条件：锚点升级到
-  包含 `compiler` 第一方包名的版本后，恢复直调 `@vuna@obs@*`（含逐定义 span 的 `spanLab`
-  label）并删除兼容块与对应 `-- BOOTSTRAP-TODO`。验收：`scripts/gate.sh local`、
-  stage2 == stage3、`VUNA_OBS` trace 非空。
+（暂无）
+

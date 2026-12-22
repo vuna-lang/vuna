@@ -1,12 +1,14 @@
 -- Compiler.Common.CompilerObs：编译器自身的观测插桩（阶段 span / 计数 / 标记 / 采样）。
 --
--- 编译期关闭路径保持与运行时原语一致的形态：关闭时直接返回 0 / 直接调用 `f 0`。
+-- 直接包隐藏运行时原语 `@vuna@obs@*`：编译器在编译器闭包里，不依赖应用面观测库。
+-- 只发 Chrome Trace 语义事件（span / mark / counter）；采样交给标准工具（见 `docs/tooling.md`）。
 --
--- BOOTSTRAP-TODO(0.1.0-alpha.25): 当前锚点（alpha.24）的 firstPartyPackages 只认旧包名，
--- 包名改为 `compiler` 后编译器源码不能直接引用 `@vuna@obs@*` 隐藏原语；本版暂将观测
--- 退化为 no-op。锚点升级到包含 `compiler` 第一方包名的版本后，恢复直调
--- `@vuna@obs@*` 原语（连同逐定义 span 的 `spanLab` label），并删除本兼容块。
--- 验收：`scripts/gate.sh local`、stage2 == stage3、`VUNA_OBS` trace 不再为空。
+-- `Check a`（`OkC` / `ErrC`）的阶段跨度把「求值 + 构造 Check」整体放进 thunk 里，
+-- 错误路径也照样写出带 `args.error` 的 `X` 事件。`() ->{r} a` 的动作不能被纯跨度包住
+-- （执行发生在 runner 里），那些边界用 `vuna.mark.*` 瞬时标记记录（`obsMark`），
+-- 时间轴上是零宽度点。
+--
+-- 关闭时全部退化为一次 `Lazy.force` + 直接调用（见规范 §6）。
 
 import Base
 import Base.Data.List as List
@@ -15,25 +17,48 @@ import Compiler.Common.Check
 -- ---------------------------------------------------------------
 -- 原语包装
 -- ---------------------------------------------------------------
--- | 当前观测级别（`0` 关 / `1` 阶段 / `2` 逐定义）。本版暂固定为 0。
+-- | 当前观测级别（`0` 关 / `1` 阶段 / `2` 逐定义）。
 obsLevel : Int -> Int
-obsLevel _n = 0
+obsLevel n = @vuna@obs@level n
 
 -- | 计数器读数（`ph:"C"`，`args.value`）。
 export obsCounter : String -> Int -> Int
-obsCounter _name _v = 0
+obsCounter name v = @vuna@obs@counter name v
 
 -- | 瞬时标记（`ph:"i"`）：零宽度事件。
 export obsMark : String -> Int
-obsMark _name = 0
+obsMark name = @vuna@obs@mark name
 
 -- | 一个带分类的纯跨度：执行 `f 0` 并记录 `name` / `cat` 的 `ph:"X"` 事件。
 export obsSpan : String -> String -> (Int -> a) -> a
-obsSpan _name _cat f = f 0
+obsSpan name cat f = @vuna@obs@span name cat f
+
+-- | 本地 cleanup 登记 / 释放：与 Base 的 bracket/finally 同语义。
+pushCleanup : {r : Row} -> (Int -> Int) ->{ | r} Int
+pushCleanup th = prim_cleanupPush th
+
+popCleanup : {r : Row} ->{ | r} Int
+popCleanup = prim_cleanupPop 0
+
+bracketLocal : {res : Type} -> {a : Type} -> {r : Row} -> (() ->{ | r} res) -> (res ->{ | r} Int) -> (res ->{ | r} a) ->{ | r} a
+bracketLocal acquire release use =
+  let
+    res = acquire ()
+    _ = pushCleanup (\_ => runMain (release res))
+    a = use res
+    _ = popCleanup
+    _ = release res
+  in a
+
+finallyLocal : {a : Type} -> {r : Row} -> (() ->{ | r} a) -> (() ->{ | r} Int) ->{ | r} a
+finallyLocal comp cleanup = bracketLocal (\_ => 0) (\_ => cleanup ()) (\_ => comp ())
 
 -- | 包住一个动作的跨度：begin → action → end，cleanup 保证 abort 路径也结束跨度。
 export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> (() ->{ | r} a) ->{ | r} a
-obsSpanEff _name _cat action = action ()
+obsSpanEff name cat action =
+  let
+    tok = (@vuna@obs@spanBegin name cat)
+  in finallyLocal action (\_ => @vuna@obs@spanEnd tok)
 
 -- ---------------------------------------------------------------
 -- Check 形态的阶段 span
@@ -44,21 +69,22 @@ export obsCheck : String -> (Int -> Check a) -> Check a
 obsCheck name f = obsSpan name "vuna.phase" f
 
 -- | 纯变换的阶段跨度：`rezonk` / 额外定义生成这类收尾工作不返回 `Check`，用这个包
--- （分类与 `obsCheck` 一致）。
+-- （分类与 `obsCheck` 一致）。关闭时只付一次 `Lazy.force` + 直接调用。
 export obsPure : String -> (Int -> a) -> a
 obsPure name f = obsSpan name "vuna.phase" f
 
 -- | 高频计数器（`ph:"C"`）：`minLevel` 是发事件的最低观测级别。一次 check 里 conv /
 -- 求值的调用量是 10^5–10^6 级，默认压到 level 3，避免把 level 2 的 trace 撑大。
--- 调用方给常量 `v`（关闭时不跳过实参求值）。
+-- 调用方给常量 `v`（关闭时不跳过实参求值）。关闭路径 = 一次 `Lazy.force` + 分支。
 export obsCountAt : Int -> String -> Int -> Int
 obsCountAt minLevel name v = if obsLevel 0 >= minLevel then obsCounter name v else 0
 
--- | 逐定义 span（规范 §2：**level >= 2** 才有）：`vuna.def.elab` 等。关闭 / 级别不够时
--- 直接 `f 0`（零额外分配）。
+-- | 逐定义 span（规范 §2：**level >= 2** 才有），`args.def` 携带定义名
+-- （位置由运行时位置表承担）：`vuna.def.elab` 等。关闭 / 级别不够时直接 `f 0`
+-- （一次 `Lazy.force` + 分支，零额外分配）。
 export obsDefCheckAt : Int -> String -> String -> (Int -> Check a) -> Check a
-obsDefCheckAt minLevel name _def f =
-  if obsLevel 0 >= minLevel then obsSpan name "vuna.def" (\u => f u) else f 0
+obsDefCheckAt minLevel name def f =
+  if obsLevel 0 >= minLevel then @vuna@obs@spanLab name "vuna.def" def (\u => f u) else f 0
 
 -- | 逐定义 span 的常用档位（level >= 2）。
 export obsDefCheck : String -> String -> (Int -> Check a) -> Check a
@@ -69,6 +95,7 @@ export obsMarkEff : {r : Row} -> String ->{ | r} Int
 obsMarkEff name = obsMark name
 
 -- | `() ->{r} a` 边界上的计数（`ph:"C"`，`args.value`）：用于缓存命中 / 落盘这类
--- 「发生了几次」的归因。
+-- 「发生了几次」的归因。关闭时与 `obsMarkEff` 同口径（一次 `Lazy.force` + 分支）。
+-- 实参 `v` 由调用方给常量，别传 O(n) 表达式（关闭时也不会跳过实参求值）。
 export obsCountEff : {r : Row} -> String -> Int ->{ | r} Int
 obsCountEff name v = obsCounter name v
