@@ -217,6 +217,8 @@ newtype BuiltinEffect where
   beErrorImpl : String
   -- | 失败收口 handler 的接入方式。
   beErrorHost : HostClass
+  -- | 效应名别名的全名（`{console}` 解析目标；内核仍是 beTag 族）。
+  beAlias : String
 
 -- | 内建宿主效应家族。闭合集合：新增家族必须同时补 `builtinEffectOf` 与
 -- `Capabilities.nativeCapabilityOf`，漏接是编译错误而不是 check 期告警。
@@ -239,6 +241,7 @@ builtinEffectOf BkConsole =
     (HostDirect "Base.Effect.Console.ConsoleOp" "Base.Effect.Console.consoleOpHIOHost")
     ""
     HostHandled
+    "Base.Effect.Console.console"
 builtinEffectOf BkFs =
   BuiltinEffect
     "Base.Effect.Fs.FsOp"
@@ -246,6 +249,7 @@ builtinEffectOf BkFs =
     (HostDirect "Base.Effect.Fs.FsOp" "Base.Effect.Fs.fsOpHIOHost")
     "Base.Effect.Fs.runFsErrorHost"
     (HostAbort "Base.Effect.Fs.FsErrorOp" "Base.Effect.Fs.fsErrorText")
+    "Base.Effect.Fs.fs"
 builtinEffectOf BkClock =
   BuiltinEffect
     "Base.Effect.Clock.ClockOp"
@@ -253,6 +257,7 @@ builtinEffectOf BkClock =
     (HostDirect "Base.Effect.Clock.ClockOp" "Base.Effect.Clock.clockOpHIOHost")
     ""
     HostHandled
+    "Base.Effect.Clock.clock"
 builtinEffectOf BkEnv =
   BuiltinEffect
     "Base.Effect.Env.EnvOp"
@@ -260,6 +265,7 @@ builtinEffectOf BkEnv =
     (HostDirect "Base.Effect.Env.EnvOp" "Base.Effect.Env.envOpHIOHost")
     ""
     HostHandled
+    "Base.Effect.Env.env"
 builtinEffectOf BkProcess =
   BuiltinEffect
     "Base.Effect.Process.ProcessOp"
@@ -267,6 +273,7 @@ builtinEffectOf BkProcess =
     HostHandled
     "Base.Effect.Process.runProcessErrorHost"
     HostHandled
+    "Base.Effect.Process.process"
 builtinEffectOf BkStdin =
   BuiltinEffect
     "Base.Effect.Stdin.StdinOp"
@@ -274,8 +281,9 @@ builtinEffectOf BkStdin =
     (HostDirect "Base.Effect.Stdin.StdinOp" "Base.Effect.Stdin.stdinOpHIOHost")
     ""
     HostHandled
+    "Base.Effect.Stdin.stdin"
 builtinEffectOf BkTty =
-  BuiltinEffect "Base.Effect.Tty.TtyOp" "Base.Effect.Tty.runTtyHost" HostHandled "" HostHandled
+  BuiltinEffect "Base.Effect.Tty.TtyOp" "Base.Effect.Tty.runTtyHost" HostHandled "" HostHandled "Base.Effect.Tty.tty"
 
 -- | 家族 → 行标签全名（ABI 文本只在这里出现一次）。
 export builtinEffectTag : BuiltinEffectKind -> String
@@ -289,6 +297,22 @@ builtinKindOfTagRest : String -> List BuiltinEffectKind -> Maybe BuiltinEffectKi
 builtinKindOfTagRest tag [] = Nothing
 builtinKindOfTagRest tag (kind :: rest) =
   if builtinEffectTag kind == tag then Just kind else builtinKindOfTagRest tag rest
+
+-- | 效应名别名全名（`Base.Effect.Console.console`）→ 家族。
+export builtinKindOfAlias : String -> Maybe BuiltinEffectKind
+builtinKindOfAlias alias = builtinKindOfAliasRest alias allValues
+
+builtinKindOfAliasRest : String -> List BuiltinEffectKind -> Maybe BuiltinEffectKind
+builtinKindOfAliasRest alias [] = Nothing
+builtinKindOfAliasRest alias (kind :: rest) =
+  if (builtinEffectOf kind).beAlias == alias then Just kind else builtinKindOfAliasRest alias rest
+
+-- | 效应名别名全名 → 家族标签全名；只关心内建宿主效应。
+export builtinEffectTagOfAlias : String -> Maybe String
+builtinEffectTagOfAlias alias =
+  case builtinKindOfAlias alias of
+    Just kind => Just (builtinEffectTag kind)
+    Nothing => Nothing
 
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
 -- `init` / 入口 `main : () ->{r} a` 的展开走 `Prelude.runMain`；handler 实现名
