@@ -41,7 +41,7 @@ check() {
 
 check smoke/pure "7"
 check smoke/pattern "6 2 6 2"
-check smoke/console "hello"
+check smoke/console "$(printf 'hello\n6')"
 check smoke/effect "mock out:hello;value 7"
 check smoke/struct "7 10 10"
 check smoke/record "1 20 3 312"

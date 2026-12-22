@@ -76,7 +76,7 @@ clauseGlobalsOf fuel e =
           inner = clauseGlobalsOfList (fuel - 1) args
         in case head of
           IrGlobal n =>
-            if isExpandableCombinator n && length args == 5 then
+            if isExpandableCombinator n && length args >= 5 then
               case nthIr 3 args of
                 Just opH => append (globalClauseOf opH) inner
                 Nothing => inner
@@ -575,6 +575,9 @@ splitArgs n xs =
       x :: rest =>
         let p = splitArgs (n - 1) rest
         in (x :: firstOf p, secondOf p)
+
+isNilIr : List Ir -> Bool
+isNilIr xs = countItems xs == 0
 
 -- | 逐个定义跑一次包装内联。
 inlineDefsOnce : List (String, Wrapper) -> List IrDef -> (List IrDef, Bool)
@@ -1361,20 +1364,32 @@ addUses a b = if a + b <= 1 then Just (a + b) else Nothing
 maxUses : Int -> Int -> Int
 maxUses a b = if a >= b then a else b
 
--- | 把 resume 应用脊拆成续延实参：`k v` / `prim_erase k v` 的 `[v]`（answer 参数
---   会让实参多于一个，由调用点拒绝）。
-resumeArgsOf : IrBinder -> Ir -> Maybe (List Ir)
+-- | 把 resume 应用脊拆成续延实参与结果上的尾随应用：`k v` → `(v, [])`，
+--   `(k v) u` → `(v, [u])`（动作 thunk 强制求值的 dummy 实参保留为尾随应用）。
+resumeArgsOf : IrBinder -> Ir -> Maybe (Ir, List Ir)
 resumeArgsOf k e =
   let
     p = flattenApp e
     head = firstOf p
     args = secondOf p
   in case head of
-    IrVar b => if sameBinderId b k then Just args else Nothing
+    IrVar b =>
+      if sameBinderId b k then
+        case args of
+          v :: rest => Just (v, rest)
+          [] => Nothing
+      else
+        Nothing
     IrRt (RtC RtErase) =>
       case args of
-        x :: rest => if isVarOf k x then Just rest else Nothing
         [] => Nothing
+        x :: rest =>
+          if isVarOf k x then
+            case rest of
+              v :: more => Just (v, more)
+              [] => Nothing
+          else
+            Nothing
     -- 其它 head 不是 resume 形状。
     -- vuna-check: disable-next-line UN_CatchAllHidesCtor
     _ => Nothing
@@ -1495,23 +1510,28 @@ clauseGo fuel isTail k e =
 clauseApp : Int -> Bool -> IrBinder -> Ir -> Maybe ClauseRewrite
 clauseApp fuel isTail k e =
   case resumeArgsOf k e of
-    Just args =>
-      case args of
-        [v] =>
-          if kFreeAt (fuel - 1) k v then
-            let
-              sym = if isTail then RtIrDResume else RtIrDResumeNt
-            in Just $ ClauseRewrite (IrRtApp (RtM sym) [IrVar k, v]) 1 $ not isTail
-          else
-            Nothing
-        [v, _tok] =>
-          -- direct-style 的 `k v` 被当动作值再应用到 thunk token；续延调用本身
-          -- 已经直接给出 clause answer，丢掉强制 token 即可。
-          if kFreeAt (fuel - 1) k v then
-            Just $ ClauseRewrite (IrRtApp (RtM RtIrDResumeNt) [IrVar k, v]) 1 True
-          else
-            Nothing
-        _ => Nothing
+    Just p =>
+      let
+        v = firstOf p
+        rest = secondOf p
+        useTail = isTail && isNilIr rest
+        sym = if useTail then RtIrDResume else RtIrDResumeNt
+        base = IrRtApp (RtM sym) [IrVar k, v]
+      in if kFreeAt (fuel - 1) k v then
+           case clauseList (fuel - 1) k rest of
+             Nothing => Nothing
+             Just lr =>
+               case addUses 1 lr.lrUses of
+                 Nothing => Nothing
+                 Just n =>
+                   Just
+                     ( ClauseRewrite
+                         (if isNilIr rest then base else applyAllIr base lr.lrItems)
+                         n
+                         (not useTail || lr.lrNonTail)
+                     )
+         else
+           Nothing
     Nothing =>
       let
         p = flattenApp e
@@ -1521,29 +1541,39 @@ clauseApp fuel isTail k e =
            -- 立即应用的 lambda（do 编码的续延）：保持实参只求值一次、不复制，
            -- 只在其体内继续按 tail 位置改写 resume，避免多用途 binder 阻塞静态降级。
            IrLam bs spec inner =>
-             case zipBinderArgs (runtimeBindersOf bs) args of
-               Just _ => clauseLamApp (fuel - 1) isTail k bs spec inner args
-               Nothing => clauseListApp (fuel - 1) k e
+             let
+               nbs = length (runtimeBindersOf bs)
+               na = length args
+             in if nbs > 0 && na >= nbs then
+                  clauseLamApp (fuel - 1) isTail k bs spec inner args
+                else
+                  clauseListApp (fuel - 1) k e
            _ => clauseListApp (fuel - 1) k e
 
 -- | 立即 lambda 应用：实参严格求值一次，体按当前位置（tail / 非 tail）改写。
+--   实参多于形参时，λ 体结果仍会被后续实参应用（动作 thunk 的强制求值），
+--   因此 λ 体不是尾位置。
 clauseLamApp : Int -> Bool -> IrBinder -> List IrBinder -> IrLamSpec -> Ir -> List Ir -> Maybe ClauseRewrite
 clauseLamApp fuel isTail k bs spec inner args =
-  case clauseList (fuel - 1) k args of
-    Nothing => Nothing
-    Just la =>
-      case clauseGo (fuel - 1) isTail k inner of
-        Nothing => Nothing
-        Just rb =>
-          case addUses la.lrUses rb.crUses of
-            Nothing => Nothing
-            Just n =>
-              Just
-                ( ClauseRewrite
-                    (applyAllIr (IrLam bs spec rb.crBody) la.lrItems)
-                    n
-                    (la.lrNonTail || rb.crNonTail)
-                )
+  let
+    nbs = length (runtimeBindersOf bs)
+    na = length args
+    innerTail = isTail && na == nbs
+  in case clauseList (fuel - 1) k args of
+       Nothing => Nothing
+       Just la =>
+         case clauseGo (fuel - 1) innerTail k inner of
+           Nothing => Nothing
+           Just rb =>
+             case addUses la.lrUses rb.crUses of
+               Nothing => Nothing
+               Just n =>
+                 Just
+                   ( ClauseRewrite
+                       (applyAllIr (IrLam bs spec rb.crBody) la.lrItems)
+                       n
+                       (la.lrNonTail || rb.crNonTail)
+                   )
 
 -- | 非 resume 的应用：head 与实参都按非尾位置严格改写。
 clauseListApp : Int -> IrBinder -> Ir -> Maybe ClauseRewrite
@@ -1670,8 +1700,16 @@ rewriteExpr clones fuel next e =
           IrGlobal name =>
             case rewriteList clones (fuel - 1) next args0 of
               q =>
-                case expandHandlerCall clones name (firstOf q) (secondOf q) of
-                  Just expanded => expanded
+                let
+                  sp = splitArgs 5 (firstOf q)
+                  callArgs = firstOf sp
+                  extraArgs = secondOf sp
+                in case expandHandlerCall clones name callArgs (secondOf q) of
+                  Just expanded =>
+                    if isNilIr extraArgs then
+                      expanded
+                    else
+                      (applyAllIr (firstOf expanded) extraArgs, secondOf expanded)
                   Nothing => (applyAllIr (IrGlobal name) (firstOf q), secondOf q)
           IrRt (RtC RtEffectPerformId) =>
             case rewriteList clones (fuel - 1) next args0 of
