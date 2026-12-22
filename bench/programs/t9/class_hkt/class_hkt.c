@@ -1,4 +1,4 @@
-/* trait_hkt 的 C 对照：与 trait_hkt.vuna 同算法。
+/* class_hkt 的 C 对照：与 class_hkt.vuna 同算法。
  *
  * 算法：N 轮（基准形状 N = 20 万）跑两条同形管线：
  *   Maybe：x 来自 Just j，a = fmap (2x+1)；b = liftA2 (+) a a；结果 = bind (+3)；

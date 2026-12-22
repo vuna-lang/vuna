@@ -1,4 +1,4 @@
-/* trait_hasfield 的 C 对照：与 trait_hasfield.vuna 同算法。
+/* class_hasfield 的 C 对照：与 class_hasfield.vuna 同算法。
  *
  * 算法：N 轮（基准形状 N = 20 万）构造两个不同 struct（都含 id 字段），
  * 通过同一份开行泛型读访问取 id 并累加：acc += u.id + it.id。

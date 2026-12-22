@@ -1,4 +1,4 @@
-/* trait_num 的 C 对照：与 trait_num.vuna 同算法。
+/* class_num 的 C 对照：与 class_num.vuna 同算法。
  *
  * 算法：N 轮（基准形状 N = 30 万）对 Mod 值做有界递推
  *   step x = y - (y / 2^20) * 2^20，其中 y = x * 5 + 3

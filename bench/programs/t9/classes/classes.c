@@ -1,4 +1,4 @@
-/* traits 的 C 对照：与 traits.vuna 同算法，约束多态 loop 单态展开。
+/* classes 的 C 对照：与 classes.vuna 同算法，约束多态 loop 单态展开。
  *
  * 算法：`run : Stepper a => Int -> a -> a` 是 N 次 `step`；两个实例各跑 N 次
  * （基准形状 N = 50 万），最后 `score` 相加：
