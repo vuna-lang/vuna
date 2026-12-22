@@ -174,10 +174,10 @@ findOwnData : String -> List Decl -> Maybe (String, List String)
 findOwnData name [] = Nothing
 findOwnData name (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      if dname == name then Just (dname, map ctorName ctors) else findOwnData name rest
-    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
-      if dname == name then Just (dname, [dname]) else findOwnData name rest
+    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+      case form of
+        FamilyVariants _ ctors _ => if dname == name then Just (dname, map ctorName ctors) else findOwnData name rest
+        FamilyRecord _ => if dname == name then Just (dname, [dname]) else findOwnData name rest
     DClass tname _params _supers methods _sp =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
     DEffect ename _params ops _sp =>
@@ -200,8 +200,7 @@ findOwnFn name (d :: rest) =
     DEffect _ename _params ops _sp =>
       if memName name (map effOpName ops) then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
-    DData _ _ _ _ _ _ _ _ _ _ _ => findOwnFn name rest
-    DRecord _ _ _ _ _ _ _ _ => findOwnFn name rest
+    DFamily _ _ _ _ _ _ _ _ _ => findOwnFn name rest
     DClass _ _ _ _ _ => findOwnFn name rest
     DInstance _ _ _ _ => findOwnFn name rest
 
@@ -242,15 +241,17 @@ findOwnCtorNames : String -> List Decl -> List (String, String)
 findOwnCtorNames name [] = []
 findOwnCtorNames name (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      append
-        (map (\c => (dname, ctorName c)) (filter (\c => ctorName c == name) ctors))
-        (findOwnCtorNames name rest)
-    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
-      if dname == name then
-        (::) (dname, dname) (findOwnCtorNames name rest)
-      else
-        findOwnCtorNames name rest
+    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+      case form of
+        FamilyVariants _ ctors _ =>
+          append
+            (map (\c => (dname, ctorName c)) (filter (\c => ctorName c == name) ctors))
+            (findOwnCtorNames name rest)
+        FamilyRecord _ =>
+          if dname == name then
+            (::) (dname, dname) (findOwnCtorNames name rest)
+          else
+            findOwnCtorNames name rest
     DClass tname _params _supers methods _sp =>
       append
         (map (\m => (tname, classMethodName m)) (filter (\m => classMethodName m == name) methods))
@@ -287,18 +288,20 @@ ownTypeEntries : List Decl -> String -> List Decl -> String -> Maybe (List Expor
 ownTypeEntries all prefix [] name = Nothing
 ownTypeEntries all prefix (d :: rest) name =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      if dname == name then
-        Just
-          ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (ownDataCtorEntries prefix dname (map ctorName ctors)))
-      else
-        ownTypeEntries all prefix rest name
-    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
-      if dname == name then
-        Just
-          ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (append (ownCtorEntries prefix dname [dname]) (ownSelectorEntries prefix all dname)))
-      else
-        ownTypeEntries all prefix rest name
+    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+      case form of
+        FamilyVariants _ ctors _ =>
+          if dname == name then
+            Just
+              ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (ownDataCtorEntries prefix dname (map ctorName ctors)))
+          else
+            ownTypeEntries all prefix rest name
+        FamilyRecord _ =>
+          if dname == name then
+            Just
+              ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (append (ownCtorEntries prefix dname [dname]) (ownSelectorEntries prefix all dname)))
+          else
+            ownTypeEntries all prefix rest name
     DClass tname _params _supers methods _sp =>
       if tname == name then
         Just
@@ -378,7 +381,7 @@ isRecordDecl : String -> List Decl -> Bool
 isRecordDecl dname [] = False
 isRecordDecl dname (d :: rest) =
   case d of
-    DRecord dn _params _fields _derivings _viaField _lin _ _sp =>
+    DFamily dn _params _kind (FamilyRecord _) _derivings _viaField _lin _ _sp =>
       dn == dname || isRecordDecl dname rest
     _ => isRecordDecl dname rest
 
@@ -432,15 +435,17 @@ ownCtorEntriesNamed : String -> String -> List Decl -> List ExportEntry
 ownCtorEntriesNamed prefix name [] = []
 ownCtorEntriesNamed prefix name (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      append
-        (ownDataCtorEntries prefix dname $ map ctorName $ filter (\c => ctorName c == name) ctors)
-        (ownCtorEntriesNamed prefix name rest)
-    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
-      if dname == name then
-        append (ownCtorEntries prefix dname [dname]) (ownCtorEntriesNamed prefix name rest)
-      else
-        ownCtorEntriesNamed prefix name rest
+    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+      case form of
+        FamilyVariants _ ctors _ =>
+          append
+            (ownDataCtorEntries prefix dname $ map ctorName $ filter (\c => ctorName c == name) ctors)
+            (ownCtorEntriesNamed prefix name rest)
+        FamilyRecord _ =>
+          if dname == name then
+            append (ownCtorEntries prefix dname [dname]) (ownCtorEntriesNamed prefix name rest)
+          else
+            ownCtorEntriesNamed prefix name rest
     DClass tname _params _supers methods _sp =>
       append
         (ownCtorEntries prefix tname $ map classMethodName $ filter (\m => classMethodName m == name) methods)
@@ -1876,9 +1881,7 @@ definedNamesOf [] = []
 definedNamesOf (d :: rest) = append (definedNamesOfDecl d) (definedNamesOf rest)
 
 definedNamesOfDecl : Decl -> List String
-definedNamesOfDecl (DData dname params kind ctors derivings viaField dataKind style lin _ sp) =
-  [dname]
-definedNamesOfDecl (DRecord dname params fields derivings viaField lin _ sp) = [dname]
+definedNamesOfDecl (DFamily dname _params _kind _form _derivings _viaField _lin _mkind sp) = [dname]
 definedNamesOfDecl (DClass tname params supers methods sp) = tname :: classMethodNames methods
 definedNamesOfDecl (DInstance ctxE head methods sp) = []
 definedNamesOfDecl (DSig name ctx ty sp) = [name]
@@ -1980,8 +1983,7 @@ declRefTbl pred decls =
     decls
 
 declExtraNames : Decl -> List String
-declExtraNames (DData _ _ _ _ derivings _ _ _ _ _ _) = derivings
-declExtraNames (DRecord _ _ _ derivings _ _ _ _) = derivings
+declExtraNames (DFamily _ _ _ _ derivings _ _ _ _) = derivings
 declExtraNames _ = []
 
 exprRefStepWith : (a -> String -> a) -> a -> Expr -> a

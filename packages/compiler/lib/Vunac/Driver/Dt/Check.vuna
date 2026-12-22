@@ -251,11 +251,10 @@ dtCheckOursParts ctx resolved deps ifaces =
     ours = filter (\m => modulePackageOf m == pkgName) modules
     -- 本包声明：本包模块 + 入口声明；依赖模块只作为 record / 终止性上下文（不精化）。
     decls = append (concatMap sealModule ours) ownDecls
-    termRecords = concatMap euRecordsOf ifaces
     preparedAux = concatMap euPreparedOf ifaces
     start = depStartOf deps
   in Vunac.Common.Check.bind
-    (dtElabFullWithPrepared (firstOf start) (secondOf start) termRecords preparedAux resolved.rpEntryMain (decls))
+    (dtElabFullWithPrepared (firstOf start) (secondOf start) preparedAux resolved.rpEntryMain (decls))
     (
       \prog =>
         let
@@ -316,7 +315,6 @@ dtIncrementalChecked inp =
 newtype DtIncrSetup where
   dsStartEc : Ec
   dsStartGlobals : List (String, Term)
-  dsTermRecords : List RecordMeta
   dsPrepared : List Decl
   dsDecls : List Decl
   dsWarns : List Diagnostic
@@ -349,7 +347,6 @@ dtIncrementalSetup inp =
       log!
         "debug"
         "incremental-setup ours=${strFromInt (length ours)} clean=${strFromInt (length cleanIfaces)} dirty=${strFromInt (length dirtyOurs)} decls=${strFromInt (length decls)}"
-    termRecords = concatMap euRecordsOf $ append inp.diBuiltinIfaces $ append depIfaces cleanIfaces
     key = dtAuxKey pkgName depIfaces cleanIfaces
     cacheable = length depIfaces + length cleanIfaces > 0
     hit = if cacheable then dtAuxOfCache key cache else Nothing
@@ -380,7 +377,7 @@ dtIncrementalSetup inp =
       \preparedAux =>
         let
           next = if cacheable then Just (AuxCache key preparedAux start depCps0 cleanCps) else Nothing
-        in OkC (DtIncrSetup (firstOf start) (secondOf start) termRecords preparedAux decls loaderWarns depCps cleanCps next)
+        in OkC (DtIncrSetup (firstOf start) (secondOf start) preparedAux decls loaderWarns depCps cleanCps next)
     )
 
 export dtIncrementalCheckedCore : DtIncrInput -> Bool -> Maybe String -> Check (List Diagnostic, Maybe CheckedPackage, Maybe AuxCache)
@@ -390,7 +387,7 @@ dtIncrementalCheckedCore inp needPackage unusedFile =
     resolved = inp.diResolved
   in Vunac.Common.Check.bind (dtIncrementalSetup inp) (
       \s =>
-        Vunac.Common.Check.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsPrepared (resolved.rpEntryMain) s.dsDecls) (
+        Vunac.Common.Check.bind (dtElabFullWithPrepared s.dsStartEc s.dsStartGlobals s.dsPrepared (resolved.rpEntryMain) s.dsDecls) (
             \prog =>
               let
                 warns = append s.dsWarns $ append (dtProgWarnings prog) $ incrementalUnusedWarns ctx (resolvedModules resolved) (instSymsOf prog) (dtProgDatas prog) unusedFile $ dtProgDefs prog
@@ -412,7 +409,7 @@ dtElabIncrementalCore : DtIncrInput -> Check (DtElabInfo, Maybe AuxCache)
 dtElabIncrementalCore inp =
   Vunac.Common.Check.bind
     (obsCheck "vuna.lsp.goals.setup" (\_ => dtIncrementalSetup inp))
-    (\s => Vunac.Common.Check.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabInfoWithPrepared s.dsStartEc s.dsStartGlobals s.dsTermRecords s.dsDecls)) (\info => OkC (info, s.dsNext)))
+    (\s => Vunac.Common.Check.bind (obsCheck "vuna.lsp.goals.elab" (\_ => elabInfoWithPrepared s.dsStartEc s.dsStartGlobals s.dsDecls)) (\info => OkC (info, s.dsNext)))
 
 -- 增量路径的整包组装：产物照常组装（写 iface 需要 per-module 的 cp/parts），但
 -- codegen 检查只跑**本次新精化**的 defs（`dtCheckScoped`）——干净模块在它们自己的接口

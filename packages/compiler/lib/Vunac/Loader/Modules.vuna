@@ -761,11 +761,13 @@ isCtorTargetInDecls : String -> String -> String -> String -> List Decl -> Bool
 isCtorTargetInDecls mname target dprefix cname [] = False
 isCtorTargetInDecls mname target dprefix cname (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      isMangled mname dname dprefix
-        && anyCtorNamed cname ctors || isCtorTargetInDecls mname target dprefix cname rest
-    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
-      isMangled mname dname target || isCtorTargetInDecls mname target dprefix cname rest
+    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+      case form of
+        FamilyVariants _ ctors _ =>
+          isMangled mname dname dprefix
+            && anyCtorNamed cname ctors || isCtorTargetInDecls mname target dprefix cname rest
+        FamilyRecord _ =>
+          isMangled mname dname target || isCtorTargetInDecls mname target dprefix cname rest
     DAxiom _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DSig _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
     DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest

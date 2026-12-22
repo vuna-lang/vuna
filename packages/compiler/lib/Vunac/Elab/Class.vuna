@@ -112,7 +112,7 @@ elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fi
               dapp = dictAppTermOf dname paramNames
               ctorTy = foldParamPis paramsKinds (foldPiFieldTys fieldTys dapp)
               tele = teleOfType ctorTy
-              dd = DtData dname tele [DtCtor cname dname tele ctorTy Nothing] (foldParamPis paramsKinds (TType levelZero)) [] False False [] False
+              dd = DtData dname tele (DtDataVariants [DtCtor cname dname tele ctorTy Nothing]) (foldParamPis paramsKinds (TType levelZero)) [] False
               projs = methodProjections tname paramNames pKinds methodsP fieldTys
               projSpans = map (\m => (classMethodName m, classMethodSpan m)) methods
               -- 字段（方法类型）在运行时不可表示 ⇒ 该方法的投影体里字典字段的使用要包 cast。
@@ -289,8 +289,7 @@ projectionDefsGo ctor nParams methods fieldTys idx nFields =
 -- base / 用户扩展）。不做该检查时，实例可以散落到任意 import 双方的文件里，实例查找
 -- 与 coherence 的可解释性都会变差；文档一直按落点规则描述，现在由精化器强制。
 declTopName : Decl -> Maybe String
-declTopName (DData n ps kind ctors derivings viaField dataKind style lin _ sp) = Just n
-declTopName (DRecord n ps fields derivings viaField lin _ sp) = Just n
+declTopName (DFamily n _ps _kind _form _derivings _viaField _lin _ _sp) = Just n
 declTopName (DClass n ps supers methods sp) = Just n
 declTopName _ = Nothing
 
@@ -905,8 +904,6 @@ substInstParamsGo n args depth (TApp f a r sp) =
     (\f2 => Check.bind (substInstParamsGo n args depth a) (\a2 => OkC (TApp f2 a2 r sp)))
 substInstParamsGo n args depth (TCon c cs) =
   Check.bind (Check.traverse (substInstParamsPair n args depth) cs) (\cs2 => OkC (TCon c cs2))
-substInstParamsGo n args depth (TMk c cs) =
-  Check.bind (Check.traverse (substInstParamsPair n args depth) cs) (\cs2 => OkC (TMk c cs2))
 substInstParamsGo n args depth (TCase scrut alts) =
   Check.bind
     (substInstParamsGo n args depth scrut)
@@ -1094,10 +1091,6 @@ substMetaTermGo m rep depth (TApp f a r sp) =
   TApp (substMetaTermGo m rep depth f) (substMetaTermGo m rep depth a) r sp
 substMetaTermGo m rep depth (TCon c args) =
   TCon c (map (\p => (substMetaTermGo m rep depth (firstOf p), secondOf p)) args)
-substMetaTermGo m rep depth (TMk c args) =
-  TMk c (map (\p => (substMetaTermGo m rep depth (firstOf p), secondOf p)) args)
-substMetaTermGo m rep depth (TRecord c args) =
-  TRecord c (map (\p => (substMetaTermGo m rep depth (firstOf p), secondOf p)) args)
 substMetaTermGo m rep depth (TCase s alts) =
   TCase (substMetaTermGo m rep depth s) (map (\alt => substMetaTermAlt m rep depth alt) alts)
 substMetaTermGo m rep depth (TIf c th el) =
@@ -1463,8 +1456,6 @@ injectDictGoFuel fuel defName dName appPos depth t =
           Just (g, args) => rewriteTaggedSpineFuel (fuel - 1) defName dName appPos depth g args
           Nothing => TApp (injectDictGoFuel (fuel - 1) defName dName appPos depth f) (injectDictGoFuel (fuel - 1) defName dName appPos depth a) r sp
       TCon c args => TCon c (map (\p => (injectDictGoFuel (fuel - 1) defName dName appPos depth (firstOf p), secondOf p)) args)
-      TMk c args => TMk c (map (\p => (injectDictGoFuel (fuel - 1) defName dName appPos depth (firstOf p), secondOf p)) args)
-      TRecord name args => TRecord name (map (\p => (injectDictGoFuel (fuel - 1) defName dName appPos depth (firstOf p), secondOf p)) args)
       TCase scrut alts => TCase (injectDictGoFuel (fuel - 1) defName dName appPos depth scrut) (map (\alt => injectAltGoFuel (fuel - 1) defName dName appPos depth alt) alts)
       TIf c th el => TIf (injectDictGoFuel (fuel - 1) defName dName appPos depth c) (injectDictGoFuel (fuel - 1) defName dName appPos depth th) (injectDictGoFuel (fuel - 1) defName dName appPos depth el)
       TVar _ _ _ => t

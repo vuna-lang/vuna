@@ -62,17 +62,20 @@ fixFieldMetas : ArgRigs -> HashMap Int Value -> Int -> List DtFieldMeta -> List 
 fixFieldMetas rigs tbl arity fields = map (\f => fixFieldMeta rigs tbl arity f) fields
 
 fixData : ArgRigs -> HashMap Int Value -> DtData -> DtData
-fixData rigs tbl (DtData n ps ctors kind viaClasses lin isNewtype fields isRec) =
-  DtData
-    n
-    ps
-    (map (fixCtor rigs tbl) ctors)
-    (fixTerm rigs tbl 0 kind)
-    viaClasses
-    lin
-    isNewtype
-    (fixFieldMetas rigs tbl (length ps) fields)
-    isRec
+fixData rigs tbl d =
+  let
+    shape =
+      case d.dtDataShape of
+        DtDataVariants cs => DtDataVariants (map (fixCtor rigs tbl) cs)
+        DtDataNewtype cs => DtDataNewtype (map (fixCtor rigs tbl) cs)
+        DtDataRecord fields c => DtDataRecord (fixFieldMetas rigs tbl (length d.dtDataParams) fields) (fixCtor rigs tbl c)
+  in DtData
+    d.dtDataName
+    d.dtDataParams
+    shape
+    (fixTerm rigs tbl 0 d.dtDataKind)
+    d.dtDataViaClasses
+    d.dtDataLinear
 
 -- 投影签名是闭合的 Pi 链（`{p} -> {d} -> <方法类型>`）；字段类型精化在**全部类参数** binder
 -- 之下（深度 = 类参数个数；单参数类是 1，多参数 class 必须按个数，否则会被误判 free-var），
@@ -492,7 +495,6 @@ termAppSpansFuel fuel t =
       TLam _ _ _ _ body => termAppSpansFuel (fuel - 1) body
       TApp f a _ sp => sp :: append (termAppSpansFuel (fuel - 1) f) (termAppSpansFuel (fuel - 1) a)
       TCon _ args => termAppSpansArgs (fuel - 1) args
-      TMk _ args => termAppSpansArgs (fuel - 1) args
       TCase scrut alts => append (termAppSpansFuel (fuel - 1) scrut) (termAppSpansAlts (fuel - 1) alts)
       TProj base _ _ _ _ => termAppSpansFuel (fuel - 1) base
       TRecUpd base _ _ _ body => append (termAppSpansFuel (fuel - 1) base) (termAppSpansFuel (fuel - 1) body)
@@ -501,7 +503,6 @@ termAppSpansFuel fuel t =
       TBool _ => []
       TIf c t2 el => append (termAppSpansFuel (fuel - 1) c) (append (termAppSpansFuel (fuel - 1) t2) (termAppSpansFuel (fuel - 1) el))
       TFloat _ => []
-      TRecord _ args => termAppSpansArgs (fuel - 1) args
       TNat _ => []
       TProjAt base offset fieldTy => append (termAppSpansFuel (fuel - 1) base) (append (termAppSpansFuel (fuel - 1) offset) (termAppSpansFuel (fuel - 1) fieldTy))
 
@@ -542,10 +543,6 @@ attachTermAppSpans fuel sps t =
         let
           p = attachTermsAppSpans (fuel - 1) sps args
         in (TCon c (firstOf p), secondOf p)
-      TMk c args =>
-        let
-          p = attachTermsAppSpans (fuel - 1) sps args
-        in (TMk c (firstOf p), secondOf p)
       TCase scrut alts =>
         let
           ps = attachTermAppSpans (fuel - 1) sps scrut
@@ -566,10 +563,6 @@ attachTermAppSpans fuel sps t =
           p2 = attachTermAppSpans (fuel - 1) (secondOf p1) t2
           p3 = attachTermAppSpans (fuel - 1) (secondOf p2) el
         in (TIf (firstOf p1) (firstOf p2) (firstOf p3), secondOf p3)
-      TRecord c args =>
-        let
-          p = attachTermsAppSpans (fuel - 1) sps args
-        in (TRecord c (firstOf p), secondOf p)
       TProjAt base offset fieldTy =>
         let
           p1 = attachTermAppSpans (fuel - 1) sps base
@@ -612,7 +605,6 @@ mapTermAppSpansFuel fuel f t =
       TLam n r slot sp body => TLam n r slot (f sp) (mapTermAppSpansFuel (fuel - 1) f body)
       TApp fn a r sp => TApp (mapTermAppSpansFuel (fuel - 1) f fn) (mapTermAppSpansFuel (fuel - 1) f a) r (f sp)
       TCon c args => TCon c (mapTermAppSpansArgs (fuel - 1) f args)
-      TMk c args => TMk c (mapTermAppSpansArgs (fuel - 1) f args)
       TCase scrut alts => TCase (mapTermAppSpansFuel (fuel - 1) f scrut) (mapTermAppSpansAlts (fuel - 1) f alts)
       TProj base c tele idx n => TProj (mapTermAppSpansFuel (fuel - 1) f base) c tele idx n
       TRecUpd base c tele idxs body => TRecUpd (mapTermAppSpansFuel (fuel - 1) f base) c tele idxs (mapTermAppSpansFuel (fuel - 1) f body)
@@ -621,7 +613,6 @@ mapTermAppSpansFuel fuel f t =
       TBool _ => t
       TIf c t2 el => TIf (mapTermAppSpansFuel (fuel - 1) f c) (mapTermAppSpansFuel (fuel - 1) f t2) (mapTermAppSpansFuel (fuel - 1) f el)
       TFloat _ => t
-      TRecord c args => TRecord c (mapTermAppSpansArgs (fuel - 1) f args)
       TNat _ => t
       TProjAt base offset fieldTy => TProjAt (mapTermAppSpansFuel (fuel - 1) f base) (mapTermAppSpansFuel (fuel - 1) f offset) (mapTermAppSpansFuel (fuel - 1) f fieldTy)
 

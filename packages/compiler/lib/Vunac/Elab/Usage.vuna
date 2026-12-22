@@ -205,8 +205,6 @@ checkTerm ec sp env t =
         (checkTerm ec sp env f)
         (\uf => \ec1 => if isRigZero rig then OkC (uf, ec1) else Vunac.Common.Check.step (checkTerm ec1 sp env a) (\ua => \ec2 => OkC (uAdd uf (uScale rig ua), ec2)))
     TCon _c args => checkArgs ec sp env args
-    TMk _c args => checkArgs ec sp env args
-    TRecord _c args => checkArgs ec sp env args
     TProj base _c _tele _i _fi => checkTerm ec sp env base
     TProjAt base offset _fieldTy => Vunac.Common.Check.bind (checkTerm ec sp env base) (\_ => checkTerm ec sp env offset)
     TRecUpd base _c tele _idxs body =>
@@ -336,8 +334,6 @@ capCheckFuel fuel ec sp t allowed =
           LamPlain => capCheckFuel (fuel - 1) ec sp body False
       TApp f a rig _sp => Vunac.Common.Check.bind (capCheckFuel (fuel - 1) ec sp f True) (\_ => if isRigZero rig then capCheckFuel (fuel - 1) ec sp a False else capCheckFuel (fuel - 1) ec sp a (rigIsLinear rig))
       TCon c args => capArgsFuel fuel ec sp c args
-      TMk c args => capArgsFuel fuel ec sp c args
-      TRecord c args => capArgsFuel fuel ec sp c args
       TIf c th el => Vunac.Common.Check.bind (capCheckFuel (fuel - 1) ec sp c True) (\_ => Vunac.Common.Check.bind (capCheckFuel (fuel - 1) ec sp th allowed) (\_ => capCheckFuel (fuel - 1) ec sp el allowed))
       TProj base _c _tele _i _fi => capCheckFuel (fuel - 1) ec sp base True
       TProjAt base offset _fieldTy => Vunac.Common.Check.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp offset True)

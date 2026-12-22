@@ -374,6 +374,8 @@ collectUsedLevelsFuel fuel tps table datas lvl v =
       VCon _ _ => []
       VCase _ _ => []
       VProj _ _ _ _ _ => []
+      VRecUpd _ _ _ _ _ => []
+      VProjAt _ _ _ => []
       VInt _ => []
       VNat _ => []
       VStr _ => []
@@ -511,7 +513,6 @@ collectTermStructNamesFuel fuel stack acc =
         let
           acc1 =
             case t of
-              TMk c _ => addStructName c acc
               TCon c _ => addStructName c acc
               TProj _ c _ _ _ => addStructName c acc
               TRecUpd _ c _ _ _ => addStructName c acc
@@ -568,7 +569,6 @@ collectTermCtorNamesFuel fuel stack acc =
         let
           acc1 =
             case t of
-              TMk c _ => addUniqueName c acc
               TCon c _ => addUniqueName c acc
               TProj _ c _ _ _ => addUniqueName c acc
               TRecUpd _ c _ _ _ => addUniqueName c acc

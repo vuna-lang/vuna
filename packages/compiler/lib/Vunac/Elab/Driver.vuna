@@ -161,8 +161,8 @@ elabEarlyAliasBodies allDecls names globals ec =
 -- 早类型别名签名优先在 data 头之前精化：普通 `T : Type` / `F : Row -> Type` 只依赖
 -- 依赖包与内建名字，提前进 globals 后既能出现在 record 参数域，也能出现在 field 类型。
 -- 若签名依赖同模块 data 族名，则回退到「先 data 头、再别名签名、再 data 体」。
-elabDatasWithSigSplit : List Decl -> List RecordMeta -> List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> Check (List DtData, List (String, Term), Ec, List (String, List Expr, Expr, Span))
-elabDatasWithSigSplit allDecls records sigs startGlobals startEc =
+elabDatasWithSigSplit : List Decl -> List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> Check (List DtData, List (String, Term), Ec, List (String, List Expr, Expr, Span))
+elabDatasWithSigSplit allDecls sigs startGlobals startEc =
   let
     dataDecls = collectDataDecls allDecls []
     split = partitionEarlyTypeSigs sigs
@@ -180,7 +180,7 @@ elabDatasWithSigSplit allDecls records sigs startGlobals startEc =
                  (heads, globalsH, ecH) =>
                    Vunac.Common.Check.bind (elabEarlyAliasBodies allDecls earlyNames globalsH ecH) (
                      \ecHB =>
-                       Vunac.Common.Check.bind (elabDataBodies dataDecls heads globalsH ecHB [] records) (
+                       Vunac.Common.Check.bind (elabDataBodies dataDecls heads globalsH ecHB []) (
                          \pb =>
                            case pb of
                              (datas, globals0, ec0) =>
@@ -203,7 +203,7 @@ elabDatasWithSigSplit allDecls records sigs startGlobals startEc =
                                ecE2 = ecSetGlobalsComplete ecE False
                              in Vunac.Common.Check.bind (elabEarlyAliasBodies allDecls earlyNames globalsE ecE2) (
                                  \ecEB =>
-                                   Vunac.Common.Check.bind (elabDataBodies dataDecls heads globalsE ecEB [] records) (
+                                   Vunac.Common.Check.bind (elabDataBodies dataDecls heads globalsE ecEB []) (
                                        \pb =>
                                          case pb of
                                            (datas, globals0, ec0) =>
@@ -463,9 +463,8 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
               OkC _ => elabBodies recover rest globals doneDefs acc ec
               ErrC e => resumeBodies recover rest globals doneDefs acc ec e
           Just tyTerm => elabBodies recover rest globals doneDefs (DtAxiom name tyTerm (Just (nodeRefSpan sp)) :: acc) ec
-    DData _ _ _ _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DFamily _ _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DSig _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
-    DRecord _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DClass _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DInstance _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     -- `effect` 必须由 Loader 展开；走到精化说明模块构造漏了展开。
@@ -518,10 +517,9 @@ axiomSpanPairs [] = []
 axiomSpanPairs (d :: rest) =
   case d of
     DAxiom n _ty _ sp => (n, nodeRefSpan sp) :: axiomSpanPairs rest
-    DData _ _ _ _ _ _ _ _ _ _ _ => axiomSpanPairs rest
+    DFamily _ _ _ _ _ _ _ _ _ => axiomSpanPairs rest
     DSig _ _ _ _ => axiomSpanPairs rest
     DFun _ _ _ _ => axiomSpanPairs rest
-    DRecord _ _ _ _ _ _ _ _ => axiomSpanPairs rest
     DClass _ _ _ _ _ => axiomSpanPairs rest
     DInstance _ _ _ _ => axiomSpanPairs rest
     DEffect _ _ _ _ => axiomSpanPairs rest
@@ -539,10 +537,9 @@ axiomSpanOf name [] = Nothing
 axiomSpanOf name (d :: rest) =
   case d of
     DAxiom n _ty _ sp => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
-    DData _ _ _ _ _ _ _ _ _ _ _ => axiomSpanOf name rest
+    DFamily _ _ _ _ _ _ _ _ _ => axiomSpanOf name rest
     DSig _ _ _ _ => axiomSpanOf name rest
     DFun _ _ _ _ => axiomSpanOf name rest
-    DRecord _ _ _ _ _ _ _ _ => axiomSpanOf name rest
     DClass _ _ _ _ _ => axiomSpanOf name rest
     DInstance _ _ _ _ => axiomSpanOf name rest
     DEffect _ _ _ _ => axiomSpanOf name rest
@@ -583,7 +580,6 @@ renderReplTerm fuel ctors t =
       TVar _ _ _ => showTerm t
       TType _ => showTerm t
       TPi _ _ _ _ _ _ => showTerm t
-      TMk _ _ => showTerm t
       TCase _ _ => showTerm t
       TProj _ _ _ _ _ => showTerm t
       TProjAt _ _ _ => showTerm t
@@ -594,7 +590,6 @@ renderReplTerm fuel ctors t =
       TBool _ => showTerm t
       TIf _ _ _ => showTerm t
       TFloat _ => showTerm t
-      TRecord _ _ => showTerm t
 
 -- 中性应用：头是全局定义时显示短名 + 实参（`Zero`、`f 1`）；其它回退 showTerm。
 renderReplApp : Int -> List DtCtor -> Term -> String
@@ -887,9 +882,7 @@ dtEvalExprInInfoCore prog expr =
 export elabProgramFull : List Decl -> Check DtProgram
 elabProgramFull decls =
   Vunac.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls decls)) (
-      \p =>
-        case p of
-          (records, ds) => Vunac.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (\ds2 => elabProgramGoWith ecEmpty builtinGlobals records ds2)
+      \ds => Vunac.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (\ds2 => elabProgramGoWith ecEmpty builtinGlobals ds2)
     )
 
 -- 单遍逐定义恢复：返回收集到的错误（源序）。空列表 = 通过。
@@ -899,28 +892,26 @@ elabProgramFull decls =
 export elabProgramErrors : List Decl -> Check (List Diagnostic)
 elabProgramErrors decls =
   Vunac.Common.Check.bind (prepareDecls decls) (
-      \p =>
-        case p of
-          (records, ds) =>
-            Vunac.Common.Check.bind (expandDerivings ds) (
-                \ds2 =>
-                  Vunac.Common.Check.bind (elabProgramCoreWithAux True ecEmpty builtinGlobals records ds2) (
-                      \core =>
-                        let
-                          -- 源序：`--max-errors` 取「最早 N 条」；发射侧按新→旧打印（`emitDiagRevSeq`）。
-                          errs = reverse (ecErrors core.coreEc)
-                        in if nonEmpty errs then
-                          OkC errs
-                        else
-                          case finishCore [] ds2 Nothing core of
-                            ErrC d => OkC [d]
-                            OkC _ => OkC []
-                    )
-              )
+      \ds =>
+        Vunac.Common.Check.bind (expandDerivings ds) (
+            \ds2 =>
+              Vunac.Common.Check.bind (elabProgramCoreWithAux True ecEmpty builtinGlobals ds2) (
+                  \core =>
+                    let
+                      -- 源序：`--max-errors` 取「最早 N 条」；发射侧按新→旧打印（`emitDiagRevSeq`）。
+                      errs = reverse (ecErrors core.coreEc)
+                    in if nonEmpty errs then
+                      OkC errs
+                    else
+                      case finishCore [] ds2 Nothing core of
+                        ErrC d => OkC [d]
+                        OkC _ => OkC []
+                )
+          )
     )
 
 export elabProgramGo : List Decl -> Check DtProgram
-elabProgramGo decls = elabProgramGoWith ecEmpty builtinGlobals [] decls
+elabProgramGo decls = elabProgramGoWith ecEmpty builtinGlobals decls
 
 -- 接口摘要路径的完整入口：与 elabProgramFull 同一条前置降级链（record / deriving），
 -- 但起始 Ec / globals 由依赖摘要注入。
@@ -933,24 +924,21 @@ elabProgramFullWith startEc startGlobals decls =
 export elabProgramFullWithAux : Ec -> List (String, Term) -> List Decl -> List Decl -> Check DtProgram
 elabProgramFullWithAux startEc startGlobals termAux decls =
   Vunac.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDeclsWith termAux decls)) (
-      \p =>
-        case p of
-          (records, ds) =>
-            Vunac.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (
-                \ds2 =>
-                  Vunac.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls termAux)) (
-                      \ap =>
-                        case ap of
-                          (_, ads) => Vunac.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ads)) (\ads2 => elabProgramGoWithAux startEc startGlobals records Nothing ads2 ds2)
-                    )
-              )
+      \ds =>
+        Vunac.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ds)) (
+            \ds2 =>
+              Vunac.Common.Check.bind (obsCheck "vuna.elab.prepare" (\_ => prepareDecls termAux)) (
+                  \ads =>
+                    Vunac.Common.Check.bind (obsCheck "vuna.elab.deriving" (\_ => expandDerivings ads)) (\ads2 => elabProgramGoWithAux startEc startGlobals Nothing ads2 ds2)
+                )
+          )
     )
 
 -- 接口摘要第一步：起始状态（依赖包的签名 globals + Ec 摘要）参数化，供
 -- 「只精化本包 decls、复用依赖包摘要」的调用方注入。行为与 elabProgramGo 完全一致。
-export elabProgramGoWith : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check DtProgram
-elabProgramGoWith startEc startGlobals records decls =
-  elabProgramGoWithAux startEc startGlobals records Nothing [] decls
+export elabProgramGoWith : Ec -> List (String, Term) -> List Decl -> Check DtProgram
+elabProgramGoWith startEc startGlobals decls =
+  elabProgramGoWithAux startEc startGlobals Nothing [] decls
 
 -- 精化到「定义体 + 实例体」完成的状态。收尾校验（未解洞/用量/终止性）与工具查询
 -- （洞目标）都从这里分叉：未解洞只让 strict 收尾失败；`goalsOfProgramTolerant` 仍可读 goals。
@@ -962,15 +950,15 @@ newtype ElabCore where
   coreGlobals : List (String, Term)
   coreProjSpans : List (String, Span)
 
-elabProgramCoreWithAux : Bool -> Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check ElabCore
-elabProgramCoreWithAux recover startEc startGlobals records decls =
-  Vunac.Common.Check.bind (obsCheck "vuna.elab.metrics" (\_ => checkMetrics records decls)) (
+elabProgramCoreWithAux : Bool -> Ec -> List (String, Term) -> List Decl -> Check ElabCore
+elabProgramCoreWithAux recover startEc startGlobals decls =
+  Vunac.Common.Check.bind (obsCheck "vuna.elab.metrics" (\_ => checkMetrics decls)) (
       \_ =>
         Vunac.Common.Check.bind (obsCheck "vuna.elab.collectsigs" (\_ => collectSigs decls)) (
             \sigs =>
               let
                 _ = log! "info" "collectSigs-done"
-              in Vunac.Common.Check.bind (obsCheck "vuna.elab.datas" (\_ => elabDatasWithSigSplit decls records sigs startGlobals startEc)) (
+              in Vunac.Common.Check.bind (obsCheck "vuna.elab.datas" (\_ => elabDatasWithSigSplit decls sigs startGlobals startEc)) (
                   \pd =>
                     case pd of
                       (datas, globals0, ec0, lateSigs) =>
@@ -1396,10 +1384,10 @@ finishCore termAux decls entryMain core =
                   )
             )
 
-export elabProgramGoWithAux : Ec -> List (String, Term) -> List RecordMeta -> Maybe String -> List Decl -> List Decl -> Check DtProgram
-elabProgramGoWithAux startEc startGlobals records entryMain termAux decls =
+export elabProgramGoWithAux : Ec -> List (String, Term) -> Maybe String -> List Decl -> List Decl -> Check DtProgram
+elabProgramGoWithAux startEc startGlobals entryMain termAux decls =
   Vunac.Common.Check.bind
-    (elabProgramCoreWithAux False startEc startGlobals records decls)
+    (elabProgramCoreWithAux False startEc startGlobals decls)
     (\core => obsCheck "vuna.elab.tail" (\_ => finishCore termAux decls entryMain core))
 
 -- 用当前解重新 zonk 定义体（延迟字典元变量 → 实例项）；axiom 无体，原样保留。
@@ -1483,8 +1471,6 @@ termHasMeta m (TLam n rig slot _ body) =
   in tys || termHasMeta m body
 termHasMeta m (TApp f a rig _sp) = termHasMeta m f || termHasMeta m a
 termHasMeta m (TCon c args) = anyArgHasMeta m args
-termHasMeta m (TMk c args) = anyArgHasMeta m args
-termHasMeta m (TRecord c args) = anyArgHasMeta m args
 termHasMeta m (TProj base c tele i fi) = termHasMeta m base
 termHasMeta m (TProjAt base offset fieldTy) = termHasMeta m base || termHasMeta m offset || termHasMeta m fieldTy
 termHasMeta m (TRecUpd base c tele idxs body) = termHasMeta m base || termHasMeta m body
@@ -1522,8 +1508,6 @@ termHasAnyMeta (TLam n rig slot _ body) =
   in tys || termHasAnyMeta body
 termHasAnyMeta (TApp f a rig _sp) = termHasAnyMeta f || termHasAnyMeta a
 termHasAnyMeta (TCon c args) = anyArgHasAnyMeta args
-termHasAnyMeta (TMk c args) = anyArgHasAnyMeta args
-termHasAnyMeta (TRecord c args) = anyArgHasAnyMeta args
 termHasAnyMeta (TProj base c tele i fi) = termHasAnyMeta base
 termHasAnyMeta (TProjAt base offset fieldTy) = termHasAnyMeta base || termHasAnyMeta offset || termHasAnyMeta fieldTy
 termHasAnyMeta (TRecUpd base c tele idxs body) = termHasAnyMeta base || termHasAnyMeta body
@@ -1648,9 +1632,7 @@ goalsOfProgram decls =
 export elabOfProgramTolerant : List Decl -> Check DtElabInfo
 elabOfProgramTolerant decls =
   Vunac.Common.Check.bind (prepareDecls decls) (
-      \p =>
-        case p of
-          (records, ds) => Vunac.Common.Check.bind (expandDerivings ds) (\ds2 => Vunac.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals ecEmpty True) builtinGlobals records ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
+      \ds => Vunac.Common.Check.bind (expandDerivings ds) (\ds2 => Vunac.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals ecEmpty True) builtinGlobals ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
 export goalsOfProgramTolerant : List Decl -> Check (List DtGoalInfo)
@@ -1661,14 +1643,12 @@ goalsOfProgramTolerant decls =
 -- 依赖包与干净同包模块的产物预置进去），只对 `decls` 做容错精化并取洞目标。
 -- 与 `elabOfProgramTolerant` 的差别只有环境来源，语义一致（未解洞不报错）。
 -- | 注入起始环境的容错精化入口（增量路径预置依赖接口与干净模块）。
-export elabInfoWithPrepared : Ec -> List (String, Term) -> List RecordMeta -> List Decl -> Check DtElabInfo
-elabInfoWithPrepared startEc startGlobals termRecords decls =
+export elabInfoWithPrepared : Ec -> List (String, Term) -> List Decl -> Check DtElabInfo
+elabInfoWithPrepared startEc startGlobals decls =
   Vunac.Common.Check.bind
-    (prepareDeclsWithRecords termRecords decls)
+    (prepareDecls decls)
     (
-      \p =>
-        case p of
-          (records, ds) => Vunac.Common.Check.bind (expandDerivings ds) (\ds2 => Vunac.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals startEc True) startGlobals records ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
+      \ds => Vunac.Common.Check.bind (expandDerivings ds) (\ds2 => Vunac.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals startEc True) startGlobals ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
 export elabProgram : List Decl -> Check (List DtData, List DtDef)

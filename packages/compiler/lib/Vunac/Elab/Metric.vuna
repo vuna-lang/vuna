@@ -1,55 +1,48 @@
 -- Vunac.Elab.Metric：`metric` 子句的语义校验。
 --
 -- 子句挂在 data / record / newtype / axiom 上：`field` / `sum` 的字段必须真实存在于 record，
--- `opaque` 只允许落在类型层 axiom 上。
+-- `opaque` 只允许落在类型层 axiom 上。字段唯一来源是统一族声明的 `FamilyRecord`。
 
 import Base
 import Vunac.Common.Check
 import Vunac.Common.ErrorCatalog
 import Vunac.Frontend.Ast
-import Vunac.Elab.Records
 
 -- | 校验一个模块的全部 `metric` 子句；返回校验通过的条数（观测计数用）。
-export checkMetrics : List RecordMeta -> List Decl -> Check Int
-checkMetrics records decls = checkMetricsGo decls records 0
+export checkMetrics : List Decl -> Check Int
+checkMetrics decls = checkMetricsGo decls 0
 
-checkMetricsGo : List Decl -> List RecordMeta -> Int -> Check Int
-checkMetricsGo [] _records n = OkC n
-checkMetricsGo (decl :: rest) records n =
+checkMetricsGo : List Decl -> Int -> Check Int
+checkMetricsGo [] n = OkC n
+checkMetricsGo (decl :: rest) n =
   case metricOwner decl of
-    Nothing => checkMetricsGo rest records n
+    Nothing => checkMetricsGo rest n
     Just name =>
       case declMetric decl of
-        Nothing => checkMetricsGo rest records n
-        Just kind => checkOne decl name kind (nodeRefSpan (declRef decl)) rest records n
+        Nothing => checkMetricsGo rest n
+        Just kind => checkOne decl name kind (nodeRefSpan (declRef decl)) rest n
 
 -- | 单条 `metric` 的语义检查：按宿主声明种类分派。
-checkOne : Decl -> String -> MetricKind -> Span -> List Decl -> List RecordMeta -> Int -> Check Int
-checkOne (DRecord _ _ _ _ _ _ _ _) name kind sp rest records n =
-  case recordOfName name records of
-    Just rm =>
-      case missingMetricField kind rm of
-        Nothing => checkMetricsGo rest records (n + 1)
-        Just bad => tcErr2 sp (MetricBadField name bad) name bad
-    Nothing =>
-      case fieldOnNonRecord kind of
-        Nothing => checkMetricsGo rest records (n + 1)
-        Just bad => tcErr2 sp (MetricBadField name bad) name bad
-checkOne (DAxiom _ _ _ _) name kind sp rest records n =
+checkOne : Decl -> String -> MetricKind -> Span -> List Decl -> Int -> Check Int
+checkOne (DFamily _ _ _ (FamilyRecord fields) _ _ _ _ _) name kind sp rest n =
+  let
+    names = map fieldName fields
+  in case missingMetricField kind names of
+       Nothing => checkMetricsGo rest (n + 1)
+       Just bad => tcErr2 sp (MetricBadField name bad) name bad
+checkOne (DAxiom _ _ _ _) name kind sp rest n =
   if kindIsOpaque kind then
-    checkMetricsGo rest records (n + 1)
+    checkMetricsGo rest (n + 1)
   else
     tcErr1 sp (MetricMisplaced name) name
-checkOne _decl name kind sp rest records n =
+checkOne _decl name kind sp rest n =
   case fieldOnNonRecord kind of
-    Nothing => checkMetricsGo rest records (n + 1)
+    Nothing => checkMetricsGo rest (n + 1)
     Just bad => tcErr2 sp (MetricBadField name bad) name bad
 
 -- | `metric` 子句的宿主类型名（`data` / `record` / `axiom`）。
 metricOwner : Decl -> Maybe String
-metricOwner (DData name _params _kind _ctors _derivings _viaField _dataKind _style _lin _metric _sp) =
-  Just name
-metricOwner (DRecord name _params _fields _derivings _viaField _lin _metric _sp) = Just name
+metricOwner (DFamily name _params _kind _form _derivings _viaField _lin _metric _sp) = Just name
 metricOwner (DAxiom name _ty _metric _sp) = Just name
 metricOwner _ = Nothing
 
@@ -58,17 +51,14 @@ kindIsOpaque MetricOpaque = True
 kindIsOpaque _ = False
 
 -- | `field` / `sum` 在 record 上：第一个不存在的字段。
-missingMetricField : MetricKind -> RecordMeta -> Maybe String
-missingMetricField (MetricField f) rm = if recordHasField f rm then Nothing else Just f
-missingMetricField (MetricSum fs) rm = firstMissingSum fs rm
-missingMetricField _ _rm = Nothing
+missingMetricField : MetricKind -> List String -> Maybe String
+missingMetricField (MetricField f) names = if memName f names then Nothing else Just f
+missingMetricField (MetricSum fs) names = firstMissingSum fs names
+missingMetricField _ _names = Nothing
 
-firstMissingSum : List String -> RecordMeta -> Maybe String
-firstMissingSum [] _rm = Nothing
-firstMissingSum (f :: rest) rm = if recordHasField f rm then firstMissingSum rest rm else Just f
-
-recordHasField : String -> RecordMeta -> Bool
-recordHasField f rm = memName f (map recordFieldName rm.recordMetaFields)
+firstMissingSum : List String -> List String -> Maybe String
+firstMissingSum [] _names = Nothing
+firstMissingSum (f :: rest) names = if memName f names then firstMissingSum rest names else Just f
 
 -- | `field` / `sum` 落在非 record 上：第一个字段就是坏字段（data/newtype 没有命名字段表）。
 fieldOnNonRecord : MetricKind -> Maybe String
@@ -76,8 +66,3 @@ fieldOnNonRecord (MetricField f) = Just f
 fieldOnNonRecord (MetricSum []) = Just ""
 fieldOnNonRecord (MetricSum (f :: _rest)) = Just f
 fieldOnNonRecord _ = Nothing
-
-recordOfName : String -> List RecordMeta -> Maybe RecordMeta
-recordOfName _name [] = Nothing
-recordOfName name (rm :: rest) =
-  if rm.recordMetaName == name then Just rm else recordOfName name rest

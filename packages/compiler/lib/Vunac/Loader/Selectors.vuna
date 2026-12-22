@@ -58,10 +58,13 @@ selectorRecords : List Decl -> List SelectorRecord
 selectorRecords [] = []
 selectorRecords (d :: rest) =
   case d of
-    DRecord name params fields derivings _viaField lin _ ref =>
-      (::)
-        (SelectorRecord name params fields (memName selectorDerivingName derivings) lin ref)
-        (selectorRecords rest)
+    DFamily name params _kind form derivings _viaField lin _mkind ref =>
+      case form of
+        FamilyRecord fields =>
+          (::)
+            (SelectorRecord name params fields (memName selectorDerivingName derivings) lin ref)
+            (selectorRecords rest)
+        FamilyVariants _ _ _ => selectorRecords rest
     _ => selectorRecords rest
 
 -- | `data` 声明不接受 `deriving (Selectors)`（选择器只对 record 有意义）。
@@ -69,11 +72,14 @@ checkDataSelectors : List Decl -> Check Int
 checkDataSelectors [] = OkC 0
 checkDataSelectors (d :: rest) =
   case d of
-    DData name _params _kind _ctors derivings _viaField _dataKind _style _lin _ ref =>
-      if memName selectorDerivingName derivings then
-        rnAt1 (nodeRefSpan ref) (SelectorNotRecord name) name
-      else
-        checkDataSelectors rest
+    DFamily name _params _kind form derivings _viaField _lin _mkind ref =>
+      case form of
+        FamilyRecord _ => checkDataSelectors rest
+        FamilyVariants _ _ _ =>
+          if memName selectorDerivingName derivings then
+            rnAt1 (nodeRefSpan ref) (SelectorNotRecord name) name
+          else
+            checkDataSelectors rest
     _ => checkDataSelectors rest
 
 -- | 顶层声明名（值命名空间）：与选择器同名时报错。
@@ -86,9 +92,10 @@ declTopNames (DSig name ctx ty ref) = [name]
 declTopNames (DFun name pats body ref) = [name]
 declTopNames (DAxiom name ty _ ref) = [name]
 declTopNames (DClass name params supers methods ref) = name :: classMethodNames methods
-declTopNames (DRecord name params fields derivings viaField lin _ ref) = [name]
-declTopNames (DData name params kind ctors derivings viaField dataKind style lin _ ref) =
-  name :: ctorNames ctors
+declTopNames (DFamily name _params _kind form _derivings _viaField _lin _mkind _ref) =
+  case form of
+    FamilyVariants _ ctors _ => name :: ctorNames ctors
+    FamilyRecord _ => [name]
 declTopNames (DInstance ctx head methods ref) = []
 declTopNames (DEffect ename _params ops _ref) =
   effectFamilyName ename

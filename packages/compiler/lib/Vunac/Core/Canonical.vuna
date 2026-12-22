@@ -84,7 +84,6 @@ encTerm (TPi n i r row d c) acc =
 encTerm (TLam n r _ _ b) acc = encTag 5 $ encStr n $ encRig r $ encTerm b acc
 encTerm (TApp f a r _sp) acc = encTag 6 $ encTerm f $ encTerm a $ encRig r acc
 encTerm (TCon c args) acc = encTag 7 $ encStr c $ encArgs args acc
-encTerm (TMk c args) acc = encTag 8 $ encStr c $ encArgs args acc
 encTerm (TCase s alts) acc = encTag 9 $ encTerm s $ encAlts alts acc
 encTerm (TProj b c tele idx n) acc =
   encTag 10 $ encTerm b $ encStr c $ encBinders tele $ encInt idx $ encInt n acc
@@ -95,7 +94,6 @@ encTerm (TStr s) acc = encTag 13 (encStr s acc)
 encTerm (TBool b) acc = encTag 14 (encBool b acc)
 encTerm (TIf c t e) acc = encTag 15 $ encTerm c $ encTerm t $ encTerm e acc
 encTerm (TFloat f) acc = encTag 16 (encStr f acc)
-encTerm (TRecord c args) acc = encTag 17 $ encStr c $ encArgs args acc
 encTerm (TNat n) acc = encTag 18 (encInt n acc)
 encTerm (TProjAt base offset fieldTy) acc = encTag 19 $ encTerm base $ encTerm offset $ encTerm fieldTy acc
 
@@ -240,13 +238,6 @@ decTerm fuel bytes =
                 case decList decArg (fuel - 1) b2 of
                   Nothing => Nothing
                   Just (args, b3) => Just (TCon c args, b3)
-          8 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (c, b2) =>
-                case decList decArg (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (args, b3) => Just (TMk c args, b3)
           9 =>
             case decTerm (fuel - 1) b1 of
               Nothing => Nothing
@@ -312,13 +303,6 @@ decTerm fuel bytes =
             case decStr (fuel - 1) b1 of
               Nothing => Nothing
               Just (f, b2) => Just (TFloat f, b2)
-          17 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (c, b2) =>
-                case decList decArg (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (args, b3) => Just (TRecord c args, b3)
           18 =>
             case decInt (fuel - 1) b1 of
               Nothing => Nothing
