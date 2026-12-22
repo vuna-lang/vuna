@@ -1938,6 +1938,8 @@ ivarBound env (ILinFun a b) = ivarBound env a && ivarBound env b
 ivarBound env (IVar n) = memName n env
 ivarBound env (IPi n body) = ivarBound (n :: env) body
 ivarBound env (IPiNat n body) = ivarBound (n :: env) body
+ivarBound env (IPiRow n body) = ivarBound (n :: env) body
+ivarBound env (IActionRow rowName elem) = memName rowName env && ivarBound env elem
 
 intrinsicWithUnboundIvar : List Intrinsic -> List String
 intrinsicWithUnboundIvar is =

@@ -139,6 +139,19 @@ ityToTermEnv env (IPi name body) =
   TPi name True Rig0 emptyRowTerm (TType levelZero) (ityToTermEnv (name :: env) body)
 ityToTermEnv env (IPiNat name body) =
   TPi name True Rig0 emptyRowTerm (TGlobal natTypeName) (ityToTermEnv (name :: env) body)
+ityToTermEnv env (IPiRow name body) =
+  TPi name True Rig0 emptyRowTerm (TGlobal effRowFamilyName) (ityToTermEnv (name :: env) body)
+ityToTermEnv env (IActionRow rowName elem) =
+  case indexOfName rowName env of
+    Just i =>
+      TPi
+        "_"
+        False
+        RigOmega
+        (TVar rowName i spanEmpty)
+        (TGlobal unitTypeName)
+        (ityToTermEnv ("_" :: env) elem)
+    Nothing => TGlobal rowName
 
 -- ---------------------------------------------------------------
 -- 内建 globals / 名字名单
