@@ -20,7 +20,7 @@ import Vunac.Frontend.Packages.Pkg
 import Vunac.Frontend.Packages.Content
 import Vunac.Frontend.Packages.StateDir
 import Vunac.Driver.Dt.Check
-import Vunac.Driver.Dt.Load
+export import Vunac.Driver.Dt.Load (CheckTarget(..))
 import Vunac.Driver.Graph
 import Vunac.Driver.Cache
 import Vunac.Driver.Owner
@@ -156,29 +156,27 @@ checkPackageInMemo memo release wantWarnings scopes pkg =
             _ = memoSummaryLogEff memo
           in r
 
--- 本包的库面：有 `[export]` 时就是导出名单；没有 `[export]` 的入口包把 `lib/` 全部模块
--- 当作库面（否则默认 `--lib` 会静默跳过这些模块，依赖方也拿不到接口）。
+-- | 在一个包上下文里按显式目标列表检查（共享调用方 memo；elab 文件规划用）。
+export checkTargetsInMemo : {r : Row} -> MutRef UnitMemo -> Bool -> PackageContext -> List CheckTarget ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic))
+checkTargetsInMemo memo wantWarnings ctx targets =
+  let raw = rawClosureModsEff ctx
+  in checkTargetList memo raw 64 wantWarnings ctx targets
+
+-- 本包模块面只由源码决定，与 `[export].modules` 无关。
 isOwnLibMod : Package -> ClosureMod -> Bool
 isOwnLibMod pkg m = m.cmPkg == packageName pkg && startsWith "${packageDir pkg}/lib/" m.cmPath
 
+isOwnAppMod : Package -> ClosureMod -> Bool
+isOwnAppMod pkg m = m.cmPkg == packageName pkg && startsWith "${packageDir pkg}/apps/" m.cmPath
+
 ownLibModuleNames : List ClosureMod -> Package -> List String
-ownLibModuleNames raw pkg =
-  case packageExports pkg of
-    Just names => names
-    Nothing => map cmName (filter (isOwnLibMod pkg) raw)
+ownLibModuleNames raw pkg = map cmName (filter (isOwnLibMod pkg) raw)
 
--- 两个检查面的结果合并：成功诊断相加；任一面失败就保留首个失败（与旧 check 的第一错
--- 语义一致，不把入口闭包与库面的重复错误叠出来）。
-combineCheckResults : Check (List Diagnostic) -> Check (List Diagnostic) -> Check (List Diagnostic)
-combineCheckResults (OkC a) (OkC b) = OkC (append a b)
-combineCheckResults (ErrC e) (OkC _) = ErrC e
-combineCheckResults (OkC _) (ErrC e) = ErrC e
-combineCheckResults (ErrC e1) (ErrC _) = ErrC e1
+ownAppModuleNames : List ClosureMod -> Package -> List String
+ownAppModuleNames raw pkg = map cmName (filter (isOwnAppMod pkg) raw)
 
--- 依赖递归构建的深度预算：包依赖图是 DAG，正常输入远小于 64；耗尽即停止递归并回退。
-dropSecondOk : Check (List Diagnostic, b) -> Check (List Diagnostic)
-dropSecondOk (OkC (ds, _)) = OkC ds
-dropSecondOk (ErrC e) = ErrC e
+appEntryTarget : AppEntry -> CheckTarget
+appEntryTarget e = TargetEntry e.appEntryPath
 
 checkPackageAt : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> Int -> Bool -> CheckScopes -> Package ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic))
 checkPackageAt memo ctx raw fuel wantWarnings scopes pkg =
@@ -187,65 +185,59 @@ checkPackageAt memo ctx raw fuel wantWarnings scopes pkg =
   in case entriesR of
       ErrC e => pure (ErrC e)
       OkC entries =>
-        if length entries > 0 then
-          let
-            selected = filterAppEntries scopes.csAppName entries
-            targets = map (appTargetOf scopes) selected
-            appR = if scopes.csApp then checkAllTargets memo raw fuel wantWarnings ctx targets else (OkC ([], []))
-          in if not scopes.csLib then
-              pure (dropSecondOk appR)
-            else
+        let
+          selectedEntries = filterAppEntries scopes.csAppName entries
+          allEntryNames = map appEntryModule entries
+          libNames = ownLibModuleNames raw pkg
+          appModuleNames =
+            filter (\n => not (memName n allEntryNames)) (ownAppModuleNames raw pkg)
+          libTarget =
+            if scopes.csLib && length libNames > 0 then Just (TargetModules libNames) else Nothing
+          appModuleTarget =
+            if scopes.csApp && length appModuleNames > 0 then Just (TargetAppModules appModuleNames) else Nothing
+          entryTargets =
+            if scopes.csApp then map appEntryTarget selectedEntries else []
+        in checkPackageTargets memo raw fuel wantWarnings ctx libTarget appModuleTarget entryTargets
+
+-- | 包的三个检查面按「库模块 → app 模块 → 入口」顺序执行，共享同一 memo。
+checkPackageTargets : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> Maybe CheckTarget -> Maybe CheckTarget -> List CheckTarget ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic))
+checkPackageTargets memo raw fuel wantWarnings ctx libTarget appModuleTarget entryTargets =
+  let
+    libR = checkMaybeTarget memo raw fuel wantWarnings ctx libTarget
+  in case libR of
+      ErrC e => pure (ErrC e)
+      OkC libDs =>
+        let
+          appModR = checkMaybeTarget memo raw fuel wantWarnings ctx appModuleTarget
+        in case appModR of
+            ErrC e => pure (ErrC e)
+            OkC appModDs =>
               let
-                names = ownLibModuleNames raw pkg
-                written =
-                  case appR of
-                    OkC (_, ws) => ws
-                    ErrC _ => []
-              in if length names == 0 then
-                pure (dropSecondOk appR)
-              else
-                let
-                  full = elabFullRequested
-                in let
-                    covered = scopes.csApp && allNamesIn names written
-                  in if not full && covered then
-                    let
-                        _ = log! "debug" "check-lib-skip covered=${length names}"
-                      in pure (dropSecondOk appR)
-                  else
-                    let
-                      libR = checkUncachedAt memo raw fuel wantWarnings ctx (TargetModules names)
-                    in (combineCheckResults (dropSecondOk appR) (dropSecondOk libR))
-        else
-          case packageExports pkg of
-            Nothing => if scopes.csLib then pure $ pkgAt1 "${packageDir pkg}/vuna.toml" 1 (LibraryWithoutEntry (packageName pkg)) $ packageName pkg else pure (OkC [])
-            Just names =>
-              if not scopes.csLib then
-                pure (OkC [])
-              else
-                let
-                  libR = checkUncachedAt memo raw fuel wantWarnings ctx (TargetModules names)
-                in (dropSecondOk libR)
+                entryR = checkTargetList memo raw fuel wantWarnings ctx entryTargets
+              in case entryR of
+                  ErrC e => pure (ErrC e)
+                  OkC entryDs => pure (OkC (append libDs (append appModDs entryDs)))
 
--- | app 入口的检查目标：带库面时并入 `[export]`，否则只看入口面。
-appTargetOf : CheckScopes -> AppEntry -> CheckTarget
-appTargetOf scopes app =
-  if scopes.csLib then TargetEntry app.appEntryPath else TargetEntryNoExports app.appEntryPath
+checkMaybeTarget : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> Maybe CheckTarget ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic))
+checkMaybeTarget _ _ _ _ _ Nothing = pure (OkC [])
+checkMaybeTarget memo raw fuel wantWarnings ctx (Just target) =
+  case checkUncachedAt memo raw fuel wantWarnings ctx target of
+    ErrC e => pure (ErrC e)
+    OkC (ds, _written) => pure (OkC ds)
 
--- 入口面逐 app 检查：任一失败保留首个失败，成功后合并 warning 与写回模块集。
-checkAllTargets : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List CheckTarget ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, List String))
-checkAllTargets _ _ _ _ _ [] = pure (OkC ([], []))
-checkAllTargets memo raw fuel wantWarnings ctx (target :: rest) =
+checkTargetList : {r : Row} -> MutRef UnitMemo -> List ClosureMod -> Int -> Bool -> PackageContext -> List CheckTarget ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic))
+checkTargetList _ _ _ _ _ [] = pure (OkC [])
+checkTargetList memo raw fuel wantWarnings ctx (target :: rest) =
   let
     r = checkUncachedAt memo raw fuel wantWarnings ctx target
   in case r of
       ErrC e => pure (ErrC e)
-      OkC (warns, written) =>
+      OkC (ds, _written) =>
         let
-          r2 = checkAllTargets memo raw fuel wantWarnings ctx rest
+          r2 = checkTargetList memo raw fuel wantWarnings ctx rest
         in case r2 of
             ErrC e => pure (ErrC e)
-            OkC (warns2, written2) => pure (OkC (append warns warns2, append written written2))
+            OkC more => pure (OkC (append ds more))
 
 -- 逐级创建目录（`--out a/b` 的父目录可能不存在）。
 --
@@ -868,7 +860,7 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
       else
           let
             parts = summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target
-          in checkAndShadowWithCleanPackage memo ctx (Just mods) (firstOf parts) (\_ => pure (secondOf parts))
+          in checkAndShadowWithCleanPackage memo ctx target (Just mods) (firstOf parts) (\_ => pure (secondOf parts))
     _ = case r of
       OkC (_, _, units) => memoReleaseCheckedEff memo ctx mods units
       ErrC _ => pure ()
@@ -957,7 +949,7 @@ fullCheckTarget memo raw ctx target =
     _ = log! "debug" "cache-path=full"
   in let
     mods = shadowClosureMods raw ctx
-  in checkAndShadowWithCleanPackage memo ctx mods [] (\_ => dtCheckTargetParts ctx target)
+  in checkAndShadowWithCleanPackage memo ctx target mods [] (\_ => dtCheckTargetParts ctx target)
 
 -- `VUNA_ELAB_FULL=1`：强制全量精化（接口摘要路径的排障开关；默认关闭）。
 elabFullRequested : {r : Row} ->{EnvOp | r} Bool
@@ -1113,12 +1105,11 @@ modNameIn names m = memName m.cmName names
 export ownCleanModulesWith : {r : Row} -> PackageContext -> List ClosureMod ->{FsOp, EnvOp, ProcessOp | r} (Maybe (List ElabUnit))
 ownCleanModulesWith ctx mods = ownCleanInfoWith ctx mods
 
--- | 干净模块预置的可见根：`[export].modules` 组成的 lib 面只认 `contextAllRoots`；
--- 入口面（`TargetEntry*`）还要本包 `apps/` 根。
+-- | 干净模块预置的可见根：`TargetModules` 只认 lib 面；入口与 app 模块面还要本包 `apps/` 根。
 targetCleanRoots : PackageContext -> CheckTarget -> List Root
 targetCleanRoots ctx (TargetModules _) = contextAllRoots ctx
+targetCleanRoots ctx (TargetAppModules _) = contextScanRoots ctx
 targetCleanRoots ctx (TargetEntry _) = contextScanRoots ctx
-targetCleanRoots ctx (TargetEntryNoExports _) = contextScanRoots ctx
 
 -- | 路径是否落在某个模块根下（目录边界不能只比前缀，`lib` 与 `library` 不同根）。
 pathUnderRoots : List Root -> String -> Bool
@@ -1178,23 +1169,17 @@ shadowAllowed ctx =
 nameExportedBy : List String -> ClosureMod -> Bool
 nameExportedBy names m = memName m.cmName names
 
--- 包对外承诺的模块面 = `[export].modules`。写侧完整性必须按**导出名单**判，而不是
--- lib 根下的全部 `.vuna`：未导出模块只服务本包内部（依赖方按 `rootAllows` 看不到它们），
--- 把它们算进判据会让「入口闭包 == 导出面」的包永远判 partial，于是每轮都补跑一遍
--- lib check（冷 `check compiler` 实测 21.5 s vs 单遍 12.5 s）。
--- 入口包（`[export]` 为空）的模块面 = 入口闭包本身：`own` 已经是「本包在闭包里出现的
--- 全部模块」，所以 `Nothing` 分支直接返回 `own`。
--- 入口包（`[export]` 为空）的完整面 = 本次实际检查到的本包模块（入口闭包）。
--- 扫描会把整个 `apps/` 纳入，但没被入口 import 的 app 模块不在本次精化里，不能当成
--- 「缺写的导出面」。
-exportedOwnOf : PackageContext -> List String -> List ClosureMod -> List ClosureMod
-exportedOwnOf ctx checkedNames own =
+-- 写侧完整性按**检查目标**判：模块集合目标要求该集合的模块，入口目标要求本次入口闭包
+-- 实际检查到的本包模块。`[export].modules` 不再参与检查面。
+requiredOwnOf : PackageContext -> CheckTarget -> List String -> List ClosureMod -> List ClosureMod
+requiredOwnOf ctx target checkedNames own =
   case ctx.contextPackage of
     Nothing => own
-    Just pkg =>
-      case packageExports pkg of
-        Nothing => filter (\m => memName (modNameOf m) checkedNames) own
-        Just names => filter (nameExportedBy names) own
+    Just _ =>
+      case target of
+        TargetModules names => filter (nameExportedBy names) own
+        TargetAppModules names => filter (nameExportedBy names) own
+        TargetEntry _ => filter (\m => memName (modNameOf m) checkedNames) own
 
 -- 写侧开关：一次性对象库（自举 / CI 每级全新的 store）里接口写完之后不会再被读到，
 -- 计算与落盘都是纯开销。默认开；`VUNA_IFACE_WRITE_OFF=1` 关闭。
@@ -1202,14 +1187,14 @@ ifaceWriteEnabled : {r : Row} ->{EnvOp | r} Bool
 ifaceWriteEnabled = not (envVarEnabled EVIfaceWriteOff)
 
 -- | `clean` = 调用方已读出的同包干净接口：记录直接复用，只在写回时编码脏模块。
-writeIfaceShadowWithClean : {r : Row} -> MutRef UnitMemo -> PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List ElabUnit))
-writeIfaceShadowWithClean memo ctx checked pre clean =
+writeIfaceShadowWithClean : {r : Row} -> MutRef UnitMemo -> PackageContext -> CheckTarget -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List ElabUnit))
+writeIfaceShadowWithClean memo ctx target checked pre clean =
   let
     enabled = ifaceWriteEnabled
-  in if not enabled then (OkC []) else writeIfaceShadowGo memo ctx checked pre clean
+  in if not enabled then (OkC []) else writeIfaceShadowGo memo ctx target checked pre clean
 
-writeIfaceShadowGo : {r : Row} -> MutRef UnitMemo -> PackageContext -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List ElabUnit))
-writeIfaceShadowGo memo ctx checked pre clean =
+writeIfaceShadowGo : {r : Row} -> MutRef UnitMemo -> PackageContext -> CheckTarget -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List ElabUnit))
+writeIfaceShadowGo memo ctx target checked pre clean =
   if contextPackageName ctx == "" then
     pure (OkC [])
   else if not (shadowAllowed ctx) then
@@ -1235,8 +1220,8 @@ writeIfaceShadowGo memo ctx checked pre clean =
           depTbl = map modHashPair (depModsOf ctx mods)
           own = selfModsOf ctx mods
           cleanNames = map euNameOf clean
-          -- 完整性判据 = 导出面（不是 lib 根全部文件）。
-          required = exportedOwnOf ctx (map moduleNameOf checked.checkedModules) own
+          -- 完整性判据 = 本次检查目标覆盖的本包模块。
+          required = requiredOwnOf ctx target (map moduleNameOf checked.checkedModules) own
         in case elabUnitOfPackage (contextPackageName ctx) sources depTbl checked.checkedInherited clean ([]) checked.checkedModules checked.checkedEntryDecls checked.checkedProgram (ifaceLocNorm ctx) of
             ErrC e =>
               let
@@ -1295,15 +1280,15 @@ missingNamesOf (m :: rest) written =
 -- | `clean` 是本次检查实际复用（没有重新精化）的模块接口。写回时必须把它们排除：
 -- 增量检查的 `CheckedPackage` 只含脏模块的 Core / prepared 数据，按全量写回会用
 -- 空载荷覆盖同地址的完整 iface。`wantWarnings` 时调用方传空列表（这些模块被强制重算）。
-checkAndShadowWithCleanPackage : {r : Row} -> MutRef UnitMemo -> PackageContext -> Maybe (List ClosureMod) -> List ElabUnit -> (() ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, CheckedPackage)) ) ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, CheckedPackage, List ElabUnit))
-checkAndShadowWithCleanPackage memo ctx pre clean checked =
+checkAndShadowWithCleanPackage : {r : Row} -> MutRef UnitMemo -> PackageContext -> CheckTarget -> Maybe (List ClosureMod) -> List ElabUnit -> (() ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, CheckedPackage)) ) ->{FsOp, ClockOp, EnvOp, ProcessOp, MutOp | r} (Check (List Diagnostic, CheckedPackage, List ElabUnit))
+checkAndShadowWithCleanPackage memo ctx target pre clean checked =
   let
     checkedR = checked ()
   in case checkedR of
       ErrC e => pure (ErrC e)
       OkC pr =>
         let
-          shadow = writeIfaceShadowWithClean memo ctx (secondOf pr) pre clean
+          shadow = writeIfaceShadowWithClean memo ctx target (secondOf pr) pre clean
         in case shadow of
             ErrC e => pure (ErrC e)
             OkC modules => pure (OkC (firstOf pr, secondOf pr, modules))
