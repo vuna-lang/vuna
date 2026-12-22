@@ -566,7 +566,7 @@ geBody leProj sp = EApp (EVar (leProj) sp) [EVar ("sy") sp, EVar ("sx") sp] sp
 -- ---------------------------------------------------------------
 -- 派生展开发生在 Loader 名字解析之后：合成的裸 `True` / `False` 不会再经过 import 解析，
 -- 且可能被同名的用户构造子遮蔽。这里直接引用 canonical 构造子的完整符号
--- （`Base.Data.Bool.Bool.True` / `.False`）——精化后就是 `TBool` 字面量。
+-- （`Prelude.Bool.True` / `.False`）——精化后就是 `TBool` 字面量。
 boolTrue : NodeRef -> Expr
 boolTrue sp = EVar (boolTrueCtor) sp
 

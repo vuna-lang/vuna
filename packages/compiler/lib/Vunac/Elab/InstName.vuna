@@ -18,8 +18,8 @@ import Vunac.Frontend.Name
 -- （同一模块的 `instance Functor Maybe` / `instance Monad Maybe` 名字不同）。
 --
 -- **类部分只取短名一次**；head 部分保留**完整限定名**：库模块里的
--- data 解析后是 `<模块>.<名字>`（`Base.Data.Bool.Bool`），入口文件里是裸名（`Bool`）。
--- 这样不同模块的同名 data（base 的 `Base.Data.Bool.Bool` 与用户自己的 `Bool`）不会生成
+-- data 解析后是 `<模块>.<名字>`（`Prelude.Bool`），入口文件里是裸名（`Bool`）。
+-- 这样不同模块的同名 data（Prelude 的 `Prelude.Bool` 与用户自己的 `Bool`）不会生成
 -- 同一个 dict 名——否则 `findInstanceClash` 的名字判重会把两个合法 head 误报成
 -- duplicate。同一类内的 head 唯一性仍由 coherence 保证
 -- （`anyInstanceExact` / `anyInstanceOverlap` 按 head 判定）。
@@ -57,7 +57,7 @@ isAsciiAlphaNum : Int -> Bool
 isAsciiAlphaNum c = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57)
 
 -- | 实例头的名字后缀（类名本身不计入，类短名已由 `instanceName` 加过一次）：
--- `Eq Int` → `Int`、`Eq Base.Data.Bool.Bool` → `Base.Data.Bool.Bool`、`Eq (Box a)` → `Box_a`。
+-- `Eq Int` → `Int`、`Eq Prelude.Bool` → `Prelude.Bool`、`Eq (Box a)` → `Box_a`。
 export derivedInstName : Expr -> String
 derivedInstName (EApp fn args sp) = argSuffixTail args
 derivedInstName other = exprNameFor other

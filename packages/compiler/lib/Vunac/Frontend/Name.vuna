@@ -66,7 +66,7 @@ export isFirstPartyPackage : String -> Bool
 isFirstPartyPackage pkg = memName pkg firstPartyPackages
 
 -- 受信包名（唯一清单）：base / prelude 与编译器自身的源码可直调隐藏原语；
--- 其余包（工具链 / 后端插件 / 用户包 / ad-hoc 文件）一律不放行。
+-- 其余包（工具链 / 用户包 / ad-hoc 文件）一律不放行。
 firstPartyPackages : List String
 firstPartyPackages = ["vuna-base", "vuna-prelude", "vunac", "vuna"]
 

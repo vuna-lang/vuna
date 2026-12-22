@@ -16,11 +16,11 @@ export newtype ErrorOpHandler a b where
 
 -- | 通过命名实例抛出错误；返回类型任意（直接丢弃续延，不恢复）。
 export throw : String ->{ErrorOp} a
-throw msg = sendEffect (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" (Throw msg)
+throw msg = sendEffectId (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" (effectId "Base.Effect.Error.ErrorOp") (Throw msg)
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `ErrorOp`。
 export handleError : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ErrorOp i) -> (i -> b) -> b) -> ( () ->{ | EffLabel ErrorOp :: r} a ) ->{ | r} b
-handleError ret opH comp = handleEffectAt (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" ret opH comp
+handleError ret opH comp = handleEffectAtId (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" (effectId "Base.Effect.Error.ErrorOp") ret opH comp
 
 -- | 内部：默认 `ret`——成功值包装成 `Ok`。
 errorRet : {a : Type} -> a -> Result a
@@ -41,7 +41,7 @@ catchResult fallback res =
 
 -- | 把 `ErrorOp` 收成 `Result`：`Ok a` / `Err msg`；结果行删除 `ErrorOp`。
 export runError : {a : Type} -> ( () ->{ | EffLabel ErrorOp :: r} a ) ->{ | r} (Result a)
-runError comp = handleEffectAt (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" errorRet errorOpH comp
+runError comp = handleEffectAtId (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" (effectId "Base.Effect.Error.ErrorOp") errorRet errorOpH comp
 
 -- | 作用域 catch：在 `comp` 内安装临时 handler；Throw 截获后丢弃续延、在 handler 之外执行 `fallback`，成功时原样返回。
 export catch : {a : Type} -> ( () ->{ | EffLabel ErrorOp :: r} a ) -> (String ->{ErrorOp | r} a) ->{ErrorOp | r} a

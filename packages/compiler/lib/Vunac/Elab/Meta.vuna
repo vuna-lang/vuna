@@ -78,7 +78,7 @@ zipTeleRigs [] bs = []
 zipTeleRigs ms [] = []
 zipTeleRigs (m :: ms) (b :: bs) = (m, secondOf b) :: zipTeleRigs ms bs
 
--- Bool 是 base 的普通 data 声明，身份 = 完整符号 `Base.Data.Bool.Bool`；canonical 族的
+-- Bool 是 Prelude 的普通 data 声明，身份 = 完整符号 `Prelude.Bool`；canonical 族的
 -- `True` / `False` 精化成核心 `TBool`（运行时是 0/1 布尔），用户 `data Bool` 是普通 data。
 boolCtorValue : String -> Maybe Bool
 boolCtorValue name =
@@ -1589,7 +1589,7 @@ freshVarValue name level = VNeutral (NVar name level [])
 -- ---------------------------------------------------------------
 -- 双向检查
 -- ---------------------------------------------------------------
--- `if` 条件 / `Bool` 判定：只认 canonical `Base.Data.Bool.Bool`（`NGlobal boolTypeName`）。
+-- `if` 条件 / `Bool` 判定：只认 canonical `Prelude.Bool`（`NGlobal boolTypeName`）。
 export isBoolType : Value -> Bool
 isBoolType (VNeutral n) = isBoolGlobal (neutralHeadName n)
 isBoolType _ = False

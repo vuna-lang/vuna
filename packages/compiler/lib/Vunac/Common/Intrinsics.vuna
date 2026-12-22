@@ -11,9 +11,9 @@
 --   - `Vunac.Core.Eval`：按 IntrinsicOp 归约。
 --
 -- 身份规则：内置实体按**声明的 symbol**判定，不按短名/lastName：
---   - Int / String 是语言 primitive 类型；动作类型由 base 的 `Base.Effect.Kernel.动作` 承载；
---   - Bool / List / Nat 是 base 的普通 data，身份 = 完整限定名
---     `Base.Data.Bool.Bool` / `Base.Data.List.List` / `Base.Data.Nat.Nat`（常量在本模块的 canonical 族表）；
+--   - Int / String 是语言 primitive 类型；动作类型由 `Base.Effect.Kernel` 的箭头行承载；
+--   - Bool / List / Nat 是 Prelude 的普通 data，身份 = 完整限定名
+--     `Prelude.Bool` / `Prelude.List` / `Prelude.Nat`（常量在本模块的 canonical 族表）；
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
 
 import Base
@@ -431,7 +431,7 @@ pickHostSupport : String -> HostSupport -> String
 pickHostSupport "native" s = s.hsNative
 pickHostSupport _ s = "none"
 
--- | `sendEffect` 的两种名字：派发前的源码形与派发 pass 之后的 `*Id` 形；后端的静态
+-- | `sendEffect` 的两种名字：源码包装形与显式传 id 的 `*Id` 形；后端的静态
 -- 直连改写必须同时认（`isSendEffectName`）。
 export effSendEffectName : String
 effSendEffectName = langItemText LiActionSendEffectName
@@ -786,7 +786,7 @@ typeReturnsEff (IFun1 _ cod) = typeReturnsEff cod
 typeReturnsEff (IPi _ cod) = typeReturnsEff cod
 typeReturnsEff _ = False
 
--- | 语言 primitive 类型名（Bool 不在其中：它是 base 的普通 data 声明）。
+-- | 语言 primitive 类型名（Bool 不在其中：它是 Prelude 的普通 data 声明）。
 export typeIntrinsicNames : List String
 typeIntrinsicNames = [intTypeName, strTypeName, floatTypeName]
 
@@ -807,7 +807,7 @@ strTypeName = langItemText LiStrTypeName
 export floatTypeName : String
 floatTypeName = langItemText LiFloatTypeName
 
--- | Bool 的完整符号身份：它是 base 里的普通 data 声明，身份 = `Base.Data.Bool.Bool`。
+-- | Bool 的完整符号身份：它是 Prelude 里的普通 data 声明，身份 = `Prelude.Bool`。
 export boolTypeName : String
 boolTypeName = langItemText LiBoolTypeName
 

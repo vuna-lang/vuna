@@ -88,7 +88,7 @@ export newtype FsErrorOpHandler a b where
 
 -- | 抛出一个 fs 失败（由真实 handler 使用；想局部恢复的调用方 catch 它）。
 export fsFail : FsError ->{FsErrorOp} a
-fsFail e = sendEffect (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (FsFail e)
+fsFail e = sendEffectId (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") (FsFail e)
 
 -- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus` 的运行时实现）。
 export fsErrorOfCode : String -> Int -> FsError
@@ -222,7 +222,7 @@ fsMakeDirExclusive p = makeDirExclusive p
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `FsOp`。
 export handleFs : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (i -> b) -> b) -> ( () ->{ | (EffLabel FsOp) :: r} a ) ->{ | r} b
-handleFs ret opH comp = handleEffectAt (EffLabel FsOp) "Base.Effect.Fs.FsOp" ret opH comp
+handleFs ret opH comp = handleEffectAtId (EffLabel FsOp) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") ret opH comp
 
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出）
@@ -233,7 +233,7 @@ fsHostStatus = hostSync @vuna@prim_eff_hostStatus
 
 -- | 带行解释内部用的 typed 失败：标签已是行首的固定条目，直接 send。
 fsFailAt : {a : Type} -> FsError ->{FsErrorOp} a
-fsFailAt e = sendEffect (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (FsFail e)
+fsFailAt e = sendEffectId (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") (FsFail e)
 
 -- 先强制 try* 动作结果再读宿主状态槽：动作是惰性 thunk，若结果只在后续分支使用，
 -- 直接读 state 会读到上一次失败残留的状态码。
@@ -342,9 +342,12 @@ fsOpHIOHost i op k =
         ok = fsStatusAfterNat n
       in if ok /= 0 then k Nothing else k (Just n)
 
+fsHostRet : {a : Type} -> a -> ( () ->{FsErrorOp} a )
+fsHostRet a = pure a
+
 -- | 带行的宿主 handler：删掉 `FsOp`，answer 是 `() ->{FsErrorOp} a`（不导出）。
 handleFsHostHost : {a : Type} -> ( () ->{ | EffLabel FsOp :: r} a ) ->{ | r} (( () ->{FsErrorOp} a ))
-handleFsHostHost comp = handleEffectAt (EffLabel FsOp) "Base.Effect.Fs.FsOp" (\a => pure a) fsOpHIOHost comp
+handleFsHostHost comp = handleEffectAtId (EffLabel FsOp) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") fsHostRet fsOpHIOHost comp
 
 -- | 默认实例的真实 fs handler：把行头 `FsOp` 的 send 翻译成宿主 intrinsic，并把失败收口行
 -- `FsErrorOp` 接到行尾。entry 预装与 `() ->{}` 的 worker / 子计算显式安装共用；后者用
@@ -364,7 +367,7 @@ fsErrorOpHR i op _ =
 
 -- | 把 fs 失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `FsErrorOp`。
 export runFsError : {a : Type} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} (Result a)
-runFsError comp = handleEffectAt (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" fsErrorRet fsErrorOpHR comp
+runFsError comp = handleEffectAtId (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") fsErrorRet fsErrorOpHR comp
 
 -- | 在 `() ->{}` 的 worker / 子计算里跑默认 fs 行：安装真实 handler，把失败收口成 `Result`。
 -- | worker / 子计算用：删掉 `FsOp`，失败收成 `Err`（结果行不变）。

@@ -190,10 +190,11 @@ senderDecls prefix effectName params op =
     argNames = argNameList args 0
     pats = map (\n => PVar n r) argNames
     ctor = ctorApp (effectCtorName name) argNames r
+    key = canonicalName prefix family
     body =
       EApp
-        (EVar "sendEffect" r)
-        [EApp (EVar "EffLabel" r) [labelArg] r, EStr (canonicalName prefix family) r, ctor]
+        (EVar "sendEffectId" r)
+        [EApp (EVar "EffLabel" r) [labelArg] r, EStr key r, EApp (EVar "effectId" r) [EStr key r] r, ctor]
         r
   in [DSig name [] sigTy r, DFun name pats body r]
 

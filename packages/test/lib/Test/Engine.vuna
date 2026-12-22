@@ -1,10 +1,9 @@
 -- | 引擎：选择、执行、汇总与失败聚合的唯一解释器。
 --
 -- 执行口径：case 体的 `TestEnv` 由 handler 解释（环境快照 + bundle 累加）；宿主请求
--- （`HostCall`）交给调用方提供的宿主解释器（`runProjectWith`），兼容入口 `runProject`
--- 只装时钟、拒绝其它宿主操作。耗时来自解释器提供的时钟，超时按「跑完后判预算」的协作式
--- 语义处理（硬超时与崩溃隔离属于 `Lane=Process` 的传输层）。结果按输入顺序返回，失败在
--- 结果里聚合。
+-- （`HostCall`）交给调用方提供的宿主解释器（`runProjectWith`）。耗时来自解释器提供的时钟，
+-- 超时按「跑完后判预算」的协作式语义处理（硬超时与崩溃隔离属于 `Lane=Process` 的传输层）。
+-- 结果按输入顺序返回，失败在结果里聚合。
 
 import Base
 import Base.Data.Bool
@@ -122,10 +121,6 @@ runCaseWith host env c =
     Skipped why => pure (CaseResult c.caseName Skipped (addEvent "skip" why emptyBundle) 0)
     Ready => runReadyWith host env c
 
--- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
-export runCase : Env -> Case ->{EffClock.ClockOp | r} CaseResult
-runCase env c = runCaseWith runHostClock env c
-
 -- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果；时钟走宿主解释器。
 runReadyWith : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> Case ->{ | r} CaseResult
 runReadyWith host env c =
@@ -169,10 +164,6 @@ runProjectWith host opts env p = runProjectWithOn (\_, _ => pure MkUnit) host op
 export runProjectWithOn : (Int -> CaseResult ->{ | r} Unit) -> ((i : Type) -> TestHostOp i ->{ | r} i) -> EngineOpts -> Env -> CaseSet ->{ | r} (List CaseResult)
 runProjectWithOn sink host opts env p =
   runCasesWithOn sink host opts env (casesOf (selectProject opts p)) 1 []
-
--- | 兼容入口：只装时钟，宿主操作被拒绝（纯 case 用）。
-export runProject : EngineOpts -> Env -> CaseSet ->{EffClock.ClockOp | r} (List CaseResult)
-runProject opts env p = runProjectWith runHostClock opts env p
 
 -- | 顺序执行选中的 case（并行由 CLI 子进程 worker 承担）。
 export runProjectMixed : ((i : Type) -> TestHostOp i ->{ | r} i) -> EngineOpts -> Env -> CaseSet ->{ | r} (List CaseResult)
@@ -272,9 +263,10 @@ runBodyWith host env body =
 handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | MutOp :: r} (Bundle, Unit) )) )
 handleTest host env ref body =
   -- opH 内联成 lambda：direct-only lowering 需要直接看见子句体，不能传 partial handler。
-  handleEffectAt
+  handleEffectAtId
     (EffLabel TestEnv)
     "test"
+    (effectId "test")
     (bodyRet ref)
     ((\i, o, k => case o of
       AskEnv => k env

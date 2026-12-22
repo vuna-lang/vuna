@@ -68,11 +68,9 @@ export compileBackendWithObs : {r : Row} -> PassTable.OptLevel -> PackageContext
 compileBackendWithObs level ctx entry printResult outDir =
   compileBackendWithOpts level ctx entry printResult outDir False
 
--- | codegen 的 lowering 入口：默认模块级装配，`useWhole` 保留整程序单单元路径作对拍开关。
-export lowerProgramForCodegen : Bool -> String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
-lowerProgramForCodegen True entryMain datas defs globals =
-  lowerProgramCheckedOf datas defs globals entryMain
-lowerProgramForCodegen False entryMain datas defs globals =
+-- | codegen 的 lowering 入口：模块级装配。
+export lowerProgramForCodegen : String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
+lowerProgramForCodegen entryMain datas defs globals =
   Vunac.Common.Check.bind
     (mkLwEnv datas defs globals "")
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env))
@@ -80,7 +78,7 @@ lowerProgramForCodegen False entryMain datas defs globals =
 -- | codegen 的 lowering 入口：固定模块级装配。
 export lowerProgramForCodegenEff : {r : Row} -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{FsOp, EnvOp, ProcessOp | r} (Check IrProgram)
 lowerProgramForCodegenEff _ctx entryMain datas defs globals =
-  pure (lowerProgramForCodegen False entryMain datas defs globals)
+  pure (lowerProgramForCodegen entryMain datas defs globals)
 
 -- | 装配单元名 → 闭包模块（单元名就是模块名；同名的依赖包模块在 loader 侧已消歧）。
 findModByName : String -> List ClosureMod -> Maybe ClosureMod
@@ -96,8 +94,8 @@ nativeLocNorm ctx entry path =
   else
     ifaceLocNorm ctx path
 
--- | native 内建：直接在进程内跑后端，不再编码 IR / 起插件进程。
--- 与插件同一实现（`Module.buildWith` + `Render.renderFiles`）。位置路径先归一成与
+-- | native 内建：直接在进程内跑后端（`Module.buildWith` + `Render.renderFiles`）。
+-- 位置路径先归一成与
 -- CWD 无关的相对路径（运行时错误与调试行表共用），再交给后端做目标能力校验。
 export runNativeBackend : {r : Row} -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{FsOp, EnvOp, ProcessOp | r} (Check (List String, List Diagnostic))
 runNativeBackend level ctx entry program printResult outDir debug =
