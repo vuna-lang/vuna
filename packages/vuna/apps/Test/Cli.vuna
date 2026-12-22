@@ -9,6 +9,7 @@ import Apps.Cli.Args
 import Apps.Cli.Err
 import Apps.Cli.Parse
 import Apps.Cli.Help
+import Apps.Cli.Suggest
 import Apps.Test.Spec
 import Vunac.Common.Check
 import Vunac.Frontend.Packages.Pkg
@@ -28,8 +29,38 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
--- | `vuna test [DIR]` 的入口：位置参数至多一个目录（缺省 `.`）。
-export testArgs : {r : Row} -> List String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Int
+-- | `vuna test` 的命令入口：先处理帮助，再分发到参数解析。
+export runTestCli : {r : Row} -> List String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Int
+runTestCli args =
+  case helpPathIn 3 commands ("test" :: args) of
+    Just [] => printText (renderOverview commands)
+    Just path => printHelp path
+    Nothing => testArgs args
+
+-- | 内部：打印某路径的帮助。
+printHelp : {r : Row} -> List String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Int
+printHelp path =
+  case helpForPathIn commands path of
+    Just text => printText text
+    Nothing => printText $ unknownCommandText $ join " " path
+
+-- | 内部：打印文本并返回 0。
+printText : {r : Row} -> String ->{ConsoleOp | r} Int
+printText text =
+  let
+    _ = consolePrint text
+  in 0
+
+-- | 内部：未知命令文案（附最近候选）。
+unknownCommandText : String -> String
+unknownCommandText arg =
+  case suggestOne (topLevelNamesOf commands) arg of
+    Just guess =>
+      "error: unknown command `${arg}`; did you mean `${guess}`?\nrun `vuna help`\n"
+    Nothing => "error: unknown command `${arg}`\nrun `vuna help`\n"
+
+-- | 内部：`vuna test [DIR]` 的参数入口：位置参数至多一个目录（缺省 `.`）。
+testArgs : {r : Row} -> List String ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} Int
 testArgs rest =
   case parseTableArgs "vuna" commands ["test"] rest of
     ErrC e => toolError (diagText e)
@@ -49,7 +80,7 @@ testArgs rest =
                     case parsed.positionals of
                       [] => testRun parsed jobs timeout exec "."
                       [dir] => testRun parsed jobs timeout exec dir
-                      _ => usageErrorIn commands (renderOverviewAs "vuna" commands) ["test"]
+                      _ => usageErrorIn commands (renderOverview commands) ["test"]
 
 -- | 内部：`--jobs N|auto`——包内测试缺省 1；`auto` = -1（交给 suite 的解析器）。
 testJobsOf : Parsed -> Check Int

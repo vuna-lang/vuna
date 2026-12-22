@@ -869,7 +869,7 @@ rootSetFor ctx =
 --
 -- 模块图缓存按包上下文分行（`contextKey`）：不同上下文
 -- import 同一个 `Base.*` 时各 parse 一遍。AST 只取决于源文本，所以同一路径解析一次就够。
--- 键必须是**路径**而不是模块名（仓库里有多个 `Main.vuna` / `Plugin.vuna`）。
+-- 键必须是**路径**而不是模块名（仓库里有多个 `Main.vuna`）。
 -- 只缓存成功结果：解析失败照旧报错，不写缓存。
 -- 缓存是与 `modules` 并列的显式累加器（穿进穿出），不是进程级可变全局。
 export newtype ParseCache(..) where

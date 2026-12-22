@@ -1,8 +1,7 @@
--- | 帮助渲染：全部从调用方给的命令表派生（入口与插件共用）。
+-- | 帮助渲染：全部从调用方给的命令表派生。
 --
 -- 三种形态：总览（按分组列出顶层命令）、分支帮助（列出直接子命令）、单命令帮助
--- （用法 + options + 补充说明）。`delegated` 命令的正文由调用方提供（插件里转发编译器
--- 用法文本），本模块不绑定任何具体实现。
+-- （用法 + options + 补充说明）。本模块不绑定任何具体实现。
 
 import Base
 import Apps.Cli.Command
@@ -12,17 +11,13 @@ import Base.Data.Bool as Bool
 
 -- | 总览帮助（`vuna help` / `vuna --help` / 无参数）。
 --
--- 分节顺序固定（与命令表来自哪个插件无关）：命令表按插件拼接，顺序不保证分组连续，
--- 因此这里按分组过滤，而不是「按表顺序遇到新标题就换节」。
+-- 分节顺序固定：命令表顺序不保证分组连续，因此这里按分组过滤，
+-- 而不是「按表顺序遇到新标题就换节」。
 export renderOverview : List Cmd -> String
-renderOverview cmds = renderOverviewAs "vuna" cmds
-
--- | 总览帮助（指定程序名；独立二进制用）。
-export renderOverviewAs : String -> List Cmd -> String
-renderOverviewAs prog cmds =
-  "${prog} — Vuna 编译器与工具链\n\nusage:\n  ${prog} <command> [options]\n"
+renderOverview cmds =
+  "vuna — Vuna 编译器与工具链\n\nusage:\n  vuna <command> [options]\n"
     ++ renderGroupSections groupOrder cmds
-    ++ "\n运行 `${prog} help <command>` 或 `${prog} <command> --help` 查看某条命令的完整用法。\n"
+    ++ "\n运行 `vuna help <command>` 或 `vuna <command> --help` 查看某条命令的完整用法。\n"
 
 -- | 内部：总览的分节顺序。
 groupOrder : List Group
@@ -41,7 +36,7 @@ renderGroupSections (g :: rest) cmds =
 
 -- | 内部：命令是否属于该分组且进总览。
 inGroup : Group -> Cmd -> Bool
-inGroup g c = c.cmdInOverview && groupName c.cmdGroup == groupName g
+inGroup g c = c.cmdInOverview && c.cmdGroup == g
 
 -- | 内部：逐行渲染总览里的命令。
 renderRows : List Cmd -> String
@@ -63,12 +58,12 @@ helpPathIn depth cmds args =
         Just (c, _) => Just c.cmdPath
         Nothing => Just []
 
--- | 某命令路径的帮助正文；`delegated` 决定 flag 正文由谁提供。
-export helpForPathIn : List Cmd -> (Cmd -> String) -> List String -> Maybe String
-helpForPathIn cmds delegated path =
+-- | 某命令路径的帮助正文。
+export helpForPathIn : List Cmd -> List String -> Maybe String
+helpForPathIn cmds path =
   case findCmdIn path cmds of
     Nothing => Nothing
-    Just c => Just (if c.cmdDelegated then delegated c else commandHelp cmds c)
+    Just c => Just (commandHelp cmds c)
 
 -- | 某个命令路径的用法行（`Nothing` = 未登记）。
 export synopsisIn : List Cmd -> List String -> Maybe String

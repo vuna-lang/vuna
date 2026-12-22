@@ -37,7 +37,7 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 ## 统一入口
 
 只有一个可执行文件 `vuna`：编译器命令（`elab` / `build` / `help` / `version`）与 `test`
-同进程分发，没有插件发现、describe 协议或 `VUNA_EXEC_PATH`。
+同进程分发，由 `Apps.Main` 直接路由到各自实现。
 `Prelude` / `Base` / `Test` 源码分别随安装分发到 vuna home 的
 `lib/vuna/packages/{prelude,base,test}`；编译器与工具运行时从源码加载它们，不再内嵌精化产物。
 
