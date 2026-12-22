@@ -127,7 +127,7 @@ export data IrBName(..) : Type where
   -- | 丢弃 binder（渲染成 `_`）。
   IrBWild : IrBName
 
-export newtype IrBinder(..) where
+export record IrBinder(..) where
   -- | 稳定身份：同一次 lowering / pass 产物里**沿作用域链唯一**。
   --   正值 = Lowering 分配；负值 = 各 pass 的保留区间（ANF / 后端合成）；
   --   `0` = 擦除占位（占槽位但不进运行时，`IrVar` 不得引用）。
@@ -170,7 +170,7 @@ mkIrBinderArm id n = IrBinder id (IrBArm n) False Nothing
 -- `irAltCtor = Nothing` 是 catch-all；否则是 (族名, 构造子名)。
 -- `irAltBinders` 保留**全部**分支 binder（含擦除占位）；record 族的运行时 binder
 -- 按规范布局排序，其余族按 Core 顺序；分支体通过 binder 身份引用。
-export newtype IrAlt(..) where
+export record IrAlt(..) where
   irAltCtor : Maybe (String, String)
   irAltBinders : List IrBinder
   irAltBody : Ir
@@ -193,7 +193,7 @@ export data IrLamRole(..) : Type where
 deriving (Eq, Enumerate)
 
 -- | λ 节点的角色 + 体运行时结果类型注记（注记可缺，只服务代码生成 / 诊断）。
-export newtype IrLamSpec(..) where
+export record IrLamSpec(..) where
   irLamRole : IrLamRole
   irLamResultTy : Maybe IrTy
 
@@ -353,7 +353,7 @@ export data IrTyDecl(..) : Type where
 -- 分组结果与迁移前逐项一致。
 -- | 定义体：顶层运行时参数与体表达式**分开**存放。顶层定义参数不再是表达式 `IrLam`，
 --   因此任何 pass 都不可能把定义参数 λ 误当成续延 / β-redex；参数表只含运行时 binder。
-export newtype IrDefBody(..) where
+export record IrDefBody(..) where
   defParams : List IrBinder
   defResultTy : Maybe IrTy
   defExpr : Ir
@@ -428,7 +428,7 @@ export irDefSpan : IrDef -> Maybe Span
 irDefSpan (IrDef name arity deps ty body recOk initGuard span) = span
 
 -- | 分组：SCC 序 + 该组是否需要 `let rec`。
-export newtype IrGroup(..) where
+export record IrGroup(..) where
   irGroupIsRec : Bool
   irGroupDefs : List IrDef
 
@@ -438,7 +438,7 @@ export newtype IrGroup(..) where
 --
 -- main 的类型拆解（动作 vs 普通值）、展示函数选择、动作行 handler 列表都在 Lowering
 -- 完成；后端只按固定钩子模板把名字渲染进文本。
-export newtype IrEntry(..) where
+export record IrEntry(..) where
   -- | 展示函数节点（合成符号 `@ir@showInt` 等，或合成的 `@vuna@main_show` 值引用）。
   irEntryShow : Ir
   -- | main 运行时值定义的源码名（通常是 `main`）。
@@ -456,7 +456,7 @@ export newtype IrEntry(..) where
 -- 共享元数据 / 单元 / 程序
 -- ---------------------------------------------------------------
 -- | canonical `Base.Data.List.List` 族的三个源码名（程序没声明时没有）。
-export newtype IrListFam(..) where
+export record IrListFam(..) where
   irListFamily : String
   irListNil : String
   irListCons : String
@@ -466,7 +466,7 @@ export newtype IrListFam(..) where
 -- 只保留后端渲染真正消费的表示决策结果：record 字段表、canonical List 族、
 -- float / tracing / obs / 宿主原语开关与定义位置行。构造子形状、去装箱集合、类型参数槽都是
 -- Lowering 内部的查表输入，不进 IR。
-export newtype IrShared(..) where
+export record IrShared(..) where
   -- | 用 record 表示的族 → 运行时字段表 `(字段序号, 字段源码名)`。
   -- case 分支的 record pattern 与 record 构造的字段赋值都需要它（节点只带值）。
   irSharedRecordFields : List (String, List (Int, String))
@@ -505,7 +505,7 @@ irSharedRecordFieldsOf family (p :: rest) =
   if firstOf p == family then secondOf p else irSharedRecordFieldsOf family rest
 
 -- | 一个编译单元的 IR。
-export newtype IrUnit(..) where
+export record IrUnit(..) where
   -- | 本单元写出的类型声明（程序顺序）。
   irUnitTyDecls : List IrTyDecl
   -- | 本单元运行时定义（SCC 序分组）。
@@ -518,7 +518,7 @@ export newtype IrUnit(..) where
   irUnitEntry : Maybe IrEntry
 
 -- | 整个程序的 IR（check 路径把它当一个单元装配）。
-export newtype IrProgram(..) where
+export record IrProgram(..) where
   irProgShared : IrShared
   irProgUnit : IrUnit
 

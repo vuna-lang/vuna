@@ -27,7 +27,7 @@ nonNegTotal (h :: rest) =
   in v + nonNegTotal rest
 
 -- | 共享构建目录：`<env.envBuildDir>/set-<模块集 key>`。
-export buildCacheDir : VEnv.Env -> String ->{TEnv.TestActionOp, TEnv.TestEnv} String
+export buildCacheDir : VEnv.Env -> String ->{HostOp, TEnv.TestEnv} String
 buildCacheDir env staging =
   let
     files = Action.collectSourceFiles staging
@@ -37,22 +37,22 @@ buildCacheDir env staging =
     in pure "${env.envBuildDir}/set-${buildSetKey rels}"
 
 -- | 把 staging 同步进共享构建目录，返回 `cp` 退出码。
-export syncBuildDir : VEnv.Env -> String -> String ->{TEnv.TestActionOp, TEnv.TestEnv} Int
+export syncBuildDir : VEnv.Env -> String -> String ->{HostOp, TEnv.TestEnv} Int
 syncBuildDir env staging dir =
   let
     _ = Action.ensureDir dir
     r = Action.runProcess env "cache-sync" "/" 0 False ["cp", "-a", "${staging}/.", "${dir}/"]
   in r.procExit
 
--- | 构建桶锁的副作用原语（`TestActionOp` 行）。
-lockOps : LockOps [TEnv.TestActionOp, TEnv.TestEnv]
+-- | 构建桶锁的副作用原语（`HostOp` 行）。
+lockOps : LockOps [HostOp, TEnv.TestEnv]
 lockOps = MkLockOps Action.makeDirExclusive Action.sleepMicros Action.removeTree Action.ensureDir
 
 -- | 在构建桶锁内执行动作；正常路径释放锁。
-export withBuildLock : {a : Type} -> String -> (() ->{TEnv.TestActionOp, TEnv.TestEnv} a) ->{TEnv.TestActionOp, TEnv.TestEnv} a
+export withBuildLock : {a : Type} -> String -> (() ->{HostOp, TEnv.TestEnv} a) ->{HostOp, TEnv.TestEnv} a
 withBuildLock = Lock.withBuildLock lockOps
 
 -- | 跑 `build.sh`，产物名固定为 `prog`（native 脚本按参数输出到当前目录）。
-export runBuild : VEnv.Env -> String -> String -> Int ->{TEnv.TestActionOp, TEnv.TestEnv} ProcResult
+export runBuild : VEnv.Env -> String -> String -> Int ->{HostOp, TEnv.TestEnv} ProcResult
 runBuild env tag dir secs =
   Action.runMerged env tag dir secs (VEnv.withBuildJobs env ["sh", "build.sh", "prog"])

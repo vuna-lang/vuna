@@ -42,7 +42,7 @@ export data Layout(..) : Type where
 -- `pendEvents` 是逆序累积的建树事件：parser 在自己的递归点 open / close，成功回流时
 -- 先挂语义载荷（`EvSem`）再 close；区间由它的栈配对，所以事件流天然真嵌套
 -- （见 [Compiler.Frontend.Cst.nestToTree]）。
-export newtype PState(..) where
+export record PState(..) where
   fileOf : String
   -- | 源码原文。模板洞要按它切 token 文本、建洞子树（洞内的 token 只给出位置）。
   sourceOf : String

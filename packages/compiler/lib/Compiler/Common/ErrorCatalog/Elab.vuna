@@ -772,7 +772,7 @@ tcDesc TC_DeriveDependentRecordField = "依赖字段的记录不能自动派生�
 -- ---------------------------------------------------------------
 -- 文档遍历源（`gen-errors` 遍历渲染；不承载 arity——arity 在构造子类型里）
 -- ---------------------------------------------------------------
-export newtype TcEntry(..) where
+export record TcEntry(..) where
   tcEntryCode : String
   tcEntryTemplate : String
   tcEntryDesc : String

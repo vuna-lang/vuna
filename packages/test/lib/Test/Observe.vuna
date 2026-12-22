@@ -14,14 +14,14 @@ import Test.Expect
 import Test.Host
 
 -- | 一次观测产出的文件（路径 + 内容）。
-export newtype Artifact where
+export record Artifact where
   -- | 路径（相对执行 cwd 或绝对路径）。
   artPath : String
   -- | 内容。
   artText : String
 
 -- | 一次观测的结果。
-export newtype Observation where
+export record Observation where
   -- | 退出码。
   obsExit : Int
   -- | stdout。
@@ -58,7 +58,7 @@ observationOfValue value = { emptyObservation | obsValue = Just value }
 --
 -- `Observe` 描述「要跑什么」，`Stage` 描述「已经跑完看到什么、要断言什么」。两者的期望
 -- 都经 `checkAllObservation` 变成 `Expectation`，断言只有一条路径。
-export newtype Stage where
+export record Stage where
   -- | 失败信息前缀（空 = 用 `Expect` 自带的标签）。
   stageLabel : String
   -- | 观测结果。

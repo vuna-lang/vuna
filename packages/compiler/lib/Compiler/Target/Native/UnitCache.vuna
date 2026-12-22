@@ -9,7 +9,7 @@ import Compiler.Common.Encoding
 import Compiler.Target.Native.Model
 
 -- | native 模块产物：键、`.s` 原文、闭包、运行时引用、runtime 片段。
-export newtype NativeUnitCache(..) where
+export record NativeUnitCache(..) where
   nucKey : String
   nucText : String
   nucClosures : List NativeClosure

@@ -45,7 +45,7 @@ inlineSize = PassTable.defaultOptConfig.ocInlineSize
 inlineBudget : Int
 inlineBudget = PassTable.defaultOptConfig.ocInlineBudget
 
-newtype Inl where
+record Inl where
   inlUsed : Int
   inlCount : Int
   inlRec : List String
@@ -703,7 +703,7 @@ tailInlineSize = PassTable.defaultOptConfig.ocTailInlineSize
 tailInlineBudget : Int
 tailInlineBudget = PassTable.defaultOptConfig.ocTailInlineBudget
 
-newtype TInl where
+record TInl where
   tiUsed : Int
   tiChanged : Bool
   tiOut : List IrDef
@@ -859,7 +859,7 @@ indexOfName n (p :: rest) = if firstOf p == n then secondOf p else indexOfName n
 --   判据：`n` 在函数体里恰好出现三次（守卫、`n - K`、自调用实参 `n - 1`），
 --   `K > 1`，且每个调用方的函数体里只引用这个定义一次（直接饱和调用，实参是非负字面量）。
 --   入口实参限制为字面量，保证 `n - K` 不会在 64-bit 边界上回绕。
-newtype LsrPlan where
+record LsrPlan where
   lsrName : String
   lsrArity : Int
   lsrIdx : Int

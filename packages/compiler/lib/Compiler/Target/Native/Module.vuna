@@ -129,7 +129,7 @@ mapIdxGo i f (x :: rest) = f i x :: mapIdxGo (i + 1) f rest
 
 -- | TMC（尾递归模构造子）降级状态：结果根对象 + 待填的最后一个字段位置。
 --   只对单递归、自引用全在结果位置 / 构造子末字段的命中函数启用。
-newtype TmcCtx where
+record TmcCtx where
   tmcRoot : Slot
   tmcDest : Slot
   tmcOff : Slot
@@ -137,19 +137,19 @@ newtype TmcCtx where
 
 -- | 显式堆栈降级的固定隐藏槽（每个堆模式函数都占槽 0..1，形参从槽 2 起）：
 --   sp = 当前影子栈帧指针，res = 恢复结果临时槽。
-newtype HiddenSlots where
+record HiddenSlots where
   hsSp : Slot
   hsRes : Slot
 
 -- | 显式堆栈递归降级上下文（单递归或互递归 SCC 共用一套帧布局 / 调度约定）。
-newtype HeapCtx where
+record HeapCtx where
   hcHidden : HiddenSlots
   -- | 组内成员 (定义名, 运行时有参个数)：饱和直接调用都走显式堆栈。
   hcMembers : List (String, Int)
   hcDone : LocalLabel
 
 -- | 一个非尾组内调用点的占位：代码生成后补成保存当前帧 + 跳目标循环的展开序列。
-newtype HeapCall where
+record HeapCall where
   hcallMarker : String
   hcallArgs : List Slot
   hcallResume : LocalLabel
@@ -159,18 +159,18 @@ newtype HeapCall where
   hcallSlots : List Int
 
 -- | 一个互递归 SCC 堆降级计划：成员与统一填充后的槽数（`Nothing` = 探测趟）。
-newtype HeapGroupPlan where
+record HeapGroupPlan where
   hgpMembers : List (String, Int)
   hgpPad : Maybe Int
 
 -- | 一个定义的生成结果（含实际槽数，供互递归组探测统一帧大小）。
-newtype DefGen where
+record DefGen where
   dgFuncs : List NativeFunc
   dgNext : Int
   dgStatics : List NativeClosure
   dgSlots : Int
 
-newtype FGen where
+record FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
   -- | 本模块的浮点字面量池（原文 → `.Lflt_<n>`）；与 `fgPool` 同一切分口径。
@@ -1146,7 +1146,7 @@ selfSlotMoves (src :: ss) (dst :: ds) =
 -- | 自递归尾调用的实参：目标形参槽不会被**后面的实参**读到时，求值完立即写回去，省掉
 --   一个中转槽（`loop (f acc n) (n - 1)` 这类热点循环的常见形状）；否则先落到临时槽，
 --   全部求值完再统一搬（保持原来的求值顺序与语义）。
-newtype SelfArgs where
+record SelfArgs where
   saInstrs : List Instr
   saState : FGen
   saPending : List (Slot, Slot)
@@ -3197,7 +3197,7 @@ heapExpandInstrs ctx calls instrs =
           \tail => NOk (i :: tail)
         )
 
-newtype HeapMove where
+record HeapMove where
   hmSrc : Int
   hmDst : Int
   hmFromReg : Bool
@@ -3708,7 +3708,7 @@ binderRefsOf (IrVar b) = [b.irBinderId]
 binderRefsOf (IrTail inner) = binderRefsOf inner
 binderRefsOf ir = binderRefsChildren ir
 
-newtype SwitchPlan where
+record SwitchPlan where
   swScrut : IrBinder
   swAlts : List (Int, Ir)
   swFallback : Ir
@@ -4659,7 +4659,7 @@ resolveAltM fuel defs (Just a) = Just (resolveAlt fuel defs a)
 -- `if cond then exit else self-call` 的朴素布局每轮在末尾 `jmp` 回循环头，再在头部
 -- 做条件分支（两次跳转）。旋转后：入口跳到条件检查，循环体落在条件检查之前，回边是
 -- 条件分支本身——每轮只剩一次分支。
-newtype LoopRot where
+record LoopRot where
   lrCond : Ir
   lrBody : Ir
   lrExit : Ir
@@ -5273,7 +5273,7 @@ findCachedUnit _ [] = Nothing
 findCachedUnit key ((k, u) :: rest) = if k == key then Just u else findCachedUnit key rest
 
 -- | 模块产码缓存的上下文（键盐 / 缓存条目 / codegen 查表）。
-newtype UnitGenCtx where
+record UnitGenCtx where
   ugSalt : String
   ugCached : List (String, NativeUnitCache)
   ugNoCache : List String
@@ -5501,7 +5501,7 @@ dedupeClosuresGo seen (c :: rest) =
 -- `init_timeout` 总是发：`VUNA_NATIVE_TIMEOUT_MS` 是对任何程序的兜底。
 -- 判定只看已发射的指令：运行时函数若新增分配 / spawn 调用，会被自动算进来。
 -- 同一 IR 的产物仍然逐字节确定（判定不读 env）。
-export newtype InitNeeds(..) where
+export record InitNeeds(..) where
   inHeap : Bool
   inStack : Bool
   inShadow : Bool
@@ -5590,7 +5590,7 @@ instrScratchAccess : Instr -> Bool
 instrScratchAccess i = memStr nativeHostScratchLabel (instrLabelRefs i)
 
 -- | 一个函数体的静态事实：可达性、调用环与入口初始化共用同一次扫描。
-newtype FuncFacts where
+record FuncFacts where
   ffLabel : String
   ffRefs : List String
   ffCalls : List String
@@ -5898,7 +5898,7 @@ startFunc show mainName runMainM handlers cafs needs =
 -- ---------------------------------------------------------------
 -- 复用变体对象表示：`[tag]` + 8 字节字段，按该族最大 arity 补齐。
 -- List 的 `head` 是**未装箱**的 Int（native 的机器字立即数）。
-newtype NListDesc where
+record NListDesc where
   nlNilTag : Int
   nlConsTag : Int
   nlConsFields : Int
@@ -6327,7 +6327,7 @@ nativePipelineFull =
     NpFloatLets
   ]
 
-newtype NativeState where
+record NativeState where
   nsDefs : List IrDef
   nsRecNames : List String
   nsChanged : Bool
@@ -6404,12 +6404,12 @@ runNativePass shared unit seeds NpFloatLets st =
 
 -- | 普通构建的管线结果：最终状态 + 至多一个链尾阶段快照。
 --   类型上不持有“整条链的输出列表”，因此普通构建不可能把中间 IR 全部留在堆上。
-export newtype NativePipelineEnds(..) where
+export record NativePipelineEnds(..) where
   npeState : NativeState
   npeLast : Maybe (PassSpec, List IrDef)
 
 -- | 全量校验 / `--after` dump 的管线结果：最终状态 + 每个阶段输出。
-export newtype NativePipelineTrace(..) where
+export record NativePipelineTrace(..) where
   nptState : NativeState
   nptStages : List (PassSpec, List IrDef)
 

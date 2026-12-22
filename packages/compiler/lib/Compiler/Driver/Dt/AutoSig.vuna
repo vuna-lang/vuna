@@ -16,7 +16,7 @@ import Compiler.Elab.Meta
 import Compiler.Frontend.Ast
 
 -- | 泛化用的元变量：原编号、生成的隐式参数名、它的 kind。
-export newtype GenMeta where
+export record GenMeta where
   genMetaId : Int
   genMetaName : String
   genMetaKind : Term

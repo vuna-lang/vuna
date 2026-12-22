@@ -44,7 +44,6 @@ import Base.Data.Nat as Nat
 import Base.Container.MutRef
 import Base.Effect.MutOp
 import Base.Data.List as List
-import Base.Data.Sort as Sort
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
@@ -79,7 +78,7 @@ export runCompilerCli : {r : Row} -> List String ->{FsOp, ConsoleOp, ClockOp, En
 runCompilerCli args = runCompilerCliFor "vuna" args
 
 -- CLI 选项集中状态：入口构造一次，命令链显式传递（没有 ambient 存储）。
-newtype CliOpts where
+record CliOpts where
   optDiagFormat : String
   optDiagLang : String
   optLangExplicit : Bool
@@ -881,7 +880,7 @@ checkDirAll : {r : Row} -> String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp,
 checkDirAll dir o =
   let
     abs = absolutePath dir
-    files = Sort.sortBy (\a, b => a <= b) (SourceScan.collectElabVunaFiles abs)
+    files = List.sortBy (\a, b => a <= b) (SourceScan.collectElabVunaFiles abs)
   in if length files == 0 then
       pure (0, o)
     else
@@ -913,7 +912,7 @@ groupTaggedFiles : List (String, String) -> List (String, List String)
 groupTaggedFiles pairs =
   let
     sorted =
-      Sort.sortBy
+      List.sortBy
         (\a, b =>
           if firstOf a == firstOf b then secondOf a <= secondOf b else firstOf a <= firstOf b)
         pairs
@@ -1397,7 +1396,7 @@ addEditByFile file e ((k, es) :: rest) =
 
 -- | 实际落盘的编辑区间：与 `DiagEdit` 相同，只是删除型编辑在独占一行时扩展到整行
 -- （含换行），避免 `check --fix` 留下空行或行首空白。
-newtype RangeEdit where
+record RangeEdit where
   reStart : Int
   reEnd : Int
   reText : String
@@ -1512,7 +1511,7 @@ applyRangesGo size text (e :: rest) limit count =
       suffix = strSubstring e.reEnd (strLength text - e.reEnd) text
     in applyRangesGo size (prefix ++ e.reText ++ suffix) rest e.reStart (count + 1)
 
-newtype PreparedFix where
+record PreparedFix where
   pfPath : String
   pfText : String
   pfCount : Int
@@ -1708,7 +1707,7 @@ collectCheckTestSources pkg =
     else
       let
         found = collectTestDir testDir testWalkFuel
-      in (Sort.sortBy (\a, b => a <= b) found)
+      in (List.sortBy (\a, b => a <= b) found)
 
 -- | 内部：目录遍历燃料（与 `Compiler.Common.Walk` 同口径）。
 testWalkFuel : Int

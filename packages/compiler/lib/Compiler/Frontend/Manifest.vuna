@@ -34,7 +34,7 @@ export data DependencySource(..) : Type where
 
 -- | 一条依赖声明：本地别名 + 来源 + 内容摘要 + 可选语义身份。
 -- `depIdentity` 是分发/pin 身份（`identityHash`），不是完整性校验；有值时取源后校验。
-export newtype Dependency(..) where
+export record Dependency(..) where
   depAlias : String
   depSource : DependencySource
   depHash : Maybe String
@@ -68,14 +68,14 @@ depSourceIdentityText (DepPath _) = "path"
 depSourceIdentityText (DepGit url rev) = "git:${url}@${rev}"
 depSourceIdentityText (DepUrl u) = "url:${u}"
 
-export newtype Layer(..) where
+export record Layer(..) where
   layerName : String
   layerUses : List String
   layerLine : Int
 
 -- | `[apps.<name>]` 的一条声明：**app 名就是可执行产物名**（`default` 例外：产物名 = 包名）；
 -- `appSpecEntry` 是入口模块名（`Nothing` 只允许出现在 `default` 上，表示主入口根下的 `Main`）。
-export newtype AppSpec(..) where
+export record AppSpec(..) where
   appSpecName : String
   appSpecEntry : Maybe String
   appSpecLine : Int
@@ -88,7 +88,7 @@ appBinName packageName appName = if appName == "default" then packageName else a
 export defaultAppName : String
 defaultAppName = "default"
 
-export newtype Manifest(..) where
+export record Manifest(..) where
   manifestName : Maybe String
   manifestMembers : List String
   -- | 声明了 `[workspace]`：该目录是 workspace 根（可同时是包）。
@@ -136,17 +136,17 @@ data FieldValue : Type where
   FvInt : Int -> FieldValue
   FvBool : Bool -> FieldValue
 
-newtype Field where
+record Field where
   fieldSection : List String
   fieldKey : String
   fieldKind : FieldKind
 
 -- | 依赖表的来源键 + 写进 `DepAcc` 的动作（值统一按字符串读，见 `applyDepEntry`）。
-newtype DepSourceField where
+record DepSourceField where
   depSourceFieldKey : String
   depSourceFieldSet : String -> DepAcc -> DepAcc
 
-newtype ManifestSchema where
+record ManifestSchema where
   schemaFields : List Field
   schemaDepKeys : List DepSourceField
 
@@ -172,7 +172,7 @@ lookupDepSourceField key (f :: rest) =
   if f.depSourceFieldKey == key then Just f else lookupDepSourceField key rest
 
 -- 依赖表的累积状态（字符串简写单独收集，见 collectDependencies）。
-newtype DepAcc where
+record DepAcc where
   depAccAlias : String
   depAccPath : Maybe String
   depAccGit : Maybe String

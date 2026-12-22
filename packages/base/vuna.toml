@@ -32,7 +32,6 @@ modules = [
   "Base.Data.Nat",
   "Base.Data.Result",
   "Base.Data.Sha1",
-  "Base.Data.Sort",
   "Base.Data.String",
   "Base.Data.Tuple",
   "Base.Data.Tuple.Ops",

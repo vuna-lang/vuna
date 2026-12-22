@@ -445,7 +445,7 @@ mapOneDoStmtExprPat f g (DLet binds sp) =
 -- | 返回 binder 表的模式代数：每个构造子一个钩子，子节点已经先折叠。
 -- 名字解析 / binder 检查这类需要返回值的 pass 用它，避免再抄一遍 7 个构造子
 -- （`PAs` / `PCon` / `PRecord` 的 binder 合并顺序由调用方钩子决定）。
-export newtype PatAlg where
+export record PatAlg where
   paVar : String -> NodeRef -> Check (Pat, List String)
   paWild : NodeRef -> Check (Pat, List String)
   paInt : Int -> NodeRef -> Check (Pat, List String)

@@ -13,7 +13,7 @@ import Compiler.Elab.Types
 import Compiler.Frontend.Ast
 
 -- | 工具链增量会话缓存（key 命中才复用）。
-export newtype AuxCache where
+export record AuxCache where
   auxCacheKey : String
   auxCacheDecls : List Decl
   auxCacheStart : (Ec, List (String, Term))

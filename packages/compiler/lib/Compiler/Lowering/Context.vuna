@@ -9,7 +9,6 @@ import Compiler.Common.Intrinsics
 import Compiler.Common.Loc as Loc
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
-import Base.Data.Sort as Sort
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
@@ -30,7 +29,7 @@ import Compiler.Ir.RuntimeContract
 --
 -- 「程序级表」在 N 次单元 lowering 之间是常量：放在 `LwEnv` 里只算一次
 -- （split 路径每个模块都用同一份）。单元内可变量只有 fresh 计数（`LwSt`）。
-export newtype LwEnv where
+export record LwEnv where
   lwShared : IrShared
   -- 运行时族（Bool / Nat 族已被过滤，不进运行时表示）。
   lwDatas : List DtData
@@ -182,7 +181,7 @@ recordRtFieldsDecl d =
 -- | record 的运行时布局字段（按 label 规范排序）；布局位置就是 `IrRecordDecl` 的槽位顺序。
 export recordRtFields : DtData -> List (Int, String)
 recordRtFields d =
-  Sort.sortBy (\a, b => secondOf a <= secondOf b) (recordRtFieldsDecl d)
+  List.sortBy (\a, b => secondOf a <= secondOf b) (recordRtFieldsDecl d)
 
 recordRtFieldsGo : String -> List Bool -> List DtFieldMeta -> List (Int, String)
 recordRtFieldsGo family [] fs = []
@@ -536,7 +535,7 @@ dataStructNames d =
   in foldl (\acc, c => collectTermStructNames (dtCtorType c) acc) acc1 (dtDataCtors d)
 
 dedupSortedNames : List String -> List String
-dedupSortedNames names = Sort.sortBy (\a, b => a <= b) (dedupNameList names [])
+dedupSortedNames names = List.sortBy (\a, b => a <= b) (dedupNameList names [])
 
 dedupNameList : List String -> List String -> List String
 dedupNameList [] acc = reverse acc

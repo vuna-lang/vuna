@@ -15,7 +15,6 @@ import Base.Data.Bool as Bool
 import Base.Data.Int as Int
 import Base.Data.List as List
 import Base.Data.String as String
-import Base.Data.Sort as Sort
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
 
@@ -239,7 +238,7 @@ dedupeFuncLines lines =
 -- | 运行时函数块按标签排序（缓存冷 / 暖 / 关闭三种路径输出一致）。
 sortFuncLines : List String -> List String
 sortFuncLines lines =
-  concatMap secondOf $ Sort.sortBy (\a, b => firstOf a <= firstOf b) $ blocksOf lines
+  concatMap secondOf $ List.sortBy (\a, b => firstOf a <= firstOf b) $ blocksOf lines
 
 -- | 把扁平的函数行切成 `(标签, 块)`。
 blocksOf : List String -> List (String, List String)
@@ -358,7 +357,7 @@ moduleKeysOf p =
     withLits = foldl pushModuleKey withFuncs (map (\q => join "." (firstOf q)) p.npModuleLits)
     withFloats = foldl pushModuleKey withLits (map (\q => join "." (firstOf q)) p.npModuleFloats)
     keys = foldl pushModuleKey withFloats (map firstOf p.npCachedModuleTexts)
-  in Sort.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) keys
+  in List.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) keys
 
 -- | `runtime.s` 永远排第一，其余按模块 key 字典序；与是否命中缓存无关。
 moduleKeyOrder : String -> String

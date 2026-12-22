@@ -13,7 +13,7 @@ import Base.Data.Nat
 import Base.Data.String
 
 -- | 确定性生成器：`genRun seed size` 给出一个值。
-export newtype Gen a where
+export record Gen a where
   -- | 生成函数。
   genRun : Int -> Int -> a
 
@@ -102,7 +102,7 @@ nthGen fallback [] _ = fallback
 nthGen fallback (g :: rest) i = if i <= 0 then g else nthGen fallback rest (i - 1)
 
 -- | 值收缩器：给出更小的候选。
-export newtype Shrink a where
+export record Shrink a where
   -- | 一次收缩的候选列表。
   shrinkRun : a -> List a
 
@@ -150,7 +150,7 @@ shrinkString =
     )
 
 -- | 一条属性：名称、生成器、收缩器、渲染函数与本次运行的种子 / 规模 / 轮数。
-export newtype Property a where
+export record Property a where
   -- | 属性名（失败信息里展示）。
   propertyName : String
   -- | 值生成器。
@@ -191,7 +191,7 @@ export reseed : Int -> Property a -> Property a
 reseed seed p = { p | propertySeed = seed }
 
 -- | 一个失败反例：首次失败的种子 / 规模 / 原值 / 收缩值 / 收缩步数 / 总轮数。
-export newtype Counterexample a where
+export record Counterexample a where
   ceSeed : Int
   ceSize : Int
   ceValue : a
@@ -200,7 +200,7 @@ export newtype Counterexample a where
   ceRuns : Int
 
 -- | 属性运行结果。
-export newtype PropertyResult a where
+export record PropertyResult a where
   -- | 是否全部通过。
   prPassed : Bool
   -- | 实际采样轮数。
@@ -209,7 +209,7 @@ export newtype PropertyResult a where
   prFailure : Maybe (Counterexample a)
 
 -- | 内部：收缩状态（值 + 步数）。
-newtype ShrinkState a where
+record ShrinkState a where
   ssValue : a
   ssSteps : Int
 

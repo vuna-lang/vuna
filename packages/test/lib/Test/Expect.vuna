@@ -13,7 +13,7 @@ import Base.Data.String
 import Test.Property
 
 -- | 一条失败信息：位置、期望、实际、diff 与提示。
-export newtype Failure where
+export record Failure where
   -- | 断言位置 / 名称。
   failurePath : String
   -- | 期望值。
@@ -35,7 +35,7 @@ failureOf path expected actual hint =
   Failure path expected actual "expected:\n${expected}\nactual:\n${actual}" hint
 
 -- | 一条断言的结果。
-export newtype Expectation where
+export record Expectation where
   -- | 断言名（失败信息里展示）。
   expectationName : String
   -- | 是否通过。

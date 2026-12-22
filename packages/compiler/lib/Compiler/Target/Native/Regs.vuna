@@ -55,7 +55,7 @@ promotableRegs : List Reg
 promotableRegs = [Rbx, R12, R13, R14, R15]
 
 -- | 提升结果：重写后的函数体 + 需要在 prologue / epilogue 里保存的寄存器。
-export newtype RegPlan(..) where
+export record RegPlan(..) where
   rpBody : List Instr
   rpSaved : List Reg
 
@@ -491,7 +491,7 @@ touchesReg r instrs = foldl (\acc, i => acc || instrReadsReg r i || instrWritesR
 --   折叠把 `mov [slot], rS … mov rD, [slot]` 换成 `mov t, rS … mov rD, t`，
 --   `t` 从存放点一直活到读回点。区间互相嵌套时不能再选同一个 `t`，否则后一次
 --   折叠的存放会覆盖前一次还没读回的值。
-newtype SpillSpan where
+record SpillSpan where
   ssReg : Reg
   ssStart : Int
   ssEnd : Int
@@ -950,13 +950,13 @@ writesRegIn r instrs = foldl (\acc, i => acc || instrWritesReg r i) False instrs
 -- scrutinee 在刚执行过的臂里是常量：把回边直接接到目标臂，省掉一次测试 + 一次
 -- 间接跳转。判据只认生成器自己的形状（守卫块 `test`/`cmp` + `jcc` 指向密集
 -- 分派；回边前最后一次写 scrutinee 是立即数），其余原样返回。
-newtype ThrDisp where
+record ThrDisp where
   tdReg : Reg
   tdHi : Int
   tdFall : String
   tdTable : String
 
-newtype ThrGuard where
+record ThrGuard where
   tgLabel : String
   tgTest : Instr
   tgCc : String
@@ -1340,7 +1340,7 @@ optimizeDispatch raw =
 -- `mov rax, A; <rax 上的标量链>; cmp rax, B; jcc L; mov rax, C; L: mov D, rax`
 -- 是 `if rax cc B then C else rax` 的朴素形状。标量无副作用，改成
 -- `mov D, A; <链重定向到 D>; cmp D, B; cmovcc D, C`：去掉分支与中间标签。
-newtype SelMatch where
+record SelMatch where
   smMiddle : List Instr
   smBound : Operand
   smCc : String

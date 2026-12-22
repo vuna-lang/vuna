@@ -57,13 +57,13 @@ sideName SideTools = "tools"
 sideName SideBoth = "both"
 
 -- | 一个改动文件的分类结果；`fcPkg` 为空串表示不属于任何包。
-export newtype FileChange where
+export record FileChange where
   fcPath : String
   fcKind : ChangeKind
   fcPkg : String
 
 -- | 一个包节点：名字、目录（相对仓库根）与三组依赖边。
-export newtype PkgNode where
+export record PkgNode where
   pnName : String
   pnDir : String
   pnLibDeps : List String

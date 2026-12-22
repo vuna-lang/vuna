@@ -46,7 +46,7 @@ export storeMagic : String
 storeMagic = "vuna-cache-frame 2"
 
 -- | 一次成功解码的结果：codec 名与载荷字节。
-export newtype Frame(..) where
+export record Frame(..) where
   fTag : String
   fCodec : String
   fPayload : String
@@ -140,7 +140,7 @@ headerDigestOf header =
 --
 -- 读侧可以只读一个有界前缀（头行在 512 字节内）就拿到 `hTag` / `hCodec` / `hLen` /
 -- `hDigest`，据此决定是否需要载荷；不额外引入第二种落盘格式。
-export newtype Header(..) where
+export record Header(..) where
   hTag : String
   hCodec : String
   hLen : Int

@@ -29,7 +29,7 @@ import Compiler.Ir.TailMark as Tail
 -- 仿射式
 -- ---------------------------------------------------------------
 -- | `Σ cᵢ·xᵢ + const`。项按出现顺序保存（合并时保持确定性）。
-newtype Aff where
+record Aff where
   afTerms : List (IrBinder, Int)
   afConst : Int
 
@@ -216,7 +216,7 @@ selfArgsOf name arity ir =
     (IrGlobal g, args) => if g == name && length args == arity then Just args else Nothing
     _ => Nothing
 
-newtype LoopF where
+record LoopF where
   lfCond : Ir
   lfExit : Ir
   lfArgs : List Ir
@@ -239,7 +239,7 @@ isSelfCall name arity ir =
     Just _ => True
     Nothing => False
 
-newtype Fold where
+record Fold where
   fdRetained : List IrBinder
   fdDelta : Aff
   fdInitExtra : Aff
@@ -489,7 +489,7 @@ updateFor b params updates =
 natSumLimit : Int
 natSumLimit = 2000000000
 
-newtype NatSum where
+record NatSum where
   nsScrut : Ir
   nsFresh : Int
   nsZero : Maybe IrAlt

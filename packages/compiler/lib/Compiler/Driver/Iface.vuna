@@ -33,7 +33,6 @@ import Compiler.Elab.Canonical
 import Compiler.Common.Check
 import Compiler.Common.Hash
 import Compiler.Common.Store
-import Base.Data.Sort as Sort
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Compiler.Core.Term
@@ -52,13 +51,13 @@ import Compiler.Frontend.Packages.Pkg
 
 -- 源信息：模块名 → (绝对路径, 内容哈希, mtime, size)。路径只用于本机校验（换 checkout
 -- 会失效，回退全量）；mtime/size 只用于校验时的同秒安全窗，判据仍是内容哈希。
-export newtype SourceInfo(..) where
+export record SourceInfo(..) where
   siPath : String
   siHash : String
   siMtime : Int
   siSize : Int
 
-export newtype ElabUnit(..) where
+export record ElabUnit(..) where
   euName : String
   euPackage : String
   euSource : SourceInfo
@@ -443,7 +442,7 @@ moduleHashes name pkg imports implicitImports fixities macros familyDecls export
 -- 用 HashMap 而不是线性 lookupPair：一个包有上千个 global、几十个模块，线性扫描会让
 -- 写接口的代价变成 O(#模块 × #声明 × #归属项)。
 -- ---------------------------------------------------------------
-newtype OwnerIndex where
+record OwnerIndex where
   oiDef : HashMap String String
   oiData : HashMap String String
   oiCtor : HashMap String String
@@ -514,7 +513,7 @@ ownerIndexOf meta datas =
 -- owner → 项表，逐模块 O(1) 取桶。桶内保持程序原顺序（前插后统一 reverse）。
 -- 整包 sols 的 HashMap Int 也只建一次：逐模块切片后重建
 -- `HashMap.fromList (dtProgSols prog)` 是 O(#模块 × #sols)。
-newtype ProgParts where
+record ProgParts where
   ppSols : HashMap Int Value
   ppDatas : HashMap String (List DtData)
   ppDefs : HashMap String (List DtDef)
