@@ -2,6 +2,7 @@
 [package]
 name = "vuna-test"
 
+# 测试夹具库公开面：Test.* 叶子可被测试模块与生成 wrapper 跨包 import；新增叶子同步加入。
 [export]
 modules = [
   "Test.Bundle",
