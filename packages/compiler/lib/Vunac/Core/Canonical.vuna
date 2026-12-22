@@ -4,7 +4,8 @@
 -- 关键规范化（见 docs/reference/compiler/cache.md）：
 --   * **span 不参与编码**：`TVar` 的位置只影响诊断，不影响语义；换行/移动代码不让
 --     依赖方的接口哈希变化；
---   * 构造子按固定 tag 编号，顺序 = `Core.Term` 的声明顺序（新增构造子必须追加）；
+--   * 构造子按闭合 tag enum 的 `allValues` 声明序编号（`TermTag` / `RigTag`）；
+--     tag enum 只追加、不插入或重排，否则改变字节 ABI 必须同步升版本号；
 --   * `TMeta` 的编号按调用方给的写（摘要写侧已把擦除位残 meta 冻结成稳定负编号，见
 --     `Driver/Cache.freezeCachedProgram`），编码只写编号；
 --   * 编码是自定界的（`Vunac.Common.Encoding` 的原子文法），因此不同项不会编码成同一串。
@@ -13,6 +14,7 @@
 -- 是「编码确实无损且规范」的判据（span 已被有意丢弃，所以比较两边编码而不是原值）。
 
 import Base
+import Base.Class.Enumerate
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -26,14 +28,51 @@ noSpan : Span
 noSpan = Span "" 0 0 0 0 0 0
 
 -- ---------------------------------------------------------------
+-- tag 表：闭合枚举的声明序就是字节 ABI
+-- ---------------------------------------------------------------
+data RigTag : Type where
+  RigTag0 : RigTag
+  RigTag1 : RigTag
+  RigTagAtMost1 : RigTag
+  RigTagOmega : RigTag
+deriving (Eq, Enumerate)
+
+rigTags : List RigTag
+rigTags = allValues
+
+data TermTag : Type where
+  TagVar : TermTag
+  TagMeta : TermTag
+  TagGlobal : TermTag
+  TagType : TermTag
+  TagPi : TermTag
+  TagLam : TermTag
+  TagApp : TermTag
+  TagCon : TermTag
+  TagCase : TermTag
+  TagProj : TermTag
+  TagRecUpd : TermTag
+  TagInt : TermTag
+  TagStr : TermTag
+  TagBool : TermTag
+  TagIf : TermTag
+  TagFloat : TermTag
+  TagNat : TermTag
+  TagProjAt : TermTag
+deriving (Eq, Enumerate)
+
+termTags : List TermTag
+termTags = allValues
+
+-- ---------------------------------------------------------------
 -- 编码
 -- ---------------------------------------------------------------
 -- | multiplicity 的四档（`Rig0` / `Rig1` / `RigAtMost1` / `RigOmega`）。
 export encRig : Rig -> List String -> List String
-encRig Rig0 acc = encTag 0 acc
-encRig Rig1 acc = encTag 1 acc
-encRig RigAtMost1 acc = encTag 3 acc
-encRig RigOmega acc = encTag 2 acc
+encRig Rig0 acc = encTagAt rigTags RigTag0 acc
+encRig Rig1 acc = encTagAt rigTags RigTag1 acc
+encRig RigAtMost1 acc = encTagAt rigTags RigTagAtMost1 acc
+encRig RigOmega acc = encTagAt rigTags RigTagOmega acc
 
 -- | 带 multiplicity 的实参（构造子/记录应用、`TApp`）。
 encArg : (Term, Rig) -> List String -> List String
@@ -75,27 +114,27 @@ encInts xs acc = encList encInt xs acc
 
 -- | Core 项的规范编码（accumulator 风格：不拷贝子分片）。
 export encTerm : Term -> List String -> List String
-encTerm (TVar n i _) acc = encTag 0 $ encStr n $ encInt i acc
-encTerm (TMeta m) acc = encTag 1 (encInt m acc)
-encTerm (TGlobal g) acc = encTag 2 (encStr g acc)
-encTerm (TType l) acc = encTag 3 (encInt (levelToInt l) acc)
+encTerm (TVar n i _) acc = encTagAt termTags TagVar $ encStr n $ encInt i acc
+encTerm (TMeta m) acc = encTagAt termTags TagMeta (encInt m acc)
+encTerm (TGlobal g) acc = encTagAt termTags TagGlobal (encStr g acc)
+encTerm (TType l) acc = encTagAt termTags TagType (encInt (levelToInt l) acc)
 encTerm (TPi n i r row d c) acc =
-  encTag 4 $ encStr n $ encBool i $ encRig r $ encTerm row $ encTerm d $ encTerm c acc
-encTerm (TLam n r _ _ b) acc = encTag 5 $ encStr n $ encRig r $ encTerm b acc
-encTerm (TApp f a r _sp) acc = encTag 6 $ encTerm f $ encTerm a $ encRig r acc
-encTerm (TCon c args) acc = encTag 7 $ encStr c $ encArgs args acc
-encTerm (TCase s alts) acc = encTag 9 $ encTerm s $ encAlts alts acc
+  encTagAt termTags TagPi $ encStr n $ encBool i $ encRig r $ encTerm row $ encTerm d $ encTerm c acc
+encTerm (TLam n r _ _ b) acc = encTagAt termTags TagLam $ encStr n $ encRig r $ encTerm b acc
+encTerm (TApp f a r _sp) acc = encTagAt termTags TagApp $ encTerm f $ encTerm a $ encRig r acc
+encTerm (TCon c args) acc = encTagAt termTags TagCon $ encStr c $ encArgs args acc
+encTerm (TCase s alts) acc = encTagAt termTags TagCase $ encTerm s $ encAlts alts acc
 encTerm (TProj b c tele idx n) acc =
-  encTag 10 $ encTerm b $ encStr c $ encBinders tele $ encInt idx $ encInt n acc
+  encTagAt termTags TagProj $ encTerm b $ encStr c $ encBinders tele $ encInt idx $ encInt n acc
 encTerm (TRecUpd b c tele idxs body) acc =
-  encTag 11 $ encTerm b $ encStr c $ encBinders tele $ encInts idxs $ encTerm body acc
-encTerm (TInt n) acc = encTag 12 (encInt n acc)
-encTerm (TStr s) acc = encTag 13 (encStr s acc)
-encTerm (TBool b) acc = encTag 14 (encBool b acc)
-encTerm (TIf c t e) acc = encTag 15 $ encTerm c $ encTerm t $ encTerm e acc
-encTerm (TFloat f) acc = encTag 16 (encStr f acc)
-encTerm (TNat n) acc = encTag 18 (encInt n acc)
-encTerm (TProjAt base offset fieldTy) acc = encTag 19 $ encTerm base $ encTerm offset $ encTerm fieldTy acc
+  encTagAt termTags TagRecUpd $ encTerm b $ encStr c $ encBinders tele $ encInts idxs $ encTerm body acc
+encTerm (TInt n) acc = encTagAt termTags TagInt (encInt n acc)
+encTerm (TStr s) acc = encTagAt termTags TagStr (encStr s acc)
+encTerm (TBool b) acc = encTagAt termTags TagBool (encBool b acc)
+encTerm (TIf c t e) acc = encTagAt termTags TagIf $ encTerm c $ encTerm t $ encTerm e acc
+encTerm (TFloat f) acc = encTagAt termTags TagFloat (encStr f acc)
+encTerm (TNat n) acc = encTagAt termTags TagNat (encInt n acc)
+encTerm (TProjAt base offset fieldTy) acc = encTagAt termTags TagProjAt $ encTerm base $ encTerm offset $ encTerm fieldTy acc
 
 -- | 整项编码成一个字节串（供 SHA-256 直接取摘要）。
 export encTermBytes : Term -> String
@@ -104,8 +143,7 @@ encTermBytes t = encTop encTerm t
 -- ---------------------------------------------------------------
 -- 解码（roundtrip 自检用）
 -- ---------------------------------------------------------------
--- | 解析 multiplicity：tag 0/1/2。
--- | 解析 multiplicity：tag 0/1/2/3。
+-- | 解析 multiplicity：tag 落回 `rigTags` 再穷尽匹配。
 export decRig : Int -> Cur -> Maybe (Rig, Cur)
 decRig fuel bytes =
   if fuel <= 0 then
@@ -114,12 +152,14 @@ decRig fuel bytes =
     case decTag fuel bytes of
       Nothing => Nothing
       Just (tag, b1) =>
-        case tag of
-          0 => Just (Rig0, b1)
-          1 => Just (Rig1, b1)
-          2 => Just (RigOmega, b1)
-          3 => Just (RigAtMost1, b1)
-          _ => Nothing
+        case tagOfIndex rigTags tag of
+          Nothing => Nothing
+          Just rtag =>
+            case rtag of
+              RigTag0 => Just (Rig0, b1)
+              RigTag1 => Just (Rig1, b1)
+              RigTagAtMost1 => Just (RigAtMost1, b1)
+              RigTagOmega => Just (RigOmega, b1)
 
 -- | 解析带 multiplicity 的实参：项 + multiplicity。
 decArg : Int -> Cur -> Maybe ((Term, Rig), Cur)
@@ -163,7 +203,7 @@ decAlt fuel bytes =
               Nothing => Nothing
               Just (body, b3) => Just (CaseAlt n (bindersOfPairs bs) body, b3)
 
--- | 解析 Core 项（tag 必须与 `encTerm` 一致；燃料按剩余字节上界递减）。
+-- | 解析 Core 项：tag 落回 `termTags` 再穷尽匹配；燃料按剩余字节上界递减。
 export decTerm : Int -> Cur -> Maybe (Term, Cur)
 decTerm fuel bytes =
   if fuel <= 0 then
@@ -172,152 +212,156 @@ decTerm fuel bytes =
     case decTag fuel bytes of
       Nothing => Nothing
       Just (tag, b1) =>
-        case tag of
-          0 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (n, b2) =>
-                case decInt (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (i, b3) => Just (TVar n i noSpan, b3)
-          1 =>
-            case decInt (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (m, b2) => Just (TMeta m, b2)
-          2 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (g, b2) => Just (TGlobal g, b2)
-          3 =>
-            case decInt (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (l, b2) => Just (TType (levelOfInt l), b2)
-          4 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (n, b2) =>
-                case decBool (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (i, b3) =>
-                    case decRig (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (r, b4) =>
-                        case decTerm (fuel - 1) b4 of
-                          Nothing => Nothing
-                          Just (row, b5) =>
-                            case decTerm (fuel - 1) b5 of
-                              Nothing => Nothing
-                              Just (d, b6) =>
-                                case decTerm (fuel - 1) b6 of
-                                  Nothing => Nothing
-                                  Just (c, b7) => Just (TPi n i r row d c, b7)
-          5 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (n, b2) =>
-                case decRig (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (r, b3) =>
-                    case decTerm (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (body, b4) => Just (TLam n r (lamSlotEmpty LamValue) noSpan body, b4)
-          6 =>
-            case decTerm (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (f, b2) =>
-                case decTerm (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (a, b3) =>
-                    case decRig (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (r, b4) => Just (TApp f a r noSpan, b4)
-          7 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (c, b2) =>
-                case decList decArg (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (args, b3) => Just (TCon c args, b3)
-          9 =>
-            case decTerm (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (scrut, b2) =>
-                case decList decAlt (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (alts, b3) => Just (TCase scrut alts, b3)
-          10 =>
-            case decTerm (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (base, b2) =>
-                case decStr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (c, b3) =>
-                    case decList decBinder (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (tele, b4) =>
-                        case decInt (fuel - 1) b4 of
-                          Nothing => Nothing
-                          Just (idx, b5) =>
-                            case decInt (fuel - 1) b5 of
-                              Nothing => Nothing
-                              Just (n, b6) => Just (TProj base c tele idx n, b6)
-          11 =>
-            case decTerm (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (base, b2) =>
-                case decStr (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (c, b3) =>
-                    case decList decBinder (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (tele, b4) =>
-                        case decList decInt (fuel - 1) b4 of
-                          Nothing => Nothing
-                          Just (idxs, b5) =>
-                            case decTerm (fuel - 1) b5 of
-                              Nothing => Nothing
-                              Just (body, b6) => Just (TRecUpd base c tele idxs body, b6)
-          12 =>
-            case decInt (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (n, b2) => Just (TInt n, b2)
-          13 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (s, b2) => Just (TStr s, b2)
-          14 =>
-            case decBool (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (b, b2) => Just (TBool b, b2)
-          15 =>
-            case decTerm (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (c, b2) =>
-                case decTerm (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (t, b3) =>
-                    case decTerm (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (e, b4) => Just (TIf c t e, b4)
-          16 =>
-            case decStr (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (f, b2) => Just (TFloat f, b2)
-          18 =>
-            case decInt (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (n, b2) => Just (TNat n, b2)
-          19 =>
-            case decTerm (fuel - 1) b1 of
-              Nothing => Nothing
-              Just (base, b2) =>
-                case decTerm (fuel - 1) b2 of
-                  Nothing => Nothing
-                  Just (offset, b3) =>
-                    case decTerm (fuel - 1) b3 of
-                      Nothing => Nothing
-                      Just (fieldTy, b4) => Just (TProjAt base offset fieldTy, b4)
-          _ => Nothing
+        case tagOfIndex termTags tag of
+          Nothing => Nothing
+          Just ttag => decTermTag ttag fuel b1
+
+-- | `decTerm` 的 tag 分派（形状保持浅层，避免精化预算膨胀）。
+decTermTag : TermTag -> Int -> Cur -> Maybe (Term, Cur)
+decTermTag TagVar fuel b1 =
+  case decStr (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (n, b2) =>
+      case decInt (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (i, b3) => Just (TVar n i noSpan, b3)
+decTermTag TagMeta fuel b1 =
+  case decInt (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (m, b2) => Just (TMeta m, b2)
+decTermTag TagGlobal fuel b1 =
+  case decStr (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (g, b2) => Just (TGlobal g, b2)
+decTermTag TagType fuel b1 =
+  case decInt (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (l, b2) => Just (TType (levelOfInt l), b2)
+decTermTag TagPi fuel b1 =
+  case decStr (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (n, b2) =>
+      case decBool (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (i, b3) =>
+          case decRig (fuel - 1) b3 of
+            Nothing => Nothing
+            Just (r, b4) =>
+              case decTerm (fuel - 1) b4 of
+                Nothing => Nothing
+                Just (row, b5) =>
+                  case decTerm (fuel - 1) b5 of
+                    Nothing => Nothing
+                    Just (d, b6) =>
+                      case decTerm (fuel - 1) b6 of
+                        Nothing => Nothing
+                        Just (c, b7) => Just (TPi n i r row d c, b7)
+decTermTag TagLam fuel b1 =
+  case decStr (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (n, b2) =>
+      case decRig (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (r, b3) =>
+          case decTerm (fuel - 1) b3 of
+            Nothing => Nothing
+            Just (body, b4) => Just (TLam n r (lamSlotEmpty LamValue) noSpan body, b4)
+decTermTag TagApp fuel b1 =
+  case decTerm (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (f, b2) =>
+      case decTerm (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (a, b3) =>
+          case decRig (fuel - 1) b3 of
+            Nothing => Nothing
+            Just (r, b4) => Just (TApp f a r noSpan, b4)
+decTermTag TagCon fuel b1 =
+  case decStr (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (c, b2) =>
+      case decList decArg (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (args, b3) => Just (TCon c args, b3)
+decTermTag TagCase fuel b1 =
+  case decTerm (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (scrut, b2) =>
+      case decList decAlt (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (alts, b3) => Just (TCase scrut alts, b3)
+decTermTag TagProj fuel b1 =
+  case decTerm (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (base, b2) =>
+      case decStr (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (c, b3) =>
+          case decList decBinder (fuel - 1) b3 of
+            Nothing => Nothing
+            Just (tele, b4) =>
+              case decInt (fuel - 1) b4 of
+                Nothing => Nothing
+                Just (idx, b5) =>
+                  case decInt (fuel - 1) b5 of
+                    Nothing => Nothing
+                    Just (n, b6) => Just (TProj base c tele idx n, b6)
+decTermTag TagRecUpd fuel b1 =
+  case decTerm (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (base, b2) =>
+      case decStr (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (c, b3) =>
+          case decList decBinder (fuel - 1) b3 of
+            Nothing => Nothing
+            Just (tele, b4) =>
+              case decList decInt (fuel - 1) b4 of
+                Nothing => Nothing
+                Just (idxs, b5) =>
+                  case decTerm (fuel - 1) b5 of
+                    Nothing => Nothing
+                    Just (body, b6) => Just (TRecUpd base c tele idxs body, b6)
+decTermTag TagInt fuel b1 =
+  case decInt (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (n, b2) => Just (TInt n, b2)
+decTermTag TagStr fuel b1 =
+  case decStr (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (s, b2) => Just (TStr s, b2)
+decTermTag TagBool fuel b1 =
+  case decBool (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (b, b2) => Just (TBool b, b2)
+decTermTag TagIf fuel b1 =
+  case decTerm (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (c, b2) =>
+      case decTerm (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (t, b3) =>
+          case decTerm (fuel - 1) b3 of
+            Nothing => Nothing
+            Just (e, b4) => Just (TIf c t e, b4)
+decTermTag TagFloat fuel b1 =
+  case decStr (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (f, b2) => Just (TFloat f, b2)
+decTermTag TagNat fuel b1 =
+  case decInt (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (n, b2) => Just (TNat n, b2)
+decTermTag TagProjAt fuel b1 =
+  case decTerm (fuel - 1) b1 of
+    Nothing => Nothing
+    Just (base, b2) =>
+      case decTerm (fuel - 1) b2 of
+        Nothing => Nothing
+        Just (offset, b3) =>
+          case decTerm (fuel - 1) b3 of
+            Nothing => Nothing
+            Just (fieldTy, b4) => Just (TProjAt base offset fieldTy, b4)
 
 -- | 解析整串（要求恰好消费完）：roundtrip 测试入口。
 export decTermComplete : String -> Maybe Term

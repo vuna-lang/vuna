@@ -12,6 +12,7 @@
 -- 本模块不 import `Check`（避免 Check -> Diagnostic -> Check 成环）：Span 来自 `Loc`。
 
 import Base
+import Base.Class.Enumerate
 import Vunac.Common.Loc
 import Vunac.Common.ErrorCatalog.Internal
 import Vunac.Common.ErrorCatalog.Tool
@@ -27,6 +28,7 @@ export data Severity(..) : Type where
   SevWarning : Severity
   SevNote : Severity
   SevHelp : Severity
+deriving (Eq, Enumerate)
 
 -- | 产生诊断的编译器阶段（决定排序、退出码与文档分区）。
 export data Phase(..) : Type where
@@ -44,6 +46,7 @@ export data Phase(..) : Type where
   PhDriver : Phase
   PhTool : Phase
   PhInternal : Phase
+deriving (Eq, Enumerate)
 
 -- | 文档/统计用的语义分类。
 export data Category(..) : Type where
@@ -61,12 +64,14 @@ export data Category(..) : Type where
   CatPackage : Category
   CatTool : Category
   CatInternal : Category
+deriving (Eq, Enumerate)
 
 -- | 标签角色：主位置、次位置、上下文（定义名等）。
 export data LabelStyle(..) : Type where
   LabelPrimary : LabelStyle
   LabelSecondary : LabelStyle
   LabelContext : LabelStyle
+deriving (Eq, Enumerate)
 
 -- | 诊断来源：直接产生，或因先前失败被标记为级联（可指向父诊断 id）。
 export data Origin(..) : Type where
@@ -78,6 +83,7 @@ export data Applicability(..) : Type where
   MachineApplicable : Applicability
   MaybeIncorrect : Applicability
   HasPlaceholder : Applicability
+deriving (Eq, Enumerate)
 
 -- | 无源码位置的原因。**显式**：诊断没有 span 时必须给出理由，渲染/JSON 暴露它，
 -- 门禁按码审计，没有「忘记带位置」的静默路径。`NsSynthetic` 用于合成节点与
@@ -87,11 +93,13 @@ export data NoSourceReason(..) : Type where
   NsToolUsage : NoSourceReason
   NsPackageGraph : NoSourceReason
   NsInternal : NoSourceReason
+deriving (Eq, Enumerate)
 
 -- | 诊断稳定性：结果是否为输入摘要的纯函数。`Volatile` 不落盘。
 export data Stability(..) : Type where
   Stable : Stability
   Volatile : Stability
+deriving (Eq, Enumerate)
 
 -- ---------------------------------------------------------------
 -- 结构

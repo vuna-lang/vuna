@@ -60,23 +60,6 @@ noSpan = Span "" 0 0 0 0 0 0
 -- `TC_NotExhaustive` 编译错误，而不是运行期的静默位移。与 `Frontend.Ast` 的声明顺序
 -- 解耦：在 AST 中间插构造子不再改动既有 tag 的含义（tag 只跟这里的枚举顺序走）。
 --
--- | 枚举 `t` 在 `xs`（`allValues`）里的声明序 = tag 数字。
-tagIndexOf : Eq a => List a -> a -> Int
-tagIndexOf xs t = tagIndexGo xs t 0
-
-tagIndexGo : Eq a => List a -> a -> Int -> Int
-tagIndexGo [] _ i = i
-tagIndexGo (x :: rest) t i = if x == t then i else tagIndexGo rest t (i + 1)
-
--- | tag 数字 → 枚举成员；`i` 越界（不在 `allValues` 里）即解码失败。
-tagOfIndex : List a -> Int -> Maybe a
-tagOfIndex [] _ = Nothing
-tagOfIndex (x :: rest) i = if i == 0 then Just x else tagOfIndex rest (i - 1)
-
--- | 写 `#<序>;`：序从 `xs` 里查，编码分支只引用枚举成员名。
-encTagAt : Eq a => List a -> a -> List String -> List String
-encTagAt xs t acc = encTag (tagIndexOf xs t) acc
-
 data QtyTag : Type where
   QtyTagZero : QtyTag
   QtyTagOne : QtyTag
