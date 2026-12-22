@@ -1,0 +1,70 @@
+-- | 全量精化路径的内建依赖起始状态。
+--
+-- `Prelude` 不再作为源码模块进入加载表（Loader 只预置它的接口），因此任何「直接
+-- `elabProgramFull`」的全量路径都必须显式把内建接口的闭合产物 / record / 终止性上下文
+-- 作为起始状态，否则 `Prelude` 的类、实例与不可变全局在精化期不可见。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Core.Term
+import Compiler.Frontend.Ast
+import Compiler.Elab.Types
+import Compiler.Driver.Iface
+import Compiler.Driver.Cache
+import Compiler.Driver.Dt.ElabStart
+import Compiler.Driver.Dt.Util
+import Compiler.Frontend.Packages.Pkg
+
+-- | 内建模块（`Prelude`）现在是普通内置包模块，源码/接口随上下文加载；
+-- 全量精化路径不再预置 CLI 内嵌产物，只需用空起始依赖走同一装配链。
+export builtinIfacesForCodegen : PackageContext -> List ElabUnit
+builtinIfacesForCodegen _ctx = []
+
+-- | 用空起始依赖精化一批声明（`Prelude` 已作为普通模块在 decls 中）。
+export elabProgramWithBuiltin : PackageContext -> Maybe String -> List Decl -> Check DtProgram
+elabProgramWithBuiltin _ctx entryMain decls =
+  elabProgramWithIfaces [] entryMain decls
+
+-- | 同上，但调用方自己提供起始 `Ec` / globals（REPL 的自动签名在元变量上下文里起步）。
+export elabProgramWithBuiltinFrom : PackageContext -> Maybe String -> Ec -> List (String, Term) -> List Decl -> Check DtProgram
+elabProgramWithBuiltinFrom _ctx entryMain startEc startGlobals decls =
+  let
+    start = depStartOf []
+  in Compiler.Common.Check.bind
+    (dtElabFullWithPrepared startEc (append startGlobals (secondOf start)) [] entryMain decls)
+    (\prog => OkC prog)
+
+-- | 起始 `Ec` / globals（REPL 需要在它上面继续分配元变量）。
+export builtinStart : PackageContext -> (Ec, List (String, Term))
+builtinStart _ctx = depStartOf []
+
+-- | 用给定接口作为起始依赖精化。
+export elabProgramWithIfaces : List ElabUnit -> Maybe String -> List Decl -> Check DtProgram
+elabProgramWithIfaces ifaces entryMain decls =
+  let
+    start = depStartOf (depProgramsOf ifaces)
+  in Compiler.Common.Check.bind
+    (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap euPreparedOf ifaces) entryMain decls)
+    (\prog => OkC (assembleWithIfaces ifaces prog))
+
+-- | 把给定接口的整程序视图拼到程序上。
+export withBuiltinProgram : PackageContext -> DtProgram -> DtProgram
+withBuiltinProgram _ctx prog = prog
+
+-- | 把给定接口的整程序视图拼到程序上。
+export assembleWithIfaces : List ElabUnit -> DtProgram -> DtProgram
+assembleWithIfaces ifaces prog =
+  let
+    deps = depProgramsOf ifaces
+  in DtProgram
+    (append (concatMap cachedDatas deps) (dtProgDatas prog))
+    (append (concatMap cachedDefs deps) (dtProgDefs prog))
+    (dtProgGoals prog)
+    (dtProgSols prog)
+    (dedupGlobals $ append (concatMap cachedGlobals deps) $ dtProgGlobals prog)
+    (append (concatMap cachedInsts deps) (dtProgInsts prog))
+    (append (concatMap cachedClasses deps) (dtProgClasses prog))
+    prog.dtProgNext
+    prog.dtProgDepths
+    (dtProgWarnings prog)
+    prog.dtProgEntryMain

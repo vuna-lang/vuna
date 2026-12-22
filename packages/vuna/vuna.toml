@@ -5,4 +5,4 @@ name = "vuna"
 [apps.default]
 
 [app-dependencies]
-vunac = "../compiler"
+compiler = "../compiler"

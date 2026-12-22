@@ -11,10 +11,10 @@ import Apps.Cli.Parse
 import Apps.Cli.Help
 import Apps.Cli.Suggest
 import Apps.Test.Spec
-import Vunac.Common.Check
-import Vunac.Frontend.Packages.Pkg
+import Compiler.Common.Check
+import Compiler.Frontend.Packages.Pkg
 import Apps.Test.Runner
-import Vunac.Common.Walk
+import Compiler.Common.Walk
 import Apps.Tool.SourceScan
 import Apps.Test.App.Suite
 import Apps.Test.App.Features as Features

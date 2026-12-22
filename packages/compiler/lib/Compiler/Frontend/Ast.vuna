@@ -1,0 +1,772 @@
+-- Compiler.Frontend.Ast：语法类型与 AST 辅助函数。
+
+import Base
+import Compiler.Common.Check
+export module Compiler.Frontend.Reserved
+
+-- 保留 / 合成名的编码（`?hole` / `@vuna@...` / `#...`）在 `Frontend.Reserved`；
+-- 这里只重导出，`Frontend.Ast.*` 的调用面保持不变。
+
+-- | 语法节点的身份 + 源码区间。
+--
+-- id 由 parser 的 `withExtent` 分配（与建树事件携带的 id 相同），span 是同一区间的
+-- 视图。身份不随 span 改写而变（宏展开、编辑）；没有解析身份的路径
+-- （接口解码 / 合成节点）用 `noNodeRef` / `detachedNodeRef`。
+export newtype NodeRef where
+  nodeRefId : Int
+  nodeRefSpan : Span
+
+-- | 没有节点身份的占位（接口解码：结构可还原，位置不可）。
+export noNodeRef : NodeRef
+noNodeRef = NodeRef (0 - 1) spanEmpty
+
+-- | 保留区间、丢掉身份（接口解码与宏展开的过渡路径）。
+export detachedNodeRef : Span -> NodeRef
+detachedNodeRef sp = NodeRef (0 - 1) sp
+
+-- | 合成节点身份（宏展开等**没有树节点**的 AST）的 id 空间起点。
+--
+-- 解析期身份：文件根 0、`withExtent` 从 1 起递增；模板洞用负数（见
+-- `Parser/Support`）；`-1` 表示「没有身份」。合成身份从 2^40 起，与这三类都不相交，
+-- 并保持「id >= 0 有身份、< 0 无身份」的既有判据。
+--
+-- 合成 id 由**调用点 span 的起始字节偏移**决定（`synthNodeRef`）：同一文件里每个宏调用
+-- 的展开节点共享一个 id，因此「节点 → 它是从哪个调用展开的」直接由 id 给出；跨文件不复用
+-- （解析期 id 同样只在一次解析内唯一）。
+export synthNodeIdBase : Int
+synthNodeIdBase = 1099511627776
+
+-- | 合成身份：保留节点区间，id 由区间起点决定。
+export synthNodeRef : NodeRef -> NodeRef
+synthNodeRef r = synthRefAt (nodeRefSpan r)
+
+-- | 合成身份（只要区间时用；`synthNodeRef` 的 `Span` 版本）。
+export synthRefAt : Span -> NodeRef
+synthRefAt sp = NodeRef (synthNodeIdBase + spanStartOffset sp) sp
+
+-- | 是不是合成身份（宏展开生成、没有对应的无损树节点）。
+export isSynthNodeRef : NodeRef -> Bool
+isSynthNodeRef r = nodeRefId r >= synthNodeIdBase
+
+-- 名义记录参数：名字 + 可选显式域（`Nothing` = 旧式裸参数，等价隐式 `Type` 参数）。
+export newtype RecordParam(..) where
+  recordParamName : String
+  recordParamType : Maybe Expr
+
+-- | 裸记录参数（隐式 `Type` 参数）。
+export bareRecordParam : String -> RecordParam
+bareRecordParam name = RecordParam name Nothing
+
+-- 记录字段：字段名 + 类型表达式 + span。
+export newtype FieldDecl(..) where
+  fieldName : String
+  fieldType : Expr
+  fieldRef : NodeRef
+
+export fieldSpan : FieldDecl -> Span
+fieldSpan f = nodeRefSpan f.fieldRef
+
+-- class 方法签名：方法名 + class 约束前缀 + 类型表达式 + span（span 覆盖「方法名到
+-- 类型结束」，让方法级诊断/符号/注释锚点能落到方法行，而不是整条 class 声明行）。
+export newtype ClassMethod(..) where
+  classMethodName : String
+  classMethodCtx : List Expr
+  classMethodType : Expr
+  classMethodRef : NodeRef
+
+export classMethodSpan : ClassMethod -> Span
+classMethodSpan m = nodeRefSpan m.classMethodRef
+
+-- 多参数 class 的显式 kind 参数：`class C (a : Type) (r : Row)`；裸参数 kind = Nothing。
+export newtype ClassParam(..) where
+  classParamName : String
+  classParamKind : Maybe Expr
+
+export data Pat(..) : Type where
+  PVar : String -> NodeRef -> Pat
+  -- as-pattern（`x@pat` / `(pat)@x`）：匹配内层模式，并把整个匹配值绑定到 x。
+  PAs : String -> Pat -> NodeRef -> Pat
+  PWild : NodeRef -> Pat
+  PCon : String -> List Pat -> NodeRef -> Pat
+  PInt : Int -> NodeRef -> Pat
+  PStr : String -> NodeRef -> Pat
+  PRecord : String -> List (String, Pat) -> NodeRef -> Pat
+
+export data InterpPart(..) : Type where
+  IPText : String -> InterpPart
+  IPHole : Expr -> InterpPart
+
+-- 显式 binder quantity。源码写法 `(0 x : A)` / `(1 x : A)` / `(? x : A)`；不写 = ω。
+-- 只列可写出的三档；`RigOmega` 由「没有 Qty」表示，不引入 ω 字形。
+-- `?` 是「至多一次」（仿射）：0 次或 1 次都合法，多条分支合计不超过一次。
+export data Qty(..) : Type where
+  Q0 : Qty
+  Q1 : Qty
+  QAtMost1 : Qty
+
+export qtyIsZero : Qty -> Bool
+qtyIsZero Q0 = True
+qtyIsZero Q1 = False
+qtyIsZero QAtMost1 = False
+
+-- | quantity 是否为仿射档（`?`，至多一次）。
+export qtyIsAtMost1 : Qty -> Bool
+qtyIsAtMost1 QAtMost1 = True
+qtyIsAtMost1 Q0 = False
+qtyIsAtMost1 Q1 = False
+
+-- | `data` 族的表示：普通 `data` 恒装箱；`newtype` 是显式透明包装。
+export data DataKind(..) : Type where
+  DataPlain : DataKind
+  DataNewtype : DataKind
+
+-- | `data` 族在源码里的书写形态：`where` 逐构造子 vs `= A | B` 紧凑。
+export data DataStyle(..) : Type where
+  DataFull : DataStyle
+  DataCompact : DataStyle
+
+-- | 族声明体：构造子变体（data / 透明 newtype）或名义 record 字段。
+export data FamilyForm(..) : Type where
+  FamilyVariants : DataKind -> List Ctor -> DataStyle -> FamilyForm
+  FamilyRecord : List FieldDecl -> FamilyForm
+
+-- | `data` 族的关键字（`newtype` / `data`）。
+export dataKindWord : DataKind -> String
+dataKindWord DataNewtype = "newtype"
+dataKindWord DataPlain = "data"
+
+-- | 局部函数子句：参数模式 + 体 + 该子句对应的 `binding` 树节点 + 子句头的函数名
+-- `pat` 节点。子句本身不是表达式节点；`lcRef` 只用于身份与注释挂载，`lcHead` 让每条
+-- 子句都能指回自己的名字节点（首条与绑定的模式同源）。
+export newtype LocalClause(..) where
+  lcPats : List Pat
+  lcBody : Expr
+  lcRef : NodeRef
+  lcHead : NodeRef
+
+-- | `case` / `handle` 的一个分支：模式 + 体 + 该分支的 `alt` 树节点。
+-- 分支本身不是表达式节点；`altRef` 只用于身份与注释挂载。
+export newtype Alt(..) where
+  altPat : Pat
+  altBody : Expr
+  altRef : NodeRef
+
+-- | 绑定项的签名行：class 约束前缀 + 类型表达式 + 签名行自己的 `binding` 树节点。
+-- `sigCtx` 与顶层签名的 ctx 同形（`C a, D b => ...`）；空表 = 无约束。
+export newtype BindingSig(..) where
+  sigCtx : List Expr
+  sigType : Expr
+  sigRef : NodeRef
+
+-- | 绑定的右值形态：普通表达式，或 where / let 的多子句局部函数组。
+-- 子句组只能是绑定值，不是表达式；这样 `Expr` 里不需要一个只在一个位置合法的构造子。
+export data BindingValue(..) : Type where
+  BVal : Expr -> BindingValue
+  BClauses : List LocalClause -> BindingValue
+
+-- | `let` / `where` / do-`let` 的一条绑定：模式 + 右值 + 可选签名行 + 定义行的 `binding`
+-- 树节点。签名行（`g : Int -> Int`）是绑定项的一部分，不再编码成表达式标注。
+export newtype Binding(..) where
+  bindPat : Pat
+  bindValue : BindingValue
+  bindSig : Maybe BindingSig
+  bindRef : NodeRef
+
+export data Expr(..) : Type where
+  EVar : String -> NodeRef -> Expr
+  EInt : Int -> NodeRef -> Expr
+  EStr : String -> NodeRef -> Expr
+  -- λ：参数名 + 参数名自身的源码位置（`spanEmpty` = 合成 binder），体与整体 span。
+  ELam : List (String, Span) -> Expr -> NodeRef -> Expr
+  EApp : Expr -> List Expr -> NodeRef -> Expr
+  -- 命名 Pi：`(x : A) -> B` 与隐式 `{x : A} -> B`；第三个字段是显式 quantity
+  -- （`Nothing` = 默认 ω）。
+  -- 匿名 `A -> B` 仍沿用 `EApp (EVar "->") [A, B]` 编码（默认 ω）。
+  EPi : String -> Bool -> Maybe Qty -> Expr -> Expr -> NodeRef -> Expr
+  ELet : List Binding -> Expr -> Bool -> NodeRef -> Expr
+  -- 局部函数组不在这里：它是 `BindingValue.BClauses`（只作为绑定右值出现）。
+  -- 由 Elab 用 `Elab.Match.multiToExpr` 降级成 lambda + 模式矩阵（与顶层 DFun 同一路径）。
+  ECase : Expr -> List Alt -> NodeRef -> Expr
+  EIf : Expr -> Expr -> Expr -> NodeRef -> Expr
+  EField : Expr -> String -> NodeRef -> Expr
+  ERecord : String -> List (String, Expr) -> NodeRef -> Expr
+  ERecUpdate : Expr -> List (String, Expr) -> NodeRef -> Expr
+  EDo : List DoStmt -> NodeRef -> Expr
+  -- 括号、中缀链与 section 都不在 AST 里：它们都是纯书写形式，由树/表面形状按区间记录
+  -- （`Frontend.Cst`：括号层数、链步是否反引号、section 是 op 值 / 左 / 右）。parser 把
+  -- `a op b` 降级成普通应用 `EApp (EVar op) [a, b]`，section 降级成 `EVar` / 单 binder λ；
+  -- `Frontend.Fixity` 按 fixity 表重排并折叠 section 应用，Fmt 按表面形状还原书写。
+  -- 模板字符串字面量。是否 `"""` 形式是书写形态，记在 `Frontend.Cst` 的
+  -- `surfaceInterps`（按模板区间起点字节偏移）；AST 只保留语义分段。
+  -- `Loader.Resolve` 把它降级成 `Prelude.interp` 调用 + `++` 链；
+  -- Fmt / Lint / Index / Doc 在 parse 后处理它。
+  --
+  -- `(e : T)` 不在这里：parser 保持 `@vuna@ascribe` 应用，由 Elab 在应用处检查；
+  -- 绑定项的签名行走 `Binding.bindSig`。
+  EInterp : List InterpPart -> NodeRef -> Expr
+  -- `Float` 字面量：原始十进制文本（放末尾以保持既有构造子 tag 顺序）。
+  EFloat : String -> NodeRef -> Expr
+
+-- fixity 声明（`infixl 6 +`）。
+-- 只进入 `SourceFile.fixities`，由 Loader 在中缀重排时消费；**不进入 `Decl`**，避免所有
+-- Decl 匹配点扩散。
+export newtype FixityDecl(..) where
+  fixityOp : String
+  fixityLevel : Int
+  fixityAssoc : Int
+  fixityRef : NodeRef
+
+export fixitySpan : FixityDecl -> Span
+fixitySpan d = nodeRefSpan d.fixityRef
+
+-- 宏声明（`macro name p1 p2 = body`）。
+-- 与 fixity 同一条轨道：只进入 `SourceFile.macros` / `Module.macros`，**不进入 `Decl`**；
+-- `Loader.Macro` 在名字解析前把调用展开成普通表达式。`macroParams` 是语法洞的名字，
+-- `macroBody` 是定义点的模板（定义期改名 / 限定后由接口缓存携带）。
+export newtype MacroDecl(..) where
+  macroName : String
+  macroParams : List String
+  macroBody : Expr
+  macroRef : NodeRef
+
+export macroDeclSpan : MacroDecl -> Span
+-- | 宏声明的位置。
+macroDeclSpan d = nodeRefSpan d.macroRef
+
+-- do 语句：`pat <- expr` 或裸表达式；最后一条必须是裸表达式。
+export data DoStmt(..) : Type where
+  DBind : Pat -> Expr -> NodeRef -> DoStmt
+  DExpr : Expr -> NodeRef -> DoStmt
+  -- `let pat = e`（同组可多条，含签名行与局部函数组）：纯绑定，只对块内后续语句可见。
+  DLet : List Binding -> NodeRef -> DoStmt
+
+export newtype Ctor(..) where
+  ctorName : String
+  ctorType : Expr
+  ctorArity : Int
+  ctorRef : NodeRef
+
+export ctorSpan : Ctor -> Span
+ctorSpan c = nodeRefSpan c.ctorRef
+
+-- | `effect` 块里一条操作的种类：普通操作 `fun`，控制操作 `ctl`。
+export data EffectOpKind(..) : Type where
+  EffOpFun : EffectOpKind
+  EffOpCtl : EffectOpKind
+  -- | 零参值操作（`val foo : T`）。
+  EffOpVal : EffectOpKind
+  -- | 不再恢复的最终控制操作（`final ctl foo : T`）。
+  EffOpFinalCtl : EffectOpKind
+
+-- | 一条操作声明：种类 + 名字 + 类型表达式 + 该操作行的节点。
+export newtype EffOp(..) where
+  effOpKind : EffectOpKind
+  effOpName : String
+  effOpType : Expr
+  effOpRef : NodeRef
+
+-- | 操作行自身的源码范围。
+export effOpSpan : EffOp -> Span
+effOpSpan op = nodeRefSpan op.effOpRef
+
+-- | 类型声明上 `metric <形态>` 的六种形态（闭合集合）。`field` / `sum` 的名字是宿主的字段；
+-- 语义检查（同模块、字段存在）在 Elab。
+export data MetricKind(..) : Type where
+  MetricStruct : MetricKind
+  MetricField : String -> MetricKind
+  MetricSum : List String -> MetricKind
+  MetricSize : MetricKind
+  MetricIndex : MetricKind
+  MetricOpaque : MetricKind
+
+export data Decl(..) : Type where
+  -- 统一族声明：`data` / `newtype` / 名义 record 共用族头（名字 / 参数 / kind /
+  -- derivings / via / linear / metric），声明体由 `FamilyForm` 区分。
+  DFamily : String -> List RecordParam -> Expr -> FamilyForm -> List String -> Bool -> Bool -> Maybe MetricKind -> NodeRef -> Decl
+  -- `axiom name : Ty` —— 无体的可擦除/不透明顶层（D10）。
+  -- 它是**类型层**定义：类型层引用合法，运行时使用由擦除检查报错。
+  -- 末位之前的 `Maybe MetricKind` 是 `metric` 子句（`axiom` 只接受 `opaque`）。
+  DAxiom : String -> Expr -> Maybe MetricKind -> NodeRef -> Decl
+  -- 受限 FFI：`extern "c_name" : Ty`（无体；运行时由 C 链接提供）。
+  -- 顶层签名可带 class 约束上下文（`f : Eq a, Show b => τ`）；ctx 是约束表达式
+  -- （每个形如 `C arg`，都是单参数 class 应用）。空 ctx = 无显式约束。
+  DSig : String -> List Expr -> Expr -> NodeRef -> Decl
+  DFun : String -> List Pat -> Expr -> NodeRef -> Decl
+  -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
+  DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
+  DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
+  -- `effect <name> [params]` + 缩进的操作块：名字、类型参数、操作表、节点。
+  -- 作为 `EffLabel <族>` 的 op 族与 sender 由 Loader 展开（`Loader.Effects`）。
+  DEffect : String -> List String -> List EffOp -> NodeRef -> Decl
+
+-- 导出项。
+-- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。
+-- XTypeSome 是 `T(A, B)`（D11：data 构造子 / class 方法子集；顺序无语义）。
+-- XNamespace 是 `export module C [as X]`：不带 alias 时平铺重导出 C，带 alias 时只导出命名空间路径。
+export data ExportItem(..) : Type where
+  XBare : String -> NodeRef -> ExportItem
+  XTypeAll : String -> NodeRef -> ExportItem
+  XTypeSome : String -> List String -> NodeRef -> ExportItem
+  XModule : String -> NodeRef -> ExportItem
+  XNamespace : String -> Maybe String -> NodeRef -> ExportItem
+
+-- D11：逐定义 `export` 的成员集合（`T` / `T(..)` / `T(A, B)`）。
+export data ExportMembers(..) : Type where
+  EMNone : ExportMembers
+  EMAll : ExportMembers
+  EMOnly : List String -> ExportMembers
+
+-- D11：一条逐定义导出声明。
+-- `ESValue` = 值/axiom/extern/用户符号；`ESType` = data/record/class + 成员面。
+export data ExportSpec(..) : Type where
+  ESValue : String -> Span -> ExportSpec
+  ESType : String -> ExportMembers -> Span -> ExportSpec
+
+export exportSpecName : ExportSpec -> String
+exportSpecName (ESValue name sp) = name
+exportSpecName (ESType name members sp) = name
+
+export exportSpecSpan : ExportSpec -> Span
+exportSpecSpan (ESValue name sp) = sp
+exportSpecSpan (ESType name members sp) = sp
+
+-- D11：定义归约修饰符。
+export data Opacity(..) : Type where
+  OpacityOpaque : Opacity
+  OpacityTransparent : Opacity
+  OpacityAbstract : Opacity
+
+export newtype OpacitySpec(..) where
+  opacityName : String
+  opacityKind : Opacity
+  opacitySpan : Span
+
+export opacitySpecName : OpacitySpec -> String
+opacitySpecName (OpacitySpec name kind sp) = name
+
+export opacitySpecSpan : OpacitySpec -> Span
+opacitySpecSpan (OpacitySpec name kind sp) = sp
+
+-- parser 的产物：imports + fixity/别名声明 + 顶层声明 + 逐定义导出/重导出/归约修饰符。
+export newtype SourceFile(..) where
+  sourceFileImports : List Import
+  sourceFileFixities : List FixityDecl
+  sourceFileMacros : List MacroDecl
+  sourceFileDecls : List Decl
+  sourceFileExports : List ExportSpec
+  sourceFileReexports : List ExportItem
+  sourceFileOpacity : List OpacitySpec
+
+-- 各节点的源码 span 访问器。
+export patSpan : Pat -> Span
+patSpan (PVar name r) = nodeRefSpan r
+patSpan (PAs name inner r) = nodeRefSpan r
+patSpan (PWild r) = nodeRefSpan r
+patSpan (PCon name pats r) = nodeRefSpan r
+patSpan (PInt n r) = nodeRefSpan r
+patSpan (PStr s r) = nodeRefSpan r
+patSpan (PRecord name fields r) = nodeRefSpan r
+
+-- | 把模式**根构造子**的 id 换成给定值，区间保持不变（parser 在 `parsePatternSingle`
+-- 的区间出口把该区间的节点 id 贴到结果上；子模式保留自己的身份）。
+export withPatId : Int -> Pat -> Pat
+withPatId nid p = withPatRef (NodeRef nid $ nodeRefSpan $ patRef p) p
+
+-- | 把模式**根构造子**的身份换成给定 `NodeRef`（子模式保留自己的身份）。
+export withPatRef : NodeRef -> Pat -> Pat
+withPatRef r (PVar name _) = PVar name r
+withPatRef r (PAs name inner _) = PAs name inner r
+withPatRef r (PWild _) = PWild r
+withPatRef r (PCon name pats _) = PCon name pats r
+withPatRef r (PInt n _) = PInt n r
+withPatRef r (PStr s _) = PStr s r
+withPatRef r (PRecord name fields _) = PRecord name fields r
+
+-- | 模式的身份 + 区间（`PVar` / `PWild` 的 binder 位置、`PAs` 的名字在 `patRef` 里）。
+export patRef : Pat -> NodeRef
+patRef (PVar name r) = r
+patRef (PAs name inner r) = r
+patRef (PWild r) = r
+patRef (PCon name pats r) = r
+patRef (PInt n r) = r
+patRef (PStr s r) = r
+patRef (PRecord name fields r) = r
+
+-- | 模式蕴含：`patSubsumes p q` = 任何匹配 `q` 的值都匹配 `p`（变量 / `_` 顶，as-pattern
+--   只看内层）。**只做语法蕴含**：同一个构造子的子模式逐位比较，字面量同值，record 字段
+--   逐名比较。并集覆盖（`True` / `False` 之后再来 `_`）不在这一层判，由精化期的模式矩阵
+--   可达性检查负责。
+export patSubsumes : Pat -> Pat -> Bool
+patSubsumes (PVar _ _) q = True
+patSubsumes (PWild _) q = True
+patSubsumes (PAs _ inner _) q = patSubsumes inner q
+patSubsumes p (PAs _ inner _) = patSubsumes p inner
+patSubsumes (PCon c ps _) (PCon c2 qs _) = c == c2 && subsumePatList ps qs
+patSubsumes (PCon _ _ _) _ = False
+patSubsumes (PInt n _) (PInt m _) = n == m
+patSubsumes (PInt _ _) _ = False
+patSubsumes (PStr s _) (PStr t _) = s == t
+patSubsumes (PStr _ _) _ = False
+patSubsumes (PRecord name fs _) (PRecord name2 fs2 _) = name == name2 && subsumePatFields fs fs2
+patSubsumes (PRecord _ _ _) _ = False
+
+subsumePatList : List Pat -> List Pat -> Bool
+subsumePatList [] [] = True
+subsumePatList (p :: ps) (q :: qs) = patSubsumes p q && subsumePatList ps qs
+subsumePatList _ _ = False
+
+-- record 模式可以只写部分字段：`p` 约束了而 `q` 没写的字段，`q` 照样匹配全部取值。
+subsumePatFields : List (String, Pat) -> List (String, Pat) -> Bool
+subsumePatFields [] _ = True
+subsumePatFields ((fn, fp) :: rest) qs =
+  case fieldPatOf fn qs of
+    Just qp => patSubsumes fp qp && subsumePatFields rest qs
+    Nothing => subsumePatFields rest qs
+
+fieldPatOf : String -> List (String, Pat) -> Maybe Pat
+fieldPatOf fn [] = Nothing
+fieldPatOf fn ((n, p) :: rest) = if n == fn then Just p else fieldPatOf fn rest
+
+-- | 子句蕴含（参数个数不同时恒为 `False`：arity 由 `TC_DefMoreParams` 单独报）。
+--   零参子句之间恒为 `True`——同名的第二条零参定义不可达。
+export clauseSubsumedBy : List Pat -> List Pat -> Bool
+clauseSubsumedBy ps qs = subsumePatList ps qs
+
+-- | 表达式的**位置**：节点区间。需要节点身份时用 `exprRef`。
+export exprSpan : Expr -> Span
+exprSpan e = nodeRefSpan (exprRef e)
+
+-- | 把表达式**根构造子**的 id 换成给定值，区间保持不变（parser 在 `parseExpr` 的
+-- 区间出口把该区间的节点 id 贴到结果上；子表达式保留自己的身份）。
+--
+-- 区间刻意不从区间根改写：parser 给降级后的链节点留的是「从运算符起」的 span
+-- （诊断指向运算符本身），而树的 `expr` 节点覆盖整个表达式；两者的 id 仍是一一对应的。
+export withExprId : Int -> Expr -> Expr
+withExprId nid e = withExprRef (NodeRef nid $ nodeRefSpan $ exprRef e) e
+
+-- | 把表达式**根构造子**的身份换成给定 `NodeRef`（子表达式保留自己的身份）。
+export withExprRef : NodeRef -> Expr -> Expr
+withExprRef r (EVar name _) = EVar name r
+withExprRef r (EInt n _) = EInt n r
+withExprRef r (EStr s _) = EStr s r
+withExprRef r (EFloat raw _) = EFloat raw r
+withExprRef r (ELam ps body _) = ELam ps body r
+withExprRef r (EApp fn args _) = EApp fn args r
+withExprRef r (EPi name implicit qty dom cod _) = EPi name implicit qty dom cod r
+withExprRef r (ELet binds body rec_ _) = ELet binds body rec_ r
+withExprRef r (ECase scrut alts _) = ECase scrut alts r
+withExprRef r (EIf c t e _) = EIf c t e r
+withExprRef r (EField base f _) = EField base f r
+withExprRef r (ERecord name fields _) = ERecord name fields r
+withExprRef r (ERecUpdate base fields _) = ERecUpdate base fields r
+withExprRef r (EDo stmts _) = EDo stmts r
+withExprRef r (EInterp parts _) = EInterp parts r
+
+-- | 表达式的节点身份 + 区间（与树节点同源）。
+export exprRef : Expr -> NodeRef
+exprRef (EVar name r) = r
+exprRef (EInt n r) = r
+exprRef (EStr s r) = r
+exprRef (EFloat raw r) = r
+exprRef (ELam ps body r) = r
+exprRef (EApp fn args r) = r
+exprRef (EPi name implicit qty dom cod r) = r
+exprRef (ELet binds body _ r) = r
+exprRef (ECase scrut alts r) = r
+exprRef (EIf c t e r) = r
+exprRef (EField base f r) = r
+exprRef (ERecord name fields r) = r
+exprRef (ERecUpdate base fields r) = r
+exprRef (EDo stmts r) = r
+exprRef (EInterp parts r) = r
+
+-- | 记录参数名表。
+export recordParamNames : List RecordParam -> List String
+recordParamNames [] = []
+recordParamNames (p :: rest) = p.recordParamName :: recordParamNames rest
+
+-- | 记录参数域表达式：裸参数等价 `Type`。
+export recordParamDomainExpr : RecordParam -> NodeRef -> Expr
+recordParamDomainExpr p ref =
+  case p.recordParamType of
+    Nothing => EVar "Type" ref
+    Just ty => ty
+
+-- | 记录参数是否声明为类型参数（裸参数或域是 `Type`/`Type k`）。
+export recordParamIsType : RecordParam -> Bool
+recordParamIsType p =
+  case p.recordParamType of
+    Nothing => True
+    Just ty =>
+      case ty of
+        EVar "Type" _ => True
+        EApp (EVar "Type" _) _ _ => True
+        _ => False
+
+export doStmtSpan : DoStmt -> Span
+doStmtSpan (DBind pat expr r) = nodeRefSpan r
+doStmtSpan (DExpr expr r) = nodeRefSpan r
+doStmtSpan (DLet binds r) = nodeRefSpan r
+
+-- | do 语句的身份 + 区间。
+export doStmtRef : DoStmt -> NodeRef
+doStmtRef (DBind pat expr r) = r
+doStmtRef (DExpr expr r) = r
+doStmtRef (DLet binds r) = r
+
+-- | 声明的节点身份 + 区间。
+export declRef : Decl -> NodeRef
+declRef (DFamily name params kind form derivings viaField lin mkind r) = r
+declRef (DAxiom name ty mkind r) = r
+declRef (DSig name ctx ty r) = r
+declRef (DFun name pats body r) = r
+declRef (DClass name params supers methods r) = r
+declRef (DInstance ctxE head methods r) = r
+declRef (DEffect name params ops r) = r
+
+export declSpan : Decl -> Span
+declSpan d = nodeRefSpan (declRef d)
+
+export newtype Import(..) where
+  importName : String
+  importIsQualified : Bool
+  importAlias : Maybe String
+  importRef : NodeRef
+
+export importSpan : Import -> Span
+importSpan i = nodeRefSpan i.importRef
+
+-- | 导出项的身份 + 区间。
+export exportItemRef : ExportItem -> NodeRef
+exportItemRef (XBare name r) = r
+exportItemRef (XTypeAll name r) = r
+exportItemRef (XTypeSome name members r) = r
+exportItemRef (XModule name r) = r
+exportItemRef (XNamespace name alias r) = r
+
+-- | 换导出项的**根**身份（parser 在 `withExtent` 区间出口贴 id；解析中途构造时用
+-- `detachedNodeRef`）。
+export withExportItemRef : NodeRef -> ExportItem -> ExportItem
+withExportItemRef r (XBare name _) = XBare name r
+withExportItemRef r (XTypeAll name _) = XTypeAll name r
+withExportItemRef r (XTypeSome name members _) = XTypeSome name members r
+withExportItemRef r (XModule name _) = XModule name r
+withExportItemRef r (XNamespace name alias _) = XNamespace name alias r
+
+export exportItemSpan : ExportItem -> Span
+exportItemSpan item = nodeRefSpan (exportItemRef item)
+
+export collectClauses : List Decl -> String -> List (List Pat, Expr)
+collectClauses [] name = []
+collectClauses (d :: rest) name =
+  case d of
+    DFun n pats body _ =>
+      if n == name then (pats, body) :: collectClauses rest name else collectClauses rest name
+    _ => collectClauses rest name
+
+export clausesFor : List Decl -> String -> List (List Pat, Expr)
+clausesFor decls name = collectClauses decls name
+
+export funArity : String -> List Decl -> Maybe Int
+funArity name decls =
+  case clausesFor decls name of
+    [] => Nothing
+    (pats, body) :: _ => Just $ natToInt $ length pats
+
+-- canonical 构造子名的最后一段（短名）。data 构造子的 canonical 形如
+-- `Module.Data.Ctor`（entry 文件是 `Data.Ctor`），短名用于族内查找/诊断。
+-- | 短名（canonical 名的最后一段）；族内查找 / 诊断用。
+export ctorShortName : String -> String
+ctorShortName name = lastSeg name
+
+-- 用户可见的构造子名：`FamilyShort.Ctor`（单段名原样返回）。
+-- 不用完整的 `Module.Data.Ctor`：那会把模块路径泄漏进诊断。
+-- | 诊断里显示的构造子名 `FamilyShort.Ctor`（单段名原样返回）。
+export ctorDisplayName : String -> String
+ctorDisplayName name =
+  case splitLastDot (splitOnDot name) of
+    ([], base) => base
+    (revPrefix, base) =>
+      case reverse revPrefix of
+        [] => base
+        fam :: _rest => "${fam}.${base}"
+
+-- | 首字节小写 ASCII 字母换成大写；其它输入原样返回。
+export capitalizeFirst : String -> String
+capitalizeFirst s =
+  case strUnpack s of
+    c :: rest => if c >= 97 && c <= 122 then strPack ((c - 32) :: rest) else s
+    [] => s
+
+-- | `effect` 生成的 op 族名：效果名首字母大写后加 `Op`（`console` → `ConsoleOp`）。
+export effectFamilyName : String -> String
+effectFamilyName name = capitalizeFirst name ++ "Op"
+
+-- | `effect` 生成的 per-op handler 记录类型名：`<族名>Handler`（`ConsoleOpHandler`）。
+export effectHandlerName : String -> String
+effectHandlerName name = effectFamilyName name ++ "Handler"
+
+-- | per-op handler 记录字段名：`on<族短名><构造子短名>`（避免与构造子 / 顶层名冲突）。
+export effectHandlerFieldName : String -> String -> String
+effectHandlerFieldName familyShort ctorShort = "on" ++ familyShort ++ ctorShort
+
+-- | `effect` 操作生成的构造子名：操作名首字母大写（`print` → `Print`）。
+export effectCtorName : String -> String
+effectCtorName name = capitalizeFirst name
+
+-- | 箭头效应行标记的载荷：`a ->{F, G} b` 的 codomain 写成
+-- `@vuna@arrow@row [row, b]`（`row` 与列表字面量同形；开行尾 `{F | e}` 的尾是尾变量而不是
+-- `Nil`）。返回行表达式与 codomain 实体；不是标记时返回 `Nothing`。
+export arrowRowParts : Expr -> Maybe (Expr, Expr)
+arrowRowParts (EApp (EVar name _) [row, body] _) =
+  if name == reservedText RsArrowRow then Just (row, body) else Nothing
+arrowRowParts _ = Nothing
+
+-- | `Nil` / `::` 保留名编码的拆分：条目表 + 尾（闭集合的尾是 `Nil` 本身，开行尾是尾变量）。
+-- 首节点必须是 `Nil` / `::`：裸变量只在尾位置合法，所以 `EVar x` 不是字面量。
+-- 箭头效应行与列表字面量同形，共用这份拆分。
+export listLitParts : Expr -> Maybe (List Expr, Expr)
+listLitParts (EVar name sp) =
+  case classify name of
+    Just RsListNil => Just ([], EVar name sp)
+    _ => Nothing
+listLitParts (EApp (EVar cons _) [h, t] _) = listLitConsParts cons h t
+listLitParts _ = Nothing
+
+-- | `::` 链的一段：`cons` 是保留 cons 名时继续展开，直到尾变量。
+listLitConsParts : String -> Expr -> Expr -> Maybe (List Expr, Expr)
+listLitConsParts cons h t =
+  case classify cons of
+    Just RsListCons =>
+      case listLitTailParts t of
+        Just (rest, tail) => Just (h :: rest, tail)
+        Nothing => Nothing
+    _ => Nothing
+
+-- | `::` 链的余项：每一节都是 `::`，最后停在尾变量（`Nil` 或开行尾变量）上。
+listLitTailParts : Expr -> Maybe (List Expr, Expr)
+listLitTailParts (EVar name sp) = Just ([], EVar name sp)
+listLitTailParts (EApp (EVar cons _) [h, t] _) = listLitConsParts cons h t
+listLitTailParts _ = Nothing
+
+-- | 闭集合的尾：`Nil` 保留名。
+export isNilListTail : Expr -> Bool
+isNilListTail (EVar name _) =
+  case classify name of
+    Just RsListNil => True
+    _ => False
+isNilListTail _ = False
+
+export typeArity : Expr -> Int
+typeArity (EApp (EVar "->" _) [x, rest] _) =
+  case rest of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then 1 + typeArity body else 1 + typeArity rest
+    _ => 1 + typeArity rest
+typeArity _ = 0
+
+export lookupCtorArity : String -> List Ctor -> Maybe Int
+lookupCtorArity name [] = Nothing
+lookupCtorArity name (c :: rest) =
+  if ctorName c == name then Just c.ctorArity else lookupCtorArity name rest
+
+export declCtorArity : String -> List Decl -> Maybe Int
+declCtorArity name [] = Nothing
+declCtorArity name (d :: rest) =
+  case d of
+    DFamily dname _params _kind form _derivings _viaField _lin _metric _sp =>
+      case form of
+        FamilyVariants _ ctors _ =>
+          case lookupCtorArity name ctors of
+            Just arity => Just arity
+            Nothing => declCtorArity name rest
+        FamilyRecord fields =>
+          if name == dname then Just $ natToInt $ length fields else declCtorArity name rest
+    DAxiom name _ty _metric _sp => declCtorArity name rest
+    DSig name _ctx _ty _sp => declCtorArity name rest
+    DFun name _pats _body _sp => declCtorArity name rest
+    DClass _tname _params _supers _methods _sp => declCtorArity name rest
+    DInstance _ctxE _head _methods _sp => declCtorArity name rest
+    DEffect _ename _params _ops _sp => declCtorArity name rest
+
+export declNames : Decl -> List String
+declNames (DFun name pats body _) = [name]
+declNames (DAxiom name ty mkind _) = [name]
+declNames (DSig name ctx ty _) = [name]
+declNames (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) =
+  case form of
+    FamilyVariants _ ctors _ => map ctorName ctors
+    FamilyRecord _ => [dname]
+declNames (DClass tname params supers methods _) = map classMethodName methods
+declNames (DInstance ctxE head methods _) = []
+declNames (DEffect ename params ops _) = map effOpName ops
+
+-- 顶层可见名字（把 data / record / class 的**类型名**也算进来）。
+-- Loader 用它判断「是不是本模块声明的名字」；DT 的类型名可以在值层位置出现
+-- （`Vec n Nat` 的 `Nat`），所以必须一并认出来。语义仍由下游检查器决定。
+export topNames : List Decl -> List String
+topNames decls = concatMap declNames decls
+
+export declAllNames : Decl -> List String
+declAllNames (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) =
+  case form of
+    FamilyVariants _ ctors _ => dname :: map ctorName ctors
+    FamilyRecord _ => [dname]
+declAllNames (DClass tname params supers methods _) = tname :: map classMethodName methods
+declAllNames (DFun name pats body _) = [name]
+declAllNames (DAxiom name ty mkind _) = [name]
+declAllNames (DSig name ctx ty _) = [name]
+declAllNames (DInstance ctxE head methods _) = []
+declAllNames (DEffect ename params ops _) =
+  effectFamilyName ename
+    :: effectHandlerName ename
+    :: append (map (\op => effectCtorName (effOpName op)) ops) (append (map effOpName ops) params)
+
+_declCtors : Decl -> List String
+_declCtors (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) =
+  case form of
+    FamilyVariants _ ctors _ => map ctorName ctors
+    FamilyRecord _ => [dname]
+_declCtors (DClass tname params supers methods _) = map classMethodName methods
+_declCtors (DFun name pats body _) = []
+_declCtors (DAxiom name ty mkind _) = []
+_declCtors (DSig name ctx ty _) = []
+_declCtors (DInstance ctxE head methods _) = []
+_declCtors (DEffect ename params ops _) = map (\op => effectCtorName (effOpName op)) ops
+
+export ctorsOf : List Decl -> List String
+ctorsOf decls = concatMap _declCtors decls
+
+export declTypeNames : Decl -> List String
+declTypeNames (DFamily name _params _kind _form _derivings _viaField _lin _mkind _) = [name]
+declTypeNames (DClass name params supers methods _) = [name]
+declTypeNames (DFun name pats body _) = []
+declTypeNames (DAxiom name ty mkind _) = []
+declTypeNames (DSig name ctx ty _) = []
+declTypeNames (DInstance ctxE head methods _) = []
+declTypeNames (DEffect ename params ops _) = [effectFamilyName ename, effectHandlerName ename]
+
+export typeNamesOf : List Decl -> List String
+typeNamesOf decls = concatMap declTypeNames decls
+
+export declDerivings : Decl -> List String
+declDerivings (DFamily _name _params _kind _form derivings _viaField _lin _mkind _) = derivings
+declDerivings (DAxiom name ty mkind _) = []
+declDerivings (DSig name ctx ty _) = []
+declDerivings (DFun name pats body _) = []
+declDerivings (DClass name params supers methods _) = []
+declDerivings (DInstance ctxE head methods _) = []
+declDerivings (DEffect ename params ops _) = []
+
+-- | 声明上的尺寸度量（类型声明上的 `metric` 子句）。
+export declMetric : Decl -> Maybe MetricKind
+declMetric (DFamily _name _params _kind _form _derivings _viaField _lin (Just kind) _sp) = Just kind
+declMetric (DAxiom _name _ty (Just kind) _sp) = Just kind
+declMetric _ = Nothing
+
+-- | 尺寸度量的来源节点（诊断定位 / 注释锚点）。
+export declMetricRef : Decl -> Maybe NodeRef
+declMetricRef decl =
+  case declMetric decl of
+    Nothing => Nothing
+    Just _kind => Just (declRef decl)

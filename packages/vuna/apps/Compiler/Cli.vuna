@@ -12,34 +12,34 @@
 
 import Base
 import Base.Data.String as String
-import Vunac.Common.Check
-import Vunac.Loader.ClosureGraph
-import Vunac.Loader.Modules
-import Vunac.Loader.CompilerId
-import Vunac.Common.Diagnostic.Dedupe
-import Vunac.Common.ErrorCatalog.Usage
-import Vunac.Frontend.Packages.Pkg
-import Vunac.Frontend.Parser
-import Vunac.Frontend.Parser.State
-import Vunac.Common.Walk
+import Compiler.Common.Check
+import Compiler.Loader.ClosureGraph
+import Compiler.Loader.Modules
+import Compiler.Loader.CompilerId
+import Compiler.Common.Diagnostic.Dedupe
+import Compiler.Common.ErrorCatalog.Usage
+import Compiler.Frontend.Packages.Pkg
+import Compiler.Frontend.Parser
+import Compiler.Frontend.Parser.State
+import Compiler.Common.Walk
 import Apps.Tool.SourceScan as SourceScan
-import Vunac.Driver.Compile
-import Vunac.Driver.Compile.UnitMemo
-import Vunac.Driver.Compile.BuildMeta
-import Vunac.Driver.Target
-import Vunac.Driver.NativeBuild
-import Vuna.Ir.PassTable as PassTable
-import Vunac.Common.Store
-import Vunac.Driver.Dt.Check
-import Vunac.Driver.Dt.SessionCache
-import Vunac.Driver.Iface
-import Vunac.Driver.Compile.ToolSession
-import Vunac.Common.BuildVersion
-import Vunac.Common.Version
-import Vunac.Common.Diagnostic
-import Vunac.Common.Diagnostic.Render
-import Vunac.Frontend.Manifest
-import Vunac.Driver.CheckPolicy
+import Compiler.Driver.Compile
+import Compiler.Driver.Compile.UnitMemo
+import Compiler.Driver.Compile.BuildMeta
+import Compiler.Driver.Target
+import Compiler.Driver.NativeBuild
+import Compiler.Ir.PassTable as PassTable
+import Compiler.Common.Store
+import Compiler.Driver.Dt.Check
+import Compiler.Driver.Dt.SessionCache
+import Compiler.Driver.Iface
+import Compiler.Driver.Compile.ToolSession
+import Compiler.Common.BuildVersion
+import Compiler.Common.Version
+import Compiler.Common.Diagnostic
+import Compiler.Common.Diagnostic.Render
+import Compiler.Frontend.Manifest
+import Compiler.Driver.CheckPolicy
 import Base.Data.Nat as Nat
 import Base.Container.MutRef
 import Base.Effect.MutOp
@@ -103,7 +103,7 @@ newtype CliOpts where
   optFix : Bool
   -- | `check` 的检查面；`Nothing` = 未给 scope flag（默认 `--lib`）。
   optCheckScopes : Maybe CheckScopes
-  -- | `[check.rules]` 的原始规则表；语义由 `Vunac.Driver.CheckPolicy` 校验。
+  -- | `[check.rules]` 的原始规则表；语义由 `Compiler.Driver.CheckPolicy` 校验。
   optCheckRules : List (String, String)
   -- | `check --tests` 的进程分片角色（内部标记；`Just (i, k)` = 第 i 片 / 共 k 片）。
   optTestsShard : Maybe (Int, Int)
@@ -471,7 +471,7 @@ findPkgRootGo fuel dir =
           text = fsReadFile candidate
         in let
             name =
-              case Vunac.Frontend.Manifest.parseManifest candidate text of
+              case Compiler.Frontend.Manifest.parseManifest candidate text of
                 OkC man =>
                   case man.manifestName of
                     Nothing => ""
@@ -492,7 +492,7 @@ sourceRefEff file =
       if exists then
         let
           text = fsReadFile abs
-        in strFromInt $ Vunac.Loader.CompilerId.textHashOf text
+        in strFromInt $ Compiler.Loader.CompilerId.textHashOf text
       else
         pure ""
     root = findPkgRootGo 12 (dirOf abs)
@@ -1710,7 +1710,7 @@ collectCheckTestSources pkg =
         found = collectTestDir testDir testWalkFuel
       in (Sort.sortBy (\a, b => a <= b) found)
 
--- | 内部：目录遍历燃料（与 `Vunac.Common.Walk` 同口径）。
+-- | 内部：目录遍历燃料（与 `Compiler.Common.Walk` 同口径）。
 testWalkFuel : Int
 testWalkFuel = 1048576
 
@@ -2200,7 +2200,7 @@ handleEntryCheckError ctx path o e =
 -- DIR/bin/<包名>；--no-compile 只做 codegen 不链接。
 -- workspace 根 = 构建单元（所有可执行成员各建到自己的 .output 或 DIR/<包名>；
 -- 库成员只检查）；--package NAME 只建指定包（Nix 构建根包用，避免重复构建成员）。
--- build meta（同哈希跳过）见 Vunac.Driver.Compile。
+-- build meta（同哈希跳过）见 Compiler.Driver.Compile。
 -- ---------------------------------------------------------------
 -- | CLI 辅助：buildArgs（参数/退出码约定见 tooling.md）。
 buildArgs : {r : Row} -> String -> List String -> CliOpts ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp | r} (Int, CliOpts)

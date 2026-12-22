@@ -5,8 +5,8 @@
 
 import Base
 import Base.Data.List as List
-import Vunac.Common.Check
-import Vunac.Frontend.Lexer
+import Compiler.Common.Check
+import Compiler.Frontend.Lexer
 
 -- | 两个源码版本是否在忽略注释 / 空白后完全相同。
 export sameCode : String -> String -> Bool

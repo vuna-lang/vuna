@@ -1,0 +1,193 @@
+-- 槽与值的运行时 kind：native 的槽分类 `NCls` 与报告投影。
+--
+-- 判据（类型 → kind、值位置 → kind）在 `Ir.Kinds`，遍历在 `Ir.Repr`；两者都在
+-- `vuna-ir`，dump 与后端共用。本模块只做 **native 独有的一层**：
+--   * 把 `IrKind` 映到本后端的槽分类 `NCls`（native 把 Float 装箱在堆上，所以
+--     `KFloat` 记 `Ptr`；`IrRt sym` 作为值是 `.rodata` 静态闭包，记 `Static`——
+--     这是 native 独有的表示，不写进共享判据）；
+--   * 报告文本把共享计数换成 native 的槽分类口径。
+--
+-- 边界：只 import Base 与 `Ir.Model` / `Ir.Kinds` / `Ir.Repr`；不 import 编译器阶段，
+-- 也不参与 codegen 决策以外的分析。
+
+import Base
+import Base.Data.Bool as Bool
+import Base.Data.Int as Int
+import Base.Data.List as List
+import Base.Data.Maybe as Maybe
+import Base.Data.String as String
+import Compiler.Ir.Model
+import Compiler.Ir.Kinds as Kinds
+import Compiler.Ir.Repr as IrRepr
+
+-- ---------------------------------------------------------------
+-- 槽分类
+-- ---------------------------------------------------------------
+-- | 一个槽/值的运行时槽分类。
+export data NCls(..) : Type where
+  -- | 堆指针（String / Float / Array / 可变单元 / data / record / 闭包）。
+  NClsPtr : NCls
+  -- | 只读指针（`.rodata` 静态闭包），GC 不需要扫描或清零。
+  NClsStatic : NCls
+  -- | 未装箱标量（Int / Nat / Bool）。
+  NClsScalar : NCls
+  -- | 类型相关：类型参数槽，或结果类型随实参/元素而定的运行时符号。
+  NClsVar : NCls
+  -- | `IrTyOpaque`（擦除后无法命名的值）。
+  NClsOpaque : NCls
+  -- | 类型槽缺失且绑定点的 kind 也推不出来。
+  NClsMissing : NCls
+  -- | 运行时符号没有归类的 kind。
+  NClsSymbol : NCls
+
+export nClsText : NCls -> String
+nClsText NClsPtr = "ptr"
+nClsText NClsStatic = "static"
+nClsText NClsScalar = "scalar"
+nClsText NClsVar = "unknown:var"
+nClsText NClsOpaque = "unknown:opaque"
+nClsText NClsMissing = "unknown:missing"
+nClsText NClsSymbol = "unknown:symbol"
+
+-- | `IrKind` → 本后端的槽分类。
+--
+--   * Float 在 native 是堆上的 leaf 对象 → `Ptr`；
+--   * 四个未知类各自保留来源，不能合并（合并会把「缺类型」误记成「不可命名」）。
+export nClsOfKind : Kinds.IrKind -> NCls
+nClsOfKind Kinds.KInt = NClsScalar
+nClsOfKind Kinds.KBool = NClsScalar
+nClsOfKind Kinds.KFloat = NClsPtr
+nClsOfKind Kinds.KStr = NClsPtr
+nClsOfKind Kinds.KRef = NClsPtr
+nClsOfKind Kinds.KOpaque = NClsOpaque
+nClsOfKind Kinds.KMissing = NClsMissing
+nClsOfKind Kinds.KVar = NClsVar
+nClsOfKind Kinds.KSymbol = NClsSymbol
+
+-- | 运行时类型 → 槽分类。判据在 `Ir.Kinds`；这里只负责 native 的那一层映射。
+export nKindOfTy : List IrTyDecl -> Maybe IrTy -> NCls
+nKindOfTy decls mty = nClsOfKind (Kinds.irKindOfTy decls mty)
+
+-- ---------------------------------------------------------------
+-- 运行时符号 → 分类
+-- ---------------------------------------------------------------
+-- | 符号名 → 槽分类。判据在 `Ir.Kinds`（`irRtKind`）；未登记的名字落 `unknown:symbol`。
+--
+--   符号的结果 kind 只说「回什么」，没有说「是不是静态闭包」——`IrRt sym` 作为**值**
+--   是 `.rodata` 里的静态闭包，这一点由 `nValueCls` 直接给 `Static`，不经过这里。
+export nRtCls : String -> NCls
+nRtCls sym = nClsOfKind $ Kinds.irRtKindToValue $ Kinds.irRtKind sym
+
+-- ---------------------------------------------------------------
+-- 值位置 → 槽分类
+-- ---------------------------------------------------------------
+nBinderEq : IrBinder -> IrBinder -> Bool
+nBinderEq a b = sameBinderId a b
+
+nLookupEnv : IrBinder -> List (IrBinder, NCls) -> Maybe NCls
+nLookupEnv _ [] = Nothing
+nLookupEnv b (p :: rest) = if nBinderEq b (firstOf p) then Just (secondOf p) else nLookupEnv b rest
+
+-- | 一个值位置的槽分类；控制构造（`let` / `if` / 尾标记）不产出独立的值，返回 `Nothing`。
+--
+--   只有两处是 native 独有、不能交给共享判据：
+--   * `IrVar`：作用域环境的哪一条是 `Static`（`.rodata` 静态闭包）只有本后端知道，
+--     且 binder 声明类型优先于环境；
+--   * `IrRt`：运行时符号**作为值**是静态闭包（作为调用目标时它的结果 kind 才走
+--     `nRtCls`）。
+--   其余形状一律以 `Ir.Kinds` 为准（`env` 不传给共享判据：`IrVar` 已被上面拦截）。
+export nValueCls : List IrTyDecl -> List IrDef -> List (IrBinder, NCls) -> Ir -> Maybe NCls
+nValueCls decls defs env (IrVar b) =
+  case b.irBinderTy of
+    Just ty => Just $ nKindOfTy decls $ Just ty
+    Nothing =>
+      case nLookupEnv b env of
+        Just cls => Just cls
+        Nothing => Just NClsMissing
+nValueCls decls defs env (IrRt _) = Just NClsStatic
+nValueCls decls defs env ir =
+  case Kinds.irKindOfValue decls defs [] ir of
+    Just k => Just (nClsOfKind k)
+    Nothing => Nothing
+
+-- ---------------------------------------------------------------
+-- 报告（native 槽分类口径）
+-- ---------------------------------------------------------------
+export newtype NCounts(..) where
+  ncPtr : Int
+  ncStatic : Int
+  ncScalar : Int
+  ncVar : Int
+  ncOpaque : Int
+  ncMissing : Int
+  ncSymbol : Int
+
+nTotal : NCounts -> Int
+nTotal c = c.ncPtr + c.ncStatic + c.ncScalar + c.ncVar + c.ncOpaque + c.ncMissing + c.ncSymbol
+
+nUnknown : NCounts -> Int
+nUnknown c = c.ncVar + c.ncOpaque + c.ncMissing + c.ncSymbol
+
+-- | 需要清零的槽：堆指针 + 所有未知（`.rodata` 静态指针不清）。
+nNeedClear : NCounts -> Int
+nNeedClear c = c.ncPtr + nUnknown c
+
+nPct : Int -> Int -> Int
+nPct n d = if d <= 0 then 0 else (100 * n) / d
+
+export nCountsText : NCounts -> String
+nCountsText c =
+  "total="
+    ++ strFromInt (nTotal c)
+    ++ " ptr="
+    ++ strFromInt c.ncPtr
+    ++ " static="
+    ++ strFromInt c.ncStatic
+    ++ " scalar="
+    ++ strFromInt c.ncScalar
+    ++ " unknown="
+    ++ strFromInt (nUnknown c)
+    ++ " (var="
+    ++ strFromInt c.ncVar
+    ++ " opaque="
+    ++ strFromInt c.ncOpaque
+    ++ " missing="
+    ++ strFromInt c.ncMissing
+    ++ " symbol="
+    ++ strFromInt c.ncSymbol
+    ++ ")" ++ " need-clear=" ++ strFromInt (nPct (nNeedClear c) (nTotal c)) ++ "%"
+
+-- | 共享 kind 计数 → native 槽分类计数（Float / String 记 Ptr，静态闭包不计）。
+nCountsOfKinds : IrRepr.KindCounts -> NCounts
+nCountsOfKinds c =
+  NCounts
+    (c.kcRef + c.kcStr + c.kcFloat)
+    0
+    (c.kcInt + c.kcBool)
+    c.kcVar
+    c.kcOpaque
+    c.kcMissing
+    c.kcSymbol
+
+-- | 确定性报告文本（`vuna dev ir dump --after repr`）。
+export nReprReport : String -> List IrTyDecl -> List IrDef -> String
+nReprReport mode decls defs =
+  let
+    w = IrRepr.reprOfDefs decls defs
+  in "repr["
+    ++ mode
+    ++ "] defs="
+    ++ strFromInt (length defs)
+    ++ "\n  binders "
+    ++ nCountsText (nCountsOfKinds w.rpBinders)
+    ++ "\n  values  "
+    ++ nCountsText (nCountsOfKinds w.rpValues)
+    ++ "\n  miss    lam="
+    ++ strFromInt w.rpMissLam
+    ++ " let="
+    ++ strFromInt w.rpMissLet
+    ++ " alt="
+    ++ strFromInt w.rpMissAlt
+    ++ " var="
+    ++ strFromInt w.rpMissVar
+    ++ " app=" ++ strFromInt w.rpMissApp ++ " other=" ++ strFromInt w.rpMissOther

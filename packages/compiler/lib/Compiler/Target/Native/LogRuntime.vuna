@@ -1,0 +1,421 @@
+-- native 后端的**文本日志运行时**（`@vuna@log@on` / `@vuna@log@emit` 的真实现）。
+--
+-- 口径见 `docs/reference/tooling/logging.md`：
+--   * `VUNA_LOG` 阈值（`off`/`none`/`error`/`warn`/`info`/`debug`/`trace` 或整数，
+--     缺省 `warn`；空串与未知值回落 `warn`）；
+--   * `VUNA_LOG_SCOPE` 逗号分隔的模式（无 `.` 的原始前缀 / 有 `.` 的点边界前缀 /
+--     含 `*` `?` 的 glob / `!` 否定；空串全开）；
+--   * `VUNA_LOG_FORMAT`：`text`（缺省）/ `jsonl`（键序 `ts,pid,level,scope,text`）；
+--   * `VUNA_LOG_FILE`：第一次真正要写时打开，失败回退 stderr。
+--
+-- 关闭路径只有一次 `.bss` 读取 + 整数比较；阈值 / scope / 格式在首次门控时惰性读入并缓存。
+-- 行在 `rt_log_state_line` 里拼好后一次 `write`。
+-- 运行时直接用 syscall，不分配堆，因此 `log_on` / `log_emit` 仍留在 `pureRtLabels`。
+
+import Base
+import Base.Data.List as List
+import Base.Data.String as String
+import Compiler.Target.Native.Abi
+import Compiler.Target.Native.Model
+import Compiler.Target.Native.Pal
+import Compiler.Common.EnvVar
+
+-- ---------------------------------------------------------------
+-- 全局状态（`.bss`）
+-- ---------------------------------------------------------------
+-- | 阈值：存 `threshold + 1`，`0` 表示还没读过 env。
+logLevelLabel : String
+logLevelLabel = "rt_log_state_level"
+
+-- | 输出格式：`0` 未初始化、`1` text、`2` jsonl。
+logFormatLabel : String
+logFormatLabel = "rt_log_state_format"
+
+-- | sink：`0` 未初始化、`1` = stderr、其余是已打开的 fd。
+logFdLabel : String
+logFdLabel = "rt_log_state_fd"
+
+-- | `VUNA_LOG_SCOPE` 的 C 串指针 + 1；`0` 未初始化，`1` = 未配置（全开）。
+logScopeLabel : String
+logScopeLabel = "rt_log_state_scope"
+
+-- | 缓存的 pid（避免每行一次 `getpid`）。
+logPidLabel : String
+logPidLabel = "rt_log_state_pid"
+
+-- | 一行日志的拼装缓冲（单行一次 `write`）。
+logLineLabel : String
+logLineLabel = "rt_log_state_line"
+
+-- | 行缓冲上限（超长消息截断）。
+logLineBytes : Int
+logLineBytes = 65536
+
+-- | 拼 `VUNA_LOG_FILE` 路径的缓冲。
+logPathLabel : String
+logPathLabel = "rt_log_state_path"
+
+-- | 日志运行时占用的 `.bss`（状态 + 行缓冲 + 路径缓冲）。
+export logBss : List NativeBss
+logBss =
+  [
+    NativeBss logLevelLabel 8 8,
+    NativeBss logFormatLabel 8 8,
+    NativeBss logFdLabel 8 8,
+    NativeBss logScopeLabel 8 8,
+    NativeBss logPidLabel 8 8,
+    NativeBss logLineLabel 65536 8,
+    NativeBss logPathLabel 4096 8
+  ]
+
+-- ---------------------------------------------------------------
+-- 只读片段（C 字符串：`c_strcpy` / 比较读到 NUL）
+-- ---------------------------------------------------------------
+-- | C 串结尾。
+nul : String
+nul = strPack [0]
+
+-- | 给片段补 NUL，供 `c_strcpy` / 比较读取。
+csv : String -> String
+csv s = s ++ nul
+
+-- | `VUNA_LOG` 的 C 串键。
+envLevelKey : String
+envLevelKey = csv (envVarName EVLog)
+
+-- | `VUNA_LOG_SCOPE` 的 C 串键。
+envScopeKey : String
+envScopeKey = csv (envVarName EVLogScope)
+
+-- | `VUNA_LOG_FORMAT` 的 C 串键。
+envFormatKey : String
+envFormatKey = csv (envVarName EVLogFormat)
+
+-- | `VUNA_LOG_FILE` 的 C 串键。
+envFileKey : String
+envFileKey = csv (envVarName EVLogFile)
+
+-- | 阈值名 `off`。
+nameOff : String
+nameOff = csv "off"
+
+-- | 阈值名 `none`（`off` 的别名）。
+nameNone : String
+nameNone = csv "none"
+
+-- | 阈值名 `error`。
+nameError : String
+nameError = csv "error"
+
+-- | 阈值名 `warn`。
+nameWarn : String
+nameWarn = csv "warn"
+
+-- | 阈值名 `info`。
+nameInfo : String
+nameInfo = csv "info"
+
+-- | 阈值名 `debug`。
+nameDebug : String
+nameDebug = csv "debug"
+
+-- | 阈值名 `trace`。
+nameTrace : String
+nameTrace = csv "trace"
+
+-- | 格式名 `jsonl`。
+nameJsonl : String
+nameJsonl = csv "jsonl"
+
+-- | text 行的大写级别名。
+upperError : String
+upperError = csv "ERROR"
+
+-- | text 行的大写级别名。
+upperWarn : String
+upperWarn = csv "WARN"
+
+-- | text 行的大写级别名。
+upperInfo : String
+upperInfo = csv "INFO"
+
+-- | text 行的大写级别名。
+upperDebug : String
+upperDebug = csv "DEBUG"
+
+-- | text 行的大写级别名。
+upperTrace : String
+upperTrace = csv "TRACE"
+
+-- | jsonl 行的小写级别名。
+lowerError : String
+lowerError = csv "error"
+
+-- | jsonl 行的小写级别名。
+lowerWarn : String
+lowerWarn = csv "warn"
+
+-- | jsonl 行的小写级别名。
+lowerInfo : String
+lowerInfo = csv "info"
+
+-- | jsonl 行的小写级别名。
+lowerDebug : String
+lowerDebug = csv "debug"
+
+-- | jsonl 行的小写级别名。
+lowerTrace : String
+lowerTrace = csv "trace"
+
+-- | text 行的分隔空格。
+fragSpace : String
+fragSpace = csv " "
+
+-- | 行尾换行。
+fragNl : String
+fragNl = csv "\n"
+
+-- | jsonl 片段：`{"ts":`。
+fragJsonTs : String
+fragJsonTs = csv "{\"ts\":"
+
+-- | jsonl 片段：`,"pid":`。
+fragJsonPid : String
+fragJsonPid = csv ",\"pid\":"
+
+-- | jsonl 片段：`,"level":"`。
+fragJsonLevel : String
+fragJsonLevel = csv ",\"level\":\""
+
+-- | jsonl 片段：`","scope":"`。
+fragJsonScope : String
+fragJsonScope = csv "\",\"scope\":\""
+
+-- | jsonl 片段：`","text":"`。
+fragJsonText : String
+fragJsonText = csv "\",\"text\":\""
+
+-- | jsonl 片段：`"}`（保留给需要分段的调用方）。
+fragJsonClose : String
+fragJsonClose = csv "\"}"
+
+-- | jsonl 行尾：`"}\n`。
+fragJsonEnd : String
+fragJsonEnd = csv "\"}\n"
+
+-- | JSON `\u00xx` 的十六进制表。
+hexDigits : String
+hexDigits = "0123456789abcdef"
+
+-- | 日志运行时的只读片段。
+export logRodata : List NativeRodata
+logRodata =
+  [
+    NativeRodata (nativeDataLabel "log.env.level") envLevelKey,
+    NativeRodata (nativeDataLabel "log.env.scope") envScopeKey,
+    NativeRodata (nativeDataLabel "log.env.format") envFormatKey,
+    NativeRodata (nativeDataLabel "log.env.file") envFileKey,
+    NativeRodata (nativeDataLabel "log.name.off") nameOff,
+    NativeRodata (nativeDataLabel "log.name.none") nameNone,
+    NativeRodata (nativeDataLabel "log.name.error") nameError,
+    NativeRodata (nativeDataLabel "log.name.warn") nameWarn,
+    NativeRodata (nativeDataLabel "log.name.info") nameInfo,
+    NativeRodata (nativeDataLabel "log.name.debug") nameDebug,
+    NativeRodata (nativeDataLabel "log.name.trace") nameTrace,
+    NativeRodata (nativeDataLabel "log.name.jsonl") nameJsonl,
+    NativeRodata (nativeDataLabel "log.upper.error") upperError,
+    NativeRodata (nativeDataLabel "log.upper.warn") upperWarn,
+    NativeRodata (nativeDataLabel "log.upper.info") upperInfo,
+    NativeRodata (nativeDataLabel "log.upper.debug") upperDebug,
+    NativeRodata (nativeDataLabel "log.upper.trace") upperTrace,
+    NativeRodata (nativeDataLabel "log.lower.error") lowerError,
+    NativeRodata (nativeDataLabel "log.lower.warn") lowerWarn,
+    NativeRodata (nativeDataLabel "log.lower.info") lowerInfo,
+    NativeRodata (nativeDataLabel "log.lower.debug") lowerDebug,
+    NativeRodata (nativeDataLabel "log.lower.trace") lowerTrace,
+    NativeRodata (nativeDataLabel "log.frag.space") fragSpace,
+    NativeRodata (nativeDataLabel "log.frag.nl") fragNl,
+    NativeRodata (nativeDataLabel "log.json.ts") fragJsonTs,
+    NativeRodata (nativeDataLabel "log.json.pid") fragJsonPid,
+    NativeRodata (nativeDataLabel "log.json.level") fragJsonLevel,
+    NativeRodata (nativeDataLabel "log.json.scope") fragJsonScope,
+    NativeRodata (nativeDataLabel "log.json.text") fragJsonText,
+    NativeRodata (nativeDataLabel "log.json.close") fragJsonClose,
+    NativeRodata (nativeDataLabel "log.json.end") fragJsonEnd,
+    NativeRodata (nativeDataLabel "log.hex") hexDigits
+  ]
+
+-- ---------------------------------------------------------------
+-- 小工具
+-- ---------------------------------------------------------------
+-- | `rdi` = C 串 → `rax` = 字节数（最多扫 `pathMaxBytes`；没有 NUL 时返回该上限）。
+cstrLenFn : NativeFunc
+cstrLenFn =
+  rtFunc
+    "log_cstr_len"
+    0
+    [(IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_log_len_loop"))), (IOp (ICmp (OpReg Rax) (OpImm pathMaxBytes))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_len_done"))), (IOp (IMovzx R8 (OpMemX Rdi Rax 0))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_len_done"))), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_len_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_len_done"))), (IOp IRet)]
+
+-- | ASCII 大小写不敏感比较：`rdi` / `rsi` 是 C 串，相等返回 1。
+eqCiFn : NativeFunc
+eqCiFn =
+  rtFunc
+    "log_eq_ci"
+    0
+    [(IOp (ILabel (rawLabel ".Lrt_log_ci_loop"))), (IOp (IMovzx R8 (OpMem (PtrRef PRdi 0)))), (IOp (IMovzx R9 (OpMem (PtrRef PRsi 0)))), (IOp (ICmp (OpReg R8) (OpImm 65))), (IOp (IJcc "jl" (rawLabel ".Lrt_log_ci_a_low"))), (IOp (ICmp (OpReg R8) (OpImm 90))), (IOp (IJcc "jg" (rawLabel ".Lrt_log_ci_a_low"))), (IOp (IBinReg "add" R8 (OpImm 32))), (IOp (ILabel (rawLabel ".Lrt_log_ci_a_low"))), (IOp (ICmp (OpReg R9) (OpImm 65))), (IOp (IJcc "jl" (rawLabel ".Lrt_log_ci_b_low"))), (IOp (ICmp (OpReg R9) (OpImm 90))), (IOp (IJcc "jg" (rawLabel ".Lrt_log_ci_b_low"))), (IOp (IBinReg "add" R9 (OpImm 32))), (IOp (ILabel (rawLabel ".Lrt_log_ci_b_low"))), (IOp (ICmp (OpReg R8) (OpReg R9))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_ci_no"))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_ci_yes"))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "add" Rsi (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_ci_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_ci_yes"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_ci_no"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp IRet)]
+
+-- | `rdi` = 单个字节 → `rax` = 1 表示空白（`String.trim` 的集合）。
+isWsFn : NativeFunc
+isWsFn =
+  rtFunc
+    "log_is_ws"
+    0
+    [(IOp (IMov (OpReg Rax) (OpImm 1))), (IOp (ICmp (OpReg Rdi) (OpImm 32))), (IOp (IJcc "je" (rawLabel ".Lrt_log_ws_ret"))), (IOp (ICmp (OpReg Rdi) (OpImm 9))), (IOp (IJcc "je" (rawLabel ".Lrt_log_ws_ret"))), (IOp (ICmp (OpReg Rdi) (OpImm 10))), (IOp (IJcc "je" (rawLabel ".Lrt_log_ws_ret"))), (IOp (ICmp (OpReg Rdi) (OpImm 13))), (IOp (IJcc "je" (rawLabel ".Lrt_log_ws_ret"))), (IOp (ICmp (OpReg Rdi) (OpImm 12))), (IOp (IJcc "je" (rawLabel ".Lrt_log_ws_ret"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_log_ws_ret"))), (IOp IRet)]
+
+-- | 把 `rdi` 的 C 串（最多到 `rdx`）追加到 `rsi`；返回新游标 `rax`。
+putCstrFn : NativeFunc
+putCstrFn =
+  rtFunc
+    "log_put_cstr"
+    0
+    [(IOp (ILabel (rawLabel ".Lrt_log_pcs_loop"))), (IOp (ICmp (OpReg Rsi) (OpReg Rdx))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_pcs_done"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 0)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_pcs_done"))), (IOp (IMovByteRegOp (OpMem (PtrRef PRsi 0)) Rax)), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "add" Rsi (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_pcs_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_pcs_done"))), (IOp (IMov (OpReg Rax) (OpReg Rsi))), (IOp IRet)]
+
+-- | 把 Vuna 字符串（`rdi`，长度在 `+0`、字节在 `+8`）追加到 `rsi`（上限 `rdx`）；
+--   返回新游标 `rax`。超限时截断。
+putRawFn : NativeFunc
+putRawFn =
+  rtFunc
+    "log_put_raw"
+    0
+    [(IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (ILeaMem R9 Rdi 8)), (IOp (IMov (OpReg R11) (OpReg Rdx))), (IOp (IBinReg "sub" R11 (OpReg Rsi))), (IOp (ICmp (OpReg Rcx) (OpReg R11))), (IOp (IJcc "jbe" (rawLabel ".Lrt_log_praw_fit"))), (IOp (IMov (OpReg Rcx) (OpReg R11))), (IOp (ILabel (rawLabel ".Lrt_log_praw_fit"))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (ILabel (rawLabel ".Lrt_log_praw_loop"))), (IOp (ICmp (OpReg R10) (OpReg Rcx))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_praw_done"))), (IOp (IMovzx R8 (OpMemX R9 R10 0))), (IOp (IMovByteRegOp (OpMemX Rsi R10 0) R8)), (IOp (IBinReg "add" R10 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_praw_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_praw_done"))), (IOp (IMov (OpReg Rax) (OpReg Rsi))), (IOp (IBinReg "add" Rax (OpReg Rcx))), (IOp IRet)]
+
+-- | JSON 字符串体转义：`rdi` = 字节首地址、`rcx` = 长度、`rsi` = 目的、`rdx` = 上限；
+--   返回新游标。`"` / `\` / LF / CR / TAB / 其余 `<0x20` 写成 `\u00xx`。
+escFn : NativeFunc
+escFn =
+  rtFunc
+    "log_esc"
+    0
+    [(IOp (ILabel (rawLabel ".Lrt_log_esc_loop"))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_esc_done"))), (IOp (IMov (OpReg R8) (OpReg Rsi))), (IOp (IBinReg "add" R8 (OpImm 8))), (IOp (ICmp (OpReg R8) (OpReg Rdx))), (IOp (IJcc "jge" (rawLabel ".Lrt_log_esc_done"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 0)))), (IOp (ICmp (OpReg Rax) (OpImm 34))), (IOp (IJcc "je" (rawLabel ".Lrt_log_esc_quote"))), (IOp (ICmp (OpReg Rax) (OpImm 92))), (IOp (IJcc "je" (rawLabel ".Lrt_log_esc_slash"))), (IOp (ICmp (OpReg Rax) (OpImm 10))), (IOp (IJcc "je" (rawLabel ".Lrt_log_esc_nl"))), (IOp (ICmp (OpReg Rax) (OpImm 13))), (IOp (IJcc "je" (rawLabel ".Lrt_log_esc_cr"))), (IOp (ICmp (OpReg Rax) (OpImm 9))), (IOp (IJcc "je" (rawLabel ".Lrt_log_esc_tab"))), (IOp (ICmp (OpReg Rax) (OpImm 32))), (IOp (IJcc "jl" (rawLabel ".Lrt_log_esc_ctrl"))), (IOp (IMovByteRegOp (OpMem (PtrRef PRsi 0)) Rax)), (IOp (IBinReg "add" Rsi (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_esc_next"))), (IOp (ILabel (rawLabel ".Lrt_log_esc_quote"))), (IOp (IMovByteOp (OpMem (PtrRef PRsi 0)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 1)) 34)), (IOp (IBinReg "add" Rsi (OpImm 2))), (IOp (IJmp (rawLabel ".Lrt_log_esc_next"))), (IOp (ILabel (rawLabel ".Lrt_log_esc_slash"))), (IOp (IMovByteOp (OpMem (PtrRef PRsi 0)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 1)) 92)), (IOp (IBinReg "add" Rsi (OpImm 2))), (IOp (IJmp (rawLabel ".Lrt_log_esc_next"))), (IOp (ILabel (rawLabel ".Lrt_log_esc_nl"))), (IOp (IMovByteOp (OpMem (PtrRef PRsi 0)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 1)) 110)), (IOp (IBinReg "add" Rsi (OpImm 2))), (IOp (IJmp (rawLabel ".Lrt_log_esc_next"))), (IOp (ILabel (rawLabel ".Lrt_log_esc_cr"))), (IOp (IMovByteOp (OpMem (PtrRef PRsi 0)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 1)) 114)), (IOp (IBinReg "add" Rsi (OpImm 2))), (IOp (IJmp (rawLabel ".Lrt_log_esc_next"))), (IOp (ILabel (rawLabel ".Lrt_log_esc_tab"))), (IOp (IMovByteOp (OpMem (PtrRef PRsi 0)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 1)) 116)), (IOp (IBinReg "add" Rsi (OpImm 2))), (IOp (IJmp (rawLabel ".Lrt_log_esc_next"))), (IOp (ILabel (rawLabel ".Lrt_log_esc_ctrl"))), (IOp (IMov (OpReg R8) (OpReg Rax))), (IOp (IBinReg "shr" R8 (OpImm 4))), (IOp (IBinReg "and" R8 (OpImm 15))), (IOp (IBinReg "and" Rax (OpImm 15))), (IOp (ILea R10 (nativeDataLabel "log.hex"))), (IOp (IMovByteOp (OpMem (PtrRef PRsi 0)) 92)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 1)) 117)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 2)) 48)), (IOp (IMovByteOp (OpMem (PtrRef PRsi 3)) 48)), (IOp (IMovzx R8 (OpMemX R10 R8 0))), (IOp (IMovByteRegOp (OpMem (PtrRef PRsi 4)) R8)), (IOp (IMovzx R8 (OpMemX R10 Rax 0))), (IOp (IMovByteRegOp (OpMem (PtrRef PRsi 5)) R8)), (IOp (IBinReg "add" Rsi (OpImm 6))), (IOp (IJmp (rawLabel ".Lrt_log_esc_next"))), (IOp (ILabel (rawLabel ".Lrt_log_esc_next"))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_esc_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_esc_done"))), (IOp (IMov (OpReg Rax) (OpReg Rsi))), (IOp IRet)]
+
+-- ---------------------------------------------------------------
+-- 级别
+-- ---------------------------------------------------------------
+-- | `rdi` = `VUNA_LOG` 的值 → `rax` = 阈值（`-1` 表示关闭）。
+levelParseFn : NativeFunc
+levelParseFn =
+  rtFunc
+    "log_level_parse"
+    8
+    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMovzx R8 (OpMem (PtrRef PRdi 0)))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_lp_warn"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi (nativeDataLabel "log.name.off"))), ICall (nativeRtLabel "log_eq_ci"), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_lp_off"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi (nativeDataLabel "log.name.none"))), ICall (nativeRtLabel "log_eq_ci"), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_lp_off"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi (nativeDataLabel "log.name.error"))), ICall (nativeRtLabel "log_eq_ci"), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_lp_zero"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi (nativeDataLabel "log.name.warn"))), ICall (nativeRtLabel "log_eq_ci"), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_lp_warn"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi (nativeDataLabel "log.name.info"))), ICall (nativeRtLabel "log_eq_ci"), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_lp_info"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi (nativeDataLabel "log.name.debug"))), ICall (nativeRtLabel "log_eq_ci"), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_lp_debug"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi (nativeDataLabel "log.name.trace"))), ICall (nativeRtLabel "log_eq_ci"), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_lp_trace"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 0)))), (IOp (ICmp (OpReg Rax) (OpImm 45))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_lp_plus"))), (IOp (IMov (OpReg R8) (OpImm 1))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_lp_digits"))), (IOp (ILabel (rawLabel ".Lrt_log_lp_plus"))), (IOp (ICmp (OpReg Rax) (OpImm 43))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_lp_digits"))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_log_lp_digits"))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (ILabel (rawLabel ".Lrt_log_lp_loop"))), (IOp (IMovzx Rax (OpMem (PtrRef PRdi 0)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_lp_end"))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc "jl" (rawLabel ".Lrt_log_lp_warn"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc "jg" (rawLabel ".Lrt_log_lp_warn"))), (IOp (IBinReg "sub" Rax (OpImm 48))), (IOp (IBinReg "imul" R9 (OpImm 10))), (IOp (IBinReg "add" R9 (OpReg Rax))), (IOp (IBinReg "add" R10 (OpImm 1))), (IOp (IBinReg "add" Rdi (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_lp_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_lp_end"))), (IOp (ITest R10 R10)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_lp_warn"))), (IOp (IMov (OpReg Rax) (OpReg R9))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_lp_ret"))), (IOp (INeg Rax)), (IOp (ILabel (rawLabel ".Lrt_log_lp_ret"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_lp_off"))), (IOp (IMov (OpReg Rax) (OpImm (0 - 1)))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_lp_zero"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_lp_warn"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_lp_info"))), (IOp (IMov (OpReg Rax) (OpImm 2))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_lp_debug"))), (IOp (IMov (OpReg Rax) (OpImm 3))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_lp_trace"))), (IOp (IMov (OpReg Rax) (OpImm 4)))]
+
+-- | `rdi` = 级别 → `rax` = 大写级别名（`ERROR` / `WARN` / `INFO` / `DEBUG` / `TRACE`）。
+nameUpperFn : NativeFunc
+nameUpperFn =
+  rtFunc
+    "log_name_upper"
+    0
+    [(IOp (ICmp (OpReg Rdi) (OpImm 0))), (IOp (IJcc "jle" (rawLabel ".Lrt_log_nu_error"))), (IOp (ICmp (OpReg Rdi) (OpImm 1))), (IOp (IJcc "je" (rawLabel ".Lrt_log_nu_warn"))), (IOp (ICmp (OpReg Rdi) (OpImm 2))), (IOp (IJcc "je" (rawLabel ".Lrt_log_nu_info"))), (IOp (ICmp (OpReg Rdi) (OpImm 3))), (IOp (IJcc "je" (rawLabel ".Lrt_log_nu_debug"))), (IOp (ILea Rax (nativeDataLabel "log.upper.trace"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_nu_error"))), (IOp (ILea Rax (nativeDataLabel "log.upper.error"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_nu_warn"))), (IOp (ILea Rax (nativeDataLabel "log.upper.warn"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_nu_info"))), (IOp (ILea Rax (nativeDataLabel "log.upper.info"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_nu_debug"))), (IOp (ILea Rax (nativeDataLabel "log.upper.debug")))]
+
+-- | `rdi` = 级别 → `rax` = 小写级别名（jsonl 用）。
+nameLowerFn : NativeFunc
+nameLowerFn =
+  rtFunc
+    "log_name_lower"
+    0
+    [(IOp (ICmp (OpReg Rdi) (OpImm 0))), (IOp (IJcc "jle" (rawLabel ".Lrt_log_nl_error"))), (IOp (ICmp (OpReg Rdi) (OpImm 1))), (IOp (IJcc "je" (rawLabel ".Lrt_log_nl_warn"))), (IOp (ICmp (OpReg Rdi) (OpImm 2))), (IOp (IJcc "je" (rawLabel ".Lrt_log_nl_info"))), (IOp (ICmp (OpReg Rdi) (OpImm 3))), (IOp (IJcc "je" (rawLabel ".Lrt_log_nl_debug"))), (IOp (ILea Rax (nativeDataLabel "log.lower.trace"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_nl_error"))), (IOp (ILea Rax (nativeDataLabel "log.lower.error"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_nl_warn"))), (IOp (ILea Rax (nativeDataLabel "log.lower.warn"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_nl_info"))), (IOp (ILea Rax (nativeDataLabel "log.lower.info"))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_nl_debug"))), (IOp (ILea Rax (nativeDataLabel "log.lower.debug")))]
+
+-- ---------------------------------------------------------------
+-- Scope 匹配
+-- ---------------------------------------------------------------
+-- | `rdi` = 模式首地址、`rcx` = 模式长度、`rsi` = Vuna scope、`rdx` = 模式（0 原始前缀、
+--   1 点边界前缀）。命中返回 1。
+prefixFn : NativeFunc
+prefixFn =
+  rtFunc
+    "log_scope_prefix"
+    0
+    [(IOp (IMov (OpReg R8) (OpMem (PtrRef PRsi 0)))), (IOp (ICmp (OpReg Rcx) (OpReg R8))), (IOp (IJcc "ja" (rawLabel ".Lrt_log_pfx_no"))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (ILabel (rawLabel ".Lrt_log_pfx_loop"))), (IOp (ICmp (OpReg R9) (OpReg Rcx))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_pfx_done"))), (IOp (IMovzx R10 (OpMemX Rdi R9 0))), (IOp (IMovzx R11 (OpMemX Rsi R9 8))), (IOp (ICmp (OpReg R10) (OpReg R11))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_pfx_no"))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_pfx_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_pfx_done"))), (IOp (ICmp (OpReg Rdx) (OpImm 0))), (IOp (IJcc "je" (rawLabel ".Lrt_log_pfx_yes"))), (IOp (ICmp (OpReg Rcx) (OpReg R8))), (IOp (IJcc "je" (rawLabel ".Lrt_log_pfx_yes"))), (IOp (IMovzx R10 (OpMemX Rsi Rcx 8))), (IOp (ICmp (OpReg R10) (OpImm 46))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_pfx_no"))), (IOp (ILabel (rawLabel ".Lrt_log_pfx_yes"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_pfx_no"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp IRet)]
+
+-- | 迭代式 glob（`*` / `?`）：`rdi` 模式、`rcx` 长度、`rsi` Vuna scope。
+globFn : NativeFunc
+globFn =
+  rtFunc
+    "log_glob"
+    8
+    [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsi 0)))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rax))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (IBinReg "xor" R11 (OpReg R11))), (IOp (ILabel (rawLabel ".Lrt_log_glob_loop"))), (IOp (ICmp (OpReg R10) (OpReg Rcx))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_glob_after"))), (IOp (IMovzx Rax (OpMemX Rdi R10 0))), (IOp (ICmp (OpReg Rax) (OpImm 42))), (IOp (IJcc "je" (rawLabel ".Lrt_log_glob_star"))), (IOp (ICmp (OpReg R11) (OpMem (rawSlot 0)))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_glob_back"))), (IOp (IMovzx Rdx (OpMemX Rsi R11 8))), (IOp (ICmp (OpReg Rax) (OpImm 63))), (IOp (IJcc "je" (rawLabel ".Lrt_log_glob_adv"))), (IOp (ICmp (OpReg Rax) (OpReg Rdx))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_glob_back"))), (IOp (ILabel (rawLabel ".Lrt_log_glob_adv"))), (IOp (IBinReg "add" R10 (OpImm 1))), (IOp (IBinReg "add" R11 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_glob_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_glob_star"))), (IOp (IMov (OpReg R8) (OpReg R10))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IMov (OpReg R9) (OpReg R11))), (IOp (IBinReg "add" R10 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_glob_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_glob_after"))), (IOp (ICmp (OpReg R11) (OpMem (rawSlot 0)))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_glob_back"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_glob_back"))), (IOp (ITest R8 R8)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_glob_no"))), (IOp (IMov (OpReg R10) (OpReg R8))), (IOp (IBinReg "add" R9 (OpImm 1))), (IOp (IMov (OpReg R11) (OpReg R9))), (IOp (ICmp (OpReg R11) (OpMem (rawSlot 0)))), (IOp (IJcc "jbe" (rawLabel ".Lrt_log_glob_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_glob_no"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp IRet)]
+
+-- | 一个 scope 模式：`rdi` 模式、`rcx` 长度、`rsi` Vuna scope。
+scopeMatchFn : NativeFunc
+scopeMatchFn =
+  rtFunc
+    "log_scope_match"
+    0
+    [(IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (ILabel (rawLabel ".Lrt_log_sm_scan"))), (IOp (ICmp (OpReg R8) (OpReg Rcx))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_sm_dot"))), (IOp (IMovzx Rax (OpMemX Rdi R8 0))), (IOp (ICmp (OpReg Rax) (OpImm 42))), (IOp (IJcc "je" (rawLabel ".Lrt_log_sm_glob"))), (IOp (ICmp (OpReg Rax) (OpImm 63))), (IOp (IJcc "je" (rawLabel ".Lrt_log_sm_glob"))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_sm_scan"))), (IOp (ILabel (rawLabel ".Lrt_log_sm_dot"))), (IOp (IBinReg "xor" Rdx (OpReg Rdx))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (ILabel (rawLabel ".Lrt_log_sm_dot_loop"))), (IOp (ICmp (OpReg R8) (OpReg Rcx))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_sm_prefix"))), (IOp (IMovzx Rax (OpMemX Rdi R8 0))), (IOp (ICmp (OpReg Rax) (OpImm 46))), (IOp (IJcc "je" (rawLabel ".Lrt_log_sm_set_dot"))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_sm_dot_loop"))), (IOp (ILabel (rawLabel ".Lrt_log_sm_set_dot"))), (IOp (IMov (OpReg Rdx) (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_log_sm_prefix"))), ICall (nativeRtLabel "log_scope_prefix"), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_sm_glob"))), ICall (nativeRtLabel "log_glob")]
+
+-- | `VUNA_LOG_SCOPE` 过滤器：`rdi` = C 串、`rsi` = Vuna scope；命中返回 1。
+scopeOnFn : NativeFunc
+scopeOnFn =
+  rtFunc
+    "log_scope_on"
+    88
+    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg Rax))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg Rax))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_log_so_outer"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" R8 (OpMem (rawSlot 2)))), (IOp (IMovzx Rax (OpMem (PtrRef PR8 0)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 2)))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_log_so_scan"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" R8 (OpMem (rawSlot 4)))), (IOp (IMovzx Rax (OpMem (PtrRef PR8 0)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_trim_l"))), (IOp (ICmp (OpReg Rax) (OpImm 44))), (IOp (IJcc "je" (rawLabel ".Lrt_log_so_trim_l"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 4)))), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_log_so_scan"))), (IOp (ILabel (rawLabel ".Lrt_log_so_trim_l"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 3)))), (IOp (ICmp (OpReg Rax) (OpMem (rawSlot 4)))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_so_trim_r"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" R8 (OpReg Rax))), (IOp (IMovzx Rdi (OpMem (PtrRef PR8 0)))), ICall (nativeRtLabel "log_is_ws"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_trim_r"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 3)))), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_log_so_trim_l"))), (IOp (ILabel (rawLabel ".Lrt_log_so_trim_r"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 4)))), (IOp (ICmp (OpReg Rax) (OpMem (rawSlot 3)))), (IOp (IJcc "jbe" (rawLabel ".Lrt_log_so_neg"))), (IOp (IBinReg "sub" Rax (OpImm 1))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" R8 (OpReg Rax))), (IOp (IMovzx Rdi (OpMem (PtrRef PR8 0)))), ICall (nativeRtLabel "log_is_ws"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_neg"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 4)))), (IOp (IBinReg "sub" Rax (OpImm 1))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_log_so_trim_r"))), (IOp (ILabel (rawLabel ".Lrt_log_so_neg"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (IMov (OpMem (rawSlot 8)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 3)))), (IOp (ICmp (OpReg Rax) (OpMem (rawSlot 4)))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_so_advance"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" R8 (OpReg Rax))), (IOp (IMovzx R9 (OpMem (PtrRef PR8 0)))), (IOp (ICmp (OpReg R9) (OpImm 33))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_so_pat"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpMem (rawSlot 8)) (OpReg Rcx))), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_log_so_pat"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 3)))), (IOp (ICmp (OpReg Rax) (OpMem (rawSlot 4)))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_so_empty_pat"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" R8 (OpReg Rax))), (IOp (IMov (OpMem (rawSlot 9)) (OpReg R8))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 4)))), (IOp (IBinReg "sub" Rcx (OpReg Rax))), (IOp (IMov (OpMem (rawSlot 10)) (OpReg Rcx))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 9)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), ICall (nativeRtLabel "log_scope_match"), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 8)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_positive"))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_advance"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_log_so_advance"))), (IOp (ILabel (rawLabel ".Lrt_log_so_positive"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rcx))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_advance"))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_log_so_advance"))), (IOp (ILabel (rawLabel ".Lrt_log_so_empty_pat"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 8)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_advance"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_log_so_advance"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 4)))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" R8 (OpReg Rax))), (IOp (IMovzx R9 (OpMem (PtrRef PR8 0)))), (IOp (ICmp (OpReg R9) (OpImm 44))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_so_outer"))), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_log_so_outer"))), (IOp (ILabel (rawLabel ".Lrt_log_so_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 5)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_so_check_exc"))), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_log_so_check_exc"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 7)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_so_no"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 6)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_so_no"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_so_no"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
+
+-- ---------------------------------------------------------------
+-- 门控与 sink
+-- ---------------------------------------------------------------
+-- | 门控：`rdi` = 级别、`rsi` = Vuna scope；放行返回 1。
+gateFn : NativeFunc
+gateFn =
+  rtFunc
+    "log_gate"
+    24
+    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpRip logLevelLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_gate_ready"))), (IOp (ILea Rdi (nativeDataLabel "log.env.level"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_gate_default"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "log_level_parse"), (IOp (IJmp (rawLabel ".Lrt_log_gate_store"))), (IOp (ILabel (rawLabel ".Lrt_log_gate_default"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_log_gate_store"))), (IOp (IMov (OpReg Rcx) (OpReg Rax))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpRip logLevelLabel) (OpReg Rcx))), (IOp (ILea Rdi (nativeDataLabel "log.env.format"))), ICall (nativeRtLabel "env_lookup"), (IOp (IMov (OpReg R8) (OpImm 1))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_gate_fmt"))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (ILea Rsi (nativeDataLabel "log.name.jsonl"))), ICall (nativeRtLabel "log_eq_ci"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_gate_fmt"))), (IOp (IMov (OpReg R8) (OpImm 2))), (IOp (ILabel (rawLabel ".Lrt_log_gate_fmt"))), (IOp (IMov (OpRip logFormatLabel) (OpReg R8))), (IOp (ILea Rdi (nativeDataLabel "log.env.scope"))), ICall (nativeRtLabel "env_lookup"), (IOp (IMov (OpReg Rcx) (OpImm 1))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_gate_scope"))), (IOp (IMov (OpReg Rcx) (OpReg Rax))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_log_gate_scope"))), (IOp (IMov (OpRip logScopeLabel) (OpReg Rcx))), (IOp (ILabel (rawLabel ".Lrt_log_gate_ready"))), (IOp (IMov (OpReg Rax) (OpRip logLevelLabel))), (IOp (IBinReg "sub" Rax (OpImm 1))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ICmp (OpReg Rdi) (OpReg Rax))), (IOp (IJcc "jg" (rawLabel ".Lrt_log_gate_off"))), (IOp (IMov (OpReg Rcx) (OpRip logScopeLabel))), (IOp (IBinReg "sub" Rcx (OpImm 1))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_gate_on"))), (IOp (IMov (OpReg Rdi) (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), ICall (nativeRtLabel "log_scope_on"), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_gate_on"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_gate_off"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
+
+-- | 返回输出 fd：首次写时打开 `VUNA_LOG_FILE`，失败回退 stderr。
+sinkFn : NativeFunc
+sinkFn =
+  rtFunc
+    "log_sink"
+    8
+    [(IOp (IMov (OpReg Rax) (OpRip logFdLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_sink_cached"))), (IOp (ILea Rdi (nativeDataLabel "log.env.file"))), ICall (nativeRtLabel "env_lookup"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_sink_stderr"))), (IOp (IMov (OpMem (rawSlot 0)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "log_cstr_len"), (IOp (ICmp (OpReg Rax) (OpImm pathMaxBytes))), (IOp (IJcc "jae" (rawLabel ".Lrt_log_sink_stderr"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (ILea Rsi logPathLabel)), (IOp (IMov (OpReg Rdx) (OpImm pathMaxBytes))), ICall (nativeRtLabel "c_strcpy"), (IOp (IMov (OpReg Rdi) (OpImm atFdCwd))), (IOp (ILea Rsi logPathLabel)), (IOp (IMov (OpReg Rdx) (OpImm (openWriteCreateTrunc + oCloexec)))), (IOp (IMov (OpReg R10) (OpImm modeFileDefault))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "openat")))), (IOp ISyscall), (IOp (ICmp (OpReg Rax) (OpImm 0))), (IOp (IJcc "jl" (rawLabel ".Lrt_log_sink_stderr"))), (IOp (ICmp (OpReg Rax) (OpImm 3))), (IOp (IJcc "jge" (rawLabel ".Lrt_log_sink_store"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp (IJmp (rawLabel ".Lrt_log_sink_stderr_store"))), (IOp (ILabel (rawLabel ".Lrt_log_sink_store"))), (IOp (IMov (OpRip logFdLabel) (OpReg Rax))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_sink_stderr"))), (IOp (IMov (OpReg Rax) (OpImm 1))), (IOp (ILabel (rawLabel ".Lrt_log_sink_stderr_store"))), (IOp (IMov (OpRip logFdLabel) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpImm 2))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_sink_cached"))), (IOp (IMov (OpReg Rax) (OpRip logFdLabel))), (IOp (ICmp (OpReg Rax) (OpImm 1))), (IOp (IJcc "jne" (rawLabel ".Lrt_log_sink_ret"))), (IOp (IMov (OpReg Rax) (OpImm 2))), (IOp (ILabel (rawLabel ".Lrt_log_sink_ret"))), (IOp IRet)]
+
+-- ---------------------------------------------------------------
+-- 契约叶子
+-- ---------------------------------------------------------------
+-- | `log@on(level, scope)`。
+onFn : NativeFunc
+onFn = rtFunc "log_on" 0 [ICall (nativeRtLabel "log_gate"), (IOp IRet)]
+
+-- | `log@emit(level, scope, text)`：门控放行后写一行，返回 `Int 0`。
+emitFn : NativeFunc
+-- text: <ts> <LEVEL> <scope> <text>\n
+-- jsonl: {"ts":<ts>,"pid":<pid>,"level":"<level>","scope":"<scope>","text":"<text>"}\n
+emitFn =
+  rtFunc
+    "log_emit"
+    88
+    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 1)))), ICall (nativeRtLabel "log_gate"), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lrt_log_emit_zero"))), ICall (nativeRtLabel "log_sink"), (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpRip logPidLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lrt_log_emit_pid"))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "getpid")))), (IOp ISyscall), (IOp (IMov (OpRip logPidLabel) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_log_emit_pid"))), ICall (nativeRtLabel "now_us"), (IOp (IMov (OpMem (rawSlot 8)) (OpReg Rax))), (IOp (ILea Rsi logLineLabel)), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rsi))), (IOp (ILea Rax logLineLabel)), (IOp (IBinReg "add" Rax (OpImm logLineBytes))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpRip logFormatLabel))), (IOp (ICmp (OpReg Rax) (OpImm 2))), (IOp (IJcc "je" (rawLabel ".Lrt_log_emit_json"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 8)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.frag.space"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), ICall (nativeRtLabel "log_name_upper"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.frag.space"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_raw"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.frag.space"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_raw"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.frag.nl"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lrt_log_emit_write"))), (IOp (ILabel (rawLabel ".Lrt_log_emit_json"))), (IOp (ILea Rdi (nativeDataLabel "log.json.ts"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 8)))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.json.pid"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpRip logPidLabel))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), ICall (nativeRtLabel "u64_to_dec"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.json.level"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), ICall (nativeRtLabel "log_name_lower"), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.json.scope"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 1)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_esc"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.json.text"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 2)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRdi 0)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_esc"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILea Rdi (nativeDataLabel "log.json.end"))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "log_put_cstr"), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lrt_log_emit_write"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 4)))), (IOp (ILea Rsi logLineLabel)), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot 3)))), (IOp (IBinReg "sub" Rdx (OpReg Rsi))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "write")))), (IOp ISyscall), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp IRet), (IOp (ILabel (rawLabel ".Lrt_log_emit_zero"))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
+
+-- | 日志运行时函数表（并入 `nativeRtFuncs`）。
+export logRuntimeFuncs : List NativeFunc
+logRuntimeFuncs =
+  [
+    cstrLenFn,
+    eqCiFn,
+    isWsFn,
+    putCstrFn,
+    putRawFn,
+    escFn,
+    levelParseFn,
+    nameUpperFn,
+    nameLowerFn,
+    prefixFn,
+    globFn,
+    scopeMatchFn,
+    scopeOnFn,
+    gateFn,
+    sinkFn,
+    onFn,
+    emitFn
+  ]

@@ -18,14 +18,14 @@ import Base.Effect.MutOp
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
 import Base.Data.String as String
-import Vunac.Common.Check
-import Vunac.Common.Diagnostic
-import Vunac.Tool.Session
-import Vunac.Tool.Build
-import Vunac.Common.Diagnostic.Dedupe
-import Vunac.Frontend.Packages.Pkg
-import Vunac.Frontend.Parser.State
-import Vunac.Loader.Modules
+import Compiler.Common.Check
+import Compiler.Common.Diagnostic
+import Compiler.Tool.Session
+import Compiler.Tool.Build
+import Compiler.Common.Diagnostic.Dedupe
+import Compiler.Frontend.Packages.Pkg
+import Compiler.Frontend.Parser.State
+import Compiler.Loader.Modules
 import Apps.Test.App.Pipeline.Session
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
