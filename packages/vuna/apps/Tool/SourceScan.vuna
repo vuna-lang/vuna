@@ -31,6 +31,35 @@ export collectVunaFiles : {r : Row} -> String ->{FsOp | r} (List String)
 collectVunaFiles dir =
   collectFilesEff skipGenerated (\name => endsWith ".vuna" name) (normalizePath dir)
 
+-- | `elab` 目录扫描：同 `collectVunaFiles`，再剪掉含 `case.toml` 的夹具子树（夹具大量故意非法）。
+export collectElabVunaFiles : {r : Row} -> String ->{FsOp | r} (List String)
+collectElabVunaFiles dir =
+  let
+    root = normalizePath dir
+    files = collectVunaFiles root
+  in filterCaseFixtures root files []
+
+filterCaseFixtures : {r : Row} -> String -> List String -> List String ->{FsOp | r} (List String)
+filterCaseFixtures _ [] acc = pure (reverse acc)
+filterCaseFixtures root (file :: rest) acc =
+  let inCase = hasCaseAncestor root (parentOfPath file) 4096
+  in if inCase then
+      filterCaseFixtures root rest acc
+    else
+      filterCaseFixtures root rest (file :: acc)
+
+hasCaseAncestor : {r : Row} -> String -> String -> Int ->{FsOp | r} Bool
+hasCaseAncestor root dir fuel =
+  if fuel <= 0 then
+    pure False
+  else if fsFileExists "${dir}/case.toml" then
+    pure True
+  else if dir == root || dir == "." || dir == "/" then
+    pure False
+  else
+    let parent = parentOfPath dir
+    in if parent == dir then pure False else hasCaseAncestor root parent (fuel - 1)
+
 -- | 递归收集目录下所有非隐藏项（文件与目录，同样跳过 `.gitignore` 命中项与
 -- `skipGenerated`）；用于不按后缀筛选的通用遍历。目录不存在返回空列表。
 export collectSourceFiles : {r : Row} -> String ->{FsOp | r} (List String)

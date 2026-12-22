@@ -11,6 +11,10 @@
   无 manifest 的单文件只有 ad-hoc 上下文。`Prelude` / `Base` / `Test` 是所有包的隐式内置依赖，
   只从安装目录的 `lib/vuna/packages/{prelude,base,test}` 读取并缓存到 `VUNA_PKG_STATE`；
   同名 manifest 依赖被忽略，不能覆盖。
+- `elab <file|dir>`：单文件查该文件；目录递归扫描全部 `.vuna`（跳过 `.gitignore`/生成物/
+  含 `case.toml` 的夹具子树），不按包成员或入口/模块筛选。每个文件按最近 manifest 与
+  `lib/`/`apps/`/`tests/`/匿名位置选择依赖上下文与检查模式；`[export].modules` 只决定跨包
+  import 可见性，不是 `elab` 检查面。
 - 开发：`nix develop` 提供上一版 `stage0-vuna`、native cc、gdb / perf 与格式化；
   `scripts/dev/dev-loop.sh` 增量重建当前 `vuna` 后执行目标命令。
 - 调试：
