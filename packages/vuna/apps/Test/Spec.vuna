@@ -3,7 +3,7 @@
 import Base
 import Apps.Cli.Command
 
--- | 本插件的命令与 flag。
+-- | `test` 命令与 flag。
 export commands : List Cmd
 commands =
   [

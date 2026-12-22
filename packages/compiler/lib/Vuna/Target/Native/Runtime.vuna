@@ -2104,7 +2104,7 @@ forwardArmFn =
 --      的子进程，都没有在跑的就提前结束；
 --   3. 仍在的一律 SIGKILL；
 --   4. 恢复原信号的默认处置并重发同一个信号 —— 退出状态保持「被信号终止」（128+sig），
---      路由层被 kill 后不会留下还在监听的插件。
+--      路由层被 kill 后不会留下还在监听的后台子进程。
 --   只做 async-signal-safe 的事（kill / wait4 / nanosleep / rt_sigaction / getpid），不分配、
 --   不拿锁（遍历时读一次计数，发布顺序见 `rt_child_pids`）。用到的寄存器都在 sigframe 里，
 --   sigreturn 会恢复被中断的代码。

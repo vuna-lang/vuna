@@ -105,7 +105,7 @@ dtCheckPartsWithProgram _pkg builtin loaded =
 -- | 入口文件检查（带 `CheckedPackage`）：单文件检查写回依赖包接口时要用模块表与入口声明。
 --
 -- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
--- 「未使用」；入口包里同样会声明导出模块（插件包既是可执行包又导出库模块）。
+-- 「未使用」；入口包里同样会声明导出模块（可执行包也可以导出库模块）。
 export dtCheckEntryParts : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Diagnostic, CheckedPackage))
 dtCheckEntryParts ctx entry =
   let

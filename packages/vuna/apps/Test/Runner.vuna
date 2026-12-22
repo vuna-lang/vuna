@@ -955,7 +955,7 @@ caseOf cache ctx inputs spec bundle =
 -- ---------------------------------------------------------------
 -- | 内部：侧车执行需要的项目路径与工具（发现期算一次）。
 newtype SideCtx where
-  -- | 被测 `vuna`（产品面：CLI 路由与插件发现）。
+  -- | 被测 `vuna`（产品面 CLI 入口）。
   sctxVuna : String
   -- | 编译器（`$VUNAC`：elab / build）。
   sctxVunac : String

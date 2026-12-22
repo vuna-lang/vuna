@@ -2,7 +2,7 @@
 --
 -- 唯一路径是 DT：`elab`（精化 + 检查，写接口缓存）与 `build`（复用同一份精化，
 -- lower + codegen + 链接到目录）。`--emit-only` 只产后端文件集与 `build.sh`。
--- `test` 命令由统一入口的 `Apps.Test.Plugin` 分发。
+-- `test` 命令由统一入口的 `Apps.Test.Cli` 分发。
 --
 -- 效果显式化：命令分发后的执行、打印/诊断/警告、workspace 并行 spawn/wait、recovery
 -- 路径全部显式在 `() ->{r} a` 里；纯逻辑（参数解析、help/usage 文本、路径判断、诊断文本

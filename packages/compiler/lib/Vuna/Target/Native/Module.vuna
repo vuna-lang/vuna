@@ -6215,7 +6215,7 @@ chainChecks full stages head0 =
 export build : IrProgram -> Bool -> NativeOutcome
 build program printResult = buildWith False program printResult
 
--- | 默认级别（O2）的构建入口；测试、插件与旧调用方不需要知道级别。
+-- | 默认级别（O2）的构建入口；测试与旧调用方不需要知道级别。
 export buildWith : Bool -> IrProgram -> Bool -> NativeOutcome
 buildWith fullChecks program printResult = buildWithLevel Opt2 fullChecks program printResult
 

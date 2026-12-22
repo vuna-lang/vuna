@@ -31,11 +31,11 @@ parseCmdArgsOf cmd specs args =
     POk parsed => OkC parsed
     PErr e => err (Apps.Cli.Args.argErrTextHinted (\_ => Nothing) cmd specs e)
 
--- | 按路径在给定命令表里解析参数（插件自己的表用）。
+-- | 按路径在给定命令表里解析参数。
 export parseTableArgs : String -> List Cmd -> List String -> List String -> Check Parsed
 parseTableArgs prog cmds path args =
   case findCmdIn path cmds of
-    Nothing => err "internal: command not described: ${commandLabel path}"
+    Nothing => err "internal: command not in table: ${commandLabel path}"
     Just c => parseCmdArgsOf "${prog} ${commandLabel path}" (flagSpecsOf c) args
 
 -- ---------------------------------------------------------------
