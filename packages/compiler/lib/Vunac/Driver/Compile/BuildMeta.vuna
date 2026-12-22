@@ -35,7 +35,7 @@ import Vunac.Frontend.Packages.Pkg
 -- （模块名由模块根相对路径推导，跨机器稳定）；不记录绝对路径/时间戳。
 -- `build` 链接成功后写；`build --emit-only` 不写（构建快照只认落盘产物）。
 metaSchema : Int
-metaSchema = 7
+metaSchema = 8
 
 metaFileName : String
 metaFileName = "build-meta.json"

@@ -19,6 +19,7 @@
 -- 不下钻 Core / Elab / Intrinsics / Lowering。
 
 import Base
+import Base.Class.Enumerate
 import Vunac.Common.Loc
 import Vuna.Ir.Sym
 
@@ -204,6 +205,7 @@ export data IrLamRole(..) : Type where
   IrLamContinuation : IrLamRole
   -- | 普通值 λ（用户函数、合成续延、handler clause 等）。
   IrLamValue : IrLamRole
+deriving (Eq, Enumerate)
 
 -- | λ 节点的角色 + 体运行时结果类型注记（注记可缺，只服务代码生成 / 诊断）。
 export newtype IrLamSpec(..) where

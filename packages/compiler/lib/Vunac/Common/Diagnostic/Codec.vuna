@@ -9,136 +9,101 @@
 -- 值本身；因此同一份内容在不同 checkout 下编码一致。
 
 import Base
+import Base.Class.Enumerate
 import Vunac.Common.Check
 import Vunac.Common.Encoding
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 
 -- ---------------------------------------------------------------
--- 枚举 tag
+-- 枚举 tag：数字 = 闭合枚举的 `allValues` 声明序
 -- ---------------------------------------------------------------
+sevTags : List Severity
+sevTags = allValues
+
+phaseTags : List Phase
+phaseTags = allValues
+
+catTags : List Category
+catTags = allValues
+
+styleTags : List LabelStyle
+styleTags = allValues
+
+applicabilityTags : List Applicability
+applicabilityTags = allValues
+
+absentTags : List NoSourceReason
+absentTags = allValues
+
+stabilityTags : List Stability
+stabilityTags = allValues
+
 sevTag : Severity -> Int
-sevTag SevError = 0
-sevTag SevWarning = 1
-sevTag SevNote = 2
-sevTag SevHelp = 3
+sevTag s = tagIndexOf sevTags s
 
 sevOfTag : Int -> Maybe Severity
-sevOfTag 0 = Just SevError
-sevOfTag 1 = Just SevWarning
-sevOfTag 2 = Just SevNote
-sevOfTag 3 = Just SevHelp
-sevOfTag _ = Nothing
+sevOfTag t = tagOfIndex sevTags t
 
 phaseTag : Phase -> Int
-phaseTag PhLex = 0
-phaseTag PhParse = 1
-phaseTag PhResolve = 2
-phaseTag PhLoad = 3
-phaseTag PhElab = 4
-phaseTag PhUnify = 5
-phaseTag PhCoverage = 6
-phaseTag PhTermination = 7
-phaseTag PhUsage = 8
-phaseTag PhCodegen = 9
-phaseTag PhPackage = 10
-phaseTag PhDriver = 11
-phaseTag PhTool = 12
-phaseTag PhInternal = 13
+phaseTag p = tagIndexOf phaseTags p
 
 phaseOfTag : Int -> Maybe Phase
-phaseOfTag 0 = Just PhLex
-phaseOfTag 1 = Just PhParse
-phaseOfTag 2 = Just PhResolve
-phaseOfTag 3 = Just PhLoad
-phaseOfTag 4 = Just PhElab
-phaseOfTag 5 = Just PhUnify
-phaseOfTag 6 = Just PhCoverage
-phaseOfTag 7 = Just PhTermination
-phaseOfTag 8 = Just PhUsage
-phaseOfTag 9 = Just PhCodegen
-phaseOfTag 10 = Just PhPackage
-phaseOfTag 11 = Just PhDriver
-phaseOfTag 12 = Just PhTool
-phaseOfTag 13 = Just PhInternal
-phaseOfTag _ = Nothing
+phaseOfTag t = tagOfIndex phaseTags t
 
 catTag : Category -> Int
-catTag CatSyntax = 0
-catTag CatNames = 1
-catTag CatTypes = 2
-catTag CatUniverses = 3
-catTag CatCoverage = 4
-catTag CatTermination = 5
-catTag CatQuantity = 6
-catTag CatEffects = 7
-catTag CatRecords = 8
-catTag CatClasses = 9
-catTag CatCodegen = 10
-catTag CatPackage = 11
-catTag CatTool = 12
-catTag CatInternal = 13
+catTag c = tagIndexOf catTags c
 
 catOfTag : Int -> Maybe Category
-catOfTag 0 = Just CatSyntax
-catOfTag 1 = Just CatNames
-catOfTag 2 = Just CatTypes
-catOfTag 3 = Just CatUniverses
-catOfTag 4 = Just CatCoverage
-catOfTag 5 = Just CatTermination
-catOfTag 6 = Just CatQuantity
-catOfTag 7 = Just CatEffects
-catOfTag 8 = Just CatRecords
-catOfTag 9 = Just CatClasses
-catOfTag 10 = Just CatCodegen
-catOfTag 11 = Just CatPackage
-catOfTag 12 = Just CatTool
-catOfTag 13 = Just CatInternal
-catOfTag _ = Nothing
+catOfTag t = tagOfIndex catTags t
 
 styleTag : LabelStyle -> Int
-styleTag LabelPrimary = 0
-styleTag LabelSecondary = 1
-styleTag LabelContext = 2
+styleTag s = tagIndexOf styleTags s
 
 styleOfTag : Int -> Maybe LabelStyle
-styleOfTag 0 = Just LabelPrimary
-styleOfTag 1 = Just LabelSecondary
-styleOfTag 2 = Just LabelContext
-styleOfTag _ = Nothing
+styleOfTag t = tagOfIndex styleTags t
 
 applicabilityTag : Applicability -> Int
-applicabilityTag MachineApplicable = 0
-applicabilityTag MaybeIncorrect = 1
-applicabilityTag HasPlaceholder = 2
+applicabilityTag a = tagIndexOf applicabilityTags a
 
 applicabilityOfTag : Int -> Maybe Applicability
-applicabilityOfTag 0 = Just MachineApplicable
-applicabilityOfTag 1 = Just MaybeIncorrect
-applicabilityOfTag 2 = Just HasPlaceholder
-applicabilityOfTag _ = Nothing
+applicabilityOfTag t = tagOfIndex applicabilityTags t
 
 absentTag : NoSourceReason -> Int
-absentTag NsSynthetic = 0
-absentTag NsToolUsage = 1
-absentTag NsPackageGraph = 2
-absentTag NsInternal = 3
+absentTag r = tagIndexOf absentTags r
 
 absentOfTag : Int -> Maybe NoSourceReason
-absentOfTag 0 = Just NsSynthetic
-absentOfTag 1 = Just NsToolUsage
-absentOfTag 2 = Just NsPackageGraph
-absentOfTag 3 = Just NsInternal
-absentOfTag _ = Nothing
+absentOfTag t = tagOfIndex absentTags t
 
 stabilityTag : Stability -> Int
-stabilityTag Stable = 0
-stabilityTag Volatile = 1
+stabilityTag s = tagIndexOf stabilityTags s
 
 stabilityOfTag : Int -> Maybe Stability
-stabilityOfTag 0 = Just Stable
-stabilityOfTag 1 = Just Volatile
-stabilityOfTag _ = Nothing
+stabilityOfTag t = tagOfIndex stabilityTags t
+
+data DiagFieldTag : Type where
+  FieldExpectedTag : DiagFieldTag
+  FieldFoundTag : DiagFieldTag
+  FieldNameTag : DiagFieldTag
+  FieldCandidatesTag : DiagFieldTag
+  FieldCallTag : DiagFieldTag
+  FieldQuantityTag : DiagFieldTag
+  FieldEffectTag : DiagFieldTag
+  FieldModuleTag : DiagFieldTag
+  FieldSpanTag : DiagFieldTag
+  FieldNoteTag : DiagFieldTag
+deriving (Eq, Enumerate)
+
+diagFieldTags : List DiagFieldTag
+diagFieldTags = allValues
+
+data OriginTag : Type where
+  OriginDirectTag : OriginTag
+  OriginCascadeTag : OriginTag
+deriving (Eq, Enumerate)
+
+originTags : List OriginTag
+originTags = allValues
 
 -- ---------------------------------------------------------------
 -- 原子/组合
@@ -255,50 +220,54 @@ decCall fuel c =
     (decStr (fuel - 1) c)
     (\callee, b1 => thenPair (decStr (fuel - 1) b1) (\arg, b2 => thenPair (decStr (fuel - 1) b2) (\rel, b3 => thenPair (decMaybe decSpan (fuel - 1) b3) (\msp, b4 => Just (CallInfo callee arg rel msp, b4)))))
 
--- DiagField 的 tag：0..9
 encField : DiagField -> List String -> List String
-encField (FieldExpected s) acc = encTag 0 (encStr s acc)
-encField (FieldFound s) acc = encTag 1 (encStr s acc)
-encField (FieldName s) acc = encTag 2 (encStr s acc)
-encField (FieldCandidates cs) acc = encTag 3 (encList encCandidate cs acc)
-encField (FieldCall ci) acc = encTag 4 (encCall ci acc)
+encField (FieldExpected s) acc = encTagAt diagFieldTags FieldExpectedTag (encStr s acc)
+encField (FieldFound s) acc = encTagAt diagFieldTags FieldFoundTag (encStr s acc)
+encField (FieldName s) acc = encTagAt diagFieldTags FieldNameTag (encStr s acc)
+encField (FieldCandidates cs) acc = encTagAt diagFieldTags FieldCandidatesTag (encList encCandidate cs acc)
+encField (FieldCall ci) acc = encTagAt diagFieldTags FieldCallTag (encCall ci acc)
 encField (FieldQuantity name declared observed) acc =
-  encTag 5 $ encStr name $ encInt declared $ encInt observed acc
-encField (FieldEffect s) acc = encTag 6 (encStr s acc)
-encField (FieldModule s) acc = encTag 7 (encStr s acc)
-encField (FieldSpan name sp) acc = encTag 8 $ encStr name $ encSpan sp acc
-encField (FieldNote s) acc = encTag 9 (encStr s acc)
+  encTagAt diagFieldTags FieldQuantityTag $ encStr name $ encInt declared $ encInt observed acc
+encField (FieldEffect s) acc = encTagAt diagFieldTags FieldEffectTag (encStr s acc)
+encField (FieldModule s) acc = encTagAt diagFieldTags FieldModuleTag (encStr s acc)
+encField (FieldSpan name sp) acc = encTagAt diagFieldTags FieldSpanTag $ encStr name $ encSpan sp acc
+encField (FieldNote s) acc = encTagAt diagFieldTags FieldNoteTag (encStr s acc)
 
 decField : Int -> Cur -> Maybe (DiagField, Cur)
 decField fuel c =
   thenPair (decTag (fuel - 1) c) (
       \tg, b1 =>
-        case tg of
-          0 => thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldExpected s, b2))
-          1 => thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldFound s, b2))
-          2 => thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldName s, b2))
-          3 => thenPair (decList decCandidate (fuel - 1) b1) (\cs, b2 => Just (FieldCandidates cs, b2))
-          4 => thenPair (decCall (fuel - 1) b1) (\ci, b2 => Just (FieldCall ci, b2))
-          5 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decInt (fuel - 1) b2) (\d, b3 => thenPair (decInt (fuel - 1) b3) (\o, b4 => Just (FieldQuantity name d o, b4))))
-          6 => thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldEffect s, b2))
-          7 => thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldModule s, b2))
-          8 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decSpan (fuel - 1) b2) (\sp, b3 => Just (FieldSpan name sp, b3)))
-          9 => thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldNote s, b2))
-          _ => Nothing
+        case tagOfIndex diagFieldTags tg of
+          Nothing => Nothing
+          Just dtag => decFieldTag dtag fuel b1
     )
 
+decFieldTag : DiagFieldTag -> Int -> Cur -> Maybe (DiagField, Cur)
+decFieldTag FieldExpectedTag fuel b1 = thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldExpected s, b2))
+decFieldTag FieldFoundTag fuel b1 = thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldFound s, b2))
+decFieldTag FieldNameTag fuel b1 = thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldName s, b2))
+decFieldTag FieldCandidatesTag fuel b1 = thenPair (decList decCandidate (fuel - 1) b1) (\cs, b2 => Just (FieldCandidates cs, b2))
+decFieldTag FieldCallTag fuel b1 = thenPair (decCall (fuel - 1) b1) (\ci, b2 => Just (FieldCall ci, b2))
+decFieldTag FieldQuantityTag fuel b1 = thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decInt (fuel - 1) b2) (\d, b3 => thenPair (decInt (fuel - 1) b3) (\o, b4 => Just (FieldQuantity name d o, b4))))
+decFieldTag FieldEffectTag fuel b1 = thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldEffect s, b2))
+decFieldTag FieldModuleTag fuel b1 = thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldModule s, b2))
+decFieldTag FieldSpanTag fuel b1 = thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decSpan (fuel - 1) b2) (\sp, b3 => Just (FieldSpan name sp, b3)))
+decFieldTag FieldNoteTag fuel b1 = thenPair (decStr (fuel - 1) b1) (\s, b2 => Just (FieldNote s, b2))
+
 encOrigin : Origin -> List String -> List String
-encOrigin OriginDirect acc = encTag 0 acc
-encOrigin (OriginCascade parent) acc = encTag 1 (encMaybe encInt parent acc)
+encOrigin OriginDirect acc = encTagAt originTags OriginDirectTag acc
+encOrigin (OriginCascade parent) acc = encTagAt originTags OriginCascadeTag (encMaybe encInt parent acc)
 
 decOrigin : Int -> Cur -> Maybe (Origin, Cur)
 decOrigin fuel c =
   thenPair (decTag (fuel - 1) c) (
       \tg, b1 =>
-        case tg of
-          0 => Just (OriginDirect, b1)
-          1 => thenPair (decMaybe decInt (fuel - 1) b1) (\p, b2 => Just (OriginCascade p, b2))
-          _ => Nothing
+        case tagOfIndex originTags tg of
+          Nothing => Nothing
+          Just otag =>
+            case otag of
+              OriginDirectTag => Just (OriginDirect, b1)
+              OriginCascadeTag => thenPair (decMaybe decInt (fuel - 1) b1) (\p, b2 => Just (OriginCascade p, b2))
     )
 
 encIce : IceInfo -> List String -> List String

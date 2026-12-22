@@ -180,7 +180,7 @@ export data Term(..) : Type where
   TBool : Bool -> Term
   -- Bool 专用惰性条件快速路径（条件规范化为 Bool；分支保持 thunk）。见 `TCase` 的分工说明。
   TIf : Term -> Term -> Term -> Term
-  -- `Float` 字面量（放末尾保持既有 tag 顺序）。
+  -- `Float` 字面量。
   TFloat : String -> Term
   -- canonical Nat 字面量：闭合 `Nat` 的唯一规范表示（`0 <= n <= max_int`）。
   -- `Zero` / `Succ` 的值是它的构造子视图，见 `Prelude.Nat`。
@@ -257,7 +257,7 @@ export data Value(..) : Type where
   -- 条件（WHNF）+ 两个分支的 thunk：条件未归约到 `Bool` 时两支保持未求值，
   -- 选中分支由 `Core.Eval` 在需要时求值。
   VIf : Value -> Closure -> Closure -> Value
-  -- `Float` 值（放末尾保持既有 tag 顺序）：载荷是宿主 double，算术与比较不经过文本。
+  -- `Float` 值：载荷是宿主 double，算术与比较不经过文本。
   VFloat : Float -> Value
   -- canonical Nat 字面量值：`0 <= n <= max_int`；`VCon Zero/Succ` 是它的视图。
   VNat : Int -> Value

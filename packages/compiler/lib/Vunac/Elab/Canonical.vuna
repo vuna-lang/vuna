@@ -15,6 +15,7 @@
 -- 解码器只服务 roundtrip 自检/测试（`decXComplete` 入口）；生产写侧只编码。
 
 import Base
+import Base.Class.Enumerate
 import Base.Data.Bool as Bool
 import Base.Data.List as List
 import Base.Data.Maybe as Maybe
@@ -27,6 +28,26 @@ import Vunac.Elab.Types
 import Vunac.Frontend.Ast
 import Vunac.Common.Loc
 import Vunac.Loader.Modules
+
+-- ---------------------------------------------------------------
+-- tag 表：闭合枚举的声明序就是字节 ABI
+-- ---------------------------------------------------------------
+data DtDataShapeTag : Type where
+  DtDataShapeTagVariants : DtDataShapeTag
+  DtDataShapeTagNewtype : DtDataShapeTag
+  DtDataShapeTagRecord : DtDataShapeTag
+deriving (Eq, Enumerate)
+
+dtDataShapeTags : List DtDataShapeTag
+dtDataShapeTags = allValues
+
+export data DtDefTag(..) : Type where
+  DtDefTagDef : DtDefTag
+  DtDefTagAxiom : DtDefTag
+deriving (Eq, Enumerate)
+
+export dtDefTags : List DtDefTag
+dtDefTags = allValues
 
 -- ---------------------------------------------------------------
 -- 编码：精化产物
@@ -47,9 +68,9 @@ encDtData d acc =
     (encList encBinder d.dtDataParams $ encDtDataShape d.dtDataShape $ encTerm d.dtDataKind $ encList encStr d.dtDataViaClasses $ encBool d.dtDataLinear acc)
 
 encDtDataShape : DtDataShape -> List String -> List String
-encDtDataShape (DtDataVariants cs) acc = encTag 0 (encList encDtCtor cs acc)
-encDtDataShape (DtDataNewtype cs) acc = encTag 1 (encList encDtCtor cs acc)
-encDtDataShape (DtDataRecord fields c) acc = encTag 2 (encList encDtFieldMeta fields $ encDtCtor c acc)
+encDtDataShape (DtDataVariants cs) acc = encTagAt dtDataShapeTags DtDataShapeTagVariants (encList encDtCtor cs acc)
+encDtDataShape (DtDataNewtype cs) acc = encTagAt dtDataShapeTags DtDataShapeTagNewtype (encList encDtCtor cs acc)
+encDtDataShape (DtDataRecord fields c) acc = encTagAt dtDataShapeTags DtDataShapeTagRecord (encList encDtFieldMeta fields $ encDtCtor c acc)
 
 decDtDataShape : Int -> Cur -> Maybe (DtDataShape, Cur)
 decDtDataShape fuel bytes =
@@ -58,17 +79,19 @@ decDtDataShape fuel bytes =
   else
     thenPair (decTag fuel bytes) (
       \tag, b1 =>
-        case tag of
-          0 => thenPair (decList decDtCtor (fuel - 1) b1) (\cs, b2 => Just (DtDataVariants cs, b2))
-          1 => thenPair (decList decDtCtor (fuel - 1) b1) (\cs, b2 => Just (DtDataNewtype cs, b2))
-          2 => thenPair (decList decDtFieldMeta (fuel - 1) b1) (\fields, b2 => thenPair (decDtCtor (fuel - 1) b2) (\c, b3 => Just (DtDataRecord fields c, b3)))
-          _ => Nothing
+        case tagOfIndex dtDataShapeTags tag of
+          Nothing => Nothing
+          Just dtag =>
+            case dtag of
+              DtDataShapeTagVariants => thenPair (decList decDtCtor (fuel - 1) b1) (\cs, b2 => Just (DtDataVariants cs, b2))
+              DtDataShapeTagNewtype => thenPair (decList decDtCtor (fuel - 1) b1) (\cs, b2 => Just (DtDataNewtype cs, b2))
+              DtDataShapeTagRecord => thenPair (decList decDtFieldMeta (fuel - 1) b1) (\fields, b2 => thenPair (decDtCtor (fuel - 1) b2) (\c, b3 => Just (DtDataRecord fields c, b3)))
     )
 
--- | `DtDef`：有体定义 / axiom，tag 0/1；span 丢弃。
+-- | `DtDef`：有体定义 / axiom；span 丢弃。
 export encDtDef : DtDef -> List String -> List String
-encDtDef (DtDef name ty body _) acc = encTag 0 $ encStr name $ encTerm ty $ encTerm body acc
-encDtDef (DtAxiom name ty _) acc = encTag 1 $ encStr name $ encTerm ty acc
+encDtDef (DtDef name ty body _) acc = encTagAt dtDefTags DtDefTagDef $ encStr name $ encTerm ty $ encTerm body acc
+encDtDef (DtAxiom name ty _) acc = encTagAt dtDefTags DtDefTagAxiom $ encStr name $ encTerm ty acc
 
 -- | 定义表（iface 的 `cachedDefs`）：元素数 + 逐个编码。
 export encDtDefs : List DtDef -> List String -> List String
@@ -178,7 +201,7 @@ decDtData fuel bytes =
     (decStr (fuel - 1) bytes)
     (\name, b1 => thenPair (decList decBinder (fuel - 1) b1) (\params, b2 => thenPair (decDtDataShape (fuel - 1) b2) (\shape, b3 => thenPair (decTerm (fuel - 1) b3) (\kind, b4 => thenPair (decList decStr (fuel - 1) b4) (\viaClasses, b5 => thenPair (decBool (fuel - 1) b5) (\lin, b6 => Just (DtData name params shape kind viaClasses lin, b6)))))))
 
--- | 解析 `DtDef`（tag 0/1）。
+-- | 解析 `DtDef`：tag 落回 `dtDefTags` 再穷尽匹配。
 export decDtDef : Int -> Cur -> Maybe (DtDef, Cur)
 decDtDef fuel bytes =
   if fuel <= 0 then
@@ -186,10 +209,12 @@ decDtDef fuel bytes =
   else
     thenPair (decTag fuel bytes) (
         \tag, b1 =>
-          case tag of
-            0 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decTerm (fuel - 1) b3) (\body, b4 => Just (DtDef name ty body Nothing, b4))))
-            1 => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => Just (DtAxiom name ty Nothing, b3)))
-            _ => Nothing
+          case tagOfIndex dtDefTags tag of
+            Nothing => Nothing
+            Just dtag =>
+              case dtag of
+                DtDefTagDef => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decTerm (fuel - 1) b3) (\body, b4 => Just (DtDef name ty body Nothing, b4))))
+                DtDefTagAxiom => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => Just (DtAxiom name ty Nothing, b3)))
       )
 
 -- | 解析定义表。
