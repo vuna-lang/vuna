@@ -54,9 +54,10 @@ export data IrTy(..) : Type where
   IrTyData : String -> List IrTy -> IrTy
   -- | 显式函数类型（隐式 Pi 已剥掉）。
   IrTyFun : IrTy -> IrTy -> IrTy
-  -- | 动作 thunk 边界的运行时类型标注：payload 是 thunk 求值后的结果类型，
-  --   未知时落 `IrTyOpaque`。仅服务代码生成 / direct lowering 识别动作返回边界；
-  --   动作值本身由 `IrLamThunk` thunk λ 表达，不是第二套动作协议。
+  -- | 零参箭头边界的运行时类型标注：payload 是箭头求值后的结果类型（未知时落
+  --   `IrTyOpaque`），覆盖 `() ->{r} a`（含空行的纯零参箭头）。仅服务代码生成 /
+  --   direct lowering 识别动作返回边界；动作值本身由 thunk λ / Unit 参数闭包表达，
+  --   不是第二套动作协议。
   IrTyAction : IrTy -> IrTy
 
 -- | 用类型实参替换 `IrTyVar` 槽；越界/缺失的槽落 `IrTyOpaque`。

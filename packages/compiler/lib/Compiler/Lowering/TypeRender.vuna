@@ -155,7 +155,12 @@ renderPiTyFuel fuel levels table defs dataTbl lvl v =
         in if rigIsErased rig then
              renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0
            else if rowIsEmptyVal row then
-             IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
+             if unitDomValue dom then
+               -- 零参纯箭头 `() ->{} a` 与零参效应箭头共享 thunk 边界：统一标注为动作，
+               -- 让 Direct 的 `__direct` 双发射能消除循环里每轮构造/调用闭包的成本。
+               IrTyAction (renderTyFuel (fuel - 1) levels table defs dataTbl next0)
+             else
+               IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
            else if unitDomValue dom then
              IrTyAction (renderTyFuel (fuel - 1) levels table defs dataTbl next0)
            else
@@ -341,7 +346,10 @@ annotTyOfFuel fuel dflt env binders t =
                 Nothing => Nothing
                 Just codTy =>
                   if rowTermIsEmpty row then
-                    Just (IrTyFun domTy codTy)
+                    if isUnitDomTerm dom then
+                      Just (IrTyAction codTy)
+                    else
+                      Just (IrTyFun domTy codTy)
                   else if isUnitDomTerm dom then
                     Just (IrTyAction codTy)
                   else
