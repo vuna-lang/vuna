@@ -4,8 +4,6 @@ import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
 import Base.Data.Nat as Nat
-import Base.Class.Monad
-
 bump : MutRef Int -> Nat ->{MutOp | r} Int
 bump cell 0 = MutRef.read cell
 bump cell (Succ m) =

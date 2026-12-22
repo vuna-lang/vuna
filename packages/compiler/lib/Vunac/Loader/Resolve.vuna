@@ -999,12 +999,12 @@ resolveRecValues fuel modules label prefix ns imports scope (binding :: rest) =
 -- 模板字符串降级（rename 之后、Elab 之前）。
 --
 --   * 文本块 → `EStr`（空文本块跳过）；
---   * 洞 → `EApp (EVar "Base.Class.Template.interp") [e]`：转换语义**完全由 base 的 `Interp`
+--   * 洞 → `EApp (EVar "Prelude.interp") [e]`：转换语义**完全由 base 的 `Interp`
 --     实例决定**（blanket `Show a => Interp a` / `Interp String` / 用户实例），编译器
 --     只负责这一步纯语法糖；
 --   * 整体用 `++` 左结合链串起来（1 块直接返回；模板通常只有少量块）。
 --
--- 生成的名字已是 canonical（`Base.Class.Template.interp` 由 `Intrinsics` 唯一给出，`++` 是内建名），
+-- 生成的名字已是 canonical（`Prelude.interp` 由 `Intrinsics` 唯一给出，`++` 是内建名），
 -- 不再走二次名字解析。
 lowerTemplate : NodeRef -> List InterpPart -> Expr
 lowerTemplate sp parts =
@@ -1190,7 +1190,7 @@ resolveDo fuel modules label prefix ns imports scope stmts blockSpan =
 -- 块作用域里的 `bind`：唯一真源是普通名字解析（局部 class 方法 / import 的值 / 外层局部
 -- 绑定都可能命中），支持「本地自定义 `class Monad`」的夹具。
 --
--- do 的 bind 方法在源码里有两种写法：运算符 `(>>=)`（`Base.Class.Monad` 的正式名字、
+-- do 的 bind 方法在源码里有两种写法：运算符 `(>>=)`（`Prelude.Monad` 的正式名字、
 -- `Elab.Class` 也把 `bind` 规范到它）与标识符 `bind`（用户本地 `class Monad` 常用）。
 -- 这里按**先 `>>=` 后 `bind`** 的顺序各解析一次：块作用域里两个写法都能命中时取 `>>=`；
 -- 这是显式记录的双名回落，不是隐式兜底。

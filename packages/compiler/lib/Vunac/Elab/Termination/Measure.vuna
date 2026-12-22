@@ -1176,9 +1176,9 @@ arithRel p (EApp (EVar op osp) args sp) sizes caller facts region =
   if isSubOpName (op) then arithMinus p args sizes caller facts region else Nothing
 arithRel p _ sizes caller facts region = Nothing
 
--- `-` 是 `Base.Class.Num.sub` 的方法别名（Loader 在名字解析前替换），
+-- `-` 是 `Prelude.Num.sub` 的方法别名（Loader 在名字解析前替换），
 -- 终止性检查里「fuel 递减」只看减法语义，因此两种写法都认。
--- | `-` 的两种写法：内建运算符名与 `Base.Class.Num.sub` 方法投影（别名替换后）。
+-- | `-` 的两种写法：内建运算符名与 `Prelude.Num.sub` 方法投影（别名替换后）。
 export isSubOpName : String -> Bool
 isSubOpName op = op == "-" || op == numSubName || op == numMinusName || opBaseName op == "natSub"
 
