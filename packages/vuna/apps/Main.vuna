@@ -18,7 +18,7 @@ import Base.Effect.Process as EffProcess
 import Base.Effect.Tty as EffTty
 
 main : () ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp} Int
-main = \_ => mainBody ()
+main = mainBody
 
 -- | 内部：入口主体。
 mainBody : () ->{FsOp, ConsoleOp, ClockOp, EnvOp, ProcessOp, TtyOp} Int
