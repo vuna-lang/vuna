@@ -1,6 +1,6 @@
--- | IR 的规范二进制编码 / 解码（跨进程边界用）。
+-- | IR 的规范二进制编码 / 解码（缓存摘要与跨进程边界用）。
 --
--- 为什么需要这一层：后端插件与编译器是独立进程，IR 必须能落成字节再读回。
+-- 为什么需要这一层：native 单元缓存用规范字节计算稳定摘要，跨进程消费也必须能读回。
 -- 编码复用 `Vunac.Common.Encoding` 的原子文法（自定界、规范顺序），因此：
 --   * 同一 IR 值永远编码成同一串字节（字段顺序固定，不含位置无关的抖动）；
 --   * 每个原子都有对应的 `dec*`，`encodeX` + `decodeX` 构成 roundtrip；
@@ -579,7 +579,7 @@ decIrRecUpd3 fuel c base fam fields =
 decIrRt : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrRt fuel c = B.thenPair (B.decStr fuel c) (\text, c1 => decIrRt1 c1 text)
 
--- 未知符号是解码错误：新旧编译器/插件混跑时给出明确失败，而不是静默生成错代码。
+-- 未知符号是解码错误：新旧编译器混跑时给出明确失败，而不是静默生成错代码。
 decIrRt1 : B.Cur -> String -> Maybe (Ir, B.Cur)
 decIrRt1 c text =
   case irRtSymOfText text of

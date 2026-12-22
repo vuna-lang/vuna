@@ -16,7 +16,6 @@ import Base.Data.Maybe
 import Base.Data.Tuple
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Clock
 import Base.Effect.Kernel
 import Base.Effect.MutOp
 
@@ -122,11 +121,6 @@ export newtype HostMock where
 -- | 空 mock：无文件 / 环境 / 参数，时钟从 0 开始，子进程默认成功。
 export emptyHostMock : HostMock
 emptyHostMock = HostMock [] [] [] 0 "" "" [] (ProcResult 0 "" "" False) []
-
--- | 只提供时钟的宿主解释器（`Test.Engine` 的兼容入口用）；其余操作直接拒绝。
-export runHostClock : (i : Type) -> TestHostOp i ->{ClockOp | r} i
-runHostClock i HostClockNow = clockNow
-runHostClock i _ = prim_fail "test engine: host operation requires a host runner"
 
 -- | mock 宿主解释器：每次调用先记录，再按内存表应答。
 export runHostMock : MutRef HostMock -> (i : Type) -> TestHostOp i ->{MutOp | r} i

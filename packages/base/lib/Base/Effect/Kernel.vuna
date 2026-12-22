@@ -38,7 +38,7 @@ import Base.Class.Ord
 -- 动作内核：零参效应箭头 `() ->{ | r} a` 就是隐藏的 thunk λ；强制求值走编译器
 -- 内建 `runMain`（Prelude 隐藏入口，Base/入口共用）。
 -- ---------------------------------------------------------------
--- | 派发 id 版核心发送：keyId 由 lowering 的派发 pass 填好。
+-- | 派发 id 版核心发送：keyId 由调用点显式传入（字面量路由在 lowering 的派发 pass 折成常量）。
 export sendEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> ( () ->{ | r} x )
 sendEffectId e key keyId o = prim_effectPerformId key keyId o
 
@@ -52,7 +52,7 @@ export handleEffectAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} 
 handleEffectAtId e key keyId ret opH comp =
   prim_effectHandleId key keyId ret opH (\_ => P.runMain comp) MkUnit
 
--- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key 是运行时 handler 路由键，op 是操作值；运行时按 keyId 找到 handler。这里按名字现算 id（源码层入口）；`sendEffectId` 是 lowering 之后的零哈希形式。
+-- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key 是运行时 handler 路由键，op 是操作值；运行时按 keyId 找到 handler。这里是按名字现算 id 的源码层包装；`sendEffectId` 是显式传 id 的直接入口。
 export sendEffect : (e : Type) -> {op : Type} -> {x : Type} -> (key : String) -> (o : op) ->{ | r} x
 sendEffect e key o = sendEffectId e key (effectId key) o
 

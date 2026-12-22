@@ -1,7 +1,7 @@
 -- Vuna.Target.Native.DirectEffect：把 tail-resumptive 的库级 handler 降成
 -- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
 --
--- 输入是派发 pass 之后的可达定义：`handleWithAtId` / `handleEffectAtId`
+-- 输入是 lowering 之后的可达定义：`handleWithAtId` / `handleEffectAtId`
 -- 等入口一层层转发 `opH`，最终在 `prim_effectHandleId` 上安装 handler。这里把**调用点**
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
@@ -250,8 +250,8 @@ expandOpH clones opH0 =
 -- ---------------------------------------------------------------
 -- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
 -- ---------------------------------------------------------------
--- 用户的 handler 常经一层小包装到达安装点（`handleConsole n ret opH comp =
--- handleEffect ... n ret opH comp`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
+-- 用户的 handler 常经一层小包装到达安装点（`handleConsole ret opH comp =
+-- handleEffectAtId … ret opH comp`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
 -- clause 本体，无法把 `k v` 改写成 resume。这里先把「只做转发」的包装层原地展开，
 -- 展平后 `opH` 恢复成调用点的全局函数或内联 lambda，命名 clause 克隆照常生效。
 -- | 可内联的包装层：运行时参数列表 + 转发的组合子调用体。
@@ -771,7 +771,7 @@ lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 -- ---------------------------------------------------------------
 -- 调用点展开
 -- ---------------------------------------------------------------
--- | handler 安装点的全局名（`Base.Effect.Kernel.*` 及其派发后的 `*Id` 入口）：
+-- | handler 安装点的全局名（`Base.Effect.Kernel.*` 及其 `*Id` 入口）：
 --   漏网时保留残留并由调用方在编译期拒绝而不是生成半套协议。
 --   带实例 tag 的入口只登记在 `effectHandlerNames`：它们的实参顺序是 `handleWith` 的
 --   （comp 在 ret / opH 之前），由 wrapper 内联成 `handleEffectAtId` 后才按 Id 版展开。
@@ -802,7 +802,7 @@ effectHandlerIdNames =
     "Base.Effect.Kernel.handleWithAtLabelId"
   ]
 
--- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是派发后的
+-- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是直接展开的
 --   实际入口；非 Id 版留在这里是为了把「漏网」变回退而不是生成错误代码。
 isHandlerCombinator : String -> Bool
 isHandlerCombinator n = memName n effectHandlerNames || memName n effectHandlerIdNames

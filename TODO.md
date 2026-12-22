@@ -30,3 +30,7 @@
   移除条件：锚点升级到包含 #1527 的版本后，把仓库源码中的 `newtype ... where` 迁成
   `record ... where`，删除 parser 的旧分支与对应 `-- BOOTSTRAP-TODO`。验收：
   `scripts/gate.sh local`、stage2 == stage3 与 record / tuple smoke 通过。
+- **`TestActionOp` 空行标记**（#1526 / #1529）：阶段 3 会用行级标记替换空操作族；
+  `Test.Env` 暂时保留 `TestActionOp` 与 `runAction` 供现有测试动作行签名使用，不在阶段 0
+  强行删除。移除条件：阶段 3（#1529）完成空标记效应替换后删除该族并迁移调用点。验收：
+  `scripts/gate.sh local` 与测试 runner 用例通过。

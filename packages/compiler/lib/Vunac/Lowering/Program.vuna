@@ -2232,35 +2232,6 @@ adjOfDef env d = (dtDefName d, factsDepsOf env (dtDefName d))
 groupOfPair : (Bool, List IrDef) -> IrGroup
 groupOfPair (isRec, ds) = IrGroup isRec ds
 
--- | 整个程序当作一个单元 lowering（`vuna-dev ir` 与后端插件路径）。
---
--- 不跑程序级 IR 校验：单单元 / 整程序校验分别由 `lowerUnitCheckedFrom` 与
--- `lowerProgramCheckedOf` 在 build 路径承担。`vuna elab` 不走这里，见
--- `checkProgramCodegenOf`。
-export lowerProgramOf : List DtData -> List DtDef -> List (String, Term) -> String -> Check IrProgram
-lowerProgramOf datas defs globals entryMain =
-  Vunac.Common.Check.bind (obsCheck "vuna.codegen.env" (\_ => mkLwEnv datas defs globals "")) (
-      \env0 =>
-        let
-          env = lwEnvWithEntryMain entryMain env0
-        in Vunac.Common.Check.bind (obsCheck "vuna.codegen.prepare" (\_ => checkProgramOf env)) (\_ => Vunac.Common.Check.bind (obsCheck "vuna.codegen.unit" (\_ => lowerUnitAfterChecks env (map dtDefName defs) (map dtDataName datas))) (\unitIr => Vunac.Common.Check.bind (obsCheck "vuna.codegen.entry" (\_ => lowerEntryOf env.lwEntryMain env.lwDefs)) (\entry =>
-              let
-                unitIr2 =
-                  if memName actionMainRunName (map irDefName (concatMap irGroupDefs unitIr.irUnitGroups)) then
-                    IrUnit unitIr.irUnitTyDecls unitIr.irUnitGroups unitIr.irUnitHasListFamily unitIr.irUnitTypeRefs entry
-                  else
-                    IrUnit unitIr.irUnitTyDecls (append unitIr.irUnitGroups [IrGroup False [runMainIrDef]]) unitIr.irUnitHasListFamily unitIr.irUnitTypeRefs entry
-              in OkC (IrProgram (lwEnvShared env) unitIr2)
-            )))
-    )
-
--- | 整程序 lowering + 程序级校验（后端插件路径：IR 要交给别的进程消费）。
-export lowerProgramCheckedOf : List DtData -> List DtDef -> List (String, Term) -> String -> Check IrProgram
-lowerProgramCheckedOf datas defs globals entryMain =
-  Vunac.Common.Check.bind
-    (lowerProgramOf datas defs globals entryMain)
-    (\program => Vunac.Common.Check.bind (validateProgram program) (\_ => OkC program))
-
 -- | 运行时定义分区（不跑检查；Split 的归属表与名字护栏只看运行时定义——axiom /
 -- 类型级定义没有归属，也不进任何单元文件）。
 export partitionRuntimeDefs : List DtDef -> List DtDef
