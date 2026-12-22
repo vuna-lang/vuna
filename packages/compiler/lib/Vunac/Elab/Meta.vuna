@@ -1738,7 +1738,7 @@ isSortExpr (EVar "Type" sp) = True
 isSortExpr (EApp (EVar "Type" sp) args sp2) = True
 isSortExpr _ = False
 
--- 模块限定名的最后一段（`Base.Class.Monad.fmap` → `fmap`）；实现收敛到 `Source.lastSeg`。
+-- 模块限定名的最后一段（`Prelude.Monad.fmap` → `fmap`）；实现收敛到 `Source.lastSeg`。
 export baseNameOf : String -> String
 baseNameOf name = lastSeg name
 

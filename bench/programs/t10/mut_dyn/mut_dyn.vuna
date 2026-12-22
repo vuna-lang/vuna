@@ -3,8 +3,6 @@
 import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.MutDynArray as MutDynArray
-import Base.Class.Monad
-
 pushAll : MutDynArray Int -> Int -> Int ->{MutOp | r} Unit
 pushAll xs k n =
   if k <= 0 then

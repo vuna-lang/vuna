@@ -22,11 +22,11 @@ bench/programs/
 | t3   | 调用约定与闭包                               | `-O2` C                           | `closures` `micro_apply` `micro_apply_dyn` `micro_capture` `micro_partial` `micro_overapply` `micro_args8` `micro_closure8` `micro_record_dispatch` `closure_pipeline`    |
 | t4   | 数据表示（record / variant / array / Vec）   | `-O2` C                           | `records` `array` `micro_alias_record` `micro_boxed_record` `variants_payload` `micro_variant_wide` `micro_vec`                                                           |
 | t5   | 分配与 GC（年轻代 / 晋升 / 大对象 / 存活集） | `-O2` C（`gc_large_live` 无对照） | `gc_low_live` `gc_pressure` `gc_retain` `gc_array_churn` `gc_promote` `gc_large_obj` `gc_large_live`                                                                      |
-| t6   | 容器与算法                                   | `-O2` C                           | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `hashset` `treemap` `treeset` `queue` `priority_queue` `stream` `sorting` `sort_lib` `graph_bfs` |
-| t7   | 文本（扫描 / 切分 / 解析 / 编码 / 插值）     | `-O2` C                           | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `text_base64` `micro_interp`                                                                            |
-| t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_abort` `eff_install` `eff_entry_host` `eff_linear` `eff_exn` `eff_payload`                 |
-| t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `traits` `trait_derive` `trait_via_field` `trait_hkt` `trait_num` `trait_hasfield`                                                                                        |
-| t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_array` `mut_barrier` `mut_dyn` `mut_buffer` `mut_vec`                                                                                                |
+| t6   | 容器与算法                                   | `-O2` C                           | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `queue` `sorting` `sort_lib` |
+| t7   | 文本（扫描 / 切分 / 解析 / 编码 / 插值）     | `-O2` C                           | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `micro_interp`                                                                            |
+| t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_install` `eff_entry_host` `eff_linear` `eff_payload`                 |
+| t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `traits` `trait_hkt` `trait_num` `trait_hasfield`                                                                                        |
+| t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_dyn`                                                                                                |
 | t12  | 宿主边界（IO）                               | C syscall                         | `host_clock` `host_env` `fs_roundtrip` `fs_cursor`                                                                                                                        |
 
 ## 机制覆盖矩阵
@@ -46,37 +46,27 @@ bench/programs/
 | t5   | 大对象 churn                            | `gc_array_churn` `gc_large_obj`                        |
 | t5   | 晋升 / 老化                             | `gc_promote`                                           |
 | t6   | List 递归与高阶组合                     | `list_recursion` `list_hof`                            |
-| t6   | HashMap / HashSet / 哈希碰撞            | `hashmap` `hashmap_remove` `hashmap_collide` `hashset` |
-| t6   | TreeMap / TreeSet / 有序遍历            | `treemap` `treeset`                                    |
-| t6   | Queue / PriorityQueue                   | `queue` `priority_queue`                               |
-| t6   | Stream 拉式流                           | `stream`                                               |
+| t6   | HashMap / 哈希碰撞                       | `hashmap` `hashmap_remove` `hashmap_collide`           |
+| t6   | Queue                                   | `queue`                                                |
 | t6   | 排序                                    | `sorting` `sort_lib`                                   |
-| t6   | 容器组合的真实算法                      | `graph_bfs`                                            |
 | t7   | 拼接 / repeat / substring               | `micro_concat` `string_ops`                            |
 | t7   | 逐字节扫描                              | `text_scan`                                            |
 | t7   | split / join / lines / trim / search    | `text_split`                                           |
 | t7   | parseInt / parseNat / strFromInt        | `text_parse`                                           |
-| t7   | Base64 编解码                           | `text_base64`                                          |
 | t7   | 模板插值降级                            | `micro_interp`                                         |
 | t8   | 浅续延 perform / resume                 | `eff_tick`                                             |
 | t8   | 深续延捕获 / 顺序 perform               | `eff_deep` `eff_deepseq`                               |
-| t8   | bracket / cleanup / abort               | `eff_bracket` `eff_abort`                              |
+| t8   | bracket / cleanup                       | `eff_bracket`                                          |
 | t8   | handler 嵌套 / answer row / 入口宿主    | `eff_nested` `eff_host` `eff_entry_host`               |
 | t8   | 每轮安装 handler                        | `eff_install`                                          |
 | t8   | 线性续延                                | `eff_linear`                                           |
-| t8   | scoped `Try` / catch / bracketExn       | `eff_exn`                                              |
 | t8   | 带 payload 的 op                        | `eff_payload`                                          |
 | t9   | 约束多态 / 多方法字典                   | `traits`                                               |
-| t9   | `deriving` 生成实例                     | `trait_derive`                                         |
-| t9   | `deriving via field`                    | `trait_via_field`                                      |
 | t9   | HKT / 父类约束 / 单子管线               | `trait_hkt`                                            |
 | t9   | 自定义 `Num` / `FromInt`                | `trait_num`                                            |
 | t9   | 开行结构泛型字段访问                    | `trait_hasfield`                                       |
 | t10  | `MutRef`                                | `micro_mut_ref`                                        |
-| t10  | `MutArray` / 原地写 / 写屏障            | `mut_array` `mut_barrier`                              |
 | t10  | `MutDynArray` 容量增长                  | `mut_dyn`                                              |
-| t10  | `MutBuffer` 字节构建                    | `mut_buffer`                                           |
-| t10  | `MutVec` / `Fin`                        | `mut_vec`                                              |
 | t12  | Clock 宿主效应                          | `host_clock`                                           |
 | t12  | Env 宿主效应                            | `host_env`                                             |
 | t12  | Fs 读写 / 删除                          | `fs_roundtrip`                                         |
@@ -84,10 +74,7 @@ bench/programs/
 
 ## 目标
 
-所有用例只在 native 目标上运行。t10 的 `mut_vec` 依赖 native 高阶特化的实参指纹
-（`Native.Specialize.irKey` 是整棵 IR 的结构编码）：递归里 `Vec.tabulate` 逐层构造新的
-闭合闭包，指纹不能把不同层认成同一个值；`Base.Container.MutDynArray` / `MutBuffer` 的
-`dynGrow` / `mbufGrow` 在容量足够时早退。
+所有用例只在 native 目标上运行。`Base.Container.MutDynArray` 的 `dynGrow` 在容量足够时早退。
 
 ## 用例类型
 
