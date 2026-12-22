@@ -30,16 +30,8 @@ export data CheckTarget(..) : Type where
   TargetAppModules : List String -> CheckTarget
 
 -- 审计 / 诊断里的目标标识：入口给文件名，模块集合给模块名（多行）。
-export targetSubject : CheckTarget -> String
-targetSubject (TargetEntry entry) = entry
-targetSubject (TargetModules names) = String.join "\n" names
-targetSubject (TargetAppModules names) = String.join "\n" names
 
 -- 审计日志的 subject 分类（case / 审计脚本按这个名字 grep）。
-export targetSubjectKind : CheckTarget -> String
-targetSubjectKind (TargetEntry _) = "check"
-targetSubjectKind (TargetModules _) = "check-modules"
-targetSubjectKind (TargetAppModules _) = "check-modules"
 
 -- 可执行包：入口文件 + 依赖模块（模块可见性由上下文的 roots 决定）。
 export dtLoad : {r : Row} -> PackageContext -> String ->{FsOp, EnvOp, ProcessOp | r} (Check (List Decl, List Diagnostic))

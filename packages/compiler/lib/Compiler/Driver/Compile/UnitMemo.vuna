@@ -107,9 +107,6 @@ unitMemoDefault = emptyUnitMemo True (memoDefaultBudgetMb * 1024 * 1024)
 -- ---------------------------------------------------------------
 -- 纯策略
 -- ---------------------------------------------------------------
--- | 当前估算占用字节。
-export memoBytesOf : UnitMemo -> Int
-memoBytesOf memo = memo.umBytes
 
 -- | 当前条目数。
 export memoEntryCountOf : UnitMemo -> Int
@@ -495,12 +492,6 @@ memoActiveEff ref =
     memo = MutRef.read ref
   in (memoActive memo)
 
--- | 激活会话 memo。
-export memoActivateEff : {r : Row} -> MutRef UnitMemo ->{MutOp | r} Unit
-memoActivateEff ref =
-  let
-    memo = MutRef.read ref
-  in MutRef.write ref (memoActivatePure memo)
 
 -- | 查表；hit / miss 归调用方按「是否实际解码」计数。
 export memoLookupEff : {r : Row} -> MutRef UnitMemo -> Int ->{MutOp | r} (Maybe ElabUnit)

@@ -572,8 +572,6 @@ witnessNamesCtor (p :: _) =
 
 -- 模式渲染：见证里的变量/通配统一显示为 `_`，构造子应用带括号。
 -- `fuel` 只用于让终止性可证（模式深度远小于 64）。
-export renderPat : Pat -> String
-renderPat p = renderPatIn 64 False p
 
 renderPatIn : Int -> Bool -> Pat -> String
 renderPatIn fuel paren p =

@@ -2887,15 +2887,6 @@ actionRowAndResult v =
     Just p => if isNilRowValueDirect (firstOf p) then Nothing else Just p
     Nothing => Nothing
 
-isUnitActionCallArgs : List Expr -> Bool
-isUnitActionCallArgs [EVar n _] = lastSeg n == "MkUnit" || n == unitCtorName
-isUnitActionCallArgs _ = False
-
-isUnitActionCallTy : Value -> Bool
-isUnitActionCallTy v =
-  case actionRowAndResult v of
-    Just _ => True
-    Nothing => False
 
 -- | 行表达式是否是显式空行（`{}`；闭集合的空尾）。
 emptyRowSurface : Expr -> Bool
@@ -5755,9 +5746,6 @@ remainingExplicitPis fuel ctx ec v =
           Just (_dom, cod) => 1 + remainingExplicitPis (fuel - 1) ctx ec cod
           Nothing => 0
 
--- | 函数链后续是否携带非空箭头行（direct 效应函数不能把期望动作直接 hint 给结果 meta）。
-piRowEffectful : Ec -> Value -> Bool
-piRowEffectful ec v = piRowEffectfulFuel 64 ec v
 
 piRowEffectfulFuel : Int -> Ec -> Value -> Bool
 piRowEffectfulFuel fuel ec v =
@@ -5855,9 +5843,6 @@ inferEFuelHint fuel globals ctx ec expr expected =
 effRowAndResult : Value -> Maybe (Value, Value)
 effRowAndResult v = zeroArgArrowParts v
 
--- | 只有非空行的零参箭头才是动作值（direct style / check 提升的判据）。
-actionRowAndResultValue : Value -> Maybe (Value, Value)
-actionRowAndResultValue v = actionRowAndResult v
 
 -- | 从 `() ->{row} a` 值里取出 row；不是动作应用返回 Nothing。
 export effRowOfValue : Value -> Maybe Value

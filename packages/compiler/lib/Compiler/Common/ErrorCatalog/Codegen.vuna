@@ -73,9 +73,6 @@ cgCodeOf (UnsolvedMetavarRuntime _) = CG_UnsolvedMetavarRuntime
 cgCodeOf (BackendRejected _) = CG_BackendRejected
 cgCodeOf (RuntimeSymbolUnsupported _ _) = CG_RuntimeSymbolUnsupported
 
--- | 诊断码派生：cgCode。
-export cgCode : {n : Nat} -> CgError n -> String
-cgCode e = cgCodeText (cgCodeOf e)
 
 -- ---------------------------------------------------------------
 -- 模板（按码给出，占位符 `<0>`/`<1>`）
@@ -151,9 +148,6 @@ cgErr1 e a0 = cgErr e [a0]
 export cgErr2 : CgError 2 -> String -> String -> Check a
 cgErr2 e a0 a1 = cgErr e [a0, a1]
 
--- | 带位置的 codegen 诊断（入口缺失等）。
-export cgErr0At : Span -> CgError 0 -> Check a
-cgErr0At sp e = ErrC $ withLabel (Label (Just sp) "" LabelPrimary Nothing) $ cgMsg e []
 
 -- ---------------------------------------------------------------
 -- 定义级 CG 诊断：主位置 + `in \`name\`` 上下文标签。

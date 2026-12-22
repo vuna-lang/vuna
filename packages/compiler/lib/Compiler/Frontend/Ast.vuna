@@ -44,9 +44,6 @@ synthNodeRef r = synthRefAt (nodeRefSpan r)
 export synthRefAt : Span -> NodeRef
 synthRefAt sp = NodeRef (synthNodeIdBase + spanStartOffset sp) sp
 
--- | 是不是合成身份（宏展开生成、没有对应的无损树节点）。
-export isSynthNodeRef : NodeRef -> Bool
-isSynthNodeRef r = nodeRefId r >= synthNodeIdBase
 
 -- 名义记录参数：名字 + 可选显式域（`Nothing` = 旧式裸参数，等价隐式 `Type` 参数）。
 export newtype RecordParam(..) where
@@ -130,10 +127,6 @@ export data FamilyForm(..) : Type where
   FamilyVariants : DataKind -> List Ctor -> DataStyle -> FamilyForm
   FamilyRecord : List FieldDecl -> FamilyForm
 
--- | `data` 族的关键字（`newtype` / `data`）。
-export dataKindWord : DataKind -> String
-dataKindWord DataNewtype = "newtype"
-dataKindWord DataPlain = "data"
 
 -- | 局部函数子句：参数模式 + 体 + 该子句对应的 `binding` 树节点 + 子句头的函数名
 -- `pat` 节点。子句本身不是表达式节点；`lcRef` 只用于身份与注释挂载，`lcHead` 让每条
@@ -503,16 +496,6 @@ recordParamIsType p =
         EApp (EVar "Type" _) _ _ => True
         _ => False
 
-export doStmtSpan : DoStmt -> Span
-doStmtSpan (DBind pat expr r) = nodeRefSpan r
-doStmtSpan (DExpr expr r) = nodeRefSpan r
-doStmtSpan (DLet binds r) = nodeRefSpan r
-
--- | do 语句的身份 + 区间。
-export doStmtRef : DoStmt -> NodeRef
-doStmtRef (DBind pat expr r) = r
-doStmtRef (DExpr expr r) = r
-doStmtRef (DLet binds r) = r
 
 -- | 声明的节点身份 + 区间。
 export declRef : Decl -> NodeRef
@@ -544,14 +527,6 @@ exportItemRef (XTypeSome name members r) = r
 exportItemRef (XModule name r) = r
 exportItemRef (XNamespace name alias r) = r
 
--- | 换导出项的**根**身份（parser 在 `withExtent` 区间出口贴 id；解析中途构造时用
--- `detachedNodeRef`）。
-export withExportItemRef : NodeRef -> ExportItem -> ExportItem
-withExportItemRef r (XBare name _) = XBare name r
-withExportItemRef r (XTypeAll name _) = XTypeAll name r
-withExportItemRef r (XTypeSome name members _) = XTypeSome name members r
-withExportItemRef r (XModule name _) = XModule name r
-withExportItemRef r (XNamespace name alias _) = XNamespace name alias r
 
 export exportItemSpan : ExportItem -> Span
 exportItemSpan item = nodeRefSpan (exportItemRef item)
@@ -567,11 +542,6 @@ collectClauses (d :: rest) name =
 export clausesFor : List Decl -> String -> List (List Pat, Expr)
 clausesFor decls name = collectClauses decls name
 
-export funArity : String -> List Decl -> Maybe Int
-funArity name decls =
-  case clausesFor decls name of
-    [] => Nothing
-    (pats, body) :: _ => Just $ natToInt $ length pats
 
 -- canonical 构造子名的最后一段（短名）。data 构造子的 canonical 形如
 -- `Module.Data.Ctor`（entry 文件是 `Data.Ctor`），短名用于族内查找/诊断。
@@ -707,20 +677,6 @@ declNames (DEffect ename params ops _) = map effOpName ops
 export topNames : List Decl -> List String
 topNames decls = concatMap declNames decls
 
-export declAllNames : Decl -> List String
-declAllNames (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) =
-  case form of
-    FamilyVariants _ ctors _ => dname :: map ctorName ctors
-    FamilyRecord _ => [dname]
-declAllNames (DClass tname params supers methods _) = tname :: map classMethodName methods
-declAllNames (DFun name pats body _) = [name]
-declAllNames (DAxiom name ty mkind _) = [name]
-declAllNames (DSig name ctx ty _) = [name]
-declAllNames (DInstance ctxE head methods _) = []
-declAllNames (DEffect ename params ops _) =
-  effectFamilyName ename
-    :: effectHandlerName ename
-    :: append (map (\op => effectCtorName (effOpName op)) ops) (append (map effOpName ops) params)
 
 _declCtors : Decl -> List String
 _declCtors (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) =
@@ -749,24 +705,9 @@ declTypeNames (DEffect ename params ops _) = [effectFamilyName ename, effectHand
 export typeNamesOf : List Decl -> List String
 typeNamesOf decls = concatMap declTypeNames decls
 
-export declDerivings : Decl -> List String
-declDerivings (DFamily _name _params _kind _form derivings _viaField _lin _mkind _) = derivings
-declDerivings (DAxiom name ty mkind _) = []
-declDerivings (DSig name ctx ty _) = []
-declDerivings (DFun name pats body _) = []
-declDerivings (DClass name params supers methods _) = []
-declDerivings (DInstance ctxE head methods _) = []
-declDerivings (DEffect ename params ops _) = []
 
 -- | 声明上的尺寸度量（类型声明上的 `metric` 子句）。
 export declMetric : Decl -> Maybe MetricKind
 declMetric (DFamily _name _params _kind _form _derivings _viaField _lin (Just kind) _sp) = Just kind
 declMetric (DAxiom _name _ty (Just kind) _sp) = Just kind
 declMetric _ = Nothing
-
--- | 尺寸度量的来源节点（诊断定位 / 注释锚点）。
-export declMetricRef : Decl -> Maybe NodeRef
-declMetricRef decl =
-  case declMetric decl of
-    Nothing => Nothing
-    Just _kind => Just (declRef decl)

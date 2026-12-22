@@ -495,15 +495,3 @@ viaShapeOkWith dname datas fams info =
     False
 
 -- 两阶段精化所有 data 声明（允许 data 之间的前向引用与互递归）。
-export elabDatas : List (Decl, Span) -> List (String, Term) -> Ec -> Check (List DtData, List (String, Term), Ec)
-elabDatas decls globals ec =
-  Compiler.Common.Check.bind (elabDataHeads decls globals ec []) (
-      \p =>
-        case p of
-          (heads, globals2, ec2) =>
-            Compiler.Common.Check.bind (elabDataBodies decls heads globals2 ec2 []) (
-                \q =>
-                  case q of
-                    (datas, globals3, ec3) => Compiler.Common.Check.bind (checkViaDataDecls decls (append (ecDatas ec2) datas)) (\_ => OkC (datas, globals3, ec3))
-              )
-    )

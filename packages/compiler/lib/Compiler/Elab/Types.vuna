@@ -435,8 +435,6 @@ export newtype Ec(..) where
   -- | 开行结构投影的偏移证据目标（函数体提升 + 调用点求解共用，以 ogLift 区分）。
   ecOffsetList : List OffsetGoal
 
-export ecOffsetGoals : Ec -> List OffsetGoal
-ecOffsetGoals ec = ec.ecOffsetList
 
 export ecPutOffsetGoals : Ec -> List OffsetGoal -> Ec
 ecPutOffsetGoals ec goals = { ec | ecOffsetList = goals }

@@ -145,11 +145,3 @@ langItemText LiNumSubName = "Prelude.sub"
 langItemText LiNumPlusName = "Prelude.+"
 langItemText LiNumMinusName = "Prelude.-"
 langItemText LiDispatchIdIntrinsicName = "effectId"
-
--- | 文本 → 身份；由 `allValues` 建一次表。
-langItemTbl : HashMap String LangItem
-langItemTbl = HashMap.insertAll (map (\i => (langItemText i, i)) allValues) (HashMap.fromList [])
-
--- | 按 canonical 文本查身份；不是编译器已知名字时返回 `Nothing`。
-export findLangItem : String -> Maybe LangItem
-findLangItem s = HashMap.lookup s langItemTbl

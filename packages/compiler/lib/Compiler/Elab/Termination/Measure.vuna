@@ -88,8 +88,6 @@ export posSubset : List (String, Int) -> List (String, Int) -> Bool
 posSubset [] b = True
 posSubset ((f, i) :: rest) b = posHas f i b && posSubset rest b
 
-export posSetEq : List (String, Int) -> List (String, Int) -> Bool
-posSetEq a b = length a == length b && posSubset a b
 
 export posFilter : List (String, Int) -> List (String, Int) -> List (String, Int)
 posFilter [] neg = []

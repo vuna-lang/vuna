@@ -19,13 +19,6 @@ import Base.Data.String as String
 export newtype Digest(..) : Type where
   Digest : List Int -> Digest
 
--- | 8 条 lane（恒等投影）。
-export digestLanes : Digest -> List Int
-digestLanes (Digest xs) = xs
-
--- | 字节序列（每项 0..255）→ 摘要。
-export digestOfBytes : List Int -> Digest
-digestOfBytes bytes = Digest (sha256Bytes bytes)
 
 -- | 字符串 → 摘要（按 UTF-8 字节）。
 --
@@ -175,36 +168,9 @@ lenInt : List a -> Int
 lenInt [] = 0
 lenInt (_ :: rest) = 1 + lenInt rest
 
--- | 重复 `n` 个 0。
-zeros : Int -> List Int
-zeros n = map (\_ => 0) (range 0 n)
 
--- | 8 字节大端（SHA-256 的 64-bit 消息长度字段）。
-lenBytes : Int -> List Int
-lenBytes n =
-  [
-    band (shr n 56) 255,
-    band (shr n 48) 255,
-    band (shr n 40) 255,
-    band (shr n 32) 255,
-    band (shr n 24) 255,
-    band (shr n 16) 255,
-    band (shr n 8) 255,
-    band n 255
-  ]
 
--- | 填充：`0x80` + 若干 0 + 64-bit 大端比特长度，使总长为 64 的倍数。
-padMessage : List Int -> List Int
-padMessage bytes =
-  let
-    n = lenInt bytes
-    r = n + 1 - (n + 1) / 64 * 64
-    zerosNeeded = if r <= 56 then 56 - r else 120 - r
-  in append (append (append bytes [128]) (zeros zerosNeeded)) (lenBytes (n * 8))
 
--- | 切成 64 字节的块（`n` 为块数；用守卫 Int 递减证明终止）。
-chunk64 : List Int -> List (List Int)
-chunk64 bytes = chunks ((lenInt bytes + 63) / 64) bytes
 
 -- | 取前 `k` 个 64 字节块。
 chunks : Int -> List Int -> List (List Int)
@@ -316,13 +282,7 @@ zipAdd (x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: x7 :: _) (y0 :: y1 :: y2 :: y3
   ]
 zipAdd xs _ = xs
 
--- | 处理一个 64 字节块：更新 8 字状态。
-compressBlock : List Int -> List Int -> List Int
-compressBlock st block = zipAdd st $ compress st $ chunkWords block
 
--- | SHA-256：字节序列 → 8 个 32-bit 大端字。
-sha256Bytes : List Int -> List Int
-sha256Bytes bytes = foldl compressBlock shaInit $ chunk64 $ padMessage bytes
 
 -- ---------------------------------------------------------------
 -- SHA-256（字符串直读版：不建逐字节列表）

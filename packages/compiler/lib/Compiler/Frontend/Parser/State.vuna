@@ -344,11 +344,6 @@ isEof st =
 export parserFuelPerToken : Int
 parserFuelPerToken = 16
 
--- | 文法审计得到的最长零 token 递减链（见上方 2. 的逐产生式步数：表达式原子 5、
--- 中缀 2、case 分支 6、绑定 5）。`parserFuelPerToken` 不得低于它；改文法使链变长时
--- 必须同步抬这两个数（`tests/ParserBudget.vuna` 的 `per-token-covers-audit` 断言这一点）。
-export parserFuelAuditedChain : Int
-parserFuelAuditedChain = 6
 
 -- | 文法审计之外的余量系数（审计最长链 6 步；取 8 倍留出新增产生式的空间）。
 parserFuelScale : Int
@@ -366,13 +361,6 @@ export stateFuelFor : Int -> Int
 stateFuelFor tokensLeft =
   linearFuel (parserFuelPerToken * parserFuelScale) tokensLeft parserFuelSlack
 
--- | 预算是否覆盖「每消费一个 token 至多 `parserFuelPerToken` 步」的路径：
--- `fuel >= P * N + 1`（最后一项 +1 是路径终点的收尾步）。这是第 1 条不变量的可检查形式。
-export fuelCoversTokens : Int -> Int -> Bool
-fuelCoversTokens fuel tokensLeft = fuel >= parserFuelPerToken * tokensLeft + 1
-
-export stateFuelCovers : PState -> Bool
-stateFuelCovers st = fuelCoversTokens (stateFuel st) st.toksLeft
 
 export atSym : PState -> String -> Bool
 atSym st s =

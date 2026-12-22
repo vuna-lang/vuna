@@ -5639,8 +5639,6 @@ reachFuncLabelsWith facts seeds =
     budget = 8 + length seeds + edges
   in reverse (closeLabels budget refsTbl (HashMap.fromList []) [] seeds)
 
-export reachFuncLabels : List NativeFunc -> List String -> List String
-reachFuncLabels funcs seeds = reachFuncLabelsWith (funcFactsOf funcs) seeds
 
 closeLabels : Int -> HashMap String (List String) -> HashMap String Bool -> List String -> List String -> List String
 closeLabels fuel refsTbl seen acc work =
@@ -5730,8 +5728,6 @@ initNeedsWith facts live =
 funcsScratchAccess : List NativeFunc -> Bool
 funcsScratchAccess funcs = anyFacts ffScratchOf (funcFactsOf funcs)
 
-export initNeeds : List NativeFunc -> List String -> InitNeeds
-initNeeds funcs live = initNeedsWith (funcFactsOf funcs) live
 
 -- ---------------------------------------------------------------
 -- 入口
@@ -6239,15 +6235,6 @@ buildWithLevelCacheDebug level fullChecks salt cached program printResult debug 
     NativeBuildDump _ =>
       NativeRejected (NativeUnsupported "native target: internal: dump result leaked into build")
 
--- | 调试视图：跑完整链，返回指定 pass 之后的定义（未知 pass ⇒ `Nothing`）。
-export buildDump : IrProgram -> String -> Maybe (List IrDef)
-buildDump program name = buildDumpLevel Opt2 program name
-
-export buildDumpLevel : OptLevel -> IrProgram -> String -> Maybe (List IrDef)
-buildDumpLevel level program name =
-  case buildWithDump level False "" [] program False False (Just name) of
-    NativeBuildDump ds => Just ds
-    NativeBuildOutcome _ => Nothing
 
 stageDefs : String -> List (PassSpec, List IrDef) -> Maybe (List IrDef)
 stageDefs name [] = Nothing

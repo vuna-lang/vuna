@@ -149,43 +149,6 @@ euDefLocsOf m = m.euDefLocs
 export euDocsOf : ElabUnit -> List (String, String)
 euDocsOf m = m.euDocs
 
--- | 换源信息（内建产物把磁盘路径换成逻辑名，mtime/size 归零）。
-export setSourceInfo : SourceInfo -> ElabUnit -> ElabUnit
-setSourceInfo si mi =
-  ElabUnit
-    mi.euName
-    mi.euPackage
-    si
-    mi.euIfaceHash
-    mi.euDepHashes
-    mi.euImports
-    mi.euImplicitImports
-    mi.euExports
-    mi.euFixities
-    mi.euMacros
-    mi.euPrepared
-    mi.euCached
-    mi.euDefLocs
-    mi.euDocs
-
--- | 换 docstring 表（内建产物由生成器填；不进接口哈希）。
-export setDocs : List (String, String) -> ElabUnit -> ElabUnit
-setDocs docs mi =
-  ElabUnit
-    mi.euName
-    mi.euPackage
-    mi.euSource
-    mi.euIfaceHash
-    mi.euDepHashes
-    mi.euImports
-    mi.euImplicitImports
-    mi.euExports
-    mi.euFixities
-    mi.euMacros
-    mi.euPrepared
-    mi.euCached
-    mi.euDefLocs
-    docs
 
 -- | 接口载荷不存 `DtDef` 的 span；`euDefLocs` 保留 (名字, 文件, 起始行)。运行时的位置表
 -- 由 Lowering 从 `DtDef` 的 span 生成，所以从接口恢复定义前要把这一列贴回去。其余位置
@@ -474,18 +437,6 @@ moduleHashes name pkg imports implicitImports fixities macros familyDecls export
   in digestParts
     [ifaceHashVersion, name, pkg, im, imi, fx, mc, re, da, defsIface, gl, inst, cl, ex, op]
 
-export hashOfIface : ElabUnit -> String
-hashOfIface m =
-  moduleHashes
-    (euNameOf m)
-    (euPackageOf m)
-    (euImportsOf m)
-    (euImplicitImportsOf m)
-    (euFixitiesOf m)
-    (euMacrosOf m)
-    (euPreparedOf m)
-    (euExportsOf m)
-    (euCachedOf m)
 
 -- ---------------------------------------------------------------
 -- 归属索引（与 codegen 同一规则）：decl/data 表命中优先，带点名字回落模块前缀。
@@ -965,15 +916,10 @@ encElabUnitPayload m acc =
     m.euName
     (encStr m.euPackage $ encSourceInfo m.euSource $ encStr m.euIfaceHash $ encList encDepPair m.euDepHashes $ encList encImport m.euImports $ encList encImport m.euImplicitImports $ encList encExportEntry m.euExports $ encList encFixity m.euFixities $ encList encMacroDecl m.euMacros $ encList encDecl m.euPrepared $ encCachedProgram m.euCached $ encList encDefLoc m.euDefLocs $ encList encDepPair m.euDocs acc)
 
--- | `ElabUnit` 载荷字节（落盘用）。
-export encElabUnitAt : ElabUnit -> List String -> List String
-encElabUnitAt = encElabUnitPayload
 
 export encElabUnit : ElabUnit -> String
 encElabUnit m = encTop encElabUnitPayload m
 
-export decElabUnitAt : Int -> Cur -> Maybe (ElabUnit, Cur)
-decElabUnitAt = decElabUnitPayload
 
 decElabUnitPayload : Int -> Cur -> Maybe (ElabUnit, Cur)
 decElabUnitPayload fuel c =

@@ -59,8 +59,6 @@ rigOfBinder True isTypeDom = Rig0
 rigOfBinder False True = Rig0
 rigOfBinder False False = RigOmega
 
-export defaultExplicitRig : Rig
-defaultExplicitRig = RigOmega
 
 -- Rig 半环。唯一实现；Elab/Usage 不自己写格运算分支。
 --   add   ：同一变量多次出现 / 顺序组合
@@ -100,11 +98,6 @@ isZero : Rig -> Bool
 isZero Rig0 = True
 isZero _ = False
 
-export showRig : Rig -> String
-showRig Rig0 = "0"
-showRig Rig1 = "1"
-showRig RigAtMost1 = "≤1"
-showRig RigOmega = "ω"
 
 -- 应用脊 / 构造子实参的 rig 来源：符号名 → 该签名 Pi 前缀的 multiplicity 列表。
 -- 值表示不携带实参 rig，所以「值 → 项」必须由调用方按签名给出来源。
@@ -399,17 +392,6 @@ foldTermAlts : (acc -> Term -> acc) -> acc -> List CaseAlt -> acc
 foldTermAlts f acc [] = acc
 foldTermAlts f acc (alt :: rest) = foldTermAlts f (foldTermPlain f acc (caseAltBody alt)) rest
 
--- | 值子项的列表视图（按源序）：折叠时跳过根节点。
-export termValueChildren : Term -> List Term
-termValueChildren t = reverse $ secondOf $ foldTermPlain collectChildren (True, []) t
-
--- | `termValueChildren` 的收集步骤：第一次访问是根节点，只清标记。
-collectChildren : (Bool, List Term) -> Term -> (Bool, List Term)
-collectChildren (True, acc) _ = (False, acc)
-collectChildren (False, acc) c = (False, c :: acc)
-
-export termAnyPlain : (Term -> Bool) -> Term -> Bool
-termAnyPlain pred t = foldTermPlain (\acc, c => acc || pred c) False t
 
 -- ---------------------------------------------------------------
 -- 元变量 / 定义表（解是 level 形态的 Value，可以提到当前上下文里的局部变量）
@@ -502,8 +484,6 @@ metaScanBound = 262144
 -- 项里是否有**未解**元变量（值共享的安全条件之一：含未解 meta 的体不缓存）。
 -- 已解的 TMeta 不算：缓存里留下的是已解值，再求解也不会改写既有解。
 -- 走燃料版扫描：闭包体 / `VCase` 分支体这类项可能很深，耗尽按保守方向回答 `True`。
-export termHasUnsolvedMeta : Sols -> Term -> Bool
-termHasUnsolvedMeta sols t = termHasUnsolvedMetaFuel metaScanBound sols t
 
 -- `fuel` 同时约束递归深度与实参 / 分支列表长度；耗尽返回 `True`（与值层扫描同口径）。
 termHasUnsolvedMetaFuel : Int -> Sols -> Term -> Bool
@@ -559,30 +539,6 @@ termHasUnsolvedMetaAltsFuel fuel sols alts =
       [] => False
       alt :: rest => termHasUnsolvedMetaFuel (fuel - 1) sols (caseAltBody alt) || termHasUnsolvedMetaAltsFuel (fuel - 1) sols rest
 
--- | 项是否含浮点字面量，或引用名字在给定列表里的全局（`floatIntrinsicNames` 等）：
--- interp/REPL 拒绝浮点求值、codegen 按需生成浮点 runtime helper 的共用判据。
-export termUsesFloat : List String -> Term -> Bool
-termUsesFloat names t = termAnyPlain (usesFloatAt names) t
-
-usesFloatAt : List String -> Term -> Bool
-usesFloatAt names (TFloat _) = True
-usesFloatAt names (TGlobal n) = memName n names
-usesFloatAt names (TVar _ _ _) = False
-usesFloatAt names (TMeta _) = False
-usesFloatAt names (TType _) = False
-usesFloatAt names (TPi _ _ _ _ _ _) = False
-usesFloatAt names (TLam _ _ _ _ _) = False
-usesFloatAt names (TApp _ _ _ _sp) = False
-usesFloatAt names (TCon _ _) = False
-usesFloatAt names (TNat _) = False
-usesFloatAt names (TProj _ _ _ _ _) = False
-usesFloatAt names (TProjAt _ _ _) = False
-usesFloatAt names (TRecUpd _ _ _ _ _) = False
-usesFloatAt names (TCase _ _) = False
-usesFloatAt names (TInt _) = False
-usesFloatAt names (TStr _) = False
-usesFloatAt names (TBool _) = False
-usesFloatAt names (TIf _ _ _) = False
 
 export termGlobalNames : Term -> List String
 termGlobalNames t = reverse (foldTermPlain termGlobalNameAt [] t)
@@ -658,10 +614,6 @@ metaAt : Int -> Int -> Term -> Bool
 metaAt m _ (TMeta j) = m == j
 metaAt _ _ _ = False
 
--- | 对 λ binder 类型槽做项变换（`Nothing` 保持不动）。
-export mapTermMaybe : (Term -> Term) -> Maybe Term -> Maybe Term
-mapTermMaybe f Nothing = Nothing
-mapTermMaybe f (Just t) = Just (f t)
 
 -- ---------------------------------------------------------------
 -- λ 类型槽：必选语义角色 + binder 类型 + 结果类型
@@ -696,28 +648,10 @@ export newtype LamSlot(..) where
 export mkLamSlot : LamOrigin -> LamMark -> Maybe Term -> Maybe Term -> LamSlot
 mkLamSlot origin mark binderTy resultTy = LamSlot origin mark binderTy resultTy
 
-export lamSlotOf : LamOrigin -> Maybe Term -> Maybe Term -> LamSlot
-lamSlotOf origin binderTy resultTy = LamSlot origin LamPlain binderTy resultTy
 
 export lamSlotEmpty : LamOrigin -> LamSlot
 lamSlotEmpty origin = LamSlot origin LamPlain Nothing Nothing
 
-export lamSlotWithMark : LamSlot -> LamMark -> LamSlot
-lamSlotWithMark slot mark = LamSlot slot.lamOrigin mark slot.lamBinderTy slot.lamResultTy
-
-export lamSlotMapTys : (Term -> Term) -> (Term -> Term) -> LamSlot -> LamSlot
-lamSlotMapTys fb fr slot =
-  LamSlot
-    slot.lamOrigin
-    slot.lamMark
-    (mapTermMaybe fb slot.lamBinderTy)
-    (mapTermMaybe fr slot.lamResultTy)
-
-export lamSlotMapBinder : (Term -> Term) -> LamSlot -> LamSlot
-lamSlotMapBinder f slot = LamSlot slot.lamOrigin slot.lamMark (mapTermMaybe f slot.lamBinderTy) slot.lamResultTy
-
-export lamSlotMapResult : (Term -> Term) -> LamSlot -> LamSlot
-lamSlotMapResult f slot = LamSlot slot.lamOrigin slot.lamMark slot.lamBinderTy (mapTermMaybe f slot.lamResultTy)
 
 export lamMarkOf : LamSlot -> LamMark
 lamMarkOf slot = slot.lamMark
@@ -734,17 +668,10 @@ lamOriginOf slot = slot.lamOrigin
 export lamTyOfOrigin : LamOrigin -> Maybe Term -> Maybe Term -> LamSlot
 lamTyOfOrigin origin binderTy resultTy = LamSlot origin LamPlain binderTy resultTy
 
-export lamTyOf : Maybe Term -> Maybe Term -> LamSlot
-lamTyOf binderTy resultTy = LamSlot LamValue LamPlain binderTy resultTy
 
 export markLamLinear : LamSlot -> LamSlot
 markLamLinear slot = LamSlot slot.lamOrigin LamLinearClosure slot.lamBinderTy slot.lamResultTy
 
-export lamTyWithBinder : Maybe Term -> LamSlot
-lamTyWithBinder binderTy = lamTyOf binderTy Nothing
-
-export lamTyWithResult : Maybe Term -> LamSlot
-lamTyWithResult resultTy = lamTyOf Nothing resultTy
 
 -- ---------------------------------------------------------------
 -- de Bruijn 移动：把项从深度 depth 的上下文嵌入到更深上下文（自由变量 +amount）。
@@ -994,8 +921,6 @@ insertDictBinderGo name idx dictDom depth (TPi n i r row d c) =
 insertDictBinderGo name idx dictDom depth t = t
 
 -- 同 `insertDictBinder`，但 binder 的 rig 由调用方给。
-export insertImplicitBinder : String -> Int -> Rig -> Term -> Term -> Term
-insertImplicitBinder name idx rig dom t = insertImplicitBinderGo name idx rig dom 0 t
 
 export insertImplicitBinderGo : String -> Int -> Rig -> Term -> Int -> Term -> Term
 insertImplicitBinderGo name idx rig dom depth (TPi n i r row d c) =
@@ -1006,8 +931,6 @@ insertImplicitBinderGo name idx rig dom depth (TPi n i r row d c) =
 insertImplicitBinderGo name idx rig dom depth t = t
 
 -- 导出面快照仍引用该名字，故保留导出（本模块自己不用）。
-export cutoffOf : Int -> Int -> Int
-cutoffOf total idx = if total - (idx + 1) <= 0 then 0 else total - (idx + 1)
 
 export countPis : Term -> Int
 countPis (TPi n i r _row d c) = 1 + countPis c
@@ -1018,8 +941,6 @@ countPis _ = 0
 -- 必须是 0（`shift` 下钻 binder 时会自动抬高 cutoff，正好保持体内层变量不变）。
 -- 传 `total - (idx + 1)` 会让第 `idx` 个 binder 及一部分外侧变量少移一位，被提升的
 -- 字典变量因此退化成显式参数（`ma` → `d114` 自应用）。
-export insertLamBinder : String -> Int -> Term -> Term
-insertLamBinder name idx t = insertLamBinderGo name idx 0 t
 
 export insertLamBinderGo : String -> Int -> Int -> Term -> Term
 insertLamBinderGo name idx depth (TLam n r mty sp b) =
@@ -1041,9 +962,6 @@ freeVarAt : Int -> Term -> Bool
 freeVarAt d (TVar _ i _) = i >= d
 freeVarAt _ _ = False
 
--- | 旧名（闭包检查）：与 `hasFreeTermVar` 同一实现。
-export hasFreeVar : Int -> Term -> Bool
-hasFreeVar = hasFreeTermVar
 
 -- 负 de Bruijn 索引：quote 的越界产物（`varIndexM` 对越界 level 返回 `Nothing`，项里
 -- 落成 `-1` 哨兵）。`hasFreeTermVar`
@@ -1101,8 +1019,6 @@ hasUnsolvedMetaValueFuel fuel sols v =
       VBool _b => False
       VFloat _d => False
 
-export hasUnsolvedMetaList : Sols -> List Value -> Bool
-hasUnsolvedMetaList sols vs = hasUnsolvedMetaListFuel metaScanBound sols vs
 
 hasUnsolvedMetaListFuel : Int -> Sols -> List Value -> Bool
 hasUnsolvedMetaListFuel fuel sols vs =
@@ -1122,8 +1038,6 @@ hasUnsolvedMetaCaseAltsFuel fuel sols alts =
       [] => False
       alt :: rest => hasUnsolvedMetaCloFuel (fuel - 1) sols (vCaseAltClosure alt) || hasUnsolvedMetaCaseAltsFuel (fuel - 1) sols rest
 
-export hasUnsolvedMetaClo : Sols -> Closure -> Bool
-hasUnsolvedMetaClo sols clo = hasUnsolvedMetaCloFuel metaScanBound sols clo
 
 hasUnsolvedMetaCloFuel : Int -> Sols -> Closure -> Bool
 hasUnsolvedMetaCloFuel fuel sols clo =

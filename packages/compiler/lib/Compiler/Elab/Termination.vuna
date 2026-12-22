@@ -451,8 +451,6 @@ computePosFactsWorkTbl namesTbl defTbl rgT fuel facts work =
 
 -- 只报告 own 里定义的函数的终止性失败；其余（依赖包已在自己 check 里验过）只作为
 -- 分析上下文参与 SCT（跨包调用/投影/构造子关系需要它们的子句）。全量路径 own = 全部名字。
-export checkTerminationDecls : List Decl -> Check Int
-checkTerminationDecls decls = checkTerminationDeclsWith (dfunNames decls) decls
 
 -- | 声明里带函数体的名字（`DFun` + 实例方法）。驱动与终止性分析共用这一份：
 --   `Elab.Driver` 的 delta 表键与 SCT 的 own 集合必须是同一批名字。
@@ -468,8 +466,6 @@ dfunNames (d :: rest) =
     DClass _ _ _ _ _ => dfunNames rest
     DEffect _ _ _ _ => dfunNames rest
 
-export checkTerminationDeclsWith : List String -> List Decl -> Check Int
-checkTerminationDeclsWith own decls = checkTerminationGroups own decls [] decls
 
 -- | 精化后路径：`ownDecls` 由 `Termination.ElabInput` 从 `DtProgram` 构造（调用名已规范、
 --   实例方法按字典符号分组），`depDecls` 是依赖包的 Ast 声明（只作 SCT 上下文；

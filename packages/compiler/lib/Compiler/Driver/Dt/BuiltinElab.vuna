@@ -15,10 +15,6 @@ import Compiler.Driver.Dt.ElabStart
 import Compiler.Driver.Dt.Util
 import Compiler.Frontend.Packages.Pkg
 
--- | 内建模块（`Prelude`）现在是普通内置包模块，源码/接口随上下文加载；
--- 全量精化路径不再预置 CLI 内嵌产物，只需用空起始依赖走同一装配链。
-export builtinIfacesForCodegen : PackageContext -> List ElabUnit
-builtinIfacesForCodegen _ctx = []
 
 -- | 用空起始依赖精化一批声明（`Prelude` 已作为普通模块在 decls 中）。
 export elabProgramWithBuiltin : PackageContext -> Maybe String -> List Decl -> Check DtProgram
@@ -47,9 +43,6 @@ elabProgramWithIfaces ifaces entryMain decls =
     (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap euPreparedOf ifaces) entryMain decls)
     (\prog => OkC (assembleWithIfaces ifaces prog))
 
--- | 把给定接口的整程序视图拼到程序上。
-export withBuiltinProgram : PackageContext -> DtProgram -> DtProgram
-withBuiltinProgram _ctx prog = prog
 
 -- | 把给定接口的整程序视图拼到程序上。
 export assembleWithIfaces : List ElabUnit -> DtProgram -> DtProgram

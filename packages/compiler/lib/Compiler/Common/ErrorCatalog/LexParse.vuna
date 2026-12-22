@@ -85,9 +85,6 @@ lexCodeOf UnknownEscape = LX_UnknownEscape
 lexCodeOf UnexpectedCharacter = LX_UnexpectedCharacter
 lexCodeOf IntLiteralOutOfRange = LX_IntLiteralOutOfRange
 
--- | 诊断码派生：lexCode。
-export lexCode : {n : Nat} -> LexError n -> String
-lexCode e = lexCodeText (lexCodeOf e)
 
 -- ---------------------------------------------------------------
 -- 模板（按码给出，占位符 `<0>`/`<1>`）
@@ -305,9 +302,6 @@ psCodeOf (DefinitionDuplicate _) = PS_DefinitionDuplicate
 psCodeOf (ClauseShadowed _) = PS_ClauseShadowed
 psCodeOf (TupleTooManyElements _) = PS_TupleTooManyElements
 
--- | 诊断码派生：psCode。
-export psCode : {n : Nat} -> PsError n -> String
-psCode e = psCodeText (psCodeOf e)
 
 -- ---------------------------------------------------------------
 -- 模板（按码给出，占位符 `<0>`/`<1>`）

@@ -502,9 +502,6 @@ handleRetBinderName = "@vuna@handle@ret"
 export recordProjBinderName : Int -> String
 recordProjBinderName i = "@vuna@record@proj${strFromInt i}"
 
--- | 记录降级时字段形参的 binder 名。
-export recordArgBinderName : Int -> String
-recordArgBinderName i = "@vuna@record@arg${strFromInt i}"
 
 -- ---------------------------------------------------------------
 -- 编译器合成的 `#` 名

@@ -600,8 +600,6 @@ rewriteResumeEv k fuel e =
         case rewriteResumeListEv k (fuel - 1) xs of
           Nothing => Nothing
           Just r => Just (IrConcatMany (firstOf r), secondOf r)
-maxIntEv : Int -> Int -> Int
-maxIntEv a b = if a >= b then a else b
 
 rewriteCtorChildrenEv : IrBinder -> Int -> String -> String -> Maybe (List IrTy) -> List Ir -> Maybe (Ir, Int)
 rewriteCtorChildrenEv k fuel fam ctor tys args =
@@ -1947,10 +1945,6 @@ tyDeclNameOfEv (IrVariantDecl fam _ _) = fam
 tyDeclNameOfEv (IrRecordDecl fam _ _ _) = fam
 tyDeclNameOfEv (IrUnboxedDecl fam _ _) = fam
 
-declFieldsOfEv : IrTyDecl -> List IrTy
-declFieldsOfEv (IrVariantDecl _ _ ctors) = concatMap (\c => secondOf c) ctors
-declFieldsOfEv (IrRecordDecl _ _ _ fs) = fs
-declFieldsOfEv (IrUnboxedDecl _ _ t) = [t]
 
 tySafeForDecls : List String -> IrTy -> Bool
 tySafeForDecls safe ty =
@@ -2118,12 +2112,6 @@ topLamBinders : Ir -> List IrBinder
 topLamBinders (IrLam bs _ body) = append bs (topLamBinders body)
 topLamBinders _ = []
 
-bodyTopLamsUnsafe : List String -> Ir -> Bool
-bodyTopLamsUnsafe safe body =
-  let
-    bs = topLamBinders body
-    runtimeBs = runtimeBindersOf bs
-  in anyBinderUnsafe safe runtimeBs
 
 anyBinderUnsafe : List String -> List IrBinder -> Bool
 anyBinderUnsafe safe [] = False
@@ -2855,9 +2843,6 @@ transformDefsGo wrappers safe defsAll used (d :: rest) =
         q = transformDefsGo wrappers safe defsAll2 cr.evdUsed rest
       in EvDefsT (append (def2 :: cr.evdDefs) q.evdDefs) q.evdUsed
 
--- | 对整个定义表跑切片；未命中形状原样返回。
-export evidenceDefs : List IrDef -> List IrDef
-evidenceDefs defs = evidenceDefsWith [] defs
 
 -- | 带「不含函数 / 动作 / 不透明值」安全数据族知识的定义切片。
 export evidenceDefsWith : List String -> List IrDef -> List IrDef

@@ -35,12 +35,6 @@ thunkArgBinders n =
     (\i => IrBinder (backendBinderId (100 + i)) (IrBUser ("thunkArg" ++ strFromInt i)) False Nothing)
     (range 0 n)
 
--- | eta 展开用的 binder（`\p0 p1 … =>`）。
-export etaBinders : Int -> List IrBinder
-etaBinders n =
-  map
-    (\i => IrBinder (backendBinderId (200 + i)) (IrBUser ("__eta" ++ strFromInt i)) False Nothing)
-    (range 0 n)
 
 -- | 带运行时类型槽的左折叠应用（Lowering 在 `validateUnit` 之前使用）。
 applyAllIrTyped : Ir -> List Ir -> Ir
@@ -92,32 +86,6 @@ mapMaybeStripAlt : Maybe IrAlt -> Maybe IrAlt
 mapMaybeStripAlt Nothing = Nothing
 mapMaybeStripAlt (Just alt) = Just (stripRtLocsAlt alt)
 
--- | 入口单元：定义体与入口展示节点都剥掉标注（`IrShared` / 声明不受影响）。
-export stripRtLocsProgram : IrProgram -> IrProgram
-stripRtLocsProgram (IrProgram shared u) = IrProgram shared (stripUnit u)
-
--- | 单元级剥标注：分组定义与入口展示节点。
-stripUnit : IrUnit -> IrUnit
-stripUnit (IrUnit decls groups hasList refs entry) =
-  IrUnit decls (map stripGroup groups) hasList refs (stripEntry entry)
-
--- | 分组级剥标注：逐定义处理，分组结构不变。
-stripGroup : IrGroup -> IrGroup
-stripGroup (IrGroup isRec defs) = IrGroup isRec (map stripDef defs)
-
--- | 定义级剥标注：只改 body，类型 / 依赖 / span 原样保留。
-stripDef : IrDef -> IrDef
-stripDef d =
-  case irDefBody d of
-    Nothing => d
-    Just body => irDefSetBodyExpr d (stripRtLocs body)
-
--- | 入口展示节点剥标注（main / handlers 等字段不变）。
-stripEntry : Maybe IrEntry -> Maybe IrEntry
-stripEntry Nothing = Nothing
-stripEntry (Just e) =
-  Just
-    (IrEntry (stripRtLocs (irEntryShowOf e)) (irEntryMainOf e) (irEntryIsActionOf e) (irEntryRunMainOf e) (irEntryHandlersOf e) (irEntryRowTagsOf e))
 
 -- ---------------------------------------------------------------
 -- 位置路径归一（native 入口）

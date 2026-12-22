@@ -198,21 +198,6 @@ argAt : List Expr -> Int -> Expr -> Expr
 argAt [] _ fallback = fallback
 argAt (a :: rest) i fallback = if i <= 0 then a else argAt rest (i - 1) fallback
 
--- | 展开一个已解析的 `name!` 调用（单点展开，LSP hover 用；不带模块可见表）。
-export expandCallExpr : String -> String -> List Expr -> NodeRef -> Check Expr
-expandCallExpr scope name args sp =
-  Compiler.Common.Check.bind
-    (mapExprList (expandExpr expandFuelBound (ExpandCtx emptyMacroEnv scope emptyMacroTable [])) args)
-    (\args2 => expandCall expandFuelBound (ExpandCtx emptyMacroEnv scope emptyMacroTable []) name args2 sp)
-
--- | 同上，但带调用点的宏可见表（LSP 对同文件用户宏的单点展开用）。
-export expandCallExprWith : MacroEnv -> String -> MacroTable -> String -> List Expr -> NodeRef -> Check Expr
-expandCallExprWith env scope table name args sp =
-  let
-    ctx = ExpandCtx env scope table []
-  in Compiler.Common.Check.bind
-    (mapExprList (expandExpr expandFuelBound ctx) args)
-    (\args2 => expandCall expandFuelBound ctx name args2 sp)
 
 -- ---------------------------------------------------------------
 -- 内置宏展开

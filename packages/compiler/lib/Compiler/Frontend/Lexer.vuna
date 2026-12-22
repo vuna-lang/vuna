@@ -565,12 +565,6 @@ floatBodyEnd fuel source off =
       c = strAt source off
     in if isDigit c then floatBodyEnd (fuel - 1) source (off + 1) else if c == 46 then fracEnd (fuel - 1) source (off + 1) else OkC off
 
--- | 收集浮点字面量的小数部分（`.` 已消费），遇到非数字即停止。
-export collectFrac : Int -> Int -> Chars -> Check (String, Chars)
-collectFrac fuel start cs =
-  case fracEnd fuel cs.charsSource cs.charsOffset of
-    ErrC e => ErrC e
-    OkC end => OkC (charsSliceAt start end cs.charsSource, charsNoNewlineTo end cs)
 
 -- | 小数部分的结束偏移。
 fracEnd : Int -> String -> Int -> Check Int
@@ -917,11 +911,6 @@ lexSourceWithComments source = lexCharsWith (sourceFuel source) [] (charsStart s
 export lexSource : String -> Check (List PTok)
 lexSource source = lexChars (sourceFuel source) (charsStart source)
 
-export lexComments : String -> Check (List Comment)
-lexComments source =
-  case lexSourceWithComments source of
-    ErrC e => ErrC e
-    OkC (toks, comments) => OkC comments
 
 -- 显式 fuel 的初值。
 --
@@ -950,11 +939,3 @@ lexerFuelSlack = 4
 -- | 按源码长度给一次扫描的预算：`perChar * len + slack`。
 export sourceFuel : String -> Int
 sourceFuel source = linearFuel lexerFuelPerChar (strLength source) lexerFuelSlack
-
--- | 预算 `fuel` 是否覆盖长度为 `len` 的源码：`fuel >= perChar * len + slack`。
--- 这是上面不变量的可检查形式（`tests/LexerBudget.vuna` 用它做采样断言）。
-export lexerFuelCovers : Int -> Int -> Bool
-lexerFuelCovers fuel len = fuel >= lexerFuelPerChar * len + lexerFuelSlack
-
-export sourceFuelCovers : String -> Bool
-sourceFuelCovers source = lexerFuelCovers (sourceFuel source) (strLength source)

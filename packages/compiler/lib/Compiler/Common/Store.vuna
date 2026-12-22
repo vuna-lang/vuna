@@ -51,14 +51,6 @@ export newtype Frame(..) where
   fCodec : String
   fPayload : String
 
-export fTagOf : Frame -> String
-fTagOf (Frame t c p) = t
-
-export fCodecOf : Frame -> String
-fCodecOf (Frame t c p) = c
-
-export fPayloadOf : Frame -> String
-fPayloadOf (Frame t c p) = p
 
 -- 头行（含换行）；payload 从下一字节开始。
 frameHeader : String -> String -> Int -> String -> String
@@ -69,11 +61,6 @@ export storeEncode : String -> String -> String -> String
 storeEncode tag codec payload =
   frameHeader tag codec (strLength payload) (Compiler.Common.Hash.contentAddress payload) ++ payload
 
--- | 同上，但内容地址由调用方提供。用于**已经算过强哈希**的载荷（iface 模块文件的
--- `euIfaceHash` 就是载荷全量语义面的 SHA-256）：省掉一次 MB 级再哈希，读侧也能用
--- 期望哈希零成本校验（`storeDecodeAs`）。
-export storeEncodeAs : String -> String -> String -> String -> String
-storeEncodeAs tag codec digest payload = frameHeader tag codec (strLength payload) digest ++ payload
 
 -- | 对象库的域：`Store` framing 的 tag 族。闭合集合——新增域必须加构造子，
 -- 消费点按构造子取名字，漏接是编译错误。
@@ -101,9 +88,6 @@ storeDomainName SDPkgSource = "pkg-source"
 export storeObjectTag : StoreDomain -> String
 storeObjectTag d = "vuna-object 1/${storeDomainName d}"
 
--- | 带版本段的 tag（`<name>/<版本>`）：给不带 `vuna-object 1/` 前缀的族用。
-export storeVersionedTag : StoreDomain -> Int -> String
-storeVersionedTag d v = "${storeDomainName d}/${v}"
 
 -- 头行字段拆分：恰好 5 段（magic/tag/codec/len/digest）。多一段 / 少一段都拒绝。
 headerFields : String -> Maybe (String, String, String, String, String)
@@ -205,57 +189,6 @@ storeDecode tag codec raw =
       else
         Nothing
 
--- | 解码 + 校验「头里的内容地址 == 调用方期望值」（不重算内容地址）。
---
--- 用于调用方**已持有**载荷字节摘要的场景：iface 模块文件的 manifest 条目记录了写盘
--- 时的载荷摘要（`mePayloadDigest`），读侧只需字符串比对——篡改 / 错位立即拒绝，且
--- 对 9 MB 载荷不产生第二次 SHA-256（warm `check compiler` 的 36 ms 预算里没有这笔钱）。
-export storeDecodeAs : String -> String -> String -> String -> Maybe String
-storeDecodeAs tag codec digest raw =
-  case frameSplit raw of
-    Nothing => Nothing
-    Just p =>
-      let
-        payload = secondOf p
-      in if headerOk tag codec (firstOf p) payload && headerDigestOf (firstOf p) == Just digest then
-        Just payload
-      else
-        Nothing
-
--- | 读 + 完整校验（magic/tag/codec/长度/内容地址）。
-export storeReadEff : {r : Row} -> String -> String -> String ->{FsOp | r} (Maybe String)
-storeReadEff tag codec path =
-  let
-    exists = fsFileExists path
-  in if exists then
-      let
-        raw = fsReadFile path
-      in (storeDecode tag codec raw)
-    else
-      pure Nothing
-
--- | 读 + 校验「头里的内容地址 == 期望值」（不重算；见 `storeDecodeAs`）。
-export storeReadAsEff : {r : Row} -> String -> String -> String -> String ->{FsOp | r} (Maybe String)
-storeReadAsEff tag codec digest path =
-  obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
-      let
-        exists = fsFileExists path
-      in if exists then
-          let
-            raw = fsReadFile path
-          in (storeDecodeAs tag codec digest raw)
-        else
-          pure Nothing
-    )
-
--- | 写（原子替换）。返回写入字节数。
-export storeWriteEff : {r : Row} -> String -> String -> String -> String ->{FsOp | r} Int
-storeWriteEff tag codec path payload = fsWriteFileAtomic path (storeEncode tag codec payload)
-
--- | 写，但用调用方给的载荷摘要（已算过强哈希时用，见 `storeEncodeAs`）。
-export storeWriteAsEff : {r : Row} -> String -> String -> String -> String -> String ->{FsOp | r} Int
-storeWriteAsEff tag codec digest path payload =
-  fsWriteFileAtomic path (storeEncodeAs tag codec digest payload)
 
 -- | 内容不变就不写：避免无意义地刷新 mtime / 制造写放大。
 export storeWriteIfChangedEff : {r : Row} -> String -> String -> String -> String ->{FsOp | r} Int
@@ -271,29 +204,6 @@ storeWriteIfChangedEff tag codec path payload =
     else
       fsWriteFileAtomic path raw
 
--- | 同 `storeWriteIfChangedEff`，但内容地址由调用方给出（见 `storeEncodeAs`）。
-export storeWriteIfChangedAsEff : {r : Row} -> String -> String -> String -> String -> String ->{FsOp | r} Int
-storeWriteIfChangedAsEff tag codec digest path payload =
-  let
-    raw = storeEncodeAs tag codec digest payload
-  in let
-    exists = fsFileExists path
-  in if exists then
-      let
-        old = fsReadFile path
-      in if old == raw then 0 else fsWriteFileAtomic path raw
-    else
-      fsWriteFileAtomic path raw
-
-export storeFileExistsEff : {r : Row} -> String ->{FsOp | r} Bool
-storeFileExistsEff path = fsFileExists path
-
-export storeRemoveEff : {r : Row} -> String ->{FsOp | r} Int
-storeRemoveEff path = fsRemoveFile path
-
--- | 逐级创建目录（`fsMakeDir` 只建一层）。路径是文件系统图，用显式 fuel 守卫。
-export storeEnsureDirAction : {r : Row} -> String ->{FsOp, ProcessOp | r} Int
-storeEnsureDirAction path = storeEnsureDirFuel 256 path
 
 -- | 建目录（幂等）。
 --
