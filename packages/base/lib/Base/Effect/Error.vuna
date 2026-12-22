@@ -46,6 +46,4 @@ runError comp = handleEffectAt (EffLabel ErrorOp) "Base.Effect.Error.ErrorOp" er
 -- | 作用域 catch：在 `comp` 内安装临时 handler；Throw 截获后丢弃续延、在 handler 之外执行 `fallback`，成功时原样返回。
 export catch : {a : Type} -> ( () ->{ | EffLabel ErrorOp :: r} a ) -> (String ->{ErrorOp | r} a) ->{ErrorOp | r} a
 catch comp fallback =
-  let
-    res = Kernel.weaken (handleError errorRet errorOpH comp)
-  in catchResult fallback res
+  catchResult fallback (runMain (handleError errorRet errorOpH comp))

@@ -5,8 +5,8 @@
 -- `EffTagged f "tag"`（显式实例 tag），运行时按 key 找到已安装的 handler。
 -- `mask @tag <action>`（编译器行减法）只在类型层删去该条目，不改变运行时表示；
 -- 同一 `(f, tag)` 的嵌套重复安装由精化器报 `TC_DuplicateEffectInstance`。
--- `() ->{ | r} a` 是零参效应函数；IR 中动作值就是 thunk λ（无数据包装），
--- dummy 参数只用于延迟执行。
+-- `() ->{ | r} a` 是零参效应函数，与多参箭头共享 `TPi Unit` 表示；IR 中动作值就是
+-- thunk λ（无数据包装），Unit 形参只作延迟求值边界。
 -- 续延由 native 直接效应运行时（堆 handler 帧 + fiber）提供，语义是**一次性**：resume
 -- 两次由运行时拒绝；需要静态 resume-once 的 handler 用 `handleEffectLin`（`LinFun`）。
 -- native 后端只保留 direct lowering；无法静态证明支持的 handler 形状在编译期拒绝。
@@ -35,95 +35,22 @@ import Base.Class.Ord
 
 
 -- ---------------------------------------------------------------
--- 动作内核：源码只写箭头行；构造/解构动作壳走编译器内建内核（不暴露类型名）。
+-- 动作内核：零参效应箭头 `() ->{ | r} a` 就是隐藏的 thunk λ；强制求值走编译器
+-- 内建 `runMain`（Prelude 隐藏入口，Base/入口共用）。
 -- ---------------------------------------------------------------
--- | 构造：把一个按需 thunk 包成动作。`Unit` 只作 dummy 实参，不是世界令牌。
-export effPrim : {r : Row} -> {a : Type} -> (Unit -> a) -> ( () ->{ | r} a )
-effPrim f = @vuna@ctor@MkAction@Prelude.Action.MkAction (\_ => f MkUnit)
-
--- | 取出动作的按需 thunk 并应用到 dummy 实参。
-export runThunk : {r : Row} -> {a : Type} -> ( () ->{ | r} a ) -> Unit -> a
-runThunk e _ =
-  case e of
-    @vuna@ctor@MkAction@Prelude.Action.MkAction f => f P.effUnit
-
--- | 运行动作（应用 dummy 实参）。
-export runEff : {r : Row} -> {a : Type} -> ( () ->{ | r} a ) -> a
-runEff e = runThunk e MkUnit
-
--- | 展平 handler 的 answer：宿主 handler 的 `runX = joinEff (handleXHost …)`。
-export joinEff : {r : Row} -> {t : Row} -> {a : Type} -> ( () ->{ | r} ( () ->{ | t} a ) ) -> ( () ->{ | rowExtend r t} a )
-joinEff m =
-  @vuna@ctor@MkAction@Prelude.Action.MkAction (
-      \u =>
-        case m of
-          @vuna@ctor@MkAction@Prelude.Action.MkAction f =>
-            case f u of
-              @vuna@ctor@MkAction@Prelude.Action.MkAction g => g u
-    )
-
--- | 展平「外层行 Nil」的嵌套动作：`() ->{} (() ->{ | r} a) -> () ->{ | r} a`（运行时恒等）。
-export joinEffNilOuter : {r : Row} -> {a : Type} -> ( () ->{} ( () ->{ | r} a ) ) -> ( () ->{ | r} a )
-joinEffNilOuter m =
-  @vuna@ctor@MkAction@Prelude.Action.MkAction (
-      \u =>
-        case m of
-          @vuna@ctor@MkAction@Prelude.Action.MkAction f =>
-            case f u of
-              @vuna@ctor@MkAction@Prelude.Action.MkAction g => g u
-    )
-
--- | 内部：丢掉行首条目（运行时恒等）。
-export dropEffHead : {e : Type} -> {r : Row} -> {a : Type} -> ( () ->{ | e :: r} a ) -> ( () ->{ | r} a )
-dropEffHead comp =
-  case comp of
-    @vuna@ctor@MkAction@Prelude.Action.MkAction f => @vuna@ctor@MkAction@Prelude.Action.MkAction f
-
--- | 行扩展：行尾接上 `t`（`rowExtend r t`，运行时恒等）。
-export weakenRow : {r : Row} -> (t : Row) -> {a : Type} -> ( () ->{ | r} a ) -> ( () ->{ | rowExtend r t} a )
-weakenRow _ e =
-  @vuna@ctor@MkAction@Prelude.Action.MkAction (
-      \u =>
-        case e of
-          @vuna@ctor@MkAction@Prelude.Action.MkAction f => f u
-    )
-
--- | 把行已处理干净的动作放进任意行（运行时恒等；行只是擦除索引）。
-export raise : {r : Row} -> {a : Type} -> ( () ->{} a ) -> ( () ->{ | r} a )
-raise e =
-  @vuna@ctor@MkAction@Prelude.Action.MkAction (
-      \u =>
-        case e of
-          @vuna@ctor@MkAction@Prelude.Action.MkAction f => f u
-    )
-
--- | 把动作弱化到更长的行。
-export weaken : {label : Type} -> {r : Row} -> {a : Type} -> ( () ->{ | r} a ) -> ( () ->{ | label :: r} a )
-weaken comp =
-  case comp of
-    @vuna@ctor@MkAction@Prelude.Action.MkAction f => @vuna@ctor@MkAction@Prelude.Action.MkAction f
-
 -- | 派发 id 版核心发送：keyId 由 lowering 的派发 pass 填好。
 export sendEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {x : Type} -> (key : String) -> (keyId : Int) -> (o : op) -> ( () ->{ | r} x )
-sendEffectId e key keyId o = @vuna@ctor@MkAction@Prelude.Action.MkAction (\_ => prim_effectPerformId key keyId o)
+sendEffectId e key keyId o = prim_effectPerformId key keyId o
 
 -- | 派发 id 版核心 handler。
 export handleEffectId : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> ( () ->{ | r} a ) -> ( () ->{ | rowRestrict e r} b )
 handleEffectId e key keyId ret opH comp =
-  @vuna@ctor@MkAction@Prelude.Action.MkAction (
-      \u =>
-        case comp of
-          @vuna@ctor@MkAction@Prelude.Action.MkAction f => prim_effectHandleId key keyId ret opH f u
-    )
+  prim_effectHandleId key keyId ret opH (\_ => P.runMain comp) MkUnit
 
 -- | 行首条目版核心 handler。
 export handleEffectAtId : (e : Type) -> {er : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> ( () ->{ | e :: er} a ) -> ( () ->{ | er} b )
 handleEffectAtId e key keyId ret opH comp =
-  @vuna@ctor@MkAction@Prelude.Action.MkAction (
-      \u =>
-        case comp of
-          @vuna@ctor@MkAction@Prelude.Action.MkAction f => prim_effectHandleId key keyId ret opH f u
-    )
+  prim_effectHandleId key keyId ret opH (\_ => P.runMain comp) MkUnit
 
 -- | 核心发送：`e` 是标签类型（宇宙域、恒擦除），key 是运行时 handler 路由键，op 是操作值；运行时按 keyId 找到 handler。这里按名字现算 id（源码层入口）；`sendEffectId` 是 lowering 之后的零哈希形式。
 export sendEffect : (e : Type) -> {op : Type} -> {x : Type} -> (key : String) -> (o : op) ->{ | r} x
@@ -231,20 +158,21 @@ handleWithAtTaggedId e key keyId sig comp ret opH = handleEffectAtId e key keyId
 -- | cleanup 登记：直接效应运行时把 thunk 压入/弹出当前 fiber 的 cleanup 栈；
 -- 弹帧（正常返回或 abort）时按 LIFO 执行。类型层面的实现只是宿主原语。
 pushCleanup : (Int -> Int) ->{ | r} Int
-pushCleanup th = effPrim (\_ => prim_cleanupPush th)
+pushCleanup th = prim_cleanupPush th
 
 popCleanup : () ->{ | r} Int
-popCleanup = effPrim (\_ => prim_cleanupPop 0)
+popCleanup = prim_cleanupPop 0
 
 -- | 资源获取/释放：`bracket acquire release use` 在 `use` 结束后执行 `release`。
 export bracket : {res : Type} -> {a : Type} -> ( () ->{ | r} res ) -> (res ->{ | r} Int) -> (res ->{ | r} a) ->{ | r} a
 bracket acquire release use =
-  acquire >>= \res =>
-    pushCleanup (\_ => runEff (release res)) >>= \_ =>
-      use res >>= \a =>
-        popCleanup >>= \_ =>
-          release res >>= \_ =>
-            pure a
+  let
+    res = acquire
+    _ = pushCleanup (\_ => P.runMain (release res))
+    a = use res
+    _ = popCleanup
+    _ = release res
+  in a
 
 -- | `finally action cleanup`：action 正常返回 / 异常 / 其它效应 abort 都执行 cleanup，最后返回 action 的结果。等价于 `bracket (pure 0) (\_ => cleanup) (\_ => comp)`。
 export finally : {a : Type} -> ( () ->{ | r} a ) -> ( () ->{ | r} Int ) ->{ | r} a

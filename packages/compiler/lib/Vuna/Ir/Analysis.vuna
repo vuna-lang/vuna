@@ -411,7 +411,6 @@ irStringsOf (IrNatCase scrut _ z s c) =
     (irStringsOf scrut)
     (append (irStringsOfAltMaybe z) $ append (irStringsOfAltMaybe s) $ irStringsOfAltMaybe c)
 irStringsOf (IrConcatMany parts) = concatMap irStringsOf parts
-irStringsOf (IrEffThunk _ prim) = irStringsOf prim
 irStringsOf (IrVar _) = []
 irStringsOf (IrGlobal _) = []
 irStringsOf (IrRt _) = []
@@ -450,7 +449,6 @@ irFloatLitsOf (IrNatCase scrut _ z s c) =
     (irFloatLitsOf scrut)
     (append (floatsOfAltMaybe z) $ append (floatsOfAltMaybe s) $ floatsOfAltMaybe c)
 irFloatLitsOf (IrConcatMany parts) = concatMap irFloatLitsOf parts
-irFloatLitsOf (IrEffThunk _ prim) = irFloatLitsOf prim
 irFloatLitsOf (IrVar _) = []
 irFloatLitsOf (IrGlobal _) = []
 irFloatLitsOf (IrRt _) = []
@@ -494,7 +492,6 @@ irGlobalsOf (IrNatCase sc _ z su c) =
     (irGlobalsOf sc)
     (append (globalsOfAltMaybe z) $ append (globalsOfAltMaybe su) $ globalsOfAltMaybe c)
 irGlobalsOf (IrConcatMany xs) = concatMap irGlobalsOf xs
-irGlobalsOf (IrEffThunk _ p) = irGlobalsOf p
 irGlobalsOf (IrTail inner) = irGlobalsOf inner
 irGlobalsOf (IrVar _) = []
 irGlobalsOf (IrRt _) = []
@@ -634,7 +631,6 @@ irMentionsGlobal name (IrNatCase scrut _ z s c) =
   irMentionsGlobal name scrut
     || (anyMentionsAltM name z || (anyMentionsAltM name s || anyMentionsAltM name c))
 irMentionsGlobal name (IrConcatMany parts) = anyMentions name parts
-irMentionsGlobal name (IrEffThunk _ prim) = irMentionsGlobal name prim
 irMentionsGlobal name _ = False
 
 anyMentions : String -> List Ir -> Bool

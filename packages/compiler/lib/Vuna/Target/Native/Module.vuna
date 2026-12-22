@@ -1295,7 +1295,6 @@ knownCalleeFuel fuel defs known ir =
       IrCase _ _ _ _ => Nothing
       IrNatCase _ _ _ _ _ => Nothing
       IrConcatMany _ => Nothing
-      IrEffThunk _ _ => Nothing
 
 lookupKnown : Int -> List (Int, KnownCallee) -> Maybe KnownCallee
 lookupKnown _ [] = Nothing
@@ -1352,7 +1351,6 @@ globalCallee fuel defs name =
                 IrCase _ _ _ _ => Nothing
                 IrNatCase _ _ _ _ _ => Nothing
                 IrConcatMany _ => Nothing
-                IrEffThunk _ _ => Nothing
 
 -- | 已知闭包被部分应用后的剩余 arity（与 `rt_apply` 的 shim 同口径）；不是部分应用时未知。
 partialCallee : Maybe KnownCallee -> Int -> Maybe KnownCallee
@@ -1686,7 +1684,6 @@ floatTree st (x :: rest) ir =
     IrCase _ _ _ _ => Nothing
     IrNatCase _ _ _ _ _ => Nothing
     IrConcatMany _ => Nothing
-    IrEffThunk _ _ => Nothing
 
 floatTreeBin : FGen -> List Int -> String -> List Ir -> Maybe (Int, List Instr, List Int)
 floatTreeBin st pool sym [a, b] =
@@ -2460,24 +2457,8 @@ genFloatLit st raw =
     Nothing => internal "float literal missing from native pool: ${raw}"
 
 -- ---------------------------------------------------------------
--- 效应原语 thunk（返回动作的内建原语包装成 `fun _ => prim args`）
 -- ---------------------------------------------------------------
--- | 效应原语包装成 thunk `\_ => prim args`（构造细节在 `Ir.Synthetic`）；
--- native 额外把新合成的 lambda 重新标尾位置。
-nativeArityOf : FGen -> String -> Maybe Int
-nativeArityOf st name =
-  case lookupDef st name of
-    Just d => Just (irDefArity d)
-    Nothing => Nothing
-
-genEffThunk : Int -> FGen -> Int -> Ir -> NRes (List Instr, FGen)
-genEffThunk fuel st arity prim =
-  if fuel <= 0 then
-    internal "native codegen fuel exhausted"
-  else
-    genExpr (fuel - 1) { st | fgTmc = Nothing, fgHeap = Nothing } $ annotateBody (nativeArityOf st) $ Synthetic.effThunkIr arity prim
-
--- | 生成预算按定义体规模派生（每节点最多几步递归）。
+-- 生成预算按定义体规模派生（每节点最多几步递归）。
 --   固定 100000 会让大定义体在没有任何不变式被破坏时报 fuel exhausted。
 nativeFuelOfBody : Ir -> Int
 nativeFuelOfBody body = 64 + 16 * irSize body
@@ -2870,7 +2851,6 @@ heapGroupShape fuel names members ir =
   else
     case ir of
       IrLam _ _ inner => not (irMentionsAny names inner)
-      IrEffThunk _ inner => not (irMentionsAny names inner)
       IrApp _ _ _ =>
         let
           p = flattenApp ir
@@ -2904,7 +2884,6 @@ heapGroupNonTailGo fuel names members inTail ir =
     case ir of
       IrTail inner => heapGroupNonTailGo (fuel - 1) names members True inner
       IrLam _ _ inner => False
-      IrEffThunk _ _ => False
       IrLet _ scrut body =>
         heapGroupNonTailGo (fuel - 1) names members False scrut || heapGroupNonTailGo (fuel - 1) names members inTail body
       IrIf c t e =>
@@ -3532,7 +3511,6 @@ genExprCore fuel st isTail ir =
             else
               genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity label
       IrFloatLit raw => genFloatLit st raw
-      IrEffThunk arity prim => genEffThunk (fuel - 1) st arity prim
       IrTail inner => genExprAt (fuel - 1) st True inner
 
 -- `@ir@at [文件, 行, 列, 表达式]`：求值等于内层表达式，同时把当前位置写进
@@ -3713,11 +3691,6 @@ genApp fuel st isTail ir =
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrEffThunk _ _ =>
-            case knownCalleeOf st.fgDefTbl st.fgKnown head of
-              Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
-              Nothing => genApplyHead (fuel - 1) st isTail head args
-
 -- ---------------------------------------------------------------
 -- 闭包
 -- ---------------------------------------------------------------
@@ -3891,7 +3864,6 @@ binderRefsChildren (IrNatCase scrut _ zero succ catch) =
     (binderRefsOf scrut)
     (append (binderRefsAlt zero) $ append (binderRefsAlt succ) $ binderRefsAlt catch)
 binderRefsChildren (IrConcatMany parts) = binderRefsList parts
-binderRefsChildren (IrEffThunk _ prim) = binderRefsOf prim
 binderRefsChildren _ = []
 
 binderRefsList : List Ir -> List Int
@@ -4671,8 +4643,6 @@ resolveAliasStep fuel defs (IrNatCase scrut fresh z s0 c) =
     (resolveAltM fuel defs c)
 resolveAliasStep fuel defs (IrConcatMany parts) =
   IrConcatMany (map (resolveAliasIn fuel defs) parts)
-resolveAliasStep fuel defs (IrEffThunk ar prim) =
-  IrEffThunk ar (resolveAliasIn fuel defs prim)
 resolveAliasStep _ _ ir = ir
 
 resolveAlt : Int -> HashMap String IrDef -> IrAlt -> IrAlt
@@ -5439,7 +5409,6 @@ irMayAllocate : Ir -> Bool
 irMayAllocate (IrCtor _ _ _ _) = True
 irMayAllocate (IrRecUpd _ _ _ _) = True
 irMayAllocate (IrConcatMany _) = True
-irMayAllocate (IrEffThunk _ _) = True
 irMayAllocate (IrLam _ _ _) = True
 irMayAllocate (IrRt sym) = rtMayAllocate sym
 irMayAllocate (IrRtApp sym args) = rtMayAllocate sym || anyMayAllocate args

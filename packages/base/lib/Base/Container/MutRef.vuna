@@ -26,13 +26,13 @@ new x = pure (MutRef (@vuna@prim_mrefNew x))
 
 -- | 读当前值。
 export read : MutRef a ->{MutOp} a
-read m = Kernel.raise (@vuna@prim_mrefRead (cell m))
+read m = @vuna@prim_mrefRead (cell m)
 
 -- | 原地写新值。
 export write : MutRef a -> a ->{MutOp} Unit
 write m v =
   let
-    _ = Kernel.raise (@vuna@prim_mrefWrite (cell m) v)
+    _ = @vuna@prim_mrefWrite (cell m) v
   in MkUnit
 
 -- | 读-改-写一次完成。
@@ -44,11 +44,11 @@ modify m f =
 
 -- | 引入一个存 `a` 的作用域：整体结束时标记关闭，最终值丢弃。
 export withMutRef : {a : Type} -> {b : Type} -> a -> (MutRef a ->{MutOp | r} b) ->{ | r} b
-withMutRef init body = Kernel.dropEffHead $ body $ MutRef (@vuna@prim_mrefNew init)
+withMutRef init body = \_ => runMain $ body $ MutRef (@vuna@prim_mrefNew init)
 
 -- | 纯端点：body 只剩标记行，执行完丢弃最终状态。
 export withMutRefPure : {a : Type} -> {b : Type} -> a -> (MutRef a ->{MutOp} b) -> b
-withMutRefPure init body = Kernel.runThunk (withMutRef init body) MkUnit
+withMutRefPure init body = runMain (withMutRef init body)
 
 -- | 作用域内单元句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped s a : Type where
@@ -66,7 +66,7 @@ newScoped _ init = MkScoped (@vuna@prim_mrefNew init)
 export readScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) a
 readScoped h =
   case h of
-    MkScoped c => MkScopedRead (MkScoped c) (Kernel.runThunk (@vuna@prim_mrefRead c) MkUnit)
+    MkScoped c => MkScopedRead (MkScoped c) (runMain (@vuna@prim_mrefRead c))
 
 -- | 原地写新值。
 export writeScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> a -> Scoped s a
@@ -74,7 +74,7 @@ writeScoped h v =
   case h of
     MkScoped c =>
       let
-        _ = Kernel.runThunk (@vuna@prim_mrefWrite c v) MkUnit
+        _ = runMain (@vuna@prim_mrefWrite c v)
       in MkScoped c
 
 -- | 读-改-写一次完成。

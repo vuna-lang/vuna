@@ -10,8 +10,7 @@
 --   run (k (a t))            t = 继续对 k 的结果做同样的事
 --
 -- 于是一条 do 链合成一个 `\u -> let … in …`，不再每段分配 thunk。
--- 另外直接化两类叶子：`raise`（行擦除后的恒等）透传内层动作，饱和应用的 `IrEffThunk`
--- 直接求值；run 位置的动作函数调用（含尾递归）走 `__direct` 双发射。
+-- run 位置的动作函数调用（含尾递归）走 `__direct` 双发射。
 -- 不做通用 β/内联；不改变惰性边界（所有合并都发生在同一个外层 thunk 内）。
 -- binder 名在 def 末尾统一按 id 唯一化，避免融合后同名遮蔽。
 --
@@ -40,7 +39,6 @@ usesFuel fuel b ir =
       IrCase _ _ sc alts => usesFuel (fuel - 1) b sc + usesAlts (fuel - 1) b alts
       IrNatCase sc _ z su ca => usesFuel (fuel - 1) b sc + usesAltM (fuel - 1) b z + usesAltM (fuel - 1) b su + usesAltM (fuel - 1) b ca
       IrConcatMany xs => usesList (fuel - 1) b xs
-      IrEffThunk _ prim => usesFuel (fuel - 1) b prim
       IrGlobal _ => 0
       IrRt _ => 0
       IrInt _ => 0
@@ -107,7 +105,6 @@ substFuel fuel b arg ir =
       IrCase ct rt sc alts => IrCase ct rt (substFuel (fuel - 1) b arg sc) (substAlts (fuel - 1) b arg alts)
       IrNatCase sc fr z su ca => IrNatCase (substFuel (fuel - 1) b arg sc) fr (substAltM (fuel - 1) b arg z) (substAltM (fuel - 1) b arg su) (substAltM (fuel - 1) b arg ca)
       IrConcatMany xs => IrConcatMany (substList (fuel - 1) b arg xs)
-      IrEffThunk ar prim => IrEffThunk ar (substFuel (fuel - 1) b arg prim)
       IrGlobal _ => ir
       IrRt _ => ir
       IrInt _ => ir
@@ -200,30 +197,12 @@ runFallback eff action token =
     Just direct => direct
     Nothing => IrApp Nothing (IrCast Nothing Nothing action) token
 
--- | 饱和应用的动作内建 thunk（`IrEffThunk`）：直接求值，不先建闭包再应用 dummy token。
-directThunkValue : Ir -> Maybe Ir
-directThunkValue action =
-  case flattenCall action of
-    (IrEffThunk arity prim, args) =>
-      if listLen args == arity then Just (applyAll prim args) else Nothing
-    _ => Nothing
-
--- | 行提升 `raise` 在运行时是恒等：直接运行内层动作，避免先造 thunk 再穿过一次调用。
-identityLiftOf : Ir -> Maybe Ir
-identityLiftOf (IrApp _ (IrGlobal f) inner) = if f == irActionRaiseName then Just inner else Nothing
-identityLiftOf _ = Nothing
-
 runAction : (String -> Maybe Int) -> Int -> Ir -> Ir -> Ir
 runAction eff fuel action token =
   if fuel <= 0 then
     IrApp Nothing action token
   else
-    case identityLiftOf action of
-      Just inner => runAction eff (fuel - 1) inner token
-      Nothing =>
-        case directThunkValue action of
-          Just v => v
-          Nothing => runActionNode eff fuel action token
+    runActionNode eff fuel action token
 
 -- | 非叶子节点的解释：bind / let / if / case 结构与兜底运行。
 runActionNode : (String -> Maybe Int) -> Int -> Ir -> Ir -> Ir
@@ -282,7 +261,7 @@ applyCont (IrLam [v] _ body) arg =
 applyCont k arg = IrApp Nothing k arg
 
 -- | 识别 `(\\e k -> (\\u -> let a = e in let b = k (a u) in b u)) E K`。
---   动作值就是 thunk λ，拆动作的 `case e of MkAction a` 在 Lowering 已降成 `let`。
+--   动作值就是 thunk λ，Lowering 已把动作边界降成显式 thunk/应用。
 matchBind : (String -> Maybe Int) -> Int -> Ir -> Maybe Ir
 matchBind eff fuel ir =
   if fuel <= 0 then
@@ -306,22 +285,15 @@ fuse : (String -> Maybe Int) -> Int -> Ir -> Ir -> IrBinder -> Ir
 fuse eff fuel eAct0 kAct u =
   let
     u2 = safeBinder u
-    eAct =
-      case identityLiftOf eAct0 of
-        Just inner => inner
-        Nothing => eAct0
-    thunkValue = directThunkValue eAct
+    eAct = eAct0
     direct = directCallOf eff eAct (IrVar u2)
     arg =
-      case thunkValue of
-        Just v => v
-        Nothing =>
-          case direct of
-            Just d => d
-            Nothing => IrApp Nothing eAct (IrVar u2)
+      case direct of
+        Just d => d
+        Nothing => IrApp Nothing eAct (IrVar u2)
     applied = applyCont kAct arg
     body = runAction eff (fuel - 1) applied (IrVar u2)
-  in IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) body
+  in IrLam [u2] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body
 
 -- ---------------------------------------------------------------
 -- 遍历：先递归子项（找嵌套的 bind），再尝试融合
@@ -357,7 +329,6 @@ directChildren eff fuel ir =
       IrCase ct rt sc alts => IrCase ct rt (directIr eff (fuel - 1) sc) (directAlts eff (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (directIr eff (fuel - 1) sc) fr (directAltM eff (fuel - 1) z) (directAltM eff (fuel - 1) su) (directAltM eff (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (directList eff (fuel - 1) xs)
-      IrEffThunk ar prim => IrEffThunk ar (directIr eff (fuel - 1) prim)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -431,7 +402,6 @@ safeIr fuel ir =
       IrTail inner => IrTail (safeIr (fuel - 1) inner)
       IrIf c t e => IrIf (safeIr (fuel - 1) c) (safeIr (fuel - 1) t) (safeIr (fuel - 1) e)
       IrConcatMany xs => IrConcatMany (safeList (fuel - 1) xs)
-      IrEffThunk ar prim => IrEffThunk ar (safeIr (fuel - 1) prim)
       IrVar _ => ir
       IrGlobal _ => ir
       IrRt _ => ir
@@ -593,7 +563,6 @@ hasEffNode fuel ir =
   else
     case ir of
       IrCtor _ _ _ xs => anyHasEff (fuel - 1) xs
-      IrEffThunk _ _ => True
       IrLam _ spec b => irLamIsThunk spec || hasEffNode (fuel - 1) b
       IrLet _ rhs body => hasEffNode (fuel - 1) rhs || hasEffNode (fuel - 1) body
       IrApp _ f a => hasEffNode (fuel - 1) f || hasEffNode (fuel - 1) a

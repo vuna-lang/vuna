@@ -29,8 +29,6 @@ export data LangItem(..) : Type where
   LiActionHandleWithAtLabelName : LangItem
   LiActionHandleWithTaggedName : LangItem
   LiActionHandleWithAtTaggedName : LangItem
-  LiActionWeakenName : LangItem
-  LiActionRaiseName : LangItem
   LiActionMainRunName : LangItem
   LiAssertIntrinsicName : LangItem
   LiTodoIntrinsicName : LangItem
@@ -40,11 +38,7 @@ export data LangItem(..) : Type where
   LiActionRowRestrictName : LangItem
   LiActionRowExtendName : LangItem
   LiActionLabelName : LangItem
-  LiActionTypeName : LangItem
-  LiActionUnitTypeName : LangItem
-  LiActionUnitValueName : LangItem
   LiActionHostOpName : LangItem
-  LiActionMkCtor : LangItem
   LiFieldTypeName : LangItem
   LiStructTypeName : LangItem
   LiSigmaTypeName : LangItem
@@ -111,8 +105,6 @@ langItemText LiActionHandleWithLabelName = "Base.Effect.Kernel.handleWithLabel"
 langItemText LiActionHandleWithAtLabelName = "Base.Effect.Kernel.handleWithAtLabel"
 langItemText LiActionHandleWithTaggedName = "Base.Effect.Kernel.handleWithTagged"
 langItemText LiActionHandleWithAtTaggedName = "Base.Effect.Kernel.handleWithAtTagged"
-langItemText LiActionWeakenName = "Base.Effect.Kernel.weaken"
-langItemText LiActionRaiseName = "Base.Effect.Kernel.raise"
 langItemText LiActionMainRunName = "Prelude.runMain"
 langItemText LiAssertIntrinsicName = "assert"
 langItemText LiTodoIntrinsicName = "todo"
@@ -122,11 +114,7 @@ langItemText LiActionRowConsCtor = "Prelude.Row.::"
 langItemText LiActionRowRestrictName = "Prelude.rowRestrict"
 langItemText LiActionRowExtendName = "Prelude.rowExtend"
 langItemText LiActionLabelName = "Prelude.EffLabel"
-langItemText LiActionTypeName = "Prelude.Action"
-langItemText LiActionUnitTypeName = "Prelude.ActionUnit"
-langItemText LiActionUnitValueName = "Prelude.effUnit"
 langItemText LiActionHostOpName = "Prelude.HostOp"
-langItemText LiActionMkCtor = "Prelude.Action.MkAction"
 langItemText LiFieldTypeName = "Prelude.Field"
 langItemText LiStructTypeName = "Prelude.Struct"
 langItemText LiSigmaTypeName = "Prelude.Sigma"

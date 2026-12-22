@@ -276,7 +276,7 @@ explainPkg opts env pkg =
                         in MkUnit
                       OkC src =>
                         let
-                          _ = Kernel.raise $ TDriver.runIO env $ driverOf opts [src]
+                          _ = TDriver.runIO env $ driverOf opts [src]
                         in MkUnit
               _ = printSidecars sidecars
             in MkUnit
@@ -387,7 +387,7 @@ runPackagesGo opts pkgs root =
               _ = warmBaseStore env
               driver = driverOf opts sources
               total = natToInt (length (TDriver.selectedOf driver).projectCases)
-              results = Kernel.raise (TDriver.runIOWith (progressSink driver total) env driver)
+              results = TDriver.runIOWith (progressSink driver total) env driver
               _ = printResultSummary driver results
             in if opts.pkgVerbose && not opts.pkgJson then
                 let
@@ -1724,7 +1724,7 @@ makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
 
 -- | 内部：原子建目录（缓存锁用）。
 makeDirExclusive : String ->{TEnv.TestActionOp, TEnv.TestEnv} Bool
-makeDirExclusive path = TEnv.runAction (Kernel.dropEffHead (makeDirExclusiveIn path))
+makeDirExclusive path = TEnv.runAction (\_ => runMain (makeDirExclusiveIn path))
 
 -- | 内部：等待若干微秒的实际动作行。
 sleepMicrosIn : Int ->{ClockOp} Int
@@ -1734,7 +1734,7 @@ sleepMicrosIn micros = EffClock.clockSleepMicros micros
 sleepMicros : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Unit
 sleepMicros micros =
   let
-    _ = TEnv.runAction (Kernel.dropEffHead (sleepMicrosIn micros))
+    _ = TEnv.runAction (\_ => runMain (sleepMicrosIn micros))
   in MkUnit
 
 -- | 内部：缓存锁的副作用原语（与 suite 的 `Build.withBuildLock` 同一协议）。
@@ -1993,15 +1993,15 @@ closeIn child = EffProcess.childClose child
 
 -- | 内部：异步启动（cwd / 环境由 argv 里的启动脚本处理）。
 spawnAsync : List String ->{TEnv.TestActionOp, TEnv.TestEnv} Int
-spawnAsync argv = TEnv.runAction (Kernel.dropEffHead (spawnIn argv))
+spawnAsync argv = TEnv.runAction (\_ => runMain (spawnIn argv))
 
 -- | 内部：等待退出码。
 waitAsync : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Int
-waitAsync child = TEnv.runAction (Kernel.dropEffHead (waitIn child))
+waitAsync child = TEnv.runAction (\_ => runMain (waitIn child))
 
 -- | 内部：关闭会话。
 closeAsync : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Int
-closeAsync child = TEnv.runAction (Kernel.dropEffHead (closeIn child))
+closeAsync child = TEnv.runAction (\_ => runMain (closeIn child))
 
 -- | 内部：轮询墙钟上限（微秒）；`timeout <= 0` 表示不限。
 pollDeadline : Int ->{TEnv.TestActionOp, TEnv.TestEnv} Int

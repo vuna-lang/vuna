@@ -16,7 +16,7 @@ sum (Succ m) =
 
 main : Int
 main =
-  runEff (
+  runMain (
       handle (sum (natFromInt 2000)) {
         fun P n -> n
       }

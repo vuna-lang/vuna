@@ -77,7 +77,6 @@ data IrTag : Type where
   IrTagCase : IrTag
   IrTagNatCase : IrTag
   IrTagConcatMany : IrTag
-  IrTagEffThunk : IrTag
 deriving (Eq, Enumerate)
 
 irTags : List IrTag
@@ -475,8 +474,6 @@ encIrCases fuel (IrNatCase scrut fresh zero succ catch) acc =
     IrTagNatCase
     (encIr (fuel - 1) scrut $ B.encInt fresh $ encAltM (fuel - 1) zero $ encAltM (fuel - 1) succ $ encAltM (fuel - 1) catch acc)
 encIrCases fuel (IrConcatMany parts) acc = B.encTagAt irTags IrTagConcatMany (encIrs (fuel - 1) parts acc)
-encIrCases fuel (IrEffThunk arity prim) acc =
-  B.encTagAt irTags IrTagEffThunk (B.encInt arity $ encIr (fuel - 1) prim acc)
 
 encIrLamRole : IrLamRole -> List String -> List String
 encIrLamRole role acc = B.encTagAt irLamRoleTags role acc
@@ -530,7 +527,6 @@ decIrTag IrTagIf fuel c = decIrIf fuel c
 decIrTag IrTagCase fuel c = decIrCase fuel c
 decIrTag IrTagNatCase fuel c = decIrNatCase fuel c
 decIrTag IrTagConcatMany fuel c = decIrConcat fuel c
-decIrTag IrTagEffThunk fuel c = decIrEffThunk fuel c
 
 decIrVar : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrVar fuel c = B.thenPair (decBinder fuel c) (\b, c1 => Just (IrVar b, c1))
@@ -707,14 +703,6 @@ decIrNatCase4 fuel c scrut fresh zero succ =
 
 decIrConcat : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrConcat fuel c = B.thenPair (decIrs fuel c) (\parts, c1 => Just (IrConcatMany parts, c1))
-
-decIrEffThunk : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrEffThunk fuel c =
-  B.thenPair (B.decInt fuel c) (\arity, c1 => decIrEffThunk1 fuel c1 arity)
-
-decIrEffThunk1 : Int -> B.Cur -> Int -> Maybe (Ir, B.Cur)
-decIrEffThunk1 fuel c arity =
-  B.thenPair (decIr fuel c) (\prim, c1 => Just (IrEffThunk arity prim, c1))
 
 decIrs : Int -> B.Cur -> Maybe (List Ir, B.Cur)
 decIrs fuel c =

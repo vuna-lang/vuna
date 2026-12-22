@@ -95,7 +95,6 @@ clauseGlobalsOf fuel e =
       IrCase _ _ sc alts => append (clauseGlobalsOf (fuel - 1) sc) (clauseGlobalsOfAlts (fuel - 1) alts)
       IrNatCase sc _ z su ca => append (clauseGlobalsOf (fuel - 1) sc) $ append (clauseGlobalsOfAltM (fuel - 1) z) $ append (clauseGlobalsOfAltM (fuel - 1) su) $ clauseGlobalsOfAltM (fuel - 1) ca
       IrConcatMany xs => clauseGlobalsOfList (fuel - 1) xs
-      IrEffThunk _ prim => clauseGlobalsOf (fuel - 1) prim
       IrVar _ => []
       IrGlobal _ => []
       IrRt _ => []
@@ -354,7 +353,6 @@ substArgs fuel env e =
       IrCase ct rt sc alts => IrCase ct rt (substArgs (fuel - 1) env sc) (substArgsAlts (fuel - 1) env alts)
       IrNatCase sc fr z su ca => IrNatCase (substArgs (fuel - 1) env sc) fr (substArgsAltM (fuel - 1) env z) (substArgsAltM (fuel - 1) env su) (substArgsAltM (fuel - 1) env ca)
       IrConcatMany xs => IrConcatMany (substArgsList (fuel - 1) env xs)
-      IrEffThunk ar prim => IrEffThunk ar (substArgs (fuel - 1) env prim)
       IrGlobal _ => e
       IrRt _ => e
       IrInt _ => e
@@ -495,10 +493,6 @@ inlineWrappersIn ws fuel e =
         let
           q = inlineListIn ws (fuel - 1) xs
         in (IrConcatMany (firstOf q), secondOf q)
-      IrEffThunk ar prim =>
-        let
-          q = inlineWrappersIn ws (fuel - 1) prim
-        in (IrEffThunk ar (firstOf q), secondOf q)
       IrVar _ => (e, False)
       IrGlobal _ => (e, False)
       IrRt _ => (e, False)
@@ -566,6 +560,21 @@ inlineAltMIn ws fuel m =
 irSizeOfList : List Ir -> Int
 irSizeOfList [] = 0
 irSizeOfList (x :: rest) = irSize x + irSizeOfList rest
+
+countItems : List a -> Int
+countItems [] = 0
+countItems (_ :: rest) = 1 + countItems rest
+
+splitArgs : Int -> List Ir -> (List Ir, List Ir)
+splitArgs n xs =
+  if n <= 0 then
+    ([], xs)
+  else
+    case xs of
+      [] => ([], [])
+      x :: rest =>
+        let p = splitArgs (n - 1) rest
+        in (x :: firstOf p, secondOf p)
 
 -- | 逐个定义跑一次包装内联。
 inlineDefsOnce : List (String, Wrapper) -> List IrDef -> (List IrDef, Bool)
@@ -674,7 +683,6 @@ residualReasonExpr fuel e =
                   Just r => Just r
                   Nothing => residualReasonAltM (fuel - 1) ca
       IrConcatMany xs => anyResidualReason (fuel - 1) xs
-      IrEffThunk _ prim => residualReasonExpr (fuel - 1) prim
       IrVar _ => Nothing
       IrRt _ => Nothing
       IrInt _ => Nothing
@@ -853,7 +861,7 @@ buildHandle keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dHandleU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandle) [keyId, ret, opH, comp]
-  in (IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body, next + 1)
+  in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body, next + 1)
 
 -- | 栈内 inline handler：`\u -> @ir@d@handleInline keyId ret opH comp`。
 --   运行时不建 fiber，`comp` 直接在调用方栈上跑；只用于每条路径恰好尾 resume 一次的 clause。
@@ -862,10 +870,10 @@ buildHandleInline keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dInlineU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, comp]
-  in (IrLam [u] (mkIrLamSpec IrLamThunk Nothing) body, next + 1)
+  in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body, next + 1)
 
 -- | answer row：`d_handle_a` 返回普通值 `a`，外面再包一层动作 thunk 让 handler 的运行时
---   值仍是 `() ->{t} a`（`joinEff` 照常跑它）。
+--   值仍是 `() ->{t} a`（组合 thunk 照常跑它）。
 buildHandleAnswer : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
 buildHandleAnswer keyId ret opH comp next =
   let
@@ -874,8 +882,8 @@ buildHandleAnswer keyId ret opH comp next =
     u2N = next + 1
     u2 = freshBinderAt u2N ("__dAnsU2" ++ strFromInt u2N)
     innerBody = IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, comp]
-    inner = IrLam [u2] (mkIrLamSpec IrLamThunk Nothing) innerBody
-  in (IrLam [u] (mkIrLamSpec IrLamThunk Nothing) inner, next + 2)
+    inner = IrLam [u2] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) innerBody
+  in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) inner, next + 2)
 
 -- ---------------------------------------------------------------
 -- clause 改写：`k v` → `@ir@d@resume k v`
@@ -1186,9 +1194,29 @@ betaReduceAll fuel e =
           args = betaReduceList (fuel - 1) (secondOf p)
         in case h of
           IrLam bs _ inner =>
-            case zipBinderArgs (runtimeBindersOf bs) args of
-              Just env => if allUsedOnce (runtimeBindersOf bs) inner then betaReduceAll (fuel - 1) (substArgs (64 + 8 * (irSize inner + irSizeOfList args)) env inner) else betaReduceAll (fuel - 1) (bindArgsAsLets (fuel - 1) (runtimeBindersOf bs) args inner)
-              Nothing => applyAllIr h args
+            let
+              rbs = runtimeBindersOf bs
+              n = countItems rbs
+              m = countItems args
+            in if m == n then
+                 case zipBinderArgs rbs args of
+                   Just env => if allUsedOnce rbs inner then betaReduceAll (fuel - 1) (substArgs (64 + 8 * (irSize inner + irSizeOfList args)) env inner) else betaReduceAll (fuel - 1) (bindArgsAsLets (fuel - 1) rbs args inner)
+                   Nothing => applyAllIr h args
+               else if m > n then
+                 let
+                   split = splitArgs n args
+                   used = firstOf split
+                   rest = secondOf split
+                   reduced =
+                     if allUsedOnce rbs inner then
+                       case zipBinderArgs rbs used of
+                         Just env => substArgs (64 + 8 * (irSize inner + irSizeOfList used)) env inner
+                         Nothing => bindArgsAsLets (fuel - 1) rbs used inner
+                     else
+                       bindArgsAsLets (fuel - 1) rbs used inner
+                 in betaReduceAll (fuel - 1) (applyAllIr reduced rest)
+               else
+                 applyAllIr h args
           _ => applyAllIr h args
       IrCtor f c ty xs => IrCtor f c ty (betaReduceList (fuel - 1) xs)
       IrProj base f x ty => IrProj (betaReduceAll (fuel - 1) base) f x ty
@@ -1202,7 +1230,6 @@ betaReduceAll fuel e =
       IrCase ct rt sc alts => IrCase ct rt (betaReduceAll (fuel - 1) sc) (betaReduceAlts (fuel - 1) alts)
       IrNatCase sc fr z su ca => IrNatCase (betaReduceAll (fuel - 1) sc) fr (betaReduceAltM (fuel - 1) z) (betaReduceAltM (fuel - 1) su) (betaReduceAltM (fuel - 1) ca)
       IrConcatMany xs => IrConcatMany (betaReduceList (fuel - 1) xs)
-      IrEffThunk ar prim => IrEffThunk ar (betaReduceAll (fuel - 1) prim)
       IrVar _ => e
       IrGlobal _ => e
       IrRt _ => e
@@ -1463,7 +1490,6 @@ clauseGo fuel isTail k e =
         else
           if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
       -- 续延从效应 thunk 里逃出去：整条 clause 回退。
-      IrEffThunk _ _ => if kFreeAt (fuel - 1) k e then Just (ClauseRewrite e 0 False) else Nothing
 
 -- | 应用脊：resume 形状按位置选择原语；其它调用逐项严格改写。
 clauseApp : Int -> Bool -> IrBinder -> Ir -> Maybe ClauseRewrite
@@ -1476,6 +1502,13 @@ clauseApp fuel isTail k e =
             let
               sym = if isTail then RtIrDResume else RtIrDResumeNt
             in Just $ ClauseRewrite (IrRtApp (RtM sym) [IrVar k, v]) 1 $ not isTail
+          else
+            Nothing
+        [v, _tok] =>
+          -- direct-style 的 `k v` 被当动作值再应用到 thunk token；续延调用本身
+          -- 已经直接给出 clause answer，丢掉强制 token 即可。
+          if kFreeAt (fuel - 1) k v then
+            Just $ ClauseRewrite (IrRtApp (RtM RtIrDResumeNt) [IrVar k, v]) 1 True
           else
             Nothing
         _ => Nothing
@@ -1705,9 +1738,6 @@ rewriteExpr clones fuel next e =
       IrConcatMany xs =>
         case rewriteList clones (fuel - 1) next xs of
           q => (IrConcatMany (firstOf q), secondOf q)
-      IrEffThunk ar prim =>
-        case rewriteExpr clones (fuel - 1) next prim of
-          q => (IrEffThunk ar (firstOf q), secondOf q)
       IrRtApp sym args =>
         case rewriteList clones (fuel - 1) next args of
           q => (IrRtApp sym (firstOf q), secondOf q)
@@ -1818,7 +1848,6 @@ residualExpr (IrCase _ _ sc alts) = residualExpr sc || anyResidualAlts alts
 residualExpr (IrNatCase sc _ z su ca) =
   residualExpr sc || (residualAltM z || (residualAltM su || residualAltM ca))
 residualExpr (IrConcatMany xs) = anyResidual xs
-residualExpr (IrEffThunk _ prim) = residualExpr prim
 residualExpr (IrVar _) = False
 residualExpr (IrRt _) = False
 residualExpr (IrInt _) = False
@@ -1876,7 +1905,6 @@ usesBinder fuel k e =
       IrCase _ _ sc alts => usesBinder (fuel - 1) k sc + usesAlts (fuel - 1) k alts
       IrNatCase sc _ z su ca => usesBinder (fuel - 1) k sc + (usesAltM (fuel - 1) k z + (usesAltM (fuel - 1) k su + usesAltM (fuel - 1) k ca))
       IrConcatMany xs => usesList (fuel - 1) k xs
-      IrEffThunk _ prim => usesBinder (fuel - 1) k prim
       IrGlobal _ => 0
       IrRt _ => 0
       IrInt _ => 0
