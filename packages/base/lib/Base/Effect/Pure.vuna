@@ -1,9 +1,0 @@
--- | 纯效应表示门面（无运行时 handler）：State / Reader / Error。
---
--- `Base.Effect.Pure.State` 是 `s -> Pair a s` 的纯表示；运行时状态用值层 `MutRef`
--- 或显式穿参，不再提供 handler 版本。
-
-import Prelude
-export module Base.Effect.Pure.State as State
-export module Base.Effect.Pure.Reader as Reader
-export module Base.Effect.Pure.Error as Error

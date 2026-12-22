@@ -24,7 +24,7 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 仓库只有五个包：
 
 - `packages/prelude/`：语言隐式内建模块 `Prelude`，随编译器安装分发并作为隐式内建层加载。
-- `packages/base/`：标准库 `Base.*`（含效应内核 `Base.Effect.Kernel`）与应用可观测性库 `Obs`，随编译器安装分发并隐式注入。
+- `packages/base/`：标准库 `Base.*`（含效应内核 `Base.Effect.Kernel`），随编译器安装分发并隐式注入。
 - `packages/compiler/`：前端、加载器、精化、降级、native 后端、编译器 API 与驱动。
 - `packages/test/`：测试夹具库 `Test.*`，随编译器安装分发并隐式注入。
 - `packages/vuna/`：唯一入口应用，无 `lib/`；编译器命令与 `test` 命令的实现都在
