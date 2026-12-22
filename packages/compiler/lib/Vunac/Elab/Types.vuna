@@ -94,24 +94,52 @@ recordFieldTypeAt ctor arity idxs baseVal fieldIndex dom =
     prev = recordPrevProjectionValues (dtCtorName ctor) tele arity baseVal fieldIndex
   in eval (append prev (reverse idxs)) dom
 
+-- 族形态（闭合集合）：普通 data / 显式透明 newtype / 名义 record。
+-- record 在 Core 仍带合成位置构造子；newtype 是单构造子透明包装。
+export data DtDataShape(..) : Type where
+  DtDataVariants : List DtCtor -> DtDataShape
+  DtDataNewtype : List DtCtor -> DtDataShape
+  DtDataRecord : List DtFieldMeta -> DtCtor -> DtDataShape
+
 -- 一个归纳族（索引族）。params 来自 kind 的 Pi binder（域是宇宙的擦除）。
 export newtype DtData(..) where
   dtDataName : String
   dtDataParams : List (String, Rig)
-  dtDataCtors : List DtCtor
+  dtDataShape : DtDataShape
   dtDataKind : Term
   -- `deriving via field` 列出的类（canonical 名）；空 = 普通 data。
   dtDataViaClasses : List String
   -- `lin data` / `lin record` 声明；线性族的值必须由 quantity 1 的 binder 绑定。
   dtDataLinear : Bool
-  -- `newtype` 声明：显式透明包装（表示是唯一运行时字段的类型别名）。
-  dtDataNewtype : Bool
-  -- record 字段表（名字 → 序号 → 外层字段类型）；普通 data 为空表。
-  dtDataFields : List DtFieldMeta
-  -- 该族是否由 `record` 声明。record 在 Core 仍带合成位置构造子
-  -- （服务 TMk/eval/codegen），但表示推断 / via-field / record 表示判定
-  -- 都按这个标记区分，不再靠 `dtDataFields` 非空猜（零字段 record 也有独立身份）。
-  dtDataIsRecord : Bool
+
+-- | 族的全部构造子（data 的多构造子、newtype 的单构造子、record 的合成位置构造子）。
+export dtDataCtors : DtData -> List DtCtor
+dtDataCtors d =
+  case d.dtDataShape of
+    DtDataVariants cs => cs
+    DtDataNewtype cs => cs
+    DtDataRecord _ c => [c]
+
+-- | `newtype` 声明：显式透明包装。
+export dtDataNewtype : DtData -> Bool
+dtDataNewtype d =
+  case d.dtDataShape of
+    DtDataNewtype _ => True
+    _ => False
+
+-- | record 字段表（名字 / 序号 / 外层字段类型）；非 record 为空表。
+export dtDataFields : DtData -> List DtFieldMeta
+dtDataFields d =
+  case d.dtDataShape of
+    DtDataRecord fields _ => fields
+    _ => []
+
+-- | 该族是否由 record 声明（零字段 record 也有独立身份）。
+export dtDataIsRecord : DtData -> Bool
+dtDataIsRecord d =
+  case d.dtDataShape of
+    DtDataRecord _ _ => True
+    _ => False
 
 -- 一个洞的目标。编号、位置、目标类型（level 形态）、绑定时上下文快照。
 -- `dtGoalName` 是洞的显示名（`_` = 匿名 → `""`；`?name` → `"?name"`）。
@@ -988,6 +1016,8 @@ refineValue refs fuel v =
       VApp f a => VApp (refineValue refs (fuel - 1) f) (refineValue refs (fuel - 1) a)
       VCase scrut alts => VCase (refineValue refs (fuel - 1) scrut) (map (refineAlt refs (fuel - 1)) alts)
       VProj base c tele i fi => refineProj refs (fuel - 1) (refineValue refs (fuel - 1) base) c tele i fi
+      VRecUpd base c tele idxs clo => VRecUpd (refineValue refs (fuel - 1) base) c tele idxs (refineClo refs (fuel - 1) clo)
+      VProjAt base offset fieldTy => VProjAt (refineValue refs (fuel - 1) base) (refineValue refs (fuel - 1) offset) fieldTy
       VIf c th el => VIf (refineValue refs (fuel - 1) c) (refineClo refs (fuel - 1) th) (refineClo refs (fuel - 1) el)
       VMeta m sp => VMeta m (map (refineValue refs (fuel - 1)) sp)
       VType _ => v

@@ -54,12 +54,14 @@
   参数化如 `PointR : Row -> Type` + `PointR r = { x : Int | r }`），按定义性相等完全展开，
   不产生名义身份或构造子。效应行缩写同样就是普通顶层 `Row` 定义（如 `io : Row` + `io = [...]`），
   在箭头行 / `[...]` 里按集合并展开。
-- **名义记录**：`newtype R where` + 缩进字段（字段语法）是名义身份，运行时是规范排序的
+- **名义记录**：`record R where` + 缩进字段（字段语法）是名义身份，运行时是规范排序的
   `Struct` 值，可使用记录构造、投影、更新与模式语法。声明参数支持旧式裸参数（隐式 `Type`）
-  与显式域 binder（如 `newtype Frame (slots : Nat) where`）；显式参数是擦除索引，字段类型
+  与显式域 binder（如 `record Frame (slots : Nat) where`）；显式参数是擦除索引，字段类型
   可引用它，构造、投影、更新与模式保持索引。字段类型还可引用更早声明的字段值（依赖字段）：
   投影类型按前序字段代入，更新时后续字段按新值重新检查；依赖字段的记录不能自动派生
   `Show` / `Eq` / `Ord` / `Hashable`（`Selectors` 仍可生成依赖签名）。
+- **透明包装**：`newtype X = C T` 只表示显式透明单字段包装（零成本去装箱，可写
+  `deriving via field`）；名义记录使用 `record`，`newtype` 不再承担记录字段语法。
 - **Sigma 依赖对**：Prelude 提供 `Sigma a b`（`a : Type`，`b : a -> Type`）与投影 `fst` / `snd`；
   专用语法 `(x : A) ** B` 是依赖对类型（等价于 `Sigma A (\x => B)`），`(x ** y)` 是值/模式构造。
   `p.fst` / `p.snd` 可用于 `Sigma` 投影；`**` 是保留语法符号。

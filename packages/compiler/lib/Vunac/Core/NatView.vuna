@@ -85,7 +85,6 @@ natTermGo fuel t =
           TPi _ _ _ _ _ _ => Nothing
           TLam _ _ _ _ _ => Nothing
           TApp _ _ _ _sp => Nothing
-          TMk _ _ => Nothing
           TCase _ _ => Nothing
           TProj _ _ _ _ _ => Nothing
           TProjAt _ _ _ => Nothing
@@ -95,7 +94,6 @@ natTermGo fuel t =
           TBool _ => Nothing
           TIf _ _ _ => Nothing
           TFloat _ => Nothing
-          TRecord _ _ => Nothing
 
 natTermArgs : Int -> String -> List (Term, Rig) -> Maybe Int
 natTermArgs fuel c args =

@@ -63,10 +63,9 @@ binderErasedOf b = b.irBinderErased
 --
 -- 遍历顺序、fresh 编号分配、分支与实参顺序必须稳定（门禁是逐字节一致）。
 --
--- **预算与 `if fuel <= 0` 守卫是终止性证书**：项 lowering 有非结构边（`TRecord`
--- 展开成应用脊、非 record 族的 `TProj` / `TRecUpd` 展开成 `case`、从应用脊 / 实参
--- 列表取子项），DT 的 SCT 只接受「结构下降或**带守卫的**递减 Int」；删掉守卫会让
--- 终止性检查直接失败。预算按项规模派生（`lowerBudgetFor size = 8 * size + 512`，
+-- **预算与 `if fuel <= 0` 守卫是终止性证书**：项 lowering 有非结构边（从应用脊 /
+-- 实参列表取子项、内建展开），DT 的 SCT 只接受「结构下降或**带守卫的**递减 Int」；
+-- 删掉守卫会让终止性检查直接失败。预算按项规模派生（`lowerBudgetFor size = 8 * size + 512`，
 -- 每个节点最多消耗几步），因此深层合法项不会误报 `IC_FuelExhausted (codegen)`。
 --
 -- binder 栈 `List IrBinder` 最近绑定在前；`IrVar` 直接携带 binder 身份（Lowering
@@ -112,15 +111,12 @@ lowerTermFuel fuel env st binders t =
       TLam name rig slot sp body => lowerLamFuel (fuel - 1) env st binders name rig slot sp body
       TApp f a rig sp => lowerAppFuel (fuel - 1) env st binders f a rig sp
       TCon c args => lowerConAppFuel (fuel - 1) env st binders c args
-      TMk c args => lowerConAppFuel (fuel - 1) env st binders c args
-      -- R4：record 类型应用展开回 `TGlobal` 应用脊（产物与改造前逐字节一致）。
-      TRecord name args => lowerTermFuel (fuel - 1) env st binders (recordTermAsAppIn (TGlobal name) args)
       TCase scrut alts => lowerCaseFuel (fuel - 1) env st binders scrut alts
       -- R4：record 族的更新/投影直接用 record 表示；非 record 仍按 case 形状展开。
       TRecUpd base c tele idxs body =>
         case HashMap.lookup c env.lwRecordFields of
           Just fields => lowerRecordUpdateFuel (fuel - 1) env st binders base c tele fields idxs body
-          Nothing => lowerTermFuel (fuel - 1) env st binders (TCase base [CaseAlt c (bindersOfPairs tele) body])
+          Nothing => icInternal "record update on non-record family ${c}"
       TProj base c tele i fi =>
         case HashMap.lookup c env.lwRecordFields of
           Just fields =>
@@ -142,7 +138,7 @@ lowerTermFuel fuel env st binders t =
                               )
                     )
               )
-          Nothing => lowerProjAsCaseFuel (fuel - 1) env st binders base c tele i fi
+          Nothing => icInternal "record projection on non-record family ${c}"
       TProjAt base offset fieldTy =>
         Vunac.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders base) (
             \pb =>
@@ -203,11 +199,6 @@ runtimePairGo seen (p :: rest) i =
 recordFieldNameAt : Int -> List (Int, String) -> Check String
 recordFieldNameAt i [] = icInternal "record field position out of range"
 recordFieldNameAt i ((n, label) :: rest) = if n == i then OkC label else recordFieldNameAt i rest
-
--- | 把 `TRecord name args` 展开成等价 `TApp` 链。
-recordTermAsAppIn : Term -> List (Term, Rig) -> Term
-recordTermAsAppIn t [] = t
-recordTermAsAppIn t ((a, rig) :: rest) = recordTermAsAppIn (TApp t a rig spanEmpty) rest
 
 -- | `finOfNatSucc k i` 的运行时形态：Fin 就是 int，值是 `min i k`（越界钳到上界）。
 -- 原地按构造子递归会让 `Vec.tabulate` 的下标构造退化成 O(n²)。
@@ -464,7 +455,6 @@ effResultTyOf t =
 headGlobalOf : Term -> Maybe String
 headGlobalOf (TGlobal g) = Just g
 headGlobalOf (TApp f _ _ _sp) = headGlobalOf f
-headGlobalOf (TRecord g _) = Just g
 headGlobalOf _ = Nothing
 
 -- lambda 链的 binder 表（外→内）：每个 binder 的注解按它自己的外层上下文解析。
@@ -628,7 +618,7 @@ effFieldAppIn env t =
             Nothing => Nothing
         _ => Nothing
 
--- 应用：先按构造子折叠（多维变体构造子是 tupled 的），再试内建内联 / `++` 展平 / 普通应用。
+-- 应用：构造子是饱和的 `TCon`，普通 `TApp` 不再折叠构造子；先试内建内联 / `++` 展平 / 普通应用。
 lowerAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
 lowerAppFuel fuel env st binders f a rig sp =
   if fuel <= 0 then
@@ -636,23 +626,20 @@ lowerAppFuel fuel env st binders f a rig sp =
   else if rigIsErased rig then
     lowerTermFuel (fuel - 1) env st binders f
   else
-    case flattenConApp (TApp f a rig sp) of
-      Just (c, args) => lowerConAppFuel (fuel - 1) env st binders c args
+    case effFieldAppIn env (TApp f a rig sp) of
+      Just fieldApp => lowerTermFuel (fuel - 1) env st binders fieldApp
       Nothing =>
-        case effFieldAppIn env (TApp f a rig sp) of
-          Just fieldApp => lowerTermFuel (fuel - 1) env st binders fieldApp
-          Nothing =>
-            case flattenConcatChainIn (TApp f a rig sp) of
-              Just parts =>
-                if listLength parts >= 3 then
-                  Vunac.Common.Check.bind (lowerTermsFuel (fuel - 1) env st binders parts) (
-                      \p =>
-                        case p of
-                          (texts, st2) => OkC (IrConcatMany texts, st2)
-                    )
-                else
-                  lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig sp) sp
-              Nothing => lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig sp) sp
+        case flattenConcatChainIn (TApp f a rig sp) of
+          Just parts =>
+            if listLength parts >= 3 then
+              Vunac.Common.Check.bind (lowerTermsFuel (fuel - 1) env st binders parts) (
+                  \p =>
+                    case p of
+                      (texts, st2) => OkC (IrConcatMany texts, st2)
+                )
+            else
+              lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig sp) sp
+          Nothing => lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig sp) sp
 
 lowerPlainAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Span -> Check (Ir, LwSt)
 lowerPlainAppFuel fuel env st binders t sp =
@@ -720,8 +707,17 @@ appTyFrom env binders f irF =
     Just p => Just p
     Nothing => appTyOfIr irF
 
+-- 构造子应用必须饱和成 `TCon`；残余 `TApp` 脊头是 `TCon` 说明精化期漏了 η 展开。
+appHeadIsCtor : Term -> Bool
+appHeadIsCtor (TCon _ _) = True
+appHeadIsCtor (TApp f _ _ _) = appHeadIsCtor f
+appHeadIsCtor _ = False
+
 lowerAppFallbackFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
 lowerAppFallbackFuel fuel env st binders f a _rig sp =
+  if appHeadIsCtor f then
+    icInternal "unsaturated constructor application in Core (constructor application must be saturated TCon)"
+  else
   if fuel <= 0 then
     icFuel "ir-lower"
   else
@@ -1591,26 +1587,6 @@ isUnboxedScrutTy : LwEnv -> Maybe IrTy -> Bool
 isUnboxedScrutTy env (Just (IrTyData family _)) = HashMap.member family env.lwUnboxed
 isUnboxedScrutTy _ _ = False
 
--- 非 record 族的投影按 `case` 形状展开（产物形状逐字节确定）。
-lowerProjAsCaseFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> String -> List (String, Rig) -> Int -> Int -> Check (Ir, LwSt)
-lowerProjAsCaseFuel fuel env st outer base c tele _i fi =
-  if fuel <= 0 then
-    icFuel "ir-lower"
-  else
-    let
-      n = listLength tele
-      srcIdx = n - 1 - fi
-    in case runtimeIndexInPairs srcIdx tele of
-      Just ridx => lowerTermFuel (fuel - 1) env st outer (TCase base [CaseAlt c (bindersOfPairs (projBindersIn tele 0)) (TVar (recordProjVarIn fi) ridx (Span "" 0 0 0 0 0 0))])
-      Nothing => icInternal "projection of an erased binder"
-
-recordProjVarIn : Int -> String
-recordProjVarIn i = "@vuna@record@proj${i}"
-
-projBindersIn : List (String, Rig) -> Int -> List (String, Rig)
-projBindersIn [] i = []
-projBindersIn (b :: rest) i = (recordProjVarIn i, secondOf b) :: projBindersIn rest (i + 1)
-
 -- ---------------------------------------------------------------
 -- record 更新
 -- ---------------------------------------------------------------
@@ -1653,7 +1629,6 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
               let
                 baseTy = annotRunTyOf env outer base
               in case body of
-                TMk _c2 args => lowerRecordUpdateArgsFuel (fuel - 1) env st1 (recordAltBindersIn tele outer) baseIr baseTy c fields idxs args
                 TCon _c2 args => lowerRecordUpdateArgsFuel (fuel - 1) env st1 (recordAltBindersIn tele outer) baseIr baseTy c fields idxs args
                 TVar _ _ _ => icInternal "record update body is not a constructor application"
                 TMeta _ => icInternal "record update body is not a constructor application"
@@ -1672,7 +1647,6 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
                 TBool _ => icInternal "record update body is not a constructor application"
                 TIf _ _ _ => icInternal "record update body is not a constructor application"
                 TFloat _ => icInternal "record update body is not a constructor application"
-                TRecord _ _ => icInternal "record update body is not a constructor application"
       )
 
 lowerRecordUpdateArgsFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Ir -> Maybe IrTy -> String -> List (Int, String) -> List Int -> List (Term, Rig) -> Check (Ir, LwSt)

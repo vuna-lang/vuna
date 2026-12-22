@@ -87,27 +87,28 @@ collectDerivings : List Decl -> List Decl -> Check (List Decl)
 collectDerivings all [] = OkC []
 collectDerivings all (d :: rest) =
   case d of
-    DData name params _kind ctors derivings viaField _dataKind _style _lin _ sp =>
-      if viaField then
-        collectDerivings all rest
-      else if length derivings == 0 then
-        collectDerivings all rest
-      else
-        Vunac.Common.Check.bind
-          (derivingsFor all name params ctors derivings sp)
-          (\insts => Vunac.Common.Check.bind (collectDerivings all rest) (\more => OkC (append insts more)))
-    -- record 不再降级成 DData，派生直接从字段表合成单构造子骨架。
-    DRecord name params fields derivings viaField _lin _ sp =>
-      if viaField then
-        collectDerivings all rest
-      else if length derivings == 0 then
-        collectDerivings all rest
-      else
-        Vunac.Common.Check.bind
-          (checkRecordDerivings fields derivings sp)
-          (\_ => Vunac.Common.Check.bind
-            (recordDerivingsFor all name params fields derivings sp)
-            (\insts => Vunac.Common.Check.bind (collectDerivings all rest) (\more => OkC (append insts more))))
+    DFamily name params _kind form derivings viaField _lin _ sp =>
+      case form of
+        FamilyVariants _ ctors _ =>
+          if viaField then
+            collectDerivings all rest
+          else if length derivings == 0 then
+            collectDerivings all rest
+          else
+            Vunac.Common.Check.bind
+              (derivingsFor all name (recordParamNames params) ctors derivings sp)
+              (\insts => Vunac.Common.Check.bind (collectDerivings all rest) (\more => OkC (append insts more)))
+        FamilyRecord fields =>
+          if viaField then
+            collectDerivings all rest
+          else if length derivings == 0 then
+            collectDerivings all rest
+          else
+            Vunac.Common.Check.bind
+              (checkRecordDerivings fields derivings sp)
+              (\_ => Vunac.Common.Check.bind
+                (recordDerivingsFor all name params fields derivings sp)
+                (\insts => Vunac.Common.Check.bind (collectDerivings all rest) (\more => OkC (append insts more))))
     DAxiom _ _ _ _ => collectDerivings all rest
     DSig _ _ _ _ => collectDerivings all rest
     DFun _ _ _ _ => collectDerivings all rest
@@ -264,7 +265,7 @@ deriveInstance all dname params ctxParams ctors tn sp =
 
 -- 字面量转换派生（FromString / FromInt / FromFloat）：只接受「一个构造子、一个字段、
 -- 字段声明类型就是对应内建类型」的包装类型。记录在 prepareDecls 已降级成单构造子
--- DData，因此这里同时接受手写 data 的箭头链（`EApp (EVar "->")`）与记录降级的 `EPi` 链。
+-- 单构造子族，因此这里同时接受手写 data 的箭头链（`EApp (EVar "->")`）与记录合成的 `EPi` 链。
 -- 生成 `instance C T where fromX sx = C sx`：不递归调用 class，因此没有自引用/终止性风险；
 -- 跨类型转换（如字段是 Email 而不是 String）需要手写 instance。
 -- | 字面量转换派生（`FromString`/`FromInt`/`FromFloat`）：要求「单构造子、单字段、

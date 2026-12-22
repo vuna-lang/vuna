@@ -122,8 +122,7 @@ declValueNames d =
     -- `effect` 的 sender 是值命名空间条目；op 族名与构造子不进值表。
     DEffect _ename _params ops _sp => map effOpName ops
     -- data / record / class 只登记在类型与构造子命名空间，不进值表。
-    DData _ _ _ _ _ _ _ _ _ _ _ => []
-    DRecord _ _ _ _ _ _ _ _ => []
+    DFamily _ _ _ _ _ _ _ _ _ => []
     DClass _ _ _ _ _ => []
 
 -- 值命名空间：DFun / 签名 / 实例名。
@@ -139,10 +138,10 @@ ctorCandsOf : List Decl -> List (String, String)
 ctorCandsOf [] = []
 ctorCandsOf (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      append (map (\c => (ctorName c, "${dname}.${ctorName c}")) ctors) (ctorCandsOf rest)
-    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
-      (dname, dname) :: ctorCandsOf rest
+    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+      case form of
+        FamilyVariants _ ctors _ => append (map (\c => (ctorName c, "${dname}.${ctorName c}")) ctors) (ctorCandsOf rest)
+        FamilyRecord _ => (dname, dname) :: ctorCandsOf rest
     DAxiom _ _ _ _ => ctorCandsOf rest
     DSig _ _ _ _ => ctorCandsOf rest
     DFun _ _ _ _ => ctorCandsOf rest
@@ -381,16 +380,18 @@ ctorTargetInDecls : String -> String -> String -> List Decl -> Maybe String
 ctorTargetInDecls mname famTarget base [] = Nothing
 ctorTargetInDecls mname famTarget base (d :: rest) =
   case d of
-    DData dname _params _kind ctors _derivings _viaField _dataKind _style _lin _ _sp =>
-      if mangle mname dname == famTarget then
-        if anyCtorNamed base ctors then Just (ctorCanonical mname dname base) else Nothing
-      else
-        ctorTargetInDecls mname famTarget base rest
-    DRecord dname _params _fields _derivings _viaField _lin _ _sp =>
-      if mangle mname dname == famTarget && dname == base then
-        Just (mangle mname dname)
-      else
-        ctorTargetInDecls mname famTarget base rest
+    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+      case form of
+        FamilyVariants _ ctors _ =>
+          if mangle mname dname == famTarget then
+            if anyCtorNamed base ctors then Just (ctorCanonical mname dname base) else Nothing
+          else
+            ctorTargetInDecls mname famTarget base rest
+        FamilyRecord _ =>
+          if mangle mname dname == famTarget && dname == base then
+            Just (mangle mname dname)
+          else
+            ctorTargetInDecls mname famTarget base rest
     DAxiom _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DSig _ _ _ _ => ctorTargetInDecls mname famTarget base rest
     DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
@@ -1575,27 +1576,42 @@ resolveCtorSpec modules label prefix ns imports dname (Ctor ctor ty arity r) =
 resolveDecl : List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDecl modules label prefix ns imports d =
   case d of
-    DData dname params kind ctors derivings viaField dataKind style lin mkind sp =>
-      Vunac.Common.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (\dn => Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports kind) (\kind2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveCtorSpec modules label prefix ns imports dname) ctors) (\ctors2 => Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveDataDeriving modules label prefix ns imports dname) derivings) (\ds2 => OkC (DData dn params kind2 ctors2 ds2 viaField dataKind style lin mkind sp)))))
-    DRecord dname params fields derivings viaField lin mkind sp =>
-      Vunac.Common.Check.bind
-        (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
-        (
-          \dn =>
-            Vunac.Common.Check.bind (resolveRecordParams modules label prefix ns imports [] params) (
-              \pp =>
-                case pp of
-                  (params2, boundParams) =>
-                    Vunac.Common.Check.bind (resolveRecordFields modules label prefix ns imports boundParams fields []) (
-                      \fields2 =>
-                        Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (
-                          \ds2 => OkC (DRecord dn params2 fields2 ds2 viaField lin mkind sp)
-                        )
-                    )
+    DFamily dname params kind form derivings viaField lin mkind sp =>
+      case form of
+        FamilyVariants dataKind ctors style =>
+          Vunac.Common.Check.bind
+            (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
+            (\dn =>
+              Vunac.Common.Check.bind (resolveTypeExpr resolveFuelBound modules label prefix ns imports kind) (
+                \kind2 =>
+                  Vunac.Common.Check.bind (resolveRecordParams modules label prefix ns imports [] params) (
+                    \pp => let params2 = firstOf pp in
+                      Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveCtorSpec modules label prefix ns imports dname) ctors) (
+                        \ctors2 =>
+                          Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveDataDeriving modules label prefix ns imports dname) derivings) (
+                            \ds2 => OkC (DFamily dn params2 kind2 (FamilyVariants dataKind ctors2 style) ds2 viaField lin mkind sp)
+                          )
+                      )
+                  )
+              )
             )
-        )
+        FamilyRecord fields =>
+          Vunac.Common.Check.bind
+            (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix dname))
+            (
+              \dn =>
+                Vunac.Common.Check.bind (resolveRecordParams modules label prefix ns imports [] params) (
+                  \pp =>
+                    case pp of
+                      (params2, boundParams) =>
+                        Vunac.Common.Check.bind (resolveRecordFields modules label prefix ns imports boundParams fields []) (
+                          \fields2 =>
+                            Vunac.Common.Check.bind (Vunac.Common.Check.traverse (resolveRecordDeriving modules label prefix ns imports) derivings) (
+                              \ds2 => OkC (DFamily dn params2 (EVar "Type" sp) (FamilyRecord fields2) ds2 viaField lin mkind sp)
+                            )
+                        )
+                )
+            )
     DClass tname params supers methods sp =>
       let
         bound = map classParamName params

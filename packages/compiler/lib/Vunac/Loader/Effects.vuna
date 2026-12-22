@@ -1,7 +1,7 @@
 -- | `effect` 声明展开：生成 op 族 `data` 与每个操作的 sender。
 --
 -- 展开发生在模块构造处（`Loader.Load.withSelectors`）：名字解析 / 精化看到的只有
--- 普通 `DData` / `DSig` / `DFun`；`DEffect` 不进入模块表。
+-- 普通 `DFamily` / `DSig` / `DFun`；`DEffect` 不进入模块表。
 --
 -- 结果索引族 `capitalize(effect) ++ "Op" : Type -> Type` 的构造子与 sender 按操作表逐一生成：
 -- `fun print : String -> Nat` → `Print : String -> ConsoleOp Nat` 与
@@ -86,7 +86,7 @@ handlerRecordDecl name params ops ref =
     resultBase = handlerResultParam params
     resultParam = resultBase ++ "__kind__" ++ opKindTagsGo ops
     fields = map (handlerField family resultParam) ops
-  in DRecord (effectHandlerName name) (append (map (\p => bareRecordParam p) params) [bareRecordParam resultParam]) fields [] False False Nothing r
+  in DFamily (effectHandlerName name) (append (map (\p => bareRecordParam p) params) [bareRecordParam resultParam]) (EVar "Type" r) (FamilyRecord fields) [] False False Nothing r
 
 -- | op kind 的紧凑编码（写进 handler 记录的 answer 类型参数名，供精化器交叉校验）。
 opKindTagsGo : List EffOp -> String
@@ -150,7 +150,7 @@ familyDecl name params ops ref =
     family = effectFamilyName name
     r = detachedNodeRef (nodeRefSpan ref)
     kind = mkArrow (EVar "Type" r) (EVar "Type" r) r
-  in DData family params kind (map (familyCtor family params) ops) [] False DataPlain DataFull False Nothing r
+  in DFamily family (map (\p => bareRecordParam p) params) kind (FamilyVariants DataPlain (map (familyCtor family params) ops) DataFull) [] False False Nothing r
 
 -- | 一条操作对应一个构造子：参数与结果类型沿用操作类型里的箭头链。
 familyCtor : String -> List String -> EffOp -> Ctor

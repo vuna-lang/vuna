@@ -23,3 +23,12 @@
   做闭行提升。移除条件：锚点升级到包含 #1514 的版本后，Base/Test/compiler 调用点改用统一
   箭头行与 effect 名，删除内建动作注入与旧组合子门面，并把零参箭头的内部表示并入 TPi。
   验收：`scripts/gate.sh local`、stage2 == stage3 与 smoke / `eff_*` 通过。
+
+## 0.1.0-alpha.24
+
+- **`record` 关键字与旧 `newtype ... where` 兼容**（#1527）：统一族声明已把名义记录收敛到
+  `DFamily.FamilyRecord`，`newtype` 只表示透明单字段包装；但 0.1.0-alpha.23 锚点不认识
+  `record` 关键字，因此 parser 暂时继续接受 `newtype Name ... where` 并映射到记录形态。
+  移除条件：锚点升级到包含 #1527 的版本后，把仓库源码中的 `newtype ... where` 迁成
+  `record ... where`，删除 parser 的旧分支与对应 `-- BOOTSTRAP-TODO`。验收：
+  `scripts/gate.sh local`、stage2 == stage3 与 record / tuple smoke 通过。

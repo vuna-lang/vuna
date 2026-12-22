@@ -324,9 +324,7 @@ annotTyOfFuel fuel dflt env binders t =
             case head of
               TGlobal g => annotHeadTy (fuel - 1) dflt env binders g args
               _ => dflt
-      TRecord g args => annotHeadTy (fuel - 1) dflt env binders g (map firstOf args)
       TCon c args => annotConTy (fuel - 1) dflt env c args
-      TMk c args => annotConTy (fuel - 1) dflt env c args
       TInt _ => Just IrTyInt
       TNat _ => Just IrTyInt
       TStr _ => Just IrTyStr
@@ -382,13 +380,12 @@ binderTyAtIn i [] = Nothing
 binderTyAtIn i (b :: rest) =
   if i <= 0 then if b.irBinderErased then Nothing else b.irBinderTy else binderTyAtIn (i - 1) rest
 
--- 应用脊展平（类型项：`TRecord` 等价于它的 `TGlobal` 应用脊）。
+-- 应用脊展平（类型项）。
 flattenAnnotApp : Term -> (Term, List Term)
 flattenAnnotApp t = flattenAnnotAppGo t []
 
 flattenAnnotAppGo : Term -> List Term -> (Term, List Term)
 flattenAnnotAppGo (TApp f a _ _sp) acc = flattenAnnotAppGo f (a :: acc)
-flattenAnnotAppGo (TRecord name args) acc = (TGlobal name, append (map firstOf args) acc)
 flattenAnnotAppGo t acc = (t, acc)
 
 annotHeadTy : Int -> Maybe IrTy -> LwEnv -> List IrBinder -> String -> List Term -> Maybe IrTy
@@ -645,13 +642,12 @@ annotGlobalTy env binders g =
       Just ty => Just $ renderPiTy [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 $ eval [] ty
       Nothing => annotTyOf env binders (TGlobal g)
 
--- 应用脊展平（保留每个实参的 rig；`TRecord` 等价于它的 `TGlobal` 应用脊）。
+-- 应用脊展平（保留每个实参的 rig）。
 flattenAnnotAppRig : Term -> (Term, List (Term, Rig))
 flattenAnnotAppRig t = flattenAnnotAppRigGo t []
 
 flattenAnnotAppRigGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
 flattenAnnotAppRigGo (TApp f a rig _sp) acc = flattenAnnotAppRigGo f ((a, rig) :: acc)
-flattenAnnotAppRigGo (TRecord name args) acc = (TGlobal name, append args acc)
 flattenAnnotAppRigGo t acc = (t, acc)
 
 countRuntimeArgs : List (Term, Rig) -> Int
@@ -664,12 +660,11 @@ countRuntimeArgs ((_, rig) :: rest) =
 -- ---------------------------------------------------------------
 --
 -- 剥掉 `TPi` 前缀层、只数非擦除 binder，并要求最终的头是 Action 族
--- （`TGlobal` / `TRecord` 或其应用）。不是动作返回则 `Nothing`。
+-- （`TGlobal` 应用脊）。不是动作返回则 `Nothing`。
 -- 判据读的是 Core 的项形状，所以只能在 Lowering 里。
 effArityHeadTy : Term -> Bool
 effArityHeadTy (TGlobal g) = g == actionTypeName
 effArityHeadTy (TApp f _ _ _sp) = effArityHeadTy f
-effArityHeadTy (TRecord g _) = g == actionTypeName
 effArityHeadTy _ = False
 
 rowTermIsEmpty : Term -> Bool
