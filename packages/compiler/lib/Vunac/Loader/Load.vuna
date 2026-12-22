@@ -1074,26 +1074,6 @@ entryScopeOf pkg path =
   else
     name
 
--- | 包入口精化的额外根：本包 `[export].modules`（减去本次入口模块自身）。
---
--- 只在**包入口加载**时生效（`packageScope`）：`[export]` 是**包级**承诺，单文件 / LSP
--- 路径不算一次包加载，不该把导出面拉进来。
---
--- 单独列成额外根，而不是要求入口 import 覆盖：写侧完整性按导出面判
--- （`Compile.exportedOwnOf`），否则入口闭包一旦漏掉某个导出模块就不写接口、再补一遍
--- lib check（同一份源码精化两遍）。合成 import 不带 span，与自动注入的 Prelude 同口径。
-packageExportRoots : PackageContext -> Bool -> String -> List Import
-packageExportRoots ctx packageScope entryModule =
-  if not packageScope || entryModule == "" then
-    []
-  else
-    case contextPackageOf ctx of
-      Nothing => []
-      Just pkg =>
-        case packageExports pkg of
-          Nothing => []
-          Just names => map (\n => Import n False Nothing noNodeRef) (filter (\n => n /= entryModule) names)
-
 -- | 预置模块（来自依赖接口）的 import 也要进入加载队列。
 --
 -- `loadAll` 命中已加载模块会直接返回，不会展开它的 import；预置模块因此不能只放进
@@ -1131,57 +1111,47 @@ rootExportsOf ctx =
     Nothing => Nothing
     Just pkg => packageExports pkg
 
--- | 入口闭包的模块加载：先入口自己的 import（+ 自动注入的 Prelude），再本包导出面。
--- 导出面按 **lib 语义**加载（`allowApp=False`）：库模块不能因为「被导出」而看到 `apps/`。
--- 与入口 import 重叠的模块在第一遍已命中，`loadAll` 不重复加载也不改变顺序。
--- `includeExports=False` 用于 `check --app`：显式只要入口面，不把 `[export]` 库模块拉进来。
-loadEntryClosure : {r : Row} -> PackageContext -> RootSet -> String -> Bool -> Bool -> List Module -> List Import -> List Import -> Bool ->{FsOp | r} (Check (List Module))
-loadEntryClosure ctx rset entryModule packageScope allowApp preloaded imports implicit includeExports =
-  let
-    modulesR =
-      loadAll
-        loaderFuel
-        rset
-        (contextPackageName ctx)
-        allowApp
-        preloaded
-        []
-        (append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded)
-  in case modulesR of
-      ErrC e => pure (ErrC e)
-      OkC modules => if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules [] (packageExportRoots ctx packageScope entryModule) else pure (OkC modules)
+-- | 入口闭包的模块加载：只展开入口自己的 import（+ 自动注入的 Prelude）。
+-- 入口闭包不因 `[export]` 额外拉入库模块；包检查由调用方选择显式目标。
+loadEntryClosure : {r : Row} -> PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import ->{FsOp | r} (Check (List Module))
+loadEntryClosure ctx rset entryModule allowApp preloaded imports implicit =
+  loadAll
+    loaderFuel
+    rset
+    (contextPackageName ctx)
+    allowApp
+    preloaded
+    []
+    (append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded)
 
 -- 接口模式加载。`preloaded` 是依赖包里**已解析**的模块（来自模块接口），
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
 -- 仍按源码加载；模块表的顺序约定与 `loadAll` 一致（新加载模块前插，dependents-first），
 -- 所以调用方应把 `preloaded` 按 reverse(topo) 传入。
 export loadProjectWithPreloaded : {r : Row} -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
-loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode True ctx entry preloaded
+loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode ctx entry preloaded
 
--- | 同上，但不把本包 `[export].modules` 作为额外根（`check --app` 用）。
+-- | 兼容入口：入口闭包本就不额外拉入导出面，与 `loadProjectWithPreloaded` 同义。
 export loadProjectWithPreloadedNoExports : {r : Row} -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
-loadProjectWithPreloadedNoExports ctx entry preloaded =
-  loadProjectWithPreloadedMode False ctx entry preloaded
+loadProjectWithPreloadedNoExports ctx entry preloaded = loadProjectWithPreloadedMode ctx entry preloaded
 
--- | 入口加载请求：入口文件路径 + 入口模块名（空串 = 匿名入口）+ 是否包入口
--- （包入口把本包 `[export].modules` 并入额外根）。
+-- | 入口加载请求：入口文件路径 + 入口模块名（空串 = 匿名入口）。
 newtype EntryLoad where
   elPath : String
   elModule : String
-  elPackageScope : Bool
 
 -- | 从上下文里的模块根推出入口的模块身份：路径落在某个根里就是该根的模块
 -- （`apps/` → `Apps.*`、`lib/` → 裸名）；不在任何根里 = 匿名入口（ad-hoc 单文件）。
 entryLoadOf : PackageContext -> String -> EntryLoad
 entryLoadOf ctx path =
   case moduleNameOfPathIn (contextScanRoots ctx) path of
-    Just (name, root) => EntryLoad path name (isAppRoot root)
-    Nothing => EntryLoad path "" False
+    Just (name, _root) => EntryLoad path name
+    Nothing => EntryLoad path ""
 
 -- | 入口模块的干净接口已在 `preloaded` 里：入口源码不 parse / 不 resolve，
 -- 从接口预置模块与它的 import 边恢复模块图。
-loadCleanEntryProject : {r : Row} -> Bool -> PackageContext -> EntryLoad -> List Module -> Module ->{FsOp | r} (Check Project)
-loadCleanEntryProject includeExports ctx req preloaded entryM =
+loadCleanEntryProject : {r : Row} -> PackageContext -> EntryLoad -> List Module -> Module ->{FsOp | r} (Check Project)
+loadCleanEntryProject ctx req preloaded entryM =
   let
     entryModule = moduleNameOf entryM
     pkg = contextPackageName ctx
@@ -1191,33 +1161,22 @@ loadCleanEntryProject includeExports ctx req preloaded entryM =
     modulesR = loadAllCore loaderFuel rset pkg True preloaded [entryModule] imports
   in case modulesR of
       ErrC e => pure (ErrC e)
-      OkC modules1 =>
-        let
-          exportsR = if includeExports then loadAllCore loaderFuel rset pkg False modules1 [] (packageExportRoots ctx req.elPackageScope entryModule) else (OkC modules1)
-        in (
-              case exportsR of
-                ErrC e => ErrC e
-                OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules pkg [] [] (entryScopeOf pkg req.elPath) entryModule (Just (entryMainOf entryModule)) emptyFixityFacts)
-            )
+      OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules pkg [] [] (entryScopeOf pkg req.elPath) entryModule (Just (entryMainOf entryModule)) emptyFixityFacts)
 
-loadProjectWithPreloadedMode : {r : Row} -> Bool -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
-loadProjectWithPreloadedMode includeExports ctx entry preloaded =
-  loadProjectWithPreloadedModeGo includeExports ctx entry preloaded
-
-loadProjectWithPreloadedModeGo : {r : Row} -> Bool -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
-loadProjectWithPreloadedModeGo includeExports ctx entry preloaded =
+loadProjectWithPreloadedMode : {r : Row} -> PackageContext -> String -> List Module ->{FsOp | r} (Check Project)
+loadProjectWithPreloadedMode ctx entry preloaded =
   let
     req = entryLoadOf ctx entry
   in case (if req.elModule == "" then Nothing else findModule preloaded req.elModule) of
     Just m =>
       if modulePackageOf m == contextPackageName ctx then
-        loadCleanEntryProject includeExports ctx req preloaded m
+        loadCleanEntryProject ctx req preloaded m
       else
-        loadProjectFromEntrySource includeExports ctx req preloaded
-    Nothing => loadProjectFromEntrySource includeExports ctx req preloaded
+        loadProjectFromEntrySource ctx req preloaded
+    Nothing => loadProjectFromEntrySource ctx req preloaded
 
-loadProjectFromEntrySource : {r : Row} -> Bool -> PackageContext -> EntryLoad -> List Module ->{FsOp | r} (Check Project)
-loadProjectFromEntrySource includeExports ctx req preloaded =
+loadProjectFromEntrySource : {r : Row} -> PackageContext -> EntryLoad -> List Module ->{FsOp | r} (Check Project)
+loadProjectFromEntrySource ctx req preloaded =
   let
     exists = fsFileExists req.elPath
   in if exists then
@@ -1246,7 +1205,7 @@ loadProjectFromEntrySource includeExports ctx req preloaded =
                       OkC implicit =>
                         if entryModule == "" then
                           let
-                            modulesR = loadEntryClosure ctx rset "" False (allowSelfAppOf ctx req.elPath) preloaded imports implicit includeExports
+                            modulesR = loadEntryClosure ctx rset "" (allowSelfAppOf ctx req.elPath) preloaded imports implicit
                           in (
                                 case modulesR of
                                   ErrC e => ErrC e
@@ -1265,30 +1224,30 @@ loadProjectFromEntrySource includeExports ctx req preloaded =
                                 modulesR = loadAllCore loaderFuel rset (contextPackageName ctx) (allowSelfAppOf ctx req.elPath) (prelim :: preloaded) [entryModule] $ append imports $ append implicit $ preloadedImports (rootExportsOf ctx) (contextPackageName ctx) entryModule preloaded
                               in case modulesR of
                                   ErrC e => pure (ErrC e)
-                                  OkC modules1 =>
+                                  OkC modules =>
                                     let
-                                      exportsR = if includeExports then loadAllCore loaderFuel rset (contextPackageName ctx) False modules1 [] (packageExportRoots ctx req.elPackageScope entryModule) else (OkC modules1)
-                                    in case exportsR of
-                                        ErrC e => pure (ErrC e)
-                                        OkC modules =>
-                                          let
-                                            imports2 = normalizeImports modules imports
-                                          in case entryModuleOfSource (contextPackageName ctx) entryModule modules imports2 implicit sf surface of
-                                            ErrC e => pure (ErrC e)
-                                            OkC entryM => pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] [] (replaceModule entryM modules) (contextPackageName ctx) [] [] (entryScopeOf (contextPackageName ctx) req.elPath) entryModule (Just (entryMainOf entryModule)) surface
+                                      imports2 = normalizeImports modules imports
+                                    in case entryModuleOfSource (contextPackageName ctx) entryModule modules imports2 implicit sf surface of
+                                      ErrC e => pure (ErrC e)
+                                      OkC entryM => pure $ withLayerCheck (contextAllRoots ctx) $ Project [] [] [] (replaceModule entryM modules) (contextPackageName ctx) [] [] (entryScopeOf (contextPackageName ctx) req.elPath) entryModule (Just (entryMainOf entryModule)) surface
     else
       pure (ldErr1 (EntryFileNotFound req.elPath) req.elPath)
 
--- 库包入口：不带 apps/Main.vuna 的包，以 [export].modules 作为根模块集合。
+-- 模块集合入口：按显式模块名加载闭包；允许的可见根由上下文决定。
 export loadProjectModules : {r : Row} -> PackageContext -> List String ->{FsOp | r} (Check Project)
 loadProjectModules ctx names = loadProjectModulesWithPreloaded ctx names []
 
 export loadProjectModulesWithPreloaded : {r : Row} -> PackageContext -> List String -> List Module ->{FsOp | r} (Check Project)
 loadProjectModulesWithPreloaded ctx names preloaded =
-  loadProjectModulesWithPreloadedGo ctx names preloaded
+  loadProjectModulesWithPreloadedMode (contextIsTest ctx) ctx names preloaded
 
-loadProjectModulesWithPreloadedGo : {r : Row} -> PackageContext -> List String -> List Module ->{FsOp | r} (Check Project)
-loadProjectModulesWithPreloadedGo ctx names preloaded =
+-- | 入口目录（`apps/`）模块集合：允许加载本包 app 根。
+export loadProjectAppModulesWithPreloaded : {r : Row} -> PackageContext -> List String -> List Module ->{FsOp | r} (Check Project)
+loadProjectAppModulesWithPreloaded ctx names preloaded =
+  loadProjectModulesWithPreloadedMode True ctx names preloaded
+
+loadProjectModulesWithPreloadedMode : {r : Row} -> Bool -> PackageContext -> List String -> List Module ->{FsOp | r} (Check Project)
+loadProjectModulesWithPreloadedMode allowApp ctx names preloaded =
   let
     entryImports = map (\n => Import n False Nothing noNodeRef) names
     rset = rootSetFor ctx
@@ -1298,7 +1257,7 @@ loadProjectModulesWithPreloadedGo ctx names preloaded =
         loaderFuel
         rset
         (contextPackageName ctx)
-        (contextIsTest ctx)
+        allowApp
         preloaded
         []
         (append entryImports (preloadedImports (rootExportsOf ctx) (contextPackageName ctx) "" preloaded))
