@@ -982,7 +982,7 @@ export interpMethodName : String
 interpMethodName = langItemText LiInterpMethodName
 
 -- | 字面量转换：`FromString` class 的 canonical 名（checking 位置的字符串字面量按
--- 期望类型降级时用；声明在 base 的 `Base.Class.FromString`）。
+-- 期望类型降级时用；声明在 base 的 `Prelude.FromString`）。
 export fromStringTypeName : String
 fromStringTypeName = langItemText LiFromStringTypeName
 
@@ -990,7 +990,7 @@ fromStringTypeName = langItemText LiFromStringTypeName
 export fromStringMethodName : String
 fromStringMethodName = langItemText LiFromStringMethodName
 
--- | 字面量转换：`FromInt` class 的 canonical 名（声明在 base 的 `Base.Class.FromInt`）。
+-- | 字面量转换：`FromInt` class 的 canonical 名（声明在 base 的 `Prelude.FromInt`）。
 export fromIntTypeName : String
 fromIntTypeName = langItemText LiFromIntTypeName
 
@@ -1030,7 +1030,7 @@ baseIntrinsics : List Intrinsic
 -- `Base.Effect.Clock` 与工具链的 sleep 都直接使用它。
 -- 语言级调试构造（不经过宿主层；assert/todo 由 Resolve 在 release 构建拒绝）。
 -- `+ - * /` 只作为 codegen / interp 的映射目标（源码里的 `+` 等由 Loader
--- 换成 `Base.Class.Num` 的方法别名，精化期再特化回这四个内建），因此不再对用户源码可见。
+-- 换成 `Prelude.Num` 的方法别名，精化期再特化回这四个内建），因此不再对用户源码可见。
 -- 位运算（可见：库与编译器直接用；语义见 `IntrinsicOp` 的注释与 primitives.md）。
 baseIntrinsics =
   [

@@ -925,7 +925,7 @@ isCmpMethod ec name =
     Just _ => True
     Nothing => False
 
--- | 把 `Base.Class.Num` 的方法投影映射回规范运算符名（`+` / `-` / `*` / `/`）；不是 Num 方法时返回 `Nothing`。
+-- | 把 `Prelude.Num` 的方法投影映射回规范运算符名（`+` / `-` / `*` / `/`）；不是 Num 方法时返回 `Nothing`。
 export numMethodOpName : Ec -> String -> Maybe String
 numMethodOpName ec name =
   case builtinOpOf ec numClassName name numMethodOps of
