@@ -784,16 +784,23 @@ lookupClause fam ctor (c :: rest) =
 newtype PerformArgs where
   paKey : Ir
   paOp : Ir
+  paTrail : List Ir
 
+-- | 识别 perform 原语的运行时实参前缀，并保留其后的尾随应用（动作 thunk 的强制
+-- 求值 `... ()` 等）。运行时前缀只含擦除后的实参：默认/带 tag 实例都按
+-- key、keyId、op 排列；`sendEffect` 与旧的 `performEffectLabel` 没有 keyId。
 performArgsOf : String -> List Ir -> Maybe PerformArgs
 performArgsOf name args =
-  if name == "Base.Effect.Kernel.performEffectLabel" || name == "Base.Effect.Kernel.performEffect" || name == "Base.Effect.Kernel.sendEffect" then
+  if name == "Base.Effect.Kernel.performEffect"
+    || name == "Base.Effect.Kernel.performEffectTagged"
+    || name == "Base.Effect.Kernel.sendEffectId" then
     case args of
-      k :: o :: [] => Just (PerformArgs k o)
+      k :: _id :: o :: trail => Just (PerformArgs k o trail)
       _ => Nothing
-  else if name == "Base.Effect.Kernel.sendEffectId" then
+  else if name == "Base.Effect.Kernel.sendEffect"
+    || name == "Base.Effect.Kernel.performEffectLabel" then
     case args of
-      k :: _id :: o :: [] => Just (PerformArgs k o)
+      k :: o :: trail => Just (PerformArgs k o trail)
       _ => Nothing
   else
     Nothing
@@ -855,7 +862,9 @@ rewritePerforms plan fuel e =
                     case stripWrap pa.paKey of
                       IrStr s =>
                         if s == plan.hpKey then
-                          rewriteOnePerform plan pa.paOp
+                          case rewriteOnePerform plan pa.paOp of
+                            Nothing => Nothing
+                            Just rw => Just (applyAllIr rw pa.paTrail)
                         else
                           rewriteAppArgs plan (fuel - 1) head args
                       _ => Nothing
@@ -1036,7 +1045,11 @@ mentionsHandledPerform key fuel e =
             case performArgsOf name args of
               Just pa =>
                 case stripWrap pa.paKey of
-                  IrStr s => s == key
+                  IrStr s =>
+                    if s == key then
+                      True
+                    else
+                      anyMentionsHandled key (fuel - 1) (pa.paOp :: pa.paTrail)
                   _ => True
               Nothing => anyMentionsHandled key (fuel - 1) args
           _ => anyMentionsHandled key (fuel - 1) (head :: args)
@@ -2268,34 +2281,19 @@ newtype HandlerCall where
   hcComp : Ir
   hcRet : Ir
   hcOpH : Ir
+  hcTrail : List Ir
 
 handlerCallOf : String -> List Ir -> Maybe HandlerCall
 handlerCallOf name args =
-  if name == "Base.Effect.Kernel.handleWithAtLabel"
-    || name == "Base.Effect.Kernel.handleWithLabel"
-    || name == "Base.Effect.Kernel.handleWithAtTagged"
-    || name == "Base.Effect.Kernel.handleWithTagged" then
+  if name == "Base.Effect.Kernel.handleEffect"
+    || name == "Base.Effect.Kernel.handleEffectTagged" then
     case args of
-      key :: comp :: ret :: opH :: [] => Just (HandlerCall key comp ret opH)
+      key :: _kid :: comp :: ret :: opH :: trail => Just (HandlerCall key comp ret opH trail)
       _ => Nothing
-  else if name == "Base.Effect.Kernel.handleWithAtLabelId"
-    || name == "Base.Effect.Kernel.handleWithLabelId"
-    || name == "Base.Effect.Kernel.handleWithAtTaggedId"
-    || name == "Base.Effect.Kernel.handleWithTaggedId" then
+  else if name == "Base.Effect.Kernel.handleEffectRaw"
+    || name == "Base.Effect.Kernel.handleEffectAtId" then
     case args of
-      key :: _kid :: comp :: ret :: opH :: [] => Just (HandlerCall key comp ret opH)
-      _ => Nothing
-  else if name == "Base.Effect.Kernel.handleEffectAtId"
-    || name == "Base.Effect.Kernel.handleEffectId"
-    || name == "Base.Effect.Kernel.handleEffectLinId" then
-    case args of
-      key :: _kid :: ret :: opH :: comp :: [] => Just (HandlerCall key comp ret opH)
-      _ => Nothing
-  else if name == "Base.Effect.Kernel.handleEffectAt"
-    || name == "Base.Effect.Kernel.handleEffect"
-    || name == "Base.Effect.Kernel.handleEffectLin" then
-    case args of
-      key :: ret :: opH :: comp :: [] => Just (HandlerCall key comp ret opH)
+      key :: _kid :: ret :: opH :: comp :: trail => Just (HandlerCall key comp ret opH trail)
       _ => Nothing
   else
     Nothing
@@ -2622,10 +2620,16 @@ trySpecializeHandler ctx used e =
   in case head of
     IrGlobal name =>
       case handlerCallOf name args of
-        Just hc => tryBindHandler ctx used hc
+        Just hc =>
+          case tryBindHandler ctx used hc of
+            Nothing => Nothing
+            Just sp => Just (Specialized (applyAllIr sp.spIr hc.hcTrail) sp.spClones)
         Nothing =>
           case expandWrapperCall ctx 4 name args of
-            Just hc => tryBindHandler ctx used hc
+            Just hc =>
+              case tryBindHandler ctx used hc of
+                Nothing => Nothing
+                Just sp => Just (Specialized (applyAllIr sp.spIr hc.hcTrail) sp.spClones)
             Nothing => Nothing
     _ => Nothing
 

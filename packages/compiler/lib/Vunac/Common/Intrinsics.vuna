@@ -200,9 +200,9 @@ isBuiltinTypeHead name = isTypeConstructorName name || memName name builtinFamil
 export data HostClass(..) : Type where
   -- | 只能由 entry 预装 `runXHost`、走库机器（默认路径）。
   HostHandled : HostClass
-  -- | 另有直连路径：`sendEffect key … op` 改写成 `runMain (opH op pureK)`（同步宿主叶子）。
+  -- | 另有直连路径：`performEffect …` 改写成 `runMain (opH op pureK)`（同步宿主叶子）。
   HostDirect : String -> String -> HostClass
-  -- | 另有直连收口：`sendEffect key … op` 改写成「打印 `text op` 后 exit 1」，不恢复续延。
+  -- | 另有直连收口：`performEffect …` 改写成「打印 `text op` 后 exit 1」，不恢复续延。
   HostAbort : String -> String -> HostClass
 
 -- | 内建宿主效应：标签全名 → entry 预装的 handler + 直连分类。
@@ -377,7 +377,7 @@ hostClassOfRest name (e :: rest) =
   else
     hostClassOfRest name rest
 
--- | `sendEffect` 的 key → 直连方式（`HostDirect` / `HostAbort` 都带 key；正常与失败收口
+-- | `performEffect` 的 key → 直连方式（`HostDirect` / `HostAbort` 都带 key；正常与失败收口
 --   两列都查）。
 export hostClassOfSendKey : String -> Maybe HostClass
 hostClassOfSendKey key = hostClassOfSendKeyRest key builtinEffects
@@ -455,29 +455,25 @@ pickHostSupport : String -> HostSupport -> String
 pickHostSupport "native" s = s.hsNative
 pickHostSupport _ s = "none"
 
--- | `sendEffect` 的两种名字：源码包装形与显式传 id 的 `*Id` 形；后端的静态
--- 直连改写必须同时认（`isSendEffectName`）。
-export effSendEffectName : String
-effSendEffectName = langItemText LiActionSendEffectName
-
-export effSendEffectIdName : String
-effSendEffectIdName = langItemText LiActionSendEffectIdName
-
--- | 是否是 `sendEffect` 入口（两种名字）。
-export isSendEffectName : String -> Bool
-isSendEffectName name = name == effSendEffectName || name == effSendEffectIdName
-
--- | `perform` 降级的目标：`Base.Effect.Kernel.performEffect`。
+-- | 默认实例 `perform` 降级目标：`Base.Effect.Kernel.performEffect`。
 export effPerformEffectName : String
 effPerformEffectName = langItemText LiActionPerformEffectName
-
--- | `perform` 的无实例名降级目标：`Base.Effect.Kernel.performEffectLabel`。
-export effPerformEffectLabelName : String
-effPerformEffectLabelName = langItemText LiActionPerformEffectLabelName
 
 -- | 带实例 tag 的 `perform` 降级目标：`Base.Effect.Kernel.performEffectTagged`。
 export effPerformEffectTaggedName : String
 effPerformEffectTaggedName = langItemText LiActionPerformEffectTaggedName
+
+-- | 默认实例类型化 `handle` 语法降级目标：`Base.Effect.Kernel.handleEffect`。
+export effHandleEffectName : String
+effHandleEffectName = langItemText LiActionHandleEffectName
+
+-- | 带实例 tag 的类型化 `handle` 降级目标：`Base.Effect.Kernel.handleEffectTagged`。
+export effHandleEffectTaggedName : String
+effHandleEffectTaggedName = langItemText LiActionHandleEffectTaggedName
+
+-- | 库级通用 handler 原语：`Base.Effect.Kernel.handleEffectRaw`（opH 类型不被签名约束）。
+export effHandleEffectRawName : String
+effHandleEffectRawName = langItemText LiActionHandleEffectRawName
 
 -- | 带实例 tag 的行条目类型：`Base.Effect.Kernel.EffTagged`。
 export effTaggedName : String
@@ -486,30 +482,6 @@ effTaggedName = langItemText LiActionTaggedName
 -- | handle 的效应签名包装：`Base.Effect.Kernel.sigFn`。
 export effSigFnName : String
 effSigFnName = langItemText LiActionSigFnName
-
--- | handle 降级的目标（rowRestrict 版）：`Base.Effect.Kernel.handleWith`。
-export effHandleWithName : String
-effHandleWithName = langItemText LiActionHandleWithName
-
--- | handle 降级的目标（行首条目版）：`Base.Effect.Kernel.handleWithAt`。
-export effHandleWithAtName : String
-effHandleWithAtName = langItemText LiActionHandleWithAtName
-
--- | 无实例名的 rowRestrict 版降级目标：`Base.Effect.Kernel.handleWithLabel`。
-export effHandleWithLabelName : String
-effHandleWithLabelName = langItemText LiActionHandleWithLabelName
-
--- | 无实例名的行首版本：`Base.Effect.Kernel.handleWithAtLabel`。
-export effHandleWithAtLabelName : String
-effHandleWithAtLabelName = langItemText LiActionHandleWithAtLabelName
-
--- | 带实例 tag 的 rowRestrict 版降级目标：`Base.Effect.Kernel.handleWithTagged`。
-export effHandleWithTaggedName : String
-effHandleWithTaggedName = langItemText LiActionHandleWithTaggedName
-
--- | 带实例 tag 的行首版本：`Base.Effect.Kernel.handleWithAtTagged`。
-export effHandleWithAtTaggedName : String
-effHandleWithAtTaggedName = langItemText LiActionHandleWithAtTaggedName
 
 -- | 表现层 cast：精化器在「运行时位置出现不可命名的擦除依赖类型」时插入
 -- （见 docs/reference/language/effects.md §5/§6）。隐藏 intrinsic：只供精化器引用，

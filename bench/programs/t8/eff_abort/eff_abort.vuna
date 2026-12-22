@@ -23,8 +23,7 @@ abortOnce counter k =
           bracket (pure 0) (\_ => bump counter 0) (
               \_ =>
                 do
-                  -- bracket 的三个动作共享一行；use 里的闭行提升到与 release 相同的行。
-                  _ <- weaken (throwExn "x")
+                  _ <- throwExn "x"
                   pure k
             )
         )
