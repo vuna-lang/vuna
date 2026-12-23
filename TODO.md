@@ -8,3 +8,7 @@
 
 - 删除旧锚点契约兼容导出：`Base.Effect.Fs.runFsErrorHost` / `Base.Effect.Process.runProcessErrorHost` 旧失败收口名（改为新的默认 handler 契约名后删除；需要新锚点）；并迁移 `Base.Effect.Fs.runFsIn` 调用方。验收：`rg` 无旧名，`scripts/gate.sh local` 通过。
 - 把 `io` 原语实现层移入 Prelude 并删除 `Base.Effect.Io` 与 `Base.Effect.HostOutcome` 过渡类型位置（需要新锚点能解析 Prelude 内 `HostResult` 契约）。验收：Prelude 持有全部宿主原语声明，Base 不再导出原语实现模块。
+
+## 0.1.0-alpha.34 之后
+
+- 把 Base 默认 handler 与 smoke 的 handler 子句改为小写操作名写法，并删除旧的“构造子名作子句头”拼写（需要锚点支持小写子句头）；同时把用户 `effect` 声明不再需要 `import Base.Effect.Kernel` 作为正式保证。验收：`rg` 无旧大写子句头，`scripts/gate.sh local` 与最小用户效应包构建运行通过。
