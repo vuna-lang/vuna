@@ -252,13 +252,17 @@ lowerGlobalRef env name =
 
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
 -- 返回动作的内建包成 thunk λ；其余按值引用。
--- 内建动作签名 → IR 行：纯动作为空行，宿主动作为 HostOp，行多态原语保留开尾。
+intrinsicRowOf : BuiltinRow -> IrRow
+intrinsicRowOf (BRowVar r) = irRowOpen r
+intrinsicRowOf (BRowLabel g) = irRowSingle g
+
+-- 内建动作签名 → IR 行：纯动作为空行，带行动作取行引用，行多态原语保留开尾。
 intrinsicActionRow : LangNames -> BuiltinTy -> IrRow
 intrinsicActionRow _ (IAction _) = emptyIrRow
-intrinsicActionRow ln (IActionHost _) = irRowSingle (effHostOpName ln)
-intrinsicActionRow _ (IActionRow r _) = irRowOpen r
+intrinsicActionRow _ (IEffAction row _) = intrinsicRowOf row
 intrinsicActionRow ln (IFun _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IFun1 _ cod) = intrinsicActionRow ln cod
+intrinsicActionRow ln (IFunEff _ _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IPi _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IPiRow _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow _ _ = opaqueIrRow
@@ -1932,7 +1936,6 @@ ivarBound env (IMArray e) = ivarBound env e
 ivarBound env (IMDynArray e) = ivarBound env e
 ivarBound env IMBuffer = True
 ivarBound env (IAction e) = ivarBound env e
-ivarBound env (IActionHost e) = ivarBound env e
 ivarBound env (IFun a b) = ivarBound env a && ivarBound env b
 ivarBound env (IFun1 a b) = ivarBound env a && ivarBound env b
 ivarBound env (ILinFun a b) = ivarBound env a && ivarBound env b
@@ -1940,7 +1943,12 @@ ivarBound env (IVar n) = memName n env
 ivarBound env (IPi n body) = ivarBound (n :: env) body
 ivarBound env (IPiNat n body) = ivarBound (n :: env) body
 ivarBound env (IPiRow n body) = ivarBound (n :: env) body
-ivarBound env (IActionRow rowName elem) = memName rowName env && ivarBound env elem
+ivarBound env (IEffAction row elem) = ivarBoundRow env row && ivarBound env elem
+ivarBound env (IFunEff row a b) = ivarBoundRow env row && ivarBound env a && ivarBound env b
+
+ivarBoundRow : List String -> BuiltinRow -> Bool
+ivarBoundRow env (BRowVar n) = memName n env
+ivarBoundRow env (BRowLabel _) = True
 
 intrinsicWithUnboundIvar : List Intrinsic -> List String
 intrinsicWithUnboundIvar is =
