@@ -15,7 +15,7 @@ export effect tty
   -- | 读 stdout 是否连接终端。
   fun isTty : Bool
 
--- | 通过命名实例读 stdout 是否连接终端。
+-- | 读 stdout 是否连接终端。
 export ttyIsTty : () ->{tty} Bool
 ttyIsTty = isTty
 

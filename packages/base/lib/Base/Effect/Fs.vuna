@@ -1,9 +1,9 @@
--- | 一阶文件系统效应（宿主-backed 的完整 fs 面）：标签 `fs` 是命名实例，`n` 是 String 实例名，与 Console / Clock / Env / Process 一致。
+-- | 一阶文件系统效应（宿主-backed 的完整 fs 面）：行标签是 `fs`。
 --
 -- 操作是描述；真实 handler 直调 `@vuna@host@try*` 原语实现语义。带行 handler 的 answer 是
 -- `() ->{FsErrorOp} a`，由 `runFsHost` 用嵌套 `runMain` 把失败收口行接到行尾。
--- 同一程序因此可以同时装 mock handler（如纯 answer 的内存表）与真实宿主 handler，或用两个
--- mock 实例做对照；行条目按实例名区分，所有操作与 handler 都显式带实例名。
+-- 同一程序可同时装 mock handler（纯 answer）与真实宿主 handler；需要多实例时使用
+-- `EffTagged` 行条目与通用 `handle @tag`，本模块的 `handleFs` 固定处理默认实例。
 
 import Prelude
 import Base.Effect.Kernel as Kernel
@@ -111,11 +111,11 @@ isDotEntry name = name == "." || name == ".."
 sortEntries : List String -> List String
 sortEntries xs = sortBy (\a, b => a <= b) (filter (\name => not (isDotEntry name)) xs)
 
--- | 通过命名实例读整个文件为 String；带行 handler 走 `@vuna@host@tryReadFile` + 状态槽。
+-- | 读整个文件为 String；带行 handler 走 `@vuna@host@tryReadFile` + 状态槽。
 export fsReadFile : String ->{fs} String
 fsReadFile p = readFile p
 
--- | 通过命名实例按偏移读片段（`offset` 为负按 0；`length <= 0` 或越过 EOF 得空串）。
+-- | 按偏移读片段（`offset` 为负按 0；`length <= 0` 或越过 EOF 得空串）。
 export fsReadFileRange : String -> Int -> Int ->{fs} String
 fsReadFileRange p offset length = readFileRange p offset length
 
@@ -160,39 +160,39 @@ fsChunkStep (st@(path, off, chunk, buf, pos)) =
             take = if got <= chunk then got else chunk
           in pure (Just (strSubstring 0 take s), (path, off + got, chunk, s, take))
 
--- | 通过命名实例把整串写入文件，返回写入字节数（`Nat`）。
+-- | 把整串写入文件，返回写入字节数（`Nat`）。
 export fsWriteFile : String -> String ->{fs} Nat
 fsWriteFile p s = writeFile p s
 
--- | 通过命名实例原子写（写临时文件后 rename）：并发读者只会看到完整旧内容或完整新内容。
+-- | 原子写（写临时文件后 rename）：并发读者只会看到完整旧内容或完整新内容。
 export fsWriteFileAtomic : String -> String ->{fs} Int
 fsWriteFileAtomic p s = writeFileAtomic p s
 
--- | 通过命名实例列目录（真实 handler 按字符串排序；目录不存在时抛宿主异常）。
+-- | 列目录（真实 handler 按字符串排序）。
 export fsReadDir : String ->{fs} (List String)
 fsReadDir p = readDir p
 
--- | 通过命名实例判断是否目录（真实 handler 对不存在的路径抛宿主异常）。
+-- | 判断是否目录。
 export fsIsDirectory : String ->{fs} Bool
 fsIsDirectory p = isDirectory p
 
--- | 通过命名实例建目录（幂等，已存在时返回 0）。
+-- | 建目录（幂等，已存在时返回 0）。
 export fsMakeDir : String ->{fs} Int
 fsMakeDir p = makeDir p
 
--- | 通过命名实例删文件（幂等，不存在时返回 0）。
+-- | 删文件（幂等，不存在时返回 0）。
 export fsRemoveFile : String ->{fs} Int
 fsRemoveFile p = removeFile p
 
--- | 通过命名实例判断路径是否存在（不存在返回 False，不抛异常）。
+-- | 判断路径是否存在（不存在返回 False，不抛异常）。
 export fsFileExists : String ->{fs} Bool
 fsFileExists p = fileExists p
 
--- | 通过命名实例取 mtime（秒级）；取不到（不存在 / 权限）给 `Nothing`，不把「未知」伪装成 0。
+-- | 取 mtime（秒级）；取不到（不存在 / 权限）给 `Nothing`，不把「未知」伪装成 0。
 export fsFileMtime : String ->{fs} (Maybe Int)
 fsFileMtime p = fileMtime p
 
--- | 通过命名实例取文件字节数（`Nat`）；取不到（不存在 / 权限）给 `Nothing`。
+-- | 取文件字节数（`Nat`）；取不到（不存在 / 权限）给 `Nothing`。
 export fsFileSize : String ->{fs} (Maybe Nat)
 fsFileSize p = fileSize p
 
