@@ -7,7 +7,7 @@ tier 取它的父目录名。
 
 ```
 bench/programs/
-  vuna.toml            # 全部用例共用的独立包上下文（只依赖 vuna-base）
+  vuna.toml            # 全部用例共用的独立包上下文（只依赖默认 base 包）
   t0/ ... t10/ t12/    # 每层一个目录；层内每个用例一个 <name>/ 子目录
   t0/startup/          # <name>.vuna / .out / .bench + 手写 C 对照 <name>.c
 ```
