@@ -163,7 +163,25 @@ runProcessError comp =
       Kernel.Abort e => Err (processErrorText e)
     ) : (i : Type) -> (o : ProcessErrorOp i) -> (i ->{ | r} Result a) ->{ | r} Result a)
 
--- | entry 预装的失败收口：打印诊断并以退出码 1 结束。
+-- | 默认失败 handler：把 ProcessErrorOp 转成 `{io}`（打印诊断并以退出码 1 结束）。
+export processErrorDefault : {a : Type} -> {r : Row} -> ( () ->{ProcessErrorOp, io | r} a ) ->{io | r} a
+processErrorDefault comp =
+  handleEffect
+    "Base.Effect.Process.ProcessErrorOp"
+    (effectId "Base.Effect.Process.ProcessErrorOp")
+    (sigFn (\i => ProcessErrorOp i))
+    comp
+    (\a => pure a)
+    ((\i, op, _ => case op of
+      Kernel.Abort e =>
+        let
+          _ = ioEprint "vuna: ${processErrorText e}\n"
+          _ = ioExit 1
+        in prim_fail "unreachable: process error handler"
+    ) : (i : Type) -> (o : ProcessErrorOp i) -> (i ->{io | r} a) ->{io | r} a)
+
+-- BOOTSTRAP-TODO(0.1.0-alpha.34): 旧锚点契约名；下一版锚点后删除。
+-- | entry 预装的失败收口（旧契约名兼容）。
 export runProcessErrorHost : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a
 runProcessErrorHost comp =
   let
