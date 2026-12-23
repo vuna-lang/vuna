@@ -260,11 +260,6 @@ nativeGcForceMajorLabel = "rt_gc_force_major"
 -- ---------------------------------------------------------------
 -- 宿主状态与 scratch（单线程进程级 `.bss`）
 -- ---------------------------------------------------------------
--- | 宿主状态槽（过渡期：内部 `try*` 原语写这里，`host_outcome_*` stub 在同一次调用内读走；
---   Base 不再直接访问，清除见 TODO.md）。
-export nativeHostStatusLabel : String
-nativeHostStatusLabel = "rt_host_status"
-
 -- | 宿主 scratch 块基址（可达代码需要宿主叶子时由 `init_host_scratch` mmap；
 --   各段偏移见下面的 `scratch*Off`）。不需要的程序这一格保持 0。
 export nativeHostScratchLabel : String
@@ -288,7 +283,7 @@ scratchPath2Off = scratchPathOff + pathMaxBytes
 export scratchStatOff : Int
 scratchStatOff = scratchPath2Off + pathMaxBytes
 
--- | `getdents64` 的读取缓冲（32 KiB）与 `tryReadDir` 的名字数组。
+-- | `getdents64` 的读取缓冲（32 KiB）与 `read_dir_raw` 的名字数组。
 export scratchDirBufOff : Int
 scratchDirBufOff = scratchStatOff + statBufBytes
 
@@ -326,7 +321,7 @@ scratchPipe2Off = scratchPipeOff + 8
 export scratchShArgvOff : Int
 scratchShArgvOff = scratchPipeOff + pathMaxBytes
 
--- | `tryReadFileRange` 的读缓冲（单次 `length` 的 8 MiB 上界）。
+-- | `read_file_range_raw` 的读缓冲（单次 `length` 的 8 MiB 上界）。
 export scratchReadOff : Int
 scratchReadOff = scratchShArgvOff + 32
 
