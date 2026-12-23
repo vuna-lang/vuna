@@ -1,0 +1,17 @@
+-- | 单位、三值比较与依赖对。
+export data Unit(..) : Type where
+  MkUnit : Unit
+
+export data Ordering(..) : Type where
+  LT : Ordering
+  EQ : Ordering
+  GT : Ordering
+
+export data Sigma(..) : (a : Type) -> (a -> Type) -> Type where
+  MkSigma : {a : Type} -> {b : a -> Type} -> (fst : a) -> (snd : b fst) -> Sigma a b
+
+export fst : {a : Type} -> {b : a -> Type} -> Sigma a b -> a
+fst (MkSigma x _) = x
+
+export snd : {a : Type} -> {b : a -> Type} -> (p : Sigma a b) -> b (fst p)
+snd (MkSigma _ y) = y

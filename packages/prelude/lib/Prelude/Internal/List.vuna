@@ -1,0 +1,6 @@
+-- | 单链表。
+import Prelude.Internal.Fixity
+
+export data List a(..) : Type where
+  Nil : List a
+  (::) : a -> List a -> List a
