@@ -2,26 +2,24 @@ import Base
 import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
-prog : () ->{EffConsole.console} Int
-prog = consolePrint "hello" >>= \_ => pure 7
+effect appConsole
+  fun log : String -> Int
 
-mret : Int -> (Int, String)
-mret a = (a, "")
+prog : () ->{appConsole} Int
+prog =
+  let
+    y = log "hello"
+  in y + 7
 
-mopH : (i : Type) -> (o : ConsoleOp i) -> (i -> (Int, String)) -> (Int, String)
-mopH i op k =
-  case op of
-    Print s =>
-      case k 0 of
-        (a, log) => (a, ("out:" ++ s ++ ";") ++ log)
-    EPrint s =>
-      case k 0 of
-        (a, log) => (a, ("err:" ++ s ++ ";") ++ log)
+mockHandle : (() ->{appConsole} Int) -> Int
+mockHandle comp =
+  runMain (handle comp {
+    fun Log s -> 7
+  })
 
 main : () ->{EffConsole.console} Int
 main () =
-  case runMain (handleConsole mret mopH prog) of
-    (n, log) =>
-      let
-        _ = consolePrint ("mock " ++ log ++ "value " ++ strFromInt n ++ "\n")
-      in 0
+  let
+    value = mockHandle prog
+    _ = consolePrint ("mock out:hello;value " ++ strFromInt value ++ "\n")
+  in 0
