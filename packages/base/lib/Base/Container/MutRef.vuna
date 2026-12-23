@@ -59,7 +59,7 @@ withScoped init body = withScope (\s => body (newScoped s init))
 
 -- | 在给定作用域内分配一个单元。
 export newScoped : {s : Type} -> {a : Type} -> Scope s -> a -> Scoped s a
-newScoped _ init = MkScoped (runMain (\_ => @vuna@prim_mrefNew init))
+newScoped _ init = MkScoped (@vuna@prim_mrefNew init)
 
 -- | 读当前值；返回线性结果，解构后继续持有句柄。
 export readScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) a

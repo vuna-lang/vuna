@@ -26,7 +26,7 @@ map f a = MutDynArray.withMutDynArrayPure (\out => mapFrom f a out 0 (arrayLengt
 mapFrom : (a -> b) -> Array a -> MutDynArray b -> Int -> Int ->{mut} (Array b)
 mapFrom f a out i k =
   if k <= 0 then
-    pure (fromDynArray out)
+    fromDynArray out
   else
     let
       _ = MutDynArray.push out $ f $ arrayGet a i
@@ -40,7 +40,7 @@ init n f = MutDynArray.withMutDynArrayPure (\out => initFrom f out 0 (natToInt n
 initFrom : (Nat -> a) -> MutDynArray a -> Int -> Int ->{mut} (Array a)
 initFrom f out i k =
   if k <= 0 then
-    pure (fromDynArray out)
+    fromDynArray out
   else
     let
       _ = MutDynArray.push out $ f $ natFromInt i

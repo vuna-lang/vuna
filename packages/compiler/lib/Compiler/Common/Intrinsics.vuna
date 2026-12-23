@@ -1110,7 +1110,7 @@ effIntrinsics : List Intrinsic
 effIntrinsics =
   [
     Intrinsic RtEffTimeUs (IEffAction clockRowRef IInt) OpNone True,
-    Intrinsic RtPrimMrefNew (IPi "a" $ IFunEff mutRowRef (IVar "a") (ICell (IVar "a"))) OpNone False,
+    Intrinsic RtPrimMrefNew (IPi "a" $ IFun (IVar "a") $ ICell (IVar "a")) OpNone False,
     Intrinsic RtPrimMrefRead (IPi "a" $ IFunEff mutRowRef (ICell (IVar "a")) (IVar "a")) OpNone False,
     Intrinsic
       RtPrimMrefWrite
@@ -1119,7 +1119,7 @@ effIntrinsics =
       False,
     Intrinsic
       RtPrimMarrNew
-      (IPi "a" $ IFun IInt $ IFunEff mutRowRef (IVar "a") (IMArray (IVar "a")))
+      (IPi "a" $ IFun IInt $ IFun (IVar "a") $ IMArray (IVar "a"))
       OpNone
       False,
     Intrinsic
@@ -1148,7 +1148,7 @@ effIntrinsics =
       (IPi "a" $ IFunEff mutRowRef (IMArray (IVar "a")) (IArray (IVar "a")))
       OpNone
       False,
-    Intrinsic RtPrimDynNew (IPi "a" $ IFunEff mutRowRef IInt (IMDynArray (IVar "a"))) OpNone False,
+    Intrinsic RtPrimDynNew (IPi "a" $ IFun IInt $ IMDynArray $ IVar "a") OpNone False,
     Intrinsic
       RtPrimDynGet
       (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFunEff mutRowRef IInt (IVar "a"))
@@ -1171,7 +1171,7 @@ effIntrinsics =
       (IPi "a" $ IFunEff mutRowRef (IMDynArray (IVar "a")) (IArray (IVar "a")))
       OpNone
       False,
-    Intrinsic RtPrimMbufNew (IFunEff mutRowRef IInt IMBuffer) OpNone False,
+    Intrinsic RtPrimMbufNew (IFun IInt IMBuffer) OpNone False,
     Intrinsic RtPrimMbufAppend (IFun IMBuffer $ IFunEff mutRowRef IStr IInt) OpNone False,
     Intrinsic RtPrimMbufAppendChar (IFun IMBuffer $ IFunEff mutRowRef IInt IInt) OpNone False,
     Intrinsic RtPrimMbufLen (IFunEff mutRowRef IMBuffer IInt) OpNone False,
@@ -1180,7 +1180,7 @@ effIntrinsics =
     Intrinsic RtPrimRegionAppend (IFun IMBuffer $ IFunEff mutRowRef IStr IMBuffer) OpNone False,
     Intrinsic RtPrimRegionAppendChar (IFun IMBuffer $ IFunEff mutRowRef IInt IMBuffer) OpNone False,
     Intrinsic RtPrimRegionClear (IFunEff mutRowRef IMBuffer IMBuffer) OpNone False,
-    Intrinsic RtPrimRegionNew (IFunEff mutRowRef IInt IMBuffer) OpNone False,
+    Intrinsic RtPrimRegionNew (IFun IInt IMBuffer) OpNone False,
     Intrinsic RtPrimRegionFinish (IFunEff mutRowRef IMBuffer IStr) OpNone False,
     Intrinsic RtPrimRegionRelease (IFunEff mutRowRef IMBuffer IInt) OpNone False,
     Intrinsic RtHostPrint (IFun IStr (IEffAction consoleRowRef IInt)) OpNone False,
