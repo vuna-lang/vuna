@@ -14,9 +14,9 @@
 import Prelude
 import Base.Effect.Kernel as Kernel
 
--- | 关闭宿主行：给宿主 handler 的同步 op 解释（后端把 `HostDirect` 叶子改写成直连调用时，
--- opH 需要裸值答案）与同一套原语在库机器上的实现使用。只接受 `() ->{HostOp} a`，
--- 所以纯代码拿不到入口；`@vuna@` 宿主原语本身在隐藏层，用户面仍走标签 + handler。
+-- | 关闭宿主行：供必须同步求值的宿主原语（如进程自行退出）使用。只接受
+-- `() ->{HostOp} a`，所以纯代码拿不到入口；`@vuna@` 宿主原语本身在隐藏层，
+-- 用户面仍走标签 + handler。
 export runHost : {a : Type} -> ( () ->{HostOp} a ) -> a
 runHost e = runMain e
 
