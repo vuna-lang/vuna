@@ -1381,6 +1381,42 @@ isNilList : List a -> Bool
 isNilList [] = True
 isNilList _ = False
 
+displayNatCtorName : String -> Bool
+displayNatCtorName c = displayName c == "Prelude.Nat.Zero" || displayName c == "Prelude.Nat.Succ"
+
+displayNatValue : Value -> Maybe Int
+displayNatValue (VNat n) = Just n
+displayNatValue (VInt n) = Just n
+displayNatValue (VCon c args) =
+  if displayName c == "Prelude.Nat.Zero" then
+    case args of
+      [] => Just 0
+      _ => Nothing
+  else if displayName c == "Prelude.Nat.Succ" then
+    case args of
+      [a] =>
+        case displayNatValue a of
+          Just n => Just (natSatAdd n 1)
+          Nothing => Nothing
+      _ => Nothing
+  else
+    Nothing
+displayNatValue (VNeutral (NGlobal c sp)) =
+  if displayName c == "Prelude.Nat.Zero" then
+    case sp of
+      [] => Just 0
+      _ => Nothing
+  else if displayName c == "Prelude.Nat.Succ" then
+    case sp of
+      [a] =>
+        case displayNatValue a of
+          Just n => Just (natSatAdd n 1)
+          Nothing => Nothing
+      _ => Nothing
+  else
+    Nothing
+displayNatValue _ = Nothing
+
 export showValueAt : Int -> Value -> String
 -- 快速路径：原子值直接给名字，免掉 quote+showTerm 的递归（试探路径上的失配诊断
 -- 大多会被上层丢弃，原子值不该为此付整树 quote 的成本）。
@@ -1391,12 +1427,12 @@ showValueAt depth v =
     VType l => if levelToInt l == 0 then "Type" else "Type ${levelToInt l}"
     VNeutral n1 =>
       case n1 of
-        NGlobal g sp => if isNilList sp then g else showTerm (quote fallbackLangNames depth v)
+        NGlobal g sp => if isNilList sp then displayName g else showTerm (quote fallbackLangNames depth v)
         NVar name _lvl sp => if isNilList sp then name else showTerm (quote fallbackLangNames depth v)
     VMeta m sp => if isNilList sp then "?${m}" else showTerm (quote fallbackLangNames depth v)
     -- canonical Nat 链显示成十进制（诊断/REPL 与产物 `main : Nat` 一致）。
     VCon c args =>
-      case natCtorInt fallbackLangNames c args of
+      case displayNatValue v of
         Just n => strFromInt n
         Nothing => showTerm (quote fallbackLangNames depth v)
     VNat n => strFromInt n
