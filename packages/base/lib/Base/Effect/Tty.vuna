@@ -17,10 +17,10 @@ export effect tty
 
 -- | 读 stdout 是否连接终端。
 export ttyIsTty : () ->{tty} Bool
-ttyIsTty = isTty
+ttyIsTty = runMain @vuna@host@isTty
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `tty`。
-export handleTty : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : TtyOp i) -> (i -> b) -> b) -> ( () ->{tty | r} a ) ->{ | r} b
+handleTty : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : TtyOp i) -> (i -> b) -> b) -> ( () ->{tty | r} a ) ->{ | r} b
 handleTty ret opH comp = handleEffectRaw (EffLabel tty) "Base.Effect.Tty.TtyOp" (effectId "Base.Effect.Tty.TtyOp") comp ret opH
 
 -- ---------------------------------------------------------------
@@ -32,7 +32,7 @@ ttyOpHIOHost i op k =
   case op of
     IsTty =>
       let
-        b = @vuna@host@isTty
+        b = runMain @vuna@host@isTty
       in k b
 
 ttyHostRet : {a : Type} -> a -> ( () ->{HostOp} a )

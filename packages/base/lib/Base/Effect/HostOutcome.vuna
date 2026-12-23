@@ -57,46 +57,46 @@ hostFailure code =
 hostResultOf : Int -> a -> HostResult a
 hostResultOf code v = if code == 0 then HostOk v else hostFailure code
 
-hostProbeString : String ->{HostOp} HostResult String
+hostProbeString : String -> HostResult String
 hostProbeString v =
   let
-    code = if strLength v >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+    code = if strLength v >= 0 then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
   in hostResultOf code v
 
-hostProbeInt : Int ->{HostOp} HostResult Int
+hostProbeInt : Int -> HostResult Int
 hostProbeInt v =
   let
-    code = if v >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+    code = if v >= 0 then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
   in hostResultOf code v
 
-hostProbeBool : Bool ->{HostOp} HostResult Bool
+hostProbeBool : Bool -> HostResult Bool
 hostProbeBool v =
   let
-    code = if v then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+    code = if v then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
   in hostResultOf code v
 
-hostProbeList : List a ->{HostOp} HostResult (List a)
+hostProbeList : List a -> HostResult (List a)
 hostProbeList v =
   let
     code =
       case v of
-        [] => @vuna@prim_eff_hostStatus
-        _ :: _ => @vuna@prim_eff_hostStatus
+        [] => runMain @vuna@prim_eff_hostStatus
+        _ :: _ => runMain @vuna@prim_eff_hostStatus
   in hostResultOf code v
 
-hostProbeChildRead : String ->{HostOp} HostResult HostRead
+hostProbeChildRead : String -> HostResult HostRead
 hostProbeChildRead v =
   let
-    code = if strLength v >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+    code = if strLength v >= 0 then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
   in if code == 0 then HostOk (HostReadData v)
      else if code == 1 then HostOk HostReadEof
      else if code == 2 then HostOk HostReadTimeout
      else hostFailure code
 
-hostProbeStdin : String ->{HostOp} HostRead
+hostProbeStdin : String -> HostRead
 hostProbeStdin v =
   let
-    code = if strLength v >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+    code = if strLength v >= 0 then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
   in if code == 1 then HostReadEof else HostReadData v
 
 -- ---------------------------------------------------------------
@@ -106,172 +106,172 @@ export hostReadFileOutcome : String -> () ->{HostOp} HostResult String
 hostReadFileOutcome p =
   \_ =>
     let
-      v = @vuna@host@tryReadFile p
+      v = runMain (@vuna@host@tryReadFile p)
     in hostProbeString v
 
 export hostReadFileRangeOutcome : String -> Int -> Int -> () ->{HostOp} HostResult String
 hostReadFileRangeOutcome p offset length =
   \_ =>
     let
-      v = @vuna@host@tryReadFileRange p offset length
+      v = runMain (@vuna@host@tryReadFileRange p offset length)
     in hostProbeString v
 
 export hostWriteFileOutcome : String -> String -> () ->{HostOp} HostResult Int
 hostWriteFileOutcome p s =
   \_ =>
     let
-      v = @vuna@host@tryWriteFile p s
+      v = runMain (@vuna@host@tryWriteFile p s)
     in hostProbeInt v
 
 export hostWriteFileAtomicOutcome : String -> String -> () ->{HostOp} HostResult Int
 hostWriteFileAtomicOutcome p s =
   \_ =>
     let
-      v = @vuna@host@tryWriteFileAtomic p s
+      v = runMain (@vuna@host@tryWriteFileAtomic p s)
     in hostProbeInt v
 
 export hostReadDirOutcome : String -> () ->{HostOp} HostResult (List String)
 hostReadDirOutcome p =
   \_ =>
     let
-      v = @vuna@host@tryReadDir p
+      v = runMain (@vuna@host@tryReadDir p)
     in hostProbeList v
 
 export hostIsDirectoryOutcome : String -> () ->{HostOp} HostResult Bool
 hostIsDirectoryOutcome p =
   \_ =>
     let
-      v = @vuna@host@tryIsDirectory p
+      v = runMain (@vuna@host@tryIsDirectory p)
     in hostProbeBool v
 
 export hostMakeDirOutcome : String -> () ->{HostOp} HostResult Int
 hostMakeDirOutcome p =
   \_ =>
     let
-      v = @vuna@host@tryMakeDir p
+      v = runMain (@vuna@host@tryMakeDir p)
     in hostProbeInt v
 
 export hostRemoveFileOutcome : String -> () ->{HostOp} HostResult Int
 hostRemoveFileOutcome p =
   \_ =>
     let
-      v = @vuna@host@tryRemoveFile p
+      v = runMain (@vuna@host@tryRemoveFile p)
     in hostProbeInt v
 
 export hostRemoveTreeOutcome : String -> () ->{HostOp} HostResult Int
 hostRemoveTreeOutcome p =
   \_ =>
     let
-      v = @vuna@host@tryRemoveTree p
+      v = runMain (@vuna@host@tryRemoveTree p)
     in hostProbeInt v
 
 export hostRenameOutcome : String -> String -> () ->{HostOp} HostResult Int
 hostRenameOutcome src dst =
   \_ =>
     let
-      v = @vuna@host@tryRename src dst
+      v = runMain (@vuna@host@tryRename src dst)
     in hostProbeInt v
 
 export hostSymlinkOutcome : String -> String -> () ->{HostOp} HostResult Int
 hostSymlinkOutcome target link =
   \_ =>
     let
-      v = @vuna@host@trySymlink target link
+      v = runMain (@vuna@host@trySymlink target link)
     in hostProbeInt v
 
 export hostMakeDirExclusiveOutcome : String -> () ->{HostOp} HostResult Int
 hostMakeDirExclusiveOutcome p =
   \_ =>
     let
-      v = @vuna@host@tryMakeDirExclusive p
+      v = runMain (@vuna@host@tryMakeDirExclusive p)
     in hostProbeInt v
 
 export hostFileMtimeOutcome : String -> () ->{HostOp} HostResult Int
 hostFileMtimeOutcome p =
   \_ =>
     let
-      v = @vuna@host@fileMtime p
+      v = runMain (@vuna@host@fileMtime p)
     in hostProbeInt v
 
 export hostFileSizeOutcome : String -> () ->{HostOp} HostResult Int
 hostFileSizeOutcome p =
   \_ =>
     let
-      v = @vuna@host@fileSize p
+      v = runMain (@vuna@host@fileSize p)
     in hostProbeInt v
 
 export hostRunInOutcome : String -> List String -> () ->{HostOp} HostResult Int
 hostRunInOutcome dir args =
   \_ =>
     let
-      v = @vuna@host@tryRunIn dir args
+      v = runMain (@vuna@host@tryRunIn dir args)
     in hostProbeInt v
 
 export hostSpawnOutcome : List String -> () ->{HostOp} HostResult Int
 hostSpawnOutcome args =
   \_ =>
     let
-      v = @vuna@prim_eff_spawn args
+      v = runMain (@vuna@prim_eff_spawn args)
     in hostProbeInt v
 
 export hostWaitOutcome : Int -> () ->{HostOp} HostResult Int
 hostWaitOutcome h =
   \_ =>
     let
-      v = @vuna@prim_eff_wait h
+      v = runMain (@vuna@prim_eff_wait h)
     in hostProbeInt v
 
 export hostSpawnPipedOutcome : List String -> () ->{HostOp} HostResult Int
 hostSpawnPipedOutcome args =
   \_ =>
     let
-      v = @vuna@prim_eff_spawnPiped args
+      v = runMain (@vuna@prim_eff_spawnPiped args)
     in hostProbeInt v
 
 export hostSpawnPtyOutcome : Int -> Int -> List String -> () ->{HostOp} HostResult Int
 hostSpawnPtyOutcome cols rows args =
   \_ =>
     let
-      v = @vuna@prim_eff_spawnPty cols rows args
+      v = runMain (@vuna@prim_eff_spawnPty cols rows args)
     in hostProbeInt v
 
 export hostChildWriteOutcome : Int -> String -> () ->{HostOp} HostResult Int
 hostChildWriteOutcome h s =
   \_ =>
     let
-      v = @vuna@prim_eff_childWrite h s
+      v = runMain (@vuna@prim_eff_childWrite h s)
     in hostProbeInt v
 
 export hostChildReadOutcome : Int -> Int -> Int -> () ->{HostOp} HostResult HostRead
 hostChildReadOutcome h n t =
   \_ =>
     let
-      v = @vuna@prim_eff_childRead h n t
+      v = runMain (@vuna@prim_eff_childRead h n t)
     in hostProbeChildRead v
 
 export hostChildCloseOutcome : Int -> () ->{HostOp} HostResult Int
 hostChildCloseOutcome h =
   \_ =>
     let
-      v = @vuna@prim_eff_childClose h
+      v = runMain (@vuna@prim_eff_childClose h)
     in hostProbeInt v
 
 export hostChildResizeOutcome : Int -> Int -> Int -> () ->{HostOp} HostResult Int
 hostChildResizeOutcome h cols rows =
   \_ =>
     let
-      v = @vuna@prim_eff_childResize h cols rows
+      v = runMain (@vuna@prim_eff_childResize h cols rows)
     in hostProbeInt v
 
 export hostReadLineOutcome : () ->{HostOp} HostRead
 hostReadLineOutcome =
   let
-    v = @vuna@host@readLine
+    v = runMain (@vuna@host@readLine)
   in hostProbeStdin v
 
 export hostReadBytesOutcome : Int -> () ->{HostOp} HostRead
 hostReadBytesOutcome n =
   \_ =>
     let
-      v = @vuna@host@readBytes n
+      v = runMain (@vuna@host@readBytes n)
     in hostProbeStdin v
