@@ -252,14 +252,15 @@ lowerGlobalRef env name =
 
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
 -- 返回动作的内建包成 thunk λ；其余按值引用。
-intrinsicRowOf : BuiltinRow -> IrRow
-intrinsicRowOf (BRowVar r) = irRowOpen r
-intrinsicRowOf (BRowLabel g) = irRowSingle g
+intrinsicRowOf : LangNames -> BuiltinRow -> IrRow
+intrinsicRowOf _ (BRowVar r) = irRowOpen r
+intrinsicRowOf _ (BRowLabel g) = irRowSingle g
+intrinsicRowOf ln (BRowLang li) = irRowSingle (langItemValue ln li)
 
 -- 内建动作签名 → IR 行：纯动作为空行，带行动作取行引用，行多态原语保留开尾。
 intrinsicActionRow : LangNames -> BuiltinTy -> IrRow
 intrinsicActionRow _ (IAction _) = emptyIrRow
-intrinsicActionRow _ (IEffAction row _) = intrinsicRowOf row
+intrinsicActionRow ln (IEffAction row _) = intrinsicRowOf ln row
 intrinsicActionRow ln (IFun _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IFun1 _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IFunEff _ _ cod) = intrinsicActionRow ln cod
