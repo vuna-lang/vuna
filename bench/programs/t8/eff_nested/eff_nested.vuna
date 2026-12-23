@@ -14,13 +14,13 @@ layer (Succ m) =
       x = layer m
     in p x
   ) {
-    fun P x -> x + 1
+    fun p x -> x + 1
   }
 
 main : Int
 main =
   runMain (
       handle (layer (natFromInt 2000)) {
-        fun P n -> n
+        fun p n -> n
       }
     )

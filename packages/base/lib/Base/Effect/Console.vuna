@@ -15,11 +15,11 @@ export effect console
 export consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
 consoleDefault comp =
   handle comp {
-    ctl ConsolePrint s k ->
+    ctl consolePrint s k ->
       let
         r = ioPrint s
       in k (natFromInt r)
-    ctl ConsoleEprint s k ->
+    ctl consoleEprint s k ->
       let
         r = ioEprint s
       in k r

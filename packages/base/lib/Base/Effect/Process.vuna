@@ -82,63 +82,63 @@ childReadOfHost r =
 export processDefault : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{ProcessErrorOp, io | r} a
 processDefault comp =
   handle comp {
-    ctl SelfArgs c ->
+    ctl selfArgs c ->
       let
         v = ioGetArgs
       in c v
-    ctl SelfExit code c ->
+    ctl selfExit code c ->
       let
         v = ioExitProcessHost code
       in c v
-    ctl ChildRunIn dir args c ->
+    ctl childRunIn dir args c ->
       let
         r = ioRunIn dir args
       in case processHostStep "runIn ${dir}" r of
           ProcessHostStepOk v => c v
           ProcessHostStepFail e => processFail e
-    ctl ChildSpawn args c ->
+    ctl childSpawn args c ->
       let
         r = ioSpawn args
       in case processHostStep "spawn" r of
           ProcessHostStepOk v => c v
           ProcessHostStepFail e => processFail e
-    ctl ChildWait h c ->
+    ctl childWait h c ->
       let
         r = ioWait h
       in case processHostStep "wait" r of
           ProcessHostStepOk v => c v
           ProcessHostStepFail e => processFail e
-    ctl ChildSpawnPiped args c ->
+    ctl childSpawnPiped args c ->
       let
         r = ioSpawnPiped args
       in case processHostStep "spawnPiped" r of
           ProcessHostStepOk v => c v
           ProcessHostStepFail e => processFail e
-    ctl ChildSpawnPty cols rows args c ->
+    ctl childSpawnPty cols rows args c ->
       let
         r = ioSpawnPty cols rows args
       in case processHostStep "spawnPty" r of
           ProcessHostStepOk v => c v
           ProcessHostStepFail e => processFail e
-    ctl ChildWrite h s c ->
+    ctl childWrite h s c ->
       let
         r = ioChildWrite h s
       in case processHostStep "write" r of
           ProcessHostStepOk v => c v
           ProcessHostStepFail e => processFail e
-    ctl ChildRead h n t c ->
+    ctl childRead h n t c ->
       let
         r = ioChildRead h (natToInt n) t
       in case processHostStep "read" r of
           ProcessHostStepOk hr => c (childReadOfHost hr)
           ProcessHostStepFail e => processFail e
-    ctl ChildClose h c ->
+    ctl childClose h c ->
       let
         r = ioChildClose h
       in case processHostStep "close" r of
           ProcessHostStepOk v => c v
           ProcessHostStepFail e => processFail e
-    ctl ChildResize h cols rows c ->
+    ctl childResize h cols rows c ->
       let
         r = ioChildResize h cols rows
       in case processHostStep "resize" r of

@@ -22,12 +22,12 @@ main =
   runMain (
       handle (
           handle (loop (natFromInt 5000)) {
-            ctl Log s k ->
+            ctl log s k ->
               let
                 _ = tick 1
               in k (natFromInt 0)
           }
         ) {
-        fun Tick n -> n
+        fun tick n -> n
       }
     )
