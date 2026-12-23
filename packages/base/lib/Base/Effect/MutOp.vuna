@@ -1,11 +1,15 @@
--- | 内部可变状态标记：出现在行里表示这次求值可能读写本地可变单元。
+-- | 内部可变状态效应：出现在行里表示这次求值可能读写本地可变单元。
 --
--- 它是**标记类型**，没有操作、没有实例名、没有 handler：行条目只需要类型身份。
+-- 它是空效应族（无操作、无实例名、无 handler）：行条目只需要类型身份。
 -- 句柄自身是普通值（[Base.Container.MutRef] 等），单元身份由值携带；分配与读写要求
--- `() ->{MutOp | r} a`，作用域入口（`with*`）在结束时用 `\_ => runMain` 行擦除关闭标记，因此
--- `() ->{}` 里读不到任何句柄。纯度判据见 [Base.Effect.Host]。
+-- `() ->{mut | r} a`，作用域入口（`with*`）在结束时用 `\_ => runMain` 行擦除关闭能力，因此
+-- `() ->{}` 里读不到任何可变句柄。纯度判据见 [Base.Effect.Host]。
 
 import Prelude
 
--- | 本地可变状态标记（空 data；唯一用法是行里的 `MutOp :: r` 条目）。
-export data MutOp : Type where
+-- | 本地可变状态效应族（空 data；行里的 `EffLabel MutOp` 条目）。
+export data MutOp : Type -> Type where
+
+-- | 表面效应名：`mut = MutOp`。
+export mut : Type -> Type
+mut = MutOp

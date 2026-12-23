@@ -123,11 +123,11 @@ export emptyHostMock : HostMock
 emptyHostMock = HostMock [] [] [] 0 "" "" [] (ProcResult 0 "" "" False) []
 
 -- | mock 宿主解释器：每次调用先记录，再按内存表应答。
-export runHostMock : MutRef HostMock -> (i : Type) -> TestHostOp i ->{MutOp} i
+export runHostMock : MutRef HostMock -> (i : Type) -> TestHostOp i ->{mut} i
 runHostMock ref i op = mockOp ref i op (\v => pure v)
 
 -- | 内部：mock 的 op 解释；answer 由调用方给定（`runHostMock` 用恒等）。
-mockOp : {a : Type} -> MutRef HostMock -> (i : Type) -> (o : TestHostOp i) -> (i ->{MutOp | r} a) ->{MutOp | r} a
+mockOp : {a : Type} -> MutRef HostMock -> (i : Type) -> (o : TestHostOp i) -> (i ->{mut | r} a) ->{mut | r} a
 mockOp ref i op k =
   let
     st = MutRef.read ref
@@ -178,11 +178,11 @@ mockOp ref i op k =
         in k st.hmArgs
 
 -- | 在 mock 宿主下运行一段动作，结束后返回最终状态（含调用记录）。
-export withMockHost : {b : Type} -> HostMock -> (MutRef HostMock ->{MutOp | r} b) ->{ | r} (b, HostMock)
+export withMockHost : {b : Type} -> HostMock -> (MutRef HostMock ->{mut | r} b) ->{ | r} (b, HostMock)
 withMockHost init body = MutRef.withMutRef init (\ref => finishMock body ref)
 
 -- | 内部：跑完 body 后取回最终 mock 状态。
-finishMock : {b : Type} -> (MutRef HostMock ->{MutOp | r} b) -> MutRef HostMock ->{MutOp | r} (b, HostMock)
+finishMock : {b : Type} -> (MutRef HostMock ->{mut | r} b) -> MutRef HostMock ->{mut | r} (b, HostMock)
 finishMock body ref =
   let
     v = body ref

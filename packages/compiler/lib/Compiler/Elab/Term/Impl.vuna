@@ -3115,8 +3115,7 @@ expandRowListLitGo ec consName (e :: rest) tail sp =
     (\t => OkC (rowEntryTerm ec consName e t sp))
 
 -- | 行里一节的拼装。行值（`Row` 类型的名字，即行缩写）按**集合并**拼到余行前
--- （`rowExtend`，重复条目折叠、闭行 + 开尾也能并）；标记类型名（如 `MutOp`，kind 为
--- `Type`）保留裸条目；其余条目是 op 族名，包成 `EffLabel`。
+-- （`rowExtend`，重复条目折叠、闭行 + 开尾也能并）；其余条目是效应名/族名，包成 `EffLabel`。
 rowEntryTerm : Ec -> String -> Expr -> Expr -> Span -> Expr
 rowEntryTerm ec consName e t sp =
   if rowEntryIsRowValue ec e then
@@ -3140,7 +3139,7 @@ isRowTypeTerm ec ty =
     VNeutral (NGlobal fam _) => fam == effRowFamilyName (ecLangOf ec)
     _ => False
 
--- | 行 cons 的实参：显式写的 `EffLabel f` / `EffTagged f tag` / `Field` 与标记类型原样使用，
+-- | 行 cons 的实参：显式写的 `EffLabel f` / `EffTagged f tag` / `Field` 原样使用，
 -- 其余裸标签包成 `EffLabel`。
 rowConsArgs : Ec -> Expr -> Expr -> Span -> List Expr
 rowConsArgs ec e t sp = [rowConsEntry ec e sp, t]
@@ -3151,21 +3150,9 @@ rowConsEntry ec (e@(EApp (EVar n _) _ _)) sp =
     || n == effTaggedName (ecLangOf ec)
     || n == fieldTypeName (ecLangOf ec) then
     e
-  else if rowEntryIsMarkerName ec n then
-    e
   else
     wrapRowEntry (ecLangOf ec) e sp
-rowConsEntry ec (e@(EVar n _)) sp =
-  if rowEntryIsMarkerName ec n then e else wrapRowEntry (ecLangOf ec) e sp
 rowConsEntry ec e sp = wrapRowEntry (ecLangOf ec) e sp
-
--- | 裸条目是不是 marker 类型（`Type` 宇宙里的空 data，如 `MutOp`）。op 族 kind 至少接收
--- 结果类型索引，不会是宇宙本身。
-rowEntryIsMarkerName : Ec -> String -> Bool
-rowEntryIsMarkerName ec n =
-  case dtDataLookupEc ec n of
-    Just dd => isUniverseTerm (dtDataKind dd)
-    Nothing => False
 
 wrapRowEntry : LangNames -> Expr -> Span -> Expr
 wrapRowEntry ln e sp = EApp (EVar (effLabelName ln) (detachedNodeRef sp)) [e] (detachedNodeRef sp)
@@ -5553,7 +5540,7 @@ checkStructRowValue ec sp row =
     Nothing => OkC MkUnit
     Just shape => checkStructRowEntries ec sp (rowEntries shape)
 
--- | 效应行 / 箭头行的已知条目必须是 effect entry、marker 或未定条目变量。
+-- | 效应行 / 箭头行的已知条目必须是 effect entry 或未定条目变量。
 checkEffRowEntries : Ec -> Span -> List Value -> Check Unit
 checkEffRowEntries ec sp entries =
   case entries of
@@ -5561,7 +5548,6 @@ checkEffRowEntries ec sp entries =
     e :: rest =>
       case classifyRowEntry (ecLangOf ec) (forceVal ec e) of
         RowEntryEffect => checkEffRowEntries ec sp rest
-        RowEntryMarker => checkEffRowEntries ec sp rest
         RowEntryUnknown => checkEffRowEntries ec sp rest
         RowEntryField => tcErr1 sp (EffRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
         RowEntryOther => tcErr1 sp (EffRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
