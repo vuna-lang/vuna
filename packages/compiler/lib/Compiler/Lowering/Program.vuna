@@ -1949,6 +1949,7 @@ ivarBound env (IFunEff row a b) = ivarBoundRow env row && ivarBound env a && iva
 ivarBoundRow : List String -> BuiltinRow -> Bool
 ivarBoundRow env (BRowVar n) = memName n env
 ivarBoundRow env (BRowLabel _) = True
+ivarBoundRow env (BRowLang _) = True
 
 intrinsicWithUnboundIvar : List Intrinsic -> List String
 intrinsicWithUnboundIvar is =

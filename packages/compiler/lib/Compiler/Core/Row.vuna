@@ -24,11 +24,10 @@ export record RowShape(..) where
   -- | 尾行。
   rowTail : RowTail
 
--- | 行条目的身份类别：结构字段 / 效应标签 / 标记 / 未定条目变量 / 其它具体类型。
+-- | 行条目的身份类别：结构字段 / 效应标签 / 未定条目变量 / 其它具体类型。
 export data RowEntryKind(..) : Type where
   RowEntryField : RowEntryKind
   RowEntryEffect : RowEntryKind
-  RowEntryMarker : RowEntryKind
   RowEntryUnknown : RowEntryKind
   RowEntryOther : RowEntryKind
 
@@ -43,10 +42,6 @@ classifyRowEntry ln v =
         RowEntryEffect
       else if g == effTaggedName ln then
         RowEntryEffect
-      else if g == mutOpName ln then
-        RowEntryMarker
-      else if g == effHostOpName ln then
-        RowEntryMarker
       else
         RowEntryOther
     VNeutral (NVar _ _ _) => RowEntryUnknown
