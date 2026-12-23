@@ -1,47 +1,19 @@
--- | 一阶终端元数据效应：行标签是 `tty`，
--- 操作只有 `IsTty`（stdout 是否连接终端）；真实 handler 用 `@vuna@host@isTty`。
---
--- 诊断格式（`human` / `short`）需要这个判断，所以它必须是一个正常效应：调用方留在自己的行里，
--- 宿主探测只发生在 base 的宿主 handler 内部（`() ->{HostOp} a`），不靠 `hostSync` 在工具链里
--- 就地关闭宿主行。
+-- | 一阶终端元数据能力：行标签是 `tty`，公开函数直接执行宿主探测。
 
 import Prelude
-import Base.Effect.Kernel as Kernel
-import Base.Effect.Host
 import Base.Data.Bool
 
--- | 终端元数据操作：stdout 是否 tty。
-export effect tty
-  -- | 读 stdout 是否连接终端。
-  fun isTty : Bool
+-- | tty 能力标签族（无操作，空效应）。
+export data TtyOp : Type -> Type where
+
+-- | 表面效应名：`tty = TtyOp`。
+export tty : Type -> Type
+tty = TtyOp
 
 -- | 读 stdout 是否连接终端。
 export ttyIsTty : () ->{tty} Bool
 ttyIsTty = runMain @vuna@host@isTty
 
--- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `tty`。
-handleTty : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : TtyOp i) -> (i -> b) -> b) -> ( () ->{tty | r} a ) ->{ | r} b
-handleTty ret opH comp = handleEffectRaw (EffLabel tty) "Base.Effect.Tty.TtyOp" (effectId "Base.Effect.Tty.TtyOp") comp ret opH
-
--- ---------------------------------------------------------------
--- 带行 handler（entry 自动预装用；不导出）
--- ---------------------------------------------------------------
--- | 带 `tty` 行的 op 解释：宿主原语取值后写穿继续（answer 行是宿主行 `[HostOp]`）。
-ttyOpHIOHost : {a : Type} -> (i : Type) -> (o : TtyOp i) -> (i ->{HostOp} a) ->{HostOp} a
-ttyOpHIOHost i op k =
-  case op of
-    IsTty =>
-      let
-        b = runMain @vuna@host@isTty
-      in k b
-
-ttyHostRet : {a : Type} -> a -> ( () ->{HostOp} a )
-ttyHostRet a = pure a
-
--- | 带行的宿主 handler：删掉 `tty`，answer 是 `() ->{HostOp} a`（不导出）。
-handleTtyHostHost : {a : Type} -> ( () ->{tty | r} a ) ->{ | r} (( () ->{HostOp} a ))
-handleTtyHostHost comp = handleEffectRaw (EffLabel tty) "Base.Effect.Tty.TtyOp" (effectId "Base.Effect.Tty.TtyOp") comp ttyHostRet ttyOpHIOHost
-
--- | entry 自动预装用（泛化 r）：把行头 `tty` 的 send 翻译成宿主 intrinsic。
-runTtyHost : {a : Type} -> ( () ->{tty | r} a ) ->{ | rowExtend r [HostOp]} a
-runTtyHost comp = runMain (runMain (handleTtyHostHost comp))
+-- | entry 自动预装用：擦除 `tty` 类型行。
+runTtyHost : {a : Type} -> ( () ->{tty | r} a ) ->{ | r} a
+runTtyHost comp = \_ => runMain comp

@@ -122,7 +122,6 @@ export data IrRtContractSym(..) : Type where
   RtHostFileExists : IrRtContractSym
   RtHostFileMtime : IrRtContractSym
   RtHostFileSize : IrRtContractSym
-  RtPrimEffHostStatus : IrRtContractSym
   RtHostTryReadFile : IrRtContractSym
   RtHostTryReadFileRange : IrRtContractSym
   RtHostTryWriteFile : IrRtContractSym
@@ -298,7 +297,6 @@ irRtContractSymText RtPrimEffEprint = "@vuna@prim_eff_eprint"
 irRtContractSymText RtHostFileExists = "@vuna@host@fileExists"
 irRtContractSymText RtHostFileMtime = "@vuna@host@fileMtime"
 irRtContractSymText RtHostFileSize = "@vuna@host@fileSize"
-irRtContractSymText RtPrimEffHostStatus = "@vuna@prim_eff_hostStatus"
 irRtContractSymText RtHostTryReadFile = "@vuna@host@tryReadFile"
 irRtContractSymText RtHostTryReadFileRange = "@vuna@host@tryReadFileRange"
 irRtContractSymText RtHostTryWriteFile = "@vuna@host@tryWriteFile"
@@ -477,7 +475,6 @@ rtTargetSupportOf RtPrimEffEprint = RtSupportAll
 rtTargetSupportOf RtHostFileExists = RtSupportAll
 rtTargetSupportOf RtHostFileMtime = RtSupportAll
 rtTargetSupportOf RtHostFileSize = RtSupportAll
-rtTargetSupportOf RtPrimEffHostStatus = RtSupportAll
 rtTargetSupportOf RtHostTryReadFile = RtSupportAll
 rtTargetSupportOf RtHostTryReadFileRange = RtSupportAll
 rtTargetSupportOf RtHostTryWriteFile = RtSupportAll

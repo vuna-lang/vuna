@@ -49,7 +49,6 @@ import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
-import Base.Effect.Host
 import Base.Effect.Tty as EffTty
 
 -- | CLI 辅助：compilerUsageLines（参数/退出码约定见 tooling.md）。

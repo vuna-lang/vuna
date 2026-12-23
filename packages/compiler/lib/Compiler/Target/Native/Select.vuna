@@ -156,7 +156,6 @@ scalarPlanOf (RtC RtPrimEffEprint) = Nothing
 scalarPlanOf (RtC RtHostFileExists) = Nothing
 scalarPlanOf (RtC RtHostFileMtime) = Nothing
 scalarPlanOf (RtC RtHostFileSize) = Nothing
-scalarPlanOf (RtC RtPrimEffHostStatus) = Nothing
 scalarPlanOf (RtC RtHostTryReadFile) = Nothing
 scalarPlanOf (RtC RtHostTryReadFileRange) = Nothing
 scalarPlanOf (RtC RtHostTryWriteFile) = Nothing

@@ -6,7 +6,6 @@
 
 import Prelude
 import Base.Effect.Kernel as Kernel
-import Base.Effect.Host
 import Base.Effect.HostOutcome
 import Base.Class.Eq
 import Base.Data.List
@@ -81,10 +80,6 @@ processErrorText (ProcessNoDir p) = "process: ${p}: no such directory"
 processErrorText (ProcessLaunchDenied p) = "process: ${p}: permission denied"
 processErrorText (ProcessTooManyChildren p) = "process: ${p}: too many concurrent child processes"
 processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
-
--- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `process`。
-handleProcess : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> ( () ->{process | r} a ) ->{ | r} b
-handleProcess ret opH comp = handleEffectRaw (EffLabel process) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") comp ret opH
 
 -- 宿主结果 → process 步骤（纯函数；续延留在 handler 分支里以满足直接效应降级）。
 data ProcessHostStep a : Type where

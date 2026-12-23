@@ -1,23 +1,19 @@
--- | 一阶标准输入效应：行标签是 `stdin`，操作 `ReadLine`（读一行）与 `ReadBytes`（最多读 n 字节，n 是度量 → `Nat`）。
+-- | 一阶标准输入能力：行标签是 `stdin`，公开函数直接执行结构化宿主读取。
 --
--- 两者在 EOF 时给 `Nothing`，不把 EOF 与空串混成一个值（空行是 `Just ""`）。真实 handler
--- 通过结构化宿主结果区分数据与 EOF。
+-- EOF 时给 `Nothing`，不把 EOF 与空串混成一个值（空行是 `Just ""`）。
 
 import Prelude
-import Base.Effect.Kernel as Kernel
-import Base.Effect.Host
 import Base.Effect.HostOutcome
-import Base.Class.Eq
 import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.String
 
--- | 标准输入操作：`ReadLine` / `ReadBytes`（最多 n 字节）。
-export effect stdin
-  -- | 读一行。
-  fun readLine : Maybe String
-  -- | 最多读 `n` 字节。
-  fun readBytes : Nat -> Maybe String
+-- | stdin 能力标签族（无操作，空效应）。
+export data StdinOp : Type -> Type where
+
+-- | 表面效应名：`stdin = StdinOp`。
+export stdin : Type -> Type
+stdin = StdinOp
 
 -- | 读一行；EOF 给 `Nothing`（空行是 `Just ""`）。
 export stdinReadLine : () ->{stdin} (Maybe String)
@@ -33,13 +29,7 @@ stdinReadBytes k =
     r = runMain (hostReadBytesOutcome (natToInt k))
   in stdinReadResult r
 
--- | 一阶 handler：结果行删除 `stdin`。
-handleStdin : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (i -> b) -> b) -> ( () ->{stdin | r} a ) ->{ | r} b
-handleStdin ret opH comp = handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") comp ret opH
-
--- ---------------------------------------------------------------
--- 带行 handler（entry 自动预装用；不导出）
--- ---------------------------------------------------------------
+-- | 内部：结构化读取结果 → `Maybe String`。
 stdinReadResult : HostRead -> Maybe String
 stdinReadResult r =
   case r of
@@ -47,27 +37,6 @@ stdinReadResult r =
     HostReadEof => Nothing
     HostReadTimeout => Nothing
 
--- | 带 `stdin` 行的 op 解释：宿主原语返回结构化读取结果（数据 / EOF），再写穿继续（answer 行是宿主行 `[HostOp]`）。
-stdinOpHIOHost : {a : Type} -> (i : Type) -> (o : StdinOp i) -> (i ->{HostOp} a) ->{HostOp} a
-stdinOpHIOHost i op k =
-  case op of
-    ReadLine =>
-      let
-        r = hostSync hostReadLineOutcome
-      in k (stdinReadResult r)
-    ReadBytes n =>
-      let
-        r = runMain (hostReadBytesOutcome (natToInt n))
-      in k (stdinReadResult r)
-
-stdinHostRet : {a : Type} -> a -> ( () ->{HostOp} a )
-stdinHostRet a = pure a
-
--- | 带行的宿主 handler：删掉 `stdin`，answer 是 `() ->{HostOp} a`（不导出）。
-handleStdinHostHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | r} (( () ->{HostOp} a ))
-handleStdinHostHost comp =
-  handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") comp stdinHostRet stdinOpHIOHost
-
--- | entry 自动预装用（泛化 r）：把行头 `stdin` 的 send 翻译成宿主 intrinsic。
-runStdinHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | rowExtend r [HostOp]} a
-runStdinHost comp = runMain (runMain (handleStdinHostHost comp))
+-- | entry 自动预装用：擦除 `stdin` 类型行。
+runStdinHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | r} a
+runStdinHost comp = \_ => runMain comp
