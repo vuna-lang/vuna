@@ -247,8 +247,8 @@ exitCode opts results =
   in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
 
 -- | 执行 case 体：先装 `TestEnv` handler（`HostCall` 交给调用方的宿主解释器），再装
--- `HostOp` handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
-runBodyWith : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> ( () ->{HostOp, EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TestEnv} Unit ) ->{ | r} Bundle
+-- 具体宿主能力行 handler（`RunAction` 在外层 handler 链下运行子计算），返回累积的 bundle。
+runBodyWith : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> ( () ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TestEnv} Unit ) ->{ | r} Bundle
 runBodyWith host env body =
   let
     go : MutRef.MutRef Bundle ->{mut | r} Bundle
@@ -263,10 +263,10 @@ runBodyWith host env body =
 handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | EffLabel EffMut.mut :: r} (Bundle, Unit) )) )
 handleTest host env ref body =
   -- opH 内联成 lambda：direct-only lowering 需要直接看见子句体，不能传 partial handler。
-  handleEffectRaw
-    (EffLabel TestEnv)
+  handleEffect
     "Test.Env.TestEnv"
     (effectId "Test.Env.TestEnv")
+    (sigFn (\i => TestEnv i))
     body
     (bodyRet ref)
     ((\i, o, k => case o of

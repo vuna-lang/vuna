@@ -79,8 +79,7 @@ export handleEffectTagged : (0 tag : String) -> (key : String) -> (keyId : Int) 
 handleEffectTagged tag key keyId sig comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp
 
--- | 库级通用 handler 原语（过渡）：`opH` 是任意形状的 handler 实现（含 answer 行），
--- 供 Fs / Process 等带 typed-error 收口行与 Test.Engine 使用；锚点升级后再清理。
+-- | 过渡占位：0.1.0-alpha.30 锚点仍按契约名查找本导出；下一版锚点后删除。
 export handleEffectRaw : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> ( () ->{ | e :: r} a ) -> (a -> b) -> h -> ( () ->{ | r} b )
 handleEffectRaw e key keyId comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp

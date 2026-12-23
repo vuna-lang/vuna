@@ -1,7 +1,7 @@
 -- Compiler.Target.Native.DirectEffect：把 tail-resumptive 的库级 handler 降成
 -- native direct 效应原语（`@ir@d@handle` / `@ir@d@perform` / `@ir@d@resume`）。
 --
--- 输入是 lowering 之后的可达定义：`handleEffect` / `handleEffectRaw` 等入口一层层
+-- 输入是 lowering 之后的可达定义：`handleEffect` 等入口一层层
 -- 转发 `opH`，最终在 `prim_effectHandleIdAction` 上安装 handler。这里把**调用点**
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
@@ -253,7 +253,7 @@ expandOpH clones opH0 =
 -- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
 -- ---------------------------------------------------------------
 -- 用户的 handler 常经一层小包装到达安装点（`handleConsole ret opH comp =
--- handleEffectRaw … comp ret opH`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
+-- handleEffect … comp ret opH`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
 -- clause 本体，无法把 `k v` 改写成 resume。这里先把「只做转发」的包装层原地展开，
 -- 展平后 `opH` 恢复成调用点的全局函数或内联 lambda，命名 clause 克隆照常生效。
 -- | 可内联的包装层：运行时参数列表 + 转发的组合子调用体。
@@ -775,14 +775,12 @@ lowerFromSeeds ln seeds defs = (lowerDetail ln seeds defs).dlResult
 -- ---------------------------------------------------------------
 -- | handler 安装点的全局名：
 --   漏网时保留残留并由调用方在编译期拒绝而不是生成半套协议。
---   `handleEffect` 由 `handle` 语法降级使用，`handleEffectRaw` 由 Base 通用 handler
---   包装层使用；两者运行期实参顺序都是 key、keyId、comp、ret、opH，统一展开成 `d_handle`。
+--   运行期实参顺序都是 key、keyId、comp、ret、opH，统一展开成 `d_handle`。
 effectHandlerNames : LangNames -> List String
 effectHandlerNames ln =
   [
     effHandleEffectName ln,
-    effHandleEffectTaggedName ln,
-    effHandleEffectRawName ln
+    effHandleEffectTaggedName ln
   ]
 
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点；漏网由调用方在
@@ -834,7 +832,6 @@ expandHandlerCall ln clones name args next =
             Just
               (buildHandleFor
                 info.ciAnswer
-                (name == effHandleEffectRawName ln)
                 info.ciInline
                 ids.haKeyId
                 ids.haRet
@@ -852,14 +849,11 @@ nthIr i xs =
       [] => Nothing
       x :: rest => if i == 0 then Just x else nthIr (i - 1) rest
 
--- | 按 answer 模式选择 `d_handle` 还是 `d_handle_a`。`defer` 为真表示旧式
--- answer row（`handleEffectRaw`，`b` 本身是动作）：外层动作 thunk 应产出被延迟的
--- 内层动作 thunk，由调用方再求值；新式 `handleEffect` 的 `b` 是普通值，只需一层。
-buildHandleFor : Bool -> Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleFor True True _ keyId ret opH comp next = buildHandleAnswerDeferred keyId ret opH comp next
-buildHandleFor True False _ keyId ret opH comp next = buildHandleAnswer keyId ret opH comp next
-buildHandleFor False _ True keyId ret opH comp next = buildHandleInline keyId ret opH comp next
-buildHandleFor False _ False keyId ret opH comp next = buildHandle keyId ret opH comp next
+-- | 按 answer / 内联模式选择 `d_handle` 变体。
+buildHandleFor : Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleFor True _ keyId ret opH comp next = buildHandleAnswer keyId ret opH comp next
+buildHandleFor False True keyId ret opH comp next = buildHandleInline keyId ret opH comp next
+buildHandleFor False False keyId ret opH comp next = buildHandle keyId ret opH comp next
 
 -- | `\u -> @ir@d@handle keyId ret opH comp`。动作值本身就是 thunk λ，不再套 Action 构造子。
 buildHandle : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
@@ -886,17 +880,6 @@ buildHandleAnswer keyId ret opH comp next =
     u = freshBinderAt next ("__dAnsU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, comp]
   in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body, next + 1)
-
--- | 旧式 answer row（`handleEffectRaw`，`b` 本身是动作）：外层 thunk 只产出内层
---   动作 thunk，把 handler 求值延迟到内层动作被执行时。
-buildHandleAnswerDeferred : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleAnswerDeferred keyId ret opH comp next =
-  let
-    u = freshBinderAt next ("__dAnsU" ++ strFromInt next)
-    u2 = freshBinderAt (next + 1) ("__dAnsU2" ++ strFromInt (next + 1))
-    innerBody = IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, comp]
-    inner = IrLam [u2] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) innerBody
-  in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) inner, next + 2)
 
 -- ---------------------------------------------------------------
 -- clause 改写：`k v` → `@ir@d@resume k v`

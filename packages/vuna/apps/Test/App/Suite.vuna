@@ -21,6 +21,9 @@ import Apps.Cli.Command
 import Apps.Cli.Args
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
+import Base.Effect.Process as EffProcess
 import Test.Case as TCase
 import Test.Env as TEnv
 import Test.Stage as TStage
@@ -245,7 +248,7 @@ export record Case(..) where
   -- | LPT 的默认权重。
   caseCostHint : Int
   -- | case 的 body。
-  caseBodyOf : VEnv.Env ->{HostOp, TEnv.TestEnv} Unit
+  caseBodyOf : VEnv.Env ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit
   -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
   caseExplain : List String
   -- | 声明的执行阶段（`--inventory` 的 `stages`；见 `Test.Stage`）。
@@ -256,7 +259,7 @@ export record Case(..) where
   caseManifest : String
 
 -- | 普通 case 构造器。
-export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env ->{HostOp, TEnv.TestEnv} Unit) -> Case
+export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit) -> Case
 mkCase id tags timeout cost matrix lane inputs costHint body =
   Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] [] [] ""
 

@@ -755,7 +755,7 @@ mkLwEnv ln datas defs globals unit =
   let
     -- 过渡期宿主结果包装函数：只供旧锚点检查/运行；新编译器按规范名降级为宿主结果符号，
     -- 不把它们当运行时定义（函数体不进入 lowering / 擦除检查）。
-    defs0 = filter (\d => not (isHostOutcomeBridgeName ln (dtDefName d))) defs
+    defs0 = filter (\d => not (isHostOutcomeBridgeName (dtDefName d))) defs
   in Compiler.Common.Check.bind (eraseDefs ln defs0) (
       \p =>
         case p of

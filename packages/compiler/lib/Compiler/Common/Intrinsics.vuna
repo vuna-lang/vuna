@@ -387,10 +387,6 @@ effHandleEffectName ln = langItemValue ln LiActionHandleEffectName
 export effHandleEffectTaggedName : LangNames -> String
 effHandleEffectTaggedName ln = langItemValue ln LiActionHandleEffectTaggedName
 
--- | 通用 handler 原语：`Base.Effect.Kernel.handleEffectRaw`。
-export effHandleEffectRawName : LangNames -> String
-effHandleEffectRawName ln = langItemValue ln LiActionHandleEffectRawName
-
 -- | 带实例 tag 的行条目类型：`Base.Effect.Kernel.EffTagged`。
 export effTaggedName : LangNames -> String
 effTaggedName ln = langItemValue ln LiActionTaggedName
@@ -587,10 +583,6 @@ stdinRowRef = BRowLang LiEffectStdinTag
 
 export ttyRowRef : BuiltinRow
 ttyRowRef = BRowLang LiEffectTtyTag
-
--- | 宿主行标记 `Base.Effect.Host.HostOp`：出现在行里表示可能碰外部世界。
-export effHostOpName : LangNames -> String
-effHostOpName ln = langItemValue ln LiActionHostOpName
 
 -- | 内建类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export builtinTypeNames : LangNames -> List String
@@ -1310,50 +1302,50 @@ effIntrinsicNames =
 -- 结构化结果运行时实现。锚点更新后删除包装函数与这张表，直接改原语签名。
 export record HostOutcomeBridge where
   -- | Base 包装函数规范名（模块前缀 + 函数名）。
-  hobItem : LangItem
+  hobName : String
   -- | 承载目标/签名/arity 的旧宿主原语名。
   hobIntrinsic : String
 
 export hostOutcomeBridges : List HostOutcomeBridge
 hostOutcomeBridges =
-  [ HostOutcomeBridge LiHostOutcomeHostReadFileOutcome "@vuna@host@tryReadFile"
-  , HostOutcomeBridge LiHostOutcomeHostReadFileRangeOutcome "@vuna@host@tryReadFileRange"
-  , HostOutcomeBridge LiHostOutcomeHostWriteFileOutcome "@vuna@host@tryWriteFile"
-  , HostOutcomeBridge LiHostOutcomeHostWriteFileAtomicOutcome "@vuna@host@tryWriteFileAtomic"
-  , HostOutcomeBridge LiHostOutcomeHostReadDirOutcome "@vuna@host@tryReadDir"
-  , HostOutcomeBridge LiHostOutcomeHostIsDirectoryOutcome "@vuna@host@tryIsDirectory"
-  , HostOutcomeBridge LiHostOutcomeHostMakeDirOutcome "@vuna@host@tryMakeDir"
-  , HostOutcomeBridge LiHostOutcomeHostRemoveFileOutcome "@vuna@host@tryRemoveFile"
-  , HostOutcomeBridge LiHostOutcomeHostRemoveTreeOutcome "@vuna@host@tryRemoveTree"
-  , HostOutcomeBridge LiHostOutcomeHostRenameOutcome "@vuna@host@tryRename"
-  , HostOutcomeBridge LiHostOutcomeHostSymlinkOutcome "@vuna@host@trySymlink"
-  , HostOutcomeBridge LiHostOutcomeHostMakeDirExclusiveOutcome "@vuna@host@tryMakeDirExclusive"
-  , HostOutcomeBridge LiHostOutcomeHostFileMtimeOutcome "@vuna@host@fileMtime"
-  , HostOutcomeBridge LiHostOutcomeHostFileSizeOutcome "@vuna@host@fileSize"
-  , HostOutcomeBridge LiHostOutcomeHostRunInOutcome "@vuna@host@tryRunIn"
-  , HostOutcomeBridge LiHostOutcomeHostSpawnOutcome "@vuna@prim_eff_spawn"
-  , HostOutcomeBridge LiHostOutcomeHostWaitOutcome "@vuna@prim_eff_wait"
-  , HostOutcomeBridge LiHostOutcomeHostSpawnPipedOutcome "@vuna@prim_eff_spawnPiped"
-  , HostOutcomeBridge LiHostOutcomeHostSpawnPtyOutcome "@vuna@prim_eff_spawnPty"
-  , HostOutcomeBridge LiHostOutcomeHostChildWriteOutcome "@vuna@prim_eff_childWrite"
-  , HostOutcomeBridge LiHostOutcomeHostChildReadOutcome "@vuna@prim_eff_childRead"
-  , HostOutcomeBridge LiHostOutcomeHostChildCloseOutcome "@vuna@prim_eff_childClose"
-  , HostOutcomeBridge LiHostOutcomeHostChildResizeOutcome "@vuna@prim_eff_childResize"
-  , HostOutcomeBridge LiHostOutcomeHostReadLineOutcome "@vuna@host@readLine"
-  , HostOutcomeBridge LiHostOutcomeHostReadBytesOutcome "@vuna@host@readBytes"
+  [ HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileOutcome" "@vuna@host@tryReadFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileRangeOutcome" "@vuna@host@tryReadFileRange"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileOutcome" "@vuna@host@tryWriteFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileAtomicOutcome" "@vuna@host@tryWriteFileAtomic"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadDirOutcome" "@vuna@host@tryReadDir"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostIsDirectoryOutcome" "@vuna@host@tryIsDirectory"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirOutcome" "@vuna@host@tryMakeDir"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveFileOutcome" "@vuna@host@tryRemoveFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveTreeOutcome" "@vuna@host@tryRemoveTree"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRenameOutcome" "@vuna@host@tryRename"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSymlinkOutcome" "@vuna@host@trySymlink"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirExclusiveOutcome" "@vuna@host@tryMakeDirExclusive"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostFileMtimeOutcome" "@vuna@host@fileMtime"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostFileSizeOutcome" "@vuna@host@fileSize"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRunInOutcome" "@vuna@host@tryRunIn"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnOutcome" "@vuna@prim_eff_spawn"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWaitOutcome" "@vuna@prim_eff_wait"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPipedOutcome" "@vuna@prim_eff_spawnPiped"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPtyOutcome" "@vuna@prim_eff_spawnPty"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildWriteOutcome" "@vuna@prim_eff_childWrite"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildReadOutcome" "@vuna@prim_eff_childRead"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildCloseOutcome" "@vuna@prim_eff_childClose"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildResizeOutcome" "@vuna@prim_eff_childResize"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadLineOutcome" "@vuna@host@readLine"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadBytesOutcome" "@vuna@host@readBytes"
   ]
 
-hostOutcomeBridgeIntrinsicGo : LangNames -> String -> List HostOutcomeBridge -> Maybe String
-hostOutcomeBridgeIntrinsicGo ln name [] = Nothing
-hostOutcomeBridgeIntrinsicGo ln name (b :: rest) =
-  if langItemValue ln b.hobItem == name then Just b.hobIntrinsic else hostOutcomeBridgeIntrinsicGo ln name rest
+hostOutcomeBridgeIntrinsicGo : String -> List HostOutcomeBridge -> Maybe String
+hostOutcomeBridgeIntrinsicGo name [] = Nothing
+hostOutcomeBridgeIntrinsicGo name (b :: rest) =
+  if b.hobName == name then Just b.hobIntrinsic else hostOutcomeBridgeIntrinsicGo name rest
 
-export hostOutcomeBridgeIntrinsicOf : LangNames -> String -> Maybe String
-hostOutcomeBridgeIntrinsicOf ln name = hostOutcomeBridgeIntrinsicGo ln name hostOutcomeBridges
+export hostOutcomeBridgeIntrinsicOf : String -> Maybe String
+hostOutcomeBridgeIntrinsicOf name = hostOutcomeBridgeIntrinsicGo name hostOutcomeBridges
 
-export isHostOutcomeBridgeName : LangNames -> String -> Bool
-isHostOutcomeBridgeName ln name =
-  case hostOutcomeBridgeIntrinsicOf ln name of
+export isHostOutcomeBridgeName : String -> Bool
+isHostOutcomeBridgeName name =
+  case hostOutcomeBridgeIntrinsicOf name of
     Just _ => True
     Nothing => False
 
@@ -1366,7 +1358,6 @@ hostIntrinsicNames =
 
 -- | 行引用是否含宿主标签。
 isHostLangItem : LangItem -> Bool
-isHostLangItem LiActionHostOpName = True
 isHostLangItem LiEffectConsoleTag = True
 isHostLangItem LiEffectFsTag = True
 isHostLangItem LiEffectClockTag = True

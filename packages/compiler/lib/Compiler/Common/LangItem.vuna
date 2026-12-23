@@ -20,7 +20,6 @@ export data LangItem(..) : Type where
   LiActionPerformEffectTaggedName : LangItem
   LiActionHandleEffectName : LangItem
   LiActionHandleEffectTaggedName : LangItem
-  LiActionHandleEffectRawName : LangItem
   LiActionTaggedName : LangItem
   LiActionSigFnName : LangItem
   LiActionMainRunName : LangItem
@@ -32,7 +31,6 @@ export data LangItem(..) : Type where
   LiActionRowRestrictName : LangItem
   LiActionRowExtendName : LangItem
   LiActionLabelName : LangItem
-  LiActionHostOpName : LangItem
   LiFieldTypeName : LangItem
   LiStructTypeName : LangItem
   LiSigmaTypeName : LangItem
@@ -107,31 +105,6 @@ export data LangItem(..) : Type where
   LiEffectTtyAlias : LangItem
   LiHostOutcomeResultFamily : LangItem
   LiHostOutcomeReadFamily : LangItem
-  LiHostOutcomeHostReadFileOutcome : LangItem
-  LiHostOutcomeHostReadFileRangeOutcome : LangItem
-  LiHostOutcomeHostWriteFileOutcome : LangItem
-  LiHostOutcomeHostWriteFileAtomicOutcome : LangItem
-  LiHostOutcomeHostReadDirOutcome : LangItem
-  LiHostOutcomeHostIsDirectoryOutcome : LangItem
-  LiHostOutcomeHostMakeDirOutcome : LangItem
-  LiHostOutcomeHostRemoveFileOutcome : LangItem
-  LiHostOutcomeHostRemoveTreeOutcome : LangItem
-  LiHostOutcomeHostRenameOutcome : LangItem
-  LiHostOutcomeHostSymlinkOutcome : LangItem
-  LiHostOutcomeHostMakeDirExclusiveOutcome : LangItem
-  LiHostOutcomeHostFileMtimeOutcome : LangItem
-  LiHostOutcomeHostFileSizeOutcome : LangItem
-  LiHostOutcomeHostRunInOutcome : LangItem
-  LiHostOutcomeHostSpawnOutcome : LangItem
-  LiHostOutcomeHostWaitOutcome : LangItem
-  LiHostOutcomeHostSpawnPipedOutcome : LangItem
-  LiHostOutcomeHostSpawnPtyOutcome : LangItem
-  LiHostOutcomeHostChildWriteOutcome : LangItem
-  LiHostOutcomeHostChildReadOutcome : LangItem
-  LiHostOutcomeHostChildCloseOutcome : LangItem
-  LiHostOutcomeHostChildResizeOutcome : LangItem
-  LiHostOutcomeHostReadLineOutcome : LangItem
-  LiHostOutcomeHostReadBytesOutcome : LangItem
 deriving (Enumerate)
 
 -- | 契约项在公开导出表里的查询方式。
@@ -166,7 +139,6 @@ contractSpec LiActionPerformEffectName = ContractSpec "Base.Effect.Kernel" "" "p
 contractSpec LiActionPerformEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "performEffectTagged" CkVal
 contractSpec LiActionHandleEffectName = ContractSpec "Base.Effect.Kernel" "" "handleEffect" CkVal
 contractSpec LiActionHandleEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "handleEffectTagged" CkVal
-contractSpec LiActionHandleEffectRawName = ContractSpec "Base.Effect.Kernel" "" "handleEffectRaw" CkVal
 contractSpec LiActionTaggedName = ContractSpec "Base.Effect.Kernel" "" "EffTagged" CkType
 contractSpec LiActionSigFnName = ContractSpec "Base.Effect.Kernel" "" "sigFn" CkVal
 contractSpec LiActionMainRunName = ContractSpec "" "" "Prelude.runMain" CkFixed
@@ -178,7 +150,6 @@ contractSpec LiActionRowConsCtor = ContractSpec "Prelude" "Row" "::" CkCtor
 contractSpec LiActionRowRestrictName = ContractSpec "Prelude" "" "rowRestrict" CkVal
 contractSpec LiActionRowExtendName = ContractSpec "Prelude" "" "rowExtend" CkVal
 contractSpec LiActionLabelName = ContractSpec "Prelude" "" "EffLabel" CkType
-contractSpec LiActionHostOpName = ContractSpec "Prelude" "" "HostOp" CkType
 contractSpec LiFieldTypeName = ContractSpec "Prelude" "" "Field" CkType
 contractSpec LiStructTypeName = ContractSpec "Prelude" "" "Struct" CkType
 contractSpec LiSigmaTypeName = ContractSpec "Prelude" "" "Sigma" CkType
@@ -253,31 +224,6 @@ contractSpec LiEffectTtyHost = ContractSpec "Base.Effect.Tty" "" "runTtyHost" Ck
 contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
 contractSpec LiHostOutcomeResultFamily = ContractSpec "Base.Effect.HostOutcome" "" "HostResult" CkType
 contractSpec LiHostOutcomeReadFamily = ContractSpec "Base.Effect.HostOutcome" "" "HostRead" CkType
-contractSpec LiHostOutcomeHostReadFileOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadFileOutcome" CkVal
-contractSpec LiHostOutcomeHostReadFileRangeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadFileRangeOutcome" CkVal
-contractSpec LiHostOutcomeHostWriteFileOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostWriteFileOutcome" CkVal
-contractSpec LiHostOutcomeHostWriteFileAtomicOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostWriteFileAtomicOutcome" CkVal
-contractSpec LiHostOutcomeHostReadDirOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadDirOutcome" CkVal
-contractSpec LiHostOutcomeHostIsDirectoryOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostIsDirectoryOutcome" CkVal
-contractSpec LiHostOutcomeHostMakeDirOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostMakeDirOutcome" CkVal
-contractSpec LiHostOutcomeHostRemoveFileOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostRemoveFileOutcome" CkVal
-contractSpec LiHostOutcomeHostRemoveTreeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostRemoveTreeOutcome" CkVal
-contractSpec LiHostOutcomeHostRenameOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostRenameOutcome" CkVal
-contractSpec LiHostOutcomeHostSymlinkOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostSymlinkOutcome" CkVal
-contractSpec LiHostOutcomeHostMakeDirExclusiveOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostMakeDirExclusiveOutcome" CkVal
-contractSpec LiHostOutcomeHostFileMtimeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostFileMtimeOutcome" CkVal
-contractSpec LiHostOutcomeHostFileSizeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostFileSizeOutcome" CkVal
-contractSpec LiHostOutcomeHostRunInOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostRunInOutcome" CkVal
-contractSpec LiHostOutcomeHostSpawnOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostSpawnOutcome" CkVal
-contractSpec LiHostOutcomeHostWaitOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostWaitOutcome" CkVal
-contractSpec LiHostOutcomeHostSpawnPipedOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostSpawnPipedOutcome" CkVal
-contractSpec LiHostOutcomeHostSpawnPtyOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostSpawnPtyOutcome" CkVal
-contractSpec LiHostOutcomeHostChildWriteOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostChildWriteOutcome" CkVal
-contractSpec LiHostOutcomeHostChildReadOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostChildReadOutcome" CkVal
-contractSpec LiHostOutcomeHostChildCloseOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostChildCloseOutcome" CkVal
-contractSpec LiHostOutcomeHostChildResizeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostChildResizeOutcome" CkVal
-contractSpec LiHostOutcomeHostReadLineOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadLineOutcome" CkVal
-contractSpec LiHostOutcomeHostReadBytesOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadBytesOutcome" CkVal
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
 export record LangNames(..) where
@@ -292,7 +238,6 @@ export record LangNames(..) where
   lnActionPerformEffectTaggedName : String
   lnActionHandleEffectName : String
   lnActionHandleEffectTaggedName : String
-  lnActionHandleEffectRawName : String
   lnActionTaggedName : String
   lnActionSigFnName : String
   lnActionMainRunName : String
@@ -304,7 +249,6 @@ export record LangNames(..) where
   lnActionRowRestrictName : String
   lnActionRowExtendName : String
   lnActionLabelName : String
-  lnActionHostOpName : String
   lnFieldTypeName : String
   lnStructTypeName : String
   lnSigmaTypeName : String
@@ -379,31 +323,6 @@ export record LangNames(..) where
   lnEffectTtyAlias : String
   lnHostOutcomeResultFamily : String
   lnHostOutcomeReadFamily : String
-  lnHostOutcomeHostReadFileOutcome : String
-  lnHostOutcomeHostReadFileRangeOutcome : String
-  lnHostOutcomeHostWriteFileOutcome : String
-  lnHostOutcomeHostWriteFileAtomicOutcome : String
-  lnHostOutcomeHostReadDirOutcome : String
-  lnHostOutcomeHostIsDirectoryOutcome : String
-  lnHostOutcomeHostMakeDirOutcome : String
-  lnHostOutcomeHostRemoveFileOutcome : String
-  lnHostOutcomeHostRemoveTreeOutcome : String
-  lnHostOutcomeHostRenameOutcome : String
-  lnHostOutcomeHostSymlinkOutcome : String
-  lnHostOutcomeHostMakeDirExclusiveOutcome : String
-  lnHostOutcomeHostFileMtimeOutcome : String
-  lnHostOutcomeHostFileSizeOutcome : String
-  lnHostOutcomeHostRunInOutcome : String
-  lnHostOutcomeHostSpawnOutcome : String
-  lnHostOutcomeHostWaitOutcome : String
-  lnHostOutcomeHostSpawnPipedOutcome : String
-  lnHostOutcomeHostSpawnPtyOutcome : String
-  lnHostOutcomeHostChildWriteOutcome : String
-  lnHostOutcomeHostChildReadOutcome : String
-  lnHostOutcomeHostChildCloseOutcome : String
-  lnHostOutcomeHostChildResizeOutcome : String
-  lnHostOutcomeHostReadLineOutcome : String
-  lnHostOutcomeHostReadBytesOutcome : String
 
 -- | LangItem → 已解析的 canonical 名字（穷尽匹配）。
 export langItemValue : LangNames -> LangItem -> String
@@ -418,7 +337,6 @@ langItemValue ln LiActionPerformEffectName = lnActionPerformEffectName ln
 langItemValue ln LiActionPerformEffectTaggedName = lnActionPerformEffectTaggedName ln
 langItemValue ln LiActionHandleEffectName = lnActionHandleEffectName ln
 langItemValue ln LiActionHandleEffectTaggedName = lnActionHandleEffectTaggedName ln
-langItemValue ln LiActionHandleEffectRawName = lnActionHandleEffectRawName ln
 langItemValue ln LiActionTaggedName = lnActionTaggedName ln
 langItemValue ln LiActionSigFnName = lnActionSigFnName ln
 langItemValue ln LiActionMainRunName = lnActionMainRunName ln
@@ -430,7 +348,6 @@ langItemValue ln LiActionRowConsCtor = lnActionRowConsCtor ln
 langItemValue ln LiActionRowRestrictName = lnActionRowRestrictName ln
 langItemValue ln LiActionRowExtendName = lnActionRowExtendName ln
 langItemValue ln LiActionLabelName = lnActionLabelName ln
-langItemValue ln LiActionHostOpName = lnActionHostOpName ln
 langItemValue ln LiFieldTypeName = lnFieldTypeName ln
 langItemValue ln LiStructTypeName = lnStructTypeName ln
 langItemValue ln LiSigmaTypeName = lnSigmaTypeName ln
@@ -505,31 +422,6 @@ langItemValue ln LiEffectTtyHost = lnEffectTtyHost ln
 langItemValue ln LiEffectTtyAlias = lnEffectTtyAlias ln
 langItemValue ln LiHostOutcomeResultFamily = lnHostOutcomeResultFamily ln
 langItemValue ln LiHostOutcomeReadFamily = lnHostOutcomeReadFamily ln
-langItemValue ln LiHostOutcomeHostReadFileOutcome = lnHostOutcomeHostReadFileOutcome ln
-langItemValue ln LiHostOutcomeHostReadFileRangeOutcome = lnHostOutcomeHostReadFileRangeOutcome ln
-langItemValue ln LiHostOutcomeHostWriteFileOutcome = lnHostOutcomeHostWriteFileOutcome ln
-langItemValue ln LiHostOutcomeHostWriteFileAtomicOutcome = lnHostOutcomeHostWriteFileAtomicOutcome ln
-langItemValue ln LiHostOutcomeHostReadDirOutcome = lnHostOutcomeHostReadDirOutcome ln
-langItemValue ln LiHostOutcomeHostIsDirectoryOutcome = lnHostOutcomeHostIsDirectoryOutcome ln
-langItemValue ln LiHostOutcomeHostMakeDirOutcome = lnHostOutcomeHostMakeDirOutcome ln
-langItemValue ln LiHostOutcomeHostRemoveFileOutcome = lnHostOutcomeHostRemoveFileOutcome ln
-langItemValue ln LiHostOutcomeHostRemoveTreeOutcome = lnHostOutcomeHostRemoveTreeOutcome ln
-langItemValue ln LiHostOutcomeHostRenameOutcome = lnHostOutcomeHostRenameOutcome ln
-langItemValue ln LiHostOutcomeHostSymlinkOutcome = lnHostOutcomeHostSymlinkOutcome ln
-langItemValue ln LiHostOutcomeHostMakeDirExclusiveOutcome = lnHostOutcomeHostMakeDirExclusiveOutcome ln
-langItemValue ln LiHostOutcomeHostFileMtimeOutcome = lnHostOutcomeHostFileMtimeOutcome ln
-langItemValue ln LiHostOutcomeHostFileSizeOutcome = lnHostOutcomeHostFileSizeOutcome ln
-langItemValue ln LiHostOutcomeHostRunInOutcome = lnHostOutcomeHostRunInOutcome ln
-langItemValue ln LiHostOutcomeHostSpawnOutcome = lnHostOutcomeHostSpawnOutcome ln
-langItemValue ln LiHostOutcomeHostWaitOutcome = lnHostOutcomeHostWaitOutcome ln
-langItemValue ln LiHostOutcomeHostSpawnPipedOutcome = lnHostOutcomeHostSpawnPipedOutcome ln
-langItemValue ln LiHostOutcomeHostSpawnPtyOutcome = lnHostOutcomeHostSpawnPtyOutcome ln
-langItemValue ln LiHostOutcomeHostChildWriteOutcome = lnHostOutcomeHostChildWriteOutcome ln
-langItemValue ln LiHostOutcomeHostChildReadOutcome = lnHostOutcomeHostChildReadOutcome ln
-langItemValue ln LiHostOutcomeHostChildCloseOutcome = lnHostOutcomeHostChildCloseOutcome ln
-langItemValue ln LiHostOutcomeHostChildResizeOutcome = lnHostOutcomeHostChildResizeOutcome ln
-langItemValue ln LiHostOutcomeHostReadLineOutcome = lnHostOutcomeHostReadLineOutcome ln
-langItemValue ln LiHostOutcomeHostReadBytesOutcome = lnHostOutcomeHostReadBytesOutcome ln
 
 -- | 仅用于展示/诊断时 quote 的中性名字表：不做任何库级名字归约。
 export neutralLangNames : LangNames
@@ -547,7 +439,6 @@ neutralLangNames =
       lnActionPerformEffectTaggedName = "",
       lnActionHandleEffectName = "",
       lnActionHandleEffectTaggedName = "",
-      lnActionHandleEffectRawName = "",
       lnActionTaggedName = "",
       lnActionSigFnName = "",
       lnActionMainRunName = "",
@@ -559,7 +450,6 @@ neutralLangNames =
       lnActionRowRestrictName = "",
       lnActionRowExtendName = "",
       lnActionLabelName = "",
-      lnActionHostOpName = "",
       lnFieldTypeName = "",
       lnStructTypeName = "",
       lnSigmaTypeName = "",
@@ -633,30 +523,5 @@ neutralLangNames =
       lnEffectTtyHost = "",
       lnEffectTtyAlias = "",
       lnHostOutcomeResultFamily = "",
-      lnHostOutcomeReadFamily = "",
-      lnHostOutcomeHostReadFileOutcome = "",
-      lnHostOutcomeHostReadFileRangeOutcome = "",
-      lnHostOutcomeHostWriteFileOutcome = "",
-      lnHostOutcomeHostWriteFileAtomicOutcome = "",
-      lnHostOutcomeHostReadDirOutcome = "",
-      lnHostOutcomeHostIsDirectoryOutcome = "",
-      lnHostOutcomeHostMakeDirOutcome = "",
-      lnHostOutcomeHostRemoveFileOutcome = "",
-      lnHostOutcomeHostRemoveTreeOutcome = "",
-      lnHostOutcomeHostRenameOutcome = "",
-      lnHostOutcomeHostSymlinkOutcome = "",
-      lnHostOutcomeHostMakeDirExclusiveOutcome = "",
-      lnHostOutcomeHostFileMtimeOutcome = "",
-      lnHostOutcomeHostFileSizeOutcome = "",
-      lnHostOutcomeHostRunInOutcome = "",
-      lnHostOutcomeHostSpawnOutcome = "",
-      lnHostOutcomeHostWaitOutcome = "",
-      lnHostOutcomeHostSpawnPipedOutcome = "",
-      lnHostOutcomeHostSpawnPtyOutcome = "",
-      lnHostOutcomeHostChildWriteOutcome = "",
-      lnHostOutcomeHostChildReadOutcome = "",
-      lnHostOutcomeHostChildCloseOutcome = "",
-      lnHostOutcomeHostChildResizeOutcome = "",
-      lnHostOutcomeHostReadLineOutcome = "",
-      lnHostOutcomeHostReadBytesOutcome = ""
+      lnHostOutcomeReadFamily = ""
     }

@@ -42,52 +42,52 @@ export data HostRead(..) : Type where
 -- ---------------------------------------------------------------
 -- 结构化宿主原语包装（编译器按规范名降级到运行时结构化结果实现）
 -- ---------------------------------------------------------------
-export axiom hostReadFileOutcome : String -> () ->{HostOp} HostResult String
+export axiom hostReadFileOutcome : String -> () ->{} HostResult String
 
-export axiom hostReadFileRangeOutcome : String -> Int -> Int -> () ->{HostOp} HostResult String
+export axiom hostReadFileRangeOutcome : String -> Int -> Int -> () ->{} HostResult String
 
-export axiom hostWriteFileOutcome : String -> String -> () ->{HostOp} HostResult Int
+export axiom hostWriteFileOutcome : String -> String -> () ->{} HostResult Int
 
-export axiom hostWriteFileAtomicOutcome : String -> String -> () ->{HostOp} HostResult Int
+export axiom hostWriteFileAtomicOutcome : String -> String -> () ->{} HostResult Int
 
-export axiom hostReadDirOutcome : String -> () ->{HostOp} HostResult (List String)
+export axiom hostReadDirOutcome : String -> () ->{} HostResult (List String)
 
-export axiom hostIsDirectoryOutcome : String -> () ->{HostOp} HostResult Bool
+export axiom hostIsDirectoryOutcome : String -> () ->{} HostResult Bool
 
-export axiom hostMakeDirOutcome : String -> () ->{HostOp} HostResult Int
+export axiom hostMakeDirOutcome : String -> () ->{} HostResult Int
 
-export axiom hostRemoveFileOutcome : String -> () ->{HostOp} HostResult Int
+export axiom hostRemoveFileOutcome : String -> () ->{} HostResult Int
 
-export axiom hostRemoveTreeOutcome : String -> () ->{HostOp} HostResult Int
+export axiom hostRemoveTreeOutcome : String -> () ->{} HostResult Int
 
-export axiom hostRenameOutcome : String -> String -> () ->{HostOp} HostResult Int
+export axiom hostRenameOutcome : String -> String -> () ->{} HostResult Int
 
-export axiom hostSymlinkOutcome : String -> String -> () ->{HostOp} HostResult Int
+export axiom hostSymlinkOutcome : String -> String -> () ->{} HostResult Int
 
-export axiom hostMakeDirExclusiveOutcome : String -> () ->{HostOp} HostResult Int
+export axiom hostMakeDirExclusiveOutcome : String -> () ->{} HostResult Int
 
-export axiom hostFileMtimeOutcome : String -> () ->{HostOp} HostResult Int
+export axiom hostFileMtimeOutcome : String -> () ->{} HostResult Int
 
-export axiom hostFileSizeOutcome : String -> () ->{HostOp} HostResult Int
+export axiom hostFileSizeOutcome : String -> () ->{} HostResult Int
 
-export axiom hostRunInOutcome : String -> List String -> () ->{HostOp} HostResult Int
+export axiom hostRunInOutcome : String -> List String -> () ->{} HostResult Int
 
-export axiom hostSpawnOutcome : List String -> () ->{HostOp} HostResult Int
+export axiom hostSpawnOutcome : List String -> () ->{} HostResult Int
 
-export axiom hostWaitOutcome : Int -> () ->{HostOp} HostResult Int
+export axiom hostWaitOutcome : Int -> () ->{} HostResult Int
 
-export axiom hostSpawnPipedOutcome : List String -> () ->{HostOp} HostResult Int
+export axiom hostSpawnPipedOutcome : List String -> () ->{} HostResult Int
 
-export axiom hostSpawnPtyOutcome : Int -> Int -> List String -> () ->{HostOp} HostResult Int
+export axiom hostSpawnPtyOutcome : Int -> Int -> List String -> () ->{} HostResult Int
 
-export axiom hostChildWriteOutcome : Int -> String -> () ->{HostOp} HostResult Int
+export axiom hostChildWriteOutcome : Int -> String -> () ->{} HostResult Int
 
-export axiom hostChildReadOutcome : Int -> Int -> Int -> () ->{HostOp} HostResult HostRead
+export axiom hostChildReadOutcome : Int -> Int -> Int -> () ->{} HostResult HostRead
 
-export axiom hostChildCloseOutcome : Int -> () ->{HostOp} HostResult Int
+export axiom hostChildCloseOutcome : Int -> () ->{} HostResult Int
 
-export axiom hostChildResizeOutcome : Int -> Int -> Int -> () ->{HostOp} HostResult Int
+export axiom hostChildResizeOutcome : Int -> Int -> Int -> () ->{} HostResult Int
 
-export axiom hostReadLineOutcome : () ->{HostOp} HostRead
+export axiom hostReadLineOutcome : () ->{} HostRead
 
-export axiom hostReadBytesOutcome : Int -> () ->{HostOp} HostRead
+export axiom hostReadBytesOutcome : Int -> () ->{} HostRead

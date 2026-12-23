@@ -801,22 +801,7 @@ forceLabelArgs defs sols fuel v =
     VNeutral (NVar name lvl sp) => VNeutral $ NVar name lvl $ map (\a => force defs sols fuel a) sp
     other => other
 
--- | 标签值是不是宿主标记（`HostOp`）。按值形状判断，不做 delta 展开：
--- 行条目来自源码里的类型表达式（`HostOp` / 行变量），没有别名层。
-isHostLabel : LangNames -> Value -> Bool
-isHostLabel ln (VNeutral (NGlobal g sp)) =
-  if g == effHostOpName ln then
-    True
-  else if g == effLabelName ln then
-    case sp of
-      inner :: _ => isHostLabel ln inner
-      _ => False
-  else
-    False
-isHostLabel _ _ = False
-
 -- 行删除：`rowRestrict label r` 按标签值结构相等删除条目（集合语义：删掉所有相等条目）。
--- 宿主标记 `HostOp` 例外：不归约，源码层没有移除路径（只有 entry 的 `runMain` 关闭它）。
 -- 尾行是未知行变量时，已知前缀里没有匹配就不归约：尾里可能还有该条目。
 -- | 行条目的结构相等。
 rowEqAt : HashMap String Term -> Sols -> Int -> Value -> Value -> Bool
@@ -838,8 +823,6 @@ rowRestrictReduce defs sols fuel e r =
   let
     ln = solsLangOf sols
   in if fuel <= 0 then
-    Nothing
-  else if isHostLabel ln e then
     Nothing
   else
     case rowShapeOf defs sols (fuel - 1) r of
