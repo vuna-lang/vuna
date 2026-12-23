@@ -5,6 +5,7 @@ import Base
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Frontend.Ast as Ast
 
 
@@ -58,8 +59,8 @@ typeFormNameTypes = ["Type", "->"]
 
 -- | DT 内建名字的裸名：类型层形式头（`Type` / `->`）、洞 `_` 与内建名字面。
 -- Loader 的放行名单与 `Elab.Sig` 的顶层量化禁用名单共用这一份定义。
-export dtBuiltinNames : List String
-dtBuiltinNames = append (append typeFormNameTypes ["_"]) builtinIntrinsicNames
+export dtBuiltinNames : LangNames -> List String
+dtBuiltinNames ln = append (append typeFormNameTypes ["_"]) (builtinIntrinsicNames ln)
 
 
 -- | 小写名（首字符 `a`–`z`）：可能的隐式类型变量候选。

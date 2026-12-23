@@ -13,6 +13,7 @@ import Compiler.Core.Struct
 import Compiler.Elab.Types
 import Compiler.Elab.Representation
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Ir.Model
 import Compiler.Ir.Analysis
 import Compiler.Ir.RuntimeContract
@@ -32,19 +33,19 @@ familyKeyTerm t =
        TMeta _ => Nothing
        _ => Nothing
 
-rowEntryKeyTerm : Term -> Maybe String
-rowEntryKeyTerm entry =
+rowEntryKeyTerm : LangNames -> Term -> Maybe String
+rowEntryKeyTerm ln entry =
   let
     p = flattenAnnotApp entry
     head = firstOf p
     args = secondOf p
   in case head of
        TGlobal g =>
-         if g == effLabelName then
+         if g == effLabelName ln then
            case args of
              fam :: _ => familyKeyTerm fam
              [] => Nothing
-         else if g == effTaggedName then
+         else if g == effTaggedName ln then
            case args of
              fam :: tag :: _ =>
                case (familyKeyTerm fam, tag) of
@@ -56,20 +57,20 @@ rowEntryKeyTerm entry =
        TVar name idx _ => Just ("$" ++ name ++ "#" ++ strFromInt idx)
        _ => Nothing
 
-renderIrRowTermFuel : Int -> HashMap String Term -> Term -> IrRow
-renderIrRowTermFuel fuel defs row =
+renderIrRowTermFuel : LangNames -> Int -> HashMap String Term -> Term -> IrRow
+renderIrRowTermFuel ln fuel defs row =
   if fuel <= 0 then
     opaqueIrRow
   else
     case row of
       TCon c args =>
-        if c == effRowNilCtor && length args == 0 then
+        if c == effRowNilCtor ln && length args == 0 then
           emptyIrRow
-        else if c == effRowConsCtor && length args == 2 then
+        else if c == effRowConsCtor ln && length args == 2 then
           case args of
             p1 :: p2 :: _ =>
-              let rest = renderIrRowTermFuel (fuel - 1) defs (firstOf p2)
-              in case rowEntryKeyTerm (firstOf p1) of
+              let rest = renderIrRowTermFuel ln (fuel - 1) defs (firstOf p2)
+              in case rowEntryKeyTerm ln (firstOf p1) of
                    Just k => irRowExtend (irRowSingle k) rest
                    Nothing => IrRow (append ["?"] rest.irRowLabels) rest.irRowTail True
             _ => opaqueIrRow
@@ -82,20 +83,20 @@ renderIrRowTermFuel fuel defs row =
           args = secondOf p
         in case head of
              TGlobal g =>
-               if g == effRowExtendName && length args == 2 then
+               if g == effRowExtendName ln && length args == 2 then
                  case args of
-                   a :: b :: _ => irRowExtend (renderIrRowTermFuel (fuel - 1) defs a) (renderIrRowTermFuel (fuel - 1) defs b)
+                   a :: b :: _ => irRowExtend (renderIrRowTermFuel ln (fuel - 1) defs a) (renderIrRowTermFuel ln (fuel - 1) defs b)
                    _ => opaqueIrRow
                else
                  case HashMap.lookup g defs of
-                   Just body => renderIrRowTermFuel (fuel - 1) defs body
+                   Just body => renderIrRowTermFuel ln (fuel - 1) defs body
                    Nothing => irRowOpen g
              TVar name idx _ => irRowOpen (name ++ "#" ++ strFromInt idx)
              TMeta _ => opaqueIrRow
              _ => opaqueIrRow
 
-export renderIrRowTerm : HashMap String Term -> Term -> IrRow
-renderIrRowTerm defs row = renderIrRowTermFuel 256 defs row
+export renderIrRowTerm : LangNames -> HashMap String Term -> Term -> IrRow
+renderIrRowTerm ln defs row = renderIrRowTermFuel ln 256 defs row
 
 familyKeyValue : Value -> Maybe String
 familyKeyValue v =
@@ -104,15 +105,15 @@ familyKeyValue v =
     VNeutral (NVar name lvl _) => Just ("$" ++ name ++ "#" ++ strFromInt lvl)
     _ => Nothing
 
-rowEntryKeyValue : Value -> Maybe String
-rowEntryKeyValue v =
+rowEntryKeyValue : LangNames -> Value -> Maybe String
+rowEntryKeyValue ln v =
   case v of
     VNeutral (NGlobal g sp) =>
-      if g == effLabelName then
+      if g == effLabelName ln then
         case sp of
           fam :: _ => familyKeyValue fam
           [] => Nothing
-      else if g == effTaggedName then
+      else if g == effTaggedName ln then
         case sp of
           fam :: tag :: _ =>
             case (familyKeyValue fam, tag) of
@@ -131,35 +132,35 @@ tailKeyValue v =
     VMeta _ _ => "?"
     _ => "?"
 
-collectRowLabels : List Value -> (List String, Bool)
-collectRowLabels [] = ([], False)
-collectRowLabels (e :: rest) =
-  let r = collectRowLabels rest
-  in case rowEntryKeyValue e of
+collectRowLabels : LangNames -> List Value -> (List String, Bool)
+collectRowLabels _ [] = ([], False)
+collectRowLabels ln (e :: rest) =
+  let r = collectRowLabels ln rest
+  in case rowEntryKeyValue ln e of
        Just k => (append [k] (firstOf r), secondOf r)
        Nothing => (append ["?"] (firstOf r), True)
 
-export renderIrRowValue : HashMap String Term -> Value -> IrRow
-renderIrRowValue defs row =
-  case rowShapeOf defs solsEmpty 64 row of
+export renderIrRowValue : LangNames -> HashMap String Term -> Value -> IrRow
+renderIrRowValue ln defs row =
+  case rowShapeOf defs (solsEmptyWith ln) 64 row of
     Nothing => opaqueIrRow
     Just shape =>
       let
-        p = collectRowLabels (rowEntries shape)
+        p = collectRowLabels ln (rowEntries shape)
         tail =
           case rowTail shape of
             RowClosed => ""
             RowOpen t => tailKeyValue t
       in IrRow (firstOf p) tail (secondOf p)
 
-renderActionCodTy : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
-renderActionCodTy fuel levels table defs dataTbl lvl v =
+renderActionCodTy : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
+renderActionCodTy ln fuel levels table defs dataTbl lvl v =
   case v of
-    VPi _ _ _ _ _ _ => renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl v
-    _ => renderTyFuel (fuel - 1) levels table defs dataTbl v
+    VPi _ _ _ _ _ _ => renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl v
+    _ => renderTyFuel ln (fuel - 1) levels table defs dataTbl v
 
-renderTyFuel : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Value -> IrTy
-renderTyFuel fuel levels table defs dataTbl v =
+renderTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Value -> IrTy
+renderTyFuel ln fuel levels table defs dataTbl v =
   if fuel <= 0 then
     IrTyOpaque
   else
@@ -171,67 +172,67 @@ renderTyFuel fuel levels table defs dataTbl v =
               Just s => IrTyVar s
               -- 命名不到的局部类型变量：不透明运行时值。
               Nothing => IrTyOpaque
-          NGlobal g sp => renderTyGlobal fuel levels table defs dataTbl g sp
+          NGlobal g sp => renderTyGlobal ln fuel levels table defs dataTbl g sp
       _ => IrTyOpaque
 
 -- | primitive / canonical 族的 IR 运行时类型；`Nothing` = 普通 data（按声明渲染）。
-export reprTyIr : String -> Maybe IrTy
-reprTyIr name =
-  if name == intTypeName then
+export reprTyIr : LangNames -> String -> Maybe IrTy
+reprTyIr ln name =
+  if name == intTypeName ln then
     Just IrTyInt
-  else if name == strTypeName then
+  else if name == strTypeName ln then
     Just IrTyStr
-  else if name == floatTypeName then
+  else if name == floatTypeName ln then
     Just IrTyFloat
   else
-    case canonicalReprOf name of
+    case canonicalReprOf ln name of
       Just FamReprNat => Just IrTyInt
       Just FamReprBool => Just IrTyBool
       _ => Nothing
 
 -- | 闭行结构记录的运行时类型：字段按 label 排序映射为布局族的运行时类型实参。
-renderStructTyFuel : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Value -> IrTy
-renderStructTyFuel fuel levels table defs dataTbl rowVal =
+renderStructTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Value -> IrTy
+renderStructTyFuel ln fuel levels table defs dataTbl rowVal =
   if fuel <= 0 then
     IrTyOpaque
   else
-    case classifyStructRow defs solsEmpty defaultFuel rowVal of
+    case classifyStructRow defs (solsEmptyWith ln) defaultFuel rowVal of
       StructClosed fields =>
         IrTyData
           (structFamilyName (structFieldLabels fields))
-          (map (\f => renderTyFuel (fuel - 1) levels table defs dataTbl (structFieldType f)) fields)
+          (map (\f => renderTyFuel ln (fuel - 1) levels table defs dataTbl (structFieldType f)) fields)
       _ => IrTyOpaque
 
-renderTyGlobal : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> String -> List Value -> IrTy
-renderTyGlobal fuel levels table defs dataTbl g sp =
-  if g == structTypeName then
+renderTyGlobal : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> String -> List Value -> IrTy
+renderTyGlobal ln fuel levels table defs dataTbl g sp =
+  if g == structTypeName ln then
     case sp of
-      rowVal :: _ => renderStructTyFuel fuel levels table defs dataTbl rowVal
+      rowVal :: _ => renderStructTyFuel ln fuel levels table defs dataTbl rowVal
       [] => IrTyOpaque
   else
-    case renderTyIntrinsicWith (\x => renderTyFuel (fuel - 1) levels table defs dataTbl x) g sp of
+    case renderTyIntrinsicWith ln (\x => renderTyFuel ln (fuel - 1) levels table defs dataTbl x) g sp of
       Just t => t
       Nothing =>
-        case reprTyIr g of
+        case reprTyIr ln g of
           Just t => t
           Nothing =>
             if HashMap.member g dataTbl then
               IrTyData
                 g
-                (renderFamilyArgs (fuel - 1) levels table defs dataTbl (lookupTyParamsIn table g) sp)
+                (renderFamilyArgs ln (fuel - 1) levels table defs dataTbl (lookupTyParamsIn table g) sp)
             else
               IrTyOpaque
 
 -- | intrinsic 族的 IR 运行时类型。实参由调用方传入的渲染函数**按需**渲染：非 intrinsic
 -- 族直接返回 `Nothing`，不碰实参。传「已渲染的实参表」会先把整棵内层类型算完再丢弃，
 -- 数据族每层嵌套就重复渲染一次（`renderFamilyArgs` 之后还会再渲染）。
-renderTyIntrinsicWith : (Value -> IrTy) -> String -> List Value -> Maybe IrTy
-renderTyIntrinsicWith render g args =
-  if g == arrayTypeName then
+renderTyIntrinsicWith : LangNames -> (Value -> IrTy) -> String -> List Value -> Maybe IrTy
+renderTyIntrinsicWith ln render g args =
+  if g == arrayTypeName ln then
     case args of
       [a] => Just $ IrTyArray $ render a
       _ => Nothing
-  else if g == linFunTypeName then
+  else if g == linFunTypeName ln then
     case args of
       [a, b] => Just $ IrTyFun (render a) $ render b
       _ => Nothing
@@ -254,8 +255,8 @@ renderTyIntrinsicWith render g args =
   else
     Nothing
 
-renderFamilyArgs : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> List Int -> List Value -> List IrTy
-renderFamilyArgs fuel levels table defs dataTbl usedPats args =
+renderFamilyArgs : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> List Int -> List Value -> List IrTy
+renderFamilyArgs ln fuel levels table defs dataTbl usedPats args =
   if fuel <= 0 then
     []
   else
@@ -263,58 +264,58 @@ renderFamilyArgs fuel levels table defs dataTbl usedPats args =
       [] => []
       i :: rest =>
         case nthValueIn args i of
-          Just arg => renderTyFuel (fuel - 1) levels table defs dataTbl arg :: renderFamilyArgs (fuel - 1) levels table defs dataTbl rest args
+          Just arg => renderTyFuel ln (fuel - 1) levels table defs dataTbl arg :: renderFamilyArgs ln (fuel - 1) levels table defs dataTbl rest args
           -- 高阶/部分应用：族头出现时实参可能少于运行时参数槽（例如
           -- `Dict_Functor Maybe` 里的 `Maybe`）。保留槽位，用不透明值占位，
           -- 保证 `IrTyData` 的 arity 与声明一致。
-          Nothing => IrTyOpaque :: renderFamilyArgs (fuel - 1) levels table defs dataTbl rest args
+          Nothing => IrTyOpaque :: renderFamilyArgs ln (fuel - 1) levels table defs dataTbl rest args
 
-rowIsEmptyVal : Value -> Bool
-rowIsEmptyVal (VCon c args) = c == effRowNilCtor && isNilList args
-rowIsEmptyVal _ = False
+rowIsEmptyVal : LangNames -> Value -> Bool
+rowIsEmptyVal ln (VCon c args) = c == effRowNilCtor ln && isNilList args
+rowIsEmptyVal _ _ = False
 
-unitDomValue : Value -> Bool
-unitDomValue (VNeutral (NGlobal g [])) = g == unitTypeName
-unitDomValue _ = False
+unitDomValue : LangNames -> Value -> Bool
+unitDomValue ln (VNeutral (NGlobal g [])) = g == unitTypeName ln
+unitDomValue _ _ = False
 
 isNilList : List a -> Bool
 isNilList [] = True
 isNilList _ = False
 
-export renderPiTy : List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
-renderPiTy levels table defs dataTbl lvl v = renderPiTyFuel 256 levels table defs dataTbl lvl v
+export renderPiTy : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
+renderPiTy ln levels table defs dataTbl lvl v = renderPiTyFuel ln 256 levels table defs dataTbl lvl v
 
-renderPiTyFuel : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
-renderPiTyFuel fuel levels table defs dataTbl lvl v =
+renderPiTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
+renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
   if fuel <= 0 then
-    renderTyFuel fuel levels table defs dataTbl v
+    renderTyFuel ln fuel levels table defs dataTbl v
   else
     case v of
       VPi name _implicit rig row dom clo =>
         let
-          next0 = applyClosure clo $ VNeutral $ NVar name lvl []
-          irRow = renderIrRowValue defs row
+          next0 = applyClosure ln clo $ VNeutral $ NVar name lvl []
+          irRow = renderIrRowValue ln defs row
         in if rigIsErased rig then
-             renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0
-           else if unitDomValue dom then
+             renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0
+           else if unitDomValue ln dom then
              -- 零参箭头（含空行纯箭头）共享动作边界；行显式带入 IR 类型。
-             IrTyAction irRow (renderActionCodTy fuel levels table defs dataTbl (lvl + 1) next0)
+             IrTyAction irRow (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0)
            else if irRowIsEmpty irRow then
-             IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
+             IrTyFun (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
            else
-             IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (IrTyAction irRow (renderActionCodTy fuel levels table defs dataTbl (lvl + 1) next0))
-      _ => renderTyFuel fuel levels table defs dataTbl v
+             IrTyFun (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom) (IrTyAction irRow (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0))
+      _ => renderTyFuel ln fuel levels table defs dataTbl v
 
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
 -- 只有「运行时隐式字段」会分配新槽；其余解析不到的形态一律报内部错——凭空造槽会让
 -- 声明的 arity 超过族真实参数个数（后端渲染成未绑定的 `'a<i>`）。
-renderFieldTy : List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> Int -> Check (IrTy, Int)
-renderFieldTy levels table defs dataTbl lvl (dom@(VPi name implicit rig _row d clo)) slot =
+renderFieldTy : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> Int -> Check (IrTy, Int)
+renderFieldTy ln levels table defs dataTbl lvl (dom@(VPi name implicit rig _row d clo)) slot =
   if implicit then
     OkC (IrTyVar slot, slot + 1)
   else
-    OkC (renderPiTy levels table defs dataTbl lvl dom, slot)
-renderFieldTy levels table defs dataTbl lvl (VNeutral n) slot =
+    OkC (renderPiTy ln levels table defs dataTbl lvl dom, slot)
+renderFieldTy ln levels table defs dataTbl lvl (VNeutral n) slot =
   case n of
     NVar _name lvl2 _sp =>
       case levelSlotIn levels lvl2 of
@@ -323,23 +324,23 @@ renderFieldTy levels table defs dataTbl lvl (VNeutral n) slot =
           icInternal
             "constructor field type mentions a type variable outside the family's runtime parameter slots"
     NGlobal g sp =>
-      if g == structTypeName then
+      if g == structTypeName ln then
         case sp of
-          rowVal :: _ => OkC (renderStructTyFuel 256 levels table defs dataTbl rowVal, slot)
+          rowVal :: _ => OkC (renderStructTyFuel ln 256 levels table defs dataTbl rowVal, slot)
           [] => icInternal "constructor field Struct has no row argument"
       else
-        case renderTyIntrinsicWith (\x => renderTyFuel 256 levels table defs dataTbl x) g sp of
+        case renderTyIntrinsicWith ln (\x => renderTyFuel ln 256 levels table defs dataTbl x) g sp of
           Just t => OkC (t, slot)
           Nothing =>
-            case reprTyIr g of
+            case reprTyIr ln g of
               Just t => OkC (t, slot)
               Nothing =>
                 if HashMap.member g dataTbl then
                   OkC
-                    (IrTyData g (renderFamilyArgs 256 levels table defs dataTbl (lookupTyParamsIn table g) sp), slot)
+                    (IrTyData g (renderFamilyArgs ln 256 levels table defs dataTbl (lookupTyParamsIn table g) sp), slot)
                 else
                   icInternal "constructor field type head is not a known family: ${g}"
-renderFieldTy levels table defs dataTbl lvl _ slot =
+renderFieldTy _ levels table defs dataTbl lvl _ slot =
   icInternal "constructor field type has no runtime rendering"
 
 export flagMatchesRigIn : Bool -> Rig -> Bool
@@ -367,55 +368,55 @@ countKeptFlags [] = 0
 countKeptFlags (k :: rest) = if k then 1 + countKeptFlags rest else countKeptFlags rest
 
 -- 构造子字段的运行时类型表（唯一真源：keep flags + 不透明 flags 与 telescope 逐位对齐）。
-ctorFieldTys : List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> List Bool -> List Bool -> List (String, Rig) -> Int -> Value -> Int -> Check (List IrTy, Int)
-ctorFieldTys levels table defs dataTbl keepFlags opaqueFlags [] lvl v slot = OkC ([], slot)
-ctorFieldTys levels table defs dataTbl [] (_ :: _) tele lvl v slot =
+ctorFieldTys : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> List Bool -> List Bool -> List (String, Rig) -> Int -> Value -> Int -> Check (List IrTy, Int)
+ctorFieldTys _ levels table defs dataTbl keepFlags opaqueFlags [] lvl v slot = OkC ([], slot)
+ctorFieldTys _ levels table defs dataTbl [] (_ :: _) tele lvl v slot =
   icInternal "constructor opaque flags longer than its shape"
-ctorFieldTys levels table defs dataTbl [] [] (_ :: _) lvl v slot =
+ctorFieldTys _ levels table defs dataTbl [] [] (_ :: _) lvl v slot =
   icInternal "constructor shape has more binders than its telescope"
-ctorFieldTys levels table defs dataTbl (_ :: _) [] (_ :: _) lvl v slot =
+ctorFieldTys _ levels table defs dataTbl (_ :: _) [] (_ :: _) lvl v slot =
   icInternal "constructor opaque flags shorter than its shape"
-ctorFieldTys levels table defs dataTbl (keep :: flags) (opq :: opqs) ((name, rig) :: rest) lvl v slot =
+ctorFieldTys ln levels table defs dataTbl (keep :: flags) (opq :: opqs) ((name, rig) :: rest) lvl v slot =
   if flagMatchesRigIn keep rig then
     case v of
       VPi pname _implicit _ _ dom clo =>
         let
-          next = applyClosure clo $ VNeutral $ NVar pname lvl []
+          next = applyClosure ln clo $ VNeutral $ NVar pname lvl []
         in if keep then
           if opq then
-            Compiler.Common.Check.bind (ctorFieldTys levels table defs dataTbl flags opqs rest (lvl + 1) next slot) (
+            Compiler.Common.Check.bind (ctorFieldTys ln levels table defs dataTbl flags opqs rest (lvl + 1) next slot) (
                 \p =>
                   case p of
                     -- 不透明字段：整个字段渲染成不命名的运行时值；不消耗类型参数槽。
                     (tys, slot3) => OkC (IrTyOpaque :: tys, slot3)
               )
           else
-            Compiler.Common.Check.bind (renderFieldTy levels table defs dataTbl lvl dom slot) (
+            Compiler.Common.Check.bind (renderFieldTy ln levels table defs dataTbl lvl dom slot) (
                 \p =>
                   case p of
                     (text, slot2) =>
-                      Compiler.Common.Check.bind (ctorFieldTys levels table defs dataTbl flags opqs rest (lvl + 1) next slot2) (
+                      Compiler.Common.Check.bind (ctorFieldTys ln levels table defs dataTbl flags opqs rest (lvl + 1) next slot2) (
                           \q =>
                             case q of
                               (tys, slot3) => OkC (text :: tys, slot3)
                         )
               )
         else
-          ctorFieldTys levels table defs dataTbl flags opqs rest (lvl + 1) next slot
+          ctorFieldTys ln levels table defs dataTbl flags opqs rest (lvl + 1) next slot
       _ => icInternal "constructor telescope does not match its type"
   else
     icInternal "constructor keep flag disagrees with telescope rig"
 
-ctorArityNeed : HashMap String DtData -> List Int -> HashMap String (List Int) -> HashMap String Term -> List DtData -> DtCtor -> Check Int
-ctorArityNeed dataTbl levels table defs datas c =
+ctorArityNeed : LangNames -> HashMap String DtData -> List Int -> HashMap String (List Int) -> HashMap String Term -> List DtData -> DtCtor -> Check Int
+ctorArityNeed ln dataTbl levels table defs datas c =
   Compiler.Common.Check.bind
-    (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf datas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels))
+    (ctorFieldTys ln levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf ln datas c) (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)) (listLength levels))
     (\p => OkC (secondOf p - listLength levels))
 
-dataArityNeed : HashMap String DtData -> List Int -> HashMap String (List Int) -> HashMap String Term -> List DtData -> List DtCtor -> Check Int
-dataArityNeed dataTbl levels table defs datas ctors =
+dataArityNeed : LangNames -> HashMap String DtData -> List Int -> HashMap String (List Int) -> HashMap String Term -> List DtData -> List DtCtor -> Check Int
+dataArityNeed ln dataTbl levels table defs datas ctors =
   Compiler.Common.Check.bind
-    (Compiler.Common.Check.sequence (map (ctorArityNeed dataTbl levels table defs datas) ctors))
+    (Compiler.Common.Check.sequence (map (ctorArityNeed ln dataTbl levels table defs datas) ctors))
     (\ns => OkC (listLength levels + maxIntListIn ns))
 
 maxIntListIn : List Int -> Int
@@ -483,8 +484,8 @@ annotTyOfFuel fuel dflt env binders t =
               case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) cod of
                 Nothing => Nothing
                 Just codTy =>
-                  let irRow = renderIrRowTerm env.lwDefBodies row
-                  in if isUnitDomTerm dom then
+                  let irRow = renderIrRowTerm (lwLangOf env) env.lwDefBodies row
+                  in if isUnitDomTerm (lwLangOf env) dom then
                        Just (IrTyAction irRow codTy)
                      else if irRowIsEmpty irRow then
                        Just (IrTyFun domTy codTy)
@@ -506,7 +507,7 @@ annotConTy fuel dflt env c args =
     case HashMap.lookup c env.lwCtors of
       Nothing => dflt
       Just (family, _) =>
-        case reprTyIr family of
+        case reprTyIr (lwLangOf env) family of
           Just t => Just t
           Nothing =>
             case ctorTypeArgsOf env c args of
@@ -532,14 +533,14 @@ annotHeadTy : Int -> Maybe IrTy -> LwEnv -> List IrBinder -> String -> List Term
 annotHeadTy fuel dflt env binders g args =
   if fuel <= 0 then
     dflt
-  else if g == arrayTypeName then
+  else if g == arrayTypeName (lwLangOf env) then
     case args of
       [a] =>
         case annotTyOfFuel (fuel - 1) dflt env binders a of
           Nothing => Nothing
           Just t => Just (IrTyArray t)
       _ => dflt
-  else if g == linFunTypeName then
+  else if g == linFunTypeName (lwLangOf env) then
     case args of
       [a, b] =>
         case annotTyOfFuel (fuel - 1) dflt env binders a of
@@ -571,12 +572,12 @@ annotHeadTy fuel dflt env binders g args =
     case args of
       [] => Just (IrTyRef IrTyOpaque)
       _ => dflt
-  else if g == structTypeName then
+  else if g == structTypeName (lwLangOf env) then
     case args of
       [rowTerm] => annotStructTermTy (fuel - 1) dflt env binders rowTerm
       _ => dflt
   else
-    case reprTyIr g of
+    case reprTyIr (lwLangOf env) g of
       Just t =>
         case args of
           [] => Just t
@@ -596,7 +597,7 @@ annotStructTermTy fuel dflt env binders rowTerm =
   if fuel <= 0 then
     fallbackStructAnnot dflt
   else
-    case structRowTermFields fuel env.lwDefBodies rowTerm of
+    case structRowTermFields (lwLangOf env) fuel env.lwDefBodies rowTerm of
       Nothing => fallbackStructAnnot dflt
       Just fields =>
         let
@@ -638,8 +639,8 @@ annotStructFieldTerms fuel dflt env binders fields acc =
               Nothing => Nothing
               Just tys => Just tys
 
-structRowTermFields : Int -> HashMap String Term -> Term -> Maybe (List (String, Term))
-structRowTermFields fuel defs rowTerm =
+structRowTermFields : LangNames -> Int -> HashMap String Term -> Term -> Maybe (List (String, Term))
+structRowTermFields ln fuel defs rowTerm =
   if fuel <= 0 then
     Nothing
   else
@@ -649,42 +650,42 @@ structRowTermFields fuel defs rowTerm =
       args = secondOf flat
     in case head of
       TGlobal g =>
-        if g == effRowNilCtor && length args == 0 then
+        if g == effRowNilCtor ln && length args == 0 then
           Just []
-        else if g == effRowConsCtor && length args == 2 then
+        else if g == effRowConsCtor ln && length args == 2 then
           case args of
             entry :: tail :: _ =>
-              case structEntryTermFields entry of
+              case structEntryTermFields ln entry of
                 Nothing => Nothing
                 Just f =>
-                  case structRowTermFields (fuel - 1) defs tail of
+                  case structRowTermFields ln (fuel - 1) defs tail of
                     Nothing => Nothing
                     Just rest => Just (f :: rest)
             _ => Nothing
-        else if g == effRowExtendName && length args == 2 then
+        else if g == effRowExtendName ln && length args == 2 then
           case args of
             a :: b :: _ =>
-              case structRowTermFields (fuel - 1) defs a of
+              case structRowTermFields ln (fuel - 1) defs a of
                 Nothing => Nothing
                 Just fa =>
-                  case structRowTermFields (fuel - 1) defs b of
+                  case structRowTermFields ln (fuel - 1) defs b of
                     Nothing => Nothing
                     Just fb => Just (append fa fb)
             _ => Nothing
         else
           case HashMap.lookup g defs of
-            Just body => structRowTermFields (fuel - 1) defs body
+            Just body => structRowTermFields ln (fuel - 1) defs body
             Nothing => Nothing
       TCon c cargs =>
-        if c == effRowNilCtor && length cargs == 0 then
+        if c == effRowNilCtor ln && length cargs == 0 then
           Just []
-        else if c == effRowConsCtor && length cargs == 2 then
+        else if c == effRowConsCtor ln && length cargs == 2 then
           case cargs of
             p1 :: p2 :: _ =>
-              case structEntryTermFields (firstOf p1) of
+              case structEntryTermFields ln (firstOf p1) of
                 Nothing => Nothing
                 Just f =>
-                  case structRowTermFields (fuel - 1) defs (firstOf p2) of
+                  case structRowTermFields ln (fuel - 1) defs (firstOf p2) of
                     Nothing => Nothing
                     Just rest => Just (f :: rest)
             _ => Nothing
@@ -692,13 +693,13 @@ structRowTermFields fuel defs rowTerm =
           Nothing
       _ => Nothing
 
-structEntryTermFields : Term -> Maybe (String, Term)
-structEntryTermFields entry =
+structEntryTermFields : LangNames -> Term -> Maybe (String, Term)
+structEntryTermFields ln entry =
   let
     flat = flattenAnnotApp entry
   in case firstOf flat of
     TGlobal g =>
-      if g == fieldTypeName then
+      if g == fieldTypeName ln then
         case secondOf flat of
           label :: ty :: _ =>
             case label of
@@ -757,7 +758,7 @@ annotCalleeTy env binders (t@(TApp _ _ _ _sp)) =
         annotTyOf env binders t
       else
         case globalTyTermOf env g of
-          Just ty => peelPiArgsTy 256 env (eval [] ty) args
+          Just ty => peelPiArgsTy 256 env (eval (lwLangOf env) [] ty) args
           Nothing => peelIrFuns (countRuntimeArgs args) $ annotTyOf env binders $ TGlobal g
     (head, args) => peelIrFuns (countRuntimeArgs args) $ Just $ annotTyOfTotal env binders head
 annotCalleeTy env binders t = annotTyOf env binders t
@@ -777,7 +778,7 @@ annotGlobalTy env binders g =
     annotTyOf env binders (TGlobal g)
   else
     case globalTyTermOf env g of
-      Just ty => Just $ renderPiTy [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 $ eval [] ty
+      Just ty => Just $ renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 $ eval (lwLangOf env) [] ty
       Nothing => annotTyOf env binders (TGlobal g)
 
 -- 应用脊展平（保留每个实参的 rig）。
@@ -800,23 +801,23 @@ countRuntimeArgs ((_, rig) :: rest) =
 -- 剥掉 `TPi` 前缀层、只数非擦除 binder，遇到非空箭头行即动作边界。
 -- 零参效应箭头（域 Unit）的 Unit binder 是 thunk 的隐藏实参，不计入 arity。
 -- 判据读的是 Core 的项形状，所以只能在 Lowering 里。
-rowTermIsEmpty : Term -> Bool
-rowTermIsEmpty (TCon c args) = c == effRowNilCtor && isNilList args
-rowTermIsEmpty _ = False
+rowTermIsEmpty : LangNames -> Term -> Bool
+rowTermIsEmpty ln (TCon c args) = c == effRowNilCtor ln && isNilList args
+rowTermIsEmpty _ _ = False
 
-isUnitDomTerm : Term -> Bool
-isUnitDomTerm (TGlobal g) = g == unitTypeName
-isUnitDomTerm _ = False
+isUnitDomTerm : LangNames -> Term -> Bool
+isUnitDomTerm ln (TGlobal g) = g == unitTypeName ln
+isUnitDomTerm _ _ = False
 
-effArityPeelTy : Int -> Term -> Maybe Int
-effArityPeelTy n (TPi _ _ rig row dom cod) =
-  if rowTermIsEmpty row then
-    let n2 = if rigIsErased rig then n else n + 1 in effArityPeelTy n2 cod
-  else if isUnitDomTerm dom then
+effArityPeelTy : LangNames -> Int -> Term -> Maybe Int
+effArityPeelTy ln n (TPi _ _ rig row dom cod) =
+  if rowTermIsEmpty ln row then
+    let n2 = if rigIsErased rig then n else n + 1 in effArityPeelTy ln n2 cod
+  else if isUnitDomTerm ln dom then
     Just n
   else
     let n2 = if rigIsErased rig then n else n + 1 in Just n2
-effArityPeelTy _ _ = Nothing
+effArityPeelTy _ _ _ = Nothing
 
 
 peelIrFuns : Int -> Maybe IrTy -> Maybe IrTy
@@ -840,13 +841,13 @@ peelPiArgsTy fuel env v args =
       VPi name _implicit rig _row _dom clo =>
         if rigIsErased rig then
           case args of
-            (arg, arig) :: rest => if rigIsErased arig then peelPiArgsTy (fuel - 1) env (applyClosure clo (eval [] arg)) rest else peelPiArgsTy (fuel - 1) env (applyClosure clo $ VNeutral $ NVar name 0 []) args
-            [] => Just (renderPiTy [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 v)
+            (arg, arig) :: rest => if rigIsErased arig then peelPiArgsTy (fuel - 1) env (applyClosure (lwLangOf env) clo (eval (lwLangOf env) [] arg)) rest else peelPiArgsTy (fuel - 1) env (applyClosure (lwLangOf env) clo $ VNeutral $ NVar name 0 []) args
+            [] => Just (renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 v)
         else
           case args of
-            (_, _) :: rest => peelPiArgsTy (fuel - 1) env (applyClosure clo $ VNeutral $ NVar name 0 []) rest
-            [] => Just (renderPiTy [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 v)
-      _ => Just (renderPiTy [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 v)
+            (_, _) :: rest => peelPiArgsTy (fuel - 1) env (applyClosure (lwLangOf env) clo $ VNeutral $ NVar name 0 []) rest
+            [] => Just (renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 v)
+      _ => Just (renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 v)
 
 -- 数据族的运行时类型实参：按族的**运行时参数槽**（`usedPats` 是族 telescope 的 level）
 -- 选实参，因此注解的实参个数与声明的类型参数个数逐位一致。
@@ -914,7 +915,7 @@ ctorKeptFieldTys env ctor =
                 let
                   levels = lookupTyParamsIn env.lwTyParams family
                 in Compiler.Common.Check.bind
-                  (ctorFieldTys levels env.lwTyParams env.lwDefBodies env.lwDataTbl keepFlags (ctorOpaqueFlagsOf env.lwDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels))
+                  (ctorFieldTys (lwLangOf env) levels env.lwTyParams env.lwDefBodies env.lwDataTbl keepFlags (ctorOpaqueFlagsOf (lwLangOf env) env.lwDatas c) (dtCtorTelescope c) 0 (eval (lwLangOf env) [] (dtCtorType c)) (listLength levels))
                   (\p => OkC (firstOf p))
 
 structFieldTysOf : List String -> List IrTy
@@ -930,26 +931,26 @@ structFieldTysOfGo n i =
 --
 -- 三族运行时表示（去装箱别名 / record / 变体）在这里判定，产出 `IrTyDecl`。
 -- record 字段表与类型参数槽在 `LwEnv` 里只算一次，声明与实参共用同一份结果。
-export tyDeclsOf : HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List (String, DtCtor, Int) -> List DtData -> List DtData -> Check (List IrTyDecl)
-tyDeclsOf defs dataTbl tyParams unboxed allDatas subset =
-  tyDeclsGo defs dataTbl tyParams allDatas unboxed subset
+export tyDeclsOf : LangNames -> HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List (String, DtCtor, Int) -> List DtData -> List DtData -> Check (List IrTyDecl)
+tyDeclsOf ln defs dataTbl tyParams unboxed allDatas subset =
+  tyDeclsGo ln defs dataTbl tyParams allDatas unboxed subset
 
-export tyDeclsGo : HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> List DtData -> Check (List IrTyDecl)
-tyDeclsGo defs dataTbl table allDatas unboxed [] = OkC []
-tyDeclsGo defs dataTbl table allDatas unboxed (d :: rest) =
+export tyDeclsGo : LangNames -> HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> List DtData -> Check (List IrTyDecl)
+tyDeclsGo _ defs dataTbl table allDatas unboxed [] = OkC []
+tyDeclsGo ln defs dataTbl table allDatas unboxed (d :: rest) =
   Compiler.Common.Check.bind
-    (tyDeclOf defs dataTbl table allDatas unboxed d)
-    (\decl => Compiler.Common.Check.bind (tyDeclsGo defs dataTbl table allDatas unboxed rest) (\tail => OkC ((::) decl tail)))
+    (tyDeclOf ln defs dataTbl table allDatas unboxed d)
+    (\decl => Compiler.Common.Check.bind (tyDeclsGo ln defs dataTbl table allDatas unboxed rest) (\tail => OkC ((::) decl tail)))
 
-export tyDeclOf : HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> DtData -> Check IrTyDecl
-tyDeclOf defs dataTbl table allDatas unboxed d =
+export tyDeclOf : LangNames -> HashMap String Term -> HashMap String DtData -> HashMap String (List Int) -> List DtData -> List (String, DtCtor, Int) -> DtData -> Check IrTyDecl
+tyDeclOf ln defs dataTbl table allDatas unboxed d =
   let
     levels = lookupTyParamsIn table (dtDataName d)
     arity = listLength levels
   in case lookupUnboxedInfo (dtDataName d) unboxed of
     Just (c, idx) =>
       Compiler.Common.Check.bind
-        (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) arity)
+        (ctorFieldTys ln levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf ln allDatas c) (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)) arity)
         (
           \p =>
             case firstOf p of
@@ -960,7 +961,7 @@ tyDeclOf defs dataTbl table allDatas unboxed d =
       if hasRecordRepr d then
         case dtDataCtors d of
           [c] =>
-            Compiler.Common.Check.bind (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) arity) (
+            Compiler.Common.Check.bind (ctorFieldTys ln levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf ln allDatas c) (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)) arity) (
                 \p =>
                   let
                     fields = recordRtFields d
@@ -979,7 +980,7 @@ tyDeclOf defs dataTbl table allDatas unboxed d =
               )
           _ => icInternal "record family must have exactly one constructor: ${dtDataName d}"
       else
-        Compiler.Common.Check.bind (dataArityNeed dataTbl levels table defs allDatas (dtDataCtors d)) (\fullArity => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\c => Compiler.Common.Check.bind (ctorFieldTys levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf allDatas c) (dtCtorTelescope c) 0 (eval [] (dtCtorType c)) (listLength levels)) (\p => OkC (dtCtorName c, firstOf p))) (dtDataCtors d))) (\ctors => OkC (IrVariantDecl (dtDataName d) fullArity ctors)))
+        Compiler.Common.Check.bind (dataArityNeed ln dataTbl levels table defs allDatas (dtDataCtors d)) (\fullArity => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\c => Compiler.Common.Check.bind (ctorFieldTys ln levels table defs dataTbl (ctorKeepFlags c) (ctorOpaqueFlagsOf ln allDatas c) (dtCtorTelescope c) 0 (eval ln [] (dtCtorType c)) (listLength levels)) (\p => OkC (dtCtorName c, firstOf p))) (dtDataCtors d))) (\ctors => OkC (IrVariantDecl (dtDataName d) fullArity ctors)))
 
 -- 类型声明里引用到的全局族名（去重、首现顺序）。后端据此算跨单元类型依赖。
 export tyDeclRefs : List IrTyDecl -> List String

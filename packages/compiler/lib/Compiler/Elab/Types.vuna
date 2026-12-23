@@ -13,6 +13,7 @@ import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 
@@ -87,12 +88,12 @@ recordPrevProjectionValues ctor tele arity baseVal fieldIndex =
 
 -- | 按记录类型实参与 base 值实例化第 fieldIndex 个字段类型：前序字段绑定到对 base 的投影，
 -- 族参数绑定到记录类型实参（`reverse idxs` 与 de Bruijn 环境顺序一致）。
-export recordFieldTypeAt : DtCtor -> Int -> List Value -> Value -> Int -> Term -> Value
-recordFieldTypeAt ctor arity idxs baseVal fieldIndex dom =
+export recordFieldTypeAt : LangNames -> DtCtor -> Int -> List Value -> Value -> Int -> Term -> Value
+recordFieldTypeAt ln ctor arity idxs baseVal fieldIndex dom =
   let
     tele = drop arity (dtCtorTelescope ctor)
     prev = recordPrevProjectionValues (dtCtorName ctor) tele arity baseVal fieldIndex
-  in eval (append prev (reverse idxs)) dom
+  in eval ln (append prev (reverse idxs)) dom
 
 -- 族形态（闭合集合）：普通 data / 显式透明 newtype / 名义 record。
 -- record 在 Core 仍带合成位置构造子；newtype 是单构造子透明包装。
@@ -434,6 +435,8 @@ export record Ec(..) where
   ecDirectRows : List Value
   -- | 开行结构投影的偏移证据目标（函数体提升 + 调用点求解共用，以 ogLift 区分）。
   ecOffsetList : List OffsetGoal
+  -- | 本次编译从公开导出表解析出的库级契约 canonical 名。
+  ecLang : LangNames
 
 
 export ecPutOffsetGoals : Ec -> List OffsetGoal -> Ec
@@ -459,12 +462,18 @@ partitionOffsetGoals pred (g :: rest) kept removed =
 export ecPutNext : Ec -> Int -> Ec
 ecPutNext ec n = { ec | ecNext = n }
 
+export ecSetLang : Ec -> LangNames -> Ec
+ecSetLang ec ln = { ec | ecLang = ln }
+
+export ecLangOf : Ec -> LangNames
+ecLangOf ec = ecLang ec
+
 export ecPutClausesTbl : Ec -> HashMap String (List (List Pat, Expr)) -> Ec
 ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
-ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets) =
+ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   reverse defs
 
 -- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
@@ -484,11 +493,11 @@ ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
 -- | 全实例表（`InstStore` 的 list 权威视图）。
 export ecInstList : Ec -> List DtInst
-ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets) =
+ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   insts.instsList
 
 export ecInstsFamily : Ec -> String -> List DtInst
-ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets) fam =
+ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) fam =
   instStoreFamily insts fam
 
 -- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
@@ -498,7 +507,7 @@ ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts clas
 -- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
 -- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
 export ecInstsAudit : Ec -> Bool
-ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets) =
+ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   let
     pairs = HashMap.toList insts.instsByFamily
     list = insts.instsList
@@ -598,8 +607,8 @@ ecRecordTried ec cid epoch =
     cs = ecConstraints ec
   in ecPutConstraints ec $ setRetry cs $ retryRecord cid epoch $ retryOf cs
 
-export ecEmpty : Ec
-ecEmpty =
+export ecEmptyFor : LangNames -> Ec
+ecEmptyFor ln =
   Ec
     0
     []
@@ -629,6 +638,8 @@ ecEmpty =
     False
     []
     []
+    ln
+
 
 -- | 开启 / 关闭 direct-style 体检查。
 export ecSetDirect : Ec -> Bool -> Ec
@@ -651,9 +662,9 @@ export ecAddDirectRow : Ec -> Value -> Ec
 ecAddDirectRow ec row = { ec | ecDirectRows = append (ecDirectRows ec) [row] }
 
 -- | 行值是否为空行（语法上的 `Nil`；未解/开放行保守视为非空）。
-export isNilRowValueDirect : Value -> Bool
-isNilRowValueDirect (VCon c args) = c == effRowNilCtor && isNilListArgs args
-isNilRowValueDirect _ = False
+export isNilRowValueDirect : LangNames -> Value -> Bool
+isNilRowValueDirect ln (VCon c args) = c == effRowNilCtor ln && isNilListArgs args
+isNilRowValueDirect _ _ = False
 
 isNilListArgs : List Value -> Bool
 isNilListArgs [] = True
@@ -662,7 +673,7 @@ isNilListArgs _ = False
 -- | 进入一个 Pi 体：非空箭头行压入 direct-style 行栈并开启 direct 检查；空行保持现状。
 export ecPushPiRow : Ec -> Value -> Ec
 ecPushPiRow ec row =
-  if isNilRowValueDirect row then
+  if isNilRowValueDirect (ecLangOf ec) row then
     ec
   else
     ecSetDirect (ecAddDirectRow ec row) True
@@ -672,24 +683,25 @@ ecPushPiRow ec row =
 export piZeroArgArrowDirect : Ec -> Value -> Closure -> Bool
 piZeroArgArrowDirect ec dom clo =
   let
+    ln = ecLangOf ec
     domIsRow =
       case forceVal ec dom of
-        VNeutral (NGlobal g _) => g == effRowFamilyName
+        VNeutral (NGlobal g _) => g == effRowFamilyName ln
         _ => False
-    cod = forceVal ec (applyClosure clo (VNeutral (NVar "_" 0 [])))
-  in domIsRow && codIsEffNonNil cod
+    cod = forceVal ec (applyClosure ln clo (VNeutral (NVar "_" 0 [])))
+  in domIsRow && codIsEffNonNil ln cod
 
-codIsEffNonNil : Value -> Bool
-codIsEffNonNil (VPi _ False _ row dom clo) =
+codIsEffNonNil : LangNames -> Value -> Bool
+codIsEffNonNil ln (VPi _ False _ row dom clo) =
   case dom of
     VNeutral (NGlobal g []) =>
-      if g == unitTypeName then
-        case applyClosure clo (VCon unitCtorName []) of
-          _ => not (isNilRowValueDirect row)
+      if g == unitTypeName ln then
+        case applyClosure ln clo (VCon (unitCtorName ln) []) of
+          _ => not (isNilRowValueDirect ln row)
       else
         False
     _ => False
-codIsEffNonNil _ = False
+codIsEffNonNil _ _ = False
 
 -- | 开启 / 关闭局部 binder 类型收集（工具查询路径开启）。
 export ecSetCollectLocals : Ec -> Bool -> Ec
@@ -718,7 +730,7 @@ ctxRecordBinder name sp ctx ec =
 -- force/conv 的解表包装：list（权威）+ 哈希索引（O(1) 查）+ 元变量创建深度段表
 -- （求解点就地检查解的作用域）。
 export ecSolsP : Ec -> Sols
-ecSolsP ec = solsOf (ecSolTbl ec) (ecSols ec) (ecDepthRuns ec) (ecNext ec)
+ecSolsP ec = solsOfWith (ecLangOf ec) (ecSolTbl ec) (ecSols ec) (ecDepthRuns ec) (ecNext ec)
 
 -- | 求解结果回写：解表、索引、元变量深度段表与 fresh 编号一起更新（求解器可能自己造
 -- fresh 行尾，编号必须回传给 `newMeta`，否则后面会和已用编号撞上）。
@@ -951,18 +963,18 @@ ctxBind name ty (Ctx items env refs d rEnv) =
   in Ctx ((name, ty) :: items) (v :: env) refs (d + 1) (v :: rEnv)
 
 -- 把一个 Value 形态的类型重新 quote 成项再入上下文（Pi 值里的域只有 Value）。
-export ctxBindValue : String -> Value -> Ctx -> Ctx
-ctxBindValue name dom (Ctx items env refs d rEnv) =
+export ctxBindValue : LangNames -> String -> Value -> Ctx -> Ctx
+ctxBindValue ln name dom (Ctx items env refs d rEnv) =
   let
     v = VNeutral (NVar name d [])
-  in Ctx ((name, quote d dom) :: items) (v :: env) refs (d + 1) (v :: rEnv)
+  in Ctx ((name, quote ln d dom) :: items) (v :: env) refs (d + 1) (v :: rEnv)
 
 -- 记录一批精化：新 binder 不受影响（精化只指更老的 level），环境其余部分重算一次。
-export ctxRefine : Ctx -> List (Int, Value) -> Ctx
-ctxRefine (Ctx items env refs d rEnvOld) more =
+export ctxRefine : LangNames -> Ctx -> List (Int, Value) -> Ctx
+ctxRefine ln (Ctx items env refs d rEnvOld) more =
   let
     refs2 = append refs more
-  in Ctx items env refs2 d (refinedEnv refs2 env)
+  in Ctx items env refs2 d (refinedEnv ln refs2 env)
 
 export ctxLookupAt : String -> List (String, Term) -> Int -> Maybe (Int, Term)
 ctxLookupAt name [] idx = Nothing
@@ -973,9 +985,9 @@ export ctxLookup : String -> Ctx -> Maybe (Int, Term)
 ctxLookup name ctx = ctxLookupAt name ctx.ctxItems 0
 
 -- 求值环境代入索引精化：没有精化时直接复用环境（O(1)），有精化才逐项重写。
-export refinedEnv : List (Int, Value) -> List Value -> List Value
-refinedEnv [] env = env
-refinedEnv refs env = map (refineValue refs defaultFuel) env
+export refinedEnv : LangNames -> List (Int, Value) -> List Value -> List Value
+refinedEnv _ [] env = env
+refinedEnv ln refs env = map (refineValue ln refs defaultFuel) env
 
 -- 上下文的求值环境：binder 的 level 从底部开始，与 quote 约定一致。
 export ctxEnvAt : List (String, Term) -> Int -> Int -> List Value
@@ -1001,9 +1013,9 @@ ctxEnv CtxEnvRefined ctx = ctx.ctxEnvRF
 -- 把精化代入一个值。精化是「level ↦ Value」，而求值环境里的 binder 都是中性变量，
 -- 求值后做一次重写即可（索引位置上出现的基本是中性变量或构造子值）。resolveLevel 处理链式精化。
 -- 卡住的 case / 投影也要下钻：它们的求值环境与投影 base 里同样可能出现被精化的变量。
-export refineValue : List (Int, Value) -> Int -> Value -> Value
-refineValue [] fuel v = v
-refineValue refs fuel v =
+export refineValue : LangNames -> List (Int, Value) -> Int -> Value -> Value
+refineValue _ [] fuel v = v
+refineValue ln refs fuel v =
   if fuel <= 0 then
     v
   else
@@ -1012,23 +1024,23 @@ refineValue refs fuel v =
         case n of
           NVar name lvl sp =>
             let
-              sp2 = map (refineValue refs (fuel - 1)) sp
+              sp2 = map (refineValue ln refs (fuel - 1)) sp
             in case refineLookup lvl refs of
-              Just r => applySpine (refineValue refs (fuel - 1) r) sp2
+              Just r => applySpine ln (refineValue ln refs (fuel - 1) r) sp2
               Nothing => VNeutral (NVar name lvl sp2)
-          NGlobal g sp => VNeutral $ NGlobal g $ map (refineValue refs (fuel - 1)) sp
-      VCon c args => VCon c (map (refineValue refs (fuel - 1)) args)
-      VApp f a => VApp (refineValue refs (fuel - 1) f) (refineValue refs (fuel - 1) a)
-      VCase scrut alts => VCase (refineValue refs (fuel - 1) scrut) (map (refineAlt refs (fuel - 1)) alts)
-      VProj base c tele i fi => refineProj refs (fuel - 1) (refineValue refs (fuel - 1) base) c tele i fi
-      VRecUpd base c tele idxs clo => VRecUpd (refineValue refs (fuel - 1) base) c tele idxs (refineClo refs (fuel - 1) clo)
-      VProjAt base offset fieldTy => VProjAt (refineValue refs (fuel - 1) base) (refineValue refs (fuel - 1) offset) fieldTy
-      VIf c th el => VIf (refineValue refs (fuel - 1) c) (refineClo refs (fuel - 1) th) (refineClo refs (fuel - 1) el)
-      VMeta m sp => VMeta m (map (refineValue refs (fuel - 1)) sp)
+          NGlobal g sp => VNeutral $ NGlobal g $ map (refineValue ln refs (fuel - 1)) sp
+      VCon c args => VCon c (map (refineValue ln refs (fuel - 1)) args)
+      VApp f a => VApp (refineValue ln refs (fuel - 1) f) (refineValue ln refs (fuel - 1) a)
+      VCase scrut alts => VCase (refineValue ln refs (fuel - 1) scrut) (map (refineAlt ln refs (fuel - 1)) alts)
+      VProj base c tele i fi => refineProj ln refs (fuel - 1) (refineValue ln refs (fuel - 1) base) c tele i fi
+      VRecUpd base c tele idxs clo => VRecUpd (refineValue ln refs (fuel - 1) base) c tele idxs (refineClo ln refs (fuel - 1) clo)
+      VProjAt base offset fieldTy => VProjAt (refineValue ln refs (fuel - 1) base) (refineValue ln refs (fuel - 1) offset) fieldTy
+      VIf c th el => VIf (refineValue ln refs (fuel - 1) c) (refineClo ln refs (fuel - 1) th) (refineClo ln refs (fuel - 1) el)
+      VMeta m sp => VMeta m (map (refineValue ln refs (fuel - 1)) sp)
       VType _ => v
       VPi name im rig row dom clo =>
-        VPi name im rig (refineValue refs (fuel - 1) row) (refineValue refs (fuel - 1) dom) (refineClo refs (fuel - 1) clo)
-      VLam name rig clo => VLam name rig (refineClo refs (fuel - 1) clo)
+        VPi name im rig (refineValue ln refs (fuel - 1) row) (refineValue ln refs (fuel - 1) dom) (refineClo ln refs (fuel - 1) clo)
+      VLam name rig clo => VLam name rig (refineClo ln refs (fuel - 1) clo)
       VInt _ => v
       VNat _ => v
       VStr _ => v
@@ -1037,36 +1049,36 @@ refineValue refs fuel v =
 
 -- case 分支体的求值环境同样代入精化：分支体求值时直接读闭包环境（`applyCaseAlt` 把构造子
 -- 实参前插进去），不代入就会在归约后留下未精化的中性变量。
-refineAlt : List (Int, Value) -> Int -> VCaseAlt -> VCaseAlt
-refineAlt refs fuel (VCaseAlt name binders (Closure env body)) =
-  VCaseAlt name binders (Closure (map (refineValue refs fuel) env) body)
+refineAlt : LangNames -> List (Int, Value) -> Int -> VCaseAlt -> VCaseAlt
+refineAlt ln refs fuel (VCaseAlt name binders (Closure env body)) =
+  VCaseAlt name binders (Closure (map (refineValue ln refs fuel) env) body)
 
 -- | `if` 分支 thunk 的闭包环境同样代入精化（分支体读环境，不在体内直接引用 level）。
-refineClo : List (Int, Value) -> Int -> Closure -> Closure
-refineClo refs fuel (Closure env body) = Closure (map (refineValue refs fuel) env) body
+refineClo : LangNames -> List (Int, Value) -> Int -> Closure -> Closure
+refineClo ln refs fuel (Closure env body) = Closure (map (refineValue ln refs fuel) env) body
 
 -- 记录投影：base 代入精化后若是构造子值就直接取字段（iota）并继续代入——字段本身也可能是
 -- 待精化的 binder，漏掉它投影会停在构造子字段上；base 仍是中性时保留卡住的投影
 -- （它的字段可能晚些才可归约）。
-refineProj : List (Int, Value) -> Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
-refineProj refs fuel (VCon cname args) c tele i fi =
+refineProj : LangNames -> List (Int, Value) -> Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
+refineProj ln refs fuel (VCon cname args) c tele i fi =
   case argAt i args of
-    Just a => refineValue refs fuel a
+    Just a => refineValue ln refs fuel a
     Nothing => VProj (VCon cname args) c tele i fi
-refineProj refs fuel base c tele i fi = VProj base c tele i fi
+refineProj _ refs fuel base c tele i fi = VProj base c tele i fi
 
 export refineLookup : Int -> List (Int, Value) -> Maybe Value
 refineLookup lvl [] = Nothing
 refineLookup lvl ((l, v) :: rest) = if l == lvl then Just v else refineLookup lvl rest
 
 -- 在取用点把精化代入求值环境再 eval（闭包捕获环境，域/余域递归精化）。见 docs/reference/compiler/elaboration.md。
-export evalCtx : Ctx -> Term -> Value
-evalCtx ctx ty = eval (ctxEnv CtxEnvRefined ctx) ty
+export evalCtx : LangNames -> Ctx -> Term -> Value
+evalCtx ln ctx ty = eval ln (ctxEnv CtxEnvRefined ctx) ty
 
 -- 局部变量 i 的类型。快路径直接读绑定点缓存的类型值（level 形态，无需 weaken）；
 -- 越界时回落到「项 + 当前环境」的老路径，行为与缓存未命中一致。
-export varTypeValue : Ctx -> Int -> Term -> Value
-varTypeValue ctx idx ty = eval (ctxEnv CtxEnvRefined ctx) (shift 0 (idx + 1) ty)
+export varTypeValue : LangNames -> Ctx -> Int -> Term -> Value
+varTypeValue ln ctx idx ty = eval ln (ctxEnv CtxEnvRefined ctx) (shift 0 (idx + 1) ty)
 
 export emptyCtx : Ctx
 emptyCtx = Ctx [] [] [] 0 []
@@ -1115,6 +1127,8 @@ export record DtProgram(..) where
   -- `mangle 入口模块 "main"`，匿名入口是 `"main"`；`main_show` 合成与 codegen 的
   -- 入口定位都读这一项。
   dtProgEntryMain : Maybe String
+  -- | 本次程序对应的库级契约解析表（Core 求值 / lowering / 诊断显示共用）。
+  dtProgLang : LangNames
 
 -- 解表 → 索引（键 = 元变量编号的十进制串）。解表里每个元变量最多一条解，顺序无关。
 export solsToTbl : List (Int, Value) -> HashMap Int Value

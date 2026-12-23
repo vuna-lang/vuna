@@ -29,6 +29,7 @@ import Compiler.Core.Struct
 import Compiler.Elab.Types
 import Compiler.Elab.Representation
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Ir.Model
 import Compiler.Ir.Synthetic
 import Compiler.Ir.Canonical
@@ -214,21 +215,23 @@ finOfNatSuccIr =
 -- 需要 List 桥接的内建在没有 canonical `Base.Data.List.List` 族时报 `CG_ListBridgeRequired`。
 lowerGlobalRef : LwEnv -> String -> Check Ir
 lowerGlobalRef env name =
-  if name == natZeroCtor then
+  let
+    ln = lwLangOf env
+  in if name == natZeroCtor ln then
     OkC (IrInt 0)
-  else if name == finZeroCtor then
+  else if name == finZeroCtor ln then
     OkC (IrInt 0)
   else if name == "strFromFloat" then
-    OkC (IrGlobal floatRenderRefName)
-  else if name == natSuccCtor then
+    OkC (IrGlobal (floatRenderRefName ln))
+  else if name == natSuccCtor ln then
     OkC (IrRt irRtNatSucc)
-  else if name == finSuccCtor then
+  else if name == finSuccCtor ln then
     OkC (IrRt irRtNatSucc)
-  else if name == finToNatName then
+  else if name == finToNatName ln then
     OkC $ IrRt $ RtC RtNatToInt
-  else if name == finOfNatSuccName then
+  else if name == finOfNatSuccName ln then
     OkC finOfNatSuccIr
-  else if name == vecGetName && env.lwShared.irSharedVecFlat then
+  else if name == vecGetName ln && env.lwShared.irSharedVecFlat then
     OkC $ IrRt $ RtC RtPrimVecGet
   else
     case HashMap.lookup name env.lwCtors of
@@ -250,15 +253,15 @@ lowerGlobalRef env name =
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
 -- 返回动作的内建包成 thunk λ；其余按值引用。
 -- 内建动作签名 → IR 行：纯动作为空行，宿主动作为 HostOp，行多态原语保留开尾。
-intrinsicActionRow : BuiltinTy -> IrRow
-intrinsicActionRow (IAction _) = emptyIrRow
-intrinsicActionRow (IActionHost _) = irRowSingle effHostOpName
-intrinsicActionRow (IActionRow r _) = irRowOpen r
-intrinsicActionRow (IFun _ cod) = intrinsicActionRow cod
-intrinsicActionRow (IFun1 _ cod) = intrinsicActionRow cod
-intrinsicActionRow (IPi _ cod) = intrinsicActionRow cod
-intrinsicActionRow (IPiRow _ cod) = intrinsicActionRow cod
-intrinsicActionRow _ = opaqueIrRow
+intrinsicActionRow : LangNames -> BuiltinTy -> IrRow
+intrinsicActionRow _ (IAction _) = emptyIrRow
+intrinsicActionRow ln (IActionHost _) = irRowSingle (effHostOpName ln)
+intrinsicActionRow _ (IActionRow r _) = irRowOpen r
+intrinsicActionRow ln (IFun _ cod) = intrinsicActionRow ln cod
+intrinsicActionRow ln (IFun1 _ cod) = intrinsicActionRow ln cod
+intrinsicActionRow ln (IPi _ cod) = intrinsicActionRow ln cod
+intrinsicActionRow ln (IPiRow _ cod) = intrinsicActionRow ln cod
+intrinsicActionRow _ _ = opaqueIrRow
 
 lowerIntrinsicRef : LwEnv -> Intrinsic -> Check Ir
 lowerIntrinsicRef env i =
@@ -268,7 +271,7 @@ lowerIntrinsicRef env i =
     lowerBridgeGuard
       env
       sym
-      (Synthetic.intrinsicThunkIr (intrinsicActionRow (intrinsicSignature i)) (intrinsicArity i) (IrRt sym))
+      (Synthetic.intrinsicThunkIr (intrinsicActionRow (lwLangOf env) (intrinsicSignature i)) (intrinsicArity i) (IrRt sym))
   else
     lowerBridgeGuard env sym (IrRt sym)
 
@@ -483,12 +486,14 @@ sigArrowTys fuel ty =
 -- | 结果类型不可命名时的族身份：零参箭头 `() ->{r} a`（含空行纯动作）统一按动作边界标注。
 effResultTyOf : LwEnv -> Term -> Maybe IrTy
 effResultTyOf env (TPi _ False _ row dom _cod) =
-  if isUnitTypeDomTerm dom then Just (IrTyAction (renderIrRowTerm env.lwDefBodies row) IrTyOpaque) else Nothing
+  let
+    ln = lwLangOf env
+  in if isUnitTypeDomTerm ln dom then Just (IrTyAction (renderIrRowTerm ln env.lwDefBodies row) IrTyOpaque) else Nothing
 effResultTyOf _ _ = Nothing
 
-isUnitTypeDomTerm : Term -> Bool
-isUnitTypeDomTerm (TGlobal g) = g == unitTypeName
-isUnitTypeDomTerm _ = False
+isUnitTypeDomTerm : LangNames -> Term -> Bool
+isUnitTypeDomTerm ln (TGlobal g) = g == unitTypeName ln
+isUnitTypeDomTerm _ _ = False
 
 -- lambda 链的 binder 表（外→内）：每个 binder 的注解按它自己的外层上下文解析。
 binderOfParam : LwEnv -> List IrBinder -> Int -> LamParam -> IrBinder
@@ -577,14 +582,14 @@ runtimeArg p = not $ rigIsErased $ secondOf p
 
 -- | `@vuna@discardLinFun k`：编译器内建 helper，直接降成 `MkUnit`，不求值 `k`
 -- （`k` 是纯闭包值，丢弃后由 GC 回收）。类型实参是擦除量，按运行时实参过滤。
-discardHelperIn : Term -> Maybe Ir
-discardHelperIn t =
+discardHelperIn : LangNames -> Term -> Maybe Ir
+discardHelperIn ln t =
   case flattenAppSpine t of
     (TGlobal g, args) =>
       if g == discardLinFunName then
         case filter runtimeArg args of
           [] => Nothing
-          _ => Just (IrCtor unitTypeName unitCtorName Nothing [])
+          _ => Just (IrCtor (unitTypeName ln) (unitCtorName ln) Nothing [])
       else
         Nothing
     _ => Nothing
@@ -595,10 +600,10 @@ discardHelperIn t =
 runMainArgBinder : IrBinder
 runMainArgBinder = IrBinder (-777001) (IrBUser "runMainArg") False (Just IrTyOpaque)
 
-runMainIrDef : IrDef
-runMainIrDef =
+runMainIrDef : LangNames -> IrDef
+runMainIrDef ln =
   let
-    unitVal = IrCtor unitTypeName unitCtorName Nothing []
+    unitVal = IrCtor (unitTypeName ln) (unitCtorName ln) Nothing []
     body = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar runMainArgBinder) unitVal
   in IrDef
     actionMainRunName
@@ -636,7 +641,7 @@ lowerAppFuel fuel env st binders f a rig sp =
         Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
             \p =>
               let
-                unitIr = IrCtor unitTypeName unitCtorName Nothing []
+                unitIr = IrCtor (unitTypeName (lwLangOf env)) (unitCtorName (lwLangOf env)) Nothing []
                 actionIr = firstOf p
               in OkC
                 (IrApp
@@ -665,7 +670,7 @@ lowerPlainAppFuel fuel env st binders t sp =
   else
     case t of
       TApp f a rig _sp =>
-        case discardHelperIn t of
+        case discardHelperIn (lwLangOf env) t of
           Just unitIr => OkC (unitIr, st)
           Nothing =>
             case flattenIntrinsicAppIn t of
@@ -943,7 +948,7 @@ lowerConAppFuel fuel env st binders c args =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-    case natTermValue (TCon c args) of
+    case natTermValue (lwLangOf env) (TCon c args) of
       Just n => OkC (IrInt n, st)
       Nothing => lowerConAppNonChainFuel (fuel - 1) env st binders c args
 
@@ -951,14 +956,14 @@ lowerConAppNonChainFuel : Int -> LwEnv -> LwSt -> List IrBinder -> String -> Lis
 lowerConAppNonChainFuel fuel env st binders c args =
   if fuel <= 0 then
     icFuel "ir-lower"
-  else if c == natZeroCtor then
+  else if c == natZeroCtor (lwLangOf env) then
     case alignCtorArgs c [] args of
       ErrC e => ErrC e
       OkC runtimeArgs =>
         case runtimeArgs of
           [] => OkC (IrInt 0, st)
           _ => icInternal "Nat Zero applied to arguments"
-  else if c == natSuccCtor then
+  else if c == natSuccCtor (lwLangOf env) then
     case alignCtorArgs c [True] args of
       ErrC e => ErrC e
       OkC runtimeArgs =>
@@ -973,14 +978,14 @@ lowerConAppNonChainFuel fuel env st binders c args =
                         _ => icInternal "Nat Succ must have exactly one runtime argument"
                     [] => icInternal "Nat Succ must have exactly one runtime argument"
           )
-  else if c == finZeroCtor then
+  else if c == finZeroCtor (lwLangOf env) then
     case alignCtorArgs c [False] args of
       ErrC e => ErrC e
       OkC runtimeArgs =>
         case runtimeArgs of
           [] => OkC (IrInt 0, st)
           _ => icInternal "Fin FZero applied to arguments"
-  else if c == finSuccCtor then
+  else if c == finSuccCtor (lwLangOf env) then
     case alignCtorArgs c [False, True] args of
       ErrC e => ErrC e
       OkC runtimeArgs =>
@@ -1029,7 +1034,7 @@ lowerConAppFinish env st binders family c args runtimeArgs irs =
                       Just (map (\p => maybeOpaqueTy (annotRunTyOf env binders (firstOf p))) runtimeArgs2)
                     else
                       ctorTypeArgsOf env c args
-                in if env.lwShared.irSharedVecFlat && family == vecTypeName then
+                in if env.lwShared.irSharedVecFlat && family == vecTypeName (lwLangOf env) then
                   case Loc.lastSeg c of
                     -- 平坦 `Vec` 的构造子直接落成数组原语：`Nil` 是空数组，`(::)` 是位置 0 插入。
                     "Nil" => OkC (IrRt (RtC RtArrayEmpty), st)
@@ -1361,20 +1366,20 @@ lowerArmsFuel fuel env scrutTy st outer (alt :: rest) =
 -- ---------------------------------------------------------------
 -- Nat / Fin case 降级（运行时都是 int）
 -- ---------------------------------------------------------------
-isNatCtorName : String -> Bool
-isNatCtorName name =
-  name == natZeroCtor || name == natSuccCtor || name == finZeroCtor || name == finSuccCtor
+isNatCtorName : LangNames -> String -> Bool
+isNatCtorName ln name =
+  name == natZeroCtor ln || name == natSuccCtor ln || name == finZeroCtor ln || name == finSuccCtor ln
 
-natCaseApplies : List CaseAlt -> Bool
-natCaseApplies [] = False
-natCaseApplies alts = natCaseAllCtors alts && natCaseHasCtor alts
+natCaseApplies : LangNames -> List CaseAlt -> Bool
+natCaseApplies ln [] = False
+natCaseApplies ln alts = natCaseAllCtors ln alts && natCaseHasCtor alts
 
-natCaseAllCtors : List CaseAlt -> Bool
-natCaseAllCtors [] = True
-natCaseAllCtors (alt :: rest) =
+natCaseAllCtors : LangNames -> List CaseAlt -> Bool
+natCaseAllCtors _ [] = True
+natCaseAllCtors ln (alt :: rest) =
   case caseAltName alt of
-    "" => natCaseAllCtors rest
-    name => isNatCtorName name && natCaseAllCtors rest
+    "" => natCaseAllCtors ln rest
+    name => isNatCtorName ln name && natCaseAllCtors ln rest
 
 natCaseHasCtor : List CaseAlt -> Bool
 natCaseHasCtor [] = False
@@ -1425,8 +1430,9 @@ lowerNatCaseFuel fuel env st outer scrut alts =
               let
                 fresh = st1.lwNext
                 st2 = LwSt (fresh + 1) st1.lwBinder
-                zeroAlt = firstAltOf (findAltBy natZeroCtor alts) (findAltBy finZeroCtor alts)
-                succAlt = firstAltOf (findAltBy natSuccCtor alts) (findAltBy finSuccCtor alts)
+                ln = lwLangOf env
+                zeroAlt = firstAltOf (findAltBy (natZeroCtor ln) alts) (findAltBy (finZeroCtor ln) alts)
+                succAlt = firstAltOf (findAltBy (natSuccCtor ln) alts) (findAltBy (finSuccCtor ln) alts)
                 catchAlt = findCatchAllAlt alts
               in Compiler.Common.Check.bind (lowerNatAltFuel (fuel - 1) env st2 outer zeroAlt) (
                   \pz =>
@@ -1452,7 +1458,7 @@ lowerCaseFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> List CaseAlt ->
 lowerCaseFuel fuel env st outer scrut alts =
   if fuel <= 0 then
     icFuel "ir-lower"
-  else if natCaseApplies alts then
+  else if natCaseApplies (lwLangOf env) alts then
     lowerNatCaseFuel (fuel - 1) env st outer scrut alts
   else
     Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st outer scrut) (
@@ -1506,21 +1512,21 @@ recordRuntimeCaseTy env ty =
 -- | 平坦 `Vec` 的 scrutinee：表示是元素数组，没有构造子 tag 可匹配。
 isFlatVecScrutTy : LwEnv -> Maybe IrTy -> Bool
 isFlatVecScrutTy env (Just (IrTyData family _)) =
-  env.lwShared.irSharedVecFlat && family == vecTypeName
+  env.lwShared.irSharedVecFlat && family == vecTypeName (lwLangOf env)
 isFlatVecScrutTy _ _ = False
 
 -- | 分支构造子都在平坦 `Vec` 族里：scrutinee 的静态类型不一定能传到 lower
 -- （例如精化器为模式矩阵生成的 `let nd_scrut = … in case nd_scrut …` 绑定没有类型槽），
 -- 但构造子所属族已经唯一确定它是 `Vec`，同样走数组降级。
 flatVecArms : LwEnv -> List IrAlt -> Bool
-flatVecArms env arms = env.lwShared.irSharedVecFlat && anyVecArm arms
+flatVecArms env arms = env.lwShared.irSharedVecFlat && anyVecArm (lwLangOf env) arms
 
-anyVecArm : List IrAlt -> Bool
-anyVecArm [] = False
-anyVecArm (alt :: rest) =
+anyVecArm : LangNames -> List IrAlt -> Bool
+anyVecArm _ [] = False
+anyVecArm ln (alt :: rest) =
   case irAltCtorOf alt of
-    Just p => firstOf p == vecTypeName || anyVecArm rest
-    Nothing => anyVecArm rest
+    Just p => firstOf p == vecTypeName ln || anyVecArm ln rest
+    Nothing => anyVecArm ln rest
 
 -- | 平坦 `Vec` 的 case 降级：按数组长度分 `Nil` / `(::)` 两支，cons 字段取首元素与
 -- 去掉首元素后的数组（`Fin` 下标访问仍是 O(1)，只有结构匹配需要复制尾部）。
@@ -1730,7 +1736,7 @@ lowerDef env st d =
   case dtDefBody d of
     Just body =>
       let
-        defTy = Just $ renderPiTy [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 $ eval [] $ dtDefType d
+        defTy = Just $ renderPiTy (lwLangOf env) [] env.lwTyParams env.lwDefBodies env.lwDataTbl 0 $ eval (lwLangOf env) [] $ dtDefType d
       in case lowerDefBodyTerm env st body defTy of
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
         OkC (bodyDef, st2) =>
@@ -1777,7 +1783,7 @@ prepareProgram env =
     allTypeNames = append typeNames familyTypeNames
   in Compiler.Common.Check.bind
     (checkNoAxiomRuntime axiomNames runtime)
-    (\_ => Compiler.Common.Check.bind (checkAllDefScopes defs) (\_ => Compiler.Common.Check.bind (checkAllErasure (HashMap.ofNames allTypeNames) runtime) (\_ => OkC runtime)))
+    (\_ => Compiler.Common.Check.bind (checkAllDefScopes defs) (\_ => Compiler.Common.Check.bind (checkAllErasure (lwLangOf env) (HashMap.ofNames allTypeNames) runtime) (\_ => OkC runtime)))
 
 -- | 单元内运行时定义 → 分组（SCC 序）。
 --
@@ -1863,9 +1869,9 @@ checkProgramOf env = Compiler.Common.Check.bind (prepareProgram env) (\_ => chec
 -- axiom 分区），elab 与 `prepareProgram` 已经保证；用户面诊断（擦除、axiom 运行时使用、
 -- 作用域、运行时契约、`CG_RecursiveValueDefinition`、
 -- `CG_ListBridgeRequired`）都在这条路径上。
-export checkProgramCodegenOf : List DtData -> List DtDef -> List (String, Term) -> Check Int
-checkProgramCodegenOf datas defs globals =
-  Compiler.Common.Check.bind (obsCheck "vuna.codegen.env" (\_ => mkLwEnv datas defs globals "")) (
+export checkProgramCodegenOf : LangNames -> List DtData -> List DtDef -> List (String, Term) -> Check Int
+checkProgramCodegenOf ln datas defs globals =
+  Compiler.Common.Check.bind (obsCheck "vuna.codegen.env" (\_ => mkLwEnv ln datas defs globals "")) (
       \env =>
         Compiler.Common.Check.bind (obsCheck "vuna.codegen.prepare" (\_ => checkProgramOf env)) (
             \_ =>
@@ -1983,16 +1989,16 @@ lowerUnitPrepared : LwEnv -> List DtData -> List DtDef -> Check IrUnit
 lowerUnitPrepared env unitDatas defs =
   let
     datas = env.lwDatas
-    runtime = partitionRuntimeDefs defs
+    runtime = partitionRuntimeDefs (lwLangOf env) defs
     structNames = unitStructNames env unitDatas defs
   in Compiler.Common.Check.bind (groupDefs env runtime) (
       \groups =>
-        Compiler.Common.Check.bind (tyDeclsOf env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo datas unitDatas) (
+        Compiler.Common.Check.bind (tyDeclsOf (lwLangOf env) env.lwDefBodies env.lwDataTbl env.lwTyParams env.lwUnboxedInfo datas unitDatas) (
             \baseDecls =>
               let
                 decls = append baseDecls (map structIrDeclOf structNames)
                 groups2 = map groupOfPair groups
-                hasList = hasDataNamed listFamilyName unitDatas
+                hasList = hasDataNamed (listFamilyName (lwLangOf env)) unitDatas
               in OkC $ dispatchIdsUnit $ IrUnit decls groups2 hasList (tyDeclRefs decls) Nothing
           )
     )
@@ -2048,12 +2054,12 @@ lowerModuleUnitOf env (name, datas, defs) =
 --   * 程序级 SCC / 递归标记（与整程序 `groupDefs` 同一实现）；
 --   * 把各定义的 binder 编号串成互不相交的程序级区间（内联会合并多个定义的体）；
 --   * 拼接类型声明 / List 族 / 类型引用，并挂上程序级入口。
-export assembleProgramOf : IrShared -> List String -> List String -> List IrUnit -> Maybe IrEntry -> Check IrProgram
-assembleProgramOf shared defOrder dataOrder units entry =
+export assembleProgramOf : LangNames -> IrShared -> List String -> List String -> List IrUnit -> Maybe IrEntry -> Check IrProgram
+assembleProgramOf ln shared defOrder dataOrder units entry =
   let
     rawDefs0 = concatMap unitDefsOf units
     hasRunMain = memName actionMainRunName (map irDefName rawDefs0)
-    rawDefs = if hasRunMain then rawDefs0 else append rawDefs0 [runMainIrDef]
+    rawDefs = if hasRunMain then rawDefs0 else append rawDefs0 [runMainIrDef ln]
     defOrder2 = if hasRunMain then defOrder else append defOrder [actionMainRunName]
     rawDecls = concatMap unitDeclsOf units
     defTbl = HashMap.insertAll (map (\d => (irDefName d, d)) rawDefs) (HashMap.fromList [])
@@ -2171,7 +2177,7 @@ export lowerModulesProgramOf : LwEnv -> Check IrProgram
 lowerModulesProgramOf env =
   Compiler.Common.Check.bind
     (lowerModulesOf env (moduleBucketsOf (prefixOfName env.lwEntryMain) env.lwDatas env.lwDefs))
-    (\lowered => Compiler.Common.Check.bind (lowerEntryOf env.lwEntryMain env.lwDefs) (\entry => assembleProgramOf (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) (map secondOf lowered) entry))
+    (\lowered => Compiler.Common.Check.bind (lowerEntryOf (lwLangOf env) env.lwEntryMain env.lwDefs) (\entry => assembleProgramOf (lwLangOf env) (lwEnvShared env) (map dtDefName env.lwDefs) (map dtDataName env.lwDatas) (map secondOf lowered) entry))
 
 -- | 按名字里的模块前缀切运行时定义 / 数据族：有前缀的归该模块，裸名归入口单元
 -- （入口绑定、入口合成名与无模块来源的实例符号）。匿名入口没有模块名时入口单元叫
@@ -2212,7 +2218,7 @@ groupOfPair (isRec, ds) = IrGroup isRec ds
 
 -- | 运行时定义分区（不跑检查；Split 的归属表与名字护栏只看运行时定义——axiom /
 -- 类型级定义没有归属，也不进任何单元文件）。
-export partitionRuntimeDefs : List DtDef -> List DtDef
-partitionRuntimeDefs defs =
-  case partitionDefs (defTable defs) defs of
+export partitionRuntimeDefs : LangNames -> List DtDef -> List DtDef
+partitionRuntimeDefs ln defs =
+  case partitionDefs ln (defTable defs) defs of
     (runtime, _typeNames) => runtime

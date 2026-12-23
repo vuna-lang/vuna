@@ -11,6 +11,7 @@ import Compiler.Frontend.Parser.State
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Loader.Modules
 import Compiler.Loader.Load
+import Compiler.Loader.Contract
 import Compiler.Elab.Driver
 import Compiler.Elab.Records
 import Compiler.Elab.Types
@@ -70,7 +71,7 @@ dtCheckPartsWithProgram _pkg builtin loaded =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in case obsCheck "vuna.elab" (\_ => elabProgramWithIfaces builtin resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
+            in case obsCheck "vuna.elab" (\_ => elabProgramWithIfaces (resolveLangNames resolved.rpModules) builtin resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
               ErrC e => ErrC e
               OkC program =>
                 let
@@ -78,7 +79,7 @@ dtCheckPartsWithProgram _pkg builtin loaded =
                   warns = append loaderWarns (dtProgWarnings program)
                 in obsCheck "vuna.codegen.check" (
                     \_ =>
-                      case checkDtProgramOf (dtProgDatas program) (dtProgDefs program) (dtProgGlobals program) of
+                      case checkDtProgramOf (dtProgLang program) (dtProgDatas program) (dtProgDefs program) (dtProgGlobals program) of
                         ErrC e => ErrC e
                         OkC _ =>
                           let
@@ -106,7 +107,7 @@ dtCheckEntryParts ctx entry =
               modules = ownModules
               decls = sealOpaqueDecls ownModules ownDecls
               _ = log! "info" "decls-ready"
-            in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin ctx resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
+            in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin (resolveLangNames ownModules) ctx resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
               ErrC e => ErrC e
               OkC program =>
                 let
@@ -114,7 +115,7 @@ dtCheckEntryParts ctx entry =
                   warns = append loaderWarns $ append (dtProgWarnings program) $ unusedWarns ctx modules (instSymsOf program) (dtProgDatas program) $ dtProgDefs program
                 in obsCheck "vuna.codegen.check" (
                     \_ =>
-                      case checkDtProgramOf (dtProgDatas program) (dtProgDefs program) (dtProgGlobals program) of
+                      case checkDtProgramOf (dtProgLang program) (dtProgDatas program) (dtProgDefs program) (dtProgGlobals program) of
                         ErrC e => ErrC e
                         OkC _ =>
                           let
@@ -204,7 +205,7 @@ dtCheckOursParts ctx resolved deps ifaces =
     -- 本包声明：本包模块 + 入口声明；依赖模块只作为 record / 终止性上下文（不精化）。
     decls = append (concatMap sealModule ours) ownDecls
     preparedAux = concatMap euPreparedOf ifaces
-    start = depStartOf deps
+    start = depStartOfWith (resolveLangNames resolved.rpModules) deps
   in Compiler.Common.Check.bind
     (dtElabFullWithPrepared (firstOf start) (secondOf start) preparedAux resolved.rpEntryMain (decls))
     (
@@ -213,11 +214,11 @@ dtCheckOursParts ctx resolved deps ifaces =
           -- 与 `assembleWithIfaces` / `dtFinishPackageScoped` 同一装配口径：依赖（含内建）
           -- 的 datas / defs / globals / insts / classes 全部并入，codegen 才能消费。
           assembledGlobals = dedupGlobals $ append (concatMap cachedGlobals deps) $ dtProgGlobals prog
-          assembled = DtProgram (append (concatMap cachedDatas deps) (dtProgDatas prog)) (append (concatMap cachedDefs deps) (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) assembledGlobals (append (concatMap cachedInsts deps) (dtProgInsts prog)) (append (concatMap cachedClasses deps) (dtProgClasses prog)) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) (dtProgEntryMain prog)
+          assembled = DtProgram (append (concatMap cachedDatas deps) (dtProgDatas prog)) (append (concatMap cachedDefs deps) (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) assembledGlobals (append (concatMap cachedInsts deps) (dtProgInsts prog)) (append (concatMap cachedClasses deps) (dtProgClasses prog)) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) (dtProgEntryMain prog) (dtProgLang prog)
           -- codegen 的 check（擦除/名字/构造子护栏）需要依赖包的 datas（构造子与标签信息）；
           -- 只生成本包 defs（依赖包 body 不重精化、不重新生成）。
           allDatas = dtProgDatas assembled
-        in Compiler.Common.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf allDatas (dtProgDefs prog) assembledGlobals)) (
+        in Compiler.Common.Check.bind (obsCheck "vuna.codegen.check" (\_ => checkDtProgramOf (dtProgLang prog) allDatas (dtProgDefs prog) assembledGlobals)) (
             \_ =>
               let
                 warns = append loaderWarns (dtProgWarnings prog)
@@ -320,7 +321,7 @@ dtIncrementalSetup inp =
     start =
       case hit of
         Just c => c.auxCacheStart
-        Nothing => depStartOf (append depCps cleanCps)
+        Nothing => depStartOfWith (resolveLangNames resolved.rpModules) (append depCps cleanCps)
     prepared =
       case hit of
         Just c => OkC c.auxCacheDecls
@@ -393,6 +394,7 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
         prog.dtProgDepths
         (dtProgWarnings prog)
         (dtProgEntryMain prog)
+        (dtProgLang prog)
     warns = append loaderWarns (dtProgWarnings prog)
     checked = CheckedPackage assembled (secondOf parts) (firstOf parts) (cachedNamesOf depCps) warns
     allDatas =
@@ -400,7 +402,7 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
         (concatMap cachedDatas depCps)
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
   in Compiler.Common.Check.bind
-    (dtCheckScoped allDatas (dtProgDefs prog) assembledGlobals)
+    (dtCheckScoped (dtProgLang prog) allDatas (dtProgDefs prog) assembledGlobals)
     (\_ => OkC (Just checked, next))
 
 -- 工具链诊断：只对本次新精化的 datas/defs 跑检查链（组装省掉），返回无 CheckedPackage。
@@ -413,7 +415,7 @@ dtFinishScoped depCps cleanCps prog cache =
         (append (concatMap cachedDatas cleanCps) (dtProgDatas prog))
     newDefs = dtProgDefs prog
   in Compiler.Common.Check.bind
-    (dtCheckScoped allDatas newDefs (dtProgGlobals prog))
+    (dtCheckScoped (dtProgLang prog) allDatas newDefs (dtProgGlobals prog))
     (\_ => OkC (Nothing, cache))
 
 -- 单文件（LSP buffer / REPL 所在模块）的增量精化。
@@ -565,11 +567,11 @@ addUnusedWarns ctx r = Compiler.Common.Check.bind r (\p => OkC (addUnusedWarnsPa
 export dtCheckRecovering : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic))
 dtCheckRecovering ctx entry =
   let
-    declsR = dtLoad ctx entry
+    partsR = dtLoadParts ctx (TargetEntry entry)
   in (
-        case declsR of
+        case partsR of
           ErrC e => ErrC e
-          OkC loaded => elabProgramErrors ((firstOf loaded))
+          OkC resolved => elabProgramErrors (resolveLangNames resolved.rpModules) (dtProjectDecls (resolvedParts resolved))
       )
 
 -- | 库包（[export].modules）的恢复式检查：加载模块后对汇总声明做单遍逐定义恢复。
@@ -580,5 +582,5 @@ dtCheckLibraryRecovering ctx names =
   in (
         case partsR of
           ErrC e => ErrC e
-          OkC resolved => elabProgramErrors $ dtProjectDecls $ resolvedParts resolved
+          OkC resolved => elabProgramErrors (resolveLangNames resolved.rpModules) (dtProjectDecls (resolvedParts resolved))
       )

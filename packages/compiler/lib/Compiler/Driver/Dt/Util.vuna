@@ -7,6 +7,7 @@
 
 import Base
 import Compiler.Common.Check
+import Compiler.Common.LangItem
 import Compiler.Common.CompilerObs
 import Compiler.Frontend.Ast
 import Compiler.Core.Term
@@ -80,18 +81,18 @@ dtElabFullWithPrepared startEc startGlobals preparedAux entryMain decls =
   Compiler.Common.Check.bind
     (prepareDeclsWith preparedAux decls)
     (
-      \ds => Compiler.Common.Check.bind (expandDerivings ds) (\ds2 => elabProgramGoWithAux startEc startGlobals entryMain (terminationContext preparedAux) ds2)
+      \ds => Compiler.Common.Check.bind (expandDerivings (ecLangOf startEc) ds) (\ds2 => elabProgramGoWithAux startEc startGlobals entryMain (terminationContext preparedAux) ds2)
     )
 
 -- | `vuna elab` 的整包 codegen 检查：程序级检查 + 分组护栏 + List 桥接判据，不装配
 -- `IrUnit` / `IrEntry`（check 不消费 IR）。main 的存在与返回类型只在生成入口要求
 -- （库模块也能 check）。
-export checkDtProgramOf : List DtData -> List DtDef -> List (String, Term) -> Check Int
-checkDtProgramOf datas defs globals = checkProgramCodegenOf datas defs globals
+export checkDtProgramOf : LangNames -> List DtData -> List DtDef -> List (String, Term) -> Check Int
+checkDtProgramOf ln datas defs globals = checkProgramCodegenOf ln datas defs globals
 
 -- | 增量路径的收窄 codegen 检查：`allDatas` 是渲染/构造子表的完整视图（依赖 + 干净 +
 -- 本次），检查链只跑 `defs`。每个 def 的检查只看自身项与全部数据族，因此对本文件的
 -- 诊断语义与整包检查一致。
-export dtCheckScoped : List DtData -> List DtDef -> List (String, Term) -> Check Int
-dtCheckScoped allDatas defs globals =
-  obsCheck "vuna.codegen.check" (\_ => checkProgramCodegenOf allDatas defs globals)
+export dtCheckScoped : LangNames -> List DtData -> List DtDef -> List (String, Term) -> Check Int
+dtCheckScoped ln allDatas defs globals =
+  obsCheck "vuna.codegen.check" (\_ => checkProgramCodegenOf ln allDatas defs globals)

@@ -5,7 +5,7 @@
 
 export import Compiler.Driver.Compile.ToolSession (ToolContext(..), depIfacesForToolProgram, depIfacesForToolSource, depIfacesForToolSourceDetailed, sourceInfoForPath, toolNowSec, sourceFresh, toolSessionFresh, toolCleanOwnModules, toolWriteModuleState, toolWriteElabUnitCold)
 export import Compiler.Driver.Dt.Check (CheckedPackage(..), FileCheckMode(..), dtCheck, dtCheckEntrySourceIncremental, dtCheckModuleFile, dtCheckSource, dtCheckSourceChecked, dtCheckSourceIncremental, dtCheckTargetParts, dtElabSourceIncremental, dtFileCheckModeOfPath)
-export import Compiler.Driver.Dt.ElabStart (depProgramsOf, depStartOf)
+export import Compiler.Driver.Dt.ElabStart (depProgramsOf, depStartOfWith)
 export import Compiler.Driver.Dt.Load (CheckTarget(..), ResolvedProject(..), dtLoadParts)
 export import Compiler.Driver.Dt.Eval (dtEvalExpr, dtEvalExprInfo, dtEvalExprInfoWithAuxCache, dtEvalFile, dtEvalSourceIncremental)
 export import Compiler.Driver.Dt.Repl (dtBindingTypes, dtElabSourceTolerant, dtInferDefTypes)

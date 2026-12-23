@@ -7,6 +7,7 @@ import Compiler.Common.Check
 import Compiler.Common.Capabilities
 import Compiler.Common.Diagnostic
 import Compiler.Common.ErrorCatalog.Codegen
+import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import Compiler.Common.Walk
 import Compiler.Driver.Compile
@@ -48,24 +49,25 @@ compileBackendWithOpts level ctx entry printResult outDir debug =
         let
           program = (secondOf pair).checkedProgram
           entryMain = fromMaybe "" program.dtProgEntryMain
-          lowered = lowerProgramForCodegenEff ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
+          lang = program.dtProgLang
+          lowered = lowerProgramForCodegenEff lang ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
         in case lowered of
             ErrC e => pure (ErrC e)
             OkC loweredProgram =>
-              runNativeBackend level ctx entry (Evidence.evidenceProgram loweredProgram) printResult outDir debug
+              runNativeBackend lang level ctx entry (Evidence.evidenceProgram loweredProgram) printResult outDir debug
 
 
 -- | codegen 的 lowering 入口：模块级装配。
-export lowerProgramForCodegen : String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
-lowerProgramForCodegen entryMain datas defs globals =
+export lowerProgramForCodegen : LangNames -> String -> List DtData -> List DtDef -> List (String, Term) -> Check IrProgram
+lowerProgramForCodegen ln entryMain datas defs globals =
   Compiler.Common.Check.bind
-    (mkLwEnv datas defs globals "")
+    (mkLwEnv ln datas defs globals "")
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env))
 
 -- | codegen 的 lowering 入口：固定模块级装配。
-export lowerProgramForCodegenEff : PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check IrProgram)
-lowerProgramForCodegenEff _ctx entryMain datas defs globals =
-  pure (lowerProgramForCodegen entryMain datas defs globals)
+export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check IrProgram)
+lowerProgramForCodegenEff ln _ctx entryMain datas defs globals =
+  pure (lowerProgramForCodegen ln entryMain datas defs globals)
 
 -- | 装配单元名 → 闭包模块（单元名就是模块名；同名的依赖包模块在 loader 侧已消歧）。
 findModByName : String -> List ClosureMod -> Maybe ClosureMod
@@ -84,13 +86,13 @@ nativeLocNorm ctx entry path =
 -- | native 内建：直接在进程内跑后端（`Module.buildWith` + `Render.renderFiles`）。
 -- 位置路径先归一成与
 -- CWD 无关的相对路径（运行时错误与调试行表共用），再交给后端做目标能力校验。
-export runNativeBackend : PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List String, List Diagnostic))
-runNativeBackend level ctx entry program printResult outDir debug =
+export runNativeBackend : LangNames -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List String, List Diagnostic))
+runNativeBackend lang level ctx entry program printResult outDir debug =
   let
     program0 = normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program
   in case validateTarget "native" program0.irProgUnit of
     ErrC e => pure (ErrC e)
-    OkC _ => emitNativeProgram level ctx program0 printResult outDir debug
+    OkC _ => emitNativeProgram lang level ctx program0 printResult outDir debug
 
 -- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
 --   失败点有定义 span 时补主位置与 `in \`<name>\`` 上下文。
@@ -111,8 +113,8 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
-emitNativeProgram : PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Bool ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List String, List Diagnostic))
-emitNativeProgram level ctx program printResult outDir debug =
+emitNativeProgram : LangNames -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Bool ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List String, List Diagnostic))
+emitNativeProgram lang level ctx program printResult outDir debug =
   let
     identity = cacheTagEff
     mods = ifaceModsWithoutClockEff ctx
@@ -120,7 +122,7 @@ emitNativeProgram level ctx program printResult outDir debug =
     fullChecks = False
     dbgText = if debug then "1" else "0"
     salt = "${identity}|${strFromInt (optLevelToInt level)}|debug=${dbgText}"
-  in case NativeModule.buildWithLevelCacheDebug level fullChecks salt cached program printResult debug of
+  in case NativeModule.buildWithLevelCacheDebug lang level fullChecks salt cached program printResult debug of
         NativeModel.NativeRejected err => pure $ ErrC $ nativeErrDiag err
         NativeModel.NativeOk mod =>
           let

@@ -15,6 +15,7 @@ import Base.Data.List as List
 import Compiler.Common.ErrorCatalog
 import Compiler.Common.ErrorCatalog.Codegen
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Elab.Types
@@ -53,11 +54,12 @@ evalDtMainCore program =
         Just mainDef =>
           let
             table = defTableOf (dtProgDefs program)
-            sols = solsEmpty
+            ln = dtProgLang program
+            sols = solsEmptyWith ln
             mainVal =
               normalize (HashMap.fromList table) sols normalizeFuelBound
                 $ VNeutral $ NGlobal entryMain []
-          in if not (mainActionKind (dtDefType mainDef) == "") then
+          in if not (mainActionKind ln (dtDefType mainDef) == "") then
             cgErr0 InterpCannotExecuteEffects
           else
             case mainVal of
@@ -67,7 +69,7 @@ evalDtMainCore program =
               VBool _b => OkC (showValue mainVal)
               VFloat x => OkC (showFloatOf x)
               VCon _c _args =>
-                case natValueToInt mainVal of
+                case natValueToInt ln mainVal of
                   Just n => OkC (strFromInt n)
                   Nothing => interpMainShow table sols mainVal
               VType _ => interpMainShow table sols mainVal
@@ -101,17 +103,17 @@ stuckText v =
   in if strLength s > 300 then substring 0 300 s ++ "…" else s
 
 -- | main 的动作层类别："Action"（行已处理干净的动作入口）/ ""（纯 main）。
-mainActionKind : Term -> String
-mainActionKind (TPi _ False _ row dom _cod) =
+mainActionKind : LangNames -> Term -> String
+mainActionKind ln (TPi _ False _ row dom _cod) =
   case dom of
     TGlobal g =>
-      if g == unitTypeName && not (rowTermIsNilInterp row) then "Action" else ""
+      if g == unitTypeName ln && not (rowTermIsNilInterp ln row) then "Action" else ""
     _ => ""
-mainActionKind _ = ""
+mainActionKind _ _ = ""
 
-rowTermIsNilInterp : Term -> Bool
-rowTermIsNilInterp (TCon c args) = c == effRowNilCtor && length args == 0
-rowTermIsNilInterp _ = False
+rowTermIsNilInterp : LangNames -> Term -> Bool
+rowTermIsNilInterp ln (TCon c args) = c == effRowNilCtor ln && length args == 0
+rowTermIsNilInterp _ _ = False
 
 findMainDef : String -> List DtDef -> Maybe DtDef
 findMainDef _ [] = Nothing

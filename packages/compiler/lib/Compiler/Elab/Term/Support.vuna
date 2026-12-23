@@ -12,6 +12,7 @@ import Compiler.Elab.Match
 import Compiler.Elab.Meta
 import Compiler.Elab.BuiltinEnv
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Elab.Types
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
@@ -24,7 +25,7 @@ inferVarRef globals ctx ec name sp =
     Just (recordName, fieldName) => elabFieldSelector ctx ec recordName fieldName sp
     Nothing =>
       case ctxLookup name ctx of
-        Just (idx, tyTerm) => OkC (TVar name idx sp, varTypeValue ctx idx tyTerm, ec)
+        Just (idx, tyTerm) => OkC (TVar name idx sp, varTypeValue (ecLangOf ec) ctx idx tyTerm, ec)
         Nothing =>
           case valueLookup globals ec name of
             Just (VECtor ctor) => inferCtorRef ec ctx name (dtCtorType ctor)
@@ -32,12 +33,12 @@ inferVarRef globals ctx ec name sp =
             -- 必须在引用处实例化隐式参数，否则拿到的是 Pi 类型（{a} -> Result a），
             -- 在 if/分支/实参位置与期望类型对不上。构造子另有 inferCtorRef 处理。
             Just (VEDef tyTerm) =>
-              if allImplicitPrefix tyTerm then
+              if allImplicitPrefix (ecLangOf ec) tyTerm then
                 let
-                  inst = instantiateAllImplicit ctx ec (ctorRefTermEc ec name) (eval [] tyTerm) []
+                  inst = instantiateAllImplicit ctx ec (ctorRefTermEc ec name) (eval (ecLangOf ec) [] tyTerm) []
                 in OkC inst
               else
-                OkC (ctorRefTermEc ec name, eval [] tyTerm, ec)
+                OkC (ctorRefTermEc ec name, eval (ecLangOf ec) [] tyTerm, ec)
             Nothing => tcErr1 sp (UnknownName name) name
 
 -- ---------------------------------------------------------------
@@ -72,7 +73,7 @@ elabFieldSelector ctx ec recordName fieldName sp =
           [ctor] =>
             case fieldMetaOf fieldName (dtDataFields dd) of
               Nothing => errAt sp "record ${recordName} has no field ${fieldName}"
-              Just fm => OkC (selectorTerm dd ctor fm, eval (ctxEnv CtxEnvDeclared ctx) (selectorType dd ctor fm), ec)
+              Just fm => OkC (selectorTerm dd ctor fm, eval (ecLangOf ec) (ctxEnv CtxEnvDeclared ctx) (selectorType (ecLangOf ec) dd ctor fm), ec)
           _ => errAt sp "record ${recordName} is malformed: expected exactly one constructor"
 
 -- | 按名字查字段元数据（字段表线性扫）。
@@ -82,18 +83,18 @@ fieldMetaOf name (fm :: rest) = if fm.dtFieldName == name then Just fm else fiel
 
 -- | 选择器的类型：族参数改成隐式 Pi（与构造子类型同形），末位接 `(p : R params) -> T`。
 -- 字段类型若依赖前序字段，把前序字段变量替换成 `p.<field>` 投影。
-selectorType : DtData -> DtCtor -> DtFieldMeta -> Term
-selectorType dd ctor fm = selectorPiTail dd ctor fm (dtDataKind dd)
+selectorType : LangNames -> DtData -> DtCtor -> DtFieldMeta -> Term
+selectorType ln dd ctor fm = selectorPiTail ln dd ctor fm (dtDataKind dd)
 
-selectorPiTail : DtData -> DtCtor -> DtFieldMeta -> Term -> Term
-selectorPiTail dd ctor fm (TPi name implicit rig _row dom cod) =
-  TPi name True rig emptyRowTerm dom (selectorPiTail dd ctor fm cod)
-selectorPiTail dd ctor fm _ =
+selectorPiTail : LangNames -> DtData -> DtCtor -> DtFieldMeta -> Term -> Term
+selectorPiTail ln dd ctor fm (TPi name implicit rig _row dom cod) =
+  TPi name True rig (emptyRowTermWith ln) dom (selectorPiTail ln dd ctor fm cod)
+selectorPiTail ln dd ctor fm _ =
   let
     arity = length dd.dtDataParams
     tele = drop arity (dtCtorTelescope ctor)
     body = recordFieldTypeUnderP fm.dtFieldIndex (dtCtorName ctor) tele arity fm.dtFieldType
-  in TPi "p" False RigOmega emptyRowTerm (recordTypeApp dd) body
+  in TPi "p" False RigOmega (emptyRowTermWith ln) (recordTypeApp dd) body
 
 -- | 记录类型应用 `R p_0 .. p_{n-1}`（索引按当前 Pi 链的深度）。
 recordTypeApp : DtData -> Term
@@ -118,15 +119,15 @@ selectorParamLams ((paramName, paramRig) :: rest) body =
   TLam paramName paramRig (lamSlotEmpty LamDefParam) spanEmpty (selectorParamLams rest body)
 
 -- 签名项是否以隐式 Pi 开头并最终落到值（{a : Type} -> Result a）；显式 Pi 不算。
-export allImplicitPrefix : Term -> Bool
-allImplicitPrefix (TPi n implicit rig _row dom cod) =
+export allImplicitPrefix : LangNames -> Term -> Bool
+allImplicitPrefix ln (TPi n implicit rig _row dom cod) =
   if implicit then
-    allImplicitPrefix cod
+    allImplicitPrefix ln cod
   else
     case dom of
-      TGlobal g => g == unitTypeName
+      TGlobal g => g == unitTypeName ln
       _ => False
-allImplicitPrefix _ = True
+allImplicitPrefix _ _ = True
 
 -- 实例化全隐式前缀：逐个插元变量，得到「值 + 剩余值类型」。
 export instantiateAllImplicit : Ctx -> Ec -> Term -> Value -> List (Term, Rig) -> (Term, Value, Ec)
@@ -143,7 +144,7 @@ instantiateAllImplicitFuel fuel ctx ec head ty acc =
           let
             m = ecNext ec
           in case newMeta ctx ec of
-            (mt, ec1) => instantiateAllImplicitFuel (fuel - 1) ctx ec1 head (applyClosure clo (VMeta m [])) ((mt, rig) :: acc)
+            (mt, ec1) => instantiateAllImplicitFuel (fuel - 1) ctx ec1 head (applyClosure (ecLangOf ec) clo (VMeta m [])) ((mt, rig) :: acc)
         else
           (foldAppTerms head (reverse acc), ty, ec)
       _ => (foldAppTerms head (reverse acc), ty, ec)

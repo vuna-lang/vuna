@@ -23,6 +23,7 @@ import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Compiler.Common.Check
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Core.Term
 import Compiler.Core.NatView
 import Compiler.Elab.Meta
@@ -85,6 +86,8 @@ record ConvCtx where
   -- | 合成节点的 span：Core 的调用节点没有 span，统一用定义自身的声明位置，
   -- 终止性诊断的 label 因此落在定义上（而不是像源码层那样落在调用点）。
   ccSpan : Span
+  -- | 本次编译解析出的库级契约名字表。
+  ccLang : LangNames
 
 -- ---------------------------------------------------------------
 -- 入口
@@ -100,8 +103,8 @@ export grNameOf : Group -> String
 grNameOf g = g.grName
 
 -- | 把精化后的定义拆成分析组。返回（本包组名，`DFun` 形式的声明）。
-export elabTermInput : List DtData -> List DtClass -> List DtDef -> (List String, List Decl)
-elabTermInput datas classes defs =
+export elabTermInput : LangNames -> List DtData -> List DtClass -> List DtDef -> (List String, List Decl)
+elabTermInput ln datas classes defs =
   let
     projs = projectionTable defs
     dicts = dictSymbolsOf classes defs
@@ -116,7 +119,7 @@ elabTermInput datas classes defs =
         (tblOfPairs (map classPair classes))
         (tblOfPairs (map ctorPair classes))
         (tblOfPairs fields)
-    groups = concatMap (groupsOfDef tbl) defs
+    groups = concatMap (groupsOfDef ln tbl) defs
   in (map grNameOf groups, map groupToDecl groups)
 
 projPair : ProjEntry -> (String, ProjEntry)
@@ -144,11 +147,11 @@ groupToDecl g =
     g.grBody
     (detachedNodeRef g.grSpan)
 
-groupsOfDef : ConvTables -> DtDef -> List Group
-groupsOfDef tbl d =
+groupsOfDef : LangNames -> ConvTables -> DtDef -> List Group
+groupsOfDef ln tbl d =
   let
     sp = fromMaybe spanEmpty (dtDefSpan d)
-    cc = ConvCtx tbl sp
+    cc = ConvCtx tbl sp ln
   in groupsOfDefGo cc d
 
 groupsOfDefGo : ConvCtx -> DtDef -> List Group
@@ -279,7 +282,7 @@ stripGo _ body acc = (acc, body)
 -- 前向器重写与调用图收集会按链长平方增长。
 convExpr : ConvCtx -> Term -> Expr
 convExpr cc t =
-  case natTermValue t of
+  case natTermValue cc.ccLang t of
     Just n => EInt n (detachedNodeRef cc.ccSpan)
     Nothing => convGo cc t []
 

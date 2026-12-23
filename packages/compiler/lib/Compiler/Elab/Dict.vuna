@@ -19,6 +19,7 @@ import Compiler.Elab.BuiltinEnv
 import Compiler.Elab.Sig
 import Compiler.Elab.Types
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 
@@ -138,7 +139,7 @@ applyDataPis ec n v args =
       [] => Nothing
       a :: rest =>
         case forceVal ec v of
-          VPi _ _ _ _ _ clo => applyDataPis ec (n - 1) (applyClosure clo a) rest
+          VPi _ _ _ _ _ clo => applyDataPis ec (n - 1) (applyClosure (ecLangOf ec) clo a) rest
           _ => Nothing
 
 -- | 求 via 字段的类型：用族参数实例化构造子类型后，取紧接着的那个 Pi 域。
@@ -147,7 +148,7 @@ viaFieldType ec d c args =
   if length args /= length d.dtDataParams then
     Nothing
   else
-    case applyDataPis ec (length d.dtDataParams) (eval [] (dtCtorType c)) args of
+    case applyDataPis ec (length d.dtDataParams) (eval (ecLangOf ec) [] (dtCtorType c)) args of
       Just v =>
         case forceVal ec v of
           VPi _ _ _ _ dom _ => Just dom
@@ -171,7 +172,7 @@ viaWrapperData ec fam w wargs =
 -- | 对可去装箱的单构造子包装族，取唯一保留字段的域作为 via 字段类型。
 viaWrapperShape : Ec -> DtData -> List Value -> Maybe Value
 viaWrapperShape ec d wargs =
-  if memName (dtDataName d) $ unboxedFamilySet $ ecDatas ec then
+  if memName (dtDataName d) $ unboxedFamilySet (ecLangOf ec) $ ecDatas ec then
     case dtDataCtors d of
       [] => Nothing
       c :: _ => viaFieldType ec d c wargs
@@ -259,7 +260,7 @@ missingInstance ec dom sp =
   let
     forced = forceVal ec dom
     sd = showValue forced
-  in if valueDictFamily forced == dictTypeName interpTypeName then
+  in if valueDictFamily forced == dictTypeName (interpTypeName (ecLangOf ec)) then
     let
       td =
         case dictClassArg ec forced of
@@ -279,7 +280,7 @@ exhaustedInstance ec dom sp =
 -- 诊断用：把值按当前解渲染成类型文本。`showValue` 不解元变量，会把已解出的类型显示成
 -- `?N`（插值缺实例时最需要的是真实类型名，例如 `Foo`）。
 showResolvedValue : Ec -> Value -> String
-showResolvedValue ec v = showTerm $ zonkTerm ec 0 $ quote 0 $ forceVal ec v
+showResolvedValue ec v = showTerm $ zonkTerm ec 0 $ quote (ecLangOf ec) 0 $ forceVal ec v
 
 -- 未解字典目标里第一个插值目标（诊断用）——`Elab.Driver` 在报“未解元变量”之前
 -- 先命中它，给出可操作的 `TC_InterpNoInstance`（类型参数已确定的那些）。
@@ -294,7 +295,7 @@ firstUnsolvedInterpGoalGo ec ((Constraint cid m dom span depth) :: rest) =
     Nothing =>
       let
         forced = forceVal ec dom
-      in if valueDictFamily forced == dictTypeName interpTypeName then
+      in if valueDictFamily forced == dictTypeName (interpTypeName (ecLangOf ec)) then
         Just (
             case dictClassArg ec forced of
               Just argTy => showResolvedValue ec argTy
@@ -317,7 +318,7 @@ localDictLookupGo : Ctx -> Int -> Value -> Ec -> List (String, Term) -> Maybe (T
 localDictLookupGo ctx i dom ec [] = Nothing
 localDictLookupGo ctx i dom ec ((name, ty) :: rest) =
   let
-    v = forceVal ec (varTypeValue ctx i ty)
+    v = forceVal ec (varTypeValue (ecLangOf ec) ctx i ty)
   in if isDictValue ec v then
     case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
       OkC sols2 => Just (TVar name i (Span "" 0 0 0 0 0 0), ecPutSolsOf ec sols2)
@@ -365,7 +366,7 @@ findLocalDictBinderGo : Ctx -> Int -> Value -> Ec -> List (String, Term) -> Mayb
 findLocalDictBinderGo ctx i dom ec [] = Nothing
 findLocalDictBinderGo ctx i dom ec ((name, ty) :: rest) =
   let
-    v = forceVal ec (varTypeValue ctx i ty)
+    v = forceVal ec (varTypeValue (ecLangOf ec) ctx i ty)
   in if isDictDomain ec v then
     case conv (ecDefTbl ec) (ecSolsP ec) (ctxDepth ctx) v dom of
       OkC sols2 => Just (name, ctxDepth ctx - 1 - i, ecPutSolsOf ec sols2)
@@ -395,7 +396,7 @@ valueDictFamily _ = ""
 -- 候选直接取 `Dict_Interp` 的族桶（桶键即实例头族名），不扫全表。
 export hasSpecificInterpInstance : Ec -> String -> Bool
 hasSpecificInterpInstance ec tyName =
-  hasSpecificInterpInstanceGo tyName $ ecInstsFamily ec $ dictTypeName interpTypeName
+  hasSpecificInterpInstanceGo tyName $ ecInstsFamily ec $ dictTypeName (interpTypeName (ecLangOf ec))
 
 hasSpecificInterpInstanceGo : String -> List DtInst -> Bool
 hasSpecificInterpInstanceGo tyName [] = False
@@ -481,7 +482,7 @@ tryMatchInst globals ctx fuel ec inst dom sp =
       (metas, ec1) =>
         let
           _ = log! "debug" "inst-try: ${dtInstName inst} head=${showTerm inst.dtInstHead} tele=${length inst.dtInstTele}"
-          hd = eval (map (\m => VMeta m []) metas) inst.dtInstHead
+          hd = eval (ecLangOf ec) (map (\m => VMeta m []) metas) inst.dtInstHead
         in case conv (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) dom hd of
           ErrC _e =>
             let
@@ -494,9 +495,9 @@ tryMatchInst globals ctx fuel ec inst dom sp =
               Nothing => InstMissed
               Just solved =>
                 let
-                  teleArgs = map (\v => (quoteWith (argRigsOfEc ec2) (ctxDepth ctx) (forceVal ec2 v), Rig0)) (reverse solved)
+                  teleArgs = map (\v => (quoteWith (ecLangOf ec2) (argRigsOfEc ec2) (ctxDepth ctx) (forceVal ec2 v), Rig0)) (reverse solved)
                   env2 = map (\v => forceVal ec2 v) solved
-                  ctxVals = map (\t => forceVal ec2 (eval env2 t)) inst.dtInstCtx
+                  ctxVals = map (\t => forceVal ec2 (eval (ecLangOf ec2) env2 t)) inst.dtInstCtx
                 in case solveDictCtxs globals ctx (fuel - 1) ec2 sp ctxVals [] of
                   CtxSolved dictArgs ec3 => InstMatched (foldAppTerms (TGlobal (dtInstSym inst)) (append teleArgs dictArgs)) ec3
                   CtxUnsolvable => InstMissed
@@ -564,7 +565,7 @@ resolveGoalsCtxGo globals ctx sp ((c@(Constraint cid m dom cspan cdepth)) :: res
           -- 判据短路径成缺实例。这里把失败都当作「本轮解不动、原地保留」——
           -- 刚性目标可能随后被提升成隐式字典参数。
           OkC (instTerm, ec1) =>
-            case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) instTerm) of
+            case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ecLangOf ec1) (ctxEnv CtxEnvDeclared ctx) instTerm) of
               OkC sols2 => resolveGoalsCtxGo globals ctx sp rest (ecPutSolsOf ec1 sols2) kept
               ErrC _e => resolveGoalsCtxGo globals ctx sp rest ec (c :: kept)
           ErrC e => resolveGoalsCtxGo globals ctx sp rest ec (c :: kept)
@@ -661,7 +662,7 @@ tryResolveDictGoal globals ec (Constraint cid m dom cspan cdepth) forced =
             -- 与实例搜索同一份判据：刚性 + 同族全单态由 `rigidSearchFast` 在内部
             -- 短路径成缺实例，这里视作「本轮解不动」（保留目标待后续提升）。
             OkC (instTerm, ec2) =>
-              case solveMeta (ecDefTbl ec2) (ecSolsP ec2) cdepth m [] (eval [] instTerm) of
+              case solveMeta (ecDefTbl ec2) (ecSolsP ec2) cdepth m [] (eval (ecLangOf ec2) [] instTerm) of
                 OkC sols2 => Just $ ecPutSolsOf ec2 sols2
                 ErrC _e => Nothing
             ErrC e => Nothing
@@ -680,7 +681,7 @@ dictSolvedAt ec depth m =
     Nothing => Nothing
     Just v =>
       let
-        q = quoteWith (argRigsOfEc ec) depth v
+        q = quoteWith (ecLangOf ec) (argRigsOfEc ec) depth v
       in if hasFreeTermVar depth q || hasNegativeVar q then Nothing else Just q
 
 joinInstNames : List DtInst -> String
@@ -703,7 +704,7 @@ dictArgKinds ec dom =
         Just dd =>
           case dtDataCtors dd of
             [] => Nothing
-            c :: _ => Just (ctorParamKinds ec (forceVal ec $ eval [] $ dtCtorType c) 0 [])
+            c :: _ => Just (ctorParamKinds ec (forceVal ec $ eval (ecLangOf ec) [] $ dtCtorType c) 0 [])
 
 -- 构造子类型的前导隐式 binder 就是类参数（字段 binder 都显式，`foldPiFieldTys` 保证）。
 ctorParamKinds : Ec -> Value -> Int -> List Value -> List Value
@@ -715,7 +716,7 @@ ctorParamKindsFuel fuel ec v lvl acc =
     reverse acc
   else
     case v of
-      VPi name implicit _rig _row dom clo => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec $ applyClosure clo $ VNeutral $ NVar name lvl []) (lvl + 1) (dom :: acc) else reverse acc
+      VPi name implicit _rig _row dom clo => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar name lvl []) (lvl + 1) (dom :: acc) else reverse acc
       _ => reverse acc
 
 -- 第一个类参数的 kind（单参数路径与诊断共用）。
@@ -739,7 +740,7 @@ argHeadMatchesKind globals ec ctx forced argKind =
     VNeutral (NGlobal g []) =>
       case typeHeadLookup globals ec g of
         Just dictSig =>
-          case convEc ec (ctxDepth ctx) argKind $ forceVal ec $ eval [] dictSig of
+          case convEc ec (ctxDepth ctx) argKind $ forceVal ec $ eval (ecLangOf ec) [] dictSig of
             OkC _ec2 => True
             ErrC _e => False
         Nothing => True
@@ -792,7 +793,7 @@ valueHasRigidNVar ec fuel v =
       VCon _c args => anyValueHasRigidNVar ec (fuel - 1) args
       VApp f a => valueHasRigidNVar ec (fuel - 1) f || valueHasRigidNVar ec (fuel - 1) a
       VCase s _alts => valueHasRigidNVar ec (fuel - 1) s
-      VIf c t e => valueHasRigidNVar ec (fuel - 1) c || valueHasRigidNVar ec (fuel - 1) (evalClosure t) || valueHasRigidNVar ec (fuel - 1) (evalClosure e)
+      VIf c t e => valueHasRigidNVar ec (fuel - 1) c || valueHasRigidNVar ec (fuel - 1) (evalClosure (ecLangOf ec) t) || valueHasRigidNVar ec (fuel - 1) (evalClosure (ecLangOf ec) e)
       VType _ => False
       VPi _ _ _ _ _ _ => False
       VLam _ _ _ => False
@@ -812,14 +813,6 @@ anyValueHasRigidNVar ec fuel (v :: rest) =
   valueHasRigidNVar ec fuel v || anyValueHasRigidNVar ec fuel rest
 
 -- 内建特化类用**完整类名**定位（类身份是完整名；短名回落已删除）。
-eqClassName : String
-eqClassName = Compiler.Common.Intrinsics.eqClassName
-
-ordClassName : String
-ordClassName = Compiler.Common.Intrinsics.ordClassName
-
-numClassName : String
-numClassName = Compiler.Common.Intrinsics.numClassName
 
 -- `==` / `/=` / `<` 等已由 Loader 解析成 Eq / Ord 的**方法名**，Elab 看到的
 -- 是方法投影的完整名（如 `Base.Class.Eq.eq`）。特化入口按「名字是否为该类的方法投影」
@@ -836,13 +829,13 @@ findEqClass : String -> Ec -> Maybe DtClass
 findEqClass name ec =
   case findClassByMethod name (ecClasses ec) of
     Just c => Just c
-    Nothing => findClass eqClassName (ecClasses ec)
+    Nothing => findClass (eqClassName (ecLangOf ec)) (ecClasses ec)
 
 findOrdClass : String -> Ec -> Maybe DtClass
 findOrdClass name ec =
   case findClassByMethod name (ecClasses ec) of
     Just c => Just c
-    Nothing => findClass ordClassName (ecClasses ec)
+    Nothing => findClass (ordClassName (ecLangOf ec)) (ecClasses ec)
 
 -- 方法投影的**短名**（`Base.Class.Eq.==` → `==`）：内建族判定与 runtime 名选择都只按它。
 methodShortOf : String -> String
@@ -915,20 +908,20 @@ lookupBuiltinOpProjection ec className name (op :: rest) =
 -- `EVar "/="`；用户源码写的 `==` 解析后也是同名方法投影。
 export isEqMethod : Ec -> String -> Bool
 isEqMethod ec name =
-  case builtinOpOf ec eqClassName name eqMethodOps of
+  case builtinOpOf ec (eqClassName (ecLangOf ec)) name eqMethodOps of
     Just _ => True
     Nothing => False
 
 export isCmpMethod : Ec -> String -> Bool
 isCmpMethod ec name =
-  case builtinOpOf ec ordClassName name ordMethodOps of
+  case builtinOpOf ec (ordClassName (ecLangOf ec)) name ordMethodOps of
     Just _ => True
     Nothing => False
 
 -- | 把 `Prelude.Num` 的方法投影映射回规范运算符名（`+` / `-` / `*` / `/`）；不是 Num 方法时返回 `Nothing`。
 export numMethodOpName : Ec -> String -> Maybe String
 numMethodOpName ec name =
-  case builtinOpOf ec numClassName name numMethodOps of
+  case builtinOpOf ec (numClassName (ecLangOf ec)) name numMethodOps of
     Just op => Just (builtinOpName op)
     Nothing => Nothing
 
@@ -947,11 +940,11 @@ projectionFor cls short = classMethodProjection cls.dtClassMethods short
 -- 在 check 期报错（`TC_EqRequiresEvidence` / `TC_NoInstanceFound`），不做退化的结构比较兜底。
 export specializeEqTy : List (String, Term) -> Ctx -> String -> Term -> Term -> Span -> Value -> Ec -> Check (Maybe (Term, Value, Ec))
 specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
-  case builtinEqTyName (forceVal ec aTy) of
+  case builtinEqTyName (ecLangOf ec) (forceVal ec aTy) of
     Just tyName =>
       Compiler.Common.Check.bind
-        (eqRuntimeName (methodShortOf name) tyName)
-        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec)))
+        (eqRuntimeName (ecLangOf ec) (methodShortOf name) tyName)
+        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec), ec)))
     Nothing =>
       case findEqClass name ec of
         Nothing =>
@@ -964,13 +957,13 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
               if name == "==" || name == "/=" then projectionFor cls (methodShortOf name) else name
             -- 类型项必须按**当前上下文深度** quote：`quote 0` 会把刚性变量拍成 level 0，
             -- 字典的类参数就会指向错误的 binder（两个以上类型参数时提到别的参数上）。
-            tyTerm = quoteWith (argRigsOfEc ec) (ctxDepth ctx) aTy
+            tyTerm = quoteWith (ecLangOf ec) (argRigsOfEc ec) (ctxDepth ctx) aTy
             dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [aTy])
           in if dictArgUnsolvedMeta ec dictTy then
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
           else
             case searchInstanceIn globals ctx ec dictTy sp of
-              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec1))
+              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec1), ec1))
               ErrC e => if isRigidDictArg ec dictTy then deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec else ErrC e
 
 -- 刚性类参数（如 `mem` 的 `a`）没有可搜实例：延迟成裸元变量 + 记录自由字典目标，
@@ -982,7 +975,7 @@ deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
   in case newMetaAt sp ctx ec of
     (metaTerm, ec1) =>
       OkC
-        (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) metaTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ecAddConstraint ec1 m dictTy (Just sp) (ctxDepth ctx)))
+        (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) metaTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec1), ecAddConstraint ec1 m dictTy (Just sp) (ctxDepth ctx)))
 
 -- ---------------------------------------------------------------
 -- `<` / `<=` / `>` / `>=` 的饱和应用按实参类型特化
@@ -994,18 +987,20 @@ deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
 -- 后端在运行时无法区分（native 的值没有类型标签）。
 -- 内建比较的 runtime 类型标签（`bi_<op>_<tag>`）：String 用 `str`（历史名字），
 -- Bool 按 canonical 族判定。
-cmpTypeTag : String -> Maybe String
-cmpTypeTag "Prelude.Int" = Just "int"
-cmpTypeTag "Prelude.String" = Just "str"
-cmpTypeTag "Prelude.Float" = Just "float"
-cmpTypeTag tyName = if isBoolCanonical tyName then Just "bool" else Nothing
+cmpTypeTag : LangNames -> String -> Maybe String
+cmpTypeTag ln tyName =
+  if tyName == intTypeName ln then Just "int"
+  else if tyName == strTypeName ln then Just "str"
+  else if tyName == floatTypeName ln then Just "float"
+  else if isBoolCanonical ln tyName then Just "bool"
+  else Nothing
 
 -- `method` 是方法投影短名（`Base.Class.Ord.<` → `<`），runtime 名从 Ord 方法表取中缀。
-cmpRuntimeName : Span -> String -> String -> Check String
-cmpRuntimeName sp method tyName =
+cmpRuntimeName : LangNames -> Span -> String -> String -> Check String
+cmpRuntimeName ln sp method tyName =
   case lookupBuiltinOpShort (methodShortOf method) ordMethodOps of
     Just op =>
-      case cmpTypeTag tyName of
+      case cmpTypeTag ln tyName of
         Just tag => OkC ("bi_" ++ builtinOpRuntime op ++ "_" ++ tag)
         Nothing => tcErr2 sp (OpNotDefinedFor method tyName) method tyName
     Nothing => tcErr2 sp (OpNotDefinedFor method tyName) method tyName
@@ -1031,11 +1026,11 @@ export specializeCmpTy : List (String, Term) -> Ctx -> String -> Term -> Term ->
 -- **没有「无 Ord 类 → 任意类型泛型比较」兜底**——没有 `Ord` 证据时在 check 期报错
 -- （`Ord instance required`），不生成 `bi_lt_str` / `bi_lt_bool` 等对用户 data 的 `compare`。
 specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
-  case cmpBuiltinTyName (forceVal ec aTy) of
+  case cmpBuiltinTyName (ecLangOf ec) (forceVal ec aTy) of
     Just tyName =>
       Compiler.Common.Check.bind
-        (cmpRuntimeName sp (methodShortOf name) tyName)
-        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec)))
+        (cmpRuntimeName (ecLangOf ec) sp (methodShortOf name) tyName)
+        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec), ec)))
     Nothing =>
       case findOrdClass name ec of
         Nothing =>
@@ -1049,13 +1044,13 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
                 projectionFor cls (methodShortOf name)
               else
                 name
-            tyTerm = quoteWith (argRigsOfEc ec) (ctxDepth ctx) aTy
+            tyTerm = quoteWith (ecLangOf ec) (argRigsOfEc ec) (ctxDepth ctx) aTy
             dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [aTy])
           in if dictArgUnsolvedMeta ec dictTy then
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
           else
             case searchInstanceIn globals ctx ec dictTy sp of
-              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue, ec1))
+              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec1), ec1))
               ErrC e => if isRigidDictArg ec dictTy then deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec else ErrC e
 
 export boolShortCircuit : String -> Term -> Term -> Term
@@ -1072,7 +1067,7 @@ firstUnsolvedDictGoal ec = firstUnsolvedDictGoalGo ec (ecPendingList ec)
 -- 收尾扫描与耗尽判定共用这一份，避免多处各写一条过滤链。
 isLeftoverDictGoal : Ec -> Value -> Bool
 isLeftoverDictGoal ec forced =
-  if valueDictFamily forced == dictTypeName interpTypeName then
+  if valueDictFamily forced == dictTypeName (interpTypeName (ecLangOf ec)) then
     False
   else if anyUnsolvedMetaArg ec (dictClassArgs ec forced) then
     False
@@ -1137,7 +1132,7 @@ firstUnsolvedInterpSpanGo ec ((Constraint cid m dom cspan cdepth) :: rest) =
     Nothing =>
       let
         forced = forceVal ec dom
-      in if valueDictFamily forced == dictTypeName interpTypeName then
+      in if valueDictFamily forced == dictTypeName (interpTypeName (ecLangOf ec)) then
         cspan
       else
         firstUnsolvedInterpSpanGo ec rest

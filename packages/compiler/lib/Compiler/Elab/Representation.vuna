@@ -12,6 +12,7 @@ import Compiler.Elab.Types
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
 -- | 自动去装箱候选：族名、唯一保留字段所在的构造子，以及该字段在完整 telescope 中的下标。
 export record UnboxedCand(..) where
@@ -35,8 +36,8 @@ keptIndicesGo (k :: rest) i =
   if k then i :: keptIndicesGo rest (i + 1) else keptIndicesGo rest (i + 1)
 
 -- | 是否为不可去装箱的内建族（Bool / Nat / Type 构造子）。
-export isSpecialUnboxFamily : String -> Bool
-isSpecialUnboxFamily name = isUnboxedCanonical name || isTypeConstructorName name
+export isSpecialUnboxFamily : LangNames -> String -> Bool
+isSpecialUnboxFamily ln name = isUnboxedCanonical ln name || isTypeConstructorName ln name
 
 -- 按族名查 data（Representation 自包含，不依赖 Codegen）。
 -- | 按族名在数据表里查 DtData；找不到返回 Nothing。
@@ -45,9 +46,9 @@ findDtData name [] = Nothing
 findDtData name (d :: rest) = if dtDataName d == name then Just d else findDtData name rest
 
 -- | 类型头是否为可命名类型（Int/Str/Bool/Nat、Type 构造子或已声明数据族）。
-knownTypeHead : List DtData -> String -> Bool
-knownTypeHead datas g =
-  g == intTypeName || g == strTypeName || isUnboxedCanonical g || isTypeConstructorName g || (
+knownTypeHead : LangNames -> List DtData -> String -> Bool
+knownTypeHead ln datas g =
+  g == intTypeName ln || g == strTypeName ln || isUnboxedCanonical ln g || isTypeConstructorName ln g || (
       case findDtData g datas of
         Just _ => True
         Nothing => False
@@ -55,19 +56,19 @@ knownTypeHead datas g =
 
 -- 运行时字段类型是否可由现有字段渲染规则忠实命名（不做定义性展开）。
 -- | 运行时字段类型能否由现有渲染规则忠实命名；函数与未知名保守拒绝。
-export termRepresentable : List DtData -> Term -> Bool
-termRepresentable datas (TPi name implicit rig _row dom cod) =
-  termRepresentable datas dom && termRepresentable datas cod
-termRepresentable datas (TApp f a rig _sp) = termAppHeadRepresentable datas f
-termRepresentable datas (TGlobal g) = knownTypeHead datas g
-termRepresentable datas (TVar name i _) = True
-termRepresentable datas t = False
+export termRepresentable : LangNames -> List DtData -> Term -> Bool
+termRepresentable ln datas (TPi name implicit rig _row dom cod) =
+  termRepresentable ln datas dom && termRepresentable ln datas cod
+termRepresentable ln datas (TApp f a rig _sp) = termAppHeadRepresentable ln datas f
+termRepresentable ln datas (TGlobal g) = knownTypeHead ln datas g
+termRepresentable ln datas (TVar name i _) = True
+termRepresentable ln datas t = False
 
 -- | 应用脊的头部是否为可命名类型（沿 App 递归剥到全局头）。
-termAppHeadRepresentable : List DtData -> Term -> Bool
-termAppHeadRepresentable datas (TGlobal g) = knownTypeHead datas g
-termAppHeadRepresentable datas (TApp f a rig _sp) = termAppHeadRepresentable datas f
-termAppHeadRepresentable datas t = False
+termAppHeadRepresentable : LangNames -> List DtData -> Term -> Bool
+termAppHeadRepresentable ln datas (TGlobal g) = knownTypeHead ln datas g
+termAppHeadRepresentable ln datas (TApp f a rig _sp) = termAppHeadRepresentable ln datas f
+termAppHeadRepresentable ln datas t = False
 
 -- 构造子第 i 个 telescope binder 的域（0 基，按完整 telescope 计）。
 -- | 取构造子第 i 个 telescope binder 的域（0 基，按完整 telescope 计）。
@@ -87,11 +88,11 @@ ctorFieldDomainTermGo fuel i t =
 -- 函数 / Pi 字段保持装箱（保守判定：闭包不参与去装箱）。
 -- | 项是否为函数/Pi 类型：沿「单构造子 + 单保留字段」的 record/alias 头展开，用实参替换
 -- 族参数后继续判；取不到/不唯一/超预算一律保守 `True`（装箱）。
-export termIsFunction : List DtData -> Term -> Bool
-termIsFunction datas t = termIsFunctionFuel 64 datas [] t
+export termIsFunction : LangNames -> List DtData -> Term -> Bool
+termIsFunction ln datas t = termIsFunctionFuel ln 64 datas [] t
 
-termIsFunctionFuel : Int -> List DtData -> List String -> Term -> Bool
-termIsFunctionFuel fuel datas seen t =
+termIsFunctionFuel : LangNames -> Int -> List DtData -> List String -> Term -> Bool
+termIsFunctionFuel ln fuel datas seen t =
   if fuel <= 0 then
     True
   else
@@ -101,11 +102,11 @@ termIsFunctionFuel fuel datas seen t =
         let
           p = flattenTermApp t
         in case firstOf p of
-          TGlobal g => termIsFunctionHead fuel datas seen g $ map firstOf $ secondOf p
+          TGlobal g => termIsFunctionHead ln fuel datas seen g $ map firstOf $ secondOf p
           _ => False
 
-termIsFunctionHead : Int -> List DtData -> List String -> String -> List Term -> Bool
-termIsFunctionHead fuel datas seen g args =
+termIsFunctionHead : LangNames -> Int -> List DtData -> List String -> String -> List Term -> Bool
+termIsFunctionHead ln fuel datas seen g args =
   if memName g seen then
     False
   else
@@ -123,7 +124,7 @@ termIsFunctionHead fuel datas seen g args =
                 else
                   case ctorFieldDomainTerm c i of
                     Nothing => True
-                    Just dom => termIsFunctionFuel (fuel - 1) datas (g :: seen) (substFamArgs i args dom)
+                    Just dom => termIsFunctionFuel ln (fuel - 1) datas (g :: seen) (substFamArgs i args dom)
               _ => False
           _ => False
 
@@ -142,11 +143,11 @@ substFamArgsGo i j (a :: rest) dom = substFamArgsGo i (j + 1) rest (substVarAt (
 --   4. 自身/互递归候选拒绝。
 -- | 判定显式 `newtype` 的形状：特殊族、非单构造子、多保留字段、函数或未知名、
 -- 递归候选都拒绝。普通 `data` / `record` 不参与去装箱。
-unboxedCandidateOfData : List DtData -> DtData -> List UnboxedCand
-unboxedCandidateOfData datas d =
+unboxedCandidateOfData : LangNames -> List DtData -> DtData -> List UnboxedCand
+unboxedCandidateOfData ln datas d =
   if not (dtDataNewtype d) then
     []
-  else if isSpecialUnboxFamily (dtDataName d) then
+  else if isSpecialUnboxFamily ln (dtDataName d) then
     []
   else
     case dtDataCtors d of
@@ -161,7 +162,7 @@ unboxedCandidateOfData datas d =
                   [] =>
                     if i >= length d.dtDataParams then
                       case ctorFieldDomainTerm c i of
-                        Just dom => if termIsFunction datas dom then [] else if termRepresentable datas dom then [UnboxedCand (dtDataName d) c i] else []
+                        Just dom => if termIsFunction ln datas dom then [] else if termRepresentable ln datas dom then [UnboxedCand (dtDataName d) c i] else []
                         Nothing => []
                     else
                       []
@@ -169,8 +170,8 @@ unboxedCandidateOfData datas d =
           _ => []
 
 -- | 扫描全部 `newtype` 族，收集所有可去装箱候选。
-unboxedCandidates : List DtData -> List UnboxedCand
-unboxedCandidates datas = concatMap (unboxedCandidateOfData datas) datas
+unboxedCandidates : LangNames -> List DtData -> List UnboxedCand
+unboxedCandidates ln datas = concatMap (unboxedCandidateOfData ln datas) datas
 
 -- | 取候选列表的族名列表。
 candidateNames : List UnboxedCand -> List String
@@ -218,10 +219,10 @@ anyReachBack fuel edges visited target (n :: rest) =
     anyReachBack (fuel - 1) edges visited target rest
 
 -- | 计算最终可去装箱的族到 (构造子, 保留字段下标) 的映射，滤掉自身或互递归候选。
-export unboxedInfoOf : List DtData -> List (String, DtCtor, Int)
-unboxedInfoOf datas =
+export unboxedInfoOf : LangNames -> List DtData -> List (String, DtCtor, Int)
+unboxedInfoOf ln datas =
   let
-    cands = unboxedCandidates datas
+    cands = unboxedCandidates ln datas
     names = candidateNames cands
     edges = candidateEdges datas names cands
     fuel = length names + 2
@@ -230,8 +231,8 @@ unboxedInfoOf datas =
     (filter (\cand => not (reachesBackTo fuel edges [unboxedCandName cand] (unboxedCandName cand) (unboxedCandName cand))) cands)
 
 -- | 可去装箱族的名字集合（unboxedInfoOf 的键）。
-export unboxedFamilySet : List DtData -> List String
-unboxedFamilySet datas = map unboxedInfoName (unboxedInfoOf datas)
+export unboxedFamilySet : LangNames -> List DtData -> List String
+unboxedFamilySet ln datas = map unboxedInfoName (unboxedInfoOf ln datas)
 
 -- | 去装箱信息条目的族名。
 unboxedInfoName : (String, DtCtor, Int) -> String

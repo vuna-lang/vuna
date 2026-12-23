@@ -28,6 +28,7 @@ import Compiler.Elab.Usage
 import Compiler.Elab.Types
 import Compiler.Elab.MetaSpans
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Common.TupleArity
 import Compiler.Common.CompilerObs
 import Compiler.Frontend.Ast
@@ -184,7 +185,7 @@ elabDatasWithSigSplit allDecls sigs startGlobals startEc =
                            case pb of
                              (datas, globals0, ec0) =>
                                Compiler.Common.Check.bind
-                                 (checkViaDataDecls dataDecls (append (ecDatas ecPre) datas))
+                                 (checkViaDataDecls (ecLangOf ecPre) dataDecls (append (ecDatas ecPre) datas))
                                  (\_ => OkC (datas, globals0, ec0, late))
                        )
                    )
@@ -207,7 +208,7 @@ elabDatasWithSigSplit allDecls sigs startGlobals startEc =
                                          case pb of
                                            (datas, globals0, ec0) =>
                                              Compiler.Common.Check.bind
-                                               (checkViaDataDecls dataDecls (append (ecDatas ecE2) datas))
+                                               (checkViaDataDecls (ecLangOf ecE2) dataDecls (append (ecDatas ecE2) datas))
                                                (\_ => OkC (datas, globals0, ec0, late))
                                    )
                                )
@@ -223,7 +224,7 @@ elabSigDictBinders : List (String, Term) -> Ec -> Term -> List Expr -> Span -> C
 elabSigDictBinders globals ec tyTerm [] sp = OkC (tyTerm, ec)
 elabSigDictBinders globals ec tyTerm ctxExprs sp =
   let
-    leadCtx = leadingImplicitCtx tyTerm
+    leadCtx = leadingImplicitCtx (ecLangOf ec) tyTerm
   in Compiler.Common.Check.bind (constraintPartsOf sp ctxExprs) (
       \parts =>
         Compiler.Common.Check.bind (elabConstraintDomains (ecClasses ec) globals leadCtx parts sp ec) (
@@ -231,7 +232,7 @@ elabSigDictBinders globals ec tyTerm ctxExprs sp =
               let
                 doms = firstOf q
                 ec2 = secondOf q
-                ty1 = insertSigDicts tyTerm doms (leadingImplicitCount tyTerm)
+                ty1 = insertSigDicts (ecLangOf ec2) tyTerm doms (leadingImplicitCount tyTerm)
               in OkC (ty1, ec2)
           )
     )
@@ -254,9 +255,9 @@ declaredDictBinders ec ty = declaredDictBindersGo ec emptyCtx ty []
 declaredDictBindersGo : Ec -> Ctx -> Term -> List DeclDictBinder -> List DeclDictBinder
 declaredDictBindersGo ec ctx (TPi n True rig _row dom cod) acc =
   let
-    domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
+    domVal = eval (ecLangOf ec) (ctxEnv CtxEnvDeclared ctx) dom
     acc2 = if isDictDomain ec domVal then (::) (DeclDictBinder n (ctxDepth ctx) domVal) acc else acc
-  in declaredDictBindersGo ec (ctxBindValue n domVal ctx) cod acc2
+  in declaredDictBindersGo ec (ctxBindValue (ecLangOf ec) n domVal ctx) cod acc2
 declaredDictBindersGo ec ctx _ acc = reverse acc
 
 -- 消解目标并把 body 里的 `?m` 换成 ctx 字典变量；剩下的目标留给 `liftFreeDictGoals`。
@@ -371,7 +372,7 @@ elabOneDef decls globals name tyTerm sp ec =
     -- 本次定义新产生的约束 id 下界：跨定义累积的待处理目标不能提升进本签名。
     startCid = ecNextConstraintId ec
   in Compiler.Common.Check.bind
-    (obsDefCheck "vuna.def.elab" name (\_ => elabFunDef globals ec (clausesOfTbl ec decls name) (eval [] tyTerm) sp))
+    (obsDefCheck "vuna.def.elab" name (\_ => elabFunDef globals ec (clausesOfTbl ec decls name) (eval (ecLangOf ec) [] tyTerm) sp))
     (
       \p =>
         let
@@ -559,23 +560,26 @@ axiomSpanOf name (d :: rest) =
 -- 值先 quote 再 zonk：`showValue` 不会递归替换 spine 里已解的元变量。
 -- 渲染组走显式 fuel（互递归不在项结构上严格下降，与 `evalFuel` 同一手法）。
 showValueRepl : List DtData -> Ec -> Value -> String
-showValueRepl datas ec v = renderReplTerm 512 (allReplCtors datas) $ zonkTerm ec 0 $ quote 0 v
+showValueRepl datas ec v =
+  let
+    ln = ecLangOf ec
+  in renderReplTerm ln 512 (allReplCtors datas) $ zonkTerm ec 0 $ quote ln 0 v
 
 allReplCtors : List DtData -> List DtCtor
 allReplCtors [] = []
 allReplCtors (d :: rest) = append (dtDataCtors d) (allReplCtors rest)
 
-renderReplTerm : Int -> List DtCtor -> Term -> String
-renderReplTerm fuel ctors t =
+renderReplTerm : LangNames -> Int -> List DtCtor -> Term -> String
+renderReplTerm ln fuel ctors t =
   if fuel <= 0 then
     showTerm t
   else
     case t of
-      TCon c args => renderReplCtor (fuel - 1) ctors c args
+      TCon c args => renderReplCtor ln (fuel - 1) ctors c args
       TLam _name _rig _ _ _body => "<函数>"
       TMeta _m => "_"
       TGlobal g => replShortName g
-      TApp f a r _sp => renderReplApp (fuel - 1) ctors (TApp f a r spanEmpty)
+      TApp f a r _sp => renderReplApp ln (fuel - 1) ctors (TApp f a r spanEmpty)
       TVar _ _ _ => showTerm t
       TType _ => showTerm t
       TPi _ _ _ _ _ _ => showTerm t
@@ -591,15 +595,15 @@ renderReplTerm fuel ctors t =
       TFloat _ => showTerm t
 
 -- 中性应用：头是全局定义时显示短名 + 实参（`Zero`、`f 1`）；其它回退 showTerm。
-renderReplApp : Int -> List DtCtor -> Term -> String
-renderReplApp fuel ctors t =
+renderReplApp : LangNames -> Int -> List DtCtor -> Term -> String
+renderReplApp ln fuel ctors t =
   if fuel <= 0 then
     showTerm t
   else
     case spineOf t of
       (head, args) =>
         case head of
-          TGlobal g => replShortName g ++ renderReplArgs (fuel - 1) ctors args
+          TGlobal g => replShortName g ++ renderReplArgs ln (fuel - 1) ctors args
           _ => showTerm t
 
 replShortName : String -> String
@@ -616,26 +620,26 @@ appendLastTerm : List Term -> Term -> List Term
 appendLastTerm xs x = append xs [x]
 
 -- | `Base.Data.Nat.Zero` 的构造子全名（REPL 把 Nat 值渲染成十进制时识别它）。
-replNatZeroName : String
-replNatZeroName = natZeroCtor
+replNatZeroName : LangNames -> String
+replNatZeroName ln = natZeroCtor ln
 
 -- | `Base.Data.Nat.Succ` 的构造子全名（REPL 沿 Succ 链把 Nat 值渲染成十进制）。
-replNatSuccName : String
-replNatSuccName = natSuccCtor
+replNatSuccName : LangNames -> String
+replNatSuccName ln = natSuccCtor ln
 
-replNatValue : Int -> List DtCtor -> Term -> Maybe Int
-replNatValue fuel ctors t =
+replNatValue : LangNames -> Int -> List DtCtor -> Term -> Maybe Int
+replNatValue ln fuel ctors t =
   if fuel <= 0 then
     Nothing
   else
     case t of
       TCon c args =>
-        if c == replNatZeroName then
+        if c == replNatZeroName ln then
           Just 0
-        else if c == replNatSuccName then
+        else if c == replNatSuccName ln then
           case keptCtorArgs ctors c args of
             [arg] =>
-              case replNatValue (fuel - 1) ctors arg of
+              case replNatValue ln (fuel - 1) ctors arg of
                 Just n => Just (n + 1)
                 Nothing => Nothing
             _ => Nothing
@@ -643,129 +647,129 @@ replNatValue fuel ctors t =
           Nothing
       _ => Nothing
 
-renderReplCtor : Int -> List DtCtor -> String -> List (Term, Rig) -> String
-renderReplCtor fuel ctors c args =
+renderReplCtor : LangNames -> Int -> List DtCtor -> String -> List (Term, Rig) -> String
+renderReplCtor ln fuel ctors c args =
   if fuel <= 0 then
     "<值>"
   else
     let
       kept = keptCtorArgs ctors c args
-    in if c == replNatZeroName then
+    in if c == replNatZeroName ln then
       "0"
-    else if c == replNatSuccName then
+    else if c == replNatSuccName ln then
       case kept of
         [arg] =>
-          case replNatValue (fuel - 1) ctors arg of
+          case replNatValue ln (fuel - 1) ctors arg of
             Just n => strFromInt (n + 1)
-            Nothing => renderReplGeneric (fuel - 1) ctors "Succ" kept
-        _ => renderReplGeneric (fuel - 1) ctors "Succ" kept
-    else if c == replListNilName then
+            Nothing => renderReplGeneric ln (fuel - 1) ctors "Succ" kept
+        _ => renderReplGeneric ln (fuel - 1) ctors "Succ" kept
+    else if c == replListNilName ln then
       "[]"
-    else if c == replListConsName then
-      renderReplList (fuel - 1) ctors kept
+    else if c == replListConsName ln then
+      renderReplList ln (fuel - 1) ctors kept
     else if isReplTupleCtor c then
-      renderReplTuple (fuel - 1) ctors kept
-    else if c == replJustName then
-      renderReplUnary (fuel - 1) ctors "Just" kept
-    else if c == replNothingName then
+      renderReplTuple ln (fuel - 1) ctors kept
+    else if c == replJustName ln then
+      renderReplUnary ln (fuel - 1) ctors "Just" kept
+    else if c == replNothingName ln then
       "Nothing"
     else
-      renderReplGeneric (fuel - 1) ctors (replShortName c) kept
+      renderReplGeneric ln (fuel - 1) ctors (replShortName c) kept
 
-renderReplList : Int -> List DtCtor -> List Term -> String
-renderReplList fuel ctors [] = "[]"
-renderReplList fuel ctors (h :: rest) =
+renderReplList : LangNames -> Int -> List DtCtor -> List Term -> String
+renderReplList ln fuel ctors [] = "[]"
+renderReplList ln fuel ctors (h :: rest) =
   if fuel <= 0 then
     "[]"
   else
     case rest of
       [t] =>
-        case renderReplListTail (fuel - 1) ctors t of
-          Just tailText => "[" ++ renderReplArg (fuel - 1) ctors h ++ tailText
-          Nothing => renderReplGeneric (fuel - 1) ctors "(::)" [h, t]
-      _ => renderReplGeneric (fuel - 1) ctors "(::)" (h :: rest)
+        case renderReplListTail ln (fuel - 1) ctors t of
+          Just tailText => "[" ++ renderReplArg ln (fuel - 1) ctors h ++ tailText
+          Nothing => renderReplGeneric ln (fuel - 1) ctors "(::)" [h, t]
+      _ => renderReplGeneric ln (fuel - 1) ctors "(::)" (h :: rest)
 
-renderReplListTail : Int -> List DtCtor -> Term -> Maybe String
-renderReplListTail fuel ctors t =
+renderReplListTail : LangNames -> Int -> List DtCtor -> Term -> Maybe String
+renderReplListTail ln fuel ctors t =
   if fuel <= 0 then
     Nothing
   else
     case t of
       TCon c args =>
-        if c == replListNilName then
+        if c == replListNilName ln then
           Just "]"
-        else if c == replListConsName then
+        else if c == replListConsName ln then
           case keptCtorArgs ctors c args of
             [h, t2] =>
-              case renderReplListTail (fuel - 1) ctors t2 of
-                Just tailText => Just (", " ++ renderReplArg (fuel - 1) ctors h ++ tailText)
+              case renderReplListTail ln (fuel - 1) ctors t2 of
+                Just tailText => Just (", " ++ renderReplArg ln (fuel - 1) ctors h ++ tailText)
                 Nothing => Nothing
             _ => Nothing
         else
           Nothing
       _ => Nothing
 
-renderReplTuple : Int -> List DtCtor -> List Term -> String
-renderReplTuple fuel ctors args =
+renderReplTuple : LangNames -> Int -> List DtCtor -> List Term -> String
+renderReplTuple ln fuel ctors args =
   if fuel <= 0 then
     "<值>"
   else
     case args of
       [] => "()"
-      _ => "(" ++ renderReplTupleArgs (fuel - 1) ctors args ++ ")"
+      _ => "(" ++ renderReplTupleArgs ln (fuel - 1) ctors args ++ ")"
 
-renderReplTupleArgs : Int -> List DtCtor -> List Term -> String
-renderReplTupleArgs fuel ctors [] = ""
-renderReplTupleArgs fuel ctors [x] = renderReplArg (fuel - 1) ctors x
-renderReplTupleArgs fuel ctors (x :: rest) =
-  renderReplArg (fuel - 1) ctors x ++ ", " ++ renderReplTupleArgs (fuel - 1) ctors rest
+renderReplTupleArgs : LangNames -> Int -> List DtCtor -> List Term -> String
+renderReplTupleArgs ln fuel ctors [] = ""
+renderReplTupleArgs ln fuel ctors [x] = renderReplArg ln (fuel - 1) ctors x
+renderReplTupleArgs ln fuel ctors (x :: rest) =
+  renderReplArg ln (fuel - 1) ctors x ++ ", " ++ renderReplTupleArgs ln (fuel - 1) ctors rest
 
-renderReplUnary : Int -> List DtCtor -> String -> List Term -> String
-renderReplUnary fuel ctors label args =
+renderReplUnary : LangNames -> Int -> List DtCtor -> String -> List Term -> String
+renderReplUnary ln fuel ctors label args =
   if fuel <= 0 then
     "<值>"
   else
     case args of
-      [a] => label ++ " " ++ renderReplArg (fuel - 1) ctors a
-      _ => renderReplGeneric (fuel - 1) ctors label args
+      [a] => label ++ " " ++ renderReplArg ln (fuel - 1) ctors a
+      _ => renderReplGeneric ln (fuel - 1) ctors label args
 
-renderReplGeneric : Int -> List DtCtor -> String -> List Term -> String
-renderReplGeneric fuel ctors label args =
-  if fuel <= 0 then "<值>" else label ++ renderReplArgs (fuel - 1) ctors args
+renderReplGeneric : LangNames -> Int -> List DtCtor -> String -> List Term -> String
+renderReplGeneric ln fuel ctors label args =
+  if fuel <= 0 then "<值>" else label ++ renderReplArgs ln (fuel - 1) ctors args
 
-renderReplArgs : Int -> List DtCtor -> List Term -> String
-renderReplArgs fuel ctors [] = ""
-renderReplArgs fuel ctors (a :: rest) =
+renderReplArgs : LangNames -> Int -> List DtCtor -> List Term -> String
+renderReplArgs ln fuel ctors [] = ""
+renderReplArgs ln fuel ctors (a :: rest) =
   if fuel <= 0 then
     ""
   else
-    " " ++ renderReplArg (fuel - 1) ctors a ++ renderReplArgs (fuel - 1) ctors rest
+    " " ++ renderReplArg ln (fuel - 1) ctors a ++ renderReplArgs ln (fuel - 1) ctors rest
 
-renderReplArg : Int -> List DtCtor -> Term -> String
-renderReplArg fuel ctors t =
+renderReplArg : LangNames -> Int -> List DtCtor -> Term -> String
+renderReplArg ln fuel ctors t =
   if fuel <= 0 then
     "<值>"
-  else if isReplAtom ctors t then
-    renderReplTerm (fuel - 1) ctors t
+  else if isReplAtom ln ctors t then
+    renderReplTerm ln (fuel - 1) ctors t
   else
-    "(" ++ renderReplTerm (fuel - 1) ctors t ++ ")"
+    "(" ++ renderReplTerm ln (fuel - 1) ctors t ++ ")"
 
-isReplAtom : List DtCtor -> Term -> Bool
-isReplAtom ctors (TInt n) = True
-isReplAtom ctors (TNat n) = True
-isReplAtom ctors (TStr s) = True
-isReplAtom ctors (TFloat raw) = True
-isReplAtom ctors (TBool b) = True
-isReplAtom ctors (TVar name i _) = True
-isReplAtom ctors (TGlobal g) = True
-isReplAtom ctors (TType l) = True
-isReplAtom ctors (TMeta m) = True
-isReplAtom ctors (TCon c args) =
+isReplAtom : LangNames -> List DtCtor -> Term -> Bool
+isReplAtom ln ctors (TInt n) = True
+isReplAtom ln ctors (TNat n) = True
+isReplAtom ln ctors (TStr s) = True
+isReplAtom ln ctors (TFloat raw) = True
+isReplAtom ln ctors (TBool b) = True
+isReplAtom ln ctors (TVar name i _) = True
+isReplAtom ln ctors (TGlobal g) = True
+isReplAtom ln ctors (TType l) = True
+isReplAtom ln ctors (TMeta m) = True
+isReplAtom ln ctors (TCon c args) =
   c
-    == replListNilName
+    == replListNilName ln
     || isReplTupleCtor c
-    || c == replNothingName || natToInt (length (keptCtorArgs ctors c args)) == 0
-isReplAtom ctors _ = False
+    || c == replNothingName ln || natToInt (length (keptCtorArgs ctors c args)) == 0
+isReplAtom _ ctors _ = False
 
 -- 按构造子 telescope 的 rig 过滤擦除实参；找不到构造子时保留全部。
 keptCtorArgs : List DtCtor -> String -> List (Term, Rig) -> List Term
@@ -781,12 +785,12 @@ zipKeptArgs (b :: bs) ((a, rig) :: rest) =
   if rigIsErased (secondOf b) then zipKeptArgs bs rest else (::) a (zipKeptArgs bs rest)
 
 -- | `Base.Data.List.Nil` 的构造子全名（REPL 列表显示用）。
-replListNilName : String
-replListNilName = listNilCtor
+replListNilName : LangNames -> String
+replListNilName ln = listNilCtor ln
 
 -- | `(::)` 的构造子全名（REPL 列表显示用）。
-replListConsName : String
-replListConsName = listConsCtor
+replListConsName : LangNames -> String
+replListConsName ln = listConsCtor ln
 
 -- | 构造子全名是否是元组族（arity 2..8）。
 isReplTupleCtor : String -> Bool
@@ -796,27 +800,27 @@ isReplTupleCtor c =
     Nothing => False
 
 -- | `Base.Data.Maybe.Just` 的构造子全名（REPL 显示 `Just 1` 用）。
-replJustName : String
-replJustName = "Base.Data.Maybe.Maybe.Just"
+replJustName : LangNames -> String
+replJustName ln = langItemValue ln LiMaybeJustCtor
 
 -- | `Base.Data.Maybe.Nothing` 的构造子全名（REPL 显示 `Nothing` 用）。
-replNothingName : String
-replNothingName = "Base.Data.Maybe.Maybe.Nothing"
+replNothingName : LangNames -> String
+replNothingName ln = langItemValue ln LiMaybeNothingCtor
 
-export dtEvalExprIn : DtProgram -> Expr -> Check String
-dtEvalExprIn prog expr = Compiler.Common.Check.bind (dtEvalExprInInfo prog expr) (\p => OkC (firstOf p))
+export dtEvalExprIn : LangNames -> DtProgram -> Expr -> Check String
+dtEvalExprIn ln prog expr = Compiler.Common.Check.bind (dtEvalExprInInfo ln prog expr) (\p => OkC (firstOf p))
 
 -- 核心求值器支持浮点，REPL/表达式求值没有「出现浮点就拒绝」的 guard。
 -- | 在程序环境里精化并求值一条表达式；默认（非 strict）入口返回纯值文本。
-export dtEvalExprInInfo : DtProgram -> Expr -> Check (String, String)
-dtEvalExprInInfo prog expr = dtEvalExprInInfoCore prog expr
+export dtEvalExprInInfo : LangNames -> DtProgram -> Expr -> Check (String, String)
+dtEvalExprInInfo ln prog expr = dtEvalExprInInfoCore ln prog expr
 
 -- REPL：同时返回值文本与 zonk 后的类型文本（类型决定是否走效果执行）。
 -- | 在程序环境里精化并求值一条表达式，同时返回结果文本与 zonk 后的类型文本。
-dtEvalExprInInfoCore : DtProgram -> Expr -> Check (String, String)
-dtEvalExprInInfoCore prog expr =
+dtEvalExprInInfoCore : LangNames -> DtProgram -> Expr -> Check (String, String)
+dtEvalExprInInfoCore ln prog expr =
   case prog of
-    DtProgram datas defs _goals sols globals insts classes next _depths warnings _entryMain =>
+    DtProgram datas defs _goals sols globals insts classes next _depths warnings _entryMain _lang =>
       let
         -- axiom 无体，不进 delta 展开 / 求值环境（只剩 globals 里的类型）。
         bodies = defBodyPairs defs
@@ -851,6 +855,7 @@ dtEvalExprInInfoCore prog expr =
             False
             []
             []
+            ln
       in Compiler.Common.Check.bind (inferE globals emptyCtx ec0 expr) (
           \p =>
             case p of
@@ -861,7 +866,7 @@ dtEvalExprInInfoCore prog expr =
                   -- 顶层 `force` 只解开类型头部的元变量，spine 里已解的元变量（如
                   -- `List ?97` 的元素类型）不会被递归替换；先 quote 再 zonk 才能把类型
                   -- 文本渲染成具体类型（REPL `:type` 与自动签名写回都依赖这一点）。
-                  tyText = showTypeSig $ zonkTerm ec2 0 $ quote 0 $ force (HashMap.fromList bodies) (ecSolsP ec2) defaultFuel ty
+                  tyText = showTypeSig $ zonkTerm ec2 0 $ quote ln 0 $ force (HashMap.fromList bodies) (ecSolsP ec2) defaultFuel ty
                 in case firstUnsolvedInterpGoal ec2 of
                   Just td =>
                     case firstUnsolvedInterpGoalSpan ec2 of
@@ -871,7 +876,7 @@ dtEvalExprInInfoCore prog expr =
                     case unsolvedFrom next (ecNext ec2) (ecSolTbl ec2) of
                       Just m => onErrDiag (\d => withMetaCreated ec2 m d) $ tcErr1 (exprSpan expr) (UnsolvedMetavarInfer (strFromInt m)) $ strFromInt m
                       Nothing =>
-                        case normalize (HashMap.fromList bodies) (ecSolsP ec2) normalizeFuelBound (eval [] term) of
+                        case normalize (HashMap.fromList bodies) (ecSolsP ec2) normalizeFuelBound (eval ln [] term) of
                           VInt n => OkC (strFromInt n, tyText)
                           v => OkC (showValueRepl datas ec2 v, tyText)
         )
@@ -883,13 +888,13 @@ dtEvalExprInInfoCore prog expr =
 -- 只有「定义体 / 实例体」阶段的错误可恢复（失败声明回滚后跳过，继续下一个）；
 -- 签名 / data / class / 实例头阶段仍是硬错误——它们决定后续声明的作用域，
 -- 跳过一条需要整轮重算。
-export elabProgramErrors : List Decl -> Check (List Diagnostic)
-elabProgramErrors decls =
+export elabProgramErrors : LangNames -> List Decl -> Check (List Diagnostic)
+elabProgramErrors ln decls =
   Compiler.Common.Check.bind (prepareDecls decls) (
       \ds =>
-        Compiler.Common.Check.bind (expandDerivings ds) (
+        Compiler.Common.Check.bind (expandDerivings ln ds) (
             \ds2 =>
-              Compiler.Common.Check.bind (elabProgramCoreWithAux True ecEmpty builtinGlobals ds2) (
+              Compiler.Common.Check.bind (elabProgramCoreWithAux True (ecEmptyFor ln) (builtinGlobals ln) ds2) (
                   \core =>
                     let
                       -- 源序：`--max-errors` 取「最早 N 条」；发射侧按新→旧打印（`emitDiagRevSeq`）。
@@ -928,7 +933,7 @@ elabProgramCoreWithAux : Bool -> Ec -> List (String, Term) -> List Decl -> Check
 elabProgramCoreWithAux recover startEc startGlobals decls =
   Compiler.Common.Check.bind (obsCheck "vuna.elab.metrics" (\_ => checkMetrics decls)) (
       \_ =>
-        Compiler.Common.Check.bind (obsCheck "vuna.elab.collectsigs" (\_ => collectSigs decls)) (
+        Compiler.Common.Check.bind (obsCheck "vuna.elab.collectsigs" (\_ => collectSigs (ecLangOf startEc) decls)) (
             \sigs =>
               let
                 _ = log! "info" "collectSigs-done"
@@ -1021,19 +1026,19 @@ findDefByName name [] = Nothing
 findDefByName name (d :: rest) = if dtDefName d == name then Just d else findDefByName name rest
 
 -- 零参箭头（统一 TPi Unit 形）的 (row, result)。
-zeroArgArrowTermParts : Term -> Maybe (Term, Term)
-zeroArgArrowTermParts (TPi _ False _ row dom cod) =
-  if isUnitDomain dom then Just (row, cod) else Nothing
-zeroArgArrowTermParts _ = Nothing
+zeroArgArrowTermParts : LangNames -> Term -> Maybe (Term, Term)
+zeroArgArrowTermParts ln (TPi _ False _ row dom cod) =
+  if isUnitDomain ln dom then Just (row, cod) else Nothing
+zeroArgArrowTermParts _ _ = Nothing
 
 -- main 结果类型拆掉动作层后的内层类型：`() ->{r} a`（非空行由隐藏 runMain 执行；
 -- 行必须是 Nil 或内建效应行，否则入口检查报 TC_UnhandledEffects）。返回
 -- ("eff"/"other", 内层类型)；纯 main 的内层就是它自己。
-mainActionOf : Term -> (String, Term)
-mainActionOf ty =
-  case zeroArgArrowTermParts ty of
+mainActionOf : LangNames -> Term -> (String, Term)
+mainActionOf ln ty =
+  case zeroArgArrowTermParts ln ty of
     Just p =>
-      if rowTermIsNil (firstOf p) then ("other", ty) else ("eff", secondOf p)
+      if rowTermIsNil ln (firstOf p) then ("other", ty) else ("eff", secondOf p)
     Nothing => ("other", ty)
 
 -- 内建宿主效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
@@ -1049,7 +1054,7 @@ builtinHostLabelOf ec label =
     forced = forceVal ec label
   in case forced of
     VNeutral (NGlobal g sp) =>
-      if g == effLabelName then
+      if g == effLabelName (ecLangOf ec) then
         case sp of
           inner :: _ => Just (forceVal ec inner)
           _ => Nothing
@@ -1064,9 +1069,9 @@ isBuiltinHostRowValue ec fuel row =
   else
     case forceVal ec row of
       VCon g args =>
-        if g == effRowNilCtor then
+        if g == effRowNilCtor (ecLangOf ec) then
           True
-        else if g == effRowConsCtor then
+        else if g == effRowConsCtor (ecLangOf ec) then
           case args of
             label :: tail :: _ =>
               case builtinHostLabelOf ec label of
@@ -1080,11 +1085,11 @@ isBuiltinHostRowValue ec fuel row =
 -- | 入口行检查：`main : () ->{} a` 或 `() ->{内建宿主效应} a`；其余行报未处理效应。
 mainEntryRowCheck : Ec -> List (String, Term) -> Span -> Term -> Check Int
 mainEntryRowCheck ec bodies sp ty =
-  case zeroArgArrowTermParts ty of
+  case zeroArgArrowTermParts (ecLangOf ec) ty of
     Just p =>
       let
         row = firstOf p
-        rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] row)
+        rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval (ecLangOf ec) [] row)
       in if isNilRowValue ec rowV then
         OkC 0
       else if isBuiltinHostRowValue ec 64 rowV then
@@ -1096,12 +1101,12 @@ mainEntryRowCheck ec bodies sp ty =
     Nothing => OkC 0
 
 -- main 结果类型是否是内建展示类型（与 Lowering.Env.mainShowRtIr 的集合一致）。
-mainShowBuiltinTy : Value -> Bool
-mainShowBuiltinTy (VNeutral n) =
+mainShowBuiltinTy : LangNames -> Value -> Bool
+mainShowBuiltinTy ln (VNeutral n) =
   case n of
-    NGlobal g [] => memName g [intTypeName, natTypeName, strTypeName, boolTypeName, floatTypeName]
+    NGlobal g [] => memName g [intTypeName ln, natTypeName ln, strTypeName ln, boolTypeName ln, floatTypeName ln]
     _ => False
-mainShowBuiltinTy _ = False
+mainShowBuiltinTy _ _ = False
 
 -- main 不能带显式/隐式参数：入口 `main` 是零参的；结果类型（拆掉动作层之后）出现
 -- 函数类型就说明 main 带参数，这是 arity 错误、不是 `Show` 缺失。
@@ -1134,19 +1139,19 @@ data MainEntryShape : Type where
 
 -- | 入口类型 → 形状。零参效应箭头（非空行）直接是动作值；空行零参箭头是纯 Unit 函数，
 -- 合成 wrapper 应用 `main MkUnit`。其它 Pi 形状不支持。
-mainEntryShapeOf : Term -> MainEntryShape
-mainEntryShapeOf (TPi _ implicit _ row dom cod) =
-  if implicit || not (isUnitDomain dom) || mainHasParams cod then
+mainEntryShapeOf : LangNames -> Term -> MainEntryShape
+mainEntryShapeOf ln (TPi _ implicit _ row dom cod) =
+  if implicit || not (isUnitDomain ln dom) || mainHasParams cod then
     MeUnsupported
-  else if rowTermIsNil row then
+  else if rowTermIsNil ln row then
     MeUnitFn row cod
   else
     MeValue
-mainEntryShapeOf _ = MeValue
+mainEntryShapeOf _ _ = MeValue
 
-rowTermIsNil : Term -> Bool
-rowTermIsNil (TCon c args) = c == effRowNilCtor && isNilTermArgs args
-rowTermIsNil _ = False
+rowTermIsNil : LangNames -> Term -> Bool
+rowTermIsNil ln (TCon c args) = c == effRowNilCtor ln && isNilTermArgs args
+rowTermIsNil _ _ = False
 
 isNilTermArgs : List a -> Bool
 isNilTermArgs [] = True
@@ -1157,28 +1162,28 @@ mainUnitWrapperTy : Term -> Term -> Span -> Term
 mainUnitWrapperTy _row cod _sp = cod
 
 -- | 内建 `Unit` 类型项（`()` 在类型位置的归一结果）。
-isUnitDomain : Term -> Bool
-isUnitDomain (TGlobal g) = g == unitTypeName
-isUnitDomain _ = False
+isUnitDomain : LangNames -> Term -> Bool
+isUnitDomain ln (TGlobal g) = g == unitTypeName ln
+isUnitDomain _ _ = False
 
 -- | 收尾阶段的入口形状判定与 wrapper 合成：返回（入口绑定名，定义表）。
 -- `MeValue` 原样返回；`MeUnitFn` 追加 wrapper 并返回它的名字；其它 Pi 形状报
 -- `TC_MainEntryUnsupported`（入口不存在时不做任何判断）。
-synthMainEntry : Maybe String -> List DtDef -> Check (Maybe String, List DtDef)
-synthMainEntry Nothing defs = OkC (Nothing, defs)
-synthMainEntry (Just mainName) defs =
+synthMainEntry : LangNames -> Maybe String -> List DtDef -> Check (Maybe String, List DtDef)
+synthMainEntry _ Nothing defs = OkC (Nothing, defs)
+synthMainEntry ln (Just mainName) defs =
   case findDefByName mainName defs of
     Nothing => OkC (Just mainName, defs)
     Just mainDef =>
       let
         sp = fromMaybe spanEmpty (dtDefSpan mainDef)
         ty = dtDefType mainDef
-      in case mainEntryShapeOf ty of
+      in case mainEntryShapeOf ln ty of
         MeValue => OkC (Just mainName, defs)
         MeUnsupported => mainEntryUnsupported sp ty
         MeUnitFn row cod =>
           let
-            unitTerm = TGlobal unitCtorName
+            unitTerm = TGlobal (unitCtorName ln)
             -- wrapper 的类型是余域项代入入口实参；非空箭头行保持内核动作形态供 entry 执行。
             wrapper =
               DtDef
@@ -1216,7 +1221,7 @@ synthMainShowFor ec globals mainName defs =
             Nothing => Span "" 0 0 0 0 0 0
         ty = dtDefType mainDef
         bodies = matchedBodies defs
-        p = mainActionOf ty
+        p = mainActionOf (ecLangOf ec) ty
         inner = secondOf p
         kind = firstOf p
       in if mainHasParams inner then
@@ -1239,23 +1244,26 @@ matchedBodies defs =
 synthMainShowInner : Ec -> List (String, Term) -> List DtDef -> List (String, Term) -> Span -> Term -> String -> Check (List DtDef)
 synthMainShowInner ec globals defs bodies sp inner _kind =
   let
-    tyVal = force (HashMap.fromList bodies) (ecSolsP ec) defaultFuel (eval [] inner)
-    _tyTerm = quote 0 tyVal
-  in if mainShowBuiltinTy tyVal then OkC defs else synthMainShowGo ec globals defs sp tyVal
+    ln = ecLangOf ec
+    tyVal = force (HashMap.fromList bodies) (ecSolsP ec) defaultFuel (eval ln [] inner)
+    _tyTerm = quote ln 0 tyVal
+  in if mainShowBuiltinTy ln tyVal then OkC defs else synthMainShowGo ec globals defs sp tyVal
 
 synthMainShowGo : Ec -> List (String, Term) -> List DtDef -> Span -> Value -> Check (List DtDef)
 synthMainShowGo ec globals defs sp tyVal =
-  case findClass showClassName (ecClasses ec) of
-    Nothing => mainShowMissing sp tyVal
+  let
+    ln = ecLangOf ec
+  in case findClass (showClassName ln) (ecClasses ec) of
+    Nothing => mainShowMissing ln sp tyVal
     Just cls =>
       let
         mname = classMethodProjection cls.dtClassMethods "show"
         dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [tyVal])
       in case searchInstanceIn globals emptyCtx ec dictTy sp of
-        ErrC e => mainShowMissing sp tyVal
+        ErrC e => mainShowMissing ln sp tyVal
         OkC (dictTerm, _) =>
           let
-            tyTerm = quote 0 tyVal
+            tyTerm = quote ln 0 tyVal
             body =
               TLam
                 "x"
@@ -1266,15 +1274,15 @@ synthMainShowGo ec globals defs sp tyVal =
             def =
               DtDef
                 mainShowDefName
-                (TPi "x" False Rig1 emptyRowTerm tyTerm (TGlobal strTypeName))
+                (TPi "x" False Rig1 (emptyRowTermWith ln) tyTerm (TGlobal (strTypeName ln)))
                 body
                 (Just sp)
           in OkC $ rezonkDefs ec $ append defs [def]
 
-mainShowMissing : Span -> Value -> Check a
-mainShowMissing sp tyVal =
+mainShowMissing : LangNames -> Span -> Value -> Check a
+mainShowMissing ln sp tyVal =
   let
-    st = showTerm (quote 0 tyVal)
+    st = showTerm (quote ln 0 tyVal)
   in tcErr1 sp (NoInstanceFound st) st
 
 -- 严格收尾：依次校验未解元变量 / 洞 / 用量 / 终止性，全部通过才产出 DtProgram。
@@ -1326,7 +1334,7 @@ finishCore termAux decls entryMain core =
               \extra =>
                 let
                   allDefs0 = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 (append instDefs (append extra defs)))
-                in Compiler.Common.Check.bind (obsCheck "vuna.elab.main.entry" (\_ => synthMainEntry entryMain allDefs0)) (
+                in Compiler.Common.Check.bind (obsCheck "vuna.elab.main.entry" (\_ => synthMainEntry (ecLangOf ec4) entryMain allDefs0)) (
                     \p =>
                       case p of
                         (entryName, entryDefs) =>
@@ -1347,15 +1355,15 @@ finishCore termAux decls entryMain core =
                                 in Compiler.Common.Check.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
                                     \ec5 =>
                                       let
-                                        termInput = elabTermInput datas1 (ecClasses ec5) allDefs
+                                        termInput = elabTermInput (ecLangOf ec5) datas1 (ecClasses ec5) allDefs
                                       in Compiler.Common.Check.bind (obsCheck "vuna.elab.rows" (\_ => validateProgramRowTypes ec5 allDefs datas1)) (
-                                          \_ => Compiler.Common.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (firstOf termInput) (secondOf termInput) termAux decls)) (
+                                          \_ => Compiler.Common.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (ecLangOf ec5) (firstOf termInput) (secondOf termInput) termAux decls)) (
                                               \_ =>
                                                 let
                                                   -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
                                                   -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
                                                   _ = log! "info" "termination-done"
-                                                in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryName
+                                                in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryName (ecLangOf ec5)
                                             )
                                         )
                                   )
@@ -1531,10 +1539,12 @@ export record DtGoalInfo(..) where
 -- | 把洞快照转成工具查询结果（类型文本 / 上下文 / 可 case split 的 binder）。
 export goalInfoOf : Ec -> DtGoal -> DtGoalInfo
 goalInfoOf ec g =
-  DtGoalInfo
+  let
+    ln = ecLangOf ec
+  in DtGoalInfo
     g.dtGoalSpan
-    (showValueAt (ctxDepthOf g) (zonkGoal (ecSols ec) g.dtGoalType))
-    (ctxEntriesOf g.dtGoalCtx)
+    (showValueAt (ctxDepthOf g) (zonkGoal ln (ecSols ec) g.dtGoalType))
+    (ctxEntriesOf ln g.dtGoalCtx)
     g.dtGoalName
     (goalSplitsOf ec g.dtGoalCtx)
 
@@ -1547,7 +1557,7 @@ goalSplitsGo : Ec -> List (String, Term) -> Int -> Int -> List (String, DtSplit)
 goalSplitsGo ec [] _ _ = []
 goalSplitsGo ec ((name, ty) :: rest) idx depth =
   let
-    v = eval (ctxEnvAt ((name, ty) :: rest) 0 depth) (shift 0 (idx + 1) ty)
+    v = eval (ecLangOf ec) (ctxEnvAt ((name, ty) :: rest) 0 depth) (shift 0 (idx + 1) ty)
   in case reachableSplitOf ec depth v of
     Just split => (name, split) :: goalSplitsGo ec rest (idx + 1) depth
     Nothing => goalSplitsGo ec rest (idx + 1) depth
@@ -1563,7 +1573,7 @@ export localBindInfoOf : Ec -> DtLocalBind -> DtLocalBindInfo
 localBindInfoOf ec b =
   let
     depth = length b.dtLocalBindCtx
-    v = eval (ctxEnvAt b.dtLocalBindCtx 0 depth) (shift 0 1 b.dtLocalBindType)
+    v = eval (ecLangOf ec) (ctxEnvAt b.dtLocalBindCtx 0 depth) (shift 0 1 b.dtLocalBindType)
     v2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
   in DtLocalBindInfo b.dtLocalBindName b.dtLocalBindSpan (showValueAt depth v2)
 
@@ -1582,28 +1592,28 @@ elabInfoOfEc ec =
   DtElabInfo (map (goalInfoOf ec) (ecGoals ec)) $ map (localBindInfoOf ec) $ reverse $ ecLocals ec
 
 -- 洞目标里的类型可能仍含已解元变量：用当前解表 force 一遍再 show。
-export zonkGoal : List (Int, Value) -> Value -> Value
-zonkGoal sols v = force (HashMap.fromList []) (solsFromList sols) defaultFuel v
+export zonkGoal : LangNames -> List (Int, Value) -> Value -> Value
+zonkGoal ln sols v = force (HashMap.fromList []) (solsFromListWith ln sols) defaultFuel v
 
 -- 上下文条目（名字 + 类型）用于显示：类型项按快照深度用中性环境求值后 show。
-export ctxEntriesOf : List (String, Term) -> List (String, String)
-ctxEntriesOf items = ctxEntriesAt items 0 (length items)
+export ctxEntriesOf : LangNames -> List (String, Term) -> List (String, String)
+ctxEntriesOf ln items = ctxEntriesAt ln items 0 (length items)
 
-export ctxEntriesAt : List (String, Term) -> Int -> Int -> List (String, String)
-ctxEntriesAt [] idx depth = []
-ctxEntriesAt ((name, ty) :: rest) idx depth =
-  (name, showValueAt depth (eval (ctxEnvAt ((name, ty) :: rest) 0 depth) (shift 0 (idx + 1) ty)))
-    :: ctxEntriesAt rest (idx + 1) depth
+export ctxEntriesAt : LangNames -> List (String, Term) -> Int -> Int -> List (String, String)
+ctxEntriesAt _ [] idx depth = []
+ctxEntriesAt ln ((name, ty) :: rest) idx depth =
+  (name, showValueAt depth (eval ln (ctxEnvAt ((name, ty) :: rest) 0 depth) (shift 0 (idx + 1) ty)))
+    :: ctxEntriesAt ln rest (idx + 1) depth
 
 
 -- 工具查询的**容错**入口：洞未解（此时严格收尾会因 TC_UnsolvedHole 失败）时仍返回
 -- 洞目标与上下文快照；用量/终止性校验也跳过（它们不影响洞的显示）。
 -- 只给 LSP hover 用；check / compile / build 仍走 `elabProgramFull` 的严格收尾。
 -- | 容错精化入口：返回洞目标与局部 binder 类型（未解洞 / 未通过用量检查也返回）。
-export elabOfProgramTolerant : List Decl -> Check DtElabInfo
-elabOfProgramTolerant decls =
+export elabOfProgramTolerant : LangNames -> List Decl -> Check DtElabInfo
+elabOfProgramTolerant ln decls =
   Compiler.Common.Check.bind (prepareDecls decls) (
-      \ds => Compiler.Common.Check.bind (expandDerivings ds) (\ds2 => Compiler.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals ecEmpty True) builtinGlobals ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
+      \ds => Compiler.Common.Check.bind (expandDerivings ln ds) (\ds2 => Compiler.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals (ecEmptyFor ln) True) (builtinGlobals ln) ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
 
@@ -1616,7 +1626,7 @@ elabInfoWithPrepared startEc startGlobals decls =
   Compiler.Common.Check.bind
     (prepareDecls decls)
     (
-      \ds => Compiler.Common.Check.bind (expandDerivings ds) (\ds2 => Compiler.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals startEc True) startGlobals ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
+      \ds => Compiler.Common.Check.bind (expandDerivings (ecLangOf startEc) ds) (\ds2 => Compiler.Common.Check.bind (elabProgramCoreWithAux False (ecSetCollectLocals startEc True) startGlobals ds2) (\core => OkC (elabInfoOfEc core.coreEc)))
     )
 
 
@@ -1624,10 +1634,10 @@ elabInfoWithPrepared startEc startGlobals decls =
 -- sols / next / globals 表）。`elabProgramGoWith` 用它作为 startEc / startGlobals，
 -- 调用方只传本包 decls（依赖包的 body 不再重精化）。
 -- 注意：调用方需对 datas/insts/classes 去重（依赖闭包里同一个包会被多个包共享）。
-export ecOfProgram : DtProgram -> (Ec, List (String, Term))
-ecOfProgram prog =
+export ecOfProgram : LangNames -> DtProgram -> (Ec, List (String, Term))
+ecOfProgram ln prog =
   let
-    ec0 = ecEmpty
+    ec0 = ecEmptyFor ln
     ec1 = addDatasEc ec0 (dtProgDatas prog)
     ec2 = addInstsEc ec1 (dtProgInsts prog)
     ec3 = addClassesEc ec2 (dtProgClasses prog)
