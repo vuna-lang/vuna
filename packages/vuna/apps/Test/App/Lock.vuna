@@ -1,6 +1,6 @@
 -- | 构建桶 `.lock` 的唯一实现：抢锁轮询 + 作用域结束释放。
 --
--- runner（裸 `Fs` / `Process` / `Clock` 行）与 case DSL（`HostOp` 行）的副作用原语
+-- runner（裸 `Fs` / `Process` / `Clock` 行）与 case DSL（`EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process` 能力行）的副作用原语
 -- 不同，锁协议（`<桶>/.lock`、20ms 轮询、燃料上限、释放）只写一次；原语由调用方用
 -- `LockOps` 注入。超时后降级为不持锁运行，避免崩溃残留的锁永久阻塞整轮。
 
@@ -8,6 +8,11 @@ import Base
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.Unit
+import Base.Effect.Clock as EffClock
+import Base.Effect.Console as EffConsole
+import Base.Effect.Env as EffEnv
+import Base.Effect.Fs as EffFs
+import Base.Effect.Process as EffProcess
 
 -- | 抢锁 / 释放需要的副作用原语（各自的行由调用方补齐）。
 -- record 参数不能带 kind，按 `Duplex` 的形状用索引数据类型。

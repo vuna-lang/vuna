@@ -1101,7 +1101,6 @@ isAnyHandlerName : LangNames -> String -> Bool
 isAnyHandlerName ln name =
   name == effHandleEffectName ln
     || name == effHandleEffectTaggedName ln
-    || name == effHandleEffectRawName ln
     || startsWith "Prelude.handle" name
 
 handlerCallKey : LangNames -> String -> List Ir -> Maybe (Maybe String)
@@ -2270,17 +2269,14 @@ record HandlerCall where
   hcRet : Ir
   hcOpH : Ir
   hcTrail : List Ir
-  -- | `handleEffectRaw` 的旧式 answer row：`b` 本身是动作，外层动作需延迟一层 thunk。
-  hcDefer : Bool
 
 handlerCallOf : LangNames -> String -> List Ir -> Maybe HandlerCall
 handlerCallOf ln name args =
   if name == effHandleEffectName ln
-    || name == effHandleEffectTaggedName ln
-    || name == effHandleEffectRawName ln then
+    || name == effHandleEffectTaggedName ln then
     case args of
       key :: _kid :: comp :: ret :: opH :: trail =>
-        Just (HandlerCall key comp ret opH trail (name == effHandleEffectRawName ln))
+        Just (HandlerCall key comp ret opH trail)
       _ => Nothing
   else
     Nothing
@@ -2571,14 +2567,8 @@ tryBindAnswer ctx used key hc =
       in case raw of
            Nothing => Nothing
            Just sp =>
-             if hc.hcDefer then
-               -- 旧式 answer row（`handleEffectRaw`，`b` 本身是动作）：外层动作只产出
-               -- 内层动作 thunk，延迟到内层执行时才跑 handler。
-               Just (Specialized (mkActionThunk sp.spIr) sp.spClones)
-             else
-               -- 新式 `handleEffect` 的 `b` 是普通值；comp 本身就是动作 thunk，
-               -- handler 的最终结果就是它，不能再包一层。
-               Just (Specialized sp.spIr sp.spClones)
+             -- `handleEffect` 的 comp 本身就是动作 thunk，handler 的最终结果就是它，不能再包一层。
+             Just (Specialized sp.spIr sp.spClones)
 
 tryBindHandler : EvCtx -> List String -> HandlerCall -> Maybe Specialized
 tryBindHandler ctx used hc =

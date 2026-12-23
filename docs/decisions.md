@@ -13,7 +13,7 @@
   `Error` / `ScopedError` / `Fs` / `Process` 不再各自维护 `data ...Op` 与 handler 记录；
   本地可变状态是 `mut` 空效应族；内部可变状态由 `with*` 关闭。Base 宿主原语挂各自能力效应行
   （`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty`，集合缩写 `host`），
-  handler 子句共享残余效应行；测试宿主动作行暂保留 `HostOp` 过渡。
+  handler 子句共享残余效应行；测试 case 体同样使用具体宿主能力行。
 - **行式记录**：`Struct` 是唯一积表示（字段按 label 规范排序，行擦除）；名义记录用 `record`
   字段语法包住 `Struct`，运行时即 `Struct` 值；闭形字段访问静态定位，开行投影由调用点计算
   offset 证据，不再有 `HasField`。
