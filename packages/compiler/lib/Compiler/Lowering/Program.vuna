@@ -261,9 +261,9 @@ intrinsicRowOf ln (BRowLang li) = irRowSingle (langItemValue ln li)
 intrinsicActionRow : LangNames -> BuiltinTy -> IrRow
 intrinsicActionRow _ (IAction _) = emptyIrRow
 intrinsicActionRow ln (IEffAction row _) = intrinsicRowOf ln row
+intrinsicActionRow ln (IFunEff row _ _) = intrinsicRowOf ln row
 intrinsicActionRow ln (IFun _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IFun1 _ cod) = intrinsicActionRow ln cod
-intrinsicActionRow ln (IFunEff _ _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IPi _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IPiRow _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow _ _ = opaqueIrRow

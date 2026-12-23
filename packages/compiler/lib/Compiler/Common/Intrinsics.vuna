@@ -714,13 +714,14 @@ intrinsicArity i = arityOfType (intrinsicSignature i)
 export intrinsicReturnsEff : Intrinsic -> Bool
 intrinsicReturnsEff i = typeReturnsEff (intrinsicSignature i)
 
--- | `BuiltinTy` 尾部是否为动作（动作返回内建原语）。
+-- | `BuiltinTy` 尾部是否为动作（动作返回内建原语）。带行箭头 `IFunEff` 的运行时表示
+-- 是「收实参后返回动作 thunk」，因此同样按动作返回内建处理。
 typeReturnsEff : BuiltinTy -> Bool
 typeReturnsEff (IAction _) = True
 typeReturnsEff (IEffAction _ _) = True
+typeReturnsEff (IFunEff _ _ _) = True
 typeReturnsEff (IFun _ cod) = typeReturnsEff cod
 typeReturnsEff (IFun1 _ cod) = typeReturnsEff cod
-typeReturnsEff (IFunEff _ _ cod) = typeReturnsEff cod
 typeReturnsEff (IPi _ cod) = typeReturnsEff cod
 typeReturnsEff (IPiRow _ cod) = typeReturnsEff cod
 typeReturnsEff _ = False
