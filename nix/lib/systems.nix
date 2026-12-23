@@ -12,8 +12,9 @@ let
     pkgs.binutils
   ];
 
-  # CI e2e 与本地 devShell 的 PATH：native 的 cc/as/ld、Node（vscode 脚本）加上
-  # 脚本用到的 git/jq/gh，以及 workflow / shell 脚本的静态检查工具。
+  # CI e2e 与本地 devShell 的 PATH：native 的 cc/as/ld、Bun（workspace / vscode 脚本）、
+  # Node（vscode 运行时兼容检查）加上脚本用到的 git/jq/gh，以及 workflow / shell 脚本的
+  # 静态检查工具。
   devTools =
     pkgs:
     nativeTools pkgs
@@ -27,6 +28,7 @@ let
       pkgs.gh
       pkgs.actionlint
       pkgs.shellcheck
+      pkgs.bun
       pkgs.nodejs
       # 发布物是 tar.zst：release 的打包/校验与 perf-baseline 的解包都要 zstd。
       pkgs.zstd
