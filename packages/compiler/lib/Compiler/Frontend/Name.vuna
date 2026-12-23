@@ -26,6 +26,14 @@ firstPartyPackages = ["base", "prelude", "compiler", "vuna"]
 export allowsInternalNames : String -> Bool
 allowsInternalNames pkg = isFirstPartyPackage pkg
 
+-- | 模块路径是否含精确的 `Internal` 段：`Prelude.Internal.Bool` 属于内部实现模块，
+-- 不允许出现在包 manifest 的 `[export].modules` 里。
+withInternalSegment : String -> Bool
+withInternalSegment name = memName "Internal" (splitOnDot name)
+
+export moduleNameHasInternalSegment : String -> Bool
+moduleNameHasInternalSegment = withInternalSegment
+
 
 -- | 全局编码 `Module.name` → `(Module, name)`：按**最后一个**点切分（模块名本身含点）。
 export splitGlobalKey : String -> Maybe (String, String)
