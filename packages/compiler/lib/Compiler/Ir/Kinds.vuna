@@ -264,7 +264,6 @@ irRtKindOfContract RtPrimEffEprint = RtKUnit
 irRtKindOfContract RtHostFileExists = RtKUnknown
 irRtKindOfContract RtHostFileMtime = RtKUnknown
 irRtKindOfContract RtHostFileSize = RtKUnknown
-irRtKindOfContract RtPrimEffHostStatus = RtKUnknown
 irRtKindOfContract RtHostTryReadFile = RtKUnknown
 irRtKindOfContract RtHostTryReadFileRange = RtKUnknown
 irRtKindOfContract RtHostTryWriteFile = RtKUnknown

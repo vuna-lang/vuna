@@ -20,7 +20,6 @@ export data LangItem(..) : Type where
   LiActionPerformEffectTaggedName : LangItem
   LiActionHandleEffectName : LangItem
   LiActionHandleEffectTaggedName : LangItem
-  LiActionHandleEffectRawName : LangItem
   LiActionTaggedName : LangItem
   LiActionSigFnName : LangItem
   LiActionMainRunName : LangItem
@@ -118,7 +117,6 @@ contractSpec LiActionPerformEffectName = ContractSpec "Base.Effect.Kernel" "" "p
 contractSpec LiActionPerformEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "performEffectTagged" CkVal
 contractSpec LiActionHandleEffectName = ContractSpec "Base.Effect.Kernel" "" "handleEffect" CkVal
 contractSpec LiActionHandleEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "handleEffectTagged" CkVal
-contractSpec LiActionHandleEffectRawName = ContractSpec "Base.Effect.Kernel" "" "handleEffectRaw" CkVal
 contractSpec LiActionTaggedName = ContractSpec "Base.Effect.Kernel" "" "EffTagged" CkType
 contractSpec LiActionSigFnName = ContractSpec "Base.Effect.Kernel" "" "sigFn" CkVal
 contractSpec LiActionMainRunName = ContractSpec "" "" "Prelude.runMain" CkFixed
@@ -197,7 +195,6 @@ legacyLangText LiActionPerformEffectName = "Base.Effect.Kernel.performEffect"
 legacyLangText LiActionPerformEffectTaggedName = "Base.Effect.Kernel.performEffectTagged"
 legacyLangText LiActionHandleEffectName = "Base.Effect.Kernel.handleEffect"
 legacyLangText LiActionHandleEffectTaggedName = "Base.Effect.Kernel.handleEffectTagged"
-legacyLangText LiActionHandleEffectRawName = "Base.Effect.Kernel.handleEffectRaw"
 legacyLangText LiActionTaggedName = "Base.Effect.Kernel.EffTagged"
 legacyLangText LiActionSigFnName = "Base.Effect.Kernel.sigFn"
 legacyLangText LiActionMainRunName = "Prelude.runMain"
@@ -275,7 +272,6 @@ export record LangNames(..) where
   lnActionPerformEffectTaggedName : String
   lnActionHandleEffectName : String
   lnActionHandleEffectTaggedName : String
-  lnActionHandleEffectRawName : String
   lnActionTaggedName : String
   lnActionSigFnName : String
   lnActionMainRunName : String
@@ -353,7 +349,6 @@ langItemValue ln LiActionPerformEffectName = lnActionPerformEffectName ln
 langItemValue ln LiActionPerformEffectTaggedName = lnActionPerformEffectTaggedName ln
 langItemValue ln LiActionHandleEffectName = lnActionHandleEffectName ln
 langItemValue ln LiActionHandleEffectTaggedName = lnActionHandleEffectTaggedName ln
-langItemValue ln LiActionHandleEffectRawName = lnActionHandleEffectRawName ln
 langItemValue ln LiActionTaggedName = lnActionTaggedName ln
 langItemValue ln LiActionSigFnName = lnActionSigFnName ln
 langItemValue ln LiActionMainRunName = lnActionMainRunName ln
@@ -434,7 +429,6 @@ fallbackLangNames =
       lnActionPerformEffectTaggedName = legacyLangText LiActionPerformEffectTaggedName,
       lnActionHandleEffectName = legacyLangText LiActionHandleEffectName,
       lnActionHandleEffectTaggedName = legacyLangText LiActionHandleEffectTaggedName,
-      lnActionHandleEffectRawName = legacyLangText LiActionHandleEffectRawName,
       lnActionTaggedName = legacyLangText LiActionTaggedName,
       lnActionSigFnName = legacyLangText LiActionSigFnName,
       lnActionMainRunName = legacyLangText LiActionMainRunName,

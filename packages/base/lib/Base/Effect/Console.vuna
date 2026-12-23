@@ -1,65 +1,30 @@
--- | 一阶 console 效应：行标签是 `console`，操作只有 `Print` / `EPrint`。
+-- | 一阶 console 能力：行标签是 `console`，公开函数直接执行宿主原语。
 --
--- 真实 handler 直调 `@vuna@host@print` / `@vuna@prim_eff_eprint`；`runConsoleHost` 是
--- entry 预装用的宿主 handler。需要多实例时使用 `EffTagged` 行条目与通用 `handle @tag`；
--- 本模块的 `handleConsole` 固定处理默认实例。
+-- 能力效应只作类型级标记，不再通过操作族 / handler 派发；传 `console` 行的动作
+-- 由入口或 `runConsoleIn` 关闭。
 
 import Prelude
-import Base.Effect.Kernel as Kernel
-import Base.Effect.Host
 import Base.Data.Nat
 
--- | console 操作：`Print` / `EPrint` 各带一个 `String`，结果类型是构造子索引。
-export effect console
-  -- | 写 stdout（结果：写入字节数 `Nat`）。
-  fun print : String -> Nat
-  -- | 写 stderr（结果：仍返回 `Int`，`@vuna@prim_eff_eprint` 未做 Nat 归一化）。
-  fun ePrint : String -> Int
+-- | console 能力标签族（无操作，空效应）。
+export data ConsoleOp : Type -> Type where
 
--- | 发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `console` 条目。
+-- | 表面效应名：`console = ConsoleOp`。
+export console : Type -> Type
+console = ConsoleOp
+
+-- | 写 stdout 并返回写入字节数（`Nat`）。
 export consolePrint : String ->{console} Nat
 consolePrint s = natFromInt (runMain (@vuna@host@print s))
 
--- | `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
+-- | 写 stderr。
 export consoleEprint : String ->{console} Int
 consoleEprint s = runMain (@vuna@prim_eff_eprint s)
 
--- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `console`。
-handleConsole : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> ( () ->{console | r} a ) ->{ | r} b
-handleConsole ret opH comp = handleEffectRaw (EffLabel console) "Base.Effect.Console.ConsoleOp" (effectId "Base.Effect.Console.ConsoleOp") comp ret opH
+-- | 关闭 `console` 行：能力由隐藏宿主原语直接执行，这里只擦除类型行。
+runConsoleHost : {a : Type} -> ( () ->{console | r} a ) ->{ | r} a
+runConsoleHost comp = \_ => runMain comp
 
--- ---------------------------------------------------------------
--- 带行的真实 handler（entry 自动预装用；不导出，用户拿不到）
--- ---------------------------------------------------------------
--- | 库机器上的 op 解释：行是 `() ->{HostOp} a`，原语直接在同一行里执行。
-consoleOpHILib : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (i ->{HostOp} a) ->{HostOp} a
-consoleOpHILib i op k =
-  case op of
-    Print s =>
-      let
-        r = natFromInt (runMain (@vuna@host@print s))
-      in k r
-    EPrint s =>
-      let
-        r = runMain (@vuna@prim_eff_eprint s)
-      in k r
-
-consoleHostRet : {a : Type} -> a -> ( () ->{HostOp} a )
-consoleHostRet a = pure a
-
--- | entry 宿主 handler：删掉 ConsoleOp 标签，答案带宿主行。
-handleConsoleHostHost : {a : Type} -> ( () ->{console | r} a ) ->{ | r} (( () ->{HostOp} a ))
-handleConsoleHostHost comp =
-  handleEffectRaw (EffLabel console) "Base.Effect.Console.ConsoleOp" (effectId "Base.Effect.Console.ConsoleOp") comp consoleHostRet consoleOpHILib
-
--- | entry 自动预装用：把行头 ConsoleOp 的 send 翻译成宿主 intrinsic，并把该标签删掉、
--- 在结果行尾接上宿主行。
-runConsoleHost : {a : Type} -> ( () ->{console | r} a ) ->{ | rowExtend r [HostOp]} a
-runConsoleHost comp = runMain (runMain (handleConsoleHostHost comp))
-
--- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
+-- | worker / 子计算用：关闭 `console` 行。
 export runConsoleIn : {a : Type} -> ( () ->{console | r} a ) ->{ | r} a
-runConsoleIn comp =
-  let
-    inner = handleConsoleHostHost comp
-  in hostSync inner
+runConsoleIn comp = runConsoleHost comp
