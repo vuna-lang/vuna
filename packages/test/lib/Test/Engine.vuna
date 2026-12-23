@@ -265,8 +265,8 @@ handleTest host env ref body =
   -- opH 内联成 lambda：direct-only lowering 需要直接看见子句体，不能传 partial handler。
   handleEffectRaw
     (EffLabel TestEnv)
-    "test"
-    (effectId "test")
+    "Test.Env.TestEnv"
+    (effectId "Test.Env.TestEnv")
     (bodyRet ref)
     ((\i, o, k => case o of
       AskEnv => k env
