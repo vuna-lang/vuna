@@ -14,6 +14,3 @@ export data Struct : Row -> Type where
 
 export axiom rowRestrict : Type -> Row -> Row
 export axiom rowExtend : Row -> Row -> Row
-
--- 过渡占位：0.1.0-alpha.30 锚点仍解析该契约；alpha.31 后删除。
-export data HostOp : Type -> Type where
