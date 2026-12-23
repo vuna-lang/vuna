@@ -25,7 +25,7 @@ withinBudgetExpectation seconds start end what =
     "${what} exceeded the case timeout"
 
 -- | 记录一组断言（保持顺序）。
-export recordAll : {r : Row} -> List TExpect.Expectation ->{TestEnv | r} Unit
+export recordAll : List TExpect.Expectation ->{TestEnv} Unit
 recordAll [] = pure MkUnit
 recordAll (e :: rest) =
   let

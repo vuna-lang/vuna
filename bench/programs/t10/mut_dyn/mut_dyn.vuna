@@ -3,7 +3,7 @@
 import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.MutDynArray as MutDynArray
-pushAll : MutDynArray Int -> Int -> Int ->{MutOp | r} Unit
+pushAll : MutDynArray Int -> Int -> Int ->{MutOp} Unit
 pushAll xs k n =
   if k <= 0 then
     pure MkUnit
@@ -12,7 +12,7 @@ pushAll xs k n =
       MutDynArray.push xs (n - k)
       pushAll xs (k - 1) n
 
-bump : MutDynArray Int -> Int -> Int -> Int ->{MutOp | r} Int
+bump : MutDynArray Int -> Int -> Int -> Int ->{MutOp} Int
 bump xs k n acc =
   if k <= 0 then
     pure acc

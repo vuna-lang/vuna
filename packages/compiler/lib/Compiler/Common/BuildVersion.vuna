@@ -18,7 +18,7 @@ export buildVersionFileName : String
 buildVersionFileName = "build-version"
 
 -- | 读自身二进制旁的 `build-version`；缺失时回退 `vunaVersion`。
-export buildVersionEff : {r : Row} ->{EffFs.fs, EffEnv.env | r} String
+export buildVersionEff : () ->{EffFs.fs, EffEnv.env} String
 buildVersionEff =
   let
     home = vunaHomeEff
@@ -30,7 +30,7 @@ buildVersionEff =
   in (Maybe.fromMaybe vunaVersion found)
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
-readFirst : {r : Row} -> List String ->{EffFs.fs | r} (Maybe String)
+readFirst : List String ->{EffFs.fs} (Maybe String)
 readFirst [] = pure Nothing
 readFirst (path :: rest) =
   let

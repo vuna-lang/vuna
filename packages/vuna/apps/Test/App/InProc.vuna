@@ -73,7 +73,7 @@ packageShown pkg ds = List.take diagCap $ filter (ownedByPackage pkg) $ dedupeWa
 -- ---------------------------------------------------------------
 -- | 单文件 check：与 `vuna elab <file>` 同一分派（loader 路径身份 → 库模块 / 入口）。
 -- 返回裁剪后的诊断列表（`OkC` 时可能只有 warning；`ErrC` 时首错 + children）。
-export checkFile : {r : Row} -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic))
+export checkFile : String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic))
 checkFile path =
   let
     ctxR = contextForFile path
@@ -105,7 +105,7 @@ checkFile path =
 --
 -- 入口文件走 `dtLoadParts`；具名库模块走 `dtCheckSourceChecked`（与 `checkFile` 同一分派）。
 -- 加载失败（语法错误夹具）时调用方按「trace 不可信」保守处理。
-export modulesForFile : {r : Row} -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List String))
+export modulesForFile : String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List String))
 modulesForFile path =
   let
     ctxR = contextForFile path
@@ -136,7 +136,7 @@ modulesForFile path =
 
 -- | 包目录 check：`vuna elab <dir>` 的单包路径（workspace 展开由调用方决定）。
 -- `wantWarnings = True`：warning 不持久化，负例断言必须看到它们，绕开一切缓存判定。
-export checkPackageAt : {r : Row} -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock | r} (Check (List Diagnostic))
+export checkPackageAt : String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock} (Check (List Diagnostic))
 checkPackageAt dir =
   let
     pkgR = loadPackage dir
@@ -151,7 +151,7 @@ checkPackageAt dir =
 
 -- | 目录是否为包目录（含 `vuna.toml`）；`vuna elab <dir>` 与 `vuna elab <file>`
 -- 的分派依据。
-export isPackageDir : {r : Row} -> String ->{EffFs.fs | r} Bool
+export isPackageDir : String ->{EffFs.fs} Bool
 isPackageDir path =
   let
     isDir = pathExistsDirAction path
@@ -163,14 +163,14 @@ isPackageDir path =
       in hasManifest
 
 -- | 内部：路径存在且是目录。
-pathExistsDirAction : {r : Row} -> String ->{EffFs.fs | r} Bool
+pathExistsDirAction : String ->{EffFs.fs} Bool
 pathExistsDirAction path =
   let
     exists = fsFileExists path
   in if not exists then False else fsIsDirectory path
 
 -- | 内部：路径存在且不是目录。
-pathExistsFileEff : {r : Row} -> String ->{EffFs.fs | r} Bool
+pathExistsFileEff : String ->{EffFs.fs} Bool
 pathExistsFileEff path =
   let
     exists = fsFileExists path
@@ -192,7 +192,7 @@ pathExistsFileEff path =
 --
 -- `checkFileSessionedTracked` 额外报告是否命中会话：回归用例要求覆盖会话面时用它，
 -- 因为全量回退会给出同样诊断、把「会话漏报」的回归掩盖掉。
-export checkFileSessionedTracked : {r : Row} -> MutRef Session -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp | r} (Bool, Check (List Diagnostic))
+export checkFileSessionedTracked : MutRef Session -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp} (Bool, Check (List Diagnostic))
 checkFileSessionedTracked sess base source =
   let
     probed = sessionCheckSample sess base source
@@ -207,7 +207,7 @@ checkFileSessionedTracked sess base source =
           Nothing => pure (True, OkC sample.csDiags)
 
 -- | 会话优先的 check（只看诊断，见 `checkFileSessionedTracked`）。
-export checkFileSessioned : {r : Row} -> MutRef Session -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp | r} (Check (List Diagnostic))
+export checkFileSessioned : MutRef Session -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp} (Check (List Diagnostic))
 checkFileSessioned sess base source =
   let
     tracked = checkFileSessionedTracked sess base source
@@ -215,7 +215,7 @@ checkFileSessioned sess base source =
 
 -- | 会话优先的 interp：增量会话命中就用求值展示文本，返回 `Nothing` 时退回全量
 -- `interpFile`。
-export interpFileSessioned : {r : Row} -> MutRef Session -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp | r} (Check String)
+export interpFileSessioned : MutRef Session -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp} (Check String)
 interpFileSessioned sess base source =
   let
     probed = sessionEvalSample sess base source
@@ -230,7 +230,7 @@ interpFileSessioned sess base source =
 -- interp
 -- ---------------------------------------------------------------
 -- | 全量核心求值路径（测试夹具与纯测试共用）：DT 精化 + 核心求值，返回展示文本。
-export interpFile : {r : Row} -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check String)
+export interpFile : String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check String)
 interpFile path =
   let
     ctxR = contextForFile path
@@ -244,7 +244,7 @@ interpFile path =
 -- | `vuna build --emit-only --out <outDir> <file>` 的进程内形态：native codegen + `build.sh`，
 -- 产物名固定为 `prog`（测试的构建缓存与运行都按这个名字取）。`printResult = True`
 -- 与 CLI 默认一致（影响 codegen 的入口展示，进输入摘要）。
-export compileFile : {r : Row} -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffConsole.console, EffClock.clock | r} (Check (Int, List Diagnostic))
+export compileFile : String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffConsole.console, EffClock.clock} (Check (Int, List Diagnostic))
 compileFile path outDir =
   let
     ctxR = contextForFile path
@@ -254,7 +254,7 @@ compileFile path outDir =
 
 -- | 包目录 compile（`vuna build --emit-only --out <outDir> <dir>`）：先要求可执行包（入口文件存在），
 -- 再编入口。
-export compilePackageAt : {r : Row} -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffConsole.console, EffClock.clock | r} (Check (Int, List Diagnostic))
+export compilePackageAt : String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffConsole.console, EffClock.clock} (Check (Int, List Diagnostic))
 compilePackageAt dir outDir =
   let
     pkgR = loadPackage dir
@@ -274,7 +274,7 @@ compilePackageAt dir outDir =
                   OkC ctx => writeNativeOut ctx app.appEntryPath outDir "prog"
 
 -- | 内部：native codegen + `build.sh`，返回文件数。
-writeNativeOut : {r : Row} -> PackageContext -> String -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffConsole.console, EffClock.clock | r} (Check (Int, List Diagnostic))
+writeNativeOut : PackageContext -> String -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffConsole.console, EffClock.clock} (Check (Int, List Diagnostic))
 writeNativeOut ctx entry outDir name =
   let
     r = writeNativeToDir ctx entry True outDir name

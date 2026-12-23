@@ -39,5 +39,5 @@ toolEnvName TEVCaseStrictSkips = "VUNA_CASE_STRICT_SKIPS"
 toolEnvName TEVCaseModule = "VUNA_CASE_MODULE"
 toolEnvName TEVCaseResults = "VUNA_CASE_RESULTS"
 
-export readToolEnvVar : {r : Row} -> ToolEnvVar ->{EffEnv.env | r} String
+export readToolEnvVar : ToolEnvVar ->{EffEnv.env} String
 readToolEnvVar v = envGetEnv (toolEnvName v)
