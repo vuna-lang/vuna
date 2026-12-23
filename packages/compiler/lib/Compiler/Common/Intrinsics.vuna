@@ -27,6 +27,11 @@ import Compiler.Common.LangItem
 -- ---------------------------------------------------------------
 -- 签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）
 -- ---------------------------------------------------------------
+-- | 内建签名里的行引用：外层 `IPiRow` 绑定的行变量，或一个具体效应标签族。
+export data BuiltinRow(..) : Type where
+  BRowVar : String -> BuiltinRow
+  BRowLabel : String -> BuiltinRow
+
 -- | 内建签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）。
 export data BuiltinTy(..) : Type where
   -- 宇宙 `Type`（类型构造子 / 类型变量参数的域）
@@ -40,9 +45,11 @@ export data BuiltinTy(..) : Type where
   IList : BuiltinTy -> BuiltinTy
   -- 零参纯效应箭头 `() ->{} a`（统一 TPi Unit 形）。
   IAction : BuiltinTy -> BuiltinTy
-  -- 宿主原语的类型：`() ->{HostOp} a`（零参箭头，会碰外部世界）。
-  IActionHost : BuiltinTy -> BuiltinTy
+  -- 带行零参效应箭头 `() ->{row} a`（动作 thunk，arity 0）。
+  IEffAction : BuiltinRow -> BuiltinTy -> BuiltinTy
   IFun : BuiltinTy -> BuiltinTy -> BuiltinTy
+  -- 带行显式参数箭头 `A ->{row} B`（arity 计 1）。
+  IFunEff : BuiltinRow -> BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 参数 binder 为 1 的函数（线性 continuation）；只给底层原语用。
   IFun1 : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- | 一次性闭包类型 `LinFun a b`（内建类型构造子；运行时裸函数）。
@@ -70,13 +77,12 @@ export data BuiltinTy(..) : Type where
   IPiNat : String -> BuiltinTy -> BuiltinTy
   -- 隐式行 binder（`{r : Row} -> ...`）。
   IPiRow : String -> BuiltinTy -> BuiltinTy
-  -- 带行变量的零参效应箭头 `() ->{r} a`（`r` 是外层 `IPiRow` 绑定的行变量）。
-  IActionRow : String -> BuiltinTy -> BuiltinTy
 
--- | 签名形状的函数 arity：`IFun`/`IFun1` 各计 1，隐式 `IPi` 不计，其余为 0。
+-- | 签名形状的函数 arity：`IFun`/`IFun1`/`IFunEff` 各计 1，隐式 `IPi` 不计，其余为 0。
 export arityOfType : BuiltinTy -> Int
 arityOfType (IFun _ cod) = 1 + arityOfType cod
 arityOfType (IFun1 _ cod) = 1 + arityOfType cod
+arityOfType (IFunEff _ _ cod) = 1 + arityOfType cod
 arityOfType (IPi _ cod) = arityOfType cod
 arityOfType (IPiRow _ cod) = arityOfType cod
 arityOfType _ = 0
@@ -555,6 +561,10 @@ mutOpName ln = langItemValue ln LiMutOpName
 export effHostOpName : LangNames -> String
 effHostOpName ln = langItemValue ln LiActionHostOpName
 
+-- | 宿主原语行引用（规范标签族）。
+export hostRowRef : BuiltinRow
+hostRowRef = BRowLabel effHostOpName
+
 -- | 内建类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export builtinTypeNames : LangNames -> List String
 builtinTypeNames ln =
@@ -676,13 +686,13 @@ intrinsicArity i = arityOfType (intrinsicSignature i)
 export intrinsicReturnsEff : Intrinsic -> Bool
 intrinsicReturnsEff i = typeReturnsEff (intrinsicSignature i)
 
--- | `BuiltinTy` 尾部是否为 `IAction` / `IActionHost`（动作返回内建原语）。
+-- | `BuiltinTy` 尾部是否为动作（动作返回内建原语）。
 typeReturnsEff : BuiltinTy -> Bool
 typeReturnsEff (IAction _) = True
-typeReturnsEff (IActionHost _) = True
-typeReturnsEff (IActionRow _ _) = True
+typeReturnsEff (IEffAction _ _) = True
 typeReturnsEff (IFun _ cod) = typeReturnsEff cod
 typeReturnsEff (IFun1 _ cod) = typeReturnsEff cod
+typeReturnsEff (IFunEff _ _ cod) = typeReturnsEff cod
 typeReturnsEff (IPi _ cod) = typeReturnsEff cod
 typeReturnsEff (IPiRow _ cod) = typeReturnsEff cod
 typeReturnsEff _ = False
@@ -1007,7 +1017,7 @@ baseIntrinsics =
     -- handler 安装原语：直接接收零参动作 `() ->{r} a`。
     Intrinsic
       RtEffectHandleIdAction
-      (IPiRow "r" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IActionRow "r" (IVar "a")) $ IVar "b")
+      (IPiRow "r" $ IPi "a" $ IPi "b" $ IPi "ret" $ IPi "h" $ IFun IStr $ IFun IInt $ IFun (IVar "ret") $ IFun (IVar "h") $ IFun (IEffAction (BRowVar "r") (IVar "a")) $ IVar "b")
       OpNone
       True,
     Intrinsic RtCleanupPush (IFun (IFun IInt IInt) IInt) OpNone True,
@@ -1071,7 +1081,7 @@ effIntrinsics : List Intrinsic
 -- MutBuffer 的私有字节缓冲原语：类型 `@vuna@MBuffer` 不对用户开放。
 effIntrinsics =
   [
-    Intrinsic RtEffTimeUs (IActionHost IInt) OpNone True,
+    Intrinsic RtEffTimeUs (IEffAction hostRowRef IInt) OpNone True,
     Intrinsic RtPrimMrefNew (IPi "a" $ IFun (IVar "a") $ ICell $ IVar "a") OpNone False,
     Intrinsic RtPrimMrefRead (IPi "a" $ IFun (ICell (IVar "a")) $ IAction $ IVar "a") OpNone False,
     Intrinsic
@@ -1145,53 +1155,53 @@ effIntrinsics =
     Intrinsic RtPrimRegionNew (IFun IInt IMBuffer) OpNone False,
     Intrinsic RtPrimRegionFinish (IFun IMBuffer IStr) OpNone False,
     Intrinsic RtPrimRegionRelease (IFun IMBuffer IInt) OpNone False,
-    Intrinsic RtHostPrint (IFun IStr (IActionHost IInt)) OpNone False,
-    Intrinsic RtPrimEffEprint (IFun IStr (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostPrint (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtPrimEffEprint (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
     Intrinsic
       RtHostTryReadFileRange
-      (IFun IStr $ IFun IInt $ IFun IInt $ IActionHost IStr)
+      (IFun IStr $ IFun IInt $ IFun IInt $ IEffAction hostRowRef IStr)
       OpNone
       False,
-    Intrinsic RtHostFileExists (IFun IStr (IActionHost IBool)) OpNone False,
-    Intrinsic RtHostFileMtime (IFun IStr (IActionHost IInt)) OpNone False,
-    Intrinsic RtHostFileSize (IFun IStr (IActionHost IInt)) OpNone False,
-    Intrinsic RtPrimEffHostStatus (IActionHost IInt) OpNone False,
-    Intrinsic RtHostTryReadFile (IFun IStr (IActionHost IStr)) OpNone False,
-    Intrinsic RtHostTryWriteFile (IFun IStr $ IFun IStr $ IActionHost IInt) OpNone False,
-    Intrinsic RtHostTryWriteFileAtomic (IFun IStr $ IFun IStr $ IActionHost IInt) OpNone False,
-    Intrinsic RtHostTryReadDir (IFun IStr $ IActionHost $ IList IStr) OpNone False,
-    Intrinsic RtHostTryIsDirectory (IFun IStr (IActionHost IBool)) OpNone False,
-    Intrinsic RtHostTryMakeDir (IFun IStr (IActionHost IInt)) OpNone False,
-    Intrinsic RtHostTryRemoveFile (IFun IStr (IActionHost IInt)) OpNone False,
-    Intrinsic RtHostTryRemoveTree (IFun IStr (IActionHost IInt)) OpNone False,
-    Intrinsic RtHostTryRename (IFun IStr $ IFun IStr $ IActionHost IInt) OpNone False,
-    Intrinsic RtHostTrySymlink (IFun IStr $ IFun IStr $ IActionHost IInt) OpNone False,
-    Intrinsic RtHostTryMakeDirExclusive (IFun IStr (IActionHost IInt)) OpNone False,
-    Intrinsic RtHostIsTty (IActionHost IBool) OpNone False,
-    Intrinsic RtHostTryRunIn (IFun IStr $ IFun (IList IStr) $ IActionHost IInt) OpNone False,
-    Intrinsic RtPrimEffExit (IFun IInt (IActionHost IInt)) OpNone False,
-    Intrinsic RtEffTimeUsHost (IActionHost IInt) OpNone True,
-    Intrinsic RtHostSleep (IFun IInt (IActionHost IInt)) OpNone False,
-    Intrinsic RtHostGetenv (IFun IStr (IActionHost IStr)) OpNone False,
-    Intrinsic RtHostGetcwd (IActionHost IStr) OpNone False,
-    Intrinsic RtHostExecPath (IActionHost IStr) OpNone False,
-    Intrinsic RtHostRealPath (IFun IStr (IActionHost IStr)) OpNone False,
-    Intrinsic RtPrimEffExitProcessHost (IFun IInt (IActionHost IInt)) OpNone False,
-    Intrinsic RtHostReadLine (IActionHost IStr) OpNone False,
-    Intrinsic RtHostReadBytes (IFun IInt (IActionHost IStr)) OpNone False,
-    Intrinsic RtHostGetArgs (IActionHost (IList IStr)) OpNone False,
-    Intrinsic RtPrimEffSpawn (IFun (IList IStr) (IActionHost IInt)) OpNone False,
-    Intrinsic RtPrimEffSpawnPiped (IFun (IList IStr) (IActionHost IInt)) OpNone False,
+    Intrinsic RtHostFileExists (IFun IStr (IEffAction hostRowRef IBool)) OpNone False,
+    Intrinsic RtHostFileMtime (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtHostFileSize (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtPrimEffHostStatus (IEffAction hostRowRef IInt) OpNone False,
+    Intrinsic RtHostTryReadFile (IFun IStr (IEffAction hostRowRef IStr)) OpNone False,
+    Intrinsic RtHostTryWriteFile (IFun IStr $ IFun IStr $ IEffAction hostRowRef IInt) OpNone False,
+    Intrinsic RtHostTryWriteFileAtomic (IFun IStr $ IFun IStr $ IEffAction hostRowRef IInt) OpNone False,
+    Intrinsic RtHostTryReadDir (IFun IStr $ IEffAction hostRowRef $ IList IStr) OpNone False,
+    Intrinsic RtHostTryIsDirectory (IFun IStr (IEffAction hostRowRef IBool)) OpNone False,
+    Intrinsic RtHostTryMakeDir (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtHostTryRemoveFile (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtHostTryRemoveTree (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtHostTryRename (IFun IStr $ IFun IStr $ IEffAction hostRowRef IInt) OpNone False,
+    Intrinsic RtHostTrySymlink (IFun IStr $ IFun IStr $ IEffAction hostRowRef IInt) OpNone False,
+    Intrinsic RtHostTryMakeDirExclusive (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtHostIsTty (IEffAction hostRowRef IBool) OpNone False,
+    Intrinsic RtHostTryRunIn (IFun IStr $ IFun (IList IStr) $ IEffAction hostRowRef IInt) OpNone False,
+    Intrinsic RtPrimEffExit (IFun IInt (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtEffTimeUsHost (IEffAction hostRowRef IInt) OpNone True,
+    Intrinsic RtHostSleep (IFun IInt (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtHostGetenv (IFun IStr (IEffAction hostRowRef IStr)) OpNone False,
+    Intrinsic RtHostGetcwd (IEffAction hostRowRef IStr) OpNone False,
+    Intrinsic RtHostExecPath (IEffAction hostRowRef IStr) OpNone False,
+    Intrinsic RtHostRealPath (IFun IStr (IEffAction hostRowRef IStr)) OpNone False,
+    Intrinsic RtPrimEffExitProcessHost (IFun IInt (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtHostReadLine (IEffAction hostRowRef IStr) OpNone False,
+    Intrinsic RtHostReadBytes (IFun IInt (IEffAction hostRowRef IStr)) OpNone False,
+    Intrinsic RtHostGetArgs (IEffAction hostRowRef (IList IStr)) OpNone False,
+    Intrinsic RtPrimEffSpawn (IFun (IList IStr) (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtPrimEffSpawnPiped (IFun (IList IStr) (IEffAction hostRowRef IInt)) OpNone False,
     Intrinsic
       RtPrimEffSpawnPty
-      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IActionHost IInt)
+      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IEffAction hostRowRef IInt)
       OpNone
       False,
-    Intrinsic RtPrimEffChildWrite (IFun IInt $ IFun IStr $ IActionHost IInt) OpNone False,
-    Intrinsic RtPrimEffChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IActionHost IStr) OpNone False,
-    Intrinsic RtPrimEffChildClose (IFun IInt (IActionHost IInt)) OpNone False,
-    Intrinsic RtPrimEffChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IActionHost IInt) OpNone False,
-    Intrinsic RtPrimEffWait (IFun IInt (IActionHost IInt)) OpNone False
+    Intrinsic RtPrimEffChildWrite (IFun IInt $ IFun IStr $ IEffAction hostRowRef IInt) OpNone False,
+    Intrinsic RtPrimEffChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IEffAction hostRowRef IStr) OpNone False,
+    Intrinsic RtPrimEffChildClose (IFun IInt (IEffAction hostRowRef IInt)) OpNone False,
+    Intrinsic RtPrimEffChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IEffAction hostRowRef IInt) OpNone False,
+    Intrinsic RtPrimEffWait (IFun IInt (IEffAction hostRowRef IInt)) OpNone False
   ]
 
 -- | 文本日志 / 可观测性的隐藏原语（`visible = False`）：只由内置宏 `log!` / `mark!`
@@ -1328,11 +1338,17 @@ export hostIntrinsicNames : List String
 hostIntrinsicNames =
   map intrinsicName (filter (\i => typeHasHostAction (intrinsicSignature i)) allIntrinsics)
 
--- | 签名尾部是否落到宿主动作 `IActionHost`（宿主原语的唯一判据）。
+-- | 行引用是否含宿主标签。
+rowRefHasHost : BuiltinRow -> Bool
+rowRefHasHost (BRowVar _) = False
+rowRefHasHost (BRowLabel g) = g == effHostOpName
+
+-- | 签名是否落到宿主效应（宿主原语的唯一判据）。
 typeHasHostAction : BuiltinTy -> Bool
-typeHasHostAction (IActionHost _) = True
+typeHasHostAction (IEffAction row _) = rowRefHasHost row
 typeHasHostAction (IFun _ cod) = typeHasHostAction cod
 typeHasHostAction (IFun1 _ cod) = typeHasHostAction cod
+typeHasHostAction (IFunEff row _ cod) = rowRefHasHost row || typeHasHostAction cod
 typeHasHostAction (IPi _ cod) = typeHasHostAction cod
 typeHasHostAction (IPiRow _ cod) = typeHasHostAction cod
 typeHasHostAction _ = False
