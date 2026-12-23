@@ -12,15 +12,15 @@ content = "vuna-bench-fs-roundtrip"
 rounds : Nat -> String -> Int ->{EffFs.fs | r} Int
 rounds 0 _ acc = pure acc
 rounds (Succ m) path acc =
-  do
-    _ <- fsWriteFile path content
-    back <- fsReadFile path
-    _ <- fsRemoveFile path
-    rounds m path (acc + strLength back)
+  let
+    _ = fsWriteFile path content
+    back = fsReadFile path
+    _ = fsRemoveFile path
+  in rounds m path (acc + strLength back)
 
 main : () ->{EffEnv.env, EffFs.fs} Int
 main =
-  do
-    d <- envGetEnv "TMPDIR"
-    let base = if d == "" then "/tmp" else d
-    rounds (natFromInt 2000) "${base}/vuna-bench-fs-roundtrip.tmp" 0
+  let
+    d = envGetEnv "TMPDIR"
+    base = if d == "" then "/tmp" else d
+  in rounds (natFromInt 2000) "${base}/vuna-bench-fs-roundtrip.tmp" 0

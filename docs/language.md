@@ -14,7 +14,7 @@
   只有真正转发未知效应的函数写开放尾 `| r`；调用点通过行推断与闭行提升适配更大的行。
   同时生成 per-op handler 记录类型 `<族名>Handler`，字段类型按 op kind 区分：`fun` / `val`
   不暴露续延（由 wrapper 尾恢复），`ctl` 带显式续延 `(结果类型 -> b) -> b`，`final ctl`
-  直接给出答案且不可恢复。`handle` / `with` / `handler` 统一接受
+  直接给出答案且不可恢复。`handle` / `handler` 统一接受
   `fun` / `val` / `ctl` / `final ctl` 子句头，并与声明 op kind 交叉校验；子句种类不匹配报
   `TC_EffectClauseKindMismatch`。效应续延是一次性的（one-shot）：二次 resume 是错误，
   当前不支持多射续延与线性效应；native 只保留 direct 效应 lowering，无法静态证明的 handler
@@ -22,13 +22,14 @@
   带箭头效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置（函数/构造子实参、
   `if` / `case` / 记录字段等）里的效应动作自动按求值顺序绑定，纯表达式自动提升到当前行；
   `() ->{r} a` 类型的形参是零参效应函数值，传给这类形参的实参不会被自动绑定执行。
+  效应体的顺序组合只用 direct style 的 `let`；`do` / `<-` 只用于 Monad，效应动作不提供 do 语法。
   零参箭头行（`{r : Row} ->{F | r} B`）的体同样按 direct style 检查；局部无签名 λ 也会按体
   推断结果类型与箭头效应行，局部 `let` 绑定会把未解的类型与效应行元变量泛化成隐式参数。
   箭头行条目支持 marker（如 `{MutOp | r}`）、参数化 effect（如 `{state Int}`）、也允许直接
   跟在隐式 Pi binder 后（如 `{r : Row} ->{F | r} B`）；带实例 tag 的条目是
-  `EffTagged <Op> "tag"`；未标注的操作（`perform <op>` 或 `effect` 生成的 sender 调用）解析到
-  期望效应行里该 op 族最近的活跃实例（行条目与词汇作用域由内向外），显式 `perform @tag <op>`
-  可覆盖。同一 tag 不能在嵌套 handler 中重复安装（`TC_DuplicateEffectInstance`）。
+  `EffTagged <Op> "tag"`；`effect` 生成的操作 sender 调用解析到期望效应行里该 op 族最近的
+  活跃实例（行条目与词汇作用域由内向外）。同一 tag 不能在嵌套 handler 中重复安装
+  （`TC_DuplicateEffectInstance`）。
   `mask @tag <action>` 在当前效应行里临时删去该 tag 的条目（body 只能使用同族的其他实例），
   结果行恢复原行。
 - **纯度**：`() ->{} a` 是纯效应函数（与 `() -> a` 等价），普通纯计算不写 `()`；动作入口统一由

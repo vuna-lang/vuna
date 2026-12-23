@@ -9,10 +9,10 @@ effect p
 sum : Nat ->{POp} Int
 sum 0 = pure 0
 sum (Succ m) =
-  do
-    x <- perform (P 1)
-    y <- sum m
-    pure (x + y)
+  let
+    x = p 1
+    y = sum m
+  in x + y
 
 main : Int
 main =

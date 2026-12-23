@@ -7,11 +7,11 @@ effect tick
   fun tick : Int -> Int
 
 sum : Nat ->{TickOp} Int
-sum 0 = perform (Tick 1)
+sum 0 = tick 1
 sum (Succ m) =
-  do
-    y <- sum m
-    pure (y + 1)
+  let
+    y = sum m
+  in y + 1
 
 main : Int
 main =

@@ -2411,15 +2411,12 @@ parseLhs fuel st =
       PTok (TKw "case") p => parseCase (fuel - 1) st
       PTok (TKw "if") p => parseIf (fuel - 1) st
       PTok (TKw "do") p => parseDo (fuel - 1) st
-      PTok (TKw "perform") p => parsePerform (fuel - 1) st
       -- `mask` 是软关键字：只在后跟 `@tag` 时是语法，其余位置仍是普通标识符。
       PTok (TIdent "mask") _ => case peekTokAt st 1 of
         Just (PTok (TSym "@") _) => parseMask (fuel - 1) st
         _ => parseApplication (fuel - 1) st
       PTok (TKw "handle") p => parseHandle (fuel - 1) st
       PTok (TKw "handler") p => parseHandlerExpr (fuel - 1) st
-      -- `with` 是 do 块语句（见 `parseWithStmt`）；出现在其它表达式位置只可能是误用。
-      PTok (TKw "with") p => ps0 st WithOutsideDo
       -- 一元负号：前缀位置才成立（表达式开头 / 运算符后 / `(` 等之后），所以 `f - 1`
       -- 仍是减法。字面量直接成为负字面量；其它表达式走 `negate`。
       PTok (TSym "-") p => parseNegation (fuel - 1) st
@@ -3154,35 +3151,6 @@ parseAltBody fuel st =
     (parsePatternSingle (stateFuel st) st)
     (\pat, st1 => Compiler.Common.Check.bind (checkBindersAt st [pat]) (\_ => Compiler.Common.Check.bind (expectSym st1 "=>") (\st2 => Compiler.Common.Check.step (parseExpr (fuel - 1) st2) (\body, st3 => OkC ((Alt pat body $ NodeRef st.openNodeId $ spanOf st st3), st3)))))
 
--- `perform <expr>`：保留名单实参应用；Elab 侧按 op 族
--- 推导 key / 效应签名后降级到 `Base.Effect.Kernel.performEffect`，不新增 AST 构造子。
--- `perform @tag <expr>` 编码成 `@vuna@perform@tag [tag, expr]`（tag 是 `EStr`）。
-parsePerform : Int -> PState -> Check (Expr, PState)
-parsePerform fuel st =
-  if fuel <= 0 then
-    icFuel "parser"
-  else
-    Compiler.Common.Check.bind (expectKw st "perform") (
-        \st1 =>
-          if atSym st1 "@" then
-            Compiler.Common.Check.bind (expectSym st1 "@") (
-                \st2 =>
-                  Compiler.Common.Check.bind (parseTagName st2) (
-                      \p =>
-                        case p of
-                          (tag, st3) =>
-                            Compiler.Common.Check.step (parseApplication (fuel - 1) st3) (
-                                \operand, st4 =>
-                                  let
-                                    sp = detachedNodeRef (spanOf st st4)
-                                  in OkC (EApp (EVar (reservedText RsPerformTag) sp) [EStr tag sp, operand] sp, st4)
-                              )
-                    )
-              )
-          else
-            Compiler.Common.Check.step (parseApplication (fuel - 1) st1) (\operand, st2 => OkC (EApp (EVar (reservedText RsPerform) $ detachedNodeRef $ spanOf st st2) [operand] (detachedNodeRef (spanOf st st2)), st2))
-      )
-
 -- | `mask @tag <action>`：作用域行减法。编码成 `@vuna@mask@tag [tag, action]`（tag 是 `EStr`）；
 -- 被 mask 的 op 族由期望行里带该 tag 的 `EffTagged` 条目唯一确定。
 parseMask : Int -> PState -> Check (Expr, PState)
@@ -3531,122 +3499,26 @@ handleExpr comp (HandleBlock retOpt ops) sp =
     )
 
 -- ---------------------------------------------------------------
--- `with` 作用域 handler（do 块语句）
+-- handler 子句（`handle` / `handler` 共用）
 -- ---------------------------------------------------------------
--- 表面语法（子句与 `with` 同行写一条，或换行后同列写多条）：
---   with fun C p1 .. pn -> <expr>
---   with
---     fun C p1 .. pn -> <expr>
---     ctl D p1 .. pn k -> <expr>
---   <同一 do 块的剩余语句：被处理的动作>
--- 编码（不新增 Expr 构造子）：`EApp (EVar "@vuna@with") [opH, body]`
---   * opH 与 `handle` 的合成 op λ 同形（`handleOpLam`）：`\ix, o, k => case o of alts`；
---   * `fun` 子句体是 op 的结果值，包成 `k expr`；`ctl` 子句体原样（显式使用续延名）；
---   * body 是剩余语句的 `EDo`。Elab 把整条标记重写成 `@vuna@handle` 标记后复用 handle 路径。
--- | `with` 子句的恢复种类：`fun` / `val` 尾恢复，`ctl` 显式续延，
--- `final ctl` 不再恢复。
+-- 子句恢复种类：`fun` / `ctl` / `val` / `final ctl`。
 data WithClauseKind : Type where
   WithClauseFun : WithClauseKind
   WithClauseCtl : WithClauseKind
   WithClauseVal : WithClauseKind
   WithClauseFinalCtl : WithClauseKind
 
--- | 一个 `with` 子句：种类、构造子、实参模式、模式 span、子句节点、用户写的续延名、子句体。
+-- | 一个 handler 子句：种类、构造子、实参模式、模式 span、子句节点、续延名、子句体。
 data WithClause : Type where
   WithClause : WithClauseKind -> String -> List Pat -> NodeRef -> NodeRef -> String -> Expr -> WithClause
 
--- | `with` do 语句：子句块 + 同一 do 块的剩余语句（body），或一等 handler 值 + body。
--- `with @tag` 编码成 `@vuna@with@tag [tag, opH, body]`，之后必须是子句块。
-parseWithStmt : Int -> PState -> Int -> Int -> Check (DoStmt, PState)
-parseWithStmt fuel st stmtCol nid =
-  if fuel <= 0 then
-    icFuel "parser"
-  else
-    Compiler.Common.Check.bind (expectKw st "with") (
-        \st1 =>
-          if atSym st1 "@" then
-            Compiler.Common.Check.bind (expectSym st1 "@") (
-                \st2 =>
-                  Compiler.Common.Check.bind (parseTagName st2) (
-                      \p =>
-                        case p of
-                          (tag, st3) =>
-                            Compiler.Common.Check.step (parseWithClauseBlock (fuel - 1) st3) (
-                                \clauses, st4 =>
-                                  Compiler.Common.Check.bind (withClauseOps clauses) (
-                                      \q =>
-                                        case q of
-                                          (kName, ops) => parseWithBody (fuel - 1) st st4 stmtCol nid (reservedText RsWithTag) [EStr tag (detachedNodeRef (spanOf st st4))] (\sp => handleOpLam ops kName sp)
-                                    )
-                              )
-                    )
-              )
-          else if atWithClauseHead st1 || isReturnClauseHead st1 || not (withClauseAfterWith st1) then
-            Compiler.Common.Check.step (parseWithClauseBlock (fuel - 1) st1) (
-                \clauses, st2 =>
-                  Compiler.Common.Check.bind (withClauseOps clauses) (
-                      \p =>
-                        case p of
-                          (kName, ops) => parseWithBody (fuel - 1) st st2 stmtCol nid (reservedText RsWith) [] (\sp => handleOpLam ops kName sp)
-                    )
-              )
-          else
-            Compiler.Common.Check.step (parseExpr (fuel - 1) st1) (\h, st2 => parseWithBody (fuel - 1) st st2 stmtCol nid (reservedText RsWithValue) [] (\_ => h))
-      )
-
--- | `with` 的 body：同一 do 块里 `with` 之后的语句。`marker` 区分作用域子句与一等值两种形态，
--- `tagArgs` 是标记的前置实参（带实例 tag 时是 tag），`operandOf` 用整条语句的区间构造要处理的表达式 / 合成 op λ。
-parseWithBody : Int -> PState -> PState -> Int -> Int -> String -> List Expr -> (NodeRef -> Expr) -> Check (DoStmt, PState)
-parseWithBody fuel st stAfter stmtCol nid marker tagArgs operandOf =
-  if fuel <= 0 then
-    icFuel "parser"
-  else
-    Compiler.Common.Check.step (parseDoStmts (fuel - 1) stAfter stmtCol []) (
-        \stmts, st3 =>
-          case stmts of
-            [] => ps0 st3 WithNeedsBody
-            _ =>
-              case reverse stmts of
-                (DExpr _ _) :: _ =>
-                  let
-                    sp = detachedNodeRef (spanOf st st3)
-                    body = EDo stmts $ detachedNodeRef $ spanOf stAfter st3
-                    withExpr = EApp (EVar marker sp) (append tagArgs [operandOf sp, body]) sp
-                  in OkC (DExpr withExpr (NodeRef nid (spanOf st st3)), st3)
-                _ => ps0 st3 DoBlockMustEndWithExpr
-      )
-
--- | 子句块：与 `with` 同行的单条子句，或换行后同列的子句块。
-parseWithClauseBlock : Int -> PState -> Check (List WithClause, PState)
-parseWithClauseBlock fuel st =
-  if fuel <= 0 then
-    icFuel "parser"
-  else if isEof st then
-    ps1 st (ExpectedToken "fun or ctl") "fun or ctl"
-  else if withClauseAfterWith st then
-    Compiler.Common.Check.step (parseWithClause (fuel - 1) st) (\c, st1 => OkC ([c], st1))
-  else
-    case peekPos st of
-      Pos _line col _ _ => if layoutAtOrBelow st col then ps0 st WithClauseNotIndented else withLayout (LayoutBlock col) st (\stH => Compiler.Common.Check.step (parseWithClauseList (fuel - 1) stH col []) (\cs, st2 => OkC (cs, st2)))
-
--- | `with` 之后的下一个 token 是否与 `with` 同行（单子句写法）。
+-- | 子句关键字之后的下一个 token 是否与关键字同行（单子句写法）。
 withClauseAfterWith : PState -> Bool
 withClauseAfterWith st =
   case lastPos st of
     Pos lastLine _ _ _ =>
       case peekPos st of
         Pos line _ _ _ => line == lastLine
-
--- | 子句循环：子句列与首条对齐；更深报缩进错误，回退或列上不是子句头即结束。
-parseWithClauseList : Int -> PState -> Int -> List WithClause -> Check (List WithClause, PState)
-parseWithClauseList fuel st clauseCol acc =
-  if fuel <= 0 then
-    icFuel "parser"
-  else if isEof st then
-    OkC (reverse acc, st)
-  else
-    case peekPos st of
-      Pos _line col _ _ => if col < clauseCol then OkC (reverse acc, st) else if col > clauseCol then ps0 st WithClauseNotIndented else if atWithClauseHead st then Compiler.Common.Check.step (parseWithClause (fuel - 1) st) (\c, st1 => parseWithClauseList (fuel - 1) st1 clauseCol (c :: acc)) else OkC (reverse acc, st)
 
 -- | 子句头是否是 `fun` / `ctl` / `val` / `final ctl`（软关键字，只在子句头识别）。
 atWithClauseHead : PState -> Bool
@@ -3803,7 +3675,7 @@ kForK _ _ = handleContBinderName
 -- ---------------------------------------------------------------
 -- `handler` 一等值（表达式）
 -- ---------------------------------------------------------------
--- 表面语法：`handler` + 换行缩进的子句块，子句语法与 `with` 相同（`fun` / `ctl`），
+-- 表面语法：`handler` + 换行缩进的子句块，子句语法与 `handle` 相同（`fun` / `ctl`），
 -- 可带一条写在前面的 `return x -> e`：
 --   handler
 --     return x -> <expr>
@@ -3879,7 +3751,7 @@ parseHandlerBlock fuel st st1 tagM =
                   )
             )
 
--- | `handler` / `with @tag` 重写出的 handle 标记名。
+-- | `handler` 重写出的 handle 标记名。
 handleTagMarker : HandlerTag -> String
 handleTagMarker NoTag = reservedText RsHandler
 handleTagMarker (SomeTag _) = reservedText RsHandlerTag
@@ -3889,7 +3761,7 @@ handleTagArgs : HandlerTag -> NodeRef -> List Expr -> List Expr
 handleTagArgs NoTag _ args = args
 handleTagArgs (SomeTag tag) sp args = EStr tag sp :: args
 
--- | `handler` 子句循环：首条可以是 `return`，其余与 `with` 子句同列。
+-- | `handler` 子句循环：首条可以是 `return`，其余与 `handle` 子句同列。
 parseHandlerClauses : Int -> PState -> Int -> Maybe (String, Expr, NodeRef) -> List WithClause -> Check (HandlerBlock, PState)
 parseHandlerClauses fuel st clauseCol retOpt acc =
   if fuel <= 0 then
@@ -4016,8 +3888,6 @@ parseDoStmtBody fuel st stmtCol nid =
     icFuel "parser"
   else if atKw st "let" then
     doLetOrExpr fuel st nid
-  else if atKw st "with" then
-    parseWithStmt fuel st stmtCol nid
   else
     case parsePatternSingle (stateFuel st) st of
       OkC (pat, st1) => if atSym st1 "<-" then Compiler.Common.Check.bind (checkBindersAt st [pat]) (\_ => Compiler.Common.Check.bind (expectSym st1 "<-") (\st2 => Compiler.Common.Check.step (parseExpr (fuel - 1) st2) (\e, st3 => OkC (DBind pat e (NodeRef nid (spanOf st st3)), st3)))) else parseDoExprStmt (fuel - 1) st nid

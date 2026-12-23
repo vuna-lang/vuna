@@ -20,25 +20,25 @@ chunkSum s acc = byteSum s (natFromInt (strLength s)) acc
 
 pass : String -> Int ->{EffFs.fs | r} Int
 pass path acc =
-  do
-    cur <- fsFileCursor path 4096
-    (total, _) <- EffFs.foldC 16 (\a, chunk => chunkSum chunk a) acc cur
-    pure total
+  let
+    cur = fsFileCursor path 4096
+    (total, _) = EffFs.foldC 16 (\a, chunk => chunkSum chunk a) acc cur
+  in total
 
 passes : Nat -> String -> Int ->{EffFs.fs | r} Int
 passes 0 _ acc = pure acc
 passes (Succ m) path acc =
-  do
-    next <- pass path acc
-    passes m path next
+  let
+    next = pass path acc
+  in passes m path next
 
 main : () ->{EffEnv.env, EffFs.fs} Int
 main =
-  do
-    d <- envGetEnv "TMPDIR"
-    let base = if d == "" then "/tmp" else d
-    let path = "${base}/vuna-bench-fs-cursor.tmp"
-    _ <- fsWriteFile path content
-    total <- passes (natFromInt 100) path 0
-    _ <- fsRemoveFile path
-    pure total
+  let
+    d = envGetEnv "TMPDIR"
+    base = if d == "" then "/tmp" else d
+    path = "${base}/vuna-bench-fs-cursor.tmp"
+    _ = fsWriteFile path content
+    total = passes (natFromInt 100) path 0
+    _ = fsRemoveFile path
+  in total

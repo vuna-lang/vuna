@@ -8,9 +8,9 @@ import Base.Data.Nat as Nat
 loop : Nat -> Int ->{EffEnv.env} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
-  do
-    _ <- envGetEnv "HOME"
-    loop m (acc + 1)
+  let
+    _ = envGetEnv "HOME"
+  in loop m (acc + 1)
 
 main : () ->{EffEnv.env} Int
 main = loop (natFromInt 200000) 0

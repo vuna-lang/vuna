@@ -31,6 +31,8 @@ export data TcError(..) : Nat -> Type where
   DefMoreParams : TcError 0
   DefParamsMustBeVars : TcError 0
   DoUnsupported : TcError 0
+  -- `do` 只用于 Monad；效应动作在 direct style 里用 `let` 绑定。
+  DoOnEffect : TcError 0
   -- 箭头效应行只能写在箭头链的最后一个箭头上（`A -> B ->{r} C`）。
   EffectArrowPlacement : TcError 0
   FunctionNoClauses : TcError 0
@@ -198,6 +200,7 @@ data TcCode : Type where
   TC_DefMoreParams : TcCode
   TC_DefParamsMustBeVars : TcCode
   TC_DoUnsupported : TcCode
+  TC_DoOnEffect : TcCode
   TC_EffectArrowPlacement : TcCode
   TC_FunctionNoClauses : TcCode
   TC_HoleNoExpectedType : TcCode
@@ -336,6 +339,7 @@ tcCodeOf DataKindArrows = TC_DataKindArrows
 tcCodeOf DefMoreParams = TC_DefMoreParams
 tcCodeOf DefParamsMustBeVars = TC_DefParamsMustBeVars
 tcCodeOf DoUnsupported = TC_DoUnsupported
+tcCodeOf DoOnEffect = TC_DoOnEffect
 tcCodeOf EffectArrowPlacement = TC_EffectArrowPlacement
 tcCodeOf FunctionNoClauses = TC_FunctionNoClauses
 tcCodeOf HoleNoExpectedType = TC_HoleNoExpectedType
@@ -473,6 +477,8 @@ tcTemplate TC_DataKindArrows = "data declaration kind must be a chain of arrows 
 tcTemplate TC_DefMoreParams = "definition has more parameters than its signature"
 tcTemplate TC_DefParamsMustBeVars = "definition parameters must be variables"
 tcTemplate TC_DoUnsupported = "do block must be lowered to bind applications before elaboration"
+tcTemplate TC_DoOnEffect =
+  "do is only for Monad; sequence effects with let in direct style"
 tcTemplate TC_EffectArrowPlacement =
   "effect row is only allowed on the last arrow; write `A -> B ->{r} C`"
 tcTemplate TC_FunctionNoClauses = "function has no clauses"
@@ -644,6 +650,7 @@ tcDesc TC_DataKindArrows = "data 声明的 kind 必须是以 Type 结尾的箭�
 tcDesc TC_DefMoreParams = "定义的形参多于签名"
 tcDesc TC_DefParamsMustBeVars = "定义的形参必须是变量"
 tcDesc TC_DoUnsupported = "do 块未降级为 bind 应用就进入精化（内部不变量）"
+tcDesc TC_DoOnEffect = "do 只用于 Monad；效应动作请在 direct style 里用 let 绑定"
 tcDesc TC_EffectArrowPlacement = "箭头效应行只能写在箭头链的最后一个箭头上"
 tcDesc TC_FunctionNoClauses = "函数没有子句"
 tcDesc TC_HoleNoExpectedType = "洞缺少期望类型"
