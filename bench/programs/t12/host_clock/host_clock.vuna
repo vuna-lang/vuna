@@ -8,9 +8,9 @@ import Base.Data.Nat as Nat
 loop : Nat -> Int ->{EffClock.clock} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
-  do
-    _ <- clockNow
-    loop m (acc + 1)
+  let
+    _ = clockNow
+  in loop m (acc + 1)
 
 main : () ->{EffClock.clock} Int
 main = loop (natFromInt 200000) 0

@@ -359,11 +359,11 @@ findHostSupport tag [] = unknownHostSupport
 findHostSupport tag (s :: rest) = if s.hsTag == tag then s else findHostSupport tag rest
 
 
--- | 默认实例 `perform` 降级目标：`Base.Effect.Kernel.performEffect`。
+-- | 默认实例操作降级目标：`Base.Effect.Kernel.performEffect`。
 export effPerformEffectName : String
 effPerformEffectName = langItemText LiActionPerformEffectName
 
--- | 带实例 tag 的 `perform` 降级目标：`Base.Effect.Kernel.performEffectTagged`。
+-- | 带实例 tag 的操作降级目标：`Base.Effect.Kernel.performEffectTagged`。
 export effPerformEffectTaggedName : String
 effPerformEffectTaggedName = langItemText LiActionPerformEffectTaggedName
 

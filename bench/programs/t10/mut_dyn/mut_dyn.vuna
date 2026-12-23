@@ -8,30 +8,30 @@ pushAll xs k n =
   if k <= 0 then
     pure MkUnit
   else
-    do
-      MutDynArray.push xs (n - k)
-      pushAll xs (k - 1) n
+    let
+      _ = MutDynArray.push xs (n - k)
+    in pushAll xs (k - 1) n
 
 bump : MutDynArray Int -> Int -> Int -> Int ->{MutOp | r} Int
 bump xs k n acc =
   if k <= 0 then
     pure acc
   else
-    do
-      let i = n - k
-      v <- MutDynArray.get xs (natFromInt i)
-      MutDynArray.set xs (natFromInt i) (v + 1)
-      bump xs (k - 1) n (acc + v + 1)
+    let
+      i = n - k
+      v = MutDynArray.get xs (natFromInt i)
+      _ = MutDynArray.set xs (natFromInt i) (v + 1)
+    in bump xs (k - 1) n (acc + v + 1)
 
 main : Int
 main =
   MutDynArray.withMutDynArrayPure (
       \xs =>
-        do
-          pushAll xs 2000 2000
-          s <- bump xs 2000 2000 0
-          n1 <- MutDynArray.size xs
-          MutDynArray.clear xs
-          m <- MutDynArray.size xs
-          pure (s + natToInt n1 + natToInt m)
+        let
+          _ = pushAll xs 2000 2000
+          s = bump xs 2000 2000 0
+          n1 = MutDynArray.size xs
+          _ = MutDynArray.clear xs
+          m = MutDynArray.size xs
+        in s + natToInt n1 + natToInt m
     )

@@ -9,10 +9,10 @@ effect p
 layer : Nat ->{POp} Int
 layer 0 = pure 0
 layer (Succ m) =
-  handle (
-    do
-      x <- layer m
-      perform (P x)
+  handle (\_ =>
+    let
+      x = layer m
+    in p x
   ) {
     fun P x -> x + 1
   }
