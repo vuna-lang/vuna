@@ -18,8 +18,9 @@ isFirstPartyPackage pkg = memName pkg firstPartyPackages
 
 -- 受信包名（唯一清单）：base / prelude 与编译器自身的源码可直调隐藏原语；
 -- 其余包（工具链 / 用户包 / ad-hoc 文件）一律不放行。
+-- BOOTSTRAP-TODO(0.1.0-alpha.27): 删除旧 vuna-* 包名兼容。
 firstPartyPackages : List String
-firstPartyPackages = ["vuna-base", "vuna-prelude", "compiler", "vuna"]
+firstPartyPackages = ["base", "prelude", "vuna-base", "vuna-prelude", "compiler", "vuna"]
 
 -- | 当前编译单元（包名）是否可以引用 `@vuna@…` 内部名。ad-hoc 文件没有包（空串），
 -- 因此同样不放行。

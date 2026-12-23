@@ -1,8 +1,8 @@
-# vuna-prelude：语言内建模块包（随编译器分发，不可替换）。
+# vuna-prelude：语言内建模块包（过渡期包名，后续统一为 prelude）。
 #
 # 只放语言形式必需的类型 / 构造子 / class / 最小实例；helper 与生态类型留在 vuna-base。
-# 本包是隐式内建模块 `Prelude` 的真源：随安装分发到 `lib/vuna/packages/prelude`，编译器/工具在运行时
-# 从源码加载；构建图把它作为隐式依赖注入每个包。
+# 本包是隐式内建模块 `Prelude` 的真源：默认随安装分发到 `lib/vuna/packages/prelude`，
+# 运行时从源码加载；根 manifest 可用 [override.dependencies] 整套覆盖默认包角色。
 [package]
 name = "vuna-prelude"
 

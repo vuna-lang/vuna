@@ -116,6 +116,8 @@ export record Manifest(..) where
   manifestCheckRules : List (String, String)
   -- | `[workspace].version`：仓库版本（只有 workspace 根声明；包 manifest 不带独立版本）。
   manifestVersion : Maybe String
+  -- | `[override.dependencies]`：根 manifest 覆盖默认 prelude / base / test 角色。
+  manifestOverrideDependencies : List Dependency
 
 -- ---------------------------------------------------------------- schema
 -- vuna.toml 字段的真源：
@@ -415,13 +417,19 @@ collectAppsGo path entries (name :: rest) acc =
       Just (TStr entry) => if validAppEntry entry then collectAppsGo path entries rest (AppSpec name (Just entry) (appLineOf entries name) :: acc) else pkgAt1 path (appLineOf entries name) (InvalidAppEntry entry) entry
       Just _ => pkgAt1 path (appLineOf entries name) (ExpectedString "entry") "entry"
 
--- 依赖表 section：`[<name>.<alias>]`（长度恰为 2，首段固定）。
-isDepTableSectionFor : String -> List String -> Bool
-isDepTableSectionFor name [first, second] = first == name
-isDepTableSectionFor name _ = False
+-- 依赖表 section：`<prefix>.<alias>`（prefix 可以是 `[dependencies]` 或
+-- `[override, dependencies]`）；别名只取紧随 prefix 的最后一段。
+dropSectionPrefix : List String -> List String -> Maybe (List String)
+dropSectionPrefix [] section = Just section
+dropSectionPrefix _ [] = Nothing
+dropSectionPrefix (p :: ps) (x :: xs) =
+  if p == x then dropSectionPrefix ps xs else Nothing
 
-isDepTableSection : List String -> Bool
-isDepTableSection = isDepTableSectionFor "dependencies"
+isDepTableSectionFor : List String -> List String -> Bool
+isDepTableSectionFor prefix section =
+  case dropSectionPrefix prefix section of
+    Just [_alias] => True
+    _ => False
 
 -- `[lint]` / `[test]` 是工具侧配置：编译器只做 TOML 结构解析并放行，不认键的语义；
 -- 具体 schema 由消费方（`Vuna.Lint.Config` / 测试 runner）校验。
@@ -437,9 +445,11 @@ isTestSection : List String -> Bool
 isTestSection ("test" :: _) = True
 isTestSection _ = False
 
-depAliasOfSection : List String -> String
-depAliasOfSection [first, second] = second
-depAliasOfSection _ = ""
+depAliasOfSectionFor : List String -> List String -> String
+depAliasOfSectionFor prefix section =
+  case dropSectionPrefix prefix section of
+    Just [alias] => alias
+    _ => ""
 
 -- | 某个 section 是否在 `manifestSchema` 里声明过简单字段。
 schemaSectionKnown : List String -> Bool
@@ -465,20 +475,28 @@ checkOneEntry path (TomlEntry section key value line) =
       _ => pkgAt1 path line (ExpectedStringArray key) key
   else if isLayersSection section then
     pkgAt1 path line (LayerKeyMustBeQuoted $ joinDots $ append section [key]) $ joinDots $ append section [key]
-  else if isDepTableSectionFor "app-dependencies" section then
+  else if isDepTableSectionFor ["app-dependencies"] section then
     case lookupDepSourceField key manifestSchema.schemaDepKeys of
       Just _ => OkC 0
-      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
-  else if isDepTableSectionFor "test-dependencies" section then
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSectionFor ["app-dependencies"] section)) key (depAliasOfSectionFor ["app-dependencies"] section)
+  else if isDepTableSectionFor ["test-dependencies"] section then
     case lookupDepSourceField key manifestSchema.schemaDepKeys of
       Just _ => OkC 0
-      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
-  else if isDepTableSection section then
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSectionFor ["test-dependencies"] section)) key (depAliasOfSectionFor ["test-dependencies"] section)
+  else if isDepTableSectionFor ["override", "dependencies"] section then
     case lookupDepSourceField key manifestSchema.schemaDepKeys of
       Just _ => OkC 0
-      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSection section)) key (depAliasOfSection section)
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSectionFor ["override", "dependencies"] section)) key (depAliasOfSectionFor ["override", "dependencies"] section)
+  else if isDepTableSectionFor ["dependencies"] section then
+    case lookupDepSourceField key manifestSchema.schemaDepKeys of
+      Just _ => OkC 0
+      Nothing => pkgAt2 path line (UnknownSourceKey key (depAliasOfSectionFor ["dependencies"] section)) key (depAliasOfSectionFor ["dependencies"] section)
   else if sameSection section ["dependencies"] then
     OkC 0
+  else if sameSection section ["override", "dependencies"] then
+    OkC 0
+  else if sameSection section ["override"] then
+    pkgAt2 path line (UnknownKey key "override") key "override"
   else if sameSection section ["app-dependencies"] then
     OkC 0
   else if sameSection section ["test-dependencies"] then
@@ -552,26 +570,26 @@ applyDepEntry path alias key value line acc =
         (\s => OkC (mapAcc alias (f.depSourceFieldSet s) ensured))
     Nothing => icInternal "dependency source key ${key} is not in the schema table"
 
-collectTables : String -> String -> List TomlEntry -> List DepAcc -> Check (List DepAcc)
-collectTables path name [] acc = OkC acc
-collectTables path name ((TomlEntry section key value line) :: rest) acc =
-  if isDepTableSectionFor name section then
-    case applyDepEntry path (depAliasOfSection section) key value line acc of
+collectTables : String -> List String -> List TomlEntry -> List DepAcc -> Check (List DepAcc)
+collectTables path prefix [] acc = OkC acc
+collectTables path prefix ((TomlEntry section key value line) :: rest) acc =
+  if isDepTableSectionFor prefix section then
+    case applyDepEntry path (depAliasOfSectionFor prefix section) key value line acc of
       ErrC e => ErrC e
-      OkC acc2 => collectTables path name rest acc2
+      OkC acc2 => collectTables path prefix rest acc2
   else
-    collectTables path name rest acc
+    collectTables path prefix rest acc
 
--- 字符串简写：`[dependencies] name = "相对路径"`。
-collectStrings : String -> String -> List TomlEntry -> List (String, String, Int) -> Check (List (String, String, Int))
-collectStrings path name [] acc = OkC (reverse acc)
-collectStrings path name ((TomlEntry section key value line) :: rest) acc =
-  if sameSection section [name] then
+-- 字符串简写：`[dependencies] name = "相对路径"`（override 表同形）。
+collectStrings : String -> List String -> List TomlEntry -> List (String, String, Int) -> Check (List (String, String, Int))
+collectStrings path prefix [] acc = OkC (reverse acc)
+collectStrings path prefix ((TomlEntry section key value line) :: rest) acc =
+  if sameSection section prefix then
     case value of
-      TStr rel => collectStrings path name rest ((key, rel, line) :: acc)
+      TStr rel => collectStrings path prefix rest ((key, rel, line) :: acc)
       _ => pkgAt1 path line (DependencyPathNotString key) key
   else
-    collectStrings path name rest acc
+    collectStrings path prefix rest acc
 
 -- 由累积状态构造依赖：源互斥 + git 需要 rev。
 pathSource : String -> DependencySource
@@ -620,20 +638,23 @@ buildTables path (tableAcc :: rest) acc =
     OkC dep => buildTables path rest (dep :: acc)
 
 collectDependencies : String -> List TomlEntry -> Check (List Dependency)
-collectDependencies path entries = collectDependenciesNamed path "dependencies" entries
+collectDependencies path entries = collectDependenciesNamed path ["dependencies"] entries
 
 collectAppDependencies : String -> List TomlEntry -> Check (List Dependency)
-collectAppDependencies path entries = collectDependenciesNamed path "app-dependencies" entries
+collectAppDependencies path entries = collectDependenciesNamed path ["app-dependencies"] entries
 
 collectTestDependencies : String -> List TomlEntry -> Check (List Dependency)
-collectTestDependencies path entries = collectDependenciesNamed path "test-dependencies" entries
+collectTestDependencies path entries = collectDependenciesNamed path ["test-dependencies"] entries
 
-collectDependenciesNamed : String -> String -> List TomlEntry -> Check (List Dependency)
-collectDependenciesNamed path name entries =
-  case collectStrings path name entries [] of
+collectOverrideDependencies : String -> List TomlEntry -> Check (List Dependency)
+collectOverrideDependencies path entries = collectDependenciesNamed path ["override", "dependencies"] entries
+
+collectDependenciesNamed : String -> List String -> List TomlEntry -> Check (List Dependency)
+collectDependenciesNamed path prefix entries =
+  case collectStrings path prefix entries [] of
     ErrC e => ErrC e
     OkC strings =>
-      case collectTables path name entries [] of
+      case collectTables path prefix entries [] of
         ErrC e => ErrC e
         OkC tables =>
           case buildTables path tables [] of
@@ -701,6 +722,36 @@ validateDepsSeen path seen (dep :: rest) =
 
 validateDependencies : String -> List Dependency -> Check Int
 validateDependencies path deps = validateDepsSeen path [] deps
+
+isOverrideRoleName : String -> Bool
+isOverrideRoleName name = name == "prelude" || name == "base" || name == "test"
+
+validateOverrideRoleNames : String -> List Dependency -> Check Int
+validateOverrideRoleNames path [] = OkC 0
+validateOverrideRoleNames path (dep :: rest) =
+  if isOverrideRoleName (depAliasOf dep) then
+    validateOverrideRoleNames path rest
+  else
+    pkgPath1 path (OverrideUnknownRole (depAliasOf dep)) (depAliasOf dep)
+
+overrideRoleMissing : List String -> List String -> List String
+overrideRoleMissing have [] = []
+overrideRoleMissing have (name :: rest) =
+  if memName name have then overrideRoleMissing have rest else name :: overrideRoleMissing have rest
+
+validateOverrideDependencies : String -> List Dependency -> Check Int
+validateOverrideDependencies path [] = OkC 0
+validateOverrideDependencies path deps =
+  case validateDependencies path deps of
+    ErrC e => ErrC e
+    OkC _ =>
+      case validateOverrideRoleNames path deps of
+        ErrC e => ErrC e
+        OkC _ =>
+          let
+            have = map depAliasOf deps
+            missing = overrideRoleMissing have ["prelude", "base", "test"]
+          in if missing == [] then OkC 0 else pkgPath1 path (OverrideIncomplete (join ", " missing)) (join ", " missing)
 
 -- ---------------------------------------------------------------- 构造
 validateDiagFormat : String -> Maybe String -> Check Int
@@ -773,6 +824,7 @@ buildManifest path entries doc =
     deps <- collectDependencies path entries
     appDeps <- collectAppDependencies path entries
     testDeps <- collectTestDependencies path entries
+    overrideDeps <- collectOverrideDependencies path entries
     diagFmt <- stringField path ["diagnostics"] "format" entries
     diagWarns <- boolField path ["diagnostics"] "warnings" entries
     diagMax <- intField path ["diagnostics"] "max-errors" entries
@@ -784,7 +836,7 @@ buildManifest path entries doc =
     _ <- validateDiagMax path diagMax
     _ <- validateDiagLang path diagLang
     pure
-      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion)
+      (Manifest name (orEmptyList members) (sectionPresent entries "workspace") exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion overrideDeps)
 
 export parseManifest : String -> String -> Check Manifest
 parseManifest path contents =
@@ -852,15 +904,16 @@ validateExports path Nothing = OkC 0
 validateExports path (Just modules) = validateModules path modules
 
 export validateManifest : Manifest -> Check Manifest
-validateManifest (Manifest name members isWorkspace exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion) =
+validateManifest (Manifest name members isWorkspace exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion overrideDeps) =
   do
     _ <- validateName isWorkspace members path name
     _ <- validateMembers path members
     _ <- validateExports path exports
-    _ <- validateDependencies path (append deps appDeps)
+    _ <- validateDependencies path (append (append deps appDeps) testDeps)
+    _ <- validateOverrideDependencies path overrideDeps
     _ <- validateLayers path layers layers
     pure
-      (Manifest name members isWorkspace exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion)
+      (Manifest name members isWorkspace exports apps deps appDeps testDeps path diagFmt diagWarns diagMax diagLang diagDeny regIndex layers checkRules wsVersion overrideDeps)
 
 -- manifest 所在目录：`a/b/vuna.toml` -> `a/b`；没有目录成分 -> "."。
 export manifestDir : String -> String

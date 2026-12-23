@@ -30,9 +30,12 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 - `packages/vuna/`：唯一入口应用，无 `lib/`；编译器命令与 `test` 命令的实现都在
   `apps/` 下，通过 `[app-dependencies]` 组合 compiler。
 
-`Prelude`、`Base`、`Test` 是编译器内置包（目录 `prelude` / `base` / `test`）：运行时只从 vuna home 的
-`lib/vuna/packages/{prelude,base,test}` 加载，不能用环境变量或 manifest 覆盖；源文件里
-沿用的同名路径依赖声明被忽略。
+`Prelude`、`Base`、`Test` 是三个默认包角色（`prelude` / `base` / `test`）：默认提供者由 vuna home
+的 `lib/vuna/default-packages.toml` 映射到 `lib/vuna/packages/{prelude,base,test}`，依赖拓扑固定为
+`base → prelude`、`test → prelude + base`、普通包 → 三者。根 manifest（workspace 根或单包根）
+可用 `[override.dependencies]` 整套覆盖三个角色；override 对整棵依赖闭包生效，成员与依赖包
+自己的 override 不生效，普通 `[dependencies]` 中的角色别名不参与解析。没有 vuna home 且没有
+完整 override 时，普通包加载报缺少默认包清单。
 
 ## 统一入口
 
@@ -89,7 +92,7 @@ stage0（release-vuna） → stage1（.#src-vuna-stage1）
   → stage2（.#src-vuna-stage2） → stage3（.#src-vuna-stage3）
 ```
 
-自举时每一跳的编译器用上一跳随包携带的三个内置库编译当前编译器源码，产物再装入当前仓库的
+自举时每一跳的编译器用上一跳随包携带的默认包清单提供的三个库编译当前编译器源码，产物再装入当前仓库的
 三个库源码。判据是 `stage2 == stage3`。发布时 stage2 还必须 `elab .` 通过。发布产物只包含
 `vuna` 二进制与 vuna home 数据（Prelude/Base/Test 源码与身份文件），不含 `.s`。锚点只由
 `scripts/release/pin-bootstrap.sh` 更新。

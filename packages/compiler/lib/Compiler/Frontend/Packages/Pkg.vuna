@@ -9,9 +9,10 @@
 -- 模块身份只由路径与这些模块根推导，文件不写 `module` 声明；路径段不合法或不在根内为匿名模块。
 --
 -- 每个源文件只有唯一**包上下文**（`PackageContext`）= 最近的 vuna.toml 包
--- + 它的依赖闭包 + 模块根列表。三个随编译器分发的包（prelude / base / test）是内置包：
--- 只从 vuna home 的 `lib/vuna/packages/` 加载，manifest 里沿用的路径声明被忽略，不能覆盖。
--- 没有 manifest 的文件只有 ad-hoc 上下文（Base 同样只来自随包内置库），此时包名为空。
+-- + 它的依赖闭包 + 模块根列表。prelude / base / test 是三个默认包角色：
+-- 默认由 vuna home 的默认包清单提供，根 manifest 可用 `[override.dependencies]`
+-- 整套替换（依赖闭包内共享同一份角色选择，不允许源码与打包包混用）。
+-- 没有 manifest 的文件只有 ad-hoc 上下文（Base 同样只来自默认角色），此时包名为空。
 -- `Root` 只作为包上下文的内部模块根（类型 + 访问器导出，构造子不导出）。
 -- 效果显式化：manifest 读盘、存在性探测、cwd / 环境 / 可执行文件路径全部显式在
 -- `() ->{}` 里；路径规范化、依赖图校验、包/上下文构造等纯逻辑保持纯函数。
@@ -22,6 +23,7 @@ import Compiler.Common.ErrorCatalog.Package
 import Compiler.Frontend.Manifest
 import Compiler.Frontend.Canonical.Pkg
 import Compiler.Frontend.Packages.Content
+import Compiler.Frontend.Packages.Roles
 import Compiler.Common.Store
 import Compiler.Common.VunaHome
 import Base.Data.Unit
@@ -32,26 +34,51 @@ import Base.Effect.MutOp
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 
--- ---------------------------------------------------------------- 随编译器分发的内置包
--- 名字是编译器 ABI：manifest 不能覆盖，运行时只从 vuna home 读取。
-export builtinPackageNames : List String
-builtinPackageNames = ["vuna-prelude", "vuna-base", "vuna-test"]
+-- ---------------------------------------------------------------- 默认包角色
+-- 角色的名字 / 拓扑见 `Packages.Roles`；这里只负责解析根 manifest 的角色选择。
+-- 根 manifest（workspace 根或单包根）的 [override.dependencies] 对整棵依赖闭包生效；
+-- 依赖包 manifest 里的 override 不参与当前加载。
+record RootPackageContext where
+  rootPackageSelection : RoleSelection
+  -- | workspace 成员目录（已规范化）：成员不能自带 override；用于报错检查。
+  rootPackageMemberDirs : List String
 
-export isBuiltinPackageName : String -> Bool
-isBuiltinPackageName name = memName name builtinPackageNames
+loadDefaultRoleSelection : {r : Row} ->{EffFs.fs, EffEnv.env | r} (Check RoleSelection)
+loadDefaultRoleSelection =
+  case vunaHomeEff of
+    Nothing =>
+      let
+        tried = "${defaultPackagesRelPath} (no vuna home next to the executable)"
+      in pure $ pkgNoLoc1 (MissingDefaultPackages tried) tried
+    Just home =>
+      let
+        path = defaultPackagesPath home
+        exists = fsFileExists path
+      in if exists then
+          let
+            contents = fsReadFile path
+          in pure (parseDefaultPackages home path contents)
+        else
+          pure $ pkgNoLoc1 (MissingDefaultPackages path) path
 
--- 加载一个包时自动注入的内置依赖。内置包本身按固定顺序互不重复地组合，
--- 用户包/编译器包总是拿到全部三个；Prelude 包是 Base/Test 与所有包的内建层。
-builtinDepsFor : String -> List String
-builtinDepsFor name =
-  if name == "vuna-prelude" then
-    []
-  else if name == "vuna-base" then
-    ["vuna-prelude"]
-  else if name == "vuna-test" then
-    ["vuna-prelude", "vuna-base"]
-  else
-    ["vuna-prelude", "vuna-base", "vuna-test"]
+loadRootPackageContext : {r : Row} -> String ->{EffFs.fs, EffEnv.env | r} (Check RootPackageContext)
+loadRootPackageContext projectDir =
+  let
+    project = normalizePath projectDir
+    manifestR = loadManifestAt "${project}/vuna.toml"
+  in case manifestR of
+      ErrC e => pure (ErrC e)
+      OkC manifest =>
+        let
+          memberDirs = map (\rel => normalizePath (joinPath project rel)) manifest.manifestMembers
+        in if length manifest.manifestOverrideDependencies > 0 then
+            pure $ OkC (RootPackageContext (roleSelectionFromOverride project manifest.manifestOverrideDependencies) memberDirs)
+          else
+            let
+              defaultR = loadDefaultRoleSelection
+            in case defaultR of
+                ErrC e => pure (ErrC e)
+                OkC selection => pure (OkC (RootPackageContext selection memberDirs))
 
 -- 模块根：目录、所属包目录、包名、可选导出模块列表。
 -- exports = Nothing 表示该根不限制导出（自己包）；exports = Just mods 表示只有
@@ -177,15 +204,20 @@ packageTestScope pkg =
       \memo =>
         let
           project = projectRootEff (packageDir pkg)
-          appDepsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageAppDependencies
-        in case appDepsR of
+          selectionR = loadRoleSelectionForDir (packageDir pkg)
+        in case selectionR of
             ErrC e => pure (ErrC e)
-            OkC appDeps =>
+            OkC selection =>
               let
-                depsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageTestDependencies
-              in case depsR of
+                appDepsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] selection (packageDir pkg) pkg.packageAppDependencies
+              in case appDepsR of
                   ErrC e => pure (ErrC e)
-                  OkC deps => pure (OkC { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) })
+                  OkC appDeps =>
+                    let
+                      depsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] selection (packageDir pkg) pkg.packageTestDependencies
+                    in case depsR of
+                        ErrC e => pure (ErrC e)
+                        OkC deps => pure (OkC { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) })
     )
 
 -- | 测试作用域的包上下文：`packageTestScope` + `<pkg>/tests` 模块根
@@ -231,6 +263,15 @@ packageExports package = package.packageManifest.manifestExports
 
 export packageLayers : Package -> List Layer
 packageLayers package = package.packageManifest.manifestLayers
+
+loadRoleSelectionForDir : {r : Row} -> String ->{EffFs.fs, EffEnv.env | r} (Check RoleSelection)
+loadRoleSelectionForDir dir =
+  let
+    project = projectRootEff dir
+    ctxR = loadRootPackageContext project
+  in case ctxR of
+      ErrC e => pure (ErrC e)
+      OkC ctx => pure (OkC ctx.rootPackageSelection)
 
 -- ---------------------------------------------------------------- 路径工具
 -- 相对路径按当前工作目录归一为绝对路径（向上找 manifest 前必须先绝对化，
@@ -345,9 +386,19 @@ cycleMessage dir (Just dep) stack =
     Just prefix =>
       "pkg: dependency cycle: ${joinArrows (append (map secondOf (reverse prefix)) [dep])}"
 
-dependencyNameOk : Eq a => Maybe a -> a -> Bool
+-- BOOTSTRAP-TODO(0.1.0-alpha.27): 删除旧 vuna-* 包名与角色名的同角色别名兼容。
+sameRolePackageName : String -> String -> Bool
+sameRolePackageName a b =
+  case roleOfPackageName a of
+    Just ra =>
+      case roleOfPackageName b of
+        Just rb => roleName ra == roleName rb
+        Nothing => False
+    Nothing => False
+
+dependencyNameOk : Maybe String -> String -> Bool
 dependencyNameOk Nothing actual = True
-dependencyNameOk (Just expected) actual = expected == actual
+dependencyNameOk (Just expected) actual = expected == actual || sameRolePackageName expected actual
 
 mismatchMessage : Maybe String -> String -> String
 mismatchMessage Nothing actual = "pkg: package name mismatch"
@@ -357,8 +408,8 @@ mismatchMessage (Just expected) actual =
 -- 不可变源依赖：定位 store 物化视图（`<store>/pkgs/<digest>`），校验 `.complete` 与出处
 -- 记录（`.origin`）后加载。
 -- 物化视图由 `vuna deps fetch` 写入；check/build 只读，缺失即 `PKG_NotMaterialized`。
-loadStoreDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Dependency ->{EffFs.fs, EffEnv.env, MutOp | r} (Check Package)
-loadStoreDependency memo storeRoot fuel stack dep =
+loadStoreDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> Dependency ->{EffFs.fs, EffEnv.env, MutOp | r} (Check Package)
+loadStoreDependency memo storeRoot fuel stack selection dep =
   case depHashOf dep of
     Nothing => pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
     Just hash =>
@@ -377,7 +428,7 @@ loadStoreDependency memo storeRoot fuel stack dep =
                     ErrC e => pure (ErrC e)
                     OkC _ =>
                       let
-                        pkgR = loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir
+                        pkgR = loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir selection
                       in case pkgR of
                           ErrC e => pure (ErrC e)
                           OkC pkg =>
@@ -489,25 +540,25 @@ verifyPathHashEff dep dir =
                   detail = "declared ${expected}, actual ${actual}"
                 in pure (pkgNoLoc (HashMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
-loadDependencyList : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> List Dependency ->{EffFs.fs, EffEnv.env, MutOp | r} (Check (List Package))
-loadDependencyList memo storeRoot fuel stack baseDir deps =
+loadDependencyList : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> String -> List Dependency ->{EffFs.fs, EffEnv.env, MutOp | r} (Check (List Package))
+loadDependencyList memo storeRoot fuel stack selection baseDir deps =
   if fuel <= 0 then
     pure (icFuel "pkg")
   else
     case deps of
       [] => pure (OkC [])
       dep :: rest =>
-        if isBuiltinPackageName (depAliasOf dep) then
-          -- 内置包由 loadPackageWalk 统一注入；manifest 里的旧路径声明不再参与解析。
-          loadDependencyList memo storeRoot fuel stack baseDir rest
+        if isRoleDependencyName (depAliasOf dep) then
+          -- 三个默认包角色由 loadPackageWalk 统一注入；manifest 里的角色别名不作为普通依赖解析。
+          loadDependencyList memo storeRoot fuel stack selection baseDir rest
         else
           let
-            depR = loadOneDependency memo storeRoot (fuel - 1) stack baseDir dep
+            depR = loadOneDependency memo storeRoot (fuel - 1) stack selection baseDir dep
           in case depR of
               ErrC e => pure (ErrC e)
               OkC dependency =>
                 let
-                  restR = loadDependencyList memo storeRoot (fuel - 1) stack baseDir rest
+                  restR = loadDependencyList memo storeRoot (fuel - 1) stack selection baseDir rest
                 in (
                       case restR of
                         ErrC e => ErrC e
@@ -515,14 +566,14 @@ loadDependencyList memo storeRoot fuel stack baseDir deps =
                     )
 
 -- 单条依赖：path 定位工作树目录（显式摘要则校验）；git/url 定位 store 物化视图。
-loadOneDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> Dependency ->{EffFs.fs, EffEnv.env, MutOp | r} (Check Package)
-loadOneDependency memo storeRoot fuel stack baseDir dep =
+loadOneDependency : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> String -> Dependency ->{EffFs.fs, EffEnv.env, MutOp | r} (Check Package)
+loadOneDependency memo storeRoot fuel stack selection baseDir dep =
   case depSourceOf dep of
     DepPath rel =>
       let
           dir = joinPath baseDir rel
         in let
-          depR = loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir
+          depR = loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir selection
         in case depR of
             ErrC e => pure (ErrC e)
             OkC dependency =>
@@ -536,8 +587,8 @@ loadOneDependency memo storeRoot fuel stack baseDir dep =
                     in case idR of
                         ErrC e => pure (ErrC e)
                         OkC _ => pure (OkC dependency)
-    DepGit _url _rev => loadStoreDependency memo storeRoot fuel stack dep
-    DepUrl _url => loadStoreDependency memo storeRoot fuel stack dep
+    DepGit _url _rev => loadStoreDependency memo storeRoot fuel stack selection dep
+    DepUrl _url => loadStoreDependency memo storeRoot fuel stack selection dep
 
 -- 依赖图展开的 memo：同一个目录（diamond 依赖 / 多个父包共享）只读一次 `vuna.toml`。
 -- 键是 `normalizePath` 后的目录；循环检测在查 memo **之前**（同一目录在不同 stack 下
@@ -557,8 +608,8 @@ memoInsert memo dir pkg =
     tbl = MutRef.read memo
   in MutRef.write memo (HashMap.insert dir pkg tbl)
 
-loadPackageWalk : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String ->{EffFs.fs, EffEnv.env, MutOp | r} (Check Package)
-loadPackageWalk memo storeRoot fuel stack depName dir =
+loadPackageWalk : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String -> RoleSelection ->{EffFs.fs, EffEnv.env, MutOp | r} (Check Package)
+loadPackageWalk memo storeRoot fuel stack depName dir selection =
   if fuel <= 0 then
     pure (icFuel "pkg")
   else
@@ -584,17 +635,17 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
                         name = manifestNameString manifest
                       in if dependencyNameOk depName name then
                         let
-                          dependencyR = loadDependencyList memo storeRoot (fuel - 1) ((normalized, name) :: stack) normalized manifest.manifestDependencies
+                          dependencyR = loadDependencyList memo storeRoot (fuel - 1) ((normalized, name) :: stack) selection normalized manifest.manifestDependencies
                         in case dependencyR of
                             ErrC e => pure (ErrC e)
                             OkC dependencies =>
                               let
-                                builtinR = loadBuiltinDeps memo storeRoot (fuel - 1) stack name
-                              in case builtinR of
+                                roleDepsR = loadRoleDeps memo storeRoot (fuel - 1) stack name selection
+                              in case roleDepsR of
                                   ErrC e => pure (ErrC e)
-                                  OkC builtinDeps =>
+                                  OkC roleDeps =>
                                     let
-                                      deps2 = append dependencies builtinDeps
+                                      deps2 = append dependencies roleDeps
                                       pkg = Package manifest deps2 manifest.manifestAppDependencies manifest.manifestTestDependencies normalized
                                       _ = memoInsert memo normalized pkg
                                     in (OkC pkg)
@@ -610,9 +661,9 @@ loadPackageWalk memo storeRoot fuel stack depName dir =
 collectPackageIds : Package -> List (String, String)
 collectPackageIds package =
   let
-    -- 内置包只由编译器 home 提供；工作区里同名源包（打包内置库的源码）仍是可检查的目标包，
-    -- 但它不是其他包依赖图里的同名替代品，跨成员唯一性检查不把它算成重名冲突。
-    own = if isBuiltinPackageName (packageName package) then [] else [(packageName package, packageDir package)]
+    -- BOOTSTRAP-TODO(0.1.0-alpha.27): alpha.27 统一改名后删除旧名豁免；
+    -- 过渡期工作区旧名源包与随包默认包同名，但前者只是待检查目标，不是依赖图替代品。
+    own = if isLegacyBuiltinPackageName (packageName package) then [] else [(packageName package, packageDir package)]
   in append own (collectDependencyIds (packageDependencies package))
 
 collectDependencyIds : List Package -> List (String, String)
@@ -657,16 +708,25 @@ loadPackage dir =
       \memo =>
         let
           abs = absolutePath dir
+          normalizedAbs = normalizePath abs
           project = projectRootAbsEff abs
-          packageR = loadPackageWalk memo (pkgStoreRootOf project) pkgFuelBound [] Nothing abs
-        in (
-              case packageR of
-                ErrC e => ErrC e
-                OkC package =>
-                  case checkUniquePackageNames [package] of
-                    ErrC e => ErrC e
-                    OkC _ => OkC package
-            )
+          rootCtxR = loadRootPackageContext project
+        in case rootCtxR of
+            ErrC e => ErrC e
+            OkC rootCtx =>
+              let
+                packageR = loadPackageWalk memo (pkgStoreRootOf project) pkgFuelBound [] Nothing abs rootCtx.rootPackageSelection
+              in case packageR of
+                  ErrC e => ErrC e
+                  OkC package =>
+                    if normalizedAbs /= normalizePath project
+                      && memName normalizedAbs rootCtx.rootPackageMemberDirs
+                      && length package.packageManifest.manifestOverrideDependencies > 0 then
+                      pkgPath1 package.packageManifest.manifestPath (OverrideInWorkspaceMember normalizedAbs) normalizedAbs
+                    else
+                      case checkUniquePackageNames [package] of
+                        ErrC e => ErrC e
+                        OkC _ => OkC package
     )
 
 -- ---------------------------------------------------------------- workspace
@@ -762,9 +822,9 @@ workspacePackages rootBaseDir =
 export workspaceContext : Workspace -> PackageContext
 workspaceContext workspace =
   let
-    -- 三个内置库的根由依赖它们的普通成员（如编译器包）带入编译器 home 的版本；
-    -- 工作区里的同名源包只作为被检查/打包的目标源，不再作为工作区根参与解析。
-    members = filter (\p => not (isBuiltinPackageName (packageName p))) (workspaceMembersOf workspace)
+    -- BOOTSTRAP-TODO(0.1.0-alpha.27): 旧名兼容期过滤工作区旧名源包（它们只是检查/打包目标）；
+    -- alpha.27 改名后默认包角色直接来自根 override，这里的旧名豁免随兼容层删除。
+    members = filter (\p => not (isLegacyBuiltinPackageName (packageName p))) (workspaceMembersOf workspace)
   in PackageContext
     workspace.workspaceDir
     Nothing
@@ -1083,17 +1143,22 @@ packageAppContext pkg =
       \memo =>
         let
           project = projectRootEff (packageDir pkg)
-          depsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] (packageDir pkg) pkg.packageAppDependencies
-        in case depsR of
+          selectionR = loadRoleSelectionForDir (packageDir pkg)
+        in case selectionR of
             ErrC e => pure (ErrC e)
-            OkC deps =>
+            OkC selection =>
               let
-                appPkg = { pkg | packageDependencies = append pkg.packageDependencies deps }
-                ctx = packageContext pkg
-                libNames = map rootName ctx.contextRoots
-                (_seen, appRoots) = dependencyRoots [] deps
-                fresh = filter (\r => not (memName (rootName r) libNames)) appRoots
-              in pure (OkC { ctx | contextPackage = Just appPkg, contextAppRoots = fresh })
+                depsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] selection (packageDir pkg) pkg.packageAppDependencies
+              in case depsR of
+                  ErrC e => pure (ErrC e)
+                  OkC deps =>
+                    let
+                      appPkg = { pkg | packageDependencies = append pkg.packageDependencies deps }
+                      ctx = packageContext pkg
+                      libNames = map rootName ctx.contextRoots
+                      (_seen, appRoots) = dependencyRoots [] deps
+                      fresh = filter (\r => not (memName (rootName r) libNames)) appRoots
+                    in pure (OkC { ctx | contextPackage = Just appPkg, contextAppRoots = fresh })
     )
 
 -- ---------------------------------------------------------------- 查找
@@ -1129,79 +1194,53 @@ findManifestDirMaybe startDir =
 -- `findManifestDir` 保留给 fmt / index 这类「向上找 workspace 根」的工具；
 -- 包上下文一律走 `contextForFile` / `contextForDir`。
 
--- ---------------------------------------------------------------- 内置包定位
--- Prelude / Base / Test 只由随编译器安装的 vuna home 决定（home 由可执行文件位置向上查
--- `lib/vuna/layout` 得到）。没有环境变量覆盖，也不从工作区找同名包：运行中的编译器始终
--- 使用自己打包时携带的三个库。
-hasManifest : {r : Row} -> String ->{EffFs.fs | r} Bool
-hasManifest dir = fsFileExists "${dir}/vuna.toml"
-
-builtinMissing : String -> String -> Check a
-builtinMissing name tried =
-  case name of
-    "vuna-prelude" => pkgNoLoc1 (MissingPrelude tried) tried
-    "vuna-base" => pkgNoLoc1 (MissingBase tried) tried
-    "vuna-test" => pkgNoLoc1 (MissingTest tried) tried
-    _ => pkgInvalid "missing bundled package ${name}: ${tried}"
-
-locateBuiltinHome : {r : Row} -> String -> (String -> String) ->{EffFs.fs, EffEnv.env | r} (Check String)
-locateBuiltinHome name dirOf =
+-- ---------------------------------------------------------------- 默认包定位
+-- 默认包角色由 vuna home 的默认包清单提供（见 Packages.Roles）；二进制本身不写死
+-- 三个库的位置。ad-hoc 上下文只需要 base 角色的路径。
+locateDefaultRole : {r : Row} -> PackageRole ->{EffFs.fs, EffEnv.env | r} (Check String)
+locateDefaultRole role =
   let
-    home = vunaHomeEff
-  in case home of
-      Nothing => pure $ builtinMissing name "lib/vuna/packages/${builtinDirName name} (no vuna home next to the executable)"
-      Just h =>
-        let
-          dir = dirOf h
-        in let
-          exists = hasManifest dir
-        in if exists then (OkC dir) else builtinMissing name dir
-
-builtinDirName : String -> String
-builtinDirName "vuna-prelude" = "prelude"
-builtinDirName "vuna-base" = "base"
-builtinDirName "vuna-test" = "test"
-builtinDirName name = name
-
-locateBuiltin : {r : Row} -> String ->{EffFs.fs, EffEnv.env | r} (Check String)
-locateBuiltin name =
-  case name of
-    "vuna-prelude" => locateBuiltinHome name preludeDirOf
-    "vuna-base" => locateBuiltinHome name baseDirOf
-    "vuna-test" => locateBuiltinHome name testDirOf
-    _ => pure $ pkgInvalid "unknown bundled package: ${name}"
-
--- 内置包的目录探测是动作（零参顶层值会在模块初始化时求值），调用方传 Unit 触发。
-
-export locateBase : {r : Row} -> (u : Unit) ->{EffFs.fs, EffEnv.env | r} (Check String)
-locateBase _ = locateBuiltin "vuna-base"
-
-
--- 加载某个包自动注入的内置依赖（按 builtinDepsFor 固定顺序）。
-loadBuiltinDeps : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String ->{EffFs.fs, EffEnv.env, MutOp | r} (Check (List Package))
-loadBuiltinDeps memo storeRoot fuel stack ownerName =
-  loadBuiltinNames memo storeRoot fuel stack (builtinDepsFor ownerName)
-
-loadBuiltinNames : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> List String ->{EffFs.fs, EffEnv.env, MutOp | r} (Check (List Package))
-loadBuiltinNames memo storeRoot fuel stack [] = pure (OkC [])
-loadBuiltinNames memo storeRoot fuel stack (name :: rest) =
-  let
-    dirR = locateBuiltin name
-  in case dirR of
+    selectionR = loadDefaultRoleSelection
+  in case selectionR of
       ErrC e => pure (ErrC e)
-      OkC dir =>
-        let
-          pkgR = loadPackageWalk memo storeRoot (fuel - 1) stack (Just name) dir
-        in case pkgR of
-            ErrC e => pure (ErrC e)
-            OkC pkg =>
-              let
-                moreR = loadBuiltinNames memo storeRoot (fuel - 1) stack rest
-              in (
-                    case moreR of
-                      ErrC e => ErrC e
-                      OkC more => OkC (pkg :: more)
-                  )
+      OkC selection =>
+        case roleProviderOf selection role of
+          Nothing =>
+            let
+              tried = "default package role ${roleName role}"
+            in pure $ pkgNoLoc1 (MissingDefaultPackages tried) tried
+          Just dep =>
+            case depSourceOf dep of
+              DepPath rel => pure (OkC (joinPath selection.roleSelectionBaseDir rel))
+              _ => pure $ pkgInvalid "default package role ${roleName role} must be a path"
+
+-- 目录探测是动作（零参顶层值会在模块初始化时求值），调用方传 Unit 触发。
+export locateBase : {r : Row} -> (u : Unit) ->{EffFs.fs, EffEnv.env | r} (Check String)
+locateBase _ = locateDefaultRole RoleBase
+
+-- 加载某个包自动注入的角色依赖（按 roleDepsForPackageName 固定顺序）。
+loadRoleDeps : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> String -> RoleSelection ->{EffFs.fs, EffEnv.env, MutOp | r} (Check (List Package))
+loadRoleDeps memo storeRoot fuel stack ownerName selection =
+  loadRoleList memo storeRoot fuel stack selection (roleDepsForPackageName ownerName)
+
+loadRoleList : {r : Row} -> MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> List PackageRole ->{EffFs.fs, EffEnv.env, MutOp | r} (Check (List Package))
+loadRoleList memo storeRoot fuel stack selection [] = pure (OkC [])
+loadRoleList memo storeRoot fuel stack selection (role :: rest) =
+  case roleProviderOf selection role of
+    Nothing => pure $ pkgInvalid "default package role missing: ${roleName role}"
+    Just dep =>
+      let
+        pkgR = loadOneDependency memo storeRoot (fuel - 1) stack selection selection.roleSelectionBaseDir dep
+      in case pkgR of
+          ErrC e => pure (ErrC e)
+          OkC pkg =>
+            let
+              moreR = loadRoleList memo storeRoot (fuel - 1) stack selection rest
+            in (
+                  case moreR of
+                    ErrC e => ErrC e
+                    OkC more => OkC (pkg :: more)
+                )
 
 -- ---------------------------------------------------------------- 包上下文
 -- ad-hoc 上下文：不属于任何包的文件。包名为空串（效果内建

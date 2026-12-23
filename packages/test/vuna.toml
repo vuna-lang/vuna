@@ -1,4 +1,4 @@
-# vuna-test：测试夹具库（`Test.*`），不依赖编译器。
+# vuna-test：测试夹具库（`Test.*`，过渡期包名，后续统一为 test）；默认包角色之一。
 [package]
 name = "vuna-test"
 

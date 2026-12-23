@@ -3,7 +3,8 @@
 # 每个输出（bundle、stage 编译器、anchor 解包）都装同一份 `lib/vuna/`：
 #
 #   lib/vuna/layout                     # 布局标记与版本（编译器的 home 搜索锚点）
-#   lib/vuna/packages/{prelude,base,test}/ # 随编译器分发的内置库源码
+#   lib/vuna/packages/{prelude,base,test}/ # 随编译器分发的默认库源码
+#   lib/vuna/default-packages.toml      # 三个默认包角色到包目录的映射
 #   lib/vuna/{build-id,cache-tag,build-version}
 #
 # 这里只提供「怎么装数据」，不描述具体产物；调用方负责 `mkdir -p "$out"`。
@@ -61,6 +62,13 @@ in
       ${opt (test != null) ''
         mkdir -p "$out/lib/vuna/packages/test"
         cp -r ${test}/. "$out/lib/vuna/packages/test/"
+      ''}
+      ${opt (prelude != null && base != null && test != null) ''
+        printf '%s\n' '# vuna home 默认包清单：三个默认角色到安装目录内包目录的映射。' > "$out/lib/vuna/default-packages.toml"
+        printf '%s\n' '[packages]' >> "$out/lib/vuna/default-packages.toml"
+        printf '%s\n' 'prelude = "lib/vuna/packages/prelude"' >> "$out/lib/vuna/default-packages.toml"
+        printf '%s\n' 'base = "lib/vuna/packages/base"' >> "$out/lib/vuna/default-packages.toml"
+        printf '%s\n' 'test = "lib/vuna/packages/test"' >> "$out/lib/vuna/default-packages.toml"
       ''}
       ${opt (buildId != null) ''cp ${buildId} "$out/lib/vuna/build-id"''}
       ${opt (cacheTag != null) ''cp ${cacheTag} "$out/lib/vuna/cache-tag"''}
