@@ -28,7 +28,7 @@ stdinReadBytes k = readBytes k
 
 -- | 一阶 handler：结果行删除 `stdin`。
 export handleStdin : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : StdinOp i) -> (i -> b) -> b) -> ( () ->{stdin | r} a ) ->{ | r} b
-handleStdin ret opH comp = handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") ret opH comp
+handleStdin ret opH comp = handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") comp ret opH
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -57,7 +57,7 @@ stdinHostRet a = pure a
 -- | 带行的宿主 handler：删掉 `stdin`，answer 是 `() ->{HostOp} a`（不导出）。
 handleStdinHostHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | r} (( () ->{HostOp} a ))
 handleStdinHostHost comp =
-  handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") stdinHostRet stdinOpHIOHost comp
+  handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.StdinOp" (effectId "Base.Effect.Stdin.StdinOp") comp stdinHostRet stdinOpHIOHost
 
 -- | entry 自动预装用（泛化 r）：把行头 `stdin` 的 send 翻译成宿主 intrinsic。
 runStdinHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | rowExtend r [HostOp]} a
