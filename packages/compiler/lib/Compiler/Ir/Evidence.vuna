@@ -1690,7 +1690,7 @@ wrapCloneApplied defs cloneName origName caps applied st =
                              resTyAnnot =
                                if irTyAnnotatable resTy then resTy
                                else case resTy of
-                                 IrTyAction _ => IrTyAction IrTyOpaque
+                                 IrTyAction row _ => IrTyAction row IrTyOpaque
                                  _ => IrTyOpaque
                              call = appendExtraArgs (applyAllIr (IrGlobal cloneName) (append applied (map (\b => IrVar b) bs))) caps
                              st2 = EvidenceSpecState st.essUsed st.essMemo st.essClones (st.essNextId + restAr)
@@ -1952,7 +1952,7 @@ tySafeForDecls safe ty =
     IrTyArray a => tySafeForDecls safe a
     IrTyRef _ => False
     IrTyFun _ _ => False
-    IrTyAction _ => False
+    IrTyAction _ _ => False
     IrTyData fam args =>
       memStr fam safe && allSafeTys safe args
 
@@ -2004,7 +2004,7 @@ tySafeDeclFieldIn safe decls ty =
     IrTyArray a => tySafeDeclFieldIn safe decls a
     IrTyRef _ => False
     IrTyFun _ _ => False
-    IrTyAction _ => False
+    IrTyAction _ _ => False
     IrTyData fam args =>
       memStr fam safe
         && allSafeFieldsIn safe decls args
@@ -2037,7 +2037,7 @@ tyEffectFree safe ty =
     IrTyArray a => tyEffectFree safe a
     IrTyRef _ => False
     IrTyFun _ _ => False
-    IrTyAction _ => False
+    IrTyAction _ _ => False
     IrTyData fam args => memStr fam safe && allSafeTys safe args
 
 -- | 自由 binder（不在本表达式内绑定）里出现非纯数据 / 函数 / 动作类型的引用：

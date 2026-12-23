@@ -46,7 +46,7 @@ import Base.Effect.MutOp
 -- 对象族与路径
 -- ---------------------------------------------------------------
 export elabUnitObjectCodec : String
-elabUnitObjectCodec = "elab-unit 9"
+elabUnitObjectCodec = "elab-unit 10"
 
 -- | 帧 codec：`elab-unit 9@<输入摘要>`。输入摘要 = `ClosureMod.cmAddr`。
 -- 分隔符不能是 `|`（`Store` 的帧头用它分段）。

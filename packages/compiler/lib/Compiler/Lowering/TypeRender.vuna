@@ -7,6 +7,7 @@ import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
+import Compiler.Core.Row
 import Compiler.Core.Canonical
 import Compiler.Core.Struct
 import Compiler.Elab.Types
@@ -16,6 +17,146 @@ import Compiler.Ir.Model
 import Compiler.Ir.Analysis
 import Compiler.Ir.RuntimeContract
 import Compiler.Lowering.Context
+
+-- ---------------------------------------------------------------
+-- Core 效应行 → IR 行（IR 层保留，不参与运行时表示）
+-- ---------------------------------------------------------------
+-- 条目 key：默认实例取规范效应族全局名，带 tag 实例取 `族名@tag`；裸标记（MutOp /
+-- HostOp）取全局名。无法识别的条目 / 尾保留为 opaque / tail，不静默丢弃。
+familyKeyTerm : Term -> Maybe String
+familyKeyTerm t =
+  let p = flattenAnnotApp t
+  in case firstOf p of
+       TGlobal g => Just g
+       TVar name idx _ => Just ("$" ++ name ++ "#" ++ strFromInt idx)
+       TMeta _ => Nothing
+       _ => Nothing
+
+rowEntryKeyTerm : Term -> Maybe String
+rowEntryKeyTerm entry =
+  let
+    p = flattenAnnotApp entry
+    head = firstOf p
+    args = secondOf p
+  in case head of
+       TGlobal g =>
+         if g == effLabelName then
+           case args of
+             fam :: _ => familyKeyTerm fam
+             [] => Nothing
+         else if g == effTaggedName then
+           case args of
+             fam :: tag :: _ =>
+               case (familyKeyTerm fam, tag) of
+                 (Just k, TStr s) => Just (k ++ "@" ++ s)
+                 _ => Nothing
+             _ => Nothing
+         else
+           Just g
+       TVar name idx _ => Just ("$" ++ name ++ "#" ++ strFromInt idx)
+       _ => Nothing
+
+renderIrRowTermFuel : Int -> HashMap String Term -> Term -> IrRow
+renderIrRowTermFuel fuel defs row =
+  if fuel <= 0 then
+    opaqueIrRow
+  else
+    case row of
+      TCon c args =>
+        if c == effRowNilCtor && length args == 0 then
+          emptyIrRow
+        else if c == effRowConsCtor && length args == 2 then
+          case args of
+            p1 :: p2 :: _ =>
+              let rest = renderIrRowTermFuel (fuel - 1) defs (firstOf p2)
+              in case rowEntryKeyTerm (firstOf p1) of
+                   Just k => irRowExtend (irRowSingle k) rest
+                   Nothing => IrRow (append ["?"] rest.irRowLabels) rest.irRowTail True
+            _ => opaqueIrRow
+        else
+          opaqueIrRow
+      _ =>
+        let
+          p = flattenAnnotApp row
+          head = firstOf p
+          args = secondOf p
+        in case head of
+             TGlobal g =>
+               if g == effRowExtendName && length args == 2 then
+                 case args of
+                   a :: b :: _ => irRowExtend (renderIrRowTermFuel (fuel - 1) defs a) (renderIrRowTermFuel (fuel - 1) defs b)
+                   _ => opaqueIrRow
+               else
+                 case HashMap.lookup g defs of
+                   Just body => renderIrRowTermFuel (fuel - 1) defs body
+                   Nothing => irRowOpen g
+             TVar name idx _ => irRowOpen (name ++ "#" ++ strFromInt idx)
+             TMeta _ => opaqueIrRow
+             _ => opaqueIrRow
+
+export renderIrRowTerm : HashMap String Term -> Term -> IrRow
+renderIrRowTerm defs row = renderIrRowTermFuel 256 defs row
+
+familyKeyValue : Value -> Maybe String
+familyKeyValue v =
+  case v of
+    VNeutral (NGlobal g _sp) => Just g
+    VNeutral (NVar name lvl _) => Just ("$" ++ name ++ "#" ++ strFromInt lvl)
+    _ => Nothing
+
+rowEntryKeyValue : Value -> Maybe String
+rowEntryKeyValue v =
+  case v of
+    VNeutral (NGlobal g sp) =>
+      if g == effLabelName then
+        case sp of
+          fam :: _ => familyKeyValue fam
+          [] => Nothing
+      else if g == effTaggedName then
+        case sp of
+          fam :: tag :: _ =>
+            case (familyKeyValue fam, tag) of
+              (Just k, VStr s) => Just (k ++ "@" ++ s)
+              _ => Nothing
+          _ => Nothing
+      else
+        Just g
+    _ => Nothing
+
+tailKeyValue : Value -> String
+tailKeyValue v =
+  case v of
+    VNeutral (NVar name lvl _) => name ++ "#" ++ strFromInt lvl
+    VNeutral (NGlobal g _) => g
+    VMeta _ _ => "?"
+    _ => "?"
+
+collectRowLabels : List Value -> (List String, Bool)
+collectRowLabels [] = ([], False)
+collectRowLabels (e :: rest) =
+  let r = collectRowLabels rest
+  in case rowEntryKeyValue e of
+       Just k => (append [k] (firstOf r), secondOf r)
+       Nothing => (append ["?"] (firstOf r), True)
+
+export renderIrRowValue : HashMap String Term -> Value -> IrRow
+renderIrRowValue defs row =
+  case rowShapeOf defs solsEmpty 64 row of
+    Nothing => opaqueIrRow
+    Just shape =>
+      let
+        p = collectRowLabels (rowEntries shape)
+        tail =
+          case rowTail shape of
+            RowClosed => ""
+            RowOpen t => tailKeyValue t
+      in IrRow (firstOf p) tail (secondOf p)
+
+renderActionCodTy : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
+renderActionCodTy fuel levels table defs dataTbl lvl v =
+  case v of
+    VPi _ _ _ _ _ _ => renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl v
+    _ => renderTyFuel (fuel - 1) levels table defs dataTbl v
 
 renderTyFuel : Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Value -> IrTy
 renderTyFuel fuel levels table defs dataTbl v =
@@ -152,19 +293,16 @@ renderPiTyFuel fuel levels table defs dataTbl lvl v =
       VPi name _implicit rig row dom clo =>
         let
           next0 = applyClosure clo $ VNeutral $ NVar name lvl []
+          irRow = renderIrRowValue defs row
         in if rigIsErased rig then
              renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0
-           else if rowIsEmptyVal row then
-             if unitDomValue dom then
-               -- 零参纯箭头 `() ->{} a` 与零参效应箭头共享 thunk 边界：统一标注为动作，
-               -- 让 Direct 的 `__direct` 双发射能消除循环里每轮构造/调用闭包的成本。
-               IrTyAction (renderTyFuel (fuel - 1) levels table defs dataTbl next0)
-             else
-               IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
            else if unitDomValue dom then
-             IrTyAction (renderTyFuel (fuel - 1) levels table defs dataTbl next0)
+             -- 零参箭头（含空行纯箭头）共享动作边界；行显式带入 IR 类型。
+             IrTyAction irRow (renderActionCodTy fuel levels table defs dataTbl (lvl + 1) next0)
+           else if irRowIsEmpty irRow then
+             IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
            else
-             IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (IrTyAction (renderTyFuel (fuel - 1) levels table defs dataTbl next0))
+             IrTyFun (renderPiTyFuel (fuel - 1) levels table defs dataTbl lvl dom) (IrTyAction irRow (renderActionCodTy fuel levels table defs dataTbl (lvl + 1) next0))
       _ => renderTyFuel fuel levels table defs dataTbl v
 
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
@@ -345,15 +483,13 @@ annotTyOfFuel fuel dflt env binders t =
               case annotTyOfFuel (fuel - 1) dflt env (mkIrBinderTyped tempAnnotBinderId name domTy :: binders) cod of
                 Nothing => Nothing
                 Just codTy =>
-                  if rowTermIsEmpty row then
-                    if isUnitDomTerm dom then
-                      Just (IrTyAction codTy)
-                    else
-                      Just (IrTyFun domTy codTy)
-                  else if isUnitDomTerm dom then
-                    Just (IrTyAction codTy)
-                  else
-                    Just (IrTyFun domTy (IrTyAction codTy))
+                  let irRow = renderIrRowTerm env.lwDefBodies row
+                  in if isUnitDomTerm dom then
+                       Just (IrTyAction irRow codTy)
+                     else if irRowIsEmpty irRow then
+                       Just (IrTyFun domTy codTy)
+                     else
+                       Just (IrTyFun domTy (IrTyAction irRow codTy))
       TMeta _ => dflt
       TType _ => dflt
       TLam _ _ _ _ _ => dflt
@@ -873,5 +1009,5 @@ tyNamesInto IrTyBoxed acc = acc
 tyNamesInto (IrTyArray a) acc = tyNamesInto a acc
 tyNamesInto (IrTyRef a) acc = tyNamesInto a acc
 tyNamesInto (IrTyFun d c) acc = tyNamesInto c (tyNamesInto d acc)
-tyNamesInto (IrTyAction a) acc = tyNamesInto a acc
+tyNamesInto (IrTyAction _ a) acc = tyNamesInto a acc
 tyNamesInto (IrTyData fam args) acc = foldlTyNames args (pushDep fam acc)

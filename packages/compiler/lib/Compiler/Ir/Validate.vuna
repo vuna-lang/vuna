@@ -173,6 +173,9 @@ checkDefArityVsSig d =
 
 irTyArrowArity : IrTy -> Int
 irTyArrowArity (IrTyFun _ cod) = 1 + irTyArrowArity cod
+-- `IrTyAction` 表示一个 Unit 箭头（零参箭头也统一为 TPi Unit），计入运行时形状的箭头数；
+-- 否则 `MutRef -> Unit -> (() ->{r} a)` 这类显式 Unit 参数定义的签名会被算少一个箭头。
+irTyArrowArity (IrTyAction _ cod) = 1 + irTyArrowArity cod
 irTyArrowArity _ = 0
 
 checkDefTy : List IrTyDecl -> String -> Maybe IrTy -> Check Int
@@ -340,7 +343,7 @@ checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyFun d c) =
   Compiler.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
-checkTyArityIn decls slots (IrTyAction a) = checkTyArityIn decls slots a
+checkTyArityIn decls slots (IrTyAction _ a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyData fam args) =
   case tyDeclArityOf decls fam of
     Just n =>
