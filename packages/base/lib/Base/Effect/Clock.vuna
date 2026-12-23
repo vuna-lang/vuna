@@ -23,7 +23,7 @@ clockSleepMicros us =
   in 0
 
 -- | entry 自动预装用：擦除 `clock` 类型行。
-runClockHost : {a : Type} -> ( () ->{clock | r} a ) ->{ | r} a
+export runClockHost : {a : Type} -> ( () ->{clock | r} a ) ->{ | r} a
 runClockHost comp = \_ => runMain comp
 
 -- | worker / 子计算用：关闭 `clock` 行。

@@ -6158,11 +6158,11 @@ strSubstTemplateFn d =
 -- ---------------------------------------------------------------
 -- 宿主结构化结果包装（过渡期）：旧运行时原语 + 状态槽 → HostResult / HostRead
 -- ---------------------------------------------------------------
-hostOutcomeResultFamily : String
-hostOutcomeResultFamily = "Base.Effect.HostOutcome.HostResult"
+hostOutcomeResultFamily : LangNames -> String
+hostOutcomeResultFamily ln = langItemValue ln LiHostOutcomeResultFamily
 
-hostOutcomeReadFamily : String
-hostOutcomeReadFamily = "Base.Effect.HostOutcome.HostRead"
+hostOutcomeReadFamily : LangNames -> String
+hostOutcomeReadFamily ln = langItemValue ln LiHostOutcomeReadFamily
 
 -- | 旧状态码 → HostResult 失败构造子名（闭合映射，和 Base 的构造函数表同源）。
 hostErrorCodeCtors : List (Int, String)
@@ -6207,21 +6207,21 @@ hostErrDefaultOf : List (Int, Int) -> Int
 hostErrDefaultOf [] = 0
 hostErrDefaultOf ((code, tag) :: rest) = if code == 9 then tag else hostErrDefaultOf rest
 
-hostOutcomeDescOf : List IrTyDecl -> Maybe NHostOutcomeDesc
-hostOutcomeDescOf fams =
-  case hostCtorTagInFam hostOutcomeResultFamily "HostOk" fams of
+hostOutcomeDescOf : LangNames -> List IrTyDecl -> Maybe NHostOutcomeDesc
+hostOutcomeDescOf ln fams =
+  case hostCtorTagInFam (hostOutcomeResultFamily ln) "HostOk" fams of
     Nothing => Nothing
     Just okTag =>
-      case hostErrTagsOf hostOutcomeResultFamily hostErrorCodeCtors fams of
+      case hostErrTagsOf (hostOutcomeResultFamily ln) hostErrorCodeCtors fams of
         Nothing => Nothing
         Just errTags =>
-          case hostCtorTagInFam hostOutcomeReadFamily "HostReadEof" fams of
+          case hostCtorTagInFam (hostOutcomeReadFamily ln) "HostReadEof" fams of
             Nothing => Nothing
             Just eofTag =>
-              case hostCtorTagInFam hostOutcomeReadFamily "HostReadTimeout" fams of
+              case hostCtorTagInFam (hostOutcomeReadFamily ln) "HostReadTimeout" fams of
                 Nothing => Nothing
                 Just timeoutTag =>
-                  case hostCtorTagInFam hostOutcomeReadFamily "HostReadData" fams of
+                  case hostCtorTagInFam (hostOutcomeReadFamily ln) "HostReadData" fams of
                     Nothing => Nothing
                     Just dataTag =>
                       Just (NHostOutcomeDesc okTag errTags (hostErrDefaultOf errTags) eofTag timeoutTag dataTag)
@@ -6414,9 +6414,9 @@ hostOutcomeStubs d =
     hostOutcomeStubFn "host_outcome_read_bytes" "host_read_bytes" NHShapeRead d
   ]
 
-nativeHostOutcomeFuncs : List IrTyDecl -> List NativeFunc
-nativeHostOutcomeFuncs fams =
-  case hostOutcomeDescOf fams of
+nativeHostOutcomeFuncs : LangNames -> List IrTyDecl -> List NativeFunc
+nativeHostOutcomeFuncs ln fams =
+  case hostOutcomeDescOf ln fams of
     Nothing => []
     Just d => hostOutcomeStubs d
 
@@ -6754,7 +6754,7 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                   -- 所有程序统一走 direct lowering；无法静态证明的 handler 形状在编译期明确拒绝，
                   -- 不再回退到其他执行机器。Direct 融合会新增 `__direct` 双发射，所以先做一次
                   -- 便宜的探测，再在融合后的定义上重跑；重跑若因形状变化失败，仍用探测结果。
-                  probeDetail = DirectEffect.lowerDetail seeds0 reachPre
+                  probeDetail = DirectEffect.lowerDetail ln seeds0 reachPre
                   _ = obsCountAt 2 "native.direct.defs" probeDetail.dlDirectCount
                   _ = obsCountAt 2 "native.direct.residual" probeDetail.dlResidualCount
                 in case probeDetail.dlResult of
@@ -6784,7 +6784,7 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                       -- direct 程序必须用融合后的可达集：`__direct` twin 只出现在 body 引用里，
                       -- 回到 `reachPre` 会把 twin 连同 bind 融合一起丢掉。
                       reachFused = reachableDefsByRefs (\_ => False) 0 seeds0 defs
-                      reLowered = DirectEffect.lowerFromSeeds seeds0 reachFused
+                      reLowered = DirectEffect.lowerFromSeeds ln seeds0 reachFused
                       ordered =
                         case reLowered of
                           Just lowered => lowered
@@ -6842,7 +6842,7 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                                         (progFuncs, statics0, cachedTexts, cachedRefs, cachedRuntimeLines, unitWrites) = q
                                         statics = dedupeClosures statics0
                                         bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
-                                        outcomeFuncs = nativeHostOutcomeFuncs unit.irUnitTyDecls
+                                        outcomeFuncs = nativeHostOutcomeFuncs ln unit.irUnitTyDecls
                                         rawFuncs = dedupeFuncs $ append outcomeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
                                         -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
                                         printerSeeds =

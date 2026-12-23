@@ -240,7 +240,7 @@ lowerGlobalRef env name =
       -- 省掉库函数调用与热循环里每次取值的 `try` 壳。
       Just (family, keepFlags) => OkC (IrCtor family name Nothing [])
       Nothing =>
-        case hostOutcomeBridgeIntrinsicOf name of
+        case hostOutcomeBridgeIntrinsicOf ln name of
           Just iname =>
             case findIntrinsic iname of
               Just i => lowerIntrinsicRef env i
@@ -254,7 +254,6 @@ lowerGlobalRef env name =
 -- 返回动作的内建包成 thunk λ；其余按值引用。
 intrinsicRowOf : LangNames -> BuiltinRow -> IrRow
 intrinsicRowOf _ (BRowVar r) = irRowOpen r
-intrinsicRowOf _ (BRowLabel g) = irRowSingle g
 intrinsicRowOf ln (BRowLang li) = irRowSingle (langItemValue ln li)
 
 -- 内建动作签名 → IR 行：纯动作为空行，带行动作取行引用，行多态原语保留开尾。
@@ -1949,7 +1948,6 @@ ivarBound env (IFunEff row a b) = ivarBoundRow env row && ivarBound env a && iva
 
 ivarBoundRow : List String -> BuiltinRow -> Bool
 ivarBoundRow env (BRowVar n) = memName n env
-ivarBoundRow env (BRowLabel _) = True
 ivarBoundRow env (BRowLang _) = True
 
 intrinsicWithUnboundIvar : List Intrinsic -> List String

@@ -22,7 +22,7 @@ export consoleEprint : String ->{console} Int
 consoleEprint s = runMain (@vuna@prim_eff_eprint s)
 
 -- | 关闭 `console` 行：能力由隐藏宿主原语直接执行，这里只擦除类型行。
-runConsoleHost : {a : Type} -> ( () ->{console | r} a ) ->{ | r} a
+export runConsoleHost : {a : Type} -> ( () ->{console | r} a ) ->{ | r} a
 runConsoleHost comp = \_ => runMain comp
 
 -- | worker / 子计算用：关闭 `console` 行。

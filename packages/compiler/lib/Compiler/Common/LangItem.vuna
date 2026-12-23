@@ -20,6 +20,7 @@ export data LangItem(..) : Type where
   LiActionPerformEffectTaggedName : LangItem
   LiActionHandleEffectName : LangItem
   LiActionHandleEffectTaggedName : LangItem
+  LiActionHandleEffectRawName : LangItem
   LiActionTaggedName : LangItem
   LiActionSigFnName : LangItem
   LiActionMainRunName : LangItem
@@ -69,8 +70,6 @@ export data LangItem(..) : Type where
   LiOrdClassName : LangItem
   LiNumClassName : LangItem
   LiShowClassName : LangItem
-  LiNumAddName : LangItem
-  LiNumSubName : LangItem
   LiNumPlusName : LangItem
   LiNumMinusName : LangItem
   LiDispatchIdIntrinsicName : LangItem
@@ -83,6 +82,56 @@ export data LangItem(..) : Type where
   LiMaybeJustCtor : LangItem
   LiMaybeNothingCtor : LangItem
   LiMonadBindName : LangItem
+  LiEffectConsoleTag : LangItem
+  LiEffectConsoleHost : LangItem
+  LiEffectConsoleAlias : LangItem
+  LiEffectFsTag : LangItem
+  LiEffectFsHost : LangItem
+  LiEffectFsErrorHost : LangItem
+  LiEffectFsAlias : LangItem
+  LiEffectClockTag : LangItem
+  LiEffectClockHost : LangItem
+  LiEffectClockAlias : LangItem
+  LiEffectEnvTag : LangItem
+  LiEffectEnvHost : LangItem
+  LiEffectEnvAlias : LangItem
+  LiEffectProcessTag : LangItem
+  LiEffectProcessHost : LangItem
+  LiEffectProcessErrorHost : LangItem
+  LiEffectProcessAlias : LangItem
+  LiEffectStdinTag : LangItem
+  LiEffectStdinHost : LangItem
+  LiEffectStdinAlias : LangItem
+  LiEffectTtyTag : LangItem
+  LiEffectTtyHost : LangItem
+  LiEffectTtyAlias : LangItem
+  LiHostOutcomeResultFamily : LangItem
+  LiHostOutcomeReadFamily : LangItem
+  LiHostOutcomeHostReadFileOutcome : LangItem
+  LiHostOutcomeHostReadFileRangeOutcome : LangItem
+  LiHostOutcomeHostWriteFileOutcome : LangItem
+  LiHostOutcomeHostWriteFileAtomicOutcome : LangItem
+  LiHostOutcomeHostReadDirOutcome : LangItem
+  LiHostOutcomeHostIsDirectoryOutcome : LangItem
+  LiHostOutcomeHostMakeDirOutcome : LangItem
+  LiHostOutcomeHostRemoveFileOutcome : LangItem
+  LiHostOutcomeHostRemoveTreeOutcome : LangItem
+  LiHostOutcomeHostRenameOutcome : LangItem
+  LiHostOutcomeHostSymlinkOutcome : LangItem
+  LiHostOutcomeHostMakeDirExclusiveOutcome : LangItem
+  LiHostOutcomeHostFileMtimeOutcome : LangItem
+  LiHostOutcomeHostFileSizeOutcome : LangItem
+  LiHostOutcomeHostRunInOutcome : LangItem
+  LiHostOutcomeHostSpawnOutcome : LangItem
+  LiHostOutcomeHostWaitOutcome : LangItem
+  LiHostOutcomeHostSpawnPipedOutcome : LangItem
+  LiHostOutcomeHostSpawnPtyOutcome : LangItem
+  LiHostOutcomeHostChildWriteOutcome : LangItem
+  LiHostOutcomeHostChildReadOutcome : LangItem
+  LiHostOutcomeHostChildCloseOutcome : LangItem
+  LiHostOutcomeHostChildResizeOutcome : LangItem
+  LiHostOutcomeHostReadLineOutcome : LangItem
+  LiHostOutcomeHostReadBytesOutcome : LangItem
 deriving (Enumerate)
 
 -- | 契约项在公开导出表里的查询方式。
@@ -117,6 +166,7 @@ contractSpec LiActionPerformEffectName = ContractSpec "Base.Effect.Kernel" "" "p
 contractSpec LiActionPerformEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "performEffectTagged" CkVal
 contractSpec LiActionHandleEffectName = ContractSpec "Base.Effect.Kernel" "" "handleEffect" CkVal
 contractSpec LiActionHandleEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "handleEffectTagged" CkVal
+contractSpec LiActionHandleEffectRawName = ContractSpec "Base.Effect.Kernel" "" "handleEffectRaw" CkVal
 contractSpec LiActionTaggedName = ContractSpec "Base.Effect.Kernel" "" "EffTagged" CkType
 contractSpec LiActionSigFnName = ContractSpec "Base.Effect.Kernel" "" "sigFn" CkVal
 contractSpec LiActionMainRunName = ContractSpec "" "" "Prelude.runMain" CkFixed
@@ -166,8 +216,6 @@ contractSpec LiEqClassName = ContractSpec "Prelude" "" "Eq" CkType
 contractSpec LiOrdClassName = ContractSpec "Prelude" "" "Ord" CkType
 contractSpec LiNumClassName = ContractSpec "Prelude" "" "Num" CkType
 contractSpec LiShowClassName = ContractSpec "Prelude" "" "Show" CkType
-contractSpec LiNumAddName = ContractSpec "Prelude" "Num" "add" CkVal
-contractSpec LiNumSubName = ContractSpec "Prelude" "Num" "sub" CkVal
 contractSpec LiNumPlusName = ContractSpec "Prelude" "Num" "+" CkCtor
 contractSpec LiNumMinusName = ContractSpec "Prelude" "Num" "-" CkCtor
 contractSpec LiDispatchIdIntrinsicName = ContractSpec "" "" "effectId" CkFixed
@@ -180,84 +228,56 @@ contractSpec LiEnumerateClassName = ContractSpec "Base.Class.Enumerate" "" "Enum
 contractSpec LiMaybeJustCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Just" CkCtor
 contractSpec LiMaybeNothingCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Nothing" CkCtor
 contractSpec LiMonadBindName = ContractSpec "Prelude" "Monad" ">>=" CkCtor
-
--- | 旧单文件库时代的 canonical 文本：仅在公开模块/项缺失时作回退（过渡期），
--- 公开模块存在且导出项存在时绝不使用它。
-export legacyLangText : LangItem -> String
-legacyLangText LiArrayTypeName = "Prelude.Array"
-legacyLangText LiLinFunTypeName = "Prelude.LinFun"
-legacyLangText LiUnitTypeName = "Prelude.Unit"
-legacyLangText LiUnitCtorName = "Prelude.Unit.MkUnit"
-legacyLangText LiVecTypeName = "Prelude.Vec"
-legacyLangText LiVecGetName = "Base.Data.Vec.get"
-legacyLangText LiVecFlatMarkerName = "Prelude._VecFlatMarker"
-legacyLangText LiActionPerformEffectName = "Base.Effect.Kernel.performEffect"
-legacyLangText LiActionPerformEffectTaggedName = "Base.Effect.Kernel.performEffectTagged"
-legacyLangText LiActionHandleEffectName = "Base.Effect.Kernel.handleEffect"
-legacyLangText LiActionHandleEffectTaggedName = "Base.Effect.Kernel.handleEffectTagged"
-legacyLangText LiActionTaggedName = "Base.Effect.Kernel.EffTagged"
-legacyLangText LiActionSigFnName = "Base.Effect.Kernel.sigFn"
-legacyLangText LiActionMainRunName = "Prelude.runMain"
-legacyLangText LiAssertIntrinsicName = "assert"
-legacyLangText LiTodoIntrinsicName = "todo"
-legacyLangText LiActionRowFamilyName = "Prelude.Row"
-legacyLangText LiActionRowNilCtor = "Prelude.Row.Nil"
-legacyLangText LiActionRowConsCtor = "Prelude.Row.::"
-legacyLangText LiActionRowRestrictName = "Prelude.rowRestrict"
-legacyLangText LiActionRowExtendName = "Prelude.rowExtend"
-legacyLangText LiActionLabelName = "Prelude.EffLabel"
-legacyLangText LiActionHostOpName = "Prelude.HostOp"
-legacyLangText LiFieldTypeName = "Prelude.Field"
-legacyLangText LiStructTypeName = "Prelude.Struct"
-legacyLangText LiSigmaTypeName = "Prelude.Sigma"
-legacyLangText LiSigmaCtorName = "Prelude.Sigma.MkSigma"
-legacyLangText LiSigmaFstName = "Prelude.fst"
-legacyLangText LiSigmaSndName = "Prelude.snd"
-legacyLangText LiMutOpName = "Base.Effect.MutOp.MutOp"
-legacyLangText LiIntTypeName = "Prelude.Int"
-legacyLangText LiStrTypeName = "Prelude.String"
-legacyLangText LiFloatTypeName = "Prelude.Float"
-legacyLangText LiBoolTypeName = "Prelude.Bool"
-legacyLangText LiBoolTrueCtor = "Prelude.Bool.True"
-legacyLangText LiBoolFalseCtor = "Prelude.Bool.False"
-legacyLangText LiNatTypeName = "Prelude.Nat"
-legacyLangText LiNatZeroCtor = "Prelude.Nat.Zero"
-legacyLangText LiNatSuccCtor = "Prelude.Nat.Succ"
-legacyLangText LiFinTypeName = "Prelude.Fin"
-legacyLangText LiFinZeroCtor = "Prelude.Fin.FZero"
-legacyLangText LiFinSuccCtor = "Prelude.Fin.FSucc"
-legacyLangText LiFinToNatName = "Prelude.finToNat"
-legacyLangText LiFinOfNatSuccName = "Base.Data.Vec.finOfNatSucc"
-legacyLangText LiListFamilyName = "Prelude.List"
-legacyLangText LiListNilCtor = "Prelude.List.Nil"
-legacyLangText LiListConsCtor = "Prelude.List.::"
-legacyLangText LiInterpTypeName = "Prelude.Interp"
-legacyLangText LiInterpMethodName = "Prelude.interp"
-legacyLangText LiFromStringTypeName = "Prelude.FromString"
-legacyLangText LiFromStringMethodName = "Prelude.fromString"
-legacyLangText LiFromIntTypeName = "Prelude.FromInt"
-legacyLangText LiFromIntMethodName = "Prelude.fromInt"
-legacyLangText LiFromFloatTypeName = "Prelude.FromFloat"
-legacyLangText LiFromFloatMethodName = "Prelude.fromFloat"
-legacyLangText LiOrderingTypeName = "Prelude.Ordering"
-legacyLangText LiEqClassName = "Prelude.Eq"
-legacyLangText LiOrdClassName = "Prelude.Ord"
-legacyLangText LiNumClassName = "Prelude.Num"
-legacyLangText LiShowClassName = "Prelude.Show"
-legacyLangText LiNumAddName = "Prelude.add"
-legacyLangText LiNumSubName = "Prelude.sub"
-legacyLangText LiNumPlusName = "Prelude.+"
-legacyLangText LiNumMinusName = "Prelude.-"
-legacyLangText LiDispatchIdIntrinsicName = "effectId"
-legacyLangText LiFloatRenderName = "Base.Data.Float.floatRender"
-legacyLangText LiFloatSqrtName = "Base.Data.Float.sqrt"
-legacyLangText LiFloatAbsName = "Base.Data.Float.abs"
-legacyLangText LiFloatIntToFloatName = "Base.Data.Float.intToFloat"
-legacyLangText LiHashableClassName = "Base.Class.Hashable.Hashable"
-legacyLangText LiEnumerateClassName = "Base.Class.Enumerate.Enumerate"
-legacyLangText LiMaybeJustCtor = "Base.Data.Maybe.Maybe.Just"
-legacyLangText LiMaybeNothingCtor = "Base.Data.Maybe.Maybe.Nothing"
-legacyLangText LiMonadBindName = "Prelude.>>="
+contractSpec LiEffectConsoleTag = ContractSpec "Base.Effect.Console" "" "ConsoleOp" CkType
+contractSpec LiEffectConsoleHost = ContractSpec "Base.Effect.Console" "" "runConsoleHost" CkVal
+contractSpec LiEffectConsoleAlias = ContractSpec "Base.Effect.Console" "" "console" CkType
+contractSpec LiEffectFsTag = ContractSpec "Base.Effect.Fs" "" "FsOp" CkType
+contractSpec LiEffectFsHost = ContractSpec "Base.Effect.Fs" "" "runFsHost" CkVal
+contractSpec LiEffectFsErrorHost = ContractSpec "Base.Effect.Fs" "" "runFsErrorHost" CkVal
+contractSpec LiEffectFsAlias = ContractSpec "Base.Effect.Fs" "" "fs" CkType
+contractSpec LiEffectClockTag = ContractSpec "Base.Effect.Clock" "" "ClockOp" CkType
+contractSpec LiEffectClockHost = ContractSpec "Base.Effect.Clock" "" "runClockHost" CkVal
+contractSpec LiEffectClockAlias = ContractSpec "Base.Effect.Clock" "" "clock" CkType
+contractSpec LiEffectEnvTag = ContractSpec "Base.Effect.Env" "" "EnvOp" CkType
+contractSpec LiEffectEnvHost = ContractSpec "Base.Effect.Env" "" "runEnvHost" CkVal
+contractSpec LiEffectEnvAlias = ContractSpec "Base.Effect.Env" "" "env" CkType
+contractSpec LiEffectProcessTag = ContractSpec "Base.Effect.Process" "" "ProcessOp" CkType
+contractSpec LiEffectProcessHost = ContractSpec "Base.Effect.Process" "" "runProcessHost" CkVal
+contractSpec LiEffectProcessErrorHost = ContractSpec "Base.Effect.Process" "" "runProcessErrorHost" CkVal
+contractSpec LiEffectProcessAlias = ContractSpec "Base.Effect.Process" "" "process" CkType
+contractSpec LiEffectStdinTag = ContractSpec "Base.Effect.Stdin" "" "StdinOp" CkType
+contractSpec LiEffectStdinHost = ContractSpec "Base.Effect.Stdin" "" "runStdinHost" CkVal
+contractSpec LiEffectStdinAlias = ContractSpec "Base.Effect.Stdin" "" "stdin" CkType
+contractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "TtyOp" CkType
+contractSpec LiEffectTtyHost = ContractSpec "Base.Effect.Tty" "" "runTtyHost" CkVal
+contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
+contractSpec LiHostOutcomeResultFamily = ContractSpec "Base.Effect.HostOutcome" "" "HostResult" CkType
+contractSpec LiHostOutcomeReadFamily = ContractSpec "Base.Effect.HostOutcome" "" "HostRead" CkType
+contractSpec LiHostOutcomeHostReadFileOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadFileOutcome" CkVal
+contractSpec LiHostOutcomeHostReadFileRangeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadFileRangeOutcome" CkVal
+contractSpec LiHostOutcomeHostWriteFileOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostWriteFileOutcome" CkVal
+contractSpec LiHostOutcomeHostWriteFileAtomicOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostWriteFileAtomicOutcome" CkVal
+contractSpec LiHostOutcomeHostReadDirOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadDirOutcome" CkVal
+contractSpec LiHostOutcomeHostIsDirectoryOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostIsDirectoryOutcome" CkVal
+contractSpec LiHostOutcomeHostMakeDirOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostMakeDirOutcome" CkVal
+contractSpec LiHostOutcomeHostRemoveFileOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostRemoveFileOutcome" CkVal
+contractSpec LiHostOutcomeHostRemoveTreeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostRemoveTreeOutcome" CkVal
+contractSpec LiHostOutcomeHostRenameOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostRenameOutcome" CkVal
+contractSpec LiHostOutcomeHostSymlinkOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostSymlinkOutcome" CkVal
+contractSpec LiHostOutcomeHostMakeDirExclusiveOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostMakeDirExclusiveOutcome" CkVal
+contractSpec LiHostOutcomeHostFileMtimeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostFileMtimeOutcome" CkVal
+contractSpec LiHostOutcomeHostFileSizeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostFileSizeOutcome" CkVal
+contractSpec LiHostOutcomeHostRunInOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostRunInOutcome" CkVal
+contractSpec LiHostOutcomeHostSpawnOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostSpawnOutcome" CkVal
+contractSpec LiHostOutcomeHostWaitOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostWaitOutcome" CkVal
+contractSpec LiHostOutcomeHostSpawnPipedOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostSpawnPipedOutcome" CkVal
+contractSpec LiHostOutcomeHostSpawnPtyOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostSpawnPtyOutcome" CkVal
+contractSpec LiHostOutcomeHostChildWriteOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostChildWriteOutcome" CkVal
+contractSpec LiHostOutcomeHostChildReadOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostChildReadOutcome" CkVal
+contractSpec LiHostOutcomeHostChildCloseOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostChildCloseOutcome" CkVal
+contractSpec LiHostOutcomeHostChildResizeOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostChildResizeOutcome" CkVal
+contractSpec LiHostOutcomeHostReadLineOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadLineOutcome" CkVal
+contractSpec LiHostOutcomeHostReadBytesOutcome = ContractSpec "Base.Effect.HostOutcome" "" "hostReadBytesOutcome" CkVal
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
 export record LangNames(..) where
@@ -272,6 +292,7 @@ export record LangNames(..) where
   lnActionPerformEffectTaggedName : String
   lnActionHandleEffectName : String
   lnActionHandleEffectTaggedName : String
+  lnActionHandleEffectRawName : String
   lnActionTaggedName : String
   lnActionSigFnName : String
   lnActionMainRunName : String
@@ -321,8 +342,6 @@ export record LangNames(..) where
   lnOrdClassName : String
   lnNumClassName : String
   lnShowClassName : String
-  lnNumAddName : String
-  lnNumSubName : String
   lnNumPlusName : String
   lnNumMinusName : String
   lnDispatchIdIntrinsicName : String
@@ -335,6 +354,56 @@ export record LangNames(..) where
   lnMaybeJustCtor : String
   lnMaybeNothingCtor : String
   lnMonadBindName : String
+  lnEffectConsoleTag : String
+  lnEffectConsoleHost : String
+  lnEffectConsoleAlias : String
+  lnEffectFsTag : String
+  lnEffectFsHost : String
+  lnEffectFsErrorHost : String
+  lnEffectFsAlias : String
+  lnEffectClockTag : String
+  lnEffectClockHost : String
+  lnEffectClockAlias : String
+  lnEffectEnvTag : String
+  lnEffectEnvHost : String
+  lnEffectEnvAlias : String
+  lnEffectProcessTag : String
+  lnEffectProcessHost : String
+  lnEffectProcessErrorHost : String
+  lnEffectProcessAlias : String
+  lnEffectStdinTag : String
+  lnEffectStdinHost : String
+  lnEffectStdinAlias : String
+  lnEffectTtyTag : String
+  lnEffectTtyHost : String
+  lnEffectTtyAlias : String
+  lnHostOutcomeResultFamily : String
+  lnHostOutcomeReadFamily : String
+  lnHostOutcomeHostReadFileOutcome : String
+  lnHostOutcomeHostReadFileRangeOutcome : String
+  lnHostOutcomeHostWriteFileOutcome : String
+  lnHostOutcomeHostWriteFileAtomicOutcome : String
+  lnHostOutcomeHostReadDirOutcome : String
+  lnHostOutcomeHostIsDirectoryOutcome : String
+  lnHostOutcomeHostMakeDirOutcome : String
+  lnHostOutcomeHostRemoveFileOutcome : String
+  lnHostOutcomeHostRemoveTreeOutcome : String
+  lnHostOutcomeHostRenameOutcome : String
+  lnHostOutcomeHostSymlinkOutcome : String
+  lnHostOutcomeHostMakeDirExclusiveOutcome : String
+  lnHostOutcomeHostFileMtimeOutcome : String
+  lnHostOutcomeHostFileSizeOutcome : String
+  lnHostOutcomeHostRunInOutcome : String
+  lnHostOutcomeHostSpawnOutcome : String
+  lnHostOutcomeHostWaitOutcome : String
+  lnHostOutcomeHostSpawnPipedOutcome : String
+  lnHostOutcomeHostSpawnPtyOutcome : String
+  lnHostOutcomeHostChildWriteOutcome : String
+  lnHostOutcomeHostChildReadOutcome : String
+  lnHostOutcomeHostChildCloseOutcome : String
+  lnHostOutcomeHostChildResizeOutcome : String
+  lnHostOutcomeHostReadLineOutcome : String
+  lnHostOutcomeHostReadBytesOutcome : String
 
 -- | LangItem → 已解析的 canonical 名字（穷尽匹配）。
 export langItemValue : LangNames -> LangItem -> String
@@ -349,6 +418,7 @@ langItemValue ln LiActionPerformEffectName = lnActionPerformEffectName ln
 langItemValue ln LiActionPerformEffectTaggedName = lnActionPerformEffectTaggedName ln
 langItemValue ln LiActionHandleEffectName = lnActionHandleEffectName ln
 langItemValue ln LiActionHandleEffectTaggedName = lnActionHandleEffectTaggedName ln
+langItemValue ln LiActionHandleEffectRawName = lnActionHandleEffectRawName ln
 langItemValue ln LiActionTaggedName = lnActionTaggedName ln
 langItemValue ln LiActionSigFnName = lnActionSigFnName ln
 langItemValue ln LiActionMainRunName = lnActionMainRunName ln
@@ -398,8 +468,6 @@ langItemValue ln LiEqClassName = lnEqClassName ln
 langItemValue ln LiOrdClassName = lnOrdClassName ln
 langItemValue ln LiNumClassName = lnNumClassName ln
 langItemValue ln LiShowClassName = lnShowClassName ln
-langItemValue ln LiNumAddName = lnNumAddName ln
-langItemValue ln LiNumSubName = lnNumSubName ln
 langItemValue ln LiNumPlusName = lnNumPlusName ln
 langItemValue ln LiNumMinusName = lnNumMinusName ln
 langItemValue ln LiDispatchIdIntrinsicName = lnDispatchIdIntrinsicName ln
@@ -412,84 +480,183 @@ langItemValue ln LiEnumerateClassName = lnEnumerateClassName ln
 langItemValue ln LiMaybeJustCtor = lnMaybeJustCtor ln
 langItemValue ln LiMaybeNothingCtor = lnMaybeNothingCtor ln
 langItemValue ln LiMonadBindName = lnMonadBindName ln
+langItemValue ln LiEffectConsoleTag = lnEffectConsoleTag ln
+langItemValue ln LiEffectConsoleHost = lnEffectConsoleHost ln
+langItemValue ln LiEffectConsoleAlias = lnEffectConsoleAlias ln
+langItemValue ln LiEffectFsTag = lnEffectFsTag ln
+langItemValue ln LiEffectFsHost = lnEffectFsHost ln
+langItemValue ln LiEffectFsErrorHost = lnEffectFsErrorHost ln
+langItemValue ln LiEffectFsAlias = lnEffectFsAlias ln
+langItemValue ln LiEffectClockTag = lnEffectClockTag ln
+langItemValue ln LiEffectClockHost = lnEffectClockHost ln
+langItemValue ln LiEffectClockAlias = lnEffectClockAlias ln
+langItemValue ln LiEffectEnvTag = lnEffectEnvTag ln
+langItemValue ln LiEffectEnvHost = lnEffectEnvHost ln
+langItemValue ln LiEffectEnvAlias = lnEffectEnvAlias ln
+langItemValue ln LiEffectProcessTag = lnEffectProcessTag ln
+langItemValue ln LiEffectProcessHost = lnEffectProcessHost ln
+langItemValue ln LiEffectProcessErrorHost = lnEffectProcessErrorHost ln
+langItemValue ln LiEffectProcessAlias = lnEffectProcessAlias ln
+langItemValue ln LiEffectStdinTag = lnEffectStdinTag ln
+langItemValue ln LiEffectStdinHost = lnEffectStdinHost ln
+langItemValue ln LiEffectStdinAlias = lnEffectStdinAlias ln
+langItemValue ln LiEffectTtyTag = lnEffectTtyTag ln
+langItemValue ln LiEffectTtyHost = lnEffectTtyHost ln
+langItemValue ln LiEffectTtyAlias = lnEffectTtyAlias ln
+langItemValue ln LiHostOutcomeResultFamily = lnHostOutcomeResultFamily ln
+langItemValue ln LiHostOutcomeReadFamily = lnHostOutcomeReadFamily ln
+langItemValue ln LiHostOutcomeHostReadFileOutcome = lnHostOutcomeHostReadFileOutcome ln
+langItemValue ln LiHostOutcomeHostReadFileRangeOutcome = lnHostOutcomeHostReadFileRangeOutcome ln
+langItemValue ln LiHostOutcomeHostWriteFileOutcome = lnHostOutcomeHostWriteFileOutcome ln
+langItemValue ln LiHostOutcomeHostWriteFileAtomicOutcome = lnHostOutcomeHostWriteFileAtomicOutcome ln
+langItemValue ln LiHostOutcomeHostReadDirOutcome = lnHostOutcomeHostReadDirOutcome ln
+langItemValue ln LiHostOutcomeHostIsDirectoryOutcome = lnHostOutcomeHostIsDirectoryOutcome ln
+langItemValue ln LiHostOutcomeHostMakeDirOutcome = lnHostOutcomeHostMakeDirOutcome ln
+langItemValue ln LiHostOutcomeHostRemoveFileOutcome = lnHostOutcomeHostRemoveFileOutcome ln
+langItemValue ln LiHostOutcomeHostRemoveTreeOutcome = lnHostOutcomeHostRemoveTreeOutcome ln
+langItemValue ln LiHostOutcomeHostRenameOutcome = lnHostOutcomeHostRenameOutcome ln
+langItemValue ln LiHostOutcomeHostSymlinkOutcome = lnHostOutcomeHostSymlinkOutcome ln
+langItemValue ln LiHostOutcomeHostMakeDirExclusiveOutcome = lnHostOutcomeHostMakeDirExclusiveOutcome ln
+langItemValue ln LiHostOutcomeHostFileMtimeOutcome = lnHostOutcomeHostFileMtimeOutcome ln
+langItemValue ln LiHostOutcomeHostFileSizeOutcome = lnHostOutcomeHostFileSizeOutcome ln
+langItemValue ln LiHostOutcomeHostRunInOutcome = lnHostOutcomeHostRunInOutcome ln
+langItemValue ln LiHostOutcomeHostSpawnOutcome = lnHostOutcomeHostSpawnOutcome ln
+langItemValue ln LiHostOutcomeHostWaitOutcome = lnHostOutcomeHostWaitOutcome ln
+langItemValue ln LiHostOutcomeHostSpawnPipedOutcome = lnHostOutcomeHostSpawnPipedOutcome ln
+langItemValue ln LiHostOutcomeHostSpawnPtyOutcome = lnHostOutcomeHostSpawnPtyOutcome ln
+langItemValue ln LiHostOutcomeHostChildWriteOutcome = lnHostOutcomeHostChildWriteOutcome ln
+langItemValue ln LiHostOutcomeHostChildReadOutcome = lnHostOutcomeHostChildReadOutcome ln
+langItemValue ln LiHostOutcomeHostChildCloseOutcome = lnHostOutcomeHostChildCloseOutcome ln
+langItemValue ln LiHostOutcomeHostChildResizeOutcome = lnHostOutcomeHostChildResizeOutcome ln
+langItemValue ln LiHostOutcomeHostReadLineOutcome = lnHostOutcomeHostReadLineOutcome ln
+langItemValue ln LiHostOutcomeHostReadBytesOutcome = lnHostOutcomeHostReadBytesOutcome ln
 
--- | 旧回退表：公开模块/契约项缺失时保持旧行为（单文件库可用；拆分后的库能解析到真实 target）。
-export fallbackLangNames : LangNames
-fallbackLangNames =
+-- | 仅用于展示/诊断时 quote 的中性名字表：不做任何库级名字归约。
+export neutralLangNames : LangNames
+neutralLangNames =
   LangNames
     {
-      lnArrayTypeName = legacyLangText LiArrayTypeName,
-      lnLinFunTypeName = legacyLangText LiLinFunTypeName,
-      lnUnitTypeName = legacyLangText LiUnitTypeName,
-      lnUnitCtorName = legacyLangText LiUnitCtorName,
-      lnVecTypeName = legacyLangText LiVecTypeName,
-      lnVecGetName = legacyLangText LiVecGetName,
-      lnVecFlatMarkerName = legacyLangText LiVecFlatMarkerName,
-      lnActionPerformEffectName = legacyLangText LiActionPerformEffectName,
-      lnActionPerformEffectTaggedName = legacyLangText LiActionPerformEffectTaggedName,
-      lnActionHandleEffectName = legacyLangText LiActionHandleEffectName,
-      lnActionHandleEffectTaggedName = legacyLangText LiActionHandleEffectTaggedName,
-      lnActionTaggedName = legacyLangText LiActionTaggedName,
-      lnActionSigFnName = legacyLangText LiActionSigFnName,
-      lnActionMainRunName = legacyLangText LiActionMainRunName,
-      lnAssertIntrinsicName = legacyLangText LiAssertIntrinsicName,
-      lnTodoIntrinsicName = legacyLangText LiTodoIntrinsicName,
-      lnActionRowFamilyName = legacyLangText LiActionRowFamilyName,
-      lnActionRowNilCtor = legacyLangText LiActionRowNilCtor,
-      lnActionRowConsCtor = legacyLangText LiActionRowConsCtor,
-      lnActionRowRestrictName = legacyLangText LiActionRowRestrictName,
-      lnActionRowExtendName = legacyLangText LiActionRowExtendName,
-      lnActionLabelName = legacyLangText LiActionLabelName,
-      lnActionHostOpName = legacyLangText LiActionHostOpName,
-      lnFieldTypeName = legacyLangText LiFieldTypeName,
-      lnStructTypeName = legacyLangText LiStructTypeName,
-      lnSigmaTypeName = legacyLangText LiSigmaTypeName,
-      lnSigmaCtorName = legacyLangText LiSigmaCtorName,
-      lnSigmaFstName = legacyLangText LiSigmaFstName,
-      lnSigmaSndName = legacyLangText LiSigmaSndName,
-      lnMutOpName = legacyLangText LiMutOpName,
-      lnIntTypeName = legacyLangText LiIntTypeName,
-      lnStrTypeName = legacyLangText LiStrTypeName,
-      lnFloatTypeName = legacyLangText LiFloatTypeName,
-      lnBoolTypeName = legacyLangText LiBoolTypeName,
-      lnBoolTrueCtor = legacyLangText LiBoolTrueCtor,
-      lnBoolFalseCtor = legacyLangText LiBoolFalseCtor,
-      lnNatTypeName = legacyLangText LiNatTypeName,
-      lnNatZeroCtor = legacyLangText LiNatZeroCtor,
-      lnNatSuccCtor = legacyLangText LiNatSuccCtor,
-      lnFinTypeName = legacyLangText LiFinTypeName,
-      lnFinZeroCtor = legacyLangText LiFinZeroCtor,
-      lnFinSuccCtor = legacyLangText LiFinSuccCtor,
-      lnFinToNatName = legacyLangText LiFinToNatName,
-      lnFinOfNatSuccName = legacyLangText LiFinOfNatSuccName,
-      lnListFamilyName = legacyLangText LiListFamilyName,
-      lnListNilCtor = legacyLangText LiListNilCtor,
-      lnListConsCtor = legacyLangText LiListConsCtor,
-      lnInterpTypeName = legacyLangText LiInterpTypeName,
-      lnInterpMethodName = legacyLangText LiInterpMethodName,
-      lnFromStringTypeName = legacyLangText LiFromStringTypeName,
-      lnFromStringMethodName = legacyLangText LiFromStringMethodName,
-      lnFromIntTypeName = legacyLangText LiFromIntTypeName,
-      lnFromIntMethodName = legacyLangText LiFromIntMethodName,
-      lnFromFloatTypeName = legacyLangText LiFromFloatTypeName,
-      lnFromFloatMethodName = legacyLangText LiFromFloatMethodName,
-      lnOrderingTypeName = legacyLangText LiOrderingTypeName,
-      lnEqClassName = legacyLangText LiEqClassName,
-      lnOrdClassName = legacyLangText LiOrdClassName,
-      lnNumClassName = legacyLangText LiNumClassName,
-      lnShowClassName = legacyLangText LiShowClassName,
-      lnNumAddName = legacyLangText LiNumAddName,
-      lnNumSubName = legacyLangText LiNumSubName,
-      lnNumPlusName = legacyLangText LiNumPlusName,
-      lnNumMinusName = legacyLangText LiNumMinusName,
-      lnDispatchIdIntrinsicName = legacyLangText LiDispatchIdIntrinsicName,
-      lnFloatRenderName = legacyLangText LiFloatRenderName,
-      lnFloatSqrtName = legacyLangText LiFloatSqrtName,
-      lnFloatAbsName = legacyLangText LiFloatAbsName,
-      lnFloatIntToFloatName = legacyLangText LiFloatIntToFloatName,
-      lnHashableClassName = legacyLangText LiHashableClassName,
-      lnEnumerateClassName = legacyLangText LiEnumerateClassName,
-      lnMaybeJustCtor = legacyLangText LiMaybeJustCtor,
-      lnMaybeNothingCtor = legacyLangText LiMaybeNothingCtor,
-      lnMonadBindName = legacyLangText LiMonadBindName
+      lnArrayTypeName = "",
+      lnLinFunTypeName = "",
+      lnUnitTypeName = "",
+      lnUnitCtorName = "",
+      lnVecTypeName = "",
+      lnVecGetName = "",
+      lnVecFlatMarkerName = "",
+      lnActionPerformEffectName = "",
+      lnActionPerformEffectTaggedName = "",
+      lnActionHandleEffectName = "",
+      lnActionHandleEffectTaggedName = "",
+      lnActionHandleEffectRawName = "",
+      lnActionTaggedName = "",
+      lnActionSigFnName = "",
+      lnActionMainRunName = "",
+      lnAssertIntrinsicName = "",
+      lnTodoIntrinsicName = "",
+      lnActionRowFamilyName = "",
+      lnActionRowNilCtor = "",
+      lnActionRowConsCtor = "",
+      lnActionRowRestrictName = "",
+      lnActionRowExtendName = "",
+      lnActionLabelName = "",
+      lnActionHostOpName = "",
+      lnFieldTypeName = "",
+      lnStructTypeName = "",
+      lnSigmaTypeName = "",
+      lnSigmaCtorName = "",
+      lnSigmaFstName = "",
+      lnSigmaSndName = "",
+      lnMutOpName = "",
+      lnIntTypeName = "",
+      lnStrTypeName = "",
+      lnFloatTypeName = "",
+      lnBoolTypeName = "",
+      lnBoolTrueCtor = "",
+      lnBoolFalseCtor = "",
+      lnNatTypeName = "",
+      lnNatZeroCtor = "",
+      lnNatSuccCtor = "",
+      lnFinTypeName = "",
+      lnFinZeroCtor = "",
+      lnFinSuccCtor = "",
+      lnFinToNatName = "",
+      lnFinOfNatSuccName = "",
+      lnListFamilyName = "",
+      lnListNilCtor = "",
+      lnListConsCtor = "",
+      lnInterpTypeName = "",
+      lnInterpMethodName = "",
+      lnFromStringTypeName = "",
+      lnFromStringMethodName = "",
+      lnFromIntTypeName = "",
+      lnFromIntMethodName = "",
+      lnFromFloatTypeName = "",
+      lnFromFloatMethodName = "",
+      lnOrderingTypeName = "",
+      lnEqClassName = "",
+      lnOrdClassName = "",
+      lnNumClassName = "",
+      lnShowClassName = "",
+      lnNumPlusName = "",
+      lnNumMinusName = "",
+      lnDispatchIdIntrinsicName = "",
+      lnFloatRenderName = "",
+      lnFloatSqrtName = "",
+      lnFloatAbsName = "",
+      lnFloatIntToFloatName = "",
+      lnHashableClassName = "",
+      lnEnumerateClassName = "",
+      lnMaybeJustCtor = "",
+      lnMaybeNothingCtor = "",
+      lnMonadBindName = "",
+      lnEffectConsoleTag = "",
+      lnEffectConsoleHost = "",
+      lnEffectConsoleAlias = "",
+      lnEffectFsTag = "",
+      lnEffectFsHost = "",
+      lnEffectFsErrorHost = "",
+      lnEffectFsAlias = "",
+      lnEffectClockTag = "",
+      lnEffectClockHost = "",
+      lnEffectClockAlias = "",
+      lnEffectEnvTag = "",
+      lnEffectEnvHost = "",
+      lnEffectEnvAlias = "",
+      lnEffectProcessTag = "",
+      lnEffectProcessHost = "",
+      lnEffectProcessErrorHost = "",
+      lnEffectProcessAlias = "",
+      lnEffectStdinTag = "",
+      lnEffectStdinHost = "",
+      lnEffectStdinAlias = "",
+      lnEffectTtyTag = "",
+      lnEffectTtyHost = "",
+      lnEffectTtyAlias = "",
+      lnHostOutcomeResultFamily = "",
+      lnHostOutcomeReadFamily = "",
+      lnHostOutcomeHostReadFileOutcome = "",
+      lnHostOutcomeHostReadFileRangeOutcome = "",
+      lnHostOutcomeHostWriteFileOutcome = "",
+      lnHostOutcomeHostWriteFileAtomicOutcome = "",
+      lnHostOutcomeHostReadDirOutcome = "",
+      lnHostOutcomeHostIsDirectoryOutcome = "",
+      lnHostOutcomeHostMakeDirOutcome = "",
+      lnHostOutcomeHostRemoveFileOutcome = "",
+      lnHostOutcomeHostRemoveTreeOutcome = "",
+      lnHostOutcomeHostRenameOutcome = "",
+      lnHostOutcomeHostSymlinkOutcome = "",
+      lnHostOutcomeHostMakeDirExclusiveOutcome = "",
+      lnHostOutcomeHostFileMtimeOutcome = "",
+      lnHostOutcomeHostFileSizeOutcome = "",
+      lnHostOutcomeHostRunInOutcome = "",
+      lnHostOutcomeHostSpawnOutcome = "",
+      lnHostOutcomeHostWaitOutcome = "",
+      lnHostOutcomeHostSpawnPipedOutcome = "",
+      lnHostOutcomeHostSpawnPtyOutcome = "",
+      lnHostOutcomeHostChildWriteOutcome = "",
+      lnHostOutcomeHostChildReadOutcome = "",
+      lnHostOutcomeHostChildCloseOutcome = "",
+      lnHostOutcomeHostChildResizeOutcome = "",
+      lnHostOutcomeHostReadLineOutcome = "",
+      lnHostOutcomeHostReadBytesOutcome = ""
     }

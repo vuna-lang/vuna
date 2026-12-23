@@ -5,9 +5,12 @@
 -- 编译器也不在任何地方硬编码某次拆分后的 canonical 模块路径。
 
 import Base
+import Compiler.Common.Check
 import Base.Data.List as List
 import Compiler.Loader.Modules
 import Compiler.Common.LangItem
+import Compiler.Common.ErrorCatalog.Load
+import Base.Class.Enumerate
 
 findEntry : List ExportEntry -> String -> String -> Maybe ExportEntry
 findEntry [] _ _ = Nothing
@@ -83,25 +86,60 @@ resolveViaInternalFragments modules spec =
     entries = concatMap moduleExportsOf (filter (isInternalFragmentOf root) modules)
   in resolveFromEntries entries spec ""
 
+resolveFromModuleOrInternal : List Module -> ContractSpec -> String
+resolveFromModuleOrInternal modules spec =
+  case findModule modules (csModule spec) of
+    Just m =>
+      case resolveFromEntries (moduleExportsOf m) spec "" of
+        Just target => target
+        Nothing =>
+          case resolveViaInternalFragments modules spec of
+            Just target => target
+            Nothing => ""
+    Nothing =>
+      case resolveViaInternalFragments modules spec of
+        Just target => target
+        Nothing => ""
+
 resolveItem : List Module -> LangItem -> String
 resolveItem modules item =
   let
     spec = contractSpec item
   in case csKind spec of
       CkFixed => csName spec
-      _ =>
-        case findModule modules (csModule spec) of
-          Just m =>
-            case resolveFromEntries (moduleExportsOf m) spec (legacyLangText item) of
-              Just target => target
-              Nothing => legacyLangText item
-          Nothing =>
-            case resolveViaInternalFragments modules spec of
-              Just target => target
-              Nothing => legacyLangText item
+      _ => resolveFromModuleOrInternal modules spec
 
--- | 从已加载模块表解析全部契约项。公开模块/项缺失时回退旧单文件库名字
--- （回退仅在过渡期使用；构造用命名字段，不依赖 LangItem 枚举顺序）。
+missingContractOfItem : List Module -> LangItem -> Bool
+missingContractOfItem modules item =
+  let
+    spec = contractSpec item
+  in case csKind spec of
+       CkFixed => False
+       _ =>
+         case findModule modules (csModule spec) of
+           Nothing => False
+           Just _ => resolveItem modules item == ""
+
+firstMissingContract : List Module -> List LangItem -> Maybe LangItem
+firstMissingContract modules [] = Nothing
+firstMissingContract modules (item :: rest) =
+  if missingContractOfItem modules item then
+    Just item
+  else
+    firstMissingContract modules rest
+
+-- | 校验所有库级契约项都能从已加载模块的公开导出表解析；缺失是显式编译期错误。
+export checkLangContracts : List Module -> Check Int
+checkLangContracts modules =
+  case firstMissingContract modules allValues of
+    Nothing => OkC 0
+    Just item =>
+      let
+        spec = contractSpec item
+      in ldErr2 (MissingContract (csModule spec) (csName spec)) (csModule spec) (csName spec)
+
+-- | 从已加载模块表解析全部契约项。缺失项由 `checkLangContracts` 在加载期报错。
+-- 构造用命名字段，不依赖 LangItem 枚举顺序。
 export resolveLangNames : List Module -> LangNames
 resolveLangNames modules =
   LangNames
@@ -117,6 +155,7 @@ resolveLangNames modules =
       lnActionPerformEffectTaggedName = resolveItem modules LiActionPerformEffectTaggedName,
       lnActionHandleEffectName = resolveItem modules LiActionHandleEffectName,
       lnActionHandleEffectTaggedName = resolveItem modules LiActionHandleEffectTaggedName,
+      lnActionHandleEffectRawName = resolveItem modules LiActionHandleEffectRawName,
       lnActionTaggedName = resolveItem modules LiActionTaggedName,
       lnActionSigFnName = resolveItem modules LiActionSigFnName,
       lnActionMainRunName = resolveItem modules LiActionMainRunName,
@@ -166,8 +205,6 @@ resolveLangNames modules =
       lnOrdClassName = resolveItem modules LiOrdClassName,
       lnNumClassName = resolveItem modules LiNumClassName,
       lnShowClassName = resolveItem modules LiShowClassName,
-      lnNumAddName = resolveItem modules LiNumAddName,
-      lnNumSubName = resolveItem modules LiNumSubName,
       lnNumPlusName = resolveItem modules LiNumPlusName,
       lnNumMinusName = resolveItem modules LiNumMinusName,
       lnDispatchIdIntrinsicName = resolveItem modules LiDispatchIdIntrinsicName,
@@ -179,5 +216,55 @@ resolveLangNames modules =
       lnEnumerateClassName = resolveItem modules LiEnumerateClassName,
       lnMaybeJustCtor = resolveItem modules LiMaybeJustCtor,
       lnMaybeNothingCtor = resolveItem modules LiMaybeNothingCtor,
-      lnMonadBindName = resolveItem modules LiMonadBindName
+      lnMonadBindName = resolveItem modules LiMonadBindName,
+      lnEffectConsoleTag = resolveItem modules LiEffectConsoleTag,
+      lnEffectConsoleHost = resolveItem modules LiEffectConsoleHost,
+      lnEffectConsoleAlias = resolveItem modules LiEffectConsoleAlias,
+      lnEffectFsTag = resolveItem modules LiEffectFsTag,
+      lnEffectFsHost = resolveItem modules LiEffectFsHost,
+      lnEffectFsErrorHost = resolveItem modules LiEffectFsErrorHost,
+      lnEffectFsAlias = resolveItem modules LiEffectFsAlias,
+      lnEffectClockTag = resolveItem modules LiEffectClockTag,
+      lnEffectClockHost = resolveItem modules LiEffectClockHost,
+      lnEffectClockAlias = resolveItem modules LiEffectClockAlias,
+      lnEffectEnvTag = resolveItem modules LiEffectEnvTag,
+      lnEffectEnvHost = resolveItem modules LiEffectEnvHost,
+      lnEffectEnvAlias = resolveItem modules LiEffectEnvAlias,
+      lnEffectProcessTag = resolveItem modules LiEffectProcessTag,
+      lnEffectProcessHost = resolveItem modules LiEffectProcessHost,
+      lnEffectProcessErrorHost = resolveItem modules LiEffectProcessErrorHost,
+      lnEffectProcessAlias = resolveItem modules LiEffectProcessAlias,
+      lnEffectStdinTag = resolveItem modules LiEffectStdinTag,
+      lnEffectStdinHost = resolveItem modules LiEffectStdinHost,
+      lnEffectStdinAlias = resolveItem modules LiEffectStdinAlias,
+      lnEffectTtyTag = resolveItem modules LiEffectTtyTag,
+      lnEffectTtyHost = resolveItem modules LiEffectTtyHost,
+      lnEffectTtyAlias = resolveItem modules LiEffectTtyAlias,
+      lnHostOutcomeResultFamily = resolveItem modules LiHostOutcomeResultFamily,
+      lnHostOutcomeReadFamily = resolveItem modules LiHostOutcomeReadFamily,
+      lnHostOutcomeHostReadFileOutcome = resolveItem modules LiHostOutcomeHostReadFileOutcome,
+      lnHostOutcomeHostReadFileRangeOutcome = resolveItem modules LiHostOutcomeHostReadFileRangeOutcome,
+      lnHostOutcomeHostWriteFileOutcome = resolveItem modules LiHostOutcomeHostWriteFileOutcome,
+      lnHostOutcomeHostWriteFileAtomicOutcome = resolveItem modules LiHostOutcomeHostWriteFileAtomicOutcome,
+      lnHostOutcomeHostReadDirOutcome = resolveItem modules LiHostOutcomeHostReadDirOutcome,
+      lnHostOutcomeHostIsDirectoryOutcome = resolveItem modules LiHostOutcomeHostIsDirectoryOutcome,
+      lnHostOutcomeHostMakeDirOutcome = resolveItem modules LiHostOutcomeHostMakeDirOutcome,
+      lnHostOutcomeHostRemoveFileOutcome = resolveItem modules LiHostOutcomeHostRemoveFileOutcome,
+      lnHostOutcomeHostRemoveTreeOutcome = resolveItem modules LiHostOutcomeHostRemoveTreeOutcome,
+      lnHostOutcomeHostRenameOutcome = resolveItem modules LiHostOutcomeHostRenameOutcome,
+      lnHostOutcomeHostSymlinkOutcome = resolveItem modules LiHostOutcomeHostSymlinkOutcome,
+      lnHostOutcomeHostMakeDirExclusiveOutcome = resolveItem modules LiHostOutcomeHostMakeDirExclusiveOutcome,
+      lnHostOutcomeHostFileMtimeOutcome = resolveItem modules LiHostOutcomeHostFileMtimeOutcome,
+      lnHostOutcomeHostFileSizeOutcome = resolveItem modules LiHostOutcomeHostFileSizeOutcome,
+      lnHostOutcomeHostRunInOutcome = resolveItem modules LiHostOutcomeHostRunInOutcome,
+      lnHostOutcomeHostSpawnOutcome = resolveItem modules LiHostOutcomeHostSpawnOutcome,
+      lnHostOutcomeHostWaitOutcome = resolveItem modules LiHostOutcomeHostWaitOutcome,
+      lnHostOutcomeHostSpawnPipedOutcome = resolveItem modules LiHostOutcomeHostSpawnPipedOutcome,
+      lnHostOutcomeHostSpawnPtyOutcome = resolveItem modules LiHostOutcomeHostSpawnPtyOutcome,
+      lnHostOutcomeHostChildWriteOutcome = resolveItem modules LiHostOutcomeHostChildWriteOutcome,
+      lnHostOutcomeHostChildReadOutcome = resolveItem modules LiHostOutcomeHostChildReadOutcome,
+      lnHostOutcomeHostChildCloseOutcome = resolveItem modules LiHostOutcomeHostChildCloseOutcome,
+      lnHostOutcomeHostChildResizeOutcome = resolveItem modules LiHostOutcomeHostChildResizeOutcome,
+      lnHostOutcomeHostReadLineOutcome = resolveItem modules LiHostOutcomeHostReadLineOutcome,
+      lnHostOutcomeHostReadBytesOutcome = resolveItem modules LiHostOutcomeHostReadBytesOutcome
     }
