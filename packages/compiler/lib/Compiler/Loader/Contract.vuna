@@ -45,6 +45,44 @@ memberKindMatches CkVal kind = kind == "val" || kind == "ctor"
 memberKindMatches CkType kind = kind == "type"
 memberKindMatches CkFixed _ = False
 
+resolveFromEntries : List ExportEntry -> ContractSpec -> String -> Maybe String
+resolveFromEntries entries spec fallback =
+  if csParent spec == "" then
+    case findTopEntry entries (csName spec) (csKind spec) of
+      Just e => Just e.target
+      Nothing => Nothing
+  else
+    case findTopEntry entries (csParent spec) CkType of
+      Nothing => Nothing
+      Just parentEntry =>
+        case findMemberEntry entries parentEntry.target (csName spec) (csKind spec) of
+          Just e => Just e.target
+          Nothing => Nothing
+
+firstDotAtStr : String -> Int -> Int -> Int -> Int
+firstDotAtStr name i n found =
+  if i >= n then found else firstDotAtStr name (i + 1) n (if strAt name i == 46 then i else found)
+
+rootSegmentOf : String -> String
+rootSegmentOf moduleName =
+  let
+    at = firstDotAtStr moduleName 0 (strLength moduleName) (0 - 1)
+  in if at < 0 then moduleName else strSubstring 0 at moduleName
+
+isInternalFragmentOf : String -> Module -> Bool
+isInternalFragmentOf root m =
+  let
+    name = moduleNameOf m
+    prefix = "${root}.Internal"
+  in name == prefix || startsWith (prefix ++ ".") name
+
+resolveViaInternalFragments : List Module -> ContractSpec -> Maybe String
+resolveViaInternalFragments modules spec =
+  let
+    root = rootSegmentOf (csModule spec)
+    entries = concatMap moduleExportsOf (filter (isInternalFragmentOf root) modules)
+  in resolveFromEntries entries spec ""
+
 resolveItem : List Module -> LangItem -> String
 resolveItem modules item =
   let
@@ -53,21 +91,14 @@ resolveItem modules item =
       CkFixed => csName spec
       _ =>
         case findModule modules (csModule spec) of
-          Nothing => legacyLangText item
           Just m =>
-            let
-              entries = moduleExportsOf m
-            in if csParent spec == "" then
-                case findTopEntry entries (csName spec) (csKind spec) of
-                  Just e => e.target
-                  Nothing => legacyLangText item
-              else
-                case findTopEntry entries (csParent spec) CkType of
-                  Nothing => legacyLangText item
-                  Just parentEntry =>
-                    case findMemberEntry entries parentEntry.target (csName spec) (csKind spec) of
-                      Just e => e.target
-                      Nothing => legacyLangText item
+            case resolveFromEntries (moduleExportsOf m) spec (legacyLangText item) of
+              Just target => target
+              Nothing => legacyLangText item
+          Nothing =>
+            case resolveViaInternalFragments modules spec of
+              Just target => target
+              Nothing => legacyLangText item
 
 -- | 从已加载模块表解析全部契约项。公开模块/项缺失时回退旧单文件库名字
 -- （回退仅在过渡期使用；构造用命名字段，不依赖 LangItem 枚举顺序）。

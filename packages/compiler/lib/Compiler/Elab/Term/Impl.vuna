@@ -883,7 +883,7 @@ checkCondBoolFuel fuel globals ctx ec c sp =
         Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec c) (
             \pc =>
               case pc of
-                (cTerm, cTy, ec1) => if isBoolType (ecLangOf ec1) cTy then OkC (cTerm, ec1) else errAt sp "if condition must be ${boolTypeName (ecLangOf ec1)} (got ${showValueAt (ctxDepth ctx) cTy})"
+                (cTerm, cTy, ec1) => if isBoolType (ecLangOf ec1) cTy then OkC (cTerm, ec1) else errAt sp "if condition must be ${displayName (boolTypeName (ecLangOf ec1))} (got ${showValueAt (ctxDepth ctx) cTy})"
           )
 
 -- 变量解析顺序：局部上下文 → 本程序的数据构造子 → 全局签名。构造子必须排在全局之前：
