@@ -79,11 +79,6 @@ export handleEffectTagged : (0 tag : String) -> (key : String) -> (keyId : Int) 
 handleEffectTagged tag key keyId sig comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp
 
--- | 过渡占位：0.1.0-alpha.30 锚点仍按契约名查找本导出；下一版锚点后删除。
-export handleEffectRaw : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> ( () ->{ | e :: r} a ) -> (a -> b) -> h -> ( () ->{ | r} b )
-handleEffectRaw e key keyId comp ret opH =
-  prim_effectHandleIdAction key keyId ret opH comp
-
 -- ---------------------------------------------------------------
 -- 一次性续延辅助
 -- ---------------------------------------------------------------

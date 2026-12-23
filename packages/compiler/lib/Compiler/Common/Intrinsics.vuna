@@ -77,6 +77,10 @@ export data BuiltinTy(..) : Type where
   IPiNat : String -> BuiltinTy -> BuiltinTy
   -- 隐式行 binder（`{r : Row} -> ...`）。
   IPiRow : String -> BuiltinTy -> BuiltinTy
+  -- `Base.Effect.HostOutcome.HostResult a`：结构化宿主结果（失败种类是返回值）。
+  IHostResult : BuiltinTy -> BuiltinTy
+  -- `Base.Effect.HostOutcome.HostRead`：交互读取结果（数据 / EOF / 超时）。
+  IHostRead : BuiltinTy
 
 -- | 签名形状的函数 arity：`IFun`/`IFun1`/`IFunEff` 各计 1，隐式 `IPi` 不计，其余为 0。
 export arityOfType : BuiltinTy -> Int
@@ -1177,26 +1181,26 @@ effIntrinsics =
     Intrinsic RtHostPrint (IFun IStr (IEffAction consoleRowRef IInt)) OpNone False,
     Intrinsic RtPrimEffEprint (IFun IStr (IEffAction consoleRowRef IInt)) OpNone False,
     Intrinsic
-      RtHostTryReadFileRange
-      (IFun IStr $ IFun IInt $ IFun IInt $ IEffAction fsRowRef IStr)
+      RtHostReadFileRange
+      (IFun IStr $ IFun IInt $ IFun IInt $ IAction (IHostResult IStr))
       OpNone
       False,
     Intrinsic RtHostFileExists (IFun IStr (IEffAction fsRowRef IBool)) OpNone False,
-    Intrinsic RtHostFileMtime (IFun IStr (IEffAction fsRowRef IInt)) OpNone False,
-    Intrinsic RtHostFileSize (IFun IStr (IEffAction fsRowRef IInt)) OpNone False,
-    Intrinsic RtHostTryReadFile (IFun IStr (IEffAction fsRowRef IStr)) OpNone False,
-    Intrinsic RtHostTryWriteFile (IFun IStr $ IFun IStr $ IEffAction fsRowRef IInt) OpNone False,
-    Intrinsic RtHostTryWriteFileAtomic (IFun IStr $ IFun IStr $ IEffAction fsRowRef IInt) OpNone False,
-    Intrinsic RtHostTryReadDir (IFun IStr $ IEffAction fsRowRef $ IList IStr) OpNone False,
-    Intrinsic RtHostTryIsDirectory (IFun IStr (IEffAction fsRowRef IBool)) OpNone False,
-    Intrinsic RtHostTryMakeDir (IFun IStr (IEffAction fsRowRef IInt)) OpNone False,
-    Intrinsic RtHostTryRemoveFile (IFun IStr (IEffAction fsRowRef IInt)) OpNone False,
-    Intrinsic RtHostTryRemoveTree (IFun IStr (IEffAction fsRowRef IInt)) OpNone False,
-    Intrinsic RtHostTryRename (IFun IStr $ IFun IStr $ IEffAction fsRowRef IInt) OpNone False,
-    Intrinsic RtHostTrySymlink (IFun IStr $ IFun IStr $ IEffAction fsRowRef IInt) OpNone False,
-    Intrinsic RtHostTryMakeDirExclusive (IFun IStr (IEffAction fsRowRef IInt)) OpNone False,
+    Intrinsic RtHostFileMtime (IFun IStr (IAction (IHostResult IInt))) OpNone False,
+    Intrinsic RtHostFileSize (IFun IStr (IAction (IHostResult IInt))) OpNone False,
+    Intrinsic RtHostReadFile (IFun IStr (IAction (IHostResult IStr))) OpNone False,
+    Intrinsic RtHostWriteFile (IFun IStr $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
+    Intrinsic RtHostWriteFileAtomic (IFun IStr $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
+    Intrinsic RtHostReadDir (IFun IStr $ IAction (IHostResult (IList IStr))) OpNone False,
+    Intrinsic RtHostIsDirectory (IFun IStr (IAction (IHostResult IBool))) OpNone False,
+    Intrinsic RtHostMakeDir (IFun IStr (IAction (IHostResult IInt))) OpNone False,
+    Intrinsic RtHostRemoveFile (IFun IStr (IAction (IHostResult IInt))) OpNone False,
+    Intrinsic RtHostRemoveTree (IFun IStr (IAction (IHostResult IInt))) OpNone False,
+    Intrinsic RtHostRename (IFun IStr $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
+    Intrinsic RtHostSymlink (IFun IStr $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
+    Intrinsic RtHostMakeDirExclusive (IFun IStr (IAction (IHostResult IInt))) OpNone False,
     Intrinsic RtHostIsTty (IEffAction ttyRowRef IBool) OpNone False,
-    Intrinsic RtHostTryRunIn (IFun IStr $ IFun (IList IStr) $ IEffAction processRowRef IInt) OpNone False,
+    Intrinsic RtHostRunIn (IFun IStr $ IFun (IList IStr) $ IAction (IHostResult IInt)) OpNone False,
     Intrinsic RtPrimEffExit (IFun IInt (IEffAction processRowRef IInt)) OpNone False,
     Intrinsic RtEffTimeUsHost (IEffAction clockRowRef IInt) OpNone True,
     Intrinsic RtHostSleep (IFun IInt (IEffAction clockRowRef IInt)) OpNone False,
@@ -1205,21 +1209,21 @@ effIntrinsics =
     Intrinsic RtHostExecPath (IEffAction envRowRef IStr) OpNone False,
     Intrinsic RtHostRealPath (IFun IStr (IEffAction envRowRef IStr)) OpNone False,
     Intrinsic RtPrimEffExitProcessHost (IFun IInt (IEffAction processRowRef IInt)) OpNone False,
-    Intrinsic RtHostReadLine (IEffAction stdinRowRef IStr) OpNone False,
-    Intrinsic RtHostReadBytes (IFun IInt (IEffAction stdinRowRef IStr)) OpNone False,
+    Intrinsic RtHostReadLine (IAction IHostRead) OpNone False,
+    Intrinsic RtHostReadBytes (IFun IInt (IAction IHostRead)) OpNone False,
     Intrinsic RtHostGetArgs (IEffAction processRowRef (IList IStr)) OpNone False,
-    Intrinsic RtPrimEffSpawn (IFun (IList IStr) (IEffAction processRowRef IInt)) OpNone False,
-    Intrinsic RtPrimEffSpawnPiped (IFun (IList IStr) (IEffAction processRowRef IInt)) OpNone False,
+    Intrinsic RtHostSpawn (IFun (IList IStr) (IAction (IHostResult IInt))) OpNone False,
+    Intrinsic RtHostSpawnPiped (IFun (IList IStr) (IAction (IHostResult IInt))) OpNone False,
     Intrinsic
-      RtPrimEffSpawnPty
-      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IEffAction processRowRef IInt)
+      RtHostSpawnPty
+      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IAction (IHostResult IInt))
       OpNone
       False,
-    Intrinsic RtPrimEffChildWrite (IFun IInt $ IFun IStr $ IEffAction processRowRef IInt) OpNone False,
-    Intrinsic RtPrimEffChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IEffAction processRowRef IStr) OpNone False,
-    Intrinsic RtPrimEffChildClose (IFun IInt (IEffAction processRowRef IInt)) OpNone False,
-    Intrinsic RtPrimEffChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IEffAction processRowRef IInt) OpNone False,
-    Intrinsic RtPrimEffWait (IFun IInt (IEffAction processRowRef IInt)) OpNone False
+    Intrinsic RtHostChildWrite (IFun IInt $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
+    Intrinsic RtHostChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IAction (IHostResult IHostRead)) OpNone False,
+    Intrinsic RtHostChildClose (IFun IInt (IAction (IHostResult IInt))) OpNone False,
+    Intrinsic RtHostChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IAction (IHostResult IInt)) OpNone False,
+    Intrinsic RtHostWait (IFun IInt (IAction (IHostResult IInt))) OpNone False
   ]
 
 -- | 文本日志 / 可观测性的隐藏原语（`visible = False`）：只由内置宏 `log!` / `mark!`
@@ -1297,40 +1301,40 @@ effIntrinsicNames =
     "prim_cleanupPop"
   ]
 
--- | 结构化宿主结果包装（Base.Effect.HostOutcome）：过渡期 Base 侧以普通函数声明，
--- 函数体只供旧锚点编译；新编译器擦除函数体并把引用降级到对应旧契约符号的
--- 结构化结果运行时实现。锚点更新后删除包装函数与这张表，直接改原语签名。
+-- | 结构化宿主结果包装（Base.Effect.HostOutcome）：过渡期 Base 侧以 axiom 声明，
+-- 新编译器按下表擦除引用并降级到返回结构化结果的运行时原语；0.1.0-alpha.32 锚点
+-- 升级后删除 Base 包装函数与本表，Base 直接调用隐藏原语。
 export record HostOutcomeBridge where
   -- | Base 包装函数规范名（模块前缀 + 函数名）。
   hobName : String
-  -- | 承载目标/签名/arity 的旧宿主原语名。
+  -- | 目标隐藏宿主原语名。
   hobIntrinsic : String
 
 export hostOutcomeBridges : List HostOutcomeBridge
 hostOutcomeBridges =
-  [ HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileOutcome" "@vuna@host@tryReadFile"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileRangeOutcome" "@vuna@host@tryReadFileRange"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileOutcome" "@vuna@host@tryWriteFile"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileAtomicOutcome" "@vuna@host@tryWriteFileAtomic"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadDirOutcome" "@vuna@host@tryReadDir"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostIsDirectoryOutcome" "@vuna@host@tryIsDirectory"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirOutcome" "@vuna@host@tryMakeDir"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveFileOutcome" "@vuna@host@tryRemoveFile"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveTreeOutcome" "@vuna@host@tryRemoveTree"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRenameOutcome" "@vuna@host@tryRename"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSymlinkOutcome" "@vuna@host@trySymlink"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirExclusiveOutcome" "@vuna@host@tryMakeDirExclusive"
+  [ HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileOutcome" "@vuna@host@readFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileRangeOutcome" "@vuna@host@readFileRange"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileOutcome" "@vuna@host@writeFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileAtomicOutcome" "@vuna@host@writeFileAtomic"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadDirOutcome" "@vuna@host@readDir"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostIsDirectoryOutcome" "@vuna@host@isDirectory"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirOutcome" "@vuna@host@makeDir"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveFileOutcome" "@vuna@host@removeFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveTreeOutcome" "@vuna@host@removeTree"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRenameOutcome" "@vuna@host@rename"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSymlinkOutcome" "@vuna@host@symlink"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirExclusiveOutcome" "@vuna@host@makeDirExclusive"
   , HostOutcomeBridge "Base.Effect.HostOutcome.hostFileMtimeOutcome" "@vuna@host@fileMtime"
   , HostOutcomeBridge "Base.Effect.HostOutcome.hostFileSizeOutcome" "@vuna@host@fileSize"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRunInOutcome" "@vuna@host@tryRunIn"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnOutcome" "@vuna@prim_eff_spawn"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWaitOutcome" "@vuna@prim_eff_wait"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPipedOutcome" "@vuna@prim_eff_spawnPiped"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPtyOutcome" "@vuna@prim_eff_spawnPty"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildWriteOutcome" "@vuna@prim_eff_childWrite"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildReadOutcome" "@vuna@prim_eff_childRead"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildCloseOutcome" "@vuna@prim_eff_childClose"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildResizeOutcome" "@vuna@prim_eff_childResize"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRunInOutcome" "@vuna@host@runIn"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnOutcome" "@vuna@host@spawn"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWaitOutcome" "@vuna@host@wait"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPipedOutcome" "@vuna@host@spawnPiped"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPtyOutcome" "@vuna@host@spawnPty"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildWriteOutcome" "@vuna@host@childWrite"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildReadOutcome" "@vuna@host@childRead"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildCloseOutcome" "@vuna@host@childClose"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildResizeOutcome" "@vuna@host@childResize"
   , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadLineOutcome" "@vuna@host@readLine"
   , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadBytesOutcome" "@vuna@host@readBytes"
   ]
@@ -1374,6 +1378,8 @@ rowRefHasHost (BRowLang li) = isHostLangItem li
 -- | 签名是否落到宿主效应（宿主原语的唯一判据）。
 typeHasHostAction : BuiltinTy -> Bool
 typeHasHostAction (IEffAction row _) = rowRefHasHost row
+typeHasHostAction (IAction (IHostResult _)) = True
+typeHasHostAction (IAction IHostRead) = True
 typeHasHostAction (IFun _ cod) = typeHasHostAction cod
 typeHasHostAction (IFun1 _ cod) = typeHasHostAction cod
 typeHasHostAction (IFunEff row _ cod) = rowRefHasHost row || typeHasHostAction cod

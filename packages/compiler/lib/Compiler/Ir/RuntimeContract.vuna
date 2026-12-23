@@ -74,12 +74,12 @@ irRtBridgedNames =
     "arrayFromList",
     "@vuna@prim_marrFromList",
     "arrayToList",
-    "@vuna@host@tryReadDir",
-    "@vuna@host@tryRunIn",
+    "@vuna@host@readDir",
+    "@vuna@host@runIn",
     "@vuna@host@getArgs",
-    "@vuna@prim_eff_spawn",
-    "@vuna@prim_eff_spawnPiped",
-    "@vuna@prim_eff_spawnPty"
+    "@vuna@host@spawn",
+    "@vuna@host@spawnPiped",
+    "@vuna@host@spawnPty"
   ]
 
 -- | 全部 target 名（能力查询的缺省值）。
