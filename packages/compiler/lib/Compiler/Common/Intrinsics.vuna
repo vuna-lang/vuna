@@ -30,7 +30,6 @@ import Compiler.Common.LangItem
 -- | 内建签名里的行引用：外层 `IPiRow` 绑定的行变量，或一个具体效应标签族。
 export data BuiltinRow(..) : Type where
   BRowVar : String -> BuiltinRow
-  BRowLabel : String -> BuiltinRow
   BRowLang : LangItem -> BuiltinRow
 
 -- | 内建签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）。
@@ -210,14 +209,14 @@ isBuiltinTypeHead ln name = isTypeConstructorName ln name || memName name (built
 
 -- | 内建宿主效应：标签全名 → entry 预装的 handler。
 record BuiltinEffect where
-  -- | 行标签的全名（base 的 op 族类型）。
-  beTag : String
-  -- | entry 预装的正常 handler 实现名（空串 = 只允许行、没有 handler）。
-  beImpl : String
-  -- | entry 预装的失败收口 handler 实现名（空串 = 该家族没有失败通道）。
-  beErrorImpl : String
-  -- | 效应名别名的全名（`{console}` 解析目标；内核仍是 beTag 族）。
-  beAlias : String
+  -- | 行标签的契约项（base 的 op 族类型）。
+  beTag : LangItem
+  -- | entry 预装的正常 handler 实现项（Nothing = 只允许行、没有 handler）。
+  beImpl : Maybe LangItem
+  -- | entry 预装的失败收口 handler 实现项（Nothing = 该家族没有失败通道）。
+  beErrorImpl : Maybe LangItem
+  -- | 效应名别名的契约项（`{console}` 解析目标；内核仍是 beTag 族）。
+  beAlias : LangItem
 
 -- | 内建宿主效应家族。闭合集合：新增家族必须同时补 `builtinEffectOf` 与
 -- `Capabilities.nativeCapabilityOf`，漏接是编译错误而不是 check 期告警。
@@ -231,122 +230,128 @@ export data BuiltinEffectKind(..) : Type where
   BkTty : BuiltinEffectKind
 deriving (Enumerate)
 
--- | 家族 → 标签 / 预装 handler / 效应名别名。穷尽匹配，新增构造子会在这里失败。
+-- | 家族 → 标签 / 预装 handler / 效应名别名的契约项。穷尽匹配，新增构造子会在这里失败。
 builtinEffectOf : BuiltinEffectKind -> BuiltinEffect
 builtinEffectOf BkConsole =
   BuiltinEffect
-    "Base.Effect.Console.ConsoleOp"
-    "Base.Effect.Console.runConsoleHost"
-    ""
-    "Base.Effect.Console.console"
+    LiEffectConsoleTag
+    (Just LiEffectConsoleHost)
+    Nothing
+    LiEffectConsoleAlias
 builtinEffectOf BkFs =
   BuiltinEffect
-    "Base.Effect.Fs.FsOp"
-    "Base.Effect.Fs.runFsHost"
-    "Base.Effect.Fs.runFsErrorHost"
-    "Base.Effect.Fs.fs"
+    LiEffectFsTag
+    (Just LiEffectFsHost)
+    (Just LiEffectFsErrorHost)
+    LiEffectFsAlias
 builtinEffectOf BkClock =
   BuiltinEffect
-    "Base.Effect.Clock.ClockOp"
-    "Base.Effect.Clock.runClockHost"
-    ""
-    "Base.Effect.Clock.clock"
+    LiEffectClockTag
+    (Just LiEffectClockHost)
+    Nothing
+    LiEffectClockAlias
 builtinEffectOf BkEnv =
   BuiltinEffect
-    "Base.Effect.Env.EnvOp"
-    "Base.Effect.Env.runEnvHost"
-    ""
-    "Base.Effect.Env.env"
+    LiEffectEnvTag
+    (Just LiEffectEnvHost)
+    Nothing
+    LiEffectEnvAlias
 builtinEffectOf BkProcess =
   BuiltinEffect
-    "Base.Effect.Process.ProcessOp"
-    "Base.Effect.Process.runProcessHost"
-    "Base.Effect.Process.runProcessErrorHost"
-    "Base.Effect.Process.process"
+    LiEffectProcessTag
+    (Just LiEffectProcessHost)
+    (Just LiEffectProcessErrorHost)
+    LiEffectProcessAlias
 builtinEffectOf BkStdin =
   BuiltinEffect
-    "Base.Effect.Stdin.StdinOp"
-    "Base.Effect.Stdin.runStdinHost"
-    ""
-    "Base.Effect.Stdin.stdin"
+    LiEffectStdinTag
+    (Just LiEffectStdinHost)
+    Nothing
+    LiEffectStdinAlias
 builtinEffectOf BkTty =
-  BuiltinEffect "Base.Effect.Tty.TtyOp" "Base.Effect.Tty.runTtyHost" "" "Base.Effect.Tty.tty"
+  BuiltinEffect
+    LiEffectTtyTag
+    (Just LiEffectTtyHost)
+    Nothing
+    LiEffectTtyAlias
 
--- | 家族 → 行标签全名（ABI 文本只在这里出现一次）。
-export builtinEffectTag : BuiltinEffectKind -> String
-builtinEffectTag kind = (builtinEffectOf kind).beTag
+-- | 家族 → 行标签全名（从公开导出表解析出的 canonical 名）。
+export builtinEffectTag : LangNames -> BuiltinEffectKind -> String
+builtinEffectTag ln kind = langItemValue ln (builtinEffectOf kind).beTag
 
 -- | 行标签 → 家族；标签来自源码 / IR，文本查询是 ABI 边界。
-export builtinKindOfTag : String -> Maybe BuiltinEffectKind
-builtinKindOfTag tag = builtinKindOfTagRest tag allValues
+export builtinKindOfTag : LangNames -> String -> Maybe BuiltinEffectKind
+builtinKindOfTag ln tag = builtinKindOfTagRest ln tag allValues
 
-builtinKindOfTagRest : String -> List BuiltinEffectKind -> Maybe BuiltinEffectKind
-builtinKindOfTagRest tag [] = Nothing
-builtinKindOfTagRest tag (kind :: rest) =
-  if builtinEffectTag kind == tag then Just kind else builtinKindOfTagRest tag rest
+builtinKindOfTagRest : LangNames -> String -> List BuiltinEffectKind -> Maybe BuiltinEffectKind
+builtinKindOfTagRest ln tag [] = Nothing
+builtinKindOfTagRest ln tag (kind :: rest) =
+  if builtinEffectTag ln kind == tag then Just kind else builtinKindOfTagRest ln tag rest
 
--- | 效应名别名全名（`Base.Effect.Console.console`）→ 家族。
-export builtinKindOfAlias : String -> Maybe BuiltinEffectKind
-builtinKindOfAlias alias = builtinKindOfAliasRest alias allValues
+-- | 效应名别名全名 → 家族。
+export builtinKindOfAlias : LangNames -> String -> Maybe BuiltinEffectKind
+builtinKindOfAlias ln alias = builtinKindOfAliasRest ln alias allValues
 
-builtinKindOfAliasRest : String -> List BuiltinEffectKind -> Maybe BuiltinEffectKind
-builtinKindOfAliasRest alias [] = Nothing
-builtinKindOfAliasRest alias (kind :: rest) =
-  if (builtinEffectOf kind).beAlias == alias then Just kind else builtinKindOfAliasRest alias rest
+builtinKindOfAliasRest : LangNames -> String -> List BuiltinEffectKind -> Maybe BuiltinEffectKind
+builtinKindOfAliasRest ln alias [] = Nothing
+builtinKindOfAliasRest ln alias (kind :: rest) =
+  if langItemValue ln (builtinEffectOf kind).beAlias == alias then Just kind else builtinKindOfAliasRest ln alias rest
 
 -- | 效应名别名全名 → 家族标签全名；只关心内建宿主效应。
-export builtinEffectTagOfAlias : String -> Maybe String
-builtinEffectTagOfAlias alias =
-  case builtinKindOfAlias alias of
-    Just kind => Just (builtinEffectTag kind)
+export builtinEffectTagOfAlias : LangNames -> String -> Maybe String
+builtinEffectTagOfAlias ln alias =
+  case builtinKindOfAlias ln alias of
+    Just kind => Just (builtinEffectTag ln kind)
     Nothing => Nothing
+
+effectImplName : LangNames -> Maybe LangItem -> String
+effectImplName _ Nothing = ""
+effectImplName ln (Just item) = langItemValue ln item
 
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
 -- `init` / 入口 `main : () ->{r} a` 的展开走 `Prelude.runMain`；handler 实现名
 -- 来自 `builtinEffects` 表；收尾合成的入口展示 / wrapper（`@vuna@main_show`、
 -- `@vuna@main_entry`）只被 main 钩子与 `IrEntry` 引用。`UN_UnusedDefinition` 用这份
 -- 名单豁免（删掉它们会让可执行包在运行期找不到入口）。
-export runtimeContractNames : List String
-runtimeContractNames =
-  "Prelude.runMain"
-    :: append [mainShowDefName, mainEntryDefName] (concatMap effectRuntimeNames builtinEffects)
+export runtimeContractNames : LangNames -> List String
+runtimeContractNames ln =
+  langItemValue ln LiActionMainRunName
+    :: append [mainShowDefName, mainEntryDefName] (concatMap (effectRuntimeNames ln) builtinEffects)
 
-effectRuntimeNames : BuiltinEffect -> List String
-effectRuntimeNames e = filter (\n => n /= "") [e.beImpl, e.beErrorImpl]
+effectRuntimeNames : LangNames -> BuiltinEffect -> List String
+effectRuntimeNames ln e = filter (\n => n /= "") [effectImplName ln e.beImpl, effectImplName ln e.beErrorImpl]
 
--- | 全部内建宿主效应（标签 + 预装 handler）。entry 只对已实现的表项自动预装；
+-- | 全部内建宿主效应（标签 + 预装 handler 的契约项）。entry 只对已实现的表项自动预装；
 -- 用户自定义效应仍须自己 handle 成 Nil。顺序 = 家族枚举的声明顺序。
 export builtinEffects : List BuiltinEffect
 builtinEffects = map builtinEffectOf allValues
 
-
 -- | 标签对应的 `runXHost` 实现名；不是内建宿主效应时返回空串。
-export builtinEffectImplOf : String -> String
-builtinEffectImplOf tag = builtinEffectImplOfRest tag builtinEffects
+export builtinEffectImplOf : LangNames -> String -> String
+builtinEffectImplOf ln tag = builtinEffectImplOfRest ln tag allValues
 
-builtinEffectImplOfRest : String -> List BuiltinEffect -> String
-builtinEffectImplOfRest tag [] = ""
-builtinEffectImplOfRest tag (e :: rest) =
-  if e.beTag == tag then e.beImpl else builtinEffectImplOfRest tag rest
+builtinEffectImplOfRest : LangNames -> String -> List BuiltinEffectKind -> String
+builtinEffectImplOfRest ln tag [] = ""
+builtinEffectImplOfRest ln tag (kind :: rest) =
+  if builtinEffectTag ln kind == tag then effectImplName ln (builtinEffectOf kind).beImpl else builtinEffectImplOfRest ln tag rest
 
 -- | 标签对应的失败收口 handler；该家族没有失败通道时返回空串。
-export builtinEffectErrorRunHostOf : String -> String
-builtinEffectErrorRunHostOf tag = builtinEffectErrorRunHostOfRest tag builtinEffects
+export builtinEffectErrorRunHostOf : LangNames -> String -> String
+builtinEffectErrorRunHostOf ln tag = builtinEffectErrorRunHostOfRest ln tag allValues
 
-builtinEffectErrorRunHostOfRest : String -> List BuiltinEffect -> String
-builtinEffectErrorRunHostOfRest tag [] = ""
-builtinEffectErrorRunHostOfRest tag (e :: rest) =
-  if e.beTag == tag then e.beErrorImpl else builtinEffectErrorRunHostOfRest tag rest
-
+builtinEffectErrorRunHostOfRest : LangNames -> String -> List BuiltinEffectKind -> String
+builtinEffectErrorRunHostOfRest ln tag [] = ""
+builtinEffectErrorRunHostOfRest ln tag (kind :: rest) =
+  if builtinEffectTag ln kind == tag then effectImplName ln (builtinEffectOf kind).beErrorImpl else builtinEffectErrorRunHostOfRest ln tag rest
 
 -- | 该标签是否是内建宿主效应（`beImpl` 为空表示只允许行、无需预装 handler）。
-export isBuiltinEffectTag : String -> Bool
-isBuiltinEffectTag tag = builtinEffectExistsRest tag builtinEffects
+export isBuiltinEffectTag : LangNames -> String -> Bool
+isBuiltinEffectTag ln tag = builtinEffectExistsRest ln tag allValues
 
-builtinEffectExistsRest : String -> List BuiltinEffect -> Bool
-builtinEffectExistsRest tag [] = False
-builtinEffectExistsRest tag (e :: rest) =
-  if e.beTag == tag then True else builtinEffectExistsRest tag rest
+builtinEffectExistsRest : LangNames -> String -> List BuiltinEffectKind -> Bool
+builtinEffectExistsRest ln tag [] = False
+builtinEffectExistsRest ln tag (kind :: rest) =
+  if builtinEffectTag ln kind == tag then True else builtinEffectExistsRest ln tag rest
 
 -- ---------------------------------------------------------------
 -- 内建宿主能力矩阵：标签 × 后端
@@ -381,6 +386,10 @@ effHandleEffectName ln = langItemValue ln LiActionHandleEffectName
 -- | 带实例 tag 的类型化 `handle` 降级目标：`Base.Effect.Kernel.handleEffectTagged`。
 export effHandleEffectTaggedName : LangNames -> String
 effHandleEffectTaggedName ln = langItemValue ln LiActionHandleEffectTaggedName
+
+-- | 通用 handler 原语：`Base.Effect.Kernel.handleEffectRaw`。
+export effHandleEffectRawName : LangNames -> String
+effHandleEffectRawName ln = langItemValue ln LiActionHandleEffectRawName
 
 -- | 带实例 tag 的行条目类型：`Base.Effect.Kernel.EffTagged`。
 export effTaggedName : LangNames -> String
@@ -559,25 +568,25 @@ mutRowRef = BRowLang LiMutOpName
 
 -- | 内建宿主能力行引用（规范标签族）：原语分别挂到对应能力效应。
 export consoleRowRef : BuiltinRow
-consoleRowRef = BRowLabel (builtinEffectTag BkConsole)
+consoleRowRef = BRowLang LiEffectConsoleTag
 
 export fsRowRef : BuiltinRow
-fsRowRef = BRowLabel (builtinEffectTag BkFs)
+fsRowRef = BRowLang LiEffectFsTag
 
 export clockRowRef : BuiltinRow
-clockRowRef = BRowLabel (builtinEffectTag BkClock)
+clockRowRef = BRowLang LiEffectClockTag
 
 export envRowRef : BuiltinRow
-envRowRef = BRowLabel (builtinEffectTag BkEnv)
+envRowRef = BRowLang LiEffectEnvTag
 
 export processRowRef : BuiltinRow
-processRowRef = BRowLabel (builtinEffectTag BkProcess)
+processRowRef = BRowLang LiEffectProcessTag
 
 export stdinRowRef : BuiltinRow
-stdinRowRef = BRowLabel (builtinEffectTag BkStdin)
+stdinRowRef = BRowLang LiEffectStdinTag
 
 export ttyRowRef : BuiltinRow
-ttyRowRef = BRowLabel (builtinEffectTag BkTty)
+ttyRowRef = BRowLang LiEffectTtyTag
 
 -- | 宿主行标记 `Base.Effect.Host.HostOp`：出现在行里表示可能碰外部世界。
 export effHostOpName : LangNames -> String
@@ -1301,50 +1310,50 @@ effIntrinsicNames =
 -- 结构化结果运行时实现。锚点更新后删除包装函数与这张表，直接改原语签名。
 export record HostOutcomeBridge where
   -- | Base 包装函数规范名（模块前缀 + 函数名）。
-  hobName : String
+  hobItem : LangItem
   -- | 承载目标/签名/arity 的旧宿主原语名。
   hobIntrinsic : String
 
 export hostOutcomeBridges : List HostOutcomeBridge
 hostOutcomeBridges =
-  [ HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileOutcome" "@vuna@host@tryReadFile"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileRangeOutcome" "@vuna@host@tryReadFileRange"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileOutcome" "@vuna@host@tryWriteFile"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileAtomicOutcome" "@vuna@host@tryWriteFileAtomic"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadDirOutcome" "@vuna@host@tryReadDir"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostIsDirectoryOutcome" "@vuna@host@tryIsDirectory"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirOutcome" "@vuna@host@tryMakeDir"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveFileOutcome" "@vuna@host@tryRemoveFile"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveTreeOutcome" "@vuna@host@tryRemoveTree"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRenameOutcome" "@vuna@host@tryRename"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSymlinkOutcome" "@vuna@host@trySymlink"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirExclusiveOutcome" "@vuna@host@tryMakeDirExclusive"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostFileMtimeOutcome" "@vuna@host@fileMtime"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostFileSizeOutcome" "@vuna@host@fileSize"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRunInOutcome" "@vuna@host@tryRunIn"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnOutcome" "@vuna@prim_eff_spawn"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWaitOutcome" "@vuna@prim_eff_wait"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPipedOutcome" "@vuna@prim_eff_spawnPiped"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPtyOutcome" "@vuna@prim_eff_spawnPty"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildWriteOutcome" "@vuna@prim_eff_childWrite"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildReadOutcome" "@vuna@prim_eff_childRead"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildCloseOutcome" "@vuna@prim_eff_childClose"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildResizeOutcome" "@vuna@prim_eff_childResize"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadLineOutcome" "@vuna@host@readLine"
-  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadBytesOutcome" "@vuna@host@readBytes"
+  [ HostOutcomeBridge LiHostOutcomeHostReadFileOutcome "@vuna@host@tryReadFile"
+  , HostOutcomeBridge LiHostOutcomeHostReadFileRangeOutcome "@vuna@host@tryReadFileRange"
+  , HostOutcomeBridge LiHostOutcomeHostWriteFileOutcome "@vuna@host@tryWriteFile"
+  , HostOutcomeBridge LiHostOutcomeHostWriteFileAtomicOutcome "@vuna@host@tryWriteFileAtomic"
+  , HostOutcomeBridge LiHostOutcomeHostReadDirOutcome "@vuna@host@tryReadDir"
+  , HostOutcomeBridge LiHostOutcomeHostIsDirectoryOutcome "@vuna@host@tryIsDirectory"
+  , HostOutcomeBridge LiHostOutcomeHostMakeDirOutcome "@vuna@host@tryMakeDir"
+  , HostOutcomeBridge LiHostOutcomeHostRemoveFileOutcome "@vuna@host@tryRemoveFile"
+  , HostOutcomeBridge LiHostOutcomeHostRemoveTreeOutcome "@vuna@host@tryRemoveTree"
+  , HostOutcomeBridge LiHostOutcomeHostRenameOutcome "@vuna@host@tryRename"
+  , HostOutcomeBridge LiHostOutcomeHostSymlinkOutcome "@vuna@host@trySymlink"
+  , HostOutcomeBridge LiHostOutcomeHostMakeDirExclusiveOutcome "@vuna@host@tryMakeDirExclusive"
+  , HostOutcomeBridge LiHostOutcomeHostFileMtimeOutcome "@vuna@host@fileMtime"
+  , HostOutcomeBridge LiHostOutcomeHostFileSizeOutcome "@vuna@host@fileSize"
+  , HostOutcomeBridge LiHostOutcomeHostRunInOutcome "@vuna@host@tryRunIn"
+  , HostOutcomeBridge LiHostOutcomeHostSpawnOutcome "@vuna@prim_eff_spawn"
+  , HostOutcomeBridge LiHostOutcomeHostWaitOutcome "@vuna@prim_eff_wait"
+  , HostOutcomeBridge LiHostOutcomeHostSpawnPipedOutcome "@vuna@prim_eff_spawnPiped"
+  , HostOutcomeBridge LiHostOutcomeHostSpawnPtyOutcome "@vuna@prim_eff_spawnPty"
+  , HostOutcomeBridge LiHostOutcomeHostChildWriteOutcome "@vuna@prim_eff_childWrite"
+  , HostOutcomeBridge LiHostOutcomeHostChildReadOutcome "@vuna@prim_eff_childRead"
+  , HostOutcomeBridge LiHostOutcomeHostChildCloseOutcome "@vuna@prim_eff_childClose"
+  , HostOutcomeBridge LiHostOutcomeHostChildResizeOutcome "@vuna@prim_eff_childResize"
+  , HostOutcomeBridge LiHostOutcomeHostReadLineOutcome "@vuna@host@readLine"
+  , HostOutcomeBridge LiHostOutcomeHostReadBytesOutcome "@vuna@host@readBytes"
   ]
 
-hostOutcomeBridgeIntrinsicGo : String -> List HostOutcomeBridge -> Maybe String
-hostOutcomeBridgeIntrinsicGo name [] = Nothing
-hostOutcomeBridgeIntrinsicGo name (b :: rest) =
-  if b.hobName == name then Just b.hobIntrinsic else hostOutcomeBridgeIntrinsicGo name rest
+hostOutcomeBridgeIntrinsicGo : LangNames -> String -> List HostOutcomeBridge -> Maybe String
+hostOutcomeBridgeIntrinsicGo ln name [] = Nothing
+hostOutcomeBridgeIntrinsicGo ln name (b :: rest) =
+  if langItemValue ln b.hobItem == name then Just b.hobIntrinsic else hostOutcomeBridgeIntrinsicGo ln name rest
 
-export hostOutcomeBridgeIntrinsicOf : String -> Maybe String
-hostOutcomeBridgeIntrinsicOf name = hostOutcomeBridgeIntrinsicGo name hostOutcomeBridges
+export hostOutcomeBridgeIntrinsicOf : LangNames -> String -> Maybe String
+hostOutcomeBridgeIntrinsicOf ln name = hostOutcomeBridgeIntrinsicGo ln name hostOutcomeBridges
 
-export isHostOutcomeBridgeName : String -> Bool
-isHostOutcomeBridgeName name =
-  case hostOutcomeBridgeIntrinsicOf name of
+export isHostOutcomeBridgeName : LangNames -> String -> Bool
+isHostOutcomeBridgeName ln name =
+  case hostOutcomeBridgeIntrinsicOf ln name of
     Just _ => True
     Nothing => False
 
@@ -1358,11 +1367,17 @@ hostIntrinsicNames =
 -- | 行引用是否含宿主标签。
 isHostLangItem : LangItem -> Bool
 isHostLangItem LiActionHostOpName = True
+isHostLangItem LiEffectConsoleTag = True
+isHostLangItem LiEffectFsTag = True
+isHostLangItem LiEffectClockTag = True
+isHostLangItem LiEffectEnvTag = True
+isHostLangItem LiEffectProcessTag = True
+isHostLangItem LiEffectStdinTag = True
+isHostLangItem LiEffectTtyTag = True
 isHostLangItem _ = False
 
 rowRefHasHost : BuiltinRow -> Bool
 rowRefHasHost (BRowVar _) = False
-rowRefHasHost (BRowLabel g) = isBuiltinEffectTag g
 rowRefHasHost (BRowLang li) = isHostLangItem li
 
 -- | 签名是否落到宿主效应（宿主原语的唯一判据）。
@@ -1423,14 +1438,6 @@ numClassName ln = langItemValue ln LiNumClassName
 -- | `Show` 的 canonical class 名。
 export showClassName : LangNames -> String
 showClassName ln = langItemValue ln LiShowClassName
-
--- | `Num` 加法方法的 canonical 名。
-export numAddName : LangNames -> String
-numAddName ln = langItemValue ln LiNumAddName
-
--- | `Num` 减法方法的 canonical 名。
-export numSubName : LangNames -> String
-numSubName ln = langItemValue ln LiNumSubName
 
 -- | `Nat` 加法的 canonical 名。
 export numPlusName : LangNames -> String

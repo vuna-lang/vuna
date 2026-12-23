@@ -1427,27 +1427,27 @@ showValueAt depth v =
     VType l => if levelToInt l == 0 then "Type" else "Type ${levelToInt l}"
     VNeutral n1 =>
       case n1 of
-        NGlobal g sp => if isNilList sp then displayName g else showTerm (quote fallbackLangNames depth v)
-        NVar name _lvl sp => if isNilList sp then name else showTerm (quote fallbackLangNames depth v)
-    VMeta m sp => if isNilList sp then "?${m}" else showTerm (quote fallbackLangNames depth v)
+        NGlobal g sp => if isNilList sp then displayName g else showTerm (quote neutralLangNames depth v)
+        NVar name _lvl sp => if isNilList sp then name else showTerm (quote neutralLangNames depth v)
+    VMeta m sp => if isNilList sp then "?${m}" else showTerm (quote neutralLangNames depth v)
     -- canonical Nat 链显示成十进制（诊断/REPL 与产物 `main : Nat` 一致）。
     VCon c args =>
       case displayNatValue v of
         Just n => strFromInt n
-        Nothing => showTerm (quote fallbackLangNames depth v)
+        Nothing => showTerm (quote neutralLangNames depth v)
     VNat n => strFromInt n
-    VPi _ _ _ _ _ _ => showTerm (quote fallbackLangNames depth v)
-    VLam _ _ _ => showTerm (quote fallbackLangNames depth v)
-    VApp _ _ => showTerm (quote fallbackLangNames depth v)
-    VCase _ _ => showTerm (quote fallbackLangNames depth v)
-    VProj _ _ _ _ _ => showTerm (quote fallbackLangNames depth v)
-    VRecUpd _ _ _ _ _ => showTerm (quote fallbackLangNames depth v)
-    VProjAt _ _ _ => showTerm (quote fallbackLangNames depth v)
-    VInt _ => showTerm (quote fallbackLangNames depth v)
-    VStr _ => showTerm (quote fallbackLangNames depth v)
-    VBool _ => showTerm (quote fallbackLangNames depth v)
-    VIf _ _ _ => showTerm (quote fallbackLangNames depth v)
-    VFloat _ => showTerm (quote fallbackLangNames depth v)
+    VPi _ _ _ _ _ _ => showTerm (quote neutralLangNames depth v)
+    VLam _ _ _ => showTerm (quote neutralLangNames depth v)
+    VApp _ _ => showTerm (quote neutralLangNames depth v)
+    VCase _ _ => showTerm (quote neutralLangNames depth v)
+    VProj _ _ _ _ _ => showTerm (quote neutralLangNames depth v)
+    VRecUpd _ _ _ _ _ => showTerm (quote neutralLangNames depth v)
+    VProjAt _ _ _ => showTerm (quote neutralLangNames depth v)
+    VInt _ => showTerm (quote neutralLangNames depth v)
+    VStr _ => showTerm (quote neutralLangNames depth v)
+    VBool _ => showTerm (quote neutralLangNames depth v)
+    VIf _ _ _ => showTerm (quote neutralLangNames depth v)
+    VFloat _ => showTerm (quote neutralLangNames depth v)
 
 export showValue : Value -> String
 showValue v = showValueAt 0 v

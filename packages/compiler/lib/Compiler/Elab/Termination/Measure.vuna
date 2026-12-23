@@ -1179,11 +1179,11 @@ arithRel _ p _ sizes caller facts region = Nothing
 -- 终止性检查里「fuel 递减」只看减法语义，因此两种写法都认。
 -- | `-` 的两种写法：内建运算符名与 `Prelude.Num.sub` 方法投影（别名替换后）。
 export isSubOpName : LangNames -> String -> Bool
-isSubOpName ln op = op == "-" || op == numSubName ln || op == numMinusName ln || opBaseName op == "natSub"
+isSubOpName ln op = op == "-" || op == numMinusName ln || opBaseName op == "natSub"
 
 -- | `+` 的两种写法：升序计数器由有界计数器判据处理，这里只用于失败诊断定位。
 export isAddOpName : LangNames -> String -> Bool
-isAddOpName ln op = op == "+" || op == numAddName ln || op == numPlusName ln
+isAddOpName ln op = op == "+" || op == numPlusName ln
 
 export arithMinus : Int -> List Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
 arithMinus p args sizes caller facts region =

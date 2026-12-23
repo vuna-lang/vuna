@@ -203,7 +203,7 @@ export fsMakeDirExclusive : String ->{fs} Bool
 fsMakeDirExclusive p = makeDirExclusive p
 
 -- ---------------------------------------------------------------
--- 带行的真实 handler（entry 自动预装用；不导出）
+-- 带行的真实 handler（entry 自动预装用；内部 handler 不导出）
 -- ---------------------------------------------------------------
 -- | 宿主结果 → fs 步骤：纯函数，续延 `k` 留在 handler 分支里（直接效应降级要求）。
 data FsHostStep a : Type where
@@ -368,8 +368,8 @@ runFsIn comp =
     inner = handleFsHostHost comp
   in runFsError inner
 
--- | entry 预装的失败收口：把 fs 失败打印成诊断并以退出码 1 结束（不导出）。
-runFsErrorHost : {a : Type} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} a
+-- | entry 预装的失败收口：把 fs 失败打印成诊断并以退出码 1 结束（编译器契约导出）。
+export runFsErrorHost : {a : Type} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} a
 runFsErrorHost comp =
   let
     res = runFsError comp

@@ -38,7 +38,7 @@ tabulate 0 _ = []
 tabulate (Succ k) f = @vuna@prim_vecFromArray (Array.init (Succ k) (\i => f (finOfNatSucc k i)))
 
 -- | `Nat` 转 `Fin (Succ k)`（越界夹到最后）。
-finOfNatSucc : (k : Nat) -> Nat -> Fin (Succ k)
+export finOfNatSucc : (k : Nat) -> Nat -> Fin (Succ k)
 finOfNatSucc _ 0 = FZero
 finOfNatSucc 0 (Succ _) = FZero
 finOfNatSucc (Succ j) (Succ i) = FSucc (finOfNatSucc j i)

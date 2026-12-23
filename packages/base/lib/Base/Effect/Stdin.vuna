@@ -38,5 +38,5 @@ stdinReadResult r =
     HostReadTimeout => Nothing
 
 -- | entry 自动预装用：擦除 `stdin` 类型行。
-runStdinHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | r} a
+export runStdinHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | r} a
 runStdinHost comp = \_ => runMain comp

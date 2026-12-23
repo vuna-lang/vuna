@@ -15,6 +15,7 @@ import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Compiler.Common.ErrorCatalog.Usage
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
 -- | 目标对某个内建效应标签的可用性。
 export data Capability(..) : Type where
@@ -22,9 +23,9 @@ export data Capability(..) : Type where
   CapUnavailable : Capability
 
 -- | 内建效应标签 → 能力。不是内建效应标签的标签一律可用。
-export capabilityOf : String -> Capability
-capabilityOf tag =
-  case builtinKindOfTag tag of
+export capabilityOf : LangNames -> String -> Capability
+capabilityOf ln tag =
+  case builtinKindOfTag ln tag of
     Just kind => nativeCapabilityOf kind
     Nothing => CapAvailable
 
@@ -48,10 +49,10 @@ isUnavailable CapAvailable = False
 -- 就 trap（native 的 stdin 更早被 IR 校验拒绝），所以在构建期点名目标与标签。
 -- 入口形态的提取（`IrEntry.irEntryRowTags`）留在后端驱动，因为 `Compiler.Common` 在这条链上
 -- 先于 `Compiler.Ir.Model`。
-export rowCapabilityWarnings : String -> List String -> List Diagnostic
-rowCapabilityWarnings target [] = []
-rowCapabilityWarnings target (tag :: rest) =
-  if isUnavailable (capabilityOf tag) then
-    targetEffectWarn target tag :: rowCapabilityWarnings target rest
+export rowCapabilityWarnings : LangNames -> String -> List String -> List Diagnostic
+rowCapabilityWarnings _ target [] = []
+rowCapabilityWarnings ln target (tag :: rest) =
+  if isUnavailable (capabilityOf ln tag) then
+    targetEffectWarn target tag :: rowCapabilityWarnings ln target rest
   else
-    rowCapabilityWarnings target rest
+    rowCapabilityWarnings ln target rest

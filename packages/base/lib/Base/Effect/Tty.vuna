@@ -15,5 +15,5 @@ export ttyIsTty : () ->{tty} Bool
 ttyIsTty = runMain @vuna@host@isTty
 
 -- | entry 自动预装用：擦除 `tty` 类型行。
-runTtyHost : {a : Type} -> ( () ->{tty | r} a ) ->{ | r} a
+export runTtyHost : {a : Type} -> ( () ->{tty | r} a ) ->{ | r} a
 runTtyHost comp = \_ => runMain comp

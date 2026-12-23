@@ -54,10 +54,10 @@ tagOf : LangNames -> (Term, Rig) -> List String -> List String
 tagOf ln label rest =
   case unwrapNamedTerm ln (firstOf label) of
     TGlobal tag =>
-      if isBuiltinEffectTag tag then
+      if isBuiltinEffectTag ln tag then
         tag :: rest
       else
-        case builtinEffectTagOfAlias tag of
+        case builtinEffectTagOfAlias ln tag of
           Just famTag => famTag :: rest
           Nothing => rest
     _ => rest
@@ -122,7 +122,7 @@ lowerEntryOf ln entryMain defs =
             let
               innerTy = secondOf p
               tags = mainRowTags ln defTbl (dtDefType mainDef)
-              handlers = append (filterMapRunHost tags) (filterMapErrorRunHost tags)
+              handlers = append (filterMapRunHost ln tags) (filterMapErrorRunHost ln tags)
               runName = mainRunNameOf tags
             in OkC $ Just $ IrEntry (mainShowIr ln defTbl innerTy) entryMain True (Just runName) handlers tags
           Nothing => OkC $ Just $ IrEntry (mainShowIr ln defTbl (dtDefType mainDef)) entryMain False Nothing [] []
@@ -132,18 +132,18 @@ mainRunNameOf : List String -> String
 mainRunNameOf _ = actionMainRunName
 
 -- 只保留有宿主实现的内建标签（`builtinEffectImplOf` 为空则跳过）。
-filterMapRunHost : List String -> List String
-filterMapRunHost [] = []
-filterMapRunHost (tag :: rest) =
+filterMapRunHost : LangNames -> List String -> List String
+filterMapRunHost _ [] = []
+filterMapRunHost ln (tag :: rest) =
   let
-    host = builtinEffectImplOf tag
-  in if host == "" then filterMapRunHost rest else host :: filterMapRunHost rest
+    host = builtinEffectImplOf ln tag
+  in if host == "" then filterMapRunHost ln rest else host :: filterMapRunHost ln rest
 
 -- 失败收口 handler：与 family handler 同序，但**接在后面**——左折后它们在最外层，
 -- 才能接住 family handler 执行期抛出的 typed error。
-filterMapErrorRunHost : List String -> List String
-filterMapErrorRunHost [] = []
-filterMapErrorRunHost (tag :: rest) =
+filterMapErrorRunHost : LangNames -> List String -> List String
+filterMapErrorRunHost _ [] = []
+filterMapErrorRunHost ln (tag :: rest) =
   let
-    host = builtinEffectErrorRunHostOf tag
-  in if host == "" then filterMapErrorRunHost rest else host :: filterMapErrorRunHost rest
+    host = builtinEffectErrorRunHostOf ln tag
+  in if host == "" then filterMapErrorRunHost ln rest else host :: filterMapErrorRunHost ln rest

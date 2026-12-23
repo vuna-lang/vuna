@@ -21,6 +21,8 @@ import Compiler.Ir.Analysis
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.Synthetic
+import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------
 -- 小工具
@@ -152,6 +154,7 @@ record EvidenceClause where
   ecCaptures : List IrBinder
 
 record HandlerPlan where
+  hpLang : LangNames
   hpKey : String
   hpClauses : List EvidenceClause
   hpCaptures : List IrBinder
@@ -217,8 +220,8 @@ resolveOpHLam defs fuel opH =
           Just d => resolveOpHLam defs (fuel - 1) (irDefFullBody d)
       _ => Nothing
 
-extractHandler : List IrDef -> List String -> String -> Bool -> Ir -> Maybe HandlerPlan
-extractHandler defs safe key isAnswer opH =
+extractHandler : LangNames -> List IrDef -> List String -> String -> Bool -> Ir -> Maybe HandlerPlan
+extractHandler ln defs safe key isAnswer opH =
   case resolveOpHLam defs 4 opH of
     Nothing => Nothing
     Just (bs, body) =>
@@ -231,7 +234,7 @@ extractHandler defs safe key isAnswer opH =
                   Nothing => Nothing
                   Just cs =>
                     if lenIr cs > 0 then
-                      Just (HandlerPlan key cs (dedupeBinders (clauseCapturesOf cs)) isAnswer False safe)
+                      Just (HandlerPlan ln key cs (dedupeBinders (clauseCapturesOf cs)) isAnswer False safe)
                     else
                       Nothing
               else
@@ -787,10 +790,10 @@ record PerformArgs where
 -- | 识别 perform 原语的运行时实参前缀，并保留其后的尾随应用（动作 thunk 的强制
 -- 求值 `... ()` 等）。运行时前缀只含擦除后的实参：默认/带 tag 实例都按
 -- key、keyId、op 排列。
-performArgsOf : String -> List Ir -> Maybe PerformArgs
-performArgsOf name args =
-  if name == "Base.Effect.Kernel.performEffect"
-    || name == "Base.Effect.Kernel.performEffectTagged" then
+performArgsOf : LangNames -> String -> List Ir -> Maybe PerformArgs
+performArgsOf ln name args =
+  if name == effPerformEffectName ln
+    || name == effPerformEffectTaggedName ln then
     case args of
       k :: _id :: o :: trail => Just (PerformArgs k o trail)
       _ => Nothing
@@ -839,7 +842,7 @@ rewritePerforms plan fuel e =
           args = secondOf p
         in case head of
           IrGlobal name =>
-            case handlerCallKey name args of
+            case handlerCallKey plan.hpLang name args of
               Just (Just hk) =>
                 if hk == plan.hpKey then
                   Nothing
@@ -849,7 +852,7 @@ rewritePerforms plan fuel e =
                     Just args2 => Just (applyAllIr (IrGlobal name) args2)
               Just Nothing => Nothing
               Nothing =>
-                case performArgsOf name args of
+                case performArgsOf plan.hpLang name args of
                   Just pa =>
                     case stripWrap pa.paKey of
                       IrStr s =>
@@ -953,7 +956,7 @@ rewritePerforms plan fuel e =
           Nothing => Nothing
           Just xs2 => Just (IrConcatMany xs2)
       IrVar _ => Just e
-      IrGlobal n => if isAnyHandlerName n then Nothing else Just e
+      IrGlobal n => if isAnyHandlerName plan.hpLang n then Nothing else Just e
       IrRt _ => Just e
       IrInt _ => Just e
       IrStr _ => Just e
@@ -1021,8 +1024,8 @@ rewriteAltM plan fuel (Just a) =
 -- ---------------------------------------------------------------
 -- 可达定义的安全检查
 -- ---------------------------------------------------------------
-mentionsHandledPerform : String -> Int -> Ir -> Bool
-mentionsHandledPerform key fuel e =
+mentionsHandledPerform : LangNames -> String -> Int -> Ir -> Bool
+mentionsHandledPerform ln key fuel e =
   if fuel <= 0 then
     True
   else
@@ -1034,17 +1037,17 @@ mentionsHandledPerform key fuel e =
           args = secondOf p
         in case head of
           IrGlobal name =>
-            case performArgsOf name args of
+            case performArgsOf ln name args of
               Just pa =>
                 case stripWrap pa.paKey of
                   IrStr s =>
                     if s == key then
                       True
                     else
-                      anyMentionsHandled key (fuel - 1) (pa.paOp :: pa.paTrail)
+                      anyMentionsHandled ln key (fuel - 1) (pa.paOp :: pa.paTrail)
                   _ => True
-              Nothing => anyMentionsHandled key (fuel - 1) args
-          _ => anyMentionsHandled key (fuel - 1) (head :: args)
+              Nothing => anyMentionsHandled ln key (fuel - 1) args
+          _ => anyMentionsHandled ln key (fuel - 1) (head :: args)
       IrVar _ => False
       IrGlobal _ => False
       IrRt _ => False
@@ -1052,56 +1055,58 @@ mentionsHandledPerform key fuel e =
       IrStr _ => False
       IrBool _ => False
       IrFloatLit _ => False
-      IrCtor _ _ _ args => anyMentionsHandled key (fuel - 1) args
-      IrProj base _ _ _ => mentionsHandledPerform key (fuel - 1) base
+      IrCtor _ _ _ args => anyMentionsHandled ln key (fuel - 1) args
+      IrProj base _ _ _ => mentionsHandledPerform ln key (fuel - 1) base
       IrRecUpd base _ fields _ =>
-        mentionsHandledPerform key (fuel - 1) base || anyMentionsHandledFields key (fuel - 1) fields
-      IrRtApp _ args => anyMentionsHandled key (fuel - 1) args
-      IrCast _ _ inner => mentionsHandledPerform key (fuel - 1) inner
+        mentionsHandledPerform ln key (fuel - 1) base || anyMentionsHandledFields ln key (fuel - 1) fields
+      IrRtApp _ args => anyMentionsHandled ln key (fuel - 1) args
+      IrCast _ _ inner => mentionsHandledPerform ln key (fuel - 1) inner
       IrLet _ rhs body =>
-        mentionsHandledPerform key (fuel - 1) rhs || mentionsHandledPerform key (fuel - 1) body
-      IrLam _ _ body => mentionsHandledPerform key (fuel - 1) body
-      IrTail inner => mentionsHandledPerform key (fuel - 1) inner
+        mentionsHandledPerform ln key (fuel - 1) rhs || mentionsHandledPerform ln key (fuel - 1) body
+      IrLam _ _ body => mentionsHandledPerform ln key (fuel - 1) body
+      IrTail inner => mentionsHandledPerform ln key (fuel - 1) inner
       IrIf c t el =>
-        mentionsHandledPerform key (fuel - 1) c
-          || mentionsHandledPerform key (fuel - 1) t
-          || mentionsHandledPerform key (fuel - 1) el
+        mentionsHandledPerform ln key (fuel - 1) c
+          || mentionsHandledPerform ln key (fuel - 1) t
+          || mentionsHandledPerform ln key (fuel - 1) el
       IrCase _ _ sc alts =>
-        mentionsHandledPerform key (fuel - 1) sc || anyMentionsHandledAlts key (fuel - 1) alts
+        mentionsHandledPerform ln key (fuel - 1) sc || anyMentionsHandledAlts ln key (fuel - 1) alts
       IrNatCase sc _ z su ca =>
-        mentionsHandledPerform key (fuel - 1) sc
-          || anyMentionsHandledAltM key (fuel - 1) z
-          || anyMentionsHandledAltM key (fuel - 1) su
-          || anyMentionsHandledAltM key (fuel - 1) ca
-      IrConcatMany xs => anyMentionsHandled key (fuel - 1) xs
+        mentionsHandledPerform ln key (fuel - 1) sc
+          || anyMentionsHandledAltM ln key (fuel - 1) z
+          || anyMentionsHandledAltM ln key (fuel - 1) su
+          || anyMentionsHandledAltM ln key (fuel - 1) ca
+      IrConcatMany xs => anyMentionsHandled ln key (fuel - 1) xs
 
-anyMentionsHandled : String -> Int -> List Ir -> Bool
-anyMentionsHandled _ _ [] = False
-anyMentionsHandled key fuel (x :: rest) =
-  mentionsHandledPerform key (fuel - 1) x || anyMentionsHandled key (fuel - 1) rest
+anyMentionsHandled : LangNames -> String -> Int -> List Ir -> Bool
+anyMentionsHandled _ _ _ [] = False
+anyMentionsHandled ln key fuel (x :: rest) =
+  mentionsHandledPerform ln key (fuel - 1) x || anyMentionsHandled ln key (fuel - 1) rest
 
-anyMentionsHandledFields : String -> Int -> List (String, Ir) -> Bool
-anyMentionsHandledFields _ _ [] = False
-anyMentionsHandledFields key fuel (p :: rest) =
-  mentionsHandledPerform key (fuel - 1) (secondOf p) || anyMentionsHandledFields key (fuel - 1) rest
+anyMentionsHandledFields : LangNames -> String -> Int -> List (String, Ir) -> Bool
+anyMentionsHandledFields _ _ _ [] = False
+anyMentionsHandledFields ln key fuel (p :: rest) =
+  mentionsHandledPerform ln key (fuel - 1) (secondOf p) || anyMentionsHandledFields ln key (fuel - 1) rest
 
-anyMentionsHandledAlts : String -> Int -> List IrAlt -> Bool
-anyMentionsHandledAlts _ _ [] = False
-anyMentionsHandledAlts key fuel (a :: rest) =
-  mentionsHandledPerform key (fuel - 1) a.irAltBody || anyMentionsHandledAlts key (fuel - 1) rest
+anyMentionsHandledAlts : LangNames -> String -> Int -> List IrAlt -> Bool
+anyMentionsHandledAlts _ _ _ [] = False
+anyMentionsHandledAlts ln key fuel (a :: rest) =
+  mentionsHandledPerform ln key (fuel - 1) a.irAltBody || anyMentionsHandledAlts ln key (fuel - 1) rest
 
-anyMentionsHandledAltM : String -> Int -> Maybe IrAlt -> Bool
-anyMentionsHandledAltM _ _ Nothing = False
-anyMentionsHandledAltM key fuel (Just a) = mentionsHandledPerform key (fuel - 1) a.irAltBody
+anyMentionsHandledAltM : LangNames -> String -> Int -> Maybe IrAlt -> Bool
+anyMentionsHandledAltM _ _ _ Nothing = False
+anyMentionsHandledAltM ln key fuel (Just a) = mentionsHandledPerform ln key (fuel - 1) a.irAltBody
 
-isAnyHandlerName : String -> Bool
-isAnyHandlerName name =
-  startsWith "Base.Effect.Kernel.handle" name
+isAnyHandlerName : LangNames -> String -> Bool
+isAnyHandlerName ln name =
+  name == effHandleEffectName ln
+    || name == effHandleEffectTaggedName ln
+    || name == effHandleEffectRawName ln
     || startsWith "Prelude.handle" name
 
-handlerCallKey : String -> List Ir -> Maybe (Maybe String)
-handlerCallKey name args =
-  if isAnyHandlerName name then
+handlerCallKey : LangNames -> String -> List Ir -> Maybe (Maybe String)
+handlerCallKey ln name args =
+  if isAnyHandlerName ln name then
     case args of
       key :: _ =>
         case stripWrap key of
@@ -1111,8 +1116,8 @@ handlerCallKey name args =
   else
     Nothing
 
-mentionsBlockingHandler : String -> Int -> Ir -> Bool
-mentionsBlockingHandler key fuel e =
+mentionsBlockingHandler : LangNames -> String -> Int -> Ir -> Bool
+mentionsBlockingHandler ln key fuel e =
   if fuel <= 0 then
     True
   else
@@ -1124,66 +1129,66 @@ mentionsBlockingHandler key fuel e =
           args = secondOf p
         in case head of
           IrGlobal name =>
-            case handlerCallKey name args of
+            case handlerCallKey ln name args of
               Just (Just hk) =>
                 if hk == key then
                   True
                 else
-                  anyMentionsBlockingHandler key (fuel - 1) args
+                  anyMentionsBlockingHandler ln key (fuel - 1) args
               Just Nothing => True
-              Nothing => anyMentionsBlockingHandler key (fuel - 1) args
-          _ => anyMentionsBlockingHandler key (fuel - 1) (head :: args)
-      IrGlobal n => isAnyHandlerName n
+              Nothing => anyMentionsBlockingHandler ln key (fuel - 1) args
+          _ => anyMentionsBlockingHandler ln key (fuel - 1) (head :: args)
+      IrGlobal n => isAnyHandlerName ln n
       IrVar _ => False
       IrRt _ => False
       IrInt _ => False
       IrStr _ => False
       IrBool _ => False
       IrFloatLit _ => False
-      IrCtor _ _ _ args => anyMentionsBlockingHandler key (fuel - 1) args
-      IrProj base _ _ _ => mentionsBlockingHandler key (fuel - 1) base
+      IrCtor _ _ _ args => anyMentionsBlockingHandler ln key (fuel - 1) args
+      IrProj base _ _ _ => mentionsBlockingHandler ln key (fuel - 1) base
       IrRecUpd base _ fields _ =>
-        mentionsBlockingHandler key (fuel - 1) base || anyMentionsBlockingHandlerFields key (fuel - 1) fields
-      IrRtApp _ args => anyMentionsBlockingHandler key (fuel - 1) args
-      IrCast _ _ inner => mentionsBlockingHandler key (fuel - 1) inner
+        mentionsBlockingHandler ln key (fuel - 1) base || anyMentionsBlockingHandlerFields ln key (fuel - 1) fields
+      IrRtApp _ args => anyMentionsBlockingHandler ln key (fuel - 1) args
+      IrCast _ _ inner => mentionsBlockingHandler ln key (fuel - 1) inner
       IrLet _ rhs body =>
-        mentionsBlockingHandler key (fuel - 1) rhs || mentionsBlockingHandler key (fuel - 1) body
-      IrLam _ _ body => mentionsBlockingHandler key (fuel - 1) body
-      IrTail inner => mentionsBlockingHandler key (fuel - 1) inner
+        mentionsBlockingHandler ln key (fuel - 1) rhs || mentionsBlockingHandler ln key (fuel - 1) body
+      IrLam _ _ body => mentionsBlockingHandler ln key (fuel - 1) body
+      IrTail inner => mentionsBlockingHandler ln key (fuel - 1) inner
       IrIf c t el =>
-        mentionsBlockingHandler key (fuel - 1) c
-          || mentionsBlockingHandler key (fuel - 1) t
-          || mentionsBlockingHandler key (fuel - 1) el
+        mentionsBlockingHandler ln key (fuel - 1) c
+          || mentionsBlockingHandler ln key (fuel - 1) t
+          || mentionsBlockingHandler ln key (fuel - 1) el
       IrCase _ _ sc alts =>
-        mentionsBlockingHandler key (fuel - 1) sc || anyMentionsBlockingHandlerAlts key (fuel - 1) alts
+        mentionsBlockingHandler ln key (fuel - 1) sc || anyMentionsBlockingHandlerAlts ln key (fuel - 1) alts
       IrNatCase sc _ z su ca =>
-        mentionsBlockingHandler key (fuel - 1) sc
-          || anyMentionsBlockingHandlerAltM key (fuel - 1) z
-          || anyMentionsBlockingHandlerAltM key (fuel - 1) su
-          || anyMentionsBlockingHandlerAltM key (fuel - 1) ca
-      IrConcatMany xs => anyMentionsBlockingHandler key (fuel - 1) xs
+        mentionsBlockingHandler ln key (fuel - 1) sc
+          || anyMentionsBlockingHandlerAltM ln key (fuel - 1) z
+          || anyMentionsBlockingHandlerAltM ln key (fuel - 1) su
+          || anyMentionsBlockingHandlerAltM ln key (fuel - 1) ca
+      IrConcatMany xs => anyMentionsBlockingHandler ln key (fuel - 1) xs
 
-anyMentionsBlockingHandler : String -> Int -> List Ir -> Bool
-anyMentionsBlockingHandler _ _ [] = False
-anyMentionsBlockingHandler key fuel (x :: rest) =
-  mentionsBlockingHandler key (fuel - 1) x || anyMentionsBlockingHandler key (fuel - 1) rest
+anyMentionsBlockingHandler : LangNames -> String -> Int -> List Ir -> Bool
+anyMentionsBlockingHandler _ _ _ [] = False
+anyMentionsBlockingHandler ln key fuel (x :: rest) =
+  mentionsBlockingHandler ln key (fuel - 1) x || anyMentionsBlockingHandler ln key (fuel - 1) rest
 
-anyMentionsBlockingHandlerFields : String -> Int -> List (String, Ir) -> Bool
-anyMentionsBlockingHandlerFields _ _ [] = False
-anyMentionsBlockingHandlerFields key fuel (p :: rest) =
-  mentionsBlockingHandler key (fuel - 1) (secondOf p) || anyMentionsBlockingHandlerFields key (fuel - 1) rest
+anyMentionsBlockingHandlerFields : LangNames -> String -> Int -> List (String, Ir) -> Bool
+anyMentionsBlockingHandlerFields _ _ _ [] = False
+anyMentionsBlockingHandlerFields ln key fuel (p :: rest) =
+  mentionsBlockingHandler ln key (fuel - 1) (secondOf p) || anyMentionsBlockingHandlerFields ln key (fuel - 1) rest
 
-anyMentionsBlockingHandlerAlts : String -> Int -> List IrAlt -> Bool
-anyMentionsBlockingHandlerAlts _ _ [] = False
-anyMentionsBlockingHandlerAlts key fuel (a :: rest) =
-  mentionsBlockingHandler key (fuel - 1) a.irAltBody || anyMentionsBlockingHandlerAlts key (fuel - 1) rest
+anyMentionsBlockingHandlerAlts : LangNames -> String -> Int -> List IrAlt -> Bool
+anyMentionsBlockingHandlerAlts _ _ _ [] = False
+anyMentionsBlockingHandlerAlts ln key fuel (a :: rest) =
+  mentionsBlockingHandler ln key (fuel - 1) a.irAltBody || anyMentionsBlockingHandlerAlts ln key (fuel - 1) rest
 
-anyMentionsBlockingHandlerAltM : String -> Int -> Maybe IrAlt -> Bool
-anyMentionsBlockingHandlerAltM _ _ Nothing = False
-anyMentionsBlockingHandlerAltM key fuel (Just a) = mentionsBlockingHandler key (fuel - 1) a.irAltBody
+anyMentionsBlockingHandlerAltM : LangNames -> String -> Int -> Maybe IrAlt -> Bool
+anyMentionsBlockingHandlerAltM _ _ _ Nothing = False
+anyMentionsBlockingHandlerAltM ln key fuel (Just a) = mentionsBlockingHandler ln key (fuel - 1) a.irAltBody
 
-countHandlerCalls : Int -> Ir -> Int
-countHandlerCalls fuel e =
+countHandlerCalls : LangNames -> Int -> Ir -> Int
+countHandlerCalls ln fuel e =
   if fuel <= 0 then
     2
   else
@@ -1195,54 +1200,54 @@ countHandlerCalls fuel e =
           args = secondOf p
         in case head of
           IrGlobal name =>
-            (if isAnyHandlerName name then 1 else 0) + countHandlerCallsList (fuel - 1) args
-          _ => countHandlerCalls (fuel - 1) head + countHandlerCallsList (fuel - 1) args
+            (if isAnyHandlerName ln name then 1 else 0) + countHandlerCallsList ln (fuel - 1) args
+          _ => countHandlerCalls ln (fuel - 1) head + countHandlerCallsList ln (fuel - 1) args
       IrVar _ => 0
-      IrGlobal n => if isAnyHandlerName n then 1 else 0
+      IrGlobal n => if isAnyHandlerName ln n then 1 else 0
       IrRt _ => 0
       IrInt _ => 0
       IrStr _ => 0
       IrBool _ => 0
       IrFloatLit _ => 0
-      IrCtor _ _ _ args => countHandlerCallsList (fuel - 1) args
-      IrProj base _ _ _ => countHandlerCalls (fuel - 1) base
+      IrCtor _ _ _ args => countHandlerCallsList ln (fuel - 1) args
+      IrProj base _ _ _ => countHandlerCalls ln (fuel - 1) base
       IrRecUpd base _ fields _ =>
-        countHandlerCalls (fuel - 1) base + countHandlerCallsFields (fuel - 1) fields
-      IrRtApp _ args => countHandlerCallsList (fuel - 1) args
-      IrCast _ _ inner => countHandlerCalls (fuel - 1) inner
-      IrLet _ rhs body => countHandlerCalls (fuel - 1) rhs + countHandlerCalls (fuel - 1) body
-      IrLam _ _ body => countHandlerCalls (fuel - 1) body
-      IrTail inner => countHandlerCalls (fuel - 1) inner
+        countHandlerCalls ln (fuel - 1) base + countHandlerCallsFields ln (fuel - 1) fields
+      IrRtApp _ args => countHandlerCallsList ln (fuel - 1) args
+      IrCast _ _ inner => countHandlerCalls ln (fuel - 1) inner
+      IrLet _ rhs body => countHandlerCalls ln (fuel - 1) rhs + countHandlerCalls ln (fuel - 1) body
+      IrLam _ _ body => countHandlerCalls ln (fuel - 1) body
+      IrTail inner => countHandlerCalls ln (fuel - 1) inner
       IrIf c t el =>
-        countHandlerCalls (fuel - 1) c + countHandlerCalls (fuel - 1) t + countHandlerCalls (fuel - 1) el
-      IrCase _ _ sc alts => countHandlerCalls (fuel - 1) sc + countHandlerCallsAlts (fuel - 1) alts
+        countHandlerCalls ln (fuel - 1) c + countHandlerCalls ln (fuel - 1) t + countHandlerCalls ln (fuel - 1) el
+      IrCase _ _ sc alts => countHandlerCalls ln (fuel - 1) sc + countHandlerCallsAlts ln (fuel - 1) alts
       IrNatCase sc _ z su ca =>
-        countHandlerCalls (fuel - 1) sc
-          + countHandlerCallsAltM (fuel - 1) z
-          + countHandlerCallsAltM (fuel - 1) su
-          + countHandlerCallsAltM (fuel - 1) ca
-      IrConcatMany xs => countHandlerCallsList (fuel - 1) xs
+        countHandlerCalls ln (fuel - 1) sc
+          + countHandlerCallsAltM ln (fuel - 1) z
+          + countHandlerCallsAltM ln (fuel - 1) su
+          + countHandlerCallsAltM ln (fuel - 1) ca
+      IrConcatMany xs => countHandlerCallsList ln (fuel - 1) xs
 
-countHandlerCallsList : Int -> List Ir -> Int
-countHandlerCallsList _ [] = 0
-countHandlerCallsList fuel (x :: rest) = countHandlerCalls (fuel - 1) x + countHandlerCallsList (fuel - 1) rest
+countHandlerCallsList : LangNames -> Int -> List Ir -> Int
+countHandlerCallsList _ _ [] = 0
+countHandlerCallsList ln fuel (x :: rest) = countHandlerCalls ln (fuel - 1) x + countHandlerCallsList ln (fuel - 1) rest
 
-countHandlerCallsFields : Int -> List (String, Ir) -> Int
-countHandlerCallsFields _ [] = 0
-countHandlerCallsFields fuel (p :: rest) =
-  countHandlerCalls (fuel - 1) (secondOf p) + countHandlerCallsFields (fuel - 1) rest
+countHandlerCallsFields : LangNames -> Int -> List (String, Ir) -> Int
+countHandlerCallsFields _ _ [] = 0
+countHandlerCallsFields ln fuel (p :: rest) =
+  countHandlerCalls ln (fuel - 1) (secondOf p) + countHandlerCallsFields ln (fuel - 1) rest
 
-countHandlerCallsAlts : Int -> List IrAlt -> Int
-countHandlerCallsAlts _ [] = 0
-countHandlerCallsAlts fuel (a :: rest) =
-  countHandlerCalls (fuel - 1) a.irAltBody + countHandlerCallsAlts (fuel - 1) rest
+countHandlerCallsAlts : LangNames -> Int -> List IrAlt -> Int
+countHandlerCallsAlts _ _ [] = 0
+countHandlerCallsAlts ln fuel (a :: rest) =
+  countHandlerCalls ln (fuel - 1) a.irAltBody + countHandlerCallsAlts ln (fuel - 1) rest
 
-countHandlerCallsAltM : Int -> Maybe IrAlt -> Int
-countHandlerCallsAltM _ Nothing = 0
-countHandlerCallsAltM fuel (Just a) = countHandlerCalls (fuel - 1) a.irAltBody
+countHandlerCallsAltM : LangNames -> Int -> Maybe IrAlt -> Int
+countHandlerCallsAltM _ _ Nothing = 0
+countHandlerCallsAltM ln fuel (Just a) = countHandlerCalls ln (fuel - 1) a.irAltBody
 
-countKeyPerforms : String -> Int -> Ir -> Int
-countKeyPerforms key fuel e =
+countKeyPerforms : LangNames -> String -> Int -> Ir -> Int
+countKeyPerforms ln key fuel e =
   if fuel <= 0 then
     2
   else
@@ -1254,16 +1259,16 @@ countKeyPerforms key fuel e =
           args = secondOf p
         in case head of
           IrGlobal name =>
-            case performArgsOf name args of
+            case performArgsOf ln name args of
               Just pa =>
                 let
                   hit =
                     case stripWrap pa.paKey of
                       IrStr s => if s == key then 1 else 0
                       _ => 1
-                in hit + countKeyPerformsList key (fuel - 1) args
-              Nothing => countKeyPerformsList key (fuel - 1) args
-          _ => countKeyPerforms key (fuel - 1) head + countKeyPerformsList key (fuel - 1) args
+                in hit + countKeyPerformsList ln key (fuel - 1) args
+              Nothing => countKeyPerformsList ln key (fuel - 1) args
+          _ => countKeyPerforms ln key (fuel - 1) head + countKeyPerformsList ln key (fuel - 1) args
       IrVar _ => 0
       IrGlobal _ => 0
       IrRt _ => 0
@@ -1271,54 +1276,54 @@ countKeyPerforms key fuel e =
       IrStr _ => 0
       IrBool _ => 0
       IrFloatLit _ => 0
-      IrCtor _ _ _ args => countKeyPerformsList key (fuel - 1) args
-      IrProj base _ _ _ => countKeyPerforms key (fuel - 1) base
+      IrCtor _ _ _ args => countKeyPerformsList ln key (fuel - 1) args
+      IrProj base _ _ _ => countKeyPerforms ln key (fuel - 1) base
       IrRecUpd base _ fields _ =>
-        countKeyPerforms key (fuel - 1) base + countKeyPerformsFields key (fuel - 1) fields
-      IrRtApp _ args => countKeyPerformsList key (fuel - 1) args
-      IrCast _ _ inner => countKeyPerforms key (fuel - 1) inner
-      IrLet _ rhs body => countKeyPerforms key (fuel - 1) rhs + countKeyPerforms key (fuel - 1) body
-      IrLam _ _ body => countKeyPerforms key (fuel - 1) body
-      IrTail inner => countKeyPerforms key (fuel - 1) inner
+        countKeyPerforms ln key (fuel - 1) base + countKeyPerformsFields ln key (fuel - 1) fields
+      IrRtApp _ args => countKeyPerformsList ln key (fuel - 1) args
+      IrCast _ _ inner => countKeyPerforms ln key (fuel - 1) inner
+      IrLet _ rhs body => countKeyPerforms ln key (fuel - 1) rhs + countKeyPerforms ln key (fuel - 1) body
+      IrLam _ _ body => countKeyPerforms ln key (fuel - 1) body
+      IrTail inner => countKeyPerforms ln key (fuel - 1) inner
       IrIf c t el =>
-        countKeyPerforms key (fuel - 1) c + countKeyPerforms key (fuel - 1) t + countKeyPerforms key (fuel - 1) el
-      IrCase _ _ sc alts => countKeyPerforms key (fuel - 1) sc + countKeyPerformsAlts key (fuel - 1) alts
+        countKeyPerforms ln key (fuel - 1) c + countKeyPerforms ln key (fuel - 1) t + countKeyPerforms ln key (fuel - 1) el
+      IrCase _ _ sc alts => countKeyPerforms ln key (fuel - 1) sc + countKeyPerformsAlts ln key (fuel - 1) alts
       IrNatCase sc _ z su ca =>
-        countKeyPerforms key (fuel - 1) sc
-          + countKeyPerformsAltM key (fuel - 1) z
-          + countKeyPerformsAltM key (fuel - 1) su
-          + countKeyPerformsAltM key (fuel - 1) ca
-      IrConcatMany xs => countKeyPerformsList key (fuel - 1) xs
+        countKeyPerforms ln key (fuel - 1) sc
+          + countKeyPerformsAltM ln key (fuel - 1) z
+          + countKeyPerformsAltM ln key (fuel - 1) su
+          + countKeyPerformsAltM ln key (fuel - 1) ca
+      IrConcatMany xs => countKeyPerformsList ln key (fuel - 1) xs
 
-countKeyPerformsList : String -> Int -> List Ir -> Int
-countKeyPerformsList _ _ [] = 0
-countKeyPerformsList key fuel (x :: rest) =
-  countKeyPerforms key (fuel - 1) x + countKeyPerformsList key (fuel - 1) rest
+countKeyPerformsList : LangNames -> String -> Int -> List Ir -> Int
+countKeyPerformsList _ _ _ [] = 0
+countKeyPerformsList ln key fuel (x :: rest) =
+  countKeyPerforms ln key (fuel - 1) x + countKeyPerformsList ln key (fuel - 1) rest
 
-countKeyPerformsFields : String -> Int -> List (String, Ir) -> Int
-countKeyPerformsFields _ _ [] = 0
-countKeyPerformsFields key fuel (p :: rest) =
-  countKeyPerforms key (fuel - 1) (secondOf p) + countKeyPerformsFields key (fuel - 1) rest
+countKeyPerformsFields : LangNames -> String -> Int -> List (String, Ir) -> Int
+countKeyPerformsFields _ _ _ [] = 0
+countKeyPerformsFields ln key fuel (p :: rest) =
+  countKeyPerforms ln key (fuel - 1) (secondOf p) + countKeyPerformsFields ln key (fuel - 1) rest
 
-countKeyPerformsAlts : String -> Int -> List IrAlt -> Int
-countKeyPerformsAlts _ _ [] = 0
-countKeyPerformsAlts key fuel (a :: rest) =
-  countKeyPerforms key (fuel - 1) a.irAltBody + countKeyPerformsAlts key (fuel - 1) rest
+countKeyPerformsAlts : LangNames -> String -> Int -> List IrAlt -> Int
+countKeyPerformsAlts _ _ _ [] = 0
+countKeyPerformsAlts ln key fuel (a :: rest) =
+  countKeyPerforms ln key (fuel - 1) a.irAltBody + countKeyPerformsAlts ln key (fuel - 1) rest
 
-countKeyPerformsAltM : String -> Int -> Maybe IrAlt -> Int
-countKeyPerformsAltM _ _ Nothing = 0
-countKeyPerformsAltM key fuel (Just a) = countKeyPerforms key (fuel - 1) a.irAltBody
+countKeyPerformsAltM : LangNames -> String -> Int -> Maybe IrAlt -> Int
+countKeyPerformsAltM _ _ _ Nothing = 0
+countKeyPerformsAltM ln key fuel (Just a) = countKeyPerforms ln key (fuel - 1) a.irAltBody
 
-defUnsafe : String -> IrDef -> Bool
-defUnsafe key d =
+defUnsafe : LangNames -> String -> IrDef -> Bool
+defUnsafe ln key d =
   case irDefBody d of
     Nothing => False
     Just body =>
-      mentionsHandledPerform key (64 + 8 * irSize body) body
-        || mentionsBlockingHandler key (64 + 8 * irSize body) body
+      mentionsHandledPerform ln key (64 + 8 * irSize body) body
+        || mentionsBlockingHandler ln key (64 + 8 * irSize body) body
 
-globalsForUnsafe : String -> Int -> Ir -> List String
-globalsForUnsafe key fuel e =
+globalsForUnsafe : LangNames -> String -> Int -> Ir -> List String
+globalsForUnsafe ln key fuel e =
   if fuel <= 0 then
     []
   else
@@ -1330,73 +1335,73 @@ globalsForUnsafe key fuel e =
           args = secondOf p
         in case head of
              IrGlobal name =>
-               case performArgsOf name args of
+               case performArgsOf ln name args of
                  Just pa =>
                    case stripWrap pa.paKey of
-                     IrStr s => if s == key then append [name] (globalsForUnsafeList key (fuel - 1) args) else globalsForUnsafeList key (fuel - 1) args
-                     _ => append [name] (globalsForUnsafeList key (fuel - 1) args)
-                 Nothing => append [name] (globalsForUnsafeList key (fuel - 1) args)
-             _ => append (globalsForUnsafe key (fuel - 1) head) (globalsForUnsafeList key (fuel - 1) args)
-      IrGlobal n => if isAnyHandlerName n then [] else [n]
+                     IrStr s => if s == key then append [name] (globalsForUnsafeList ln key (fuel - 1) args) else globalsForUnsafeList ln key (fuel - 1) args
+                     _ => append [name] (globalsForUnsafeList ln key (fuel - 1) args)
+                 Nothing => append [name] (globalsForUnsafeList ln key (fuel - 1) args)
+             _ => append (globalsForUnsafe ln key (fuel - 1) head) (globalsForUnsafeList ln key (fuel - 1) args)
+      IrGlobal n => if isAnyHandlerName ln n then [] else [n]
       IrRt _ => []
       IrVar _ => []
       IrInt _ => []
       IrStr _ => []
       IrBool _ => []
       IrFloatLit _ => []
-      IrCtor _ _ _ args => globalsForUnsafeList key (fuel - 1) args
-      IrProj base _ _ _ => globalsForUnsafe key (fuel - 1) base
-      IrRecUpd base _ fs _ => append (globalsForUnsafe key (fuel - 1) base) (globalsForUnsafeFields key (fuel - 1) fs)
-      IrRtApp _ args => globalsForUnsafeList key (fuel - 1) args
-      IrCast _ _ inner => globalsForUnsafe key (fuel - 1) inner
-      IrLet _ rhs body => append (globalsForUnsafe key (fuel - 1) rhs) (globalsForUnsafe key (fuel - 1) body)
-      IrLam _ _ body => globalsForUnsafe key (fuel - 1) body
-      IrTail inner => globalsForUnsafe key (fuel - 1) inner
-      IrIf c t el => append (globalsForUnsafe key (fuel - 1) c) (append (globalsForUnsafe key (fuel - 1) t) (globalsForUnsafe key (fuel - 1) el))
-      IrCase _ _ sc alts => append (globalsForUnsafe key (fuel - 1) sc) (globalsForUnsafeAlts key (fuel - 1) alts)
+      IrCtor _ _ _ args => globalsForUnsafeList ln key (fuel - 1) args
+      IrProj base _ _ _ => globalsForUnsafe ln key (fuel - 1) base
+      IrRecUpd base _ fs _ => append (globalsForUnsafe ln key (fuel - 1) base) (globalsForUnsafeFields ln key (fuel - 1) fs)
+      IrRtApp _ args => globalsForUnsafeList ln key (fuel - 1) args
+      IrCast _ _ inner => globalsForUnsafe ln key (fuel - 1) inner
+      IrLet _ rhs body => append (globalsForUnsafe ln key (fuel - 1) rhs) (globalsForUnsafe ln key (fuel - 1) body)
+      IrLam _ _ body => globalsForUnsafe ln key (fuel - 1) body
+      IrTail inner => globalsForUnsafe ln key (fuel - 1) inner
+      IrIf c t el => append (globalsForUnsafe ln key (fuel - 1) c) (append (globalsForUnsafe ln key (fuel - 1) t) (globalsForUnsafe ln key (fuel - 1) el))
+      IrCase _ _ sc alts => append (globalsForUnsafe ln key (fuel - 1) sc) (globalsForUnsafeAlts ln key (fuel - 1) alts)
       IrNatCase sc _ z su ca =>
-        append (globalsForUnsafe key (fuel - 1) sc)
-          (append (globalsForUnsafeAltM key (fuel - 1) z) (append (globalsForUnsafeAltM key (fuel - 1) su) (globalsForUnsafeAltM key (fuel - 1) ca)))
-      IrConcatMany xs => globalsForUnsafeList key (fuel - 1) xs
+        append (globalsForUnsafe ln key (fuel - 1) sc)
+          (append (globalsForUnsafeAltM ln key (fuel - 1) z) (append (globalsForUnsafeAltM ln key (fuel - 1) su) (globalsForUnsafeAltM ln key (fuel - 1) ca)))
+      IrConcatMany xs => globalsForUnsafeList ln key (fuel - 1) xs
 
-globalsForUnsafeList : String -> Int -> List Ir -> List String
-globalsForUnsafeList key fuel xs =
+globalsForUnsafeList : LangNames -> String -> Int -> List Ir -> List String
+globalsForUnsafeList ln key fuel xs =
   if fuel <= 0 then
     []
   else
     case xs of
       [] => []
-      x :: rest => append (globalsForUnsafe key (fuel - 1) x) (globalsForUnsafeList key (fuel - 1) rest)
+      x :: rest => append (globalsForUnsafe ln key (fuel - 1) x) (globalsForUnsafeList ln key (fuel - 1) rest)
 
-globalsForUnsafeFields : String -> Int -> List (String, Ir) -> List String
-globalsForUnsafeFields key fuel fs =
+globalsForUnsafeFields : LangNames -> String -> Int -> List (String, Ir) -> List String
+globalsForUnsafeFields ln key fuel fs =
   if fuel <= 0 then
     []
   else
     case fs of
       [] => []
-      p :: rest => append (globalsForUnsafe key (fuel - 1) (secondOf p)) (globalsForUnsafeFields key (fuel - 1) rest)
+      p :: rest => append (globalsForUnsafe ln key (fuel - 1) (secondOf p)) (globalsForUnsafeFields ln key (fuel - 1) rest)
 
-globalsForUnsafeAlts : String -> Int -> List IrAlt -> List String
-globalsForUnsafeAlts key fuel alts =
+globalsForUnsafeAlts : LangNames -> String -> Int -> List IrAlt -> List String
+globalsForUnsafeAlts ln key fuel alts =
   if fuel <= 0 then
     []
   else
     case alts of
       [] => []
-      a :: rest => append (globalsForUnsafe key (fuel - 1) a.irAltBody) (globalsForUnsafeAlts key (fuel - 1) rest)
+      a :: rest => append (globalsForUnsafe ln key (fuel - 1) a.irAltBody) (globalsForUnsafeAlts ln key (fuel - 1) rest)
 
-globalsForUnsafeAltM : String -> Int -> Maybe IrAlt -> List String
-globalsForUnsafeAltM key fuel m =
+globalsForUnsafeAltM : LangNames -> String -> Int -> Maybe IrAlt -> List String
+globalsForUnsafeAltM ln key fuel m =
   if fuel <= 0 then
     []
   else
     case m of
       Nothing => []
-      Just a => globalsForUnsafe key (fuel - 1) a.irAltBody
+      Just a => globalsForUnsafe ln key (fuel - 1) a.irAltBody
 
-refsUnsafe : String -> List IrDef -> Int -> List String -> List String -> Bool
-refsUnsafe key defs fuel visited names =
+refsUnsafe : LangNames -> String -> List IrDef -> Int -> List String -> List String -> Bool
+refsUnsafe ln key defs fuel visited names =
   if fuel <= 0 then
     True
   else
@@ -1404,20 +1409,20 @@ refsUnsafe key defs fuel visited names =
       [] => False
       n :: rest =>
         if memStr n visited then
-          refsUnsafe key defs (fuel - 1) visited rest
-        else if isAnyHandlerName n then
-          refsUnsafe key defs (fuel - 1) (n :: visited) rest
+          refsUnsafe ln key defs (fuel - 1) visited rest
+        else if isAnyHandlerName ln n then
+          refsUnsafe ln key defs (fuel - 1) (n :: visited) rest
         else
           case findDef n defs of
             Nothing => True
             Just d =>
-              if defUnsafe key d then
+              if defUnsafe ln key d then
                 True
               else
                 case irDefBody d of
-                  Nothing => refsUnsafe key defs (fuel - 1) (n :: visited) rest
+                  Nothing => refsUnsafe ln key defs (fuel - 1) (n :: visited) rest
                   Just body =>
-                    refsUnsafe key defs (fuel - 1) (n :: visited) (append (globalsForUnsafe key (64 + 8 * irSize body) body) rest)
+                    refsUnsafe ln key defs (fuel - 1) (n :: visited) (append (globalsForUnsafe ln key (64 + 8 * irSize body) body) rest)
 
 -- ---------------------------------------------------------------
 -- 目标 clone
@@ -1462,6 +1467,7 @@ record Specialized where
   spClones : List IrDef
 
 record EvCtx where
+  evCtxLang : LangNames
   evCtxDefs : List IrDef
   evCtxSelf : String
   evCtxBody : Ir
@@ -1498,7 +1504,7 @@ remapClause env c =
 
 remapPlan : HandlerPlan -> List (Int, Ir) -> List IrBinder -> HandlerPlan
 remapPlan plan env caps =
-  HandlerPlan plan.hpKey (map (\c => remapClause env c) plan.hpClauses) caps plan.hpAnswer plan.hpRuntime plan.hpSafe
+  HandlerPlan plan.hpLang plan.hpKey (map (\c => remapClause env c) plan.hpClauses) caps plan.hpAnswer plan.hpRuntime plan.hpSafe
 
 runtimeFieldBase : Int
 runtimeFieldBase = 550000000000000000
@@ -1510,7 +1516,7 @@ fieldBindersFor n (c :: rest) =
 
 runtimePlanOf : HandlerPlan -> HandlerPlan
 runtimePlanOf plan =
-  HandlerPlan plan.hpKey plan.hpClauses (fieldBindersFor 0 plan.hpClauses) plan.hpAnswer True plan.hpSafe
+  HandlerPlan plan.hpLang plan.hpKey plan.hpClauses (fieldBindersFor 0 plan.hpClauses) plan.hpAnswer True plan.hpSafe
 
 clauseFieldClosure : EvidenceClause -> Ir
 clauseFieldClosure c = IrLam c.ecBinders (mkIrLamSpec IrLamValue Nothing) c.ecExpr
@@ -1596,9 +1602,9 @@ defArityOf defs n =
     Nothing => Nothing
     Just d => Just (irDefArity d)
 
-globalUnsafe : String -> List IrDef -> String -> Bool
-globalUnsafe key defs n =
-  refsUnsafe key defs (lenIr defs + 8) [] [n]
+globalUnsafe : LangNames -> String -> List IrDef -> String -> Bool
+globalUnsafe ln key defs n =
+  refsUnsafe ln key defs (lenIr defs + 8) [] [n]
 
 ensureGlobalClone : List IrDef -> HandlerPlan -> Int -> String -> EvidenceSpecState -> Maybe (String, EvidenceSpecState)
 ensureGlobalClone defs plan fuel n st =
@@ -1712,9 +1718,9 @@ specGlobalBare defs plan caps selfName selfClone fuel n st =
       Just (IrGlobal selfClone, st)
     else
       wrapCloneApplied defs selfClone n caps [] st
-  else if isAnyHandlerName n then
+  else if isAnyHandlerName plan.hpLang n then
     Nothing
-  else if not (globalUnsafe plan.hpKey defs n) then
+  else if not (globalUnsafe plan.hpLang plan.hpKey defs n) then
     Just (IrGlobal n, st)
   else
     case ensureGlobalClone defs plan fuel n st of
@@ -1740,7 +1746,7 @@ specGlobalApp defs plan caps selfName selfClone fuel n args st =
             Just (buildEvSpine (IrGlobal selfClone) args, st)
           else
             wrapCloneApplied defs selfClone selfName caps (spineVals args) st
-        else if not (globalUnsafe plan.hpKey defs n) then
+        else if not (globalUnsafe plan.hpLang plan.hpKey defs n) then
           Just (buildEvSpine (IrGlobal n) args, st)
         else
           case ensureGlobalClone defs plan fuel n st of
@@ -1768,7 +1774,7 @@ specGlobals defs plan caps selfName selfClone fuel e st =
           args = secondOf p
         in case head of
           IrGlobal n =>
-            case performArgsOf n (spineVals args) of
+            case performArgsOf plan.hpLang n (spineVals args) of
               Just pa =>
                 case stripWrap pa.paKey of
                   IrStr s =>
@@ -1780,7 +1786,7 @@ specGlobals defs plan caps selfName selfClone fuel e st =
                         Just q => Just (buildEvSpine (IrGlobal n) (firstOf q), secondOf q)
                   _ => Nothing
               Nothing =>
-                case handlerCallKey n (spineVals args) of
+                case handlerCallKey plan.hpLang n (spineVals args) of
                   Just (Just hk) =>
                     if hk == plan.hpKey then
                       Nothing
@@ -1873,7 +1879,7 @@ specGlobals defs plan caps selfName selfClone fuel e st =
           Nothing => Nothing
           Just q => Just (IrConcatMany (firstOf q), secondOf q)
       IrGlobal n =>
-        if isAnyHandlerName n then
+        if isAnyHandlerName plan.hpLang n then
           Nothing
         else
           specGlobalBare defs plan caps selfName selfClone (fuel - 1) n st
@@ -2127,7 +2133,7 @@ cloneDef defs plan fuel target cloneName st =
         remap = map captureRemapEntry pairs
         plan2 = remapPlan plan remap freshCaps
         st1 = EvidenceSpecState (cloneName :: st.essUsed) ((target, cloneName) :: st.essMemo) st.essClones st.essNextId
-      in if mentionsBlockingHandler plan.hpKey (64 + 8 * irSize body) body then
+      in if mentionsBlockingHandler plan.hpLang plan.hpKey (64 + 8 * irSize body) body then
            Nothing
          else case extendCloneBody (irDefArity d) freshCaps body of
            Nothing => Nothing
@@ -2158,9 +2164,9 @@ cloneDef defs plan fuel target cloneName st =
                            (irDefInitGuard d)
                            (irDefSpan d)
                        st3 = EvidenceSpecState st2.essUsed st2.essMemo (newDef :: st2.essClones) st2.essNextId
-                     in if mentionsBlockingHandler plan.hpKey (64 + 8 * irSize body3) body3 then
+                     in if mentionsBlockingHandler plan2.hpLang plan2.hpKey (64 + 8 * irSize body3) body3 then
                           Nothing
-                        else if mentionsHandledPerform plan.hpKey (64 + 8 * irSize body3) body3 then
+                        else if mentionsHandledPerform plan2.hpLang plan2.hpKey (64 + 8 * irSize body3) body3 then
                           Nothing
                         else if exprHasUnsafeFree plan.hpSafe (binderIdsOf (topLamBinders body3)) (64 + 8 * irSize body3) body3 then
                           Nothing
@@ -2174,7 +2180,7 @@ allGlobalsResolved _ _ _ [] = True
 allGlobalsResolved plan defs cloned (n :: rest) =
   if memStr n cloned then
     allGlobalsResolved plan defs cloned rest
-  else if globalUnsafe plan.hpKey defs n then
+  else if globalUnsafe plan.hpLang plan.hpKey defs n then
     False
   else
     allGlobalsResolved plan defs cloned rest
@@ -2215,13 +2221,13 @@ specializeTarget defs used target callArgs plan =
            allArgs = append callArgs callCaptures
          in Just (Specialized (applyAllIr (IrGlobal cloneName) allArgs) state.essClones)
 
-localSelfSafe : String -> Ir -> Ir -> Bool
-localSelfSafe key body comp =
+localSelfSafe : LangNames -> String -> Ir -> Ir -> Bool
+localSelfSafe ln key body comp =
   let
     baseFuel = 64 + 8 * irSize body
     compFuel = 64 + 8 * irSize comp
-  in countHandlerCalls baseFuel body == 1
-       && countKeyPerforms key baseFuel body == countKeyPerforms key compFuel comp
+  in countHandlerCalls ln baseFuel body == 1
+       && countKeyPerforms ln key baseFuel body == countKeyPerforms ln key compFuel comp
 
 -- | 没有顶层直接目标时的局部消 handler：只改写 comp 内静态可解析的同 key perform；
 -- 递归自引用需满足原定义内只有这一处 handler 且同 key perform 全在 comp 内。
@@ -2242,15 +2248,15 @@ tryLocalHandler defs used selfName selfBody plan comp =
                comp2 = firstOf q
                st = secondOf q
                outFuel = 64 + 8 * irSize comp2
-             in if mentionsBlockingHandler plan.hpKey outFuel comp2 then
+             in if mentionsBlockingHandler plan.hpLang plan.hpKey outFuel comp2 then
                   Nothing
-                else if mentionsHandledPerform plan.hpKey outFuel comp2 then
+                else if mentionsHandledPerform plan.hpLang plan.hpKey outFuel comp2 then
                   Nothing
                 else if exprHasUnsafeFree plan.hpSafe [] outFuel comp2 then
                   Nothing
                 else if not (allGlobalsResolved plan defs st.essUsed (irGlobalsOf comp2)) then
                   Nothing
-                else if memStr selfName (irGlobalsOf comp) && not (localSelfSafe plan.hpKey selfBody comp) then
+                else if memStr selfName (irGlobalsOf comp) && not (localSelfSafe plan.hpLang plan.hpKey selfBody comp) then
                   Nothing
                 else
                   Just (Specialized comp2 st.essClones)
@@ -2267,14 +2273,14 @@ record HandlerCall where
   -- | `handleEffectRaw` 的旧式 answer row：`b` 本身是动作，外层动作需延迟一层 thunk。
   hcDefer : Bool
 
-handlerCallOf : String -> List Ir -> Maybe HandlerCall
-handlerCallOf name args =
-  if name == "Base.Effect.Kernel.handleEffect"
-    || name == "Base.Effect.Kernel.handleEffectTagged"
-    || name == "Base.Effect.Kernel.handleEffectRaw" then
+handlerCallOf : LangNames -> String -> List Ir -> Maybe HandlerCall
+handlerCallOf ln name args =
+  if name == effHandleEffectName ln
+    || name == effHandleEffectTaggedName ln
+    || name == effHandleEffectRawName ln then
     case args of
       key :: _kid :: comp :: ret :: opH :: trail =>
-        Just (HandlerCall key comp ret opH trail (name == "Base.Effect.Kernel.handleEffectRaw"))
+        Just (HandlerCall key comp ret opH trail (name == effHandleEffectRawName ln))
       _ => Nothing
   else
     Nothing
@@ -2337,7 +2343,7 @@ expandWrapperCall ctx fuel name args =
                   p = flattenApp inner
                 in case stripWrap (firstOf p) of
                      IrGlobal g =>
-                       case handlerCallOf g (secondOf p) of
+                       case handlerCallOf ctx.evCtxLang g (secondOf p) of
                          Just _ =>
                            case wrapperForwardArgs bodyFuel rbs (secondOf p) inner of
                              Nothing => Nothing
@@ -2346,7 +2352,7 @@ expandWrapperCall ctx fuel name args =
                                  body1 = substIr (pairsEnv pairs) inner
                                  p1 = flattenApp body1
                                in case stripWrap (firstOf p1) of
-                                    IrGlobal g1 => handlerCallOf g1 (secondOf p1)
+                                    IrGlobal g1 => handlerCallOf ctx.evCtxLang g1 (secondOf p1)
                                     _ => Nothing
                          Nothing => Nothing
                      _ => Nothing
@@ -2358,8 +2364,8 @@ allAtMostOnceEv fuel [] _ = True
 allAtMostOnceEv fuel (b :: rest) body =
   countVarEv (fuel - 1) b body <= 1 && allAtMostOnceEv (fuel - 1) rest body
 
-hasDirectHandlerCall : Int -> Ir -> Bool
-hasDirectHandlerCall fuel e =
+hasDirectHandlerCall : LangNames -> Int -> Ir -> Bool
+hasDirectHandlerCall ln fuel e =
   if fuel <= 0 then
     False
   else
@@ -2371,10 +2377,10 @@ hasDirectHandlerCall fuel e =
           args = secondOf p
         in case head of
              IrGlobal name =>
-               case handlerCallOf name args of
+               case handlerCallOf ln name args of
                  Just _ => True
-                 Nothing => hasDirectHandlerCall (fuel - 1) head || anyDirectHandlerCall (fuel - 1) args
-             _ => hasDirectHandlerCall (fuel - 1) head || anyDirectHandlerCall (fuel - 1) args
+                 Nothing => hasDirectHandlerCall ln (fuel - 1) head || anyDirectHandlerCall ln (fuel - 1) args
+             _ => hasDirectHandlerCall ln (fuel - 1) head || anyDirectHandlerCall ln (fuel - 1) args
       IrVar _ => False
       IrGlobal _ => False
       IrRt _ => False
@@ -2382,54 +2388,54 @@ hasDirectHandlerCall fuel e =
       IrStr _ => False
       IrBool _ => False
       IrFloatLit _ => False
-      IrCtor _ _ _ args => anyDirectHandlerCall (fuel - 1) args
-      IrProj base _ _ _ => hasDirectHandlerCall (fuel - 1) base
-      IrRecUpd base _ fields _ => hasDirectHandlerCall (fuel - 1) base || anyDirectHandlerFields (fuel - 1) fields
-      IrRtApp _ args => anyDirectHandlerCall (fuel - 1) args
-      IrCast _ _ inner => hasDirectHandlerCall (fuel - 1) inner
-      IrLet _ rhs body => hasDirectHandlerCall (fuel - 1) rhs || hasDirectHandlerCall (fuel - 1) body
-      IrLam _ _ body => hasDirectHandlerCall (fuel - 1) body
-      IrTail inner => hasDirectHandlerCall (fuel - 1) inner
-      IrIf c t el => hasDirectHandlerCall (fuel - 1) c || hasDirectHandlerCall (fuel - 1) t || hasDirectHandlerCall (fuel - 1) el
-      IrCase _ _ sc alts => hasDirectHandlerCall (fuel - 1) sc || anyDirectHandlerAlts (fuel - 1) alts
-      IrNatCase sc _ z su ca => hasDirectHandlerCall (fuel - 1) sc || anyDirectHandlerAltM (fuel - 1) z || anyDirectHandlerAltM (fuel - 1) su || anyDirectHandlerAltM (fuel - 1) ca
-      IrConcatMany xs => anyDirectHandlerCall (fuel - 1) xs
+      IrCtor _ _ _ args => anyDirectHandlerCall ln (fuel - 1) args
+      IrProj base _ _ _ => hasDirectHandlerCall ln (fuel - 1) base
+      IrRecUpd base _ fields _ => hasDirectHandlerCall ln (fuel - 1) base || anyDirectHandlerFields ln (fuel - 1) fields
+      IrRtApp _ args => anyDirectHandlerCall ln (fuel - 1) args
+      IrCast _ _ inner => hasDirectHandlerCall ln (fuel - 1) inner
+      IrLet _ rhs body => hasDirectHandlerCall ln (fuel - 1) rhs || hasDirectHandlerCall ln (fuel - 1) body
+      IrLam _ _ body => hasDirectHandlerCall ln (fuel - 1) body
+      IrTail inner => hasDirectHandlerCall ln (fuel - 1) inner
+      IrIf c t el => hasDirectHandlerCall ln (fuel - 1) c || hasDirectHandlerCall ln (fuel - 1) t || hasDirectHandlerCall ln (fuel - 1) el
+      IrCase _ _ sc alts => hasDirectHandlerCall ln (fuel - 1) sc || anyDirectHandlerAlts ln (fuel - 1) alts
+      IrNatCase sc _ z su ca => hasDirectHandlerCall ln (fuel - 1) sc || anyDirectHandlerAltM ln (fuel - 1) z || anyDirectHandlerAltM ln (fuel - 1) su || anyDirectHandlerAltM ln (fuel - 1) ca
+      IrConcatMany xs => anyDirectHandlerCall ln (fuel - 1) xs
 
-anyDirectHandlerCall : Int -> List Ir -> Bool
-anyDirectHandlerCall fuel xs =
+anyDirectHandlerCall : LangNames -> Int -> List Ir -> Bool
+anyDirectHandlerCall ln fuel xs =
   if fuel <= 0 then
     False
   else
     case xs of
       [] => False
-      x :: rest => hasDirectHandlerCall (fuel - 1) x || anyDirectHandlerCall (fuel - 1) rest
+      x :: rest => hasDirectHandlerCall ln (fuel - 1) x || anyDirectHandlerCall ln (fuel - 1) rest
 
-anyDirectHandlerFields : Int -> List (String, Ir) -> Bool
-anyDirectHandlerFields fuel fs =
+anyDirectHandlerFields : LangNames -> Int -> List (String, Ir) -> Bool
+anyDirectHandlerFields ln fuel fs =
   if fuel <= 0 then
     False
   else
     case fs of
       [] => False
-      p :: rest => hasDirectHandlerCall (fuel - 1) (secondOf p) || anyDirectHandlerFields (fuel - 1) rest
+      p :: rest => hasDirectHandlerCall ln (fuel - 1) (secondOf p) || anyDirectHandlerFields ln (fuel - 1) rest
 
-anyDirectHandlerAlts : Int -> List IrAlt -> Bool
-anyDirectHandlerAlts fuel alts =
+anyDirectHandlerAlts : LangNames -> Int -> List IrAlt -> Bool
+anyDirectHandlerAlts ln fuel alts =
   if fuel <= 0 then
     False
   else
     case alts of
       [] => False
-      a :: rest => hasDirectHandlerCall (fuel - 1) a.irAltBody || anyDirectHandlerAlts (fuel - 1) rest
+      a :: rest => hasDirectHandlerCall ln (fuel - 1) a.irAltBody || anyDirectHandlerAlts ln (fuel - 1) rest
 
-anyDirectHandlerAltM : Int -> Maybe IrAlt -> Bool
-anyDirectHandlerAltM fuel m =
+anyDirectHandlerAltM : LangNames -> Int -> Maybe IrAlt -> Bool
+anyDirectHandlerAltM ln fuel m =
   if fuel <= 0 then
     False
   else
     case m of
       Nothing => False
-      Just a => hasDirectHandlerCall (fuel - 1) a.irAltBody
+      Just a => hasDirectHandlerCall ln (fuel - 1) a.irAltBody
 
 anyStrIn : List String -> List String -> Bool
 anyStrIn _ [] = False
@@ -2439,8 +2445,8 @@ lookupEvWrapper : List EvWrapper -> String -> Maybe EvWrapper
 lookupEvWrapper [] _ = Nothing
 lookupEvWrapper (w :: rest) name = if w.ewName == name then Just w else lookupEvWrapper rest name
 
-wrapperCandidate : List String -> IrDef -> Maybe EvWrapper
-wrapperCandidate wrappedNames d =
+wrapperCandidate : LangNames -> List String -> IrDef -> Maybe EvWrapper
+wrapperCandidate ln wrappedNames d =
   case d of
     IrDef name ar deps ty body recOk initGuard span =>
       let
@@ -2455,30 +2461,30 @@ wrapperCandidate wrappedNames d =
            Nothing
          else if memStr name (irGlobalsOf inner) then
            Nothing
-         else if hasDirectHandlerCall fuelBound inner || anyStrIn wrappedNames (irGlobalsOf inner) then
+         else if hasDirectHandlerCall ln fuelBound inner || anyStrIn wrappedNames (irGlobalsOf inner) then
            Just (EvWrapper name params inner)
          else
            Nothing
 
-collectWrappersRound : List String -> List IrDef -> List EvWrapper -> List EvWrapper
-collectWrappersRound _ [] acc = acc
-collectWrappersRound wrappedNames (d :: rest) acc =
-  case wrapperCandidate wrappedNames d of
-    Just w => collectWrappersRound wrappedNames rest (append acc [w])
-    Nothing => collectWrappersRound wrappedNames rest acc
+collectWrappersRound : LangNames -> List String -> List IrDef -> List EvWrapper -> List EvWrapper
+collectWrappersRound _ _ [] acc = acc
+collectWrappersRound ln wrappedNames (d :: rest) acc =
+  case wrapperCandidate ln wrappedNames d of
+    Just w => collectWrappersRound ln wrappedNames rest (append acc [w])
+    Nothing => collectWrappersRound ln wrappedNames rest acc
 
-collectEvWrappersGo : List IrDef -> List EvWrapper -> Int -> List EvWrapper
-collectEvWrappersGo defs ws fuel =
+collectEvWrappersGo : LangNames -> List IrDef -> List EvWrapper -> Int -> List EvWrapper
+collectEvWrappersGo ln defs ws fuel =
   if fuel <= 0 then
     ws
   else
     let
       names = map ewName ws
-      added = collectWrappersRound names defs []
-    in if lenIr added == 0 then ws else collectEvWrappersGo defs (append ws added) (fuel - 1)
+      added = collectWrappersRound ln names defs []
+    in if lenIr added == 0 then ws else collectEvWrappersGo ln defs (append ws added) (fuel - 1)
 
-collectEvWrappers : List IrDef -> List EvWrapper
-collectEvWrappers defs = collectEvWrappersGo defs [] 8
+collectEvWrappers : LangNames -> List IrDef -> List EvWrapper
+collectEvWrappers ln defs = collectEvWrappersGo ln defs [] 8
 
 tryInlineHandlerWrapper : EvCtx -> List String -> Int -> Ir -> Maybe EvT
 tryInlineHandlerWrapper ctx used fuel e =
@@ -2491,7 +2497,7 @@ tryInlineHandlerWrapper ctx used fuel e =
       args = secondOf p
     in case head of
          IrGlobal name =>
-           if isAnyHandlerName name then
+           if isAnyHandlerName ctx.evCtxLang name then
              Nothing
            else
              case lookupEvWrapper ctx.evCtxWrappers name of
@@ -2549,7 +2555,7 @@ retModeOf defs ret =
 
 tryBindAnswer : EvCtx -> List String -> String -> HandlerCall -> Maybe Specialized
 tryBindAnswer ctx used key hc =
-  case extractHandler ctx.evCtxDefs ctx.evCtxSafe key True hc.hcOpH of
+  case extractHandler ctx.evCtxLang ctx.evCtxDefs ctx.evCtxSafe key True hc.hcOpH of
     Nothing => Nothing
     Just plan0 =>
       let
@@ -2586,7 +2592,7 @@ tryBindHandler ctx used hc =
           else if not (isIdentityRet hc.hcRet) then
             Nothing
           else
-            case extractHandler ctx.evCtxDefs ctx.evCtxSafe key False hc.hcOpH of
+            case extractHandler ctx.evCtxLang ctx.evCtxDefs ctx.evCtxSafe key False hc.hcOpH of
               Nothing => Nothing
               Just plan =>
                 case directCallOf ctx.evCtxDefs hc.hcComp of
@@ -2607,7 +2613,7 @@ trySpecializeHandler ctx used e =
     args = secondOf p
   in case head of
     IrGlobal name =>
-      case handlerCallOf name args of
+      case handlerCallOf ctx.evCtxLang name args of
         Just hc =>
           case tryBindHandler ctx used hc of
             Nothing => Nothing
@@ -2664,7 +2670,7 @@ transformIr ctx used fuel e =
           Just sp =>
             let
               newUsed0 = append (map irDefName sp.spClones) used
-              ctx2 = EvCtx (append sp.spClones ctx.evCtxDefs) ctx.evCtxSelf ctx.evCtxBody ctx.evCtxSafe ctx.evCtxWrappers
+              ctx2 = EvCtx ctx.evCtxLang (append sp.spClones ctx.evCtxDefs) ctx.evCtxSelf ctx.evCtxBody ctx.evCtxSafe ctx.evCtxWrappers
               inner = transformIr ctx2 newUsed0 (fuel - 1) sp.spIr
             in EvT inner.evIr (append sp.spClones inner.evClones) inner.evUsed
           Nothing =>
@@ -2802,8 +2808,8 @@ transformAltM ctx used fuel m =
 -- ---------------------------------------------------------------
 -- 入口
 -- ---------------------------------------------------------------
-transformClones : List EvWrapper -> List String -> List IrDef -> List String -> Int -> List IrDef -> EvDefsT
-transformClones wrappers safe defsAll used fuel clones =
+transformClones : LangNames -> List EvWrapper -> List String -> List IrDef -> List String -> Int -> List IrDef -> EvDefsT
+transformClones ln wrappers safe defsAll used fuel clones =
   if fuel <= 0 then
     EvDefsT clones used
   else
@@ -2814,42 +2820,42 @@ transformClones wrappers safe defsAll used fuel clones =
           IrDef name ar deps ty body recOk initGuard span =>
             let
               full = defBodyAsIr body
-              ctx = EvCtx defsAll name full safe wrappers
+              ctx = EvCtx ln defsAll name full safe wrappers
               p = transformIr ctx used (64 + 8 * irSize full) body.defExpr
               deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
               def2 = IrDef name ar deps2 ty (IrDefBody body.defParams body.defResultTy p.evIr) recOk initGuard span
               used1 = append (map irDefName p.evClones) used
-              cr = transformClones wrappers safe (append p.evClones defsAll) used1 (fuel - 1) p.evClones
+              cr = transformClones ln wrappers safe (append p.evClones defsAll) used1 (fuel - 1) p.evClones
               defsAll2 = append cr.evdDefs defsAll
-              qr = transformClones wrappers safe defsAll2 cr.evdUsed (fuel - 1) rest
+              qr = transformClones ln wrappers safe defsAll2 cr.evdUsed (fuel - 1) rest
             in EvDefsT (append (def2 :: cr.evdDefs) qr.evdDefs) qr.evdUsed
 
-transformDefsGo : List EvWrapper -> List String -> List IrDef -> List String -> List IrDef -> EvDefsT
-transformDefsGo _ _ _ used [] = EvDefsT [] used
-transformDefsGo wrappers safe defsAll used (d :: rest) =
+transformDefsGo : LangNames -> List EvWrapper -> List String -> List IrDef -> List String -> List IrDef -> EvDefsT
+transformDefsGo _ _ _ _ used [] = EvDefsT [] used
+transformDefsGo ln wrappers safe defsAll used (d :: rest) =
   case d of
     IrDef name ar deps ty body recOk initGuard span =>
       let
         full = defBodyAsIr body
-        ctx = EvCtx defsAll name full safe wrappers
+        ctx = EvCtx ln defsAll name full safe wrappers
         fuel = 64 + 8 * irSize full
         p = transformIr ctx used fuel body.defExpr
         deps2 = dedupeStr (append deps (irGlobalsOf p.evIr))
         def2 = IrDef name ar deps2 ty (IrDefBody body.defParams body.defResultTy p.evIr) recOk initGuard span
         used1 = append (map irDefName p.evClones) used
-        cr = transformClones wrappers safe (append p.evClones defsAll) used1 (lenIr p.evClones + 8) p.evClones
+        cr = transformClones ln wrappers safe (append p.evClones defsAll) used1 (lenIr p.evClones + 8) p.evClones
         defsAll2 = append cr.evdDefs defsAll
-        q = transformDefsGo wrappers safe defsAll2 cr.evdUsed rest
+        q = transformDefsGo ln wrappers safe defsAll2 cr.evdUsed rest
       in EvDefsT (append (def2 :: cr.evdDefs) q.evdDefs) q.evdUsed
 
 
 -- | 带「不含函数 / 动作 / 不透明值」安全数据族知识的定义切片。
-export evidenceDefsWith : List String -> List IrDef -> List IrDef
-evidenceDefsWith safe defs =
+export evidenceDefsWith : LangNames -> List String -> List IrDef -> List IrDef
+evidenceDefsWith ln safe defs =
   let
     used = map irDefName defs
-    wrappers = collectEvWrappers defs
-  in (transformDefsGo wrappers safe defs used defs).evdDefs
+    wrappers = collectEvWrappers ln defs
+  in (transformDefsGo ln wrappers safe defs used defs).evdDefs
 
 allDigitsFrom : String -> Int -> Int -> Bool
 allDigitsFrom s i fuel =
@@ -2940,8 +2946,8 @@ materializeEntry entry used =
            _ => EntryMat (Just e) Nothing
 
 -- | 对整个单元跑切片并保持原 SCC 分组；clone 放到目标定义所在组。
-export evidenceUnit : IrUnit -> IrUnit
-evidenceUnit u =
+export evidenceUnit : LangNames -> IrUnit -> IrUnit
+evidenceUnit ln u =
   let
     origDefs0 = concatMap irGroupDefs u.irUnitGroups
     em = materializeEntry u.irUnitEntry (map irDefName origDefs0)
@@ -2952,7 +2958,7 @@ evidenceUnit u =
     origDefs = concatMap irGroupDefs groupsIn
     origNames = map irDefName origDefs
     safeFams = safeDataFamilies u.irUnitTyDecls
-    newDefs = evidenceDefsWith safeFams origDefs
+    newDefs = evidenceDefsWith ln safeFams origDefs
     clones = filterDefsNotIn origNames newDefs
     groups2 = rebuildGroups origNames newDefs clones groupsIn
   in IrUnit u.irUnitTyDecls groups2 u.irUnitHasListFamily u.irUnitTypeRefs em.emEntry
@@ -2965,5 +2971,5 @@ filterDefsNotIn origNames defs =
       if memStr (irDefName d) origNames then filterDefsNotIn origNames rest else d :: filterDefsNotIn origNames rest
 
 -- | 对整个程序跑切片（native 后端进入 Direct 融合前调用）。
-export evidenceProgram : IrProgram -> IrProgram
-evidenceProgram p = IrProgram p.irProgShared (evidenceUnit p.irProgUnit)
+export evidenceProgram : LangNames -> IrProgram -> IrProgram
+evidenceProgram ln p = IrProgram p.irProgShared (evidenceUnit ln p.irProgUnit)
