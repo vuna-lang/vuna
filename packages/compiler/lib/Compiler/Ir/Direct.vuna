@@ -480,7 +480,7 @@ irTyEffArity (Just ty) = irTyPeel 0 ty
 
 irTyPeel : Int -> IrTy -> Maybe Int
 irTyPeel n (IrTyFun _ cod) = irTyPeel (n + 1) cod
-irTyPeel n (IrTyAction _) = Just n
+irTyPeel n (IrTyAction _ _) = Just n
 irTyPeel _ _ = Nothing
 
 effPairOfDef : IrDef -> Maybe (String, Int)

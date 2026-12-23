@@ -903,7 +903,7 @@ record ClauseInfo where
 
 -- | 结果类型是动作：answer row。
 isAnswerTy : Maybe IrTy -> Bool
-isAnswerTy (Just (IrTyAction _)) = True
+isAnswerTy (Just (IrTyAction _ _)) = True
 isAnswerTy _ = False
 
 -- | 签名的最右结果类型（剥掉函数箭头）。
@@ -1288,7 +1288,7 @@ betaReduceAltM fuel m =
 -- | abort clause 的结果必须是可命名的非动作 / 非函数类型；`Opaque` 无法证明，
 --   保守拒绝。
 isAbortResult : Maybe IrTy -> Bool
-isAbortResult (Just (IrTyAction _)) = False
+isAbortResult (Just (IrTyAction _ _)) = False
 isAbortResult (Just (IrTyData _ _)) = True
 isAbortResult (Just IrTyInt) = True
 isAbortResult (Just IrTyStr) = True

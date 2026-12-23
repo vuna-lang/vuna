@@ -43,13 +43,13 @@ applyAllIrTyped f (a :: rest) =
   applyAllIrTyped (IrApp (Just (IrTyOpaque, IrTyOpaque)) f a) rest
 
 -- | 返回动作的原语包装成 thunk λ `\_ => prim args`；arity > 0 时再包一层参数 lambda。
-export intrinsicThunkIr : Int -> Ir -> Ir
-intrinsicThunkIr arity prim =
+export intrinsicThunkIr : IrRow -> Int -> Ir -> Ir
+intrinsicThunkIr row arity prim =
   let
     bs = thunkArgBinders arity
     applied = applyAllIrTyped prim (map (\b => IrVar b) bs)
     thunk = IrLam [thunkBinder] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) applied
-  in if arity <= 0 then thunk else IrLam bs (mkIrLamSpec IrLamValue (Just (IrTyAction IrTyOpaque))) thunk
+  in if arity <= 0 then thunk else IrLam bs (mkIrLamSpec IrLamValue (Just (IrTyAction row IrTyOpaque))) thunk
 
 -- ---------------------------------------------------------------
 -- 位置标注剥离（后端入口）
