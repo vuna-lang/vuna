@@ -1439,10 +1439,7 @@ validatePerOpHandlerFuel fuel globals ctx ec sp opH =
                                     \_ =>
                                       Compiler.Common.Check.bind (checkClauseKinds ec famCanon handlerName clauses) (
                                         \_ => Compiler.Common.Check.bind (recordFieldExprs fieldMetas clauses sp) (
-                                          \fieldExprs =>
-                                            Compiler.Common.Check.bind
-                                              (inferEFuel (fuel - 1) globals ctx ec (EApp (EVar rdd.dtDataName (detachedNodeRef sp)) fieldExprs (detachedNodeRef sp)))
-                                              (\_ => OkC MkUnit)
+                                          \_ => OkC MkUnit
                                         )
                                       )
                                   )
