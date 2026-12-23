@@ -251,7 +251,7 @@ expandOpH clones opH0 =
 -- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
 -- ---------------------------------------------------------------
 -- 用户的 handler 常经一层小包装到达安装点（`handleConsole ret opH comp =
--- handleEffectRaw … ret opH comp`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
+-- handleEffectRaw … comp ret opH`）：此时安装点的 `opH` 是包装层的参数，lowering 看不到
 -- clause 本体，无法把 `k v` 改写成 resume。这里先把「只做转发」的包装层原地展开，
 -- 展平后 `opH` 恢复成调用点的全局函数或内联 lambda，命名 clause 克隆照常生效。
 -- | 可内联的包装层：运行时参数列表 + 转发的组合子调用体。
@@ -773,8 +773,8 @@ lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 -- ---------------------------------------------------------------
 -- | handler 安装点的全局名：
 --   漏网时保留残留并由调用方在编译期拒绝而不是生成半套协议。
---   `handleEffect` 由 `handle` 语法降级使用（comp 在 ret / opH 之前），`handleEffectRaw`
---   由 Base 通用 handler 包装层使用（ret / opH 在 comp 之前）；两者都直接展开成 `d_handle`。
+--   `handleEffect` 由 `handle` 语法降级使用，`handleEffectRaw` 由 Base 通用 handler
+--   包装层使用；两者运行期实参顺序都是 key、keyId、comp、ret、opH，统一展开成 `d_handle`。
 effectHandlerNames : List String
 effectHandlerNames =
   [
@@ -799,19 +799,14 @@ record HandlerArgs where
   haComp : Ir
   haOpH : Ir
 
--- | 按入口拆出 `d_handle` 需要的实参：
---   `handleEffect`（类型化语法）：key、keyId、comp、ret、opH；
---   `handleEffectRaw`（通用库原语）：key、keyId、ret、opH、comp。
+-- | 按入口拆出 `d_handle` 需要的实参：运行期统一为 key、keyId、comp、ret、opH。
 handlerArgsOf : String -> List Ir -> Maybe HandlerArgs
 handlerArgsOf name args =
   if name == "Base.Effect.Kernel.handleEffect"
-    || name == "Base.Effect.Kernel.handleEffectTagged" then
+    || name == "Base.Effect.Kernel.handleEffectTagged"
+    || name == "Base.Effect.Kernel.handleEffectRaw" then
     case (nthIr 1 args, nthIr 2 args, nthIr 3 args, nthIr 4 args) of
       (Just keyId, Just comp, Just ret, Just opH) => Just (HandlerArgs keyId ret comp opH)
-      _ => Nothing
-  else if name == "Base.Effect.Kernel.handleEffectRaw" then
-    case (nthIr 1 args, nthIr 2 args, nthIr 3 args, nthIr 4 args) of
-      (Just keyId, Just ret, Just opH, Just comp) => Just (HandlerArgs keyId ret comp opH)
       _ => Nothing
   else
     Nothing

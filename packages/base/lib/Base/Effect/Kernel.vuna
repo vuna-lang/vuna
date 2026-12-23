@@ -15,10 +15,11 @@
 -- handler 形状在编译期拒绝。
 --
 -- 用户面只有 `perform` / `handle` / `with` / `handler` / `mask` 与 `effect` 声明；
--- 本模块的两个原语是编译器降级与 Base 效应模块的信任边界：`e` 是行条目（默认
--- `EffLabel f` 或带 tag 的 `EffTagged f "tag"`），`key`/`keyId` 是运行时派发路由
--- （`keyId` 由 lowering 把字面量 `effectId key` 折成常量），`sig` 是类型层结果索引族
--- 的擦除包装（`sigOf sig`），`keyId` / `sig` 是实现细节，不构成第二套库级 API。
+-- 本模块的包装原语是编译器降级与 Base 效应模块的信任边界，全部落到同一个
+-- `prim_effectHandleIdAction` / `prim_effectPerformId`：默认与带 tag 的 `perform` /
+-- `handle`、以及供 Base 包装层使用的通用 `handleEffectRaw`。`key`/`keyId` 是运行时
+-- 派发路由（`keyId` 由 lowering 把字面量 `effectId key` 折成常量），`sig` 是类型层
+-- 结果索引族的擦除包装（`sigOf sig`），`keyId` / `sig` 是实现细节。
 
 import Prelude as P
 export import Prelude (Row, EffLabel, rowRestrict, rowExtend)
@@ -81,8 +82,8 @@ handleEffectTagged tag key keyId sig comp ret opH =
 -- | 库级通用 handler 原语：`opH` 是任意形状的 handler 实现（含 answer 行 / 带宿主行的
 -- opH）；`ret : a -> b`，返回 `() ->{r} b` 动作。供 Base 效应包装层实现通用 handler，
 -- 不是第二套语义：底层仍是同一个 `prim_effectHandleIdAction`。
-export handleEffectRaw : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> (a -> b) -> h -> ( () ->{ | e :: r} a ) -> ( () ->{ | r} b )
-handleEffectRaw e key keyId ret opH comp =
+export handleEffectRaw : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> ( () ->{ | e :: r} a ) -> (a -> b) -> h -> ( () ->{ | r} b )
+handleEffectRaw e key keyId comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp
 
 -- ---------------------------------------------------------------
