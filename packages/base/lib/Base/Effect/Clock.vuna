@@ -1,31 +1,29 @@
--- | 一阶时钟能力：行标签是 `clock`，公开函数直接执行宿主原语。
---
--- 边界：睡眠是阻塞睡眠，不是忙等。
+-- | 时钟效应：行标签是 `clock`，操作显式声明、可被用户 handler 拦截。
+-- 默认 handler `clockDefault` 把 `clock` 转成原语效应 `{io}`。
 
 import Prelude
+import Prelude.Io
+import Base.Effect.Io
+import Base.Effect.Kernel
 
--- | clock 能力标签族（无操作，空效应）。
-export data ClockOp : Type -> Type where
+export effect clock
+  ctl clockNow : Int
+  ctl clockSleepMicros : Int -> Int
 
--- | 表面效应名：`clock = ClockOp`。
-export clock : Type -> Type
-clock = ClockOp
+-- | 默认 handler：把 `clock` 操作实现为 `io` 原语。
+export clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
+clockDefault comp =
+  handle comp {
+    ctl ClockNow c ->
+      let
+        v = ioTimeUs
+      in c v
+    ctl ClockSleepMicros us c ->
+      let
+        v = ioSleep us
+      in c v
+  }
 
--- | 读当前时间戳（微秒）。
-export clockNow : () ->{clock} Int
-clockNow = runMain effTimeUs_host
-
--- | 睡 `us` 微秒（阻塞睡眠，不是忙等）。
-export clockSleepMicros : Int ->{clock} Int
-clockSleepMicros us =
-  let
-    _ = runMain (@vuna@host@sleep us)
-  in 0
-
--- | entry 自动预装用：擦除 `clock` 类型行。
-export runClockHost : {a : Type} -> ( () ->{clock | r} a ) ->{ | r} a
-runClockHost comp = \_ => runMain comp
-
--- | worker / 子计算用：关闭 `clock` 行。
-export runClockIn : {a : Type} -> ( () ->{clock | r} a ) ->{ | r} a
-runClockIn comp = runClockHost comp
+-- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
+export runClockHost : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
+runClockHost = clockDefault

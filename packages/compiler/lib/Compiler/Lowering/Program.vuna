@@ -384,7 +384,7 @@ chainLamRole params =
   if anyLamOrigin lamKindIsCont params then
     IrLamContinuation
   else if anyLamOrigin lamKindIsThunk params then
-    IrLamThunk
+    IrLamDelay
   else if allLamOrigins lamKindIsBeta params then
     IrLamBeta
   else
@@ -486,7 +486,7 @@ effResultTyOf : LwEnv -> Term -> Maybe IrTy
 effResultTyOf env (TPi _ False _ row dom _cod) =
   let
     ln = lwLangOf env
-  in if isUnitTypeDomTerm ln dom then Just (IrTyAction (renderIrRowTerm ln env.lwDefBodies row) IrTyOpaque) else Nothing
+  in if isUnitTypeDomTerm ln dom then Just (IrTyEffArrow (renderIrRowTerm ln env.lwDefBodies row) IrTyOpaque) else Nothing
 effResultTyOf _ _ = Nothing
 
 isUnitTypeDomTerm : LangNames -> Term -> Bool
@@ -607,7 +607,7 @@ runMainIrDef ln =
     actionMainRunName
     1
     []
-    (Just (IrTyFun (IrTyAction (irRowOpen "r") IrTyOpaque) IrTyOpaque))
+    (Just (IrTyFun (IrTyEffArrow (irRowOpen "r") IrTyOpaque) IrTyOpaque))
     (IrDefBody [runMainArgBinder] (Just IrTyOpaque) body)
     False
     False

@@ -2411,10 +2411,6 @@ parseLhs fuel st =
       PTok (TKw "case") p => parseCase (fuel - 1) st
       PTok (TKw "if") p => parseIf (fuel - 1) st
       PTok (TKw "do") p => parseDo (fuel - 1) st
-      -- `mask` 是软关键字：只在后跟 `@tag` 时是语法，其余位置仍是普通标识符。
-      PTok (TIdent "mask") _ => case peekTokAt st 1 of
-        Just (PTok (TSym "@") _) => parseMask (fuel - 1) st
-        _ => parseApplication (fuel - 1) st
       PTok (TKw "handle") p => parseHandle (fuel - 1) st
       PTok (TKw "handler") p => parseHandlerExpr (fuel - 1) st
       -- 一元负号：前缀位置才成立（表达式开头 / 运算符后 / `(` 等之后），所以 `f - 1`
@@ -3151,54 +3147,6 @@ parseAltBody fuel st =
     (parsePatternSingle (stateFuel st) st)
     (\pat, st1 => Compiler.Common.Check.bind (checkBindersAt st [pat]) (\_ => Compiler.Common.Check.bind (expectSym st1 "=>") (\st2 => Compiler.Common.Check.step (parseExpr (fuel - 1) st2) (\body, st3 => OkC ((Alt pat body $ NodeRef st.openNodeId $ spanOf st st3), st3)))))
 
--- | `mask @tag <action>`：作用域行减法。编码成 `@vuna@mask@tag [tag, action]`（tag 是 `EStr`）；
--- 被 mask 的 op 族由期望行里带该 tag 的 `EffTagged` 条目唯一确定。
-parseMask : Int -> PState -> Check (Expr, PState)
-parseMask fuel st =
-  if fuel <= 0 then
-    icFuel "parser"
-  else
-    Compiler.Common.Check.step (expectIdent st) (
-        \name, st1 =>
-          if name == "mask" then
-            Compiler.Common.Check.bind (expectSym st1 "@") (
-                \st2 =>
-                  Compiler.Common.Check.bind (parseTagName st2) (
-                      \p =>
-                        case p of
-                          (tag, st3) =>
-                            Compiler.Common.Check.step (parseApplication (fuel - 1) st3) (
-                                \operand, st4 =>
-                                  let
-                                    sp = detachedNodeRef (spanOf st st4)
-                                  in OkC (EApp (EVar (reservedText RsMaskTag) sp) [EStr tag sp, operand] sp, st4)
-                              )
-                    )
-              )
-          else ps1 st (ExpectedToken "mask") "mask"
-      )
-
--- | `@` 之后的实例 tag：只接受小写标识符，编码成字符串字面量。
-parseTagName : PState -> Check (String, PState)
-parseTagName st =
-  case peekTok st of
-    PTok (TIdent name) _ =>
-      if isLowerTagName name then
-        Compiler.Common.Check.step (expectIdent st) (\name1, st1 => OkC (name1, st1))
-      else
-        ps1 st (ExpectedToken "tag") "tag"
-    _ => ps1 st (ExpectedToken "tag") "tag"
-
--- | tag 的首字符必须是小写字母（与类型级小写名的判据一致）。
-isLowerTagName : String -> Bool
-isLowerTagName name =
-  if strLength name == 0 then
-    False
-  else
-    let
-      c = strAt name 0
-    in c >= 97 && c <= 122
-
 -- ---------------------------------------------------------------
 -- `handle <comp> { ... }`
 -- ---------------------------------------------------------------
@@ -3688,36 +3636,17 @@ kForK _ _ = handleContBinderName
 data HandlerBlock : Type where
   HandlerBlock : Maybe (String, Expr, NodeRef) -> List WithClause -> HandlerBlock
 
--- | `handler` 表达式：子句块（可选的 return + op 子句）合成 `@vuna@handler [ret, opH]`；
--- `handler @tag` 合成 `@vuna@handler@tag [tag, ret, opH]`。
+-- | `handler` 表达式：子句块（可选的 return + op 子句）合成 `@vuna@handler [ret, opH]`。
 parseHandlerExpr : Int -> PState -> Check (Expr, PState)
 parseHandlerExpr fuel st =
   if fuel <= 0 then
     icFuel "parser"
   else
-    Compiler.Common.Check.bind (expectKw st "handler") (
-        \st1 =>
-          if atSym st1 "@" then
-            Compiler.Common.Check.bind (expectSym st1 "@") (
-                \st2 =>
-                  Compiler.Common.Check.bind (parseTagName st2) (
-                      \p =>
-                        case p of
-                          (tag, st3) => parseHandlerBlock fuel st st3 (SomeTag tag)
-                    )
-              )
-          else
-            parseHandlerBlock fuel st st1 NoTag
-      )
+    Compiler.Common.Check.bind (expectKw st "handler") (\st1 => parseHandlerBlock fuel st st1)
 
--- | `handler` 之后的 tag 形态：不带 tag，或带一个小写标识符。
-data HandlerTag : Type where
-  NoTag : HandlerTag
-  SomeTag : String -> HandlerTag
-
--- | 解析 `handler` 之后的子句块；`tagM` 决定合成为 `@vuna@handler` 还是 `@vuna@handler@tag`。
-parseHandlerBlock : Int -> PState -> PState -> HandlerTag -> Check (Expr, PState)
-parseHandlerBlock fuel st st1 tagM =
+-- | 解析 `handler` 之后的子句块。
+parseHandlerBlock : Int -> PState -> PState -> Check (Expr, PState)
+parseHandlerBlock fuel st st1 =
   if isEof st1 then
     ps0 st1 HandleNeedsOpClause
   else if withClauseAfterWith st1 then
@@ -3743,23 +3672,11 @@ parseHandlerBlock fuel st st1 tagM =
                                       _ =>
                                         let
                                           sp = detachedNodeRef (spanOf st st2)
-                                          marker = handleTagMarker tagM
-                                          args = handleTagArgs tagM sp [handleRetExpr retOpt sp, handleOpLam ops kName sp]
-                                          handlerExpr = EApp (EVar marker sp) args sp
+                                          handlerExpr = EApp (EVar (reservedText RsHandler) sp) [handleRetExpr retOpt sp, handleOpLam ops kName sp] sp
                                         in OkC (handlerExpr, st2)
                             )
                   )
             )
-
--- | `handler` 重写出的 handle 标记名。
-handleTagMarker : HandlerTag -> String
-handleTagMarker NoTag = reservedText RsHandler
-handleTagMarker (SomeTag _) = reservedText RsHandlerTag
-
--- | 标记实参：带 tag 时在前面放 `EStr tag`。
-handleTagArgs : HandlerTag -> NodeRef -> List Expr -> List Expr
-handleTagArgs NoTag _ args = args
-handleTagArgs (SomeTag tag) sp args = EStr tag sp :: args
 
 -- | `handler` 子句循环：首条可以是 `return`，其余与 `handle` 子句同列。
 parseHandlerClauses : Int -> PState -> Int -> Maybe (String, Expr, NodeRef) -> List WithClause -> Check (HandlerBlock, PState)

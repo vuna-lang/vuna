@@ -463,11 +463,11 @@ foldLetsEv [] body = body
 foldLetsEv ((b, a) :: rest) body = IrLet [b] a (foldLetsEv rest body)
 
 -- | 动作值在 IR 里就是 thunk λ 本身（没有 Action 数据包装）。
-mkActionThunk : Ir -> Ir
-mkActionThunk body = IrLam [Synthetic.thunkBinder] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body
+mkEffThunk : Ir -> Ir
+mkEffThunk body = IrLam [Synthetic.thunkBinder] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body
 
 mkPureAction : Ir -> Ir
-mkPureAction v = mkActionThunk v
+mkPureAction v = mkEffThunk v
 
 resumeArgEv : IrBinder -> Ir -> Maybe Ir
 resumeArgEv k e =
@@ -792,8 +792,7 @@ record PerformArgs where
 -- key、keyId、op 排列。
 performArgsOf : LangNames -> String -> List Ir -> Maybe PerformArgs
 performArgsOf ln name args =
-  if name == effPerformEffectName ln
-    || name == effPerformEffectTaggedName ln then
+  if name == effPerformEffectName ln then
     case args of
       k :: _id :: o :: trail => Just (PerformArgs k o trail)
       _ => Nothing
@@ -826,7 +825,7 @@ rewriteOnePerform plan op0 =
                   in if plan.hpAnswer then
                        Just expr
                      else
-                       Just (mkActionThunk expr)
+                       Just (mkEffThunk expr)
     _ => Nothing
 
 rewritePerforms : HandlerPlan -> Int -> Ir -> Maybe Ir
@@ -1100,7 +1099,6 @@ anyMentionsHandledAltM ln key fuel (Just a) = mentionsHandledPerform ln key (fue
 isAnyHandlerName : LangNames -> String -> Bool
 isAnyHandlerName ln name =
   name == effHandleEffectName ln
-    || name == effHandleEffectTaggedName ln
     || startsWith "Prelude.handle" name
 
 handlerCallKey : LangNames -> String -> List Ir -> Maybe (Maybe String)
@@ -1695,7 +1693,7 @@ wrapCloneApplied defs cloneName origName caps applied st =
                              resTyAnnot =
                                if irTyAnnotatable resTy then resTy
                                else case resTy of
-                                 IrTyAction row _ => IrTyAction row IrTyOpaque
+                                 IrTyEffArrow row _ => IrTyEffArrow row IrTyOpaque
                                  _ => IrTyOpaque
                              call = appendExtraArgs (applyAllIr (IrGlobal cloneName) (append applied (map (\b => IrVar b) bs))) caps
                              st2 = EvidenceSpecState st.essUsed st.essMemo st.essClones (st.essNextId + restAr)
@@ -1957,7 +1955,7 @@ tySafeForDecls safe ty =
     IrTyArray a => tySafeForDecls safe a
     IrTyRef _ => False
     IrTyFun _ _ => False
-    IrTyAction _ _ => False
+    IrTyEffArrow _ _ => False
     IrTyData fam args =>
       memStr fam safe && allSafeTys safe args
 
@@ -2009,7 +2007,7 @@ tySafeDeclFieldIn safe decls ty =
     IrTyArray a => tySafeDeclFieldIn safe decls a
     IrTyRef _ => False
     IrTyFun _ _ => False
-    IrTyAction _ _ => False
+    IrTyEffArrow _ _ => False
     IrTyData fam args =>
       memStr fam safe
         && allSafeFieldsIn safe decls args
@@ -2042,7 +2040,7 @@ tyEffectFree safe ty =
     IrTyArray a => tyEffectFree safe a
     IrTyRef _ => False
     IrTyFun _ _ => False
-    IrTyAction _ _ => False
+    IrTyEffArrow _ _ => False
     IrTyData fam args => memStr fam safe && allSafeTys safe args
 
 -- | 自由 binder（不在本表达式内绑定）里出现非纯数据 / 函数 / 动作类型的引用：
@@ -2272,8 +2270,7 @@ record HandlerCall where
 
 handlerCallOf : LangNames -> String -> List Ir -> Maybe HandlerCall
 handlerCallOf ln name args =
-  if name == effHandleEffectName ln
-    || name == effHandleEffectTaggedName ln then
+  if name == effHandleEffectName ln then
     case args of
       key :: _kid :: comp :: ret :: opH :: trail =>
         Just (HandlerCall key comp ret opH trail)

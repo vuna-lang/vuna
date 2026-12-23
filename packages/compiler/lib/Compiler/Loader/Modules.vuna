@@ -14,6 +14,7 @@ import Compiler.Loader.ClosureGraph
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
 import Compiler.Frontend.Ast
+import Compiler.Frontend.Name
 import Compiler.Frontend.Lexer
 import Base.Class.Eq as Eq
 import Compiler.Frontend.Packages.Pkg
@@ -573,9 +574,12 @@ unifyEntryPairs label kindLabel name (p :: rest) =
 -- 当前导入方所在包能否看到该 root 中的模块：同包永远可见；跨包只认 [export] 列表。
 rootAllows : String -> Root -> String -> Bool
 rootAllows importerPkg root name =
-  case root.rootExports of
-    Nothing => True
-    Just mods => rootName root == importerPkg || memName name mods
+  if name == "Prelude.Io" then
+    isFirstPartyPackage importerPkg
+  else
+    case root.rootExports of
+      Nothing => True
+      Just mods => rootName root == importerPkg || memName name mods
 
 -- | 按包名查 root（`Nothing` = 没有该包的 root）。`Compile` 与 `Dt` 都从这里取。
 export rootOfName : String -> List Root -> Maybe Root

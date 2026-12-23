@@ -17,10 +17,7 @@ export data LangItem(..) : Type where
   LiVecGetName : LangItem
   LiVecFlatMarkerName : LangItem
   LiActionPerformEffectName : LangItem
-  LiActionPerformEffectTaggedName : LangItem
   LiActionHandleEffectName : LangItem
-  LiActionHandleEffectTaggedName : LangItem
-  LiActionTaggedName : LangItem
   LiActionSigFnName : LangItem
   LiActionMainRunName : LangItem
   LiAssertIntrinsicName : LangItem
@@ -80,6 +77,8 @@ export data LangItem(..) : Type where
   LiMaybeJustCtor : LangItem
   LiMaybeNothingCtor : LangItem
   LiMonadBindName : LangItem
+  LiEffectIoTag : LangItem
+  LiEffectIoAlias : LangItem
   LiEffectConsoleTag : LangItem
   LiEffectConsoleHost : LangItem
   LiEffectConsoleAlias : LangItem
@@ -136,10 +135,7 @@ contractSpec LiVecTypeName = ContractSpec "Prelude" "" "Vec" CkType
 contractSpec LiVecGetName = ContractSpec "Base.Data.Vec" "" "get" CkVal
 contractSpec LiVecFlatMarkerName = ContractSpec "Prelude" "" "_VecFlatMarker" CkType
 contractSpec LiActionPerformEffectName = ContractSpec "Base.Effect.Kernel" "" "performEffect" CkVal
-contractSpec LiActionPerformEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "performEffectTagged" CkVal
 contractSpec LiActionHandleEffectName = ContractSpec "Base.Effect.Kernel" "" "handleEffect" CkVal
-contractSpec LiActionHandleEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "handleEffectTagged" CkVal
-contractSpec LiActionTaggedName = ContractSpec "Base.Effect.Kernel" "" "EffTagged" CkType
 contractSpec LiActionSigFnName = ContractSpec "Base.Effect.Kernel" "" "sigFn" CkVal
 contractSpec LiActionMainRunName = ContractSpec "" "" "Prelude.runMain" CkFixed
 contractSpec LiAssertIntrinsicName = ContractSpec "" "" "assert" CkFixed
@@ -199,28 +195,30 @@ contractSpec LiEnumerateClassName = ContractSpec "Base.Class.Enumerate" "" "Enum
 contractSpec LiMaybeJustCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Just" CkCtor
 contractSpec LiMaybeNothingCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Nothing" CkCtor
 contractSpec LiMonadBindName = ContractSpec "Prelude" "Monad" ">>=" CkCtor
+contractSpec LiEffectIoTag = ContractSpec "Prelude.Io" "" "IoOp" CkType
+contractSpec LiEffectIoAlias = ContractSpec "Prelude.Io" "" "io" CkType
 contractSpec LiEffectConsoleTag = ContractSpec "Base.Effect.Console" "" "ConsoleOp" CkType
-contractSpec LiEffectConsoleHost = ContractSpec "Base.Effect.Console" "" "runConsoleHost" CkVal
+contractSpec LiEffectConsoleHost = ContractSpec "Base.Effect.Console" "" "consoleDefault" CkVal
 contractSpec LiEffectConsoleAlias = ContractSpec "Base.Effect.Console" "" "console" CkType
 contractSpec LiEffectFsTag = ContractSpec "Base.Effect.Fs" "" "FsOp" CkType
-contractSpec LiEffectFsHost = ContractSpec "Base.Effect.Fs" "" "runFsHost" CkVal
+contractSpec LiEffectFsHost = ContractSpec "Base.Effect.Fs" "" "fsDefault" CkVal
 contractSpec LiEffectFsErrorHost = ContractSpec "Base.Effect.Fs" "" "runFsErrorHost" CkVal
 contractSpec LiEffectFsAlias = ContractSpec "Base.Effect.Fs" "" "fs" CkType
 contractSpec LiEffectClockTag = ContractSpec "Base.Effect.Clock" "" "ClockOp" CkType
-contractSpec LiEffectClockHost = ContractSpec "Base.Effect.Clock" "" "runClockHost" CkVal
+contractSpec LiEffectClockHost = ContractSpec "Base.Effect.Clock" "" "clockDefault" CkVal
 contractSpec LiEffectClockAlias = ContractSpec "Base.Effect.Clock" "" "clock" CkType
 contractSpec LiEffectEnvTag = ContractSpec "Base.Effect.Env" "" "EnvOp" CkType
-contractSpec LiEffectEnvHost = ContractSpec "Base.Effect.Env" "" "runEnvHost" CkVal
+contractSpec LiEffectEnvHost = ContractSpec "Base.Effect.Env" "" "envDefault" CkVal
 contractSpec LiEffectEnvAlias = ContractSpec "Base.Effect.Env" "" "env" CkType
 contractSpec LiEffectProcessTag = ContractSpec "Base.Effect.Process" "" "ProcessOp" CkType
-contractSpec LiEffectProcessHost = ContractSpec "Base.Effect.Process" "" "runProcessHost" CkVal
+contractSpec LiEffectProcessHost = ContractSpec "Base.Effect.Process" "" "processDefault" CkVal
 contractSpec LiEffectProcessErrorHost = ContractSpec "Base.Effect.Process" "" "runProcessErrorHost" CkVal
 contractSpec LiEffectProcessAlias = ContractSpec "Base.Effect.Process" "" "process" CkType
 contractSpec LiEffectStdinTag = ContractSpec "Base.Effect.Stdin" "" "StdinOp" CkType
-contractSpec LiEffectStdinHost = ContractSpec "Base.Effect.Stdin" "" "runStdinHost" CkVal
+contractSpec LiEffectStdinHost = ContractSpec "Base.Effect.Stdin" "" "stdinDefault" CkVal
 contractSpec LiEffectStdinAlias = ContractSpec "Base.Effect.Stdin" "" "stdin" CkType
 contractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "TtyOp" CkType
-contractSpec LiEffectTtyHost = ContractSpec "Base.Effect.Tty" "" "runTtyHost" CkVal
+contractSpec LiEffectTtyHost = ContractSpec "Base.Effect.Tty" "" "ttyDefault" CkVal
 contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
 contractSpec LiHostOutcomeResultFamily = ContractSpec "Base.Effect.HostOutcome" "" "HostResult" CkType
 contractSpec LiHostOutcomeReadFamily = ContractSpec "Base.Effect.HostOutcome" "" "HostRead" CkType
@@ -235,10 +233,7 @@ export record LangNames(..) where
   lnVecGetName : String
   lnVecFlatMarkerName : String
   lnActionPerformEffectName : String
-  lnActionPerformEffectTaggedName : String
   lnActionHandleEffectName : String
-  lnActionHandleEffectTaggedName : String
-  lnActionTaggedName : String
   lnActionSigFnName : String
   lnActionMainRunName : String
   lnAssertIntrinsicName : String
@@ -298,6 +293,8 @@ export record LangNames(..) where
   lnMaybeJustCtor : String
   lnMaybeNothingCtor : String
   lnMonadBindName : String
+  lnEffectIoTag : String
+  lnEffectIoAlias : String
   lnEffectConsoleTag : String
   lnEffectConsoleHost : String
   lnEffectConsoleAlias : String
@@ -334,10 +331,7 @@ langItemValue ln LiVecTypeName = lnVecTypeName ln
 langItemValue ln LiVecGetName = lnVecGetName ln
 langItemValue ln LiVecFlatMarkerName = lnVecFlatMarkerName ln
 langItemValue ln LiActionPerformEffectName = lnActionPerformEffectName ln
-langItemValue ln LiActionPerformEffectTaggedName = lnActionPerformEffectTaggedName ln
 langItemValue ln LiActionHandleEffectName = lnActionHandleEffectName ln
-langItemValue ln LiActionHandleEffectTaggedName = lnActionHandleEffectTaggedName ln
-langItemValue ln LiActionTaggedName = lnActionTaggedName ln
 langItemValue ln LiActionSigFnName = lnActionSigFnName ln
 langItemValue ln LiActionMainRunName = lnActionMainRunName ln
 langItemValue ln LiAssertIntrinsicName = lnAssertIntrinsicName ln
@@ -397,6 +391,8 @@ langItemValue ln LiEnumerateClassName = lnEnumerateClassName ln
 langItemValue ln LiMaybeJustCtor = lnMaybeJustCtor ln
 langItemValue ln LiMaybeNothingCtor = lnMaybeNothingCtor ln
 langItemValue ln LiMonadBindName = lnMonadBindName ln
+langItemValue ln LiEffectIoTag = lnEffectIoTag ln
+langItemValue ln LiEffectIoAlias = lnEffectIoAlias ln
 langItemValue ln LiEffectConsoleTag = lnEffectConsoleTag ln
 langItemValue ln LiEffectConsoleHost = lnEffectConsoleHost ln
 langItemValue ln LiEffectConsoleAlias = lnEffectConsoleAlias ln
@@ -436,10 +432,7 @@ neutralLangNames =
       lnVecGetName = "",
       lnVecFlatMarkerName = "",
       lnActionPerformEffectName = "",
-      lnActionPerformEffectTaggedName = "",
       lnActionHandleEffectName = "",
-      lnActionHandleEffectTaggedName = "",
-      lnActionTaggedName = "",
       lnActionSigFnName = "",
       lnActionMainRunName = "",
       lnAssertIntrinsicName = "",
@@ -499,6 +492,8 @@ neutralLangNames =
       lnMaybeJustCtor = "",
       lnMaybeNothingCtor = "",
       lnMonadBindName = "",
+      lnEffectIoTag = "",
+      lnEffectIoAlias = "",
       lnEffectConsoleTag = "",
       lnEffectConsoleHost = "",
       lnEffectConsoleAlias = "",

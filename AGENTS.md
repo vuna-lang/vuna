@@ -26,8 +26,9 @@ Prelude / Base / Test 是三个默认包角色（包名 `prelude` / `base` / `te
    `scripts/release/pin-bootstrap.sh` 更新。
 2. 自举链 fixed point：stage2 与 stage3 二进制逐字节一致；发布前必须用 stage2 检查源码通过。
 3. 唯一动作类型是箭头行 `() ->{r} a`（动作值边界），入口 `main : () ->{r} a`；`() ->{} a` 就是纯。
-   不得在源码隐藏执行动作（入口由隐藏的 `runMain` 收口），不得在 Base 之外关闭宿主行。
-   用户面只有 `Base.Effect.*` + handler。
+   `io` 是 Prelude 的原语效应，不可被 handler 消去，只在入口执行；标准效应是普通效应，
+   默认 handler 在 Base 把效应转成 `io`，由入口安装。不得在源码隐藏执行动作，不得在
+   Base 之外关闭宿主行；普通用户面只有 `Base.Effect.*` 普通效应 + handler，原语不可见。
 4. 唯一路径：检查、精化与代码生成只有一套 DT 路径，没有第二套检查器/后端。
 5. 闭合集合用闭合 enum（需要遍历时 `deriving (Enumerate)`），消费点穷尽匹配；名字文本只作
    ABI/展示映射。

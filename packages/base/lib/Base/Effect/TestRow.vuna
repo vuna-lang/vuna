@@ -1,9 +1,8 @@
--- | 把测试/批处理的标准行收成 `() ->{} (Result a)`：逐层删掉标签、宿主原语就地执行。
---
--- 与 entry 的 handler 链同一套实现，但结果行保持为空，供纯 `() ->{}` 的执行入口用；
--- `MutOp` 是纯标记，用行擦除 thunk（`\_ => runMain comp0`）关掉。
+-- | 把测试/批处理的标准行收成 `() ->{} (Result a)`：标准效应走默认 handler 转成 `io`，
+-- 失败通道折叠成 `Result`，最后在测试框架边界执行 `io`。
 
 import Prelude
+import Prelude.Io
 import Base.Effect.Clock
 import Base.Effect.Console
 import Base.Effect.Kernel as Kernel
@@ -13,18 +12,19 @@ import Base.Effect.MutOp
 import Base.Effect.Process
 import Base.Data.Result
 
--- | 收口标准测试行：`MutOp` → fs → console → clock → env → process。
+-- | 收口标准测试行。
 export runTestRow : {a : Type} -> ( () ->{mut, fs, console, clock, env, process} a ) -> ( () ->{} (Result a) )
 runTestRow comp0 =
   let
     comp1 : () ->{mut, fs, console, clock, env, process} a
     comp1 = \_ => runMain comp0
-    comp2 = runFsIn comp1
-    comp3 = runConsoleIn comp2
-    comp4 = runClockIn comp3
-    comp5 = runEnvIn comp4
-    comp6 = runProcessIn comp5
-  in \_ => flattenResult (runMain comp6)
+    comp2 = fsDefault comp1
+    comp3 = consoleDefault comp2
+    comp4 = clockDefault comp3
+    comp5 = envDefault comp4
+    comp6 = processDefault comp5
+    comp7 = runProcessError (runFsError comp6)
+  in \_ => flattenResult (runMain comp7)
 
 -- | 内部：展平 `Result (Result a)`。
 flattenResult : Result (Result a) -> Result a

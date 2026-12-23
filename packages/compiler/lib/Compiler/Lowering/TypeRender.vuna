@@ -45,13 +45,6 @@ rowEntryKeyTerm ln entry =
            case args of
              fam :: _ => familyKeyTerm fam
              [] => Nothing
-         else if g == effTaggedName ln then
-           case args of
-             fam :: tag :: _ =>
-               case (familyKeyTerm fam, tag) of
-                 (Just k, TStr s) => Just (k ++ "@" ++ s)
-                 _ => Nothing
-             _ => Nothing
          else
            Just g
        TVar name idx _ => Just ("$" ++ name ++ "#" ++ strFromInt idx)
@@ -113,13 +106,6 @@ rowEntryKeyValue ln v =
         case sp of
           fam :: _ => familyKeyValue fam
           [] => Nothing
-      else if g == effTaggedName ln then
-        case sp of
-          fam :: tag :: _ =>
-            case (familyKeyValue fam, tag) of
-              (Just k, VStr s) => Just (k ++ "@" ++ s)
-              _ => Nothing
-          _ => Nothing
       else
         Just g
     _ => Nothing
@@ -299,11 +285,11 @@ renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
              renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0
            else if unitDomValue ln dom then
              -- 零参箭头（含空行纯箭头）共享动作边界；行显式带入 IR 类型。
-             IrTyAction irRow (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0)
+             IrTyEffArrow irRow (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0)
            else if irRowIsEmpty irRow then
              IrTyFun (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
            else
-             IrTyFun (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom) (IrTyAction irRow (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0))
+             IrTyFun (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom) (IrTyEffArrow irRow (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0))
       _ => renderTyFuel ln fuel levels table defs dataTbl v
 
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
@@ -486,11 +472,11 @@ annotTyOfFuel fuel dflt env binders t =
                 Just codTy =>
                   let irRow = renderIrRowTerm (lwLangOf env) env.lwDefBodies row
                   in if isUnitDomTerm (lwLangOf env) dom then
-                       Just (IrTyAction irRow codTy)
+                       Just (IrTyEffArrow irRow codTy)
                      else if irRowIsEmpty irRow then
                        Just (IrTyFun domTy codTy)
                      else
-                       Just (IrTyFun domTy (IrTyAction irRow codTy))
+                       Just (IrTyFun domTy (IrTyEffArrow irRow codTy))
       TMeta _ => dflt
       TType _ => dflt
       TLam _ _ _ _ _ => dflt
@@ -1010,5 +996,5 @@ tyNamesInto IrTyBoxed acc = acc
 tyNamesInto (IrTyArray a) acc = tyNamesInto a acc
 tyNamesInto (IrTyRef a) acc = tyNamesInto a acc
 tyNamesInto (IrTyFun d c) acc = tyNamesInto c (tyNamesInto d acc)
-tyNamesInto (IrTyAction _ a) acc = tyNamesInto a acc
+tyNamesInto (IrTyEffArrow _ a) acc = tyNamesInto a acc
 tyNamesInto (IrTyData fam args) acc = foldlTyNames args (pushDep fam acc)

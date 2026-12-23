@@ -101,7 +101,7 @@ export data IrTy(..) : Type where
   --   覆盖 `() ->{r} a`（含空行的纯零参箭头）。行不参与运行时表示，只供
   --   direct lowering / 优化判断动作边界与效应集合；动作值本身由 thunk λ / Unit
   --   参数闭包表达，不是第二套动作协议。
-  IrTyAction : IrRow -> IrTy -> IrTy
+  IrTyEffArrow : IrRow -> IrTy -> IrTy
 
 -- | 用类型实参替换 `IrTyVar` 槽；越界/缺失的槽落 `IrTyOpaque`。
 export irTySubstVars : List IrTy -> IrTy -> IrTy
@@ -116,7 +116,7 @@ irTySubstVars args (IrTyArray a) = IrTyArray (irTySubstVars args a)
 irTySubstVars args (IrTyRef a) = IrTyRef (irTySubstVars args a)
 irTySubstVars args (IrTyData f xs) = IrTyData f (map (\x => irTySubstVars args x) xs)
 irTySubstVars args (IrTyFun d c) = IrTyFun (irTySubstVars args d) (irTySubstVars args c)
-irTySubstVars args (IrTyAction row a) = IrTyAction row (irTySubstVars args a)
+irTySubstVars args (IrTyEffArrow row a) = IrTyEffArrow row (irTySubstVars args a)
 
 irTyVarAt : List IrTy -> Int -> IrTy
 irTyVarAt [] _ = IrTyOpaque
@@ -147,7 +147,7 @@ irTyAnnotatable (IrTyArray a) = irTyAnnotatable a
 irTyAnnotatable (IrTyRef a) = irTyAnnotatable a
 irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
 irTyAnnotatable (IrTyFun a b) = if irTyAnnotatable a then irTyAnnotatable b else False
-irTyAnnotatable (IrTyAction _ a) = irTyAnnotatable a
+irTyAnnotatable (IrTyEffArrow _ a) = irTyAnnotatable a
 
 
 allAnnotatableIrTys : List IrTy -> Bool
@@ -229,7 +229,7 @@ export data IrLamRole(..) : Type where
   -- | let / 模式绑定降级出的 β-redex λ。
   IrLamBeta : IrLamRole
   -- | 动作 thunk λ 体（效应动作值就是按需求值的 thunk）。
-  IrLamThunk : IrLamRole
+  IrLamDelay : IrLamRole
   -- | 效应续延 λ（do bind / 返回动作的 λ）。
   IrLamContinuation : IrLamRole
   -- | 普通值 λ（用户函数、合成续延、handler clause 等）。
@@ -251,7 +251,7 @@ irLamSpecSetTy spec ty = IrLamSpec spec.irLamRole ty
 export irLamIsThunk : IrLamSpec -> Bool
 irLamIsThunk spec =
   case spec.irLamRole of
-    IrLamThunk => True
+    IrLamDelay => True
     IrLamBeta => False
     IrLamContinuation => False
     IrLamValue => False
@@ -404,7 +404,7 @@ export record IrDefBody(..) where
 
 
 -- | 把旧式「定义体是外层 IrLam 链」的形态拆成参数表 + 表达式体。
---   只拆一层（Lowering 已把连续 TLam 合并成一条链）。动作 thunk λ（`IrLamThunk`）
+--   只拆一层（Lowering 已把连续 TLam 合并成一条链）。动作 thunk λ（`IrLamDelay`）
 --   是零参动作定义的值本体，不是函数形参表，必须留在表达式里。
 export splitDefBodyIr : Ir -> IrDefBody
 splitDefBodyIr ir =
