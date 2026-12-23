@@ -20,6 +20,7 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Frontend.Toml
+import Compiler.Frontend.Name
 import Compiler.Common.ErrorCatalog.Package
 import Base.Container.Queue as Queue
 import Base.Effect.Fs as EffFs
@@ -897,7 +898,13 @@ validateMembers path (m :: rest) =
 validateModules : String -> List String -> Check Int
 validateModules path [] = OkC 0
 validateModules path (m :: rest) =
-  if validModuleName m then validateModules path rest else pkgPath1 path (InvalidExportModule m) m
+  if validModuleName m then
+    if moduleNameHasInternalSegment m then
+      pkgPath1 path (InternalExportModule m) m
+    else
+      validateModules path rest
+  else
+    pkgPath1 path (InvalidExportModule m) m
 
 validateExports : String -> Maybe (List String) -> Check Int
 validateExports path Nothing = OkC 0

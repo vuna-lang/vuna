@@ -12,7 +12,8 @@
   由安装目录的 `lib/vuna/default-packages.toml` 映射到实际包目录（默认三件套）并缓存到
   `VUNA_PKG_STATE`。根 manifest（workspace 根或单包根）可用 `[override.dependencies]`
   整套覆盖 `prelude` / `base` / `test`；普通 `[dependencies]` 中的同名别名不参与解析，
-  workspace 成员与依赖包自己的 override 不生效。
+  workspace 成员与依赖包自己的 override 不生效。`[export].modules` 只允许公开模块：
+  模块路径含精确 `Internal` 段的内部模块不得列入。
 - `elab <file|dir>`：单文件查该文件；目录递归扫描全部 `.vuna`（跳过 `.gitignore`/生成物/
   含 `case.toml` 的夹具子树），不按包成员或入口/模块筛选。每个文件按最近 manifest 与
   `lib/`/`apps/`/`tests/`/匿名位置选择依赖上下文与检查模式；`[export].modules` 只决定跨包
