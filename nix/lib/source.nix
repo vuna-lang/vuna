@@ -62,12 +62,9 @@ in
     dirSrc
     ;
 
-  # 生态包源码树（对外导出为 `.#src-vuna-base`）：构建只取子树，与整棵树解耦。
-  vunaBase = dirSrc "vuna-base-src" "packages/base";
-
-  # 随编译器分发的内建层源码（安装到 `lib/vuna/packages/prelude`）。
-  vunaPrelude = dirSrc "vuna-prelude-src" "packages/prelude";
-
-  # 随编译器分发的测试夹具库源码（安装到 `lib/vuna/packages/test`）。
-  vunaTest = dirSrc "vuna-test-src" "packages/test";
+  # 默认包源码树（对外导出为 `.#src-base` / `.#src-prelude` / `.#src-test`）：
+  # 构建只取子树，与整棵树解耦。
+  baseSrc = dirSrc "base-src" "packages/base";
+  preludeSrc = dirSrc "prelude-src" "packages/prelude";
+  testSrc = dirSrc "test-src" "packages/test";
 }

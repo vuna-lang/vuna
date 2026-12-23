@@ -10,6 +10,12 @@ members = [
   "packages/vuna",
 ]
 
+# 仓库自身用源码包覆盖三个默认包角色；对整棵依赖闭包生效。
+[override.dependencies]
+prelude = { path = "packages/prelude" }
+base = { path = "packages/base" }
+test = { path = "packages/test" }
+
 
 # 仓库测试默认并行度与单 case 预算；包级 family 可覆盖 timeout。
 [test]

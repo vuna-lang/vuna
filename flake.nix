@@ -30,8 +30,10 @@
         src-vuna-stage2 = p.src-vuna-stage2;
         src-vuna-stage3 = p.src-vuna-stage3;
 
-        # 生态包源码树（打包进编译器 home 的内置库源），不是可执行。
-        src-vuna-base = p.src-vuna-base;
+        # 默认包源码树（打包进编译器 home 的默认库源），不是可执行。
+        src-base = p.src-base;
+        src-prelude = p.src-prelude;
+        src-test = p.src-test;
 
         # 仓库构建产物。
         src-vuna-version-module = p.src-vuna-version-module;
