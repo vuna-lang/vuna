@@ -14,10 +14,11 @@
 -- 部分 lowering（返回 `Nothing`），由调用方在编译期明确拒绝。命名 clause 会克隆改写，
 -- cleanup 由运行时按 fiber 收尾。
 --
--- 边界：只 import `Ir` 层与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
+-- 边界：只 import `Ir` 层、`Common.Intrinsics` 与 Base；运行时语义见 `Target.Native.Runtime` 的 `d_*`。
 
 import Base
 import Base.Data.List as List
+import Compiler.Common.Intrinsics
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.Analysis
@@ -778,9 +779,9 @@ lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 effectHandlerNames : List String
 effectHandlerNames =
   [
-    "Base.Effect.Kernel.handleEffect",
-    "Base.Effect.Kernel.handleEffectTagged",
-    "Base.Effect.Kernel.handleEffectRaw"
+    effHandleEffectName,
+    effHandleEffectTaggedName,
+    effHandleEffectRawName
   ]
 
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点；漏网由调用方在
@@ -802,9 +803,7 @@ record HandlerArgs where
 -- | 按入口拆出 `d_handle` 需要的实参：运行期统一为 key、keyId、comp、ret、opH。
 handlerArgsOf : String -> List Ir -> Maybe HandlerArgs
 handlerArgsOf name args =
-  if name == "Base.Effect.Kernel.handleEffect"
-    || name == "Base.Effect.Kernel.handleEffectTagged"
-    || name == "Base.Effect.Kernel.handleEffectRaw" then
+  if memName name effectHandlerNames then
     case (nthIr 1 args, nthIr 2 args, nthIr 3 args, nthIr 4 args) of
       (Just keyId, Just comp, Just ret, Just opH) => Just (HandlerArgs keyId ret comp opH)
       _ => Nothing
