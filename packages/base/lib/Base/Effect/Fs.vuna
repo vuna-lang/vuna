@@ -1,6 +1,6 @@
 -- | 一阶文件系统效应（宿主-backed 的完整 fs 面）：行标签是 `fs`。
 --
--- 操作是描述；真实 handler 直调 `@vuna@host@try*` 原语实现语义。带行 handler 的 answer 是
+-- 操作是描述；真实 handler 通过 `Base.Effect.HostOutcome` 的结构化宿主结果实现语义。带行 handler 的 answer 是
 -- `() ->{FsErrorOp} a`，由 `runFsHost` 用嵌套 `runMain` 把失败收口行接到行尾。
 -- 同一程序可同时装 mock handler（纯 answer）与真实宿主 handler；需要多实例时使用
 -- `EffTagged` 行条目与通用 `handle @tag`，本模块的 `handleFs` 固定处理默认实例。
@@ -8,6 +8,7 @@
 import Prelude
 import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
+import Base.Effect.HostOutcome
 import Base.Class.Eq
 import Base.Data.Maybe
 import Base.Data.Nat
@@ -82,16 +83,6 @@ export fsFail : FsError ->{FsErrorOp} a
 fsFail e =
   performEffect "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") (sigFn (\i => FsErrorOp i)) (Kernel.Abort e)
 
--- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus` 的运行时实现）。
-export fsErrorOfCode : String -> Int -> FsError
-fsErrorOfCode path 1 = FsMissing path
-fsErrorOfCode path 2 = FsDenied path
-fsErrorOfCode path 3 = FsNoSpace path
-fsErrorOfCode path 4 = FsNotDir path
-fsErrorOfCode path 5 = FsIsDir path
-fsErrorOfCode path 6 = FsExists path
-fsErrorOfCode path _ = FsIo path
-
 -- | 失败种类的人类可读文本（诊断输出用）。
 export fsErrorText : FsError -> String
 fsErrorText (FsMissing p) = "fs: ${p}: no such file or directory"
@@ -111,7 +102,7 @@ isDotEntry name = name == "." || name == ".."
 sortEntries : List String -> List String
 sortEntries xs = sortBy (\a, b => a <= b) (filter (\name => not (isDotEntry name)) xs)
 
--- | 读整个文件为 String；带行 handler 走 `@vuna@host@tryReadFile` + 状态槽。
+-- | 读整个文件为 String；带行 handler 走结构化宿主结果。
 export fsReadFile : String ->{fs} String
 fsReadFile p = readFile p
 
@@ -219,116 +210,131 @@ handleFs ret opH comp = handleEffectRaw (EffLabel fs) "Base.Effect.Fs.FsOp" (eff
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出）
 -- ---------------------------------------------------------------
--- | 宿主状态槽（`@vuna@prim_eff_hostStatus`）：try 原语把失败码留在这里，0 = 成功。
-fsHostStatus : () ->{ | r} Int
-fsHostStatus = hostSync @vuna@prim_eff_hostStatus
+-- | 宿主结果 → fs 步骤：纯函数，续延 `k` 留在 handler 分支里（直接效应降级要求）。
+data FsHostStep a : Type where
+  FsHostStepOk : a -> FsHostStep a
+  FsHostStepFail : FsError -> FsHostStep a
 
--- 先强制 try* 动作结果再读宿主状态槽：动作是惰性 thunk，若结果只在后续分支使用，
--- 直接读 state 会读到上一次失败残留的状态码。
-fsStatusAfterString : String ->{ | r} Int
-fsStatusAfterString s = if strLength s >= 0 then fsHostStatus else fsHostStatus
+fsHostStep : String -> HostResult a -> FsHostStep a
+fsHostStep path r =
+  case r of
+    HostOk v => FsHostStepOk v
+    HostMissing => FsHostStepFail (FsMissing path)
+    HostDenied => FsHostStepFail (FsDenied path)
+    HostNoSpace => FsHostStepFail (FsNoSpace path)
+    HostNotDir => FsHostStepFail (FsNotDir path)
+    HostIsDir => FsHostStepFail (FsIsDir path)
+    HostExists => FsHostStepFail (FsExists path)
+    HostTooMany => FsHostStepFail (FsIo path)
+    HostIo => FsHostStepFail (FsIo path)
 
-fsStatusAfterInt : Int ->{ | r} Int
-fsStatusAfterInt n = if n >= 0 then fsHostStatus else fsHostStatus
+-- | 可缺省结果（mtime / size）：失败种类一律给 `Nothing`，不把未知伪装成默认值。
+fsHostMaybe : HostResult a -> Maybe a
+fsHostMaybe r =
+  case r of
+    HostOk v => Just v
+    HostMissing => Nothing
+    HostDenied => Nothing
+    HostNoSpace => Nothing
+    HostNotDir => Nothing
+    HostIsDir => Nothing
+    HostExists => Nothing
+    HostTooMany => Nothing
+    HostIo => Nothing
 
-fsStatusAfterNat : Nat ->{ | r} Int
-fsStatusAfterNat n = if natToInt n >= 0 then fsHostStatus else fsHostStatus
-
-fsStatusAfterBool : Bool ->{ | r} Int
-fsStatusAfterBool b = if b then fsHostStatus else fsHostStatus
-
-fsStatusAfterList : List a ->{ | r} Int
-fsStatusAfterList xs =
-  case xs of
-    [] => fsHostStatus
-    _ :: _ => fsHostStatus
-
--- | 带 `fs` 行的 op 解释：try 原语失败时读状态槽抛 typed error，答案行是 `[FsErrorOp]`。
+-- | 带 `fs` 行的 op 解释：原语返回结构化 `HostResult`，失败时抛 typed error（答案行 `[FsErrorOp]`）。
 fsOpHIOHost : {a : Type} -> (i : Type) -> (o : FsOp i) -> (i ->{FsErrorOp} a) ->{FsErrorOp} a
 fsOpHIOHost i op k =
   case op of
     ReadFile p =>
       let
-        s = hostSync (@vuna@host@tryReadFile p)
-        ok = fsStatusAfterString s
-      in if ok /= 0 then fsFail (fsErrorOfCode "readFile ${p}" ok) else k s
+        r = hostSync (hostReadFileOutcome p)
+      in case fsHostStep "readFile ${p}" r of
+        FsHostStepOk v => k v
+        FsHostStepFail e => fsFail e
     ReadFileRange p offset length =>
       let
-        s = hostSync (@vuna@host@tryReadFileRange p offset length)
-        ok = fsStatusAfterString s
-      in if ok /= 0 then fsFail (fsErrorOfCode "readFileRange ${p}" ok) else k s
+        r = hostSync (hostReadFileRangeOutcome p offset length)
+      in case fsHostStep "readFileRange ${p}" r of
+        FsHostStepOk v => k v
+        FsHostStepFail e => fsFail e
     WriteFile p s =>
       let
-        written = hostSync (@vuna@host@tryWriteFile p s)
-        ok = fsStatusAfterInt written
-      in if ok /= 0 then
-          fsFail (fsErrorOfCode "writeFile ${p}" ok)
-        else
-          k $ natFromInt $ strLength s
+        r = hostSync (hostWriteFileOutcome p s)
+      in case fsHostStep "writeFile ${p}" r of
+        FsHostStepOk _ => k (natFromInt (strLength s))
+        FsHostStepFail e => fsFail e
     WriteFileAtomic p s =>
       let
-        written = hostSync (@vuna@host@tryWriteFileAtomic p s)
-        ok = fsStatusAfterInt written
-      in if ok /= 0 then fsFail (fsErrorOfCode "writeFileAtomic ${p}" ok) else k (strLength s)
+        r = hostSync (hostWriteFileAtomicOutcome p s)
+      in case fsHostStep "writeFileAtomic ${p}" r of
+        FsHostStepOk _ => k (strLength s)
+        FsHostStepFail e => fsFail e
     ReadDir p =>
       let
-        xs = hostSync (@vuna@host@tryReadDir p)
-        ok = fsStatusAfterList xs
-      in if ok /= 0 then fsFail (fsErrorOfCode "readDir ${p}" ok) else k (sortEntries xs)
+        r = hostSync (hostReadDirOutcome p)
+      in case fsHostStep "readDir ${p}" r of
+        FsHostStepOk xs => k (sortEntries xs)
+        FsHostStepFail e => fsFail e
     IsDirectory p =>
       let
-        b = hostSync (@vuna@host@tryIsDirectory p)
-        ok = fsStatusAfterBool b
-      in if ok /= 0 then fsFail (fsErrorOfCode "isDirectory ${p}" ok) else k b
+        r = hostSync (hostIsDirectoryOutcome p)
+      in case fsHostStep "isDirectory ${p}" r of
+        FsHostStepOk b => k b
+        FsHostStepFail e => fsFail e
     MakeDir p =>
       let
-        made = hostSync (@vuna@host@tryMakeDir p)
-        ok = fsStatusAfterInt made
-      in if ok /= 0 then fsFail (fsErrorOfCode "makeDir ${p}" ok) else k 0
+        r = hostSync (hostMakeDirOutcome p)
+      in case fsHostStep "makeDir ${p}" r of
+        FsHostStepOk _ => k 0
+        FsHostStepFail e => fsFail e
     RemoveFile p =>
       let
-        removed = hostSync (@vuna@host@tryRemoveFile p)
-        ok = fsStatusAfterInt removed
-      in if ok /= 0 then fsFail (fsErrorOfCode "removeFile ${p}" ok) else k 0
+        r = hostSync (hostRemoveFileOutcome p)
+      in case fsHostStep "removeFile ${p}" r of
+        FsHostStepOk _ => k 0
+        FsHostStepFail e => fsFail e
     RemoveTree p =>
       let
-        removed = hostSync (@vuna@host@tryRemoveTree p)
-        ok = fsStatusAfterInt removed
-      in if ok /= 0 then fsFail (fsErrorOfCode "removeTree ${p}" ok) else k 0
+        r = hostSync (hostRemoveTreeOutcome p)
+      in case fsHostStep "removeTree ${p}" r of
+        FsHostStepOk _ => k 0
+        FsHostStepFail e => fsFail e
     Rename src dst =>
       let
-        renamed = hostSync (@vuna@host@tryRename src dst)
-        ok = fsStatusAfterInt renamed
-      in if ok /= 0 then fsFail (fsErrorOfCode "rename ${src} -> ${dst}" ok) else k 0
+        r = hostSync (hostRenameOutcome src dst)
+      in case fsHostStep "rename ${src} -> ${dst}" r of
+        FsHostStepOk _ => k 0
+        FsHostStepFail e => fsFail e
     Symlink target link =>
       let
-        linked = hostSync (@vuna@host@trySymlink target link)
-        ok = fsStatusAfterInt linked
-      in if ok /= 0 then fsFail (fsErrorOfCode "symlink ${target} -> ${link}" ok) else k 0
+        r = hostSync (hostSymlinkOutcome target link)
+      in case fsHostStep "symlink ${target} -> ${link}" r of
+        FsHostStepOk _ => k 0
+        FsHostStepFail e => fsFail e
     MakeDirExclusive p =>
-      let
-        made = hostSync (@vuna@host@tryMakeDirExclusive p)
-        ok = fsStatusAfterInt made
-      in if ok == 0 then
-          k True
-        else if ok == 6 then
-          k False
-        else
-          fsFail (fsErrorOfCode "makeDirExclusive ${p}" ok)
+      case hostSync (hostMakeDirExclusiveOutcome p) of
+        HostOk _ => k True
+        HostExists => k False
+        HostMissing => fsFail (FsMissing "makeDirExclusive ${p}")
+        HostDenied => fsFail (FsDenied "makeDirExclusive ${p}")
+        HostNoSpace => fsFail (FsNoSpace "makeDirExclusive ${p}")
+        HostNotDir => fsFail (FsNotDir "makeDirExclusive ${p}")
+        HostIsDir => fsFail (FsIsDir "makeDirExclusive ${p}")
+        HostTooMany => fsFail (FsIo "makeDirExclusive ${p}")
+        HostIo => fsFail (FsIo "makeDirExclusive ${p}")
     FileExists p =>
       let
         b = hostSync (@vuna@host@fileExists p)
       in k b
     FileMtime p =>
       let
-        n = hostSync (@vuna@host@fileMtime p)
-        ok = fsStatusAfterInt n
-      in if ok /= 0 then k Nothing else k (Just n)
+        r = hostSync (hostFileMtimeOutcome p)
+      in k (fsHostMaybe r)
     FileSize p =>
       let
-        n = fmap natFromInt (hostSync (@vuna@host@fileSize p))
-        ok = fsStatusAfterNat n
-      in if ok /= 0 then k Nothing else k (Just n)
+        r = hostSync (hostFileSizeOutcome p)
+      in k (fmap natFromInt (fsHostMaybe r))
 
 fsHostRet : {a : Type} -> a -> ( () ->{FsErrorOp} a )
 fsHostRet a = pure a

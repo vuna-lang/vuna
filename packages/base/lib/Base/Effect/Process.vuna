@@ -1,12 +1,13 @@
 -- | 一阶进程效应：行标签是 `process`，`Self*` 操作当前进程、`Child*` 操作子进程。
 --
--- 宿主解释路径：entry 预装的 `runProcessHost` 用 `@vuna@host@tryRunIn` 等宿主原语，
+-- 宿主解释路径：entry 预装的 `runProcessHost` 通过结构化宿主结果实现语义，
 -- `SelfExit` 走真实退出（`@vuna@prim_eff_exit_process_host`，不返回），并把失败收口行
 -- `ProcessErrorOp` 接到行尾。
 
 import Prelude
 import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
+import Base.Effect.HostOutcome
 import Base.Class.Eq
 import Base.Data.List
 import Base.Data.Nat
@@ -74,13 +75,6 @@ export processFail : ProcessError ->{ProcessErrorOp} a
 processFail e =
   performEffect "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") (sigFn (\i => ProcessErrorOp i)) (Kernel.Abort e)
 
--- | 宿主状态码 → 失败种类（0 = 成功；码表见 `@vuna@prim_eff_hostStatus`）。
-export processErrorOfCode : String -> Int -> ProcessError
-processErrorOfCode path 1 = ProcessNoDir path
-processErrorOfCode path 2 = ProcessLaunchDenied path
-processErrorOfCode path 10 = ProcessTooManyChildren path
-processErrorOfCode path _ = ProcessHostIo path
-
 -- | 失败种类的人类可读文本（诊断输出用）。
 export processErrorText : ProcessError -> String
 processErrorText (ProcessNoDir p) = "process: ${p}: no such directory"
@@ -92,20 +86,35 @@ processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 export handleProcess : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> ( () ->{process | r} a ) ->{ | r} b
 handleProcess ret opH comp = handleEffectRaw (EffLabel process) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") comp ret opH
 
+-- 宿主结果 → process 步骤（纯函数；续延留在 handler 分支里以满足直接效应降级）。
+data ProcessHostStep a : Type where
+  ProcessHostStepOk : a -> ProcessHostStep a
+  ProcessHostStepFail : ProcessError -> ProcessHostStep a
+
+processHostStep : String -> HostResult a -> ProcessHostStep a
+processHostStep path r =
+  case r of
+    HostOk v => ProcessHostStepOk v
+    HostMissing => ProcessHostStepFail (ProcessNoDir path)
+    HostDenied => ProcessHostStepFail (ProcessLaunchDenied path)
+    HostNoSpace => ProcessHostStepFail (ProcessHostIo path)
+    HostNotDir => ProcessHostStepFail (ProcessHostIo path)
+    HostIsDir => ProcessHostStepFail (ProcessHostIo path)
+    HostExists => ProcessHostStepFail (ProcessHostIo path)
+    HostTooMany => ProcessHostStepFail (ProcessTooManyChildren path)
+    HostIo => ProcessHostStepFail (ProcessHostIo path)
+
+childReadOfHost : HostRead -> ChildReadResult
+childReadOfHost r =
+  case r of
+    HostReadData s => ChildData s
+    HostReadEof => ChildEof
+    HostReadTimeout => ChildTimeout
+
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
 -- ---------------------------------------------------------------
--- | 宿主状态槽（`@vuna@prim_eff_hostStatus`）：try 原语把失败码留在这里，0 = 成功。
-processHostStatus : () ->{ | r} Int
-processHostStatus = hostSync @vuna@prim_eff_hostStatus
-
-procStatusAfterInt : Int ->{ | r} Int
-procStatusAfterInt n = if n >= 0 then processHostStatus else processHostStatus
-
-procStatusAfterString : String ->{ | r} Int
-procStatusAfterString s = if strLength s >= 0 then processHostStatus else processHostStatus
-
--- | 带 `process` 行的 op 解释：启动失败读状态槽抛 typed error，答案行是 `[ProcessErrorOp]`。
+-- | 带 `process` 行的 op 解释：启动/交互失败抛 typed error（答案行 `[ProcessErrorOp]`）。
 processOpHIOWithHost : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (i ->{ProcessErrorOp} a) ->{ProcessErrorOp} a
 processOpHIOWithHost i op k =
   case op of
@@ -116,56 +125,58 @@ processOpHIOWithHost i op k =
     SelfExit c => k (runHost (@vuna@prim_eff_exit_process_host c))
     ChildRunIn dir args =>
       let
-        c = hostSync (@vuna@host@tryRunIn dir args)
-        ok = procStatusAfterInt c
-      in if ok /= 0 then processFail (processErrorOfCode "runIn ${dir}" ok) else k c
+        step = processHostStep "runIn ${dir}" (hostSync (hostRunInOutcome dir args))
+      in case step of
+        ProcessHostStepOk v => k v
+        ProcessHostStepFail e => processFail e
     ChildSpawn args =>
       let
-        h = hostSync (@vuna@prim_eff_spawn args)
-        ok = procStatusAfterInt h
-      in if ok /= 0 then processFail (processErrorOfCode "spawn" ok) else k h
+        step = processHostStep "spawn" (hostSync (hostSpawnOutcome args))
+      in case step of
+        ProcessHostStepOk v => k v
+        ProcessHostStepFail e => processFail e
     ChildWait h =>
       let
-        c = hostSync (@vuna@prim_eff_wait h)
-        ok = procStatusAfterInt c
-      in if ok /= 0 then processFail (processErrorOfCode "wait" ok) else k c
+        step = processHostStep "wait" (hostSync (hostWaitOutcome h))
+      in case step of
+        ProcessHostStepOk v => k v
+        ProcessHostStepFail e => processFail e
     ChildSpawnPiped args =>
       let
-        h = hostSync (@vuna@prim_eff_spawnPiped args)
-        ok = procStatusAfterInt h
-      in if ok /= 0 then processFail (processErrorOfCode "spawnPiped" ok) else k h
+        step = processHostStep "spawnPiped" (hostSync (hostSpawnPipedOutcome args))
+      in case step of
+        ProcessHostStepOk v => k v
+        ProcessHostStepFail e => processFail e
     ChildSpawnPty cols rows args =>
       let
-        h = hostSync (@vuna@prim_eff_spawnPty cols rows args)
-        ok = procStatusAfterInt h
-      in if ok /= 0 then processFail (processErrorOfCode "spawnPty" ok) else k h
+        step = processHostStep "spawnPty" (hostSync (hostSpawnPtyOutcome cols rows args))
+      in case step of
+        ProcessHostStepOk v => k v
+        ProcessHostStepFail e => processFail e
     ChildWrite h s =>
       let
-        n = hostSync (@vuna@prim_eff_childWrite h s)
-        ok = procStatusAfterInt n
-      in if ok /= 0 then processFail (processErrorOfCode "write" ok) else k n
+        step = processHostStep "write" (hostSync (hostChildWriteOutcome h s))
+      in case step of
+        ProcessHostStepOk v => k v
+        ProcessHostStepFail e => processFail e
     ChildRead h n t =>
       let
-        s = hostSync (@vuna@prim_eff_childRead h (natToInt n) t)
-        ok = procStatusAfterString s
-      in if ok == 1 then
-          k ChildEof
-        else if ok == 2 then
-          k ChildTimeout
-        else if ok /= 0 then
-          processFail (processErrorOfCode "read" ok)
-        else
-          k (ChildData s)
+        step = processHostStep "read" (hostSync (hostChildReadOutcome h (natToInt n) t))
+      in case step of
+        ProcessHostStepOk hr => k (childReadOfHost hr)
+        ProcessHostStepFail e => processFail e
     ChildClose h =>
       let
-        n = hostSync (@vuna@prim_eff_childClose h)
-        ok = procStatusAfterInt n
-      in if ok /= 0 then processFail (processErrorOfCode "close" ok) else k n
+        step = processHostStep "close" (hostSync (hostChildCloseOutcome h))
+      in case step of
+        ProcessHostStepOk v => k v
+        ProcessHostStepFail e => processFail e
     ChildResize h cols rows =>
       let
-        n = hostSync (@vuna@prim_eff_childResize h cols rows)
-        ok = procStatusAfterInt n
-      in if ok /= 0 then processFail (processErrorOfCode "resize" ok) else k n
+        step = processHostStep "resize" (hostSync (hostChildResizeOutcome h cols rows))
+      in case step of
+        ProcessHostStepOk v => k v
+        ProcessHostStepFail e => processFail e
 
 processHostRetErr : {a : Type} -> a -> ( () ->{ProcessErrorOp} a )
 processHostRetErr a = pure a

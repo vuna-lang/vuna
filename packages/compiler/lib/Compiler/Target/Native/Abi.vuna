@@ -260,7 +260,8 @@ nativeGcForceMajorLabel = "rt_gc_force_major"
 -- ---------------------------------------------------------------
 -- 宿主状态与 scratch（单线程进程级 `.bss`）
 -- ---------------------------------------------------------------
--- | 宿主状态槽（fs / process 的 `try*` 写这里，`@vuna@prim_eff_hostStatus` 读）。
+-- | 宿主状态槽（过渡期：内部 `try*` 原语写这里，`host_outcome_*` stub 在同一次调用内读走；
+--   Base 不再直接访问，清除见 TODO.md）。
 export nativeHostStatusLabel : String
 nativeHostStatusLabel = "rt_host_status"
 
