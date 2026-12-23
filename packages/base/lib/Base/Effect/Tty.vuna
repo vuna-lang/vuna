@@ -20,6 +20,3 @@ ttyDefault comp =
       in c v
   }
 
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
-export runTtyHost : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
-runTtyHost = ttyDefault

@@ -2,22 +2,17 @@
 -- `performEffect` / `handleEffect` 库级原语。
 --
 -- 表示：行是 Type-1 数据，只存**效应标签**（`Type`），本身是擦除索引；行条目是
--- `EffLabel f`（默认实例，`f : Type -> Type`，以结果类型为索引）或
--- `EffTagged f "tag"`（显式实例 tag），运行时按 key 找到已安装的 handler。
--- 两者共享同一套行代数与运行时派发；不合并成单个构造子是因为语言类型层没有
--- 可选类型参数，`EffLabel` 必须保持一元以承载 `{effect}` 展开与显式底层写法。
--- `mask @tag <action>`（编译器行减法）只在类型层删去该条目，不改变运行时表示；
--- 同一 `(f, tag)` 的嵌套重复安装由精化器报 `TC_DuplicateEffectInstance`。
+-- `EffLabel f`（`f : Type -> Type`，以结果类型为索引），运行时按 key 找到已安装的
+-- handler。
 -- `() ->{ | r} a` 是零参效应函数，与多参箭头共享 `TPi Unit` 表示；IR 中动作值就是
 -- thunk λ（无数据包装），Unit 形参只作延迟求值边界。
 -- 续延由 native 直接效应运行时（堆 handler 帧 + 临时 fiber）提供，语义是**一次性**：
 -- resume 两次由运行时拒绝。native 后端只保留 direct lowering；无法静态证明支持的
 -- handler 形状在编译期拒绝。
 --
--- 用户面只有 `perform` / `handle` / `with` / `handler` / `mask` 与 `effect` 声明；
+-- 用户面只有 `handle` / `handler` / `with` 与 `effect` 声明；
 -- 本模块的包装原语是编译器降级与 Base 效应模块的信任边界，全部落到同一个
--- `prim_effectHandleIdAction` / `prim_effectPerformId`：默认与带 tag 的 `perform` /
--- `handle`、。`key`/`keyId` 是运行时
+-- `prim_effectHandleIdAction` / `prim_effectPerformId`。`key`/`keyId` 是运行时
 -- 派发路由（`keyId` 由 lowering 把字面量 `effectId key` 折成常量），`sig` 是类型层
 -- 结果索引族的擦除包装（`sigOf sig`），`keyId` / `sig` 是实现细节。
 
@@ -40,10 +35,6 @@ import Base.Class.Ord
 -- 内建 `runMain`（Prelude 隐藏入口，Base/入口共用）。
 -- ---------------------------------------------------------------
 
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点仍要求这些旧契约名存在；实例 tag 机制已删除，
--- 下面仅为旧锚点导出的占位，下一版锚点后删除。
-export data EffTagged : (Type -> Type) -> String -> Type where
-
 -- | 效应签名包装：把家族 `Type -> Type` 包成可作擦除量传递的值。
 export data EffSig : Type 1 where
   -- | 包住结果索引族 `Type -> Type`。
@@ -62,19 +53,11 @@ sigOf (MkSig f) = f
 export performEffect : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> (o : sigOf sig i) ->{ | EffLabel (sigOf sig) :: r} i
 performEffect key keyId sig o = prim_effectPerformId key keyId o
 
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名占位（tag 机制已删除）。
-export performEffectTagged : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> (o : sigOf sig i) ->{ | EffLabel (sigOf sig) :: r} i
-performEffectTagged = performEffect
-
 -- | 库级类型化 `handle` 原语（默认实例）：`ret` / `opH` / 续延共享残余行 `r`，handler
 -- 子句自身可以执行残余行里的效应；结果行删除 `EffLabel (sigOf sig)`。
 export handleEffect : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
 handleEffect key keyId sig comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp
-
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名占位（tag 机制已删除）。
-export handleEffectTagged : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
-handleEffectTagged = handleEffect
 
 -- ---------------------------------------------------------------
 -- 一次性续延辅助
