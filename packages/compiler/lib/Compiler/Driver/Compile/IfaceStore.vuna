@@ -89,21 +89,21 @@ export elabUnitPathOf : String -> ClosureMod -> String
 elabUnitPathOf dir m = "${dir}/${modulePathOf m.cmName}.elab"
 
 -- 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
-elabUnitBaseDirAction : {r : Row} -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env | r} String
+elabUnitBaseDirAction : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} String
 elabUnitBaseDirAction ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirAction (rootPkgDir root)
     Nothing => pkgStateDirAction (contextDir ctx)
 
 -- | 精化单元目录（读路径，不创建）。
-export elabUnitDirAction : {r : Row} -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env | r} String
+export elabUnitDirAction : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} String
 elabUnitDirAction ctx m =
   let
     state = elabUnitBaseDirAction ctx m
   in (pkgElabDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 精化单元文件（读路径，不创建）。
-export elabUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env | r} String
+export elabUnitPathEff : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} String
 elabUnitPathEff ctx m =
   let
     dir = elabUnitDirAction ctx m
@@ -113,7 +113,7 @@ elabUnitPathEff ctx m =
 --
 -- 状态根按**模块所属包**的目录解析（`rootOfName m.cmPkg`）：普通包写本包模块时与
 -- `contextDir` 相同；无 manifest 的单文件把依赖包（base）的接口写回它自己的包状态。
-export ownElabUnitPathEff : {r : Row} -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env | r} String
+export ownElabUnitPathEff : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} String
 ownElabUnitPathEff ctx m =
   let
     state =
@@ -131,7 +131,7 @@ ownElabUnitPathEff ctx m =
 -- 读
 -- ---------------------------------------------------------------
 -- | 只读帧头并判断「是否是当前输入 + 当前编译器的产物」。不做载荷解码。
-export elabUnitHeaderMatchesEff : {r : Row} -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env | r} Bool
+export elabUnitHeaderMatchesEff : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} Bool
 elabUnitHeaderMatchesEff ctx m =
   let
     path = elabUnitPathEff ctx m
@@ -153,7 +153,7 @@ elabUnitHeaderMatchesEff ctx m =
       )
 
 -- | 当前编译器的帧 tag（身份摘要进 tag；见 `elabUnitTagOf`）。
-currentElabUnitTagEff : {r : Row} ->{EffFs.fs, EffEnv.env | r} String
+currentElabUnitTagEff : () ->{EffFs.fs, EffEnv.env} String
 currentElabUnitTagEff =
   let
     identity = cacheTagEff
@@ -180,7 +180,7 @@ decodeElabUnitOfMod tag m raw =
 -- | 按固定路径读一个精化单元；帧头不匹配 / 缺失 / 损坏都当没有。
 --
 -- 同时返回载荷原始字节数（用于会话 memo 的字节账；没有载荷时为 0）。
-readElabUnitWithSizeEff : {r : Row} -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env | r} (Maybe ElabUnit, Int)
+readElabUnitWithSizeEff : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} (Maybe ElabUnit, Int)
 readElabUnitWithSizeEff ctx m =
   let
     path = elabUnitPathEff ctx m
@@ -200,7 +200,7 @@ readElabUnitWithSizeEff ctx m =
             pure (Nothing, 0)
       )
 
-export readElabUnitOfModEff : {r : Row} -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env | r} (Maybe ElabUnit)
+export readElabUnitOfModEff : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} (Maybe ElabUnit)
 readElabUnitOfModEff ctx m =
   let
     pair = readElabUnitWithSizeEff ctx m
@@ -208,7 +208,7 @@ readElabUnitOfModEff ctx m =
 
 -- | 会话 memo 命中优先；未命中才付帧头 / 载荷 I/O，成功解码后入表。
 -- `cache.memo.hit/miss` 只统计「省掉 / 付出一次解码」的路径，因此 miss 隐含实际解码。
-export readElabUnitMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env, MutOp | r} (Maybe ElabUnit)
+export readElabUnitMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} (Maybe ElabUnit)
 readElabUnitMemoEff memo ctx m =
   let
     active = memoActiveEff memo
@@ -237,7 +237,7 @@ readElabUnitMemoEff memo ctx m =
                   in (Just unit)
 
 -- | memo 优先的帧头判定：命中即说明这份输入 + 当前编译器已经解码过。
-export elabUnitHeaderMatchesMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env, MutOp | r} Bool
+export elabUnitHeaderMatchesMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} Bool
 elabUnitHeaderMatchesMemoEff memo ctx m =
   let
     active = memoActiveEff memo
@@ -249,7 +249,7 @@ elabUnitHeaderMatchesMemoEff memo ctx m =
       in if hit then True else elabUnitHeaderMatchesEff ctx m
 
 -- 逐模块读；缺失项跳过（本包干净模块是纯优化，缺一个不影响其余模块）。
-export readElabUnitListPartialEff : {r : Row} -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env | r} (List ElabUnit)
+export readElabUnitListPartialEff : PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env} (List ElabUnit)
 readElabUnitListPartialEff ctx mods =
   case topoLayers modNameOf modImportsOf mods of
     ErrC _ => readElabUnitListPartialSeq ctx mods
@@ -263,7 +263,7 @@ readElabUnitListPartialEff ctx mods =
       in (collectPlanned mods hits)
 
 -- 先读头判命中，命中后再读载荷；脏模块不付载荷 I/O。
-export readPlannedElabUnit : {r : Row} -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env | r} (String, Maybe ElabUnit)
+export readPlannedElabUnit : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} (String, Maybe ElabUnit)
 readPlannedElabUnit ctx m =
   let
     ok = elabUnitHeaderMatchesEff ctx m
@@ -274,7 +274,7 @@ readPlannedElabUnit ctx m =
     else
       pure (m.cmName, Nothing)
 
-export readElabUnitListPartialSeq : {r : Row} -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env | r} (List ElabUnit)
+export readElabUnitListPartialSeq : PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env} (List ElabUnit)
 readElabUnitListPartialSeq ctx [] = pure []
 readElabUnitListPartialSeq ctx (m :: rest) =
   let
@@ -313,14 +313,14 @@ lookupPlanned name ((n, st) :: rest) = if n == name then st else lookupPlanned n
 
 -- 依赖面：all-or-nothing。先只读头；缺一个 / 不匹配就整批回退，不读任何载荷。
 
-elabUnitHeadersOkEff : {r : Row} -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env | r} Bool
+elabUnitHeadersOkEff : PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env} Bool
 elabUnitHeadersOkEff ctx [] = pure True
 elabUnitHeadersOkEff ctx (m :: rest) =
   let
     ok = elabUnitHeaderMatchesEff ctx m
   in if ok then elabUnitHeadersOkEff ctx rest else False
 
-readAllElabUnitsEff : {r : Row} -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env | r} (Maybe (List ElabUnit))
+readAllElabUnitsEff : PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env} (Maybe (List ElabUnit))
 readAllElabUnitsEff ctx [] = pure (Just [])
 readAllElabUnitsEff ctx (m :: rest) =
   let
@@ -343,7 +343,7 @@ readAllElabUnitsEff ctx (m :: rest) =
                 Just ys => Just (x :: ys)
             )
 
-export readElabUnitListInEff : {r : Row} -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env | r} (Maybe (List ElabUnit))
+export readElabUnitListInEff : PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env} (Maybe (List ElabUnit))
 readElabUnitListInEff ctx mods =
   let
     ok = elabUnitHeadersOkEff ctx mods
@@ -354,7 +354,7 @@ readElabUnitListInEff ctx mods =
 -- ---------------------------------------------------------------
 
 -- | 带会话 memo 的帧头判定：表内命中即视为可用。
-elabUnitHeadersOkMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp | r} Bool
+elabUnitHeadersOkMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} Bool
 elabUnitHeadersOkMemoEff memo ctx [] = pure True
 elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
   let
@@ -362,7 +362,7 @@ elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
   in if ok then elabUnitHeadersOkMemoEff memo ctx rest else False
 
 -- | 带会话 memo 的全量读取；未命中才解码。
-readAllElabUnitsMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp | r} (Maybe (List ElabUnit))
+readAllElabUnitsMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} (Maybe (List ElabUnit))
 readAllElabUnitsMemoEff memo ctx [] = pure (Just [])
 readAllElabUnitsMemoEff memo ctx (m :: rest) =
   let
@@ -387,7 +387,7 @@ readAllElabUnitsMemoEff memo ctx (m :: rest) =
 
 
 -- | 带会话 memo 的顺序部分读取（拓扑成环时用）。
-readElabUnitListPartialSeqMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp | r} (List ElabUnit)
+readElabUnitListPartialSeqMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} (List ElabUnit)
 readElabUnitListPartialSeqMemoEff memo ctx [] = pure []
 readElabUnitListPartialSeqMemoEff memo ctx (m :: rest) =
   let
@@ -403,7 +403,7 @@ readElabUnitListPartialSeqMemoEff memo ctx (m :: rest) =
 -- 写
 -- ---------------------------------------------------------------
 -- | 写一个模块的状态（同一路径重复写幂等；内容不变返回 0）。
-export writeElabUnitOfModEff : {r : Row} -> PackageContext -> ClosureMod -> ElabUnit ->{EffFs.fs, EffEnv.env | r} Int
+export writeElabUnitOfModEff : PackageContext -> ClosureMod -> ElabUnit ->{EffFs.fs, EffEnv.env} Int
 writeElabUnitOfModEff ctx m st =
   let
     path = ownElabUnitPathEff ctx m
@@ -414,7 +414,7 @@ writeElabUnitOfModEff ctx m st =
     in obsSpanEff "vuna.cache.write" "vuna.cache" (\_ => storeWriteIfChangedEff tag (elabUnitCodecOf m.cmAddr) path $ encElabUnit st2)
 
 -- 按模块名匹配闭包节点后逐模块写；只统计**内容变化**的写入。
-export writeElabUnits : {r : Row} -> PackageContext -> List ClosureMod -> List ElabUnit ->{EffFs.fs, EffEnv.env | r} Int
+export writeElabUnits : PackageContext -> List ClosureMod -> List ElabUnit ->{EffFs.fs, EffEnv.env} Int
 writeElabUnits ctx _ [] = pure 0
 writeElabUnits ctx mods (st :: rest) =
   case findClosureMod (euNameOf st) mods of
@@ -426,7 +426,7 @@ writeElabUnits ctx mods (st :: rest) =
       in (if bytes > 0 then n + 1 else n)
 
 -- | memo 变体：写前回读走同一张表；写成功后把合并了 defLocs 的单元覆盖入表。
-export writeElabUnitOfModMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> ClosureMod -> ElabUnit ->{EffFs.fs, EffEnv.env, MutOp | r} Int
+export writeElabUnitOfModMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod -> ElabUnit ->{EffFs.fs, EffEnv.env, MutOp} Int
 writeElabUnitOfModMemoEff memo ctx m st =
   let
     path = ownElabUnitPathEff ctx m
@@ -441,7 +441,7 @@ writeElabUnitOfModMemoEff memo ctx m st =
     in bytes
 
 -- | 带会话 memo 的批量写回。
-export writeElabUnitsMemoEff : {r : Row} -> MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{EffFs.fs, EffEnv.env, MutOp | r} Int
+export writeElabUnitsMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{EffFs.fs, EffEnv.env, MutOp} Int
 writeElabUnitsMemoEff memo ctx _ [] = pure 0
 writeElabUnitsMemoEff memo ctx mods (st :: rest) =
   case findClosureMod (euNameOf st) mods of

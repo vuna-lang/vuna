@@ -22,7 +22,7 @@ import Base.Class.Eq
 import Test.Host
 
 -- | 真实宿主解释器：行里需要有 console / fs / process / env / clock 的命名实例。
-export runHostReal : (i : Type) -> TestHostOp i ->{EffConsole.console, EffFs.fs, EffProcess.process, EffEnv.env, EffClock.clock | r} i
+export runHostReal : (i : Type) -> TestHostOp i ->{EffConsole.console, EffFs.fs, EffProcess.process, EffEnv.env, EffClock.clock} i
 runHostReal i op = hostRealOp i op (\v => pure v)
 
 -- | 内部：真实解释器的 op 解释；answer 由调用方给定（`runHostReal` 用恒等）。
@@ -85,7 +85,7 @@ hostRealOp i op k =
       in k args
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
-runCaptured : ProcRequest ->{EffFs.fs, EffProcess.process | r} ProcResult
+runCaptured : ProcRequest ->{EffFs.fs, EffProcess.process} ProcResult
 runCaptured req =
   let
     outPath = "${req.procOutDir}/stdout"
@@ -119,7 +119,7 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
 setStdin path argv = argv
 
 -- | 内部：读文件；不存在给空串。
-readMaybeFile : String ->{EffFs.fs | r} String
+readMaybeFile : String ->{EffFs.fs} String
 readMaybeFile path =
   let
     exists = fsFileExists path

@@ -45,7 +45,7 @@ export record CheckedPackage(..) where
 
 -- 与 dtCheck 同一条精化路径，但把 DtProgram / 模块表 / 入口声明一并返回
 -- （检查缓存写接口摘要用）。库包额外按导出面豁免未使用定义告警。
-export dtCheckTargetParts : {r : Row} -> PackageContext -> CheckTarget ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic, CheckedPackage))
+export dtCheckTargetParts : PackageContext -> CheckTarget ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetParts ctx target =
   let
     r =
@@ -91,7 +91,7 @@ dtCheckPartsWithProgram _pkg builtin loaded =
 --
 -- 未使用定义的豁免口径：入口包与库包同一条规则——`[export].modules` 的导出面不是
 -- 「未使用」；入口包里同样会声明导出模块（可执行包也可以导出库模块）。
-export dtCheckEntryParts : {r : Row} -> PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic, CheckedPackage))
+export dtCheckEntryParts : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic, CheckedPackage))
 dtCheckEntryParts ctx entry =
   let
     loadedR = dtLoadParts ctx (TargetEntry entry)
@@ -124,7 +124,7 @@ dtCheckEntryParts ctx entry =
       )
 
 -- | 入口文件检查。
-export dtCheck : {r : Row} -> PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic))
+export dtCheck : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic))
 dtCheck ctx entry =
   let
     parts = dtCheckEntryParts ctx entry
@@ -145,7 +145,7 @@ export data FileCheckMode(..) : Type where
   FcmModule : FileCheckMode
 
 -- | 单文件 check 的唯一分派判定（CLI、suite、会话共用）。
-export dtFileCheckModeOfPath : {r : Row} -> PackageContext -> String ->{EffFs.fs, EffEnv.env | r} (Check FileCheckMode)
+export dtFileCheckModeOfPath : PackageContext -> String ->{EffFs.fs, EffEnv.env} (Check FileCheckMode)
 dtFileCheckModeOfPath ctx path =
   let
     absolute = absolutePath path
@@ -159,7 +159,7 @@ dtFileCheckModeOfPath ctx path =
           AnonymousModule => pure (OkC FcmEntry)
 
 -- | 按库模块检查单个文件（调用方已确认是路径推导出的具名模块）。
-export dtCheckModuleFile : {r : Row} -> PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic))
+export dtCheckModuleFile : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic))
 dtCheckModuleFile ctx path =
   let
     absolute = absolutePath path
@@ -173,10 +173,10 @@ dtCheckModuleFile ctx path =
 
 -- LSP：把内存里的源码按路径身份当匿名入口或具名库模块加载并精化。
 -- 返回空 warning 列表；错误串仍是带 `<label>:line:col` 的稳定诊断，LSP 自行解析。
-export dtCheckSource : {r : Row} -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic))
+export dtCheckSource : PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic))
 dtCheckSource ctx label source = dtCheckSourceMode PmTool ctx label source
 
-dtCheckSourceMode : ParseMode -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic))
+dtCheckSourceMode : ParseMode -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic))
 dtCheckSourceMode mode ctx label source =
   let
     checked = dtCheckSourceChecked mode ctx label source
@@ -423,18 +423,18 @@ dtFinishScoped depCps cleanCps prog cache =
 --   3. termAux 预处理 / 起始 Ec / 摘要产物都可经 `cache` 复用；`needPackage` =
 --      调用方是否需要整包 CheckedPackage（只做诊断时跳过整包组装 + 整包 codegen 检查）。
 -- 返回 `Nothing` 表示「本路径不适用」（调用方回退全量，诊断必须仍正确）。
-export dtCheckSourceIncremental : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Bool ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+export dtCheckSourceIncremental : ParseMode -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Bool ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckSourceIncremental mode ctx label source depIfaces cleanIfaces cache needPackage =
   dtCheckSourceIncrementalWith mode ctx label source depIfaces cleanIfaces cache needPackage Nothing
 
 -- | 入口语义的单文件增量 check（无 `module` 头的文件）：在增量结果尾部补上
 -- 未使用定义告警（同一判定，只保留该文件上的条目）。库模块文件走
 -- `dtCheckSourceIncremental`：导出面未知，报未使用会把导出函数全误报。
-export dtCheckEntrySourceIncremental : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+export dtCheckEntrySourceIncremental : ParseMode -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckEntrySourceIncremental mode ctx label source depIfaces cleanIfaces cache =
   dtCheckSourceIncrementalWith mode ctx label source depIfaces cleanIfaces cache False (Just label)
 
-dtCheckSourceIncrementalWith : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Bool -> Maybe String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
+dtCheckSourceIncrementalWith : ParseMode -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache -> Bool -> Maybe String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache))
 dtCheckSourceIncrementalWith mode ctx label source depIfaces cleanIfaces cache needPackage unusedFile =
   let
     pkgName = contextPackageName ctx
@@ -467,7 +467,7 @@ dtCheckSourceIncrementalWith mode ctx label source depIfaces cleanIfaces cache n
 -- 路径（依赖包接口 + 干净同包模块预置），但只做容错精化并取 goals，不跑 codegen 检查。
 -- 返回 `False` = 本路径不适用（闭包外依赖缺接口），调用方回退整包从源码加载。
 -- | 洞 / 局部 binder 查询的增量入口：依赖接口与干净同包模块预置，只精化当前 buffer。
-export dtElabSourceIncremental : {r : Row} -> PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (Bool, DtElabInfo, Maybe AuxCache))
+export dtElabSourceIncremental : PackageContext -> String -> String -> List ElabUnit -> List ElabUnit -> Maybe AuxCache ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (Bool, DtElabInfo, Maybe AuxCache))
 dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
   let
     pkgName = contextPackageName ctx
@@ -499,7 +499,7 @@ dtElabSourceIncremental ctx label source depIfaces cleanIfaces cache =
 
 -- 全量 checked（无 iface / 安全阀回退时用）：与 `dtCheckSource` 同一条加载/精化路径，
 -- 但保留 CheckedPackage（LSP 冷启动写回单模块接口用）。
-export dtCheckSourceChecked : {r : Row} -> ParseMode -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic, CheckedPackage))
+export dtCheckSourceChecked : ParseMode -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic, CheckedPackage))
 dtCheckSourceChecked mode ctx label source =
   let
     projectR = loadModuleSourceWithPreloaded mode ctx label source []
@@ -510,7 +510,7 @@ dtCheckSourceChecked mode ctx label source =
           _ = obsMarkEff "vuna.resolve"
         in dtCheckPartsWithProgram (contextPackageName ctx) [] (\_ => pure (resolveProjectWith (contextRelease ctx) project))
 
-export dtCheckTargetIncrementalParts : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic, CheckedPackage))
+export dtCheckTargetIncrementalParts : PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
   let
     partsR = dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces
@@ -529,7 +529,7 @@ dtCheckTargetIncrementalParts ctx target depIfaces cleanIfaces =
               OkC checked => OkC (addUnusedWarnsPair ctx (checked.checkedWarnings, checked))
       )
 
-export dtCheckTargetWithIfacesParts : {r : Row} -> PackageContext -> CheckTarget -> List ElabUnit ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic, CheckedPackage))
+export dtCheckTargetWithIfacesParts : PackageContext -> CheckTarget -> List ElabUnit ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic, CheckedPackage))
 dtCheckTargetWithIfacesParts ctx target ifaces =
   let
     partsR = dtLoadTargetPartsWithIfaces ctx target ifaces
@@ -562,7 +562,7 @@ addUnusedWarns ctx r = Compiler.Common.Check.bind r (\p => OkC (addUnusedWarnsPa
 -- 跳过），不再重跑整程序。签名 / data / class / 实例头阶段的错误仍是硬错误。
 -- 成功路径仍由 `dtCheck` 负责（含 codegen）；本函数只在首次失败时使用。
 -- | 诊断/告警实现：dtCheckRecovering（详见 diagnostics.md）。
-export dtCheckRecovering : {r : Row} -> PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic))
+export dtCheckRecovering : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic))
 dtCheckRecovering ctx entry =
   let
     declsR = dtLoad ctx entry
@@ -573,7 +573,7 @@ dtCheckRecovering ctx entry =
       )
 
 -- | 库包（[export].modules）的恢复式检查：加载模块后对汇总声明做单遍逐定义恢复。
-export dtCheckLibraryRecovering : {r : Row} -> PackageContext -> List String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check (List Diagnostic))
+export dtCheckLibraryRecovering : PackageContext -> List String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Diagnostic))
 dtCheckLibraryRecovering ctx names =
   let
     partsR = dtLoadParts ctx (TargetModules names)

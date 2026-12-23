@@ -135,11 +135,11 @@ fsRemaining buf pos =
 --   直接按下标切出，所以消费 N 个块只需 N*chunk/窗口 次宿主读而不是 N 次；缓冲有界。
 --   状态是 `(path, 已读偏移, chunk, 缓冲, 缓冲内下标)` 纯数据，消费方用
 --   `Cursor.takeC` / `Cursor.foldC` 按上界收口。
-export fsFileCursor : String -> Int ->{fs | r} (Cursor (EffLabel fs :: r) (String, Int, Int, String, Int) String)
+export fsFileCursor : String -> Int ->{fs} (Cursor [EffLabel fs] (String, Int, Int, String, Int) String)
 fsFileCursor path chunk =
   pure (cursorOfState (path, 0, if chunk <= 0 then 65536 else chunk, "", 0) fsChunkStep)
 
-fsChunkStep : (String, Int, Int, String, Int) ->{fs | r} (Maybe String, (String, Int, Int, String, Int))
+fsChunkStep : (String, Int, Int, String, Int) ->{fs} (Maybe String, (String, Int, Int, String, Int))
 fsChunkStep (st@(path, off, chunk, buf, pos)) =
   let
     left = fsRemaining buf pos

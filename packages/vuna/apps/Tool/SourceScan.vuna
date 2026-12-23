@@ -27,19 +27,19 @@ skipGenerated name = skipDirIn SRGenerated name
 -- | 递归收集目录下所有 `.vuna` 文件（跳过 `.git`、`.gitignore` 命中项与 `skipGenerated`
 -- 命中的目录；目录不存在返回空列表）。根目录先 lexical 归一：尾 `/`、`./`、`a/../b`
 -- 都不会让遍历拼出 `//` 或重复路径。
-export collectVunaFiles : {r : Row} -> String ->{EffFs.fs | r} (List String)
+export collectVunaFiles : String ->{EffFs.fs} (List String)
 collectVunaFiles dir =
   collectFilesEff skipGenerated (\name => endsWith ".vuna" name) (normalizePath dir)
 
 -- | `elab` 目录扫描：同 `collectVunaFiles`，再剪掉含 `case.toml` 的夹具子树（夹具大量故意非法）。
-export collectElabVunaFiles : {r : Row} -> String ->{EffFs.fs | r} (List String)
+export collectElabVunaFiles : String ->{EffFs.fs} (List String)
 collectElabVunaFiles dir =
   let
     root = normalizePath dir
     files = collectVunaFiles root
   in filterCaseFixtures root files []
 
-filterCaseFixtures : {r : Row} -> String -> List String -> List String ->{EffFs.fs | r} (List String)
+filterCaseFixtures : String -> List String -> List String ->{EffFs.fs} (List String)
 filterCaseFixtures _ [] acc = pure (reverse acc)
 filterCaseFixtures root (file :: rest) acc =
   let inCase = hasCaseAncestor root (parentOfPath file) 4096
@@ -48,7 +48,7 @@ filterCaseFixtures root (file :: rest) acc =
     else
       filterCaseFixtures root rest (file :: acc)
 
-hasCaseAncestor : {r : Row} -> String -> String -> Int ->{EffFs.fs | r} Bool
+hasCaseAncestor : String -> String -> Int ->{EffFs.fs} Bool
 hasCaseAncestor root dir fuel =
   if fuel <= 0 then
     pure False
@@ -62,11 +62,11 @@ hasCaseAncestor root dir fuel =
 
 -- | 递归收集目录下所有非隐藏项（文件与目录，同样跳过 `.gitignore` 命中项与
 -- `skipGenerated`）；用于不按后缀筛选的通用遍历。目录不存在返回空列表。
-export collectSourceFiles : {r : Row} -> String ->{EffFs.fs | r} (List String)
+export collectSourceFiles : String ->{EffFs.fs} (List String)
 collectSourceFiles dir = collectFilesEff skipGenerated (\_ => True) (normalizePath dir)
 
 -- | 读源文件；磁盘不存在时返回 `Nothing`（内建模块没有源码）。
-export readSourceOf : {r : Row} -> String -> String ->{EffFs.fs | r} (Maybe String)
+export readSourceOf : String -> String ->{EffFs.fs} (Maybe String)
 readSourceOf _pkgName path =
   let
     exists = fsFileExists path
@@ -78,7 +78,7 @@ readSourceOf _pkgName path =
       pure Nothing
 
 -- | 源文件字节数（磁盘不存在时为 0）。
-export sourceSizeOf : {r : Row} -> String -> String ->{EffFs.fs | r} Int
+export sourceSizeOf : String -> String ->{EffFs.fs} Int
 sourceSizeOf _pkgName path =
   let
     exists = fsFileExists path
@@ -94,14 +94,14 @@ sourceSizeOf _pkgName path =
       pure 0
 
 -- | 安全的目录判定：不存在返回 `False`，而不是抛异常（`fsIsDirectory` 的前置守卫）。
-export pathExistsDir : {r : Row} -> String ->{EffFs.fs | r} Bool
+export pathExistsDir : String ->{EffFs.fs} Bool
 pathExistsDir path =
   let
     exists = pathExistsFile path
   in if exists then fsIsDirectory path else False
 
 -- | 路径存在性判定（文件或目录均可）。
-export pathExistsFile : {r : Row} -> String ->{EffFs.fs | r} Bool
+export pathExistsFile : String ->{EffFs.fs} Bool
 pathExistsFile path = fsFileExists path
 
 -- ---------------------------------------------------------------
@@ -124,7 +124,7 @@ exampleDirs =
 
 -- | 在包 suite 的 cases（及 cwd 下的 `cases`）找第一个包含该码的
 -- `.diag.json`；返回路径按 `cases/...` 归一，`explain` / `gen-errors` 输出不随仓库布局变化。
-export exampleOf : {r : Row} -> String ->{EffFs.fs | r} (Maybe String)
+export exampleOf : String ->{EffFs.fs} (Maybe String)
 exampleOf code =
   let
     found = firstDiagExample exampleDirs code
@@ -133,7 +133,7 @@ exampleOf code =
 -- | 全部码 → 示例路径：按 [exampleOf] 的目录与条目顺序**单遍**遍历 cases，每个
 -- `.diag.json` 只读一次；同一个码取第一次出现的文件（与逐个码查找的结果一致）。
 -- 路径同样按 `cases/...` 归一；`gen-errors` 用它替代逐码扫描。
-export exampleIndex : {r : Row} ->{EffFs.fs | r} (List (String, String))
+export exampleIndex : () ->{EffFs.fs} (List (String, String))
 exampleIndex =
   let
     pairs = examplePairsOf exampleDirs
@@ -144,7 +144,7 @@ exampleRelOf : (String, String) -> (String, String)
 exampleRelOf pair = (firstOf pair, caseRelPath (secondOf pair))
 
 -- | 内部：按目录顺序展开成 `(码, 路径)`（目录内保持 `fsReadDir` 顺序）。
-examplePairsOf : {r : Row} -> List String ->{EffFs.fs | r} (List (String, String))
+examplePairsOf : List String ->{EffFs.fs} (List (String, String))
 examplePairsOf [] = pure []
 examplePairsOf (dir :: rest) =
   let
@@ -153,7 +153,7 @@ examplePairsOf (dir :: rest) =
   in (append here more)
 
 -- | 内部：一个目录下所有 `.diag.json` 的 `(码, 路径)`；目录缺失或预算耗尽给空表。
-diagPairsOf : {r : Row} -> Int -> String ->{EffFs.fs | r} (List (String, String))
+diagPairsOf : Int -> String ->{EffFs.fs} (List (String, String))
 diagPairsOf fuel dir =
   if fuel <= 0 then
     pure []
@@ -168,7 +168,7 @@ diagPairsOf fuel dir =
         in diagPairsOfNames (fuel - 1) dir names
 
 -- | 内部：按 `fsReadDir` 顺序展开条目。
-diagPairsOfNames : {r : Row} -> Int -> String -> List String ->{EffFs.fs | r} (List (String, String))
+diagPairsOfNames : Int -> String -> List String ->{EffFs.fs} (List (String, String))
 diagPairsOfNames _ _ [] = pure []
 diagPairsOfNames fuel dir (name :: rest) =
   let
@@ -177,7 +177,7 @@ diagPairsOfNames fuel dir (name :: rest) =
   in (append here more)
 
 -- | 内部：单个条目——子目录递归，`.diag.json` 读一次并取出其中所有码。
-diagPairsOfEntry : {r : Row} -> Int -> String -> String ->{EffFs.fs | r} (List (String, String))
+diagPairsOfEntry : Int -> String -> String ->{EffFs.fs} (List (String, String))
 diagPairsOfEntry fuel dir name =
   if name == "." || name == ".." || name == ".git" || name == ".local" then
     pure []
@@ -228,7 +228,7 @@ firstWinsGo ((code, path) :: rest) seen =
     (code, path) :: firstWinsGo rest (code :: seen)
 
 -- | 内部：按顺序找第一个命中的目录。
-firstDiagExample : {r : Row} -> List String -> String ->{EffFs.fs | r} (Maybe String)
+firstDiagExample : List String -> String ->{EffFs.fs} (Maybe String)
 firstDiagExample [] code = pure Nothing
 firstDiagExample (dir :: rest) code =
   let
@@ -251,7 +251,7 @@ caseRelPath path =
       [] => path
 
 -- | 内部：带 fuel 的递归搜索；每个条目按字典序展开，先命中的先返回。
-findDiagExample : {r : Row} -> Int -> String -> String ->{EffFs.fs | r} (Maybe String)
+findDiagExample : Int -> String -> String ->{EffFs.fs} (Maybe String)
 findDiagExample fuel dir code =
   if fuel <= 0 then
     pure Nothing
@@ -267,7 +267,7 @@ findDiagExample fuel dir code =
 
 -- | 内部：`findDiagExample` 的单条目步进——目录递归，`.diag.json` 文件按文本里的
 -- `"code":"<码>"` 匹配。
-oneEntry : {r : Row} -> Int -> String -> String -> String ->{EffFs.fs | r} (Maybe String)
+oneEntry : Int -> String -> String -> String ->{EffFs.fs} (Maybe String)
 oneEntry fuel dir code name =
   if name == "." || name == ".." || name == ".git" || name == ".local" then
     pure Nothing
