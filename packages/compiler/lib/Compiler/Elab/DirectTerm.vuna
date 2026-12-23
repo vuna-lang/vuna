@@ -1,0 +1,508 @@
+-- | direct-style 体的类型后 Core 展开：把精化阶段留下的动作洞提升成顺序 bind / thunk。
+--
+-- 精化直接按结果类型检查 direct-style 体；严格位置的效应子表达式不再先做 AST 重写，
+-- 而是由 `checkEFuel` / `inferEFuel` 接受为动作并留下 `directHoleTerm action` 占位。
+-- 本模块在 Core 项上把这些占位按求值顺序提升为 `() ->{r} a` 动作 thunk，只读 Core.Term。
+
+import Base
+import Compiler.Common.Loc
+import Compiler.Core.Term
+
+export directHoleTag : String
+directHoleTag = "@vuna@direct@hole"
+
+export directHoleTerm : Term -> Term
+directHoleTerm action = TApp (TGlobal directHoleTag) action RigOmega spanEmpty
+
+directVarPrefix : String
+directVarPrefix = "@vuna@direct@db@"
+
+freshVarName : Int -> String
+freshVarName n = directVarPrefix ++ strFromInt n
+
+isDirectVarName : String -> Bool
+isDirectVarName s = startsWith directVarPrefix s
+
+record DStep where
+  dsTerm : Term
+  dsAction : Bool
+  dsNext : Int
+
+record DList where
+  dlTerms : List Term
+  dlActions : List (Term, String)
+  dlNext : Int
+
+record DAlt where
+  daName : String
+  daBinders : List Binder
+  daTerm : Term
+  daAction : Bool
+
+record DAlts where
+  dalAlts : List DAlt
+  dalNext : Int
+
+-- ---------------------------------------------------------------
+-- 绑定链构造
+-- ---------------------------------------------------------------
+
+pureThunkAt : Int -> Term -> Term
+pureThunkAt extra body =
+  TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty (shift 0 (extra + 1) body)
+
+-- | `extra` 是当前构造点相对原始 Core 上下文新增的 binder 数；`actions` 与 `resultTerm`
+-- 都在原始 Core 上下文里。返回在该上下文（`base + extra`）里的动作 thunk。
+wrapChain : Int -> List (Term, String) -> Term -> Bool -> Term
+wrapChain extra actions resultTerm resultAction =
+  case actions of
+    [] =>
+      if resultAction then
+        shift 0 extra resultTerm
+      else
+        pureThunkAt extra resultTerm
+    (e, binder) :: rest =>
+      let
+        restTerm = wrapChain (extra + 2) rest resultTerm resultAction
+        rhs = TLam binder RigOmega (lamSlotEmpty LamContinuation) spanEmpty restTerm
+        uVar = TVar "__effU" 0 spanEmpty
+        eShift = shift 0 (extra + 1) e
+      in TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty
+           (TApp (TApp rhs (TApp eShift uVar Rig1 spanEmpty) Rig1 spanEmpty) uVar Rig1 spanEmpty)
+
+-- ---------------------------------------------------------------
+-- 洞动作值展开：处理动作表达式内部残留的动作洞
+-- ---------------------------------------------------------------
+
+-- ---------------------------------------------------------------
+-- Core 项遍历
+-- ---------------------------------------------------------------
+
+isLetBetaSlot : LamSlot -> Bool
+isLetBetaSlot slot =
+  case lamOriginOf slot of
+    LamLetBeta => True
+    _ => False
+
+isThunkSlot : LamSlot -> Bool
+isThunkSlot slot =
+  case lamOriginOf slot of
+    LamThunk => True
+    _ => False
+
+lowerTermsFuel : Int -> List Term -> Int -> DList
+lowerTermsFuel fuel terms next =
+  if fuel <= 0 then
+    DList terms [] next
+  else
+    case terms of
+      [] => DList [] [] next
+      t :: rest =>
+        let
+          s = lowerCoreFuel (fuel - 1) next t
+        in if s.dsAction then
+             let
+               binder = freshVarName s.dsNext
+               more = lowerTermsFuel (fuel - 1) rest (s.dsNext + 1)
+             in DList (TGlobal binder :: more.dlTerms) ((s.dsTerm, binder) :: more.dlActions) more.dlNext
+           else
+             let
+               more = lowerTermsFuel (fuel - 1) rest s.dsNext
+             in DList (s.dsTerm :: more.dlTerms) more.dlActions more.dlNext
+
+origAltToDAlt : CaseAlt -> DAlt
+origAltToDAlt a = DAlt (caseAltName a) (caseAltBinders a) (caseAltBody a) False
+
+lowerAltsFuel : Int -> List CaseAlt -> Int -> DAlts
+lowerAltsFuel fuel alts next =
+  if fuel <= 0 then
+    DAlts (map origAltToDAlt alts) next
+  else
+    case alts of
+      [] => DAlts [] next
+      a :: rest =>
+        let
+          s = lowerCoreFuel (fuel - 1) next (caseAltBody a)
+          more = lowerAltsFuel (fuel - 1) rest s.dsNext
+        in DAlts (DAlt (caseAltName a) (caseAltBinders a) s.dsTerm s.dsAction :: more.dalAlts) more.dalNext
+
+lowerNodeWithTerms : Int -> List Term -> Int -> (List Term -> Term) -> DStep
+lowerNodeWithTerms fuel terms next builder =
+  let
+    ls = lowerTermsFuel fuel terms next
+  in case ls.dlActions of
+       [] => DStep (builder ls.dlTerms) False ls.dlNext
+       _ => DStep (wrapChain 0 ls.dlActions (builder ls.dlTerms) False) True ls.dlNext
+
+zipRigs : List (Term, Rig) -> List Term -> List (Term, Rig)
+zipRigs [] _ = []
+zipRigs _ [] = []
+zipRigs (p :: ps) (t :: ts) = (t, secondOf p) :: zipRigs ps ts
+
+lowerActionValue : Int -> Int -> Term -> DStep
+lowerActionValue fuel next action =
+  let
+    s = lowerCoreFuel fuel next action
+  in if s.dsAction then
+       let
+         uVar = TVar "__effU" 0 spanEmpty
+         inner = TApp (TApp (shift 0 1 s.dsTerm) uVar Rig1 spanEmpty) uVar Rig1 spanEmpty
+         term = TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty inner
+       in DStep term False s.dsNext
+     else DStep s.dsTerm False s.dsNext
+
+lowerApp : Int -> Int -> Term -> Term -> Rig -> Span -> DStep
+lowerApp fuel next fn arg rig sp =
+  case fn of
+    TLam name fr slot fsp body =>
+      if isLetBetaSlot slot then
+        let
+          rs = lowerCoreFuel (fuel - 1) next arg
+          bs = lowerCoreFuel (fuel - 1) rs.dsNext body
+          next2 = bs.dsNext
+        in if not rs.dsAction && not bs.dsAction then
+             DStep (TApp (TLam name fr slot fsp bs.dsTerm) rs.dsTerm rig sp) False next2
+           else
+             let
+               restThunk =
+                 if bs.dsAction then
+                   bs.dsTerm
+                 else
+                   TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty (shift 0 1 bs.dsTerm)
+             in if rs.dsAction then
+                  let
+                    rhs = TLam name fr (lamSlotEmpty LamContinuation) fsp restThunk
+                    uVar = TVar "__effU" 0 spanEmpty
+                    bodyTerm =
+                      TApp
+                        (TApp (shift 0 1 rhs) (TApp (shift 0 1 rs.dsTerm) uVar Rig1 sp) Rig1 sp)
+                        uVar Rig1 sp
+                  in DStep (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty bodyTerm) True next2
+                else
+                  let
+                    uVar = TVar "__effU" 0 spanEmpty
+                    fnLambda = TLam name fr (lamSlotEmpty LamValue) fsp (shift 1 1 restThunk)
+                    appTerm =
+                      TApp
+                        (TApp fnLambda (shift 0 1 rs.dsTerm) rig sp)
+                        uVar Rig1 sp
+                  in DStep (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty appTerm) True next2
+      else
+        lowerNodeWithTerms (fuel - 1) [fn, arg] next (\xs =>
+          case xs of
+            [f2, a2] => TApp f2 a2 rig sp
+            _ => TApp fn arg rig sp)
+    _ =>
+      lowerNodeWithTerms (fuel - 1) [fn, arg] next (\xs =>
+        case xs of
+          [f2, a2] => TApp f2 a2 rig sp
+          _ => TApp fn arg rig sp)
+
+lowerIf : Int -> Int -> Term -> Term -> Term -> DStep
+lowerIf fuel next c t e =
+  let
+    cs = lowerCoreFuel (fuel - 1) next c
+    ts = lowerCoreFuel (fuel - 1) cs.dsNext t
+    es = lowerCoreFuel (fuel - 1) ts.dsNext e
+    next1 = es.dsNext
+    branchAct = ts.dsAction || es.dsAction
+    buildWithCond condTerm =
+      if branchAct then
+        let
+          uVar = TVar "__effU" 0 spanEmpty
+          tBody =
+            if ts.dsAction then
+              TApp (shift 0 1 ts.dsTerm) uVar Rig1 spanEmpty
+            else
+              shift 0 1 ts.dsTerm
+          eBody =
+            if es.dsAction then
+              TApp (shift 0 1 es.dsTerm) uVar Rig1 spanEmpty
+            else
+              shift 0 1 es.dsTerm
+          thunkBody = TIf (shift 0 1 condTerm) tBody eBody
+        in DStep (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty thunkBody) True next1
+      else
+        DStep (TIf condTerm ts.dsTerm es.dsTerm) False next1
+  in if cs.dsAction then
+       let
+         binder = freshVarName next1
+         res = buildWithCond (TGlobal binder)
+         wrapped = wrapChain 0 [(cs.dsTerm, binder)] res.dsTerm res.dsAction
+       in DStep wrapped True (next1 + 1)
+     else
+       buildWithCond cs.dsTerm
+
+altToCaseAltPure : DAlt -> CaseAlt
+altToCaseAltPure a = CaseAlt a.daName a.daBinders a.daTerm
+
+altToCaseAltExec : DAlt -> CaseAlt
+altToCaseAltExec a =
+  let
+    n = length (a.daBinders)
+    bodyTerm =
+      if a.daAction then
+        TApp (shift n 1 a.daTerm) (TVar "__effU" n spanEmpty) Rig1 spanEmpty
+      else
+        shift n 1 a.daTerm
+  in CaseAlt a.daName a.daBinders bodyTerm
+
+lowerCase : Int -> Int -> Term -> List CaseAlt -> DStep
+lowerCase fuel next scrut alts =
+  let
+    ss = lowerCoreFuel (fuel - 1) next scrut
+    als = lowerAltsFuel (fuel - 1) alts ss.dsNext
+    next1 = als.dalNext
+    anyAct =
+      case als.dalAlts of
+        [] => False
+        a :: rest => a.daAction || altAnyAction rest
+    buildWithScrut scrutTerm =
+      if anyAct then
+        let
+          uVar = TVar "__effU" 0 spanEmpty
+          altsOut = map altToCaseAltExec als.dalAlts
+          thunkBody = TCase (shift 0 1 scrutTerm) altsOut
+        in DStep (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty thunkBody) True next1
+      else
+        DStep (TCase scrutTerm (map altToCaseAltPure als.dalAlts)) False next1
+  in if ss.dsAction then
+       let
+         binder = freshVarName next1
+         res = buildWithScrut (TGlobal binder)
+         wrapped = wrapChain 0 [(ss.dsTerm, binder)] res.dsTerm res.dsAction
+       in DStep wrapped True (next1 + 1)
+     else
+       buildWithScrut ss.dsTerm
+
+altAnyAction : List DAlt -> Bool
+altAnyAction [] = False
+altAnyAction (a :: rest) = a.daAction || altAnyAction rest
+
+nilActions : List (Term, String) -> Bool
+nilActions actions =
+  case actions of
+    [] => True
+    _ => False
+
+isTeleRef : List (String, Rig) -> Term -> Bool
+isTeleRef tele t =
+  case t of
+    TVar name _ _ => memName name (map firstOf tele)
+    _ => False
+
+unshiftTele : Int -> Term -> Term
+unshiftTele n t = if n <= 0 then t else shift 0 (0 - n) t
+
+lowerRecordBodyArgs : Int -> List (String, Rig) -> List (Term, Rig) -> Int -> DList
+lowerRecordBodyArgs fuel tele args next =
+  if fuel <= 0 then
+    DList (map firstOf args) [] next
+  else
+    case args of
+      [] => DList [] [] next
+      (arg, rig) :: rest =>
+        if isTeleRef tele arg then
+          let
+            more = lowerRecordBodyArgs (fuel - 1) tele rest next
+          in DList (arg :: more.dlTerms) more.dlActions more.dlNext
+        else
+          let
+            s = lowerCoreFuel (fuel - 1) next arg
+            teleN = length tele
+          in if s.dsAction then
+               let
+                 binder = freshVarName s.dsNext
+                 more = lowerRecordBodyArgs (fuel - 1) tele rest (s.dsNext + 1)
+                 actionTerm = unshiftTele teleN s.dsTerm
+               in DList (TGlobal binder :: more.dlTerms) ((actionTerm, binder) :: more.dlActions) more.dlNext
+             else
+               let
+                 more = lowerRecordBodyArgs (fuel - 1) tele rest s.dsNext
+               in DList (s.dsTerm :: more.dlTerms) more.dlActions more.dlNext
+
+lowerRecUpd : Int -> Int -> Term -> String -> List (String, Rig) -> List Int -> Term -> DStep
+lowerRecUpd fuel next base c tele idxs body =
+  let
+    bs = lowerCoreFuel (fuel - 1) next base
+    teleN = length tele
+  in case body of
+       TCon fam args =>
+         let
+           ra = lowerRecordBodyArgs (fuel - 1) tele args bs.dsNext
+           rigged = zipRigs args ra.dlTerms
+           newBody = TCon fam rigged
+           next1 = ra.dlNext
+         in if bs.dsAction then
+              let
+                binder = freshVarName next1
+                bodyWithBase = TRecUpd (TGlobal binder) c tele idxs newBody
+                actions = append [(bs.dsTerm, binder)] ra.dlActions
+              in DStep (wrapChain 0 actions bodyWithBase False) True (next1 + 1)
+            else if nilActions ra.dlActions then
+              DStep (TRecUpd bs.dsTerm c tele idxs newBody) False next1
+            else
+              DStep (wrapChain 0 ra.dlActions (TRecUpd bs.dsTerm c tele idxs newBody) False) True next1
+       _ => lowerNodeWithTerms (fuel - 1) [base, body] next (\xs =>
+         case xs of
+           [b2, body2] => TRecUpd b2 c tele idxs body2
+           _ => TRecUpd base c tele idxs body)
+
+lowerCoreFuel : Int -> Int -> Term -> DStep
+lowerCoreFuel fuel next term =
+  if fuel <= 0 then
+    DStep term False next
+  else
+    case term of
+      TVar _ _ _ => DStep term False next
+      TMeta _ => DStep term False next
+      TType _ => DStep term False next
+      TInt _ => DStep term False next
+      TStr _ => DStep term False next
+      TBool _ => DStep term False next
+      TFloat _ => DStep term False next
+      TNat _ => DStep term False next
+      TGlobal _ => DStep term False next
+      TPi _ _ _ _ _ _ => DStep term False next
+      TLam name rig slot sp body =>
+        if isThunkSlot slot then
+          let
+            s = lowerCoreFuel (fuel - 1) next body
+          in if s.dsAction then
+               DStep
+                 (TLam name rig slot sp (TApp s.dsTerm (TVar name 0 spanEmpty) Rig1 spanEmpty))
+                 False
+                 s.dsNext
+             else
+               DStep (TLam name rig slot sp s.dsTerm) False s.dsNext
+        else
+          DStep term False next
+      TApp (TGlobal g) action rig sp =>
+        if g == directHoleTag then
+          let
+            av = lowerActionValue (fuel - 1) next action
+          in DStep av.dsTerm True av.dsNext
+        else
+          lowerApp (fuel - 1) next (TGlobal g) action rig sp
+      TApp fn arg rig sp => lowerApp (fuel - 1) next fn arg rig sp
+      TCon c args =>
+        let
+          rawTerms = map firstOf args
+        in lowerNodeWithTerms (fuel - 1) rawTerms next (\xs => TCon c (zipRigs args xs))
+      TProj base c tele i fi =>
+        lowerNodeWithTerms (fuel - 1) [base] next (\xs =>
+          case xs of
+            [b2] => TProj b2 c tele i fi
+            _ => TProj base c tele i fi)
+      TProjAt base offset fieldTy =>
+        lowerNodeWithTerms (fuel - 1) [base, offset] next (\xs =>
+          case xs of
+            [b2, o2] => TProjAt b2 o2 fieldTy
+            _ => TProjAt base offset fieldTy)
+      TRecUpd base c tele idxs body => lowerRecUpd (fuel - 1) next base c tele idxs body
+      TIf c t e => lowerIf (fuel - 1) next c t e
+      TCase scrut alts => lowerCase (fuel - 1) next scrut alts
+
+-- ---------------------------------------------------------------
+-- 新 binder 占位解析
+-- ---------------------------------------------------------------
+
+resolveAltsCase : Int -> List String -> List CaseAlt -> List CaseAlt
+resolveAltsCase fuel stack alts =
+  if fuel <= 0 then
+    alts
+  else
+    case alts of
+      [] => []
+      a :: rest =>
+        let
+          binderNames = map binderNameOf (caseAltBinders a)
+          body2 = resolveVars (fuel - 1) (append binderNames stack) (caseAltBody a)
+        in CaseAlt (caseAltName a) (caseAltBinders a) body2 :: resolveAltsCase (fuel - 1) stack rest
+
+findStackIndex : String -> List String -> Maybe Int
+findStackIndex name stack =
+  findStackIndexGo name stack 0
+
+findStackIndexGo : String -> List String -> Int -> Maybe Int
+findStackIndexGo _ [] _ = Nothing
+findStackIndexGo name (x :: rest) i =
+  if x == name then Just i else findStackIndexGo name rest (i + 1)
+
+resolveVars : Int -> List String -> Term -> Term
+resolveVars fuel stack term =
+  if fuel <= 0 then
+    term
+  else
+    case term of
+      TGlobal g =>
+        if isDirectVarName g then
+          case findStackIndex g stack of
+            Just idx => TVar g idx spanEmpty
+            Nothing => term
+        else
+          term
+      TVar _ _ _ => term
+      TMeta _ => term
+      TType _ => term
+      TInt _ => term
+      TStr _ => term
+      TBool _ => term
+      TFloat _ => term
+      TNat _ => term
+      TPi n im r row dom cod =>
+        TPi n im r
+          (resolveVars (fuel - 1) stack row)
+          (resolveVars (fuel - 1) stack dom)
+          (resolveVars (fuel - 1) (n :: stack) cod)
+      TLam n r slot sp body =>
+        let
+          slot2 =
+            case slot of
+              LamSlot origin mark bt rt =>
+                LamSlot origin mark
+                  (case bt of
+                     Nothing => Nothing
+                     Just x => Just (resolveVars (fuel - 1) stack x))
+                  (case rt of
+                     Nothing => Nothing
+                     Just x => Just (resolveVars (fuel - 1) (n :: stack) x))
+        in TLam n r slot2 sp (resolveVars (fuel - 1) (n :: stack) body)
+      TApp f a r sp =>
+        TApp (resolveVars (fuel - 1) stack f) (resolveVars (fuel - 1) stack a) r sp
+      TCon c args =>
+        TCon c (map (\p => (resolveVars (fuel - 1) stack (firstOf p), secondOf p)) args)
+      TCase scrut alts =>
+        TCase
+          (resolveVars (fuel - 1) stack scrut)
+          (resolveAltsCase (fuel - 1) stack alts)
+      TProj base c tele i fi =>
+        TProj (resolveVars (fuel - 1) stack base) c tele i fi
+      TProjAt base offset fieldTy =>
+        TProjAt (resolveVars (fuel - 1) stack base) (resolveVars (fuel - 1) stack offset) fieldTy
+      TRecUpd base c tele idxs body =>
+        let
+          teleNames = map firstOf tele
+        in TRecUpd
+             (resolveVars (fuel - 1) stack base)
+             c tele idxs
+             (resolveVars (fuel - 1) (append teleNames stack) body)
+      TIf c t e =>
+        TIf (resolveVars (fuel - 1) stack c) (resolveVars (fuel - 1) stack t) (resolveVars (fuel - 1) stack e)
+
+-- ---------------------------------------------------------------
+-- 入口
+-- ---------------------------------------------------------------
+
+-- | 把带动作洞的 direct-style 体项展开为动作 thunk。
+export lowerDirectBody : Term -> Term
+lowerDirectBody term =
+  let
+    fuel = 64 + 16 * termSize term
+    s = lowerCoreFuel fuel 0 term
+    lowered =
+      if s.dsAction then
+        s.dsTerm
+      else
+        pureThunkAt 0 s.dsTerm
+  in resolveVars (fuel + 64) [] lowered
