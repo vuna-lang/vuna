@@ -40,30 +40,19 @@ roleDepsForPackageName name =
     Just RoleBase => [RolePrelude]
     Just RoleTest => [RolePrelude, RoleBase]
 
--- | 包名 → 默认角色。canonical 名字之外，过渡期兼容旧的 vuna-* 名字。
+-- | 包名 → 默认角色。
 export roleOfPackageName : String -> Maybe PackageRole
 roleOfPackageName "prelude" = Just RolePrelude
 roleOfPackageName "base" = Just RoleBase
 roleOfPackageName "test" = Just RoleTest
--- BOOTSTRAP-TODO(0.1.0-alpha.27): 删除旧 vuna-* 包名兼容（alpha.27 锚点更新后）。
-roleOfPackageName "vuna-prelude" = Just RolePrelude
-roleOfPackageName "vuna-base" = Just RoleBase
-roleOfPackageName "vuna-test" = Just RoleTest
 roleOfPackageName _ = Nothing
 
--- | 是否是默认角色名（canonical 或过渡期旧名）。manifest 的 [dependencies]
--- 里出现这些别名时不按普通依赖解析。
+-- | 是否是默认角色名。manifest 的 [dependencies] 里出现这些别名时不按普通依赖解析。
 export isRoleDependencyName : String -> Bool
 isRoleDependencyName name =
   case roleOfPackageName name of
     Just _ => True
     Nothing => False
-
--- | 过渡期旧包名：只用于避免工作区源码包与随包默认包的同名唯一性冲突。
--- BOOTSTRAP-TODO(0.1.0-alpha.27): alpha.27 改名后删除本函数及所有调用。
-export isLegacyBuiltinPackageName : String -> Bool
-isLegacyBuiltinPackageName name =
-  name == "vuna-prelude" || name == "vuna-base" || name == "vuna-test"
 
 -- | 默认包清单 / 根 manifest override 选出的三个角色提供者。
 -- 依赖的 path 相对 `roleSelectionBaseDir` 解析（默认清单 = vuna home；override = 根 manifest 目录）。
