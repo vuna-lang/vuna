@@ -16,10 +16,9 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 - `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟
 - `docs/` 精简文档；`scripts/` 门禁与发布；`nix/` 构建图
 
-Prelude / Base / Test 是三个默认包角色（包名统一为 `prelude` / `base` / `test`；过渡期兼容旧
-`vuna-*` 名，见 `TODO.md`）。默认提供者由 vuna home 的 `lib/vuna/default-packages.toml` 给出；
-根 manifest 可用 `[override.dependencies]` 整套覆盖三个角色。用户依赖方向由 manifest 与 loader 强制，
-vuna 应用通过 `[app-dependencies]` 组合 compiler。
+Prelude / Base / Test 是三个默认包角色（包名 `prelude` / `base` / `test`）。默认提供者由 vuna home
+的 `lib/vuna/default-packages.toml` 给出；根 manifest 可用 `[override.dependencies]` 整套覆盖
+三个角色。用户依赖方向由 manifest 与 loader 强制，vuna 应用通过 `[app-dependencies]` 组合 compiler。
 
 ## 硬不变量
 

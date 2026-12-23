@@ -386,19 +386,9 @@ cycleMessage dir (Just dep) stack =
     Just prefix =>
       "pkg: dependency cycle: ${joinArrows (append (map secondOf (reverse prefix)) [dep])}"
 
--- BOOTSTRAP-TODO(0.1.0-alpha.27): 删除旧 vuna-* 包名与角色名的同角色别名兼容。
-sameRolePackageName : String -> String -> Bool
-sameRolePackageName a b =
-  case roleOfPackageName a of
-    Just ra =>
-      case roleOfPackageName b of
-        Just rb => roleName ra == roleName rb
-        Nothing => False
-    Nothing => False
-
 dependencyNameOk : Maybe String -> String -> Bool
 dependencyNameOk Nothing actual = True
-dependencyNameOk (Just expected) actual = expected == actual || sameRolePackageName expected actual
+dependencyNameOk (Just expected) actual = expected == actual
 
 mismatchMessage : Maybe String -> String -> String
 mismatchMessage Nothing actual = "pkg: package name mismatch"
@@ -660,11 +650,7 @@ loadPackageWalk memo storeRoot fuel stack depName dir selection =
 -- 显式校验：同名同目录（diamond 依赖）合法，同名不同目录直接报错。
 collectPackageIds : Package -> List (String, String)
 collectPackageIds package =
-  let
-    -- BOOTSTRAP-TODO(0.1.0-alpha.27): alpha.27 统一改名后删除旧名豁免；
-    -- 过渡期工作区旧名源包与随包默认包同名，但前者只是待检查目标，不是依赖图替代品。
-    own = if isLegacyBuiltinPackageName (packageName package) then [] else [(packageName package, packageDir package)]
-  in append own (collectDependencyIds (packageDependencies package))
+  (packageName package, packageDir package) :: collectDependencyIds (packageDependencies package)
 
 collectDependencyIds : List Package -> List (String, String)
 collectDependencyIds [] = []
@@ -816,19 +802,28 @@ workspacePackages rootBaseDir =
           OkC workspace => OkC (workspaceAllPackages workspace)
       )
 
+rootIdentityKey : Root -> String
+rootIdentityKey root = "${rootDir root}|${rootName root}|${rootPrefix root}"
+
+dedupeRoots : List Root -> List Root
+dedupeRoots roots = dedupeRootsGo roots []
+
+dedupeRootsGo : List Root -> List String -> List Root
+dedupeRootsGo [] _ = []
+dedupeRootsGo (root :: rest) seen =
+  let
+    key = rootIdentityKey root
+  in if memName key seen then dedupeRootsGo rest seen else root :: dedupeRootsGo rest (key :: seen)
+
 -- | 虚拟 workspace 根的工具上下文：没有单一包身份，模块根 = 各成员的 `lib`（每根按成员
 -- 自己的 `[export]` 限制）。用于 REPL / LSP / 单文件检查这类「只需要一个模块解析环境」的
 -- 场景；`workspace 根` 不是包，但也并不是 ad-hoc 上下文。
 export workspaceContext : Workspace -> PackageContext
 workspaceContext workspace =
-  let
-    -- BOOTSTRAP-TODO(0.1.0-alpha.27): 旧名兼容期过滤工作区旧名源包（它们只是检查/打包目标）；
-    -- alpha.27 改名后默认包角色直接来自根 override，这里的旧名豁免随兼容层删除。
-    members = filter (\p => not (isLegacyBuiltinPackageName (packageName p))) (workspaceMembersOf workspace)
-  in PackageContext
+  PackageContext
     workspace.workspaceDir
     Nothing
-    (concatMap packageRoots members)
+    (dedupeRoots (concatMap packageRoots (workspaceMembersOf workspace)))
     []
     ""
     False
