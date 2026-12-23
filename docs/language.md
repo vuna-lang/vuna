@@ -14,7 +14,8 @@
   只有真正转发未知效应的函数写开放尾 `| r`；调用点通过行推断与闭行提升适配更大的行。
   同时生成 per-op handler 记录类型 `<族名>Handler`，字段类型按 op kind 区分：`fun` / `val`
   不暴露续延（由 wrapper 尾恢复），`ctl` 带显式续延 `(结果类型 -> b) -> b`，`final ctl`
-  直接给出答案且不可恢复。`handle` / `handler` 统一接受
+  直接给出答案且不可恢复。handler 的 `return` / op 子句与续延共享残余效应行，子句可以执行
+  残余行里的效应，效果随 handler 结果传播。`handle` / `handler` 统一接受
   `fun` / `val` / `ctl` / `final ctl` 子句头，并与声明 op kind 交叉校验；子句种类不匹配报
   `TC_EffectClauseKindMismatch`。效应续延是一次性的（one-shot）：二次 resume 是错误，
   当前不支持多射续延与线性效应；native 只保留 direct 效应 lowering，无法静态证明的 handler
@@ -25,7 +26,7 @@
   效应体的顺序组合只用 direct style 的 `let`；`do` / `<-` 只用于 Monad，效应动作不提供 do 语法。
   零参箭头行（`{r : Row} ->{F | r} B`）的体同样按 direct style 检查；局部无签名 λ 也会按体
   推断结果类型与箭头效应行，局部 `let` 绑定会把未解的类型与效应行元变量泛化成隐式参数。
-  箭头行条目支持 marker（如 `{MutOp | r}`）、参数化 effect（如 `{state Int}`）、也允许直接
+  箭头行条目支持本地可变效应（如 `{mut | r}`）、参数化 effect（如 `{state Int}`）、也允许直接
   跟在隐式 Pi binder 后（如 `{r : Row} ->{F | r} B`）；带实例 tag 的条目是
   `EffTagged <Op> "tag"`；`effect` 生成的操作 sender 调用解析到期望效应行里该 op 族最近的
   活跃实例（行条目与词汇作用域由内向外）。同一 tag 不能在嵌套 handler 中重复安装
@@ -33,8 +34,9 @@
   `mask @tag <action>` 在当前效应行里临时删去该 tag 的条目（body 只能使用同族的其他实例），
   结果行恢复原行。
 - **纯度**：`() ->{} a` 是纯效应函数（与 `() -> a` 等价），普通纯计算不写 `()`；动作入口统一由
-  隐藏的 `runMain` 在 entry 收口，源码不暴露 `runPure`。可变状态用 `MutOp` 行标记，句柄不能
-  逃逸出 `with*` 作用域。
+  隐藏的 `runMain` 在 entry 收口，源码不暴露 `runPure`。可变状态用 `mut` 空效应（无操作 /
+  handler），由 `with*` 作用域关闭；宿主能力效应（`Base.Effect.HostSet.host` 集合）只由入口 /
+  受控边界关闭。
 - **闭合集合**：符号集、错误码、规则集用 enum；需要遍历时 `deriving (Enumerate)` 并用
   穷尽匹配消费。不要用字符串表达闭合集合。
 - **定义与值**：`[package]` manifest 声明包；入口恒为 `apps/Main.vuna`；ad-hoc 单文件只有

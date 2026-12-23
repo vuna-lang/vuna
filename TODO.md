@@ -23,3 +23,12 @@
   `Compiler.Target.Native.DirectEffect` 中写死的 Base 效应 canonical 名迁到 `LangItem` /
   `LangNames`（Base 拆分成 `Base.Internal.*` 之前完成）。验收：编译器中不再出现手写
   `Base.Effect.*` canonical 全名字面量。
+- **宿主能力效应与 HostOp 过渡**：新编译器宿主原语已挂到各自能力效应行
+  （`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty`），`handleEffect` 的
+  handler 子句与残余行共享效应行，`mut` 已改为空效应族。为让 0.1.0-alpha.27 锚点继续编译当前
+  源码，Base 仍保留旧 `effect` 操作族 / 私有 handler 兼容定义、`Prelude.HostOp`、`handleEffectRaw`
+  的 `h : Type` 入口与 `runMain` 包裹的旧原语调用。移除条件：锚点升级到包含本变更的版本后，
+  删除 `Prelude.HostOp` 及其 `rowRestrict` 特判、Base 旧 Operation/handler 兼容层与
+  `HostOutcome` 包装函数体，把 Fs/Process 公开函数改为直接能力包装，删除 `handleEffectRaw`，
+  并清理对应 `rowExtend` / `hostSync` 兼容调用。验收：`scripts/gate.sh local`、stage2 == stage3
+  以及 smoke / Fs、Process、Stdin、Console 冒烟通过。
