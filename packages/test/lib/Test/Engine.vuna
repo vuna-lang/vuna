@@ -192,7 +192,7 @@ runProjectParIOWith sink opts cost env p =
         Ok rs => pure rs
 
 -- | 内部：顺序路径的回调提升到标准行（`runConsoleIn` 就地收口 console）。
-liftProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult ->{EffMut.MutOp, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} Unit
+liftProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult ->{EffMut.mut, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} Unit
 liftProgress sink done r = EffConsole.runConsoleIn $ sink done r
 
 -- | 内部：闭合行里的回调（`() ->{}` 上下文用）。
@@ -208,7 +208,7 @@ notifyResults sink done (r :: rest) =
   in notifyResults sink (done + 1) rest
 
 -- | 内部：把标准行收成 `() ->{}`。
-runRowPure : {a : Type} -> ( () ->{EffMut.MutOp, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} a ) -> ( () ->{} (Result a) )
+runRowPure : {a : Type} -> ( () ->{EffMut.mut, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} a ) -> ( () ->{} (Result a) )
 runRowPure comp = RowRun.runTestRow comp
 
 -- | 内部：行收口失败时给每个 case 记失败。
@@ -251,7 +251,7 @@ exitCode opts results =
 runBodyWith : ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> ( () ->{HostOp, TestEnv} Unit ) ->{ | r} Bundle
 runBodyWith host env body =
   let
-    go : MutRef.MutRef Bundle ->{MutOp | r} Bundle
+    go : MutRef.MutRef Bundle ->{mut | r} Bundle
     go ref =
       let
         done = runMain $ handleTest host env ref (\_ => runMain body)
@@ -260,7 +260,7 @@ runBodyWith host env body =
 
 -- | 内部：装 `TestEnv` handler，把行收成 `[]`。bundle 经 `MutRef` 原地累加，答案的行是
 -- 调用方的宿主行（与其它宿主 handler 同形，用嵌套 `runMain` 展平）。
-handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | MutOp :: r} (Bundle, Unit) )) )
+handleTest : {r : Row} -> ((i : Type) -> TestHostOp i ->{ | r} i) -> Env -> MutRef.MutRef Bundle -> ( () ->{TestEnv} Unit ) -> ( () ->{} (( () ->{ | EffLabel EffMut.mut :: r} (Bundle, Unit) )) )
 handleTest host env ref body =
   -- opH 内联成 lambda：direct-only lowering 需要直接看见子句体，不能传 partial handler。
   handleEffectRaw
@@ -303,10 +303,10 @@ handleTest host env ref body =
         let
           v = runMain (host i op)
         in k v
-    ) : (i : Type) -> (o : TestEnv i) -> (i ->{MutOp | r} (Bundle, Unit)) ->{MutOp | r} (Bundle, Unit))
+    ) : (i : Type) -> (o : TestEnv i) -> (i ->{mut | r} (Bundle, Unit)) ->{mut | r} (Bundle, Unit))
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
-bodyRet : MutRef.MutRef Bundle -> Unit -> (() ->{ | MutOp :: r} (Bundle, Unit))
+bodyRet : MutRef.MutRef Bundle -> Unit -> (() ->{ | EffLabel EffMut.mut :: r} (Bundle, Unit))
 bodyRet ref u = \_ =>
   let
     b = MutRef.read ref

@@ -100,7 +100,7 @@ export interpSession : VEnv.Env -> String ->{HostOp, TEnv.TestEnv} (Check String
 interpSession env source = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (interpSessionIn env source))))))
 
 -- | 内部：会话 interp 的实际动作行。
-interpSessionIn : VEnv.Env -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp} (Check String)
+interpSessionIn : VEnv.Env -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, mut} (Check String)
 interpSessionIn env source =
   Apps.Test.App.InProc.interpFileSessioned env.envSession env.envBase source
 
@@ -109,7 +109,7 @@ export checkSessionOnly : VEnv.Env -> String ->{HostOp, TEnv.TestEnv} (Check (Li
 checkSessionOnly env source = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (checkSessionOnlyIn env source))))))
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionOnlyIn : VEnv.Env -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp} (Check (List Diagnostic))
+checkSessionOnlyIn : VEnv.Env -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, mut} (Check (List Diagnostic))
 checkSessionOnlyIn env source =
   Apps.Test.App.InProc.checkFileSessioned env.envSession env.envBase source
 
@@ -134,7 +134,7 @@ export checkSession : VEnv.Env -> String ->{HostOp, TEnv.TestEnv} (Bool, Check (
 checkSession env source = TEnv.runAction (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (\_ => runMain (checkSessionIn env source))))))
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionIn : VEnv.Env -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, MutOp} (Bool, Check (List Diagnostic))
+checkSessionIn : VEnv.Env -> String ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock, mut} (Bool, Check (List Diagnostic))
 checkSessionIn env source =
   Apps.Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
 

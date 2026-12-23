@@ -31,6 +31,7 @@ import Compiler.Common.LangItem
 export data BuiltinRow(..) : Type where
   BRowVar : String -> BuiltinRow
   BRowLabel : String -> BuiltinRow
+  BRowLang : LangItem -> BuiltinRow
 
 -- | 内建签名形状：只表达内建签名需要的形状（不含依赖 pi / 多态细节）。
 export data BuiltinTy(..) : Type where
@@ -552,9 +553,13 @@ sigmaFstName ln = langItemValue ln LiSigmaFstName
 export sigmaSndName : LangNames -> String
 sigmaSndName ln = langItemValue ln LiSigmaSndName
 
--- | 本地可变状态标记 `Base.Effect.MutOp.MutOp`（裸行条目，不经 `EffLabel` 包装）。
+-- | 本地可变状态效应族 `Base.Effect.MutOp.MutOp`。
 export mutOpName : LangNames -> String
 mutOpName ln = langItemValue ln LiMutOpName
+
+-- | 本地可变状态行引用（规范标签族）。
+export mutRowRef : BuiltinRow
+mutRowRef = BRowLang LiMutOpName
 
 -- | 宿主行标记 `Base.Effect.Host.HostOp`：出现在行里表示可能碰外部世界；
 -- 宿主原语类型固定为 `() ->{HostOp} a`，`rowRestrict` 不对它归约。
@@ -563,7 +568,7 @@ effHostOpName ln = langItemValue ln LiActionHostOpName
 
 -- | 宿主原语行引用（规范标签族）。
 export hostRowRef : BuiltinRow
-hostRowRef = BRowLabel effHostOpName
+hostRowRef = BRowLang LiActionHostOpName
 
 -- | 内建类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export builtinTypeNames : LangNames -> List String
@@ -1082,79 +1087,79 @@ effIntrinsics : List Intrinsic
 effIntrinsics =
   [
     Intrinsic RtEffTimeUs (IEffAction hostRowRef IInt) OpNone True,
-    Intrinsic RtPrimMrefNew (IPi "a" $ IFun (IVar "a") $ ICell $ IVar "a") OpNone False,
-    Intrinsic RtPrimMrefRead (IPi "a" $ IFun (ICell (IVar "a")) $ IAction $ IVar "a") OpNone False,
+    Intrinsic RtPrimMrefNew (IPi "a" $ IFunEff mutRowRef (IVar "a") (ICell (IVar "a"))) OpNone False,
+    Intrinsic RtPrimMrefRead (IPi "a" $ IFunEff mutRowRef (ICell (IVar "a")) (IVar "a")) OpNone False,
     Intrinsic
       RtPrimMrefWrite
-      (IPi "a" $ IFun (ICell (IVar "a")) $ IFun (IVar "a") $ IAction IInt)
+      (IPi "a" $ IFun (ICell (IVar "a")) $ IFunEff mutRowRef (IVar "a") IInt)
       OpNone
       False,
     Intrinsic
       RtPrimMarrNew
-      (IPi "a" $ IFun IInt $ IFun (IVar "a") $ IMArray $ IVar "a")
+      (IPi "a" $ IFun IInt $ IFunEff mutRowRef (IVar "a") (IMArray (IVar "a")))
       OpNone
       False,
     Intrinsic
       RtPrimMarrGet
-      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IAction $ IVar "a")
+      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFunEff mutRowRef IInt (IVar "a"))
       OpNone
       False,
     Intrinsic
       RtPrimMarrSet
-      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IAction IInt)
+      (IPi "a" $ IFun (IMArray (IVar "a")) $ IFun IInt $ IFunEff mutRowRef (IVar "a") IInt)
       OpNone
       False,
-    Intrinsic RtPrimMarrLen (IPi "a" (IFun (IMArray (IVar "a")) IInt)) OpNone False,
+    Intrinsic RtPrimMarrLen (IPi "a" (IFunEff mutRowRef (IMArray (IVar "a")) IInt)) OpNone False,
     Intrinsic
       RtPrimMarrFromList
-      (IPi "a" $ IFun (IList (IVar "a")) $ IMArray $ IVar "a")
+      (IPi "a" $ IFunEff mutRowRef (IList (IVar "a")) (IMArray (IVar "a")))
       OpNone
       False,
     Intrinsic
       RtPrimMarrFromArray
-      (IPi "a" $ IFun (IArray (IVar "a")) $ IMArray $ IVar "a")
+      (IPi "a" $ IFunEff mutRowRef (IArray (IVar "a")) (IMArray (IVar "a")))
       OpNone
       False,
     Intrinsic
       RtPrimMarrToArray
-      (IPi "a" $ IFun (IMArray (IVar "a")) $ IArray $ IVar "a")
+      (IPi "a" $ IFunEff mutRowRef (IMArray (IVar "a")) (IArray (IVar "a")))
       OpNone
       False,
-    Intrinsic RtPrimDynNew (IPi "a" $ IFun IInt $ IMDynArray $ IVar "a") OpNone False,
+    Intrinsic RtPrimDynNew (IPi "a" $ IFunEff mutRowRef IInt (IMDynArray (IVar "a"))) OpNone False,
     Intrinsic
       RtPrimDynGet
-      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IAction $ IVar "a")
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFunEff mutRowRef IInt (IVar "a"))
       OpNone
       False,
     Intrinsic
       RtPrimDynSet
-      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IFun (IVar "a") $ IAction IInt)
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun IInt $ IFunEff mutRowRef (IVar "a") IInt)
       OpNone
       False,
     Intrinsic
       RtPrimDynPush
-      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFun (IVar "a") $ IAction IInt)
+      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IFunEff mutRowRef (IVar "a") IInt)
       OpNone
       False,
-    Intrinsic RtPrimDynLen (IPi "a" (IFun (IMDynArray (IVar "a")) IInt)) OpNone False,
-    Intrinsic RtPrimDynClear (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IAction IInt) OpNone False,
+    Intrinsic RtPrimDynLen (IPi "a" (IFunEff mutRowRef (IMDynArray (IVar "a")) IInt)) OpNone False,
+    Intrinsic RtPrimDynClear (IPi "a" $ IFunEff mutRowRef (IMDynArray (IVar "a")) IInt) OpNone False,
     Intrinsic
       RtPrimDynToArray
-      (IPi "a" $ IFun (IMDynArray (IVar "a")) $ IArray $ IVar "a")
+      (IPi "a" $ IFunEff mutRowRef (IMDynArray (IVar "a")) (IArray (IVar "a")))
       OpNone
       False,
-    Intrinsic RtPrimMbufNew (IFun IInt IMBuffer) OpNone False,
-    Intrinsic RtPrimMbufAppend (IFun IMBuffer $ IFun IStr $ IAction IInt) OpNone False,
-    Intrinsic RtPrimMbufAppendChar (IFun IMBuffer $ IFun IInt $ IAction IInt) OpNone False,
-    Intrinsic RtPrimMbufLen (IFun IMBuffer IInt) OpNone False,
-    Intrinsic RtPrimMbufClear (IFun IMBuffer (IAction IInt)) OpNone False,
-    Intrinsic RtPrimMbufToString (IFun IMBuffer IStr) OpNone False,
-    Intrinsic RtPrimRegionAppend (IFun IMBuffer (IFun IStr IMBuffer)) OpNone False,
-    Intrinsic RtPrimRegionAppendChar (IFun IMBuffer (IFun IInt IMBuffer)) OpNone False,
-    Intrinsic RtPrimRegionClear (IFun IMBuffer IMBuffer) OpNone False,
-    Intrinsic RtPrimRegionNew (IFun IInt IMBuffer) OpNone False,
-    Intrinsic RtPrimRegionFinish (IFun IMBuffer IStr) OpNone False,
-    Intrinsic RtPrimRegionRelease (IFun IMBuffer IInt) OpNone False,
+    Intrinsic RtPrimMbufNew (IFunEff mutRowRef IInt IMBuffer) OpNone False,
+    Intrinsic RtPrimMbufAppend (IFun IMBuffer $ IFunEff mutRowRef IStr IInt) OpNone False,
+    Intrinsic RtPrimMbufAppendChar (IFun IMBuffer $ IFunEff mutRowRef IInt IInt) OpNone False,
+    Intrinsic RtPrimMbufLen (IFunEff mutRowRef IMBuffer IInt) OpNone False,
+    Intrinsic RtPrimMbufClear (IFunEff mutRowRef IMBuffer IInt) OpNone False,
+    Intrinsic RtPrimMbufToString (IFunEff mutRowRef IMBuffer IStr) OpNone False,
+    Intrinsic RtPrimRegionAppend (IFun IMBuffer $ IFunEff mutRowRef IStr IMBuffer) OpNone False,
+    Intrinsic RtPrimRegionAppendChar (IFun IMBuffer $ IFunEff mutRowRef IInt IMBuffer) OpNone False,
+    Intrinsic RtPrimRegionClear (IFunEff mutRowRef IMBuffer IMBuffer) OpNone False,
+    Intrinsic RtPrimRegionNew (IFunEff mutRowRef IInt IMBuffer) OpNone False,
+    Intrinsic RtPrimRegionFinish (IFunEff mutRowRef IMBuffer IStr) OpNone False,
+    Intrinsic RtPrimRegionRelease (IFunEff mutRowRef IMBuffer IInt) OpNone False,
     Intrinsic RtHostPrint (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
     Intrinsic RtPrimEffEprint (IFun IStr (IEffAction hostRowRef IInt)) OpNone False,
     Intrinsic
@@ -1339,9 +1344,14 @@ hostIntrinsicNames =
   map intrinsicName (filter (\i => typeHasHostAction (intrinsicSignature i)) allIntrinsics)
 
 -- | 行引用是否含宿主标签。
+isHostLangItem : LangItem -> Bool
+isHostLangItem LiActionHostOpName = True
+isHostLangItem _ = False
+
 rowRefHasHost : BuiltinRow -> Bool
 rowRefHasHost (BRowVar _) = False
-rowRefHasHost (BRowLabel g) = g == effHostOpName
+rowRefHasHost (BRowLabel g) = isBuiltinEffectTag g
+rowRefHasHost (BRowLang li) = isHostLangItem li
 
 -- | 签名是否落到宿主效应（宿主原语的唯一判据）。
 typeHasHostAction : BuiltinTy -> Bool

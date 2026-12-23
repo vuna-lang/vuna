@@ -92,6 +92,8 @@ builtinRowTerm ln env (BRowVar rowName) =
     Nothing => TGlobal rowName
 builtinRowTerm ln env (BRowLabel g) =
   TCon (effRowConsCtor ln) [(TApp (TGlobal (effLabelName ln)) (TGlobal g) Rig0 spanEmpty, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
+builtinRowTerm ln env (BRowLang li) =
+  TCon (effRowConsCtor ln) [(TApp (TGlobal (effLabelName ln)) (TGlobal (langItemValue ln li)) Rig0 spanEmpty, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
 
 ityToTerm : LangNames -> BuiltinTy -> Term
 ityToTerm ln ty = ityToTermEnv ln [] ty

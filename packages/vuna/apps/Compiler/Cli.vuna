@@ -931,7 +931,7 @@ groupRun key acc ((k, file) :: rest) =
     (key, reverse acc) :: groupRun k [file] rest
 
 -- 目录计划主循环：逐组检查，继续执行以汇总诊断（退出码取最大）。
-checkDirGroups : MutRef UnitMemo -> List (String, List String) -> Int -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+checkDirGroups : MutRef UnitMemo -> List (String, List String) -> Int -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 checkDirGroups _ [] code o = pure (code, o)
 checkDirGroups memo ((manifestDir, files) :: rest) code o =
   let
@@ -945,7 +945,7 @@ checkDirGroups memo ((manifestDir, files) :: rest) code o =
         checkDirGroups memo rest code1 (secondOf r)
 
 -- 一个 manifest 分组：包目录 / 虚拟 workspace / 无 manifest 三态，分别构造上下文。
-checkDirGroup : MutRef UnitMemo -> String -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+checkDirGroup : MutRef UnitMemo -> String -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 checkDirGroup memo "" files o =
   case files of
     [] => pure (0, o)
@@ -976,7 +976,7 @@ checkDirGroup memo manifestDir files o =
                 OkC pkg => checkPackageGroup memo pkg files o
 
 -- 包分组：按文件路径分到 lib / apps / tests 三个作用域，各用自己的上下文。
-checkPackageGroup : MutRef UnitMemo -> Package -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+checkPackageGroup : MutRef UnitMemo -> Package -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 checkPackageGroup memo pkg files o =
   let
     appFiles = filter (isAppFileOf pkg) files
@@ -1020,7 +1020,7 @@ isLibFileOf : Package -> String -> Bool
 isLibFileOf pkg file = not (isUnderAppDir pkg file) && not (isTestPathOf pkg file)
 
 -- 一个作用域内：具名模块走模块批次（写回接口）；入口文件走增量单文件路径。
-checkScopeFiles : MutRef UnitMemo -> Maybe Package -> Bool -> PackageContext -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+checkScopeFiles : MutRef UnitMemo -> Maybe Package -> Bool -> PackageContext -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 checkScopeFiles _ _ _ _ [] o = pure (0, o)
 checkScopeFiles memo mpkg isApp ctx files o =
   let
@@ -1056,7 +1056,7 @@ classifyGo ctx (file :: rest) mods entries =
           AnonymousModule => classifyGo ctx rest mods (file :: entries)
 
 -- 一个作用域的检查主体：模块批次先跑（写接口，供入口增量路径复用），再跑入口文件。
-runScopeCheck : MutRef UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget -> List String ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Check (List Diagnostic))
+runScopeCheck : MutRef UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget -> List String ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Check (List Diagnostic))
 runScopeCheck memo wantWarnings ctx modTarget entries =
   let modR = runModuleTarget memo wantWarnings ctx modTarget
   in case modR of
@@ -1066,13 +1066,13 @@ runScopeCheck memo wantWarnings ctx modTarget entries =
           Nothing => runEntriesPart memo wantWarnings ctx False entries modDs
           Just _ => runEntriesPart memo wantWarnings ctx True entries modDs
 
-runModuleTarget : MutRef UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Check (List Diagnostic))
+runModuleTarget : MutRef UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Check (List Diagnostic))
 runModuleTarget _ _ _ Nothing = pure (OkC [])
 runModuleTarget memo wantWarnings ctx (Just target) =
   checkTargetsInMemo memo wantWarnings ctx [target]
 
 -- 入口段：无模块批次时先以首个入口目标建依赖接口（一次），其余走共享表的增量路径。
-runEntriesPart : MutRef UnitMemo -> Bool -> PackageContext -> Bool -> List String -> List Diagnostic ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Check (List Diagnostic))
+runEntriesPart : MutRef UnitMemo -> Bool -> PackageContext -> Bool -> List String -> List Diagnostic ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Check (List Diagnostic))
 runEntriesPart memo wantWarnings ctx hadModule entries acc =
   case entries of
     [] => pure (OkC acc)
@@ -1124,7 +1124,7 @@ incrementalEntryGo ctx mods table cache (path :: rest) acc =
               ErrC e => pure (ErrC e)
               OkC (ws2, _pkg) => incrementalEntryGo ctx mods table1 cache1 rest (append acc ws2)
 
-checkScopeJob : MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+checkScopeJob : MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 checkScopeJob memo mpkg ctx modTarget entries o =
   case modTarget of
     Nothing =>
@@ -1134,7 +1134,7 @@ checkScopeJob memo mpkg ctx modTarget entries o =
         runScopeJob memo mpkg ctx modTarget entries o
     Just _ => runScopeJob memo mpkg ctx modTarget entries o
 
-runScopeJob : MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+runScopeJob : MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 runScopeJob memo mpkg ctx modTarget entries o =
   let
     o1 = applyDiagConfig mpkg o
@@ -1154,7 +1154,7 @@ runScopeJob memo mpkg ctx modTarget entries o =
                   in pure (2, o1)
                 OkC ws1 => finishScopeWarnings mpkg (dedupeWarnings ws1) o1
 
-checkScopeWithFixes : MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> Bool -> CliOpts -> Int ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+checkScopeWithFixes : MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> Bool -> CliOpts -> Int ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 checkScopeWithFixes memo mpkg ctx modTarget entries wantWarnings o passes =
   let r = runScopeCheck memo (wantWarnings || o.optFix) ctx modTarget entries
   in case r of
@@ -1656,7 +1656,7 @@ finishPackageWarnings pkg ws o =
 checkFixPasses : Int
 checkFixPasses = 8
 
-checkPackageWithFixes : MutRef UnitMemo -> Package -> Bool -> CheckScopes -> CliOpts -> Int ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+checkPackageWithFixes : MutRef UnitMemo -> Package -> Bool -> CheckScopes -> CliOpts -> Int ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 checkPackageWithFixes memo pkg wantWarnings scopes o passes =
   let
     r = checkPackageInMemo memo o.optRelease (wantWarnings || o.optFix) scopes pkg
@@ -2023,7 +2023,7 @@ checkPackageCode pkg wantWarnings o =
   in MutRef.withMutRef memo0 (\memo => checkPackageCodeInMemo memo pkg wantWarnings o)
 
 -- | 一次 `checkPackageCode` 是一个 memo 会话：`--fix` 各轮、依赖递归与 tests 共用同一张表。
-checkPackageCodeInMemo : MutRef UnitMemo -> Package -> Bool -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} (Int, CliOpts)
+checkPackageCodeInMemo : MutRef UnitMemo -> Package -> Bool -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} (Int, CliOpts)
 checkPackageCodeInMemo memo pkg wantWarnings o =
   let
     scopes0 = effectiveCheckScopes pkg o
