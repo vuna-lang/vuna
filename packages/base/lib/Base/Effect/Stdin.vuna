@@ -19,14 +19,14 @@ stdin = StdinOp
 export stdinReadLine : () ->{stdin} (Maybe String)
 stdinReadLine =
   let
-    r = runMain hostReadLineOutcome
+    r = runMain @vuna@host@readLine
   in stdinReadResult r
 
 -- | 最多读 `k` 个字节；有数据就立即返回（可能少于 k），EOF 给 `Nothing`。
 export stdinReadBytes : Nat ->{stdin} (Maybe String)
 stdinReadBytes k =
   let
-    r = runMain (hostReadBytesOutcome (natToInt k))
+    r = runMain (@vuna@host@readBytes (natToInt k))
   in stdinReadResult r
 
 -- | 内部：结构化读取结果 → `Maybe String`。

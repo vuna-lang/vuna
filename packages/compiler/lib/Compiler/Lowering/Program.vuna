@@ -240,15 +240,9 @@ lowerGlobalRef env name =
       -- 省掉库函数调用与热循环里每次取值的 `try` 壳。
       Just (family, keepFlags) => OkC (IrCtor family name Nothing [])
       Nothing =>
-        case hostOutcomeBridgeIntrinsicOf name of
-          Just iname =>
-            case findIntrinsic iname of
-              Just i => lowerIntrinsicRef env i
-              Nothing => icInternal "host outcome bridge `${name}` maps to unknown intrinsic `${iname}`"
-          Nothing =>
-            case findIntrinsic name of
-              Just i => lowerIntrinsicRef env i
-              Nothing => OkC (IrGlobal name)
+        case findIntrinsic name of
+          Just i => lowerIntrinsicRef env i
+          Nothing => OkC (IrGlobal name)
 
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
 -- 返回动作的内建包成 thunk λ；其余按值引用。
