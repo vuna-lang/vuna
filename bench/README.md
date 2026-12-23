@@ -66,6 +66,12 @@
   （软告警、退出 0），超过 `--fail-threshold`（默认 50%）直接失败；同机器另比 `wall` / `cpu` /
   `rss` 的绝对值，并提示 `default_stack_ok` 的变化。宿主负载只污染墙钟，CPU 与 RSS 的
   口径不受影响，机器繁忙时以 `cpu` 行为准。
+- **同 job A/B**：`--save-binaries DIR` 存档本版编译的 native 产物与 `manifest.json`
+  （每例记录 `.vuna` / `.out` / sidecar / sidecar `c=` 的 `source_hash` 和二进制 sha256）；
+  `--ab-dir DIR` 读上一版存档，只在源码指纹一致时把上一版二进制放进同一轮采样交错运行，
+  JSON 的 `benchmarks.<name>.ab` 给出上一版/本版 CPU、RSS、`cpu_ratio`（中位数比）与
+  `cpu_pair_ratio`（逐轮配对中位比）。不调用旧编译器，旧版无法编译新 bench 不影响 A/B；
+  bench 变更、二进制缺失或旧产物跑不过 golden 时记 `status` 并跳过。
 - 采样顺序按轮交替（偶数轮先跑参照、奇数轮先跑被测）：参照与被测在同一次测量里交错，
   避免宿主负载的单调漂移系统性偏向先跑的一方。
 - **包状态默认隔离**：每次运行把 `VUNA_PKG_STATE` 指到 `$WORK/store` 的独立空库。热的
@@ -112,7 +118,9 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
   `gc` 派生并上传独立的 zero-gc 资产。
   回归对比的参照是「最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
   专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
-  [process.md](../docs/process.md)。
+  [process.md](../docs/process.md)。每版另外上传 `bench-binaries-<version>.tar.zst`，下一版
+  基线任务下载后在同一个 runner 上与当版二进制交错做 A/B；只有源码指纹一致的用例才比较，
+  摘要的回退/改善只统计同 job A/B CPU/RSS、产物字节与稳态分配，`vs_c` CPU/RSS ratio 仅作参考。
 - `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（显式目录）→
   `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
   并只报告，不会静默当通过。

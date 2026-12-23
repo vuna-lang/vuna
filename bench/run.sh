@@ -39,6 +39,9 @@
 #     `--check` 只比本次实际跑的 benchmark，并报告 `new` / `missing`。
 #   * `--ratio-only`（发布门禁口径）：只判 `vs_c` 的 CPU / RSS ratio 与产物字节，墙钟与
 #     绝对毫秒只报告。
+#   * A/B（发布基线口径）：`--save-binaries DIR` 存档本版编译的 native 产物和清单
+#     （每例 source_hash + sha256）；`--ab-dir DIR` 读上一版存档，source_hash 相同时与
+#     本版产物在同一 job 内交错采样，输出 `ab` 块（当前/上一版 CPU、RSS、paired ratio）。
 set -euo pipefail
 
 RUNS=3
@@ -59,6 +62,8 @@ ONLY=""
 TIER_FILTER=""
 C_REF=auto
 OBS_MODE=0
+SAVE_BINARIES_DIR=""
+AB_DIR=""
 OBS_LEVEL=${VUNA_OBS_LEVEL:-2}
 TARGETS="native"
 STORE_MODE=isolated
@@ -100,6 +105,8 @@ options:
   --check                与基线对比；默认软告警（WARN），--strict 时 exit 1
   --accept PATTERN       接受某项回归（glob，匹配 <name> 或 <name>:native；可重复，也可用 $VUNA_ACCEPT）
   --ratio-only           比 vs_c / 产物尺寸，不比绝对毫秒；CPU ratio 只判灾难级（默认 2×）
+  --save-binaries DIR    存档本版编译的 native 产物与 manifest.json（供下一版同 job A/B）
+  --ab-dir DIR           上一版 `--save-binaries` 目录：源码哈希一致时同 job 交错 A/B
   --ratio-cpu-fail-threshold N  ratio-only 下 CPU ratio 的 FAIL 阈值（默认 200）
   --threshold N          WARN 阈值，百分比（默认 20）
   --fail-threshold N     FAIL 阈值，百分比（默认 50；超过即 exit 1）
@@ -180,6 +187,24 @@ while [ $# -gt 0 ]; do
       ;;
     --no-c-ref)
       C_REF=off
+      shift
+      ;;
+    --save-binaries)
+      [ $# -ge 2 ] || die "--save-binaries needs a value"
+      SAVE_BINARIES_DIR=$2
+      shift 2
+      ;;
+    --save-binaries=*)
+      SAVE_BINARIES_DIR=${1#*=}
+      shift
+      ;;
+    --ab-dir)
+      [ $# -ge 2 ] || die "--ab-dir needs a value"
+      AB_DIR=$2
+      shift 2
+      ;;
+    --ab-dir=*)
+      AB_DIR=${1#*=}
       shift
       ;;
     --obs)
@@ -443,6 +468,9 @@ STACK_POLICY=self-managed
 if [ "$OBS_MODE" = 1 ] && [ "$CHECK" = 1 ]; then
   die "--obs 不支持 --check（观测报告独立记录）"
 fi
+if [ "$OBS_MODE" = 1 ] && { [ -n "$AB_DIR" ] || [ -n "$SAVE_BINARIES_DIR" ]; }; then
+  die "--obs 不支持 --ab-dir / --save-binaries"
+fi
 if [ "$CHECK" = 1 ] && [ -z "$BASELINE" ]; then
   if resolve_reading programs.json; then BASELINE=$READINGS_PATH; fi
   BASELINE_SOURCE=${READINGS_SOURCE:-}
@@ -519,6 +547,52 @@ median_of() {
 # 比率：$1/$2，两位小数；分母 <= 0 时给 0。
 ratio_of() {
   awk -v a="$1" -v b="$2" 'BEGIN { if (b + 0 <= 0) print "0"; else printf "%.2f", a / b }'
+}
+
+# 四位小数 ratio：A/B 输出用，避免 2 位小数吞掉几个百分点的变化。
+ratio4_of() {
+  awk -v a="$1" -v b="$2" 'BEGIN { if (b + 0 <= 0) print "0"; else printf "%.4f", a / b }'
+}
+
+# 每对样本的 ratio 中位数；$1=cur 值列表 $2=prev 值列表（空格分隔，按采样轮配对）。
+paired_ratio_median() {
+  local cur=$1 prev=$2
+  awk -v c="$cur" -v p="$prev" 'BEGIN {
+    nc = split(c, a, " "); np = split(p, b, " ")
+    n = nc < np ? nc : np
+    if (n == 0) { print "0"; exit }
+    for (i = 1; i <= n; i++) {
+      if ((b[i] + 0) <= 0 || (a[i] + 0) <= 0) { print "0"; exit }
+      r[i] = (a[i] + 0) / (b[i] + 0)
+    }
+    for (i = 2; i <= n; i++) {
+      v = r[i]
+      for (j = i - 1; j >= 1 && r[j] > v; j--) r[j + 1] = r[j]
+      r[j + 1] = v
+    }
+    if (n % 2) printf "%.4f\n", r[(n + 1) / 2]
+    else printf "%.4f\n", (r[n / 2] + r[n / 2 + 1]) / 2
+  }'
+}
+
+# 用例源指纹：影响 vuna 产物与负载的输入（.vuna / .out / sidecar / sidecar c= 链入的
+# C 源）按名字和内容哈希；手写 C 对照 <name>.c 的变化不影响 A/B。
+# 只有上一版与当前版指纹一致，才把性能差异归因于编译器。
+bench_source_hash() { # name
+  local bdir=${BENCH_DIR[$1]}
+  local name=$1 cfile
+  local -a files=("$name.vuna" "$name.out")
+  [ -f "$bdir/$name.bench" ] && files+=("$name.bench")
+  cfile=$(bench_meta "$name" c "")
+  if [ -n "$cfile" ] && [ -f "$bdir/$cfile" ]; then
+    files+=("$cfile")
+  fi
+  (
+    printf '%s\n' "${files[@]}" | LC_ALL=C sort -u | while IFS= read -r fname; do
+      printf '%s\0' "$fname"
+      sha256sum "$bdir/$fname" | cut -d' ' -f1
+    done
+  ) | sha256sum | cut -d' ' -f1
 }
 
 # JSON 数字：有值原样输出，否则 null。
@@ -649,9 +723,33 @@ declare -A MED CPU RSS WALLVALS CPUVALS \
   ART_BYTES ART_LINES SAMPLE_LOG \
   BIN_BYTES BUILD_CG_MS BUILD_TC_MS \
   BUILD_CG_CPU_MS BUILD_TC_CPU_MS BUILD_CG_RSS BUILD_TC_RSS \
-  OBS_COUNTERS OBS_OK OBS_SKIP
+  OBS_COUNTERS OBS_OK OBS_SKIP \
+  AB_PREV_HASH AB_PREV_SHA AB_STATUS AB_SRC_HASH \
+  AB_CPU_RATIO AB_RSS_RATIO AB_PAIR_RATIO
 ORDER=()
 OBS_ORDER=()
+AB_ARCH_MISMATCH=0
+
+if [ -n "$SAVE_BINARIES_DIR" ]; then
+  mkdir -p "$SAVE_BINARIES_DIR/bin" || die "cannot create --save-binaries dir: $SAVE_BINARIES_DIR"
+  SAVE_BINARIES_DIR=$(cd "$SAVE_BINARIES_DIR" && pwd)
+  mkdir -p "$SAVE_BINARIES_DIR/bin"
+fi
+if [ -n "$AB_DIR" ]; then
+  [ -d "$AB_DIR" ] || die "--ab-dir not found: $AB_DIR"
+  AB_DIR=$(cd "$AB_DIR" && pwd)
+  [ -f "$AB_DIR/manifest.json" ] || die "--ab-dir missing manifest.json: $AB_DIR"
+  command -v jq >/dev/null 2>&1 || die "jq not found（--ab-dir 解析 manifest 需要 jq）"
+  jq -e '.schema == 1 and (.cases | type) == "object"' "$AB_DIR/manifest.json" >/dev/null 2>&1 ||
+    die "invalid --ab-dir manifest: $AB_DIR/manifest.json"
+  ab_arch=$(jq -r '.meta.arch // ""' "$AB_DIR/manifest.json")
+  [ "$ab_arch" = "$ARCH" ] || AB_ARCH_MISMATCH=1
+  while IFS=$'\t' read -r name hash sha; do
+    [ -n "$name" ] || continue
+    AB_PREV_HASH[$name]=$hash
+    AB_PREV_SHA[$name]=$sha
+  done < <(jq -r '.cases | to_entries[] | [.key, (.value.source_hash // ""), (.value.binary_sha256 // "")] | @tsv' "$AB_DIR/manifest.json")
+fi
 
 artifact_measure() { # name target dir
   local name=$1 target=$2 dir=$3
@@ -792,12 +890,14 @@ run_bench() { # name
   local name=$1
   local bdir=${BENCH_DIR[$name]}
   local src=$bdir/$name.vuna
-  local golden repeat csrc
+  local golden repeat csrc src_hash
   [ -f "$src" ] || die "missing benchmark: $src"
   [ -f "$bdir/$name.out" ] || die "missing golden: $name.out"
   golden=$(cat "$bdir/$name.out")
   repeat=$(bench_meta "$name" repeat 1)
   csrc=$(bench_meta "$name" c "")
+  src_hash=$(bench_source_hash "$name")
+  AB_SRC_HASH["$name"]=$src_hash
 
   note "== $name =="
 
@@ -876,9 +976,49 @@ run_bench() { # name
   actual:   $actual"
   done
 
+  if [ -n "$SAVE_BINARIES_DIR" ] && [ -z "${SKIP["$name:native"]:-}" ] && [ -f "${PROGS[native]:-}" ]; then
+    cp "${PROGS[native]}" "$SAVE_BINARIES_DIR/bin/$name"
+    chmod +x "$SAVE_BINARIES_DIR/bin/$name"
+  fi
+
+  # 上一版二进制：只按源码指纹匹配，不调用旧编译器；校验 golden 后才参与采样。
+  local oldprog="" ab_ready=0
+  if [ -n "$AB_DIR" ]; then
+    if [ "$AB_ARCH_MISMATCH" = 1 ]; then
+      AB_STATUS[$name]=arch_mismatch
+    elif [ -n "${SKIP["$name:native"]:-}" ]; then
+      AB_STATUS[$name]=current_skipped
+    elif [ -z "${AB_PREV_HASH[$name]:-}" ]; then
+      AB_STATUS[$name]=missing
+    elif [ "${AB_PREV_HASH[$name]}" != "$src_hash" ]; then
+      AB_STATUS[$name]=source_changed
+    else
+      oldprog=$AB_DIR/bin/$name
+      if [ ! -f "$oldprog" ]; then
+        AB_STATUS[$name]=binary_missing
+      elif [ "$(sha256sum "$oldprog" | cut -d' ' -f1)" != "${AB_PREV_SHA[$name]:-}" ]; then
+        AB_STATUS[$name]=binary_mismatch
+      else
+        chmod u+x "$oldprog" 2>/dev/null || true
+        rc=0
+        check_target prev "$oldprog" "$golden" || rc=$?
+        if [ "$rc" -eq 0 ]; then
+          ab_ready=1
+        else
+          AB_STATUS[$name]=old_run_failed
+          oldprog=""
+        fi
+      fi
+    fi
+    if [ "$ab_ready" != 1 ]; then
+      note "  ab: skipped (${AB_STATUS[$name]})"
+    fi
+  fi
+
   local i
   for ((i = 1; i < WARMUP; i++)); do
     [ -n "$cprog" ] && { run_target c_ref "$cprog" >/dev/null 2>&1 || true; }
+    [ "$ab_ready" = 1 ] && { run_target prev "$oldprog" >/dev/null 2>&1 || true; }
     for t in $active; do
       [ -n "${SKIP["$name:$t"]:-}" ] && continue
       run_target "$t" "${PROGS[$t]}" >/dev/null 2>&1 || true
@@ -887,15 +1027,31 @@ run_bench() { # name
 
   # 采样：每个样本由 timestat 一次给出墙钟 / CPU / 峰值 RSS。超时是硬失败（记 timeout），
   # 不是慢：它说明实现已经越过该层允许的倍数。奇数轮先跑被测后端：参照与被测在
-  # 同一次测量里交错，避免宿主负载的单调漂移系统性偏向先跑的一方。
+  # 同一次测量里交错，避免宿主负载的单调漂移系统性偏向先跑的一方；有 A/B 时把上一版
+  # 二进制也放进同一轮交错。
   local phase phases
   for ((i = 0; i < RUNS; i++)); do
-    if [ $((i % 2)) -eq 0 ]; then phases="refs targets"; else phases="targets refs"; fi
+    if [ $((i % 2)) -eq 0 ]; then
+      if [ "$ab_ready" = 1 ]; then phases="refs prev targets"; else phases="refs targets"; fi
+    else
+      if [ "$ab_ready" = 1 ]; then phases="targets prev refs"; else phases="targets refs"; fi
+    fi
     for phase in $phases; do
       if [ "$phase" = refs ]; then
         if [ -n "$cprog" ]; then
           # shellcheck disable=SC2086  # n= 可能是多个 argv（如 "5000 10000"）
           take_sample "$name" c_ref "$creal" 1 $cn || die "$name (c_ref): timed sample failed (exit $SAMPLE_RC)"
+        fi
+        continue
+      fi
+      if [ "$phase" = prev ]; then
+        rc=0
+        take_sample "$name" prev "$oldprog" "$repeat" || rc=$?
+        if [ "$rc" -ne 0 ]; then
+          AB_STATUS[$name]=old_sample_failed
+          ab_ready=0
+          oldprog=""
+          note "  ab: prev sample failed (exit $SAMPLE_RC)"
         fi
         continue
       fi
@@ -926,6 +1082,17 @@ run_bench() { # name
     CPU["$name:$t"]=$(median_of ${CPUVALS["$name:$t"]})
     [ -n "${RSS["$name:$t"]:-}" ] || RSS["$name:$t"]=0
   done
+  if [ -n "$AB_DIR" ] && [ "$ab_ready" = 1 ] && [ -n "${MED["$name:native"]:-}" ]; then
+    MED["$name:prev"]=$(median_of ${WALLVALS["$name:prev"]})
+    CPU["$name:prev"]=$(median_of ${CPUVALS["$name:prev"]})
+    [ -n "${RSS["$name:prev"]:-}" ] || RSS["$name:prev"]=0
+    AB_STATUS[$name]=ok
+    AB_CPU_RATIO[$name]=$(ratio4_of "${CPU["$name:native"]}" "${CPU["$name:prev"]}")
+    AB_RSS_RATIO[$name]=$(ratio4_of "${RSS["$name:native"]:-0}" "${RSS["$name:prev"]:-0}")
+    AB_PAIR_RATIO[$name]=$(paired_ratio_median "${CPUVALS["$name:native"]}" "${CPUVALS["$name:prev"]}")
+  elif [ -n "$AB_DIR" ] && [ "$ab_ready" = 1 ]; then
+    AB_STATUS[$name]=current_skipped
+  fi
 
   # native 默认栈探针：只在计时之外记录，崩溃不中断基线。
   if [ -n "${PROGS[native]:-}" ] && [ -z "${SKIP["$name:native"]:-}" ]; then
@@ -965,6 +1132,9 @@ run_bench() { # name
   done
   if [ -n "${DEFAULT_STACK["$name:native"]:-}" ]; then
     note "  native default_stack_ok=${DEFAULT_STACK["$name:native"]}"
+  fi
+  if [ -n "$AB_DIR" ] && [ "${AB_STATUS[$name]:-}" = ok ]; then
+    note "  ab prev->cur cpu ${CPU["$name:prev"]} -> ${CPU["$name:native"]} ms (${AB_CPU_RATIO[$name]}x, paired ${AB_PAIR_RATIO[$name]}x)"
   fi
 }
 
@@ -1150,6 +1320,36 @@ for name in $BENCHES; do
 done
 [ ${#ORDER[@]} -gt 0 ] || die "no benchmark selected (--only $ONLY)"
 
+emit_binaries_manifest() {
+  local first=1 name bin sha bytes
+  printf '{\n'
+  printf '  "schema": 1,\n'
+  printf '  "meta": {\n'
+  printf '    "timestamp": "%s",\n' "$(json_escape "$TIMESTAMP")"
+  printf '    "compiler": "%s",\n' "$(json_escape "$VUNA_VERSION")"
+  printf '    "compiler_sha256": "%s",\n' "$(json_escape "$VUNA_SHA256")"
+  printf '    "arch": "%s",\n' "$(json_escape "$ARCH")"
+  printf '    "opt_level": %s,\n' "${VUNA_OPT_LEVEL:-3}"
+  printf '    "stack_policy": "%s"\n' "$(json_escape "$STACK_POLICY")"
+  printf '  },\n'
+  printf '  "cases": {\n'
+  for name in "${ORDER[@]}"; do
+    bin="$SAVE_BINARIES_DIR/bin/$name"
+    [ -f "$bin" ] || continue
+    [ "$first" = 1 ] || printf ',\n'
+    first=0
+    sha=$(sha256sum "$bin" | cut -d' ' -f1)
+    bytes=$(wc -c <"$bin" | tr -d ' ')
+    printf '    "%s": { "tier": "%s", "source_hash": "%s", "binary_sha256": "%s", "binary_bytes": %s, "binary": "bin/%s" }' \
+      "$name" "${BENCH_TIER[$name]}" "${AB_SRC_HASH[$name]}" "$sha" "$bytes" "$name"
+  done
+  printf '\n  }\n}\n'
+}
+
+if [ -n "$SAVE_BINARIES_DIR" ]; then
+  emit_binaries_manifest >"$SAVE_BINARIES_DIR/manifest.json"
+fi
+
 # 写一个后端的测量块；$1=name $2=target，$3=缩进。
 emit_backend() {
   local name=$1 target=$2 indent=$3
@@ -1182,6 +1382,20 @@ emit_backend() {
     printf ', "default_stack_ok": %s' "${DEFAULT_STACK["$name:native"]}"
   fi
   printf ' }'
+}
+
+emit_ab() { # name
+  local name=$1 status=${AB_STATUS[$name]:-missing}
+  if [ "$status" = ok ]; then
+    printf '      "ab": { "status": "ok", "source_hash": "%s", "prev_binary_sha256": "%s", "prev_median_ms": %s, "cur_median_ms": %s, "prev_cpu_ms": %s, "cur_cpu_ms": %s, "cpu_ratio": %s, "cpu_pair_ratio": %s, "prev_rss_kb": %s, "cur_rss_kb": %s, "rss_ratio": %s }' \
+      "$(json_escape "${AB_SRC_HASH[$name]}")" "$(json_escape "${AB_PREV_SHA[$name]:-}")" \
+      "${MED["$name:prev"]}" "${MED["$name:native"]}" "${CPU["$name:prev"]}" "${CPU["$name:native"]}" \
+      "${AB_CPU_RATIO[$name]:-0}" "${AB_PAIR_RATIO[$name]:-0}" \
+      "${RSS["$name:prev"]:-0}" "${RSS["$name:native"]:-0}" "${AB_RSS_RATIO[$name]:-0}"
+  else
+    printf '      "ab": { "status": "%s", "source_hash": "%s" }' \
+      "$(json_escape "$status")" "$(json_escape "${AB_SRC_HASH[$name]:-}")"
+  fi
 }
 
 emit_json() {
@@ -1241,7 +1455,13 @@ emit_json() {
         printf '"%s": {}' "$t"
       fi
     done
-    printf ' }\n'
+    if [ -n "$AB_DIR" ]; then
+      printf ' },\n'
+      emit_ab "$name"
+      printf '\n'
+    else
+      printf ' }\n'
+    fi
     printf '    }'
   done
   printf '\n  }\n}\n'
