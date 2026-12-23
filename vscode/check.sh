@@ -9,8 +9,9 @@
 # extension root. This makes the script work both in-tree and from a Nix store
 # copy (where `$0` is a bare file but the cwd holds the copied `vscode/` tree).
 #
-# Requirements: POSIX sh + `node` on PATH (used for JSON parsing and
-# `node --check`). Exits non-zero if any check fails.
+# Requirements: POSIX sh + `bun` and `node` on PATH (`bun` runs the TypeScript
+# helpers; `node` is used for JSON parsing and `node --check`). Exits non-zero
+# if any check fails.
 set -u
 
 ROOT=
@@ -38,6 +39,11 @@ fail() {
   FAILED=1
 }
 
+if ! command -v bun >/dev/null 2>&1; then
+  printf 'FAIL: bun not found on PATH (needed for TypeScript helpers)\n' >&2
+  exit 1
+fi
+
 if ! command -v node >/dev/null 2>&1; then
   printf 'FAIL: node not found on PATH (needed for JSON checks and `node --check`)\n' >&2
   exit 1
@@ -49,8 +55,8 @@ for file in \
   tsconfig.json \
   src/extension.ts \
   src/outline.ts \
-  scripts/build.mjs \
-  scripts/check-grammar.mjs \
+  scripts/build.ts \
+  scripts/check-grammar.ts \
   dist/extension.js \
   syntaxes/vuna.tmLanguage.json \
   language-configuration.json \
@@ -201,16 +207,16 @@ fi
 # --- grammar: every rule compiles, top-level shape holds --------------------
 # Standalone (zero-dependency) checker; reads only files inside this tree so it
 # also works from the Nix store copy where the rest of the repo is absent.
-if [ -f scripts/check-grammar.mjs ]; then
+if [ -f scripts/check-grammar.ts ]; then
   # In-tree check compares the hard-keyword table against the compiler lexer;
   # standalone Nix store copies lack the compiler tree and only check grammar shape.
   LEXER=../packages/compiler/lib/Compiler/Frontend/Lexer.vuna
   if [ -f "$LEXER" ]; then
-    if ! node scripts/check-grammar.mjs syntaxes/vuna.tmLanguage.json --lexer "$LEXER"; then
-      fail 'check-grammar.mjs: grammar rules do not compile or the grammar shape is wrong'
+    if ! bun scripts/check-grammar.ts syntaxes/vuna.tmLanguage.json --lexer "$LEXER"; then
+      fail 'check-grammar.ts: grammar rules do not compile or the grammar shape is wrong'
     fi
-  elif ! node scripts/check-grammar.mjs syntaxes/vuna.tmLanguage.json; then
-    fail 'check-grammar.mjs: grammar rules do not compile or the grammar shape is wrong'
+  elif ! bun scripts/check-grammar.ts syntaxes/vuna.tmLanguage.json; then
+    fail 'check-grammar.ts: grammar rules do not compile or the grammar shape is wrong'
   fi
 fi
 

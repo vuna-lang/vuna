@@ -1,4 +1,4 @@
-/* vuna VS Code extension - built from src/extension.ts by scripts/build.mjs */
+/* vuna VS Code extension - built from src/extension.ts by scripts/build.ts */
 "use strict";
 var __create = Object.create;
 var __defProp = Object.defineProperty;
