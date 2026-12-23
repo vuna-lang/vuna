@@ -15,14 +15,17 @@ export effect clock
 
 -- | 读当前时间戳（微秒）。
 export clockNow : () ->{clock} Int
-clockNow = now
+clockNow = runMain effTimeUs_host
 
 -- | 睡 `us` 微秒；真实 handler 走编译器原生 `@vuna@host@sleep`（阻塞睡眠，不是忙等）。
 export clockSleepMicros : Int ->{clock} Int
-clockSleepMicros us = sleepMicros us
+clockSleepMicros us =
+  let
+    _ = runMain (@vuna@host@sleep us)
+  in 0
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `clock`。
-export handleClock : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> ( () ->{clock | r} a ) ->{ | r} b
+handleClock : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> ( () ->{clock | r} a ) ->{ | r} b
 handleClock ret opH comp = handleEffectRaw (EffLabel clock) "Base.Effect.Clock.ClockOp" (effectId "Base.Effect.Clock.ClockOp") comp ret opH
 
 -- ---------------------------------------------------------------
@@ -35,11 +38,11 @@ clockOpHIOHost i op k =
   case op of
     Now =>
       let
-        t = effTimeUs_host
+        t = runMain effTimeUs_host
       in k t
     SleepMicros us =>
       let
-        slept = @vuna@host@sleep us
+        slept = runMain (@vuna@host@sleep us)
       in k 0
 
 clockHostRet : {a : Type} -> a -> ( () ->{HostOp} a )

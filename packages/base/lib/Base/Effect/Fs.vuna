@@ -204,7 +204,7 @@ export fsMakeDirExclusive : String ->{fs} Bool
 fsMakeDirExclusive p = makeDirExclusive p
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `fs`。
-export handleFs : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (i -> b) -> b) -> ( () ->{fs | r} a ) ->{ | r} b
+handleFs : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (i -> b) -> b) -> ( () ->{fs | r} a ) ->{ | r} b
 handleFs ret opH comp = handleEffectRaw (EffLabel fs) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") comp ret opH
 
 -- ---------------------------------------------------------------
@@ -248,72 +248,72 @@ fsOpHIOHost i op k =
   case op of
     ReadFile p =>
       let
-        r = hostSync (hostReadFileOutcome p)
+        r = runMain (hostReadFileOutcome p)
       in case fsHostStep "readFile ${p}" r of
         FsHostStepOk v => k v
         FsHostStepFail e => fsFail e
     ReadFileRange p offset length =>
       let
-        r = hostSync (hostReadFileRangeOutcome p offset length)
+        r = runMain (hostReadFileRangeOutcome p offset length)
       in case fsHostStep "readFileRange ${p}" r of
         FsHostStepOk v => k v
         FsHostStepFail e => fsFail e
     WriteFile p s =>
       let
-        r = hostSync (hostWriteFileOutcome p s)
+        r = runMain (hostWriteFileOutcome p s)
       in case fsHostStep "writeFile ${p}" r of
         FsHostStepOk _ => k (natFromInt (strLength s))
         FsHostStepFail e => fsFail e
     WriteFileAtomic p s =>
       let
-        r = hostSync (hostWriteFileAtomicOutcome p s)
+        r = runMain (hostWriteFileAtomicOutcome p s)
       in case fsHostStep "writeFileAtomic ${p}" r of
         FsHostStepOk _ => k (strLength s)
         FsHostStepFail e => fsFail e
     ReadDir p =>
       let
-        r = hostSync (hostReadDirOutcome p)
+        r = runMain (hostReadDirOutcome p)
       in case fsHostStep "readDir ${p}" r of
         FsHostStepOk xs => k (sortEntries xs)
         FsHostStepFail e => fsFail e
     IsDirectory p =>
       let
-        r = hostSync (hostIsDirectoryOutcome p)
+        r = runMain (hostIsDirectoryOutcome p)
       in case fsHostStep "isDirectory ${p}" r of
         FsHostStepOk b => k b
         FsHostStepFail e => fsFail e
     MakeDir p =>
       let
-        r = hostSync (hostMakeDirOutcome p)
+        r = runMain (hostMakeDirOutcome p)
       in case fsHostStep "makeDir ${p}" r of
         FsHostStepOk _ => k 0
         FsHostStepFail e => fsFail e
     RemoveFile p =>
       let
-        r = hostSync (hostRemoveFileOutcome p)
+        r = runMain (hostRemoveFileOutcome p)
       in case fsHostStep "removeFile ${p}" r of
         FsHostStepOk _ => k 0
         FsHostStepFail e => fsFail e
     RemoveTree p =>
       let
-        r = hostSync (hostRemoveTreeOutcome p)
+        r = runMain (hostRemoveTreeOutcome p)
       in case fsHostStep "removeTree ${p}" r of
         FsHostStepOk _ => k 0
         FsHostStepFail e => fsFail e
     Rename src dst =>
       let
-        r = hostSync (hostRenameOutcome src dst)
+        r = runMain (hostRenameOutcome src dst)
       in case fsHostStep "rename ${src} -> ${dst}" r of
         FsHostStepOk _ => k 0
         FsHostStepFail e => fsFail e
     Symlink target link =>
       let
-        r = hostSync (hostSymlinkOutcome target link)
+        r = runMain (hostSymlinkOutcome target link)
       in case fsHostStep "symlink ${target} -> ${link}" r of
         FsHostStepOk _ => k 0
         FsHostStepFail e => fsFail e
     MakeDirExclusive p =>
-      case hostSync (hostMakeDirExclusiveOutcome p) of
+      case runMain (hostMakeDirExclusiveOutcome p) of
         HostOk _ => k True
         HostExists => k False
         HostMissing => fsFail (FsMissing "makeDirExclusive ${p}")
@@ -325,15 +325,15 @@ fsOpHIOHost i op k =
         HostIo => fsFail (FsIo "makeDirExclusive ${p}")
     FileExists p =>
       let
-        b = hostSync (@vuna@host@fileExists p)
+        b = runMain (@vuna@host@fileExists p)
       in k b
     FileMtime p =>
       let
-        r = hostSync (hostFileMtimeOutcome p)
+        r = runMain (hostFileMtimeOutcome p)
       in k (fsHostMaybe r)
     FileSize p =>
       let
-        r = hostSync (hostFileSizeOutcome p)
+        r = runMain (hostFileSizeOutcome p)
       in k (fmap natFromInt (fsHostMaybe r))
 
 fsHostRet : {a : Type} -> a -> ( () ->{FsErrorOp} a )
@@ -380,8 +380,8 @@ runFsErrorHost comp =
       Ok a => pure a
       Err msg =>
         let
-          printed = hostSync (@vuna@prim_eff_eprint "vuna: ${msg}\n")
-          exited = hostSync (@vuna@prim_eff_exit 1)
+          printed = runMain (@vuna@prim_eff_eprint "vuna: ${msg}\n")
+          exited = runMain (@vuna@prim_eff_exit 1)
         in prim_fail "unreachable: fs error handler"
 
 -- ---------------------------------------------------------------

@@ -18,14 +18,14 @@ export effect console
 
 -- | 发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `console` 条目。
 export consolePrint : String ->{console} Nat
-consolePrint s = print s
+consolePrint s = natFromInt (runMain (@vuna@host@print s))
 
 -- | `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
 export consoleEprint : String ->{console} Int
-consoleEprint s = ePrint s
+consoleEprint s = runMain (@vuna@prim_eff_eprint s)
 
 -- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `console`。
-export handleConsole : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> ( () ->{console | r} a ) ->{ | r} b
+handleConsole : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> ( () ->{console | r} a ) ->{ | r} b
 handleConsole ret opH comp = handleEffectRaw (EffLabel console) "Base.Effect.Console.ConsoleOp" (effectId "Base.Effect.Console.ConsoleOp") comp ret opH
 
 -- ---------------------------------------------------------------
@@ -37,11 +37,11 @@ consoleOpHILib i op k =
   case op of
     Print s =>
       let
-        r = fmap natFromInt (@vuna@host@print s)
+        r = natFromInt (runMain (@vuna@host@print s))
       in k r
     EPrint s =>
       let
-        r = @vuna@prim_eff_eprint s
+        r = runMain (@vuna@prim_eff_eprint s)
       in k r
 
 consoleHostRet : {a : Type} -> a -> ( () ->{HostOp} a )

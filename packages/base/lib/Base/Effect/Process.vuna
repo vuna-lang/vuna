@@ -83,7 +83,7 @@ processErrorText (ProcessTooManyChildren p) = "process: ${p}: too many concurren
 processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `process`。
-export handleProcess : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> ( () ->{process | r} a ) ->{ | r} b
+handleProcess : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> ( () ->{process | r} a ) ->{ | r} b
 handleProcess ret opH comp = handleEffectRaw (EffLabel process) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") comp ret opH
 
 -- 宿主结果 → process 步骤（纯函数；续延留在 handler 分支里以满足直接效应降级）。
@@ -120,60 +120,60 @@ processOpHIOWithHost i op k =
   case op of
     SelfArgs =>
       let
-        xs = hostSync @vuna@host@getArgs
+        xs = runMain @vuna@host@getArgs
       in k xs
-    SelfExit c => k (runHost (@vuna@prim_eff_exit_process_host c))
+    SelfExit c => k (runMain (@vuna@prim_eff_exit_process_host c))
     ChildRunIn dir args =>
       let
-        step = processHostStep "runIn ${dir}" (hostSync (hostRunInOutcome dir args))
+        step = processHostStep "runIn ${dir}" (runMain (hostRunInOutcome dir args))
       in case step of
         ProcessHostStepOk v => k v
         ProcessHostStepFail e => processFail e
     ChildSpawn args =>
       let
-        step = processHostStep "spawn" (hostSync (hostSpawnOutcome args))
+        step = processHostStep "spawn" (runMain (hostSpawnOutcome args))
       in case step of
         ProcessHostStepOk v => k v
         ProcessHostStepFail e => processFail e
     ChildWait h =>
       let
-        step = processHostStep "wait" (hostSync (hostWaitOutcome h))
+        step = processHostStep "wait" (runMain (hostWaitOutcome h))
       in case step of
         ProcessHostStepOk v => k v
         ProcessHostStepFail e => processFail e
     ChildSpawnPiped args =>
       let
-        step = processHostStep "spawnPiped" (hostSync (hostSpawnPipedOutcome args))
+        step = processHostStep "spawnPiped" (runMain (hostSpawnPipedOutcome args))
       in case step of
         ProcessHostStepOk v => k v
         ProcessHostStepFail e => processFail e
     ChildSpawnPty cols rows args =>
       let
-        step = processHostStep "spawnPty" (hostSync (hostSpawnPtyOutcome cols rows args))
+        step = processHostStep "spawnPty" (runMain (hostSpawnPtyOutcome cols rows args))
       in case step of
         ProcessHostStepOk v => k v
         ProcessHostStepFail e => processFail e
     ChildWrite h s =>
       let
-        step = processHostStep "write" (hostSync (hostChildWriteOutcome h s))
+        step = processHostStep "write" (runMain (hostChildWriteOutcome h s))
       in case step of
         ProcessHostStepOk v => k v
         ProcessHostStepFail e => processFail e
     ChildRead h n t =>
       let
-        step = processHostStep "read" (hostSync (hostChildReadOutcome h (natToInt n) t))
+        step = processHostStep "read" (runMain (hostChildReadOutcome h (natToInt n) t))
       in case step of
         ProcessHostStepOk hr => k (childReadOfHost hr)
         ProcessHostStepFail e => processFail e
     ChildClose h =>
       let
-        step = processHostStep "close" (hostSync (hostChildCloseOutcome h))
+        step = processHostStep "close" (runMain (hostChildCloseOutcome h))
       in case step of
         ProcessHostStepOk v => k v
         ProcessHostStepFail e => processFail e
     ChildResize h cols rows =>
       let
-        step = processHostStep "resize" (hostSync (hostChildResizeOutcome h cols rows))
+        step = processHostStep "resize" (runMain (hostChildResizeOutcome h cols rows))
       in case step of
         ProcessHostStepOk v => k v
         ProcessHostStepFail e => processFail e
@@ -221,6 +221,6 @@ runProcessErrorHost comp =
       Ok a => pure a
       Err msg =>
         let
-          printed = hostSync (@vuna@prim_eff_eprint "vuna: ${msg}\n")
-          exited = hostSync (@vuna@prim_eff_exit 1)
+          printed = runMain (@vuna@prim_eff_eprint "vuna: ${msg}\n")
+          exited = runMain (@vuna@prim_eff_exit 1)
         in prim_fail "unreachable: process error handler"
