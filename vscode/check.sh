@@ -48,6 +48,7 @@ for file in \
   package.json \
   tsconfig.json \
   src/extension.ts \
+  src/outline.ts \
   scripts/build.mjs \
   scripts/check-grammar.mjs \
   dist/extension.js \
@@ -211,8 +212,11 @@ if [ -f dist/extension.js ]; then
   if ! node --check dist/extension.js >/dev/null 2>&1; then
     fail 'node --check dist/extension.js failed'
   fi
-  if ! grep -Fq "runVuna(['check'" dist/extension.js; then
+  if ! grep -Fq 'runVuna(' dist/extension.js || ! grep -Fq 'vuna.checkFile' dist/extension.js; then
     fail 'dist/extension.js does not wire the "vuna check" command'
+  fi
+  if ! grep -Fq 'registerDocumentSymbolProvider' dist/extension.js; then
+    fail 'dist/extension.js does not register the document symbol provider'
   fi
 fi
 

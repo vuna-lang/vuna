@@ -11,6 +11,8 @@ import { promisify } from 'node:util';
 
 import * as vscode from 'vscode';
 
+import { collectOutline, type OutlineKind, type OutlineNode } from './outline';
+
 const execFileAsync = promisify(execFile) as (
   file: string,
   args: readonly string[],
@@ -44,6 +46,53 @@ interface ExecResult {
   stderr: string;
 }
 
+function outlineSymbolKind(kind: OutlineKind): vscode.SymbolKind {
+  switch (kind) {
+    case 'data':
+      return vscode.SymbolKind.Enum;
+    case 'newtype':
+    case 'record':
+      return vscode.SymbolKind.Struct;
+    case 'class':
+    case 'effect':
+      return vscode.SymbolKind.Interface;
+    case 'instance':
+      return vscode.SymbolKind.Object;
+    case 'axiom':
+      return vscode.SymbolKind.Constant;
+    case 'macro':
+    case 'function':
+      return vscode.SymbolKind.Function;
+    case 'constructor':
+      return vscode.SymbolKind.Constructor;
+    case 'field':
+      return vscode.SymbolKind.Field;
+    case 'method':
+    case 'operation':
+      return vscode.SymbolKind.Method;
+  }
+}
+
+function toDocumentSymbol(node: OutlineNode): vscode.DocumentSymbol {
+  const range = new vscode.Range(node.startLine, node.startChar, node.endLine, node.endChar);
+  const selectionRange = new vscode.Range(node.startLine, node.nameStart, node.startLine, node.nameEnd);
+  const symbol = new vscode.DocumentSymbol(
+    node.name,
+    '',
+    outlineSymbolKind(node.kind),
+    range,
+    selectionRange,
+  );
+  symbol.children = node.children.map(toDocumentSymbol);
+  return symbol;
+}
+
+const outlineProvider: vscode.DocumentSymbolProvider = {
+  provideDocumentSymbols(document) {
+    return collectOutline(document.getText()).map(toDocumentSymbol);
+  },
+};
+
 export function activate(context: vscode.ExtensionContext): void {
   outputChannel = vscode.window.createOutputChannel(OUTPUT_CHANNEL_NAME);
   context.subscriptions.push(
@@ -56,6 +105,7 @@ export function activate(context: vscode.ExtensionContext): void {
       buildPackage(resource),
     ),
     vscode.commands.registerCommand('vuna.showVersion', () => showVersion()),
+    vscode.languages.registerDocumentSymbolProvider({ language: LANGUAGE_ID }, outlineProvider),
   );
   log('[vuna] extension activated');
 }
