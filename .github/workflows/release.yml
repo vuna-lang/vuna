@@ -75,6 +75,12 @@ jobs:
           BUILD_VERSION: ${{ steps.v.outputs.buildVersion }}
         run: sh scripts/release/package.sh --version "$VERSION" --build-version "$BUILD_VERSION" --out dist
 
+      - name: 打包源码
+        if: steps.v.outputs.published == 'false'
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: sh scripts/release/package-source.sh --version "$VERSION" --ref "$GITHUB_SHA" --out dist
+
       - name: 摘要与发布
         if: steps.v.outputs.published == 'false'
         env:
@@ -83,7 +89,7 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: |
           cd dist
-          sha256sum "vuna-$VERSION-x86_64-linux.tar.zst" > SHA256SUMS
+          sha256sum "vuna-$VERSION-x86_64-linux.tar.zst" "vuna-$VERSION-source.tar.gz" > SHA256SUMS
           cat SHA256SUMS
           tag="v$VERSION"
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
