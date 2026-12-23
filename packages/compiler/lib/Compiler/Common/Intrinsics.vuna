@@ -375,6 +375,10 @@ effHandleEffectName = langItemText LiActionHandleEffectName
 export effHandleEffectTaggedName : String
 effHandleEffectTaggedName = langItemText LiActionHandleEffectTaggedName
 
+-- | 通用 handler 原语：`Base.Effect.Kernel.handleEffectRaw`。
+export effHandleEffectRawName : String
+effHandleEffectRawName = langItemText LiActionHandleEffectRawName
+
 
 -- | 带实例 tag 的行条目类型：`Base.Effect.Kernel.EffTagged`。
 export effTaggedName : String
