@@ -68,14 +68,14 @@ performEffect key keyId sig o = prim_effectPerformId key keyId o
 export performEffectTagged : (0 tag : String) -> {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> (o : sigOf sig i) ->{ | EffTagged (sigOf sig) tag :: r} i
 performEffectTagged tag key keyId sig o = prim_effectPerformId key keyId o
 
--- | 库级类型化 `handle` 原语（默认实例）：`ret` 处理正常返回，`opH` 统一处理每个操作，
--- 结果行删除 `EffLabel (sigOf sig)`。行删除统一由行集合语义完成。
-export handleEffect : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: r} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) ->{ | r} b
+-- | 库级类型化 `handle` 原语（默认实例）：`ret` / `opH` / 续延共享残余行 `r`，handler
+-- 子句自身可以执行残余行里的效应；结果行删除 `EffLabel (sigOf sig)`。
+export handleEffect : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
 handleEffect key keyId sig comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp
 
 -- | 带实例 tag 的类型化 `handle` 原语：行条目是 `EffTagged (sigOf sig) tag`。
-export handleEffectTagged : (0 tag : String) -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffTagged (sigOf sig) tag :: r} a ) -> (a -> b) -> ((i : Type) -> (o : sigOf sig i) -> (i -> b) -> b) ->{ | r} b
+export handleEffectTagged : (0 tag : String) -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffTagged (sigOf sig) tag :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
 handleEffectTagged tag key keyId sig comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp
 
