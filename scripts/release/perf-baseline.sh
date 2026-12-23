@@ -9,6 +9,7 @@
 # 资产（挂在 Release 上）：
 #   readings-<version>-programs.json     生产趟：二进制尺寸 + 编译器构建 + 程序运行时间/空间
 #   readings-<version>-obs.json          观测趟：compiler counters + 程序 GC 分配/回收 + zero_gc 状态
+#   bench-binaries-<version>.tar.zst     本版 native bench 产物 + source_hash 清单（供下一版同 job A/B）
 #   readings-<version>-manifest.json     记录发布物摘要/编译器摘要/各资产 sha256/runner
 #
 # manifest 最后上传，作为「该版本基线完整」的标记；`--force` 才覆盖已存在的基线。
@@ -79,6 +80,11 @@ VERSION=${VERSION#v}
 [ -d "$REPO" ] || die "repo 不存在：$REPO"
 REPO=$(cd "$REPO" && pwd)
 cd "$REPO"
+
+# 只有支持 --save-binaries/--ab-dir 的 bench/run.sh 才能做同 job 二进制 A/B；
+# 旧 tag 的基线重跑保持原口径，不硬塞新参数。
+supports_ab=0
+if grep -q -- '--save-binaries' bench/run.sh 2>/dev/null; then supports_ab=1; fi
 
 for tool in gh jq git tar zstd sha256sum awk sort wc uname getconf; do
   command -v "$tool" >/dev/null 2>&1 || die "缺少工具 $tool"
@@ -200,6 +206,7 @@ prev_version=""
 prev_assets_release=""
 prev_programs=""
 prev_obs=""
+prev_ab_dir=""
 
 if find_previous_baseline; then
   echo "perf-baseline: 对比上一版 $prev_tag（资产在 $prev_assets_release）" >&2
@@ -209,6 +216,7 @@ if find_previous_baseline; then
     --dir "$WORK/prev"
   prev_manifest="$WORK/prev/readings-$prev_version-manifest.json"
   prev_programs="$WORK/prev/readings-$prev_version-programs.json"
+  prev_ab_dir=""
   jq -e --arg v "$prev_version" '.schema == 1 and .version == $v' "$prev_manifest" >/dev/null ||
     die "上一版基线 manifest 无效：$prev_tag"
   verify_asset() {
@@ -224,6 +232,14 @@ if find_previous_baseline; then
     gh release download "$prev_assets_release" --pattern "$prev_obs_name" --dir "$WORK/prev"
     prev_obs="$WORK/prev/$prev_obs_name"
     verify_asset "$prev_obs_name" "$prev_obs"
+  fi
+  prev_ab_asset="bench-binaries-$prev_version.tar.zst"
+  if [ "$supports_ab" = 1 ] && jq -e --arg n "$prev_ab_asset" '.assets[]? | select(.name == $n)' "$prev_manifest" >/dev/null 2>&1; then
+    gh release download "$prev_assets_release" --pattern "$prev_ab_asset" --dir "$WORK/prev"
+    verify_asset "$prev_ab_asset" "$WORK/prev/$prev_ab_asset"
+    mkdir -p "$WORK/prev-binaries"
+    tar --zstd -xf "$WORK/prev/$prev_ab_asset" -C "$WORK/prev-binaries"
+    prev_ab_dir="$WORK/prev-binaries"
   fi
   prev_gc_source=$prev_programs
   [ -n "$prev_obs" ] && prev_gc_source=$prev_obs
@@ -257,6 +273,12 @@ run_programs() {
     attempt=$((attempt + 1))
     [ "$attempt" -le 20 ] || die "programs 基准连续失败，无法收敛"
     args=(--compiler "$VUNA_BIN" --runs 5 --warmup 2 --json "$out_programs")
+    if [ "$supports_ab" = 1 ]; then
+      rm -rf "$WORK/cur-binaries"
+      mkdir -p "$WORK/cur-binaries"
+      args+=(--save-binaries "$WORK/cur-binaries")
+      if [ -n "$prev_ab_dir" ]; then args+=(--ab-dir "$prev_ab_dir"); fi
+    fi
     if [ -n "$skipped_programs" ]; then
       mapfile -t all < <(list_programs "$programs_repo")
       [ "${#all[@]}" -gt 0 ] || die "无法列出 programs 基准清单"
@@ -303,6 +325,13 @@ run_suite_in() {
 
 echo "== programs（native，5 runs / 2 warmup）==" >&2
 run_programs
+bin_asset="bench-binaries-$VERSION.tar.zst"
+bin_sha256=""
+if [ "$supports_ab" = 1 ] && [ -f "$WORK/cur-binaries/manifest.json" ]; then
+  echo "== 打包本版 bench 二进制存档 ==" >&2
+  tar --zstd -cf "$WORK/out/$bin_asset" -C "$WORK/cur-binaries" .
+  bin_sha256=$(sha256sum "$WORK/out/$bin_asset" | awk '{ print $1 }')
+fi
 obs_verdict="recorded"
 echo "== obs（native，counters + GC）==" >&2
 obs_rc=0
@@ -333,6 +362,8 @@ fi
 
 artifacts_tsv="$WORK/artifacts.tsv"
 runtime_tsv="$WORK/runtime.tsv"
+ab_tsv="$WORK/ab.tsv"
+ab_skipped_tsv="$WORK/ab-skipped.tsv"
 zero_gc_full_tsv="$WORK/zero-gc-full.tsv"
 changes_tsv="$WORK/changes.tsv"
 changes_sorted="$WORK/changes.sorted.tsv"
@@ -361,7 +392,7 @@ if [ -n "$prev_programs" ]; then
     | (if (($b | type) == "number") and $b > 0 then (($c - $b) / $b * 100 | tostring) else "-" end) as $p
     | [
         $name,
-        (if $k == "cpu_vs_c" then "CPU" else "RSS" end),
+        (if $k == "cpu_vs_c" then "CPU(vs C)" else "RSS(vs C)" end),
         (if ($b | type) == "number" then ($b | tostring) else "-" end),
         ($c | tostring),
         $p
@@ -380,8 +411,30 @@ else
     | ["cpu_vs_c", "rss_vs_c"][] as $k
     | ($r[$k] // null) as $c
     | select(($c | type) == "number")
-    | [$name, (if $k == "cpu_vs_c" then "CPU" else "RSS" end), "-", ($c | tostring), "-"] | @tsv
+    | [$name, (if $k == "cpu_vs_c" then "CPU(vs C)" else "RSS(vs C)" end), "-", ($c | tostring), "-"] | @tsv
   ' "$out_programs" >"$runtime_tsv"
+fi
+jq -r '
+  def s: if . == null then "-" else tostring end;
+  .benchmarks | to_entries[] | .key as $n
+  | (.value.ab // {status: "none"}) as $a
+  | [$n, ($a.status // "none"), ($a.cpu_ratio | s), ($a.rss_ratio | s),
+     ($a.prev_cpu_ms | s), ($a.cur_cpu_ms | s),
+     ($a.prev_rss_kb | s), ($a.cur_rss_kb | s)] | @tsv
+' "$out_programs" >"$ab_tsv"
+ab_have=$(awk -F '\t' '$2 != "none" { n++ } END { print n + 0 }' "$ab_tsv")
+ab_ok_count=$(awk -F '\t' '$2 == "ok" { n++ } END { print n + 0 }' "$ab_tsv")
+ab_skip_count=$(awk -F '\t' '$2 != "ok" && $2 != "none" { n++ } END { print n + 0 }' "$ab_tsv")
+awk -F '\t' '$2 != "ok" && $2 != "none"' "$ab_tsv" >"$ab_skipped_tsv"
+if [ -n "$prev_programs" ] && [ "$ab_ok_count" -gt 0 ]; then
+  awk -F '\t' '
+    $2 == "ok" && $3 != "-" && $3 + 0 > 0 {
+      printf "%s\tCPU(A/B)\t1.00\t%.4f\t%.1f\n", $1, $3, ($3 - 1) * 100
+    }
+    $2 == "ok" && $4 != "-" && $4 + 0 > 0 {
+      printf "%s\tRSS(A/B)\t1.00\t%.4f\t%.1f\n", $1, $4, ($4 - 1) * 100
+    }
+  ' "$ab_tsv" >>"$runtime_tsv"
 fi
 
 zero_gc_total=$(jq -r '.cases | length' "$zero_gc_cases")
@@ -508,7 +561,7 @@ if [ -n "$prev_programs" ]; then
     }
   ' "$artifacts_tsv" >>"$changes_tsv"
   awk -F '\t' '
-    $5 != "-" && ($5 > 10 || $5 < -10) {
+    ($2 == "CPU(A/B)" || $2 == "RSS(A/B)") && $5 != "-" && ($5 > 10 || $5 < -10) {
       p = $5 + 0
       mag = p < 0 ? -p : p
       printf "%s\t%.6f\t%s\t%s\t%s\t%s\t%.6f\n", (p > 0 ? "regress" : "improve"), mag, $1, $2, $3, $4, p
@@ -536,7 +589,7 @@ imp_count=$(awk -F '\t' '$1 == "improve" { n++ } END { print n + 0 }' "$changes_
 comparable_count=0
 if [ -n "$prev_programs" ]; then
   artifact_cmp=$(awk -F '\t' '$4 != "-" { n++ } END { print n + 0 }' "$artifacts_tsv")
-  runtime_cmp=$(awk -F '\t' '$5 != "-" { n++ } END { print n + 0 }' "$runtime_tsv")
+  runtime_cmp=$(awk -F '\t' '($2 == "CPU(A/B)" || $2 == "RSS(A/B)") && $5 != "-" { n++ } END { print n + 0 }' "$runtime_tsv")
   comparable_count=$((artifact_cmp + runtime_cmp + zg_alloc_cases))
   jq -r '
     (.new_zero | sort_by(.name)[] |
@@ -556,7 +609,7 @@ emit_change_rows() {
   local dir=$1
   awk -F '\t' -v dir="$dir" '
     $1 == dir {
-      if ($4 == "CPU" || $4 == "RSS") {
+      if ($4 ~ /^CPU/ || $4 ~ /^RSS/) {
         b = sprintf("%.2fx", $5)
         c = sprintf("%.2fx", $6)
       } else {
@@ -625,6 +678,15 @@ emit_zero_gc_transition_rows() {
   if [ -n "$prev_programs" ]; then
     echo "\`v$prev_version\` → \`v$VERSION\`"
     echo
+    if [ "$ab_have" -gt 0 ]; then
+      if [ "$ab_ok_count" -gt 0 ]; then
+        echo "同 job A/B：匹配 $ab_ok_count 项，跳过 $ab_skip_count 项。"
+      else
+        echo "同 job A/B：没有可比较的匹配用例（跳过 $ab_skip_count 项）。"
+      fi
+    else
+      echo "本次没有可用的同 job A/B 二进制存档：CPU / RSS 变化仅作参考，不计入回退/改善。"
+    fi
     echo "超过 10% 的变化：回退 $reg_count 项、改善 $imp_count 项；零 GC 状态变化 $transition_count 项。"
     if [ "$zg_measured" -gt 0 ]; then
       zg_zero_delta=$(printf '%+d' "$((zg_zero_cur - zg_zero_old))")
@@ -686,12 +748,20 @@ emit_zero_gc_transition_rows() {
   echo '| --- | ---: | ---: | ---: |'
   emit_artifact_full_rows
   echo
-  echo '#### 运行时（native，相对手写 C）'
+  echo '#### 运行时（native，同 job A/B 与相对手写 C）'
   echo
   echo '| 用例 | 指标 | 上版 | 本版 | 变化 |'
   echo '| --- | --- | ---: | ---: | ---: |'
   emit_runtime_full_rows
   echo
+  if [ -s "$ab_skipped_tsv" ]; then
+    echo '#### A/B 未比较用例'
+    echo
+    echo '| 用例 | 原因 |'
+    echo '| --- | --- |'
+    awk -F '\t' '{ printf "| %s | %s |\n", $1, $2 }' "$ab_skipped_tsv"
+    echo
+  fi
   echo '#### 零 GC（native 稳态）'
   echo
   echo "共 $zero_gc_total 项：\`zero-gc\` $zero_gc_zero、\`allocates\` $zero_gc_alloc、\`n/a\` $zero_gc_na。"
@@ -706,7 +776,9 @@ emit_zero_gc_transition_rows() {
   echo '<summary>口径说明</summary>'
   echo
   echo "- 编译器：\`v$VERSION\`（commit \`${commit:0:12}\`，build-version \`$build_version\`，二进制 $compiler_binary_bytes 字节；stage2 == stage3）"
-  asset_names="\`$programs_asset\`、\`$obs_asset\`、\`$manifest_name\`"
+  asset_names="\`$programs_asset\`、\`$obs_asset\`"
+  [ -n "$bin_sha256" ] && asset_names="$asset_names、\`$bin_asset\`"
+  asset_names="$asset_names、\`$manifest_name\`"
   if [ "$assets_release" = "$tag" ]; then
     echo "- 基线资产：$asset_names"
   else
@@ -717,7 +789,8 @@ emit_zero_gc_transition_rows() {
   if [ -n "$skipped_programs" ]; then
     echo "- 跳过 programs 基准：\`$skipped_programs\`（发布编译器无法通过该基准，详见 manifest）"
   fi
-  echo '- 指标口径：只列跨机器可比的产物字节、native 相对手写 C 的 CPU / RSS ratio 与 native 稳态分配；绝对耗时、构建耗时与原始 RSS 见资产 JSON。'
+  echo '- 指标口径：回退/改善只统计同 job A/B 的 native CPU / RSS（上版=1.00x，本版/上版，越小越好）、产物字节与 native 稳态分配；CPU(vs C) / RSS(vs C) 仅作参考，不计入回退。绝对耗时、构建耗时与原始 RSS 见资产 JSON。'
+  echo '- 同 job A/B：上一版发布时存档的 native bench 二进制与本版二进制在同一 runner 上交错运行；用例源码/sidecar 哈希一致才比较，bench 变更或缺失跳过。'
   echo '- 变化阈值：顶部只列 |变化| > 10% 的项，按幅度排序；ratio、产物字节与稳态分配均以更小为更好。零 GC 状态切换没有百分比含义，单独列出。'
   zg_def="- 零 GC 口径：\`native\` 稳态（入口之后到退出）；\`zero-gc\` 为稳态分配 0 字节且无回收，\`allocates\` 为仍有分配，\`n/a\` 为无 GC 读数。"
   if [ -n "$prev_programs" ]; then
@@ -754,6 +827,8 @@ jq -n \
   --arg p_skipped "$skipped_programs" \
   --arg o_name "$obs_asset" \
   --arg o_sha "$obs_sha256" \
+  --arg b_name "$bin_asset" \
+  --arg b_sha "$bin_sha256" \
   --arg timestamp "$timestamp" \
   --arg arch "$arch" \
   --argjson nproc "$nproc_json" \
@@ -774,9 +849,13 @@ jq -n \
     assets: [
       { name: $p_name, sha256: $p_sha },
       { name: $o_name, sha256: $o_sha }
-    ],
+    ] + (if $b_sha != "" then [{ name: $b_name, sha256: $b_sha }] else [] end),
     config: {
-      programs: { target: "native", runs: 5, warmup: 2, mode: "ratio-only", skipped: ($p_skipped | split(", ") | map(select(. != ""))) },
+      programs: {
+        target: "native", runs: 5, warmup: 2, mode: "ratio-only",
+        skipped: ($p_skipped | split(", ") | map(select(. != ""))),
+        ab: ($b_sha != "")
+      },
       obs: { target: "native" }
     },
     runner: { image: $runner_image, arch: $arch, nproc: $nproc },
@@ -789,6 +868,7 @@ cat "$summary"
 
 echo "== 上传 $assets_release 基线资产 ==" >&2
 upload_assets=("$out_programs" "$out_obs")
+[ -n "$bin_sha256" ] && upload_assets+=("$WORK/out/$bin_asset")
 gh release upload "$assets_release" "${upload_assets[@]}" --clobber
 gh release upload "$assets_release" "$WORK/out/$manifest_name" --clobber
 
