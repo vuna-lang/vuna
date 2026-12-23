@@ -611,7 +611,7 @@ makeEnv root pkgs =
     baseDir = TEnv.tempBaseEff
     store = readEnvVar EVPkgState
     now = clockNow
-    tmp = "${baseDir}/vuna-test-${strFromInt now}"
+    tmp = "${baseDir}/vuna-test-case-${strFromInt now}"
     pkgDir =
       case pkgs of
         p :: _ => packageDir p
@@ -1502,11 +1502,15 @@ caseBody cache ctx inputs spec bundle =
 
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
 buildCacheSchema : String
-buildCacheSchema = "vuna-pkg-test-build 3"
+buildCacheSchema = "vuna-pkg-test-build 4"
 
 -- | 内部：bundle 缓存 schema（与单模块缓存分开，bundle 键口径独立演进）。
 bundleCacheSchema : String
-bundleCacheSchema = "vuna-pkg-test-bundle 2"
+bundleCacheSchema = "vuna-pkg-test-bundle 3"
+
+-- | 测试入口二进制在产物目录内的相对路径（module case / exec wrapper 共用）。
+testCaseBinPath : String
+testCaseBinPath = "bin/vuna-test-case"
 
 -- | 内部：module wrapper 固定 import 的模块（与 `moduleWrapperSource` 共用同一份清单）。
 caseWrapperImports : List String
@@ -1629,7 +1633,7 @@ cacheDirOf cache key = "${cache.pcRoot}/pkg-test/${cache.pcOwner}/${key}"
 cacheHit : String ->{HostOp, TEnv.TestEnv} Bool
 cacheHit dir =
   let
-    bin = TEnv.hostFileExists "${dir}/bin/vuna-test"
+    bin = TEnv.hostFileExists "${dir}/${testCaseBinPath}"
     stamp = TEnv.hostFileExists "${dir}/built"
   in (bin && stamp)
 
@@ -1765,7 +1769,7 @@ runPreparedCase env cache ctx wrapper spec cacheDir key argvFor =
                     Nothing =>
                       let
                         _ = storeBinary cache cacheDir buildDir caseDir key
-                      in runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "bin/vuna-test")
+                      in runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor testCaseBinPath)
         )
   in MkUnit
 
@@ -1783,7 +1787,7 @@ runCachedCase env cache spec cacheDir argvFor =
       Lock.withBuildLock
         buildLockOps
         buildDir
-        (\_ => runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "${cacheDir}/bin/vuna-test"))
+        (\_ => runTestProcess cache caseDir buildDir outDir spec.specTimeout (argvFor "${cacheDir}/${testCaseBinPath}"))
   in MkUnit
 
 -- | 内部：把成功链接的二进制放进缓存；写失败不影响本次运行。
@@ -1800,12 +1804,12 @@ storeBinaryIn cacheDir buildDir caseDir key =
     _ = TEnv.hostEnsureDir "${cacheDir}/bin"
     copied =
       TEnv.hostRun
-        (procReq ["cp", "${buildDir}/bin/vuna-test", "${cacheDir}/bin/vuna-test.new"] cacheDir 0 scratch)
+        (procReq ["cp", "${buildDir}/${testCaseBinPath}", "${cacheDir}/${testCaseBinPath}.new"] cacheDir 0 scratch)
   in if copied.procTimedOut || copied.procExit /= 0 then
       pure MkUnit
     else
       let
-        moved = TEnv.hostRun (procReq ["mv", "${cacheDir}/bin/vuna-test.new", "${cacheDir}/bin/vuna-test"] cacheDir 0 scratch)
+        moved = TEnv.hostRun (procReq ["mv", "${cacheDir}/${testCaseBinPath}.new", "${cacheDir}/${testCaseBinPath}"] cacheDir 0 scratch)
       in if moved.procExit == 0 then TEnv.hostWriteFile "${cacheDir}/built" (key ++ "\n") else MkUnit
 
 -- | 内部：模块 case：先看失败戳 / 缓存；未命中才构建（bundle 同键单飞），再跑。
@@ -1892,7 +1896,7 @@ bundleBuildDirOf : TEnv.Env -> PackageContext -> String
 bundleBuildDirOf env ctx =
   "${contextDir ctx}/tests/.case-tmp/bundle-${strFromInt (hashTextStrong env.envTmp)}"
 
--- | 内部：测试入口的 native 产码；产物名固定为 `vuna-test`（`build.sh` 链接到 `bin/vuna-test`）。
+-- | 内部：测试入口的 native 产码；产物路径固定为 [testCaseBinPath]（`build.sh` 链接到 `bin/vuna-test-case`）。
 --
 -- 走 `vuna build --emit-only` 子进程而不是进程内包装：一次 wrapper 产码要全量
 -- 精化入口闭包，模块 case连续构建时会把宿主进程的堆推到历史高水位。子进程退出即归还
@@ -1914,7 +1918,7 @@ compilePreparedUnit cache ctx wrapper outDir budget =
 buildShared : String -> String -> Int ->{HostOp, TEnv.TestEnv} (Maybe String)
 buildShared shared outDir timeout =
   let
-    build = TEnv.hostRun (procReq ["sh", "build.sh", "bin/vuna-test"] shared timeout outDir)
+    build = TEnv.hostRun (procReq ["sh", "build.sh", testCaseBinPath] shared timeout outDir)
   in if build.procTimedOut then
       pure (Just "timed out after ${strFromInt timeout}s (build)")
     else if build.procExit /= 0 then
