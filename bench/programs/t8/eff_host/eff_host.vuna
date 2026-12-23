@@ -1,37 +1,33 @@
--- 效应基准：Console handler 的 answer 是动作（answer row），每轮额外发一个 Tick。
+-- 效应基准：appConsole handler 的 answer 是动作（answer row），每轮额外发一个 Tick。
 
 import Base.Effect.Kernel
-import Base.Effect.Console as EffConsole
 import Base.Data.Nat as Nat
+
+effect appConsole
+  ctl log : String -> Nat
 
 effect tick
   fun tick : Int -> Int
 
-loop : Nat ->{EffConsole.console} Int
+loop : Nat ->{appConsole} Int
 loop 0 = pure 0
 loop (Succ m) =
   let
-    _ = consolePrint "x"
+    _ = log "x"
     y = loop m
   in y + 1
-
-ret : Int -> (() ->{TickOp} Int)
-ret a = pure a
-
-opH : (i : Type) -> (o : ConsoleOp i) -> (i -> (() ->{TickOp} Int)) -> (() ->{TickOp} Int)
-opH i (Print s) k =
-  let
-    _ = tick 1
-  in k (natFromInt 0)
-opH i (EPrint s) k =
-  let
-    _ = tick 1
-  in k 0
 
 main : Int
 main =
   runMain (
-      handle (\_ => runMain (handleConsole ret opH (loop (natFromInt 5000)))) {
+      handle (
+          handle (loop (natFromInt 5000)) {
+            ctl Log s k ->
+              let
+                _ = tick 1
+              in k (natFromInt 0)
+          }
+        ) {
         fun Tick n -> n
       }
     )
