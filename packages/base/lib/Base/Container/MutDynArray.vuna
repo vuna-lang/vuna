@@ -46,7 +46,10 @@ push m v =
 
 -- | 已用长度。
 export size : MutDynArray a ->{mut} Nat
-size m = pure (natFromInt (@vuna@prim_dynLen (raw m)))
+size m =
+  let
+    n = @vuna@prim_dynLen (raw m)
+  in pure (natFromInt n)
 
 -- | 清空内容（容量保留）。
 export clear : MutDynArray a ->{mut} Unit
@@ -90,7 +93,7 @@ withScoped body = withScope (\s => body (newScoped s))
 
 -- | 在给定作用域内分配一个空容器。
 export newScoped : {s : Type} -> {a : Type} -> Scope s -> Scoped s a
-newScoped _ = MkScoped (runMain (\_ => @vuna@prim_dynNew (natToInt 0)))
+newScoped _ = MkScoped (@vuna@prim_dynNew (natToInt 0))
 
 -- | 按下标读元素；返回线性结果，解构后继续持有句柄。
 export getScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> ScopedRead (Scoped s a) a
