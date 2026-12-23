@@ -48,4 +48,4 @@ npm run package        # vsce package --no-dependencies -> vuna-0.1.0.vsix（可
 sh vscode/check.sh
 ```
 
-校验 `package.json`、`dist/extension.js`、语法文件、语言配置、片段与语法正则编译（需要 PATH 里有 `node`）。
+校验 `package.json`、`dist/extension.js`、语法文件、语言配置、片段与语法正则编译（需要 PATH 里有 `node`）。在仓库内运行时还会从 `compiler/.../Lexer.vuna` 抽取硬关键字表，校验语法覆盖全部关键字。
