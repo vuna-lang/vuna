@@ -1814,10 +1814,6 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
     -- 零参效应函数 `() ->{r} a`（以及统一的纯 `() -> a`）与 `Unit` 函数的定义糖：
     -- `f = body` / `f () = body` / `f _ = body` 都按体检查（非空行转 direct style），
     -- 生成显式 Unit 参数的 λ。`f = g`（体本身是同型函数值）回退到普通值检查。
-    tryUnitBody =
-      Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec [PWild (detachedNodeRef sp)] body expected sp)) (\r => OkC (restore r))
-    fallbackValue =
-      Check.bind (obsCheck "vuna.elab.term" (\_ => checkE globals ctx0 (ecSetDirectRows (ecSetDirect ec False) []) body expected)) (\r => OkC (restore r))
   in case forceVal ec expected of
     VPi _ implicit _ row dom clo =>
       if not implicit && isUnitTypeValue ec dom && isUnitArgPatterns pats then
@@ -1855,7 +1851,7 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
                   OkC r => OkC (restore r)
                   ErrC e =>
                     if patsEmpty pats then
-                      case fallbackValue of
+                      case Check.bind (obsCheck "vuna.elab.term" (\_ => checkE globals ctx0 (ecSetDirectRows (ecSetDirect ec False) []) body expected)) (\r => OkC (restore r)) of
                         OkC r => OkC r
                         ErrC _ => ErrC e
                     else
