@@ -77,7 +77,7 @@ sortEntries xs = sortBy (\a, b => a <= b) (filter (\name => not (isDotEntry name
 export fsReadFile : String ->{fs} String
 fsReadFile p =
   let
-    r = runMain (hostReadFileOutcome p)
+    r = runMain (@vuna@host@readFile p)
   in case fsHostStep "readFile ${p}" r of
       FsHostStepOk v => v
       FsHostStepFail e => runMain (fsFail e)
@@ -86,7 +86,7 @@ fsReadFile p =
 export fsReadFileRange : String -> Int -> Int ->{fs} String
 fsReadFileRange p offset length =
   let
-    r = runMain (hostReadFileRangeOutcome p offset length)
+    r = runMain (@vuna@host@readFileRange p offset length)
   in case fsHostStep "readFileRange ${p}" r of
       FsHostStepOk v => v
       FsHostStepFail e => runMain (fsFail e)
@@ -136,7 +136,7 @@ fsChunkStep (st@(path, off, chunk, buf, pos)) =
 export fsWriteFile : String -> String ->{fs} Nat
 fsWriteFile p s =
   let
-    r = runMain (hostWriteFileOutcome p s)
+    r = runMain (@vuna@host@writeFile p s)
   in case fsHostStep "writeFile ${p}" r of
       FsHostStepOk _ => natFromInt (strLength s)
       FsHostStepFail e => runMain (fsFail e)
@@ -145,7 +145,7 @@ fsWriteFile p s =
 export fsWriteFileAtomic : String -> String ->{fs} Int
 fsWriteFileAtomic p s =
   let
-    r = runMain (hostWriteFileAtomicOutcome p s)
+    r = runMain (@vuna@host@writeFileAtomic p s)
   in case fsHostStep "writeFileAtomic ${p}" r of
       FsHostStepOk _ => strLength s
       FsHostStepFail e => runMain (fsFail e)
@@ -154,7 +154,7 @@ fsWriteFileAtomic p s =
 export fsReadDir : String ->{fs} (List String)
 fsReadDir p =
   let
-    r = runMain (hostReadDirOutcome p)
+    r = runMain (@vuna@host@readDir p)
   in case fsHostStep "readDir ${p}" r of
       FsHostStepOk xs => sortEntries xs
       FsHostStepFail e => runMain (fsFail e)
@@ -163,7 +163,7 @@ fsReadDir p =
 export fsIsDirectory : String ->{fs} Bool
 fsIsDirectory p =
   let
-    r = runMain (hostIsDirectoryOutcome p)
+    r = runMain (@vuna@host@isDirectory p)
   in case fsHostStep "isDirectory ${p}" r of
       FsHostStepOk b => b
       FsHostStepFail e => runMain (fsFail e)
@@ -172,7 +172,7 @@ fsIsDirectory p =
 export fsMakeDir : String ->{fs} Int
 fsMakeDir p =
   let
-    r = runMain (hostMakeDirOutcome p)
+    r = runMain (@vuna@host@makeDir p)
   in case fsHostStep "makeDir ${p}" r of
       FsHostStepOk _ => 0
       FsHostStepFail e => runMain (fsFail e)
@@ -181,7 +181,7 @@ fsMakeDir p =
 export fsRemoveFile : String ->{fs} Int
 fsRemoveFile p =
   let
-    r = runMain (hostRemoveFileOutcome p)
+    r = runMain (@vuna@host@removeFile p)
   in case fsHostStep "removeFile ${p}" r of
       FsHostStepOk _ => 0
       FsHostStepFail e => runMain (fsFail e)
@@ -194,21 +194,21 @@ fsFileExists p = runMain (@vuna@host@fileExists p)
 export fsFileMtime : String ->{fs} (Maybe Int)
 fsFileMtime p =
   let
-    r = runMain (hostFileMtimeOutcome p)
+    r = runMain (@vuna@host@fileMtime p)
   in fsHostMaybe r
 
 -- | 取文件字节数（`Nat`）；取不到（不存在 / 权限）给 `Nothing`。
 export fsFileSize : String ->{fs} (Maybe Nat)
 fsFileSize p =
   let
-    r = runMain (hostFileSizeOutcome p)
+    r = runMain (@vuna@host@fileSize p)
   in fmap natFromInt (fsHostMaybe r)
 
 -- | 递归删除文件/目录树（不跟随符号链接；不存在也算成功）。
 export fsRemoveTree : String ->{fs} Int
 fsRemoveTree p =
   let
-    r = runMain (hostRemoveTreeOutcome p)
+    r = runMain (@vuna@host@removeTree p)
   in case fsHostStep "removeTree ${p}" r of
       FsHostStepOk _ => 0
       FsHostStepFail e => runMain (fsFail e)
@@ -217,7 +217,7 @@ fsRemoveTree p =
 export fsRename : String -> String ->{fs} Int
 fsRename src dst =
   let
-    r = runMain (hostRenameOutcome src dst)
+    r = runMain (@vuna@host@rename src dst)
   in case fsHostStep "rename ${src} -> ${dst}" r of
       FsHostStepOk _ => 0
       FsHostStepFail e => runMain (fsFail e)
@@ -226,7 +226,7 @@ fsRename src dst =
 export fsSymlink : String -> String ->{fs} Int
 fsSymlink target link =
   let
-    r = runMain (hostSymlinkOutcome target link)
+    r = runMain (@vuna@host@symlink target link)
   in case fsHostStep "symlink ${target} -> ${link}" r of
       FsHostStepOk _ => 0
       FsHostStepFail e => runMain (fsFail e)
@@ -234,7 +234,7 @@ fsSymlink target link =
 -- | 原子建目录：成功 `True`，已存在 `False`，其它失败按 typed error。
 export fsMakeDirExclusive : String ->{fs} Bool
 fsMakeDirExclusive p =
-  case runMain (hostMakeDirExclusiveOutcome p) of
+  case runMain (@vuna@host@makeDirExclusive p) of
     HostOk _ => True
     HostExists => False
     HostMissing => runMain (fsFail (FsMissing "makeDirExclusive ${p}"))
