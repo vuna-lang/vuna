@@ -208,7 +208,7 @@ readElabUnitOfModEff ctx m =
 
 -- | 会话 memo 命中优先；未命中才付帧头 / 载荷 I/O，成功解码后入表。
 -- `cache.memo.hit/miss` 只统计「省掉 / 付出一次解码」的路径，因此 miss 隐含实际解码。
-export readElabUnitMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env, mut} (Maybe ElabUnit)
+export readElabUnitMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} (Maybe ElabUnit)
 readElabUnitMemoEff memo ctx m =
   let
     active = memoActiveEff memo
@@ -237,7 +237,7 @@ readElabUnitMemoEff memo ctx m =
                   in (Just unit)
 
 -- | memo 优先的帧头判定：命中即说明这份输入 + 当前编译器已经解码过。
-export elabUnitHeaderMatchesMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env, mut} Bool
+export elabUnitHeaderMatchesMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} Bool
 elabUnitHeaderMatchesMemoEff memo ctx m =
   let
     active = memoActiveEff memo
@@ -354,7 +354,7 @@ readElabUnitListInEff ctx mods =
 -- ---------------------------------------------------------------
 
 -- | 带会话 memo 的帧头判定：表内命中即视为可用。
-elabUnitHeadersOkMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, mut} Bool
+elabUnitHeadersOkMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} Bool
 elabUnitHeadersOkMemoEff memo ctx [] = pure True
 elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
   let
@@ -362,7 +362,7 @@ elabUnitHeadersOkMemoEff memo ctx (m :: rest) =
   in if ok then elabUnitHeadersOkMemoEff memo ctx rest else False
 
 -- | 带会话 memo 的全量读取；未命中才解码。
-readAllElabUnitsMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, mut} (Maybe (List ElabUnit))
+readAllElabUnitsMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} (Maybe (List ElabUnit))
 readAllElabUnitsMemoEff memo ctx [] = pure (Just [])
 readAllElabUnitsMemoEff memo ctx (m :: rest) =
   let
@@ -387,7 +387,7 @@ readAllElabUnitsMemoEff memo ctx (m :: rest) =
 
 
 -- | 带会话 memo 的顺序部分读取（拓扑成环时用）。
-readElabUnitListPartialSeqMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, mut} (List ElabUnit)
+readElabUnitListPartialSeqMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env, MutOp} (List ElabUnit)
 readElabUnitListPartialSeqMemoEff memo ctx [] = pure []
 readElabUnitListPartialSeqMemoEff memo ctx (m :: rest) =
   let
@@ -426,7 +426,7 @@ writeElabUnits ctx mods (st :: rest) =
       in (if bytes > 0 then n + 1 else n)
 
 -- | memo 变体：写前回读走同一张表；写成功后把合并了 defLocs 的单元覆盖入表。
-export writeElabUnitOfModMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod -> ElabUnit ->{EffFs.fs, EffEnv.env, mut} Int
+export writeElabUnitOfModMemoEff : MutRef UnitMemo -> PackageContext -> ClosureMod -> ElabUnit ->{EffFs.fs, EffEnv.env, MutOp} Int
 writeElabUnitOfModMemoEff memo ctx m st =
   let
     path = ownElabUnitPathEff ctx m
@@ -441,7 +441,7 @@ writeElabUnitOfModMemoEff memo ctx m st =
     in bytes
 
 -- | 带会话 memo 的批量写回。
-export writeElabUnitsMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{EffFs.fs, EffEnv.env, mut} Int
+export writeElabUnitsMemoEff : MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ElabUnit ->{EffFs.fs, EffEnv.env, MutOp} Int
 writeElabUnitsMemoEff memo ctx _ [] = pure 0
 writeElabUnitsMemoEff memo ctx mods (st :: rest) =
   case findClosureMod (euNameOf st) mods of
