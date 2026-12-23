@@ -236,10 +236,6 @@ fsDefault comp =
           HostIo => fsFail (FsIo "makeDirExclusive ${p}")
   }
 
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
-export runFsHost : {a : Type} -> {r : Row} -> ( () ->{fs | r} a ) ->{FsErrorOp, io | r} a
-runFsHost = fsDefault
-
 -- | 内部：`runFsError` 的成功侧 `ret`。
 fsErrorRet : {a : Type} -> {r : Row} -> a ->{ | r} Result a
 fsErrorRet a = Ok a

@@ -25,6 +25,3 @@ consoleDefault comp =
       in k r
   }
 
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点仍按旧契约名解析；下一版锚点发布后删除。
-export runConsoleHost : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
-runConsoleHost = consoleDefault

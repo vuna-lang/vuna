@@ -24,6 +24,3 @@ clockDefault comp =
       in c v
   }
 
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
-export runClockHost : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
-runClockHost = clockDefault
