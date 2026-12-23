@@ -3,8 +3,9 @@
 - **单一 DT 路径**：只保留一套检查器与代码生成路径。
 - **单一入口**：`vuna` 一个二进制承载编译器与测试；工具命令收敛为 `elab/build/test`
   （`build --emit-only` 保留只产后端文件的路径）。
-- **三库随编译器分发**：二进制不内嵌精化产物，运行时只从 vuna home 加载随附的
-  Prelude / Base / Test 源码；不可用环境变量或项目依赖覆盖。
+- **三库是默认包角色**：二进制不内嵌位置或精化产物；vuna home 的
+  `lib/vuna/default-packages.toml` 提供 Prelude / Base / Test 默认源码。根 manifest 的
+  `[override.dependencies]` 可整套覆盖三个角色（不通过普通 `[dependencies]`，不允许混用）。
 - **发布极简**：发布只包含 `vuna` 与 vuna home，不产 `.s`；默认 app 是 pin 的上一版二进制。
 - **效应显式化**：`() ->{r} a` 是唯一动作类型，未处理效应是类型错误；宿主行只在 Base 关闭。
   `Base.Effect.Kernel` 只暴露一组 `performEffect` / `handleEffect` 库级原语（`keyId` 与

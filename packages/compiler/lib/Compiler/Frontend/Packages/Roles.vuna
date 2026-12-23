@@ -1,0 +1,181 @@
+-- Compiler.Frontend.Packages.Roles：默认包角色与 vuna home 默认包清单。
+--
+-- 三个角色（prelude / base / test）不是普通依赖：它们是每个包默认注入的固定角色，
+-- 依赖拓扑固定为 base → prelude、test → prelude + base、普通包 → 三者。
+-- 角色提供者来自 vuna home 的默认包清单，或根 manifest 的 [override.dependencies]。
+-- 本模块只做角色名与默认包清单（lib/vuna/default-packages.toml）的解析；加载走 Pkg。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Common.ErrorCatalog.Package
+import Compiler.Frontend.Manifest
+import Compiler.Frontend.Toml
+
+-- | 默认包角色。名字文本只作 manifest / 诊断映射，拓扑按闭合枚举穷尽匹配。
+export data PackageRole(..) : Type where
+  RolePrelude : PackageRole
+  RoleBase : PackageRole
+  RoleTest : PackageRole
+
+export roleName : PackageRole -> String
+roleName RolePrelude = "prelude"
+roleName RoleBase = "base"
+roleName RoleTest = "test"
+
+-- | 固定顺序（prelude → base → test）；也是默认注入顺序。
+export allPackageRoles : List PackageRole
+allPackageRoles = [RolePrelude, RoleBase, RoleTest]
+
+export isCanonicalRoleName : String -> Bool
+isCanonicalRoleName name =
+  name == "prelude" || name == "base" || name == "test"
+
+-- | 角色依赖拓扑：prelude 无依赖；base 依赖 prelude；test 依赖 prelude + base；
+-- 普通包依赖整套三个角色。
+export roleDepsForPackageName : String -> List PackageRole
+roleDepsForPackageName name =
+  case roleOfPackageName name of
+    Nothing => allPackageRoles
+    Just RolePrelude => []
+    Just RoleBase => [RolePrelude]
+    Just RoleTest => [RolePrelude, RoleBase]
+
+-- | 包名 → 默认角色。canonical 名字之外，过渡期兼容旧的 vuna-* 名字。
+export roleOfPackageName : String -> Maybe PackageRole
+roleOfPackageName "prelude" = Just RolePrelude
+roleOfPackageName "base" = Just RoleBase
+roleOfPackageName "test" = Just RoleTest
+-- BOOTSTRAP-TODO(0.1.0-alpha.27): 删除旧 vuna-* 包名兼容（alpha.27 锚点更新后）。
+roleOfPackageName "vuna-prelude" = Just RolePrelude
+roleOfPackageName "vuna-base" = Just RoleBase
+roleOfPackageName "vuna-test" = Just RoleTest
+roleOfPackageName _ = Nothing
+
+-- | 是否是默认角色名（canonical 或过渡期旧名）。manifest 的 [dependencies]
+-- 里出现这些别名时不按普通依赖解析。
+export isRoleDependencyName : String -> Bool
+isRoleDependencyName name =
+  case roleOfPackageName name of
+    Just _ => True
+    Nothing => False
+
+-- | 过渡期旧包名：只用于避免工作区源码包与随包默认包的同名唯一性冲突。
+-- BOOTSTRAP-TODO(0.1.0-alpha.27): alpha.27 改名后删除本函数及所有调用。
+export isLegacyBuiltinPackageName : String -> Bool
+isLegacyBuiltinPackageName name =
+  name == "vuna-prelude" || name == "vuna-base" || name == "vuna-test"
+
+-- | 默认包清单 / 根 manifest override 选出的三个角色提供者。
+-- 依赖的 path 相对 `roleSelectionBaseDir` 解析（默认清单 = vuna home；override = 根 manifest 目录）。
+export record RoleSelection where
+  roleSelectionBaseDir : String
+  roleSelectionDeps : List Dependency
+
+-- | 取某角色的提供者：来自完整三件套，缺失是内部不变量破坏而不是用户错误。
+export roleProviderOf : RoleSelection -> PackageRole -> Maybe Dependency
+roleProviderOf selection role = findRoleDep (roleName role) selection.roleSelectionDeps
+
+findRoleDep : String -> List Dependency -> Maybe Dependency
+findRoleDep alias [] = Nothing
+findRoleDep alias (dep :: rest) =
+  if depAliasOf dep == alias then Just dep else findRoleDep alias rest
+
+-- ---------------------------------------------------------------- 默认包清单
+defaultPackagesSection : List String
+defaultPackagesSection = ["packages"]
+
+sameSectionList : List String -> List String -> Bool
+sameSectionList [] [] = True
+sameSectionList (x :: xs) (y :: ys) = x == y && sameSectionList xs ys
+sameSectionList _ _ = False
+
+defaultEntryOf : String -> List TomlEntry -> Maybe TomlEntry
+defaultEntryOf role [] = Nothing
+defaultEntryOf role (entry :: rest) =
+  if sameSectionList entry.tomlEntrySection defaultPackagesSection && entry.tomlEntryKey == role then
+    Just entry
+  else
+    defaultEntryOf role rest
+
+validDefaultEntry : String -> TomlEntry -> Check Int
+validDefaultEntry path (TomlEntry section key value line) =
+  if sameSectionList section defaultPackagesSection then
+    if not (isCanonicalRoleName key) then
+      let
+        detail = "unknown role key \"${key}\""
+      in pkgAt2 path line (DefaultPackagesMalformed path detail) path detail
+    else
+      case value of
+        TStr p =>
+          if p == "" then
+            let
+              detail = "role \"${key}\" path must not be empty"
+            in pkgAt2 path line (DefaultPackagesMalformed path detail) path detail
+          else OkC 0
+        _ =>
+          let
+            detail = "role \"${key}\" must be a path string"
+          in pkgAt2 path line (DefaultPackagesMalformed path detail) path detail
+  else if sameSectionList section [] then
+    pkgAt2 path line (DefaultPackagesMalformed path ("unexpected top-level key \"${key}\"")) path ("unexpected top-level key \"${key}\"")
+  else
+    let
+      shown = joinDots (append section [key])
+    in pkgAt2 path line (DefaultPackagesMalformed path ("unknown key \"${shown}\"")) path ("unknown key \"${shown}\"")
+
+validateDefaultEntries : String -> List TomlEntry -> Check Int
+validateDefaultEntries path [] = OkC 0
+validateDefaultEntries path (entry :: rest) =
+  case validDefaultEntry path entry of
+    ErrC e => ErrC e
+    OkC _ => validateDefaultEntries path rest
+
+defaultRoleDep : String -> List TomlEntry -> PackageRole -> Check Dependency
+defaultRoleDep path entries role =
+  let
+    name = roleName role
+  in case defaultEntryOf name entries of
+      Nothing =>
+        let
+          detail = "missing role \"${name}\""
+        in pkgAt2 path 1 (DefaultPackagesMalformed path detail) path detail
+      Just (TomlEntry _ _ value _line) =>
+        case value of
+          TStr rel => OkC (Dependency name (DepPath rel) Nothing Nothing)
+          _ =>
+            let
+              detail = "role \"${name}\" must be a path string"
+            in pkgAt2 path 1 (DefaultPackagesMalformed path detail) path detail
+
+collectDefaultRoleDeps : String -> List TomlEntry -> Check (List Dependency)
+collectDefaultRoleDeps path entries =
+  collectDefaultRoleDepsGo path entries allPackageRoles []
+
+collectDefaultRoleDepsGo : String -> List TomlEntry -> List PackageRole -> List Dependency -> Check (List Dependency)
+collectDefaultRoleDepsGo path entries [] acc = OkC (reverse acc)
+collectDefaultRoleDepsGo path entries (role :: rest) acc =
+  case defaultRoleDep path entries role of
+    ErrC e => ErrC e
+    OkC dep => collectDefaultRoleDepsGo path entries rest (dep :: acc)
+
+-- | 解析 vuna home 的默认包清单：`[packages]` 下恰好提供三个角色到相对路径
+-- （相对 home，也接受绝对路径）。返回的 RoleSelection 以 home 为基准目录。
+export parseDefaultPackages : String -> String -> String -> Check RoleSelection
+parseDefaultPackages home path contents =
+  Compiler.Common.Check.bind
+    (parseTomlAt path contents)
+    (\entries =>
+      Compiler.Common.Check.bind
+        (validateDefaultEntries path entries)
+        (\_ok =>
+          Compiler.Common.Check.bind
+            (collectDefaultRoleDeps path entries)
+            (\deps => OkC (RoleSelection home deps))
+        )
+    )
+
+-- ---------------------------------------------------------------- 根 manifest override
+-- | 由根 manifest 的 [override.dependencies] 构造角色选择。完整性 / 角色键校验
+-- 已在 Manifest.validateManifest 完成，此处只按固定顺序取三项。
+export roleSelectionFromOverride : String -> List Dependency -> RoleSelection
+roleSelectionFromOverride rootBaseDir deps = RoleSelection rootBaseDir deps

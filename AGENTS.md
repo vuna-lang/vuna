@@ -16,8 +16,10 @@ vuna 是依赖类型 + 显式效应的函数式语言，编译器与工具链自
 - `bench/` 手动性能工具；`vscode/` 编辑器扩展；`smoke/` 极少量运行时/codegen 冒烟
 - `docs/` 精简文档；`scripts/` 门禁与发布；`nix/` 构建图
 
-Prelude（包名 `vuna-prelude`）/ Base（`vuna-base`）/ Test（`vuna-test`）是随编译器安装分发的内置库（只从 vuna home 加载，不可覆盖）；
-用户依赖方向由 manifest 与 loader 强制，vuna 应用通过 `[app-dependencies]` 组合 compiler。
+Prelude / Base / Test 是三个默认包角色（包名统一为 `prelude` / `base` / `test`；过渡期兼容旧
+`vuna-*` 名，见 `TODO.md`）。默认提供者由 vuna home 的 `lib/vuna/default-packages.toml` 给出；
+根 manifest 可用 `[override.dependencies]` 整套覆盖三个角色。用户依赖方向由 manifest 与 loader 强制，
+vuna 应用通过 `[app-dependencies]` 组合 compiler。
 
 ## 硬不变量
 
@@ -30,8 +32,8 @@ Prelude（包名 `vuna-prelude`）/ Base（`vuna-base`）/ Test（`vuna-test`）
 4. 唯一路径：检查、精化与代码生成只有一套 DT 路径，没有第二套检查器/后端。
 5. 闭合集合用闭合 enum（需要遍历时 `deriving (Enumerate)`），消费点穷尽匹配；名字文本只作
    ABI/展示映射。
-6. 单一 `vuna` 入口：编译器命令与 `test` 在一个二进制内；Prelude / Base / Test 源码随安装
-   分发并由编译器内置解析，运行时从 vuna home 加载，二进制不内嵌精化产物；发布产物只有
+6. 单一 `vuna` 入口：编译器命令与 `test` 在一个二进制内；Prelude / Base / Test 默认源码随安装
+   分发到 vuna home，编译器运行时从默认包清单加载，二进制不内嵌位置或精化产物；发布产物只有
    `vuna` 与 vuna home，不含 `.s`。
 7. 编译器自检必须通过（见下节）。
 8. 过渡兼容必须登记：为旧锚点 / 旧产物保留的路径依赖、环境兼容、行为分支或检查绕过，必须在
