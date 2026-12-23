@@ -90,7 +90,7 @@ processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `process`。
 export handleProcess : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ProcessOp i) -> (i -> b) -> b) -> ( () ->{process | r} a ) ->{ | r} b
-handleProcess ret opH comp = handleEffectRaw (EffLabel process) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") ret opH comp
+handleProcess ret opH comp = handleEffectRaw (EffLabel process) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") comp ret opH
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -173,7 +173,7 @@ processHostRetErr a = pure a
 -- | 带行的宿主 handler：删掉 `process`，answer 是 `() ->{ProcessErrorOp} a`（不导出）。
 handleProcessHostWithHost : {a : Type} -> ( () ->{process | r} a ) ->{ | r} (( () ->{ProcessErrorOp} a ))
 handleProcessHostWithHost comp =
-  handleEffectRaw (EffLabel process) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") processHostRetErr processOpHIOWithHost comp
+  handleEffectRaw (EffLabel process) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") comp processHostRetErr processOpHIOWithHost
 
 -- | entry 自动预装用（泛化 r）：真实退出路径 `SelfExit` 走 `@vuna@prim_eff_exit_process_host`，失败收口行 `ProcessErrorOp` 接到行尾。
 runProcessHost : {a : Type} -> ( () ->{process | r} a ) ->{ | rowExtend r [ProcessErrorOp]} a
@@ -192,7 +192,7 @@ processErrorOpHR i op _ =
 -- | 把进程启动失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `ProcessErrorOp`。
 export runProcessError : {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} (Result a)
 runProcessError comp =
-  handleEffectRaw (EffLabel ProcessErrorOp) "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") processErrorRet processErrorOpHR comp
+  handleEffectRaw (EffLabel ProcessErrorOp) "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") comp processErrorRet processErrorOpHR
 
 -- | worker / 子计算用：安装默认实例的真实 handler（`SelfExit` 走真实退出），启动失败收成 `Result`。
 -- | worker / 子计算用：删掉 `process`，启动失败收成 `Err`（结果行不变）。

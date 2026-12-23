@@ -267,6 +267,7 @@ handleTest host env ref body =
     (EffLabel TestEnv)
     "Test.Env.TestEnv"
     (effectId "Test.Env.TestEnv")
+    body
     (bodyRet ref)
     ((\i, o, k => case o of
       AskEnv => k env
@@ -303,7 +304,6 @@ handleTest host env ref body =
           v = runMain (host i op)
         in k v
     ) : (i : Type) -> (o : TestEnv i) -> (i ->{MutOp | r} (Bundle, Unit)) ->{MutOp | r} (Bundle, Unit))
-    body
 
 -- | 内部：handler 的正常返回：读出累加后的 bundle。
 bodyRet : MutRef.MutRef Bundle -> Unit -> (() ->{ | MutOp :: r} (Bundle, Unit))

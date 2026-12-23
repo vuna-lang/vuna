@@ -23,7 +23,7 @@ clockSleepMicros us = sleepMicros us
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `clock`。
 export handleClock : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> ( () ->{clock | r} a ) ->{ | r} b
-handleClock ret opH comp = handleEffectRaw (EffLabel clock) "Base.Effect.Clock.ClockOp" (effectId "Base.Effect.Clock.ClockOp") ret opH comp
+handleClock ret opH comp = handleEffectRaw (EffLabel clock) "Base.Effect.Clock.ClockOp" (effectId "Base.Effect.Clock.ClockOp") comp ret opH
 
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
@@ -48,7 +48,7 @@ clockHostRet a = pure a
 -- | 带行的宿主 handler：删掉 `clock`，answer 是 `() ->{clock} a`（不导出）。
 handleClockHostHost : {a : Type} -> ( () ->{clock | r} a ) ->{ | r} (( () ->{HostOp} a ))
 handleClockHostHost comp =
-  handleEffectRaw (EffLabel clock) "Base.Effect.Clock.ClockOp" (effectId "Base.Effect.Clock.ClockOp") clockHostRet clockOpHIOHost comp
+  handleEffectRaw (EffLabel clock) "Base.Effect.Clock.ClockOp" (effectId "Base.Effect.Clock.ClockOp") comp clockHostRet clockOpHIOHost
 
 -- | entry 自动预装用（泛化 r）：把行头 `clock` 的 send 翻译成宿主 intrinsic。
 runClockHost : {a : Type} -> ( () ->{clock | r} a ) ->{ | rowExtend r [HostOp]} a

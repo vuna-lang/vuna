@@ -2268,13 +2268,10 @@ record HandlerCall where
 handlerCallOf : String -> List Ir -> Maybe HandlerCall
 handlerCallOf name args =
   if name == "Base.Effect.Kernel.handleEffect"
-    || name == "Base.Effect.Kernel.handleEffectTagged" then
+    || name == "Base.Effect.Kernel.handleEffectTagged"
+    || name == "Base.Effect.Kernel.handleEffectRaw" then
     case args of
       key :: _kid :: comp :: ret :: opH :: trail => Just (HandlerCall key comp ret opH trail)
-      _ => Nothing
-  else if name == "Base.Effect.Kernel.handleEffectRaw" then
-    case args of
-      key :: _kid :: ret :: opH :: comp :: trail => Just (HandlerCall key comp ret opH trail)
       _ => Nothing
   else
     Nothing

@@ -214,7 +214,7 @@ fsMakeDirExclusive p = makeDirExclusive p
 
 -- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `fs`。
 export handleFs : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : FsOp i) -> (i -> b) -> b) -> ( () ->{fs | r} a ) ->{ | r} b
-handleFs ret opH comp = handleEffectRaw (EffLabel fs) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") ret opH comp
+handleFs ret opH comp = handleEffectRaw (EffLabel fs) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") comp ret opH
 
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出）
@@ -335,7 +335,7 @@ fsHostRet a = pure a
 
 -- | 带行的宿主 handler：删掉 `fs`，answer 是 `() ->{FsErrorOp} a`（不导出）。
 handleFsHostHost : {a : Type} -> ( () ->{fs | r} a ) ->{ | r} (( () ->{FsErrorOp} a ))
-handleFsHostHost comp = handleEffectRaw (EffLabel fs) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") fsHostRet fsOpHIOHost comp
+handleFsHostHost comp = handleEffectRaw (EffLabel fs) "Base.Effect.Fs.FsOp" (effectId "Base.Effect.Fs.FsOp") comp fsHostRet fsOpHIOHost
 
 -- | 默认实例的真实 fs handler：把行头 `fs` 的 send 翻译成宿主 intrinsic，并把失败收口行
 -- `FsErrorOp` 接到行尾。entry 预装与 `() ->{}` 的 worker / 子计算显式安装共用；后者用
@@ -355,7 +355,7 @@ fsErrorOpHR i op _ =
 
 -- | 把 fs 失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `FsErrorOp`。
 export runFsError : {a : Type} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} (Result a)
-runFsError comp = handleEffectRaw (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") fsErrorRet fsErrorOpHR comp
+runFsError comp = handleEffectRaw (EffLabel FsErrorOp) "Base.Effect.Fs.FsErrorOp" (effectId "Base.Effect.Fs.FsErrorOp") comp fsErrorRet fsErrorOpHR
 
 -- | 在 `() ->{}` 的 worker / 子计算里跑默认 fs 行：安装真实 handler，把失败收口成 `Result`。
 -- | worker / 子计算用：删掉 `fs`，失败收成 `Err`（结果行不变）。
