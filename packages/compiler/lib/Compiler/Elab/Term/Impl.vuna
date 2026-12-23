@@ -16,6 +16,7 @@ import Compiler.Elab.Case
 import Compiler.Elab.Dict
 import Compiler.Elab.Coverage
 import Compiler.Elab.Match
+import Compiler.Elab.DirectTerm
 import Compiler.Elab.Meta
 import Compiler.Elab.MetaSpans
 import Compiler.Elab.BuiltinEnv
@@ -1885,6 +1886,32 @@ handleCheck fuel globals ctx ec expr expected =
 tryInferEffMethod : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Maybe (Term, Value, Ec))
 tryInferEffMethod fuel globals ctx ec expr =
   case effMethodMatch expr of
+    Just ("pure", [arg]) =>
+      if directRowsNonEmpty ec then
+        Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec arg) (
+            \p =>
+              case p of
+                (argTerm, argTy, ec1) =>
+                  OkC (Just (pureActionTerm argTerm, effTypeValueOf (directAmbientRow ec1) argTy, ec1))
+          )
+      else tryInferEffMethodNoDirect fuel globals ctx ec expr
+    _ => tryInferEffMethodNoDirect fuel globals ctx ec expr
+
+tryInferEffMethodNoDirect : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Maybe (Term, Value, Ec))
+tryInferEffMethodNoDirect fuel globals ctx ec expr =
+  let
+    saved = ecDirectRowsOf ec
+    ec0 = ecSetDirectRows ec []
+  in Compiler.Common.Check.bind (tryInferEffMethodCore fuel globals ctx ec0 expr) (
+      \r =>
+        case r of
+          Just (term, ty, ec1) => OkC (Just (term, ty, ecSetDirectRows ec1 saved))
+          Nothing => OkC Nothing
+    )
+
+tryInferEffMethodCore : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Maybe (Term, Value, Ec))
+tryInferEffMethodCore fuel globals ctx ec expr =
+  case effMethodMatch expr of
     Just ("fmap", [f, e]) =>
       Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec e) (
           \pe =>
@@ -1934,8 +1961,55 @@ tryInferEffMethod fuel globals ctx ec expr =
                  )
     _ => OkC Nothing
 
+directRowsNonEmpty : Ec -> Bool
+directRowsNonEmpty ec = not (isNilListV (ecDirectRowsOf ec))
+
+directAmbientRow : Ec -> Value
+directAmbientRow ec = combineDirectRows (ecDirectRowsOf ec)
+
+directRowUnifyEc : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
+directRowUnifyEc fuel depth ec actual expected =
+  case rowSubValueEc fuel depth ec actual expected of
+    Just ec2 => Just ec2
+    Nothing =>
+      case convEc ec depth actual expected of
+        OkC ec2 => Just ec2
+        ErrC _ => Nothing
+
+directInferNoBind : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
+directInferNoBind fuel globals ctx ec expr =
+  let
+    saved = ecDirectRowsOf ec
+    ec0 = ecSetDirectRows ec []
+  in Compiler.Common.Check.bind (inferEFuel fuel globals ctx ec0 expr) (
+      \p =>
+        case p of
+          (term, ty, ec1) => OkC (term, ty, ecSetDirectRows ec1 saved)
+    )
+
 export inferEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
 inferEFuel fuel globals ctx ec expr =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    Compiler.Common.Check.bind (inferEFuelRaw fuel globals ctx ec expr) (
+        \p =>
+          case p of
+            (term, ty, ec1) =>
+              if directRowsNonEmpty ec && directRowsNonEmpty ec1 then
+                case zeroArgArrowParts (forceVal ec1 ty) of
+                  Nothing => OkC p
+                  Just parts =>
+                    case directRowUnifyEc 64 (ctxDepth ctx) ec1 (firstOf parts) (directAmbientRow ec1) of
+                      Nothing => OkC p
+                      Just ec2 =>
+                        OkC (directHoleTerm term, secondOf parts, ec2)
+              else
+                OkC p
+      )
+
+inferEFuelRaw : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
+inferEFuelRaw fuel globals ctx ec expr =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -3080,7 +3154,7 @@ inferAppGeneralGoFuel fuel globals ctx ec fn args sp hint =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec fn) (
+    Compiler.Common.Check.bind (directInferNoBind (fuel - 1) globals ctx ec fn) (
         \pf =>
           case pf of
             (fnTerm, fnTy, ec1) =>
@@ -3845,7 +3919,7 @@ tryCheckEffMethod fuel globals ctx ec expr expected =
                              )
                    )
            Just ("fmap", [f, e]) =>
-             case inferEFuel (fuel - 1) globals ctx ec e of
+             case directInferNoBind (fuel - 1) globals ctx ec e of
                ErrC _ => OkC Nothing
                OkC (_, eTy, ecInfer) =>
                  case effRowAndResult (forceVal ecInfer eTy) of
@@ -3871,9 +3945,101 @@ tryCheckEffMethod fuel globals ctx ec expr expected =
                            )
            _ => OkC Nothing
 
+exprIsActionSugar : Expr -> Bool
+exprIsActionSugar expr =
+  case effMethodMatch expr of
+    Just _ => True
+    Nothing =>
+      case expr of
+        EDo _ _ => True
+        _ =>
+          case handlerValueOperand expr of
+            Just _ => True
+            Nothing =>
+              case withOperand expr of
+                Just _ => True
+                Nothing =>
+                  case handleOperand expr of
+                    Just _ => True
+                    Nothing =>
+                      case handleTagOperand expr of
+                        Just _ => True
+                        Nothing =>
+                          case maskTagOperand expr of
+                            Just _ => True
+                            Nothing =>
+                              case performOperand expr of
+                                Just _ => True
+                                Nothing =>
+                                  case performTagOperand expr of
+                                    Just _ => True
+                                    Nothing => False
+
+directActionFallbackShaped : Expr -> Diagnostic -> Bool
+directActionFallbackShaped expr diag =
+  if diag.diagCode == "TC_UnknownName" then
+    False
+  else
+    case expr of
+      EApp _ _ _ => True
+      EVar _ _ => True
+      EField _ _ _ => True
+      ELam _ _ _ => True
+      _ => False
+
 -- | 简单 comp（裸变量）的行通常已具体；do/pure/内联块的行仍要靠期望类型定。
+--    direct-style 体内期望纯值而表达式是动作时，接受为动作洞，交给 Core 后展开提升。
 export checkEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkEFuel fuel globals ctx ec expr expected =
+  if fuel <= 0 then
+    icFuel "inference"
+  else if directRowsNonEmpty ec then
+    let
+      actionExpected = effTypeValueOf (directAmbientRow ec) expected
+      savedRows = ecDirectRowsOf ec
+      ec0 = ecSetDirectRows ec []
+      expectedIsAction = directIsActionValueType ec expected
+      expectedMeta =
+        case forceVal ec expected of
+          VMeta m args => if isNilListV args then Just m else Nothing
+          _ => Nothing
+      runNormalOnly _ = checkEFuelNoBind fuel globals ctx ec expr expected
+      runActionOnly _ = checkEFuelNoBind (fuel - 1) globals ctx ec0 expr actionExpected
+      runActionThenNormal _ =
+        case runActionOnly MkUnit of
+          OkC (actionTerm, ec2) =>
+            OkC (directHoleTerm actionTerm, ecSetDirectRows ec2 savedRows)
+          ErrC _ => runNormalOnly MkUnit
+      runNormalThenAction _ =
+        case runNormalOnly MkUnit of
+          OkC (term, ec1) =>
+            case expectedMeta of
+              Just m =>
+                case zeroArgArrowParts (forceVal ec1 expected) of
+                  Just parts =>
+                    case directRowUnifyEc 64 (ctxDepth ctx) ec1 (firstOf parts) (directAmbientRow ec1) of
+                      Just ec2 =>
+                        OkC (directHoleTerm term, ecReplaceSol ec2 m (forceVal ec2 (secondOf parts)))
+                      Nothing => OkC (term, ec1)
+                  Nothing => OkC (term, ec1)
+              Nothing => OkC (term, ec1)
+          ErrC e0 =>
+            if directActionFallbackShaped expr e0 then
+              case runActionOnly MkUnit of
+                OkC (actionTerm, ec2) =>
+                  OkC (directHoleTerm actionTerm, ecSetDirectRows ec2 savedRows)
+                ErrC _ => ErrC e0
+            else
+              ErrC e0
+    in if not expectedIsAction && exprIsActionSugar expr then
+         runActionThenNormal MkUnit
+       else
+         runNormalThenAction MkUnit
+  else
+    checkEFuelNoBind fuel globals ctx ec expr expected
+
+checkEFuelNoBind : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
+checkEFuelNoBind fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
   else
@@ -3965,7 +4131,7 @@ checkEffOrPureFuel fuel globals ctx ec expr expected =
         -- （`List.Nil` / `natToInt x` 会被整段判成 动作）。先推断头部：明确是动作
         -- 才是动作；明确非动作走纯体提升。仅当推断结果仍是 meta 头且期望结果未定
         -- 时保持动作检查，让期望结果解出 `pure` 等重载方法的具体实例。
-        case inferEFuel (fuel - 1) globals ctx ec expr of
+        case directInferNoBind (fuel - 1) globals ctx ec expr of
           ErrC _ => pureBodyOrAction fuel globals ctx ec expr expected p
           OkC (_, actualTy, ecTy) =>
             let
@@ -4540,82 +4706,6 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
 -- （签名行必填，`checkBindingSigs`）。绑定签名由 `bindingToExpr` 变换成带隐式字典 Pi 的
 -- 类型并合成 `@vuna@ascribe` 应用，值一律按签名以 checking 模式精化，因此这里不再区分来源。
 -- ---------------------------------------------------------------
--- direct-style 体：把纯表达式里的效应子表达式自动绑成 monad bind 链
--- ---------------------------------------------------------------
--- direct-style 允许在纯表达式里直接调用效应函数（参数、构造子参数、if 条件、case scrutinee、
--- let 右值等）；进入箭头行函数体时把严格求值位置里类型为动作的子表达式依次绑定，最终
--- 交回动作/do 检查。只在箭头行函数体入口做一次，嵌套箭头行 λ 由 `checkLamFuel`
--- 各自处理；普通 `() ->{r} a` 动作与 old `do` 不受影响。
-directEffBindCanon : String
-directEffBindCanon = "Prelude.>>="
-
-record DirectStep where
-  dsExpr : Expr
-  dsAction : Bool
-  dsNext : Int
-
-record DirectBound where
-  dbExpr : Expr
-  dbBinds : List (Expr, String)
-  dbAny : Bool
-  dbNext : Int
-
-record DirectList where
-  dlExprs : List Expr
-  dlBinds : List (Expr, String)
-  dlAny : Bool
-  dlActArg : Bool
-  dlNext : Int
-
-record DirectFields where
-  dfFields : List (String, Expr)
-  dfBinds : List (Expr, String)
-  dfAny : Bool
-  dfNext : Int
-
-record DirectAlts where
-  daAlts : List Alt
-  daAny : Bool
-  daNext : Int
-
-record DirectParts where
-  dpParts : List InterpPart
-  dpBinds : List (Expr, String)
-  dpAny : Bool
-  dpNext : Int
-
-directFreshName : Int -> String
-directFreshName n = "@vuna@direct@${strFromInt n}"
-
-directBindExpr : Span -> Expr -> String -> Expr -> Expr
-directBindExpr sp rhs binder body =
-  let
-    ref = detachedNodeRef sp
-    marker = reservedText (RsDoBind directEffBindCanon)
-  in EApp (EVar marker ref) [rhs, ELam [(binder, spanEmpty)] body ref] ref
-
-directWithBinds : Span -> List (Expr, String) -> Expr -> Expr
-directWithBinds sp binds body =
-  case binds of
-    [] => body
-    _ => directWrapBinds sp binds body
-
-directWrapBinds : Span -> List (Expr, String) -> Expr -> Expr
-directWrapBinds sp [] body = body
-directWrapBinds sp ((rhs, binder) :: rest) body =
-  directBindExpr sp rhs binder (directWrapBinds sp rest body)
-
-directStepBound : Span -> DirectStep -> DirectBound
-directStepBound sp s =
-  if s.dsAction then
-    let
-      name = directFreshName s.dsNext
-      ref = detachedNodeRef sp
-    in DirectBound (EVar name ref) [(s.dsExpr, name)] True (s.dsNext + 1)
-  else
-    DirectBound s.dsExpr [] False s.dsNext
-
--- | direct-style 视角：零参箭头（含空行纯动作）都是可绑定/执行的动作值。
 directIsEffType : Ec -> Value -> Bool
 directIsEffType ec ty =
   case zeroArgArrowParts (forceVal ec ty) of
@@ -4623,7 +4713,7 @@ directIsEffType ec ty =
     Nothing => False
 
 -- | 动作值/一阶 handler 的边界：`() ->{r} a` 动作值与箭头行 thunk
--- 都按动作值传参，direct-style 预处理不自动执行实参。
+-- 都按动作值传参，direct-style 检查不自动执行实参。
 directIsActionValueType : Ec -> Value -> Bool
 directIsActionValueType ec ty =
   if directIsEffType ec ty then
@@ -4632,418 +4722,6 @@ directIsActionValueType ec ty =
     case forceVal ec ty of
       VPi _ _ _ row _ _ => not (isNilRowValueDirect row)
       _ => False
-
--- | 轻量探针：在当前上下文里试推一个表达式，判断它的结果类型是否是动作。
--- 只用来决定 direct-style 里是否需要绑定；推导产生的元变量/解随返回的 Ec 丢弃。
-directProbeAction : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Bool
-directProbeAction fuel globals ctx ec expr =
-  if fuel <= 0 then
-    False
-  else
-    case inferEFuel fuel globals ctx (ecSetDirect ec False) expr of
-      OkC (_, ty, _) => directIsEffType (ecSetDirect ec False) ty
-      ErrC _ => False
-
-directTypeResultIsEff : Int -> Ec -> Value -> Int -> Bool
-directTypeResultIsEff fuel ec v argsLeft =
-  directTypeResultIsEffSeen fuel ec v argsLeft False
-
-directTypeResultIsEffSeen : Int -> Ec -> Value -> Int -> Bool -> Bool
-directTypeResultIsEffSeen fuel ec v argsLeft seen =
-  if fuel <= 0 then
-    False
-  else
-    case forceVal ec v of
-      VPi _ implicit _ row _ clo =>
-        let
-          seen2 = seen || not (isNilRowValueDirect row)
-        in if implicit then
-             directTypeResultIsEffSeen (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) argsLeft seen2
-           else if argsLeft > 0 then
-             directTypeResultIsEffSeen (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) (argsLeft - 1) seen2
-           else
-             directIsEffType ec v
-      _ => argsLeft == 0 && (seen || directIsEffType ec v)
-
-directAppHeadIsEff : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Bool
-directAppHeadIsEff fuel globals ctx ec fn args =
-  if fuel <= 0 then
-    False
-  else case fn of
-    EVar name _ =>
-      if isOverCtorName name || isOverValueName name then
-        False
-      else case ctxLookup name ctx of
-        Just (idx, tyTerm) => directTypeResultIsEff (fuel - 1) ec (varTypeValue ctx idx tyTerm) (length args)
-        Nothing =>
-          case dtCtorLookupEc ec name of
-            Just _ => False
-            Nothing =>
-              case globalsLookup name globals ec of
-                Just tyTerm => directTypeResultIsEff (fuel - 1) ec (eval [] tyTerm) (length args)
-                Nothing => False
-    _ => False
-
--- 取被调用函数值的类型，用于判断显式形参里哪些是动作值参数（域是动作）。
--- 只查局部 binder / 构造子 / 全局表，不做完整推断，避免 direct 变换引入额外开销。
-directFnTypeValue : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Maybe Value
-directFnTypeValue fuel globals ctx ec fn =
-  if fuel <= 0 then
-    Nothing
-  else case fn of
-    EVar name _ =>
-      if isOverCtorName name || isOverValueName name then
-        Nothing
-      else case ctxLookup name ctx of
-        Just (idx, tyTerm) => Just (varTypeValue ctx idx tyTerm)
-        Nothing =>
-          case dtCtorLookupEc ec name of
-            Just ctor => Just (eval [] (dtCtorType ctor))
-            Nothing =>
-              case globalsLookup name globals ec of
-                Just tyTerm => Just (eval [] tyTerm)
-                Nothing => Nothing
-    _ => Nothing
-
--- 源实参逐位对应的「形参是动作值」标记：隐式 Pi 跳过，显式 Pi 消费一个实参。
-directArgActionFlags : Int -> Ec -> Value -> List Expr -> List Bool
-directArgActionFlags fuel ec v args =
-  if fuel <= 0 then
-    []
-  else case forceVal ec v of
-    VPi _ implicit _ _ dom clo =>
-      if implicit then
-        directArgActionFlags (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) args
-      else
-        case args of
-          [] => []
-          _ :: rest =>
-            directIsActionValueType ec dom :: directArgActionFlags (fuel - 1) ec (applyClosure clo (VNeutral (NVar "_" 0 []))) rest
-    _ => []
-
-directArgFlagHead : List Bool -> Bool
-directArgFlagHead [] = False
-directArgFlagHead (b :: _) = b
-
-directArgFlagTail : List Bool -> List Bool
-directArgFlagTail [] = []
-directArgFlagTail (_ :: rest) = rest
-
-directBuildListLit : Span -> List Expr -> Expr
-directBuildListLit sp elems =
-  let
-    ref = detachedNodeRef sp
-    nilExpr = EVar (reservedText RsListNil) ref
-  in directBuildListLitGo ref nilExpr elems
-
-directBuildListLitGo : NodeRef -> Expr -> List Expr -> Expr
-directBuildListLitGo ref tail [] = tail
-directBuildListLitGo ref tail (e :: rest) =
-  EApp (EVar (reservedText RsListCons) ref) [e, directBuildListLitGo ref tail rest] ref
-
-directTransformListLitFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Expr -> Span -> DirectStep
-directTransformListLitFuel fuel globals ctx ec counter elems sp =
-  let
-    es = directTransformListFuel (fuel - 1) globals ctx ec counter [] elems
-    body0 = directBuildListLit sp es.dlExprs
-    body1 = directWithBinds sp es.dlBinds body0
-  in DirectStep body1 es.dlAny es.dlNext
-
-directTransformFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> Expr -> DirectStep
-directTransformFuel fuel globals ctx ec counter expr =
-  if fuel <= 0 then
-    DirectStep expr False counter
-  else
-    case expr of
-      EVar _ _ =>
-        DirectStep expr (directProbeAction fuel globals ctx ec expr) counter
-      EInt _ _ => DirectStep expr False counter
-      EStr _ _ => DirectStep expr False counter
-      EFloat _ _ => DirectStep expr False counter
-      -- λ 体在检查它自己的箭头行时再按 direct style 处理（纯 λ 体保持纯）。
-      ELam _ _ _ => DirectStep expr False counter
-      EPi _ _ _ _ _ _ => DirectStep expr False counter
-      EApp fn args sp =>
-        case listLitElems expr of
-          Just elems => directTransformListLitFuel (fuel - 1) globals ctx ec counter elems (nodeRefSpan sp)
-          Nothing => directTransformAppFuel (fuel - 1) globals ctx ec counter fn args (nodeRefSpan sp) expr
-      EIf c t e sp =>
-        let
-          cs = directTransformFuel (fuel - 1) globals ctx ec counter c
-          cb = directStepBound (exprSpan c) cs
-          ts = directTransformFuel (fuel - 1) globals ctx ec cb.dbNext t
-          es = directTransformFuel (fuel - 1) globals ctx ec ts.dsNext e
-          body0 = EIf cb.dbExpr ts.dsExpr es.dsExpr sp
-          body1 = directWithBinds (nodeRefSpan sp) cb.dbBinds body0
-        in DirectStep body1 (cb.dbAny || ts.dsAction || es.dsAction) es.dsNext
-      ECase scrut alts sp =>
-        let
-          ss = directTransformFuel (fuel - 1) globals ctx ec counter scrut
-          sb = directStepBound (exprSpan scrut) ss
-          altsOut = directTransformAltsFuel (fuel - 1) globals ctx ec sb.dbNext alts
-          body0 = ECase sb.dbExpr altsOut.daAlts sp
-          body1 = directWithBinds (nodeRefSpan sp) sb.dbBinds body0
-        in DirectStep body1 (sb.dbAny || altsOut.daAny) altsOut.daNext
-      ELet binds body rec_ sp =>
-        directTransformLetFuel (fuel - 1) globals ctx ec counter binds body rec_ (nodeRefSpan sp)
-      EField base fname sp =>
-        let
-          bs = directTransformFuel (fuel - 1) globals ctx ec counter base
-          bb = directStepBound (exprSpan base) bs
-          body0 = EField bb.dbExpr fname sp
-          body1 = directWithBinds (nodeRefSpan sp) bb.dbBinds body0
-        in DirectStep body1 bb.dbAny bb.dbNext
-      ERecord rname fields sp =>
-        let
-          fs = directTransformFieldsFuel (fuel - 1) globals ctx ec counter fields
-          body0 = ERecord rname fs.dfFields sp
-          body1 = directWithBinds (nodeRefSpan sp) fs.dfBinds body0
-        in DirectStep body1 fs.dfAny fs.dfNext
-      ERecUpdate base fields sp =>
-        let
-          bs = directTransformFuel (fuel - 1) globals ctx ec counter base
-          bb = directStepBound (exprSpan base) bs
-          fs = directTransformFieldsFuel (fuel - 1) globals ctx ec bb.dbNext fields
-          body0 = ERecUpdate bb.dbExpr fs.dfFields sp
-          body1 = directWithBinds (nodeRefSpan sp) (append bb.dbBinds fs.dfBinds) body0
-        in DirectStep body1 (bb.dbAny || fs.dfAny) fs.dfNext
-      EDo _ _ => DirectStep expr True counter
-      EInterp parts sp =>
-        let
-          ps = directTransformPartsFuel (fuel - 1) globals ctx ec counter parts
-          body0 = EInterp ps.dpParts sp
-          body1 = directWithBinds (nodeRefSpan sp) ps.dpBinds body0
-        in DirectStep body1 ps.dpAny ps.dpNext
-
-maskWithBody : Expr -> Expr -> Expr
-maskWithBody (EApp (EVar name ref) [tagExpr, _] asp) body2 = EApp (EVar name ref) [tagExpr, body2] asp
-maskWithBody whole _ = whole
-
-directTransformAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> Expr -> List Expr -> Span -> Expr -> DirectStep
-directTransformAppFuel fuel globals ctx ec counter fn args sp whole =
-  if fuel <= 0 then
-    DirectStep whole False counter
-  else case handlerValueOperand whole of
-    -- `handler` / `with <handler>` 的标记是函数值 / 已展开的 handle，不在这里拆。
-    Just _ => DirectStep whole False counter
-    Nothing =>
-      case withOperand whole of
-        Just _ => DirectStep whole True counter
-        Nothing =>
-          case handleOperand whole of
-            Just _ => DirectStep whole True counter
-            Nothing =>
-              case handleTagOperand whole of
-                Just _ => DirectStep whole True counter
-                Nothing =>
-                  case maskTagOperand whole of
-                    Just (_, body, _) =>
-                      let
-                        bs = directTransformFuel (fuel - 1) globals ctx ec counter body
-                      in DirectStep (maskWithBody whole bs.dsExpr) True bs.dsNext
-                    Nothing =>
-                      case performOperand whole of
-                        Just _ => DirectStep whole True counter
-                        Nothing =>
-                          case performTagOperand whole of
-                            Just _ => DirectStep whole True counter
-                            Nothing =>
-                              if doMarkerHead whole then
-                                DirectStep whole True counter
-                              else case fn of
-                                EVar name _ =>
-                                  case classify name of
-                                    Just RsAscribe =>
-                                      case args of
-                                        [v, t] =>
-                                          let
-                                            vs = directTransformFuel fuel globals ctx ec counter v
-                                            vb = directStepBound (exprSpan v) vs
-                                            body0 = EApp fn [vb.dbExpr, t] (detachedNodeRef sp)
-                                            body1 = directWithBinds sp vb.dbBinds body0
-                                          in DirectStep body1 vb.dbAny vb.dbNext
-                                        _ => DirectStep whole False counter
-                                    Just RsLocalSig => DirectStep whole False counter
-                                    Just _ => directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
-                                    Nothing =>
-                                      if name == "->" || name == "Type" then
-                                        DirectStep whole False counter
-                                      else
-                                        directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
-                                _ => directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole
-
-isUnitCallArgExpr : Expr -> Bool
-isUnitCallArgExpr (EVar n _) = lastSeg n == "MkUnit" || n == unitCtorName
-isUnitCallArgExpr _ = False
-
-isUnitArgCallExpr : List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Bool
-isUnitArgCallExpr globals ctx ec fn args =
-  case args of
-    [a] =>
-      if isUnitCallArgExpr a then
-        case directFnTypeValue 32 globals ctx ec fn of
-          Just ty => directIsEffType ec ty
-          Nothing => False
-      else False
-    _ => False
-
--- | 动作上的类方法糖：哪些显式实参是「动作值」，direct-style 不能提前绑定执行。
-effMethodActionFlags : Expr -> List Expr -> Maybe (List Bool)
-effMethodActionFlags fn args =
-  case fn of
-    EVar name _ =>
-      case effMethodShort name of
-        Just "fmap" => if length args == 2 then Just [False, True] else Nothing
-        Just "pure" => if length args == 1 then Just [False] else Nothing
-        Just ">>=" => if length args == 2 then Just [True, False] else Nothing
-        Just "ap" => if length args == 2 then Just [True, True] else Nothing
-        Just "liftA2" => if length args == 3 then Just [False, True, True] else Nothing
-        _ => Nothing
-    _ => Nothing
-
-directTransformAppGeneralFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> Expr -> List Expr -> Span -> Expr -> DirectStep
-directTransformAppGeneralFuel fuel globals ctx ec counter fn args sp whole =
-  if isUnitArgCallExpr globals ctx ec fn args then
-    DirectStep whole True counter
-  else
-    let
-      -- 被调用头的裸变量保持为 callee：多态零参动作/Unit 接收者在这里也是函数头，
-      -- 不能按严格值位置提前解成 thunk 结果。非变量头仍可能产出函数值，照常绑定。
-      fb =
-        case fn of
-          EVar _ _ => DirectBound fn [] False counter
-          _ => directStepBound (exprSpan fn) (directTransformFuel (fuel - 1) globals ctx ec counter fn)
-      argFlags =
-        case effMethodActionFlags fn args of
-          Just flags => flags
-          Nothing =>
-            case directFnTypeValue (fuel - 1) globals ctx ec fn of
-              Just fnTy => directArgActionFlags (fuel - 1) ec fnTy args
-              Nothing => []
-      argsOut = directTransformListFuel (fuel - 1) globals ctx ec fb.dbNext argFlags args
-      body0 = EApp fb.dbExpr argsOut.dlExprs (detachedNodeRef sp)
-      body1 = directWithBinds sp (append fb.dbBinds argsOut.dlBinds) body0
-      methodAct =
-        case effMethodActionFlags fn args of
-          Just _ => argsOut.dlActArg
-          Nothing => False
-      nodeAct = directAppHeadIsEff (fuel - 1) globals ctx ec fn args || directProbeAction (fuel - 1) globals ctx ec whole
-    in DirectStep body1 (methodAct || nodeAct || fb.dbAny || argsOut.dlAny) argsOut.dlNext
-
-directTransformListFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Bool -> List Expr -> DirectList
-directTransformListFuel fuel globals ctx ec counter flags exprs =
-  if fuel <= 0 then
-    DirectList exprs [] False False counter
-  else case exprs of
-    [] => DirectList [] [] False False counter
-    e :: rest =>
-      let
-        keepAction = directArgFlagHead flags
-        s = directTransformFuel (fuel - 1) globals ctx ec counter e
-        b =
-          if keepAction then
-            DirectBound s.dsExpr [] False s.dsNext
-          else
-            directStepBound (exprSpan e) s
-        more = directTransformListFuel (fuel - 1) globals ctx ec b.dbNext (directArgFlagTail flags) rest
-        keptAction = keepAction && s.dsAction
-      in DirectList (b.dbExpr :: more.dlExprs) (append b.dbBinds more.dlBinds) (b.dbAny || more.dlAny) (keptAction || more.dlActArg) more.dlNext
-
-directTransformFieldsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List (String, Expr) -> DirectFields
-directTransformFieldsFuel fuel globals ctx ec counter fields =
-  if fuel <= 0 then
-    DirectFields fields [] False counter
-  else case fields of
-    [] => DirectFields [] [] False counter
-    (fname, e) :: rest =>
-      let
-        s = directTransformFuel (fuel - 1) globals ctx ec counter e
-        b = directStepBound (exprSpan e) s
-        more = directTransformFieldsFuel (fuel - 1) globals ctx ec b.dbNext rest
-      in DirectFields ((fname, b.dbExpr) :: more.dfFields) (append b.dbBinds more.dfBinds) (b.dbAny || more.dfAny) more.dfNext
-
-directTransformAltsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Alt -> DirectAlts
-directTransformAltsFuel fuel globals ctx ec counter alts =
-  if fuel <= 0 then
-    DirectAlts alts False counter
-  else case alts of
-    [] => DirectAlts [] False counter
-    Alt pat body ref :: rest =>
-      let
-        s = directTransformFuel (fuel - 1) globals ctx ec counter body
-        more = directTransformAltsFuel (fuel - 1) globals ctx ec s.dsNext rest
-      in DirectAlts (Alt pat s.dsExpr ref :: more.daAlts) (s.dsAction || more.daAny) more.daNext
-
-directTransformPartsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List InterpPart -> DirectParts
-directTransformPartsFuel fuel globals ctx ec counter parts =
-  if fuel <= 0 then
-    DirectParts parts [] False counter
-  else case parts of
-    [] => DirectParts [] [] False counter
-    IPText txt :: rest =>
-      let more = directTransformPartsFuel (fuel - 1) globals ctx ec counter rest
-      in DirectParts (IPText txt :: more.dpParts) more.dpBinds more.dpAny more.dpNext
-    IPHole e :: rest =>
-      let
-        s = directTransformFuel (fuel - 1) globals ctx ec counter e
-        b = directStepBound (exprSpan e) s
-        more = directTransformPartsFuel (fuel - 1) globals ctx ec b.dbNext rest
-      in DirectParts (IPHole b.dbExpr :: more.dpParts) (append b.dbBinds more.dpBinds) (b.dbAny || more.dpAny) more.dpNext
-
-directTransformLetFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Binding -> Expr -> Bool -> Span -> DirectStep
-directTransformLetFuel fuel globals ctx ec counter binds body rec_ sp =
-  if fuel <= 0 then
-    DirectStep (ELet binds body rec_ (detachedNodeRef sp)) False counter
-  else if rec_ then
-    let
-      bs = directTransformFuel (fuel - 1) globals ctx ec counter body
-    in DirectStep (ELet binds bs.dsExpr True (detachedNodeRef sp)) bs.dsAction bs.dsNext
-  else
-    directTransformLetBindsFuel (fuel - 1) globals ctx ec counter binds body sp
-
-directTransformLetBindsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Int -> List Binding -> Expr -> Span -> DirectStep
-directTransformLetBindsFuel fuel globals ctx ec counter binds body sp =
-  if fuel <= 0 then
-    DirectStep (ELet binds body False (detachedNodeRef sp)) False counter
-  else case binds of
-    [] => directTransformFuel (fuel - 1) globals ctx ec counter body
-    b :: rest =>
-      case b.bindValue of
-        BVal rhs =>
-          let
-            rs = directTransformFuel (fuel - 1) globals ctx ec counter rhs
-          in if rs.dsAction then
-               case b.bindPat of
-                 PVar name _ =>
-                   if isNothingMaybe b.bindSig then
-                     let
-                       tail = directTransformLetBindsFuel (fuel - 1) globals ctx ec rs.dsNext rest body sp
-                     in DirectStep (directBindExpr sp rs.dsExpr name tail.dsExpr) True tail.dsNext
-                   else
-                     let
-                       tmp = directFreshName rs.dsNext
-                       tmpExpr = EVar tmp (detachedNodeRef sp)
-                       tail = directTransformLetBindsFuel (fuel - 1) globals ctx ec (rs.dsNext + 1) rest body sp
-                       pureBind = Binding b.bindPat (BVal tmpExpr) b.bindSig b.bindRef
-                       tailLet = ELet [pureBind] tail.dsExpr False (detachedNodeRef sp)
-                     in DirectStep (directBindExpr sp rs.dsExpr tmp tailLet) True tail.dsNext
-                 _ =>
-                   let
-                     tmp = directFreshName rs.dsNext
-                     tmpExpr = EVar tmp (detachedNodeRef sp)
-                     tail = directTransformLetBindsFuel (fuel - 1) globals ctx ec (rs.dsNext + 1) rest body sp
-                     pureBind = Binding b.bindPat (BVal tmpExpr) b.bindSig b.bindRef
-                     tailLet = ELet [pureBind] tail.dsExpr False (detachedNodeRef sp)
-                   in DirectStep (directBindExpr sp rs.dsExpr tmp tailLet) True tail.dsNext
-             else
-               let
-                 tail = directTransformLetBindsFuel (fuel - 1) globals ctx ec rs.dsNext rest body sp
-                 keep = Binding b.bindPat (BVal rs.dsExpr) b.bindSig b.bindRef
-               in DirectStep (ELet [keep] tail.dsExpr False (detachedNodeRef sp)) tail.dsAction tail.dsNext
-        BClauses _ =>
-          let
-            tail = directTransformLetBindsFuel (fuel - 1) globals ctx ec counter rest body sp
-          in DirectStep (ELet [b] tail.dsExpr False (detachedNodeRef sp)) tail.dsAction tail.dsNext
 
 -- `bindSig` 是 `Maybe BindingSig`；不依赖 Maybe 的辅助函数名，直接模式匹配。
 isNothingMaybe : Maybe a -> Bool
@@ -5069,60 +4747,20 @@ combineDirectRows (r :: rest) =
     [] => r
     _ => VNeutral (NGlobal effRowExtendName [r, combineDirectRows rest])
 
--- | 行值结构相等（含未解元变量按编号相等，供 direct body 判「已是同一动作」）。
-rowValueEqFuel : Int -> Value -> Value -> Bool
-rowValueEqFuel fuel a b =
-  if fuel <= 0 then
-    False
-  else
-    case a of
-      VMeta ma _ => case b of
-        VMeta mb _ => ma == mb
-        _ => False
-      VCon ca aa => case b of
-        VCon cb bb => ca == cb && rowListEq fuel aa bb
-        _ => False
-      VNeutral na => case b of
-        VNeutral nb => case na of
-          NGlobal ga spa => case nb of
-            NGlobal gb spb => ga == gb && rowListEq fuel spa spb
-            _ => False
-          NVar na0 la spa => case nb of
-            NVar nb0 lb spb => na0 == nb0 && la == lb && rowListEq fuel spa spb
-            _ => False
-        _ => False
-      _ => case valueEqFuel fuel a b of
-        Just True => True
-        _ => False
-
-rowListEq : Int -> List Value -> List Value -> Bool
-rowListEq fuel xs ys =
-  if fuel <= 0 then
-    False
-  else
-    case xs of
-      [] => case ys of
-        [] => True
-        _ => False
-      x :: xr => case ys of
-        y :: yr => rowValueEqFuel (fuel - 1) x y && rowListEq (fuel - 1) xr yr
-        [] => False
-
--- | 体期望的动作类型：direct 行非空时内部按零参效应箭头 `() ->{rows} expected` 检查。
-directBodyExpected : Ec -> Value -> Value
-directBodyExpected ec expected =
-  case ecDirectRowsOf ec of
-    [] => expected
-    rows =>
-      let
-        combined = combineDirectRows rows
-      in case actionRowAndResult (forceVal ec expected) of
-           Just p =>
-             if rowValueEqFuel 64 (forceVal ec (firstOf p)) (forceVal ec combined) then
-               expected
-             else
-               effTypeValueOf combined expected
-           Nothing => effTypeValueOf combined expected
+directNormalizeExpected : Ec -> Value -> (List Value, Value)
+directNormalizeExpected ec expected =
+  let
+    rows0 = ecDirectRowsOf ec
+  in if not (isNilListV rows0) then
+       (rows0, expected)
+     else
+       case zeroArgArrowParts (forceVal ec expected) of
+         Just p =>
+           if isNilRowValueDirect (firstOf p) then
+             (rows0, expected)
+           else
+             ([firstOf p], secondOf p)
+         Nothing => (rows0, expected)
 
 export checkDirectBodyFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkDirectBodyFuel fuel globals ctx ec expr expected =
@@ -5132,13 +4770,26 @@ checkDirectBodyFuel fuel globals ctx ec expr expected =
     -- 期望本身仍是函数类型（多 clause 合成的 lambda / 函数值）：由 lambda 检查消费 Pi，
     -- 不能在函数值外面再包一层动作。
     checkEFuel (fuel - 1) globals ctx (ecSetDirect ec False) expr expected
-  else if ecIsDirect ec || not (isNilListV (ecDirectRowsOf ec)) then
-    let
-      out = directTransformFuel fuel globals ctx (ecSetDirect ec False) 0 expr
-      ec1 = ecSetDirect ec False
-    in checkEFuel (fuel - 1) globals ctx ec1 out.dsExpr (directBodyExpected ec1 expected)
   else
-    checkEFuel (fuel - 1) globals ctx ec expr expected
+    let
+      rows0 = ecDirectRowsOf ec
+      norm = directNormalizeExpected ec expected
+      rows = firstOf norm
+      resultExpected = secondOf norm
+    in if isNilListV rows then
+         checkEFuel (fuel - 1) globals ctx (ecSetDirect ec False) expr expected
+       else
+         let
+           ecD = ecSetDirect (ecSetDirectRows ec rows) True
+         in Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ecD expr resultExpected) (
+             \p =>
+               case p of
+                 (term, ec1) =>
+                   OkC
+                     ( lowerDirectBody term
+                     , ecSetDirect (ecSetDirectRows ec1 rows0) (ecIsDirect ec)
+                     )
+           )
 
 isNilListV : List a -> Bool
 isNilListV [] = True
@@ -6448,47 +6099,8 @@ checkByInferFuel fuel globals ctx ec expr expected =
                                       Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
--- | λ 体是否仍是一个 λ 值（显式返回动作值，而不是 direct-style 效应体）。
---   先剥掉前面 `n` 个已检查的参数 λ，再看剩余体是否是 `TLam`。
-termAfterParamsIsLam : Int -> Term -> Bool
-termAfterParamsIsLam n term =
-  if n <= 0 then
-    case term of
-      TLam _ _ _ _ _ => True
-      _ => False
-  else
-    case term of
-      TLam _ _ _ _ body => termAfterParamsIsLam (n - 1) body
-      _ => False
-
--- | 推断出的 direct-style λ 类型：参数链最后一层若紧接一个非空行动作 thunk
---   `TPi Unit {r} B`，把行提回参数链最后一层，得到 `A -> … ->{r} B`。
---   只在推断路径且 λ 体不是显式 λ 值时调用；显式写出的
---   `A -> (() ->{r} B)`（体是 λ / 动作值）保持嵌套动作不变。
-liftInferredDirectRow : Term -> Term
-liftInferredDirectRow ty =
-  case ty of
-    TPi n im rig row dom cod =>
-      case cod of
-        TPi _ _ _ row2 dom2 cod2 =>
-          let
-            isUnitDom =
-              case dom2 of
-                TGlobal g => g == unitTypeName
-                _ => False
-            row2Empty =
-              case row2 of
-                TCon c args => c == effRowNilCtor && length args == 0
-                _ => False
-          in if isUnitDom && not row2Empty then
-               TPi n im rig row2 dom cod2
-             else
-               TPi n im rig row dom (liftInferredDirectRow cod)
-        _ => ty
-    _ => ty
-
 -- | 推断位置的 λ：用元变量承接参数域与结果类型，借 checking 路径按 direct style
--- 检查体；推断出的 direct-style 效应行回填到参数链最后一层 Pi。
+-- 检查体；推断出的类型就是检查路径解出的 Pi（统一箭头行表示，无需事后补丁）。
 export inferLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Span -> Check (Term, Value, Ec)
 inferLamFuel fuel globals ctx ec names body sp =
   if fuel <= 0 then
@@ -6510,21 +6122,19 @@ inferLamFuel fuel globals ctx ec names body sp =
                         ec3 = ecSetDirect ec2 keep
                         depth = ctxDepth ctx
                         solved = forceVal ec3 (evalCtx ctx metaTerm)
-                        rawTy = zonkTerm ec3 depth (quote depth solved)
-                        tyTerm = if termAfterParamsIsLam (length names) term then rawTy else liftInferredDirectRow rawTy
+                        tyTerm = zonkTerm ec3 depth (quote depth solved)
                         tyVal = eval (ctxEnv CtxEnvRefined ctx) tyTerm
                       in OkC (term, tyVal, ecReplaceSol ec3 m tyVal)
               )
           _ => icInternal "newMetaAt did not return a meta"
 
 -- | 把「期望是裸元变量」那条 λ 检查路径解出的类型替换成 zonk 后的值。
-zonkSolvedLamType : Ec -> Ctx -> Int -> Int -> Term -> Ec
-zonkSolvedLamType ec ctx m nParams term =
+zonkSolvedLamType : Ec -> Ctx -> Int -> Ec
+zonkSolvedLamType ec ctx m =
   let
     depth = ctxDepth ctx
     solved = forceVal ec (VMeta m [])
-    rawTy = zonkTerm ec depth (quote depth solved)
-    tyTerm = if termAfterParamsIsLam nParams term then rawTy else liftInferredDirectRow rawTy
+    tyTerm = zonkTerm ec depth (quote depth solved)
     tyVal = eval (ctxEnv CtxEnvRefined ctx) tyTerm
   in ecReplaceSol ec m tyVal
 
@@ -6652,7 +6262,7 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                     Compiler.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx (ecSetDirect (ecPutSolsOf ec2 sols2) True) ((name, nameSp) :: rest) body piVal sp) (
                         \p =>
                           case p of
-                            (term, ec3) => OkC (term, zonkSolvedLamType ec3 ctx m (1 + length rest) term)
+                            (term, ec3) => OkC (term, zonkSolvedLamType ec3 ctx m)
                       )
                   ErrC _ => tcErr0 sp LambdaTooManyParams
       VType _ => tcErr0 sp LambdaTooManyParams
