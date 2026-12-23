@@ -24,6 +24,48 @@ import Compiler.Common.Loc
 import Compiler.Ir.Sym
 
 -- ---------------------------------------------------------------
+-- 效应行表面（IR 层保留，不参与运行时表示）
+-- ---------------------------------------------------------------
+--
+-- Core 的效应行是类型级擦除索引；IR 仍把它带到类型标注上，供 direct lowering /
+-- 优化判断动作边界与效应集合，不再靠空行或 lambda 形状反推。条目按规范 key
+-- 文本保存：默认实例 = 规范效应族名，带 tag 实例 = `族名@tag`。无法静态规范化的
+-- 条目 / 开放尾用 tail + opaque 保留，不静默折叠成空行。
+export record IrRow(..) where
+  irRowLabels : List String
+  irRowTail : String
+  irRowOpaque : Bool
+
+export emptyIrRow : IrRow
+emptyIrRow = IrRow [] "" False
+
+export opaqueIrRow : IrRow
+opaqueIrRow = IrRow [] "" True
+
+export irRowOpen : String -> IrRow
+irRowOpen tail = IrRow [] tail False
+
+export irRowSingle : String -> IrRow
+irRowSingle label = IrRow [label] "" False
+
+export irRowExtend : IrRow -> IrRow -> IrRow
+irRowExtend a b =
+  IrRow
+    (append a.irRowLabels b.irRowLabels)
+    (if b.irRowTail == "" then a.irRowTail else b.irRowTail)
+    (a.irRowOpaque || b.irRowOpaque)
+
+-- | 行是否有确定的空集（纯行）：开放尾 / 不透明行都**不是**空行。
+export irRowIsEmpty : IrRow -> Bool
+irRowIsEmpty r = r.irRowLabels == [] && r.irRowTail == "" && not r.irRowOpaque
+
+export irRowKey : IrRow -> String
+irRowKey r =
+  (if r.irRowOpaque then "opaque|" else "")
+    ++ join "," r.irRowLabels
+    ++ (if r.irRowTail == "" then "" else "|" ++ r.irRowTail)
+
+-- ---------------------------------------------------------------
 -- 签名级运行时类型表面
 -- ---------------------------------------------------------------
 --
@@ -54,11 +96,12 @@ export data IrTy(..) : Type where
   IrTyData : String -> List IrTy -> IrTy
   -- | 显式函数类型（隐式 Pi 已剥掉）。
   IrTyFun : IrTy -> IrTy -> IrTy
-  -- | 零参箭头边界的运行时类型标注：payload 是箭头求值后的结果类型（未知时落
-  --   `IrTyOpaque`），覆盖 `() ->{r} a`（含空行的纯零参箭头）。仅服务代码生成 /
-  --   direct lowering 识别动作返回边界；动作值本身由 thunk λ / Unit 参数闭包表达，
-  --   不是第二套动作协议。
-  IrTyAction : IrTy -> IrTy
+  -- | 零参箭头边界的运行时类型标注：`IrRow` 保存 Core 效应行（空行 / 开放尾 /
+  --   不透明分别保留），payload 是箭头求值后的结果类型（未知时落 `IrTyOpaque`），
+  --   覆盖 `() ->{r} a`（含空行的纯零参箭头）。行不参与运行时表示，只供
+  --   direct lowering / 优化判断动作边界与效应集合；动作值本身由 thunk λ / Unit
+  --   参数闭包表达，不是第二套动作协议。
+  IrTyAction : IrRow -> IrTy -> IrTy
 
 -- | 用类型实参替换 `IrTyVar` 槽；越界/缺失的槽落 `IrTyOpaque`。
 export irTySubstVars : List IrTy -> IrTy -> IrTy
@@ -73,7 +116,7 @@ irTySubstVars args (IrTyArray a) = IrTyArray (irTySubstVars args a)
 irTySubstVars args (IrTyRef a) = IrTyRef (irTySubstVars args a)
 irTySubstVars args (IrTyData f xs) = IrTyData f (map (\x => irTySubstVars args x) xs)
 irTySubstVars args (IrTyFun d c) = IrTyFun (irTySubstVars args d) (irTySubstVars args c)
-irTySubstVars args (IrTyAction a) = IrTyAction (irTySubstVars args a)
+irTySubstVars args (IrTyAction row a) = IrTyAction row (irTySubstVars args a)
 
 irTyVarAt : List IrTy -> Int -> IrTy
 irTyVarAt [] _ = IrTyOpaque
@@ -104,7 +147,7 @@ irTyAnnotatable (IrTyArray a) = irTyAnnotatable a
 irTyAnnotatable (IrTyRef a) = irTyAnnotatable a
 irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
 irTyAnnotatable (IrTyFun a b) = if irTyAnnotatable a then irTyAnnotatable b else False
-irTyAnnotatable (IrTyAction a) = irTyAnnotatable a
+irTyAnnotatable (IrTyAction _ a) = irTyAnnotatable a
 
 
 allAnnotatableIrTys : List IrTy -> Bool

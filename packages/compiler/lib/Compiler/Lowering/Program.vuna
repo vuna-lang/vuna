@@ -243,6 +243,17 @@ lowerGlobalRef env name =
 
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
 -- 返回动作的内建包成 thunk λ；其余按值引用。
+-- 内建动作签名 → IR 行：纯动作为空行，宿主动作为 HostOp，行多态原语保留开尾。
+intrinsicActionRow : BuiltinTy -> IrRow
+intrinsicActionRow (IAction _) = emptyIrRow
+intrinsicActionRow (IActionHost _) = irRowSingle effHostOpName
+intrinsicActionRow (IActionRow r _) = irRowOpen r
+intrinsicActionRow (IFun _ cod) = intrinsicActionRow cod
+intrinsicActionRow (IFun1 _ cod) = intrinsicActionRow cod
+intrinsicActionRow (IPi _ cod) = intrinsicActionRow cod
+intrinsicActionRow (IPiRow _ cod) = intrinsicActionRow cod
+intrinsicActionRow _ = opaqueIrRow
+
 lowerIntrinsicRef : LwEnv -> Intrinsic -> Check Ir
 lowerIntrinsicRef env i =
   let
@@ -251,7 +262,7 @@ lowerIntrinsicRef env i =
     lowerBridgeGuard
       env
       sym
-      (Synthetic.intrinsicThunkIr (intrinsicArity i) (IrRt sym))
+      (Synthetic.intrinsicThunkIr (intrinsicActionRow (intrinsicSignature i)) (intrinsicArity i) (IrRt sym))
   else
     lowerBridgeGuard env sym (IrRt sym)
 
@@ -400,7 +411,7 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
               Just ty => Just ty
               -- 族实参不可命名（类型变量、擦除占位）时仍要留下「结果是动作」这一位：
               -- direct lowering / Evidence 按它判定 `a -> () ->{r} b` 的动作边界。
-              Nothing => effResultTyOf t
+              Nothing => effResultTyOf env t
     in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env stIds envB inner) (
         \p =>
           case p of
@@ -464,10 +475,10 @@ sigArrowTys fuel ty =
       _ => Just []
 
 -- | 结果类型不可命名时的族身份：零参箭头 `() ->{r} a`（含空行纯动作）统一按动作边界标注。
-effResultTyOf : Term -> Maybe IrTy
-effResultTyOf (TPi _ False _ _row dom _cod) =
-  if isUnitTypeDomTerm dom then Just (IrTyAction IrTyOpaque) else Nothing
-effResultTyOf _ = Nothing
+effResultTyOf : LwEnv -> Term -> Maybe IrTy
+effResultTyOf env (TPi _ False _ row dom _cod) =
+  if isUnitTypeDomTerm dom then Just (IrTyAction (renderIrRowTerm env.lwDefBodies row) IrTyOpaque) else Nothing
+effResultTyOf _ _ = Nothing
 
 isUnitTypeDomTerm : Term -> Bool
 isUnitTypeDomTerm (TGlobal g) = g == unitTypeName
@@ -587,7 +598,7 @@ runMainIrDef =
     actionMainRunName
     1
     []
-    (Just (IrTyFun (IrTyAction IrTyOpaque) IrTyOpaque))
+    (Just (IrTyFun (IrTyAction (irRowOpen "r") IrTyOpaque) IrTyOpaque))
     (IrDefBody [runMainArgBinder] (Just IrTyOpaque) body)
     False
     False
