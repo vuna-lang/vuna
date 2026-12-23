@@ -3291,7 +3291,7 @@ parseHandleOpClauseBody fuel st nid =
   else if atWithClauseHead st then
     Compiler.Common.Check.step (parseClauseKind st) (
         \kind, st1 =>
-          Compiler.Common.Check.step (parsePatternSingle (stateFuel st1) st1) (
+          Compiler.Common.Check.step (parseClausePattern (stateFuel st1) st1) (
               \pat, st2 =>
                 Compiler.Common.Check.bind (checkBindersAt st [pat]) (
                     \_ =>
@@ -3302,7 +3302,7 @@ parseHandleOpClauseBody fuel st nid =
             )
       )
   else
-    Compiler.Common.Check.step (parsePatternSingle (stateFuel st) st) (
+    Compiler.Common.Check.step (parseClausePattern (stateFuel st) st) (
         \pat, st1 =>
           Compiler.Common.Check.bind (checkBindersAt st [pat]) (
               \_ =>
@@ -3513,6 +3513,49 @@ parseWithClauseBody fuel st nid =
         else ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
       _ => ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
 
+-- | 子句头模式：操作名可以写小写（`ctl consolePrint s k ->`），解析时映射到
+-- effect 生成的构造子名（首段大写）；大写构造子写法继续兼容。
+startsLowerClauseName : String -> Bool
+startsLowerClauseName name =
+  if strLength name == 0 then
+    False
+  else
+    let
+      c = strAt name 0
+    in c >= 97 && c <= 122
+
+capitalizeClauseCtor : String -> String
+capitalizeClauseCtor name =
+  let
+    n = strLength name
+    at = lastDotAt name 0 n (0 - 1)
+  in if at < 0 then
+       capitalizeFirst name
+     else
+       strSubstring 0 (at + 1) name ++ capitalizeFirst (strSubstring (at + 1) (n - (at + 1)) name)
+
+lastDotAt : String -> Int -> Int -> Int -> Int
+lastDotAt name i n found =
+  if i >= n then found else lastDotAt name (i + 1) n (if strAt name i == 46 then i else found)
+
+parseClausePattern : Int -> PState -> Check (Pat, PState)
+parseClausePattern fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    case peekTok st of
+      PTok (TIdent tokName) _ =>
+        if startsLowerClauseName tokName then
+          Compiler.Common.Check.step (expectDottedIdent st) (
+              \name, st1 =>
+                Compiler.Common.Check.step (parsePatternAtoms (fuel - 1) st1) (
+                    \args, st2 =>
+                      OkC (PCon (capitalizeClauseCtor name) args (detachedNodeRef (spanOf st st2)), st2)
+                  )
+            )
+        else parsePatternSingle fuel st
+      _ => parsePatternSingle fuel st
+
 -- | 子句的构造子模式 `Ctor p1 .. pn`。`ctl` 的续延 binder 是模式末尾的一个实参
 -- （与 `handle` 的子句同一写法）；`fun` / `final ctl` 的实参模式就是全部实参，
 -- `val` 为零实参。
@@ -3522,7 +3565,7 @@ parseWithClausePat fuel kind st nid =
     icFuel "parser"
   else
     Compiler.Common.Check.step
-      (parsePatternSingle (stateFuel st) st)
+      (parseClausePattern (stateFuel st) st)
       (\pat, st1 => Compiler.Common.Check.bind (checkBindersAt st [pat]) (\_ => parseWithClauseAfterPat fuel kind st pat st1 nid))
 
 -- | 模式之后：`fun` 直接读 `->`；`ctl` 先把模式末尾的续延 binder 拆出来。
