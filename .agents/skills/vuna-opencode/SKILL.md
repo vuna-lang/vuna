@@ -40,14 +40,20 @@ fi
 git -C "$main" rev-parse --verify --quiet ${q(from)} >/dev/null
 `,
 });
-if (synced.exitCode !== 0) throw new Error("workspace prepare failed");
+if (synced.exitCode !== 0) throw new Error(`workspace prepare failed: ${synced.output}`);
 
 const wt = await tools.opencode.worktree_create({ name });
+// 新 worktree 的 .envrc 第一次会被 direnv 拦截，先在已批准的目录里 allow，
+// 否则后续以该目录为 workdir 的 shell 命令会在执行前就失败。
+const allowed = await tools.shell({
+  command: `if [ -f ${q(wt.directory + "/.envrc")} ] && command -v direnv >/dev/null 2>&1; then direnv allow ${q(wt.directory + "/.envrc")}; fi`,
+});
+if (allowed.exitCode !== 0) throw new Error(`direnv allow failed: ${allowed.output}`);
 const branched = await tools.shell({
   command: `git switch -c ${q(branch)} ${q(from)}`,
   workdir: wt.directory,
 });
-if (branched.exitCode !== 0) throw new Error("branch creation failed");
+if (branched.exitCode !== 0) throw new Error(`branch creation failed: ${branched.output}`);
 await tools.opencode.session.move({ directory: wt.directory });
 return wt.directory;
 ```
