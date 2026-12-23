@@ -829,7 +829,17 @@ expandHandlerCall clones name args next =
       Just ids =>
         case expandOpH clones ids.haOpH of
           Nothing => Nothing
-          Just info => Just (buildHandleFor info.ciAnswer info.ciInline ids.haKeyId ids.haRet info.ciBody ids.haComp next)
+          Just info =>
+            Just
+              (buildHandleFor
+                info.ciAnswer
+                (name == "Base.Effect.Kernel.handleEffectRaw")
+                info.ciInline
+                ids.haKeyId
+                ids.haRet
+                info.ciBody
+                ids.haComp
+                next)
 
 -- | 列表下标访问（越界返回 `Nothing`）。
 nthIr : Int -> List Ir -> Maybe Ir
@@ -841,11 +851,14 @@ nthIr i xs =
       [] => Nothing
       x :: rest => if i == 0 then Just x else nthIr (i - 1) rest
 
--- | 按 answer 模式选择 `d_handle` 还是 `d_handle_a`。
-buildHandleFor : Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleFor True _ keyId ret opH comp next = buildHandleAnswer keyId ret opH comp next
-buildHandleFor False True keyId ret opH comp next = buildHandleInline keyId ret opH comp next
-buildHandleFor False False keyId ret opH comp next = buildHandle keyId ret opH comp next
+-- | 按 answer 模式选择 `d_handle` 还是 `d_handle_a`。`defer` 为真表示旧式
+-- answer row（`handleEffectRaw`，`b` 本身是动作）：外层动作 thunk 应产出被延迟的
+-- 内层动作 thunk，由调用方再求值；新式 `handleEffect` 的 `b` 是普通值，只需一层。
+buildHandleFor : Bool -> Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleFor True True _ keyId ret opH comp next = buildHandleAnswerDeferred keyId ret opH comp next
+buildHandleFor True False _ keyId ret opH comp next = buildHandleAnswer keyId ret opH comp next
+buildHandleFor False _ True keyId ret opH comp next = buildHandleInline keyId ret opH comp next
+buildHandleFor False _ False keyId ret opH comp next = buildHandle keyId ret opH comp next
 
 -- | `\u -> @ir@d@handle keyId ret opH comp`。动作值本身就是 thunk λ，不再套 Action 构造子。
 buildHandle : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
@@ -864,15 +877,22 @@ buildHandleInline keyId ret opH comp next =
     body = IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, comp]
   in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body, next + 1)
 
--- | answer row：`d_handle_a` 返回普通值 `a`，外面再包一层动作 thunk 让 handler 的运行时
---   值仍是 `() ->{t} a`（组合 thunk 照常跑它）。
+-- | answer row：`d_handle_a` 在弹帧前求值 ret / answer 动作后返回普通值 `a`，外面只包
+--   一层动作 thunk 让 handler 的运行时值仍是 `() ->{t} a`。
 buildHandleAnswer : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
 buildHandleAnswer keyId ret opH comp next =
   let
-    uN = next
-    u = freshBinderAt uN ("__dAnsU" ++ strFromInt uN)
-    u2N = next + 1
-    u2 = freshBinderAt u2N ("__dAnsU2" ++ strFromInt u2N)
+    u = freshBinderAt next ("__dAnsU" ++ strFromInt next)
+    body = IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, comp]
+  in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body, next + 1)
+
+-- | 旧式 answer row（`handleEffectRaw`，`b` 本身是动作）：外层 thunk 只产出内层
+--   动作 thunk，把 handler 求值延迟到内层动作被执行时。
+buildHandleAnswerDeferred : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleAnswerDeferred keyId ret opH comp next =
+  let
+    u = freshBinderAt next ("__dAnsU" ++ strFromInt next)
+    u2 = freshBinderAt (next + 1) ("__dAnsU2" ++ strFromInt (next + 1))
     innerBody = IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, comp]
     inner = IrLam [u2] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) innerBody
   in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) inner, next + 2)

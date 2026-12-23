@@ -2264,6 +2264,8 @@ record HandlerCall where
   hcRet : Ir
   hcOpH : Ir
   hcTrail : List Ir
+  -- | `handleEffectRaw` 的旧式 answer row：`b` 本身是动作，外层动作需延迟一层 thunk。
+  hcDefer : Bool
 
 handlerCallOf : String -> List Ir -> Maybe HandlerCall
 handlerCallOf name args =
@@ -2271,7 +2273,8 @@ handlerCallOf name args =
     || name == "Base.Effect.Kernel.handleEffectTagged"
     || name == "Base.Effect.Kernel.handleEffectRaw" then
     case args of
-      key :: _kid :: comp :: ret :: opH :: trail => Just (HandlerCall key comp ret opH trail)
+      key :: _kid :: comp :: ret :: opH :: trail =>
+        Just (HandlerCall key comp ret opH trail (name == "Base.Effect.Kernel.handleEffectRaw"))
       _ => Nothing
   else
     Nothing
@@ -2562,7 +2565,14 @@ tryBindAnswer ctx used key hc =
       in case raw of
            Nothing => Nothing
            Just sp =>
-             Just (Specialized (mkActionThunk sp.spIr) sp.spClones)
+             if hc.hcDefer then
+               -- 旧式 answer row（`handleEffectRaw`，`b` 本身是动作）：外层动作只产出
+               -- 内层动作 thunk，延迟到内层执行时才跑 handler。
+               Just (Specialized (mkActionThunk sp.spIr) sp.spClones)
+             else
+               -- 新式 `handleEffect` 的 `b` 是普通值；comp 本身就是动作 thunk，
+               -- handler 的最终结果就是它，不能再包一层。
+               Just (Specialized sp.spIr sp.spClones)
 
 tryBindHandler : EvCtx -> List String -> HandlerCall -> Maybe Specialized
 tryBindHandler ctx used hc =
