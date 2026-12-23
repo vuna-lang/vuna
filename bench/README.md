@@ -95,7 +95,7 @@ nix develop -c bash bench/run.sh --check --strict                # WARN 也 exit
 nix develop -c bash bench/run.sh --shared-store --only arith     # 复用热 store（快；跨编译器改动时读数可能失真）
 bash bench/record.sh --only programs                                   # 录一份本机读数（不进仓库）
 nix develop -c bash bench/run.sh --runs 5 --warmup 2 --check --ratio-only
-                                                       # 发布门禁口径：CPU ratio 只判 2×，RSS / 产物尺寸正常阈值
+                                                       # 手工 ratio-only 检查：CPU ratio 只判 2×，RSS / 产物尺寸正常阈值
 ```
 
 本地已有固定二进制时可直接复用（先 `nix build .#src-vuna-stage2 --out-link result-stage2`；
@@ -113,14 +113,17 @@ VUNA=$PWD/result-stage2/bin/vuna ./bench/run.sh --obs --json /tmp/obs.json
   `readings-<version>-obs.json`（含每个用例的 `native.zero_gc` 与 `summary.zero_gc`，
   不再单独上传 zero-gc 资产），以及记录发布物/编译器 sha256 与资产摘要的
   `readings-<version>-manifest.json`；同时在 Release 说明中写入「性能基线」摘要
-  （顶部只列 >10% 的回退 / 改善与零 GC 状态切换，完整数据与口径说明折叠在
-  `<details>` 中）。旧版本没有 obs 报告时保留兼容路径：退回从当版 programs.json 的
+  （顶部只列 >10% 的回退 / 改善（稳态分配另有 4096 B 绝对下限）与零 GC 状态切换，完整数据
+  与口径说明折叠在 `<details>` 中）。旧版本没有 obs 报告时保留兼容路径：退回从当版 programs.json 的
   `gc` 派生并上传独立的 zero-gc 资产。
   回归对比的参照是「最近一个带完整 manifest 的发布」（不可变旧 Release 的基线资产在
   专用 `perf-baselines` Release）；实现见 `scripts/release/perf-baseline.sh`，流程见
   [process.md](../docs/process.md)。每版另外上传 `bench-binaries-<version>.tar.zst`，下一版
   基线任务下载后在同一个 runner 上与当版二进制交错做 A/B；只有源码指纹一致的用例才比较，
   摘要的回退/改善只统计同 job A/B CPU/RSS、产物字节与稳态分配，`vs_c` CPU/RSS ratio 仅作参考。
+  发布基线不调用 `bench/run.sh --check` 判定上一版 programs；稳态分配需同时满足 |变化| > 10%
+  与 |Δ| ≥ 4096 B 才进回退/改善榜，同一指标内按绝对变化量降序，稳态分配合计同时给出增减项数
+  与最大单项。
 - `--check` 的基线按顺序找：`$VUNA_READINGS_DIR`（显式目录）→
   `~/.vuna/readings/local/`（本机录制）。一个都没有时打印 `PERF-CHECK-NO-BASELINE`
   并只报告，不会静默当通过。
