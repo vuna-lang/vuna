@@ -779,9 +779,9 @@ lowerFromSeeds seeds defs = (lowerDetail seeds defs).dlResult
 effectHandlerNames : List String
 effectHandlerNames =
   [
-    effHandleEffectName,
-    effHandleEffectTaggedName,
-    effHandleEffectRawName
+    "Base.Effect.Kernel.handleEffect",
+    "Base.Effect.Kernel.handleEffectTagged",
+    "Base.Effect.Kernel.handleEffectRaw"
   ]
 
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点；漏网由调用方在

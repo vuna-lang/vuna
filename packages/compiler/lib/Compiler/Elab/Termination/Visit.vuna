@@ -13,6 +13,7 @@ import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Name
 import Compiler.Elab.Termination.Measure
 import Compiler.Frontend.AstWeight
+import Compiler.Common.LangItem
 
 -- 调用站点：caller 在什么尺寸上下文里调用了组内 callee。
 export record Site where
@@ -52,6 +53,7 @@ record WalkCfg where
   wcNames : HashMap String Bool
   -- 当前下降位置的分支路径：只有 `WalkSite` 在 `EIf` / `case` 处扩展，其余模式恒为空。
   wcBranch : List Int
+  wcLang : LangNames
 
 -- 单一累加器：每种模式只写自己那几格（`WalkPos` 只动 `waPos` / `waNeg`，
 -- `WalkSite` 只动 `waSites`，`WalkStr` 只动 `waValid` / `waEdges`）。
@@ -71,16 +73,16 @@ walkAccOfPos st = WalkAcc True [] [] (firstOf st) (secondOf st)
 walkAccOfSites : List Site -> WalkAcc
 walkAccOfSites sites = WalkAcc True [] sites [] []
 
-strCfg : List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> WalkCfg
-strCfg comp ctors projs p caller facts =
-  WalkCfg WalkStr comp ctors projs p caller facts (HashMap.fromList []) []
+strCfg : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> WalkCfg
+strCfg ln comp ctors projs p caller facts =
+  WalkCfg WalkStr comp ctors projs p caller facts (HashMap.fromList []) [] ln
 
-siteCfg : List String -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> WalkCfg
-siteCfg comp ctors projs caller facts =
-  WalkCfg WalkSite comp ctors projs 0 caller facts (HashMap.fromList []) []
+siteCfg : LangNames -> List String -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> WalkCfg
+siteCfg ln comp ctors projs caller facts =
+  WalkCfg WalkSite comp ctors projs 0 caller facts (HashMap.fromList []) [] ln
 
-posCfg : HashMap String Bool -> String -> HashMap String (List Int) -> WalkCfg
-posCfg namesTbl caller facts = WalkCfg WalkPos [] [] [] 0 caller facts namesTbl []
+posCfg : LangNames -> HashMap String Bool -> String -> HashMap String (List Int) -> WalkCfg
+posCfg ln namesTbl caller facts = WalkCfg WalkPos [] [] [] 0 caller facts namesTbl [] ln
 
 -- | 分支路径只对站点模式有意义；边 / 正性模式的遍历不读它，也不为它分配。
 branchCfg : WalkCfg -> Int -> WalkCfg
@@ -324,7 +326,7 @@ walkGroupCall : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List Stri
 walkGroupCall fuel cfg sizes region callee fn args sp acc =
   case cfg.wcMode of
     WalkStr =>
-      case argRel cfg.wcP args sizes cfg.wcCtors cfg.wcProjs cfg.wcCaller cfg.wcFacts region of
+      case argRel cfg.wcLang cfg.wcP args sizes cfg.wcCtors cfg.wcProjs cfg.wcCaller cfg.wcFacts region of
         Nothing =>
           let
             acc1 = hintEdgeAcc cfg sizes args callee sp acc
@@ -386,7 +388,7 @@ walkMapPartialInline fuel cfg sizes region g pargs lst cbsp acc =
       acc2 = walkArgs (fuel - 1) cfg sizes region pargs acc1
     in case cfg.wcMode of
       WalkStr =>
-        case argRel cfg.wcP fullArgs elems cfg.wcCtors cfg.wcProjs cfg.wcCaller cfg.wcFacts region of
+        case argRel cfg.wcLang cfg.wcP fullArgs elems cfg.wcCtors cfg.wcProjs cfg.wcCaller cfg.wcFacts region of
           Nothing => { acc2 | waValid = False }
           Just rel => addEdgeAcc cfg g rel cbsp acc2
       WalkSite => pushSiteAcc cfg g fullArgs elems region False cbsp acc2
@@ -395,7 +397,7 @@ walkMapPartialInline fuel cfg sizes region g pargs lst cbsp acc =
 -- 关系证不出来时记一条诊断边：位置 p 的实参为什么拿不到尺寸关系。
 hintEdgeAcc : WalkCfg -> List (String, Int, Int, List Int) -> List Expr -> String -> Span -> WalkAcc -> WalkAcc
 hintEdgeAcc cfg sizes args callee sp acc =
-  case argRelHint cfg.wcP args sizes cfg.wcCtors of
+  case argRelHint cfg.wcLang cfg.wcP args sizes cfg.wcCtors of
     Nothing => acc
     Just m => addEdgeAcc cfg callee m sp acc
 
@@ -555,76 +557,79 @@ inlineAliases comp e = inlGoF (exprBudget 32 e) comp [] e
 -- ---------------------------------------------------------------
 -- 三个消费方：string 边 / 调用站点 / 正性事实。
 -- ---------------------------------------------------------------
-export strClause : List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> (List Pat, Expr) -> (Bool, List (((String, String), Int), Span))
-strClause comp ctors projs p caller facts clause =
+export strClause : LangNames -> List String -> List String -> List (String, List Int) -> Int -> String -> HashMap String (List Int) -> (List Pat, Expr) -> (Bool, List (((String, String), Int), Span))
+strClause ln comp ctors projs p caller facts clause =
   let
-    cfg = strCfg comp ctors projs p caller facts
+    cfg = strCfg ln comp ctors projs p caller facts
     body = secondOf clause
     acc = walk (exprBudget 32 body) cfg (strSizeEntries (firstOf clause)) [] body emptyWalkAcc
   in (acc.waValid, acc.waEdges)
 
-export siteCollect : List String -> List String -> List (String, List Int) -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List Site
-siteCollect comp ctors projs defTbl facts = siteCollectGo comp ctors projs defTbl facts comp []
+export siteCollect : LangNames -> List String -> List String -> List (String, List Int) -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List Site
+siteCollect ln comp ctors projs defTbl facts = siteCollectGo ln comp ctors projs defTbl facts comp []
 
-siteCollectGo : List String -> List String -> List (String, List Int) -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> List Site -> List Site
-siteCollectGo comp ctors projs defTbl facts [] acc = acc
-siteCollectGo comp ctors projs defTbl facts (f :: rest) acc =
+siteCollectGo : LangNames -> List String -> List String -> List (String, List Int) -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> List Site -> List Site
+siteCollectGo _ comp ctors projs defTbl facts [] acc = acc
+siteCollectGo ln comp ctors projs defTbl facts (f :: rest) acc =
   siteCollectGo
+    ln
     comp
     ctors
     projs
     defTbl
     facts
     rest
-    (siteCollectClauses comp ctors projs facts f (clausesOfDefTbl f defTbl) acc)
+    (siteCollectClauses ln comp ctors projs facts f (clausesOfDefTbl f defTbl) acc)
 
-siteCollectClauses : List String -> List String -> List (String, List Int) -> HashMap String (List Int) -> String -> List (List Pat, Expr) -> List Site -> List Site
-siteCollectClauses comp ctors projs facts caller [] acc = acc
-siteCollectClauses comp ctors projs facts caller (cl :: rest) acc =
+siteCollectClauses : LangNames -> List String -> List String -> List (String, List Int) -> HashMap String (List Int) -> String -> List (List Pat, Expr) -> List Site -> List Site
+siteCollectClauses _ comp ctors projs facts caller [] acc = acc
+siteCollectClauses ln comp ctors projs facts caller (cl :: rest) acc =
   let
     body = inlineAliases comp (secondOf cl)
-    cfg = siteCfg comp ctors projs caller facts
+    cfg = siteCfg ln comp ctors projs caller facts
     acc2 = walk (exprBudget 32 body) cfg (strSizeEntries (firstOf cl)) [] body (walkAccOfSites acc)
-  in siteCollectClauses comp ctors projs facts caller rest acc2.waSites
+  in siteCollectClauses ln comp ctors projs facts caller rest acc2.waSites
 
-export posWalk : HashMap String Bool -> String -> List (String, Int, Int, List Int) -> HashMap String (List Int) -> List String -> Expr -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
-posWalk namesTbl caller sizes facts region e st =
+export posWalk : LangNames -> HashMap String Bool -> String -> List (String, Int, Int, List Int) -> HashMap String (List Int) -> List String -> Expr -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+posWalk ln namesTbl caller sizes facts region e st =
   let
-    cfg = posCfg namesTbl caller facts
+    cfg = posCfg ln namesTbl caller facts
     acc = walk (exprBudget 32 e) cfg sizes region e (walkAccOfPos st)
   in (acc.waPos, acc.waNeg)
 
-export posScanClauses : HashMap String Bool -> List (String, List (List Pat, Expr)) -> HashMap String (List Int) -> String -> List (List Pat, Expr) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
-posScanClauses namesTbl defs facts caller [] st = st
-posScanClauses namesTbl defs facts caller (cl :: rest) st =
+export posScanClauses : LangNames -> HashMap String Bool -> List (String, List (List Pat, Expr)) -> HashMap String (List Int) -> String -> List (List Pat, Expr) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+posScanClauses _ namesTbl defs facts caller [] st = st
+posScanClauses ln namesTbl defs facts caller (cl :: rest) st =
   let
     sizes = strSizeEntries (firstOf cl)
-    st2 = posWalk namesTbl caller sizes facts [] (secondOf cl) st
-  in posScanClauses namesTbl defs facts caller rest st2
+    st2 = posWalk ln namesTbl caller sizes facts [] (secondOf cl) st
+  in posScanClauses ln namesTbl defs facts caller rest st2
 
-export posScanDefs : HashMap String Bool -> List (String, List (List Pat, Expr)) -> HashMap String (List Int) -> List (String, List (List Pat, Expr)) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
-posScanDefs namesTbl defs facts [] st = st
-posScanDefs namesTbl defs facts (d :: rest) st =
+export posScanDefs : LangNames -> HashMap String Bool -> List (String, List (List Pat, Expr)) -> HashMap String (List Int) -> List (String, List (List Pat, Expr)) -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+posScanDefs _ namesTbl defs facts [] st = st
+posScanDefs ln namesTbl defs facts (d :: rest) st =
   posScanDefs
+    ln
     namesTbl
     defs
     facts
     rest
-    (posScanClauses namesTbl defs facts (firstOf d) (secondOf d) st)
+    (posScanClauses ln namesTbl defs facts (firstOf d) (secondOf d) st)
 
 -- 按名字列表扫描（worklist 不动点用）：只扫受影响的 caller，而不是每轮全量 defs。
-export posScanNames : HashMap String Bool -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
-posScanNames namesTbl defTbl factsTbl work st =
+export posScanNames : LangNames -> HashMap String Bool -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+posScanNames ln namesTbl defTbl factsTbl work st =
   let
-    scanned = posScanNamesGo namesTbl defTbl factsTbl work st
+    scanned = posScanNamesGo ln namesTbl defTbl factsTbl work st
   in (posNormalize (firstOf scanned), posNormalize (secondOf scanned))
 
-posScanNamesGo : HashMap String Bool -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
-posScanNamesGo namesTbl defTbl factsTbl [] st = st
-posScanNamesGo namesTbl defTbl factsTbl (n :: rest) st =
+posScanNamesGo : LangNames -> HashMap String Bool -> HashMap String (List (List Pat, Expr)) -> HashMap String (List Int) -> List String -> (List (String, Int), List (String, Int)) -> (List (String, Int), List (String, Int))
+posScanNamesGo _ namesTbl defTbl factsTbl [] st = st
+posScanNamesGo ln namesTbl defTbl factsTbl (n :: rest) st =
   posScanNamesGo
+    ln
     namesTbl
     defTbl
     factsTbl
     rest
-    (posScanClauses namesTbl [] factsTbl n (clausesOfDefTbl n defTbl) st)
+    (posScanClauses ln namesTbl [] factsTbl n (clausesOfDefTbl n defTbl) st)

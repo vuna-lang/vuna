@@ -14,31 +14,32 @@ import Compiler.Driver.Cache
 import Compiler.Driver.Dt.ElabStart
 import Compiler.Driver.Dt.Util
 import Compiler.Frontend.Packages.Pkg
+import Compiler.Common.LangItem
 
 
 -- | 用空起始依赖精化一批声明（`Prelude` 已作为普通模块在 decls 中）。
-export elabProgramWithBuiltin : PackageContext -> Maybe String -> List Decl -> Check DtProgram
-elabProgramWithBuiltin _ctx entryMain decls =
-  elabProgramWithIfaces [] entryMain decls
+export elabProgramWithBuiltin : LangNames -> PackageContext -> Maybe String -> List Decl -> Check DtProgram
+elabProgramWithBuiltin ln _ctx entryMain decls =
+  elabProgramWithIfaces ln [] entryMain decls
 
 -- | 同上，但调用方自己提供起始 `Ec` / globals（REPL 的自动签名在元变量上下文里起步）。
 export elabProgramWithBuiltinFrom : PackageContext -> Maybe String -> Ec -> List (String, Term) -> List Decl -> Check DtProgram
 elabProgramWithBuiltinFrom _ctx entryMain startEc startGlobals decls =
   let
-    start = depStartOf []
+    start = depStartOfWith (ecLangOf startEc) []
   in Compiler.Common.Check.bind
     (dtElabFullWithPrepared startEc (append startGlobals (secondOf start)) [] entryMain decls)
     (\prog => OkC prog)
 
 -- | 起始 `Ec` / globals（REPL 需要在它上面继续分配元变量）。
-export builtinStart : PackageContext -> (Ec, List (String, Term))
-builtinStart _ctx = depStartOf []
+export builtinStart : LangNames -> PackageContext -> (Ec, List (String, Term))
+builtinStart ln _ctx = depStartOfWith ln []
 
 -- | 用给定接口作为起始依赖精化。
-export elabProgramWithIfaces : List ElabUnit -> Maybe String -> List Decl -> Check DtProgram
-elabProgramWithIfaces ifaces entryMain decls =
+export elabProgramWithIfaces : LangNames -> List ElabUnit -> Maybe String -> List Decl -> Check DtProgram
+elabProgramWithIfaces ln ifaces entryMain decls =
   let
-    start = depStartOf (depProgramsOf ifaces)
+    start = depStartOfWith ln (depProgramsOf ifaces)
   in Compiler.Common.Check.bind
     (dtElabFullWithPrepared (firstOf start) (secondOf start) (concatMap euPreparedOf ifaces) entryMain decls)
     (\prog => OkC (assembleWithIfaces ifaces prog))
@@ -61,3 +62,4 @@ assembleWithIfaces ifaces prog =
     prog.dtProgDepths
     (dtProgWarnings prog)
     prog.dtProgEntryMain
+    (dtProgLang prog)

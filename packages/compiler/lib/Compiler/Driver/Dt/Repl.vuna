@@ -24,6 +24,8 @@ import Compiler.Driver.Iface
 import Compiler.Driver.Dt.Util
 import Compiler.Driver.Dt.AutoSig
 import Compiler.Driver.Dt.SessionCache
+import Compiler.Loader.Contract
+import Compiler.Common.LangItem
 import Compiler.Driver.Dt.Seal
 import Compiler.Driver.Dt.Visibility
 import Compiler.Driver.Dt.Materialize
@@ -63,7 +65,7 @@ replProgramFull ctx program exprSource =
                 case splitReplExpr $ sealOpaqueDecls (resolvedModules resolved) $ resolvedDecls resolved of
                   ErrC e => ErrC e
                   OkC p =>
-                    case elabProgramWithBuiltin ctx (Just "main") (firstOf p) of
+                    case elabProgramWithBuiltin (resolveLangNames (resolvedModules resolved)) ctx (Just "main") (firstOf p) of
                       ErrC e => ErrC e
                       OkC prog => OkC (prog, secondOf p)
       )
@@ -72,6 +74,7 @@ replProgramFull ctx program exprSource =
 replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ElabUnit -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
 replCheckPartsAux start pkgName deps parts ifaces cache =
   let
+    ln = resolveLangNames (secondOf parts)
     modules = moduleTopoOrder (secondOf parts)
     oursOnly = filter (\m => modulePackageOf m == pkgName) modules
     ownDecls = concatMap moduleDeclsOf oursOnly
@@ -95,8 +98,8 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
                       depDatas = concatMap cachedDatas deps
                       depDefs = concatMap cachedDefs deps
                       depGlobals = concatMap cachedGlobals deps
-                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals $ append depGlobals $ dtProgGlobals prog) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) prog.dtProgEntryMain
-                    in OkC ((assembled, secondOf p), if cacheable then Just (AuxCache key preparedAux (ecEmpty, []) [] []) else Nothing)
+                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals $ append depGlobals $ dtProgGlobals prog) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) prog.dtProgEntryMain (dtProgLang prog)
+                    in OkC ((assembled, secondOf p), if cacheable then Just (AuxCache key preparedAux (ecEmptyFor ln, []) [] []) else Nothing)
                 )
           )
     )
@@ -131,7 +134,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
                     OkC resolved =>
                       let
                         deps = depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
-                      in replCheckPartsAux (depStartOf deps) (contextPackageName ctx) deps (resolvedParts resolved) ifaces cache
+                      in replCheckPartsAux (depStartOfWith (resolveLangNames (secondOf (resolvedParts resolved))) deps) (contextPackageName ctx) deps (resolvedParts resolved) ifaces cache
                 )
             else
               let
@@ -166,36 +169,36 @@ dtInferDefTypes ctx program targets defSource =
           ErrC e => pure (ErrC e)
           OkC arities =>
             let
-              (bEc, bGlobals) = builtinStart ctx
-              (entries, ecStart) = allocTelescopes emptyCtx bEc arities
-              startGlobals = append (append entries builtinGlobals) bGlobals
-            in let
-              allDeclsR = loadReplDecls ctx (program ++ "\n" ++ defSource ++ "\n")
-            in (
-                  case allDeclsR of
+              loadedR = loadReplResolved ctx (program ++ "\n" ++ defSource ++ "\n")
+            in case loadedR of
+              ErrC e => ErrC e
+              OkC resolved =>
+                let
+                  ln = resolveLangNames (resolvedModules resolved)
+                  allDecls = dtProjectDecls (resolvedParts resolved)
+                  (bEc, bGlobals) = builtinStart ln ctx
+                  (entries, ecStart) = allocTelescopes ln emptyCtx bEc arities
+                  startGlobals = append (append entries (builtinGlobals ln)) bGlobals
+                in case elabProgramWithBuiltinFrom ctx (Just "main") ecStart startGlobals allDecls of
                     ErrC e => ErrC e
-                    OkC allDecls =>
-                      case elabProgramWithBuiltinFrom ctx (Just "main") ecStart startGlobals allDecls of
-                        ErrC e => ErrC e
-                        OkC prog =>
-                          let
-                            taken = topNames allDecls
-                            (ecOut, _) = ecOfProgram prog
-                          in inferEachType targets prog ecOut taken
-                )
+                    OkC prog =>
+                      let
+                        taken = topNames allDecls
+                        (ecOut, _) = ecOfProgram ln prog
+                      in inferEachType ln targets prog ecOut taken
 
 -- 每个 target 一条 `?d1 -> ... -> ?dn -> ?r`（域匿名 binder，结果元变量）。
-allocTelescopes : Ctx -> Ec -> List (String, Int) -> (List (String, Term), Ec)
-allocTelescopes ctx ec [] = ([], ec)
-allocTelescopes ctx ec ((name, arity) :: rest) =
+allocTelescopes : LangNames -> Ctx -> Ec -> List (String, Int) -> (List (String, Term), Ec)
+allocTelescopes _ ctx ec [] = ([], ec)
+allocTelescopes ln ctx ec ((name, arity) :: rest) =
   let
     (doms, ec1) = allocMetas ctx ec (range 0 arity)
     (results, ec2) = allocMetas ctx ec1 (range 0 1)
   in case results of
     [r] =>
       let
-        (more, ec3) = allocTelescopes ctx ec2 rest
-      in ((name, buildPi doms r) :: more, ec3)
+        (more, ec3) = allocTelescopes ln ctx ec2 rest
+      in ((name, buildPi ln doms r) :: more, ec3)
     _ => ([], ec2)
 
 allocMetas : Ctx -> Ec -> List Int -> (List Term, Ec)
@@ -206,48 +209,48 @@ allocMetas ctx ec (_ :: rest) =
     (metas, ec2) = allocMetas ctx ec1 rest
   in (meta :: metas, ec2)
 
-inferEachType : List String -> DtProgram -> Ec -> List String -> Check (List (String, String))
-inferEachType [] prog ec taken = OkC []
-inferEachType (t :: rest) prog ec taken =
+inferEachType : LangNames -> List String -> DtProgram -> Ec -> List String -> Check (List (String, String))
+inferEachType _ [] prog ec taken = OkC []
+inferEachType ln (t :: rest) prog ec taken =
   case findDtDef t (dtProgDefs prog) of
     Nothing => err ("自动签名：精化结果里找不到定义 " ++ t)
     Just def =>
       Compiler.Common.Check.bind
-        (generalizeSignature (zonkTerm ec 0 (dtDefType def)) taken)
-        (\sigText => Compiler.Common.Check.bind (inferEachType rest prog ec taken) (\more => OkC ((::) (t, sigText) more)))
+        (generalizeSignature ln (zonkTerm ec 0 (dtDefType def)) taken)
+        (\sigText => Compiler.Common.Check.bind (inferEachType ln rest prog ec taken) (\more => OkC ((::) (t, sigText) more)))
 
 findDtDef : String -> List DtDef -> Maybe DtDef
 findDtDef name [] = Nothing
 findDtDef name (d :: rest) = if dtDefName d == name then Just d else findDtDef name rest
 
--- 全量读取内存 program 的声明（Loader flatten → 入口+模块声明）。
-loadReplDecls : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Decl))
-loadReplDecls ctx source =
+-- 全量读取内存 program 的解析结果（Loader flatten → 入口+模块声明）。
+loadReplResolved : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check ResolvedProject)
+loadReplResolved ctx source =
   let
     projectR = loadProjectSourceWithPreloaded PmTool ctx "<repl>" source []
   in (
         case projectR of
           ErrC e => ErrC e
-          OkC project =>
-            case resolveProjectWith (contextRelease ctx) project of
-              ErrC e => ErrC e
-              OkC resolved => OkC $ dtProjectDecls $ resolvedParts resolved
+          OkC project => resolveProjectWith (contextRelease ctx) project
       )
 
 -- `:defs` / `:info`：program 里每个定义的 zonk 后类型文本。
 export dtBindingTypes : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List (String, String)))
 dtBindingTypes ctx program =
   let
-    declsR = loadReplDecls ctx program
+    resolvedR = loadReplResolved ctx program
   in (
-        case declsR of
+        case resolvedR of
           ErrC e => ErrC e
-          OkC decls =>
-            case elabProgramWithBuiltin ctx (Just "main") decls of
+          OkC resolved =>
+            let
+              ln = resolveLangNames (resolvedModules resolved)
+              decls = dtProjectDecls (resolvedParts resolved)
+            in case elabProgramWithBuiltin ln ctx (Just "main") decls of
               ErrC e => ErrC e
               OkC prog =>
                 let
-                  (ec, _) = ecOfProgram prog
+                  (ec, _) = ecOfProgram ln prog
                 in OkC $ map (\d => (dtDefName d, showTypeSig (zonkTerm ec 0 (dtDefType d)))) $ dtProgDefs prog
       )
 
@@ -264,5 +267,5 @@ dtElabSourceTolerant ctx label source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => elabOfProgramTolerant $ dtProjectDecls $ resolvedParts resolved
+              OkC resolved => elabOfProgramTolerant (resolveLangNames (resolvedModules resolved)) (dtProjectDecls (resolvedParts resolved))
       )

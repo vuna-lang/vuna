@@ -40,6 +40,7 @@ import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Frontend.Ast
 import Compiler.Elab.Types
+import Compiler.Common.LangItem
 import Compiler.Elab.BuiltinEnv
 import Compiler.Driver.Cache
 import Compiler.Driver.Owner
@@ -224,16 +225,16 @@ defViewName : (String, a, b) -> String
 defViewName (name, _, _) = name
 
 -- 模块的终止性上下文：只用自己的声明（+ 派生展开），不需要依赖方的 decls / records。
-preparedForModule : Module -> Check (List Decl)
-preparedForModule m = moduleTerminationContext (moduleDeclsOf m)
+preparedForModule : LangNames -> Module -> Check (List Decl)
+preparedForModule ln m = moduleTerminationContext ln (moduleDeclsOf m)
 
 -- 整包写回：每个本包模块都带上自己的终止性上下文。
-preparedElabUnits : List (String, String) -> List ElabUnit -> List (Module, ElabUnit) -> Check (List ElabUnit)
-preparedElabUnits tbl clean [] = OkC []
-preparedElabUnits tbl clean ((m, mi) :: rest) =
+preparedElabUnits : LangNames -> List (String, String) -> List ElabUnit -> List (Module, ElabUnit) -> Check (List ElabUnit)
+preparedElabUnits _ _ _ [] = OkC []
+preparedElabUnits ln tbl clean ((m, mi) :: rest) =
   Compiler.Common.Check.bind
-    (preparedForModule m)
-    (\prep => Compiler.Common.Check.bind (preparedElabUnits tbl clean rest) (\tail => OkC (setPrepared prep (finishElabUnit tbl clean m mi) :: tail)))
+    (preparedForModule ln m)
+    (\prep => Compiler.Common.Check.bind (preparedElabUnits ln tbl clean rest) (\tail => OkC (setPrepared prep (finishElabUnit tbl clean m mi) :: tail)))
 
 setPrepared : List Decl -> ElabUnit -> ElabUnit
 setPrepared prepared mi =
@@ -483,14 +484,14 @@ ctorOwnerOf oi name =
 
 -- iface 覆盖性/归属检查用的内建名单：用户可见内建 + 编译器 tracing 隐藏原语
 -- （`@vuna@…` 是内建共享项，不归属任何模块）。
-stateBuiltinNames : List String
-stateBuiltinNames = append builtinNames internalIntrinsicNames
+stateBuiltinNames : LangNames -> List String
+stateBuiltinNames ln = append (builtinNames ln) internalIntrinsicNames
 
 -- global 的归属：内建名字（primitive/原语）是共享项，不进任何模块；
 -- 其余按 def / data / 构造子 → 模块前缀。
-globalOwnerOf : OwnerIndex -> String -> Maybe String
-globalOwnerOf oi name =
-  if memName name stateBuiltinNames then
+globalOwnerOf : LangNames -> OwnerIndex -> String -> Maybe String
+globalOwnerOf ln oi name =
+  if memName name (stateBuiltinNames ln) then
     Nothing
   else
     case defOwnerOf oi name of
@@ -549,7 +550,7 @@ progPartsOf oi prog =
     (HashMap.fromList (dtProgSols prog))
     (partitionByOwner (\d => dataOwnerOf oi (dtDataName d)) (dtProgDatas prog))
     (partitionByOwner (\d => defOwnerOf oi (dtDefName d)) (dtProgDefs prog))
-    (partitionByOwner (\p => globalOwnerOf oi (firstOf p)) (dtProgGlobals prog))
+    (partitionByOwner (\p => globalOwnerOf (dtProgLang prog) oi (firstOf p)) (dtProgGlobals prog))
     (partitionByOwner (\i => defOwnerOf oi (dtInstSym i)) (dtProgInsts prog))
     (partitionByOwner (\c => defOwnerOf oi (dtClassName c)) (dtProgClasses prog))
 
@@ -607,7 +608,7 @@ cpOfModule rigs parts prog mod opaqueNames =
     globals = bucketOf mod parts.ppGlobals
     insts = bucketOf mod parts.ppInsts
     classes = bucketOf mod parts.ppClasses
-    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] [] Nothing
+    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] [] Nothing (dtProgLang prog)
   in withCachedOpaque
     opaqueNames
     (freezeCachedProgram mod (cachedOfProgramWithRigs rigs parts.ppSols slice))
@@ -722,7 +723,7 @@ elabUnitsGo pkg parts prog sources knownDeps clean norm modules =
     hashes = map (\p => (euNameOf (secondOf p), euIfaceHashOf (secondOf p))) built
     fullTbl = append knownDeps hashes
   in Compiler.Common.Check.bind
-    (preparedElabUnits fullTbl clean built)
+    (preparedElabUnits (dtProgLang prog) fullTbl clean built)
     (\ifaces => OkC (ifaces, fullTbl))
 
 -- ---------------------------------------------------------------
@@ -793,7 +794,7 @@ firstCoverageIssue oi ourNames inherited ifaces prog =
     mergedTbl = HashMap.ofNames merged
     ourTbl = HashMap.ofNames ourNames
     inhTbl = HashMap.ofNames inherited
-    builtinTbl = HashMap.ofNames stateBuiltinNames
+    builtinTbl = HashMap.ofNames (stateBuiltinNames (dtProgLang prog))
     issue = coverageIssueGo oi ourTbl inhTbl mergedTbl builtinTbl (artifactNamesOf prog)
   in if issue == "" then Nothing else Just issue
 
@@ -842,24 +843,24 @@ sameOwner : String -> Maybe String -> Bool
 sameOwner mod (Just o) = o == mod
 sameOwner mod Nothing = False
 
-ownedByModule : OwnerIndex -> String -> String -> Bool
-ownedByModule oi name artifact = sameOwner name (globalOwnerOf oi artifact)
+ownedByModule : LangNames -> OwnerIndex -> String -> String -> Bool
+ownedByModule ln oi name artifact = sameOwner name (globalOwnerOf ln oi artifact)
 
 moduleCoverageOk : OwnerIndex -> List String -> String -> DtProgram -> ElabUnit -> Bool
 moduleCoverageOk oi inherited name prog mi =
   let
     present = elabUnitNamesOf mi
-  in allOwnedPresent oi inherited name (artifactNamesOf prog) present
+  in allOwnedPresent (dtProgLang prog) oi inherited name (artifactNamesOf prog) present
 
-allOwnedPresent : OwnerIndex -> List String -> String -> List String -> List String -> Bool
-allOwnedPresent oi inherited name [] present = True
-allOwnedPresent oi inherited name (a :: rest) present =
+allOwnedPresent : LangNames -> OwnerIndex -> List String -> String -> List String -> List String -> Bool
+allOwnedPresent _ _ _ _ [] present = True
+allOwnedPresent ln oi inherited name (a :: rest) present =
   let
-    skip = memName a inherited || not (ownedByModule oi name a)
+    skip = memName a inherited || not (ownedByModule ln oi name a)
   in if skip then
-    allOwnedPresent oi inherited name rest present
+    allOwnedPresent ln oi inherited name rest present
   else
-    memName a present && allOwnedPresent oi inherited name rest present
+    memName a present && allOwnedPresent ln oi inherited name rest present
 
 export elabUnitOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> (String -> String) -> String -> Check ElabUnit
 elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm name =
@@ -878,7 +879,7 @@ elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm nam
         mi0 = mkElabUnitBase (argRigsOfProgram prog) pkg parts prog [(name, si)] [] norm m
         tbl = append knownDeps $ map (\x => (euNameOf x, euIfaceHashOf x)) $ append clean [mi0]
         mi = finishElabUnit tbl [] m mi0
-      in Compiler.Common.Check.bind (preparedForModule m) (
+      in Compiler.Common.Check.bind (preparedForModule (dtProgLang prog) m) (
           \prep =>
             let
               miP = setPrepared prep mi

@@ -13,6 +13,7 @@ export import Base (Data.not)
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 export import Base.Data (not)
 
 -- ---------------------------------------------------------------
@@ -256,12 +257,12 @@ export data Value(..) : Type where
   VNat : Int -> Value
 
 -- | 空效应行（项形态）：行族 `Nil` 构造子。Pi 的行字段唯一默认值来源。
-export emptyRowTerm : Term
-emptyRowTerm = TCon effRowNilCtor []
+export emptyRowTermWith : LangNames -> Term
+emptyRowTermWith ln = TCon (effRowNilCtor ln) []
 
--- | 空效应行（值形态）：与 `emptyRowTerm` 同一构造子。
-export emptyRowValue : Value
-emptyRowValue = VCon effRowNilCtor []
+-- | 空效应行（值形态）：与 `emptyRowTermWith` 同一构造子。
+export emptyRowValueWith : LangNames -> Value
+emptyRowValueWith ln = VCon (effRowNilCtor ln) []
 
 -- case 分支的值形态：绑定子 + 悬挂在「绑定子入环境后」的闭包。
 export record VCaseAlt(..) where
@@ -424,19 +425,23 @@ metaLookupList i ((j, t) :: rest) = if i == j then Just t else metaLookupList i 
 -- `solsCons` 这几处组装）。带解表的路径用 `solsOf` 连同创建深度段表一起给出；
 -- `solsEmpty` / `solsFromList` 不含深度，只给 zonk / 显示这类不求解的路径用——
 -- 求解点读到其中的未登记元变量会报内部不变量错误（不拿当前深度顶替）。
-export record Sols(solsTbl, solsList, solsDepth, solsNext) where
+export record Sols(solsTbl, solsList, solsDepth, solsNext, solsLang) where
   solsTbl : HashMap Int Value
   solsList : List (Int, Value)
   solsDepth : List (Int, Int)
   -- | 下一个元变量编号：求解器自己造 fresh 尾（行合一）时分配，调用方用它同步 `Ec.ecNext`。
   solsNext : Int
+  solsLang : LangNames
 
-export solsEmpty : Sols
-solsEmpty = Sols (HashMap.fromList []) [] [] 0
+export solsEmptyWith : LangNames -> Sols
+solsEmptyWith ln = Sols (HashMap.fromList []) [] [] 0 ln
+
+export solsLangOf : Sols -> LangNames
+solsLangOf (Sols _ _ _ _ ln) = ln
 
 -- 只带解表、不带创建深度的视图：给 zonk / 显示这类不求解的路径用。
-export solsFromList : List (Int, Value) -> Sols
-solsFromList xs = Sols (HashMap.insertAll xs (HashMap.fromList [])) xs [] (nextAfter 0 xs)
+export solsFromListWith : LangNames -> List (Int, Value) -> Sols
+solsFromListWith ln xs = Sols (HashMap.insertAll xs (HashMap.fromList [])) xs [] (nextAfter 0 xs) ln
 
 -- | 解表里已用的最大编号 + 1（`solsFromList` 的编号起点）。
 nextAfter : Int -> List (Int, Value) -> Int
@@ -444,24 +449,24 @@ nextAfter n [] = n
 nextAfter n ((i, _) :: rest) = nextAfter (if i >= n then i + 1 else n) rest
 
 -- Elab 侧构造：解表（list 权威）+ 解索引 + 元变量创建深度段表 + 下一个编号。
-export solsOf : HashMap Int Value -> List (Int, Value) -> List (Int, Int) -> Int -> Sols
-solsOf t xs d n = Sols t xs d n
+export solsOfWith : LangNames -> HashMap Int Value -> List (Int, Value) -> List (Int, Int) -> Int -> Sols
+solsOfWith ln t xs d n = Sols t xs d n ln
 
 -- | 造一个当前深度下的 fresh 元变量（行合一的共享尾用）：编号单调递增，深度段跟着登记，
 -- 之后对这个元变量的求解能通过作用域检查。
 export solsFresh : Int -> Sols -> (Int, Sols)
-solsFresh depth (Sols t xs d n) =
+solsFresh depth (Sols t xs d n ln) =
   let
     d2 =
       case d of
         (_, d0) :: _ => if d0 == depth then d else (n, depth) :: d
         [] => [(n, depth)]
-  in (n, Sols t xs d2 (n + 1))
+  in (n, Sols t xs d2 (n + 1) ln)
 
 -- 元变量创建深度（绑定当时的上下文长度）；未登记的元变量返回 Nothing。
 -- 段表按起始编号降序；找到第一个 `start <= id` 即该元变量所在的深度段。
 export solsDepthAt : Int -> Sols -> Maybe Int
-solsDepthAt i (Sols t xs d _) = depthInRuns i d
+solsDepthAt i (Sols t xs d _ _) = depthInRuns i d
 
 -- | 在深度段表里查编号 `i` 的创建深度（段表按起始编号降序）。
 depthInRuns : Int -> List (Int, Int) -> Maybe Int
@@ -471,10 +476,10 @@ depthInRuns i ((start, depth) :: rest) = if start <= i then Just depth else dept
 export solsLookup : Int -> Sols -> Maybe Value
 -- 索引与 list 同步维护（`solsCons`/`ecPutSols` 每次前插都插表），所以 miss 就是「未解」，
 -- 不做线性兜底：未解元变量在推断期是**高频**查询，兜底会退化成 O(#解)/次。
-solsLookup i (Sols t xs d _) = HashMap.lookup i t
+solsLookup i (Sols t xs d _ _) = HashMap.lookup i t
 
 export solsCons : Int -> Value -> Sols -> Sols
-solsCons i v (Sols t xs d n) = Sols (HashMap.insert i v t) ((i, v) :: xs) d n
+solsCons i v (Sols t xs d n ln) = Sols (HashMap.insert i v t) ((i, v) :: xs) d n ln
 
 -- 未解 meta / level 扫描的预算：耗尽一律按保守方向回答。项与值共用同一个上限
 -- （262144 远超正常项 / 值的深度与实参长度）。
@@ -906,29 +911,29 @@ substMetas resolve depth t = substMetasFuel (substMetasFuelFor t) resolve depth 
 
 -- 字典提升：在 `TPi` 链索引 `idx` 的绑定子后插入 `{d : Dict_C a}`（隐式运行时字典）。
 -- `dictDom` 里类参数引用插入后索引 +1（`d` 落在类参数绑定子之内）。
-export insertDictBinder : String -> Int -> Term -> Term -> Term
-insertDictBinder name idx dictDom t = insertDictBinderGo name idx dictDom 0 t
+export insertDictBinder : LangNames -> String -> Int -> Term -> Term -> Term
+insertDictBinder ln name idx dictDom t = insertDictBinderGo ln name idx dictDom 0 t
 
 -- 在 telescope 里插入 binder（插在第 idx+1 个 binder 之后）：cod 根处深度恰好是 idx+1，
 -- 其中 0..idx 号索引都指向插入点之前的 binder，索引全部 +1；`shift 0 1` 在嵌套 binder
 -- 内会把 cutoff 自动抬高 1，正好让「插入点之后才绑定的变量」保持不变。
-export insertDictBinderGo : String -> Int -> Term -> Int -> Term -> Term
-insertDictBinderGo name idx dictDom depth (TPi n i r row d c) =
+export insertDictBinderGo : LangNames -> String -> Int -> Term -> Int -> Term -> Term
+insertDictBinderGo ln name idx dictDom depth (TPi n i r row d c) =
   if depth == idx then
-    TPi n i r row d $ TPi name True RigOmega emptyRowTerm dictDom $ shift 0 1 c
+    TPi n i r row d $ TPi name True RigOmega (emptyRowTermWith ln) dictDom $ shift 0 1 c
   else
-    TPi n i r row d (insertDictBinderGo name idx dictDom (depth + 1) c)
-insertDictBinderGo name idx dictDom depth t = t
+    TPi n i r row d (insertDictBinderGo ln name idx dictDom (depth + 1) c)
+insertDictBinderGo _ _ _ _ _ t = t
 
 -- 同 `insertDictBinder`，但 binder 的 rig 由调用方给。
 
-export insertImplicitBinderGo : String -> Int -> Rig -> Term -> Int -> Term -> Term
-insertImplicitBinderGo name idx rig dom depth (TPi n i r row d c) =
+export insertImplicitBinderGo : LangNames -> String -> Int -> Rig -> Term -> Int -> Term -> Term
+insertImplicitBinderGo ln name idx rig dom depth (TPi n i r row d c) =
   if depth == idx then
-    TPi n i r row d $ TPi name True rig emptyRowTerm dom $ shift 0 1 c
+    TPi n i r row d $ TPi name True rig (emptyRowTermWith ln) dom $ shift 0 1 c
   else
-    TPi n i r row d (insertImplicitBinderGo name idx rig dom (depth + 1) c)
-insertImplicitBinderGo name idx rig dom depth t = t
+    TPi n i r row d (insertImplicitBinderGo ln name idx rig dom (depth + 1) c)
+insertImplicitBinderGo _ _ _ _ _ _ t = t
 
 -- 导出面快照仍引用该名字，故保留导出（本模块自己不用）。
 

@@ -7,6 +7,7 @@ import Compiler.Common.Check as Check
 import Base.Container.HashMap as HashMap
 import Compiler.Core.Term
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Core.Canonical
@@ -62,13 +63,13 @@ foldlAddDef ec (d :: rest) = foldlAddDef (ecAddDef ec d) rest
 -- 字段类型是相对「类参数 binder」精化的（类参数在 index 0），第 i 个字段的域在
 -- Pi 链里已经跨过 i 个字段 binder，不移位就会把类参数指到前一个字段上
 -- （`Eq` / `Ord` 的多方法签名会因此渲染成 `unit`）。
-export foldPiFieldTys : List Term -> Term -> Term
-foldPiFieldTys fieldTys ty = foldPiFieldTysGo fieldTys 0 ty
+export foldPiFieldTys : LangNames -> List Term -> Term -> Term
+foldPiFieldTys ln fieldTys ty = foldPiFieldTysGo ln fieldTys 0 ty
 
-export foldPiFieldTysGo : List Term -> Int -> Term -> Term
-foldPiFieldTysGo [] n ty = ty
-foldPiFieldTysGo (f :: rest) n ty =
-  TPi "_" False RigOmega emptyRowTerm (shift 0 n f) (foldPiFieldTysGo rest (n + 1) ty)
+export foldPiFieldTysGo : LangNames -> List Term -> Int -> Term -> Term
+foldPiFieldTysGo _ [] n ty = ty
+foldPiFieldTysGo ln (f :: rest) n ty =
+  TPi "_" False RigOmega (emptyRowTermWith ln) (shift 0 n f) (foldPiFieldTysGo ln rest (n + 1) ty)
 
 -- 精化一个 class：字典 DtData + 方法投影（签名 + 定义体）+ 类表项。
 -- 额外返回「投影名 → 来源 span」表，供 `extraDefsOf` 给生成定义标来源；
@@ -101,6 +102,7 @@ elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fi
   let
     paramsKinds = zip paramNames pKinds
     classCtx = bindClassParams paramsKinds emptyCtx
+    ln = ecLangOf ec
   in Check.bind (elabConstraintDomains (ecClasses ec) globals classCtx superParts sp ec) (
       \pq =>
         case pq of
@@ -110,16 +112,16 @@ elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fi
               dname = dictTypeName tname
               cname = dictCtorName tname
               dapp = dictAppTermOf dname paramNames
-              ctorTy = foldParamPis paramsKinds (foldPiFieldTys fieldTys dapp)
+              ctorTy = foldParamPis ln paramsKinds (foldPiFieldTys ln fieldTys dapp)
               tele = teleOfType ctorTy
-              dd = DtData dname tele (DtDataVariants [DtCtor cname dname tele ctorTy Nothing]) (foldParamPis paramsKinds (TType levelZero)) [] False
-              projs = methodProjections tname paramNames pKinds methodsP fieldTys
+              dd = DtData dname tele (DtDataVariants [DtCtor cname dname tele ctorTy Nothing]) (foldParamPis ln paramsKinds (TType levelZero)) [] False
+              projs = methodProjections ln tname paramNames pKinds methodsP fieldTys
               projSpans = map (\m => (classMethodName m, classMethodSpan m)) methods
               -- 字段（方法类型）在运行时不可表示 ⇒ 该方法的投影体里字典字段的使用要包 cast。
               -- 声明位置按 codegen 同一视角判定（未解元变量按可表示），否则投影里的 cast
               -- 与字典构造子的字段表示会错配。
               fieldCtx = bindClassParams paramsKinds emptyCtx
-              opaqueFields = map (\t => opaqueDeclFieldOf (isOpaqueRuntimeTyDecl ecSup fieldCtx) (eval (ctxEnv CtxEnvDeclared fieldCtx) t)) fieldTys
+              opaqueFields = map (\t => opaqueDeclFieldOf ln (isOpaqueRuntimeTyDecl ecSup fieldCtx) (eval ln (ctxEnv CtxEnvDeclared fieldCtx) t)) fieldTys
               projBodies = projectionDefsOpaque opaqueFields tname (length paramNames) methodsP fieldTys nFields
               cls = DtClass tname paramNames superTys projs fieldTys projSpans
               ec2 = ecAddClass (ecAddData ecSup dd) cls
@@ -128,9 +130,9 @@ elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fi
     )
 
 -- 逐参数推断 kind（多参数 class 每个参数独立按它在方法签名里的应用次数定 kind）。
-classParamKinds : List String -> List ClassMethod -> List Term
-classParamKinds [] methods = []
-classParamKinds (p :: rest) methods = classMethodParamKind p methods :: classParamKinds rest methods
+classParamKinds : LangNames -> List String -> List ClassMethod -> List Term
+classParamKinds _ [] methods = []
+classParamKinds ln (p :: rest) methods = classMethodParamKind ln p methods :: classParamKinds ln rest methods
 
 -- 逐参数 kind：显式 `(p : Kind)` 直接精化；裸参数从方法签名推断。
 classParamNames : List ClassParam -> List String
@@ -162,13 +164,13 @@ classKindInfer globals ec pname rest methods =
   Check.bind (elabClassParamKinds globals ec rest methods) (
       \pr =>
         case pr of
-          (ks, ec2) => OkC ((::) (classMethodParamKind pname methods) ks, ec2)
+          (ks, ec2) => OkC ((::) (classMethodParamKind (ecLangOf ec) pname methods) ks, ec2)
     )
 
 -- 类参数 binder 的 Pi 链（外到内 = 声明顺序）。binder 是隐式擦除的（字典的类参数）。
-foldParamPis : List (String, Term) -> Term -> Term
-foldParamPis [] body = body
-foldParamPis ((p, k) :: rest) body = TPi p True Rig0 emptyRowTerm k (foldParamPis rest body)
+foldParamPis : LangNames -> List (String, Term) -> Term -> Term
+foldParamPis _ [] body = body
+foldParamPis ln ((p, k) :: rest) body = TPi p True Rig0 (emptyRowTermWith ln) k (foldParamPis ln rest body)
 
 -- `Dict_C p1 .. pn`：实参 de Bruijn 索引按参数 binder 的声明顺序（pn = 0、p1 = n-1）。
 dictAppTermOf : String -> List String -> Term
@@ -190,30 +192,30 @@ classMethodPairs (m :: rest) = (classMethodName m, m.classMethodType) :: classMe
 --
 -- 每个参数的 kind 由 `classParamKindOf` 从方法签名推断，高阶 kind（`Functor f` 的
 -- `Type -> Type`）也按真实 kind 生成 binder，不写死 `Type`。
-export methodProjections : String -> List String -> List Term -> List (String, Expr) -> List Term -> List (String, Term)
-methodProjections tname params pKinds methods fieldTys =
-  methodProjZip tname params pKinds 0 methods fieldTys
+export methodProjections : LangNames -> String -> List String -> List Term -> List (String, Expr) -> List Term -> List (String, Term)
+methodProjections ln tname params pKinds methods fieldTys =
+  methodProjZip ln tname params pKinds 0 methods fieldTys
 
-export methodProjZip : String -> List String -> List Term -> Int -> List (String, Expr) -> List Term -> List (String, Term)
-methodProjZip tname params pKinds idx [] fieldTys = []
-methodProjZip tname params pKinds idx (m :: rest) [] = []
-methodProjZip tname params pKinds idx ((mname, mexpr) :: rest) (t :: rest2) =
-  (mname, methodProjType tname params pKinds t)
-    :: methodProjZip tname params pKinds (idx + 1) rest rest2
+export methodProjZip : LangNames -> String -> List String -> List Term -> Int -> List (String, Expr) -> List Term -> List (String, Term)
+methodProjZip _ tname params pKinds idx [] fieldTys = []
+methodProjZip _ tname params pKinds idx (m :: rest) [] = []
+methodProjZip ln tname params pKinds idx ((mname, mexpr) :: rest) (t :: rest2) =
+  (mname, methodProjType ln tname params pKinds t)
+    :: methodProjZip ln tname params pKinds (idx + 1) rest rest2
 
 -- 单个方法的投影签名：类参数 Pi 链 + 字典 Pi + 方法类型（按字典 binder 移位）。
-methodProjType : String -> List String -> List Term -> Term -> Term
-methodProjType tname params pKinds methodTy =
+methodProjType : LangNames -> String -> List String -> List Term -> Term -> Term
+methodProjType ln tname params pKinds methodTy =
   let
     dictPi =
       TPi
         "_"
         True
         RigOmega
-        emptyRowTerm
+        (emptyRowTermWith ln)
         (dictAppTermOf (dictTypeName tname) params)
         (shift 0 1 methodTy)
-  in foldParamPis (zip params pKinds) dictPi
+  in foldParamPis ln (zip params pKinds) dictPi
 
 -- 投影的定义体：`\p1 .. \pn => \d => \x0 .. \x(ar-1) => case d of MkDict_C f0..fn => f_k x0..`
 -- 签名 `{p1..pn} -> {d : Dict_C p1..pn} -> <方法类型>`；de Bruijn 索引：`_d = ar`（参数
@@ -305,8 +307,8 @@ headTypeNamesOf (e :: rest) =
 
 -- | 没有定义模块的全局类型头：primitive 类型、内建类型构造子与编译器提供的内建族。
 -- 它们的实例可以声明在任意模块；`base/lib/Base/Container/Array.vuna` 是 Array 的约定落点。
-isGlobalHeadType : String -> Bool
-isGlobalHeadType = isBuiltinTypeHead
+isGlobalHeadType : LangNames -> String -> Bool
+isGlobalHeadType ln = isBuiltinTypeHead ln
 
 instanceHeadTypeNames : Expr -> List String
 instanceHeadTypeNames headExpr =
@@ -319,17 +321,17 @@ anyDeclInFile decls [] file = False
 anyDeclInFile decls (n :: rest) file =
   if declNamedInFile decls n file then True else anyDeclInFile decls rest file
 
-anyGlobalHead : List String -> Bool
-anyGlobalHead [] = False
-anyGlobalHead (n :: rest) = if isGlobalHeadType n then True else anyGlobalHead rest
+anyGlobalHead : LangNames -> List String -> Bool
+anyGlobalHead _ [] = False
+anyGlobalHead ln (n :: rest) = if isGlobalHeadType ln n then True else anyGlobalHead ln rest
 
-instanceLandingOk : List (Decl, Span) -> Span -> DtClass -> Expr -> Bool
-instanceLandingOk allDecls sp cls headExpr =
+instanceLandingOk : LangNames -> List (Decl, Span) -> Span -> DtClass -> Expr -> Bool
+instanceLandingOk ln allDecls sp cls headExpr =
   let
     file = sp.spanFile
     headNames = instanceHeadTypeNames headExpr
   in declNamedInFile allDecls (dtClassName cls) file
-    || anyDeclInFile allDecls headNames file || anyGlobalHead headNames
+    || anyDeclInFile allDecls headNames file || anyGlobalHead ln headNames
 
 -- 实例的直接父类要求：逐个按实例 ctx + 全局实例搜索（只校验，不把父类字典塞进字典值）。
 -- 父类字典作为独立隐式参数在调用点/签名处求解（与普通约束同一套机制）。
@@ -339,7 +341,7 @@ checkSuperClasses globals ctx nCtx instName sp args (s :: rest) ec =
   Check.bind (substInstParams args s) (
       \s2 =>
         let
-          goal = evalCtx ctx (shift 0 nCtx s2)
+          goal = evalCtx (ecLangOf ec) ctx (shift 0 nCtx s2)
         in case searchInstanceIn globals ctx ec goal sp of
           ErrC e => tcErr2 sp (SuperclassNotSatisfied instName (showValue goal)) instName (showValue goal)
           OkC (t, ec1) => checkSuperClasses globals ctx nCtx instName sp args rest ec1
@@ -365,7 +367,8 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
             Nothing => tcErr0 msp InstanceMissingMethod
         Nothing =>
           let
-            bodyCtx = instBodyCtx info
+            ln = ecLangOf ec0
+            bodyCtx = instBodyCtx ln info
             nCtx = length (instSigCtx info)
             nTele = length (instSigTele info)
             bodyDepth = nTele + nCtx
@@ -390,7 +393,7 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
                               ec3 = secondOf r
                               fields2 = map (applyTermSubstsTo bodyDepth globSubs) fields1
                               dictTerm = instValueOf info (dictCtorName (dtClassName cls)) fields2
-                              dictTyTerm = instTypeOf info
+                              dictTyTerm = instTypeOf ln info
                             in OkC ([(isym, dictTyTerm)], ecAddDef ec3 (isym, dictTerm))
                         )
                   )
@@ -412,7 +415,7 @@ elabInstance allDecls globals classes datas ec (DInstance ctxE headExpr methods 
           (info, ec0) =>
             case findClass (instSigClass info) classes of
               Nothing => tcErr0 (nodeRefSpan msp) InstanceHeadNotApp
-              Just cls => if instanceLandingOk allDecls (nodeRefSpan msp) cls headExpr then elabInstanceWithClass globals allDecls cls info ec0 headExpr methods (nodeRefSpan msp) else tcErr0 (nodeRefSpan msp) OrphanInstance
+              Just cls => if instanceLandingOk (ecLangOf ec0) allDecls (nodeRefSpan msp) cls headExpr then elabInstanceWithClass globals allDecls cls info ec0 headExpr methods (nodeRefSpan msp) else tcErr0 (nodeRefSpan msp) OrphanInstance
     )
 elabInstance allDecls globals classes datas ec (d, dsp) =
   errAt dsp "DT: internal: expected an instance declaration"
@@ -478,7 +481,7 @@ elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
     -- 没有模块前缀，裸小写名因此优先解析成该模块的全局；模块文件的顶层名已被 resolve
     -- 限定，不会与裸名 tele 候选同名。尚未精化签名的同文件定义（实例头阶段）仍按 tele 处理。
     banned =
-      topQuantBanned
+      topQuantBanned (ecLangOf ec0)
         (filter (\n => isTypeName globals ec0 n) (definedNamesInFile allDecls sp.spanFile))
     -- kind 回退（按应用次数）的扫描目标：头实参 + ctx 实参。是一组表达式，不是伪应用。
     scanExprs = append argExprs ctxArgs
@@ -490,11 +493,11 @@ elabInstanceConstrained classes globals allDecls ec0 sp cls argExprs ctxParts =
         tcErr0 sp InstanceHeadNotApp
       else
         let
-          seeds = append (bareTeleSeeds argExprs kindVals) (ctxBareTeleSeeds classes ec0 ctxParts)
+          seeds = append (bareTeleSeeds (ecLangOf ec0) argExprs kindVals) (ctxBareTeleSeeds classes ec0 ctxParts)
           init = instanceTeleMetas banned scanExprs seeds ec0
           tele0 = firstOf init
           ec1 = secondOf init
-          teleCtx0 = instanceTeleCtx tele0
+          teleCtx0 = instanceTeleCtx (ecLangOf ec1) tele0
         in Check.bind (checkArgsAtKinds 256 globals teleCtx0 ec1 argExprs kindVals sp) (
             \q =>
               case q of
@@ -576,17 +579,17 @@ seedKindOf v ((n, k) :: rest) = if n == v then Just k else seedKindOf v rest
 
 -- 裸 tele 变量（`EVar` 且小写开头）在实参列表里的 kind seed：与同类参数 kind 逐位对齐。
 -- head 实参用本 class 的参数 kind；ctx 实参用它自己那个约束 class 的参数 kind。
-bareTeleSeeds : List Expr -> List Value -> List (String, Term)
-bareTeleSeeds [] kinds = []
-bareTeleSeeds (e :: rest) (k :: ks) =
+bareTeleSeeds : LangNames -> List Expr -> List Value -> List (String, Term)
+bareTeleSeeds _ [] kinds = []
+bareTeleSeeds ln (e :: rest) (k :: ks) =
   case e of
     EVar n _sp =>
       if isLowerStart (n) then
-        (::) (n, quote 0 k) (bareTeleSeeds rest ks)
+        (::) (n, quote ln 0 k) (bareTeleSeeds ln rest ks)
       else
-        bareTeleSeeds rest ks
-    _ => bareTeleSeeds rest ks
-bareTeleSeeds _ _ = []
+        bareTeleSeeds ln rest ks
+    _ => bareTeleSeeds ln rest ks
+bareTeleSeeds _ _ _ = []
 
 ctxBareTeleSeeds : List DtClass -> Ec -> List (String, List Expr) -> List (String, Term)
 ctxBareTeleSeeds classes ec [] = []
@@ -596,7 +599,7 @@ ctxBareTeleSeeds classes ec ((cname, argExprs) :: rest) =
     Just cls =>
       case dictArgKinds ec $ VNeutral $ NGlobal (dictTypeName (dtClassName cls)) [] of
         Nothing => ctxBareTeleSeeds classes ec rest
-        Just kinds => append (bareTeleSeeds argExprs kinds) (ctxBareTeleSeeds classes ec rest)
+        Just kinds => append (bareTeleSeeds (ecLangOf ec) argExprs kinds) (ctxBareTeleSeeds classes ec rest)
 
 -- 实参精化完后收束 tele 的 kind：已解的元变量换成解（必须闭），未解的回退应用次数启发式。
 resolveTeleKinds : List Expr -> List (String, Term) -> Ec -> List (String, Term)
@@ -609,15 +612,15 @@ resolveTeleKind scanExprs v (TMeta m) ec =
   case solsLookup m (ecSolsP ec) of
     Just val =>
       let
-        q = quote 0 val
-      in if hasFreeTermVar 0 q then fallbackTeleKind scanExprs v else q
-    Nothing => fallbackTeleKind scanExprs v
+        q = quote (ecLangOf ec) 0 val
+      in if hasFreeTermVar 0 q then fallbackTeleKind (ecLangOf ec) scanExprs v else q
+    Nothing => fallbackTeleKind (ecLangOf ec) scanExprs v
 resolveTeleKind scanExprs v k ec = k
 
 -- 应用次数启发式（单参数 class 的兜底）：变量在实参里被应用 k 次就
 -- `Type -> ... -> Type`，否则 `Type`。
-fallbackTeleKind : List Expr -> String -> Term
-fallbackTeleKind scanExprs v = arityFun (exprMaxAppArityIn v scanExprs) (TType levelZero)
+fallbackTeleKind : LangNames -> List Expr -> String -> Term
+fallbackTeleKind ln scanExprs v = arityFun ln (exprMaxAppArityIn v scanExprs) (TType levelZero)
 
 exprFreeLower : Expr -> List String
 exprFreeLower e = foldExpr addFreeLower [] e
@@ -645,12 +648,12 @@ keepOutBanned tbl (n :: rest) =
   if HashMap.member n tbl then keepOutBanned tbl rest else (::) n (keepOutBanned tbl rest)
 
 -- tele 的局部上下文（声明顺序绑定；`TVar 0` = 最内层 tele）。
-instanceTeleCtx : List (String, Term) -> Ctx
-instanceTeleCtx tele = instanceTeleCtxGo tele emptyCtx
+instanceTeleCtx : LangNames -> List (String, Term) -> Ctx
+instanceTeleCtx ln tele = instanceTeleCtxGo ln tele emptyCtx
 
-instanceTeleCtxGo : List (String, Term) -> Ctx -> Ctx
-instanceTeleCtxGo [] ctx = ctx
-instanceTeleCtxGo ((n, k) :: rest) ctx = instanceTeleCtxGo rest (ctxBindValue n (eval [] k) ctx)
+instanceTeleCtxGo : LangNames -> List (String, Term) -> Ctx -> Ctx
+instanceTeleCtxGo _ [] ctx = ctx
+instanceTeleCtxGo ln ((n, k) :: rest) ctx = instanceTeleCtxGo ln rest (ctxBindValue ln n (eval ln [] k) ctx)
 
 -- 约束实参的字典域精化（实例/签名 ctx 共用）：每个参数按类参数 kind 检查后拼成
 -- `Dict_C a1 .. an`（N>=1）。
@@ -683,14 +686,14 @@ elabConstraintDomains classes globals ctx ((cname, argExprs) :: rest) sp ec =
               )
 
 -- 实例方法体上下文：tele 之外再绑定 ctx 字典（第 k 个 ctx binder 的名字 `_ctx<k>`）。
-instBodyCtx : InstSigInfo -> Ctx
-instBodyCtx info = instBodyCtxGo (instanceTeleCtx (instSigTele info)) (instSigCtx info) 0
+instBodyCtx : LangNames -> InstSigInfo -> Ctx
+instBodyCtx ln info = instBodyCtxGo ln (instanceTeleCtx ln (instSigTele info)) (instSigCtx info) 0
 
-instBodyCtxGo : Ctx -> List Term -> Int -> Ctx
-instBodyCtxGo ctx [] k = ctx
-instBodyCtxGo ctx (t :: rest) k =
-  instBodyCtxGo
-    (ctxBindValue (ctxDictName k) (eval (ctxEnv CtxEnvDeclared ctx) (shift 0 k t)) ctx)
+instBodyCtxGo : LangNames -> Ctx -> List Term -> Int -> Ctx
+instBodyCtxGo _ ctx [] k = ctx
+instBodyCtxGo ln ctx (t :: rest) k =
+  instBodyCtxGo ln
+    (ctxBindValue ln (ctxDictName k) (eval ln (ctxEnv CtxEnvDeclared ctx) (shift 0 k t)) ctx)
     rest
     (k + 1)
 
@@ -719,22 +722,22 @@ instCtxLamGo body remaining k =
     TLam (ctxDictName k) RigOmega (lamSlotEmpty LamDefParam) spanEmpty (instCtxLamGo body (remaining - 1) (k + 1))
 
 -- 字典类型：`Π tele(Rig0). Π ctx(Rig1). head`（head/ctx 域里的 tele 引用按嵌在 ctx 之下移位）。
-instTypeOf : InstSigInfo -> Term
-instTypeOf info =
+instTypeOf : LangNames -> InstSigInfo -> Term
+instTypeOf ln info =
   let
     nCtx = length (instSigCtx info)
     body0 = shift 0 nCtx (instSigHead info)
-    body1 = instTypeCtx body0 (reverse (instSigCtx info)) (nCtx - 1)
-  in instTypeTele body1 (instSigTele info)
+    body1 = instTypeCtx ln body0 (reverse (instSigCtx info)) (nCtx - 1)
+  in instTypeTele ln body1 (instSigTele info)
 
-instTypeCtx : Term -> List Term -> Int -> Term
-instTypeCtx body [] j = body
-instTypeCtx body (t :: rest) j =
-  instTypeCtx (TPi (ctxDictName j) True RigOmega emptyRowTerm (shift 0 j t) body) rest (j - 1)
+instTypeCtx : LangNames -> Term -> List Term -> Int -> Term
+instTypeCtx _ body [] j = body
+instTypeCtx ln body (t :: rest) j =
+  instTypeCtx ln (TPi (ctxDictName j) True RigOmega (emptyRowTermWith ln) (shift 0 j t) body) rest (j - 1)
 
-instTypeTele : Term -> List (String, Term) -> Term
-instTypeTele body [] = body
-instTypeTele body ((n, k) :: rest) = TPi n True Rig0 emptyRowTerm k (instTypeTele body rest)
+instTypeTele : LangNames -> Term -> List (String, Term) -> Term
+instTypeTele _ body [] = body
+instTypeTele ln body ((n, k) :: rest) = TPi n True Rig0 (emptyRowTermWith ln) k (instTypeTele ln body rest)
 
 -- 实例里出现 class 没声明的方法 ⇒ 硬错误（不得静默忽略多余方法）。
 -- 方法短名的规范形式：同一方法的两种写法（`eq` 与 `==`、`lt` 与 `<` …）视为同名。
@@ -971,7 +974,7 @@ methodClausesGo mname (d :: rest) acc =
 -- 的模式矩阵降级，实例方法因此复用同一套索引精化与覆盖判定。
 elabInstanceMethodIn : List (String, Term) -> Ctx -> Ec -> Term -> List (List Pat, Expr) -> Check (Term, Ec)
 elabInstanceMethodIn globals ctx ec mty clauses =
-  elabFunDefIn globals ctx ec clauses (evalCtx ctx mty) (clauseSpanOf clauses)
+  elabFunDefIn globals ctx ec clauses (evalCtx (ecLangOf ec) ctx mty) (clauseSpanOf clauses)
 
 
 -- ---------------------------------------------------------------
@@ -1008,7 +1011,7 @@ matchCtxDictIdxGo ctx nCtx dom ec i (item :: rest) =
     Nothing
   else
     case item of
-      (_name, ty) => if ctxDictDomEqual ec (ctxDepth ctx) (varTypeValue ctx i ty) dom then Just i else matchCtxDictIdxGo ctx nCtx dom ec (i + 1) rest
+      (_name, ty) => if ctxDictDomEqual ec (ctxDepth ctx) (varTypeValue (ecLangOf ec) ctx i ty) dom then Just i else matchCtxDictIdxGo ctx nCtx dom ec (i + 1) rest
 
 ctxDictDomEqual : Ec -> Int -> Value -> Value -> Bool
 ctxDictDomEqual ec depth a b =
@@ -1041,7 +1044,7 @@ resolveRigidGoalsGo globals ctx sp minCid ((g@(Constraint cid m dom cspan cdepth
       -- 延迟队列跨定义累积：别的定义留下的目标原样退回，不当作本实例的 ctx 需求。
       ErrC e => tcErr1 sp (InstanceContextMissing (showValue dom)) (showValue dom)
       OkC (rep, ec1) =>
-        case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ctxEnv CtxEnvDeclared ctx) rep) of
+        case solveMeta (ecDefTbl ec1) (ecSolsP ec1) (ctxDepth ctx) m [] (eval (ecLangOf ec1) (ctxEnv CtxEnvDeclared ctx) rep) of
           OkC sols2 => resolveRigidGoalsGo globals ctx sp minCid rest kept ((m, rep) :: acc) $ ecPutSolsOf ec1 sols2
           -- 解不进去就不许替换：acc 不变、goal 退回 kept（与 `solveCtxGoalsGo` /
           -- `Driver.solveDeclaredDictGoalsGo` 的失败分支同形）。残留的未解 ?m 会在收尾
@@ -1211,7 +1214,7 @@ planDictBindersGo anchor ec ((DictGoalGroup m dom extras) :: rest) k n =
       DictPlan
         dName
         level
-        (substSolvedMetasAtTblWith (argRigsOfEc ec) (ecSolTbl ec) level (quoteWith (argRigsOfEc ec) level dom))
+        (substSolvedMetasAtTblWith (ecLangOf ec) (argRigsOfEc ec) (ecSolTbl ec) level (quoteWith (ecLangOf ec) (argRigsOfEc ec) level dom))
         (m :: extras)
     next = planDictBindersGo anchor (solveLiftedMetas ec dName level (m :: extras)) rest (k + 1) n
   in (dp :: firstOf next, secondOf next)
@@ -1219,8 +1222,8 @@ planDictBindersGo anchor ec ((DictGoalGroup m dom extras) :: rest) k n =
 -- 在 Pi 链的锚点处插入字典 binder：剥掉 `anchor` 个原有 binder，按结构顺序
 -- （最外层在前）把剩余部分整体包进新 binder。每个新 binder 的域已按最终层级 quote，
 -- 不再依赖「插入后 shift 把已插入的域推深」这种顺序推断。
-insertDictPis : Int -> List DictPlan -> Term -> Term
-insertDictPis anchor plans ty = insertPisAfter anchor (map dictPlanPi plans) ty
+insertDictPis : LangNames -> Int -> List DictPlan -> Term -> Term
+insertDictPis ln anchor plans ty = insertPisAfter ln anchor (map dictPlanPi plans) ty
 
 dictPlanPi : DictPlan -> (String, Term)
 dictPlanPi (DictPlan name level dom metas) = (name, dom)
@@ -1228,24 +1231,24 @@ dictPlanPi (DictPlan name level dom metas) = (name, dom)
 dictPlanName : DictPlan -> String
 dictPlanName (DictPlan name level dom metas) = name
 
-insertPisAfter : Int -> List (String, Term) -> Term -> Term
-insertPisAfter n dicts t =
+insertPisAfter : LangNames -> Int -> List (String, Term) -> Term -> Term
+insertPisAfter ln n dicts t =
   if n <= 0 then
-    wrapDictPis dicts t
+    wrapDictPis ln dicts t
   else
     case t of
-      TPi name i r row d c => TPi name i r row d (insertPisAfter (n - 1) dicts c)
-      _ => wrapDictPis dicts t
+      TPi name i r row d c => TPi name i r row d (insertPisAfter ln (n - 1) dicts c)
+      _ => wrapDictPis ln dicts t
 
 -- 每个域已按自己的最终层级 quote，包进外层 binder **不再**移动它；只有原来的 codomain
 -- 要整体移进 m 只新 binder 里。
-wrapDictPis : List (String, Term) -> Term -> Term
-wrapDictPis dicts t = wrapDictPisGo dicts (shift 0 (length dicts) t)
+wrapDictPis : LangNames -> List (String, Term) -> Term -> Term
+wrapDictPis ln dicts t = wrapDictPisGo ln dicts (shift 0 (length dicts) t)
 
-wrapDictPisGo : List (String, Term) -> Term -> Term
-wrapDictPisGo [] t = t
-wrapDictPisGo ((name, dom) :: rest) t =
-  TPi name True RigOmega emptyRowTerm dom (wrapDictPisGo rest t)
+wrapDictPisGo : LangNames -> List (String, Term) -> Term -> Term
+wrapDictPisGo _ [] t = t
+wrapDictPisGo ln ((name, dom) :: rest) t =
+  TPi name True RigOmega (emptyRowTermWith ln) dom (wrapDictPisGo ln rest t)
 
 -- λ 链同构：字典 binder 是 `RigOmega`（运行时保留，方法投影体要 case 它取字段）。
 insertDictLams : Int -> List DictPlan -> Term -> Term
@@ -1296,7 +1299,7 @@ liftFreeDictGoals defName minCid ec ty body =
         plans = firstOf planned
         -- 结构顺序（最外层在前）：签名 / λ / 自调用实参都按它插。
         outerFirst = reverse plans
-        ty2 = insertDictPis anchor outerFirst ty
+        ty2 = insertDictPis (ecLangOf ec) anchor outerFirst ty
         body1 = insertDictLams anchor outerFirst body
         body2 = substPlannedMetas plans body1
         body3 = insertPlannedCalls defName outerFirst body2
@@ -1315,7 +1318,7 @@ offsetPlanNameOf p = p.offsetPlanName
 
 offsetTargetIndex : Ec -> Term -> Term -> String -> Maybe Int
 offsetTargetIndex ec ty body target =
-  offsetTargetIndexGo ec 0 0 (force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval [] ty)) body target
+  offsetTargetIndexGo ec 0 0 (force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval (ecLangOf ec) [] ty)) body target
 
 offsetTargetIndexGo : Ec -> Int -> Int -> Value -> Term -> String -> Maybe Int
 offsetTargetIndexGo ec lvl explicitIdx tyVal body target =
@@ -1330,7 +1333,7 @@ offsetTargetIndexGo ec lvl explicitIdx tyVal body target =
               if implicit then Nothing else Just explicitIdx
             else
               let
-                nextTy = applyClosure clo (VNeutral (NVar n lvl []))
+                nextTy = applyClosure (ecLangOf ec) clo (VNeutral (NVar n lvl []))
               in offsetTargetIndexGo ec (lvl + 1) (if implicit then explicitIdx else explicitIdx + 1) nextTy rest target
           _ => Nothing
       _ => Nothing
@@ -1394,8 +1397,8 @@ liftOffsetGoals defName ec ty body =
               leveled = assignOffsetLevels anchor planned
               outerFirst = reverse leveled
               names = map offsetPlanNameOf outerFirst
-              doms = map (\p => (offsetPlanNameOf p, TGlobal intTypeName)) outerFirst
-              ty2 = insertPisAfter anchor doms ty
+              doms = map (\p => (offsetPlanNameOf p, TGlobal (intTypeName (ecLangOf ec1)))) outerFirst
+              ty2 = insertPisAfter (ecLangOf ec1) anchor doms ty
               body1 = insertLamsAfter anchor names body
               body2 = substOffsetMetas leveled body1
               body3 = insertOffsetSelfCalls defName outerFirst body2
@@ -1517,7 +1520,7 @@ checkInstanceHeadsGo allDecls ((d@(decl, dsp)) :: rest) classes globals ec acc i
                   iname = instanceName (instSigClass info) headExpr
                   isym = instanceSymbol (instSigClass info) headExpr
                   ikey = instanceKey ec1 (instSigClass info) (instSigTele info) (instSigHead info)
-                  ty = instTypeOf info
+                  ty = instTypeOf (ecLangOf ec1) info
                   inst = DtInst iname isym ikey (instSigTele info) (instSigCtx info) (instSigHead info) $ Just $ nodeRefSpan msp
                 in case findInstanceClash ec1 iname isym ikey (instSigTele info) (instSigHead info) (append (ecInstList ec1) seen) of
                   (Just ClashDuplicate, ec2) => tcErr1 (nodeRefSpan msp) (DuplicateInstance iname) iname
@@ -1660,8 +1663,8 @@ bindDictBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
     let
       lvl = ctxDepth ctx
       v = freshVarValue name lvl
-      ctx2 = ctxBindValue name dom ctx
-      expected2 = applyClosure clo v
+      ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
+      expected2 = applyClosure (ecLangOf ec) clo v
     in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
         \p =>
           case p of
@@ -1677,8 +1680,8 @@ bindIndexBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
     let
       lvl = ctxDepth ctx
       v = freshVarValue name lvl
-      ctx2 = ctxBindValue name dom ctx
-      expected2 = applyClosure clo v
+      ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
+      expected2 = applyClosure (ecLangOf ec) clo v
     in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
         \p =>
           case p of
@@ -1782,11 +1785,11 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
     let
       lvl = ctxDepth ctx
       v = freshVarValue pname lvl
-      ctx2 = ctxBindValue pname dom ctx
+      ctx2 = ctxBindValue (ecLangOf ec) pname dom ctx
       ecA = ctxRecordBinder pname binderSp ctx2 ec
     in Check.bind (rigForLinearDomain ec sp pname rig dom) (
         \erasure =>
-          Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body (applyClosure clo v) sp) (
+          Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ecA pats body (applyClosure (ecLangOf ec) clo v) sp) (
               \p =>
                 case p of
                   (inner, ec1) =>
@@ -1809,6 +1812,7 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
   let
     keepDirect = ecIsDirect ec
     keepRows = ecDirectRowsOf ec
+    ln = ecLangOf ec
     restore r =
       (firstOf r, ecSetDirectRows (ecSetDirect (secondOf r) keepDirect) keepRows)
     -- 零参效应函数 `() ->{r} a`（以及统一的纯 `() -> a`）与 `Unit` 函数的定义糖：
@@ -1816,10 +1820,10 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
     -- 生成显式 Unit 参数的 λ。`f = g`（体本身是同型函数值）回退到普通值检查。
   in case forceVal ec expected of
     VPi _ implicit _ row dom clo =>
-      if not implicit && isUnitTypeValue ec dom && isUnitArgPatterns pats then
+      if not implicit && isUnitTypeValue ec dom && isUnitArgPatterns ln pats then
         let
-          cod = applyClosure clo (VCon unitCtorName [])
-        in if isNilRowValueDirect (forceVal ec row) then
+          cod = applyClosure ln clo (VCon (unitCtorName ln) [])
+        in if isNilRowValueDirect ln (forceVal ec row) then
              -- 零参纯箭头 `() ->{} a` 与普通 `() -> a` 等价：体既可以是同型零参函数/动作值
              -- （`f = g` / `f = pure x`），也可以是直接结果（`f = 42`，包成 Unit λ）。
              let
@@ -1871,19 +1875,19 @@ elabFunDefIn globals ctx0 ec clauses expected sp =
 isUnitTypeValue : Ec -> Value -> Bool
 isUnitTypeValue ec v =
   case forceVal ec v of
-    VNeutral (NGlobal g []) => g == unitTypeName
+    VNeutral (NGlobal g []) => g == unitTypeName (ecLangOf ec)
     _ => False
 
 patsEmpty : List Pat -> Bool
 patsEmpty [] = True
 patsEmpty _ = False
 
-isUnitArgPatterns : List Pat -> Bool
-isUnitArgPatterns [] = True
-isUnitArgPatterns [PWild _] = True
-isUnitArgPatterns [PVar "_" _] = True
-isUnitArgPatterns [PCon c [] _] = c == unitCtorName || lastSeg c == "MkUnit"
-isUnitArgPatterns _ = False
+isUnitArgPatterns : LangNames -> List Pat -> Bool
+isUnitArgPatterns _ [] = True
+isUnitArgPatterns _ [PWild _] = True
+isUnitArgPatterns _ [PVar "_" _] = True
+isUnitArgPatterns ln [PCon c [] _] = c == unitCtorName ln || lastSeg c == "MkUnit"
+isUnitArgPatterns _ _ = False
 
 -- | 多个 clause / 方程左端模式的精化入口（MULTI / CHECKDEF 打点）。
 -- 索引族 / 未知族的 clause 有用性需要**第一列的可达构造子集合**（名字集合不够：
@@ -1909,17 +1913,17 @@ elabFunDefMulti globals ctx0 ec clauses expected sp =
                                 \_ =>
                                   if firstColumnIsNat ec1 ctx0 expected && allPIntFirstCol clauses2 then
                                     let
-                                      missing = if firstPIntHasZero clauses2 then ctorDisplayName natSuccCtor else ctorDisplayName natZeroCtor
+                                      missing = if firstPIntHasZero clauses2 then ctorDisplayName (natSuccCtor (ecLangOf ec1)) else ctorDisplayName (natZeroCtor (ecLangOf ec1))
                                     in tcErr1 (firstPatSpan clauses2) (NotExhaustive missing) missing
                                   else
-                                    multiToExprWith reach table clauses2
+                                    multiToExprWith (ecLangOf ec1) reach table clauses2
                               )
                           ) (
                             \bodyExpr =>
                               let
                                 _ = log! "debug" "CHECKDEF"
                                 checked = obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec1 [] bodyExpr expected sp)
-                              in obsCheck "vuna.elab.coverage" (\_ => improveExhaustive table (\_ => matrixOf clauses2) (firstPatSpan clauses2) checked)
+                              in obsCheck "vuna.elab.coverage" (\_ => improveExhaustive (ecLangOf ec1) table (\_ => matrixOf clauses2) (firstPatSpan clauses2) checked)
                           )
                     )
           )

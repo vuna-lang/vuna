@@ -9,6 +9,7 @@ import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Frontend.AstWeight
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
 export maxInt : Int -> Int -> Int
 maxInt a b = if a >= b then a else b
@@ -1169,20 +1170,20 @@ wrapCheck p rest sizes k depth path =
 export posVarIn : String -> Int -> String -> HashMap String (List Int) -> List String -> Bool
 posVarIn x p caller facts region = memName x region || posHasTbl caller p facts
 
-export arithRel : Int -> Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
-arithRel p (EApp (EVar op osp) args sp) sizes caller facts region =
-  if isSubOpName (op) then arithMinus p args sizes caller facts region else Nothing
-arithRel p _ sizes caller facts region = Nothing
+export arithRel : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+arithRel ln p (EApp (EVar op osp) args sp) sizes caller facts region =
+  if isSubOpName ln (op) then arithMinus p args sizes caller facts region else Nothing
+arithRel _ p _ sizes caller facts region = Nothing
 
 -- `-` 是 `Prelude.Num.sub` 的方法别名（Loader 在名字解析前替换），
 -- 终止性检查里「fuel 递减」只看减法语义，因此两种写法都认。
 -- | `-` 的两种写法：内建运算符名与 `Prelude.Num.sub` 方法投影（别名替换后）。
-export isSubOpName : String -> Bool
-isSubOpName op = op == "-" || op == numSubName || op == numMinusName || opBaseName op == "natSub"
+export isSubOpName : LangNames -> String -> Bool
+isSubOpName ln op = op == "-" || op == numSubName ln || op == numMinusName ln || opBaseName op == "natSub"
 
 -- | `+` 的两种写法：升序计数器由有界计数器判据处理，这里只用于失败诊断定位。
-export isAddOpName : String -> Bool
-isAddOpName op = op == "+" || op == numAddName || op == numPlusName
+export isAddOpName : LangNames -> String -> Bool
+isAddOpName ln op = op == "+" || op == numAddName ln || op == numPlusName ln
 
 export arithMinus : Int -> List Expr -> List (String, Int, Int, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
 arithMinus p args sizes caller facts region =
@@ -1249,18 +1250,18 @@ lastOf (x :: rest) =
     [] => Just x
     _ => lastOf rest
 
-export relOfArg : Int -> Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
-relOfArg p (EVar n sp) sizes ctors projs caller facts region =
+export relOfArg : LangNames -> Int -> Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+relOfArg ln p (EVar n sp) sizes ctors projs caller facts region =
   case sizeOfVarStrict (n) sizes of
     Just sz =>
       case sz of
         (base, depth, _) => if base == p then if depth > 0 then Just 1 else Just 0 else Nothing
     Nothing => Nothing
-relOfArg p (EField base f sp) sizes ctors projs caller facts region =
+relOfArg ln p (EField base f sp) sizes ctors projs caller facts region =
   case sizeOfExpr projs sizes (EField base f sp) of
     Just (b, d, path) => if b == p then if d > 0 then Just 1 else Just 0 else Nothing
     Nothing => Nothing
-relOfArg p (a@(EApp fn cargs sp)) sizes ctors projs caller facts region =
+relOfArg ln p (a@(EApp fn cargs sp)) sizes ctors projs caller facts region =
   case fn of
     EVar c _csp =>
       if memName (c) ctors then
@@ -1270,20 +1271,20 @@ relOfArg p (a@(EApp fn cargs sp)) sizes ctors projs caller facts region =
       else if projHas (c) projs then
         projRel p cargs sizes
       else
-        arithRel p a sizes caller facts region
-    _ => arithRel p a sizes caller facts region
-relOfArg p _ sizes ctors projs caller facts region = Nothing
+        arithRel ln p a sizes caller facts region
+    _ => arithRel ln p a sizes caller facts region
+relOfArg _ p _ sizes ctors projs caller facts region = Nothing
 
-export argRel : Int -> List Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
-argRel p args sizes ctors projs caller facts region =
+export argRel : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> List String -> List (String, List Int) -> String -> HashMap String (List Int) -> List String -> Maybe Int
+argRel ln p args sizes ctors projs caller facts region =
   case nthExpr args p of
     Nothing => Nothing
-    Just a => relOfArg p a sizes ctors projs caller facts region
+    Just a => relOfArg ln p a sizes ctors projs caller facts region
 
 -- | 位置 p 的实参**为什么**证不出关系：只服务失败诊断，不参与判定。
 -- 返回值是 `relMissingGuard` / `relAscending` / `relUnknownSize` / `relOtherPosition` / `relNoRelation`。
-export argRelHint : Int -> List Expr -> List (String, Int, Int, List Int) -> List String -> Maybe Int
-argRelHint p args sizes ctors =
+export argRelHint : LangNames -> Int -> List Expr -> List (String, Int, Int, List Int) -> List String -> Maybe Int
+argRelHint ln p args sizes ctors =
   case nthExpr args p of
     Nothing => Nothing
     Just a =>
@@ -1298,9 +1299,9 @@ argRelHint p args sizes ctors =
                   (base, _, _) => if base == p then Just relNoRelation else Just relOtherPosition
               Nothing => Just relUnknownSize
         EApp (EVar op osp) xs sp =>
-          if isSubOpName (op) then
+          if isSubOpName ln (op) then
             hintArith p xs sizes relMissingGuard
-          else if isAddOpName (op) then
+          else if isAddOpName ln (op) then
             hintArith p xs sizes relAscending
           else
             Just relNoRelation

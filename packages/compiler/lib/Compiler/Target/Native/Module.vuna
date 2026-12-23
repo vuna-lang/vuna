@@ -29,6 +29,7 @@ import Compiler.Common.Check
 import Compiler.Common.CompilerObs as Obs
 import Compiler.Common.Hash
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import Compiler.Ir.Model
 import Compiler.Ir.Codec
@@ -2436,8 +2437,8 @@ listHasStr _ [] = False
 listHasStr x (y :: rest) = if x == y then True else listHasStr x rest
 
 -- | `Show Float` 的实现（`Base.Data.Float.floatRender`）；入口展示与用户 `show` 共用。
-floatRenderName : String
-floatRenderName = "Base.Data.Float.floatRender"
+floatRenderName : LangNames -> String
+floatRenderName ln = langItemValue ln LiFloatRenderName
 
 -- ---------------------------------------------------------------
 -- 浮点字面量
@@ -5758,8 +5759,8 @@ entryShowIr (IrRt (RtC RtIrShowFloat)) = Just EntryShowFloat
 entryShowIr (IrGlobal g) = if g == mainShowDefName then Just EntryShowMain else Nothing
 entryShowIr _ = Nothing
 
-startFunc : EntryShow -> String -> Maybe String -> List String -> List String -> InitNeeds -> NativeFunc
-startFunc show mainName runMainM handlers cafs needs =
+startFunc : LangNames -> EntryShow -> String -> Maybe String -> List String -> List String -> InitNeeds -> NativeFunc
+startFunc ln show mainName runMainM handlers cafs needs =
   let
     -- 初始栈：`[rsp]=argc`、`[rsp+8]=argv[0]…`、`argv+8*(argc+1)=envp[0]…`。
     -- 必须在 `and rsp,-16` 之前取。
@@ -5871,7 +5872,7 @@ startFunc show mainName runMainM handlers cafs needs =
         EntryShowFloat =>
           [
             (IOp (IMov (OpReg Rdi) (OpReg Rax))),
-            ICall (nativeFuncLabel floatRenderName),
+            ICall (nativeFuncLabel (floatRenderName ln)),
             (IOp (IMov (OpReg Rdi) (OpReg Rax))),
             ICall (nativeRtLabel "print_str")
           ]
@@ -6475,27 +6476,27 @@ chainChecks full stages head0 =
     Err msg => Err msg
     Ok _ => PassTable.checkAfterAll (PassTable.selectStages full stages)
 
-export build : IrProgram -> Bool -> NativeOutcome
-build program printResult = buildWith False program printResult
+export build : LangNames -> IrProgram -> Bool -> NativeOutcome
+build ln program printResult = buildWith ln False program printResult
 
 -- | 默认级别（O2）的构建入口；测试与旧调用方不需要知道级别。
-export buildWith : Bool -> IrProgram -> Bool -> NativeOutcome
-buildWith fullChecks program printResult = buildWithLevel Opt2 fullChecks program printResult
+export buildWith : LangNames -> Bool -> IrProgram -> Bool -> NativeOutcome
+buildWith ln fullChecks program printResult = buildWithLevel ln Opt2 fullChecks program printResult
 
-export buildWithLevel : OptLevel -> Bool -> IrProgram -> Bool -> NativeOutcome
-buildWithLevel level fullChecks program printResult =
-  buildWithLevelCache level fullChecks "" [] program printResult
+export buildWithLevel : LangNames -> OptLevel -> Bool -> IrProgram -> Bool -> NativeOutcome
+buildWithLevel ln level fullChecks program printResult =
+  buildWithLevelCache ln level fullChecks "" [] program printResult
 
 -- | 带模块产码缓存的构建入口：`salt` 是编译器身份 / 优化级，`cached` 按模块 key 提供
 --   上一次的 `.s` / 闭包 / 运行时引用。
-export buildWithLevelCache : OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> NativeOutcome
-buildWithLevelCache level fullChecks salt cached program printResult =
-  buildWithLevelCacheDebug level fullChecks salt cached program printResult False
+export buildWithLevelCache : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> NativeOutcome
+buildWithLevelCache ln level fullChecks salt cached program printResult =
+  buildWithLevelCacheDebug ln level fullChecks salt cached program printResult False
 
 -- | 带显式 debug 开关的构建入口：debug 为真时生成 `.file` / `.loc` 行表（DWARF line info）。
-export buildWithLevelCacheDebug : OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> NativeOutcome
-buildWithLevelCacheDebug level fullChecks salt cached program printResult debug =
-  case buildWithDump level fullChecks salt cached program printResult debug Nothing of
+export buildWithLevelCacheDebug : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> NativeOutcome
+buildWithLevelCacheDebug ln level fullChecks salt cached program printResult debug =
+  case buildWithDump ln level fullChecks salt cached program printResult debug Nothing of
     NativeBuildOutcome o => o
     NativeBuildDump _ =>
       NativeRejected (NativeUnsupported "native target: internal: dump result leaked into build")
@@ -6599,6 +6600,8 @@ record NativeState where
   nsAccNames : List String
   nsPruned : List IrDef
   nsAliased : List IrDef
+  -- | 本次编译解析出的库级契约 canonical 名（native 后端的契约引用）。
+  nsLang : LangNames
 
 runNativePass : List (String, List (Int, String)) -> IrUnit -> List String -> NativePass -> NativeState -> NativeState
 runNativePass shared unit seeds NpIrSimplify st =
@@ -6665,7 +6668,7 @@ runNativePass shared unit seeds NpAliasAgain st =
     ds = PassTable.passSpan nativeAliasAgain (\_ => resolveAliasDefs st.nsDefs)
   in { st | nsDefs = ds, nsAliased = ds }
 runNativePass shared unit seeds NpFloatLets st =
-  { st | nsDefs = PassTable.passSpan nativeFloatLets (\_ => Inline.inlineFloatLetsDefs st.nsDefs) }
+  { st | nsDefs = PassTable.passSpan nativeFloatLets (\_ => Inline.inlineFloatLetsDefs st.nsLang st.nsDefs) }
 
 -- | 普通构建的管线结果：最终状态 + 至多一个链尾阶段快照。
 --   类型上不持有“整条链的输出列表”，因此普通构建不可能把中间 IR 全部留在堆上。
@@ -6706,8 +6709,8 @@ residualNamesText fuel (x :: rest) =
       else
         x ++ ", " ++ residualNamesText (fuel - 1) rest
 
-buildWithDump : OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> Maybe String -> NativeBuildResult
-buildWithDump level fullChecks cacheSalt cachedUnits program printResult debug dump =
+buildWithDump : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> Maybe String -> NativeBuildResult
+buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debug dump =
   let
     -- `@ir@at` 位置标注保留到 codegen：运行时错误位置与调试行表都消费它；进入 pass 链
     -- 前只把文件路径归一（调用方已在 Target 归一，这里再兜底一次由 nobody 传空时不需要）。
@@ -6740,7 +6743,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult debug d
                       Nothing => append [mainName] (irEntryHandlersOf e)
                   seeds0 =
                     case show of
-                      EntryShowFloat => floatRenderName :: baseSeeds
+                      EntryShowFloat => floatRenderName ln :: baseSeeds
                       EntryShowMain => mainShowDefName :: baseSeeds
                       EntryShowNone => baseSeeds
                       EntryShowInt => baseSeeds
@@ -6794,7 +6797,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult debug d
                           -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
                           -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
                           shared = (irProgSharedOf program).irSharedRecordFields
-                          st0 = NativeState direct0 (recursiveDefNames unit) False [] direct0 direct0
+                          st0 = NativeState direct0 (recursiveDefNames unit) False [] direct0 direct0 ln
                           keepStages = fullChecks || hasStageDump dump
                           pipeline =
                             if keepStages then
@@ -6863,7 +6866,7 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult debug d
                                         needs = secondOf initRes
                                         baseFuncs = if needs.inStack then rawFuncs else map stripFuncChecks rawFuncs
                                         facts = if needs.inStack then rawFacts else funcFactsOf baseFuncs
-                                        start = startFunc show mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName finalOrdered) needs
+                                        start = startFunc ln show mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName finalOrdered) needs
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
                                         liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start

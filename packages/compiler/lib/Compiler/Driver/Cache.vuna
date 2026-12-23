@@ -15,6 +15,7 @@
 
 import Base
 import Compiler.Common.Check
+import Compiler.Common.LangItem
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
 import Compiler.Common.Loc
@@ -45,68 +46,68 @@ withCachedOpaque names (CachedProgram datas defs globals insts classes _) =
 -- ---------------------------------------------------------------
 -- 写摘要：按出现点深度内联已解元变量
 -- ---------------------------------------------------------------
-fixTerm : ArgRigs -> HashMap Int Value -> Int -> Term -> Term
-fixTerm rigs tbl depth t = substSolvedMetasAtTblWith rigs tbl depth t
+fixTerm : LangNames -> ArgRigs -> HashMap Int Value -> Int -> Term -> Term
+fixTerm ln rigs tbl depth t = substSolvedMetasAtTblWith ln rigs tbl depth t
 
-fixDef : ArgRigs -> HashMap Int Value -> DtDef -> DtDef
-fixDef rigs tbl (DtDef n ty body sp) = DtDef n (fixTerm rigs tbl 0 ty) (fixTerm rigs tbl 0 body) sp
-fixDef rigs tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm rigs tbl 0 ty) sp
+fixDef : LangNames -> ArgRigs -> HashMap Int Value -> DtDef -> DtDef
+fixDef ln rigs tbl (DtDef n ty body sp) = DtDef n (fixTerm ln rigs tbl 0 ty) (fixTerm ln rigs tbl 0 body) sp
+fixDef ln rigs tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm ln rigs tbl 0 ty) sp
 
-fixCtor : ArgRigs -> HashMap Int Value -> DtCtor -> DtCtor
-fixCtor rigs tbl (DtCtor n fam tele ty sp) = DtCtor n fam tele (fixTerm rigs tbl 0 ty) sp
+fixCtor : LangNames -> ArgRigs -> HashMap Int Value -> DtCtor -> DtCtor
+fixCtor ln rigs tbl (DtCtor n fam tele ty sp) = DtCtor n fam tele (fixTerm ln rigs tbl 0 ty) sp
 
-fixFieldMeta : ArgRigs -> HashMap Int Value -> Int -> DtFieldMeta -> DtFieldMeta
-fixFieldMeta rigs tbl arity (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm rigs tbl (arity + fi) fty)
+fixFieldMeta : LangNames -> ArgRigs -> HashMap Int Value -> Int -> DtFieldMeta -> DtFieldMeta
+fixFieldMeta ln rigs tbl arity (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm ln rigs tbl (arity + fi) fty)
 
-fixFieldMetas : ArgRigs -> HashMap Int Value -> Int -> List DtFieldMeta -> List DtFieldMeta
-fixFieldMetas rigs tbl arity fields = map (\f => fixFieldMeta rigs tbl arity f) fields
+fixFieldMetas : LangNames -> ArgRigs -> HashMap Int Value -> Int -> List DtFieldMeta -> List DtFieldMeta
+fixFieldMetas ln rigs tbl arity fields = map (\f => fixFieldMeta ln rigs tbl arity f) fields
 
-fixData : ArgRigs -> HashMap Int Value -> DtData -> DtData
-fixData rigs tbl d =
+fixData : LangNames -> ArgRigs -> HashMap Int Value -> DtData -> DtData
+fixData ln rigs tbl d =
   let
     shape =
       case d.dtDataShape of
-        DtDataVariants cs => DtDataVariants (map (fixCtor rigs tbl) cs)
-        DtDataNewtype cs => DtDataNewtype (map (fixCtor rigs tbl) cs)
-        DtDataRecord fields c => DtDataRecord (fixFieldMetas rigs tbl (length d.dtDataParams) fields) (fixCtor rigs tbl c)
+        DtDataVariants cs => DtDataVariants (map (fixCtor ln rigs tbl) cs)
+        DtDataNewtype cs => DtDataNewtype (map (fixCtor ln rigs tbl) cs)
+        DtDataRecord fields c => DtDataRecord (fixFieldMetas ln rigs tbl (length d.dtDataParams) fields) (fixCtor ln rigs tbl c)
   in DtData
     d.dtDataName
     d.dtDataParams
     shape
-    (fixTerm rigs tbl 0 d.dtDataKind)
+    (fixTerm ln rigs tbl 0 d.dtDataKind)
     d.dtDataViaClasses
     d.dtDataLinear
 
 -- 投影签名是闭合的 Pi 链（`{p} -> {d} -> <方法类型>`）；字段类型精化在**全部类参数** binder
 -- 之下（深度 = 类参数个数；单参数类是 1，多参数 class 必须按个数，否则会被误判 free-var），
 -- 自定义实例时由 `substInstParam` 把类参数换成头实参。
-fixClass : ArgRigs -> HashMap Int Value -> DtClass -> DtClass
-fixClass rigs tbl (DtClass n ps supers projs tys spans) =
+fixClass : LangNames -> ArgRigs -> HashMap Int Value -> DtClass -> DtClass
+fixClass ln rigs tbl (DtClass n ps supers projs tys spans) =
   DtClass
     n
     ps
-    (map (fixTerm rigs tbl (length ps)) supers)
-    (map (\p => (firstOf p, fixTerm rigs tbl 0 (secondOf p))) projs)
-    (map (fixTerm rigs tbl (length ps)) tys)
+    (map (fixTerm ln rigs tbl (length ps)) supers)
+    (map (\p => (firstOf p, fixTerm ln rigs tbl 0 (secondOf p))) projs)
+    (map (fixTerm ln rigs tbl (length ps)) tys)
     spans
 
 -- 实例 telescope：tele 第 i 项在 i 个 tele binder 之下；ctx 域与结果头在全部 tele binder 之下。
-fixTele : ArgRigs -> HashMap Int Value -> Int -> List (String, Term) -> List (String, Term)
-fixTele rigs tbl depth [] = []
-fixTele rigs tbl depth ((n, t) :: rest) =
-  (n, fixTerm rigs tbl depth t) :: fixTele rigs tbl (depth + 1) rest
+fixTele : LangNames -> ArgRigs -> HashMap Int Value -> Int -> List (String, Term) -> List (String, Term)
+fixTele ln rigs tbl depth [] = []
+fixTele ln rigs tbl depth ((n, t) :: rest) =
+  (n, fixTerm ln rigs tbl depth t) :: fixTele ln rigs tbl (depth + 1) rest
 
-fixInst : ArgRigs -> HashMap Int Value -> DtInst -> DtInst
-fixInst rigs tbl (DtInst n sym key tele ctxE head sp) =
+fixInst : LangNames -> ArgRigs -> HashMap Int Value -> DtInst -> DtInst
+fixInst ln rigs tbl (DtInst n sym key tele ctxE head sp) =
   let
     nTele = length tele
   in DtInst
     n
     sym
     key
-    (fixTele rigs tbl 0 tele)
-    (map (fixTerm rigs tbl nTele) ctxE)
-    (fixTerm rigs tbl nTele head)
+    (fixTele ln rigs tbl 0 tele)
+    (map (fixTerm ln rigs tbl nTele) ctxE)
+    (fixTerm ln rigs tbl nTele head)
     sp
 
 
@@ -118,12 +119,14 @@ fixInst rigs tbl (DtInst n sym key tele ctxE head sp) =
 --   globals/insts，跨模块字典解要由调用方把整包视图传进来）。
 export cachedOfProgramWithRigs : ArgRigs -> HashMap Int Value -> DtProgram -> CachedProgram
 cachedOfProgramWithRigs rigs tbl prog =
-  CachedProgram
-    (map (fixData rigs tbl) (dtProgDatas prog))
-    (map (fixDef rigs tbl) (dtProgDefs prog))
-    (map (\p => (firstOf p, fixTerm rigs tbl 0 (secondOf p))) (dtProgGlobals prog))
-    (map (fixInst rigs tbl) (dtProgInsts prog))
-    (map (fixClass rigs tbl) (dtProgClasses prog))
+  let
+    ln = dtProgLang prog
+  in CachedProgram
+    (map (fixData ln rigs tbl) (dtProgDatas prog))
+    (map (fixDef ln rigs tbl) (dtProgDefs prog))
+    (map (\p => (firstOf p, fixTerm ln rigs tbl 0 (secondOf p))) (dtProgGlobals prog))
+    (map (fixInst ln rigs tbl) (dtProgInsts prog))
+    (map (fixClass ln rigs tbl) (dtProgClasses prog))
     []
 
 -- | 整包视图的实参 rig 来源（构造子 / 数据族 / 实例 / 全局签名）。
