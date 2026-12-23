@@ -282,7 +282,7 @@ export runFsHost : {a : Type} -> ( () ->{fs | r} a ) ->{ | r} a
 runFsHost comp = \_ => runMain comp
 
 -- | 内部：`runFsError` 的成功侧 `ret`——值包装成 `Ok`。
-fsErrorRet : {a : Type} -> a -> Result a
+fsErrorRet : {a : Type} -> {r : Row} -> a ->{ | r} Result a
 fsErrorRet a = Ok a
 
 -- | 把 fs 失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `FsErrorOp`。

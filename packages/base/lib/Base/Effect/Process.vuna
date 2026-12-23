@@ -174,7 +174,7 @@ export runProcessHost : {a : Type} -> ( () ->{process | r} a ) ->{ | r} a
 runProcessHost comp = \_ => runMain comp
 
 -- | 内部：`runProcessError` 的成功侧 `ret`——值包装成 `Ok`。
-processErrorRet : {a : Type} -> a -> Result a
+processErrorRet : {a : Type} -> {r : Row} -> a ->{ | r} Result a
 processErrorRet a = Ok a
 
 -- | 把进程启动失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `ProcessErrorOp`。
