@@ -20,11 +20,7 @@ excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]
 command = "prettier"
 options = ["--write", "--log-level", "warn"]
 includes = ["*.json", "*.md", "*.yml", "*.yaml"]
-excludes = [
-  "**/tests/cases/**",
-  "**/tests/fixtures/**",
-  "vscode/package-lock.json",
-]
+excludes = ["**/tests/cases/**", "**/tests/fixtures/**"]
 
 [formatter.ruff]
 command = "ruff"

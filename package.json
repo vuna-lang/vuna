@@ -1,0 +1,7 @@
+{
+  "name": "vuna-workspace",
+  "private": true,
+  "workspaces": [
+    "vscode"
+  ]
+}

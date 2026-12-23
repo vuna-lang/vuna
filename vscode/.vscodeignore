@@ -4,11 +4,10 @@ dev/**
 src/**
 scripts/**
 node_modules/**
-tsconfig.json
+tsconfig*.json
 check.sh
 .gitignore
-package-lock.json
-pnpm-lock.yaml
+bun.lock
 **/*.ts
 **/*.map
 *.vsix

@@ -29,7 +29,7 @@ await build({
   legalComments: 'none',
   logLevel: 'info',
   banner: {
-    js: '/* vuna VS Code extension - built from src/extension.ts by scripts/build.mjs */',
+    js: '/* vuna VS Code extension - built from src/extension.ts by scripts/build.ts */',
   },
 });
 

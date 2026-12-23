@@ -10,7 +10,7 @@
         "${workspaceFolder}/.."
       ],
       "outFiles": ["${workspaceFolder}/dist/**/*.js"],
-      "preLaunchTask": "npm: build"
+      "preLaunchTask": "bun: build"
     }
   ]
 }

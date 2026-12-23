@@ -1,6 +1,7 @@
 # 通用构建产物
 *.o
 *.a
+node_modules/
 
 # Nix build results and direnv
 result

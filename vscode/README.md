@@ -33,14 +33,13 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 ## 开发与构建
 
 ```console
-cd vscode
-npm install
-npm run typecheck      # tsc --noEmit
-npm run build          # esbuild -> dist/extension.js（CJS、external: vscode）
-npm run package        # vsce package --no-dependencies -> vuna-0.1.0.vsix（可选）
+bun install
+bun run typecheck      # tsc --noEmit
+bun run build          # esbuild -> dist/extension.js（CJS、external: vscode）
+bun run package        # vsce package --no-dependencies -> vuna-0.1.0.vsix（可选）
 ```
 
-`dist/extension.js` **构建后提交入库**：离线环境下无需 `npm install` 即可加载扩展。
+在仓库根执行 `bun install` 即可安装这个 workspace 的依赖。`dist/extension.js` **构建后提交入库**：离线环境下无需 `bun install` 即可加载扩展。
 
 ## 自检脚本
 
@@ -48,4 +47,4 @@ npm run package        # vsce package --no-dependencies -> vuna-0.1.0.vsix（可
 sh vscode/check.sh
 ```
 
-校验 `package.json`、`dist/extension.js`、语法文件、语言配置、片段与语法正则编译（需要 PATH 里有 `node`）。在仓库内运行时还会从 `compiler/.../Lexer.vuna` 抽取硬关键字表，校验语法覆盖全部关键字。
+校验 `package.json`、`dist/extension.js`、语法文件、语言配置、片段与语法正则编译（需要 PATH 里有 `bun` 和 `node`）。在仓库内运行时还会从 `compiler/.../Lexer.vuna` 抽取硬关键字表，校验语法覆盖全部关键字。
