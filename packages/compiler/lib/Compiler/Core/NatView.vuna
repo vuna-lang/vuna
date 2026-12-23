@@ -9,6 +9,7 @@ import Base
 import Base.Data.Int as Int
 import Compiler.Core.Term
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
 -- | Nat 值的构造子视图：`NatZero` / `NatSucc v` 等价于 `Zero` / `Succ v`；
 -- 其它形态（中性变量、未解 meta、非 Nat 构造子）是 `NatStuck`。
@@ -19,23 +20,23 @@ export data NatView(..) : Type where
 
 -- | 把一个值识别成 Nat 构造子视图。`VNat 0` 是 `Zero`，`VNat (n+1)` 是
 -- `Succ (VNat n)`；开放链（构造子名脊、部分应用）按同一形状识别。
-export natView : Value -> NatView
-natView (VNat n) = if n <= 0 then NatZero else NatSucc (VNat (n - 1))
-natView (VCon c args) = natCtorView c args
-natView (VNeutral n) =
+export natView : LangNames -> Value -> NatView
+natView ln (VNat n) = if n <= 0 then NatZero else NatSucc (VNat (n - 1))
+natView ln (VCon c args) = natCtorView ln c args
+natView ln (VNeutral n) =
   case n of
-    NGlobal c sp => natCtorView c sp
+    NGlobal c sp => natCtorView ln c sp
     NVar _ _ _ => NatStuck
-natView (VApp f a) = if isNatSuccHead f then NatSucc a else NatStuck
-natView _ = NatStuck
+natView ln (VApp f a) = if isNatSuccHead ln f then NatSucc a else NatStuck
+natView _ _ = NatStuck
 
-natCtorView : String -> List Value -> NatView
-natCtorView c args =
-  if c == natZeroCtor then
+natCtorView : LangNames -> String -> List Value -> NatView
+natCtorView ln c args =
+  if c == natZeroCtor ln then
     case args of
       [] => NatZero
       _ => NatStuck
-  else if c == natSuccCtor then
+  else if c == natSuccCtor ln then
     case args of
       [a] => NatSucc a
       _ => NatStuck
@@ -43,16 +44,16 @@ natCtorView c args =
     NatStuck
 
 -- `Succ` 的部分应用形态：`VCon Succ []` 或中性全局 `NGlobal Succ []`。
-isNatSuccHead : Value -> Bool
-isNatSuccHead (VCon c []) = c == natSuccCtor
-isNatSuccHead (VNeutral (NGlobal c [])) = c == natSuccCtor
-isNatSuccHead _ = False
+isNatSuccHead : LangNames -> Value -> Bool
+isNatSuccHead ln (VCon c []) = c == natSuccCtor ln
+isNatSuccHead ln (VNeutral (NGlobal c [])) = c == natSuccCtor ln
+isNatSuccHead _ _ = False
 
 -- | 把视图还原成构造子名与实参（case 消去用）；`NatStuck` 返回 `Nothing`。
-export natCtorOf : NatView -> Maybe (String, List Value)
-natCtorOf NatZero = Just (natZeroCtor, [])
-natCtorOf (NatSucc v) = Just (natSuccCtor, [v])
-natCtorOf NatStuck = Nothing
+export natCtorOf : LangNames -> NatView -> Maybe (String, List Value)
+natCtorOf ln NatZero = Just (natZeroCtor ln, [])
+natCtorOf ln (NatSucc v) = Just (natSuccCtor ln, [v])
+natCtorOf _ NatStuck = Nothing
 
 -- ---------------------------------------------------------------
 -- 项层的字面量 / 开放链折回
@@ -65,11 +66,11 @@ natLiteralMax = Int.maxInt
 natLiteralNext : Int -> Int
 natLiteralNext n = if n >= natLiteralMax then natLiteralMax else n + 1
 
-export natTermValue : Term -> Maybe Int
-natTermValue t = natTermGo 1000000 t
+export natTermValue : LangNames -> Term -> Maybe Int
+natTermValue ln t = natTermGo ln 1000000 t
 
-natTermGo : Int -> Term -> Maybe Int
-natTermGo fuel t =
+natTermGo : LangNames -> Int -> Term -> Maybe Int
+natTermGo ln fuel t =
   if fuel <= 0 then
     Nothing
   else
@@ -77,8 +78,8 @@ natTermGo fuel t =
       (head, args) =>
         case head of
           TNat n => Just n
-          TCon c cargs => natTermArgs (fuel - 1) c (append cargs args)
-          TGlobal c => natTermArgs (fuel - 1) c args
+          TCon c cargs => natTermArgs ln (fuel - 1) c (append cargs args)
+          TGlobal c => natTermArgs ln (fuel - 1) c args
           TVar _ _ _ => Nothing
           TMeta _ => Nothing
           TType _ => Nothing
@@ -95,16 +96,16 @@ natTermGo fuel t =
           TIf _ _ _ => Nothing
           TFloat _ => Nothing
 
-natTermArgs : Int -> String -> List (Term, Rig) -> Maybe Int
-natTermArgs fuel c args =
-  if c == natZeroCtor then
+natTermArgs : LangNames -> Int -> String -> List (Term, Rig) -> Maybe Int
+natTermArgs ln fuel c args =
+  if c == natZeroCtor ln then
     case args of
       [] => Just 0
       _ => Nothing
-  else if c == natSuccCtor then
+  else if c == natSuccCtor ln then
     case args of
       [(a, _)] =>
-        case natTermGo fuel a of
+        case natTermGo ln fuel a of
           Just n => Just (natLiteralNext n)
           Nothing => Nothing
       _ => Nothing

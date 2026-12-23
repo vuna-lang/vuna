@@ -31,6 +31,8 @@ import Compiler.Frontend.Fixity
 import Compiler.Loader.Macro
 import Compiler.Loader.Modules
 import Compiler.Loader.Resolve
+import Compiler.Loader.Contract
+import Compiler.Common.LangItem
 import Compiler.Loader.Selectors
 import Compiler.Common.Intrinsics
 import Compiler.Frontend.Packages.Pkg
@@ -776,14 +778,19 @@ showCycle name stack = joinArrows (reverse (name :: stack))
 
 -- 自动注入的内建层：
 --   * `Prelude` 永远是可见的内建模块（编译器内嵌源码；显式 import 时不重复注入，
---     Prelude 自身不注入），没有开关可以关闭；
+--     Prelude 自身与 `Prelude.Internal.*` 内部片段不注入——内部片段显式 import 所需
+--     兄弟片段，避免门面 Prelude 与内部片段成环），没有开关可以关闭；
 --   * `Base` 不自动注入：需要标准库的模块必须显式 `import Base`（或具体 `Base.*`）。
+isPreludeInternalModule : String -> Bool
+isPreludeInternalModule name =
+  name == "Prelude.Internal" || startsWith "Prelude.Internal." name
+
 export implicitImports : List Root -> String -> String -> List Import ->{EffFs.fs} (Check (List Import))
 implicitImports _roots _importerPkg currentName imports =
   let
     names = importModuleNames imports
   in pure
-    (OkC (if currentName == "Prelude" || memName "Prelude" names then [] else [Import "Prelude" False Nothing noNodeRef]))
+    (OkC (if currentName == "Prelude" || isPreludeInternalModule currentName || memName "Prelude" names then [] else [Import "Prelude" False Nothing noNodeRef]))
 
 -- 导入点位置：自动注入的 Prelude 的合成 Import 没有真实 span（file = ""），此时不给位置。
 -- 载入完成后跑一次层约束检查（`[layers]`）；未声明层的项目是零开销的空检查。
@@ -1598,15 +1605,16 @@ unusedImportWarnings tbl modules imports decls sourceDecls sourceMacros macroCal
   obsCheck "vuna.resolve.warn.names" (
       \_ =>
         let
+          ln = resolveLangNames modules
           -- fixity 判定只需要「源码里出现过的、某个 import 能提供的运算符」；
           -- 全量引用名集合在整包上是 10^5 量级，过滤后通常只有个位数。
           fixitySet = HashMap.ofNames (visibleFixityOps modules imports)
           -- 源码名只走一遍：`interp` 判定与「源码里出现过哪些运算符」共用同一次折叠。
-          interpRef = anyDeclRef (\n => n == "interp" || n == interpMethodName) sourceDecls
+          interpRef = anyDeclRef (\n => n == "interp" || n == interpMethodName ln) sourceDecls
           -- 模板字符串降级会合成 `Prelude.interp`（Resolve.lowerTemplate）：它是
           -- 解析**之后**注入的 canonical 名，不算作 import 使用。源码没有显式引用 interp 时
           -- 剔除合成名，只被模板串引用的 import 仍报 unused。
-          nameSet = declGlobalTbl interpRef decls
+          nameSet = declGlobalTbl ln interpRef decls
           sourceNames = declRefTbl (\n => HashMap.member n fixitySet) sourceDecls
           macroCallSet = HashMap.ofNames macroCalls
           macroBodySet = HashMap.ofNames (macroBodyNamesOf sourceMacros)
@@ -1740,14 +1748,14 @@ importRemovalEdit imp = DiagEdit (importSpan imp) ""
 -- 已解析声明里出现的全部引用目标（值 / 类型 / 构造子位置）。解析期已把可解析的名字
 -- 换成 canonical target；`@vuna@ctor@短名@t1@t2` 形态（重载构造子）展开成它的候选目标。
 -- 直接折叠进集合，不先物化「引用名列表 → 展开后列表 → HashMap.ofNames」三份中间量。
-declGlobalTbl : Bool -> List Decl -> HashMap String Bool
-declGlobalTbl keepInterp decls =
-  foldl (\tbl, d => declRefFold (insertGlobalName keepInterp) tbl d) (HashMap.fromList []) decls
+declGlobalTbl : LangNames -> Bool -> List Decl -> HashMap String Bool
+declGlobalTbl ln keepInterp decls =
+  foldl (\tbl, d => declRefFold (insertGlobalName ln keepInterp) tbl d) (HashMap.fromList []) decls
 
-insertGlobalName : Bool -> HashMap String Bool -> String -> HashMap String Bool
-insertGlobalName keep tbl n =
+insertGlobalName : LangNames -> Bool -> HashMap String Bool -> String -> HashMap String Bool
+insertGlobalName ln keep tbl n =
   foldl
-    (\t, e => if keep || e /= interpMethodName then HashMap.insert e True t else t)
+    (\t, e => if keep || e /= interpMethodName ln then HashMap.insert e True t else t)
     tbl
     (expandGlobalName n)
 

@@ -11,6 +11,7 @@
 
 import Base
 import Compiler.Common.Check
+import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
 import Compiler.Common.Intrinsics
 import Base.Container.HashMap as HashMap
@@ -176,9 +177,9 @@ terminationContext (d :: rest) =
 
 -- | 精化单元里持久化的终止性上下文（`euPrepared`）：只用自己的声明 + 派生展开，
 -- 不需要依赖方的 records / decls。
-export moduleTerminationContext : List Decl -> Check (List Decl)
-moduleTerminationContext decls =
-  Compiler.Common.Check.bind (expandDerivings decls) (\ds => OkC (terminationContext ds))
+export moduleTerminationContext : LangNames -> List Decl -> Check (List Decl)
+moduleTerminationContext ln decls =
+  Compiler.Common.Check.bind (expandDerivings ln decls) (\ds => OkC (terminationContext ds))
 
 export record SplitMeta(..) where
   smDefOwners : List (String, String)

@@ -17,6 +17,7 @@ import Base.Container.HashMap as HashMap
 import Compiler.Core.Term
 import Compiler.Core.NatView
 import Compiler.Core.Eval
+import Compiler.Common.LangItem
 import Compiler.Core.Conv
 import Compiler.Common.ErrorCatalog
 import Compiler.Elab.Representation
@@ -63,25 +64,25 @@ axiomNamesOf [] = []
 axiomNamesOf (d :: rest) =
   if isAxiomDef d then (::) (dtDefName d) (axiomNamesOf rest) else axiomNamesOf rest
 
-isTypeLevelDef : HashMap String Term -> DtDef -> Bool
-isTypeLevelDef tbl d =
-  isTypeLayerSignature $ force tbl solsEmpty defaultFuel $ eval [] $ dtDefType d
+isTypeLevelDef : LangNames -> HashMap String Term -> DtDef -> Bool
+isTypeLevelDef ln tbl d =
+  isTypeLayerSignature ln $ force tbl (solsEmptyWith ln) defaultFuel $ eval ln [] $ dtDefType d
 
 -- 类型级 / 运行时分区。`axiom` 是擦除/不透明顶层——**无论它的类型是什么**
 -- 都进类型级分区（没有运行时定义体，不能被 codegen 生成）；它的运行时使用由
 -- `checkNoAxiomRuntime` 报专门诊断。
-export partitionDefs : List (String, Term) -> List DtDef -> (List DtDef, List String)
-partitionDefs table defs = partitionDefsGo (HashMap.fromList table) defs [] []
+export partitionDefs : LangNames -> List (String, Term) -> List DtDef -> (List DtDef, List String)
+partitionDefs ln table defs = partitionDefsGo ln (HashMap.fromList table) defs [] []
 
-partitionDefsGo : HashMap String Term -> List DtDef -> List DtDef -> List String -> (List DtDef, List String)
-partitionDefsGo table [] runtime typeNames = (reverse runtime, reverse typeNames)
-partitionDefsGo table (d :: rest) runtime typeNames =
+partitionDefsGo : LangNames -> HashMap String Term -> List DtDef -> List DtDef -> List String -> (List DtDef, List String)
+partitionDefsGo _ table [] runtime typeNames = (reverse runtime, reverse typeNames)
+partitionDefsGo ln table (d :: rest) runtime typeNames =
   if isAxiomDef d then
-    partitionDefsGo table rest runtime (dtDefName d :: typeNames)
-  else if isTypeLevelDef table d then
-    partitionDefsGo table rest runtime (dtDefName d :: typeNames)
+    partitionDefsGo ln table rest runtime (dtDefName d :: typeNames)
+  else if isTypeLevelDef ln table d then
+    partitionDefsGo ln table rest runtime (dtDefName d :: typeNames)
   else
-    partitionDefsGo table rest (d :: runtime) typeNames
+    partitionDefsGo ln table rest (d :: runtime) typeNames
 
 -- 定义级诊断前缀（唯一实现在 `Diagnostics.cgDefLoc`，此处只做访问器适配）。
 -- 有来源 span（`DtDef` 的 `Maybe Span`）时输出 `file:line:col: in `name`: `，
@@ -105,19 +106,19 @@ checkNoAxiomRuntimeGo axiomTbl (d :: rest) =
         -- 带使用点定义的位置。
         name :: _more => cgErrDefAt (dtDefSpan d) (dtDefName d) (AxiomAtRuntime name) [name]
 
-export checkAllErasure : HashMap String Bool -> List DtDef -> Check Int
-checkAllErasure typeNames [] = OkC 0
-checkAllErasure typeNames (d :: rest) =
-  Compiler.Common.Check.bind (checkOneErasure typeNames d) (\_ => checkAllErasure typeNames rest)
+export checkAllErasure : LangNames -> HashMap String Bool -> List DtDef -> Check Int
+checkAllErasure _ typeNames [] = OkC 0
+checkAllErasure ln typeNames (d :: rest) =
+  Compiler.Common.Check.bind (checkOneErasure ln typeNames d) (\_ => checkAllErasure ln typeNames rest)
 
 -- 报错带上定义名：同一份程序里哪个函数有问题要能一眼看出来。
 -- 有 span 时前缀 `file:line:col:`（保留 `in `name`: ` 形状）。
-checkOneErasure : HashMap String Bool -> DtDef -> Check Int
-checkOneErasure typeNames d =
+checkOneErasure : LangNames -> HashMap String Bool -> DtDef -> Check Int
+checkOneErasure ln typeNames d =
   case dtDefBody d of
     Nothing => icInternal "axiom reached the runtime erasure check (partition must erase it)"
     Just body =>
-      case checkErasure typeNames [] body of
+      case checkErasure ln typeNames [] body of
         ErrC e => ErrC (defLocDiag d e)
         OkC n => OkC n
 
@@ -125,8 +126,8 @@ checkOneErasure typeNames d =
 export showMetaHint : Int -> String
 showMetaHint m = " ?${m}"
 
-checkErasureNode : Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
-checkErasureNode fuel typeNames binders t =
+checkErasureNode : LangNames -> Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
+checkErasureNode ln fuel typeNames binders t =
   if fuel <= 0 then
     icFuel "erasure"
   else
@@ -139,45 +140,45 @@ checkErasureNode fuel typeNames binders t =
       TType _l => cgErr0 TypeUsedAtRuntime
       TPi _name _implicit _rig _row _dom _cod => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
-      TLam name rig _ _ body => checkErasureFuel (fuel - 1) typeNames ((name, rig) :: binders) body
+      TLam name rig _ _ body => checkErasureFuel ln (fuel - 1) typeNames ((name, rig) :: binders) body
       TApp f a rig _sp =>
-        if rigIsErased rig then checkErasureFuel (fuel - 1) typeNames binders f else Compiler.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders f) (\_ => checkErasureFuel (fuel - 1) typeNames binders a)
+        if rigIsErased rig then checkErasureFuel ln (fuel - 1) typeNames binders f else Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders f) (\_ => checkErasureFuel ln (fuel - 1) typeNames binders a)
       -- 构造子应用只看非擦除实参（擦除实参是族参数/索引，允许是类型项）。
-      TCon _c args => checkConArgsErasureFuel (fuel - 1) typeNames binders args
+      TCon _c args => checkConArgsErasureFuel ln (fuel - 1) typeNames binders args
       -- case 的分支把「完整 telescope（表面顺序）」压栈后再检查分支体。
-      TProj base _c _tele _i _fi => checkErasureFuel (fuel - 1) typeNames binders base
-      TProjAt base offset _fieldTy => Compiler.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkErasureFuel (fuel - 1) typeNames binders offset)
-      TRecUpd base c tele _idxs body => Compiler.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
-      TCase scrut alts => Compiler.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders alts)
+      TProj base _c _tele _i _fi => checkErasureFuel ln (fuel - 1) typeNames binders base
+      TProjAt base offset _fieldTy => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders base) (\_ => checkErasureFuel ln (fuel - 1) typeNames binders offset)
+      TRecUpd base c tele _idxs body => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel ln (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
+      TCase scrut alts => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel ln (fuel - 1) typeNames binders alts)
       TInt _n => OkC 0
       TNat _n => OkC 0
       TStr _s => OkC 0
       TFloat _raw => OkC 0
       TBool _b => OkC 0
-      TIf c th el => Compiler.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders c) (\_ => Compiler.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames binders th) (\_ => checkErasureFuel (fuel - 1) typeNames binders el))
+      TIf c th el => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders c) (\_ => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders th) (\_ => checkErasureFuel ln (fuel - 1) typeNames binders el))
 
-checkConArgsErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> List (Term, Rig) -> Check Int
-checkConArgsErasureFuel fuel typeNames binders [] = if fuel <= 0 then icFuel "erasure" else OkC 0
-checkConArgsErasureFuel fuel typeNames binders ((arg, rig) :: rest) =
+checkConArgsErasureFuel : LangNames -> Int -> HashMap String Bool -> List (String, Rig) -> List (Term, Rig) -> Check Int
+checkConArgsErasureFuel _ fuel _ _ [] = if fuel <= 0 then icFuel "erasure" else OkC 0
+checkConArgsErasureFuel ln fuel typeNames binders ((arg, rig) :: rest) =
   if fuel <= 0 then
     icFuel "erasure"
   else if rigIsErased rig then
-    checkConArgsErasureFuel (fuel - 1) typeNames binders rest
+    checkConArgsErasureFuel ln (fuel - 1) typeNames binders rest
   else
     Compiler.Common.Check.bind
-      (checkErasureFuel (fuel - 1) typeNames binders arg)
-      (\_ => checkConArgsErasureFuel (fuel - 1) typeNames binders rest)
+      (checkErasureFuel ln (fuel - 1) typeNames binders arg)
+      (\_ => checkConArgsErasureFuel ln (fuel - 1) typeNames binders rest)
 
-checkAltErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> List CaseAlt -> Check Int
-checkAltErasureFuel fuel typeNames binders [] = if fuel <= 0 then icFuel "erasure" else OkC 0
-checkAltErasureFuel fuel typeNames binders (alt :: rest) =
+checkAltErasureFuel : LangNames -> Int -> HashMap String Bool -> List (String, Rig) -> List CaseAlt -> Check Int
+checkAltErasureFuel _ fuel _ _ [] = if fuel <= 0 then icFuel "erasure" else OkC 0
+checkAltErasureFuel ln fuel typeNames binders (alt :: rest) =
   if fuel <= 0 then
     icFuel "erasure"
   else
     let
       altBinders = binderPairs (caseAltBinders alt)
       env = append (reverse altBinders) binders
-    in Compiler.Common.Check.bind (checkErasureFuel (fuel - 1) typeNames env (caseAltBody alt)) (\_ => checkAltErasureFuel (fuel - 1) typeNames binders rest)
+    in Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames env (caseAltBody alt)) (\_ => checkAltErasureFuel ln (fuel - 1) typeNames binders rest)
 
 export binderAt : Int -> List (String, Rig) -> Maybe (String, Rig)
 binderAt i [] = Nothing
@@ -423,20 +424,20 @@ checkAllDefScopes (d :: rest) =
 export termDepsInto : HashMap String Bool -> List String -> Term -> List String
 termDepsInto a1 a2 a3 = termDepsIntoFuel (useBudgetFor (termSize a3)) a1 a2 a3
 
-checkErasure : HashMap String Bool -> List (String, Rig) -> Term -> Check Int
-checkErasure typeNames binders t =
-  checkErasureFuel (erasureFuelFor (termSize t)) typeNames binders t
+checkErasure : LangNames -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
+checkErasure ln typeNames binders t =
+  checkErasureFuel ln (erasureFuelFor (termSize t)) typeNames binders t
 
 -- 每个节点先试折 Nat 字面量 / 开放链 —— 字面量与 canonical `Zero`/`Succ` 视图里
 -- 不可能藏擦除违规；折回后既不按开放链长吃 fuel，也不逐节点展开长字面量。
-checkErasureFuel : Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
-checkErasureFuel fuel typeNames binders t =
+checkErasureFuel : LangNames -> Int -> HashMap String Bool -> List (String, Rig) -> Term -> Check Int
+checkErasureFuel ln fuel typeNames binders t =
   if fuel <= 0 then
     icFuel "erasure"
   else
-    case natTermValue t of
+    case natTermValue ln t of
       Just _ => OkC 0
-      Nothing => checkErasureNode fuel typeNames binders t
+      Nothing => checkErasureNode ln fuel typeNames binders t
 
 -- | 擦除检查的 fuel 派生：固定 512 对深项不够，按项节点数放大（每节点最多几步
 -- 递归）；上限 `erasureFuelMax` 防失控输入。Nat 字面量 / 开放链已在入口折回，不依赖这条。

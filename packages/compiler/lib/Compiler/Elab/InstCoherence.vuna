@@ -99,7 +99,9 @@ instanceExactQuiet ec n head inst =
 -- 同一 tele 长度下按 index 对齐的 α-等价（两个 head 的 tele 变量都映射到同一组占位 level）。
 export headsAlphaEqual : Ec -> Int -> Term -> Term -> Bool
 headsAlphaEqual ec n a b =
-  case conv (ecDefTbl ec) (ecSolsP ec) 0 (eval (teleAlphaEnv n) a) (eval (teleAlphaEnv n) b) of
+  let
+    ln = ecLangOf ec
+  in case conv (ecDefTbl ec) (ecSolsP ec) 0 (eval ln (teleAlphaEnv n) a) (eval ln (teleAlphaEnv n) b) of
     OkC _ => True
     ErrC _e => False
 
@@ -111,9 +113,10 @@ headsAlphaEqual ec n a b =
 export instanceKey : Ec -> String -> List (String, Term) -> Term -> String
 instanceKey ec cname tele head =
   let
+    ln = ecLangOf ec
     zonked = zonkTerm ec 0 head
     n = length tele
-    canon = quote n (eval (teleAlphaEnv n) zonked)
+    canon = quote ln n (eval ln (teleAlphaEnv n) zonked)
   in cname ++ "#" ++ digestHex (digestOfString (encTop encTerm canon))
 
 export teleAlphaEnv : Int -> List Value
@@ -145,7 +148,7 @@ headsOverlapOne ec teleA hA teleB hB =
       let
         envA = map (\m => VMeta m []) ids
         envB = teleGlobalEnv (length teleB)
-      in case conv (ecDefTbl ec1) (ecSolsP ec1) 0 (eval envA hA) (eval envB hB) of
+      in case conv (ecDefTbl ec1) (ecSolsP ec1) 0 (eval (ecLangOf ec1) envA hA) (eval (ecLangOf ec1) envB hB) of
         OkC sols2 => (True, ecPutSolsOf ec1 sols2)
         ErrC _e => (False, ec1)
 

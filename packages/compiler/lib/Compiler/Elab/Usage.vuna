@@ -383,11 +383,11 @@ checkProgramUsageGo ec [] = OkC ec
 checkProgramUsageGo ec (d :: rest) =
   let
     -- 类型求值每个定义只做一次：类型级判定与线性判定看的是同一个值。
-    ty = eval [] (dtDefType d)
+    ty = eval (ecLangOf ec) [] (dtDefType d)
   in case containmentInType ec ty of
     Just head => tcErr1 (defSpanOf d) (LinearInNonLinearType head) head
     Nothing =>
-      if isTypeLayerSignature (force (ecDefTbl ec) (ecSolsP ec) defaultFuel ty) then
+      if isTypeLayerSignature (ecLangOf ec) (force (ecDefTbl ec) (ecSolsP ec) defaultFuel ty) then
         checkProgramUsageGo ec rest
       else if isLinearType ec ty then
         tcErr1 (defSpanOf d) (LinearTopLevel (dtDefName d)) (dtDefName d)

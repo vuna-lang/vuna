@@ -15,6 +15,7 @@ import Compiler.Core.Term
 import Compiler.Core.NatView
 import Compiler.Core.Row
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Compiler.Common.CompilerObs
 
 -- ---------------------------------------------------------------
@@ -24,11 +25,11 @@ export lookupEnv : Int -> List Value -> Maybe Value
 lookupEnv i [] = Nothing
 lookupEnv i (v :: rest) = if i <= 0 then Just v else lookupEnv (i - 1) rest
 
-export eval : List Value -> Term -> Value
-eval env t =
+export eval : LangNames -> List Value -> Term -> Value
+eval ln env t =
   let
     _ = obsCountAt 3 "vuna.counter.core.reduce" 1
-  in evalFuel evalFuelMax env t
+  in evalFuel ln evalFuelMax env t
 
 -- | 求值燃料上限。`eval` 不展开定义（delta 在 `force` 里，另有燃料），是纯结构递归，
 -- 每节点最多消耗几步，所以这个上限只是一道防失控的兜底：按项规模逐次派生一次
@@ -36,8 +37,8 @@ eval env t =
 evalFuelMax : Int
 evalFuelMax = 1000000
 
-evalFuel : Int -> List Value -> Term -> Value
-evalFuel fuel env t =
+evalFuel : LangNames -> Int -> List Value -> Term -> Value
+evalFuel ln fuel env t =
   if fuel <= 0 then
     VType levelZero
   else
@@ -49,23 +50,23 @@ evalFuel fuel env t =
       TMeta m => VMeta m []
       TGlobal g => VNeutral (NGlobal g [])
       TType l => VType l
-      TPi name implicit rig row dom cod => VPi name implicit rig (evalFuel (fuel - 1) env row) (evalFuel (fuel - 1) env dom) (Closure env cod)
+      TPi name implicit rig row dom cod => VPi name implicit rig (evalFuel ln (fuel - 1) env row) (evalFuel ln (fuel - 1) env dom) (Closure env cod)
       TLam name rig _ _ body => VLam name rig (Closure env body)
-      TApp f a _rig _sp => applyValueFuel (fuel - 1) (evalFuel (fuel - 1) env f) (evalFuel (fuel - 1) env a)
-      TCon c args => evalConValue c (evalArgTermsFuel (fuel - 1) env args)
-      TCase scrut alts => evalCaseFuel (fuel - 1) (evalFuel (fuel - 1) env scrut) (evalAlts env alts)
-      TProj base c tele i fi => evalProjFuel (fuel - 1) (evalFuel (fuel - 1) env base) c tele i fi
+      TApp f a _rig _sp => applyValueFuel ln (fuel - 1) (evalFuel ln (fuel - 1) env f) (evalFuel ln (fuel - 1) env a)
+      TCon c args => evalConValue ln c (evalArgTermsFuel ln (fuel - 1) env args)
+      TCase scrut alts => evalCaseFuel ln (fuel - 1) (evalFuel ln (fuel - 1) env scrut) (evalAlts env alts)
+      TProj base c tele i fi => evalProjFuel (fuel - 1) (evalFuel ln (fuel - 1) env base) c tele i fi
       -- 开行投影在精化期保持卡住；保留 TProjAt 的规范值形态。
-      TProjAt base offset fieldTy => VProjAt (evalFuel (fuel - 1) env base) (evalFuel (fuel - 1) env offset) fieldTy
+      TProjAt base offset fieldTy => VProjAt (evalFuel ln (fuel - 1) env base) (evalFuel ln (fuel - 1) env offset) fieldTy
       -- 记录更新：base 是匹配构造子时直接把字段绑进重建体闭包。
-      TRecUpd base c tele idxs body => evalRecUpdFuel (fuel - 1) (evalFuel (fuel - 1) env base) c tele idxs (Closure env body)
+      TRecUpd base c tele idxs body => evalRecUpdFuel ln (fuel - 1) (evalFuel ln (fuel - 1) env base) c tele idxs (Closure env body)
       TInt n => VInt n
       TNat n => VNat (natClamp n)
       TStr s => VStr s
       -- 字面量文本只在这里解析一次；此后算术 / 比较都在 double 上做。
       TFloat raw => VFloat (floatOfRaw raw)
       TBool b => VBool b
-      TIf c th el => evalIfFuel (fuel - 1) (evalFuel (fuel - 1) env c) (Closure env th) (Closure env el)
+      TIf c th el => evalIfFuel ln (fuel - 1) (evalFuel ln (fuel - 1) env c) (Closure env th) (Closure env el)
 
 export evalAlt : List Value -> CaseAlt -> VCaseAlt
 evalAlt env (CaseAlt name binders body) = VCaseAlt name (binderPairs binders) (Closure env body)
@@ -74,35 +75,35 @@ export evalAlts : List Value -> List CaseAlt -> List VCaseAlt
 evalAlts env [] = []
 evalAlts env (alt :: rest) = evalAlt env alt :: evalAlts env rest
 
-evalRecUpdFuel : Int -> Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
-evalRecUpdFuel fuel base c tele idxs clo =
+evalRecUpdFuel : LangNames -> Int -> Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
+evalRecUpdFuel ln fuel base c tele idxs clo =
   if fuel <= 0 then
     VType levelZero
   else
     case base of
-      VCon c2 args => if c2 == c then applyClosureBinder clo args else VRecUpd base c tele idxs clo
+      VCon c2 args => if c2 == c then applyClosureBinder ln clo args else VRecUpd base c tele idxs clo
       _ => VRecUpd base c tele idxs clo
 
 -- 求值分支体时重新播种自己的预算：`fuel` 只数扫描了多少个分支，
 -- 不能再兼作分支体的求值深度。
 
-evalArgTermsFuel : Int -> List Value -> List (Term, Rig) -> List Value
-evalArgTermsFuel fuel env args =
+evalArgTermsFuel : LangNames -> Int -> List Value -> List (Term, Rig) -> List Value
+evalArgTermsFuel ln fuel env args =
   if fuel <= 0 then
     []
   else
     case args of
       [] => []
-      (a, rig) :: rest => evalFuel evalFuelMax env a :: evalArgTermsFuel (fuel - 1) env rest
+      (a, rig) :: rest => evalFuel ln evalFuelMax env a :: evalArgTermsFuel ln (fuel - 1) env rest
 
 -- 构造子应用的规范值：canonical Nat 的 `Zero` / `Succ` 折成 `VNat`；其它构造子仍是 `VCon`。
-evalConValue : String -> List Value -> Value
-evalConValue c args =
-  if c == natZeroCtor then
+evalConValue : LangNames -> String -> List Value -> Value
+evalConValue ln c args =
+  if c == natZeroCtor ln then
     case args of
       [] => VNat 0
       _ => VCon c args
-  else if c == natSuccCtor then
+  else if c == natSuccCtor ln then
     case args of
       [a] =>
         case a of
@@ -115,31 +116,31 @@ evalConValue c args =
 -- case 求值：命中构造子则把该构造子的实参绑进分支闭包，否则卡住。
 -- 构造子实参按「最近绑定在前」入环境（与 ctxBind 的 de Bruijn 约定一致）。
 
-evalCaseFuel : Int -> Value -> List VCaseAlt -> Value
-evalCaseFuel fuel scrut alts =
+evalCaseFuel : LangNames -> Int -> Value -> List VCaseAlt -> Value
+evalCaseFuel ln fuel scrut alts =
   if fuel <= 0 then
     VType levelZero
   else
     case scrut of
-      VCon c args => applyCaseAltFuel (fuel - 1) c args alts
+      VCon c args => applyCaseAltFuel ln (fuel - 1) c args alts
       _ =>
-        case natCtorOf (natView scrut) of
-          Just (c, args) => applyCaseAltScrutFuel (fuel - 1) scrut c args alts
+        case natCtorOf ln (natView ln scrut) of
+          Just (c, args) => applyCaseAltScrutFuel ln (fuel - 1) scrut c args alts
           Nothing => VCase scrut alts
 
-export applyCaseAlt : String -> List Value -> List VCaseAlt -> Value
-applyCaseAlt c args alts = applyCaseAltFuel (length alts + 1) c args alts
+export applyCaseAlt : LangNames -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAlt ln c args alts = applyCaseAltFuel ln (length alts + 1) c args alts
 
-applyCaseAltFuel : Int -> String -> List Value -> List VCaseAlt -> Value
-applyCaseAltFuel fuel c args alts = applyCaseAltScrutFuel fuel (VCon c args) c args alts
+applyCaseAltFuel : LangNames -> Int -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAltFuel ln fuel c args alts = applyCaseAltScrutFuel ln fuel (VCon c args) c args alts
 
-applyCaseAltScrut : Value -> String -> List Value -> List VCaseAlt -> Value
-applyCaseAltScrut scrut c args alts = applyCaseAltScrutFuel (length alts + 1) scrut c args alts
+applyCaseAltScrut : LangNames -> Value -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAltScrut ln scrut c args alts = applyCaseAltScrutFuel ln (length alts + 1) scrut c args alts
 
 -- 保留 scrutinee 原值：Nat canonical 值的兜底 binder 必须绑定 `VNat n`，不能重建成
 -- 非规范的 `VCon Succ [VNat (n-1)]`。
-applyCaseAltScrutFuel : Int -> Value -> String -> List Value -> List VCaseAlt -> Value
-applyCaseAltScrutFuel fuel scrut c args alts =
+applyCaseAltScrutFuel : LangNames -> Int -> Value -> String -> List Value -> List VCaseAlt -> Value
+applyCaseAltScrutFuel ln fuel scrut c args alts =
   if fuel <= 0 then
     VType levelZero
   else
@@ -148,14 +149,14 @@ applyCaseAltScrutFuel fuel scrut c args alts =
       alt :: rest =>
         if alt.vCaseAltName == c then
           case alt.vCaseAltClosure of
-            Closure env body => evalFuel evalFuelMax (append (reverse args) env) body
+            Closure env body => evalFuel ln evalFuelMax (append (reverse args) env) body
         else if alt.vCaseAltName == "" then
           case alt.vCaseAltClosure of
             -- 兜底分支（源码里写的是变量/通配，精化后名字为空串）。变量兜底带一个 binder，
             -- 要把 scrutinee 压进环境；通配兜底无 binder。
-            Closure env body => evalFuel evalFuelMax (catchAllEnv alt scrut env) body
+            Closure env body => evalFuel ln evalFuelMax (catchAllEnv alt scrut env) body
         else
-          applyCaseAltScrutFuel (fuel - 1) scrut c args rest
+          applyCaseAltScrutFuel ln (fuel - 1) scrut c args rest
 
 export catchAllEnv : VCaseAlt -> Value -> List Value -> List Value
 catchAllEnv alt scrut env =
@@ -164,51 +165,51 @@ catchAllEnv alt scrut env =
     _ => scrut :: env
 
 -- | `if` 求值：条件已是 `Bool` 时只求选中分支的 thunk；条件卡住时两支都保持未求值。
-export evalIfFuel : Int -> Value -> Closure -> Closure -> Value
-evalIfFuel fuel (VBool b) th el = evalClosureFuel fuel (if b then th else el)
-evalIfFuel fuel c th el = VIf c th el
+export evalIfFuel : LangNames -> Int -> Value -> Closure -> Closure -> Value
+evalIfFuel ln fuel (VBool b) th el = evalClosureFuel ln fuel (if b then th else el)
+evalIfFuel _ fuel c th el = VIf c th el
 
 -- | 无 binder 的闭包求值（`if` 分支 thunk 的比较 / 展示共用）。
-export evalClosure : Closure -> Value
-evalClosure (Closure env body) = eval env body
+export evalClosure : LangNames -> Closure -> Value
+evalClosure ln (Closure env body) = eval ln env body
 
 -- | 同 `evalClosure`，用调用方给的求值预算。
-evalClosureFuel : Int -> Closure -> Value
-evalClosureFuel fuel (Closure env body) = evalFuel fuel env body
+evalClosureFuel : LangNames -> Int -> Closure -> Value
+evalClosureFuel ln fuel (Closure env body) = evalFuel ln fuel env body
 
 export spineAppend : Neutral -> Value -> Neutral
 spineAppend (NVar name level sp) a = NVar name level (append sp [a])
 spineAppend (NGlobal g sp) a = NGlobal g (append sp [a])
 
-export applyValue : Value -> Value -> Value
-applyValue f a = applyValueFuel 128 f a
+export applyValue : LangNames -> Value -> Value -> Value
+applyValue ln f a = applyValueFuel ln 128 f a
 
-applyValueFuel : Int -> Value -> Value -> Value
-applyValueFuel fuel f a =
+applyValueFuel : LangNames -> Int -> Value -> Value -> Value
+applyValueFuel ln fuel f a =
   if fuel <= 0 then
     VType levelZero
   else
     case f of
-      VLam name rig (Closure env body) => evalFuel (fuel - 1) (a :: env) body
+      VLam name rig (Closure env body) => evalFuel ln (fuel - 1) (a :: env) body
       -- 表现层 cast 在求值期是恒等：直接消去，不能留成中性应用——否则
       -- `(prim_erase h) k` 会累积成两个实参的中性项，OpIdentity 再也归约不到。
       VNeutral (NGlobal g []) =>
         if g == primEraseName then
           a
-        else if g == natSuccCtor then
+        else if g == natSuccCtor ln then
           case a of
             VNat n => VNat (natSatAdd n 1)
             _ => VNeutral (spineAppend (NGlobal g []) a)
         else
           VNeutral (spineAppend (NGlobal g []) a)
-      VNeutral (NGlobal g [x]) => if g == primEraseName then applyValueFuel (fuel - 1) x a else VNeutral (spineAppend (NGlobal g [x]) a)
+      VNeutral (NGlobal g [x]) => if g == primEraseName then applyValueFuel ln (fuel - 1) x a else VNeutral (spineAppend (NGlobal g [x]) a)
       VNeutral n => VNeutral (spineAppend n a)
       VMeta m sp => VMeta m (append sp [a])
       VType _ => VApp f a
       VPi _ _ _ _ _ _ => VApp f a
       VApp _ _ => VApp f a
       VCon c [] =>
-        if c == natSuccCtor then
+        if c == natSuccCtor ln then
           case a of
             VNat n => VNat (natSatAdd n 1)
             _ => VApp f a
@@ -226,12 +227,12 @@ applyValueFuel fuel f a =
       VIf _ _ _ => VApp f a
       VFloat _ => VApp f a
 
-export applyClosure : Closure -> Value -> Value
-applyClosure (Closure env body) v = eval (v :: env) body
+export applyClosure : LangNames -> Closure -> Value -> Value
+applyClosure ln (Closure env body) v = eval ln (v :: env) body
 
-export applySpine : Value -> List Value -> Value
-applySpine v [] = v
-applySpine v (a :: rest) = applySpine (applyValue v a) rest
+export applySpine : LangNames -> Value -> List Value -> Value
+applySpine _ v [] = v
+applySpine ln v (a :: rest) = applySpine ln (applyValue ln v a) rest
 
 -- ---------------------------------------------------------------
 -- delta 展开：已解元变量 + 有定义的全局（带步数上限，避免递归定义挂死）
@@ -240,13 +241,15 @@ applySpine v (a :: rest) = applySpine (applyValue v a) rest
 -- 的前置安全检查比命中收益更贵（见 docs/reference/tooling/performance.md）。
 export force : HashMap String Term -> Sols -> Int -> Value -> Value
 force defs sols fuel v =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     v
   else
     case v of
       VMeta m sp =>
         case solsLookup m sols of
-          Just t => force defs sols (fuel - 1) (applySpine t sp)
+          Just t => force defs sols (fuel - 1) (applySpine ln t sp)
           Nothing => v
       VProj base c tele i fi =>
         let
@@ -261,7 +264,7 @@ force defs sols fuel v =
         let
           b2 = force defs sols (fuel - 1) base
         in case b2 of
-          VCon c2 args => if c2 == c then force defs sols (fuel - 1) (applyClosureBinder clo args) else VRecUpd b2 c tele idxs clo
+          VCon c2 args => if c2 == c then force defs sols (fuel - 1) (applyClosureBinder ln clo args) else VRecUpd b2 c tele idxs clo
           _ => VRecUpd b2 c tele idxs clo
       VProjAt base offset fieldTy =>
         VProjAt (force defs sols (fuel - 1) base) (force defs sols (fuel - 1) offset) fieldTy
@@ -272,26 +275,26 @@ force defs sols fuel v =
           VCon c args =>
             case alts of
               [] => VCase s2 []
-              _ => force defs sols (fuel - 1) (applyCaseAlt c args alts)
+              _ => force defs sols (fuel - 1) (applyCaseAlt ln c args alts)
           _ =>
-            case natCtorOf (natView s2) of
+            case natCtorOf ln (natView ln s2) of
               Just (c, args) =>
                 case alts of
                   [] => VCase s2 []
-                  _ => force defs sols (fuel - 1) (applyCaseAltScrut s2 c args alts)
+                  _ => force defs sols (fuel - 1) (applyCaseAltScrut ln s2 c args alts)
               Nothing => VCase s2 alts
       VApp f a =>
         let
           f2 = force defs sols (fuel - 1) f
         in case f2 of
-          VLam _name _rig clo => force defs sols (fuel - 1) (applyClosure clo a)
+          VLam _name _rig clo => force defs sols (fuel - 1) (applyClosure ln clo a)
           VMeta m sp => force defs sols (fuel - 1) $ VMeta m $ append sp [a]
           VNeutral n => force defs sols (fuel - 1) $ VNeutral $ spineAppend n a
           VType _ => VApp f2 a
           VPi _ _ _ _ _ _ => VApp f2 a
           VApp _ _ => VApp f2 a
           VCon c [] =>
-            if c == natSuccCtor then
+            if c == natSuccCtor ln then
               case a of
                 VNat n => force defs sols (fuel - 1) $ VNat $ natSatAdd n 1
                 _ => VApp f2 a
@@ -315,7 +318,7 @@ force defs sols fuel v =
               Just body =>
                 let
                   _ = obsCountAt 3 "vuna.counter.core.delta" 1
-                in force defs sols (fuel - 1) (applySpine (eval [] body) sp)
+                in force defs sols (fuel - 1) (applySpine ln (eval ln [] body) sp)
               Nothing =>
                 case primReduce defs sols (fuel - 1) g sp of
                   Just v2 => force defs sols (fuel - 1) v2
@@ -338,14 +341,16 @@ force defs sols fuel v =
 -- ---------------------------------------------------------------
 export rowShapeOf : HashMap String Term -> Sols -> Int -> Value -> Maybe RowShape
 rowShapeOf defs sols fuel v =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     Nothing
   else
     case force defs sols (fuel - 1) v of
       VCon c args =>
-        if c == effRowNilCtor then
+        if c == effRowNilCtor ln then
           Just (RowShape [] RowClosed)
-        else if c == effRowConsCtor then
+        else if c == effRowConsCtor ln then
           case args of
             h :: t :: _ =>
               case rowShapeOf defs sols (fuel - 1) t of
@@ -400,46 +405,46 @@ natTruncSub a b = if a <= b then 0 else a - b
 export natValueMaybe : Int -> Maybe Value
 natValueMaybe n = Just $ VNat $ natClamp n
 
-export natValueToInt : Value -> Maybe Int
-natValueToInt (VInt n) = Just n
-natValueToInt (VNat n) = Just n
-natValueToInt (VCon c args) = natCtorInt c args
-natValueToInt (VNeutral n) =
+export natValueToInt : LangNames -> Value -> Maybe Int
+natValueToInt ln (VInt n) = Just n
+natValueToInt ln (VNat n) = Just n
+natValueToInt ln (VCon c args) = natCtorInt ln c args
+natValueToInt ln (VNeutral n) =
   case n of
-    NGlobal c sp => natCtorInt c sp
+    NGlobal c sp => natCtorInt ln c sp
     NVar _ _ _ => Nothing
-natValueToInt (VApp f a) = natApplyInt f a
-natValueToInt _ = Nothing
+natValueToInt ln (VApp f a) = natApplyInt ln f a
+natValueToInt _ _ = Nothing
 
-natApplyInt : Value -> Value -> Maybe Int
-natApplyInt (VCon c []) a = if c == natSuccCtor then natSuccInt a else Nothing
-natApplyInt (VNeutral (NGlobal c [])) a = if c == natSuccCtor then natSuccInt a else Nothing
-natApplyInt _ _ = Nothing
+natApplyInt : LangNames -> Value -> Value -> Maybe Int
+natApplyInt ln (VCon c []) a = if c == natSuccCtor ln then natSuccInt ln a else Nothing
+natApplyInt ln (VNeutral (NGlobal c [])) a = if c == natSuccCtor ln then natSuccInt ln a else Nothing
+natApplyInt _ _ _ = Nothing
 
-natSuccInt : Value -> Maybe Int
-natSuccInt a =
-  case natValueToInt a of
+natSuccInt : LangNames -> Value -> Maybe Int
+natSuccInt ln a =
+  case natValueToInt ln a of
     Just n => Just (natSatAdd n 1)
     Nothing => Nothing
 
-natCtorInt : String -> List Value -> Maybe Int
-natCtorInt c args =
-  if c == natZeroCtor then
+natCtorInt : LangNames -> String -> List Value -> Maybe Int
+natCtorInt ln c args =
+  if c == natZeroCtor ln then
     case args of
       [] => Just 0
       _ => Nothing
-  else if c == natSuccCtor then
+  else if c == natSuccCtor ln then
     case args of
       [arg] =>
-        case natValueToInt arg of
+        case natValueToInt ln arg of
           Just n => Just (natSatAdd n 1)
           Nothing => Nothing
       _ => Nothing
   else
     Nothing
 
-export asNat : Value -> Maybe Int
-asNat v = natValueToInt v
+export asNat : LangNames -> Value -> Maybe Int
+asNat ln v = natValueToInt ln v
 
 -- ---------------------------------------------------------------
 -- `VFloat` 的载荷就是宿主 `Float`（IEEE-754 double）：算术与比较直接作用在 double 上，
@@ -643,32 +648,32 @@ intPrim1 [a] f =
     Nothing => Nothing
 intPrim1 sp f = Nothing
 
-natPrim1 : List Value -> (Int -> Maybe Value) -> Maybe Value
-natPrim1 [a] f =
-  case asNat a of
+natPrim1 : LangNames -> List Value -> (Int -> Maybe Value) -> Maybe Value
+natPrim1 ln [a] f =
+  case asNat ln a of
     Just x => f x
     Nothing => Nothing
-natPrim1 sp f = Nothing
+natPrim1 _ sp f = Nothing
 
-natPrim2 : List Value -> (Int -> Int -> Maybe Value) -> Maybe Value
-natPrim2 [a, b] f =
-  case asNat a of
+natPrim2 : LangNames -> List Value -> (Int -> Int -> Maybe Value) -> Maybe Value
+natPrim2 ln [a, b] f =
+  case asNat ln a of
     Just x =>
-      case asNat b of
+      case asNat ln b of
         Just y => f x y
         Nothing => Nothing
     Nothing => Nothing
-natPrim2 sp f = Nothing
+natPrim2 _ sp f = Nothing
 
-natPrim2Div : List Value -> Maybe Value
-natPrim2Div [a, b] =
-  case asNat a of
+natPrim2Div : LangNames -> List Value -> Maybe Value
+natPrim2Div ln [a, b] =
+  case asNat ln a of
     Just x =>
-      case asNat b of
+      case asNat ln b of
         Just y => if y <= 0 then Nothing else natValueMaybe (x / y)
         Nothing => Nothing
     Nothing => Nothing
-natPrim2Div sp = Nothing
+natPrim2Div _ sp = Nothing
 
 export strPrim1 : List Value -> (String -> Value) -> Maybe Value
 strPrim1 [a] f =
@@ -798,17 +803,17 @@ forceLabelArgs defs sols fuel v =
 
 -- | 标签值是不是宿主标记（`HostOp`）。按值形状判断，不做 delta 展开：
 -- 行条目来自源码里的类型表达式（`HostOp` / 行变量），没有别名层。
-isHostLabel : Value -> Bool
-isHostLabel (VNeutral (NGlobal g sp)) =
-  if g == effHostOpName then
+isHostLabel : LangNames -> Value -> Bool
+isHostLabel ln (VNeutral (NGlobal g sp)) =
+  if g == effHostOpName ln then
     True
-  else if g == effLabelName then
+  else if g == effLabelName ln then
     case sp of
-      inner :: _ => isHostLabel inner
+      inner :: _ => isHostLabel ln inner
       _ => False
   else
     False
-isHostLabel _ = False
+isHostLabel _ _ = False
 
 -- 行删除：`rowRestrict label r` 按标签值结构相等删除条目（集合语义：删掉所有相等条目）。
 -- 宿主标记 `HostOp` 例外：不归约，源码层没有移除路径（只有 entry 的 `runMain` 关闭它）。
@@ -824,15 +829,17 @@ rowEqAt defs sols fuel a b =
        _ => False
 
 -- | 尾行值：闭尾是 `Nil`，开尾就是行变量本身。
-rowTailValue : RowTail -> Value
-rowTailValue RowClosed = VCon effRowNilCtor []
-rowTailValue (RowOpen v) = v
+rowTailValue : LangNames -> RowTail -> Value
+rowTailValue ln RowClosed = VCon (effRowNilCtor ln) []
+rowTailValue _ (RowOpen v) = v
 
 rowRestrictReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
 rowRestrictReduce defs sols fuel e r =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     Nothing
-  else if isHostLabel e then
+  else if isHostLabel ln e then
     Nothing
   else
     case rowShapeOf defs sols (fuel - 1) r of
@@ -842,7 +849,7 @@ rowRestrictReduce defs sols fuel e r =
           eq = rowEqAt defs sols (fuel - 1)
           entries = rowEntries shape
         in if rowContainsBy eq e entries then
-          Just $ rowPrepend (rowDeleteBy eq e entries) $ rowTailValue $ rowTail shape
+          Just $ rowPrepend ln (rowDeleteBy eq e entries) $ rowTailValue ln $ rowTail shape
         else
           case rowTail shape of
             RowClosed => Just r
@@ -853,7 +860,9 @@ rowRestrictReduce defs sols fuel e r =
 -- 右单位让嵌套动作（answer 行为 Nil 的 handler）保持原签名。
 extendReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
 extendReduce defs sols fuel a b =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     Nothing
   else
     case rowShapeOf defs sols (fuel - 1) a of
@@ -869,8 +878,8 @@ extendReduce defs sols fuel a b =
                   eq = rowEqAt defs sols (fuel - 1)
                   merged = rowUnionBy eq (rowEntries sa) (rowEntries sb)
                 in case rowTail sb of
-                  RowClosed => Just (rowValueOf merged)
-                  RowOpen tb => Just (rowPrepend merged tb)
+                  RowClosed => Just (rowValueOf ln merged)
+                  RowOpen tb => Just (rowPrepend ln merged tb)
       _ => Nothing
 
 lastMaybe : List a -> Maybe a
@@ -882,13 +891,15 @@ lastMaybe (x :: rest) =
 
 export primReduce : HashMap String Term -> Sols -> Int -> String -> List Value -> Maybe Value
 primReduce defs sols fuel g sp =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     Nothing
-  else if g == effRowRestrictName then
+  else if g == effRowRestrictName ln then
     case sp of
       e :: r :: _ => rowRestrictReduce defs sols (fuel - 1) e r
       _ => Nothing
-  else if g == effRowExtendName then
+  else if g == effRowExtendName ln then
     case sp of
       a :: b :: _ => extendReduce defs sols (fuel - 1) a b
       _ => Nothing
@@ -896,7 +907,7 @@ primReduce defs sols fuel g sp =
     case lastMaybe sp of
       Just arg =>
         case force defs sols (fuel - 1) arg of
-          VLam _ _ clo => Just (applyClosure clo (VCon unitCtorName []))
+          VLam _ _ clo => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
           _ => Nothing
       Nothing => Nothing
   else if g == discardLinFunName then
@@ -904,7 +915,7 @@ primReduce defs sols fuel g sp =
       -- 隐藏 helper：`{a} {b} -> (1 k : LinFun a b) -> Unit`。两个类型实参擦除后
       -- 运行时脊长 3（带隐式）或 1（编译器直接构造）；只在完整应用时归约。
       n = length sp
-    in if n == 1 || n == 3 then Just (VCon unitCtorName []) else Nothing
+    in if n == 1 || n == 3 then Just (VCon (unitCtorName ln) []) else Nothing
   else
     case findIntrinsic g of
       Just i =>
@@ -936,11 +947,11 @@ primReduce defs sols fuel g sp =
           OpStrSubstring => substringPrim sp
           OpStrShow => strPrim1 sp (\s => VStr (showCoreString s))
           -- Nat 原语：与 runtime bi_nat* 同一套饱和/截断/除零语义。
-          OpNatAdd => natPrim2 sp (\a, b => natValueMaybe (natSatAdd a b))
-          OpNatSub => natPrim2 sp (\a, b => natValueMaybe (natTruncSub a b))
-          OpNatMul => natPrim2 sp (\a, b => natValueMaybe (natSatMul a b))
-          OpNatDiv => natPrim2Div sp
-          OpNatToInt => natPrim1 sp (\n => Just (VInt n))
+          OpNatAdd => natPrim2 ln sp (\a, b => natValueMaybe (natSatAdd a b))
+          OpNatSub => natPrim2 ln sp (\a, b => natValueMaybe (natTruncSub a b))
+          OpNatMul => natPrim2 ln sp (\a, b => natValueMaybe (natSatMul a b))
+          OpNatDiv => natPrim2Div ln sp
+          OpNatToInt => natPrim1 ln sp (\n => Just (VInt n))
           OpNatFromInt =>
             case sp of
               [VInt n] => natValueMaybe n
@@ -988,7 +999,7 @@ primReduce defs sols fuel g sp =
           OpBitShr => intPrim2 sp (\a, n => VInt (bitShr a n))
           -- 文本日志隐藏原语：interp 不执行输出，按“关闭/空发射”归约，保持纯与静默。
           OpNone =>
-            case obsReduce g sp of
+            case obsReduce ln g sp of
               Just v => Just v
               Nothing => if g == logOnIntrinsicName then Just (VBool False) else if g == logEmitIntrinsicName then Just (VInt 0) else Nothing
       Nothing => Nothing
@@ -996,8 +1007,8 @@ primReduce defs sols fuel g sp =
 -- 可观测性原语在核心求值里的归约（永远静默：不写文件、不读时钟、不采样）。
 --
 -- `span` / `spanLab` 是高阶原语：把 thunk 应用到 0（关闭语义），保持「纯 + 不求值副作用」形态。
-obsReduce : String -> List Value -> Maybe Value
-obsReduce g sp =
+obsReduce : LangNames -> String -> List Value -> Maybe Value
+obsReduce ln g sp =
   if g == obsLevelIntrinsicName then
     Just (VInt 0)
   else if g == obsCounterIntrinsicName then
@@ -1010,11 +1021,11 @@ obsReduce g sp =
     Just (VInt 0)
   else if g == obsSpanIntrinsicName then
     case sp of
-      _ :: _ :: k :: _ => Just $ applyValue k $ VInt 0
+      _ :: _ :: k :: _ => Just $ applyValue ln k $ VInt 0
       _ => Just (VInt 0)
   else if g == obsSpanLabIntrinsicName then
     case sp of
-      _ :: _ :: _ :: k :: _ => Just $ applyValue k $ VInt 0
+      _ :: _ :: _ :: k :: _ => Just $ applyValue ln k $ VInt 0
       _ => Just (VInt 0)
   else
     Nothing
@@ -1114,7 +1125,9 @@ evalProjFuel fuel v c tele i fi =
 
 normalizeFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value
 normalizeFuel fuel defs sols evalFuel v =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     v
   else if evalFuel <= 0 then
     v
@@ -1122,7 +1135,7 @@ normalizeFuel fuel defs sols evalFuel v =
     case force defs sols evalFuel v of
       VNeutral n => normalizeNeutralFuel (fuel - 1) defs sols evalFuel n
       -- 构造子字段继续正规化；canonical Nat 的 `Succ` 在字段折成 `VNat` 后回到字面量。
-      VCon c args => evalConValue c (map (normalizeFuel (fuel - 1) defs sols evalFuel) args)
+      VCon c args => evalConValue ln c (map (normalizeFuel (fuel - 1) defs sols evalFuel) args)
       VApp f a => VApp (normalizeFuel (fuel - 1) defs sols evalFuel f) (normalizeFuel (fuel - 1) defs sols evalFuel a)
       VIf c th el => normalizeIfFuel (fuel - 1) defs sols evalFuel c th el
       VCase scrut alts => normalizeCaseFuel (fuel - 1) defs sols evalFuel scrut alts
@@ -1143,16 +1156,18 @@ normalizeFuel fuel defs sols evalFuel v =
 -- case——嵌套模式展开出来的内层匹配就是这种形态）；否则只正规化 scrutinee、保持卡住。
 normalizeCaseFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> List VCaseAlt -> Value
 normalizeCaseFuel fuel defs sols evalFuel scrut alts =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     VCase scrut alts
   else if evalFuel <= 0 then
     VCase scrut alts
   else
     case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) scrut of
-      VCon c args => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyCaseAlt c args alts)
+      VCon c args => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyCaseAlt ln c args alts)
       s2 =>
-        case natCtorOf (natView s2) of
-          Just (c, args) => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyCaseAltScrut s2 c args alts)
+        case natCtorOf ln (natView ln s2) of
+          Just (c, args) => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyCaseAltScrut ln s2 c args alts)
           Nothing => VCase s2 alts
 
 -- | R3：投影正规化：base 规约到构造子后取字段并继续正规化；否则保持卡住。
@@ -1172,18 +1187,22 @@ normalizeProjFuel fuel defs sols evalFuel v c tele i fi =
 
 normalizeRecUpdFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
 normalizeRecUpdFuel fuel defs sols evalFuel v c tele idxs clo =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     VRecUpd v c tele idxs clo
   else if evalFuel <= 0 then
     VRecUpd v c tele idxs clo
   else
     case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v of
-      VCon c2 args => if c2 == c then normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyClosureBinder clo args) else VRecUpd (VCon c2 args) c tele idxs clo
+      VCon c2 args => if c2 == c then normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyClosureBinder ln clo args) else VRecUpd (VCon c2 args) c tele idxs clo
       v2 => VRecUpd v2 c tele idxs clo
 
 normalizeNeutralFuel : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Value
 normalizeNeutralFuel fuel defs sols evalFuel n =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     VNeutral n
   else if evalFuel <= 0 then
     VNeutral n
@@ -1194,7 +1213,7 @@ normalizeNeutralFuel fuel defs sols evalFuel n =
         let
           sp2 = map (normalizeFuel (fuel - 1) defs sols evalFuel) sp
         in case defLookup g defs of
-          Just body => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applySpine (eval [] body) sp2)
+          Just body => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applySpine ln (eval ln [] body) sp2)
           Nothing =>
             case primReduce defs sols (evalFuel - 1) g sp2 of
               Just v2 => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v2
@@ -1202,13 +1221,15 @@ normalizeNeutralFuel fuel defs sols evalFuel n =
 
 normalizeIfFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Closure -> Closure -> Value
 normalizeIfFuel fuel defs sols evalFuel c th el =
-  if fuel <= 0 then
+  let
+    ln = solsLangOf sols
+  in if fuel <= 0 then
     VIf c th el
   else if evalFuel <= 0 then
     VIf c th el
   else
     case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) c of
-      VBool b => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (evalClosure (if b then th else el))
+      VBool b => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (evalClosure ln (if b then th else el))
       -- 条件卡住时只正规化条件，两支保持 thunk：未选中分支不被求值 / 正规化，
       -- 也不会为每个分支重新播种预算而放大工作量。
       other => VIf other th el
@@ -1223,48 +1244,48 @@ quoteFuelBound = 262144
 
 -- | 值 → 项。实参 rig 没有来源：应用脊与构造子实参一律 `RigOmega`，
 --   只用于 rig 不参与语义的展示 / 相等路径。需要保真 multiplicity 时用 `quoteWith`。
-export quote : Int -> Value -> Term
-quote = quoteWith noArgRigs
+export quote : LangNames -> Int -> Value -> Term
+quote ln = quoteWith ln noArgRigs
 
 -- | 带实参 rig 来源的 quote：应用脊 / 构造子实参的 multiplicity 由 `rigs` 给出。
 --   同一符号的实参序号就是签名 Pi 前缀的位置，所以「值 → 项」在 rig 上可逆。
-export quoteWith : ArgRigs -> Int -> Value -> Term
-quoteWith rigs depth v = quoteFuelWith rigs quoteFuelBound depth v
+export quoteWith : LangNames -> ArgRigs -> Int -> Value -> Term
+quoteWith ln rigs depth v = quoteFuelWith ln rigs quoteFuelBound depth v
 
-quoteFuelWith : ArgRigs -> Int -> Int -> Value -> Term
-quoteFuelWith rigs fuel depth v =
+quoteFuelWith : LangNames -> ArgRigs -> Int -> Int -> Value -> Term
+quoteFuelWith ln rigs fuel depth v =
   if fuel <= 0 then
     TType levelZero
   else
     case v of
       VType l => TType l
-      VPi name implicit rig row dom cod => TPi name implicit rig (quoteFuelWith rigs (fuel - 1) depth row) (quoteFuelWith rigs (fuel - 1) depth dom) $ quoteFuelWith rigs (fuel - 1) (depth + 1) $ applyClosure cod $ freshVar name depth
-      VLam name rig clo => TLam name rig (lamSlotEmpty LamValue) spanEmpty $ quoteFuelWith rigs (fuel - 1) (depth + 1) $ applyClosure clo $ freshVar name depth
-      VNeutral n => quoteNeutralFuelWith rigs (fuel - 1) depth n
-      VMeta m sp => applyTermSpine (TMeta m) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
-      VCon c args => TCon c (quoteArgValuesWith rigs (argRigsFor rigs c) (fuel - 1) depth args)
-      VApp f a => TApp (quoteFuelWith rigs (fuel - 1) depth f) (quoteFuelWith rigs (fuel - 1) depth a) RigOmega spanEmpty
-      VCase scrut alts => TCase (quoteFuelWith rigs (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuelWith rigs (fuel - 1) depth alt) alts)
-      VProj base c tele i fi => TProj (quoteFuelWith rigs (fuel - 1) depth base) c tele i fi
+      VPi name implicit rig row dom cod => TPi name implicit rig (quoteFuelWith ln rigs (fuel - 1) depth row) (quoteFuelWith ln rigs (fuel - 1) depth dom) $ quoteFuelWith ln rigs (fuel - 1) (depth + 1) $ applyClosure ln cod $ freshVar name depth
+      VLam name rig clo => TLam name rig (lamSlotEmpty LamValue) spanEmpty $ quoteFuelWith ln rigs (fuel - 1) (depth + 1) $ applyClosure ln clo $ freshVar name depth
+      VNeutral n => quoteNeutralFuelWith ln rigs (fuel - 1) depth n
+      VMeta m sp => applyTermSpine (TMeta m) (map (\a => quoteFuelWith ln rigs (fuel - 1) depth a) sp)
+      VCon c args => TCon c (quoteArgValuesWith ln rigs (argRigsFor rigs c) (fuel - 1) depth args)
+      VApp f a => TApp (quoteFuelWith ln rigs (fuel - 1) depth f) (quoteFuelWith ln rigs (fuel - 1) depth a) RigOmega spanEmpty
+      VCase scrut alts => TCase (quoteFuelWith ln rigs (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuelWith ln rigs (fuel - 1) depth alt) alts)
+      VProj base c tele i fi => TProj (quoteFuelWith ln rigs (fuel - 1) depth base) c tele i fi
       VRecUpd base c tele idxs clo =>
         let
           n = length tele
           argVals = argValsAt tele depth 0
-          body = quoteFuelWith rigs (fuel - 1) (depth + n) (applyClosureBinder clo argVals)
-        in TRecUpd (quoteFuelWith rigs (fuel - 1) depth base) c tele idxs body
-      VProjAt base offset fieldTy => TProjAt (quoteFuelWith rigs (fuel - 1) depth base) (quoteFuelWith rigs (fuel - 1) depth offset) fieldTy
+          body = quoteFuelWith ln rigs (fuel - 1) (depth + n) (applyClosureBinder ln clo argVals)
+        in TRecUpd (quoteFuelWith ln rigs (fuel - 1) depth base) c tele idxs body
+      VProjAt base offset fieldTy => TProjAt (quoteFuelWith ln rigs (fuel - 1) depth base) (quoteFuelWith ln rigs (fuel - 1) depth offset) fieldTy
       VInt n => TInt n
       VNat n => TNat n
       VStr s => TStr s
       VFloat x => TFloat (showFloatOf x)
       VBool b => TBool b
-      VIf c th el => TIf (quoteFuelWith rigs (fuel - 1) depth c) (quoteFuelWith rigs (fuel - 1) depth (evalClosure th)) $ quoteFuelWith rigs (fuel - 1) depth $ evalClosure el
+      VIf c th el => TIf (quoteFuelWith ln rigs (fuel - 1) depth c) (quoteFuelWith ln rigs (fuel - 1) depth (evalClosure ln th)) $ quoteFuelWith ln rigs (fuel - 1) depth $ evalClosure ln el
 
 -- 分支绑定子的 level 约定：第一个实参 level 最低（quote 后 index 最大）。
 
 
-quoteCaseAltFuelWith : ArgRigs -> Int -> Int -> VCaseAlt -> CaseAlt
-quoteCaseAltFuelWith rigs fuel depth alt0 =
+quoteCaseAltFuelWith : LangNames -> ArgRigs -> Int -> Int -> VCaseAlt -> CaseAlt
+quoteCaseAltFuelWith ln rigs fuel depth alt0 =
   if fuel <= 0 then
     CaseAlt "" [] (TType levelZero)
   else
@@ -1273,19 +1294,19 @@ quoteCaseAltFuelWith rigs fuel depth alt0 =
         let
           n = length binders
           argVals = argValsAt binders depth 0
-          body = quoteFuelWith rigs (fuel - 1) (depth + n) (applyClosureBinder clo argVals)
+          body = quoteFuelWith ln rigs (fuel - 1) (depth + n) (applyClosureBinder ln clo argVals)
         in CaseAlt name (bindersOfPairs binders) body
 
 
 -- | 构造子 / 全局应用脊的实参：第 i 个位置读签名 Pi 前缀的第 i 个 rig（缺省 `RigOmega`）。
-quoteArgValuesWith : ArgRigs -> List Rig -> Int -> Int -> List Value -> List (Term, Rig)
-quoteArgValuesWith rigs argRigs fuel depth vs =
+quoteArgValuesWith : LangNames -> ArgRigs -> List Rig -> Int -> Int -> List Value -> List (Term, Rig)
+quoteArgValuesWith ln rigs argRigs fuel depth vs =
   if fuel <= 0 then
     []
   else
     case vs of
       [] => []
-      a :: rest => (quoteFuelWith rigs (fuel - 1) depth a, rigHead argRigs) :: quoteArgValuesWith rigs (rigTail argRigs) (fuel - 1) depth rest
+      a :: rest => (quoteFuelWith ln rigs (fuel - 1) depth a, rigHead argRigs) :: quoteArgValuesWith ln rigs (rigTail argRigs) (fuel - 1) depth rest
 
 export argValsAt : List (String, Rig) -> Int -> Int -> List Value
 argValsAt [] depth i = []
@@ -1293,15 +1314,15 @@ argValsAt ((name, rig) :: rest) depth i = freshVar name (depth + i) :: argValsAt
 
 -- 逐个把实参喂给闭包：闭包 env 是分支外环境，实参按 arg0 先喂的顺序。
 -- 喂完后必须求值 body（`quote` / `conv` 都靠它拿到分支体）。
-export applyClosureBinder : Closure -> List Value -> Value
-applyClosureBinder (Closure env body) args = eval (append (reverse args) env) body
+export applyClosureBinder : LangNames -> Closure -> List Value -> Value
+applyClosureBinder ln (Closure env body) args = eval ln (append (reverse args) env) body
 
 export freshVar : String -> Int -> Value
 freshVar name level = VNeutral (NVar name level [])
 
 
-quoteNeutralFuelWith : ArgRigs -> Int -> Int -> Neutral -> Term
-quoteNeutralFuelWith rigs fuel depth n =
+quoteNeutralFuelWith : LangNames -> ArgRigs -> Int -> Int -> Neutral -> Term
+quoteNeutralFuelWith ln rigs fuel depth n =
   if fuel <= 0 then
     TType levelZero
   else
@@ -1314,9 +1335,9 @@ quoteNeutralFuelWith rigs fuel depth n =
               -- 作用域外的 level：`quote` 是纯函数，仍要落成一个项。保留 `-1` 作为
               -- 「越界」哨兵（`hasNegativeVar` 会拒绝它），但作用域判据不再依赖它。
               Nothing => 0 - 1
-        in applyTermSpineWith [] (TVar name idx (Span "" 0 0 0 0 0 0)) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
+        in applyTermSpineWith [] (TVar name idx (Span "" 0 0 0 0 0 0)) (map (\a => quoteFuelWith ln rigs (fuel - 1) depth a) sp)
       -- 全局应用脊：实参 rig 读调用方给的签名来源（构造子 / 实例 / 全局）。
-      NGlobal g sp => applyTermSpineWith (argRigsFor rigs g) (TGlobal g) (map (\a => quoteFuelWith rigs (fuel - 1) depth a) sp)
+      NGlobal g sp => applyTermSpineWith (argRigsFor rigs g) (TGlobal g) (map (\a => quoteFuelWith ln rigs (fuel - 1) depth a) sp)
 
 -- | `level` 在 quote 深度内时的 de Bruijn index；越界返回 `Nothing`（不在表示里
 --   伪装成本地 binder）。
@@ -1349,10 +1370,10 @@ rigTail (_r :: rest) = rest
 -- 解在**求解点**已保证作用域；按出现点深度 quote 后若出现负索引，说明它引用了当前项
 -- 作用域外的 binder（跨定义上下文），此时**不内联**、保留 `TMeta`，由调用方的安全阀拒绝
 -- 这份摘要（宁可回退全量，不静默错位）。
-quoteSolvedWith : ArgRigs -> Int -> Value -> Maybe Term
-quoteSolvedWith rigs depth v =
+quoteSolvedWith : LangNames -> ArgRigs -> Int -> Value -> Maybe Term
+quoteSolvedWith ln rigs depth v =
   let
-    q = quoteWith rigs depth v
+    q = quoteWith ln rigs depth v
   in if hasNegativeVar q then Nothing else Just q
 
 
@@ -1370,27 +1391,27 @@ showValueAt depth v =
     VType l => if levelToInt l == 0 then "Type" else "Type ${levelToInt l}"
     VNeutral n1 =>
       case n1 of
-        NGlobal g sp => if isNilList sp then g else showTerm (quote depth v)
-        NVar name _lvl sp => if isNilList sp then name else showTerm (quote depth v)
-    VMeta m sp => if isNilList sp then "?${m}" else showTerm (quote depth v)
+        NGlobal g sp => if isNilList sp then g else showTerm (quote fallbackLangNames depth v)
+        NVar name _lvl sp => if isNilList sp then name else showTerm (quote fallbackLangNames depth v)
+    VMeta m sp => if isNilList sp then "?${m}" else showTerm (quote fallbackLangNames depth v)
     -- canonical Nat 链显示成十进制（诊断/REPL 与产物 `main : Nat` 一致）。
     VCon c args =>
-      case natCtorInt c args of
+      case natCtorInt fallbackLangNames c args of
         Just n => strFromInt n
-        Nothing => showTerm (quote depth v)
+        Nothing => showTerm (quote fallbackLangNames depth v)
     VNat n => strFromInt n
-    VPi _ _ _ _ _ _ => showTerm (quote depth v)
-    VLam _ _ _ => showTerm (quote depth v)
-    VApp _ _ => showTerm (quote depth v)
-    VCase _ _ => showTerm (quote depth v)
-    VProj _ _ _ _ _ => showTerm (quote depth v)
-    VRecUpd _ _ _ _ _ => showTerm (quote depth v)
-    VProjAt _ _ _ => showTerm (quote depth v)
-    VInt _ => showTerm (quote depth v)
-    VStr _ => showTerm (quote depth v)
-    VBool _ => showTerm (quote depth v)
-    VIf _ _ _ => showTerm (quote depth v)
-    VFloat _ => showTerm (quote depth v)
+    VPi _ _ _ _ _ _ => showTerm (quote fallbackLangNames depth v)
+    VLam _ _ _ => showTerm (quote fallbackLangNames depth v)
+    VApp _ _ => showTerm (quote fallbackLangNames depth v)
+    VCase _ _ => showTerm (quote fallbackLangNames depth v)
+    VProj _ _ _ _ _ => showTerm (quote fallbackLangNames depth v)
+    VRecUpd _ _ _ _ _ => showTerm (quote fallbackLangNames depth v)
+    VProjAt _ _ _ => showTerm (quote fallbackLangNames depth v)
+    VInt _ => showTerm (quote fallbackLangNames depth v)
+    VStr _ => showTerm (quote fallbackLangNames depth v)
+    VBool _ => showTerm (quote fallbackLangNames depth v)
+    VIf _ _ _ => showTerm (quote fallbackLangNames depth v)
+    VFloat _ => showTerm (quote fallbackLangNames depth v)
 
 export showValue : Value -> String
 showValue v = showValueAt 0 v
@@ -1411,16 +1432,16 @@ normalize a1 a2 a3 a4 = normalizeFuel a3 a1 a2 a3 a4
 -- `TVar "b" (-1)` 这类越界索引；`lookupEnv` 对 `i <= 0` 取最内层变量 ⇒ 静默取错 binder）。
 -- 策略（`quoteSolvedWith`）与遍历（`Core.Term.substMetas*`）都不在这里重复实现。
 
-export substSolvedMetasAtTblWith : ArgRigs -> HashMap Int Value -> Int -> Term -> Term
-substSolvedMetasAtTblWith rigs sols depth t = substMetas (tblSolvedWith rigs sols) depth t
+export substSolvedMetasAtTblWith : LangNames -> ArgRigs -> HashMap Int Value -> Int -> Term -> Term
+substSolvedMetasAtTblWith ln rigs sols depth t = substMetas (tblSolvedWith ln rigs sols) depth t
 
 
-export substSolvedMetasAtTblFuelWith : ArgRigs -> Int -> HashMap Int Value -> Int -> Term -> Term
-substSolvedMetasAtTblFuelWith rigs fuel sols depth t =
-  substMetasFuel fuel (tblSolvedWith rigs sols) depth t
+export substSolvedMetasAtTblFuelWith : LangNames -> ArgRigs -> Int -> HashMap Int Value -> Int -> Term -> Term
+substSolvedMetasAtTblFuelWith ln rigs fuel sols depth t =
+  substMetasFuel fuel (tblSolvedWith ln rigs sols) depth t
 
-tblSolvedWith : ArgRigs -> HashMap Int Value -> Int -> Int -> Maybe Term
-tblSolvedWith rigs sols depth m =
+tblSolvedWith : LangNames -> ArgRigs -> HashMap Int Value -> Int -> Int -> Maybe Term
+tblSolvedWith ln rigs sols depth m =
   case HashMap.lookup m sols of
     Nothing => Nothing
-    Just v => quoteSolvedWith rigs depth v
+    Just v => quoteSolvedWith ln rigs depth v

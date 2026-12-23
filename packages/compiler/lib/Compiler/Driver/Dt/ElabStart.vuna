@@ -24,14 +24,15 @@ import Compiler.Frontend.Cst
 import Compiler.Loader.Load
 import Compiler.Driver.Cache
 import Compiler.Driver.Iface
+import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------
 -- 依赖接口 → 精化起始状态
 -- ---------------------------------------------------------------
 -- | 从依赖接口拼 `Ec` 与 globals 表。摘要里的擦除位残 meta 已在写侧冻结成负编号
 --   （`Driver/Cache.freezeCachedProgram`）⇒ fresh 编号从 0 起，不需要任何重编号。
-export depStartOf : List CachedProgram -> (Ec, List (String, Term))
-depStartOf progs =
+export depStartOfWith : LangNames -> List CachedProgram -> (Ec, List (String, Term))
+depStartOfWith ln progs =
   let
     datas = dedupDatas (concatMap cachedDatas progs)
     dataKeys =
@@ -39,14 +40,14 @@ depStartOf progs =
     defGlobals =
       filter
         (\p => memName (firstOf p) dataKeys == False)
-        (dedupGlobals $ append builtinGlobals $ concatMap cachedGlobals progs)
+        (dedupGlobals $ append (builtinGlobals ln) $ concatMap cachedGlobals progs)
     globals = append defGlobals (map (\d => (dtDataName d, dtDataKind d)) datas)
     opaqueNames = map opaqueBaseName (concatMap cachedOpaqueOf progs)
     bodies =
       filter
         (\p => not (memName (firstOf p) opaqueNames))
         (dedupDefBodies (concatMap cachedDefs progs))
-    ec0 = ecEmpty
+    ec0 = ecEmptyFor ln
     ec1 = addDatasEc ec0 datas
     ec2 = addInstsEc ec1 $ dedupInsts $ concatMap cachedInsts progs
     ec3 = addClassesEc ec2 $ dedupClasses $ concatMap cachedClasses progs

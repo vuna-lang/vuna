@@ -15,3 +15,11 @@
   `Base` 侧强制求值探测、旧 `try*` / `@vuna@prim_eff_hostStatus` 原语与 `rt_host_status` 槽，改为
   运行时原语直接返回结构化结果。验收：`scripts/gate.sh local`、stage2 == stage3 与 smoke / Fs、
   Process、Stdin 冒烟通过。
+- 移除 `Compiler.Common.LangItem.fallbackLangNames` / `legacyLangText` 与 `Core.Eval` 展示/旧名单回退：
+  Prelude 拆分并升级锚点后，`LangNames` 只从已加载公开模块的导出表解析，缺失契约项改为显式
+  编译期错误；诊断显示改走公开名映射不再依赖旧 canonical 文本。验收：全仓门禁通过且源码中
+  不再出现 `fallbackLangNames`。
+- 把 `Compiler.Common.Intrinsics.builtinEffectOf`、`Compiler.Ir.Evidence` 与
+  `Compiler.Target.Native.DirectEffect` 中写死的 Base 效应 canonical 名迁到 `LangItem` /
+  `LangNames`（Base 拆分成 `Base.Internal.*` 之前完成）。验收：编译器中不再出现手写
+  `Base.Effect.*` canonical 全名字面量。

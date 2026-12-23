@@ -31,6 +31,7 @@ import Compiler.Elab.Types
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------
 -- 索引合一（unifyIdx）
@@ -75,16 +76,16 @@ unifyIdx ec acc depth fuel a b =
     ErrC (tcMsg IndexFuel [])
   else
     let
-      a2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue acc defaultFuel a)
-      b2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue acc defaultFuel b)
+      a2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue (ecLangOf ec) acc defaultFuel a)
+      b2 = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue (ecLangOf ec) acc defaultFuel b)
     in case a2 of
       VNeutral (NVar an al []) =>
         case b2 of
-          VNeutral (NVar bn bl []) => if al == bl then OkC acc else if al < bl then if occursLevel occursFuel depth bl a2 then unifyErr else OkC ((::) (bl, a2) acc) else if occursLevel occursFuel depth al b2 then unifyErr else OkC ((::) (al, b2) acc)
-          _ => if occursLevel occursFuel depth al b2 then unifyErr else OkC ((::) (al, b2) acc)
+          VNeutral (NVar bn bl []) => if al == bl then OkC acc else if al < bl then if occursLevel (ecLangOf ec) occursFuel depth bl a2 then unifyErr else OkC ((::) (bl, a2) acc) else if occursLevel (ecLangOf ec) occursFuel depth al b2 then unifyErr else OkC ((::) (al, b2) acc)
+          _ => if occursLevel (ecLangOf ec) occursFuel depth al b2 then unifyErr else OkC ((::) (al, b2) acc)
       _ =>
         case b2 of
-          VNeutral (NVar bn bl []) => if occursLevel occursFuel depth bl a2 then unifyErr else OkC ((::) (bl, a2) acc)
+          VNeutral (NVar bn bl []) => if occursLevel (ecLangOf ec) occursFuel depth bl a2 then unifyErr else OkC ((::) (bl, a2) acc)
           _ => unifyIdxRigid ec acc depth (fuel - 1) a2 b2
 
 -- occurs check：精化成自己会导致无限链。
@@ -96,28 +97,28 @@ unifyIdx ec acc depth fuel a b =
 -- 扫描带 fuel：实例化闭包后递归不再沿值结构下降（SCT 无法证明终止），用递减 fuel 兜底。
 -- 耗尽按**保守方向**回答 `True`（当成「可能 occurs」）：漏报 occurs 会把量词变量解到
 -- 含它自己的值里，得到无穷链；误报只会让这一次索引合一失败（可诊断），不会造出坏类型。
-export occursLevel : Int -> Int -> Int -> Value -> Bool
-occursLevel fuel depth lvl v =
+export occursLevel : LangNames -> Int -> Int -> Int -> Value -> Bool
+occursLevel ln fuel depth lvl v =
   if fuel <= 0 then
     True
   else
     case v of
       VNeutral n =>
         case n of
-          NVar _name l sp => l == lvl || occursLevelList (fuel - 1) depth lvl sp
-          NGlobal _g sp => occursLevelList (fuel - 1) depth lvl sp
-      VPi _name _implicit _rig _row dom clo => occursLevel (fuel - 1) depth lvl dom || occursLevel (fuel - 1) depth lvl (applyClosure clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) [])
-      VLam _name _rig clo => occursLevel (fuel - 1) depth lvl $ applyClosure clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) []
-      VMeta _m sp => occursLevelList (fuel - 1) depth lvl sp
-      VCon _c args => occursLevelList (fuel - 1) depth lvl args
-      VApp f a => occursLevel (fuel - 1) depth lvl f || occursLevel (fuel - 1) depth lvl a
-      VCase scrut _alts => occursLevel (fuel - 1) depth lvl scrut
-      VProj base _c _tele _i _fi => occursLevel (fuel - 1) depth lvl base
+          NVar _name l sp => l == lvl || occursLevelList ln (fuel - 1) depth lvl sp
+          NGlobal _g sp => occursLevelList ln (fuel - 1) depth lvl sp
+      VPi _name _implicit _rig _row dom clo => occursLevel ln (fuel - 1) depth lvl dom || occursLevel ln (fuel - 1) depth lvl (applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) [])
+      VLam _name _rig clo => occursLevel ln (fuel - 1) depth lvl $ applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) []
+      VMeta _m sp => occursLevelList ln (fuel - 1) depth lvl sp
+      VCon _c args => occursLevelList ln (fuel - 1) depth lvl args
+      VApp f a => occursLevel ln (fuel - 1) depth lvl f || occursLevel ln (fuel - 1) depth lvl a
+      VCase scrut _alts => occursLevel ln (fuel - 1) depth lvl scrut
+      VProj base _c _tele _i _fi => occursLevel ln (fuel - 1) depth lvl base
       VRecUpd base _c tele _idxs clo =>
-        occursLevel (fuel - 1) depth lvl base
-          || occursLevel (fuel - 1) (depth + length tele) lvl (applyClosureBinder clo (argValsAt tele depth 0))
-      VProjAt base offset _fieldTy => occursLevel (fuel - 1) depth lvl base || occursLevel (fuel - 1) depth lvl offset
-      VIf c th el => occursLevel (fuel - 1) depth lvl c || occursLevel (fuel - 1) depth lvl (evalClosure th) || occursLevel (fuel - 1) depth lvl (evalClosure el)
+        occursLevel ln (fuel - 1) depth lvl base
+          || occursLevel ln (fuel - 1) (depth + length tele) lvl (applyClosureBinder ln clo (argValsAt tele depth 0))
+      VProjAt base offset _fieldTy => occursLevel ln (fuel - 1) depth lvl base || occursLevel ln (fuel - 1) depth lvl offset
+      VIf c th el => occursLevel ln (fuel - 1) depth lvl c || occursLevel ln (fuel - 1) depth lvl (evalClosure ln th) || occursLevel ln (fuel - 1) depth lvl (evalClosure ln el)
       VType _l => False
       VInt _n => False
       VNat _n => False
@@ -131,10 +132,10 @@ occursLevel fuel depth lvl v =
 occursFreshLevel : Int -> Int -> Int
 occursFreshLevel depth lvl = if depth == lvl then lvl + 1 else depth
 
-export occursLevelList : Int -> Int -> Int -> List Value -> Bool
-occursLevelList fuel depth lvl [] = False
-occursLevelList fuel depth lvl (v :: rest) =
-  occursLevel (fuel - 1) depth lvl v || occursLevelList (fuel - 1) depth lvl rest
+export occursLevelList : LangNames -> Int -> Int -> Int -> List Value -> Bool
+occursLevelList ln fuel depth lvl [] = False
+occursLevelList ln fuel depth lvl (v :: rest) =
+  occursLevel ln (fuel - 1) depth lvl v || occursLevelList ln (fuel - 1) depth lvl rest
 
 -- occurs 扫描的 fuel 余量：值可能很大（Nat 字面量索引展开成链），给足上限；真正的递归
 -- 深度由值的大小决定，不会到满额。
@@ -167,7 +168,7 @@ unifyNatLiteral ec acc depth fuel n other =
 
 unifyNatView : Ec -> List (Int, Value) -> Int -> Int -> Int -> Value -> Check (List (Int, Value))
 unifyNatView ec acc depth fuel n other =
-  case natView other of
+  case natView (ecLangOf ec) other of
     NatZero => if n == 0 then OkC acc else unifyErr
     NatSucc v => if n <= 0 then unifyErr else unifyIdx ec acc depth (fuel - 1) (VNat (n - 1)) v
     NatStuck => unifyIdxConv ec acc depth (VNat n) other
@@ -278,7 +279,7 @@ branchIsReachable _ = False
 -- 索引合一成功之后的判定：上下文空族（与覆盖率完全同一实现）。
 export branchAfterUnify : Ec -> Ctx -> List (Int, Value) -> BranchVerdict
 branchAfterUnify ec branchCtx refs =
-  if ctxHasEmptyBinder ec (ctxRefine branchCtx refs) then BranchImpossibleEmptyCtx else BranchOk
+  if ctxHasEmptyBinder ec (ctxRefine (ecLangOf ec) branchCtx refs) then BranchImpossibleEmptyCtx else BranchOk
 
 -- 覆盖率用它模拟一个**未写出**的构造子分支：绑哑通配（只借绑定与求值），不合成分支体。
 -- 绑定失败 / 残参是内部口径不一致（`wildArgs` 与 `ctorExplicitArity` 同源），报 ICE；
@@ -286,7 +287,7 @@ branchAfterUnify ec branchCtx refs =
 export branchVerdict : Ctx -> Ec -> List Value -> DtCtor -> Check BranchVerdict
 branchVerdict ctx ec idxs ctor =
   Compiler.Common.Check.bind
-    (bindCtorTele (dtCtorName ctor) (ctorExplicitNames (dtCtorType ctor)) ctx (dtCtorType ctor) $ wildArgs $ ctorExplicitArity $ dtCtorType ctor)
+    (bindCtorTele (ecLangOf ec) (dtCtorName ctor) (ctorExplicitNames (dtCtorType ctor)) ctx (dtCtorType ctor) $ wildArgs $ ctorExplicitArity $ dtCtorType ctor)
     (
       \p =>
         case p of
@@ -294,7 +295,7 @@ branchVerdict ctx ec idxs ctor =
             if nonEmpty leftover then
               icInternal "case coverage: constructor telescope arity mismatch"
             else
-              case unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn branchCtx ctor) (map (\v => refineValue [] defaultFuel v) idxs) of
+              case unifyIdxListDefault ec [] (ctxDepth branchCtx) (ctorResultValsIn (ecLangOf ec) branchCtx ctor) (map (\v => refineValue (ecLangOf ec) [] defaultFuel v) idxs) of
                 ErrC e => if e.diagCode == tcCode IndexFuel then OkC BranchOk else OkC BranchImpossibleIndex
                 OkC refs => OkC (branchAfterUnify ec branchCtx refs)
     )
@@ -320,9 +321,9 @@ firstColumnEnv (Succ fuel2) ec ctx ty =
     VPi name implicit _rig _row dom clo =>
       if implicit then
         let
-          ctx2 = ctxBindValue name dom ctx
+          ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
           v = VNeutral (NVar name (ctxDepth ctx) [])
-        in firstColumnEnv fuel2 ec ctx2 (applyClosure clo v)
+        in firstColumnEnv fuel2 ec ctx2 (applyClosure (ecLangOf ec) clo v)
       else
         Just (ctx, dom)
     _ => Nothing
@@ -337,7 +338,7 @@ firstColumnIsNat ec ctx ty =
     Nothing => False
     Just (_, colTy) =>
       case forceVal ec colTy of
-        VNeutral (NGlobal g []) => g == natTypeName
+        VNeutral (NGlobal g []) => g == natTypeName (ecLangOf ec)
         _ => False
 
 export firstColumnCover : Ec -> Ctx -> Value -> Check (Maybe (List (String, Int), List String))
@@ -382,7 +383,7 @@ reachableSplitOf ec depth ty =
 -- | 单个构造子的结果索引是否与给定索引合一（本地试算，不提交）。
 ctorReachable : Ec -> DtCtor -> List Value -> Int -> Bool
 ctorReachable ec ctor idxs depth =
-  case unifyIdxListDefault ec [] depth (ctorResultVals ctor depth) idxs of
+  case unifyIdxListDefault ec [] depth (ctorResultVals (ecLangOf ec) ctor depth) idxs of
     OkC _ => True
     ErrC _ => False
 
@@ -402,7 +403,7 @@ ctxHasEmptyBinder ec ctx = ctxHasEmptyBinderAt ec ctx 0 ctx.ctxItems
 export ctxHasEmptyBinderAt : Ec -> Ctx -> Int -> List (String, Term) -> Bool
 ctxHasEmptyBinderAt ec ctx idx [] = False
 ctxHasEmptyBinderAt ec ctx idx ((name, ty) :: rest) =
-  isEmptyFamilyValue ec (ctxDepth ctx) (varTypeValue ctx idx ty)
+  isEmptyFamilyValue ec (ctxDepth ctx) (varTypeValue (ecLangOf ec) ctx idx ty)
     || ctxHasEmptyBinderAt ec ctx (idx + 1) rest
 
 -- 值是不是「空归纳族」：族已知，且**每个**构造子的结果索引都与这些索引合一失败
@@ -445,7 +446,7 @@ allCtorsUnsatisfiable ec dd idxs depth = allCtorsUnsatisfiableGo ec (dtDataCtors
 export allCtorsUnsatisfiableGo : Ec -> List DtCtor -> List Value -> Int -> Bool
 allCtorsUnsatisfiableGo ec [] idxs depth = True
 allCtorsUnsatisfiableGo ec (ctor :: rest) idxs depth =
-  case unifyIdxListDefault ec [] depth (ctorResultVals ctor depth) idxs of
+  case unifyIdxListDefault ec [] depth (ctorResultVals (ecLangOf ec) ctor depth) idxs of
     OkC _refs => False
     ErrC _e => allCtorsUnsatisfiableGo ec rest idxs depth
 
@@ -455,28 +456,28 @@ allCtorsUnsatisfiableGo ec (ctor :: rest) idxs depth =
 -- 这条路径只服务**规范形** case（每个构造子一个分支、子模式全是变量/通配）。
 -- 嵌套模式在 `checkCase` 里先降级成模式矩阵（`Elab.Match.multiToCaseExpr`），因此这里
 -- 遇到非变量子模式只可能是内部错误，报 `NestedPatterns`。
-export bindCtorTele : String -> List String -> Ctx -> Term -> List Pat -> Check (Ctx, List Binder, List Pat)
-bindCtorTele cname fields ctx ty subpats = bindCtorGo cname fields ctx ty subpats []
+export bindCtorTele : LangNames -> String -> List String -> Ctx -> Term -> List Pat -> Check (Ctx, List Binder, List Pat)
+bindCtorTele ln cname fields ctx ty subpats = bindCtorGo ln cname fields ctx ty subpats []
 
-bindCtorGo : String -> List String -> Ctx -> Term -> List Pat -> List Binder -> Check (Ctx, List Binder, List Pat)
-bindCtorGo cname fields ctx ty subpats acc =
+bindCtorGo : LangNames -> String -> List String -> Ctx -> Term -> List Pat -> List Binder -> Check (Ctx, List Binder, List Pat)
+bindCtorGo ln cname fields ctx ty subpats acc =
   case ty of
     TPi name implicit rig _row dom cod =>
       let
-        domVal = eval (ctxEnv CtxEnvDeclared ctx) dom
+        domVal = eval ln (ctxEnv CtxEnvDeclared ctx) dom
       in if implicit then
         let
           -- 隐式族参数只服务类型层，用带前缀的新名字绑定，避免和用户模式变量同名造成遮蔽。
           famName = "${name}#fam"
-          ctx2 = ctxBindValue famName domVal ctx
-        in bindCtorGo cname fields ctx2 cod subpats (binderOfPair (famName, Rig0) :: acc)
+          ctx2 = ctxBindValue ln famName domVal ctx
+        in bindCtorGo ln cname fields ctx2 cod subpats (binderOfPair (famName, Rig0) :: acc)
       else
         case subpats of
           [] => ErrC (tcMsg (CaseBranchTooFewArgs "" "") [cname, String.join ", " fields])
           p :: rest =>
             case p of
-              PVar pname psp => bindCtorField cname (drop 1 fields) ctx rig domVal cod pname (spanAtName pname (nodeRefSpan psp)) rest acc
-              PWild psp => bindCtorField cname (drop 1 fields) ctx rig domVal cod "_" (nodeRefSpan psp) rest acc
+              PVar pname psp => bindCtorField ln cname (drop 1 fields) ctx rig domVal cod pname (spanAtName pname (nodeRefSpan psp)) rest acc
+              PWild psp => bindCtorField ln cname (drop 1 fields) ctx rig domVal cod "_" (nodeRefSpan psp) rest acc
               PAs _ _ _ => tcErr0 (patSpan p) NestedPatterns
               PCon _ _ _ => tcErr0 (patSpan p) NestedPatterns
               PInt _ _ => tcErr0 (patSpan p) NestedPatterns
@@ -490,11 +491,11 @@ ctorExplicitNames (TPi name implicit _ _ _ cod) =
   if implicit then ctorExplicitNames cod else (::) name (ctorExplicitNames cod)
 ctorExplicitNames _ = []
 
-bindCtorField : String -> List String -> Ctx -> Rig -> Value -> Term -> String -> Span -> List Pat -> List Binder -> Check (Ctx, List Binder, List Pat)
-bindCtorField cname fields ctx rig domVal cod binderName binderSp rest acc =
+bindCtorField : LangNames -> String -> List String -> Ctx -> Rig -> Value -> Term -> String -> Span -> List Pat -> List Binder -> Check (Ctx, List Binder, List Pat)
+bindCtorField ln cname fields ctx rig domVal cod binderName binderSp rest acc =
   let
-    ctx2 = ctxBindValue binderName domVal ctx
-  in bindCtorGo cname fields ctx2 cod rest (Binder binderName rig binderSp :: acc)
+    ctx2 = ctxBindValue ln binderName domVal ctx
+  in bindCtorGo ln cname fields ctx2 cod rest (Binder binderName rig binderSp :: acc)
 
 -- 构造子结果索引的新鲜实例（可达性分析 / 分支合一用）。
 freshTeleVals : List (String, Rig) -> Int -> Int -> List Value
@@ -502,18 +503,18 @@ freshTeleVals [] base i = []
 freshTeleVals ((name, erased) :: rest) base i =
   VNeutral (NVar name (base + i) []) :: freshTeleVals rest base (i + 1)
 
-export ctorResultVals : DtCtor -> Int -> List Value
-ctorResultVals c base =
+export ctorResultVals : LangNames -> DtCtor -> Int -> List Value
+ctorResultVals ln c base =
   let
     tele = dtCtorTelescope c
     env = reverse (freshTeleVals tele base 0)
-  in map (\t => eval env t) (ctorResultTerms c)
+  in map (\t => eval ln env t) (ctorResultTerms c)
 
 -- 分支里的结果索引：用分支上下文（含已绑定的构造子字段）求值。
 -- 于是 `Cons b m y ys` 的结果索引 `Vec (Succ m) b` 里出现的就是这些真实 binder，
 -- 合一 `b ↦ a`、`Succ m ↦ n` 后分支体的类型自动被精化。
-export ctorResultValsIn : Ctx -> DtCtor -> List Value
-ctorResultValsIn ctx c = map (\t => evalCtx ctx t) (ctorResultTerms c)
+export ctorResultValsIn : LangNames -> Ctx -> DtCtor -> List Value
+ctorResultValsIn ln ctx c = map (\t => evalCtx ln ctx t) (ctorResultTerms c)
 
 export ctorResultTerms : DtCtor -> List Term
 ctorResultTerms c =
@@ -543,7 +544,7 @@ teleValsFrom low k =
 -- 不会到这里。
 export reflectScrutinee : Ec -> Int -> List (Int, Value) -> Value -> Value -> Check (List (Int, Value))
 reflectScrutinee ec depth refs ctorVal scrutVal =
-  case force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue refs defaultFuel scrutVal) of
+  case force (ecDefTbl ec) (ecSolsP ec) defaultFuel (refineValue (ecLangOf ec) refs defaultFuel scrutVal) of
     VNeutral n =>
       case n of
         NVar name lvl [] => unifyIdx ec refs depth defaultFuel (VNeutral n) ctorVal

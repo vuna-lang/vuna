@@ -1,13 +1,13 @@
 -- | 编译器已知的 source-level 身份（类型 / 构造子 / class / 方法 / 效应入口）。
 --
--- 这是这些名字的**唯一文本来源**：消费方用 `langItemText` / `findLangItem`，
--- 不再各自手写 canonical 字符串。名字文本只在这里出现一次。
+-- 这些身份不按 canonical 模块路径硬编码：compiler 只在公开模块的导出表里按公开名
+-- 找到定义，再用它的 canonical target。模块拆分/重导出不改变这里的解析结果。
 
 import Base
 import Base.Container.HashMap
 import Base.Class.Enumerate
 
--- | 编译器已知的 source-level 身份。
+-- | 编译器识别的库级契约项。
 export data LangItem(..) : Type where
   LiArrayTypeName : LangItem
   LiLinFunTypeName : LangItem
@@ -75,73 +75,427 @@ export data LangItem(..) : Type where
   LiNumPlusName : LangItem
   LiNumMinusName : LangItem
   LiDispatchIdIntrinsicName : LangItem
+  LiFloatRenderName : LangItem
+  LiFloatSqrtName : LangItem
+  LiFloatAbsName : LangItem
+  LiFloatIntToFloatName : LangItem
+  LiHashableClassName : LangItem
+  LiEnumerateClassName : LangItem
+  LiMaybeJustCtor : LangItem
+  LiMaybeNothingCtor : LangItem
+  LiMonadBindName : LangItem
 deriving (Enumerate)
 
--- | 身份的 canonical 文本（唯一来源）。
-export langItemText : LangItem -> String
-langItemText LiArrayTypeName = "Prelude.Array"
-langItemText LiLinFunTypeName = "Prelude.LinFun"
-langItemText LiUnitTypeName = "Prelude.Unit"
-langItemText LiUnitCtorName = "Prelude.Unit.MkUnit"
-langItemText LiVecTypeName = "Prelude.Vec"
-langItemText LiVecGetName = "Base.Data.Vec.get"
-langItemText LiVecFlatMarkerName = "Prelude._VecFlatMarker"
-langItemText LiActionPerformEffectName = "Base.Effect.Kernel.performEffect"
-langItemText LiActionPerformEffectTaggedName = "Base.Effect.Kernel.performEffectTagged"
-langItemText LiActionHandleEffectName = "Base.Effect.Kernel.handleEffect"
-langItemText LiActionHandleEffectTaggedName = "Base.Effect.Kernel.handleEffectTagged"
-langItemText LiActionHandleEffectRawName = "Base.Effect.Kernel.handleEffectRaw"
-langItemText LiActionTaggedName = "Base.Effect.Kernel.EffTagged"
-langItemText LiActionSigFnName = "Base.Effect.Kernel.sigFn"
-langItemText LiActionMainRunName = "Prelude.runMain"
-langItemText LiAssertIntrinsicName = "assert"
-langItemText LiTodoIntrinsicName = "todo"
-langItemText LiActionRowFamilyName = "Prelude.Row"
-langItemText LiActionRowNilCtor = "Prelude.Row.Nil"
-langItemText LiActionRowConsCtor = "Prelude.Row.::"
-langItemText LiActionRowRestrictName = "Prelude.rowRestrict"
-langItemText LiActionRowExtendName = "Prelude.rowExtend"
-langItemText LiActionLabelName = "Prelude.EffLabel"
-langItemText LiActionHostOpName = "Prelude.HostOp"
-langItemText LiFieldTypeName = "Prelude.Field"
-langItemText LiStructTypeName = "Prelude.Struct"
-langItemText LiSigmaTypeName = "Prelude.Sigma"
-langItemText LiSigmaCtorName = "Prelude.Sigma.MkSigma"
-langItemText LiSigmaFstName = "Prelude.fst"
-langItemText LiSigmaSndName = "Prelude.snd"
-langItemText LiMutOpName = "Base.Effect.MutOp.MutOp"
-langItemText LiIntTypeName = "Prelude.Int"
-langItemText LiStrTypeName = "Prelude.String"
-langItemText LiFloatTypeName = "Prelude.Float"
-langItemText LiBoolTypeName = "Prelude.Bool"
-langItemText LiBoolTrueCtor = "Prelude.Bool.True"
-langItemText LiBoolFalseCtor = "Prelude.Bool.False"
-langItemText LiNatTypeName = "Prelude.Nat"
-langItemText LiNatZeroCtor = "Prelude.Nat.Zero"
-langItemText LiNatSuccCtor = "Prelude.Nat.Succ"
-langItemText LiFinTypeName = "Prelude.Fin"
-langItemText LiFinZeroCtor = "Prelude.Fin.FZero"
-langItemText LiFinSuccCtor = "Prelude.Fin.FSucc"
-langItemText LiFinToNatName = "Prelude.finToNat"
-langItemText LiFinOfNatSuccName = "Base.Data.Vec.finOfNatSucc"
-langItemText LiListFamilyName = "Prelude.List"
-langItemText LiListNilCtor = "Prelude.List.Nil"
-langItemText LiListConsCtor = "Prelude.List.::"
-langItemText LiInterpTypeName = "Prelude.Interp"
-langItemText LiInterpMethodName = "Prelude.interp"
-langItemText LiFromStringTypeName = "Prelude.FromString"
-langItemText LiFromStringMethodName = "Prelude.fromString"
-langItemText LiFromIntTypeName = "Prelude.FromInt"
-langItemText LiFromIntMethodName = "Prelude.fromInt"
-langItemText LiFromFloatTypeName = "Prelude.FromFloat"
-langItemText LiFromFloatMethodName = "Prelude.fromFloat"
-langItemText LiOrderingTypeName = "Prelude.Ordering"
-langItemText LiEqClassName = "Prelude.Eq"
-langItemText LiOrdClassName = "Prelude.Ord"
-langItemText LiNumClassName = "Prelude.Num"
-langItemText LiShowClassName = "Prelude.Show"
-langItemText LiNumAddName = "Prelude.add"
-langItemText LiNumSubName = "Prelude.sub"
-langItemText LiNumPlusName = "Prelude.+"
-langItemText LiNumMinusName = "Prelude.-"
-langItemText LiDispatchIdIntrinsicName = "effectId"
+-- | 契约项在公开导出表里的查询方式。
+export data ContractKind(..) : Type where
+  -- | 类型 / class / data 类型名。
+  CkType : ContractKind
+  -- | 顶层值 / axiom / 方法别名。
+  CkVal : ContractKind
+  -- | 类型构造子 / class 方法（必须挂在 parent 类型下）。
+  CkCtor : ContractKind
+  -- | 合成/内在名，不查导出表。
+  CkFixed : ContractKind
+
+-- | 一项的公开契约：在 `csModule` 的导出表里找 `csName`（member 先按 `csParent`
+-- 找到父类型 target，再按 parent 匹配）。
+export record ContractSpec(..) where
+  csModule : String
+  csParent : String
+  csName : String
+  csKind : ContractKind
+
+-- | 契约描述（唯一清单，按 LangItem 穷尽匹配）。
+export contractSpec : LangItem -> ContractSpec
+contractSpec LiArrayTypeName = ContractSpec "Prelude" "" "Array" CkType
+contractSpec LiLinFunTypeName = ContractSpec "Prelude" "" "LinFun" CkType
+contractSpec LiUnitTypeName = ContractSpec "Prelude" "" "Unit" CkType
+contractSpec LiUnitCtorName = ContractSpec "Prelude" "Unit" "MkUnit" CkCtor
+contractSpec LiVecTypeName = ContractSpec "Prelude" "" "Vec" CkType
+contractSpec LiVecGetName = ContractSpec "Base.Data.Vec" "" "get" CkVal
+contractSpec LiVecFlatMarkerName = ContractSpec "Prelude" "" "_VecFlatMarker" CkType
+contractSpec LiActionPerformEffectName = ContractSpec "Base.Effect.Kernel" "" "performEffect" CkVal
+contractSpec LiActionPerformEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "performEffectTagged" CkVal
+contractSpec LiActionHandleEffectName = ContractSpec "Base.Effect.Kernel" "" "handleEffect" CkVal
+contractSpec LiActionHandleEffectTaggedName = ContractSpec "Base.Effect.Kernel" "" "handleEffectTagged" CkVal
+contractSpec LiActionHandleEffectRawName = ContractSpec "Base.Effect.Kernel" "" "handleEffectRaw" CkVal
+contractSpec LiActionTaggedName = ContractSpec "Base.Effect.Kernel" "" "EffTagged" CkType
+contractSpec LiActionSigFnName = ContractSpec "Base.Effect.Kernel" "" "sigFn" CkVal
+contractSpec LiActionMainRunName = ContractSpec "" "" "Prelude.runMain" CkFixed
+contractSpec LiAssertIntrinsicName = ContractSpec "" "" "assert" CkFixed
+contractSpec LiTodoIntrinsicName = ContractSpec "" "" "todo" CkFixed
+contractSpec LiActionRowFamilyName = ContractSpec "Prelude" "" "Row" CkType
+contractSpec LiActionRowNilCtor = ContractSpec "Prelude" "Row" "Nil" CkCtor
+contractSpec LiActionRowConsCtor = ContractSpec "Prelude" "Row" "::" CkCtor
+contractSpec LiActionRowRestrictName = ContractSpec "Prelude" "" "rowRestrict" CkVal
+contractSpec LiActionRowExtendName = ContractSpec "Prelude" "" "rowExtend" CkVal
+contractSpec LiActionLabelName = ContractSpec "Prelude" "" "EffLabel" CkType
+contractSpec LiActionHostOpName = ContractSpec "Prelude" "" "HostOp" CkType
+contractSpec LiFieldTypeName = ContractSpec "Prelude" "" "Field" CkType
+contractSpec LiStructTypeName = ContractSpec "Prelude" "" "Struct" CkType
+contractSpec LiSigmaTypeName = ContractSpec "Prelude" "" "Sigma" CkType
+contractSpec LiSigmaCtorName = ContractSpec "Prelude" "Sigma" "MkSigma" CkCtor
+contractSpec LiSigmaFstName = ContractSpec "Prelude" "" "fst" CkVal
+contractSpec LiSigmaSndName = ContractSpec "Prelude" "" "snd" CkVal
+contractSpec LiMutOpName = ContractSpec "Base.Effect.MutOp" "" "MutOp" CkType
+contractSpec LiIntTypeName = ContractSpec "Prelude" "" "Int" CkType
+contractSpec LiStrTypeName = ContractSpec "Prelude" "" "String" CkType
+contractSpec LiFloatTypeName = ContractSpec "Prelude" "" "Float" CkType
+contractSpec LiBoolTypeName = ContractSpec "Prelude" "" "Bool" CkType
+contractSpec LiBoolTrueCtor = ContractSpec "Prelude" "Bool" "True" CkCtor
+contractSpec LiBoolFalseCtor = ContractSpec "Prelude" "Bool" "False" CkCtor
+contractSpec LiNatTypeName = ContractSpec "Prelude" "" "Nat" CkType
+contractSpec LiNatZeroCtor = ContractSpec "Prelude" "Nat" "Zero" CkCtor
+contractSpec LiNatSuccCtor = ContractSpec "Prelude" "Nat" "Succ" CkCtor
+contractSpec LiFinTypeName = ContractSpec "Prelude" "" "Fin" CkType
+contractSpec LiFinZeroCtor = ContractSpec "Prelude" "Fin" "FZero" CkCtor
+contractSpec LiFinSuccCtor = ContractSpec "Prelude" "Fin" "FSucc" CkCtor
+contractSpec LiFinToNatName = ContractSpec "Prelude" "" "finToNat" CkVal
+contractSpec LiFinOfNatSuccName = ContractSpec "Base.Data.Vec" "" "finOfNatSucc" CkVal
+contractSpec LiListFamilyName = ContractSpec "Prelude" "" "List" CkType
+contractSpec LiListNilCtor = ContractSpec "Prelude" "List" "Nil" CkCtor
+contractSpec LiListConsCtor = ContractSpec "Prelude" "List" "::" CkCtor
+contractSpec LiInterpTypeName = ContractSpec "Prelude" "" "Interp" CkType
+contractSpec LiInterpMethodName = ContractSpec "Prelude" "Interp" "interp" CkCtor
+contractSpec LiFromStringTypeName = ContractSpec "Prelude" "" "FromString" CkType
+contractSpec LiFromStringMethodName = ContractSpec "Prelude" "FromString" "fromString" CkCtor
+contractSpec LiFromIntTypeName = ContractSpec "Prelude" "" "FromInt" CkType
+contractSpec LiFromIntMethodName = ContractSpec "Prelude" "FromInt" "fromInt" CkCtor
+contractSpec LiFromFloatTypeName = ContractSpec "Prelude" "" "FromFloat" CkType
+contractSpec LiFromFloatMethodName = ContractSpec "Prelude" "FromFloat" "fromFloat" CkCtor
+contractSpec LiOrderingTypeName = ContractSpec "Prelude" "" "Ordering" CkType
+contractSpec LiEqClassName = ContractSpec "Prelude" "" "Eq" CkType
+contractSpec LiOrdClassName = ContractSpec "Prelude" "" "Ord" CkType
+contractSpec LiNumClassName = ContractSpec "Prelude" "" "Num" CkType
+contractSpec LiShowClassName = ContractSpec "Prelude" "" "Show" CkType
+contractSpec LiNumAddName = ContractSpec "Prelude" "Num" "add" CkVal
+contractSpec LiNumSubName = ContractSpec "Prelude" "Num" "sub" CkVal
+contractSpec LiNumPlusName = ContractSpec "Prelude" "Num" "+" CkCtor
+contractSpec LiNumMinusName = ContractSpec "Prelude" "Num" "-" CkCtor
+contractSpec LiDispatchIdIntrinsicName = ContractSpec "" "" "effectId" CkFixed
+contractSpec LiFloatRenderName = ContractSpec "Base.Data.Float" "" "floatRender" CkVal
+contractSpec LiFloatSqrtName = ContractSpec "Base.Data.Float" "" "sqrt" CkVal
+contractSpec LiFloatAbsName = ContractSpec "Base.Data.Float" "" "abs" CkVal
+contractSpec LiFloatIntToFloatName = ContractSpec "Base.Data.Float" "" "intToFloat" CkVal
+contractSpec LiHashableClassName = ContractSpec "Base.Class.Hashable" "" "Hashable" CkType
+contractSpec LiEnumerateClassName = ContractSpec "Base.Class.Enumerate" "" "Enumerate" CkType
+contractSpec LiMaybeJustCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Just" CkCtor
+contractSpec LiMaybeNothingCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Nothing" CkCtor
+contractSpec LiMonadBindName = ContractSpec "Prelude" "Monad" ">>=" CkCtor
+
+-- | 旧单文件库时代的 canonical 文本：仅在公开模块/项缺失时作回退（过渡期），
+-- 公开模块存在且导出项存在时绝不使用它。
+export legacyLangText : LangItem -> String
+legacyLangText LiArrayTypeName = "Prelude.Array"
+legacyLangText LiLinFunTypeName = "Prelude.LinFun"
+legacyLangText LiUnitTypeName = "Prelude.Unit"
+legacyLangText LiUnitCtorName = "Prelude.Unit.MkUnit"
+legacyLangText LiVecTypeName = "Prelude.Vec"
+legacyLangText LiVecGetName = "Base.Data.Vec.get"
+legacyLangText LiVecFlatMarkerName = "Prelude._VecFlatMarker"
+legacyLangText LiActionPerformEffectName = "Base.Effect.Kernel.performEffect"
+legacyLangText LiActionPerformEffectTaggedName = "Base.Effect.Kernel.performEffectTagged"
+legacyLangText LiActionHandleEffectName = "Base.Effect.Kernel.handleEffect"
+legacyLangText LiActionHandleEffectTaggedName = "Base.Effect.Kernel.handleEffectTagged"
+legacyLangText LiActionHandleEffectRawName = "Base.Effect.Kernel.handleEffectRaw"
+legacyLangText LiActionTaggedName = "Base.Effect.Kernel.EffTagged"
+legacyLangText LiActionSigFnName = "Base.Effect.Kernel.sigFn"
+legacyLangText LiActionMainRunName = "Prelude.runMain"
+legacyLangText LiAssertIntrinsicName = "assert"
+legacyLangText LiTodoIntrinsicName = "todo"
+legacyLangText LiActionRowFamilyName = "Prelude.Row"
+legacyLangText LiActionRowNilCtor = "Prelude.Row.Nil"
+legacyLangText LiActionRowConsCtor = "Prelude.Row.::"
+legacyLangText LiActionRowRestrictName = "Prelude.rowRestrict"
+legacyLangText LiActionRowExtendName = "Prelude.rowExtend"
+legacyLangText LiActionLabelName = "Prelude.EffLabel"
+legacyLangText LiActionHostOpName = "Prelude.HostOp"
+legacyLangText LiFieldTypeName = "Prelude.Field"
+legacyLangText LiStructTypeName = "Prelude.Struct"
+legacyLangText LiSigmaTypeName = "Prelude.Sigma"
+legacyLangText LiSigmaCtorName = "Prelude.Sigma.MkSigma"
+legacyLangText LiSigmaFstName = "Prelude.fst"
+legacyLangText LiSigmaSndName = "Prelude.snd"
+legacyLangText LiMutOpName = "Base.Effect.MutOp.MutOp"
+legacyLangText LiIntTypeName = "Prelude.Int"
+legacyLangText LiStrTypeName = "Prelude.String"
+legacyLangText LiFloatTypeName = "Prelude.Float"
+legacyLangText LiBoolTypeName = "Prelude.Bool"
+legacyLangText LiBoolTrueCtor = "Prelude.Bool.True"
+legacyLangText LiBoolFalseCtor = "Prelude.Bool.False"
+legacyLangText LiNatTypeName = "Prelude.Nat"
+legacyLangText LiNatZeroCtor = "Prelude.Nat.Zero"
+legacyLangText LiNatSuccCtor = "Prelude.Nat.Succ"
+legacyLangText LiFinTypeName = "Prelude.Fin"
+legacyLangText LiFinZeroCtor = "Prelude.Fin.FZero"
+legacyLangText LiFinSuccCtor = "Prelude.Fin.FSucc"
+legacyLangText LiFinToNatName = "Prelude.finToNat"
+legacyLangText LiFinOfNatSuccName = "Base.Data.Vec.finOfNatSucc"
+legacyLangText LiListFamilyName = "Prelude.List"
+legacyLangText LiListNilCtor = "Prelude.List.Nil"
+legacyLangText LiListConsCtor = "Prelude.List.::"
+legacyLangText LiInterpTypeName = "Prelude.Interp"
+legacyLangText LiInterpMethodName = "Prelude.interp"
+legacyLangText LiFromStringTypeName = "Prelude.FromString"
+legacyLangText LiFromStringMethodName = "Prelude.fromString"
+legacyLangText LiFromIntTypeName = "Prelude.FromInt"
+legacyLangText LiFromIntMethodName = "Prelude.fromInt"
+legacyLangText LiFromFloatTypeName = "Prelude.FromFloat"
+legacyLangText LiFromFloatMethodName = "Prelude.fromFloat"
+legacyLangText LiOrderingTypeName = "Prelude.Ordering"
+legacyLangText LiEqClassName = "Prelude.Eq"
+legacyLangText LiOrdClassName = "Prelude.Ord"
+legacyLangText LiNumClassName = "Prelude.Num"
+legacyLangText LiShowClassName = "Prelude.Show"
+legacyLangText LiNumAddName = "Prelude.add"
+legacyLangText LiNumSubName = "Prelude.sub"
+legacyLangText LiNumPlusName = "Prelude.+"
+legacyLangText LiNumMinusName = "Prelude.-"
+legacyLangText LiDispatchIdIntrinsicName = "effectId"
+legacyLangText LiFloatRenderName = "Base.Data.Float.floatRender"
+legacyLangText LiFloatSqrtName = "Base.Data.Float.sqrt"
+legacyLangText LiFloatAbsName = "Base.Data.Float.abs"
+legacyLangText LiFloatIntToFloatName = "Base.Data.Float.intToFloat"
+legacyLangText LiHashableClassName = "Base.Class.Hashable.Hashable"
+legacyLangText LiEnumerateClassName = "Base.Class.Enumerate.Enumerate"
+legacyLangText LiMaybeJustCtor = "Base.Data.Maybe.Maybe.Just"
+legacyLangText LiMaybeNothingCtor = "Base.Data.Maybe.Maybe.Nothing"
+legacyLangText LiMonadBindName = "Prelude.>>="
+
+-- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
+export record LangNames(..) where
+  lnArrayTypeName : String
+  lnLinFunTypeName : String
+  lnUnitTypeName : String
+  lnUnitCtorName : String
+  lnVecTypeName : String
+  lnVecGetName : String
+  lnVecFlatMarkerName : String
+  lnActionPerformEffectName : String
+  lnActionPerformEffectTaggedName : String
+  lnActionHandleEffectName : String
+  lnActionHandleEffectTaggedName : String
+  lnActionHandleEffectRawName : String
+  lnActionTaggedName : String
+  lnActionSigFnName : String
+  lnActionMainRunName : String
+  lnAssertIntrinsicName : String
+  lnTodoIntrinsicName : String
+  lnActionRowFamilyName : String
+  lnActionRowNilCtor : String
+  lnActionRowConsCtor : String
+  lnActionRowRestrictName : String
+  lnActionRowExtendName : String
+  lnActionLabelName : String
+  lnActionHostOpName : String
+  lnFieldTypeName : String
+  lnStructTypeName : String
+  lnSigmaTypeName : String
+  lnSigmaCtorName : String
+  lnSigmaFstName : String
+  lnSigmaSndName : String
+  lnMutOpName : String
+  lnIntTypeName : String
+  lnStrTypeName : String
+  lnFloatTypeName : String
+  lnBoolTypeName : String
+  lnBoolTrueCtor : String
+  lnBoolFalseCtor : String
+  lnNatTypeName : String
+  lnNatZeroCtor : String
+  lnNatSuccCtor : String
+  lnFinTypeName : String
+  lnFinZeroCtor : String
+  lnFinSuccCtor : String
+  lnFinToNatName : String
+  lnFinOfNatSuccName : String
+  lnListFamilyName : String
+  lnListNilCtor : String
+  lnListConsCtor : String
+  lnInterpTypeName : String
+  lnInterpMethodName : String
+  lnFromStringTypeName : String
+  lnFromStringMethodName : String
+  lnFromIntTypeName : String
+  lnFromIntMethodName : String
+  lnFromFloatTypeName : String
+  lnFromFloatMethodName : String
+  lnOrderingTypeName : String
+  lnEqClassName : String
+  lnOrdClassName : String
+  lnNumClassName : String
+  lnShowClassName : String
+  lnNumAddName : String
+  lnNumSubName : String
+  lnNumPlusName : String
+  lnNumMinusName : String
+  lnDispatchIdIntrinsicName : String
+  lnFloatRenderName : String
+  lnFloatSqrtName : String
+  lnFloatAbsName : String
+  lnFloatIntToFloatName : String
+  lnHashableClassName : String
+  lnEnumerateClassName : String
+  lnMaybeJustCtor : String
+  lnMaybeNothingCtor : String
+  lnMonadBindName : String
+
+-- | LangItem → 已解析的 canonical 名字（穷尽匹配）。
+export langItemValue : LangNames -> LangItem -> String
+langItemValue ln LiArrayTypeName = lnArrayTypeName ln
+langItemValue ln LiLinFunTypeName = lnLinFunTypeName ln
+langItemValue ln LiUnitTypeName = lnUnitTypeName ln
+langItemValue ln LiUnitCtorName = lnUnitCtorName ln
+langItemValue ln LiVecTypeName = lnVecTypeName ln
+langItemValue ln LiVecGetName = lnVecGetName ln
+langItemValue ln LiVecFlatMarkerName = lnVecFlatMarkerName ln
+langItemValue ln LiActionPerformEffectName = lnActionPerformEffectName ln
+langItemValue ln LiActionPerformEffectTaggedName = lnActionPerformEffectTaggedName ln
+langItemValue ln LiActionHandleEffectName = lnActionHandleEffectName ln
+langItemValue ln LiActionHandleEffectTaggedName = lnActionHandleEffectTaggedName ln
+langItemValue ln LiActionHandleEffectRawName = lnActionHandleEffectRawName ln
+langItemValue ln LiActionTaggedName = lnActionTaggedName ln
+langItemValue ln LiActionSigFnName = lnActionSigFnName ln
+langItemValue ln LiActionMainRunName = lnActionMainRunName ln
+langItemValue ln LiAssertIntrinsicName = lnAssertIntrinsicName ln
+langItemValue ln LiTodoIntrinsicName = lnTodoIntrinsicName ln
+langItemValue ln LiActionRowFamilyName = lnActionRowFamilyName ln
+langItemValue ln LiActionRowNilCtor = lnActionRowNilCtor ln
+langItemValue ln LiActionRowConsCtor = lnActionRowConsCtor ln
+langItemValue ln LiActionRowRestrictName = lnActionRowRestrictName ln
+langItemValue ln LiActionRowExtendName = lnActionRowExtendName ln
+langItemValue ln LiActionLabelName = lnActionLabelName ln
+langItemValue ln LiActionHostOpName = lnActionHostOpName ln
+langItemValue ln LiFieldTypeName = lnFieldTypeName ln
+langItemValue ln LiStructTypeName = lnStructTypeName ln
+langItemValue ln LiSigmaTypeName = lnSigmaTypeName ln
+langItemValue ln LiSigmaCtorName = lnSigmaCtorName ln
+langItemValue ln LiSigmaFstName = lnSigmaFstName ln
+langItemValue ln LiSigmaSndName = lnSigmaSndName ln
+langItemValue ln LiMutOpName = lnMutOpName ln
+langItemValue ln LiIntTypeName = lnIntTypeName ln
+langItemValue ln LiStrTypeName = lnStrTypeName ln
+langItemValue ln LiFloatTypeName = lnFloatTypeName ln
+langItemValue ln LiBoolTypeName = lnBoolTypeName ln
+langItemValue ln LiBoolTrueCtor = lnBoolTrueCtor ln
+langItemValue ln LiBoolFalseCtor = lnBoolFalseCtor ln
+langItemValue ln LiNatTypeName = lnNatTypeName ln
+langItemValue ln LiNatZeroCtor = lnNatZeroCtor ln
+langItemValue ln LiNatSuccCtor = lnNatSuccCtor ln
+langItemValue ln LiFinTypeName = lnFinTypeName ln
+langItemValue ln LiFinZeroCtor = lnFinZeroCtor ln
+langItemValue ln LiFinSuccCtor = lnFinSuccCtor ln
+langItemValue ln LiFinToNatName = lnFinToNatName ln
+langItemValue ln LiFinOfNatSuccName = lnFinOfNatSuccName ln
+langItemValue ln LiListFamilyName = lnListFamilyName ln
+langItemValue ln LiListNilCtor = lnListNilCtor ln
+langItemValue ln LiListConsCtor = lnListConsCtor ln
+langItemValue ln LiInterpTypeName = lnInterpTypeName ln
+langItemValue ln LiInterpMethodName = lnInterpMethodName ln
+langItemValue ln LiFromStringTypeName = lnFromStringTypeName ln
+langItemValue ln LiFromStringMethodName = lnFromStringMethodName ln
+langItemValue ln LiFromIntTypeName = lnFromIntTypeName ln
+langItemValue ln LiFromIntMethodName = lnFromIntMethodName ln
+langItemValue ln LiFromFloatTypeName = lnFromFloatTypeName ln
+langItemValue ln LiFromFloatMethodName = lnFromFloatMethodName ln
+langItemValue ln LiOrderingTypeName = lnOrderingTypeName ln
+langItemValue ln LiEqClassName = lnEqClassName ln
+langItemValue ln LiOrdClassName = lnOrdClassName ln
+langItemValue ln LiNumClassName = lnNumClassName ln
+langItemValue ln LiShowClassName = lnShowClassName ln
+langItemValue ln LiNumAddName = lnNumAddName ln
+langItemValue ln LiNumSubName = lnNumSubName ln
+langItemValue ln LiNumPlusName = lnNumPlusName ln
+langItemValue ln LiNumMinusName = lnNumMinusName ln
+langItemValue ln LiDispatchIdIntrinsicName = lnDispatchIdIntrinsicName ln
+langItemValue ln LiFloatRenderName = lnFloatRenderName ln
+langItemValue ln LiFloatSqrtName = lnFloatSqrtName ln
+langItemValue ln LiFloatAbsName = lnFloatAbsName ln
+langItemValue ln LiFloatIntToFloatName = lnFloatIntToFloatName ln
+langItemValue ln LiHashableClassName = lnHashableClassName ln
+langItemValue ln LiEnumerateClassName = lnEnumerateClassName ln
+langItemValue ln LiMaybeJustCtor = lnMaybeJustCtor ln
+langItemValue ln LiMaybeNothingCtor = lnMaybeNothingCtor ln
+langItemValue ln LiMonadBindName = lnMonadBindName ln
+
+-- | 旧回退表：公开模块/契约项缺失时保持旧行为（单文件库可用；拆分后的库能解析到真实 target）。
+export fallbackLangNames : LangNames
+fallbackLangNames =
+  LangNames
+    {
+      lnArrayTypeName = legacyLangText LiArrayTypeName,
+      lnLinFunTypeName = legacyLangText LiLinFunTypeName,
+      lnUnitTypeName = legacyLangText LiUnitTypeName,
+      lnUnitCtorName = legacyLangText LiUnitCtorName,
+      lnVecTypeName = legacyLangText LiVecTypeName,
+      lnVecGetName = legacyLangText LiVecGetName,
+      lnVecFlatMarkerName = legacyLangText LiVecFlatMarkerName,
+      lnActionPerformEffectName = legacyLangText LiActionPerformEffectName,
+      lnActionPerformEffectTaggedName = legacyLangText LiActionPerformEffectTaggedName,
+      lnActionHandleEffectName = legacyLangText LiActionHandleEffectName,
+      lnActionHandleEffectTaggedName = legacyLangText LiActionHandleEffectTaggedName,
+      lnActionHandleEffectRawName = legacyLangText LiActionHandleEffectRawName,
+      lnActionTaggedName = legacyLangText LiActionTaggedName,
+      lnActionSigFnName = legacyLangText LiActionSigFnName,
+      lnActionMainRunName = legacyLangText LiActionMainRunName,
+      lnAssertIntrinsicName = legacyLangText LiAssertIntrinsicName,
+      lnTodoIntrinsicName = legacyLangText LiTodoIntrinsicName,
+      lnActionRowFamilyName = legacyLangText LiActionRowFamilyName,
+      lnActionRowNilCtor = legacyLangText LiActionRowNilCtor,
+      lnActionRowConsCtor = legacyLangText LiActionRowConsCtor,
+      lnActionRowRestrictName = legacyLangText LiActionRowRestrictName,
+      lnActionRowExtendName = legacyLangText LiActionRowExtendName,
+      lnActionLabelName = legacyLangText LiActionLabelName,
+      lnActionHostOpName = legacyLangText LiActionHostOpName,
+      lnFieldTypeName = legacyLangText LiFieldTypeName,
+      lnStructTypeName = legacyLangText LiStructTypeName,
+      lnSigmaTypeName = legacyLangText LiSigmaTypeName,
+      lnSigmaCtorName = legacyLangText LiSigmaCtorName,
+      lnSigmaFstName = legacyLangText LiSigmaFstName,
+      lnSigmaSndName = legacyLangText LiSigmaSndName,
+      lnMutOpName = legacyLangText LiMutOpName,
+      lnIntTypeName = legacyLangText LiIntTypeName,
+      lnStrTypeName = legacyLangText LiStrTypeName,
+      lnFloatTypeName = legacyLangText LiFloatTypeName,
+      lnBoolTypeName = legacyLangText LiBoolTypeName,
+      lnBoolTrueCtor = legacyLangText LiBoolTrueCtor,
+      lnBoolFalseCtor = legacyLangText LiBoolFalseCtor,
+      lnNatTypeName = legacyLangText LiNatTypeName,
+      lnNatZeroCtor = legacyLangText LiNatZeroCtor,
+      lnNatSuccCtor = legacyLangText LiNatSuccCtor,
+      lnFinTypeName = legacyLangText LiFinTypeName,
+      lnFinZeroCtor = legacyLangText LiFinZeroCtor,
+      lnFinSuccCtor = legacyLangText LiFinSuccCtor,
+      lnFinToNatName = legacyLangText LiFinToNatName,
+      lnFinOfNatSuccName = legacyLangText LiFinOfNatSuccName,
+      lnListFamilyName = legacyLangText LiListFamilyName,
+      lnListNilCtor = legacyLangText LiListNilCtor,
+      lnListConsCtor = legacyLangText LiListConsCtor,
+      lnInterpTypeName = legacyLangText LiInterpTypeName,
+      lnInterpMethodName = legacyLangText LiInterpMethodName,
+      lnFromStringTypeName = legacyLangText LiFromStringTypeName,
+      lnFromStringMethodName = legacyLangText LiFromStringMethodName,
+      lnFromIntTypeName = legacyLangText LiFromIntTypeName,
+      lnFromIntMethodName = legacyLangText LiFromIntMethodName,
+      lnFromFloatTypeName = legacyLangText LiFromFloatTypeName,
+      lnFromFloatMethodName = legacyLangText LiFromFloatMethodName,
+      lnOrderingTypeName = legacyLangText LiOrderingTypeName,
+      lnEqClassName = legacyLangText LiEqClassName,
+      lnOrdClassName = legacyLangText LiOrdClassName,
+      lnNumClassName = legacyLangText LiNumClassName,
+      lnShowClassName = legacyLangText LiShowClassName,
+      lnNumAddName = legacyLangText LiNumAddName,
+      lnNumSubName = legacyLangText LiNumSubName,
+      lnNumPlusName = legacyLangText LiNumPlusName,
+      lnNumMinusName = legacyLangText LiNumMinusName,
+      lnDispatchIdIntrinsicName = legacyLangText LiDispatchIdIntrinsicName,
+      lnFloatRenderName = legacyLangText LiFloatRenderName,
+      lnFloatSqrtName = legacyLangText LiFloatSqrtName,
+      lnFloatAbsName = legacyLangText LiFloatAbsName,
+      lnFloatIntToFloatName = legacyLangText LiFloatIntToFloatName,
+      lnHashableClassName = legacyLangText LiHashableClassName,
+      lnEnumerateClassName = legacyLangText LiEnumerateClassName,
+      lnMaybeJustCtor = legacyLangText LiMaybeJustCtor,
+      lnMaybeNothingCtor = legacyLangText LiMaybeNothingCtor,
+      lnMonadBindName = legacyLangText LiMonadBindName
+    }

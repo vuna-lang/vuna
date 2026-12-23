@@ -18,24 +18,25 @@ import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Common.ErrorCatalog
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
-export intTy : Term
-intTy = TGlobal intTypeName
+export intTy : LangNames -> Term
+intTy ln = TGlobal (intTypeName ln)
 
-export strTy : Term
-strTy = TGlobal strTypeName
+export strTy : LangNames -> Term
+strTy ln = TGlobal (strTypeName ln)
 
 -- | 内建 `Float` 类型名对应的核心项（`TGlobal floatTypeName`）。
-export floatTy : Term
-floatTy = TGlobal floatTypeName
+export floatTy : LangNames -> Term
+floatTy ln = TGlobal (floatTypeName ln)
 
 -- | canonical `Bool` 类型对应的核心项。
-export boolTy : Term
-boolTy = TGlobal boolTypeName
+export boolTy : LangNames -> Term
+boolTy ln = TGlobal (boolTypeName ln)
 
 -- | canonical `Bool` 类型的中性值（比较结果 / `if` 条件 / 短路的期望类型）。
-export boolTyValue : Value
-boolTyValue = VNeutral (NGlobal boolTypeName [])
+export boolTyValue : LangNames -> Value
+boolTyValue ln = VNeutral (NGlobal (boolTypeName ln) [])
 
 -- `a -> b -> c` 的签名拼接（b/c 按外层 binder 深度移位）。
 
@@ -60,12 +61,16 @@ isEqShort m = m == "==" || m == "eq"
 
 -- 按实参类型 + 方法短名选 runtime 函数名（只有 Int / String 可特化；其它类型走 Eq 字典）。
 -- | 按实参类型与 `eq`/`neq` 方法短名选 runtime 函数名（Int / String / Float 可特化，其余报错）。
-export eqRuntimeName : String -> String -> Check String
-eqRuntimeName method "Prelude.Int" = if isEqShort method then OkC "bi_eq_int" else OkC "bi_neq_int"
-eqRuntimeName method "Prelude.String" = if isEqShort method then OkC "bi_eq_str" else OkC "bi_neq_str"
-eqRuntimeName method "Prelude.Float" =
-  if isEqShort method then OkC "bi_eq_float" else OkC "bi_neq_float"
-eqRuntimeName method tyName = ErrC (tcMsg (OpOnlyIntString method tyName) [method, tyName])
+export eqRuntimeName : LangNames -> String -> String -> Check String
+eqRuntimeName ln method tyName =
+  if tyName == intTypeName ln then
+    if isEqShort method then OkC "bi_eq_int" else OkC "bi_neq_int"
+  else if tyName == strTypeName ln then
+    if isEqShort method then OkC "bi_eq_str" else OkC "bi_neq_str"
+  else if tyName == floatTypeName ln then
+    if isEqShort method then OkC "bi_eq_float" else OkC "bi_neq_float"
+  else
+    ErrC (tcMsg (OpOnlyIntString method tyName) [method, tyName])
 
 -- ---------------------------------------------------------------
 -- BuiltinTy → Core Term
@@ -79,65 +84,65 @@ indexOfNameGo name (x :: rest) i = if x == name then Just i else indexOfNameGo n
 indexOfName : String -> List String -> Maybe Int
 indexOfName name env = indexOfNameGo name env 0
 
-ityToTerm : BuiltinTy -> Term
-ityToTerm ty = ityToTermEnv [] ty
+ityToTerm : LangNames -> BuiltinTy -> Term
+ityToTerm ln ty = ityToTermEnv ln [] ty
 
-ityToTermEnv : List String -> BuiltinTy -> Term
-ityToTermEnv env ITy = TType levelZero
-ityToTermEnv env IInt = intTy
-ityToTermEnv env IStr = strTy
-ityToTermEnv env IFloat = floatTy
-ityToTermEnv env IBool = boolTy
-ityToTermEnv env INat = TGlobal natTypeName
-ityToTermEnv env (IList elem) = TApp (TGlobal listFamilyName) (ityToTermEnv env elem) Rig0 spanEmpty
+ityToTermEnv : LangNames -> List String -> BuiltinTy -> Term
+ityToTermEnv ln env ITy = TType levelZero
+ityToTermEnv ln env IInt = intTy ln
+ityToTermEnv ln env IStr = strTy ln
+ityToTermEnv ln env IFloat = floatTy ln
+ityToTermEnv ln env IBool = boolTy ln
+ityToTermEnv ln env INat = TGlobal (natTypeName ln)
+ityToTermEnv ln env (IList elem) = TApp (TGlobal (listFamilyName ln)) (ityToTermEnv ln env elem) Rig0 spanEmpty
 -- 统一动作类型入口：零参纯箭头 `() ->{} a`（TPi Unit 形，空行）。
-ityToTermEnv env (IAction elem) =
-  TPi "_" False RigOmega emptyRowTerm (TGlobal unitTypeName) (ityToTermEnv ("_" :: env) elem)
+ityToTermEnv ln env (IAction elem) =
+  TPi "_" False RigOmega (emptyRowTermWith ln) (TGlobal (unitTypeName ln)) (ityToTermEnv ln ("_" :: env) elem)
 -- 宿主原语的类型：`() ->{HostOp} a`（零参箭头，裸标签包成无实例名的行条目）。
-ityToTermEnv env (IActionHost elem) =
+ityToTermEnv ln env (IActionHost elem) =
   TPi
     "_"
     False
     RigOmega
-    (TCon effRowConsCtor [(TApp (TGlobal effLabelName) (TGlobal effHostOpName) Rig0 spanEmpty, Rig0), (TCon effRowNilCtor [], Rig0)])
-    (TGlobal unitTypeName)
-    (ityToTermEnv ("_" :: env) elem)
-ityToTermEnv env (IGlobal n) = TGlobal n
+    (TCon (effRowConsCtor ln) [(TApp (TGlobal (effLabelName ln)) (TGlobal (effHostOpName ln)) Rig0 spanEmpty, Rig0), (TCon (effRowNilCtor ln) [], Rig0)])
+    (TGlobal (unitTypeName ln))
+    (ityToTermEnv ln ("_" :: env) elem)
+ityToTermEnv ln env (IGlobal n) = TGlobal n
 -- cod 在 binder 下：env 加匿名占位，保证外层 IVar 的 de Bruijn 索引随 Pi 深度 shift。
-ityToTermEnv env (IFun a b) =
-  TPi "_" False RigOmega emptyRowTerm (ityToTermEnv env a) (ityToTermEnv ("_" :: env) b)
-ityToTermEnv env (IFun1 a b) =
-  TPi "_" False Rig1 emptyRowTerm (ityToTermEnv env a) (ityToTermEnv ("_" :: env) b)
-ityToTermEnv env (ILinFun a b) =
+ityToTermEnv ln env (IFun a b) =
+  TPi "_" False RigOmega (emptyRowTermWith ln) (ityToTermEnv ln env a) (ityToTermEnv ln ("_" :: env) b)
+ityToTermEnv ln env (IFun1 a b) =
+  TPi "_" False Rig1 (emptyRowTermWith ln) (ityToTermEnv ln env a) (ityToTermEnv ln ("_" :: env) b)
+ityToTermEnv ln env (ILinFun a b) =
   TApp
-    (TApp (TGlobal linFunTypeName) (ityToTermEnv env a) Rig0 spanEmpty)
-    (ityToTermEnv env b)
+    (TApp (TGlobal (linFunTypeName ln)) (ityToTermEnv ln env a) Rig0 spanEmpty)
+    (ityToTermEnv ln env b)
     Rig0
     spanEmpty
-ityToTermEnv env (IVar name) =
+ityToTermEnv ln env (IVar name) =
   case indexOfName name env of
     Just i => TVar name i (Span "" 0 0 0 0 0 0)
     Nothing => TGlobal name
-ityToTermEnv env (IArray elem) = TApp (TGlobal arrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
-ityToTermEnv env (IVec n a) =
+ityToTermEnv ln env (IArray elem) = TApp (TGlobal (arrayTypeName ln)) (ityToTermEnv ln env elem) Rig0 spanEmpty
+ityToTermEnv ln env (IVec n a) =
   TApp
-    (TApp (TGlobal vecTypeName) (ityToTermEnv env n) Rig0 spanEmpty)
-    (ityToTermEnv env a)
+    (TApp (TGlobal (vecTypeName ln)) (ityToTermEnv ln env n) Rig0 spanEmpty)
+    (ityToTermEnv ln env a)
     Rig0
     spanEmpty
-ityToTermEnv env (ICell elem) = TApp (TGlobal cellTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
-ityToTermEnv env (IMArray elem) =
-  TApp (TGlobal marrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
-ityToTermEnv env (IMDynArray elem) =
-  TApp (TGlobal mdynArrayTypeName) (ityToTermEnv env elem) Rig0 spanEmpty
-ityToTermEnv env IMBuffer = TGlobal mbufferTypeName
-ityToTermEnv env (IPi name body) =
-  TPi name True Rig0 emptyRowTerm (TType levelZero) (ityToTermEnv (name :: env) body)
-ityToTermEnv env (IPiNat name body) =
-  TPi name True Rig0 emptyRowTerm (TGlobal natTypeName) (ityToTermEnv (name :: env) body)
-ityToTermEnv env (IPiRow name body) =
-  TPi name True Rig0 emptyRowTerm (TGlobal effRowFamilyName) (ityToTermEnv (name :: env) body)
-ityToTermEnv env (IActionRow rowName elem) =
+ityToTermEnv ln env (ICell elem) = TApp (TGlobal cellTypeName) (ityToTermEnv ln env elem) Rig0 spanEmpty
+ityToTermEnv ln env (IMArray elem) =
+  TApp (TGlobal marrayTypeName) (ityToTermEnv ln env elem) Rig0 spanEmpty
+ityToTermEnv ln env (IMDynArray elem) =
+  TApp (TGlobal mdynArrayTypeName) (ityToTermEnv ln env elem) Rig0 spanEmpty
+ityToTermEnv ln env IMBuffer = TGlobal mbufferTypeName
+ityToTermEnv ln env (IPi name body) =
+  TPi name True Rig0 (emptyRowTermWith ln) (TType levelZero) (ityToTermEnv ln (name :: env) body)
+ityToTermEnv ln env (IPiNat name body) =
+  TPi name True Rig0 (emptyRowTermWith ln) (TGlobal (natTypeName ln)) (ityToTermEnv ln (name :: env) body)
+ityToTermEnv ln env (IPiRow name body) =
+  TPi name True Rig0 (emptyRowTermWith ln) (TGlobal (effRowFamilyName ln)) (ityToTermEnv ln (name :: env) body)
+ityToTermEnv ln env (IActionRow rowName elem) =
   case indexOfName rowName env of
     Just i =>
       TPi
@@ -145,20 +150,20 @@ ityToTermEnv env (IActionRow rowName elem) =
         False
         RigOmega
         (TVar rowName i spanEmpty)
-        (TGlobal unitTypeName)
-        (ityToTermEnv ("_" :: env) elem)
+        (TGlobal (unitTypeName ln))
+        (ityToTermEnv ln ("_" :: env) elem)
     Nothing => TGlobal rowName
 
 -- ---------------------------------------------------------------
 -- 内建 globals / 名字名单
 -- ---------------------------------------------------------------
 -- 类型层：primitive 类型名（`Int : Type` 等）+ 内建类型构造子（`Array : Type -> Type`）。
-typeCtorKindTerm : Int -> Term
-typeCtorKindTerm arity =
+typeCtorKindTerm : LangNames -> Int -> Term
+typeCtorKindTerm ln arity =
   if arity <= 0 then
     TType levelZero
   else
-    TPi "_" False Rig0 emptyRowTerm (TType levelZero) (typeCtorKindTerm (arity - 1))
+    TPi "_" False Rig0 (emptyRowTermWith ln) (TType levelZero) (typeCtorKindTerm ln (arity - 1))
 
 -- | 内建环境类型层全局：primitive 类型名 + 内建类型构造子的 kind。
 --
@@ -166,52 +171,52 @@ typeCtorKindTerm arity =
 -- 这里先登记它们的类型头，是因为 data / class 的 kind 在 `elabSigs` 之前就要解析
 -- （`EffLabel`、`show : a -> String` 等）；两份条目同名同 kind，
 -- `dedupGlobals` 按名字合并成同一个 canonical global，不会产生第二份类型身份。
-builtinTypeGlobals : List (String, Term)
-builtinTypeGlobals =
+builtinTypeGlobals : LangNames -> List (String, Term)
+builtinTypeGlobals ln =
   append
-    (map (\n => (n, TType levelZero)) typeIntrinsicNames)
-    (map (\t => (typeIntrinsicCtorName t, typeCtorKindTerm (typeIntrinsicCtorArity t))) typeIntrinsicArities)
+    (map (\n => (n, TType levelZero)) (typeIntrinsicNames ln))
+    (map (\t => (typeIntrinsicCtorName t, typeCtorKindTerm ln (typeIntrinsicCtorArity t))) (typeIntrinsicArities ln))
 
-export builtinValueGlobals : List (String, Term)
-builtinValueGlobals = map (\i => (intrinsicName i, ityToTerm (intrinsicSignature i))) userIntrinsics
+export builtinValueGlobals : LangNames -> List (String, Term)
+builtinValueGlobals ln = map (\i => (intrinsicName i, ityToTerm ln (intrinsicSignature i))) userIntrinsics
 
 -- 文本日志 / 观测的隐藏原语签名：只进 内建 globals（供 `log!` 展开后的
 -- `@vuna@…` 类型检查），不进 `builtinValueNames`/用户可见名单。
-internalValueGlobals : List (String, Term)
-internalValueGlobals =
-  map (\i => (intrinsicName i, ityToTerm (intrinsicSignature i))) internalIntrinsics
+internalValueGlobals : LangNames -> List (String, Term)
+internalValueGlobals ln =
+  map (\i => (intrinsicName i, ityToTerm ln (intrinsicSignature i))) internalIntrinsics
 
 -- | 编译器内建、只在 base 里使用的隐藏 helper。它们没有运行时契约符号：
 -- `discardLinFun` 在 lowering 里直接降成 `MkUnit`，`Compiler.Core.Eval` 也按名字归约。
-forceEffType : Term
-forceEffType =
-  TPi "r" True Rig0 emptyRowTerm (TGlobal effRowFamilyName)
-    (TPi "a" True Rig0 emptyRowTerm (TType levelZero)
-      (TPi "_" False RigOmega emptyRowTerm
-        (TPi "_" False RigOmega (TVar "r" 1 spanEmpty) (TGlobal unitTypeName) (TVar "a" 1 spanEmpty))
+forceEffType : LangNames -> Term
+forceEffType ln =
+  TPi "r" True Rig0 (emptyRowTermWith ln) (TGlobal (effRowFamilyName ln))
+    (TPi "a" True Rig0 (emptyRowTermWith ln) (TType levelZero)
+      (TPi "_" False RigOmega (emptyRowTermWith ln)
+        (TPi "_" False RigOmega (TVar "r" 1 spanEmpty) (TGlobal (unitTypeName ln)) (TVar "a" 1 spanEmpty))
         (TVar "a" 1 spanEmpty)))
 
-export compilerHelperGlobals : List (String, Term)
-compilerHelperGlobals =
+export compilerHelperGlobals : LangNames -> List (String, Term)
+compilerHelperGlobals ln =
   [
     (discardLinFunName,
-      ityToTerm (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal unitTypeName)),
-    (actionMainRunName, forceEffType)
+      ityToTerm ln (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal (unitTypeName ln))),
+    (actionMainRunName, forceEffType ln)
   ]
 
-export builtinGlobals : List (String, Term)
-builtinGlobals =
+export builtinGlobals : LangNames -> List (String, Term)
+builtinGlobals ln =
   append
-    builtinTypeGlobals
-    (append builtinValueGlobals (append compilerHelperGlobals internalValueGlobals))
+    (builtinTypeGlobals ln)
+    (append (builtinValueGlobals ln) (append (compilerHelperGlobals ln) (internalValueGlobals ln)))
 
 -- 「禁止重定义」名单：primitive 类型名 + 内建类型构造子 + 全部用户可见内建值名。
 -- 只在**匿名入口**（ad-hoc / REPL 源码）里可能命中——模块与包入口的声明会被
 -- mangle 成 `<Module>.name`，不会与内建裸名相撞。
 -- | 匿名入口禁止重定义的名单。`Prelude` 用 axiom 声明的那五个类型把**完整名**让给 Prelude
 -- 的声明面（短名仍在名单里，普通源码依然不能重定义它们）。
-export builtinNames : List String
-builtinNames = filter (\n => not (memName n builtinDeclaredTypeNames)) builtinIntrinsicNames
+export builtinNames : LangNames -> List String
+builtinNames ln = filter (\n => not (memName n (builtinDeclaredTypeNames ln))) (builtinIntrinsicNames ln)
 
 -- | 全部 intrinsic 名字（含 `visible = False` 的 `bi_*` / `prim_erase`）。
 --
@@ -222,38 +227,38 @@ intrinsicNamesOfAll : List String
 intrinsicNamesOfAll = map intrinsicName allIntrinsics
 
 -- | 匿名入口禁止重定义的顶层名（类型名 + 内建值名 + 全部 intrinsic）。
-export redeclareBannedName : String -> Bool
-redeclareBannedName name = memName name builtinNames || memName name intrinsicNamesOfAll
+export redeclareBannedName : LangNames -> String -> Bool
+redeclareBannedName ln name = memName name (builtinNames ln) || memName name intrinsicNamesOfAll
 
 -- 只认内建可特化类型（`Int` / `String`）；其它类型在 DT 里走 `Eq` 实例。
-export builtinEqTyName : Value -> Maybe String
-builtinEqTyName v =
+export builtinEqTyName : LangNames -> Value -> Maybe String
+builtinEqTyName ln v =
   case builtinTyName v of
     Just g =>
-      if g == intTypeName then
-        Just intTypeName
-      else if g == strTypeName then
-        Just strTypeName
-      else if g == floatTypeName then
-        Just floatTypeName
+      if g == intTypeName ln then
+        Just (intTypeName ln)
+      else if g == strTypeName ln then
+        Just (strTypeName ln)
+      else if g == floatTypeName ln then
+        Just (floatTypeName ln)
       else
         Nothing
     Nothing => Nothing
 
 -- 比较运算符的运行时特化只认 Int / String / canonical Bool；其它类型（用户 data /
 -- 刚性变量）必须走 Ord 字典。
-export cmpBuiltinTyName : Value -> Maybe String
-cmpBuiltinTyName v =
+export cmpBuiltinTyName : LangNames -> Value -> Maybe String
+cmpBuiltinTyName ln v =
   case builtinTyName v of
-    Just g => if memName g cmpSpecializedTyNames then Just g else Nothing
+    Just g => if memName g (cmpSpecializedTyNames ln) then Just g else Nothing
     Nothing => Nothing
 
 -- 族名后的参数作为**隐式** binder 前置到 kind（`data List a : Type` 的 `a` + `Type`
 -- ⇒ `{a : Type} -> Type`）。
-export prependParams : List String -> Term -> Term
-prependParams [] kindTerm = kindTerm
-prependParams (p :: rest) kindTerm =
-  TPi p False Rig0 emptyRowTerm (TType levelZero) (prependParams rest kindTerm)
+export prependParams : LangNames -> List String -> Term -> Term
+prependParams _ [] kindTerm = kindTerm
+prependParams ln (p :: rest) kindTerm =
+  TPi p False Rig0 (emptyRowTermWith ln) (TType levelZero) (prependParams ln rest kindTerm)
 
 -- ---------------------------------------------------------------
 -- 类/方法查找辅助（放在本模块以控制 Elab 模块的行数预算）

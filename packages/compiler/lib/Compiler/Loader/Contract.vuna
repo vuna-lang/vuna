@@ -1,0 +1,153 @@
+-- Compiler.Loader.Contract：把编译器识别的库级契约项解析成 canonical target。
+--
+-- 唯一来源是公开模块的导出表（`Module.moduleExportsOf`）：先按公开名/父类型找条目，
+-- 再取它的 `target`。因此重导出、模块拆分与 `Internal` 片段都不会改变契约身份，
+-- 编译器也不在任何地方硬编码某次拆分后的 canonical 模块路径。
+
+import Base
+import Base.Data.List as List
+import Compiler.Loader.Modules
+import Compiler.Common.LangItem
+
+findEntry : List ExportEntry -> String -> String -> Maybe ExportEntry
+findEntry [] _ _ = Nothing
+findEntry (e :: rest) name wantedParent =
+  if e.public == name && (wantedParent == "" || e.parent == wantedParent) then
+    Just e
+  else
+    findEntry rest name wantedParent
+
+findTopEntry : List ExportEntry -> String -> ContractKind -> Maybe ExportEntry
+findTopEntry [] _ _ = Nothing
+findTopEntry (e :: rest) name kind =
+  if e.public == name && topKindMatches kind e.kind then
+    Just e
+  else
+    findTopEntry rest name kind
+
+topKindMatches : ContractKind -> String -> Bool
+topKindMatches CkType kind = kind == "type"
+topKindMatches CkVal kind = kind == "val"
+topKindMatches CkCtor kind = kind == "ctor"
+topKindMatches CkFixed _ = False
+
+findMemberEntry : List ExportEntry -> String -> String -> ContractKind -> Maybe ExportEntry
+findMemberEntry [] _ _ _ = Nothing
+findMemberEntry (e :: rest) parent name kind =
+  if e.parent == parent && e.public == name && memberKindMatches kind e.kind then
+    Just e
+  else
+    findMemberEntry rest parent name kind
+
+memberKindMatches : ContractKind -> String -> Bool
+memberKindMatches CkCtor kind = kind == "ctor"
+memberKindMatches CkVal kind = kind == "val" || kind == "ctor"
+memberKindMatches CkType kind = kind == "type"
+memberKindMatches CkFixed _ = False
+
+resolveItem : List Module -> LangItem -> String
+resolveItem modules item =
+  let
+    spec = contractSpec item
+  in case csKind spec of
+      CkFixed => csName spec
+      _ =>
+        case findModule modules (csModule spec) of
+          Nothing => legacyLangText item
+          Just m =>
+            let
+              entries = moduleExportsOf m
+            in if csParent spec == "" then
+                case findTopEntry entries (csName spec) (csKind spec) of
+                  Just e => e.target
+                  Nothing => legacyLangText item
+              else
+                case findTopEntry entries (csParent spec) CkType of
+                  Nothing => legacyLangText item
+                  Just parentEntry =>
+                    case findMemberEntry entries parentEntry.target (csName spec) (csKind spec) of
+                      Just e => e.target
+                      Nothing => legacyLangText item
+
+-- | 从已加载模块表解析全部契约项。公开模块/项缺失时回退旧单文件库名字
+-- （回退仅在过渡期使用；构造用命名字段，不依赖 LangItem 枚举顺序）。
+export resolveLangNames : List Module -> LangNames
+resolveLangNames modules =
+  LangNames
+    {
+      lnArrayTypeName = resolveItem modules LiArrayTypeName,
+      lnLinFunTypeName = resolveItem modules LiLinFunTypeName,
+      lnUnitTypeName = resolveItem modules LiUnitTypeName,
+      lnUnitCtorName = resolveItem modules LiUnitCtorName,
+      lnVecTypeName = resolveItem modules LiVecTypeName,
+      lnVecGetName = resolveItem modules LiVecGetName,
+      lnVecFlatMarkerName = resolveItem modules LiVecFlatMarkerName,
+      lnActionPerformEffectName = resolveItem modules LiActionPerformEffectName,
+      lnActionPerformEffectTaggedName = resolveItem modules LiActionPerformEffectTaggedName,
+      lnActionHandleEffectName = resolveItem modules LiActionHandleEffectName,
+      lnActionHandleEffectTaggedName = resolveItem modules LiActionHandleEffectTaggedName,
+      lnActionHandleEffectRawName = resolveItem modules LiActionHandleEffectRawName,
+      lnActionTaggedName = resolveItem modules LiActionTaggedName,
+      lnActionSigFnName = resolveItem modules LiActionSigFnName,
+      lnActionMainRunName = resolveItem modules LiActionMainRunName,
+      lnAssertIntrinsicName = resolveItem modules LiAssertIntrinsicName,
+      lnTodoIntrinsicName = resolveItem modules LiTodoIntrinsicName,
+      lnActionRowFamilyName = resolveItem modules LiActionRowFamilyName,
+      lnActionRowNilCtor = resolveItem modules LiActionRowNilCtor,
+      lnActionRowConsCtor = resolveItem modules LiActionRowConsCtor,
+      lnActionRowRestrictName = resolveItem modules LiActionRowRestrictName,
+      lnActionRowExtendName = resolveItem modules LiActionRowExtendName,
+      lnActionLabelName = resolveItem modules LiActionLabelName,
+      lnActionHostOpName = resolveItem modules LiActionHostOpName,
+      lnFieldTypeName = resolveItem modules LiFieldTypeName,
+      lnStructTypeName = resolveItem modules LiStructTypeName,
+      lnSigmaTypeName = resolveItem modules LiSigmaTypeName,
+      lnSigmaCtorName = resolveItem modules LiSigmaCtorName,
+      lnSigmaFstName = resolveItem modules LiSigmaFstName,
+      lnSigmaSndName = resolveItem modules LiSigmaSndName,
+      lnMutOpName = resolveItem modules LiMutOpName,
+      lnIntTypeName = resolveItem modules LiIntTypeName,
+      lnStrTypeName = resolveItem modules LiStrTypeName,
+      lnFloatTypeName = resolveItem modules LiFloatTypeName,
+      lnBoolTypeName = resolveItem modules LiBoolTypeName,
+      lnBoolTrueCtor = resolveItem modules LiBoolTrueCtor,
+      lnBoolFalseCtor = resolveItem modules LiBoolFalseCtor,
+      lnNatTypeName = resolveItem modules LiNatTypeName,
+      lnNatZeroCtor = resolveItem modules LiNatZeroCtor,
+      lnNatSuccCtor = resolveItem modules LiNatSuccCtor,
+      lnFinTypeName = resolveItem modules LiFinTypeName,
+      lnFinZeroCtor = resolveItem modules LiFinZeroCtor,
+      lnFinSuccCtor = resolveItem modules LiFinSuccCtor,
+      lnFinToNatName = resolveItem modules LiFinToNatName,
+      lnFinOfNatSuccName = resolveItem modules LiFinOfNatSuccName,
+      lnListFamilyName = resolveItem modules LiListFamilyName,
+      lnListNilCtor = resolveItem modules LiListNilCtor,
+      lnListConsCtor = resolveItem modules LiListConsCtor,
+      lnInterpTypeName = resolveItem modules LiInterpTypeName,
+      lnInterpMethodName = resolveItem modules LiInterpMethodName,
+      lnFromStringTypeName = resolveItem modules LiFromStringTypeName,
+      lnFromStringMethodName = resolveItem modules LiFromStringMethodName,
+      lnFromIntTypeName = resolveItem modules LiFromIntTypeName,
+      lnFromIntMethodName = resolveItem modules LiFromIntMethodName,
+      lnFromFloatTypeName = resolveItem modules LiFromFloatTypeName,
+      lnFromFloatMethodName = resolveItem modules LiFromFloatMethodName,
+      lnOrderingTypeName = resolveItem modules LiOrderingTypeName,
+      lnEqClassName = resolveItem modules LiEqClassName,
+      lnOrdClassName = resolveItem modules LiOrdClassName,
+      lnNumClassName = resolveItem modules LiNumClassName,
+      lnShowClassName = resolveItem modules LiShowClassName,
+      lnNumAddName = resolveItem modules LiNumAddName,
+      lnNumSubName = resolveItem modules LiNumSubName,
+      lnNumPlusName = resolveItem modules LiNumPlusName,
+      lnNumMinusName = resolveItem modules LiNumMinusName,
+      lnDispatchIdIntrinsicName = resolveItem modules LiDispatchIdIntrinsicName,
+      lnFloatRenderName = resolveItem modules LiFloatRenderName,
+      lnFloatSqrtName = resolveItem modules LiFloatSqrtName,
+      lnFloatAbsName = resolveItem modules LiFloatAbsName,
+      lnFloatIntToFloatName = resolveItem modules LiFloatIntToFloatName,
+      lnHashableClassName = resolveItem modules LiHashableClassName,
+      lnEnumerateClassName = resolveItem modules LiEnumerateClassName,
+      lnMaybeJustCtor = resolveItem modules LiMaybeJustCtor,
+      lnMaybeNothingCtor = resolveItem modules LiMaybeNothingCtor,
+      lnMonadBindName = resolveItem modules LiMonadBindName
+    }

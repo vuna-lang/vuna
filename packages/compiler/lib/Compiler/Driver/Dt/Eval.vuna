@@ -15,10 +15,12 @@ import Compiler.Driver.Dt.Load
 import Compiler.Driver.Dt.Interp
 import Compiler.Driver.Dt.Seal
 import Compiler.Driver.Dt.SessionCache
+import Compiler.Loader.Contract
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Compiler.Elab.Driver
+import Compiler.Elab.Types
 
 
 -- 核心求值器：精化后用 NbE + delta 求 main 的值并 show（与 codegen 结果对照）。
@@ -34,7 +36,7 @@ dtEvalFile ctx entry =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in Compiler.Common.Check.bind (elabProgramWithBuiltin ctx resolved.rpEntryMain decls) evalDtMain
+            in Compiler.Common.Check.bind (elabProgramWithBuiltin (resolveLangNames resolved.rpModules) ctx resolved.rpEntryMain decls) evalDtMain
       )
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
@@ -46,7 +48,7 @@ dtEvalExpr ctx program exprSource =
   in (
         case pR of
           ErrC e => ErrC e
-          OkC p => dtEvalExprIn (firstOf p) ((secondOf p))
+          OkC p => dtEvalExprIn (dtProgLang (firstOf p)) (firstOf p) (secondOf p)
       )
 
 -- REPL：表达式求值 + 类型文本。REPL 用类型判断是否为 `() ->{} a`（决定是否走
@@ -59,7 +61,7 @@ dtEvalExprInfo ctx program exprSource =
   in (
         case pR of
           ErrC e => ErrC e
-          OkC p => dtEvalExprInInfo (firstOf p) ((secondOf p))
+          OkC p => dtEvalExprInInfo (dtProgLang (firstOf p)) (firstOf p) (secondOf p)
       )
 
 -- REPL 会话入口：复用 termAux 预处理缓存，返回更新后的缓存。
@@ -71,7 +73,7 @@ dtEvalExprInfoWithAuxCache ctx program exprSource ifaces cache =
         case pR of
           ErrC e => ErrC e
           OkC p =>
-            case dtEvalExprInInfo (firstOf (firstOf p)) $ secondOf $ firstOf p of
+            case dtEvalExprInInfo (dtProgLang (firstOf (firstOf p))) (firstOf (firstOf p)) $ secondOf $ firstOf p of
               ErrC e => ErrC e
               OkC info => OkC (info, secondOf p)
       )

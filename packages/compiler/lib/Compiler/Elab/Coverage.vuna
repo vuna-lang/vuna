@@ -31,6 +31,7 @@
 
 import Base
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 import Base.Data.List as List
 import Base.Data.Nat as Nat
 import Base.Data.String as String
@@ -81,11 +82,11 @@ ctorHeadsOf rows = nubNames (mapMaybe headCtorName rows)
 
 -- 该列的构造子头是否属于 canonical Nat。Nat 字面量模式在矩阵/覆盖率里按
 -- `Zero` / `Succ` 视图参与，不需要先展开成构造子链。
-hasNatCtorHead : List (List Pat) -> Bool
-hasNatCtorHead rows =
+hasNatCtorHead : LangNames -> List (List Pat) -> Bool
+hasNatCtorHead ln rows =
   case ctorHeadsOf rows of
     [] => False
-    h :: _ => h == natZeroCtor || h == natSuccCtor
+    h :: _ => h == natZeroCtor ln || h == natSuccCtor ln
 
 -- | 纯 binder 模式（变量 / 通配）：不含任何结构，匹配必然成功。
 --   覆盖性（「这一行覆盖整列」）、重复分支判定（「子模式全是 binder 才算不可反驳」）
@@ -112,25 +113,25 @@ defaultRows (row :: rest) =
     p :: ps => if isWildHead p then ps :: defaultRows rest else defaultRows rest
 
 -- 特化：取该构造子的行（子模式接到其余列前）；通配行补 arity 个通配。
-specializeCtor : Int -> String -> List (List Pat) -> List (List Pat)
-specializeCtor ar cname rows = concatMapRow (specializeRow ar cname) rows
+specializeCtor : LangNames -> Int -> String -> List (List Pat) -> List (List Pat)
+specializeCtor ln ar cname rows = concatMapRow (specializeRow ln ar cname) rows
 
 concatMapRow : (List Pat -> List (List Pat)) -> List (List Pat) -> List (List Pat)
 concatMapRow f [] = []
 concatMapRow f (row :: rest) = append (f row) (concatMapRow f rest)
 
-specializeRow : Int -> String -> List Pat -> List (List Pat)
-specializeRow ar cname [] = []
-specializeRow ar cname (p :: ps) =
+specializeRow : LangNames -> Int -> String -> List Pat -> List (List Pat)
+specializeRow ln ar cname [] = []
+specializeRow ln ar cname (p :: ps) =
   case patHead p of
     PCon c subs _ => if c == cname then [append subs ps] else []
     PVar _ _ => [append (wilds ar) ps]
     PWild _ => [append (wilds ar) ps]
     PAs _ _ _ => []
     PInt n psp =>
-      if cname == natZeroCtor then
+      if cname == natZeroCtor ln then
         if n == 0 then [ps] else []
-      else if cname == natSuccCtor then
+      else if cname == natSuccCtor ln then
         if n > 0 then [PInt (n - 1) psp :: ps] else []
       else
         []
@@ -204,9 +205,9 @@ familyCtors table cname =
 -- | 按构造子**短名**定位族：列表字面量哨兵（`@vuna@list@nil` / `@vuna@list@cons`）
 -- 在模式矩阵里还没有 canonical 名字，只能按短名找。候选短名是**或**关系（不同列表族
 -- 可能叫 `::` 或 `Cons`）；**必须唯一命中族**，否则按未知处理。
-export familyOfShortCtors : List (String, Bool, List (String, Int)) -> List String -> Maybe (List (String, Int))
-familyOfShortCtors table shorts =
-  case familyNamed table listFamilyName of
+export familyOfShortCtors : LangNames -> List (String, Bool, List (String, Int)) -> List String -> Maybe (List (String, Int))
+familyOfShortCtors ln table shorts =
+  case familyNamed table (listFamilyName ln) of
     -- 列表字面量哨兵只可能来自 `RsListNil` / `RsListCons`：优先取 canonical 列表族，
     -- 不受其它同名构造子（`Prelude.Row.Nil` / `Prelude.Row.::`）干扰。
     Just e =>
@@ -316,20 +317,20 @@ export data Witness(..) : Type where
 --   * `Nothing` = 处理当前列（列下降）；
 --   * `Just ctors` = 已按族展开，正在逐个构造子尝试（取第一个出现缺失的分支）。
 -- 燃料用 `Nat` 并按其构造子递归（`Zero`/`Succ`），终止性由结构下降直接可证。
-export coverageWitness : List (String, Bool, List (String, Int)) -> Nat -> Maybe (List (String, Int)) -> List (List Pat) -> List Pat -> Witness
-coverageWitness table fuel pending rows qs =
+export coverageWitness : LangNames -> List (String, Bool, List (String, Int)) -> Nat -> Maybe (List (String, Int)) -> List (List Pat) -> List Pat -> Witness
+coverageWitness ln table fuel pending rows qs =
   case fuel of
     0 => WitnessUnknown
     Succ fuel2 =>
       case pending of
-        Just ctors => coverageCtorTries table fuel2 ctors rows qs False
+        Just ctors => coverageCtorTries ln table fuel2 ctors rows qs False
         Nothing =>
           case qs of
             [] => if hasNilRow rows then WitnessProved else WitnessMissing []
             _ :: qsRest =>
               case ctorHeadsOf rows of
                 [] =>
-                  case coverageWitness table fuel2 Nothing (defaultRows rows) qsRest of
+                  case coverageWitness ln table fuel2 Nothing (defaultRows rows) qsRest of
                     WitnessMissing w => WitnessMissing (PWild (detachedNodeRef emptyPatSpan) :: w)
                     other => other
                 h :: _ =>
@@ -339,6 +340,7 @@ coverageWitness table fuel pending rows qs =
                     Nothing => WitnessUnknown
                     Just ctors =>
                       coverageWitness
+                        ln
                         table
                         fuel2
                         (Just $ orderedCtors ctors $ ctorHeadsOf rows)
@@ -347,31 +349,33 @@ coverageWitness table fuel pending rows qs =
 
 -- 逐个构造子尝试：任一构造子给出缺失模式即采用；全部判定成功才是 `WitnessProved`；
 -- 有「无法判定」而其余都不是缺失时整体 `WitnessUnknown`。
-coverageCtorTries : List (String, Bool, List (String, Int)) -> Nat -> List (String, Int) -> List (List Pat) -> List Pat -> Bool -> Witness
-coverageCtorTries table fuel [] rows qs unknownSeen =
+coverageCtorTries : LangNames -> List (String, Bool, List (String, Int)) -> Nat -> List (String, Int) -> List (List Pat) -> List Pat -> Bool -> Witness
+coverageCtorTries ln table fuel [] rows qs unknownSeen =
   if unknownSeen then WitnessUnknown else WitnessProved
-coverageCtorTries table fuel (entry :: rest) rows qs unknownSeen =
+coverageCtorTries ln table fuel (entry :: rest) rows qs unknownSeen =
   let
     ar = secondOf entry
     deeper =
       coverageWitness
+        ln
         table
         fuel
         Nothing
-        (specializeCtor ar (firstOf entry) rows)
+        (specializeCtor ln ar (firstOf entry) rows)
         (append (wilds ar) qs)
   in case deeper of
     WitnessMissing w =>
       WitnessMissing
         (PCon (firstOf entry) (takePats ar w) (detachedNodeRef emptyPatSpan) :: dropPats ar w)
-    WitnessProved => coverageCtorTries table fuel rest rows qs unknownSeen
-    WitnessUnknown => coverageCtorTries table fuel rest rows qs True
+    WitnessProved => coverageCtorTries ln table fuel rest rows qs unknownSeen
+    WitnessUnknown => coverageCtorTries ln table fuel rest rows qs True
 
 -- 矩阵穷尽性：`WitnessMissing w` = 缺 w（w 的长度等于矩阵列数）。
-export matrixWitness : List (String, Bool, List (String, Int)) -> List (List Pat) -> Witness
-matrixWitness table clauses =
+export matrixWitness : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat) -> Witness
+matrixWitness ln table clauses =
   if uniformArity clauses then
     coverageWitness
+      ln
       table
       (natFromInt (coverageFuelFor clauses))
       Nothing
@@ -386,8 +390,8 @@ matrixWitness table clauses =
 -- 构造子 / 字面量下降；「索引族 / 未知族 / 重载构造子 / 燃料耗尽」给 `CoverUnknown`
 -- ——既不能当成已覆盖（会把未知族误判成不可达子句），也不当成缺。
 -- ---------------------------------------------------------------
-export clauseCover : List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
-clauseCover table fuel rows qs =
+export clauseCover : LangNames -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
+clauseCover ln table fuel rows qs =
   case fuel of
     0 => CoverUnknown
     Succ fuel2 =>
@@ -398,38 +402,40 @@ clauseCover table fuel rows qs =
             -- 查询头是构造子：只走该构造子的分支。
             PCon c subs _ =>
               clauseCover
+                ln
                 table
                 fuel2
-                (specializeCtor (natToInt (length subs)) (c) rows)
+                (specializeCtor ln (natToInt (length subs)) (c) rows)
                 (append subs qsRest)
             -- record 模式：字段匹配的覆盖性判据不在这一层，按未知处理（不报错）。
             PRecord _ _ _ => CoverUnknown
             -- 查询头是字面量：Nat 列按 `Zero` / `Succ` 视图继续下降；Int/String 列
             -- 只有通配行能覆盖这个具体值（同值字面量的重复子句由语法层挡掉）。
             PInt n sp =>
-              if hasNatCtorHead rows then
+              if hasNatCtorHead ln rows then
                 if n == 0 then
-                  clauseCover table fuel2 rows (PCon natZeroCtor [] sp :: qsRest)
+                  clauseCover ln table fuel2 rows (PCon (natZeroCtor ln) [] sp :: qsRest)
                 else
-                  clauseCover table fuel2 rows (PCon natSuccCtor [PInt (n - 1) sp] sp :: qsRest)
+                  clauseCover ln table fuel2 rows (PCon (natSuccCtor ln) [PInt (n - 1) sp] sp :: qsRest)
               else
-                clauseCover table fuel2 (defaultRows rows) qsRest
-            PStr _ _ => clauseCover table fuel2 (defaultRows rows) qsRest
+                clauseCover ln table fuel2 (defaultRows rows) qsRest
+            PStr _ _ => clauseCover ln table fuel2 (defaultRows rows) qsRest
             -- 变量 / 通配 / as-通配：这一列要整个族的并集覆盖。
-            PVar _ _ => coverVarColumn table fuel2 rows qsRest
-            PWild _ => coverVarColumn table fuel2 rows qsRest
-            PAs _ _ _ => coverVarColumn table fuel2 rows qsRest
+            PVar _ _ => coverVarColumn ln table fuel2 rows qsRest
+            PWild _ => coverVarColumn ln table fuel2 rows qsRest
+            PAs _ _ _ => coverVarColumn ln table fuel2 rows qsRest
 
 -- 通配列：这一列要整个族的并集覆盖（按行里出现的构造子头分族逐个尝试）。
-coverVarColumn : List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
-coverVarColumn table fuel rows qsRest =
+coverVarColumn : LangNames -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
+coverVarColumn ln table fuel rows qsRest =
   case ctorHeadsOf rows of
-    [] => clauseCover table fuel (defaultRows rows) qsRest
+    [] => clauseCover ln table fuel (defaultRows rows) qsRest
     h :: _ =>
       case familyCtors table h of
         Nothing => CoverUnknown
         Just ctors =>
           clauseCoverCtorsGo
+            ln
             table
             fuel
             (orderedCtors ctors (ctorHeadsOf rows))
@@ -439,15 +445,15 @@ coverVarColumn table fuel rows qsRest =
 
 -- 逐个构造子尝试：任一支有缺口 ⇒ `CoverMissing`；否则只要有未知 ⇒ `CoverUnknown`；
 -- 全部分支都被覆盖才是 `CoverProved`。
-clauseCoverCtorsGo : List (String, Bool, List (String, Int)) -> Nat -> List (String, Int) -> List (List Pat) -> List Pat -> CoverVerdict -> CoverVerdict
-clauseCoverCtorsGo table fuel [] rows qsRest acc = acc
-clauseCoverCtorsGo table fuel (entry :: rest) rows qsRest acc =
+clauseCoverCtorsGo : LangNames -> List (String, Bool, List (String, Int)) -> Nat -> List (String, Int) -> List (List Pat) -> List Pat -> CoverVerdict -> CoverVerdict
+clauseCoverCtorsGo ln table fuel [] rows qsRest acc = acc
+clauseCoverCtorsGo ln table fuel (entry :: rest) rows qsRest acc =
   let
     ar = secondOf entry
-  in case clauseCover table fuel (specializeCtor ar (firstOf entry) rows) (append (wilds ar) qsRest) of
+  in case clauseCover ln table fuel (specializeCtor ln ar (firstOf entry) rows) (append (wilds ar) qsRest) of
     CoverMissing => CoverMissing
-    CoverUnknown => clauseCoverCtorsGo table fuel rest rows qsRest CoverUnknown
-    CoverProved => clauseCoverCtorsGo table fuel rest rows qsRest acc
+    CoverUnknown => clauseCoverCtorsGo ln table fuel rest rows qsRest CoverUnknown
+    CoverProved => clauseCoverCtorsGo ln table fuel rest rows qsRest acc
 
 -- 根列（第一列）带可达构造子集合的入口。
 -- `clauseCover` 在索引族 / 未知族上无法只按名字给结论（`Vec 2 a` 没有 `VNil`；
@@ -456,15 +462,15 @@ clauseCoverCtorsGo table fuel (entry :: rest) rows qsRest acc =
 -- 的构造子；同一次下降进入子列（字段类型不同）后立刻丢回 `clauseCover` 的保守路径。
 --
 -- 根列：按该类型下**可达**的构造子集合判覆盖（名字集合在这里不能直接用）。
-clauseCoverRootReach : List (String, Int) -> List String -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
-clauseCoverRootReach ctors reachable table fuel rows qsRest =
+clauseCoverRootReach : LangNames -> List (String, Int) -> List String -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
+clauseCoverRootReach ln ctors reachable table fuel rows qsRest =
   case ctorHeadsOf rows of
-    [] => clauseCover table fuel (defaultRows rows) qsRest
+    [] => clauseCover ln table fuel (defaultRows rows) qsRest
     heads =>
       case filterReachable reachable ctors of
         [] => CoverUnknown
         liveCtors =>
-          clauseCoverCtorsGo table fuel (orderedCtors liveCtors heads) rows qsRest CoverProved
+          clauseCoverCtorsGo ln table fuel (orderedCtors liveCtors heads) rows qsRest CoverProved
 
 filterReachable : List String -> List (String, Int) -> List (String, Int)
 filterReachable reachable [] = []
@@ -474,23 +480,23 @@ filterReachable reachable (e :: rest) =
   else
     filterReachable reachable rest
 
-export clauseCoverWith : Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
-clauseCoverWith Nothing table fuel rows qs = clauseCover table fuel rows qs
-clauseCoverWith (Just (ctors, reachable)) table fuel rows qs =
+export clauseCoverWith : LangNames -> Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List Pat -> CoverVerdict
+clauseCoverWith ln Nothing table fuel rows qs = clauseCover ln table fuel rows qs
+clauseCoverWith ln (Just (ctors, reachable)) table fuel rows qs =
   case fuel of
     0 => CoverUnknown
     Succ fuel2 =>
       case qs of
-        [] => clauseCover table fuel rows qs
+        [] => clauseCover ln table fuel rows qs
         q :: qsRest =>
           case patHead q of
-            PVar _ _ => clauseCoverRootReach ctors reachable table fuel2 rows qsRest
-            PWild _ => clauseCoverRootReach ctors reachable table fuel2 rows qsRest
-            PAs _ _ _ => clauseCover table fuel rows qs
-            PCon _ _ _ => clauseCover table fuel rows qs
-            PInt _ _ => clauseCover table fuel rows qs
-            PStr _ _ => clauseCover table fuel rows qs
-            PRecord _ _ _ => clauseCover table fuel rows qs
+            PVar _ _ => clauseCoverRootReach ln ctors reachable table fuel2 rows qsRest
+            PWild _ => clauseCoverRootReach ln ctors reachable table fuel2 rows qsRest
+            PAs _ _ _ => clauseCover ln table fuel rows qs
+            PCon _ _ _ => clauseCover ln table fuel rows qs
+            PInt _ _ => clauseCover ln table fuel rows qs
+            PStr _ _ => clauseCover ln table fuel rows qs
+            PRecord _ _ _ => clauseCover ln table fuel rows qs
 
 -- 模式节点数（每个 `Pat` 节点计 1；构造子子模式 / record 字段递归）。
 patNodes : Pat -> Int
@@ -542,16 +548,16 @@ matrixArity (row :: _) = natToInt (length row)
 -- `clausesOf` 是**惰性**的源矩阵：矩阵只在诊断需要改写时才构建（正常精化不付这份
 -- 遍历；`matrixOf` 在 Match 里，Coverage 不能反向 import，因此用 thunk 而不是直接吃
 -- 已建好的 `List (List Pat)`）。
-export improveExhaustive : List (String, Bool, List (String, Int)) -> (Int -> List (List Pat)) -> Span -> Check a -> Check a
-improveExhaustive table clausesOf sp (OkC v) = OkC v
-improveExhaustive table clausesOf sp (ErrC d) = ErrC (improveDiag table (clausesOf 0) sp d)
+export improveExhaustive : LangNames -> List (String, Bool, List (String, Int)) -> (Int -> List (List Pat)) -> Span -> Check a -> Check a
+improveExhaustive ln table clausesOf sp (OkC v) = OkC v
+improveExhaustive ln table clausesOf sp (ErrC d) = ErrC (improveDiag ln table (clausesOf 0) sp d)
 
-improveDiag : List (String, Bool, List (String, Int)) -> List (List Pat) -> Span -> Diagnostic -> Diagnostic
-improveDiag table clauses sp d =
+improveDiag : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat) -> Span -> Diagnostic -> Diagnostic
+improveDiag ln table clauses sp d =
   if d.diagCode /= "TC_NotExhaustive" then
     d
   else
-    case matrixWitness table clauses of
+    case matrixWitness ln table clauses of
       WitnessMissing w =>
         if witnessNamesCtor w then
           let

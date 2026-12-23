@@ -14,6 +14,7 @@ import Compiler.Common.ErrorCatalog
 import Compiler.Core.Term
 import Compiler.Elab.Meta
 import Compiler.Frontend.Ast
+import Compiler.Common.LangItem
 
 -- | 泛化用的元变量：原编号、生成的隐式参数名、它的 kind。
 export record GenMeta where
@@ -38,13 +39,13 @@ findArity name (d :: rest) =
     _ => findArity name rest
 
 -- | 用匿名显式 binder 串起 `dom -> … -> result`。
-export buildPi : List Term -> Term -> Term
-buildPi [] result = result
-buildPi (dom :: rest) result = TPi "_" False RigOmega emptyRowTerm dom (buildPi rest result)
+export buildPi : LangNames -> List Term -> Term -> Term
+buildPi _ [] result = result
+buildPi ln (dom :: rest) result = TPi "_" False RigOmega (emptyRowTermWith ln) dom (buildPi ln rest result)
 
 -- | 把类型项里残余的未解元变量泛化成隐式类型参数，并渲染成签名文本。
-export generalizeSignature : Term -> List String -> Check String
-generalizeSignature ty taken =
+export generalizeSignature : LangNames -> Term -> List String -> Check String
+generalizeSignature ln ty taken =
   let
     metas = dedupInts (metaIdsOf ty)
   in if length metas == 0 then
@@ -53,20 +54,20 @@ generalizeSignature ty taken =
     err "自动签名的类型参数超过 8 个，请先写类型签名"
   else
     let
-      entries = buildGenMetas metas taken 0 ty
+      entries = buildGenMetas ln metas taken 0 ty
       total = listLen entries
       body = substGenMetas ty entries 0 total
-      sigText = showTypeSig (wrapGenMetas entries body)
+      sigText = showTypeSig (wrapGenMetas ln entries body)
     in if contains "?" sigText then err "自动签名的结果仍含未解元变量，请先写类型签名" else OkC sigText
 
 -- | 按元变量出现顺序分配隐式参数名与 kind。
-export buildGenMetas : List Int -> List String -> Int -> Term -> List GenMeta
-buildGenMetas [] taken i ty = []
-buildGenMetas (m :: rest) taken i ty =
+export buildGenMetas : LangNames -> List Int -> List String -> Int -> Term -> List GenMeta
+buildGenMetas _ [] taken i ty = []
+buildGenMetas ln (m :: rest) taken i ty =
   let
     name = freshMetaName ("t" ++ strFromInt i) taken
-    kind = kindOfArity (maxMetaArity m ty)
-  in GenMeta m name kind :: buildGenMetas rest (name :: taken) (i + 1) ty
+    kind = kindOfArity ln (maxMetaArity m ty)
+  in GenMeta m name kind :: buildGenMetas ln rest (name :: taken) (i + 1) ty
 
 -- | 生成不与 `taken` 冲突的 `tN` 名字。
 export freshMetaName : String -> List String -> String
@@ -90,19 +91,19 @@ substGenMetas ty (g :: rest) i total =
   substGenMetas (substMetaVar g.genMetaId g.genMetaName (i + 1 - total) ty) rest (i + 1) total
 
 -- | 给类型项套上隐式 `{tN : kind}` binder。
-export wrapGenMetas : List GenMeta -> Term -> Term
-wrapGenMetas [] t = t
-wrapGenMetas (g :: rest) t =
-  TPi g.genMetaName True RigOmega emptyRowTerm g.genMetaKind (wrapGenMetas rest t)
+export wrapGenMetas : LangNames -> List GenMeta -> Term -> Term
+wrapGenMetas _ [] t = t
+wrapGenMetas ln (g :: rest) t =
+  TPi g.genMetaName True RigOmega (emptyRowTermWith ln) g.genMetaKind (wrapGenMetas ln rest t)
 
 -- | n 元类型应用的 kind：`Type -> … -> Type`。
-export kindOfArity : Int -> Term
-kindOfArity k = kindArrows (range 0 k)
+export kindOfArity : LangNames -> Int -> Term
+kindOfArity ln k = kindArrows ln (range 0 k)
 
 -- | `Type -> … -> Type`（n 个箭头）的 kind 项。
-export kindArrows : List Int -> Term
-kindArrows [] = TType levelZero
-kindArrows (_ :: rest) = TPi "_" False RigOmega emptyRowTerm (TType levelZero) (kindArrows rest)
+export kindArrows : LangNames -> List Int -> Term
+kindArrows _ [] = TType levelZero
+kindArrows ln (_ :: rest) = TPi "_" False RigOmega (emptyRowTermWith ln) (TType levelZero) (kindArrows ln rest)
 
 -- | 类型项里残余的未解元变量编号（按遍历顺序）。
 export metaIdsOf : Term -> List Int

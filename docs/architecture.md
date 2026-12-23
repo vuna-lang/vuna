@@ -18,7 +18,9 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 缓存，`build` 复用同一套精化结果再做 lower / codegen；`build --emit-only` 只产后端文件集。
 `elab` 以文件为选择单位：`<file>` 查该文件，目录递归扫描全部 `.vuna`，每个文件按位置选择
 包上下文、依赖与模块/入口规则；`[export].modules` 只约束跨包 import 可见性，不裁剪检查面，
-且不得列出路径含精确 `Internal` 段的内部模块。
+且不得列出路径含精确 `Internal` 段的内部模块。`Prelude.Internal.*` 是 Prelude 门面的内部
+实现片段：不自动注入 `Prelude`，由门面 import 并重导出；编译器识别的库级契约项（`LangItem`）
+按公开模块导出表解析到 canonical target，不硬编码库内路径。
 
 ## 包
 

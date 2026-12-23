@@ -23,6 +23,7 @@ import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Frontend.AstWeight
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
 -- 单 clause 的参数全是变量（或通配）时可直接 `checkDef` 绑定；否则需要 `multiToExpr`
 -- 合成 case（如 `firstOf (Pair a b) = a`——参数是构造子模式）。
@@ -87,46 +88,46 @@ clauseArityTooMany : Int -> List (List Pat, Expr) -> Bool
 clauseArityTooMany n [] = False
 clauseArityTooMany n ((pats, _) :: rest) = natToInt (length pats) > n || clauseArityTooMany n rest
 
-export multiToExpr : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> Check Expr
-multiToExpr table clauses = multiToExprWith Nothing table clauses
+export multiToExpr : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> Check Expr
+multiToExpr ln table clauses = multiToExprWith ln Nothing table clauses
 
 -- | `multiToExpr` 的可达构造子版本：`reach` 是第一列（第一个显式参数）类型的
 -- 「全部构造子 + 其中可达的名字」，由 `Elab.Case.firstColumnCover` 用 `branchReachable`
 -- 算出（与省略/写出分支同一判据）。索引族 / 未知族的子句有用性只能靠它判
 -- （`Vec 2 a` 没有 `VNil`）；`Nothing` 表示没有这份信息，矩阵保持 `CoverUnknown`。
-export multiToExprWith : Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> Check Expr
-multiToExprWith reach table clauses =
+export multiToExprWith : LangNames -> Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> Check Expr
+multiToExprWith ln reach table clauses =
   case arityOf clauses of
     Nothing => ErrC (tcMsg FunctionNoClauses [])
     Just n =>
       if clauseArityTooMany n clauses then
         tcErr0 (firstPatSpan clauses) ClauseTooManyPatterns
       else
-        Compiler.Common.Check.bind (checkReachableWith reach table clauses) (
+        Compiler.Common.Check.bind (checkReachableWith ln reach table clauses) (
             \_ =>
               let
                 names = paramNames n
-              in Compiler.Common.Check.bind (buildColumnExpr table clauses names (firstPatSpan clauses) $ coverageFuelFor $ matrixOf clauses) (\body => OkC (wrapLambdas names body))
+              in Compiler.Common.Check.bind (buildColumnExpr ln table clauses names (firstPatSpan clauses) $ coverageFuelFor $ matrixOf clauses) (\body => OkC (wrapLambdas names body))
           )
 
 
-export checkReachableWith : Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> Check Bool
-checkReachableWith reach table clauses =
+export checkReachableWith : LangNames -> Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> Check Bool
+checkReachableWith ln reach table clauses =
   let
     rows = matrixOf clauses
   in if uniformArity rows then
-    reachableGo reach table (natFromInt (coverageFuelFor rows)) [] clauses
+    reachableGo ln reach table (natFromInt (coverageFuelFor rows)) [] clauses
   else
     OkC True
 
-reachableGo : Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List (List Pat, Expr) -> Check Bool
-reachableGo reach table fuel rows [] = OkC True
-reachableGo reach table fuel rows ((pats, body) :: rest) =
+reachableGo : LangNames -> Maybe (List (String, Int), List String) -> List (String, Bool, List (String, Int)) -> Nat -> List (List Pat) -> List (List Pat, Expr) -> Check Bool
+reachableGo ln reach table fuel rows [] = OkC True
+reachableGo ln reach table fuel rows ((pats, body) :: rest) =
   let
     qs = map stripAsPat pats
-  in case clauseCoverWith reach table fuel rows qs of
+  in case clauseCoverWith ln reach table fuel rows qs of
     CoverProved => tcErr0 (clauseHeadSpan pats body) ClauseUnreachable
-    _ => reachableGo reach table fuel ((::) qs rows) rest
+    _ => reachableGo ln reach table fuel ((::) qs rows) rest
 
 clauseHeadSpan : List Pat -> Expr -> Span
 clauseHeadSpan (p :: _) body = patSpan p
@@ -135,8 +136,8 @@ clauseHeadSpan [] body = exprSpan body
 -- 与 multiToExpr 同一套模式矩阵，但不包 lambda：`name` 是已在作用域里的位置名，
 -- 直接返回以它为 scrutinee 的嵌套 case 体。供 Elab 的 case 去重降级使用
 -- （先把 scrutinee 用 let 绑定成 name，保证只求值一次）。
-export multiToCaseExpr : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> Check Expr
-multiToCaseExpr table clauses name =
+export multiToCaseExpr : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> Check Expr
+multiToCaseExpr ln table clauses name =
   case arityOf clauses of
     Nothing => tcErr0 (firstPatSpan clauses) ClauseTooManyPatterns
     Just n =>
@@ -144,6 +145,7 @@ multiToCaseExpr table clauses name =
         tcErr0 (firstPatSpan clauses) ClauseTooManyPatterns
       else
         buildColumnExpr
+          ln
           table
           clauses
           [name]
@@ -183,9 +185,9 @@ wrapLambdas (n :: rest) body =
 --
 -- 字面量列必须按「该列所有字面量头」分支，不能遇到变量/通配行就把整列剥掉：变量行只有在
 -- 剩余列全部匹配时才命中，后面同列的字面量/构造子行在它剩余列失败后仍然可达。
-litAltExpr : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
-litAltExpr table clauses pos restParams fb fuel =
-  if fuel <= 0 then icFuel "pattern matrix" else litAltChain table (litHeads clauses) clauses pos restParams fb fuel
+litAltExpr : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
+litAltExpr ln table clauses pos restParams fb fuel =
+  if fuel <= 0 then icFuel "pattern matrix" else litAltChain ln table (litHeads clauses) clauses pos restParams fb fuel
 
 -- | 该列所有字面量头（按首次出现顺序去重）。
 litHeads : List (List Pat, Expr) -> List Pat
@@ -211,20 +213,20 @@ sameLitPat _ _ = False
 
 -- | 字面量分支链：每个字面量 L 的 then 臂收「字面量 == L 的行 + 变量/通配行」，保持原顺序；
 -- 所有字面量都不匹配时落到只由变量/通配行组成的兜底矩阵（没有则要求显式 fallback）。
-litAltChain : List (String, Bool, List (String, Int)) -> List Pat -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
-litAltChain table heads clauses pos restParams fb fuel =
+litAltChain : LangNames -> List (String, Bool, List (String, Int)) -> List Pat -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
+litAltChain ln table heads clauses pos restParams fb fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
     case heads of
-      [] => litDefault table clauses pos restParams fb (fuel - 1)
+      [] => litDefault ln table clauses pos restParams fb (fuel - 1)
       lit :: rest =>
         Compiler.Common.Check.bind
-          (buildColumnExpr table (litBranchClauses lit pos clauses) restParams fb (fuel - 1))
+          (buildColumnExpr ln table (litBranchClauses lit pos clauses) restParams fb (fuel - 1))
           (
             \bodyExpr =>
               Compiler.Common.Check.bind
-                (litAltChain table rest clauses pos restParams fb (fuel - 1))
+                (litAltChain ln table rest clauses pos restParams fb (fuel - 1))
                 (\restExpr => OkC (EIf (litTest pos lit) bodyExpr restExpr (detachedNodeRef (patSpan lit))))
           )
 
@@ -237,14 +239,14 @@ litTest pos lit =
     (detachedNodeRef (patSpan lit))
 
 -- 字面量都不匹配时的兜底：只保留变量/通配行（剥掉该列并改写头变量名）。
-litDefault : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
-litDefault table clauses pos restParams fb fuel =
+litDefault : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
+litDefault ln table clauses pos restParams fb fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
     case prepVarColumn pos (filterFallback clauses) of
       [] => tcErr0 fb IntStringCaseNeedsFallback
-      fbs => buildColumnExpr table fbs restParams fb (fuel - 1)
+      fbs => buildColumnExpr ln table fbs restParams fb (fuel - 1)
 
 -- 字面量分支的子矩阵：同字面量的行 + 变量/通配行（它们也匹配该字面量），保持原顺序；
 -- 其它字面量的行不匹配这个值。变量/通配行要把该列的头变量改名成 scrutinee 位置名
@@ -296,15 +298,15 @@ litPatExpr (PStr s sp) = EStr s sp
 litPatExpr _ = EInt 0 $ detachedNodeRef $ Span "" 0 0 0 0 0 0
 
 -- | 模式矩阵的列下降：按当前列（`pos`）的模式形态分派成 case / if 表达式。
-buildColumnExpr : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> List String -> Span -> Int -> Check Expr
-buildColumnExpr table clauses0 params fb fuel =
+buildColumnExpr : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> List String -> Span -> Int -> Check Expr
+buildColumnExpr ln table clauses0 params fb fuel =
   if fuel <= 0 then
     ErrC (tcMsg PatternFuel [])
   else
-    buildColumnExprPruned table (pruneRows clauses0) params fb fuel
+    buildColumnExprPruned ln table (pruneRows clauses0) params fb fuel
 
-buildColumnExprPruned : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> List String -> Span -> Int -> Check Expr
-buildColumnExprPruned table clauses params fb fuel =
+buildColumnExprPruned : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> List String -> Span -> Int -> Check Expr
+buildColumnExprPruned ln table clauses params fb fuel =
   if fuel <= 0 then
     ErrC (tcMsg PatternFuel [])
   else if allEmptyPats clauses then
@@ -318,7 +320,7 @@ buildColumnExprPruned table clauses params fb fuel =
       -- 这类「多列规则 + 兜底」在 k 列时生成 3^k 个叶子，绝大多数叶子是同一个兜底体）。
       -- 首行全通配时直接返回它的体：没有任何列还需要判定。
       [] => tcErr0 fb ClauseTooManyPatterns
-      pos :: restParams => if hasAsHead clauses then asColumn table clauses pos restParams fb fuel else if allVarHeads clauses then buildColumnExpr table (prepVarColumn pos clauses) restParams fb (fuel - 1) else if allCtorHeads clauses then ctorColumn table clauses pos restParams fb fuel else if hasCtorHead clauses then ctorColumn table clauses pos restParams fb fuel else litAltExpr table clauses pos restParams fb (fuel - 1)
+      pos :: restParams => if hasAsHead clauses then asColumn ln table clauses pos restParams fb fuel else if allVarHeads clauses then buildColumnExpr ln table (prepVarColumn pos clauses) restParams fb (fuel - 1) else if allCtorHeads clauses then ctorColumn ln table clauses pos restParams fb fuel else if hasCtorHead clauses then ctorColumn ln table clauses pos restParams fb fuel else litAltExpr ln table clauses pos restParams fb (fuel - 1)
 
 -- as-pattern 列：先把该列 head 统一成变量（body 里的绑定名改写成该列变量 pos），
 -- 再把内层模式作为「新列」对同一 pos 分派（等价于 `case pos of <inner> => body`）。
@@ -329,13 +331,13 @@ hasAsHead (c :: rest) =
     ((PAs _ _ _) :: ps, body) => True
     _ => hasAsHead rest
 
-asColumn : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
-asColumn table clauses pos restParams fb fuel =
+asColumn : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
+asColumn ln table clauses pos restParams fb fuel =
   if fuel <= 0 then
     ErrC (tcMsg PatternFuel [])
   else
     Compiler.Common.Check.bind
-      (buildColumnExpr table (map (asInnerClause pos) clauses) (pos :: restParams) fb (fuel - 1))
+      (buildColumnExpr ln table (map (asInnerClause pos) clauses) (pos :: restParams) fb (fuel - 1))
       (\e => OkC e)
 
 asInnerClause : String -> (List Pat, Expr) -> (List Pat, Expr)
@@ -362,18 +364,18 @@ firstPatSpan _ = Span "" 0 0 0 0 0 0
 -- 再补一个 `_` 兜底只会把「剩余列在兜底里匹配不全」暴露成假的覆盖错误
 -- （`mergeBy le [] ys` / `mergeBy le xs []` / `mergeBy le (x::xs) (y::ys)`
 -- 会报 `missing Cons`）。族信息由 Elab 传入（`ctorTable`）。
-ctorColumn : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
-ctorColumn table clauses pos restParams fbSp fuel =
+ctorColumn : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check Expr
+ctorColumn ln table clauses pos restParams fbSp fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
-    Compiler.Common.Check.bind (ctorAltList table clauses pos restParams fbSp (fuel - 1)) (
+    Compiler.Common.Check.bind (ctorAltList ln table clauses pos restParams fbSp (fuel - 1)) (
         \alts =>
           let
             caseSp = firstPatSpan clauses
-          in case familyCoverVerdict table (matrixHeads clauses) of
+          in case familyCoverVerdict ln table (matrixHeads ln clauses) of
             CoverProved => OkC $ ECase (EVar (pos) (detachedNodeRef caseSp)) alts $ detachedNodeRef caseSp
-            _ => Compiler.Common.Check.bind (fallbackAltList table pos clauses restParams fbSp (fuel - 1)) (\fbAlts => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) (append alts fbAlts) (detachedNodeRef caseSp)))
+            _ => Compiler.Common.Check.bind (fallbackAltList ln table pos clauses restParams fbSp (fuel - 1)) (\fbAlts => OkC (ECase (EVar (pos) (detachedNodeRef caseSp)) (append alts fbAlts) (detachedNodeRef caseSp)))
       )
 
 -- 构造子名 → 所属族的构造子表；列表字面量哨兵按短名找族，其余找不到族时按未知处理。
@@ -382,24 +384,24 @@ familyOfCtor [] ctor = Nothing
 familyOfCtor ((famName, judged, entries) :: rest) ctor =
   if memName ctor (map firstOf entries) then Just (judged, entries) else familyOfCtor rest ctor
 
-familyOfHead : List (String, Bool, List (String, Int)) -> String -> Maybe (List (String, Int))
-familyOfHead table h =
+familyOfHead : LangNames -> List (String, Bool, List (String, Int)) -> String -> Maybe (List (String, Int))
+familyOfHead ln table h =
   case familyOfCtor table h of
     Just fam => Just (secondOf fam)
     Nothing =>
       case classify h of
-        Just RsListNil => familyOfShortCtors table ["Nil"]
-        Just RsListCons => familyOfShortCtors table ["::", "Cons"]
-        _ => overloadFamily table h
+        Just RsListNil => familyOfShortCtors ln table ["Nil"]
+        Just RsListCons => familyOfShortCtors ln table ["::", "Cons"]
+        _ => overloadFamily ln table h
 
 -- | 重载构造子标记（`@vuna@ctor@<短名>@<target>@...`）→ 所属族。模式矩阵没有期望类型，
 -- 只能按候选 target 定族：列表族优先（`Nil` / `::` 的常见来源），其余唯一族才接受。
-overloadFamily : List (String, Bool, List (String, Int)) -> String -> Maybe (List (String, Int))
-overloadFamily table h =
+overloadFamily : LangNames -> List (String, Bool, List (String, Int)) -> String -> Maybe (List (String, Int))
+overloadFamily ln table h =
   case overCtorTargets h of
     [] => Nothing
     targets =>
-      case familyNamed table listFamilyName of
+      case familyNamed table (listFamilyName ln) of
         Just e =>
           case e of
             (_nm, _j, ctors) =>
@@ -444,10 +446,10 @@ canonHeads ctors (h :: rest) =
 --   * `CoverMissing`：族已知但有构造子没出现；
 --   * `CoverUnknown`：族未知（表与模式不一致 / 重载构造子）——不推断，补 `_` 兜底，
 --     把剩余列的匹配交给兜底独立判定（不完整的残矩阵自己判覆盖会报假 missing）。
-familyCoverVerdict : List (String, Bool, List (String, Int)) -> List String -> CoverVerdict
-familyCoverVerdict table [] = CoverUnknown
-familyCoverVerdict table (heads@(h :: rest)) =
-  case familyOfHead table h of
+familyCoverVerdict : LangNames -> List (String, Bool, List (String, Int)) -> List String -> CoverVerdict
+familyCoverVerdict _ table [] = CoverUnknown
+familyCoverVerdict ln table (heads@(h :: rest)) =
+  case familyOfHead ln table h of
     Nothing => CoverUnknown
     Just fam =>
       let
@@ -683,93 +685,93 @@ renameAltF fuel oldName newName alt =
 -- Nat 字面量模式在混合列里贡献 `Zero` / `Succ` 视图头：`0` 进 `Zero`，`n+1` 进
 -- `Succ`。只在列里已经出现 canonical Nat 构造子时启用，避免把 Int/String 字面量列
 -- 误当成构造子列。
-natPatHeadName : Pat -> Maybe String
-natPatHeadName (PInt n _) = Just (if n == 0 then natZeroCtor else natSuccCtor)
-natPatHeadName (PAs _ inner _) = natPatHeadName inner
-natPatHeadName _ = Nothing
+natPatHeadName : LangNames -> Pat -> Maybe String
+natPatHeadName ln (PInt n _) = Just (if n == 0 then natZeroCtor ln else natSuccCtor ln)
+natPatHeadName ln (PAs _ inner _) = natPatHeadName ln inner
+natPatHeadName _ _ = Nothing
 
-natPatHeads : List (List Pat, Expr) -> List String
-natPatHeads [] = []
-natPatHeads ((p :: _ps, _body) :: rest) =
-  case natPatHeadName p of
-    Just n => addNameDistinct n (natPatHeads rest)
-    Nothing => natPatHeads rest
-natPatHeads (([], _body) :: rest) = natPatHeads rest
+natPatHeads : LangNames -> List (List Pat, Expr) -> List String
+natPatHeads _ [] = []
+natPatHeads ln ((p :: _ps, _body) :: rest) =
+  case natPatHeadName ln p of
+    Just n => addNameDistinct n (natPatHeads ln rest)
+    Nothing => natPatHeads ln rest
+natPatHeads ln (([], _body) :: rest) = natPatHeads ln rest
 
-matrixHeads : List (List Pat, Expr) -> List String
-matrixHeads clauses =
+matrixHeads : LangNames -> List (List Pat, Expr) -> List String
+matrixHeads ln clauses =
   let
     heads = ctorHeads clauses
-  in if memName natZeroCtor heads || memName natSuccCtor heads then
-    nubNames $ append heads $ natPatHeads clauses
+  in if memName (natZeroCtor ln) heads || memName (natSuccCtor ln) heads then
+    nubNames $ append heads $ natPatHeads ln clauses
   else
     heads
 
-ctorAltList : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check (List Alt)
-ctorAltList table clauses pos restParams fbSp fuel =
+ctorAltList : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> String -> List String -> Span -> Int -> Check (List Alt)
+ctorAltList ln table clauses pos restParams fbSp fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
-    ctorAltListGo table clauses (matrixHeads clauses) pos restParams fbSp fuel
+    ctorAltListGo ln table clauses (matrixHeads ln clauses) pos restParams fbSp fuel
 
-ctorAltListGo : List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> List String -> String -> List String -> Span -> Int -> Check (List Alt)
-ctorAltListGo table clauses [] pos restParams fbSp fuel =
+ctorAltListGo : LangNames -> List (String, Bool, List (String, Int)) -> List (List Pat, Expr) -> List String -> String -> List String -> Span -> Int -> Check (List Alt)
+ctorAltListGo ln table clauses [] pos restParams fbSp fuel =
   if fuel <= 0 then icFuel "pattern matrix" else OkC []
-ctorAltListGo table clauses (cname :: rest) pos restParams fbSp fuel =
+ctorAltListGo ln table clauses (cname :: rest) pos restParams fbSp fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
     let
-      subpatCount = ctorSubPatCount clauses cname
+      subpatCount = ctorSubPatCount ln clauses cname
       freshSubs = subNamesFor pos subpatCount
       subParams = append freshSubs restParams
       branchPats = map (\n => PVar n (detachedNodeRef (Span "" 0 0 0 0 0 0))) freshSubs
       -- 合成 alt 的构造子 span 指回源模式：alt 上的诊断（参数过多/过少）才能报出位置。
-      headSp = ctorHeadSpan clauses cname fbSp
-      expanded = clausesForCtor cname branchPats pos clauses
-    in Compiler.Common.Check.bind (buildColumnExpr table expanded subParams fbSp (fuel - 1)) (\bodyExpr => Compiler.Common.Check.bind (ctorAltListGo table clauses rest pos restParams fbSp (fuel - 1)) (\tail => OkC ((::) (Alt (PCon (cname) branchPats (detachedNodeRef headSp)) bodyExpr $ detachedNodeRef $ Span "" 0 0 0 0 0 0) tail)))
+      headSp = ctorHeadSpan ln clauses cname fbSp
+      expanded = clausesForCtor ln cname branchPats pos clauses
+    in Compiler.Common.Check.bind (buildColumnExpr ln table expanded subParams fbSp (fuel - 1)) (\bodyExpr => Compiler.Common.Check.bind (ctorAltListGo ln table clauses rest pos restParams fbSp (fuel - 1)) (\tail => OkC ((::) (Alt (PCon (cname) branchPats (detachedNodeRef headSp)) bodyExpr $ detachedNodeRef $ Span "" 0 0 0 0 0 0) tail)))
 
 -- | 该构造子第一次出现在源模式里的位置；没有就回落到矩阵的 fallback span。
-ctorHeadSpan : List (List Pat, Expr) -> String -> Span -> Span
-ctorHeadSpan [] cname fb = fb
-ctorHeadSpan (c :: rest) cname fb =
+ctorHeadSpan : LangNames -> List (List Pat, Expr) -> String -> Span -> Span
+ctorHeadSpan _ [] cname fb = fb
+ctorHeadSpan ln (c :: rest) cname fb =
   case c of
     (p :: ps, body) =>
       case p of
-        PCon cn _ psp => if cn == cname then nodeRefSpan psp else ctorHeadSpan rest cname fb
+        PCon cn _ psp => if cn == cname then nodeRefSpan psp else ctorHeadSpan ln rest cname fb
         PInt n psp =>
-          if (cname == natZeroCtor && n == 0) || (cname == natSuccCtor && n > 0) then
+          if (cname == natZeroCtor ln && n == 0) || (cname == natSuccCtor ln && n > 0) then
             nodeRefSpan psp
           else
-            ctorHeadSpan rest cname fb
-        PVar _ _ => ctorHeadSpan rest cname fb
-        PWild _ => ctorHeadSpan rest cname fb
-        PAs _ _ _ => ctorHeadSpan rest cname fb
-        PStr _ _ => ctorHeadSpan rest cname fb
-        PRecord _ _ _ => ctorHeadSpan rest cname fb
-    ([], body) => ctorHeadSpan rest cname fb
+            ctorHeadSpan ln rest cname fb
+        PVar _ _ => ctorHeadSpan ln rest cname fb
+        PWild _ => ctorHeadSpan ln rest cname fb
+        PAs _ _ _ => ctorHeadSpan ln rest cname fb
+        PStr _ _ => ctorHeadSpan ln rest cname fb
+        PRecord _ _ _ => ctorHeadSpan ln rest cname fb
+    ([], body) => ctorHeadSpan ln rest cname fb
 
 -- 该构造子在本列各 clause 里的子模式个数（取第一个匹配 clause 的长度）。
-ctorSubPatCount : List (List Pat, Expr) -> String -> Int
-ctorSubPatCount [] cname = 0
-ctorSubPatCount (c :: rest) cname =
+ctorSubPatCount : LangNames -> List (List Pat, Expr) -> String -> Int
+ctorSubPatCount _ [] cname = 0
+ctorSubPatCount ln (c :: rest) cname =
   case c of
     (p :: ps, body) =>
       case p of
-        PCon cn subpats _psp => if cn == cname then length subpats else ctorSubPatCount rest cname
+        PCon cn subpats _psp => if cn == cname then length subpats else ctorSubPatCount ln rest cname
         PInt n _psp =>
-          if cname == natZeroCtor then
-            if n == 0 then 0 else ctorSubPatCount rest cname
-          else if cname == natSuccCtor then
-            if n > 0 then 1 else ctorSubPatCount rest cname
+          if cname == natZeroCtor ln then
+            if n == 0 then 0 else ctorSubPatCount ln rest cname
+          else if cname == natSuccCtor ln then
+            if n > 0 then 1 else ctorSubPatCount ln rest cname
           else
-            ctorSubPatCount rest cname
-        PVar _ _ => ctorSubPatCount rest cname
-        PWild _ => ctorSubPatCount rest cname
-        PAs _ _ _ => ctorSubPatCount rest cname
-        PStr _ _ => ctorSubPatCount rest cname
-        PRecord _ _ _ => ctorSubPatCount rest cname
-    ([], body) => ctorSubPatCount rest cname
+            ctorSubPatCount ln rest cname
+        PVar _ _ => ctorSubPatCount ln rest cname
+        PWild _ => ctorSubPatCount ln rest cname
+        PAs _ _ _ => ctorSubPatCount ln rest cname
+        PStr _ _ => ctorSubPatCount ln rest cname
+        PRecord _ _ _ => ctorSubPatCount ln rest cname
+    ([], body) => ctorSubPatCount ln rest cname
 
 -- 新鲜子模式名必须带**所在列的**位置名：不同层 `ctorAltList` 递归会各自生成 `_sc0/_sc1`，
 -- 若同名则内层 case 的 binder 遮蔽外层，且外层变量改名会把外层变量改写成
@@ -805,39 +807,39 @@ addNameDistinct name (x :: rest) =
 -- 该构造子分支的「匹配子句」：PCon 子句保留其子模式；变量/通配子句分发进该分支，
 -- 用分支的新鲜子名（`freshSubs`）占位、并把体里的变量引用改写成该列 scrutinee（`pos`），
 -- 否则变量子句被 `filterFallback` 收进外层兜底，嵌套 case 会缺该构造子的分支（覆盖错误）。
-clausesForCtor : String -> List Pat -> String -> List (List Pat, Expr) -> List (List Pat, Expr)
-clausesForCtor cname freshSubs pos [] = []
-clausesForCtor cname freshSubs pos (c :: rest) =
+clausesForCtor : LangNames -> String -> List Pat -> String -> List (List Pat, Expr) -> List (List Pat, Expr)
+clausesForCtor _ cname freshSubs pos [] = []
+clausesForCtor ln cname freshSubs pos (c :: rest) =
   case c of
     (p :: ps, body) =>
       case p of
         PCon cn subpats _psp =>
           if cn == cname then
-            (::) (append subpats ps, body) (clausesForCtor cname freshSubs pos rest)
+            (::) (append subpats ps, body) (clausesForCtor ln cname freshSubs pos rest)
           else
-            clausesForCtor cname freshSubs pos rest
+            clausesForCtor ln cname freshSubs pos rest
         PVar nm _psp =>
-          (append freshSubs ps, renameExpr nm pos body) :: clausesForCtor cname freshSubs pos rest
-        PWild _psp => (append freshSubs ps, body) :: clausesForCtor cname freshSubs pos rest
+          (append freshSubs ps, renameExpr nm pos body) :: clausesForCtor ln cname freshSubs pos rest
+        PWild _psp => (append freshSubs ps, body) :: clausesForCtor ln cname freshSubs pos rest
         -- canonical Nat 的字面量模式按构造子视图参与：`0` 进 `Zero` 分支，
         -- `n+1` 进 `Succ` 分支并把 `n` 作为残余字面量模式下推。
         PInt n psp =>
-          if cname == natZeroCtor then
+          if cname == natZeroCtor ln then
             if n == 0 then
-              (ps, body) :: clausesForCtor cname freshSubs pos rest
+              (ps, body) :: clausesForCtor ln cname freshSubs pos rest
             else
-              clausesForCtor cname freshSubs pos rest
-          else if cname == natSuccCtor then
+              clausesForCtor ln cname freshSubs pos rest
+          else if cname == natSuccCtor ln then
             if n > 0 then
-              (PInt (n - 1) psp :: ps, body) :: clausesForCtor cname freshSubs pos rest
+              (PInt (n - 1) psp :: ps, body) :: clausesForCtor ln cname freshSubs pos rest
             else
-              clausesForCtor cname freshSubs pos rest
+              clausesForCtor ln cname freshSubs pos rest
           else
-            clausesForCtor cname freshSubs pos rest
-        PStr _ _ => clausesForCtor cname freshSubs pos rest
-        PRecord _ _ _ => clausesForCtor cname freshSubs pos rest
-        PAs _ _ _ => clausesForCtor cname freshSubs pos rest
-    ([], body) => clausesForCtor cname freshSubs pos rest
+            clausesForCtor ln cname freshSubs pos rest
+        PStr _ _ => clausesForCtor ln cname freshSubs pos rest
+        PRecord _ _ _ => clausesForCtor ln cname freshSubs pos rest
+        PAs _ _ _ => clausesForCtor ln cname freshSubs pos rest
+    ([], body) => clausesForCtor ln cname freshSubs pos rest
 
 filterFallback : List (List Pat, Expr) -> List (List Pat, Expr)
 filterFallback [] = []
@@ -849,14 +851,14 @@ filterFallback (c :: rest) =
 -- 兜底分支：变量/通配 head 的 clause 在**这一列**被通配吃掉，体里对该变量的引用
 -- 要改写成外层 scrutinee 位置名（`pos`）。直接拿原始体时变量名在通配分支里没有
 -- binder，会报 unknown name（`join sep (x :: rest)` 的 `rest`）。
-fallbackAltList : List (String, Bool, List (String, Int)) -> String -> List (List Pat, Expr) -> List String -> Span -> Int -> Check (List Alt)
-fallbackAltList table pos clauses restParams fbSp fuel =
+fallbackAltList : LangNames -> List (String, Bool, List (String, Int)) -> String -> List (List Pat, Expr) -> List String -> Span -> Int -> Check (List Alt)
+fallbackAltList ln table pos clauses restParams fbSp fuel =
   if fuel <= 0 then
     icFuel "pattern matrix"
   else
     case prepFallbacks pos (filterFallback clauses) of
       [] => OkC []
-      fbs => Compiler.Common.Check.bind (buildColumnExpr table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC [Alt (PWild $ detachedNodeRef $ Span "" 0 0 0 0 0 0) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))])
+      fbs => Compiler.Common.Check.bind (buildColumnExpr ln table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC [Alt (PWild $ detachedNodeRef $ Span "" 0 0 0 0 0 0) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))])
 
 prepFallbacks : String -> List (List Pat, Expr) -> List (List Pat, Expr)
 prepFallbacks pos clauses = prepColumn False pos clauses

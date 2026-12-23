@@ -10,6 +10,7 @@ import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Name
 import Compiler.Core.Term
 import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------------------
 -- 类参数 kind 推断（原 Elab/Kind.vuna）
@@ -19,9 +20,9 @@ import Compiler.Common.Intrinsics
 
 -- class 方法（含约束前缀）里的应用次数：约束里的类参数应用也算（`m : D f => f a -> ...`
 -- 让 `f` 是 `Type -> Type`）。
-export classMethodParamKind : String -> List ClassMethod -> Term
-classMethodParamKind pname methods =
-  arityFun
+export classMethodParamKind : LangNames -> String -> List ClassMethod -> Term
+classMethodParamKind ln pname methods =
+  arityFun ln
     (maxIntList (map (\m => exprMaxAppArityIn pname (methodSigExprs m)) methods))
     (TType levelZero)
 
@@ -29,9 +30,9 @@ classMethodParamKind pname methods =
 export methodSigExprs : ClassMethod -> List Expr
 methodSigExprs m = append m.classMethodCtx [m.classMethodType]
 
-export arityFun : Int -> Term -> Term
-arityFun n res =
-  if n <= 0 then res else TPi "_" False Rig0 emptyRowTerm (TType levelZero) (arityFun (n - 1) res)
+export arityFun : LangNames -> Int -> Term -> Term
+arityFun ln n res =
+  if n <= 0 then res else TPi "_" False Rig0 (emptyRowTermWith ln) (TType levelZero) (arityFun ln (n - 1) res)
 
 
 maxIntList : List Int -> Int
@@ -287,8 +288,8 @@ zipArgKindsGo (dom :: drest) (a :: arest) =
 
 -- 顶层量化要排除的名字集合（本程序定义名 + `Frontend.Name.dtBuiltinNames`），
 -- 哈希集合 O(1) 判定。
-export topQuantBanned : List String -> HashMap String Bool
-topQuantBanned defined = HashMap.ofNames (append defined dtBuiltinNames)
+export topQuantBanned : LangNames -> List String -> HashMap String Bool
+topQuantBanned ln defined = HashMap.ofNames (append defined (dtBuiltinNames ln))
 
 -- banned 集按**模块作用域**计算——只排除「与签名同一模块里另有定义」的
 -- 名字。程序级 flatten 后模块边界落在名字的模块前缀（最后一段之前）上；入口文件的
@@ -328,35 +329,35 @@ qualifiedKey prefix name = "${prefix}\t${name}"
 -- 签名量化的共享核心：`bannedLocal` 判定「这个名字已在作用域里（不是待量化的类型变量）」。
 -- 扫描目标是**一组表达式**（ctx ++ 返回类型），kind 优先级：
 -- `paramKinds` 给出的参数位置 kind > 箭头开行尾的 `Row` > 按应用次数。
-quantifySigGroup : (String -> Bool) -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
-quantifySigGroup bannedLocal paramKinds ctx ty sp =
+quantifySigGroup : LangNames -> (String -> Bool) -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
+quantifySigGroup ln bannedLocal paramKinds ctx ty sp =
   let
     scan = scanSigExprs paramKinds (append ctx [ty])
     lower = nubNames scan.stLower
     names = keepOut bannedLocal $ dropPiBound lower $ piBoundNames ty
-  in quantifyTopKindsWith (sigKindOf scan sp) names scan ty sp
+  in quantifyTopKindsWith (sigKindOf ln scan sp) names scan ty sp
 
 -- | 待量化名字的 kind：`paramKinds` 给出的参数位置 kind > 箭头开行尾的 `Row` >
 -- `quantifyTopKindsWith` 里按应用次数的兜底。
-sigKindOf : SigScanTbl -> Span -> String -> Maybe Expr
-sigKindOf scan sp n =
+sigKindOf : LangNames -> SigScanTbl -> Span -> String -> Maybe Expr
+sigKindOf ln scan sp n =
   case sigArgKindOf scan n of
     Just d => Just d
-    Nothing => sigRowTailKind scan sp n
+    Nothing => sigRowTailKind ln scan sp n
 
 -- | 箭头效应行的开行尾变量：kind 来自它在行里的位置，不参与应用次数推断。
-sigRowTailKind : SigScanTbl -> Span -> String -> Maybe Expr
-sigRowTailKind tbl sp n =
+sigRowTailKind : LangNames -> SigScanTbl -> Span -> String -> Maybe Expr
+sigRowTailKind ln tbl sp n =
   if HashMap.member n tbl.stRowTail then
-    Just $ EVar effRowFamilyName $ detachedNodeRef sp
+    Just $ EVar (effRowFamilyName ln) $ detachedNodeRef sp
   else
     Nothing
 
 -- 带 class 约束的顶层签名量化，用 data 声明的参数 kind 给「作为类型构造子
 -- 实参的自由名」定 kind（优先级：参数位置 kind > 按应用次数）。
-export quantifyTopSigCtxCachedKinds : String -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
-quantifyTopSigCtxCachedKinds prefix banned builtinBanned paramKinds ctx ty sp =
-  quantifySigGroup
+export quantifyTopSigCtxCachedKinds : LangNames -> String -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> List Expr -> Expr -> Span -> Expr
+quantifyTopSigCtxCachedKinds ln prefix banned builtinBanned paramKinds ctx ty sp =
+  quantifySigGroup ln
     (\n => HashMap.member n builtinBanned || HashMap.member (qualifiedKey prefix n) banned)
     paramKinds
     ctx
@@ -369,9 +370,9 @@ quantifyTopSigCtxCachedKinds prefix banned builtinBanned paramKinds ctx ty sp =
 -- 定义如 `resOp : Op -> Type` 不能被当成类型变量）；其余自由小写名按签名组里的应用次数
 -- 定 kind。局部签名拿不到 `data` 参数 kind 表，非 `Type` 的索引变量要显式写 binder
 -- （`{n : Nat} ->`）。
-export quantifyLocalSig : (String -> Bool) -> List Expr -> Expr -> Span -> Expr
-quantifyLocalSig inScope ctx ty sp =
-  quantifySigGroup (\n => inScope n || memName n dtBuiltinNames) [] ctx ty sp
+export quantifyLocalSig : LangNames -> (String -> Bool) -> List Expr -> Expr -> Span -> Expr
+quantifyLocalSig ln inScope ctx ty sp =
+  quantifySigGroup ln (\n => inScope n || memName n (dtBuiltinNames ln)) [] ctx ty sp
 
 -- | 约束列表拆分：`C a1..an` → 类名 + 实参。
 -- 约束列表 `[C a, D b]` → `[(C, [a]), (D, [b])]`；形状不是约束时在该项上报
