@@ -876,7 +876,7 @@ affectedBy env dirs cr fresh changed c =
     (firstOf changed)
     (secondOf changed)
 
-runNext : Env -> SuiteOpts -> Suite -> List Case ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} Int
+runNext : Env -> SuiteOpts -> Suite -> List Case ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Int
 runNext env opts suite cases =
   let
     jobs = resolveJobs env opts suite
@@ -884,7 +884,7 @@ runNext env opts suite cases =
     costs = loadCosts env
     driver = driverOf env opts suite jobs allowIds costs cases
     total = listLength (TDriver.selectedOf driver).projectCases
-    sink : Int -> TReport.CaseResult ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} Unit
+    sink : Int -> TReport.CaseResult ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Unit
     sink = progressSink driver total
     sinkIO : Int -> TReport.CaseResult ->{EffConsole.console} Unit
     sinkIO = progressSink driver total
@@ -1016,7 +1016,7 @@ costOfCase costs c =
     Just ms => if ms > 0 then ms else fallback
 
 -- | 内部：Driver 进程内顺序执行；每条完成时回调 sink。
-runDriverWith : {r : Row} -> (Int -> TReport.CaseResult ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut | r} Unit) -> (Int -> TReport.CaseResult ->{EffConsole.console} Unit) -> Env -> TDriver.Driver ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut | r} (List TReport.CaseResult)
+runDriverWith : {r : Row} -> (Int -> TReport.CaseResult ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp | r} Unit) -> (Int -> TReport.CaseResult ->{EffConsole.console} Unit) -> Env -> TDriver.Driver ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp | r} (List TReport.CaseResult)
 runDriverWith sink sinkIO env driver =
   let
     store = driverStore env
@@ -1398,7 +1398,7 @@ concatAll [] = []
 concatAll (xs :: rest) = append xs (concatAll rest)
 
 -- | 内部：`--watch` 的轮询体：每 500ms 取一次快照，变化就重跑整个 suite。
-watchLoop : Int -> MutRef Session -> SuiteOpts -> Suite -> Int -> Int ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} Int
+watchLoop : Int -> MutRef Session -> SuiteOpts -> Suite -> Int -> Int ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Int
 watchLoop fuel sess opts suite last rc =
   if fuel <= 0 then
     pure rc
@@ -1415,7 +1415,7 @@ watchLoop fuel sess opts suite last rc =
         watchLoop (fuel - 1) sess opts suite last rc
 
 -- | `--watch`：先跑一次 suite，再持续轮询重跑。
-watchSuite : MutRef Session -> SuiteOpts -> Suite ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} Int
+watchSuite : MutRef Session -> SuiteOpts -> Suite ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Int
 watchSuite sess opts suite =
   let
     rc = runSuiteOnce sess opts suite
@@ -1432,7 +1432,7 @@ runSuite opts suite =
 -- | 跑一次 suite：建临时根与捕获 helper，解析 base / store / 编译器路径，构造 `Env`，
 -- 发现用例并注入默认护栏 case（family 孤儿、case 总数下限），再按 `--list` / worker /
 -- 父进程三条出口执行，最后删掉临时根。
-runSuiteOnce : MutRef Session -> SuiteOpts -> Suite ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, mut} Int
+runSuiteOnce : MutRef Session -> SuiteOpts -> Suite ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Int
 runSuiteOnce sess opts suite =
   let
     root = suite.suiteRepoRoot
