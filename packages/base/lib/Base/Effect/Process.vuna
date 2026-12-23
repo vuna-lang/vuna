@@ -180,16 +180,3 @@ processErrorDefault comp =
         in prim_fail "unreachable: process error handler"
     ) : (i : Type) -> (o : ProcessErrorOp i) -> (i ->{io | r} a) ->{io | r} a)
 
--- BOOTSTRAP-TODO(0.1.0-alpha.34): 旧锚点契约名；下一版锚点后删除。
--- | entry 预装的失败收口（旧契约名兼容）。
-export runProcessErrorHost : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a
-runProcessErrorHost comp =
-  let
-    res = runProcessError comp
-  in case res of
-      Ok a => pure a
-      Err msg =>
-        let
-          printed = runMain (@vuna@prim_eff_eprint "vuna: ${msg}\n")
-          exited = runMain (@vuna@prim_eff_exit 1)
-        in prim_fail "unreachable: process error handler"

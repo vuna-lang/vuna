@@ -68,14 +68,17 @@ pkgDirWritableEff pkgDir =
       dir = pkgStateDirOf pkgDir ""
       probe = "${dir}/${pkgStateProbeName}"
     in let
+      res : Result Bool
       res =
-        runFsIn (
-            let
-              _ = ensureDirAction (strLength probe + 2) dir
-              _ = fsWriteFile probe ""
-              _ = fsRemoveFile probe
-            in True
-          )
+        runMain (\_ =>
+          runFsError (fsDefault (
+              let
+                _ = ensureDirAction (strLength probe + 2) dir
+                _ = fsWriteFile probe ""
+                _ = fsRemoveFile probe
+              in True
+            ))
+        )
     in (
           case res of
             Ok ok => ok
