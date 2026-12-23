@@ -146,10 +146,6 @@ processDefault comp =
           ProcessHostStepFail e => processFail e
   }
 
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
-export runProcessHost : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{ProcessErrorOp, io | r} a
-runProcessHost = processDefault
-
 -- | 内部：`runProcessError` 的成功侧 `ret`。
 processErrorRet : {a : Type} -> {r : Row} -> a ->{ | r} Result a
 processErrorRet a = Ok a
@@ -166,10 +162,6 @@ runProcessError comp =
     ((\i, op, _ => case op of
       Kernel.Abort e => Err (processErrorText e)
     ) : (i : Type) -> (o : ProcessErrorOp i) -> (i ->{ | r} Result a) ->{ | r} Result a)
-
--- | worker / 子计算用旧收口（保留到调用方迁移完成）：局部把 process 失败折叠成 Result。
-export runProcessIn : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{ | r} (Result a)
-runProcessIn comp = runMain (\_ => runProcessError (processDefault comp))
 
 -- | entry 预装的失败收口：打印诊断并以退出码 1 结束。
 export runProcessErrorHost : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a

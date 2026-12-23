@@ -36,6 +36,3 @@ stdinDefault comp =
       in c (stdinReadResult r)
   }
 
--- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
-export runStdinHost : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
-runStdinHost = stdinDefault
