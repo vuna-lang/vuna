@@ -50,7 +50,7 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 纯函数。入口接受 `main : () ->{r} a`；内部可变状态用 `MutOp`、
 测试宿主动作用 `HostOp` 等行级标记。效应行直接写 effect 名（`{console}` / `{state Int}`），
 解析到结果索引族与 `EffLabel`；生成 sender 与具体效应函数默认闭行，调用点通过行推断与闭行
-提升适配。handler `handle` / `with` / `handler` 统一接受 `fun` / `val` / `ctl` / `final ctl`，
+提升适配。handler `handle` / `handler` 统一接受 `fun` / `val` / `ctl` / `final ctl`，
 声明 op kind 与子句 kind 交叉校验，handler 记录字段类型按 kind 区分是否暴露续延。库级核心
 只有 `Base.Effect.Kernel` 的 `performEffect` / `handleEffect` 一组包装原语；`At` / `Id` /
 `rowRestrict` 组合不再作为库 API 复制，单操作失败效应共用 `Base.Effect.Kernel.AbortOp`。

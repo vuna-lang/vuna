@@ -7,16 +7,16 @@ import Base.Data.Nat as Nat
 bump : MutRef Int -> Nat ->{MutOp | r} Int
 bump cell 0 = MutRef.read cell
 bump cell (Succ m) =
-  do
-    v <- MutRef.read cell
-    MutRef.write cell (v + 1)
-    bump cell m
+  let
+    v = MutRef.read cell
+    _ = MutRef.write cell (v + 1)
+  in bump cell m
 
 main : Int
 main =
   MutRef.withMutRefPure 0 (
       \cell =>
-        do
-          _ <- bump cell (natFromInt 200000)
-          MutRef.read cell
+        let
+          _ = bump cell (natFromInt 200000)
+        in MutRef.read cell
     )

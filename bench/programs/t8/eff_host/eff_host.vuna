@@ -10,23 +10,23 @@ effect tick
 loop : Nat ->{EffConsole.console} Int
 loop 0 = pure 0
 loop (Succ m) =
-  do
-    _ <- consolePrint "x"
-    y <- loop m
-    pure (y + 1)
+  let
+    _ = consolePrint "x"
+    y = loop m
+  in y + 1
 
 ret : Int -> (() ->{TickOp} Int)
 ret a = pure a
 
 opH : (i : Type) -> (o : ConsoleOp i) -> (i -> (() ->{TickOp} Int)) -> (() ->{TickOp} Int)
 opH i (Print s) k =
-  do
-    _ <- perform (Tick 1)
-    k (natFromInt 0)
+  let
+    _ = tick 1
+  in k (natFromInt 0)
 opH i (EPrint s) k =
-  do
-    _ <- perform (Tick 1)
-    k 0
+  let
+    _ = tick 1
+  in k 0
 
 main : Int
 main =

@@ -9,9 +9,9 @@ effect tick
 loop : Nat -> Int ->{TickOp} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
-  do
-    x <- perform (Tick 1)
-    loop m (acc + x)
+  let
+    x = tick 1
+  in loop m (acc + x)
 
 main : Int
 main =

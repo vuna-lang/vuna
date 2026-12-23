@@ -7,7 +7,7 @@ effect p
   fun p : Int -> Int
 
 tick : () ->{POp} Int
-tick = perform (P 1)
+tick = p 1
 
 once : () ->{} Int
 once =
@@ -18,10 +18,11 @@ once =
 loop : Nat -> (() ->{} Int)
 loop 0 = pure 0
 loop (Succ m) =
-  do
-    x <- once
-    y <- loop m
-    pure (x + y)
+  \_ =>
+    let
+      x = runMain once
+      y = runMain (loop m)
+    in x + y
 
 main : Int
 main = runMain (loop (natFromInt 10000))

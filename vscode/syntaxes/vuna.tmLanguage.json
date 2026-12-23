@@ -722,7 +722,7 @@
           "name": "keyword.declaration.fixity.vuna"
         },
         {
-          "match": "\\b(perform|handle|handler|with)\\b",
+          "match": "\\b(handle|handler)\\b",
           "name": "keyword.control.handle.vuna"
         }
       ]
@@ -754,7 +754,7 @@
     "binding-heads": {
       "patterns": [
         {
-          "match": "^(\\s*)(?!(?:case|of|let|in|if|then|else|where|do|perform|handle)\\b)([a-z_][A-Za-z0-9_']*)(?=\\s*:)",
+          "match": "^(\\s*)(?!(?:case|of|let|in|if|then|else|where|do|handle)\\b)([a-z_][A-Za-z0-9_']*)(?=\\s*:)",
           "captures": {
             "2": {
               "name": "entity.name.function.vuna"
@@ -762,7 +762,7 @@
           }
         },
         {
-          "match": "^(\\s*)(?!(?:case|of|let|in|if|then|else|where|do|perform|handle)\\b)([a-z_][A-Za-z0-9_']*)(?=[ \\t]+[^\\n=]*(?<![!$%&*+\\-./<=>?@\\\\^|~:])=(?![=>]))",
+          "match": "^(\\s*)(?!(?:case|of|let|in|if|then|else|where|do|handle)\\b)([a-z_][A-Za-z0-9_']*)(?=[ \\t]+[^\\n=]*(?<![!$%&*+\\-./<=>?@\\\\^|~:])=(?![=>]))",
           "captures": {
             "2": {
               "name": "entity.name.function.vuna"
