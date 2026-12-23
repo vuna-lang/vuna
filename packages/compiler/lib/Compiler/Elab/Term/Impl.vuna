@@ -6448,8 +6448,47 @@ checkByInferFuel fuel globals ctx ec expr expected =
                                       Nothing => ErrC (withFallbackSpan (exprSpan expr) e)
               OkC ec2 => OkC (term, resolveDictGoals globals ec2)
 
+-- | λ 体是否仍是一个 λ 值（显式返回动作值，而不是 direct-style 效应体）。
+--   先剥掉前面 `n` 个已检查的参数 λ，再看剩余体是否是 `TLam`。
+termAfterParamsIsLam : Int -> Term -> Bool
+termAfterParamsIsLam n term =
+  if n <= 0 then
+    case term of
+      TLam _ _ _ _ _ => True
+      _ => False
+  else
+    case term of
+      TLam _ _ _ _ body => termAfterParamsIsLam (n - 1) body
+      _ => False
+
+-- | 推断出的 direct-style λ 类型：参数链最后一层若紧接一个非空行动作 thunk
+--   `TPi Unit {r} B`，把行提回参数链最后一层，得到 `A -> … ->{r} B`。
+--   只在推断路径且 λ 体不是显式 λ 值时调用；显式写出的
+--   `A -> (() ->{r} B)`（体是 λ / 动作值）保持嵌套动作不变。
+liftInferredDirectRow : Term -> Term
+liftInferredDirectRow ty =
+  case ty of
+    TPi n im rig row dom cod =>
+      case cod of
+        TPi _ _ _ row2 dom2 cod2 =>
+          let
+            isUnitDom =
+              case dom2 of
+                TGlobal g => g == unitTypeName
+                _ => False
+            row2Empty =
+              case row2 of
+                TCon c args => c == effRowNilCtor && length args == 0
+                _ => False
+          in if isUnitDom && not row2Empty then
+               TPi n im rig row2 dom cod2
+             else
+               TPi n im rig row dom (liftInferredDirectRow cod)
+        _ => ty
+    _ => ty
+
 -- | 推断位置的 λ：用元变量承接参数域与结果类型，借 checking 路径按 direct style
--- 检查体；推断出的类型就是检查路径解出的 Pi（统一箭头行表示，无需事后补丁）。
+-- 检查体；推断出的 direct-style 效应行回填到参数链最后一层 Pi。
 export inferLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Span -> Check (Term, Value, Ec)
 inferLamFuel fuel globals ctx ec names body sp =
   if fuel <= 0 then
@@ -6471,19 +6510,21 @@ inferLamFuel fuel globals ctx ec names body sp =
                         ec3 = ecSetDirect ec2 keep
                         depth = ctxDepth ctx
                         solved = forceVal ec3 (evalCtx ctx metaTerm)
-                        tyTerm = zonkTerm ec3 depth (quote depth solved)
+                        rawTy = zonkTerm ec3 depth (quote depth solved)
+                        tyTerm = if termAfterParamsIsLam (length names) term then rawTy else liftInferredDirectRow rawTy
                         tyVal = eval (ctxEnv CtxEnvRefined ctx) tyTerm
                       in OkC (term, tyVal, ecReplaceSol ec3 m tyVal)
               )
           _ => icInternal "newMetaAt did not return a meta"
 
 -- | 把「期望是裸元变量」那条 λ 检查路径解出的类型替换成 zonk 后的值。
-zonkSolvedLamType : Ec -> Ctx -> Int -> Ec
-zonkSolvedLamType ec ctx m =
+zonkSolvedLamType : Ec -> Ctx -> Int -> Int -> Term -> Ec
+zonkSolvedLamType ec ctx m nParams term =
   let
     depth = ctxDepth ctx
     solved = forceVal ec (VMeta m [])
-    tyTerm = zonkTerm ec depth (quote depth solved)
+    rawTy = zonkTerm ec depth (quote depth solved)
+    tyTerm = if termAfterParamsIsLam nParams term then rawTy else liftInferredDirectRow rawTy
     tyVal = eval (ctxEnv CtxEnvRefined ctx) tyTerm
   in ecReplaceSol ec m tyVal
 
@@ -6611,7 +6652,7 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                     Compiler.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx (ecSetDirect (ecPutSolsOf ec2 sols2) True) ((name, nameSp) :: rest) body piVal sp) (
                         \p =>
                           case p of
-                            (term, ec3) => OkC (term, zonkSolvedLamType ec3 ctx m)
+                            (term, ec3) => OkC (term, zonkSolvedLamType ec3 ctx m (1 + length rest) term)
                       )
                   ErrC _ => tcErr0 sp LambdaTooManyParams
       VType _ => tcErr0 sp LambdaTooManyParams
