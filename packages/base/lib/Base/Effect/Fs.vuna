@@ -257,7 +257,25 @@ runFsError comp =
 export runFsIn : {a : Type} -> {r : Row} -> ( () ->{fs | r} a ) ->{ | r} (Result a)
 runFsIn comp = runMain (\_ => runFsError (fsDefault comp))
 
--- | entry 预装的失败收口：把 fs 失败打印成诊断并以退出码 1 结束。
+-- | 默认失败 handler：把 FsErrorOp 转成 `{io}`（打印诊断并以退出码 1 结束）。
+export fsErrorDefault : {a : Type} -> {r : Row} -> ( () ->{FsErrorOp, io | r} a ) ->{io | r} a
+fsErrorDefault comp =
+  handleEffect
+    "Base.Effect.Fs.FsErrorOp"
+    (effectId "Base.Effect.Fs.FsErrorOp")
+    (sigFn (\i => FsErrorOp i))
+    comp
+    (\a => pure a)
+    ((\i, op, _ => case op of
+      Kernel.Abort e =>
+        let
+          _ = ioEprint "vuna: ${fsErrorText e}\n"
+          _ = ioExit 1
+        in prim_fail "unreachable: fs error handler"
+    ) : (i : Type) -> (o : FsErrorOp i) -> (i ->{io | r} a) ->{io | r} a)
+
+-- BOOTSTRAP-TODO(0.1.0-alpha.34): 旧锚点契约名；下一版锚点后删除。
+-- | entry 预装的失败收口（旧契约名兼容）。
 export runFsErrorHost : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel FsErrorOp :: r} a ) ->{ | r} a
 runFsErrorHost comp =
   let
