@@ -92,7 +92,7 @@ selfExit c = runMain (@vuna@prim_eff_exit_process_host c)
 export childRunIn : String -> List String ->{process} Int
 childRunIn dir args =
   let
-    step = processHostStep "runIn ${dir}" (runMain (hostRunInOutcome dir args))
+    step = processHostStep "runIn ${dir}" (runMain (@vuna@host@runIn dir args))
   in case step of
       ProcessHostStepOk v => v
       ProcessHostStepFail e => runMain (processFail e)
@@ -101,7 +101,7 @@ childRunIn dir args =
 export childSpawn : List String ->{process} Int
 childSpawn args =
   let
-    step = processHostStep "spawn" (runMain (hostSpawnOutcome args))
+    step = processHostStep "spawn" (runMain (@vuna@host@spawn args))
   in case step of
       ProcessHostStepOk v => v
       ProcessHostStepFail e => runMain (processFail e)
@@ -110,7 +110,7 @@ childSpawn args =
 export childWait : Int ->{process} Int
 childWait h =
   let
-    step = processHostStep "wait" (runMain (hostWaitOutcome h))
+    step = processHostStep "wait" (runMain (@vuna@host@wait h))
   in case step of
       ProcessHostStepOk v => v
       ProcessHostStepFail e => runMain (processFail e)
@@ -119,7 +119,7 @@ childWait h =
 export childSpawnPiped : List String ->{process} Int
 childSpawnPiped args =
   let
-    step = processHostStep "spawnPiped" (runMain (hostSpawnPipedOutcome args))
+    step = processHostStep "spawnPiped" (runMain (@vuna@host@spawnPiped args))
   in case step of
       ProcessHostStepOk v => v
       ProcessHostStepFail e => runMain (processFail e)
@@ -128,7 +128,7 @@ childSpawnPiped args =
 export childSpawnPty : Int -> Int -> List String ->{process} Int
 childSpawnPty cols rows args =
   let
-    step = processHostStep "spawnPty" (runMain (hostSpawnPtyOutcome cols rows args))
+    step = processHostStep "spawnPty" (runMain (@vuna@host@spawnPty cols rows args))
   in case step of
       ProcessHostStepOk v => v
       ProcessHostStepFail e => runMain (processFail e)
@@ -137,7 +137,7 @@ childSpawnPty cols rows args =
 export childWrite : Int -> String ->{process} Int
 childWrite h s =
   let
-    step = processHostStep "write" (runMain (hostChildWriteOutcome h s))
+    step = processHostStep "write" (runMain (@vuna@host@childWrite h s))
   in case step of
       ProcessHostStepOk v => v
       ProcessHostStepFail e => runMain (processFail e)
@@ -146,7 +146,7 @@ childWrite h s =
 export childRead : Int -> Nat -> Int ->{process} ChildReadResult
 childRead h n t =
   let
-    step = processHostStep "read" (runMain (hostChildReadOutcome h (natToInt n) t))
+    step = processHostStep "read" (runMain (@vuna@host@childRead h (natToInt n) t))
   in case step of
       ProcessHostStepOk hr => childReadOfHost hr
       ProcessHostStepFail e => runMain (processFail e)
@@ -155,7 +155,7 @@ childRead h n t =
 export childClose : Int ->{process} Int
 childClose h =
   let
-    step = processHostStep "close" (runMain (hostChildCloseOutcome h))
+    step = processHostStep "close" (runMain (@vuna@host@childClose h))
   in case step of
       ProcessHostStepOk v => v
       ProcessHostStepFail e => runMain (processFail e)
@@ -164,7 +164,7 @@ childClose h =
 export childResize : Int -> Int -> Int ->{process} Int
 childResize h cols rows =
   let
-    step = processHostStep "resize" (runMain (hostChildResizeOutcome h cols rows))
+    step = processHostStep "resize" (runMain (@vuna@host@childResize h cols rows))
   in case step of
       ProcessHostStepOk v => v
       ProcessHostStepFail e => runMain (processFail e)

@@ -752,14 +752,10 @@ ctorOpaqueTableOf ln datas =
 -- | 构建 lowering 环境（split 路径每个程序一份；check 路径用 `lwEnvWithUnit ""`）。
 export mkLwEnv : LangNames -> List DtData -> List DtDef -> List (String, Term) -> String -> Check LwEnv
 mkLwEnv ln datas defs globals unit =
-  let
-    -- 过渡期宿主结果包装函数：只供旧锚点检查/运行；新编译器按规范名降级为宿主结果符号，
-    -- 不把它们当运行时定义（函数体不进入 lowering / 擦除检查）。
-    defs0 = filter (\d => not (isHostOutcomeBridgeName (dtDefName d))) defs
-  in Compiler.Common.Check.bind (eraseDefs ln defs0) (
+  Compiler.Common.Check.bind (eraseDefs ln defs) (
       \p =>
         case p of
-          (defs2, runtimeTbl) => OkC (mkLwEnvFromErased ln datas defs2 defs0 runtimeTbl globals unit)
+          (defs2, runtimeTbl) => OkC (mkLwEnvFromErased ln datas defs2 defs runtimeTbl globals unit)
     )
 
 -- | 擦除后 Core 的 typed view：运行时 `TVar` 下标归一化；类型面（binder 槽 /

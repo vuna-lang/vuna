@@ -1,14 +1,7 @@
--- | 宿主操作的结构化结果：把失败/EOF/超时变成返回值本身携带的事实，
--- 不再由 handler 在操作之后另读宿主状态槽。
---
--- 具体宿主原语在编译器中按规范名降级到返回结构化结果的运行时实现；这里只保留
--- 包装函数的类型签名，供 Base 能力模块调用。
--- 过渡：0.1.0-alpha.32 锚点升级后删除这些包装函数与编译器桥接表，Base 直接调用隐藏原语。
+-- | 宿主操作的结构化结果：把失败/EOF/超时变成返回值本身携带的事实。
+-- 宿主原语直接返回这些结果，调用方无需另读状态槽。
 
 import Prelude
-import Base.Data.Bool
-import Base.Data.List
-import Base.Data.String
 
 -- | 宿主操作结果：成功携带负载；失败种类是闭合变体（覆盖宿主状态码表）。
 export data HostResult a(..) : Type where
@@ -39,56 +32,3 @@ export data HostRead(..) : Type where
   HostReadTimeout : HostRead
   -- | 读到一段数据。
   HostReadData : String -> HostRead
-
--- ---------------------------------------------------------------
--- 结构化宿主原语包装（编译器按规范名降级到运行时结构化结果实现）
--- ---------------------------------------------------------------
-export axiom hostReadFileOutcome : String -> () ->{} HostResult String
-
-export axiom hostReadFileRangeOutcome : String -> Int -> Int -> () ->{} HostResult String
-
-export axiom hostWriteFileOutcome : String -> String -> () ->{} HostResult Int
-
-export axiom hostWriteFileAtomicOutcome : String -> String -> () ->{} HostResult Int
-
-export axiom hostReadDirOutcome : String -> () ->{} HostResult (List String)
-
-export axiom hostIsDirectoryOutcome : String -> () ->{} HostResult Bool
-
-export axiom hostMakeDirOutcome : String -> () ->{} HostResult Int
-
-export axiom hostRemoveFileOutcome : String -> () ->{} HostResult Int
-
-export axiom hostRemoveTreeOutcome : String -> () ->{} HostResult Int
-
-export axiom hostRenameOutcome : String -> String -> () ->{} HostResult Int
-
-export axiom hostSymlinkOutcome : String -> String -> () ->{} HostResult Int
-
-export axiom hostMakeDirExclusiveOutcome : String -> () ->{} HostResult Int
-
-export axiom hostFileMtimeOutcome : String -> () ->{} HostResult Int
-
-export axiom hostFileSizeOutcome : String -> () ->{} HostResult Int
-
-export axiom hostRunInOutcome : String -> List String -> () ->{} HostResult Int
-
-export axiom hostSpawnOutcome : List String -> () ->{} HostResult Int
-
-export axiom hostWaitOutcome : Int -> () ->{} HostResult Int
-
-export axiom hostSpawnPipedOutcome : List String -> () ->{} HostResult Int
-
-export axiom hostSpawnPtyOutcome : Int -> Int -> List String -> () ->{} HostResult Int
-
-export axiom hostChildWriteOutcome : Int -> String -> () ->{} HostResult Int
-
-export axiom hostChildReadOutcome : Int -> Int -> Int -> () ->{} HostResult HostRead
-
-export axiom hostChildCloseOutcome : Int -> () ->{} HostResult Int
-
-export axiom hostChildResizeOutcome : Int -> Int -> Int -> () ->{} HostResult Int
-
-export axiom hostReadLineOutcome : () ->{} HostRead
-
-export axiom hostReadBytesOutcome : Int -> () ->{} HostRead
