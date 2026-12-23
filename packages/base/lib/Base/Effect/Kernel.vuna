@@ -17,7 +17,7 @@
 -- 用户面只有 `perform` / `handle` / `with` / `handler` / `mask` 与 `effect` 声明；
 -- 本模块的包装原语是编译器降级与 Base 效应模块的信任边界，全部落到同一个
 -- `prim_effectHandleIdAction` / `prim_effectPerformId`：默认与带 tag 的 `perform` /
--- `handle`、以及供 Base 包装层使用的通用 `handleEffectRaw`。`key`/`keyId` 是运行时
+-- `handle`、。`key`/`keyId` 是运行时
 -- 派发路由（`keyId` 由 lowering 把字面量 `effectId key` 折成常量），`sig` 是类型层
 -- 结果索引族的擦除包装（`sigOf sig`），`keyId` / `sig` 是实现细节。
 
@@ -79,9 +79,8 @@ export handleEffectTagged : (0 tag : String) -> (key : String) -> (keyId : Int) 
 handleEffectTagged tag key keyId sig comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp
 
--- | 库级通用 handler 原语：`opH` 是任意形状的 handler 实现（含 answer 行 / 带宿主行的
--- opH）；`ret : a -> b`，返回 `() ->{r} b` 动作。供 Base 效应包装层实现通用 handler，
--- 不是第二套语义：底层仍是同一个 `prim_effectHandleIdAction`。
+-- | 库级通用 handler 原语（过渡）：`opH` 是任意形状的 handler 实现（含 answer 行），
+-- 供 Fs / Process 等带 typed-error 收口行与 Test.Engine 使用；锚点升级后再清理。
 export handleEffectRaw : (e : Type) -> {r : Row} -> {op : Type} -> {a : Type} -> {b : Type} -> {h : Type} -> (key : String) -> (keyId : Int) -> ( () ->{ | e :: r} a ) -> (a -> b) -> h -> ( () ->{ | r} b )
 handleEffectRaw e key keyId comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp

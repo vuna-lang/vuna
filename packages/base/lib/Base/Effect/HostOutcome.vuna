@@ -1,11 +1,10 @@
--- | 宿主操作的结构化结果（内部过渡层）：把失败/EOF/超时变成返回值本身携带的事实，
+-- | 宿主操作的结构化结果：把失败/EOF/超时变成返回值本身携带的事实，
 -- 不再由 handler 在操作之后另读宿主状态槽。
 --
--- 对旧锚点仍能编译：包装函数体暂时沿用旧 `@vuna@host@try*` 原语与状态槽；
--- 新编译器会把这些包装函数降级到返回结构化结果的新宿主原语。过渡清除见 TODO.md。
+-- 具体宿主原语在编译器中按规范名降级到返回结构化结果的运行时实现；这里只保留
+-- 包装函数的类型签名，供 Base 能力模块调用。
 
 import Prelude
-import Base.Effect.Host
 import Base.Data.Bool
 import Base.Data.List
 import Base.Data.String
@@ -41,237 +40,54 @@ export data HostRead(..) : Type where
   HostReadData : String -> HostRead
 
 -- ---------------------------------------------------------------
--- 兼容探测（仅旧锚点编译器使用；新编译器擦除这些包装函数体）
+-- 结构化宿主原语包装（编译器按规范名降级到运行时结构化结果实现）
 -- ---------------------------------------------------------------
-hostFailure : Int -> HostResult a
-hostFailure code =
-  if code == 1 then HostMissing
-  else if code == 2 then HostDenied
-  else if code == 3 then HostNoSpace
-  else if code == 4 then HostNotDir
-  else if code == 5 then HostIsDir
-  else if code == 6 then HostExists
-  else if code == 10 then HostTooMany
-  else HostIo
+export axiom hostReadFileOutcome : String -> () ->{HostOp} HostResult String
 
-hostResultOf : Int -> a -> HostResult a
-hostResultOf code v = if code == 0 then HostOk v else hostFailure code
+export axiom hostReadFileRangeOutcome : String -> Int -> Int -> () ->{HostOp} HostResult String
 
-hostProbeString : String -> HostResult String
-hostProbeString v =
-  let
-    code = if strLength v >= 0 then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
-  in hostResultOf code v
+export axiom hostWriteFileOutcome : String -> String -> () ->{HostOp} HostResult Int
 
-hostProbeInt : Int -> HostResult Int
-hostProbeInt v =
-  let
-    code = if v >= 0 then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
-  in hostResultOf code v
+export axiom hostWriteFileAtomicOutcome : String -> String -> () ->{HostOp} HostResult Int
 
-hostProbeBool : Bool -> HostResult Bool
-hostProbeBool v =
-  let
-    code = if v then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
-  in hostResultOf code v
+export axiom hostReadDirOutcome : String -> () ->{HostOp} HostResult (List String)
 
-hostProbeList : List a -> HostResult (List a)
-hostProbeList v =
-  let
-    code =
-      case v of
-        [] => runMain @vuna@prim_eff_hostStatus
-        _ :: _ => runMain @vuna@prim_eff_hostStatus
-  in hostResultOf code v
+export axiom hostIsDirectoryOutcome : String -> () ->{HostOp} HostResult Bool
 
-hostProbeChildRead : String -> HostResult HostRead
-hostProbeChildRead v =
-  let
-    code = if strLength v >= 0 then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
-  in if code == 0 then HostOk (HostReadData v)
-     else if code == 1 then HostOk HostReadEof
-     else if code == 2 then HostOk HostReadTimeout
-     else hostFailure code
+export axiom hostMakeDirOutcome : String -> () ->{HostOp} HostResult Int
 
-hostProbeStdin : String -> HostRead
-hostProbeStdin v =
-  let
-    code = if strLength v >= 0 then runMain @vuna@prim_eff_hostStatus else runMain @vuna@prim_eff_hostStatus
-  in if code == 1 then HostReadEof else HostReadData v
+export axiom hostRemoveFileOutcome : String -> () ->{HostOp} HostResult Int
 
--- ---------------------------------------------------------------
--- 结构化宿主原语包装（新编译器按规范名降级，不执行函数体）
--- ---------------------------------------------------------------
-export hostReadFileOutcome : String -> () ->{HostOp} HostResult String
-hostReadFileOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryReadFile p)
-    in hostProbeString v
+export axiom hostRemoveTreeOutcome : String -> () ->{HostOp} HostResult Int
 
-export hostReadFileRangeOutcome : String -> Int -> Int -> () ->{HostOp} HostResult String
-hostReadFileRangeOutcome p offset length =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryReadFileRange p offset length)
-    in hostProbeString v
+export axiom hostRenameOutcome : String -> String -> () ->{HostOp} HostResult Int
 
-export hostWriteFileOutcome : String -> String -> () ->{HostOp} HostResult Int
-hostWriteFileOutcome p s =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryWriteFile p s)
-    in hostProbeInt v
+export axiom hostSymlinkOutcome : String -> String -> () ->{HostOp} HostResult Int
 
-export hostWriteFileAtomicOutcome : String -> String -> () ->{HostOp} HostResult Int
-hostWriteFileAtomicOutcome p s =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryWriteFileAtomic p s)
-    in hostProbeInt v
+export axiom hostMakeDirExclusiveOutcome : String -> () ->{HostOp} HostResult Int
 
-export hostReadDirOutcome : String -> () ->{HostOp} HostResult (List String)
-hostReadDirOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryReadDir p)
-    in hostProbeList v
+export axiom hostFileMtimeOutcome : String -> () ->{HostOp} HostResult Int
 
-export hostIsDirectoryOutcome : String -> () ->{HostOp} HostResult Bool
-hostIsDirectoryOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryIsDirectory p)
-    in hostProbeBool v
+export axiom hostFileSizeOutcome : String -> () ->{HostOp} HostResult Int
 
-export hostMakeDirOutcome : String -> () ->{HostOp} HostResult Int
-hostMakeDirOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryMakeDir p)
-    in hostProbeInt v
+export axiom hostRunInOutcome : String -> List String -> () ->{HostOp} HostResult Int
 
-export hostRemoveFileOutcome : String -> () ->{HostOp} HostResult Int
-hostRemoveFileOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryRemoveFile p)
-    in hostProbeInt v
+export axiom hostSpawnOutcome : List String -> () ->{HostOp} HostResult Int
 
-export hostRemoveTreeOutcome : String -> () ->{HostOp} HostResult Int
-hostRemoveTreeOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryRemoveTree p)
-    in hostProbeInt v
+export axiom hostWaitOutcome : Int -> () ->{HostOp} HostResult Int
 
-export hostRenameOutcome : String -> String -> () ->{HostOp} HostResult Int
-hostRenameOutcome src dst =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryRename src dst)
-    in hostProbeInt v
+export axiom hostSpawnPipedOutcome : List String -> () ->{HostOp} HostResult Int
 
-export hostSymlinkOutcome : String -> String -> () ->{HostOp} HostResult Int
-hostSymlinkOutcome target link =
-  \_ =>
-    let
-      v = runMain (@vuna@host@trySymlink target link)
-    in hostProbeInt v
+export axiom hostSpawnPtyOutcome : Int -> Int -> List String -> () ->{HostOp} HostResult Int
 
-export hostMakeDirExclusiveOutcome : String -> () ->{HostOp} HostResult Int
-hostMakeDirExclusiveOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryMakeDirExclusive p)
-    in hostProbeInt v
+export axiom hostChildWriteOutcome : Int -> String -> () ->{HostOp} HostResult Int
 
-export hostFileMtimeOutcome : String -> () ->{HostOp} HostResult Int
-hostFileMtimeOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@fileMtime p)
-    in hostProbeInt v
+export axiom hostChildReadOutcome : Int -> Int -> Int -> () ->{HostOp} HostResult HostRead
 
-export hostFileSizeOutcome : String -> () ->{HostOp} HostResult Int
-hostFileSizeOutcome p =
-  \_ =>
-    let
-      v = runMain (@vuna@host@fileSize p)
-    in hostProbeInt v
+export axiom hostChildCloseOutcome : Int -> () ->{HostOp} HostResult Int
 
-export hostRunInOutcome : String -> List String -> () ->{HostOp} HostResult Int
-hostRunInOutcome dir args =
-  \_ =>
-    let
-      v = runMain (@vuna@host@tryRunIn dir args)
-    in hostProbeInt v
+export axiom hostChildResizeOutcome : Int -> Int -> Int -> () ->{HostOp} HostResult Int
 
-export hostSpawnOutcome : List String -> () ->{HostOp} HostResult Int
-hostSpawnOutcome args =
-  \_ =>
-    let
-      v = runMain (@vuna@prim_eff_spawn args)
-    in hostProbeInt v
+export axiom hostReadLineOutcome : () ->{HostOp} HostRead
 
-export hostWaitOutcome : Int -> () ->{HostOp} HostResult Int
-hostWaitOutcome h =
-  \_ =>
-    let
-      v = runMain (@vuna@prim_eff_wait h)
-    in hostProbeInt v
-
-export hostSpawnPipedOutcome : List String -> () ->{HostOp} HostResult Int
-hostSpawnPipedOutcome args =
-  \_ =>
-    let
-      v = runMain (@vuna@prim_eff_spawnPiped args)
-    in hostProbeInt v
-
-export hostSpawnPtyOutcome : Int -> Int -> List String -> () ->{HostOp} HostResult Int
-hostSpawnPtyOutcome cols rows args =
-  \_ =>
-    let
-      v = runMain (@vuna@prim_eff_spawnPty cols rows args)
-    in hostProbeInt v
-
-export hostChildWriteOutcome : Int -> String -> () ->{HostOp} HostResult Int
-hostChildWriteOutcome h s =
-  \_ =>
-    let
-      v = runMain (@vuna@prim_eff_childWrite h s)
-    in hostProbeInt v
-
-export hostChildReadOutcome : Int -> Int -> Int -> () ->{HostOp} HostResult HostRead
-hostChildReadOutcome h n t =
-  \_ =>
-    let
-      v = runMain (@vuna@prim_eff_childRead h n t)
-    in hostProbeChildRead v
-
-export hostChildCloseOutcome : Int -> () ->{HostOp} HostResult Int
-hostChildCloseOutcome h =
-  \_ =>
-    let
-      v = runMain (@vuna@prim_eff_childClose h)
-    in hostProbeInt v
-
-export hostChildResizeOutcome : Int -> Int -> Int -> () ->{HostOp} HostResult Int
-hostChildResizeOutcome h cols rows =
-  \_ =>
-    let
-      v = runMain (@vuna@prim_eff_childResize h cols rows)
-    in hostProbeInt v
-
-export hostReadLineOutcome : () ->{HostOp} HostRead
-hostReadLineOutcome =
-  let
-    v = runMain (@vuna@host@readLine)
-  in hostProbeStdin v
-
-export hostReadBytesOutcome : Int -> () ->{HostOp} HostRead
-hostReadBytesOutcome n =
-  \_ =>
-    let
-      v = runMain (@vuna@host@readBytes n)
-    in hostProbeStdin v
+export axiom hostReadBytesOutcome : Int -> () ->{HostOp} HostRead

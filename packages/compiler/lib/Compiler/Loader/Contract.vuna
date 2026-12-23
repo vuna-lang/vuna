@@ -117,7 +117,6 @@ resolveLangNames modules =
       lnActionPerformEffectTaggedName = resolveItem modules LiActionPerformEffectTaggedName,
       lnActionHandleEffectName = resolveItem modules LiActionHandleEffectName,
       lnActionHandleEffectTaggedName = resolveItem modules LiActionHandleEffectTaggedName,
-      lnActionHandleEffectRawName = resolveItem modules LiActionHandleEffectRawName,
       lnActionTaggedName = resolveItem modules LiActionTaggedName,
       lnActionSigFnName = resolveItem modules LiActionSigFnName,
       lnActionMainRunName = resolveItem modules LiActionMainRunName,

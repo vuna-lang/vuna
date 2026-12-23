@@ -1,65 +1,31 @@
--- | 一阶时钟效应：行标签是 `clock`，操作 `Now`（微秒时间戳）与 `SleepMicros`（睡 n 微秒）；真实 handler 直调 `effTimeUs_host` 与 `@vuna@host@sleep`。
+-- | 一阶时钟能力：行标签是 `clock`，公开函数直接执行宿主原语。
 --
--- 边界：睡眠是阻塞睡眠，不是忙等；`Base.Effect.Clock` 直调原生原语，不存在忙等回退。
+-- 边界：睡眠是阻塞睡眠，不是忙等。
 
 import Prelude
-import Base.Effect.Kernel as Kernel
-import Base.Effect.Host
 
--- | clock 操作：`Now`（微秒时间戳）与 `SleepMicros`（睡眠微秒数）。
-export effect clock
-  -- | 读当前时间戳（微秒）。
-  fun now : Int
-  -- | 睡眠给定微秒数（结果：`Int` 占位）。
-  fun sleepMicros : Int -> Int
+-- | clock 能力标签族（无操作，空效应）。
+export data ClockOp : Type -> Type where
+
+-- | 表面效应名：`clock = ClockOp`。
+export clock : Type -> Type
+clock = ClockOp
 
 -- | 读当前时间戳（微秒）。
 export clockNow : () ->{clock} Int
 clockNow = runMain effTimeUs_host
 
--- | 睡 `us` 微秒；真实 handler 走编译器原生 `@vuna@host@sleep`（阻塞睡眠，不是忙等）。
+-- | 睡 `us` 微秒（阻塞睡眠，不是忙等）。
 export clockSleepMicros : Int ->{clock} Int
 clockSleepMicros us =
   let
     _ = runMain (@vuna@host@sleep us)
   in 0
 
--- | 一阶 handler：`ret` / `opH` 由调用方给出，结果行删除 `clock`。
-handleClock : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ClockOp i) -> (i -> b) -> b) -> ( () ->{clock | r} a ) ->{ | r} b
-handleClock ret opH comp = handleEffectRaw (EffLabel clock) "Base.Effect.Clock.ClockOp" (effectId "Base.Effect.Clock.ClockOp") comp ret opH
+-- | entry 自动预装用：擦除 `clock` 类型行。
+runClockHost : {a : Type} -> ( () ->{clock | r} a ) ->{ | r} a
+runClockHost comp = \_ => runMain comp
 
--- ---------------------------------------------------------------
--- 带行 handler（entry 自动预装用；不导出）
--- ---------------------------------------------------------------
--- | 带 `clock` 行的 op 解释：时间走 `effTimeUs_host`，睡眠走 `@vuna@host@sleep` 后写穿继续
--- （answer 行是宿主行 `[HostOp]`）。
-clockOpHIOHost : {a : Type} -> (i : Type) -> (o : ClockOp i) -> (i ->{HostOp} a) ->{HostOp} a
-clockOpHIOHost i op k =
-  case op of
-    Now =>
-      let
-        t = runMain effTimeUs_host
-      in k t
-    SleepMicros us =>
-      let
-        slept = runMain (@vuna@host@sleep us)
-      in k 0
-
-clockHostRet : {a : Type} -> a -> ( () ->{HostOp} a )
-clockHostRet a = pure a
-
--- | 带行的宿主 handler：删掉 `clock`，answer 是 `() ->{clock} a`（不导出）。
-handleClockHostHost : {a : Type} -> ( () ->{clock | r} a ) ->{ | r} (( () ->{HostOp} a ))
-handleClockHostHost comp =
-  handleEffectRaw (EffLabel clock) "Base.Effect.Clock.ClockOp" (effectId "Base.Effect.Clock.ClockOp") comp clockHostRet clockOpHIOHost
-
--- | entry 自动预装用（泛化 r）：把行头 `clock` 的 send 翻译成宿主 intrinsic。
-runClockHost : {a : Type} -> ( () ->{clock | r} a ) ->{ | rowExtend r [HostOp]} a
-runClockHost comp = runMain (runMain (handleClockHostHost comp))
-
--- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
+-- | worker / 子计算用：关闭 `clock` 行。
 export runClockIn : {a : Type} -> ( () ->{clock | r} a ) ->{ | r} a
-runClockIn comp =
-  let
-    inner = handleClockHostHost comp
-  in hostSync inner
+runClockIn comp = runClockHost comp
