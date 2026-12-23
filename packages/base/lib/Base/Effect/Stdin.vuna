@@ -1,11 +1,12 @@
 -- | 一阶标准输入效应：行标签是 `stdin`，操作 `ReadLine`（读一行）与 `ReadBytes`（最多读 n 字节，n 是度量 → `Nat`）。
 --
 -- 两者在 EOF 时给 `Nothing`，不把 EOF 与空串混成一个值（空行是 `Just ""`）。真实 handler
--- 直调 `@vuna@host@readLine` / `@vuna@host@readBytes`，EOF 由宿主状态槽区分。
+-- 通过结构化宿主结果区分数据与 EOF。
 
 import Prelude
 import Base.Effect.Kernel as Kernel
 import Base.Effect.Host
+import Base.Effect.HostOutcome
 import Base.Class.Eq
 import Base.Data.Maybe
 import Base.Data.Nat
@@ -33,23 +34,25 @@ handleStdin ret opH comp = handleEffectRaw (EffLabel stdin) "Base.Effect.Stdin.S
 -- ---------------------------------------------------------------
 -- 带行 handler（entry 自动预装用；不导出）
 -- ---------------------------------------------------------------
-stdinStatusAfterString : String ->{HostOp} Int
-stdinStatusAfterString s = if strLength s >= 0 then @vuna@prim_eff_hostStatus else @vuna@prim_eff_hostStatus
+stdinReadResult : HostRead -> Maybe String
+stdinReadResult r =
+  case r of
+    HostReadData s => Just s
+    HostReadEof => Nothing
+    HostReadTimeout => Nothing
 
--- | 带 `stdin` 行的 op 解释：宿主原语读入后按状态槽区分 EOF，再写穿继续（answer 行是宿主行 `[HostOp]`）。
+-- | 带 `stdin` 行的 op 解释：宿主原语返回结构化读取结果（数据 / EOF），再写穿继续（answer 行是宿主行 `[HostOp]`）。
 stdinOpHIOHost : {a : Type} -> (i : Type) -> (o : StdinOp i) -> (i ->{HostOp} a) ->{HostOp} a
 stdinOpHIOHost i op k =
   case op of
     ReadLine =>
       let
-        v = @vuna@host@readLine
-        ok = stdinStatusAfterString v
-      in if ok == 1 then k Nothing else k (Just v)
+        r = hostSync hostReadLineOutcome
+      in k (stdinReadResult r)
     ReadBytes n =>
       let
-        v = @vuna@host@readBytes (natToInt n)
-        ok = stdinStatusAfterString v
-      in if ok == 1 then k Nothing else k (Just v)
+        r = hostSync (hostReadBytesOutcome (natToInt n))
+      in k (stdinReadResult r)
 
 stdinHostRet : {a : Type} -> a -> ( () ->{HostOp} a )
 stdinHostRet a = pure a

@@ -21,7 +21,7 @@ export runHost : {a : Type} -> ( () ->{HostOp} a ) -> a
 runHost e = runMain e
 
 -- | 同步执行一个宿主原语并把结果放回任意行。**必须留在动作里求值**：直接写
--- `pure (runHost e)` 会在构造时就跑原语，零参定义（`fsHostStatus` 这样的
--- 取值封装）会被顶层 `let` 缓存成常量；`runMain` 包在 thunk 里把求值留在动作执行期。
+-- `pure (runHost e)` 会在构造时就跑原语，零参取值封装（顶层 `let` 缓存）
+-- 会被固化成常量；`runMain` 包在 thunk 里把求值留在动作执行期。
 export hostSync : {a : Type} -> ( () ->{HostOp} a ) ->{ | r} a
 hostSync e = runMain e
