@@ -23,6 +23,6 @@ main : Int
 main =
   runMain (
       handle (loop (natFromInt 20000) 0) {
-        fun AskSpan p -> p.lo * 100 + p.hi * 10 + p.step
+        fun askSpan p -> p.lo * 100 + p.hi * 10 + p.step
       }
     )

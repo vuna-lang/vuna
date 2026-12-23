@@ -11,5 +11,4 @@
 
 ## 0.1.0-alpha.34 之后
 
-- 把 Base 默认 handler 与 smoke 的 handler 子句改为小写操作名写法，并删除旧的“构造子名作子句头”拼写（需要锚点支持小写子句头）；同时把用户 `effect` 声明不再需要 `import Base.Effect.Kernel` 作为正式保证。验收：`rg` 无旧大写子句头，`scripts/gate.sh local` 与最小用户效应包构建运行通过。
 - 删除旧失败收口别名 `Base.Effect.Fs.runFsErrorHost` / `Base.Effect.Process.runProcessErrorHost`（编译器契约已切到 `fsErrorDefault` / `processErrorDefault`）。验收：`rg` 无旧名，`scripts/gate.sh local` 通过。

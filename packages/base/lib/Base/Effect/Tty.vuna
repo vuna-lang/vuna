@@ -14,7 +14,7 @@ export effect tty
 export ttyDefault : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
 ttyDefault comp =
   handle comp {
-    ctl TtyIsTty c ->
+    ctl ttyIsTty c ->
       let
         v = ioIsTty
       in c v

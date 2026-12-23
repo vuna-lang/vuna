@@ -17,6 +17,6 @@ main : Int
 main =
   runMain (
       handle (sum (natFromInt 2000)) {
-        fun Tick n -> n
+        fun tick n -> n
       }
     )

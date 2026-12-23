@@ -13,7 +13,8 @@
   `effect name(params)` 声明 effect 与操作（`fun` / `ctl` / `val` / `final ctl`）及 sender；
   效应行可直接写 effect 名（`{console}`、`{state Int}`）。handler `handle` / `handler`
   统一接受 `fun` / `val` / `ctl` / `final ctl` 子句头，子句直接写小写操作名
-  （`ctl consolePrint s k -> ...`），并与声明 op kind 交叉校验；handler 的 `return` / op
+  （`ctl consolePrint s k -> ...`），并与声明 op kind 交叉校验；旧的构造子名子句头不再
+  接受，声明/使用 `effect` 也不需要导入 `Base.Effect.Kernel`。handler 的 `return` / op
   子句与续延共享残余效应行。效应续延是一次性的（one-shot），native 只保留
   direct 效应 lowering，无法静态证明的 handler 形状在编译期报错拒绝。实例 tag 与
   `mask @tag` 机制已删除。

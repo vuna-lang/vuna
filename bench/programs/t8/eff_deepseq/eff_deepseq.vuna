@@ -18,6 +18,6 @@ main : Int
 main =
   runMain (
       handle (sum (natFromInt 2000)) {
-        fun P n -> n
+        fun p n -> n
       }
     )
