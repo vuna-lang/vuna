@@ -1108,10 +1108,37 @@ levelEscapesAlts limit [] = False
 levelEscapesAlts limit (alt :: rest) =
   levelEscapesClo limit (vCaseAltClosure alt) || levelEscapesAlts limit rest
 
+-- | 把内部实现片段的 canonical 名折叠回公开门面名用于展示：
+-- `Prelude.Internal.Bool.Bool.True` → `Prelude.Bool.True`。身份比较仍用 canonical 名。
+firstDotFrom : String -> Int -> Int -> Int -> Int
+firstDotFrom name i n found =
+  if i >= n then found else firstDotFrom name (i + 1) n (if strAt name i == 46 then i else found)
+
+stripInternalRoot : String -> String -> String
+stripInternalRoot root name =
+  let
+    prefix = root ++ ".Internal."
+  in if startsWith prefix name then
+      let
+        rest = strSubstring (strLength prefix) (strLength name - strLength prefix) name
+        at = firstDotFrom rest 0 (strLength rest) (0 - 1)
+      in if at < 0 then name else root ++ "." ++ strSubstring (at + 1) (strLength rest - (at + 1)) rest
+    else
+      name
+
+export displayName : String -> String
+displayName name =
+  case stripInternalRoot "Prelude" name of
+    n =>
+      case stripInternalRoot "Base" n of
+        n2 =>
+          case stripInternalRoot "Test" n2 of
+            n3 => n3
+
 export showTerm : Term -> String
 showTerm (TVar name i _) = name
 showTerm (TMeta m) = "?${m}"
-showTerm (TGlobal g) = g
+showTerm (TGlobal g) = displayName g
 showTerm (TType l) = if levelToInt l == 0 then "Type" else "Type ${levelToInt l}"
 showTerm (TPi name implicit rig _row dom cod) =
   if name == "_" then
@@ -1122,10 +1149,10 @@ showTerm (TPi name implicit rig _row dom cod) =
     "(${name} : ${showTerm dom}) -> ${showTerm cod}"
 showTerm (TLam name rig _ _ body) = "\\${name} => ${showTerm body}"
 showTerm (TApp f a rig _sp) = "(${showTerm f} ${showTerm a})"
-showTerm (TCon c args) = "(${c}${showArgTerms args})"
-showTerm (TProj base c tele i fi) = "${showTerm base}.${c}#${fi}"
+showTerm (TCon c args) = "(${displayName c}${showArgTerms args})"
+showTerm (TProj base c tele i fi) = "${showTerm base}.${displayName c}#${fi}"
 showTerm (TProjAt base offset fieldTy) = "${showTerm base}.@${showTerm offset}"
-showTerm (TRecUpd base c tele idxs body) = "${showTerm base} with ${c} ${showTerm body}"
+showTerm (TRecUpd base c tele idxs body) = "${showTerm base} with ${displayName c} ${showTerm body}"
 showTerm (TCase scrut alts) = "case ${showTerm scrut} of ${showCoreAlts alts}"
 showTerm (TInt n) = strFromInt n
 showTerm (TNat n) = strFromInt n
@@ -1151,9 +1178,9 @@ showPiSig name implicit dom cod =
 
 export showTypeSig : Term -> String
 showTypeSig (TPi name implicit rig _row dom cod) = showPiSig name implicit dom cod
-showTypeSig (TCon c []) = c
+showTypeSig (TCon c []) = displayName c
 showTypeSig (TApp f a rig _sp) = "(" ++ showSigParenIfPi f ++ " " ++ showSigParenIfPi a ++ ")"
-showTypeSig (TCon c args) = "(" ++ c ++ showSigArgs args ++ ")"
+showTypeSig (TCon c args) = "(" ++ displayName c ++ showSigArgs args ++ ")"
 showTypeSig t = showTerm t
 
 showSigParenIfPi : Term -> String
@@ -1173,7 +1200,7 @@ showArgTerms ((a, rig) :: rest) = " ${showTerm a}${showArgTerms rest}"
 export showCoreAlts : List CaseAlt -> String
 showCoreAlts [] = ""
 showCoreAlts (alt :: rest) =
-  "${caseAltName alt}${showBinders (binderPairs (caseAltBinders alt))} => ${showTerm (caseAltBody alt)} | ${showCoreAlts rest}"
+  "${displayName (caseAltName alt)}${showBinders (binderPairs (caseAltBinders alt))} => ${showTerm (caseAltBody alt)} | ${showCoreAlts rest}"
 
 export showBinders : List (String, Rig) -> String
 showBinders [] = ""
