@@ -13,7 +13,7 @@
 #   readings-<version>-manifest.json     记录发布物摘要/编译器摘要/各资产 sha256/runner
 #
 # manifest 最后上传，作为「该版本基线完整」的标记；`--force` 才覆盖已存在的基线。
-# 本脚本只把回归写进摘要，不因 bench --check 的 WARN/FAIL 退出（发布已不可回滚）。
+# 本脚本只把回归写进摘要（按同 job A/B、产物字节与稳态分配口径），不因 bench 失败退出（发布已不可回滚）。
 set -euo pipefail
 
 VERSION=""
@@ -85,6 +85,8 @@ cd "$REPO"
 # 旧 tag 的基线重跑保持原口径，不硬塞新参数。
 supports_ab=0
 if grep -q -- '--save-binaries' bench/run.sh 2>/dev/null; then supports_ab=1; fi
+# 稳态分配回退/改善的绝对量下限：过滤 32B→64B 这类百分比很大但量级可忽略的变化。
+alloc_min_delta_bytes=4096
 
 for tool in gh jq git tar zstd sha256sum awk sort wc uname getconf; do
   command -v "$tool" >/dev/null 2>&1 || die "缺少工具 $tool"
@@ -289,9 +291,6 @@ run_programs() {
         args+=(--only "$name")
       done
     fi
-    if [ -n "$prev_programs" ]; then
-      args+=(--check --baseline "$prev_programs" --ratio-only)
-    fi
     rm -f "$out_programs"
     programs_rc=0
     run_suite_in "$programs_repo" "$programs_log" bash bench/run.sh "${args[@]}" || programs_rc=$?
@@ -339,17 +338,6 @@ run_suite_in "$programs_repo" "$obs_log" bash bench/run.sh --obs \
   --compiler "$VUNA_BIN" --json "$out_obs" || obs_rc=$?
 jq -e . "$out_obs" >/dev/null 2>&1 || die "obs 基准没有产出有效 JSON（exit $obs_rc）"
 sh "$script_root/bench/zero-gc.sh" "$out_obs" --json-out "$zero_gc_cases" >/dev/null
-
-verdict_of() {
-  local log=$1 fallback=$2 found
-  found=$(grep -o 'PERF-CHECK-[A-Z-]*' "$log" | tail -n 1 || true)
-  if [ -n "$found" ]; then printf '%s' "$found"; else printf '%s' "$fallback"; fi
-}
-if [ -n "$prev_programs" ]; then
-  programs_verdict=$(verdict_of "$programs_log" "exit-$programs_rc")
-else
-  programs_verdict="首个基线"
-fi
 
 timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 arch=$(uname -m)
@@ -429,10 +417,16 @@ awk -F '\t' '$2 != "ok" && $2 != "none"' "$ab_tsv" >"$ab_skipped_tsv"
 if [ -n "$prev_programs" ] && [ "$ab_ok_count" -gt 0 ]; then
   awk -F '\t' '
     $2 == "ok" && $3 != "-" && $3 + 0 > 0 {
-      printf "%s\tCPU(A/B)\t1.00\t%.4f\t%.1f\n", $1, $3, ($3 - 1) * 100
+      d = ($5 != "-" && $6 != "-") ? $6 - $5 : 0
+      ad = d < 0 ? -d : d
+      disp = ($5 != "-" && $6 != "-") ? sprintf("%+.3f ms", d) : "-"
+      printf "%s\tCPU(A/B)\t1.00\t%.4f\t%.1f\t%.6f\t%s\n", $1, $3, ($3 - 1) * 100, ad, disp
     }
     $2 == "ok" && $4 != "-" && $4 + 0 > 0 {
-      printf "%s\tRSS(A/B)\t1.00\t%.4f\t%.1f\n", $1, $4, ($4 - 1) * 100
+      d = ($7 != "-" && $8 != "-") ? $8 - $7 : 0
+      ad = d < 0 ? -d : d
+      disp = ($7 != "-" && $8 != "-") ? sprintf("%+.0f KB", d) : "-"
+      printf "%s\tRSS(A/B)\t1.00\t%.4f\t%.1f\t%.6f\t%s\n", $1, $4, ($4 - 1) * 100, ad, disp
     }
   ' "$ab_tsv" >>"$runtime_tsv"
 fi
@@ -450,10 +444,17 @@ zg_gained_data=0
 zg_zero_old=0
 zg_zero_cur=0
 zg_alloc_cases=0
+zg_alloc_only=0
 zg_sum_old=0
 zg_sum_cur=0
 zg_new_n=0
 zg_lost_n=0
+zg_inc_n=0
+zg_dec_n=0
+zg_inc_sum=0
+zg_dec_sum=0
+zg_top_name=""
+zg_top_delta=0
 if [ -n "$prev_programs" ]; then
   jq -n --slurpfile cur "$zero_gc_cases" --slurpfile old "$WORK/prev/zero-gc-cases.json" '
     def key: (.name + "|" + (.backend // "native"));
@@ -477,6 +478,7 @@ if [ -n "$prev_programs" ]; then
         common_zero_old: ([$measured[] | select(.o.status == "zero-gc")] | length),
         common_zero_cur: ([$measured[] | select(.c.status == "zero-gc")] | length),
         common_alloc_cases: ($paired | length),
+        common_alloc_only: ([$measured[] | select(.o.status == "allocates" and .c.status == "allocates")] | length),
         common_alloc_old: ([$paired[].o.steady_alloc_bytes] | add // 0),
         common_alloc_cur: ([$paired[].c.steady_alloc_bytes] | add // 0),
         new_zero: [$measured[]
@@ -517,10 +519,17 @@ if [ -n "$prev_programs" ]; then
   zg_zero_old=$(jq -r '.common_zero_old' "$zero_gc_diff")
   zg_zero_cur=$(jq -r '.common_zero_cur' "$zero_gc_diff")
   zg_alloc_cases=$(jq -r '.common_alloc_cases' "$zero_gc_diff")
+  zg_alloc_only=$(jq -r '.common_alloc_only' "$zero_gc_diff")
   zg_sum_old=$(jq -r '.common_alloc_old' "$zero_gc_diff")
   zg_sum_cur=$(jq -r '.common_alloc_cur' "$zero_gc_diff")
   zg_new_n=$(jq -r '.new_zero | length' "$zero_gc_diff")
   zg_lost_n=$(jq -r '.lost_zero | length' "$zero_gc_diff")
+  zg_inc_n=$(jq -r '.increased | length' "$zero_gc_diff")
+  zg_dec_n=$(jq -r '.reduced | length' "$zero_gc_diff")
+  zg_inc_sum=$(jq -r '[.increased[].delta] | add // 0' "$zero_gc_diff")
+  zg_dec_sum=$(jq -r '[.reduced[].delta] | add // 0' "$zero_gc_diff")
+  zg_top_name=$(jq -r '.increased[0].name // empty' "$zero_gc_diff")
+  zg_top_delta=$(jq -r '.increased[0].delta // 0' "$zero_gc_diff")
 fi
 
 if [ -n "$prev_programs" ]; then
@@ -556,33 +565,33 @@ if [ -n "$prev_programs" ]; then
   awk -F '\t' '
     $4 != "-" && ($4 > 10 || $4 < -10) {
       p = $4 + 0
-      mag = p < 0 ? -p : p
-      printf "%s\t%.6f\t%s\t产物字节\t%s\t%s\t%.6f\n", (p > 0 ? "regress" : "improve"), mag, $1, $2, $3, p
+      d = $3 - $2
+      ad = d < 0 ? -d : d
+      printf "%s\t3\t%.0f\t%s\t产物字节\t%s\t%s\t%.6f\t%+.0f B\n", (p > 0 ? "regress" : "improve"), ad, $1, $2, $3, p, d
     }
   ' "$artifacts_tsv" >>"$changes_tsv"
   awk -F '\t' '
     ($2 == "CPU(A/B)" || $2 == "RSS(A/B)") && $5 != "-" && ($5 > 10 || $5 < -10) {
       p = $5 + 0
-      mag = p < 0 ? -p : p
-      printf "%s\t%.6f\t%s\t%s\t%s\t%s\t%.6f\n", (p > 0 ? "regress" : "improve"), mag, $1, $2, $3, $4, p
+      ord = ($2 == "CPU(A/B)") ? 1 : 2
+      printf "%s\t%d\t%s\t%s\t%s\t%s\t%s\t%.6f\t%s\n", (p > 0 ? "regress" : "improve"), ord, $6, $1, $2, $3, $4, p, $7
     }
   ' "$runtime_tsv" >>"$changes_tsv"
-  jq -r '
+  jq -r --argjson min "$alloc_min_delta_bytes" '
     (.increased[]
-      | select(.pct == null or .pct > 10)
-      | (if .pct == null then 999999
-         elif .pct < 0 then -.pct else .pct end) as $mag
-      | ["regress", ($mag | tostring), .name, "稳态分配",
+      | select((.pct == null or .pct > 10) and (.delta >= $min))
+      | ["regress", "4", (.delta | tostring), .name, "稳态分配",
          (.old | tostring), (.cur | tostring),
-         (if .pct == null then "-" else (.pct | tostring) end)] | @tsv),
+         (if .pct == null then "-" else (.pct | tostring) end),
+         ("+" + (.delta | tostring) + " B")] | @tsv),
     (.reduced[]
-      | select(.pct != null and .pct < -10)
-      | (if .pct < 0 then -.pct else .pct end) as $mag
-      | ["improve", ($mag | tostring), .name, "稳态分配",
-         (.old | tostring), (.cur | tostring), (.pct | tostring)] | @tsv)
+      | select(.pct != null and .pct < -10 and (-.delta >= $min))
+      | ["improve", "4", (-.delta | tostring), .name, "稳态分配",
+         (.old | tostring), (.cur | tostring), (.pct | tostring),
+         ((.delta | tostring) + " B")] | @tsv)
   ' "$zero_gc_diff" >>"$changes_tsv"
 fi
-LC_ALL=C sort -t $'\t' -k1,1 -k2,2nr "$changes_tsv" >"$changes_sorted"
+LC_ALL=C sort -t $'\t' -k1,1 -k2,2n -k3,3nr "$changes_tsv" >"$changes_sorted"
 reg_count=$(awk -F '\t' '$1 == "regress" { n++ } END { print n + 0 }' "$changes_tsv")
 imp_count=$(awk -F '\t' '$1 == "improve" { n++ } END { print n + 0 }' "$changes_tsv")
 
@@ -609,16 +618,16 @@ emit_change_rows() {
   local dir=$1
   awk -F '\t' -v dir="$dir" '
     $1 == dir {
-      if ($4 ~ /^CPU/ || $4 ~ /^RSS/) {
-        b = sprintf("%.2fx", $5)
-        c = sprintf("%.2fx", $6)
+      if ($5 ~ /^CPU/ || $5 ~ /^RSS/) {
+        b = sprintf("%.2fx", $6)
+        c = sprintf("%.2fx", $7)
       } else {
-        b = $5
-        c = $6
+        b = $6
+        c = $7
       }
-      if ($7 == "-") change = sprintf("+%.0f B", $6 - $5)
-      else change = sprintf("%+.1f%%", $7)
-      printf "| %s | %s | %s → %s | %s |\n", $3, $4, b, c, change
+      if ($8 == "-") change = $9
+      else change = sprintf("%+.1f%%", $8)
+      printf "| %s | %s | %s → %s | %s | %s |\n", $4, $5, b, c, change, $9
     }
   ' "$changes_sorted"
 }
@@ -687,19 +696,25 @@ emit_zero_gc_transition_rows() {
     else
       echo "本次没有可用的同 job A/B 二进制存档：CPU / RSS 变化仅作参考，不计入回退/改善。"
     fi
-    echo "超过 10% 的变化：回退 $reg_count 项、改善 $imp_count 项；零 GC 状态变化 $transition_count 项。"
+    echo "超过阈值的变化：回退 $reg_count 项、改善 $imp_count 项；零 GC 状态变化 $transition_count 项。"
     if [ "$zg_measured" -gt 0 ]; then
       zg_zero_delta=$(printf '%+d' "$((zg_zero_cur - zg_zero_old))")
-      zg_summary="零 GC（双边可测 $zg_measured 项）：\`zero-gc\` $zg_zero_old → $zg_zero_cur（$zg_zero_delta）"
+      echo "零 GC（双边可测 $zg_measured 项）：\`zero-gc\` $zg_zero_old → $zg_zero_cur（$zg_zero_delta）。"
       if [ "$zg_alloc_cases" -gt 0 ]; then
         zg_sum_delta=$(awk -v c="$zg_sum_cur" -v o="$zg_sum_old" 'BEGIN { printf "%+.0f", c - o }')
         zg_sum_pct=$(awk -v c="$zg_sum_cur" -v o="$zg_sum_old" 'BEGIN {
           if (o > 0) printf "%+.1f%%", (c - o) / o * 100
           else printf "-"
         }')
-        zg_summary="$zg_summary；稳态分配合计 $zg_sum_old → $zg_sum_cur 字节（$zg_sum_delta，$zg_sum_pct）"
+        zg_flat_n=$((zg_alloc_only - zg_inc_n - zg_dec_n))
+        zg_inc_sum_s=$(awk -v v="$zg_inc_sum" 'BEGIN { printf "+%.0f", v }')
+        zg_dec_sum_s=$(awk -v v="$zg_dec_sum" 'BEGIN { printf "%.0f", v }')
+        zg_alloc_summary="稳态分配：$zg_alloc_only 个 \`allocates\` 用例中 $zg_flat_n 项持平、$zg_inc_n 项增加（合计 $zg_inc_sum_s B）、$zg_dec_n 项减少（合计 $zg_dec_sum_s B）；双边可测 $zg_alloc_cases 项净合计 $zg_sum_old → $zg_sum_cur 字节（$zg_sum_delta，$zg_sum_pct）"
+        if [ "$zg_inc_n" -gt 0 ]; then
+          zg_alloc_summary="$zg_alloc_summary；最大单项 \`$zg_top_name\` +$zg_top_delta B"
+        fi
+        echo "$zg_alloc_summary。"
       fi
-      echo "$zg_summary。"
     else
       echo '零 GC：没有同时具备 GC 读数的共同用例，无法与上一版比较。'
     fi
@@ -711,18 +726,18 @@ emit_zero_gc_transition_rows() {
   echo
   if [ -n "$prev_programs" ]; then
     if [ "$reg_count" -gt 0 ]; then
-      echo "### 回退（>10%，$reg_count 项）"
+      echo "### 回退（超过阈值，$reg_count 项）"
       echo
-      echo '| 用例 | 指标 | 上版 → 本版 | 变化 |'
-      echo '| --- | --- | --- | ---: |'
+      echo '| 用例 | 指标 | 上版 → 本版 | 变化 | 绝对变化 |'
+      echo '| --- | --- | --- | ---: | ---: |'
       emit_change_rows regress
       echo
     fi
     if [ "$imp_count" -gt 0 ]; then
-      echo "### 改善（>10%，$imp_count 项）"
+      echo "### 改善（超过阈值，$imp_count 项）"
       echo
-      echo '| 用例 | 指标 | 上版 → 本版 | 变化 |'
-      echo '| --- | --- | --- | ---: |'
+      echo '| 用例 | 指标 | 上版 → 本版 | 变化 | 绝对变化 |'
+      echo '| --- | --- | --- | ---: | ---: |'
       emit_change_rows improve
       echo
     fi
@@ -735,7 +750,7 @@ emit_zero_gc_transition_rows() {
       echo
     fi
     if [ "$reg_count" -eq 0 ] && [ "$imp_count" -eq 0 ] && [ "$transition_count" -eq 0 ]; then
-      echo "无超过 10% 的变化（共比较 $comparable_count 项）。"
+      echo "无超过阈值的变化（共比较 $comparable_count 项）。"
       echo
     fi
   fi
@@ -785,19 +800,20 @@ emit_zero_gc_transition_rows() {
     server_url=${GITHUB_SERVER_URL:-https://github.com}
     echo "- 基线资产：旧发布不可变，存于 [\`$assets_release\`](${server_url}/${repo_slug}/releases/tag/$assets_release)：$asset_names"
   fi
-  echo "- 对比检查：programs=\`$programs_verdict\`，obs=\`$obs_verdict\`"
+  echo "- 对比检查：回退 $reg_count 项、改善 $imp_count 项（按基线口径）；obs=\`$obs_verdict\`"
   if [ -n "$skipped_programs" ]; then
     echo "- 跳过 programs 基准：\`$skipped_programs\`（发布编译器无法通过该基准，详见 manifest）"
   fi
   echo '- 指标口径：回退/改善只统计同 job A/B 的 native CPU / RSS（上版=1.00x，本版/上版，越小越好）、产物字节与 native 稳态分配；CPU(vs C) / RSS(vs C) 仅作参考，不计入回退。绝对耗时、构建耗时与原始 RSS 见资产 JSON。'
   echo '- 同 job A/B：上一版发布时存档的 native bench 二进制与本版二进制在同一 runner 上交错运行；用例源码/sidecar 哈希一致才比较，bench 变更或缺失跳过。'
-  echo '- 变化阈值：顶部只列 |变化| > 10% 的项，按幅度排序；ratio、产物字节与稳态分配均以更小为更好。零 GC 状态切换没有百分比含义，单独列出。'
+  echo "- 变化阈值：顶部只列 |变化| > 10% 的项；稳态分配同时要求 |Δ| ≥ ${alloc_min_delta_bytes} B。同一指标内按绝对变化量降序（产物字节/稳态分配按字节差，CPU/RSS 按 ms/KB 差）；ratio、产物字节与稳态分配均以更小为更好。零 GC 状态切换没有百分比含义，单独列出。"
   zg_def="- 零 GC 口径：\`native\` 稳态（入口之后到退出）；\`zero-gc\` 为稳态分配 0 字节且无回收，\`allocates\` 为仍有分配，\`n/a\` 为无 GC 读数。"
   if [ -n "$prev_programs" ]; then
     echo "$zg_def共同用例 $zg_common 项（双边可测 $zg_measured、新增 $zg_added、移除 $zg_removed）。"
   else
     echo "$zg_def"
   fi
+  echo '- 稳态分配汇总：净合计按双边可测项求和（含 `zero-gc` 的 0 字节）；同时列出 `allocates` 用例中持平/增加/减少项数、增减合计与最大单项。'
   if [ "$zg_lost_data" -gt 0 ] || [ "$zg_gained_data" -gt 0 ]; then
     echo "- 零 GC 读数变化：上版有读数 / 本版 n/a $zg_lost_data 项；上版 n/a / 本版有读数 $zg_gained_data 项（不计入零 GC 状态与分配合计）。"
   fi
@@ -896,4 +912,4 @@ awk '
 } >"$WORK/notes.md"
 gh release edit "$tag" --notes-file "$WORK/notes.md"
 
-echo "perf-baseline: v$VERSION 完成（programs=$programs_verdict obs=$obs_verdict zero_gc=$zero_gc_zero/$zero_gc_total）" >&2
+echo "perf-baseline: v$VERSION 完成（回退=$reg_count 改善=$imp_count obs=$obs_verdict zero_gc=$zero_gc_zero/$zero_gc_total）" >&2
