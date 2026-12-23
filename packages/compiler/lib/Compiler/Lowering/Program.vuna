@@ -240,7 +240,7 @@ lowerGlobalRef env name =
       -- 省掉库函数调用与热循环里每次取值的 `try` 壳。
       Just (family, keepFlags) => OkC (IrCtor family name Nothing [])
       Nothing =>
-        case hostOutcomeBridgeIntrinsicOf ln name of
+        case hostOutcomeBridgeIntrinsicOf name of
           Just iname =>
             case findIntrinsic iname of
               Just i => lowerIntrinsicRef env i
