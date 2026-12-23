@@ -44,8 +44,9 @@ nix/                 flake 构建图
 ```
 
 `vuna` 是单一可执行入口，编译器命令与 `vuna test` 都在其中；`Prelude`、`Base`、`Test`
-三个内置库随编译器安装分发到 vuna home，运行时只从那里加载源码，不内嵌精化产物，也不接受
-环境变量或项目依赖覆盖。详细地图见 `docs/architecture.md`。
+三个默认包随编译器安装分发到 vuna home，默认位置由 home 的 `default-packages.toml` 给出，
+根 manifest 可用 `[override.dependencies]` 整套替换三者；二进制不内嵌精化产物。
+详细地图见 `docs/architecture.md`。
 
 ## 许可
 

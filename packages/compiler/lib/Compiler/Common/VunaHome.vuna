@@ -1,8 +1,8 @@
 -- | 安装布局（vuna home）：数据固定在 `lib/vuna/`，二进制在 `bin/` 或 `libexec/vuna/`。
 --
--- home 由可执行文件位置向上查 `lib/vuna/layout` 得到；随编译器分发的内置库只从这个 home
--- 读取（没有环境变量覆盖）。构建树 / 未安装布局没有这个标记时，调用方按各自域报安装错误
--- （如 base / prelude / test 定位失败）。
+-- home 由可执行文件位置向上查 `lib/vuna/layout` 得到；默认包清单和随安装分发的默认库
+-- 都从这个 home 读取（没有环境变量覆盖）。构建树 / 未安装布局没有这个标记时，调用方按
+-- 各自域报安装错误（如缺少默认包清单）。
 
 import Base
 import Base.Effect.Env as EffEnv
@@ -13,9 +13,9 @@ import Compiler.Common.Loc
 export layoutRelPath : String
 layoutRelPath = "lib/vuna/layout"
 
--- | 随编译器分发的包目录（相对 home）。
-export packagesRelPath : String
-packagesRelPath = "lib/vuna/packages"
+-- | 默认包清单（相对 home）：打包层提供三个默认包角色到实际包目录的映射。
+export defaultPackagesRelPath : String
+defaultPackagesRelPath = "lib/vuna/default-packages.toml"
 
 -- | 从当前可执行文件向上找 home（最多 4 层）；未安装布局给 `Nothing`。
 export vunaHomeEff : {r : Row} ->{EffFs.fs, EffEnv.env | r} (Maybe String)
@@ -38,14 +38,6 @@ searchHome fuel dir =
 export pathInHome : String -> String -> String
 pathInHome home rel = "${home}/${rel}"
 
--- | 标准库（base）包目录：`<home>/lib/vuna/packages/base`。
-export baseDirOf : String -> String
-baseDirOf home = pathInHome home "${packagesRelPath}/base"
-
--- | 内建包 Prelude 目录：`<home>/lib/vuna/packages/prelude`。
-export preludeDirOf : String -> String
-preludeDirOf home = pathInHome home "${packagesRelPath}/prelude"
-
--- | 测试夹具库（test）包目录：`<home>/lib/vuna/packages/test`。
-export testDirOf : String -> String
-testDirOf home = pathInHome home "${packagesRelPath}/test"
+-- | 默认包清单的完整路径：`<home>/lib/vuna/default-packages.toml`。
+export defaultPackagesPath : String -> String
+defaultPackagesPath home = pathInHome home defaultPackagesRelPath

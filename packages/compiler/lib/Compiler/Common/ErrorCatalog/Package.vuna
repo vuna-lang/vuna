@@ -37,6 +37,10 @@ export data PkgError(..) : Nat -> Type where
   MissingBase : String -> PkgError 1
   MissingPrelude : String -> PkgError 1
   MissingTest : String -> PkgError 1
+  MissingDefaultPackages : String -> PkgError 1
+  OverrideUnknownRole : String -> PkgError 1
+  OverrideIncomplete : String -> PkgError 1
+  OverrideInWorkspaceMember : String -> PkgError 1
   LibraryWithoutEntry : String -> PkgError 1
   NoManifestUpward : String -> PkgError 1
   TomlSyntax : String -> PkgError 1
@@ -64,6 +68,7 @@ export data PkgError(..) : Nat -> Type where
   -- arity 2
   UnknownKey : String -> String -> PkgError 2
   UnknownSourceKey : String -> String -> PkgError 2
+  DefaultPackagesMalformed : String -> String -> PkgError 2
   HashMismatch : String -> String -> PkgError 2
   IdentityMismatch : String -> String -> PkgError 2
   ProvenanceMismatch : String -> String -> PkgError 2
@@ -98,6 +103,10 @@ data PkgCode : Type where
   PKG_MissingBase : PkgCode
   PKG_MissingPrelude : PkgCode
   PKG_MissingTest : PkgCode
+  PKG_MissingDefaultPackages : PkgCode
+  PKG_OverrideUnknownRole : PkgCode
+  PKG_OverrideIncomplete : PkgCode
+  PKG_OverrideInWorkspaceMember : PkgCode
   PKG_LibraryWithoutEntry : PkgCode
   PKG_NoManifestUpward : PkgCode
   PKG_TomlSyntax : PkgCode
@@ -124,6 +133,7 @@ data PkgCode : Type where
   PKG_PackageSectionInWorkspaceRoot : PkgCode
   PKG_UnknownKey : PkgCode
   PKG_UnknownSourceKey : PkgCode
+  PKG_DefaultPackagesMalformed : PkgCode
   PKG_HashMismatch : PkgCode
   PKG_IdentityMismatch : PkgCode
   PKG_ProvenanceMismatch : PkgCode
@@ -161,6 +171,10 @@ pkgCodeOf (MissingManifest _) = PKG_MissingManifest
 pkgCodeOf (MissingBase _) = PKG_MissingBase
 pkgCodeOf (MissingPrelude _) = PKG_MissingPrelude
 pkgCodeOf (MissingTest _) = PKG_MissingTest
+pkgCodeOf (MissingDefaultPackages _) = PKG_MissingDefaultPackages
+pkgCodeOf (OverrideUnknownRole _) = PKG_OverrideUnknownRole
+pkgCodeOf (OverrideIncomplete _) = PKG_OverrideIncomplete
+pkgCodeOf (OverrideInWorkspaceMember _) = PKG_OverrideInWorkspaceMember
 pkgCodeOf (LibraryWithoutEntry _) = PKG_LibraryWithoutEntry
 pkgCodeOf (NoManifestUpward _) = PKG_NoManifestUpward
 pkgCodeOf (TomlSyntax _) = PKG_TomlSyntax
@@ -187,6 +201,7 @@ pkgCodeOf (LayerCycle _) = PKG_LayerCycle
 pkgCodeOf (PackageSectionInWorkspaceRoot _) = PKG_PackageSectionInWorkspaceRoot
 pkgCodeOf (UnknownKey _ _) = PKG_UnknownKey
 pkgCodeOf (UnknownSourceKey _ _) = PKG_UnknownSourceKey
+pkgCodeOf (DefaultPackagesMalformed _ _) = PKG_DefaultPackagesMalformed
 pkgCodeOf (HashMismatch _ _) = PKG_HashMismatch
 pkgCodeOf (IdentityMismatch _ _) = PKG_IdentityMismatch
 pkgCodeOf (ProvenanceMismatch _ _) = PKG_ProvenanceMismatch
@@ -223,11 +238,19 @@ pkgTemplate PKG_InvalidPackageName =
   "invalid package name \"<0>\" (allowed characters: a-z, 0-9, '-')"
 pkgTemplate PKG_MissingManifest = "missing vuna.toml in <0>"
 pkgTemplate PKG_MissingBase =
-  "cannot locate bundled base: tried <0> (compiler installation is incomplete)"
+  "cannot locate default base: tried <0> (compiler installation is incomplete)"
 pkgTemplate PKG_MissingPrelude =
-  "cannot locate bundled Prelude: tried <0> (compiler installation is incomplete)"
+  "cannot locate default prelude: tried <0> (compiler installation is incomplete)"
 pkgTemplate PKG_MissingTest =
-  "cannot locate bundled test: tried <0> (compiler installation is incomplete)"
+  "cannot locate default test: tried <0> (compiler installation is incomplete)"
+pkgTemplate PKG_MissingDefaultPackages =
+  "cannot locate default package manifest: tried <0> (provide [override.dependencies] or install vuna home)"
+pkgTemplate PKG_OverrideUnknownRole =
+  "unknown [override.dependencies] role \"<0>\" (expected prelude, base or test)"
+pkgTemplate PKG_OverrideIncomplete =
+  "[override.dependencies] must provide all three roles (missing: <0>)"
+pkgTemplate PKG_OverrideInWorkspaceMember =
+  "workspace member <0> must not declare [override.dependencies] (only the workspace root may override default packages)"
 pkgTemplate PKG_LibraryWithoutEntry =
   "library package <0> must have apps/Main.vuna (executable) or [export].modules (library)"
 pkgTemplate PKG_NoManifestUpward = "missing vuna.toml upward from <0>"
@@ -245,6 +268,7 @@ pkgTemplate PKG_PackageSectionInWorkspaceRoot =
   "section [<0>] is not allowed in a workspace root without [package]"
 pkgTemplate PKG_UnknownKey = "unknown key \"<0>\" in [<1>]"
 pkgTemplate PKG_UnknownSourceKey = "unknown key \"<0>\" in [dependencies.<1>]"
+pkgTemplate PKG_DefaultPackagesMalformed = "invalid default package manifest <0>: <1>"
 pkgTemplate PKG_DependencySourceMissing =
   "dependency \"<0>\" must specify path, git (with rev) or url"
 pkgTemplate PKG_GitRevRequired = "missing rev for git dependency \"<0>\""
@@ -294,9 +318,13 @@ pkgDesc PKG_Invalid = "通用清单与包图错误"
 pkgDesc PKG_InvalidExportModule = "非法导出模块名"
 pkgDesc PKG_InvalidPackageName = "非法包名"
 pkgDesc PKG_MissingManifest = "找不到 vuna.toml"
-pkgDesc PKG_MissingBase = "找不到内置 base"
-pkgDesc PKG_MissingPrelude = "找不到内置 Prelude"
-pkgDesc PKG_MissingTest = "找不到内置 test"
+pkgDesc PKG_MissingBase = "找不到默认 base"
+pkgDesc PKG_MissingPrelude = "找不到默认 Prelude"
+pkgDesc PKG_MissingTest = "找不到默认 test"
+pkgDesc PKG_MissingDefaultPackages = "找不到默认包清单"
+pkgDesc PKG_OverrideUnknownRole = "未知的 override 角色"
+pkgDesc PKG_OverrideIncomplete = "override 角色不完整"
+pkgDesc PKG_OverrideInWorkspaceMember = "workspace 成员非法声明 override"
 pkgDesc PKG_LibraryWithoutEntry = "库包缺入口或导出"
 pkgDesc PKG_NoManifestUpward = "向上找不到 vuna.toml"
 pkgDesc PKG_TomlSyntax = "vuna.toml 语法错误"
@@ -323,6 +351,7 @@ pkgDesc PKG_LayerCycle = "层依赖循环"
 pkgDesc PKG_PackageSectionInWorkspaceRoot = "虚拟根出现包语义段"
 pkgDesc PKG_UnknownKey = "section 内未知 key"
 pkgDesc PKG_UnknownSourceKey = "依赖表未知 key"
+pkgDesc PKG_DefaultPackagesMalformed = "默认包清单格式非法"
 pkgDesc PKG_HashMismatch = "包内容摘要不符"
 pkgDesc PKG_IdentityMismatch = "包语义身份不符"
 pkgDesc PKG_ProvenanceMismatch = "包出处与 store 记录不符"

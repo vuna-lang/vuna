@@ -1,5 +1,5 @@
 #!/bin/sh
-# 用指定 vuna 二进制检查当前源码全仓（工作区内置源包与随包内置库同名）。
+# 用指定 vuna 二进制检查当前源码全仓（含过渡期同名默认包角色）。
 # 用法: scripts/ci/check-stage.sh COMPILER_DIR
 set -eu
 

@@ -3,7 +3,8 @@
 ## 自举锚点
 
 `bootstrap.lock` 固定上一版发布的 `vuna` 产物（stage0，不重新编译）。Nix 派生
-`release-vuna` 解包并校验 sha256，随附 `lib/vuna/packages/{prelude,base,test}` 源码（分别提供 `Prelude` / `Base` / `Test`）。
+`release-vuna` 解包并校验 sha256，随附 `lib/vuna/packages/{prelude,base,test}` 源码与
+`lib/vuna/default-packages.toml` 默认包清单（分别提供 `Prelude` / `Base` / `Test`）。
 
 ## 阶段
 
