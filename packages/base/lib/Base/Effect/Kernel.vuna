@@ -128,7 +128,4 @@ export data AbortOp e a(..) : Type where
   -- | 抛出一个 `e` 类型的失败；结果索引 `a` 由调用点决定，不恢复续延。
   Abort : e -> AbortOp e a
 
--- | 通用 per-op handler 记录（与 `effect` 生成的记录同形）。
-export record AbortOpHandler e a b where
-  onAbortOpAbort : e -> (a -> b) -> b
 

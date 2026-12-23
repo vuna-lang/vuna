@@ -31,14 +31,6 @@ handleConsole ret opH comp = handleEffectRaw (EffLabel console) "Base.Effect.Con
 -- ---------------------------------------------------------------
 -- 带行的真实 handler（entry 自动预装用；不导出，用户拿不到）
 -- ---------------------------------------------------------------
--- | 直连路径的 op 解释：宿主原语同步执行，answer 是裸值（后端把 `HostDirect` 叶子
--- 改写成 `runMain (opH op pureK)` 时需要这个形状）。
-consoleOpHIOHost : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (i -> a) -> a
-consoleOpHIOHost i op k =
-  case op of
-    Print s => k $ natFromInt $ runHost (@vuna@host@print s)
-    EPrint s => k (runHost (@vuna@prim_eff_eprint s))
-
 -- | 库机器上的 op 解释：行是 `() ->{HostOp} a`，原语直接在同一行里执行。
 consoleOpHILib : {a : Type} -> (i : Type) -> (o : ConsoleOp i) -> (i ->{HostOp} a) ->{HostOp} a
 consoleOpHILib i op k =

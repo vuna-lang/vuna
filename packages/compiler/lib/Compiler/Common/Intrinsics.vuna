@@ -201,27 +201,14 @@ builtinFamilyTypeNames =
 export isBuiltinTypeHead : String -> Bool
 isBuiltinTypeHead name = isTypeConstructorName name || memName name builtinFamilyTypeNames
 
--- | 内建宿主 handler 的接入方式（entry 预装与后端静态直连的唯一分类）。
-export data HostClass(..) : Type where
-  -- | 只能由 entry 预装 `runXHost`、走库机器（默认路径）。
-  HostHandled : HostClass
-  -- | 另有直连路径：`performEffect …` 改写成 `runMain (opH op pureK)`（同步宿主叶子）。
-  HostDirect : String -> String -> HostClass
-  -- | 另有直连收口：`performEffect …` 改写成「打印 `text op` 后 exit 1」，不恢复续延。
-  HostAbort : String -> String -> HostClass
-
--- | 内建宿主效应：标签全名 → entry 预装的 handler + 直连分类。
+-- | 内建宿主效应：标签全名 → entry 预装的 handler。
 record BuiltinEffect where
   -- | 行标签的全名（base 的 op 族类型）。
   beTag : String
   -- | entry 预装的正常 handler 实现名（空串 = 只允许行、没有 handler）。
   beImpl : String
-  -- | 正常 handler 的接入方式。
-  beHost : HostClass
   -- | entry 预装的失败收口 handler 实现名（空串 = 该家族没有失败通道）。
   beErrorImpl : String
-  -- | 失败收口 handler 的接入方式。
-  beErrorHost : HostClass
   -- | 效应名别名的全名（`{console}` 解析目标；内核仍是 beTag 族）。
   beAlias : String
 
@@ -237,58 +224,46 @@ export data BuiltinEffectKind(..) : Type where
   BkTty : BuiltinEffectKind
 deriving (Enumerate)
 
--- | 家族 → 标签 / handler / 直连分类。穷尽匹配，新增构造子会在这里失败。
+-- | 家族 → 标签 / 预装 handler / 效应名别名。穷尽匹配，新增构造子会在这里失败。
 builtinEffectOf : BuiltinEffectKind -> BuiltinEffect
 builtinEffectOf BkConsole =
   BuiltinEffect
     "Base.Effect.Console.ConsoleOp"
     "Base.Effect.Console.runConsoleHost"
-    (HostDirect "Base.Effect.Console.ConsoleOp" "Base.Effect.Console.consoleOpHIOHost")
     ""
-    HostHandled
     "Base.Effect.Console.console"
 builtinEffectOf BkFs =
   BuiltinEffect
     "Base.Effect.Fs.FsOp"
     "Base.Effect.Fs.runFsHost"
-    (HostDirect "Base.Effect.Fs.FsOp" "Base.Effect.Fs.fsOpHIOHost")
     "Base.Effect.Fs.runFsErrorHost"
-    (HostAbort "Base.Effect.Fs.FsErrorOp" "Base.Effect.Fs.fsErrorText")
     "Base.Effect.Fs.fs"
 builtinEffectOf BkClock =
   BuiltinEffect
     "Base.Effect.Clock.ClockOp"
     "Base.Effect.Clock.runClockHost"
-    (HostDirect "Base.Effect.Clock.ClockOp" "Base.Effect.Clock.clockOpHIOHost")
     ""
-    HostHandled
     "Base.Effect.Clock.clock"
 builtinEffectOf BkEnv =
   BuiltinEffect
     "Base.Effect.Env.EnvOp"
     "Base.Effect.Env.runEnvHost"
-    (HostDirect "Base.Effect.Env.EnvOp" "Base.Effect.Env.envOpHIOHost")
     ""
-    HostHandled
     "Base.Effect.Env.env"
 builtinEffectOf BkProcess =
   BuiltinEffect
     "Base.Effect.Process.ProcessOp"
     "Base.Effect.Process.runProcessHost"
-    HostHandled
     "Base.Effect.Process.runProcessErrorHost"
-    HostHandled
     "Base.Effect.Process.process"
 builtinEffectOf BkStdin =
   BuiltinEffect
     "Base.Effect.Stdin.StdinOp"
     "Base.Effect.Stdin.runStdinHost"
-    (HostDirect "Base.Effect.Stdin.StdinOp" "Base.Effect.Stdin.stdinOpHIOHost")
     ""
-    HostHandled
     "Base.Effect.Stdin.stdin"
 builtinEffectOf BkTty =
-  BuiltinEffect "Base.Effect.Tty.TtyOp" "Base.Effect.Tty.runTtyHost" HostHandled "" HostHandled "Base.Effect.Tty.tty"
+  BuiltinEffect "Base.Effect.Tty.TtyOp" "Base.Effect.Tty.runTtyHost" "" "Base.Effect.Tty.tty"
 
 -- | 家族 → 行标签全名（ABI 文本只在这里出现一次）。
 export builtinEffectTag : BuiltinEffectKind -> String
@@ -330,19 +305,10 @@ runtimeContractNames =
     :: append [mainShowDefName, mainEntryDefName] (concatMap effectRuntimeNames builtinEffects)
 
 effectRuntimeNames : BuiltinEffect -> List String
-effectRuntimeNames e =
-  append
-    (filter (\n => n /= "") [e.beImpl, e.beErrorImpl])
-    (append (hostClassRuntimeNames e.beHost) (hostClassRuntimeNames e.beErrorHost))
+effectRuntimeNames e = filter (\n => n /= "") [e.beImpl, e.beErrorImpl]
 
-hostClassRuntimeNames : HostClass -> List String
-hostClassRuntimeNames HostHandled = []
-hostClassRuntimeNames (HostDirect key impl) = [key, impl]
-hostClassRuntimeNames (HostAbort key impl) = [key, impl]
-
--- | 全部内建宿主效应（标签 + runXHost + 直连分类）。未实现的条目先占位，entry 只对
--- 已实现的表项自动预装；用户自定义效应仍须自己 handle 成 Nil。
--- 顺序 = 家族枚举的声明顺序。
+-- | 全部内建宿主效应（标签 + 预装 handler）。entry 只对已实现的表项自动预装；
+-- 用户自定义效应仍须自己 handle 成 Nil。顺序 = 家族枚举的声明顺序。
 export builtinEffects : List BuiltinEffect
 builtinEffects = map builtinEffectOf allValues
 
@@ -365,32 +331,6 @@ builtinEffectErrorRunHostOfRest tag [] = ""
 builtinEffectErrorRunHostOfRest tag (e :: rest) =
   if e.beTag == tag then e.beErrorImpl else builtinEffectErrorRunHostOfRest tag rest
 
-
-hostClassOfRest : String -> List BuiltinEffect -> Maybe HostClass
-hostClassOfRest name [] = Nothing
-hostClassOfRest name (e :: rest) =
-  if name == e.beImpl && e.beImpl /= "" then
-    Just e.beHost
-  else if name == e.beErrorImpl && e.beErrorImpl /= "" then
-    Just e.beErrorHost
-  else
-    hostClassOfRest name rest
-
-
-hostClassOfSendKeyRest : String -> List BuiltinEffect -> Maybe HostClass
-hostClassOfSendKeyRest key [] = Nothing
-hostClassOfSendKeyRest key (e :: rest) =
-  case directClassForKey key e.beHost of
-    Just c => Just c
-    Nothing =>
-      case directClassForKey key e.beErrorHost of
-        Just c => Just c
-        Nothing => hostClassOfSendKeyRest key rest
-
-directClassForKey : String -> HostClass -> Maybe HostClass
-directClassForKey key (c@(HostDirect k _)) = if k == key then Just c else Nothing
-directClassForKey key (c@(HostAbort k _)) = if k == key then Just c else Nothing
-directClassForKey key HostHandled = Nothing
 
 -- | 该标签是否是内建宿主效应（`beImpl` 为空表示只允许行、无需预装 handler）。
 export isBuiltinEffectTag : String -> Bool

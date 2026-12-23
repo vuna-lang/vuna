@@ -5,7 +5,7 @@
 -- 转发 `opH`，最终在 `prim_effectHandleIdAction` 上安装 handler。这里把**调用点**
 -- 直接展开成 `d_handle`，把 handler clause 的 `k v` 改写成 `d_resume k v`，并逐个
 -- 删除 `prim_effectPerformId`。展开后转发用的库定义不再可达，可达性重算会丢掉它们。
--- `handleConsole` / `handleReader` 这类只做转发的包装层先原地内联：安装点的 `opH`
+-- `handleConsole` / `handleFs` 这类只做转发的包装层先原地内联：安装点的 `opH`
 -- 此时是包装层的参数（局部变量），内联后恢复成调用点的全局函数或内联 lambda。
 --
 -- 只接受可以证明「每个 handler 的 clause 每条执行路径最多 resume 一次」的程序：
@@ -783,23 +783,14 @@ effectHandlerNames =
     "Base.Effect.Kernel.handleEffectRaw"
   ]
 
--- | 可直接展开成 `d_handle` 的入口（都带 keyId）。
-effectHandlerIdNames : List String
-effectHandlerIdNames =
-  [
-    "Base.Effect.Kernel.handleEffect",
-    "Base.Effect.Kernel.handleEffectTagged",
-    "Base.Effect.Kernel.handleEffectRaw"
-  ]
-
--- | handler 组合子全集：出现即说明还有没展开的 handler 安装点。Id 版是直接展开的
---   实际入口；非 Id 版留在这里是为了把「漏网」变回退而不是生成错误代码。
+-- | handler 组合子全集：出现即说明还有没展开的 handler 安装点；漏网由调用方在
+--   编译期拒绝而不是生成半套协议。
 isHandlerCombinator : String -> Bool
-isHandlerCombinator n = memName n effectHandlerNames || memName n effectHandlerIdNames
+isHandlerCombinator n = memName n effectHandlerNames
 
--- | 能直接展开成 `d_handle` 的 Id 入口。
+-- | 能直接展开成 `d_handle` 的入口。
 isExpandableCombinator : String -> Bool
-isExpandableCombinator n = memName n effectHandlerIdNames
+isExpandableCombinator n = memName n effectHandlerNames
 
 -- | handler 展开所需的实参位置。
 record HandlerArgs where
