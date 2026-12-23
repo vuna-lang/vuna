@@ -1,7 +1,7 @@
--- | 一阶标准输入效应：标签 `stdin` 是命名实例，操作 `ReadLine`（读一行）与 `ReadBytes`（最多读 n 字节，n 是度量 → `Nat`）。
+-- | 一阶标准输入效应：行标签是 `stdin`，操作 `ReadLine`（读一行）与 `ReadBytes`（最多读 n 字节，n 是度量 → `Nat`）。
 --
 -- 两者在 EOF 时给 `Nothing`，不把 EOF 与空串混成一个值（空行是 `Just ""`）。真实 handler
--- 直调 `@vuna@prim_eff_*`，EOF 由宿主状态槽区分。
+-- 直调 `@vuna@host@readLine` / `@vuna@host@readBytes`，EOF 由宿主状态槽区分。
 
 import Prelude
 import Base.Effect.Kernel as Kernel
@@ -18,11 +18,11 @@ export effect stdin
   -- | 最多读 `n` 字节。
   fun readBytes : Nat -> Maybe String
 
--- | 通过命名实例读一行；EOF 给 `Nothing`（空行是 `Just ""`）。
+-- | 读一行；EOF 给 `Nothing`（空行是 `Just ""`）。
 export stdinReadLine : () ->{stdin} (Maybe String)
 stdinReadLine = readLine
 
--- | 通过命名实例最多读 `k` 个字节；有数据就立即返回（可能少于 k），EOF 给 `Nothing`。
+-- | 最多读 `k` 个字节；有数据就立即返回（可能少于 k），EOF 给 `Nothing`。
 export stdinReadBytes : Nat ->{stdin} (Maybe String)
 stdinReadBytes k = readBytes k
 
