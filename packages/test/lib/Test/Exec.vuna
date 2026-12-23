@@ -125,14 +125,14 @@ builtinOf name =
 -- | 执行一个 case：调执行器拿观测，再按步骤对齐期望。
 --
 -- 观测少了记一条失败；观测多了也记一条失败。每步超时按执行侧硬失败处理。
-export runExecutorCase : ExecCase -> List (List Expect) -> (ExecCase ->{HostOp, TestEnv} (List Observation)) ->{HostOp, TestEnv} Unit
+export runExecutorCase : {r : Row} -> ExecCase -> List (List Expect) -> (ExecCase ->{TestEnv | r} (List Observation)) ->{TestEnv | r} Unit
 runExecutorCase ec expects executor =
   let
     observations = executor ec
   in checkAligned expects observations
 
 -- | 内部：逐步骤对齐期望与观测。
-checkAligned : List (List Expect) -> List Observation ->{HostOp, TestEnv} Unit
+checkAligned : List (List Expect) -> List Observation ->{TestEnv} Unit
 checkAligned expects observations = checkPairs (zipAligned expects observations)
 
 -- | 内部：把期望与观测按位置配对；多出来的一侧以 `Nothing` 标记。
@@ -143,7 +143,7 @@ zipAligned (expects :: rest) (obs :: observations) =
   (Just expects, Just obs) :: zipAligned rest observations
 
 -- | 内部：逐对判定。
-checkPairs : List (Maybe (List Expect), Maybe Observation) ->{HostOp, TestEnv} Unit
+checkPairs : List (Maybe (List Expect), Maybe Observation) ->{TestEnv} Unit
 checkPairs [] = pure MkUnit
 checkPairs ((expects, observation) :: rest) =
   let
@@ -157,7 +157,7 @@ checkPairs ((expects, observation) :: rest) =
   in checkPairs rest
 
 -- | 内部：一条步骤的断言；缺观测时整步失败。
-recordStep : Maybe Observation -> List Expect ->{HostOp, TestEnv} Unit
+recordStep : Maybe Observation -> List Expect ->{TestEnv} Unit
 recordStep Nothing _ =
   let
     _ = check (expectTrue "executor" False "no observation for step")
@@ -169,7 +169,7 @@ recordStep (Just obs) expects =
   in checkExpects obs expects
 
 -- | 内部：逐条判期望（保持顺序）。
-checkExpects : Observation -> List Expect ->{HostOp, TestEnv} Unit
+checkExpects : Observation -> List Expect ->{TestEnv} Unit
 checkExpects _ [] = pure MkUnit
 checkExpects obs (e :: rest) =
   let
