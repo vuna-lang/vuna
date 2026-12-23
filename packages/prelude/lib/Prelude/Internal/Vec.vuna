@@ -1,0 +1,22 @@
+-- | Fin / Vec 与向量转列表。
+import Prelude.Internal.Fixity
+import Prelude.Internal.Nat
+import Prelude.Internal.List
+
+export data Fin(..) : Nat -> Type where
+  FZero : {n : Nat} -> Fin (Succ n)
+  FSucc : {n : Nat} -> Fin n -> Fin (Succ n)
+
+export finToNat : {n : Nat} -> Fin n -> Nat
+finToNat FZero = Zero
+finToNat (FSucc j) = Succ (finToNat j)
+
+export data _VecFlatMarker : Type where
+
+export data Vec(..) : Nat -> Type -> Type where
+  Nil : {a : Type} -> Vec Zero a
+  (::) : {n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a
+
+export vecToList : {n : Nat} -> Vec n a -> List a
+vecToList Nil = Nil
+vecToList (x :: xs) = x :: vecToList xs

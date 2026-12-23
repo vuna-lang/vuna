@@ -1,0 +1,52 @@
+-- | 运算符 / 字面量 / do / 插值 / 记录用到的 class。
+import Prelude.Internal.Prim
+import Prelude.Internal.Bool
+import Prelude.Internal.Fixity
+
+export class Eq a(..) where
+  (==) : a -> a -> Bool
+  (/=) : a -> a -> Bool
+
+export class Ord a(..) where
+  (<) : a -> a -> Bool
+  (<=) : a -> a -> Bool
+  (>) : a -> a -> Bool
+  (>=) : a -> a -> Bool
+
+export class Num a(..) where
+  (+) : a -> a -> a
+  (-) : a -> a -> a
+  (*) : a -> a -> a
+  (/) : a -> a -> a
+
+export class Neg a(..) where
+  negate : a -> a
+
+export class Show a(..) where
+  show : a -> String
+
+export class Functor f(..) where
+  fmap : (a -> b) -> f a -> f b
+
+export class Functor f => Applicative f(..) where
+  pure : a -> f a
+  ap : f (a -> b) -> f a -> f b
+  liftA2 : (a -> b -> c) -> f a -> f b -> f c
+
+export class Applicative m => Monad m(..) where
+  (>>=) : m a -> (a -> m b) -> m b
+
+export class Interp a(..) where
+  interp : a -> String
+
+instance Show a => Interp a where
+  interp x = show x
+
+export class FromString a(..) where
+  fromString : String -> a
+
+export class FromInt a(..) where
+  fromInt : Int -> a
+
+export class FromFloat a(..) where
+  fromFloat : Float -> a

@@ -1,0 +1,35 @@
+-- | 常用函数组合子与 Ord 辅助。
+import Prelude.Internal.Fixity
+import Prelude.Internal.Bool
+import Prelude.Internal.Data
+import Prelude.Internal.Class
+
+export ($) : (a -> b) -> a -> b
+($) f x = f x
+
+export (|>) : a -> (a -> b) -> b
+(|>) x f = f x
+
+export id : a -> a
+id x = x
+
+export const : a -> b -> a
+const x _ = x
+
+export flip : (a -> b -> c) -> b -> a -> c
+flip f x y = f y x
+
+export compose : (b -> c) -> (a -> b) -> a -> c
+compose f g x = f (g x)
+
+export compare : Ord a => a -> a -> Ordering
+compare x y = if x < y then LT else if y < x then GT else EQ
+
+export min : Ord a => a -> a -> a
+min x y = if x <= y then x else y
+
+export max : Ord a => a -> a -> a
+max x y = if x <= y then y else x
+
+export clamp : Ord a => a -> a -> a -> a
+clamp lo hi x = max lo (min hi x)
