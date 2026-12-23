@@ -4,9 +4,9 @@
 # `packages/compiler/lib/Compiler/Frontend/Manifest.vuna`；这里只读同一份 TOML，
 # 供 `srcFor` 的源码过滤与派生图使用。依赖值支持三种写法：
 #
-#   vuna-base = "../base"
-#   vuna-base = { path = "../base"; }
-#   [dependencies.vuna-base]
+#   base = "../base"
+#   base = { path = "../base"; }
+#   [dependencies.base]
 #   path = "../base"
 {
   root ? ../..,

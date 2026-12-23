@@ -16,7 +16,7 @@ in
   #     pname = "hello";                   # 与 vuna.toml 的 [package] name 一致
   #     src = ./hello;                     # 含 vuna.toml + apps/Main.vuna
   #     compiler = inputs.vuna.packages.${system}.src-vuna;
-  #     deps = { "../vuna-base" = inputs.vuna.packages.${system}.src-vuna-base; };
+  #     deps = { "../base" = inputs.vuna.packages.${system}.src-base; };
   #   }
   mkVunaPackage =
     {

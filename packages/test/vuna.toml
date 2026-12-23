@@ -1,6 +1,6 @@
-# vuna-test：测试夹具库（`Test.*`，过渡期包名，后续统一为 test）；默认包角色之一。
+# test：测试夹具库（`Test.*`，默认包角色之一）。
 [package]
-name = "vuna-test"
+name = "test"
 
 # 测试夹具库公开面：Test.* 叶子可被测试模块与生成 wrapper 跨包 import；新增叶子同步加入。
 [export]
