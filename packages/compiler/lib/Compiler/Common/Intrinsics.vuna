@@ -1269,6 +1269,58 @@ effIntrinsicNames =
     "prim_cleanupPop"
   ]
 
+-- | 结构化宿主结果包装（Base.Effect.HostOutcome）：过渡期 Base 侧以普通函数声明，
+-- 函数体只供旧锚点编译；新编译器擦除函数体并把引用降级到对应旧契约符号的
+-- 结构化结果运行时实现。锚点更新后删除包装函数与这张表，直接改原语签名。
+export record HostOutcomeBridge where
+  -- | Base 包装函数规范名（模块前缀 + 函数名）。
+  hobName : String
+  -- | 承载目标/签名/arity 的旧宿主原语名。
+  hobIntrinsic : String
+
+export hostOutcomeBridges : List HostOutcomeBridge
+hostOutcomeBridges =
+  [ HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileOutcome" "@vuna@host@tryReadFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadFileRangeOutcome" "@vuna@host@tryReadFileRange"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileOutcome" "@vuna@host@tryWriteFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWriteFileAtomicOutcome" "@vuna@host@tryWriteFileAtomic"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadDirOutcome" "@vuna@host@tryReadDir"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostIsDirectoryOutcome" "@vuna@host@tryIsDirectory"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirOutcome" "@vuna@host@tryMakeDir"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveFileOutcome" "@vuna@host@tryRemoveFile"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRemoveTreeOutcome" "@vuna@host@tryRemoveTree"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRenameOutcome" "@vuna@host@tryRename"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSymlinkOutcome" "@vuna@host@trySymlink"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostMakeDirExclusiveOutcome" "@vuna@host@tryMakeDirExclusive"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostFileMtimeOutcome" "@vuna@host@fileMtime"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostFileSizeOutcome" "@vuna@host@fileSize"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostRunInOutcome" "@vuna@host@tryRunIn"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnOutcome" "@vuna@prim_eff_spawn"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostWaitOutcome" "@vuna@prim_eff_wait"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPipedOutcome" "@vuna@prim_eff_spawnPiped"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostSpawnPtyOutcome" "@vuna@prim_eff_spawnPty"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildWriteOutcome" "@vuna@prim_eff_childWrite"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildReadOutcome" "@vuna@prim_eff_childRead"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildCloseOutcome" "@vuna@prim_eff_childClose"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostChildResizeOutcome" "@vuna@prim_eff_childResize"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadLineOutcome" "@vuna@host@readLine"
+  , HostOutcomeBridge "Base.Effect.HostOutcome.hostReadBytesOutcome" "@vuna@host@readBytes"
+  ]
+
+hostOutcomeBridgeIntrinsicGo : String -> List HostOutcomeBridge -> Maybe String
+hostOutcomeBridgeIntrinsicGo name [] = Nothing
+hostOutcomeBridgeIntrinsicGo name (b :: rest) =
+  if b.hobName == name then Just b.hobIntrinsic else hostOutcomeBridgeIntrinsicGo name rest
+
+export hostOutcomeBridgeIntrinsicOf : String -> Maybe String
+hostOutcomeBridgeIntrinsicOf name = hostOutcomeBridgeIntrinsicGo name hostOutcomeBridges
+
+export isHostOutcomeBridgeName : String -> Bool
+isHostOutcomeBridgeName name =
+  case hostOutcomeBridgeIntrinsicOf name of
+    Just _ => True
+    Nothing => False
+
 -- | 需要宿主实现的隐藏原语：宿主文件 / 进程 / 网络 / 时钟。
 -- 这份名单由 Lowering 用来标记 `IrShared.irSharedUsesHost`；多列一个名字无害，
 -- 少列会让标志漏掉。

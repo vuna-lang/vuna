@@ -6154,6 +6154,271 @@ strSubstTemplateFn d =
     12
     (cat [[(IOp (IMov (OpMem (rawSlot tmpl)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot args)) (OpReg Rsi))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdi 0)))), (IOp (IMov (OpMem (rawSlot n)) (OpReg Rdx))), (IOp (IMov (OpReg Rdx) (OpReg Rsi))), (IOp (IMov (OpReg Rcx) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_na_loop"))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0)))), (IOp (ICmp (OpReg Rax) (OpImm d.nlNilTag))), (IOp (IJcc "je" (rawLabel ".Lrt_bridge_st_na_done"))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRdx 16)))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_na_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_na_done"))), (IOp (IMov (OpMem (rawSlot na)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot total)) (OpImm 0))), (IOp (IMov (OpMem (rawSlot i)) (OpImm 0)))], [(IOp (ILabel (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_c_done"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc "jne" (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (rawSlot j)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot k)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_digits"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (ICmp (OpReg Rdx) (OpMem (rawSlot n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc "jl" (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc "jg" (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot k)))), (IOp (IBinReg "imul" Rcx (OpImm 10))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IBinReg "sub" Rcx (OpImm 48))), (IOp (IMov (OpMem (rawSlot k)) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (rawSlot j)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_digits"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_digits_done"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (ICmp (OpReg Rdx) (OpMem (rawSlot n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc "jne" (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc "jle" (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot k)))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot na)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_c_literal"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "strArgAt"), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IBinReg "add" Rcx (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot total)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_literal"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (IBinReg "sub" Rdx (OpMem (rawSlot i)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IBinReg "add" Rcx (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot total)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_advance"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (rawSlot i)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot total)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot i)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_c_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_c_done")))], [(IOp (IMov (OpReg Rdi) (OpMem (rawSlot total)))), ICall (nativeRtLabel "str_alloc"), (IOp (IMov (OpMem (rawSlot out)) (OpReg Rax))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot total)))), (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot oidx)) (OpImm 0))), (IOp (IMov (OpMem (rawSlot i)) (OpImm 0)))], [(IOp (ILabel (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_f_done"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (ICmp (OpReg Rax) (OpImm 60))), (IOp (IJcc "jne" (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (rawSlot j)) (OpReg Rdx))), (IOp (IMov (OpMem (rawSlot k)) (OpImm 0))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_digits"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (ICmp (OpReg Rdx) (OpMem (rawSlot n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 48))), (IOp (IJcc "jl" (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (ICmp (OpReg Rax) (OpImm 57))), (IOp (IJcc "jg" (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot k)))), (IOp (IBinReg "imul" Rcx (OpImm 10))), (IOp (IBinReg "add" Rcx (OpReg Rax))), (IOp (IBinReg "sub" Rcx (OpImm 48))), (IOp (IMov (OpMem (rawSlot k)) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (rawSlot j)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_digits"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_digits_done"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (ICmp (OpReg Rdx) (OpMem (rawSlot n)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem R8 R8 8)), (IOp (IMovzx Rax (OpMemX R8 Rdx 0))), (IOp (ICmp (OpReg Rax) (OpImm 62))), (IOp (IJcc "jne" (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (ICmp (OpReg Rdx) (OpReg Rcx))), (IOp (IJcc "jle" (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot k)))), (IOp (ICmp (OpReg Rcx) (OpMem (rawSlot na)))), (IOp (IJcc "jge" (rawLabel ".Lrt_bridge_st_f_literal"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot args)))), (IOp (IMov (OpReg Rsi) (OpReg Rcx))), ICall (nativeRtLabel "strArgAt"), (IOp (IMov (OpMem (rawSlot arg)) (OpReg Rax))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PRax 0)))), (IOp (IMov (OpMem (rawSlot len)) (OpReg Rdx))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IBinReg "add" Rdi (OpReg Rcx))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot arg)))), (IOp (ILeaMem Rsi Rsi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot len)))), (IOp IRepMovsb), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IBinReg "add" Rcx (OpMem (rawSlot len)))), (IOp (IMov (OpMem (rawSlot oidx)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_literal"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot i)))), (IOp (IMov (OpReg R8) (OpMem (rawSlot j)))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_lit_loop"))), (IOp (ICmp (OpReg Rdx) (OpReg R8))), (IOp (IJcc "jg" (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem Rcx Rcx 8)), (IOp (IMovzx Rax (OpMemX Rcx Rdx 0))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot oidx)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_lit_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_plain"))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot tmpl)))), (IOp (ILeaMem Rdx Rdx 8)), (IOp (IMovzx Rax (OpMemX Rdx Rcx 0))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot out)))), (IOp (ILeaMem Rdi Rdi 8)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IMovByteRegOp (OpMemX Rdi Rcx 0) Rax)), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot oidx)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot oidx)) (OpReg Rcx))), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot i)))), (IOp (IBinReg "add" Rcx (OpImm 1))), (IOp (IMov (OpMem (rawSlot i)) (OpReg Rcx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_advance"))), (IOp (IMov (OpReg Rdx) (OpMem (rawSlot j)))), (IOp (IBinReg "add" Rdx (OpImm 1))), (IOp (IMov (OpMem (rawSlot i)) (OpReg Rdx))), (IOp (IJmp (rawLabel ".Lrt_bridge_st_f_loop"))), (IOp (ILabel (rawLabel ".Lrt_bridge_st_f_done"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot out))))]])
 
+-- ---------------------------------------------------------------
+-- 宿主结构化结果包装（过渡期）：旧运行时原语 + 状态槽 → HostResult / HostRead
+-- ---------------------------------------------------------------
+hostOutcomeResultFamily : String
+hostOutcomeResultFamily = "Base.Effect.HostOutcome.HostResult"
+
+hostOutcomeReadFamily : String
+hostOutcomeReadFamily = "Base.Effect.HostOutcome.HostRead"
+
+-- | 旧状态码 → HostResult 失败构造子名（闭合映射，和 Base 的构造函数表同源）。
+hostErrorCodeCtors : List (Int, String)
+hostErrorCodeCtors =
+  [
+    (1, "HostMissing"),
+    (2, "HostDenied"),
+    (3, "HostNoSpace"),
+    (4, "HostNotDir"),
+    (5, "HostIsDir"),
+    (6, "HostExists"),
+    (10, "HostTooMany"),
+    (9, "HostIo")
+  ]
+
+record NHostOutcomeDesc where
+  nhOkTag : Int
+  nhErrTags : List (Int, Int)
+  nhErrDefault : Int
+  nhReadEofTag : Int
+  nhReadTimeoutTag : Int
+  nhReadDataTag : Int
+
+hostCtorTagInFam : String -> String -> List IrTyDecl -> Maybe Int
+hostCtorTagInFam fam ctor fams =
+  case Layout.irDeclOf fam fams of
+    Nothing => Nothing
+    -- IR 构造子名是完整规范名（族名 + "." + 短构造子名）。
+    Just d => Layout.irCtorTagIn (Layout.irDeclCtorsOf d) (fam ++ "." ++ ctor)
+
+hostErrTagsOf : String -> List (Int, String) -> List IrTyDecl -> Maybe (List (Int, Int))
+hostErrTagsOf fam [] _ = Just []
+hostErrTagsOf fam ((code, ctor) :: rest) fams =
+  case hostCtorTagInFam fam ctor fams of
+    Nothing => Nothing
+    Just tag =>
+      case hostErrTagsOf fam rest fams of
+        Nothing => Nothing
+        Just tags => Just ((code, tag) :: tags)
+
+hostErrDefaultOf : List (Int, Int) -> Int
+hostErrDefaultOf [] = 0
+hostErrDefaultOf ((code, tag) :: rest) = if code == 9 then tag else hostErrDefaultOf rest
+
+hostOutcomeDescOf : List IrTyDecl -> Maybe NHostOutcomeDesc
+hostOutcomeDescOf fams =
+  case hostCtorTagInFam hostOutcomeResultFamily "HostOk" fams of
+    Nothing => Nothing
+    Just okTag =>
+      case hostErrTagsOf hostOutcomeResultFamily hostErrorCodeCtors fams of
+        Nothing => Nothing
+        Just errTags =>
+          case hostCtorTagInFam hostOutcomeReadFamily "HostReadEof" fams of
+            Nothing => Nothing
+            Just eofTag =>
+              case hostCtorTagInFam hostOutcomeReadFamily "HostReadTimeout" fams of
+                Nothing => Nothing
+                Just timeoutTag =>
+                  case hostCtorTagInFam hostOutcomeReadFamily "HostReadData" fams of
+                    Nothing => Nothing
+                    Just dataTag =>
+                      Just (NHostOutcomeDesc okTag errTags (hostErrDefaultOf errTags) eofTag timeoutTag dataTag)
+
+-- 形状：普通成功/失败；Stdin 直接 HostRead；ChildRead 是 HostResult HostRead。
+data NHostOutcomeShape : Type where
+  NHShapeResult : NHostOutcomeShape
+  NHShapeRead : NHostOutcomeShape
+  NHShapeResultRead : NHostOutcomeShape
+
+nhStore : Nat -> Operand -> Instr
+nhStore slot op = IOp (IMov (OpMem (rawSlot slot)) op)
+
+nhLoadTo : Reg -> Nat -> Instr
+nhLoadTo reg slot = IOp (IMov (OpReg reg) (OpMem (rawSlot slot)))
+
+nhZeroCtorInstrs : Int -> Nat -> List Instr
+nhZeroCtorInstrs tag destSlot =
+  if tag == 0 then
+    [(IOp (ILea Rax zeroCtorLabel)), nhStore destSlot (OpReg Rax)]
+  else
+    [
+      (IOp (IMov (OpReg Rdi) (OpImm 8))),
+      ICall (nativeRtLabel "alloc"),
+      (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm tag))),
+      nhStore destSlot (OpReg Rax)
+    ]
+
+nhDataCtorInstrs : Int -> Nat -> Nat -> Nat -> List Instr
+nhDataCtorInstrs tag paySlot destSlot payloadRegSlot =
+  [
+    (IOp (IMov (OpReg Rdi) (OpImm 16))),
+    ICall (nativeRtLabel "alloc"),
+    (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm tag))),
+    nhLoadTo Rcx payloadRegSlot,
+    (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rcx))),
+    nhStore destSlot (OpReg Rax)
+  ]
+
+nhErrTagTagInstrs : String -> List (Int, Int) -> Int -> List Instr
+nhErrTagTagInstrs _ [] defaultTag =
+  [(IOp (IMov (OpMem (rawSlot 5)) (OpImm defaultTag)))]
+nhErrTagTagInstrs prefix ((code, tag) :: rest) defaultTag =
+  append
+    [
+      (IOp (ICmp (OpReg Rcx) (OpImm code))),
+      (IOp (IJcc "jne" (rawLabel (prefix ++ "_e" ++ strFromInt code)))),
+      (IOp (IMov (OpMem (rawSlot 5)) (OpImm tag))),
+      (IOp (IJmp (rawLabel (prefix ++ "_emake")))),
+      (IOp (ILabel (rawLabel (prefix ++ "_e" ++ strFromInt code))))
+    ]
+    (nhErrTagTagInstrs prefix rest defaultTag)
+
+nhMakeHostErrInstrs : String -> NHostOutcomeDesc -> List Instr
+nhMakeHostErrInstrs prefix d =
+  append
+    (nhErrTagTagInstrs prefix d.nhErrTags d.nhErrDefault)
+    (append
+      [(IOp (ILabel (rawLabel (prefix ++ "_emake"))))]
+      (append
+        [
+          (IOp (IMov (OpReg Rdi) (OpImm 8))),
+          ICall (nativeRtLabel "alloc"),
+          nhLoadTo Rcx 5,
+          (IOp (IMov (OpMem (PtrRef PRax 0)) (OpReg Rcx)))
+        ]
+        [(IOp IRet)]))
+
+nhMakeHostOkFromSlotInstrs : NHostOutcomeDesc -> Nat -> List Instr
+nhMakeHostOkFromSlotInstrs d paySlot =
+  [
+    (IOp (IMov (OpReg Rdi) (OpImm 16))),
+    ICall (nativeRtLabel "alloc"),
+    (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm d.nhOkTag))),
+    nhLoadTo Rcx paySlot,
+    (IOp (IMov (OpMem (PtrRef PRax 8)) (OpReg Rcx))),
+    (IOp IRet)
+  ]
+
+nhPrefixOf : String -> String
+nhPrefixOf name = ".Lrt_" ++ name
+
+-- | 生成一个宿主结果包装 stub：先调旧运行时原语，再把状态槽和负载装进返回值。
+hostOutcomeStubFn : String -> String -> NHostOutcomeShape -> NHostOutcomeDesc -> NativeFunc
+hostOutcomeStubFn name oldLabel shape d =
+  let
+    prefix = nhPrefixOf name
+    base =
+      [
+        (ICall (nativeRtLabel oldLabel)),
+        nhStore 4 (OpReg Rax),
+        (IOp (IMov (OpReg Rcx) (OpRip nativeHostStatusLabel)))
+      ]
+    resultBody =
+      case shape of
+        NHShapeResult =>
+          append base
+            (append
+              [
+                (IOp (ICmp (OpReg Rcx) (OpImm 0))),
+                (IOp (IJcc "jne" (rawLabel (prefix ++ "_err"))))
+              ]
+              (append
+                (nhMakeHostOkFromSlotInstrs d 4)
+                (append
+                  [(IOp (ILabel (rawLabel (prefix ++ "_err"))))]
+                  (nhMakeHostErrInstrs prefix d))))
+        NHShapeRead =>
+          append base
+            (append
+              [
+                (IOp (ICmp (OpReg Rcx) (OpImm 1))),
+                (IOp (IJcc "je" (rawLabel (prefix ++ "_eof")))),
+                (IOp (ICmp (OpReg Rcx) (OpImm 2))),
+                (IOp (IJcc "je" (rawLabel (prefix ++ "_timeout"))))
+              ]
+              (append
+                (nhDataCtorInstrs d.nhReadDataTag 4 6 4)
+                (append
+                  [(IOp IRet), (IOp (ILabel (rawLabel (prefix ++ "_eof"))))]
+                  (append
+                    (append (nhZeroCtorInstrs d.nhReadEofTag 6) [(IOp (IMov (OpReg Rax) (OpMem (rawSlot 6)))), (IOp IRet)])
+                    (append
+                      [(IOp (ILabel (rawLabel (prefix ++ "_timeout"))))]
+                      (append (nhZeroCtorInstrs d.nhReadTimeoutTag 6) [(IOp (IMov (OpReg Rax) (OpMem (rawSlot 6)))), (IOp IRet)]))))))
+        NHShapeResultRead =>
+          append base
+            (append
+              [
+                (IOp (ICmp (OpReg Rcx) (OpImm 0))),
+                (IOp (IJcc "je" (rawLabel (prefix ++ "_rdata")))),
+                (IOp (ICmp (OpReg Rcx) (OpImm 1))),
+                (IOp (IJcc "je" (rawLabel (prefix ++ "_reof")))),
+                (IOp (ICmp (OpReg Rcx) (OpImm 2))),
+                (IOp (IJcc "je" (rawLabel (prefix ++ "_rtimeout")))),
+                (IOp (IJmp (rawLabel (prefix ++ "_err"))))
+              ]
+              (append
+                [
+                  (IOp (ILabel (rawLabel (prefix ++ "_rdata"))))
+                ]
+                (append
+                  (nhDataCtorInstrs d.nhReadDataTag 4 6 4)
+                  (append
+                    [(IOp (IJmp (rawLabel (prefix ++ "_rokwrap"))))]
+                    (append
+                      [(IOp (ILabel (rawLabel (prefix ++ "_reof"))))]
+                      (append
+                        (append (nhZeroCtorInstrs d.nhReadEofTag 6) [(IOp (IJmp (rawLabel (prefix ++ "_rokwrap"))))])
+                        (append
+                          [(IOp (ILabel (rawLabel (prefix ++ "_rtimeout"))))]
+                          (append
+                            (append (nhZeroCtorInstrs d.nhReadTimeoutTag 6) [(IOp (IJmp (rawLabel (prefix ++ "_rokwrap"))))])
+                            (append
+                              [(IOp (ILabel (rawLabel (prefix ++ "_rokwrap"))))]
+                              (append
+                                (nhMakeHostOkFromSlotInstrs d 6)
+                                (append
+                                  [(IOp (ILabel (rawLabel (prefix ++ "_err"))))]
+                                  (nhMakeHostErrInstrs prefix d))))))))))))
+  in bridgeFnExits name 7 resultBody
+
+hostOutcomeStubs : NHostOutcomeDesc -> List NativeFunc
+hostOutcomeStubs d =
+  [
+    hostOutcomeStubFn "host_outcome_read_file" "try_read_file" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_read_file_range" "try_read_file_range" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_write_file" "try_write_file" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_write_file_atomic" "try_write_file_atomic" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_read_dir" "tryReadDir" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_is_dir" "try_is_dir" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_make_dir" "try_make_dir" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_remove_file" "try_remove_file" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_remove_tree" "try_remove_tree" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_rename" "try_rename" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_symlink" "try_symlink" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_make_dir_excl" "try_make_dir_excl" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_file_mtime" "file_mtime" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_file_size" "file_size" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_run_in" "tryRunIn" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_spawn" "spawn_self" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_wait" "wait_pid" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_spawn_piped" "spawn_piped" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_spawn_pty" "spawn_pty" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_child_write" "child_write" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_child_read" "child_read" NHShapeResultRead d,
+    hostOutcomeStubFn "host_outcome_child_close" "child_close" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_child_resize" "child_resize" NHShapeResult d,
+    hostOutcomeStubFn "host_outcome_read_line" "host_read_line" NHShapeRead d,
+    hostOutcomeStubFn "host_outcome_read_bytes" "host_read_bytes" NHShapeRead d
+  ]
+
+nativeHostOutcomeFuncs : List IrTyDecl -> List NativeFunc
+nativeHostOutcomeFuncs fams =
+  case hostOutcomeDescOf fams of
+    Nothing => []
+    Just d => hostOutcomeStubs d
+
 -- | 程序声明 canonical `List` 族时生成四个桥接函数（+ 内部 `strArgAt`）。
 nativeBridgeFuncs : Maybe IrListFam -> List IrTyDecl -> List NativeFunc
 nativeBridgeFuncs lfM fams =
@@ -6574,7 +6839,8 @@ buildWithDump level fullChecks cacheSalt cachedUnits program printResult debug d
                                         (progFuncs, statics0, cachedTexts, cachedRefs, cachedRuntimeLines, unitWrites) = q
                                         statics = dedupeClosures statics0
                                         bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
-                                        rawFuncs = dedupeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
+                                        outcomeFuncs = nativeHostOutcomeFuncs unit.irUnitTyDecls
+                                        rawFuncs = dedupeFuncs $ append outcomeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
                                         -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
                                         printerSeeds =
                                           case show of
