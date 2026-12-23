@@ -1,0 +1,24 @@
+-- | Bool 数据族与最小布尔函数。
+export data Bool(..) : Type where
+  False : Bool
+  True : Bool
+
+export not : Bool -> Bool
+not True = False
+not False = True
+
+export and : Bool -> Bool -> Bool
+and True b = b
+and False b = False
+
+export or : Bool -> Bool -> Bool
+or True b = True
+or False b = b
+
+export xor : Bool -> Bool -> Bool
+xor True b = not b
+xor False b = b
+
+export bool : a -> a -> Bool -> a
+bool ifFalse ifTrue True = ifTrue
+bool ifFalse ifTrue False = ifFalse

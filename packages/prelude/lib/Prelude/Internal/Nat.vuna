@@ -1,0 +1,18 @@
+-- | Nat 数据族与最小自然数运算。
+import Prelude.Internal.Prim
+
+export data Nat(..) : Type where
+  Zero : Nat
+  Succ : Nat -> Nat
+
+export plus : Nat -> Nat -> Nat
+plus = natAdd
+
+export minus : Nat -> Nat -> Nat
+minus = natSub
+
+export mult : Nat -> Nat -> Nat
+mult = natMul
+
+export toInt : Nat -> Int
+toInt = natToInt

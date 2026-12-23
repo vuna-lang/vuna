@@ -1,0 +1,109 @@
+-- | 内置类型的最小实例。
+import Prelude.Internal.Fixity
+import Prelude.Internal.Prim
+import Prelude.Internal.Bool
+import Prelude.Internal.Nat
+import Prelude.Internal.List
+import Prelude.Internal.Data
+import Prelude.Internal.Vec
+import Prelude.Internal.Row
+import Prelude.Internal.Class
+
+showParts : Show a => List a -> String
+showParts Nil = "]"
+showParts (x :: Nil) = show x `++` "]"
+showParts (x :: rest) = show x `++` ", " `++` showParts rest
+
+instance Show a => Show (List a) where
+  show xs = "[" `++` showParts xs
+
+instance Show a => Show (Vec n a) where
+  show xs = show (vecToList xs)
+
+showArrayParts : Show a => Array a -> Int -> Int -> String
+showArrayParts xs i k =
+  if k <= 0 then
+    "]"
+  else if k == 1 then
+    show (arrayGet xs i) `++` "]"
+  else
+    show (arrayGet xs i) `++` ", " `++` showArrayParts xs (i + 1) (k - 1)
+
+instance Show a => Show (Array a) where
+  show xs = "[" `++` showArrayParts xs 0 (arrayLength xs)
+
+instance Show Bool where
+  show True = "True"
+  show False = "False"
+
+instance Show Int where
+  show n = strFromInt n
+
+instance Show String where
+  show s = strShow s
+
+instance Show Nat where
+  show n = strFromInt (toInt n)
+
+instance Show (Fin n) where
+  show j = strFromInt $ natToInt $ finToNat j
+
+instance Show Unit where
+  show MkUnit = "MkUnit"
+
+instance Show Ordering where
+  show o =
+    case o of
+      LT => "LT"
+      EQ => "EQ"
+      GT => "GT"
+
+instance Eq Int where
+  (==) x y = x == y
+  (/=) x y = x /= y
+
+instance Ord Int where
+  (<) x y = x < y
+  (<=) x y = x <= y
+  (>) x y = x > y
+  (>=) x y = x >= y
+
+instance Num Int where
+  (+) x y = x + y
+  (-) x y = x - y
+  (*) x y = x * y
+  (/) x y = x / y
+
+instance Neg Int where
+  negate x = 0 - x
+
+instance Eq Float where
+  (==) x y = x == y
+  (/=) x y = x /= y
+
+instance Ord Float where
+  (<) x y = x < y
+  (<=) x y = x <= y
+  (>) x y = x > y
+  (>=) x y = x >= y
+
+instance Num Float where
+  (+) x y = x + y
+  (-) x y = x - y
+  (*) x y = x * y
+  (/) x y = x / y
+
+instance Neg Float where
+  negate x = 0.0 - x
+
+instance Interp String where
+  interp s = s
+
+instance FromString String where
+  fromString s = s
+
+instance FromInt Int where
+  fromInt n = n
+
+instance FromFloat Float where
+  fromFloat x = x

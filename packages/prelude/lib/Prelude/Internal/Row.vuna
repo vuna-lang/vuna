@@ -1,0 +1,18 @@
+-- | 效应行、结构记录行与宿主行标记。
+import Prelude.Internal.Prim
+import Prelude.Internal.Fixity
+
+export data EffLabel : (Type -> Type) -> Type where
+
+export data Field : String -> Type -> Type where
+
+export data Row(..) : Type 1 where
+  Nil : Row
+  (::) : Type -> Row -> Row
+
+export data Struct : Row -> Type where
+
+export axiom rowRestrict : Type -> Row -> Row
+export axiom rowExtend : Row -> Row -> Row
+
+export data HostOp : Type -> Type where

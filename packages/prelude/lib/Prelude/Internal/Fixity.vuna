@@ -1,0 +1,17 @@
+-- | Prelude 运算符的固定优先级 / 结合性（所有内部片段与门面共享）。
+infixl 4 ==
+infixl 4 /=
+infixl 4 <
+infixl 4 <=
+infixl 4 >
+infixl 4 >=
+infixl 6 +
+infixl 6 -
+infixl 7 *
+infixl 7 /
+infixr 5 ::
+infixr 5 ++
+infixr 1 >>=
+infixl 1 >>
+infixr 0 $
+infixl 1 |>
