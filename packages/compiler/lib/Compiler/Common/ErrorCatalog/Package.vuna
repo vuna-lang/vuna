@@ -32,6 +32,7 @@ export data PkgError(..) : Nat -> Type where
   ExpectedStringArray : String -> PkgError 1
   Invalid : String -> PkgError 1
   InvalidExportModule : String -> PkgError 1
+  InternalExportModule : String -> PkgError 1
   InvalidPackageName : String -> PkgError 1
   MissingManifest : String -> PkgError 1
   MissingBase : String -> PkgError 1
@@ -98,6 +99,7 @@ data PkgCode : Type where
   PKG_ExpectedStringArray : PkgCode
   PKG_Invalid : PkgCode
   PKG_InvalidExportModule : PkgCode
+  PKG_InternalExportModule : PkgCode
   PKG_InvalidPackageName : PkgCode
   PKG_MissingManifest : PkgCode
   PKG_MissingBase : PkgCode
@@ -166,6 +168,7 @@ pkgCodeOf (InvalidDiagLang _) = PKG_InvalidDiagLang
 pkgCodeOf (ExpectedStringArray _) = PKG_ExpectedStringArray
 pkgCodeOf (Invalid _) = PKG_Invalid
 pkgCodeOf (InvalidExportModule _) = PKG_InvalidExportModule
+pkgCodeOf (InternalExportModule _) = PKG_InternalExportModule
 pkgCodeOf (InvalidPackageName _) = PKG_InvalidPackageName
 pkgCodeOf (MissingManifest _) = PKG_MissingManifest
 pkgCodeOf (MissingBase _) = PKG_MissingBase
@@ -234,6 +237,8 @@ pkgTemplate PKG_ExpectedStringArray = "expected an array of strings for \"<0>\""
 pkgTemplate PKG_Invalid = "<0>"
 pkgTemplate PKG_InvalidExportModule =
   "invalid export module \"<0>\" (segments must match [A-Z][A-Za-z0-9_]*)"
+pkgTemplate PKG_InternalExportModule =
+  "module \"<0>\" has an Internal segment and cannot be listed in [export].modules"
 pkgTemplate PKG_InvalidPackageName =
   "invalid package name \"<0>\" (allowed characters: a-z, 0-9, '-')"
 pkgTemplate PKG_MissingManifest = "missing vuna.toml in <0>"
@@ -316,6 +321,7 @@ pkgDesc PKG_InvalidDiagLang = "非法诊断语言"
 pkgDesc PKG_ExpectedStringArray = "字符串数组字段类型错误"
 pkgDesc PKG_Invalid = "通用清单与包图错误"
 pkgDesc PKG_InvalidExportModule = "非法导出模块名"
+pkgDesc PKG_InternalExportModule = "内部模块不能列入 [export].modules"
 pkgDesc PKG_InvalidPackageName = "非法包名"
 pkgDesc PKG_MissingManifest = "找不到 vuna.toml"
 pkgDesc PKG_MissingBase = "找不到默认 base"
