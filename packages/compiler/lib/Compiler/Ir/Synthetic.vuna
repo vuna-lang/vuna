@@ -48,8 +48,8 @@ intrinsicThunkIr row arity prim =
   let
     bs = thunkArgBinders arity
     applied = applyAllIrTyped prim (map (\b => IrVar b) bs)
-    thunk = IrLam [thunkBinder] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) applied
-  in if arity <= 0 then thunk else IrLam bs (mkIrLamSpec IrLamValue (Just (IrTyAction row IrTyOpaque))) thunk
+    thunk = IrLam [thunkBinder] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) applied
+  in if arity <= 0 then thunk else IrLam bs (mkIrLamSpec IrLamValue (Just (IrTyEffArrow row IrTyOpaque))) thunk
 
 -- ---------------------------------------------------------------
 -- 位置标注剥离（后端入口）

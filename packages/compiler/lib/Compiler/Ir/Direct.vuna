@@ -1,6 +1,6 @@
 -- Compiler.Ir.Direct：动作的直接风格化（IR→IR pass）。
 --
--- 动作在 IR 里就是 thunk λ（`\u -> body`，角色 `IrLamThunk`）。Lowering 的字典展开把 `>>=`
+-- 动作在 IR 里就是 thunk λ（`\u -> body`，角色 `IrLamDelay`）。Lowering 的字典展开把 `>>=`
 -- 变成 `\e k -> \u -> let a = e in let b = k (a u) in b u`；一次 bind 链因此每段一个 thunk。
 -- 本 pass 只识别这个 bind 形状，把「运行一个动作」的语义下沉成一个 token 传递：
 --
@@ -303,7 +303,7 @@ fuse eff fuel eAct0 kAct u =
         Nothing => IrApp Nothing eAct (IrVar u2)
     applied = applyCont kAct arg
     body = runAction eff (fuel - 1) applied (IrVar u2)
-  in IrLam [u2] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body
+  in IrLam [u2] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body
 
 -- ---------------------------------------------------------------
 -- 遍历：先递归子项（找嵌套的 bind），再尝试融合
@@ -480,7 +480,7 @@ irTyEffArity (Just ty) = irTyPeel 0 ty
 
 irTyPeel : Int -> IrTy -> Maybe Int
 irTyPeel n (IrTyFun _ cod) = irTyPeel (n + 1) cod
-irTyPeel n (IrTyAction _ _) = Just n
+irTyPeel n (IrTyEffArrow _ _) = Just n
 irTyPeel _ _ = Nothing
 
 effPairOfDef : IrDef -> Maybe (String, Int)

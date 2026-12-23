@@ -40,8 +40,6 @@ classifyRowEntry ln v =
         RowEntryField
       else if g == effLabelName ln then
         RowEntryEffect
-      else if g == effTaggedName ln then
-        RowEntryEffect
       else
         RowEntryOther
     VNeutral (NVar _ _ _) => RowEntryUnknown

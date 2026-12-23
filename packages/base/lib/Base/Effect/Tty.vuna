@@ -1,19 +1,25 @@
--- | 一阶终端元数据能力：行标签是 `tty`，公开函数直接执行宿主探测。
+-- | 终端能力效应：行标签是 `tty`，操作显式声明、可被用户 handler 拦截。
+-- 默认 handler `ttyDefault` 把 `tty` 转成原语效应 `{io}`。
 
 import Prelude
+import Prelude.Io
+import Base.Effect.Io
+import Base.Effect.Kernel
 import Base.Data.Bool
 
--- | tty 能力标签族（无操作，空效应）。
-export data TtyOp : Type -> Type where
+export effect tty
+  ctl ttyIsTty : Bool
 
--- | 表面效应名：`tty = TtyOp`。
-export tty : Type -> Type
-tty = TtyOp
+-- | 默认 handler：把 `tty` 操作实现为 `io` 原语。
+export ttyDefault : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
+ttyDefault comp =
+  handle comp {
+    ctl TtyIsTty c ->
+      let
+        v = ioIsTty
+      in c v
+  }
 
--- | 读 stdout 是否连接终端。
-export ttyIsTty : () ->{tty} Bool
-ttyIsTty = runMain @vuna@host@isTty
-
--- | entry 自动预装用：擦除 `tty` 类型行。
-export runTtyHost : {a : Type} -> ( () ->{tty | r} a ) ->{ | r} a
-runTtyHost comp = \_ => runMain comp
+-- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
+export runTtyHost : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
+runTtyHost = ttyDefault

@@ -1,0 +1,4 @@
+-- | 原语效应 `io`：编译器拥有的不可 handler 效应，只在程序入口执行。
+-- 真实宿主原语声明集中在 Base.Effect.Io（实现层），普通用户面只有普通效应。
+
+export effect io

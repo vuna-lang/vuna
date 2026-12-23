@@ -225,6 +225,7 @@ record BuiltinEffect where
 -- | 内建宿主效应家族。闭合集合：新增家族必须同时补 `builtinEffectOf` 与
 -- `Capabilities.nativeCapabilityOf`，漏接是编译错误而不是 check 期告警。
 export data BuiltinEffectKind(..) : Type where
+  BkIo : BuiltinEffectKind
   BkConsole : BuiltinEffectKind
   BkFs : BuiltinEffectKind
   BkClock : BuiltinEffectKind
@@ -236,6 +237,12 @@ deriving (Enumerate)
 
 -- | 家族 → 标签 / 预装 handler / 效应名别名的契约项。穷尽匹配，新增构造子会在这里失败。
 builtinEffectOf : BuiltinEffectKind -> BuiltinEffect
+builtinEffectOf BkIo =
+  BuiltinEffect
+    LiEffectIoTag
+    Nothing
+    Nothing
+    LiEffectIoAlias
 builtinEffectOf BkConsole =
   BuiltinEffect
     LiEffectConsoleTag
@@ -379,21 +386,9 @@ findHostSupport tag (s :: rest) = if s.hsTag == tag then s else findHostSupport 
 export effPerformEffectName : LangNames -> String
 effPerformEffectName ln = langItemValue ln LiActionPerformEffectName
 
--- | 带实例 tag 的操作降级目标：`Base.Effect.Kernel.performEffectTagged`。
-export effPerformEffectTaggedName : LangNames -> String
-effPerformEffectTaggedName ln = langItemValue ln LiActionPerformEffectTaggedName
-
 -- | 默认实例类型化 `handle` 语法降级目标：`Base.Effect.Kernel.handleEffect`。
 export effHandleEffectName : LangNames -> String
 effHandleEffectName ln = langItemValue ln LiActionHandleEffectName
-
--- | 带实例 tag 的类型化 `handle` 降级目标：`Base.Effect.Kernel.handleEffectTagged`。
-export effHandleEffectTaggedName : LangNames -> String
-effHandleEffectTaggedName ln = langItemValue ln LiActionHandleEffectTaggedName
-
--- | 带实例 tag 的行条目类型：`Base.Effect.Kernel.EffTagged`。
-export effTaggedName : LangNames -> String
-effTaggedName ln = langItemValue ln LiActionTaggedName
 
 -- | handle 的效应签名包装：`Base.Effect.Kernel.sigFn`。
 export effSigFnName : LangNames -> String
@@ -1340,9 +1335,68 @@ intrinsicTbl : HashMap String Intrinsic
 intrinsicTbl =
   HashMap.insertAll (map (\i => (intrinsicName i, i)) allIntrinsics) (HashMap.fromList [])
 
+-- | Prelude `io` 原语层公开声明名 → 隐藏宿主叶子。
+-- 普通用户不能命名这些 Prelude 名（Loader 只对第一方包放行），源码层签名在
+-- `Prelude.Internal.Io`，这里只负责把 canonical 全局名映射到既有运行时契约。
+ioPrimitiveAliasPairs : List (String, String)
+ioPrimitiveAliasPairs =
+  [
+    ("Prelude.Internal.Io.ioPrint", "@vuna@host@print"),
+    ("Prelude.Internal.Io.ioEprint", "@vuna@prim_eff_eprint"),
+    ("Prelude.Internal.Io.ioReadFile", "@vuna@host@readFile"),
+    ("Prelude.Internal.Io.ioReadFileRange", "@vuna@host@readFileRange"),
+    ("Prelude.Internal.Io.ioWriteFile", "@vuna@host@writeFile"),
+    ("Prelude.Internal.Io.ioWriteFileAtomic", "@vuna@host@writeFileAtomic"),
+    ("Prelude.Internal.Io.ioReadDir", "@vuna@host@readDir"),
+    ("Prelude.Internal.Io.ioIsDirectory", "@vuna@host@isDirectory"),
+    ("Prelude.Internal.Io.ioMakeDir", "@vuna@host@makeDir"),
+    ("Prelude.Internal.Io.ioRemoveFile", "@vuna@host@removeFile"),
+    ("Prelude.Internal.Io.ioFileExists", "@vuna@host@fileExists"),
+    ("Prelude.Internal.Io.ioFileMtime", "@vuna@host@fileMtime"),
+    ("Prelude.Internal.Io.ioFileSize", "@vuna@host@fileSize"),
+    ("Prelude.Internal.Io.ioRemoveTree", "@vuna@host@removeTree"),
+    ("Prelude.Internal.Io.ioRename", "@vuna@host@rename"),
+    ("Prelude.Internal.Io.ioSymlink", "@vuna@host@symlink"),
+    ("Prelude.Internal.Io.ioMakeDirExclusive", "@vuna@host@makeDirExclusive"),
+    ("Prelude.Internal.Io.ioIsTty", "@vuna@host@isTty"),
+    ("Prelude.Internal.Io.ioRunIn", "@vuna@host@runIn"),
+    ("Prelude.Internal.Io.ioExit", "@vuna@prim_eff_exit"),
+    ("Prelude.Internal.Io.ioExitProcessHost", "@vuna@prim_eff_exit_process_host"),
+    ("Prelude.Internal.Io.ioTimeUs", "effTimeUs_host"),
+    ("Prelude.Internal.Io.ioSleep", "@vuna@host@sleep"),
+    ("Prelude.Internal.Io.ioGetenv", "@vuna@host@getenv"),
+    ("Prelude.Internal.Io.ioGetcwd", "@vuna@host@getcwd"),
+    ("Prelude.Internal.Io.ioExecPath", "@vuna@host@execPath"),
+    ("Prelude.Internal.Io.ioRealPath", "@vuna@host@realPath"),
+    ("Prelude.Internal.Io.ioReadLine", "@vuna@host@readLine"),
+    ("Prelude.Internal.Io.ioReadBytes", "@vuna@host@readBytes"),
+    ("Prelude.Internal.Io.ioGetArgs", "@vuna@host@getArgs"),
+    ("Prelude.Internal.Io.ioSpawn", "@vuna@host@spawn"),
+    ("Prelude.Internal.Io.ioSpawnPiped", "@vuna@host@spawnPiped"),
+    ("Prelude.Internal.Io.ioSpawnPty", "@vuna@host@spawnPty"),
+    ("Prelude.Internal.Io.ioChildWrite", "@vuna@host@childWrite"),
+    ("Prelude.Internal.Io.ioChildRead", "@vuna@host@childRead"),
+    ("Prelude.Internal.Io.ioChildClose", "@vuna@host@childClose"),
+    ("Prelude.Internal.Io.ioChildResize", "@vuna@host@childResize"),
+    ("Prelude.Internal.Io.ioWait", "@vuna@host@wait")
+  ]
+
+ioPrimitiveAliasTbl : HashMap String String
+ioPrimitiveAliasTbl =
+  HashMap.insertAll (map (\p => (firstOf p, secondOf p)) ioPrimitiveAliasPairs) (HashMap.fromList [])
+
+isIoPrimitiveAliasName : String -> Bool
+isIoPrimitiveAliasName name = HashMap.member name ioPrimitiveAliasTbl
+
 -- | 按名字查内建声明（内部用 `HashMap` 表）；内部 `bi_*` 名也能查到。
 export findIntrinsic : String -> Maybe Intrinsic
-findIntrinsic name = HashMap.lookup name intrinsicTbl
+findIntrinsic name =
+  case HashMap.lookup name intrinsicTbl of
+    Just i => Just i
+    Nothing =>
+      case HashMap.lookup name ioPrimitiveAliasTbl of
+        Just hidden => HashMap.lookup hidden intrinsicTbl
+        Nothing => Nothing
 
 -- | 名字是否是**对用户源码可见**的内建（内部 `bi_*` 返回 `False`）。
 export isIntrinsicName : String -> Bool

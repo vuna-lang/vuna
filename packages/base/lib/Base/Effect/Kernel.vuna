@@ -22,7 +22,7 @@
 -- 结果索引族的擦除包装（`sigOf sig`），`keyId` / `sig` 是实现细节。
 
 import Prelude as P
-export import Prelude (Row, EffLabel, rowRestrict, rowExtend)
+export import Prelude (Row, EffLabel)
 import Base.Data.Bool
 import Base.Data.Int
 import Base.Data.List
@@ -40,12 +40,11 @@ import Base.Class.Ord
 -- 内建 `runMain`（Prelude 隐藏入口，Base/入口共用）。
 -- ---------------------------------------------------------------
 
--- | 带实例 tag 的行条目：`f` 是 op 族，`tag` 是类型级实例名（`EffTagged ConsoleOp "mock"`）。
--- 与 `EffLabel f` 同形，是纯擦除索引；同一 op 族的多个实例靠 tag 区分，运行时按 key 路由。
+-- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点仍要求这些旧契约名存在；实例 tag 机制已删除，
+-- 下面仅为旧锚点导出的占位，下一版锚点后删除。
 export data EffTagged : (Type -> Type) -> String -> Type where
 
--- | 效应签名包装：把家族 `Type -> Type` 包成可作擦除量传递的值。类型级函数不能作显式实参，
--- 降级点只能经 `sigFn` 构造、在类型位置经 `sigOf` 取回。
+-- | 效应签名包装：把家族 `Type -> Type` 包成可作擦除量传递的值。
 export data EffSig : Type 1 where
   -- | 包住结果索引族 `Type -> Type`。
   MkSig : (f : Type -> Type) -> EffSig
@@ -63,10 +62,9 @@ sigOf (MkSig f) = f
 export performEffect : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> (o : sigOf sig i) ->{ | EffLabel (sigOf sig) :: r} i
 performEffect key keyId sig o = prim_effectPerformId key keyId o
 
--- | 带实例 tag 的 `perform` 原语：行条目是 `EffTagged (sigOf sig) tag`，key 是
--- `canon@tag`；`tag` 只参与类型层实例身份，擦除。
-export performEffectTagged : (0 tag : String) -> {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> (o : sigOf sig i) ->{ | EffTagged (sigOf sig) tag :: r} i
-performEffectTagged tag key keyId sig o = prim_effectPerformId key keyId o
+-- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名占位（tag 机制已删除）。
+export performEffectTagged : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> (o : sigOf sig i) ->{ | EffLabel (sigOf sig) :: r} i
+performEffectTagged = performEffect
 
 -- | 库级类型化 `handle` 原语（默认实例）：`ret` / `opH` / 续延共享残余行 `r`，handler
 -- 子句自身可以执行残余行里的效应；结果行删除 `EffLabel (sigOf sig)`。
@@ -74,10 +72,9 @@ export handleEffect : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r 
 handleEffect key keyId sig comp ret opH =
   prim_effectHandleIdAction key keyId ret opH comp
 
--- | 带实例 tag 的类型化 `handle` 原语：行条目是 `EffTagged (sigOf sig) tag`。
-export handleEffectTagged : (0 tag : String) -> (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffTagged (sigOf sig) tag :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
-handleEffectTagged tag key keyId sig comp ret opH =
-  prim_effectHandleIdAction key keyId ret opH comp
+-- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名占位（tag 机制已删除）。
+export handleEffectTagged : (key : String) -> (keyId : Int) -> (0 sig : EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
+handleEffectTagged = handleEffect
 
 -- ---------------------------------------------------------------
 -- 一次性续延辅助

@@ -1,0 +1,121 @@
+-- | 真实宿主原语层：全部原语挂 `io` 原语效应。
+-- 本模块不对普通用户包导出；标准效应的默认 handler 是唯一调用方。
+-- `io` 由 Prelude 声明，编译器保证它不可被 handler 消去。
+
+import Prelude
+import Base.Effect.HostOutcome
+import Prelude.Io
+
+export ioPrint : String ->{io} Int
+ioPrint s = runMain (@vuna@host@print s)
+
+export ioEprint : String ->{io} Int
+ioEprint s = runMain (@vuna@prim_eff_eprint s)
+
+export ioReadFile : String ->{io} (HostResult String)
+ioReadFile p = runMain (@vuna@host@readFile p)
+
+export ioReadFileRange : String -> Int -> Int ->{io} (HostResult String)
+ioReadFileRange p offset length = runMain (@vuna@host@readFileRange p offset length)
+
+export ioWriteFile : String -> String ->{io} (HostResult Int)
+ioWriteFile p s = runMain (@vuna@host@writeFile p s)
+
+export ioWriteFileAtomic : String -> String ->{io} (HostResult Int)
+ioWriteFileAtomic p s = runMain (@vuna@host@writeFileAtomic p s)
+
+export ioReadDir : String ->{io} (HostResult (List String))
+ioReadDir p = runMain (@vuna@host@readDir p)
+
+export ioIsDirectory : String ->{io} (HostResult Bool)
+ioIsDirectory p = runMain (@vuna@host@isDirectory p)
+
+export ioMakeDir : String ->{io} (HostResult Int)
+ioMakeDir p = runMain (@vuna@host@makeDir p)
+
+export ioRemoveFile : String ->{io} (HostResult Int)
+ioRemoveFile p = runMain (@vuna@host@removeFile p)
+
+export ioFileExists : String ->{io} Bool
+ioFileExists p = runMain (@vuna@host@fileExists p)
+
+export ioFileMtime : String ->{io} (HostResult Int)
+ioFileMtime p = runMain (@vuna@host@fileMtime p)
+
+export ioFileSize : String ->{io} (HostResult Int)
+ioFileSize p = runMain (@vuna@host@fileSize p)
+
+export ioRemoveTree : String ->{io} (HostResult Int)
+ioRemoveTree p = runMain (@vuna@host@removeTree p)
+
+export ioRename : String -> String ->{io} (HostResult Int)
+ioRename src dst = runMain (@vuna@host@rename src dst)
+
+export ioSymlink : String -> String ->{io} (HostResult Int)
+ioSymlink target link = runMain (@vuna@host@symlink target link)
+
+export ioMakeDirExclusive : String ->{io} (HostResult Int)
+ioMakeDirExclusive p = runMain (@vuna@host@makeDirExclusive p)
+
+export ioIsTty : () ->{io} Bool
+ioIsTty = runMain @vuna@host@isTty
+
+export ioRunIn : String -> List String ->{io} (HostResult Int)
+ioRunIn dir args = runMain (@vuna@host@runIn dir args)
+
+export ioExit : Int ->{io} Int
+ioExit c = runMain (@vuna@prim_eff_exit c)
+
+export ioExitProcessHost : Int ->{io} Int
+ioExitProcessHost c = runMain (@vuna@prim_eff_exit_process_host c)
+
+export ioTimeUs : () ->{io} Int
+ioTimeUs = runMain effTimeUs_host
+
+export ioSleep : Int ->{io} Int
+ioSleep us = runMain (@vuna@host@sleep us)
+
+export ioGetenv : String ->{io} String
+ioGetenv k = runMain (@vuna@host@getenv k)
+
+export ioGetcwd : () ->{io} String
+ioGetcwd = runMain @vuna@host@getcwd
+
+export ioExecPath : () ->{io} String
+ioExecPath = runMain @vuna@host@execPath
+
+export ioRealPath : String ->{io} String
+ioRealPath p = runMain (@vuna@host@realPath p)
+
+export ioReadLine : () ->{io} HostRead
+ioReadLine = runMain @vuna@host@readLine
+
+export ioReadBytes : Int ->{io} HostRead
+ioReadBytes k = runMain (@vuna@host@readBytes k)
+
+export ioGetArgs : () ->{io} (List String)
+ioGetArgs = runMain @vuna@host@getArgs
+
+export ioSpawn : List String ->{io} (HostResult Int)
+ioSpawn args = runMain (@vuna@host@spawn args)
+
+export ioSpawnPiped : List String ->{io} (HostResult Int)
+ioSpawnPiped args = runMain (@vuna@host@spawnPiped args)
+
+export ioSpawnPty : Int -> Int -> List String ->{io} (HostResult Int)
+ioSpawnPty cols rows args = runMain (@vuna@host@spawnPty cols rows args)
+
+export ioChildWrite : Int -> String ->{io} (HostResult Int)
+ioChildWrite h s = runMain (@vuna@host@childWrite h s)
+
+export ioChildRead : Int -> Int -> Int ->{io} (HostResult HostRead)
+ioChildRead h n t = runMain (@vuna@host@childRead h n t)
+
+export ioChildClose : Int ->{io} (HostResult Int)
+ioChildClose h = runMain (@vuna@host@childClose h)
+
+export ioChildResize : Int -> Int -> Int ->{io} (HostResult Int)
+ioChildResize h cols rows = runMain (@vuna@host@childResize h cols rows)
+
+export ioWait : Int ->{io} (HostResult Int)
+ioWait h = runMain (@vuna@host@wait h)

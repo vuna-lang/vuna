@@ -7,4 +7,4 @@
 name = "prelude"
 
 [export]
-modules = ["Prelude"]
+modules = ["Prelude", "Prelude.Io"]
