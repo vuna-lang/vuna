@@ -50,10 +50,10 @@ import Base.Effect.Fs as EffFs
 -- | 解析一个源文件：lex 一次，再走语法分析。所有加载路径都走这里。
 -- 编译器路径用 `PmStrict`（语义级语法错误致命）；只需要 AST 的工具（fixity 解析）用
 -- `parseFileWithPathMode PmTool`，别让「重复 binder」把整个文件挡在门外。
-export parseFileWithPath : {r : Row} -> String -> String ->{EffFs.fs | r} (Check (SourceFile, FixityFacts))
+export parseFileWithPath : String -> String ->{EffFs.fs} (Check (SourceFile, FixityFacts))
 parseFileWithPath = parseFileWithPathMode PmStrict
 
-export parseFileWithPathMode : {r : Row} -> ParseMode -> String -> String ->{EffFs.fs | r} (Check (SourceFile, FixityFacts))
+export parseFileWithPathMode : ParseMode -> String -> String ->{EffFs.fs} (Check (SourceFile, FixityFacts))
 parseFileWithPathMode mode path src =
   case obsPure "vuna.parse.lex" (\_ => lexSource src) of
     ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
@@ -77,7 +77,7 @@ parseWith mode path src toks =
 
 -- | 只解析 import 区（依赖边）：闭包扫描用，不付声明区的语法分析，
 -- 词法也只走到 import 区结束（见 `parseHeaderSource`）。
-export parseHeaderWithPath : {r : Row} -> String -> String ->{EffFs.fs | r} (Check SourceHeader)
+export parseHeaderWithPath : String -> String ->{EffFs.fs} (Check SourceHeader)
 parseHeaderWithPath path src =
   case obsPure "vuna.parse.header" (\_ => parseHeaderSource path src) of
     ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
@@ -778,7 +778,7 @@ showCycle name stack = joinArrows (reverse (name :: stack))
 --   * `Prelude` 永远是可见的内建模块（编译器内嵌源码；显式 import 时不重复注入，
 --     Prelude 自身不注入），没有开关可以关闭；
 --   * `Base` 不自动注入：需要标准库的模块必须显式 `import Base`（或具体 `Base.*`）。
-export implicitImports : {r : Row} -> List Root -> String -> String -> List Import ->{EffFs.fs | r} (Check (List Import))
+export implicitImports : List Root -> String -> String -> List Import ->{EffFs.fs} (Check (List Import))
 implicitImports _roots _importerPkg currentName imports =
   let
     names = importModuleNames imports
@@ -884,18 +884,18 @@ modulesOfLoad : Check (List Module, ParseCache) -> Check (List Module)
 modulesOfLoad (ErrC e) = ErrC e
 modulesOfLoad (OkC pair) = OkC (firstOf pair)
 
-loadAll : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{EffFs.fs | r} (Check (List Module))
+loadAll : Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{EffFs.fs} (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
   loadAllCore fuel rset importerPkg allowApp modules stack imports
 
-loadAllCore : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{EffFs.fs | r} (Check (List Module))
+loadAllCore : Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{EffFs.fs} (Check (List Module))
 loadAllCore fuel rset importerPkg allowApp modules stack imports =
   let
     loaded = loadAllCached fuel rset importerPkg allowApp modules emptyParseCache stack imports
   in (modulesOfLoad loaded)
 
 -- | `loadAllCore` 的带缓存形态：`modules` 累加器与 parse 缓存一起穿进穿出。
-loadAllCached : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> List Import ->{EffFs.fs | r} (Check (List Module, ParseCache))
+loadAllCached : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> List Import ->{EffFs.fs} (Check (List Module, ParseCache))
 loadAllCached fuel rset importerPkg allowApp modules cache stack imports =
   if fuel <= 0 then
     pure (icFuel "loader")
@@ -909,7 +909,7 @@ loadAllCached fuel rset importerPkg allowApp modules cache stack imports =
             ErrC e => pure (ErrC e)
             OkC (modules2, cache2) => loadAllCached (fuel - 1) rset importerPkg allowApp modules2 cache2 stack rest
 
-pathPrefixOf : {r : Row} -> List Root -> String -> List String -> Int ->{EffFs.fs | r} (Maybe (String, Int))
+pathPrefixOf : List Root -> String -> List String -> Int ->{EffFs.fs} (Maybe (String, Int))
 pathPrefixOf roots importerPkg segs n =
   if n < 1 then
     pure Nothing
@@ -927,10 +927,10 @@ nsDropLocal n [] = []
 nsDropLocal n (x :: rest) = if n <= 0 then (::) x rest else nsDropLocal (n - 1) rest
 
 -- | 该名字是否本包 app 根里的模块（含已加载的）：库模块看不见它们。
-appModuleExists : {r : Row} -> RootSet -> String ->{EffFs.fs | r} Bool
+appModuleExists : RootSet -> String ->{EffFs.fs} Bool
 appModuleExists rset name = appModuleExistsIn (filter isAppRoot rset.rootsEntry) name
 
-appModuleExistsIn : {r : Row} -> List Root -> String ->{EffFs.fs | r} Bool
+appModuleExistsIn : List Root -> String ->{EffFs.fs} Bool
 appModuleExistsIn [] n = pure False
 appModuleExistsIn (r :: rest) n =
   case rootModulePath r n of
@@ -940,7 +940,7 @@ appModuleExistsIn (r :: rest) n =
         exists = fsFileExists path
       in if exists then True else appModuleExistsIn rest n
 
-loadModule : {r : Row} -> Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import ->{EffFs.fs | r} (Check (List Module, ParseCache))
+loadModule : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import ->{EffFs.fs} (Check (List Module, ParseCache))
 loadModule fuel rset importerPkg allowApp modules cache stack imp =
   let
     name = importName imp
@@ -1007,7 +1007,7 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
 -- | `loadModule` 拿到解析结果后的部分：import 校验、import 闭包加载、导出表计算。
 -- 解析结果可能来自 parse 缓存，所以 `root` 由调用方单独传入。入口模块也是普通模块：
 -- 导出面按逐定义 `export` 与重导出项计算。
-loadModuleFrom : {r : Row} -> Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) ->{EffFs.fs | r} (Check (List Module, ParseCache))
+loadModuleFrom : Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) ->{EffFs.fs} (Check (List Module, ParseCache))
 loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
   let
     sf = firstOf parsed
@@ -1111,7 +1111,7 @@ rootExportsOf ctx =
 
 -- | 入口闭包的模块加载：只展开入口自己的 import（+ 自动注入的 Prelude）。
 -- 入口闭包不因 `[export]` 额外拉入库模块；包检查由调用方选择显式目标。
-loadEntryClosure : {r : Row} -> PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import ->{EffFs.fs | r} (Check (List Module))
+loadEntryClosure : PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import ->{EffFs.fs} (Check (List Module))
 loadEntryClosure ctx rset entryModule allowApp preloaded imports implicit =
   loadAll
     loaderFuel
@@ -1126,7 +1126,7 @@ loadEntryClosure ctx rset entryModule allowApp preloaded imports implicit =
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
 -- 仍按源码加载；模块表的顺序约定与 `loadAll` 一致（新加载模块前插，dependents-first），
 -- 所以调用方应把 `preloaded` 按 reverse(topo) 传入。
-export loadProjectWithPreloaded : {r : Row} -> PackageContext -> String -> List Module ->{EffFs.fs | r} (Check Project)
+export loadProjectWithPreloaded : PackageContext -> String -> List Module ->{EffFs.fs} (Check Project)
 loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode ctx entry preloaded
 
 
@@ -1145,7 +1145,7 @@ entryLoadOf ctx path =
 
 -- | 入口模块的干净接口已在 `preloaded` 里：入口源码不 parse / 不 resolve，
 -- 从接口预置模块与它的 import 边恢复模块图。
-loadCleanEntryProject : {r : Row} -> PackageContext -> EntryLoad -> List Module -> Module ->{EffFs.fs | r} (Check Project)
+loadCleanEntryProject : PackageContext -> EntryLoad -> List Module -> Module ->{EffFs.fs} (Check Project)
 loadCleanEntryProject ctx req preloaded entryM =
   let
     entryModule = moduleNameOf entryM
@@ -1158,7 +1158,7 @@ loadCleanEntryProject ctx req preloaded entryM =
       ErrC e => pure (ErrC e)
       OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules pkg [] [] (entryScopeOf pkg req.elPath) entryModule (Just (entryMainOf entryModule)) emptyFixityFacts)
 
-loadProjectWithPreloadedMode : {r : Row} -> PackageContext -> String -> List Module ->{EffFs.fs | r} (Check Project)
+loadProjectWithPreloadedMode : PackageContext -> String -> List Module ->{EffFs.fs} (Check Project)
 loadProjectWithPreloadedMode ctx entry preloaded =
   let
     req = entryLoadOf ctx entry
@@ -1170,7 +1170,7 @@ loadProjectWithPreloadedMode ctx entry preloaded =
         loadProjectFromEntrySource ctx req preloaded
     Nothing => loadProjectFromEntrySource ctx req preloaded
 
-loadProjectFromEntrySource : {r : Row} -> PackageContext -> EntryLoad -> List Module ->{EffFs.fs | r} (Check Project)
+loadProjectFromEntrySource : PackageContext -> EntryLoad -> List Module ->{EffFs.fs} (Check Project)
 loadProjectFromEntrySource ctx req preloaded =
   let
     exists = fsFileExists req.elPath
@@ -1230,16 +1230,16 @@ loadProjectFromEntrySource ctx req preloaded =
 
 -- 模块集合入口：按显式模块名加载闭包；允许的可见根由上下文决定。
 
-export loadProjectModulesWithPreloaded : {r : Row} -> PackageContext -> List String -> List Module ->{EffFs.fs | r} (Check Project)
+export loadProjectModulesWithPreloaded : PackageContext -> List String -> List Module ->{EffFs.fs} (Check Project)
 loadProjectModulesWithPreloaded ctx names preloaded =
   loadProjectModulesWithPreloadedMode (contextIsTest ctx) ctx names preloaded
 
 -- | 入口目录（`apps/`）模块集合：允许加载本包 app 根。
-export loadProjectAppModulesWithPreloaded : {r : Row} -> PackageContext -> List String -> List Module ->{EffFs.fs | r} (Check Project)
+export loadProjectAppModulesWithPreloaded : PackageContext -> List String -> List Module ->{EffFs.fs} (Check Project)
 loadProjectAppModulesWithPreloaded ctx names preloaded =
   loadProjectModulesWithPreloadedMode True ctx names preloaded
 
-loadProjectModulesWithPreloadedMode : {r : Row} -> Bool -> PackageContext -> List String -> List Module ->{EffFs.fs | r} (Check Project)
+loadProjectModulesWithPreloadedMode : Bool -> PackageContext -> List String -> List Module ->{EffFs.fs} (Check Project)
 loadProjectModulesWithPreloadedMode allowApp ctx names preloaded =
   let
     entryImports = map (\n => Import n False Nothing noNodeRef) names
@@ -1264,11 +1264,11 @@ loadProjectModulesWithPreloadedMode allowApp ctx names preloaded =
 -- roots 从磁盘解析）；自动注入的 Prelude 与文件入口同规则（ad-hoc 单文件也自动注入）。
 
 -- | 入口以源码字符串给出，依赖包模块可预置（零 parse）。解析模式由调用方显式给出。
-export loadProjectSourceWithPreloaded : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs | r} (Check Project)
+export loadProjectSourceWithPreloaded : ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs} (Check Project)
 loadProjectSourceWithPreloaded mode ctx label source preloaded =
   loadProjectSourceWithPreloadedGo mode ctx label source preloaded
 
-loadProjectSourceWithPreloadedGo : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs | r} (Check Project)
+loadProjectSourceWithPreloadedGo : ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs} (Check Project)
 loadProjectSourceWithPreloadedGo mode ctx label source preloaded =
   let
     parsed = parseFileWithPathMode mode label source
@@ -1312,11 +1312,11 @@ loadProjectSourceWithPreloadedGo mode ctx label source preloaded =
 -- 的合成入口上再判一次 unused import，对模块文件里的每个 import 都产生误报。
 
 -- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。解析模式由调用方显式给出。
-export loadModuleSourceWithPreloaded : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs | r} (Check Project)
+export loadModuleSourceWithPreloaded : ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs} (Check Project)
 loadModuleSourceWithPreloaded mode ctx label source preloaded =
   loadModuleSourceWithPreloadedRaw mode ctx label source preloaded
 
-loadModuleSourceWithPreloadedRaw : {r : Row} -> ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs | r} (Check Project)
+loadModuleSourceWithPreloadedRaw : ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs} (Check Project)
 loadModuleSourceWithPreloadedRaw mode ctx label source preloaded =
   case moduleIdentityOfPath (contextScanRoots ctx) label of
     NamedModule name _ => loadNamedModuleSource mode ctx label name source preloaded
@@ -1324,7 +1324,7 @@ loadModuleSourceWithPreloadedRaw mode ctx label source preloaded =
     AnonymousModule => loadProjectSourceWithPreloadedGo mode ctx label source preloaded
 
 -- | 以源码字符串给出一个具名模块：模块名由路径与模块根决定。
-loadNamedModuleSource : {r : Row} -> ParseMode -> PackageContext -> String -> String -> String -> List Module ->{EffFs.fs | r} (Check Project)
+loadNamedModuleSource : ParseMode -> PackageContext -> String -> String -> String -> List Module ->{EffFs.fs} (Check Project)
 loadNamedModuleSource mode ctx label name source preloaded =
     -- 声明为 app 入口的文件在单文件路径上保持入口语义（内存缓冲也按入口精化）。
   let

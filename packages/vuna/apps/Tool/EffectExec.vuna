@@ -25,12 +25,12 @@ effectBinaryName : String
 effectBinaryName = "vuna-effect"
 
 -- | 编译并运行一段入口源码，返回进程退出码（非 0 是程序结果，不是工具失败）。
-export runEffectSource : {r : Row} -> PackageContext -> String -> Bool ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process | r} (Check Int)
+export runEffectSource : PackageContext -> String -> Bool ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} (Check Int)
 runEffectSource ctx source printResult =
   runNativeEffect ctx source printResult
 
 -- | 内部：native 目标——合成包后走 `$VUNA build`。
-runNativeEffect : {r : Row} -> PackageContext -> String -> Bool ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process | r} (Check Int)
+runNativeEffect : PackageContext -> String -> Bool ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} (Check Int)
 runNativeEffect ctx source _ =
   let
     base = tempBase 0
@@ -51,7 +51,7 @@ runNativeEffect ctx source _ =
             in cleanupDir dir (OkC runCode)
 
 -- | 内部：子进程 `$VUNA build --out OUT PKG`（输出布局 `OUT/bin/<包名>`）。
-packEffectPackage : {r : Row} -> String -> String ->{EffEnv.env, EffProcess.process | r} Int
+packEffectPackage : String -> String ->{EffEnv.env, EffProcess.process} Int
 packEffectPackage pkgDir outDir =
   let
     vunaEnv = readToolEnvVar TEVVuna
@@ -59,7 +59,7 @@ packEffectPackage pkgDir outDir =
   in childRunIn "." [prog, "build", pkgDir, "--out", outDir]
 
 -- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/apps/Main.vuna`）并加载上下文。
-prepareEffectPackage : {r : Row} -> PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process | r} (Check PackageContext)
+prepareEffectPackage : PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check PackageContext)
 prepareEffectPackage ctx source srcRoot =
   let
     manifest = effectManifest ctx
@@ -71,14 +71,14 @@ prepareEffectPackage ctx source srcRoot =
   in contextForDir "${srcRoot}/pkg"
 
 -- | 删除私有构建目录后返回结果。
-cleanupDir : {r : Row} -> String -> Check Int ->{EffProcess.process | r} (Check Int)
+cleanupDir : String -> Check Int ->{EffProcess.process} (Check Int)
 cleanupDir dir result =
   let
     _ = childRunIn "/" ["rm", "-rf", dir]
   in result
 
 -- | 内部：临时目录根：`$TMPDIR`（去尾部 `/`），没有就用 `/tmp`。
-export tempBase : {r : Row} -> Int ->{EffEnv.env | r} String
+export tempBase : Int ->{EffEnv.env} String
 tempBase _ =
   let
     env = envGetEnv "TMPDIR"
@@ -86,7 +86,7 @@ tempBase _ =
       (if env == "" then "/tmp" else if endsWith "/" env then substring 0 (byteLength env - 1) env else env)
 
 -- | 内部：从 `base-fuel` 往下找第一个不存在的目录名；`fuel` 用完就退回 `base`。
-export freshTempDir : {r : Row} -> Int -> String ->{EffFs.fs | r} String
+export freshTempDir : Int -> String ->{EffFs.fs} String
 freshTempDir fuel base =
   if fuel <= 0 then
     pure base
@@ -96,7 +96,7 @@ freshTempDir fuel base =
     in if exists then freshTempDir (fuel - 1) base else "${base}-${fuel}"
 
 -- | 内部：上下文依赖根 → 临时包的 `[dependencies]` 条目（包名 → 包目录）。
-effectDeps : {r : Row} -> PackageContext ->{EffEnv.env | r} (List (String, String))
+effectDeps : PackageContext ->{EffEnv.env} (List (String, String))
 effectDeps ctx =
   case contextRoots ctx of
     [] => pure []
@@ -106,7 +106,7 @@ effectDeps ctx =
       else
         mapEff effectDep (drop 1 roots)
 
-effectDep : {r : Row} -> Root ->{EffEnv.env | r} (String, String)
+effectDep : Root ->{EffEnv.env} (String, String)
 effectDep root =
   let
     dir = absoluteDir $ rootPackageDir $ rootDir root
@@ -118,7 +118,7 @@ rootPackageDir : String -> String
 rootPackageDir dir = if endsWith "/lib" dir then substring 0 (byteLength dir - 4) dir else dir
 
 -- | 内部：相对路径按 cwd 补成绝对路径（合成包不在调用方的工作目录下）。
-absoluteDir : {r : Row} -> String ->{EffEnv.env | r} String
+absoluteDir : String ->{EffEnv.env} String
 absoluteDir dir =
   let
     cwd = envGetCwd
@@ -150,7 +150,7 @@ depsSection deps = """
 ${join "" (map depLine deps)}"""
 
 -- | 内部：合成包的 manifest 文本：`[package]` 段 + 从调用方上下文继承的依赖。
-effectManifest : {r : Row} -> PackageContext ->{EffEnv.env | r} String
+effectManifest : PackageContext ->{EffEnv.env} String
 effectManifest ctx =
   let
     deps = effectDeps ctx

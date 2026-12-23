@@ -18,14 +18,14 @@ byteSum s (Succ m) acc = byteSum s m (acc + strAt s (natToInt m))
 chunkSum : String -> Int -> Int
 chunkSum s acc = byteSum s (natFromInt (strLength s)) acc
 
-pass : String -> Int ->{EffFs.fs | r} Int
+pass : String -> Int ->{EffFs.fs} Int
 pass path acc =
   let
     cur = fsFileCursor path 4096
     (total, _) = EffFs.foldC 16 (\a, chunk => chunkSum chunk a) acc cur
   in total
 
-passes : Nat -> String -> Int ->{EffFs.fs | r} Int
+passes : Nat -> String -> Int ->{EffFs.fs} Int
 passes 0 _ acc = pure acc
 passes (Succ m) path acc =
   let

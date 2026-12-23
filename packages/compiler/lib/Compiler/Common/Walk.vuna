@@ -18,7 +18,7 @@ walkFuelExhausted what = prim_fail "vuna: internal: ${what} fuel exhausted"
 
 -- | 收集 `root` 下的文件路径（`keep` 命中的才收）。`skipDir` 命中的目录名不进入；
 -- `.git` 与 `.gitignore` 命中的条目总是跳过。`root` 不存在或不是目录时返回空列表。
-export collectFilesEff : {r : Row} -> (String -> Bool) -> (String -> Bool) -> String ->{EffFs.fs | r} (List String)
+export collectFilesEff : (String -> Bool) -> (String -> Bool) -> String ->{EffFs.fs} (List String)
 collectFilesEff skipDir keep root =
   let
     exists = fsFileExists root
@@ -32,7 +32,7 @@ collectFilesEff skipDir keep root =
 
 -- | 内部：带 fuel 的递归收集。目录树是文件系统图（符号链接可成环），递归无法用结构
 -- 下降证明，因此用显式 fuel：每进入下一层目录消耗 1，触底硬失败。
-collectGo : {r : Row} -> (String -> Bool) -> (String -> Bool) -> Int -> IgnoreContext -> String -> String ->{EffFs.fs | r} (List String)
+collectGo : (String -> Bool) -> (String -> Bool) -> Int -> IgnoreContext -> String -> String ->{EffFs.fs} (List String)
 collectGo skipDir keep fuel ctx dir rel =
   if fuel <= 0 then
     walkFuelExhausted "directory walk"
@@ -43,7 +43,7 @@ collectGo skipDir keep fuel ctx dir rel =
     in concatMapEff (walkName skipDir keep (fuel - 1) ctx2 dir rel) names
 
 -- | 内部：处理一个目录条目。
-walkName : {r : Row} -> (String -> Bool) -> (String -> Bool) -> Int -> IgnoreContext -> String -> String -> String ->{EffFs.fs | r} (List String)
+walkName : (String -> Bool) -> (String -> Bool) -> Int -> IgnoreContext -> String -> String -> String ->{EffFs.fs} (List String)
 walkName skipDir keep fuel ctx dir rel name =
   if fuel <= 0 then
     walkFuelExhausted "directory walk"
@@ -68,7 +68,7 @@ walkName skipDir keep fuel ctx dir rel name =
             in if isDir then if isIgnored ctx rel2 True then [] else collectGo skipDir keep fuel ctx path rel2 else if keep name then [path] else []
 
 -- | 内部：安全的目录判定：不存在返回 `False`，而不是抛异常。
-pathExistsDir : {r : Row} -> String ->{EffFs.fs | r} Bool
+pathExistsDir : String ->{EffFs.fs} Bool
 pathExistsDir path =
   let
     exists = fsFileExists path
