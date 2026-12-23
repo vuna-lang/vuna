@@ -1043,9 +1043,9 @@ mainActionOf ln ty =
 
 -- 内建宿主效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
 -- 用隐藏的 `Prelude.runMain` 执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
-isBuiltinHostLabel : Value -> Bool
-isBuiltinHostLabel (VNeutral (NGlobal g _)) = isBuiltinEffectTag g
-isBuiltinHostLabel _ = False
+isBuiltinHostLabel : LangNames -> Value -> Bool
+isBuiltinHostLabel ln (VNeutral (NGlobal g _)) = isBuiltinEffectTag ln g
+isBuiltinHostLabel _ _ = False
 
 -- 行条目拆出真正的效应标签（`EffLabel e`）；别名按定义展开（`{console}` → `ConsoleOp`）。
 builtinHostLabelOf : Ec -> Value -> Maybe Value
@@ -1075,7 +1075,7 @@ isBuiltinHostRowValue ec fuel row =
           case args of
             label :: tail :: _ =>
               case builtinHostLabelOf ec label of
-                Just real => isBuiltinHostLabel real && isBuiltinHostRowValue ec (fuel - 1) tail
+                Just real => isBuiltinHostLabel (ecLangOf ec) real && isBuiltinHostRowValue ec (fuel - 1) tail
                 Nothing => False
             _ => False
         else

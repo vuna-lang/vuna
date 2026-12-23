@@ -54,7 +54,7 @@ compileBackendWithOpts level ctx entry printResult outDir debug =
         in case lowered of
             ErrC e => pure (ErrC e)
             OkC loweredProgram =>
-              runNativeBackend lang level ctx entry (Evidence.evidenceProgram loweredProgram) printResult outDir debug
+              runNativeBackend lang level ctx entry (Evidence.evidenceProgram lang loweredProgram) printResult outDir debug
 
 
 -- | codegen 的 lowering 入口：模块级装配。
@@ -130,16 +130,16 @@ emitNativeProgram lang level ctx program printResult outDir debug =
           in let
             _ = writeNativeFiles outDir files
             _ = writeNativeCachesEff ctx mods files mod.npUnitWrites
-          in (OkC (map firstOf files, entryCapabilityWarnings "native" program))
+          in (OkC (map firstOf files, entryCapabilityWarnings lang "native" program))
 
 -- | 入口行里在当前目标上不可用的内建效应（stdin / net）：产物能生成，但这些效应一旦
 -- 执行就 trap（不可用家族在 IR 校验阶段已被拒，这里是行级后备）。能力表与告警构造在
 -- `Compiler.Common.Capabilities`。
-entryCapabilityWarnings : String -> IrProgram -> List Diagnostic
-entryCapabilityWarnings target program =
+entryCapabilityWarnings : LangNames -> String -> IrProgram -> List Diagnostic
+entryCapabilityWarnings ln target program =
   case program.irProgUnit.irUnitEntry of
     Nothing => []
-    Just entry => rowCapabilityWarnings target entry.irEntryRowTags
+    Just entry => rowCapabilityWarnings ln target entry.irEntryRowTags
 
 -- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
 readNativeCachesEff : PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env} (List (String, NativeUnitCache))

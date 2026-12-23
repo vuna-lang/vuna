@@ -84,14 +84,12 @@ indexOfNameGo name (x :: rest) i = if x == name then Just i else indexOfNameGo n
 indexOfName : String -> List String -> Maybe Int
 indexOfName name env = indexOfNameGo name env 0
 
--- 行引用 → Core 行项：`BRowVar` 指向外层 `IPiRow`，`BRowLabel` 是单标签行。
+-- 行引用 → Core 行项：`BRowVar` 指向外层 `IPiRow`，`BRowLang` 是契约项解析出的单标签行。
 builtinRowTerm : LangNames -> List String -> BuiltinRow -> Term
 builtinRowTerm ln env (BRowVar rowName) =
   case indexOfName rowName env of
     Just i => TVar rowName i spanEmpty
     Nothing => TGlobal rowName
-builtinRowTerm ln env (BRowLabel g) =
-  TCon (effRowConsCtor ln) [(TApp (TGlobal (effLabelName ln)) (TGlobal g) Rig0 spanEmpty, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
 builtinRowTerm ln env (BRowLang li) =
   TCon (effRowConsCtor ln) [(TApp (TGlobal (effLabelName ln)) (TGlobal (langItemValue ln li)) Rig0 spanEmpty, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
 

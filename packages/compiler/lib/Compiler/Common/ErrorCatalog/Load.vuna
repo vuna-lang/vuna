@@ -43,6 +43,7 @@ export data LdError(..) : Nat -> Type where
   -- arity 2
   ModuleNotFound : String -> String -> LdError 2
   ModuleNotExported : String -> String -> LdError 2
+  MissingContract : String -> String -> LdError 2
   -- arity 4
   LayerViolation : LdError 4
 
@@ -56,6 +57,7 @@ data LdCode : Type where
   LD_InvalidModuleName : LdCode
   LD_ModuleNotFound : LdCode
   LD_ModuleNotExported : LdCode
+  LD_MissingContract : LdCode
   LD_LayerViolation : LdCode
 deriving (Show, Enumerate)
 
@@ -72,6 +74,7 @@ ldCodeOf (ImportCycle _) = LD_ImportCycle
 ldCodeOf (InvalidModuleName _) = LD_InvalidModuleName
 ldCodeOf (ModuleNotFound _ _) = LD_ModuleNotFound
 ldCodeOf (ModuleNotExported _ _) = LD_ModuleNotExported
+ldCodeOf (MissingContract _ _) = LD_MissingContract
 ldCodeOf LayerViolation = LD_LayerViolation
 
 
@@ -84,6 +87,7 @@ ldTemplate LD_ImportCycle = "import cycle: <0>"
 ldTemplate LD_InvalidModuleName = "invalid module name: <0>"
 ldTemplate LD_ModuleNotFound = "cannot find module <0> (roots: <1>)"
 ldTemplate LD_ModuleNotExported = "module <0> is not exported by package <1>"
+ldTemplate LD_MissingContract = "public contract <0>.<1> is not exported"
 ldTemplate LD_LayerViolation = "module <0> (layer <2>) cannot import <1> (layer <3>)"
 
 -- | 目录中文说明：按码给出（`explain` / `--lang zh` / `gen-errors` 共用）。
@@ -93,6 +97,7 @@ ldDesc LD_ImportCycle = "导入循环"
 ldDesc LD_InvalidModuleName = "非法模块名"
 ldDesc LD_ModuleNotFound = "模块未找到"
 ldDesc LD_ModuleNotExported = "模块未被包导出"
+ldDesc LD_MissingContract = "公开契约项未导出"
 ldDesc LD_LayerViolation = "跨层导入"
 
 export record LdEntry(..) where

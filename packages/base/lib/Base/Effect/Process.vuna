@@ -107,7 +107,7 @@ childReadOfHost r =
     HostReadTimeout => ChildTimeout
 
 -- ---------------------------------------------------------------
--- 带行 handler（entry 自动预装用；不导出）
+-- 带行 handler（entry 自动预装用；内部 handler 不导出）
 -- ---------------------------------------------------------------
 -- | 带 `process` 行的 op 解释：启动/交互失败抛 typed error（答案行 `[ProcessErrorOp]`）。
 processOpHIOWithHost : {a : Type} -> (i : Type) -> (o : ProcessOp i) -> (i ->{ProcessErrorOp} a) ->{ProcessErrorOp} a
@@ -182,7 +182,7 @@ handleProcessHostWithHost comp =
   handleEffectRaw (EffLabel process) "Base.Effect.Process.ProcessOp" (effectId "Base.Effect.Process.ProcessOp") comp processHostRetErr processOpHIOWithHost
 
 -- | entry 自动预装用（泛化 r）：真实退出路径 `SelfExit` 走 `@vuna@prim_eff_exit_process_host`，失败收口行 `ProcessErrorOp` 接到行尾。
-runProcessHost : {a : Type} -> ( () ->{process | r} a ) ->{ | rowExtend r [ProcessErrorOp]} a
+export runProcessHost : {a : Type} -> ( () ->{process | r} a ) ->{ | rowExtend r [ProcessErrorOp]} a
 runProcessHost comp = runMain (runMain (handleProcessHostWithHost comp))
 
 -- | 内部：`runProcessError` 的成功侧 `ret`——值包装成 `Ok`。
@@ -207,8 +207,8 @@ runProcessIn comp =
     inner = handleProcessHostWithHost comp
   in runProcessError inner
 
--- | entry 预装的失败收口：打印诊断并以退出码 1 结束（不导出）。
-runProcessErrorHost : {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a
+-- | entry 预装的失败收口：打印诊断并以退出码 1 结束（编译器契约导出）。
+export runProcessErrorHost : {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a
 runProcessErrorHost comp =
   let
     res = runProcessError comp
