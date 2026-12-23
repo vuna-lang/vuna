@@ -91,7 +91,6 @@ export data IrRtContractSym(..) : Type where
   RtGtFloat : IrRtContractSym
   RtGeFloat : IrRtContractSym
   RtEffTimeUs : IrRtContractSym
-  RtPrimEffSleep : IrRtContractSym
   RtPrimMrefNew : IrRtContractSym
   RtPrimMrefRead : IrRtContractSym
   RtPrimMrefWrite : IrRtContractSym
@@ -118,11 +117,8 @@ export data IrRtContractSym(..) : Type where
   RtPrimRegionNew : IrRtContractSym
   RtPrimRegionFinish : IrRtContractSym
   RtPrimRegionRelease : IrRtContractSym
-  RtPrimEffPrint : IrRtContractSym
   RtHostPrint : IrRtContractSym
   RtPrimEffEprint : IrRtContractSym
-  RtPrimEffReadLine : IrRtContractSym
-  RtPrimEffReadBytes : IrRtContractSym
   RtHostFileExists : IrRtContractSym
   RtHostFileMtime : IrRtContractSym
   RtHostFileSize : IrRtContractSym
@@ -147,14 +143,9 @@ export data IrRtContractSym(..) : Type where
   RtHostExecPath : IrRtContractSym
   RtHostRealPath : IrRtContractSym
   RtPrimEffExitProcessHost : IrRtContractSym
-  RtHostExitOp : IrRtContractSym
   RtHostReadLine : IrRtContractSym
   RtHostReadBytes : IrRtContractSym
   RtPrimEffWait : IrRtContractSym
-  RtPrimEffGetenv : IrRtContractSym
-  RtPrimEffGetcwd : IrRtContractSym
-  RtPrimEffExecPath : IrRtContractSym
-  RtPrimEffRealPath : IrRtContractSym
   RtLogOn : IrRtContractSym
   RtLogEmit : IrRtContractSym
   RtObsLevel : IrRtContractSym
@@ -174,11 +165,8 @@ export data IrRtContractSym(..) : Type where
   RtPrimMarrFromArray : IrRtContractSym
   RtPrimMarrToArray : IrRtContractSym
   RtArrayToList : IrRtContractSym
-  RtPrimEffGetArgs : IrRtContractSym
   RtHostTryReadDir : IrRtContractSym
   RtHostTryRunIn : IrRtContractSym
-  RtPrimEffRunIn : IrRtContractSym
-  RtPrimEffGetArgsProcessHost : IrRtContractSym
   RtHostGetArgs : IrRtContractSym
   RtPrimEffSpawn : IrRtContractSym
   -- 交互式子进程（管道 / pty）：句柄与 `ChildSpawn` 同一空间（pid）。
@@ -279,7 +267,6 @@ irRtContractSymText RtLeFloat = "bi_le_float"
 irRtContractSymText RtGtFloat = "bi_gt_float"
 irRtContractSymText RtGeFloat = "bi_ge_float"
 irRtContractSymText RtEffTimeUs = "effTimeUs"
-irRtContractSymText RtPrimEffSleep = "@vuna@prim_eff_sleep"
 irRtContractSymText RtPrimMrefNew = "@vuna@prim_mrefNew"
 irRtContractSymText RtPrimMrefRead = "@vuna@prim_mrefRead"
 irRtContractSymText RtPrimMrefWrite = "@vuna@prim_mrefWrite"
@@ -306,11 +293,8 @@ irRtContractSymText RtPrimRegionClear = "@vuna@prim_regionClear"
 irRtContractSymText RtPrimRegionNew = "@vuna@prim_regionNew"
 irRtContractSymText RtPrimRegionFinish = "@vuna@prim_regionFinish"
 irRtContractSymText RtPrimRegionRelease = "@vuna@prim_regionRelease"
-irRtContractSymText RtPrimEffPrint = "@vuna@prim_eff_print"
 irRtContractSymText RtHostPrint = "@vuna@host@print"
 irRtContractSymText RtPrimEffEprint = "@vuna@prim_eff_eprint"
-irRtContractSymText RtPrimEffReadLine = "@vuna@prim_eff_readLine"
-irRtContractSymText RtPrimEffReadBytes = "@vuna@prim_eff_readBytes"
 irRtContractSymText RtHostFileExists = "@vuna@host@fileExists"
 irRtContractSymText RtHostFileMtime = "@vuna@host@fileMtime"
 irRtContractSymText RtHostFileSize = "@vuna@host@fileSize"
@@ -335,14 +319,9 @@ irRtContractSymText RtHostGetcwd = "@vuna@host@getcwd"
 irRtContractSymText RtHostExecPath = "@vuna@host@execPath"
 irRtContractSymText RtHostRealPath = "@vuna@host@realPath"
 irRtContractSymText RtPrimEffExitProcessHost = "@vuna@prim_eff_exit_process_host"
-irRtContractSymText RtHostExitOp = "@vuna@host@exitOp"
 irRtContractSymText RtHostReadLine = "@vuna@host@readLine"
 irRtContractSymText RtHostReadBytes = "@vuna@host@readBytes"
 irRtContractSymText RtPrimEffWait = "@vuna@prim_eff_wait"
-irRtContractSymText RtPrimEffGetenv = "@vuna@prim_eff_getenv"
-irRtContractSymText RtPrimEffGetcwd = "@vuna@prim_eff_getcwd"
-irRtContractSymText RtPrimEffExecPath = "@vuna@prim_eff_execPath"
-irRtContractSymText RtPrimEffRealPath = "@vuna@prim_eff_realPath"
 irRtContractSymText RtLogOn = "@vuna@log@on"
 irRtContractSymText RtLogEmit = "@vuna@log@emit"
 irRtContractSymText RtObsLevel = "@vuna@obs@level"
@@ -361,11 +340,8 @@ irRtContractSymText RtPrimMarrFromList = "@vuna@prim_marrFromList"
 irRtContractSymText RtPrimMarrFromArray = "@vuna@prim_marrFromArray"
 irRtContractSymText RtPrimMarrToArray = "@vuna@prim_marrToArray"
 irRtContractSymText RtArrayToList = "arrayToList"
-irRtContractSymText RtPrimEffGetArgs = "@vuna@prim_eff_getArgs"
 irRtContractSymText RtHostTryReadDir = "@vuna@host@tryReadDir"
 irRtContractSymText RtHostTryRunIn = "@vuna@host@tryRunIn"
-irRtContractSymText RtPrimEffRunIn = "@vuna@prim_eff_runIn"
-irRtContractSymText RtPrimEffGetArgsProcessHost = "@vuna@prim_eff_getArgs_process_host"
 irRtContractSymText RtHostGetArgs = "@vuna@host@getArgs"
 irRtContractSymText RtPrimEffSpawn = "@vuna@prim_eff_spawn"
 irRtContractSymText RtPrimEffSpawnPiped = "@vuna@prim_eff_spawnPiped"
@@ -470,7 +446,6 @@ rtTargetSupportOf RtLeFloat = RtSupportAll
 rtTargetSupportOf RtGtFloat = RtSupportAll
 rtTargetSupportOf RtGeFloat = RtSupportAll
 rtTargetSupportOf RtEffTimeUs = RtSupportAll
-rtTargetSupportOf RtPrimEffSleep = RtSupportAll
 rtTargetSupportOf RtPrimMrefNew = RtSupportAll
 rtTargetSupportOf RtPrimMrefRead = RtSupportAll
 rtTargetSupportOf RtPrimMrefWrite = RtSupportAll
@@ -497,11 +472,8 @@ rtTargetSupportOf RtPrimRegionClear = RtSupportAll
 rtTargetSupportOf RtPrimRegionNew = RtSupportAll
 rtTargetSupportOf RtPrimRegionFinish = RtSupportAll
 rtTargetSupportOf RtPrimRegionRelease = RtSupportAll
-rtTargetSupportOf RtPrimEffPrint = RtSupportAll
 rtTargetSupportOf RtHostPrint = RtSupportAll
 rtTargetSupportOf RtPrimEffEprint = RtSupportAll
-rtTargetSupportOf RtPrimEffReadLine = RtSupportAll
-rtTargetSupportOf RtPrimEffReadBytes = RtSupportAll
 rtTargetSupportOf RtHostFileExists = RtSupportAll
 rtTargetSupportOf RtHostFileMtime = RtSupportAll
 rtTargetSupportOf RtHostFileSize = RtSupportAll
@@ -526,14 +498,9 @@ rtTargetSupportOf RtHostGetcwd = RtSupportAll
 rtTargetSupportOf RtHostExecPath = RtSupportAll
 rtTargetSupportOf RtHostRealPath = RtSupportAll
 rtTargetSupportOf RtPrimEffExitProcessHost = RtSupportAll
-rtTargetSupportOf RtHostExitOp = RtSupportAll
 rtTargetSupportOf RtHostReadLine = RtSupportAll
 rtTargetSupportOf RtHostReadBytes = RtSupportAll
 rtTargetSupportOf RtPrimEffWait = RtSupportAll
-rtTargetSupportOf RtPrimEffGetenv = RtSupportAll
-rtTargetSupportOf RtPrimEffGetcwd = RtSupportAll
-rtTargetSupportOf RtPrimEffExecPath = RtSupportAll
-rtTargetSupportOf RtPrimEffRealPath = RtSupportAll
 rtTargetSupportOf RtLogOn = RtSupportAll
 rtTargetSupportOf RtLogEmit = RtSupportAll
 rtTargetSupportOf RtObsLevel = RtSupportAll
@@ -552,11 +519,8 @@ rtTargetSupportOf RtPrimMarrFromList = RtSupportAll
 rtTargetSupportOf RtPrimMarrFromArray = RtSupportAll
 rtTargetSupportOf RtPrimMarrToArray = RtSupportAll
 rtTargetSupportOf RtArrayToList = RtSupportAll
-rtTargetSupportOf RtPrimEffGetArgs = RtSupportAll
 rtTargetSupportOf RtHostTryReadDir = RtSupportAll
 rtTargetSupportOf RtHostTryRunIn = RtSupportAll
-rtTargetSupportOf RtPrimEffRunIn = RtSupportAll
-rtTargetSupportOf RtPrimEffGetArgsProcessHost = RtSupportAll
 rtTargetSupportOf RtHostGetArgs = RtSupportAll
 rtTargetSupportOf RtPrimEffSpawn = RtSupportAll
 rtTargetSupportOf RtPrimEffSpawnPiped = RtSupportAll

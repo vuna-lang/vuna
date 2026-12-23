@@ -1051,7 +1051,7 @@ floatIntrinsics =
     Intrinsic RtGeFloat (IFun IFloat (IFun IFloat IBool)) OpGeF False
   ]
 
--- | 动作版本的宿主原语：名字是隐藏的 `@vuna@prim_eff_*`，
+-- | 动作版本的宿主原语：名字是隐藏的 `@vuna@host@*` / `@vuna@prim_eff_*`，
 -- 类型为 `() ->{} a`。单独成表是为了让每段列表字面量
 -- 留在锚点的 fuel 内（同 `floatIntrinsics`）。
 effIntrinsics : List Intrinsic
@@ -1068,7 +1068,6 @@ effIntrinsics : List Intrinsic
 effIntrinsics =
   [
     Intrinsic RtEffTimeUs (IActionHost IInt) OpNone True,
-    Intrinsic RtPrimEffSleep (IFun IInt (IActionHost IInt)) OpNone False,
     Intrinsic RtPrimMrefNew (IPi "a" $ IFun (IVar "a") $ ICell $ IVar "a") OpNone False,
     Intrinsic RtPrimMrefRead (IPi "a" $ IFun (ICell (IVar "a")) $ IAction $ IVar "a") OpNone False,
     Intrinsic
@@ -1142,12 +1141,8 @@ effIntrinsics =
     Intrinsic RtPrimRegionNew (IFun IInt IMBuffer) OpNone False,
     Intrinsic RtPrimRegionFinish (IFun IMBuffer IStr) OpNone False,
     Intrinsic RtPrimRegionRelease (IFun IMBuffer IInt) OpNone False,
-    Intrinsic RtPrimEffPrint (IFun IStr (IActionHost IInt)) OpNone False,
     Intrinsic RtHostPrint (IFun IStr (IActionHost IInt)) OpNone False,
     Intrinsic RtPrimEffEprint (IFun IStr (IActionHost IInt)) OpNone False,
-    Intrinsic RtPrimEffReadLine (IActionHost IStr) OpNone False,
-    Intrinsic RtPrimEffReadBytes (IFun IInt (IActionHost IStr)) OpNone False,
-    Intrinsic RtPrimEffGetArgs (IActionHost (IList IStr)) OpNone False,
     Intrinsic
       RtHostTryReadFileRange
       (IFun IStr $ IFun IInt $ IFun IInt $ IActionHost IStr)
@@ -1171,16 +1166,13 @@ effIntrinsics =
     Intrinsic RtHostIsTty (IActionHost IBool) OpNone False,
     Intrinsic RtHostTryRunIn (IFun IStr $ IFun (IList IStr) $ IActionHost IInt) OpNone False,
     Intrinsic RtPrimEffExit (IFun IInt (IActionHost IInt)) OpNone False,
-    Intrinsic RtPrimEffRunIn (IFun IStr $ IFun (IList IStr) $ IActionHost IInt) OpNone False,
     Intrinsic RtEffTimeUsHost (IActionHost IInt) OpNone True,
     Intrinsic RtHostSleep (IFun IInt (IActionHost IInt)) OpNone False,
     Intrinsic RtHostGetenv (IFun IStr (IActionHost IStr)) OpNone False,
     Intrinsic RtHostGetcwd (IActionHost IStr) OpNone False,
     Intrinsic RtHostExecPath (IActionHost IStr) OpNone False,
     Intrinsic RtHostRealPath (IFun IStr (IActionHost IStr)) OpNone False,
-    Intrinsic RtPrimEffGetArgsProcessHost (IActionHost (IList IStr)) OpNone False,
     Intrinsic RtPrimEffExitProcessHost (IFun IInt (IActionHost IInt)) OpNone False,
-    Intrinsic RtHostExitOp (IFun IInt (IActionHost IInt)) OpNone False,
     Intrinsic RtHostReadLine (IActionHost IStr) OpNone False,
     Intrinsic RtHostReadBytes (IFun IInt (IActionHost IStr)) OpNone False,
     Intrinsic RtHostGetArgs (IActionHost (IList IStr)) OpNone False,
@@ -1195,11 +1187,7 @@ effIntrinsics =
     Intrinsic RtPrimEffChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IActionHost IStr) OpNone False,
     Intrinsic RtPrimEffChildClose (IFun IInt (IActionHost IInt)) OpNone False,
     Intrinsic RtPrimEffChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IActionHost IInt) OpNone False,
-    Intrinsic RtPrimEffWait (IFun IInt (IActionHost IInt)) OpNone False,
-    Intrinsic RtPrimEffGetenv (IFun IStr (IActionHost IStr)) OpNone False,
-    Intrinsic RtPrimEffGetcwd (IActionHost IStr) OpNone False,
-    Intrinsic RtPrimEffExecPath (IActionHost IStr) OpNone False,
-    Intrinsic RtPrimEffRealPath (IFun IStr (IActionHost IStr)) OpNone False
+    Intrinsic RtPrimEffWait (IFun IInt (IActionHost IInt)) OpNone False
   ]
 
 -- | 文本日志 / 可观测性的隐藏原语（`visible = False`）：只由内置宏 `log!` / `mark!`
@@ -1282,7 +1270,16 @@ effIntrinsicNames =
 -- 少列会让标志漏掉。
 export hostIntrinsicNames : List String
 hostIntrinsicNames =
-  ["effTimeUs", "effTimeUs_host", "@vuna@prim_eff_sleep", "@vuna@prim_eff_spawn", "@vuna@prim_eff_wait", "@vuna@prim_eff_runIn", "@vuna@prim_eff_spawnPiped", "@vuna@prim_eff_spawnPty", "@vuna@prim_eff_childWrite", "@vuna@prim_eff_childRead", "@vuna@prim_eff_childClose", "@vuna@prim_eff_childResize", "@vuna@prim_eff_execPath", "@vuna@prim_eff_realPath", "@vuna@host@sleep", "@vuna@host@fileMtime", "@vuna@host@fileSize", "@vuna@host@execPath", "@vuna@host@realPath", "@vuna@host@tryRunIn", "@vuna@host@tryReadFileRange", "@vuna@host@tryReadFile", "@vuna@host@tryWriteFile", "@vuna@host@tryWriteFileAtomic", "@vuna@host@tryReadDir", "@vuna@host@tryIsDirectory", "@vuna@host@tryMakeDir", "@vuna@host@tryRemoveFile", "@vuna@host@tryRemoveTree", "@vuna@host@tryRename", "@vuna@host@trySymlink", "@vuna@host@tryMakeDirExclusive", "@vuna@host@isTty"]
+  map intrinsicName (filter (\i => typeHasHostAction (intrinsicSignature i)) allIntrinsics)
+
+-- | 签名尾部是否落到宿主动作 `IActionHost`（宿主原语的唯一判据）。
+typeHasHostAction : BuiltinTy -> Bool
+typeHasHostAction (IActionHost _) = True
+typeHasHostAction (IFun _ cod) = typeHasHostAction cod
+typeHasHostAction (IFun1 _ cod) = typeHasHostAction cod
+typeHasHostAction (IPi _ cod) = typeHasHostAction cod
+typeHasHostAction (IPiRow _ cod) = typeHasHostAction cod
+typeHasHostAction _ = False
 
 -- | 名字 → 内建声明的查询表（由 `allIntrinsics` 一次性建好，供 `findIntrinsic` 用）。
 intrinsicTbl : HashMap String Intrinsic

@@ -1,4 +1,4 @@
--- | 一阶进程效应：标签 `process` 是命名实例，`Self*` 操作当前进程、`Child*` 操作子进程。
+-- | 一阶进程效应：行标签是 `process`，`Self*` 操作当前进程、`Child*` 操作子进程。
 --
 -- 宿主解释路径：entry 预装的 `runProcessHost` 用 `@vuna@host@tryRunIn` 等宿主原语，
 -- `SelfExit` 走真实退出（`@vuna@prim_eff_exit_process_host`，不返回），并把失败收口行
@@ -111,7 +111,7 @@ processOpHIOWithHost i op k =
   case op of
     SelfArgs =>
       let
-        xs = hostSync @vuna@prim_eff_getArgs_process_host
+        xs = hostSync @vuna@host@getArgs
       in k xs
     SelfExit c => k (runHost (@vuna@prim_eff_exit_process_host c))
     ChildRunIn dir args =>
@@ -194,7 +194,6 @@ export runProcessError : {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} 
 runProcessError comp =
   handleEffectRaw (EffLabel ProcessErrorOp) "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") comp processErrorRet processErrorOpHR
 
--- | worker / 子计算用：安装默认实例的真实 handler（`SelfExit` 走真实退出），启动失败收成 `Result`。
 -- | worker / 子计算用：删掉 `process`，启动失败收成 `Err`（结果行不变）。
 export runProcessIn : {a : Type} -> ( () ->{process | r} a ) ->{ | r} (Result a)
 runProcessIn comp =
