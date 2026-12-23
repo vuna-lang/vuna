@@ -2,13 +2,15 @@
 // 校验 Vuna 的 TextMate 语法（零依赖）：
 //
 //   node scripts/check-grammar.mjs syntaxes/vuna.tmLanguage.json \
-//     [--keywords FILE] [--soft-keywords FILE]
+//     [--lexer FILE] [--keywords FILE] [--soft-keywords FILE]
 //
 // 1. JSON 结构与顶层断言（scopeName / patterns / repository）；
 // 2. 收集 repository 与 patterns 里所有 match / begin / end，逐个 new RegExp 编译；
-// 3. --keywords FILE：每行一个硬关键字，要求有 pattern 把它匹配成
+// 3. --lexer FILE：从编译器 Lexer.vuna 的 `isKeyword` 表抽取硬关键字
+//    （`== "..."` 字面量），要求每个都有 pattern 着色成关键字类作用域；
+// 4. --keywords FILE：每行一个硬关键字，要求有 pattern 把它匹配成
 //    keyword.* / storage.* / support.* 作用域（不含 variable.*）；
-// 4. --soft-keywords FILE：同上，但只接受 keyword.* / support.*；
+// 5. --soft-keywords FILE：同上，但只接受 keyword.* / support.*；
 //    软关键字按上下文识别，因此测试时除裸关键字外还给几个声明位样例
 //    （`export`、`alias record`、`deriving via field`、`return x -> y` 等），
 //    只要其中一种上下文能被带对应作用域的 pattern 匹配即通过。
@@ -27,10 +29,18 @@ function fail(message) {
 }
 
 function parseArgs(argv) {
-  const options = { grammar: undefined, keywords: undefined, softKeywords: undefined };
+  const options = {
+    grammar: undefined,
+    lexer: undefined,
+    keywords: undefined,
+    softKeywords: undefined,
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (arg === '--keywords') {
+    if (arg === '--lexer') {
+      options.lexer = argv[index + 1];
+      index += 1;
+    } else if (arg === '--keywords') {
       options.keywords = argv[index + 1];
       index += 1;
     } else if (arg === '--soft-keywords') {
@@ -45,7 +55,9 @@ function parseArgs(argv) {
     }
   }
   if (!options.grammar) {
-    fail('usage: node scripts/check-grammar.mjs GRAMMAR [--keywords FILE] [--soft-keywords FILE]');
+    fail(
+      'usage: node scripts/check-grammar.mjs GRAMMAR [--lexer FILE] [--keywords FILE] [--soft-keywords FILE]',
+    );
   }
   return options;
 }
@@ -133,6 +145,25 @@ function readKeywordFile(file) {
     .filter((line) => line.length > 0 && !line.startsWith('#'));
 }
 
+// 编译器 Lexer.vuna 的 isKeyword 是硬关键字唯一真源；只解析该函数体内
+// 的 `== "literal"`，避免把相邻函数里的字面量误收进来。
+function readLexerKeywords(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    fail(`grammar check: cannot read lexer file ${file}: ${error.message}`);
+  }
+  const signature = /^export\s+isKeyword\s*:\s*String\s*->\s*Bool\b/m.exec(text);
+  if (!signature) fail(`grammar check: no isKeyword table in ${file}`);
+  const bodyStart = signature.index + signature[0].length;
+  const nextExport = /\nexport\b/.exec(text.slice(bodyStart));
+  const body = text.slice(bodyStart, nextExport ? bodyStart + nextExport.index : text.length);
+  const keywords = [...body.matchAll(/==\s*"([^"]+)"/g)].map((match) => match[1]);
+  if (keywords.length === 0) fail(`grammar check: no keywords found in isKeyword table in ${file}`);
+  return [...new Set(keywords)];
+}
+
 // 软关键字只在上下文里出现：多给几个声明位样例，任一命中即可。
 function softCandidates(keyword) {
   return [
@@ -183,11 +214,15 @@ function main() {
     process.exit(1);
   }
 
-  const hardKeywords = options.keywords ? readKeywordFile(options.keywords) : [];
+  const hardKeywords = [
+    ...(options.keywords ? readKeywordFile(options.keywords) : []),
+    ...(options.lexer ? readLexerKeywords(options.lexer) : []),
+  ];
+  const uniqueHardKeywords = [...new Set(hardKeywords)];
   const softKeywords = options.softKeywords ? readKeywordFile(options.softKeywords) : [];
   const missing = [];
 
-  for (const keyword of hardKeywords) {
+  for (const keyword of uniqueHardKeywords) {
     const covered = collected.some(({ rule }) =>
       ['match', 'begin'].some((field) =>
         typeof rule[field] === 'string'
@@ -214,7 +249,7 @@ function main() {
     process.exit(1);
   }
 
-  const keywordCount = hardKeywords.length + softKeywords.length;
+  const keywordCount = uniqueHardKeywords.length + softKeywords.length;
   console.log(`grammar check: OK (${collected.length} patterns, ${keywordCount} keywords)`);
 }
 

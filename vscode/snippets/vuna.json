@@ -66,11 +66,6 @@
     ],
     "description": "`let ... in` binding block"
   },
-  "Module header": {
-    "prefix": "module",
-    "body": ["module ${1:Vuna.Example}", "  ( ${2:main}", "  ) where"],
-    "description": "Module header with an explicit export list"
-  },
   "Import": {
     "prefix": "import",
     "body": ["import ${1:Vuna.Module}"],

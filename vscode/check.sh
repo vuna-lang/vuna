@@ -202,7 +202,14 @@ fi
 # Standalone (zero-dependency) checker; reads only files inside this tree so it
 # also works from the Nix store copy where the rest of the repo is absent.
 if [ -f scripts/check-grammar.mjs ]; then
-  if ! node scripts/check-grammar.mjs syntaxes/vuna.tmLanguage.json; then
+  # In-tree check compares the hard-keyword table against the compiler lexer;
+  # standalone Nix store copies lack the compiler tree and only check grammar shape.
+  LEXER=../packages/compiler/lib/Compiler/Frontend/Lexer.vuna
+  if [ -f "$LEXER" ]; then
+    if ! node scripts/check-grammar.mjs syntaxes/vuna.tmLanguage.json --lexer "$LEXER"; then
+      fail 'check-grammar.mjs: grammar rules do not compile or the grammar shape is wrong'
+    fi
+  elif ! node scripts/check-grammar.mjs syntaxes/vuna.tmLanguage.json; then
     fail 'check-grammar.mjs: grammar rules do not compile or the grammar shape is wrong'
   fi
 fi

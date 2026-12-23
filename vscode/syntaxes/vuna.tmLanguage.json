@@ -11,9 +11,6 @@
       "include": "#strings"
     },
     {
-      "include": "#module-header"
-    },
-    {
       "include": "#imports"
     },
     {
@@ -26,6 +23,9 @@
       "include": "#data-declaration"
     },
     {
+      "include": "#newtype-declaration"
+    },
+    {
       "include": "#record-declaration"
     },
     {
@@ -35,6 +35,9 @@
       "include": "#instance-declaration"
     },
     {
+      "include": "#effect-declaration"
+    },
+    {
       "include": "#axiom-declaration"
     },
     {
@@ -42,6 +45,9 @@
     },
     {
       "include": "#handle-return"
+    },
+    {
+      "include": "#handle-clause-head"
     },
     {
       "include": "#handle-clause-ctor"
@@ -151,28 +157,6 @@
               ]
             }
           ]
-        }
-      ]
-    },
-    "module-header": {
-      "begin": "^(\\s*)(module)\\b",
-      "beginCaptures": {
-        "2": {
-          "name": "keyword.control.module.vuna"
-        }
-      },
-      "end": "(?=\\bwhere\\b)",
-      "name": "meta.module.vuna",
-      "patterns": [
-        {
-          "include": "#comments"
-        },
-        {
-          "match": "\\b[A-Z][A-Za-z0-9_']*(?:\\.[A-Za-z_][A-Za-z0-9_']*)*\\b",
-          "name": "entity.name.namespace.vuna"
-        },
-        {
-          "include": "#export-list"
         }
       ]
     },
@@ -319,7 +303,7 @@
       }
     },
     "data-declaration": {
-      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(?:(opaque|transparent)\\s+)?(?:(linear)\\s+)?(data|newtype)\\s+([A-Z][A-Za-z0-9_']*)",
+      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(?:(opaque|transparent)\\s+)?(?:(linear)\\s+)?(data)\\s+([A-Z][A-Za-z0-9_']*)",
       "beginCaptures": {
         "2": {
           "name": "keyword.declaration.modifier.vuna"
@@ -350,6 +334,69 @@
           "match": "^(\\s+)([A-Z][A-Za-z0-9_']*)(?=\\s*:)",
           "captures": {
             "2": {
+              "name": "entity.name.type.constructor.vuna"
+            }
+          }
+        },
+        {
+          "match": "(=|\\|)(\\s*)(\\([^)\\n]*\\)|[A-Z][A-Za-z0-9_']*)",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.vuna"
+            },
+            "3": {
+              "name": "entity.name.type.constructor.vuna"
+            }
+          }
+        },
+        {
+          "include": "#type-body"
+        }
+      ]
+    },
+    "newtype-declaration": {
+      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(?:(opaque|transparent)\\s+)?(?:(linear)\\s+)?(newtype)\\s+([A-Z][A-Za-z0-9_']*)",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.declaration.modifier.vuna"
+        },
+        "3": {
+          "name": "keyword.declaration.modifier.vuna"
+        },
+        "4": {
+          "name": "keyword.declaration.linear.vuna"
+        },
+        "5": {
+          "name": "keyword.declaration.newtype.vuna"
+        },
+        "6": {
+          "name": "entity.name.type.vuna"
+        }
+      },
+      "end": "(?=^\\S)",
+      "name": "meta.newtype-declaration.vuna",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "match": "^(\\s+)([A-Z][A-Za-z0-9_']*)(?=\\s*:)",
+          "captures": {
+            "2": {
+              "name": "entity.name.type.constructor.vuna"
+            }
+          }
+        },
+        {
+          "match": "(=|\\|)(\\s*)(\\([^)\\n]*\\)|[A-Z][A-Za-z0-9_']*)",
+          "captures": {
+            "1": {
+              "name": "keyword.operator.vuna"
+            },
+            "3": {
               "name": "entity.name.type.constructor.vuna"
             }
           }
@@ -478,6 +525,44 @@
         }
       ]
     },
+    "effect-declaration": {
+      "begin": "^(\\s*)(?:(export|abstract)\\s+)?(effect)\\s+([a-z_][A-Za-z0-9_']*)",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.declaration.modifier.vuna"
+        },
+        "3": {
+          "name": "keyword.declaration.effect.vuna"
+        },
+        "4": {
+          "name": "entity.name.type.vuna"
+        }
+      },
+      "end": "(?=^\\S)",
+      "name": "meta.effect-declaration.vuna",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "match": "^(\\s+)(final\\s+ctl|fun|val|ctl)\\b(\\s+)(\\([^)\\n]*\\)|[a-z_][A-Za-z0-9_']*)(?=\\s*:)",
+          "captures": {
+            "2": {
+              "name": "keyword.control.effect.vuna"
+            },
+            "4": {
+              "name": "entity.name.function.vuna"
+            }
+          }
+        },
+        {
+          "include": "#type-body"
+        }
+      ]
+    },
     "axiom-declaration": {
       "match": "^(\\s*)(?:(export|abstract)\\s+)?(?:(opaque|transparent)\\s+)?(axiom)\\s+([a-z_][A-Za-z0-9_']*)",
       "captures": {
@@ -548,6 +633,17 @@
       "captures": {
         "2": {
           "name": "keyword.control.handle.return.vuna"
+        }
+      }
+    },
+    "handle-clause-head": {
+      "match": "^(\\s*)(final\\s+ctl|fun|val|ctl)\\b(\\s+)([A-Z][A-Za-z0-9_']*)",
+      "captures": {
+        "2": {
+          "name": "keyword.control.handle.vuna"
+        },
+        "4": {
+          "name": "entity.name.type.constructor.vuna"
         }
       }
     },
