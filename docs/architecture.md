@@ -50,16 +50,19 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 ## 运行时与效应
 
 效应函数类型统一写作箭头行 `A ->{r} B`（含零参 `() ->{r} a`）；省略行与空行 `{}` 都是
-纯函数。入口接受 `main : () ->{r} a`；内部可变状态用 `mut` 空效应，宿主原语挂
-`console` / `fs` 等能力效应行（`host` 为集合缩写），测试 case 体也使用具体宿主能力行。效应行直接写 effect 名（`{console}` / `{state Int}`），
-解析到结果索引族与 `EffLabel`；生成 sender 与具体效应函数默认闭行，调用点通过行推断与闭行
-提升适配。handler `handle` / `handler` 统一接受 `fun` / `val` / `ctl` / `final ctl`，
-声明 op kind 与子句 kind 交叉校验，handler 记录字段类型按 kind 区分是否暴露续延。库级核心
-只有 `Base.Effect.Kernel` 的 `performEffect` / `handleEffect` 一组包装原语；`At` / `Id` /
-`rowRestrict` 组合不再作为库 API 复制，单操作失败效应共用 `Base.Effect.Kernel.AbortOp`。
-宿主原语是隐藏的 `@vuna@host@*` / `@vuna@prim_eff_*`，结构化结果以 `HostResult` / `HostRead`
-直接返回，只有 Base 能力模块能调用；用户面是 `Base.Effect.*` 标签 + handler。native 运行时带单线程
-fiber 调度器与 GC。
+纯函数。`io` 是 Prelude 声明的原语效应：对所有真实宿主操作建模，不能被 handler 处理，
+只能在程序入口执行；`() ->{} a` 不包含 `io`。内部可变状态用独立的 `mut` 空效应，由
+`with*` 局部作用域关闭。`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty`
+等是普通效应：`effect name(params)` 声明操作与 sender，效应行直接写 effect 名
+（`{console}` / `{state Int}`）；每个标准效应模块提供一个唯一默认 handler，把该效应转成
+`{io}`，入口对 `main` 行里剩余的标准效应安装默认 handler，处理后只允许空行或 `{io}`。
+用户 handler 先行消去自己的标签：纯子句得到 `() ->{} a`，真实子句留下 `{io}`。
+handler `handle` / `handler` 统一接受 `fun` / `val` / `ctl` / `final ctl`，声明 op kind 与
+子句 kind 交叉校验；效应续延是一次性的，native 只保留 direct lowering。实例 tag 与
+`mask @tag` 机制已删除。宿主原语集中在 Base 的隐藏 `Base.Effect.Io` 层（声明在
+Prelude `io` 下，普通用户包不可见），声明参数统一带 `{io}`，返回 `HostResult` / `HostRead`
+等结构化结果；只有标准效应的默认 handler 调用它们。用户面只有 `Base.Effect.*` 普通效应
+与 handler。native 运行时带单线程 fiber 调度器与 GC。
 零参效应箭头 `() ->{r} a` 与多参箭头共享 `TPi Unit` 表示，不再有独立 `Action` 数据壳；
 Base/Test 表面只写箭头行。IR 里动作值就是按需求值的 thunk λ（角色 `IrLamThunk`，返回动作的
 内建原语在 Lowering 就落成同形 thunk λ）；`IrTyAction` 标记 thunk 边界的运行时类型，并显式

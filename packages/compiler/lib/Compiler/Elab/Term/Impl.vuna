@@ -922,182 +922,6 @@ perfFamilyOfValue ec v =
     VNeutral (NGlobal g _) => perfFamilyOfCanonical g
     _ => Nothing
 
--- | tag 实参 → 实例名（parser 只产生 `EStr`）。
-tagOfExpr : Expr -> String
-tagOfExpr (EStr s _) = s
-tagOfExpr _ = ""
-
--- | `mask @tag <action>` 标记：`EApp (EVar @vuna@mask@tag) [tag, action]`。
-maskTagOperand : Expr -> Maybe (String, Expr, Span)
-maskTagOperand (EApp (EVar name _) [tagExpr, body] asp) =
-  case classify name of
-    Just RsMaskTag => Just (tagOfExpr tagExpr, body, nodeRefSpan asp)
-    _ => Nothing
-maskTagOperand _ = Nothing
-
--- | 期望行里与该 op 族最接近的活跃实例。行条目按表示顺序排列（内层 / 最近 handler 在前）。
-data AmbientPick : Type where
-  AmbientDefault : AmbientPick
-  AmbientTagged : String -> AmbientPick
-
-ambientEntryPick : Ec -> String -> Value -> Maybe AmbientPick
-ambientEntryPick ec canon entry =
-  case forceVal ec entry of
-    VNeutral (NGlobal g sp) =>
-      if g == effLabelName (ecLangOf ec) then
-        case sp of
-          fam :: _ =>
-            case perfFamilyOfValue ec fam of
-              Just (PerfFamily canon2 _ _) => if canon2 == canon then Just AmbientDefault else Nothing
-              Nothing => Nothing
-          _ => Nothing
-      else if g == effTaggedName (ecLangOf ec) then
-        case sp of
-          fam :: tagVal :: _ =>
-            case perfFamilyOfValue ec fam of
-              Just (PerfFamily canon2 _ _) =>
-                if canon2 == canon then
-                  case forceVal ec tagVal of
-                    VStr tag => Just (AmbientTagged tag)
-                    _ => Nothing
-                else
-                  Nothing
-              Nothing => Nothing
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
-rowAmbientPick : Ec -> String -> List Value -> Maybe AmbientPick
-rowAmbientPick ec canon [] = Nothing
-rowAmbientPick ec canon (e :: rest) =
-  case ambientEntryPick ec canon e of
-    Just p => Just p
-    Nothing => rowAmbientPick ec canon rest
-
-expectedAmbientPick : Ec -> String -> Value -> Maybe AmbientPick
-expectedAmbientPick ec canon expected =
-  case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
-    Nothing => Nothing
-    Just p =>
-      case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 (firstOf p) of
-        Nothing => Nothing
-        Just shape => rowAmbientPick ec canon (rowEntries shape)
-
--- | 期望是动作行时，判断 `effect` 生成的 sender 调用是否落在带 tag 的实例上：
--- sender 的签名形如 `{params…} -> {r : Row} -> args -> () ->{<Family …> | r} R`，
--- 且该族的构造子名 = sender 短名首字母大写（与 `Loader.Effects` 展开一致）。
--- 只有期望行里该族最近的条目是 `EffTagged` 时才直接降级到 `performEffectTagged`；
--- 默认实例保持原 sender 调用。
-senderCtorNameOf : Ec -> String -> String -> Maybe String
-senderCtorNameOf ec canon name =
-  let
-    want = effectCtorName (lastSeg name)
-  in case dtDataLookupEc ec canon of
-       Nothing => Nothing
-       Just dd =>
-         case filter (\c => lastSeg (dtCtorName c) == want) (dtDataCtors dd) of
-           c :: _ => Just (dtCtorName c)
-           [] => Nothing
-
-globalTypeResultOf : Int -> Ec -> Value -> Maybe (Value, List Value)
-globalTypeResultOf fuel ec v =
-  if fuel <= 0 then
-    Nothing
-  else
-    case forceVal ec v of
-      VPi _ _ _ row _ clo =>
-        let
-          rest = applyClosure (ecLangOf ec) clo (VNeutral (NVar "_" 0 []))
-        in case globalTypeResultOf (fuel - 1) ec rest of
-             Just p => Just (firstOf p, addRowValue (ecLangOf ec) row (secondOf p))
-             Nothing => Nothing
-      _ => Just (v, [])
-
-entryDefaultFamilyCanon : Ec -> Value -> Maybe String
-entryDefaultFamilyCanon ec entry =
-  case forceVal ec entry of
-    VNeutral (NGlobal g sp) =>
-      if g == effLabelName (ecLangOf ec) then
-        case sp of
-          fam :: _ =>
-            case perfFamilyOfValue ec fam of
-              Just (PerfFamily canon _ _) => Just canon
-              Nothing => Nothing
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
-rowFirstDefaultFamilyCanon : Ec -> List Value -> Maybe String
-rowFirstDefaultFamilyCanon ec [] = Nothing
-rowFirstDefaultFamilyCanon ec (e :: rest) =
-  case entryDefaultFamilyCanon ec e of
-    Just canon => Just canon
-    Nothing => rowFirstDefaultFamilyCanon ec rest
-
-senderPerformExpr : List (String, Term) -> Ec -> String -> List Expr -> Value -> Span -> Check (Maybe Expr)
-senderPerformExpr globals ec name args expected sp =
-  case dtCtorLookupEc ec name of
-    Just _ => OkC Nothing
-    Nothing =>
-      case globalsLookup name globals ec of
-        Nothing => OkC Nothing
-        Just tyTerm =>
-          case globalTypeResultOf 64 ec (eval (ecLangOf ec) [] tyTerm) of
-            Nothing => OkC Nothing
-            Just p =>
-              let
-                resTy = firstOf p
-                rows = secondOf p
-                rowMaybe =
-                  case rows of
-                    [] =>
-                      case effRowAndResult (ecLangOf ec) resTy of
-                        Just q => Just (firstOf q)
-                        Nothing => Nothing
-                    _ => Just (combineRowValues (ecLangOf ec) rows)
-              in case rowMaybe of
-                   Nothing => OkC Nothing
-                   Just rowVal =>
-                     case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 rowVal of
-                       Nothing => OkC Nothing
-                       Just shape =>
-                         case rowFirstDefaultFamilyCanon ec (rowEntries shape) of
-                           Nothing => OkC Nothing
-                           Just canon =>
-                             case expectedAmbientPick ec canon expected of
-                               Just (AmbientTagged tag) =>
-                                 case senderCtorNameOf ec canon name of
-                                   Nothing => OkC Nothing
-                                   Just ctorName =>
-                                     Compiler.Common.Check.bind (opFamilyArityOf globals ec canon sp) (
-                                         \k =>
-                                           let
-                                             r = detachedNodeRef sp
-                                             opExpr = if isNilExprList args then EVar ctorName r else EApp (EVar ctorName r) args r
-                                             key = instanceKey canon tag
-                                           in OkC
-                                                (Just
-                                                  (EApp
-                                                    (EVar (effPerformEffectTaggedName (ecLangOf ec)) r)
-                                                    [EStr tag r, EStr key r, EApp (EVar dispatchIdIntrinsicName r) [EStr key r] r, handleSigArg (ecLangOf ec) canon k r, opExpr]
-                                                    r))
-                                       )
-                               _ => OkC Nothing
-
-isNilExprList : List Expr -> Bool
-isNilExprList [] = True
-isNilExprList _ = False
-
--- | 实例 key：默认实例是 op 族规范名，带 tag 的是 `canon@tag`。
-instanceKey : String -> String -> String
-instanceKey canon tag = canon ++ "@" ++ tag
-
-instanceKeyOf : Maybe String -> String -> String
-instanceKeyOf Nothing canon = canon
-instanceKeyOf (Just tag) canon = instanceKey canon tag
-
 -- ---------------------------------------------------------------
 -- 标记：`EApp (EVar "@vuna@handle") [comp, ret, opH]`（Ast.handleSyntax）。`opH` 是
 -- `ELam [o, k] (ECase (EVar o) alts)` 的合成形态；族由 alts 的构造子推出来。
@@ -1108,34 +932,15 @@ instanceKeyOf (Just tag) canon = instanceKey canon tag
 -- 标签/签名按 k 补洞，结果索引由构造子匹配收窄）。
 handleOperand : Expr -> Maybe (Expr, Expr, Expr)
 handleOperand expr =
-  case handleSyntaxParts expr of
-    Just (Nothing, comp, ret, opH) => Just (comp, ret, opH)
+  case expr of
+    EApp (EVar name _) [comp, ret, opH] _ =>
+      case classify name of
+        Just RsHandle => Just (comp, ret, opH)
+        _ => Nothing
     _ => Nothing
-
--- | 带实例 tag 的 handle 标记：`EApp (EVar @vuna@handle@tag) [tag, comp, ret, opH]`。
-handleTagOperand : Expr -> Maybe (String, Expr, Expr, Expr)
-handleTagOperand expr =
-  case handleSyntaxParts expr of
-    Just (Just tag, comp, ret, opH) => Just (tag, comp, ret, opH)
-    _ => Nothing
-
--- | handle 标记的两种形态：默认实例（3 实参）与带 tag（4 实参，tag 在前）。
-handleSyntaxParts : Expr -> Maybe (Maybe String, Expr, Expr, Expr)
-handleSyntaxParts (EApp (EVar name _) [comp, ret, opH] _) =
-  case classify name of
-    Just RsHandle => Just (Nothing, comp, ret, opH)
-    _ => Nothing
-handleSyntaxParts (EApp (EVar name _) [tagExpr, comp, ret, opH] _) =
-  case classify name of
-    Just RsHandleTag => Just (Just (tagOfExpr tagExpr), comp, ret, opH)
-    _ => Nothing
-handleSyntaxParts _ = Nothing
 
 -- | 一等 handler 值糖标记（在 `handle` 之前分派）：
---   * `handler` 值 `@vuna@handler [ret, opH]` → `\comp -> @vuna@handle [comp, ret, opH]`：
---     `handleEffect` 的部分应用，类型是普通函数值 `() ->{F | r} a -> () ->{r} b`，
---     隐式 `r` / `a` / `b` 按使用点实例化，不需要 rank-2；
---   * `handler @tag` 走 `@vuna@handle@tag`，条目是 `EffTagged F "tag"`。
+--   `handler` 值 `@vuna@handler [ret, opH]` → `\comp -> @vuna@handle [comp, ret, opH]`。
 handlerValueOperand : Expr -> Maybe Expr
 handlerValueOperand (EApp (EVar name ref) [first, second] whole) =
   case classify name of
@@ -1145,17 +950,6 @@ handlerValueOperand (EApp (EVar name ref) [first, second] whole) =
           EApp
             (EVar (reservedText RsHandle) ref)
             [EVar handlerCompBinderName ref, first, second]
-            whole
-      in Just (ELam [(handlerCompBinderName, spanEmpty)] handled whole)
-    _ => Nothing
-handlerValueOperand (EApp (EVar name ref) [tagExpr, first, second] whole) =
-  case classify name of
-    Just RsHandlerTag =>
-      let
-        handled =
-          EApp
-            (EVar (reservedText RsHandleTag) ref)
-            [tagExpr, EVar handlerCompBinderName ref, first, second]
             whole
       in Just (ELam [(handlerCompBinderName, spanEmpty)] handled whole)
     _ => Nothing
@@ -1490,16 +1284,13 @@ handleSigArg ln canon k sp =
     [ELam [(handleSigBinderName, spanEmpty)] (EApp (handleOpArg canon k sp) [EVar (handleSigBinderName) sp] sp) sp]
     sp
 
--- | `handle` 降级调用：默认实例走 `handleEffect`，带 tag 走 `handleEffectTagged`。
--- 实参顺序：`[tag?, key, keyId, sig, comp, ret, opH]`（tag / sig 是擦除实参）。
-handleCall : LangNames -> Maybe String -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
-handleCall ln tagM canon k comp ret opH sp =
+-- | `handle` 降级调用：走 `handleEffect`。
+handleCall : LangNames -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Expr
+handleCall ln canon k comp ret opH sp =
   let
-    key = instanceKeyOf tagM canon
+    key = canon
     common = [EStr key sp, EApp (EVar dispatchIdIntrinsicName sp) [EStr key sp] sp, handleSigArg ln canon k sp, comp, handleRetArg ret, opH]
-  in case tagM of
-       Nothing => EApp (EVar (effHandleEffectName ln) sp) common sp
-       Just tag => EApp (EVar (effHandleEffectTaggedName ln) sp) (EStr tag sp :: common) sp
+  in EApp (EVar (effHandleEffectName ln) sp) common sp
 
 -- | op 族的 kind：data 族优先（含导入模块），否则查 globals。
 handleOpKind : List (String, Term) -> Ec -> String -> Maybe Term
@@ -1544,118 +1335,27 @@ stripClauseMarkers fuel e =
 -- | 从 handle 标记构造降级调用（默认 / 带 tag 两种标记形态共用同一路径）。
 handleCallExprWith : List (String, Term) -> Ec -> Expr -> NodeRef -> Check Expr
 handleCallExprWith globals ec expr sp =
-  case handleSyntaxParts expr of
+  case handleOperand expr of
     Nothing => icInternal "handle marker expected"
-    Just (tagM, comp, ret, opH) =>
+    Just (comp, ret, opH) =>
       case opH of
         ELam (_ :: _ :: _) (ECase _ alts _) _ =>
           Compiler.Common.Check.bind (handleFirstClauseFamily ec (altsToPairs alts)) (
               \fam =>
-                case perfFamilyOfCanonical fam of
-                  Nothing => tcErr1 (nodeRefSpan sp) (EffResFamilyMissing fam) fam
-                  Just (PerfFamily canon _ _) =>
-                    Compiler.Common.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (
-                      \k =>
-                        Compiler.Common.Check.bind (stripClauseMarkers 100000 opH) (
-                          \opH2 => OkC (handleCall (ecLangOf ec) tagM canon k comp ret opH2 sp)
-                        )
-                    )
+                if fam == langItemValue (ecLangOf ec) LiEffectIoTag then
+                  tcErr1 (nodeRefSpan sp) (EffectIoUnhandleable fam) fam
+                else
+                  case perfFamilyOfCanonical fam of
+                    Nothing => tcErr1 (nodeRefSpan sp) (EffResFamilyMissing fam) fam
+                    Just (PerfFamily canon _ _) =>
+                      Compiler.Common.Check.bind (opFamilyArityOf globals ec canon (nodeRefSpan sp)) (
+                        \k =>
+                          Compiler.Common.Check.bind (stripClauseMarkers 100000 opH) (
+                            \opH2 => OkC (handleCall (ecLangOf ec) canon k comp ret opH2 sp)
+                          )
+                      )
             )
         _ => icInternal "malformed handle marker"
-
--- ---------------------------------------------------------------
--- effect 实例 tag 的行检查：重复 tag / mask 行减法
--- ---------------------------------------------------------------
--- | 行条目 `EffTagged <op族> "tag"` → （条目值，op 族规范名，tag）。默认 `EffLabel` 不算。
-taggedEntryOf : Ec -> Value -> Maybe (Value, String, String)
-taggedEntryOf ec entry =
-  let
-    forced = forceVal ec entry
-  in case forced of
-    VNeutral (NGlobal g sp) =>
-      if g == effTaggedName (ecLangOf ec) then
-        case sp of
-          fam :: tagVal :: _ =>
-            case forceVal ec tagVal of
-              VStr tag =>
-                case perfFamilyOfValue ec fam of
-                  Just (PerfFamily canon _ _) => Just (forced, canon, tag)
-                  Nothing => Nothing
-              _ => Nothing
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
--- | 具体行里是否有 `EffTagged <canon> "<tag>"`。
-rowHasTaggedEntry : Ec -> String -> String -> Value -> Bool
-rowHasTaggedEntry ec canon tag row =
-  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 row of
-    Nothing => False
-    Just shape => rowEntriesHaveTagged ec canon tag (rowEntries shape)
-
-rowEntriesHaveTagged : Ec -> String -> String -> List Value -> Bool
-rowEntriesHaveTagged ec canon tag entries =
-  case entries of
-    [] => False
-    e :: rest =>
-      case taggedEntryOf ec e of
-        Just (_, canon2, tag2) => if canon2 == canon && tag2 == tag then True else rowEntriesHaveTagged ec canon tag rest
-        Nothing => rowEntriesHaveTagged ec canon tag rest
-
--- | 按 tag 找期望行里的实例条目。
-data MaskPick : Type where
-  MaskNone : MaskPick
-  MaskOne : Value -> MaskPick
-  MaskMany : MaskPick
-
-rowPickMaskedEntry : Ec -> String -> List Value -> MaskPick
-rowPickMaskedEntry ec tag entries =
-  case entries of
-    [] => MaskNone
-    e :: rest =>
-      case taggedEntryOf ec e of
-        Just (entryVal, _canon, tag2) =>
-          if tag2 == tag then
-            case rowPickMaskedEntry ec tag rest of
-              MaskNone => MaskOne entryVal
-              MaskOne _ => MaskMany
-              MaskMany => MaskMany
-          else
-            rowPickMaskedEntry ec tag rest
-        Nothing => rowPickMaskedEntry ec tag rest
-
-rowEntryEqEc : Ec -> Value -> Value -> Bool
-rowEntryEqEc ec a b =
-  let
-    defs = ecDefTbl ec
-    sols = ecSolsP ec
-    fa = forceLabelArgs defs sols 64 (forceVal ec a)
-    fb = forceLabelArgs defs sols 64 (forceVal ec b)
-  in case valueEqFuel 128 fa fb of
-       Just True => True
-       _ => False
-
-rowRemoveEntry : Ec -> Value -> List Value -> List Value
-rowRemoveEntry ec entry entries =
-  case entries of
-    [] => []
-    e :: rest =>
-      if rowEntryEqEc ec entry e then
-        rowRemoveEntry ec entry rest
-      else
-        e :: rowRemoveEntry ec entry rest
-
-rowTailValueOf : LangNames -> RowTail -> Value
-rowTailValueOf ln RowClosed = VCon (effRowNilCtor ln) []
-rowTailValueOf _ (RowOpen v) = v
-
--- | 从行里删掉与 entry 相等的条目（保留尾行）。
-rowSubtractEntry : Ec -> Value -> Value -> Maybe Value
-rowSubtractEntry ec entry row =
-  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 row of
-    Nothing => Nothing
-    Just shape => Just (rowPrepend (ecLangOf ec) (rowRemoveEntry ec entry (rowEntries shape)) (rowTailValueOf (ecLangOf ec) (rowTail shape)))
 
 isUnitTypeValueIn : LangNames -> Value -> Bool
 isUnitTypeValueIn ln (VNeutral (NGlobal g [])) = g == unitTypeName ln
@@ -1681,109 +1381,6 @@ zeroArgArrowParts _ _ = Nothing
 effTypeValueOf : LangNames -> Value -> Value -> Value
 effTypeValueOf ln row result =
   VPi "_" False RigOmega row (unitTypeValueIn ln) (Closure [result] (TVar "_" 1 spanEmpty))
-
--- | 重复实例检查：检查带 tag 的 handler 时，期望结果行里不能再出现同一个
--- `EffTagged F tag`（内层 handler 的结果行恢复外层被处理的条目 = 同 tag 嵌套重复）。
-checkNoDuplicateTaggedResult : Ec -> String -> String -> Span -> Value -> Check Unit
-checkNoDuplicateTaggedResult ec canon tag sp expected =
-  case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
-    Just p =>
-      if rowHasTaggedEntry ec canon tag (firstOf p) then
-        tcErr2 sp (DuplicateEffectInstance canon tag) canon tag
-      else
-        OkC MkUnit
-    Nothing => OkC MkUnit
-
--- | 从带 tag 的 handle 标记推导 op 族规范名与参数个数。
-handleTaggedFamilyOf : List (String, Term) -> Ec -> Expr -> Span -> Check (String, Int)
-handleTaggedFamilyOf globals ec opH sp =
-  case opH of
-    ELam (_ :: _ :: _) (ECase _ alts _) _ =>
-      Compiler.Common.Check.bind (handleFirstClauseFamily ec (altsToPairs alts)) (
-          \fam =>
-            case perfFamilyOfCanonical fam of
-              Nothing => tcErr1 sp (EffResFamilyMissing fam) fam
-              Just (PerfFamily canon _ _) => Compiler.Common.Check.bind (opFamilyArityOf globals ec canon sp) (\k => OkC (canon, k))
-        )
-    _ => icInternal "malformed handle marker"
-
--- | `mask @tag <action>` 的 check 路径：期望行里找带该 tag 的 `EffTagged` 条目，
--- 删掉该条目后按更小的行检查 action，结果仍交回原来的 `() ->{r} a`（运行时行擦除恒等）。
-checkMaskTaggedFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> Span -> Value -> Check (Term, Ec)
-checkMaskTaggedFuel fuel globals ctx ec tag body sp expected =
-  if fuel <= 0 then
-    icFuel "inference"
-  else
-    case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
-      Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
-      Just p =>
-        let
-          row = firstOf p
-          resultTy = secondOf p
-        in case rowShapeOf (ecDefTbl ec) (ecSolsP ec) 64 row of
-             Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
-             Just shape =>
-               case rowPickMaskedEntry ec tag (rowEntries shape) of
-                 MaskNone => tcErr1 sp (MaskInstanceMissing tag) tag
-                 MaskMany => tcErr1 sp (MaskInstanceAmbiguous tag) tag
-                 MaskOne entry =>
-                   case rowSubtractEntry ec entry row of
-                     Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
-                     Just narrowedRow => checkEFuel (fuel - 1) globals ctx ec body (effTypeValueOf (ecLangOf ec) narrowedRow resultTy)
-
--- | mask 推断位：从 action 的行里找到同族的另一实例（`EffTagged F _` 或默认
--- `EffLabel F`）来补回被 mask 的条目；找不到族时要求上下文给期望行。
-rowFamilyValueForMask : Ec -> List Value -> Maybe Value
-rowFamilyValueForMask ec entries =
-  case entries of
-    [] => Nothing
-    e :: rest =>
-      case rowEntryFamilyValue ec e of
-        Just fam => Just fam
-        Nothing => rowFamilyValueForMask ec rest
-
-rowEntryFamilyValue : Ec -> Value -> Maybe Value
-rowEntryFamilyValue ec entry =
-  case forceVal ec entry of
-    VNeutral (NGlobal g sp) =>
-      if g == effTaggedName (ecLangOf ec) then
-        case sp of
-          fam :: _ => Just (forceVal ec fam)
-          _ => Nothing
-      else if g == effLabelName (ecLangOf ec) then
-        case sp of
-          fam :: _ => Just (forceVal ec fam)
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
-inferMaskTaggedFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> Span -> Check (Term, Value, Ec)
-inferMaskTaggedFuel fuel globals ctx ec tag body sp =
-  if fuel <= 0 then
-    icFuel "inference"
-  else
-    Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec body) (
-        \p =>
-          case p of
-            (bodyTerm, bodyTy, ec1) =>
-              case effRowAndResult (ecLangOf ec1) (forceVal ec1 bodyTy) of
-                Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
-                Just q =>
-                  let
-                    bodyRow = firstOf q
-                    resultTy = secondOf q
-                  in case rowShapeOf (ecDefTbl ec1) (ecSolsP ec1) 64 bodyRow of
-                       Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
-                       Just shape =>
-                         case rowFamilyValueForMask ec1 (rowEntries shape) of
-                           Nothing => tcErr1 sp (MaskInstanceMissing tag) tag
-                           Just fam =>
-                             let
-                               entryVal = VNeutral (NGlobal (effTaggedName (ecLangOf ec1)) [fam, VStr tag])
-                               resultRow = rowPrepend (ecLangOf ec1) [entryVal] bodyRow
-                             in OkC (bodyTerm, effTypeValueOf (ecLangOf ec1) resultRow resultTy, ec1)
-      )
 
 -- | 推断一个 handle 标记：只有一条统一降级路径。
 handleInfer : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
@@ -1950,26 +1547,9 @@ inferEFuelRest fuel globals ctx ec expr =
                 \_ => handleInfer fuel globals ctx ec expr
               )
           Nothing =>
-            case handleTagOperand expr of
-              Just (tag, _comp, _ret, opH) =>
-                Compiler.Common.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
-                    \_ =>
-                      Compiler.Common.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
-                          \info =>
-                            Compiler.Common.Check.bind (handleInfer fuel globals ctx ec expr) (
-                                \res =>
-                                  case res of
-                                    (term, ty, ec1) => Compiler.Common.Check.bind (checkNoDuplicateTaggedResult ec1 (firstOf info) tag (exprSpan expr) ty) (\_ => OkC res)
-                              )
-                        )
-                  )
-              Nothing =>
-                case maskTagOperand expr of
-                  Just (tag, body, sp) => inferMaskTaggedFuel (fuel - 1) globals ctx ec tag body sp
-                  Nothing =>
-                    case listLitElems expr of
-                      Just elems => Compiler.Common.Check.bind (expandListLit ec (listFamilyName (ecLangOf ec)) elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
-                      Nothing => inferEFuelCore fuel globals ctx ec expr
+            case listLitElems expr of
+              Just elems => Compiler.Common.Check.bind (expandListLit ec (listFamilyName (ecLangOf ec)) elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
+              Nothing => inferEFuelCore fuel globals ctx ec expr
 
 -- | 推断方向的入口：先解释 do 标记链，其余形状交给 `inferEFuelCorePlain`。
 inferEFuelCore : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
@@ -3144,7 +2724,6 @@ rowConsArgs ec e t sp = [rowConsEntry ec e sp, t]
 rowConsEntry : Ec -> Expr -> Span -> Expr
 rowConsEntry ec (e@(EApp (EVar n _) _ _)) sp =
   if n == effLabelName (ecLangOf ec)
-    || n == effTaggedName (ecLangOf ec)
     || n == fieldTypeName (ecLangOf ec) then
     e
   else
@@ -3838,13 +3417,7 @@ exprIsActionSugar expr =
           Nothing =>
             case handleOperand expr of
               Just _ => True
-              Nothing =>
-                case handleTagOperand expr of
-                  Just _ => True
-                  Nothing =>
-                    case maskTagOperand expr of
-                      Just _ => True
-                      Nothing => False
+              Nothing => False
 
 directActionFallbackShaped : Expr -> Diagnostic -> Bool
 directActionFallbackShaped expr diag =
@@ -3941,36 +3514,21 @@ checkEFuelNormal fuel globals ctx ec expr expected =
                 \_ => handleCheck fuel globals ctx ec expr expected
               )
           Nothing =>
-            case handleTagOperand expr of
-              Just (tag, comp, _, opH) =>
-                Compiler.Common.Check.bind (validatePerOpHandlerFuel (fuel - 1) globals ctx ec (exprSpan expr) opH) (
-                    \_ =>
-                      Compiler.Common.Check.bind (handleTaggedFamilyOf globals ec opH (exprSpan expr)) (
-                          \info =>
-                            Compiler.Common.Check.bind (checkNoDuplicateTaggedResult ec (firstOf info) tag (exprSpan expr) expected) (
-                                \_ => handleCheck fuel globals ctx ec expr expected
-                              )
-                        )
-                  )
-              Nothing =>
-                case maskTagOperand expr of
-                  Just (tag, body, sp) => checkMaskTaggedFuel (fuel - 1) globals ctx ec tag body sp expected
-                  Nothing =>
-                    case listLitParts expr of
-                      Just (elems, tail) =>
-                        let
-                          -- 期望是 `() ->{r} a` 时字面量属于动作的结果类型 `a`，不能拿 动作当列表族。
-                          fam =
-                            case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
-                              Just p => listLitFamily ec (forceVal ec (secondOf p))
-                              Nothing => listLitFamily ec (forceVal ec expected)
-                        in if isNilListTail tail then
-                             Compiler.Common.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
-                           else if fam == effRowFamilyName (ecLangOf ec) then
-                             Compiler.Common.Check.bind (expandRowLit ec elems (openRowTail tail) (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
-                           else
-                             checkEffOrPureFuel fuel globals ctx ec expr expected
-                      Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
+            case listLitParts expr of
+              Just (elems, tail) =>
+                let
+                  -- 期望是 `() ->{r} a` 时字面量属于动作的结果类型 `a`，不能拿 动作当列表族。
+                  fam =
+                    case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
+                      Just p => listLitFamily ec (forceVal ec (secondOf p))
+                      Nothing => listLitFamily ec (forceVal ec expected)
+                in if isNilListTail tail then
+                     Compiler.Common.Check.bind (expandListLit ec fam elems (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                   else if fam == effRowFamilyName (ecLangOf ec) then
+                     Compiler.Common.Check.bind (expandRowLit ec elems (openRowTail tail) (exprSpan expr)) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+                   else
+                     checkEffOrPureFuel fuel globals ctx ec expr expected
+              Nothing => checkEffOrPureFuel fuel globals ctx ec expr expected
 
 -- | 期望是动作 `() ->{r} a`（非空行）：动作形态（do / handle）直接按动作检查；
 -- 纯值形态与「结果类型由头部决定」的形态（变量 / 字段 / 应用）先按纯值 `a` 检查并包成
@@ -4042,13 +3600,7 @@ isActionSurface : Expr -> Bool
 isActionSurface expr =
   case handleOperand expr of
     Just _ => True
-    Nothing =>
-      case handleTagOperand expr of
-        Just _ => True
-        Nothing =>
-          case maskTagOperand expr of
-            Just _ => True
-            Nothing => doMarkerHead expr
+    Nothing => doMarkerHead expr
 
 -- | 只可能是纯值的表面形态：字面量、λ、记录、插值。
 isPureValueSurface : Expr -> Bool
@@ -5324,15 +4876,9 @@ inferEFuelHint fuel globals ctx ec expr expected =
           -- handle 标记必须先于 EApp 分解拦截（否则标记名会被当普通变量解析）。
           Just _ => inferEFuel (fuel - 1) globals ctx ec expr
           Nothing =>
-            case handleTagOperand expr of
-              Just _ => inferEFuel (fuel - 1) globals ctx ec expr
-              Nothing =>
-                case maskTagOperand expr of
-                  Just _ => inferEFuel (fuel - 1) globals ctx ec expr
-                  Nothing =>
-                    case expr of
-                      EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
-                      _ => inferEFuel fuel globals ctx ec expr
+            case expr of
+              EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
+              _ => inferEFuel fuel globals ctx ec expr
 
 -- ---------------------------------------------------------------
 -- 运行入口的未处理效应诊断
@@ -6288,18 +5834,12 @@ checkAppFuel fuel globals ctx ec fn args expected sp =
             -- 类型位置可能嵌套在应用实参里（`List (Pair String Int)`），所以这一步必须在
             -- checkAppFuel (fuel - 1) 里，而不只是 checkTypeFuel (fuel - 1)。
             Nothing =>
-              Compiler.Common.Check.bind (senderPerformExpr globals ec name args expected (nodeRefSpan vsp)) (
-                  \mp =>
-                    case mp of
-                      Just performExpr => checkEFuel (fuel - 1) globals ctx ec performExpr expected
-                      Nothing =>
-                        if isSortVal ec expected then
-                          case typeNameOfDualCtor ec (name) of
-                            Just fam => checkAppUnderTypeFuel (fuel - 1) globals ctx ec fam args expected (nodeRefSpan vsp)
-                            Nothing => if isTypeName globals ec (name) then checkAppUnderTypeFuel (fuel - 1) globals ctx ec (name) args expected (nodeRefSpan vsp) else checkAppByValueFuel fuel globals ctx ec fn (name) args expected sp (nodeRefSpan vsp)
-                        else
-                          checkAppByValueFuel fuel globals ctx ec fn (name) args expected sp (nodeRefSpan vsp)
-                )
+              if isSortVal ec expected then
+                case typeNameOfDualCtor ec (name) of
+                  Just fam => checkAppUnderTypeFuel (fuel - 1) globals ctx ec fam args expected (nodeRefSpan vsp)
+                  Nothing => if isTypeName globals ec (name) then checkAppUnderTypeFuel (fuel - 1) globals ctx ec (name) args expected (nodeRefSpan vsp) else checkAppByValueFuel fuel globals ctx ec fn (name) args expected sp (nodeRefSpan vsp)
+              else
+                checkAppByValueFuel fuel globals ctx ec fn (name) args expected sp (nodeRefSpan vsp)
       _ => checkAppGeneralFuel (fuel - 1) globals ctx ec fn args expected sp
 
 -- 值位置的名称应用（非「类型作为项」）：构造子走 ctor 专用检查，其余走通用应用。

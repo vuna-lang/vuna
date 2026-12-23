@@ -117,7 +117,7 @@ irKeyBody (IrNatCase scrut fresh z s c) =
 irKeyBody (IrConcatMany parts) = "y" ++ irsKey parts
 lamRoleKey : IrLamRole -> String
 lamRoleKey IrLamBeta = "b"
-lamRoleKey IrLamThunk = "h"
+lamRoleKey IrLamDelay = "h"
 lamRoleKey IrLamContinuation = "c"
 lamRoleKey IrLamValue = "v"
 
@@ -177,7 +177,7 @@ tyKey1 (IrTyArray a) = "a" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyRef a) = "r" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyData n args) = "d" ++ wrapKey n ++ tysKey args
 tyKey1 (IrTyFun d c) = "F" ++ wrapKey (tyKey1 d) ++ wrapKey (tyKey1 c)
-tyKey1 (IrTyAction row a) = "A" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 a)
+tyKey1 (IrTyEffArrow row a) = "A" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 a)
 
 -- ---------------------------------------------------------------
 -- 已知的闭合函数值

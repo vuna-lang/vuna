@@ -32,6 +32,7 @@ capabilityOf ln tag =
 -- native 满档：fs / clock / process / env / console / tty / stdin 都有宿主叶子
 -- （`docs/reference/backends/native-runtime.md` §1；缺口清单由 `RuntimeTable` 测试冻结）。
 nativeCapabilityOf : BuiltinEffectKind -> Capability
+nativeCapabilityOf BkIo = CapAvailable
 nativeCapabilityOf BkConsole = CapAvailable
 nativeCapabilityOf BkFs = CapAvailable
 nativeCapabilityOf BkClock = CapAvailable

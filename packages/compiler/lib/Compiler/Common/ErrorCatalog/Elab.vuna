@@ -111,6 +111,8 @@ export data TcError(..) : Nat -> Type where
   LinearFieldNeedsLinearFamily : String -> String -> TcError 2
   -- F3-1：效果运行入口仍有未处理效应（行必须为 Nil）。
   UnhandledEffects : String -> TcError 1
+  -- `io` 是原语效应，不能被 handler 处理。
+  EffectIoUnhandleable : String -> TcError 1
   -- 效应行不匹配：实际行多出标签、含未解尾，或在纯类型位置出现动作。
   EffectRowMismatch : String -> String -> TcError 2
   -- 结构记录行的已知条目不是 `Field`。
@@ -140,13 +142,10 @@ export data TcError(..) : Nat -> Type where
   AmbiguousName : String -> String -> TcError 2
   AmbiguousInstance : String -> String -> TcError 2
   -- 同一 `(op 族, tag)` 实例在嵌套 handler 中重复安装。
-  DuplicateEffectInstance : String -> String -> TcError 2
   -- handler 子句种类与 effect 声明的 op kind 不一致。
   EffectClauseKindMismatch : String -> String -> String -> TcError 3
   -- `mask @tag` 的 tag 不在当前效应行里。
-  MaskInstanceMissing : String -> TcError 1
   -- `mask @tag` 的 tag 在行里对应多个 op 族，无法确定被减去的条目。
-  MaskInstanceAmbiguous : String -> TcError 1
   AppliedNotType : String -> TcError 1
   CtorDoesNotReturn : String -> String -> TcError 2
   CtorError : String -> String -> TcError 2
@@ -287,10 +286,8 @@ data TcCode : Type where
   TC_AmbiguousCtor : TcCode
   TC_AmbiguousName : TcCode
   TC_AmbiguousInstance : TcCode
-  TC_DuplicateEffectInstance : TcCode
   TC_EffectClauseKindMismatch : TcCode
-  TC_MaskInstanceMissing : TcCode
-  TC_MaskInstanceAmbiguous : TcCode
+  TC_EffectIoUnhandleable : TcCode
   TC_AppliedNotType : TcCode
   TC_CtorDoesNotReturn : TcCode
   TC_CtorError : TcCode
@@ -428,10 +425,8 @@ tcCodeOf (EffectDeclUnsupported _) = TC_EffectDeclUnsupported
 tcCodeOf (AmbiguousCtor _ _) = TC_AmbiguousCtor
 tcCodeOf (AmbiguousName _ _) = TC_AmbiguousName
 tcCodeOf (AmbiguousInstance _ _) = TC_AmbiguousInstance
-tcCodeOf (DuplicateEffectInstance _ _) = TC_DuplicateEffectInstance
 tcCodeOf (EffectClauseKindMismatch _ _ _) = TC_EffectClauseKindMismatch
-tcCodeOf (MaskInstanceMissing _) = TC_MaskInstanceMissing
-tcCodeOf (MaskInstanceAmbiguous _) = TC_MaskInstanceAmbiguous
+tcCodeOf (EffectIoUnhandleable _) = TC_EffectIoUnhandleable
 tcCodeOf (AppliedNotType _) = TC_AppliedNotType
 tcCodeOf (CtorDoesNotReturn _ _) = TC_CtorDoesNotReturn
 tcCodeOf (CtorError _ _) = TC_CtorError
@@ -560,14 +555,10 @@ tcTemplate TC_EffectDeclUnsupported = "effect declaration form is not supported 
 tcTemplate TC_AmbiguousCtor = "ambiguous constructor <0> (candidates: <1>)"
 tcTemplate TC_AmbiguousName = "ambiguous name <0> (candidates: <1>)"
 tcTemplate TC_AmbiguousInstance = "ambiguous instance for <0> (candidates: <1>)"
-tcTemplate TC_DuplicateEffectInstance =
-  "duplicate effect instance <0>@<1>: the same tag cannot be installed twice in a nested handler"
 tcTemplate TC_EffectClauseKindMismatch =
   "handler clause kind mismatch for <0>: operation is declared as <1>, clause is <2>"
-tcTemplate TC_MaskInstanceMissing =
-  "mask @<0>: no effect instance with this tag is present in the expected row"
-tcTemplate TC_MaskInstanceAmbiguous =
-  "mask @<0>: multiple effect families use this tag in the expected row"
+tcTemplate TC_EffectIoUnhandleable =
+  "effect io is primitive and cannot be handled (attempted target <0>)"
 tcTemplate TC_AppliedNotType = "expected a type (got <0> applied to these arguments)"
 tcTemplate TC_CtorDoesNotReturn = "constructor <0> does not return <1>"
 tcTemplate TC_CtorError = "constructor <0>: <1>"
@@ -744,10 +735,8 @@ tcDesc TC_EffectDeclUnsupported = "effect 声明使用了当前不支持的形�
 tcDesc TC_AmbiguousCtor = "构造子歧义：存在多个候选"
 tcDesc TC_AmbiguousName = "名字歧义：存在多个候选"
 tcDesc TC_AmbiguousInstance = "实例歧义：存在多个候选"
-tcDesc TC_DuplicateEffectInstance = "同一 effect 实例 tag 嵌套重复安装"
 tcDesc TC_EffectClauseKindMismatch = "handler 子句种类与 effect 声明的 op kind 不一致"
-tcDesc TC_MaskInstanceMissing = "mask 的 tag 不在当前效应行里"
-tcDesc TC_MaskInstanceAmbiguous = "mask 的 tag 在效应行里对应多个 op 族"
+tcDesc TC_EffectIoUnhandleable = "io 是原语效应，不能被 handler 处理"
 tcDesc TC_AppliedNotType = "应用结果不是类型"
 tcDesc TC_CtorDoesNotReturn = "构造子没有返回所声明的族"
 tcDesc TC_CtorError = "构造子应用形态不合法"

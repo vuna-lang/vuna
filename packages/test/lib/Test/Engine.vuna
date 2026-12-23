@@ -191,13 +191,13 @@ runProjectParIOWith sink opts cost env p =
           in notifyResults (closeProgress sink) 1 failures >>= \_ => pure failures
         Ok rs => pure rs
 
--- | 内部：顺序路径的回调提升到标准行（`runConsoleIn` 就地收口 console）。
+-- | 内部：顺序路径的回调提升到标准行。
 liftProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult ->{EffMut.mut, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} Unit
-liftProgress sink done r = EffConsole.runConsoleIn $ sink done r
+liftProgress sink done r = sink done r
 
 -- | 内部：闭合行里的回调（`() ->{}` 上下文用）。
 closeProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult -> ( () ->{} Unit )
-closeProgress sink done r = EffConsole.runConsoleIn (sink done r)
+closeProgress sink done r = \_ => runMain (EffConsole.consoleDefault (sink done r))
 
 -- | 内部：按顺序补发回调（闭合行里的纯动作）。
 notifyResults : (Int -> CaseResult -> ( () ->{} Unit )) -> Int -> List CaseResult -> ( () ->{} Unit )

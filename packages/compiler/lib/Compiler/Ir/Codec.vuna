@@ -40,7 +40,7 @@ data IrTyTag : Type where
   IrTyTagData : IrTyTag
   IrTyTagFun : IrTyTag
   IrTyTagBoxed : IrTyTag
-  IrTyTagAction : IrTyTag
+  IrTyTagEffArrow : IrTyTag
 deriving (Eq, Enumerate)
 
 irTyTags : List IrTyTag
@@ -162,7 +162,7 @@ encIrTy fuel ty acc =
       IrTyData f xs => B.encTagAt irTyTags IrTyTagData $ B.encStr f $ encIrTys (fuel - 1) xs acc
       IrTyFun d c => B.encTagAt irTyTags IrTyTagFun $ encIrTy (fuel - 1) d $ encIrTy (fuel - 1) c acc
       IrTyBoxed => B.encTagAt irTyTags IrTyTagBoxed acc
-      IrTyAction row a => B.encTagAt irTyTags IrTyTagAction (encIrRow row (encIrTy (fuel - 1) a acc))
+      IrTyEffArrow row a => B.encTagAt irTyTags IrTyTagEffArrow (encIrRow row (encIrTy (fuel - 1) a acc))
 
 encIrTys : Int -> List IrTy -> List String -> List String
 encIrTys fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrTysGo fuel xs acc
@@ -224,11 +224,11 @@ decIrTyTag IrTyTagRef fuel c = decIrTyWrap IrTyRef fuel c
 decIrTyTag IrTyTagData fuel c = decIrTyData fuel c
 decIrTyTag IrTyTagFun fuel c = decIrTyFun fuel c
 decIrTyTag IrTyTagBoxed fuel c = Just (IrTyBoxed, c)
-decIrTyTag IrTyTagAction fuel c = decIrTyAction fuel c
+decIrTyTag IrTyTagEffArrow fuel c = decIrTyEffArrow fuel c
 
-decIrTyAction : Int -> B.Cur -> Maybe (IrTy, B.Cur)
-decIrTyAction fuel c =
-  B.thenPair (decIrRow fuel c) (\row, c1 => decIrTyWrap (\a => IrTyAction row a) (fuel - 1) c1)
+decIrTyEffArrow : Int -> B.Cur -> Maybe (IrTy, B.Cur)
+decIrTyEffArrow fuel c =
+  B.thenPair (decIrRow fuel c) (\row, c1 => decIrTyWrap (\a => IrTyEffArrow row a) (fuel - 1) c1)
 
 decIrTyWrap : (IrTy -> IrTy) -> Int -> B.Cur -> Maybe (IrTy, B.Cur)
 decIrTyWrap wrap fuel c = B.thenPair (decIrTy fuel c) (\a, c1 => Just (wrap a, c1))

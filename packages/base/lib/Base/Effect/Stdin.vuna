@@ -1,33 +1,18 @@
--- | 一阶标准输入能力：行标签是 `stdin`，公开函数直接执行结构化宿主读取。
---
--- EOF 时给 `Nothing`，不把 EOF 与空串混成一个值（空行是 `Just ""`）。
+-- | 标准输入效应：行标签是 `stdin`，操作显式声明、可被用户 handler 拦截。
+-- 默认 handler `stdinDefault` 把 `stdin` 转成原语效应 `{io}`。
 
 import Prelude
+import Prelude.Io
+import Base.Effect.Io
+import Base.Effect.Kernel
 import Base.Effect.HostOutcome
 import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.String
 
--- | stdin 能力标签族（无操作，空效应）。
-export data StdinOp : Type -> Type where
-
--- | 表面效应名：`stdin = StdinOp`。
-export stdin : Type -> Type
-stdin = StdinOp
-
--- | 读一行；EOF 给 `Nothing`（空行是 `Just ""`）。
-export stdinReadLine : () ->{stdin} (Maybe String)
-stdinReadLine =
-  let
-    r = runMain @vuna@host@readLine
-  in stdinReadResult r
-
--- | 最多读 `k` 个字节；有数据就立即返回（可能少于 k），EOF 给 `Nothing`。
-export stdinReadBytes : Nat ->{stdin} (Maybe String)
-stdinReadBytes k =
-  let
-    r = runMain (@vuna@host@readBytes (natToInt k))
-  in stdinReadResult r
+export effect stdin
+  ctl stdinReadLine : Maybe String
+  ctl stdinReadBytes : Nat -> Maybe String
 
 -- | 内部：结构化读取结果 → `Maybe String`。
 stdinReadResult : HostRead -> Maybe String
@@ -37,6 +22,20 @@ stdinReadResult r =
     HostReadEof => Nothing
     HostReadTimeout => Nothing
 
--- | entry 自动预装用：擦除 `stdin` 类型行。
-export runStdinHost : {a : Type} -> ( () ->{stdin | r} a ) ->{ | r} a
-runStdinHost comp = \_ => runMain comp
+-- | 默认 handler：把 `stdin` 操作实现为 `io` 原语。
+export stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
+stdinDefault comp =
+  handle comp {
+    ctl StdinReadLine c ->
+      let
+        r = ioReadLine
+      in c (stdinReadResult r)
+    ctl StdinReadBytes k c ->
+      let
+        r = ioReadBytes (natToInt k)
+      in c (stdinReadResult r)
+  }
+
+-- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
+export runStdinHost : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
+runStdinHost = stdinDefault

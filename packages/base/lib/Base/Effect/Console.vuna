@@ -1,30 +1,30 @@
--- | 一阶 console 能力：行标签是 `console`，公开函数直接执行宿主原语。
---
--- 能力效应只作类型级标记，不再通过操作族 / handler 派发；传 `console` 行的动作
--- 由入口或 `runConsoleIn` 关闭。
+-- | 控制台效应：行标签是 `console`，操作显式声明、可被用户 handler 拦截。
+-- 默认 handler `consoleDefault` 把 `console` 转成原语效应 `{io}`，由程序入口安装。
 
 import Prelude
+import Prelude.Io
 import Base.Data.Nat
+import Base.Effect.Kernel
+import Base.Effect.Io
 
--- | console 能力标签族（无操作，空效应）。
-export data ConsoleOp : Type -> Type where
+export effect console
+  ctl consolePrint : String -> Nat
+  ctl consoleEprint : String -> Int
 
--- | 表面效应名：`console = ConsoleOp`。
-export console : Type -> Type
-console = ConsoleOp
+-- | 默认 handler：把 `console` 操作实现为 Prelude 的 `io` 原语。
+export consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
+consoleDefault comp =
+  handle comp {
+    ctl ConsolePrint s k ->
+      let
+        r = ioPrint s
+      in k (natFromInt r)
+    ctl ConsoleEprint s k ->
+      let
+        r = ioEprint s
+      in k r
+  }
 
--- | 写 stdout 并返回写入字节数（`Nat`）。
-export consolePrint : String ->{console} Nat
-consolePrint s = natFromInt (runMain (@vuna@host@print s))
-
--- | 写 stderr。
-export consoleEprint : String ->{console} Int
-consoleEprint s = runMain (@vuna@prim_eff_eprint s)
-
--- | 关闭 `console` 行：能力由隐藏宿主原语直接执行，这里只擦除类型行。
-export runConsoleHost : {a : Type} -> ( () ->{console | r} a ) ->{ | r} a
-runConsoleHost comp = \_ => runMain comp
-
--- | worker / 子计算用：关闭 `console` 行。
-export runConsoleIn : {a : Type} -> ( () ->{console | r} a ) ->{ | r} a
-runConsoleIn comp = runConsoleHost comp
+-- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点仍按旧契约名解析；下一版锚点发布后删除。
+export runConsoleHost : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
+runConsoleHost = consoleDefault

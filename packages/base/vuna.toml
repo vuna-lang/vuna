@@ -41,7 +41,6 @@ modules = [
   "Base.Effect.Kernel",
   "Base.Effect.Env",
   "Base.Effect.Fs",
-  "Base.Effect.HostSet",
   "Base.Effect.MutOp",
   "Base.Effect.Process",
   "Base.Effect.TestRow",

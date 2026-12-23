@@ -1,10 +1,10 @@
--- | 一阶进程能力：行标签是 `process`，公开函数直接执行结构化宿主原语。
---
--- 真实启动/交互失败经 `ProcessErrorOp` 抛出，由 entry 预装的 `runProcessErrorHost`
--- 收成诊断 + 退出码 1；需要局部恢复的调用方可用 `runProcessError` / `runProcessIn`。
+-- | 进程效应：行标签是 `process`，操作显式声明、可被用户 handler 拦截。
+-- 默认 handler `processDefault` 把 `process` 转成原语效应 `{io}`（失败通道 ProcessErrorOp 单独收口）。
 
 import Prelude
+import Prelude.Io
 import Base.Effect.Kernel as Kernel
+import Base.Effect.Io
 import Base.Effect.HostOutcome
 import Base.Class.Eq
 import Base.Data.List
@@ -12,50 +12,48 @@ import Base.Data.Nat
 import Base.Data.String
 import Base.Data.Result
 
--- | 交互式子进程的读结果：有数据 / 对端关闭（EOF）/ 在给定超时内没有数据。
+-- | 交互式子进程的读结果。
 export data ChildReadResult(..) : Type where
-  -- | 读到的一段字节（可能少于请求的上界）。
   ChildData : String -> ChildReadResult
-  -- | 对端关闭：管道读端读到 0 字节，或 pty 对端已退出。
   ChildEof : ChildReadResult
-  -- | 超时内没有可读数据；调用方可以重试。
   ChildTimeout : ChildReadResult
 
--- | process 能力标签族（无操作，空效应）。
-export data ProcessOp : Type -> Type where
+export effect process
+  ctl selfArgs : List String
+  ctl selfExit : Int -> Int
+  ctl childRunIn : String -> List String -> Int
+  ctl childSpawn : List String -> Int
+  ctl childWait : Int -> Int
+  ctl childSpawnPiped : List String -> Int
+  ctl childSpawnPty : Int -> Int -> List String -> Int
+  ctl childWrite : Int -> String -> Int
+  ctl childRead : Int -> Nat -> Int -> ChildReadResult
+  ctl childClose : Int -> Int
+  ctl childResize : Int -> Int -> Int -> Int
 
--- | 表面效应名：`process = ProcessOp`。
-export process : Type -> Type
-process = ProcessOp
-
--- | 宿主进程操作失败的种类：命令没能**启动**（不是子进程退出码）。
+-- | 宿主进程操作失败的种类。
 export data ProcessError(..) : Type where
-  -- | 工作目录不存在或不可进入。
   ProcessNoDir : String -> ProcessError
-  -- | 启动被系统拒绝（权限 / 资源）。
   ProcessLaunchDenied : String -> ProcessError
-  -- | 宿主侧的并发子进程数超过运行时的跟踪上限（native 运行时 + 总超时才可能出现）。
   ProcessTooManyChildren : String -> ProcessError
-  -- | 其它宿主启动错误。
   ProcessHostIo : String -> ProcessError
 
--- | 进程错误效应：复用共享 `AbortOp ProcessError`（abort，不恢复续延）。
+-- | 进程错误效应：复用共享 `AbortOp ProcessError`。
 export ProcessErrorOp : Type -> Type
 ProcessErrorOp = Kernel.AbortOp ProcessError
 
--- | 抛出一个进程启动失败（由真实 handler 使用）。
+-- | 抛出一个进程启动失败。
 export processFail : ProcessError ->{ProcessErrorOp} a
 processFail e =
   performEffect "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") (sigFn (\i => ProcessErrorOp i)) (Kernel.Abort e)
 
--- | 失败种类的人类可读文本（诊断输出用）。
+-- | 失败种类的人类可读文本。
 export processErrorText : ProcessError -> String
 processErrorText (ProcessNoDir p) = "process: ${p}: no such directory"
 processErrorText (ProcessLaunchDenied p) = "process: ${p}: permission denied"
 processErrorText (ProcessTooManyChildren p) = "process: ${p}: too many concurrent child processes"
 processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
 
--- 宿主结果 → process 步骤（纯函数；续延留在 handler 分支里以满足直接效应降级）。
 data ProcessHostStep a : Type where
   ProcessHostStepOk : a -> ProcessHostStep a
   ProcessHostStepFail : ProcessError -> ProcessHostStep a
@@ -80,104 +78,83 @@ childReadOfHost r =
     HostReadEof => ChildEof
     HostReadTimeout => ChildTimeout
 
--- | 取进程参数（不含 argv[0]）。
-export selfArgs : () ->{process} (List String)
-selfArgs = runMain @vuna@host@getArgs
+-- | 默认 handler：把 `process` 操作实现为 `io` 原语；失败经 ProcessErrorOp 交给默认错误 handler。
+export processDefault : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{ProcessErrorOp, io | r} a
+processDefault comp =
+  handle comp {
+    ctl SelfArgs c ->
+      let
+        v = ioGetArgs
+      in c v
+    ctl SelfExit code c ->
+      let
+        v = ioExitProcessHost code
+      in c v
+    ctl ChildRunIn dir args c ->
+      let
+        r = ioRunIn dir args
+      in case processHostStep "runIn ${dir}" r of
+          ProcessHostStepOk v => c v
+          ProcessHostStepFail e => processFail e
+    ctl ChildSpawn args c ->
+      let
+        r = ioSpawn args
+      in case processHostStep "spawn" r of
+          ProcessHostStepOk v => c v
+          ProcessHostStepFail e => processFail e
+    ctl ChildWait h c ->
+      let
+        r = ioWait h
+      in case processHostStep "wait" r of
+          ProcessHostStepOk v => c v
+          ProcessHostStepFail e => processFail e
+    ctl ChildSpawnPiped args c ->
+      let
+        r = ioSpawnPiped args
+      in case processHostStep "spawnPiped" r of
+          ProcessHostStepOk v => c v
+          ProcessHostStepFail e => processFail e
+    ctl ChildSpawnPty cols rows args c ->
+      let
+        r = ioSpawnPty cols rows args
+      in case processHostStep "spawnPty" r of
+          ProcessHostStepOk v => c v
+          ProcessHostStepFail e => processFail e
+    ctl ChildWrite h s c ->
+      let
+        r = ioChildWrite h s
+      in case processHostStep "write" r of
+          ProcessHostStepOk v => c v
+          ProcessHostStepFail e => processFail e
+    ctl ChildRead h n t c ->
+      let
+        r = ioChildRead h (natToInt n) t
+      in case processHostStep "read" r of
+          ProcessHostStepOk hr => c (childReadOfHost hr)
+          ProcessHostStepFail e => processFail e
+    ctl ChildClose h c ->
+      let
+        r = ioChildClose h
+      in case processHostStep "close" r of
+          ProcessHostStepOk v => c v
+          ProcessHostStepFail e => processFail e
+    ctl ChildResize h cols rows c ->
+      let
+        r = ioChildResize h cols rows
+      in case processHostStep "resize" r of
+          ProcessHostStepOk v => c v
+          ProcessHostStepFail e => processFail e
+  }
 
--- | 以状态码 `c` 退出进程（不返回）。
-export selfExit : Int ->{process} Int
-selfExit c = runMain (@vuna@prim_eff_exit_process_host c)
+-- BOOTSTRAP-TODO(0.1.0-alpha.33): 旧锚点契约名；下一版锚点后删除。
+export runProcessHost : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{ProcessErrorOp, io | r} a
+runProcessHost = processDefault
 
--- | 在目录 `dir` 下运行命令 `args`，返回退出码。
-export childRunIn : String -> List String ->{process} Int
-childRunIn dir args =
-  let
-    step = processHostStep "runIn ${dir}" (runMain (@vuna@host@runIn dir args))
-  in case step of
-      ProcessHostStepOk v => v
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | 异步启动命令 `args`，返回句柄。
-export childSpawn : List String ->{process} Int
-childSpawn args =
-  let
-    step = processHostStep "spawn" (runMain (@vuna@host@spawn args))
-  in case step of
-      ProcessHostStepOk v => v
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | 等待 `childSpawn` 返回的句柄 `h`，返回退出码。
-export childWait : Int ->{process} Int
-childWait h =
-  let
-    step = processHostStep "wait" (runMain (@vuna@host@wait h))
-  in case step of
-      ProcessHostStepOk v => v
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | 以管道启动子进程（`args[0]` 是可执行文件），返回会话句柄。
-export childSpawnPiped : List String ->{process} Int
-childSpawnPiped args =
-  let
-    step = processHostStep "spawnPiped" (runMain (@vuna@host@spawnPiped args))
-  in case step of
-      ProcessHostStepOk v => v
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | 以 pty 启动子进程（`cols` 列、`rows` 行），返回会话句柄。
-export childSpawnPty : Int -> Int -> List String ->{process} Int
-childSpawnPty cols rows args =
-  let
-    step = processHostStep "spawnPty" (runMain (@vuna@host@spawnPty cols rows args))
-  in case step of
-      ProcessHostStepOk v => v
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | 向会话写全部字节，返回写入的字节数；对端关闭后报进程错误。
-export childWrite : Int -> String ->{process} Int
-childWrite h s =
-  let
-    step = processHostStep "write" (runMain (@vuna@host@childWrite h s))
-  in case step of
-      ProcessHostStepOk v => v
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | 从会话最多读 `n` 字节，`timeoutMicros < 0` 表示无限等待、`0` 表示只轮询。
-export childRead : Int -> Nat -> Int ->{process} ChildReadResult
-childRead h n t =
-  let
-    step = processHostStep "read" (runMain (@vuna@host@childRead h (natToInt n) t))
-  in case step of
-      ProcessHostStepOk hr => childReadOfHost hr
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | 关闭会话的父进程端 fd（pty 会话同时关闭读写；管道会话关闭两端）。
-export childClose : Int ->{process} Int
-childClose h =
-  let
-    step = processHostStep "close" (runMain (@vuna@host@childClose h))
-  in case step of
-      ProcessHostStepOk v => v
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | 设置 pty 窗口尺寸（`cols` 列、`rows` 行）。
-export childResize : Int -> Int -> Int ->{process} Int
-childResize h cols rows =
-  let
-    step = processHostStep "resize" (runMain (@vuna@host@childResize h cols rows))
-  in case step of
-      ProcessHostStepOk v => v
-      ProcessHostStepFail e => runMain (processFail e)
-
--- | entry 自动预装用：擦除 `process` 类型行。
-export runProcessHost : {a : Type} -> ( () ->{process | r} a ) ->{ | r} a
-runProcessHost comp = \_ => runMain comp
-
--- | 内部：`runProcessError` 的成功侧 `ret`——值包装成 `Ok`。
+-- | 内部：`runProcessError` 的成功侧 `ret`。
 processErrorRet : {a : Type} -> {r : Row} -> a ->{ | r} Result a
 processErrorRet a = Ok a
 
--- | 把进程启动失败折叠成 `Result`：`Ok a` / `Err` 携带渲染后的文本；结果行删除 `ProcessErrorOp`。
+-- | 把进程启动失败折叠成 `Result`。
 export runProcessError : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} (Result a)
 runProcessError comp =
   handleEffect
@@ -190,16 +167,12 @@ runProcessError comp =
       Kernel.Abort e => Err (processErrorText e)
     ) : (i : Type) -> (o : ProcessErrorOp i) -> (i ->{ | r} Result a) ->{ | r} Result a)
 
--- | worker / 子计算用：删掉 `process`，启动失败收成 `Err`（结果行不变）。
-export runProcessIn : {a : Type} -> ( () ->{process | r} a ) ->{ | r} (Result a)
-runProcessIn comp =
-  let
-    inner : () ->{ | EffLabel ProcessErrorOp :: r} a
-    inner = \_ => runMain comp
-  in runProcessError inner
+-- | worker / 子计算用旧收口（保留到调用方迁移完成）：局部把 process 失败折叠成 Result。
+export runProcessIn : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{ | r} (Result a)
+runProcessIn comp = runMain (\_ => runProcessError (processDefault comp))
 
--- | entry 预装的失败收口：打印诊断并以退出码 1 结束（编译器契约导出）。
-export runProcessErrorHost : {a : Type} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a
+-- | entry 预装的失败收口：打印诊断并以退出码 1 结束。
+export runProcessErrorHost : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} a
 runProcessErrorHost comp =
   let
     res = runProcessError comp

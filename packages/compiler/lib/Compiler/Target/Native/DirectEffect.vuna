@@ -779,8 +779,7 @@ lowerFromSeeds ln seeds defs = (lowerDetail ln seeds defs).dlResult
 effectHandlerNames : LangNames -> List String
 effectHandlerNames ln =
   [
-    effHandleEffectName ln,
-    effHandleEffectTaggedName ln
+    effHandleEffectName ln
   ]
 
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点；漏网由调用方在
@@ -861,7 +860,7 @@ buildHandle keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dHandleU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandle) [keyId, ret, opH, comp]
-  in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body, next + 1)
+  in (IrLam [u] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body, next + 1)
 
 -- | 栈内 inline handler：`\u -> @ir@d@handleInline keyId ret opH comp`。
 --   运行时不建 fiber，`comp` 直接在调用方栈上跑；只用于每条路径恰好尾 resume 一次的 clause。
@@ -870,7 +869,7 @@ buildHandleInline keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dInlineU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, comp]
-  in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body, next + 1)
+  in (IrLam [u] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body, next + 1)
 
 -- | answer row：`d_handle_a` 在弹帧前求值 ret / answer 动作后返回普通值 `a`，外面只包
 --   一层动作 thunk 让 handler 的运行时值仍是 `() ->{t} a`。
@@ -879,7 +878,7 @@ buildHandleAnswer keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dAnsU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, comp]
-  in (IrLam [u] (mkIrLamSpec IrLamThunk (Just IrTyOpaque)) body, next + 1)
+  in (IrLam [u] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body, next + 1)
 
 -- ---------------------------------------------------------------
 -- clause 改写：`k v` → `@ir@d@resume k v`
@@ -892,7 +891,7 @@ record ClauseInfo where
 
 -- | 结果类型是动作：answer row。
 isAnswerTy : Maybe IrTy -> Bool
-isAnswerTy (Just (IrTyAction _ _)) = True
+isAnswerTy (Just (IrTyEffArrow _ _)) = True
 isAnswerTy _ = False
 
 -- | 签名的最右结果类型（剥掉函数箭头）。
@@ -1277,7 +1276,7 @@ betaReduceAltM fuel m =
 -- | abort clause 的结果必须是可命名的非动作 / 非函数类型；`Opaque` 无法证明，
 --   保守拒绝。
 isAbortResult : Maybe IrTy -> Bool
-isAbortResult (Just (IrTyAction _ _)) = False
+isAbortResult (Just (IrTyEffArrow _ _)) = False
 isAbortResult (Just (IrTyData _ _)) = True
 isAbortResult (Just IrTyInt) = True
 isAbortResult (Just IrTyStr) = True
