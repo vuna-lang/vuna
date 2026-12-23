@@ -8,8 +8,8 @@
   `[override.dependencies]` 可整套覆盖三个角色（不通过普通 `[dependencies]`，不允许混用）。
 - **发布极简**：发布只包含 `vuna` 与 vuna home，不产 `.s`；默认 app 是 pin 的上一版二进制。
 - **效应显式化**：`() ->{r} a` 是唯一动作类型，未处理效应是类型错误；宿主行只在 Base 关闭。
-  `Base.Effect.Kernel` 只暴露一组 `performEffect` / `handleEffect` 库级原语（`keyId` 与
-  `EffSig` 由 lowering 填充）；空操作失败效应统一复用 `Base.Effect.Abort` 的 `AbortOp`，
+  `Base.Effect.Kernel` 的 `performEffect` / `handleEffect` 包装层统一落到同一组底层原语
+  （`keyId` 与 `EffSig` 由 lowering 填充）；空操作失败效应统一复用该模块的 `AbortOp`，
   `Error` / `ScopedError` / `Fs` / `Process` 不再各自维护 `data ...Op` 与 handler 记录；
   `MutOp` / `HostOp` 是行级标记，测试动作行使用 `HostOp` 而非空操作族。
 - **行式记录**：`Struct` 是唯一积表示（字段按 label 规范排序，行擦除）；名义记录用 `record`

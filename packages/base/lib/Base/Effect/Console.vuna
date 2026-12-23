@@ -1,8 +1,8 @@
 -- | 一阶 console 效应：行标签是 `console`，操作只有 `Print` / `EPrint`。
 --
--- 同一程序里可以同时安装多个 console handler（例如 "mock" = 收集器、"real" = 真实
--- stdout/stderr），行里按实例名区分。真实 handler 直调 `@vuna@prim_eff_print` /
--- `@vuna@prim_eff_eprint`；`runConsoleHost` 是 entry 预装用的已展平宿主 handler。
+-- 真实 handler 直调 `@vuna@host@print` / `@vuna@prim_eff_eprint`；`runConsoleHost` 是
+-- entry 预装用的宿主 handler。需要多实例时使用 `EffTagged` 行条目与通用 `handle @tag`；
+-- 本模块的 `handleConsole` 固定处理默认实例。
 
 import Prelude
 import Base.Effect.Kernel as Kernel
@@ -16,15 +16,15 @@ export effect console
   -- | 写 stderr（结果：仍返回 `Int`，`@vuna@prim_eff_eprint` 未做 Nat 归一化）。
   fun ePrint : String -> Int
 
--- | 通过命名实例发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `console` 条目。
+-- | 发送 `Print`；返回写入字节数（`Nat`）。签名行里带 `console` 条目。
 export consolePrint : String ->{console} Nat
 consolePrint s = print s
 
--- | 通过命名实例 `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
+-- | `n` 发送 `EPrint`（stderr）；其余同 `consolePrint`。
 export consoleEprint : String ->{console} Int
 consoleEprint s = ePrint s
 
--- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `Console n`。`(key, name)` 与对应的 send 匹配。
+-- | 一阶 handler：`ret` 处理正常返回、`opH` 解释每个操作，结果行删除 `console`。
 export handleConsole : {a : Type} -> {b : Type} -> (a -> b) -> ((i : Type) -> (o : ConsoleOp i) -> (i -> b) -> b) -> ( () ->{console | r} a ) ->{ | r} b
 handleConsole ret opH comp = handleEffectRaw (EffLabel console) "Base.Effect.Console.ConsoleOp" (effectId "Base.Effect.Console.ConsoleOp") comp ret opH
 
@@ -57,7 +57,6 @@ handleConsoleHostHost comp =
 runConsoleHost : {a : Type} -> ( () ->{console | r} a ) ->{ | rowExtend r [HostOp]} a
 runConsoleHost comp = runMain (runMain (handleConsoleHostHost comp))
 
--- | worker / 子计算用：安装默认实例的真实 handler，把宿主行收成 `() ->{}`。
 -- | worker / 子计算用：删掉该实例的标签并把宿主原语就地执行，结果行不变（行里不需要 HostOp）。
 export runConsoleIn : {a : Type} -> ( () ->{console | r} a ) ->{ | r} a
 runConsoleIn comp =
