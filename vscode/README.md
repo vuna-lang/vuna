@@ -5,7 +5,8 @@ Vuna 语言的 VS Code 支持：TextMate 语法高亮、语言配置、代码片
 ## 功能
 
 - 语法高亮：注释、字符串与转义、模板插值、数字、关键字、洞、宏、类型/构造子/字段、运算符、模块/import 名。
-- 片段：data / record / class / instance / 函数 / case / do / where / let / module / import / axiom。
+- 大纲：按缩进解析顶层声明及 data/record/class/instance/effect 成员，提供 Outline、面包屑与 Go to Symbol。
+- 片段：data / record / class / instance / 函数 / case / do / where / let / import / axiom。
 - 命令：
   - `Vuna: Check File`：运行 `vuna check <file>`；
   - `Vuna: Build Package`：在终端运行 `vuna build <pkg>`；
