@@ -14,11 +14,11 @@ export effect clock
 export clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
 clockDefault comp =
   handle comp {
-    ctl ClockNow c ->
+    ctl clockNow c ->
       let
         v = ioTimeUs
       in c v
-    ctl ClockSleepMicros us c ->
+    ctl clockSleepMicros us c ->
       let
         v = ioSleep us
       in c v

@@ -3513,8 +3513,8 @@ parseWithClauseBody fuel st nid =
         else ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
       _ => ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
 
--- | 子句头模式：操作名可以写小写（`ctl consolePrint s k ->`），解析时映射到
--- effect 生成的构造子名（首段大写）；大写构造子写法继续兼容。
+-- | 子句头模式：操作名必须写小写（`ctl consolePrint s k ->`），解析时映射到
+-- effect 生成的构造子名（首段大写）；旧的构造子名写法不再接受。
 startsLowerClauseName : String -> Bool
 startsLowerClauseName name =
   if strLength name == 0 then
@@ -3553,8 +3553,8 @@ parseClausePattern fuel st =
                       OkC (PCon (capitalizeClauseCtor name) args (detachedNodeRef (spanOf st st2)), st2)
                   )
             )
-        else parsePatternSingle fuel st
-      _ => parsePatternSingle fuel st
+        else ps0 st HandleClauseNeedsCtor
+      _ => ps0 st HandleClauseNeedsCtor
 
 -- | 子句的构造子模式 `Ctor p1 .. pn`。`ctl` 的续延 binder 是模式末尾的一个实参
 -- （与 `handle` 的子句同一写法）；`fun` / `final ctl` 的实参模式就是全部实参，
@@ -3670,8 +3670,8 @@ kForK _ _ = handleContBinderName
 -- 可带一条写在前面的 `return x -> e`：
 --   handler
 --     return x -> <expr>
---     fun C p1 .. pn -> <expr>
---     ctl D p1 .. pn k -> <expr>
+--     fun op p1 .. pn -> <expr>
+--     ctl op p1 .. pn k -> <expr>
 -- 编码（不新增 Expr 构造子）：`EApp (EVar "@vuna@handler") [ret, opH]`；`opH` 与 `handle`
 -- 的合成 op λ 同形，`ret` 缺省时是 `@vuna@handle@noret` 哨兵。Elab 把它重写成
 -- `\comp -> @vuna@handle [comp, ret, opH]`，其余全部复用 handle 路径。

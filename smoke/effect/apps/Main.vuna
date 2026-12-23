@@ -1,5 +1,4 @@
 import Base
-import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
 effect appConsole
@@ -14,7 +13,7 @@ prog =
 mockHandle : (() ->{appConsole} Int) -> Int
 mockHandle comp =
   runMain (handle comp {
-    fun Log s -> 7
+    fun log s -> 7
   })
 
 main : () ->{EffConsole.console} Int

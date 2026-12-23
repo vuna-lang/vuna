@@ -26,11 +26,11 @@ stdinReadResult r =
 export stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
 stdinDefault comp =
   handle comp {
-    ctl StdinReadLine c ->
+    ctl stdinReadLine c ->
       let
         r = ioReadLine
       in c (stdinReadResult r)
-    ctl StdinReadBytes k c ->
+    ctl stdinReadBytes k c ->
       let
         r = ioReadBytes (natToInt k)
       in c (stdinReadResult r)

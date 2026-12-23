@@ -143,85 +143,85 @@ fsHostMaybe r =
 export fsDefault : {a : Type} -> {r : Row} -> ( () ->{fs | r} a ) ->{FsErrorOp, io | r} a
 fsDefault comp =
   handle comp {
-    ctl FsReadFile p c ->
+    ctl fsReadFile p c ->
       let
         r = ioReadFile p
       in case fsHostStep "readFile ${p}" r of
           FsHostStepOk v => c v
           FsHostStepFail e => fsFail e
-    ctl FsReadFileRange p off len c ->
+    ctl fsReadFileRange p off len c ->
       let
         r = ioReadFileRange p off len
       in case fsHostStep "readFileRange ${p}" r of
           FsHostStepOk v => c v
           FsHostStepFail e => fsFail e
-    ctl FsWriteFile p s c ->
+    ctl fsWriteFile p s c ->
       let
         r = ioWriteFile p s
       in case fsHostStep "writeFile ${p}" r of
           FsHostStepOk _ => c (natFromInt (strLength s))
           FsHostStepFail e => fsFail e
-    ctl FsWriteFileAtomic p s c ->
+    ctl fsWriteFileAtomic p s c ->
       let
         r = ioWriteFileAtomic p s
       in case fsHostStep "writeFileAtomic ${p}" r of
           FsHostStepOk _ => c (strLength s)
           FsHostStepFail e => fsFail e
-    ctl FsReadDir p c ->
+    ctl fsReadDir p c ->
       let
         r = ioReadDir p
       in case fsHostStep "readDir ${p}" r of
           FsHostStepOk xs => c (sortEntries xs)
           FsHostStepFail e => fsFail e
-    ctl FsIsDirectory p c ->
+    ctl fsIsDirectory p c ->
       let
         r = ioIsDirectory p
       in case fsHostStep "isDirectory ${p}" r of
           FsHostStepOk b => c b
           FsHostStepFail e => fsFail e
-    ctl FsMakeDir p c ->
+    ctl fsMakeDir p c ->
       let
         r = ioMakeDir p
       in case fsHostStep "makeDir ${p}" r of
           FsHostStepOk _ => c 0
           FsHostStepFail e => fsFail e
-    ctl FsRemoveFile p c ->
+    ctl fsRemoveFile p c ->
       let
         r = ioRemoveFile p
       in case fsHostStep "removeFile ${p}" r of
           FsHostStepOk _ => c 0
           FsHostStepFail e => fsFail e
-    ctl FsFileExists p c ->
+    ctl fsFileExists p c ->
       let
         r = ioFileExists p
       in c r
-    ctl FsFileMtime p c ->
+    ctl fsFileMtime p c ->
       let
         r = ioFileMtime p
       in c (fsHostMaybe r)
-    ctl FsFileSize p c ->
+    ctl fsFileSize p c ->
       let
         r = ioFileSize p
       in c (fmap natFromInt (fsHostMaybe r))
-    ctl FsRemoveTree p c ->
+    ctl fsRemoveTree p c ->
       let
         r = ioRemoveTree p
       in case fsHostStep "removeTree ${p}" r of
           FsHostStepOk _ => c 0
           FsHostStepFail e => fsFail e
-    ctl FsRename src dst c ->
+    ctl fsRename src dst c ->
       let
         r = ioRename src dst
       in case fsHostStep "rename ${src} -> ${dst}" r of
           FsHostStepOk _ => c 0
           FsHostStepFail e => fsFail e
-    ctl FsSymlink target link c ->
+    ctl fsSymlink target link c ->
       let
         r = ioSymlink target link
       in case fsHostStep "symlink ${target} -> ${link}" r of
           FsHostStepOk _ => c 0
           FsHostStepFail e => fsFail e
-    ctl FsMakeDirExclusive p c ->
+    ctl fsMakeDirExclusive p c ->
       let
         r = ioMakeDirExclusive p
       in case r of

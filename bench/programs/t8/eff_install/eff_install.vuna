@@ -12,7 +12,7 @@ tick = p 1
 once : () ->{} Int
 once =
   handle tick {
-    fun P v -> v
+    fun p v -> v
   }
 
 loop : Nat -> (() ->{} Int)
