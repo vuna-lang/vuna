@@ -12,6 +12,7 @@ description: 管理 vuna 仓库的 GitHub PR。
 
 ## 前置
 
+- 副 worktree 的创建与拆除按 `vuna-opencode` 技能。
 - 改动只在副 worktree，`main` 只读；分支从 `origin/main` 切出，不在 `main` 上提交。
 - 工作区干净；分支相对 `origin/main` 有提交，历史线性，无 merge commit、`WIP`、`fixup!`、`squash!`。
 - 提交信息用 `type(scope): 中文描述`，一次提交只做一件事。
@@ -52,4 +53,4 @@ git push --force-with-lease
 ```
 
 - 全绿后由 `wait` 调用 `enqueuePullRequest` 入队；不手动 `gh pr merge` 绕过队列。
-- 合并后 `main` 执行 `git pull --ff-only`，拆除对应 worktree 与本地分支，不 cherry-pick。
+- 合并后按 `vuna-opencode` 技能清理 worktree 与本地分支，不 cherry-pick。
