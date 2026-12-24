@@ -6,11 +6,7 @@
 
 ## 0.1.0-alpha.38 之后
 
-- 完成标准效应声明迁移：console/clock/fs/env 声明迁入隐式 Prelude，零参操作切到 `() -> R` 写法（先修复 Unit 形参效应操作的 handler/direct lowering 运行时错位缺陷），删除 `Base.Effect.*` 旧公开默认/错误收口实现。移除条件：编译器隐藏运行时注入模块支持在 Prelude 模块内对效应声明可见（或注入到可被内部片段 import 的运行时模块），且 alpha.39 锚点已 pin。验收：源码标准效应声明位于 Prelude，零参 `() -> R` 与 handler 子句可用，入口标准效应 smoke 通过。
-
-## 0.1.0-alpha.36 之后
-
-- 删除 alpha.35 锚点兼容的 Base 公开实现面：`Base.Effect.Io` 过渡包装、`Base.Effect.*` 公开的 `*Default` / `runFsError` / `runProcessError` / `fsErrorDefault` / `processErrorDefault`、`Base.Effect.Kernel` 公开导出及 `EffSig` / `bracket` / `finally` / `discardLinFun` / `AbortOp`；把 `io` 收编为编译器内部效应标记并删除源码 `effect io`。移除条件：新编译器入口与契约已改用编译器注入的内部运行时实现（`Base.Effect.*.Vuna__*`）。验收：源码无上述公开引用与 `effect io` / `IoOp`，新编译器仍能检查与运行全仓，默认与 fs/process 失败路径 smoke 通过。
-- 删除编译器对源码 `export effect io` 的过渡兼容（io 标记展开、io 导出名改写、Loader 对 `DEffect io` 的导出表特判）。移除条件：Prelude 不再声明 `effect io`，由编译器内部注入 io 标记。验收：源码无 `effect io` / `IoOp`，新编译器仍能检查与运行全仓。
-- 删除编译器对旧标准效应声明路径的兼容回退（`LangItem.legacyContractSpec` 中 `Base.Effect.{Console,Clock,Env,Fs}` 标签路径，以及按旧 `Base.Effect.*` 模块解析默认实现目标的路径）。移除条件：源码标准效应声明已迁到最终归属模块（console/clock/fs/env 入 Prelude，process/stdin/tty 留 Base）且中转锚点已 pin。验收：源码无旧效应声明路径，编译器按效应声明所在模块动态解析默认实现，全仓 `elab` 与入口标准效应 smoke 通过。
-- 删除 Prelude 核心上移后的 Base 迁移桥：`Base.Data.Maybe` / `Maybe`、`Base.Data.Result`（含暂留的 `step`，待元组族迁入 Prelude 后一并上移）、`Base.Data.Nat`、`Base.Data.String`、`Base.Data.Int`、`Base.Data.Bool`、`Base.Data.Unit` 与 `Base.Class.{Eq,Ord,Monoid,Convert,Enumerate,Foldable,Hashable,Traversable}` 的重导出桥接模块。移除条件：元组族迁入 Prelude 且全仓 import 已切到公开 Prelude 模块。验收：源码无上述 Base 旧路径 import，`vuna elab .` 通过。
+- 删除 Base.Effect.* 旧公开实现面与过渡宿主：`Base.Effect.Io`、公开 `*Default` / `runFsError` / `runProcessError` / `fsErrorDefault` / `processErrorDefault`，以及 `Base.Effect.Kernel` 公开导出与 `EffSig` / `bracket` / `finally` / `discardLinFun` / `AbortOp`。移除条件：入口与标准效应默认实现完全由编译器内部运行时提供，源码标准效应声明迁入最终归属模块。验收：全仓无上述公开引用，标准效应与失败路径 smoke 通过。
+- 删除编译器对源码 `effect io` 的过渡兼容（io 标记展开、导出名改写与导出表特判）。移除条件：源码不再声明 `effect io`，由编译器内部注入标记。验收：源码无 `effect io` / `IoOp`，全仓 `vuna elab .` 通过。
+- 删除旧标准效应契约路径回退（`LangItem.legacyContractSpec` 的 `Base.Effect.{Console,Clock,Env,Fs}` 路径）。移除条件：console/clock/fs/env 声明位于隐式 Prelude，process/stdin/tty 位于 Base。验收：契约解析无旧路径，入口标准效应 smoke 通过。
+- 删除 Base → Prelude 重导出桥：`Base.Data.Maybe` / `Result` / `Nat` / `String` / `Int` / `Bool` / `Unit` 与 `Base.Class.{Eq,Ord,Monoid,Convert,Enumerate,Foldable,Hashable,Traversable}`。移除条件：元组族与 `Result.step` 迁入 Prelude，全仓 import 已切到公开 Prelude 模块。验收：源码无上述 Base 旧路径 import，`vuna elab .` 通过。
