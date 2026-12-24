@@ -2318,7 +2318,7 @@ arrowRowAfterArrowAhead : PState -> Bool
 arrowRowAfterArrowAhead st = arrowRowToksAhead st.toksOf
 
 -- 行效应行开头 lookahead：`{` 后在顶层分隔符前出现 `:` ⇒ 隐式 Pi binder `{x : T}`；
--- 否则是效应行（条目可以是 `console`、`state Int`、`EffLabel (StateOp Int)` 等任意表达式）。
+-- 否则是效应行（条目可以是 `console`、`state Int`、参数化效应名等任意表达式）。
 arrowRowToksAhead : List PTok -> Bool
 arrowRowToksAhead toks =
   case toks of

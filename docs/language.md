@@ -5,16 +5,16 @@
 - **效应显式化**：箭头行 `A ->{r} B` 是效应函数类型；空行 `{}` 与省略行都表示纯函数
   （`A -> B` ≡ `A ->{} B`，`() -> a` ≡ `() ->{} a`）。零参效应函数 `() ->{r} a` 与多参
   效应函数使用同一套箭头表示，调用/执行才发生效应。入口是 `main : () ->{r} a`；未处理的
-  非 `io` 效应是类型错误。`io` 是 Prelude 的原语效应，不可被 handler 消去，只在入口执行；
-  标准效应（`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty` 等）是普通
-  效应，各自带默认 handler 把效应转成 `{io}`，入口自动安装未处理的默认 handler；用户
-  handler 可先拦截，纯子句处理后的结果类型是 `() ->{} a`。普通用户面只有
-  `Base.Effect.*` 与 handler，io 原语不可见。
+  非标准效应是类型错误。`io` 是编译器内部原语效应标记，不可被 handler 消去，只在入口执行；
+  标准效应（`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty`）是普通效应，
+  入口自动安装编译器内部默认实现把剩余标准效应转成 `{io}`；用户 handler 可先拦截，纯子句
+  处理后的结果类型是 `() ->{} a`。普通用户面只有标准效应声明与 handler，io 原语与默认
+  实现不可见。
   `effect name(params)` 声明 effect 与操作（`fun` / `ctl` / `final ctl`）及 sender；
   效应行可直接写 effect 名（`{console}`、`{state Int}`）。handler `handle` / `handler`
   统一接受 `fun` / `ctl` / `final ctl` 子句头，子句直接写小写操作名
   （`ctl consolePrint s k -> ...`），并与声明 op kind 交叉校验；旧的构造子名子句头不再
-  接受，声明/使用 `effect` 也不需要导入 `Base.Effect.Kernel`。handler 的 `return` / op
+  接受，声明/使用 `effect` 不需要导入额外的效应内核模块。handler 的 `return` / op
   子句与续延共享残余效应行。效应续延是一次性的（one-shot），native 只保留
   direct 效应 lowering，无法静态证明的 handler 形状在编译期报错拒绝。实例 tag 与
   `mask @tag` 机制已删除。
