@@ -182,8 +182,11 @@ findOwnData name (d :: rest) =
         FamilyRecord _ => if dname == name then Just (dname, [dname]) else findOwnData name rest
     DClass tname _params _supers methods _sp =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
-    DEffect ename _params ops _sp =>
-      if effectFamilyName ename == name then
+    DEffect ename params ops _sp =>
+      -- BOOTSTRAP-TODO(0.1.0-alpha.36): 源码移除 `effect io` 后删除 io 导出表兼容。
+      if ename == "io" && length params == 0 && length ops == 0 then
+        if name == "io" then Just ("io", []) else findOwnData name rest
+      else if effectFamilyName ename == name then
         Just (effectFamilyName ename, map (\op => effectCtorName (effOpName op)) ops)
       else
         findOwnData name rest
@@ -310,8 +313,14 @@ ownTypeEntries all prefix (d :: rest) name =
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map classMethodName methods)))
       else
         ownTypeEntries all prefix rest name
-    DEffect ename _params ops _sp =>
-      if effectFamilyName ename == name then
+    DEffect ename params ops _sp =>
+      -- BOOTSTRAP-TODO(0.1.0-alpha.36): 同上，io 标记不再走 effect 导出表。
+      if ename == "io" && length params == 0 && length ops == 0 then
+        if name == "io" then
+          Just [ExportEntry { kind = "type", public = "io", target = mangle prefix "io", parent = "" }]
+        else
+          ownTypeEntries all prefix rest name
+      else if effectFamilyName ename == name then
         let
           family = effectFamilyName ename
           handlerName = effectHandlerName ename
@@ -750,8 +759,14 @@ effectAliasPairs : List Decl -> List (String, String)
 effectAliasPairs [] = []
 effectAliasPairs (d :: rest) =
   case d of
-    DEffect ename _params ops _ =>
-      if effectAliasCollides ename ops then effectAliasPairs rest else append [(ename, effectFamilyName ename)] (effectAliasPairs rest)
+    DEffect ename params ops _ =>
+      -- BOOTSTRAP-TODO(0.1.0-alpha.36): 同上，io 标记不生成效应别名导出。
+      if ename == "io" && length params == 0 && length ops == 0 then
+        effectAliasPairs rest
+      else if effectAliasCollides ename ops then
+        effectAliasPairs rest
+      else
+        append [(ename, effectFamilyName ename)] (effectAliasPairs rest)
     DFun n pats body _ =>
       case aliasFamilyHead body of
         Just fam => if endsWith "Op" fam then append [(n, fam)] (effectAliasPairs rest) else effectAliasPairs rest
