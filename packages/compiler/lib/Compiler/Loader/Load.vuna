@@ -787,7 +787,7 @@ implicitImports _roots _importerPkg currentName imports =
   in pure
     (OkC (if currentName == "Prelude" then
             [Import "Prelude.Io" False Nothing noNodeRef]
-          else if currentName == "Prelude.Io" || isPreludeInternalModule currentName || memName "Prelude" names then
+          else if currentName == "Prelude.Io" || currentName == "Prelude.Tuple" || isPreludeInternalModule currentName || memName "Prelude" names then
             []
           else
             [Import "Prelude" False Nothing noNodeRef]))

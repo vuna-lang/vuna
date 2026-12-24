@@ -27,7 +27,6 @@ import Test.Case
 import Test.Engine
 import Test.Expect
 import Test.Env
-import Test.Host
 import Test.Project
 import Test.Report
 import Test.Schedule
@@ -167,14 +166,6 @@ concatJobs (b :: rest) = append b (concatJobs rest)
 -- | 内部：job → 值。
 jobValueOf : Job a -> a
 jobValueOf j = j.jobValue
-
--- | 顺序执行（宿主解释器参数保留为兼容占位；宿主操作由 TestEnv 直接执行）。
-export runWith : {r : Row} -> ((i : Type) -> TestHostOp i ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} i) -> Env -> Driver ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (List CaseResult)
-runWith host env d = runWithOn (\_, _ => pure MkUnit) host env d
-
--- | 顺序执行并逐条回调（`done` 从 1 开始）。
-export runWithOn : {r : Row} -> (Int -> CaseResult ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} Unit) -> ((i : Type) -> TestHostOp i ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} i) -> Env -> Driver ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (List CaseResult)
-runWithOn sink host env d = runProjectWithOn sink d.driverOpts.driverEngine env (selectedOf d)
 
 -- | 标准效果行的执行（进程内顺序；进程级并行由 CLI 子进程 worker 承担）。
 export runIO : {r : Row} -> Env -> Driver ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (List CaseResult)

@@ -12,7 +12,6 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
-import Test.Host
 import Compiler.Common.Loc
 import Compiler.Tool.Build
 import Apps.Test.App.Pipeline.Action as Action
@@ -58,6 +57,6 @@ export withBuildLock : {a : Type} -> String -> (() ->{EffConsole.console, EffFs.
 withBuildLock = Lock.withBuildLock lockOps
 
 -- | 跑 `build.sh`，产物名固定为 `prog`（native 脚本按参数输出到当前目录）。
-export runBuild : VEnv.Env -> String -> String -> Int ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} ProcResult
+export runBuild : VEnv.Env -> String -> String -> Int ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} TEnv.ProcResult
 runBuild env tag dir secs =
   Action.runMerged env tag dir secs (VEnv.withBuildJobs env ["sh", "build.sh", "prog"])

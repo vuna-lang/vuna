@@ -40,8 +40,6 @@ import Test.Case as TCase
 import Test.Driver as TDriver
 import Test.Engine as TEngine
 import Test.Env as TEnv
-import Test.Host as THost
-import Test.RealHost as THostReal
 import Test.Expect as TExpect
 import Apps.Test.Inventory as TInventory
 import Test.Project as TProject
@@ -1039,7 +1037,7 @@ prepareFixture sctx sidecar caseTmp =
         _ = TEnv.hostEnsureDir "${caseTmp}/copy"
         copied =
           TEnv.hostRun
-            (THost.ProcRequest ["sh", "-c", fixtureCopyScript, "fixture", sctx.sctxRepo, relPath, src, root] caseTmp 0 False "${caseTmp}/copy" Nothing)
+            (TEnv.ProcRequest ["sh", "-c", fixtureCopyScript, "fixture", sctx.sctxRepo, relPath, src, root] caseTmp 0 False "${caseTmp}/copy" Nothing)
       in if copied.procExit == 0 then
           pure { sidecar | scPkgDir = work, scCwd = work, scCwdMode = "" }
         else
@@ -1940,7 +1938,7 @@ runTestProcess cache caseDir shared outDir timeout argv =
     errPath = "${outDir}/stderr"
     argvWithResults = withResultsEnv resultsPath argv
     _ = TEnv.hostWriteFile launcherPath launchScript
-    _ = TEnv.hostWriteFile helperPath THostReal.captureHelper
+    _ = TEnv.hostWriteFile helperPath TEnv.captureHelper
     child =
       spawnAsync
         (append ["sh", launcherPath, shared, markerPath, strFromInt timeout, outPath, errPath, "0", helperPath] argvWithResults)
@@ -1950,7 +1948,7 @@ runTestProcess cache caseDir shared outDir timeout argv =
     _ = closeAsync child
     out = readHostText outPath
     err = readHostText errPath
-    run = THost.ProcResult code out err (code == 124 || code == 137)
+    run = TEnv.ProcResult code out err (code == 124 || code == 137)
     _ =
       if cache.pcJson then
         pure MkUnit
@@ -2146,7 +2144,7 @@ reportInnerLine line =
     _ => pure MkUnit
 
 -- | 内部：把子进程输出写回 stdout/stderr。
-forward : THost.ProcResult ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit
+forward : TEnv.ProcResult ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit
 forward res =
   let
     _ = if res.procStdout == "" then MkUnit else TEnv.hostPrint res.procStdout
@@ -2154,7 +2152,7 @@ forward res =
   in MkUnit
 
 -- | 内部：失败详情里的合并输出。
-combined : THost.ProcResult -> String
+combined : TEnv.ProcResult -> String
 combined res =
   if res.procStdout == "" && res.procStderr == "" then
     ""
@@ -2188,8 +2186,8 @@ caseDirOf : TEnv.Env -> String -> String
 caseDirOf env id = "${env.envTmp}/case-${safeName id}"
 
 -- | 内部：进程请求。
-procReq : List String -> String -> Int -> String -> THost.ProcRequest
-procReq argv cwd secs outDir = THost.ProcRequest argv cwd secs False outDir Nothing
+procReq : List String -> String -> Int -> String -> TEnv.ProcRequest
+procReq argv cwd secs outDir = TEnv.ProcRequest argv cwd secs False outDir Nothing
 
 -- | 内部：路径安全化（`/` → `_`）。
 safeName : String -> String
