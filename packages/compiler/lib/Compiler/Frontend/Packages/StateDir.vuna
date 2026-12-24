@@ -9,6 +9,7 @@
 import Base
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
+import Prelude.Io
 import Compiler.Common.Check
 import Compiler.Common.EnvVar
 import Compiler.Common.Hash
@@ -67,23 +68,19 @@ pkgDirWritableEff pkgDir =
     let
       dir = pkgStateDirOf pkgDir ""
       probe = "${dir}/${pkgStateProbeName}"
-    in let
-      res : Result Bool
-      res =
-        runMain (\_ =>
-          runFsError (fsDefault (
-              let
-                _ = ensureDirAction (strLength probe + 2) dir
-                _ = writeFile probe ""
-                _ = removeFile probe
-              in True
-            ))
-        )
-    in (
-          case res of
-            Ok ok => ok
-            Err _ => False
-        )
+    in case ((@vuna@io@makeDir dir) ()) of
+         IoOk _ => pkgDirProbeWrite probe
+         IoExists => pkgDirProbeWrite probe
+         _ => pure False
+
+pkgDirProbeWrite : String ->{EffFs.fs} Bool
+pkgDirProbeWrite probe =
+  case ((@vuna@io@writeFile probe "") ()) of
+    IoOk _ =>
+      let
+        _ = ((@vuna@io@removeFile probe) ())
+      in pure True
+    _ => pure False
 
 -- | 解析当前包的状态目录（不创建）。
 export pkgStateDirAction : String ->{EffFs.fs, EffEnv.env} String
@@ -101,7 +98,7 @@ pkgStateDirAction pkgDir =
           writable = pkgDirWritableEff pkgDir
         in (pkgStateDirOfEnv pkgDir "" writable cacheRoot)
 
--- | 解析并确保状态目录存在；建不出来时让 `FsErrorOp` 直接冒泡（不静默丢弃缓存）。
+-- | 解析并确保状态目录存在；建不出来时由 fs 默认实现报错（不静默丢弃缓存）。
 export ensurePkgStateDirAction : String ->{EffFs.fs, EffEnv.env} String
 ensurePkgStateDirAction pkgDir =
   let
