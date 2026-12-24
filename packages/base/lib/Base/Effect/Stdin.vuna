@@ -11,7 +11,7 @@ import Base.Data.Nat
 import Base.Data.String
 
 export effect stdin
-  ctl readLine : () -> Maybe String
+  ctl readLine : Maybe String
   ctl readBytes : Nat -> Maybe String
 
 -- | 内部：结构化读取结果 → `Maybe String`。
@@ -26,7 +26,7 @@ stdinReadResult r =
 export stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
 stdinDefault comp =
   handle comp {
-    ctl readLine _ c ->
+    ctl readLine c ->
       let
         r = ioReadLine
       in c (stdinReadResult r)

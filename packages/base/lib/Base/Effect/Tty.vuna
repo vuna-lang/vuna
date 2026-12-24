@@ -9,13 +9,13 @@ import Base.Effect.Kernel
 import Base.Data.Bool
 
 export effect tty
-  ctl isTty : () -> Bool
+  ctl isTty : Bool
 
 -- | 默认 handler：把 `tty` 操作实现为 `io` 原语。
 export ttyDefault : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
 ttyDefault comp =
   handle comp {
-    ctl isTty _ c ->
+    ctl isTty c ->
       let
         v = ioIsTty
       in c v

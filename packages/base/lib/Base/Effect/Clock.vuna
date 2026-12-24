@@ -8,14 +8,14 @@ import Base.Effect.Io
 import Base.Effect.Kernel
 
 export effect clock
-  ctl now : () -> Int
+  ctl now : Int
   ctl sleepMicros : Int -> Int
 
 -- | 默认 handler：把 `clock` 操作实现为 `io` 原语。
 export clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
 clockDefault comp =
   handle comp {
-    ctl now _ c ->
+    ctl now c ->
       let
         v = ioTimeUs
       in c v
