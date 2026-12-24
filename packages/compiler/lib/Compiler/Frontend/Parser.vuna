@@ -1129,13 +1129,17 @@ parseClassExport st ds =
     )
 
 -- | `export effect <name>`：导出展开后的 op 族（类型 + 构造子 + sender）。导出的类型名是
--- `effect console` 生成的 `ConsoleOp`。
+-- `effect console` 生成的 `ConsoleOp`；io 是内部无 Op 族标记，直接导出 `io`。
 parseEffectExport : PState -> DeclStart -> Check (ParsedDecl, PState)
 parseEffectExport st ds =
   Compiler.Common.Check.step (parseEffect st ds) (
       \decl, st1 =>
         case decl of
-          DEffect name _params _ops _r => OkC (ParsedDecl Nothing (Just decl) (Just $ ESType (effectFamilyName name) EMAll $ declSpan decl) Nothing Nothing, st1)
+          DEffect name _params _ops _r =>
+            -- BOOTSTRAP-TODO(0.1.0-alpha.36): 源码移除 `export effect io` 后删除 io 导出名特判。
+            let
+              exportedName = if name == "io" then "io" else effectFamilyName name
+            in OkC (ParsedDecl Nothing (Just decl) (Just $ ESType exportedName EMAll $ declSpan decl) Nothing Nothing, st1)
           _ => icInternal "parseEffectExport: not an effect"
     )
 
