@@ -1,3 +1,0 @@
--- | 迁移桥：Eq 及 Bool 实例已上移到 Prelude。
--- BOOTSTRAP-TODO(0.1.0-alpha.37): 删除 Base.Class.* 桥接模块。
-import Prelude

@@ -4,10 +4,10 @@
 -- `Test.Engine` / `Test.Report`。
 
 import Base
-import Base.Data.Int
+import Prelude.Int
 import Base.Data.List
-import Base.Data.String
-import Base.Data.Unit
+import Prelude.String
+import Prelude.Unit
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

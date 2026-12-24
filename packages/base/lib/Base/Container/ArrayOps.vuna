@@ -5,12 +5,10 @@
 -- [Base.Container.Array] 里实现。
 
 import Prelude
-import Base.Data.Bool
-import Base.Data.Int
-import Base.Class.Eq
+import Prelude.Bool
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Nat
-import Base.Class.Ord
+import Prelude.Nat
 -- | 从 `List` 构造不可变数组（列表入口；另一个构造器是 `make`）。
 export fromList : List a -> Array a
 fromList xs = arrayFromList xs

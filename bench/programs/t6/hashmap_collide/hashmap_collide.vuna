@@ -3,10 +3,10 @@
 -- ops = 容器操作次数（insert N + lookup N + remove N/2，每次退化成桶内线性扫描）。
 
 import Base.Container.HashMap as HashMap
-import Base.Data.Int as Int
-import Base.Data.Maybe as Maybe
-import Base.Data.Nat as Nat
-import Base.Class.Hashable
+import Prelude.Int as Int
+import Prelude.Maybe as Maybe
+import Prelude.Nat as Nat
+import Prelude.Class.Hashable
 
 record Key where
   keyId : Int

@@ -5,9 +5,9 @@
 -- `LockOps` 注入。超时后降级为不持锁运行，避免崩溃残留的锁永久阻塞整轮。
 
 import Base
-import Base.Data.Bool
-import Base.Data.Int
-import Base.Data.Unit
+import Prelude.Bool
+import Prelude.Int
+import Prelude.Unit
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

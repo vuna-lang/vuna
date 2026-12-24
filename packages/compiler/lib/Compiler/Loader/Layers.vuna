@@ -21,10 +21,10 @@ import Compiler.Frontend.Packages.Pkg
 import Compiler.Loader.Modules
 import Base.Container.Queue as Queue
 import Base.Data.List as List
-import Base.Data.Maybe
-import Base.Data.Tuple
-import Base.Data.String as String
-import Base.Data.Unit
+import Prelude.Maybe
+import Prelude.Tuple
+import Prelude.String as String
+import Prelude.Unit
 
 isLayerPrefix : String -> String -> Bool
 isLayerPrefix prefix name = name == prefix || startsWith "${prefix}." name

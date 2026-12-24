@@ -6,7 +6,7 @@
 
 import Base
 import Base.Container.HashMap
-import Base.Class.Enumerate
+import Prelude.Class.Enumerate
 
 -- | 编译器识别的库级契约项。
 export data LangItem(..) : Type where

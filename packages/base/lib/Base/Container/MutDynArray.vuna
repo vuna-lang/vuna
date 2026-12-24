@@ -7,11 +7,10 @@
 import Prelude
 import Base.Effect.MutOp
 import Base.Container.Scope
-import Base.Data.Int
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Nat
-import Base.Class.Ord
-import Base.Data.Unit
+import Prelude.Nat
+import Prelude.Unit
 
 -- | 变长容器句柄：表示是隐藏的 `@vuna@MDynArray a`（`(Obj.t array * int) ref`）。
 export newtype MutDynArray a : Type where

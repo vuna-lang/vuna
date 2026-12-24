@@ -11,12 +11,12 @@
 -- Driver 不再做第二遍物化。
 
 import Base
-import Base.Data.Bool
-import Base.Data.Int
+import Prelude.Bool
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Maybe
-import Base.Data.String
-import Base.Data.Unit
+import Prelude.Maybe
+import Prelude.String
+import Prelude.Unit
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

@@ -3,7 +3,7 @@
 -- ops = 分配的 Array 槽位：每轮 8192 个。
 
 import Base.Container.Array as Array
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 step : Int -> Int -> Int
 step i acc =

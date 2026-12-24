@@ -1,9 +1,9 @@
 -- 库排序基准：Base.Data.List 的混合归并（有序探测 + 小表插入 + 归并）vs 手写 C 排序。
 -- 输入用尾递归构造，避免深栈。
 
-import Base.Data.Int as Int
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 -- 伪随机排列（7919 与 100003 互素），vuna 与 C 对照逐位一致。
 scramble : Int -> Int

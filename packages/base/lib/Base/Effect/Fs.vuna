@@ -1,15 +1,12 @@
 -- | 文件系统效应：声明位于隐藏 Prelude，本模块保留公开路径转发与持久游标 API。
 import Prelude
-import Base.Class.Eq
-import Base.Data.Maybe
-import Base.Data.Nat
-import Base.Class.Ord
-import Base.Data.Bool
+import Prelude.Maybe
+import Prelude.Nat
+import Prelude.Bool
 import Base.Data.List
-import Base.Data.Tuple
-import Base.Data.Tuple.Ops
-import Base.Data.String
-import Base.Data.Unit
+import Prelude.Tuple
+import Prelude.String
+import Prelude.Unit
 
 export import Prelude (fs, readFile, readFileRange, writeFile, writeFileAtomic, readDir, isDirectory, makeDir, removeFile, fileExists, fileMtime, fileSize, removeTree, rename, symlink, makeDirExclusive)
 

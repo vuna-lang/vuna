@@ -3,18 +3,15 @@
 -- `==` / `<=` 是 Eq / Ord 的方法名别名，base 模块不自动注入 Prelude，需要它们可见。
 
 export import Prelude (List(..))
-import Base.Data.Tuple
-import Base.Data.Tuple.Ops
-import Base.Data.Maybe
-import Base.Data.Nat
-import Base.Data.Bool
-import Base.Class.Foldable
-import Base.Class.Monoid
-import Base.Class.Traversable
-import Base.Class.Eq
-import Base.Class.Hashable
-import Base.Class.Ord
-import Base.Data.Int
+import Prelude.Tuple
+import Prelude.Maybe
+import Prelude.Nat
+import Prelude.Bool
+import Prelude.Class.Foldable
+import Prelude.Class.Monoid
+import Prelude.Class.Traversable
+import Prelude.Class.Hashable
+import Prelude.Int
 -- | 拼接两个列表：复制 `xs` 的全部 cons 单元、共享 `ys`（代价 O(xs 的长度)）。
 export append : List a -> List a -> List a
 append [] ys = ys
@@ -179,7 +176,7 @@ instance Applicative List where
   liftA2 f xs ys = concatMap (\a => map (\b => f a b) ys) xs
 
 -- 容器 `Show` 实例：元素逐个 `show`，拼接只用 `++` intrinsic（`strConcatMany` 会触发
--- split 自依赖）；`List` 不能 import `Base.Data.String`，故用反引号形式。
+-- split 自依赖）；`List` 不能 import `Prelude.String`，故用反引号形式。
 -- 逐元素相等；`[]` 只等于 `[]`。
 instance Eq a => Eq (List a) where
   (==) [] [] = True

@@ -33,8 +33,8 @@ import Base
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Base.Data.List as List
-import Base.Data.Nat as Nat
-import Base.Data.String as String
+import Prelude.Nat as Nat
+import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Frontend.Ast

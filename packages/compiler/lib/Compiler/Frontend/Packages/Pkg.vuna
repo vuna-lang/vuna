@@ -26,7 +26,7 @@ import Compiler.Frontend.Packages.Content
 import Compiler.Frontend.Packages.Roles
 import Compiler.Common.Store
 import Compiler.Common.VunaHome
-import Base.Data.Unit
+import Prelude.Unit
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Base.Container.MutRef

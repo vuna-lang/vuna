@@ -12,18 +12,15 @@
 import Prelude
 import Base.Container.ArrayOps
 import Base.Data.Bits
-import Base.Data.Bool
-import Base.Class.Eq
-import Base.Class.Foldable
-import Base.Class.Hashable
-import Base.Data.Int
+import Prelude.Bool
+import Prelude.Class.Foldable
+import Prelude.Class.Hashable
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Maybe
-import Base.Data.Nat
-import Base.Data.String
-import Base.Class.Ord
-import Base.Data.Tuple
-import Base.Data.Tuple.Ops
+import Prelude.Maybe
+import Prelude.Nat
+import Prelude.String
+import Prelude.Tuple
 -- | 内部：HAMT 节点（构造器不导出）。
 export data Hamt k v : Type where
   -- | 空节点。

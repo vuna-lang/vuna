@@ -1,6 +1,6 @@
 -- 效应基准：appConsole handler 的 answer 是动作（answer row），每轮额外发一个 Tick。
 
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 effect appConsole
   ctl log : String -> Nat

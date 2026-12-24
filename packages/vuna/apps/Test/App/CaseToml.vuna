@@ -3,11 +3,11 @@
 -- 解析只读 TOML 与目录路径，不执行；执行由 `Test.Runner` 的 sidecar case body 完成。
 
 import Base
-import Base.Data.Bool
-import Base.Data.Int
+import Prelude.Bool
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Maybe
-import Base.Data.String
+import Prelude.Maybe
+import Prelude.String
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Compiler.Frontend.Toml

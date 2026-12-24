@@ -6,7 +6,7 @@
 -- 所以比值里含 vuna 侧那 N 次零字节 write 的常数，W5 的前后对比不受影响）。
 
 import Base.Effect.Console as EffConsole
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 loop : Nat -> Int ->{EffConsole.console} Int
 loop 0 acc = pure acc

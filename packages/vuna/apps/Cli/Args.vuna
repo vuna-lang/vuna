@@ -8,8 +8,8 @@ import Base
 import Apps.Cli.Command
 import Apps.Cli.Suggest
 import Base.Data.List as List
-import Base.Data.String as String
-import Base.Data.Bool as Bool
+import Prelude.String as String
+import Prelude.Bool as Bool
 
 -- | 解析结果：开关名集合、取值 flag 的 `(name, value)`、按用户顺序的位置参数。
 export record Parsed(..) where

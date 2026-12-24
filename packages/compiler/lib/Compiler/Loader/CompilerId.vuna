@@ -18,12 +18,12 @@
 -- 产物字节不进身份。
 
 import Base
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Loader.ContentAddress
 import Compiler.Common.Hash
 import Compiler.Common.Loc

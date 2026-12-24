@@ -14,11 +14,11 @@
 -- 是「编码确实无损且规范」的判据（span 已被有意丢弃，所以比较两边编码而不是原值）。
 
 import Base
-import Base.Class.Enumerate
-import Base.Data.Bool as Bool
+import Prelude.Class.Enumerate
+import Prelude.Bool as Bool
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Common.Encoding
 import Compiler.Core.Term
 import Compiler.Common.Loc

@@ -5,7 +5,7 @@ import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
 import Compiler.Common.CompilerObs
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
@@ -894,7 +894,7 @@ checkCondBoolFuel fuel globals ctx ec c sp =
 -- 族约定：op 族 `M.XxxOp : <params…> -> Type -> Type`（最后一个是结果索引）；标签 =
 -- `EffLabel (<M.Xxx> <params…>)`（按 kind 的显式参数个数 k 补洞）；key = op 族规范名。
 -- 用户面只通过 `effect` 生成的 sender 发起操作；带 tag 实例的 sender 调用由 Elab
--- 直接降级到 `Base.Effect.Kernel.performEffectTagged`。
+-- 直接降级到 `Prelude.Vuna__performEffect`。
 data PerfFamily : Type where
   PerfFamily : String -> String -> String -> PerfFamily
 
@@ -5012,7 +5012,7 @@ rowEffectLabels fuel ec row =
           Nothing
       _ => Nothing
 
--- | 标签列表拼成逗号分隔（不引入 Base.Data.String 依赖）。
+-- | 标签列表拼成逗号分隔（不引入 Prelude.String 依赖）。
 export joinEffectLabels : List String -> String
 joinEffectLabels [] = ""
 joinEffectLabels (x :: rest) =

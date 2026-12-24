@@ -14,11 +14,11 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Base.Data.Bool as Bool
-import Base.Data.Int as Int
+import Prelude.Bool as Bool
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
 import Compiler.Ir.PassTable as PassTable

@@ -5,8 +5,8 @@
 
 import Base
 import Base.Data.List as List
-import Base.Data.String as String
-import Base.Data.Bool as Bool
+import Prelude.String as String
+import Prelude.Bool as Bool
 
 -- | 在候选里找与输入最近的一个；没有就 `Nothing`（空输入与单字符输入不建议）。
 export suggestOne : List String -> String -> Maybe String

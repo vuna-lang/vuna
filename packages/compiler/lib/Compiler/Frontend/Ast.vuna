@@ -20,7 +20,7 @@ export record NodeRef where
 export noNodeRef : NodeRef
 noNodeRef = NodeRef (0 - 1) spanEmpty
 
--- | 保留区间、丢掉身份（接口解码与宏展开的过渡路径）。
+-- | 保留区间、丢掉身份（接口解码与宏展开路径）。
 export detachedNodeRef : Span -> NodeRef
 detachedNodeRef sp = NodeRef (0 - 1) sp
 

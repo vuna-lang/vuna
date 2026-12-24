@@ -18,7 +18,7 @@
 import Base
 import Compiler.Common.Check
 import Base.Data.List as List
-import Base.Data.String as String
+import Prelude.String as String
 import Base.Effect.Fs as EffFs
 
 -- | 一条已解析的规则。

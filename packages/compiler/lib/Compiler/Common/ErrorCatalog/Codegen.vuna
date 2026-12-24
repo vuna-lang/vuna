@@ -7,9 +7,9 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.CatalogSupport
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 import Base.Data.Vec as Vec
-import Base.Class.Enumerate
+import Prelude.Class.Enumerate
 -- ---------------------------------------------------------------
 -- CG_：codegen / 驱动诊断（Codegen / Driver；无位置）
 -- ---------------------------------------------------------------

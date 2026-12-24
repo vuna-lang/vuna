@@ -6,8 +6,8 @@
 import Base
 import Apps.Cli.Command
 import Base.Data.List as List
-import Base.Data.String as String
-import Base.Data.Bool as Bool
+import Prelude.String as String
+import Prelude.Bool as Bool
 
 -- | 总览帮助（`vuna help` / `vuna --help` / 无参数）。
 --

@@ -1,3 +1,0 @@
--- | 迁移桥：Nat 数据族、实例与辅助函数已上移到 Prelude。
--- BOOTSTRAP-TODO(0.1.0-alpha.37): 源码 import 全部迁移到公开 Prelude 模块后删除本桥接模块。
-export import Prelude (Nat(..), plus, minus, mult, toInt, fromIntClamp, fromIntMaybe, pred, isZero, finWeaken, finLast, finFromNat, finFromInt)

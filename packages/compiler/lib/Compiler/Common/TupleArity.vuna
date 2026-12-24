@@ -48,21 +48,16 @@ tupleArityOfInt _ = Nothing
 export maxTupleArity : Int
 maxTupleArity = 8
 
--- | arity 对应的元组族全名。元组是库声明（`Base.Data.Tuple.TupleN` 的 record），
+-- | arity 对应的元组族全名。元组是库声明（`Prelude.Tuple.TupleN` 的 record），
 --   族名同时是构造子的 canonical 名；解析期与 IR 都按这个全名识别。
 --   元组糖（表达式 / 类型 / 模式）归一成这个限定名再解析，所以用户自定义的同名
 --   `TupleN` 不会捕获糖。
 export tupleFamilyName : TupleArity -> String
 tupleFamilyName a = "Prelude.Tuple.Tuple${strFromInt (tupleArityInt a)}"
 
--- | 旧锚点兼容：元组族仍在 `Base.Data.Tuple`（迁移完成后删除）。
--- BOOTSTRAP-TODO(0.1.0-alpha.37): 元组迁入 Prelude 后删除 Base 路径候选。
-export legacyTupleFamilyName : TupleArity -> String
-legacyTupleFamilyName a = "Base.Data.Tuple.Tuple${strFromInt (tupleArityInt a)}"
-
--- | 元组族的候选 canonical 名（新路径在前）。
+-- | 元组族的候选 canonical 名。
 export tupleFamilyCandidates : TupleArity -> List String
-tupleFamilyCandidates a = [tupleFamilyName a, legacyTupleFamilyName a]
+tupleFamilyCandidates a = [tupleFamilyName a]
 
 -- | 元组构造子的源码短名（`Tuple2` …），只用于展示 / 显式写出时按普通名字解析；
 --   糖不走短名（见 `tupleFamilyName`）。
@@ -76,4 +71,4 @@ tupleArityOfFamily name = tupleArityOfFamilyGo tupleArities name
 tupleArityOfFamilyGo : List TupleArity -> String -> Maybe TupleArity
 tupleArityOfFamilyGo [] _ = Nothing
 tupleArityOfFamilyGo (a :: rest) name =
-  if tupleFamilyName a == name || legacyTupleFamilyName a == name then Just a else tupleArityOfFamilyGo rest name
+  if tupleFamilyName a == name then Just a else tupleArityOfFamilyGo rest name

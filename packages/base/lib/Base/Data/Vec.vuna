@@ -1,11 +1,9 @@
 
 export import Prelude (Vec(..), vecToList)
-import Base.Data.Int
-import Base.Data.String
-import Base.Data.Maybe
-import Base.Class.Ord
-import Base.Class.Foldable
-import Base.Class.Eq
+import Prelude.Int
+import Prelude.String
+import Prelude.Maybe
+import Prelude.Class.Foldable
 import Base.Container.Array as Array
 
 -- | 取首元素（长度非零由类型保证）。

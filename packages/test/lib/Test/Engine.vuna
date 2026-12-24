@@ -6,14 +6,14 @@
 -- 结果按输入顺序返回，失败在结果里聚合。
 
 import Base
-import Base.Data.Bool
-import Base.Data.Int
+import Prelude.Bool
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Maybe
-import Base.Data.Nat
-import Base.Data.Result
-import Base.Data.String
-import Base.Data.Unit
+import Prelude.Maybe
+import Prelude.Nat
+import Prelude.Result
+import Prelude.String
+import Prelude.Unit
 import Base.Container.MutRef as MutRef
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

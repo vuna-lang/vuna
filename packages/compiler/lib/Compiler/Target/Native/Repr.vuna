@@ -11,11 +11,11 @@
 -- 也不参与 codegen 决策以外的分析。
 
 import Base
-import Base.Data.Bool as Bool
-import Base.Data.Int as Int
+import Prelude.Bool as Bool
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Ir.Model
 import Compiler.Ir.Kinds as Kinds
 import Compiler.Ir.Repr as IrRepr

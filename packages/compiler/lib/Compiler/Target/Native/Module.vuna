@@ -19,11 +19,11 @@
 -- 边界：只 import Base、`Compiler.Common`、`Compiler.Ir` 与 `Native.*`。
 
 import Base
-import Base.Data.Bool as Bool
-import Base.Data.Int as Int
+import Prelude.Bool as Bool
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Base.Container.HashMap as HashMap
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs as Obs

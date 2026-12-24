@@ -10,9 +10,9 @@
 -- 边界：只 import Base 与 `Ir.*` + `Native.Runtime`（与 `Native` 层约束一致）。
 
 import Base
-import Base.Data.Int as Int
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.String as String
+import Prelude.String as String
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.RuntimeContract

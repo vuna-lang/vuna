@@ -6,8 +6,8 @@
 
 import Base
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Compiler.Common.Version

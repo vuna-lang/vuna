@@ -1,8 +1,8 @@
 -- 十进制往返：strFromInt 生成、parseInt / parseNat 解析、再格式化；累加解析值之和与长度。
 
-import Base.Data.Nat as Nat
-import Base.Data.String
-import Base.Data.Maybe
+import Prelude.Nat as Nat
+import Prelude.String
+import Prelude.Maybe
 
 -- 单个值的往返；拆出循环体，让 loop 保持直接尾调用（栈只占常量帧）。
 step : Int -> Int

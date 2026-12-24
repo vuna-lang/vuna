@@ -619,11 +619,11 @@ spineOf t = (t, [])
 appendLastTerm : List Term -> Term -> List Term
 appendLastTerm xs x = append xs [x]
 
--- | `Base.Data.Nat.Zero` 的构造子全名（REPL 把 Nat 值渲染成十进制时识别它）。
+-- | `Prelude.Nat.Zero` 的构造子全名（REPL 把 Nat 值渲染成十进制时识别它）。
 replNatZeroName : LangNames -> String
 replNatZeroName ln = natZeroCtor ln
 
--- | `Base.Data.Nat.Succ` 的构造子全名（REPL 沿 Succ 链把 Nat 值渲染成十进制）。
+-- | `Prelude.Nat.Succ` 的构造子全名（REPL 沿 Succ 链把 Nat 值渲染成十进制）。
 replNatSuccName : LangNames -> String
 replNatSuccName ln = natSuccCtor ln
 
@@ -799,11 +799,11 @@ isReplTupleCtor c =
     Just _ => True
     Nothing => False
 
--- | `Base.Data.Maybe.Just` 的构造子全名（REPL 显示 `Just 1` 用）。
+-- | `Prelude.Maybe.Just` 的构造子全名（REPL 显示 `Just 1` 用）。
 replJustName : LangNames -> String
 replJustName ln = langItemValue ln LiMaybeJustCtor
 
--- | `Base.Data.Maybe.Nothing` 的构造子全名（REPL 显示 `Nothing` 用）。
+-- | `Prelude.Maybe.Nothing` 的构造子全名（REPL 显示 `Nothing` 用）。
 replNothingName : LangNames -> String
 replNothingName ln = langItemValue ln LiMaybeNothingCtor
 
@@ -955,7 +955,7 @@ elabProgramCoreWithAux recover startEc startGlobals decls =
                                     datas1 = append datas classDatas
                                     -- 接口摘要路径：起始 Ec 已带依赖包的类表；实例头/体必须看**全部**类，
                                     -- 不能只看本包 `elabClasses` 新声明的那些（否则 `deriving (Eq)` 解析出的
-                                    -- `Base.Class.Eq.Eq` 找不到）。全量路径下两者相同。
+                                    -- `Prelude.Internal.Class.Eq` 找不到）。全量路径下两者相同。
                                     classesAll = ecClasses ec1
                                     _ = log! "info" "classes-done"
                                   in Compiler.Common.Check.bind (obsCheck "vuna.elab.instheads" (\_ => checkInstanceHeads (map (\d => (d, declSpan d)) decls) (collectInstDecls decls []) classesAll globals1 ec1)) (

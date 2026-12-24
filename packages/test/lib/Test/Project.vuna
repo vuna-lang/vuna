@@ -2,7 +2,7 @@
 
 import Base
 import Base.Data.List
-import Base.Data.String
+import Prelude.String
 import Test.Case
 
 -- | 一个测试项目。

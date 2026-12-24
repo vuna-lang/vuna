@@ -19,10 +19,10 @@
 -- 边界：只 import Base 与 `Native.Model`。
 
 import Base
-import Base.Data.Bool as Bool
-import Base.Data.Int as Int
+import Prelude.Bool as Bool
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.String as String
+import Prelude.String as String
 import Compiler.Target.Native.Model
 import Compiler.Target.Native.Pal
 

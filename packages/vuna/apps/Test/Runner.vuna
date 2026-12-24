@@ -26,11 +26,11 @@ import Apps.Test.App.Discovery as Discovery
 import Test.Exec as TExec
 import Test.Observe as TObserve
 import Test.Stage as TStage
-import Base.Data.Int
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Maybe
-import Base.Data.String as String
-import Base.Data.Unit
+import Prelude.Maybe
+import Prelude.String as String
+import Prelude.Unit
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv
