@@ -1917,8 +1917,7 @@ parseClass st ds =
           )
     )
 
--- | effect 声明：`effect <name> [params]` + 缩进操作块（`fun` / `ctl` / `val` /
--- `final ctl`）。
+-- | effect 声明：`effect <name> [params]` + 缩进操作块（`fun` / `ctl` / `final ctl`）。
 parseEffect : PState -> DeclStart -> Check (Decl, PState)
 parseEffect st ds =
   Compiler.Common.Check.bind
@@ -2007,8 +2006,6 @@ parseEffectOpBody st nid =
         Compiler.Common.Check.step (expectIdent st) (\_, st1 => parseEffectOpName EffOpFun st1 nid)
       else if atIdentName st "ctl" then
         Compiler.Common.Check.step (expectIdent st) (\_, st1 => parseEffectOpName EffOpCtl st1 nid)
-      else if atIdentName st "val" then
-        Compiler.Common.Check.step (expectIdent st) (\_, st1 => parseEffectOpName EffOpVal st1 nid)
       else if atIdentName st "final" then
         Compiler.Common.Check.step (expectIdent st) (
             \_, st1 =>
@@ -2017,8 +2014,8 @@ parseEffectOpBody st nid =
               else ps1 st1 (ExpectedToken "ctl") "ctl"
           )
       else
-        ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
-    _ => ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
+        ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
+    _ => ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
 
 -- | 操作名（标识符或括号运算符）与 `: 类型`。
 parseEffectOpName : EffectOpKind -> PState -> Int -> Check (EffOp, PState)
@@ -3163,7 +3160,7 @@ parseAltBody fuel st =
 --   * opH = `ELam [i, o, k] (ECase (EVar o) alts)`：alt pattern 只含构造子实参（续延 binder
 --     是 λ 的第三个参数，第二个是结果索引 binder）；op 族、实例名、效应签名全部由 Elab 从 clause 构造子推导。
 -- | 一个 `handle` op 子句：种类、构造子名、实参模式、子句 span、续延 binder 名、子句体。
--- 子句体保留用户写出的表达式；种类标记与 `fun`/`val` 的隐式 `k` 包装在合成 op λ 时再做，
+-- 子句体保留用户写出的表达式；种类标记与 `fun` 的隐式 `k` 包装在合成 op λ 时再做，
 -- 以便精化器按声明 op kind 校验。
 data HandleOp : Type where
   HandleOp : WithClauseKind -> String -> List Pat -> NodeRef -> NodeRef -> String -> Expr -> HandleOp
@@ -3278,7 +3275,7 @@ parseHandleRetClause fuel st =
       st
       (\st0 => Compiler.Common.Check.step (expectIdent st0) (\_kw, st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\x, st2 => Compiler.Common.Check.bind (expectSym st2 "->") (\st3 => Compiler.Common.Check.step (parseExpr (fuel - 1) st3) (\body, st4 => OkC ((x, body, NodeRef st0.openNodeId (spanOf st0 st4)), st4))))))
 
--- | 解析一个 op 子句头：既接受统一子句头 `fun` / `val` / `ctl` / `final ctl`，
+-- | 解析一个 op 子句头：既接受统一子句头 `fun` / `ctl` / `final ctl`，
 -- 也接受显式续延的低层形式 `C p1 .. pn k -> body`（按 `ctl` 处理）。
 parseHandleOpClause : Int -> PState -> Check (HandleOp, PState)
 parseHandleOpClause fuel st =
@@ -3327,7 +3324,7 @@ parseHandleOpClauseBody fuel st nid =
             )
       )
 
--- | 统一子句头：`fun` / `val` / `ctl` / `final ctl`。
+-- | 统一子句头：`fun` / `ctl` / `final ctl`。
 parseClauseKind : PState -> Check (WithClauseKind, PState)
 parseClauseKind st =
   case peekTok st of
@@ -3336,8 +3333,6 @@ parseClauseKind st =
         Compiler.Common.Check.step (expectIdent st) (\_, st1 => OkC (WithClauseFun, st1))
       else if atIdentName st "ctl" then
         Compiler.Common.Check.step (expectIdent st) (\_, st1 => OkC (WithClauseCtl, st1))
-      else if atIdentName st "val" then
-        Compiler.Common.Check.step (expectIdent st) (\_, st1 => OkC (WithClauseVal, st1))
       else if atIdentName st "final" then
         Compiler.Common.Check.step (expectIdent st) (
             \_, st1 =>
@@ -3345,10 +3340,10 @@ parseClauseKind st =
                 Compiler.Common.Check.step (expectIdent st1) (\_, st2 => OkC (WithClauseFinalCtl, st2))
               else ps1 st1 (ExpectedToken "ctl") "ctl"
           )
-      else ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
-    _ => ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
+      else ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
+    _ => ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
 
--- | 统一子句头后的模式拆解：`ctl` 取末尾续延 binder；`val` 必须零实参；
+-- | 统一子句头后的模式拆解：`ctl` 取末尾续延 binder；
 -- `fun` / `final ctl` 的实参模式就是全部实参。
 parseHandleKindTail : Int -> WithClauseKind -> PState -> PState -> Int -> String -> List Pat -> NodeRef -> Check (HandleOp, PState)
 parseHandleKindTail fuel kind stStart st nid cname args psp =
@@ -3358,9 +3353,6 @@ parseHandleKindTail fuel kind stStart st nid cname args psp =
     case kind of
       WithClauseFun => handleOpTail fuel stStart st WithClauseFun cname args psp nid ""
       WithClauseFinalCtl => handleOpTail fuel stStart st WithClauseFinalCtl cname args psp nid ""
-      WithClauseVal =>
-        if length args == 0 then handleOpTail fuel stStart st WithClauseVal cname args psp nid ""
-        else ps0 st HandleClauseNeedsCtor
       WithClauseCtl =>
         case reverse args of
           [] => ps0 st ExpectedIdentifier
@@ -3402,12 +3394,11 @@ handleOpsContinuationNameGo (op :: rest) seen =
           else psErrAt (nodeRefSpan ref) (HandleContinuationNameMismatch k0 k) [k0, k]
     HandleOp _ _ _ _ _ _ _ => handleOpsContinuationNameGo rest seen
 
--- | 子句种类标记：包在子句体上供精化器做声明 kind 交叉校验；`fun`/`val` 的尾恢复
+-- | 子句种类标记：包在子句体上供精化器做声明 kind 交叉校验；`fun` 的尾恢复
 -- 由合成 op λ 的公共续延 `k` 完成。
 clauseKindText : WithClauseKind -> String
 clauseKindText WithClauseFun = "fun"
 clauseKindText WithClauseCtl = "ctl"
-clauseKindText WithClauseVal = "val"
 clauseKindText WithClauseFinalCtl = "finalctl"
 
 markClauseBody : WithClauseKind -> Expr -> NodeRef -> Expr
@@ -3422,7 +3413,6 @@ handleOpAlt kname (HandleOp kind cname pats psp hopRef _ body) =
     finalBody =
       case kind of
         WithClauseFun => EApp (EVar kname hopRef) [marked] hopRef
-        WithClauseVal => EApp (EVar kname hopRef) [marked] hopRef
         WithClauseCtl => marked
         WithClauseFinalCtl => marked
   in Alt (PCon cname pats psp) finalBody hopRef
@@ -3453,11 +3443,10 @@ handleExpr comp (HandleBlock retOpt ops) sp =
 -- ---------------------------------------------------------------
 -- handler 子句（`handle` / `handler` 共用）
 -- ---------------------------------------------------------------
--- 子句恢复种类：`fun` / `ctl` / `val` / `final ctl`。
+-- 子句恢复种类：`fun` / `ctl` / `final ctl`。
 data WithClauseKind : Type where
   WithClauseFun : WithClauseKind
   WithClauseCtl : WithClauseKind
-  WithClauseVal : WithClauseKind
   WithClauseFinalCtl : WithClauseKind
 
 -- | 一个 handler 子句：种类、构造子、实参模式、模式 span、子句节点、续延名、子句体。
@@ -3472,10 +3461,10 @@ withClauseAfterWith st =
       case peekPos st of
         Pos line _ _ _ => line == lastLine
 
--- | 子句头是否是 `fun` / `ctl` / `val` / `final ctl`（软关键字，只在子句头识别）。
+-- | 子句头是否是 `fun` / `ctl` / `final ctl`（软关键字，只在子句头识别）。
 atWithClauseHead : PState -> Bool
 atWithClauseHead st =
-  atIdentName st "fun" || atIdentName st "ctl" || atIdentName st "val" || atIdentName st "final"
+  atIdentName st "fun" || atIdentName st "ctl" || atIdentName st "final"
 
 -- | 一个子句（`alt` 节点承载注释挂载点）。
 parseWithClause : Int -> PState -> Check (WithClause, PState)
@@ -3505,8 +3494,6 @@ parseWithClauseBody fuel st nid =
           Compiler.Common.Check.step (expectIdent st) (\_, st1 => parseWithClausePat fuel WithClauseFun st1 nid)
         else if atIdentName st "ctl" then
           Compiler.Common.Check.step (expectIdent st) (\_, st1 => parseWithClausePat fuel WithClauseCtl st1 nid)
-        else if atIdentName st "val" then
-          Compiler.Common.Check.step (expectIdent st) (\_, st1 => parseWithClausePat fuel WithClauseVal st1 nid)
         else if atIdentName st "final" then
           Compiler.Common.Check.step (expectIdent st) (
               \_, st1 =>
@@ -3514,8 +3501,8 @@ parseWithClauseBody fuel st nid =
                   Compiler.Common.Check.step (expectIdent st1) (\_, st2 => parseWithClausePat fuel WithClauseFinalCtl st2 nid)
                 else ps1 st1 (ExpectedToken "ctl") "ctl"
             )
-        else ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
-      _ => ps1 st (ExpectedToken "fun, ctl, val or final ctl") "fun, ctl, val or final ctl"
+        else ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
+      _ => ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
 
 -- | 子句头模式：操作名必须写小写（`ctl consolePrint s k ->`），解析时映射到
 -- effect 生成的构造子名（首段大写）；旧的构造子名写法不再接受。
@@ -3561,8 +3548,7 @@ parseClausePattern fuel st =
       _ => ps0 st HandleClauseNeedsCtor
 
 -- | 子句的构造子模式 `Ctor p1 .. pn`。`ctl` 的续延 binder 是模式末尾的一个实参
--- （与 `handle` 的子句同一写法）；`fun` / `final ctl` 的实参模式就是全部实参，
--- `val` 为零实参。
+-- （与 `handle` 的子句同一写法）；`fun` / `final ctl` 的实参模式就是全部实参。
 parseWithClausePat : Int -> WithClauseKind -> PState -> Int -> Check (WithClause, PState)
 parseWithClausePat fuel kind st nid =
   if fuel <= 0 then
@@ -3580,16 +3566,6 @@ parseWithClauseAfterPat fuel WithClauseFun st pat st1 nid =
   else
     case pat of
       PCon cname args psp => Compiler.Common.Check.bind (expectSym st1 "->") (\st2 => parseWithClauseBodyExpr (fuel - 1) WithClauseFun cname args psp st st2 nid "")
-      _ => ps0 st HandleClauseNeedsCtor
-parseWithClauseAfterPat fuel WithClauseVal st pat st1 nid =
-  if fuel <= 0 then
-    icFuel "parser"
-  else
-    case pat of
-      PCon cname args psp =>
-        if length args == 0 then
-          Compiler.Common.Check.bind (expectSym st1 "->") (\st2 => parseWithClauseBodyExpr (fuel - 1) WithClauseVal cname args psp st st2 nid "")
-        else ps0 st HandleClauseNeedsCtor
       _ => ps0 st HandleClauseNeedsCtor
 parseWithClauseAfterPat fuel WithClauseFinalCtl st pat st1 nid =
   if fuel <= 0 then
@@ -3644,8 +3620,6 @@ withContinuationNameGo : List WithClause -> Maybe (String, NodeRef) -> Check Str
 withContinuationNameGo [] Nothing = OkC handleContBinderName
 withContinuationNameGo [] (Just (k, _)) = OkC k
 withContinuationNameGo ((WithClause WithClauseFun _ _ _ _ _ _) :: rest) seen =
-  withContinuationNameGo rest seen
-withContinuationNameGo ((WithClause WithClauseVal _ _ _ _ _ _) :: rest) seen =
   withContinuationNameGo rest seen
 withContinuationNameGo ((WithClause WithClauseFinalCtl _ _ _ _ _ _) :: rest) seen =
   withContinuationNameGo rest seen

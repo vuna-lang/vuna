@@ -119,7 +119,6 @@ effectOpKindTag op =
   case effOpKind op of
     EffOpFun => "f"
     EffOpCtl => "c"
-    EffOpVal => "v"
     EffOpFinalCtl => "x"
 
 -- | handler 记录的最后类型参数：handler 结果类型 `b`（避开 effect 已用的参数名）。
@@ -135,13 +134,9 @@ handlerResultParam params =
     "b3"
 
 -- | 一个 op 对应的 handler 记录字段：`<args> -> (<结果类型> -> b) -> b`。
--- | 操作参数的箭头链：`val` 是零参值操作，整个声明类型都是结果类型；
--- 其余种类把前导箭头拆成参数与结果。
+-- | 操作参数的箭头链：前导箭头拆成参数与结果。
 opArgsResult : EffOp -> (List Expr, Expr)
-opArgsResult op =
-  case effOpKind op of
-    EffOpVal => ([], effOpType op)
-    _ => splitArrows (effOpType op)
+opArgsResult op = splitArrows (effOpType op)
 
 handlerField : String -> String -> EffOp -> FieldDecl
 handlerField family resultParam op =
@@ -154,7 +149,6 @@ handlerField family resultParam op =
     ty =
       case effOpKind op of
         EffOpFun => foldArrows args res r
-        EffOpVal => res
         EffOpCtl =>
           let
             cont = mkArrow res b r
