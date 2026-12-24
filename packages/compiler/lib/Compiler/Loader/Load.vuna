@@ -1394,10 +1394,10 @@ Vuna__sigFn f = Vuna__MkSig f
 Vuna__sigOf : (0 sig : Vuna__EffSig) -> Type -> Type
 Vuna__sigOf (Vuna__MkSig f) = f
 
-Vuna__performEffect : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> (o : Vuna__sigOf sig i) ->{ | EffLabel (Vuna__sigOf sig) :: r} i
+Vuna__performEffect : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> (o : Vuna__sigOf sig i) ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} i
 Vuna__performEffect key keyId sig o = prim_effectPerformId key keyId o
 
-Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
+Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
 Vuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
 """
 
