@@ -214,10 +214,10 @@ errnoEio = 5
 export errnoEnospc : Int
 errnoEnospc = 28
 
--- | errno → 宿主状态码（`dtp_hostCode` 的口径：ENOENT=1、EACCES/EPERM=2、ENOSPC=3、
+-- | errno → io 状态码（`dtp_ioCode` 的口径：ENOENT=1、EACCES/EPERM=2、ENOSPC=3、
 --   ENOTDIR=4、EISDIR=5、EEXIST=6，其它=9）。顺序即 `fs_fail` 的比较链顺序。
-export hostCodeOfErrno : List (Int, Int)
-hostCodeOfErrno =
+export ioCodeOfErrno : List (Int, Int)
+ioCodeOfErrno =
   [
     (errnoEnoent, 1),
     (errnoEperm, 2),
@@ -228,11 +228,11 @@ hostCodeOfErrno =
     (errnoEexist, 6)
   ]
 
-export hostCodeOther : Int
-hostCodeOther = 9
+export ioCodeOther : Int
+ioCodeOther = 9
 
 -- | 子进程表满（装了总超时又并发 fork 出 `childSlots` 个以上子进程）：超时机制跟踪不到
 --   的子进程会让总超时静默失效，所以调用点收掉这个子进程并报启动失败。7 = net 超时、
 --   8 = net 句柄无效，这里取 10。
-export hostCodeTooMany : Int
-hostCodeTooMany = 10
+export ioCodeTooMany : Int
+ioCodeTooMany = 10

@@ -1,36 +1,36 @@
--- | 原语效应 `io` 与全部真实宿主原语：编译器保证 `io` 不可被 handler 消去，
+-- | 原语效应 `io` 与全部真实 io 原语：编译器保证 `io` 不可被 handler 消去，
 -- 只在入口执行。本模块是隐藏实现层（普通用户包不可见）；标准效应的默认 handler 是唯一调用方。
 
 import Prelude
 
 export effect io
 
--- | 宿主操作结果：成功携带负载；失败种类是闭合变体（覆盖宿主状态码表）。
+-- | io 操作结果：成功携带负载；失败种类是闭合变体（覆盖 io 状态码表）。
 export data HostResult a(..) : Type where
   -- | 成功。
-  HostOk : a -> HostResult a
+  IoOk : a -> HostResult a
   -- | 路径不存在。
-  HostMissing : HostResult a
+  IoMissing : HostResult a
   -- | 权限不足。
-  HostDenied : HostResult a
+  IoDenied : HostResult a
   -- | 设备 / 配额已满。
-  HostNoSpace : HostResult a
+  IoNoSpace : HostResult a
   -- | 路径前缀不是目录。
-  HostNotDir : HostResult a
+  IoNotDir : HostResult a
   -- | 期望文件却是目录。
-  HostIsDir : HostResult a
+  IoIsDir : HostResult a
   -- | 目标已存在。
-  HostExists : HostResult a
+  IoExists : HostResult a
   -- | 子进程 / 会话表已满。
-  HostTooMany : HostResult a
-  -- | 其它宿主 I/O 错误。
-  HostIo : HostResult a
+  IoTooMany : HostResult a
+  -- | 其它 I/O 错误。
+  IoFault : HostResult a
 
 -- | 交互读取结果：数据 / EOF / 超时三态。
 export data HostRead(..) : Type where
   -- | 对端关闭（EOF）。
-  HostReadEof : HostRead
+  IoReadEof : HostRead
   -- | 超时内没有数据。
-  HostReadTimeout : HostRead
+  IoReadTimeout : HostRead
   -- | 读到一段数据。
-  HostReadData : String -> HostRead
+  IoReadData : String -> HostRead

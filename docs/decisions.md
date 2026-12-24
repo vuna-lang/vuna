@@ -8,7 +8,7 @@
   `[override.dependencies]` 可整套覆盖三个角色（不通过普通 `[dependencies]`，不允许混用）。
 - **发布极简**：发布只包含 `vuna` 与 vuna home，不产 `.s`；默认 app 是 pin 的上一版二进制。
 - **效应显式化**：`() ->{r} a` 是唯一动作类型，未处理效应是类型错误。`io` 是 Prelude
-  声明的原语效应，宿主原语全部集中在其下，普通用户不可见且不能被 handler 消去，只在入口
+  声明的原语效应，io 原语全部集中在其下，普通用户不可见且不能被 handler 消去，只在入口
   执行；`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty` 等是普通效应，
   各自带一个把效应转成 `{io}` 的默认 handler，由入口自动安装，用户 handler 可先拦截并
   产生纯结果。实例 tag / `mask @tag` 已删除；本地可变状态是 `mut`，由 `with*` 局部关闭。

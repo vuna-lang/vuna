@@ -1,4 +1,4 @@
--- | 后端能力：内建宿主效应标签在 native 目标上是否可用。
+-- | 后端能力：内建 io 效应标签在 native 目标上是否可用。
 -- 内建效应家族的清单在 `Compiler.Common.Intrinsics`（`BuiltinEffectKind`）；这里只声明
 -- 目标对家族的可用性。粒度是**家族**：`CapUnavailable` 表示该家族的核心操作在目标上会
 -- 运行期 trap（或已被 IR 校验拒绝）；`CapAvailable` 表示核心可用。

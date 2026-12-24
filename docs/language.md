@@ -9,7 +9,7 @@
   标准效应（`console` / `fs` / `env` / `clock` / `process` / `stdin` / `tty` 等）是普通
   效应，各自带默认 handler 把效应转成 `{io}`，入口自动安装未处理的默认 handler；用户
   handler 可先拦截，纯子句处理后的结果类型是 `() ->{} a`。普通用户面只有
-  `Base.Effect.*` 与 handler，宿主原语不可见。
+  `Base.Effect.*` 与 handler，io 原语不可见。
   `effect name(params)` 声明 effect 与操作（`fun` / `ctl` / `val` / `final ctl`）及 sender；
   效应行可直接写 effect 名（`{console}`、`{state Int}`）。handler `handle` / `handler`
   统一接受 `fun` / `val` / `ctl` / `final ctl` 子句头，子句直接写小写操作名

@@ -905,7 +905,7 @@ peelFun (IrTyFun _ c) = peelFun c
 peelFun t = t
 
 -- | 命名 clause 是否是 answer row。派发 / 擦除之后 clause lambda 自己的返回标注可能
---   已经成了 `Opaque`（`envOpHIOHost` 就是这种），但定义签名仍带着动作类型结果。
+--   已经成了 `Opaque`（`envOpIIo` 就是这种），但定义签名仍带着动作类型结果。
 defIsAnswer : IrDef -> Bool
 defIsAnswer d = isAnswerTy $ resultTyOf $ irDefTy d
 
@@ -1047,7 +1047,7 @@ transformAnswerClause bs spec k body =
 
 -- | answer row 的 clause 体：顶层按「产出动作值」的位置遍历。
 --
---   真实的宿主 handler 常写成 `case op of GetEnv n => do v <- prim; k v`：`case` 在
+--   真实的io handler 常写成 `case op of GetEnv n => do v <- prim; k v`：`case` 在
 --   动作 thunk λ 外面，每个分支各有一个动作 thunk λ。这里在 `case` / `if` / `let` /
 --   `NatCase` 的**结果位置**继续按 answer row 处理，碰到动作 thunk λ 就把 λ 体交给
 --   `clauseGo`（resume 一律非尾：`d_resume_nt`）。其它形状退回严格遍历，续延一旦进

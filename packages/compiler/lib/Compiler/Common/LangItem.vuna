@@ -80,30 +80,30 @@ export data LangItem(..) : Type where
   LiEffectIoTag : LangItem
   LiEffectIoAlias : LangItem
   LiEffectConsoleTag : LangItem
-  LiEffectConsoleHost : LangItem
+  LiEffectConsoleDefault : LangItem
   LiEffectConsoleAlias : LangItem
   LiEffectFsTag : LangItem
-  LiEffectFsHost : LangItem
-  LiEffectFsErrorHost : LangItem
+  LiEffectFsDefault : LangItem
+  LiEffectFsErrorDefault : LangItem
   LiEffectFsAlias : LangItem
   LiEffectClockTag : LangItem
-  LiEffectClockHost : LangItem
+  LiEffectClockDefault : LangItem
   LiEffectClockAlias : LangItem
   LiEffectEnvTag : LangItem
-  LiEffectEnvHost : LangItem
+  LiEffectEnvDefault : LangItem
   LiEffectEnvAlias : LangItem
   LiEffectProcessTag : LangItem
-  LiEffectProcessHost : LangItem
-  LiEffectProcessErrorHost : LangItem
+  LiEffectProcessDefault : LangItem
+  LiEffectProcessErrorDefault : LangItem
   LiEffectProcessAlias : LangItem
   LiEffectStdinTag : LangItem
-  LiEffectStdinHost : LangItem
+  LiEffectStdinDefault : LangItem
   LiEffectStdinAlias : LangItem
   LiEffectTtyTag : LangItem
-  LiEffectTtyHost : LangItem
+  LiEffectTtyDefault : LangItem
   LiEffectTtyAlias : LangItem
-  LiHostOutcomeResultFamily : LangItem
-  LiHostOutcomeReadFamily : LangItem
+  LiIoResultFamily : LangItem
+  LiIoReadFamily : LangItem
 deriving (Enumerate)
 
 -- | 契约项在公开导出表里的查询方式。
@@ -198,30 +198,51 @@ contractSpec LiMonadBindName = ContractSpec "Prelude" "Monad" ">>=" CkCtor
 contractSpec LiEffectIoTag = ContractSpec "Prelude.Io" "" "IoOp" CkType
 contractSpec LiEffectIoAlias = ContractSpec "Prelude.Io" "" "io" CkType
 contractSpec LiEffectConsoleTag = ContractSpec "Base.Effect.Console" "" "ConsoleOp" CkType
-contractSpec LiEffectConsoleHost = ContractSpec "Base.Effect.Console" "" "consoleDefault" CkVal
+contractSpec LiEffectConsoleDefault = ContractSpec "Base.Effect.Console" "" "consoleDefault" CkVal
 contractSpec LiEffectConsoleAlias = ContractSpec "Base.Effect.Console" "" "console" CkType
 contractSpec LiEffectFsTag = ContractSpec "Base.Effect.Fs" "" "FsOp" CkType
-contractSpec LiEffectFsHost = ContractSpec "Base.Effect.Fs" "" "fsDefault" CkVal
-contractSpec LiEffectFsErrorHost = ContractSpec "Base.Effect.Fs" "" "fsErrorDefault" CkVal
+contractSpec LiEffectFsDefault = ContractSpec "Base.Effect.Fs" "" "fsDefault" CkVal
+contractSpec LiEffectFsErrorDefault = ContractSpec "Base.Effect.Fs" "" "fsErrorDefault" CkVal
 contractSpec LiEffectFsAlias = ContractSpec "Base.Effect.Fs" "" "fs" CkType
 contractSpec LiEffectClockTag = ContractSpec "Base.Effect.Clock" "" "ClockOp" CkType
-contractSpec LiEffectClockHost = ContractSpec "Base.Effect.Clock" "" "clockDefault" CkVal
+contractSpec LiEffectClockDefault = ContractSpec "Base.Effect.Clock" "" "clockDefault" CkVal
 contractSpec LiEffectClockAlias = ContractSpec "Base.Effect.Clock" "" "clock" CkType
 contractSpec LiEffectEnvTag = ContractSpec "Base.Effect.Env" "" "EnvOp" CkType
-contractSpec LiEffectEnvHost = ContractSpec "Base.Effect.Env" "" "envDefault" CkVal
+contractSpec LiEffectEnvDefault = ContractSpec "Base.Effect.Env" "" "envDefault" CkVal
 contractSpec LiEffectEnvAlias = ContractSpec "Base.Effect.Env" "" "env" CkType
 contractSpec LiEffectProcessTag = ContractSpec "Base.Effect.Process" "" "ProcessOp" CkType
-contractSpec LiEffectProcessHost = ContractSpec "Base.Effect.Process" "" "processDefault" CkVal
-contractSpec LiEffectProcessErrorHost = ContractSpec "Base.Effect.Process" "" "processErrorDefault" CkVal
+contractSpec LiEffectProcessDefault = ContractSpec "Base.Effect.Process" "" "processDefault" CkVal
+contractSpec LiEffectProcessErrorDefault = ContractSpec "Base.Effect.Process" "" "processErrorDefault" CkVal
 contractSpec LiEffectProcessAlias = ContractSpec "Base.Effect.Process" "" "process" CkType
 contractSpec LiEffectStdinTag = ContractSpec "Base.Effect.Stdin" "" "StdinOp" CkType
-contractSpec LiEffectStdinHost = ContractSpec "Base.Effect.Stdin" "" "stdinDefault" CkVal
+contractSpec LiEffectStdinDefault = ContractSpec "Base.Effect.Stdin" "" "stdinDefault" CkVal
 contractSpec LiEffectStdinAlias = ContractSpec "Base.Effect.Stdin" "" "stdin" CkType
 contractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "TtyOp" CkType
-contractSpec LiEffectTtyHost = ContractSpec "Base.Effect.Tty" "" "ttyDefault" CkVal
+contractSpec LiEffectTtyDefault = ContractSpec "Base.Effect.Tty" "" "ttyDefault" CkVal
 contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
-contractSpec LiHostOutcomeResultFamily = ContractSpec "Prelude.Io" "" "HostResult" CkType
-contractSpec LiHostOutcomeReadFamily = ContractSpec "Prelude.Io" "" "HostRead" CkType
+contractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "HostResult" CkType
+contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "HostRead" CkType
+
+-- | 契约项的候选列表：io 结果类型正在从旧名迁到 IoResult / IoRead，
+-- 过渡期按顺序尝试候选，等全部锚点切换后再收敛为单一 `contractSpec`。
+export contractSpecCandidates : LangItem -> List ContractSpec
+contractSpecCandidates item =
+  case item of
+    LiIoResultFamily =>
+      [
+        contractSpec item,
+        ContractSpec "Prelude.Io" "" "IoResult" CkType,
+        ContractSpec "Prelude.Io" "" "HostResult" CkType,
+        ContractSpec "Base.Effect.HostOutcome" "" "HostResult" CkType
+      ]
+    LiIoReadFamily =>
+      [
+        contractSpec item,
+        ContractSpec "Prelude.Io" "" "IoRead" CkType,
+        ContractSpec "Prelude.Io" "" "HostRead" CkType,
+        ContractSpec "Base.Effect.HostOutcome" "" "HostRead" CkType
+      ]
+    _ => [contractSpec item]
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
 export record LangNames(..) where
@@ -296,30 +317,30 @@ export record LangNames(..) where
   lnEffectIoTag : String
   lnEffectIoAlias : String
   lnEffectConsoleTag : String
-  lnEffectConsoleHost : String
+  lnEffectConsoleDefault : String
   lnEffectConsoleAlias : String
   lnEffectFsTag : String
-  lnEffectFsHost : String
-  lnEffectFsErrorHost : String
+  lnEffectFsDefault : String
+  lnEffectFsErrorDefault : String
   lnEffectFsAlias : String
   lnEffectClockTag : String
-  lnEffectClockHost : String
+  lnEffectClockDefault : String
   lnEffectClockAlias : String
   lnEffectEnvTag : String
-  lnEffectEnvHost : String
+  lnEffectEnvDefault : String
   lnEffectEnvAlias : String
   lnEffectProcessTag : String
-  lnEffectProcessHost : String
-  lnEffectProcessErrorHost : String
+  lnEffectProcessDefault : String
+  lnEffectProcessErrorDefault : String
   lnEffectProcessAlias : String
   lnEffectStdinTag : String
-  lnEffectStdinHost : String
+  lnEffectStdinDefault : String
   lnEffectStdinAlias : String
   lnEffectTtyTag : String
-  lnEffectTtyHost : String
+  lnEffectTtyDefault : String
   lnEffectTtyAlias : String
-  lnHostOutcomeResultFamily : String
-  lnHostOutcomeReadFamily : String
+  lnIoResultFamily : String
+  lnIoReadFamily : String
 
 -- | LangItem → 已解析的 canonical 名字（穷尽匹配）。
 export langItemValue : LangNames -> LangItem -> String
@@ -394,30 +415,30 @@ langItemValue ln LiMonadBindName = lnMonadBindName ln
 langItemValue ln LiEffectIoTag = lnEffectIoTag ln
 langItemValue ln LiEffectIoAlias = lnEffectIoAlias ln
 langItemValue ln LiEffectConsoleTag = lnEffectConsoleTag ln
-langItemValue ln LiEffectConsoleHost = lnEffectConsoleHost ln
+langItemValue ln LiEffectConsoleDefault = lnEffectConsoleDefault ln
 langItemValue ln LiEffectConsoleAlias = lnEffectConsoleAlias ln
 langItemValue ln LiEffectFsTag = lnEffectFsTag ln
-langItemValue ln LiEffectFsHost = lnEffectFsHost ln
-langItemValue ln LiEffectFsErrorHost = lnEffectFsErrorHost ln
+langItemValue ln LiEffectFsDefault = lnEffectFsDefault ln
+langItemValue ln LiEffectFsErrorDefault = lnEffectFsErrorDefault ln
 langItemValue ln LiEffectFsAlias = lnEffectFsAlias ln
 langItemValue ln LiEffectClockTag = lnEffectClockTag ln
-langItemValue ln LiEffectClockHost = lnEffectClockHost ln
+langItemValue ln LiEffectClockDefault = lnEffectClockDefault ln
 langItemValue ln LiEffectClockAlias = lnEffectClockAlias ln
 langItemValue ln LiEffectEnvTag = lnEffectEnvTag ln
-langItemValue ln LiEffectEnvHost = lnEffectEnvHost ln
+langItemValue ln LiEffectEnvDefault = lnEffectEnvDefault ln
 langItemValue ln LiEffectEnvAlias = lnEffectEnvAlias ln
 langItemValue ln LiEffectProcessTag = lnEffectProcessTag ln
-langItemValue ln LiEffectProcessHost = lnEffectProcessHost ln
-langItemValue ln LiEffectProcessErrorHost = lnEffectProcessErrorHost ln
+langItemValue ln LiEffectProcessDefault = lnEffectProcessDefault ln
+langItemValue ln LiEffectProcessErrorDefault = lnEffectProcessErrorDefault ln
 langItemValue ln LiEffectProcessAlias = lnEffectProcessAlias ln
 langItemValue ln LiEffectStdinTag = lnEffectStdinTag ln
-langItemValue ln LiEffectStdinHost = lnEffectStdinHost ln
+langItemValue ln LiEffectStdinDefault = lnEffectStdinDefault ln
 langItemValue ln LiEffectStdinAlias = lnEffectStdinAlias ln
 langItemValue ln LiEffectTtyTag = lnEffectTtyTag ln
-langItemValue ln LiEffectTtyHost = lnEffectTtyHost ln
+langItemValue ln LiEffectTtyDefault = lnEffectTtyDefault ln
 langItemValue ln LiEffectTtyAlias = lnEffectTtyAlias ln
-langItemValue ln LiHostOutcomeResultFamily = lnHostOutcomeResultFamily ln
-langItemValue ln LiHostOutcomeReadFamily = lnHostOutcomeReadFamily ln
+langItemValue ln LiIoResultFamily = lnIoResultFamily ln
+langItemValue ln LiIoReadFamily = lnIoReadFamily ln
 
 -- | 仅用于展示/诊断时 quote 的中性名字表：不做任何库级名字归约。
 export neutralLangNames : LangNames
@@ -495,28 +516,28 @@ neutralLangNames =
       lnEffectIoTag = "",
       lnEffectIoAlias = "",
       lnEffectConsoleTag = "",
-      lnEffectConsoleHost = "",
+      lnEffectConsoleDefault = "",
       lnEffectConsoleAlias = "",
       lnEffectFsTag = "",
-      lnEffectFsHost = "",
-      lnEffectFsErrorHost = "",
+      lnEffectFsDefault = "",
+      lnEffectFsErrorDefault = "",
       lnEffectFsAlias = "",
       lnEffectClockTag = "",
-      lnEffectClockHost = "",
+      lnEffectClockDefault = "",
       lnEffectClockAlias = "",
       lnEffectEnvTag = "",
-      lnEffectEnvHost = "",
+      lnEffectEnvDefault = "",
       lnEffectEnvAlias = "",
       lnEffectProcessTag = "",
-      lnEffectProcessHost = "",
-      lnEffectProcessErrorHost = "",
+      lnEffectProcessDefault = "",
+      lnEffectProcessErrorDefault = "",
       lnEffectProcessAlias = "",
       lnEffectStdinTag = "",
-      lnEffectStdinHost = "",
+      lnEffectStdinDefault = "",
       lnEffectStdinAlias = "",
       lnEffectTtyTag = "",
-      lnEffectTtyHost = "",
+      lnEffectTtyDefault = "",
       lnEffectTtyAlias = "",
-      lnHostOutcomeResultFamily = "",
-      lnHostOutcomeReadFamily = ""
+      lnIoResultFamily = "",
+      lnIoReadFamily = ""
     }

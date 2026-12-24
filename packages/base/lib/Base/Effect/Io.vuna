@@ -1,4 +1,4 @@
--- | 真实宿主原语层：全部原语挂 `io` 原语效应。
+-- | 真实 io 原语层：全部原语挂 `io` 原语效应。
 -- 本模块不对普通用户包导出；标准效应的默认 handler 是唯一调用方。
 -- `io` 由 Prelude 声明，编译器保证它不可被 handler 消去。
 
@@ -6,6 +6,7 @@ import Prelude
 import Base.Effect.HostOutcome
 import Prelude.Io
 
+-- BOOTSTRAP-TODO(0.1.0-alpha.35): 源码原语名从 @vuna@host@* 切到 @vuna@io@*。
 export ioPrint : String ->{io} Int
 ioPrint s = runMain (@vuna@host@print s)
 
@@ -66,8 +67,8 @@ ioRunIn dir args = runMain (@vuna@host@runIn dir args)
 export ioExit : Int ->{io} Int
 ioExit c = runMain (@vuna@prim_eff_exit c)
 
-export ioExitProcessHost : Int ->{io} Int
-ioExitProcessHost c = runMain (@vuna@prim_eff_exit_process_host c)
+export ioExitProcess : Int ->{io} Int
+ioExitProcess c = runMain (@vuna@prim_eff_exit_process_host c)
 
 export ioTimeUs : () ->{io} Int
 ioTimeUs = runMain effTimeUs_host

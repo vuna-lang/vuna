@@ -18,9 +18,9 @@ export effect stdin
 stdinReadResult : HostRead -> Maybe String
 stdinReadResult r =
   case r of
-    HostReadData s => Just s
-    HostReadEof => Nothing
-    HostReadTimeout => Nothing
+    IoReadData s => Just s
+    IoReadEof => Nothing
+    IoReadTimeout => Nothing
 
 -- | 默认 handler：把 `stdin` 操作实现为 `io` 原语。
 export stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a

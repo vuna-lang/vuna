@@ -1,5 +1,5 @@
 -- vuna：统一入口（编译器命令 + `test`）。
--- main : () ->{} Int——由运行时执行；getArgs/exit 走宿主原语 @vuna@host@getArgs / @vuna@prim_eff_exit。
+-- main : () ->{} Int——由运行时执行；getArgs/exit 走 io 原语 @vuna@io@getArgs / @vuna@prim_eff_exit。
 -- 编译器包的跨包可见面由 `compiler/vuna.toml` 的 `[export].modules` 控制；`elab` 按源码
 -- 文件检查整个包，不按导出面裁剪。只服务工具链/调试的模块不要从这里 import（也不导出）。
 -- 门禁：`checks.vuna-single-pass`（冷 check 不许出现 `iface-skip`、`collectSigs-done` 必须为 1）。

@@ -1,4 +1,4 @@
--- 入口（`main` 钩子）的已决策形态：动作 vs 值、展示函数、内建宿主 handler 序列。
+-- 入口（`main` 钩子）的已决策形态：动作 vs 值、展示函数、内建io handler 序列。
 
 import Base
 import Compiler.Common.Check
@@ -21,7 +21,7 @@ import Compiler.Lowering.Context
 -- 入口（main 钩子）的已决策形态
 -- ---------------------------------------------------------------
 -- 判据：main 是动作（`() ->{r} a`）还是普通值；动作再按行收集
--- 内建宿主 handler（行顺序：后出现的包在外层）。
+-- 内建io handler（行顺序：后出现的包在外层）。
 rowTermIsNilTerm : LangNames -> Term -> Bool
 rowTermIsNilTerm ln (TCon c args) = c == effRowNilCtor ln && length args == 0
 rowTermIsNilTerm _ _ = False
@@ -122,7 +122,7 @@ lowerEntryOf ln entryMain defs =
             let
               innerTy = secondOf p
               tags = mainRowTags ln defTbl (dtDefType mainDef)
-              handlers = append (filterMapRunHost ln tags) (filterMapErrorRunHost ln tags)
+              handlers = append (filterMapRunDefault ln tags) (filterMapErrorRunDefault ln tags)
               runName = mainRunNameOf tags
             in OkC $ Just $ IrEntry (mainShowIr ln defTbl innerTy) entryMain True (Just runName) handlers tags
           Nothing => OkC $ Just $ IrEntry (mainShowIr ln defTbl (dtDefType mainDef)) entryMain False Nothing [] []
@@ -132,18 +132,18 @@ mainRunNameOf : List String -> String
 mainRunNameOf _ = actionMainRunName
 
 -- 只保留有宿主实现的内建标签（`builtinEffectImplOf` 为空则跳过）。
-filterMapRunHost : LangNames -> List String -> List String
-filterMapRunHost _ [] = []
-filterMapRunHost ln (tag :: rest) =
+filterMapRunDefault : LangNames -> List String -> List String
+filterMapRunDefault _ [] = []
+filterMapRunDefault ln (tag :: rest) =
   let
-    host = builtinEffectImplOf ln tag
-  in if host == "" then filterMapRunHost ln rest else host :: filterMapRunHost ln rest
+    impl = builtinEffectImplOf ln tag
+  in if impl == "" then filterMapRunDefault ln rest else impl :: filterMapRunDefault ln rest
 
 -- 失败收口 handler：与 family handler 同序，但**接在后面**——左折后它们在最外层，
 -- 才能接住 family handler 执行期抛出的 typed error。
-filterMapErrorRunHost : LangNames -> List String -> List String
-filterMapErrorRunHost _ [] = []
-filterMapErrorRunHost ln (tag :: rest) =
+filterMapErrorRunDefault : LangNames -> List String -> List String
+filterMapErrorRunDefault _ [] = []
+filterMapErrorRunDefault ln (tag :: rest) =
   let
-    host = builtinEffectErrorRunHostOf ln tag
-  in if host == "" then filterMapErrorRunHost ln rest else host :: filterMapErrorRunHost ln rest
+    err = builtinEffectErrorRunDefaultOf ln tag
+  in if err == "" then filterMapErrorRunDefault ln rest else err :: filterMapErrorRunDefault ln rest
