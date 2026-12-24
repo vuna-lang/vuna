@@ -705,11 +705,20 @@ preludeRunMainExport : List ExportEntry
 preludeRunMainExport =
   [ExportEntry { kind = "val", public = "runMain", target = actionMainRunName, parent = "" }]
 
+-- | 内部原语效应标记：编译器始终为 `Prelude.Io` 补齐 `io` 导出，
+-- 源码不再需要 `export effect io`；`io` 只在第一方内部模块可见。
+preludeIoExport : List ExportEntry
+preludeIoExport =
+  [ExportEntry { kind = "type", public = "io", target = "Prelude.Io.io", parent = "" }]
+
 computeExports : List Module -> String -> List Import -> List Decl -> List ExportSpec -> List ExportItem -> Check (List ExportEntry)
 computeExports modules prefix imports decls extraExports extraReexports =
   let
     newItems = append (map exportSpecToItem extraExports) extraReexports
-    builtinEntries = if prefix == "Prelude" then preludeRunMainExport else []
+    builtinEntries =
+      if prefix == "Prelude" then preludeRunMainExport
+      else if prefix == "Prelude.Io" then preludeIoExport
+      else []
   in Compiler.Common.Check.bind (explicitExports modules prefix decls imports newItems) (
       \es =>
         let
