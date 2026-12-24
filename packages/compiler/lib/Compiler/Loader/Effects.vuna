@@ -14,7 +14,7 @@ import Compiler.Frontend.Reserved
 -- | 把声明表里的 `effect` 展开成普通声明：`effect` 生成 op 族、每个操作的 sender
 -- （`fun` / `ctl` 都按结果索引族处理）与类型参数（`effect ask(a)` 生成族参数与 sender 的
 -- 隐式类型参数）。`prefix` 是模块前缀，sender 的 key 与 `handle` 一致。
--- `Prelude.Io` 始终注入内部 io 标记；旧源码里的 `effect io` 展开也走同一标记声明。
+-- `Prelude.Io` 始终注入内部 io 标记；源码不再声明 `effect io`。
 export expandEffects : String -> List Decl -> Check (List Decl)
 expandEffects prefix decls =
   Compiler.Common.Check.bind
@@ -22,7 +22,7 @@ expandEffects prefix decls =
     (\expanded =>
       let
         withIo =
-          if prefix == "Prelude.Io" && not (hasIoEffectDecl decls) then
+          if prefix == "Prelude.Io" then
             append expanded [ioMarkerDecl "io" (detachedNodeRef spanEmpty)]
           else expanded
         withLabel =
@@ -30,14 +30,6 @@ expandEffects prefix decls =
             append withIo [hiddenRowLabelDecl (detachedNodeRef spanEmpty)]
           else withIo
       in OkC withLabel)
-
-hasIoEffectDecl : List Decl -> Bool
-hasIoEffectDecl [] = False
-hasIoEffectDecl (d :: rest) =
-  case d of
-    DEffect "io" params ops _ => length params == 0 && length ops == 0
-    DFamily "io" _ _ _ _ _ _ _ _ => True
-    _ => hasIoEffectDecl rest
 
 hasDeclNamed : String -> List Decl -> Bool
 hasDeclNamed name decls =
@@ -78,18 +70,13 @@ canonicalName prefix name = if prefix == "" then name else "${prefix}.${name}"
 
 -- | 一个 effect 的完整展开：内部效应类型族 + 内部 handler 记录 + 公共效应名别名
 -- + 每个操作的签名与子句（源码顺序）。公共效应名 `console` 是类型别名，内部族名不公开。
--- `Prelude.Io.io` 是编译器内部原语标记：只留下一个无构造子的空类型族作为行条目身份。
 expandEffectDecl : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
 expandEffectDecl prefix name params ops ref =
-  -- BOOTSTRAP-TODO(0.1.0-alpha.36): 源码移除 `effect io` 后删除该展开兼容，改由编译器直接注入标记。
-  if name == "io" && isEmpty params && isEmpty ops then
-    [ioMarkerDecl name ref]
-  else
-    append
-      (append
-        [familyDecl name params ops ref, handlerRecordDecl name params ops ref]
-        [effectAliasSig name params ref, effectAliasFun name params ref])
-      (concatMap (senderDecls prefix name params) ops)
+  append
+    (append
+      [familyDecl name params ops ref, handlerRecordDecl name params ops ref]
+      [effectAliasSig name params ref, effectAliasFun name params ref])
+    (concatMap (senderDecls prefix name params) ops)
 
 isEmpty : List a -> Bool
 isEmpty [] = True
