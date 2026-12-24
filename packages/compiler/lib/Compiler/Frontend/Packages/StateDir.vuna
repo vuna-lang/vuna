@@ -74,8 +74,8 @@ pkgDirWritableEff pkgDir =
           runFsError (fsDefault (
               let
                 _ = ensureDirAction (strLength probe + 2) dir
-                _ = fsWriteFile probe ""
-                _ = fsRemoveFile probe
+                _ = writeFile probe ""
+                _ = removeFile probe
               in True
             ))
         )
@@ -94,8 +94,8 @@ pkgStateDirAction pkgDir =
       pure override
     else
       let
-        xdg = envGetEnv "XDG_CACHE_HOME"
-        home = envGetEnv "HOME"
+        xdg = getEnv "XDG_CACHE_HOME"
+        home = getEnv "HOME"
         cacheRoot = pkgStateCacheRootOf (pkgStateCacheBaseOfEnv xdg home) pkgDir
       in let
           writable = pkgDirWritableEff pkgDir
@@ -126,7 +126,7 @@ nativeDirOf stateDir = "${stateDir}/native"
 export pkgNativeDirOf : String -> String -> String
 pkgNativeDirOf stateDir pkgKey = "${nativeDirOf stateDir}/${pkgKey}"
 
--- | 递归建目录（`fsMakeDir` 只建一层）；fuel 用路径长度上界守卫。
+-- | 递归建目录（`makeDir` 只建一层）；fuel 用路径长度上界守卫。
 export ensureDirAction : Int -> String ->{EffFs.fs} Int
 ensureDirAction fuel path =
   if fuel <= 0 then
@@ -142,11 +142,11 @@ ensureDirAction fuel path =
         let
           _ = ensureDirAction (fuel - 1) (parentOfPath path)
           stillMissing = pathIsDir path
-        in if stillMissing then 0 else fsMakeDir path
+        in if stillMissing then 0 else makeDir path
 
--- 内部：路径存在且是目录（不存在返回 `False`，不触碰 `fsIsDirectory` 的前置守卫）。
+-- 内部：路径存在且是目录（不存在返回 `False`，不触碰 `isDirectory` 的前置守卫）。
 pathIsDir : String ->{EffFs.fs} Bool
 pathIsDir path =
   let
-    exists = fsFileExists path
-  in if exists then fsIsDirectory path else False
+    exists = fileExists path
+  in if exists then isDirectory path else False

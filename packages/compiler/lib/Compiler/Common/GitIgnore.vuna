@@ -129,7 +129,7 @@ findGitRoot fuel dir =
     pure Nothing
   else
     let
-      found = fsFileExists "${dir}/.git"
+      found = fileExists "${dir}/.git"
     in if found then
         pure (Just dir)
       else
@@ -143,15 +143,15 @@ loadIgnoreFile dir base ctx =
   let
     path = "${dir}/.gitignore"
   in let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        isDir = fsIsDirectory path
+        isDir = isDirectory path
       in if isDir then
           pure ctx
         else
           let
-            text = fsReadFile path
+            text = readFile path
           in IgnoreContext ctx.ignoreRoot ctx.ignorePrefix $ append ctx.ignoreRules $ parseGitignore base text
     else
       pure ctx

@@ -18,5 +18,5 @@ main : () ->{EffConsole.console} Int
 main () =
   let
     q = narrow s2
-    _ = consolePrint "${getX s1} ${getX s2} ${q.x}\n"
+    _ = print "${getX s1} ${getX s2} ${q.x}\n"
   in 0

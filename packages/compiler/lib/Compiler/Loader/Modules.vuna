@@ -604,7 +604,7 @@ collectModuleFiles (root :: rest) name importerPkg allowed hidden =
     Nothing => collectModuleFiles rest name importerPkg allowed hidden
     Just path =>
       let
-        exists = fsFileExists path
+        exists = fileExists path
       in if exists then
           if rootAllows importerPkg root name then
             collectModuleFiles rest name importerPkg ((path, root) :: allowed) hidden

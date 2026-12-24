@@ -40,4 +40,4 @@ toolEnvName TEVCaseModule = "VUNA_CASE_MODULE"
 toolEnvName TEVCaseResults = "VUNA_CASE_RESULTS"
 
 export readToolEnvVar : ToolEnvVar ->{EffEnv.env} String
-readToolEnvVar v = envGetEnv (toolEnvName v)
+readToolEnvVar v = getEnv (toolEnvName v)

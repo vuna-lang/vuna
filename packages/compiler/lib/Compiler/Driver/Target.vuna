@@ -181,5 +181,5 @@ writeNativeFiles _ [] = pure 0
 writeNativeFiles outDir (f :: rest) =
   let
     _ = ensureDirPath (parentOfPath "${outDir}/${firstOf f}")
-    _ = fsWriteFile "${outDir}/${firstOf f}" (secondOf f)
+    _ = writeFile "${outDir}/${firstOf f}" (secondOf f)
   in writeNativeFiles outDir rest

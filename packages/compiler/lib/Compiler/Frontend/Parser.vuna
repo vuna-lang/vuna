@@ -3501,7 +3501,7 @@ parseWithClauseBody fuel st nid =
         else ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
       _ => ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
 
--- | 子句头模式：操作名必须写小写（`ctl consolePrint s k ->`），保留操作名交给解析器
+-- | 子句头模式：操作名必须写小写（`ctl print s k ->`），保留操作名交给解析器
 -- 按 effect 导出的小写操作契约解析，不再依赖大写构造子名。
 startsLowerClauseName : String -> Bool
 startsLowerClauseName name =

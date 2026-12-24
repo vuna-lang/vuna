@@ -35,10 +35,3 @@ stdinDefault comp =
         r = ioReadBytes (natToInt k)
       in c (stdinReadResult r)
   }
-
-
-export stdinReadLine : () ->{stdin} (Maybe String)
-stdinReadLine = readLine
-
-export stdinReadBytes : Nat ->{stdin} (Maybe String)
-stdinReadBytes n = readBytes n

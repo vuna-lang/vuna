@@ -6,6 +6,6 @@ import Base.Effect.Console as EffConsole
 main : () ->{EffConsole.console} Int
 main () =
   let
-    n = consolePrint "hello\n"
+    n = print "hello\n"
   in
     natToInt n

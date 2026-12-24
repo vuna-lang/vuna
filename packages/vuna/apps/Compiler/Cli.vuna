@@ -222,17 +222,17 @@ flushSarif code o =
     shown = takeErrorDiags o.optMaxErrors o.optSarifItems
   in if o.optDiagFormat == "sarif" then
     let
-      _ = consolePrint (renderSarif shown ++ "\n")
+      _ = print (renderSarif shown ++ "\n")
     in code
   else if o.optDiagFormat == "json" then
     if o.optWithSources then
         let
           sources = sourcePairsEff $ reverse $ collectLabelFiles shown []
-          _ = consolePrint (renderJsonListWithSources o.optDiagLang shown sources ++ "\n")
+          _ = print (renderJsonListWithSources o.optDiagLang shown sources ++ "\n")
         in code
       else
         let
-          _ = consolePrint (renderJsonList o.optDiagLang shown ++ "\n")
+          _ = print (renderJsonList o.optDiagLang shown ++ "\n")
         in code
   else
     pure code
@@ -463,10 +463,10 @@ findPkgRootGo fuel dir =
     let
       candidate = if dir == "/" then "/vuna.toml" else "${dir}/vuna.toml"
     in let
-      exists = fsFileExists candidate
+      exists = fileExists candidate
     in if exists then
         let
-          text = fsReadFile candidate
+          text = readFile candidate
         in let
             name =
               case Compiler.Frontend.Manifest.parseManifest candidate text of
@@ -485,11 +485,11 @@ sourceRefEff : String ->{EffFs.fs, EffEnv.env} SourceRef
 sourceRefEff file =
   let
     abs = absolutePath file
-    exists = fsFileExists abs
+    exists = fileExists abs
     digest =
       if exists then
         let
-          text = fsReadFile abs
+          text = readFile abs
         in strFromInt $ Compiler.Loader.CompilerId.textHashOf text
       else
         pure ""
@@ -592,7 +592,7 @@ isDiagFormat f =
 export runCompilerCliFor : String -> List String ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, EffTty.tty} Int
 runCompilerCliFor prog args =
   let
-    tty = ttyIsTty
+    tty = isTty
   in let
       stripped = stripFormat args
       found = secondOf stripped
@@ -681,7 +681,7 @@ printVersion : Int ->{EffConsole.console, EffFs.fs, EffEnv.env} Int
 printVersion _ =
   let
     version = buildVersionEff
-    _ = consolePrint "vuna ${version}\n"
+    _ = print "vuna ${version}\n"
   in 0
 
 -- | 参数里是否含 -h/--help。
@@ -693,21 +693,21 @@ anyHelp (arg :: rest) = if arg == "-h" || arg == "--help" then True else anyHelp
 helpFor : String ->{EffConsole.console} Int
 helpFor prog =
   let
-    _ = consolePrint (compilerUsage prog)
+    _ = print (compilerUsage prog)
   in 0
 
 -- | CLI 辅助：usageErr（参数/退出码约定见 tooling.md）。
 usageErr : String ->{EffConsole.console} Int
 usageErr prog =
   let
-    _ = consolePrint (compilerUsage prog)
+    _ = print (compilerUsage prog)
   in 2
 
 -- | CLI 辅助：unknownCommand（参数/退出码约定见 tooling.md）。
 unknownCommand : String -> String ->{EffConsole.console} Int
 unknownCommand prog arg =
   let
-    _ = consolePrint "error: unknown command ${arg}\nrun ${prog} help for the command list\n"
+    _ = print "error: unknown command ${arg}\nrun ${prog} help for the command list\n"
   in 2
 
 -- | 未知参数一律按用法错误处理（不保留旧参数迁移提示）。
@@ -720,7 +720,7 @@ removedFlag prog _ = usageErr prog
 printErrText : String ->{EffConsole.console} Int
 printErrText e =
   let
-    _ = consolePrint e
+    _ = print e
   in 1
 
 -- | 诊断/告警实现：severityLabelOf（详见 diagnostics.md）。
@@ -803,8 +803,8 @@ defaultDir : Maybe String -> String
 defaultDir (Just dir2) = dir2
 defaultDir Nothing = "."
 
--- 路径既不是文件也不是目录时的统一错误（先 fsFileExists 再 fsIsDirectory：
--- 内建 fsIsDirectory 对不存在的路径会抛异常）。
+-- 路径既不是文件也不是目录时的统一错误（先 fileExists 再 isDirectory：
+-- 内建 isDirectory 对不存在的路径会抛异常）。
 -- | CLI 辅助：dtPathErr（参数/退出码约定见 tooling.md）。
 dtPathErr : String ->{EffConsole.console} Int
 dtPathErr path = printErr "no such file or package directory: ${path}"
@@ -813,10 +813,10 @@ dtPathErr path = printErr "no such file or package directory: ${path}"
 executablePackage : String -> String ->{EffFs.fs, EffEnv.env} (Check Package)
 executablePackage label dir =
   let
-    exists = fsFileExists dir
+    exists = fileExists dir
   in if exists then
       let
-        isDir = fsIsDirectory dir
+        isDir = isDirectory dir
       in if isDir then executablePackageAt label dir else (err "${label}: expected a package directory, not a file: ${dir}")
     else
       pure (err "no such file or package directory: ${dir}")
@@ -861,10 +861,10 @@ checkArgs prog (arg :: rest) o =
 checkEmit : String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} (Int, CliOpts)
 checkEmit path o =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        isDir = fsIsDirectory path
+        isDir = isDirectory path
       in if isDir then checkPkgDir path o else checkFileEntry path o
     else
       withOpts o (\_ => dtPathErr path)
@@ -1105,7 +1105,7 @@ incrementalEntryGo : PackageContext -> List ClosureMod -> List (String, Maybe El
 incrementalEntryGo _ _ _ _ [] acc = pure (OkC acc)
 incrementalEntryGo ctx mods table cache (path :: rest) acc =
   let
-    text = fsReadFile path
+    text = readFile path
     ensured = ensureIfacesForSource ctx mods table path text
     table1 = firstOf ensured
     split = secondOf ensured
@@ -1266,7 +1266,7 @@ checkPackagesSpawn pkgs code o =
 memberCycleError : CliOpts ->{EffConsole.console} (Int, CliOpts)
 memberCycleError o =
   let
-    _ = consoleEprint "error: workspace member dependency cycle: no runnable level\n"
+    _ = eprint "error: workspace member dependency cycle: no runnable level\n"
   in (2, o)
 
 -- 成员依赖图按层调度：层内并行，跨层等接口。图成环 / 没有可运行层 ⇒ 显式错误。
@@ -1524,7 +1524,7 @@ prepareFileFix path edits =
     pure (OkC [])
   else
     let
-      text = fsReadFile path
+      text = readFile path
     in case applyEditsText text edits of
         (0, _) => pure (OkC [])
         (count, newText) =>
@@ -1545,7 +1545,7 @@ writePrepared : List PreparedFix -> Int ->{EffFs.fs} (Check Int)
 writePrepared [] total = pure (OkC total)
 writePrepared (p :: rest) total =
   let
-    _ = fsWriteFileAtomic p.pfPath p.pfText
+    _ = writeFileAtomic p.pfPath p.pfText
   in writePrepared rest (total + p.pfCount)
 
 -- | 应用本批 warning 的可修复编辑；返回（编辑条数, 写入的文件）。
@@ -1587,12 +1587,12 @@ loadSuppressions : List String -> List (String, CheckSuppression) ->{EffFs.fs} (
 loadSuppressions [] acc = pure $ OkC $ reverse acc
 loadSuppressions (path :: rest) acc =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if not exists then
       loadSuppressions rest acc
     else
       let
-        text = fsReadFile path
+        text = readFile path
       in case parseSourceDetailed path text of
           ErrC _ => loadSuppressions rest acc
           OkC parsed =>
@@ -1689,8 +1689,8 @@ checkPackageWithFixes memo pkg wantWarnings scopes o passes =
 checkDirExists : String ->{EffFs.fs} Bool
 checkDirExists path =
   let
-    exists = fsFileExists path
-  in if exists then fsIsDirectory path else False
+    exists = fileExists path
+  in if exists then isDirectory path else False
 
 isVunaName : String -> Bool
 isVunaName name = endsWith ".vuna" name
@@ -1723,12 +1723,12 @@ collectTestDir dir fuel =
     testWalkExhausted "check --tests"
   else
     let
-      hasCase = fsFileExists "${dir}/case.toml"
+      hasCase = fileExists "${dir}/case.toml"
     in if hasCase then
         pure []
       else
         let
-          names = fsReadDir dir
+          names = readDir dir
         in collectTestNames dir (fuel - 1) names
 
 -- | 内部：逐条目收集模块 case；小写目录不进入（模块名路径不成立）。
@@ -1749,7 +1749,7 @@ collectTestNames dir fuel (name :: rest) =
           collectTestNames dir (fuel - 1) rest
         else
           let
-            hasPkg = fsFileExists "${path}/vuna.toml"
+            hasPkg = fileExists "${path}/vuna.toml"
           in if hasPkg then
               collectTestNames dir (fuel - 1) rest
             else
@@ -1788,7 +1788,7 @@ checkTestSourcesIncremental : PackageContext -> List ClosureMod -> List (String,
 checkTestSourcesIncremental _ _ _ _ [] code o = pure (code, o)
 checkTestSourcesIncremental ctx mods table cache (path :: rest) code o =
   let
-    text = fsReadFile path
+    text = readFile path
     ensured = ensureIfacesForSource ctx mods table path text
     table1 = firstOf ensured
     split = secondOf ensured
@@ -1942,8 +1942,8 @@ sumWeights (item :: rest) = firstOf item + sumWeights rest
 checkTestShards : PackageContext -> List ClosureMod -> List String -> List (Int, String) -> String -> Int -> Bool -> CliOpts ->{EffFs.fs, EffConsole.console, EffEnv.env, EffProcess.process} (Int, CliOpts)
 checkTestShards ctx mods sources weights dir count warm o =
   let
-    exe = envExecPath
-    usable = fsFileExists exe
+    exe = execPath
+    usable = fileExists exe
   in if not usable then
       checkTestSourcesIncremental ctx mods [] Nothing sources 0 o
     else
@@ -1953,7 +1953,7 @@ checkTestShards ctx mods sources weights dir count warm o =
         outs = mapEff (\h => readShardAll h) handles
         _ = mapEff (\h => childClose h) handles
         codes = mapEff (\h => childWait h) handles
-        _ = mapEff (\s => consolePrint s) outs
+        _ = mapEff (\s => print s) outs
       in (maxCode 0 codes, o)
 
 -- | 内部：分片子进程 argv（`childSpawnPiped` 的 `args[0]` 是可执行文件）。
@@ -2277,8 +2277,8 @@ buildParse prog emitOnly printResult out dir pkg entry args o =
 buildRun : Bool -> Bool -> String -> Maybe String -> Maybe String -> Maybe String -> CliOpts ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} (Int, CliOpts)
 buildRun emitOnly printResult dir outM pkgM entryM o =
   let
-    exists = fsFileExists dir
-    isFile = if exists then fmap not (fsIsDirectory dir) else False
+    exists = fileExists dir
+    isFile = if exists then fmap not (isDirectory dir) else False
   in if isFile then
       buildFileRun emitOnly printResult dir outM o
     else
@@ -2332,11 +2332,11 @@ buildFileRun emitOnly printResult path outM o =
                 scriptBytes = nativeBuildScript name (firstOf p) o1.optDebug
                 artifactPath = backendArtifactPath outDir name
               in let
-                _ = fsWriteFile scriptPath scriptBytes
+                _ = writeFile scriptPath scriptBytes
                 code =
                   if emitOnly then
                     let
-                      _ = consolePrint "wrote ${scriptPath}\n"
+                      _ = print "wrote ${scriptPath}\n"
                     in 0
                   else
                     let
@@ -2344,11 +2344,11 @@ buildFileRun emitOnly printResult path outM o =
                       c = childRunIn outDir ["sh", "build.sh"]
                     in if c == 0 then
                         let
-                          _ = consolePrint "wrote ${artifactPath}\n"
+                          _ = print "wrote ${artifactPath}\n"
                         in 0
                       else
                         let
-                          _ = consolePrint (nativeBuildFailedMsg c)
+                          _ = print (nativeBuildFailedMsg c)
                         in 1
               in if code == 0 then
                   finishWarningsDir (secondOf p) o1 outDir 0
@@ -2453,7 +2453,7 @@ buildBackendOne ctx entry name outDir noCompile outM pkg o =
         metaUpToDate outDir ctx entry artifactPath o.optOptLevel o.optDebug
   in if fresh then
       let
-        _ = consolePrint "up to date: ${artifactPath}\n"
+        _ = print "up to date: ${artifactPath}\n"
       in (0, o)
     else
       let
@@ -2469,12 +2469,12 @@ buildBackendOne ctx entry name outDir noCompile outM pkg o =
               scriptBytes = nativeBuildScript name files o.optDebug
             in let
               bid = buildIdForEff (packageContext pkg)
-              _ = fsWriteFile "${outDir}/build-id" "${bid}\n"
-              _ = fsWriteFile scriptPath scriptBytes
+              _ = writeFile "${outDir}/build-id" "${bid}\n"
+              _ = writeFile scriptPath scriptBytes
               code =
                 if noCompile then
                   let
-                    _ = consolePrint "wrote ${scriptPath}\n"
+                    _ = print "wrote ${scriptPath}\n"
                   in 0
                 else
                   let
@@ -2483,11 +2483,11 @@ buildBackendOne ctx entry name outDir noCompile outM pkg o =
                   in if c == 0 then
                       let
                         _ = writeBuildMeta outDir ctx entry True o.optOptLevel o.optDebug
-                        _ = consolePrint "wrote ${artifactPath}\n"
+                        _ = print "wrote ${artifactPath}\n"
                       in 0
                     else
                       let
-                        _ = consolePrint (nativeBuildFailedMsg c)
+                        _ = print (nativeBuildFailedMsg c)
                       in 1
             in if code == 0 then
                 finishWarningsDir (secondOf p) o outDir 0
@@ -2506,7 +2506,7 @@ buildOneGo noCompile multiOut outM entryM pkg o =
   case entryM of
     Just entry =>
       let
-        exists = fsFileExists entry
+        exists = fileExists entry
       in if exists then
           buildApp noCompile multiOut outM pkg (AppEntry "entry" (packageName pkg) "" entry) [] o
         else
@@ -2528,7 +2528,7 @@ buildOneGo noCompile multiOut outM entryM pkg o =
                   ErrC e => printDiag o e
                   OkC _ =>
                     let
-                      _ = consolePrint "skipped (library): ${packageName pkg}\n"
+                      _ = print "skipped (library): ${packageName pkg}\n"
                     in (0, o)
             else if length selected == 0 then
               pure (0, o)
@@ -2571,7 +2571,7 @@ appContextEff release pkg =
 
 -- | `--out` 指向的外部目录由调用方管理，只在默认 `.output` 上做失效清理。
 cleanOutDir : Maybe String -> String ->{EffFs.fs} Int
-cleanOutDir Nothing dir = fsRemoveTree dir
+cleanOutDir Nothing dir = removeTree dir
 cleanOutDir (Just _) _ = pure 0
 
 -- ---------------------------------------------------------------
@@ -2608,7 +2608,7 @@ finishWarningsDir warns o dir code =
     r = printDiagList o "" shown
   in if o.optDenyWarnings && length ws > 0 then
       let
-        _ = fsRemoveTree dir
+        _ = removeTree dir
       in (1, secondOf r)
     else
       pure (code, secondOf r)

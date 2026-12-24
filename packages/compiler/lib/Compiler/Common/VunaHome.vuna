@@ -21,7 +21,7 @@ defaultPackagesRelPath = "lib/vuna/default-packages.toml"
 export vunaHomeEff : () ->{EffFs.fs, EffEnv.env} (Maybe String)
 vunaHomeEff =
   let
-    exe = envExecPath
+    exe = execPath
   in searchHome 4 (parentOfPath exe)
 
 -- | 内部：逐级向上查标记文件。
@@ -31,7 +31,7 @@ searchHome fuel dir =
     pure Nothing
   else
     let
-      found = fsFileExists "${dir}/${layoutRelPath}"
+      found = fileExists "${dir}/${layoutRelPath}"
     in if found then (Just dir) else searchHome (fuel - 1) (parentOfPath dir)
 
 -- | home 内的数据路径。

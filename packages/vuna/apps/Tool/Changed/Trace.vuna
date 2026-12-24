@@ -63,19 +63,19 @@ digestPaths paths =
 expand : String ->{EffFs.fs} (List String)
 expand path =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if not exists then
       pure []
     else
       let
-        isDir = fsIsDirectory path
+        isDir = isDirectory path
       in if isDir then collectFilesEff (\_ => False) (\_ => True) path else [path]
 
 -- | 内部：读一个文件成 `(路径, 内容)`。
 readPair : String ->{EffFs.fs} (String, String)
 readPair path =
   let
-    text = fsReadFile path
+    text = readFile path
   in (path, text)
 
 -- | 内部：摘要的一段（路径与内容用 NUL 分隔，避免拼接歧义）。
@@ -99,17 +99,17 @@ export loadTrace : String ->{EffFs.fs} (List (String, TraceEntry))
 loadTrace root =
   let
     dir = traceRoot root
-    exists = fsFileExists dir
+    exists = fileExists dir
   in if not exists then
       pure []
     else
       let
-        isDir = fsIsDirectory dir
+        isDir = isDirectory dir
       in if not isDir then
           pure []
         else
           let
-            names = fsReadDir dir
+            names = readDir dir
             entries = mapEff (readEntry dir) names
           in (mapMaybe id entries)
 
@@ -117,7 +117,7 @@ loadTrace root =
 readEntry : String -> String ->{EffFs.fs} (Maybe (String, TraceEntry))
 readEntry dir name =
   let
-    text = fsReadFile "${dir}/${name}"
+    text = readFile "${dir}/${name}"
   in (
         case lines text of
           [] => Nothing
@@ -132,7 +132,7 @@ export writeTrace : String -> String -> String -> List String ->{EffFs.fs, EffPr
 writeTrace root id digest modules =
   let
     _ = Args.ensureDirPath (traceRoot root)
-    _ = fsWriteFile (traceFileOf root id) ("${id}\t${digest}\n${join "\n" modules}\n")
+    _ = writeFile (traceFileOf root id) ("${id}\t${digest}\n${join "\n" modules}\n")
   in MkUnit
 
 -- | 文件的模块名（路径推导的具名模块）；匿名或路径不在模块根内给 `Nothing`。
@@ -199,7 +199,7 @@ moduleOfChange root f =
   if endsWith ".vuna" (fcPath f) then
     let
       abs = absPath root (fcPath f)
-      exists = fsFileExists abs
+      exists = fileExists abs
     in if exists then
         let
           name = moduleNameOfFile abs

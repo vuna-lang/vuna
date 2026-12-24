@@ -4,8 +4,8 @@
 -- `Check` 文案、提供工具侧「已删 flag」提示表（其余回落编译器包的真源）、以及读盘守卫
 -- 与路径工具。
 --
--- 读盘守卫：内建 `fsIsDirectory` 对不存在的路径会抛宿主异常，所以所有来自用户的路径都必须
--- 先 `fsFileExists` 再 `fsIsDirectory`；[Apps.Tool.Cli.Args.readText] /
+-- 读盘守卫：内建 `isDirectory` 对不存在的路径会抛宿主异常，所以所有来自用户的路径都必须
+-- 先 `fileExists` 再 `isDirectory`；[Apps.Tool.Cli.Args.readText] /
 -- [Apps.Tool.Cli.Args.requireExists] / [Apps.Tool.Cli.Args.requireDirectory] 是唯一入口。这些守卫与
 -- 目录创建显式在 `() ->{r} a` 里（错误仍用 `Check` 携带）；纯 flag 解析 API 保持纯函数。
 
@@ -39,21 +39,21 @@ parseTableArgs prog cmds path args =
     Just c => parseCmdArgsOf "${prog} ${commandLabel path}" (flagSpecsOf c) args
 
 -- ---------------------------------------------------------------
--- 读盘守卫（禁止在不存在路径上调 fsIsDirectory）
+-- 读盘守卫（禁止在不存在路径上调 isDirectory）
 -- ---------------------------------------------------------------
 -- | 读一个文本文件：先判存在、再判目录，最后才读。
 export readText : String ->{EffFs.fs} (Check String)
 readText path =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        isDir = fsIsDirectory path
+        isDir = isDirectory path
       in if isDir then
           pure (err "is a directory: ${path}")
         else
           let
-            content = fsReadFile path
+            content = readFile path
           in (OkC content)
     else
       pure (err "no such file: ${path}")
@@ -62,23 +62,23 @@ readText path =
 export requireExists : String ->{EffFs.fs} (Check Int)
 requireExists path =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in (if exists then OkC 0 else err "no such file: ${path}")
 
 -- | 要求路径存在且是目录。
 export requireDirectory : String ->{EffFs.fs} (Check Int)
 requireDirectory path =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        isDir = fsIsDirectory path
+        isDir = isDirectory path
       in (if isDir then OkC 0 else err "not a directory: ${path}")
     else
       pure (err "no such directory: ${path}")
 
 -- ---------------------------------------------------------------
--- 目录创建（fsMakeDir 只建一层）
+-- 目录创建（makeDir 只建一层）
 -- ---------------------------------------------------------------
 -- | 路径的父目录：无 `/` 且非绝对路径给 `"."`，绝对路径的根给 `"/"`。
 export parentOf : String -> String
@@ -113,7 +113,7 @@ joinSlashPartsGo [] = ""
 joinSlashPartsGo [part] = part
 joinSlashPartsGo (part :: rest) = "${part}/${joinSlashPartsGo rest}"
 
--- | 递归创建所有缺失的目录；已存在返回 0，fuel 耗尽返回 1（`fsMakeDir` 对已存在路径返回 0）。
+-- | 递归创建所有缺失的目录；已存在返回 0，fuel 耗尽返回 1（`makeDir` 对已存在路径返回 0）。
 --
 -- 递归不沿输入结构下降（[Apps.Tool.Cli.Args.parentOf] 返回 `String`），用显式 fuel（字节长度
 -- 上界）守卫。
@@ -136,11 +136,11 @@ ensureDirPathGo fuel path =
         let
           _ = ensureDirPathGo (fuel - 1) (parentOf path)
           safe2 = pathExistsDirSafe path
-        in if safe2 then 0 else fsMakeDir path
+        in if safe2 then 0 else makeDir path
 
 -- | 内部：路径存在且是目录；不存在返回 `False`（不抛异常）。
 pathExistsDirSafe : String ->{EffFs.fs} Bool
 pathExistsDirSafe path =
   let
-    exists = fsFileExists path
-  in if exists then fsIsDirectory path else False
+    exists = fileExists path
+  in if exists then isDirectory path else False

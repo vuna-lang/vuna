@@ -166,10 +166,10 @@ storeHeaderOfRaw raw =
 export storeReadHeaderEff : String ->{EffFs.fs} (Maybe Header)
 storeReadHeaderEff path =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        prefix = fsReadFileRange path 0 512
+        prefix = readFileRange path 0 512
       in (storeHeaderOfRaw prefix)
     else
       pure Nothing
@@ -196,13 +196,13 @@ storeWriteIfChangedEff tag codec path payload =
   let
     raw = storeEncode tag codec payload
   in let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        old = fsReadFile path
-      in if old == raw then 0 else fsWriteFileAtomic path raw
+        old = readFile path
+      in if old == raw then 0 else writeFileAtomic path raw
     else
-      fsWriteFileAtomic path raw
+      writeFileAtomic path raw
 
 
 -- | 建目录（幂等）。
@@ -218,13 +218,13 @@ storeEnsureDirFuel fuel path =
     pure 0
   else
     let
-      exists = fsFileExists path
+      exists = fileExists path
     in if exists then
         pure 0
       else
         let
           _ = storeEnsureDirFuel (fuel - 1) (storeParentOf path)
-        in fsMakeDir path
+        in makeDir path
 
 storeParentOf : String -> String
 storeParentOf path =

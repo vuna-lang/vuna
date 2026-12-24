@@ -34,9 +34,9 @@ runNativeEffect : PackageContext -> String -> Bool ->{EffFs.fs, EffConsole.conso
 runNativeEffect ctx source _ =
   let
     base = tempBase 0
-    now = clockNow
+    now = now
     dir = freshTempDir 1000 "${base}/vuna-effect-native-${strFromInt now}"
-    _ = fsMakeDir dir
+    _ = makeDir dir
     prepared = prepareEffectPackage ctx source "${dir}/src"
   in case prepared of
       ErrC e => cleanupDir dir (ErrC e)
@@ -63,11 +63,11 @@ prepareEffectPackage : PackageContext -> String -> String ->{EffFs.fs, EffEnv.en
 prepareEffectPackage ctx source srcRoot =
   let
     manifest = effectManifest ctx
-    _ = fsMakeDir srcRoot
-    _ = fsMakeDir "${srcRoot}/pkg"
-    _ = fsMakeDir "${srcRoot}/pkg/apps"
-    _ = fsWriteFile "${srcRoot}/pkg/vuna.toml" manifest
-    _ = fsWriteFile "${srcRoot}/pkg/apps/Main.vuna" source
+    _ = makeDir srcRoot
+    _ = makeDir "${srcRoot}/pkg"
+    _ = makeDir "${srcRoot}/pkg/apps"
+    _ = writeFile "${srcRoot}/pkg/vuna.toml" manifest
+    _ = writeFile "${srcRoot}/pkg/apps/Main.vuna" source
   in contextForDir "${srcRoot}/pkg"
 
 -- | 删除私有构建目录后返回结果。
@@ -81,7 +81,7 @@ cleanupDir dir result =
 export tempBase : Int ->{EffEnv.env} String
 tempBase _ =
   let
-    env = envGetEnv "TMPDIR"
+    env = getEnv "TMPDIR"
   in pure
       (if env == "" then "/tmp" else if endsWith "/" env then substring 0 (byteLength env - 1) env else env)
 
@@ -92,7 +92,7 @@ freshTempDir fuel base =
     pure base
   else
     let
-      exists = fsFileExists "${base}-${fuel}"
+      exists = fileExists "${base}-${fuel}"
     in if exists then freshTempDir (fuel - 1) base else "${base}-${fuel}"
 
 -- | 内部：上下文依赖根 → 临时包的 `[dependencies]` 条目（包名 → 包目录）。
@@ -121,7 +121,7 @@ rootPackageDir dir = if endsWith "/lib" dir then substring 0 (byteLength dir - 4
 absoluteDir : String ->{EffEnv.env} String
 absoluteDir dir =
   let
-    cwd = envGetCwd
+    cwd = getCwd
   in (if startsWith "/" dir then dir else "${cwd}/${dir}")
 
 -- | 内部：TOML 双引号字符串。

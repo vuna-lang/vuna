@@ -20,7 +20,3 @@ ttyDefault comp =
         v = ioIsTty
       in c v
   }
-
-
-export ttyIsTty : () ->{tty} Bool
-ttyIsTty = isTty

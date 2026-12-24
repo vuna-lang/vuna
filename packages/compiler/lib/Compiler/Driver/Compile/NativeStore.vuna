@@ -97,10 +97,10 @@ readNativeUnitEff ctx m =
     tag = currentNativeTagEff
   in obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
         let
-          exists = fsFileExists path
+          exists = fileExists path
         in if exists then
             let
-              raw = fsReadFile path
+              raw = readFile path
             in (decodeNativeUnit tag raw)
           else
             pure Nothing

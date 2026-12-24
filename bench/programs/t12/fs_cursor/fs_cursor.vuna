@@ -35,10 +35,10 @@ passes (Succ m) path acc =
 main : () ->{EffEnv.env, EffFs.fs} Int
 main =
   let
-    d = envGetEnv "TMPDIR"
+    d = getEnv "TMPDIR"
     base = if d == "" then "/tmp" else d
     path = "${base}/vuna-bench-fs-cursor.tmp"
-    _ = fsWriteFile path content
+    _ = writeFile path content
     total = passes (natFromInt 100) path 0
-    _ = fsRemoveFile path
+    _ = removeFile path
   in total

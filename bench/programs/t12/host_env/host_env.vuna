@@ -9,7 +9,7 @@ loop : Nat -> Int ->{EffEnv.env} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   let
-    _ = envGetEnv "HOME"
+    _ = getEnv "HOME"
   in loop m (acc + 1)
 
 main : () ->{EffEnv.env} Int

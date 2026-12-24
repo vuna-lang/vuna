@@ -60,14 +60,14 @@ textHashOf s = Compiler.Common.Hash.contentKey s
 export compilerTagEff : () ->{EffFs.fs, EffEnv.env} String
 compilerTagEff =
   let
-    exe = envExecPath
+    exe = execPath
     saved = readBuildIdNear exe
   in case saved of
       Just id => pure id
       Nothing =>
         let
-          sizeOpt = fsFileSize exe
-          mtime = fmap (fromMaybe 0) (fsFileMtime exe)
+          sizeOpt = fileSize exe
+          mtime = fmap (fromMaybe 0) (fileMtime exe)
         in case sizeOpt of
             Nothing => pure vunaVersion
             Just size => pure "stat:${strFromInt (fingerprintOfStat exe (natToInt size) mtime)}"
@@ -80,7 +80,7 @@ compilerTagEff =
 export cacheTagEff : () ->{EffFs.fs, EffEnv.env} String
 cacheTagEff =
   let
-    exe = envExecPath
+    exe = execPath
     found = readNamedNear exe cacheTagFileName
   in case found of
       Just t => pure t
@@ -113,10 +113,10 @@ readFirstBuildId : List String ->{EffFs.fs} (Maybe String)
 readFirstBuildId [] = pure Nothing
 readFirstBuildId (path :: rest) =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        raw = fsReadFile path
+        raw = readFile path
       in (if trim raw == "" then Nothing else Just (trim raw))
     else
       readFirstBuildId rest

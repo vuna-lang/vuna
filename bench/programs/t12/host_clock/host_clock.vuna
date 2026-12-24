@@ -9,7 +9,7 @@ loop : Nat -> Int ->{EffClock.clock} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   let
-    _ = clockNow
+    _ = now
   in loop m (acc + 1)
 
 main : () ->{EffClock.clock} Int

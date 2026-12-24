@@ -24,10 +24,3 @@ clockDefault comp =
         v = ioSleep us
       in c v
   }
-
-
-export clockNow : () ->{clock} Int
-clockNow = now
-
-export clockSleepMicros : Int ->{clock} Int
-clockSleepMicros us = sleepMicros us

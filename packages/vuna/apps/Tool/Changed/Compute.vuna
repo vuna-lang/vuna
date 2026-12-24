@@ -56,14 +56,14 @@ computeChanged root base =
       ErrC e => pure (ErrC e)
       OkC nodes =>
         let
-          _ = fsMakeDir "${root}/.ci"
+          _ = makeDir "${root}/.ci"
           diffOut = "${root}/.ci/vuna-changed-diff.txt"
           code = childRunIn root ["sh", "-c", "git diff --name-status \"$1\" > \"$2\"", "vuna-changed", base, diffOut]
         in if code /= 0 then
             pure (err "git diff failed (base=${base})")
           else
             let
-              text = fsReadFile diffOut
+              text = readFile diffOut
               entries = mapMaybe parseStatusLine (lines text)
               changes = classifyAll root base nodes entries
               libPkgs = pkgsWith CLib changes
@@ -174,7 +174,7 @@ gitShow root base path out =
       childRunIn root ["sh", "-c", "git show \"$1:$2\" > \"$3\"", "vuna-changed", base, path, out]
   in if code == 0 then
       let
-        text = fsReadFile out
+        text = readFile out
       in (Just text)
     else
       pure Nothing
@@ -184,10 +184,10 @@ readNew : String -> String ->{EffFs.fs} (Maybe String)
 readNew root path =
   let
     abs = "${root}/${path}"
-    exists = fsFileExists abs
+    exists = fileExists abs
   in if exists then
       let
-        text = fsReadFile abs
+        text = readFile abs
       in (Just text)
     else
       pure Nothing

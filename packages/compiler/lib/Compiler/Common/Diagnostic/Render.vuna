@@ -157,15 +157,15 @@ snippetOf sp text =
 renderSnippet : Span ->{EffFs.fs} String
 renderSnippet sp =
   let
-    exists = fsFileExists (spanFile sp)
+    exists = fileExists (spanFile sp)
   in if exists then
       let
-        isDir = fsIsDirectory (spanFile sp)
+        isDir = isDirectory (spanFile sp)
       in if isDir then
           pure ""
         else
           let
-            text = fsReadFile (spanFile sp)
+            text = readFile (spanFile sp)
           in (snippetOf sp text)
     else
       pure ""

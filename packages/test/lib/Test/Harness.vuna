@@ -53,7 +53,7 @@ runCaseModule caseKey casePrefix cases =
       in if caseMode && listEmpty selected then
             -- `--case` 会选中作用域里的全部 模块 case；没有命中的模块只告警，不算失败。
           let
-            _ = consoleEprint ("no module case matched: " ++ join ", " caseFilters ++ "\n")
+            _ = eprint ("no module case matched: " ++ join ", " caseFilters ++ "\n")
           in ""
         else
           let
@@ -64,7 +64,7 @@ runCaseModule caseKey casePrefix cases =
               pure ""
             else
               let
-                _ = consoleEprint (renderPretty results ++ "\n")
+                _ = eprint (renderPretty results ++ "\n")
                 _ = selfExit 1
               in ""
 
@@ -77,7 +77,7 @@ runCaseBundle entries =
       Just (key, prefix, cases) => runCaseModule key prefix cases
       Nothing =>
         let
-          _ = consoleEprint ("unknown bundle module: ${which}\n")
+          _ = eprint ("unknown bundle module: ${which}\n")
           _ = selfExit 2
         in ""
 
@@ -99,7 +99,7 @@ printInnerCases prefix (c :: rest) =
 printInnerCase : String -> Case ->{EffConsole.console} Unit
 printInnerCase prefix c =
   let
-    _ = consolePrint "  inner: ${prefix}::${c.caseName}\n"
+    _ = print "  inner: ${prefix}::${c.caseName}\n"
   in MkUnit
 
 -- | 初始化 inner 结果文件与总数文件（外层据此渲染 `done/total`）。
@@ -111,8 +111,8 @@ prepareInnerResults total =
       pure MkUnit
     else
       let
-        _ = fsWriteFileAtomic path ""
-        _ = fsWriteFileAtomic "${path}.total" "${strFromInt total}\n"
+        _ = writeFileAtomic path ""
+        _ = writeFileAtomic "${path}.total" "${strFromInt total}\n"
       in MkUnit
 
 -- | 每完成一条 inner case 原子追加一行 TSV（`id<TAB>status<TAB>ms`），供外层实时转发。
@@ -124,10 +124,10 @@ innerSink r =
       pure MkUnit
     else
       let
-        exists = fsFileExists path
-        old = if exists then fsReadFile path else ""
+        exists = fileExists path
+        old = if exists then readFile path else ""
         text = if old == "" then "${innerResultLine r}\n" else "${old}${innerResultLine r}\n"
-        _ = fsWriteFileAtomic path text
+        _ = writeFileAtomic path text
       in MkUnit
 
 -- | 一条 inner case 结果 → TSV 行（detail 中的换行 / tab 折叠成单行）。
@@ -142,7 +142,7 @@ caseDirKey s = join "_" (split "/" s)
 readRunEnv : String ->{EffEnv.env} Env
 readRunEnv caseKey =
   let
-    tmpBase = envGetEnv "TMPDIR"
+    tmpBase = getEnv "TMPDIR"
     storeEnv = readTestEnvVar TEVPkgState
     repoEnv = readTestEnvVar TEVSuiteRoot
     tmpRoot = if tmpBase == "" then "/tmp" else tmpBase

@@ -1,8 +1,8 @@
 -- Compiler.Frontend.Packages.Pkg：包 / workspace 解析层（不碰 Loader / CLI）。
 -- 每个包 = 带 vuna.toml 的目录。workspace 根有两种形态：根包（根 vuna.toml 同时含
 -- [workspace] 与 [package]）与虚拟根（只有 [workspace]，没有 [package]）。
--- 本模块用内建 fsReadFile / fsFileExists 读盘；绝对化 = 词法归一（`Base.Content.normalizePath`
--- / `joinPath`，与 manifest 侧同一口径）后交给 `envRealPath` 解析符号链接，所以
+-- 本模块用内建 readFile / fileExists 读盘；绝对化 = 词法归一（`Base.Content.normalizePath`
+-- / `joinPath`，与 manifest 侧同一口径）后交给 `realPath` 解析符号链接，所以
 -- `a/../b`、尾 `/` 与 `link -> real` 三种写法落到同一个目录字符串。循环检测与去重都用
 -- 这个规范化后的目录字符串。
 -- 包内目录约定：lib/、apps/、tests/；默认入口固定 apps/Main.vuna。
@@ -53,10 +53,10 @@ loadDefaultRoleSelection =
     Just home =>
       let
         path = defaultPackagesPath home
-        exists = fsFileExists path
+        exists = fileExists path
       in if exists then
           let
-            contents = fsReadFile path
+            contents = readFile path
           in pure (parseDefaultPackages home path contents)
         else
           pure $ pkgNoLoc1 (MissingDefaultPackages path) path
@@ -276,7 +276,7 @@ loadRoleSelectionForDir dir =
 -- ---------------------------------------------------------------- 路径工具
 -- 相对路径按当前工作目录归一为绝对路径（向上找 manifest 前必须先绝对化，
 -- 否则 "." 这类相对路径的父目录仍是 "."，搜索在起点就停住）。
--- 折绝对后交给 `envRealPath`：符号链接也归一，`/tmp/link` 与 `/tmp/real` 得到同一个
+-- 折绝对后交给 `realPath`：符号链接也归一，`/tmp/link` 与 `/tmp/real` 得到同一个
 -- 绝对目录（project id 与 store 的 roots 分目录都按这个字符串算）。路径不存在时原语
 -- 回落入参，于是等价于纯词法结果。
 export absolutePath : String ->{EffEnv.env} String
@@ -287,9 +287,9 @@ absolutePath path =
         pure (normalizePath path)
       else
         let
-          cwd = envGetCwd
+          cwd = getCwd
         in (normalizePath "${cwd}/${path}")
-  in envRealPath folded
+  in realPath folded
 
 joinPathsText : List String -> String
 joinPathsText [] = ""
@@ -316,10 +316,10 @@ findWorkspaceUp fuel dir start =
     pure start
   else
     let
-      exists = fsFileExists "${dir}/vuna.toml"
+      exists = fileExists "${dir}/vuna.toml"
     in if exists then
         let
-          raw = fsReadFile "${dir}/vuna.toml"
+          raw = readFile "${dir}/vuna.toml"
         in case parseManifest "${dir}/vuna.toml" raw of
             OkC manifest => if manifest.manifestIsWorkspace then pure dir else workspaceUp fuel dir start
             ErrC _ => workspaceUp fuel dir start
@@ -341,10 +341,10 @@ pkgStoreRootOf projectRoot = "${projectRoot}/.vuna/packages"
 export loadManifestAt : String ->{EffFs.fs} (Check Manifest)
 loadManifestAt path =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        text = fsReadFile path
+        text = readFile path
       in (
             case parseManifest path text of
               ErrC e => ErrC e
@@ -407,10 +407,10 @@ loadStoreDependency memo storeRoot fuel stack selection dep =
           digest = normalizeHash hash
           dir = "${storeRoot}/pkgs/${digest}"
         in let
-          exists = fsFileExists "${dir}/.complete"
+          exists = fileExists "${dir}/.complete"
         in if exists then
             let
-              text = fsReadFile "${dir}/.complete"
+              text = readFile "${dir}/.complete"
             in if text == digest then
                 let
                   provR = verifyProvenanceEff dep dir
@@ -482,10 +482,10 @@ verifyProvenanceEff dep dir =
   let
     recordPath = originRecordPath dir
   in let
-    exists = fsFileExists recordPath
+    exists = fileExists recordPath
   in if exists then
       let
-        originText = fsReadFile recordPath
+        originText = readFile recordPath
       in if originRecorded dep originText then (OkC 0) else ErrC $ provenanceDiagnostic dep originText
     else
       pure $ ErrC $ provenanceDiagnostic dep ""
@@ -1065,7 +1065,7 @@ entryModuleOfSpec package spec =
 implicitAppModule : Package ->{EffFs.fs} (Check String)
 implicitAppModule package =
   let
-    appsMain = fsFileExists "${packageDir package}/apps/Main.vuna"
+    appsMain = fileExists "${packageDir package}/apps/Main.vuna"
   in (OkC (if appsMain then "${appModulesPrefix}.Main" else ""))
 
 -- | 没有 `[apps]` 时的隐式默认 app（没有入口则是库包）。
@@ -1092,7 +1092,7 @@ appEntryOfModule package spec moduleName =
       ErrC e => pure (ErrC e)
       OkC path =>
         let
-          exists = fsFileExists path
+          exists = fileExists path
         in if exists then OkC $ AppEntry spec.appSpecName (appBinName (packageName package) spec.appSpecName) moduleName path else (pkgAt2 path spec.appSpecLine (AppEntryNotFound moduleName path) moduleName path)
 
 -- | 入口模块 → 文件路径：按入口模块根 `apps/` 解析。
@@ -1163,7 +1163,7 @@ findManifestUpMaybe fuel dir =
     pure Nothing
   else
     let
-      exists = fsFileExists "${dir}/vuna.toml"
+      exists = fileExists "${dir}/vuna.toml"
     in if exists then (Just dir) else findManifestUpMaybeStep (fuel - 1) dir (manifestDir dir)
 
 findManifestUpMaybeStep : Int -> String -> String ->{EffFs.fs} (Maybe String)

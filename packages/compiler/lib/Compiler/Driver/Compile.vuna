@@ -246,13 +246,13 @@ ensureDirPathFuel fuel path =
     pure 0
   else
     let
-      exists = fsFileExists path
+      exists = fileExists path
     in if exists then
         pure 0
       else
         let
           _ = ensureDirPathFuel (fuel - 1) (parentOfPath path)
-        in fsMakeDir path
+        in makeDir path
 
 -- 去掉最后一段（`a/b/c` -> `a/b`；无 `/` -> "."；绝对路径的父仍绝对）由 `Content.parentOfPath`
 -- 提供（`Check` 已重导出），这里不再保留第二份实现。
@@ -397,9 +397,9 @@ scanClosureModsEff : PackageContext -> List ClosurePkg ->{EffFs.fs, EffClock.clo
 scanClosureModsEff ctx pkgs =
   let
     _ = obsMarkEff "vuna.iface.compute"
-    ta = clockNow
+    ta = now
     mods0 = closureModsEff ctx pkgs
-    tb = clockNow
+    tb = now
     _ = obsMarkEff "vuna.iface.compute"
   in (mods0, tb - ta)
 
@@ -549,7 +549,7 @@ checkAdhocEntryEff ctx entry =
         dtCheck ctx entry
       else
         let
-          text = fsReadFile entry
+          text = readFile entry
           starts =
             case parseHeaderSource entry text of
               ErrC _ => []
@@ -1139,8 +1139,8 @@ ownInfoOf : ClosureMod ->{EffFs.fs, EffEnv.env} (String, SourceInfo)
 ownInfoOf m =
   let
     abs = absolutePath m.cmPath
-    mtime = fmap (fromMaybe 0) (fsFileMtime abs)
-    size = fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize abs)
+    mtime = fmap (fromMaybe 0) (fileMtime abs)
+    size = fmap (\o => natToInt (fromMaybe 0 o)) (fileSize abs)
   in (m.cmName, SourceInfo abs m.cmSrc mtime size)
 
 -- 只有「声明了导出模块的包」才写接口对象。
@@ -1197,14 +1197,14 @@ writeIfaceShadowGo memo ctx target checked pre clean =
         -- 闭包只算一次：让 `depElabUnitKeyTable` 自己再跑一遍 `ifaceModsEff`（那是「读全部源文件
         -- + 算地址 + 取 header」的全量扫描）等于把最贵的一步做两遍。
       in let
-        t0 = clockNow
+        t0 = now
         mods =
           case pre of
             Just known => pure known
             Nothing => ifaceModsEff ctx
-        t1 = clockNow
+        t1 = now
         sources = ownSourceInfos ctx mods
-        t2 = clockNow
+        t2 = now
       in let
           depTbl = map modHashPair (depModsOf ctx mods)
           own = selfModsOf ctx mods
@@ -1218,7 +1218,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
                 in (OkC [])
             OkC modules =>
               let
-                t3 = clockNow
+                t3 = now
               in let
                   unwritten = missingNamesOf required (map euNameOf modules)
                   -- 只写脏模块（干净模块的接口已在它的地址上）。
@@ -1249,7 +1249,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
                     let
                       _ = obsMarkEff "vuna.iface.write"
                       n = writeElabUnitsMemoEff memo ctx own toWrite
-                      t4 = clockNow
+                      t4 = now
                     in let
                         _ = log! "info" "iface-write=${n}/${length modules} closure=${length own} phases mods=${strFromInt ((t1 - t0) / 1000)}ms sources=${strFromInt ((t2 - t1) / 1000)}ms compute=${strFromInt ((t3 - t2) / 1000)}ms write=${strFromInt ((t4 - t3) / 1000)}ms"
                       in (OkC modules)
