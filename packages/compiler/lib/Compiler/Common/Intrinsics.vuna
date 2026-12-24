@@ -290,6 +290,40 @@ builtinEffectOf BkTty =
 export builtinEffectTag : LangNames -> BuiltinEffectKind -> String
 builtinEffectTag ln kind = langItemValue ln (builtinEffectOf kind).beTag
 
+-- | 效应内部族名（公共效应名是它的类型别名；行标签归约后得到内部族 canonical 名）。
+effectInternalFamilyName : String -> String
+effectInternalFamilyName name = "Vuna__effect__" ++ name
+
+prefixOfDotted : String -> String
+prefixOfDotted s =
+  let
+    n = strLength s
+    i = lastDotIdx s 0 n (0 - 1)
+  in if i < 0 then "" else strSubstring 0 i s
+
+lastDotIdx : String -> Int -> Int -> Int -> Int
+lastDotIdx s i n found =
+  if i >= n then found else lastDotIdx s (i + 1) n (if strAt s i == 46 then i else found)
+
+lastSegOfDotted : String -> String
+lastSegOfDotted s =
+  let
+    n = strLength s
+    i = lastDotIdx s 0 n (0 - 1)
+  in if i < 0 then s else strSubstring (i + 1) (n - (i + 1)) s
+
+builtinEffectInternalTag : LangNames -> BuiltinEffectKind -> String
+builtinEffectInternalTag ln kind =
+  let
+    tag = builtinEffectTag ln kind
+    p = prefixOfDotted tag
+    h = effectInternalFamilyName (lastSegOfDotted tag)
+  in if p == "" then h else "${p}.${h}"
+
+builtinEffectTagMatches : LangNames -> BuiltinEffectKind -> String -> Bool
+builtinEffectTagMatches ln kind tag =
+  tag == builtinEffectTag ln kind || tag == builtinEffectInternalTag ln kind
+
 -- | 行标签 → 家族；标签来自源码 / IR，文本查询是 ABI 边界。
 export builtinKindOfTag : LangNames -> String -> Maybe BuiltinEffectKind
 builtinKindOfTag ln tag = builtinKindOfTagRest ln tag allValues
@@ -297,7 +331,7 @@ builtinKindOfTag ln tag = builtinKindOfTagRest ln tag allValues
 builtinKindOfTagRest : LangNames -> String -> List BuiltinEffectKind -> Maybe BuiltinEffectKind
 builtinKindOfTagRest ln tag [] = Nothing
 builtinKindOfTagRest ln tag (kind :: rest) =
-  if builtinEffectTag ln kind == tag then Just kind else builtinKindOfTagRest ln tag rest
+  if builtinEffectTagMatches ln kind tag then Just kind else builtinKindOfTagRest ln tag rest
 
 -- | 效应名别名全名 → 家族。
 export builtinKindOfAlias : LangNames -> String -> Maybe BuiltinEffectKind
@@ -344,7 +378,7 @@ builtinEffectImplOf ln tag = builtinEffectImplOfRest ln tag allValues
 builtinEffectImplOfRest : LangNames -> String -> List BuiltinEffectKind -> String
 builtinEffectImplOfRest ln tag [] = ""
 builtinEffectImplOfRest ln tag (kind :: rest) =
-  if builtinEffectTag ln kind == tag then effectImplName ln (builtinEffectOf kind).beImpl else builtinEffectImplOfRest ln tag rest
+  if builtinEffectTagMatches ln kind tag then effectImplName ln (builtinEffectOf kind).beImpl else builtinEffectImplOfRest ln tag rest
 
 -- | 标签对应的失败收口 handler；该家族没有失败通道时返回空串。
 export builtinEffectErrorRunDefaultOf : LangNames -> String -> String
@@ -353,7 +387,7 @@ builtinEffectErrorRunDefaultOf ln tag = builtinEffectErrorRunDefaultOfRest ln ta
 builtinEffectErrorRunDefaultOfRest : LangNames -> String -> List BuiltinEffectKind -> String
 builtinEffectErrorRunDefaultOfRest ln tag [] = ""
 builtinEffectErrorRunDefaultOfRest ln tag (kind :: rest) =
-  if builtinEffectTag ln kind == tag then effectImplName ln (builtinEffectOf kind).beErrorImpl else builtinEffectErrorRunDefaultOfRest ln tag rest
+  if builtinEffectTagMatches ln kind tag then effectImplName ln (builtinEffectOf kind).beErrorImpl else builtinEffectErrorRunDefaultOfRest ln tag rest
 
 -- | 该标签是否是内建 io 效应（`beImpl` 为空表示只允许行、无需预装 handler）。
 export isBuiltinEffectTag : LangNames -> String -> Bool
@@ -362,7 +396,7 @@ isBuiltinEffectTag ln tag = builtinEffectExistsRest ln tag allValues
 builtinEffectExistsRest : LangNames -> String -> List BuiltinEffectKind -> Bool
 builtinEffectExistsRest ln tag [] = False
 builtinEffectExistsRest ln tag (kind :: rest) =
-  if builtinEffectTag ln kind == tag then True else builtinEffectExistsRest ln tag rest
+  if builtinEffectTagMatches ln kind tag then True else builtinEffectExistsRest ln tag rest
 
 -- ---------------------------------------------------------------
 -- 内建 io 能力矩阵：标签 × 后端

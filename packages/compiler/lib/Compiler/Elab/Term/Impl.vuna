@@ -898,15 +898,22 @@ checkCondBoolFuel fuel globals ctx ec c sp =
 data PerfFamily : Type where
   PerfFamily : String -> String -> String -> PerfFamily
 
--- 短名：去掉 `Op` 后缀（`ConsoleOp` → `Console`）。
+-- 短名：效应内部族名去掉编译器保留前缀得到公共效应名。
+effectShortOfFamily : String -> String
+effectShortOfFamily last =
+  if startsWith "Vuna__effect__" last then
+    strSubstring 14 (strLength last - 14) last
+  else last
+
 perfShortOf : String -> Maybe String
-perfShortOf last =
-  if endsWith "Op" last then
-    let
-      n = strLength last
-    in if n > 2 then Just (substring 0 (Nat.fromIntClamp (n - 2)) last) else Nothing
-  else
-    Nothing
+perfShortOf last = Just (effectShortOfFamily last)
+
+handlerCanonicalOfFamily : String -> String
+handlerCanonicalOfFamily famCanon =
+  let
+    p = prefixOfName famCanon
+    h = effectHandlerName (effectShortOfFamily (lastSeg famCanon))
+  in if p == "" then h else "${p}.${h}"
 
 perfFamilyOfCanonical : String -> Maybe PerfFamily
 perfFamilyOfCanonical canon =
@@ -914,8 +921,8 @@ perfFamilyOfCanonical canon =
     Just short => Just (PerfFamily canon (prefixOfName canon) short)
     Nothing => Nothing
 
--- op 的类型值必须是全局 data 族的应用（`Base.Effect.Console.ConsoleOp`、`StateOp Nat`）；
--- 族参数允许是中性 spine（State/Reader 的 s 由行/期望类型解），族名取 spine head。
+-- op 的类型值必须是全局效应族的应用（`Base.Effect.Console.console`、状态效应族）；
+-- 族参数允许是中性 spine，族名取 spine head。
 perfFamilyOfValue : Ec -> Value -> Maybe PerfFamily
 perfFamilyOfValue ec v =
   case forceVal ec v of
@@ -1213,7 +1220,7 @@ validatePerOpHandlerFuel fuel globals ctx ec sp opH =
                  Nothing => OkC MkUnit
                  Just famCanon =>
                    let
-                     handlerName = famCanon ++ "Handler"
+                     handlerName = handlerCanonicalOfFamily famCanon
                    in case dtDataLookupEc ec handlerName of
                         Nothing => tcErr1 sp (UnknownRecord handlerName) handlerName
                         Just rdd =>

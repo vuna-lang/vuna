@@ -4,15 +4,15 @@ import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect p
-  fun p : Int -> Int
+  fun ping : Int -> Int
 
-tick : () ->{POp} Int
-tick = p 1
+tick : () ->{p} Int
+tick = ping 1
 
 once : () ->{} Int
 once =
   handle tick {
-    fun p v -> v
+    fun ping v -> v
   }
 
 loop : Nat -> (() ->{} Int)

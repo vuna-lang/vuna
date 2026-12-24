@@ -488,11 +488,11 @@ filterKinds kinds name (e :: rest) =
 export findExportCtors : List ExportEntry -> String -> List ExportEntry
 findExportCtors entries name = filterCtors name entries
 
--- | 导出表里 kind 为 ctor 且公开名匹配的全部条目。
+-- | 导出表里 kind 为 ctor/op 且公开名匹配的全部条目（op 只供 handler 子句解析）。
 filterCtors : String -> List ExportEntry -> List ExportEntry
 filterCtors name [] = []
 filterCtors name (e :: rest) =
-  if e.kind == "ctor" && e.public == name then
+  if (e.kind == "ctor" || e.kind == "op") && e.public == name then
     (::) e (filterCtors name rest)
   else
     filterCtors name rest

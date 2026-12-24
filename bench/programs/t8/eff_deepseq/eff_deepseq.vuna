@@ -4,13 +4,13 @@ import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect p
-  fun p : Int -> Int
+  fun ping : Int -> Int
 
-sum : Nat ->{POp} Int
+sum : Nat ->{p} Int
 sum 0 = pure 0
 sum (Succ m) =
   let
-    x = p 1
+    x = ping 1
     y = sum m
   in x + y
 
@@ -18,6 +18,6 @@ main : Int
 main =
   runMain (
       handle (sum (natFromInt 2000)) {
-        fun p n -> n
+        fun ping n -> n
       }
     )

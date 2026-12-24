@@ -4,19 +4,19 @@ import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect tick
-  fun tick : Int -> Int
+  fun tock : Int -> Int
 
-loop : Nat -> Int ->{TickOp} Int
+loop : Nat -> Int ->{tick} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   let
-    x = tick 1
+    x = tock 1
   in loop m (acc + x)
 
 main : Int
 main =
   runMain (
       handle (loop (natFromInt 20000) 0) {
-        fun tick n -> n
+        fun tock n -> n
       }
     )
