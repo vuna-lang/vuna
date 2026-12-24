@@ -551,6 +551,11 @@ effRowExtendName ln = langItemValue ln LiActionRowExtendName
 export effLabelName : LangNames -> String
 effLabelName ln = langItemValue ln LiActionLabelName
 
+-- | 编译器生成行标签时使用的内部引用标记；Resolver 按当前 LangNames 解析到
+-- 真实行标签类型（源码 EffLabel 或编译器注入的 `Prelude.Vuna__row__label`）。
+export internalRowLabelRef : String
+internalRowLabelRef = "@vuna@row@label"
+
 -- | 结构记录字段条目 `Prelude.Field`（`Field : String -> Type -> Type`）。
 export fieldTypeName : LangNames -> String
 fieldTypeName ln = langItemValue ln LiFieldTypeName
