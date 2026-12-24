@@ -1388,16 +1388,13 @@ wrapOpaqueAltFuel : Int -> Int -> List Int -> CaseAlt -> CaseAlt
 wrapOpaqueAltFuel fuel depth idxs (CaseAlt name binders body) =
   CaseAlt name binders (wrapOpaqueUsesFuel (fuel - 1) (depth + length binders) idxs body)
 
--- 线性类型判定（结构保守）：线性族头或内建一次性闭包 `LinFun`。
+-- 线性类型判定（结构保守）：线性族头。
 export isLinearType : Ec -> Value -> Bool
 isLinearType ec v =
   if ecHasLinear ec then
     isLinearTypeFuel 64 ec v
   else
-    case forceVal ec v of
-      -- `LinFun` 是内建线性类型，不依赖环境里是否出现过 `linear data`。
-      VNeutral (NGlobal g _sp) => g == linFunTypeName (ecLangOf ec)
-      _ => False
+    False
 
 isLinearTypeFuel : Int -> Ec -> Value -> Bool
 isLinearTypeFuel fuel ec v =
@@ -1408,7 +1405,7 @@ isLinearTypeFuel fuel ec v =
       VNeutral n =>
         case n of
           -- 非线性族带线性实参时，值里可能夹带线性值（`List Token` / `() ->{r} Token`）。
-          NGlobal g sp => if g == linFunTypeName (ecLangOf ec) then True else if dataLinearName ec g then True else anyLinearVals (fuel - 1) ec sp
+          NGlobal g sp => if dataLinearName ec g then True else anyLinearVals (fuel - 1) ec sp
           NVar _name _lvl _sp => False
       VCon c _args => ctorLinearName ec c
       VType _ => False
@@ -1444,14 +1441,14 @@ ctorLinearName ec c =
     Nothing => False
 
 -- | 非线性类型构造子带线性实参（`List Token` / `() ->{r} Token`）：返回该构造子名。
--- `Pi` 与内建 `LinFun`、以及声明为 `linear` 的族豁免。
+-- `Pi` 与声明为 `linear` 的族豁免。
 export linearContainmentOf : Ec -> Value -> Maybe String
 linearContainmentOf ec v =
   case forceVal ec v of
     VNeutral n =>
       case n of
         NGlobal g sp =>
-          if g == linFunTypeName (ecLangOf ec) || dataLinearName ec g then
+          if dataLinearName ec g then
             Nothing
           else
             case firstLinearValue 64 ec sp of
@@ -1485,23 +1482,6 @@ containmentInTypeFuel fuel ec v =
           Just head => Just head
           Nothing => containmentInTypeFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar name 0 []
       _ => linearContainmentOf ec v
-
--- | 一次性闭包类型 `LinFun a b` 拆出定义域与余域；其它类型返回 `Nothing`。
--- `LinFun` 是内建类型头（中性全局应用），不是 Pi：普通函数类型仍走 `VPi`。
-export linFunArgs : Ec -> Value -> Maybe (Value, Value)
-linFunArgs ec v =
-  case forceVal ec v of
-    VNeutral n =>
-      case n of
-        NGlobal g sp =>
-          if g == linFunTypeName (ecLangOf ec) then
-            case sp of
-              [dom, cod] => Just (dom, cod)
-              _ => Nothing
-          else
-            Nothing
-        _ => Nothing
-    _ => Nothing
 
 -- Pi 域若线性，binder 必须是 1；否则保留声明量。
 export rigForLinearDomain : Ec -> Span -> String -> Rig -> Value -> Check Rig

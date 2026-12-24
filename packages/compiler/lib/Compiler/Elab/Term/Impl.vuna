@@ -2987,34 +2987,7 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending rows =
                             )
                       )
                 )
-      VNeutral _ =>
-        case linFunArgs ec forced of
-          Just (dom, cod) =>
-            case args of
-              [] => OkC ([], wrapRowResult (ecLangOf ec) rows forced, ec)
-              a :: rest =>
-                Compiler.Common.Check.bind (rigForLinearDomain ec sp "_" (piBinderRig (ecLangOf ec) False dom) dom) (
-                    \argRig2 =>
-                      Compiler.Common.Check.bind (expandArgListLit ec dom a) (
-                          \a2 =>
-                            Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec a2 dom) (
-                                \p =>
-                                  case p of
-                                    (aTerm, ec1) =>
-                                      Compiler.Common.Check.bind (inferArgsGoPos (fuel - 1) globals ctx ec1 cod rest sp Nothing (explicitIdx + 1) pending rows) (
-                                          \q =>
-                                            case q of
-                                              (argTerms, resTy, ec2) => OkC ((::) (aTerm, argRig2) argTerms, resTy, ec2)
-                                        )
-                              )
-                        )
-                  )
-          Nothing =>
-            case args of
-              [] => OkC ([], wrapRowResult (ecLangOf ec) rows forced, ec)
-              a :: _rest => tcErr0 (exprSpan a) TooManyArgs
-      -- `LinFun` 只可能是 `VNeutral`；其余头部（类型 / 值 / 构造子）都不能当函数用，
-      -- 统一落到 TooManyArgs。
+      -- 其余头部（类型 / 值 / 构造子）都不能当函数用，统一落到 TooManyArgs。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ =>
         case args of
@@ -4809,10 +4782,7 @@ remainingExplicitPis fuel ctx ec v =
           v2 = VNeutral (NVar name (ctxDepth ctx) [])
           rest = remainingExplicitPis (fuel - 1) ctx ec (applyClosure (ecLangOf ec) clo v2)
         in if implicit then rest else rest + 1
-      _ =>
-        case linFunArgs ec v of
-          Just (_dom, cod) => 1 + remainingExplicitPis (fuel - 1) ctx ec cod
-          Nothing => 0
+      _ => 0
 
 
 piRowEffectfulFuel : Int -> Ec -> Value -> Bool
@@ -5634,8 +5604,7 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                           let
                             inner2 = if opaqueRuntimeBinder ec1 ctx lamRig dom then wrapOpaqueUses [0] inner else inner
                             -- 普通 Pi 位置：保留旧的保守位置检查（`Elab.Usage.checkDefCapture`）。
-                            -- do 块的 bind 续延 λ 会捕获线性 `k`，这里不能直接拒绝；
-                            -- 类型定向的 `LinFun` 路径在下面的 `VNeutral` 分支单独处理。
+                            -- do 块的 bind 续延 λ 会捕获线性 `k`，这里不能直接拒绝。
                             slot0 = lamTyOfOrigin (lamOriginForResult ec1 slotRes) (Just (quote (ecLangOf ec) lvl dom)) $ Just $ quote (ecLangOf ec) (lvl + 1) slotRes
                             slot = if ctxHasLinear ec ctx then if termHasOuterLinear ec ctx2 inner then markLamLinear slot0 else slot0 else slot0
                           in OkC (TLam name lamRig slot nameSp inner2, ec1)
@@ -5665,26 +5634,7 @@ checkLamFuelGoPi fuel globals ctx ec ((name, nameSp) :: rest) body expected sp =
                   ErrC _ => tcErr0 sp LambdaTooManyParams
       VType _ => tcErr0 sp LambdaTooManyParams
       VLam _ _ _ => tcErr0 sp LambdaTooManyParams
-      VNeutral _ =>
-        case linFunArgs ec forced of
-          Just (dom, cod) =>
-            let
-              lvl = ctxDepth ctx
-              ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
-              ecA = recordBinderAt name nameSp ctx2 ec
-            in Compiler.Common.Check.bind (rigForLinearDomain ec sp name (piBinderRig (ecLangOf ec) False dom) dom) (
-                \lamRig =>
-                  Compiler.Common.Check.bind (checkLamFuelGo (fuel - 1) globals ctx2 ecA rest body cod sp) (
-                      \p =>
-                        case p of
-                          (inner, ec1) =>
-                            let
-                              inner2 = if opaqueRuntimeBinder ec1 ctx lamRig dom then wrapOpaqueUses [0] inner else inner
-                              slot = lamTyOfOrigin (lamOriginForResult ec1 cod) (Just (quote (ecLangOf ec) lvl dom)) $ Just $ quote (ecLangOf ec) (lvl + 1) cod
-                            in OkC (TLam name lamRig slot nameSp inner2, ec1)
-                    )
-              )
-          Nothing => tcErr0 sp LambdaTooManyParams
+      VNeutral _ => tcErr0 sp LambdaTooManyParams
       VMeta _ _ => tcErr0 sp LambdaTooManyParams
       VApp _ _ => tcErr0 sp LambdaTooManyParams
       VCon _ _ => tcErr0 sp LambdaTooManyParams

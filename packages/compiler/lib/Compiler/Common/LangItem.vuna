@@ -10,7 +10,6 @@ import Base.Container.HashMap
 -- | 编译器识别的库级契约项。
 export data LangItem(..) : Type where
   LiArrayTypeName : LangItem
-  LiLinFunTypeName : LangItem
   LiUnitTypeName : LangItem
   LiUnitCtorName : LangItem
   LiVecTypeName : LangItem
@@ -124,7 +123,6 @@ export record ContractSpec(..) where
 -- | 契约描述（唯一清单，按 LangItem 穷尽匹配）。
 export contractSpec : LangItem -> ContractSpec
 contractSpec LiArrayTypeName = ContractSpec "Prelude" "" "Array" CkType
-contractSpec LiLinFunTypeName = ContractSpec "Prelude" "" "LinFun" CkType
 contractSpec LiUnitTypeName = ContractSpec "Prelude" "" "Unit" CkType
 contractSpec LiUnitCtorName = ContractSpec "Prelude" "Unit" "MkUnit" CkCtor
 contractSpec LiVecTypeName = ContractSpec "Prelude" "" "Vec" CkType
@@ -227,7 +225,6 @@ fallbackContractSpec _ = Nothing
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
 export record LangNames(..) where
   lnArrayTypeName : String
-  lnLinFunTypeName : String
   lnUnitTypeName : String
   lnUnitCtorName : String
   lnVecTypeName : String
@@ -321,7 +318,6 @@ export record LangNames(..) where
 -- | LangItem → 已解析的 canonical 名字（穷尽匹配）。
 export langItemValue : LangNames -> LangItem -> String
 langItemValue ln LiArrayTypeName = lnArrayTypeName ln
-langItemValue ln LiLinFunTypeName = lnLinFunTypeName ln
 langItemValue ln LiUnitTypeName = lnUnitTypeName ln
 langItemValue ln LiUnitCtorName = lnUnitCtorName ln
 langItemValue ln LiVecTypeName = lnVecTypeName ln
@@ -418,7 +414,6 @@ neutralLangNames =
   LangNames
     {
       lnArrayTypeName = "",
-      lnLinFunTypeName = "",
       lnUnitTypeName = "",
       lnUnitCtorName = "",
       lnVecTypeName = "",

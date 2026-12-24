@@ -155,7 +155,6 @@ resolveLangNames modules =
   LangNames
     {
       lnArrayTypeName = resolveItem modules LiArrayTypeName,
-      lnLinFunTypeName = resolveItem modules LiLinFunTypeName,
       lnUnitTypeName = resolveItem modules LiUnitTypeName,
       lnUnitCtorName = resolveItem modules LiUnitCtorName,
       lnVecTypeName = resolveItem modules LiVecTypeName,

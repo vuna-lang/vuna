@@ -894,12 +894,6 @@ primReduce defs sols fuel g sp =
           VLam _ _ clo => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
           _ => Nothing
       Nothing => Nothing
-  else if g == discardLinFunName then
-    let
-      -- 隐藏 helper：`{a} {b} -> (1 k : LinFun a b) -> Unit`。两个类型实参擦除后
-      -- 运行时脊长 3（带隐式）或 1（编译器直接构造）；只在完整应用时归约。
-      n = length sp
-    in if n == 1 || n == 3 then Just (VCon (unitCtorName ln) []) else Nothing
   else
     case findIntrinsic g of
       Just i =>

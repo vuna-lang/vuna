@@ -3,4 +3,5 @@ export axiom Int : Type
 export axiom String : Type
 export axiom Float : Type
 export axiom Array : Type -> Type
+-- BOOTSTRAP-TODO(0.1.1-alpha.1): 旧锚点仍检查 Prelude.LinFun 公开契约；编译器支持已删除，仅保留声明供 stage0 检查，0.1.1-alpha.1 锚点后删除。
 export axiom LinFun : Type -> Type -> Type

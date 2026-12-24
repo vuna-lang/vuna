@@ -255,7 +255,6 @@ intrinsicActionRow : LangNames -> BuiltinTy -> IrRow
 intrinsicActionRow _ (IAction _) = emptyIrRow
 intrinsicActionRow ln (IEffAction row _) = intrinsicRowOf ln row
 intrinsicActionRow ln (IFun _ cod) = intrinsicActionRow ln cod
-intrinsicActionRow ln (IFun1 _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IFunEff row _ _) = intrinsicRowOf ln row
 intrinsicActionRow ln (IPi _ cod) = intrinsicActionRow ln cod
 intrinsicActionRow ln (IPiRow _ cod) = intrinsicActionRow ln cod
@@ -578,20 +577,6 @@ foldAppTerm f (p :: rest) = foldAppTerm (TApp f (firstOf p) (secondOf p) spanEmp
 runtimeArg : (Term, Rig) -> Bool
 runtimeArg p = not $ rigIsErased $ secondOf p
 
--- | `@vuna@discardLinFun k`：编译器内建 helper，直接降成 `MkUnit`，不求值 `k`
--- （`k` 是纯闭包值，丢弃后由 GC 回收）。类型实参是擦除量，按运行时实参过滤。
-discardHelperIn : LangNames -> Term -> Maybe Ir
-discardHelperIn ln t =
-  case flattenAppSpine t of
-    (TGlobal g, args) =>
-      if g == discardLinFunName then
-        case filter runtimeArg args of
-          [] => Nothing
-          _ => Just (IrCtor (unitTypeName ln) (unitCtorName ln) Nothing [])
-      else
-        Nothing
-    _ => Nothing
-
 -- | 合成隐藏入口执行边界：把入口动作 thunk 应用到 Unit 实参。
 -- 入口物化与 native main 钩子按名字引用它；源码不能调用这个内部名。
 entryRunArgBinder : IrBinder
@@ -690,20 +675,17 @@ lowerPlainAppFuel fuel env st binders t sp =
   else
     case t of
       TApp f a rig _sp =>
-        case discardHelperIn (lwLangOf env) t of
-          Just unitIr => OkC (unitIr, st)
-          Nothing =>
-            case flattenIntrinsicAppIn t of
-              Just (sym, args) =>
-                if inlineArityMatchesIn (irRtSymText sym) args then
-                  Compiler.Common.Check.bind (lowerInlineArgsFuel (fuel - 1) env st binders args) (
-                      \p =>
-                        case p of
-                          (irs, st2) => OkC (wrapRtLocIfRaises sp sym (IrRtApp sym irs), st2)
-                    )
-                else
-                  lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
-              Nothing => lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
+        case flattenIntrinsicAppIn t of
+          Just (sym, args) =>
+            if inlineArityMatchesIn (irRtSymText sym) args then
+              Compiler.Common.Check.bind (lowerInlineArgsFuel (fuel - 1) env st binders args) (
+                  \p =>
+                    case p of
+                      (irs, st2) => OkC (wrapRtLocIfRaises sp sym (IrRtApp sym irs), st2)
+                )
+            else
+              lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
+          Nothing => lowerAppFallbackFuel (fuel - 1) env st binders f a rig sp
       _ => icInternal "lowerPlainApp expects an application"
 
 -- | 可能失败的运行时调用点包一层源码位置标注（`Ir.RuntimeContract.irRtLocSym`）。
@@ -1955,8 +1937,6 @@ ivarBound env (IAction e) = ivarBound env e
 ivarBound env (IIoResult e) = ivarBound env e
 ivarBound env IIoRead = True
 ivarBound env (IFun a b) = ivarBound env a && ivarBound env b
-ivarBound env (IFun1 a b) = ivarBound env a && ivarBound env b
-ivarBound env (ILinFun a b) = ivarBound env a && ivarBound env b
 ivarBound env (IVar n) = memName n env
 ivarBound env (IPi n body) = ivarBound (n :: env) body
 ivarBound env (IPiNat n body) = ivarBound (n :: env) body
