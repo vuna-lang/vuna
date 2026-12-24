@@ -440,6 +440,15 @@ mainEntryDefName = "@vuna@main_entry"
 export actionMainRunName : String
 actionMainRunName = "Prelude.runMain"
 
+-- | 本地 `mut` 作用域收口 helper：把 `() ->{mut | r} a` 收成 `() ->{ | r} a`。
+-- 只供 Base 的 `withMut*` 作用域入口在源码迁移后使用；入口不暴露。
+export mutScopeName : String
+mutScopeName = "@vuna@scope@mut"
+
+-- | `mut` 纯端点：执行 `() ->{mut} a` 并收成 `a`（只允许 mut 行）。
+export mutScopePureName : String
+mutScopePureName = "@vuna@scope@mutPure"
+
 -- ---------------------------------------------------------------
 -- 调试构造：语言级 debug 名字
 -- ---------------------------------------------------------------

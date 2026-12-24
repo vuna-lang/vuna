@@ -893,6 +893,15 @@ primReduce defs sols fuel g sp =
           VLam _ _ clo => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
           _ => Nothing
       Nothing => Nothing
+  else if g == mutScopeName then
+    lastMaybe sp
+  else if g == mutScopePureName then
+    case lastMaybe sp of
+      Just arg =>
+        case force defs sols (fuel - 1) arg of
+          VLam _ _ clo => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
+          _ => Nothing
+      Nothing => Nothing
   else if g == discardLinFunName then
     let
       -- 隐藏 helper：`{a} {b} -> (1 k : LinFun a b) -> Unit`。两个类型实参擦除后
