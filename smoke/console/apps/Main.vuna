@@ -1,6 +1,5 @@
 import Base
 import Base.Data.Nat
-import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
 main : () ->{EffConsole.console} Int

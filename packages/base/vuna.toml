@@ -38,7 +38,6 @@ modules = [
   "Base.Effect",
   "Base.Effect.Clock",
   "Base.Effect.Console",
-  "Base.Effect.Kernel",
   "Base.Effect.Env",
   "Base.Effect.Fs",
   "Base.Effect.MutOp",

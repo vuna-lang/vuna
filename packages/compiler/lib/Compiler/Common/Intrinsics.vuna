@@ -405,13 +405,9 @@ effPerformEffectName ln = langItemValue ln LiActionPerformEffectName
 export effHandleEffectName : LangNames -> String
 effHandleEffectName ln = langItemValue ln LiActionHandleEffectName
 
--- | 旧锚点源码里手工调用 `Base.Effect.Kernel.handleEffect` 的兼容名；alpha.36 锚点后删除。
-export legacyHandleEffectNames : List String
-legacyHandleEffectNames = ["Base.Effect.Kernel.handleEffect"]
-
--- | 是否认作内部 handler 组合子（新固定目标 + 旧锚点兼容名）。
+-- | 是否认作内部 handler 组合子（编译器注入的固定目标）。
 export isEffectHandleName : LangNames -> String -> Bool
-isEffectHandleName ln name = name == effHandleEffectName ln || memName name legacyHandleEffectNames
+isEffectHandleName ln name = name == effHandleEffectName ln
 
 -- | handle 的效应签名包装：编译器注入的 `Prelude.Vuna__sigFn`。
 export effSigFnName : LangNames -> String

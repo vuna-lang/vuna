@@ -1,6 +1,5 @@
 -- 效应基准：非尾递归到深度 N 才 perform 一次，测续延捕获/恢复的深度成本。
 
-import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect tick

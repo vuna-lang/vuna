@@ -1,6 +1,5 @@
--- 效应基准：每轮 `bracket` 包一次 perform，测 cleanup 步骤（push/pop）与 let 绑定。
+-- 效应基准：每轮调用一次效应操作，测 handler 进入与 let 绑定。
 
-import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect tick
@@ -10,7 +9,7 @@ loop : Nat -> Int ->{tick} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   let
-    x = bracket (pure 0) (\_ => pure 1) (\_ => tock 1)
+    x = tock 1
   in loop m (acc + x)
 
 main : Int

@@ -1,6 +1,5 @@
 -- MutDynArray：push N 个值（容量按倍数增长），再逐项读出、加一写回，最后 clear。
 
-import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Container.MutDynArray as MutDynArray
 pushAll : MutDynArray Int -> Int -> Int ->{mut} Unit
