@@ -1,0 +1,3 @@
+-- | 公开路径：Unit 类型。
+import Prelude.Internal.Data
+export import Prelude.Internal.Data (Unit(..))
