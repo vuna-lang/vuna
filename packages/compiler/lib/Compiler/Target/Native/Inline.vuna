@@ -520,7 +520,32 @@ scalarInlineSize = PassTable.defaultOptConfig.ocScalarInlineSize
 
 bodySmallEnough : Ir -> Bool
 bodySmallEnough inner =
-  if irSize inner <= inlineSize then True else irSize inner <= scalarInlineSize && scalarOnly inner
+  if irSize inner <= inlineSize then True else irSize inner <= scalarInlineSize && (scalarOnly inner || selectorOnly inner)
+
+-- | 纯选择器：单个 case / nat-case 直接把原子值返回给调用点（如枚举 next / code）。
+--   内联后调用消失，且臂体不复制任何计算/分配之外的副作用；分支规模由 scalarInlineSize 封顶。
+selectorOnly : Ir -> Bool
+selectorOnly (IrTail inner) = selectorOnly inner
+selectorOnly (IrCase _ _ scrut alts) = atomicSelector scrut && allAtomicAlts alts
+selectorOnly _ = False
+
+atomicSelector : Ir -> Bool
+atomicSelector (IrVar _) = True
+atomicSelector (IrGlobal _) = True
+atomicSelector (IrInt _) = True
+atomicSelector (IrBool _) = True
+atomicSelector (IrStr _) = True
+atomicSelector (IrFloatLit _) = True
+atomicSelector (IrCtor _ _ _ args) = allAtomic args
+atomicSelector _ = False
+
+allAtomic : List Ir -> Bool
+allAtomic [] = True
+allAtomic (x :: rest) = if atomicSelector x then allAtomic rest else False
+
+allAtomicAlts : List IrAlt -> Bool
+allAtomicAlts [] = True
+allAtomicAlts (a :: rest) = if atomicSelector a.irAltBody then allAtomicAlts rest else False
 
 scalarOnly : Ir -> Bool
 scalarOnly (IrVar _) = True
