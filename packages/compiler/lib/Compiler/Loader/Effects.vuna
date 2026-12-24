@@ -17,15 +17,34 @@ import Compiler.Frontend.Reserved
 -- | 把声明表里的 `effect` 展开成普通声明：`effect` 生成 op 族、每个操作的 sender
 -- （`fun` / `ctl` 都按结果索引族处理）与类型参数（`effect ask(a)` 生成族参数与 sender 的
 -- 隐式类型参数）。`prefix` 是模块前缀，sender 的 key 与 `handle` 一致。
+-- `Prelude.Io` 始终注入内部 io 标记；旧源码里的 `effect io` 展开也走同一标记声明。
 export expandEffects : String -> List Decl -> Check (List Decl)
-expandEffects prefix [] = OkC []
-expandEffects prefix (d :: rest) =
+expandEffects prefix decls =
+  Compiler.Common.Check.bind
+    (expandEffectsGo prefix decls)
+    (\expanded =>
+      if prefix == "Prelude.Io" && not (hasIoEffectDecl decls) then
+        OkC (append expanded [ioMarkerDecl "io" (detachedNodeRef spanEmpty)])
+      else
+        OkC expanded)
+
+hasIoEffectDecl : List Decl -> Bool
+hasIoEffectDecl [] = False
+hasIoEffectDecl (d :: rest) =
+  case d of
+    DEffect "io" params ops _ => length params == 0 && length ops == 0
+    DFamily "io" _ _ _ _ _ _ _ _ => True
+    _ => hasIoEffectDecl rest
+
+expandEffectsGo : String -> List Decl -> Check (List Decl)
+expandEffectsGo prefix [] = OkC []
+expandEffectsGo prefix (d :: rest) =
   case d of
     DEffect name params ops ref =>
       Compiler.Common.Check.bind
-        (expandEffects prefix rest)
+        (expandEffectsGo prefix rest)
         (\rest2 => OkC (append (expandEffectDecl prefix name params ops ref) rest2))
-    _ => Compiler.Common.Check.bind (expandEffects prefix rest) (\rest2 => OkC (d :: rest2))
+    _ => Compiler.Common.Check.bind (expandEffectsGo prefix rest) (\rest2 => OkC (d :: rest2))
 
 -- | 规范名：`mangle` 的同口径（Effects 不依赖 Loader.Modules）。
 canonicalName : String -> String -> String
