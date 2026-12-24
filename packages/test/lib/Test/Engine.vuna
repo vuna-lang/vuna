@@ -174,64 +174,19 @@ runProjectMixedOn sink host opts env p =
   runProjectWithOn sink host opts env p
 
 -- | 标准效果行的顺序执行；并行由 CLI 子进程 worker 承担。
-export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet -> ( () ->{} (List CaseResult) )
+export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process} (List CaseResult)
 runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => pure MkUnit) opts cost env p
 
 -- | 同 `runProjectParIO`，每条结果完成时写一行（顺序实时回调）。
-export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.console} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet -> ( () ->{} (List CaseResult) )
+export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.console} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process} (List CaseResult)
 runProjectParIOWith sink opts cost env p =
   let
     selected = casesOf (selectProject opts p)
-  in runRowPure (runProjectWithOn (liftProgress sink) runHostReal opts env ({ p | projectCases = selected })) >>= \res =>
-      case res of
-        Err e =>
-          let
-            failures = rowFailures selected e
-          in notifyResults (closeProgress sink) 1 failures >>= \_ => pure failures
-        Ok rs => pure rs
+  in runProjectWithOn (liftProgress sink) runHostReal opts env ({ p | projectCases = selected })
 
 -- | 内部：顺序路径的回调提升到标准行。
-liftProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult ->{EffMut.mut, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} Unit
+liftProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process} Unit
 liftProgress sink done r = sink done r
-
--- | 内部：闭合行里的回调（`() ->{}` 上下文用）。
-closeProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult -> ( () ->{} Unit )
-closeProgress sink done r = \_ => runMain (EffConsole.consoleDefault (sink done r))
-
--- | 内部：按顺序补发回调（闭合行里的纯动作）。
-notifyResults : (Int -> CaseResult -> ( () ->{} Unit )) -> Int -> List CaseResult -> ( () ->{} Unit )
-notifyResults sink _ [] = pure MkUnit
-notifyResults sink done (r :: rest) =
-  let
-    notified = sink done r
-  in notifyResults sink (done + 1) rest
-
--- | 内部：把标准行收成 `() ->{}`。
-runRowPure : {a : Type} -> ( () ->{EffMut.mut, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} a ) -> ( () ->{} (Result a) )
-runRowPure comp0 =
-  let
-    comp1 : () ->{EffMut.mut, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} a
-    comp1 = \_ => runMain comp0
-    comp2 = EffFs.fsDefault comp1
-    comp3 = EffConsole.consoleDefault comp2
-    comp4 = EffClock.clockDefault comp3
-    comp5 = EffEnv.envDefault comp4
-    comp6 = EffProcess.processDefault comp5
-    comp7 = EffProcess.runProcessError (EffFs.runFsError comp6)
-  in \_ => rowFlattenResult (runMain comp7)
-
--- | 内部：展平 `Result (Result a)`。
-rowFlattenResult : Result (Result a) -> Result a
-rowFlattenResult (Ok inner) = inner
-rowFlattenResult (Err e) = Err e
-
--- | 内部：行收口失败时给每个 case 记失败。
-rowFailures : List Case -> String -> List CaseResult
-rowFailures cases msg = map (\c => rowFailure (caseNameOf c) msg) cases
-
--- | 内部：单 case 的行收口失败。
-rowFailure : String -> String -> CaseResult
-rowFailure id msg = CaseResult id Failed (addEvent "row-error" msg emptyBundle) 0
 
 -- | 内部：顺序执行递归体；每条结果（含 fail-fast 的 skip）产生后回调。
 runCasesWithOn : (Int -> CaseResult ->{ | r} Unit) -> ((i : Type) -> TestHostOp i ->{ | r} i) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult ->{ | r} (List CaseResult)

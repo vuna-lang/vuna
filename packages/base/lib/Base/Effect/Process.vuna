@@ -1,16 +1,6 @@
 -- | 进程效应：行标签是 `process`，操作显式声明、可被用户 handler 拦截。
--- 默认 handler `processDefault` 把 `process` 转成原语效应 `{io}`（失败通道 ProcessErrorOp 单独收口）。
--- BOOTSTRAP-TODO(0.1.0-alpha.36): 新编译器入口与错误收口已使用内部运行时实现；本公开默认/错误收口实现保留给 alpha.35 锚点，alpha.36 锚点后删除。
-
 import Prelude
 import Prelude.Io
-import Base.Effect.Kernel as Kernel
-import Base.Effect.Io
-import Base.Class.Eq
-import Base.Data.List
-import Base.Data.Nat
-import Base.Data.String
-import Base.Data.Result
 
 -- | 交互式子进程的读结果。
 export data ChildReadResult(..) : Type where
@@ -31,24 +21,14 @@ export effect process
   ctl childClose : Int -> Int
   ctl childResize : Int -> Int -> Int -> Int
 
--- | io 进程操作失败的种类。
-export data ProcessError(..) : Type where
+data ProcessError : Type where
   ProcessNoDir : String -> ProcessError
   ProcessLaunchDenied : String -> ProcessError
   ProcessTooManyChildren : String -> ProcessError
   ProcessIoFault : String -> ProcessError
 
--- | 进程错误效应：复用共享 `AbortOp ProcessError`。
-export ProcessErrorOp : Type -> Type
-ProcessErrorOp = Kernel.AbortOp ProcessError
-
--- | 抛出一个进程启动失败。
-export processFail : ProcessError ->{ProcessErrorOp} a
-processFail e =
-  performEffect "Base.Effect.Process.ProcessErrorOp" (effectId "Base.Effect.Process.ProcessErrorOp") (sigFn (\i => ProcessErrorOp i)) (Kernel.Abort e)
-
 -- | 失败种类的人类可读文本。
-export processErrorText : ProcessError -> String
+processErrorText : ProcessError -> String
 processErrorText (ProcessNoDir p) = "process: ${p}: no such directory"
 processErrorText (ProcessLaunchDenied p) = "process: ${p}: permission denied"
 processErrorText (ProcessTooManyChildren p) = "process: ${p}: too many concurrent child processes"
@@ -77,106 +57,3 @@ childReadOfIo r =
     IoReadData s => ChildData s
     IoReadEof => ChildEof
     IoReadTimeout => ChildTimeout
-
--- | 默认 handler：把 `process` 操作实现为 `io` 原语；失败经 ProcessErrorOp 交给默认错误 handler。
-export processDefault : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{ProcessErrorOp, io | r} a
-processDefault comp =
-  handle comp {
-    ctl selfArgs c ->
-      let
-        v = ioGetArgs
-      in c v
-    ctl selfExit code c ->
-      let
-        v = ioExitProcess code
-      in c v
-    ctl childRunIn dir args c ->
-      let
-        r = ioRunIn dir args
-      in case processIoStep "runIn ${dir}" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => processFail e
-    ctl childSpawn args c ->
-      let
-        r = ioSpawn args
-      in case processIoStep "spawn" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => processFail e
-    ctl childWait h c ->
-      let
-        r = ioWait h
-      in case processIoStep "wait" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => processFail e
-    ctl childSpawnPiped args c ->
-      let
-        r = ioSpawnPiped args
-      in case processIoStep "spawnPiped" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => processFail e
-    ctl childSpawnPty cols rows args c ->
-      let
-        r = ioSpawnPty cols rows args
-      in case processIoStep "spawnPty" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => processFail e
-    ctl childWrite h s c ->
-      let
-        r = ioChildWrite h s
-      in case processIoStep "write" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => processFail e
-    ctl childRead h n t c ->
-      let
-        r = ioChildRead h (natToInt n) t
-      in case processIoStep "read" r of
-          ProcessIoStepOk hr => c (childReadOfIo hr)
-          ProcessIoStepFail e => processFail e
-    ctl childClose h c ->
-      let
-        r = ioChildClose h
-      in case processIoStep "close" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => processFail e
-    ctl childResize h cols rows c ->
-      let
-        r = ioChildResize h cols rows
-      in case processIoStep "resize" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => processFail e
-  }
-
--- | 内部：`runProcessError` 的成功侧 `ret`。
-processErrorRet : {a : Type} -> {r : Row} -> a ->{ | r} Result a
-processErrorRet a = Ok a
-
--- | 把进程启动失败折叠成 `Result`。
-export runProcessError : {a : Type} -> {r : Row} -> ( () ->{ | EffLabel ProcessErrorOp :: r} a ) ->{ | r} (Result a)
-runProcessError comp =
-  handleEffect
-    "Base.Effect.Process.ProcessErrorOp"
-    (effectId "Base.Effect.Process.ProcessErrorOp")
-    (sigFn (\i => ProcessErrorOp i))
-    comp
-    processErrorRet
-    ((\i, op, _ => case op of
-      Kernel.Abort e => Err (processErrorText e)
-    ) : (i : Type) -> (o : ProcessErrorOp i) -> (i ->{ | r} Result a) ->{ | r} Result a)
-
--- | 默认失败 handler：把 ProcessErrorOp 转成 `{io}`（打印诊断并以退出码 1 结束）。
-export processErrorDefault : {a : Type} -> {r : Row} -> ( () ->{ProcessErrorOp, io | r} a ) ->{io | r} a
-processErrorDefault comp =
-  handleEffect
-    "Base.Effect.Process.ProcessErrorOp"
-    (effectId "Base.Effect.Process.ProcessErrorOp")
-    (sigFn (\i => ProcessErrorOp i))
-    comp
-    (\a => pure a)
-    ((\i, op, _ => case op of
-      Kernel.Abort e =>
-        let
-          _ = ioEprint "vuna: ${processErrorText e}\n"
-          _ = ioExit 1
-        in prim_fail "unreachable: process error handler"
-    ) : (i : Type) -> (o : ProcessErrorOp i) -> (i ->{io | r} a) ->{io | r} a)
-

@@ -1,25 +1,2 @@
--- | 控制台效应：行标签是 `console`，操作显式声明、可被用户 handler 拦截。
--- 默认 handler `consoleDefault` 把 `console` 转成原语效应 `{io}`，由程序入口安装。
--- BOOTSTRAP-TODO(0.1.0-alpha.36): 新编译器入口已安装内部运行时默认 handler；本公开默认实现保留给 alpha.35 锚点，alpha.36 锚点后删除。
-
-import Prelude
-import Prelude.Io
-import Base.Data.Nat
-import Base.Effect.Kernel
-import Base.Effect.Io
-
+-- | 控制台效应：声明位于隐藏 Prelude，本模块保留公开路径转发。
 export import Prelude (console, print, eprint)
-
--- | 默认 handler：把 `console` 操作实现为 Prelude 的 `io` 原语。
-export consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
-consoleDefault comp =
-  handle comp {
-    ctl print s k ->
-      let
-        r = ioPrint s
-      in k (natFromInt r)
-    ctl eprint s k ->
-      let
-        r = ioEprint s
-      in k r
-  }

@@ -1,14 +1,6 @@
 -- | 标准输入效应：行标签是 `stdin`，操作显式声明、可被用户 handler 拦截。
--- 默认 handler `stdinDefault` 把 `stdin` 转成原语效应 `{io}`。
--- BOOTSTRAP-TODO(0.1.0-alpha.36): 新编译器入口已安装内部运行时默认 handler；本公开默认实现保留给 alpha.35 锚点，alpha.36 锚点后删除。
-
 import Prelude
 import Prelude.Io
-import Base.Effect.Io
-import Base.Effect.Kernel
-import Base.Data.Maybe
-import Base.Data.Nat
-import Base.Data.String
 
 export effect stdin
   ctl readLine : () -> Maybe String
@@ -21,17 +13,3 @@ stdinReadResult r =
     IoReadData s => Just s
     IoReadEof => Nothing
     IoReadTimeout => Nothing
-
--- | 默认 handler：把 `stdin` 操作实现为 `io` 原语。
-export stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
-stdinDefault comp =
-  handle comp {
-    ctl readLine c ->
-      let
-        r = ioReadLine
-      in c (stdinReadResult r)
-    ctl readBytes k c ->
-      let
-        r = ioReadBytes (natToInt k)
-      in c (stdinReadResult r)
-  }
