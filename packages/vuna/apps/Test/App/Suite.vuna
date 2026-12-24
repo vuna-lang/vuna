@@ -19,10 +19,6 @@ import Apps.Tool.SourceScan
 import Apps.Tool.Cli.Args
 import Apps.Cli.Command
 import Apps.Cli.Args
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
-import Base.Effect.Clock as EffClock
-import Base.Effect.Console as EffConsole
 import Base.Effect.Process as EffProcess
 import Test.Case as TCase
 import Test.Env as TEnv
@@ -248,7 +244,7 @@ export record Case(..) where
   -- | LPT 的默认权重。
   caseCostHint : Int
   -- | case 的 body。
-  caseBodyOf : VEnv.Env ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit
+  caseBodyOf : VEnv.Env ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
   -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
   caseExplain : List String
   -- | 声明的执行阶段（`--inventory` 的 `stages`；见 `Test.Stage`）。
@@ -259,7 +255,7 @@ export record Case(..) where
   caseManifest : String
 
 -- | 普通 case 构造器。
-export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit) -> Case
+export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit) -> Case
 mkCase id tags timeout cost matrix lane inputs costHint body =
   Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] [] [] ""
 
@@ -295,7 +291,7 @@ brokenCase id tags timeout cost matrix msg =
     ""
 
 -- | 内部：读文本文件；文件不存在或是目录时返回 `ErrC`。
-readTextFile : String ->{EffFs.fs} (Check String)
+readTextFile : String ->{fs} (Check String)
 readTextFile path =
   let
     exists = pathExistsFile path
@@ -311,11 +307,11 @@ suiteFileRoot : String -> String
 suiteFileRoot path = parentOf path
 
 -- | 内部：从 test 根向上找仓库根（含 `[workspace]` 的 `vuna.toml`）；找不到时退回起点。
-findRepoRoot : String ->{EffFs.fs} String
+findRepoRoot : String ->{fs} String
 findRepoRoot start = findRepoRootGo 12 start
 
 -- | 内部：`findRepoRoot` 的递归体（`fuel` 防跑飞）。
-findRepoRootGo : Int -> String ->{EffFs.fs} String
+findRepoRootGo : Int -> String ->{fs} String
 findRepoRootGo fuel dir =
   if fuel <= 0 then
     pure dir
@@ -330,7 +326,7 @@ findRepoRootGo fuel dir =
         findRepoRootUp fuel dir
 
 -- | 内部：向上一级；已经到根时停在原地。
-findRepoRootUp : Int -> String ->{EffFs.fs} String
+findRepoRootUp : Int -> String ->{fs} String
 findRepoRootUp fuel dir =
   let
     parent = parentOf dir
@@ -750,7 +746,7 @@ record FixtureWant where
   fwError : Maybe String
 
 -- | 内部：探测 file 型夹具的期望文件。
-parseWant : String ->{EffFs.fs} FixtureWant
+parseWant : String ->{fs} FixtureWant
 parseWant base =
   let
     diag = firstExisting ["${base}.diag.json"]
@@ -761,7 +757,7 @@ parseWant base =
       (chooseWant [(SuffixDiag, diag), (SuffixRunOut, runOut), (SuffixRunErr, runErr), (SuffixOut, sharedOut)])
 
 -- | 内部：目录型夹具的期望文件（`expected.*`）。
-dirWant : String ->{EffFs.fs} FixtureWant
+dirWant : String ->{fs} FixtureWant
 dirWant caseDir =
   let
     diag = firstExisting ["${caseDir}/expected.diag.json"]
@@ -799,7 +795,7 @@ foundName : (FixtureSuffix, String) -> String
 foundName pair = suffixName (firstOf pair)
 
 -- | 内部：按顺序返回第一个存在的文件。
-firstExisting : List String ->{EffFs.fs} (Maybe String)
+firstExisting : List String ->{fs} (Maybe String)
 firstExisting [] = pure Nothing
 firstExisting (p :: rest) =
   let
@@ -903,12 +899,12 @@ wantCase family source id want =
               (\env => TGolden.dispatch env family.familyTimeout id source out family.familyInterp family.familyCheck family.familyCompile family.familyRun family.familyCompareInterp family.familyMatrix)
 
 -- | 内部：负例期望路径 `<base>.diag.json`（结构化诊断是唯一真源）。
-expectPath : String ->{EffFs.fs} String
+expectPath : String ->{fs} String
 expectPath base = pure "${base}.diag.json"
 
 -- | 内部：目录型 family——`entry` 配置时每个子目录一个 case；目录缺失给一个
 -- `Broken` 占位 case。
-discoverDirFamily : Suite -> Family -> String ->{EffFs.fs} (List Case)
+discoverDirFamily : Suite -> Family -> String ->{fs} (List Case)
 discoverDirFamily suite family entry =
   let
     dir = "${suite.suiteRoot}/${family.familyDir}"
@@ -922,7 +918,7 @@ discoverDirFamily suite family entry =
       in concatMapEff (oneDir family dir entry) names
 
 -- | 内部：为一个子目录建 case——目录与入口文件都存在才算夹具，其余跳过。
-oneDir : Family -> String -> String -> String ->{EffFs.fs} (List Case)
+oneDir : Family -> String -> String -> String ->{fs} (List Case)
 oneDir family dir entry name =
   let
     caseDir = "${dir}/${name}"
@@ -948,7 +944,7 @@ substCaseName name text =
   if byteLength "\${case_name}" == 0 then text else join name (split "\${case_name}" text)
 
 -- | 内部：目录型 case——期望文件固定为 `expected.*`，kind 决定比对方式。
-dirCase : Family -> String -> String -> String ->{EffFs.fs} (Check Case)
+dirCase : Family -> String -> String -> String ->{fs} (Check Case)
 dirCase family caseDir source name =
   let
     id = "${family.familyOwner}/${family.familyName}/${name}"
@@ -1004,7 +1000,7 @@ dirCase family caseDir source name =
 
 -- | 内部：文件型 family——每个夹具 `*.vuna` 一个 case；目录缺失给一个 `Broken`
 -- 占位 case。
-discoverFileFamily : Suite -> Family ->{EffFs.fs} (List Case)
+discoverFileFamily : Suite -> Family ->{fs} (List Case)
 discoverFileFamily suite family =
   let
     dir = "${suite.suiteRoot}/${family.familyDir}"
@@ -1040,7 +1036,7 @@ includeActive family =
 
 -- | 内部：为一个夹具文件建 case——跳过非夹具、被 `exclude` 排除与未命中 `include`
 -- 的文件。
-oneFile : Family -> String -> String ->{EffFs.fs} (List Case)
+oneFile : Family -> String -> String ->{fs} (List Case)
 oneFile family dir name =
   if isFixtureName name then
     if matchesExclude family name then
@@ -1063,7 +1059,7 @@ oneFile family dir name =
 -- | 内部：按 `kind` 选 case 形态——lint 用 `<base>.out`，fix 用 `<base>.expected`，
 -- check-error / check-session 用 `<base>.diag.json`；check-ok 无期望文件；其余走
 -- `parseWant` + `wantCase`。
-fileCase : Family -> String -> String -> String ->{EffFs.fs} (Check Case)
+fileCase : Family -> String -> String -> String ->{fs} (Check Case)
 fileCase family source base rel =
   let
     id = "${family.familyOwner}/${family.familyName}/${rel}"
@@ -1179,7 +1175,7 @@ unknownMemberCase suite family name =
     "${manifestFileOf suite family}: [family.members.${name}] 没有对应成员 case（匹配键是 case 名的最后一段）"
 
 -- | 内部：按 entry 选 discovery 方式（有 entry → 目录型；否则文件型）。
-discoverFamily : Suite -> Family ->{EffFs.fs} (List Case)
+discoverFamily : Suite -> Family ->{fs} (List Case)
 discoverFamily suite family =
   let
     cases =
@@ -1402,7 +1398,7 @@ parseManifestFamily suite dirRel entries =
                             in OkC (Family meta.mmName suite.suiteOwner "${dirRel}/family" kind stages.msEntry interpOn checkOn compileOn runOn (interpOn && compileOn && runOn) tags (intOr suite.suiteDefaultTimeout policy.mpTimeout) policy.mpExclude policy.mpInclude meta.mmMatrix meta.mmAreas True meta.mmCost meta.mmFeatures meta.mmInterpCompile members)
 
 -- | 内部：发现 `tests/` 下的 family manifest，追加带 `[family]` 的 family。
-appendManifestFamilies : Suite ->{EffFs.fs} (Check Suite)
+appendManifestFamilies : Suite ->{fs} (Check Suite)
 appendManifestFamilies suite =
   let
     exists = pathExistsDir suite.suiteTestRoot
@@ -1426,7 +1422,7 @@ manifestDirsOf (artifact :: rest) =
     Discovery.TaModule _ => manifestDirsOf rest
 
 -- | 内部：逐个 manifest 读配置；没有 `[family]` 的目录（单 case）跳过。
-loadManifests : Suite -> List String -> List Family ->{EffFs.fs} (Check (List Family))
+loadManifests : Suite -> List String -> List Family ->{fs} (Check (List Family))
 loadManifests _ [] acc = pure $ OkC $ reverse acc
 loadManifests suite (dirRel :: rest) acc =
   let
@@ -1443,7 +1439,7 @@ loadManifests suite (dirRel :: rest) acc =
             OkC family => loadManifests suite rest (family :: acc)
 
 -- | 从包 manifest 的 `[test]` 默认值与 `tests/cases` 的 family manifest 解析 suite。
-export parsePackageTestFile : String ->{EffFs.fs, EffEnv.env} (Check Suite)
+export parsePackageTestFile : String ->{fs, env} (Check Suite)
 parsePackageTestFile path =
   let
     contents = readTextFile path
@@ -1463,7 +1459,7 @@ parsePackageTestFile path =
                 OkC suite => appendManifestFamilies suite
 
 -- | 内部：workspace 根的 `[test]` 默认值（jobs / timeout）；读不到时回落 0 / 300。
-workspaceTestDefaults : String ->{EffFs.fs} (Int, Int)
+workspaceTestDefaults : String ->{fs} (Int, Int)
 workspaceTestDefaults root =
   let
     exists = pathExistsFile "${root}/vuna.toml"
@@ -1568,7 +1564,7 @@ familyInterpIds family =
 
 -- | 对外入口：把每个 family 展开成 case；`cases/run/family/12_fact/12_fact.vuna` 存在时追加
 -- 一个固定的自举冒烟 case（锚点编译夹具 → 链接 → 执行 → 对拍预期输出）。
-export discoverCases : Suite ->{EffFs.fs} (List Case)
+export discoverCases : Suite ->{fs} (List Case)
 discoverCases suite =
   let
     bootstrapPath = "${suite.suiteTestRoot}/cases/run/family/12_fact/12_fact.vuna"

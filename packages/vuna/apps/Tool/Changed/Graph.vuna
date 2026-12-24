@@ -11,11 +11,9 @@ import Compiler.Common.Check
 import Compiler.Frontend.Manifest as Manifest
 import Compiler.Frontend.Packages.Pkg as Pkg
 import Apps.Tool.Changed.Model
-import Base.Effect.Fs as EffFs
-import Base.Effect.Env as EffEnv
 
 -- | 加载 workspace 的包节点（依赖已解析）。
-export loadNodes : String ->{EffFs.fs, EffEnv.env} (Check (List PkgNode))
+export loadNodes : String ->{fs, env} (Check (List PkgNode))
 loadNodes root =
   let
     wsR = Pkg.loadWorkspace root

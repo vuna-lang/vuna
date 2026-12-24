@@ -56,8 +56,9 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
 `ctl op : () -> R`。编译器用闭合标准效应集合识别这些标签，在入口对 `main` 行里剩余的标准
-效应安装内部默认实现（转成 `{io}`），处理后只允许空行或 `{io}`；内部默认实现与 io 原语由
-编译器注入的内部运行时提供，源码不暴露默认 handler 或 io 原语。用户 handler 先行消去自己的
+效应安装内部默认实现（转成 `{io}`），处理后只允许空行或 `{io}`；入口执行由 lowering 的
+隐藏边界完成，源码没有通用的行擦除函数。内部默认实现与 io 原语由编译器注入的内部运行时
+提供，源码不暴露默认 handler 或 io 原语。用户 handler 先行消去自己的
 标签：纯子句得到 `() ->{} a`，真实子句留下 `{io}`。handler `handle` / `handler` 统一接受
 `fun` / `ctl` / `final ctl`，声明 op kind 与子句 kind 交叉校验；效应续延是一次性的，native
 只保留 direct lowering。实例 tag 与 `mask @tag` 机制已删除。行标签、行删除与行拼接以编译器

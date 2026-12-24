@@ -13,7 +13,6 @@ import Base
 import Apps.Cli.Args
 import Apps.Cli.Command
 import Compiler.Common.Check
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
 -- | 工具命令共用入口：`cmd` 只用于错误文案，`specs` 是允许的 flag 表，`args` 是去掉子命令后
@@ -42,7 +41,7 @@ parseTableArgs prog cmds path args =
 -- 读盘守卫（禁止在不存在路径上调 isDirectory）
 -- ---------------------------------------------------------------
 -- | 读一个文本文件：先判存在、再判目录，最后才读。
-export readText : String ->{EffFs.fs} (Check String)
+export readText : String ->{fs} (Check String)
 readText path =
   let
     exists = fileExists path
@@ -59,14 +58,14 @@ readText path =
       pure (err "no such file: ${path}")
 
 -- | 要求路径存在（文件或目录均可）。
-export requireExists : String ->{EffFs.fs} (Check Int)
+export requireExists : String ->{fs} (Check Int)
 requireExists path =
   let
     exists = fileExists path
   in (if exists then OkC 0 else err "no such file: ${path}")
 
 -- | 要求路径存在且是目录。
-export requireDirectory : String ->{EffFs.fs} (Check Int)
+export requireDirectory : String ->{fs} (Check Int)
 requireDirectory path =
   let
     exists = fileExists path
@@ -117,11 +116,11 @@ joinSlashPartsGo (part :: rest) = "${part}/${joinSlashPartsGo rest}"
 --
 -- 递归不沿输入结构下降（[Apps.Tool.Cli.Args.parentOf] 返回 `String`），用显式 fuel（字节长度
 -- 上界）守卫。
-export ensureDirPath : String ->{EffFs.fs, EffProcess.process} Int
+export ensureDirPath : String ->{fs, EffProcess.process} Int
 ensureDirPath path = ensureDirPathGo (strLength path + 2) path
 
 -- | 内部：`ensureDirPath` 的带 fuel 递归实现（`""` / `"."` / `"/"` 视为已到根）。
-ensureDirPathGo : Int -> String ->{EffFs.fs} Int
+ensureDirPathGo : Int -> String ->{fs} Int
 ensureDirPathGo fuel path =
   if fuel <= 0 then
     pure 1
@@ -139,7 +138,7 @@ ensureDirPathGo fuel path =
         in if safe2 then 0 else makeDir path
 
 -- | 内部：路径存在且是目录；不存在返回 `False`（不抛异常）。
-pathExistsDirSafe : String ->{EffFs.fs} Bool
+pathExistsDirSafe : String ->{fs} Bool
 pathExistsDirSafe path =
   let
     exists = fileExists path

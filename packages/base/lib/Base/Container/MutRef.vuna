@@ -42,11 +42,11 @@ modify m f =
 
 -- | 引入一个存 `a` 的作用域：整体结束时标记关闭，最终值丢弃。
 export withMutRef : {a : Type} -> {b : Type} -> a -> (MutRef a ->{mut | r} b) ->{ | r} b
-withMutRef init body = \_ => runMain $ body $ MutRef (@vuna@prim_mrefNew init)
+withMutRef init body = @vuna@scope@mut (body (MutRef (@vuna@prim_mrefNew init)))
 
 -- | 纯端点：body 只剩标记行，执行完丢弃最终状态。
 export withMutRefPure : {a : Type} -> {b : Type} -> a -> (MutRef a ->{mut} b) -> b
-withMutRefPure init body = runMain (withMutRef init body)
+withMutRefPure init body = @vuna@scope@mutPure (\_ => body (MutRef (@vuna@prim_mrefNew init)))
 
 -- | 作用域内单元句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
 export linear newtype Scoped s a : Type where
@@ -64,7 +64,7 @@ newScoped _ init = MkScoped (@vuna@prim_mrefNew init)
 export readScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) a
 readScoped h =
   case h of
-    MkScoped c => MkScopedRead (MkScoped c) (runMain (\_ => @vuna@prim_mrefRead c))
+    MkScoped c => MkScopedRead (MkScoped c) (@vuna@scope@mutPure (\_ => @vuna@prim_mrefRead c))
 
 -- | 原地写新值。
 export writeScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> a -> Scoped s a
@@ -72,7 +72,7 @@ writeScoped h v =
   case h of
     MkScoped c =>
       let
-        _ = runMain (\_ => @vuna@prim_mrefWrite c v)
+        _ = @vuna@scope@mutPure (\_ => @vuna@prim_mrefWrite c v)
       in MkScoped c
 
 -- | 读-改-写一次完成。

@@ -36,7 +36,6 @@ import Compiler.Common.LangItem
 import Compiler.Loader.Selectors
 import Compiler.Common.Intrinsics
 import Compiler.Frontend.Packages.Pkg
-import Base.Effect.Fs as EffFs
 
 -- imports 模块的**可见 fixity 表**（Module 里已含各自的 import 闭包）。
 -- 本模块声明由调用方放在返回列表最前，查找时第一处匹配生效。
@@ -52,10 +51,10 @@ import Base.Effect.Fs as EffFs
 -- | 解析一个源文件：lex 一次，再走语法分析。所有加载路径都走这里。
 -- 编译器路径用 `PmStrict`（语义级语法错误致命）；只需要 AST 的工具（fixity 解析）用
 -- `parseFileWithPathMode PmTool`，别让「重复 binder」把整个文件挡在门外。
-export parseFileWithPath : String -> String ->{EffFs.fs} (Check (SourceFile, FixityFacts))
+export parseFileWithPath : String -> String ->{fs} (Check (SourceFile, FixityFacts))
 parseFileWithPath = parseFileWithPathMode PmStrict
 
-export parseFileWithPathMode : ParseMode -> String -> String ->{EffFs.fs} (Check (SourceFile, FixityFacts))
+export parseFileWithPathMode : ParseMode -> String -> String ->{fs} (Check (SourceFile, FixityFacts))
 parseFileWithPathMode mode path src =
   case obsPure "vuna.parse.lex" (\_ => lexSource src) of
     ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
@@ -79,7 +78,7 @@ parseWith mode path src toks =
 
 -- | 只解析 import 区（依赖边）：闭包扫描用，不付声明区的语法分析，
 -- 词法也只走到 import 区结束（见 `parseHeaderSource`）。
-export parseHeaderWithPath : String -> String ->{EffFs.fs} (Check SourceHeader)
+export parseHeaderWithPath : String -> String ->{fs} (Check SourceHeader)
 parseHeaderWithPath path src =
   case obsPure "vuna.parse.header" (\_ => parseHeaderSource path src) of
     ErrC e => pure $ ErrC $ withSpanFileIfEmpty path e
@@ -701,10 +700,6 @@ entryModuleOfSource pkg name modules imports implicit sf surface =
 replaceModule : Module -> List Module -> List Module
 replaceModule new modules = new :: filter (\m => not (moduleNameOf m == moduleNameOf new)) modules
 
-preludeRunMainExport : List ExportEntry
-preludeRunMainExport =
-  [ExportEntry { kind = "val", public = "runMain", target = actionMainRunName, parent = "" }]
-
 -- | 内部原语效应标记：编译器始终为 `Prelude.Io` 补齐 `io` 导出，
 -- 源码不再需要 `export effect io`；`io` 只在第一方内部模块可见。
 preludeIoExport : List ExportEntry
@@ -716,8 +711,7 @@ computeExports modules prefix imports decls extraExports extraReexports =
   let
     newItems = append (map exportSpecToItem extraExports) extraReexports
     builtinEntries =
-      if prefix == "Prelude" then preludeRunMainExport
-      else if prefix == "Prelude.Io" then preludeIoExport
+      if prefix == "Prelude.Io" then preludeIoExport
       else []
   in Compiler.Common.Check.bind (explicitExports modules prefix decls imports newItems) (
       \es =>
@@ -780,7 +774,7 @@ isPreludeInternalModule : String -> Bool
 isPreludeInternalModule name =
   name == "Prelude.Internal" || startsWith "Prelude.Internal." name
 
-export implicitImports : List Root -> String -> String -> List Import ->{EffFs.fs} (Check (List Import))
+export implicitImports : List Root -> String -> String -> List Import ->{fs} (Check (List Import))
 implicitImports _roots _importerPkg currentName imports =
   let
     names = importModuleNames imports
@@ -891,18 +885,18 @@ modulesOfLoad : Check (List Module, ParseCache) -> Check (List Module)
 modulesOfLoad (ErrC e) = ErrC e
 modulesOfLoad (OkC pair) = OkC (firstOf pair)
 
-loadAll : Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{EffFs.fs} (Check (List Module))
+loadAll : Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{fs} (Check (List Module))
 loadAll fuel rset importerPkg allowApp modules stack imports =
   loadAllCore fuel rset importerPkg allowApp modules stack imports
 
-loadAllCore : Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{EffFs.fs} (Check (List Module))
+loadAllCore : Int -> RootSet -> String -> Bool -> List Module -> List String -> List Import ->{fs} (Check (List Module))
 loadAllCore fuel rset importerPkg allowApp modules stack imports =
   let
     loaded = loadAllCached fuel rset importerPkg allowApp modules emptyParseCache stack imports
   in (modulesOfLoad loaded)
 
 -- | `loadAllCore` 的带缓存形态：`modules` 累加器与 parse 缓存一起穿进穿出。
-loadAllCached : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> List Import ->{EffFs.fs} (Check (List Module, ParseCache))
+loadAllCached : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> List Import ->{fs} (Check (List Module, ParseCache))
 loadAllCached fuel rset importerPkg allowApp modules cache stack imports =
   if fuel <= 0 then
     pure (icFuel "loader")
@@ -916,7 +910,7 @@ loadAllCached fuel rset importerPkg allowApp modules cache stack imports =
             ErrC e => pure (ErrC e)
             OkC (modules2, cache2) => loadAllCached (fuel - 1) rset importerPkg allowApp modules2 cache2 stack rest
 
-pathPrefixOf : List Root -> String -> List String -> Int ->{EffFs.fs} (Maybe (String, Int))
+pathPrefixOf : List Root -> String -> List String -> Int ->{fs} (Maybe (String, Int))
 pathPrefixOf roots importerPkg segs n =
   if n < 1 then
     pure Nothing
@@ -934,10 +928,10 @@ nsDropLocal n [] = []
 nsDropLocal n (x :: rest) = if n <= 0 then (::) x rest else nsDropLocal (n - 1) rest
 
 -- | 该名字是否本包 app 根里的模块（含已加载的）：库模块看不见它们。
-appModuleExists : RootSet -> String ->{EffFs.fs} Bool
+appModuleExists : RootSet -> String ->{fs} Bool
 appModuleExists rset name = appModuleExistsIn (filter isAppRoot rset.rootsEntry) name
 
-appModuleExistsIn : List Root -> String ->{EffFs.fs} Bool
+appModuleExistsIn : List Root -> String ->{fs} Bool
 appModuleExistsIn [] n = pure False
 appModuleExistsIn (r :: rest) n =
   case rootModulePath r n of
@@ -947,7 +941,7 @@ appModuleExistsIn (r :: rest) n =
         exists = fileExists path
       in if exists then True else appModuleExistsIn rest n
 
-loadModule : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import ->{EffFs.fs} (Check (List Module, ParseCache))
+loadModule : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import ->{fs} (Check (List Module, ParseCache))
 loadModule fuel rset importerPkg allowApp modules cache stack imp =
   let
     name = importName imp
@@ -1014,7 +1008,7 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
 -- | `loadModule` 拿到解析结果后的部分：import 校验、import 闭包加载、导出表计算。
 -- 解析结果可能来自 parse 缓存，所以 `root` 由调用方单独传入。入口模块也是普通模块：
 -- 导出面按逐定义 `export` 与重导出项计算。
-loadModuleFrom : Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) ->{EffFs.fs} (Check (List Module, ParseCache))
+loadModuleFrom : Int -> RootSet -> Bool -> List Module -> ParseCache -> List String -> String -> Root -> (SourceFile, FixityFacts) ->{fs} (Check (List Module, ParseCache))
 loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
   let
     sf = firstOf parsed
@@ -1118,7 +1112,7 @@ rootExportsOf ctx =
 
 -- | 入口闭包的模块加载：只展开入口自己的 import（+ 自动注入的 Prelude）。
 -- 入口闭包不因 `[export]` 额外拉入库模块；包检查由调用方选择显式目标。
-loadEntryClosure : PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import ->{EffFs.fs} (Check (List Module))
+loadEntryClosure : PackageContext -> RootSet -> String -> Bool -> List Module -> List Import -> List Import ->{fs} (Check (List Module))
 loadEntryClosure ctx rset entryModule allowApp preloaded imports implicit =
   loadAll
     loaderFuel
@@ -1133,7 +1127,7 @@ loadEntryClosure ctx rset entryModule allowApp preloaded imports implicit =
 -- 加载器把它们当「已加载模块」直接命中：不读源码、不 parse、不算导出表。本包模块与入口
 -- 仍按源码加载；模块表的顺序约定与 `loadAll` 一致（新加载模块前插，dependents-first），
 -- 所以调用方应把 `preloaded` 按 reverse(topo) 传入。
-export loadProjectWithPreloaded : PackageContext -> String -> List Module ->{EffFs.fs} (Check Project)
+export loadProjectWithPreloaded : PackageContext -> String -> List Module ->{fs} (Check Project)
 loadProjectWithPreloaded ctx entry preloaded = loadProjectWithPreloadedMode ctx entry preloaded
 
 
@@ -1152,7 +1146,7 @@ entryLoadOf ctx path =
 
 -- | 入口模块的干净接口已在 `preloaded` 里：入口源码不 parse / 不 resolve，
 -- 从接口预置模块与它的 import 边恢复模块图。
-loadCleanEntryProject : PackageContext -> EntryLoad -> List Module -> Module ->{EffFs.fs} (Check Project)
+loadCleanEntryProject : PackageContext -> EntryLoad -> List Module -> Module ->{fs} (Check Project)
 loadCleanEntryProject ctx req preloaded entryM =
   let
     entryModule = moduleNameOf entryM
@@ -1165,7 +1159,7 @@ loadCleanEntryProject ctx req preloaded entryM =
       ErrC e => pure (ErrC e)
       OkC modules => withLayerCheck (contextAllRoots ctx) (Project [] [] [] modules pkg [] [] (entryScopeOf pkg req.elPath) entryModule (Just (entryMainOf entryModule)) emptyFixityFacts)
 
-loadProjectWithPreloadedMode : PackageContext -> String -> List Module ->{EffFs.fs} (Check Project)
+loadProjectWithPreloadedMode : PackageContext -> String -> List Module ->{fs} (Check Project)
 loadProjectWithPreloadedMode ctx entry preloaded =
   let
     req = entryLoadOf ctx entry
@@ -1177,7 +1171,7 @@ loadProjectWithPreloadedMode ctx entry preloaded =
         loadProjectFromEntrySource ctx req preloaded
     Nothing => loadProjectFromEntrySource ctx req preloaded
 
-loadProjectFromEntrySource : PackageContext -> EntryLoad -> List Module ->{EffFs.fs} (Check Project)
+loadProjectFromEntrySource : PackageContext -> EntryLoad -> List Module ->{fs} (Check Project)
 loadProjectFromEntrySource ctx req preloaded =
   let
     exists = fileExists req.elPath
@@ -1237,16 +1231,16 @@ loadProjectFromEntrySource ctx req preloaded =
 
 -- 模块集合入口：按显式模块名加载闭包；允许的可见根由上下文决定。
 
-export loadProjectModulesWithPreloaded : PackageContext -> List String -> List Module ->{EffFs.fs} (Check Project)
+export loadProjectModulesWithPreloaded : PackageContext -> List String -> List Module ->{fs} (Check Project)
 loadProjectModulesWithPreloaded ctx names preloaded =
   loadProjectModulesWithPreloadedMode (contextIsTest ctx) ctx names preloaded
 
 -- | 入口目录（`apps/`）模块集合：允许加载本包 app 根。
-export loadProjectAppModulesWithPreloaded : PackageContext -> List String -> List Module ->{EffFs.fs} (Check Project)
+export loadProjectAppModulesWithPreloaded : PackageContext -> List String -> List Module ->{fs} (Check Project)
 loadProjectAppModulesWithPreloaded ctx names preloaded =
   loadProjectModulesWithPreloadedMode True ctx names preloaded
 
-loadProjectModulesWithPreloadedMode : Bool -> PackageContext -> List String -> List Module ->{EffFs.fs} (Check Project)
+loadProjectModulesWithPreloadedMode : Bool -> PackageContext -> List String -> List Module ->{fs} (Check Project)
 loadProjectModulesWithPreloadedMode allowApp ctx names preloaded =
   let
     entryImports = map (\n => Import n False Nothing noNodeRef) names
@@ -1271,11 +1265,11 @@ loadProjectModulesWithPreloadedMode allowApp ctx names preloaded =
 -- roots 从磁盘解析）；自动注入的 Prelude 与文件入口同规则（ad-hoc 单文件也自动注入）。
 
 -- | 入口以源码字符串给出，依赖包模块可预置（零 parse）。解析模式由调用方显式给出。
-export loadProjectSourceWithPreloaded : ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs} (Check Project)
+export loadProjectSourceWithPreloaded : ParseMode -> PackageContext -> String -> String -> List Module ->{fs} (Check Project)
 loadProjectSourceWithPreloaded mode ctx label source preloaded =
   loadProjectSourceWithPreloadedGo mode ctx label source preloaded
 
-loadProjectSourceWithPreloadedGo : ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs} (Check Project)
+loadProjectSourceWithPreloadedGo : ParseMode -> PackageContext -> String -> String -> List Module ->{fs} (Check Project)
 loadProjectSourceWithPreloadedGo mode ctx label source preloaded =
   let
     parsed = parseFileWithPathMode mode label source
@@ -1319,11 +1313,11 @@ loadProjectSourceWithPreloadedGo mode ctx label source preloaded =
 -- 的合成入口上再判一次 unused import，对模块文件里的每个 import 都产生误报。
 
 -- 依赖包模块可预置（来自接口的 `Module`），只 parse 当前文件与同包源码。解析模式由调用方显式给出。
-export loadModuleSourceWithPreloaded : ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs} (Check Project)
+export loadModuleSourceWithPreloaded : ParseMode -> PackageContext -> String -> String -> List Module ->{fs} (Check Project)
 loadModuleSourceWithPreloaded mode ctx label source preloaded =
   loadModuleSourceWithPreloadedRaw mode ctx label source preloaded
 
-loadModuleSourceWithPreloadedRaw : ParseMode -> PackageContext -> String -> String -> List Module ->{EffFs.fs} (Check Project)
+loadModuleSourceWithPreloadedRaw : ParseMode -> PackageContext -> String -> String -> List Module ->{fs} (Check Project)
 loadModuleSourceWithPreloadedRaw mode ctx label source preloaded =
   case moduleIdentityOfPath (contextScanRoots ctx) label of
     NamedModule name _ => loadNamedModuleSource mode ctx label name source preloaded
@@ -1331,7 +1325,7 @@ loadModuleSourceWithPreloadedRaw mode ctx label source preloaded =
     AnonymousModule => loadProjectSourceWithPreloadedGo mode ctx label source preloaded
 
 -- | 以源码字符串给出一个具名模块：模块名由路径与模块根决定。
-loadNamedModuleSource : ParseMode -> PackageContext -> String -> String -> String -> List Module ->{EffFs.fs} (Check Project)
+loadNamedModuleSource : ParseMode -> PackageContext -> String -> String -> String -> List Module ->{fs} (Check Project)
 loadNamedModuleSource mode ctx label name source preloaded =
     -- 声明为 app 入口的文件在单文件路径上保持入口语义（内存缓冲也按入口精化）。
   let
@@ -1414,8 +1408,6 @@ Vuna__performEffect key keyId sig o = prim_effectPerformId key keyId o
 Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
 Vuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
 
-runMain : {r : Row} -> {a : Type} -> ( () ->{ | r} a ) -> a
-runMain f = f ()
 """
 
 hiddenConsoleSource : List (String, Int) -> String
@@ -1429,10 +1421,10 @@ hiddenConsoleSource ops =
     c1 = ctlHead op1 ["s"] a1 ++ "\n      let\n        r = Vuna__rtIoEprint s\n      in c r"
   in """
 Vuna__rtIoPrint : String ->{io} Int
-Vuna__rtIoPrint s = runMain (@vuna@io@print s)
+Vuna__rtIoPrint s = @vuna@io@print s ()
 
 Vuna__rtIoEprint : String ->{io} Int
-Vuna__rtIoEprint s = runMain (@vuna@prim_eff_eprint s)
+Vuna__rtIoEprint s = @vuna@prim_eff_eprint s ()
 
 Vuna__consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
 Vuna__consoleDefault comp =
@@ -1452,10 +1444,10 @@ hiddenClockSource ops =
     c1 = ctlHead op1 ["us"] a1 ++ "\n      let\n        v = Vuna__rtIoSleep us\n      in c v"
   in """
 Vuna__rtIoTimeUs : () ->{io} Int
-Vuna__rtIoTimeUs = runMain @vuna@io@timeUs
+Vuna__rtIoTimeUs = @vuna@io@timeUs ()
 
 Vuna__rtIoSleep : Int ->{io} Int
-Vuna__rtIoSleep us = runMain (@vuna@io@sleep us)
+Vuna__rtIoSleep us = @vuna@io@sleep us ()
 
 Vuna__clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
 Vuna__clockDefault comp =
@@ -1481,16 +1473,16 @@ hiddenEnvSource ops =
     c3 = ctlHead op3 ["p"] a3 ++ "\n      let\n        v = Vuna__rtIoRealPath p\n      in c v"
   in """
 Vuna__rtIoGetenv : String ->{io} String
-Vuna__rtIoGetenv k = runMain (@vuna@io@getenv k)
+Vuna__rtIoGetenv k = @vuna@io@getenv k ()
 
 Vuna__rtIoGetcwd : () ->{io} String
-Vuna__rtIoGetcwd = runMain @vuna@io@getcwd
+Vuna__rtIoGetcwd = @vuna@io@getcwd ()
 
 Vuna__rtIoExecPath : () ->{io} String
-Vuna__rtIoExecPath = runMain @vuna@io@execPath
+Vuna__rtIoExecPath = @vuna@io@execPath ()
 
 Vuna__rtIoRealPath : String ->{io} String
-Vuna__rtIoRealPath p = runMain (@vuna@io@realPath p)
+Vuna__rtIoRealPath p = @vuna@io@realPath p ()
 
 Vuna__envDefault : {a : Type} -> {r : Row} -> ( () ->{env | r} a ) ->{io | r} a
 Vuna__envDefault comp =
@@ -1510,10 +1502,10 @@ hiddenStdinSource ops =
     c1 = ctlHead op1 ["k2"] a1 ++ "\n      let\n        r = Vuna__rtIoReadBytes (natToInt k2)\n      in c (stdinReadResult r)"
   in """
 Vuna__rtIoReadLine : () ->{io} IoRead
-Vuna__rtIoReadLine = runMain @vuna@io@readLine
+Vuna__rtIoReadLine = @vuna@io@readLine ()
 
 Vuna__rtIoReadBytes : Int ->{io} IoRead
-Vuna__rtIoReadBytes k = runMain (@vuna@io@readBytes k)
+Vuna__rtIoReadBytes k = @vuna@io@readBytes k ()
 
 Vuna__stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
 Vuna__stdinDefault comp =
@@ -1530,7 +1522,7 @@ hiddenTtySource ops =
     c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoIsTty\n      in c v"
   in """
 Vuna__rtIoIsTty : () ->{io} Bool
-Vuna__rtIoIsTty = runMain @vuna@io@isTty
+Vuna__rtIoIsTty = @vuna@io@isTty ()
 
 Vuna__ttyDefault : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
 Vuna__ttyDefault comp =
@@ -1643,52 +1635,52 @@ Vuna__mapNatMaybe Nothing = Nothing
 Vuna__mapNatMaybe (Just n) = Just (natFromInt n)
 
 Vuna__rtIoReadFile : String ->{io} (IoResult String)
-Vuna__rtIoReadFile p = runMain (@vuna@io@readFile p)
+Vuna__rtIoReadFile p = @vuna@io@readFile p ()
 
 Vuna__rtIoReadFileRange : String -> Int -> Int ->{io} (IoResult String)
-Vuna__rtIoReadFileRange p offset length = runMain (@vuna@io@readFileRange p offset length)
+Vuna__rtIoReadFileRange p offset length = @vuna@io@readFileRange p offset length ()
 
 Vuna__rtIoWriteFile : String -> String ->{io} (IoResult Int)
-Vuna__rtIoWriteFile p s = runMain (@vuna@io@writeFile p s)
+Vuna__rtIoWriteFile p s = @vuna@io@writeFile p s ()
 
 Vuna__rtIoWriteFileAtomic : String -> String ->{io} (IoResult Int)
-Vuna__rtIoWriteFileAtomic p s = runMain (@vuna@io@writeFileAtomic p s)
+Vuna__rtIoWriteFileAtomic p s = @vuna@io@writeFileAtomic p s ()
 
 Vuna__rtIoReadDir : String ->{io} (IoResult (List String))
-Vuna__rtIoReadDir p = runMain (@vuna@io@readDir p)
+Vuna__rtIoReadDir p = @vuna@io@readDir p ()
 
 Vuna__rtIoIsDirectory : String ->{io} (IoResult Bool)
-Vuna__rtIoIsDirectory p = runMain (@vuna@io@isDirectory p)
+Vuna__rtIoIsDirectory p = @vuna@io@isDirectory p ()
 
 Vuna__rtIoMakeDir : String ->{io} (IoResult Int)
-Vuna__rtIoMakeDir p = runMain (@vuna@io@makeDir p)
+Vuna__rtIoMakeDir p = @vuna@io@makeDir p ()
 
 Vuna__rtIoRemoveFile : String ->{io} (IoResult Int)
-Vuna__rtIoRemoveFile p = runMain (@vuna@io@removeFile p)
+Vuna__rtIoRemoveFile p = @vuna@io@removeFile p ()
 
 Vuna__rtIoFileExists : String ->{io} Bool
-Vuna__rtIoFileExists p = runMain (@vuna@io@fileExists p)
+Vuna__rtIoFileExists p = @vuna@io@fileExists p ()
 
 Vuna__rtIoFileMtime : String ->{io} (IoResult Int)
-Vuna__rtIoFileMtime p = runMain (@vuna@io@fileMtime p)
+Vuna__rtIoFileMtime p = @vuna@io@fileMtime p ()
 
 Vuna__rtIoFileSize : String ->{io} (IoResult Int)
-Vuna__rtIoFileSize p = runMain (@vuna@io@fileSize p)
+Vuna__rtIoFileSize p = @vuna@io@fileSize p ()
 
 Vuna__rtIoRemoveTree : String ->{io} (IoResult Int)
-Vuna__rtIoRemoveTree p = runMain (@vuna@io@removeTree p)
+Vuna__rtIoRemoveTree p = @vuna@io@removeTree p ()
 
 Vuna__rtIoRename : String -> String ->{io} (IoResult Int)
-Vuna__rtIoRename src dst = runMain (@vuna@io@rename src dst)
+Vuna__rtIoRename src dst = @vuna@io@rename src dst ()
 
 Vuna__rtIoSymlink : String -> String ->{io} (IoResult Int)
-Vuna__rtIoSymlink target link = runMain (@vuna@io@symlink target link)
+Vuna__rtIoSymlink target link = @vuna@io@symlink target link ()
 
 Vuna__rtIoMakeDirExclusive : String ->{io} (IoResult Int)
-Vuna__rtIoMakeDirExclusive p = runMain (@vuna@io@makeDirExclusive p)
+Vuna__rtIoMakeDirExclusive p = @vuna@io@makeDirExclusive p ()
 
 Vuna__rtIoExit : Int ->{io} Int
-Vuna__rtIoExit c = runMain (@vuna@prim_eff_exit c)
+Vuna__rtIoExit c = @vuna@prim_eff_exit c ()
 
 Vuna__fsFatal : Vuna__FsError ->{io} a
 Vuna__fsFatal e =
@@ -1731,43 +1723,43 @@ hiddenProcessSource ops =
     c10 = ctlHead op10 ["h", "cols", "rows"] (opArityAt ops 10 3) ++ "\n      let\n        r = Vuna__rtIoChildResize h cols rows\n      in case processIoStep \"resize\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
   in """
 Vuna__rtIoGetArgs : () ->{io} (List String)
-Vuna__rtIoGetArgs = runMain @vuna@io@getArgs
+Vuna__rtIoGetArgs = @vuna@io@getArgs ()
 
 Vuna__rtIoExitProcess : Int ->{io} Int
-Vuna__rtIoExitProcess c = runMain (@vuna@prim_eff_exit_process c)
+Vuna__rtIoExitProcess c = @vuna@prim_eff_exit_process c ()
 
 Vuna__rtIoRunIn : String -> List String ->{io} (IoResult Int)
-Vuna__rtIoRunIn dir args = runMain (@vuna@io@runIn dir args)
+Vuna__rtIoRunIn dir args = @vuna@io@runIn dir args ()
 
 Vuna__rtIoSpawn : List String ->{io} (IoResult Int)
-Vuna__rtIoSpawn args = runMain (@vuna@io@spawn args)
+Vuna__rtIoSpawn args = @vuna@io@spawn args ()
 
 Vuna__rtIoWait : Int ->{io} (IoResult Int)
-Vuna__rtIoWait h = runMain (@vuna@io@wait h)
+Vuna__rtIoWait h = @vuna@io@wait h ()
 
 Vuna__rtIoSpawnPiped : List String ->{io} (IoResult Int)
-Vuna__rtIoSpawnPiped args = runMain (@vuna@io@spawnPiped args)
+Vuna__rtIoSpawnPiped args = @vuna@io@spawnPiped args ()
 
 Vuna__rtIoSpawnPty : Int -> Int -> List String ->{io} (IoResult Int)
-Vuna__rtIoSpawnPty cols rows args = runMain (@vuna@io@spawnPty cols rows args)
+Vuna__rtIoSpawnPty cols rows args = @vuna@io@spawnPty cols rows args ()
 
 Vuna__rtIoChildWrite : Int -> String ->{io} (IoResult Int)
-Vuna__rtIoChildWrite h s = runMain (@vuna@io@childWrite h s)
+Vuna__rtIoChildWrite h s = @vuna@io@childWrite h s ()
 
 Vuna__rtIoChildRead : Int -> Int -> Int ->{io} (IoResult IoRead)
-Vuna__rtIoChildRead h n t = runMain (@vuna@io@childRead h n t)
+Vuna__rtIoChildRead h n t = @vuna@io@childRead h n t ()
 
 Vuna__rtIoChildClose : Int ->{io} (IoResult Int)
-Vuna__rtIoChildClose h = runMain (@vuna@io@childClose h)
+Vuna__rtIoChildClose h = @vuna@io@childClose h ()
 
 Vuna__rtIoChildResize : Int -> Int -> Int ->{io} (IoResult Int)
-Vuna__rtIoChildResize h cols rows = runMain (@vuna@io@childResize h cols rows)
+Vuna__rtIoChildResize h cols rows = @vuna@io@childResize h cols rows ()
 
 Vuna__rtIoEprint : String ->{io} Int
-Vuna__rtIoEprint s = runMain (@vuna@prim_eff_eprint s)
+Vuna__rtIoEprint s = @vuna@prim_eff_eprint s ()
 
 Vuna__rtIoExit : Int ->{io} Int
-Vuna__rtIoExit c = runMain (@vuna@prim_eff_exit c)
+Vuna__rtIoExit c = @vuna@prim_eff_exit c ()
 
 Vuna__processFatal : ProcessError ->{io} a
 Vuna__processFatal e =

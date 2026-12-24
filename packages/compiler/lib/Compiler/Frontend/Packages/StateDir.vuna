@@ -7,8 +7,6 @@
 -- 工具遍历 / 索引扫描 / 清理四个角色都覆盖），因此状态产物不会进入包内容摘要。
 
 import Base
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Prelude.Io
 import Compiler.Common.Check
 import Compiler.Common.EnvVar
@@ -60,7 +58,7 @@ pkgStateDirOfEnv pkgDir override writable cacheRoot =
 
 -- | 包目录能否承载状态：建目录 + 写探针 + 删探针；失败收成 `False`，不冒泡。
 -- 空包目录（base-only 上下文）没有可写的「包内」位置，直接当不可写。
-pkgDirWritableEff : String ->{EffFs.fs} Bool
+pkgDirWritableEff : String ->{fs} Bool
 pkgDirWritableEff pkgDir =
   if pkgDir == "" then
     pure False
@@ -73,7 +71,7 @@ pkgDirWritableEff pkgDir =
          IoExists => pkgDirProbeWrite probe
          _ => pure False
 
-pkgDirProbeWrite : String ->{EffFs.fs} Bool
+pkgDirProbeWrite : String ->{fs} Bool
 pkgDirProbeWrite probe =
   case ((@vuna@io@writeFile probe "") ()) of
     IoOk _ =>
@@ -83,7 +81,7 @@ pkgDirProbeWrite probe =
     _ => pure False
 
 -- | 解析当前包的状态目录（不创建）。
-export pkgStateDirAction : String ->{EffFs.fs, EffEnv.env} String
+export pkgStateDirAction : String ->{fs, env} String
 pkgStateDirAction pkgDir =
   let
     override = readEnvVar EVPkgState
@@ -99,7 +97,7 @@ pkgStateDirAction pkgDir =
         in (pkgStateDirOfEnv pkgDir "" writable cacheRoot)
 
 -- | 解析并确保状态目录存在；建不出来时由 fs 默认实现报错（不静默丢弃缓存）。
-export ensurePkgStateDirAction : String ->{EffFs.fs, EffEnv.env} String
+export ensurePkgStateDirAction : String ->{fs, env} String
 ensurePkgStateDirAction pkgDir =
   let
     dir = pkgStateDirAction pkgDir
@@ -124,7 +122,7 @@ export pkgNativeDirOf : String -> String -> String
 pkgNativeDirOf stateDir pkgKey = "${nativeDirOf stateDir}/${pkgKey}"
 
 -- | 递归建目录（`makeDir` 只建一层）；fuel 用路径长度上界守卫。
-export ensureDirAction : Int -> String ->{EffFs.fs} Int
+export ensureDirAction : Int -> String ->{fs} Int
 ensureDirAction fuel path =
   if fuel <= 0 then
     pure 1
@@ -142,7 +140,7 @@ ensureDirAction fuel path =
         in if stillMissing then 0 else makeDir path
 
 -- 内部：路径存在且是目录（不存在返回 `False`，不触碰 `isDirectory` 的前置守卫）。
-pathIsDir : String ->{EffFs.fs} Bool
+pathIsDir : String ->{fs} Bool
 pathIsDir path =
   let
     exists = fileExists path

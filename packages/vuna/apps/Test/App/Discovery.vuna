@@ -16,7 +16,6 @@ import Prelude.Int
 import Base.Data.List
 import Prelude.String
 import Prelude.Unit
-import Base.Effect.Fs as EffFs
 
 -- | 一个包内 case 产物。
 export data TestArtifact(..) : Type where
@@ -26,7 +25,7 @@ export data TestArtifact(..) : Type where
   TaModule : String -> TestArtifact
 
 -- | 发现一个包 `tests/` 下的全部 case 产物（顺序确定）。
-export discoverArtifacts : String ->{EffFs.fs} (List TestArtifact)
+export discoverArtifacts : String ->{fs} (List TestArtifact)
 discoverArtifacts testsDir = walk testsDir "" True discoveryFuel
 
 -- | 内部：目录遍历燃料；合法树受宿主路径长度约束，耗尽只可能是环或异常深树。
@@ -38,7 +37,7 @@ fuelExhausted : String -> a
 fuelExhausted what = prim_fail "vuna: internal: ${what} fuel exhausted"
 
 -- | 内部：走一个目录；`moduleOk` 为假时该子树不产出模块 case。
-walk : String -> String -> Bool -> Int ->{EffFs.fs} (List TestArtifact)
+walk : String -> String -> Bool -> Int ->{fs} (List TestArtifact)
 walk dir rel moduleOk fuel =
   if fuel <= 0 then
     fuelExhausted "test discovery"
@@ -58,7 +57,7 @@ walk dir rel moduleOk fuel =
             in visitAll dir rel moduleOk (fuel - 1) names
 
 -- | 内部：逐个条目判断目录 / 模块 case。
-visitAll : String -> String -> Bool -> Int -> List String ->{EffFs.fs} (List TestArtifact)
+visitAll : String -> String -> Bool -> Int -> List String ->{fs} (List TestArtifact)
 visitAll _ _ _ _ [] = pure []
 visitAll dir rel moduleOk fuel (name :: rest) =
   if fuel <= 0 then
@@ -70,7 +69,7 @@ visitAll dir rel moduleOk fuel (name :: rest) =
     in (append here there)
 
 -- | 内部：一个条目。
-visit : String -> String -> Bool -> Int -> String ->{EffFs.fs} (List TestArtifact)
+visit : String -> String -> Bool -> Int -> String ->{fs} (List TestArtifact)
 visit dir rel moduleOk fuel name =
   if fuel <= 0 then
     fuelExhausted "test discovery"
@@ -116,7 +115,7 @@ startsUpper name =
   in c /= "" && c >= "A" && c <= "Z"
 
 -- | 内部：目录存在且确实是目录。
-pathExistsDir : String ->{EffFs.fs} Bool
+pathExistsDir : String ->{fs} Bool
 pathExistsDir path =
   let
     exists = fileExists path

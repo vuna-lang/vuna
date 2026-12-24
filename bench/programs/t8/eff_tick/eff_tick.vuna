@@ -12,10 +12,9 @@ loop (Succ m) acc =
     x = tock 1
   in loop m (acc + x)
 
-main : Int
+main : () ->{} Int
 main =
-  runMain (
-      handle (loop (natFromInt 20000) 0) {
+  handle (loop (natFromInt 20000) 0) {
         fun tock n -> n
       }
-    )
+    

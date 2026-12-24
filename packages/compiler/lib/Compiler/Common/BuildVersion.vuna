@@ -8,8 +8,6 @@ import Base
 import Base.Data.List as List
 import Prelude.Maybe as Maybe
 import Prelude.String as String
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Compiler.Common.Version
 import Compiler.Common.VunaHome
 
@@ -18,7 +16,7 @@ export buildVersionFileName : String
 buildVersionFileName = "build-version"
 
 -- | 读自身二进制旁的 `build-version`；缺失时回退 `vunaVersion`。
-export buildVersionEff : () ->{EffFs.fs, EffEnv.env} String
+export buildVersionEff : () ->{fs, env} String
 buildVersionEff =
   let
     home = vunaHomeEff
@@ -30,7 +28,7 @@ buildVersionEff =
   in (Maybe.fromMaybe vunaVersion found)
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
-readFirst : List String ->{EffFs.fs} (Maybe String)
+readFirst : List String ->{fs} (Maybe String)
 readFirst [] = pure Nothing
 readFirst (path :: rest) =
   let

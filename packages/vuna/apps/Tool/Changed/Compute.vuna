@@ -12,8 +12,6 @@ import Apps.Tool.Changed.Model
 import Apps.Tool.Changed.Code
 import Apps.Tool.Changed.Graph
 import Apps.Tool.Changed.Area
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
 -- | 一次改动分析的结果。
@@ -48,7 +46,7 @@ export record ChangedResult where
   crFiles : List FileChange
 
 -- | 计算 `base` 相对工作树的改动。`root` 是仓库根（绝对路径）。
-export computeChanged : String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check ChangedResult)
+export computeChanged : String -> String ->{fs, env, EffProcess.process} (Check ChangedResult)
 computeChanged root base =
   let
     nodesR = loadNodes root
@@ -130,7 +128,7 @@ parseStatusLine line =
     _ => Nothing
 
 -- | 内部：逐条分类（含 `.vuna` 注释-only 细化）。
-classifyAll : String -> String -> List PkgNode -> List (String, String) ->{EffFs.fs, EffEnv.env, EffProcess.process} (List FileChange)
+classifyAll : String -> String -> List PkgNode -> List (String, String) ->{fs, env, EffProcess.process} (List FileChange)
 classifyAll _ _ _ [] = pure []
 classifyAll root base nodes (entry :: rest) =
   let
@@ -139,7 +137,7 @@ classifyAll root base nodes (entry :: rest) =
   in (change :: others)
 
 -- | 内部：单条分类。
-classifyEntry : String -> String -> List PkgNode -> (String, String) ->{EffFs.fs, EffEnv.env, EffProcess.process} FileChange
+classifyEntry : String -> String -> List PkgNode -> (String, String) ->{fs, env, EffProcess.process} FileChange
 classifyEntry root base nodes (status, path) =
   let
     pair = classifyPath (dirTable nodes) path
@@ -149,7 +147,7 @@ classifyEntry root base nodes (status, path) =
   in (FileChange path refined pkg)
 
 -- | 内部：只对修改过的 `.vuna` 代码做「是否只改注释」判定。
-refineKind : String -> String -> String -> ChangeKind -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} ChangeKind
+refineKind : String -> String -> String -> ChangeKind -> String ->{fs, env, EffProcess.process} ChangeKind
 refineKind root base status kind path =
   if status == "M" && endsWith ".vuna" path && isCodeKind kind then
     let
@@ -167,7 +165,7 @@ isCodeKind : ChangeKind -> Bool
 isCodeKind k = kindEq k CLib || kindEq k CApp || kindEq k CTest
 
 -- | 内部：取 base 版本的文件内容。
-gitShow : String -> String -> String -> String ->{EffFs.fs, EffProcess.process} (Maybe String)
+gitShow : String -> String -> String -> String ->{fs, EffProcess.process} (Maybe String)
 gitShow root base path out =
   let
     code =
@@ -180,7 +178,7 @@ gitShow root base path out =
       pure Nothing
 
 -- | 内部：取工作树版本的文件内容；不存在给 `Nothing`。
-readNew : String -> String ->{EffFs.fs} (Maybe String)
+readNew : String -> String ->{fs} (Maybe String)
 readNew root path =
   let
     abs = "${root}/${path}"

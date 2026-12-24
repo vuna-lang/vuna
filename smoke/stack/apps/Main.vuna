@@ -1,5 +1,4 @@
 import Base
-import Base.Effect.Console as EffConsole
 
 -- | 递归经闭包参数发生（`step` 调参数 `k`，native 走 rt_apply）；默认栈预算极小，
 --   靠运行时低水位搬迁增长完成。
@@ -9,7 +8,7 @@ step k n = k (n - 1)
 rec : Int -> Int
 rec n = if n <= 0 then 0 else 1 + step rec n
 
-main : () ->{EffConsole.console} Int
+main : () ->{console} Int
 main () =
   let
     _ = print "${rec 100000}\n"

@@ -8,10 +8,6 @@ import Prelude.Int
 import Base.Data.List
 import Prelude.String
 import Prelude.Unit
-import Base.Effect.Clock as EffClock
-import Base.Effect.Console as EffConsole
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Test.Env
 
@@ -73,7 +69,7 @@ export record Case where
   -- | 终态来源：可执行 / 跳过 / 发现失败。
   caseState : CaseState
   -- | 用例体：在测试环境里执行；断言经 `Test.Expect` 记录进 bundle。
-  caseBody : () ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TestEnv} Unit
+  caseBody : () ->{console, fs, env, clock, EffProcess.process, TestEnv} Unit
 
 -- | 换元数据。
 export withMeta : Meta -> Case -> Case
@@ -97,4 +93,4 @@ withIsolation iso c = withMeta { c.caseMeta | metaIsolation = iso } c
 
 -- | 模块 case 的 body 类型：`case_*` 声明的类型。
 export TestFn : Type
-TestFn = () ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TestEnv} Unit
+TestFn = () ->{console, fs, env, clock, EffProcess.process, TestEnv} Unit

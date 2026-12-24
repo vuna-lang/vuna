@@ -1,5 +1,4 @@
 import Base
-import Base.Effect.Console as EffConsole
 
 record R where
   b : Int
@@ -14,7 +13,7 @@ pat r =
   case r of
     R { c = x, a = y, b = z } => x * 100 + y * 10 + z
 
-main : () ->{EffConsole.console} Int
+main : () ->{console} Int
 main () =
   let
     u = { mk | b = 20 }

@@ -235,7 +235,6 @@ compilerHelperGlobals ln =
     [
       (discardLinFunName,
         ityToTerm ln (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal (unitTypeName ln))),
-      (actionMainRunName, forceEffType ln),
       (mutScopeName, mutScopeType ln),
       (mutScopePureName, mutScopePureType ln)
     ]

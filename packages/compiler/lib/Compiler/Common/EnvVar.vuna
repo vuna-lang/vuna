@@ -4,7 +4,6 @@
 -- 默认值与取值语义归读取点与所属域。测试 / 工具层的协议键不在这里。
 
 import Base
-import Base.Effect.Env as EffEnv
 
 -- | 一个环境变量。
 export data EnvVar(..) : Type where
@@ -58,9 +57,9 @@ envVarName EVNativeInherit = "VUNA_NATIVE_INHERIT"
 envVarName EVNativeGcLog = "VUNA_NATIVE_GC_LOG"
 
 -- | 读取已登记的环境变量（未设置或空串都返回空串）。
-export readEnvVar : EnvVar ->{EffEnv.env} String
+export readEnvVar : EnvVar ->{env} String
 readEnvVar v = getEnv (envVarName v)
 
 -- | 读取布尔开关：只认 `1`，未设 / `0` / 其他值都算关闭。
-export envVarEnabled : EnvVar ->{EffEnv.env} Bool
+export envVarEnabled : EnvVar ->{env} Bool
 envVarEnabled v = readEnvVar v == "1"

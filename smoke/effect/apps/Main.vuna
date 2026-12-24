@@ -1,5 +1,4 @@
 import Base
-import Base.Effect.Console as EffConsole
 
 effect appConsole
   fun log : String -> Int
@@ -10,15 +9,15 @@ prog =
     y = log "hello"
   in y + 7
 
-mockHandle : (() ->{appConsole} Int) -> Int
+mockHandle : (() ->{appConsole} Int) -> () ->{} Int
 mockHandle comp =
-  runMain (handle comp {
+  handle comp {
     fun log s -> 7
-  })
+  }
 
-main : () ->{EffConsole.console} Int
+main : () ->{console} Int
 main () =
   let
-    value = mockHandle prog
+    value = mockHandle prog ()
     _ = print ("mock out:hello;value " ++ strFromInt value ++ "\n")
   in 0

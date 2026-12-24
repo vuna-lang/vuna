@@ -19,9 +19,9 @@ loop 0 = pure 0
 loop (Succ m) =
   \_ =>
     let
-      x = runMain once
-      y = runMain (loop m)
+      x = once ()
+      y = loop m ()
     in x + y
 
-main : Int
-main = runMain (loop (natFromInt 10000))
+main : () ->{} Int
+main = loop (natFromInt 10000)

@@ -1,12 +1,7 @@
--- | 效应门面：效应协议内核、类型面、handler 原语与io 效应模块。
--- 只提供路径（`import Base.Effect.Fs as Fs`），不扁平重导出：各效应模块有同名 handler 入口。
---
+-- | 效应门面：只导出在 Base 定义的标准效应（本地可变状态与进程/输入/终端）。
+-- console / clock / env / fs 由隐式 Prelude 直接提供，不再经 Base 转发。
 
 export module Base.Effect.MutOp as MutOp
-export module Base.Effect.Fs as Fs
-export module Base.Effect.Console as Console
-export module Base.Effect.Clock as Clock
-export module Base.Effect.Env as Env
 export module Base.Effect.Stdin as Stdin
 export module Base.Effect.Tty as Tty
 export module Base.Effect.Process as Process

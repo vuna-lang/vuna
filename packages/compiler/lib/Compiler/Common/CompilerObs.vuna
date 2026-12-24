@@ -40,25 +40,16 @@ pushCleanup th = prim_cleanupPush th
 popCleanup : {r : Row} ->{ | r} Int
 popCleanup = prim_cleanupPop 0
 
-bracketLocal : {res : Type} -> {a : Type} -> {r : Row} -> (() ->{ | r} res) -> (res ->{ | r} Int) -> (res ->{ | r} a) ->{ | r} a
-bracketLocal acquire release use =
-  let
-    res = acquire ()
-    _ = pushCleanup (\_ => runMain (release res))
-    a = use res
-    _ = popCleanup
-    _ = release res
-  in a
-
-finallyLocal : {a : Type} -> {r : Row} -> (() ->{ | r} a) -> (() ->{ | r} Int) ->{ | r} a
-finallyLocal comp cleanup = bracketLocal (\_ => 0) (\_ => cleanup ()) (\_ => comp ())
-
 -- | 包住一个动作的跨度：begin → action → end，cleanup 保证 abort 路径也结束跨度。
 export obsSpanEff : {r : Row} -> {a : Type} -> String -> String -> (() ->{ | r} a) ->{ | r} a
 obsSpanEff name cat action =
   let
     tok = (@vuna@obs@spanBegin name cat)
-  in finallyLocal action (\_ => @vuna@obs@spanEnd tok)
+    _ = pushCleanup (\_ => @vuna@obs@spanEnd tok)
+    a = action ()
+    _ = popCleanup
+    _ = @vuna@obs@spanEnd tok
+  in a
 
 -- ---------------------------------------------------------------
 -- Check 形态的阶段 span

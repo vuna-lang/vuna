@@ -5,8 +5,6 @@
 -- 各自域报安装错误（如缺少默认包清单）。
 
 import Base
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Compiler.Common.Loc
 
 -- | 布局标记文件（相对 home）。
@@ -18,14 +16,14 @@ export defaultPackagesRelPath : String
 defaultPackagesRelPath = "lib/vuna/default-packages.toml"
 
 -- | 从当前可执行文件向上找 home（最多 4 层）；未安装布局给 `Nothing`。
-export vunaHomeEff : () ->{EffFs.fs, EffEnv.env} (Maybe String)
+export vunaHomeEff : () ->{fs, env} (Maybe String)
 vunaHomeEff =
   let
     exe = execPath
   in searchHome 4 (parentOfPath exe)
 
 -- | 内部：逐级向上查标记文件。
-searchHome : Int -> String ->{EffFs.fs, EffEnv.env} (Maybe String)
+searchHome : Int -> String ->{fs, env} (Maybe String)
 searchHome fuel dir =
   if fuel <= 0 then
     pure Nothing

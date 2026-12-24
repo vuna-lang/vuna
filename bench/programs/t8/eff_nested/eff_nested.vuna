@@ -16,10 +16,9 @@ layer (Succ m) =
     fun ping x -> x + 1
   }
 
-main : Int
+main : () ->{} Int
 main =
-  runMain (
-      handle (layer (natFromInt 2000)) {
+  handle (layer (natFromInt 2000)) {
         fun ping n -> n
       }
-    )
+    

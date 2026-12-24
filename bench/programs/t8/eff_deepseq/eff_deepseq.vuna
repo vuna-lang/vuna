@@ -13,10 +13,9 @@ sum (Succ m) =
     y = sum m
   in x + y
 
-main : Int
+main : () ->{} Int
 main =
-  runMain (
-      handle (sum (natFromInt 2000)) {
+  handle (sum (natFromInt 2000)) {
         fun ping n -> n
       }
-    )
+    

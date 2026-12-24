@@ -19,8 +19,6 @@
 
 import Base
 import Prelude.Nat as Nat
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Data.List as List
 import Prelude.Maybe as Maybe
 import Prelude.String as String
@@ -57,7 +55,7 @@ export textHashOf : String -> Int
 textHashOf s = Compiler.Common.Hash.contentKey s
 
 -- | 当前程序的编译器身份（缓存 tag；`Int` 形态见 `compilerFingerprintEff`）。
-export compilerTagEff : () ->{EffFs.fs, EffEnv.env} String
+export compilerTagEff : () ->{fs, env} String
 compilerTagEff =
   let
     exe = execPath
@@ -77,7 +75,7 @@ compilerTagEff =
 -- 与 `build-id`（源码闭包身份）分开：同一份源码闭包可能由不同锚点编译出行为不同的
 -- 二进制（旋转窗口内），缓存键必须区分它们；否则会把旧二进制写的接口摘要当成本二进制的
 -- 结果。缺失时回退 `compilerTagEff`（开发构建 / 旧安装）。
-export cacheTagEff : () ->{EffFs.fs, EffEnv.env} String
+export cacheTagEff : () ->{fs, env} String
 cacheTagEff =
   let
     exe = execPath
@@ -92,11 +90,11 @@ cacheTagFileName = "cache-tag"
 
 -- 可执行文件旁的 `build-id`：vuna home 的 `lib/vuna/build-id`；
 -- 构建布局回退 `DIR/build-id`（`DIR/bin/<prog>` 或 `DIR/<pkg>/bin/<prog>`）。
-readBuildIdNear : String ->{EffFs.fs, EffEnv.env} (Maybe String)
+readBuildIdNear : String ->{fs, env} (Maybe String)
 readBuildIdNear exe = readNamedNear exe buildIdFileName
 
 -- | 可执行文件旁的任意身份文件（同上几种布局）。
-readNamedNear : String -> String ->{EffFs.fs, EffEnv.env} (Maybe String)
+readNamedNear : String -> String ->{fs, env} (Maybe String)
 readNamedNear exe name =
   let
     home = vunaHomeEff
@@ -109,7 +107,7 @@ readNamedNear exe name =
           Nothing => []
     in readFirstBuildId (append homeCandidates ["${outDir}/${name}", "${binDir}/${name}"])
 
-readFirstBuildId : List String ->{EffFs.fs} (Maybe String)
+readFirstBuildId : List String ->{fs} (Maybe String)
 readFirstBuildId [] = pure Nothing
 readFirstBuildId (path :: rest) =
   let
@@ -122,7 +120,7 @@ readFirstBuildId (path :: rest) =
       readFirstBuildId rest
 
 -- | 当前编译器指纹（`Int` 形态；缓存 key 的算术段用）。
-export compilerFingerprintEff : () ->{EffFs.fs, EffEnv.env} Int
+export compilerFingerprintEff : () ->{fs, env} Int
 compilerFingerprintEff =
   let
     tag = compilerTagEff
@@ -130,7 +128,7 @@ compilerFingerprintEff =
 
 -- | 缓存命名空间指纹：用**二进制**身份（`cache-tag`）派生，键要区分旋转窗口内
 -- 行为可能不同的两个编译器二进制。落盘产物 / 测试二进制缓存一律用它。
-export cacheTagFingerprintEff : () ->{EffFs.fs, EffEnv.env} Int
+export cacheTagFingerprintEff : () ->{fs, env} Int
 cacheTagFingerprintEff =
   let
     tag = cacheTagEff

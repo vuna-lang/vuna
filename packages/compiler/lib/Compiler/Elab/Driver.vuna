@@ -1031,7 +1031,7 @@ zeroArgArrowTermParts ln (TPi _ False _ row dom cod) =
   if isUnitDomain ln dom then Just (row, cod) else Nothing
 zeroArgArrowTermParts _ _ = Nothing
 
--- main 结果类型拆掉动作层后的内层类型：`() ->{r} a`（非空行由隐藏 runMain 执行；
+-- main 结果类型拆掉动作层后的内层类型：`() ->{r} a`（非空行由入口执行边界执行；
 -- 行必须是 Nil 或内建效应行，否则入口检查报 TC_UnhandledEffects）。返回
 -- ("eff"/"other", 内层类型)；纯 main 的内层就是它自己。
 mainActionOf : LangNames -> Term -> (String, Term)
@@ -1042,12 +1042,12 @@ mainActionOf ln ty =
     Nothing => ("other", ty)
 
 -- 内建 io 效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
--- 用隐藏的 `Prelude.runMain` 执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
+-- 由隐藏入口执行边界执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
 isBuiltinIoLabel : LangNames -> Value -> Bool
 isBuiltinIoLabel ln (VNeutral (NGlobal g _)) = isBuiltinEffectTag ln g
 isBuiltinIoLabel _ _ = False
 
--- 行条目拆出真正的效应标签（`EffLabel e`）；别名按定义展开（`{console}` → `ConsoleOp`）。
+-- 行条目拆出真正的效应标签；别名按定义展开（`{console}` → 内部效应族）。
 builtinIoLabelOf : Ec -> Value -> Maybe Value
 builtinIoLabelOf ec label =
   let

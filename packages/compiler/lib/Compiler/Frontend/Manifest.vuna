@@ -23,7 +23,6 @@ import Compiler.Frontend.Toml
 import Compiler.Frontend.Name
 import Compiler.Common.ErrorCatalog.Package
 import Base.Container.Queue as Queue
-import Base.Effect.Fs as EffFs
 
 -- | 依赖来源：相对路径（可变输入）/ git（url + rev）/ 单个 url。
 -- `DepPath` 的路径是 lexical 规范形（`Base.Source.normalizePath`）：`./x`、`x/`、

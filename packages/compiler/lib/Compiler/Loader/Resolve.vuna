@@ -283,7 +283,7 @@ resolvePathPrefixes : HashMap String Module -> List Import -> List String -> Che
 resolvePathPrefixes tbl imports segs =
   resolvePathPrefixesTry tbl imports segs (List.length segs - 1)
 
--- | 构造子族查找拿到的前缀可能是路径 import 名（`Base.Effect.Fs`），
+-- | 构造子族查找拿到的前缀可能是路径 import 名（如 `Some.Module`），
 -- 先归一成真实模块名再用导出表/声明表。
 realModuleName : HashMap String Module -> String -> String
 realModuleName tbl name =

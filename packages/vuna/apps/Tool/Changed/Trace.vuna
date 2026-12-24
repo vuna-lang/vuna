@@ -15,8 +15,6 @@ import Compiler.Common.Walk
 import Compiler.Frontend.Packages.Pkg
 import Apps.Tool.Changed.Model
 import Apps.Tool.Cli.Args as Args
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
 -- | 一条 trace：输入摘要 + 模块名（全名，`Base.Data.List` 形式）。
@@ -52,7 +50,7 @@ lengthInt (_ :: rest) = 1 + lengthInt rest
 -- | 输入路径集合 → 摘要：目录递归展开、同路径去重，按路径排序后把「路径 + 内容」拼起来
 -- 做 SHA-1。夹具目录里的任何文件（含同目录的 `lib/` / `apps/` / `vuna.toml`）变化都会
 -- 让摘要失效。
-export digestPaths : List String ->{EffFs.fs} String
+export digestPaths : List String ->{fs} String
 digestPaths paths =
   let
     files = concatMapEff expand paths
@@ -60,7 +58,7 @@ digestPaths paths =
   in sha1 (join "" (map pairText pairs))
 
 -- | 内部：一个输入 → 文件列表（目录递归，文件直取，不存在给空）。
-expand : String ->{EffFs.fs} (List String)
+expand : String ->{fs} (List String)
 expand path =
   let
     exists = fileExists path
@@ -72,7 +70,7 @@ expand path =
       in if isDir then collectFilesEff (\_ => False) (\_ => True) path else [path]
 
 -- | 内部：读一个文件成 `(路径, 内容)`。
-readPair : String ->{EffFs.fs} (String, String)
+readPair : String ->{fs} (String, String)
 readPair path =
   let
     text = readFile path
@@ -95,7 +93,7 @@ dedupe (x :: rest) =
     [] => [x]
 
 -- | 读整张 trace 表：case id → entry。目录不存在 / 单条解析失败都跳过。
-export loadTrace : String ->{EffFs.fs} (List (String, TraceEntry))
+export loadTrace : String ->{fs} (List (String, TraceEntry))
 loadTrace root =
   let
     dir = traceRoot root
@@ -114,7 +112,7 @@ loadTrace root =
           in (mapMaybe id entries)
 
 -- | 内部：读一个 trace 文件；首行 `id<TAB>digest`，其余行是模块名。
-readEntry : String -> String ->{EffFs.fs} (Maybe (String, TraceEntry))
+readEntry : String -> String ->{fs} (Maybe (String, TraceEntry))
 readEntry dir name =
   let
     text = readFile "${dir}/${name}"
@@ -128,7 +126,7 @@ readEntry dir name =
       )
 
 -- | 写一条 trace（覆盖同一 case 的旧读数）。
-export writeTrace : String -> String -> String -> List String ->{EffFs.fs, EffProcess.process} Unit
+export writeTrace : String -> String -> String -> List String ->{fs, EffProcess.process} Unit
 writeTrace root id digest modules =
   let
     _ = Args.ensureDirPath (traceRoot root)
@@ -139,7 +137,7 @@ writeTrace root id digest modules =
 --
 -- 只用于把「改动的 `lib/` 文件」映射回 trace 里的模块名；匿名文件由调用方按
 -- 包级保守处理（trace 不参与收紧）。
-export moduleNameOfFile : String ->{EffFs.fs, EffEnv.env} (Maybe String)
+export moduleNameOfFile : String ->{fs, env} (Maybe String)
 moduleNameOfFile path =
   let
     ctxR = contextForFile path
@@ -151,7 +149,7 @@ moduleNameOfFile path =
           AnonymousModule => pure Nothing
 
 -- | 所有 case trace 里出现过的模块：用来判断「改动的模块有没有任何夹具覆盖」。
-export coveredModules : String ->{EffFs.fs} (List String)
+export coveredModules : String ->{fs} (List String)
 coveredModules root =
   let
     table = loadTrace root
@@ -187,14 +185,14 @@ absPath root path = if startsWith "/" path then path else "${root}/${path}"
 --
 -- 第二个分量是「是否全部映射成功」：有匿名文件或已被删除的改动时为 `False`，
 -- 调用方据此关掉 trace 收紧、按包级保守跑。
-export changedModulesOf : String -> List FileChange ->{EffFs.fs, EffEnv.env} (List String, Bool)
+export changedModulesOf : String -> List FileChange ->{fs, env} (List String, Bool)
 changedModulesOf root files =
   let
     pairs = mapEff (moduleOfChange root) (filter isCodeFile files)
   in (nubNames (mapMaybe firstOf pairs), allMapped (map secondOf pairs))
 
 -- | 内部：一个代码文件 → 模块名；非 `.vuna`、匿名或**已被删除**都算映射失败。
-moduleOfChange : String -> FileChange ->{EffFs.fs, EffEnv.env} (Maybe String, Bool)
+moduleOfChange : String -> FileChange ->{fs, env} (Maybe String, Bool)
 moduleOfChange root f =
   if endsWith ".vuna" (fcPath f) then
     let
