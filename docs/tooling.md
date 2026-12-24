@@ -34,8 +34,7 @@
 - 观测：`Compiler.Common.CompilerObs` 只保留语言语义层的 span / mark / counter，
   关闭时零成本，打开（`VUNA_OBS=1..2`）写 Chrome Trace Event JSONL 到 `VUNA_OBS_FILE` 或
   `${VUNA_OBS_DIR}/vuna-<pid>.jsonl`，用 Perfetto / `chrome://tracing` 直接打开。CPU / 内存
-  分析交给 `perf` 等标准工具，不再维护自研采样器或离线转换命令。编译器自身观测本版暂按
-  锚点兼容关闭（见 `TODO.md`）。
+  分析交给 `perf` 等标准工具，不再维护自研采样器或离线转换命令。
 - 测试：扩展回归用 `vuna test`；类型系统无法覆盖的运行时/codegen 行为用 `smoke/` 冒烟
   （`scripts/smoke.sh`）。
 - 性能：`bench/` 保留为手动基准，不参与门禁；`nix build .#src-vuna` 构建当前源码的 `vuna`。

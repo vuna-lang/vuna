@@ -11,13 +11,12 @@
   处理后的结果类型是 `() ->{} a`。普通用户面只有标准效应声明与 handler，io 原语与默认
   实现不可见。
   `effect name(params)` 声明 effect 与操作（`fun` / `ctl` / `final ctl`）及 sender；
-  效应行可直接写 effect 名（`{console}`、`{state Int}`）。handler `handle` / `handler`
-  统一接受 `fun` / `ctl` / `final ctl` 子句头，子句直接写小写操作名
-  （`ctl consolePrint s k -> ...`），并与声明 op kind 交叉校验；旧的构造子名子句头不再
-  接受，声明/使用 `effect` 不需要导入额外的效应内核模块。handler 的 `return` / op
-  子句与续延共享残余效应行。效应续延是一次性的（one-shot），native 只保留
-  direct 效应 lowering，无法静态证明的 handler 形状在编译期报错拒绝。实例 tag 与
-  `mask @tag` 机制已删除。
+  效应行可直接写 effect 名（`{console}`、`{state Int}`），零参操作声明写作
+  `ctl op : () -> R`。handler `handle` / `handler` 统一接受 `fun` / `ctl` / `final ctl`
+  子句头，子句直接写小写操作名（`ctl print s k -> ...`），并与声明 op kind 交叉校验；
+  handler 的 `return` / op 子句与续延共享残余效应行。效应续延是一次性的（one-shot），
+  native 只保留 direct 效应 lowering，无法静态证明的 handler 形状在编译期报错拒绝。
+  实例 tag 与 `mask @tag` 机制已删除。
   带箭头效应行的函数体按 direct style 检查：`let` 右值与纯表达式严格子位置（函数/构造子实参、
   `if` / `case` / 记录字段等）里的效应动作自动按求值顺序绑定，纯表达式自动提升到当前行；
   `() ->{r} a` 类型的形参是零参效应函数值，传给这类形参的实参不会被自动绑定执行。

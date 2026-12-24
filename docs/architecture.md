@@ -27,7 +27,7 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 仓库只有五个包：
 
 - `packages/prelude/`：语言隐式内建模块 `Prelude`，随编译器安装分发并作为隐式内建层加载。
-- `packages/base/`：标准库 `Base.*`，随编译器安装分发并隐式注入。
+- `packages/base/`：标准库 `Base.*`，随编译器安装分发并作为显式 import 的标准库。
 - `packages/compiler/`：前端、加载器、精化、降级、native 后端、编译器 API 与驱动。
 - `packages/test/`：测试夹具库 `Test.*`，随编译器安装分发并隐式注入。
 - `packages/vuna/`：唯一入口应用，无 `lib/`；编译器命令与 `test` 命令的实现都在
@@ -52,16 +52,16 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 效应函数类型统一写作箭头行 `A ->{r} B`（含零参 `() ->{r} a`）；省略行与空行 `{}` 都是
 纯函数。`io` 是编译器内部的原语效应标记：对外部世界操作建模，不能被 handler 处理，
 只在程序入口执行；`() ->{} a` 不包含 `io`，普通源码不可命名 `io` 原语。内部可变状态用
-独立的 `mut` 空效应，由编译器内部局部作用域 helper 在 `with*` 边界关闭。`console` / `fs` /
-`env` / `clock` / `process` / `stdin` / `tty` 是普通效应：`effect name(params)` 声明操作与
-sender，效应行直接写 effect 名（`{console}` / `{state Int}`）。编译器用闭合标准效应集合
-识别这些标签，在入口对 `main` 行里剩余的标准效应安装内部默认实现（转成 `{io}`），处理后
-只允许空行或 `{io}`；内部默认实现与 io 原语由编译器注入的内部运行时提供，不经源码公开
-默认 handler 或 `Base.Effect.Io`。用户 handler 先行消去自己的标签：纯子句得到 `() ->{} a`，
-真实子句留下 `{io}`。handler `handle` / `handler` 统一接受 `fun` / `ctl` / `final ctl`，
-声明 op kind 与子句 kind 交叉校验；效应续延是一次性的，native 只保留 direct lowering。
-实例 tag 与 `mask @tag` 机制已删除。行标签、行删除与行拼接以编译器内部身份表示，源码
-`EffLabel` / `rowRestrict` / `rowExtend` 仅作旧锚点兼容；用户面只有标准效应声明与 handler。
+独立的 `mut` 空效应，由编译器内部局部作用域 helper 在 `with*` 边界关闭。`console` / `clock` /
+`env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
+声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
+`ctl op : () -> R`。编译器用闭合标准效应集合识别这些标签，在入口对 `main` 行里剩余的标准
+效应安装内部默认实现（转成 `{io}`），处理后只允许空行或 `{io}`；内部默认实现与 io 原语由
+编译器注入的内部运行时提供，源码不暴露默认 handler 或 io 原语。用户 handler 先行消去自己的
+标签：纯子句得到 `() ->{} a`，真实子句留下 `{io}`。handler `handle` / `handler` 统一接受
+`fun` / `ctl` / `final ctl`，声明 op kind 与子句 kind 交叉校验；效应续延是一次性的，native
+只保留 direct lowering。实例 tag 与 `mask @tag` 机制已删除。行标签、行删除与行拼接以编译器
+内部身份表示；用户面只有标准效应声明与 handler。
 native 运行时带单线程 fiber 调度器与 GC。
 零参效应箭头 `() ->{r} a` 与多参箭头共享 `TPi Unit` 表示，不再有独立 `Action` 数据壳；
 Base/Test 表面只写箭头行。IR 里动作值就是按需求值的 thunk λ（角色 `IrLamThunk`，返回动作的
