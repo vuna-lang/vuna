@@ -4,6 +4,10 @@
 预览版发布只校验结构；正式版 R 发布时，所有允许版本严格小于 R 的条目必须已完成。
 源码里的迁移项写成 `-- BOOTSTRAP-TODO(<version>): …`。
 
+## 0.1.0-alpha.38 之后
+
+- 完成标准效应源码迁移：console/clock/fs/env 声明迁入隐式 Prelude，全仓调用点与 handler 子句改用无前缀新操作名与零参 `() -> R` 写法，删除 `Base.Effect.*` 中旧操作名包装（`consolePrint` / `clockNow` / `envGetEnv` / `fsReadFile` 等）与旧公开默认/错误收口实现。移除条件：alpha.38 锚点已 pin 且编译器运行时固定注入 Base 兼容宿主模块。验收：源码无旧操作名包装与公开默认实现，入口标准效应 smoke 通过。
+
 ## 0.1.0-alpha.36 之后
 
 - 删除 alpha.35 锚点兼容的 Base 公开实现面：`Base.Effect.Io` 过渡包装、`Base.Effect.*` 公开的 `*Default` / `runFsError` / `runProcessError` / `fsErrorDefault` / `processErrorDefault`、`Base.Effect.Kernel` 公开导出及 `EffSig` / `bracket` / `finally` / `discardLinFun` / `AbortOp`；把 `io` 收编为编译器内部效应标记并删除源码 `effect io`。移除条件：新编译器入口与契约已改用编译器注入的内部运行时实现（`Base.Effect.*.Vuna__*`）。验收：源码无上述公开引用与 `effect io` / `IoOp`，新编译器仍能检查与运行全仓，默认与 fs/process 失败路径 smoke 通过。

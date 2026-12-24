@@ -108,34 +108,8 @@ resolveSpec modules spec =
     CkFixed => csName spec
     _ => resolveFromModuleOrInternal modules spec
 
-effectDefaultSpec : LangItem -> Maybe (LangItem, String)
-effectDefaultSpec LiEffectConsoleDefault = Just (LiEffectConsoleTag, "Vuna__consoleDefault")
-effectDefaultSpec LiEffectFsDefault = Just (LiEffectFsTag, "Vuna__fsDefault")
-effectDefaultSpec LiEffectClockDefault = Just (LiEffectClockTag, "Vuna__clockDefault")
-effectDefaultSpec LiEffectEnvDefault = Just (LiEffectEnvTag, "Vuna__envDefault")
-effectDefaultSpec LiEffectProcessDefault = Just (LiEffectProcessTag, "Vuna__processDefault")
-effectDefaultSpec LiEffectStdinDefault = Just (LiEffectStdinTag, "Vuna__stdinDefault")
-effectDefaultSpec LiEffectTtyDefault = Just (LiEffectTtyTag, "Vuna__ttyDefault")
-effectDefaultSpec _ = Nothing
-
-resolveEffectDefault : List Module -> LangItem -> Maybe String
-resolveEffectDefault modules item =
-  case effectDefaultSpec item of
-    Nothing => Nothing
-    Just (tagItem, suffix) =>
-      let
-        tag = resolveItemPlain modules tagItem
-        modName = prefixOfName tag
-      in if modName == "" then Just "" else Just "${modName}.${suffix}"
-
 export resolveItem : List Module -> LangItem -> String
 resolveItem modules item =
-  case resolveEffectDefault modules item of
-    Just target => target
-    Nothing => resolveItemPlain modules item
-
-resolveItemPlain : List Module -> LangItem -> String
-resolveItemPlain modules item =
   case resolveSpec modules (contractSpec item) of
     "" =>
       case legacyContractSpec item of

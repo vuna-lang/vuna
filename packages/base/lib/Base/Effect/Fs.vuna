@@ -19,21 +19,21 @@ import Base.Data.String
 import Base.Data.Unit
 
 export effect fs
-  ctl fsReadFile : String -> String
-  ctl fsReadFileRange : String -> Int -> Int -> String
-  ctl fsWriteFile : String -> String -> Nat
-  ctl fsWriteFileAtomic : String -> String -> Int
-  ctl fsReadDir : String -> List String
-  ctl fsIsDirectory : String -> Bool
-  ctl fsMakeDir : String -> Int
-  ctl fsRemoveFile : String -> Int
-  ctl fsFileExists : String -> Bool
-  ctl fsFileMtime : String -> Maybe Int
-  ctl fsFileSize : String -> Maybe Nat
-  ctl fsRemoveTree : String -> Int
-  ctl fsRename : String -> String -> Int
-  ctl fsSymlink : String -> String -> Int
-  ctl fsMakeDirExclusive : String -> Bool
+  ctl readFile : String -> String
+  ctl readFileRange : String -> Int -> Int -> String
+  ctl writeFile : String -> String -> Nat
+  ctl writeFileAtomic : String -> String -> Int
+  ctl readDir : String -> List String
+  ctl isDirectory : String -> Bool
+  ctl makeDir : String -> Int
+  ctl removeFile : String -> Int
+  ctl fileExists : String -> Bool
+  ctl fileMtime : String -> Maybe Int
+  ctl fileSize : String -> Maybe Nat
+  ctl removeTree : String -> Int
+  ctl rename : String -> String -> Int
+  ctl symlink : String -> String -> Int
+  ctl makeDirExclusive : String -> Bool
 
 -- | io fs 失败的种类：带出错路径；文本由 `fsErrorText` 统一渲染。
 export data FsError(..) : Type where
@@ -98,7 +98,7 @@ fsChunkStep (st@(path, off, chunk, buf, pos)) =
     let
       want = if chunk >= fsReadAhead then chunk else fsReadAhead
     in let
-        s = fsReadFileRange path off want
+        s = readFileRange path off want
         got = strLength s
       in if got <= 0 then
           pure (Nothing, st)
@@ -143,85 +143,85 @@ fsIoMaybe r =
 export fsDefault : {a : Type} -> {r : Row} -> ( () ->{fs | r} a ) ->{FsErrorOp, io | r} a
 fsDefault comp =
   handle comp {
-    ctl fsReadFile p c ->
+    ctl readFile p c ->
       let
         r = ioReadFile p
       in case fsIoStep "readFile ${p}" r of
           FsIoStepOk v => c v
           FsIoStepFail e => fsFail e
-    ctl fsReadFileRange p off len c ->
+    ctl readFileRange p off len c ->
       let
         r = ioReadFileRange p off len
       in case fsIoStep "readFileRange ${p}" r of
           FsIoStepOk v => c v
           FsIoStepFail e => fsFail e
-    ctl fsWriteFile p s c ->
+    ctl writeFile p s c ->
       let
         r = ioWriteFile p s
       in case fsIoStep "writeFile ${p}" r of
           FsIoStepOk _ => c (natFromInt (strLength s))
           FsIoStepFail e => fsFail e
-    ctl fsWriteFileAtomic p s c ->
+    ctl writeFileAtomic p s c ->
       let
         r = ioWriteFileAtomic p s
       in case fsIoStep "writeFileAtomic ${p}" r of
           FsIoStepOk _ => c (strLength s)
           FsIoStepFail e => fsFail e
-    ctl fsReadDir p c ->
+    ctl readDir p c ->
       let
         r = ioReadDir p
       in case fsIoStep "readDir ${p}" r of
           FsIoStepOk xs => c (sortEntries xs)
           FsIoStepFail e => fsFail e
-    ctl fsIsDirectory p c ->
+    ctl isDirectory p c ->
       let
         r = ioIsDirectory p
       in case fsIoStep "isDirectory ${p}" r of
           FsIoStepOk b => c b
           FsIoStepFail e => fsFail e
-    ctl fsMakeDir p c ->
+    ctl makeDir p c ->
       let
         r = ioMakeDir p
       in case fsIoStep "makeDir ${p}" r of
           FsIoStepOk _ => c 0
           FsIoStepFail e => fsFail e
-    ctl fsRemoveFile p c ->
+    ctl removeFile p c ->
       let
         r = ioRemoveFile p
       in case fsIoStep "removeFile ${p}" r of
           FsIoStepOk _ => c 0
           FsIoStepFail e => fsFail e
-    ctl fsFileExists p c ->
+    ctl fileExists p c ->
       let
         r = ioFileExists p
       in c r
-    ctl fsFileMtime p c ->
+    ctl fileMtime p c ->
       let
         r = ioFileMtime p
       in c (fsIoMaybe r)
-    ctl fsFileSize p c ->
+    ctl fileSize p c ->
       let
         r = ioFileSize p
       in c (fmap natFromInt (fsIoMaybe r))
-    ctl fsRemoveTree p c ->
+    ctl removeTree p c ->
       let
         r = ioRemoveTree p
       in case fsIoStep "removeTree ${p}" r of
           FsIoStepOk _ => c 0
           FsIoStepFail e => fsFail e
-    ctl fsRename src dst c ->
+    ctl rename src dst c ->
       let
         r = ioRename src dst
       in case fsIoStep "rename ${src} -> ${dst}" r of
           FsIoStepOk _ => c 0
           FsIoStepFail e => fsFail e
-    ctl fsSymlink target link c ->
+    ctl symlink target link c ->
       let
         r = ioSymlink target link
       in case fsIoStep "symlink ${target} -> ${link}" r of
           FsIoStepOk _ => c 0
           FsIoStepFail e => fsFail e
-    ctl fsMakeDirExclusive p c ->
+    ctl makeDirExclusive p c ->
       let
         r = ioMakeDirExclusive p
       in case r of
@@ -337,3 +337,48 @@ foldC n f acc c =
 instance Functor (Cursor r s) where
   fmap f c = mapC f c
 
+
+export fsReadFile : String ->{fs} String
+fsReadFile p = readFile p
+
+export fsReadFileRange : String -> Int -> Int ->{fs} String
+fsReadFileRange p off len = readFileRange p off len
+
+export fsWriteFile : String -> String ->{fs} Nat
+fsWriteFile p s = writeFile p s
+
+export fsWriteFileAtomic : String -> String ->{fs} Int
+fsWriteFileAtomic p s = writeFileAtomic p s
+
+export fsReadDir : String ->{fs} (List String)
+fsReadDir p = readDir p
+
+export fsIsDirectory : String ->{fs} Bool
+fsIsDirectory p = isDirectory p
+
+export fsMakeDir : String ->{fs} Int
+fsMakeDir p = makeDir p
+
+export fsRemoveFile : String ->{fs} Int
+fsRemoveFile p = removeFile p
+
+export fsFileExists : String ->{fs} Bool
+fsFileExists p = fileExists p
+
+export fsFileMtime : String ->{fs} (Maybe Int)
+fsFileMtime p = fileMtime p
+
+export fsFileSize : String ->{fs} (Maybe Nat)
+fsFileSize p = fileSize p
+
+export fsRemoveTree : String ->{fs} Int
+fsRemoveTree p = removeTree p
+
+export fsRename : String -> String ->{fs} Int
+fsRename src dst = rename src dst
+
+export fsSymlink : String -> String ->{fs} Int
+fsSymlink target link = symlink target link
+
+export fsMakeDirExclusive : String ->{fs} Bool
+fsMakeDirExclusive p = makeDirExclusive p
