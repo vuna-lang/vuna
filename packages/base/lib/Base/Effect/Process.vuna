@@ -31,12 +31,12 @@ export effect process
   ctl childClose : Int -> Int
   ctl childResize : Int -> Int -> Int -> Int
 
--- | 宿主进程操作失败的种类。
+-- | io 进程操作失败的种类。
 export data ProcessError(..) : Type where
   ProcessNoDir : String -> ProcessError
   ProcessLaunchDenied : String -> ProcessError
   ProcessTooManyChildren : String -> ProcessError
-  ProcessHostIo : String -> ProcessError
+  ProcessIoFault : String -> ProcessError
 
 -- | 进程错误效应：复用共享 `AbortOp ProcessError`。
 export ProcessErrorOp : Type -> Type
@@ -52,31 +52,31 @@ export processErrorText : ProcessError -> String
 processErrorText (ProcessNoDir p) = "process: ${p}: no such directory"
 processErrorText (ProcessLaunchDenied p) = "process: ${p}: permission denied"
 processErrorText (ProcessTooManyChildren p) = "process: ${p}: too many concurrent child processes"
-processErrorText (ProcessHostIo p) = "process: ${p}: host I/O error"
+processErrorText (ProcessIoFault p) = "process: ${p}: I/O error"
 
-data ProcessHostStep a : Type where
-  ProcessHostStepOk : a -> ProcessHostStep a
-  ProcessHostStepFail : ProcessError -> ProcessHostStep a
+data ProcessIoStep a : Type where
+  ProcessIoStepOk : a -> ProcessIoStep a
+  ProcessIoStepFail : ProcessError -> ProcessIoStep a
 
-processHostStep : String -> HostResult a -> ProcessHostStep a
-processHostStep path r =
+processIoStep : String -> HostResult a -> ProcessIoStep a
+processIoStep path r =
   case r of
-    HostOk v => ProcessHostStepOk v
-    HostMissing => ProcessHostStepFail (ProcessNoDir path)
-    HostDenied => ProcessHostStepFail (ProcessLaunchDenied path)
-    HostNoSpace => ProcessHostStepFail (ProcessHostIo path)
-    HostNotDir => ProcessHostStepFail (ProcessHostIo path)
-    HostIsDir => ProcessHostStepFail (ProcessHostIo path)
-    HostExists => ProcessHostStepFail (ProcessHostIo path)
-    HostTooMany => ProcessHostStepFail (ProcessTooManyChildren path)
-    HostIo => ProcessHostStepFail (ProcessHostIo path)
+    IoOk v => ProcessIoStepOk v
+    IoMissing => ProcessIoStepFail (ProcessNoDir path)
+    IoDenied => ProcessIoStepFail (ProcessLaunchDenied path)
+    IoNoSpace => ProcessIoStepFail (ProcessIoFault path)
+    IoNotDir => ProcessIoStepFail (ProcessIoFault path)
+    IoIsDir => ProcessIoStepFail (ProcessIoFault path)
+    IoExists => ProcessIoStepFail (ProcessIoFault path)
+    IoTooMany => ProcessIoStepFail (ProcessTooManyChildren path)
+    IoFault => ProcessIoStepFail (ProcessIoFault path)
 
-childReadOfHost : HostRead -> ChildReadResult
-childReadOfHost r =
+childReadOfIo : HostRead -> ChildReadResult
+childReadOfIo r =
   case r of
-    HostReadData s => ChildData s
-    HostReadEof => ChildEof
-    HostReadTimeout => ChildTimeout
+    IoReadData s => ChildData s
+    IoReadEof => ChildEof
+    IoReadTimeout => ChildTimeout
 
 -- | 默认 handler：把 `process` 操作实现为 `io` 原语；失败经 ProcessErrorOp 交给默认错误 handler。
 export processDefault : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{ProcessErrorOp, io | r} a
@@ -88,62 +88,62 @@ processDefault comp =
       in c v
     ctl selfExit code c ->
       let
-        v = ioExitProcessHost code
+        v = ioExitProcess code
       in c v
     ctl childRunIn dir args c ->
       let
         r = ioRunIn dir args
-      in case processHostStep "runIn ${dir}" r of
-          ProcessHostStepOk v => c v
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "runIn ${dir}" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => processFail e
     ctl childSpawn args c ->
       let
         r = ioSpawn args
-      in case processHostStep "spawn" r of
-          ProcessHostStepOk v => c v
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "spawn" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => processFail e
     ctl childWait h c ->
       let
         r = ioWait h
-      in case processHostStep "wait" r of
-          ProcessHostStepOk v => c v
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "wait" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => processFail e
     ctl childSpawnPiped args c ->
       let
         r = ioSpawnPiped args
-      in case processHostStep "spawnPiped" r of
-          ProcessHostStepOk v => c v
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "spawnPiped" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => processFail e
     ctl childSpawnPty cols rows args c ->
       let
         r = ioSpawnPty cols rows args
-      in case processHostStep "spawnPty" r of
-          ProcessHostStepOk v => c v
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "spawnPty" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => processFail e
     ctl childWrite h s c ->
       let
         r = ioChildWrite h s
-      in case processHostStep "write" r of
-          ProcessHostStepOk v => c v
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "write" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => processFail e
     ctl childRead h n t c ->
       let
         r = ioChildRead h (natToInt n) t
-      in case processHostStep "read" r of
-          ProcessHostStepOk hr => c (childReadOfHost hr)
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "read" r of
+          ProcessIoStepOk hr => c (childReadOfIo hr)
+          ProcessIoStepFail e => processFail e
     ctl childClose h c ->
       let
         r = ioChildClose h
-      in case processHostStep "close" r of
-          ProcessHostStepOk v => c v
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "close" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => processFail e
     ctl childResize h cols rows c ->
       let
         r = ioChildResize h cols rows
-      in case processHostStep "resize" r of
-          ProcessHostStepOk v => c v
-          ProcessHostStepFail e => processFail e
+      in case processIoStep "resize" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => processFail e
   }
 
 -- | 内部：`runProcessError` 的成功侧 `ret`。

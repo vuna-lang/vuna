@@ -2896,9 +2896,9 @@ rebuildGroups origNames newDefs clones groups =
     [] => []
     g :: rest => rebuildGroup origNames newDefs clones g :: rebuildGroups origNames newDefs clones rest
 
--- | 入口宿主 handler 物化成普通定义：把入口的 `runMain (h main)` 写成 IR，
+-- | 入口io handler 物化成普通定义：把入口的 `runMain (h main)` 写成 IR，
 --   后续 Evidence / DirectEffect 才能看见 handler 安装点与具体 `comp`。只处理单个
---   宿主 handler 的入口（多 handler 链保持原入口路径，逐层语义由 direct lowering 处理）。
+--   io handler 的入口（多 handler 链保持原入口路径，逐层语义由 direct lowering 处理）。
 record EntryMat where
   emEntry : Maybe IrEntry
   emGroup : Maybe IrGroup

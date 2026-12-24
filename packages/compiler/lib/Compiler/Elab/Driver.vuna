@@ -1041,15 +1041,15 @@ mainActionOf ln ty =
       if rowTermIsNil ln (firstOf p) then ("other", ty) else ("eff", secondOf p)
     Nothing => ("other", ty)
 
--- 内建宿主效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
+-- 内建 io 效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
 -- 用隐藏的 `Prelude.runMain` 执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
-isBuiltinHostLabel : LangNames -> Value -> Bool
-isBuiltinHostLabel ln (VNeutral (NGlobal g _)) = isBuiltinEffectTag ln g
-isBuiltinHostLabel _ _ = False
+isBuiltinIoLabel : LangNames -> Value -> Bool
+isBuiltinIoLabel ln (VNeutral (NGlobal g _)) = isBuiltinEffectTag ln g
+isBuiltinIoLabel _ _ = False
 
 -- 行条目拆出真正的效应标签（`EffLabel e`）；别名按定义展开（`{console}` → `ConsoleOp`）。
-builtinHostLabelOf : Ec -> Value -> Maybe Value
-builtinHostLabelOf ec label =
+builtinIoLabelOf : Ec -> Value -> Maybe Value
+builtinIoLabelOf ec label =
   let
     forced = forceVal ec label
   in case forced of
@@ -1062,8 +1062,8 @@ builtinHostLabelOf ec label =
         Just forced
     _ => Nothing
 
-isBuiltinHostRowValue : Ec -> Int -> Value -> Bool
-isBuiltinHostRowValue ec fuel row =
+isBuiltinIoRowValue : Ec -> Int -> Value -> Bool
+isBuiltinIoRowValue ec fuel row =
   if fuel <= 0 then
     False
   else
@@ -1074,15 +1074,15 @@ isBuiltinHostRowValue ec fuel row =
         else if g == effRowConsCtor (ecLangOf ec) then
           case args of
             label :: tail :: _ =>
-              case builtinHostLabelOf ec label of
-                Just real => isBuiltinHostLabel (ecLangOf ec) real && isBuiltinHostRowValue ec (fuel - 1) tail
+              case builtinIoLabelOf ec label of
+                Just real => isBuiltinIoLabel (ecLangOf ec) real && isBuiltinIoRowValue ec (fuel - 1) tail
                 Nothing => False
             _ => False
         else
           False
       _ => False
 
--- | 入口行检查：`main : () ->{} a` 或 `() ->{内建宿主效应} a`；其余行报未处理效应。
+-- | 入口行检查：`main : () ->{} a` 或 `() ->{内建 io 效应} a`；其余行报未处理效应。
 mainEntryRowCheck : Ec -> List (String, Term) -> Span -> Term -> Check Int
 mainEntryRowCheck ec bodies sp ty =
   case zeroArgArrowTermParts (ecLangOf ec) ty of
@@ -1092,7 +1092,7 @@ mainEntryRowCheck ec bodies sp ty =
         rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval (ecLangOf ec) [] row)
       in if isNilRowValue ec rowV then
         OkC 0
-      else if isBuiltinHostRowValue ec 64 rowV then
+      else if isBuiltinIoRowValue ec 64 rowV then
         OkC 0
       else
         case rowEffectLabels 64 ec rowV of

@@ -4,7 +4,7 @@
 -- 用它给内建声明定目标（编译期穷尽，名字写错=编译失败），`vuna-ir` 的 `Compiler.Ir.Sym`
 -- 用它组成 `IrRtSym = RtC | RtM` 并重导出。放在最低层避免 ir → Compiler.Common → ir 的环。
 --
--- 名字文本（`@vuna@host@…` / `@ir@…`）只在这里出现一次：它同时是 codec 的线格式与
+-- 名字文本（`@vuna@io@…` / `@ir@…`）只在这里出现一次：它同时是 codec 的线格式与
 -- 诊断 / `vuna dev ir` 的显示名。`allValues` 由 `deriving (Enumerate)` 按声明顺序生成
 -- （列表顺序 = 契约顺序）；枚举只保证穷尽，不做 Eq / Ord 实例——比较都用构造子模式。
 
@@ -117,34 +117,34 @@ export data IrRtContractSym(..) : Type where
   RtPrimRegionNew : IrRtContractSym
   RtPrimRegionFinish : IrRtContractSym
   RtPrimRegionRelease : IrRtContractSym
-  RtHostPrint : IrRtContractSym
+  RtIoPrint : IrRtContractSym
   RtPrimEffEprint : IrRtContractSym
-  RtHostFileExists : IrRtContractSym
-  RtHostFileMtime : IrRtContractSym
-  RtHostFileSize : IrRtContractSym
-  RtHostReadFile : IrRtContractSym
-  RtHostReadFileRange : IrRtContractSym
-  RtHostWriteFile : IrRtContractSym
-  RtHostWriteFileAtomic : IrRtContractSym
-  RtHostIsDirectory : IrRtContractSym
-  RtHostMakeDir : IrRtContractSym
-  RtHostRemoveFile : IrRtContractSym
-  RtHostRemoveTree : IrRtContractSym
-  RtHostRename : IrRtContractSym
-  RtHostSymlink : IrRtContractSym
-  RtHostMakeDirExclusive : IrRtContractSym
-  RtHostIsTty : IrRtContractSym
+  RtIoFileExists : IrRtContractSym
+  RtIoFileMtime : IrRtContractSym
+  RtIoFileSize : IrRtContractSym
+  RtIoReadFile : IrRtContractSym
+  RtIoReadFileRange : IrRtContractSym
+  RtIoWriteFile : IrRtContractSym
+  RtIoWriteFileAtomic : IrRtContractSym
+  RtIoIsDirectory : IrRtContractSym
+  RtIoMakeDir : IrRtContractSym
+  RtIoRemoveFile : IrRtContractSym
+  RtIoRemoveTree : IrRtContractSym
+  RtIoRename : IrRtContractSym
+  RtIoSymlink : IrRtContractSym
+  RtIoMakeDirExclusive : IrRtContractSym
+  RtIoIsTty : IrRtContractSym
   RtPrimEffExit : IrRtContractSym
-  RtEffTimeUsHost : IrRtContractSym
-  RtHostSleep : IrRtContractSym
-  RtHostGetenv : IrRtContractSym
-  RtHostGetcwd : IrRtContractSym
-  RtHostExecPath : IrRtContractSym
-  RtHostRealPath : IrRtContractSym
-  RtPrimEffExitProcessHost : IrRtContractSym
-  RtHostReadLine : IrRtContractSym
-  RtHostReadBytes : IrRtContractSym
-  RtHostWait : IrRtContractSym
+  RtEffTimeUsIo : IrRtContractSym
+  RtIoSleep : IrRtContractSym
+  RtIoGetenv : IrRtContractSym
+  RtIoGetcwd : IrRtContractSym
+  RtIoExecPath : IrRtContractSym
+  RtIoRealPath : IrRtContractSym
+  RtPrimEffExitProcess : IrRtContractSym
+  RtIoReadLine : IrRtContractSym
+  RtIoReadBytes : IrRtContractSym
+  RtIoWait : IrRtContractSym
   RtLogOn : IrRtContractSym
   RtLogEmit : IrRtContractSym
   RtObsLevel : IrRtContractSym
@@ -164,17 +164,17 @@ export data IrRtContractSym(..) : Type where
   RtPrimMarrFromArray : IrRtContractSym
   RtPrimMarrToArray : IrRtContractSym
   RtArrayToList : IrRtContractSym
-  RtHostReadDir : IrRtContractSym
-  RtHostRunIn : IrRtContractSym
-  RtHostGetArgs : IrRtContractSym
-  RtHostSpawn : IrRtContractSym
+  RtIoReadDir : IrRtContractSym
+  RtIoRunIn : IrRtContractSym
+  RtIoGetArgs : IrRtContractSym
+  RtIoSpawn : IrRtContractSym
   -- 交互式子进程（管道 / pty）：句柄与 `ChildSpawn` 同一空间（pid）。
-  RtHostSpawnPiped : IrRtContractSym
-  RtHostSpawnPty : IrRtContractSym
-  RtHostChildWrite : IrRtContractSym
-  RtHostChildRead : IrRtContractSym
-  RtHostChildClose : IrRtContractSym
-  RtHostChildResize : IrRtContractSym
+  RtIoSpawnPiped : IrRtContractSym
+  RtIoSpawnPty : IrRtContractSym
+  RtIoChildWrite : IrRtContractSym
+  RtIoChildRead : IrRtContractSym
+  RtIoChildClose : IrRtContractSym
+  RtIoChildResize : IrRtContractSym
   -- 后端在 Lowering 之后合成的入口展示 / Nat 后继符号。
   RtIrNatSucc : IrRtContractSym
   -- 表达式级位置标注：`IrRtApp RtIrAt [文件, 行, 列, 表达式]`，求值等于第四个实参。
@@ -292,34 +292,34 @@ irRtContractSymText RtPrimRegionClear = "@vuna@prim_regionClear"
 irRtContractSymText RtPrimRegionNew = "@vuna@prim_regionNew"
 irRtContractSymText RtPrimRegionFinish = "@vuna@prim_regionFinish"
 irRtContractSymText RtPrimRegionRelease = "@vuna@prim_regionRelease"
-irRtContractSymText RtHostPrint = "@vuna@host@print"
+irRtContractSymText RtIoPrint = "@vuna@io@print"
 irRtContractSymText RtPrimEffEprint = "@vuna@prim_eff_eprint"
-irRtContractSymText RtHostFileExists = "@vuna@host@fileExists"
-irRtContractSymText RtHostFileMtime = "@vuna@host@fileMtime"
-irRtContractSymText RtHostFileSize = "@vuna@host@fileSize"
-irRtContractSymText RtHostReadFile = "@vuna@host@readFile"
-irRtContractSymText RtHostReadFileRange = "@vuna@host@readFileRange"
-irRtContractSymText RtHostWriteFile = "@vuna@host@writeFile"
-irRtContractSymText RtHostWriteFileAtomic = "@vuna@host@writeFileAtomic"
-irRtContractSymText RtHostIsDirectory = "@vuna@host@isDirectory"
-irRtContractSymText RtHostMakeDir = "@vuna@host@makeDir"
-irRtContractSymText RtHostRemoveFile = "@vuna@host@removeFile"
-irRtContractSymText RtHostRemoveTree = "@vuna@host@removeTree"
-irRtContractSymText RtHostRename = "@vuna@host@rename"
-irRtContractSymText RtHostSymlink = "@vuna@host@symlink"
-irRtContractSymText RtHostMakeDirExclusive = "@vuna@host@makeDirExclusive"
-irRtContractSymText RtHostIsTty = "@vuna@host@isTty"
+irRtContractSymText RtIoFileExists = "@vuna@io@fileExists"
+irRtContractSymText RtIoFileMtime = "@vuna@io@fileMtime"
+irRtContractSymText RtIoFileSize = "@vuna@io@fileSize"
+irRtContractSymText RtIoReadFile = "@vuna@io@readFile"
+irRtContractSymText RtIoReadFileRange = "@vuna@io@readFileRange"
+irRtContractSymText RtIoWriteFile = "@vuna@io@writeFile"
+irRtContractSymText RtIoWriteFileAtomic = "@vuna@io@writeFileAtomic"
+irRtContractSymText RtIoIsDirectory = "@vuna@io@isDirectory"
+irRtContractSymText RtIoMakeDir = "@vuna@io@makeDir"
+irRtContractSymText RtIoRemoveFile = "@vuna@io@removeFile"
+irRtContractSymText RtIoRemoveTree = "@vuna@io@removeTree"
+irRtContractSymText RtIoRename = "@vuna@io@rename"
+irRtContractSymText RtIoSymlink = "@vuna@io@symlink"
+irRtContractSymText RtIoMakeDirExclusive = "@vuna@io@makeDirExclusive"
+irRtContractSymText RtIoIsTty = "@vuna@io@isTty"
 irRtContractSymText RtPrimEffExit = "@vuna@prim_eff_exit"
-irRtContractSymText RtEffTimeUsHost = "effTimeUs_host"
-irRtContractSymText RtHostSleep = "@vuna@host@sleep"
-irRtContractSymText RtHostGetenv = "@vuna@host@getenv"
-irRtContractSymText RtHostGetcwd = "@vuna@host@getcwd"
-irRtContractSymText RtHostExecPath = "@vuna@host@execPath"
-irRtContractSymText RtHostRealPath = "@vuna@host@realPath"
-irRtContractSymText RtPrimEffExitProcessHost = "@vuna@prim_eff_exit_process_host"
-irRtContractSymText RtHostReadLine = "@vuna@host@readLine"
-irRtContractSymText RtHostReadBytes = "@vuna@host@readBytes"
-irRtContractSymText RtHostWait = "@vuna@host@wait"
+irRtContractSymText RtEffTimeUsIo = "@vuna@io@timeUs"
+irRtContractSymText RtIoSleep = "@vuna@io@sleep"
+irRtContractSymText RtIoGetenv = "@vuna@io@getenv"
+irRtContractSymText RtIoGetcwd = "@vuna@io@getcwd"
+irRtContractSymText RtIoExecPath = "@vuna@io@execPath"
+irRtContractSymText RtIoRealPath = "@vuna@io@realPath"
+irRtContractSymText RtPrimEffExitProcess = "@vuna@prim_eff_exit_process"
+irRtContractSymText RtIoReadLine = "@vuna@io@readLine"
+irRtContractSymText RtIoReadBytes = "@vuna@io@readBytes"
+irRtContractSymText RtIoWait = "@vuna@io@wait"
 irRtContractSymText RtLogOn = "@vuna@log@on"
 irRtContractSymText RtLogEmit = "@vuna@log@emit"
 irRtContractSymText RtObsLevel = "@vuna@obs@level"
@@ -338,16 +338,16 @@ irRtContractSymText RtPrimMarrFromList = "@vuna@prim_marrFromList"
 irRtContractSymText RtPrimMarrFromArray = "@vuna@prim_marrFromArray"
 irRtContractSymText RtPrimMarrToArray = "@vuna@prim_marrToArray"
 irRtContractSymText RtArrayToList = "arrayToList"
-irRtContractSymText RtHostReadDir = "@vuna@host@readDir"
-irRtContractSymText RtHostRunIn = "@vuna@host@runIn"
-irRtContractSymText RtHostGetArgs = "@vuna@host@getArgs"
-irRtContractSymText RtHostSpawn = "@vuna@host@spawn"
-irRtContractSymText RtHostSpawnPiped = "@vuna@host@spawnPiped"
-irRtContractSymText RtHostSpawnPty = "@vuna@host@spawnPty"
-irRtContractSymText RtHostChildWrite = "@vuna@host@childWrite"
-irRtContractSymText RtHostChildRead = "@vuna@host@childRead"
-irRtContractSymText RtHostChildClose = "@vuna@host@childClose"
-irRtContractSymText RtHostChildResize = "@vuna@host@childResize"
+irRtContractSymText RtIoReadDir = "@vuna@io@readDir"
+irRtContractSymText RtIoRunIn = "@vuna@io@runIn"
+irRtContractSymText RtIoGetArgs = "@vuna@io@getArgs"
+irRtContractSymText RtIoSpawn = "@vuna@io@spawn"
+irRtContractSymText RtIoSpawnPiped = "@vuna@io@spawnPiped"
+irRtContractSymText RtIoSpawnPty = "@vuna@io@spawnPty"
+irRtContractSymText RtIoChildWrite = "@vuna@io@childWrite"
+irRtContractSymText RtIoChildRead = "@vuna@io@childRead"
+irRtContractSymText RtIoChildClose = "@vuna@io@childClose"
+irRtContractSymText RtIoChildResize = "@vuna@io@childResize"
 irRtContractSymText RtIrNatSucc = "@ir@natSucc"
 irRtContractSymText RtIrAt = "@ir@at"
 irRtContractSymText RtIrShowInt = "@ir@showInt"
@@ -470,34 +470,34 @@ rtTargetSupportOf RtPrimRegionClear = RtSupportAll
 rtTargetSupportOf RtPrimRegionNew = RtSupportAll
 rtTargetSupportOf RtPrimRegionFinish = RtSupportAll
 rtTargetSupportOf RtPrimRegionRelease = RtSupportAll
-rtTargetSupportOf RtHostPrint = RtSupportAll
+rtTargetSupportOf RtIoPrint = RtSupportAll
 rtTargetSupportOf RtPrimEffEprint = RtSupportAll
-rtTargetSupportOf RtHostFileExists = RtSupportAll
-rtTargetSupportOf RtHostFileMtime = RtSupportAll
-rtTargetSupportOf RtHostFileSize = RtSupportAll
-rtTargetSupportOf RtHostReadFile = RtSupportAll
-rtTargetSupportOf RtHostReadFileRange = RtSupportAll
-rtTargetSupportOf RtHostWriteFile = RtSupportAll
-rtTargetSupportOf RtHostWriteFileAtomic = RtSupportAll
-rtTargetSupportOf RtHostIsDirectory = RtSupportAll
-rtTargetSupportOf RtHostMakeDir = RtSupportAll
-rtTargetSupportOf RtHostRemoveFile = RtSupportAll
-rtTargetSupportOf RtHostRemoveTree = RtSupportAll
-rtTargetSupportOf RtHostRename = RtSupportAll
-rtTargetSupportOf RtHostSymlink = RtSupportAll
-rtTargetSupportOf RtHostMakeDirExclusive = RtSupportAll
-rtTargetSupportOf RtHostIsTty = RtSupportAll
+rtTargetSupportOf RtIoFileExists = RtSupportAll
+rtTargetSupportOf RtIoFileMtime = RtSupportAll
+rtTargetSupportOf RtIoFileSize = RtSupportAll
+rtTargetSupportOf RtIoReadFile = RtSupportAll
+rtTargetSupportOf RtIoReadFileRange = RtSupportAll
+rtTargetSupportOf RtIoWriteFile = RtSupportAll
+rtTargetSupportOf RtIoWriteFileAtomic = RtSupportAll
+rtTargetSupportOf RtIoIsDirectory = RtSupportAll
+rtTargetSupportOf RtIoMakeDir = RtSupportAll
+rtTargetSupportOf RtIoRemoveFile = RtSupportAll
+rtTargetSupportOf RtIoRemoveTree = RtSupportAll
+rtTargetSupportOf RtIoRename = RtSupportAll
+rtTargetSupportOf RtIoSymlink = RtSupportAll
+rtTargetSupportOf RtIoMakeDirExclusive = RtSupportAll
+rtTargetSupportOf RtIoIsTty = RtSupportAll
 rtTargetSupportOf RtPrimEffExit = RtSupportAll
-rtTargetSupportOf RtEffTimeUsHost = RtSupportAll
-rtTargetSupportOf RtHostSleep = RtSupportAll
-rtTargetSupportOf RtHostGetenv = RtSupportAll
-rtTargetSupportOf RtHostGetcwd = RtSupportAll
-rtTargetSupportOf RtHostExecPath = RtSupportAll
-rtTargetSupportOf RtHostRealPath = RtSupportAll
-rtTargetSupportOf RtPrimEffExitProcessHost = RtSupportAll
-rtTargetSupportOf RtHostReadLine = RtSupportAll
-rtTargetSupportOf RtHostReadBytes = RtSupportAll
-rtTargetSupportOf RtHostWait = RtSupportAll
+rtTargetSupportOf RtEffTimeUsIo = RtSupportAll
+rtTargetSupportOf RtIoSleep = RtSupportAll
+rtTargetSupportOf RtIoGetenv = RtSupportAll
+rtTargetSupportOf RtIoGetcwd = RtSupportAll
+rtTargetSupportOf RtIoExecPath = RtSupportAll
+rtTargetSupportOf RtIoRealPath = RtSupportAll
+rtTargetSupportOf RtPrimEffExitProcess = RtSupportAll
+rtTargetSupportOf RtIoReadLine = RtSupportAll
+rtTargetSupportOf RtIoReadBytes = RtSupportAll
+rtTargetSupportOf RtIoWait = RtSupportAll
 rtTargetSupportOf RtLogOn = RtSupportAll
 rtTargetSupportOf RtLogEmit = RtSupportAll
 rtTargetSupportOf RtObsLevel = RtSupportAll
@@ -516,16 +516,16 @@ rtTargetSupportOf RtPrimMarrFromList = RtSupportAll
 rtTargetSupportOf RtPrimMarrFromArray = RtSupportAll
 rtTargetSupportOf RtPrimMarrToArray = RtSupportAll
 rtTargetSupportOf RtArrayToList = RtSupportAll
-rtTargetSupportOf RtHostReadDir = RtSupportAll
-rtTargetSupportOf RtHostRunIn = RtSupportAll
-rtTargetSupportOf RtHostGetArgs = RtSupportAll
-rtTargetSupportOf RtHostSpawn = RtSupportAll
-rtTargetSupportOf RtHostSpawnPiped = RtSupportAll
-rtTargetSupportOf RtHostSpawnPty = RtSupportAll
-rtTargetSupportOf RtHostChildWrite = RtSupportAll
-rtTargetSupportOf RtHostChildRead = RtSupportAll
-rtTargetSupportOf RtHostChildClose = RtSupportAll
-rtTargetSupportOf RtHostChildResize = RtSupportAll
+rtTargetSupportOf RtIoReadDir = RtSupportAll
+rtTargetSupportOf RtIoRunIn = RtSupportAll
+rtTargetSupportOf RtIoGetArgs = RtSupportAll
+rtTargetSupportOf RtIoSpawn = RtSupportAll
+rtTargetSupportOf RtIoSpawnPiped = RtSupportAll
+rtTargetSupportOf RtIoSpawnPty = RtSupportAll
+rtTargetSupportOf RtIoChildWrite = RtSupportAll
+rtTargetSupportOf RtIoChildRead = RtSupportAll
+rtTargetSupportOf RtIoChildClose = RtSupportAll
+rtTargetSupportOf RtIoChildResize = RtSupportAll
 rtTargetSupportOf RtIrNatSucc = RtSupportAll
 rtTargetSupportOf RtIrAt = RtSupportAll
 rtTargetSupportOf RtIrShowInt = RtSupportAll

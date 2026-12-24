@@ -5,7 +5,7 @@
 --   * 表示：record 字段表、构造子实参对齐与不透明 cast、去装箱族、类型参数槽、
 --     Nat 字面量（`TNat` → `IrInt`）与 Nat case 降级；开放链仍经 `Compiler.Core.Eval.natTermValue`；
 --   * 形态判定：内建饱和内联、`++` 链展平、case 分支 binder 形状、unboxed case 降级；
---   * 入口分类（动作 / 值）、展示函数、动作行的宿主 handler 序列。
+--   * 入口分类（动作 / 值）、展示函数、动作行的io handler 序列。
 --
 -- 输出 `Ir`（只有确定性纯数据，不含 `Term` / `Value` / `DtDef`）。后端
 -- （`Compiler.Target.Native.*`）此后只消费 IR，边界由 `checks.ir-boundary`
@@ -1930,8 +1930,8 @@ ivarBound env (IMArray e) = ivarBound env e
 ivarBound env (IMDynArray e) = ivarBound env e
 ivarBound env IMBuffer = True
 ivarBound env (IAction e) = ivarBound env e
-ivarBound env (IHostResult e) = ivarBound env e
-ivarBound env IHostRead = True
+ivarBound env (IIoResult e) = ivarBound env e
+ivarBound env IIoRead = True
 ivarBound env (IFun a b) = ivarBound env a && ivarBound env b
 ivarBound env (IFun1 a b) = ivarBound env a && ivarBound env b
 ivarBound env (ILinFun a b) = ivarBound env a && ivarBound env b
@@ -1954,7 +1954,7 @@ intrinsicWithUnboundIvar is =
 --
 -- 内建 → 契约符号是 `intrinsicSym` 的类型关系（写错=编译失败），契约与后端实现表
 -- 也由类型保证（`IrRtSym` 闭合、`nativeRtTarget` / `rtImplOf` 穷尽）。这里只剩签名自证与「契约里的
--- 额外符号（synthetic / entry / host）必须都有产出方」的检查。漂移是编译器 bug。
+-- 额外符号（synthetic / entry / io）必须都有产出方」的检查。漂移是编译器 bug。
 checkRuntimeContract : Check Int
 checkRuntimeContract =
   let

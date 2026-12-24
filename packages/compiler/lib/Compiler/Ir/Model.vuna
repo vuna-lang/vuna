@@ -487,13 +487,13 @@ export record IrEntry(..) where
   irEntryShow : Ir
   -- | main 运行时值定义的源码名（通常是 `main`）。
   irEntryMain : String
-  -- | main 是否是动作（`() ->{r} a`）：True 时先跑 `runMain` 与宿主 handler。
+  -- | main 是否是动作（`() ->{r} a`）：True 时先跑 `runMain` 与io handler。
   irEntryIsAction : Bool
   -- | 动作 main 的 `runMain` 源码名（非动作为 Nothing）。
   irEntryRunMain : Maybe String
-  -- | 动作行里的内建宿主效应 handler（源码名，行顺序：后出现的包在外层）。
+  -- | 动作行里的内建 io 效应 handler（源码名，行顺序：后出现的包在外层）。
   irEntryHandlers : List String
-  -- | 动作行里的内建宿主效应标签（行顺序，供目标能力检查）。
+  -- | 动作行里的内建 io 效应标签（行顺序，供目标能力检查）。
   irEntryRowTags : List String
 
 -- ---------------------------------------------------------------
@@ -530,7 +530,7 @@ export record IrShared(..) where
   -- （跨单元时单元声明表只含本单元，查不到其它单元的构造子）。
   irSharedCtorShapes : List (String, String, List Bool)
   -- | 程序是否用到宿主原语（宿主 IO / 进程 / 网络 / 时钟）。
-  irSharedUsesHost : Bool
+  irSharedUsesIo : Bool
   -- | 程序是否用到效应运行时（perform / handle / bracket cleanup 的隐藏原语）。
   -- 动作入口总会用到，由装配侧再并上。
   irSharedUsesEff : Bool
@@ -704,11 +704,11 @@ irEntryIsActionOf (IrEntry show main isAction runMain handlers rowTags) = isActi
 export irEntryRunMainOf : IrEntry -> Maybe String
 irEntryRunMainOf (IrEntry show main isAction runMain handlers rowTags) = runMain
 
--- | 动作行的内建宿主 handler（源码名表）。
+-- | 动作行的内建io handler（源码名表）。
 export irEntryHandlersOf : IrEntry -> List String
 irEntryHandlersOf (IrEntry show main isAction runMain handlers rowTags) = handlers
 
--- | 动作行的内建宿主效应标签。
+-- | 动作行的内建 io 效应标签。
 export irEntryRowTagsOf : IrEntry -> List String
 irEntryRowTagsOf (IrEntry show main isAction runMain handlers rowTags) = rowTags
 

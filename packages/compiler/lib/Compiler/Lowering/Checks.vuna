@@ -249,7 +249,7 @@ export record UseFlags where
   useFlagsFloat : Bool
   useFlagsTrace : Bool
   useFlagsObs : Bool
-  useFlagsHost : Bool
+  useFlagsIo : Bool
   useFlagsEff : Bool
 
 export noUseFlags : UseFlags
@@ -261,7 +261,7 @@ orUseFlags a b =
     (a.useFlagsFloat || b.useFlagsFloat)
     (a.useFlagsTrace || b.useFlagsTrace)
     (a.useFlagsObs || b.useFlagsObs)
-    (a.useFlagsHost || b.useFlagsHost)
+    (a.useFlagsIo || b.useFlagsIo)
     (a.useFlagsEff || b.useFlagsEff)
 
 -- | 一个定义体的使用事实。
