@@ -1,6 +1,7 @@
 -- Prelude：语言内建门面。实现按职责拆在 `Prelude.Internal.*`，这里只 import 并重导出。
 import Prelude.Internal.Fixity
 import Prelude.Internal.Prim
+import Prelude.Internal.IoTypes
 import Prelude.Internal.Bool
 import Prelude.Internal.Nat
 import Prelude.Internal.List
@@ -44,3 +45,34 @@ export module Prelude.Internal.Instance
 export module Prelude.Internal.ExtraInstances
 export module Prelude.Internal.Int
 export module Prelude.Internal.Combinator
+
+export effect console
+  ctl print : String -> Nat
+  ctl eprint : String -> Int
+
+export effect clock
+  ctl now : () -> Int
+  ctl sleepMicros : Int -> Int
+
+export effect env
+  ctl getEnv : String -> String
+  ctl getCwd : () -> String
+  ctl execPath : () -> String
+  ctl realPath : String -> String
+
+export effect fs
+  ctl readFile : String -> String
+  ctl readFileRange : String -> Int -> Int -> String
+  ctl writeFile : String -> String -> Nat
+  ctl writeFileAtomic : String -> String -> Int
+  ctl readDir : String -> List String
+  ctl isDirectory : String -> Bool
+  ctl makeDir : String -> Int
+  ctl removeFile : String -> Int
+  ctl fileExists : String -> Bool
+  ctl fileMtime : String -> Maybe Int
+  ctl fileSize : String -> Maybe Nat
+  ctl removeTree : String -> Int
+  ctl rename : String -> String -> Int
+  ctl symlink : String -> String -> Int
+  ctl makeDirExclusive : String -> Bool

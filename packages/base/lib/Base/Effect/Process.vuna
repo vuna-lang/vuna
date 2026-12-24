@@ -19,7 +19,7 @@ export data ChildReadResult(..) : Type where
   ChildTimeout : ChildReadResult
 
 export effect process
-  ctl selfArgs : List String
+  ctl selfArgs : () -> List String
   ctl selfExit : Int -> Int
   ctl childRunIn : String -> List String -> Int
   ctl childSpawn : List String -> Int

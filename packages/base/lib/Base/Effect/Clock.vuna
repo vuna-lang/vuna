@@ -7,9 +7,7 @@ import Prelude.Io
 import Base.Effect.Io
 import Base.Effect.Kernel
 
-export effect clock
-  ctl now : Int
-  ctl sleepMicros : Int -> Int
+export import Prelude (clock, now, sleepMicros)
 
 -- | 默认 handler：把 `clock` 操作实现为 `io` 原语。
 export clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
