@@ -316,7 +316,7 @@ ownTypeEntries all prefix (d :: rest) name =
              (append
                [ExportEntry { kind = "type", public = ename, target = aliasTarget, parent = "" }]
                (append
-                 (if ename == "io" then [] else [ExportEntry { kind = "val", public = ename, target = aliasTarget, parent = "" }])
+                 [ExportEntry { kind = "val", public = ename, target = aliasTarget, parent = "" }]
                  (append
                    (ownEffectOpEntries prefix family ops)
                    (ownEffectSenderEntries prefix family ops))))

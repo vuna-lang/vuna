@@ -1,7 +1,6 @@
--- | 原语效应 `io` 与真实 io 结果类型：编译器保证 `io` 不可被 handler 消去，
--- 只在入口执行。本模块是隐藏实现层（普通用户包不可见）；标准效应的默认 handler 是唯一调用方。
+-- | 真实 io 结果类型：`io` 效应标记由编译器内部注入，不由源码声明。
+-- 本模块是隐藏实现层（普通用户包不可见）；标准效应的默认实现是主要调用方。
 
 import Prelude.Internal.IoTypes
 export import Prelude.Internal.IoTypes (IoResult(..), IoRead(..))
 
-export effect io
