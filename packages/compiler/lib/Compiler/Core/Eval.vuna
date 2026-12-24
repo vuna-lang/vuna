@@ -718,8 +718,8 @@ genericPrim2 sp pred = Nothing
 
 -- 内建归约：唯一真源是 `Compiler.Common.Intrinsics` 的名字表 + 归约标签。
 -- 表查找是 O(1) 哈希（不再需要首字符预筛）。
--- 行删除：`Base.Effect.Kernel.rowRestrict` 是公理；这里按标签的类型值做结构相等
--- 判断后再移除。类型族里重复变量（`rowRestrict e (Cons e r)`）不会强制相等，不能用于此。
+-- 行删除是编译器内部行代数；这里按标签的类型值做结构相等判断后再移除。
+-- 类型族里重复变量（`restrict e (Cons e r)`）不会强制相等，不能用于此。
 export valueEqFuel : Int -> Value -> Value -> Maybe Bool
 valueEqFuel fuel a b =
   if fuel <= 0 then
@@ -801,7 +801,7 @@ forceLabelArgs defs sols fuel v =
     VNeutral (NVar name lvl sp) => VNeutral $ NVar name lvl $ map (\a => force defs sols fuel a) sp
     other => other
 
--- 行删除：`rowRestrict label r` 按标签值结构相等删除条目（集合语义：删掉所有相等条目）。
+-- 行删除：`restrict label r` 按标签值结构相等删除条目（集合语义：删掉所有相等条目）。
 -- 尾行是未知行变量时，已知前缀里没有匹配就不归约：尾里可能还有该条目。
 -- | 行条目的结构相等。
 rowEqAt : HashMap String Term -> Sols -> Int -> Value -> Value -> Bool
@@ -838,8 +838,8 @@ rowRestrictReduce defs sols fuel e r =
             RowClosed => Just r
             RowOpen _ => Nothing
 
--- 行拼接：`rowExtend r t` 是公理，编译器按集合归约：
---   rowExtend Nil t = t；rowExtend r Nil = r；`r` 闭时结果 = `r ∪ t`（重复条目折叠）。
+-- 行拼接：编译器内部行代数按集合归约：
+--   extend Nil t = t；extend r Nil = r；`r` 闭时结果 = `r ∪ t`（重复条目折叠）。
 -- 右单位让嵌套动作（answer 行为 Nil 的 handler）保持原签名。
 extendReduce : HashMap String Term -> Sols -> Int -> Value -> Value -> Maybe Value
 extendReduce defs sols fuel a b =

@@ -576,7 +576,7 @@ annotHeadTy fuel dflt env binders g args =
         else
           dflt
 
--- 项层结构记录类型注解：从行项（可经过行缩写 / rowExtend）抽字段并递归注解字段类型。
+-- 项层结构记录类型注解：从行项（可经过行缩写 / 内部行拼接）抽字段并递归注解字段类型。
 -- 无法静态展开成闭行时退回 `dflt`（`annotTyOfTotal` 的 dflt 是 Opaque）。
 annotStructTermTy : Int -> Maybe IrTy -> LwEnv -> List IrBinder -> Term -> Maybe IrTy
 annotStructTermTy fuel dflt env binders rowTerm =

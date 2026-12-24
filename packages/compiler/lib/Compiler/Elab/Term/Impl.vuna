@@ -2689,7 +2689,7 @@ expandRowListLitGo ec consName (e :: rest) tail sp =
     (\t => OkC (rowEntryTerm ec consName e t sp))
 
 -- | 行里一节的拼装。行值（`Row` 类型的名字，即行缩写）按**集合并**拼到余行前
--- （`rowExtend`，重复条目折叠、闭行 + 开尾也能并）；其余条目是效应名/族名，包成 `EffLabel`。
+-- （内部行拼接，重复条目折叠、闭行 + 开尾也能并）；其余条目是效应名/族名，包成 `EffLabel`。
 rowEntryTerm : Ec -> String -> Expr -> Expr -> Span -> Expr
 rowEntryTerm ec consName e t sp =
   if rowEntryIsRowValue ec e then

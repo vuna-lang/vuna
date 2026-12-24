@@ -193,13 +193,27 @@ forceEffType ln =
         (TPi "_" False RigOmega (TVar "r" 1 spanEmpty) (TGlobal (unitTypeName ln)) (TVar "a" 1 spanEmpty))
         (TVar "a" 1 spanEmpty)))
 
+rowTypeTerm : LangNames -> Term
+rowTypeTerm ln = TGlobal (effRowFamilyName ln)
+
+rowHelperGlobals : LangNames -> List (String, Term)
+rowHelperGlobals ln =
+  let
+    row = rowTypeTerm ln
+    rowArrow = TPi "_" False RigOmega (emptyRowTermWith ln) row row
+    restrictTy = TPi "_" False RigOmega (emptyRowTermWith ln) (TType levelZero) rowArrow
+    extendTy = TPi "_" False RigOmega (emptyRowTermWith ln) row rowArrow
+  in [(effRowRestrictName ln, restrictTy), (effRowExtendName ln, extendTy)]
+
 export compilerHelperGlobals : LangNames -> List (String, Term)
 compilerHelperGlobals ln =
-  [
-    (discardLinFunName,
-      ityToTerm ln (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal (unitTypeName ln))),
-    (actionMainRunName, forceEffType ln)
-  ]
+  append
+    [
+      (discardLinFunName,
+        ityToTerm ln (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal (unitTypeName ln))),
+      (actionMainRunName, forceEffType ln)
+    ]
+    (rowHelperGlobals ln)
 
 export builtinGlobals : LangNames -> List (String, Term)
 builtinGlobals ln =

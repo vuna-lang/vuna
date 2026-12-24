@@ -503,8 +503,7 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- ---------------------------------------------------------------
 -- 通用效应系统把行 / 行删除编码在 `base` 的数据里；编译器按**这些全名**识别该编码
 -- （不是内建：base 是唯一真源，名字集中在此处，不再散落）。
--- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是 `EffLabel f`），
--- `rowRestrict : Type -> Row -> Row`（axiom，由编译器按标签值结构相等归约）。
+-- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是 `EffLabel f`）。
 -- | 效应行族 `Base.Effect.Kernel.Row`（Type-1 数据）。
 export effRowFamilyName : LangNames -> String
 effRowFamilyName ln = langItemValue ln LiActionRowFamilyName
@@ -517,11 +516,11 @@ effRowNilCtor ln = langItemValue ln LiActionRowNilCtor
 export effRowConsCtor : LangNames -> String
 effRowConsCtor ln = langItemValue ln LiActionRowConsCtor
 
--- | 行删除 `Base.Effect.Kernel.rowRestrict`（axiom，由编译器归约）。
+-- | 内部行删除：`@vuna@row@restrict`（由编译器按标签值结构相等归约）。
 export effRowRestrictName : LangNames -> String
 effRowRestrictName ln = langItemValue ln LiActionRowRestrictName
 
--- | 行拼接 `Base.Effect.Kernel.rowExtend`（axiom，由编译器归约：Nil 单位 + `::` 递归）。
+-- | 内部行拼接：`@vuna@row@extend`（由编译器归约：Nil 单位 + `::` 递归）。
 export effRowExtendName : LangNames -> String
 effRowExtendName ln = langItemValue ln LiActionRowExtendName
 

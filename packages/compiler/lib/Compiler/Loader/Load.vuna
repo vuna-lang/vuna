@@ -211,7 +211,7 @@ findOwnFn name (d :: rest) =
 
 -- | 类型级 axiom：kind 以 `Type` 结尾（如 `Action : Row -> Type -> Type`）。
 -- 这类名字在**类型位置**是类型构造子，导出条目必须记成 `"type"`（与 data/record
--- 同一条解析路径）；`rowRestrict : Type -> Row -> Row` 这类返回 `Row` 的仍是值。
+-- 同一条解析路径）；返回普通值类型的 axiom 仍是值。
 export typeKindAxiom : String -> List Decl -> Bool
 typeKindAxiom name [] = False
 typeKindAxiom name (d :: rest) =
