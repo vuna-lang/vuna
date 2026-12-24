@@ -1381,42 +1381,475 @@ loadNamedModuleSource mode ctx label name source preloaded =
 
 -- 单文件便捷入口（LSP formatting / fmt 探针）：不跨调用复用模块表。
 
+-- 编译器注入的内部运行时：不进入模块导出面，仅供固定 LangItem 契约与入口使用。
+-- 只追加到本次从源码加载的目标模块；接口预置模块（声明为空）已带编译产物，跳过。
 hiddenRuntimeSource : String
-hiddenRuntimeSource = "data Vuna__EffSig : Type 1 where\n  Vuna__MkSig : (f : Type -> Type) -> Vuna__EffSig\n\nVuna__sigFn : (f : Type -> Type) -> Vuna__EffSig\nVuna__sigFn f = Vuna__MkSig f\n\nVuna__sigOf : (0 sig : Vuna__EffSig) -> Type -> Type\nVuna__sigOf (Vuna__MkSig f) = f\n\nVuna__performEffect : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> (o : Vuna__sigOf sig i) ->{ | EffLabel (Vuna__sigOf sig) :: r} i\nVuna__performEffect key keyId sig o = prim_effectPerformId key keyId o\n\nVuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b\nVuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp\n"
+hiddenRuntimeSource = """
+data Vuna__EffSig : Type 1 where
+  Vuna__MkSig : (f : Type -> Type) -> Vuna__EffSig
 
-hiddenRuntimeDecls : Check (List Decl)
-hiddenRuntimeDecls =
+Vuna__sigFn : (f : Type -> Type) -> Vuna__EffSig
+Vuna__sigFn f = Vuna__MkSig f
+
+Vuna__sigOf : (0 sig : Vuna__EffSig) -> Type -> Type
+Vuna__sigOf (Vuna__MkSig f) = f
+
+Vuna__performEffect : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> (o : Vuna__sigOf sig i) ->{ | EffLabel (Vuna__sigOf sig) :: r} i
+Vuna__performEffect key keyId sig o = prim_effectPerformId key keyId o
+
+Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
+Vuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
+"""
+
+hiddenConsoleSource : String
+hiddenConsoleSource = """
+Vuna__rtIoPrint : String ->{io} Int
+Vuna__rtIoPrint s = runMain (@vuna@io@print s)
+
+Vuna__rtIoEprint : String ->{io} Int
+Vuna__rtIoEprint s = runMain (@vuna@prim_eff_eprint s)
+
+Vuna__consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
+Vuna__consoleDefault comp =
+  handle comp {
+    ctl consolePrint s k ->
+      let
+        r = Vuna__rtIoPrint s
+      in k (natFromInt r)
+    ctl consoleEprint s k ->
+      let
+        r = Vuna__rtIoEprint s
+      in k r
+  }
+"""
+
+hiddenClockSource : String
+hiddenClockSource = """
+Vuna__rtIoTimeUs : () ->{io} Int
+Vuna__rtIoTimeUs = runMain @vuna@io@timeUs
+
+Vuna__rtIoSleep : Int ->{io} Int
+Vuna__rtIoSleep us = runMain (@vuna@io@sleep us)
+
+Vuna__clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
+Vuna__clockDefault comp =
+  handle comp {
+    ctl clockNow c ->
+      let
+        v = Vuna__rtIoTimeUs
+      in c v
+    ctl clockSleepMicros us c ->
+      let
+        v = Vuna__rtIoSleep us
+      in c v
+  }
+"""
+
+hiddenEnvSource : String
+hiddenEnvSource = """
+Vuna__rtIoGetenv : String ->{io} String
+Vuna__rtIoGetenv k = runMain (@vuna@io@getenv k)
+
+Vuna__rtIoGetcwd : () ->{io} String
+Vuna__rtIoGetcwd = runMain @vuna@io@getcwd
+
+Vuna__rtIoExecPath : () ->{io} String
+Vuna__rtIoExecPath = runMain @vuna@io@execPath
+
+Vuna__rtIoRealPath : String ->{io} String
+Vuna__rtIoRealPath p = runMain (@vuna@io@realPath p)
+
+Vuna__envDefault : {a : Type} -> {r : Row} -> ( () ->{env | r} a ) ->{io | r} a
+Vuna__envDefault comp =
+  handle comp {
+    ctl envGetEnv k c ->
+      let
+        v = Vuna__rtIoGetenv k
+      in c v
+    ctl envGetCwd c ->
+      let
+        v = Vuna__rtIoGetcwd
+      in c v
+    ctl envExecPath c ->
+      let
+        v = Vuna__rtIoExecPath
+      in c v
+    ctl envRealPath p c ->
+      let
+        v = Vuna__rtIoRealPath p
+      in c v
+  }
+"""
+
+hiddenStdinSource : String
+hiddenStdinSource = """
+Vuna__rtIoReadLine : () ->{io} IoRead
+Vuna__rtIoReadLine = runMain @vuna@io@readLine
+
+Vuna__rtIoReadBytes : Int ->{io} IoRead
+Vuna__rtIoReadBytes k = runMain (@vuna@io@readBytes k)
+
+Vuna__stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
+Vuna__stdinDefault comp =
+  handle comp {
+    ctl stdinReadLine c ->
+      let
+        r = Vuna__rtIoReadLine
+      in c (stdinReadResult r)
+    ctl stdinReadBytes k c ->
+      let
+        r = Vuna__rtIoReadBytes (natToInt k)
+      in c (stdinReadResult r)
+  }
+"""
+
+hiddenTtySource : String
+hiddenTtySource = """
+Vuna__rtIoIsTty : () ->{io} Bool
+Vuna__rtIoIsTty = runMain @vuna@io@isTty
+
+Vuna__ttyDefault : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
+Vuna__ttyDefault comp =
+  handle comp {
+    ctl ttyIsTty c ->
+      let
+        v = Vuna__rtIoIsTty
+      in c v
+  }
+"""
+
+hiddenFsSource : String
+hiddenFsSource = """
+Vuna__rtIoReadFile : String ->{io} (IoResult String)
+Vuna__rtIoReadFile p = runMain (@vuna@io@readFile p)
+
+Vuna__rtIoReadFileRange : String -> Int -> Int ->{io} (IoResult String)
+Vuna__rtIoReadFileRange p offset length = runMain (@vuna@io@readFileRange p offset length)
+
+Vuna__rtIoWriteFile : String -> String ->{io} (IoResult Int)
+Vuna__rtIoWriteFile p s = runMain (@vuna@io@writeFile p s)
+
+Vuna__rtIoWriteFileAtomic : String -> String ->{io} (IoResult Int)
+Vuna__rtIoWriteFileAtomic p s = runMain (@vuna@io@writeFileAtomic p s)
+
+Vuna__rtIoReadDir : String ->{io} (IoResult (List String))
+Vuna__rtIoReadDir p = runMain (@vuna@io@readDir p)
+
+Vuna__rtIoIsDirectory : String ->{io} (IoResult Bool)
+Vuna__rtIoIsDirectory p = runMain (@vuna@io@isDirectory p)
+
+Vuna__rtIoMakeDir : String ->{io} (IoResult Int)
+Vuna__rtIoMakeDir p = runMain (@vuna@io@makeDir p)
+
+Vuna__rtIoRemoveFile : String ->{io} (IoResult Int)
+Vuna__rtIoRemoveFile p = runMain (@vuna@io@removeFile p)
+
+Vuna__rtIoFileExists : String ->{io} Bool
+Vuna__rtIoFileExists p = runMain (@vuna@io@fileExists p)
+
+Vuna__rtIoFileMtime : String ->{io} (IoResult Int)
+Vuna__rtIoFileMtime p = runMain (@vuna@io@fileMtime p)
+
+Vuna__rtIoFileSize : String ->{io} (IoResult Int)
+Vuna__rtIoFileSize p = runMain (@vuna@io@fileSize p)
+
+Vuna__rtIoRemoveTree : String ->{io} (IoResult Int)
+Vuna__rtIoRemoveTree p = runMain (@vuna@io@removeTree p)
+
+Vuna__rtIoRename : String -> String ->{io} (IoResult Int)
+Vuna__rtIoRename src dst = runMain (@vuna@io@rename src dst)
+
+Vuna__rtIoSymlink : String -> String ->{io} (IoResult Int)
+Vuna__rtIoSymlink target link = runMain (@vuna@io@symlink target link)
+
+Vuna__rtIoMakeDirExclusive : String ->{io} (IoResult Int)
+Vuna__rtIoMakeDirExclusive p = runMain (@vuna@io@makeDirExclusive p)
+
+Vuna__rtIoEprint : String ->{io} Int
+Vuna__rtIoEprint s = runMain (@vuna@prim_eff_eprint s)
+
+Vuna__rtIoExit : Int ->{io} Int
+Vuna__rtIoExit c = runMain (@vuna@prim_eff_exit c)
+
+Vuna__fsFatal : FsError ->{io} a
+Vuna__fsFatal e =
   let
-    name = "Prelude"
-  in case lexSource hiddenRuntimeSource of
-       ErrC e => ErrC e
-       OkC toks =>
-         case parseWith PmStrict name hiddenRuntimeSource toks of
-           ErrC e => ErrC e
-           OkC parsed => OkC (firstOf parsed).sourceFileDecls
+    _ = Vuna__rtIoEprint "vuna: \${fsErrorText e}\\n"
+    _ = Vuna__rtIoExit 1
+  in prim_fail "unreachable: fs error handler"
 
-addHiddenRuntimeToPrelude : List Decl -> List Module -> List Module
-addHiddenRuntimeToPrelude hidden mods =
+Vuna__fsDefault : {a : Type} -> {r : Row} -> ( () ->{fs | r} a ) ->{io | r} a
+Vuna__fsDefault comp =
+  handle comp {
+    ctl fsReadFile p c ->
+      let
+        r = Vuna__rtIoReadFile p
+      in case fsIoStep "readFile \${p}" r of
+          FsIoStepOk v => c v
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsReadFileRange p off len c ->
+      let
+        r = Vuna__rtIoReadFileRange p off len
+      in case fsIoStep "readFileRange \${p}" r of
+          FsIoStepOk v => c v
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsWriteFile p s c ->
+      let
+        r = Vuna__rtIoWriteFile p s
+      in case fsIoStep "writeFile \${p}" r of
+          FsIoStepOk _ => c (natFromInt (strLength s))
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsWriteFileAtomic p s c ->
+      let
+        r = Vuna__rtIoWriteFileAtomic p s
+      in case fsIoStep "writeFileAtomic \${p}" r of
+          FsIoStepOk _ => c (strLength s)
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsReadDir p c ->
+      let
+        r = Vuna__rtIoReadDir p
+      in case fsIoStep "readDir \${p}" r of
+          FsIoStepOk xs => c (sortEntries xs)
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsIsDirectory p c ->
+      let
+        r = Vuna__rtIoIsDirectory p
+      in case fsIoStep "isDirectory \${p}" r of
+          FsIoStepOk b => c b
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsMakeDir p c ->
+      let
+        r = Vuna__rtIoMakeDir p
+      in case fsIoStep "makeDir \${p}" r of
+          FsIoStepOk _ => c 0
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsRemoveFile p c ->
+      let
+        r = Vuna__rtIoRemoveFile p
+      in case fsIoStep "removeFile \${p}" r of
+          FsIoStepOk _ => c 0
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsFileExists p c ->
+      let
+        r = Vuna__rtIoFileExists p
+      in c r
+    ctl fsFileMtime p c ->
+      let
+        r = Vuna__rtIoFileMtime p
+      in c (fsIoMaybe r)
+    ctl fsFileSize p c ->
+      let
+        r = Vuna__rtIoFileSize p
+      in c (fmap natFromInt (fsIoMaybe r))
+    ctl fsRemoveTree p c ->
+      let
+        r = Vuna__rtIoRemoveTree p
+      in case fsIoStep "removeTree \${p}" r of
+          FsIoStepOk _ => c 0
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsRename src dst c ->
+      let
+        r = Vuna__rtIoRename src dst
+      in case fsIoStep "rename \${src} -> \${dst}" r of
+          FsIoStepOk _ => c 0
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsSymlink target link c ->
+      let
+        r = Vuna__rtIoSymlink target link
+      in case fsIoStep "symlink \${target} -> \${link}" r of
+          FsIoStepOk _ => c 0
+          FsIoStepFail e => Vuna__fsFatal e
+    ctl fsMakeDirExclusive p c ->
+      let
+        r = Vuna__rtIoMakeDirExclusive p
+      in case r of
+          IoOk _ => c True
+          IoExists => c False
+          IoMissing => Vuna__fsFatal (FsMissing "makeDirExclusive \${p}")
+          IoDenied => Vuna__fsFatal (FsDenied "makeDirExclusive \${p}")
+          IoNoSpace => Vuna__fsFatal (FsNoSpace "makeDirExclusive \${p}")
+          IoNotDir => Vuna__fsFatal (FsNotDir "makeDirExclusive \${p}")
+          IoIsDir => Vuna__fsFatal (FsIsDir "makeDirExclusive \${p}")
+          IoTooMany => Vuna__fsFatal (FsIo "makeDirExclusive \${p}")
+          IoFault => Vuna__fsFatal (FsIo "makeDirExclusive \${p}")
+  }
+"""
+
+hiddenProcessSource : String
+hiddenProcessSource = """
+Vuna__rtIoGetArgs : () ->{io} (List String)
+Vuna__rtIoGetArgs = runMain @vuna@io@getArgs
+
+Vuna__rtIoExitProcess : Int ->{io} Int
+Vuna__rtIoExitProcess c = runMain (@vuna@prim_eff_exit_process c)
+
+Vuna__rtIoRunIn : String -> List String ->{io} (IoResult Int)
+Vuna__rtIoRunIn dir args = runMain (@vuna@io@runIn dir args)
+
+Vuna__rtIoSpawn : List String ->{io} (IoResult Int)
+Vuna__rtIoSpawn args = runMain (@vuna@io@spawn args)
+
+Vuna__rtIoWait : Int ->{io} (IoResult Int)
+Vuna__rtIoWait h = runMain (@vuna@io@wait h)
+
+Vuna__rtIoSpawnPiped : List String ->{io} (IoResult Int)
+Vuna__rtIoSpawnPiped args = runMain (@vuna@io@spawnPiped args)
+
+Vuna__rtIoSpawnPty : Int -> Int -> List String ->{io} (IoResult Int)
+Vuna__rtIoSpawnPty cols rows args = runMain (@vuna@io@spawnPty cols rows args)
+
+Vuna__rtIoChildWrite : Int -> String ->{io} (IoResult Int)
+Vuna__rtIoChildWrite h s = runMain (@vuna@io@childWrite h s)
+
+Vuna__rtIoChildRead : Int -> Int -> Int ->{io} (IoResult IoRead)
+Vuna__rtIoChildRead h n t = runMain (@vuna@io@childRead h n t)
+
+Vuna__rtIoChildClose : Int ->{io} (IoResult Int)
+Vuna__rtIoChildClose h = runMain (@vuna@io@childClose h)
+
+Vuna__rtIoChildResize : Int -> Int -> Int ->{io} (IoResult Int)
+Vuna__rtIoChildResize h cols rows = runMain (@vuna@io@childResize h cols rows)
+
+Vuna__rtIoEprint : String ->{io} Int
+Vuna__rtIoEprint s = runMain (@vuna@prim_eff_eprint s)
+
+Vuna__rtIoExit : Int ->{io} Int
+Vuna__rtIoExit c = runMain (@vuna@prim_eff_exit c)
+
+Vuna__processFatal : ProcessError ->{io} a
+Vuna__processFatal e =
+  let
+    _ = Vuna__rtIoEprint "vuna: \${processErrorText e}\\n"
+    _ = Vuna__rtIoExit 1
+  in prim_fail "unreachable: process error handler"
+
+Vuna__processDefault : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{io | r} a
+Vuna__processDefault comp =
+  handle comp {
+    ctl selfArgs c ->
+      let
+        v = Vuna__rtIoGetArgs
+      in c v
+    ctl selfExit code c ->
+      let
+        v = Vuna__rtIoExitProcess code
+      in c v
+    ctl childRunIn dir args c ->
+      let
+        r = Vuna__rtIoRunIn dir args
+      in case processIoStep "runIn \${dir}" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => Vuna__processFatal e
+    ctl childSpawn args c ->
+      let
+        r = Vuna__rtIoSpawn args
+      in case processIoStep "spawn" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => Vuna__processFatal e
+    ctl childWait h c ->
+      let
+        r = Vuna__rtIoWait h
+      in case processIoStep "wait" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => Vuna__processFatal e
+    ctl childSpawnPiped args c ->
+      let
+        r = Vuna__rtIoSpawnPiped args
+      in case processIoStep "spawnPiped" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => Vuna__processFatal e
+    ctl childSpawnPty cols rows args c ->
+      let
+        r = Vuna__rtIoSpawnPty cols rows args
+      in case processIoStep "spawnPty" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => Vuna__processFatal e
+    ctl childWrite h s c ->
+      let
+        r = Vuna__rtIoChildWrite h s
+      in case processIoStep "write" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => Vuna__processFatal e
+    ctl childRead h n t c ->
+      let
+        r = Vuna__rtIoChildRead h (natToInt n) t
+      in case processIoStep "read" r of
+          ProcessIoStepOk hr => c (childReadOfIo hr)
+          ProcessIoStepFail e => Vuna__processFatal e
+    ctl childClose h c ->
+      let
+        r = Vuna__rtIoChildClose h
+      in case processIoStep "close" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => Vuna__processFatal e
+    ctl childResize h cols rows c ->
+      let
+        r = Vuna__rtIoChildResize h cols rows
+      in case processIoStep "resize" r of
+          ProcessIoStepOk v => c v
+          ProcessIoStepFail e => Vuna__processFatal e
+  }
+"""
+
+hiddenRuntimeSources : List (String, String)
+hiddenRuntimeSources =
+  [
+    ("Prelude", hiddenRuntimeSource),
+    ("Base.Effect.Console", hiddenConsoleSource),
+    ("Base.Effect.Clock", hiddenClockSource),
+    ("Base.Effect.Env", hiddenEnvSource),
+    ("Base.Effect.Stdin", hiddenStdinSource),
+    ("Base.Effect.Tty", hiddenTtySource),
+    ("Base.Effect.Fs", hiddenFsSource),
+    ("Base.Effect.Process", hiddenProcessSource)
+  ]
+
+parseHiddenRuntime : String -> String -> Check (String, List Decl)
+parseHiddenRuntime name source =
+  case lexSource source of
+    ErrC e => ErrC e
+    OkC toks =>
+      case parseWith PmStrict name source toks of
+        ErrC e => ErrC e
+        OkC parsed => OkC (name, (firstOf parsed).sourceFileDecls)
+
+hiddenRuntimeDecls : Check (List (String, List Decl))
+hiddenRuntimeDecls =
+  Compiler.Common.Check.sequence (map (\p => parseHiddenRuntime (firstOf p) (secondOf p)) hiddenRuntimeSources)
+
+findHiddenRuntimeFor : String -> List (String, List Decl) -> Maybe (List Decl)
+findHiddenRuntimeFor name hidden =
+  case hidden of
+    [] => Nothing
+    item :: rest =>
+      if firstOf item == name then Just (secondOf item) else findHiddenRuntimeFor name rest
+
+addHiddenRuntimeToModules : List (String, List Decl) -> List Module -> List Module
+addHiddenRuntimeToModules hidden mods =
   case mods of
     [] => []
     m :: rest =>
-      if moduleNameOf m == "Prelude" then
-        (Module
-          (moduleNameOf m)
-          (modulePackageOf m)
-          m.moduleImportsOf
-          m.moduleImplicitImportsOf
-          (append (moduleDeclsOf m) hidden)
-          m.moduleExportsOf
-          (moduleFixitiesOf m)
-          (moduleMacrosOf m)
-          (moduleReexportsOf m)
-          (moduleOpaqueOf m)
-          m.moduleExportIndexOf
-          m.moduleFixFactsOf
-          m.moduleHasInstances)
-          :: addHiddenRuntimeToPrelude hidden rest
-      else m :: addHiddenRuntimeToPrelude hidden rest
+      case findHiddenRuntimeFor (moduleNameOf m) hidden of
+        Nothing => m :: addHiddenRuntimeToModules hidden rest
+        Just decls =>
+          case moduleDeclsOf m of
+            [] => m :: addHiddenRuntimeToModules hidden rest
+            _ =>
+              (Module
+                (moduleNameOf m)
+                (modulePackageOf m)
+                m.moduleImportsOf
+                m.moduleImplicitImportsOf
+                (append (moduleDeclsOf m) decls)
+                m.moduleExportsOf
+                (moduleFixitiesOf m)
+                (moduleMacrosOf m)
+                (moduleReexportsOf m)
+                (moduleOpaqueOf m)
+                m.moduleExportIndexOf
+                m.moduleFixFactsOf
+                m.moduleHasInstances)
+                :: addHiddenRuntimeToModules hidden rest
 
 -- | 解析结果：逐模块已解析（未 flatten）的声明、模块表，以及本次解析产生的
 -- warning（unused import）。warning 是显式字段：名字解析期不维护 used-set，
@@ -1445,10 +1878,10 @@ resolveProjectKeeping release keep0 project =
   Compiler.Common.Check.bind hiddenRuntimeDecls (\hidden =>
     resolveProjectKeepingWith release keep0 hidden project)
 
-resolveProjectKeepingWith : Bool -> List String -> List Decl -> Project -> Check ResolvedProject
+resolveProjectKeepingWith : Bool -> List String -> List (String, List Decl) -> Project -> Check ResolvedProject
 resolveProjectKeepingWith release keep0 hidden (Project decls imports implicit modules0 entryPkg entryFixes entryMacros entryName entryModule entryMain entryFacts) =
   let
-    modules = addHiddenRuntimeToPrelude hidden modules0
+    modules = addHiddenRuntimeToModules hidden modules0
     keep = keep0
     -- 唯一性的判据仍是整个加载闭包：同一运算符在程序里只能有一处声明。
     projectFixities = dedupeFixitiesOf modules entryFixes

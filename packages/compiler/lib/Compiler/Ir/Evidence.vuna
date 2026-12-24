@@ -1098,7 +1098,7 @@ anyMentionsHandledAltM ln key fuel (Just a) = mentionsHandledPerform ln key (fue
 
 isAnyHandlerName : LangNames -> String -> Bool
 isAnyHandlerName ln name =
-  name == effHandleEffectName ln
+  isEffectHandleName ln name
     || startsWith "Prelude.handle" name
 
 handlerCallKey : LangNames -> String -> List Ir -> Maybe (Maybe String)
@@ -2270,7 +2270,7 @@ record HandlerCall where
 
 handlerCallOf : LangNames -> String -> List Ir -> Maybe HandlerCall
 handlerCallOf ln name args =
-  if name == effHandleEffectName ln then
+  if isEffectHandleName ln name then
     case args of
       key :: _kid :: comp :: ret :: opH :: trail =>
         Just (HandlerCall key comp ret opH trail)

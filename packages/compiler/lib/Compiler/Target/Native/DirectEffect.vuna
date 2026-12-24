@@ -776,20 +776,14 @@ lowerFromSeeds ln seeds defs = (lowerDetail ln seeds defs).dlResult
 -- | handler 安装点的全局名：
 --   漏网时保留残留并由调用方在编译期拒绝而不是生成半套协议。
 --   运行期实参顺序都是 key、keyId、comp、ret、opH，统一展开成 `d_handle`。
-effectHandlerNames : LangNames -> List String
-effectHandlerNames ln =
-  [
-    effHandleEffectName ln
-  ]
-
 -- | handler 组合子全集：出现即说明还有没展开的 handler 安装点；漏网由调用方在
 --   编译期拒绝而不是生成半套协议。
 isHandlerCombinator : LangNames -> String -> Bool
-isHandlerCombinator ln n = memName n (effectHandlerNames ln)
+isHandlerCombinator ln n = isEffectHandleName ln n
 
 -- | 能直接展开成 `d_handle` 的入口。
 isExpandableCombinator : LangNames -> String -> Bool
-isExpandableCombinator ln n = memName n (effectHandlerNames ln)
+isExpandableCombinator ln n = isEffectHandleName ln n
 
 -- | handler 展开所需的实参位置。
 record HandlerArgs where
@@ -801,7 +795,7 @@ record HandlerArgs where
 -- | 按入口拆出 `d_handle` 需要的实参：运行期统一为 key、keyId、comp、ret、opH。
 handlerArgsOf : LangNames -> String -> List Ir -> Maybe HandlerArgs
 handlerArgsOf ln name args =
-  if memName name (effectHandlerNames ln) then
+  if isEffectHandleName ln name then
     case (nthIr 1 args, nthIr 2 args, nthIr 3 args, nthIr 4 args) of
       (Just keyId, Just comp, Just ret, Just opH) => Just (HandlerArgs keyId ret comp opH)
       _ => Nothing

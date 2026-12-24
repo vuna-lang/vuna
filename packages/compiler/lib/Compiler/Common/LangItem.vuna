@@ -1,7 +1,8 @@
 -- | 编译器已知的 source-level 身份（类型 / 构造子 / class / 方法 / 效应入口）。
 --
--- 这些身份不按 canonical 模块路径硬编码：compiler 只在公开模块的导出表里按公开名
+-- 公开契约项不按 canonical 模块路径硬编码：compiler 只在公开模块的导出表里按公开名
 -- 找到定义，再用它的 canonical target。模块拆分/重导出不改变这里的解析结果。
+-- 编译器注入的内部运行时（CkFixed）没有公开导出面，直接用固定内部目标。
 
 import Base
 import Base.Container.HashMap
@@ -84,7 +85,6 @@ export data LangItem(..) : Type where
   LiEffectConsoleAlias : LangItem
   LiEffectFsTag : LangItem
   LiEffectFsDefault : LangItem
-  LiEffectFsErrorDefault : LangItem
   LiEffectFsAlias : LangItem
   LiEffectClockTag : LangItem
   LiEffectClockDefault : LangItem
@@ -94,7 +94,6 @@ export data LangItem(..) : Type where
   LiEffectEnvAlias : LangItem
   LiEffectProcessTag : LangItem
   LiEffectProcessDefault : LangItem
-  LiEffectProcessErrorDefault : LangItem
   LiEffectProcessAlias : LangItem
   LiEffectStdinTag : LangItem
   LiEffectStdinDefault : LangItem
@@ -199,28 +198,28 @@ contractSpec LiMonadBindName = ContractSpec "Prelude" "Monad" ">>=" CkCtor
 -- io 是编译器内部标记，不依赖源码声明或导出；规范身份固定为 `Prelude.Io.io`。
 contractSpec LiEffectIoTag = ContractSpec "" "" "Prelude.Io.io" CkFixed
 contractSpec LiEffectIoAlias = ContractSpec "" "" "Prelude.Io.io" CkFixed
+-- 标准效应默认实现由编译器注入到各 Base.Effect.* 模块（Vuna__* 内部名，不导出）；
+-- 旧公开 *Default 导出仅保留给 alpha.35 锚点检查，alpha.36 锚点后删除。
 contractSpec LiEffectConsoleTag = ContractSpec "Prelude" "" "console" CkType
-contractSpec LiEffectConsoleDefault = ContractSpec "Base.Effect.Console" "" "consoleDefault" CkVal
+contractSpec LiEffectConsoleDefault = ContractSpec "" "" "Base.Effect.Console.Vuna__consoleDefault" CkFixed
 contractSpec LiEffectConsoleAlias = ContractSpec "Prelude" "" "console" CkType
 contractSpec LiEffectFsTag = ContractSpec "Prelude" "" "fs" CkType
-contractSpec LiEffectFsDefault = ContractSpec "Base.Effect.Fs" "" "fsDefault" CkVal
-contractSpec LiEffectFsErrorDefault = ContractSpec "Base.Effect.Fs" "" "fsErrorDefault" CkVal
+contractSpec LiEffectFsDefault = ContractSpec "" "" "Base.Effect.Fs.Vuna__fsDefault" CkFixed
 contractSpec LiEffectFsAlias = ContractSpec "Prelude" "" "fs" CkType
 contractSpec LiEffectClockTag = ContractSpec "Prelude" "" "clock" CkType
-contractSpec LiEffectClockDefault = ContractSpec "Base.Effect.Clock" "" "clockDefault" CkVal
+contractSpec LiEffectClockDefault = ContractSpec "" "" "Base.Effect.Clock.Vuna__clockDefault" CkFixed
 contractSpec LiEffectClockAlias = ContractSpec "Prelude" "" "clock" CkType
 contractSpec LiEffectEnvTag = ContractSpec "Prelude" "" "env" CkType
-contractSpec LiEffectEnvDefault = ContractSpec "Base.Effect.Env" "" "envDefault" CkVal
+contractSpec LiEffectEnvDefault = ContractSpec "" "" "Base.Effect.Env.Vuna__envDefault" CkFixed
 contractSpec LiEffectEnvAlias = ContractSpec "Prelude" "" "env" CkType
 contractSpec LiEffectProcessTag = ContractSpec "Base.Effect.Process" "" "process" CkType
-contractSpec LiEffectProcessDefault = ContractSpec "Base.Effect.Process" "" "processDefault" CkVal
-contractSpec LiEffectProcessErrorDefault = ContractSpec "Base.Effect.Process" "" "processErrorDefault" CkVal
+contractSpec LiEffectProcessDefault = ContractSpec "" "" "Base.Effect.Process.Vuna__processDefault" CkFixed
 contractSpec LiEffectProcessAlias = ContractSpec "Base.Effect.Process" "" "process" CkType
 contractSpec LiEffectStdinTag = ContractSpec "Base.Effect.Stdin" "" "stdin" CkType
-contractSpec LiEffectStdinDefault = ContractSpec "Base.Effect.Stdin" "" "stdinDefault" CkVal
+contractSpec LiEffectStdinDefault = ContractSpec "" "" "Base.Effect.Stdin.Vuna__stdinDefault" CkFixed
 contractSpec LiEffectStdinAlias = ContractSpec "Base.Effect.Stdin" "" "stdin" CkType
 contractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "tty" CkType
-contractSpec LiEffectTtyDefault = ContractSpec "Base.Effect.Tty" "" "ttyDefault" CkVal
+contractSpec LiEffectTtyDefault = ContractSpec "" "" "Base.Effect.Tty.Vuna__ttyDefault" CkFixed
 contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
 contractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "IoResult" CkType
 contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
@@ -323,7 +322,6 @@ export record LangNames(..) where
   lnEffectConsoleAlias : String
   lnEffectFsTag : String
   lnEffectFsDefault : String
-  lnEffectFsErrorDefault : String
   lnEffectFsAlias : String
   lnEffectClockTag : String
   lnEffectClockDefault : String
@@ -333,7 +331,6 @@ export record LangNames(..) where
   lnEffectEnvAlias : String
   lnEffectProcessTag : String
   lnEffectProcessDefault : String
-  lnEffectProcessErrorDefault : String
   lnEffectProcessAlias : String
   lnEffectStdinTag : String
   lnEffectStdinDefault : String
@@ -421,7 +418,6 @@ langItemValue ln LiEffectConsoleDefault = lnEffectConsoleDefault ln
 langItemValue ln LiEffectConsoleAlias = lnEffectConsoleAlias ln
 langItemValue ln LiEffectFsTag = lnEffectFsTag ln
 langItemValue ln LiEffectFsDefault = lnEffectFsDefault ln
-langItemValue ln LiEffectFsErrorDefault = lnEffectFsErrorDefault ln
 langItemValue ln LiEffectFsAlias = lnEffectFsAlias ln
 langItemValue ln LiEffectClockTag = lnEffectClockTag ln
 langItemValue ln LiEffectClockDefault = lnEffectClockDefault ln
@@ -431,7 +427,6 @@ langItemValue ln LiEffectEnvDefault = lnEffectEnvDefault ln
 langItemValue ln LiEffectEnvAlias = lnEffectEnvAlias ln
 langItemValue ln LiEffectProcessTag = lnEffectProcessTag ln
 langItemValue ln LiEffectProcessDefault = lnEffectProcessDefault ln
-langItemValue ln LiEffectProcessErrorDefault = lnEffectProcessErrorDefault ln
 langItemValue ln LiEffectProcessAlias = lnEffectProcessAlias ln
 langItemValue ln LiEffectStdinTag = lnEffectStdinTag ln
 langItemValue ln LiEffectStdinDefault = lnEffectStdinDefault ln
@@ -522,7 +517,6 @@ neutralLangNames =
       lnEffectConsoleAlias = "",
       lnEffectFsTag = "",
       lnEffectFsDefault = "",
-      lnEffectFsErrorDefault = "",
       lnEffectFsAlias = "",
       lnEffectClockTag = "",
       lnEffectClockDefault = "",
@@ -532,7 +526,6 @@ neutralLangNames =
       lnEffectEnvAlias = "",
       lnEffectProcessTag = "",
       lnEffectProcessDefault = "",
-      lnEffectProcessErrorDefault = "",
       lnEffectProcessAlias = "",
       lnEffectStdinTag = "",
       lnEffectStdinDefault = "",

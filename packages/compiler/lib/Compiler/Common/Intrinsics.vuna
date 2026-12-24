@@ -215,10 +215,8 @@ isBuiltinTypeHead ln name = isTypeConstructorName ln name || memName name (built
 record BuiltinEffect where
   -- | 行标签的契约项（base 的 op 族类型）。
   beTag : LangItem
-  -- | entry 预装的正常 handler 实现项（Nothing = 只允许行、没有 handler）。
+  -- | entry 预装的内部 handler 实现项（Nothing = 只允许行、没有 handler）。
   beImpl : Maybe LangItem
-  -- | entry 预装的失败收口 handler 实现项（Nothing = 该家族没有失败通道）。
-  beErrorImpl : Maybe LangItem
   -- | 效应名别名的契约项（`{console}` 解析目标；内核仍是 beTag 族）。
   beAlias : LangItem
 
@@ -241,49 +239,41 @@ builtinEffectOf BkIo =
   BuiltinEffect
     LiEffectIoTag
     Nothing
-    Nothing
     LiEffectIoAlias
 builtinEffectOf BkConsole =
   BuiltinEffect
     LiEffectConsoleTag
     (Just LiEffectConsoleDefault)
-    Nothing
     LiEffectConsoleAlias
 builtinEffectOf BkFs =
   BuiltinEffect
     LiEffectFsTag
     (Just LiEffectFsDefault)
-    (Just LiEffectFsErrorDefault)
     LiEffectFsAlias
 builtinEffectOf BkClock =
   BuiltinEffect
     LiEffectClockTag
     (Just LiEffectClockDefault)
-    Nothing
     LiEffectClockAlias
 builtinEffectOf BkEnv =
   BuiltinEffect
     LiEffectEnvTag
     (Just LiEffectEnvDefault)
-    Nothing
     LiEffectEnvAlias
 builtinEffectOf BkProcess =
   BuiltinEffect
     LiEffectProcessTag
     (Just LiEffectProcessDefault)
-    (Just LiEffectProcessErrorDefault)
     LiEffectProcessAlias
 builtinEffectOf BkStdin =
   BuiltinEffect
     LiEffectStdinTag
     (Just LiEffectStdinDefault)
-    Nothing
     LiEffectStdinAlias
 builtinEffectOf BkTty =
   BuiltinEffect
     LiEffectTtyTag
     (Just LiEffectTtyDefault)
-    Nothing
     LiEffectTtyAlias
 
 -- | 家族 → 行标签全名（从公开导出表解析出的 canonical 名）。
@@ -364,7 +354,7 @@ runtimeContractNames ln =
     :: append [mainShowDefName, mainEntryDefName] (concatMap (effectRuntimeNames ln) builtinEffects)
 
 effectRuntimeNames : LangNames -> BuiltinEffect -> List String
-effectRuntimeNames ln e = filter (\n => n /= "") [effectImplName ln e.beImpl, effectImplName ln e.beErrorImpl]
+effectRuntimeNames ln e = filter (\n => n /= "") [effectImplName ln e.beImpl]
 
 -- | 全部内建 io 效应（标签 + 预装 handler 的契约项）。entry 只对已实现的表项自动预装；
 -- 用户自定义效应仍须自己 handle 成 Nil。顺序 = 家族枚举的声明顺序。
@@ -379,15 +369,6 @@ builtinEffectImplOfRest : LangNames -> String -> List BuiltinEffectKind -> Strin
 builtinEffectImplOfRest ln tag [] = ""
 builtinEffectImplOfRest ln tag (kind :: rest) =
   if builtinEffectTagMatches ln kind tag then effectImplName ln (builtinEffectOf kind).beImpl else builtinEffectImplOfRest ln tag rest
-
--- | 标签对应的失败收口 handler；该家族没有失败通道时返回空串。
-export builtinEffectErrorRunDefaultOf : LangNames -> String -> String
-builtinEffectErrorRunDefaultOf ln tag = builtinEffectErrorRunDefaultOfRest ln tag allValues
-
-builtinEffectErrorRunDefaultOfRest : LangNames -> String -> List BuiltinEffectKind -> String
-builtinEffectErrorRunDefaultOfRest ln tag [] = ""
-builtinEffectErrorRunDefaultOfRest ln tag (kind :: rest) =
-  if builtinEffectTagMatches ln kind tag then effectImplName ln (builtinEffectOf kind).beErrorImpl else builtinEffectErrorRunDefaultOfRest ln tag rest
 
 -- | 该标签是否是内建 io 效应（`beImpl` 为空表示只允许行、无需预装 handler）。
 export isBuiltinEffectTag : LangNames -> String -> Bool
@@ -416,15 +397,23 @@ findIoSupport tag [] = unknownIoSupport
 findIoSupport tag (s :: rest) = if s.hsTag == tag then s else findIoSupport tag rest
 
 
--- | 默认实例操作降级目标：`Base.Effect.Kernel.performEffect`。
+-- | 默认实例操作降级目标：编译器注入的 `Prelude.Vuna__performEffect`。
 export effPerformEffectName : LangNames -> String
 effPerformEffectName ln = langItemValue ln LiActionPerformEffectName
 
--- | 默认实例类型化 `handle` 语法降级目标：`Base.Effect.Kernel.handleEffect`。
+-- | 默认实例类型化 `handle` 语法降级目标：编译器注入的 `Prelude.Vuna__handleEffect`。
 export effHandleEffectName : LangNames -> String
 effHandleEffectName ln = langItemValue ln LiActionHandleEffectName
 
--- | handle 的效应签名包装：`Base.Effect.Kernel.sigFn`。
+-- | 旧锚点源码里手工调用 `Base.Effect.Kernel.handleEffect` 的兼容名；alpha.36 锚点后删除。
+export legacyHandleEffectNames : List String
+legacyHandleEffectNames = ["Base.Effect.Kernel.handleEffect"]
+
+-- | 是否认作内部 handler 组合子（新固定目标 + 旧锚点兼容名）。
+export isEffectHandleName : LangNames -> String -> Bool
+isEffectHandleName ln name = name == effHandleEffectName ln || memName name legacyHandleEffectNames
+
+-- | handle 的效应签名包装：编译器注入的 `Prelude.Vuna__sigFn`。
 export effSigFnName : LangNames -> String
 effSigFnName ln = langItemValue ln LiActionSigFnName
 

@@ -122,10 +122,19 @@ lowerEntryOf ln entryMain defs =
             let
               innerTy = secondOf p
               tags = mainRowTags ln defTbl (dtDefType mainDef)
-              handlers = append (filterMapRunDefault ln tags) (filterMapErrorRunDefault ln tags)
+              handlers = filterMapRunDefault ln tags
               runName = mainRunNameOf tags
-            in OkC $ Just $ IrEntry (mainShowIr ln defTbl innerTy) entryMain True (Just runName) handlers tags
+            in case firstMissingHandler defs handlers of
+                 Just missing => icInternal "entry handler missing from internal runtime: ${missing}"
+                 Nothing => OkC $ Just $ IrEntry (mainShowIr ln defTbl innerTy) entryMain True (Just runName) handlers tags
           Nothing => OkC $ Just $ IrEntry (mainShowIr ln defTbl (dtDefType mainDef)) entryMain False Nothing [] []
+
+firstMissingHandler : List DtDef -> List String -> Maybe String
+firstMissingHandler _ [] = Nothing
+firstMissingHandler defs (name :: rest) =
+  case findDtDef name defs of
+    Just _ => firstMissingHandler defs rest
+    Nothing => Just name
 
 -- 不论 main 行是否为空（有无内建宿主标签），统一由隐藏的 `runMain` 关闭动作入口。
 mainRunNameOf : List String -> String
@@ -138,12 +147,3 @@ filterMapRunDefault ln (tag :: rest) =
   let
     impl = builtinEffectImplOf ln tag
   in if impl == "" then filterMapRunDefault ln rest else impl :: filterMapRunDefault ln rest
-
--- 失败收口 handler：与 family handler 同序，但**接在后面**——左折后它们在最外层，
--- 才能接住 family handler 执行期抛出的 typed error。
-filterMapErrorRunDefault : LangNames -> List String -> List String
-filterMapErrorRunDefault _ [] = []
-filterMapErrorRunDefault ln (tag :: rest) =
-  let
-    err = builtinEffectErrorRunDefaultOf ln tag
-  in if err == "" then filterMapErrorRunDefault ln rest else err :: filterMapErrorRunDefault ln rest
