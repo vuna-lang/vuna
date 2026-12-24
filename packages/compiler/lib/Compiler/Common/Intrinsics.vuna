@@ -548,13 +548,19 @@ effRowNilCtor ln = langItemValue ln LiActionRowNilCtor
 export effRowConsCtor : LangNames -> String
 effRowConsCtor ln = langItemValue ln LiActionRowConsCtor
 
+rowRestrictHiddenName : String
+rowRestrictHiddenName = "@vuna@row@restrict"
+
+rowExtendHiddenName : String
+rowExtendHiddenName = "@vuna@row@extend"
+
 -- | 内部行删除：`@vuna@row@restrict`（由编译器按标签值结构相等归约）。
 export effRowRestrictName : LangNames -> String
-effRowRestrictName _ = "@vuna@row@restrict"
+effRowRestrictName _ = rowRestrictHiddenName
 
 -- | 内部行拼接：`@vuna@row@extend`（由编译器归约：Nil 单位 + `::` 递归）。
 export effRowExtendName : LangNames -> String
-effRowExtendName _ = "@vuna@row@extend"
+effRowExtendName _ = rowExtendHiddenName
 
 -- | 无实例名的行标签 `Prelude.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
 export effLabelName : LangNames -> String
@@ -1286,11 +1292,22 @@ obsIntrinsicNames =
     obsSpanEndIntrinsicName
   ]
 
--- | 隐藏原语名清单：iface 覆盖性检查把它们视作内建名字（不归属任何模块）。
+-- | 隐藏原语与编译器注入 helper 名清单：iface 覆盖性检查把它们视作内建名字（不归属任何模块）。
+-- 新增 `Elab.BuiltinEnv.compilerHelperGlobals` 或入口合成定义名时必须同步加入这里，
+-- 否则 iface 覆盖性检查报 `unowned`，所有包都会跳过精化缓存写回。
 export internalIntrinsicNames : List String
--- `@vuna@discardLinFun` 没有运行时符号（lowering 直接降成 `MkUnit`），但它是内建
--- 共享名字；必须进 iface ownership 名单，否则 `build` 写精化单元时报 `unowned`。
-internalIntrinsicNames = append (map intrinsicName internalIntrinsics) [discardLinFunName]
+internalIntrinsicNames =
+  append (map intrinsicName internalIntrinsics)
+    [
+      discardLinFunName,
+      actionMainRunName,
+      mutScopeName,
+      mutScopePureName,
+      mainShowDefName,
+      mainEntryDefName,
+      rowRestrictHiddenName,
+      rowExtendHiddenName
+    ]
 
 -- | 所有内建声明：基础表 + 浮点表 + io 效应表 + 编译器 tracing 表。
 export allIntrinsics : List Intrinsic
