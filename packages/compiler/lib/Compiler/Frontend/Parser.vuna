@@ -2385,7 +2385,7 @@ parseArrowRowEntries fuel st acc =
           if atSym st1 "," then Compiler.Common.Check.bind (expectSym st1 ",") (\st2 => parseArrowRowEntries (fuel - 1) st2 (entry :: acc)) else if atSym st1 "|" then parseArrowRowTail (fuel - 1) st1 (entry :: acc) else OkC (reverse (entry :: acc), Nothing, st1)
       )
 
--- | 开行尾：`| <行表达式>`（行变量 / `rowRestrict e r` 等行项）。
+-- | 开行尾：`| <行表达式>`（行变量 / 行项）。
 parseArrowRowTail : Int -> PState -> List Expr -> Check (List Expr, Maybe Expr, PState)
 parseArrowRowTail fuel st acc =
   Compiler.Common.Check.bind
