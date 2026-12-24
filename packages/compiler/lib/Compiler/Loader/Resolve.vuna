@@ -569,13 +569,21 @@ exportsTarget : List (String, ExportEntry) -> String -> Bool
 exportsTarget [] _ = False
 exportsTarget ((_, e) :: rest) target = e.target == target || exportsTarget rest target
 
--- | 元组糖的 canonical 构造子解析：只有 open 导入确实导出 `tupleFamilyName a`
+firstExportedTupleFamily : List (String, ExportEntry) -> List String -> Maybe String
+firstExportedTupleFamily _ [] = Nothing
+firstExportedTupleFamily pairs (cand :: rest) =
+  if exportsTarget pairs cand then Just cand else firstExportedTupleFamily pairs rest
+
+-- | 元组糖的 canonical 构造子解析：只有 open 导入确实导出元组候选族名之一
 --   时才认，用户自定义的同名 `TupleN` 不会捕获糖。
 resolveTupleSugar : Namespaces -> TupleArity -> Check String
 resolveTupleSugar ns a =
   Compiler.Common.Check.bind
     (modulesExportingCtorFromIdx ns.nsOpenIdx (tupleCtorName a))
-    (\pairs => if exportsTarget pairs (tupleFamilyName a) then OkC (tupleFamilyName a) else rnNoLoc1 (UnknownConstructor (tupleCtorName a)) (tupleCtorName a))
+    (\pairs =>
+      case firstExportedTupleFamily pairs (tupleFamilyCandidates a) of
+        Just fam => OkC fam
+        Nothing => rnNoLoc1 (UnknownConstructor (tupleCtorName a)) (tupleCtorName a))
 
 resolveCtorDotted : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> String -> Check String
 resolveCtorDotted ln modules label prefix ns imports name =
@@ -895,7 +903,7 @@ resolvePatAlg ln _fuel modules label prefix ns imports =
         \parts =>
           \sp =>
             case classify name of
-              Just (RsTuple a) => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ resolveCtorIn ln modules label prefix ns imports $ tupleFamilyName a) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
+              Just (RsTuple a) => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ resolveTupleSugar ns a) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
               Just RsTupleUnit => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
               Just RsSigmaPair => OkC (PCon (sigmaCtorName ln) (map firstOf parts) sp, concatMap secondOf parts)
               _ => if isMacroRefName name then OkC (PCon (macroRefTarget name) (map firstOf parts) sp, concatMap secondOf parts) else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
