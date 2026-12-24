@@ -550,11 +550,11 @@ effRowConsCtor ln = langItemValue ln LiActionRowConsCtor
 
 -- | 内部行删除：`@vuna@row@restrict`（由编译器按标签值结构相等归约）。
 export effRowRestrictName : LangNames -> String
-effRowRestrictName ln = langItemValue ln LiActionRowRestrictName
+effRowRestrictName _ = "@vuna@row@restrict"
 
 -- | 内部行拼接：`@vuna@row@extend`（由编译器归约：Nil 单位 + `::` 递归）。
 export effRowExtendName : LangNames -> String
-effRowExtendName ln = langItemValue ln LiActionRowExtendName
+effRowExtendName _ = "@vuna@row@extend"
 
 -- | 无实例名的行标签 `Prelude.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
 export effLabelName : LangNames -> String

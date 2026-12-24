@@ -26,8 +26,6 @@ export data LangItem(..) : Type where
   LiActionRowFamilyName : LangItem
   LiActionRowNilCtor : LangItem
   LiActionRowConsCtor : LangItem
-  LiActionRowRestrictName : LangItem
-  LiActionRowExtendName : LangItem
   LiActionLabelName : LangItem
   LiFieldTypeName : LangItem
   LiStructTypeName : LangItem
@@ -143,8 +141,6 @@ contractSpec LiActionRowFamilyName = ContractSpec "Prelude" "" "Row" CkType
 contractSpec LiActionRowNilCtor = ContractSpec "Prelude" "Row" "Nil" CkCtor
 contractSpec LiActionRowConsCtor = ContractSpec "Prelude" "Row" "::" CkCtor
 -- 行代数由编译器内部名字承载，不再依赖 Prelude 源码公理；旧源码仍可自行声明同名公理。
-contractSpec LiActionRowRestrictName = ContractSpec "" "" "@vuna@row@restrict" CkFixed
-contractSpec LiActionRowExtendName = ContractSpec "" "" "@vuna@row@extend" CkFixed
 contractSpec LiActionLabelName = ContractSpec "Prelude" "" "EffLabel" CkType
 contractSpec LiFieldTypeName = ContractSpec "Prelude" "" "Field" CkType
 contractSpec LiStructTypeName = ContractSpec "Prelude" "" "Struct" CkType
@@ -263,8 +259,6 @@ export record LangNames(..) where
   lnActionRowFamilyName : String
   lnActionRowNilCtor : String
   lnActionRowConsCtor : String
-  lnActionRowRestrictName : String
-  lnActionRowExtendName : String
   lnActionLabelName : String
   lnFieldTypeName : String
   lnStructTypeName : String
@@ -359,8 +353,6 @@ langItemValue ln LiTodoIntrinsicName = lnTodoIntrinsicName ln
 langItemValue ln LiActionRowFamilyName = lnActionRowFamilyName ln
 langItemValue ln LiActionRowNilCtor = lnActionRowNilCtor ln
 langItemValue ln LiActionRowConsCtor = lnActionRowConsCtor ln
-langItemValue ln LiActionRowRestrictName = lnActionRowRestrictName ln
-langItemValue ln LiActionRowExtendName = lnActionRowExtendName ln
 langItemValue ln LiActionLabelName = lnActionLabelName ln
 langItemValue ln LiFieldTypeName = lnFieldTypeName ln
 langItemValue ln LiStructTypeName = lnStructTypeName ln
@@ -458,8 +450,6 @@ neutralLangNames =
       lnActionRowFamilyName = "",
       lnActionRowNilCtor = "",
       lnActionRowConsCtor = "",
-      lnActionRowRestrictName = "",
-      lnActionRowExtendName = "",
       lnActionLabelName = "",
       lnFieldTypeName = "",
       lnStructTypeName = "",

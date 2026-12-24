@@ -287,7 +287,7 @@ export data Decl(..) : Type where
   DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
   -- `effect <name> [params]` + 缩进的操作块：名字、类型参数、操作表、节点。
-  -- 作为 `EffLabel <族>` 的 op 族与 sender 由 Loader 展开（`Loader.Effects`）。
+  -- 效应类型族与 sender 由 Loader 展开（`Loader.Effects`），行条目由编译器按内部行标签编码。
   DEffect : String -> List String -> List EffOp -> NodeRef -> Decl
 
 -- 导出项。

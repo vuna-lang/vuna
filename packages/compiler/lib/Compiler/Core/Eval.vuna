@@ -789,7 +789,7 @@ valueListEqFuel fuel (a :: arest) (b :: brest) =
 valueListEqFuel fuel _ _ = Just False
 
 -- 已解 meta 在值里仍以 `VMeta` 节点出现（解表不改写已经构造好的值），而 `valueEqFuel`
--- 不做 force，于是 `rowRestrict` 的 name/label 参数里只要留过 meta 就永远比较不出相等
+-- 不做 force，于是行删除的 name/label 参数里只要留过 meta 就永远比较不出相等
 -- （`handle` 语法：名字/标签由调用点给出，但结果行里的 value 仍是同一节点）。
 -- 比较前把名字 force 一次、把标签（中性 spine 的一层实参）各 force 一次：已解 meta 变
 -- 具体值，未解 meta 原样保留（随后照常卡住）。
