@@ -220,8 +220,8 @@ contractSpec LiEffectStdinAlias = ContractSpec "Base.Effect.Stdin" "" "stdin" Ck
 contractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "TtyOp" CkType
 contractSpec LiEffectTtyHost = ContractSpec "Base.Effect.Tty" "" "ttyDefault" CkVal
 contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
-contractSpec LiHostOutcomeResultFamily = ContractSpec "Base.Effect.HostOutcome" "" "HostResult" CkType
-contractSpec LiHostOutcomeReadFamily = ContractSpec "Base.Effect.HostOutcome" "" "HostRead" CkType
+contractSpec LiHostOutcomeResultFamily = ContractSpec "Prelude.Io" "" "HostResult" CkType
+contractSpec LiHostOutcomeReadFamily = ContractSpec "Prelude.Io" "" "HostRead" CkType
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
 export record LangNames(..) where

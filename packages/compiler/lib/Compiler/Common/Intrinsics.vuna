@@ -77,9 +77,9 @@ export data BuiltinTy(..) : Type where
   IPiNat : String -> BuiltinTy -> BuiltinTy
   -- 隐式行 binder（`{r : Row} -> ...`）。
   IPiRow : String -> BuiltinTy -> BuiltinTy
-  -- `Base.Effect.HostOutcome.HostResult a`：结构化宿主结果（失败种类是返回值）。
+  -- `Prelude.Io.HostResult a`：结构化宿主结果（失败种类是返回值）。
   IHostResult : BuiltinTy -> BuiltinTy
-  -- `Base.Effect.HostOutcome.HostRead`：交互读取结果（数据 / EOF / 超时）。
+  -- `Prelude.Io.HostRead`：交互读取结果（数据 / EOF / 超时）。
   IHostRead : BuiltinTy
 
 -- | 签名形状的函数 arity：`IFun`/`IFun1`/`IFunEff` 各计 1，隐式 `IPi` 不计，其余为 0。

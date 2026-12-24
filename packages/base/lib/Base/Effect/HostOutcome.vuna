@@ -1,34 +1,5 @@
--- | 宿主操作的结构化结果：把失败/EOF/超时变成返回值本身携带的事实。
--- 宿主原语直接返回这些结果，调用方无需另读状态槽。
+-- BOOTSTRAP-TODO(0.1.0-alpha.35): 兼容 alpha.34 锚点的 HostResult/HostRead 契约路径；
+-- 新锚点能解析 Prelude.Io 契约后删除本模块。
 
-import Prelude
-
--- | 宿主操作结果：成功携带负载；失败种类是闭合变体（覆盖宿主状态码表）。
-export data HostResult a(..) : Type where
-  -- | 成功。
-  HostOk : a -> HostResult a
-  -- | 路径不存在。
-  HostMissing : HostResult a
-  -- | 权限不足。
-  HostDenied : HostResult a
-  -- | 设备 / 配额已满。
-  HostNoSpace : HostResult a
-  -- | 路径前缀不是目录。
-  HostNotDir : HostResult a
-  -- | 期望文件却是目录。
-  HostIsDir : HostResult a
-  -- | 目标已存在。
-  HostExists : HostResult a
-  -- | 子进程 / 会话表已满。
-  HostTooMany : HostResult a
-  -- | 其它宿主 I/O 错误。
-  HostIo : HostResult a
-
--- | 交互读取结果：数据 / EOF / 超时三态。
-export data HostRead(..) : Type where
-  -- | 对端关闭（EOF）。
-  HostReadEof : HostRead
-  -- | 超时内没有数据。
-  HostReadTimeout : HostRead
-  -- | 读到一段数据。
-  HostReadData : String -> HostRead
+import Prelude.Io
+export module Prelude.Io
