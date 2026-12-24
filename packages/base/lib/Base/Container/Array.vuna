@@ -7,7 +7,6 @@ export import Base.Container.ArrayOps (fromList, toList, length, get, set, make,
 import Base.Class.Foldable
 import Base.Data.Int
 import Base.Container.MutDynArray
-import Base.Effect.Kernel
 import Base.Effect.MutOp
 import Base.Data.Nat
 import Base.Class.Ord

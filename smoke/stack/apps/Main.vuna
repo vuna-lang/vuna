@@ -1,5 +1,4 @@
 import Base
-import Base.Effect.Kernel
 import Base.Effect.Console as EffConsole
 
 -- | 递归经闭包参数发生（`step` 调参数 `k`，native 走 rt_apply）；默认栈预算极小，

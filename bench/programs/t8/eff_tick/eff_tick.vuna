@@ -1,6 +1,5 @@
 -- 效应基准：尾递归里顺序 perform + resume（浅续延），测一次 handler 派发的成本。
 
-import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect tick
