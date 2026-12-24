@@ -1,0 +1,11 @@
+-- | `Semigroup`（`mappend`）与 `Monoid`（`mempty`）两个 class。
+--
+-- 两者刻意无父子关系：泛型代码同时约束 `Monoid m, Semigroup m =>`，结合运算与单位元各自独立。
+
+export class Semigroup a(..) where
+  -- | 结合二元运算。
+  mappend : a -> a -> a
+
+export class Monoid a(..) where
+  -- | 单位元。
+  mempty : a

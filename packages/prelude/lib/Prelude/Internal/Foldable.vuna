@@ -1,0 +1,9 @@
+-- | 可折叠容器（方法 `fold`）与顶层 `foldMap`。
+import Prelude.Internal.Monoid
+
+export class Foldable t(..) where
+  -- | 从右到左折叠。
+  fold : (a -> b -> b) -> b -> t a -> b
+
+export foldMap : Foldable t, Monoid m, Semigroup m => (a -> m) -> t a -> m
+foldMap f xs = fold (\v, acc => mappend (f v) acc) mempty xs

@@ -1,0 +1,3 @@
+-- | 公开路径：Int 辅助常量与实例。
+import Prelude.Internal.Int
+export module Prelude.Internal.Int

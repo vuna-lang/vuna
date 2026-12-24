@@ -1,0 +1,5 @@
+-- | 公开路径：Nat 数据族、最小运算、实例与辅助函数。
+import Prelude.Internal.Nat
+import Prelude.Internal.ExtraInstances
+export module Prelude.Internal.Nat
+export import Prelude.Internal.ExtraInstances (fromIntClamp, fromIntMaybe, pred, isZero, finWeaken, finLast, finFromNat, finFromInt)

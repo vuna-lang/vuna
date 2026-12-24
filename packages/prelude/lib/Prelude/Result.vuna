@@ -1,0 +1,3 @@
+-- | 公开路径：`Result` 与常用函数（`step` 暂留 Base 等待元组族迁移）。
+import Prelude.Internal.Result
+export module Prelude.Internal.Result

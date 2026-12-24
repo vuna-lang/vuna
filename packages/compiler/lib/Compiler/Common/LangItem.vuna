@@ -222,10 +222,6 @@ contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
 
 -- | 迁移期旧锚点源码的 Base 路径回退（alpha.37 后删除）。
 export legacyContractSpec : LangItem -> Maybe ContractSpec
-legacyContractSpec LiHashableClassName = Just (ContractSpec "Base.Class.Hashable" "" "Hashable" CkType)
-legacyContractSpec LiEnumerateClassName = Just (ContractSpec "Base.Class.Enumerate" "" "Enumerate" CkType)
-legacyContractSpec LiMaybeJustCtor = Just (ContractSpec "Base.Data.Maybe" "Maybe" "Just" CkCtor)
-legacyContractSpec LiMaybeNothingCtor = Just (ContractSpec "Base.Data.Maybe" "Maybe" "Nothing" CkCtor)
 legacyContractSpec LiEffectConsoleTag = Just (ContractSpec "Base.Effect.Console" "" "console" CkType)
 legacyContractSpec LiEffectConsoleAlias = Just (ContractSpec "Base.Effect.Console" "" "console" CkType)
 legacyContractSpec LiEffectFsTag = Just (ContractSpec "Base.Effect.Fs" "" "fs" CkType)

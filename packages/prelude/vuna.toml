@@ -7,4 +7,18 @@
 name = "prelude"
 
 [export]
-modules = ["Prelude", "Prelude.Io"]
+modules = [
+  "Prelude",
+  "Prelude.Io",
+  "Prelude.Maybe",
+  "Prelude.Result",
+  "Prelude.String",
+  "Prelude.Int",
+  "Prelude.Nat",
+  "Prelude.Class.Monoid",
+  "Prelude.Class.Hashable",
+  "Prelude.Class.Foldable",
+  "Prelude.Class.Traversable",
+  "Prelude.Class.Enumerate",
+  "Prelude.Class.Convert",
+]

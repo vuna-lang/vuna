@@ -1,0 +1,3 @@
+-- | 公开路径：Enumerate。
+import Prelude.Internal.Enumerate
+export module Prelude.Internal.Enumerate

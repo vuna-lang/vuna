@@ -1,0 +1,82 @@
+-- | 成功/失败结果类型与组合子（`step` 暂留 Base 以等待元组族迁移）。
+import Prelude.Internal.Fixity
+import Prelude.Internal.Prim
+import Prelude.Internal.Bool
+import Prelude.Internal.Class
+import Prelude.Internal.List
+import Prelude.Internal.Hashable
+import Prelude.Internal.Foldable
+import Prelude.Internal.Traversable
+
+export data Result a(..) : Type where
+  Ok : a -> Result a
+  Err : String -> Result a
+
+instance Functor Result where
+  fmap f (Ok x) = Ok (f x)
+  fmap f (Err e) = Err e
+
+instance Monad Result where
+  (>>=) (Ok x) k = k x
+  (>>=) (Err e) k = Err e
+
+instance Applicative Result where
+  pure = Ok
+  ap mf mx =
+    case mf of
+      Ok g =>
+        case mx of
+          Ok b => Ok (g b)
+          Err e => Err e
+      Err e => Err e
+  liftA2 f (Ok x) (Ok y) = Ok (f x y)
+  liftA2 f (Err e) _ = Err e
+  liftA2 f _ (Err e) = Err e
+
+export traverse : (a -> Result b) -> List a -> Result (List b)
+traverse f [] = Ok []
+traverse f (x :: xs) =
+  case f x of
+    Err e => Err e
+    Ok y =>
+      case traverse f xs of
+        Err e => Err e
+        Ok ys => Ok (y :: ys)
+
+export mapError : (String -> String) -> Result a -> Result a
+mapError f (Ok x) = Ok x
+mapError f (Err e) = Err (f e)
+
+export withDefault : a -> Result a -> a
+withDefault d (Ok x) = x
+withDefault d (Err e) = d
+
+instance Show a => Show (Result a) where
+  show r =
+    case r of
+      Ok x => "Ok " `++` show x
+      Err e => "Err " `++` show e
+
+instance Eq a => Eq (Result a) where
+  (==) (Ok x) (Ok y) = x == y
+  (==) (Err x) (Err y) = x == y
+  (==) _ _ = False
+  (/=) r s = if r == s then False else True
+
+instance Hashable a => Hashable (Result a) where
+  hash r =
+    case r of
+      Ok x => hashCombine 1 (hash x)
+      Err e => hashCombine 2 (hashStr e)
+
+instance Foldable Result where
+  fold f z r =
+    case r of
+      Ok x => f x z
+      Err _ => z
+
+instance Applicative f => Traversable Result f where
+  mapM fun r =
+    case r of
+      Ok x => liftA2 (\y, _ => Ok y) (fun x) (pure x)
+      Err e => pure (Err e)

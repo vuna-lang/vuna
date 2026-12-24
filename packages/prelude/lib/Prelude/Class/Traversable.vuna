@@ -1,0 +1,3 @@
+-- | 公开路径：Traversable。
+import Prelude.Internal.Traversable
+export module Prelude.Internal.Traversable

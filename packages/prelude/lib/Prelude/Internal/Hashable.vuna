@@ -1,0 +1,27 @@
+-- | 通用哈希 class 与 62-bit 哈希工具。
+import Prelude.Internal.Fixity
+import Prelude.Internal.Prim
+import Prelude.Internal.Class
+
+export class Hashable a(..) where
+  -- | 值的哈希码；返回 62-bit 非负值。
+  hash : a -> Int
+
+_hashMask : Int
+_hashMask = 4611686018427387903
+
+_hashMix : Int -> Int
+_hashMix x =
+  let
+    x0 = bitAnd x _hashMask
+    a = bitXor x0 (bitShr x0 30)
+    b = a * 3935559000370003845
+    c = bitXor b (bitShr b 27)
+    d = c * 2862933555777941757
+  in bitAnd (bitXor d (bitShr d 31)) _hashMask
+
+export hashStr : String -> Int
+hashStr s = _hashMix (strHash s)
+
+export hashCombine : Int -> Int -> Int
+hashCombine a b = _hashMix (a * 31 + b)

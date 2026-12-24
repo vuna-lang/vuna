@@ -1,0 +1,3 @@
+-- | 公开路径：Hashable 与哈希工具。
+import Prelude.Internal.Hashable
+export module Prelude.Internal.Hashable

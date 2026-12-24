@@ -8,7 +8,18 @@ import Prelude.Internal.Data
 import Prelude.Internal.Vec
 import Prelude.Internal.Row
 import Prelude.Internal.Class
+import Prelude.Internal.Monoid
+import Prelude.Internal.Hashable
+import Prelude.Internal.Foldable
+import Prelude.Internal.Traversable
+import Prelude.Internal.Enumerate
+import Prelude.Internal.Maybe
+import Prelude.Internal.Convert
+import Prelude.Internal.Result
+import Prelude.Internal.String
 import Prelude.Internal.Instance
+import Prelude.Internal.ExtraInstances
+import Prelude.Internal.Int
 import Prelude.Internal.Combinator
 
 export module Prelude.Internal.Fixity
@@ -20,5 +31,16 @@ export module Prelude.Internal.Data
 export module Prelude.Internal.Vec
 export module Prelude.Internal.Row
 export module Prelude.Internal.Class
+export module Prelude.Internal.Monoid
+export module Prelude.Internal.Hashable
+export module Prelude.Internal.Foldable
+export module Prelude.Internal.Traversable
+export module Prelude.Internal.Enumerate
+export module Prelude.Internal.Maybe
+export module Prelude.Internal.Convert
+export module Prelude.Internal.Result
+export module Prelude.Internal.String
 export module Prelude.Internal.Instance
+export module Prelude.Internal.ExtraInstances
+export module Prelude.Internal.Int
 export module Prelude.Internal.Combinator

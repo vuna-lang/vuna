@@ -1,0 +1,6 @@
+-- | 有限类型枚举 class。
+import Prelude.Internal.List
+
+export class Enumerate a(..) where
+  -- | 按声明顺序列出全部取值。
+  allValues : List a
