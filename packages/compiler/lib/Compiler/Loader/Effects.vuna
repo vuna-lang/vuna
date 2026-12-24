@@ -38,15 +38,34 @@ effectAliasCollides name ops = memName name (map effOpName ops)
 
 -- | 一个 effect 的完整展开：族声明 + per-op handler 记录 + 每个操作的签名与子句（源码顺序）。
 -- 别名只在不与 sender 重名时生成，避免同名值定义冲突。
+-- `Prelude.Io.io` 是编译器内部原语标记：不生成 IoOp 族、handler 记录或别名，
+-- 只留下一个无构造子的空类型族作为行条目身份。
 expandEffectDecl : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
 expandEffectDecl prefix name params ops ref =
+  -- BOOTSTRAP-TODO(0.1.0-alpha.36): 源码移除 `effect io` 后删除该展开兼容，改由编译器直接注入标记。
+  -- 过渡期 `io` 已是保留的内部标记名，与 parser 的导出名特判保持同口径。
+  if name == "io" && isEmpty params && isEmpty ops then
+    [ioMarkerDecl name ref]
+  else
+    let
+      hasAlias = not (effectAliasCollides name ops)
+    in append
+      (append
+        [familyDecl name params ops ref, handlerRecordDecl name params ops ref]
+        (if hasAlias then [effectAliasSig name params ref, effectAliasFun name params ref] else []))
+      (concatMap (senderDecls prefix name params hasAlias) ops)
+
+isEmpty : List a -> Bool
+isEmpty [] = True
+isEmpty (_ :: _) = False
+
+-- | io 标记：只有类型身份、没有操作族/构造子；行里出现的 `{io}` 就是 `EffLabel io`。
+ioMarkerDecl : String -> NodeRef -> Decl
+ioMarkerDecl name ref =
   let
-    hasAlias = not (effectAliasCollides name ops)
-  in append
-    (append
-      [familyDecl name params ops ref, handlerRecordDecl name params ops ref]
-      (if hasAlias then [effectAliasSig name params ref, effectAliasFun name params ref] else []))
-    (concatMap (senderDecls prefix name params hasAlias) ops)
+    r = detachedNodeRef (nodeRefSpan ref)
+    kind = mkArrow (EVar "Type" r) (EVar "Type" r) r
+  in DFamily name [] kind (FamilyVariants DataPlain [] DataFull) [] False False Nothing r
 
 -- | 效应名在类型 / 效应行中的别名：`effect console` → `console : Type -> Type`，
 -- `console = ConsoleOp`；参数化效应 `effect state(s : Type)` → `state : Type -> Type -> Type`，
