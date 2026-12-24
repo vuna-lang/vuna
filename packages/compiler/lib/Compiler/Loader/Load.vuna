@@ -1401,8 +1401,16 @@ Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -
 Vuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
 """
 
-hiddenConsoleSource : String
-hiddenConsoleSource = """
+hiddenConsoleSource : List (String, Int) -> String
+hiddenConsoleSource ops =
+  let
+    op0 = opNameAt ops 0 "consolePrint"
+    op1 = opNameAt ops 1 "consoleEprint"
+    a0 = opArityAt ops 0 1
+    a1 = opArityAt ops 1 1
+    c0 = ctlHead op0 ["s"] a0 ++ "\n      let\n        r = Vuna__rtIoPrint s\n      in c (natFromInt r)"
+    c1 = ctlHead op1 ["s"] a1 ++ "\n      let\n        r = Vuna__rtIoEprint s\n      in c r"
+  in """
 Vuna__rtIoPrint : String ->{io} Int
 Vuna__rtIoPrint s = runMain (@vuna@io@print s)
 
@@ -1412,19 +1420,20 @@ Vuna__rtIoEprint s = runMain (@vuna@prim_eff_eprint s)
 Vuna__consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
 Vuna__consoleDefault comp =
   handle comp {
-    ctl consolePrint s k ->
-      let
-        r = Vuna__rtIoPrint s
-      in k (natFromInt r)
-    ctl consoleEprint s k ->
-      let
-        r = Vuna__rtIoEprint s
-      in k r
+    """ ++ c0 ++ "\n    " ++ c1 ++ """
   }
 """
 
-hiddenClockSource : String
-hiddenClockSource = """
+hiddenClockSource : List (String, Int) -> String
+hiddenClockSource ops =
+  let
+    op0 = opNameAt ops 0 "clockNow"
+    op1 = opNameAt ops 1 "clockSleepMicros"
+    a0 = opArityAt ops 0 0
+    a1 = opArityAt ops 1 1
+    c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoTimeUs\n      in c v"
+    c1 = ctlHead op1 ["us"] a1 ++ "\n      let\n        v = Vuna__rtIoSleep us\n      in c v"
+  in """
 Vuna__rtIoTimeUs : () ->{io} Int
 Vuna__rtIoTimeUs = runMain @vuna@io@timeUs
 
@@ -1434,19 +1443,26 @@ Vuna__rtIoSleep us = runMain (@vuna@io@sleep us)
 Vuna__clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
 Vuna__clockDefault comp =
   handle comp {
-    ctl clockNow c ->
-      let
-        v = Vuna__rtIoTimeUs
-      in c v
-    ctl clockSleepMicros us c ->
-      let
-        v = Vuna__rtIoSleep us
-      in c v
+    """ ++ c0 ++ "\n    " ++ c1 ++ """
   }
 """
 
-hiddenEnvSource : String
-hiddenEnvSource = """
+hiddenEnvSource : List (String, Int) -> String
+hiddenEnvSource ops =
+  let
+    op0 = opNameAt ops 0 "envGetEnv"
+    op1 = opNameAt ops 1 "envGetCwd"
+    op2 = opNameAt ops 2 "envExecPath"
+    op3 = opNameAt ops 3 "envRealPath"
+    a0 = opArityAt ops 0 1
+    a1 = opArityAt ops 1 0
+    a2 = opArityAt ops 2 0
+    a3 = opArityAt ops 3 1
+    c0 = ctlHead op0 ["k2"] a0 ++ "\n      let\n        v = Vuna__rtIoGetenv k2\n      in c v"
+    c1 = ctlHead op1 [] a1 ++ "\n      let\n        v = Vuna__rtIoGetcwd\n      in c v"
+    c2 = ctlHead op2 [] a2 ++ "\n      let\n        v = Vuna__rtIoExecPath\n      in c v"
+    c3 = ctlHead op3 ["p"] a3 ++ "\n      let\n        v = Vuna__rtIoRealPath p\n      in c v"
+  in """
 Vuna__rtIoGetenv : String ->{io} String
 Vuna__rtIoGetenv k = runMain (@vuna@io@getenv k)
 
@@ -1462,27 +1478,20 @@ Vuna__rtIoRealPath p = runMain (@vuna@io@realPath p)
 Vuna__envDefault : {a : Type} -> {r : Row} -> ( () ->{env | r} a ) ->{io | r} a
 Vuna__envDefault comp =
   handle comp {
-    ctl envGetEnv k c ->
-      let
-        v = Vuna__rtIoGetenv k
-      in c v
-    ctl envGetCwd c ->
-      let
-        v = Vuna__rtIoGetcwd
-      in c v
-    ctl envExecPath c ->
-      let
-        v = Vuna__rtIoExecPath
-      in c v
-    ctl envRealPath p c ->
-      let
-        v = Vuna__rtIoRealPath p
-      in c v
+    """ ++ c0 ++ "\n    " ++ c1 ++ "\n    " ++ c2 ++ "\n    " ++ c3 ++ """
   }
 """
 
-hiddenStdinSource : String
-hiddenStdinSource = """
+hiddenStdinSource : List (String, Int) -> String
+hiddenStdinSource ops =
+  let
+    op0 = opNameAt ops 0 "stdinReadLine"
+    op1 = opNameAt ops 1 "stdinReadBytes"
+    a0 = opArityAt ops 0 0
+    a1 = opArityAt ops 1 1
+    c0 = ctlHead op0 [] a0 ++ "\n      let\n        r = Vuna__rtIoReadLine\n      in c (stdinReadResult r)"
+    c1 = ctlHead op1 ["k2"] a1 ++ "\n      let\n        r = Vuna__rtIoReadBytes (natToInt k2)\n      in c (stdinReadResult r)"
+  in """
 Vuna__rtIoReadLine : () ->{io} IoRead
 Vuna__rtIoReadLine = runMain @vuna@io@readLine
 
@@ -1492,34 +1501,61 @@ Vuna__rtIoReadBytes k = runMain (@vuna@io@readBytes k)
 Vuna__stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
 Vuna__stdinDefault comp =
   handle comp {
-    ctl stdinReadLine c ->
-      let
-        r = Vuna__rtIoReadLine
-      in c (stdinReadResult r)
-    ctl stdinReadBytes k c ->
-      let
-        r = Vuna__rtIoReadBytes (natToInt k)
-      in c (stdinReadResult r)
+    """ ++ c0 ++ "\n    " ++ c1 ++ """
   }
 """
 
-hiddenTtySource : String
-hiddenTtySource = """
+hiddenTtySource : List (String, Int) -> String
+hiddenTtySource ops =
+  let
+    op0 = opNameAt ops 0 "ttyIsTty"
+    a0 = opArityAt ops 0 0
+    c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoIsTty\n      in c v"
+  in """
 Vuna__rtIoIsTty : () ->{io} Bool
 Vuna__rtIoIsTty = runMain @vuna@io@isTty
 
 Vuna__ttyDefault : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
 Vuna__ttyDefault comp =
   handle comp {
-    ctl ttyIsTty c ->
-      let
-        v = Vuna__rtIoIsTty
-      in c v
+    """ ++ c0 ++ """
   }
 """
 
-hiddenFsSource : String
-hiddenFsSource = """
+hiddenFsSource : List (String, Int) -> String
+hiddenFsSource ops =
+  let
+    op0 = opNameAt ops 0 "fsReadFile"
+    op1 = opNameAt ops 1 "fsReadFileRange"
+    op2 = opNameAt ops 2 "fsWriteFile"
+    op3 = opNameAt ops 3 "fsWriteFileAtomic"
+    op4 = opNameAt ops 4 "fsReadDir"
+    op5 = opNameAt ops 5 "fsIsDirectory"
+    op6 = opNameAt ops 6 "fsMakeDir"
+    op7 = opNameAt ops 7 "fsRemoveFile"
+    op8 = opNameAt ops 8 "fsFileExists"
+    op9 = opNameAt ops 9 "fsFileMtime"
+    op10 = opNameAt ops 10 "fsFileSize"
+    op11 = opNameAt ops 11 "fsRemoveTree"
+    op12 = opNameAt ops 12 "fsRename"
+    op13 = opNameAt ops 13 "fsSymlink"
+    op14 = opNameAt ops 14 "fsMakeDirExclusive"
+    c0 = ctlHead op0 ["p"] (opArityAt ops 0 1) ++ "\n      let\n        r = Vuna__rtIoReadFile p\n      in case fsIoStep \"readFile \${p}\" r of\n          FsIoStepOk v => c v\n          FsIoStepFail e => Vuna__fsFatal e"
+    c1 = ctlHead op1 ["p", "off", "len"] (opArityAt ops 1 3) ++ "\n      let\n        r = Vuna__rtIoReadFileRange p off len\n      in case fsIoStep \"readFileRange \${p}\" r of\n          FsIoStepOk v => c v\n          FsIoStepFail e => Vuna__fsFatal e"
+    c2 = ctlHead op2 ["p", "s"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoWriteFile p s\n      in case fsIoStep \"writeFile \${p}\" r of\n          FsIoStepOk _ => c (natFromInt (strLength s))\n          FsIoStepFail e => Vuna__fsFatal e"
+    c3 = ctlHead op3 ["p", "s"] (opArityAt ops 3 2) ++ "\n      let\n        r = Vuna__rtIoWriteFileAtomic p s\n      in case fsIoStep \"writeFileAtomic \${p}\" r of\n          FsIoStepOk _ => c (strLength s)\n          FsIoStepFail e => Vuna__fsFatal e"
+    c4 = ctlHead op4 ["p"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoReadDir p\n      in case fsIoStep \"readDir \${p}\" r of\n          FsIoStepOk xs => c (sortEntries xs)\n          FsIoStepFail e => Vuna__fsFatal e"
+    c5 = ctlHead op5 ["p"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoIsDirectory p\n      in case fsIoStep \"isDirectory \${p}\" r of\n          FsIoStepOk b => c b\n          FsIoStepFail e => Vuna__fsFatal e"
+    c6 = ctlHead op6 ["p"] (opArityAt ops 6 1) ++ "\n      let\n        r = Vuna__rtIoMakeDir p\n      in case fsIoStep \"makeDir \${p}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
+    c7 = ctlHead op7 ["p"] (opArityAt ops 7 1) ++ "\n      let\n        r = Vuna__rtIoRemoveFile p\n      in case fsIoStep \"removeFile \${p}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
+    c8 = ctlHead op8 ["p"] (opArityAt ops 8 1) ++ "\n      let\n        r = Vuna__rtIoFileExists p\n      in c r"
+    c9 = ctlHead op9 ["p"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoFileMtime p\n      in c (fsIoMaybe r)"
+    c10 = ctlHead op10 ["p"] (opArityAt ops 10 1) ++ "\n      let\n        r = Vuna__rtIoFileSize p\n      in c (fmap natFromInt (fsIoMaybe r))"
+    c11 = ctlHead op11 ["p"] (opArityAt ops 11 1) ++ "\n      let\n        r = Vuna__rtIoRemoveTree p\n      in case fsIoStep \"removeTree \${p}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
+    c12 = ctlHead op12 ["src", "dst"] (opArityAt ops 12 2) ++ "\n      let\n        r = Vuna__rtIoRename src dst\n      in case fsIoStep \"rename \${src} -> \${dst}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
+    c13 = ctlHead op13 ["target", "link"] (opArityAt ops 13 2) ++ "\n      let\n        r = Vuna__rtIoSymlink target link\n      in case fsIoStep \"symlink \${target} -> \${link}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
+    c14 = ctlHead op14 ["p"] (opArityAt ops 14 1) ++ "\n      let\n        r = Vuna__rtIoMakeDirExclusive p\n      in case r of\n          IoOk _ => c True\n          IoExists => c False\n          IoMissing => Vuna__fsFatal (FsMissing \"makeDirExclusive \${p}\")\n          IoDenied => Vuna__fsFatal (FsDenied \"makeDirExclusive \${p}\")\n          IoNoSpace => Vuna__fsFatal (FsNoSpace \"makeDirExclusive \${p}\")\n          IoNotDir => Vuna__fsFatal (FsNotDir \"makeDirExclusive \${p}\")\n          IoIsDir => Vuna__fsFatal (FsIsDir \"makeDirExclusive \${p}\")\n          IoTooMany => Vuna__fsFatal (FsIo \"makeDirExclusive \${p}\")\n          IoFault => Vuna__fsFatal (FsIo \"makeDirExclusive \${p}\")"
+  in """
 Vuna__rtIoReadFile : String ->{io} (IoResult String)
 Vuna__rtIoReadFile p = runMain (@vuna@io@readFile p)
 
@@ -1581,102 +1617,36 @@ Vuna__fsFatal e =
 Vuna__fsDefault : {a : Type} -> {r : Row} -> ( () ->{fs | r} a ) ->{io | r} a
 Vuna__fsDefault comp =
   handle comp {
-    ctl fsReadFile p c ->
-      let
-        r = Vuna__rtIoReadFile p
-      in case fsIoStep "readFile \${p}" r of
-          FsIoStepOk v => c v
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsReadFileRange p off len c ->
-      let
-        r = Vuna__rtIoReadFileRange p off len
-      in case fsIoStep "readFileRange \${p}" r of
-          FsIoStepOk v => c v
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsWriteFile p s c ->
-      let
-        r = Vuna__rtIoWriteFile p s
-      in case fsIoStep "writeFile \${p}" r of
-          FsIoStepOk _ => c (natFromInt (strLength s))
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsWriteFileAtomic p s c ->
-      let
-        r = Vuna__rtIoWriteFileAtomic p s
-      in case fsIoStep "writeFileAtomic \${p}" r of
-          FsIoStepOk _ => c (strLength s)
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsReadDir p c ->
-      let
-        r = Vuna__rtIoReadDir p
-      in case fsIoStep "readDir \${p}" r of
-          FsIoStepOk xs => c (sortEntries xs)
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsIsDirectory p c ->
-      let
-        r = Vuna__rtIoIsDirectory p
-      in case fsIoStep "isDirectory \${p}" r of
-          FsIoStepOk b => c b
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsMakeDir p c ->
-      let
-        r = Vuna__rtIoMakeDir p
-      in case fsIoStep "makeDir \${p}" r of
-          FsIoStepOk _ => c 0
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsRemoveFile p c ->
-      let
-        r = Vuna__rtIoRemoveFile p
-      in case fsIoStep "removeFile \${p}" r of
-          FsIoStepOk _ => c 0
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsFileExists p c ->
-      let
-        r = Vuna__rtIoFileExists p
-      in c r
-    ctl fsFileMtime p c ->
-      let
-        r = Vuna__rtIoFileMtime p
-      in c (fsIoMaybe r)
-    ctl fsFileSize p c ->
-      let
-        r = Vuna__rtIoFileSize p
-      in c (fmap natFromInt (fsIoMaybe r))
-    ctl fsRemoveTree p c ->
-      let
-        r = Vuna__rtIoRemoveTree p
-      in case fsIoStep "removeTree \${p}" r of
-          FsIoStepOk _ => c 0
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsRename src dst c ->
-      let
-        r = Vuna__rtIoRename src dst
-      in case fsIoStep "rename \${src} -> \${dst}" r of
-          FsIoStepOk _ => c 0
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsSymlink target link c ->
-      let
-        r = Vuna__rtIoSymlink target link
-      in case fsIoStep "symlink \${target} -> \${link}" r of
-          FsIoStepOk _ => c 0
-          FsIoStepFail e => Vuna__fsFatal e
-    ctl fsMakeDirExclusive p c ->
-      let
-        r = Vuna__rtIoMakeDirExclusive p
-      in case r of
-          IoOk _ => c True
-          IoExists => c False
-          IoMissing => Vuna__fsFatal (FsMissing "makeDirExclusive \${p}")
-          IoDenied => Vuna__fsFatal (FsDenied "makeDirExclusive \${p}")
-          IoNoSpace => Vuna__fsFatal (FsNoSpace "makeDirExclusive \${p}")
-          IoNotDir => Vuna__fsFatal (FsNotDir "makeDirExclusive \${p}")
-          IoIsDir => Vuna__fsFatal (FsIsDir "makeDirExclusive \${p}")
-          IoTooMany => Vuna__fsFatal (FsIo "makeDirExclusive \${p}")
-          IoFault => Vuna__fsFatal (FsIo "makeDirExclusive \${p}")
+    """ ++ c0 ++ "\n    " ++ c1 ++ "\n    " ++ c2 ++ "\n    " ++ c3 ++ "\n    " ++ c4 ++ "\n    " ++ c5 ++ "\n    " ++ c6 ++ "\n    " ++ c7 ++ "\n    " ++ c8 ++ "\n    " ++ c9 ++ "\n    " ++ c10 ++ "\n    " ++ c11 ++ "\n    " ++ c12 ++ "\n    " ++ c13 ++ "\n    " ++ c14 ++ """
   }
 """
 
-hiddenProcessSource : String
-hiddenProcessSource = """
+hiddenProcessSource : List (String, Int) -> String
+hiddenProcessSource ops =
+  let
+    op0 = opNameAt ops 0 "selfArgs"
+    op1 = opNameAt ops 1 "selfExit"
+    op2 = opNameAt ops 2 "childRunIn"
+    op3 = opNameAt ops 3 "childSpawn"
+    op4 = opNameAt ops 4 "childWait"
+    op5 = opNameAt ops 5 "childSpawnPiped"
+    op6 = opNameAt ops 6 "childSpawnPty"
+    op7 = opNameAt ops 7 "childWrite"
+    op8 = opNameAt ops 8 "childRead"
+    op9 = opNameAt ops 9 "childClose"
+    op10 = opNameAt ops 10 "childResize"
+    c0 = ctlHead op0 [] (opArityAt ops 0 0) ++ "\n      let\n        v = Vuna__rtIoGetArgs\n      in c v"
+    c1 = ctlHead op1 ["code"] (opArityAt ops 1 1) ++ "\n      let\n        v = Vuna__rtIoExitProcess code\n      in c v"
+    c2 = ctlHead op2 ["dir", "args"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoRunIn dir args\n      in case processIoStep \"runIn \${dir}\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c3 = ctlHead op3 ["args"] (opArityAt ops 3 1) ++ "\n      let\n        r = Vuna__rtIoSpawn args\n      in case processIoStep \"spawn\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c4 = ctlHead op4 ["h"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoWait h\n      in case processIoStep \"wait\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c5 = ctlHead op5 ["args"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoSpawnPiped args\n      in case processIoStep \"spawnPiped\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c6 = ctlHead op6 ["cols", "rows", "args"] (opArityAt ops 6 3) ++ "\n      let\n        r = Vuna__rtIoSpawnPty cols rows args\n      in case processIoStep \"spawnPty\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c7 = ctlHead op7 ["h", "s"] (opArityAt ops 7 2) ++ "\n      let\n        r = Vuna__rtIoChildWrite h s\n      in case processIoStep \"write\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c8 = ctlHead op8 ["h", "n", "t"] (opArityAt ops 8 3) ++ "\n      let\n        r = Vuna__rtIoChildRead h (natToInt n) t\n      in case processIoStep \"read\" r of\n          ProcessIoStepOk hr => c (childReadOfIo hr)\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c9 = ctlHead op9 ["h"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoChildClose h\n      in case processIoStep \"close\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c10 = ctlHead op10 ["h", "cols", "rows"] (opArityAt ops 10 3) ++ "\n      let\n        r = Vuna__rtIoChildResize h cols rows\n      in case processIoStep \"resize\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+  in """
 Vuna__rtIoGetArgs : () ->{io} (List String)
 Vuna__rtIoGetArgs = runMain @vuna@io@getArgs
 
@@ -1726,83 +1696,72 @@ Vuna__processFatal e =
 Vuna__processDefault : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{io | r} a
 Vuna__processDefault comp =
   handle comp {
-    ctl selfArgs c ->
-      let
-        v = Vuna__rtIoGetArgs
-      in c v
-    ctl selfExit code c ->
-      let
-        v = Vuna__rtIoExitProcess code
-      in c v
-    ctl childRunIn dir args c ->
-      let
-        r = Vuna__rtIoRunIn dir args
-      in case processIoStep "runIn \${dir}" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => Vuna__processFatal e
-    ctl childSpawn args c ->
-      let
-        r = Vuna__rtIoSpawn args
-      in case processIoStep "spawn" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => Vuna__processFatal e
-    ctl childWait h c ->
-      let
-        r = Vuna__rtIoWait h
-      in case processIoStep "wait" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => Vuna__processFatal e
-    ctl childSpawnPiped args c ->
-      let
-        r = Vuna__rtIoSpawnPiped args
-      in case processIoStep "spawnPiped" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => Vuna__processFatal e
-    ctl childSpawnPty cols rows args c ->
-      let
-        r = Vuna__rtIoSpawnPty cols rows args
-      in case processIoStep "spawnPty" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => Vuna__processFatal e
-    ctl childWrite h s c ->
-      let
-        r = Vuna__rtIoChildWrite h s
-      in case processIoStep "write" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => Vuna__processFatal e
-    ctl childRead h n t c ->
-      let
-        r = Vuna__rtIoChildRead h (natToInt n) t
-      in case processIoStep "read" r of
-          ProcessIoStepOk hr => c (childReadOfIo hr)
-          ProcessIoStepFail e => Vuna__processFatal e
-    ctl childClose h c ->
-      let
-        r = Vuna__rtIoChildClose h
-      in case processIoStep "close" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => Vuna__processFatal e
-    ctl childResize h cols rows c ->
-      let
-        r = Vuna__rtIoChildResize h cols rows
-      in case processIoStep "resize" r of
-          ProcessIoStepOk v => c v
-          ProcessIoStepFail e => Vuna__processFatal e
+    """ ++ c0 ++ "\n    " ++ c1 ++ "\n    " ++ c2 ++ "\n    " ++ c3 ++ "\n    " ++ c4 ++ "\n    " ++ c5 ++ "\n    " ++ c6 ++ "\n    " ++ c7 ++ "\n    " ++ c8 ++ "\n    " ++ c9 ++ "\n    " ++ c10 ++ """
   }
 """
 
-hiddenRuntimeSources : List (String, String)
-hiddenRuntimeSources =
-  [
-    ("Prelude", hiddenRuntimeSource),
-    ("Base.Effect.Console", hiddenConsoleSource),
-    ("Base.Effect.Clock", hiddenClockSource),
-    ("Base.Effect.Env", hiddenEnvSource),
-    ("Base.Effect.Stdin", hiddenStdinSource),
-    ("Base.Effect.Tty", hiddenTtySource),
-    ("Base.Effect.Fs", hiddenFsSource),
-    ("Base.Effect.Process", hiddenProcessSource)
-  ]
+opEntryAt : List (String, Int) -> Int -> String -> Int -> (String, Int)
+opEntryAt [] _ fallbackName fallbackArity = (fallbackName, fallbackArity)
+opEntryAt ((n, a) :: rest) i fallbackName fallbackArity =
+  if i <= 0 then (n, a) else opEntryAt rest (i - 1) fallbackName fallbackArity
+
+opNameAt : List (String, Int) -> Int -> String -> String
+opNameAt ops i fallback = firstOf (opEntryAt ops i fallback 0)
+
+opArityAt : List (String, Int) -> Int -> Int -> Int
+opArityAt ops i fallback = secondOf (opEntryAt ops i "" fallback)
+
+opNameOfCtor : String -> String
+opNameOfCtor name =
+  let
+    prefix = effectCtorName ""
+  in if startsWith prefix name then substring (natFromInt (strLength prefix)) (natFromInt (strLength name - strLength prefix)) name else name
+
+ctorOpEntry : Ctor -> (String, Int)
+ctorOpEntry (Ctor cn _ ar _) = (opNameOfCtor cn, ar)
+
+familyOpsOfDecls : String -> List Decl -> List (String, Int)
+familyOpsOfDecls familyName decls =
+  case decls of
+    [] => []
+    DFamily dn _params _kind (FamilyVariants _ ctors _) _derivings _viaField _lin _mkind _sp :: rest =>
+      if lastSeg dn == familyName then
+        map ctorOpEntry ctors
+      else familyOpsOfDecls familyName rest
+    _ :: rest => familyOpsOfDecls familyName rest
+
+argPatsGo : Int -> List String -> List String
+argPatsGo n [] = if n <= 0 then [] else "_" :: argPatsGo (n - 1) []
+argPatsGo n (x :: rest) = if n <= 0 then [] else x :: argPatsGo (n - 1) rest
+
+ctlHead : String -> List String -> Int -> String
+ctlHead opName semanticNames arity =
+  "ctl " ++ opName ++ " " ++ String.join " " (append (argPatsGo arity semanticNames) ["c"]) ++ " ->"
+
+effectRuntimeSource : List Module -> LangItem -> (List (String, Int) -> String) -> (String, String)
+effectRuntimeSource modules tagItem render =
+  let
+    tag = resolveItem modules tagItem
+    modName = prefixOfName tag
+    familyShort = effectFamilyName (lastSeg tag)
+    ops =
+      case findModule modules modName of
+        Just m => familyOpsOfDecls familyShort (moduleDeclsOf m)
+        Nothing => []
+  in (modName, render ops)
+
+hiddenRuntimeSourcesFor : List Module -> List (String, String)
+hiddenRuntimeSourcesFor modules =
+  ("Prelude", hiddenRuntimeSource)
+    :: [
+      effectRuntimeSource modules LiEffectConsoleTag hiddenConsoleSource,
+      effectRuntimeSource modules LiEffectClockTag hiddenClockSource,
+      effectRuntimeSource modules LiEffectEnvTag hiddenEnvSource,
+      effectRuntimeSource modules LiEffectStdinTag hiddenStdinSource,
+      effectRuntimeSource modules LiEffectTtyTag hiddenTtySource,
+      effectRuntimeSource modules LiEffectFsTag hiddenFsSource,
+      effectRuntimeSource modules LiEffectProcessTag hiddenProcessSource
+    ]
 
 parseHiddenRuntime : String -> String -> Check (String, List Decl)
 parseHiddenRuntime name source =
@@ -1813,9 +1772,9 @@ parseHiddenRuntime name source =
         ErrC e => ErrC e
         OkC parsed => OkC (name, (firstOf parsed).sourceFileDecls)
 
-hiddenRuntimeDecls : Check (List (String, List Decl))
-hiddenRuntimeDecls =
-  Compiler.Common.Check.sequence (map (\p => parseHiddenRuntime (firstOf p) (secondOf p)) hiddenRuntimeSources)
+hiddenRuntimeDeclsFor : List Module -> Check (List (String, List Decl))
+hiddenRuntimeDeclsFor modules =
+  Compiler.Common.Check.sequence (map (\p => parseHiddenRuntime (firstOf p) (secondOf p)) (hiddenRuntimeSourcesFor modules))
 
 findHiddenRuntimeFor : String -> List (String, List Decl) -> Maybe (List Decl)
 findHiddenRuntimeFor name hidden =
@@ -1875,11 +1834,11 @@ resolveProjectWith release project = resolveProjectKeeping release [] project
 -- `checkUniqueFixities` 与函数分派。
 export resolveProjectKeeping : Bool -> List String -> Project -> Check ResolvedProject
 resolveProjectKeeping release keep0 project =
-  Compiler.Common.Check.bind hiddenRuntimeDecls (\hidden =>
-    resolveProjectKeepingWith release keep0 hidden project)
+  resolveProjectKeepingWith release keep0 project
 
-resolveProjectKeepingWith : Bool -> List String -> List (String, List Decl) -> Project -> Check ResolvedProject
-resolveProjectKeepingWith release keep0 hidden (Project decls imports implicit modules0 entryPkg entryFixes entryMacros entryName entryModule entryMain entryFacts) =
+resolveProjectKeepingWith : Bool -> List String -> Project -> Check ResolvedProject
+resolveProjectKeepingWith release keep0 (Project decls imports implicit modules0 entryPkg entryFixes entryMacros entryName entryModule entryMain entryFacts) =
+  Compiler.Common.Check.bind (hiddenRuntimeDeclsFor modules0) (\hidden =>
   let
     modules = addHiddenRuntimeToModules hidden modules0
     keep = keep0
@@ -1891,7 +1850,8 @@ resolveProjectKeepingWith release keep0 hidden (Project decls imports implicit m
     tbl = moduleTblOf modules
   in Compiler.Common.Check.bind
     (checkUniqueFixities projectFixities)
-    (\_ => Compiler.Common.Check.bind (checkLangContracts modules) (\_ => Compiler.Common.Check.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Compiler.Common.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Compiler.Common.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Compiler.Common.Check.bind (desugarApplyOps decls3) (\decls3d => Compiler.Common.Check.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3d)) (\entryDecls => Compiler.Common.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Compiler.Common.Check.bind (resolveModulesKeep release keep tbl prep entryModule modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2) entryMain))))))))))
+    (\_ => Compiler.Common.Check.bind (checkLangContracts modules) (\_ => Compiler.Common.Check.bind (obsCheck "vuna.resolve.macros" (\_ => prepMacros release tbl modules decls imports implicit entryFixes entryFacts entryName entryModule entryMacros)) (\prep => Compiler.Common.Check.bind (obsCheck "vuna.resolve.reorder" (\_ => reorderProgram (tableOf entryFacts entryVisible) decls)) (\decls2 => Compiler.Common.Check.bind (obsCheck "vuna.resolve.expand" (\_ => expandDecls prep.mpEnv entryName prep.mpEnv.macroEnvEntry decls2)) (\decls3 => Compiler.Common.Check.bind (desugarApplyOps decls3) (\decls3d => Compiler.Common.Check.bind (obsCheck "vuna.resolve.entry" (\_ => resolveEntry release modules entryPkg entryModule (append imports implicit) decls3d)) (\entryDecls => Compiler.Common.Check.bind (obsCheck "vuna.resolve.warn" (\_ => unusedImportWarnings tbl modules imports entryDecls decls3 entryMacros (macroCallNamesOfDecls decls2) [])) (\entryWarns => Compiler.Common.Check.bind (resolveModulesKeep release keep tbl prep entryModule modules) (\p2 => OkC (ResolvedProject (append entryWarns (secondOf p2)) entryDecls (firstOf p2) entryMain)))))))))))
+
 
 -- 宏定义期处理的结果：展开环境 + 每个模块自己的（已处理）宏声明。
 record MacroPrep where
