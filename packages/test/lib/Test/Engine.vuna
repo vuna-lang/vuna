@@ -14,8 +14,10 @@ import Base.Data.Nat
 import Base.Data.Result
 import Base.Data.String
 import Base.Data.Unit
+import Base.Container.MutRef as MutRef
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
+import Base.Effect.MutOp as EffMut
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
@@ -211,69 +213,99 @@ exitCode opts results =
     s = summarize results
   in if s.summaryFailed > 0 || (opts.optsStrictSkips && s.summarySkipped > 0) then 1 else 0
 
--- | 执行 case 体：在标准效应行里安装 `TestEnv` handler，bundle 以状态转换函数纯累积，
+-- | 执行 case 体：在标准效应行里安装 `TestEnv` handler（bundle 经 `MutRef` 原地累加），
 -- 返回最终 bundle。
 runBodyWith : Env -> ( () ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TestEnv} Unit ) ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process} Bundle
 runBodyWith env body =
   let
-    step : Bundle ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process} Bundle
-    step =
-      handle body {
-        return u -> \b => b
-        ctl askEnv c -> \b => c env b
-        ctl testEmit kind payload c -> \b => c 0 (addEvent kind payload b)
-        ctl testCheck e c -> \b => c 0 (addExpectation e b)
-        ctl testHardFail f c -> \b => addFailure f b
-        ctl testSkip why c -> \b => { b | bundleSkip = Just why }
+    wrapped : () ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TestEnv, EffMut.mut} Unit
+    wrapped = \_ => body ()
+    go : MutRef.MutRef Bundle ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, EffMut.mut} Bundle
+    go ref =
+      handle wrapped {
+        return u -> MutRef.read ref
+        ctl askEnv c -> c env
+        ctl testEmit kind payload c ->
+          let
+            b = MutRef.read ref
+            written = MutRef.write ref (addEvent kind payload b)
+          in c 0
+        ctl testCheck e c ->
+          let
+            b = MutRef.read ref
+            written = MutRef.write ref (addExpectation e b)
+          in c 0
+        ctl testHardFail f c ->
+          let
+            b = MutRef.read ref
+            written = MutRef.write ref (addFailure f b)
+          in MutRef.read ref
+        ctl testSkip why c ->
+          let
+            b = MutRef.read ref
+            written = MutRef.write ref ({ b | bundleSkip = Just why })
+          in MutRef.read ref
         ctl testExitCase code c ->
-          \b =>
-            addExpectation
-              (expectTrue "exit" False "case exited with code ${strFromInt code}")
-              (addEvent "exit" (strFromInt code) b)
+          let
+            b = MutRef.read ref
+            written =
+              MutRef.write
+                ref
+                (addExpectation
+                  (expectTrue "exit" False "case exited with code ${strFromInt code}")
+                  (addEvent "exit" (strFromInt code) b))
+          in MutRef.read ref
         ctl hostReadFile path c ->
           let
             exists = fileExists path
-            res =
-              if exists then
-                let
-                  isDir = isDirectory path
-                in if isDir then Nothing else Just (readFile path)
-              else
-                Nothing
-          in \b => c res b
-        ctl hostFileExists path c -> let v = fileExists path in \b => c v b
-        ctl hostGetEnv name c -> let v = getEnvNonEmpty name in \b => c v b
-        ctl hostRun req c -> let res = runCaptured req in \b => c res b
+          in if exists then
+              let
+                isDir = isDirectory path
+              in if isDir then c Nothing else c (Just (readFile path))
+            else
+              c Nothing
+        ctl hostFileExists path c ->
+          let
+            v = fileExists path
+          in c v
+        ctl hostGetEnv name c ->
+          let
+            v = getEnvNonEmpty name
+          in c v
+        ctl hostRun req c ->
+          let
+            res = runCaptured req
+          in c res
         ctl hostClockNow c ->
           let
             t = now
-          in \b => c t b
+          in c t
         ctl hostGetArgs c ->
           let
             args = selfArgs
-          in \b => c args b
+          in c args
         ctl testHostPrint s c ->
           let
             _ = print s
-          in \b => c 0 b
+          in c 0
         ctl testHostEprint s c ->
           let
             _ = eprint s
-          in \b => c 0 b
+          in c 0
         ctl testHostWriteFile path content c ->
           let
             _ = writeFile path content
-          in \b => c 0 b
+          in c 0
         ctl testHostEnsureDir path c ->
           let
             _ = childRunIn "/" ["mkdir", "-p", path]
-          in \b => c 0 b
+          in c 0
         ctl testHostRemoveTree path c ->
           let
             _ = removeTree path
-          in \b => c 0 b
+          in c 0
       }
-  in step emptyBundle
+  in withMutRef emptyBundle go
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
 runCaptured : ProcRequest ->{EffFs.fs, EffProcess.process} ProcResult
