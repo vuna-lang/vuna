@@ -626,6 +626,32 @@ forceEffArgOf t =
         Nothing
     _ => Nothing
 
+-- | `@vuna@scope@mut e`：局部 mut 行收口，运行时只是同一动作 thunk。
+scopeMutArgOf : Term -> Maybe Term
+scopeMutArgOf t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == mutScopeName then
+        case filter runtimeArg args of
+          [e] => Just (firstOf e)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | `@vuna@scope@mutPure e`：mut 纯端点，把动作 thunk 应用到 Unit 并收成值。
+mutPureArgOf : Term -> Maybe Term
+mutPureArgOf t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == mutScopePureName then
+        case filter runtimeArg args of
+          [e] => Just (firstOf e)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
 -- 应用：构造子是饱和的 `TCon`，普通 `TApp` 不再折叠构造子；先试内建内联 / `++` 展平 / 普通应用。
 lowerAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
 lowerAppFuel fuel env st binders f a rig sp =
@@ -649,6 +675,31 @@ lowerAppFuel fuel env st binders f a rig sp =
                   secondOf p)
           )
       Nothing =>
+        case scopeMutArgOf (TApp f a rig sp) of
+          Just action => lowerTermFuel (fuel - 1) env st binders action
+          Nothing =>
+            case mutPureArgOf (TApp f a rig sp) of
+              Just action =>
+                Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
+                    \p =>
+                      let
+                        unitIr = IrCtor (unitTypeName (lwLangOf env)) (unitCtorName (lwLangOf env)) Nothing []
+                        actionIr = firstOf p
+                      in OkC
+                        (IrApp
+                          (justAppTy (appTyOfIr actionIr))
+                          (IrCast Nothing Nothing actionIr)
+                          unitIr,
+                          secondOf p)
+                  )
+              Nothing => lowerAppRegular fuel env st binders f a rig sp
+
+-- | 普通应用路径（在隐藏 helper 展开之后）。
+lowerAppRegular : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
+lowerAppRegular fuel env st binders f a rig sp =
+  if fuel <= 0 then
+    icFuel "ir-lower"
+  else
         case flattenConcatChainIn (TApp f a rig sp) of
           Just parts =>
             if listLength parts >= 3 then

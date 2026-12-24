@@ -205,13 +205,39 @@ rowHelperGlobals ln =
     extendTy = TPi "_" False RigOmega (emptyRowTermWith ln) row rowArrow
   in [(effRowRestrictName ln, restrictTy), (effRowExtendName ln, extendTy)]
 
+mutScopeType : LangNames -> Term
+mutScopeType ln =
+  let
+    row = rowTypeTerm ln
+    mutLabel = TApp (TGlobal (effLabelName ln)) (TGlobal (langItemValue ln LiMutOpName)) Rig0 spanEmpty
+    mutRow = TCon (effRowConsCtor ln) [(mutLabel, Rig0), (TVar "r" 1 spanEmpty, Rig0)]
+    mutAction =
+      TPi "_" False RigOmega mutRow (TGlobal (unitTypeName ln)) (TVar "a" 1 spanEmpty)
+    tailAction =
+      TPi "_" False RigOmega (TVar "r" 2 spanEmpty) (TGlobal (unitTypeName ln)) (TVar "a" 2 spanEmpty)
+  in TPi "r" True Rig0 (emptyRowTermWith ln) row
+       (TPi "a" True Rig0 (emptyRowTermWith ln) (TType levelZero)
+         (TPi "_" False RigOmega (emptyRowTermWith ln) mutAction tailAction))
+
+mutScopePureType : LangNames -> Term
+mutScopePureType ln =
+  let
+    mutLabel = TApp (TGlobal (effLabelName ln)) (TGlobal (langItemValue ln LiMutOpName)) Rig0 spanEmpty
+    mutRow = TCon (effRowConsCtor ln) [(mutLabel, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
+    mutAction =
+      TPi "_" False RigOmega mutRow (TGlobal (unitTypeName ln)) (TVar "a" 1 spanEmpty)
+  in TPi "a" True Rig0 (emptyRowTermWith ln) (TType levelZero)
+       (TPi "_" False RigOmega (emptyRowTermWith ln) mutAction (TVar "a" 1 spanEmpty))
+
 export compilerHelperGlobals : LangNames -> List (String, Term)
 compilerHelperGlobals ln =
   append
     [
       (discardLinFunName,
         ityToTerm ln (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal (unitTypeName ln))),
-      (actionMainRunName, forceEffType ln)
+      (actionMainRunName, forceEffType ln),
+      (mutScopeName, mutScopeType ln),
+      (mutScopePureName, mutScopePureType ln)
     ]
     (rowHelperGlobals ln)
 
