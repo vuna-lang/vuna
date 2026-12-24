@@ -5,7 +5,6 @@ import Prelude
 import Prelude.Io
 import Base.Effect.Kernel as Kernel
 import Base.Effect.Io
-import Base.Effect.HostOutcome
 import Base.Class.Eq
 import Base.Data.List
 import Base.Data.Nat
@@ -58,7 +57,7 @@ data ProcessIoStep a : Type where
   ProcessIoStepOk : a -> ProcessIoStep a
   ProcessIoStepFail : ProcessError -> ProcessIoStep a
 
-processIoStep : String -> HostResult a -> ProcessIoStep a
+processIoStep : String -> IoResult a -> ProcessIoStep a
 processIoStep path r =
   case r of
     IoOk v => ProcessIoStepOk v
@@ -71,7 +70,7 @@ processIoStep path r =
     IoTooMany => ProcessIoStepFail (ProcessTooManyChildren path)
     IoFault => ProcessIoStepFail (ProcessIoFault path)
 
-childReadOfIo : HostRead -> ChildReadResult
+childReadOfIo : IoRead -> ChildReadResult
 childReadOfIo r =
   case r of
     IoReadData s => ChildData s

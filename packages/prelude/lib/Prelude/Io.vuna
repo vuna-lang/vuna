@@ -6,31 +6,31 @@ import Prelude
 export effect io
 
 -- | io 操作结果：成功携带负载；失败种类是闭合变体（覆盖 io 状态码表）。
-export data HostResult a(..) : Type where
+export data IoResult a(..) : Type where
   -- | 成功。
-  IoOk : a -> HostResult a
+  IoOk : a -> IoResult a
   -- | 路径不存在。
-  IoMissing : HostResult a
+  IoMissing : IoResult a
   -- | 权限不足。
-  IoDenied : HostResult a
+  IoDenied : IoResult a
   -- | 设备 / 配额已满。
-  IoNoSpace : HostResult a
+  IoNoSpace : IoResult a
   -- | 路径前缀不是目录。
-  IoNotDir : HostResult a
+  IoNotDir : IoResult a
   -- | 期望文件却是目录。
-  IoIsDir : HostResult a
+  IoIsDir : IoResult a
   -- | 目标已存在。
-  IoExists : HostResult a
+  IoExists : IoResult a
   -- | 子进程 / 会话表已满。
-  IoTooMany : HostResult a
+  IoTooMany : IoResult a
   -- | 其它 I/O 错误。
-  IoFault : HostResult a
+  IoFault : IoResult a
 
 -- | 交互读取结果：数据 / EOF / 超时三态。
-export data HostRead(..) : Type where
+export data IoRead(..) : Type where
   -- | 对端关闭（EOF）。
-  IoReadEof : HostRead
+  IoReadEof : IoRead
   -- | 超时内没有数据。
-  IoReadTimeout : HostRead
+  IoReadTimeout : IoRead
   -- | 读到一段数据。
-  IoReadData : String -> HostRead
+  IoReadData : String -> IoRead

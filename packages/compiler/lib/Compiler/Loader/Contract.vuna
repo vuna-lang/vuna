@@ -101,21 +101,13 @@ resolveFromModuleOrInternal modules spec =
         Just target => target
         Nothing => ""
 
-resolveSpec : List Module -> ContractSpec -> String
-resolveSpec modules spec =
-  case csKind spec of
-    CkFixed => csName spec
-    _ => resolveFromModuleOrInternal modules spec
-
-resolveCandidates : List Module -> List ContractSpec -> String
-resolveCandidates modules [] = ""
-resolveCandidates modules (spec :: rest) =
-  let
-    target = resolveSpec modules spec
-  in if target == "" then resolveCandidates modules rest else target
-
 resolveItem : List Module -> LangItem -> String
-resolveItem modules item = resolveCandidates modules (contractSpecCandidates item)
+resolveItem modules item =
+  let
+    spec = contractSpec item
+  in case csKind spec of
+      CkFixed => csName spec
+      _ => resolveFromModuleOrInternal modules spec
 
 missingContractOfItem : List Module -> LangItem -> Bool
 missingContractOfItem modules item =
