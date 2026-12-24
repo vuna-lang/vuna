@@ -70,7 +70,7 @@ discardLinFun k = @vuna@discardLinFun k
 -- ---------------------------------------------------------------
 -- | 通用 bracket：acquire → use → release。cleanup 由运行时 handler 的**退出钩子**驱动——use 里任意效应 abort（`Exn` throw、自定义 abort、调度器硬中止）都会在退出时执行 release；正常返回路径在带内 pop + release。边界：release 只能访问外层 handler、自身异常被吞，硬中止路径只能做无效应清理。
 -- | cleanup 登记：直接效应运行时把 thunk 压入/弹出当前 fiber 的 cleanup 栈；
--- 弹帧（正常返回或 abort）时按 LIFO 执行。类型层面的实现只是宿主原语。
+-- 弹帧（正常返回或 abort）时按 LIFO 执行。类型层面的实现只是 io 原语。
 pushCleanup : (Int -> Int) ->{ | r} Int
 pushCleanup th = prim_cleanupPush th
 

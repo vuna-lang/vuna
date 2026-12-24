@@ -260,18 +260,18 @@ nativeGcForceMajorLabel = "rt_gc_force_major"
 -- ---------------------------------------------------------------
 -- 宿主状态与 scratch（单线程进程级 `.bss`）
 -- ---------------------------------------------------------------
--- | 宿主 scratch 块基址（可达代码需要宿主叶子时由 `init_host_scratch` mmap；
+-- | io scratch 块基址（可达代码需要宿主叶子时由 `init_io_scratch` mmap；
 --   各段偏移见下面的 `scratch*Off`）。不需要的程序这一格保持 0。
-export nativeHostScratchLabel : String
-nativeHostScratchLabel = "rt_host_scratch"
+export nativeIoScratchLabel : String
+nativeIoScratchLabel = "rt_io_scratch"
 
 -- ---------------------------------------------------------------
--- 宿主 scratch 块
+-- io scratch 块
 -- ---------------------------------------------------------------
 -- 宿主叶子（fs / process / 时钟 / tty）需要若干固定缓冲：路径、stat、getdents、命令行、
 -- spawn arena、8 MiB 读缓冲、timespec / termios。可达代码出现
--- 宿主 scratch 访问时，`init_host_scratch` mmap 一块零页区，指针放在 `rt_host_scratch`；
--- 各叶子用 `mov r, [rip rt_host_scratch]; add r, <偏移>` 取自己那段。
+-- io scratch 访问时，`init_io_scratch` mmap 一块零页区，指针放在 `rt_io_scratch`；
+-- 各叶子用 `mov r, [rip rt_io_scratch]; add r, <偏移>` 取自己那段。
 export scratchPathOff : Int
 scratchPathOff = 0
 

@@ -178,7 +178,7 @@ export data TcError(..) : Nat -> Type where
   DeriveNotEnumerable : String -> TcError 1
   -- 依赖记录字段的类约束依赖运行时前序字段值，无法由 deriving 机械生成。
   DeriveDependentRecordField : String -> TcError 1
-  -- 入口行的内建宿主效应用了非 `default` 的显式实例名：entry 只预装默认实例。
+  -- 入口行的内建 io 效应用了非 `default` 的显式实例名：entry 只预装默认实例。
   -- `metric` 声明：同一类型只能有一个；目标必须在本模块且是 data/record/newtype；
   -- `field` / `sum` 的字段必须真实存在。
   MetricBadField : String -> String -> TcError 2

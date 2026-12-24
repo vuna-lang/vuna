@@ -111,9 +111,9 @@ ityToTermEnv ln env (IAction elem) =
 ityToTermEnv ln env (IEffAction row elem) =
   TPi "_" False RigOmega (builtinRowTerm ln env row) (TGlobal (unitTypeName ln)) (ityToTermEnv ln ("_" :: env) elem)
 ityToTermEnv ln env (IGlobal n) = TGlobal n
-ityToTermEnv ln env (IHostResult elem) =
-  TApp (TGlobal (langItemValue ln LiHostOutcomeResultFamily)) (ityToTermEnv ln env elem) Rig0 spanEmpty
-ityToTermEnv ln env IHostRead = TGlobal (langItemValue ln LiHostOutcomeReadFamily)
+ityToTermEnv ln env (IIoResult elem) =
+  TApp (TGlobal (langItemValue ln LiIoResultFamily)) (ityToTermEnv ln env elem) Rig0 spanEmpty
+ityToTermEnv ln env IIoRead = TGlobal (langItemValue ln LiIoReadFamily)
 -- cod 在 binder 下：env 加匿名占位，保证外层 IVar 的 de Bruijn 索引随 Pi 深度 shift。
 ityToTermEnv ln env (IFun a b) =
   TPi "_" False RigOmega (emptyRowTermWith ln) (ityToTermEnv ln env a) (ityToTermEnv ln ("_" :: env) b)

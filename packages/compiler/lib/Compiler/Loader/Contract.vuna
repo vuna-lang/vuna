@@ -101,13 +101,21 @@ resolveFromModuleOrInternal modules spec =
         Just target => target
         Nothing => ""
 
-resolveItem : List Module -> LangItem -> String
-resolveItem modules item =
+resolveSpec : List Module -> ContractSpec -> String
+resolveSpec modules spec =
+  case csKind spec of
+    CkFixed => csName spec
+    _ => resolveFromModuleOrInternal modules spec
+
+resolveCandidates : List Module -> List ContractSpec -> String
+resolveCandidates modules [] = ""
+resolveCandidates modules (spec :: rest) =
   let
-    spec = contractSpec item
-  in case csKind spec of
-      CkFixed => csName spec
-      _ => resolveFromModuleOrInternal modules spec
+    target = resolveSpec modules spec
+  in if target == "" then resolveCandidates modules rest else target
+
+resolveItem : List Module -> LangItem -> String
+resolveItem modules item = resolveCandidates modules (contractSpecCandidates item)
 
 missingContractOfItem : List Module -> LangItem -> Bool
 missingContractOfItem modules item =
@@ -215,28 +223,28 @@ resolveLangNames modules =
       lnEffectIoTag = resolveItem modules LiEffectIoTag,
       lnEffectIoAlias = resolveItem modules LiEffectIoAlias,
       lnEffectConsoleTag = resolveItem modules LiEffectConsoleTag,
-      lnEffectConsoleHost = resolveItem modules LiEffectConsoleHost,
+      lnEffectConsoleDefault = resolveItem modules LiEffectConsoleDefault,
       lnEffectConsoleAlias = resolveItem modules LiEffectConsoleAlias,
       lnEffectFsTag = resolveItem modules LiEffectFsTag,
-      lnEffectFsHost = resolveItem modules LiEffectFsHost,
-      lnEffectFsErrorHost = resolveItem modules LiEffectFsErrorHost,
+      lnEffectFsDefault = resolveItem modules LiEffectFsDefault,
+      lnEffectFsErrorDefault = resolveItem modules LiEffectFsErrorDefault,
       lnEffectFsAlias = resolveItem modules LiEffectFsAlias,
       lnEffectClockTag = resolveItem modules LiEffectClockTag,
-      lnEffectClockHost = resolveItem modules LiEffectClockHost,
+      lnEffectClockDefault = resolveItem modules LiEffectClockDefault,
       lnEffectClockAlias = resolveItem modules LiEffectClockAlias,
       lnEffectEnvTag = resolveItem modules LiEffectEnvTag,
-      lnEffectEnvHost = resolveItem modules LiEffectEnvHost,
+      lnEffectEnvDefault = resolveItem modules LiEffectEnvDefault,
       lnEffectEnvAlias = resolveItem modules LiEffectEnvAlias,
       lnEffectProcessTag = resolveItem modules LiEffectProcessTag,
-      lnEffectProcessHost = resolveItem modules LiEffectProcessHost,
-      lnEffectProcessErrorHost = resolveItem modules LiEffectProcessErrorHost,
+      lnEffectProcessDefault = resolveItem modules LiEffectProcessDefault,
+      lnEffectProcessErrorDefault = resolveItem modules LiEffectProcessErrorDefault,
       lnEffectProcessAlias = resolveItem modules LiEffectProcessAlias,
       lnEffectStdinTag = resolveItem modules LiEffectStdinTag,
-      lnEffectStdinHost = resolveItem modules LiEffectStdinHost,
+      lnEffectStdinDefault = resolveItem modules LiEffectStdinDefault,
       lnEffectStdinAlias = resolveItem modules LiEffectStdinAlias,
       lnEffectTtyTag = resolveItem modules LiEffectTtyTag,
-      lnEffectTtyHost = resolveItem modules LiEffectTtyHost,
+      lnEffectTtyDefault = resolveItem modules LiEffectTtyDefault,
       lnEffectTtyAlias = resolveItem modules LiEffectTtyAlias,
-      lnHostOutcomeResultFamily = resolveItem modules LiHostOutcomeResultFamily,
-      lnHostOutcomeReadFamily = resolveItem modules LiHostOutcomeReadFamily
+      lnIoResultFamily = resolveItem modules LiIoResultFamily,
+      lnIoReadFamily = resolveItem modules LiIoReadFamily
     }

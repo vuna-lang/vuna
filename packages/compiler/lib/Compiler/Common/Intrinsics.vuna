@@ -77,10 +77,10 @@ export data BuiltinTy(..) : Type where
   IPiNat : String -> BuiltinTy -> BuiltinTy
   -- 隐式行 binder（`{r : Row} -> ...`）。
   IPiRow : String -> BuiltinTy -> BuiltinTy
-  -- `Prelude.Io.HostResult a`：结构化宿主结果（失败种类是返回值）。
-  IHostResult : BuiltinTy -> BuiltinTy
+  -- `Prelude.Io.HostResult a`：结构化 io 结果（失败种类是返回值）。
+  IIoResult : BuiltinTy -> BuiltinTy
   -- `Prelude.Io.HostRead`：交互读取结果（数据 / EOF / 超时）。
-  IHostRead : BuiltinTy
+  IIoRead : BuiltinTy
 
 -- | 签名形状的函数 arity：`IFun`/`IFun1`/`IFunEff` 各计 1，隐式 `IPi` 不计，其余为 0。
 export arityOfType : BuiltinTy -> Int
@@ -211,7 +211,7 @@ builtinFamilyTypeNames ln =
 export isBuiltinTypeHead : LangNames -> String -> Bool
 isBuiltinTypeHead ln name = isTypeConstructorName ln name || memName name (builtinFamilyTypeNames ln)
 
--- | 内建宿主效应：标签全名 → entry 预装的 handler。
+-- | 内建 io 效应：标签全名 → entry 预装的 handler。
 record BuiltinEffect where
   -- | 行标签的契约项（base 的 op 族类型）。
   beTag : LangItem
@@ -222,7 +222,7 @@ record BuiltinEffect where
   -- | 效应名别名的契约项（`{console}` 解析目标；内核仍是 beTag 族）。
   beAlias : LangItem
 
--- | 内建宿主效应家族。闭合集合：新增家族必须同时补 `builtinEffectOf` 与
+-- | 内建 io 效应家族。闭合集合：新增家族必须同时补 `builtinEffectOf` 与
 -- `Capabilities.nativeCapabilityOf`，漏接是编译错误而不是 check 期告警。
 export data BuiltinEffectKind(..) : Type where
   BkIo : BuiltinEffectKind
@@ -246,43 +246,43 @@ builtinEffectOf BkIo =
 builtinEffectOf BkConsole =
   BuiltinEffect
     LiEffectConsoleTag
-    (Just LiEffectConsoleHost)
+    (Just LiEffectConsoleDefault)
     Nothing
     LiEffectConsoleAlias
 builtinEffectOf BkFs =
   BuiltinEffect
     LiEffectFsTag
-    (Just LiEffectFsHost)
-    (Just LiEffectFsErrorHost)
+    (Just LiEffectFsDefault)
+    (Just LiEffectFsErrorDefault)
     LiEffectFsAlias
 builtinEffectOf BkClock =
   BuiltinEffect
     LiEffectClockTag
-    (Just LiEffectClockHost)
+    (Just LiEffectClockDefault)
     Nothing
     LiEffectClockAlias
 builtinEffectOf BkEnv =
   BuiltinEffect
     LiEffectEnvTag
-    (Just LiEffectEnvHost)
+    (Just LiEffectEnvDefault)
     Nothing
     LiEffectEnvAlias
 builtinEffectOf BkProcess =
   BuiltinEffect
     LiEffectProcessTag
-    (Just LiEffectProcessHost)
-    (Just LiEffectProcessErrorHost)
+    (Just LiEffectProcessDefault)
+    (Just LiEffectProcessErrorDefault)
     LiEffectProcessAlias
 builtinEffectOf BkStdin =
   BuiltinEffect
     LiEffectStdinTag
-    (Just LiEffectStdinHost)
+    (Just LiEffectStdinDefault)
     Nothing
     LiEffectStdinAlias
 builtinEffectOf BkTty =
   BuiltinEffect
     LiEffectTtyTag
-    (Just LiEffectTtyHost)
+    (Just LiEffectTtyDefault)
     Nothing
     LiEffectTtyAlias
 
@@ -308,7 +308,7 @@ builtinKindOfAliasRest ln alias [] = Nothing
 builtinKindOfAliasRest ln alias (kind :: rest) =
   if langItemValue ln (builtinEffectOf kind).beAlias == alias then Just kind else builtinKindOfAliasRest ln alias rest
 
--- | 效应名别名全名 → 家族标签全名；只关心内建宿主效应。
+-- | 效应名别名全名 → 家族标签全名；只关心内建 io 效应。
 export builtinEffectTagOfAlias : LangNames -> String -> Maybe String
 builtinEffectTagOfAlias ln alias =
   case builtinKindOfAlias ln alias of
@@ -332,12 +332,12 @@ runtimeContractNames ln =
 effectRuntimeNames : LangNames -> BuiltinEffect -> List String
 effectRuntimeNames ln e = filter (\n => n /= "") [effectImplName ln e.beImpl, effectImplName ln e.beErrorImpl]
 
--- | 全部内建宿主效应（标签 + 预装 handler 的契约项）。entry 只对已实现的表项自动预装；
+-- | 全部内建 io 效应（标签 + 预装 handler 的契约项）。entry 只对已实现的表项自动预装；
 -- 用户自定义效应仍须自己 handle 成 Nil。顺序 = 家族枚举的声明顺序。
 export builtinEffects : List BuiltinEffect
 builtinEffects = map builtinEffectOf allValues
 
--- | 标签对应的 `runXHost` 实现名；不是内建宿主效应时返回空串。
+-- | 标签对应的 `runXHost` 实现名；不是内建 io 效应时返回空串。
 export builtinEffectImplOf : LangNames -> String -> String
 builtinEffectImplOf ln tag = builtinEffectImplOfRest ln tag allValues
 
@@ -347,15 +347,15 @@ builtinEffectImplOfRest ln tag (kind :: rest) =
   if builtinEffectTag ln kind == tag then effectImplName ln (builtinEffectOf kind).beImpl else builtinEffectImplOfRest ln tag rest
 
 -- | 标签对应的失败收口 handler；该家族没有失败通道时返回空串。
-export builtinEffectErrorRunHostOf : LangNames -> String -> String
-builtinEffectErrorRunHostOf ln tag = builtinEffectErrorRunHostOfRest ln tag allValues
+export builtinEffectErrorRunDefaultOf : LangNames -> String -> String
+builtinEffectErrorRunDefaultOf ln tag = builtinEffectErrorRunDefaultOfRest ln tag allValues
 
-builtinEffectErrorRunHostOfRest : LangNames -> String -> List BuiltinEffectKind -> String
-builtinEffectErrorRunHostOfRest ln tag [] = ""
-builtinEffectErrorRunHostOfRest ln tag (kind :: rest) =
-  if builtinEffectTag ln kind == tag then effectImplName ln (builtinEffectOf kind).beErrorImpl else builtinEffectErrorRunHostOfRest ln tag rest
+builtinEffectErrorRunDefaultOfRest : LangNames -> String -> List BuiltinEffectKind -> String
+builtinEffectErrorRunDefaultOfRest ln tag [] = ""
+builtinEffectErrorRunDefaultOfRest ln tag (kind :: rest) =
+  if builtinEffectTag ln kind == tag then effectImplName ln (builtinEffectOf kind).beErrorImpl else builtinEffectErrorRunDefaultOfRest ln tag rest
 
--- | 该标签是否是内建宿主效应（`beImpl` 为空表示只允许行、无需预装 handler）。
+-- | 该标签是否是内建 io 效应（`beImpl` 为空表示只允许行、无需预装 handler）。
 export isBuiltinEffectTag : LangNames -> String -> Bool
 isBuiltinEffectTag ln tag = builtinEffectExistsRest ln tag allValues
 
@@ -365,21 +365,21 @@ builtinEffectExistsRest ln tag (kind :: rest) =
   if builtinEffectTag ln kind == tag then True else builtinEffectExistsRest ln tag rest
 
 -- ---------------------------------------------------------------
--- 内建宿主能力矩阵：标签 × 后端
+-- 内建 io 能力矩阵：标签 × 后端
 -- ---------------------------------------------------------------
 
 
-record HostSupport where
+record IoSupport where
   hsTag : String
   hsNative : String
 
-unknownHostSupport : HostSupport
-unknownHostSupport = HostSupport "" "none"
+unknownIoSupport : IoSupport
+unknownIoSupport = IoSupport "" "none"
 
 
-findHostSupport : String -> List HostSupport -> HostSupport
-findHostSupport tag [] = unknownHostSupport
-findHostSupport tag (s :: rest) = if s.hsTag == tag then s else findHostSupport tag rest
+findIoSupport : String -> List IoSupport -> IoSupport
+findIoSupport tag [] = unknownIoSupport
+findIoSupport tag (s :: rest) = if s.hsTag == tag then s else findIoSupport tag rest
 
 
 -- | 默认实例操作降级目标：`Base.Effect.Kernel.performEffect`。
@@ -561,7 +561,7 @@ export mutRowRef : BuiltinRow
 mutRowRef = BRowLang LiMutOpName
 
 
--- | 内建宿主能力行引用（规范标签族）：原语分别挂到对应能力效应。
+-- | 内建 io 能力行引用（规范标签族）：原语分别挂到对应能力效应。
 export consoleRowRef : BuiltinRow
 consoleRowRef = BRowLang LiEffectConsoleTag
 
@@ -1173,52 +1173,52 @@ effIntrinsics =
     Intrinsic RtPrimRegionNew (IFun IInt IMBuffer) OpNone False,
     Intrinsic RtPrimRegionFinish (IFunEff mutRowRef IMBuffer IStr) OpNone False,
     Intrinsic RtPrimRegionRelease (IFunEff mutRowRef IMBuffer IInt) OpNone False,
-    Intrinsic RtHostPrint (IFun IStr (IEffAction consoleRowRef IInt)) OpNone False,
+    Intrinsic RtIoPrint (IFun IStr (IEffAction consoleRowRef IInt)) OpNone False,
     Intrinsic RtPrimEffEprint (IFun IStr (IEffAction consoleRowRef IInt)) OpNone False,
     Intrinsic
-      RtHostReadFileRange
-      (IFun IStr $ IFun IInt $ IFun IInt $ IAction (IHostResult IStr))
+      RtIoReadFileRange
+      (IFun IStr $ IFun IInt $ IFun IInt $ IAction (IIoResult IStr))
       OpNone
       False,
-    Intrinsic RtHostFileExists (IFun IStr (IEffAction fsRowRef IBool)) OpNone False,
-    Intrinsic RtHostFileMtime (IFun IStr (IAction (IHostResult IInt))) OpNone False,
-    Intrinsic RtHostFileSize (IFun IStr (IAction (IHostResult IInt))) OpNone False,
-    Intrinsic RtHostReadFile (IFun IStr (IAction (IHostResult IStr))) OpNone False,
-    Intrinsic RtHostWriteFile (IFun IStr $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
-    Intrinsic RtHostWriteFileAtomic (IFun IStr $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
-    Intrinsic RtHostReadDir (IFun IStr $ IAction (IHostResult (IList IStr))) OpNone False,
-    Intrinsic RtHostIsDirectory (IFun IStr (IAction (IHostResult IBool))) OpNone False,
-    Intrinsic RtHostMakeDir (IFun IStr (IAction (IHostResult IInt))) OpNone False,
-    Intrinsic RtHostRemoveFile (IFun IStr (IAction (IHostResult IInt))) OpNone False,
-    Intrinsic RtHostRemoveTree (IFun IStr (IAction (IHostResult IInt))) OpNone False,
-    Intrinsic RtHostRename (IFun IStr $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
-    Intrinsic RtHostSymlink (IFun IStr $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
-    Intrinsic RtHostMakeDirExclusive (IFun IStr (IAction (IHostResult IInt))) OpNone False,
-    Intrinsic RtHostIsTty (IEffAction ttyRowRef IBool) OpNone False,
-    Intrinsic RtHostRunIn (IFun IStr $ IFun (IList IStr) $ IAction (IHostResult IInt)) OpNone False,
+    Intrinsic RtIoFileExists (IFun IStr (IEffAction fsRowRef IBool)) OpNone False,
+    Intrinsic RtIoFileMtime (IFun IStr (IAction (IIoResult IInt))) OpNone False,
+    Intrinsic RtIoFileSize (IFun IStr (IAction (IIoResult IInt))) OpNone False,
+    Intrinsic RtIoReadFile (IFun IStr (IAction (IIoResult IStr))) OpNone False,
+    Intrinsic RtIoWriteFile (IFun IStr $ IFun IStr $ IAction (IIoResult IInt)) OpNone False,
+    Intrinsic RtIoWriteFileAtomic (IFun IStr $ IFun IStr $ IAction (IIoResult IInt)) OpNone False,
+    Intrinsic RtIoReadDir (IFun IStr $ IAction (IIoResult (IList IStr))) OpNone False,
+    Intrinsic RtIoIsDirectory (IFun IStr (IAction (IIoResult IBool))) OpNone False,
+    Intrinsic RtIoMakeDir (IFun IStr (IAction (IIoResult IInt))) OpNone False,
+    Intrinsic RtIoRemoveFile (IFun IStr (IAction (IIoResult IInt))) OpNone False,
+    Intrinsic RtIoRemoveTree (IFun IStr (IAction (IIoResult IInt))) OpNone False,
+    Intrinsic RtIoRename (IFun IStr $ IFun IStr $ IAction (IIoResult IInt)) OpNone False,
+    Intrinsic RtIoSymlink (IFun IStr $ IFun IStr $ IAction (IIoResult IInt)) OpNone False,
+    Intrinsic RtIoMakeDirExclusive (IFun IStr (IAction (IIoResult IInt))) OpNone False,
+    Intrinsic RtIoIsTty (IEffAction ttyRowRef IBool) OpNone False,
+    Intrinsic RtIoRunIn (IFun IStr $ IFun (IList IStr) $ IAction (IIoResult IInt)) OpNone False,
     Intrinsic RtPrimEffExit (IFun IInt (IEffAction processRowRef IInt)) OpNone False,
-    Intrinsic RtEffTimeUsHost (IEffAction clockRowRef IInt) OpNone True,
-    Intrinsic RtHostSleep (IFun IInt (IEffAction clockRowRef IInt)) OpNone False,
-    Intrinsic RtHostGetenv (IFun IStr (IEffAction envRowRef IStr)) OpNone False,
-    Intrinsic RtHostGetcwd (IEffAction envRowRef IStr) OpNone False,
-    Intrinsic RtHostExecPath (IEffAction envRowRef IStr) OpNone False,
-    Intrinsic RtHostRealPath (IFun IStr (IEffAction envRowRef IStr)) OpNone False,
-    Intrinsic RtPrimEffExitProcessHost (IFun IInt (IEffAction processRowRef IInt)) OpNone False,
-    Intrinsic RtHostReadLine (IAction IHostRead) OpNone False,
-    Intrinsic RtHostReadBytes (IFun IInt (IAction IHostRead)) OpNone False,
-    Intrinsic RtHostGetArgs (IEffAction processRowRef (IList IStr)) OpNone False,
-    Intrinsic RtHostSpawn (IFun (IList IStr) (IAction (IHostResult IInt))) OpNone False,
-    Intrinsic RtHostSpawnPiped (IFun (IList IStr) (IAction (IHostResult IInt))) OpNone False,
+    Intrinsic RtEffTimeUsIo (IEffAction clockRowRef IInt) OpNone True,
+    Intrinsic RtIoSleep (IFun IInt (IEffAction clockRowRef IInt)) OpNone False,
+    Intrinsic RtIoGetenv (IFun IStr (IEffAction envRowRef IStr)) OpNone False,
+    Intrinsic RtIoGetcwd (IEffAction envRowRef IStr) OpNone False,
+    Intrinsic RtIoExecPath (IEffAction envRowRef IStr) OpNone False,
+    Intrinsic RtIoRealPath (IFun IStr (IEffAction envRowRef IStr)) OpNone False,
+    Intrinsic RtPrimEffExitProcess (IFun IInt (IEffAction processRowRef IInt)) OpNone False,
+    Intrinsic RtIoReadLine (IAction IIoRead) OpNone False,
+    Intrinsic RtIoReadBytes (IFun IInt (IAction IIoRead)) OpNone False,
+    Intrinsic RtIoGetArgs (IEffAction processRowRef (IList IStr)) OpNone False,
+    Intrinsic RtIoSpawn (IFun (IList IStr) (IAction (IIoResult IInt))) OpNone False,
+    Intrinsic RtIoSpawnPiped (IFun (IList IStr) (IAction (IIoResult IInt))) OpNone False,
     Intrinsic
-      RtHostSpawnPty
-      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IAction (IHostResult IInt))
+      RtIoSpawnPty
+      (IFun IInt $ IFun IInt $ IFun (IList IStr) $ IAction (IIoResult IInt))
       OpNone
       False,
-    Intrinsic RtHostChildWrite (IFun IInt $ IFun IStr $ IAction (IHostResult IInt)) OpNone False,
-    Intrinsic RtHostChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IAction (IHostResult IHostRead)) OpNone False,
-    Intrinsic RtHostChildClose (IFun IInt (IAction (IHostResult IInt))) OpNone False,
-    Intrinsic RtHostChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IAction (IHostResult IInt)) OpNone False,
-    Intrinsic RtHostWait (IFun IInt (IAction (IHostResult IInt))) OpNone False
+    Intrinsic RtIoChildWrite (IFun IInt $ IFun IStr $ IAction (IIoResult IInt)) OpNone False,
+    Intrinsic RtIoChildRead (IFun IInt $ IFun IInt $ IFun IInt $ IAction (IIoResult IIoRead)) OpNone False,
+    Intrinsic RtIoChildClose (IFun IInt (IAction (IIoResult IInt))) OpNone False,
+    Intrinsic RtIoChildResize (IFun IInt $ IFun IInt $ IFun IInt $ IAction (IIoResult IInt)) OpNone False,
+    Intrinsic RtIoWait (IFun IInt (IAction (IIoResult IInt))) OpNone False
   ]
 
 -- | 文本日志 / 可观测性的隐藏原语（`visible = False`）：只由内置宏 `log!` / `mark!`
@@ -1256,7 +1256,7 @@ export internalIntrinsicNames : List String
 -- 共享名字；必须进 iface ownership 名单，否则 `build` 写精化单元时报 `unowned`。
 internalIntrinsicNames = append (map intrinsicName internalIntrinsics) [discardLinFunName]
 
--- | 所有内建声明：基础表 + 浮点表 + 宿主效应表 + 编译器 tracing 表。
+-- | 所有内建声明：基础表 + 浮点表 + io 效应表 + 编译器 tracing 表。
 export allIntrinsics : List Intrinsic
 allIntrinsics =
   append baseIntrinsics $ append floatIntrinsics $ append effIntrinsics internalIntrinsics
@@ -1297,38 +1297,38 @@ effIntrinsicNames =
   ]
 
 -- | 需要宿主实现的隐藏原语：宿主文件 / 进程 / 网络 / 时钟。
--- 这份名单由 Lowering 用来标记 `IrShared.irSharedUsesHost`；多列一个名字无害，
+-- 这份名单由 Lowering 用来标记 `IrShared.irSharedUsesIo`；多列一个名字无害，
 -- 少列会让标志漏掉。
-export hostIntrinsicNames : List String
-hostIntrinsicNames =
-  map intrinsicName (filter (\i => typeHasHostAction (intrinsicSignature i)) allIntrinsics)
+export ioIntrinsicNames : List String
+ioIntrinsicNames =
+  map intrinsicName (filter (\i => typeHasIoAction (intrinsicSignature i)) allIntrinsics)
 
 -- | 行引用是否含宿主标签。
-isHostLangItem : LangItem -> Bool
-isHostLangItem LiEffectConsoleTag = True
-isHostLangItem LiEffectFsTag = True
-isHostLangItem LiEffectClockTag = True
-isHostLangItem LiEffectEnvTag = True
-isHostLangItem LiEffectProcessTag = True
-isHostLangItem LiEffectStdinTag = True
-isHostLangItem LiEffectTtyTag = True
-isHostLangItem _ = False
+isIoLangItem : LangItem -> Bool
+isIoLangItem LiEffectConsoleTag = True
+isIoLangItem LiEffectFsTag = True
+isIoLangItem LiEffectClockTag = True
+isIoLangItem LiEffectEnvTag = True
+isIoLangItem LiEffectProcessTag = True
+isIoLangItem LiEffectStdinTag = True
+isIoLangItem LiEffectTtyTag = True
+isIoLangItem _ = False
 
-rowRefHasHost : BuiltinRow -> Bool
-rowRefHasHost (BRowVar _) = False
-rowRefHasHost (BRowLang li) = isHostLangItem li
+rowRefHasIo : BuiltinRow -> Bool
+rowRefHasIo (BRowVar _) = False
+rowRefHasIo (BRowLang li) = isIoLangItem li
 
--- | 签名是否落到宿主效应（宿主原语的唯一判据）。
-typeHasHostAction : BuiltinTy -> Bool
-typeHasHostAction (IEffAction row _) = rowRefHasHost row
-typeHasHostAction (IAction (IHostResult _)) = True
-typeHasHostAction (IAction IHostRead) = True
-typeHasHostAction (IFun _ cod) = typeHasHostAction cod
-typeHasHostAction (IFun1 _ cod) = typeHasHostAction cod
-typeHasHostAction (IFunEff row _ cod) = rowRefHasHost row || typeHasHostAction cod
-typeHasHostAction (IPi _ cod) = typeHasHostAction cod
-typeHasHostAction (IPiRow _ cod) = typeHasHostAction cod
-typeHasHostAction _ = False
+-- | 签名是否落到io 效应（宿主原语的唯一判据）。
+typeHasIoAction : BuiltinTy -> Bool
+typeHasIoAction (IEffAction row _) = rowRefHasIo row
+typeHasIoAction (IAction (IIoResult _)) = True
+typeHasIoAction (IAction IIoRead) = True
+typeHasIoAction (IFun _ cod) = typeHasIoAction cod
+typeHasIoAction (IFun1 _ cod) = typeHasIoAction cod
+typeHasIoAction (IFunEff row _ cod) = rowRefHasIo row || typeHasIoAction cod
+typeHasIoAction (IPi _ cod) = typeHasIoAction cod
+typeHasIoAction (IPiRow _ cod) = typeHasIoAction cod
+typeHasIoAction _ = False
 
 -- | 名字 → 内建声明的查询表（由 `allIntrinsics` 一次性建好，供 `findIntrinsic` 用）。
 intrinsicTbl : HashMap String Intrinsic
@@ -1341,44 +1341,44 @@ intrinsicTbl =
 ioPrimitiveAliasPairs : List (String, String)
 ioPrimitiveAliasPairs =
   [
-    ("Prelude.Internal.Io.ioPrint", "@vuna@host@print"),
+    ("Prelude.Internal.Io.ioPrint", "@vuna@io@print"),
     ("Prelude.Internal.Io.ioEprint", "@vuna@prim_eff_eprint"),
-    ("Prelude.Internal.Io.ioReadFile", "@vuna@host@readFile"),
-    ("Prelude.Internal.Io.ioReadFileRange", "@vuna@host@readFileRange"),
-    ("Prelude.Internal.Io.ioWriteFile", "@vuna@host@writeFile"),
-    ("Prelude.Internal.Io.ioWriteFileAtomic", "@vuna@host@writeFileAtomic"),
-    ("Prelude.Internal.Io.ioReadDir", "@vuna@host@readDir"),
-    ("Prelude.Internal.Io.ioIsDirectory", "@vuna@host@isDirectory"),
-    ("Prelude.Internal.Io.ioMakeDir", "@vuna@host@makeDir"),
-    ("Prelude.Internal.Io.ioRemoveFile", "@vuna@host@removeFile"),
-    ("Prelude.Internal.Io.ioFileExists", "@vuna@host@fileExists"),
-    ("Prelude.Internal.Io.ioFileMtime", "@vuna@host@fileMtime"),
-    ("Prelude.Internal.Io.ioFileSize", "@vuna@host@fileSize"),
-    ("Prelude.Internal.Io.ioRemoveTree", "@vuna@host@removeTree"),
-    ("Prelude.Internal.Io.ioRename", "@vuna@host@rename"),
-    ("Prelude.Internal.Io.ioSymlink", "@vuna@host@symlink"),
-    ("Prelude.Internal.Io.ioMakeDirExclusive", "@vuna@host@makeDirExclusive"),
-    ("Prelude.Internal.Io.ioIsTty", "@vuna@host@isTty"),
-    ("Prelude.Internal.Io.ioRunIn", "@vuna@host@runIn"),
+    ("Prelude.Internal.Io.ioReadFile", "@vuna@io@readFile"),
+    ("Prelude.Internal.Io.ioReadFileRange", "@vuna@io@readFileRange"),
+    ("Prelude.Internal.Io.ioWriteFile", "@vuna@io@writeFile"),
+    ("Prelude.Internal.Io.ioWriteFileAtomic", "@vuna@io@writeFileAtomic"),
+    ("Prelude.Internal.Io.ioReadDir", "@vuna@io@readDir"),
+    ("Prelude.Internal.Io.ioIsDirectory", "@vuna@io@isDirectory"),
+    ("Prelude.Internal.Io.ioMakeDir", "@vuna@io@makeDir"),
+    ("Prelude.Internal.Io.ioRemoveFile", "@vuna@io@removeFile"),
+    ("Prelude.Internal.Io.ioFileExists", "@vuna@io@fileExists"),
+    ("Prelude.Internal.Io.ioFileMtime", "@vuna@io@fileMtime"),
+    ("Prelude.Internal.Io.ioFileSize", "@vuna@io@fileSize"),
+    ("Prelude.Internal.Io.ioRemoveTree", "@vuna@io@removeTree"),
+    ("Prelude.Internal.Io.ioRename", "@vuna@io@rename"),
+    ("Prelude.Internal.Io.ioSymlink", "@vuna@io@symlink"),
+    ("Prelude.Internal.Io.ioMakeDirExclusive", "@vuna@io@makeDirExclusive"),
+    ("Prelude.Internal.Io.ioIsTty", "@vuna@io@isTty"),
+    ("Prelude.Internal.Io.ioRunIn", "@vuna@io@runIn"),
     ("Prelude.Internal.Io.ioExit", "@vuna@prim_eff_exit"),
-    ("Prelude.Internal.Io.ioExitProcessHost", "@vuna@prim_eff_exit_process_host"),
-    ("Prelude.Internal.Io.ioTimeUs", "effTimeUs_host"),
-    ("Prelude.Internal.Io.ioSleep", "@vuna@host@sleep"),
-    ("Prelude.Internal.Io.ioGetenv", "@vuna@host@getenv"),
-    ("Prelude.Internal.Io.ioGetcwd", "@vuna@host@getcwd"),
-    ("Prelude.Internal.Io.ioExecPath", "@vuna@host@execPath"),
-    ("Prelude.Internal.Io.ioRealPath", "@vuna@host@realPath"),
-    ("Prelude.Internal.Io.ioReadLine", "@vuna@host@readLine"),
-    ("Prelude.Internal.Io.ioReadBytes", "@vuna@host@readBytes"),
-    ("Prelude.Internal.Io.ioGetArgs", "@vuna@host@getArgs"),
-    ("Prelude.Internal.Io.ioSpawn", "@vuna@host@spawn"),
-    ("Prelude.Internal.Io.ioSpawnPiped", "@vuna@host@spawnPiped"),
-    ("Prelude.Internal.Io.ioSpawnPty", "@vuna@host@spawnPty"),
-    ("Prelude.Internal.Io.ioChildWrite", "@vuna@host@childWrite"),
-    ("Prelude.Internal.Io.ioChildRead", "@vuna@host@childRead"),
-    ("Prelude.Internal.Io.ioChildClose", "@vuna@host@childClose"),
-    ("Prelude.Internal.Io.ioChildResize", "@vuna@host@childResize"),
-    ("Prelude.Internal.Io.ioWait", "@vuna@host@wait")
+    ("Prelude.Internal.Io.ioExitProcess", "@vuna@prim_eff_exit_process"),
+    ("Prelude.Internal.Io.ioTimeUs", "@vuna@io@timeUs"),
+    ("Prelude.Internal.Io.ioSleep", "@vuna@io@sleep"),
+    ("Prelude.Internal.Io.ioGetenv", "@vuna@io@getenv"),
+    ("Prelude.Internal.Io.ioGetcwd", "@vuna@io@getcwd"),
+    ("Prelude.Internal.Io.ioExecPath", "@vuna@io@execPath"),
+    ("Prelude.Internal.Io.ioRealPath", "@vuna@io@realPath"),
+    ("Prelude.Internal.Io.ioReadLine", "@vuna@io@readLine"),
+    ("Prelude.Internal.Io.ioReadBytes", "@vuna@io@readBytes"),
+    ("Prelude.Internal.Io.ioGetArgs", "@vuna@io@getArgs"),
+    ("Prelude.Internal.Io.ioSpawn", "@vuna@io@spawn"),
+    ("Prelude.Internal.Io.ioSpawnPiped", "@vuna@io@spawnPiped"),
+    ("Prelude.Internal.Io.ioSpawnPty", "@vuna@io@spawnPty"),
+    ("Prelude.Internal.Io.ioChildWrite", "@vuna@io@childWrite"),
+    ("Prelude.Internal.Io.ioChildRead", "@vuna@io@childRead"),
+    ("Prelude.Internal.Io.ioChildClose", "@vuna@io@childClose"),
+    ("Prelude.Internal.Io.ioChildResize", "@vuna@io@childResize"),
+    ("Prelude.Internal.Io.ioWait", "@vuna@io@wait")
   ]
 
 ioPrimitiveAliasTbl : HashMap String String
@@ -1388,14 +1388,67 @@ ioPrimitiveAliasTbl =
 isIoPrimitiveAliasName : String -> Bool
 isIoPrimitiveAliasName name = HashMap.member name ioPrimitiveAliasTbl
 
+-- | 旧源码/旧线格式里的 io 原语名 → 新的规范名。过渡期兼容到下一次锚点。
+legacyIoIntrinsicAliasPairs : List (String, String)
+legacyIoIntrinsicAliasPairs =
+  [
+    ("@vuna@host@print", "@vuna@io@print"),
+    ("@vuna@host@readFile", "@vuna@io@readFile"),
+    ("@vuna@host@readFileRange", "@vuna@io@readFileRange"),
+    ("@vuna@host@writeFile", "@vuna@io@writeFile"),
+    ("@vuna@host@writeFileAtomic", "@vuna@io@writeFileAtomic"),
+    ("@vuna@host@readDir", "@vuna@io@readDir"),
+    ("@vuna@host@isDirectory", "@vuna@io@isDirectory"),
+    ("@vuna@host@makeDir", "@vuna@io@makeDir"),
+    ("@vuna@host@removeFile", "@vuna@io@removeFile"),
+    ("@vuna@host@fileExists", "@vuna@io@fileExists"),
+    ("@vuna@host@fileMtime", "@vuna@io@fileMtime"),
+    ("@vuna@host@fileSize", "@vuna@io@fileSize"),
+    ("@vuna@host@removeTree", "@vuna@io@removeTree"),
+    ("@vuna@host@rename", "@vuna@io@rename"),
+    ("@vuna@host@symlink", "@vuna@io@symlink"),
+    ("@vuna@host@makeDirExclusive", "@vuna@io@makeDirExclusive"),
+    ("@vuna@host@isTty", "@vuna@io@isTty"),
+    ("@vuna@host@runIn", "@vuna@io@runIn"),
+    ("@vuna@prim_eff_exit_process_host", "@vuna@prim_eff_exit_process"),
+    ("effTimeUs_host", "@vuna@io@timeUs"),
+    ("@vuna@host@sleep", "@vuna@io@sleep"),
+    ("@vuna@host@getenv", "@vuna@io@getenv"),
+    ("@vuna@host@getcwd", "@vuna@io@getcwd"),
+    ("@vuna@host@execPath", "@vuna@io@execPath"),
+    ("@vuna@host@realPath", "@vuna@io@realPath"),
+    ("@vuna@host@readLine", "@vuna@io@readLine"),
+    ("@vuna@host@readBytes", "@vuna@io@readBytes"),
+    ("@vuna@host@getArgs", "@vuna@io@getArgs"),
+    ("@vuna@host@spawn", "@vuna@io@spawn"),
+    ("@vuna@host@spawnPiped", "@vuna@io@spawnPiped"),
+    ("@vuna@host@spawnPty", "@vuna@io@spawnPty"),
+    ("@vuna@host@childWrite", "@vuna@io@childWrite"),
+    ("@vuna@host@childRead", "@vuna@io@childRead"),
+    ("@vuna@host@childClose", "@vuna@io@childClose"),
+    ("@vuna@host@childResize", "@vuna@io@childResize"),
+    ("@vuna@host@wait", "@vuna@io@wait")
+  ]
+
+legacyIoIntrinsicAliasTbl : HashMap String String
+legacyIoIntrinsicAliasTbl =
+  HashMap.insertAll (map (\p => (firstOf p, secondOf p)) legacyIoIntrinsicAliasPairs) (HashMap.fromList [])
+
+-- | 把旧 io 原语名归一成规范名；其它名字原样返回。
+export canonicalIntrinsicName : String -> String
+canonicalIntrinsicName name =
+  case HashMap.lookup name legacyIoIntrinsicAliasTbl of
+    Just n => n
+    Nothing => name
+
 -- | 按名字查内建声明（内部用 `HashMap` 表）；内部 `bi_*` 名也能查到。
 export findIntrinsic : String -> Maybe Intrinsic
 findIntrinsic name =
-  case HashMap.lookup name intrinsicTbl of
+  case HashMap.lookup (canonicalIntrinsicName name) intrinsicTbl of
     Just i => Just i
     Nothing =>
       case HashMap.lookup name ioPrimitiveAliasTbl of
-        Just hidden => HashMap.lookup hidden intrinsicTbl
+        Just hidden => HashMap.lookup (canonicalIntrinsicName hidden) intrinsicTbl
         Nothing => Nothing
 
 -- | 名字是否是**对用户源码可见**的内建（内部 `bi_*` 返回 `False`）。

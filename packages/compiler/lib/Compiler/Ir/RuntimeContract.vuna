@@ -11,7 +11,7 @@
 --   * native direct lowering pass（`Target.Native.DirectEffect`）：产生内部 lowering 协议符号（`RtM`）；
 --   * 后端：对符号实现「符号 → 目标文本/目标代码」，不得自己猜名字。
 --
--- 符号文本（`@vuna@host@…` / `@ir@…`）只在 `Ir.Sym` 里出现一次。能力按
+-- 符号文本（`@vuna@io@…` / `@ir@…`）只在 `Ir.Sym` 里出现一次。能力按
 -- `RuntimeSym.rtTargetSupportOf` 的闭合支持类查询；本模块只保留 List 桥接这类按构造子 /
 -- 文本登记的元数据。
 --
@@ -74,12 +74,12 @@ irRtBridgedNames =
     "arrayFromList",
     "@vuna@prim_marrFromList",
     "arrayToList",
-    "@vuna@host@readDir",
-    "@vuna@host@runIn",
-    "@vuna@host@getArgs",
-    "@vuna@host@spawn",
-    "@vuna@host@spawnPiped",
-    "@vuna@host@spawnPty"
+    "@vuna@io@readDir",
+    "@vuna@io@runIn",
+    "@vuna@io@getArgs",
+    "@vuna@io@spawn",
+    "@vuna@io@spawnPiped",
+    "@vuna@io@spawnPty"
   ]
 
 -- | 全部 target 名（能力查询的缺省值）。
