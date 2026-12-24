@@ -29,6 +29,11 @@ reverseOnto (x :: xs) acc = reverseOnto xs (x :: acc)
 export reverse : List a -> List a
 reverse xs = reverseOnto xs []
 
+-- | 对每个元素应用函数。
+export map : (a -> b) -> List a -> List b
+map f [] = []
+map f (x :: xs) = f x :: map f xs
+
 -- 度量是 Nat；内部用 Int 累加，末尾一次 `natFromInt`，避免逐元素 Nat 加法。
 -- | 列表长度（`Nat`，线性）。
 export length : List a -> Nat
@@ -38,11 +43,6 @@ length xs = natFromInt (lengthInt xs)
 lengthInt : List a -> Int
 lengthInt [] = 0
 lengthInt (x :: xs) = 1 + lengthInt xs
-
--- | 对每个元素应用函数。
-export map : (a -> b) -> List a -> List b
-map f [] = []
-map f (x :: xs) = f x :: map f xs
 
 -- | 保留满足谓词的元素。
 export filter : (a -> Bool) -> List a -> List a

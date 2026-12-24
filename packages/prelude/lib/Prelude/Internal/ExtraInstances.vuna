@@ -1,0 +1,148 @@
+-- | Bool / Ordering / Unit / Nat 的实例与常用转换。
+import Prelude.Internal.Fixity
+import Prelude.Internal.Prim
+import Prelude.Internal.Bool
+import Prelude.Internal.Nat
+import Prelude.Internal.Vec
+import Prelude.Internal.Data
+import Prelude.Internal.Class
+import Prelude.Internal.Monoid
+import Prelude.Internal.Hashable
+import Prelude.Internal.Maybe
+import Prelude.Internal.Convert
+
+instance Eq Bool where
+  (==) True True = True
+  (==) True False = False
+  (==) False True = False
+  (==) False False = True
+  (/=) a b = if a == b then False else True
+
+instance Ord Bool where
+  (<) False True = True
+  (<) _ _ = False
+  (<=) False _ = True
+  (<=) True x = x
+  (>) True False = True
+  (>) _ _ = False
+  (>=) True _ = True
+  (>=) False x = x
+
+instance Hashable Bool where
+  hash b = if b then 1 else 0
+
+instance Eq Ordering where
+  (==) LT LT = True
+  (==) EQ EQ = True
+  (==) GT GT = True
+  (==) _ _ = False
+  (/=) a b = if a == b then False else True
+
+instance Ord Ordering where
+  (<) a b =
+    case a of
+      LT =>
+        case b of
+          LT => False
+          EQ => True
+          GT => True
+      EQ =>
+        case b of
+          LT => False
+          EQ => False
+          GT => True
+      GT => False
+  (<=) a b = a < b || not (b < a)
+  (>) a b = b < a
+  (>=) a b = b <= a
+
+instance Hashable Ordering where
+  hash o =
+    case o of
+      LT => 0
+      EQ => 1
+      GT => 2
+
+instance Eq Unit where
+  (==) MkUnit MkUnit = True
+  (/=) MkUnit MkUnit = False
+
+instance Ord Unit where
+  (<) _ _ = False
+  (<=) _ _ = True
+  (>) _ _ = False
+  (>=) _ _ = True
+
+instance Hashable Unit where
+  hash MkUnit = 0
+
+instance Semigroup Unit where
+  mappend MkUnit MkUnit = MkUnit
+
+instance Monoid Unit where
+  mempty = MkUnit
+
+export fromIntClamp : Int -> Nat
+fromIntClamp = natFromInt
+
+export fromIntMaybe : Int -> Maybe Nat
+fromIntMaybe n = if n < 0 then Nothing else Just (fromIntClamp n)
+
+export pred : Nat -> Nat
+pred n = minus n 1
+
+export isZero : Nat -> Bool
+isZero n = toInt n == 0
+
+instance Eq Nat where
+  (==) x y = toInt x == toInt y
+  (/=) x y = toInt x /= toInt y
+
+instance Ord Nat where
+  (<) x y = toInt x < toInt y
+  (<=) x y = toInt x <= toInt y
+  (>) x y = toInt x > toInt y
+  (>=) x y = toInt x >= toInt y
+
+instance Num Nat where
+  (+) x y = x + y
+  (-) x y = x - y
+  (*) x y = x * y
+  (/) x y = x / y
+
+instance Hashable Nat where
+  hash n = toInt n
+
+instance Semigroup Nat where
+  mappend = plus
+
+instance Monoid Nat where
+  mempty = 0
+
+instance Convert Nat Int where
+  convert = toInt
+
+instance ConvertMaybe Int Nat where
+  convertMaybe = fromIntMaybe
+
+export finWeaken : {n : Nat} -> Fin n -> Fin (Succ n)
+finWeaken FZero = FZero
+finWeaken (FSucc j) = FSucc (finWeaken j)
+
+export finLast : (n : Nat) -> Fin (Succ n)
+finLast 0 = FZero
+finLast (Succ k) = FSucc (finLast k)
+
+export finFromNat : (n : Nat) -> Nat -> Maybe (Fin n)
+finFromNat 0 _ = Nothing
+finFromNat (Succ k) 0 = Just FZero
+finFromNat (Succ k) (Succ j) = fmap (\x => FSucc x) (finFromNat k j)
+
+export finFromInt : (n : Nat) -> Int -> Maybe (Fin n)
+finFromInt n i = if i < 0 then Nothing else finFromNat n (natFromInt i)
+
+instance Convert (Fin n) Nat where
+  convert = finToNat
+
+instance Convert (Fin n) Int where
+  convert j = natToInt (finToNat j)

@@ -1,0 +1,14 @@
+-- | Int 辅助常量与实例。
+import Prelude.Internal.Fixity
+import Prelude.Internal.Prim
+import Prelude.Internal.Class
+import Prelude.Internal.Hashable
+
+export maxInt : Int
+maxInt = bitShr (0 - 1) 1
+
+export minInt : Int
+minInt = 0 - maxInt - 1
+
+instance Hashable Int where
+  hash n = n

@@ -1,0 +1,4 @@
+-- | 可遍历容器 class。
+export class Traversable t f(..) where
+  -- | 对每个元素执行 applicative 计算并收集结果。
+  mapM : (a -> f b) -> t a -> f (t b)

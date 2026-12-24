@@ -1,0 +1,10 @@
+-- | 显式类型转换 class。
+import Prelude.Internal.Maybe
+
+export class Convert a b(..) where
+  -- | 把 `a` 转成 `b`。
+  convert : a -> b
+
+export class ConvertMaybe a b(..) where
+  -- | 尝试把 `a` 转成 `b`；不成立时返回 `Nothing`。
+  convertMaybe : a -> Maybe b
