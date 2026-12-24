@@ -1381,6 +1381,43 @@ loadNamedModuleSource mode ctx label name source preloaded =
 
 -- 单文件便捷入口（LSP formatting / fmt 探针）：不跨调用复用模块表。
 
+hiddenRuntimeSource : String
+hiddenRuntimeSource = "data Vuna__EffSig : Type 1 where\n  Vuna__MkSig : (f : Type -> Type) -> Vuna__EffSig\n\nVuna__sigFn : (f : Type -> Type) -> Vuna__EffSig\nVuna__sigFn f = Vuna__MkSig f\n\nVuna__sigOf : (0 sig : Vuna__EffSig) -> Type -> Type\nVuna__sigOf (Vuna__MkSig f) = f\n\nVuna__performEffect : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> (o : Vuna__sigOf sig i) ->{ | EffLabel (Vuna__sigOf sig) :: r} i\nVuna__performEffect key keyId sig o = prim_effectPerformId key keyId o\n\nVuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | EffLabel (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b\nVuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp\n"
+
+hiddenRuntimeDecls : Check (List Decl)
+hiddenRuntimeDecls =
+  let
+    name = "Prelude"
+  in case lexSource hiddenRuntimeSource of
+       ErrC e => ErrC e
+       OkC toks =>
+         case parseWith PmStrict name hiddenRuntimeSource toks of
+           ErrC e => ErrC e
+           OkC parsed => OkC (firstOf parsed).sourceFileDecls
+
+addHiddenRuntimeToPrelude : List Decl -> List Module -> List Module
+addHiddenRuntimeToPrelude hidden mods =
+  case mods of
+    [] => []
+    m :: rest =>
+      if moduleNameOf m == "Prelude" then
+        (Module
+          (moduleNameOf m)
+          (modulePackageOf m)
+          m.moduleImportsOf
+          m.moduleImplicitImportsOf
+          (append (moduleDeclsOf m) hidden)
+          m.moduleExportsOf
+          (moduleFixitiesOf m)
+          (moduleMacrosOf m)
+          (moduleReexportsOf m)
+          (moduleOpaqueOf m)
+          m.moduleExportIndexOf
+          m.moduleFixFactsOf
+          m.moduleHasInstances)
+          :: addHiddenRuntimeToPrelude hidden rest
+      else m :: addHiddenRuntimeToPrelude hidden rest
+
 -- | 解析结果：逐模块已解析（未 flatten）的声明、模块表，以及本次解析产生的
 -- warning（unused import）。warning 是显式字段：名字解析期不维护 used-set，
 -- 解析完成后按「实际引用的目标」判定。消费方（`Dt`）只从这一个值读精化状态。
@@ -1404,8 +1441,14 @@ resolveProjectWith release project = resolveProjectKeeping release [] project
 -- 名字解析本身没有内部的结构化子阶段，`vuna.resolve` 标记到这组跨度之间只剩
 -- `checkUniqueFixities` 与函数分派。
 export resolveProjectKeeping : Bool -> List String -> Project -> Check ResolvedProject
-resolveProjectKeeping release keep0 (Project decls imports implicit modules entryPkg entryFixes entryMacros entryName entryModule entryMain entryFacts) =
+resolveProjectKeeping release keep0 project =
+  Compiler.Common.Check.bind hiddenRuntimeDecls (\hidden =>
+    resolveProjectKeepingWith release keep0 hidden project)
+
+resolveProjectKeepingWith : Bool -> List String -> List Decl -> Project -> Check ResolvedProject
+resolveProjectKeepingWith release keep0 hidden (Project decls imports implicit modules0 entryPkg entryFixes entryMacros entryName entryModule entryMain entryFacts) =
   let
+    modules = addHiddenRuntimeToPrelude hidden modules0
     keep = keep0
     -- 唯一性的判据仍是整个加载闭包：同一运算符在程序里只能有一处声明。
     projectFixities = dedupeFixitiesOf modules entryFixes

@@ -240,10 +240,10 @@ senderDecls prefix effectName params op =
     ctor = ctorApp (effectCtorName name) argNames r
     key = canonicalName prefix family
     sigBody = EApp (applyParamsExpr (EVar family r) params r) [EVar handleSigBinderName r] r
-    sigExpr = EApp (EVar (reservedText (RsMacroRef "Base.Effect.Kernel.sigFn")) r) [ELam [(handleSigBinderName, spanEmpty)] sigBody r] r
+    sigExpr = EApp (EVar (reservedText (RsMacroRef "Prelude.Vuna__sigFn")) r) [ELam [(handleSigBinderName, spanEmpty)] sigBody r] r
     body =
       EApp
-        (EVar (reservedText (RsMacroRef "Base.Effect.Kernel.performEffect")) r)
+        (EVar (reservedText (RsMacroRef "Prelude.Vuna__performEffect")) r)
         [EStr key r, EApp (EVar dispatchIdIntrinsicName r) [EStr key r] r, sigExpr, ctor]
         r
   in [DSig name [] sigTy r, DFun name pats body r]
