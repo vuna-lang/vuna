@@ -8,10 +8,11 @@
   `[override.dependencies]` 可整套覆盖三个角色（不通过普通 `[dependencies]`，不允许混用）。
 - **发布极简**：发布只包含 `vuna` 与 vuna home，不产 `.s`；默认 app 是 pin 的上一版二进制。
 - **效应显式化**：`() ->{r} a` 是唯一动作类型，未处理效应是类型错误。`io` 是编译器内部
-  原语效应标记，普通源码不可命名且不能被 handler 消去，只在入口执行；`console` / `fs` /
-  `env` / `clock` / `process` / `stdin` / `tty` 是普通效应，入口自动安装编译器注入的内部
-  默认实现把剩余标准效应转成 `{io}`，用户 handler 可先拦截并产生纯结果。实例 tag /
-  `mask @tag` 已删除；本地可变状态是 `mut`，由编译器内部局部作用域 helper 在 `with*` 边界关闭。
+  原语效应标记，普通源码不可命名且不能被 handler 消去，只在入口执行；`console` / `clock` /
+  `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base。入口自动安装
+  编译器注入的内部默认实现把剩余标准效应转成 `{io}`，用户 handler 可先拦截并产生纯结果。
+  实例 tag / `mask @tag` 已删除；本地可变状态是 `mut`，由编译器内部局部作用域 helper 在
+  `with*` 边界关闭。
 - **行式记录**：`Struct` 是唯一积表示（字段按 label 规范排序，行擦除）；名义记录用 `record`
   字段语法包住 `Struct`，运行时即 `Struct` 值；闭形字段访问静态定位，开行投影由调用点计算
   offset 证据，不再有 `HasField`。
