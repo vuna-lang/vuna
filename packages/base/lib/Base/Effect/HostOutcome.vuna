@@ -1,5 +1,0 @@
--- BOOTSTRAP-TODO(0.1.0-alpha.35): 兼容 alpha.34 锚点的 HostResult/HostRead 契约路径；
--- 新锚点能解析 Prelude.Io 契约后删除本模块。
-
-import Prelude.Io
-export module Prelude.Io

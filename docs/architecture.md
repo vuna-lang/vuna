@@ -60,7 +60,7 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
 handler `handle` / `handler` 统一接受 `fun` / `val` / `ctl` / `final ctl`，声明 op kind 与
 子句 kind 交叉校验；效应续延是一次性的，native 只保留 direct lowering。实例 tag 与
 `mask @tag` 机制已删除。io 原语集中在 Base 的隐藏 `Base.Effect.Io` 层（声明在
-Prelude `io` 下，普通用户包不可见），声明参数统一带 `{io}`，返回隐藏结果类型
+Prelude `io` 下，普通用户包不可见），声明参数统一带 `{io}`，返回 `IoResult` / `IoRead`
 等结构化结果；只有标准效应的默认 handler 调用它们。用户面只有 `Base.Effect.*` 普通效应
 与 handler。native 运行时带单线程 fiber 调度器与 GC。
 零参效应箭头 `() ->{r} a` 与多参箭头共享 `TPi Unit` 表示，不再有独立 `Action` 数据壳；
