@@ -1,5 +1,6 @@
 -- | 库级通用效应的核心：效应行 `Row`、抽象动作 `() ->{ | r} a`，以及唯一的
 -- `performEffect` / `handleEffect` 库级原语。
+-- BOOTSTRAP-TODO(0.1.0-alpha.36): 新编译器的 handle / sender 降级已指向编译期注入的 Prelude 内部内核；本模块仅保留给 alpha.35 锚点检查旧源码，alpha.36 锚点后删除公开面。
 --
 -- 表示：行是 Type-1 数据，只存**效应标签**（`Type`），本身是擦除索引；行条目是
 -- `EffLabel f`（`f : Type -> Type`，以结果类型为索引），运行时按 key 找到已安装的

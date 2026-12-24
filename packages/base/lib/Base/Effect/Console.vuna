@@ -1,5 +1,6 @@
 -- | 控制台效应：行标签是 `console`，操作显式声明、可被用户 handler 拦截。
 -- 默认 handler `consoleDefault` 把 `console` 转成原语效应 `{io}`，由程序入口安装。
+-- BOOTSTRAP-TODO(0.1.0-alpha.36): 新编译器入口已安装内部运行时默认 handler；本公开默认实现保留给 alpha.35 锚点，alpha.36 锚点后删除。
 
 import Prelude
 import Prelude.Io

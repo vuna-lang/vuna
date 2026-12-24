@@ -1,5 +1,6 @@
 -- | 进程效应：行标签是 `process`，操作显式声明、可被用户 handler 拦截。
 -- 默认 handler `processDefault` 把 `process` 转成原语效应 `{io}`（失败通道 ProcessErrorOp 单独收口）。
+-- BOOTSTRAP-TODO(0.1.0-alpha.36): 新编译器入口与错误收口已使用内部运行时实现；本公开默认/错误收口实现保留给 alpha.35 锚点，alpha.36 锚点后删除。
 
 import Prelude
 import Prelude.Io
