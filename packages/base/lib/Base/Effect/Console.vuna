@@ -9,20 +9,26 @@ import Base.Effect.Kernel
 import Base.Effect.Io
 
 export effect console
-  ctl consolePrint : String -> Nat
-  ctl consoleEprint : String -> Int
+  ctl print : String -> Nat
+  ctl eprint : String -> Int
 
 -- | 默认 handler：把 `console` 操作实现为 Prelude 的 `io` 原语。
 export consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
 consoleDefault comp =
   handle comp {
-    ctl consolePrint s k ->
+    ctl print s k ->
       let
         r = ioPrint s
       in k (natFromInt r)
-    ctl consoleEprint s k ->
+    ctl eprint s k ->
       let
         r = ioEprint s
       in k r
   }
 
+
+export consolePrint : String ->{console} Nat
+consolePrint s = print s
+
+export consoleEprint : String ->{console} Int
+consoleEprint s = eprint s

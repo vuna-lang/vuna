@@ -8,20 +8,26 @@ import Base.Effect.Io
 import Base.Effect.Kernel
 
 export effect clock
-  ctl clockNow : Int
-  ctl clockSleepMicros : Int -> Int
+  ctl now : () -> Int
+  ctl sleepMicros : Int -> Int
 
 -- | 默认 handler：把 `clock` 操作实现为 `io` 原语。
 export clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
 clockDefault comp =
   handle comp {
-    ctl clockNow c ->
+    ctl now _ c ->
       let
         v = ioTimeUs
       in c v
-    ctl clockSleepMicros us c ->
+    ctl sleepMicros us c ->
       let
         v = ioSleep us
       in c v
   }
 
+
+export clockNow : () ->{clock} Int
+clockNow = now
+
+export clockSleepMicros : Int ->{clock} Int
+clockSleepMicros us = sleepMicros us

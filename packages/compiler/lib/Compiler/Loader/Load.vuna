@@ -1738,29 +1738,31 @@ ctlHead : String -> List String -> Int -> String
 ctlHead opName semanticNames arity =
   "ctl " ++ opName ++ " " ++ String.join " " (append (argPatsGo arity semanticNames) ["c"]) ++ " ->"
 
-effectRuntimeSource : List Module -> LangItem -> (List (String, Int) -> String) -> (String, String)
-effectRuntimeSource modules tagItem render =
+effectRuntimeSource : List Module -> LangItem -> String -> (List (String, Int) -> String) -> (String, String)
+effectRuntimeSource modules tagItem hostModule render =
   let
     tag = resolveItem modules tagItem
-    modName = prefixOfName tag
+    declMod = prefixOfName tag
     familyShort = effectFamilyName (lastSeg tag)
     ops =
-      case findModule modules modName of
-        Just m => familyOpsOfDecls familyShort (moduleDeclsOf m)
-        Nothing => []
-  in (modName, render ops)
+      if declMod == "" then []
+      else
+        case findModule modules declMod of
+          Just m => familyOpsOfDecls familyShort (moduleDeclsOf m)
+          Nothing => []
+  in (hostModule, render ops)
 
 hiddenRuntimeSourcesFor : List Module -> List (String, String)
 hiddenRuntimeSourcesFor modules =
   ("Prelude", hiddenRuntimeSource)
     :: [
-      effectRuntimeSource modules LiEffectConsoleTag hiddenConsoleSource,
-      effectRuntimeSource modules LiEffectClockTag hiddenClockSource,
-      effectRuntimeSource modules LiEffectEnvTag hiddenEnvSource,
-      effectRuntimeSource modules LiEffectStdinTag hiddenStdinSource,
-      effectRuntimeSource modules LiEffectTtyTag hiddenTtySource,
-      effectRuntimeSource modules LiEffectFsTag hiddenFsSource,
-      effectRuntimeSource modules LiEffectProcessTag hiddenProcessSource
+      effectRuntimeSource modules LiEffectConsoleTag "Base.Effect.Console" hiddenConsoleSource,
+      effectRuntimeSource modules LiEffectClockTag "Base.Effect.Clock" hiddenClockSource,
+      effectRuntimeSource modules LiEffectEnvTag "Base.Effect.Env" hiddenEnvSource,
+      effectRuntimeSource modules LiEffectStdinTag "Base.Effect.Stdin" hiddenStdinSource,
+      effectRuntimeSource modules LiEffectTtyTag "Base.Effect.Tty" hiddenTtySource,
+      effectRuntimeSource modules LiEffectFsTag "Base.Effect.Fs" hiddenFsSource,
+      effectRuntimeSource modules LiEffectProcessTag "Base.Effect.Process" hiddenProcessSource
     ]
 
 parseHiddenRuntime : String -> String -> Check (String, List Decl)
