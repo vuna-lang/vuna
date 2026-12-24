@@ -20,10 +20,16 @@ expandEffects prefix decls =
   Compiler.Common.Check.bind
     (expandEffectsGo prefix decls)
     (\expanded =>
-      if prefix == "Prelude.Io" && not (hasIoEffectDecl decls) then
-        OkC (append expanded [ioMarkerDecl "io" (detachedNodeRef spanEmpty)])
-      else
-        OkC expanded)
+      let
+        withIo =
+          if prefix == "Prelude.Io" && not (hasIoEffectDecl decls) then
+            append expanded [ioMarkerDecl "io" (detachedNodeRef spanEmpty)]
+          else expanded
+        withLabel =
+          if prefix == "Prelude" && not (hasDeclNamed "Vuna__row__label" decls) then
+            append withIo [hiddenRowLabelDecl (detachedNodeRef spanEmpty)]
+          else withIo
+      in OkC withLabel)
 
 hasIoEffectDecl : List Decl -> Bool
 hasIoEffectDecl [] = False
@@ -32,6 +38,29 @@ hasIoEffectDecl (d :: rest) =
     DEffect "io" params ops _ => length params == 0 && length ops == 0
     DFamily "io" _ _ _ _ _ _ _ _ => True
     _ => hasIoEffectDecl rest
+
+hasDeclNamed : String -> List Decl -> Bool
+hasDeclNamed name decls =
+  case decls of
+    [] => False
+    d :: rest =>
+      case d of
+        DFamily dname _ _ _ _ _ _ _ _ => dname == name || hasDeclNamed name rest
+        DEffect ename _ _ _ => ename == name || hasDeclNamed name rest
+        DAxiom n _ _ _ => n == name || hasDeclNamed name rest
+        DSig n _ _ _ => n == name || hasDeclNamed name rest
+        DFun n _ _ _ => n == name || hasDeclNamed name rest
+        DClass n _ _ _ _ => n == name || hasDeclNamed name rest
+        DInstance _ _ _ _ => hasDeclNamed name rest
+
+-- | 编译器内部行标签类型（源码移除 `EffLabel` 后由 Prelude 注入，不导出）。
+hiddenRowLabelDecl : NodeRef -> Decl
+hiddenRowLabelDecl ref =
+  let
+    r = detachedNodeRef (nodeRefSpan ref)
+    fnKind = mkArrow (EVar "Type" r) (EVar "Type" r) r
+    kind = mkArrow fnKind (EVar "Type" r) r
+  in DFamily "Vuna__row__label" [] kind (FamilyVariants DataPlain [] DataFull) [] False False Nothing r
 
 expandEffectsGo : String -> List Decl -> Check (List Decl)
 expandEffectsGo prefix [] = OkC []
