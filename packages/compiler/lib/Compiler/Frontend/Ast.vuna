@@ -566,21 +566,21 @@ capitalizeFirst s =
     c :: rest => if c >= 97 && c <= 122 then strPack ((c - 32) :: rest) else s
     [] => s
 
--- | `effect` 生成的 op 族名：效果名首字母大写后加 `Op`（`console` → `ConsoleOp`）。
+-- | 效应在类型 / 行中的内部身份族名（不对源码公开；公共效应名是它的类型别名）。
 export effectFamilyName : String -> String
-effectFamilyName name = capitalizeFirst name ++ "Op"
+effectFamilyName name = "Vuna__effect__" ++ name
 
--- | `effect` 生成的 per-op handler 记录类型名：`<族名>Handler`（`ConsoleOpHandler`）。
+-- | 编译器内部 handler 记录类型名（不对源码/导出表公开）。
 export effectHandlerName : String -> String
-effectHandlerName name = effectFamilyName name ++ "Handler"
+effectHandlerName name = "Vuna__handler__" ++ name
 
--- | per-op handler 记录字段名：`on<族短名><构造子短名>`（避免与构造子 / 顶层名冲突）。
+-- | 内部 handler 记录字段名：`on<效应名><内部构造子短名>`。
 export effectHandlerFieldName : String -> String -> String
 effectHandlerFieldName familyShort ctorShort = "on" ++ familyShort ++ ctorShort
 
--- | `effect` 操作生成的构造子名：操作名首字母大写（`print` → `Print`）。
+-- | 内部操作值构造子名（不对源码公开；handler 子句按小写操作名解析到它）。
 export effectCtorName : String -> String
-effectCtorName name = capitalizeFirst name
+effectCtorName name = "Vuna__op__" ++ name
 
 -- | 箭头效应行标记的载荷：`a ->{F, G} b` 的 codomain 写成
 -- `@vuna@arrow@row [row, b]`（`row` 与列表字面量同形；开行尾 `{F | e}` 的尾是尾变量而不是

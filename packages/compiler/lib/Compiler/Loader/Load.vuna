@@ -182,12 +182,9 @@ findOwnData name (d :: rest) =
         FamilyRecord _ => if dname == name then Just (dname, [dname]) else findOwnData name rest
     DClass tname _params _supers methods _sp =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
-    DEffect ename params ops _sp =>
-      -- BOOTSTRAP-TODO(0.1.0-alpha.36): 源码移除 `effect io` 后删除 io 导出表兼容。
-      if ename == "io" && length params == 0 && length ops == 0 then
-        if name == "io" then Just ("io", []) else findOwnData name rest
-      else if effectFamilyName ename == name then
-        Just (effectFamilyName ename, map (\op => effectCtorName (effOpName op)) ops)
+    DEffect ename _params ops _sp =>
+      if ename == name then
+        Just (ename, map effOpName ops)
       else
         findOwnData name rest
     DAxiom _ _ _ _ => findOwnData name rest
@@ -261,10 +258,7 @@ findOwnCtorNames name (d :: rest) =
       append
         (map (\m => (tname, classMethodName m)) (filter (\m => classMethodName m == name) methods))
         (findOwnCtorNames name rest)
-    DEffect ename _params ops _sp =>
-      append
-        (map (\op => (effectFamilyName ename, effectCtorName (effOpName op))) (filter (\op => effectCtorName (effOpName op) == name) ops))
-        (findOwnCtorNames name rest)
+    DEffect _ _ _ _ => findOwnCtorNames name rest
     DAxiom _ _ _ _ => findOwnCtorNames name rest
     DSig _ _ _ _ => findOwnCtorNames name rest
     DFun _ _ _ _ => findOwnCtorNames name rest
@@ -313,27 +307,19 @@ ownTypeEntries all prefix (d :: rest) name =
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map classMethodName methods)))
       else
         ownTypeEntries all prefix rest name
-    DEffect ename params ops _sp =>
-      -- BOOTSTRAP-TODO(0.1.0-alpha.36): 同上，io 标记不再走 effect 导出表。
-      if ename == "io" && length params == 0 && length ops == 0 then
-        if name == "io" then
-          Just [ExportEntry { kind = "type", public = "io", target = mangle prefix "io", parent = "" }]
-        else
-          ownTypeEntries all prefix rest name
-      else if effectFamilyName ename == name then
+    DEffect ename _params ops _sp =>
+      if ename == name then
         let
           family = effectFamilyName ename
-          handlerName = effectHandlerName ename
+          aliasTarget = mangle prefix ename
         in Just
-             ((::)
-               (ExportEntry { kind = "type", public = family, target = mangle prefix family, parent = "" })
+             (append
+               [ExportEntry { kind = "type", public = ename, target = aliasTarget, parent = "" }]
                (append
-                 (ownDataCtorEntries prefix family (map (\op => effectCtorName (effOpName op)) ops))
+                 (if ename == "io" then [] else [ExportEntry { kind = "val", public = ename, target = aliasTarget, parent = "" }])
                  (append
-                   (ownEffectSenderEntries prefix family ops)
-                   ((::)
-                     (ExportEntry { kind = "type", public = handlerName, target = mangle prefix handlerName, parent = "" })
-                     (ownCtorEntries prefix handlerName [handlerName])))))
+                   (ownEffectOpEntries prefix family ops)
+                   (ownEffectSenderEntries prefix family ops))))
       else
         ownTypeEntries all prefix rest name
     DAxiom _ _ _ _ => ownTypeEntries all prefix rest name
@@ -348,11 +334,25 @@ ownSelectorEntries prefix all dname =
     (\f => ExportEntry { kind = "val", public = f, target = mangle prefix f, parent = mangle prefix dname })
     (selectedFieldNames all dname)
 
--- | `effect` 生成的 sender 作为 op 族接口的一部分导出（与 record 选择器同形：`kind = "val"`）。
+-- | `effect` 生成的 sender 作为效应接口的一部分导出（与 record 选择器同形：`kind = "val"`）。
 ownEffectSenderEntries : String -> String -> List EffOp -> List ExportEntry
 ownEffectSenderEntries prefix family ops =
   map
     (\op => ExportEntry { kind = "val", public = effOpName op, target = mangle prefix (effOpName op), parent = mangle prefix family })
+    ops
+
+-- | handler 子句用的小写操作名导出为内部操作契约（`kind = "op"`），target 指向编译器内部
+-- 操作构造子；它不进入值命名空间，用户不能把它当普通值使用。
+ownEffectOpEntries : String -> String -> List EffOp -> List ExportEntry
+ownEffectOpEntries prefix family ops =
+  map
+    (\op =>
+      ExportEntry
+        { kind = "op"
+        , public = effOpName op
+        , target = ctorCanonical prefix family (effectCtorName (effOpName op))
+        , parent = mangle prefix family
+        })
     ops
 
 -- 从某模块的导出表里取某数据类型的构造器条目：重导出 `T(..)` 时只重新公开
@@ -360,7 +360,7 @@ ownEffectSenderEntries prefix family ops =
 ctorEntriesOfType : String -> List ExportEntry -> List ExportEntry
 ctorEntriesOfType typeTarget [] = []
 ctorEntriesOfType typeTarget (e :: rest) =
-  if (e.kind == "ctor" || e.kind == "val") && e.parent == typeTarget then
+  if (e.kind == "ctor" || e.kind == "op" || e.kind == "val") && e.parent == typeTarget then
     (::) e (ctorEntriesOfType typeTarget rest)
   else
     ctorEntriesOfType typeTarget rest
@@ -461,21 +461,11 @@ ownCtorEntriesNamed prefix name (d :: rest) =
       append
         (ownCtorEntries prefix tname $ map classMethodName $ filter (\m => classMethodName m == name) methods)
         (ownCtorEntriesNamed prefix name rest)
-    DEffect ename _params ops _sp =>
-      append
-        (ownEffectCtorEntriesNamed prefix (effectFamilyName ename) name ops)
-        (ownCtorEntriesNamed prefix name rest)
+    DEffect _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DAxiom _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
-
--- | `effect` 生成构造子的导出条目：target 与 data 构造子同规则（`Module.Family.Ctor`）。
-ownEffectCtorEntriesNamed : String -> String -> String -> List EffOp -> List ExportEntry
-ownEffectCtorEntriesNamed prefix family name ops =
-  map
-    (\op => ExportEntry { kind = "ctor", public = effectCtorName (effOpName op), target = ctorCanonical prefix family (effectCtorName (effOpName op)), parent = mangle prefix family })
-    (filter (\op => effectCtorName (effOpName op) == name) ops)
 
 -- 裸类型导出（`export R`）也要带上 R 生成的选择器：record 类型导出即导出它的字段接口。
 -- 非 record / 非本模块类型时 `ownSelectorEntries` 为空。
@@ -621,7 +611,7 @@ namespaceEntry path target =
 filterExportMembers : List String -> List ExportEntry -> List ExportEntry
 filterExportMembers members [] = []
 filterExportMembers members (e :: rest) =
-  if e.kind == "ctor" && not (memName e.public members) then
+  if (e.kind == "ctor" || e.kind == "op") && not (memName e.public members) then
     filterExportMembers members rest
   else
     (::) e (filterExportMembers members rest)
@@ -755,28 +745,9 @@ effectAliasEntriesGo prefix entries (p :: rest) =
       else []
   in append head (effectAliasEntriesGo prefix entries rest)
 
+-- 效应类型族现在直接使用效应名，不再生成 `<Effect>Op` 别名定义。
 effectAliasPairs : List Decl -> List (String, String)
-effectAliasPairs [] = []
-effectAliasPairs (d :: rest) =
-  case d of
-    DEffect ename params ops _ =>
-      -- BOOTSTRAP-TODO(0.1.0-alpha.36): 同上，io 标记不生成效应别名导出。
-      if ename == "io" && length params == 0 && length ops == 0 then
-        effectAliasPairs rest
-      else if effectAliasCollides ename ops then
-        effectAliasPairs rest
-      else
-        append [(ename, effectFamilyName ename)] (effectAliasPairs rest)
-    DFun n pats body _ =>
-      case aliasFamilyHead body of
-        Just fam => if endsWith "Op" fam then append [(n, fam)] (effectAliasPairs rest) else effectAliasPairs rest
-        Nothing => effectAliasPairs rest
-    _ => effectAliasPairs rest
-
-aliasFamilyHead : Expr -> Maybe String
-aliasFamilyHead (EVar n _) = Just n
-aliasFamilyHead (EApp f _ _) = aliasFamilyHead f
-aliasFamilyHead _ = Nothing
+effectAliasPairs _ = []
 
 notEmpty : List a -> Bool
 notEmpty [] = False

@@ -1128,18 +1128,15 @@ parseClassExport st ds =
           )
     )
 
--- | `export effect <name>`：导出展开后的 op 族（类型 + 构造子 + sender）。导出的类型名是
--- `effect console` 生成的 `ConsoleOp`；io 是内部无 Op 族标记，直接导出 `io`。
+-- | `export effect <name>`：导出效应类型（效应名本身）、小写操作子句与 sender；不导出
+-- 内部构造子或 handler 记录。
 parseEffectExport : PState -> DeclStart -> Check (ParsedDecl, PState)
 parseEffectExport st ds =
   Compiler.Common.Check.step (parseEffect st ds) (
       \decl, st1 =>
         case decl of
           DEffect name _params _ops _r =>
-            -- BOOTSTRAP-TODO(0.1.0-alpha.36): 源码移除 `export effect io` 后删除 io 导出名特判。
-            let
-              exportedName = if name == "io" then "io" else effectFamilyName name
-            in OkC (ParsedDecl Nothing (Just decl) (Just $ ESType exportedName EMAll $ declSpan decl) Nothing Nothing, st1)
+            OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name EMAll $ declSpan decl) Nothing Nothing, st1)
           _ => icInternal "parseEffectExport: not an effect"
     )
 
@@ -3504,8 +3501,8 @@ parseWithClauseBody fuel st nid =
         else ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
       _ => ps1 st (ExpectedToken "fun, ctl or final ctl") "fun, ctl or final ctl"
 
--- | 子句头模式：操作名必须写小写（`ctl consolePrint s k ->`），解析时映射到
--- effect 生成的构造子名（首段大写）；旧的构造子名写法不再接受。
+-- | 子句头模式：操作名必须写小写（`ctl consolePrint s k ->`），保留操作名交给解析器
+-- 按 effect 导出的小写操作契约解析，不再依赖大写构造子名。
 startsLowerClauseName : String -> Bool
 startsLowerClauseName name =
   if strLength name == 0 then
@@ -3514,20 +3511,6 @@ startsLowerClauseName name =
     let
       c = strAt name 0
     in c >= 97 && c <= 122
-
-capitalizeClauseCtor : String -> String
-capitalizeClauseCtor name =
-  let
-    n = strLength name
-    at = lastDotAt name 0 n (0 - 1)
-  in if at < 0 then
-       capitalizeFirst name
-     else
-       strSubstring 0 (at + 1) name ++ capitalizeFirst (strSubstring (at + 1) (n - (at + 1)) name)
-
-lastDotAt : String -> Int -> Int -> Int -> Int
-lastDotAt name i n found =
-  if i >= n then found else lastDotAt name (i + 1) n (if strAt name i == 46 then i else found)
 
 parseClausePattern : Int -> PState -> Check (Pat, PState)
 parseClausePattern fuel st =
@@ -3541,7 +3524,7 @@ parseClausePattern fuel st =
               \name, st1 =>
                 Compiler.Common.Check.step (parsePatternAtoms (fuel - 1) st1) (
                     \args, st2 =>
-                      OkC (PCon (capitalizeClauseCtor name) args (detachedNodeRef (spanOf st st2)), st2)
+                      OkC (PCon name args (detachedNodeRef (spanOf st st2)), st2)
                   )
             )
         else ps0 st HandleClauseNeedsCtor

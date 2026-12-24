@@ -7,7 +7,7 @@ effect appConsole
   ctl log : String -> Nat
 
 effect tick
-  fun tick : Int -> Int
+  fun tock : Int -> Int
 
 loop : Nat ->{appConsole} Int
 loop 0 = pure 0
@@ -24,10 +24,10 @@ main =
           handle (loop (natFromInt 5000)) {
             ctl log s k ->
               let
-                _ = tick 1
+                _ = tock 1
               in k (natFromInt 0)
           }
         ) {
-        fun tick n -> n
+        fun tock n -> n
       }
     )

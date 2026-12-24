@@ -142,7 +142,7 @@ ctorCandsOf (d :: rest) =
   case d of
     DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
       case form of
-        FamilyVariants _ ctors _ => append (map (\c => (ctorName c, "${dname}.${ctorName c}")) ctors) (ctorCandsOf rest)
+        FamilyVariants _ ctors _ => append (concatMap (ctorCandFor dname) ctors) (ctorCandsOf rest)
         FamilyRecord _ => (dname, dname) :: ctorCandsOf rest
     DAxiom _ _ _ _ => ctorCandsOf rest
     DSig _ _ _ _ => ctorCandsOf rest
@@ -151,8 +151,22 @@ ctorCandsOf (d :: rest) =
     DInstance _ _ _ _ => ctorCandsOf rest
     DEffect ename _params ops _sp =>
       append
-        (map (\op => (effectCtorName (effOpName op), "${effectFamilyName ename}.${effectCtorName (effOpName op)}")) ops)
+        (append
+          (map (\op => (effOpName op, "${effectFamilyName ename}.${effectCtorName (effOpName op)}")) ops)
+          (map (\op => (effectCtorName (effOpName op), "${effectFamilyName ename}.${effectCtorName (effOpName op)}")) ops))
         (ctorCandsOf rest)
+
+-- | 构造子候选及其内部操作别名：`Vuna__op__foo` 额外提供小写 `foo` 供 handler 子句解析。
+ctorCandFor : String -> Ctor -> List (String, String)
+ctorCandFor dname c =
+  let
+    cname = ctorName c
+    rel = "${dname}.${cname}"
+  in (cname, rel)
+    :: (if startsWith "Vuna__op__" cname then
+          [(strSubstring 10 (strLength cname - 10) cname, rel)]
+        else
+          [])
 
 -- | 解析期命名空间（`release` 决定 assert/todo 拒绝检查是否生效；
 -- `modules` 用来建「模块名 → 模块」表，解析每个引用时不再线性扫模块表；

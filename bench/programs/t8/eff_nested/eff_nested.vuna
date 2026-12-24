@@ -4,23 +4,23 @@ import Base.Effect.Kernel
 import Base.Data.Nat as Nat
 
 effect p
-  fun p : Int -> Int
+  fun ping : Int -> Int
 
-layer : Nat ->{POp} Int
+layer : Nat ->{p} Int
 layer 0 = pure 0
 layer (Succ m) =
   handle (\_ =>
     let
       x = layer m
-    in p x
+    in ping x
   ) {
-    fun p x -> x + 1
+    fun ping x -> x + 1
   }
 
 main : Int
 main =
   runMain (
       handle (layer (natFromInt 2000)) {
-        fun p n -> n
+        fun ping n -> n
       }
     )
