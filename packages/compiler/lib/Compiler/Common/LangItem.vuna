@@ -197,16 +197,16 @@ contractSpec LiEffectIoAlias = ContractSpec "" "" "Prelude.Io.io" CkFixed
 -- 标准效应默认实现由编译器注入到各 Base.Effect.* 模块（Vuna__* 内部名，不导出）；
 -- 旧公开 *Default 导出仅保留给 alpha.35 锚点检查，alpha.36 锚点后删除。
 contractSpec LiEffectConsoleTag = ContractSpec "Prelude" "" "console" CkType
-contractSpec LiEffectConsoleDefault = ContractSpec "" "" "Base.Effect.Console.Vuna__consoleDefault" CkFixed
+contractSpec LiEffectConsoleDefault = ContractSpec "" "" "Prelude.Vuna__consoleDefault" CkFixed
 contractSpec LiEffectConsoleAlias = ContractSpec "Prelude" "" "console" CkType
 contractSpec LiEffectFsTag = ContractSpec "Prelude" "" "fs" CkType
-contractSpec LiEffectFsDefault = ContractSpec "" "" "Base.Effect.Fs.Vuna__fsDefault" CkFixed
+contractSpec LiEffectFsDefault = ContractSpec "" "" "Prelude.Vuna__fsDefault" CkFixed
 contractSpec LiEffectFsAlias = ContractSpec "Prelude" "" "fs" CkType
 contractSpec LiEffectClockTag = ContractSpec "Prelude" "" "clock" CkType
-contractSpec LiEffectClockDefault = ContractSpec "" "" "Base.Effect.Clock.Vuna__clockDefault" CkFixed
+contractSpec LiEffectClockDefault = ContractSpec "" "" "Prelude.Vuna__clockDefault" CkFixed
 contractSpec LiEffectClockAlias = ContractSpec "Prelude" "" "clock" CkType
 contractSpec LiEffectEnvTag = ContractSpec "Prelude" "" "env" CkType
-contractSpec LiEffectEnvDefault = ContractSpec "" "" "Base.Effect.Env.Vuna__envDefault" CkFixed
+contractSpec LiEffectEnvDefault = ContractSpec "" "" "Prelude.Vuna__envDefault" CkFixed
 contractSpec LiEffectEnvAlias = ContractSpec "Prelude" "" "env" CkType
 contractSpec LiEffectProcessTag = ContractSpec "Base.Effect.Process" "" "process" CkType
 contractSpec LiEffectProcessDefault = ContractSpec "" "" "Base.Effect.Process.Vuna__processDefault" CkFixed
@@ -219,18 +219,6 @@ contractSpec LiEffectTtyDefault = ContractSpec "" "" "Base.Effect.Tty.Vuna__ttyD
 contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
 contractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "IoResult" CkType
 contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
-
--- | 迁移期旧锚点源码的 Base 路径回退（alpha.37 后删除）。
-export legacyContractSpec : LangItem -> Maybe ContractSpec
-legacyContractSpec LiEffectConsoleTag = Just (ContractSpec "Base.Effect.Console" "" "console" CkType)
-legacyContractSpec LiEffectConsoleAlias = Just (ContractSpec "Base.Effect.Console" "" "console" CkType)
-legacyContractSpec LiEffectFsTag = Just (ContractSpec "Base.Effect.Fs" "" "fs" CkType)
-legacyContractSpec LiEffectFsAlias = Just (ContractSpec "Base.Effect.Fs" "" "fs" CkType)
-legacyContractSpec LiEffectClockTag = Just (ContractSpec "Base.Effect.Clock" "" "clock" CkType)
-legacyContractSpec LiEffectClockAlias = Just (ContractSpec "Base.Effect.Clock" "" "clock" CkType)
-legacyContractSpec LiEffectEnvTag = Just (ContractSpec "Base.Effect.Env" "" "env" CkType)
-legacyContractSpec LiEffectEnvAlias = Just (ContractSpec "Base.Effect.Env" "" "env" CkType)
-legacyContractSpec _ = Nothing
 
 -- | 源码面移除 `EffLabel` 后，编译器内部行标签的固定身份（由 Loader 注入到 Prelude）。
 export fallbackContractSpec : LangItem -> Maybe ContractSpec

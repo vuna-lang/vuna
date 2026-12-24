@@ -776,7 +776,12 @@ implicitImports _roots _importerPkg currentName imports =
   let
     names = importModuleNames imports
   in pure
-    (OkC (if currentName == "Prelude" || isPreludeInternalModule currentName || memName "Prelude" names then [] else [Import "Prelude" False Nothing noNodeRef]))
+    (OkC (if currentName == "Prelude" then
+            [Import "Prelude.Io" False Nothing noNodeRef]
+          else if currentName == "Prelude.Io" || isPreludeInternalModule currentName || memName "Prelude" names then
+            []
+          else
+            [Import "Prelude" False Nothing noNodeRef]))
 
 -- 导入点位置：自动注入的 Prelude 的合成 Import 没有真实 span（file = ""），此时不给位置。
 -- 载入完成后跑一次层约束检查（`[layers]`）；未声明层的项目是零开销的空检查。
@@ -1399,6 +1404,9 @@ Vuna__performEffect key keyId sig o = prim_effectPerformId key keyId o
 
 Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
 Vuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
+
+runMain : {r : Row} -> {a : Type} -> ( () ->{ | r} a ) -> a
+runMain f = f ()
 """
 
 hiddenConsoleSource : List (String, Int) -> String
@@ -1540,22 +1548,91 @@ hiddenFsSource ops =
     op12 = opNameAt ops 12 "rename"
     op13 = opNameAt ops 13 "symlink"
     op14 = opNameAt ops 14 "makeDirExclusive"
-    c0 = ctlHead op0 ["p"] (opArityAt ops 0 1) ++ "\n      let\n        r = Vuna__rtIoReadFile p\n      in case fsIoStep \"readFile \${p}\" r of\n          FsIoStepOk v => c v\n          FsIoStepFail e => Vuna__fsFatal e"
-    c1 = ctlHead op1 ["p", "off", "len"] (opArityAt ops 1 3) ++ "\n      let\n        r = Vuna__rtIoReadFileRange p off len\n      in case fsIoStep \"readFileRange \${p}\" r of\n          FsIoStepOk v => c v\n          FsIoStepFail e => Vuna__fsFatal e"
-    c2 = ctlHead op2 ["p", "s"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoWriteFile p s\n      in case fsIoStep \"writeFile \${p}\" r of\n          FsIoStepOk _ => c (natFromInt (strLength s))\n          FsIoStepFail e => Vuna__fsFatal e"
-    c3 = ctlHead op3 ["p", "s"] (opArityAt ops 3 2) ++ "\n      let\n        r = Vuna__rtIoWriteFileAtomic p s\n      in case fsIoStep \"writeFileAtomic \${p}\" r of\n          FsIoStepOk _ => c (strLength s)\n          FsIoStepFail e => Vuna__fsFatal e"
-    c4 = ctlHead op4 ["p"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoReadDir p\n      in case fsIoStep \"readDir \${p}\" r of\n          FsIoStepOk xs => c (sortEntries xs)\n          FsIoStepFail e => Vuna__fsFatal e"
-    c5 = ctlHead op5 ["p"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoIsDirectory p\n      in case fsIoStep \"isDirectory \${p}\" r of\n          FsIoStepOk b => c b\n          FsIoStepFail e => Vuna__fsFatal e"
-    c6 = ctlHead op6 ["p"] (opArityAt ops 6 1) ++ "\n      let\n        r = Vuna__rtIoMakeDir p\n      in case fsIoStep \"makeDir \${p}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
-    c7 = ctlHead op7 ["p"] (opArityAt ops 7 1) ++ "\n      let\n        r = Vuna__rtIoRemoveFile p\n      in case fsIoStep \"removeFile \${p}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
+    c0 = ctlHead op0 ["p"] (opArityAt ops 0 1) ++ "\n      let\n        r = Vuna__rtIoReadFile p\n      in case Vuna__fsIoStep \"readFile \${p}\" r of\n          Vuna__FsIoStepOk v => c v\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c1 = ctlHead op1 ["p", "off", "len"] (opArityAt ops 1 3) ++ "\n      let\n        r = Vuna__rtIoReadFileRange p off len\n      in case Vuna__fsIoStep \"readFileRange \${p}\" r of\n          Vuna__FsIoStepOk v => c v\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c2 = ctlHead op2 ["p", "s"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoWriteFile p s\n      in case Vuna__fsIoStep \"writeFile \${p}\" r of\n          Vuna__FsIoStepOk _ => c (natFromInt (strLength s))\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c3 = ctlHead op3 ["p", "s"] (opArityAt ops 3 2) ++ "\n      let\n        r = Vuna__rtIoWriteFileAtomic p s\n      in case Vuna__fsIoStep \"writeFileAtomic \${p}\" r of\n          Vuna__FsIoStepOk _ => c (strLength s)\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c4 = ctlHead op4 ["p"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoReadDir p\n      in case Vuna__fsIoStep \"readDir \${p}\" r of\n          Vuna__FsIoStepOk xs => c (Vuna__sortEntries (Vuna__filterEntries xs))\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c5 = ctlHead op5 ["p"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoIsDirectory p\n      in case Vuna__fsIoStep \"isDirectory \${p}\" r of\n          Vuna__FsIoStepOk b => c b\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c6 = ctlHead op6 ["p"] (opArityAt ops 6 1) ++ "\n      let\n        r = Vuna__rtIoMakeDir p\n      in case Vuna__fsIoStep \"makeDir \${p}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c7 = ctlHead op7 ["p"] (opArityAt ops 7 1) ++ "\n      let\n        r = Vuna__rtIoRemoveFile p\n      in case Vuna__fsIoStep \"removeFile \${p}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
     c8 = ctlHead op8 ["p"] (opArityAt ops 8 1) ++ "\n      let\n        r = Vuna__rtIoFileExists p\n      in c r"
-    c9 = ctlHead op9 ["p"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoFileMtime p\n      in c (fsIoMaybe r)"
-    c10 = ctlHead op10 ["p"] (opArityAt ops 10 1) ++ "\n      let\n        r = Vuna__rtIoFileSize p\n      in c (fmap natFromInt (fsIoMaybe r))"
-    c11 = ctlHead op11 ["p"] (opArityAt ops 11 1) ++ "\n      let\n        r = Vuna__rtIoRemoveTree p\n      in case fsIoStep \"removeTree \${p}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
-    c12 = ctlHead op12 ["src", "dst"] (opArityAt ops 12 2) ++ "\n      let\n        r = Vuna__rtIoRename src dst\n      in case fsIoStep \"rename \${src} -> \${dst}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
-    c13 = ctlHead op13 ["target", "link"] (opArityAt ops 13 2) ++ "\n      let\n        r = Vuna__rtIoSymlink target link\n      in case fsIoStep \"symlink \${target} -> \${link}\" r of\n          FsIoStepOk _ => c 0\n          FsIoStepFail e => Vuna__fsFatal e"
-    c14 = ctlHead op14 ["p"] (opArityAt ops 14 1) ++ "\n      let\n        r = Vuna__rtIoMakeDirExclusive p\n      in case r of\n          IoOk _ => c True\n          IoExists => c False\n          IoMissing => Vuna__fsFatal (FsMissing \"makeDirExclusive \${p}\")\n          IoDenied => Vuna__fsFatal (FsDenied \"makeDirExclusive \${p}\")\n          IoNoSpace => Vuna__fsFatal (FsNoSpace \"makeDirExclusive \${p}\")\n          IoNotDir => Vuna__fsFatal (FsNotDir \"makeDirExclusive \${p}\")\n          IoIsDir => Vuna__fsFatal (FsIsDir \"makeDirExclusive \${p}\")\n          IoTooMany => Vuna__fsFatal (FsIo \"makeDirExclusive \${p}\")\n          IoFault => Vuna__fsFatal (FsIo \"makeDirExclusive \${p}\")"
+    c9 = ctlHead op9 ["p"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoFileMtime p\n      in c (Vuna__fsIoMaybe r)"
+    c10 = ctlHead op10 ["p"] (opArityAt ops 10 1) ++ "\n      let\n        r = Vuna__rtIoFileSize p\n      in c (Vuna__mapNatMaybe (Vuna__fsIoMaybe r))"
+    c11 = ctlHead op11 ["p"] (opArityAt ops 11 1) ++ "\n      let\n        r = Vuna__rtIoRemoveTree p\n      in case Vuna__fsIoStep \"removeTree \${p}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c12 = ctlHead op12 ["src", "dst"] (opArityAt ops 12 2) ++ "\n      let\n        r = Vuna__rtIoRename src dst\n      in case Vuna__fsIoStep \"rename \${src} -> \${dst}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c13 = ctlHead op13 ["target", "link"] (opArityAt ops 13 2) ++ "\n      let\n        r = Vuna__rtIoSymlink target link\n      in case Vuna__fsIoStep \"symlink \${target} -> \${link}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c14 = ctlHead op14 ["p"] (opArityAt ops 14 1) ++ "\n      let\n        r = Vuna__rtIoMakeDirExclusive p\n      in case r of\n          IoOk _ => c True\n          IoExists => c False\n          IoMissing => Vuna__fsFatal (Vuna__FsMissing \"makeDirExclusive \${p}\")\n          IoDenied => Vuna__fsFatal (Vuna__FsDenied \"makeDirExclusive \${p}\")\n          IoNoSpace => Vuna__fsFatal (Vuna__FsNoSpace \"makeDirExclusive \${p}\")\n          IoNotDir => Vuna__fsFatal (Vuna__FsNotDir \"makeDirExclusive \${p}\")\n          IoIsDir => Vuna__fsFatal (Vuna__FsIsDir \"makeDirExclusive \${p}\")\n          IoTooMany => Vuna__fsFatal (Vuna__FsIo \"makeDirExclusive \${p}\")\n          IoFault => Vuna__fsFatal (Vuna__FsIo \"makeDirExclusive \${p}\")"
   in """
+data Vuna__FsError : Type where
+  Vuna__FsMissing : String -> Vuna__FsError
+  Vuna__FsDenied : String -> Vuna__FsError
+  Vuna__FsNoSpace : String -> Vuna__FsError
+  Vuna__FsNotDir : String -> Vuna__FsError
+  Vuna__FsIsDir : String -> Vuna__FsError
+  Vuna__FsExists : String -> Vuna__FsError
+  Vuna__FsIo : String -> Vuna__FsError
+
+Vuna__fsErrorText : Vuna__FsError -> String
+Vuna__fsErrorText (Vuna__FsMissing p) = "fs: \${p}: no such file or directory"
+Vuna__fsErrorText (Vuna__FsDenied p) = "fs: \${p}: permission denied"
+Vuna__fsErrorText (Vuna__FsNoSpace p) = "fs: \${p}: no space left on device"
+Vuna__fsErrorText (Vuna__FsNotDir p) = "fs: \${p}: not a directory"
+Vuna__fsErrorText (Vuna__FsIsDir p) = "fs: \${p}: is a directory"
+Vuna__fsErrorText (Vuna__FsExists p) = "fs: \${p}: already exists"
+Vuna__fsErrorText (Vuna__FsIo p) = "fs: \${p}: I/O error"
+
+data Vuna__FsIoStep a : Type where
+  Vuna__FsIoStepOk : a -> Vuna__FsIoStep a
+  Vuna__FsIoStepFail : Vuna__FsError -> Vuna__FsIoStep a
+
+Vuna__fsIoStep : String -> IoResult a -> Vuna__FsIoStep a
+Vuna__fsIoStep path r =
+  case r of
+    IoOk v => Vuna__FsIoStepOk v
+    IoMissing => Vuna__FsIoStepFail (Vuna__FsMissing path)
+    IoDenied => Vuna__FsIoStepFail (Vuna__FsDenied path)
+    IoNoSpace => Vuna__FsIoStepFail (Vuna__FsNoSpace path)
+    IoNotDir => Vuna__FsIoStepFail (Vuna__FsNotDir path)
+    IoIsDir => Vuna__FsIoStepFail (Vuna__FsIsDir path)
+    IoExists => Vuna__FsIoStepFail (Vuna__FsExists path)
+    IoTooMany => Vuna__FsIoStepFail (Vuna__FsIo path)
+    IoFault => Vuna__FsIoStepFail (Vuna__FsIo path)
+
+Vuna__fsIoMaybe : IoResult a -> Maybe a
+Vuna__fsIoMaybe r =
+  case r of
+    IoOk v => Just v
+    IoMissing => Nothing
+    IoDenied => Nothing
+    IoNoSpace => Nothing
+    IoNotDir => Nothing
+    IoIsDir => Nothing
+    IoExists => Nothing
+    IoTooMany => Nothing
+    IoFault => Nothing
+
+Vuna__isDotEntry : String -> Bool
+Vuna__isDotEntry name = name == "." || name == ".."
+
+Vuna__filterEntries : List String -> List String
+Vuna__filterEntries [] = []
+Vuna__filterEntries (x :: xs) =
+  if Vuna__isDotEntry x then Vuna__filterEntries xs else x :: Vuna__filterEntries xs
+
+Vuna__insertSorted : String -> List String -> List String
+Vuna__insertSorted x [] = [x]
+Vuna__insertSorted x (y :: ys) =
+  if x <= y then x :: y :: ys else y :: Vuna__insertSorted x ys
+
+Vuna__sortEntries : List String -> List String
+Vuna__sortEntries [] = []
+Vuna__sortEntries (x :: xs) = Vuna__insertSorted x (Vuna__sortEntries xs)
+
+Vuna__mapNatMaybe : Maybe Int -> Maybe Nat
+Vuna__mapNatMaybe Nothing = Nothing
+Vuna__mapNatMaybe (Just n) = Just (natFromInt n)
+
 Vuna__rtIoReadFile : String ->{io} (IoResult String)
 Vuna__rtIoReadFile p = runMain (@vuna@io@readFile p)
 
@@ -1601,16 +1678,13 @@ Vuna__rtIoSymlink target link = runMain (@vuna@io@symlink target link)
 Vuna__rtIoMakeDirExclusive : String ->{io} (IoResult Int)
 Vuna__rtIoMakeDirExclusive p = runMain (@vuna@io@makeDirExclusive p)
 
-Vuna__rtIoEprint : String ->{io} Int
-Vuna__rtIoEprint s = runMain (@vuna@prim_eff_eprint s)
-
 Vuna__rtIoExit : Int ->{io} Int
 Vuna__rtIoExit c = runMain (@vuna@prim_eff_exit c)
 
-Vuna__fsFatal : FsError ->{io} a
+Vuna__fsFatal : Vuna__FsError ->{io} a
 Vuna__fsFatal e =
   let
-    _ = Vuna__rtIoEprint "vuna: \${fsErrorText e}\\n"
+    _ = Vuna__rtIoEprint "vuna: \${Vuna__fsErrorText e}\\n"
     _ = Vuna__rtIoExit 1
   in prim_fail "unreachable: fs error handler"
 
@@ -1738,30 +1812,36 @@ ctlHead : String -> List String -> Int -> String
 ctlHead opName semanticNames arity =
   "ctl " ++ opName ++ " " ++ String.join " " (append (argPatsGo arity semanticNames) ["c"]) ++ " ->"
 
-effectRuntimeSource : List Module -> LangItem -> String -> (List (String, Int) -> String) -> (String, String)
-effectRuntimeSource modules tagItem hostModule render =
+effectRuntimeOps : List Module -> LangItem -> List (String, Int)
+effectRuntimeOps modules tagItem =
   let
     tag = resolveItem modules tagItem
     declMod = prefixOfName tag
     familyShort = effectFamilyName (lastSeg tag)
-    ops =
-      if declMod == "" then []
-      else
-        case findModule modules declMod of
-          Just m => familyOpsOfDecls familyShort (moduleDeclsOf m)
-          Nothing => []
-  in (hostModule, render ops)
+  in if declMod == "" then []
+     else
+       case findModule modules declMod of
+         Just m => familyOpsOfDecls familyShort (moduleDeclsOf m)
+         Nothing => []
+
+effectRuntimeSource : List Module -> LangItem -> String -> (List (String, Int) -> String) -> (String, String)
+effectRuntimeSource modules tagItem hostModule render =
+  (hostModule, render (effectRuntimeOps modules tagItem))
+
+hiddenPreludeDefaultsKey : String
+hiddenPreludeDefaultsKey = "@PreludeDefaults"
 
 hiddenRuntimeSourcesFor : List Module -> List (String, String)
 hiddenRuntimeSourcesFor modules =
   ("Prelude", hiddenRuntimeSource)
+    :: (hiddenPreludeDefaultsKey,
+          hiddenConsoleSource (effectRuntimeOps modules LiEffectConsoleTag)
+            ++ hiddenClockSource (effectRuntimeOps modules LiEffectClockTag)
+            ++ hiddenEnvSource (effectRuntimeOps modules LiEffectEnvTag)
+            ++ hiddenFsSource (effectRuntimeOps modules LiEffectFsTag))
     :: [
-      effectRuntimeSource modules LiEffectConsoleTag "Base.Effect.Console" hiddenConsoleSource,
-      effectRuntimeSource modules LiEffectClockTag "Base.Effect.Clock" hiddenClockSource,
-      effectRuntimeSource modules LiEffectEnvTag "Base.Effect.Env" hiddenEnvSource,
       effectRuntimeSource modules LiEffectStdinTag "Base.Effect.Stdin" hiddenStdinSource,
       effectRuntimeSource modules LiEffectTtyTag "Base.Effect.Tty" hiddenTtySource,
-      effectRuntimeSource modules LiEffectFsTag "Base.Effect.Fs" hiddenFsSource,
       effectRuntimeSource modules LiEffectProcessTag "Base.Effect.Process" hiddenProcessSource
     ]
 
@@ -1797,8 +1877,14 @@ addHiddenRuntimeToModules hidden mods =
             [] => m :: addHiddenRuntimeToModules hidden rest
             _ =>
               let
+                appended =
+                  if moduleNameOf m == "Prelude" then
+                    case findHiddenRuntimeFor hiddenPreludeDefaultsKey hidden of
+                      Just tail => tail
+                      Nothing => []
+                  else []
                 mergedDecls =
-                  if moduleNameOf m == "Prelude" then append decls (moduleDeclsOf m)
+                  if moduleNameOf m == "Prelude" then append (append decls (moduleDeclsOf m)) appended
                   else append (moduleDeclsOf m) decls
               in
               (Module

@@ -112,18 +112,9 @@ export resolveItem : List Module -> LangItem -> String
 resolveItem modules item =
   case resolveSpec modules (contractSpec item) of
     "" =>
-      case legacyContractSpec item of
-        Just legacy =>
-          case resolveSpec modules legacy of
-            "" =>
-              case fallbackContractSpec item of
-                Just fallback => resolveSpec modules fallback
-                Nothing => ""
-            target => target
-        Nothing =>
-          case fallbackContractSpec item of
-            Just fallback => resolveSpec modules fallback
-            Nothing => ""
+      case fallbackContractSpec item of
+        Just fallback => resolveSpec modules fallback
+        Nothing => ""
     target => target
 
 missingContractOfItem : List Module -> LangItem -> Bool
@@ -136,15 +127,9 @@ missingContractOfItem modules item =
          if resolveItem modules item /= "" then
            False
          else
-           case legacyContractSpec item of
-             Just legacy =>
-               case findModule modules (csModule legacy) of
-                 Nothing => False
-                 Just _ => True
-             Nothing =>
-               case findModule modules (csModule spec) of
-                 Nothing => False
-                 Just _ => True
+           case findModule modules (csModule spec) of
+             Nothing => False
+             Just _ => True
 
 firstMissingContract : List Module -> List LangItem -> Maybe LangItem
 firstMissingContract modules [] = Nothing
