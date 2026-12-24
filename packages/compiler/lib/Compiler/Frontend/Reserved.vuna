@@ -93,7 +93,7 @@ export data Reserved(..) : Type where
   RsDoIgnore : String -> Reserved
   -- 字段选择器 `R.f`：记录 canonical 名 + 字段名；Loader 在模块名解析失败后合成。
   RsFieldSel : String -> String -> Reserved
-  -- handler 子句种类标记（`fun` / `val` / `ctl` / `finalctl`）：parser 包在子句体上，
+  -- handler 子句种类标记（`fun` / `ctl` / `finalctl`）：parser 包在子句体上，
   -- 精化器据此做声明 op kind 交叉校验，随后剥除再走统一 opH / 续延协议。
   RsClauseKind : String -> Reserved
 
@@ -403,7 +403,7 @@ handleOpBinderName = "@vuna@handle@o"
 export handleOpIndexBinderName : String
 handleOpIndexBinderName = "@vuna@handle@ix"
 
--- | handler 的 `fun` / `val` 子句合成的续延 binder 名（子句体包成 `k expr`）。
+-- | handler 的 `fun` 子句合成的续延 binder 名（子句体包成 `k expr`）。
 export handleContBinderName : String
 handleContBinderName = "@vuna@handle@k"
 

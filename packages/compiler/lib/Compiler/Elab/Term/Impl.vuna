@@ -1036,7 +1036,7 @@ wrapArgCases sp ((binder, pat) :: rest) body =
   in ECase (EVar binder ref) [Alt pat (wrapArgCases sp rest body) ref] ref
 
 -- | 声明种类对应的 handler 记录字段表达式形状：
--- `fun` / `final ctl` 不暴露 `k`；零参操作直接给结果；`val` 是零参值；`ctl` 显式带续延形参。
+-- `fun` / `final ctl` 不暴露 `k`；`ctl` 显式带续延形参。
 providedFieldLamNoK : List Pat -> Span -> Expr -> Expr
 providedFieldLamNoK [] _ body = body
 providedFieldLamNoK args sp body =
@@ -1060,7 +1060,7 @@ clauseMarkerOf (EApp (EVar name _) [inner] _) =
 clauseMarkerOf _ = Nothing
 
 -- | 从合成 op λ 的子句体里取出种类与用户写出的体：
--- `fun`/`val` 在运行时被公共续延包成 `k (marker body)`；`ctl`/`final ctl` 直接是 `marker body`。
+-- `fun` 在运行时被公共续延包成 `k (marker body)`；`ctl`/`final ctl` 直接是 `marker body`。
 extractClauseMarker : String -> Expr -> Maybe (String, Expr)
 extractClauseMarker kName body =
   case clauseMarkerOf body of
@@ -1075,7 +1075,6 @@ clauseFieldExpr : String -> String -> List Pat -> Span -> Expr -> Expr
 clauseFieldExpr kind kName args sp body =
   case kind of
     "fun" => providedFieldLamNoK args sp body
-    "val" => wrapArgCases sp (argBinders args 0) body
     "ctl" => providedFieldLam kName args sp body
     _ => providedFieldLamNoK args sp body
 
@@ -1160,8 +1159,6 @@ kindCharName c =
     Just "fun"
   else if c == 99 then
     Just "ctl"
-  else if c == 118 then
-    Just "val"
   else if c == 120 then
     Just "finalctl"
   else

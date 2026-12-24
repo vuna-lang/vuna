@@ -10,9 +10,9 @@
   效应，各自带默认 handler 把效应转成 `{io}`，入口自动安装未处理的默认 handler；用户
   handler 可先拦截，纯子句处理后的结果类型是 `() ->{} a`。普通用户面只有
   `Base.Effect.*` 与 handler，io 原语不可见。
-  `effect name(params)` 声明 effect 与操作（`fun` / `ctl` / `val` / `final ctl`）及 sender；
+  `effect name(params)` 声明 effect 与操作（`fun` / `ctl` / `final ctl`）及 sender；
   效应行可直接写 effect 名（`{console}`、`{state Int}`）。handler `handle` / `handler`
-  统一接受 `fun` / `val` / `ctl` / `final ctl` 子句头，子句直接写小写操作名
+  统一接受 `fun` / `ctl` / `final ctl` 子句头，子句直接写小写操作名
   （`ctl consolePrint s k -> ...`），并与声明 op kind 交叉校验；旧的构造子名子句头不再
   接受，声明/使用 `effect` 也不需要导入 `Base.Effect.Kernel`。handler 的 `return` / op
   子句与续延共享残余效应行。效应续延是一次性的（one-shot），native 只保留

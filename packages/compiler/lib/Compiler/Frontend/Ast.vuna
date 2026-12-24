@@ -246,8 +246,6 @@ ctorSpan c = nodeRefSpan c.ctorRef
 export data EffectOpKind(..) : Type where
   EffOpFun : EffectOpKind
   EffOpCtl : EffectOpKind
-  -- | 零参值操作（`val foo : T`）。
-  EffOpVal : EffectOpKind
   -- | 不再恢复的最终控制操作（`final ctl foo : T`）。
   EffOpFinalCtl : EffectOpKind
 
