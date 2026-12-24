@@ -242,6 +242,11 @@ contractSpecCandidates item =
         ContractSpec "Prelude.Io" "" "HostRead" CkType,
         ContractSpec "Base.Effect.HostOutcome" "" "HostRead" CkType
       ]
+    LiEffectIoTag =>
+      [
+        contractSpec item,
+        ContractSpec "Prelude.Io" "" "io" CkType
+      ]
     _ => [contractSpec item]
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
