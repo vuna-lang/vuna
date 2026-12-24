@@ -77,9 +77,9 @@ export data BuiltinTy(..) : Type where
   IPiNat : String -> BuiltinTy -> BuiltinTy
   -- 隐式行 binder（`{r : Row} -> ...`）。
   IPiRow : String -> BuiltinTy -> BuiltinTy
-  -- `Prelude.Io.HostResult a`：结构化 io 结果（失败种类是返回值）。
+  -- `Prelude.Io.IoResult a`：结构化 io 结果（失败种类是返回值）。
   IIoResult : BuiltinTy -> BuiltinTy
-  -- `Prelude.Io.HostRead`：交互读取结果（数据 / EOF / 超时）。
+  -- `Prelude.Io.IoRead`：交互读取结果（数据 / EOF / 超时）。
   IIoRead : BuiltinTy
 
 -- | 签名形状的函数 arity：`IFun`/`IFun1`/`IFunEff` 各计 1，隐式 `IPi` 不计，其余为 0。
@@ -1083,7 +1083,7 @@ floatIntrinsics =
     Intrinsic RtGeFloat (IFun IFloat (IFun IFloat IBool)) OpGeF False
   ]
 
--- | 动作版本的宿主原语：名字是隐藏的 `@vuna@host@*` / `@vuna@prim_eff_*`，
+-- | 动作版本的 io 原语：名字是隐藏的 `@vuna@io@*` / `@vuna@prim_eff_*`，
 -- 类型为 `() ->{} a`。单独成表是为了让每段列表字面量
 -- 留在锚点的 fuel 内（同 `floatIntrinsics`）。
 effIntrinsics : List Intrinsic
@@ -1388,67 +1388,14 @@ ioPrimitiveAliasTbl =
 isIoPrimitiveAliasName : String -> Bool
 isIoPrimitiveAliasName name = HashMap.member name ioPrimitiveAliasTbl
 
--- | 旧源码/旧线格式里的 io 原语名 → 新的规范名。过渡期兼容到下一次锚点。
-legacyIoIntrinsicAliasPairs : List (String, String)
-legacyIoIntrinsicAliasPairs =
-  [
-    ("@vuna@host@print", "@vuna@io@print"),
-    ("@vuna@host@readFile", "@vuna@io@readFile"),
-    ("@vuna@host@readFileRange", "@vuna@io@readFileRange"),
-    ("@vuna@host@writeFile", "@vuna@io@writeFile"),
-    ("@vuna@host@writeFileAtomic", "@vuna@io@writeFileAtomic"),
-    ("@vuna@host@readDir", "@vuna@io@readDir"),
-    ("@vuna@host@isDirectory", "@vuna@io@isDirectory"),
-    ("@vuna@host@makeDir", "@vuna@io@makeDir"),
-    ("@vuna@host@removeFile", "@vuna@io@removeFile"),
-    ("@vuna@host@fileExists", "@vuna@io@fileExists"),
-    ("@vuna@host@fileMtime", "@vuna@io@fileMtime"),
-    ("@vuna@host@fileSize", "@vuna@io@fileSize"),
-    ("@vuna@host@removeTree", "@vuna@io@removeTree"),
-    ("@vuna@host@rename", "@vuna@io@rename"),
-    ("@vuna@host@symlink", "@vuna@io@symlink"),
-    ("@vuna@host@makeDirExclusive", "@vuna@io@makeDirExclusive"),
-    ("@vuna@host@isTty", "@vuna@io@isTty"),
-    ("@vuna@host@runIn", "@vuna@io@runIn"),
-    ("@vuna@prim_eff_exit_process_host", "@vuna@prim_eff_exit_process"),
-    ("effTimeUs_host", "@vuna@io@timeUs"),
-    ("@vuna@host@sleep", "@vuna@io@sleep"),
-    ("@vuna@host@getenv", "@vuna@io@getenv"),
-    ("@vuna@host@getcwd", "@vuna@io@getcwd"),
-    ("@vuna@host@execPath", "@vuna@io@execPath"),
-    ("@vuna@host@realPath", "@vuna@io@realPath"),
-    ("@vuna@host@readLine", "@vuna@io@readLine"),
-    ("@vuna@host@readBytes", "@vuna@io@readBytes"),
-    ("@vuna@host@getArgs", "@vuna@io@getArgs"),
-    ("@vuna@host@spawn", "@vuna@io@spawn"),
-    ("@vuna@host@spawnPiped", "@vuna@io@spawnPiped"),
-    ("@vuna@host@spawnPty", "@vuna@io@spawnPty"),
-    ("@vuna@host@childWrite", "@vuna@io@childWrite"),
-    ("@vuna@host@childRead", "@vuna@io@childRead"),
-    ("@vuna@host@childClose", "@vuna@io@childClose"),
-    ("@vuna@host@childResize", "@vuna@io@childResize"),
-    ("@vuna@host@wait", "@vuna@io@wait")
-  ]
-
-legacyIoIntrinsicAliasTbl : HashMap String String
-legacyIoIntrinsicAliasTbl =
-  HashMap.insertAll (map (\p => (firstOf p, secondOf p)) legacyIoIntrinsicAliasPairs) (HashMap.fromList [])
-
--- | 把旧 io 原语名归一成规范名；其它名字原样返回。
-export canonicalIntrinsicName : String -> String
-canonicalIntrinsicName name =
-  case HashMap.lookup name legacyIoIntrinsicAliasTbl of
-    Just n => n
-    Nothing => name
-
 -- | 按名字查内建声明（内部用 `HashMap` 表）；内部 `bi_*` 名也能查到。
 export findIntrinsic : String -> Maybe Intrinsic
 findIntrinsic name =
-  case HashMap.lookup (canonicalIntrinsicName name) intrinsicTbl of
+  case HashMap.lookup name intrinsicTbl of
     Just i => Just i
     Nothing =>
       case HashMap.lookup name ioPrimitiveAliasTbl of
-        Just hidden => HashMap.lookup (canonicalIntrinsicName hidden) intrinsicTbl
+        Just hidden => HashMap.lookup hidden intrinsicTbl
         Nothing => Nothing
 
 -- | 名字是否是**对用户源码可见**的内建（内部 `bi_*` 返回 `False`）。

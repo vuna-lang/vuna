@@ -220,34 +220,8 @@ contractSpec LiEffectStdinAlias = ContractSpec "Base.Effect.Stdin" "" "stdin" Ck
 contractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "TtyOp" CkType
 contractSpec LiEffectTtyDefault = ContractSpec "Base.Effect.Tty" "" "ttyDefault" CkVal
 contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
-contractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "HostResult" CkType
-contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "HostRead" CkType
-
--- | 契约项的候选列表：io 结果类型正在从旧名迁到 IoResult / IoRead，
--- 过渡期按顺序尝试候选，等全部锚点切换后再收敛为单一 `contractSpec`。
-export contractSpecCandidates : LangItem -> List ContractSpec
-contractSpecCandidates item =
-  case item of
-    LiIoResultFamily =>
-      [
-        contractSpec item,
-        ContractSpec "Prelude.Io" "" "IoResult" CkType,
-        ContractSpec "Prelude.Io" "" "HostResult" CkType,
-        ContractSpec "Base.Effect.HostOutcome" "" "HostResult" CkType
-      ]
-    LiIoReadFamily =>
-      [
-        contractSpec item,
-        ContractSpec "Prelude.Io" "" "IoRead" CkType,
-        ContractSpec "Prelude.Io" "" "HostRead" CkType,
-        ContractSpec "Base.Effect.HostOutcome" "" "HostRead" CkType
-      ]
-    LiEffectIoTag =>
-      [
-        contractSpec item,
-        ContractSpec "Prelude.Io" "" "io" CkType
-      ]
-    _ => [contractSpec item]
+contractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "IoResult" CkType
+contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
 export record LangNames(..) where

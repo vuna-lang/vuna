@@ -5,7 +5,6 @@ import Prelude
 import Prelude.Io
 import Base.Effect.Kernel as Kernel
 import Base.Effect.Io
-import Base.Effect.HostOutcome
 import Base.Class.Eq
 import Base.Data.Maybe
 import Base.Data.Nat
@@ -112,7 +111,7 @@ data FsIoStep a : Type where
   FsIoStepOk : a -> FsIoStep a
   FsIoStepFail : FsError -> FsIoStep a
 
-fsIoStep : String -> HostResult a -> FsIoStep a
+fsIoStep : String -> IoResult a -> FsIoStep a
 fsIoStep path r =
   case r of
     IoOk v => FsIoStepOk v
@@ -126,7 +125,7 @@ fsIoStep path r =
     IoFault => FsIoStepFail (FsIo path)
 
 -- | 可缺省结果。
-fsIoMaybe : HostResult a -> Maybe a
+fsIoMaybe : IoResult a -> Maybe a
 fsIoMaybe r =
   case r of
     IoOk v => Just v

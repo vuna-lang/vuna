@@ -5,7 +5,6 @@ import Prelude
 import Prelude.Io
 import Base.Effect.Io
 import Base.Effect.Kernel
-import Base.Effect.HostOutcome
 import Base.Data.Maybe
 import Base.Data.Nat
 import Base.Data.String
@@ -15,7 +14,7 @@ export effect stdin
   ctl stdinReadBytes : Nat -> Maybe String
 
 -- | 内部：结构化读取结果 → `Maybe String`。
-stdinReadResult : HostRead -> Maybe String
+stdinReadResult : IoRead -> Maybe String
 stdinReadResult r =
   case r of
     IoReadData s => Just s
