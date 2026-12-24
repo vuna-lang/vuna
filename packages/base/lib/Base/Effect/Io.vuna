@@ -1,6 +1,7 @@
 -- | 真实 io 原语层：全部原语挂 `io` 原语效应。
 -- 本模块不对普通用户包导出；标准效应的默认 handler 是唯一调用方。
 -- `io` 由 Prelude 声明，编译器保证它不可被 handler 消去。
+-- BOOTSTRAP-TODO(0.1.0-alpha.36): 新编译器已把 io 包装与默认实现迁入内部运行时；本模块仅保留给 alpha.35 锚点检查源码，alpha.36 锚点后删除。
 
 import Prelude
 import Prelude.Io
