@@ -61,7 +61,6 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.Tty as EffTty
-import Base.Effect.TestRow
 import Base.Data.List
 
 -- | 一次子进程调用：退出码、分离的 stdout/stderr、是否被判为超时。

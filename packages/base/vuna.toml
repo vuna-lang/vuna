@@ -43,7 +43,6 @@ modules = [
   "Base.Effect.Fs",
   "Base.Effect.MutOp",
   "Base.Effect.Process",
-  "Base.Effect.TestRow",
   "Base.Effect.Stdin",
   "Base.Effect.Tty",
 

@@ -22,7 +22,6 @@ import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.MutOp as EffMut
 import Base.Effect.Process as EffProcess
-import Base.Effect.TestRow as RowRun
 import Test.Bundle
 import Test.Case
 import Test.Env
@@ -209,7 +208,22 @@ notifyResults sink done (r :: rest) =
 
 -- | 内部：把标准行收成 `() ->{}`。
 runRowPure : {a : Type} -> ( () ->{EffMut.mut, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} a ) -> ( () ->{} (Result a) )
-runRowPure comp = RowRun.runTestRow comp
+runRowPure comp0 =
+  let
+    comp1 : () ->{EffMut.mut, EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} a
+    comp1 = \_ => runMain comp0
+    comp2 = EffFs.fsDefault comp1
+    comp3 = EffConsole.consoleDefault comp2
+    comp4 = EffClock.clockDefault comp3
+    comp5 = EffEnv.envDefault comp4
+    comp6 = EffProcess.processDefault comp5
+    comp7 = EffProcess.runProcessError (EffFs.runFsError comp6)
+  in \_ => rowFlattenResult (runMain comp7)
+
+-- | 内部：展平 `Result (Result a)`。
+rowFlattenResult : Result (Result a) -> Result a
+rowFlattenResult (Ok inner) = inner
+rowFlattenResult (Err e) = Err e
 
 -- | 内部：行收口失败时给每个 case 记失败。
 rowFailures : List Case -> String -> List CaseResult
