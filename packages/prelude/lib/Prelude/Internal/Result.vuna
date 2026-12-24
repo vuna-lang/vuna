@@ -1,4 +1,4 @@
--- | 成功/失败结果类型与组合子（`step` 暂留 Base 以等待元组族迁移）。
+-- | 成功/失败结果类型与组合子。
 import Prelude.Internal.Fixity
 import Prelude.Internal.Prim
 import Prelude.Internal.Bool
@@ -7,6 +7,7 @@ import Prelude.Internal.List
 import Prelude.Internal.Hashable
 import Prelude.Internal.Foldable
 import Prelude.Internal.Traversable
+import Prelude.Tuple
 
 export data Result a(..) : Type where
   Ok : a -> Result a
@@ -80,3 +81,7 @@ instance Applicative f => Traversable Result f where
     case r of
       Ok x => liftA2 (\y, _ => Ok y) (fun x) (pure x)
       Err e => pure (Err e)
+
+export step : Result (a, b) -> (a -> b -> Result c) -> Result c
+step (Ok (x, st)) k = k x st
+step (Err e) k = Err e

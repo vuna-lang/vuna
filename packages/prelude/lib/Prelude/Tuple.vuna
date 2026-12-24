@@ -1,0 +1,69 @@
+-- | 元组族与二元组投影：arity 固定为 2..8，元组糖归一到这里。
+import Prelude.Internal.Fixity
+import Prelude.Internal.Prim
+import Prelude.Internal.Bool
+import Prelude.Internal.Class
+import Prelude.Internal.Hashable
+
+-- | 二元组。
+export record Tuple2 a b(..) where
+  t2_0 : a
+  t2_1 : b
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 三元组。
+export record Tuple3 a b c(..) where
+  t3_0 : a
+  t3_1 : b
+  t3_2 : c
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 四元组。
+export record Tuple4 a b c d(..) where
+  t4_0 : a
+  t4_1 : b
+  t4_2 : c
+  t4_3 : d
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 五元组。
+export record Tuple5 a b c d e(..) where
+  t5_0 : a
+  t5_1 : b
+  t5_2 : c
+  t5_3 : d
+  t5_4 : e
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 六元组。
+export record Tuple6 a b c d e f(..) where
+  t6_0 : a
+  t6_1 : b
+  t6_2 : c
+  t6_3 : d
+  t6_4 : e
+  t6_5 : f
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 七元组。
+export record Tuple7 a b c d e f g(..) where
+  t7_0 : a
+  t7_1 : b
+  t7_2 : c
+  t7_3 : d
+  t7_4 : e
+  t7_5 : f
+  t7_6 : g
+deriving (Show, Eq, Ord, Hashable)
+
+-- | 八元组。
+export record Tuple8 a b c d e f g h(..) where
+  t8_0 : a
+  t8_1 : b
+  t8_2 : c
+  t8_3 : d
+  t8_4 : e
+  t8_5 : f
+  t8_6 : g
+  t8_7 : h
+deriving (Show, Eq, Ord, Hashable)

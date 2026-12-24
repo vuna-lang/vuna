@@ -1,0 +1,3 @@
+-- | 公开路径：Bool 数据族与函数。
+import Prelude.Internal.Bool
+export module Prelude.Internal.Bool

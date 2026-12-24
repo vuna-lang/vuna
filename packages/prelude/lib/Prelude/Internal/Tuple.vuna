@@ -1,0 +1,10 @@
+-- | 二元组投影函数。单独成模块：这里用元组语法写签名，元组族在 Prelude.Tuple。
+import Prelude.Tuple
+
+-- | 取第一个分量。
+export firstOf : (a, b) -> a
+firstOf (a, b) = a
+
+-- | 取第二个分量。
+export secondOf : (a, b) -> b
+secondOf (a, b) = b

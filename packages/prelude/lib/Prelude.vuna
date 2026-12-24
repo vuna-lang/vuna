@@ -17,6 +17,8 @@ import Prelude.Internal.Enumerate
 import Prelude.Internal.Maybe
 import Prelude.Internal.Convert
 import Prelude.Internal.Result
+import Prelude.Tuple
+import Prelude.Internal.Tuple
 import Prelude.Internal.String
 import Prelude.Internal.Instance
 import Prelude.Internal.ExtraInstances
@@ -40,6 +42,8 @@ export module Prelude.Internal.Enumerate
 export module Prelude.Internal.Maybe
 export module Prelude.Internal.Convert
 export module Prelude.Internal.Result
+export module Prelude.Tuple
+export module Prelude.Internal.Tuple
 export module Prelude.Internal.String
 export module Prelude.Internal.Instance
 export module Prelude.Internal.ExtraInstances
