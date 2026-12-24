@@ -5962,7 +5962,7 @@ entryShowIr (IrGlobal g) = if g == mainShowDefName then Just EntryShowMain else 
 entryShowIr _ = Nothing
 
 startFunc : LangNames -> EntryShow -> String -> Maybe String -> List String -> List String -> InitNeeds -> NativeFunc
-startFunc ln show mainName runMainM handlers cafs needs =
+startFunc ln show mainName entryRunM handlers cafs needs =
   let
     -- 初始栈：`[rsp]=argc`、`[rsp+8]=argv[0]…`、`argv+8*(argc+1)=envp[0]…`。
     -- 必须在 `and rsp,-16` 之前取。
@@ -6027,7 +6027,7 @@ startFunc ln show mainName runMainM handlers cafs needs =
         initVdsoInstrs
         (append initStackInstrs $ append initMemGc [ICall (nativeRtLabel "init_timeout")])
     runPart =
-      case runMainM of
+      case entryRunM of
         Just rm => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeFuncLabel rm)]
         Nothing => []
     -- 入口 handler 是普通定义：机器路径不需要「io 直连」标记（旧的 `rt_next_io`
@@ -6924,7 +6924,7 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
     Just e =>
       let
         mainName = irEntryMainOf e
-        runMainM = if irEntryIsActionOf e then irEntryRunMainOf e else Nothing
+        entryRunM = if irEntryIsActionOf e then irEntryRunOf e else Nothing
       in case findDef mainName defs0 of
         Nothing =>
           NativeBuildOutcome
@@ -6940,7 +6940,7 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
               Just show =>
                 let
                   baseSeeds =
-                    case runMainM of
+                    case entryRunM of
                       Just rm => append [mainName, rm] (irEntryHandlersOf e)
                       Nothing => append [mainName] (irEntryHandlersOf e)
                   seeds0 =
@@ -7068,7 +7068,7 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                                         needs = secondOf initRes
                                         baseFuncs = if needs.inStack then rawFuncs else map stripFuncChecks rawFuncs
                                         facts = if needs.inStack then rawFacts else funcFactsOf baseFuncs
-                                        start = startFunc ln show mainName runMainM (irEntryHandlersOf e) (cafOrderOf mainName finalOrdered) needs
+                                        start = startFunc ln show mainName entryRunM (irEntryHandlersOf e) (cafOrderOf mainName finalOrdered) needs
                                         -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
                                         -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
                                         liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start

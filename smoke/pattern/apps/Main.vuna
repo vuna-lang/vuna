@@ -1,5 +1,4 @@
 import Base
-import Base.Effect.Console as EffConsole
 
 data S : Type where
   C : Int -> S
@@ -24,7 +23,7 @@ g 1 b = b
 g a 1 = a
 g a b = a * b
 
-main : () ->{EffConsole.console} Int
+main : () ->{console} Int
 main () =
   let
     _ = print "${toInt (f (C 2) (C 3))} ${toInt (f (C 2) (C 1))} ${g 2 3} ${g 2 1}\n"

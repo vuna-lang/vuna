@@ -19,7 +19,6 @@ import Base
 import Compiler.Common.Check
 import Base.Data.List as List
 import Prelude.String as String
-import Base.Effect.Fs as EffFs
 
 -- | 一条已解析的规则。
 export record IgnoreRule(..) where
@@ -78,11 +77,11 @@ buildRule base body negate =
 
 -- | 扫描根对应的忽略上下文：加载 git 根到扫描根父级的所有 `.gitignore`
 -- （扫描根本身的 `.gitignore` 由遍历进入该目录时加载）。
-export ignoreContextEff : String ->{EffFs.fs} IgnoreContext
+export ignoreContextEff : String ->{fs} IgnoreContext
 ignoreContextEff root = ignoreContextAt (trimTrailingSlash root)
 
 -- | 内部：`ignoreContextEff` 的主体（扫描根已去掉尾部 `/`）。
-ignoreContextAt : String ->{EffFs.fs} IgnoreContext
+ignoreContextAt : String ->{fs} IgnoreContext
 ignoreContextAt scanRoot =
   let
     found = findGitRoot 512 scanRoot
@@ -112,7 +111,7 @@ ancestorChain fuel stop dir =
     in if parent == dir then [dir] else append (ancestorChain (fuel - 1) stop parent) [dir]
 
 -- | 内部：逐个目录加载 `.gitignore`，但跳过链尾的扫描根本身。
-loadChain : List String -> String -> IgnoreContext ->{EffFs.fs} IgnoreContext
+loadChain : List String -> String -> IgnoreContext ->{fs} IgnoreContext
 loadChain [] _ ctx = pure ctx
 loadChain (dir :: rest) ignoreRoot ctx =
   if rest == [] then
@@ -123,7 +122,7 @@ loadChain (dir :: rest) ignoreRoot ctx =
     in loadChain rest ignoreRoot ctx2
 
 -- | 内部：向上找含 `.git` 的目录；`.git` 可以是目录（普通仓库）或文件（worktree / 子模块）。
-findGitRoot : Int -> String ->{EffFs.fs} (Maybe String)
+findGitRoot : Int -> String ->{fs} (Maybe String)
 findGitRoot fuel dir =
   if fuel <= 0 then
     pure Nothing
@@ -138,7 +137,7 @@ findGitRoot fuel dir =
         in if parent == dir then pure Nothing else findGitRoot (fuel - 1) parent
 
 -- | 读取 `dir/.gitignore` 并把规则追加到上下文；`base` 是 `dir` 相对 [ignoreRoot] 的路径。
-export loadIgnoreFile : String -> String -> IgnoreContext ->{EffFs.fs} IgnoreContext
+export loadIgnoreFile : String -> String -> IgnoreContext ->{fs} IgnoreContext
 loadIgnoreFile dir base ctx =
   let
     path = "${dir}/.gitignore"

@@ -52,10 +52,6 @@ import Apps.Tool.Changed.Case as TChanged
 import Apps.Tool.Changed.Trace as TTrace
 import Base.Container.MutRef as MutRef
 import Base.Effect.MutOp
-import Base.Effect.Fs as EffFs
-import Base.Effect.Console as EffConsole
-import Base.Effect.Clock as EffClock
-import Base.Effect.Env as EffEnv
 import Base.Effect.Process as EffProcess
 import Base.Effect.Stdin as EffStdin
 import Base.Effect.Tty as EffTty
@@ -76,17 +72,17 @@ record CmdResult where
 -- 小工具
 -- ---------------------------------------------------------------
 -- | 内部：读工具层环境变量，未设置或为空串时给回退值。
-toolEnvOr : ToolEnvVar -> String ->{EffEnv.env} String
+toolEnvOr : ToolEnvVar -> String ->{Prelude.env} String
 toolEnvOr key fallback =
   let
     value = readToolEnvVar key
   in (if value == "" then fallback else value)
 
 -- | 内部：读一对 `(键, 值)`；空串与未设置同义，由覆盖表查表时统一处理。
-envPairOfCompiler : EnvVar ->{EffEnv.env} (String, String)
+envPairOfCompiler : EnvVar ->{Prelude.env} (String, String)
 envPairOfCompiler v = (envVarName v, readEnvVar v)
 
-envPairOfOs : String ->{EffEnv.env} (String, String)
+envPairOfOs : String ->{Prelude.env} (String, String)
 envPairOfOs name = (name, getEnv name)
 
 -- | suite 子进程显式继承的编译器键（新增变量默认不进入子进程）。
@@ -106,7 +102,7 @@ cliInheritedCompilerVars =
 cliInheritedOsKeys : List String
 cliInheritedOsKeys = ["HOME", "XDG_CACHE_HOME", "TMPDIR"]
 
-cliInheritedEnv : () ->{EffEnv.env} (List (String, String))
+cliInheritedEnv : () ->{Prelude.env} (List (String, String))
 cliInheritedEnv =
   append (mapEff envPairOfCompiler cliInheritedCompilerVars) (mapEff envPairOfOs cliInheritedOsKeys)
 
@@ -152,7 +148,7 @@ filterEff pred (x :: rest) =
 -- 临时根必须位于**任何 vuna.toml 之外**：判定与回落口径在 [Test.Env.tempBaseEff]。
 
 -- | 内部：在候选路径上找第一个不存在的名字并建目录（后缀带剩余次数，最多 1000 次）。
-freshTempRoot : Int -> String ->{EffFs.fs, EffProcess.process} String
+freshTempRoot : Int -> String ->{fs, EffProcess.process} String
 freshTempRoot fuel candidate =
   if fuel <= 0 then
     pure candidate
@@ -167,7 +163,7 @@ freshTempRoot fuel candidate =
           in candidate
 
 -- | 内部：新建本次 run 的临时根 `<base>/vuna-suite-<时间戳>-<tag>`。
-makeTempRoot : String ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process} String
+makeTempRoot : String ->{fs, clock, Prelude.env, EffProcess.process} String
 makeTempRoot tag =
   let
     base = TEnv.tempBaseEff
@@ -200,7 +196,7 @@ parseDigits (c :: rest) acc count =
     Just acc
 
 -- | 内部：本进程 pid（`/proc/self/stat` 首字段）；没有 `/proc` 时 `Nothing`。
-selfPid : () ->{EffFs.fs} (Maybe Int)
+selfPid : () ->{fs} (Maybe Int)
 selfPid =
   let
     exists = pathExistsFile "/proc/self/stat"
@@ -212,7 +208,7 @@ selfPid =
       pure Nothing
 
 -- | 内部：在本次 run 的临时根写标记；`/proc` 不可用时跳过（清扫也不会碰这个根）。
-writeRunMarker : String ->{EffFs.fs} Int
+writeRunMarker : String ->{fs} Int
 writeRunMarker root =
   let
     pid = selfPid
@@ -228,14 +224,14 @@ isRunRootName : String -> Bool
 isRunRootName name = startsWith "vuna-suite-" name
 
 -- | 内部：清扫 `<base>` 下标记进程已死的 run 根；返回清扫个数。
-sweepStaleRuns : String ->{EffFs.fs, EffProcess.process} Int
+sweepStaleRuns : String ->{fs, EffProcess.process} Int
 sweepStaleRuns base =
   let
     exists = pathExistsDir base
     names = if exists then readDir base else []
   in sweepRunRoots base (filter isRunRootName names) 0
 
-sweepRunRoots : String -> List String -> Int ->{EffFs.fs, EffProcess.process} Int
+sweepRunRoots : String -> List String -> Int ->{fs, EffProcess.process} Int
 sweepRunRoots base [] n = pure n
 sweepRunRoots base (name :: rest) n =
   let
@@ -248,7 +244,7 @@ sweepRunRoots base (name :: rest) n =
       in sweepRunRoots base rest (n + 1)
 
 -- | 内部：根里的 `runner.pid` 进程是否还活着；标记缺失时按「可能正在初始化」处理。
-runMarkerAlive : String ->{EffFs.fs, EffProcess.process} Bool
+runMarkerAlive : String ->{fs, EffProcess.process} Bool
 runMarkerAlive root =
   let
     exists = pathExistsFile "${root}/${runMarkerFile}"
@@ -295,7 +291,7 @@ reclaimScript root =
       ++ "    kill -9 \"$p\" 2>/dev/null || true\n" ++ "  fi\n" ++ "done\n" ++ "exit 0\n"
 
 -- | 内部：把共享的捕获 helper 写进 `tmp/run-capture.sh` 并返回其路径。
-writeHelper : String ->{EffFs.fs} String
+writeHelper : String ->{fs} String
 writeHelper tmp =
   let
     _ = writeFile "${tmp}/run-capture.sh" TEnv.captureHelper
@@ -305,7 +301,7 @@ writeHelper tmp =
 -- 子进程
 -- ---------------------------------------------------------------
 -- | 内部：读文件；不存在时给空串。
-readMaybeFile : String ->{EffFs.fs} String
+readMaybeFile : String ->{fs} String
 readMaybeFile path =
   let
     exists = pathExistsFile path
@@ -313,7 +309,7 @@ readMaybeFile path =
 
 -- | 内部：经捕获 helper 跑 argv（cwd 由 `childRunIn` 给），超时按秒；`merge` 选
 -- stdout/stderr 合并还是分离。返回退出码与输出，124/137 记为超时。
-runCmdWith : Bool -> Env -> String -> String -> Int -> List String ->{EffFs.fs, EffProcess.process} CmdResult
+runCmdWith : Bool -> Env -> String -> String -> Int -> List String ->{fs, EffProcess.process} CmdResult
 runCmdWith merge env tag cwd secs argv =
   let
     outPath = "${env.envTmp}/cmd-${safeName tag}.out"
@@ -329,11 +325,11 @@ runCmdWith merge env tag cwd secs argv =
   in (CmdResult code out err (code == 124 || code == 137))
 
 -- | 内部：`runCmdWith` 的分离输出版本（stdout 与 stderr 各读各的文件）。
-runCmd : Env -> String -> String -> Int -> List String ->{EffFs.fs, EffProcess.process} CmdResult
+runCmd : Env -> String -> String -> Int -> List String ->{fs, EffProcess.process} CmdResult
 runCmd env tag cwd secs argv = runCmdWith False env tag cwd secs argv
 
 -- | 内部：`runCmdWith` 的合并输出版本（stderr 并入 stdout，`cmdErr` 为空）。
-runCmdMerged : Env -> String -> String -> Int -> List String ->{EffFs.fs, EffProcess.process} CmdResult
+runCmdMerged : Env -> String -> String -> Int -> List String ->{fs, EffProcess.process} CmdResult
 runCmdMerged env tag cwd secs argv = runCmdWith True env tag cwd secs argv
 
 -- | 内部：给 argv 前置 `env VUNA=… VUNA_STAGE0=… VUNA_BUILD_JOBS=…
@@ -358,7 +354,7 @@ withEnvIfaceAt env storeOverride argv =
 -- | 预热依赖接口：`vuna elab <base>` 把 base 的模块接口写进包状态
 -- （`VUNA_PKG_STATE/iface`），worker 共用同一根，因此后续 check/interp 只精化自己的
 -- 入口。只在父进程跑一次；失败只降级（会话回退 CLI），不影响用例结果。返回退出码。
-warmIfacesAt : Env -> String ->{EffFs.fs, EffProcess.process} Int
+warmIfacesAt : Env -> String ->{fs, EffProcess.process} Int
 warmIfacesAt env store =
   let
     r =
@@ -466,18 +462,18 @@ caseNameOf c = c.caseName
 -- `print` 按 result 族返回 `Nat`（写入字节数）；本模块的动作契约是 `Int`
 -- （丢弃/比较都按 Int），因此在调用点用 `natToInt` 归一。
 -- | 内部：打印一行（补换行），返回写入字节数。
-printLine : String ->{EffConsole.console} Int
+printLine : String ->{console} Int
 printLine s = fmap natToInt (print "${s}\n")
 
 -- | 内部：读文件内容；不存在时给空串（参与哈希）。
-hashFileText : String ->{EffFs.fs} String
+hashFileText : String ->{fs} String
 hashFileText path =
   let
     exists = pathExistsFile path
   in if exists then readFile path else ""
 
 -- | 内部：把一组文件的内容依次卷进一个整数哈希。
-hashFiles : Int -> List String ->{EffFs.fs} Int
+hashFiles : Int -> List String ->{fs} Int
 hashFiles acc [] = pure acc
 hashFiles acc (path :: rest) =
   let
@@ -485,7 +481,7 @@ hashFiles acc (path :: rest) =
   in hashFiles (acc * 1000003 + hashTextStrong text) rest
 
 -- | 内部：目录下所有 `.vuna` 文件的内容哈希。
-hashTree : String ->{EffFs.fs} Int
+hashTree : String ->{fs} Int
 hashTree dir =
   let
     files = collectVunaFiles dir
@@ -500,7 +496,7 @@ lastFailedPath : Env -> String
 lastFailedPath env = "${lastFailedDir env}/last-failed"
 
 -- | 内部：读上次失败的 case 名；没有状态文件时给空列表。
-lastFailedIds : Env ->{EffFs.fs} (List String)
+lastFailedIds : Env ->{fs} (List String)
 lastFailedIds env =
   let
     path = lastFailedPath env
@@ -514,14 +510,14 @@ lastFailedIds env =
       in filter (\line => line /= "") $ lines text
 
 -- | 内部：只留下 id 在上次失败列表里的 case。
-filterLastFailed : Env -> List Case ->{EffFs.fs} (List Case)
+filterLastFailed : Env -> List Case ->{fs} (List Case)
 filterLastFailed env cases =
   let
     names = lastFailedIds env
   in (filter (caseNameIn names) cases)
 
 -- | 内部：把本次失败的 case 名 写回状态文件，返回写入字节数（无失败时给 0）。
-recordLastFailed : Env -> List TReport.CaseResult ->{EffFs.fs, EffProcess.process} Int
+recordLastFailed : Env -> List TReport.CaseResult ->{fs, EffProcess.process} Int
 recordLastFailed env [] = pure 0
 recordLastFailed env results =
   let
@@ -566,7 +562,7 @@ isSkipped : TReport.CaseResult -> Bool
 isSkipped r = TReport.isSkip (TReport.statusOf r)
 
 -- | 打印被测编译器路径与指纹。
-printCompiler : Env ->{EffFs.fs, EffConsole.console, EffEnv.env} Int
+printCompiler : Env ->{fs, console, Prelude.env} Int
 printCompiler env =
   let
     fp = compilerFingerprintEff
@@ -598,7 +594,7 @@ costsBaselinePath : Env -> String
 costsBaselinePath env = "${env.envRoot}/checks/ledger/costs.baseline"
 
 -- | 内部：读一份 `id<TAB><ms>` 表；文件不存在时给空列表。
-readCostFile : String ->{EffFs.fs} (List (String, Int))
+readCostFile : String ->{fs} (List (String, Int))
 readCostFile path =
   let
     exists = pathExistsFile path
@@ -618,7 +614,7 @@ mergeCosts old new =
   in append kept new
 
 -- | 内部：读耗时表（基线 + 本机实测，后者覆盖前者）。
-loadCosts : Env ->{EffFs.fs} (List (String, Int))
+loadCosts : Env ->{fs} (List (String, Int))
 loadCosts env =
   let
     baseline = readCostFile (costsBaselinePath env)
@@ -640,7 +636,7 @@ isCostRow r = not (isSkipped r) && TReport.resultMsOf r > 0
 -- 返回写入字节数。`vuna test --all` 逐包跑 suite，每次都读改写同一份表，所以不能按本次
 -- discovery 裁剪——那会让后面的 suite 丢掉前面各包的读数（已删除 case 的旧行留着无害，
 -- 下一次重录基线时由 `--audit-ledger` 的 stale 检查兜住）。
-recordCosts : Env -> List TReport.CaseResult ->{EffFs.fs, EffProcess.process} Int
+recordCosts : Env -> List TReport.CaseResult ->{fs, EffProcess.process} Int
 recordCosts env results =
   let
     rows = filter isCostRow results
@@ -664,7 +660,7 @@ costPairOf r = (TReport.resultNameOf r, TReport.resultMsOf r)
 costPairText : (String, Int) -> String
 costPairText p = "${firstOf p}\t${strOfInt (secondOf p)}"
 
-detectJobs : Env ->{EffFs.fs, EffEnv.env, EffProcess.process} Int
+detectJobs : Env ->{fs, Prelude.env, EffProcess.process} Int
 detectJobs env =
   let
     r = runCmd env "jobs-probe" "." 10 ["nproc"]
@@ -677,7 +673,7 @@ positiveOrOne (Just n) = if n > 0 then n else 1
 
 -- | 解析并发数：`--jobs N` 直接用；`--jobs auto`（-1）强制自动探测；未给出（0）用
 -- `[test].jobs`，仍为 0 时自动探测。
-resolveJobs : Env -> SuiteOpts -> Suite ->{EffFs.fs, EffEnv.env, EffProcess.process} Int
+resolveJobs : Env -> SuiteOpts -> Suite ->{fs, Prelude.env, EffProcess.process} Int
 resolveJobs env opts suite =
   if opts.suiteJobs > 0 then
     pure opts.suiteJobs
@@ -691,10 +687,10 @@ resolveJobs env opts suite =
 -- | 收尾：写耗时表与上次失败列表，按需打印 timings / JSON / 汇总，返回退出码
 -- （`--strict-skips` 时 `skip` 也算失败）。
 -- | 允许失败清单已移除（保留空表口径）。
-allowFailIds : Env ->{EffFs.fs, EffEnv.env} (List String)
+allowFailIds : Env ->{fs, Prelude.env} (List String)
 allowFailIds _env = pure []
 
-finishResults : Env -> SuiteOpts -> Suite -> List String -> List TReport.CaseResult ->{EffFs.fs, EffConsole.console, EffEnv.env, EffProcess.process} Int
+finishResults : Env -> SuiteOpts -> Suite -> List String -> List TReport.CaseResult ->{fs, console, Prelude.env, EffProcess.process} Int
 finishResults env opts suite _allowIds rawResults =
   let
     driver = suiteDriver opts suite rawResults
@@ -751,7 +747,7 @@ sortByMs [] = []
 sortByMs (r :: rest) = insertByMs r (sortByMs rest)
 
 -- | 内部：打印前 `n` 条耗时。
-printTimingsGo : Int -> List TReport.CaseResult ->{EffConsole.console} Int
+printTimingsGo : Int -> List TReport.CaseResult ->{console} Int
 printTimingsGo n [] = pure 0
 printTimingsGo n (r :: rest) =
   if n <= 0 then
@@ -762,15 +758,15 @@ printTimingsGo n (r :: rest) =
     in printTimingsGo (n - 1) rest
 
 -- | 打印最慢的 10 个 case 的耗时。
-printTimings : List TReport.CaseResult ->{EffConsole.console} Int
+printTimings : List TReport.CaseResult ->{console} Int
 printTimings results = printTimingsGo 10 (sortByMs results)
 
 -- | `--repeat` 的抖动表：每个重复运行的 case 一行（min / max / spread / flips）。
-printJitter : List TReport.CaseResult ->{EffConsole.console} Int
+printJitter : List TReport.CaseResult ->{console} Int
 printJitter results = printJitterGo (filter isRepeated results)
 
 -- | 内部：逐行打印抖动。
-printJitterGo : List TReport.CaseResult ->{EffConsole.console} Int
+printJitterGo : List TReport.CaseResult ->{console} Int
 printJitterGo [] = pure 0
 printJitterGo (r :: rest) =
   let
@@ -831,7 +827,7 @@ anyGlobalChange (f :: rest) = if isGlobalPath (fcPath f) then True else anyGloba
 --
 -- 有模块 trace 时收紧到「trace 里出现过改动模块」的 case；trace 缺失 / 过期、
 -- 或改动映射不出模块名时按 owner 包保守匹配。
-changedFilter : Env -> String -> String -> List Case ->{EffFs.fs, EffEnv.env, EffProcess.process} (List Case)
+changedFilter : Env -> String -> String -> List Case ->{fs, Prelude.env, EffProcess.process} (List Case)
 changedFilter env rev scope cases =
   let
     result = computeChanged env.envRoot rev
@@ -851,7 +847,7 @@ changedFilter env rev scope cases =
           in (filter (affectedBy env dirs cr fresh (firstOf changed, usable)) cases)
 
 -- | 内部：一个 case 的新鲜 trace 模块（`Nothing` = 没有 / 过期）。
-freshModules : List (String, TTrace.TraceEntry) -> Case ->{EffFs.fs} (String, Maybe (List String))
+freshModules : List (String, TTrace.TraceEntry) -> Case ->{fs} (String, Maybe (List String))
 freshModules table c =
   case TTrace.lookupTrace (caseNameOf c) table of
     Nothing => pure (caseNameOf c, Nothing)
@@ -873,7 +869,7 @@ affectedBy env dirs cr fresh changed c =
     (firstOf changed)
     (secondOf changed)
 
-runNext : Env -> SuiteOpts -> Suite -> List Case ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Int
+runNext : Env -> SuiteOpts -> Suite -> List Case ->{fs, console, clock, Prelude.env, EffProcess.process, MutOp} Int
 runNext env opts suite cases =
   let
     jobs = resolveJobs env opts suite
@@ -881,9 +877,9 @@ runNext env opts suite cases =
     costs = loadCosts env
     driver = driverOf env opts suite jobs allowIds costs cases
     total = listLength (TDriver.selectedOf driver).projectCases
-    sink : Int -> TReport.CaseResult ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Unit
+    sink : Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, MutOp} Unit
     sink = progressSink driver total
-    sinkIO : Int -> TReport.CaseResult ->{EffConsole.console} Unit
+    sinkIO : Int -> TReport.CaseResult ->{console} Unit
     sinkIO = progressSink driver total
     results = runDriverWith sink sinkIO env driver
     _ = recordTraces env cases results
@@ -894,7 +890,7 @@ runNext env opts suite cases =
 -- 摘要与旧 trace 一致时跳过：常态运行不额外加载；夹具改过的那一批各补一次
 -- `modulesForFile`（一次加载、不精化）。trace 缺失 / 加载失败时写空模块列表，选择面按
 -- 「trace 不可信」保守处理。
-recordTraces : Env -> List Case -> List TReport.CaseResult ->{EffFs.fs, EffEnv.env, EffProcess.process} Unit
+recordTraces : Env -> List Case -> List TReport.CaseResult ->{fs, Prelude.env, EffProcess.process} Unit
 recordTraces env cases results =
   let
     table = TTrace.loadTrace env.envRoot
@@ -902,7 +898,7 @@ recordTraces env cases results =
   in MkUnit
 
 -- | 内部：一条结果 → trace 更新。
-recordTrace : Env -> List (String, TTrace.TraceEntry) -> List Case -> TReport.CaseResult ->{EffFs.fs, EffEnv.env, EffProcess.process} Unit
+recordTrace : Env -> List (String, TTrace.TraceEntry) -> List Case -> TReport.CaseResult ->{fs, Prelude.env, EffProcess.process} Unit
 recordTrace env table cases r =
   if isSkipped r then
     pure MkUnit
@@ -937,7 +933,7 @@ findCase _ [] = Nothing
 findCase name (c :: rest) = if caseNameOf c == name then Just c else findCase name rest
 
 -- | 内部：逐条进度 sink；空串表示当前报告口径不输出。
-progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult ->{EffConsole.console} Unit
+progressSink : TDriver.Driver -> Int -> Int -> TReport.CaseResult ->{console} Unit
 progressSink driver total done r =
   let
     line = TDriver.renderProgressLine driver done total r
@@ -1013,7 +1009,7 @@ costOfCase costs c =
     Just ms => if ms > 0 then ms else fallback
 
 -- | 内部：Driver 进程内顺序执行；每条完成时回调 sink。
-runDriverWith : {r : Row} -> (Int -> TReport.CaseResult ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp | r} Unit) -> (Int -> TReport.CaseResult ->{EffConsole.console} Unit) -> Env -> TDriver.Driver ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp | r} (List TReport.CaseResult)
+runDriverWith : {r : Row} -> (Int -> TReport.CaseResult ->{fs, console, clock, Prelude.env, EffProcess.process, MutOp | r} Unit) -> (Int -> TReport.CaseResult ->{console} Unit) -> Env -> TDriver.Driver ->{fs, console, clock, Prelude.env, EffProcess.process, MutOp | r} (List TReport.CaseResult)
 runDriverWith sink sinkIO env driver =
   let
     store = driverStore env
@@ -1029,7 +1025,7 @@ runDriverWith sink sinkIO env driver =
 -- 对象，与日常 check/build 的缓存共用会把所有 worktree 的重建成本一次性打回冷态。持久根
 -- 让 `--only <owner/family>` 反复跑仍有命中；`VUNA_PKG_STATE` 显式设置时以它为准，
 -- 没有 `HOME` 时退回本次 run 的临时根。
-driverStore : Env ->{EffEnv.env} String
+driverStore : Env ->{Prelude.env} String
 driverStore env =
   let
     explicit = readEnvVar EVPkgState
@@ -1045,11 +1041,11 @@ mkDriverEnv : Env -> String -> TEnv.Env
 mkDriverEnv env store = TEnv.Env env.envTmp store env.envBase env.envRoot
 
 -- | 内部：执行 discovery 给的 case body。
-caseBody : Env -> Case ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit
+caseBody : Env -> Case ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} Unit
 caseBody env c = c.caseBodyOf env
 
 -- | 内部：`--repeat` 的 case body：按次数顺序跑，并记录每轮耗时。
-repeatBody : Env -> Case ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit
+repeatBody : Env -> Case ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} Unit
 repeatBody env c =
   let
     durations = runRepeated env c env.envRepeat 0 []
@@ -1061,7 +1057,7 @@ repeatBody env c =
       ("runs=${strOfInt runs} min=${strOfInt minMs}ms max=${strOfInt maxMs}ms spread=${strOfInt (maxMs - minMs)}ms flips=0")
 
 -- | 内部：逐轮执行并收集毫秒耗时。
-runRepeated : Env -> Case -> Int -> Int -> List Int ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} (List Int)
+runRepeated : Env -> Case -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} (List Int)
 runRepeated env c fuel i acc =
   if fuel <= 0 then
     pure (reverse acc)
@@ -1073,7 +1069,7 @@ runRepeated env c fuel i acc =
     in runRepeated env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
 
 -- | `--explain`：每个 case 的输入、动作序列与断言来源；不执行。
-explainSuite : Env -> List Case ->{EffFs.fs, EffConsole.console, EffEnv.env} Int
+explainSuite : Env -> List Case ->{fs, console, Prelude.env} Int
 explainSuite env cases =
   let
     _ = printCompiler env
@@ -1081,7 +1077,7 @@ explainSuite env cases =
   in 0
 
 -- | 内部：输出一个 case 的静态计划。
-explainOne : Case ->{EffConsole.console} Unit
+explainOne : Case ->{console} Unit
 explainOne c =
   let
     _ = printLine "case ${c.caseName}"
@@ -1090,7 +1086,7 @@ explainOne c =
   in MkUnit
 
 -- | 内部：按顺序输出全部 case（`mapEff` 的 effect 顺序会反转，打印必须显式递归）。
-explainCases : List Case ->{EffConsole.console} Unit
+explainCases : List Case ->{console} Unit
 explainCases [] = pure MkUnit
 explainCases (c :: rest) =
   let
@@ -1098,7 +1094,7 @@ explainCases (c :: rest) =
   in explainCases rest
 
 -- | 内部：按顺序输出计划行。
-explainLines : List String ->{EffConsole.console} Unit
+explainLines : List String ->{console} Unit
 explainLines [] = pure MkUnit
 explainLines (line :: rest) =
   let
@@ -1111,7 +1107,7 @@ explainLinesOf c =
   if listLength c.caseExplain == 0 then ["action: package-defined Vuna body"] else c.caseExplain
 
 -- | 内部：`--list`：id 由 `Test.Case` 渲染。
-listSuiteNext : Env -> SuiteOpts -> Suite -> List Case ->{EffFs.fs, EffConsole.console, EffEnv.env} Int
+listSuiteNext : Env -> SuiteOpts -> Suite -> List Case ->{fs, console, Prelude.env} Int
 listSuiteNext env opts suite cases =
   let
     _ = printCompiler env
@@ -1123,7 +1119,7 @@ listSuiteNext env opts suite cases =
 -- | `--inventory`：每个 case 一行 JSON（form / id / owner / family / cost / matrix / tags /
 -- areas / stages / inputs），不编译也不执行。`--all` 时各 family 依次输出，供文档
 -- 数字与切片下限生成器消费。
-printInventory : Env -> List Case ->{EffConsole.console} Int
+printInventory : Env -> List Case ->{console} Int
 printInventory env cases =
   let
     _ = mapEff (\c => printLine (inventoryLine env c)) cases
@@ -1184,7 +1180,7 @@ dirClaimed cases path =
   any (\c => any (\root => root == path || startsWith root path) (caseRootsAbs c)) cases
 
 -- | 内部：sidecar 的 `case.toml` 文本（`--audit` 的文本认领）。
-sidecarTextPairs : String ->{EffFs.fs} (List (String, String))
+sidecarTextPairs : String ->{fs} (List (String, String))
 sidecarTextPairs testRoot =
   let
     casesDir = "${testRoot}/cases"
@@ -1197,7 +1193,7 @@ sidecarTextPairs testRoot =
         names = readDir casesDir
       in collectSidecarTexts casesDir names
 
-collectSidecarTexts : String -> List String ->{EffFs.fs} (List (String, String))
+collectSidecarTexts : String -> List String ->{fs} (List (String, String))
 collectSidecarTexts _ [] = pure []
 collectSidecarTexts casesDir (name :: rest) =
   let
@@ -1247,7 +1243,7 @@ auditClaimed cases texts testRoot path =
   dirClaimed cases path || anyText texts (relativeTo testRoot path)
 
 -- | 内部：逐行打印 `orphan <rel>`。
-printOrphans : List String ->{EffConsole.console} Int
+printOrphans : List String ->{console} Int
 printOrphans [] = pure 0
 printOrphans (rel :: rest) =
   let
@@ -1262,7 +1258,7 @@ auditPathIgnored path = contains "/cases/codegen/" path || contains "/cases/lib/
 -- | 内部：全量 family cases 里没有被任何 case / section 脚本认领的夹具。family 配置漏掉一整族
 -- （或期望文件改错名）时 suite 会「少跑 case 却依然全绿」；本函数只服务 `--audit`，默认
 -- 护栏是同口径但只看 family 声明目录的 `familyOrphans`。
-auditOrphans : Suite ->{EffFs.fs} (List String)
+auditOrphans : Suite ->{fs} (List String)
 auditOrphans suite =
   let
     allFixtures = concatMapEff (collectFamilyFixtures suite.suiteTestRoot) suite.suiteFamilies
@@ -1272,7 +1268,7 @@ auditOrphans suite =
       (filter (\path => not (auditClaimed cases texts suite.suiteTestRoot path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
 
 -- | 内部：一个 family 声明目录下的全部 `.vuna`。
-collectFamilyFixtures : String -> Family ->{EffFs.fs} (List String)
+collectFamilyFixtures : String -> Family ->{fs} (List String)
 collectFamilyFixtures root family = collectVunaFiles "${root}/${family.familyDir}"
 
 -- | 内部：取前 `n` 个元素。
@@ -1297,7 +1293,7 @@ fixtureTopOf : String -> String -> List String
 fixtureTopOf familyDir name = ["${familyDir}/${name}"]
 
 -- | 内部：目录型夹具的入口文件路径（文件存在才算）。
-fixtureEntryOf : String -> String -> String -> String ->{EffFs.fs} (List String)
+fixtureEntryOf : String -> String -> String -> String ->{fs} (List String)
 fixtureEntryOf dir familyDir entry name =
   let
     entry' = substName name entry
@@ -1310,7 +1306,7 @@ substName : String -> String -> String
 substName name text = join name (split "\${case_name}" text)
 
 -- | 内部：一个 family 声明的目录里应被 case 认领的夹具（相对路径）；目录不存在给空列表。
-familyFixtures : String -> Family ->{EffFs.fs} (List String)
+familyFixtures : String -> Family ->{fs} (List String)
 familyFixtures root family =
   let
     dir = "${root}/${family.familyDir}"
@@ -1330,7 +1326,7 @@ familyOrphan : List Case -> String -> Bool
 familyOrphan cases path = not (dirClaimed cases path)
 
 -- | 精确护栏：family 声明目录里没被任何 case 认领的夹具（绝对路径）。
-familyOrphans : Suite ->{EffFs.fs} (List String)
+familyOrphans : Suite ->{fs} (List String)
 familyOrphans suite =
   let
     cases = discoverCases suite
@@ -1357,7 +1353,7 @@ auditCases paths =
   ]
 
 -- | `--audit`：列出未认领的夹具，返回退出码（有孤儿即 1）。
-auditSuite : SuiteOpts -> Suite ->{EffFs.fs, EffConsole.console} Int
+auditSuite : SuiteOpts -> Suite ->{fs, console} Int
 auditSuite _opts suite =
   let
     unclaimed = auditOrphans suite
@@ -1370,7 +1366,7 @@ auditSuite _opts suite =
       )
 
 -- | 内部：一组文件里最大的 mtime（缺失按 0）。
-maxMtime : Int -> List String ->{EffFs.fs} Int
+maxMtime : Int -> List String ->{fs} Int
 maxMtime acc [] = pure acc
 maxMtime acc (path :: rest) =
   let
@@ -1379,7 +1375,7 @@ maxMtime acc (path :: rest) =
 
 -- | 内部：`--watch` 的快照：suite 根、cases、整棵 `packages/`（任一区域的包改动都重跑）
 -- 与两个配置文件的 mtime 最大值。
-watchSnapshot : Suite ->{EffFs.fs} Int
+watchSnapshot : Suite ->{fs} Int
 watchSnapshot suite =
   let
     caseFiles = collectSourceFiles "${suite.suiteTestRoot}/cases"
@@ -1395,7 +1391,7 @@ concatAll [] = []
 concatAll (xs :: rest) = append xs (concatAll rest)
 
 -- | 内部：`--watch` 的轮询体：每 500ms 取一次快照，变化就重跑整个 suite。
-watchLoop : Int -> MutRef Session -> SuiteOpts -> Suite -> Int -> Int ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Int
+watchLoop : Int -> MutRef Session -> SuiteOpts -> Suite -> Int -> Int ->{fs, console, clock, Prelude.env, EffProcess.process, MutOp} Int
 watchLoop fuel sess opts suite last rc =
   if fuel <= 0 then
     pure rc
@@ -1412,7 +1408,7 @@ watchLoop fuel sess opts suite last rc =
         watchLoop (fuel - 1) sess opts suite last rc
 
 -- | `--watch`：先跑一次 suite，再持续轮询重跑。
-watchSuite : MutRef Session -> SuiteOpts -> Suite ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Int
+watchSuite : MutRef Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, MutOp} Int
 watchSuite sess opts suite =
   let
     rc = runSuiteOnce sess opts suite
@@ -1420,7 +1416,7 @@ watchSuite sess opts suite =
   in watchLoop 100000000 sess opts suite snapshot rc
 
 -- | `vuna test` 的入口：`--audit`、`--watch`、正常跑一次三选一。
-export runSuite : SuiteOpts -> Suite ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process} Int
+export runSuite : SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process} Int
 runSuite opts suite =
   MutRef.withMutRef
     (sessionNew "")
@@ -1429,7 +1425,7 @@ runSuite opts suite =
 -- | 跑一次 suite：建临时根与捕获 helper，解析 base / store / 编译器路径，构造 `Env`，
 -- 发现用例并注入默认护栏 case（family 孤儿、case 总数下限），再按 `--list` / worker /
 -- 父进程三条出口执行，最后删掉临时根。
-runSuiteOnce : MutRef Session -> SuiteOpts -> Suite ->{EffFs.fs, EffConsole.console, EffClock.clock, EffEnv.env, EffProcess.process, MutOp} Int
+runSuiteOnce : MutRef Session -> SuiteOpts -> Suite ->{fs, console, clock, Prelude.env, EffProcess.process, MutOp} Int
 runSuiteOnce sess opts suite =
   let
     root = suite.suiteRepoRoot

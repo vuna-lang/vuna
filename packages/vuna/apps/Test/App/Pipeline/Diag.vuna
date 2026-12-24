@@ -7,10 +7,6 @@ import Base.Data.List
 import Prelude.Nat
 import Prelude.String
 import Prelude.Unit
-import Base.Effect.Clock as EffClock
-import Base.Effect.Console as EffConsole
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import qualified Apps.Tool.Cli.Args
 import Compiler.Common.Check
@@ -32,7 +28,7 @@ caseRelOf env diagPath =
     relativeTo env.envTestRoot (Apps.Tool.Cli.Args.parentOf diagPath)
 
 -- | 读 `.diag.json` 并解析成期望键序列。
-export expectKeysOf : VEnv.Env -> String ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} (Check (List String))
+export expectKeysOf : VEnv.Env -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Check (List String))
 expectKeysOf env diagPath =
   let
     text = Action.readText diagPath

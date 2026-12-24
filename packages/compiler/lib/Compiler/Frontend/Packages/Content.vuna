@@ -19,7 +19,6 @@ import Compiler.Frontend.Manifest
 import Compiler.Common.Hash
 import Base.Data.List as List
 import Prelude.String as String
-import Base.Effect.Fs as EffFs
 
 -- | 收集时跳过的目录名（包内容角色；与 `Driver.Compile` 的构建扫描同源）。
 -- 名单真源在 `Compiler.Common.SkipDir`（闭合枚举 + 角色），此处只是角色绑定。
@@ -37,7 +36,7 @@ verifyHash expected actual = normalizeHash expected == normalizeHash actual
 -- | 包内全部文件（相对路径 + 字节），按路径升序。`.gitignore` 命中的文件与目录不参与
 -- 包内容（生成物不改变内容摘要与语义身份）。
 -- 遍历燃料耗尽时报 `icFuel`：部分文件集合会让内容摘要判「一致」，不能静默截断。
-export packageFilesEff : String ->{EffFs.fs} (Check (List PackageFile))
+export packageFilesEff : String ->{fs} (Check (List PackageFile))
 packageFilesEff root =
   let
     ignoreCtx0 = ignoreContextEff root
@@ -64,7 +63,7 @@ packageFilesEff root =
 pkgSourceDepth : Int
 pkgSourceDepth = 4096
 
-readManifestFile : String ->{EffFs.fs} (List PackageFile)
+readManifestFile : String ->{fs} (List PackageFile)
 readManifestFile root =
   let
     exists = fileExists "${root}/vuna.toml"
@@ -75,7 +74,7 @@ readManifestFile root =
     else
       pure []
 
-collectDirFiles : IgnoreContext -> Int -> String -> String ->{EffFs.fs} (Check (List PackageFile))
+collectDirFiles : IgnoreContext -> Int -> String -> String ->{fs} (Check (List PackageFile))
 collectDirFiles ctx fuel root rel =
   if fuel <= 0 then
     pure (icFuel "package file collection")
@@ -93,7 +92,7 @@ collectDirFiles ctx fuel root rel =
       else
         pure (OkC [])
 
-collectNames : IgnoreContext -> Int -> String -> String -> List String ->{EffFs.fs} (Check (List PackageFile))
+collectNames : IgnoreContext -> Int -> String -> String -> List String ->{fs} (Check (List PackageFile))
 collectNames ctx fuel root rel [] = pure (OkC [])
 collectNames ctx fuel root rel (name :: rest) =
   if fuel <= 0 then
@@ -110,7 +109,7 @@ collectNames ctx fuel root rel (name :: rest) =
               ErrC e => pure (ErrC e)
               OkC there => pure $ OkC $ append here there
 
-walkName : IgnoreContext -> Int -> String -> String -> String ->{EffFs.fs} (Check (List PackageFile))
+walkName : IgnoreContext -> Int -> String -> String -> String ->{fs} (Check (List PackageFile))
 walkName ctx fuel root rel name =
   if fuel <= 0 then
     pure (icFuel "package file collection")
@@ -146,7 +145,7 @@ sortByPath : List PackageFile -> List PackageFile
 sortByPath files = sortBy filePathLe files
 
 -- | 由 manifest + 文件集合构造 `PackageSource`（依赖声明只取别名与摘要）。
-export packageSourceEff : String -> Manifest ->{EffFs.fs} (Check PackageSource)
+export packageSourceEff : String -> Manifest ->{fs} (Check PackageSource)
 packageSourceEff root manifest =
   let
     filesR = packageFilesEff root

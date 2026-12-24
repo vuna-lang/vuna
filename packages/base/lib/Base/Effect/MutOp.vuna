@@ -2,12 +2,12 @@
 --
 -- 它是空效应族（无操作、无实例名、无 handler）：行条目只需要类型身份。
 -- 句柄自身是普通值（[Base.Container.MutRef] 等），单元身份由值携带；分配与读写要求
--- `() ->{mut | r} a`，作用域入口（`with*`）在结束时用 `\_ => runMain` 行擦除关闭能力，因此
+-- `() ->{mut | r} a`，作用域入口（`with*`）在结束时用编译器内部 `mut` 作用域原语关闭能力，因此
 -- `() ->{}` 里读不到任何可变句柄。纯度判据由 `() ->{}` 行表达。
 
 import Prelude
 
--- | 本地可变状态效应族（空 data；行里的 `EffLabel MutOp` 条目）。
+-- | 本地可变状态效应族（空 data；行里的效应标签条目）。
 export data MutOp : Type -> Type where
 
 -- | 表面效应名：`mut = MutOp`。

@@ -344,7 +344,7 @@ effectImplName _ Nothing = ""
 effectImplName ln (Just item) = langItemValue ln item
 
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
--- `init` / 入口 `main : () ->{r} a` 的展开走 `Prelude.runMain`；handler 实现名
+-- `init` / 入口 `main : () ->{r} a` 的执行走隐藏入口边界；handler 实现名
 -- 来自 `builtinEffects` 表；收尾合成的入口展示 / wrapper（`@vuna@main_show`、
 -- `@vuna@main_entry`）只被 main 钩子与 `IrEntry` 引用。`UN_UnusedDefinition` 用这份
 -- 名单豁免（删掉它们会让可执行包在运行期找不到入口）。
@@ -431,10 +431,10 @@ mainShowDefName = "@vuna@main_show"
 export mainEntryDefName : String
 mainEntryDefName = "@vuna@main_entry"
 
--- | main 入口的隐藏执行名（`Prelude.runMain`，编译器内建 helper）：codegen 的 main 钩子引用它，
--- 无论行是否为空都统一由它执行动作 `main`。
-export actionMainRunName : String
-actionMainRunName = "Prelude.runMain"
+-- | 入口边界的隐藏执行名（编译器内建 helper）：codegen 的 main 钩子引用它，
+-- 在默认 handler 安装后把最终入口 thunk 应用到 Unit。源码不可命名此帮助名。
+export entryRunName : String
+entryRunName = "@vuna@entry@run"
 
 -- | 本地 `mut` 作用域收口 helper：把 `() ->{mut | r} a` 收成 `() ->{ | r} a`。
 -- 只供 Base 的 `withMut*` 作用域入口在源码迁移后使用；入口不暴露。
@@ -991,7 +991,7 @@ baseIntrinsics : List Intrinsic
 -- 运行时续延：一次性 effect handler，由编译器内部运行时使用。
 -- 原生睡眠：微秒；真实实现是 `nanosleep`（阻塞，非忙等）。
 -- clock 族（与 effTimeUs 同族）；interp 不归约（OpNone），效果程序只 compile+run。
--- `Base.Effect.Clock` 与工具链的 sleep 都直接使用它。
+-- Prelude 的 `sleepMicros` 与工具链的 sleep 都直接使用它。
 -- 语言级调试构造（不经过宿主层；assert/todo 由 Resolve 在 release 构建拒绝）。
 -- `+ - * /` 只作为 codegen / interp 的映射目标（源码里的 `+` 等由 Loader
 -- 换成 `Prelude.Num` 的方法别名，精化期再特化回这四个内建），因此不再对用户源码可见。
@@ -1296,7 +1296,7 @@ internalIntrinsicNames =
   append (map intrinsicName internalIntrinsics)
     [
       discardLinFunName,
-      actionMainRunName,
+      entryRunName,
       mutScopeName,
       mutScopePureName,
       mainShowDefName,

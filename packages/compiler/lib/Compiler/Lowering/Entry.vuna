@@ -136,9 +136,9 @@ firstMissingHandler defs (name :: rest) =
     Just _ => firstMissingHandler defs rest
     Nothing => Just name
 
--- 不论 main 行是否为空（有无内建宿主标签），统一由隐藏的 `runMain` 关闭动作入口。
+-- 不论 main 行是否为空（有无内建宿主标签），统一由隐藏入口执行边界关闭动作入口。
 mainRunNameOf : List String -> String
-mainRunNameOf _ = actionMainRunName
+mainRunNameOf _ = entryRunName
 
 -- 只保留有宿主实现的内建标签（`builtinEffectImplOf` 为空则跳过）。
 filterMapRunDefault : LangNames -> List String -> List String

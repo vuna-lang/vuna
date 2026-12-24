@@ -18,8 +18,6 @@ import Compiler.Loader.CompilerId
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.Modules
 import Compiler.Target.Native.UnitCache
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 
 -- | native 产物的 codec 版本段。
 export nativeUnitObjectCodec : String
@@ -38,28 +36,28 @@ export nativeUnitTagOf : String -> String
 nativeUnitTagOf identity = "${nativeUnitTagDomain}/${hashHex identity}"
 
 -- | 模块所属包的状态根：包目录可写用 `<包目录>/.vuna`，只读则回退到用户缓存根。
-nativeBaseDirAction : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} String
+nativeBaseDirAction : PackageContext -> ClosureMod ->{fs, env} String
 nativeBaseDirAction ctx m =
   case rootOfName m.cmPkg (contextAllRoots ctx) of
     Just root => pkgStateDirAction (rootPkgDir root)
     Nothing => pkgStateDirAction (contextDir ctx)
 
 -- | 模块 native 产物目录（读路径，不创建）。
-export nativeUnitDirAction : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} String
+export nativeUnitDirAction : PackageContext -> ClosureMod ->{fs, env} String
 nativeUnitDirAction ctx m =
   let
     state = nativeBaseDirAction ctx m
   in (pkgNativeDirOf (scopedStateDir state) m.cmPkgKey)
 
 -- | 模块 native 产物文件（读路径，不创建）。
-export nativeUnitPathEff : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} String
+export nativeUnitPathEff : PackageContext -> ClosureMod ->{fs, env} String
 nativeUnitPathEff ctx m =
   let
     dir = nativeUnitDirAction ctx m
   in "${dir}/${modulePathOf m.cmName}.s"
 
 -- | 本包模块 native 产物文件（写路径：创建目录）。
-export ownNativeUnitPathEff : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} String
+export ownNativeUnitPathEff : PackageContext -> ClosureMod ->{fs, env} String
 ownNativeUnitPathEff ctx m =
   let
     state = ensurePkgStateDirAction (contextDir ctx)
@@ -70,7 +68,7 @@ ownNativeUnitPathEff ctx m =
     in path
 
 -- | 当前编译器身份的帧 tag。
-currentNativeTagEff : () ->{EffFs.fs, EffEnv.env} String
+currentNativeTagEff : () ->{fs, env} String
 currentNativeTagEff =
   let
     identity = cacheTagEff
@@ -90,7 +88,7 @@ decodeNativeUnit tag raw =
         Nothing
 
 -- | 读一个模块的 native 产物；帧头不匹配 / 缺失 / 损坏都当没有。
-export readNativeUnitEff : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} (Maybe NativeUnitCache)
+export readNativeUnitEff : PackageContext -> ClosureMod ->{fs, env} (Maybe NativeUnitCache)
 readNativeUnitEff ctx m =
   let
     path = nativeUnitPathEff ctx m
@@ -107,7 +105,7 @@ readNativeUnitEff ctx m =
       )
 
 -- | 写一个模块的 native 产物（内容不变返回 0）。
-export writeNativeUnitEff : PackageContext -> ClosureMod -> NativeUnitCache ->{EffFs.fs, EffEnv.env} Int
+export writeNativeUnitEff : PackageContext -> ClosureMod -> NativeUnitCache ->{fs, env} Int
 writeNativeUnitEff ctx m cache =
   let
     path = ownNativeUnitPathEff ctx m

@@ -12,10 +12,9 @@ sum (Succ m) =
     y = sum m
   in y + 1
 
-main : Int
+main : () ->{} Int
 main =
-  runMain (
-      handle (sum (natFromInt 2000)) {
+  handle (sum (natFromInt 2000)) {
         fun tock n -> n
       }
-    )
+    

@@ -2896,7 +2896,7 @@ rebuildGroups origNames newDefs clones groups =
     [] => []
     g :: rest => rebuildGroup origNames newDefs clones g :: rebuildGroups origNames newDefs clones rest
 
--- | 入口io handler 物化成普通定义：把入口的 `runMain (h main)` 写成 IR，
+-- | 入口io handler 物化成普通定义：把入口的 入口执行边界包住 handler 与 main 写成 IR，
 --   后续 Evidence / DirectEffect 才能看见 handler 安装点与具体 `comp`。只处理单个
 --   io handler 的入口（多 handler 链保持原入口路径，逐层语义由 direct lowering 处理）。
 record EntryMat where
@@ -2921,7 +2921,7 @@ materializeEntry entry used =
                  name = freshEntryName used
                  mainExpr = IrApp Nothing (IrGlobal h) (IrGlobal (irEntryMainOf e))
                  fullExpr =
-                   case irEntryRunMainOf e of
+                   case irEntryRunOf e of
                      Just rm => IrApp Nothing (IrGlobal rm) mainExpr
                      Nothing => mainExpr
                  deps = dedupeStr (irGlobalsOf fullExpr)

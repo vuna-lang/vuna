@@ -16,10 +16,9 @@ loop (Succ m) =
     y = loop m
   in y + 1
 
-main : Int
+main : () ->{} Int
 main =
-  runMain (
-      handle (
+  handle (
           handle (loop (natFromInt 5000)) {
             ctl log s k ->
               let
@@ -29,4 +28,4 @@ main =
         ) {
         fun tock n -> n
       }
-    )
+    

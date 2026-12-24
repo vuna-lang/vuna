@@ -7,10 +7,6 @@ import Base.Data.List
 import Prelude.Maybe
 import Prelude.String
 import Prelude.Unit
-import Base.Effect.Clock as EffClock
-import Base.Effect.Console as EffConsole
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
@@ -21,7 +17,7 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
 -- | 执行编译 + build.sh + 产物，并断言退出码 / 输出片段。
-export runtimeBody : VEnv.Env -> Int -> String -> String -> String -> Int ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit
+export runtimeBody : VEnv.Env -> Int -> String -> String -> String -> Int ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 runtimeBody env timeout caseName source expectedErr expectedExit =
   let
     start = TEnv.hostClockNow

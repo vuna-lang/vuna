@@ -22,8 +22,6 @@ import Compiler.Driver.Compile.Semantics
 import Compiler.Driver.Compile.Scan
 import Base.Data.List as List
 import Prelude.String as String
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Compiler.Frontend.Packages.Pkg
 
@@ -43,7 +41,7 @@ metaFileName = "build-meta.json"
 -- 源闭包身份
 -- ---------------------------------------------------------------
 -- 模块名升序：`collectFilesEff` 的顺序来自宿主目录枚举，不能进内容摘要。
-rootSources : Root ->{EffFs.fs} (List (String, Int))
+rootSources : Root ->{fs} (List (String, Int))
 rootSources root =
   let
     mods = scanRootsEff ScanDigest [root] []
@@ -53,7 +51,7 @@ rootSources root =
 closurePairOf : ClosureMod -> (String, Int)
 closurePairOf m = (m.cmName, m.cmKey)
 
-rootHash : Root ->{EffFs.fs} Int
+rootHash : Root ->{fs} Int
 rootHash root =
   let
     sources = rootSources root
@@ -74,7 +72,7 @@ closureDomain : String
 closureDomain = "vuna-source-closure 1"
 
 -- 入口文件 + 所有模块根的源码（模块名 → 哈希）。
-entrySource : String ->{EffFs.fs} (String, Int)
+entrySource : String ->{fs} (String, Int)
 entrySource entry =
   let
     content = readFile entry
@@ -84,7 +82,7 @@ entrySource entry =
 ownRootsOf : PackageContext -> List Root
 ownRootsOf ctx = filter (\r => rootName r == contextPackageName ctx) (contextScanRoots ctx)
 
-contextSources : PackageContext -> String ->{EffFs.fs} (List (String, Int))
+contextSources : PackageContext -> String ->{fs} (List (String, Int))
 contextSources ctx entry =
   let
     own = concatMapEff rootSources (ownRootsOf ctx)
@@ -92,7 +90,7 @@ contextSources ctx entry =
   in (append own [es])
 
 -- 依赖闭包（跳过第一个根：它是本包自己的 lib；base-only 由 build 不会走到）。
-dependencyHashes : PackageContext ->{EffFs.fs} (List (String, Int))
+dependencyHashes : PackageContext ->{fs} (List (String, Int))
 dependencyHashes ctx =
   case contextAllRoots ctx of
     [] => pure []
@@ -118,7 +116,7 @@ compilerClosureModule : String
 compilerClosureModule = "Compiler.Driver.Compile.BuildMeta"
 
 -- | 构建产物要写进 `build-id` 的身份。
-export buildIdForEff : PackageContext ->{EffFs.fs, EffEnv.env, EffProcess.process} String
+export buildIdForEff : PackageContext ->{fs, env, EffProcess.process} String
 buildIdForEff ctx =
   let
     own = concatMapEff rootSources (ownRootsOf ctx)
@@ -139,7 +137,7 @@ buildIdForEff ctx =
 --
 -- 取舍：依赖源码里的注释变化也会换依赖方地址（多一次未命中）；这换来不再维护一套身份/
 -- 覆盖记录：精化单元按固定路径落 `<pkg>/.vuna`（域名 `elab-unit`），对象库只留取包对象。
-manifestIdentityOf : Root -> Int ->{EffFs.fs} (String, String)
+manifestIdentityOf : Root -> Int ->{fs} (String, String)
 manifestIdentityOf root h =
   let
       tomlPath = "${rootDir root}/vuna.toml"
@@ -164,7 +162,7 @@ normalizeManifestLine line =
     line
 
 -- | 依赖根的源身份。
-depRootIdentityEff : Root ->{EffFs.fs, EffEnv.env, EffProcess.process} (String, String)
+depRootIdentityEff : Root ->{fs, env, EffProcess.process} (String, String)
 depRootIdentityEff root =
   let
     h = rootHash root
@@ -172,7 +170,7 @@ depRootIdentityEff root =
       _ = log! "debug" "dep-identity=${rootName root} verdict=manifest src=${strFromInt h}"
     in manifestIdentityOf root h
 
-export depIdentitiesEff : PackageContext ->{EffFs.fs, EffEnv.env, EffProcess.process} (List (String, String))
+export depIdentitiesEff : PackageContext ->{fs, env, EffProcess.process} (List (String, String))
 depIdentitiesEff ctx =
   case contextAllRoots ctx of
     [] => pure []
@@ -196,7 +194,7 @@ joinJsonList (x :: rest) = "${x},${joinJsonList rest}"
 -- `compiler` 段是**二进制身份**（`cache-tag`）：同版本不同二进制必须换 meta，
 -- 否则长期保留的 `.output` 会被误判「新鲜」。`sources` / `dependencies` 已按名排序，
 -- 摘要与 JSON 都不依赖宿主目录枚举顺序。
-export buildMetaText : PackageContext -> String -> Bool -> Int -> Bool ->{EffFs.fs, EffEnv.env} String
+export buildMetaText : PackageContext -> String -> Bool -> Int -> Bool ->{fs, env} String
 buildMetaText ctx entry linked opt debug =
   let
     sources = contextSources ctx entry
@@ -213,7 +211,7 @@ buildMetaText ctx entry linked opt debug =
 metaPathOf : String -> String
 metaPathOf outDir = "${outDir}/${metaFileName}"
 
-export writeBuildMeta : String -> PackageContext -> String -> Bool -> Int -> Bool ->{EffFs.fs, EffEnv.env} Int
+export writeBuildMeta : String -> PackageContext -> String -> Bool -> Int -> Bool ->{fs, env} Int
 writeBuildMeta outDir ctx entry linked opt debug =
   let
     text = buildMetaText ctx entry linked opt debug
@@ -221,7 +219,7 @@ writeBuildMeta outDir ctx entry linked opt debug =
   in (natToInt n)
 
 -- 同哈希跳过：meta 内容与期望（linked=true）完全一致，且产物二进制存在。
-export metaUpToDate : String -> PackageContext -> String -> String -> Int -> Bool ->{EffFs.fs, EffEnv.env} Bool
+export metaUpToDate : String -> PackageContext -> String -> String -> Int -> Bool ->{fs, env} Bool
 metaUpToDate outDir ctx entry binPath opt debug =
   let
       path = metaPathOf outDir

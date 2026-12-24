@@ -18,10 +18,9 @@ loop (Succ m) acc =
     v = askSpan (Span { lo = 1, hi = 2, step = 3 })
   in loop m (acc + v)
 
-main : Int
+main : () ->{} Int
 main =
-  runMain (
-      handle (loop (natFromInt 20000) 0) {
+  handle (loop (natFromInt 20000) 0) {
         fun askSpan p -> p.lo * 100 + p.hi * 10 + p.step
       }
-    )
+    

@@ -29,14 +29,11 @@ import Compiler.Target.Native.Model as NativeModel
 import Compiler.Target.Native.Module as NativeModule
 import Compiler.Target.Native.Render as NativeRender
 import Compiler.Target.Native.UnitCache
-import Base.Effect.Clock as EffClock
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
 
 -- | `debug` 为真时 native 发射源码行表（`.file` / `.loc`）。
-export compileBackendWithOpts : PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> Bool ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process} (Check (List String, List Diagnostic))
+export compileBackendWithOpts : PassTable.OptLevel -> PackageContext -> String -> Bool -> String -> Bool ->{fs, clock, env, EffProcess.process} (Check (List String, List Diagnostic))
 compileBackendWithOpts level ctx entry printResult outDir debug =
   let
     _ = ensureDirPath outDir
@@ -65,7 +62,7 @@ lowerProgramForCodegen ln entryMain datas defs globals =
     (\env => lowerModulesProgramOf (lwEnvWithEntryMain entryMain env))
 
 -- | codegen 的 lowering 入口：固定模块级装配。
-export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check IrProgram)
+export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{fs, env, EffProcess.process} (Check IrProgram)
 lowerProgramForCodegenEff ln _ctx entryMain datas defs globals =
   pure (lowerProgramForCodegen ln entryMain datas defs globals)
 
@@ -86,7 +83,7 @@ nativeLocNorm ctx entry path =
 -- | native 内建：直接在进程内跑后端（`Module.buildWith` + `Render.renderFiles`）。
 -- 位置路径先归一成与
 -- CWD 无关的相对路径（运行时错误与调试行表共用），再交给后端做目标能力校验。
-export runNativeBackend : LangNames -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List String, List Diagnostic))
+export runNativeBackend : LangNames -> PassTable.OptLevel -> PackageContext -> String -> IrProgram -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 runNativeBackend lang level ctx entry program printResult outDir debug =
   let
     program0 = normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program
@@ -113,7 +110,7 @@ nativeErrDiag err =
     Nothing => base
     Just (sp, name) => withContext sp name base
 
-emitNativeProgram : LangNames -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Bool ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List String, List Diagnostic))
+emitNativeProgram : LangNames -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 emitNativeProgram lang level ctx program printResult outDir debug =
   let
     identity = cacheTagEff
@@ -142,11 +139,11 @@ entryCapabilityWarnings ln target program =
     Just entry => rowCapabilityWarnings ln target entry.irEntryRowTags
 
 -- | 读闭包内所有模块的 native 产物；缺失 / 过期 / 损坏的模块直接跳过（build 时再算）。
-readNativeCachesEff : PackageContext -> List ClosureMod ->{EffFs.fs, EffEnv.env} (List (String, NativeUnitCache))
+readNativeCachesEff : PackageContext -> List ClosureMod ->{fs, env} (List (String, NativeUnitCache))
 readNativeCachesEff ctx mods = mapMaybeEff (readNativeCacheOne ctx) mods
 
 -- | 读一个模块的 native 产物；缺失 / 损坏按没命中处理。
-readNativeCacheOne : PackageContext -> ClosureMod ->{EffFs.fs, EffEnv.env} (Maybe (String, NativeUnitCache))
+readNativeCacheOne : PackageContext -> ClosureMod ->{fs, env} (Maybe (String, NativeUnitCache))
 readNativeCacheOne ctx m =
   let
     c = readNativeUnitEff ctx m
@@ -157,7 +154,7 @@ readNativeCacheOne ctx m =
       )
 
 -- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
-writeNativeCachesEff : PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite ->{EffFs.fs, EffEnv.env} Int
+writeNativeCachesEff : PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite ->{fs, env} Int
 writeNativeCachesEff _ _ _ [] = pure 0
 writeNativeCachesEff ctx mods files (w :: rest) =
   case findModByName w.nuwModule mods of
@@ -176,7 +173,7 @@ writeNativeCachesEff ctx mods files (w :: rest) =
           in writeNativeCachesEff ctx mods files rest
 
 -- | 把后端文件集写到 `outDir`（父目录按需创建；路径是后端给的相对路径）。
-writeNativeFiles : String -> List (String, String) ->{EffFs.fs, EffProcess.process} Int
+writeNativeFiles : String -> List (String, String) ->{fs, EffProcess.process} Int
 writeNativeFiles _ [] = pure 0
 writeNativeFiles outDir (f :: rest) =
   let

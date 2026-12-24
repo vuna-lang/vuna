@@ -16,8 +16,6 @@ import Compiler.Driver.Dt.Util
 import Compiler.Driver.Dt.ElabStart
 import Compiler.Driver.Dt.Visibility
 import Compiler.Driver.Dt.Materialize
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
 -- | 检查目标：入口文件，或一组显式模块名（lib / test 根 / app 根）。
@@ -34,7 +32,7 @@ export data CheckTarget(..) : Type where
 -- 审计日志的 subject 分类（case / 审计脚本按这个名字 grep）。
 
 -- 可执行包：入口文件 + 依赖模块（模块可见性由上下文的 roots 决定）。
-export dtLoad : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List Decl, List Diagnostic))
+export dtLoad : PackageContext -> String ->{fs, env, EffProcess.process} (Check (List Decl, List Diagnostic))
 dtLoad ctx entry =
   let
     _ = log! "info" "load-start"
@@ -59,7 +57,7 @@ dtLoad ctx entry =
 -- 阶段边界用**瞬时标记**（`vuna.load` / `vuna.resolve`）：`loadProject*` 是动作，
 -- 不能被纯跨度包住（执行发生在 runner 里），时间轴上只能是零宽度点（规范 §2）；
 -- 与 `log!` 文本行并存（文本行是既有口径，case 会 grep 它）。
-export dtLoadParts : PackageContext -> CheckTarget ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check ResolvedProject)
+export dtLoadParts : PackageContext -> CheckTarget ->{fs, env, EffProcess.process} (Check ResolvedProject)
 dtLoadParts ctx target =
   let
     _ = obsMarkEff "vuna.load"
@@ -86,7 +84,7 @@ dtLoadParts ctx target =
 -- 脏模块 + 入口声明；然后按同样顺序把干净产物合并回 DtProgram（codegen / 接口写仍看
 -- 整包）。干净模块判定在 Compile（依赖源哈希 + euDepHashes 链，保守传播）。
 -- | 包内逐模块增量加载：干净 / 依赖模块以预置模块进入 Loader。
-export dtLoadTargetPartsIncremental : PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check ResolvedProject)
+export dtLoadTargetPartsIncremental : PackageContext -> CheckTarget -> List ElabUnit -> List ElabUnit ->{fs, env, EffProcess.process} (Check ResolvedProject)
 dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
   let
     preloaded =
@@ -109,7 +107,7 @@ dtLoadTargetPartsIncremental ctx target depIfaces cleanIfaces =
             in (resolveProjectKeeping (contextRelease ctx) (preloadKeepOf allIfaces mods) filtered)
 
 -- | 只有依赖接口预置的加载（没有干净同包模块）。
-export dtLoadTargetPartsWithIfaces : PackageContext -> CheckTarget -> List ElabUnit ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check ResolvedProject)
+export dtLoadTargetPartsWithIfaces : PackageContext -> CheckTarget -> List ElabUnit ->{fs, env, EffProcess.process} (Check ResolvedProject)
 dtLoadTargetPartsWithIfaces ctx target ifaces =
   let
     preloaded = modulesOfIfaces ifaces

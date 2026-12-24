@@ -15,11 +15,7 @@ import Prelude.Result
 import Prelude.String
 import Prelude.Unit
 import Base.Container.MutRef as MutRef
-import Base.Effect.Clock as EffClock
-import Base.Effect.Console as EffConsole
 import Base.Effect.MutOp as EffMut
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Test.Bundle
 import Test.Case
@@ -28,6 +24,13 @@ import Test.Expect
 import Test.Project
 import Test.Report
 import Test.Schedule
+
+-- | 取环境变量，未设置或为空串时给 `Nothing`。
+getEnvNonEmpty : String ->{Prelude.env} (Maybe String)
+getEnvNonEmpty k =
+  let
+    v = getEnv k
+  in (if v == "" then Nothing else Just v)
 
 -- | 一次运行的选择条件与执行开关。
 export record EngineOpts where
@@ -108,7 +111,7 @@ belongsTo : Int -> Int -> Int -> Bool
 belongsTo i index count = if count <= 0 then False else i - i / count * count == index
 
 -- | 执行一个 case：`Broken` / `Skipped` 直接产出终态，`Ready` 跑体并检查超时。
-export runCaseWith : Env -> Case ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process} CaseResult
+export runCaseWith : Env -> Case ->{console, fs, Prelude.env, clock, EffProcess.process} CaseResult
 runCaseWith env c =
   case c.caseState of
     Broken msg =>
@@ -118,7 +121,7 @@ runCaseWith env c =
     Ready => runReadyWith env c
 
 -- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果；时钟走标准 clock 效应。
-runReadyWith : Env -> Case ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process} CaseResult
+runReadyWith : Env -> Case ->{console, fs, Prelude.env, clock, EffProcess.process} CaseResult
 runReadyWith env c =
   let
     start = now
@@ -153,40 +156,40 @@ hasFailureNamed name (e :: rest) =
   if e.expectationName == name && not (expectationOkOf e) then True else hasFailureNamed name rest
 
 -- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
-export runProjectWith : EngineOpts -> Env -> CaseSet ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process} (List CaseResult)
+export runProjectWith : EngineOpts -> Env -> CaseSet ->{console, fs, Prelude.env, clock, EffProcess.process} (List CaseResult)
 runProjectWith opts env p = runProjectWithOn (\_, _ => pure MkUnit) opts env p
 
 -- | 同 `runProjectWith`，每条结果产生后回调（`done` 从 1 开始，含 fail-fast 的 skip）。
-export runProjectWithOn : {r : Row} -> (Int -> CaseResult ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> CaseSet ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process | r} (List CaseResult)
+export runProjectWithOn : {r : Row} -> (Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> CaseSet ->{console, fs, Prelude.env, clock, EffProcess.process | r} (List CaseResult)
 runProjectWithOn sink opts env p =
   runCasesWithOn sink opts env (casesOf (selectProject opts p)) 1 []
 
 -- | 顺序执行选中的 case（并行由 CLI 子进程 worker 承担）。
-export runProjectMixed : EngineOpts -> Env -> CaseSet ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process} (List CaseResult)
+export runProjectMixed : EngineOpts -> Env -> CaseSet ->{console, fs, Prelude.env, clock, EffProcess.process} (List CaseResult)
 runProjectMixed opts env p = runProjectMixedOn (\_, _ => pure MkUnit) opts env p
 
 -- | 同 `runProjectMixed`，每条结果产生后实时回调。
-export runProjectMixedOn : {r : Row} -> (Int -> CaseResult ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> CaseSet ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process | r} (List CaseResult)
+export runProjectMixedOn : {r : Row} -> (Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> CaseSet ->{console, fs, Prelude.env, clock, EffProcess.process | r} (List CaseResult)
 runProjectMixedOn sink opts env p =
   runProjectWithOn sink opts env p
 
 -- | 标准效果行的顺序执行；并行由 CLI 子进程 worker 承担。
-export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process} (List CaseResult)
+export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{console, fs, clock, Prelude.env, EffProcess.process} (List CaseResult)
 runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => pure MkUnit) opts cost env p
 
 -- | 同 `runProjectParIO`，每条结果完成时写一行（顺序实时回调）。
-export runProjectParIOWith : (Int -> CaseResult ->{EffConsole.console} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process} (List CaseResult)
+export runProjectParIOWith : (Int -> CaseResult ->{console} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{console, fs, clock, Prelude.env, EffProcess.process} (List CaseResult)
 runProjectParIOWith sink opts cost env p =
   let
     selected = casesOf (selectProject opts p)
   in runProjectWithOn (liftProgress sink) opts env ({ p | projectCases = selected })
 
 -- | 内部：顺序路径的回调提升到标准行。
-liftProgress : (Int -> CaseResult ->{EffConsole.console} Unit) -> Int -> CaseResult ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process} Unit
+liftProgress : (Int -> CaseResult ->{console} Unit) -> Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process} Unit
 liftProgress sink done r = sink done r
 
 -- | 内部：顺序执行递归体；每条结果（含 fail-fast 的 skip）产生后回调。
-runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process | r} (List CaseResult)
+runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} (List CaseResult)
 runCasesWithOn _ _ _ [] _ acc = pure (reverse acc)
 runCasesWithOn sink opts env (c :: rest) done acc =
   if opts.optsFailFast && anyFailedResult acc then
@@ -214,12 +217,12 @@ exitCode opts results =
 
 -- | 执行 case 体：在标准效应行里安装 `TestEnv` handler（bundle 经 `MutRef` 原地累加），
 -- 返回最终 bundle。
-runBodyWith : Env -> ( () ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TestEnv} Unit ) ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process} Bundle
+runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} Bundle
 runBodyWith env body =
   let
-    wrapped : () ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TestEnv, EffMut.mut} Unit
+    wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv, EffMut.mut} Unit
     wrapped = \_ => body ()
-    go : MutRef.MutRef Bundle ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, EffMut.mut} Bundle
+    go : MutRef.MutRef Bundle ->{console, fs, Prelude.env, clock, EffProcess.process, EffMut.mut} Bundle
     go ref =
       handle wrapped {
         return u -> MutRef.read ref
@@ -307,7 +310,7 @@ runBodyWith env body =
   in withMutRef emptyBundle go
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
-runCaptured : ProcRequest ->{EffFs.fs, EffProcess.process} ProcResult
+runCaptured : ProcRequest ->{fs, EffProcess.process} ProcResult
 runCaptured req =
   let
     outPath = "${req.procOutDir}/stdout"
@@ -341,7 +344,7 @@ setStdin path (sh :: helper :: secs :: out :: err :: _rest :: argv) =
 setStdin path argv = argv
 
 -- | 内部：读文件；不存在给空串。
-readMaybeFile : String ->{EffFs.fs} String
+readMaybeFile : String ->{fs} String
 readMaybeFile path =
   let
     exists = fileExists path

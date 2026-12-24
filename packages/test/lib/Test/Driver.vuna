@@ -17,10 +17,6 @@ import Base.Data.List
 import Prelude.Maybe
 import Prelude.String
 import Prelude.Unit
-import Base.Effect.Clock as EffClock
-import Base.Effect.Console as EffConsole
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Test.Bundle
 import Test.Case
@@ -168,11 +164,11 @@ jobValueOf : Job a -> a
 jobValueOf j = j.jobValue
 
 -- | 标准效果行的执行（进程内顺序；进程级并行由 CLI 子进程 worker 承担）。
-export runIO : {r : Row} -> Env -> Driver ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (List CaseResult)
+export runIO : {r : Row} -> Env -> Driver ->{console, fs, clock, env, EffProcess.process | r} (List CaseResult)
 runIO env d = runIOWith (\_, _ => pure MkUnit) env d
 
 -- | 标准效果行的执行并逐条回调；允许调用方附加残余效应行。
-export runIOWith : {r : Row} -> (Int -> CaseResult ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} Unit) -> Env -> Driver ->{EffConsole.console, EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.process | r} (List CaseResult)
+export runIOWith : {r : Row} -> (Int -> CaseResult ->{console, fs, clock, env, EffProcess.process | r} Unit) -> Env -> Driver ->{console, fs, clock, env, EffProcess.process | r} (List CaseResult)
 runIOWith sink env d =
   runProjectWithOn sink d.driverOpts.driverEngine env (selectedOf d)
 

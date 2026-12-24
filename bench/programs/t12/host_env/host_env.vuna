@@ -1,15 +1,14 @@
 -- host_env：宿主 Env 效应。每轮读一次 HOME（结果丢弃）并计数，输出循环次数。
 -- native 宿主返回真实环境变量值。
 
-import Base.Effect.Env as EffEnv
 import Prelude.Nat as Nat
 
-loop : Nat -> Int ->{EffEnv.env} Int
+loop : Nat -> Int ->{env} Int
 loop 0 acc = pure acc
 loop (Succ m) acc =
   let
     _ = getEnv "HOME"
   in loop m (acc + 1)
 
-main : () ->{EffEnv.env} Int
+main : () ->{env} Int
 main = loop (natFromInt 200000) 0

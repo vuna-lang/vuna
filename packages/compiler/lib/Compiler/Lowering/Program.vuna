@@ -592,39 +592,25 @@ discardHelperIn ln t =
         Nothing
     _ => Nothing
 
--- | 合成 `Prelude.runMain`：把动作 thunk 应用到 Unit 实参（执行零参效应动作）。
--- 入口物化与 native main 钩子按名字引用它；源码里的 `runMain` 调用在 `forceEffArgOf`
--- 直接展开，不依赖这份定义。
-runMainArgBinder : IrBinder
-runMainArgBinder = IrBinder (-777001) (IrBUser "runMainArg") False (Just IrTyOpaque)
+-- | 合成隐藏入口执行边界：把入口动作 thunk 应用到 Unit 实参。
+-- 入口物化与 native main 钩子按名字引用它；源码不能调用这个内部名。
+entryRunArgBinder : IrBinder
+entryRunArgBinder = IrBinder (-777001) (IrBUser "entryRunArg") False (Just IrTyOpaque)
 
-runMainIrDef : LangNames -> IrDef
-runMainIrDef ln =
+entryRunIrDef : LangNames -> IrDef
+entryRunIrDef ln =
   let
     unitVal = IrCtor (unitTypeName ln) (unitCtorName ln) Nothing []
-    body = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar runMainArgBinder) unitVal
+    body = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar entryRunArgBinder) unitVal
   in IrDef
-    actionMainRunName
+    entryRunName
     1
     []
     (Just (IrTyFun (IrTyEffArrow (irRowOpen "r") IrTyOpaque) IrTyOpaque))
-    (IrDefBody [runMainArgBinder] (Just IrTyOpaque) body)
+    (IrDefBody [entryRunArgBinder] (Just IrTyOpaque) body)
     False
     False
     Nothing
-
--- | `Prelude.runMain e`：把动作 thunk 应用到 Unit 实参（执行零参效应动作）。
-forceEffArgOf : Term -> Maybe Term
-forceEffArgOf t =
-  case flattenAppSpine t of
-    (TGlobal g, args) =>
-      if g == actionMainRunName then
-        case filter runtimeArg args of
-          [e] => Just (firstOf e)
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
 
 -- | `@vuna@scope@mut e`：局部 mut 行收口，运行时只是同一动作 thunk。
 scopeMutArgOf : Term -> Maybe Term
@@ -660,39 +646,24 @@ lowerAppFuel fuel env st binders f a rig sp =
   else if rigIsErased rig then
     lowerTermFuel (fuel - 1) env st binders f
   else
-    case forceEffArgOf (TApp f a rig sp) of
-      Just action =>
-        Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
-            \p =>
-              let
-                unitIr = IrCtor (unitTypeName (lwLangOf env)) (unitCtorName (lwLangOf env)) Nothing []
-                actionIr = firstOf p
-              in OkC
-                (IrApp
-                  (justAppTy (appTyOfIr actionIr))
-                  (IrCast Nothing Nothing actionIr)
-                  unitIr,
-                  secondOf p)
-          )
+    case scopeMutArgOf (TApp f a rig sp) of
+      Just action => lowerTermFuel (fuel - 1) env st binders action
       Nothing =>
-        case scopeMutArgOf (TApp f a rig sp) of
-          Just action => lowerTermFuel (fuel - 1) env st binders action
-          Nothing =>
-            case mutPureArgOf (TApp f a rig sp) of
-              Just action =>
-                Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
-                    \p =>
-                      let
-                        unitIr = IrCtor (unitTypeName (lwLangOf env)) (unitCtorName (lwLangOf env)) Nothing []
-                        actionIr = firstOf p
-                      in OkC
-                        (IrApp
-                          (justAppTy (appTyOfIr actionIr))
-                          (IrCast Nothing Nothing actionIr)
-                          unitIr,
-                          secondOf p)
-                  )
-              Nothing => lowerAppRegular fuel env st binders f a rig sp
+        case mutPureArgOf (TApp f a rig sp) of
+          Just action =>
+            Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
+                \p =>
+                  let
+                    unitIr = IrCtor (unitTypeName (lwLangOf env)) (unitCtorName (lwLangOf env)) Nothing []
+                    actionIr = firstOf p
+                  in OkC
+                    (IrApp
+                      (justAppTy (appTyOfIr actionIr))
+                      (IrCast Nothing Nothing actionIr)
+                      unitIr,
+                      secondOf p)
+              )
+          Nothing => lowerAppRegular fuel env st binders f a rig sp
 
 -- | 普通应用路径（在隐藏 helper 展开之后）。
 lowerAppRegular : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
@@ -2113,9 +2084,9 @@ export assembleProgramOf : LangNames -> IrShared -> List String -> List String -
 assembleProgramOf ln shared defOrder dataOrder units entry =
   let
     rawDefs0 = concatMap unitDefsOf units
-    hasRunMain = memName actionMainRunName (map irDefName rawDefs0)
-    rawDefs = if hasRunMain then rawDefs0 else append rawDefs0 [runMainIrDef ln]
-    defOrder2 = if hasRunMain then defOrder else append defOrder [actionMainRunName]
+    hasEntryRun = memName entryRunName (map irDefName rawDefs0)
+    rawDefs = if hasEntryRun then rawDefs0 else append rawDefs0 [entryRunIrDef ln]
+    defOrder2 = if hasEntryRun then defOrder else append defOrder [entryRunName]
     rawDecls = concatMap unitDeclsOf units
     defTbl = HashMap.insertAll (map (\d => (irDefName d, d)) rawDefs) (HashMap.fromList [])
     declTbl = HashMap.insertAll (map (\d => (tyDeclNameOf d, d)) rawDecls) (HashMap.fromList [])

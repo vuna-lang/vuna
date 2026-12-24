@@ -1447,7 +1447,7 @@ fsCodeBodyInstrs (code :: rest) =
         (fsCodeBodyInstrs rest)
 
 -- | `rdi` = 负 errno（syscall 返回值）→ rax = 宿主码、rdx = 宿主码。
---   失败种类由状态码决定（`Base.Effect.Fs` 的 `fsErrorText` / `processErrorOfCode` 渲染文本），
+--   失败种类由状态码决定（标准效应实现渲染文本），
 --   运行时不再保留原始 errno。
 fsFailFn : NativeFunc
 fsFailFn =

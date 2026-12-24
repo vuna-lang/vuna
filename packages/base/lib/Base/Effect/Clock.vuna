@@ -1,2 +1,0 @@
--- | 时钟效应：声明位于隐藏 Prelude，本模块保留公开路径转发。
-export import Prelude (clock, now, sleepMicros)

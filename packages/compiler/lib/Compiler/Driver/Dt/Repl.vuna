@@ -31,8 +31,6 @@ import Compiler.Driver.Dt.Visibility
 import Compiler.Driver.Dt.Materialize
 import Compiler.Driver.Dt.ElabStart
 import Compiler.Driver.Dt.BuiltinElab
-import Base.Effect.Env as EffEnv
-import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 
 -- REPL 的表达式求值：上下文 + program 源码 + 表达式源码。
@@ -45,7 +43,7 @@ import Base.Effect.Process as EffProcess
 -- 加载，取回解析/限定后的体，再把这条合成定义从声明表里摘掉、交给 DT 精化。
 -- 全量加载 REPL program + 合成表达式定义，并取出 (DtProgram, Expr)。
 -- 接口路径不可用/闭包不完整时的回退目标（与 dtEvalExpr* 共用，避免两套加载语义）。
-export replProgramFull : PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (DtProgram, Expr))
+export replProgramFull : PackageContext -> String -> String ->{fs, env, EffProcess.process} (Check (DtProgram, Expr))
 replProgramFull ctx program exprSource =
   let
     projectR =
@@ -106,7 +104,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
 
 
 -- 会话入口带 termAux 预处理缓存（同一条加载/精化路径，缓存只是省的固定开销）。
-export replProgramWithIfacesAux : PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check ((DtProgram, Expr), Maybe AuxCache))
+export replProgramWithIfacesAux : PackageContext -> String -> String -> List ElabUnit -> Maybe AuxCache ->{fs, env, EffProcess.process} (Check ((DtProgram, Expr), Maybe AuxCache))
 replProgramWithIfacesAux ctx program exprSource ifaces cache =
   let
     _ = log! "debug" "iface-source=repl modules=${length ifaces}"
@@ -157,7 +155,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
 --      （按最大应用元数给 `Type -> … -> Type`），再用 `showTypeSig` 渲染。
 -- 推断结果由 REPL 写回源码后**再检查一遍**；失败回滚，不污染会话。
 -- 走全量加载路径（不复用依赖接口缓存）：自动签名只在定义时发生一次，正确性优先。
-export dtInferDefTypes : PackageContext -> String -> List String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List (String, String)))
+export dtInferDefTypes : PackageContext -> String -> List String -> String ->{fs, env, EffProcess.process} (Check (List (String, String)))
 dtInferDefTypes ctx program targets defSource =
   if length targets == 0 then
     pure (OkC [])
@@ -224,7 +222,7 @@ findDtDef name [] = Nothing
 findDtDef name (d :: rest) = if dtDefName d == name then Just d else findDtDef name rest
 
 -- 全量读取内存 program 的解析结果（Loader flatten → 入口+模块声明）。
-loadReplResolved : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check ResolvedProject)
+loadReplResolved : PackageContext -> String ->{fs, env, EffProcess.process} (Check ResolvedProject)
 loadReplResolved ctx source =
   let
     projectR = loadProjectSourceWithPreloaded PmTool ctx "<repl>" source []
@@ -235,7 +233,7 @@ loadReplResolved ctx source =
       )
 
 -- `:defs` / `:info`：program 里每个定义的 zonk 后类型文本。
-export dtBindingTypes : PackageContext -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check (List (String, String)))
+export dtBindingTypes : PackageContext -> String ->{fs, env, EffProcess.process} (Check (List (String, String)))
 dtBindingTypes ctx program =
   let
     resolvedR = loadReplResolved ctx program
@@ -257,7 +255,7 @@ dtBindingTypes ctx program =
 -- LSP hover：内存源码的洞目标（容错查询）。
 
 -- | LSP hover：内存源码的洞目标 + 局部 binder 类型（容错查询）。
-export dtElabSourceTolerant : PackageContext -> String -> String ->{EffFs.fs, EffEnv.env, EffProcess.process} (Check DtElabInfo)
+export dtElabSourceTolerant : PackageContext -> String -> String ->{fs, env, EffProcess.process} (Check DtElabInfo)
 dtElabSourceTolerant ctx label source =
   let
     projectR = loadModuleSourceWithPreloaded PmTool ctx label source []
