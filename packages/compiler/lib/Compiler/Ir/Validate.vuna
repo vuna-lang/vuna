@@ -9,7 +9,7 @@
 -- 数据定义在 `Ir.Model`，运行时符号契约在 `Ir.Runtime`，SCC 分组在 `Ir.Analysis`。
 
 import Base
-import Base.Data.Maybe as Maybe
+import Prelude.Maybe as Maybe
 import Base.Container.HashMap as HashMap
 import Compiler.Ir.Model
 import Compiler.Ir.Analysis

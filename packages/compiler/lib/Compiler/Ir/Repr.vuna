@@ -9,8 +9,8 @@
 
 import Base
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Ir.Model
 import Compiler.Ir.Kinds as Kinds
 

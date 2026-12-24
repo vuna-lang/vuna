@@ -1,6 +1,6 @@
 -- 效应基准：非尾递归的每一层都 perform 一次（深度 2000 → 1），测深栈上的顺序续延。
 
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 effect p
   fun ping : Int -> Int

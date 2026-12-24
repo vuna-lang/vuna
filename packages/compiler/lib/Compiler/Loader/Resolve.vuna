@@ -83,7 +83,7 @@ isBuiltinName name =
 -- 解析。这里只放行**纯解析**，语义仍由 `Elab` 的内建名字表决定。
 --
 -- `show` / `eq` / `neq` / `lt` / `le` / `gt` / `ge` 不在放行表里：class 与
--- 实例在库（`Base.Class.Eq` / `Base.Class.Ord` 等），裸名必须经 import 的导出表解析。
+-- 实例与类在 Prelude，裸名必须经 import 的导出表解析。
 isDtBuiltinName : LangNames -> String -> Bool
 isDtBuiltinName ln name = memName name (dtBuiltinNames ln)
 
@@ -93,15 +93,15 @@ isDtBuiltinName ln name = memName name (dtBuiltinNames ln)
 -- unbound/unknown 诊断，再给一条可操作提示（单文件 / 未 import 的场景）。
 classImportHint : String -> String
 classImportHint "Show" = " (class Show is not in scope)"
-classImportHint "Eq" = " (class Eq is not in scope; add `import Base.Class.Eq`)"
-classImportHint "Ord" = " (class Ord is not in scope; add `import Base.Class.Ord`)"
+classImportHint "Eq" = " (class Eq is not in scope; it is provided by Prelude)"
+classImportHint "Ord" = " (class Ord is not in scope; it is provided by Prelude)"
 classImportHint "show" = " (class method show is not in scope)"
-classImportHint "eq" = " (class method eq; add `import Base.Class.Eq`)"
-classImportHint "neq" = " (class method neq; add `import Base.Class.Eq`)"
-classImportHint "lt" = " (class method lt; add `import Base.Class.Ord`)"
-classImportHint "le" = " (class method le; add `import Base.Class.Ord`)"
-classImportHint "gt" = " (class method gt; add `import Base.Class.Ord`)"
-classImportHint "ge" = " (class method ge; add `import Base.Class.Ord`)"
+classImportHint "eq" = " (class method eq; it is provided by Prelude)"
+classImportHint "neq" = " (class method neq; it is provided by Prelude)"
+classImportHint "lt" = " (class method lt; it is provided by Prelude)"
+classImportHint "le" = " (class method le; it is provided by Prelude)"
+classImportHint "gt" = " (class method gt; it is provided by Prelude)"
+classImportHint "ge" = " (class method ge; it is provided by Prelude)"
 classImportHint _ = ""
 
 -- ---------------------------------------------------------------
@@ -1343,9 +1343,9 @@ startsUpperName name =
 
 -- 类型名解析（本模块声明的类型名**优先于**内建名；只查类型命名空间）。
 --
--- `Base.Data.Bool` 会重新声明 `data Bool`，此时 `Bool` 应解析成 `Base.Data.Bool.Bool`（mangled），
+-- 局部模块重新声明 `data Bool` 时，`Bool` 应解析成该模块的 mangled 名，
 -- 而不是内建 `Bool`——否则构造子检查会报 `constructor False does not return
--- Base.Data.Bool.Bool`（族名对不上）。因此 `nsTypes` 的判定必须排在内建名之前。
+-- 而不是内建 `Prelude.Bool`（族名对不上）。因此 `nsTypes` 的判定必须排在内建名之前。
 --
 -- 类型位置**只查类型命名空间**；找不到时按既有约定退化：
 --   1. 小写名是类型变量（隐式量化），但本模块同名的**值定义**（类型层 def，
@@ -1433,7 +1433,7 @@ resolveNonLowerTypeName ln modules label prefix ns imports name =
               Compiler.Common.Check.bind (modulesExportingTypeFromIdx ns.nsOpenIdx name) (
                   \pairs =>
                     case pairs of
-                      -- 类型位置也可能出现**跨模块 import 的构造子**（依赖类型索引，如 `import Base.Data.Nat`
+                      -- 类型位置也可能出现**跨模块 import 的构造子**（依赖类型索引，如 `import Prelude.Nat`
                       -- 后 `Vec Zero a` 的 `Zero`）。`modulesExportingType` 只查 `"type"` entry，找不到构造子，
                       -- 故退化到 `resolveCtor`（认 `"ctor"` entry；本地构造子已在上面处理）。
                       [] =>
@@ -1460,7 +1460,7 @@ resolveDottedTypeName ln modules label prefix ns imports name =
                     case hits of
                       [] =>
                         case resolveCtorDotted ln modules label prefix ns imports name of
-                          -- 依赖类型索引里的限定构造子（`Base.Effect.Kernel.Row.Nil`）：类型查找失败后退化到构造子命名空间。
+                          -- 依赖类型索引里的限定构造子（`Prelude.Row.Nil`）：类型查找失败后退化到构造子命名空间。
                           OkC t => OkC t
                           ErrC _ => rnNoLoc2 (TypeNotExported (memberLabel name ps) (firstModuleOf name ps)) (memberLabel name ps) (firstModuleOf name ps)
                       _ => Compiler.Common.Check.bind (unifyEntryPairs label "type" (memberLabel name ps) hits) (\p => OkC (secondOf p).target)
@@ -1857,7 +1857,7 @@ ctorPairTargets modules ((m, e) :: rest) =
 -- 可在定义体里引用的前导隐式 binder 的域（唯一清单）：`String` 名、`Type`、行 `Row`。
 -- 精化器把前导隐式 binder 都绑成擦除的 lambda，body 的类型位置用得到它们。名字同时给出
 -- 短名与 canonical 名：源码里 `String` / `Row` 尚未被解析成模块前缀，经 import 后引用的是
--- canonical 名（`Base.Data.String.String` / `Base.Effect.Kernel.Row`），两种形态都认。
+-- canonical 名（`Prelude.String.String` / `Prelude.Row`），两种形态都认。
 -- 其它域（`{x : a}` / `{n : Nat}`）不是可引用的隐式 binder——子句体按名字引用它们会报
 -- `RN_UnknownVariable`（负例 `dt_err/43_implicit_unnameable`）。
 implicitBinderDomainNames : LangNames -> List String

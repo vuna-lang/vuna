@@ -17,11 +17,11 @@
 -- 也不做跨定义内联、不做严格性分析、不引入表示决策。
 
 import Base
-import Base.Data.Bool as Bool
-import Base.Data.Int as Int
+import Prelude.Bool as Bool
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Ir.FamilyShape as Layout
 import Compiler.Ir.Model
 import Compiler.Ir.Sym

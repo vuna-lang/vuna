@@ -14,9 +14,9 @@
 
 import Base
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.Nat as Nat
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.Nat as Nat
+import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Compiler.Common.Loc

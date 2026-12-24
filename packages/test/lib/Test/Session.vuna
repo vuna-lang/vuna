@@ -4,11 +4,11 @@
 -- 具体宿主能力行里驱动一个存活子进程。
 
 import Base
-import Base.Data.Bool
-import Base.Data.Int
+import Prelude.Bool
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Nat
-import Base.Data.String
+import Prelude.Nat
+import Prelude.String
 import Base.Effect.Process as EffProcess
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole

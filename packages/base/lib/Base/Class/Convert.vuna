@@ -1,3 +1,0 @@
--- | 迁移桥：Convert / ConvertMaybe 已上移到 Prelude。
--- BOOTSTRAP-TODO(0.1.0-alpha.37): 源码 import 全部迁移到公开 Prelude 模块后删除本桥接模块。
-export import Prelude (Convert(..), ConvertMaybe(..))

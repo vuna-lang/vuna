@@ -5,11 +5,11 @@
 -- `recordAll` 也只有一份实现。
 
 import Base
-import Base.Data.Bool
-import Base.Data.Int
+import Prelude.Bool
+import Prelude.Int
 import Base.Data.List
-import Base.Data.String
-import Base.Data.Unit
+import Prelude.String
+import Prelude.Unit
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve

@@ -8,8 +8,8 @@
 import Base
 import Compiler.Frontend.Cst
 import Base.Data.List as List
-import Base.Data.String as String
-import Base.Data.Nat as Nat
+import Prelude.String as String
+import Prelude.Nat as Nat
 import Compiler.Loader.Layers
 import Compiler.Common.ErrorCatalog.Load
 import Compiler.Loader.Expand

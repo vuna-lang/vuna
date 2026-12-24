@@ -10,7 +10,7 @@
 import Base
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
-import Base.Data.Int as Int
+import Prelude.Int as Int
 import Compiler.Core.Term
 import Compiler.Core.NatView
 import Compiler.Core.Row
@@ -1048,7 +1048,7 @@ nthByte : List Int -> Int -> Int
 nthByte [] i = 0 - 1
 nthByte (c :: rest) i = if i <= 0 then c else nthByte rest (i - 1)
 
--- `strSubstring start len s`：与 runtime `dtp_substring` / `Base.Data.String.substring` 同语义
+-- `strSubstring start len s`：与 runtime `dtp_substring` / `Prelude.String.substring` 同语义
 -- （start/len 按字节 clamp：负 start 视为 0、负 len 视为 0、越界截断到末尾）。
 substringPrim : List Value -> Maybe Value
 substringPrim [startV, lenV, strV] =

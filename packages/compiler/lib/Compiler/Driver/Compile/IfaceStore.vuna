@@ -37,7 +37,7 @@ import Compiler.Loader.CompilerId
 import Compiler.Loader.Modules
 import Base.Container.MutRef
 import Base.Data.List as List
-import Base.Data.String as String
+import Prelude.String as String
 import Base.Effect.Env as EffEnv
 import Base.Effect.Fs as EffFs
 import Base.Effect.MutOp

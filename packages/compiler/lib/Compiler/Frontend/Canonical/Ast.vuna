@@ -37,11 +37,11 @@
 -- 是测试入口。
 
 import Base
-import Base.Class.Enumerate
-import Base.Data.Bool as Bool
+import Prelude.Class.Enumerate
+import Prelude.Bool as Bool
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Common.Encoding
 import Compiler.Frontend.Ast
 import Compiler.Common.Loc

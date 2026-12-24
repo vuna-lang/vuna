@@ -19,10 +19,10 @@ import Apps.Tool.SourceScan
 import Apps.Test.App.Suite
 import Apps.Test.App.Features as Features
 import Apps.Test.Run
-import Base.Data.Int
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Maybe
-import Base.Data.String as String
+import Prelude.Maybe
+import Prelude.String as String
 import Base.Effect.Clock as EffClock
 import Base.Effect.Console as EffConsole
 import Base.Effect.Env as EffEnv

@@ -3,9 +3,8 @@
 -- ops = 各段处理的元素个数之和（map / filter / zip / concatMap / foldr）。
 
 import Base.Data.List as List
-import Base.Data.Nat as Nat
-import Base.Data.Tuple
-import Base.Data.Tuple.Ops
+import Prelude.Nat as Nat
+import Prelude.Tuple
 
 isEven : Int -> Bool
 isEven x = x - x / 2 * 2 == 0

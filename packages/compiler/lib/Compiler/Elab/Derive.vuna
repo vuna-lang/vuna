@@ -4,8 +4,8 @@
 -- 的构造子骨架机械生成。因此这里把它展开成 `DInstance`，交给既有的实例精化（字典编码
 -- + 实例搜索）处理。
 --
--- class 声明、方法投影与内建类型实例的权威定义都在 `Prelude.Show` / `Base.Class.Eq` /
--- `Base.Class.Ord`（编译器不注入内建 class/实例）。本模块拿到的 derivings 名字已经由
+-- class 声明、方法投影与内建类型实例的权威定义都在 `Prelude.Show` / `Prelude.Internal.Class` /
+-- `Prelude.Internal.Class`（编译器不注入内建 class/实例）。本模块拿到的 derivings 名字已经由
 -- Loader 解析成完整类名（`Prelude.Show`）。因此：
 --   - 实例头与派生规则都按**解析后的完整类名**匹配（用户模块里同短名的 class 不会被
 --     当成内建类；不在支持列表的类报 `DeriveUnsupportedKind`）；
@@ -411,7 +411,7 @@ tupleShowElems proj (v :: rest) sp =
 -- Hashable
 -- ---------------------------------------------------------------
 -- 每个构造子一个分支：`hash (C f0 .. fn) = hashCombine ctorIndex (hashCombine (hash f0) ..)`；
--- 零字段 = 构造子下标。`hashCombine` 由 `Base.Class.Hashable` 导出（完全限定）。
+-- 零字段 = 构造子下标。`hashCombine` 由 `Prelude.Class.Hashable` 导出（完全限定）。
 -- | `deriving (Hashable)` 的方法体：对 `sx` 按构造子分派。
 hashBody : String -> String -> List Ctor -> NodeRef -> Expr
 hashBody proj combineProj ctors sp =
@@ -427,7 +427,7 @@ hashAlts proj combineProj ((Ctor cn ty ar cnsp) :: rest) i sp =
     body = hashFields proj combineProj vs (EInt i sp) sp
   in Alt pat body sp :: hashAlts proj combineProj rest (i + 1) sp
 
--- | 逐字段把 `hash field` 折进累加器（用完全限定的 `Base.Class.Hashable.hashCombine`）。
+-- | 逐字段把 `hash field` 折进累加器（用完全限定的 `Prelude.Class.Hashable.hashCombine`）。
 hashFields : String -> String -> List String -> Expr -> NodeRef -> Expr
 hashFields proj combineProj [] acc sp = acc
 hashFields proj combineProj (v :: rest) acc sp =

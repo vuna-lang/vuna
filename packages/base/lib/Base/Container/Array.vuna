@@ -4,12 +4,11 @@
 
 import Prelude
 export import Base.Container.ArrayOps (fromList, toList, length, get, set, make, insertAt, removeAt, foldl, foldr)
-import Base.Class.Foldable
-import Base.Data.Int
+import Prelude.Class.Foldable
+import Prelude.Int
 import Base.Container.MutDynArray
 import Base.Effect.MutOp
-import Base.Data.Nat
-import Base.Class.Ord
+import Prelude.Nat
 
 -- | 把 `MutDynArray` 的已用前缀复制成不可变数组（单次 O(n) 拷贝）。
 export fromDynArray : MutDynArray a ->{mut} Array a

@@ -2,7 +2,7 @@
 
 import Base
 import Base.Data.List as List
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 import qualified Base.Data.Vec as Vec
 import Base.Container.HashMap as HashMap
 import Compiler.Common.Check

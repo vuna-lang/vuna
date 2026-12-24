@@ -2,7 +2,7 @@
 -- native 宿主返回真实环境变量值。
 
 import Base.Effect.Env as EffEnv
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 loop : Nat -> Int ->{EffEnv.env} Int
 loop 0 acc = pure acc

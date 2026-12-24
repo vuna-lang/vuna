@@ -4,12 +4,12 @@
 -- 所以断言只写一遍；执行器只负责把输入变成 `Observation`（见 `Test.Exec`）。
 
 import Base
-import Base.Data.Bool
-import Base.Data.Int
+import Prelude.Bool
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Maybe
-import Base.Data.String
-import Base.Data.Unit
+import Prelude.Maybe
+import Prelude.String
+import Prelude.Unit
 import Test.Expect
 import Test.Env
 

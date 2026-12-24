@@ -16,7 +16,6 @@ import Base.Data.List as List
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Frontend.Lexer
-import Base.Class.Eq as Eq
 import Compiler.Frontend.Packages.Pkg
 import Base.Effect.Fs as EffFs
 

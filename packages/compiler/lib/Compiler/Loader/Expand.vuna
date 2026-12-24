@@ -20,7 +20,7 @@
 
 import Base
 import Base.Data.List as List
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Resolve
 import Compiler.Frontend.Ast

@@ -10,10 +10,10 @@
 -- 边界：只 import Base 与 `Native.Abi`；不依赖 codegen，便于单测。
 
 import Base
-import Base.Data.Bool as Bool
-import Base.Data.Int as Int
+import Prelude.Bool as Bool
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
+import Prelude.Maybe as Maybe
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Target.Native.Abi

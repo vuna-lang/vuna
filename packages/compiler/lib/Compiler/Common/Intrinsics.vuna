@@ -11,7 +11,7 @@
 --   - `Compiler.Core.Eval`：按 IntrinsicOp 归约。
 --
 -- 身份规则：内置实体按**声明的 symbol**判定，不按短名/lastName：
---   - Int / String 是语言 primitive 类型；动作类型由 `Base.Effect.Kernel` 的箭头行承载；
+--   - Int / String 是语言 primitive 类型；动作类型由箭头行承载；
 --   - Bool / List / Nat 是 Prelude 的普通 data，身份 = 完整限定名
 --     `Prelude.Bool` / `Prelude.List` / `Prelude.Nat`（常量在本模块的 canonical 族表）；
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
@@ -19,9 +19,9 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Common.RuntimeSym
-import Base.Data.String as Str
+import Prelude.String as Str
 import Base.Container.HashMap as HashMap
-import Base.Class.Enumerate
+import Prelude.Class.Enumerate
 import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------
@@ -39,7 +39,7 @@ export data BuiltinTy(..) : Type where
   IInt : BuiltinTy
   IStr : BuiltinTy
   IBool : BuiltinTy
-  -- `Base.Data.Nat.Nat`：canonical 归纳族，运行时表示是机器整数（Zero = 0、Succ 饱和 +1）。
+  -- `Prelude.Nat.Nat`：canonical 归纳族，运行时表示是机器整数（Zero = 0、Succ 饱和 +1）。
   INat : BuiltinTy
   -- `Base.Data.List.List <arg>`：族身份固定为 base 的普通 data 声明
   IList : BuiltinTy -> BuiltinTy
@@ -113,11 +113,11 @@ arrayTypeName ln = langItemValue ln LiArrayTypeName
 export linFunTypeName : LangNames -> String
 linFunTypeName ln = langItemValue ln LiLinFunTypeName
 
--- | `Base.Data.Unit.Unit` 的 canonical 族名（丢弃续延时构造 Unit 值用）。
+-- | `Prelude.Unit.Unit` 的 canonical 族名（丢弃续延时构造 Unit 值用）。
 export unitTypeName : LangNames -> String
 unitTypeName ln = langItemValue ln LiUnitTypeName
 
--- | `Base.Data.Unit.Unit` 的 canonical 构造子名。
+-- | `Prelude.Unit.Unit` 的 canonical 构造子名。
 export unitCtorName : LangNames -> String
 unitCtorName ln = langItemValue ln LiUnitCtorName
 
@@ -532,15 +532,15 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- 通用效应系统把行 / 行删除编码在 `base` 的数据里；编译器按**这些全名**识别该编码
 -- （不是内建：base 是唯一真源，名字集中在此处，不再散落）。
 -- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是 `EffLabel f`）。
--- | 效应行族 `Base.Effect.Kernel.Row`（Type-1 数据）。
+-- | 效应行族 `Prelude.Row`（Type-1 数据）。
 export effRowFamilyName : LangNames -> String
 effRowFamilyName ln = langItemValue ln LiActionRowFamilyName
 
--- | 空行构造子 `Base.Effect.Kernel.Row.Nil`。
+-- | 空行构造子 `Prelude.Row.Nil`。
 export effRowNilCtor : LangNames -> String
 effRowNilCtor ln = langItemValue ln LiActionRowNilCtor
 
--- | 行扩展构造子 `Base.Effect.Kernel.Row.(::)`（标签 + 尾行）。
+-- | 行扩展构造子 `Prelude.Row.(::)`（标签 + 尾行）。
 export effRowConsCtor : LangNames -> String
 effRowConsCtor ln = langItemValue ln LiActionRowConsCtor
 
@@ -786,7 +786,7 @@ boolTrueCtor ln = langItemValue ln LiBoolTrueCtor
 export boolFalseCtor : LangNames -> String
 boolFalseCtor ln = langItemValue ln LiBoolFalseCtor
 
--- | Nat 的完整符号身份（`Base.Data.Nat.Nat`）；运行时表示固定为机器整数
+-- | Nat 的完整符号身份（`Prelude.Nat.Nat`）；运行时表示固定为机器整数
 -- （Zero=0、Succ n=n+1 饱和），所以**不生成**变体类型（见 `Ir.Model` 的 `IrTyDecl`）。
 export natTypeName : LangNames -> String
 natTypeName ln = langItemValue ln LiNatTypeName
@@ -974,11 +974,11 @@ fromFloatMethodName ln = langItemValue ln LiFromFloatMethodName
 -- 内部 `bi_*` 只服务 codegen。分成两张表是为了让每段列表字面量的项大小留在
 -- 自举锚点的擦除检查 fuel 内（bootstrap 约束，见 docs/reference/compiler/bootstrap.md）。
 baseIntrinsics : List Intrinsic
--- 效果原语（`prim_*` 名；任何包可直接使用，推荐经 `Base.Effect.Kernel` 标签 + handler）。
+-- 效果原语（`prim_*` 名；内部运行时与标准效应实现使用）。
 -- 精化器合成的比较/相等特化名（内部：不对用户源码可见）。
 -- 内建类型构造子 Array 的原语（纯函数，不触碰外部世界）。
 -- 空数组字面量：non-expansive 的 `[||]`，让 `HashMap` 的空表这类零参多态值可泛化。
--- 字节切片（clamp 语义与 Base.Data.String.substring 一致），避免 List 桥接。
+-- 字节切片（clamp 语义与 Prelude.String.substring 一致），避免 List 桥接。
 -- 编译器内部缓存原语（Marshal 纯数据；含闭包会在运行期失败）。
 -- 异步子进程（workspace 并行 check）。spawn 返回 pid，wait 返回退出码。
 -- Nat 度量/算术：运行时表示是机器整数（Zero=0、Succ 饱和 +1）。
@@ -988,7 +988,7 @@ baseIntrinsics : List Intrinsic
 -- 供工具链的 stderr 报告使用；`prim_fail` 供工具链的 fuel 耗尽路径使用。
 -- 内部 cast（`visible = False`）：只由精化器插入，runtime 是恒等（不产生操作）；
 -- 运行时位置的不透明擦除依赖值靠它进出（见 docs/reference/language/effects.md §5/§6）。
--- 运行时续延：一次性 effect handler，只供 `Base.Effect.Kernel` 的包装使用；类型在源码层由 Base.Effect.Kernel 的 API 收紧。
+-- 运行时续延：一次性 effect handler，由编译器内部运行时使用。
 -- 原生睡眠：微秒；真实实现是 `nanosleep`（阻塞，非忙等）。
 -- clock 族（与 effTimeUs 同族）；interp 不归约（OpNone），效果程序只 compile+run。
 -- `Base.Effect.Clock` 与工具链的 sleep 都直接使用它。

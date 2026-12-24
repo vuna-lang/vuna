@@ -2,7 +2,7 @@
 -- Clock.Now 在 native 有真实 handler；这里不睡，只读。
 
 import Base.Effect.Clock as EffClock
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 loop : Nat -> Int ->{EffClock.clock} Int
 loop 0 acc = pure acc

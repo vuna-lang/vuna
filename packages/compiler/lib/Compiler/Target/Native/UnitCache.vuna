@@ -4,7 +4,7 @@
 -- 但缓存命中时必须一起恢复，才能保持 `runtime.s` 的字节与可达性分析不变。
 
 import Base
-import Base.Data.String as String
+import Prelude.String as String
 import Compiler.Common.Encoding
 import Compiler.Target.Native.Model
 

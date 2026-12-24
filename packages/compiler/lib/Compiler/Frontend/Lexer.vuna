@@ -17,9 +17,9 @@
 
 import Base
 import Base.Data.Bits as Bits
-import Base.Data.Int as Int
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.String as String
+import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.LexParse
 import Compiler.Frontend.Budget

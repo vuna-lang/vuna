@@ -12,12 +12,12 @@
 -- Core / Elab / Intrinsics / Lowering（由 `checks.ir-boundary` 的 native 规则守护）。
 
 import Base
-import Base.Data.Bool as Bool
-import Base.Data.Nat as Nat
-import Base.Data.Int as Int
+import Prelude.Bool as Bool
+import Prelude.Nat as Nat
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Common.Loc
 
 -- | native 后端的可预期失败：目标能力限制 / 不支持的输入 / 生成器不变量破坏。

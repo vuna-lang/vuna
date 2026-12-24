@@ -11,7 +11,7 @@
 -- （`Pair Int CliOpts`）。
 
 import Base
-import Base.Data.String as String
+import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.Modules
@@ -40,7 +40,7 @@ import Compiler.Common.Diagnostic
 import Compiler.Common.Diagnostic.Render
 import Compiler.Frontend.Manifest
 import Compiler.Driver.CheckPolicy
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 import Base.Container.MutRef
 import Base.Effect.MutOp
 import Base.Data.List as List

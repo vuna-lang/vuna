@@ -9,11 +9,11 @@
 -- 值本身；因此同一份内容在不同 checkout 下编码一致。
 
 import Base
-import Base.Class.Enumerate
+import Prelude.Class.Enumerate
 import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Base.Data.List as List
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 -- ---------------------------------------------------------------
 -- 枚举 tag：数字 = 闭合枚举的 `allValues` 声明序

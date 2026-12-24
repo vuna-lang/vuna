@@ -4,7 +4,7 @@
 
 import Base
 import Base.Data.List as List
-import Base.Data.String as String
+import Prelude.String as String
 
 -- | 改动类别（闭合集合）。
 export data ChangeKind(..) : Type where

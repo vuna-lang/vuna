@@ -10,7 +10,7 @@
 
 import Base
 import Compiler.Common.Check
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 import Base.Data.Vec as Vec
 
 -- | 模板替换：`<0>`/`<1>` 由 `Vec n String` 按序替换，arity 编译期锁定。

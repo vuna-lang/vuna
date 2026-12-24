@@ -1,3 +1,0 @@
--- | 迁移桥：Result 已上移到 Prelude；保留 Base 路径直到全仓 import 迁移。
--- BOOTSTRAP-TODO(0.1.0-alpha.45): 源码 import 全部迁移到公开 Prelude 模块后删除本桥接模块。
-export module Prelude.Result

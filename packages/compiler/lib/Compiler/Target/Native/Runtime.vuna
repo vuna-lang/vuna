@@ -16,12 +16,12 @@
 -- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Model,Abi,Gc}`。
 
 import Base
-import Base.Data.Bool as Bool
+import Prelude.Bool as Bool
 import Compiler.Ir.Sym
-import Base.Data.Int as Int
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.Maybe as Maybe
-import Base.Data.String as String
+import Prelude.Maybe as Maybe
+import Prelude.String as String
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Gc
 import Compiler.Target.Native.LogRuntime

@@ -4,7 +4,7 @@
 -- 两套 AST 的 `Expr` / `Pat` / `Decl` 形状各自独立，只有这里的名字编码共享）。
 
 import Base
-import Base.Data.String as String
+import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.Hash as Hash
 import Compiler.Common.TupleArity

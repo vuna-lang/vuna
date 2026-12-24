@@ -4,15 +4,13 @@
 -- base 模块不自动注入 Prelude，运算符 fixity 与实例需要显式 import。
 
 import Prelude
-import Base.Data.Bool
-import Base.Data.Int
+import Prelude.Bool
+import Prelude.Int
 import Base.Data.List
-import Base.Data.Maybe
-import Base.Data.Nat
-import Base.Data.Tuple
-import Base.Data.Tuple.Ops
-import Base.Class.Eq
-import Base.Class.Foldable
+import Prelude.Maybe
+import Prelude.Nat
+import Prelude.Tuple
+import Prelude.Class.Foldable
 -- | 持久 FIFO 队列；构造器不导出。
 export record Queue a where
   -- | 队首一侧：按出队顺序排列。

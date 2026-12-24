@@ -1,6 +1,6 @@
 -- 字符串基准：一次 `strConcatMany` 批拼 + 库 repeat / substring（后者走 `strSubstring` 原语）。
 
-import Base.Data.String as String
+import Prelude.String as String
 import Base.Data.List as List
 
 main : Int

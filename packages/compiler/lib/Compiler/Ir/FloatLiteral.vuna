@@ -13,10 +13,10 @@
 -- 边界：只 import Base（字符串 / 列表）；不 import 任何后端，也不读 IR 节点。
 
 import Base
-import Base.Data.Bool as Bool
-import Base.Data.Int as Int
+import Prelude.Bool as Bool
+import Prelude.Int as Int
 import Base.Data.List as List
-import Base.Data.String as String
+import Prelude.String as String
 
 -- | 源码字面量原文 → 汇编器接受的文本：原文直通，超范围时 `inf` / `-inf`。
 export irFloatLitText : String -> String

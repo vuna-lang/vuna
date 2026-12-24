@@ -12,7 +12,7 @@
 -- 本模块不 import `Check`（避免 Check -> Diagnostic -> Check 成环）：Span 来自 `Loc`。
 
 import Base
-import Base.Class.Enumerate
+import Prelude.Class.Enumerate
 import Compiler.Common.Loc
 import Compiler.Common.ErrorCatalog.Internal
 import Compiler.Common.ErrorCatalog.Tool

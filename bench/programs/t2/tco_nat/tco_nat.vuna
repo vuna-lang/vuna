@@ -1,7 +1,7 @@
 -- T2：Nat 结构递归的尾调用（`zero` / `Succ` 两支），压 `IrNatCase` 的尾位置传播。
 -- 一次 op 是一次尾调用
 
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 loop : Nat -> Nat -> Nat
 loop acc 0 = acc

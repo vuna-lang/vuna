@@ -2,7 +2,7 @@
 
 import Base.Container.Array as Array
 import Base.Data.List as List
-import Base.Data.Nat as Nat
+import Prelude.Nat as Nat
 
 churn : Int -> Int
 churn n =
