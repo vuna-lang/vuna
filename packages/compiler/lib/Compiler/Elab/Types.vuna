@@ -8,7 +8,6 @@ import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
 import Base.Container.Queue as Queue
 import Base.Data.List as List
-import Prelude.String
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv

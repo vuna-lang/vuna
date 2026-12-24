@@ -13,10 +13,7 @@
 -- 边界：只 import Base（字符串 / 列表）；不 import 任何后端，也不读 IR 节点。
 
 import Base
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.String as String
 
 -- | 源码字面量原文 → 汇编器接受的文本：原文直通，超范围时 `inf` / `-inf`。
 export irFloatLitText : String -> String
@@ -32,7 +29,7 @@ irFloatIntDigitsOf : String -> String
 irFloatIntDigitsOf raw =
   let
     body = if irFloatLitNegative raw then irStrDropFirst raw else raw
-  in case String.split "." body of
+  in case split "." body of
     [ip, _] => irStripLeadingZeros ip
     _ => irStripLeadingZeros body
 

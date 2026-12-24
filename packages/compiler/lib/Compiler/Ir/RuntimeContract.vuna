@@ -19,9 +19,7 @@
 -- Core/Elab/Intrinsics 与任何后端（`checks.ir-boundary` 守护）。
 
 import Base
-import Prelude.Bool as Bool
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 

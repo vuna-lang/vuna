@@ -17,9 +17,7 @@
 
 import Base
 import Base.Data.Bits as Bits
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.LexParse
 import Compiler.Frontend.Budget
@@ -495,7 +493,7 @@ identEnd fuel source off =
 -- | `Int` 字面量的上界（`Int.maxInt`）。字面量累加超过它就无法表示：在词法期报
 --   `LX_IntLiteralOutOfRange`，不再让 `acc * 10 + d` 静默回绕成小值或负数。
 export maxIntLiteral : Int
-maxIntLiteral = Int.maxInt
+maxIntLiteral = maxInt
 
 -- 十进制字面量的累加。每位先判「再乘 10 加 d 是否会超出 maxIntLiteral」，越界即报错；
 -- 因此 `9223372036854775807` 仍合法，`...808` 起报 `LX_IntLiteralOutOfRange`。
@@ -725,7 +723,7 @@ scanTextEscapedGo fuel multi cs segStart acc =
 
 -- 逆序分段 + 末段 → 正序拼接（单次 `strConcatMany`）。
 joinSegments : List String -> String -> String
-joinSegments acc last = String.join "" (reverse (last :: acc))
+joinSegments acc last = join "" (reverse (last :: acc))
 
 -- 洞内 token 扫描：从 `${` 之后开始，`{`/`}` 计深度，深度 0 的 `}` 不消费。
 -- 内部字符串/注释由 token 词法（`lexOneToken` / `skipTrivia`）整体跳过。

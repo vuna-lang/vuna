@@ -25,10 +25,7 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Frame
 import Compiler.Target.Native.Model

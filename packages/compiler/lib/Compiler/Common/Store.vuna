@@ -30,11 +30,8 @@
 
 import Base
 import Compiler.Common.Check
-import Prelude.Nat as Nat
 import Compiler.Common.Hash
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.String as String
 import Base.Effect.Process as EffProcess
 import Compiler.Common.CompilerObs
 
@@ -153,7 +150,7 @@ storeHeaderOfRaw raw =
         Nothing => Nothing
         Just (magic, tag, codec, lenText, digest) =>
           if magic == storeMagic then
-            case String.parseInt lenText of
+            case parseInt lenText of
               Just n => Just (Header tag codec n digest)
               Nothing => Nothing
           else

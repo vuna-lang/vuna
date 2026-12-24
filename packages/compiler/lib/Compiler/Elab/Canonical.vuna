@@ -15,11 +15,7 @@
 -- 解码器只服务 roundtrip 自检/测试（`decXComplete` 入口）；生产写侧只编码。
 
 import Base
-import Prelude.Class.Enumerate
-import Prelude.Bool as Bool
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.String as String
 import Compiler.Frontend.Canonical.Ast
 import Compiler.Common.Encoding
 import Compiler.Core.Canonical

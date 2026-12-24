@@ -1,5 +1,4 @@
 import Base
-import Prelude.Nat
 
 main : () ->{console} Int
 main () =

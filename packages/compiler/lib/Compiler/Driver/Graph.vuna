@@ -6,7 +6,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph

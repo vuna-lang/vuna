@@ -1,8 +1,6 @@
 -- 哈希基准：base 的 HashMap（小表扁平桶 → 32 叉持久 HAMT）。
 
 import Base.Container.HashMap as HashMap
-import Prelude.Nat as Nat
-import Prelude.Maybe
 
 keysFrom : Int -> Int -> List String
 keysFrom i k = if k <= 0 then [] else strFromInt i :: keysFrom (i + 1) (k - 1)

@@ -3,9 +3,7 @@
 -- 分桶结果只由输入决定（权重降序 + 稳定插入），同一份输入在任意并行度下得到同一组桶。
 
 import Base
-import Prelude.Int
 import Base.Data.List
-import Prelude.Tuple
 
 -- | 一个待调度单元：值 + 预估耗时（毫秒）。值本身只被调用方的桶体解引用，
 -- 调度（LPT 分桶）只看耗时。

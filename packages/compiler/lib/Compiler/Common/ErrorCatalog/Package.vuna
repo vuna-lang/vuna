@@ -7,9 +7,7 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.CatalogSupport
-import Prelude.Nat as Nat
 import Base.Data.Vec as Vec
-import Prelude.Class.Enumerate
 -- | 诊断域实现：Compiler.Common.ErrorCatalog.Package.PkgError（目录/模板见 diagnostics.md）。
 export data PkgError(..) : Nat -> Type where
   -- arity 0

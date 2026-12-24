@@ -1,10 +1,7 @@
 -- 哈希容器基准：Base.Container.HashMap 的 insert / remove / lookup / size（O(1) 计数）。
 
 import Base.Container.HashMap as HashMap
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.Nat as Nat
 
 scramble : Int -> Int
 scramble i =

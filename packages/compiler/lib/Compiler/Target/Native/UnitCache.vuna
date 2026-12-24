@@ -4,7 +4,6 @@
 -- 但缓存命中时必须一起恢复，才能保持 `runtime.s` 的字节与可达性分析不变。
 
 import Base
-import Prelude.String as String
 import Compiler.Common.Encoding
 import Compiler.Target.Native.Model
 
@@ -18,7 +17,7 @@ export record NativeUnitCache(..) where
 
 -- | 模块 key（`A.B`）→ native 文件路径（`A/B.s`），与 `Native.Render.fileOfKey` 同口径。
 export nativeFileOfKey : String -> String
-nativeFileOfKey key = String.join "/" (String.split "." key) ++ ".s"
+nativeFileOfKey key = join "/" (split "." key) ++ ".s"
 
 -- | 静态闭包编码。
 encClosure : NativeClosure -> List String -> List String

@@ -19,10 +19,7 @@
 -- 边界：只 import Base 与 `Native.Model`。
 
 import Base
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.String as String
 import Compiler.Target.Native.Model
 import Compiler.Target.Native.Pal
 
@@ -96,11 +93,11 @@ frameSlotOffOf _ = Nothing
 
 -- | `Int` 的最大值（64 位二进制补码：`2^63 - 1`）。
 export nativeMaxInt : Int
-nativeMaxInt = Int.maxInt
+nativeMaxInt = maxInt
 
 -- | `Int` 的最小值（`-2^63`）。
 export nativeMinInt : Int
-nativeMinInt = Int.minInt
+nativeMinInt = minInt
 
 -- | 寄存器身份：槽里没有 `Eq Reg`，渲染文本即身份。
 export sameReg : Reg -> Reg -> Bool

@@ -10,7 +10,6 @@
 import Base
 import Base.Container.HashMap
 import Base.Data.List as List
-import Prelude.Class.Enumerate
 import Compiler.Common.RuntimeSym
 export module Compiler.Common.RuntimeSym
 

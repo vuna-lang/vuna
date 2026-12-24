@@ -5,7 +5,6 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.Maybe as Maybe
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Common.Check
@@ -44,7 +43,6 @@ import Compiler.Frontend.Manifest
 import Compiler.Common.CompilerObs
 import Compiler.Common.EnvVar
 import Base.Data.List as List
-import Prelude.Nat as Nat
 import Base.Container.MutRef
 import Base.Effect.MutOp
 import Base.Effect.Process as EffProcess

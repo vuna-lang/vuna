@@ -26,11 +26,7 @@ import Apps.Test.App.Discovery as Discovery
 import Test.Exec as TExec
 import Test.Observe as TObserve
 import Test.Stage as TStage
-import Prelude.Int
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.String as String
-import Prelude.Unit
 import Base.Effect.Process as EffProcess
 import Test.Case as TCase
 import Test.Driver as TDriver
@@ -2031,7 +2027,7 @@ readInnerTotal path =
     else
       let
         text = TEnv.hostReadFile path
-      in fromMaybe 0 $ String.parseInt $ trim $ fromMaybe "" text
+      in fromMaybe 0 $ parseInt $ trim $ fromMaybe "" text
 
 -- | 内部：按行号转发未处理过的 inner 行。
 forwardInnerFrom : PkgTestCache -> Int -> Int -> Int -> List String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} Int
@@ -2052,7 +2048,7 @@ emitInnerLine cache total done line =
       let
         ms =
           case rest of
-            m :: _ => fromMaybe 0 (String.parseInt m)
+            m :: _ => fromMaybe 0 (parseInt m)
             [] => 0
       in if cache.pcJson then
         TEnv.hostPrint "${TReport.renderInnerLine True done total id status ms}\n"

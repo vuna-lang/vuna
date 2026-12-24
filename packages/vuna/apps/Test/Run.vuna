@@ -20,8 +20,6 @@ import Compiler.Common.Check
 import Compiler.Common.EnvVar
 import Apps.EnvVar
 import Compiler.Common.Walk
-import Prelude.Nat as Nat
-import Prelude.Maybe as Maybe
 import Compiler.Common.Diagnostic
 import qualified Compiler.Common.Diagnostic.Render
 import Compiler.Loader.CompilerId

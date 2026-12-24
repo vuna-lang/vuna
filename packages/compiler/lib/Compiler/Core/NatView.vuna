@@ -6,7 +6,6 @@
 -- 构造子名或维护链长/燃料启发式。
 
 import Base
-import Prelude.Int as Int
 import Compiler.Core.Term
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
@@ -61,7 +60,7 @@ natCtorOf _ NatStuck = Nothing
 -- `TNat` 直接返回；源码能写出的开放链（`Succ` 构造子应用 / 应用脊）沿链折回。
 -- 这是 `Prelude.Nat` 唯一的该项实现，Lowering / 擦除检查 / 终止性输入共用。
 natLiteralMax : Int
-natLiteralMax = Int.maxInt
+natLiteralMax = maxInt
 
 natLiteralNext : Int -> Int
 natLiteralNext n = if n >= natLiteralMax then natLiteralMax else n + 1

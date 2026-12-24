@@ -19,7 +19,6 @@
 -- 不下钻 Core / Elab / Intrinsics / Lowering。
 
 import Base
-import Prelude.Class.Enumerate
 import Compiler.Common.Loc
 import Compiler.Ir.Sym
 

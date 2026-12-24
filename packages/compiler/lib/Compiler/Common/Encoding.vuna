@@ -28,11 +28,7 @@
 -- 解析只在**载荷读回**与 roundtrip 自检里用；写侧只编码。
 
 import Base
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.String as String
 
 -- | 解析光标：`curS` 是尚未消费的**整个**字节串（不切片），`curI` 是已消费偏移。
 --

@@ -20,9 +20,7 @@
 -- 也不 import 任何后端。纯函数、确定性、无 fuel 预算外的截断。
 
 import Base
-import Prelude.Bool as Bool
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Ir.FamilyShape as Layout

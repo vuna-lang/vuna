@@ -5,10 +5,8 @@
 -- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
 -- 读写都是原地操作（同一块存储），不是函数式 state 的线程化。
 
-import Prelude
 import Base.Effect.MutOp
 import Base.Container.Scope
-import Prelude.Unit
 
 -- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`（native heap cell）。
 export newtype MutRef a : Type where

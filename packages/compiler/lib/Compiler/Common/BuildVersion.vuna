@@ -6,8 +6,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.String as String
 import Compiler.Common.Version
 import Compiler.Common.VunaHome
 
@@ -25,7 +23,7 @@ buildVersionEff =
         Just h => ["${h}/lib/vuna/${buildVersionFileName}"]
         Nothing => []
     found = readFirst homeCandidates
-  in (Maybe.fromMaybe vunaVersion found)
+  in (fromMaybe vunaVersion found)
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
 readFirst : List String ->{fs} (Maybe String)
@@ -36,6 +34,6 @@ readFirst (path :: rest) =
   in if exists then
       let
         text = readFile path
-      in Just $ String.trim text
+      in Just $ trim text
     else
       readFirst rest

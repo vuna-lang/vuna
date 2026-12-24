@@ -1,6 +1,5 @@
 -- 效应基准：每轮单独安装一次 handler、perform 一次再拆掉，测 MkHandle/finish 的固定成本。
 
-import Prelude.Nat as Nat
 
 effect p
   fun ping : Int -> Int

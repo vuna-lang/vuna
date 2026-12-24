@@ -18,7 +18,6 @@ import Compiler.Common.SkipDir
 import Compiler.Frontend.Manifest
 import Compiler.Common.Hash
 import Base.Data.List as List
-import Prelude.String as String
 
 -- | 收集时跳过的目录名（包内容角色；与 `Driver.Compile` 的构建扫描同源）。
 -- 名单真源在 `Compiler.Common.SkipDir`（闭合枚举 + 角色），此处只是角色绑定。

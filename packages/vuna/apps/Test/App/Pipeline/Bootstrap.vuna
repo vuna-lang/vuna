@@ -1,11 +1,7 @@
 -- | 自举锚点冒烟夹具的 `Test.Case` body（锚点能把夹具编译、链接、跑出预期输出）。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.String
-import Prelude.Unit
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect

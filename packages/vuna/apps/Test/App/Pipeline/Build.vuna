@@ -1,11 +1,7 @@
 -- | 产物构建的共享缓存与进程封装，供 runtime / golden / bootstrap 复用。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.String
-import Prelude.Unit
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Compiler.Common.Loc

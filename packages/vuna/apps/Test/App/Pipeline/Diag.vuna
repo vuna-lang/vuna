@@ -1,12 +1,7 @@
 -- | 结构化诊断的期望与投影，供 `Test.Case` body 直接构造断言。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.Nat
-import Prelude.String
-import Prelude.Unit
 import Base.Effect.Process as EffProcess
 import qualified Apps.Tool.Cli.Args
 import Compiler.Common.Check

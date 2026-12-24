@@ -2,7 +2,6 @@
 
 import Base.Container.Array as Array
 import Base.Data.List as List
-import Prelude.Nat as Nat
 
 -- 尾递归构造 + reverse，避免深栈。
 build : Int -> Int -> List Int -> List Int

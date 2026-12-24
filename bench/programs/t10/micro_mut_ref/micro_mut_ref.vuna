@@ -2,7 +2,6 @@
 
 import Base.Effect.MutOp
 import Base.Container.MutRef as MutRef
-import Prelude.Nat as Nat
 bump : MutRef Int -> Nat ->{mut} Int
 bump cell 0 = MutRef.read cell
 bump cell (Succ m) =

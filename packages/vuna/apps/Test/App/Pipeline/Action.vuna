@@ -5,11 +5,7 @@
 -- handler 链里执行。
 
 import Base
-import Prelude.Bool
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.String
-import Prelude.Unit
 import Base.Effect.MutOp
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv

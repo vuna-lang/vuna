@@ -21,7 +21,6 @@ import Compiler.Loader.CompilerId
 import Compiler.Driver.Compile.Semantics
 import Compiler.Driver.Compile.Scan
 import Base.Data.List as List
-import Prelude.String as String
 import Base.Effect.Process as EffProcess
 import Compiler.Frontend.Packages.Pkg
 
@@ -154,8 +153,8 @@ manifestIdentityText toml = join "\n" $ map normalizeManifestLine $ lines toml
 -- | 内部：单行归一；没有路径值的行原样返回。
 normalizeManifestLine : String -> String
 normalizeManifestLine line =
-  if List.length (String.split "../" line) > 1 then
-    case String.split "\"" line of
+  if List.length (split "../" line) > 1 then
+    case split "\"" line of
       [pre, _path, post] => "${pre}\"<dep>\"${post}"
       _ => line
   else

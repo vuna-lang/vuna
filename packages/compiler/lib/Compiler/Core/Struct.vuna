@@ -6,7 +6,6 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -40,7 +39,7 @@ structFamilyPrefix = "@vuna@struct@"
 
 -- | 排序后的字段名 → 规范布局族名（长度前缀编码，避免 label 中分隔符歧义）。
 export structFamilyName : List String -> String
-structFamilyName labels = structFamilyPrefix ++ String.join "" (map encodeStructLabel labels)
+structFamilyName labels = structFamilyPrefix ++ join "" (map encodeStructLabel labels)
 
 encodeStructLabel : String -> String
 encodeStructLabel label = "${strFromInt (strLength label)}:${label}"
@@ -238,12 +237,12 @@ structOffsetBinderParts name =
   if startsWith structOffsetBinderPrefix name then
     let
       payload = strSubstring (strLength structOffsetBinderPrefix) (strLength name - strLength structOffsetBinderPrefix) name
-    in case String.split ":" payload of
+    in case split ":" payload of
          [idxText, label, seqText] =>
-           case String.parseInt idxText of
+           case parseInt idxText of
              Nothing => Nothing
              Just idx =>
-               case String.parseInt seqText of
+               case parseInt seqText of
                  Nothing => Nothing
                  Just seq => Just (idx, label, seq)
          _ => Nothing

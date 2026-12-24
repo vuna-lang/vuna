@@ -5,7 +5,6 @@
 -- `() ->{mut | r} a`，作用域入口（`with*`）在结束时用编译器内部 `mut` 作用域原语关闭能力，因此
 -- `() ->{}` 里读不到任何可变句柄。纯度判据由 `() ->{}` 行表达。
 
-import Prelude
 
 -- | 本地可变状态效应族（空 data；行里的效应标签条目）。
 export data MutOp : Type -> Type where

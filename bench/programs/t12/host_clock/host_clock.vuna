@@ -1,7 +1,6 @@
 -- host_clock：宿主 Clock 效应。每轮读一次时间戳并丢弃，输出循环次数。
 -- Clock.Now 在 native 有真实 handler；这里不睡，只读。
 
-import Prelude.Nat as Nat
 
 loop : Nat -> Int ->{clock} Int
 loop 0 acc = pure acc

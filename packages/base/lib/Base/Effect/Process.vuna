@@ -1,5 +1,4 @@
 -- | 进程效应：行标签是 `process`，操作显式声明、可被用户 handler 拦截。
-import Prelude
 import Prelude.Io
 
 -- | 交互式子进程的读结果。

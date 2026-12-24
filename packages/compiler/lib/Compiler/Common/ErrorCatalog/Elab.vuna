@@ -11,9 +11,7 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.CatalogSupport
-import Prelude.Nat as Nat
 import Base.Data.Vec as Vec
-import Prelude.Class.Enumerate
 -- ---------------------------------------------------------------
 -- TC_：精化 / 终止性 / 覆盖性诊断（Elab）
 -- arity = 构造子索引；String payload = 消息模板（占位符 `<0>` `<1>`…）

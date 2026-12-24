@@ -7,7 +7,6 @@
 import Base
 import Compiler.Common.Check
 import Base.Data.List as List
-import Prelude.String as String
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Frontend.Manifest
 

@@ -7,7 +7,6 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs
-import Prelude.String as String
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Packages.Pkg
 export import Compiler.Loader.Load (ResolvedProject(..))

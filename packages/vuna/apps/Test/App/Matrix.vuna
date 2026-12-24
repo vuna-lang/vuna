@@ -6,7 +6,6 @@
 
 import Base
 import Base.Data.List
-import Prelude.String
 
 -- | 矩阵分类的合法取值（第一个是缺省值）。
 export classes : List String

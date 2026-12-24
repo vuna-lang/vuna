@@ -2,7 +2,6 @@
 
 import Base.Container.Array as Array
 import Base.Data.List as List
-import Prelude.Nat as Nat
 
 churn : Int -> Int
 churn n =
@@ -11,8 +10,8 @@ churn n =
   else
     let
       a = Array.fromList (range 0 1000)
-      b = Array.set a (Nat.fromIntClamp 0) n
-    in Nat.toInt (Array.length b) + Array.get b (Nat.fromIntClamp 0) + churn (n - 1)
+      b = Array.set a (fromIntClamp 0) n
+    in toInt (Array.length b) + Array.get b (fromIntClamp 0) + churn (n - 1)
 
 main : Int
 main = churn 8000

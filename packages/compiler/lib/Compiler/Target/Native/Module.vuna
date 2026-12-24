@@ -19,11 +19,7 @@
 -- 边界：只 import Base、`Compiler.Common`、`Compiler.Ir` 与 `Native.*`。
 
 import Base
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.String as String
 import Base.Container.HashMap as HashMap
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs as Obs
@@ -5402,14 +5398,14 @@ nativeUnitKeyOf ctx ownDefs ownFacts =
     keyVersion = "native-unit-codegen 6"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugDefTbl (map irDefName ownDefs)
-    closureDigests = String.join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
+    closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
     allocFlags = map (\n => if HashMap.member n ctx.ugAllocSet then "1" else "0") closureNames
     recFlags = map (\n => if HashMap.member n ctx.ugRecSet then "1" else "0") closureNames
-    factsText = String.join "" (concatMap (\pf => map factText pf) ownFacts)
+    factsText = join "" (concatMap (\pf => map factText pf) ownFacts)
     flags = append allocFlags recFlags
-    flagText = String.join "" (map (\x => x ++ ",") flags)
+    flagText = join "" (map (\x => x ++ ",") flags)
   in digestHex
-    (digestOfString (String.join "" [keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", flagText]))
+    (digestOfString (join "" [keyVersion, "|", ctx.ugSalt, "|", closureDigests, "|", ctx.ugFamDigest, "|", factsText, "|", flagText]))
 
 -- | 一个定义的摘要（键里只留定长摘要，不拼整段编码文本）。
 defDigestOf : IrDef -> String

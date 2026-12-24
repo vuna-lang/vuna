@@ -10,7 +10,6 @@
 --   -- vuna-check: ignore-file
 
 import Base
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Compiler.Common.ErrorCatalog.Usage

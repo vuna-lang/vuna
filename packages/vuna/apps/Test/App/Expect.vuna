@@ -14,9 +14,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.Nat as Nat
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Compiler.Common.Loc
@@ -52,7 +49,7 @@ projFile testRoot base caseRel file =
     let
       underBase = stripPrefixOf (base ++ "/") file
       underBaseRel = stripPrefixOf "packages/base/" file
-      absBaseParts = String.split "/packages/base/" file
+      absBaseParts = split "/packages/base/" file
     in if underBase /= file then
       "base/${underBase}"
     else if underBaseRel /= file then

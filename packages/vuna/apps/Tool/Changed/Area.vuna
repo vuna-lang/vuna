@@ -4,7 +4,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.String as String
 import Apps.Tool.Changed.Model
 
 -- | 一个路径命中的 area 列表。

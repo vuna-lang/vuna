@@ -19,10 +19,7 @@ import Apps.Tool.SourceScan
 import Apps.Test.App.Suite
 import Apps.Test.App.Features as Features
 import Apps.Test.Run
-import Prelude.Int
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.String as String
 import Base.Effect.Process as EffProcess
 
 -- | `vuna test` 的命令入口：先处理帮助，再分发到参数解析。

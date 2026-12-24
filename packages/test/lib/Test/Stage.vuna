@@ -9,7 +9,6 @@
 
 import Base
 import Base.Data.List
-import Prelude.String
 
 -- | 一条用例会经过的执行阶段。
 export data Stage(..) : Type where
