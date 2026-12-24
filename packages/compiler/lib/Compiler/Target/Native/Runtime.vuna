@@ -312,7 +312,7 @@ forwardGraceNanos = 20000000
 export nativeBss : List NativeBss
 nativeBss =
   append
-    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapBlockBitsLabel nativeHeapBlockBitsBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss nativeStackLimitLabel 8 8, NativeBss stackSaveLabel 128 8, NativeBss stackSaveR11Label 8 8, NativeBss stackGrowNewBaseLabel 8 8, NativeBss stackGrowDeltaLabel 8 8, NativeBss nativeIoScratchLabel 8 8, NativeBss allocFastLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss vdsoClockPtrLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss sessionPidsLabel 512 8, NativeBss sessionRfdsLabel 512 8, NativeBss sessionWfdsLabel 512 8, NativeBss timeoutArmedLabel 8 8, NativeBss forkBlockLabel 8 8, NativeBss forwardOnLabel 8 8, NativeBss forwardTsLabel 16 8, NativeBss forwardDflActLabel 32 8, NativeBss stackGuardLabel 8 8, NativeBss segvActLabel sigActBytes 8, NativeBss altStackDescLabel 24 8, NativeBss altStackLabel altStackBytes 16, NativeBss memLimitLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
+    [NativeBss nativeHeapSegLabel nativeSegHeaderBytes 8, NativeBss nativeHeapLabel nativeHeapBytes 16, NativeBss nativeHeapEndLabel 0 0, NativeBss nativeHeapCardsLabel nativeHeapCardTableBytes 8, NativeBss nativeHeapBlockBitsLabel nativeHeapBlockBitsBytes 8, NativeBss nativeHeapPtrLabel 8 8, NativeBss nativeArenaEndLabel 8 8, NativeBss nativeSegsLabel 8 8, NativeBss nativeCurSegLabel 8 8, NativeBss nativeFreeTableLabel nativeFreeTableBytes 8, NativeBss nativeHugeFreeLabel 8 8, NativeBss stackTopLabel 8 8, NativeBss nativeStackLimitLabel 8 8, NativeBss stackSaveLabel 128 8, NativeBss stackSaveR11Label 8 8, NativeBss stackGrowNewBaseLabel 8 8, NativeBss stackGrowDeltaLabel 8 8, NativeBss nativeIoScratchLabel 8 8, NativeBss allocFastLabel 8 8, NativeBss zeroCtorLabel 8 8, NativeBss fiberZeroShadowLabel 64 8, NativeBss fiberStackPoolLabel 8 8, NativeBss argcLabel 8 8, NativeBss argvLabel 8 8, NativeBss envpLabel 8 8, NativeBss vdsoClockPtrLabel 8 8, NativeBss childPidsLabel 512 8, NativeBss childCountLabel 8 8, NativeBss sessionPidsLabel 512 8, NativeBss sessionRfdsLabel 512 8, NativeBss sessionWfdsLabel 512 8, NativeBss timeoutArmedLabel 8 8, NativeBss forkBlockLabel 8 8, NativeBss forwardOnLabel 8 8, NativeBss forwardTsLabel 16 8, NativeBss forwardDflActLabel 32 8, NativeBss stackGuardLabel 8 8, NativeBss segvActLabel sigActBytes 8, NativeBss altStackDescLabel 24 8, NativeBss altStackLabel altStackBytes 16, NativeBss memLimitLabel 8 8, NativeBss sigActLabel sigActBytes 8, NativeBss itimerLabel itimerBytes 8, NativeBss fiberStagesLabel 64 8, NativeBss fiberItersLabel 8 8, NativeBss fiberCountLabel 8 8, NativeBss fiberAlloc0Label 8 8, NativeBss fiberPhaseLabel 8 8, NativeBss fiberOpLabel 8 8, NativeBss fiberResultLabel 8 8, NativeBss fiberAccLabel 8 8, NativeBss fiberDoneLabel 8 8, NativeBss fiberAlloc1Label 8 8, NativeBss fiberHandlersLabel 8 8, NativeBss fiberH1Label 48 8, NativeBss fiberH2Label 48 8, NativeBss fiberHopKeyLabel 8 8, NativeBss fiberHopValLabel 8 8, NativeBss fiberHopFrameLabel 8 8, NativeBss fiberHresumeLabel 8 8, NativeBss fiberHaccLabel 8 8, NativeBss fiberHdoneLabel 8 8, NativeBss fiberHallocLabel 8 8, NativeBss dAllocLabel 8 8]
     nativeGcBss
 
 -- ---------------------------------------------------------------
@@ -583,6 +583,10 @@ stackTopLabel = nativeStackTopLabel
 --   直接 `lea` 到它，不再为 `MkUnit` / `Nil` / `Nothing` 每次分配。
 export zeroCtorLabel : String
 zeroCtorLabel = "rt_zero_ctor"
+
+-- | 懒分配影子栈前，`fiberShadowTop` 指向的只读零区（d_handle 快照会读 7 个字）。
+export fiberZeroShadowLabel : String
+fiberZeroShadowLabel = "rt_fiber_zero_shadow"
 
 trapRmtreeDeepFn : NativeFunc
 trapRmtreeDeepFn =
@@ -1023,33 +1027,22 @@ allocClassFn cls idx =
   let
     tag = "alloc" ++ strFromInt cls
     lSlow = ".Lrt_${tag}_slow"
-    lMem = ".Lrt_${tag}_mem"
     lBudget = ".Lrt_${tag}_budget"
     lBump = ".Lrt_${tag}_bump"
     lCount = ".Lrt_${tag}_count"
     freeOff = 8 * idx
     slowPayload = cls - nativeBlockHeaderBytes
-    head =
+    body =
       [
-        (IOp (IMov (OpReg Rax) (OpRip nativeHeapPtrLabel))),
-        (IOp (IMov (OpReg Rdx) (OpReg Rax))),
-        (IOp (IBinReg "add" Rdx (OpImm cls))),
-        (IOp (ICmp (OpReg Rdx) (OpRip nativeArenaEndLabel))),
-        (IOp (IJcc "ja" (rawLabel lSlow))),
+        -- 阈值 / 压力模式：stress 打开时 allocFastLabel=0，直接走慢路径。
         (IOp (IMov (OpReg R9) (OpRip gcSinceLabel))),
         (IOp (IBinReg "add" R9 (OpImm cls))),
         (IOp (ICmp (OpReg R9) (OpRip gcThresholdLabel))),
         (IOp (IJcc "ja" (rawLabel lSlow))),
         (IOp (IMov (OpReg R9) (OpRip allocFastLabel))),
         (IOp (ITest R9 R9)),
-        (IOp (IJcc "jnz" (rawLabel lMem)))
-      ]
-    rest =
-      [
-        (IOp (IMov (OpReg R9) (OpRip gcStressLabel))),
-        (IOp (ITest R9 R9)),
-        (IOp (IJcc "jnz" (rawLabel lSlow))),
-        (IOp (ILabel (rawLabel lMem))),
+        (IOp (IJcc "jz" (rawLabel lSlow))),
+        -- 逻辑内存预算（默认 1 GiB；未设上限时跳过）。
         (IOp (IMov (OpReg R10) (OpRip memLimitLabel))),
         (IOp (ITest R10 R10)),
         (IOp (IJcc "jz" (rawLabel lBudget))),
@@ -1059,6 +1052,7 @@ allocClassFn cls idx =
         (IOp (ICmp (OpReg R9) (OpReg R10))),
         (IOp (IJcc "ja" (rawLabel lSlow))),
         (IOp (ILabel (rawLabel lBudget))),
+        -- 先走空闲链：复用块不需要读 heap_ptr / 段尾，也不需要设置段占用位图。
         (IOp (ILea Rdx nativeFreeTableLabel)),
         (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx freeOff)))),
         (IOp (ITest Rax Rax)),
@@ -1071,6 +1065,8 @@ allocClassFn cls idx =
         (IOp (IMov (OpReg Rax) (OpRip nativeHeapPtrLabel))),
         (IOp (IMov (OpReg Rdx) (OpReg Rax))),
         (IOp (IBinReg "add" Rdx (OpImm cls))),
+        (IOp (ICmp (OpReg Rdx) (OpRip nativeArenaEndLabel))),
+        (IOp (IJcc "ja" (rawLabel lSlow))),
         (IOp (IMov (OpMem (PtrRef PRax 0)) (OpImm cls))),
         (IOp (IMov (OpRip nativeHeapPtrLabel) (OpReg Rdx))),
         (IOp (IMov (OpReg R9) (OpRip nativeCurSegLabel))),
@@ -1106,7 +1102,7 @@ allocClassFn cls idx =
         (IOp (IMov (OpReg Rdi) (OpImm slowPayload))),
         (IOp (IJmp (rawLabel (nativeRtLabel "alloc"))))
       ]
-  in rtRawFunc tag $ append head rest
+  in rtRawFunc tag body
 
 -- | 字符串 / Float：payload 全是字节或位型，标记时不扫。
 allocLeafFn : NativeFunc
@@ -2158,6 +2154,8 @@ initRuntimeStateFn =
       (IOp (IMov (OpReg Rax) (OpImm fiberStateRunning))),
       (IOp (IMov (OpMem (PtrRef PRcx fiberStateOff)) (OpReg Rax))),
       (IOp (IMov (OpRip fiberCurLabel) (OpReg Rcx))),
+      (IOp (ILea R10 fiberZeroShadowLabel)),
+      (IOp (IMov (OpMem (PtrRef PRcx fiberShadowTopOff)) (OpReg R10))),
       (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRcx fiberMapBaseOff)))),
       (IOp (ITest Rax Rax)),
       (IOp (IJcc "jz" (rawLabel ".Lrt_irs_unmanaged"))),
@@ -2544,6 +2542,12 @@ fiberPerfIters = 100000
 fiberStackBytes : Int
 fiberStackBytes = 262144
 
+fiberStackPoolLabel : String
+fiberStackPoolLabel = "rt_fiber_stack_pool"
+
+fiberStackPoolBytes : Int
+fiberStackPoolBytes = fiberStackBytes * fiberTabCapacity
+
 -- | 每个 fiber 的显式堆栈影子栈虚拟容量（`MAP_NORESERVE`，物理页按需提交）。
 --   影子栈不在 GC 堆上；GC 按 fiber 槽的 `[shadowBase, shadowTop)` 作为根扫描活跃区。
 --   递归超过该容量时由 `shadow_overflow` 报确定性 stack overflow。
@@ -2612,7 +2616,7 @@ fiberNewFn =
   rtFunc
     "fiber_new"
     64
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (ILabel (rawLabel ".Lfn_find"))), (IOp (ICmp (OpReg R8) (OpRip fiberNLabel))), (IOp (IJcc "jae" (rawLabel ".Lfn_fresh"))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (IBinReg "imul" R9 (OpImm fiberSlotBytes))), (IOp (ILea R10 fiberTabLabel)), (IOp (IBinReg "add" R9 (OpReg R10))), (IOp (ICmp (OpMem (PtrRef PR9 fiberStateOff)) (OpImm 0))), (IOp (IJcc "je" (rawLabel ".Lfn_reuse"))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IJmp (rawLabel ".Lfn_find"))), (IOp (ILabel (rawLabel ".Lfn_fresh"))), (IOp (ICmp (OpReg R8) (OpImm fiberTabCapacity))), (IOp (IJcc "jae" (rawLabel ".Lfn_fail"))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (IBinReg "imul" R9 (OpImm fiberSlotBytes))), (IOp (ILea R10 fiberTabLabel)), (IOp (IBinReg "add" R9 (OpReg R10))), (IOp (IMov (OpReg R10) (OpImm 1))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg R10))), (IOp (IJmp (rawLabel ".Lfn_slot"))), (IOp (ILabel (rawLabel ".Lfn_reuse"))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg R10))), (IOp (ILabel (rawLabel ".Lfn_slot"))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg R9))), (IOp (IBinReg "xor" Rcx (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PR9 fiberHandlersOff)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg R8))), (IOp (ICmp (OpMem (PtrRef PR9 fiberMapBaseOff)) (OpImm 0))), (IOp (IJcc "jne" (rawLabel ".Lfn_cached"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 0)))), (IOp (IBinReg "add" Rdi (OpImm 4096))), (IOp (IMov (OpMem (rawSlot 3)) (OpReg Rdi))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpMem (rawSlot 3)))), (IOp (IMov (OpReg Rdx) (OpImm mmapProtReadWrite))), (IOp (IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ITest Rax Rax)), (IOp (IJcc "jl" (rawLabel ".Lfn_fail"))), (IOp (IMov (OpMem (rawSlot 4)) (OpReg Rax))), (IOp (IMov (OpReg Rdi) (OpReg Rax))), (IOp (IMov (OpReg Rsi) (OpImm 4096))), (IOp (IMov (OpReg Rdx) (OpImm protNone))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mprotect")))), (IOp ISyscall), (IOp (IMov (OpReg Rcx) (OpMem (rawSlot 4)))), (IOp (IBinReg "add" Rcx (OpImm 4096))), (IOp (IMov (OpReg Rdx) (OpReg Rcx))), (IOp (IBinReg "add" Rdx (OpMem (rawSlot 0)))), (IOp (IBinReg "and" Rdx (OpImm (0 - 16)))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 5)))), (IOp (IMov (OpMem (PtrRef PR9 fiberLoOff)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PR9 fiberHiOff)) (OpReg Rdx))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 4)))), (IOp (IMov (OpMem (PtrRef PR9 fiberMapBaseOff)) (OpReg R10))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 3)))), (IOp (IMov (OpMem (PtrRef PR9 fiberMapBytesOff)) (OpReg R10))), (IOp (IJmp (rawLabel ".Lfn_init"))), (IOp (ILabel (rawLabel ".Lfn_cached"))), (IOp (ILabel (rawLabel ".Lfn_init"))), (IOp (IMov (OpReg Rdi) (OpMem (rawSlot 5)))), ICall (nativeRtLabel "shadow_stack_init"), (IOp (IMov (OpReg R9) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 fiberHiOff)))), (IOp (IBinReg "xor" Rcx (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PR9 fiberCleanupsOff)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PR9 fiberStateOff)) (OpImm fiberStateSuspended))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 1)))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 8))) (OpReg R10))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 16))) (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 24))) (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 32))) (OpReg R10))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 2)))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 40))) (OpReg R10))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 48))) (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 56))) (OpReg R10))), (IOp (IMov (OpReg R10) (OpReg Rdx))), (IOp (IBinReg "sub" R10 (OpImm 56))), (IOp (IMov (OpMem (PtrRef PR9 fiberSpOff)) (OpReg R10))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 6)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lfn_no_grow"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 7)))), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IMov (OpRip fiberNLabel) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lfn_no_grow"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 5)))), (IOp (IJmp (rawLabel ".Lfn_done"))), (IOp (ILabel (rawLabel ".Lfn_fail"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (ILabel (rawLabel ".Lfn_done")))]
+    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpMem (rawSlot 1)) (OpReg Rsi))), (IOp (IMov (OpMem (rawSlot 2)) (OpReg Rdx))), (IOp (IBinReg "xor" R8 (OpReg R8))), (IOp (ILabel (rawLabel ".Lfn_find"))), (IOp (ICmp (OpReg R8) (OpRip fiberNLabel))), (IOp (IJcc "jae" (rawLabel ".Lfn_fresh"))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (IBinReg "imul" R9 (OpImm fiberSlotBytes))), (IOp (ILea R10 fiberTabLabel)), (IOp (IBinReg "add" R9 (OpReg R10))), (IOp (ICmp (OpMem (PtrRef PR9 fiberStateOff)) (OpImm 0))), (IOp (IJcc "je" (rawLabel ".Lfn_reuse"))), (IOp (IBinReg "add" R8 (OpImm 1))), (IOp (IJmp (rawLabel ".Lfn_find"))), (IOp (ILabel (rawLabel ".Lfn_fresh"))), (IOp (ICmp (OpReg R8) (OpImm fiberTabCapacity))), (IOp (IJcc "jae" (rawLabel ".Lfn_fail"))), (IOp (IMov (OpReg R9) (OpReg R8))), (IOp (IBinReg "imul" R9 (OpImm fiberSlotBytes))), (IOp (ILea R10 fiberTabLabel)), (IOp (IBinReg "add" R9 (OpReg R10))), (IOp (IMov (OpReg R10) (OpImm 1))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg R10))), (IOp (IJmp (rawLabel ".Lfn_slot"))), (IOp (ILabel (rawLabel ".Lfn_reuse"))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (IMov (OpMem (rawSlot 6)) (OpReg R10))), (IOp (ILabel (rawLabel ".Lfn_slot"))), (IOp (IMov (OpMem (rawSlot 5)) (OpReg R9))), (IOp (IBinReg "xor" Rcx (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PR9 fiberHandlersOff)) (OpReg Rcx))), (IOp (IMov (OpMem (rawSlot 7)) (OpReg R8))), (IOp (ICmp (OpMem (PtrRef PR9 fiberMapBaseOff)) (OpImm 0))), (IOp (IJcc "jne" (rawLabel ".Lfn_cached"))), (IOp (IMov (OpReg Rax) (OpRip fiberStackPoolLabel))), (IOp (ITest Rax Rax)), (IOp (IJcc "jnz" (rawLabel ".Lfn_pool_ok"))), (IOp (IBinReg "xor" Rdi (OpReg Rdi))), (IOp (IMov (OpReg Rsi) (OpImm fiberStackPoolBytes))), (IOp (IMov (OpReg Rdx) (OpImm mmapProtReadWrite))), (IOp (IMov (OpReg R10) (OpImm mmapFlagsAnonNoReserve))), (IOp (IMov (OpReg R8) (OpImm (0 - 1)))), (IOp (IBinReg "xor" R9 (OpReg R9))), (IOp (IMov (OpReg Rax) (OpImm (sysNr "mmap")))), (IOp ISyscall), (IOp (ITest Rax Rax)), (IOp (IJcc "jl" (rawLabel ".Lfn_fail"))), (IOp (IMov (OpRip fiberStackPoolLabel) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lfn_pool_ok"))), (IOp (IMov (OpReg R8) (OpMem (rawSlot 7)))), (IOp (IMov (OpReg R10) (OpReg R8))), (IOp (IBinReg "imul" R10 (OpImm fiberStackBytes))), (IOp (IMov (OpReg Rdx) (OpRip fiberStackPoolLabel))), (IOp (IBinReg "add" R10 (OpReg Rdx))), (IOp (IBinReg "add" R10 (OpImm fiberStackBytes))), (IOp (IMov (OpReg Rcx) (OpReg R10))), (IOp (IBinReg "sub" Rcx (OpImm fiberStackBytes))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 5)))), (IOp (IMov (OpMem (PtrRef PR9 fiberLoOff)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PR9 fiberHiOff)) (OpReg R10))), (IOp (IMov (OpMem (PtrRef PR9 fiberMapBaseOff)) (OpReg Rcx))), (IOp (IMov (OpReg Rax) (OpImm fiberStackBytes))), (IOp (IMov (OpMem (PtrRef PR9 fiberMapBytesOff)) (OpReg Rax))), (IOp (IJmp (rawLabel ".Lfn_init"))), (IOp (ILabel (rawLabel ".Lfn_cached"))), (IOp (ILabel (rawLabel ".Lfn_init"))), (IOp (IMov (OpReg R9) (OpMem (rawSlot 5)))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PR9 fiberShadowBaseOff)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jnz" (rawLabel ".Lfn_shadow_ok"))), (IOp (ILea Rcx fiberZeroShadowLabel)), (IOp (ILabel (rawLabel ".Lfn_shadow_ok"))), (IOp (IMov (OpMem (PtrRef PR9 fiberShadowTopOff)) (OpReg Rcx))), (IOp (IMov (OpReg Rdx) (OpMem (PtrRef PR9 fiberHiOff)))), (IOp (IBinReg "xor" Rcx (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PR9 fiberCleanupsOff)) (OpReg Rcx))), (IOp (IMov (OpMem (PtrRef PR9 fiberStateOff)) (OpImm fiberStateSuspended))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 1)))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 8))) (OpReg R10))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 16))) (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 24))) (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 32))) (OpReg R10))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 2)))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 40))) (OpReg R10))), (IOp (IBinReg "xor" R10 (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 48))) (OpReg R10))), (IOp (IMov (OpMem (PtrRef PRdx (0 - 56))) (OpReg R10))), (IOp (IMov (OpReg R10) (OpReg Rdx))), (IOp (IBinReg "sub" R10 (OpImm 56))), (IOp (IMov (OpMem (PtrRef PR9 fiberSpOff)) (OpReg R10))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 6)))), (IOp (ITest Rax Rax)), (IOp (IJcc "jz" (rawLabel ".Lfn_no_grow"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 7)))), (IOp (IBinReg "add" Rax (OpImm 1))), (IOp (IMov (OpRip fiberNLabel) (OpReg Rax))), (IOp (ILabel (rawLabel ".Lfn_no_grow"))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 5)))), (IOp (IJmp (rawLabel ".Lfn_done"))), (IOp (ILabel (rawLabel ".Lfn_fail"))), (IOp (IBinReg "xor" Rax (OpReg Rax))), (IOp (ILabel (rawLabel ".Lfn_done")))]
 
 -- | `fiber_free(rdi = fiber 槽)`：把槽标成 free，栈映射留在槽里给下一次 `fiber_new`
 --   复用（`munmap` 一次 512 KiB 映射是 handler 安装的主要固定成本）。
@@ -2621,7 +2625,7 @@ fiberFreeFn =
   rtFunc
     "fiber_free"
     32
-    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))), (IOp (IMov (OpMem (PtrRef PRax fiberStateOff)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax fiberSpOff)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax fiberHandlersOff)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax fiberCleanupsOff)) (OpImm 0))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax fiberShadowBaseOff)))), (IOp (IMov (OpMem (PtrRef PRax fiberShadowTopOff)) (OpReg Rcx))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
+    [(IOp (IMov (OpMem (rawSlot 0)) (OpReg Rdi))), (IOp (IMov (OpReg Rax) (OpMem (rawSlot 0)))), (IOp (IMov (OpMem (PtrRef PRax fiberStateOff)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax fiberSpOff)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax fiberHandlersOff)) (OpImm 0))), (IOp (IMov (OpMem (PtrRef PRax fiberCleanupsOff)) (OpImm 0))), (IOp (IMov (OpReg Rcx) (OpMem (PtrRef PRax fiberShadowBaseOff)))), (IOp (ITest Rcx Rcx)), (IOp (IJcc "jnz" (rawLabel ".Lff_shadow_ok"))), (IOp (ILea Rcx fiberZeroShadowLabel)), (IOp (ILabel (rawLabel ".Lff_shadow_ok"))), (IOp (IMov (OpMem (PtrRef PRax fiberShadowTopOff)) (OpReg Rcx))), (IOp (IBinReg "xor" Rax (OpReg Rax)))]
 
 -- | `fiber_switch(&from, &to)`：保存 callee-saved、换栈、恢复；切换后同步
 --   当前 fiber 的栈低水位阈值与栈顶。

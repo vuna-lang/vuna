@@ -93,25 +93,40 @@ _twoBranch f1 c1 f2 c2 =
   else
     HamtBranch bm (Base.Container.ArrayOps.fromList [c2, c1])
 
--- | 内部：桶内插入或替换；返回「是否新建键」（`True` 才增加计数）。
-_bucketPut : Eq k => k -> v -> List (k, v) -> (Bool, List (k, v))
-_bucketPut key v [] = (True, [(key, v)])
-_bucketPut key v ((k2, v2) :: rest) =
+-- | 内部：桶内替换已有键（调用方保证键存在）；只复制命中点之前的链。
+_bucketReplace : Eq k => k -> v -> List (k, v) -> List (k, v)
+_bucketReplace key v [] = []
+_bucketReplace key v ((k2, v2) :: rest) =
   if key == k2 then
-    (False, (key, v) :: rest)
+    (key, v) :: rest
   else
-    case _bucketPut key v rest of
-      (added, rest2) => (added, (k2, v2) :: rest2)
+    (k2, v2) :: _bucketReplace key v rest
 
--- | 内部：桶内删除；返回「是否真的删掉了」。
-_bucketRemove : Eq k => k -> List (k, v) -> (Bool, List (k, v))
-_bucketRemove key [] = (False, [])
-_bucketRemove key ((k2, v2) :: rest) =
+-- | 内部：桶内删除已有键（调用方保证键存在）；只复制命中点之前的链。
+_bucketErase : Eq k => k -> List (k, v) -> List (k, v)
+_bucketErase key [] = []
+_bucketErase key ((k2, v2) :: rest) =
   if key == k2 then
-    (True, rest)
+    rest
   else
-    case _bucketRemove key rest of
-      (removed, rest2) => (removed, (k2, v2) :: rest2)
+    (k2, v2) :: _bucketErase key rest
+
+-- | 内部：桶内插入或替换；返回「是否新建键」（`True` 才增加计数）。
+--   新键直接前插并共享旧链，避免为每个已有元素重新分配 cons；同键替换只复制前缀。
+_bucketPut : Eq k => k -> v -> List (k, v) -> (Bool, List (k, v))
+_bucketPut key v xs =
+  if _bucketHas key xs then
+    (False, _bucketReplace key v xs)
+  else
+    (True, (key, v) :: xs)
+
+-- | 内部：桶内删除；返回「是否真的删掉了」。缺失键直接返回原链，不复制。
+_bucketRemove : Eq k => k -> List (k, v) -> (Bool, List (k, v))
+_bucketRemove key xs =
+  if _bucketHas key xs then
+    (True, _bucketErase key xs)
+  else
+    (False, xs)
 
 -- | 内部：桶内线性查找第一个匹配键。
 _bucketLookup : Eq k => k -> List (k, v) -> Maybe v
@@ -254,6 +269,41 @@ _trieFromListGo ((k, v) :: rest) root n =
   case _trieInsert k v root n of
     (root2, n2) => _trieFromListGo rest root2 n2
 
+-- | 内部：替换已存在键的值（调用方保证键存在）；不分配 `(Bool, node)` 返回元组。
+_replaceBottom : Eq k => k -> v -> Hamt k v -> Hamt k v
+_replaceBottom key v node =
+  case node of
+    HamtBucket h2 xs => HamtBucket h2 (_bucketReplace key v xs)
+    _ => node
+
+_replaceAt : Eq k => Int -> Int -> Int -> k -> v -> Hamt k v -> Hamt k v
+_replaceAt shift fuel h key v node =
+  case node of
+    HamtNil => HamtNil
+    HamtBucket h2 xs => HamtBucket h2 (_bucketReplace key v xs)
+    HamtBranch bm kids =>
+      let
+        bit = _bitOf (_fragOf h shift)
+        i = _indexOf bm bit
+        idx = natFromInt i
+        child = Base.Container.ArrayOps.get kids idx
+        child2 =
+          if fuel <= 1 then
+            _replaceBottom key v child
+          else
+            _replaceAt (shift + 5) (fuel - 1) h key v child
+      in HamtBranch bm (Base.Container.ArrayOps.set kids idx child2)
+    HamtFull kids =>
+      let
+        idx = natFromInt (_fragOf h shift)
+        child = Base.Container.ArrayOps.get kids idx
+        child2 =
+          if fuel <= 1 then
+            _replaceBottom key v child
+          else
+            _replaceAt (shift + 5) (fuel - 1) h key v child
+      in HamtFull (Base.Container.ArrayOps.set kids idx child2)
+
 -- | 插入键值；同键替换为最新值。路径复制，返回新表。
 export insert : Eq k, Hashable k => k -> v -> HashMap k v -> HashMap k v
 insert key v (HashMapSmall xs n) =
@@ -261,8 +311,11 @@ insert key v (HashMapSmall xs n) =
     (False, xs2) => HashMapSmall xs2 n
     (True, xs2) => if n < _smallLimit then HashMapSmall xs2 (n + 1) else _trieFromList xs2
 insert key v (HashMapTrie root n) =
-  case _insertAt 0 13 (hash key) key v root of
-    (added, root2) => HashMapTrie root2 (if added then n + 1 else n)
+  let
+    h = hash key
+  in case _lookupAt 0 13 h key root of
+    Nothing => HashMapTrie (_insertAtNew 0 13 h key v root) (n + 1)
+    Just _ => HashMapTrie (_replaceAt 0 13 h key v root) n
 
 -- | 键缺失才插入：键已存在时**原样返回输入表**（不替换值、不复制路径）。
 -- 需要「值恒相同、重复插入是恒等」的集合语义时用它，避免命中路径的无谓分配。
@@ -413,7 +466,60 @@ _removeAt shift fuel h key (node@(HamtFull kids)) =
             HamtBranch _ _ => (True, HamtFull (Base.Container.ArrayOps.set kids idx child2))
             HamtFull _ => (True, HamtFull (Base.Container.ArrayOps.set kids idx child2))
 
+-- | 内部：bottom 里的删除（调用方保证键存在）；仅返回新节点，空节点用 HamtNil 表示。
+_removeBottomNew : Eq k => k -> Hamt k v -> Hamt k v
+_removeBottomNew key node =
+  case node of
+    HamtBucket h2 xs =>
+      case _bucketErase key xs of
+        [] => HamtNil
+        xs2 => HamtBucket h2 xs2
+    _ => node
+
+-- | 内部：按 `shift` 递归删除已存在键；不分配 `(Bool, Hamt)` 元组。
+_removeAtNew : Eq k => Int -> Int -> Int -> k -> Hamt k v -> Hamt k v
+_removeAtNew shift fuel h key node =
+  case node of
+    HamtNil => HamtNil
+    HamtBucket h2 xs =>
+      case _bucketErase key xs of
+        [] => HamtNil
+        xs2 => HamtBucket h2 xs2
+    HamtBranch bm kids =>
+      let
+        bit = _bitOf (_fragOf h shift)
+        i = _indexOf bm bit
+        idx = natFromInt i
+        child = Base.Container.ArrayOps.get kids idx
+        child2 =
+          if fuel <= 1 then
+            _removeBottomNew key child
+          else
+            _removeAtNew (shift + 5) (fuel - 1) h key child
+      in case child2 of
+        HamtNil =>
+          let
+            bm2 = bxor bm bit
+          in if bm2 == 0 then HamtNil else _collapseKids bm2 (_arrayRemoveAt kids i)
+        _ => HamtBranch bm (Base.Container.ArrayOps.set kids idx child2)
+    HamtFull kids =>
+      let
+        idx = natFromInt (_fragOf h shift)
+        child = Base.Container.ArrayOps.get kids idx
+        child2 =
+          if fuel <= 1 then
+            _removeBottomNew key child
+          else
+            _removeAtNew (shift + 5) (fuel - 1) h key child
+      in case child2 of
+        HamtNil =>
+          let
+            bm2 = bxor _fullBitmap $ shl 1 $ _fragOf h shift
+          in HamtBranch bm2 (_arrayRemoveAt kids idx)
+        _ => HamtFull (Base.Container.ArrayOps.set kids idx child2)
+
 -- | 删除键；键不存在时原样返回。计数只在实际删掉时减一。
+--   先无分配地查一次键存在性，命中后删除路径不再逐层分配布尔元组。
 export remove : Eq k, Hashable k => k -> HashMap k v -> HashMap k v
 remove key (HashMapSmall xs n) =
   case _bucketRemove key xs of
@@ -423,11 +529,14 @@ remove key (HashMapTrie root n) =
   if n <= 0 then
     HashMapTrie root n
   else
-    case _removeAt 0 13 (hash key) key root of
-      (False, _) => HashMapTrie root n
-      (True, root2) =>
+    let
+      h = hash key
+    in case _lookupAt 0 13 h key root of
+      Nothing => HashMapTrie root n
+      Just _ =>
         let
           n2 = n - 1
+          root2 = _removeAtNew 0 13 h key root
         in if n2 <= _smallShrink then HashMapSmall (_toListFuel 13 root2) n2 else HashMapTrie root2 n2
 
 -- | 批量插入 `Pair` 列表：**后面的条目覆盖前面的**（与 `fromList` 的优先顺序相反）。

@@ -2354,9 +2354,85 @@ genRtApp fuel st isTail sym args =
                         case genInlineRt st sym args of
                           Just p => NOk (firstOf p, secondOf p)
                           Nothing =>
-                            case nativeRtTarget sym of
-                              Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
-                              Just label => if length args /= irInlineArity (irRtSymText sym) then internal "runtime symbol arity mismatch: ${irRtSymText sym}" else if isTail && not (heapActive st) then genTailCall (fuel - 1) st label args else genSaturatedCall (fuel - 1) st label args
+                            case scalarSlotPlanOf sym args of
+                              Just plan => genScalarSlotOp fuel st plan args
+                              Nothing =>
+                                case nativeRtTarget sym of
+                                  Nothing => unsupported "native target: runtime symbol `${irRtSymText sym}` is not supported yet"
+                                  Just label => if length args /= irInlineArity (irRtSymText sym) then internal "runtime symbol arity mismatch: ${irRtSymText sym}" else if isTail && not (heapActive st) then genTailCall (fuel - 1) st label args else genSaturatedCall (fuel - 1) st label args
+
+-- | 标量算子操作数里含调用 / case 时，先把每个实参按顺序求值进槽，再装回寄存器做
+--   一次真正的算术指令（避免因一个操作数不能纯寄存器内联就退回 `call rt_add`）。
+scalarSlotPlanOf : IrRtSym -> List Ir -> Maybe ScalarOp
+scalarSlotPlanOf sym args =
+  case scalarPlanOf sym of
+    Nothing => Nothing
+    Just plan =>
+      case firstOf plan of
+        ScalarConst _ => if listLengthI args == 0 then Just (firstOf plan) else Nothing
+        ScalarBitNot => if listLengthI args == 1 then Just (firstOf plan) else Nothing
+        ScalarNatFromInt => if listLengthI args == 1 then Just (firstOf plan) else Nothing
+        ScalarNatToInt => if listLengthI args == 1 then Just (firstOf plan) else Nothing
+        ScalarWrap _ => if listLengthI args == 2 then Just (firstOf plan) else Nothing
+        ScalarBitOp _ => if listLengthI args == 2 then Just (firstOf plan) else Nothing
+        ScalarCmp _ => if listLengthI args == 2 then Just (firstOf plan) else Nothing
+        ScalarNatAdd => if listLengthI args == 2 then Just (firstOf plan) else Nothing
+        ScalarNatMul => if listLengthI args == 2 then Just (firstOf plan) else Nothing
+        ScalarNatSub => if listLengthI args == 2 then Just (firstOf plan) else Nothing
+        _ => Nothing
+
+genScalarSlotOp : Int -> FGen -> ScalarOp -> List Ir -> NRes (List Instr, FGen)
+genScalarSlotOp fuel st plan args =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    nbind (genArgs (fuel - 1) st args) (
+        \p =>
+          let
+            (pInstrs, slots, st1) = p
+          in case (plan, slots) of
+            (ScalarConst n, []) =>
+              NOk (append pInstrs [(IOp (IMov (OpReg Rax) (OpImm n)))], st1)
+            (ScalarBitNot, [sa]) =>
+              NOk (append pInstrs (append (loadReg Rax sa) [(IOp (IBinReg "xor" Rax (OpImm (0 - 1))))]), st1)
+            (ScalarNatToInt, [sa]) =>
+              NOk (append pInstrs (loadReg Rax sa), st1)
+            (ScalarNatFromInt, [sa]) =>
+              beginScalarUnary pInstrs st1 (loadReg Rax sa) (scalarInstrs ScalarNatFromInt Rax R11)
+            (ScalarWrap _, [sa, sb]) =>
+              beginScalarBinary pInstrs st1 sa sb plan
+            (ScalarBitOp _, [sa, sb]) =>
+              beginScalarBinary pInstrs st1 sa sb plan
+            (ScalarCmp _, [sa, sb]) =>
+              beginScalarBinary pInstrs st1 sa sb plan
+            (ScalarNatAdd, [sa, sb]) =>
+              beginScalarBinary pInstrs st1 sa sb plan
+            (ScalarNatMul, [sa, sb]) =>
+              beginScalarBinary pInstrs st1 sa sb plan
+            (ScalarNatSub, [sa, sb]) =>
+              beginScalarBinary pInstrs st1 sa sb plan
+            _ => internal "native codegen: unsupported scalar slot operation"
+      )
+
+beginScalarUnary : List Instr -> FGen -> List Instr -> (Reg, List Instr) -> NRes (List Instr, FGen)
+beginScalarUnary pre st loads res =
+  let
+    (r, ins) = res
+    tail = if sameReg r Rax then ins else append ins [(IOp (IMov (OpReg Rax) (OpReg r)))]
+  in NOk (append pre (append loads tail), st)
+
+beginScalarBinary : List Instr -> FGen -> Slot -> Slot -> ScalarOp -> NRes (List Instr, FGen)
+beginScalarBinary pre st sa sb plan =
+  let
+    loads = append (loadReg R10 sa) (loadReg R11 sb)
+    res = scalarInstrs plan R10 R11
+    (r, ins) = res
+    zero = case plan of
+      ScalarCmp _ => [(IOp (IBinReg "xor" Rax (OpReg Rax)))]
+      _ => []
+    tail = if sameReg r Rax then ins else append ins [(IOp (IMov (OpReg Rax) (OpReg r)))]
+  in NOk (append pre (append loads (append zero tail)), st)
+
 
 -- | `IrApp (IrRt sym) args`：运行时常量函数值的应用（`irInlineArity = 0` 的那些）。
 --   标量叶子先走内联选择；其余饱和走直调，部分/过度应用先求值成闭包再交给 `rt_apply`。
@@ -3124,10 +3200,17 @@ heapSaveInstrs ctx call =
     slots = call.hcallSlots
     payload = heapHeaderBytes + 8 * listLengthI slots
     lFits = rawLabel (labelString call.hcallResume ++ "_hf")
+    lHave = rawLabel (labelString call.hcallResume ++ "_hs")
     targetLoop = heapLoopLabel call.hcallTarget
     pre =
       [
         (IOp (IMov (OpReg Rdx) (OpRip fiberCurLabel))),
+        (IOp (ICmp (OpMem (PtrRef PRdx fiberShadowBaseOff)) (OpImm 0))),
+        (IOp (IJcc "jne" lHave)),
+        (IOp (IMov (OpReg Rdi) (OpReg Rdx))),
+        ICall (nativeRtLabel "shadow_stack_init"),
+        (IOp (IMov (OpReg Rdx) (OpRip fiberCurLabel))),
+        (IOp (ILabel lHave)),
         (IOp (IMov (OpReg R10) (OpMem (PtrRef PRdx fiberShadowTopOff)))),
         (IOp (IMov (OpReg R11) (OpReg R10))),
         (IOp (IBinReg "add" R11 (OpImm payload))),
@@ -4117,18 +4200,42 @@ zeroFieldTagZero st family ctor =
         _ => False
     _ => False
 
--- | 变体构造：分配 `1 + arity` 槽；写 tag，按实参顺序写字段。
+-- | 是否全是无字段构造子的变体族（纯枚举）。这类值直接表示为小整数 tag：
+--   不分配对象，case 直接比较 scrutinee，GC 的地址区间判据天然忽略这些立即数。
+nullaryVariantFamily : List (String, List IrTy) -> Bool
+nullaryVariantFamily ctors =
+  case ctors of
+    [] => False
+    _ => allNullaryCtors ctors
+
+allNullaryCtors : List (String, List IrTy) -> Bool
+allNullaryCtors [] = True
+allNullaryCtors ((_, fields) :: rest) =
+  case fields of
+    [] => allNullaryCtors rest
+    _ => False
+
+-- | 变体构造：纯枚举直接发立即数；其余分配 `1 + arity` 槽；写 tag，按实参顺序写字段。
 genCtor : Int -> FGen -> String -> String -> List Ir -> NRes (List Instr, FGen)
 genCtor fuel st family ctor args =
   if fuel <= 0 then
     internal "native codegen fuel exhausted"
-  else if zeroFieldTagZero st family ctor then
-    NOk ([(IOp (ILea Rax zeroCtorLabel))], st)
   else
     case Layout.irDeclOf family st.fgFams of
-      -- tag 0、无字段的构造子结构完全相同（不可变、无身份观察），共用一个静态零对象。
       Nothing => internal "unknown data family in native codegen: ${family}"
-      Just (IrVariantDecl _ _ ctors) => genCtorGo fuel st ctors ctor args
+      Just (IrVariantDecl _ _ ctors) =>
+        if nullaryVariantFamily ctors then
+          case Layout.irCtorTagIn ctors ctor of
+            Nothing => internal "unknown constructor in native codegen: ${ctor}"
+            Just tag =>
+              if listLengthI args == 0 then
+                NOk ([(IOp (IMov (OpReg Rax) (OpImm tag)))], st)
+              else
+                internal "constructor `${ctor}` applied to the wrong number of arguments"
+        else if zeroFieldTagZero st family ctor then
+          NOk ([(IOp (ILea Rax zeroCtorLabel))], st)
+        else
+          genCtorGo fuel st ctors ctor args
       Just (IrRecordDecl _ _ flds _) => genRecord fuel st family flds args
       _ => internal "constructor `${ctor}` has no runtime family: ${family}"
 
@@ -4336,9 +4443,8 @@ genArm fuel st isTail sc alt =
         in nbind (genExprAt (fuel - 1) (pushBinderCls b slot (slotClsOf st.fgFrame sc) (secondOf slotP)) isTail (irAltBodyOf alt)) (\q => NOk (cat [getLocal sc, setLocal slot, firstOf q], restoreBinderScope (secondOf q) st.fgSlots))
       _ => internal "case arm has more than one runtime binder"
 
--- | 变体分支链：跳过 catch-all（它只作默认臂），其余按 tag 线性比较。
---   `all` 是原始分支表：链尾必须回到它，才能让 catch-all 兜底（否则嵌套 pattern
---   的兜底分支会被丢掉，运行时掉进 `trap_impossible`）。
+-- | 变体分派：纯枚举立即数直接读 slot；其余从对象头取 tag。
+--   稠密 tag（≥4 个显式臂、0 起、跨度 ≤ 2×臂数+2）走跳转表，其余退回线性比较链。
 genVariantAlts : Int -> FGen -> Bool -> Slot -> List (String, List IrTy) -> List IrAlt -> NRes (List Instr, FGen)
 genVariantAlts fuel st isTail sc ctors alts =
   let
@@ -4347,12 +4453,110 @@ genVariantAlts fuel st isTail sc ctors alts =
     tagP = freshSlotCls NClsScalar st
     tagSlot = firstOf tagP
     setup =
-      append
-        (getLocal sc)
-        (append [(IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0))))] (storeSlot tagSlot))
-  in nbind
-    (genVariantAltsGo fuel (secondOf tagP) isTail sc tagSlot ctors alts alts)
-    (\q => NOk (append setup (firstOf q), secondOf q))
+      if nullaryVariantFamily ctors then
+        append (getLocal sc) (storeSlot tagSlot)
+      else
+        append
+          (getLocal sc)
+          (append [(IOp (IMov (OpReg Rdx) (OpReg Rax))), (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdx 0))))] (storeSlot tagSlot))
+  in case variantDenseArms ctors alts of
+    Just arms =>
+      nbind
+        (genVariantSwitch fuel (secondOf tagP) isTail sc tagSlot arms alts)
+        (\q => NOk (append setup (firstOf q), secondOf q))
+    Nothing =>
+      nbind
+        (genVariantAltsGo fuel (secondOf tagP) isTail sc tagSlot ctors alts alts)
+        (\q => NOk (append setup (firstOf q), secondOf q))
+
+-- | 提取稠密跳转表可用的显式 tag 臂（跳过 catch-all / 重复 tag）。
+variantDenseArms : List (String, List IrTy) -> List IrAlt -> Maybe (List (Int, IrAlt))
+variantDenseArms ctors alts =
+  let
+    arms = collectVariantArms ctors alts []
+    tags = map firstOf arms
+  in if listLengthI arms < 4 then
+    Nothing
+  else if not (memInt 0 tags) then
+    Nothing
+  else if minList tags < 0 then
+    Nothing
+  else if maxList tags <= 2 * listLengthI arms + 2 then
+    Just arms
+  else
+    Nothing
+
+collectVariantArms : List (String, List IrTy) -> List IrAlt -> List Int -> List (Int, IrAlt)
+collectVariantArms _ [] _ = []
+collectVariantArms ctors (alt :: rest) seen =
+  let
+    tail = collectVariantArms ctors rest seen
+  in case irAltCtorOf alt of
+    Nothing => tail
+    Just (_, ctor) =>
+      case Layout.irCtorTagIn ctors ctor of
+        Nothing => tail
+        Just tag =>
+          if memInt tag seen then
+            tail
+          else
+            (tag, alt) :: collectVariantArms ctors rest (tag :: seen)
+
+genVariantSwitch : Int -> FGen -> Bool -> Slot -> Slot -> List (Int, IrAlt) -> List IrAlt -> NRes (List Instr, FGen)
+genVariantSwitch fuel st isTail sc tagSlot arms all =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    let
+      span = maxList (map firstOf arms)
+      count = listLengthI arms
+      lp = allocLabels (count + 3) st
+      labels = firstOf lp
+      tagLabels = zipTags (map firstOf arms) (take count labels)
+      tableL = nth count labels
+      fbL = nth (count + 1) labels
+      endL = nth (count + 2) labels
+      dispatch =
+        append
+          [
+            (IOp (IMov (OpReg Rax) (OpMem $ slotMem tagSlot))),
+            (IOp (ICmp (OpReg Rax) (OpImm span))),
+            (IOp (IJcc "ja" fbL)),
+            (IOp (ILea R11 (labelString tableL))),
+            (IOp (IJmpMem (OpMemS R11 Rax 8))),
+            (IOp (IAlign 3)),
+            (IOp (ILabel tableL))
+          ]
+          (tableEntries span tagLabels fbL tableL)
+    in nbind (genVariantSwitchArms (fuel - 1) (secondOf lp) isTail sc endL arms tagLabels) (
+        \ap =>
+          nbind (genDefault (fuel - 1) (secondOf ap) isTail sc (Just tagSlot) all) (
+              \fp =>
+                let
+                  body = append dispatch $ append (firstOf ap) $ append [(IOp (ILabel fbL))] $ append (firstOf fp) [(IOp (ILabel endL))]
+                in NOk (body, secondOf fp)
+            )
+      )
+
+genVariantSwitchArms : Int -> FGen -> Bool -> Slot -> LocalLabel -> List (Int, IrAlt) -> List (Int, LocalLabel) -> NRes (List Instr, FGen)
+genVariantSwitchArms fuel st isTail sc endL arms tagLabels =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    case arms of
+      [] => NOk ([], st)
+      (k, alt) :: rest =>
+        case lookupTagLabel k tagLabels of
+          Nothing => internal "variant switch arm label missing"
+          Just l =>
+            nbind (genVariantArm (fuel - 1) st isTail sc alt) (
+                \p =>
+                  nbind (genVariantSwitchArms (fuel - 1) (secondOf p) isTail sc endL rest tagLabels) (
+                      \q =>
+                        NOk
+                          (append [(IOp (ILabel l))] (append (firstOf p) $ append [(IOp (IJmp endL))] $ firstOf q), secondOf q)
+                    )
+              )
 
 genVariantAltsGo : Int -> FGen -> Bool -> Slot -> Slot -> List (String, List IrTy) -> List IrAlt -> List IrAlt -> NRes (List Instr, FGen)
 genVariantAltsGo fuel st isTail sc tagSlot ctors alts all =
