@@ -12,6 +12,7 @@ import Base.Data.String
 import Base.Data.Unit
 import Test.Env as TEnv
 import Test.Expect as TExpect
+import Test.Host
 import Test.Observe as TObserve
 
 -- | 用例私有目录（`$TMPDIR/cmd-<tag>`）。
@@ -137,7 +138,7 @@ runArgvIn cwd tag extra stdin argv =
     envPrefix = map envArg (append caseEnv extra)
     fullArgv = append ["env"] (append envPrefix argv)
     _ = TEnv.hostEnsureDir procOut
-    res = TEnv.hostRun (TEnv.ProcRequest fullArgv cwd 0 False procOut stdin)
+    res = TEnv.hostRun (ProcRequest fullArgv cwd 0 False procOut stdin)
   in (TObserve.observationOfMerged res)
 
 -- | 记录一组观测断言（保持顺序）。
@@ -171,7 +172,7 @@ commandExists name =
     _ = TEnv.hostEnsureDir out
     res =
       TEnv.hostRun
-        (TEnv.ProcRequest ["sh", "-c", "command -v \"$1\" >/dev/null 2>&1", "sh", name] env.envRepo 0 False out Nothing)
+        (ProcRequest ["sh", "-c", "command -v \"$1\" >/dev/null 2>&1", "sh", name] env.envRepo 0 False out Nothing)
   in (res.procExit == 0)
 
 -- | 内部：逐条记录断言。
