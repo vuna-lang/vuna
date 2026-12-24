@@ -24,7 +24,7 @@ bench/programs/
 | t5   | 分配与 GC（年轻代 / 晋升 / 大对象 / 存活集） | `-O2` C（`gc_large_live` 无对照） | `gc_low_live` `gc_pressure` `gc_retain` `gc_array_churn` `gc_promote` `gc_large_obj` `gc_large_live`                                                                   |
 | t6   | 容器与算法                                   | `-O2` C                           | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `queue` `sorting` `sort_lib`                                                                  |
 | t7   | 文本（扫描 / 切分 / 解析 / 编码 / 插值）     | `-O2` C                           | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `micro_interp`                                                                                       |
-| t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_install` `eff_entry_host` `eff_linear` `eff_payload`                                    |
+| t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_install` `eff_entry_host` `eff_payload`                                                 |
 | t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `classes` `class_hkt` `class_num` `class_hasfield`                                                                                                                     |
 | t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_dyn`                                                                                                                                              |
 | t12  | 宿主边界（IO）                               | C syscall                         | `host_clock` `host_env` `fs_roundtrip`                                                                                                                                 |
@@ -59,7 +59,6 @@ bench/programs/
 | t8   | bracket / cleanup                       | `eff_bracket`                                |
 | t8   | handler 嵌套 / answer row / 入口宿主    | `eff_nested` `eff_host` `eff_entry_host`     |
 | t8   | 每轮安装 handler                        | `eff_install`                                |
-| t8   | 线性续延                                | `eff_linear`                                 |
 | t8   | 带 payload 的 op                        | `eff_payload`                                |
 | t9   | 约束多态 / 多方法字典                   | `classes`                                    |
 | t9   | HKT / 父类约束 / 单子管线               | `class_hkt`                                  |

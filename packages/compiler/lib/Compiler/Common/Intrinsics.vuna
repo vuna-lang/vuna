@@ -48,10 +48,6 @@ export data BuiltinTy(..) : Type where
   IFun : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 带行显式参数箭头 `A ->{row} B`（arity 计 1）。
   IFunEff : BuiltinRow -> BuiltinTy -> BuiltinTy -> BuiltinTy
-  -- 参数 binder 为 1 的函数（线性 continuation）；只给底层原语用。
-  IFun1 : BuiltinTy -> BuiltinTy -> BuiltinTy
-  -- | 一次性闭包类型 `LinFun a b`（内建类型构造子；运行时裸函数）。
-  ILinFun : BuiltinTy -> BuiltinTy -> BuiltinTy
   -- 内建类型构造子与签名里的类型变量（必须由外层 `IPi` 绑定；`checkRuntimeContract` 自证）。
   IVar : String -> BuiltinTy
   IArray : BuiltinTy -> BuiltinTy
@@ -80,10 +76,9 @@ export data BuiltinTy(..) : Type where
   -- `Prelude.Io.IoRead`：交互读取结果（数据 / EOF / 超时）。
   IIoRead : BuiltinTy
 
--- | 签名形状的函数 arity：`IFun`/`IFun1`/`IFunEff` 各计 1，隐式 `IPi` 不计，其余为 0。
+-- | 签名形状的函数 arity：`IFun`/`IFunEff` 各计 1，隐式 `IPi` 不计，其余为 0。
 export arityOfType : BuiltinTy -> Int
 arityOfType (IFun _ cod) = 1 + arityOfType cod
-arityOfType (IFun1 _ cod) = 1 + arityOfType cod
 arityOfType (IFunEff _ _ cod) = 1 + arityOfType cod
 arityOfType (IPi _ cod) = arityOfType cod
 arityOfType (IPiRow _ cod) = arityOfType cod
@@ -106,23 +101,13 @@ export record TypeIntrinsic(..) where
 export arrayTypeName : LangNames -> String
 arrayTypeName ln = langItemValue ln LiArrayTypeName
 
--- | 一次性闭包类型 `LinFun a b`：函数值本身只能被消费一次。
--- 运行时不带包装（降成裸函数）；与普通 Pi `a -> b` 是不同类型头，不可互转。
-export linFunTypeName : LangNames -> String
-linFunTypeName ln = langItemValue ln LiLinFunTypeName
-
--- | `Prelude.Unit.Unit` 的 canonical 族名（丢弃续延时构造 Unit 值用）。
+-- | `Prelude.Unit.Unit` 的 canonical 族名。
 export unitTypeName : LangNames -> String
 unitTypeName ln = langItemValue ln LiUnitTypeName
 
 -- | `Prelude.Unit.Unit` 的 canonical 构造子名。
 export unitCtorName : LangNames -> String
 unitCtorName ln = langItemValue ln LiUnitCtorName
-
--- | 编译器内建的一次性续延丢弃入口（隐藏名，只出现在 base；lowering 直接降成 Unit）。
-export discardLinFunName : String
-discardLinFunName = "@vuna@discardLinFun"
-
 
 -- | `Vec` 的 canonical 族名（IR / 签名里用它引用）。
 export vecTypeName : LangNames -> String
@@ -161,8 +146,7 @@ typeIntrinsicArities ln =
     TypeIntrinsic cellTypeName 1,
     TypeIntrinsic marrayTypeName 1,
     TypeIntrinsic mdynArrayTypeName 1,
-    TypeIntrinsic mbufferTypeName 0,
-    TypeIntrinsic (linFunTypeName ln) 2
+    TypeIntrinsic mbufferTypeName 0
   ]
 
 -- | 名字对应的内建类型构造子 arity；不是内建类型构造子时返回 `-1`。
@@ -745,7 +729,6 @@ typeReturnsEff : BuiltinTy -> Bool
 typeReturnsEff (IAction _) = True
 typeReturnsEff (IEffAction _ _) = True
 typeReturnsEff (IFun _ cod) = typeReturnsEff cod
-typeReturnsEff (IFun1 _ cod) = typeReturnsEff cod
 typeReturnsEff (IFunEff _ _ _) = True
 typeReturnsEff (IPi _ cod) = typeReturnsEff cod
 typeReturnsEff (IPiRow _ cod) = typeReturnsEff cod
@@ -758,7 +741,7 @@ typeIntrinsicNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln]
 -- | 由 `Prelude` 的 `axiom` 声明类型身份的内建类型：编译器只保留它们的 intrinsic 元数据
 -- （kind / arity / 运行时表示 / 操作），不再在 `BuiltinEnv` 里合成同名声明。
 export builtinDeclaredTypeNames : LangNames -> List String
-builtinDeclaredTypeNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln, arrayTypeName ln, linFunTypeName ln]
+builtinDeclaredTypeNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln, arrayTypeName ln]
 
 -- | `Int` primitive 类型的源码名字。
 export intTypeName : LangNames -> String
@@ -1293,7 +1276,6 @@ export internalIntrinsicNames : List String
 internalIntrinsicNames =
   append (map intrinsicName internalIntrinsics)
     [
-      discardLinFunName,
       entryRunName,
       mutScopeName,
       mutScopePureName,
@@ -1371,7 +1353,6 @@ typeHasIoAction (IEffAction row _) = rowRefHasIo row
 typeHasIoAction (IAction (IIoResult _)) = True
 typeHasIoAction (IAction IIoRead) = True
 typeHasIoAction (IFun _ cod) = typeHasIoAction cod
-typeHasIoAction (IFun1 _ cod) = typeHasIoAction cod
 typeHasIoAction (IFunEff row _ cod) = rowRefHasIo row || typeHasIoAction cod
 typeHasIoAction (IPi _ cod) = typeHasIoAction cod
 typeHasIoAction (IPiRow _ cod) = typeHasIoAction cod

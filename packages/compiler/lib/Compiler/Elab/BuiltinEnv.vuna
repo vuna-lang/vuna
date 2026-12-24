@@ -119,14 +119,6 @@ ityToTermEnv ln env (IFun a b) =
   TPi "_" False RigOmega (emptyRowTermWith ln) (ityToTermEnv ln env a) (ityToTermEnv ln ("_" :: env) b)
 ityToTermEnv ln env (IFunEff row a b) =
   TPi "_" False RigOmega (builtinRowTerm ln env row) (ityToTermEnv ln env a) (ityToTermEnv ln ("_" :: env) b)
-ityToTermEnv ln env (IFun1 a b) =
-  TPi "_" False Rig1 (emptyRowTermWith ln) (ityToTermEnv ln env a) (ityToTermEnv ln ("_" :: env) b)
-ityToTermEnv ln env (ILinFun a b) =
-  TApp
-    (TApp (TGlobal (linFunTypeName ln)) (ityToTermEnv ln env a) Rig0 spanEmpty)
-    (ityToTermEnv ln env b)
-    Rig0
-    spanEmpty
 ityToTermEnv ln env (IVar name) =
   case indexOfName name env of
     Just i => TVar name i (Span "" 0 0 0 0 0 0)
@@ -164,7 +156,7 @@ typeCtorKindTerm ln arity =
 
 -- | 内建环境类型层全局：primitive 类型名 + 内建类型构造子的 kind。
 --
--- `Int` / `String` / `Float` / `Array` / `LinFun` 同时由 `Prelude` 用 `axiom` 声明。
+-- `Int` / `String` / `Float` / `Array` 同时由 `Prelude` 用 `axiom` 声明。
 -- 这里先登记它们的类型头，是因为 data / class 的 kind 在 `elabSigs` 之前就要解析
 -- （`EffLabel`、`show : a -> String` 等）；两份条目同名同 kind，
 -- `dedupGlobals` 按名字合并成同一个 canonical global，不会产生第二份类型身份。
@@ -183,8 +175,6 @@ internalValueGlobals : LangNames -> List (String, Term)
 internalValueGlobals ln =
   map (\i => (intrinsicName i, ityToTerm ln (intrinsicSignature i))) internalIntrinsics
 
--- | 编译器内建、只在 base 里使用的隐藏 helper。它们没有运行时契约符号：
--- `discardLinFun` 在 lowering 里直接降成 `MkUnit`，`Compiler.Core.Eval` 也按名字归约。
 forceEffType : LangNames -> Term
 forceEffType ln =
   TPi "r" True Rig0 (emptyRowTermWith ln) (TGlobal (effRowFamilyName ln))
@@ -233,8 +223,6 @@ export compilerHelperGlobals : LangNames -> List (String, Term)
 compilerHelperGlobals ln =
   append
     [
-      (discardLinFunName,
-        ityToTerm ln (IPi "a" $ IPi "b" $ IFun1 (ILinFun (IVar "a") (IVar "b")) $ IGlobal (unitTypeName ln))),
       (mutScopeName, mutScopeType ln),
       (mutScopePureName, mutScopePureType ln)
     ]
