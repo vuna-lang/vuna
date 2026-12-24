@@ -1796,12 +1796,17 @@ addHiddenRuntimeToModules hidden mods =
           case moduleDeclsOf m of
             [] => m :: addHiddenRuntimeToModules hidden rest
             _ =>
+              let
+                mergedDecls =
+                  if moduleNameOf m == "Prelude" then append decls (moduleDeclsOf m)
+                  else append (moduleDeclsOf m) decls
+              in
               (Module
                 (moduleNameOf m)
                 (modulePackageOf m)
                 m.moduleImportsOf
                 m.moduleImplicitImportsOf
-                (append (moduleDeclsOf m) decls)
+                mergedDecls
                 m.moduleExportsOf
                 (moduleFixitiesOf m)
                 (moduleMacrosOf m)

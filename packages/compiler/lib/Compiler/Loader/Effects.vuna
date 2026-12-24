@@ -169,7 +169,19 @@ handlerResultParam params =
 -- | 一个 op 对应的 handler 记录字段：`<args> -> (<结果类型> -> b) -> b`。
 -- | 操作参数的箭头链：前导箭头拆成参数与结果。
 opArgsResult : EffOp -> (List Expr, Expr)
-opArgsResult op = splitArrows (effOpType op)
+opArgsResult op =
+  let
+    parts = splitArrows (effOpType op)
+    args = firstOf parts
+  in case args of
+       [only] =>
+         if isUnitArgExpr only then ([], secondOf parts) else parts
+       _ => parts
+
+-- | 零参效应操作类型 `() -> R`：Unit 参数按零参箭头糖擦除，不进入操作构造子与 handler 参数。
+isUnitArgExpr : Expr -> Bool
+isUnitArgExpr (EVar n _) = n == "Unit" || n == "MkUnit" || n == reservedText RsTupleUnit
+isUnitArgExpr _ = False
 
 handlerField : String -> String -> EffOp -> FieldDecl
 handlerField family resultParam op =
