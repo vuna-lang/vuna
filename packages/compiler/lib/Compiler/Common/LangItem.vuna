@@ -196,10 +196,9 @@ contractSpec LiEnumerateClassName = ContractSpec "Base.Class.Enumerate" "" "Enum
 contractSpec LiMaybeJustCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Just" CkCtor
 contractSpec LiMaybeNothingCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Nothing" CkCtor
 contractSpec LiMonadBindName = ContractSpec "Prelude" "Monad" ">>=" CkCtor
--- io 没有生成式 IoOp 族：`effect io` 直接展开为内部空标记类型 `io`，
--- 标签与别名都指向这个标记。
-contractSpec LiEffectIoTag = ContractSpec "Prelude.Io" "" "io" CkType
-contractSpec LiEffectIoAlias = ContractSpec "Prelude.Io" "" "io" CkType
+-- io 是编译器内部标记，不依赖源码声明或导出；规范身份固定为 `Prelude.Io.io`。
+contractSpec LiEffectIoTag = ContractSpec "" "" "Prelude.Io.io" CkFixed
+contractSpec LiEffectIoAlias = ContractSpec "" "" "Prelude.Io.io" CkFixed
 contractSpec LiEffectConsoleTag = ContractSpec "Base.Effect.Console" "" "ConsoleOp" CkType
 contractSpec LiEffectConsoleDefault = ContractSpec "Base.Effect.Console" "" "consoleDefault" CkVal
 contractSpec LiEffectConsoleAlias = ContractSpec "Base.Effect.Console" "" "console" CkType
