@@ -4489,16 +4489,14 @@ variantDenseArms ctors alts =
 collectVariantArms : List (String, List IrTy) -> List IrAlt -> List Int -> List (Int, IrAlt)
 collectVariantArms _ [] _ = []
 collectVariantArms ctors (alt :: rest) seen =
-  let
-    tail = collectVariantArms ctors rest seen
-  in case irAltCtorOf alt of
-    Nothing => tail
+  case irAltCtorOf alt of
+    Nothing => collectVariantArms ctors rest seen
     Just (_, ctor) =>
       case Layout.irCtorTagIn ctors ctor of
-        Nothing => tail
+        Nothing => collectVariantArms ctors rest seen
         Just tag =>
           if memInt tag seen then
-            tail
+            collectVariantArms ctors rest seen
           else
             (tag, alt) :: collectVariantArms ctors rest (tag :: seen)
 
