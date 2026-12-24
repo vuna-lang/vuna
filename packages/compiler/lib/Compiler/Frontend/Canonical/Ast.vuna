@@ -179,7 +179,6 @@ declTags = allValues
 data EffectOpKindTag : Type where
   EffectOpKindTagFun : EffectOpKindTag
   EffectOpKindTagCtl : EffectOpKindTag
-  EffectOpKindTagVal : EffectOpKindTag
   EffectOpKindTagFinalCtl : EffectOpKindTag
 deriving (Eq, Enumerate)
 
@@ -380,11 +379,10 @@ encEffOpListGo : List EffOp -> List String -> List String
 encEffOpListGo [] acc = acc
 encEffOpListGo (x :: rest) acc = encEffOp x (encEffOpListGo rest acc)
 
--- | `EffectOpKind` 的 wire tag：`fun` / `ctl` / `val` / `final ctl`。
+-- | `EffectOpKind` 的 wire tag：`fun` / `ctl` / `final ctl`。
 effOpKindTag : EffectOpKind -> EffectOpKindTag
 effOpKindTag EffOpFun = EffectOpKindTagFun
 effOpKindTag EffOpCtl = EffectOpKindTagCtl
-effOpKindTag EffOpVal = EffectOpKindTagVal
 effOpKindTag EffOpFinalCtl = EffectOpKindTagFinalCtl
 
 -- | `EffOp` 的规范编码：种类 / 名字 / 类型表达式；`span` 丢弃。
@@ -711,7 +709,6 @@ decEffOp fuel bytes =
             Nothing => Nothing
             Just EffectOpKindTagFun => decEffOpName EffOpFun (fuel - 1) b1
             Just EffectOpKindTagCtl => decEffOpName EffOpCtl (fuel - 1) b1
-            Just EffectOpKindTagVal => decEffOpName EffOpVal (fuel - 1) b1
             Just EffectOpKindTagFinalCtl => decEffOpName EffOpFinalCtl (fuel - 1) b1
       )
 
