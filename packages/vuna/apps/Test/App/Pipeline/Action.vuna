@@ -58,7 +58,7 @@ makeDirExclusive path = TEnv.runAction (\_ => runMain (makeDirExclusiveIn path))
 
 -- | 内部：原子建目录的实际动作行。
 makeDirExclusiveIn : String ->{EffFs.fs} Bool
-makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
+makeDirExclusiveIn path = EffFs.makeDirExclusive path
 
 -- | 等待若干微秒。
 export sleepMicros : Int ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit
@@ -69,7 +69,7 @@ sleepMicros n =
 
 -- | 内部：sleep 的实际动作行。
 sleepMicrosIn : Int ->{EffClock.clock} Int
-sleepMicrosIn n = EffClock.clockSleepMicros n
+sleepMicrosIn n = EffClock.sleepMicros n
 
 -- | 收集目录下的源码文件。
 export collectSourceFiles : String ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} (List String)

@@ -257,7 +257,7 @@ explainPkg opts env pkg =
       in case specsR of
           ErrC e =>
             let
-              _ = consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
+              _ = print "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
             in MkUnit
           OkC specs =>
             let
@@ -271,7 +271,7 @@ explainPkg opts env pkg =
                   in case srcR of
                       ErrC e =>
                         let
-                          _ = consolePrint "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
+                          _ = print "case ${ownerOf pkg}/__broken__\n  error: ${diagText e}\n"
                         in MkUnit
                       OkC src =>
                         let
@@ -285,7 +285,7 @@ printInventoryLines : List String ->{EffConsole.console} Unit
 printInventoryLines [] = pure MkUnit
 printInventoryLines (line :: rest) =
   let
-    _ = consolePrint "${line}\n"
+    _ = print "${line}\n"
   in printInventoryLines rest
 
 -- | 内部：模块 case 的静态计划。
@@ -293,7 +293,7 @@ printModuleSpec : PkgTestSpec ->{EffConsole.console} Unit
 printModuleSpec spec =
   let
     _ =
-      consolePrint
+      print
         "case ${spec.specName}\n  input: ${specPath spec}\n  action: run module case ${moduleNameOf spec.specRel}\n"
   in MkUnit
 
@@ -325,20 +325,20 @@ printSideObserves (spec :: rest) =
 printSidecar : CaseToml.Sidecar ->{EffConsole.console} Unit
 printSidecar sidecar =
   let
-    _ = consolePrint "case ${sidecar.scName}\n  input: ${sidecar.scPkgDir}\n"
+    _ = print "case ${sidecar.scName}\n  input: ${sidecar.scPkgDir}\n"
     _ = printSideObserves sidecar.scObserves
     _ =
       case sidecar.scError of
         Nothing => pure MkUnit
         Just msg =>
           let
-            _ = consolePrint "  error: ${msg}\n"
+            _ = print "  error: ${msg}\n"
           in MkUnit
   in if isEmptyList sidecar.scExpect then
       pure MkUnit
     else
       let
-        _ = consolePrint "  cross: ${join ", " (map TExpect.expectLabelOf sidecar.scExpect)}\n"
+        _ = print "  cross: ${join ", " (map TExpect.expectLabelOf sidecar.scExpect)}\n"
       in MkUnit
 
 -- | 内部：一条 sidecar 观测。
@@ -346,7 +346,7 @@ printSideObserve : CaseToml.SidecarObserve ->{EffConsole.console} Unit
 printSideObserve spec =
   let
     _ =
-      consolePrint
+      print
         "  observe: ${executorText spec}\n    expect: ${join ", " (map TExpect.expectLabelOf spec.soExpect)}\n"
   in MkUnit
 
@@ -377,11 +377,11 @@ runPackagesGo opts pkgs root =
           else if opts.pkgListOnly then
             let
               driver = driverOf opts sources
-              _ = consolePrint "${TDriver.renderList driver}\n"
+              _ = print "${TDriver.renderList driver}\n"
             in (OkC 0)
           else
             let
-              start = clockNow
+              start = now
               env = makeEnv root pkgs
               _ = warmBaseStore env
               driver = driverOf opts sources
@@ -390,8 +390,8 @@ runPackagesGo opts pkgs root =
               _ = printResultSummary driver results
             in if opts.pkgVerbose && not opts.pkgJson then
                 let
-                  end = clockNow
-                  _ = consolePrint "\ntotal: ${msBetween start end}ms\n"
+                  end = now
+                  _ = print "\ntotal: ${msBetween start end}ms\n"
                 in OkC $ TDriver.exitCode driver results
               else
                 pure $ OkC $ TDriver.exitCode driver results
@@ -455,13 +455,13 @@ inventoryArtifacts pkg testsDir (artifact :: rest) =
       case artifact of
         Discovery.TaModule rel =>
           let
-            source = fsReadFile "${testsDir}/${rel}"
+            source = readFile "${testsDir}/${rel}"
             path = "${testsDir}/${rel}"
           in moduleInventoryLines (ownerOf pkg) rel path $ TCaseModule.parseCases path source
         Discovery.TaManifest rel =>
           let
             dir = "${testsDir}/${rel}"
-            text = fsReadFile "${dir}/case.toml"
+            text = readFile "${dir}/case.toml"
           in if isFamilyManifestText text then
               pure []
             else
@@ -543,7 +543,7 @@ progressSink driver total done r =
     pure MkUnit
   else
     let
-      _ = consolePrint "${line}\n"
+      _ = print "${line}\n"
     in MkUnit
 
 -- | 内部：收尾汇总（pretty 或 `kind=summary`）。
@@ -554,7 +554,7 @@ printResultSummary driver results =
       case driver.driverOpts.driverReport of
         TDriver.ReportJsonl => TDriver.renderJsonSummary driver results
         _ => TDriver.renderSummaryLine driver results
-    _ = consolePrint "${line}\n"
+    _ = print "${line}\n"
   in MkUnit
 
 -- | 内部：把 base 接口预热进包测试的对象库（与 suite 的接口预热同口径）。
@@ -569,7 +569,7 @@ warmBaseStore env =
       pure MkUnit
     else
       let
-        exe = EffEnv.envExecPath
+        exe = EffEnv.execPath
         declared = readToolEnvVar TECompiler
         fallback = readToolEnvVar TEVVuna
         compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
@@ -610,7 +610,7 @@ makeEnv root pkgs =
   let
     baseDir = TEnv.tempBaseEff
     store = readEnvVar EVPkgState
-    now = clockNow
+    now = now
     tmp = "${baseDir}/vuna-test-case-${strFromInt now}"
     pkgDir =
       case pkgs of
@@ -664,7 +664,7 @@ specOf opts pkg rel =
     path = "${packageDir pkg}/tests/${rel}"
     id = "${ownerOf pkg}/${rel}"
   in let
-    source = fsReadFile path
+    source = readFile path
   in (
         case TCaseModule.parseCases path source of
           OkC cases =>
@@ -782,7 +782,7 @@ discoverSidecar : PkgTestOpts -> Package -> String -> String ->{EffFs.fs, EffEnv
 discoverSidecar opts pkg testsDir rel =
   let
     dir = if rel == "" then testsDir else "${testsDir}/${rel}"
-    text = fsReadFile "${dir}/case.toml"
+    text = readFile "${dir}/case.toml"
   in if isFamilyManifestText text then
       pure Nothing
     else
@@ -835,14 +835,14 @@ firstMissingEnv : List String ->{EffEnv.env} (Maybe String)
 firstMissingEnv [] = pure Nothing
 firstMissingEnv (name :: rest) =
   let
-    value = EffEnv.envGetEnv name
+    value = EffEnv.getEnv name
   in if value == "" then (Just "missing env: ${name}") else firstMissingEnv rest
 
 -- | 内部：把一组 module case 与侧车物化成来源（一个包只建一次上下文）。
 materializePackage : PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar ->{EffFs.fs, EffEnv.env, EffProcess.process, EffClock.clock} (Check TSource.Source)
 materializePackage opts pkg specs sidecars =
   let
-    exe = EffEnv.envExecPath
+    exe = EffEnv.execPath
     declared = readToolEnvVar TEVVuna
     vuna = (if declared == "" then vunaOf exe else declared)
     declaredC = readToolEnvVar TECompiler
@@ -892,7 +892,7 @@ isEmptyList : List a -> Bool
 isEmptyList [] = True
 isEmptyList _ = False
 
--- | 内部：`envExecPath` → 同目录的 `vuna`；PATH 上的裸命令名原样保留。
+-- | 内部：`execPath` → 同目录的 `vuna`；PATH 上的裸命令名原样保留。
 vunaOf : String -> String
 vunaOf exe = if contains "/" exe then "${CliArgs.parentOf exe}/vuna" else exe
 
@@ -925,7 +925,7 @@ manifestPart : Maybe Package ->{EffFs.fs} String
 manifestPart Nothing = pure "adhoc"
 manifestPart (Just pkg) =
   let
-    raw = fsReadFile pkg.packageManifest.manifestPath
+    raw = readFile pkg.packageManifest.manifestPath
   in "${packageName pkg}|${strFromInt (hashTextStrong raw)}"
 
 -- | 内部：全部依赖包 manifest 文件的内容摘要。
@@ -1723,7 +1723,7 @@ recordBuildFailure cacheDir name msg =
 
 -- | 内部：原子建目录的实际动作行。
 makeDirExclusiveIn : String ->{EffFs.fs} Bool
-makeDirExclusiveIn path = EffFs.fsMakeDirExclusive path
+makeDirExclusiveIn path = EffFs.makeDirExclusive path
 
 -- | 内部：原子建目录（缓存锁用）。
 makeDirExclusive : String ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Bool
@@ -1731,7 +1731,7 @@ makeDirExclusive path = TEnv.runAction (\_ => runMain (makeDirExclusiveIn path))
 
 -- | 内部：等待若干微秒的实际动作行。
 sleepMicrosIn : Int ->{EffClock.clock} Int
-sleepMicrosIn micros = EffClock.clockSleepMicros micros
+sleepMicrosIn micros = EffClock.sleepMicros micros
 
 -- | 内部：等待若干微秒（缓存锁轮询用）。
 sleepMicros : Int ->{EffConsole.console, EffFs.fs, EffEnv.env, EffClock.clock, EffProcess.process, TEnv.TestEnv} Unit

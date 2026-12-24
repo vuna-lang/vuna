@@ -11,14 +11,14 @@ import Base.Effect.Console as EffConsole
 export toolError : String ->{EffConsole.console} Int
 toolError e =
   let
-    _ = consolePrint "error: ${e}\n"
+    _ = print "error: ${e}\n"
   in 2
 
 -- | 被检查代码或查询的语义失败：打印并返回 1。
 export toolFailure : String ->{EffConsole.console} Int
 toolFailure e =
   let
-    _ = consolePrint "error: ${e}\n"
+    _ = print "error: ${e}\n"
   in 1
 
 -- | 输入路径存在性守卫：打印第一个缺失路径并返回 2。
@@ -29,7 +29,7 @@ missingPathError path = toolError "no such file: ${path}"
 export usageErrorIn : List Cmd -> String -> List String ->{EffConsole.console} Int
 usageErrorIn cmds fallback path =
   let
-    _ = consolePrint (usageTextIn cmds fallback path)
+    _ = print (usageTextIn cmds fallback path)
   in 2
 
 -- | 内部：`usage:` 段——已登记的命令给 synopsis + 帮助提示，未登记的给 `fallback`。
@@ -49,7 +49,7 @@ joinWords (one :: rest) = "${one} ${joinWords rest}"
 export unknownSubcommand : List String -> String -> List String ->{EffConsole.console} Int
 unknownSubcommand parent bad candidates =
   let
-    _ = consolePrint (unknownSubcommandText (joinWords parent) bad candidates)
+    _ = print (unknownSubcommandText (joinWords parent) bad candidates)
   in 2
 
 -- | 内部：未知子命令文案（有近邻就补一句建议）。
@@ -64,5 +64,5 @@ unknownSubcommandText parent bad candidates =
 export removedCommand : String -> String ->{EffConsole.console} Int
 removedCommand name hint =
   let
-    _ = consolePrint "error: `${name}` has been removed; ${hint}\n"
+    _ = print "error: `${name}` has been removed; ${hint}\n"
   in 2

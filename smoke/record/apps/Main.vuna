@@ -19,5 +19,5 @@ main : () ->{EffConsole.console} Int
 main () =
   let
     u = { mk | b = 20 }
-    _ = consolePrint "${u.a} ${u.b} ${u.c} ${pat mk}\n"
+    _ = print "${u.a} ${u.b} ${u.c} ${pat mk}\n"
   in 0

@@ -77,7 +77,7 @@ closureDomain = "vuna-source-closure 1"
 entrySource : String ->{EffFs.fs} (String, Int)
 entrySource entry =
   let
-    content = fsReadFile entry
+    content = readFile entry
   in ("<entry>", textHash content)
 
 -- 本包自己的模块根（依赖根由 `depIdentitiesEff` 的接口身份负责，不进源闭包）。
@@ -144,8 +144,8 @@ manifestIdentityOf root h =
   let
       tomlPath = "${rootDir root}/vuna.toml"
     in let
-      exists = fsFileExists tomlPath
-      toml = if exists then fsReadFile tomlPath else ""
+      exists = fileExists tomlPath
+      toml = if exists then readFile tomlPath else ""
     in (rootName root, "manifest:${textHash (manifestIdentityText toml)}:${strFromInt h}")
 
 -- | manifest 的身份文本：**依赖路径归一**（位置不是身份，同源跨目录一致）。
@@ -217,7 +217,7 @@ export writeBuildMeta : String -> PackageContext -> String -> Bool -> Int -> Boo
 writeBuildMeta outDir ctx entry linked opt debug =
   let
     text = buildMetaText ctx entry linked opt debug
-    n = fsWriteFile (metaPathOf outDir) text
+    n = writeFile (metaPathOf outDir) text
   in (natToInt n)
 
 -- 同哈希跳过：meta 内容与期望（linked=true）完全一致，且产物二进制存在。
@@ -226,11 +226,11 @@ metaUpToDate outDir ctx entry binPath opt debug =
   let
       path = metaPathOf outDir
     in let
-      exists = fsFileExists path
-      binExists = if exists then fsFileExists binPath else False
+      exists = fileExists path
+      binExists = if exists then fileExists binPath else False
     in if exists && binExists then
         let
-          raw = fsReadFile path
+          raw = readFile path
           expected = buildMetaText ctx entry True opt debug
         in (raw == expected)
       else

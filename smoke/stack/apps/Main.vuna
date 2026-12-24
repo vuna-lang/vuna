@@ -13,5 +13,5 @@ rec n = if n <= 0 then 0 else 1 + step rec n
 main : () ->{EffConsole.console} Int
 main () =
   let
-    _ = consolePrint "${rec 100000}\n"
+    _ = print "${rec 100000}\n"
   in 0

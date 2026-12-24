@@ -34,10 +34,10 @@ readFirst : List String ->{EffFs.fs} (Maybe String)
 readFirst [] = pure Nothing
 readFirst (path :: rest) =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        text = fsReadFile path
+        text = readFile path
       in Just $ String.trim text
     else
       readFirst rest

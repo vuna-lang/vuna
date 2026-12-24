@@ -187,10 +187,10 @@ readElabUnitWithSizeEff ctx m =
     tag = currentElabUnitTagEff
   in obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
         let
-          exists = fsFileExists path
+          exists = fileExists path
         in if exists then
             let
-              raw = fsReadFile path
+              raw = readFile path
             in (
                   case decodeElabUnitOfMod tag m raw of
                     Nothing => (Nothing, 0)

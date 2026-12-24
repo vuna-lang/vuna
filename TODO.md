@@ -6,7 +6,7 @@
 
 ## 0.1.0-alpha.38 之后
 
-- 完成标准效应源码迁移：console/clock/fs/env 声明迁入隐式 Prelude，全仓调用点与 handler 子句改用无前缀新操作名与零参 `() -> R` 写法，删除 `Base.Effect.*` 中旧操作名包装（`consolePrint` / `clockNow` / `envGetEnv` / `fsReadFile` 等）与旧公开默认/错误收口实现。零参操作目前暂保留裸结果声明（`now : Int` 等），切到 `() -> R` 前需先修复 Unit 形参效应操作的 handler/direct lowering 运行时错位缺陷。移除条件：alpha.38 锚点已 pin 且编译器运行时固定注入 Base 兼容宿主模块。验收：源码无旧操作名包装与公开默认实现，入口标准效应 smoke 通过。
+- 完成标准效应声明迁移：console/clock/fs/env 声明迁入隐式 Prelude，零参操作切到 `() -> R` 写法（先修复 Unit 形参效应操作的 handler/direct lowering 运行时错位缺陷），删除 `Base.Effect.*` 旧公开默认/错误收口实现。移除条件：编译器隐藏运行时注入模块支持在 Prelude 模块内对效应声明可见（或注入到可被内部片段 import 的运行时模块），且 alpha.39 锚点已 pin。验收：源码标准效应声明位于 Prelude，零参 `() -> R` 与 handler 子句可用，入口标准效应 smoke 通过。
 
 ## 0.1.0-alpha.36 之后
 

@@ -13,14 +13,14 @@ rounds : Nat -> String -> Int ->{EffFs.fs} Int
 rounds 0 _ acc = pure acc
 rounds (Succ m) path acc =
   let
-    _ = fsWriteFile path content
-    back = fsReadFile path
-    _ = fsRemoveFile path
+    _ = writeFile path content
+    back = readFile path
+    _ = removeFile path
   in rounds m path (acc + strLength back)
 
 main : () ->{EffEnv.env, EffFs.fs} Int
 main =
   let
-    d = envGetEnv "TMPDIR"
+    d = getEnv "TMPDIR"
     base = if d == "" then "/tmp" else d
   in rounds (natFromInt 2000) "${base}/vuna-bench-fs-roundtrip.tmp" 0

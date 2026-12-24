@@ -89,7 +89,7 @@ envPairOfCompiler : EnvVar ->{EffEnv.env} (String, String)
 envPairOfCompiler v = (envVarName v, readEnvVar v)
 
 envPairOfOs : String ->{EffEnv.env} (String, String)
-envPairOfOs name = (name, envGetEnv name)
+envPairOfOs name = (name, getEnv name)
 
 -- | suite 子进程显式继承的编译器键（新增变量默认不进入子进程）。
 cliInheritedCompilerVars : List EnvVar
@@ -173,7 +173,7 @@ makeTempRoot : String ->{EffFs.fs, EffClock.clock, EffEnv.env, EffProcess.proces
 makeTempRoot tag =
   let
     base = TEnv.tempBaseEff
-    stamp = clockNow
+    stamp = now
   in freshTempRoot 1000 "${base}/vuna-suite-${strOfInt stamp}-${safeName tag}"
 
 -- ---------------------------------------------------------------
@@ -208,7 +208,7 @@ selfPid =
     exists = pathExistsFile "/proc/self/stat"
   in if exists then
       let
-        text = fsReadFile "/proc/self/stat"
+        text = readFile "/proc/self/stat"
       in (parseLeadingInt text)
     else
       pure Nothing
@@ -222,7 +222,7 @@ writeRunMarker root =
       Nothing => pure 0
       Just p =>
         let
-          _ = fsWriteFile "${root}/${runMarkerFile}" "${strOfInt p}\n"
+          _ = writeFile "${root}/${runMarkerFile}" "${strOfInt p}\n"
         in 0
 
 -- | 内部：根目录名是否是本 runner 的临时根。
@@ -234,7 +234,7 @@ sweepStaleRuns : String ->{EffFs.fs, EffProcess.process} Int
 sweepStaleRuns base =
   let
     exists = pathExistsDir base
-    names = if exists then fsReadDir base else []
+    names = if exists then readDir base else []
   in sweepRunRoots base (filter isRunRootName names) 0
 
 sweepRunRoots : String -> List String -> Int ->{EffFs.fs, EffProcess.process} Int
@@ -258,7 +258,7 @@ runMarkerAlive root =
       pure True
     else
       let
-        text = fsReadFile "${root}/${runMarkerFile}"
+        text = readFile "${root}/${runMarkerFile}"
       in case parseLeadingInt text of
           Nothing => pure False
           Just pid =>
@@ -300,7 +300,7 @@ reclaimScript root =
 writeHelper : String ->{EffFs.fs} String
 writeHelper tmp =
   let
-    _ = fsWriteFile "${tmp}/run-capture.sh" THostReal.captureHelper
+    _ = writeFile "${tmp}/run-capture.sh" THostReal.captureHelper
   in "${tmp}/run-capture.sh"
 
 -- ---------------------------------------------------------------
@@ -311,7 +311,7 @@ readMaybeFile : String ->{EffFs.fs} String
 readMaybeFile path =
   let
     exists = pathExistsFile path
-  in if exists then fsReadFile path else ""
+  in if exists then readFile path else ""
 
 -- | 内部：经捕获 helper 跑 argv（cwd 由 `childRunIn` 给），超时按秒；`merge` 选
 -- stdout/stderr 合并还是分离。返回退出码与输出，124/137 记为超时。
@@ -465,18 +465,18 @@ caseNameOf c = c.caseName
 -- ---------------------------------------------------------------
 -- 打印与汇总
 -- ---------------------------------------------------------------
--- `consolePrint` 按 result 族返回 `Nat`（写入字节数）；本模块的动作契约是 `Int`
+-- `print` 按 result 族返回 `Nat`（写入字节数）；本模块的动作契约是 `Int`
 -- （丢弃/比较都按 Int），因此在调用点用 `natToInt` 归一。
 -- | 内部：打印一行（补换行），返回写入字节数。
 printLine : String ->{EffConsole.console} Int
-printLine s = fmap natToInt (consolePrint "${s}\n")
+printLine s = fmap natToInt (print "${s}\n")
 
 -- | 内部：读文件内容；不存在时给空串（参与哈希）。
 hashFileText : String ->{EffFs.fs} String
 hashFileText path =
   let
     exists = pathExistsFile path
-  in if exists then fsReadFile path else ""
+  in if exists then readFile path else ""
 
 -- | 内部：把一组文件的内容依次卷进一个整数哈希。
 hashFiles : Int -> List String ->{EffFs.fs} Int
@@ -512,7 +512,7 @@ lastFailedIds env =
       pure []
     else
       let
-        text = fsReadFile path
+        text = readFile path
       in filter (\line => line /= "") $ lines text
 
 -- | 内部：只留下 id 在上次失败列表里的 case。
@@ -531,7 +531,7 @@ recordLastFailed env results =
     text = join "\n" (map TReport.resultNameOf failed)
   in let
     _ = ensureDirPath (lastFailedDir env)
-  in fmap natToInt (fsWriteFile (lastFailedPath env) text)
+  in fmap natToInt (writeFile (lastFailedPath env) text)
 
 -- | 内部：case 名 是否在给定列表里。
 caseNameIn : List String -> Case -> Bool
@@ -608,7 +608,7 @@ readCostFile path =
       pure []
     else
       let
-        text = fsReadFile path
+        text = readFile path
       in mapMaybe parseCostLine $ lines text
 
 -- | 内部：合并两份耗时表；`new` 里的同 id 行覆盖 `old`。
@@ -656,7 +656,7 @@ recordCosts env results =
         text = join "\n" (map costPairText merged)
       in let
         _ = ensureDirPath "${env.envRoot}/.local/test-suite"
-      in fmap natToInt (fsWriteFile (costsPath env) text)
+      in fmap natToInt (writeFile (costsPath env) text)
 
 -- | 内部：一条结果 → 耗时表的一行（`(id, ms)`）。
 costPairOf : TReport.CaseResult -> (String, Int)
@@ -1039,7 +1039,7 @@ driverStore env =
       pure explicit
     else
       let
-        home = envGetEnv "HOME"
+        home = getEnv "HOME"
       in (if home == "" then "${env.envTmp}/store" else "${home}/.vuna/test-state")
 
 -- | 内部：Driver 看到的根 `Env`（每个 case 在 suite `Env` 下物化）。
@@ -1196,7 +1196,7 @@ sidecarTextPairs testRoot =
       pure []
     else
       let
-        names = fsReadDir casesDir
+        names = readDir casesDir
       in collectSidecarTexts casesDir names
 
 collectSidecarTexts : String -> List String ->{EffFs.fs} (List (String, String))
@@ -1208,7 +1208,7 @@ collectSidecarTexts casesDir (name :: rest) =
     here =
       if exists then
         let
-          text = fsReadFile file
+          text = readFile file
         in [(file, text)]
       else
         pure []
@@ -1322,7 +1322,7 @@ familyFixtures root family =
       pure []
     else
       let
-        names = fsReadDir dir
+        names = readDir dir
       in case family.familyEntry of
           Just entry => concatMapEff (fixtureEntryOf dir family.familyDir entry) names
           Nothing => pure $ concatMap (fixtureTopOf family.familyDir) $ filter isFixtureFile names
@@ -1376,7 +1376,7 @@ maxMtime : Int -> List String ->{EffFs.fs} Int
 maxMtime acc [] = pure acc
 maxMtime acc (path :: rest) =
   let
-    m = fmap (fromMaybe 0) (fsFileMtime path)
+    m = fmap (fromMaybe 0) (fileMtime path)
   in maxMtime (if m > acc then m else acc) rest
 
 -- | 内部：`--watch` 的快照：suite 根、cases、整棵 `packages/`（任一区域的包改动都重跑）
@@ -1403,7 +1403,7 @@ watchLoop fuel sess opts suite last rc =
     pure rc
   else
     let
-      _ = clockSleepMicros 500000
+      _ = sleepMicros 500000
       now = watchSnapshot suite
     in if now /= last then
         let
@@ -1455,7 +1455,7 @@ runSuiteOnce sess opts suite =
     baseHash = hashTree baseDir
     cacheExists = pathExistsDir cacheDir
     _ = if cacheExists then 0 else ensureDirPath cacheDir
-    vunaSelf = envExecPath
+    vunaSelf = execPath
     vuna = toolEnvOr TEVVuna "${Apps.Tool.Cli.Args.parentOf vunaSelf}/vuna"
     compiler = toolEnvOr TECompiler vuna
     vunaBootstrap = toolEnvOr TEVStage0 "vuna"

@@ -44,17 +44,17 @@ walk dir rel moduleOk fuel =
     fuelExhausted "test discovery"
   else
     let
-      hasCase = fsFileExists "${dir}/case.toml"
+      hasCase = fileExists "${dir}/case.toml"
     in if hasCase then
         pure [TaManifest rel]
       else
         let
-          hasPkg = fsFileExists "${dir}/vuna.toml"
+          hasPkg = fileExists "${dir}/vuna.toml"
         in if hasPkg && rel /= "" && not (isCasesContext rel) then
             pure []
           else
             let
-              names = fsReadDir dir
+              names = readDir dir
             in visitAll dir rel moduleOk (fuel - 1) names
 
 -- | 内部：逐个条目判断目录 / 模块 case。
@@ -86,7 +86,7 @@ visit dir rel moduleOk fuel name =
         walk path rel2 (moduleOk && startsUpper name) (fuel - 1)
       else if endsWith ".vuna" name && moduleOk then
         let
-          text = fsReadFile path
+          text = readFile path
         in (if hasCaseExport text then [TaModule rel2] else [])
       else
         pure []
@@ -119,5 +119,5 @@ startsUpper name =
 pathExistsDir : String ->{EffFs.fs} Bool
 pathExistsDir path =
   let
-    exists = fsFileExists path
-  in if exists then fsIsDirectory path else False
+    exists = fileExists path
+  in if exists then isDirectory path else False

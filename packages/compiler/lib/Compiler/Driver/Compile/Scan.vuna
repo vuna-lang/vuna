@@ -97,7 +97,7 @@ scanRootEff mode pe root _acc =
 scanModEff : ScanMode -> ClosurePkg -> Root -> String ->{EffFs.fs} ClosureMod
 scanModEff mode pe root p =
   let
-    raw = fsReadFile p
+    raw = readFile p
   in let
       name = moduleNameOfPath root p
       -- 内容键与内容地址来自同一次预折叠：分别调 `contentKey` / `contentAddress`

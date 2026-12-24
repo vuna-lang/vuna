@@ -5,5 +5,5 @@ import Base.Effect.Console as EffConsole
 main : () ->{EffConsole.console} Int
 main () =
   let
-    _ = consolePrint (strFromInt (1 + 2 * 3) ++ "\n")
+    _ = print (strFromInt (1 + 2 * 3) ++ "\n")
   in 0

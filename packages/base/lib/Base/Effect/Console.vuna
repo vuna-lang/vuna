@@ -25,10 +25,3 @@ consoleDefault comp =
         r = ioEprint s
       in k r
   }
-
-
-export consolePrint : String ->{console} Nat
-consolePrint s = print s
-
-export consoleEprint : String ->{console} Int
-consoleEprint s = eprint s

@@ -164,7 +164,7 @@ export dtCheckModuleFile : PackageContext -> String ->{EffFs.fs, EffEnv.env, Eff
 dtCheckModuleFile ctx path =
   let
     absolute = absolutePath path
-    text = fsReadFile absolute
+    text = readFile absolute
     checked = dtCheckSourceChecked PmStrict ctx absolute text
   in (
         case checked of

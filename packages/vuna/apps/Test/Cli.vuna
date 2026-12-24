@@ -48,7 +48,7 @@ printHelp path =
 printText : String ->{EffConsole.console} Int
 printText text =
   let
-    _ = consolePrint text
+    _ = print text
   in 0
 
 -- | 内部：未知命令文案（附最近候选）。
@@ -151,12 +151,12 @@ readNamesFile parsed =
     Nothing => pure (OkC Nothing)
     Just path =>
       let
-        exists = fsFileExists path
+        exists = fileExists path
       in if not exists then
           pure (err "找不到 --names-file：${path}")
         else
           let
-            text = fsReadFile path
+            text = readFile path
           in OkC $ Just $ filter (\line => not (line == "")) $ map trim $ lines text
 
 -- | 内部：单测超时秒数——未给 flag / 非正 → 120，0 关闭。
@@ -343,7 +343,7 @@ runPkgTests parsed jobs timeout shard names root pkgs skipped =
 combineRc : Int -> Check Int ->{EffConsole.console} Int
 combineRc suiteRc (ErrC e) =
   let
-    _ = consolePrint "error: ${diagText e}\n"
+    _ = print "error: ${diagText e}\n"
   in (if suiteRc /= 0 then suiteRc else 1)
 combineRc suiteRc (OkC pkgRc) = pure (if suiteRc /= 0 then suiteRc else pkgRc)
 
@@ -478,18 +478,18 @@ auditLedger _parsed =
                   ErrC e => toolFailure (diagText e)
                   OkC cases =>
                     let
-                      baselineText = fsReadFile "checks/ledger/costs.baseline"
+                      baselineText = readFile "checks/ledger/costs.baseline"
                       names = map caseNameOf cases
                       problems = unclaimedProblems cases
                       costs = Features.parseCosts baselineText
                       stale = Features.staleCostIds costs names
                       unweighted = Features.unweightedCases costs names
                       features = nubNames (concatMap caseFeaturesOf cases)
-                      _ = mapEff (\s => consolePrint "${s}\n") problems
-                      _ = mapEff (\selector => consolePrint "${staleCostHint selector}\n") stale
-                      _ = mapEff (\id => consolePrint "${unweightedHint id}\n") (takeFirst 10 unweighted)
-                      _ = if List.length unweighted > 10 then consolePrint "... ${strFromInt (List.length unweighted - 10)} more unweighted case(s)\n" else 0
-                      _ = consolePrint "ledger: ${strFromInt (List.length features)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost selector(s), ${strFromInt (List.length unweighted)} unweighted\n"
+                      _ = mapEff (\s => print "${s}\n") problems
+                      _ = mapEff (\selector => print "${staleCostHint selector}\n") stale
+                      _ = mapEff (\id => print "${unweightedHint id}\n") (takeFirst 10 unweighted)
+                      _ = if List.length unweighted > 10 then print "... ${strFromInt (List.length unweighted - 10)} more unweighted case(s)\n" else 0
+                      _ = print "ledger: ${strFromInt (List.length features)} feature(s), ${strFromInt (List.length names)} case(s), ${strFromInt (List.length problems)} problem(s), ${strFromInt (List.length stale)} stale cost selector(s), ${strFromInt (List.length unweighted)} unweighted\n"
                     in (if List.length problems + List.length stale + List.length unweighted == 0 then 0 else 1)
 
 -- | 内部：未认领 feature 的 discovery case。

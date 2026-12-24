@@ -67,10 +67,10 @@ pkgSourceDepth = 4096
 readManifestFile : String ->{EffFs.fs} (List PackageFile)
 readManifestFile root =
   let
-    exists = fsFileExists "${root}/vuna.toml"
+    exists = fileExists "${root}/vuna.toml"
   in if exists then
       let
-        content = fsReadFile "${root}/vuna.toml"
+        content = readFile "${root}/vuna.toml"
       in [PackageFile "vuna.toml" content]
     else
       pure []
@@ -83,12 +83,12 @@ collectDirFiles ctx fuel root rel =
     let
       dir = if rel == "" then root else "${root}/${rel}"
     in let
-      exists = fsFileExists dir
-      isDir = if exists then fsIsDirectory dir else False
+      exists = fileExists dir
+      isDir = if exists then isDirectory dir else False
     in if exists && isDir then
         let
           ctx2 = loadIgnoreFile dir (ignorePathOf ctx rel) ctx
-          names = fsReadDir dir
+          names = readDir dir
         in collectNames ctx2 fuel root rel names
       else
         pure (OkC [])
@@ -129,12 +129,12 @@ walkName ctx fuel root rel name =
             pure (OkC [])
           else
             let
-              isDir = fsIsDirectory childPath
+              isDir = isDirectory childPath
             in if isDir then
                 if isIgnored ctx childRel True then pure (OkC []) else collectDirFiles ctx (fuel - 1) root childRel
               else if endsWith ".vuna" name then
                 let
-                  content = fsReadFile childPath
+                  content = readFile childPath
                 in (OkC [PackageFile childRel content])
               else
                 pure (OkC [])

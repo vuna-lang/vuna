@@ -31,33 +31,33 @@ hostRealOp i op k =
   case op of
     HostPrint s =>
       let
-        _ = consolePrint s
+        _ = print s
       in k MkUnit
     HostEprint s =>
       let
-        _ = consoleEprint s
+        _ = eprint s
       in k MkUnit
     HostReadFile path =>
       let
-        exists = fsFileExists path
+        exists = fileExists path
       in if exists then
           let
-            isDir = fsIsDirectory path
+            isDir = isDirectory path
           in if isDir then
               k Nothing
             else
               let
-                content = fsReadFile path
+                content = readFile path
               in k (Just content)
         else
           k Nothing
     HostWriteFile path content =>
       let
-        _ = fsWriteFile path content
+        _ = writeFile path content
       in k MkUnit
     HostFileExists path =>
       let
-        exists = fsFileExists path
+        exists = fileExists path
       in k exists
     HostEnsureDir path =>
       let
@@ -65,7 +65,7 @@ hostRealOp i op k =
       in k MkUnit
     HostRemoveTree path =>
       let
-        _ = fsRemoveTree path
+        _ = removeTree path
       in k MkUnit
     HostRun req =>
       let
@@ -73,11 +73,11 @@ hostRealOp i op k =
       in k res
     HostClockNow =>
       let
-        now = clockNow
+        now = now
       in k now
     HostGetEnv name =>
       let
-        v = envGetEnvNonEmpty name
+        v = getEnvNonEmpty name
       in k v
     HostGetArgs =>
       let
@@ -97,14 +97,14 @@ runCaptured req =
         ["sh", helper, strFromInt req.procTimeoutSecs, outPath, errPath, "-", mergeFlag]
         req.procArgv
   in let
-    _ = fsWriteFile helper captureHelper
+    _ = writeFile helper captureHelper
     stdinPath =
       case req.procStdin of
         Nothing => pure "-"
         Just input =>
           let
             path = "${req.procOutDir}/stdin"
-            _ = fsWriteFile path input
+            _ = writeFile path input
           in path
     code = childRunIn req.procCwd (setStdin stdinPath fullArgv)
     out = readMaybeFile outPath
@@ -122,11 +122,11 @@ setStdin path argv = argv
 readMaybeFile : String ->{EffFs.fs} String
 readMaybeFile path =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if exists then
       let
-        isDir = fsIsDirectory path
-      in if isDir then "" else fsReadFile path
+        isDir = isDirectory path
+      in if isDir then "" else readFile path
     else
       pure ""
 

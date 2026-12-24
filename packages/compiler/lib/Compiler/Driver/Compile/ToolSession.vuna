@@ -173,7 +173,7 @@ export closureWeightsForSources : PackageContext -> List ClosureMod -> List Stri
 closureWeightsForSources _ _ [] = pure []
 closureWeightsForSources ctx mods (path :: rest) =
   let
-    text = fsReadFile path
+    text = readFile path
     starts = toolImportsOfSource ctx path text
     more = closureWeightsForSources ctx mods rest
   in ((1 + natToInt (length (importClosureOf mods starts)), path) :: more)
@@ -203,18 +203,18 @@ export record ToolContext(..) where
 export sourceInfoForPath : String ->{EffFs.fs} SourceInfo
 sourceInfoForPath path =
   let
-    raw = fsReadFile path
-    mtime = fmap (fromMaybe 0) (fsFileMtime path)
-    size = fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize path)
+    raw = readFile path
+    mtime = fmap (fromMaybe 0) (fileMtime path)
+    size = fmap (\o => natToInt (fromMaybe 0 o)) (fileSize path)
   in (SourceInfo path (payloadDigest raw) mtime size)
 
 export toolNowSec : () ->{EffClock.clock} Int
 toolNowSec =
   let
-    us = clockNow
+    us = now
   in (us / 1000000)
 
--- mtime 秒精度的安全窗：`fsFileMtime` 只有秒级分辨率，同秒内改内容且大小不变的编辑
+-- mtime 秒精度的安全窗：`fileMtime` 只有秒级分辨率，同秒内改内容且大小不变的编辑
 -- 用 mtime+size 不可分辨。mtime 距会话建立不足该窗口的文件一律回落内容哈希。
 mtimeSafetyWindowSec : Int
 mtimeSafetyWindowSec = 5
@@ -226,18 +226,18 @@ sourceFresh builtSec si =
   let
       path = siPathOf si
     in let
-      exists = fsFileExists path
+      exists = fileExists path
     in if exists == False then
         pure False
       else
         let
-          m = fmap (fromMaybe 0) (fsFileMtime path)
-          sz = fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize path)
+          m = fmap (fromMaybe 0) (fileMtime path)
+          sz = fmap (\o => natToInt (fromMaybe 0 o)) (fileSize path)
         in if m == siMtimeOf si && sz == siSizeOf si && siMtimeOf si + mtimeSafetyWindowSec <= builtSec then
             pure True
           else
             let
-              content = fsReadFile path
+              content = readFile path
             in (payloadDigest content == siHashOf si)
 
 export toolSessionFresh : Int -> List SourceInfo ->{EffFs.fs} Bool
@@ -277,8 +277,8 @@ depIfacesForToolSourceDetailed ctx label source =
 statOfClosureMod : ClosureMod ->{EffFs.fs} SourceInfo
 statOfClosureMod m =
   let
-    mtime = fmap (fromMaybe 0) (fsFileMtime m.cmPath)
-    size = fmap (\o => natToInt (fromMaybe 0 o)) (fsFileSize m.cmPath)
+    mtime = fmap (fromMaybe 0) (fileMtime m.cmPath)
+    size = fmap (\o => natToInt (fromMaybe 0 o)) (fileSize m.cmPath)
   in (SourceInfo m.cmPath m.cmSrc mtime size)
 
 -- 本包干净模块：按**对象地址**读本包模块接口，再做源内容 / 依赖链校验。

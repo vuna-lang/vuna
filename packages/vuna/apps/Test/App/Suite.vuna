@@ -302,7 +302,7 @@ readTextFile path =
   in if exists then
       let
         isDir = pathExistsDir path
-      in if isDir then (err "is a directory: ${path}") else fmap OkC (fsReadFile path)
+      in if isDir then (err "is a directory: ${path}") else fmap OkC (readFile path)
     else
       pure (err "no such file: ${path}")
 
@@ -324,7 +324,7 @@ findRepoRootGo fuel dir =
       exists = pathExistsFile "${dir}/vuna.toml"
     in if exists then
         let
-          text = fsReadFile "${dir}/vuna.toml"
+          text = readFile "${dir}/vuna.toml"
         in if contains "[workspace]" text then dir else findRepoRootUp fuel dir
       else
         findRepoRootUp fuel dir
@@ -918,7 +918,7 @@ discoverDirFamily suite family entry =
       pure [brokenFamilyCase family "family dir not found: ${dir}"]
     else
       let
-        names = fsReadDir dir
+        names = readDir dir
       in concatMapEff (oneDir family dir entry) names
 
 -- | 内部：为一个子目录建 case——目录与入口文件都存在才算夹具，其余跳过。
@@ -1014,7 +1014,7 @@ discoverFileFamily suite family =
       pure [brokenFamilyCase family "family dir not found: ${dir}"]
     else
       let
-        names = fsReadDir dir
+        names = readDir dir
       in concatMapEff (oneFile family dir) names
 
 -- | 内部：文件名是否命中 family 的 `exclude`。
@@ -1431,7 +1431,7 @@ loadManifests _ [] acc = pure $ OkC $ reverse acc
 loadManifests suite (dirRel :: rest) acc =
   let
     file = "${suite.suiteRoot}/${dirRel}/case.toml"
-    text = fsReadFile file
+    text = readFile file
   in case parseTomlAt file text of
       ErrC e => pure (ErrC e)
       OkC entries =>
@@ -1471,7 +1471,7 @@ workspaceTestDefaults root =
       pure (0, 300)
     else
       let
-        text = fsReadFile "${root}/vuna.toml"
+        text = readFile "${root}/vuna.toml"
       in case parseTomlAt "${root}/vuna.toml" text of
           ErrC _ => pure (0, 300)
           OkC entries =>

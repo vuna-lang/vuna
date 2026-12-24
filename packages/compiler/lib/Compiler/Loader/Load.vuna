@@ -930,7 +930,7 @@ appModuleExistsIn (r :: rest) n =
     Nothing => appModuleExistsIn rest n
     Just path =>
       let
-        exists = fsFileExists path
+        exists = fileExists path
       in if exists then True else appModuleExistsIn rest n
 
 loadModule : Int -> RootSet -> String -> Bool -> List Module -> ParseCache -> List String -> Import ->{EffFs.fs} (Check (List Module, ParseCache))
@@ -989,7 +989,7 @@ loadModule fuel rset importerPkg allowApp modules cache stack imp =
                       -- `44b_summary_root` 用这行断言「不加载就不 parse」：只在真 parse 时打。
                     let
                       _ = log! "debug" "parse-module=${name}"
-                      text = fsReadFile path
+                      text = readFile path
                       parsed = parseFileWithPath path text
                     in case parsed of
                         ErrC e => pure (ErrC e)
@@ -1166,10 +1166,10 @@ loadProjectWithPreloadedMode ctx entry preloaded =
 loadProjectFromEntrySource : PackageContext -> EntryLoad -> List Module ->{EffFs.fs} (Check Project)
 loadProjectFromEntrySource ctx req preloaded =
   let
-    exists = fsFileExists req.elPath
+    exists = fileExists req.elPath
   in if exists then
       let
-        text = fsReadFile req.elPath
+        text = readFile req.elPath
         parsed = parseFileWithPath req.elPath text
       in case parsed of
           ErrC e => pure (ErrC e)
@@ -1404,8 +1404,8 @@ Vuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key ke
 hiddenConsoleSource : List (String, Int) -> String
 hiddenConsoleSource ops =
   let
-    op0 = opNameAt ops 0 "consolePrint"
-    op1 = opNameAt ops 1 "consoleEprint"
+    op0 = opNameAt ops 0 "print"
+    op1 = opNameAt ops 1 "eprint"
     a0 = opArityAt ops 0 1
     a1 = opArityAt ops 1 1
     c0 = ctlHead op0 ["s"] a0 ++ "\n      let\n        r = Vuna__rtIoPrint s\n      in c (natFromInt r)"
@@ -1427,8 +1427,8 @@ Vuna__consoleDefault comp =
 hiddenClockSource : List (String, Int) -> String
 hiddenClockSource ops =
   let
-    op0 = opNameAt ops 0 "clockNow"
-    op1 = opNameAt ops 1 "clockSleepMicros"
+    op0 = opNameAt ops 0 "now"
+    op1 = opNameAt ops 1 "sleepMicros"
     a0 = opArityAt ops 0 0
     a1 = opArityAt ops 1 1
     c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoTimeUs\n      in c v"
@@ -1450,10 +1450,10 @@ Vuna__clockDefault comp =
 hiddenEnvSource : List (String, Int) -> String
 hiddenEnvSource ops =
   let
-    op0 = opNameAt ops 0 "envGetEnv"
-    op1 = opNameAt ops 1 "envGetCwd"
-    op2 = opNameAt ops 2 "envExecPath"
-    op3 = opNameAt ops 3 "envRealPath"
+    op0 = opNameAt ops 0 "getEnv"
+    op1 = opNameAt ops 1 "getCwd"
+    op2 = opNameAt ops 2 "execPath"
+    op3 = opNameAt ops 3 "realPath"
     a0 = opArityAt ops 0 1
     a1 = opArityAt ops 1 0
     a2 = opArityAt ops 2 0
@@ -1485,8 +1485,8 @@ Vuna__envDefault comp =
 hiddenStdinSource : List (String, Int) -> String
 hiddenStdinSource ops =
   let
-    op0 = opNameAt ops 0 "stdinReadLine"
-    op1 = opNameAt ops 1 "stdinReadBytes"
+    op0 = opNameAt ops 0 "readLine"
+    op1 = opNameAt ops 1 "readBytes"
     a0 = opArityAt ops 0 0
     a1 = opArityAt ops 1 1
     c0 = ctlHead op0 [] a0 ++ "\n      let\n        r = Vuna__rtIoReadLine\n      in c (stdinReadResult r)"
@@ -1508,7 +1508,7 @@ Vuna__stdinDefault comp =
 hiddenTtySource : List (String, Int) -> String
 hiddenTtySource ops =
   let
-    op0 = opNameAt ops 0 "ttyIsTty"
+    op0 = opNameAt ops 0 "isTty"
     a0 = opArityAt ops 0 0
     c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoIsTty\n      in c v"
   in """
@@ -1525,21 +1525,21 @@ Vuna__ttyDefault comp =
 hiddenFsSource : List (String, Int) -> String
 hiddenFsSource ops =
   let
-    op0 = opNameAt ops 0 "fsReadFile"
-    op1 = opNameAt ops 1 "fsReadFileRange"
-    op2 = opNameAt ops 2 "fsWriteFile"
-    op3 = opNameAt ops 3 "fsWriteFileAtomic"
-    op4 = opNameAt ops 4 "fsReadDir"
-    op5 = opNameAt ops 5 "fsIsDirectory"
-    op6 = opNameAt ops 6 "fsMakeDir"
-    op7 = opNameAt ops 7 "fsRemoveFile"
-    op8 = opNameAt ops 8 "fsFileExists"
-    op9 = opNameAt ops 9 "fsFileMtime"
-    op10 = opNameAt ops 10 "fsFileSize"
-    op11 = opNameAt ops 11 "fsRemoveTree"
-    op12 = opNameAt ops 12 "fsRename"
-    op13 = opNameAt ops 13 "fsSymlink"
-    op14 = opNameAt ops 14 "fsMakeDirExclusive"
+    op0 = opNameAt ops 0 "readFile"
+    op1 = opNameAt ops 1 "readFileRange"
+    op2 = opNameAt ops 2 "writeFile"
+    op3 = opNameAt ops 3 "writeFileAtomic"
+    op4 = opNameAt ops 4 "readDir"
+    op5 = opNameAt ops 5 "isDirectory"
+    op6 = opNameAt ops 6 "makeDir"
+    op7 = opNameAt ops 7 "removeFile"
+    op8 = opNameAt ops 8 "fileExists"
+    op9 = opNameAt ops 9 "fileMtime"
+    op10 = opNameAt ops 10 "fileSize"
+    op11 = opNameAt ops 11 "removeTree"
+    op12 = opNameAt ops 12 "rename"
+    op13 = opNameAt ops 13 "symlink"
+    op14 = opNameAt ops 14 "makeDirExclusive"
     c0 = ctlHead op0 ["p"] (opArityAt ops 0 1) ++ "\n      let\n        r = Vuna__rtIoReadFile p\n      in case fsIoStep \"readFile \${p}\" r of\n          FsIoStepOk v => c v\n          FsIoStepFail e => Vuna__fsFatal e"
     c1 = ctlHead op1 ["p", "off", "len"] (opArityAt ops 1 3) ++ "\n      let\n        r = Vuna__rtIoReadFileRange p off len\n      in case fsIoStep \"readFileRange \${p}\" r of\n          FsIoStepOk v => c v\n          FsIoStepFail e => Vuna__fsFatal e"
     c2 = ctlHead op2 ["p", "s"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoWriteFile p s\n      in case fsIoStep \"writeFile \${p}\" r of\n          FsIoStepOk _ => c (natFromInt (strLength s))\n          FsIoStepFail e => Vuna__fsFatal e"

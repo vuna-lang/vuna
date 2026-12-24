@@ -20,5 +20,5 @@ main : () ->{EffConsole.console} Int
 main () =
   let
     value = mockHandle prog
-    _ = consolePrint ("mock out:hello;value " ++ strFromInt value ++ "\n")
+    _ = print ("mock out:hello;value " ++ strFromInt value ++ "\n")
   in 0

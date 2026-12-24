@@ -118,7 +118,7 @@ modulesForFile path =
             ErrC e => pure (ErrC e)
             OkC FcmModule =>
               let
-                text = fsReadFile path
+                text = readFile path
                 checked = dtCheckSourceChecked PmStrict ctx path text
               in (
                     case checked of
@@ -166,19 +166,19 @@ isPackageDir path =
 pathExistsDirAction : String ->{EffFs.fs} Bool
 pathExistsDirAction path =
   let
-    exists = fsFileExists path
-  in if not exists then False else fsIsDirectory path
+    exists = fileExists path
+  in if not exists then False else isDirectory path
 
 -- | 内部：路径存在且不是目录。
 pathExistsFileEff : String ->{EffFs.fs} Bool
 pathExistsFileEff path =
   let
-    exists = fsFileExists path
+    exists = fileExists path
   in if not exists then
       pure False
     else
       let
-        isDir = fsIsDirectory path
+        isDir = isDirectory path
       in (not isDir)
 
 -- ---------------------------------------------------------------
@@ -281,6 +281,6 @@ writeNativeOut ctx entry outDir name =
   in case r of
       ErrC e =>
         let
-          _ = EffFs.fsRemoveTree outDir
+          _ = EffFs.removeTree outDir
         in (ErrC e)
       OkC n => pure (OkC (n, []))

@@ -38,5 +38,5 @@ writeNativeToDirDebug ctx entry printResult outDir name debug =
       ErrC e => pure (ErrC e)
       OkC p =>
         let
-          _ = fsWriteFile "${outDir}/build.sh" $ nativeBuildScript name (firstOf p) debug
+          _ = writeFile "${outDir}/build.sh" $ nativeBuildScript name (firstOf p) debug
         in OkC $ length $ firstOf p
