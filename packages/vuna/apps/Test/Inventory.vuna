@@ -4,7 +4,6 @@
 
 import Base
 import Base.Data.List
-import Prelude.String
 
 -- | 一行 inventory JSON（form / name / owner / family / cost / matrix / tags / areas /
 -- stages / inputs）。

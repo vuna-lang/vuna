@@ -19,9 +19,7 @@
 import Base
 import Compiler.Common.Check
 import Compiler.Common.RuntimeSym
-import Prelude.String as Str
 import Base.Container.HashMap as HashMap
-import Prelude.Class.Enumerate
 import Compiler.Common.LangItem
 
 -- ---------------------------------------------------------------
@@ -845,7 +843,7 @@ lastSegmentGo _ (y :: rest) = lastSegmentGo y rest
 -- | 取点号名的最后一段。
 lastSegment : String -> String
 lastSegment s =
-  case Str.split "." s of
+  case split "." s of
     [] => s
     x :: rest => lastSegmentGo x rest
 

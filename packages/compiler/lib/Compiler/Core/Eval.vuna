@@ -10,7 +10,6 @@
 import Base
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
-import Prelude.Int as Int
 import Compiler.Core.Term
 import Compiler.Core.NatView
 import Compiler.Core.Row
@@ -387,7 +386,7 @@ asInt _ = Nothing
 -- 闭合 Nat 值是 `VNat`（`Zero` / `Succ` 是构造子视图）；Nat 原语在整数上计算并回到
 -- `VNat`，因此与 codegen 的 `Int` 语义一致。
 natMax : Int
-natMax = Int.maxInt
+natMax = maxInt
 
 natClamp : Int -> Int
 natClamp n = if n <= 0 then 0 else if n >= natMax then natMax else n

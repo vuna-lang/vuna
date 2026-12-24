@@ -14,11 +14,7 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.String as String
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
 import Compiler.Ir.PassTable as PassTable
@@ -512,7 +508,7 @@ isDictGlobalArg tbl (IrGlobal n) =
       case irDefBody d of
         Just body =>
           case stripDictBody body of
-            IrCtor fam _ _ _ => String.startsWith "Dict_" fam
+            IrCtor fam _ _ _ => startsWith "Dict_" fam
             _ => False
         Nothing => False
     Nothing => False

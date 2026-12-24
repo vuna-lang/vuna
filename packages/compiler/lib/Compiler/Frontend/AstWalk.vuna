@@ -15,7 +15,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
 

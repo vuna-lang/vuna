@@ -2,7 +2,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.Capabilities
 import Compiler.Common.Diagnostic

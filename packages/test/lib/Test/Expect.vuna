@@ -5,11 +5,7 @@
 -- 让快照可以入库。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.String
 import Test.Property
 
 -- | 一条失败信息：位置、期望、实际、diff 与提示。

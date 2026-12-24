@@ -37,7 +37,6 @@ import Compiler.Loader.CompilerId
 import Compiler.Loader.Modules
 import Base.Container.MutRef
 import Base.Data.List as List
-import Prelude.String as String
 import Base.Effect.MutOp
 
 -- ---------------------------------------------------------------
@@ -80,7 +79,7 @@ modNameOf m = m.cmName
 
 -- | 模块名 → 目录路径（点分名按 `/` 展开）。
 export modulePathOf : String -> String
-modulePathOf name = String.join "/" (splitOnDot name)
+modulePathOf name = join "/" (splitOnDot name)
 
 -- | 精化单元文件路径（目录由调用方给出）。
 export elabUnitPathOf : String -> ClosureMod -> String

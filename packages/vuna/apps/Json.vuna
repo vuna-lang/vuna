@@ -11,9 +11,7 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Compiler.Common.Check
-import Prelude.String as String
 
 -- ---------------------------------------------------------------
 -- 数据模型

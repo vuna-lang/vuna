@@ -3,13 +3,12 @@
 -- ops = 分配的 Array 槽位：每轮 8192 个。
 
 import Base.Container.Array as Array
-import Prelude.Nat as Nat
 
 step : Int -> Int -> Int
 step i acc =
   let
-    a = Array.make (Nat.fromIntClamp 8192) i
-  in acc + Array.get a (Nat.fromIntClamp 4096) + natToInt (Array.length a)
+    a = Array.make (fromIntClamp 8192) i
+  in acc + Array.get a (fromIntClamp 4096) + natToInt (Array.length a)
 
 loop : Int -> Int -> Int
 loop i acc = if i <= 0 then acc else loop (i - 1) (step i acc)

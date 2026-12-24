@@ -10,7 +10,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.Class.Enumerate
 
 export data IrRtContractSym(..) : Type where
   RtAdd : IrRtContractSym

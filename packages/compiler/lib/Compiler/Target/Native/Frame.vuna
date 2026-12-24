@@ -12,7 +12,6 @@
 -- 边界：只 import Base 与 `Native.{Abi,Model,Repr}`；不 import IR。
 
 import Base
-import Prelude.Int as Int
 import Base.Data.List as List
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model

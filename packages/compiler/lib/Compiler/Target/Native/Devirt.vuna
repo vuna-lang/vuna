@@ -12,7 +12,6 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Model
@@ -286,7 +285,7 @@ foldGlobalCase _ _ _ = Nothing
 -- | 只折类型类字典（`Dict_<class>` 家族）的记录：其它 CAF 构造子的投影 / case
 --   不是字典去虚化的目标，交给共享 IR 化简（已知构造子）处理。
 isDictFam : String -> Bool
-isDictFam fam = String.startsWith "Dict_" fam
+isDictFam fam = startsWith "Dict_" fam
 
 -- | 按构造子名找分支（构造子名带族前缀，`alt.irAltCtor` 就是完整 (族, 构造子)）。
 findCtorAlt : String -> String -> List IrAlt -> Maybe IrAlt

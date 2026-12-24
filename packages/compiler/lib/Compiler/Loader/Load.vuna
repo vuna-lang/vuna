@@ -8,8 +8,6 @@
 import Base
 import Compiler.Frontend.Cst
 import Base.Data.List as List
-import Prelude.String as String
-import Prelude.Nat as Nat
 import Compiler.Loader.Layers
 import Compiler.Common.ErrorCatalog.Load
 import Compiler.Loader.Expand
@@ -1065,9 +1063,9 @@ loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
 entryScopeOf : String -> String -> String
 entryScopeOf pkg path =
   let
-    name = foldl (\_acc, seg => seg) path (String.split "/" path)
-  in if String.endsWith ".vuna" name then
-    String.substring 0 (Nat.minus (String.byteLength name) 5) name
+    name = foldl (\_acc, seg => seg) path (split "/" path)
+  in if endsWith ".vuna" name then
+    substring 0 (minus (byteLength name) 5) name
   else if name == "" then
     pkg
   else
@@ -1811,7 +1809,7 @@ argPatsGo n (x :: rest) = if n <= 0 then [] else x :: argPatsGo (n - 1) rest
 
 ctlHead : String -> List String -> Int -> String
 ctlHead opName semanticNames arity =
-  "ctl " ++ opName ++ " " ++ String.join " " (append (argPatsGo arity semanticNames) ["c"]) ++ " ->"
+  "ctl " ++ opName ++ " " ++ join " " (append (argPatsGo arity semanticNames) ["c"]) ++ " ->"
 
 effectRuntimeOps : List Module -> LangItem -> List (String, Int)
 effectRuntimeOps modules tagItem =

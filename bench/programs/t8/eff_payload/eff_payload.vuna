@@ -1,7 +1,6 @@
 -- 效应基准：自定义 op 携带三字段 record，handler 投影字段后 resume；测带 payload 的
 -- perform/resume 成本。
 
-import Prelude.Nat as Nat
 
 record Span where
   lo : Int

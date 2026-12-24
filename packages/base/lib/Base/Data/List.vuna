@@ -3,15 +3,6 @@
 -- `==` / `<=` 是 Eq / Ord 的方法名别名，base 模块不自动注入 Prelude，需要它们可见。
 
 export import Prelude (List(..))
-import Prelude.Tuple
-import Prelude.Maybe
-import Prelude.Nat
-import Prelude.Bool
-import Prelude.Class.Foldable
-import Prelude.Class.Monoid
-import Prelude.Class.Traversable
-import Prelude.Class.Hashable
-import Prelude.Int
 -- | 拼接两个列表：复制 `xs` 的全部 cons 单元、共享 `ys`（代价 O(xs 的长度)）。
 export append : List a -> List a -> List a
 append [] ys = ys

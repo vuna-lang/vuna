@@ -11,10 +11,7 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.String as String
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
 
@@ -253,7 +250,7 @@ blocksOfFuel fuel (l :: rest) =
   else if startsWith ".globl " l then
     let
       p = takeBlockBody rest
-    in (String.substring (natFromInt 7) (natFromInt (strLength l - 7)) l, l :: firstOf p) :: blocksOfFuel (fuel - 1) (secondOf p)
+    in (substring (natFromInt 7) (natFromInt (strLength l - 7)) l, l :: firstOf p) :: blocksOfFuel (fuel - 1) (secondOf p)
   else
     blocksOfFuel (fuel - 1) rest
 

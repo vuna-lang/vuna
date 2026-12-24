@@ -12,10 +12,7 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.String as String
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
 

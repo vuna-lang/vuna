@@ -1,11 +1,7 @@
 -- | check-ok / check-error / check-session 夹具的 `Test.Case` body。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.String
-import Prelude.Unit
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect

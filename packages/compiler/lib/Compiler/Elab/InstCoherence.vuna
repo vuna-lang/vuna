@@ -17,7 +17,6 @@ import Base
 import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
-import Prelude.String
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv

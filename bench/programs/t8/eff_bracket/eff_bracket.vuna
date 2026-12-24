@@ -1,6 +1,5 @@
 -- 效应基准：每轮调用一次效应操作，测 handler 进入与 let 绑定。
 
-import Prelude.Nat as Nat
 
 effect tick
   fun tock : Int -> Int

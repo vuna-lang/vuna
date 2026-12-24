@@ -18,7 +18,6 @@
 import Base
 import Compiler.Common.Check
 import Base.Data.List as List
-import Prelude.String as String
 
 -- | 一条已解析的规则。
 export record IgnoreRule(..) where

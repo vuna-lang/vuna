@@ -10,7 +10,6 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.Maybe as Maybe
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Loader.ClosureGraph

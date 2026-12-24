@@ -4,11 +4,7 @@
 -- 直接驱动一个存活子进程。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.Nat
-import Prelude.String
 import Base.Effect.Process as EffProcess
 import Test.Env
 

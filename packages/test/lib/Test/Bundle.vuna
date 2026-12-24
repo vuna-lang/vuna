@@ -3,12 +3,7 @@
 -- bundle 是断言与报告的**唯一数据源**：报告不重新执行 case，只读 bundle。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.String
-import Prelude.Unit
 import Test.Expect
 
 -- | 一条结构化事件（`kind` 由事件词汇表决定，`payload` 是字符串化内容）。

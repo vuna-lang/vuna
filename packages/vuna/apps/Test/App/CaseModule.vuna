@@ -5,13 +5,7 @@
 -- 解析发生在发现期（不编译、不运行），所以 `--list` / 账本不需要执行模块。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.Nat
-import Prelude.String
-import Prelude.Unit
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Compiler.Frontend.Ast

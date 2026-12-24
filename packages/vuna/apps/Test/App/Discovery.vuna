@@ -11,11 +11,7 @@
 --   * 小写开头的目录不产出模块 case（模块名路径不成立），但仍下钻找 `case.toml`。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.String
-import Prelude.Unit
 
 -- | 一个包内 case 产物。
 export data TestArtifact(..) : Type where

@@ -4,10 +4,7 @@
 -- `Test.Engine` / `Test.Report`。
 
 import Base
-import Prelude.Int
 import Base.Data.List
-import Prelude.String
-import Prelude.Unit
 import Base.Effect.Process as EffProcess
 import Test.Env
 

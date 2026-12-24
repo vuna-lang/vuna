@@ -1,13 +1,6 @@
 -- | `Float` primitive 类型的宿主模块（实例 + 字面量转换 class + 转换 helper）。运行时表示是 IEEE-754 double（编译器内建，没有 data 声明）。本模块经 `Base` 门面导出：`FromFloat`、转换 helper 与 `Eq` / `Ord` / `Show Float` 实例在 `import Base` 后可用。代价是 `Base` 闭包包含本模块，所有依赖 `Base` 的程序生成的运行时都会带浮点 helper；`main` 不含浮点的纯程序在核心求值路径（`vuna test` 纯测试 / REPL）下不受影响，细节见 docs/reference/language/primitives.md。
 
-import Prelude
-import Prelude.Bool
-import Prelude.Int as Int
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.Nat
-import Prelude.Tuple
-import Prelude.String
 
 -- 方法体写内建运算符，由精化器特化成 `bi_*_float`（`+` 是 `add` 别名，不自递归）。
 -- `strFromFloat` 在编译期落成 `floatRender`（与 `%.12g` 对齐）；interp 直接用内建归约。
@@ -37,9 +30,9 @@ floatToIntSat x =
   if x /= x then
     0
   else if x >= 9223372036854775808.0 then
-    Int.maxInt
+    maxInt
   else if x < 0.0 - 9223372036854775808.0 then
-    Int.minInt
+    minInt
   else
     floatToIntTrunc x
 

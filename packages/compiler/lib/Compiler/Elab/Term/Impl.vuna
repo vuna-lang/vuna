@@ -5,7 +5,6 @@ import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
 import Compiler.Common.CompilerObs
-import Prelude.Nat as Nat
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv

@@ -16,7 +16,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval
@@ -473,7 +472,7 @@ bindCtorGo ln cname fields ctx ty subpats acc =
         in bindCtorGo ln cname fields ctx2 cod subpats (binderOfPair (famName, Rig0) :: acc)
       else
         case subpats of
-          [] => ErrC (tcMsg (CaseBranchTooFewArgs "" "") [cname, String.join ", " fields])
+          [] => ErrC (tcMsg (CaseBranchTooFewArgs "" "") [cname, join ", " fields])
           p :: rest =>
             case p of
               PVar pname psp => bindCtorField ln cname (drop 1 fields) ctx rig domVal cod pname (spanAtName pname (nodeRefSpan psp)) rest acc
@@ -774,7 +773,7 @@ checkCaseDone ec ctx dd idxs alts _expected sp scrutTerm altTerms =
                   Nothing => OkC (TCase scrutTerm altTerms, ec)
                   Just csp =>
                     let
-                      ec1 = warnAt2Mod ec (\d => d) csp (CatchAllHidesCtor (dtDataName dd) $ String.join ", " $ map firstOf missing) (dtDataName dd) $ String.join ", " $ map firstOf missing
+                      ec1 = warnAt2Mod ec (\d => d) csp (CatchAllHidesCtor (dtDataName dd) $ join ", " $ map firstOf missing) (dtDataName dd) $ join ", " $ map firstOf missing
                     in OkC (TCase scrutTerm altTerms, ec1)
         )
   else

@@ -5,9 +5,6 @@
 -- `LockOps` 注入。超时后降级为不持锁运行，避免崩溃残留的锁永久阻塞整轮。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
-import Prelude.Unit
 import Base.Effect.Process as EffProcess
 
 -- | 抢锁 / 释放需要的副作用原语（各自的行由调用方补齐）。

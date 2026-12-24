@@ -2,11 +2,8 @@
 -- | 32-bit 固定宽度算术全部经 [Base.Data.Bits]；消息扩展与压缩轮用 `range` + `foldl` 展开，
 -- | 没有数值递归，因此不需要 fuel。
 
-import Prelude
 import Base.Data.Bits
-import Prelude.Int
 import Base.Data.List
-import Prelude.Tuple
 
 -- | 小写十六进制摘要（40 字符）。
 export sha1 : String -> String

@@ -5,8 +5,6 @@
 
 import Base
 import Base.Data.List as List
-import Prelude.String as String
-import Prelude.Maybe as Maybe
 import Compiler.Common.Check
 import Apps.Tool.Changed.Model
 import Apps.Tool.Changed.Code

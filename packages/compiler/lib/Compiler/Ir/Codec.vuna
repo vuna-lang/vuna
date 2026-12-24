@@ -13,16 +13,11 @@
 -- 目标文本、名字转义或后端决策。
 
 import Base
-import Prelude.Class.Enumerate
 import Compiler.Ir.Model
 import Compiler.Ir.Sym
 import Compiler.Common.Encoding as B
 import Compiler.Common.Loc
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
-import Prelude.Bool as Bool
-import Prelude.Int as Int
-import Prelude.String as String
 
 -- ---------------------------------------------------------------
 -- tag 表：闭合枚举的声明序就是线格式 tag 数字

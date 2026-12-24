@@ -21,10 +21,7 @@
 -- 边界：只 import Base 与 `Compiler.Ir.*`；不改 ABI、运行时与栈帧布局。
 
 import Base
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Base.Container.HashMap as HashMap
 import Compiler.Ir.Analysis as Analysis
 import Compiler.Ir.Kinds as Kinds

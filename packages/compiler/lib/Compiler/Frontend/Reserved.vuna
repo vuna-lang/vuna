@@ -4,7 +4,6 @@
 -- 两套 AST 的 `Expr` / `Pat` / `Decl` 形状各自独立，只有这里的名字编码共享）。
 
 import Base
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.Hash as Hash
 import Compiler.Common.TupleArity
@@ -196,7 +195,7 @@ classify name =
   else if name == rsTupleUnitText then
     Just RsTupleUnit
   else if startsWith rsTuplePrefix name then
-    case tupleArityOfInt $ String.parseIntOr (0 - 1) $ dropNamePrefix rsTuplePrefix name of
+    case tupleArityOfInt $ parseIntOr (0 - 1) $ dropNamePrefix rsTuplePrefix name of
       Just a => Just (RsTuple a)
       Nothing => Nothing
   else if name == rsAscribeText then
@@ -449,7 +448,7 @@ sectionBinderName = "#section"
 -- 不同宏 / 不同 binder 的名字互不相同（摘要 + 键）。
 export macroBinderName : String -> String -> String -> String
 macroBinderName moduleName macroName key =
-  "${synthNamePrefix}macro${String.substring 0 16 (Hash.digestHex (Hash.digestOfString "${moduleName}|${macroName}|${key}"))}"
+  "${synthNamePrefix}macro${substring 0 16 (Hash.digestHex (Hash.digestOfString "${moduleName}|${macroName}|${key}"))}"
 
 -- | 自由字典目标的 binder 名（`Elab/Class`）；编号是定义内组序号，只用于去重。
 export dictBinderName : Int -> String

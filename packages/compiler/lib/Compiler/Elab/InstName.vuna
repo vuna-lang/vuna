@@ -5,7 +5,6 @@
 
 import Base
 import Compiler.Common.Encoding
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Common.Hash
 import Compiler.Elab.Meta
@@ -36,7 +35,7 @@ instanceSymbol cname headExpr =
   sanitizeInstName "${baseNameOf cname}_${classDigest cname}_${derivedInstName headExpr}"
 
 classDigest : String -> String
-classDigest cname = String.substring 0 16 $ digestHex $ digestOfString cname
+classDigest cname = substring 0 16 $ digestHex $ digestOfString cname
 
 -- | 实例符号名里的转义：非 `[A-Za-z0-9_]` 字符写成 `$<code>$`。
 --

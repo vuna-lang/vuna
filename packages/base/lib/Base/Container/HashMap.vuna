@@ -9,18 +9,9 @@
 -- `fuel`（13 层）；`fuel <= 1` 时进入非递归的 bottom 分支。
 -- base 模块不自动注入 Prelude，`==` / `+` / `-` 的方法名与实例需要显式 import。
 
-import Prelude
 import Base.Container.ArrayOps
 import Base.Data.Bits
-import Prelude.Bool
-import Prelude.Class.Foldable
-import Prelude.Class.Hashable
-import Prelude.Int
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.Nat
-import Prelude.String
-import Prelude.Tuple
 -- | 内部：HAMT 节点（构造器不导出）。
 export data Hamt k v : Type where
   -- | 空节点。

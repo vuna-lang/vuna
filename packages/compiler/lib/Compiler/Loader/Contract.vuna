@@ -11,7 +11,6 @@ import Compiler.Loader.Modules
 import Compiler.Common.LangItem
 import Compiler.Common.Loc
 import Compiler.Common.ErrorCatalog.Load
-import Prelude.Class.Enumerate
 
 findEntry : List ExportEntry -> String -> String -> Maybe ExportEntry
 findEntry [] _ _ = Nothing

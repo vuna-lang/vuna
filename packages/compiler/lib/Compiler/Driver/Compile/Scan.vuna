@@ -13,7 +13,6 @@ import Compiler.Common.Hash
 import Compiler.Common.Encoding
 import Compiler.Common.Walk
 import Base.Data.List as List
-import Prelude.String as String
 import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.Load

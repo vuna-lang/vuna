@@ -4,12 +4,7 @@
 -- 递增种子采样；首个失败点用 `Shrink` 逐级缩小，返回原值与收缩后的最小反例。
 
 import Base
-import Prelude.Bool
-import Prelude.Int
 import Base.Data.List
-import Prelude.Maybe
-import Prelude.Nat
-import Prelude.String
 
 -- | 确定性生成器：`genRun seed size` 给出一个值。
 export record Gen a where

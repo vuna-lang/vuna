@@ -11,10 +11,7 @@
 -- 边界：只 import Base、`Compiler.Ir` 与 `Native.*`；不改 ABI / 运行时。
 
 import Base
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Compiler.Ir.Model
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Range

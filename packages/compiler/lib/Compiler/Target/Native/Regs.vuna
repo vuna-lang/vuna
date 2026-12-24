@@ -24,11 +24,8 @@
 -- 边界：只 import Base 与 `Native.{Abi,Frame,Live,Model,Repr}`；不改 ABI 与帧大小。
 
 import Base
-import Prelude.Bool as Bool
 import Base.Container.HashMap as HashMap
-import Prelude.Int as Int
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Frame
 import Compiler.Target.Native.Live

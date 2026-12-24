@@ -38,11 +38,8 @@
 
 import Base
 import Base.Container.HashMap as HashMap
-import Prelude.Bool as Bool
 import Base.Data.List as List
-import Prelude.Maybe as Maybe
 import Compiler.Common.CompilerObs
-import Prelude.String as String
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Lexer

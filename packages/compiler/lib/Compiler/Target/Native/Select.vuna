@@ -9,11 +9,8 @@
 -- 边界：只 import Base、`Ir.Sym`（符号集）与 `Native.{Abi,Model}`。
 
 import Base
-import Prelude.Bool as Bool
-import Prelude.Int as Int
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
-import Prelude.Maybe as Maybe
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
 import Compiler.Ir.Sym
