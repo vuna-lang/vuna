@@ -16,7 +16,6 @@
 -- 结果缓存：没有。golden / error 每次都真正执行，结果不落对象库。
 
 import Base
-import qualified Base.Effect.Kernel as Kernel
 import Compiler.Common.Check
 import Compiler.Common.EnvVar
 import Apps.EnvVar
@@ -37,7 +36,6 @@ import qualified Test.Env as TEnv
 import qualified Test.Engine as TEngine
 import qualified Test.Expect as TExpect
 import qualified Test.Observe as TObserve
-import qualified Test.RealHost as THostReal
 import qualified Test.Project as TProject
 import qualified Test.Report as TReport
 import qualified Test.Schedule as TSchedule
@@ -300,7 +298,7 @@ reclaimScript root =
 writeHelper : String ->{EffFs.fs} String
 writeHelper tmp =
   let
-    _ = writeFile "${tmp}/run-capture.sh" THostReal.captureHelper
+    _ = writeFile "${tmp}/run-capture.sh" TEnv.captureHelper
   in "${tmp}/run-capture.sh"
 
 -- ---------------------------------------------------------------
@@ -1021,7 +1019,7 @@ runDriverWith sink sinkIO env driver =
     store = driverStore env
     tenv = mkDriverEnv env store
   in if driver.driverOpts.driverEngine.optsJobs <= 1 || driver.driverOpts.driverEngine.optsFailFast then
-      TDriver.runWithOn sink (\i, op => THostReal.runHostReal i op) tenv driver
+      TDriver.runWithOn sink tenv driver
     else
       TDriver.runIOWith sinkIO tenv driver
 

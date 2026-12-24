@@ -13,7 +13,6 @@ import Base.Effect.Fs as EffFs
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Test.Expect as TExpect
-import Test.Host
 import Test.Observe as TObserve
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
@@ -142,7 +141,7 @@ runBuilt env timeout caseName dir expected =
       in [TObserve.namedStage "run" (TObserve.observationOfMerged run) [TExpect.EExit 0], TObserve.namedStage "output" (TObserve.observationOfMerged run) [TExpect.EText expectedText]]
 
 -- | 内部：组装单目标各段观测与期望。
-goldenStages : String -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> ProcResult -> Check String -> Check (List Diagnostic) -> Check (Int, List Diagnostic) -> ProcResult -> Bool -> String -> List TObserve.Stage
+goldenStages : String -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> TEnv.ProcResult -> Check String -> Check (List Diagnostic) -> Check (Int, List Diagnostic) -> TEnv.ProcResult -> Bool -> String -> List TObserve.Stage
 goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk syncCode buildR interpR checkR compileR runR runOk runText =
   let
     interpStages =
@@ -218,8 +217,8 @@ interpTextOf (OkC s) = Action.trimNewlines s
 interpTextOf (ErrC e) = diagText e
 
 -- | 内部：未运行的伪造进程结果。
-failedProc : ProcResult
-failedProc = ProcResult 1 "" "" False
+failedProc : TEnv.ProcResult
+failedProc = TEnv.ProcResult 1 "" "" False
 
 -- | 内部：任一断言失败。
 anyFailed : List TExpect.Expectation -> Bool

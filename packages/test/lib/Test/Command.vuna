@@ -1,6 +1,6 @@
 -- | 模块 case跑命令 / 产物时的公共壳：私有 `TMPDIR`、测试环境、合并输出。
 --
--- 这里只把「起一个进程并观测」写一遍；文件准备仍用 `Test.Host` 的 `hostWriteFile`
+-- 这里只把「起一个进程并观测」写一遍；文件准备仍用 `Test.Env` 的 `hostWriteFile`
 -- / `hostEnsureDir`，断言仍走 `Test.Observe` + `Test.Expect`。
 
 import Base
@@ -10,10 +10,8 @@ import Base.Data.List
 import Base.Data.Maybe
 import Base.Data.String
 import Base.Data.Unit
-import Base.Effect.Kernel
 import Test.Env as TEnv
 import Test.Expect as TExpect
-import Test.Host
 import Test.Observe as TObserve
 
 -- | 用例私有目录（`$TMPDIR/cmd-<tag>`）。
@@ -139,7 +137,7 @@ runArgvIn cwd tag extra stdin argv =
     envPrefix = map envArg (append caseEnv extra)
     fullArgv = append ["env"] (append envPrefix argv)
     _ = TEnv.hostEnsureDir procOut
-    res = TEnv.hostRun (ProcRequest fullArgv cwd 0 False procOut stdin)
+    res = TEnv.hostRun (TEnv.ProcRequest fullArgv cwd 0 False procOut stdin)
   in (TObserve.observationOfMerged res)
 
 -- | 记录一组观测断言（保持顺序）。
@@ -173,7 +171,7 @@ commandExists name =
     _ = TEnv.hostEnsureDir out
     res =
       TEnv.hostRun
-        (ProcRequest ["sh", "-c", "command -v \"$1\" >/dev/null 2>&1", "sh", name] env.envRepo 0 False out Nothing)
+        (TEnv.ProcRequest ["sh", "-c", "command -v \"$1\" >/dev/null 2>&1", "sh", name] env.envRepo 0 False out Nothing)
   in (res.procExit == 0)
 
 -- | 内部：逐条记录断言。
