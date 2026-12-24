@@ -22,6 +22,7 @@ import Base.Effect.Process as EffProcess
 import Test.Bundle
 import Test.Case
 import Test.Env
+import Test.Host
 import Test.Expect
 import Test.Project
 import Test.Report

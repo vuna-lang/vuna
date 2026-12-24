@@ -33,6 +33,7 @@ import Apps.Test.App.Pipeline.Session
 import qualified Test.Case as TCase
 import qualified Test.Driver as TDriver
 import qualified Test.Env as TEnv
+import qualified Test.RealHost as THostReal
 import qualified Test.Engine as TEngine
 import qualified Test.Expect as TExpect
 import qualified Test.Observe as TObserve
@@ -298,7 +299,7 @@ reclaimScript root =
 writeHelper : String ->{EffFs.fs} String
 writeHelper tmp =
   let
-    _ = writeFile "${tmp}/run-capture.sh" TEnv.captureHelper
+    _ = writeFile "${tmp}/run-capture.sh" THostReal.captureHelper
   in "${tmp}/run-capture.sh"
 
 -- ---------------------------------------------------------------
@@ -1019,7 +1020,7 @@ runDriverWith sink sinkIO env driver =
     store = driverStore env
     tenv = mkDriverEnv env store
   in if driver.driverOpts.driverEngine.optsJobs <= 1 || driver.driverOpts.driverEngine.optsFailFast then
-      TDriver.runWithOn sink tenv driver
+      TDriver.runWithOn sink (\i, op => THostReal.runHostReal i op) tenv driver
     else
       TDriver.runIOWith sinkIO tenv driver
 
