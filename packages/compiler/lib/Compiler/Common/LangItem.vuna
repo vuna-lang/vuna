@@ -191,10 +191,10 @@ contractSpec LiFloatRenderName = ContractSpec "Base.Data.Float" "" "floatRender"
 contractSpec LiFloatSqrtName = ContractSpec "Base.Data.Float" "" "sqrt" CkVal
 contractSpec LiFloatAbsName = ContractSpec "Base.Data.Float" "" "abs" CkVal
 contractSpec LiFloatIntToFloatName = ContractSpec "Base.Data.Float" "" "intToFloat" CkVal
-contractSpec LiHashableClassName = ContractSpec "Base.Class.Hashable" "" "Hashable" CkType
-contractSpec LiEnumerateClassName = ContractSpec "Base.Class.Enumerate" "" "Enumerate" CkType
-contractSpec LiMaybeJustCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Just" CkCtor
-contractSpec LiMaybeNothingCtor = ContractSpec "Base.Data.Maybe" "Maybe" "Nothing" CkCtor
+contractSpec LiHashableClassName = ContractSpec "Prelude" "" "Hashable" CkType
+contractSpec LiEnumerateClassName = ContractSpec "Prelude" "" "Enumerate" CkType
+contractSpec LiMaybeJustCtor = ContractSpec "Prelude" "Maybe" "Just" CkCtor
+contractSpec LiMaybeNothingCtor = ContractSpec "Prelude" "Maybe" "Nothing" CkCtor
 contractSpec LiMonadBindName = ContractSpec "Prelude" "Monad" ">>=" CkCtor
 -- io 是编译器内部标记，不依赖源码声明或导出；规范身份固定为 `Prelude.Io.io`。
 contractSpec LiEffectIoTag = ContractSpec "" "" "Prelude.Io.io" CkFixed
@@ -224,6 +224,14 @@ contractSpec LiEffectTtyDefault = ContractSpec "Base.Effect.Tty" "" "ttyDefault"
 contractSpec LiEffectTtyAlias = ContractSpec "Base.Effect.Tty" "" "tty" CkType
 contractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "IoResult" CkType
 contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
+
+-- | 迁移期旧锚点源码的 Base 路径回退（alpha.37 后删除）。
+export legacyContractSpec : LangItem -> Maybe ContractSpec
+legacyContractSpec LiHashableClassName = Just (ContractSpec "Base.Class.Hashable" "" "Hashable" CkType)
+legacyContractSpec LiEnumerateClassName = Just (ContractSpec "Base.Class.Enumerate" "" "Enumerate" CkType)
+legacyContractSpec LiMaybeJustCtor = Just (ContractSpec "Base.Data.Maybe" "Maybe" "Just" CkCtor)
+legacyContractSpec LiMaybeNothingCtor = Just (ContractSpec "Base.Data.Maybe" "Maybe" "Nothing" CkCtor)
+legacyContractSpec _ = Nothing
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
 export record LangNames(..) where

@@ -101,13 +101,20 @@ resolveFromModuleOrInternal modules spec =
         Just target => target
         Nothing => ""
 
+resolveSpec : List Module -> ContractSpec -> String
+resolveSpec modules spec =
+  case csKind spec of
+    CkFixed => csName spec
+    _ => resolveFromModuleOrInternal modules spec
+
 resolveItem : List Module -> LangItem -> String
 resolveItem modules item =
-  let
-    spec = contractSpec item
-  in case csKind spec of
-      CkFixed => csName spec
-      _ => resolveFromModuleOrInternal modules spec
+  case resolveSpec modules (contractSpec item) of
+    "" =>
+      case legacyContractSpec item of
+        Just legacy => resolveSpec modules legacy
+        Nothing => ""
+    target => target
 
 missingContractOfItem : List Module -> LangItem -> Bool
 missingContractOfItem modules item =
@@ -116,9 +123,18 @@ missingContractOfItem modules item =
   in case csKind spec of
        CkFixed => False
        _ =>
-         case findModule modules (csModule spec) of
-           Nothing => False
-           Just _ => resolveItem modules item == ""
+         if resolveItem modules item /= "" then
+           False
+         else
+           case legacyContractSpec item of
+             Just legacy =>
+               case findModule modules (csModule legacy) of
+                 Nothing => False
+                 Just _ => True
+             Nothing =>
+               case findModule modules (csModule spec) of
+                 Nothing => False
+                 Just _ => True
 
 firstMissingContract : List Module -> List LangItem -> Maybe LangItem
 firstMissingContract modules [] = Nothing
