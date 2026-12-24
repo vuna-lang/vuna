@@ -1,0 +1,32 @@
+-- | 真实 io 原语的结果类型（内部）；`Prelude.Io` 重导出，编译器隐藏运行时直接使用。
+import Prelude.Internal.Prim
+
+-- | io 操作结果：成功携带负载；失败种类是闭合变体（覆盖 io 状态码表）。
+export data IoResult a(..) : Type where
+  -- | 成功。
+  IoOk : a -> IoResult a
+  -- | 路径不存在。
+  IoMissing : IoResult a
+  -- | 权限不足。
+  IoDenied : IoResult a
+  -- | 设备 / 配额已满。
+  IoNoSpace : IoResult a
+  -- | 路径前缀不是目录。
+  IoNotDir : IoResult a
+  -- | 期望文件却是目录。
+  IoIsDir : IoResult a
+  -- | 目标已存在。
+  IoExists : IoResult a
+  -- | 子进程 / 会话表已满。
+  IoTooMany : IoResult a
+  -- | 其它 I/O 错误。
+  IoFault : IoResult a
+
+-- | 交互读取结果：数据 / EOF / 超时三态。
+export data IoRead(..) : Type where
+  -- | 对端关闭（EOF）。
+  IoReadEof : IoRead
+  -- | 超时内没有数据。
+  IoReadTimeout : IoRead
+  -- | 读到一段数据。
+  IoReadData : String -> IoRead

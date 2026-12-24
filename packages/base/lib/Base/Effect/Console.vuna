@@ -8,9 +8,7 @@ import Base.Data.Nat
 import Base.Effect.Kernel
 import Base.Effect.Io
 
-export effect console
-  ctl print : String -> Nat
-  ctl eprint : String -> Int
+export import Prelude (console, print, eprint)
 
 -- | 默认 handler：把 `console` 操作实现为 Prelude 的 `io` 原语。
 export consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
