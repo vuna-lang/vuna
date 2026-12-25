@@ -1497,6 +1497,7 @@ Vuna__ttyDefault comp =
   }
 """
 
+-- BOOTSTRAP-TODO(v0.1.1-alpha.6): 默认 handler 仍按 List String 生成，见 TODO.md。
 hiddenFsSource : List (String, Int) -> String
 hiddenFsSource ops =
   let
@@ -1662,6 +1663,7 @@ Vuna__fsDefault comp =
   }
 """
 
+-- BOOTSTRAP-TODO(v0.1.1-alpha.6): 默认 handler 仍按 List String 生成，见 TODO.md。
 hiddenProcessSource : List (String, Int) -> String
 hiddenProcessSource ops =
   let
