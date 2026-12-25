@@ -1888,6 +1888,34 @@ isUnitArgPatterns _ [PVar "_" _] = True
 isUnitArgPatterns ln [PCon c [] _] = c == unitCtorName ln || lastSeg c == "MkUnit"
 isUnitArgPatterns _ _ = False
 
+-- | 顶层定义（尤其模式矩阵合成的 lambda）的形参 lambda 标记为 `LamDefParam`：
+-- `runtimeArityIn` 只统计该角色，避免模式定义退化成零参 CAF 后丢失尾调用。
+retagDefParamSlot : LamSlot -> LamSlot
+retagDefParamSlot (LamSlot _ mark bt rt) = LamSlot LamDefParam mark bt rt
+
+retagDefParamLams : Ec -> Int -> Value -> Term -> Term
+retagDefParamLams ec explicitLeft expected term =
+  case term of
+    TLam@{ name, rig, slot, span, body } =>
+      case forceVal ec expected of
+        VPi@{ implicit, clo, .. } =>
+          if implicit then
+            let
+              next = applyClosure (ecLangOf ec) clo (VNeutral (NVar "_" 0 []))
+            in TLam@{ name, rig, slot = retagDefParamSlot slot, span, body = retagDefParamLams ec explicitLeft next body }
+          else if explicitLeft > 0 then
+            let
+              next = applyClosure (ecLangOf ec) clo (VNeutral (NVar "_" 0 []))
+            in TLam@{ name, rig, slot = retagDefParamSlot slot, span, body = retagDefParamLams ec (explicitLeft - 1) next body }
+          else
+            term
+        _ => term
+    _ => term
+
+clauseExplicitArity : List (List Pat, Expr) -> Int
+clauseExplicitArity [] = 0
+clauseExplicitArity (c :: _) = length (firstOf c)
+
 -- | 多个 clause / 方程左端模式的精化入口（MULTI / CHECKDEF 打点）。
 -- 索引族 / 未知族的 clause 有用性需要**第一列的可达构造子集合**（名字集合不够：
 -- `Vec 2 a` 没有 `VNil`）。这份集合用 `Elab.Case.firstColumnCover`（`branchReachable`
@@ -1921,7 +1949,14 @@ elabFunDefMulti globals ctx0 ec clauses expected sp =
                             \bodyExpr =>
                               let
                                 _ = log! "debug" "CHECKDEF"
-                                checked = obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec1 [] bodyExpr expected sp)
+                                checked =
+                                  Check.bind (obsCheck "vuna.elab.term" (\_ => checkDefIn globals ctx0 ec1 [] bodyExpr expected sp)) (
+                                      \p =>
+                                        let
+                                          term = firstOf p
+                                          ec2 = secondOf p
+                                        in OkC (retagDefParamLams ec2 (clauseExplicitArity clauses2) expected term, ec2)
+                                    )
                               in obsCheck "vuna.elab.coverage" (\_ => improveExhaustive (ecLangOf ec1) table (\_ => matrixOf clauses2) (firstPatSpan clauses2) checked)
                           )
                     )
