@@ -3544,6 +3544,7 @@ genStackDynNew fuel st =
             Nothing => internal "stack dyn array buffer has no header slot"
             Just bHead =>
               let
+                ins : List Instr
                 ins =
                   [
                     (IOp (ILeaMem Rax Rbp (slotOff bHead))),
