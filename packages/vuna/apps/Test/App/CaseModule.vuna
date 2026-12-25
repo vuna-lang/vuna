@@ -100,7 +100,7 @@ buildSpec modTags binding caseTags =
     matrix = pick caseTags.tfMatrix modTags.tfMatrix
     timeout = pickInt caseTags.tfTimeout modTags.tfTimeout
     iso = pickBool caseTags.tfIsolate modTags.tfIsolate
-    matrixTags = if matrix == "" then [] else Matrix.tagsOf matrix
+    matrixTags = ((if matrix == "" then [] else Matrix.tagsOf matrix) : List String)
     meta =
       TCase.Meta
         (append (map areaTag areas) $ append rawTags matrixTags)

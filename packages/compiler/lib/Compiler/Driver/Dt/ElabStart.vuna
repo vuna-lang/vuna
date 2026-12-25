@@ -12,6 +12,7 @@
 --      任何重编号。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
 import Compiler.Core.Term

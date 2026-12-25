@@ -49,7 +49,7 @@ goldenBody env sess timeout caseName source expected wantInterp wantCheck wantCo
         Action.interpSession env sess source
       else
         (Judge.skippedCheck "interp off")
-    checkR = if wantCheckA then Action.checkSessionOnly env sess source else (OkC [])
+    checkR = if wantCheckA then Action.checkSessionOnly env sess source else (OkC ([] : List Diagnostic))
     staging = "${env.envTmp}/stage-${Action.safeName caseName}"
     compileR =
       if wantCompileA then
@@ -142,26 +142,26 @@ goldenStages : String -> Bool -> Bool -> Bool -> Bool -> Bool -> Int -> TEnv.Pro
 goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk syncCode buildR interpR checkR compileR runR runOk runText =
   let
     interpStages =
-      if wantInterp then
+      ((if wantInterp then
         [
           TObserve.withStageHint
             (if Judge.checkPassed interpR then "" else "if this case cannot be interpreted yet, add it to `[case].interp_compile` in its family manifest")
             (TObserve.namedStage "interp" (Judge.observationOfEval interpR) [TExpect.EText expectedText])
         ]
       else
-        []
+        []) : List TObserve.Stage)
     checkStages =
-      if wantCheck then
+      ((if wantCheck then
         [TObserve.namedStage "check" (Judge.observationOfCheck checkR) [TExpect.EExit 0]]
       else
-        []
+        []) : List TObserve.Stage)
     compileStages =
-      if wantCompile then
+      ((if wantCompile then
         [TObserve.namedStage "compile" (Judge.observationOfCheck compileR) [TExpect.EExit 0]]
       else
-        []
+        []) : List TObserve.Stage)
     syncStages =
-      if compileOk then
+      ((if compileOk then
         [
           TObserve.namedStage
             "cache sync"
@@ -169,26 +169,26 @@ goldenStages expectedText wantInterp wantCheck wantCompile wantCompare compileOk
             [TExpect.EExit 0]
         ]
       else
-        []
+        []) : List TObserve.Stage)
     buildStages =
-      if compileOk then
+      ((if compileOk then
         [TObserve.namedStage "build" (TObserve.observationOfMerged buildR) [TExpect.EExit 0]]
       else
-        []
+        []) : List TObserve.Stage)
     runStages =
-      if runOk then
+      ((if runOk then
         [TObserve.namedStage "run" (TObserve.observationOfMerged runR) [TExpect.EText expectedText]]
       else
-        []
+        []) : List TObserve.Stage)
     compareStages =
-      if wantCompare && wantInterp && runOk then
+      ((if wantCompare && wantInterp && runOk then
         [
           TObserve.withStageHint
             "interp and compile+run outputs differ"
             (TObserve.namedStage "interp == run" ({ TObserve.emptyObservation | obsOut = runText }) [TExpect.EText (interpTextOf interpR)])
         ]
       else
-        []
+        []) : List TObserve.Stage)
   in append
     interpStages
     (append checkStages $ append compileStages $ append syncStages $ append buildStages $ append runStages compareStages)

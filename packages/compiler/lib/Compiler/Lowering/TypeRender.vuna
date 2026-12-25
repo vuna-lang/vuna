@@ -31,7 +31,7 @@ argKeyTerm t = showTerm t
 
 labelWithArgsKey : String -> List String -> String
 labelWithArgsKey head args =
-  if args == [] then head else head ++ "[" ++ join ";" args ++ "]"
+  if args == ([] : List String) then head else head ++ "[" ++ join ";" args ++ "]"
 
 familyKeyTerm : Term -> Maybe String
 familyKeyTerm t =

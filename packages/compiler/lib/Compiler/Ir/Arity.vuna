@@ -22,6 +22,7 @@
 -- 边界：只 import `Ir.Model` 与 `Ir.Analysis`，不碰 Core / 后端。
 
 import Base
+import Base.Data.List as List
 import Compiler.Ir.Model
 import Compiler.Ir.Analysis as Analysis
 

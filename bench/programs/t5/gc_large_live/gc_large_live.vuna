@@ -1,4 +1,5 @@
 import Base
+import Base.Data.List as List
 
 -- 大 live 集下的年轻代 churn：先保留 2000 个千元素列表（约 2M 个 cons cell），
 -- 再分配并丢弃 4000 个同尺寸临时列表。整堆/年轻代清扫若按总堆而不是年轻代收费，

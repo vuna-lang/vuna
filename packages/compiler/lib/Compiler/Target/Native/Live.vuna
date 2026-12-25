@@ -277,7 +277,7 @@ liveOutsAtCalls instrs =
     tableSuccs = tableTargetsOf blocks labels
     uses = map blockUses blocks
     defs = map blockDefs blocks
-    init = HashMap.fromList $ map (\p => (firstOf p, [])) $ zipIdxFrom 0 blocks
+    init = HashMap.fromList $ map (\p => (firstOf p, ([] : List Int))) $ zipIdxFrom 0 blocks
   in case liveFix 64 labels tableSuccs blocks uses defs init of
        Nothing => Nothing
        Just live => Just (concatMap (blockLiveOuts labels tableSuccs live) (zipIdxFrom 0 blocks))
@@ -295,9 +295,9 @@ scanLiveOuts [] _ = []
 scanLiveOuts (i :: rest) after =
   let
     here =
-      case i of
+      ((case i of
         ICall l => [(l, after)]
-        _ => []
+        _ => []) : List (String, List Int))
     before = mergeUnion (instrSlotReads i) (mergeDiff after (instrSlotWrites i))
   in append here (scanLiveOuts rest before)
 
@@ -327,7 +327,7 @@ loopCarriedSlots instrs =
     tableSuccs = tableTargetsOf blocks labels
     uses = map blockUsesBeforeDef blocks
     defs = map blockDefs blocks
-    init = HashMap.fromList $ map (\p => (firstOf p, [])) $ zipIdxFrom 0 blocks
+    init = HashMap.fromList $ map (\p => (firstOf p, ([] : List Int))) $ zipIdxFrom 0 blocks
     headers = loopHeaders blocks labels tableSuccs
   in case liveFix 64 labels tableSuccs blocks uses defs init of
     Nothing => []
@@ -411,7 +411,7 @@ emitClears ((i, died) :: rest) =
         Just n => instrSlotWrites n
         Nothing => []
     keep = filter (\o => not (memInt o nextWrites)) died
-    clears = if staticSkip then [] else map clearSlot keep
+    clears = ((if staticSkip then [] else map clearSlot keep) : List Instr)
   in i :: append clears (emitClears rest)
 
 -- | 指令是否读到一个可能保存堆指针的槽。`ptrMapOf` 里缺失的槽按指针处理。
@@ -522,7 +522,7 @@ clearDeadSlots frame instrs0 =
       let
         uses = map blockUses blocks
         defs = map blockDefs blocks
-        init = HashMap.fromList $ map (\p => (firstOf p, [])) $ zipIdxFrom 0 blocks
+        init = HashMap.fromList $ map (\p => (firstOf p, ([] : List Int))) $ zipIdxFrom 0 blocks
       in case liveFix 64 labels tableSuccs blocks uses defs init of
         Nothing => instrs
         Just live => concatMap (emitBlock ptr labels tableSuccs live) (zipIdxFrom 0 blocks)

@@ -1044,7 +1044,7 @@ mainEntryRowCheck ec _bodies sp ty =
              let
                rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval ln [] row)
              in case rowEffectLabels 64 ec rowV of
-                  Just labels => if labels == [] then OkC 0 else tcErr1 sp (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels)
+                  Just labels => if labels == ([] : List String) then OkC 0 else tcErr1 sp (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels)
                   Nothing => tcErr1 sp (UnhandledEffects (showTerm row)) (showTerm row)
     Nothing => OkC 0
 

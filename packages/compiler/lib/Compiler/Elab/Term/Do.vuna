@@ -1,6 +1,7 @@
 -- Compiler.Elab.Term.Do：do 标记链解析、bind 签名形状与共享解释计划（不调用项检查核心）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Core.Term
@@ -337,12 +338,12 @@ doBindAppTerm ecLinear ecPaper ctx _sp binderSp plan binder aVal eTerm argRig la
     firstTyArg = if plan.planElemFirst then aVal else plan.planAVal
     secondTyArg = if plan.planElemFirst then plan.planAVal else aVal
     args =
-      [
+      ([
         (plan.planMTerm, Rig0),
         (plan.planDictTerm, RigOmega),
         (quote (ecLangOf ecPaper) depth firstTyArg, Rig0),
         (quote (ecLangOf ecPaper) depth secondTyArg, Rig0),
         (eTerm, argRig),
         (lamTerm, plan.planRigL)
-      ]
+      ] : List (Term, Rig))
   in foldAppTerms plan.planHead args

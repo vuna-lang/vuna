@@ -3,6 +3,7 @@
 -- 只查类型/字段表与构造项，不调用项检查递归核心；精化入口仍在 `Elab.Term.Impl`。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Core.Term

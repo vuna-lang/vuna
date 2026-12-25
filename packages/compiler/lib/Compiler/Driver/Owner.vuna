@@ -10,6 +10,7 @@
 -- `Dict_<class>`。推导不到的带点名字回落到「模块前缀必须是已知模块」，否则报错。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.LangItem
 import Compiler.Frontend.Ast

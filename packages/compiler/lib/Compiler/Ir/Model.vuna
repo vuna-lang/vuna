@@ -19,6 +19,7 @@
 -- 不下钻 Core / Elab / Intrinsics / Lowering。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Loc
 import Compiler.Ir.Sym
 
@@ -56,7 +57,7 @@ irRowExtend a b =
 
 -- | 行是否有确定的空集（纯行）：开放尾 / 不透明行都**不是**空行。
 export irRowIsEmpty : IrRow -> Bool
-irRowIsEmpty r = r.irRowLabels == [] && r.irRowTail == "" && not r.irRowOpaque
+irRowIsEmpty r = r.irRowLabels == ([] : List String) && r.irRowTail == "" && not r.irRowOpaque
 
 export irRowKey : IrRow -> String
 irRowKey r =

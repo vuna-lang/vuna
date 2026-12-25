@@ -11,6 +11,7 @@
 -- 运行时与栈帧布局。
 
 import Base
+import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Compiler.Common.Check
 import Compiler.Ir.Analysis as Analysis

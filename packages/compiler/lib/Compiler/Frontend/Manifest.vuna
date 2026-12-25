@@ -18,6 +18,7 @@
 -- 本模块不做文件 I/O：调用方用自己的 readFile 读入内容后传入。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Frontend.Toml
 import Compiler.Frontend.Name
@@ -751,7 +752,7 @@ validateOverrideDependencies path deps =
           let
             have = map depAliasOf deps
             missing = overrideRoleMissing have ["prelude", "base", "test"]
-          in if missing == [] then OkC 0 else pkgPath1 path (OverrideIncomplete (join ", " missing)) (join ", " missing)
+          in if missing == ([] : List String) then OkC 0 else pkgPath1 path (OverrideIncomplete (join ", " missing)) (join ", " missing)
 
 -- ---------------------------------------------------------------- 构造
 validateDiagFormat : String -> Maybe String -> Check Int
@@ -783,7 +784,7 @@ validateRootShape path entries (Just _) members = OkC 0
 validateRootShape path entries Nothing members =
   if not (sectionPresent entries "workspace") then
     pkgPath0 path MissingPackageName
-  else if members == [] then
+  else if members == ([] : List String) then
     pkgPath0 path EmptyWorkspace
   else
     checkRootSections

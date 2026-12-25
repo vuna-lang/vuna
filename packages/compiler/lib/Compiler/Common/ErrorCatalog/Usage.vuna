@@ -8,6 +8,7 @@
 -- unused-def）直接用 `warnDiagAt*` 构造诊断并返回给驱动层；不存在进程内收集器。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.CatalogSupport
 import Base.Data.Vec as Vec

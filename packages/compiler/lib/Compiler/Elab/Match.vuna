@@ -886,7 +886,7 @@ fallbackAltList ln table pos clauses restParams fbSp fuel =
   else
     case prepFallbacks pos (filterFallback clauses) of
       [] => OkC []
-      fbs => Compiler.Common.Check.bind (buildColumnExpr ln table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC [Alt (PWild $ detachedNodeRef $ Span "" 0 0 0 0 0 0) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))])
+      fbs => Compiler.Common.Check.bind (buildColumnExpr ln table fbs restParams fbSp (fuel - 1)) (\bodyExpr => OkC ([Alt (PWild $ detachedNodeRef $ Span "" 0 0 0 0 0 0) bodyExpr (detachedNodeRef (Span "" 0 0 0 0 0 0))] : List Alt))
 
 prepFallbacks : String -> List (List Pat, Expr) -> List (List Pat, Expr)
 prepFallbacks pos clauses = prepColumn False pos clauses

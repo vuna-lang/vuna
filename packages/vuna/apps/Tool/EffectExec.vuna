@@ -4,6 +4,7 @@
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
 
 import Base
+import Base.Data.List as List
 import Apps.EnvVar
 import Compiler.Common.Check
 import Compiler.Common.Walk

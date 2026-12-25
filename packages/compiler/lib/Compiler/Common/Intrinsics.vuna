@@ -17,6 +17,7 @@
 --   - 隐藏的内部名（`bi_*`）只供 codegen 映射，不对用户源码可见。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.RuntimeSym
 import Base.Container.HashMap as HashMap

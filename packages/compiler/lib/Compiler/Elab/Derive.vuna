@@ -228,17 +228,17 @@ deriveInstance ln all dname params ctxParams ctors tn sp =
             case tupleArityOfFamily dname of
               Just _ => tupleShowBody proj ctors "sx" sp
               Nothing => showBody proj ctors "sx" sp
-          ms = [DFun@{ name = "show", pats = [PVar "sx" sp], body, ref = sp }]
+          ms = ([DFun@{ name = "show", pats = [PVar "sx" sp], body, ref = sp }] : List Decl)
         in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == eqClassName ln then
         let
           eqName = classMethodOf all (eqClassName ln) "==" "eq"
           neqName = classMethodOf all (eqClassName ln) "/=" "neq"
           ms =
-            [
+            ([
               DFun@{ name = eqName, pats = [PVar "sx" sp, PVar "sy" sp], body = eqBody ln ctors sp, ref = sp },
               DFun@{ name = neqName, pats = [PVar "sx" sp, PVar "sy" sp], body = neqBody ln "==" sp, ref = sp }
-            ]
+            ] : List Decl)
         in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == ordClassName ln then
         let
@@ -247,18 +247,18 @@ deriveInstance ln all dname params ctxParams ctors tn sp =
           gtName = classMethodOf all (ordClassName ln) ">" "gt"
           geName = classMethodOf all (ordClassName ln) ">=" "ge"
           ms =
-            [
+            ([
               DFun@{ name = ltName, pats = [PVar "sx" sp, PVar "sy" sp], body = ordBody ln "<=" ctors sp, ref = sp },
               DFun@{ name = leName, pats = [PVar "sx" sp, PVar "sy" sp], body = leBody ln "<" sp, ref = sp },
               DFun@{ name = gtName, pats = [PVar "sx" sp, PVar "sy" sp], body = gtBody "<" sp, ref = sp },
               DFun@{ name = geName, pats = [PVar "sx" sp, PVar "sy" sp], body = geBody "<=" sp, ref = sp }
-            ]
+            ] : List Decl)
         in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == classItemName ln LiHashableClassName then
         let
           hashProj = classMethodGlobal tn "hash"
           combineProj = classMethodGlobal tn "hashCombine"
-          ms = [DFun@{ name = "hash", pats = [PVar "sx" sp], body = hashBody hashProj combineProj ctors sp, ref = sp }]
+          ms = ([DFun@{ name = "hash", pats = [PVar "sx" sp], body = hashBody hashProj combineProj ctors sp, ref = sp }] : List Decl)
         in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == fromStringTypeName ln then deriveWrapper tn "fromString" (strTypeName ln) ctors hd sp
       else if n == fromIntTypeName ln then deriveWrapper tn "fromInt" (intTypeName ln) ctors hd sp
@@ -339,12 +339,13 @@ anyCtorNonNullary : List Ctor -> Bool
 anyCtorNonNullary [] = False
 anyCtorNonNullary ((Ctor _ _ ar _ _) :: rest) = ar > 0 || anyCtorNonNullary rest
 
--- 列表字面量沿用 parser 的保留名编码（`@vuna@list@nil` / `@vuna@list@cons`），由 Elab
--- 按期望族展开成对应族的 `Nil` / cons；不硬编码 `Base.Data.List` 的构造子。
+-- 构造子枚举用容器字面量；`allValues : List a` 的目标类型由实例签名给出。
 ctorEnumList : List Ctor -> NodeRef -> Expr
-ctorEnumList [] sp = EVar (reservedText RsListNil) sp
-ctorEnumList ((Ctor cn _ _ _ _) :: rest) sp =
-  EApp (EVar (reservedText RsListCons) sp) [EVar cn sp, ctorEnumList rest sp] sp
+ctorEnumList ctors sp = EListLit (map ctorNameExpr ctors) sp
+
+-- | 构造子名的零参引用表达式。
+ctorNameExpr : Ctor -> Expr
+ctorNameExpr (Ctor cn _ _ _ _) = EVar cn noNodeRef
 
 -- | 把 `EArrow` 链拆成字段类型列表：依次取出域类型。
 deriveFieldTypes : Expr -> List Expr

@@ -5,6 +5,7 @@
 -- `Compiler.Driver.Dt`，对 `Dt` 零出边。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs
 import Compiler.Frontend.Ast

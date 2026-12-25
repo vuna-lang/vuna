@@ -1,4 +1,5 @@
 import Base
+import Base.Data.List as List
 
 -- 列表基准：非尾递归求和、foldl、append、reverse、length。
 sum : List Int -> Int

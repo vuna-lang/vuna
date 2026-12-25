@@ -257,7 +257,7 @@ member x (y :: rest) = if x == y then True else member x rest
 parseObserve : String -> List TomlEntry -> String -> (List SidecarObserve, List String)
 parseObserve executor entries idx =
   let
-    sec = ["observe", idx]
+    sec = (["observe", idx] : List String)
     isExternal = not (executor == "")
     hasExec = isJust (lookupEntry sec "exec" entries)
     hasRun = isJust (lookupEntry sec "run" entries)
@@ -320,12 +320,12 @@ collectParams _ [] = []
 collectParams sec ((TomlEntry s k v line) :: rest) =
   let
     here =
-      if s == sec then
+      ((if s == sec then
         case v of
           TStr text => [(k, text)]
           _ => []
       else
-        []
+        []) : List (String, String))
   in append here (collectParams sec rest)
 
 -- | 内部：解析一个观测段的断言。

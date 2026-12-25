@@ -8,6 +8,7 @@
 -- 由编译器以 `EffectLabelOnly` 元数据产生（普通源码不可声明该形态）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.Intrinsics
 import Compiler.Frontend.Ast

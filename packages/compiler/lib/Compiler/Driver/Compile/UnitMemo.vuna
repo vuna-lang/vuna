@@ -375,7 +375,7 @@ memoReleasePure memo key =
   else
     let
       memo1 = { memo | umReleased = HashMap.insert key True memo.umReleased }
-      deps = fromMaybe [] (HashMap.lookup key memo.umDeps)
+      deps = fromMaybe ([] : List Int) (HashMap.lookup key memo.umDeps)
     in releaseDeps memo1 deps emptyEvicts
 
 -- | 递减一个依赖方的依赖计数，到 0 时淘汰或标记。
@@ -435,7 +435,7 @@ insertDep : Int -> List Int -> HashMap.HashMap Int (List Int) -> HashMap.HashMap
 insertDep target [] deps = deps
 insertDep target (dependent :: rest) deps =
   let
-    prev = fromMaybe [] (HashMap.lookup dependent deps)
+    prev = fromMaybe ([] : List Int) (HashMap.lookup dependent deps)
   in insertDep target rest (HashMap.insert dependent (target :: prev) deps)
 
 -- | 会话/分组结束：清空条目与查询图（安全点读数回落；下一组可重新 seed）。

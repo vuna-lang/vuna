@@ -1204,14 +1204,14 @@ checkScopeArgs (Just s) = if s.csTests then ["--tests"] else []
 checkSpawnArgs : CliOpts -> List String -> String -> List String
 checkSpawnArgs o extra dir =
   let
-    head0 = if o.optRelease then ["elab", "--release"] else ["elab"]
+    head0 = ((if o.optRelease then ["elab", "--release"] else ["elab"]) : List String)
     head1 = if o.optFix then append head0 ["--fix"] else head0
     base0 = append head1 (checkScopeArgs o.optCheckScopes)
     base = append base0 ["--format", o.optDiagFormat]
     appArgs =
-      case o.optAppName of
+      ((case o.optAppName of
         Just name => ["--app", name]
-        Nothing => []
+        Nothing => []) : List String)
   in append base (append appArgs (append extra [dir]))
 
 -- 机器格式（json/sarif）的判定：这些格式要求 stdout **恰好一份**文档。
@@ -1957,10 +1957,10 @@ checkTestShards ctx mods sources weights dir count warm o =
 testsShardSpawn : String -> String -> Int -> List String -> Bool -> Int -> CliOpts ->{EffProcess.process} Int
 testsShardSpawn exe dir count chunk warm idx o =
   let
-    filesArg = if anyComma chunk then [] else ["--internal-tests-files", join "," chunk]
-    warmArg = if warm then ["--internal-tests-warm"] else []
+    filesArg = ((if anyComma chunk then [] else ["--internal-tests-files", join "," chunk]) : List String)
+    warmArg = ((if warm then ["--internal-tests-warm"] else []) : List String)
     markers =
-      append ["--internal-tests-shard", strFromInt idx, strFromInt count] (append filesArg warmArg)
+      (append (["--internal-tests-shard", strFromInt idx, strFromInt count] : List String) (append filesArg warmArg))
   in childSpawnPiped $ append [exe] $ checkSpawnArgs o markers dir
 
 -- | 内部：文件表里是否有路径含逗号（逗号是内部标记的分隔符）。
@@ -2598,7 +2598,7 @@ finishWarningsDir : List Diagnostic -> CliOpts -> String -> Int ->{fs, console, 
 finishWarningsDir warns o dir code =
   let
     ws = dedupeWarnings warns
-    shown = if o.optShowWarnings || o.optDenyWarnings then ws else []
+    shown = ((if o.optShowWarnings || o.optDenyWarnings then ws else []) : List Diagnostic)
   in let
     r = printDiagList o "" shown
   in if o.optDenyWarnings && length ws > 0 then

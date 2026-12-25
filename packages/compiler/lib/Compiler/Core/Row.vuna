@@ -6,6 +6,7 @@
 -- 本模块只处理已经取出的 `List Value`，不负责 force（见 `Core.Eval.rowShapeOf`）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem

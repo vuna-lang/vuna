@@ -40,10 +40,10 @@
 - **容器分层**：用户面通用容器在 `Base.Container`：`Sequence`（有序序列）、`Stack`、
   `Queue`（FIFO）、`Set`、`Map`；构造子与存储布局不公开，操作顺序、复杂度与可变性契约写在各
   模块文档；需要遍历/转换时优先用折叠接口而不是解构表示。`Array` / `MutDynArray` /
-  `HashMap` 等属过渡存储层，新代码优先使用语义容器；`List` 暂保留公共形态，后续迁移收敛。
-  `[]` / `[x, y]` 是容器字面量，按目标类型经 `Collection` 协议收集；`::` 仍是结构构造/模式
-  语法，不泛化为所有容器的前置协议；最终要求目标类型明确（过渡期无目标暂回落 List）；
-  `Map` 不提供字面量。
+  `HashMap` 等属过渡存储层，新代码优先使用语义容器；`List` 保留为显式内部结构存储模块
+  （`Base.Data.List`），不再经 `Base` / `Base.Data` 门面作为通用容器导出。`[]` / `[x, y]`
+  是容器字面量，必须由目标类型定向解析为结构族或 `Collection` 实例，不做隐式默认；`::` 仍是
+  结构构造/模式语法，不泛化为所有容器的前置协议；`Map` 不提供字面量。
 - **定义与值**：`[package]` manifest 声明包；入口恒为 `apps/Main.vuna`；ad-hoc 单文件只有
   ad-hoc 上下文并自动获得 `Prelude`，`Base` 需显式 import。记录、class / 实例、参数化 `deriving`、
   模式匹配与效应 handler 的完整规则以编译器类型检查和 `packages/compiler/lib` 源码为准。

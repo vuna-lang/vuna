@@ -11,6 +11,7 @@
 -- （`skipGenerated` 等）保持纯函数。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.SkipDir
 import Compiler.Common.Walk

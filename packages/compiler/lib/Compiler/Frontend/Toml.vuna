@@ -29,6 +29,7 @@
 -- 这类 corner case 不支持，边界见文档。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Package
 import Compiler.Frontend.Lexer as Lexer

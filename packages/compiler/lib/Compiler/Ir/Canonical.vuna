@@ -7,6 +7,7 @@
 -- 装配成程序级 IR 时用 `renumberDefFrom` 按 SCC 顺序再串成互不相交的编号区间。
 
 import Base
+import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Compiler.Ir.Model
 

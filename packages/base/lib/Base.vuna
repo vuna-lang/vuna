@@ -9,7 +9,6 @@ export module Prelude.Class.Foldable
 export module Base.Data.Float
 export module Prelude.Class.Hashable
 export module Prelude.Class.Enumerate
-export module Base.Data.List
 export module Prelude.Class.Monoid
 export module Prelude.Maybe
 export module Base.Data.Sha1

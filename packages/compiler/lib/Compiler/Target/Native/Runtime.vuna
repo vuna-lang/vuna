@@ -883,7 +883,7 @@ allocClassFn cls idx =
     freeOff = 8 * idx
     slowPayload = cls - nativeBlockHeaderBytes
     body =
-      [
+      ([
         -- 阈值 / 压力模式：stress 打开时 allocFastLabel=0，直接走慢路径。
         (IOp (IMov (OpReg R9) (OpRip gcSinceLabel))),
         (IOp (IBinReg "add" R9 (OpImm cls))),
@@ -951,7 +951,7 @@ allocClassFn cls idx =
         (IOp (ILabel (rawLabel lSlow))),
         (IOp (IMov (OpReg Rdi) (OpImm slowPayload))),
         (IOp (IJmp (rawLabel (nativeRtLabel "alloc"))))
-      ]
+      ] : List Instr)
   in rtRawFunc tag body
 
 -- | 字符串 / Float：payload 全是字节或位型，标记时不扫。

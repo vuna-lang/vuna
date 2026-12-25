@@ -6,6 +6,7 @@
 -- 只吃 `List Module` / `List Decl`，不加载、不读盘。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
 import Compiler.Loader.Load

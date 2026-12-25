@@ -9,6 +9,7 @@
 -- 本模块不依赖 `Elab/Types`（避免 Elab ↔ ErrorCatalog 成环）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Data.Vec as Vec
 

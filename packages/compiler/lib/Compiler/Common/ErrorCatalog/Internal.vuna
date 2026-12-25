@@ -5,6 +5,7 @@
 -- 退出码 2。
 
 import Base
+import Base.Data.List as List
 export data IcError(..) : Nat -> Type where
   -- arity 1：`<0>` = 阶段/子系统（"inference"/"parser"/"codegen"…）
   FuelExhausted : String -> IcError 1

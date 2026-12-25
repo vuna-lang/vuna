@@ -10,6 +10,7 @@
 -- 边界：本模块只 import `Ir.Model` / `Ir.Sym`；不 import Core/Elab/Intrinsics 与任何后端。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Loc
 import Compiler.Ir.Model
 import Compiler.Ir.Sym

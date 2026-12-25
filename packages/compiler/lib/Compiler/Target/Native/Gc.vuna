@@ -1369,7 +1369,7 @@ trapGcLine =
         [(IOp (IMov (OpReg R10) (OpRip gcMinorLabel))), (IOp (ITest R10 R10)), (IOp (IJcc "jz" (rawLabel ".Ltrap_last_full")))]
         (append (trapAppend "gc_last_minor") $ append [(IOp (IJmp (rawLabel ".Ltrap_last_done"))), (IOp (ILabel (rawLabel ".Ltrap_last_full")))] $ append (trapAppend "gc_last_full") [(IOp (ILabel (rawLabel ".Ltrap_last_done")))])
     segsPart =
-      [
+      ([
         (IOp (IBinReg "xor" R10 (OpReg R10))),
         (IOp (IMov (OpReg R11) (OpRip nativeSegsLabel))),
         (IOp (ILabel (rawLabel ".Ltrap_seg_loop"))),
@@ -1381,7 +1381,7 @@ trapGcLine =
         (IOp (IJcc "jb" (rawLabel ".Ltrap_seg_loop"))),
         (IOp (ILabel (rawLabel ".Ltrap_seg_done"))),
         (IOp (IMov (OpMem (rawSlot 9)) (OpReg R10)))
-      ]
+      ] : List Instr)
   in append
     (trapAppend "gc_state")
     (append (trapDecLabel gcRunningLabel) $ append (trapAppend "gc_last") $ append lastPart $ append (trapAppend "gc_count_kv") $ append (trapDecLabel gcCountLabel) $ append (trapAppend "gc_live_kv") $ append (trapDecLabel gcLiveLabel) $ append (trapAppend "gc_mapped_kv") $ append (trapDecLabel heapMappedLabel) $ append segsPart $ append (trapAppend "gc_segs_kv") $ append (trapDecSlot 9) $ append (trapAppend "gc_nl") trapEndLine)
@@ -1398,7 +1398,7 @@ trapTraceLine : List Instr
 trapTraceLine =
   let
     setup =
-      [
+      ([
         (IOp (IMov (OpReg R10) (OpRip nativeStackTopLabel))),
         (IOp (ITest R10 R10)),
         (IOp (IJcc "jz" (rawLabel ".Ltrap_tr_na"))),
@@ -1407,7 +1407,7 @@ trapTraceLine =
         (IOp (IMov (OpMem (rawSlot 10)) (OpReg R10))),
         (IOp (IBinReg "xor" R10 (OpReg R10))),
         (IOp (IMov (OpMem (rawSlot 11)) (OpReg R10)))
-      ]
+      ] : List Instr)
     loop =
       append
         [(IOp (ILabel (rawLabel ".Ltrap_tr_loop"))), (IOp (IMov (OpReg R10) (OpMem (rawSlot 10)))), (IOp (ITest R10 R10)), (IOp (IJcc "jz" (rawLabel ".Ltrap_tr_done"))), (IOp (ICmp (OpReg R10) (OpReg Rsp))), (IOp (IJcc "jbe" (rawLabel ".Ltrap_tr_done"))), (IOp (ICmp (OpReg R10) (OpMem (rawSlot 13)))), (IOp (IJcc "jae" (rawLabel ".Ltrap_tr_done"))), (IOp (IMov (OpReg R11) (OpReg R10))), (IOp (IBinReg "and" R11 (OpImm 7))), (IOp (ITest R11 R11)), (IOp (IJcc "jnz" (rawLabel ".Ltrap_tr_done"))), (IOp (IMov (OpReg R11) (OpMem (PtrRef PR10 8)))), (IOp (ITest R11 R11)), (IOp (IJcc "jz" (rawLabel ".Ltrap_tr_done"))), (IOp (IMov (OpMem (rawSlot 14)) (OpReg R11)))]

@@ -388,7 +388,7 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
                               fields2 = map (applyTermSubstsTo bodyDepth globSubs) fields1
                               dictTerm = instValueOf info (dictCtorName (dtClassName cls)) fields2
                               dictTyTerm = instTypeOf ln info
-                            in OkC ([(isym, dictTyTerm)], ecAddDef ec3 (isym, dictTerm))
+                            in OkC (([(isym, dictTyTerm)] : List (String, Term)), ecAddDef ec3 (isym, dictTerm))
                         )
                   )
             )

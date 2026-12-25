@@ -1,6 +1,7 @@
 -- Compiler.Frontend.Ast：语法类型与 AST 辅助函数。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 export module Compiler.Frontend.Reserved
 

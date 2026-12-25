@@ -102,9 +102,9 @@ readNamedNear exe name =
       binDir = parentOfPath exe
       outDir = parentOfPath binDir
       homeCandidates =
-        case home of
+        ((case home of
           Just h => ["${h}/lib/vuna/${name}"]
-          Nothing => []
+          Nothing => []) : List String)
     in readFirstBuildId (append homeCandidates ["${outDir}/${name}", "${binDir}/${name}"])
 
 readFirstBuildId : List String ->{fs} (Maybe String)

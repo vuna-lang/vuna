@@ -113,7 +113,7 @@ ancestorChain fuel stop dir =
 loadChain : List String -> String -> IgnoreContext ->{fs} IgnoreContext
 loadChain [] _ ctx = ctx
 loadChain (dir :: rest) ignoreRoot ctx =
-  if rest == [] then
+  if rest == ([] : List String) then
     ctx
   else
     let

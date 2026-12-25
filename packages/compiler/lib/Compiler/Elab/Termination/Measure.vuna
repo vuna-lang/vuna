@@ -3,6 +3,7 @@
 -- 以及弱边/环检测。入口与 SCC 判定在 `Compiler.Elab.Termination`，SCT 在 `.Scc`。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
 import Compiler.Frontend.Ast
@@ -70,7 +71,7 @@ posTblOfGo [] tbl = tbl
 posTblOfGo ((f, i) :: rest) tbl =
   case HashMap.lookup f tbl of
     Just is => posTblOfGo rest (HashMap.insert f (i :: is) tbl)
-    Nothing => posTblOfGo rest (HashMap.insert f [i] tbl)
+    Nothing => posTblOfGo rest (HashMap.insert f ([i] : List Int) tbl)
 
 posHasTbl : String -> Int -> HashMap String (List Int) -> Bool
 posHasTbl f i tbl =
@@ -171,7 +172,7 @@ groupDefsGo tbl order ((name, pats, expr) :: rest) =
     clause = (pats, expr)
   in case HashMap.lookup name tbl of
     Just cls => groupDefsGo (HashMap.insert name (clause :: cls) tbl) order rest
-    Nothing => groupDefsGo (HashMap.insert name [clause] tbl) (name :: order) rest
+    Nothing => groupDefsGo (HashMap.insert name ([clause] : List (List Pat, Expr)) tbl) (name :: order) rest
 
 export defNames : List (String, List (List Pat, Expr)) -> List String
 defNames defs = map firstOf defs

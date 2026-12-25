@@ -35,12 +35,12 @@ runtimeBody env timeout caseName source expectedErr expectedExit =
             let
               run = Action.runMerged env "${caseName}-run" env.envCwd timeout ["${outdir}/prog"]
               fragmentText = Action.trimNewlines fragment
-              expects = append (if fragmentText == "" then [] else [TExpect.EContains fragmentText]) [exitExpect expectedExit]
-            in [TObserve.stageOf (TObserve.observationOfMerged run) expects]
+              expects = append ((if fragmentText == "" then [] else [TExpect.EContains fragmentText]) : List TExpect.Expect) [exitExpect expectedExit]
+            in ([TObserve.stageOf (TObserve.observationOfMerged run) expects] : List TObserve.Stage)
           else
-            [TObserve.namedStage "build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
+            ([TObserve.namedStage "build" (TObserve.observationOfMerged built) [TExpect.EExit 0]] : List TObserve.Stage)
       else
-        [TObserve.namedStage "compile" (Judge.observationOfCheck comp) [TExpect.EExit 0]]
+        ([TObserve.namedStage "compile" (Judge.observationOfCheck comp) [TExpect.EExit 0]] : List TObserve.Stage)
     end = TEnv.hostClockNow ()
   in Judge.recordAll
       (append (TObserve.stagesExpectations stages) [Judge.withinBudgetExpectation timeout start end "runtime case"])

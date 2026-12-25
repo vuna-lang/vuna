@@ -1,6 +1,7 @@
 -- Compiler.Elab.Term.Support：Term 的非递归叶子 helper（无组内递归）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval

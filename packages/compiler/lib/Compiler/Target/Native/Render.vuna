@@ -214,8 +214,8 @@ renderFloatLit f = [".align 8", "${f.nflLabel}:", indent ".quad 0x${hexBits f.nf
 renderBss : NativeBss -> List String
 renderBss b =
   let
-    alignLine = if b.nbAlign > 0 then [".align ${strFromInt b.nbAlign}"] else []
-    dataLine = if b.nbSize > 0 then [indent ".zero ${strFromInt b.nbSize}"] else []
+    alignLine = ((if b.nbAlign > 0 then [".align ${strFromInt b.nbAlign}"] else []) : List String)
+    dataLine = ((if b.nbSize > 0 then [indent ".zero ${strFromInt b.nbSize}"] else []) : List String)
   in append [".globl ${b.nbLabel}"] $ append alignLine $ append ["${b.nbLabel}:"] dataLine
 
 renderClosure : NativeClosure -> List String
@@ -417,21 +417,21 @@ renderFreshProgramFile p funcsTbl litsTbl floatsTbl key =
     funcs = reverse (lookupList key funcsTbl)
     -- 每个文件都带 `Int.maxInt` 常量（`.rodata`，mov 装载，不改标志位）：标量计划里的
     -- Nat 饱和需要它，而 `2^63-1` 不能作为编译器侧字面量出现在源码里。
-    maxConst = [".p2align 3", ".Lnat_max:", ".quad 0x7fffffffffffffff"]
+    maxConst = ([".p2align 3", ".Lnat_max:", ".quad 0x7fffffffffffffff"] : List String)
     rodataLits = concatMap renderStrLit $ reverse $ lookupList key litsTbl
     rodataFloats = concatMap renderFloatLit $ reverse $ lookupList key floatsTbl
-    rodataConsts = if isRuntime then concatMap renderRodata p.npRodata else []
-    rodataClosures = if isRuntime then concatMap renderClosure p.npClosures else []
+    rodataConsts = ((if isRuntime then concatMap renderRodata p.npRodata else []) : List String)
+    rodataClosures = ((if isRuntime then concatMap renderClosure p.npClosures else []) : List String)
     rodataPart =
       append maxConst $ append rodataConsts $ append rodataClosures $ append rodataLits rodataFloats
-    rodataSection = if isEmpty rodataPart then [] else ".section .rodata" :: rodataPart
-    bssPart = if isRuntime then concatMap renderBss p.npBss else []
-    bssSection = if isEmpty bssPart then [] else ".section .bss" :: bssPart
+    rodataSection = ((if isEmpty rodataPart then [] else ".section .rodata" :: rodataPart) : List String)
+    bssPart = ((if isRuntime then concatMap renderBss p.npBss else []) : List String)
+    bssSection = ((if isEmpty bssPart then [] else ".section .bss" :: bssPart) : List String)
     locPaths = locFilesOfFuncs funcs
     fileLines = mapIdxText (\i, path => ".file ${strFromInt (i + 1)} \"${asmString path}\"") locPaths
-    fileSection = if isEmpty fileLines then [] else fileLines
+    fileSection = ((if isEmpty fileLines then [] else fileLines) : List String)
     freshLines = concatMap (renderFuncWith locPaths) funcs
-    cachedRuntime = if isRuntime then concatMap (\x => x) p.npCachedRuntimeLines else []
+    cachedRuntime = ((if isRuntime then concatMap (\x => x) p.npCachedRuntimeLines else []) : List String)
     -- 运行时文件同时收 fresh 函数与各模块缓存片段；同一标签（如值包装）可能两边都有。
     -- 合并后按标签去重 + 排序：定义只有一份，且输出顺序与缓存命中与否无关。
     textLines =

@@ -1,6 +1,7 @@
 -- Compiler.Elab.Term.LocalBinds：局部 binder 推断类型记录（LSP 位置查询）与子句模式 binder 收集。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Core.Term

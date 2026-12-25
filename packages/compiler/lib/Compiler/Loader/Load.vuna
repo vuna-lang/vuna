@@ -711,9 +711,9 @@ computeExports modules prefix imports decls extraExports extraReexports =
   let
     newItems = append (map exportSpecToItem extraExports) extraReexports
     builtinEntries =
-      if prefix == "Prelude.Io" then preludeIoExport
+      ((if prefix == "Prelude.Io" then preludeIoExport
       else if prefix == "Base.Effect.St" then baseStExport
-      else []
+      else []) : List ExportEntry)
   in Compiler.Common.Check.bind (explicitExports modules prefix decls imports newItems) (
       \es => OkC (dedupeExportEntries (append es builtinEntries))
     )
@@ -1061,11 +1061,11 @@ preloadedImports allowed pkg entryModule preloaded =
     entryNames = List.concatMap preloadedImportNamesOf (filter isEntry preloaded)
     otherNames = List.concatMap preloadedImportNamesOf (filter (\m => not (isEntry m)) preloaded)
     visible =
-      case allowed of
+      ((case allowed of
         -- 没有 root 包（ad-hoc / base-only）时没有“root 导出面”可依；预置模块的
         -- import 不在这里展开，避免把依赖包的私有模块当 root 模块加载。
         Nothing => []
-        Just exports => List.filter (\n => memName n exports) otherNames
+        Just exports => List.filter (\n => memName n exports) otherNames) : List String)
     names = List.nubNames (append entryNames visible)
   in map (\n => Import n False Nothing noNodeRef) names
 
@@ -1841,11 +1841,11 @@ addHiddenRuntimeToModules hidden mods =
             _ =>
               let
                 appended =
-                  if moduleNameOf m == "Prelude" then
+                  ((if moduleNameOf m == "Prelude" then
                     case findHiddenRuntimeFor hiddenPreludeDefaultsKey hidden of
                       Just tail => tail
                       Nothing => []
-                  else []
+                  else []) : List Decl)
                 mergedDecls =
                   if moduleNameOf m == "Prelude" then append (append decls (moduleDeclsOf m)) appended
                   else append (moduleDeclsOf m) decls

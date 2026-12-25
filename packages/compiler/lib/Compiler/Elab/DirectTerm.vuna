@@ -5,6 +5,7 @@
 -- 本模块在 Core 项上把这些占位按求值顺序提升为 `() ->{r} a` 动作 thunk，只读 Core.Term。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Loc
 import Compiler.Core.Term
 

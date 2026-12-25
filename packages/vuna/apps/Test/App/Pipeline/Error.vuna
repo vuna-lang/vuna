@@ -44,12 +44,12 @@ errorBody env timeout caseName source diagPath wantInterp wantCheck wantCompile 
     end = TEnv.hostClockNow ()
     errExpected = Diag.expectHasErrorOf expectedR
     stages =
-      if errExpected then
+      ((if errExpected then
         append
           [TObserve.namedStage "check" (Judge.observationOfCheck actualR) [TExpect.EExitNonZero]]
           (append (if wantInterp then [TObserve.namedStage "interp" (Judge.observationOfEval interpR) [TExpect.EExitNonZero]] else []) (if wantCompile && wantCheck then [TObserve.namedStage "compile" (Judge.observationOfCheck compileR) [TExpect.EExitNonZero], TObserve.namedStage "output dir" (Judge.observationOfFile (Action.uniqueOutDir env caseName) hasOutDir) [TExpect.EFileAbsent (Action.uniqueOutDir env caseName)]] else []))
       else
-        []
+        []) : List TObserve.Stage)
     _ = Judge.recordAll
       (append [Judge.withinBudgetExpectation timeout start end "error case"] $ append (TObserve.stagesExpectations stages) $ Diag.keyExpectations env diagPath expectedR actualR)
   in if env.envBlessDiag then blessIfAny env diagPath actualR else MkUnit
