@@ -173,13 +173,15 @@ nativeAuditLines defs =
 
 -- | 把审计块接在 unsupported 文本后面（诊断仍是第一条失败的文本）。
 export nativeAuditEnrich : NativeErr -> List IrDef -> NativeErr
-nativeAuditEnrich (err@(NativeUnsupported msg)) defs =
-  let
-    lines = nativeAuditLines defs
-  in if length lines == 0 then
+nativeAuditEnrich err defs = nativeAuditEnrichLines err (nativeAuditLines defs)
+
+-- | 从预先算好的审计块附加文本（配合 `NativeState` 的摘要，避免保留整份 defs）。
+export nativeAuditEnrichLines : NativeErr -> List String -> NativeErr
+nativeAuditEnrichLines (err@(NativeUnsupported msg)) lines =
+  if length lines == 0 then
     err
   else
     NativeUnsupported (msg ++ "\n" ++ foldl (\acc, l => acc ++ "\n" ++ l) "" lines)
-nativeAuditEnrich (err@NativeNoMain) _ = err
-nativeAuditEnrich (err@(NativeInternal _)) defs = err
-nativeAuditEnrich (NativeAt sp name err) defs = NativeAt sp name (nativeAuditEnrich err defs)
+nativeAuditEnrichLines (err@NativeNoMain) _ = err
+nativeAuditEnrichLines (err@(NativeInternal _)) _ = err
+nativeAuditEnrichLines (NativeAt sp name err) lines = NativeAt sp name (nativeAuditEnrichLines err lines)

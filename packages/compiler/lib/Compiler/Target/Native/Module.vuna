@@ -6684,12 +6684,6 @@ export data NativeBuildResult(..) : Type where
   NativeBuildOutcome : NativeOutcome -> NativeBuildResult
   NativeBuildDump : List IrDef -> NativeBuildResult
 
-withStageChecks : Bool -> List (PassSpec, List IrDef) -> List IrDef -> (Int -> NativeBuildResult) -> NativeBuildResult
-withStageChecks fullChecks stages head0 k =
-  case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages head0) of
-    Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
-    Ok _ => k 0
-
 -- | 链首输入的 before 校验（`psCheckBefore`）。`after(n-1)` 与 `before(n)` 是同一次遍历，
 -- 所以只有进入链之前的这份输入需要单独的 before 检查。
 chainChecks : Bool -> List (PassSpec, List IrDef) -> List IrDef -> Result Int
@@ -6740,9 +6734,9 @@ hasStageDump Nothing = False
 -- 是否发生过内联或折叠 / 仿射累加器名 / prune 与 alias 的输出）跟着 `NativeState`
 -- 走，避免再把它们写成一条 `let ... in` 链。
 --
--- `nsPruned` / `nsAliased` 是后半段事实（字符串池、GC 分配判定）的输入：O2 下分别
--- 等于 `native.prune` / `native.alias.again` 的输出；级别跳过这些 pass 时保持进入该
--- 位置前的定义表（保守，只少优化）。
+-- `nsOrder` / `nsAllocs` 是后半段事实摘要（字符串池、CAF、审计、GC 分配判定）的输入：
+-- O2 下分别在 `native.prune` / `native.alias.again` 之后算出；级别跳过这些 pass 时由
+-- 进入该位置前的定义表一次性提取，不保留整份 `List IrDef` 快照。
 export data NativePass(..) : Type where
   NpIrSimplify : NativePass
   NpSpecialize : NativePass
@@ -6815,13 +6809,49 @@ nativePipelineFull =
     NpFloatLets
   ]
 
+-- | `NpPrune` 之后后半段需要的事实摘要：不保留整份 `List IrDef` 快照。
+record NativeOrderSummary where
+  nosPools : List (String, List (String, String))
+  nosFpools : List (String, List (Int, String))
+  nosCafBss : List NativeBss
+  nosCafOrder : List String
+  nosAuditLines : List String
+
+emptyNativeOrderSummary : NativeOrderSummary
+emptyNativeOrderSummary = NativeOrderSummary [] [] [] [] []
+
+unitMainName : IrUnit -> String
+unitMainName unit =
+  case unit.irUnitEntry of
+    Nothing => ""
+    Just e => irEntryMainOf e
+
+nativeOrderSummaryOf : IrUnit -> List IrDef -> NativeOrderSummary
+nativeOrderSummaryOf unit defs =
+  NativeOrderSummary
+    (modulePools defs)
+    (moduleFloatPools defs)
+    (cafBssOf defs)
+    (cafOrderOf (unitMainName unit) defs)
+    (nativeAuditLines defs)
+
+nativePipelineHasPrune : List NativePass -> Bool
+nativePipelineHasPrune [] = False
+nativePipelineHasPrune (NpPrune :: _) = True
+nativePipelineHasPrune (_ :: rest) = nativePipelineHasPrune rest
+
+nativePipelineHasAliasAgain : List NativePass -> Bool
+nativePipelineHasAliasAgain [] = False
+nativePipelineHasAliasAgain (NpAliasAgain :: _) = True
+nativePipelineHasAliasAgain (_ :: rest) = nativePipelineHasAliasAgain rest
+
 record NativeState where
   nsDefs : List IrDef
   nsRecNames : List String
   nsChanged : Bool
   nsAccNames : List String
-  nsPruned : List IrDef
-  nsAliased : List IrDef
+  nsOrder : NativeOrderSummary
+  nsAllocs : List String
   -- | 本次编译解析出的库级契约 canonical 名（native 后端的契约引用）。
   nsLang : LangNames
 
@@ -6884,11 +6914,11 @@ runNativePass shared unit seeds NpPrune st =
       PassTable.passSpan
         nativePrune
         (\_ => if st.nsChanged || length st.nsAccNames > 0 then reachableDefsByRefs (\_ => False) 0 (append st.nsAccNames seeds) st.nsDefs else st.nsDefs)
-  in { st | nsDefs = ds, nsPruned = ds }
+  in { st | nsDefs = ds, nsOrder = nativeOrderSummaryOf unit ds }
 runNativePass shared unit seeds NpAliasAgain st =
   let
     ds = PassTable.passSpan nativeAliasAgain (\_ => resolveAliasDefs st.nsDefs)
-  in { st | nsDefs = ds, nsAliased = ds }
+  in { st | nsDefs = ds, nsAllocs = allocatingDefNames ds }
 runNativePass shared unit seeds NpFloatLets st =
   { st | nsDefs = PassTable.passSpan nativeFloatLets (\_ => Inline.inlineFloatLetsDefs st.nsLang st.nsDefs) }
 
@@ -6931,8 +6961,36 @@ residualNamesText fuel (x :: rest) =
       else
         x ++ ", " ++ residualNamesText (fuel - 1) rest
 
+
+record NativePrepared where
+  npreDefs : List IrDef
+  npreOrder : NativeOrderSummary
+  npreAllocs : List String
+  npreRecNames : List String
+  nprePfacts : List (List (Int, Int, Int))
+  npreMainName : String
+  npreEntryRun : Maybe String
+  npreHandlers : List String
+  npreShow : EntryShow
+  npreTyDecls : List IrTyDecl
+  npreListFam : Maybe IrListFam
+
+data NativePrepareResult : Type where
+  NativePreparedReady : NativePrepared -> NativePrepareResult
+  NativePreparedDump : List IrDef -> NativePrepareResult
+  NativePreparedRejected : NativeErr -> NativePrepareResult
+
 buildWithDump : LangNames -> OptLevel -> Bool -> String -> List (String, NativeUnitCache) -> IrProgram -> Bool -> Bool -> Maybe String -> NativeBuildResult
 buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debug dump =
+  case prepareNativeProgram ln level fullChecks printResult dump program of
+    NativePreparedRejected err => NativeBuildOutcome (NativeRejected err)
+    NativePreparedDump ds => NativeBuildDump ds
+    NativePreparedReady p => finishNativeProgram ln cacheSalt cachedUnits p debug
+
+-- | 准备阶段：直接 lowering、pass 管线、校验与 dump 选择。返回的 `NativePrepared`
+--   只带最终定义与后半段摘要；调用帧里的 `ordered` / `direct0` / 各阶段快照在这里结束。
+prepareNativeProgram : LangNames -> OptLevel -> Bool -> Bool -> Maybe String -> IrProgram -> NativePrepareResult
+prepareNativeProgram ln level fullChecks printResult dump program =
   let
     -- `@ir@at` 位置标注保留到 codegen：运行时错误位置与调试行表都消费它；进入 pass 链
     -- 前只把文件路径归一（调用方已在 Target 归一，这里再兜底一次由 nobody 传空时不需要）。
@@ -6940,23 +6998,23 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
     unit0 = irProgUnitOf program0
     defs0 = concatMap irGroupDefs unit0.irUnitGroups
   in case unit0.irUnitEntry of
-    Nothing => NativeBuildOutcome $ NativeRejected NativeNoMain
+    Nothing => NativePreparedRejected NativeNoMain
     Just e =>
       let
         mainName = irEntryMainOf e
         entryRunM = if irEntryIsActionOf e then irEntryRunOf e else Nothing
       in case findDef mainName defs0 of
         Nothing =>
-          NativeBuildOutcome
-            (NativeRejected (NativeUnsupported "native target: main definition not found"))
+          NativePreparedRejected
+            (NativeUnsupported "native target: main definition not found")
         Just mainDef =>
           if irDefArity mainDef /= 0 then
-            NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: main must be a zero-argument value"
+            NativePreparedRejected $ NativeUnsupported "native target: main must be a zero-argument value"
           else
             let
               showM = entryShowOf printResult (irEntryShowOf e)
             in case showM of
-              Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "native target: custom Show entry is not supported yet"
+              Nothing => NativePreparedRejected $ NativeUnsupported "native target: custom Show entry is not supported yet"
               Just show =>
                 let
                   baseSeeds =
@@ -6994,7 +7052,7 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                       first = case names of
                         n :: _ => n
                         [] => ""
-                    in NativeBuildOutcome $ NativeRejected (
+                    in NativePreparedRejected (
                          case findDef first defs0 of
                            Just d => NativeAt (irDefSpan d) first err
                            Nothing => err
@@ -7004,103 +7062,140 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                       ordered = probeLowered
                       directAnnotated = PassTable.passSpan PassTable.nativeDirect (\_ => annotateDefs ordered)
                     in case directAnnotated of
-                      Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
+                      Err msg => NativePreparedRejected $ NativeUnsupported msg
                       Ok direct0 =>
                         let
                           -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
                           -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
                           shared = (irProgSharedOf program).irSharedRecordFields
-                          st0 = NativeState direct0 (recursiveDefNames unit0) False [] direct0 direct0 ln
+                          passes = nativePipeline level
+                          order0 =
+                            if nativePipelineHasPrune passes then
+                              emptyNativeOrderSummary
+                            else
+                              nativeOrderSummaryOf unit0 direct0
+                          allocs0 =
+                            if nativePipelineHasAliasAgain passes then
+                              []
+                            else
+                              allocatingDefNames direct0
+                          st0 = NativeState direct0 (recursiveDefNames unit0) False [] order0 allocs0 ln
                           keepStages = fullChecks || hasStageDump dump
                           pipeline =
                             if keepStages then
-                              case runNativePipelineTrace shared unit0 seeds0 (nativePipeline level) st0 of
+                              case runNativePipelineTrace shared unit0 seeds0 passes st0 of
                                 NativePipelineTrace endSt0 traceStages => (endSt0, traceStages)
                             else
-                              case runNativePipelineEnds shared unit0 seeds0 (nativePipeline level) st0 of
+                              case runNativePipelineEnds shared unit0 seeds0 passes st0 of
                                 NativePipelineEnds endSt0 lastStage =>
                                   case lastStage of
                                     Nothing => (endSt0, [])
                                     Just last => (endSt0, [last])
                           endSt = firstOf pipeline
                           finalDefs = endSt.nsDefs
-                          finalOrdered = endSt.nsPruned
-                          finalAliased = endSt.nsAliased
-                          recNamesAll = append endSt.nsAccNames endSt.nsRecNames
                           stages = (PassTable.nativeDirect, direct0) :: secondOf pipeline
-                          pools = PassTable.passSpan PassTable.nativeReach (\_ => modulePools finalOrdered)
-                          fpools = moduleFloatPools finalOrdered
-                          allocs = allocatingDefNames finalAliased
                           -- 形参区间：整程序不动点（调用点常量 + 自调用实参），给
                           -- `Module` 的溢出 / 归一化判据补上循环形参的事实。
                           pfacts = PassTable.passSpan PassTable.nativeParams (\_ => Params.paramFactsOf finalDefs)
-                        in withStageChecks fullChecks stages ordered (
-                        \_ =>
-                          case dump of
-                            Just name =>
-                              case stageDefs name stages of
-                                Just ds => NativeBuildDump ds
-                                Nothing => NativeBuildOutcome $ NativeRejected $ NativeUnsupported "unknown pass: ${name}"
-                            Nothing =>
-                              NativeBuildOutcome (
-                                  let
-                                    defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) (HashMap.fromList [])
-                                    famDigest = famsDigestOf unit0.irUnitTyDecls
-                                    depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) unit0.irUnitTyDecls debug famDigest defDigestTbl depBudget
-                                  in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
-                                    NFail err => NativeRejected (nativeAuditEnrich err finalOrdered)
-                                    NOk q =>
-                                      let
-                                        (progFuncs, statics0, cachedTexts, cachedRefs, cachedRuntimeLines, unitWrites) = q
-                                        statics = dedupeClosures statics0
-                                        bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit0.irUnitTyDecls
-                                        outcomeFuncs = nativeIoOutcomeFuncs ln unit0.irUnitTyDecls
-                                        rawFuncs = dedupeFuncs $ append outcomeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
-                                        -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
-                                        printerSeeds =
-                                          case show of
-                                            EntryShowBool => ["rt_print_bool"]
-                                            EntryShowStr => ["rt_show_str", "rt_print_str"]
-                                            EntryShowFloat => ["rt_print_str"]
-                                            EntryShowMain => ["rt_print_str"]
-                                            EntryShowNone => []
-                                            EntryShowInt => ["rt_print_int"]
-                                            EntryShowNat => ["rt_print_int"]
-                                        renderSeeds = append (append (map nativeFuncLabelOf progFuncs) cachedRefs) printerSeeds
-                                        initRes =
-                                          PassTable.passSpan PassTable.nativeInit (
-                                              \_ =>
-                                                let
-                                                  f0 = funcFactsOf rawFuncs
-                                                in (f0, initNeedsWith f0 (reachFuncLabelsWith f0 renderSeeds))
-                                            )
-                                        rawFacts = firstOf initRes
-                                        needs = secondOf initRes
-                                        baseFuncs = if needs.inStack then rawFuncs else map stripFuncChecks rawFuncs
-                                        facts = if needs.inStack then rawFacts else funcFactsOf baseFuncs
-                                        start = startFunc ln show mainName entryRunM (irEntryHandlersOf e) (cafOrderOf mainName finalOrdered) needs
-                                        -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
-                                        -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
-                                        liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start
-                                        keptFuncs =
-                                          let
-                                            liveSet = HashMap.ofNames liveFinal
-                                          in filter (\f => HashMap.member (nativeFuncLabelOf f) liveSet) baseFuncs
-                                        moduleLits = map (\p => (split "." (firstOf p), poolItems (secondOf p))) pools
-                                        moduleFloats = map (\p => (split "." (firstOf p), floatPoolItems (secondOf p))) fpools
-                                        -- 需求集合与保留集合只差 `start` 的引用（init_*）；入口 init 自己
-                                        -- 碰 scratch 时这里会先炸，不会漏映射后带病出产物。
-                                        drift = funcsScratchAccess keptFuncs /= needs.inScratch
-                                        -- 观测的 bss / 只读片段只在程序真的引用 obs 原语时进产物：
-                                        -- 不分配、不观测的程序不引入观测运行时。
-                                        usesObs = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "obs_level"]
-                                        obsBssAll = if usesObs then obsBss else []
-                                        obsRodataAll = if usesObs then obsRodata else []
-                                        -- 文本日志同理：只有真的用到 log 原语时才带行缓冲与常量。
-                                        usesLog = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "log_on", nativeRtLabel "log_emit"]
-                                        logBssAll = if usesLog then logBss else []
-                                        logRodataAll = if usesLog then logRodata else []
-                                      in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else verifyOutcome (NativeProgram (append nativeRodata $ append logRodataAll obsRodataAll) (append nativeBss $ append logBssAll $ append obsBssAll $ cafBssOf finalOrdered) statics (append keptFuncs [start]) moduleLits moduleFloats cachedTexts cachedRefs cachedRuntimeLines unitWrites)
-                                )
-                      )
+                        in case PassTable.passSpan PassTable.nativeValidate (\_ => chainChecks fullChecks stages ordered) of
+                          Err msg => NativePreparedRejected (NativeUnsupported msg)
+                          Ok _ =>
+                            case dump of
+                              Just name =>
+                                case stageDefs name stages of
+                                  Just ds => NativePreparedDump ds
+                                  Nothing => NativePreparedRejected $ NativeUnsupported "unknown pass: ${name}"
+                              Nothing =>
+                                NativePreparedReady
+                                  (NativePrepared
+                                    finalDefs
+                                    endSt.nsOrder
+                                    endSt.nsAllocs
+                                    (append endSt.nsAccNames endSt.nsRecNames)
+                                    pfacts
+                                    mainName
+                                    entryRunM
+                                    (irEntryHandlersOf e)
+                                    show
+                                    unit0.irUnitTyDecls
+                                    (irProgSharedOf program).irSharedListFam)
+
+-- | 代码生成阶段：只持有最终 IR 与摘要，不再引用准备阶段的旧快照。
+finishNativeProgram : LangNames -> String -> List (String, NativeUnitCache) -> NativePrepared -> Bool -> NativeBuildResult
+finishNativeProgram ln cacheSalt cachedUnits p debug =
+  let
+    finalDefs = p.npreDefs
+    order = p.npreOrder
+    pools = order.nosPools
+    fpools = order.nosFpools
+    allocs = p.npreAllocs
+    mainName = p.npreMainName
+    entryRunM = p.npreEntryRun
+    handlers = p.npreHandlers
+    show = p.npreShow
+    tyDecls = p.npreTyDecls
+    listFam = p.npreListFam
+    recNamesAll = p.npreRecNames
+    pfacts = p.nprePfacts
+    auditLines = order.nosAuditLines
+  in NativeBuildOutcome (
+      let
+        defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) (HashMap.fromList [])
+        famDigest = famsDigestOf tyDecls
+        depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
+        unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) tyDecls debug famDigest defDigestTbl depBudget
+      in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
+        NFail err => NativeRejected (nativeAuditEnrichLines err auditLines)
+        NOk q =>
+          let
+            (progFuncs, statics0, cachedTexts, cachedRefs, cachedRuntimeLines, unitWrites) = q
+            statics = dedupeClosures statics0
+            bridgeFuncs = nativeBridgeFuncs listFam tyDecls
+            outcomeFuncs = nativeIoOutcomeFuncs ln tyDecls
+            rawFuncs = dedupeFuncs $ append outcomeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
+            -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
+            printerSeeds =
+              case show of
+                EntryShowBool => ["rt_print_bool"]
+                EntryShowStr => ["rt_show_str", "rt_print_str"]
+                EntryShowFloat => ["rt_print_str"]
+                EntryShowMain => ["rt_print_str"]
+                EntryShowNone => []
+                EntryShowInt => ["rt_print_int"]
+                EntryShowNat => ["rt_print_int"]
+            renderSeeds = append (append (map nativeFuncLabelOf progFuncs) cachedRefs) printerSeeds
+            initRes =
+              PassTable.passSpan PassTable.nativeInit (
+                  \_ =>
+                    let
+                      f0 = funcFactsOf rawFuncs
+                    in (f0, initNeedsWith f0 (reachFuncLabelsWith f0 renderSeeds))
+                )
+            rawFacts = firstOf initRes
+            needs = secondOf initRes
+            baseFuncs = if needs.inStack then rawFuncs else map stripFuncChecks rawFuncs
+            facts = if needs.inStack then rawFacts else funcFactsOf baseFuncs
+            start = startFunc ln show mainName entryRunM handlers order.nosCafOrder needs
+            -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
+            -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
+            liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start
+            keptFuncs =
+              let
+                liveSet = HashMap.ofNames liveFinal
+              in filter (\f => HashMap.member (nativeFuncLabelOf f) liveSet) baseFuncs
+            moduleLits = map (\p => (split "." (firstOf p), poolItems (secondOf p))) pools
+            moduleFloats = map (\p => (split "." (firstOf p), floatPoolItems (secondOf p))) fpools
+            -- 需求集合与保留集合只差 `start` 的引用（init_*）；入口 init 自己
+            -- 碰 scratch 时这里会先炸，不会漏映射后带病出产物。
+            drift = funcsScratchAccess keptFuncs /= needs.inScratch
+            -- 观测的 bss / 只读片段只在程序真的引用 obs 原语时进产物：
+            -- 不分配、不观测的程序不引入观测运行时。
+            usesObs = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "obs_level"]
+            obsBssAll = if usesObs then obsBss else []
+            obsRodataAll = if usesObs then obsRodata else []
+            -- 文本日志同理：只有真的用到 log 原语时才带行缓冲与常量。
+            usesLog = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "log_on", nativeRtLabel "log_emit"]
+            logBssAll = if usesLog then logBss else []
+            logRodataAll = if usesLog then logRodata else []
+          in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else verifyOutcome (NativeProgram (append nativeRodata $ append logRodataAll obsRodataAll) (append nativeBss $ append logBssAll $ append obsBssAll $ order.nosCafBss) statics (append keptFuncs [start]) moduleLits moduleFloats cachedTexts cachedRefs cachedRuntimeLines unitWrites)
+    )
