@@ -1276,7 +1276,8 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
               _ => if isHoleName (name) then tcErr0 (nodeRefSpan sp) HoleNoExpectedType else inferVarRef globals ctx ec (name) (nodeRefSpan sp)
       EInt n sp => OkC (TInt n, VNeutral (NGlobal (intTypeName (ecLangOf ec)) []), ec)
       EStr s sp => OkC (TStr s, VNeutral (NGlobal (strTypeName (ecLangOf ec)) []), ec)
-      EFloat raw sp => OkC (TFloat raw, VNeutral (NGlobal (floatTypeName (ecLangOf ec)) []), ec)
+      EFloat raw sp =>
+        Compiler.Common.Check.bind (floatLitResult (nodeRefSpan sp) raw) (\t => OkC (t, VNeutral (NGlobal (floatTypeName (ecLangOf ec)) []), ec))
       EArrow@{ name, implicit, qty, row, dom, cod, ref = sp } => inferArrowExprFuel (fuel - 1) globals ctx ec name implicit qty row dom cod (nodeRefSpan sp)
       EApp (EVar n fsp) [v, t] sp =>
         case classify (n) of
@@ -3110,7 +3111,7 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
         case forceVal ec expected of
           VNeutral (NGlobal g []) =>
             if g == floatTypeName (ecLangOf ec) then
-              OkC (TFloat raw, ec)
+              Compiler.Common.Check.bind (floatLitResult (nodeRefSpan sp) raw) (\t => OkC (t, ec))
             else
               case literalClassLower globals ctx ec (fromFloatTypeName (ecLangOf ec)) (fromFloatMethodName (ecLangOf ec)) expr expected (nodeRefSpan sp) of
                 Just (lower, ec1) => checkEFuel (fuel - 1) globals ctx ec1 lower expected

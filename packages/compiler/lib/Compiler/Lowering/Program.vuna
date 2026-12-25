@@ -91,7 +91,7 @@ lowerTermFuel fuel env st binders t =
       TInt n => OkC (IrInt n, st)
       TNat n => OkC (IrInt n, st)
       TStr s => OkC (IrStr s, st)
-      TFloat raw => OkC (IrFloatLit raw, st)
+      TFloat bits => OkC (IrFloatLit bits, st)
       TBool b => OkC (IrBool b, st)
       TIf c th el =>
         Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders c) (

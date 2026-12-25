@@ -14,6 +14,10 @@ vuna 是单一依赖类型路径（DT）的编译器与工具链。检查、精�
  → Native.Module（IR → 汇编 → cc）
 ```
 
+`Float` 字面量在 `Expr`/诊断保留源码文本；`Elab` 用单一精确解析转成 IEEE-754
+binary64 bits，Core/IR 只携带该规范 bits，native 以 `.quad` 常量落盘，不再由汇编器解析
+十进制文本。
+
 唯一装配：`elab` / `build` 与语言夹具共用这条链；`elab` 只跑精化与代码生成检查并写接口
 缓存，`build` 复用同一套精化结果再做 lower / codegen；`build --emit-only` 只产后端文件集。
 `elab` 以文件为选择单位：`<file>` 查该文件，目录递归扫描全部 `.vuna`，每个文件按位置选择

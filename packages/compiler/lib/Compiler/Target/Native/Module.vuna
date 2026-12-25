@@ -39,7 +39,6 @@ import Compiler.Ir.Synthetic as Synthetic
 import Compiler.Ir.Simplify as Simplify
 import Compiler.Ir.FamilyShape as Layout
 import Compiler.Ir.Alias as Alias
-import Compiler.Ir.FloatLiteral
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Audit
 import Compiler.Target.Native.Devirt as Devirt
@@ -169,8 +168,8 @@ record DefGen where
 record FGen where
   fgDefs : List IrDef
   fgPool : List (String, String)
-  -- | 本模块的浮点字面量池（原文 → `.Lflt_<n>`）；与 `fgPool` 同一切分口径。
-  fgFloats : List (String, String)
+  -- | 本模块的浮点字面量池（binary64 bits → `.Lflt_<n>`）；与 `fgPool` 同一切分口径。
+  fgFloats : List (Int, String)
   fgSlots : List (IrBinder, Slot)
   -- | 本函数的栈帧：槽数、槽类、来参区间、保存寄存器与 xmm 常驻槽。发射只往这个
   --   值里追加，封帧之后后段 pass、栈图与 `nfFrame` 都从这里读。
@@ -606,8 +605,36 @@ hasCaseList : Int -> List Ir -> Bool
 hasCaseList _ [] = False
 hasCaseList fuel (x :: rest) = if hasCaseGo (fuel - 1) x then True else hasCaseList (fuel - 1) rest
 
-moduleFloatPools : List IrDef -> List (String, List (String, String))
-moduleFloatPools defs = modulePoolsOf irFloatLitsOfDef nativeFloatLitLabel defs
+moduleFloatPools : List IrDef -> List (String, List (Int, String))
+moduleFloatPools defs = foldl addDefToFloatPools [] defs
+
+addDefToFloatPools : List (String, List (Int, String)) -> IrDef -> List (String, List (Int, String))
+addDefToFloatPools pools d =
+  let
+    k = moduleKeyOf (irDefName d)
+    pool = foldl (\p0, bits => addFloatLit p0 nativeFloatLitLabel bits) (moduleFloatPoolOf k pools) (irFloatLitsOfDef d)
+  in putFloatPool k pool pools
+
+putFloatPool : String -> List (Int, String) -> List (String, List (Int, String)) -> List (String, List (Int, String))
+putFloatPool key pool [] = [(key, pool)]
+putFloatPool key pool (p :: rest) =
+  if firstOf p == key then (key, pool) :: rest else p :: putFloatPool key pool rest
+
+moduleFloatPoolOf : String -> List (String, List (Int, String)) -> List (Int, String)
+moduleFloatPoolOf _ [] = []
+moduleFloatPoolOf key (p :: rest) = if firstOf p == key then secondOf p else moduleFloatPoolOf key rest
+
+memFloatKey : Int -> List (Int, String) -> Bool
+memFloatKey _ [] = False
+memFloatKey bits (p :: rest) = if firstOf p == bits then True else memFloatKey bits rest
+
+addFloatLit : List (Int, String) -> (Int -> String) -> Int -> List (Int, String)
+addFloatLit pool labelOf bits =
+  if memFloatKey bits pool then pool else append pool [(bits, labelOf (length pool))]
+
+floatPoolLabelOf : Int -> List (Int, String) -> Maybe String
+floatPoolLabelOf _ [] = Nothing
+floatPoolLabelOf bits (p :: rest) = if firstOf p == bits then Just (secondOf p) else floatPoolLabelOf bits rest
 
 modulePoolsOf : (IrDef -> List String) -> (Int -> String) -> List IrDef -> List (String, List (String, String))
 modulePoolsOf litsOf labelOf defs = foldl (addDefToPools litsOf labelOf) [] defs
@@ -636,10 +663,10 @@ poolItems : List (String, String) -> List NativeStrLit
 poolItems [] = []
 poolItems ((text, label) :: rest) = NativeStrLit label text :: poolItems rest
 
-floatPoolItems : List (String, String) -> List NativeFloatLit
+floatPoolItems : List (Int, String) -> List NativeFloatLit
 floatPoolItems [] = []
-floatPoolItems ((raw, label) :: rest) =
-  NativeFloatLit label (irFloatLitText raw) :: floatPoolItems rest
+floatPoolItems ((bits, label) :: rest) =
+  NativeFloatLit label bits :: floatPoolItems rest
 
 -- ---------------------------------------------------------------
 -- 参数
@@ -1656,7 +1683,7 @@ floatTree st (x :: rest) ir =
               (x, [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot))), (IOp (IXmmLoad x (OpMem (PtrRef PRax 0))))], rest)
         Nothing => Nothing
     IrFloatLit raw =>
-      case poolLabelOf raw st.fgFloats of
+      case floatPoolLabelOf raw st.fgFloats of
         Just label => Just (x, [(IOp (IXmmLoad x (OpRip label)))], rest)
         Nothing => Nothing
     IrRtApp sym args =>
@@ -1703,7 +1730,7 @@ floatTreeBin _ _ _ _ = Nothing
 -- | 浮点字面量在这次生成里的 `.rodata` 标签。
 floatLitLabel : FGen -> Ir -> Maybe String
 floatLitLabel st (IrCast _ _ inner) = floatLitLabel st inner
-floatLitLabel st (IrFloatLit raw) = poolLabelOf raw st.fgFloats
+floatLitLabel st (IrFloatLit raw) = floatPoolLabelOf raw st.fgFloats
 floatLitLabel _ _ = Nothing
 
 floatTreeApp : FGen -> List Int -> Ir -> Ir -> Maybe (Int, List Instr, List Int)
@@ -2514,19 +2541,18 @@ floatRenderName ln = langItemValue ln LiFloatRenderName
 -- ---------------------------------------------------------------
 -- 浮点字面量
 -- ---------------------------------------------------------------
--- 字面量原文是数字、一个小数点与可选的前导 `-`。它不是运行期算出来的：`.rodata` 里
--- 每个模块一份 `.double <文本>` 常量池（`Ir.FloatLit` 负责超范围时的 `inf` 改写），
--- 使用点只发一条 `lea`。十进制 → double 的舍入由汇编器按 IEEE 完成，与宿主的
--- 十进制解析同一结果，`-0.0` 也直接得到负零。
+-- 字面量已是规范 binary64 bits；`.rodata` 里每个模块一份 `.quad 0x<bits>` 常量池，
+-- 使用点只发一条 `lea`，不再让汇编器解析十进制文本。`-0.0` / 次正规数 / NaN 的
+-- bit 模式原样落盘。
 --
 -- 值的形状与堆上装箱的 Float 叶子（`[f64]`）一致：都是指向 8 字节 double 的指针，
 -- 所以消费方（`float_add` / `show` / 亲自 `movsd` 的内联序列）不需要区分来源；
 -- `.rodata` 不在堆段内，GC 的候选指针判据天然忽略它。
-genFloatLit : FGen -> String -> NRes (List Instr, FGen)
-genFloatLit st raw =
-  case poolLabelOf raw st.fgFloats of
+genFloatLit : FGen -> Int -> NRes (List Instr, FGen)
+genFloatLit st bits =
+  case floatPoolLabelOf bits st.fgFloats of
     Just label => NOk ([(IOp (ILea Rax label))], st)
-    Nothing => internal "float literal missing from native pool: ${raw}"
+    Nothing => internal "float literal missing from native pool: ${strFromInt bits}"
 
 -- ---------------------------------------------------------------
 -- ---------------------------------------------------------------
@@ -2625,8 +2651,8 @@ floatAtomToXmm st x (IrVar b) =
       else
         Just [(IOp (IMov (OpReg Rax) (OpMem $ slotMem slot))), (IOp (IXmmLoad x (OpMem (PtrRef PRax 0))))]
     Nothing => Nothing
-floatAtomToXmm st x (IrFloatLit raw) =
-  case poolLabelOf raw st.fgFloats of
+floatAtomToXmm st x (IrFloatLit bits) =
+  case floatPoolLabelOf bits st.fgFloats of
     Just label => Just [(IOp (IXmmLoad x (OpRip label)))]
     Nothing => Nothing
 floatAtomToXmm _ _ _ = Nothing
@@ -2657,8 +2683,8 @@ floatAtomToPtr st r (IrVar b) =
     case lookupBinder b st.fgSlots of
       Just slot => Just [(IOp (IMov (OpReg r) (OpMem $ slotMem slot)))]
       Nothing => Nothing
-floatAtomToPtr st r (IrFloatLit raw) =
-  case poolLabelOf raw st.fgFloats of
+floatAtomToPtr st r (IrFloatLit bits) =
+  case floatPoolLabelOf bits st.fgFloats of
     Just label => Just [(IOp (ILea r label))]
     Nothing => Nothing
 floatAtomToPtr _ _ _ = Nothing
@@ -2762,17 +2788,11 @@ maskInstrs st x op a b =
             Just loadB => Just $ append loadA $ append loadB [(IOp (IXmmCmpMask op x 5))]
             Nothing => Nothing
 
--- | 浮点字面量数值上是 `+0.0`（`0` / `0.0` / `00.000`）。`-0.0` 不算：掩码写法只能产出
---   `+0.0`，两者按位不同。
+-- | 浮点字面量按位就是 `+0.0`。`-0.0` 不算：掩码写法只能产出 `+0.0`，两者按位不同。
 floatLitIsPlusZero : Ir -> Bool
 floatLitIsPlusZero (IrCast _ _ inner) = floatLitIsPlusZero inner
-floatLitIsPlusZero (IrFloatLit raw) =
-  if irFloatLitNegative raw then False else onlyZeroDigits (strUnpack raw)
+floatLitIsPlusZero (IrFloatLit bits) = bits == 0
 floatLitIsPlusZero _ = False
-
-onlyZeroDigits : List Int -> Bool
-onlyZeroDigits [] = True
-onlyZeroDigits (c :: rest) = if c == 48 || c == 46 then onlyZeroDigits rest else False
 
 -- | 表达式里是否出现某个顶层定义名（含嵌套子项）。
 irMentionsGlobal : String -> Ir -> Bool
@@ -3589,7 +3609,7 @@ genExprCore fuel st isTail ir =
                 Nothing => if isTail && not (heapActive st) then NOk (tailCallSlotsInstrs label [], st) else NOk ([ICall label], st)
             else
               genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity label
-      IrFloatLit raw => genFloatLit st raw
+      IrFloatLit bits => genFloatLit st bits
       IrTail inner => genExprAt (fuel - 1) st True inner
 
 -- `@ir@at [文件, 行, 列, 表达式]`：求值等于内层表达式，同时把当前位置写进
@@ -4947,7 +4967,7 @@ genLoopBody fuel st inner name loopLabel =
 
 -- | 生成一个定义体的普通/堆变体；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是
 --   文件局部符号，计数按模块保存；重编号不会跨模块扩散）。
-genDefFuncVariant : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
+genDefFuncVariant : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
 genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM forceNative nameSuffix (IrDef@{ name, arity, body = bodyDef, span, .. }) =
   let
     body = bodyDef.defExpr
@@ -4956,7 +4976,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
     room = nativeTailRoomBytes (nativeStackArgCount arity nativeMaxArgs)
     modPath = modulePathOf name
     pool = modulePoolOf (moduleKeyOf name) pools
-    fpool = modulePoolOf (moduleKeyOf name) floats
+    fpool = moduleFloatPoolOf (moduleKeyOf name) floats
     defLocLabel =
       case span of
         Nothing => ""
@@ -5162,7 +5182,7 @@ dualHeapDef fams d =
     Just b =>
       arity > 0 && not (heapDefBadFloat fams d) && not (nativeTmcCandidate name arity b) && nativeHeapCandidate name arity False b
 
-genDefFunc : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genDefFunc : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genDefFunc defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
   genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM False "" d
 
@@ -5176,7 +5196,7 @@ nativeFuncsInsnCount (f :: rest) = listLengthI f.nfBody + nativeFuncsInsnCount r
 heapDualNativeInsnLimit : Int
 heapDualNativeInsnLimit = 200
 
-genDualDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genDualDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
   let
     name = irDefName d
@@ -5212,7 +5232,7 @@ genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
                       (append heapDg.dgStatics nativeDg.dgStatics)
                       heapDg.dgSlots)
 
-genChosenDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
+genChosenDef : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> IrDef -> NRes DefGen
 genChosenDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d =
   if dualHeapDef fams d then
     genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM d
@@ -5253,7 +5273,7 @@ splitGroupDefsGo names (d :: ds) facts chosen restD restF =
   else
     splitGroupDefsGo names ds restFacts chosen (d :: restD) (curF :: restF)
 
-probeGroupMaxSlots : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> Int -> NRes Int
+probeGroupMaxSlots : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> Int -> NRes Int
 probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams debug probePlan chosen acc =
   case chosen of
     [] => NOk acc
@@ -5265,7 +5285,7 @@ probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams debug pro
             nextAcc = if dg.dgSlots > acc then dg.dgSlots else acc
           in probeGroupMaxSlots defTbl defIdx recSet all pools floats allocSet fams debug probePlan rest nextAcc
 
-genGroupFinal : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> List (String, Int) -> List NativeFunc -> List NativeClosure -> NRes (List NativeFunc, List (String, Int), List NativeClosure)
+genGroupFinal : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> Bool -> HeapGroupPlan -> List (IrDef, List (Int, Int, Int)) -> List (String, Int) -> List NativeFunc -> List NativeClosure -> NRes (List NativeFunc, List (String, Int), List NativeClosure)
 genGroupFinal _defTbl _defIdx _recSet _all _pools _floats _allocSet _fams _debug _plan [] labels funcs statAcc =
   NOk (funcs, labels, statAcc)
 genGroupFinal defTbl defIdx recSet all pools floats allocSet fams debug plan ((d, f) :: rest) labels funcs statAcc =
@@ -5291,15 +5311,15 @@ genGroupFinal defTbl defIdx recSet all pools floats allocSet fams debug plan ((d
         (append funcs dg.dgFuncs)
         (append dg.dgStatics statAcc)
 
-genDefs : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefs : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefs defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug defs acc statAcc =
   genDefsGo defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug (heapGroupPlansOf defTbl fams defs) defs acc statAcc
 
-genDefsGo : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefsGo : HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefsGo defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug plans defs acc statAcc =
   genDefsGoFuel (listLengthI defs + 1) defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug plans defs acc statAcc
 
-genDefsGoFuel : Int -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
+genDefsGoFuel : Int -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List IrDef -> List (String, List (String, String)) -> List (String, List (Int, String)) -> HashMap String Bool -> List IrTyDecl -> List (String, Int) -> List (List (Int, Int, Int)) -> Bool -> List HeapGroupPlan -> List IrDef -> List (List NativeFunc) -> List NativeClosure -> NRes (List NativeFunc, Int, List NativeClosure)
 genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams labels pfacts debug plans defs acc statAcc =
   if fuel <= 0 then
     NOk (concatMap (\x => x) (reverse acc), 0, statAcc)
@@ -5396,7 +5416,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams labels pf
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 6"
+    keyVersion = "native-unit-codegen 7"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugDefTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -5482,7 +5502,7 @@ record UnitGenCtx where
   ugRecSet : HashMap String Bool
   ugAll : List IrDef
   ugPools : List (String, List (String, String))
-  ugFloats : List (String, List (String, String))
+  ugFloats : List (String, List (Int, String))
   ugAllocSet : HashMap String Bool
   ugFams : List IrTyDecl
   -- | 调试构建：发射 `ILoc` 位置标记。

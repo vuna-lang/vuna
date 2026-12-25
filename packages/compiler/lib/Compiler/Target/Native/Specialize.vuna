@@ -98,7 +98,7 @@ irKeyBody (IrCast from to inner) = "C" ++ tyKey from ++ tyKey to ++ irKey inner
 irKeyBody (IrInt n) = "i" ++ wrapKey (strFromInt n)
 irKeyBody (IrStr s) = "s" ++ wrapKey s
 irKeyBody (IrBool b) = if b then "B1" else "B0"
-irKeyBody (IrFloatLit s) = "f" ++ wrapKey s
+irKeyBody (IrFloatLit bits) = "f" ++ wrapKey (strFromInt bits)
 irKeyBody (IrLet bs scrut body) = "l" ++ bindersKey bs ++ irKey scrut ++ irKey body
 irKeyBody (IrLam bs spec body) =
   "L" ++ bindersKey bs ++ lamRoleKey spec.irLamRole ++ tyKey spec.irLamResultTy ++ irKey body

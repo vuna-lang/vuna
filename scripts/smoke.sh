@@ -45,6 +45,7 @@ check smoke/console "$(printf 'hello\n6')"
 check smoke/effect "mock out:hello;value 14"
 check smoke/struct "7 10 10"
 check smoke/record "1 20 3 312"
+check smoke/float "$(printf 'True\nFalse\nTrue\nTrue\nTrue\n0.1')"
 
 # 临时包内生成最小按名构造冒烟：字段顺序任意、模式省略 / 仅 tag、按书写顺序求值，
 # 并覆盖 4 字段构造子的命名字段阈值与同名简写。

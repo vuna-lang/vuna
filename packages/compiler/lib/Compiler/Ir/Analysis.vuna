@@ -450,10 +450,10 @@ irStringsOfAltMaybe : Maybe IrAlt -> List String
 irStringsOfAltMaybe Nothing = []
 irStringsOfAltMaybe (Just alt) = irStringsOfAlt alt
 
--- | 一个 IR 项里的全部浮点字面量原文（含 `IrConcatMany` 的叶子），按出现顺序。
+-- | 一个 IR 项里的全部浮点字面量 bits（含 `IrConcatMany` 的叶子），按出现顺序。
 -- native 的浮点常量池吃这一份。
-export irFloatLitsOf : Ir -> List String
-irFloatLitsOf (IrFloatLit raw) = [raw]
+export irFloatLitsOf : Ir -> List Int
+irFloatLitsOf (IrFloatLit bits) = [bits]
 irFloatLitsOf (IrCtor@{ args, .. }) = concatMap irFloatLitsOf args
 irFloatLitsOf (IrProj@{ base, .. }) = irFloatLitsOf base
 irFloatLitsOf (IrRecUpd@{ base, fields, .. }) =
@@ -478,13 +478,13 @@ irFloatLitsOf (IrInt _) = []
 irFloatLitsOf (IrStr _) = []
 irFloatLitsOf (IrBool _) = []
 
-floatsOfField : (String, Ir) -> List String
+floatsOfField : (String, Ir) -> List Int
 floatsOfField p = irFloatLitsOf (secondOf p)
 
-floatsOfAlt : IrAlt -> List String
+floatsOfAlt : IrAlt -> List Int
 floatsOfAlt alt = irFloatLitsOf (irAltBodyOf alt)
 
-floatsOfAltMaybe : Maybe IrAlt -> List String
+floatsOfAltMaybe : Maybe IrAlt -> List Int
 floatsOfAltMaybe Nothing = []
 floatsOfAltMaybe (Just alt) = floatsOfAlt alt
 
@@ -579,8 +579,8 @@ irStringsOfDef d =
     Nothing => []
     Just body => irStringsOf body
 
--- | 一个定义体里的全部浮点字面量原文，按出现顺序。
-export irFloatLitsOfDef : IrDef -> List String
+-- | 一个定义体里的全部浮点字面量 bits，按出现顺序。
+export irFloatLitsOfDef : IrDef -> List Int
 irFloatLitsOfDef d =
   case irDefBody d of
     Nothing => []

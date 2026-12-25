@@ -276,8 +276,8 @@ export data Ir(..) : Type where
   IrStr : String -> Ir
   -- | 布尔字面量。
   IrBool : Bool -> Ir
-  -- | 浮点字面量（原始文本，与源码一致）。
-  IrFloatLit : String -> Ir
+  -- | Float 字面量：规范 binary64 bit 模式（与 Core.TFloat 同一表示）。
+  IrFloatLit : Int -> Ir
   -- | `let` 绑定（unboxed case 降级用）。binder 表是**完整 telescope**（含擦除占位），
   -- 因此体的 de Bruijn 下标不变；只有非擦除 binder 进渲染的 pattern。
   IrLet : List IrBinder -> Ir -> Ir -> Ir

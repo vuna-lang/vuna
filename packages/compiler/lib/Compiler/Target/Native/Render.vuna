@@ -12,6 +12,7 @@
 import Base
 import Base.Container.HashMap as HashMap
 import Base.Data.List as List
+import Compiler.Common.FloatBits
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model
 
@@ -205,9 +206,10 @@ renderStrLit l =
     indent ".ascii \"${asmString l.nsText}\""
   ]
 
--- | 浮点字面量：`.align 8` + `.double <文本>`（8 字节只读数据；运行时值是指向它的指针）。
+-- | 浮点字面量：`.align 8` + `.quad 0x<bits>`（8 字节只读数据；运行时值是指向它的指针）。
+-- 直接落 bit 模式，不让汇编器再解析十进制文本。
 renderFloatLit : NativeFloatLit -> List String
-renderFloatLit f = [".align 8", "${f.nflLabel}:", indent ".double ${f.nflText}"]
+renderFloatLit f = [".align 8", "${f.nflLabel}:", indent ".quad 0x${hexBits f.nflBits}"]
 
 renderBss : NativeBss -> List String
 renderBss b =

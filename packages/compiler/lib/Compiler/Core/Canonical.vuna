@@ -166,7 +166,7 @@ encTerm (TInt n) acc = encTagAt termTags TagInt (encInt n acc)
 encTerm (TStr s) acc = encTagAt termTags TagStr (encStr s acc)
 encTerm (TBool b) acc = encTagAt termTags TagBool (encBool b acc)
 encTerm (TIf c t e) acc = encTagAt termTags TagIf $ encTerm c $ encTerm t $ encTerm e acc
-encTerm (TFloat f) acc = encTagAt termTags TagFloat (encStr f acc)
+encTerm (TFloat bits) acc = encTagAt termTags TagFloat (encInt bits acc)
 encTerm (TNat n) acc = encTagAt termTags TagNat (encInt n acc)
 encTerm (TProjAt base offset fieldTy) acc = encTagAt termTags TagProjAt $ encTerm base $ encTerm offset $ encTerm fieldTy acc
 
@@ -428,9 +428,9 @@ decTermTag TagIf fuel b1 =
             Nothing => Nothing
             Just (e, b4) => Just (TIf c t e, b4)
 decTermTag TagFloat fuel b1 =
-  case decStr (fuel - 1) b1 of
+  case decInt (fuel - 1) b1 of
     Nothing => Nothing
-    Just (f, b2) => Just (TFloat f, b2)
+    Just (bits, b2) => Just (TFloat bits, b2)
 decTermTag TagNat fuel b1 =
   case decInt (fuel - 1) b1 of
     Nothing => Nothing
