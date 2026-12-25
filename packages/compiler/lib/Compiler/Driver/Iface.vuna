@@ -41,10 +41,8 @@ import Compiler.Core.Conv
 import Compiler.Frontend.Ast
 import Compiler.Elab.Types
 import Compiler.Common.LangItem
-import Compiler.Elab.BuiltinEnv
 import Compiler.Driver.Cache
 import Compiler.Driver.Owner
-import Compiler.Common.Intrinsics
 import Compiler.Common.Loc
 import Compiler.Loader.Modules
 import Compiler.Loader.Load
@@ -439,7 +437,8 @@ moduleHashes name pkg imports implicitImports fixities macros familyDecls export
 
 
 -- ---------------------------------------------------------------
--- 归属索引（与 codegen 同一规则）：decl/data 表命中优先，带点名字回落模块前缀。
+-- 归属索引（与 codegen 同一规则）：闭合归属先看生产方登记的编译器内建 / 入口合成，
+-- 再看声明归属表（decl/data 表命中，带点名字回落模块前缀）。
 -- 用 HashMap 而不是线性 lookupPair：一个包有上千个 global、几十个模块，线性扫描会让
 -- 写接口的代价变成 O(#模块 × #声明 × #归属项)。
 -- ---------------------------------------------------------------
@@ -448,6 +447,9 @@ record OwnerIndex where
   oiData : HashMap String String
   oiCtor : HashMap String String
   oiKnown : List String
+  -- | 生产方在 `DtProgram.dtProgArtifactOwners` 中登记的归属：共享内建 globals 与
+  -- 入口收尾合成定义。没有源码声明，不能从 decl 表推导，也不再用手写名字名单猜测。
+  oiInjected : HashMap String ArtifactOwner
 
 tblOwner : HashMap String String -> String -> Maybe String
 tblOwner t name = HashMap.lookup name t
@@ -482,32 +484,39 @@ ctorOwnerOf oi name =
     Just fam => dataOwnerOf oi fam
     Nothing => Nothing
 
--- iface 覆盖性/归属检查用的内建名单：用户可见内建 + 编译器 tracing 隐藏原语
--- （`@vuna@…` 是内建共享项，不归属任何模块）。
-stateBuiltinNames : LangNames -> List String
-stateBuiltinNames ln = append (builtinNames ln) internalIntrinsicNames
+-- | 产物归属（闭合变体）：生产方登记的内建 / 入口合成优先，其次声明归属表。
+-- `Nothing` = 无法归属（覆盖性检查报 `unowned`，是真的查不出的编译器缺陷）。
+export artifactOwnerOf : OwnerIndex -> String -> Maybe ArtifactOwner
+artifactOwnerOf oi name =
+  case HashMap.lookup name oi.oiInjected of
+    Just o => Just o
+    Nothing =>
+      case defOwnerOf oi name of
+        Just o => Just (OwnerModule o)
+        Nothing =>
+          case dataOwnerOf oi name of
+            Just o => Just (OwnerModule o)
+            Nothing =>
+              case ctorOwnerOf oi name of
+                Just o => Just (OwnerModule o)
+                Nothing => Nothing
 
--- global 的归属：内建名字（primitive/原语）是共享项，不进任何模块；
--- 其余按 def / data / 构造子 → 模块前缀。
-globalOwnerOf : LangNames -> OwnerIndex -> String -> Maybe String
-globalOwnerOf ln oi name =
-  if memName name (stateBuiltinNames ln) then
-    Nothing
-  else
-    case defOwnerOf oi name of
-      Just o => Just o
-      Nothing =>
-        case dataOwnerOf oi name of
-          Just o => Just o
-          Nothing => ctorOwnerOf oi name
+-- | 只有 `OwnerModule` 产物进入模块 iface 分桶；内建与入口合成定义不归属任何模块，
+-- 由各自的显式规则处理。
+moduleOwnerOf : OwnerIndex -> String -> Maybe String
+moduleOwnerOf oi name =
+  case artifactOwnerOf oi name of
+    Just (OwnerModule o) => Just o
+    _ => Nothing
 
-ownerIndexOf : SplitMeta -> List DtData -> OwnerIndex
-ownerIndexOf meta datas =
+ownerIndexOf : SplitMeta -> DtProgram -> OwnerIndex
+ownerIndexOf meta prog =
   OwnerIndex
     (HashMap.fromList meta.smDefOwners)
     (HashMap.fromList meta.smDataOwners)
-    (HashMap.fromList (ctorFamilyPairs datas))
+    (HashMap.fromList (ctorFamilyPairs (dtProgDatas prog)))
     meta.smKnownModules
+    (HashMap.fromList (dtProgArtifactOwners prog))
 
 -- 按 owner **一次分桶**。让每个模块对整包 datas/defs/globals/insts/classes
 -- 各做一遍 `filter` 是 O(#模块 × #程序项)；这里整包扫一遍建五张
@@ -548,11 +557,11 @@ progPartsOf : OwnerIndex -> DtProgram -> ProgParts
 progPartsOf oi prog =
   ProgParts
     (HashMap.fromList (dtProgSols prog))
-    (partitionByOwner (\d => dataOwnerOf oi (dtDataName d)) (dtProgDatas prog))
-    (partitionByOwner (\d => defOwnerOf oi (dtDefName d)) (dtProgDefs prog))
-    (partitionByOwner (\p => globalOwnerOf (dtProgLang prog) oi (firstOf p)) (dtProgGlobals prog))
-    (partitionByOwner (\i => defOwnerOf oi (dtInstSym i)) (dtProgInsts prog))
-    (partitionByOwner (\c => defOwnerOf oi (dtClassName c)) (dtProgClasses prog))
+    (partitionByOwner (\d => moduleOwnerOf oi (dtDataName d)) (dtProgDatas prog))
+    (partitionByOwner (\d => moduleOwnerOf oi (dtDefName d)) (dtProgDefs prog))
+    (partitionByOwner (\p => moduleOwnerOf oi (firstOf p)) (dtProgGlobals prog))
+    (partitionByOwner (\i => moduleOwnerOf oi (dtInstSym i)) (dtProgInsts prog))
+    (partitionByOwner (\c => moduleOwnerOf oi (dtClassName c)) (dtProgClasses prog))
 
 -- | 单模块的语义段哈希（datas / defs / globals / insts / classes）。
 -- 只服务模块级精化的对拍：同一模块「全量精化」与「只带导入接口精化」的产出必须一致。
@@ -563,7 +572,7 @@ export moduleViewHashes : List ElabUnit -> List ElabUnit -> List Module -> DtPro
 moduleViewHashes builtins clean modules prog name =
   let
     declModules = map (unitOwnersOfModuleWith builtins clean) modules
-    oi = ownerIndexOf (splitMetaOf declModules []) (dtProgDatas prog)
+    oi = ownerIndexOf (splitMetaOf declModules []) prog
     parts = progPartsOf oi prog
     ds = bucketOf name parts.ppDatas
     defs0 = bucketOf name parts.ppDefs
@@ -581,7 +590,7 @@ export moduleDefParts : List ElabUnit -> List ElabUnit -> List Module -> DtProgr
 moduleDefParts builtins clean modules prog name =
   let
     declModules = map (unitOwnersOfModuleWith builtins clean) modules
-    oi = ownerIndexOf (splitMetaOf declModules []) (dtProgDatas prog)
+    oi = ownerIndexOf (splitMetaOf declModules []) prog
     defs0 = bucketOf name (progPartsOf oi prog).ppDefs
     defs = (freezeCachedProgram name (CachedProgram [] defs0 [] [] [] [])).cachedDefs
   in if memName name (map moduleNameOf modules) then Just (map partOfDef defs) else Nothing
@@ -608,7 +617,7 @@ cpOfModule rigs parts prog mod opaqueNames =
     globals = bucketOf mod parts.ppGlobals
     insts = bucketOf mod parts.ppInsts
     classes = bucketOf mod parts.ppClasses
-    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] [] Nothing (dtProgLang prog)
+    slice = DtProgram datas defs [] (dtProgSols prog) globals insts classes 0 [] [] Nothing (dtProgLang prog) []
   in withCachedOpaque
     opaqueNames
     (freezeCachedProgram mod (cachedOfProgramWithRigs rigs parts.ppSols slice))
@@ -729,36 +738,28 @@ elabUnitsGo pkg parts prog sources knownDeps clean norm modules =
 -- ---------------------------------------------------------------
 -- 覆盖性检查：本包模块拥有的 def/data/inst/class/global 必须全部出现在某个模块摘要里
 -- （归属表漏项会让依赖方静默拿到不完整接口，所以写侧宁可失败，不写缓存）。
+-- 内建与入口合成产物按闭合归属显式跳过，不再按名字名单或前缀豁免。
 -- 四个成员判断用 `HashMap String Bool`：对每个 artifact 名线性扫 merged 是 O(n²)。
 -- ---------------------------------------------------------------
-ownerOfAny : OwnerIndex -> String -> Maybe String
-ownerOfAny oi name =
-  case defOwnerOf oi name of
-    Just o => Just o
-    Nothing =>
-      case dataOwnerOf oi name of
-        Just o => Just o
-        Nothing => ctorOwnerOf oi name
-
-coverageIssueOf : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> String -> String
-coverageIssueOf oi ourNames inherited merged builtins name =
-  if HashMap.member name builtins then
-    ""
-  else if HashMap.member name inherited then
+coverageIssueOf : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> String -> String
+coverageIssueOf oi ourNames inherited merged name =
+  if HashMap.member name inherited then
     ""
   else
-    case ownerOfAny oi name of
+    case artifactOwnerOf oi name of
       -- 匿名入口（没有命名入口模块）没有接口，入口声明不参与覆盖性判据；
       -- 包入口是普通模块 `Main`，它的产物必须由自己的接口覆盖。
-      Just o => if o == entryOwner && not (HashMap.member entryOwner ourNames) then "" else if HashMap.member o ourNames then if HashMap.member name merged then "" else "missing-from-iface ${name} -> ${o}" else ""
+      Just (OwnerModule o) => if o == entryOwner && not (HashMap.member entryOwner ourNames) then "" else if HashMap.member o ourNames then if HashMap.member name merged then "" else "missing-from-iface ${name} -> ${o}" else ""
+      Just OwnerCompilerBuiltin => ""
+      Just (OwnerEntrySynthetic _) => ""
       Nothing => "unowned ${name}"
 
-coverageIssueGo : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List String -> String
-coverageIssueGo oi ourNames inherited merged builtins [] = ""
-coverageIssueGo oi ourNames inherited merged builtins (name :: rest) =
+coverageIssueGo : OwnerIndex -> HashMap String Bool -> HashMap String Bool -> HashMap String Bool -> List String -> String
+coverageIssueGo oi ourNames inherited merged [] = ""
+coverageIssueGo oi ourNames inherited merged (name :: rest) =
   let
-    issue = coverageIssueOf oi ourNames inherited merged builtins name
-  in if issue == "" then coverageIssueGo oi ourNames inherited merged builtins rest else issue
+    issue = coverageIssueOf oi ourNames inherited merged name
+  in if issue == "" then coverageIssueGo oi ourNames inherited merged rest else issue
 
 isSealName : String -> Bool
 isSealName n = startsWith "vuna_seal_" n
@@ -794,8 +795,7 @@ firstCoverageIssue oi ourNames inherited ifaces prog =
     mergedTbl = HashMap.ofNames merged
     ourTbl = HashMap.ofNames ourNames
     inhTbl = HashMap.ofNames inherited
-    builtinTbl = HashMap.ofNames (stateBuiltinNames (dtProgLang prog))
-    issue = coverageIssueGo oi ourTbl inhTbl mergedTbl builtinTbl (artifactNamesOf prog)
+    issue = coverageIssueGo oi ourTbl inhTbl mergedTbl (artifactNamesOf prog)
   in if issue == "" then Nothing else Just issue
 
 -- ---------------------------------------------------------------
@@ -816,7 +816,7 @@ elabUnitOfPackage pkg sources knownDeps inherited clean builtins modules entryDe
     ourModules = moduleTopoOrder (filter (\m => modulePackageOf m == pkg) modules)
     declModules = map (unitOwnersOfModuleWith builtins clean) modules
     meta = splitMetaOf declModules entryDecls
-    oi = ownerIndexOf meta (dtProgDatas prog)
+    oi = ownerIndexOf meta prog
     parts = progPartsOf oi prog
     ourNames = map moduleNameOf ourModules
   in Compiler.Common.Check.bind
@@ -838,29 +838,28 @@ findNamedModule (m :: rest) name =
   if moduleNameOf m == name then Just m else findNamedModule rest name
 
 -- 单模块覆盖性：只要求「归属本模块的 artifact」都出现在摘要里。依赖包注入的 artifact
--- （`inherited`）与包内其它模块的 artifact 不参与（它们各自有接口，或不由本次写回负责）。
-sameOwner : String -> Maybe String -> Bool
-sameOwner mod (Just o) = o == mod
-sameOwner mod Nothing = False
-
-ownedByModule : LangNames -> OwnerIndex -> String -> String -> Bool
-ownedByModule ln oi name artifact = sameOwner name (globalOwnerOf ln oi artifact)
+-- （`inherited`）、内建 / 入口合成定义与包内其它模块的 artifact 不参与。
+ownedByModule : OwnerIndex -> String -> String -> Bool
+ownedByModule oi mod artifact =
+  case artifactOwnerOf oi artifact of
+    Just (OwnerModule o) => o == mod
+    _ => False
 
 moduleCoverageOk : OwnerIndex -> List String -> String -> DtProgram -> ElabUnit -> Bool
 moduleCoverageOk oi inherited name prog mi =
   let
     present = elabUnitNamesOf mi
-  in allOwnedPresent (dtProgLang prog) oi inherited name (artifactNamesOf prog) present
+  in allOwnedPresent oi inherited name (artifactNamesOf prog) present
 
-allOwnedPresent : LangNames -> OwnerIndex -> List String -> String -> List String -> List String -> Bool
-allOwnedPresent _ _ _ _ [] present = True
-allOwnedPresent ln oi inherited name (a :: rest) present =
+allOwnedPresent : OwnerIndex -> List String -> String -> List String -> List String -> Bool
+allOwnedPresent _ _ _ [] present = True
+allOwnedPresent oi inherited name (a :: rest) present =
   let
-    skip = memName a inherited || not (ownedByModule ln oi name a)
+    skip = memName a inherited || not (ownedByModule oi name a)
   in if skip then
-    allOwnedPresent ln oi inherited name rest present
+    allOwnedPresent oi inherited name rest present
   else
-    memName a present && allOwnedPresent ln oi inherited name rest present
+    memName a present && allOwnedPresent oi inherited name rest present
 
 export elabUnitOfModule : String -> SourceInfo -> List (String, String) -> List String -> List ElabUnit -> List ElabUnit -> List Module -> DtProgram -> (String -> String) -> String -> Check ElabUnit
 elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm name =
@@ -869,7 +868,7 @@ elabUnitOfModule pkg si knownDeps inherited clean builtins modules prog norm nam
     declModules = map (unitOwnersOfModuleWith builtins clean) modules
     -- 单模块写回只切本模块：入口模块 `Main` 也走普通模块覆盖性判据。
     meta = splitMetaOf declModules []
-    oi = ownerIndexOf meta (dtProgDatas prog)
+    oi = ownerIndexOf meta prog
     parts = progPartsOf oi prog
     _ourNames = map moduleNameOf ourModules
   in case findNamedModule ourModules name of

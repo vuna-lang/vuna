@@ -212,7 +212,7 @@ dtCheckOursParts ctx resolved deps ifaces =
           -- 与 `assembleWithIfaces` / `dtFinishPackageScoped` 同一装配口径：依赖（含内建）
           -- 的 datas / defs / globals / insts / classes 全部并入，codegen 才能消费。
           assembledGlobals = dedupGlobals $ append (concatMap cachedGlobals deps) $ dtProgGlobals prog
-          assembled = DtProgram (append (concatMap cachedDatas deps) (dtProgDatas prog)) (append (concatMap cachedDefs deps) (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) assembledGlobals (append (concatMap cachedInsts deps) (dtProgInsts prog)) (append (concatMap cachedClasses deps) (dtProgClasses prog)) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) (dtProgEntryMain prog) (dtProgLang prog)
+          assembled = DtProgram (append (concatMap cachedDatas deps) (dtProgDatas prog)) (append (concatMap cachedDefs deps) (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) assembledGlobals (append (concatMap cachedInsts deps) (dtProgInsts prog)) (append (concatMap cachedClasses deps) (dtProgClasses prog)) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) (dtProgEntryMain prog) (dtProgLang prog) (dtProgArtifactOwners prog)
           -- codegen 的 check（擦除/名字/构造子护栏）需要依赖包的 datas（构造子与标签信息）；
           -- 只生成本包 defs（依赖包 body 不重精化、不重新生成）。
           allDatas = dtProgDatas assembled
@@ -393,6 +393,7 @@ dtFinishPackageScoped loaderWarns depCps cleanCps prog parts next =
         (dtProgWarnings prog)
         (dtProgEntryMain prog)
         (dtProgLang prog)
+        (dtProgArtifactOwners prog)
     warns = append loaderWarns (dtProgWarnings prog)
     checked = CheckedPackage assembled (secondOf parts) (firstOf parts) (cachedNamesOf depCps) warns
     allDatas =

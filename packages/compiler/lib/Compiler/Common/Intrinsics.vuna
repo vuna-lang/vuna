@@ -1269,22 +1269,6 @@ obsIntrinsicNames =
     obsSpanEndIntrinsicName
   ]
 
--- | 隐藏原语与编译器注入 helper 名清单：iface 覆盖性检查把它们视作内建名字（不归属任何模块）。
--- 新增 `Elab.BuiltinEnv.compilerHelperGlobals` 或入口合成定义名时必须同步加入这里，
--- 否则 iface 覆盖性检查报 `unowned`，所有包都会跳过精化缓存写回。
-export internalIntrinsicNames : List String
-internalIntrinsicNames =
-  append (map intrinsicName internalIntrinsics)
-    [
-      entryRunName,
-      mutScopeName,
-      mutScopePureName,
-      mainShowDefName,
-      mainEntryDefName,
-      rowRestrictHiddenName,
-      rowExtendHiddenName
-    ]
-
 -- | 所有内建声明：基础表 + 浮点表 + io 效应表 + 编译器 tracing 表。
 export allIntrinsics : List Intrinsic
 allIntrinsics =
