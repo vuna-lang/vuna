@@ -154,7 +154,7 @@ manifestIdentityText toml = join "\n" $ map normalizeManifestLine $ lines toml
 normalizeManifestLine : String -> String
 normalizeManifestLine line =
   if List.length (split "../" line) > 1 then
-    case split "\"" line of
+    case (split "\"" line : List String) of
       [pre, _path, post] => "${pre}\"<dep>\"${post}"
       _ => line
   else

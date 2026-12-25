@@ -1441,7 +1441,7 @@ observeTimeout sidecar exec =
 
 -- | 内部：文本替换。
 replaceAll : String -> String -> String -> String
-replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text)
+replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text : List String)
 
 -- | 内部：读取期望涉及的文件（存在才收进产物）。
 collectArtifacts : String -> (String -> String) -> List TExpect.Expect ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} (List TObserve.Artifact)
@@ -2043,7 +2043,7 @@ forwardInnerFrom cache total seen index (line :: rest) =
 -- | 内部：一条 inner TSV 行 → 实时输出（quiet 只保留失败；json 输出 JSON 记录）。
 emitInnerLine : PkgTestCache -> Int -> Int -> String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} Unit
 emitInnerLine cache total done line =
-  case split "\t" line of
+  case (split "\t" line : List String) of
     id :: status :: rest =>
       let
         ms =
@@ -2111,7 +2111,7 @@ reportInnerLines (line :: rest) =
 
 reportInnerLine : String ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} Unit
 reportInnerLine line =
-  case split "\t" line of
+  case (split "\t" line : List String) of
     id :: status :: rest =>
       let
         detail =
@@ -2175,7 +2175,7 @@ procReq argv cwd secs outDir = TEnv.ProcRequest argv cwd secs False outDir Nothi
 
 -- | 内部：路径安全化（`/` → `_`）。
 safeName : String -> String
-safeName s = join "_" (split "/" s)
+safeName s = join "_" (split "/" s : List String)
 
 -- | 内部：case 的源文件路径。
 specPath : PkgTestSpec -> String
@@ -2200,7 +2200,7 @@ moduleNameOf : String -> String
 moduleNameOf rel =
   let
     noExt = if endsWith ".vuna" rel then substring 0 (byteLength rel - natFromInt 5) rel else rel
-    relName = join "." (split "/" noExt)
+    relName = join "." (split "/" noExt : List String)
   in "${testModulesPrefix}.${relName}"
 
 -- | 内部：module wrapper 入口源码。

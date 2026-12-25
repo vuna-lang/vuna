@@ -372,7 +372,7 @@ renderPairs pairs = join "\n" (map (\p => "${firstOf p}: ${secondOf p}") pairs)
 
 -- | 内部：文本替换。
 replaceAll : String -> String -> String -> String
-replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text)
+replaceAll needle repl text = if byteLength needle == 0 then text else join repl (split needle text : List String)
 
 -- | 内部：投影 `Pair` 的第一分量。
 firstOf : (a, b) -> a

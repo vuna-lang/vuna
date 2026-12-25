@@ -86,7 +86,7 @@ storeObjectTag d = "vuna-object 1/${storeDomainName d}"
 -- 头行字段拆分：恰好 5 段（magic/tag/codec/len/digest）。多一段 / 少一段都拒绝。
 headerFields : String -> Maybe (String, String, String, String, String)
 headerFields line =
-  case split "|" line of
+  case (split "|" line : List String) of
     [m, t, c, l, d] => Just (m, t, c, l, d)
     _ => Nothing
 

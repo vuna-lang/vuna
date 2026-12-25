@@ -120,7 +120,7 @@ sameSide _ _ = False
 -- | 内部：解析 `git diff --name-status` 的一行；rename/copy 取新路径。
 parseStatusLine : String -> Maybe (String, String)
 parseStatusLine line =
-  case split "\t" line of
+  case (split "\t" line : List String) of
     [status, path] => Just (status, path)
     [status, _old, path] => Just (status, path)
     _ => Nothing

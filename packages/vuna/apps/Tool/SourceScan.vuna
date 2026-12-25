@@ -202,14 +202,14 @@ diagPairsOfEntry fuel dir name =
 -- | 内部：`.diag.json` 里的全部 `"code":"<值>"`（按出现顺序，重复保留）。
 codesInText : String -> List String
 codesInText text =
-  case split "\"code\":\"" text of
+  case (split "\"code\":\"" text : List String) of
     [] => []
     _ :: rest => map codeValue rest
 
 -- | 内部：切出来的片段取引号之前的部分（没有闭合引号时取整段）。
 codeValue : String -> String
 codeValue part =
-  case split "\"" part of
+  case (split "\"" part : List String) of
     v :: _ => v
     [] => part
 
@@ -242,7 +242,7 @@ caseRelPath path =
   if startsWith "tests/" path then
     substring 5 (byteLength path - 5) path
   else
-    case split "/tests/" path of
+    case (split "/tests/" path : List String) of
       _before :: rest =>
         case rest of
           after :: _ => after

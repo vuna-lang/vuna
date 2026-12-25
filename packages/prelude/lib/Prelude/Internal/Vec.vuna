@@ -1,7 +1,6 @@
--- | Fin / Vec 与向量转列表。
+-- | Fin / Vec 与基础向量类型。
 import Prelude.Internal.Fixity
 import Prelude.Internal.Nat
-import Prelude.Internal.List
 
 export data Fin(..) : Nat -> Type where
   FZero : {n : Nat} -> Fin (Succ n)
@@ -16,7 +15,3 @@ export data _VecFlatMarker : Type where
 export data Vec(..) : Nat -> Type -> Type where
   Nil : {a : Type} -> Vec Zero a
   (::) : {n : Nat} -> {a : Type} -> a -> Vec n a -> Vec (Succ n) a
-
-export vecToList : {n : Nat} -> Vec n a -> List a
-vecToList Nil = Nil
-vecToList (x :: xs) = x :: vecToList xs

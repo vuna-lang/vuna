@@ -118,14 +118,14 @@ memKey x (y :: rest) = if x == y then True else memKey x rest
 -- | key 的第一段是类别（`symbol` / `effect-bind` …）。
 auditPrefixOf : String -> String
 auditPrefixOf key =
-  case split " " key of
+  case (split " " key : List String) of
     p :: _ => p
     [] => key
 
 -- | key 去掉类别后的其余部分（符号名 / 定义名）。
 auditRestOf : String -> String
 auditRestOf key =
-  case split " " key of
+  case (split " " key : List String) of
     _ :: rest =>
       foldl (\acc, part => if strLength acc == 0 then part else acc ++ " " ++ part) "" rest
     [] => ""

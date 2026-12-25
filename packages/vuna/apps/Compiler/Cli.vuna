@@ -1967,7 +1967,7 @@ testsShardSpawn exe dir count chunk warm idx o =
 anyComma : List String -> Bool
 anyComma [] = False
 anyComma (path :: rest) =
-  case split "," path of
+  case (split "," path : List String) of
     [_] => anyComma rest
     _ => True
 

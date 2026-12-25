@@ -15,7 +15,7 @@ parseCosts text = mapMaybe parseCostLine (lines text)
 -- | 内部：一行耗时；第二个字段不是数字时按 100（与 runner 的 `parseCostLine` 一致）。
 parseCostLine : String -> Maybe (String, Int)
 parseCostLine line =
-  case split "\t" line of
+  case (split "\t" line : List String) of
     id :: ms :: _ => Just (id, fromMaybe 100 (parseLeadingInt ms))
     _ => Nothing
 

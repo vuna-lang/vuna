@@ -781,7 +781,7 @@ specializeRoundsGo n used perDef defs =
 -- | 克隆名 `<原定义>$s<n>`（嵌套克隆 `a$s1$s2` 的原定义是 `a`）。
 export originOf : String -> Maybe String
 originOf name =
-  case split "$s" name of
+  case (split "$s" name : List String) of
     first :: _ :: _ => Just first
     _ => Nothing
 

@@ -238,7 +238,7 @@ structOffsetBinderParts name =
   if startsWith structOffsetBinderPrefix name then
     let
       payload = strSubstring (strLength structOffsetBinderPrefix) (strLength name - strLength structOffsetBinderPrefix) name
-    in case split ":" payload of
+    in case (split ":" payload : List String) of
          [idxText, label, seqText] =>
            case parseInt idxText of
              Nothing => Nothing
