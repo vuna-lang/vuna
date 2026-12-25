@@ -3523,13 +3523,6 @@ record LocalGen where
   lgRow : Bool
   lgKind : Term
 
-collectLocalMetaIds : (Bool, List Int) -> Term -> (Bool, List Int)
-collectLocalMetaIds st (TMeta m) = (True, m :: secondOf st)
-collectLocalMetaIds st _ = st
-
-termLocalMetaIds : Term -> List Int
-termLocalMetaIds t = reverse (secondOf (foldTermPlain collectLocalMetaIds (False, []) t))
-
 -- 只收集处于 Row 位置的元变量（TPi row 字段、动作行实参、`Row.::` 尾）。
 -- 结构遍历与 `rowLocalMetaIds` 互递归，用显式 fuel 满足 SCT。
 slotRowMetaIds : LangNames -> Int -> LamSlot -> List Int
@@ -3643,18 +3636,18 @@ expandEnvMetaIds ec depth fuel ids seen =
             seen1 = m :: seen
           in case metaLookup m (ecSolTbl ec) of
                Nothing => expandEnvMetaIds ec depth fuel rest seen1
-               Just v => expandEnvMetaIds ec depth (fuel - 1) (append (termLocalMetaIds (quote (ecLangOf ec) depth v)) rest) seen1
+               Just v => expandEnvMetaIds ec depth (fuel - 1) (append (valueMetaIds (ecLangOf ec) depth v) rest) seen1
 
 goalLocalMetaIds : LangNames -> Int -> DtGoal -> List Int
-goalLocalMetaIds ln depth g = termLocalMetaIds (quote ln depth g.dtGoalType)
+goalLocalMetaIds ln depth g = valueMetaIds ln depth g.dtGoalType
 
 constraintLocalMetaIds : LangNames -> Int -> Constraint -> List Int
-constraintLocalMetaIds ln depth c = termLocalMetaIds (quote ln depth c.conDom)
+constraintLocalMetaIds ln depth c = valueMetaIds ln depth c.conDom
 
 localEnvMetaIds : Ec -> Ctx -> Int -> List Int
 localEnvMetaIds ec ctx depth =
   let
-    ctxIds = concatMap (\p => termLocalMetaIds (secondOf p)) ctx.ctxItems
+    ctxIds = concatMap (\p => termMetaIds (secondOf p)) ctx.ctxItems
     goalIds = concatMap (goalLocalMetaIds (ecLangOf ec) depth) (ecGoals ec)
     consIds = concatMap (constraintLocalMetaIds (ecLangOf ec) depth) (ecPendingList ec)
   in expandEnvMetaIds ec depth 16 (append ctxIds (append goalIds consIds)) []
@@ -3684,7 +3677,7 @@ buildLocalGens : Ec -> Ctx -> Int -> Term -> List LocalGen
 buildLocalGens ec ctx start tyTerm =
   let
     envIds = localEnvMetaIds ec ctx (ctxDepth ctx)
-    ids0 = uniqNewLocalMetas ec start [] (termLocalMetaIds tyTerm)
+    ids0 = uniqNewLocalMetas ec start [] (termMetaIds tyTerm)
     ids = filter (\m => not (memMetaId m envIds)) ids0
     rows = rowLocalMetaIds (ecLangOf ec) 1024 False tyTerm
   in map (

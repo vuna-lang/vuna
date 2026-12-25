@@ -410,6 +410,14 @@ foldTermAlts : (acc -> Term -> acc) -> acc -> List CaseAlt -> acc
 foldTermAlts f acc [] = acc
 foldTermAlts f acc (alt :: rest) = foldTermAlts f (foldTermPlain f acc (caseAltBody alt)) rest
 
+-- | 项里的元变量编号（前序、含重复；不进入 λ slot 注记，与 `foldTermPlain` 一致）。
+collectTermMetaId : (Bool, List Int) -> Term -> (Bool, List Int)
+collectTermMetaId st (TMeta m) = (True, m :: secondOf st)
+collectTermMetaId st _ = st
+
+export termMetaIds : Term -> List Int
+termMetaIds t = reverse (secondOf (foldTermPlain collectTermMetaId (False, []) t))
+
 
 -- ---------------------------------------------------------------
 -- 元变量 / 定义表（解是 level 形态的 Value，可以提到当前上下文里的局部变量）
