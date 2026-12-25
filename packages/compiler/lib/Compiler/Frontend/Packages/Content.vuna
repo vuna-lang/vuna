@@ -11,6 +11,7 @@
 -- 且 `path` 依赖记 `"path"`（可变输入）。两者都不含绝对路径、mtime、遍历顺序。
 
 import Base
+import Compiler.Common.EffectCompat
 import Compiler.Frontend.Canonical.Pkg
 import Compiler.Common.Check
 import Compiler.Common.GitIgnore
@@ -86,7 +87,7 @@ collectDirFiles ctx fuel root rel =
     in if exists && isDir then
         let
           ctx2 = loadIgnoreFile dir (ignorePathOf ctx rel) ctx
-          names = readDir dir
+          names = effectEntriesToList (readDir dir)
         in collectNames ctx2 fuel root rel names
       else
         (OkC [])

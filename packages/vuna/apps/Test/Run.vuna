@@ -16,6 +16,7 @@
 -- 结果缓存：没有。golden / error 每次都真正执行，结果不落对象库。
 
 import Base
+import Compiler.Common.EffectCompat
 import Compiler.Common.Check
 import Compiler.Common.EnvVar
 import Apps.EnvVar
@@ -228,7 +229,7 @@ sweepStaleRuns : String ->{fs, EffProcess.process} Int
 sweepStaleRuns base =
   let
     exists = pathExistsDir base
-    names = ((if exists then readDir base else []) : List String)
+    names = ((if exists then effectEntriesToList (readDir base) else []) : List String)
   in sweepRunRoots base (filter isRunRootName names) 0
 
 sweepRunRoots : String -> List String -> Int ->{fs, EffProcess.process} Int
@@ -257,7 +258,7 @@ runMarkerAlive root =
           Nothing => False
           Just pid =>
             let
-              code = childRunIn "/" ["sh", "-c", markerAliveScript pid]
+              code = childRunIn "/" (argvFromList (["sh", "-c", markerAliveScript pid] : List String))
             in (code == 0)
 
 -- 僵尸进程（已退出但还没被回收）视为已死：只查 pid 存在会把它们误判成存活。
@@ -270,8 +271,8 @@ markerAliveScript pid =
 reclaimRunRoot : String ->{EffProcess.process} Int
 reclaimRunRoot root =
   let
-    _ = childRunIn "/" ["sh", "-c", reclaimScript root]
-    _ = childRunIn "/" ["rm", "-rf", root]
+    _ = childRunIn "/" (argvFromList (["sh", "-c", reclaimScript root] : List String))
+    _ = childRunIn "/" (argvFromList (["rm", "-rf", root] : List String))
   in 0
 
 -- 按环境变量认领：case 进程的 `TMPDIR` 是 `<根>/c-…`，iface 预热是 `<根>` 本身；
@@ -319,7 +320,7 @@ runCmdWith merge env tag cwd secs argv =
         ["sh", env.envHelper, strOfInt secs, outPath, errPath, "-", if merge then "1" else "0"]
         argv
   in let
-    code = childRunIn cwd fullArgv
+    code = childRunIn cwd (argvFromList fullArgv)
     out = readMaybeFile outPath
     err = readMaybeFile errPath
   in (CmdResult code out err (code == 124 || code == 137))
@@ -1095,7 +1096,7 @@ runCaptured req =
             path = "${req.procOutDir}/stdin"
             _ = writeFile path input
           in path
-    code = childRunIn req.procCwd (setStdin stdinPath fullArgv)
+    code = childRunIn req.procCwd (argvFromList (setStdin stdinPath fullArgv))
     out = readMaybeFile outPath
     err = if req.procMerge then "" else readMaybeFile errPath
   in (TEnv.ProcResult code out err (code == 124 || code == 137))
@@ -1178,7 +1179,7 @@ runSuiteBodyWithAt ref tenv env body =
           in c t
         ctl hostGetArgs c ->
           let
-            args = EffProcess.selfArgs ()
+            args = effectEntriesToList (EffProcess.selfArgs ())
           in c args
         ctl testHostPrint s c ->
           let
@@ -1194,7 +1195,7 @@ runSuiteBodyWithAt ref tenv env body =
           in c 0
         ctl testHostEnsureDir path c ->
           let
-            _ = childRunIn "/" ["mkdir", "-p", path]
+            _ = childRunIn "/" (argvFromList (["mkdir", "-p", path] : List String))
           in c 0
         ctl testHostRemoveTree path c ->
           let
@@ -1373,7 +1374,7 @@ sidecarTextPairs testRoot =
       []
     else
       let
-        names = readDir casesDir
+        names = effectEntriesToList (readDir casesDir)
       in collectSidecarTexts casesDir names
 
 collectSidecarTexts : String -> List String ->{fs} (List (String, String))
@@ -1501,7 +1502,7 @@ familyFixtures root family =
       []
     else
       let
-        names = readDir dir
+        names = effectEntriesToList (readDir dir)
       in case family.familyEntry of
           Just entry => concatMapEff (fixtureEntryOf dir family.familyDir entry) names
           Nothing => concatMap (fixtureTopOf family.familyDir) $ filter isFixtureFile names
@@ -1668,7 +1669,7 @@ runSuiteOnce sess opts suite =
           Nothing => cases0
       cases = if opts.suiteLastFailed then filterLastFailed env cases1 else cases1
       result = if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory env discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext sess env opts suite cases
-      _ = childRunIn "/" ["rm", "-rf", tmp]
+      _ = childRunIn "/" (argvFromList (["rm", "-rf", tmp] : List String))
     in result
 
 -- | 内部：`[start, start+fuel)`。

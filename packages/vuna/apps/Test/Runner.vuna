@@ -5,6 +5,7 @@
 -- 以及把包 / workspace 展开成 `Test.Source`。
 
 import Base
+import Compiler.Common.EffectCompat
 import Compiler.Common.Check
 import Compiler.Common.EnvVar
 import Apps.EnvVar
@@ -566,7 +567,7 @@ warmBaseStore env =
         declared = readToolEnvVar TECompiler
         fallback = readToolEnvVar TEVVuna
         compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
-        _ = EffProcess.childRunIn env.envRepo ["env", "${envVarName EVPkgState}=${env.envStore}", compiler, "elab", env.envBase]
+        _ = EffProcess.childRunIn env.envRepo (argvFromList (["env", "${envVarName EVPkgState}=${env.envStore}", compiler, "elab", env.envBase] : List String))
       in MkUnit
 
 -- | 内部：构造驱动器选项。
@@ -820,7 +821,7 @@ firstMissingTool : List String ->{EffProcess.process} (Maybe String)
 firstMissingTool [] = Nothing
 firstMissingTool (tool :: rest) =
   let
-    code = EffProcess.childRunIn "/" ["sh", "-c", "command -v ${tool} >/dev/null 2>&1"]
+    code = EffProcess.childRunIn "/" (argvFromList (["sh", "-c", "command -v ${tool} >/dev/null 2>&1"] : List String))
   in if code == 0 then firstMissingTool rest else (Just "missing tool: ${tool}")
 
 -- | 内部：第一个缺失或为空的环境变量。
@@ -1973,7 +1974,7 @@ launchScript =
 
 -- | 内部：实际启动子进程（管道会话：stdout 接管、stderr 继承；启动脚本自己落盘）。
 spawnIn : List String ->{EffProcess.process} Int
-spawnIn argv = EffProcess.childSpawnPiped argv
+spawnIn argv = EffProcess.childSpawnPiped (argvFromList argv)
 
 -- | 内部：等待子进程退出码。
 waitIn : Int ->{EffProcess.process} Int

@@ -4,6 +4,7 @@
 -- 不发布 store 视图，也不做跨进程复用。合成包写在临时目录（`<dir>/src/pkg/...`）。
 
 import Base
+import Compiler.Common.EffectCompat
 import Base.Data.List as List
 import Apps.EnvVar
 import Compiler.Common.Check
@@ -44,7 +45,7 @@ runNativeEffect ctx source _ =
             cleanupDir dir (err "native effect build failed: `vuna build` exited ${strFromInt code}")
           else
             let
-              runCode = childRunIn "${dir}/out" ["bin/${effectBinaryName}"]
+              runCode = childRunIn "${dir}/out" (argvFromList (["bin/${effectBinaryName}"] : List String))
             in cleanupDir dir (OkC runCode)
 
 -- | 内部：子进程 `$VUNA build --out OUT PKG`（输出布局 `OUT/bin/<包名>`）。
@@ -53,7 +54,7 @@ packEffectPackage pkgDir outDir =
   let
     vunaEnv = readToolEnvVar TEVVuna
     prog = if vunaEnv == "" then "vuna" else vunaEnv
-  in childRunIn "." [prog, "build", pkgDir, "--out", outDir]
+  in childRunIn "." (argvFromList ([prog, "build", pkgDir, "--out", outDir] : List String))
 
 -- | 内部：把合成包写到 `srcRoot`（`pkg/vuna.toml` + `pkg/apps/Main.vuna`）并加载上下文。
 prepareEffectPackage : PackageContext -> String -> String ->{fs, env, EffProcess.process} (Check PackageContext)
@@ -71,7 +72,7 @@ prepareEffectPackage ctx source srcRoot =
 cleanupDir : String -> Check Int ->{EffProcess.process} (Check Int)
 cleanupDir dir result =
   let
-    _ = childRunIn "/" ["rm", "-rf", dir]
+    _ = childRunIn "/" (argvFromList (["rm", "-rf", dir] : List String))
   in result
 
 -- | 内部：临时目录根：`$TMPDIR`（去尾部 `/`），没有就用 `/tmp`。

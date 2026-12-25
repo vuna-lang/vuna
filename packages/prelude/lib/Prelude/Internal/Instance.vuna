@@ -3,19 +3,10 @@ import Prelude.Internal.Fixity
 import Prelude.Internal.Prim
 import Prelude.Internal.Bool
 import Prelude.Internal.Nat
-import Prelude.Internal.List
 import Prelude.Internal.Data
 import Prelude.Internal.Vec
 import Prelude.Internal.Row
 import Prelude.Internal.Class
-
-showParts : Show a => List a -> String
-showParts Nil = "]"
-showParts (x :: Nil) = show x `++` "]"
-showParts (x :: rest) = show x `++` ", " `++` showParts rest
-
-instance Show a => Show (List a) where
-  show xs = "[" `++` showParts xs
 
 showVecParts : Show a => {n : Nat} -> Vec n a -> String
 showVecParts Nil = "]"

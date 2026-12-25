@@ -2,6 +2,7 @@
 --
 -- 只列工具真正需要的入口（显式 allowlist）；新增能力先在这里加一行。
 
+import Base.Data.List
 import Compiler.Frontend.Packages.Pkg
 import Compiler.Driver.Compile.Semantics as Semantics
 export import Compiler.Driver.Compile (SplitInputs(..), checkPackage, checkScopesLibApp, ensureDirPath, ifaceModsEff, ifacesForContextEff, splitInputsOf)

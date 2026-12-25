@@ -13,6 +13,7 @@ modules = [
   "Compiler.Common.Diagnostic.Dedupe",
   "Compiler.Common.Diagnostic.Render",
   "Compiler.Common.EnvVar",
+  "Compiler.Common.EffectCompat",
   "Compiler.Common.ErrorCatalog.Usage",
   "Compiler.Common.Loc",
   "Compiler.Common.SkipDir",

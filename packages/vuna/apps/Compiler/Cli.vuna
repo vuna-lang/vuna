@@ -11,6 +11,7 @@
 -- （`Pair Int CliOpts`）。
 
 import Base
+import Compiler.Common.EffectCompat
 import Compiler.Common.Check
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.Modules
@@ -1292,7 +1293,7 @@ checkMembersParallel cap members code o =
       mapEff (
           \pkg =>
             let
-              pid = childSpawn $ checkSpawnArgs o (shardCapArgs cap) (packageDir pkg)
+              pid = childSpawn (argvFromList (checkSpawnArgs o (shardCapArgs cap) (packageDir pkg)))
             in (pkg, pid)
         ) members
     codes = mapEff (\pr => childWait (secondOf pr)) started
@@ -1722,7 +1723,7 @@ collectTestDir dir fuel =
         []
       else
         let
-          names = readDir dir
+          names = effectEntriesToList (readDir dir)
         in collectTestNames dir (fuel - 1) names
 
 -- | 内部：逐条目收集模块 case；小写目录不进入（模块名路径不成立）。
@@ -1961,7 +1962,7 @@ testsShardSpawn exe dir count chunk warm idx o =
     warmArg = ((if warm then ["--internal-tests-warm"] else []) : List String)
     markers =
       (append (["--internal-tests-shard", strFromInt idx, strFromInt count] : List String) (append filesArg warmArg))
-  in childSpawnPiped $ append [exe] $ checkSpawnArgs o markers dir
+  in childSpawnPiped (argvFromList (append [exe] (checkSpawnArgs o markers dir)))
 
 -- | 内部：文件表里是否有路径含逗号（逗号是内部标记的分隔符）。
 anyComma : List String -> Bool
@@ -2336,7 +2337,7 @@ buildFileRun emitOnly printResult path outM o =
                   else
                     let
                       _ = ensureDirPath "${outDir}/bin"
-                      c = childRunIn outDir ["sh", "build.sh"]
+                      c = childRunIn outDir (argvFromList (["sh", "build.sh"] : List String))
                     in if c == 0 then
                         let
                           _ = print "wrote ${artifactPath}\n"
@@ -2474,7 +2475,7 @@ buildBackendOne ctx entry name outDir noCompile outM pkg o =
                 else
                   let
                     _ = ensureDirPath "${outDir}/bin"
-                    c = childRunIn outDir ["sh", "build.sh"]
+                    c = childRunIn outDir (argvFromList (["sh", "build.sh"] : List String))
                   in if c == 0 then
                       let
                         _ = writeBuildMeta outDir ctx entry True o.optOptLevel o.optDebug

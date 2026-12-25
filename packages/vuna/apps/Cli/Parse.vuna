@@ -1,5 +1,6 @@
 -- | CLI 参数里的十进制整数解析（`vuna test --jobs` / `vuna dev suite --jobs` 等共用）。
 
+import Base.Data.List
 import Base
 
 -- | 解析正整数（0 视为非法）。

@@ -7,6 +7,7 @@
 
 import Base
 import Base.Data.List
+import Base.Container.Array as Array
 import Base.Container.MutRef as MutRef
 import Base.Effect.St
 import Base.Effect.Process as EffProcess
@@ -279,7 +280,7 @@ runBodyWithAt ref env body =
           in c t
         ctl hostGetArgs c ->
           let
-            args = selfArgs ()
+            args = Array.toList (selfArgs ())
           in c args
         ctl testHostPrint s c ->
           let
@@ -295,7 +296,7 @@ runBodyWithAt ref env body =
           in c 0
         ctl testHostEnsureDir path c ->
           let
-            _ = childRunIn "/" ["mkdir", "-p", path]
+            _ = childRunIn "/" (Array.fromList ["mkdir", "-p", path])
           in c 0
         ctl testHostRemoveTree path c ->
           let
@@ -325,7 +326,7 @@ runCaptured req =
             path = "${req.procOutDir}/stdin"
             _ = writeFile path input
           in path
-    code = childRunIn req.procCwd (setStdin stdinPath fullArgv)
+    code = childRunIn req.procCwd (Array.fromList (setStdin stdinPath fullArgv))
     out = readMaybeFile outPath
     err = if req.procMerge then "" else readMaybeFile errPath
   in (ProcResult code out err (code == 124 || code == 137))

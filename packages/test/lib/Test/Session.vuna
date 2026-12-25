@@ -5,16 +5,17 @@
 
 import Base
 import Base.Data.List
+import Base.Container.Array as Array
 import Base.Effect.Process as EffProcess
 import Test.Env
 
 -- | 以管道启动会话（stdin / stdout 接管，stderr 继承父进程）。
 export spawnPiped : List String ->{console, fs, env, clock, EffProcess.process} Int
-spawnPiped args = childSpawnPiped args
+spawnPiped args = childSpawnPiped (Array.fromList args)
 
 -- | 以 pty 启动会话（`cols` 列、`rows` 行）。
 export spawnPty : Int -> Int -> List String ->{console, fs, env, clock, EffProcess.process} Int
-spawnPty cols rows args = childSpawnPty cols rows args
+spawnPty cols rows args = childSpawnPty cols rows (Array.fromList args)
 
 -- | 向会话写全部字节。
 export sendBytes : Int -> String ->{console, fs, env, clock, EffProcess.process} Int

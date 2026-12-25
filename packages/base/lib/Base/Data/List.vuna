@@ -159,6 +159,14 @@ instance Applicative List where
 
 -- 容器 `Show` 实例：元素逐个 `show`，拼接只用 `++` intrinsic（`strConcatMany` 会触发
 -- split 自依赖）；`List` 不能 import `Prelude.String`，故用反引号形式。
+showParts : Show a => List a -> String
+showParts Nil = "]"
+showParts (x :: Nil) = show x `++` "]"
+showParts (x :: rest) = show x `++` ", " `++` showParts rest
+
+instance Show a => Show (List a) where
+  show xs = "[" `++` showParts xs
+
 -- 逐元素相等；`[]` 只等于 `[]`。
 instance Eq a => Eq (List a) where
   (==) [] [] = True

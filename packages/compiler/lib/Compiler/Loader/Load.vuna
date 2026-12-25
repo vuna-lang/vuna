@@ -1457,8 +1457,8 @@ Vuna__envDefault comp =
   }
 """
 
-hiddenStdinSource : List (String, Int) -> Bool -> String
-hiddenStdinSource ops _useArray =
+hiddenStdinSource : List (String, Int) -> String
+hiddenStdinSource ops =
   let
     op0 = opNameAt ops 0 "readLine"
     op1 = opNameAt ops 1 "readBytes"
@@ -1480,8 +1480,8 @@ Vuna__stdinDefault comp =
   }
 """
 
-hiddenTtySource : List (String, Int) -> Bool -> String
-hiddenTtySource ops _useArray =
+hiddenTtySource : List (String, Int) -> String
+hiddenTtySource ops =
   let
     op0 = opNameAt ops 0 "isTty"
     a0 = opArityAt ops 0 0
@@ -1497,9 +1497,8 @@ Vuna__ttyDefault comp =
   }
 """
 
--- BOOTSTRAP-TODO(v0.1.1-alpha.7): 默认 handler 按效应声明在 List/Array 间切换，见 TODO.md。
-hiddenFsSource : List (String, Int) -> Bool -> String
-hiddenFsSource ops useArray =
+hiddenFsSource : List (String, Int) -> String
+hiddenFsSource ops =
   let
     op0 = opNameAt ops 0 "readFile"
     op1 = opNameAt ops 1 "readFileRange"
@@ -1520,8 +1519,7 @@ hiddenFsSource ops useArray =
     c1 = ctlHead op1 ["p", "off", "len"] (opArityAt ops 1 3) ++ "\n      let\n        r = Vuna__rtIoReadFileRange p off len\n      in case Vuna__fsIoStep \"readFileRange \${p}\" r of\n          Vuna__FsIoStepOk v => c v\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
     c2 = ctlHead op2 ["p", "s"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoWriteFile p s\n      in case Vuna__fsIoStep \"writeFile \${p}\" r of\n          Vuna__FsIoStepOk _ => c (natFromInt (strLength s))\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
     c3 = ctlHead op3 ["p", "s"] (opArityAt ops 3 2) ++ "\n      let\n        r = Vuna__rtIoWriteFileAtomic p s\n      in case Vuna__fsIoStep \"writeFileAtomic \${p}\" r of\n          Vuna__FsIoStepOk _ => c (strLength s)\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
-    readDirOut = if useArray then "arrayFromList (Vuna__sortEntries (Vuna__filterEntries xs))" else "Vuna__sortEntries (Vuna__filterEntries xs)"
-    c4 = ctlHead op4 ["p"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoReadDir p\n      in case Vuna__fsIoStep \"readDir \${p}\" r of\n          Vuna__FsIoStepOk xs => c (" ++ readDirOut ++ ")\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
+    c4 = ctlHead op4 ["p"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoReadDir p\n      in case Vuna__fsIoStep \"readDir \${p}\" r of\n          Vuna__FsIoStepOk xs => c (arrayFromList (Vuna__sortEntries (Vuna__filterEntries xs)))\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
     c5 = ctlHead op5 ["p"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoIsDirectory p\n      in case Vuna__fsIoStep \"isDirectory \${p}\" r of\n          Vuna__FsIoStepOk b => c b\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
     c6 = ctlHead op6 ["p"] (opArityAt ops 6 1) ++ "\n      let\n        r = Vuna__rtIoMakeDir p\n      in case Vuna__fsIoStep \"makeDir \${p}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
     c7 = ctlHead op7 ["p"] (opArityAt ops 7 1) ++ "\n      let\n        r = Vuna__rtIoRemoveFile p\n      in case Vuna__fsIoStep \"removeFile \${p}\" r of\n          Vuna__FsIoStepOk _ => c 0\n          Vuna__FsIoStepFail e => Vuna__fsFatal e"
@@ -1664,9 +1662,8 @@ Vuna__fsDefault comp =
   }
 """
 
--- BOOTSTRAP-TODO(v0.1.1-alpha.7): 默认 handler 按效应声明在 List/Array 间切换，见 TODO.md。
-hiddenProcessSource : List (String, Int) -> Bool -> String
-hiddenProcessSource ops useArray =
+hiddenProcessSource : List (String, Int) -> String
+hiddenProcessSource ops =
   let
     op0 = opNameAt ops 0 "selfArgs"
     op1 = opNameAt ops 1 "selfExit"
@@ -1679,15 +1676,13 @@ hiddenProcessSource ops useArray =
     op8 = opNameAt ops 8 "childRead"
     op9 = opNameAt ops 9 "childClose"
     op10 = opNameAt ops 10 "childResize"
-    argsOut = if useArray then "(arrayToList args)" else "args"
-    selfArgsOut = if useArray then "arrayFromList (Vuna__rtIoGetArgs ())" else "Vuna__rtIoGetArgs ()"
-    c0 = ctlHead op0 [] (opArityAt ops 0 0) ++ "\n      let\n        v = " ++ selfArgsOut ++ "\n      in c v"
+    c0 = ctlHead op0 [] (opArityAt ops 0 0) ++ "\n      let\n        v = arrayFromList (Vuna__rtIoGetArgs ())\n      in c v"
     c1 = ctlHead op1 ["code"] (opArityAt ops 1 1) ++ "\n      let\n        v = Vuna__rtIoExitProcess code\n      in c v"
-    c2 = ctlHead op2 ["dir", "args"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoRunIn dir " ++ argsOut ++ "\n      in case processIoStep \"runIn \${dir}\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c3 = ctlHead op3 ["args"] (opArityAt ops 3 1) ++ "\n      let\n        r = Vuna__rtIoSpawn " ++ argsOut ++ "\n      in case processIoStep \"spawn\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c2 = ctlHead op2 ["dir", "args"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoRunIn dir (arrayToList args)\n      in case processIoStep \"runIn \${dir}\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c3 = ctlHead op3 ["args"] (opArityAt ops 3 1) ++ "\n      let\n        r = Vuna__rtIoSpawn (arrayToList args)\n      in case processIoStep \"spawn\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
     c4 = ctlHead op4 ["h"] (opArityAt ops 4 1) ++ "\n      let\n        r = Vuna__rtIoWait h\n      in case processIoStep \"wait\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c5 = ctlHead op5 ["args"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoSpawnPiped " ++ argsOut ++ "\n      in case processIoStep \"spawnPiped\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
-    c6 = ctlHead op6 ["cols", "rows", "args"] (opArityAt ops 6 3) ++ "\n      let\n        r = Vuna__rtIoSpawnPty cols rows " ++ argsOut ++ "\n      in case processIoStep \"spawnPty\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c5 = ctlHead op5 ["args"] (opArityAt ops 5 1) ++ "\n      let\n        r = Vuna__rtIoSpawnPiped (arrayToList args)\n      in case processIoStep \"spawnPiped\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
+    c6 = ctlHead op6 ["cols", "rows", "args"] (opArityAt ops 6 3) ++ "\n      let\n        r = Vuna__rtIoSpawnPty cols rows (arrayToList args)\n      in case processIoStep \"spawnPty\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
     c7 = ctlHead op7 ["h", "s"] (opArityAt ops 7 2) ++ "\n      let\n        r = Vuna__rtIoChildWrite h s\n      in case processIoStep \"write\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
     c8 = ctlHead op8 ["h", "n", "t"] (opArityAt ops 8 3) ++ "\n      let\n        r = Vuna__rtIoChildRead h (natToInt n) t\n      in case processIoStep \"read\" r of\n          ProcessIoStepOk hr => c (childReadOfIo hr)\n          ProcessIoStepFail e => Vuna__processFatal e"
     c9 = ctlHead op9 ["h"] (opArityAt ops 9 1) ++ "\n      let\n        r = Vuna__rtIoChildClose h\n      in case processIoStep \"close\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
@@ -1792,43 +1787,9 @@ effectRuntimeOps modules tagItem =
          Just m => effectOpsOfDecls effectShort (moduleDeclsOf m)
          Nothing => []
 
--- | 效应操作类型里是否出现 `Array`（用于默认 handler 在 List/Array 两种签名间切换）。
-exprUsesArray : Expr -> Bool
-exprUsesArray e = foldExpr (\acc, x => acc || isArrayVar x) False e
-
-isArrayVar : Expr -> Bool
-isArrayVar (EVar n _) = n == "Array" || endsWith ".Array" n
-isArrayVar _ = False
-
-effectOpsUseArray : List EffOp -> Bool
-effectOpsUseArray ops =
-  case ops of
-    [] => False
-    op :: rest => exprUsesArray (effOpType op) || effectOpsUseArray rest
-
-effectDeclUsesArray : String -> List Decl -> Bool
-effectDeclUsesArray effectShort decls =
-  case decls of
-    [] => False
-    DEffect@{ name = dn, ops, .. } :: rest =>
-      if lastSeg dn == effectShort then effectOpsUseArray ops else effectDeclUsesArray effectShort rest
-    _ :: rest => effectDeclUsesArray effectShort rest
-
-effectRuntimeUsesArray : List Module -> EffectItem -> Bool
-effectRuntimeUsesArray modules tagItem =
-  let
-    tag = resolveContractSpec modules (effectContractSpec tagItem)
-    declMod = prefixOfName tag
-    effectShort = lastSeg tag
-  in if declMod == "" then False
-     else
-       case findModule modules declMod of
-         Just m => effectDeclUsesArray effectShort (moduleDeclsOf m)
-         Nothing => False
-
-effectRuntimeSource : List Module -> EffectItem -> String -> (List (String, Int) -> Bool -> String) -> (String, String)
+effectRuntimeSource : List Module -> EffectItem -> String -> (List (String, Int) -> String) -> (String, String)
 effectRuntimeSource modules tagItem hostModule render =
-  (hostModule, render (effectRuntimeOps modules tagItem) (effectRuntimeUsesArray modules tagItem))
+  (hostModule, render (effectRuntimeOps modules tagItem))
 
 hiddenPreludeDefaultsKey : String
 hiddenPreludeDefaultsKey = "@PreludeDefaults"
@@ -1840,7 +1801,7 @@ hiddenRuntimeSourcesFor modules =
           hiddenConsoleSource (effectRuntimeOps modules LiEffectConsoleTag)
             ++ hiddenClockSource (effectRuntimeOps modules LiEffectClockTag)
             ++ hiddenEnvSource (effectRuntimeOps modules LiEffectEnvTag)
-            ++ hiddenFsSource (effectRuntimeOps modules LiEffectFsTag) (effectRuntimeUsesArray modules LiEffectFsTag))
+            ++ hiddenFsSource (effectRuntimeOps modules LiEffectFsTag))
     :: [
       effectRuntimeSource modules LiEffectStdinTag "Base.Effect.Stdin" hiddenStdinSource,
       effectRuntimeSource modules LiEffectTtyTag "Base.Effect.Tty" hiddenTtySource,

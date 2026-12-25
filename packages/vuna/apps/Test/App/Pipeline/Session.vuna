@@ -17,6 +17,7 @@
 -- 探针：状态跨 case 复用、生命周期与一次 `runSuite` 相同；句柄携带作用域 `s`，
 -- 读写要求行里有精确的 `st s` 标记。
 
+import Base.Data.List
 import Base
 import Base.Container.MutRef as MutRef
 import Base.Effect.St

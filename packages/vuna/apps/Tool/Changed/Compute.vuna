@@ -4,6 +4,7 @@
 -- 只返回结构化结果；文本 / JSON 渲染由调用方决定。
 
 import Base
+import Compiler.Common.EffectCompat
 import Base.Data.List as List
 import Compiler.Common.Check
 import Apps.Tool.Changed.Model
@@ -54,7 +55,7 @@ computeChanged root base =
         let
           _ = makeDir "${root}/.ci"
           diffOut = "${root}/.ci/vuna-changed-diff.txt"
-          code = childRunIn root ["sh", "-c", "git diff --name-status \"$1\" > \"$2\"", "vuna-changed", base, diffOut]
+          code = childRunIn root (argvFromList (["sh", "-c", "git diff --name-status \"$1\" > \"$2\"", "vuna-changed", base, diffOut] : List String))
         in if code /= 0 then
             (err "git diff failed (base=${base})")
           else
@@ -167,7 +168,7 @@ gitShow : String -> String -> String -> String ->{fs, EffProcess.process} (Maybe
 gitShow root base path out =
   let
     code =
-      childRunIn root ["sh", "-c", "git show \"$1:$2\" > \"$3\"", "vuna-changed", base, path, out]
+      childRunIn root (argvFromList (["sh", "-c", "git show \"$1:$2\" > \"$3\"", "vuna-changed", base, path, out] : List String))
   in if code == 0 then
       let
         text = readFile out

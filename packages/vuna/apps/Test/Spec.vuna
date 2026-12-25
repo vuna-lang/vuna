@@ -1,5 +1,6 @@
 -- | `vuna test` 的命令表。
 
+import Base.Data.List
 import Base
 import Apps.Cli.Command
 
