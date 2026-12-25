@@ -14,20 +14,20 @@ bench/programs/
 
 ## 层级
 
-| tier | 机制                                         | C 对照                            | 用例                                                                                                                                                                   |
-| ---- | -------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| t0   | 地板与入口                                   | 裸 syscall                        | `startup`                                                                                                                                                              |
-| t1   | 标量算术与循环                               | `-O2` C                           | `arith` `nat_bits` `float_math` `scalar_xor` `scalar_muladd` `scalar_divconst` `scalar_idiv` `scalar_divsigned` `scalar_cmp` `scalar_bit` `scalar_ilp`                 |
-| t2   | 控制流与尾调用                               | `-O2` C                           | `micro_tco` `tco_mutual` `tco_wide` `tco_args` `tco_unrotated` `tco_arity6` `tco_narrow_wide` `tco_nat` `state_machine`                                                |
-| t3   | 调用约定与闭包                               | `-O2` C                           | `closures` `micro_apply` `micro_apply_dyn` `micro_capture` `micro_partial` `micro_overapply` `micro_args8` `micro_closure8` `micro_record_dispatch` `closure_pipeline` |
-| t4   | 数据表示（record / variant / array / Vec）   | `-O2` C                           | `records` `array` `micro_alias_record` `micro_boxed_record` `variants_payload` `micro_variant_wide` `micro_vec`                                                        |
-| t5   | 分配与 GC（年轻代 / 晋升 / 大对象 / 存活集） | `-O2` C（`gc_large_live` 无对照） | `gc_low_live` `gc_pressure` `gc_retain` `gc_array_churn` `gc_promote` `gc_large_obj` `gc_large_live`                                                                   |
-| t6   | 容器与算法                                   | `-O2` C                           | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `queue` `sorting` `sort_lib`                                                                  |
-| t7   | 文本（扫描 / 切分 / 解析 / 编码 / 插值）     | `-O2` C                           | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `micro_interp`                                                                                       |
-| t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_install` `eff_entry_host` `eff_payload`                                                 |
-| t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `classes` `class_hkt` `class_num` `class_hasfield`                                                                                                                     |
-| t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_dyn`                                                                                                                                              |
-| t12  | 宿主边界（IO）                               | C syscall                         | `host_clock` `host_env` `fs_roundtrip`                                                                                                                                 |
+| tier | 机制                                         | C 对照                            | 用例                                                                                                                                                                                       |
+| ---- | -------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| t0   | 地板与入口                                   | 裸 syscall                        | `startup`                                                                                                                                                                                  |
+| t1   | 标量算术与循环                               | `-O2` C                           | `arith` `nat_bits` `float_math` `scalar_xor` `scalar_muladd` `scalar_divconst` `scalar_idiv` `scalar_divsigned` `scalar_cmp` `scalar_bit` `scalar_ilp`                                     |
+| t2   | 控制流与尾调用                               | `-O2` C                           | `micro_tco` `tco_mutual` `tco_wide` `tco_args` `tco_unrotated` `tco_arity6` `tco_narrow_wide` `tco_nat` `state_machine`                                                                    |
+| t3   | 调用约定与闭包                               | `-O2` C                           | `closures` `micro_apply` `micro_apply_dyn` `micro_capture` `micro_partial` `micro_curried_def` `micro_overapply` `micro_args8` `micro_closure8` `micro_record_dispatch` `closure_pipeline` |
+| t4   | 数据表示（record / variant / array / Vec）   | `-O2` C                           | `records` `array` `micro_alias_record` `micro_boxed_record` `variants_payload` `micro_variant_wide` `micro_vec`                                                                            |
+| t5   | 分配与 GC（年轻代 / 晋升 / 大对象 / 存活集） | `-O2` C（`gc_large_live` 无对照） | `gc_low_live` `gc_pressure` `gc_retain` `gc_array_churn` `gc_promote` `gc_large_obj` `gc_large_live`                                                                                       |
+| t6   | 容器与算法                                   | `-O2` C                           | `list_recursion` `list_hof` `hashmap` `hashmap_remove` `hashmap_collide` `queue` `sorting` `sort_lib`                                                                                      |
+| t7   | 文本（扫描 / 切分 / 解析 / 编码 / 插值）     | `-O2` C                           | `micro_concat` `string_ops` `text_scan` `text_split` `text_parse` `micro_interp`                                                                                                           |
+| t8   | 效应机器                                     | `-O2` C                           | `eff_tick` `eff_deep` `eff_deepseq` `eff_bracket` `eff_nested` `eff_host` `eff_install` `eff_entry_host` `eff_payload`                                                                     |
+| t9   | 类型类与多态                                 | `-O2` C / 单态对照                | `classes` `class_hkt` `class_num` `class_hasfield`                                                                                                                                         |
+| t10  | 可变状态与原地容器                           | `-O2` C                           | `micro_mut_ref` `mut_dyn`                                                                                                                                                                  |
+| t12  | 宿主边界（IO）                               | C syscall                         | `host_clock` `host_env` `fs_roundtrip`                                                                                                                                                     |
 
 ## 机制覆盖矩阵
 
@@ -36,6 +36,7 @@ bench/programs/
 
 | tier | 机制                                    | 用例                                         |
 | ---- | --------------------------------------- | -------------------------------------------- |
+| t3   | 定义返回 λ / 柯里化 arity 展开          | `micro_curried_def`                          |
 | t4   | 多字段 record / 更新 / 投影             | `records`                                    |
 | t4   | `alias` / 自动去装箱 / `boxed` 表示档位 | `micro_alias_record` `micro_boxed_record`    |
 | t4   | 带 payload 的递归 variant / tag 分派    | `variants_payload` `micro_variant_wide`      |
