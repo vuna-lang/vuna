@@ -57,6 +57,7 @@ export record DtCtor(..) where
   dtCtorFamily : String
   dtCtorTelescope : List (String, Rig)
   dtCtorType : Term
+  dtCtorFieldLabels : Maybe (List CtorFieldLabel)
   dtCtorSpan : Maybe Span
 
 -- | 一条 record 字段的 Core 元数据（名字 / 声明序号 / 字段类型）。

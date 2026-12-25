@@ -114,7 +114,7 @@ elabClassFinal globals ec tname paramNames superParts methods methodsP pKinds fi
               dapp = dictAppTermOf dname paramNames
               ctorTy = foldParamPis ln paramsKinds (foldPiFieldTys ln fieldTys dapp)
               tele = teleOfType ctorTy
-              dd = DtData dname tele (DtDataVariants [DtCtor cname dname tele ctorTy Nothing]) (foldParamPis ln paramsKinds (TType levelZero)) [] False
+              dd = DtData dname tele (DtDataVariants [DtCtor cname dname tele ctorTy Nothing Nothing]) (foldParamPis ln paramsKinds (TType levelZero)) [] False
               projs = methodProjections ln tname paramNames pKinds methodsP fieldTys
               projSpans = map (\m => (classMethodName m, classMethodSpan m)) methods
               -- 字段（方法类型）在运行时不可表示 ⇒ 该方法的投影体里字典字段的使用要包 cast。
@@ -633,11 +633,13 @@ addFreeLower acc (EFloat _ _) = acc
 addFreeLower acc (ELam _ _ _) = acc
 addFreeLower acc (EApp _ _ _) = acc
 addFreeLower acc (EPi _ _ _ _ _ _) = acc
+addFreeLower acc (ECtorFieldGroup _ _ _) = acc
 addFreeLower acc (ELet _ _ _ _) = acc
 addFreeLower acc (ECase _ _ _) = acc
 addFreeLower acc (EIf _ _ _ _) = acc
 addFreeLower acc (EField _ _ _) = acc
 addFreeLower acc (ERecord _ _ _) = acc
+addFreeLower acc (ECtorFields _ _ _) = acc
 addFreeLower acc (ERecUpdate _ _ _) = acc
 addFreeLower acc (EDo _ _) = acc
 addFreeLower acc (EInterp _ _) = acc
@@ -1770,6 +1772,7 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
                PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig "_" rest body dom clo (nodeRefSpan psp) sp
                PAs _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PCon _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+               PCtorFields _ _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PInt _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PStr _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PRecord _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars

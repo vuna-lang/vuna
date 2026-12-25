@@ -97,6 +97,7 @@ data PatTag : Type where
   PatTagInt : PatTag
   PatTagStr : PatTag
   PatTagRecord : PatTag
+  PatTagCtorFields : PatTag
 deriving (Eq, Enumerate)
 
 patTags : List PatTag
@@ -143,6 +144,8 @@ data ExprTag : Type where
   ExprTagDo : ExprTag
   ExprTagInterp : ExprTag
   ExprTagFloat : ExprTag
+  ExprTagCtorFieldGroup : ExprTag
+  ExprTagCtorFields : ExprTag
 deriving (Eq, Enumerate)
 
 exprTags : List ExprTag
@@ -445,6 +448,8 @@ encPat (PInt n _) acc = encTagAt patTags PatTagInt (encInt n acc)
 encPat (PStr s _) acc = encTagAt patTags PatTagStr (encStr s acc)
 encPat (PRecord name fields _) acc =
   encTagAt patTags PatTagRecord $ encStr name $ encStrPatList fields acc
+encPat (PCtorFields name fields rest _) acc =
+  encTagAt patTags PatTagCtorFields $ encStr name $ encStrPatList fields $ encBool rest acc
 
 -- | `DoStmt` 的规范编码：do 语句：绑定 / 裸表达式 / `let`；`span` 丢弃；tag 来自 `doStmtTags`。
 encDoStmt : DoStmt -> List String -> List String
@@ -478,12 +483,27 @@ encExpr (ERecUpdate base fields _) acc =
 encExpr (EDo stmts _) acc = encTagAt exprTags ExprTagDo (encStmtList stmts acc)
 encExpr (EInterp parts _) acc = encTagAt exprTags ExprTagInterp (encPartList parts acc)
 encExpr (EFloat raw _) acc = encTagAt exprTags ExprTagFloat (encStr raw acc)
+encExpr (ECtorFieldGroup fields cod _) acc =
+  encTagAt exprTags ExprTagCtorFieldGroup $ encStrExprList fields $ encExpr cod acc
+encExpr (ECtorFields name fields _) acc =
+  encTagAt exprTags ExprTagCtorFields $ encStr name $ encStrExprList fields acc
 
 -- | `Ctor` 的规范编码：data 构造子：名字 / 类型 / arity；`span` 丢弃。
 -- 单构造子记录（`Ctor` / `FieldDecl` / `ClassParam` / `ClassMethod`）的 tag 恒为 0（结构上
 -- 没有第二个分支），保留字面 `#0;` 即字节格式不变。
 encCtor : Ctor -> List String -> List String
-encCtor (Ctor name ty arity _) acc = encTag 0 $ encStr name $ encExpr ty $ encInt arity acc
+encCtor (Ctor name ty arity labels _) acc = encTag 0 $ encStr name $ encExpr ty $ encInt arity $ encMaybeCtorFieldLabels labels acc
+
+encMaybeCtorFieldLabels : Maybe (List CtorFieldLabel) -> List String -> List String
+encMaybeCtorFieldLabels Nothing acc = encBool False acc
+encMaybeCtorFieldLabels (Just xs) acc = encBool True (encCtorFieldLabelList xs acc)
+
+encCtorFieldLabelList : List CtorFieldLabel -> List String -> List String
+encCtorFieldLabelList xs acc = "[${strFromInt (lenOf xs)}:" :: encCtorFieldLabelListGo xs acc
+
+encCtorFieldLabelListGo : List CtorFieldLabel -> List String -> List String
+encCtorFieldLabelListGo [] acc = acc
+encCtorFieldLabelListGo (l :: rest) acc = encStr l.ctorFieldLabelName $ encInt l.ctorFieldIndex $ encCtorFieldLabelListGo rest acc
 
 -- | `FieldDecl` 的规范编码：记录字段：名字 / 类型；`span` 丢弃。
 encField : FieldDecl -> List String -> List String
@@ -627,6 +647,7 @@ decPat fuel bytes =
             Just PatTagInt => thenPair (decInt (fuel - 1) b1) (\v1, b2 => Just (PInt v1 (detachedNodeRef noSpan), b2))
             Just PatTagStr => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (PStr v1 (detachedNodeRef noSpan), b2))
             Just PatTagRecord => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStrPat (fuel - 1) b2) (\v2, b3 => Just (PRecord v1 v2 (detachedNodeRef noSpan), b3)))
+            Just PatTagCtorFields => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStrPat (fuel - 1) b2) (\v2, b3 => thenPair (decBool (fuel - 1) b3) (\v3, b4 => Just (PCtorFields v1 v2 v3 (detachedNodeRef noSpan), b4))))
       )
 
 -- | 解析 `DoStmt`：tag 落回 `doStmtTags` 再穷尽匹配。
@@ -669,6 +690,8 @@ decExpr fuel bytes =
             Just ExprTagDo => thenPair (decList decDoStmt (fuel - 1) b1) (\v1, b2 => Just (EDo v1 (detachedNodeRef noSpan), b2))
             Just ExprTagInterp => thenPair (decList decInterpPart (fuel - 1) b1) (\v1, b2 => Just (EInterp v1 (detachedNodeRef noSpan), b2))
             Just ExprTagFloat => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (EFloat v1 (detachedNodeRef noSpan), b2))
+            Just ExprTagCtorFieldGroup => thenPair (decList decStrExpr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => Just (ECtorFieldGroup v1 v2 (detachedNodeRef noSpan), b3)))
+            Just ExprTagCtorFields => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStrExpr (fuel - 1) b2) (\v2, b3 => Just (ECtorFields v1 v2 (detachedNodeRef noSpan), b3)))
       )
 
 -- | 解析 effect 操作表（元素数 + fuel 双重递减）。
@@ -734,8 +757,27 @@ decCtor fuel bytes =
                   Just (v2, b3) =>
                     case decInt (fuel - 1) b3 of
                       Nothing => Nothing
-                      Just (v3, b4) => Just (Ctor v1 v2 v3 noNodeRef, b4)
+                      Just (v3, b4) =>
+                        case decMaybeCtorFieldLabels (fuel - 1) b4 of
+                          Nothing => Nothing
+                          Just (v4, b5) => Just (Ctor v1 v2 v3 v4 noNodeRef, b5)
           _ => Nothing
+
+decMaybeCtorFieldLabels : Int -> Cur -> Maybe (Maybe (List CtorFieldLabel), Cur)
+decMaybeCtorFieldLabels fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decBool fuel bytes) (\b, b1 =>
+      if b then thenPair (decList decCtorFieldLabel (fuel - 1) b1) (\ls, b2 => Just (Just ls, b2))
+      else Just (Nothing, b1))
+
+decCtorFieldLabel : Int -> Cur -> Maybe (CtorFieldLabel, Cur)
+decCtorFieldLabel fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decStr (fuel - 1) bytes) (\name, b1 => thenPair (decInt (fuel - 1) b1) (\idx, b2 => Just (CtorFieldLabel name idx, b2)))
 
 -- | 解析 `FieldDecl`：tag 必须与 `encField` 一致。
 export decField : Int -> Cur -> Maybe (FieldDecl, Cur)

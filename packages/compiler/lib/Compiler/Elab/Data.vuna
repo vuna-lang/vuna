@@ -18,6 +18,7 @@ import Compiler.Elab.Types
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
+import Compiler.Frontend.AstWalk
 import Compiler.Frontend.Name
 
 -- 精化一个构造子：类型是「Pi 链 → F r1..rk」。`famLevel` 是族 kind 的结果层级
@@ -43,23 +44,90 @@ checkFieldLinearity famLin fam sp ec remaining ty =
           RigOmega => checkFieldLinearity famLin fam sp ec 0 cod
       _ => OkC 0
 
+ctorFieldGroupCount : Expr -> Int
+ctorFieldGroupCount e = foldExpr (\acc, x => case x of
+  ECtorFieldGroup _ _ _ => acc + 1
+  _ => acc) 0 e
+
+ctorFieldGroupSpineCount : Expr -> Int
+ctorFieldGroupSpineCount (EPi _ _ _ _ cod _) = ctorFieldGroupSpineCount cod
+ctorFieldGroupSpineCount (ECtorFieldGroup _ cod _) = 1 + ctorFieldGroupSpineCount cod
+ctorFieldGroupSpineCount (EApp (EVar "->" _) [_dom, cod] _) = ctorFieldGroupSpineCount cod
+ctorFieldGroupSpineCount _ = 0
+
+ctorExplicitFieldCount : Expr -> Int
+ctorExplicitFieldCount (EPi _ implicit _ _ cod _) =
+  if implicit then ctorExplicitFieldCount cod else 1 + ctorExplicitFieldCount cod
+ctorExplicitFieldCount (EApp (EVar "->" _) [dom, rest] _) =
+  case rest of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then 1 + ctorExplicitFieldCount body else 1 + ctorExplicitFieldCount rest
+    _ => 1 + ctorExplicitFieldCount rest
+ctorExplicitFieldCount _ = 0
+
+expandCtorFieldGroups : Expr -> Expr
+expandCtorFieldGroups (EPi name implicit qty dom cod sp) =
+  EPi name implicit qty dom (expandCtorFieldGroups cod) sp
+expandCtorFieldGroups (ECtorFieldGroup fields cod sp) =
+  foldCtorFieldPis fields (expandCtorFieldGroups cod) sp
+expandCtorFieldGroups (EApp fn args sp) =
+  EApp (expandCtorFieldGroups fn) (map expandCtorFieldGroups args) sp
+expandCtorFieldGroups e = e
+
+foldCtorFieldPis : List (String, Expr) -> Expr -> NodeRef -> Expr
+foldCtorFieldPis [] cod _ = cod
+foldCtorFieldPis ((name, ty) :: rest) cod ref =
+  EPi name False Nothing ty (foldCtorFieldPis rest cod ref) ref
+
+ctorLabelIn : String -> List CtorFieldLabel -> Bool
+ctorLabelIn _ [] = False
+ctorLabelIn name (l :: rest) = if l.ctorFieldLabelName == name then True else ctorLabelIn name rest
+
+firstDuplicateCtorLabel : List CtorFieldLabel -> Maybe String
+firstDuplicateCtorLabel [] = Nothing
+firstDuplicateCtorLabel (l :: rest) =
+  if ctorLabelIn l.ctorFieldLabelName rest then Just l.ctorFieldLabelName else firstDuplicateCtorLabel rest
+
+prepCtorTypeForElab : String -> Span -> Expr -> Maybe (List CtorFieldLabel) -> Check Expr
+prepCtorTypeForElab cname sp ty labels =
+  let
+    totalGroups = ctorFieldGroupCount ty
+    spineGroups = ctorFieldGroupSpineCount ty
+  in if totalGroups /= spineGroups then
+       tcErr1 sp (CtorFieldGroupInvalid cname) cname
+     else
+       case labels of
+         Nothing => if totalGroups /= 0 then tcErr1 sp (CtorFieldGroupInvalid cname) cname else OkC ty
+         Just ls =>
+           if totalGroups /= 1 then tcErr1 sp (CtorFieldGroupInvalid cname) cname
+           else case firstDuplicateCtorLabel ls of
+             Just dup => tcErr2 sp (CtorDuplicateField cname dup) cname dup
+             Nothing =>
+               let expanded = expandCtorFieldGroups ty in
+               if ctorExplicitFieldCount expanded /= length ls then
+                 tcErr1 sp (CtorFieldGroupMixed cname) cname
+               else OkC expanded
+
 export elabCtor : List (String, Term) -> Term -> String -> Int -> Bool -> Level -> Ec -> Ctor -> Check (DtCtor, Ec)
 elabCtor gl famKind fam arity famLin famLevel ec c =
   case c of
-    Ctor cname tyExpr _arityHint csp =>
-      let
-        -- `data Foo a : Type` 的构造子类型不写 `{a : Type} ->`，这里把族参数补成隐式
-        -- `EPi` 再检查（`a -> Foo a` ⇒ `{a : Type} -> a -> Foo a`），与显式写法形状一致。
-        tyExpr2 =
-          if hasFamParams tyExpr then tyExpr else prependFamParams famKind tyExpr (nodeRefSpan csp)
-      in Compiler.Common.Check.bind (checkType gl emptyCtx ec tyExpr2) (
-          \pk =>
-            case pk of
-              (tyTerm0, _, ec1) =>
-                let
-                  tyTerm = zonkTerm ec1 0 tyTerm0
-                in case resultSpine (dropParams tyTerm) of
-                  (head, args) => if head /= fam then tcErr2 (nodeRefSpan csp) (CtorDoesNotReturn (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else if length args /= arity then tcErr2 (nodeRefSpan csp) (CtorWrongIndices (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else Compiler.Common.Check.bind (checkCtorFieldSorts gl emptyCtx ec1 arity famLevel fam cname (nodeRefSpan csp) (countTelePis tyTerm) tyExpr2) (\_ => Compiler.Common.Check.bind (checkFieldLinearity famLin fam (nodeRefSpan csp) ec1 arity tyTerm) (\_ => OkC (DtCtor cname fam (teleOfType tyTerm) tyTerm (Just (nodeRefSpan csp)), ec1)))
+    Ctor cname tyExpr _arityHint labels csp =>
+      Compiler.Common.Check.bind (prepCtorTypeForElab cname (nodeRefSpan csp) tyExpr labels) (
+          \tyExpr1 =>
+            let
+              -- `data Foo a : Type` 的构造子类型不写 `{a : Type} ->`，这里把族参数补成隐式
+              -- `EPi` 再检查（`a -> Foo a` ⇒ `{a : Type} -> a -> Foo a`），与显式写法形状一致。
+              tyExpr2 =
+                if hasFamParams tyExpr1 then tyExpr1 else prependFamParams famKind tyExpr1 (nodeRefSpan csp)
+            in Compiler.Common.Check.bind (checkType gl emptyCtx ec tyExpr2) (
+                \pk =>
+                  case pk of
+                    (tyTerm0, _, ec1) =>
+                      let
+                        tyTerm = zonkTerm ec1 0 tyTerm0
+                      in case resultSpine (dropParams tyTerm) of
+                        (head, args) => if head /= fam then tcErr2 (nodeRefSpan csp) (CtorDoesNotReturn (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else if length args /= arity then tcErr2 (nodeRefSpan csp) (CtorWrongIndices (ctorDisplayName cname) fam) (ctorDisplayName cname) fam else Compiler.Common.Check.bind (checkCtorFieldSorts gl emptyCtx ec1 arity famLevel fam cname (nodeRefSpan csp) (countTelePis tyTerm) tyExpr2) (\_ => Compiler.Common.Check.bind (checkFieldLinearity famLin fam (nodeRefSpan csp) ec1 arity tyTerm) (\_ => OkC (DtCtor cname fam (teleOfType tyTerm) tyTerm labels (Just (nodeRefSpan csp)), ec1)))
+              )
         )
 
 export elabCtors : List (String, Term) -> String -> Int -> Bool -> Level -> Ec -> List Ctor -> Check (List DtCtor, Ec)
@@ -410,7 +478,7 @@ elabDataBodies decls heads globals ec acc =
                             fields
                             (recordRetType dname params (nodeRefSpan dsp2))
                             (nodeRefSpan dsp2)
-                        ctorAst = Ctor dname ctorExpr (length fields) dsp2
+                        ctorAst = Ctor dname ctorExpr (length fields) Nothing dsp2
                       in Compiler.Common.Check.bind
                         (elabCtors globals dname arity lin famLevel ec [ctorAst])
                         (

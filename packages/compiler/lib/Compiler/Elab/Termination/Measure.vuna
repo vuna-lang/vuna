@@ -498,11 +498,13 @@ fwdReduce fuel fwds headExpr spine sp =
       EStr _ _ => EApp headExpr spine sp
       ELam _ _ _ => EApp headExpr spine sp
       EPi _ _ _ _ _ _ => EApp headExpr spine sp
+      ECtorFieldGroup _ _ _ => EApp headExpr spine sp
       ELet _ _ _ _ => EApp headExpr spine sp
       ECase _ _ _ => EApp headExpr spine sp
       EIf _ _ _ _ => EApp headExpr spine sp
       EField _ _ _ => EApp headExpr spine sp
       ERecord _ _ _ => EApp headExpr spine sp
+      ECtorFields _ _ _ => EApp headExpr spine sp
       ERecUpdate _ _ _ => EApp headExpr spine sp
       EDo _ _ => EApp headExpr spine sp
       EInterp _ _ => EApp headExpr spine sp
@@ -554,11 +556,13 @@ fwExprF fuel fwds e =
           EStr _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ELam _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EPi _ _ _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          ECtorFieldGroup _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ELet _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ECase _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EIf _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EField _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ERecord _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          ECtorFields _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ERecUpdate _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EDo _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EInterp _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
@@ -569,6 +573,8 @@ fwExprF fuel fwds e =
       EIf c t el sp => EIf (fwExprF (fuel - 1) fwds c) (fwExprF (fuel - 1) fwds t) (fwExprF (fuel - 1) fwds el) sp
       EField base f sp => EField (fwExprF (fuel - 1) fwds base) f sp
       ERecord rn fields sp => ERecord rn (fwFieldsF (fuel - 1) fwds fields) sp
+      ECtorFields cn fields sp => ECtorFields cn (fwFieldsF (fuel - 1) fwds fields) sp
+      ECtorFieldGroup fields cod sp => ECtorFieldGroup (fwFieldsF (fuel - 1) fwds fields) (fwExprF (fuel - 1) fwds cod) sp
       ERecUpdate base fields sp => ERecUpdate (fwExprF (fuel - 1) fwds base) (fwFieldsF (fuel - 1) fwds fields) sp
       EDo stmts sp => EDo (fwStmtsF (fuel - 1) fwds stmts) sp
       EPi n implicit qty dom cod sp => EPi n implicit qty (fwExprF (fuel - 1) fwds dom) (fwExprF (fuel - 1) fwds cod) sp
@@ -647,7 +653,7 @@ ctorNamesOf (d :: rest) =
     DEffect _ _ ops _ => append (map (\op => effectCtorName (effOpName op)) ops) (ctorNamesOf rest)
 
 export ctorNameOf : Ctor -> String
-ctorNameOf (Ctor name ty arity sp) = name
+ctorNameOf (Ctor name ty arity _ sp) = name
 
 export patSizeStrict : Pat -> Int -> List Int -> List (String, Int, Int, List Int) -> List (String, Int, Int, List Int)
 patSizeStrict (PAs n inner sp) base path acc =
@@ -656,6 +662,7 @@ patSizeStrict (PVar n sp) base path acc = (n, base, natToInt (length path), path
 patSizeStrict (PWild sp) base path acc = acc
 patSizeStrict (PCon c ps sp) base path acc = patsSizeStrict ps base path 0 acc
 patSizeStrict (PRecord rn fields sp) base path acc = fieldsSizeStrict fields base path 0 acc
+patSizeStrict (PCtorFields c fields rest sp) base path acc = fieldsSizeStrict fields base path 0 acc
 patSizeStrict _ base path acc = acc
 
 export patsSizeStrict : List Pat -> Int -> List Int -> Int -> List (String, Int, Int, List Int) -> List (String, Int, Int, List Int)
@@ -700,6 +707,7 @@ extendSizesStrict projs sizes scrut pat =
               extendSizesStrict projs ((n, base, depth, path) :: sizes) scrut inner
             PCon _c ps _sp2 => append sizes (patsSizeStrict ps base path 0 [])
             PRecord _rn fields _sp2 => append sizes (fieldsSizeStrict fields base path 0 [])
+            PCtorFields _cn fields _rest _sp2 => append sizes (fieldsSizeStrict fields base path 0 [])
             -- 字面量 / 通配模式不引入新的尺寸绑定。
             PWild _ => sizes
             PInt _ _ => sizes
@@ -946,11 +954,13 @@ argPositive args i sizes caller facts region =
         ELam _ _ _ => False
         EApp _ _ _ => False
         EPi _ _ _ _ _ _ => False
+        ECtorFieldGroup _ _ _ => False
         ELet _ _ _ _ => False
         ECase _ _ _ => False
         EIf _ _ _ _ => False
         EField _ _ _ => False
         ERecord _ _ _ => False
+        ECtorFields _ _ _ => False
         ERecUpdate _ _ _ => False
         EDo _ _ => False
         EInterp _ _ => False
@@ -979,6 +989,7 @@ pathInPat v (PVar n sp) path = if n == v then Just path else Nothing
 pathInPat v (PWild sp) path = Nothing
 pathInPat v (PCon c ps sp) path = pathInPats v ps path 0
 pathInPat v (PRecord rn fields sp) path = pathInFields v fields path 0
+pathInPat v (PCtorFields cn fields rest sp) path = pathInFields v fields path 0
 pathInPat v _ path = Nothing
 
 export projectionOfDef : (String, List (List Pat, Expr)) -> Maybe (String, List Int)
@@ -1013,10 +1024,12 @@ projectionOfDef d =
             ELam _ _ _ => Nothing
             EApp _ _ _ => Nothing
             EPi _ _ _ _ _ _ => Nothing
+            ECtorFieldGroup _ _ _ => Nothing
             ELet _ _ _ _ => Nothing
             EIf _ _ _ _ => Nothing
             EField _ _ _ => Nothing
             ERecord _ _ _ => Nothing
+            ECtorFields _ _ _ => Nothing
             ERecUpdate _ _ _ => Nothing
             EDo _ _ => Nothing
             EInterp _ _ => Nothing
@@ -1310,11 +1323,13 @@ argRelHint ln p args sizes ctors =
         ELam _ _ _ => Just relNoRelation
         EApp _ _ _ => Just relNoRelation
         EPi _ _ _ _ _ _ => Just relNoRelation
+        ECtorFieldGroup _ _ _ => Just relNoRelation
         ELet _ _ _ _ => Just relNoRelation
         ECase _ _ _ => Just relNoRelation
         EIf _ _ _ _ => Just relNoRelation
         EField _ _ _ => Just relNoRelation
         ERecord _ _ _ => Just relNoRelation
+        ECtorFields _ _ _ => Just relNoRelation
         ERecUpdate _ _ _ => Just relNoRelation
         EDo _ _ => Just relNoRelation
         EInterp _ _ => Just relNoRelation

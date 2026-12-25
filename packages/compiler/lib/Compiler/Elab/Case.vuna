@@ -480,6 +480,7 @@ bindCtorGo ln cname fields ctx ty subpats acc =
               PWild psp => bindCtorField ln cname (drop 1 fields) ctx rig domVal cod "_" (nodeRefSpan psp) rest acc
               PAs _ _ _ => tcErr0 (patSpan p) NestedPatterns
               PCon _ _ _ => tcErr0 (patSpan p) NestedPatterns
+              PCtorFields _ _ _ _ => tcErr0 (patSpan p) NestedPatterns
               PInt _ _ => tcErr0 (patSpan p) NestedPatterns
               PStr _ _ => tcErr0 (patSpan p) NestedPatterns
               PRecord _ _ _ => tcErr0 (patSpan p) NestedPatterns
@@ -573,6 +574,7 @@ ctorHeadCovered cname [] = False
 ctorHeadCovered cname ((pat, body) :: rest) =
   case pat of
     PCon cn subps _psp => cn == cname && patsAllIrrefutable subps || ctorHeadCovered cname rest
+    PCtorFields _ _ _ _ => ctorHeadCovered cname rest
     _ => ctorHeadCovered cname rest
 
 litHeadCovered : Pat -> List (Pat, Expr) -> Bool
@@ -644,6 +646,7 @@ checkCaseAltsGo ec prevs alts =
         PVar _pname psp => checkCatchAll ec prevs (pat, body) rest (nodeRefSpan psp)
         PWild psp => checkCatchAll ec prevs (pat, body) rest (nodeRefSpan psp)
         PRecord _rn _fields _psp => checkCaseAltsGo ec ((pat, body) :: prevs) rest
+        PCtorFields _rn _fields _rest _psp => checkCaseAltsGo ec ((pat, body) :: prevs) rest
 
 -- 兜底分支只能最后；后面的字面量分支报 `BranchAfterCatchAll`，
 -- 其它分支报 `CatchAllNotLast`。
@@ -668,6 +671,7 @@ hasLitHead ((pat, body) :: rest) =
     PWild _ => hasLitHead rest
     PCon _ _ _ => hasLitHead rest
     PRecord _ _ _ => hasLitHead rest
+    PCtorFields _ _ _ _ => hasLitHead rest
 
 -- ---------------------------------------------------------------
 -- 模式辅助（覆盖面 / 矩阵降级判定）
@@ -690,6 +694,7 @@ hasCatchAll ((pat, body) :: rest) =
     PInt _ _ => hasCatchAll rest
     PStr _ _ => hasCatchAll rest
     PRecord _ _ _ => hasCatchAll rest
+    PCtorFields _ _ _ _ => hasCatchAll rest
 
 -- | 兜底分支的 span（`_` / 裸变量）。
 export catchAllSpan : List (Pat, Expr) -> Maybe Span
@@ -725,6 +730,7 @@ anyNestedArg (a :: rest) =
     PInt _ _ => True
     PStr _ _ => True
     PRecord _ _ _ => True
+    PCtorFields _ _ _ _ => True
 
 -- ---------------------------------------------------------------
 -- 覆盖率

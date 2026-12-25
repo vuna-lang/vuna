@@ -229,10 +229,14 @@ substFieldRefs prev bound e =
     EApp fn args sp => EApp (substFieldRefs prev bound fn) (map (substFieldRefs prev bound) args) sp
     EPi name implicit qty dom cod sp =>
       EPi name implicit qty (substFieldRefs prev bound dom) (substFieldRefs prev (name :: bound) cod) sp
+    ECtorFieldGroup fields cod sp =>
+      ECtorFieldGroup (map (\f => (firstOf f, substFieldRefs prev bound (secondOf f))) fields) (substFieldRefs prev bound cod) sp
     ELet binds body rec_ sp => ELet binds (substFieldRefs prev bound body) rec_ sp
     ECase scrut alts sp => ECase (substFieldRefs prev bound scrut) alts sp
     EIf c t el sp => EIf (substFieldRefs prev bound c) (substFieldRefs prev bound t) (substFieldRefs prev bound el) sp
     EField base fname sp => EField (substFieldRefs prev bound base) fname sp
+    ECtorFields name fields sp =>
+      ECtorFields name (map (\f => (firstOf f, substFieldRefs prev bound (secondOf f))) fields) sp
     ERecord name fields sp =>
       ERecord name (map (\p => (firstOf p, substFieldRefs prev bound (secondOf p))) fields) sp
     ERecUpdate base fields sp =>

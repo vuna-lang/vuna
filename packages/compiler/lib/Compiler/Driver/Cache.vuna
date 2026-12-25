@@ -54,7 +54,7 @@ fixDef ln rigs tbl (DtDef n ty body sp) = DtDef n (fixTerm ln rigs tbl 0 ty) (fi
 fixDef ln rigs tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm ln rigs tbl 0 ty) sp
 
 fixCtor : LangNames -> ArgRigs -> HashMap Int Value -> DtCtor -> DtCtor
-fixCtor ln rigs tbl (DtCtor n fam tele ty sp) = DtCtor n fam tele (fixTerm ln rigs tbl 0 ty) sp
+fixCtor ln rigs tbl (DtCtor n fam tele ty labels sp) = DtCtor n fam tele (fixTerm ln rigs tbl 0 ty) labels sp
 
 fixFieldMeta : LangNames -> ArgRigs -> HashMap Int Value -> Int -> DtFieldMeta -> DtFieldMeta
 fixFieldMeta ln rigs tbl arity (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixTerm ln rigs tbl (arity + fi) fty)

@@ -149,7 +149,7 @@ recordCtorOf : String -> List RecordParam -> List FieldDecl -> NodeRef -> Ctor
 recordCtorOf dname params fields sp =
   let
     s = nodeRefSpan sp
-  in Ctor dname (recordArrowType fields (recordRetType dname params s) s) (length fields) sp
+  in Ctor dname (recordArrowType fields (recordRetType dname params s) s) (length fields) Nothing sp
 
 -- | record 的 `deriving (...)` 展开成与 data 相同的实例规则（合成单构造子）。
 -- 值参数参与实例头应用，但不生成 class 约束上下文。
@@ -193,7 +193,7 @@ deriveCtxParams (p :: rest) ctors =
 
 anyCtorMentions : String -> List Ctor -> Bool
 anyCtorMentions p [] = False
-anyCtorMentions p ((Ctor cn ty ar cnsp) :: rest) = exprMentionsName p ty || anyCtorMentions p rest
+anyCtorMentions p ((Ctor cn ty ar _ cnsp) :: rest) = exprMentionsName p ty || anyCtorMentions p rest
 
 exprMentionsName : String -> Expr -> Bool
 exprMentionsName p (EVar n sp) = n == p
@@ -279,7 +279,7 @@ deriveWrapper tn methodName wantTy (c :: rest) hd sp =
 -- | `deriveWrapper` 的单构造子分支：校验构造子 arity 为 1、字段类型等于目标类型名，
 -- 然后生成转发到构造子的实例方法。
 deriveWrapperCtor : String -> String -> String -> Ctor -> Expr -> NodeRef -> Check Decl
-deriveWrapperCtor tn methodName wantTy (Ctor cn ty ar cnsp) hd sp =
+deriveWrapperCtor tn methodName wantTy (Ctor cn ty ar _ cnsp) hd sp =
   if ar == 1 then
     case deriveFieldTypes ty of
       dom :: rest =>
@@ -309,13 +309,13 @@ enumErr tn sp =
 
 anyCtorNonNullary : List Ctor -> Bool
 anyCtorNonNullary [] = False
-anyCtorNonNullary ((Ctor _ _ ar _) :: rest) = ar > 0 || anyCtorNonNullary rest
+anyCtorNonNullary ((Ctor _ _ ar _ _) :: rest) = ar > 0 || anyCtorNonNullary rest
 
 -- 列表字面量沿用 parser 的保留名编码（`@vuna@list@nil` / `@vuna@list@cons`），由 Elab
 -- 按期望族展开成对应族的 `Nil` / cons；不硬编码 `Base.Data.List` 的构造子。
 ctorEnumList : List Ctor -> NodeRef -> Expr
 ctorEnumList [] sp = EVar (reservedText RsListNil) sp
-ctorEnumList ((Ctor cn _ _ _) :: rest) sp =
+ctorEnumList ((Ctor cn _ _ _ _) :: rest) sp =
   EApp (EVar (reservedText RsListCons) sp) [EVar cn sp, ctorEnumList rest sp] sp
 
 -- | 把箭头链（`EApp (EVar "->")` 或 `EPi`）拆成字段类型列表：依次取出域类型。
@@ -354,7 +354,7 @@ showBody proj ctors scrut sp = ECase (EVar (scrut) sp) (showAlts proj ctors sp) 
 
 showAlts : String -> List Ctor -> NodeRef -> List Alt
 showAlts proj [] sp = []
-showAlts proj ((Ctor cn ty ar cnsp) :: rest) sp =
+showAlts proj ((Ctor cn ty ar _ cnsp) :: rest) sp =
   let
     vs = varNames "fa" ar
     pat = PCon (cn) (map (\v => PVar v sp) vs) sp
@@ -388,7 +388,7 @@ tupleShowBody proj ctors scrut sp = ECase (EVar (scrut) sp) (tupleShowAlts proj 
 
 tupleShowAlts : String -> List Ctor -> NodeRef -> List Alt
 tupleShowAlts proj [] sp = []
-tupleShowAlts proj ((Ctor cn ty ar cnsp) :: rest) sp =
+tupleShowAlts proj ((Ctor cn ty ar _ cnsp) :: rest) sp =
   let
     vs = varNames "fa" ar
     pat = PCon (cn) (map (\v => PVar v sp) vs) sp
@@ -420,7 +420,7 @@ hashBody proj combineProj ctors sp =
 -- | 每个构造子一个 `hash` 分支（构造子下标 + 字段 hash 的 `hashCombine` 链）。
 hashAlts : String -> String -> List Ctor -> Int -> NodeRef -> List Alt
 hashAlts proj combineProj [] i sp = []
-hashAlts proj combineProj ((Ctor cn ty ar cnsp) :: rest) i sp =
+hashAlts proj combineProj ((Ctor cn ty ar _ cnsp) :: rest) i sp =
   let
     vs = varNames "fa" ar
     pat = PCon (cn) (map (\v => PVar v sp) vs) sp
@@ -446,7 +446,7 @@ eqBody : LangNames -> List Ctor -> NodeRef -> Expr
 eqBody ln ctors sp = ECase (EVar ("sx") sp) (map (\c => eqAlt ln c sp) ctors) sp
 
 eqAlt : LangNames -> Ctor -> NodeRef -> Alt
-eqAlt ln (Ctor cn ty ar cnsp) sp =
+eqAlt ln (Ctor cn ty ar _ cnsp) sp =
   let
     vs = varNames "fa" ar
     pat = PCon (cn) (map (\v => PVar v sp) vs) sp
@@ -489,7 +489,7 @@ ordBody ln leProj ctors sp = ECase (EVar ("sx") sp) (ordAlts ln leProj ctors cto
 
 ordAlts : LangNames -> String -> List Ctor -> List Ctor -> Int -> NodeRef -> List Alt
 ordAlts _ leProj all [] i sp = []
-ordAlts ln leProj all ((Ctor cn ty ar cnsp) :: rest) i sp =
+ordAlts ln leProj all ((Ctor cn ty ar _ cnsp) :: rest) i sp =
   let
     vs = varNames "fa" ar
     pat = PCon (cn) (map (\v => PVar v sp) vs) sp
@@ -502,7 +502,7 @@ ordInner ln leProj i ar all sp = ordInnerGo ln leProj i ar all 0 sp
 
 ordInnerGo : LangNames -> String -> Int -> Int -> List Ctor -> Int -> NodeRef -> List Alt
 ordInnerGo _ leProj i ar [] j sp = []
-ordInnerGo ln leProj i ar ((Ctor cn ty car cnsp) :: rest) j sp =
+ordInnerGo ln leProj i ar ((Ctor cn ty car _ cnsp) :: rest) j sp =
   let
     gs = varNames "fb" car
     pat = PCon (cn) (map (\v => PVar v sp) gs) sp

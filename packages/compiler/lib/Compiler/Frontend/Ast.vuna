@@ -81,10 +81,12 @@ export record ClassParam(..) where
 
 export data Pat(..) : Type where
   PVar : String -> NodeRef -> Pat
-  -- as-pattern（`x@pat` / `(pat)@x`）：匹配内层模式，并把整个匹配值绑定到 x。
+  -- as-pattern（`x@pat`）：匹配内层模式，并把整个匹配值绑定到 x。
   PAs : String -> Pat -> NodeRef -> Pat
   PWild : NodeRef -> Pat
   PCon : String -> List Pat -> NodeRef -> Pat
+  -- 构造子命名字段模式 `C@{ f = p, .. }`（末尾 bool 表示是否写了省略号）。
+  PCtorFields : String -> List (String, Pat) -> Bool -> NodeRef -> Pat
   PInt : Int -> NodeRef -> Pat
   PStr : String -> NodeRef -> Pat
   PRecord : String -> List (String, Pat) -> NodeRef -> Pat
@@ -176,12 +178,17 @@ export data Expr(..) : Type where
   -- （`Nothing` = 默认 ω）。
   -- 匿名 `A -> B` 仍沿用 `EApp (EVar "->") [A, B]` 编码（默认 ω）。
   EPi : String -> Bool -> Maybe Qty -> Expr -> Expr -> NodeRef -> Expr
+  -- 构造子声明的命名字段组 `@{ f : A, ... } -> B`：只出现在构造子类型里，
+  -- 精化时展开成显式 Pi 链并记录字段标签。
+  ECtorFieldGroup : List (String, Expr) -> Expr -> NodeRef -> Expr
   ELet : List Binding -> Expr -> Bool -> NodeRef -> Expr
   -- 局部函数组不在这里：它是 `BindingValue.BClauses`（只作为绑定右值出现）。
   -- 由 Elab 用 `Elab.Match.multiToExpr` 降级成 lambda + 模式矩阵（与顶层 DFun 同一路径）。
   ECase : Expr -> List Alt -> NodeRef -> Expr
   EIf : Expr -> Expr -> Expr -> NodeRef -> Expr
   EField : Expr -> String -> NodeRef -> Expr
+  -- 构造子命名字段应用 `C@{ f = v }`（与记录字面量 `C { f = v }` 分开）。
+  ECtorFields : String -> List (String, Expr) -> NodeRef -> Expr
   ERecord : String -> List (String, Expr) -> NodeRef -> Expr
   ERecUpdate : Expr -> List (String, Expr) -> NodeRef -> Expr
   EDo : List DoStmt -> NodeRef -> Expr
@@ -233,10 +240,16 @@ export data DoStmt(..) : Type where
   -- `let pat = e`（同组可多条，含签名行与局部函数组）：纯绑定，只对块内后续语句可见。
   DLet : List Binding -> NodeRef -> DoStmt
 
+-- | 构造子显式字段的标签与 0 起始字段索引（只记命名字段组里的字段）。
+export record CtorFieldLabel(..) where
+  ctorFieldLabelName : String
+  ctorFieldIndex : Int
+
 export record Ctor(..) where
   ctorName : String
   ctorType : Expr
   ctorArity : Int
+  ctorFieldLabels : Maybe (List CtorFieldLabel)
   ctorRef : NodeRef
 
 export ctorSpan : Ctor -> Span
@@ -354,6 +367,7 @@ patSpan (PVar name r) = nodeRefSpan r
 patSpan (PAs name inner r) = nodeRefSpan r
 patSpan (PWild r) = nodeRefSpan r
 patSpan (PCon name pats r) = nodeRefSpan r
+patSpan (PCtorFields name fields rest r) = nodeRefSpan r
 patSpan (PInt n r) = nodeRefSpan r
 patSpan (PStr s r) = nodeRefSpan r
 patSpan (PRecord name fields r) = nodeRefSpan r
@@ -369,6 +383,7 @@ withPatRef r (PVar name _) = PVar name r
 withPatRef r (PAs name inner _) = PAs name inner r
 withPatRef r (PWild _) = PWild r
 withPatRef r (PCon name pats _) = PCon name pats r
+withPatRef r (PCtorFields name fields rest _) = PCtorFields name fields rest r
 withPatRef r (PInt n _) = PInt n r
 withPatRef r (PStr s _) = PStr s r
 withPatRef r (PRecord name fields _) = PRecord name fields r
@@ -379,6 +394,7 @@ patRef (PVar name r) = r
 patRef (PAs name inner r) = r
 patRef (PWild r) = r
 patRef (PCon name pats r) = r
+patRef (PCtorFields name fields rest r) = r
 patRef (PInt n r) = r
 patRef (PStr s r) = r
 patRef (PRecord name fields r) = r
@@ -394,6 +410,7 @@ patSubsumes (PAs _ inner _) q = patSubsumes inner q
 patSubsumes p (PAs _ inner _) = patSubsumes p inner
 patSubsumes (PCon c ps _) (PCon c2 qs _) = c == c2 && subsumePatList ps qs
 patSubsumes (PCon _ _ _) _ = False
+patSubsumes (PCtorFields _ _ _ _) _ = False
 patSubsumes (PInt n _) (PInt m _) = n == m
 patSubsumes (PInt _ _) _ = False
 patSubsumes (PStr s _) (PStr t _) = s == t
@@ -444,10 +461,12 @@ withExprRef r (EFloat raw _) = EFloat raw r
 withExprRef r (ELam ps body _) = ELam ps body r
 withExprRef r (EApp fn args _) = EApp fn args r
 withExprRef r (EPi name implicit qty dom cod _) = EPi name implicit qty dom cod r
+withExprRef r (ECtorFieldGroup fields cod _) = ECtorFieldGroup fields cod r
 withExprRef r (ELet binds body rec_ _) = ELet binds body rec_ r
 withExprRef r (ECase scrut alts _) = ECase scrut alts r
 withExprRef r (EIf c t e _) = EIf c t e r
 withExprRef r (EField base f _) = EField base f r
+withExprRef r (ECtorFields name fields _) = ECtorFields name fields r
 withExprRef r (ERecord name fields _) = ERecord name fields r
 withExprRef r (ERecUpdate base fields _) = ERecUpdate base fields r
 withExprRef r (EDo stmts _) = EDo stmts r
@@ -462,10 +481,12 @@ exprRef (EFloat raw r) = r
 exprRef (ELam ps body r) = r
 exprRef (EApp fn args r) = r
 exprRef (EPi name implicit qty dom cod r) = r
+exprRef (ECtorFieldGroup fields cod r) = r
 exprRef (ELet binds body _ r) = r
 exprRef (ECase scrut alts r) = r
 exprRef (EIf c t e r) = r
 exprRef (EField base f r) = r
+exprRef (ECtorFields name fields r) = r
 exprRef (ERecord name fields r) = r
 exprRef (ERecUpdate base fields r) = r
 exprRef (EDo stmts r) = r

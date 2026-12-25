@@ -47,10 +47,17 @@ dtDefTags = allValues
 
 -- ---------------------------------------------------------------
 -- 编码：精化产物
--- | `DtCtor`：族名、binder 表、闭合类型（span 丢弃）。
+-- | `DtCtor`：族名、binder 表、闭合类型、命名字段标签（span 丢弃）。
 encDtCtor : DtCtor -> List String -> List String
-encDtCtor (DtCtor name family tele ty _) acc =
-  encStr name $ encStr family $ encList encBinder tele $ encTerm ty acc
+encDtCtor (DtCtor name family tele ty labels _) acc =
+  encStr name $ encStr family $ encList encBinder tele $ encTerm ty $ encMaybeCtorFieldLabels labels acc
+
+encMaybeCtorFieldLabels : Maybe (List CtorFieldLabel) -> List String -> List String
+encMaybeCtorFieldLabels Nothing acc = encBool False acc
+encMaybeCtorFieldLabels (Just labels) acc = encBool True (encList encCtorFieldLabel labels acc)
+
+encCtorFieldLabel : CtorFieldLabel -> List String -> List String
+encCtorFieldLabel l acc = encStr l.ctorFieldLabelName $ encInt l.ctorFieldIndex acc
 
 -- | `DtFieldMeta`：字段名、声明序号、外层字段类型。
 encDtFieldMeta : DtFieldMeta -> List String -> List String
@@ -165,12 +172,28 @@ decTelePair fuel bytes =
     (decStr (fuel - 1) bytes)
     (\n, b1 => thenPair (decTerm (fuel - 1) b1) (\t, b2 => Just ((n, t), b2)))
 
+decMaybeCtorFieldLabels : Int -> Cur -> Maybe (Maybe (List CtorFieldLabel), Cur)
+decMaybeCtorFieldLabels fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decBool fuel bytes) (\b, b1 =>
+      if b then thenPair (decList decCtorFieldLabel (fuel - 1) b1) (\labels, b2 => Just (Just labels, b2))
+      else Just (Nothing, b1))
+
+decCtorFieldLabel : Int -> Cur -> Maybe (CtorFieldLabel, Cur)
+decCtorFieldLabel fuel bytes =
+  if fuel <= 0 then
+    Nothing
+  else
+    thenPair (decStr (fuel - 1) bytes) (\name, b1 => thenPair (decInt (fuel - 1) b1) (\idx, b2 => Just (CtorFieldLabel name idx, b2)))
+
 -- | 解析 `DtCtor`。
 decDtCtor : Int -> Cur -> Maybe (DtCtor, Cur)
 decDtCtor fuel bytes =
   thenPair
     (decStr (fuel - 1) bytes)
-    (\name, b1 => thenPair (decStr (fuel - 1) b1) (\family, b2 => thenPair (decList decBinder (fuel - 1) b2) (\tele, b3 => thenPair (decTerm (fuel - 1) b3) (\ty, b4 => Just (DtCtor name family tele ty Nothing, b4)))))
+    (\name, b1 => thenPair (decStr (fuel - 1) b1) (\family, b2 => thenPair (decList decBinder (fuel - 1) b2) (\tele, b3 => thenPair (decTerm (fuel - 1) b3) (\ty, b4 => thenPair (decMaybeCtorFieldLabels (fuel - 1) b4) (\labels, b5 => Just (DtCtor name family tele ty labels Nothing, b5))))))
 
 -- | 解析 `DtFieldMeta`。
 decDtFieldMeta : Int -> Cur -> Maybe (DtFieldMeta, Cur)

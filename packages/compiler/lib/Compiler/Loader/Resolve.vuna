@@ -908,6 +908,16 @@ resolvePatAlg ln _fuel modules label prefix ns imports =
               Just RsSigmaPair => OkC (PCon (sigmaCtorName ln) (map firstOf parts) sp, concatMap secondOf parts)
               _ => if isMacroRefName name then OkC (PCon (macroRefTarget name) (map firstOf parts) sp, concatMap secondOf parts) else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
+    (
+      \name =>
+        \fields =>
+          \rest =>
+            \sp =>
+              if isMacroRefName name then
+                OkC (PCtorFields (macroRefTarget name) (map firstOf fields) rest sp, concatMap secondOf fields)
+              else
+                Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PCtorFields name2 (map firstOf fields) rest sp, concatMap secondOf fields))
+    )
     (\name => \fields => \sp => if name == "" then OkC (PRecord "" (map firstOf fields) sp, concatMap secondOf fields) else if isMacroRefName name then OkC (PRecord (macroRefTarget name) (map firstOf fields) sp, concatMap secondOf fields) else Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
 
 resolveBindingSig : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Maybe BindingSig -> Check (Maybe BindingSig)
@@ -1204,6 +1214,10 @@ resolveExprRaw ln fuel modules label prefix ns imports scope expr =
       ECase scrut alts sp => mapScopedExprPat (resolveExpr ln (fuel - 1) modules label prefix ns imports) (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) scope (ECase scrut alts sp)
       EIf c t e sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EIf c t e sp)
       EField base fname sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EField base fname sp)
+      -- 构造子命名字段应用：名字解析成 canonical ctor，字段表达式按同一作用域下降。
+      ECtorFields name fields sp =>
+        Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (resolveExpr ln (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ECtorFields name2 fs sp)))
+      ECtorFieldGroup fields cod sp => resolveCtorFieldGroupExpr ln (fuel - 1) modules label prefix ns imports scope fields cod sp
       -- record 构造名要解析成 canonical ctor；字段表达式按同一作用域下降。
       ERecord name fields sp =>
         if name == "" then
@@ -1212,6 +1226,20 @@ resolveExprRaw ln fuel modules label prefix ns imports scope expr =
           Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (resolveExpr ln (fuel - 1) modules label prefix ns imports scope) fields) (\fs => OkC (ERecord name2 fs sp)))
       ERecUpdate base fields sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (ERecUpdate base fields sp)
       EDo stmts sp => resolveDo ln (fuel - 1) modules label prefix ns imports scope stmts (nodeRefSpan sp)
+
+resolveCtorFieldGroupExpr : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
+resolveCtorFieldGroupExpr ln fuel modules label prefix ns imports scope fields cod sp =
+  if fuel <= 0 then
+    icFuel "resolver"
+  else
+    case fields of
+      [] => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope cod) (\cod2 => OkC (ECtorFieldGroup [] cod2 sp))
+      (name, ty) :: rest =>
+        Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope ty) (\ty2 =>
+          Compiler.Common.Check.bind (resolveCtorFieldGroupExpr ln (fuel - 1) modules label prefix ns imports (name :: scope) rest cod sp) (\p =>
+            case p of
+              ECtorFieldGroup rest2 cod2 _ => OkC (ECtorFieldGroup ((name, ty2) :: rest2) cod2 sp)
+              _ => icInternal "resolveCtorFieldGroupExpr: field group lost"))
 
 -- 模板片段的名字解析（洞内表达式按普通作用域解析；文本块原样）。
 -- do 块在这里降级成 bind 的普通应用，类型检查与 codegen 无需认识 do。
@@ -1607,6 +1635,7 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
       EApp fn args sp => resolveTypeApp ln fuel modules label prefix ns imports bound fn args sp
       -- 同上——只做结构递归，允许与否交给下游检查器。
       EPi name implicit qty dom cod sp => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+      ECtorFieldGroup fields cod sp => resolveCtorFieldGroupType ln (fuel - 1) modules label prefix ns imports bound fields cod sp
       -- 类型级 λ（Sigma 类型语法归一后的 `Sigma A (\x => B)` 等）：binder 名加入 bound。
       ELam params body sp =>
         Compiler.Common.Check.bind
@@ -1616,6 +1645,20 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
       -- 默认仍报同一 `InvalidTypeExpression`，不需要在这里补分支。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => invalidTypeExpr ty
+
+resolveCtorFieldGroupType : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
+resolveCtorFieldGroupType ln fuel modules label prefix ns imports bound fields cod sp =
+  if fuel <= 0 then
+    icFuel "resolver"
+  else
+    case fields of
+      [] => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound cod) (\cod2 => OkC (ECtorFieldGroup [] cod2 sp))
+      (name, ty) :: rest =>
+        Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound ty) (\ty2 =>
+          Compiler.Common.Check.bind (resolveCtorFieldGroupType ln (fuel - 1) modules label prefix ns imports (name :: bound) rest cod sp) (\p =>
+            case p of
+              ECtorFieldGroup rest2 cod2 _ => OkC (ECtorFieldGroup ((name, ty2) :: rest2) cod2 sp)
+              _ => icInternal "resolveCtorFieldGroupType: field group lost"))
 
 -- | 类型位置的应用节点：头与实参各自按类型表达式解析（`Type` 头的结构放行在调用点）。
 resolveTypeApp : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> List String -> Expr -> List Expr -> NodeRef -> Check Expr
@@ -1630,10 +1673,10 @@ resolveTypeTopName label prefix name =
 
 -- | 解析构造子声明：构造子名与类型表达式都做名字解析。
 resolveCtorSpec : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> String -> Ctor -> Check Ctor
-resolveCtorSpec ln modules label prefix ns imports dname (Ctor ctor ty arity r) =
+resolveCtorSpec ln modules label prefix ns imports dname (Ctor ctor ty arity labels r) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan r)) (resolveCtorDecl label prefix dname ctor))
-    (\c2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Ctor c2 ty2 arity r)))
+    (\c2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (Ctor c2 ty2 arity labels r)))
 
 resolveDecl : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDecl ln modules label prefix ns imports d =

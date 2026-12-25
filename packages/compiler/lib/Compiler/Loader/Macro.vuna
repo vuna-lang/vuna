@@ -211,6 +211,7 @@ processExpr fuel site macroName params env expr =
                   env2 = (name, fresh) :: env
                 in Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EPi fresh implicit qty dom2 cod2 ref))
           )
+      ECtorFieldGroup fields cod ref => processCtorFieldGroup (fuel - 1) site macroName params env fields cod ref
       ELet binds body rec_ ref =>
         if rec_ then
           Compiler.Common.Check.bind (processLetRec (fuel - 1) site macroName params env binds body) (
@@ -228,6 +229,7 @@ processExpr fuel site macroName params env expr =
       EIf c t e ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env c) (\c2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env t) (\t2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env e) (\e2 => OkC (EIf c2 t2 e2 ref))))
       EField base fname ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => OkC (EField b fname ref))
       ERecord name fields ref => Compiler.Common.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecord (qualifyResult name name2) fs ref)))
+      ECtorFields name fields ref => Compiler.Common.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ECtorFields (qualifyResult name name2) fs ref)))
       ERecUpdate base fields ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecUpdate b fs ref)))
       EDo stmts ref =>
         Compiler.Common.Check.bind (processDo (fuel - 1) site macroName params env stmts) (
@@ -236,6 +238,17 @@ processExpr fuel site macroName params env expr =
                 (stmts2, _) => OkC (EDo stmts2 ref)
           )
       EInterp parts ref => Compiler.Common.Check.bind (mapInterpExpr (processExpr (fuel - 1) site macroName params env) parts) (\ps => OkC (EInterp ps ref))
+
+processCtorFieldGroup : Int -> MacroSite -> String -> List String -> List (String, String) -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
+processCtorFieldGroup fuel site macroName params env fields cod ref =
+  case fields of
+    [] => Compiler.Common.Check.bind (processExpr fuel site macroName params env cod) (\cod2 => OkC (ECtorFieldGroup [] cod2 ref))
+    (name, ty) :: rest =>
+      Compiler.Common.Check.bind (processExpr fuel site macroName params env ty) (\ty2 =>
+        Compiler.Common.Check.bind (processCtorFieldGroup (fuel - 1) site macroName params ((name, name) :: env) rest cod ref) (\p =>
+          case p of
+            ECtorFieldGroup rest2 cod2 _ => OkC (ECtorFieldGroup ((name, ty2) :: rest2) cod2 ref)
+            _ => icInternal "processCtorFieldGroup: field group lost"))
 
 -- | 逐项处理模板表达式。
 processExprList : Int -> MacroSite -> String -> List String -> List (String, String) -> List Expr -> Check (List Expr)
@@ -586,6 +599,12 @@ renamePat site macroName params env (PCon name pats ref) =
       \r =>
         case r of
           (ps2, added) => OkC (PCon (wrapResolvedName name) ps2 ref, added)
+    )
+renamePat site macroName params env (PCtorFields name fields rest ref) =
+  Compiler.Common.Check.bind (renamePatFields site macroName params env fields) (
+      \r =>
+        case r of
+          (fs2, added) => OkC (PCtorFields (wrapResolvedName name) fs2 rest ref, added)
     )
 renamePat site macroName params env (PRecord name fields ref) =
   Compiler.Common.Check.bind (renamePatFields site macroName params env fields) (
