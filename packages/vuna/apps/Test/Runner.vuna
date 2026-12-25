@@ -38,6 +38,10 @@ import Test.Project as TProject
 import Test.Report as TReport
 import Test.Source as TSource
 
+-- | 内部：连接确定类型的结构字符串列表（兼容旧锚点 List 版 join）。
+joinList : String -> List String -> String
+joinList sep parts = join sep parts
+
 -- | `vuna test` 的包内测试选项；默认构造值等价于串行、不过滤、跑全部。
 export record PkgTestOpts where
   -- | `--filter PAT` / `--only PAT`（可重复）：对 `<owner>/<rel>` 做子串匹配。
@@ -1047,7 +1051,7 @@ fixtureWorkDir sctx sidecar caseTmp =
 -- | 内部：夹具复制脚本：建 case 相对路径的目录链，同级条目软链回真实仓库，再复制夹具。
 fixtureCopyScript : String
 fixtureCopyScript =
-  joinText
+  joinList
     "\n"
     ["set -eu", "repo=$1", "rel=$2", "src=$3", "root=$4", "anc=$(dirname \"$rel\")", "cur=$root", "srcdir=$repo", "oldifs=$IFS", "IFS=/", "for seg in $anc; do", "  if [ \"$seg\" = \".\" ]; then continue; fi", "  mkdir -p \"$cur/$seg\"", "  for e in \"$srcdir\"/* \"$srcdir\"/.[!.]*; do", "    if [ -e \"$e\" ] || [ -L \"$e\" ]; then", "      b=$(basename \"$e\")", "      if [ \"$cur\" = \"$root\" ] && [ \"$b\" = \"vuna.toml\" ]; then continue; fi", "      if [ \"$b\" != \"$seg\" ] && [ ! -e \"$cur/$b\" ] && [ ! -L \"$cur/$b\" ]; then ln -s \"$e\" \"$cur/$b\"; fi", "    fi", "  done", "  cur=$cur/$seg", "  srcdir=$srcdir/$seg", "done", "IFS=$oldifs", "dest=$root/$rel", "mkdir -p \"$dest\"", "cp -R \"$src/.\" \"$dest\""]
 
@@ -1236,7 +1240,7 @@ execCacheKey cache inputs sidecar wrapper =
     closureText = join "\n" (map closureModKey modules)
     wrapperKey = strFromInt (hashTextStrong wrapper)
     keyText =
-      joinText
+      joinList
         "|"
         [buildCacheSchema, "exec", cache.pcContext, cache.pcManifest, sidecar.scName, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
   in strFromInt $ hashTextStrong keyText
@@ -1250,7 +1254,7 @@ execWrapperSource sctx sidecar =
     imports =
       "import ${moduleName} as M\nimport Test.Case\nimport Test.Exec as TExec\nimport Test.Expect as TExpect\n"
         ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
-  in joinText
+  in joinList
     ""
     [imports, "\nmain : () ->{console, process, clock, fs, Prelude.env} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"\" [\n", "    Case \"${escapeStr sidecar.scName}\" (${metaLiteral (execMeta sidecar)}) Ready (\n", "      TExec.runExecutorCase\n", "        (${execCaseLiteral sctx sidecar})\n", "        [${expectsListsLiteral sidecar}]\n", "        M.run)\n", "  ]\n"]
 
@@ -1532,7 +1536,7 @@ caseCacheKey cache inputs spec wrapper =
     sourceKey = strFromInt $ hashTextStrong $ fromMaybe "" source
     wrapperKey = strFromInt (hashTextStrong wrapper)
     keyText =
-      joinText
+      joinList
         "|"
         [buildCacheSchema, "module", cache.pcContext, cache.pcManifest, spec.specName, sourceKey, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
   in (strFromInt (hashTextStrong keyText))
@@ -1546,7 +1550,7 @@ bundleCacheKey cache inputs specs wrapper =
     wrapperKey = strFromInt (hashTextStrong wrapper)
     specText = join "\n" (map specNameOf specs)
     keyText =
-      joinText
+      joinList
         "|"
         [bundleCacheSchema, "bundle", cache.pcContext, cache.pcManifest, specText, wrapperKey, strFromInt cache.pcCompilerFp, closureText]
   in "bundle-" ++ strFromInt (hashTextStrong keyText)
@@ -2226,7 +2230,7 @@ bundleWrapperSource specs =
       bundleImportLines 0 specs
         ++ "import Test.Case\n" ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
     entries = bundleEntries 0 specs
-  in joinText
+  in joinList
     ""
     [imports, "\nmain : () ->{console, process, clock, fs, Prelude.env} String\nmain () =\n  runCaseBundle [\n", join ",\n" entries, "\n  ]\n"]
 
@@ -2268,7 +2272,7 @@ caseWrapperSource spec cases =
       "import ${moduleName} as M\nimport Test.Case\n"
         ++ join "" (map (\m => "import ${m}\n") caseWrapperImports)
     entries = map caseEntry cases
-  in joinText
+  in joinList
     ""
     [imports, "\nmain : () ->{console, process, clock, fs, Prelude.env} String\nmain () =\n", "  runCaseModule \"${caseName}\" \"${spec.specName}\" [\n", join ",\n" entries, "\n  ]\n"]
 
