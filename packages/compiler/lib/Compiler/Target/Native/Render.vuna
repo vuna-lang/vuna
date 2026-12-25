@@ -341,6 +341,9 @@ memString : String -> List String -> Bool
 memString _ [] = False
 memString s (x :: rest) = s == x || memString s rest
 
+moduleKeyOfNames : List String -> String
+moduleKeyOfNames names = join "." names
+
 moduleKeyOfFunc : NativeFunc -> String
 moduleKeyOfFunc f = join "." f.nfModule
 
@@ -353,8 +356,8 @@ moduleKeysOf : NativeProgram -> List String
 moduleKeysOf p =
   let
     withFuncs = foldl pushModuleKey [] (map moduleKeyOfFunc p.npFuncs)
-    withLits = foldl pushModuleKey withFuncs (map (\q => join "." (firstOf q)) p.npModuleLits)
-    withFloats = foldl pushModuleKey withLits (map (\q => join "." (firstOf q)) p.npModuleFloats)
+    withLits = foldl pushModuleKey withFuncs (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleLits)
+    withFloats = foldl pushModuleKey withLits (map (\q => moduleKeyOfNames (firstOf q)) p.npModuleFloats)
     keys = foldl pushModuleKey withFloats (map firstOf p.npCachedModuleTexts)
   in List.sortBy (\a, b => moduleKeyOrder a <= moduleKeyOrder b) keys
 
@@ -400,7 +403,10 @@ groupFloats groups = foldl pushFloats (HashMap.fromList []) groups
 
 -- | 模块 key -> 相对文件路径：`runtime` -> `runtime.s`，`A.B` -> `A/B.s`。
 fileOfKey : String -> String
-fileOfKey key = join "/" (split "." key) ++ ".s"
+fileOfKey key =
+  let
+    parts = (split "." key : List String)
+  in join "/" parts ++ ".s"
 
 renderProgramFile : NativeProgram -> HashMap String (List NativeFunc) -> HashMap String (List NativeStrLit) -> HashMap String (List NativeFloatLit) -> String -> String
 renderProgramFile p funcsTbl litsTbl floatsTbl key =

@@ -28,7 +28,10 @@ traceRoot root = "${root}/.local/test-suite/trace"
 
 -- | case id → 文件名（`/` 换成 `__`；id 的其余字符都是文件系统安全字符）。
 export traceFileName : String -> String
-traceFileName id = join "__" (split "/" id : List String)
+traceFileName id =
+  let
+    parts = (split "/" id : List String)
+  in join "__" parts
 
 -- | 一个 case 的 trace 文件路径。
 export traceFileOf : String -> String -> String

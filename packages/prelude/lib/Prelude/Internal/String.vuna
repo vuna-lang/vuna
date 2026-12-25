@@ -1,21 +1,17 @@
--- | 字符串工具。长度以 UTF-8 字节计（`Nat`）；底层只使用字符串原语（`strAt` / `strLength` / `strSubstring` / `strConcatMany` / `++`，以及 `Hashable` 用的 `strHash`）与 [Base.Data.List]。`split` / `trim` / `contains` / `parseInt` / `parseNat` 都按**字节索引**扫描，不建中间字节容器（`strUnpack` / `strPack` 只留给真正需要字节序列的调用方）；`split` 用显式 fuel 计步（上界 `2*len(text)+len(sep)+2`）满足终止性检查，空分隔符退化为逐字节切分。`split` / `lines` 通过 `Collection` 协议构造目标容器；`join` / `unlines` 目前仍以结构 List 为输入。`Eq` / `Ord` / `Hashable` / `Semigroup` / `Monoid` 实例落在本模块。
+-- | 字符串工具。长度以 UTF-8 字节计（`Nat`）；底层只使用字符串原语（`strAt` / `strLength` / `strSubstring` / `++`，以及 `Hashable` 用的 `strHash`）。`split` / `trim` / `contains` / `parseInt` / `parseNat` 都按**字节索引**扫描，不建中间字节容器（`strUnpack` / `strPack` 只留给真正需要字节序列的调用方）；`split` 用显式 fuel 计步（上界 `2*len(text)+len(sep)+2`）满足终止性检查，空分隔符退化为逐字节切分。`split` / `lines` 通过 `Collection` 协议构造目标容器；`join` / `unlines` 接受任意 `Foldable` 容器。`Eq` / `Ord` / `Hashable` / `Semigroup` / `Monoid` 实例落在本模块。
 -- `String` 是 primitive 类型，Eq / Ord 实例跟类型模块走（落点规则见 Base/Eq.vuna）。
 -- 模板字符串降级引用 Prelude.interp（split 依赖需要显式 import）。
 
 import Prelude.Internal.Fixity
 import Prelude.Internal.Prim
-import Prelude.Internal.List
 import Prelude.Internal.Bool
 import Prelude.Internal.Nat
 import Prelude.Internal.Maybe
 import Prelude.Internal.Int
 import Prelude.Internal.Class
+import Prelude.Internal.Foldable
 import Prelude.Internal.Hashable
 import Prelude.Internal.Monoid
-
-_map : (a -> b) -> List a -> List b
-_map f [] = []
-_map f (x :: xs) = f x :: _map f xs
 
 -- | UTF-8 字节长度（度量是 `Nat`；底层 `strLength` 仍是 Int 原语）。
 export byteLength : String -> Nat
@@ -61,23 +57,27 @@ splitSep sep text start i n ls fuel =
 _sepAt : String -> String -> Int -> Int -> Int -> Bool
 _sepAt sep text i n ls = i + ls <= n && sameBytes i sep text 0 ls ls
 
--- | 用 `sep` 连接字符串列表（一次 `strConcatMany` 单遍分配，避免逐段拼接的 O(n²) 拷贝）。
-export join : String -> List String -> String
-join sep xs = strConcatMany (_interleave sep xs)
+-- | 内部：右折叠时把前一个非空结果接到当前元素之后。
+joinStep : String -> String -> Maybe String -> Maybe String
+joinStep sep x acc =
+  case acc of
+    Nothing => Just x
+    Just rest => Just (x ++ sep ++ rest)
 
--- | 内部：把 `sep` 插到相邻元素之间，结果交给一次 `strConcatMany`。
-_interleave : String -> List String -> List String
-_interleave sep [] = []
-_interleave sep [x] = [x]
-_interleave sep (x :: rest) = x :: sep :: _interleave sep rest
+-- | 用 `sep` 连接可折叠容器中的字符串。
+export join : Foldable t => String -> t String -> String
+join sep xs =
+  case fold (joinStep sep) Nothing xs of
+    Nothing => ""
+    Just text => text
 
 -- | 按 `\n` 切分；与 `split` 一致，末尾换行会产生一个空串尾元素。
 export lines : Collection c String => String -> c String
 lines s = split "\n" s
 
--- | 每行补 `\n` 后拼接（`lines` 的逆操作，空列表得到空串）。
-export unlines : List String -> String
-unlines xs = strConcatMany (_map (\x => "${x}\n") xs)
+-- | 每行补 `\n` 后拼接（`lines` 的逆操作，空容器得到空串）。
+export unlines : Foldable t => t String -> String
+unlines xs = fold (\x, acc => x ++ "\n" ++ acc) "" xs
 
 -- | 去掉左侧空白（空格 / `\t` / `\n` / `\r`）。
 export trimLeft : String -> String

@@ -10,6 +10,10 @@ export append : List a -> List a -> List a
 append [] ys = ys
 append (x :: xs) ys = x :: append xs ys
 
+-- | 用分隔符连接结构字符串列表；供显式持有 List String 的调用点使用。
+export joinText : String -> List String -> String
+joinText sep xs = join sep xs
+
 -- | 内部：把 `xs` 逆序前插到 `acc` 上（尾递归，供 `reverse` / `concatMapGo` 复用）。
 reverseOnto : List a -> List a -> List a
 reverseOnto [] acc = acc

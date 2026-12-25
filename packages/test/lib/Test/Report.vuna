@@ -304,7 +304,11 @@ xmlEscape s =
 -- | 内部：文本替换（`split` + `join`，空 needle 原样返回）。
 replaceText : String -> String -> String -> String
 replaceText needle repl text =
-  if byteLength needle == 0 then text else join repl (split needle text : List String)
+  if byteLength needle == 0 then text
+  else
+    let
+      parts = (split needle text : List String)
+    in join repl parts
 
 instance Eq Summary where
   (==) a b =
