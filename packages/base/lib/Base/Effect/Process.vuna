@@ -7,7 +7,7 @@ export data ChildReadResult(..) : Type where
   ChildEof : ChildReadResult
   ChildTimeout : ChildReadResult
 
--- BOOTSTRAP-TODO(v0.1.1-alpha.6): argv 仍使用 List String 以兼容旧锚点默认 handler，见 TODO.md。
+-- BOOTSTRAP-TODO(v0.1.1-alpha.7): argv 仍使用 List String 以兼容旧锚点默认 handler，见 TODO.md。
 export effect process
   ctl selfArgs : () -> List String
   ctl selfExit : Int -> Int
