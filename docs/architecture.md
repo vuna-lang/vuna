@@ -23,8 +23,9 @@ binary64 bits，Core/IR 只携带该规范 bits，native 以 `.quad` 常量落�
 `elab` 以文件为选择单位：`<file>` 查该文件，目录递归扫描全部 `.vuna`，每个文件按位置选择
 包上下文、依赖与模块/入口规则；`[export].modules` 只约束跨包 import 可见性，不裁剪检查面，
 且不得列出路径含精确 `Internal` 段的内部模块。`Prelude.Internal.*` 是 Prelude 门面的内部
-实现片段：不自动注入 `Prelude`，由门面 import 并重导出；编译器识别的库级契约项（`LangItem`）
-按公开模块导出表解析到 canonical target，不硬编码库内路径。
+实现片段：不自动注入 `Prelude`，由门面 import 并重导出；编译器识别的库级契约项按用途
+分为 Core / Class / Protocol / Backend / Effect 五个闭集合，按公开模块导出表解析到
+canonical target，不硬编码库内路径；解析结果在加载期生成并随解析结果缓存。
 
 ## 包
 
