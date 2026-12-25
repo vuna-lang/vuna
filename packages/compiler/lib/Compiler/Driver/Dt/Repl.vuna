@@ -96,7 +96,7 @@ replCheckPartsAux start pkgName deps parts ifaces cache =
                       depDatas = concatMap cachedDatas deps
                       depDefs = concatMap cachedDefs deps
                       depGlobals = concatMap cachedGlobals deps
-                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals $ append depGlobals $ dtProgGlobals prog) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) prog.dtProgEntryMain (dtProgLang prog)
+                      assembled = DtProgram (append depDatas (dtProgDatas prog)) (append depDefs (dtProgDefs prog)) (dtProgGoals prog) (dtProgSols prog) (dedupGlobals $ append depGlobals $ dtProgGlobals prog) (dtProgInsts prog) (dtProgClasses prog) prog.dtProgNext prog.dtProgDepths (dtProgWarnings prog) prog.dtProgEntryMain (dtProgLang prog) (dtProgArtifactOwners prog)
                     in OkC ((assembled, secondOf p), if cacheable then Just (AuxCache key preparedAux (ecEmptyFor ln, []) [] []) else Nothing)
                 )
           )

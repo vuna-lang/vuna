@@ -234,6 +234,15 @@ builtinGlobals ln =
     (builtinTypeGlobals ln)
     (append (builtinValueGlobals ln) (append (compilerHelperGlobals ln) (internalValueGlobals ln)))
 
+-- | 共享内建 / 编译器 helper 的全局名（与 `builtinGlobals` 同一注入来源）。
+-- 已由源码模块声明的类型名（`Int` / `String` / `Float` / `Array`）归源码模块所有，
+-- 不在此列；入口执行固定 helper 虽不进入 globals 注入，但同属编译器共享产物。
+export compilerBuiltinArtifactNames : LangNames -> List String
+compilerBuiltinArtifactNames ln =
+  append
+    (filter (\n => not (memName n (builtinDeclaredTypeNames ln))) (map firstOf (builtinGlobals ln)))
+    [entryRunName]
+
 -- 「禁止重定义」名单：primitive 类型名 + 内建类型构造子 + 全部用户可见内建值名。
 -- 只在**匿名入口**（ad-hoc / REPL 源码）里可能命中——模块与包入口的声明会被
 -- mangle 成 `<Module>.name`，不会与内建裸名相撞。

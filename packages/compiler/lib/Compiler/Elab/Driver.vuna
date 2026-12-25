@@ -820,7 +820,7 @@ dtEvalExprInInfo ln prog expr = dtEvalExprInInfoCore ln prog expr
 dtEvalExprInInfoCore : LangNames -> DtProgram -> Expr -> Check (String, String)
 dtEvalExprInInfoCore ln prog expr =
   case prog of
-    DtProgram datas defs _goals sols globals insts classes next _depths warnings _entryMain _lang =>
+    DtProgram datas defs _goals sols globals insts classes next _depths warnings _entryMain _lang _owners =>
       let
         -- axiom 无体，不进 delta 展开 / 求值环境（只剩 globals 里的类型）。
         bodies = defBodyPairs defs
@@ -1166,20 +1166,20 @@ isUnitDomain : LangNames -> Term -> Bool
 isUnitDomain ln (TGlobal g) = g == unitTypeName ln
 isUnitDomain _ _ = False
 
--- | 收尾阶段的入口形状判定与 wrapper 合成：返回（入口绑定名，定义表）。
+-- | 收尾阶段的入口形状判定与 wrapper 合成：返回（入口绑定名，定义表，合成定义名）。
 -- `MeValue` 原样返回；`MeUnitFn` 追加 wrapper 并返回它的名字；其它 Pi 形状报
 -- `TC_MainEntryUnsupported`（入口不存在时不做任何判断）。
-synthMainEntry : LangNames -> Maybe String -> List DtDef -> Check (Maybe String, List DtDef)
-synthMainEntry _ Nothing defs = OkC (Nothing, defs)
+synthMainEntry : LangNames -> Maybe String -> List DtDef -> Check (Maybe String, List DtDef, List String)
+synthMainEntry _ Nothing defs = OkC (Nothing, defs, [])
 synthMainEntry ln (Just mainName) defs =
   case findDefByName mainName defs of
-    Nothing => OkC (Just mainName, defs)
+    Nothing => OkC (Just mainName, defs, [])
     Just mainDef =>
       let
         sp = fromMaybe spanEmpty (dtDefSpan mainDef)
         ty = dtDefType mainDef
       in case mainEntryShapeOf ln ty of
-        MeValue => OkC (Just mainName, defs)
+        MeValue => OkC (Just mainName, defs, [])
         MeUnsupported => mainEntryUnsupported sp ty
         MeUnitFn row cod =>
           let
@@ -1191,7 +1191,7 @@ synthMainEntry ln (Just mainName) defs =
                 (mainUnitWrapperTy row (substVarAt 0 unitTerm cod) sp)
                 (TApp (TGlobal mainName) unitTerm RigOmega sp)
                 (Just sp)
-          in OkC (Just mainEntryDefName, append defs [wrapper])
+          in OkC (Just mainEntryDefName, append defs [wrapper], [mainEntryDefName])
 
 -- | `TC_MainEntryUnsupported`：入口是 Pi，但不是单参数 `Unit` 函数。
 mainEntryUnsupported : Span -> Term -> Check a
@@ -1204,15 +1204,15 @@ mainEntryUnsupported sp ty =
 -- main 不存在、入口行、参数与 Show 的判断都在这里。`entryMain` 是入口绑定全名
 -- （`Nothing` = 本次精化没有入口，不合成）；`synthMainEntry` 合成 wrapper 后传进来的
 -- 是这个 wrapper 的名字，所以下面的判断都按「零参、类型是入口结果类型」进行。
-synthMainShow : Ec -> List (String, Term) -> Maybe String -> List DtDef -> Check (List DtDef)
-synthMainShow _ec _globals Nothing defs = OkC defs
+synthMainShow : Ec -> List (String, Term) -> Maybe String -> List DtDef -> Check (List DtDef, List String)
+synthMainShow _ec _globals Nothing defs = OkC (defs, [])
 synthMainShow ec globals (Just mainName) defs = synthMainShowFor ec globals mainName defs
 
 -- | 按入口绑定名合成 `@vuna@main_show`：入口不存在时原样返回。
-synthMainShowFor : Ec -> List (String, Term) -> String -> List DtDef -> Check (List DtDef)
+synthMainShowFor : Ec -> List (String, Term) -> String -> List DtDef -> Check (List DtDef, List String)
 synthMainShowFor ec globals mainName defs =
   case findDefByName mainName defs of
-    Nothing => OkC defs
+    Nothing => OkC (defs, [])
     Just mainDef =>
       let
         sp =
@@ -1241,15 +1241,15 @@ matchedBodies defs =
           Nothing => []
     ) defs
 
-synthMainShowInner : Ec -> List (String, Term) -> List DtDef -> List (String, Term) -> Span -> Term -> String -> Check (List DtDef)
+synthMainShowInner : Ec -> List (String, Term) -> List DtDef -> List (String, Term) -> Span -> Term -> String -> Check (List DtDef, List String)
 synthMainShowInner ec globals defs bodies sp inner _kind =
   let
     ln = ecLangOf ec
     tyVal = force (HashMap.fromList bodies) (ecSolsP ec) defaultFuel (eval ln [] inner)
     _tyTerm = quote ln 0 tyVal
-  in if mainShowBuiltinTy ln tyVal then OkC defs else synthMainShowGo ec globals defs sp tyVal
+  in if mainShowBuiltinTy ln tyVal then OkC (defs, []) else synthMainShowGo ec globals defs sp tyVal
 
-synthMainShowGo : Ec -> List (String, Term) -> List DtDef -> Span -> Value -> Check (List DtDef)
+synthMainShowGo : Ec -> List (String, Term) -> List DtDef -> Span -> Value -> Check (List DtDef, List String)
 synthMainShowGo ec globals defs sp tyVal =
   let
     ln = ecLangOf ec
@@ -1277,7 +1277,7 @@ synthMainShowGo ec globals defs sp tyVal =
                 (TPi "x" False Rig1 (emptyRowTermWith ln) tyTerm (TGlobal (strTypeName ln)))
                 body
                 (Just sp)
-          in OkC $ rezonkDefs ec $ append defs [def]
+          in OkC (rezonkDefs ec $ append defs [def], [mainShowDefName])
 
 mainShowMissing : LangNames -> Span -> Value -> Check a
 mainShowMissing ln sp tyVal =
@@ -1337,36 +1337,47 @@ finishCore termAux decls entryMain core =
                 in Compiler.Common.Check.bind (obsCheck "vuna.elab.main.entry" (\_ => synthMainEntry (ecLangOf ec4) entryMain allDefs0)) (
                     \p =>
                       case p of
-                        (entryName, entryDefs) =>
+                        (entryName, entryDefs, entrySynthetic) =>
                           Compiler.Common.Check.bind (obsCheck "vuna.elab.main.show" (\_ => synthMainShow ec4 globals entryName entryDefs)) (
-                              \allDefs =>
-                                let
-                                  -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
-                                  -- 换成提升后的类型（O(n)）。
-                                  defsTblOut = HashMap.insertAll (map (\x => (dtDefName x, dtDefType x)) allDefs) (HashMap.fromList [])
-                                  globalsOut =
-                                    map (
-                                        \g =>
-                                          case HashMap.lookup (firstOf g) defsTblOut of
-                                            Just ty => (firstOf g, ty)
-                                            Nothing => g
-                                      ) globals
-                                  _ = log! "info" "extradefs-done"
-                                in Compiler.Common.Check.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
-                                    \ec5 =>
-                                      let
-                                        termInput = elabTermInput (ecLangOf ec5) datas1 (ecClasses ec5) allDefs
-                                      in Compiler.Common.Check.bind (obsCheck "vuna.elab.rows" (\_ => validateProgramRowTypes ec5 allDefs datas1)) (
-                                          \_ => Compiler.Common.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups (ecLangOf ec5) (firstOf termInput) (secondOf termInput) termAux decls)) (
-                                              \_ =>
-                                                let
-                                                  -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
-                                                  -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
-                                                  _ = log! "info" "termination-done"
-                                                in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryName (ecLangOf ec5)
+                              \q =>
+                                case q of
+                                  (allDefs, showSynthetic) =>
+                                    let
+                                      -- 正文阶段不逐定义重建 globals（O(n²)）；这里用最终定义集一次性把签名类型
+                                      -- 换成提升后的类型（O(n)）。
+                                      defsTblOut = HashMap.insertAll (map (\x => (dtDefName x, dtDefType x)) allDefs) (HashMap.fromList [])
+                                      globalsOut =
+                                        map (
+                                            \g =>
+                                              case HashMap.lookup (firstOf g) defsTblOut of
+                                                Just ty => (firstOf g, ty)
+                                                Nothing => g
+                                          ) globals
+                                      entrySyntheticOwner =
+                                        case entryMain of
+                                          Nothing => defaultEntryOwner
+                                          Just name => entryOwnerOfName name
+                                      _ = log! "info" "extradefs-done"
+                                    in Compiler.Common.Check.bind (obsCheck "vuna.elab.usage" (\_ => checkProgramUsage ec4 allDefs)) (
+                                        \ec5 =>
+                                          let
+                                            ln5 = ecLangOf ec5
+                                            termInput = elabTermInput ln5 datas1 (ecClasses ec5) allDefs
+                                            artifactOwners =
+                                              append
+                                                (map (\n => (n, OwnerCompilerBuiltin)) (compilerBuiltinArtifactNames ln5))
+                                                (map (\n => (n, OwnerEntrySynthetic entrySyntheticOwner)) (append entrySynthetic showSynthetic))
+                                          in Compiler.Common.Check.bind (obsCheck "vuna.elab.rows" (\_ => validateProgramRowTypes ec5 allDefs datas1)) (
+                                              \_ => Compiler.Common.Check.bind (obsCheck "vuna.term" (\_ => checkTerminationGroups ln5 (firstOf termInput) (secondOf termInput) termAux decls)) (
+                                                  \_ =>
+                                                    let
+                                                      -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
+                                                      -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
+                                                      _ = log! "info" "termination-done"
+                                                    in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryName ln5 artifactOwners
+                                                )
                                             )
-                                        )
-                                  )
+                                      )
                             )
                   )
             )

@@ -13,6 +13,7 @@ import Compiler.Core.Eval
 import Compiler.Core.Conv
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
+import Compiler.Common.Loc
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 
@@ -1105,6 +1106,28 @@ newMeta ctx ec =
 export forceVal : Ec -> Value -> Value
 forceVal ec v = force (ecDefTbl ec) (ecSolsP ec) defaultFuel v
 
+-- ---------------------------------------------------------------
+-- 产物归属
+-- ---------------------------------------------------------------
+-- 闭合归属变体：源码声明产物由模块拥有；共享内建 / helper 由编译器内建单元拥有；
+-- 入口收尾合成定义绑定具体入口模块。归属不是名字前缀或手写名单的推断结果，必须由
+-- 生产方显式给出（见 `dtProgArtifactOwners` 与 `Driver.Owner` 的声明归属表）。
+export data ArtifactOwner(..) : Type where
+  OwnerModule : String -> ArtifactOwner
+  OwnerCompilerBuiltin : ArtifactOwner
+  OwnerEntrySynthetic : String -> ArtifactOwner
+
+-- | 匿名入口的合成归属单元名（与 `Driver.Owner.entryOwner` 同值）。
+export defaultEntryOwner : String
+defaultEntryOwner = "Main"
+
+-- | 入口绑定名 → 归属单元（具名入口取模块前缀，匿名入口归 `defaultEntryOwner`）。
+export entryOwnerOfName : String -> String
+entryOwnerOfName name =
+  let
+    prefix = prefixOfName name
+  in if prefix == "" then defaultEntryOwner else prefix
+
 -- 完整精化，额外返回洞目标与最终状态（供 LSP 的洞显示）。
 -- 还带上收尾时的 globals / 实例表 / 类表 / 元变量游标——REPL 的表达式求值要在
 -- 与程序相同的环境里精化一条表达式（`dtEvalExprIn`），这些状态不属于「定义」但对
@@ -1128,6 +1151,10 @@ export record DtProgram(..) where
   dtProgEntryMain : Maybe String
   -- | 本次程序对应的库级契约解析表（Core 求值 / lowering / 诊断显示共用）。
   dtProgLang : LangNames
+  -- | 非源码声明产物的显式归属（共享内建 globals / 入口收尾合成定义）。
+  -- 源码模块产物仍由 `Driver.Owner` 从声明 / 接口推导；这两类没有源码声明，
+  -- 由生产方在组装程序时登记闭合归属，iface 不再按名字白名单或 `@vuna@` 前缀猜。
+  dtProgArtifactOwners : List (String, ArtifactOwner)
 
 -- 解表 → 索引（键 = 元变量编号的十进制串）。解表里每个元变量最多一条解，顺序无关。
 export solsToTbl : List (Int, Value) -> HashMap Int Value

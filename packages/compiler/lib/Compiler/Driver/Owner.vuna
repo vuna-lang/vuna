@@ -13,7 +13,6 @@ import Base
 import Compiler.Common.Check
 import Compiler.Common.LangItem
 import Compiler.Frontend.Ast
-import Compiler.Common.Intrinsics
 import Base.Container.HashMap as HashMap
 import Compiler.Driver.Cache
 import Compiler.Elab.Derive
@@ -28,7 +27,7 @@ splitNoSpan = Span "" 0 0 0 0 0 0
 
 -- 匿名入口的合成单元名（没有模块名的入口声明与入口合成名归到这里）。
 export entryOwner : String
-entryOwner = "Main"
+entryOwner = defaultEntryOwner
 
 -- | 入口声明的归属单元：具名入口取声明名的模块前缀（`Apps.Main.main` → `Apps.Main`），
 -- 匿名入口的裸名归合成单元 `Main`。
@@ -36,10 +35,7 @@ export entryOwnerOf : List Decl -> String
 entryOwnerOf decls =
   case splitDeclNames decls of
     [] => entryOwner
-    name :: _ =>
-      let
-        prefix = modulePrefixOfName name
-      in if prefix == "" then entryOwner else prefix
+    name :: _ => entryOwnerOfName name
 
 -- | 名字的模块前缀（`A.B.f` → `A.B`；无点时 `""`）；实现收敛到 `Source.prefixOfName`。
 export modulePrefixOfName : String -> String
@@ -232,13 +228,6 @@ splitDataOwnerOf meta d =
       else
         icInternal "DT split: cannot determine module for data `${dtDataName d}`"
 
--- Elab 收尾合成的内部名字（`@vuna@` 前缀，如 `@vuna@main_show`）不属于任何源
--- 模块、也没有模块前缀；它们由入口收尾阶段产生，归入口单元 `Main`。
--- 只放行这一族名字：普通无前缀定义仍按「无法确定模块」报错（不静默归到入口）。
-isSyntheticInternalName : String -> Bool
-isSyntheticInternalName name =
-  name == mainShowDefName || name == mainEntryDefName || isInternalSyntaxName name
-
 export splitDefOwnerOf : SplitMeta -> String -> Check String
 splitDefOwnerOf meta name =
   case HashMap.lookup name meta.smDefOwnerT of
@@ -246,8 +235,6 @@ splitDefOwnerOf meta name =
     Nothing =>
       if containsDot name then
         knownModuleOrErr meta.smKnownModules "definition" name
-      else if isSyntheticInternalName name then
-        OkC meta.smEntryOwner
       else
         icInternal "DT split: cannot determine module for definition `${name}`"
 

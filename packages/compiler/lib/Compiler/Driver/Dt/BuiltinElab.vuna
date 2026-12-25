@@ -63,3 +63,4 @@ assembleWithIfaces ifaces prog =
     (dtProgWarnings prog)
     prog.dtProgEntryMain
     (dtProgLang prog)
+    prog.dtProgArtifactOwners
