@@ -2921,7 +2921,8 @@ consumeQty st (Just q) =
     PTok (TSym "?") _ => OkC (advance st)
     _ => ps0 st ExpectedIdentifier
 
--- `{ f = e, ... }`：构造与更新的公共字段列表（进入时已在 `{` 之后）。
+-- `{ f = e, f, ... }`：构造与更新的公共字段列表（进入时已在 `{` 之后）。
+-- 同名字段可简写为裸字段名，等价于 `f = f`。
 parseRecordAssignments : Int -> PState -> Check (List (String, Expr), PState)
 parseRecordAssignments fuel st =
   if fuel <= 0 then
@@ -2938,7 +2939,24 @@ parseRecordAssignList fuel st =
   else
     Compiler.Common.Check.step
       (expectDottedIdent st)
-      (\fname, st1 => Compiler.Common.Check.bind (expectSym st1 "=") (\st2 => Compiler.Common.Check.step (parseExpr (fuel - 1) st2) (\value, st3 => if atSym st3 "," then Compiler.Common.Check.step (parseRecordAssignList (fuel - 1) (advance st3)) (\rest, st4 => OkC ((::) (fname, value) rest, st4)) else Compiler.Common.Check.bind (expectSym st3 "}") (\st4 => OkC ([(fname, value)], st4)))))
+      (\fname, st1 =>
+        if atSym st1 "=" then
+          parseRecordAssignValue fuel st1 fname
+        else if atSym st1 "," || atSym st1 "}" then
+          parseRecordAssignTail fuel st1 (fname, EVar fname (detachedNodeRef (tokSpan st)))
+        else
+          parseRecordAssignValue fuel st1 fname)
+
+parseRecordAssignValue : Int -> PState -> String -> Check (List (String, Expr), PState)
+parseRecordAssignValue fuel st fname =
+  Compiler.Common.Check.bind (expectSym st "=") (\st1 => Compiler.Common.Check.step (parseExpr (fuel - 1) st1) (\value, st2 => parseRecordAssignTail fuel st2 (fname, value)))
+
+parseRecordAssignTail : Int -> PState -> (String, Expr) -> Check (List (String, Expr), PState)
+parseRecordAssignTail fuel st field =
+  if atSym st "," then
+    Compiler.Common.Check.step (parseRecordAssignList (fuel - 1) (advance st)) (\rest, st1 => OkC ((::) field rest, st1))
+  else
+    Compiler.Common.Check.bind (expectSym st "}") (\st1 => OkC ([field], st1))
 
 -- | 匿名结构记录字面量 `{ x = 1, y = 2 }`：复用 `ERecord`，名字用空串与
 -- `TypeName { ... }` 的 nominal record 字面量区分；字段列表与命名 record 共用解析器。
@@ -3968,8 +3986,8 @@ parsePatternHead fuel st =
           _ => parsePatternAtom (fuel - 1) st
       _ => parsePatternAtom (fuel - 1) st
 
--- 构造子命名字段模式：`C@{ f = p, .. }`（进入时在 `@{` 的 `@` 处）。
--- 返回字段与是否写了尾部省略号。
+-- 构造子命名字段模式：`C@{ f = p, g, .. }`（进入时在 `@{` 的 `@` 处）。
+-- 裸字段名简写为同名变量模式；返回字段与是否写了尾部省略号。
 parseCtorPatternFields : Int -> PState -> Check ((List (String, Pat), Bool), PState)
 parseCtorPatternFields fuel st =
   if fuel <= 0 then
@@ -3986,7 +4004,7 @@ parseCtorPatternFieldList fuel st =
   else if atSym st ".." then
     Compiler.Common.Check.bind (expectSym st "..") (\st1 => Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC (([], True), st2)))
   else
-    Compiler.Common.Check.step (expectIdent st) (\fname, st1 => Compiler.Common.Check.bind (expectSym st1 "=") (\st2 => Compiler.Common.Check.step (parsePatternSingle (fuel - 1) st2) (\pat, st3 => if atSym st3 "," then parseCtorPatternFieldRest (fuel - 1) (advance st3) [(fname, pat)] else Compiler.Common.Check.bind (expectSym st3 "}") (\st4 => OkC (([(fname, pat)], False), st4)))))
+    Compiler.Common.Check.step (parseCtorPatternField fuel st) (\f, st1 => if atSym st1 "," then parseCtorPatternFieldRest (fuel - 1) (advance st1) [f] else Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC (([f], False), st2)))
 
 parseCtorPatternFieldRest : Int -> PState -> List (String, Pat) -> Check ((List (String, Pat), Bool), PState)
 parseCtorPatternFieldRest fuel st acc =
@@ -3995,7 +4013,26 @@ parseCtorPatternFieldRest fuel st acc =
   else if atSym st ".." then
     Compiler.Common.Check.bind (expectSym st "..") (\st1 => Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC ((reverse acc, True), st2)))
   else
-    Compiler.Common.Check.step (expectIdent st) (\fname, st1 => Compiler.Common.Check.bind (expectSym st1 "=") (\st2 => Compiler.Common.Check.step (parsePatternSingle (fuel - 1) st2) (\pat, st3 => if atSym st3 "," then parseCtorPatternFieldRest (fuel - 1) (advance st3) ((fname, pat) :: acc) else Compiler.Common.Check.bind (expectSym st3 "}") (\st4 => OkC ((reverse ((fname, pat) :: acc), False), st4)))))
+    Compiler.Common.Check.step (parseCtorPatternField fuel st) (\f, st1 => if atSym st1 "," then parseCtorPatternFieldRest (fuel - 1) (advance st1) (f :: acc) else Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC ((reverse (f :: acc), False), st2)))
+
+parseCtorPatternField : Int -> PState -> Check ((String, Pat), PState)
+parseCtorPatternField fuel st =
+  if fuel <= 0 then
+    icFuel "parser"
+  else
+    Compiler.Common.Check.step
+      (expectIdent st)
+      (\fname, st1 =>
+        if atSym st1 "=" then
+          parseCtorPatternFieldValue fuel st1 fname
+        else if atSym st1 "," || atSym st1 "}" then
+          OkC ((fname, PVar fname (detachedNodeRef (tokSpan st))), st1)
+        else
+          parseCtorPatternFieldValue fuel st1 fname)
+
+parseCtorPatternFieldValue : Int -> PState -> String -> Check ((String, Pat), PState)
+parseCtorPatternFieldValue fuel st fname =
+  Compiler.Common.Check.bind (expectSym st "=") (\st1 => Compiler.Common.Check.step (parsePatternSingle (fuel - 1) st1) (\pat, st2 => OkC ((fname, pat), st2)))
 
 parseRecordPatternFields : Int -> PState -> Check (List (String, Pat), PState)
 parseRecordPatternFields fuel st =
