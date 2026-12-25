@@ -1,4 +1,9 @@
 -- Compiler.Elab.Term.Impl：项检查的 fuel 版实现（组内互递归只经 *Fuel 名）。
+--
+-- 双向精化的 case / effect / application / 类型检查共享 fuel 互递归，必须留在同一模块；
+-- 无环辅助层拆在 `Elab.Rows`、`Elab.Term.Plans`、`Elab.Term.Do`、`Elab.Term.LocalBinds`。
+-- 不引入 Elab 内部 desugar IR：这些形状依赖期望类型与上下文（记录、字典、效应行），
+-- 提前降级会复制解析/诊断逻辑，违反单一 DT 路径。
 
 import Base
 import Base.Data.List as List
@@ -20,11 +25,15 @@ import Compiler.Elab.Meta
 import Compiler.Elab.MetaSpans
 import Compiler.Elab.BuiltinEnv
 import Compiler.Elab.Records
+import Compiler.Elab.Rows
 import Compiler.Elab.Sig
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Elab.Types
 import Compiler.Elab.Term.Support
+import Compiler.Elab.Term.LocalBinds
+import Compiler.Elab.Term.Plans
+import Compiler.Elab.Term.Do
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 import Compiler.Frontend.AstWeight
@@ -69,7 +78,7 @@ ctorFieldLabels dd ctor =
   else
     ctorExplicitNames (dtCtorType ctor)
 
-export elabConAltFuel : Int -> List (String, Term) -> Ctx -> Ec -> DtData -> List Value -> Value -> Value -> String -> List Pat -> Span -> Expr -> Check (CaseAlt, Ec)
+elabConAltFuel : Int -> List (String, Term) -> Ctx -> Ec -> DtData -> List Value -> Value -> Value -> String -> List Pat -> Span -> Expr -> Check (CaseAlt, Ec)
 elabConAltFuel fuel globals ctx ec dd idxs scrutVal expected cname args psp body =
   if fuel <= 0 then
     icFuel "inference"
@@ -110,7 +119,7 @@ elabConAltFuel fuel globals ctx ec dd idxs scrutVal expected cname args psp body
                       )
           )
 
-export elabCaseAltsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> DtData -> List Value -> Value -> Value -> List (Pat, Expr) -> List CaseAlt -> Check (List CaseAlt, Ec)
+elabCaseAltsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> DtData -> List Value -> Value -> Value -> List (Pat, Expr) -> List CaseAlt -> Check (List CaseAlt, Ec)
 elabCaseAltsFuel fuel globals ctx ec scrutTy dd idxs scrutVal expected [] acc =
   if fuel <= 0 then icFuel "inference" else OkC (reverse acc, ec)
 elabCaseAltsFuel fuel globals ctx ec scrutTy dd idxs scrutVal expected (alt :: rest) acc =
@@ -138,7 +147,7 @@ elabCaseAltsFuel fuel globals ctx ec scrutTy dd idxs scrutVal expected (alt :: r
 -- 内部用空名字标记兜底分支（Core / codegen 按空名字识别）。
 -- 变量兜底分支要把变量按 scrutinee 的**类型**绑进上下文
 -- （`case xs of [] => 0; ys => length ys`），否则分支体里的变量是未知名字。
-export elabCatchAllFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> DtData -> List Value -> Value -> List (Pat, Expr) -> List CaseAlt -> Expr -> String -> Span -> Check (List CaseAlt, Ec)
+elabCatchAllFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> DtData -> List Value -> Value -> List (Pat, Expr) -> List CaseAlt -> Expr -> String -> Span -> Check (List CaseAlt, Ec)
 elabCatchAllFuel fuel globals ctx ec scrutTy _dd _idxs expected rest acc body pname psp =
   if fuel <= 0 then
     icFuel "inference"
@@ -163,165 +172,6 @@ elabCatchAllFuel fuel globals ctx ec scrutTy _dd _idxs expected rest acc body pn
                 in OkC (reverse (CaseAlt "" binds bodyTerm2 :: acc), ec2)
         )
 
--- ---------------------------------------------------------------
--- 局部 binder 的推断类型（LSP「位置 → 局部绑定类型」查询）
--- ---------------------------------------------------------------
--- 这些函数只向 Ec 追加 `DtLocalBind`，不改变精化结果。binder 的 span 是名字的源码位置；
--- `as` 模式整体 span 覆盖名字（查询方按 token 名 + span 包含判定）。
--- | 内部：记录一个已在上下文里的 binder 类型。
-recordBinderAt : String -> Span -> Ctx -> Ec -> Ec
-recordBinderAt name sp ctx ec = ctxRecordBinder name sp ctx ec
-
--- | 内部：binder 名的源码 span；零宽按名字展开，已覆盖整个模式（`as` 展开成的 let）
--- 时保留原 span（查询方按 span 包含 + token 名匹配）。
-binderSpanFor : String -> Span -> Span
-binderSpanFor name sp =
-  let
-    nsp = spanAtName name sp
-  in if isSpanEmpty nsp then sp else nsp
-
--- 把 binder 绑进 throwaway 上下文再记录（类型项按绑定后的上下文引用其余 binder）。
--- | 内部：把 binder 绑进临时上下文后记录其推断类型。
-recordValueBinder : String -> Span -> Value -> Ctx -> Ec -> Ec
-recordValueBinder name sp dom ctx ec = recordBinderAt name sp (ctxBindValue (ecLangOf ec) name dom ctx) ec
-
--- 模式 binder 的推断类型：按被匹配类型与构造子 / record 声明逐层分解。
--- | 内部：按被匹配类型递归记录模式 binder 的推断类型。
-recordPatBindings : Nat -> Ctx -> Ec -> Value -> Pat -> Check Ec
-recordPatBindings 0 _ ec _ _ = OkC ec
-recordPatBindings (Succ fuel) ctx ec expected pat =
-  case pat of
-    PVar name psp =>
-      OkC (recordValueBinder name (spanAtName name (nodeRefSpan psp)) expected ctx ec)
-    PWild _ => OkC ec
-    PAs name inner sp =>
-      let
-        ctx2 = ctxBindValue (ecLangOf ec) name expected ctx
-        ec1 = recordBinderAt name (nodeRefSpan sp) ctx2 ec
-      in recordPatBindings fuel ctx2 ec1 expected inner
-    PCon cname args _sp =>
-      case dtCtorLookupEc ec cname of
-        Just ctor => recordCtorArgs fuel ctx ec ctor expected args
-        Nothing => OkC ec
-    PRecord _rname fields _sp =>
-      case recordTypeOf ec expected of
-        Just (dd, _ctor, idxs) => recordRecordFields fuel ctx ec dd idxs fields
-        Nothing => OkC ec
-    PCtorFields@{ .. } => OkC ec
-    PInt _ _ => OkC ec
-    PStr _ _ => OkC ec
-
--- 构造子 telescope：逐参数绑定并记录显式参数的子模式；隐式参数只进上下文。
--- | 内部：按构造子实例化字段域后记录子模式 binder。
-recordCtorArgs : Nat -> Ctx -> Ec -> DtCtor -> Value -> List Pat -> Check Ec
-recordCtorArgs fuel ctx ec ctor expected args =
-  recordArgsWithDoms fuel ctx ec (ctorFieldDomsFor ec ctx ctor expected) args
-
--- | 内部：按字段域逐个记录模式 binder 的推断类型。
-recordArgsWithDoms : Nat -> Ctx -> Ec -> List Value -> List Pat -> Check Ec
-recordArgsWithDoms _ _ ec _ [] = OkC ec
-recordArgsWithDoms 0 _ ec _ _ = OkC ec
-recordArgsWithDoms (Succ fuel) ctx ec (dom :: doms) (a :: rest) =
-  Compiler.Common.Check.bind
-    (recordPatBindings fuel ctx ec dom a)
-    (\ec1 => recordArgsWithDoms fuel ctx ec1 doms rest)
-recordArgsWithDoms (Succ fuel) ctx ec [] args = OkC ec
-
--- | 构造子显式字段的期望类型：用构造子 telescope 的新鲜变量实例化，再按被匹配类型
--- 的结果索引做**本地**合一（不提交、不创建持久元变量），最后把替换代入字段域。
-ctorFieldDomsFor : Ec -> Ctx -> DtCtor -> Value -> List Value
-ctorFieldDomsFor ec ctx ctor expected =
-  let
-    depth = ctxDepth ctx
-    tele = ctorTeleDomains (ecLangOf ec) ctx (dtCtorType ctor) []
-    ctxTele = secondOf tele
-    doms = firstOf tele
-    refs =
-      case forceVal ec expected of
-        VNeutral (NGlobal _fam sp) =>
-          case unifyIdxListDefault ec [] depth (ctorResultValsIn (ecLangOf ec) ctxTele ctor) (spineValues sp) of
-            OkC refs => refs
-            ErrC _ => []
-        _ => []
-  in map (refineValue (ecLangOf ec) refs defaultFuel) doms
-
--- | 内部：遍历构造子 telescope，收集显式字段域并返回扩展后的上下文。
-ctorTeleDomains : LangNames -> Ctx -> Term -> List Value -> (List Value, Ctx)
-ctorTeleDomains ln ctx (TPi@{ name, implicit, rig, row = _row, dom, cod }) acc =
-  let
-    domVal = eval ln (ctxEnv CtxEnvDeclared ctx) dom
-    ctx2 = ctxBindValue ln name domVal ctx
-    acc2 = if implicit then acc else append acc [domVal]
-  in ctorTeleDomains ln ctx2 cod acc2
-ctorTeleDomains _ ctx _ acc = (acc, ctx)
-
--- record 模式字段：字段类型来自声明字段表（族参数代入被匹配类型实参）。
--- | 内部：记录 record 模式字段 binder 的推断类型。
-recordRecordFields : Nat -> Ctx -> Ec -> DtData -> List Value -> List (String, Pat) -> Check Ec
-recordRecordFields _ _ ec _ _ [] = OkC ec
-recordRecordFields 0 _ ec _ _ _ = OkC ec
-recordRecordFields (Succ fuel) ctx ec dd idxs ((fname, pat) :: rest) =
-  case findFieldMeta fname (dtDataFields dd) of
-    Nothing => recordRecordFields fuel ctx ec dd idxs rest
-    Just fm =>
-      let
-        dom = eval (ecLangOf ec) (reverse idxs) fm.dtFieldType
-      in Compiler.Common.Check.bind
-        (recordPatBindings fuel ctx ec dom pat)
-        (\ec1 => recordRecordFields fuel ctx ec1 dd idxs rest)
-
--- 按字段名查 record 声明字段表。
--- | 内部：按字段名查 record 声明字段表。
-findFieldMeta : String -> List DtFieldMeta -> Maybe DtFieldMeta
-findFieldMeta name [] = Nothing
-findFieldMeta name (fm :: rest) =
-  if fm.dtFieldName == name then Just fm else findFieldMeta name rest
-
--- `case` / 函数子句的源码模式（在降级成矩阵之前调用，位置仍指向源码）。
--- | 内部：记录 `case` / 函数子句源码模式的 binder 推断类型。
-recordAltBindings : Nat -> Ctx -> Value -> List (Pat, Expr) -> Ec -> Check Ec
-recordAltBindings _ _ _ [] ec = OkC ec
-recordAltBindings 0 _ _ _ ec = OkC ec
-recordAltBindings (Succ fuel) ctx ty ((p, _) :: rest) ec =
-  if not ec.ecCollectLocals then
-    OkC ec
-  else
-    Compiler.Common.Check.bind
-      (recordPatBindings fuel ctx ec ty p)
-      (\ec1 => recordAltBindings fuel ctx ty rest ec1)
-
--- 函数子句：沿期望类型的 Pi 链逐列给模式 binder 推断类型（隐式参数不进模式）。
--- | 内部：沿期望类型 Pi 链逐列记录函数子句参数 binder。
-recordClauseArgs : Nat -> Ctx -> Ec -> Value -> List Pat -> Check Ec
-recordClauseArgs _ _ ec _ [] = OkC ec
-recordClauseArgs 0 _ ec _ _ = OkC ec
-recordClauseArgs (Succ fuel) ctx ec ty (p :: rest) =
-  case forceVal ec ty of
-    VPi@{ name, implicit, rig = _rig, row = _row, dom, clo } =>
-      let
-        v = VNeutral (NVar name (ctxDepth ctx) [])
-        ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
-        ty2 = applyClosure (ecLangOf ec) clo v
-      in if implicit then
-        recordClauseArgs fuel ctx2 ec ty2 (p :: rest)
-      else
-        Compiler.Common.Check.bind
-          (recordPatBindings fuel ctx ec dom p)
-          (\ec1 => recordClauseArgs fuel ctx2 ec1 ty2 rest)
-    _ => OkC ec
-
-export recordClauses : Ctx -> Value -> List (List Pat, Expr) -> Ec -> Check Ec
-recordClauses ctx ty clauses ec =
-  if not ec.ecCollectLocals then OkC ec else recordClausesGo (natFromInt 1024) ctx ty clauses ec
-
--- | 内部：`recordClauses` 的 fuel 循环。
-recordClausesGo : Nat -> Ctx -> Value -> List (List Pat, Expr) -> Ec -> Check Ec
-recordClausesGo _ _ _ [] ec = OkC ec
-recordClausesGo 0 _ _ _ ec = OkC ec
-recordClausesGo (Succ fuel) ctx ty ((pats, _) :: rest) ec =
-  Compiler.Common.Check.bind
-    (recordClauseArgs fuel ctx ec ty pats)
-    (\ec1 => recordClausesGo fuel ctx ty rest ec1)
 
 -- case 的**唯一入口**，流程固定为三步：
 --   ① 源级校验（`checkCaseAltsFlat`：兜底位置 / 重复构造子 / 重复字面量）——与家族无关；
@@ -329,7 +179,7 @@ recordClausesGo (Succ fuel) ctx ty ((pats, _) :: rest) ec =
 --      （`Elab.Match.multiToCaseExpr`）；矩阵生成的 case 天然是规范形，会再回到本入口走 ③；
 --   ③ 规范形直接按 scrutinee 家族降低（Bool → if；Int/String → if 链；归纳族 → TCase）。
 -- 没有第二条「去重降级」路径，也没有精化器内的嵌套模式折叠。
-export checkCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
+checkCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 checkCaseFuel fuel globals ctx ec scrut alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -461,7 +311,7 @@ hasPIntZero ((pat, body) :: rest) =
 -- 而嵌套 case 会各自降级；若两层都用固定前缀，内层生成的 `_sc_...` 会与外层分支绑定
 -- 同名（编译器源码 `binderHeadName` 的 `PTok (TIdent name) p => case ... of Just (PTok ...)`
 -- 会因此串位）。分支体在更深的作用域里检查，所以深度前缀保证不同层的名字不相交。
-export checkCaseMatrixFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
+checkCaseMatrixFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 checkCaseMatrixFuel fuel globals ctx ec scrut alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -472,7 +322,7 @@ checkCaseMatrixFuel fuel globals ctx ec scrut alts expected sp =
       table = ctorFamilyTable ec
     in Compiler.Common.Check.bind (multiToCaseExpr (ecLangOf ec) table clauses name) (\bodyExpr => improveExhaustive (ecLangOf ec) table (\_ => matrixOf clauses) sp (checkEFuel (fuel - 1) globals ctx ec (ELet@{ binds = [Binding (PVar name (detachedNodeRef sp)) (BVal scrut) Nothing (detachedNodeRef sp)], body = bodyExpr, rec = False, ref = (detachedNodeRef sp) }) expected))
 
-export checkCaseFamFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
+checkCaseFamFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 checkCaseFamFuel fuel globals ctx ec scrutTerm scrutTy alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -587,7 +437,7 @@ structCaseBindArgsFuel ln fuel ctx shape args psp acc =
               _ => tcErr0 (patSpan p) OnlyCtorPatterns
 
 -- Bool 上的 case 降级成 if（`True` / `False` 是零参构造子形态的模式）。
-export checkBoolCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
+checkBoolCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 checkBoolCaseFuel fuel globals ctx ec scrutTerm alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -607,14 +457,14 @@ checkBoolCaseFuel fuel globals ctx ec scrutTerm alts expected sp =
       )
 
 -- 取 `True` / `False` 分支的体；变量/通配分支作为两边的兜底。
-export boolAltFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> String -> Value -> Span -> Check (Term, Maybe Term, Ec)
+boolAltFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> String -> Value -> Span -> Check (Term, Maybe Term, Ec)
 boolAltFuel fuel globals ctx ec alts target expected sp =
   if fuel <= 0 then
     icFuel "inference"
   else
     boolAltGoFuel (fuel - 1) globals ctx ec alts target expected sp Nothing
 
-export boolAltGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> String -> Value -> Span -> Maybe Term -> Check (Term, Maybe Term, Ec)
+boolAltGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> String -> Value -> Span -> Maybe Term -> Check (Term, Maybe Term, Ec)
 boolAltGoFuel fuel globals ctx ec [] target expected sp catchAll =
   if fuel <= 0 then
     icFuel "inference"
@@ -662,7 +512,7 @@ boolAltGoFuel fuel globals ctx ec (alt :: rest) target expected sp catchAll =
 -- `case n of 0 => a; 1 => b; x => c` 变成 `if n == 0 then a else if n == 1 then b else c`。
 -- 覆盖结论与通用判据同源：`specializationCover`（Int/String 值域无限，只有兜底覆盖，
 -- 所以 `hasDefault` 就是 `CoverProved`，否则 `CoverMissing` → `TC_IntStringCaseNeedsFallback`）。
-export checkLitCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
+checkLitCaseFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 checkLitCaseFuel fuel globals ctx ec scrutTerm tyName alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -678,7 +528,7 @@ checkLitCaseFuel fuel globals ctx ec scrutTerm tyName alts expected sp =
 
 -- Int / String 字面量列：每个字面量降成 `if n == lit then body else <rest>`；
 -- 变量/通配分支提供 fallback（并且把变量绑进上下文，让用户在体里能用它）。
-export checkLitAltsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> List (Pat, Expr) -> Value -> Span -> Check (Term, Bool, Ec)
+checkLitAltsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> List (Pat, Expr) -> Value -> Span -> Check (Term, Bool, Ec)
 checkLitAltsFuel fuel globals ctx ec scrutTerm tyName [] expected sp =
   if fuel <= 0 then icFuel "inference" else OkC (TIf (TBool False) (TInt 0) (TInt 0), False, ec)
 checkLitAltsFuel fuel globals ctx ec scrutTerm tyName (alt :: rest) expected sp =
@@ -708,7 +558,7 @@ checkLitAltsFuel fuel globals ctx ec scrutTerm tyName (alt :: rest) expected sp 
           PCtorFields@{ .. } => tcErr0 (patSpan pat) IntStringCaseRestriction
 
 -- 字面量分支：`if n == lit then body else <rest>`（rest 提供 fallback）。
-export litAltStepFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> Term -> Expr -> List (Pat, Expr) -> Value -> Span -> Check (Term, Bool, Ec)
+litAltStepFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> Term -> Expr -> List (Pat, Expr) -> Value -> Span -> Check (Term, Bool, Ec)
 litAltStepFuel fuel globals ctx ec scrutTerm tyName litTerm body rest expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -725,7 +575,7 @@ litAltStepFuel fuel globals ctx ec scrutTerm tyName litTerm body rest expected s
       )
 
 -- fallback 分支的体在「scrutinee 绑成该变量」的上下文里检查。
-export checkLitBoundVarFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> String -> Expr -> Value -> Span -> Span -> Check (Term, Ec)
+checkLitBoundVarFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> String -> String -> Expr -> Value -> Span -> Span -> Check (Term, Ec)
 checkLitBoundVarFuel fuel globals ctx ec scrutTerm tyName name body expected binderSp _sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -849,7 +699,7 @@ checkNatLitBoundVarFuel fuel globals ctx ec bindTerm binderTy name body expected
             (bodyTerm, ec2) => OkC (TApp@{ fn = (TLam@{ name, rig, slot = (lamSlotEmpty LamLetBeta), span = binderSp, body = bodyTerm }), arg = bindTerm, rig = Rig1, span = spanEmpty }, ec2)
       )
 
-export checkCaseOfFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> String -> List Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
+checkCaseOfFuel : Int -> List (String, Term) -> Ctx -> Ec -> Term -> Value -> String -> List Value -> List (Pat, Expr) -> Value -> Span -> Check (Term, Ec)
 checkCaseOfFuel fuel globals ctx ec scrutTerm scrutTy fam idxs alts expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -865,7 +715,7 @@ checkCaseOfFuel fuel globals ctx ec scrutTerm scrutTy fam idxs alts expected sp 
 
 -- case 出现在推断位置（函数实参、if 分支、let 的 value）。做法是建一个元变量当
 -- 期望类型，再按检查模式处理 case——分支逐个 check 会把期望写进这个元变量。
-export inferCaseEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List (Pat, Expr) -> Span -> Check (Term, Value, Ec)
+inferCaseEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List (Pat, Expr) -> Span -> Check (Term, Value, Ec)
 inferCaseEFuel fuel globals ctx ec scrut alts sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -885,7 +735,7 @@ inferCaseEFuel fuel globals ctx ec scrut alts sp =
 -- `if` 条件：先按 `Prelude.Bool` 检查——保住 `==`/`/=` 的 Int/String **特化**
 -- （推断位会把隐式类型实参留在 spine 上，运行时的 primReduce 归约不了）；失败再按
 -- 推断收下真实 `Prelude.Bool` 条件（`Base.Data.List.filter` 的 `if p x`）。
-export checkCondBoolFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Span -> Check (Term, Ec)
+checkCondBoolFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Span -> Check (Term, Ec)
 checkCondBoolFuel fuel globals ctx ec c sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -1192,25 +1042,6 @@ handleCallExprWith globals ec expr sp =
             )
         _ => icInternal "malformed handle marker"
 
-isUnitTypeValueIn : LangNames -> Value -> Bool
-isUnitTypeValueIn ln (VNeutral (NGlobal g [])) = g == unitTypeName ln
-isUnitTypeValueIn _ _ = False
-
-unitTypeValueIn : LangNames -> Value
-unitTypeValueIn ln = VNeutral (NGlobal (unitTypeName ln) [])
-
-unitCtorValueIn : LangNames -> Value
-unitCtorValueIn ln = VCon (unitCtorName ln) []
-
--- | 零参箭头 `() ->{row} result` 的 (row, result)。它和普通效应箭头使用同一个
--- TPi 表示（域为 Unit，row 在 Pi 的行槽里），不再有独立的 Action 类型构造子。
-zeroArgArrowParts : LangNames -> Value -> Maybe (Value, Value)
-zeroArgArrowParts ln (VPi@{ implicit = False, row, dom, clo, .. }) =
-  if isUnitTypeValueIn ln dom then
-    Just (row, applyClosure ln clo (unitCtorValueIn ln))
-  else
-    Nothing
-zeroArgArrowParts _ _ = Nothing
 
 -- | 构造 `() ->{row} result` 类型值（TPi Unit 形）。
 effTypeValueOf : LangNames -> Value -> Value -> Value
@@ -1504,92 +1335,6 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
       EListLit elems sp => Compiler.Common.Check.bind (expandListLit ec (listFamilyName (ecLangOf ec)) elems (nodeRefSpan sp)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
 
--- ---------------------------------------------------------------
--- 闭形状结构记录（Struct）：字面量 / 投影 / 更新 / 模式
--- ---------------------------------------------------------------
--- 行的静态 spine 求成闭形状并按 label 排序；运行时布局族名只由排序后的 label 表决定，
--- 字段类型值是布局族的运行时类型实参。类型项本身仍是普通 `Struct r` 应用。
--- | 期望类型必须是闭形状的 `Struct`，返回按 label 排序的字段表。
-structShapeOfValue : Ec -> Span -> Value -> Check (List StructField)
-structShapeOfValue ec sp expected =
-  let
-    forced = forceVal ec expected
-  in case structRowOfType (ecLangOf ec) forced of
-    Nothing => tcErr1 sp (StructTypeExpected (showValueAt 6 forced)) (showValueAt 6 forced)
-    Just rowVal =>
-      case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
-        StructClosed fields => OkC fields
-        StructNotClosed why => tcErr1 sp (StructRowNotClosed why) why
-        StructBadEntry why => tcErr1 sp (StructRowBadEntry why) why
-        StructDuplicate label => tcErr1 sp (DuplicateField label) label
-
-structFamilyOfFields : List StructField -> String
-structFamilyOfFields fields = structFamilyName (map structFieldLabel fields)
-
-firstDuplicateFieldName : List (String, a) -> Maybe String
-firstDuplicateFieldName fields = firstDuplicateFieldNameGo fields []
-
-firstDuplicateFieldNameGo : List (String, a) -> List String -> Maybe String
-firstDuplicateFieldNameGo [] seen = Nothing
-firstDuplicateFieldNameGo ((name, _) :: rest) seen =
-  if memName name seen then
-    Just name
-  else
-    firstDuplicateFieldNameGo rest (name :: seen)
-
-lookupFieldExpr : String -> List (String, Expr) -> Maybe Expr
-lookupFieldExpr name [] = Nothing
-lookupFieldExpr name ((n, e) :: rest) = if n == name then Just e else lookupFieldExpr name rest
-
-fieldExprSpan : String -> List (String, Expr) -> Span -> Span
-fieldExprSpan name fields fallback =
-  case lookupFieldExpr name fields of
-    Just e => exprSpan e
-    Nothing => fallback
-
-memStructField : String -> List StructField -> Bool
-memStructField label [] = False
-memStructField label (f :: rest) =
-  if f.structFieldLabel == label then True else memStructField label rest
-
-firstUnknownStructField : List StructField -> List (String, a) -> Maybe String
-firstUnknownStructField shape [] = Nothing
-firstUnknownStructField shape ((name, _) :: rest) =
-  if memStructField name shape then firstUnknownStructField shape rest else Just name
-
-firstMissingStructField : List StructField -> List (String, a) -> Maybe String
-firstMissingStructField [] provided = Nothing
-firstMissingStructField (f :: rest) provided =
-  case lookupProvidedAny f.structFieldLabel provided of
-    Just _ => firstMissingStructField rest provided
-    Nothing => Just f.structFieldLabel
-
-lookupProvidedAny : String -> List (String, a) -> Maybe a
-lookupProvidedAny name [] = Nothing
-lookupProvidedAny name ((n, v) :: rest) = if n == name then Just v else lookupProvidedAny name rest
-
--- | 期望是开行且尾是未解 meta 时，字面量可以把它解到闭行：用字面量里不在静态
--- spine 的额外字段推断类型，拼成剩余行解给尾 meta。
-openStructLitTailMeta : Ec -> Value -> Maybe (Int, List StructField)
-openStructLitTailMeta ec expected =
-  case structRowOfType (ecLangOf ec) (forceVal ec expected) of
-    Nothing => Nothing
-    Just rowVal =>
-      case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
-        Nothing => Nothing
-        Just shape =>
-          case rowTail shape of
-            RowClosed => Nothing
-            RowOpen t =>
-              case forceVal ec t of
-                VMeta m [] =>
-                  case metaLookup m (ecSolTbl ec) of
-                    Just _ => Nothing
-                    Nothing =>
-                      case classifyStructSpine (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
-                        StructSpineOpen staticFields _ => Just (m, staticFields)
-                        _ => Nothing
-                _ => Nothing
 
 inferStructTailFieldsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> List (String, Value) -> Check (List (String, Value), Ec)
 inferStructTailFieldsFuel fuel globals ctx ec fields acc =
@@ -1667,103 +1412,6 @@ checkStructLitFieldsFuel fuel globals ctx ec shape provided acc =
                     (term, ec1) => checkStructLitFieldsFuel (fuel - 1) globals ctx ec1 rest provided ((term, RigOmega) :: acc)
               )
 
--- | 投影底不是裸参数时（如 `(wrap p).x`），在上下文里找同类型的结构参数作为偏移证据目标。
-findStructParamName : Ec -> Ctx -> Value -> String
-findStructParamName ec ctx baseTy =
-  findStructParamNameGo ec ctx baseTy 0 ctx.ctxItems ""
-
-findStructParamNameGo : Ec -> Ctx -> Value -> Int -> List (String, Term) -> String -> String
-findStructParamNameGo ec ctx baseTy i items acc =
-  case items of
-    [] => acc
-    (name, tyTerm) :: rest =>
-      let
-        v = forceVal ec (varTypeValue (ecLangOf ec) ctx i tyTerm)
-      in case structRowOfType (ecLangOf ec) v of
-           Nothing => findStructParamNameGo ec ctx baseTy (i + 1) rest acc
-           Just _ =>
-             case conv (ecDefTbl ec) (ecSolsP ec) 0 baseTy v of
-               OkC _ => findStructParamNameGo ec ctx baseTy (i + 1) rest name
-               ErrC _ => findStructParamNameGo ec ctx baseTy (i + 1) rest acc
-
-elabStructFieldProjection : Ctx -> Ec -> Term -> Value -> String -> Span -> Check (Term, Value, Ec)
-elabStructFieldProjection ctx ec baseTerm baseTy fname sp =
-  let
-    forced = forceVal ec baseTy
-  in case structRowOfType (ecLangOf ec) forced of
-       Nothing => tcErr1 sp (StructTypeExpected (showValueAt 6 forced)) (showValueAt 6 forced)
-       Just rowVal =>
-         case classifyStructSpine (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
-           StructSpineClosed shape =>
-             case structFieldLookup fname shape of
-               Nothing => tcErr1 sp (RecordUnknownField fname) fname
-               Just p =>
-                 let
-                   idx = firstOf p
-                   field = secondOf p
-                   fam = structFamilyOfFields shape
-                   tele = map (\f => (structFieldLabel f, RigOmega)) shape
-                 in OkC (TProj@{ base = baseTerm, ctor = fam, tele, idx, fieldCount = idx }, structFieldType field, ec)
-           StructSpineOpen shape _tail =>
-             case structFieldLookup fname shape of
-               Nothing => tcErr1 sp (RecordUnknownField fname) fname
-               Just p =>
-                 let
-                   field = secondOf p
-                   fieldTy = structFieldType field
-                   foundParam = findStructParamName ec ctx baseTy
-                   targetName = if foundParam == "" then
-                     case baseTerm of
-                       TVar n _ _ => n
-                       _ => ""
-                   else
-                     foundParam
-                 in case newMetaAt sp ctx ec of
-                      (metaTerm, ec1) =>
-                        let
-                          metaId = case metaTerm of
-                            TMeta m => m
-                            _ => 0
-                          goal = OffsetGoal metaId fname targetName (0 - 1) True (Just sp)
-                          ec2 = ecAddOffsetGoal ec1 goal
-                          fieldTyTerm = quote (ecLangOf ec) (ctxDepth ctx) fieldTy
-                        in OkC (TProjAt baseTerm metaTerm fieldTyTerm, fieldTy, ec2)
-           StructSpineBadEntry why => tcErr1 sp (StructRowBadEntry why) why
-           StructSpineDuplicate label => tcErr1 sp (DuplicateField label) label
-           StructSpineUnresolved why => tcErr1 sp (StructRowNotClosed why) why
-
-structUpdateBinderName : Int -> String
-structUpdateBinderName i = "@vuna@struct@proj${strFromInt i}"
-
-structUpdateTele : Int -> List (String, Rig)
-structUpdateTele n = structUpdateTeleGo n 0
-
-structUpdateTeleGo : Int -> Int -> List (String, Rig)
-structUpdateTeleGo n i =
-  if i >= n then
-    []
-  else
-    (structUpdateBinderName i, RigOmega) :: structUpdateTeleGo n (i + 1)
-
-structUpdateCtx : LangNames -> List StructField -> Ctx -> Ctx
-structUpdateCtx ln shape ctx = structUpdateCtxGo ln shape ctx 0
-
-structUpdateCtxGo : LangNames -> List StructField -> Ctx -> Int -> Ctx
-structUpdateCtxGo _ [] ctx _ = ctx
-structUpdateCtxGo ln (f :: rest) ctx i =
-  structUpdateCtxGo ln rest (ctxBindValue ln (structUpdateBinderName i) (structFieldType f) ctx) (i + 1)
-
-structUpdateIndices : List StructField -> List (String, Expr) -> List Int
-structUpdateIndices shape provided = structUpdateIndicesGo shape provided 0
-
-structUpdateIndicesGo : List StructField -> List (String, Expr) -> Int -> List Int
-structUpdateIndicesGo [] provided _ = []
-structUpdateIndicesGo (f :: rest) provided i =
-  let
-    tail = structUpdateIndicesGo rest provided (i + 1)
-  in case lookupFieldExpr f.structFieldLabel provided of
-       Just _ => i :: tail
-       Nothing => tail
 
 structUpdateArgsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List StructField -> List (String, Expr) -> Int -> List (Term, Rig) -> Check (List (Term, Rig), Ec)
 structUpdateArgsFuel fuel globals ctx ec shape provided n acc =
@@ -1815,146 +1463,6 @@ elabStructUpdateFuel fuel globals ctx ec baseTerm baseTy fields sp =
                     )
       )
 
--- ---------------------------------------------------------------
--- 记录字段访问 / 更新（按结构化字段表查表）
--- ---------------------------------------------------------------
--- record 声明直接进精化器（不再降级成单构造子 data），record 身份
--- 由 `DtData.dtDataIsRecord` 判定；字段身份仍由 `DtData.dtDataFields`
--- （名字 / 声明序号 / 外层字段类型）承载。
--- 访问/更新留在精化期：先推断 base 类型，用字段表定位字段，再复用 case 分支精化
--- （bindCtorTele 负责隐式参数、索引合一与不透明字段的 cast）。
--- | 把类型值解析成单构造子 record（数据族、构造子、索引实参）；否则 Nothing。
-recordTypeOf : Ec -> Value -> Maybe (DtData, DtCtor, List Value)
-recordTypeOf ec ty =
-  case forceVal ec ty of
-    VNeutral (NGlobal g sp) =>
-      case dtDataLookupEc ec g of
-        Just dd =>
-          if dtDataIsRecord dd then
-            case dtDataCtors dd of
-              [c] => Just (dd, c, spineValues sp)
-              _ => Nothing
-          else
-            Nothing
-        Nothing => Nothing
-    _ => Nothing
-
--- | 为 record 的 n 个字段生成 PVar 模式列表（binder 名由 `recordProjBinderName` 给出）。
-recordFieldPats : Int -> Span -> List Pat
-recordFieldPats n sp = recordFieldPatsFrom 0 n sp
-
--- | 从序号 i 起生成剩余 remaining 个字段的 PVar 模式。
-recordFieldPatsFrom : Int -> Int -> Span -> List Pat
-recordFieldPatsFrom i remaining sp =
-  if remaining <= 0 then
-    []
-  else
-    (::)
-      (PVar (recordProjBinderName i) (detachedNodeRef sp))
-      (recordFieldPatsFrom (i + 1) (remaining - 1) sp)
-
--- | 按名字在结构化字段表里查（字段序号 / 字段总数 / 外层字段类型）。
-recordFieldLookup : String -> DtData -> Maybe (Int, Int, Term)
-recordFieldLookup fname dd =
-  recordFieldLookupGo fname (dtDataFields dd) $ toInt $ length $ dtDataFields dd
-
-recordFieldLookupGo : String -> List DtFieldMeta -> Int -> Maybe (Int, Int, Term)
-recordFieldLookupGo fname [] n = Nothing
-recordFieldLookupGo fname (f :: rest) n =
-  if f.dtFieldName == fname then
-    Just (f.dtFieldIndex, n, f.dtFieldType)
-  else
-    recordFieldLookupGo fname rest n
-
--- | 逐个检查更新字段是否属于该 record，返回第一个未知字段名。
-recordUpdateUnknownGo : DtData -> List (String, Expr) -> Maybe String
-recordUpdateUnknownGo dd [] = Nothing
-recordUpdateUnknownGo dd ((fname, e) :: rest) =
-  case recordFieldLookup fname dd of
-    Nothing => Just fname
-    Just _ => recordUpdateUnknownGo dd rest
-
--- | 报告第一个不属于该 record 的更新字段名；全部已知则返回 Nothing。
-recordUpdateUnknown : DtData -> List (String, Expr) -> Maybe String
-recordUpdateUnknown dd fields = recordUpdateUnknownGo dd fields
-
--- | 在更新字段表里按 record 字段名查找对应的新值表达式。
-recordUpdateValueFor : String -> List (String, Expr) -> Maybe Expr
-recordUpdateValueFor fname [] = Nothing
-recordUpdateValueFor fname ((n, e) :: rest) =
-  if n == fname then Just e else recordUpdateValueFor fname rest
-
--- | 生成更新后构造子的第 i 个实参：提供新值就用它，否则引用原字段 binder。
-recordUpdateArg : Int -> DtFieldMeta -> List (String, Expr) -> Span -> Expr
-recordUpdateArg i f provided sp =
-  case recordUpdateValueFor f.dtFieldName provided of
-    Just e => e
-    Nothing => EVar ((recordProjBinderName i)) (detachedNodeRef sp)
-
--- | 按字段表顺序生成全部字段的更新实参，未提供的字段沿用原 binder。
-recordUpdateArgs : Int -> List DtFieldMeta -> List (String, Expr) -> Span -> List Expr
-recordUpdateArgs i [] provided sp = []
-recordUpdateArgs i (f :: rest) provided sp =
-  recordUpdateArg i f provided sp :: recordUpdateArgs (i + 1) rest provided sp
-
--- | 更新表达式涉及到的字段序号（结构化标注，供原语化消费）。
-recordUpdatedIndices : DtData -> List (String, Expr) -> List Int
-recordUpdatedIndices dd [] = []
-recordUpdatedIndices dd ((fname, e) :: rest) =
-  case recordFieldLookup fname dd of
-    Just (fi, _, _) => fi :: recordUpdatedIndices dd rest
-    Nothing => recordUpdatedIndices dd rest
-
--- 访问/更新的解析计划：纯解析（只查 data/字段表，不递归回精化器），避免把额外 helper
--- 拉进 SCT 递归组；组里只多 elabEFieldFuel / elabERecUpdateFuel 两个入口。
--- 计划携带（记录名，字段序号）标注——`EField` / `ERecUpdate` 在精化期消歧后的
--- 显式身份，`TProj` 原语直接消费它。
--- | 字段访问解析结果：数据族、构造子、索引、记录名、字段序号/总数与字段类型。
-record FieldAccessPlan where
-  planData : DtData
-  planCtor : DtCtor
-  planIdxs : List Value
-  planRecord : String
-  planField : Int
-  planFieldCount : Int
-  planType : Value
-
--- | record 更新解析结果：数据族、构造子、索引、记录名、字段数 / 被改字段序号与重建实参。
-record UpdateAccessPlan where
-  upData : DtData
-  upCtor : DtCtor
-  upIdxs : List Value
-  upRecord : String
-  upFieldCount : Int
-  upFieldIndices : List Int
-  upBodyArgs : List Expr
-
--- | 解析字段访问：校验 base 是单构造子 record，按字段表定位字段并求出字段类型。
--- 字段类型可以依赖前序字段：前序字段代入为对 base 值的投影。
-recordFieldPlan : Ec -> Value -> Value -> String -> Span -> Check FieldAccessPlan
-recordFieldPlan ec baseVal baseTy fname sp =
-  case recordTypeOf ec baseTy of
-    Nothing => errAt sp "cannot resolve record type for field ${fname}; add a type signature"
-    Just (dd, ctor, idxs) =>
-      case recordFieldLookup fname dd of
-        Nothing => errAt sp "record type has no field ${fname}"
-        Just (fi, nFields, dom) =>
-          OkC $ FieldAccessPlan dd ctor idxs dd.dtDataName fi nFields $ recordFieldTypeAt (ecLangOf ec) ctor (length dd.dtDataParams) idxs baseVal fi dom
-
--- | 解析 record 更新：校验字段都存在，并为重建构造子生成逐字段实参。
-recordUpdatePlan : Ec -> Value -> List (String, Expr) -> Span -> Check UpdateAccessPlan
-recordUpdatePlan ec baseTy fields sp =
-  case recordTypeOf ec baseTy of
-    Nothing => errAt sp "cannot resolve record type for update; add a type signature"
-    Just (dd, ctor, idxs) =>
-      case recordUpdateUnknown dd fields of
-        Just unknown => errAt sp "record type has no field ${unknown}"
-        Nothing =>
-          let
-            fs = dtDataFields dd
-            bodyArgs = recordUpdateArgs 0 fs fields sp
-          in OkC
-            (UpdateAccessPlan dd ctor idxs dd.dtDataName (length fs) (recordUpdatedIndices dd fields) bodyArgs)
 
 -- | 精化字段访问：base 是具体 record 或 Struct 时直接投影；否则要求注解为 record / Struct。
 elabEFieldFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> String -> Span -> Check (Term, Value, Ec)
@@ -2028,7 +1536,7 @@ elabERecUpdateFuel fuel globals ctx ec base fields sp =
           )
 
 -- 先检查 ty 是合法类型，再把 value 按该类型 check；推导位返回 eval ty 作为类型。
-export inferAnnFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
+inferAnnFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Expr -> Span -> Check (Term, Value, Ec)
 inferAnnFuel fuel globals ctx ec value ty _sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -2099,7 +1607,7 @@ elabLocalSigType fuel globals ctx ec ctxExprs ty sp =
       )
 
 -- | 约束列表 → 字典域项（`Dict_C a1..an`），逐条按类参数 kind 检查实参。
-export elabSigDictDomains : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Check (List Term, Ec)
+elabSigDictDomains : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Check (List Term, Ec)
 elabSigDictDomains fuel globals ctx ec [] sp = OkC ([], ec)
 elabSigDictDomains fuel globals ctx ec (cx :: rest) sp =
   if fuel <= 0 then
@@ -2326,7 +1834,7 @@ lastArgOf [] = Nothing
 lastArgOf [x] = Just x
 lastArgOf (_ :: rest) = lastArgOf rest
 
-export inferAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> Check (Term, Value, Ec)
+inferAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> Check (Term, Value, Ec)
 inferAppFuel fuel globals ctx ec fn args sp hint =
   if fuel <= 0 then
     icFuel "inference"
@@ -2398,7 +1906,7 @@ inferAppFuel fuel globals ctx ec fn args sp hint =
                             )
           _ => inferAppGeneralFuel (fuel - 1) globals ctx ec fn args sp hint
 
-export inferAppGeneralFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> Check (Term, Value, Ec)
+inferAppGeneralFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> Check (Term, Value, Ec)
 inferAppGeneralFuel fuel globals ctx ec fn args sp hint =
   if fuel <= 0 then
     icFuel "inference"
@@ -2413,7 +1921,7 @@ inferAppGeneralFuel fuel globals ctx ec fn args sp hint =
           )
       _ => inferAppGeneralGoFuel (fuel - 1) globals ctx ec fn args sp hint
 
-export inferAppGeneralGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> Check (Term, Value, Ec)
+inferAppGeneralGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Span -> Maybe Value -> Check (Term, Value, Ec)
 inferAppGeneralGoFuel fuel globals ctx ec fn args sp hint =
   if fuel <= 0 then
     icFuel "inference"
@@ -2429,7 +1937,7 @@ inferAppGeneralGoFuel fuel globals ctx ec fn args sp hint =
                 )
       )
 
-export inferArgsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Bool, Ec)
+inferArgsFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Bool, Ec)
 -- 参数推断用调用方按表达式规模派生的预算；下界保留 64，避免小表达式被收窄。
 inferArgsFuel fuel globals ctx ec ty args sp hint =
   if fuel <= 0 then
@@ -2770,7 +2278,7 @@ checkUsedRows ec depth sp rows =
                  expectedText = rowShapeText ec 64 expected
              in tcErr2 sp (EffectRowMismatch actualText expectedText) actualText expectedText
 
-export inferArgsGo : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Bool, Ec)
+inferArgsGo : Int -> List (String, Term) -> Ctx -> Ec -> Value -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Bool, Ec)
 inferArgsGo fuel globals ctx ec ty args sp hint =
   inferArgsGoPos fuel globals ctx ec ty args sp hint 0 [] []
 
@@ -2886,7 +2394,7 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending rows =
               )
           a :: _rest => tcErr0 (exprSpan a) TooManyArgs
 
-export deferDictBinderFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> Closure -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Bool, Ec)
+deferDictBinderFuel : Int -> List (String, Term) -> Ctx -> Ec -> Value -> Closure -> List Expr -> Span -> Maybe Value -> Check (List (Term, Rig), Value, Bool, Ec)
 deferDictBinderFuel fuel globals ctx ec dom clo args sp hint =
   if fuel <= 0 then
     icFuel "inference"
@@ -2904,7 +2412,7 @@ deferDictBinderFuel fuel globals ctx ec dom clo args sp hint =
 -- 用后续显式实参约束 `Dict_C ?a` 里的类参数。先取字典族的**类参数 kind**，
 -- 实参头部与它 kind 不匹配（`Monad ?m` 被 `41 : Int` 解成 `?m = Int`）或头部不是
 -- 具体构造子（`?m' Int`）就不约束——类参数由字典实例 / 结果类型决定。
-export constrainDictDomFuel : Int -> List (String, Term) -> Ec -> Ctx -> Value -> List Expr -> Span -> Check Ec
+constrainDictDomFuel : Int -> List (String, Term) -> Ec -> Ctx -> Value -> List Expr -> Span -> Check Ec
 constrainDictDomFuel fuel globals ec ctx dom args sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -2932,7 +2440,7 @@ constrainDictDomFuel fuel globals ec ctx dom args sp =
                   )
               _ => constrainDictDomGoKFuel (fuel - 1) globals ec ctx argTy argKind args sp
 
-export constrainDictDomGoKFuel : Int -> List (String, Term) -> Ec -> Ctx -> Value -> Value -> List Expr -> Span -> Check Ec
+constrainDictDomGoKFuel : Int -> List (String, Term) -> Ec -> Ctx -> Value -> Value -> List Expr -> Span -> Check Ec
 constrainDictDomGoKFuel fuel globals ec ctx argTy argKind args sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -2959,110 +2467,6 @@ constrainDictDomGoKFuel fuel globals ec ctx argTy argKind args sp =
 -- ---------------------------------------------------------------
 -- Nat 字面量在 Core 里是 canonical 的 `TNat`；`Zero` / `Succ` 是它的构造子视图
 -- （`Prelude.Nat`）。`natToInt` 提升是精化期唯一允许的隐式方向。
-natLitTerm : Int -> Term
-natLitTerm n = TNat n
-
--- 起十进制字面量在词法期已限定在 0..maxInt（越界报 LX_IntLiteralOutOfRange），
--- 因此这里的负数检查只是防御内部不变量（保留错误码，避免静默接受非法值）。
-natLitResult : Span -> Int -> Check Term
-natLitResult sp n = if n < 0 then tcErr0 sp NatLiteralOutOfRange else OkC (natLitTerm n)
-
-natToIntTerm : Term -> Term
-natToIntTerm t = TApp@{ fn = (TGlobal "natToInt"), arg = t, rig = Rig1, span = spanEmpty }
-
-intTyValue : LangNames -> Value
-intTyValue ln = VNeutral (NGlobal (intTypeName ln) [])
-
-natTyValue : LangNames -> Value
-natTyValue ln = VNeutral (NGlobal (natTypeName ln) [])
-
--- | Float 类型作为 Value 的表示（中性全局 `Float` 零实参）。
-floatTyValue : LangNames -> Value
-floatTyValue ln = VNeutral (NGlobal (floatTypeName ln) [])
-
-isIntTy : Ec -> Value -> Bool
-isIntTy ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g []) => g == intTypeName (ecLangOf ec)
-    _ => False
-
-isNatTy : Ec -> Value -> Bool
-isNatTy ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g []) => g == natTypeName (ecLangOf ec)
-    _ => False
-
--- | 判断值是否是内建 Float 类型。
-isFloatTy : Ec -> Value -> Bool
-isFloatTy ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g []) => g == floatTypeName (ecLangOf ec)
-    _ => False
-
--- 只在「期望 Int、实际 Nat」时插入 natToInt；反向没有隐式提升。
-coerceTerm : Ec -> Value -> Value -> Term -> Maybe Term
-coerceTerm ec expected actual term =
-  if isIntTy ec expected && isNatTy ec actual then Just (natToIntTerm term) else Nothing
-
--- 比较运算符：Nat 值直接按 Int 比较（运行时就是 int），混合时把 Nat 一侧提升。
-coerceNatOperands : Ec -> Value -> Value -> Term -> Term -> Maybe ((Value, Value), Term, Term)
-coerceNatOperands ec aTy bTy aTerm bTerm =
-  if isNatTy ec aTy && isNatTy ec bTy then
-    Just ((intTyValue (ecLangOf ec), intTyValue (ecLangOf ec)), natToIntTerm aTerm, natToIntTerm bTerm)
-  else if isNatTy ec aTy && isIntTy ec bTy then
-    Just ((intTyValue (ecLangOf ec), bTy), natToIntTerm aTerm, bTerm)
-  else if isIntTy ec aTy && isNatTy ec bTy then
-    Just ((aTy, intTyValue (ecLangOf ec)), aTerm, natToIntTerm bTerm)
-  else
-    Nothing
-
--- 算术运算符名。内建 `+ - * /` 与 `Prelude.Num` 的方法投影（`add/sub/mul/div`）映射回
--- 规范运算符名后复用同一套特化——`+` 在 Loader 被别名到 `add` 之后，实例体
--- `add x y = x + y` 仍降级成内建原语，不会退化成（自递归的）普通字典方法调用。
--- 具体类型不是 Int/Nat/Float 时特化返回 Nothing，
--- 调用方回落到普通 class 应用（泛型 `Num a =>` 代码走这条）。
--- 只有限定名（方法投影 `Prelude.Num.add`，含 `.`）才需要查类表；裸运算符名在上面直接
--- 返回，避免给每个普通应用都加 4 次类表扫描。
-arithOpNameOf : Ec -> String -> Maybe String
-arithOpNameOf ec "+" = Just "+"
-arithOpNameOf ec "-" = Just "-"
-arithOpNameOf ec "*" = Just "*"
-arithOpNameOf ec "/" = Just "/"
-arithOpNameOf ec name = if containsDot name then numMethodOpName ec name else Nothing
-
-arithNatName : String -> String
-arithNatName "+" = "natAdd"
-arithNatName "-" = "natSub"
-arithNatName "*" = "natMul"
-arithNatName _ = "natDiv"
-
--- | 给应用项的最外层 `TApp` 盖源码 span（构造子应用是 `TCon`，不改）。
--- 下层应用脊由各自的精化点自己盖；合成 helper 保持 `spanEmpty`。
-stampAppSpan : Span -> Term -> Term
-stampAppSpan sp (TApp@{ fn = f, arg = a, rig = r, span = _old }) = TApp@{ fn = f, arg = a, rig = r, span = sp }
-stampAppSpan _ t = t
-
-intApp2 : Span -> String -> Term -> Term -> Term
-intApp2 sp name a b = TApp@{ fn = (TApp@{ fn = (TGlobal name), arg = a, rig = Rig1, span = sp }), arg = b, rig = Rig1, span = sp }
-
-natApp2 : Span -> String -> Term -> Term -> Term
-natApp2 sp name a b = TApp@{ fn = (TApp@{ fn = (TGlobal (arithNatName name)), arg = a, rig = Rig1, span = sp }), arg = b, rig = Rig1, span = sp }
-
--- 浮点算术：特化到内部 `bi_*_float`（与 Int / Nat 同一条精化期降级路径）。
--- | 把浮点二元运算构造成内部原语应用 `bi_*_float`。
-floatApp2 : Span -> String -> Term -> Term -> Term
-floatApp2 sp name a b = TApp@{ fn = (TApp@{ fn = (TGlobal (arithFloatName name)), arg = a, rig = Rig1, span = sp }), arg = b, rig = Rig1, span = sp }
-
--- | 浮点算术运算符到内部原语名的映射（`+` `-` `*` `/`）。
-arithFloatName : String -> String
-arithFloatName "+" = "bi_add_float"
-arithFloatName "-" = "bi_sub_float"
-arithFloatName "*" = "bi_mul_float"
-arithFloatName _ = "bi_div_float"
-
-isEIntExpr : Expr -> Maybe Int
-isEIntExpr (EInt n sp) = Just n
-isEIntExpr _ = Nothing
 
 -- check 模式的算术：期望类型直接决定结果域；期望 Nat 时实参也按 Nat 检查（字面量因此
 -- 能写字面量），期望 Int 时 Nat 实参经隐式提升。
@@ -3928,11 +3332,8 @@ checkDirectBodyFuel fuel globals ctx ec expr expected =
                      )
            )
 
-isNilListV : List a -> Bool
-isNilListV [] = True
-isNilListV _ = False
 
-export checkLetFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Binding -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
+checkLetFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Binding -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
 checkLetFuel fuel globals ctx ec binds body rec_ expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -4098,7 +3499,7 @@ bindingToExpr fuel ec b =
     )
 
 -- 推断位的 `let`（嵌套 let 的 value 位置就是推断位）。
-export inferLetFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Binding -> Expr -> Bool -> Span -> Check (Term, Value, Ec)
+inferLetFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Binding -> Expr -> Bool -> Span -> Check (Term, Value, Ec)
 inferLetFuel fuel globals ctx ec binds body rec_ sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -4345,7 +3746,7 @@ generalizeLocalBinding ec ctx start valueTerm valueTy =
        in (valTerm, tyVal, ecGen)
 
 -- where/let 绑定块是**顺序 let**：每个绑定只看得到它之前的绑定；递归放顶层定义组。
-export checkLetGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
+checkLetGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
 checkLetGoFuel fuel globals ctx ec [] body rec_ expected sp =
   if fuel <= 0 then icFuel "inference" else checkEFuel (fuel - 1) globals ctx ec body expected
 checkLetGoFuel fuel globals ctx ec (bnd :: rest) body rec_ expected sp =
@@ -4354,7 +3755,7 @@ checkLetGoFuel fuel globals ctx ec (bnd :: rest) body rec_ expected sp =
   else
     checkLetOneFuel (fuel - 1) globals ctx ec bnd rest body rec_ expected sp
 
-export checkLetOneFuel : Int -> List (String, Term) -> Ctx -> Ec -> (Pat, Expr) -> List (Pat, Expr) -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
+checkLetOneFuel : Int -> List (String, Term) -> Ctx -> Ec -> (Pat, Expr) -> List (Pat, Expr) -> Expr -> Bool -> Value -> Span -> Check (Term, Ec)
 checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -4410,7 +3811,7 @@ checkLetOneFuel fuel globals ctx ec bnd rest body rec_ expected sp =
       PCtorFields@{ .. } => checkEFuel (fuel - 1) globals ctx ec (ECase (secondOf bnd) [Alt (firstOf bnd) (ELet@{ binds = (pairsToBindings rest), body, rec = rec_, ref = (detachedNodeRef sp) }) (detachedNodeRef $ patSpan $ firstOf bnd)] $ detachedNodeRef $ patSpan $ firstOf bnd) expected
 
 -- 推断位的 `let`（嵌套 let 的 value 位置就是推断位）；入口见上方 `inferLetFuel`。
-export inferLetGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> Expr -> Bool -> Span -> Check (Term, Value, Ec)
+inferLetGoFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (Pat, Expr) -> Expr -> Bool -> Span -> Check (Term, Value, Ec)
 inferLetGoFuel fuel globals ctx ec binds body rec_ sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -4429,7 +3830,7 @@ inferLetGoFuel fuel globals ctx ec binds body rec_ sp =
           PRecord _ _ _ => inferEFuel (fuel - 1) globals ctx ec $ ECase value [Alt pat (ELet@{ binds = (pairsToBindings rest), body, rec = rec_, ref = (detachedNodeRef sp) }) (detachedNodeRef (patSpan pat))] $ detachedNodeRef $ patSpan pat
           PCtorFields@{ .. } => inferEFuel (fuel - 1) globals ctx ec $ ECase value [Alt pat (ELet@{ binds = (pairsToBindings rest), body, rec = rec_, ref = (detachedNodeRef sp) }) (detachedNodeRef (patSpan pat))] $ detachedNodeRef $ patSpan pat
 
-export inferLetBoundFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> List (Pat, Expr) -> Expr -> Bool -> Span -> Span -> Check (Term, Value, Ec)
+inferLetBoundFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> Expr -> List (Pat, Expr) -> Expr -> Bool -> Span -> Span -> Check (Term, Value, Ec)
 inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -4455,7 +3856,7 @@ inferLetBoundFuel fuel globals ctx ec name value rest body rec_ binderSp sp =
                 )
       )
 
-export inferLetIgnoredFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List (Pat, Expr) -> Expr -> Bool -> Span -> Span -> Check (Term, Value, Ec)
+inferLetIgnoredFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List (Pat, Expr) -> Expr -> Bool -> Span -> Span -> Check (Term, Value, Ec)
 inferLetIgnoredFuel fuel globals ctx ec value rest body rec_ binderSp sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -4614,578 +4015,8 @@ inferEFuelHint fuel globals ctx ec expr expected =
               EApp fn args sp => inferAppFuel (fuel - 1) globals ctx ec fn args (nodeRefSpan sp) (Just expected)
               _ => inferEFuel fuel globals ctx ec expr
 
--- ---------------------------------------------------------------
--- 运行入口的未处理效应诊断
--- ---------------------------------------------------------------
--- 期望类型是 `() ->{} a`、实际类型是 `() ->{r} a`（r 为具体非空行）时，报
--- `TC_UnhandledEffects` 并列出标签，而不是裸的 `TC_TypeMismatch`。
--- 触发位置不限于入口：任何要求 Nil 行的期望都适用。
--- | 从零参箭头 `() ->{row} a` 值里取出 (row, a)；不是零参箭头返回 Nothing。
-effRowAndResult : LangNames -> Value -> Maybe (Value, Value)
-effRowAndResult ln v = zeroArgArrowParts ln v
 
-
--- | 从 `() ->{row} a` 值里取出 row；不是动作应用返回 Nothing。
-export effRowOfValue : LangNames -> Value -> Maybe Value
-effRowOfValue ln v =
-  case effRowAndResult ln v of
-    Just p => Just (firstOf p)
-    Nothing => Nothing
-
--- | 行是否为 `Nil`（强归约后）。
-export isNilRowValue : Ec -> Value -> Bool
-isNilRowValue ec v =
-  case forceVal ec v of
-    VCon n _ => n == effRowNilCtor (ecLangOf ec)
-    _ => False
-
--- | 行条目的 (标签, 尾行)。
-rowEntryLabelTail : LangNames -> Value -> Maybe (Value, Value)
-rowEntryLabelTail ln (VCon consName cargs) =
-  if consName == effRowConsCtor ln then
-    case cargs of
-      label :: tail :: _ => Just (label, tail)
-      _ => Nothing
-  else
-    Nothing
-rowEntryLabelTail _ _ = Nothing
-
--- | 全局名的最后一段（诊断里不显示模块前缀）；实现收敛到 `Source.lastSeg`。
-shortGlobalName : String -> String
-shortGlobalName g = lastSeg g
-
--- | 行条目标签的紧凑文本：`ConsoleOp`、`StateOp Nat`（head 去模块前缀，参数按值展示）。
-rowLabelText : Ec -> Value -> String
-rowLabelText ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) => labelHeadArgs (shortGlobalName g) (spineValues sp)
-    _ => showValueAt 6 v
-
-labelHeadArgs : String -> List Value -> String
-labelHeadArgs head [] = head
-labelHeadArgs head (a :: rest) = labelHeadArgs (head ++ " " ++ showValueAt 6 a) rest
-
--- | 行条目的标签文本（String 去引号）。
-bareLabelParts : Ec -> Value -> Maybe Value
-bareLabelParts ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g sp) =>
-      if g == effLabelName (ecLangOf ec) then
-        case sp of
-          eP :: _ => Just (firstOf eP)
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
--- | 行条目标签文本：`EffLabel (<effect> <params…>)` 展示为 `effect params`。
-rowEntryTextOf : Ec -> Value -> String
-rowEntryTextOf ec label =
-  case bareLabelParts ec label of
-    Just e => rowLabelText ec e
-    Nothing => rowLabelText ec label
-
--- | 具体行里的标签列表；遇到未解元变量/未知形态返回 Nothing（不猜）。
-export rowEffectLabels : Int -> Ec -> Value -> Maybe (List String)
-rowEffectLabels fuel ec row =
-  if fuel <= 0 then
-    Nothing
-  else
-    case forceVal ec row of
-      VCon consName cargs =>
-        if consName == effRowNilCtor (ecLangOf ec) then
-          Just []
-        else if consName == effRowConsCtor (ecLangOf ec) then
-          case rowEntryLabelTail (ecLangOf ec) (VCon consName cargs) of
-            Just (label, t) =>
-              if hasUnsolvedMetaValue (ecSolsP ec) label then
-                Nothing
-              else
-                case rowEffectLabels (fuel - 1) ec t of
-                  Just labels => Just ((::) (rowEntryTextOf ec label) labels)
-                  Nothing => Nothing
-            Nothing => Nothing
-        else
-          Nothing
-      _ => Nothing
-
--- | 标签列表拼成逗号分隔（不引入 Prelude.String 依赖）。
-export joinEffectLabels : List String -> String
-joinEffectLabels [] = ""
-joinEffectLabels (x :: rest) =
-  case rest of
-    [] => x
-    _ => x ++ ", " ++ joinEffectLabels rest
-
--- | 若「期望 Nil 行 / 实际具体非空行」则返回标签文本。
-unhandledEffectLabel : Ec -> Value -> Value -> Maybe (List String)
-unhandledEffectLabel ec expected actual =
-  case effRowOfValue (ecLangOf ec) (forceVal ec expected) of
-    Nothing => Nothing
-    Just expectedRow =>
-      if isNilRowValue ec expectedRow then
-        case effRowOfValue (ecLangOf ec) (forceVal ec actual) of
-          Nothing => Nothing
-          Just actualRow =>
-            case rowEffectLabels 64 ec actualRow of
-              Just labels => if labels == [] then Nothing else Just labels
-              Nothing => Nothing
-      else
-        Nothing
-
--- 行形态的简短展示：已知条目按顺序列成 `[...]`，开尾附 `| ?m`。
-rowShapeText : Ec -> Int -> Value -> String
-rowShapeText ec fuel row =
-  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel row of
-    Nothing => showValueAt 6 row
-    Just s =>
-      let
-        labels = map (\e => rowEntryTextOf ec e) (rowEntries s)
-        base = "[" ++ joinEffectLabels labels ++ "]"
-      in case rowTail s of
-           RowClosed => base
-           RowOpen t => base ++ " | " ++ showValueAt 6 t
-
--- 行里不在 `expected` 中的条目。
-rowEntriesNotIn : Ec -> List Value -> List Value -> List Value
-rowEntriesNotIn ec entries expected =
-  filter (\e => not (rowContainsBy (sameLabelValue ec) e expected)) entries
-
--- ---------------------------------------------------------------
--- 行条目的 entry-kind 守卫
--- ---------------------------------------------------------------
--- | 结构记录行的已知条目必须全部是 `Field`；开行尾 / 整行未解留给后续消费点。
-checkStructRowEntries : Ec -> Span -> List Value -> Check Unit
-checkStructRowEntries ec sp entries = checkStructRowEntriesGo ec sp entries []
-
-checkStructRowEntriesGo : Ec -> Span -> List Value -> List String -> Check Unit
-checkStructRowEntriesGo ec sp entries seen =
-  case entries of
-    [] => OkC MkUnit
-    e :: rest =>
-      let
-        forced = forceVal ec e
-      in case classifyRowEntry (ecLangOf ec) forced of
-        RowEntryField =>
-          case structFieldEntryParts (ecLangOf ec) forced of
-            Nothing => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
-            Just p =>
-              let
-                label = firstOf p
-              in if memName label seen then
-                   tcErr1 sp (DuplicateField label) label
-                 else
-                   checkStructRowEntriesGo ec sp rest (label :: seen)
-        _ => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
-
-checkStructRowValue : Ec -> Span -> Value -> Check Unit
-checkStructRowValue ec sp row =
-  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel row of
-    Nothing => OkC MkUnit
-    Just shape => checkStructRowEntries ec sp (rowEntries shape)
-
--- | 效应行 / 箭头行的已知条目必须是 effect entry 或未定条目变量。
-checkEffRowEntries : Ec -> Span -> List Value -> Check Unit
-checkEffRowEntries ec sp entries =
-  case entries of
-    [] => OkC MkUnit
-    e :: rest =>
-      case classifyRowEntry (ecLangOf ec) (forceVal ec e) of
-        RowEntryEffect => checkEffRowEntries ec sp rest
-        RowEntryUnknown => checkEffRowEntries ec sp rest
-        RowEntryField => tcErr1 sp (EffRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
-        RowEntryOther => tcErr1 sp (EffRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
-
-checkEffRowValue : Ec -> Span -> Value -> Check Unit
-checkEffRowValue ec sp row =
-  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel row of
-    Nothing => OkC MkUnit
-    Just shape => checkEffRowEntries ec sp (rowEntries shape)
-
--- | 类型应用形成 `Struct r` / `() ->{r} a` 时校验行实参。
-validateTypeRowApp : Ec -> Ctx -> Span -> String -> List (Term, Rig) -> Check Unit
-validateTypeRowApp ec ctx sp name argTerms =
-  if name == structTypeName (ecLangOf ec) then
-    case argTerms of
-      (rowTerm, _) :: _ => checkStructRowValue ec sp (evalCtx (ecLangOf ec) ctx rowTerm)
-      [] => OkC MkUnit
-  else OkC MkUnit
-
--- | row entry-kind 诊断不能被 `checkTypeFuel` 的推断回退吞掉。
-isRowEntryKindError : Diagnostic -> Bool
-isRowEntryKindError d =
-  d.diagCode == tcCode (StructRowBadEntry "") || d.diagCode == tcCode (EffRowBadEntry "")
-
--- ---------------------------------------------------------------
--- 程序收尾的行条目复检
--- ---------------------------------------------------------------
--- 签名阶段的省略行缩写可能尚未进入 delta 表（正文稍后才精化），所以最终定义表固定后
--- 再对全部类型里的 `Struct` / 动作 / `TPi` 行项复检一次；未解 meta / 开放尾仍放行。
-nodeRowCheck : Ec -> Span -> Term -> Check Unit
-nodeRowCheck ec sp t =
-  case t of
-    TPi@{ row, .. } => checkEffRowValue ec sp (eval (ecLangOf ec) [] row)
-    TApp@{ fn = (TGlobal g), arg = row, .. } =>
-      if g == structTypeName (ecLangOf ec) then
-        checkStructRowValue ec sp (eval (ecLangOf ec) [] row)
-      else OkC MkUnit
-    _ => OkC MkUnit
-
-validateTermRowTypesGo : Ec -> Span -> Int -> List Term -> Check Unit
-validateTermRowTypesGo ec sp fuel stack =
-  if fuel <= 0 then
-    OkC MkUnit
-  else
-    case stack of
-      [] => OkC MkUnit
-      t :: rest =>
-        Compiler.Common.Check.bind (nodeRowCheck ec sp t) (
-            \_ => validateTermRowTypesGo ec sp (fuel - 1) (append (termAllChildren t) rest)
-          )
-
-export validateTermRowTypes : Ec -> Span -> Term -> Check Unit
-validateTermRowTypes ec sp t =
-  validateTermRowTypesGo ec sp (termSize t + 1) [t]
-
-addDefBodiesToEc : Ec -> List DtDef -> Ec
-addDefBodiesToEc ec [] = ec
-addDefBodiesToEc ec (d :: rest) =
-  case dtDefBody d of
-    Just body => addDefBodiesToEc (ecAddDef ec (dtDefName d, body)) rest
-    Nothing => addDefBodiesToEc ec rest
-
-validateDataRows : Ec -> List DtData -> Check Unit
-validateDataRows ec datas =
-  case datas of
-    [] => OkC MkUnit
-    dd :: rest =>
-      let
-        kindSp = spanEmpty
-      in Compiler.Common.Check.bind (validateTermRowTypes ec kindSp (dtDataKind dd)) (
-          \_ => validateCtorRows ec (dtDataCtors dd) rest
-        )
-
-validateCtorRows : Ec -> List DtCtor -> List DtData -> Check Unit
-validateCtorRows ec ctors datas =
-  case ctors of
-    [] => validateDataRows ec datas
-    ctor :: rest =>
-      let
-        sp =
-          case dtCtorSpan ctor of
-            Just s => s
-            Nothing => spanEmpty
-      in Compiler.Common.Check.bind (validateTermRowTypes ec sp (dtCtorType ctor)) (
-          \_ => validateCtorRows ec rest datas
-        )
-
-validateDefRows : Ec -> List DtDef -> List DtData -> Check Unit
-validateDefRows ec defs datas =
-  case defs of
-    [] => validateDataRows ec datas
-    d :: rest =>
-      let
-        sp =
-          case dtDefSpan d of
-            Just s => s
-            Nothing => spanEmpty
-      in Compiler.Common.Check.bind (validateTermRowTypes ec sp (dtDefType d)) (
-          \_ => validateDefRows ec rest datas
-        )
-
-export validateProgramRowTypes : Ec -> List DtDef -> List DtData -> Check Unit
-validateProgramRowTypes ec defs datas =
-  validateDefRows (addDefBodiesToEc ec defs) defs datas
-
--- | 普通 `TC_TypeMismatch` 之外区分效应行失配：实际行多出标签、实际行有未解尾，
--- 或在纯类型位置出现动作。结果类型也不匹配时不接管，交回普通类型不匹配。
-effectRowMismatch : Ec -> Int -> Int -> Value -> Value -> Maybe (String, String)
-effectRowMismatch ec depth fuel expected actual =
-  let
-    fExpected = forceVal ec expected
-    fActual = forceVal ec actual
-  in case effRowAndResult (ecLangOf ec) fExpected of
-       Just pExp =>
-         case effRowAndResult (ecLangOf ec) fActual of
-           Just pAct =>
-             case convEc ec depth (secondOf pExp) (secondOf pAct) of
-               ErrC _ => Nothing
-               OkC _ =>
-                 let
-                   expRow = firstOf pExp
-                   actRow = firstOf pAct
-                   expText = rowShapeText ec fuel expRow
-                   actText = rowShapeText ec fuel actRow
-                 in case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel actRow of
-                      Nothing => Just ("has unresolved effect row " ++ actText, expText)
-                      Just actShape =>
-                        case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expRow of
-                          Nothing => Just ("has effect row " ++ actText ++ ", expected unresolved row", expText)
-                          Just expShape =>
-                            let
-                              extras = rowEntriesNotIn ec (rowEntries actShape) (rowEntries expShape)
-                              missing = rowEntriesNotIn ec (rowEntries expShape) (rowEntries actShape)
-                            in if not (isNilRowList extras) then
-                                 let
-                                   extraText = "has extra effects " ++ joinEffectLabels (map (rowEntryTextOf ec) extras)
-                                   missText = if isNilRowList missing then "" else "; missing " ++ joinEffectLabels (map (rowEntryTextOf ec) missing)
-                                 in Just (extraText ++ missText ++ " (actual row " ++ actText ++ ")", expText)
-                               else case rowTail actShape of
-                                 RowOpen t =>
-                                   if hasUnsolvedMetaValue (ecSolsP ec) (forceVal ec t) then
-                                     Just ("has unresolved tail " ++ showValueAt 6 t ++ " (actual row " ++ actText ++ ")", expText)
-                                   else
-                                     Just ("actual row " ++ actText ++ " cannot be matched with expected row", expText)
-                                 RowClosed =>
-                                   Just ("actual row " ++ actText ++ " differs from expected row", expText)
-           Nothing => Nothing
-       Nothing =>
-         case effRowAndResult (ecLangOf ec) fActual of
-           Just pAct =>
-             case convEc ec depth expected (secondOf pAct) of
-               OkC _ => Just ("expression is effectful " ++ rowShapeText ec fuel (firstOf pAct), showValueAt 6 fExpected)
-               ErrC _ => Nothing
-           Nothing => Nothing
-
--- 自动 Effect 行 lift。conv 失配时若「期望 = `() ->{e | tail} a`」且「实际的行与
--- tail 相等」，就把实际动作提升到更大的行（运行时是恒等，只是类型
--- 层面的行扩宽）。**不调用 `checkEFuel`**（只构造项，避免与 checkByInferFuel 形成 SCT
--- 互递归）；weaken 不在作用域时不触发，由调用方回退常规诊断（`TC_UnhandledEffects` 或
--- 普通 mismatch）。期望是 `() ->{}` 时也不触发：那是未处理效应，必须报 `TC_UnhandledEffects`。
--- 行包含判断（actual 行 ⊆ expected 行，按 label 值相等，无序）。
--- 行是擦除索引，提升后运行时恒等，不插入项。
-sameLabelValue : Ec -> Value -> Value -> Bool
-sameLabelValue ec a b =
-  let
-    defs = ecDefTbl ec
-    sols = ecSolsP ec
-    fa = forceLabelArgs defs sols defaultFuel a
-    fb = forceLabelArgs defs sols defaultFuel b
-  in case valueEqFuel defaultFuel fa fb of
-    Just True => True
-    _ => False
-
--- 行包含：`actual ⊆ expected`。实际行必须是闭行（开放尾里可能还有条目，不能判包含）。
--- 逐条用 conv 匹配（允许求解 effect 参数等元变量，如 `state ?s` 对 `state Int`）。
-
-matchExpectedEntry : Int -> Ec -> Value -> List Value -> Maybe Ec
-matchExpectedEntry depth ec a expecteds =
-  case expecteds of
-    [] => Nothing
-    e :: rest =>
-      case convEc ec depth a e of
-        OkC ec2 => Just ec2
-        ErrC _ => matchExpectedEntry depth ec a rest
-
--- | 子集匹配并把未命中条目留给调用方（期望行开放尾是元变量时可解出这些条目）。
-matchRowEntriesSubLeft : Int -> Ec -> List Value -> List Value -> List Value -> Maybe (Ec, List Value)
-matchRowEntriesSubLeft depth ec actuals expecteds missing =
-  case actuals of
-    [] => Just (ec, missing)
-    a :: rest =>
-      case matchExpectedEntry depth ec a expecteds of
-        Just ec2 => matchRowEntriesSubLeft depth ec2 rest expecteds missing
-        Nothing => matchRowEntriesSubLeft depth ec rest expecteds (a :: missing)
-
-rowSubValueEc : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
-rowSubValueEc fuel depth ec actual expected =
-  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel actual of
-    Just sa =>
-      case rowTail sa of
-        RowClosed =>
-          case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expected of
-            Just se =>
-              case matchRowEntriesSubLeft depth ec (rowEntries sa) (rowEntries se) [] of
-                Nothing => Nothing
-                Just r =>
-                  let ec1 = firstOf r
-                      missing = reverse (secondOf r)
-                  in if isNilListV missing then
-                       Just ec1
-                     else
-                       case rowTail se of
-                         RowOpen etail =>
-                           let
-                             freshP = solsFresh depth (ecSolsP ec1)
-                             freshId = firstOf freshP
-                             ec1b = ecPutSolsOf ec1 (secondOf freshP)
-                             fresh = VMeta freshId []
-                             target = rowPrepend (ecLangOf ec1b) missing fresh
-                           in case convEc ec1b depth etail target of
-                                OkC ec2 => Just ec2
-                                ErrC _ => Nothing
-                         RowClosed => Nothing
-            Nothing => Nothing
-        RowOpen atail =>
-          -- 开放实际行：只有期望行带同一个尾变量时才能保证包含
-          -- （`r ⊆ {L} ∪ r` 对任意行变量 r 都成立；不同尾无法静态确认）。
-          case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expected of
-            Just se =>
-              case rowTail se of
-                RowOpen etail =>
-                  case convEc ec depth atail etail of
-                    OkC ec1 =>
-                      case matchRowEntriesSubLeft depth ec1 (rowEntries sa) (rowEntries se) [] of
-                        Just r => if isNilListV (secondOf r) then Just (firstOf r) else Nothing
-                        Nothing => Nothing
-                    ErrC _ => Nothing
-                RowClosed => Nothing
-            Nothing => Nothing
-    Nothing => Nothing
-
--- | 行子集提升：`actual : () ->{r} a` 用在期望 `() ->{s} a` 的位置，`r` 闭合且 `r ⊆ s` 时
--- 直接返回项（行擦除，运行时恒等）。开放的实际行不提升。
-tryRowSubsume : Int -> Ec -> Value -> Value -> Maybe Ec
-tryRowSubsume depth ec expected actual =
-  case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
-    Nothing => Nothing
-    Just p =>
-      case effRowAndResult (ecLangOf ec) (forceVal ec actual) of
-        Nothing => Nothing
-        Just q =>
-          case convEc ec depth (secondOf p) (secondOf q) of
-            ErrC _ => Nothing
-            OkC ec2 => rowSubValueEc 64 depth ec2 (firstOf q) (firstOf p)
-
--- | 函数类型的行子类型：闭行函数（实际效应行是期望行的子集）可用于期望更大行的上下文。
--- 行在运行时擦除，只做类型层接受；Pi 余域递归应用同一规则，处理高阶回调。
-tryPiRowSubsume : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
-tryPiRowSubsume fuel depth ec expected actual =
-  if fuel <= 0 then
-    Nothing
-  else
-    case forceVal ec expected of
-      VPi@{ name = en, implicit = ei, row = erow, dom = edom, clo = eclo, .. } =>
-        case forceVal ec actual of
-          VPi@{ implicit = ai, row = arow, dom = adom, clo = aclo, .. } =>
-            if ei /= ai then
-              Nothing
-            else
-              let
-                domConv =
-                  case convEc ec depth edom adom of
-                    OkC ecD => Just ecD
-                    ErrC _ => tryEmptyUnitEquiv depth ec edom adom
-              in case domConv of
-                Nothing => Nothing
-                Just ec1 =>
-                  case rowSubValueEc 64 depth ec1 arow erow of
-                    Nothing => Nothing
-                    Just ecR =>
-                      let
-                        v = freshVar en depth
-                      in tryPiRowSubsumeValue (fuel - 1) (depth + 1) ecR (applyClosure (ecLangOf ecR) eclo v) (applyClosure (ecLangOf ecR) aclo v)
-          _ => Nothing
-      _ => Nothing
-
-tryPiRowSubsumeValue : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
-tryPiRowSubsumeValue fuel depth ec expected actual =
-  case forceVal ec expected of
-    VPi@{ .. } =>
-      case forceVal ec actual of
-        VPi@{ .. } => tryPiRowSubsume fuel depth ec expected actual
-        _ => Nothing
-    _ => case convEc ec depth expected actual of
-           ErrC _ => tryEmptyUnitEquiv depth ec expected actual
-           OkC ec2 => Just ec2
-
--- | 结构记录 check 方向的宽度子类型 coercion：实际闭行字段集 ⊇ 期望闭行字段集时，
--- 构造一个按期望布局重排的新记录（每字段从实际对象投影；用单参数 λ 保证实参只求值一次）。
--- 只用于 closed actual → closed expected；开行布局未知时不猜。
-structSubsumeFields : Int -> Ctx -> Ec -> String -> List (String, Rig) -> List StructField -> List StructField -> List (Term, Rig) -> Maybe (List (Term, Rig), Ec)
-structSubsumeFields depth ctx ec famA teleA actualFields expectedFields acc =
-  case expectedFields of
-    [] => Just (reverse acc, ec)
-    f :: rest =>
-      case structFieldLookup f.structFieldLabel actualFields of
-        Nothing => Nothing
-        Just p =>
-          let
-            idx = firstOf p
-            actualField = secondOf p
-          in case convEc ec depth (structFieldType f) (structFieldType actualField) of
-               ErrC _ => Nothing
-               OkC ec1 =>
-                 let
-                   proj = TProj@{ base = (TVar "_structCoerce" 0 spanEmpty), ctor = famA, tele = teleA, idx = idx, fieldCount = idx }
-                 in structSubsumeFields depth ctx ec1 famA teleA actualFields rest ((proj, RigOmega) :: acc)
-
-tryStructSubsume : Ctx -> Ec -> Value -> Value -> Term -> Maybe (Term, Ec)
-tryStructSubsume ctx ec expected actual term =
-  case structRowOfType (ecLangOf ec) (forceVal ec expected) of
-    Nothing => Nothing
-    Just rowE =>
-      case structRowOfType (ecLangOf ec) (forceVal ec actual) of
-        Nothing => Nothing
-        Just rowA =>
-          case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowE of
-            StructClosed expFields =>
-              case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowA of
-                StructClosed actFields =>
-                  let
-                    famA = structFamilyOfFields actFields
-                    teleA = map (\f => (structFieldLabel f, RigOmega)) actFields
-                  in case structSubsumeFields (ctxDepth ctx) ctx ec famA teleA actFields expFields [] of
-                       Nothing => Nothing
-                       Just q =>
-                         let
-                           args = firstOf q
-                           ec1 = secondOf q
-                           famE = structFamilyOfFields expFields
-                           depth = ctxDepth ctx
-                           slot = lamTyOfOrigin LamLetBeta (Just (quote (ecLangOf ec) depth actual)) (Just (quote (ecLangOf ec) (depth + 1) expected))
-                           lam = TLam@{ name = "_structCoerce", rig = RigOmega, slot, span = spanEmpty, body = (TCon famE args) }
-                           coerced = TApp@{ fn = lam, arg = term, rig = RigOmega, span = spanEmpty }
-                         in Just (coerced, ec1)
-                _ => Nothing
-            _ => Nothing
-
--- | 空行零参箭头 `() ->{} a`（内部动作值）与普通零参纯函数 `() -> a` 的类型等价。
--- 两者运行时都是接收一个 dummy Unit 的一元函数，项不变即可互换。
-isUnitValueImpl : Ec -> Value -> Bool
-isUnitValueImpl ec v =
-  case forceVal ec v of
-    VNeutral (NGlobal g _) => g == unitTypeName (ecLangOf ec)
-    _ => False
-
-isUnitPurePi : Int -> Ec -> Value -> Maybe Value
-isUnitPurePi depth ec v =
-  case forceVal ec v of
-    VPi@{ implicit = False, row, dom, clo, .. } =>
-      if isUnitValueImpl ec dom && isNilRowValueDirect (ecLangOf ec) (forceVal ec row) then
-        Just (applyClosure (ecLangOf ec) clo (freshVar "_" depth))
-      else Nothing
-    _ => Nothing
-
-tryEmptyUnitEquiv : Int -> Ec -> Value -> Value -> Maybe Ec
-tryEmptyUnitEquiv depth ec expected actual =
-  let
-    pe = isUnitPurePi depth ec expected
-    pa = isUnitPurePi depth ec actual
-  in case pe of
-       Just eCod =>
-         case effRowAndResult (ecLangOf ec) (forceVal ec actual) of
-           Just p =>
-             if isNilRowValueDirect (ecLangOf ec) (forceVal ec (firstOf p)) then
-               case convEc ec depth eCod (secondOf p) of
-                 OkC ec2 => Just ec2
-                 ErrC _ => Nothing
-             else Nothing
-           Nothing => Nothing
-       Nothing =>
-         case pa of
-           Just aCod =>
-             case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
-               Just p =>
-                 if isNilRowValueDirect (ecLangOf ec) (forceVal ec (firstOf p)) then
-                   case convEc ec depth (secondOf p) aCod of
-                     OkC ec2 => Just ec2
-                     ErrC _ => Nothing
-                 else Nothing
-               Nothing => Nothing
-           Nothing => Nothing
-
-export checkByInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
+checkByInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkByInferFuel fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
@@ -5222,7 +4053,7 @@ checkByInferFuel fuel globals ctx ec expr expected =
 
 -- | 推断位置的 λ：用元变量承接参数域与结果类型，借 checking 路径按 direct style
 -- 检查体；推断出的类型就是检查路径解出的 Pi（统一箭头行表示，无需事后补丁）。
-export inferLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Span -> Check (Term, Value, Ec)
+inferLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Span -> Check (Term, Value, Ec)
 inferLamFuel fuel globals ctx ec names body sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5266,7 +4097,7 @@ rowNeedsDirect ec row =
     VCon n _ => n /= effRowNilCtor (ecLangOf ec)
     _ => True
 
-export checkLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
+checkLamFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Span) -> Expr -> Value -> Span -> Check (Term, Ec)
 checkLamFuel fuel globals ctx ec names body expected sp =
   let
     keep = ecIsDirect ec
@@ -5445,7 +4276,7 @@ checkTypeFuel fuel globals ctx ec expr =
       EFloat _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
       EListLit _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
 
-export checkTypeInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Level, Ec)
+checkTypeInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Level, Ec)
 checkTypeInferFuel fuel globals ctx ec expr =
   if fuel <= 0 then
     icFuel "inference"
@@ -5482,7 +4313,7 @@ checkOverCtorAppFuel fuel globals ctx ec expected short targets args sp vsp =
                       ErrC _ => ErrC e
             )
 
-export checkAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Value -> Span -> Check (Term, Ec)
+checkAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Value -> Span -> Check (Term, Ec)
 checkAppFuel fuel globals ctx ec fn args expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5528,7 +4359,7 @@ checkAppByValueFuel fuel globals ctx ec fn name args expected sp vsp =
 -- 类型位置的应用：名字已在类型命名空间（`checkAppFuel` 的 `isTypeName` 保证），按它的
 -- kind 应用；结果必须是宇宙。没有「infer 失败退回常规推断」的兜底——
 -- 进入这里就说明这是类型位置 + 类型命名空间，退化会把命名空间判断又搅混。
-export checkAppUnderTypeFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Value -> Span -> Check (Term, Ec)
+checkAppUnderTypeFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Value -> Span -> Check (Term, Ec)
 checkAppUnderTypeFuel fuel globals ctx ec name args expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5539,7 +4370,7 @@ checkAppUnderTypeFuel fuel globals ctx ec name args expected sp =
             (term, lvl, ec1) => Compiler.Common.Check.bind (convEc ec1 (ctxDepth ctx) expected (VType lvl)) (\ec2 => OkC (term, ec2))
       )
 
-export inferAppUnderTypeFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Term, Level, Ec)
+inferAppUnderTypeFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Term, Level, Ec)
 inferAppUnderTypeFuel fuel globals ctx ec name args sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5570,7 +4401,7 @@ export checkTypeAtKind : List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Sp
 checkTypeAtKind a1 a2 a3 a4 a5 a6 = checkTypeAtKindFuel 256 a1 a2 a3 a4 a5 a6
 
 -- | 带 fuel 的 `checkTypeAtKind`。
-export checkTypeAtKindFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Span -> Check (Term, Ec)
+checkTypeAtKindFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Span -> Check (Term, Ec)
 checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5659,7 +4490,7 @@ checkArgsAtKinds fuel globals ctx ec _ _ sp = tcErr0 sp InstanceHeadNotApp
 -- 返回 `Nothing` 表示「不是泛化比较运算符的饱和应用」，调用方走常规路径。
 -- 特化后的项是 `bi_eq_int a b` / `bi_eq_str a b` 这类具体运行时函数应用，
 -- 因此 codegen 只需要名字映射（不感知类型），擦除封装不被破坏。
-export specializeEqAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
+specializeEqAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
 specializeEqAppFuel fuel globals ctx ec name args sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5683,7 +4514,7 @@ specializeEqAppFuel fuel globals ctx ec name args sp =
   else
     OkC Nothing
 
-export specializeCmpAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
+specializeCmpAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
 specializeCmpAppFuel fuel globals ctx ec name args sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5709,7 +4540,7 @@ specializeCmpAppFuel fuel globals ctx ec name args sp =
 
 -- 统一入口：先试模板插值的原始类型快捷路径，再试 `==` / `/=`，再试比较运算符，
 -- 最后试 `&&` / `||` 的短路降级。
-export specializeOpAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
+specializeOpAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
 specializeOpAppFuel fuel globals ctx ec name args sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5786,7 +4617,7 @@ isStringTyValue _ _ = False
 -- 降成 `TIf`：`a && b` ⇒ `if a then b else False`、`a || b` ⇒ `if a then True else b`。
 -- 核心求值器与各后端都只需处理 TIf / 条件分支，短路语义自动一致，不在 Core 与后端
 -- 各打一份补丁。
-export specializeBoolAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
+specializeBoolAppFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Span -> Check (Maybe (Term, Value, Ec))
 specializeBoolAppFuel fuel globals ctx ec name args sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -5807,7 +4638,7 @@ specializeBoolAppFuel fuel globals ctx ec name args sp =
   else
     OkC Nothing
 
-export checkAppGeneralFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Value -> Span -> Check (Term, Ec)
+checkAppGeneralFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> List Expr -> Value -> Span -> Check (Term, Ec)
 checkAppGeneralFuel fuel globals ctx ec fn args expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -6238,7 +5069,7 @@ resolveClausePatsFuel (Succ k) ec ctx ty pats =
               )
         _ => OkC (pats, ec)
 
-export checkAppCtorFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Value -> Span -> Check (Term, Ec)
+checkAppCtorFuel : Int -> List (String, Term) -> Ctx -> Ec -> String -> List Expr -> Value -> Span -> Check (Term, Ec)
 checkAppCtorFuel fuel globals ctx ec name args expected sp =
   if fuel <= 0 then
     icFuel "inference"
@@ -6279,332 +5110,6 @@ checkAppCtorFuel fuel globals ctx ec name args expected sp =
                     )
           )
 
--- ---------------------------------------------------------------
--- do 块的内部标记链解释（carrier C）
--- ---------------------------------------------------------------
--- Loader.Resolve 把 do 降级成「语句边界全部编码在 EApp+ELam 链上」的嵌套应用，但每个非末条
--- 节点的头部换成内部标记 `@vuna@do@bind@<canonical>` / `@vuna@do@ignore@<canonical>`
--- （canonical = 块作用域里 resolve 出的 bind 名；标记名用户源码写不出来）。
---
--- 这里把整条链解释成一个 do 块，按**整块一个 monad / 一个字典**精化：
---   * 期望类型能拆成 `m a`（force 后是中性应用、末实参即 a）就直接取 m/a，否则建共享 meta；
---   * 每条语句的 element 类型各建一个 meta，语句按 `m a_i` 检查（复用 checkEFuel）；
---   * 字典整块只建一次（延迟时是 meta + 一个 Constraint），装配出的每个 bind 应用
---     形状固定：隐式 {m}/{Monad m}/{a}/{b}、rig、λ binder 名、语句 span。
--- 形状不认识（bind 不是全局 / 签名不是 `{m}{Monad m}{a}{b} -> m a -> (a -> m b) -> m b` /
--- 链形状不符）⇒ 把标记链重建为普通 bind 链交给既有路径。
--- 标记头：`EApp (EVar <do marker>) _ _`。
--- | 判断表达式头部是否是 do 块标记（`@vuna@do@bind` / `@vuna@do@ignore`）应用。
-doMarkerHead : Expr -> Bool
-doMarkerHead (EApp (EVar name sp) args asp) =
-  case doSyntaxCanonical (name) of
-    Just _ => True
-    Nothing => False
-doMarkerHead _ = False
-
--- 链上的一个非末条语句：binder 名 + 语句表达式 + 语句 span。
--- | do 链上的一个非末条语句：binder 名、语句表达式与其 span。
-data DoChainStep : Type where
-  DoChainStep : @{ binder : String, expr : Expr, stepSpan : Span, binderSpan : Span } -> DoChainStep
-
--- 拆出来的 do 块：bind canonical 名 + 语句序列 + 末条表达式 + 块 span（= 首条语句 span）。
--- | 从标记链拆出的 do 块：canonical bind 名、语句序列、末条表达式与块 span。
-record DoChain where
-  doChainCanonical : String
-  doChainSteps : List DoChainStep
-  doChainLast : Expr
-  doChainSpan : Span
-
--- 逐层拆链：每层是 `EApp (EVar <marker> sp) [stmt, ELam [binder] tail _] sp`；
--- 遇到非标记表达式就是末条语句。链上的 canonical 必须一致。
--- | 逐层拆开 do 标记链收集非末条语句；链上 canonical 必须一致，否则返回 Nothing。
-decodeDoChain : Int -> String -> List DoChainStep -> Expr -> Maybe (List DoChainStep, Expr)
-decodeDoChain fuel canonical acc expr =
-  if fuel <= 0 then
-    Nothing
-  else
-    case expr of
-      EApp (EVar name sp) args asp =>
-        case doSyntaxCanonical (name) of
-          Nothing => Just (reverse acc, expr)
-          Just canonical2 =>
-            if canonical /= canonical2 then
-              Nothing
-            else
-              case args of
-                [e, ELam [(binder, binderSp)] rest lsp] => decodeDoChain (fuel - 1) canonical2 (DoChainStep@{ binder, expr = e, stepSpan = (nodeRefSpan sp), binderSpan = binderSp } :: acc) rest
-                _ => Nothing
-      _ => Just (reverse acc, expr)
-
--- | 把整个表达式解析成 DoChain；头部不是 do 标记或链形状不合法时返回 Nothing。
-decodeDoBlock : Expr -> Maybe DoChain
-decodeDoBlock (expr@(EApp (EVar name sp) args asp)) =
-  case doSyntaxCanonical (name) of
-    Just canonical =>
-      case decodeDoChain 4096 canonical [] expr of
-        Just (steps, last) => Just $ DoChain canonical steps last $ nodeRefSpan sp
-        Nothing => Nothing
-    Nothing => Nothing
-decodeDoBlock _ = Nothing
-
--- 回退：把标记链重建为普通 bind 链（AST 形态与 Loader 直接降级的结果相同），交给既有精化路径。
--- | 把语句序列重建成普通 bind 链：do 标记替换成 canonical bind 名。
-doChainBuild : String -> List DoChainStep -> Expr -> Span -> Expr
-doChainBuild canonical [] last lastSp = last
-doChainBuild canonical ((DoChainStep@{ binder, expr = e, stepSpan = sp, binderSpan = binderSp }) :: rest) last lastSp =
-  EApp
-    (EVar (canonical) (detachedNodeRef sp))
-    [e, ELam [(binder, binderSp)] (doChainBuild canonical rest last lastSp) (detachedNodeRef sp)]
-    (detachedNodeRef sp)
-
--- | 把 DoChain 重建为普通 bind 链表达式，交给既有精化路径。
-doChainFallback : DoChain -> Expr
-doChainFallback chain =
-  doChainBuild chain.doChainCanonical chain.doChainSteps chain.doChainLast chain.doChainSpan
-
--- 期望类型拆 `m a`：force 后是中性应用且 spine 非空 ⇒ (头应用 m, 末实参 a)。
--- 只认中性头；meta 头/其它形状交给共享 meta 路径。
--- | 把中性应用 spine 拆成「头应用 m」与「末实参 a」；空 spine 返回 Nothing。
-splitDoSpine : LangNames -> Value -> List (Value, Rig) -> Maybe (Value, Value)
-splitDoSpine _ head [] = Nothing
-splitDoSpine ln head (xP :: rest) =
-  let x = firstOf xP in
-  case splitDoSpine ln (applyValueRig ln (secondOf xP) head x) rest of
-    Nothing => Just (head, x)
-    Just p => Just p
-
--- | 尝试把期望类型拆成 `m a`；头部不是中性应用（含 meta 头）时返回 Nothing。
-splitDoExpected : Ec -> Value -> Maybe (Value, Value)
-splitDoExpected ec expected =
-  case forceVal ec expected of
-    VNeutral n =>
-      case n of
-        NVar name lvl sp => splitDoSpine (ecLangOf ec) (VNeutral (NVar name lvl [])) sp
-        NGlobal g sp => splitDoSpine (ecLangOf ec) (VNeutral (NGlobal g [])) sp
-    _ => Nothing
-
--- bind 投影签名的可接受形状（6 层隐式/显式 binder + 余域）：
---   0  {m : Type -> Type}
---   1  {d : Class m}             -- 某个全局类应用到 m
---   2  {t0 : Type}
---   3  {t1 : Type}
---   4  (m a)                     -- a ∈ {t0, t1}：语句元素类型
---   5  (a -> m b)                -- b 是另一个类型参数：块结果类型
---   余域 (m b)
--- 类型参数的量化顺序不固定（`a` 可能在位置 2 或 3），所以这里只按**角色**判位置：
--- 第 4 层 `m a` 的实参位置给出 `a`，第 5 层用到的另一个类型参数就是 `b`。
--- | bind 签名里抽出的三个 rig（显式实参、λ 位置、λ binder）与元素类型参数的位置。
-export data DoBindShape(..) : Type where
-  DoBindShape : @{ rigE : Rig, rigL : Rig, rigInner : Rig, elemFirst : Bool } -> DoBindShape
-
--- bind 签名望远镜里的一层 binder：隐显、rig 与域（域写在外层上下文里）。
-record BindPi where
-  bpImplicit : Bool
-  bpRig : Rig
-  bpDom : Term
-
--- | 按外层到内层拆开 Pi 望远镜；最终余域随 binder 列表返回。
-bindPiTele : Term -> (List BindPi, Term)
-bindPiTele (TPi@{ implicit = im, rig, row = _row, dom, cod, .. }) =
-  case bindPiTele cod of
-    (rest, final) => (BindPi im rig dom :: rest, final)
-bindPiTele t = ([], t)
-
--- | de Bruijn 索引 `i`（深度 `depth`）指向的望远镜位置（外层起算）；越界返回 Nothing。
-bindPiRef : Int -> Int -> Maybe Int
-bindPiRef depth i = if i < 0 || i >= depth then Nothing else Just (depth - 1 - i)
-
--- | 深度 `depth` 的 TVar 索引 `i` 是否指向望远镜位置 `pos`。
-bindPiRefers : Int -> Int -> Int -> Bool
-bindPiRefers pos depth i =
-  case bindPiRef depth i of
-    Just p => p == pos
-    Nothing => False
-
--- | 域是 `Type`（kind 0）。
-isTypeDom0 : Term -> Bool
-isTypeDom0 (TType l) = levelToInt l == 0
-isTypeDom0 _ = False
-
--- | 域是 `Type -> Type`：class 参数按单次应用得到的 kind。
-isUnaryTypeFun : Term -> Bool
-isUnaryTypeFun (TPi@{ dom, cod, .. }) = isTypeDom0 dom && isTypeDom0 cod
-isUnaryTypeFun _ = False
-
--- | 字典域是某个全局类应用到望远镜位置 0（`m`）。
-isDictPi : Term -> Bool
-isDictPi (TApp@{ fn = (TGlobal _), arg = (TVar _ i _), span = _sp, .. }) = bindPiRefers 0 1 i
-isDictPi _ = False
-
--- | 第一个显式实参 `m a`：返回元素类型参数 `a` 的望远镜位置（2 或 3）。
-bindArgElementPos : Term -> Maybe Int
-bindArgElementPos (TApp@{ fn = (TVar _ im _), arg = (TVar _ ia _), span = _sp, .. }) =
-  if bindPiRefers 0 4 im then
-    case bindPiRef 4 ia of
-      Just pos => if pos == 2 || pos == 3 then Just pos else Nothing
-      Nothing => Nothing
-  else
-    Nothing
-bindArgElementPos _ = Nothing
-
--- | 第二个显式实参 `a -> m b`：返回函数 binder 的 rig。
-bindLambdaRig : Term -> Int -> Int -> Maybe Rig
-bindLambdaRig (TPi@{ rig, row = _row, dom = (TVar _ idom _), cod = (TApp@{ fn = (TVar _ im _), arg = (TVar _ ib _), span = _sp, .. }), .. }) xPos yPos =
-  if bindPiRefers xPos 5 idom && bindPiRefers 0 6 im && bindPiRefers yPos 6 ib then
-    Just rig
-  else
-    Nothing
-bindLambdaRig _ _ _ = Nothing
-
--- | 余域是 `m b`（`b` 为望远镜位置 `yPos`）。
-bindResultIsM : Term -> Int -> Bool
-bindResultIsM (TApp@{ fn = (TVar _ im _), arg = (TVar _ ib _), span = _sp, .. }) yPos =
-  bindPiRefers 0 6 im && bindPiRefers yPos 6 ib
-bindResultIsM _ _ = False
-
--- | 匹配 bind 签名 `{m}{Dict}{a}{b} -> m a -> (a -> m b) -> m b`，
--- 返回显式实参、λ 位置与 λ binder 的 rig，以及元素类型参数是否在望远镜位置 2；
--- 形状不符返回 Nothing（调用方回退到普通 bind 链）。
-export bindShapeOf : Term -> Maybe DoBindShape
-bindShapeOf ty =
-  case bindPiTele ty of
-    ([p0, p1, p2, p3, p4, p5], resultTy) =>
-      if p0.bpImplicit && isUnaryTypeFun p0.bpDom && p1.bpImplicit && isDictPi p1.bpDom && p2.bpImplicit && isTypeDom0 p2.bpDom && p3.bpImplicit && isTypeDom0 p3.bpDom && not p4.bpImplicit && not p5.bpImplicit then
-        case bindArgElementPos p4.bpDom of
-          Just xPos =>
-            let
-              yPos = if xPos == 2 then 3 else 2
-            in case bindLambdaRig p5.bpDom xPos yPos of
-              Just rigInner =>
-                if bindResultIsM resultTy yPos then
-                  Just (DoBindShape@{ rigE = p4.bpRig, rigL = p5.bpRig, rigInner, elemFirst = (xPos == 2) })
-                else
-                  Nothing
-              Nothing => Nothing
-          Nothing => Nothing
-      else
-        Nothing
-    _ => Nothing
-
--- 块头的全局查找：局部 binder 遮蔽 / 不是全局 ⇒ 交给回退路径（局部 bind 的形状不受支持）。
--- | 查块头 bind 的全局项与类型；被局部 binder 遮蔽或不是全局时返回 Nothing。
-doBindHeadOf : List (String, Term) -> Ctx -> Ec -> String -> Maybe (Term, Term)
-doBindHeadOf globals ctx ec bindName =
-  case ctxLookup bindName ctx of
-    Just _ => Nothing
-    Nothing =>
-      case globalsLookup bindName globals ec of
-        Just tyTerm => Just (TGlobal bindName, tyTerm)
-        Nothing => Nothing
-
--- 静态形状检查（不改 Ec）：head 项 + bind 签名项 + 形状。
--- | 静态检查 do 块头（不改 Ec）：返回 bind 头项、签名项与抽出的 DoBindShape。
-doBlockShapeOf : List (String, Term) -> Ctx -> Ec -> String -> Maybe (Term, Term, DoBindShape)
-doBlockShapeOf globals ctx ec bindName =
-  case doBindHeadOf globals ctx ec bindName of
-    Nothing => Nothing
-    Just (headTerm, bindTyTerm) =>
-      case bindShapeOf bindTyTerm of
-        Nothing => Nothing
-        Just shape => Just (headTerm, bindTyTerm, shape)
-
--- 字典：整块只建一次。已知 m 且类参数无未解 meta 时直接搜实例；否则延迟成
--- meta + 一个 Constraint（与 inferArgsGo 的延迟分支同一语义）。
--- | 为 do 块建延迟字典目标：新鲜 meta 加一条延迟约束，整块共用。
-doDictDefer : Ctx -> Ec -> Value -> Span -> Check (Term, Ec)
-doDictDefer ctx ec dom sp =
-  let
-    m = ecNext ec
-  in case newMetaAt sp ctx ec of
-    (metaTerm, ec1) =>
-      OkC (metaTerm, ecAddConstraint ec1 m (forceVal ec1 dom) (Just sp) (ctxDepth ctx))
-
--- | 取得 do 块的字典项：类参数已确定时搜索实例，否则延迟成 meta + 约束。
-doDictStep : Int -> List (String, Term) -> Ctx -> Ec -> Span -> Value -> Check (Term, Ec)
-doDictStep fuel globals ctx ec sp dom =
-  if fuel <= 0 then
-    icFuel "inference"
-  else if dictArgUnsolvedMeta ec dom then
-    doDictDefer ctx ec dom sp
-  else
-    case searchInstanceIn globals ctx ec (forceVal ec dom) sp of
-      OkC (instTerm, ec1) => OkC (instTerm, ec1)
-      ErrC e => if hasUnsolvedMetaValue (ecSolsP ec) (forceVal ec dom) then doDictDefer ctx ec dom sp else if isRigidDictArg ec (forceVal ec dom) then doDictDefer ctx ec dom sp else ErrC e
-
--- do 块的共享解释计划：bind canonical 名、head 项、共享 m（项/值）、块结果类型 a、字典项、
--- 三个 rig、以及字典步之后的 Ec。
--- | do 块的共享解释计划：bind 名、头项、共享 m/a、字典项、三个 rig 与新 Ec。
-record DoPlan where
-  planBind : String
-  planHead : Term
-  planMTerm : Term
-  planMVal : Value
-  planAVal : Value
-  planDictTerm : Term
-  planRigE : Rig
-  planRigL : Rig
-  planInnerRig : Rig
-  -- 元素类型参数是否在签名望远镜的位置 2（决定两个隐式类型实参的装配顺序）。
-  planElemFirst : Bool
-  planEc : Ec
-
--- 在形状已通过的前提下，应用 m 取字典域并决定字典项。只在完全成功时修改 Ec。
--- | 签名形状已通过后，应用 m 得到字典域并求字典项；只有完全成功才推进 Ec。
-planDoBlock : Int -> List (String, Term) -> Ctx -> Ec -> Span -> String -> Term -> Term -> DoBindShape -> Value -> Value -> Check (Maybe DoPlan)
-planDoBlock fuel globals ctx ec sp bindName headTerm bindTyTerm shape mVal aVal =
-  if fuel <= 0 then
-    icFuel "inference"
-  else
-    case shape of
-      DoBindShape@{ rigE, rigL, rigInner, elemFirst } =>
-        case forceVal ec (eval (ecLangOf ec) [] bindTyTerm) of
-          VPi@{ implicit = True, clo = cloM, .. } =>
-            case forceVal ec (applyClosure (ecLangOf ec) cloM mVal) of
-              VPi@{ implicit = True, dom = domD, .. } =>
-                if isDictDomain ec domD then
-                  Compiler.Common.Check.bind (doDictStep (fuel - 1) globals ctx ec sp domD) (
-                      \dp =>
-                        case dp of
-                          (dictTerm, ec1) => OkC $ Just $ DoPlan bindName headTerm (quote (ecLangOf ec1) (ctxDepth ctx) mVal) mVal aVal dictTerm rigE rigL rigInner elemFirst ec1
-                    )
-                else
-                  OkC Nothing
-              _ => OkC Nothing
-          _ => OkC Nothing
-
--- 组装一个 bind 应用：隐式 m/dict/a/b、显式 e/λ 的 rig、λ binder 名。
--- `ecLinear` 是 λ 入口的 Ec（线性捕获判据与 checkLamFuel 同点采样），`ecPaper` 是体精化后的
--- Ec（不透明运行时类型的域判据用解完的 Ec）。
--- | 组装 bind 应用：隐式 m/字典/a/b、显式 e/λ 的 rig 与 binder 名，
--- 并对不透明运行时类型的 binder 做擦除包装。
-doBindAppTerm : Ec -> Ec -> Ctx -> Span -> Span -> DoPlan -> String -> Value -> Term -> Rig -> Rig -> Term -> Term
-doBindAppTerm ecLinear ecPaper ctx _sp binderSp plan binder aVal eTerm argRig lamRig inner =
-  let
-    depth = ctxDepth ctx
-    ctx2 = ctxBindValue (ecLangOf ecPaper) binder aVal ctx
-    inner2 = if opaqueRuntimeBinder ecPaper ctx lamRig aVal then wrapOpaqueUses [0] inner else inner
-    resVal = applyValue (ecLangOf ecPaper) plan.planMVal plan.planAVal
-    slot0 =
-      lamTyOfOrigin LamValue Nothing $ Just $ shift 0 1 $ quote (ecLangOf ecPaper) depth resVal
-    slot =
-      if ctxHasLinear ecLinear ctx then
-        if termHasOuterLinear ecLinear ctx2 inner then markLamLinear slot0 else slot0
-      else
-        slot0
-    lamTerm = TLam@{ name = binder, rig = lamRig, slot, span = binderSp, body = inner2 }
-    -- 签名里两个类型参数的顺序由 bindShapeOf 判出：位置 2 是元素类型还是结果类型。
-    firstTyArg = if plan.planElemFirst then aVal else plan.planAVal
-    secondTyArg = if plan.planElemFirst then plan.planAVal else aVal
-    args =
-      [
-        (plan.planMTerm, Rig0),
-        (plan.planDictTerm, RigOmega),
-        (quote (ecLangOf ecPaper) depth firstTyArg, Rig0),
-        (quote (ecLangOf ecPaper) depth secondTyArg, Rig0),
-        (eTerm, argRig),
-        (lamTerm, plan.planRigL)
-      ]
-  in foldAppTerms plan.planHead args
 
 -- 逐条语句的检查与链装配：`bind e_i (\binder -> <后缀>)`。后缀的 monad 与结果类型整块共享
 -- （`planAVal`），所以每个 bind 的 b 实参都直接用块结果类型 a。

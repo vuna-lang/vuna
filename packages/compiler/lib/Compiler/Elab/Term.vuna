@@ -5,7 +5,9 @@ import Base
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Elab.Types
-export import Compiler.Elab.Term.Impl (checkArgsAtKinds, checkTypeAtKind, checkDirectBodyFuel, elabLocalSigType, inferLocalSigFuel, recordClauses, rowNeedsDirect)
+export import Compiler.Elab.Term.Impl (checkArgsAtKinds, checkTypeAtKind, checkDirectBodyFuel, elabLocalSigType, inferLocalSigFuel, rowNeedsDirect)
+import Compiler.Elab.Term.LocalBinds
+export import Compiler.Elab.Term.LocalBinds (recordClauses)
 import Compiler.Frontend.Ast
 import Compiler.Frontend.AstWeight
 

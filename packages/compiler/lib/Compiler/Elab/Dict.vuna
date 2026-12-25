@@ -1172,3 +1172,112 @@ firstUnsolvedDictGoalMetaGo ec ((Constraint cid m dom cspan cdepth) :: rest) =
       let
         forced = forceVal ec dom
       in if isLeftoverDictGoal ec forced then Just m else firstUnsolvedDictGoalMetaGo ec rest
+
+-- ---------------------------------------------------------------
+-- 内建数值类型 / Nat→Int 隐式提升 / 运算符低层 helper
+-- ---------------------------------------------------------------
+
+export natLitTerm : Int -> Term
+natLitTerm n = TNat n
+
+-- 起十进制字面量在词法期已限定在 0..maxInt（越界报 LX_IntLiteralOutOfRange），
+-- 因此这里的负数检查只是防御内部不变量（保留错误码，避免静默接受非法值）。
+export natLitResult : Span -> Int -> Check Term
+natLitResult sp n = if n < 0 then tcErr0 sp NatLiteralOutOfRange else OkC (natLitTerm n)
+
+export natToIntTerm : Term -> Term
+natToIntTerm t = TApp@{ fn = (TGlobal "natToInt"), arg = t, rig = Rig1, span = spanEmpty }
+
+export intTyValue : LangNames -> Value
+intTyValue ln = VNeutral (NGlobal (intTypeName ln) [])
+
+export natTyValue : LangNames -> Value
+natTyValue ln = VNeutral (NGlobal (natTypeName ln) [])
+
+-- | Float 类型作为 Value 的表示（中性全局 `Float` 零实参）。
+export floatTyValue : LangNames -> Value
+floatTyValue ln = VNeutral (NGlobal (floatTypeName ln) [])
+
+export isIntTy : Ec -> Value -> Bool
+isIntTy ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g []) => g == intTypeName (ecLangOf ec)
+    _ => False
+
+export isNatTy : Ec -> Value -> Bool
+isNatTy ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g []) => g == natTypeName (ecLangOf ec)
+    _ => False
+
+-- | 判断值是否是内建 Float 类型。
+export isFloatTy : Ec -> Value -> Bool
+isFloatTy ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g []) => g == floatTypeName (ecLangOf ec)
+    _ => False
+
+-- 只在「期望 Int、实际 Nat」时插入 natToInt；反向没有隐式提升。
+export coerceTerm : Ec -> Value -> Value -> Term -> Maybe Term
+coerceTerm ec expected actual term =
+  if isIntTy ec expected && isNatTy ec actual then Just (natToIntTerm term) else Nothing
+
+-- 比较运算符：Nat 值直接按 Int 比较（运行时就是 int），混合时把 Nat 一侧提升。
+export coerceNatOperands : Ec -> Value -> Value -> Term -> Term -> Maybe ((Value, Value), Term, Term)
+coerceNatOperands ec aTy bTy aTerm bTerm =
+  if isNatTy ec aTy && isNatTy ec bTy then
+    Just ((intTyValue (ecLangOf ec), intTyValue (ecLangOf ec)), natToIntTerm aTerm, natToIntTerm bTerm)
+  else if isNatTy ec aTy && isIntTy ec bTy then
+    Just ((intTyValue (ecLangOf ec), bTy), natToIntTerm aTerm, bTerm)
+  else if isIntTy ec aTy && isNatTy ec bTy then
+    Just ((aTy, intTyValue (ecLangOf ec)), aTerm, natToIntTerm bTerm)
+  else
+    Nothing
+
+-- 算术运算符名。内建 `+ - * /` 与 `Prelude.Num` 的方法投影（`add/sub/mul/div`）映射回
+-- 规范运算符名后复用同一套特化——`+` 在 Loader 被别名到 `add` 之后，实例体
+-- `add x y = x + y` 仍降级成内建原语，不会退化成（自递归的）普通字典方法调用。
+-- 具体类型不是 Int/Nat/Float 时特化返回 Nothing，
+-- 调用方回落到普通 class 应用（泛型 `Num a =>` 代码走这条）。
+-- 只有限定名（方法投影 `Prelude.Num.add`，含 `.`）才需要查类表；裸运算符名在上面直接
+-- 返回，避免给每个普通应用都加 4 次类表扫描。
+export arithOpNameOf : Ec -> String -> Maybe String
+arithOpNameOf ec "+" = Just "+"
+arithOpNameOf ec "-" = Just "-"
+arithOpNameOf ec "*" = Just "*"
+arithOpNameOf ec "/" = Just "/"
+arithOpNameOf ec name = if containsDot name then numMethodOpName ec name else Nothing
+
+export arithNatName : String -> String
+arithNatName "+" = "natAdd"
+arithNatName "-" = "natSub"
+arithNatName "*" = "natMul"
+arithNatName _ = "natDiv"
+
+-- | 给应用项的最外层 `TApp` 盖源码 span（构造子应用是 `TCon`，不改）。
+-- 下层应用脊由各自的精化点自己盖；合成 helper 保持 `spanEmpty`。
+export stampAppSpan : Span -> Term -> Term
+stampAppSpan sp (TApp@{ fn = f, arg = a, rig = r, span = _old }) = TApp@{ fn = f, arg = a, rig = r, span = sp }
+stampAppSpan _ t = t
+
+export intApp2 : Span -> String -> Term -> Term -> Term
+intApp2 sp name a b = TApp@{ fn = (TApp@{ fn = (TGlobal name), arg = a, rig = Rig1, span = sp }), arg = b, rig = Rig1, span = sp }
+
+export natApp2 : Span -> String -> Term -> Term -> Term
+natApp2 sp name a b = TApp@{ fn = (TApp@{ fn = (TGlobal (arithNatName name)), arg = a, rig = Rig1, span = sp }), arg = b, rig = Rig1, span = sp }
+
+-- 浮点算术：特化到内部 `bi_*_float`（与 Int / Nat 同一条精化期降级路径）。
+-- | 把浮点二元运算构造成内部原语应用 `bi_*_float`。
+export floatApp2 : Span -> String -> Term -> Term -> Term
+floatApp2 sp name a b = TApp@{ fn = (TApp@{ fn = (TGlobal (arithFloatName name)), arg = a, rig = Rig1, span = sp }), arg = b, rig = Rig1, span = sp }
+
+-- | 浮点算术运算符到内部原语名的映射（`+` `-` `*` `/`）。
+export arithFloatName : String -> String
+arithFloatName "+" = "bi_add_float"
+arithFloatName "-" = "bi_sub_float"
+arithFloatName "*" = "bi_mul_float"
+arithFloatName _ = "bi_div_float"
+
+export isEIntExpr : Expr -> Maybe Int
+isEIntExpr (EInt n sp) = Just n
+isEIntExpr _ = Nothing
