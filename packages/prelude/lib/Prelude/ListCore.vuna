@@ -1,0 +1,3 @@
+-- | 公开路径：List 结构定义由 `Base.Data.List` 统一重导出；本模块只做内部片段桥接，不随 Prelude 门面重导出。
+import Prelude.Internal.List
+export module Prelude.Internal.List

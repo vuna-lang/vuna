@@ -4,7 +4,7 @@
 -- `mem` 的 `==` 在刚性类型上提升成 Dict_Eq；显式 import 保证类存在与单元顺序。
 -- `==` / `<=` 是 Eq / Ord 的方法名别名，base 模块不自动注入 Prelude，需要它们可见。
 
-export import Prelude (List(..))
+export import Prelude.ListCore (List(..))
 -- | 拼接两个列表：复制 `xs` 的全部 cons 单元、共享 `ys`（代价 O(xs 的长度)）。
 export append : List a -> List a -> List a
 append [] ys = ys

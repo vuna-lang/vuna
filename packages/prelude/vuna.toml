@@ -18,6 +18,7 @@ modules = [
   "Prelude.Bool",
   "Prelude.Unit",
   "Prelude.Tuple",
+  "Prelude.ListCore",
   "Prelude.Class.Monoid",
   "Prelude.Class.Hashable",
   "Prelude.Class.Foldable",
