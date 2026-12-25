@@ -48,7 +48,7 @@ builtinTagOfInner ln defs sols v =
       if isBuiltinEffectTag ln g then
         Just g
       else
-        builtinEffectTagOfAlias ln g
+        Nothing
     _ => Nothing
 
 builtinTagOfLabel : LangNames -> HashMap String Term -> Sols -> Value -> Maybe String
