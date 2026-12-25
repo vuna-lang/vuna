@@ -53,6 +53,14 @@ insertAt a i v = arrayInsertAt a (natToInt i) v
 export removeAt : Array a -> Nat -> Array a
 removeAt a i = arrayRemoveAt a (natToInt i)
 
+-- 容器收集协议：让公开接口可直接接收数组字面量。
+emptyArray : {a : Type} -> Array a
+emptyArray = arrayFromList []
+
+instance Collection Array a where
+  collectionEmpty = emptyArray
+  collectionCons x xs = arrayFromList (x :: arrayToList xs)
+
 -- 经 `toList` 复用 `Eq (List a)`。
 instance Eq a => Eq (Array a) where
   (==) a b = toList a == toList b
