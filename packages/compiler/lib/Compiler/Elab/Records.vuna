@@ -212,6 +212,7 @@ desugarExprFuel fuel records e =
             )
       ECtorFieldGroup fields cod sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\f => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records (secondOf f)) (\t2 => OkC ((firstOf f, t2)))) fields)) (\fields2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (ECtorFieldGroup fields2 c2 sp)))
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
+      EListLit elems sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarExprFuel (fuel - 1) records) elems)) (\es2 => OkC (EListLit es2 sp))
 
 desugarDoStmtFuel : Int -> List (String, List String) -> DoStmt -> Check DoStmt
 desugarDoStmtFuel fuel records stmt =

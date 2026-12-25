@@ -64,3 +64,7 @@ instance Functor Stack where
 
 instance Foldable Stack where
   fold f z s = foldr f z s
+
+instance Collection Stack a where
+  collectionEmpty = empty
+  collectionCons x s = push x s

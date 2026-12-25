@@ -1400,7 +1400,8 @@ inferEFuelRest fuel globals ctx ec expr =
                 \_ => handleInfer fuel globals ctx ec expr
               )
           Nothing =>
-            case listLitElems expr of
+            case listExprElems expr of
+              -- BOOTSTRAP-TODO(v0.1.1-alpha.4): infer 位无期望类型时暂默认 List，见 TODO.md。
               Just elems => Compiler.Common.Check.bind (expandListLit ec (listFamilyName (ecLangOf ec)) elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
               Nothing => inferEFuelCore fuel globals ctx ec expr
 
@@ -1501,6 +1502,7 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       ERecUpdate base fields sp => elabERecUpdateFuel (fuel - 1) globals ctx ec base fields (nodeRefSpan sp)
       EDo stmts sp => tcErr0 (nodeRefSpan sp) DoUnsupported
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
+      EListLit elems sp => Compiler.Common.Check.bind (expandListLit ec (listFamilyName (ecLangOf ec)) elems (nodeRefSpan sp)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
 
 -- ---------------------------------------------------------------
 -- 闭形状结构记录（Struct）：字面量 / 投影 / 更新 / 模式
@@ -2437,12 +2439,85 @@ inferArgsFuel fuel globals ctx ec ty args sp hint =
 
 -- 列表字面量（parser 保留名）按期望族的 Nil/cons 通用展开；期望未知时默认
 -- `Base.Data.List.List`。族内按短名 `Nil` / `::` 找构造子，`Cons` 作为同形用户族的拼写。
--- | 把列表字面量语法（`[]` / `[h, ..]` 的 Nil/cons 编码）拆成元素列表；开行尾不算列表字面量。
+-- | 新 AST 的容器字面量元素表。
+listExprElems : Expr -> Maybe (List Expr)
+listExprElems (EListLit elems _) = Just elems
+listExprElems _ = Nothing
+
+-- | 旧保留名编码（行 / 结构 / 派生内部合成）的列表字面量拆解；开行尾不算列表字面量。
 listLitElems : Expr -> Maybe (List Expr)
 listLitElems e =
   case listLitParts e of
     Just (elems, tail) => if isNilListTail tail then Just elems else Nothing
     Nothing => Nothing
+
+-- | 容器字面量按期望类型定向收集：结构化构造族 → 收集协议 → 过渡期 List 回落。
+collectionLitExpr : LangNames -> List Expr -> Span -> Expr
+collectionLitExpr ln [] sp = EVar (collectionEmptyName ln) (detachedNodeRef sp)
+collectionLitExpr ln (e :: rest) sp =
+  EApp (EVar (collectionConsName ln) (detachedNodeRef sp)) [e, collectionLitExpr ln rest sp] (detachedNodeRef sp)
+
+-- | 期望类型若是动作 `() ->{r} a`，字面量收集的结果类型是 `a`。
+litExpectedResult : Ec -> Value -> Value
+litExpectedResult ec expected =
+  case actionRowAndResult (ecLangOf ec) (forceVal ec expected) of
+    Just p => forceVal ec (secondOf p)
+    Nothing => forceVal ec expected
+
+-- | 目标类型族的 Nil/:: 结构展开族；非结构族返回 Nothing。
+structuralLitFamilyOf : Ec -> Value -> Maybe String
+structuralLitFamilyOf ec expected =
+  case expectedFamilyOf ec expected of
+    Nothing => Nothing
+    Just fam =>
+      case litFamilyCtor ec fam "Nil" of
+        Nothing => Nothing
+        Just _ =>
+          case litFamilyCons ec fam of
+            Just _ => Just fam
+            Nothing => Nothing
+
+-- | 从期望类型拆出 `Collection c a` 的 `(c, a)`；要求一元类型族应用。
+collectionTargetOf : Ec -> Value -> Maybe (Value, Value)
+collectionTargetOf ec expected =
+  case forceVal ec expected of
+    VNeutral (NGlobal fam args) =>
+      case args of
+        [(elem, _)] => Just (VNeutral (NGlobal fam []), elem)
+        _ => Nothing
+    _ => Nothing
+
+-- | 探测目标类型上是否存在 `Collection c a` 实例；存在时返回更新后的 Ec。
+collectionInstanceProbe : List (String, Term) -> Ctx -> Ec -> Value -> Span -> Maybe Ec
+collectionInstanceProbe globals ctx ec expected sp =
+  case collectionTargetOf ec expected of
+    Nothing => Nothing
+    Just target =>
+      let
+        ln = ecLangOf ec
+        dictDom = VNeutral (NGlobal (dictTypeName (collectionTypeName ln)) [(firstOf target, Rig0), (secondOf target, Rig0)])
+      in case searchInstanceIn globals ctx ec dictDom sp of
+           OkC (_, ec1) => Just ec1
+           ErrC _ => Nothing
+
+checkListLitFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Value -> Check (Term, Ec)
+checkListLitFuel fuel globals ctx ec elems sp expected =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    let
+      ln = ecLangOf ec
+      target = litExpectedResult ec expected
+    in case structuralLitFamilyOf ec target of
+         Just fam =>
+           Compiler.Common.Check.bind (expandListLit ec fam elems sp) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+         Nothing =>
+           case collectionInstanceProbe globals ctx ec target sp of
+             Just ec1 =>
+               checkEFuel (fuel - 1) globals ctx ec1 (collectionLitExpr ln elems sp) expected
+             Nothing =>
+               -- BOOTSTRAP-TODO(v0.1.1-alpha.4): 过渡兼容回落 List，锚点升级后随 #1676 移除。
+               Compiler.Common.Check.bind (expandListLit ec (listFamilyName ln) elems sp) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
 
 -- | 开行尾：闭行（`Nil`）给 `Nothing`，尾变量给 `Just 变量`。
 openRowTail : Expr -> Maybe Expr
@@ -2566,12 +2641,15 @@ listLitFamily ec expected =
     Just fam => fam
     Nothing => listFamilyName (ecLangOf ec)
 
--- | 实参位置是列表字面量时按期望族展开成构造子应用；其它实参原样返回。
+-- | 实参位置是旧保留名列表字面量时按期望族展开；新 `EListLit` 交给 check 按目标收集。
 expandArgListLit : Ec -> Value -> Expr -> Check Expr
 expandArgListLit ec dom a =
-  case listLitElems a of
-    Just elems => expandListLit ec (listLitFamily ec (forceVal ec dom)) elems (exprSpan a)
-    Nothing => OkC a
+  case a of
+    EListLit _ _ => OkC a
+    _ =>
+      case listLitElems a of
+        Just elems => expandListLit ec (listLitFamily ec (forceVal ec dom)) elems (exprSpan a)
+        Nothing => OkC a
 
 -- ---------------------------------------------------------------
 -- 开行结构投影的调用点偏移求解
@@ -3141,6 +3219,15 @@ checkEFuelNormal fuel globals ctx ec expr expected =
   if fuel <= 0 then
     icFuel "inference"
   else
+    case expr of
+      EListLit elems sp => checkListLitFuel fuel globals ctx ec elems (nodeRefSpan sp) expected
+      _ => checkEFuelNormalNonList fuel globals ctx ec expr expected
+
+checkEFuelNormalNonList : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
+checkEFuelNormalNonList fuel globals ctx ec expr expected =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
     case handlerValueOperand expr of
       Just rewritten => checkEFuel (fuel - 1) globals ctx ec rewritten expected
       Nothing =>
@@ -3253,6 +3340,7 @@ isPureValueSurface (ERecord _ _ _) = True
 isPureValueSurface (ECtorFields _ _ _) = True
 isPureValueSurface (ERecUpdate _ _ _) = True
 isPureValueSurface (EInterp _ _) = True
+isPureValueSurface (EListLit _ _) = True
 isPureValueSurface _ = False
 
 -- | 结果类型由头部决定的形态：先推断一次就能判断它是不是动作（不必对同一条
@@ -3298,6 +3386,7 @@ exprFormName (ERecUpdate _ _ _) = "ERecUpdate"
 exprFormName (EDo _ _) = "EDo"
 exprFormName (EInterp _ _) = "EInterp"
 exprFormName (EFloat _ _) = "EFloat"
+exprFormName (EListLit _ _) = "EListLit"
 
 checkEFuelNoRow : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkEFuelNoRow fuel globals ctx ec expr expected =
@@ -3451,6 +3540,7 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
     icFuel "inference"
   else
     case expr of
+      EListLit elems sp => checkListLitFuel fuel globals ctx ec elems (nodeRefSpan sp) expected
       EVar name sp =>
         if isHoleName (name) then
           let
@@ -3911,6 +4001,7 @@ expandLocalFunsF fuel ec e =
       ERecUpdate base fields sp => Compiler.Common.Check.bind (expandLocalFunsF (fuel - 1) ec base) (\base2 => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\fv => Compiler.Common.Check.bind (expandLocalFunsF (fuel - 1) ec (secondOf fv)) (\v2 => OkC (firstOf fv, v2))) fields)) (\fields2 => OkC (ERecUpdate base2 fields2 sp)))
       EDo stmts sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (expandDoStmtF (fuel - 1) ec) stmts)) (\stmts2 => OkC (EDo stmts2 sp))
       EInterp _ _ => OkC e
+      EListLit elems sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (expandLocalFunsF (fuel - 1) ec) elems)) (\es2 => OkC (EListLit es2 sp))
 
 expandBindingF : Int -> Ec -> Binding -> Check Binding
 expandBindingF fuel ec b =
@@ -5352,6 +5443,7 @@ checkTypeFuel fuel globals ctx ec expr =
       EDo _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
       EInterp _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
       EFloat _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
+      EListLit _ _ => checkTypeInferFuel (fuel - 1) globals ctx ec expr
 
 export checkTypeInferFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Level, Ec)
 checkTypeInferFuel fuel globals ctx ec expr =
@@ -5541,6 +5633,7 @@ checkTypeAtKindFuel fuel globals ctx ec expr expected sp =
           EDo _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
           EInterp _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
           EFloat _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
+          EListLit _ _ => onErrDiag (withFallbackSpan sp) (checkEFuel (fuel - 1) globals ctx ec expr expected)
 
 -- | 逐个头实参按其类参数 kind 检查。
 -- 逐个头实参按其类参数 kind 检查（N>=1 参数 class；实例头与签名约束共用）。

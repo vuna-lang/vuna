@@ -637,6 +637,7 @@ addFreeLower acc (ECtorFields _ _ _) = acc
 addFreeLower acc (ERecUpdate _ _ _) = acc
 addFreeLower acc (EDo _ _) = acc
 addFreeLower acc (EInterp _ _) = acc
+addFreeLower acc (EListLit _ _) = acc
 
 keepOutBanned : HashMap String Bool -> List String -> List String
 keepOutBanned tbl [] = []

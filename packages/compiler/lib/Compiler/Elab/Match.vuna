@@ -638,6 +638,7 @@ renameExprF fuel oldName newName e =
       ERecUpdate b fields sp => ERecUpdate (renameExprF (fuel - 1) oldName newName b) (map (renameFieldValueF (fuel - 1) oldName newName) fields) sp
       EDo stmts sp => EDo stmts sp
       EInterp parts sp => EInterp (renameInterpPartsF (fuel - 1) oldName newName parts) sp
+      EListLit elems sp => EListLit (map (renameExprF (fuel - 1) oldName newName) elems) sp
 
 renameInterpPartsF : Int -> String -> String -> List InterpPart -> List InterpPart
 renameInterpPartsF fuel oldName newName [] = []

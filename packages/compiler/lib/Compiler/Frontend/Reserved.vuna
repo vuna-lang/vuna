@@ -54,7 +54,8 @@ isInternalSyntaxName name = startsWith internalNamePrefix name
 -- 分类只覆盖表面糖；内建 / 原语 / 合成名（`@vuna@Cell`、`@vuna@prim_eff_*`、
 -- `@vuna@cell@x` …）仍是 `isInternalSyntaxName` 的宽命名空间，不属于这里。
 export data Reserved(..) : Type where
-  -- 列表字面量 `[]` / `[a, b]`：Elab 按期望族的 `Nil` / `(::)` 通用展开。
+  -- 结构族字面量（行 / 结构 / 派生内部合成）的 `Nil` / `(::)` 编码；源码列表字面量
+  -- 走 `Expr.EListLit`，由 Elab 按目标类型定向收集或结构展开。
   RsListNil : Reserved
   RsListCons : Reserved
   -- 元组 `(a, b, …)` 与 unit `()`：Loader 改写成元组族 / `MkUnit` / `Unit` 后走名字解析。

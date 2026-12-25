@@ -105,3 +105,4 @@ exprNameFor e =
     other@(EDo _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(EInterp _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(EFloat _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(EListLit _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))

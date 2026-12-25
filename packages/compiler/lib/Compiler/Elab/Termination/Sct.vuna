@@ -295,6 +295,7 @@ argBasesGoF fuel sizes locals e =
       ERecUpdate base fields _sp => append (argBasesGoF (fuel - 1) sizes locals base) (argBasesFieldsF (fuel - 1) sizes locals fields)
       EDo stmts _sp => argBasesStmtsF (fuel - 1) sizes locals stmts
       EInterp parts _sp => argBasesPartsF (fuel - 1) sizes locals parts
+      EListLit elems _sp => argBasesArgsF (fuel - 1) sizes locals elems
       -- 字面量叶子不携带尺寸 base。
       EInt _ _ => []
       EStr _ _ => []
@@ -655,6 +656,7 @@ hasFuelGuardF fuel p0 e =
       EDo _ _ => False
       EInterp _ _ => False
       EFloat _ _ => False
+      EListLit _ _ => False
 
 anyAltFuelGuardF : Int -> String -> List Alt -> Bool
 anyAltFuelGuardF fuel p0 [] = False
@@ -797,6 +799,7 @@ siteFuelStrict ln callerParams callerGuard (Just i) site =
             EDo _ _ => Nothing
             EInterp _ _ => Nothing
             EFloat _ _ => Nothing
+            EListLit _ _ => Nothing
 
 fuelEdgesOf : LangNames -> List String -> HashMap String (List (List Pat, Expr)) -> List Site -> List (((String, String), Int), Span)
 fuelEdgesOf ln comp defTbl sites = fuelEdgesGo ln comp defTbl sites []
@@ -1180,6 +1183,7 @@ boundWalk ln fuel f arity p b sizes facts e =
       ERecUpdate base fields _sp => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts base) (boundFieldsRes ln (fuel - 1) f arity p b sizes facts fields)
       EDo stmts _sp => firstOf (boundStmtsRes ln (fuel - 1) f arity p b sizes facts stmts)
       EInterp parts _sp => boundPartsRes ln (fuel - 1) f arity p b sizes facts parts
+      EListLit elems _sp => boundArgsRes ln (fuel - 1) f arity p b sizes facts elems
       EVar n _sp => if n == f then (False, 0) else (True, 0)
       EInt _ _ => (True, 0)
       EStr _ _ => (True, 0)

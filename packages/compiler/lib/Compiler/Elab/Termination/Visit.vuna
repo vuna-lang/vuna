@@ -188,6 +188,7 @@ walk fuel cfg sizes region e acc =
       EStr _ _ => acc
       EFloat _ _ => acc
       EInterp _ _ => acc
+      EListLit elems _ => walkArgs (fuel - 1) cfg sizes region elems acc
 
 walkArgs : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> List Expr -> WalkAcc -> WalkAcc
 walkArgs fuel cfg sizes region [] acc = acc
@@ -383,6 +384,7 @@ walkEAppMap fuel cfg sizes region _fn args acc =
           EDo _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EInterp _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EFloat _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EListLit _ _ => walkArgs (fuel - 1) cfg sizes region args acc
       _ => walkArgs (fuel - 1) cfg sizes region args acc
 
 walkMapPartialInline : Int -> WalkCfg -> List (String, Int, Int, List Int) -> List String -> String -> List Expr -> Expr -> Span -> WalkAcc -> WalkAcc
@@ -589,6 +591,7 @@ inlGoF fuel comp als e =
       ERecUpdate base fields sp => ERecUpdate (inlGoF (fuel - 1) comp als base) (inlFieldsF (fuel - 1) comp als fields) sp
       EDo stmts sp => EDo (inlStmtsF (fuel - 1) comp als stmts) sp
       EInterp parts sp => EInterp (inlPartsF (fuel - 1) comp als parts) sp
+      EListLit elems sp => EListLit (inlArgsF (fuel - 1) comp als elems) sp
       -- 叶子形态没有别名可内联，原样返回。
       EInt _ _ => e
       EStr _ _ => e

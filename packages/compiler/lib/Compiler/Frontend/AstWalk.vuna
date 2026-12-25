@@ -46,6 +46,7 @@ exprChildrenOnto (ERecord _ fields _) tail = fieldsExprsOnto fields tail
 exprChildrenOnto (ERecUpdate base fields _) tail = base :: fieldsExprsOnto fields tail
 exprChildrenOnto (EDo stmts _) tail = doStmtExprsOnto stmts tail
 exprChildrenOnto (EInterp parts _) tail = interpExprsOnto parts tail
+exprChildrenOnto (EListLit elems _) tail = append elems tail
 
 -- | 绑定里的表达式（值 + 签名）按源码序接到 `tail`。
 bindingExprsOnto : List Binding -> List Expr -> List Expr
@@ -177,6 +178,7 @@ exprPatsOnto (ERecord _ _ _) tail = tail
 exprPatsOnto (ERecUpdate _ _ _) tail = tail
 exprPatsOnto (EDo stmts _) tail = doStmtPatsOnto stmts tail
 exprPatsOnto (EInterp _ _) tail = tail
+exprPatsOnto (EListLit _ _) tail = tail
 
 -- | 绑定模式（含子句模式）按源码序接到 `tail`。
 bindingPatsOnto : List Binding -> List Pat -> List Pat
@@ -331,6 +333,8 @@ mapExpr f (EDo stmts sp) =
   Compiler.Common.Check.bind (mapDoStmtExpr f stmts) (\stmts2 => OkC (EDo stmts2 sp))
 mapExpr f (EInterp parts sp) =
   Compiler.Common.Check.bind (mapInterpExpr f parts) (\parts2 => OkC (EInterp parts2 sp))
+mapExpr f (EListLit elems sp) =
+  Compiler.Common.Check.bind (mapExprList f elems) (\elems2 => OkC (EListLit elems2 sp))
 
 export mapExprList : (Expr -> Check Expr) -> List Expr -> Check (List Expr)
 mapExprList _ [] = OkC []
@@ -647,6 +651,8 @@ mapScopedExpr f scope (ERecUpdate base fields sp) =
     (\b => Compiler.Common.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ERecUpdate b fs sp)))
 mapScopedExpr f scope (EInterp parts sp) =
   Compiler.Common.Check.bind (mapInterpExpr (f scope) parts) (\ps => OkC (EInterp ps sp))
+mapScopedExpr f scope (EListLit elems sp) =
+  Compiler.Common.Check.bind (mapScopedExprList f scope elems) (\ps => OkC (EListLit ps sp))
 mapScopedExpr f scope (ELet@{ .. }) = icInternal "mapScopedExpr: caller must handle ELet"
 mapScopedExpr f scope (EDo _ _) = icInternal "mapScopedExpr: caller must handle EDo"
 

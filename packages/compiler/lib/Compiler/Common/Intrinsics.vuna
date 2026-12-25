@@ -935,6 +935,18 @@ fromFloatTypeName ln = langItemValue ln LiFromFloatTypeName
 export fromFloatMethodName : LangNames -> String
 fromFloatMethodName ln = langItemValue ln LiFromFloatMethodName
 
+-- | 容器字面量收集 class `Collection` 的 canonical 名。
+export collectionTypeName : LangNames -> String
+collectionTypeName ln = langItemValue ln LiCollectionTypeName
+
+-- | `Collection` 的零元素构造方法投影 canonical 名。
+export collectionEmptyName : LangNames -> String
+collectionEmptyName ln = langItemValue ln LiCollectionEmptyName
+
+-- | `Collection` 的非零元素构造方法投影 canonical 名。
+export collectionConsName : LangNames -> String
+collectionConsName ln = langItemValue ln LiCollectionConsName
+
 -- | 所有内建声明（基础表；浮点表另立，见 `floatIntrinsics`）。用户可见项进 Loader/内建名单；
 -- 内部 `bi_*` 只服务 codegen。分成两张表是为了让每段列表字面量的项大小留在
 -- 自举锚点的擦除检查 fuel 内（bootstrap 约束，见 docs/reference/compiler/bootstrap.md）。

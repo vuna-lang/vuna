@@ -76,6 +76,7 @@ exprWeightF fuel e =
       ERecUpdate base fields _ => 1 + exprWeightF (fuel - 1) base + exprWeightFieldsF (fuel - 1) fields
       EDo stmts _ => 1 + doStmtWeightF (fuel - 1) stmts
       EInterp parts _ => 1 + interpWeightF (fuel - 1) parts
+      EListLit elems _ => 1 + exprWeightListF (fuel - 1) elems
 
 exprWeightListF : Int -> List Expr -> Int
 exprWeightListF fuel [] = 0

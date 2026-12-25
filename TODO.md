@@ -20,3 +20,8 @@
   包含 `st` / `@vuna@scope@st` 的锚点后，迁移 Base / compiler / test / vuna apps 并删除旧
   `mut` 路径与 `Base.Effect.MutOp` / `Base.Container.Scope`；验收：删除旧路径后 `scripts/gate.sh pr`
   通过。
+- `EListLit` 字面量在 check 位找不到结构族或 `Collection` 实例时回落到旧 List 展开，infer 位
+  仍默认 List，供旧锚点检查和 List 公共面迁移前的源码使用。允许版本：v0.1.1-alpha.4；移除条件：
+  发布并钉住新锚点后完成 #1676 的 List 公共面收缩与源码目标类型标注，删除回落分支并把字面量改为
+  必须由目标类型定向解析；验收：删除回落后 `scripts/gate.sh local` 通过，无目标类型的字面量
+  报类型错误。

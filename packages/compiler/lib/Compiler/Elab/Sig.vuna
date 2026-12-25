@@ -66,6 +66,7 @@ addMaxAppArity pname acc (ERecord _ _ _) = acc
 addMaxAppArity pname acc (ERecUpdate _ _ _) = acc
 addMaxAppArity pname acc (EDo _ _) = acc
 addMaxAppArity pname acc (EInterp _ _) = acc
+addMaxAppArity pname acc (EListLit _ _) = acc
 
 maxInt2 : Int -> Int -> Int
 maxInt2 a b = if a >= b then a else b
@@ -155,6 +156,7 @@ scanSigOne paramKinds acc (ERecord _ _ _) = acc
 scanSigOne paramKinds acc (ERecUpdate _ _ _) = acc
 scanSigOne paramKinds acc (EDo _ _) = acc
 scanSigOne paramKinds acc (EInterp _ _) = acc
+scanSigOne paramKinds acc (EListLit _ _) = acc
 scanSigOne paramKinds acc (EApp _ _ _) = acc
 
 -- | 行表达式的尾名：闭行（`Nil`）没有尾名，开行尾是尾变量。

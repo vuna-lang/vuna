@@ -3118,7 +3118,7 @@ parseListExpr fuel st =
   else
     Compiler.Common.Check.bind
       (expectSym st "[")
-      (\st1 => if atSym st1 "]" then OkC (EVar (reservedText RsListNil) (detachedNodeRef $ spanOf st $ advance st1), advance st1) else Compiler.Common.Check.step (parseListExprElems (fuel - 1) st1) (\elems, st2 => OkC (foldCons (detachedNodeRef (spanOf st st2)) elems, st2)))
+      (\st1 => if atSym st1 "]" then let st2 = advance st1 in OkC (EListLit [] (detachedNodeRef $ spanOf st st2), st2) else Compiler.Common.Check.step (parseListExprElems (fuel - 1) st1) (\elems, st2 => OkC (EListLit elems (detachedNodeRef (spanOf st st2)), st2)))
 
 parseListExprElems : Int -> PState -> Check (List Expr, PState)
 parseListExprElems fuel st =
@@ -3128,11 +3128,6 @@ parseListExprElems fuel st =
     Compiler.Common.Check.step
       (parseExpr (fuel - 1) st)
       (\e, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseListExprElems (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) e rest, st2)) else if atSym st1 "]" then OkC ([e], advance st1) else ps0 st1 ExpectedCommaOrBracket)
-
--- | 把元素列表折叠成 `cons` 保留名的右嵌套链（空表是 `nil` 保留名）。
-foldCons : NodeRef -> List Expr -> Expr
-foldCons sp [] = EVar (reservedText RsListNil) sp
-foldCons sp (e :: rest) = EApp (EVar (reservedText RsListCons) sp) [e, foldCons sp rest] sp
 
 parseLambda : Int -> PState -> Check (Expr, PState)
 parseLambda fuel st =

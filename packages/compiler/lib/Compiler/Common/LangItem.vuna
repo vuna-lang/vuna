@@ -58,6 +58,9 @@ export data LangItem(..) : Type where
   LiFromIntMethodName : LangItem
   LiFromFloatTypeName : LangItem
   LiFromFloatMethodName : LangItem
+  LiCollectionTypeName : LangItem
+  LiCollectionEmptyName : LangItem
+  LiCollectionConsName : LangItem
   LiOrderingTypeName : LangItem
   LiEqClassName : LangItem
   LiOrdClassName : LangItem
@@ -173,6 +176,9 @@ contractSpec LiFromIntTypeName = ContractSpec "Prelude" "" "FromInt" CkType
 contractSpec LiFromIntMethodName = ContractSpec "Prelude" "FromInt" "fromInt" CkCtor
 contractSpec LiFromFloatTypeName = ContractSpec "Prelude" "" "FromFloat" CkType
 contractSpec LiFromFloatMethodName = ContractSpec "Prelude" "FromFloat" "fromFloat" CkCtor
+contractSpec LiCollectionTypeName = ContractSpec "Prelude" "" "Collection" CkType
+contractSpec LiCollectionEmptyName = ContractSpec "Prelude" "Collection" "collectionEmpty" CkCtor
+contractSpec LiCollectionConsName = ContractSpec "Prelude" "Collection" "collectionCons" CkCtor
 contractSpec LiOrderingTypeName = ContractSpec "Prelude" "" "Ordering" CkType
 contractSpec LiEqClassName = ContractSpec "Prelude" "" "Eq" CkType
 contractSpec LiOrdClassName = ContractSpec "Prelude" "" "Ord" CkType
@@ -276,6 +282,9 @@ export record LangNames(..) where
   lnFromIntMethodName : String
   lnFromFloatTypeName : String
   lnFromFloatMethodName : String
+  lnCollectionTypeName : String
+  lnCollectionEmptyName : String
+  lnCollectionConsName : String
   lnOrderingTypeName : String
   lnEqClassName : String
   lnOrdClassName : String
@@ -370,6 +379,9 @@ langItemValue ln LiFromIntTypeName = lnFromIntTypeName ln
 langItemValue ln LiFromIntMethodName = lnFromIntMethodName ln
 langItemValue ln LiFromFloatTypeName = lnFromFloatTypeName ln
 langItemValue ln LiFromFloatMethodName = lnFromFloatMethodName ln
+langItemValue ln LiCollectionTypeName = lnCollectionTypeName ln
+langItemValue ln LiCollectionEmptyName = lnCollectionEmptyName ln
+langItemValue ln LiCollectionConsName = lnCollectionConsName ln
 langItemValue ln LiOrderingTypeName = lnOrderingTypeName ln
 langItemValue ln LiEqClassName = lnEqClassName ln
 langItemValue ln LiOrdClassName = lnOrdClassName ln
@@ -467,6 +479,9 @@ neutralLangNames =
       lnFromIntMethodName = "",
       lnFromFloatTypeName = "",
       lnFromFloatMethodName = "",
+      lnCollectionTypeName = "",
+      lnCollectionEmptyName = "",
+      lnCollectionConsName = "",
       lnOrderingTypeName = "",
       lnEqClassName = "",
       lnOrdClassName = "",

@@ -82,6 +82,7 @@ exprRefsOnto fuel bound e tail =
       -- 模板洞在 Resolve 之后才进 Elab；这里仍需下降（引用收集跑在 AST 上）。
       EInterp parts _sp => refsOfInterpOnto (fuel - 1) bound parts tail
       EFloat _ _ => tail
+      EListLit elems _sp => exprRefsListOnto (fuel - 1) bound elems tail
 
 refsOfInterpOnto : Int -> List String -> List InterpPart -> List String -> List String
 refsOfInterpOnto fuel bound [] tail = tail
