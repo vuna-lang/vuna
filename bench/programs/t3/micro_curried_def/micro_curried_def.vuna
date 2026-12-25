@@ -1,0 +1,17 @@
+import Base
+
+-- 定义返回 λ：`mk k = \x => x + k` 的形参链与直接返回的值 λ 应吸收成
+-- 多参定义，完全饱和调用点不应分配闭包。与 micro_capture 不同，这里不经过
+-- 函数形参或 apply；只压 arity 规范化本身。
+mk : Int -> (Int -> Int)
+mk k = \x => x + k
+
+loop : Int -> Int -> Int
+loop n acc =
+  if n <= 0 then
+    acc
+  else
+    loop (n - 1) (acc + mk (n - n / 1000 * 1000) 1)
+
+main : Int
+main = loop 5000000 0
