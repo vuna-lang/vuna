@@ -1,2 +1,14 @@
 -- | 作用域状态效应 `st` 的公开身份由编译器以 `EffectLabelOnly` 元数据注入；
--- 本模块只提供模块路径与导出面，不手写效应声明。
+-- 本模块提供通用作用域入口与纯端点。
+--
+-- `st s` 是只占行标签的内建效应，`s` 是类型级作用域参数（运行时擦除）。
+-- `withST` / `withSTPure` 绑定一个全新作用域 `s`，只关闭匹配的 `st s`；
+-- 结果类型不能提到 `s`，因此句柄以及捕获句柄的闭包都无法逃出作用域。
+
+-- | 打开全新作用域 `s`：只关闭匹配的 `st s`，保留其余效应行 `r`。
+export withST : {b : Type} -> ({s : Type} -> () ->{st s | r} b) ->{ | r} b
+withST body = @vuna@scope@st (\_ => body ()) ()
+
+-- | `st` 纯端点：只关闭匹配的 `st s` 并返回纯结果。
+export withSTPure : {b : Type} -> ({s : Type} -> () ->{st s} b) -> b
+withSTPure body = @vuna@scope@stPure (\_ => body ())

@@ -505,19 +505,6 @@ entryRunIrDef ln =
     span = Nothing
   }
 
--- | `@vuna@scope@mut e`：局部 mut 行收口，运行时只是同一动作 thunk。
-scopeMutArgOf : Term -> Maybe Term
-scopeMutArgOf t =
-  case flattenAppSpine t of
-    (TGlobal g, args) =>
-      if g == mutScopeName then
-        case filter runtimeArg args of
-          [e] => Just (firstOf e)
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
 -- | `@vuna@scope@st e`：作用域 `st s` 行收口；擦除的参数 λ 在 lowering 中消失，
 -- 运行时就是同一动作 thunk。
 scopeStArgOf : Term -> Maybe Term
@@ -545,19 +532,6 @@ stPureArgOf t =
         Nothing
     _ => Nothing
 
--- | `@vuna@scope@mutPure e`：mut 纯端点，把动作 thunk 应用到 Unit 并收成值。
-mutPureArgOf : Term -> Maybe Term
-mutPureArgOf t =
-  case flattenAppSpine t of
-    (TGlobal g, args) =>
-      if g == mutScopePureName then
-        case filter runtimeArg args of
-          [e] => Just (firstOf e)
-          _ => Nothing
-      else
-        Nothing
-    _ => Nothing
-
 -- 应用：构造子是饱和的 `TCon`，普通 `TApp` 不再折叠构造子；先试内建内联 / `++` 展平 / 普通应用。
 lowerAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
 lowerAppFuel fuel env st binders f a rig sp =
@@ -566,18 +540,12 @@ lowerAppFuel fuel env st binders f a rig sp =
   else if rigIsErased rig then
     lowerTermFuel (fuel - 1) env st binders f
   else
-    case scopeMutArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
+    case scopeStArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
       Just action => lowerTermFuel (fuel - 1) env st binders action
       Nothing =>
-        case scopeStArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
-          Just action => lowerTermFuel (fuel - 1) env st binders action
-          Nothing =>
-            case mutPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
-              Just action => lowerPureEndpoint fuel env st binders action
-              Nothing =>
-                case stPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
-                  Just action => lowerPureEndpoint fuel env st binders action
-                  Nothing => lowerAppRegular fuel env st binders f a rig sp
+        case stPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
+          Just action => lowerPureEndpoint fuel env st binders action
+          Nothing => lowerAppRegular fuel env st binders f a rig sp
 
 lowerPureEndpoint : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
 lowerPureEndpoint fuel env st binders action =

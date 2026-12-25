@@ -8,7 +8,7 @@
 import Base
 import Base.Data.List
 import Base.Container.MutRef as MutRef
-import Base.Effect.MutOp as EffMut
+import Base.Effect.St
 import Base.Effect.Process as EffProcess
 import Test.Bundle
 import Test.Case
@@ -210,12 +210,15 @@ exitCode opts results =
 -- | 执行 case 体：在标准效应行里安装 `TestEnv` handler（bundle 经 `MutRef` 原地累加），
 -- 返回最终 bundle。
 runBodyWith : Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process} Bundle
-runBodyWith env body =
+runBodyWith env body = withMutRef emptyBundle (\ref => runBodyWithAt ref env body)
+
+-- | 内部：在打开的 bundle 单元作用域里安装 `TestEnv` handler。
+runBodyWithAt : {s : Type} -> MutRef.MutRef s Bundle -> Env -> ( () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv} Unit ) ->{console, fs, Prelude.env, clock, EffProcess.process, st s} Bundle
+runBodyWithAt ref env body =
   let
-    wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv, EffMut.mut} Unit
+    wrapped : () ->{console, fs, Prelude.env, clock, EffProcess.process, TestEnv, st s} Unit
     wrapped = \_ => body ()
-    go : MutRef.MutRef Bundle ->{console, fs, Prelude.env, clock, EffProcess.process, EffMut.mut} Bundle
-    go ref =
+  in
       handle wrapped {
         return u -> MutRef.read ref
         ctl askEnv c -> c env
@@ -299,7 +302,6 @@ runBodyWith env body =
             _ = removeTree path
           in c 0
       }
-  in withMutRef emptyBundle go
 
 -- | 内部：跑子进程并捕获输出；124/137 记为超时。
 runCaptured : ProcRequest ->{fs, EffProcess.process} ProcResult

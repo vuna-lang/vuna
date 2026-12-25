@@ -222,48 +222,6 @@ rowHelperGlobals ln =
     extendTy = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = row, cod = rowArrow }
   in [(effRowRestrictName ln, restrictTy), (effRowExtendName ln, extendTy)]
 
-mutScopeType : LangNames -> Term
-mutScopeType ln =
-  let
-    row = rowTypeTerm ln
-    mutLabel = TApp@{ fn = TGlobal (effLabelName ln), arg = TGlobal (langItemValue ln LiMutOpName), rig = Rig0, span = spanEmpty }
-    mutRow = TCon (effRowConsCtor ln) [(mutLabel, Rig0), (TVar "r" 1 spanEmpty, Rig0)]
-    mutAction =
-      TPi@{ name = "_", implicit = False, rig = RigOmega, row = mutRow, dom = TGlobal (unitTypeName ln), cod = TVar "a" 1 spanEmpty }
-    tailAction =
-      TPi@{ name = "_", implicit = False, rig = RigOmega, row = TVar "r" 2 spanEmpty, dom = TGlobal (unitTypeName ln), cod = TVar "a" 2 spanEmpty }
-  in TPi@{
-    name = "r",
-    implicit = True,
-    rig = Rig0,
-    row = emptyRowTermWith ln,
-    dom = row,
-    cod = TPi@{
-      name = "a",
-      implicit = True,
-      rig = Rig0,
-      row = emptyRowTermWith ln,
-      dom = TType levelZero,
-      cod = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = mutAction, cod = tailAction }
-    }
-  }
-
-mutScopePureType : LangNames -> Term
-mutScopePureType ln =
-  let
-    mutLabel = TApp@{ fn = TGlobal (effLabelName ln), arg = TGlobal (langItemValue ln LiMutOpName), rig = Rig0, span = spanEmpty }
-    mutRow = TCon (effRowConsCtor ln) [(mutLabel, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
-    mutAction =
-      TPi@{ name = "_", implicit = False, rig = RigOmega, row = mutRow, dom = TGlobal (unitTypeName ln), cod = TVar "a" 1 spanEmpty }
-  in TPi@{
-    name = "a",
-    implicit = True,
-    rig = Rig0,
-    row = emptyRowTermWith ln,
-    dom = TType levelZero,
-    cod = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = mutAction, cod = TVar "a" 1 spanEmpty }
-  }
-
 -- | `@vuna@scope@st` 的签名形状：
 -- `{r} -> {b} -> ({s : Type} -> () ->{st s | r} b) -> (() ->{r} b)`。
 stScopeTypeTerm : BuiltinTy
@@ -303,8 +261,6 @@ export compilerHelperGlobals : LangNames -> List (String, Term)
 compilerHelperGlobals ln =
   append
     [
-      (mutScopeName, mutScopeType ln),
-      (mutScopePureName, mutScopePureType ln),
       (stScopeName, ityToTerm ln stScopeTypeTerm),
       (stScopePureName, ityToTerm ln stScopePureTypeTerm)
     ]

@@ -1,84 +1,45 @@
--- | 可逃逸的可变单元：句柄是普通值，身份在值上，不在行里。
+-- | 作用域内可变单元：句柄携带作用域参数 `s`，身份在值上，不在行里。
 --
--- 分配与读写要求行里有 `mut` 纯标签效应；`withMutRef` 打开标记、结束时关闭，
--- 所以 `() ->{}` 里读不到任何句柄。句柄本身可以存进 record、从函数返回、被闭包捕获。
--- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
--- 读写都是原地操作（同一块存储），不是函数式 state 的线程化。
+-- 分配与读写要求行里精确的 `st s` 标签；`withMutRef` / `withMutRefPure` 通过
+-- `withST` / `withSTPure` 绑定全新作用域并在结束时关闭该标签，所以句柄与捕获
+-- 句柄的闭包都无法逃出作用域。读写都是原地操作（同一块存储），不是函数式 state 的线程化。
 
-import Base.Effect.MutOp
-import Base.Container.Scope
+import Base.Effect.St
 
--- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`（native heap cell）。
-export newtype MutRef a : Type where
-  MutRef : @vuna@Cell a -> MutRef a
+-- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`（native heap cell），`s` 运行时擦除。
+export newtype MutRef s a : Type where
+  MutRef : @vuna@Cell a -> MutRef s a
 
 -- | 内部表示（恒等投影）。
-export cell : MutRef a -> @vuna@Cell a
+export cell : {s : Type} -> {a : Type} -> MutRef s a -> @vuna@Cell a
 cell (MutRef r) = r
 
 -- | 分配一个新单元（初值由调用方给）。
-export new : a ->{mut} (MutRef a)
-new x = MutRef (@vuna@prim_mrefNew x)
+export new : {s : Type} -> {a : Type} -> a ->{st s} (MutRef s a)
+new x = MutRef (@vuna@prim_mrefNewSt x)
 
 -- | 读当前值。
-export read : MutRef a ->{mut} a
-read m = @vuna@prim_mrefRead (cell m)
+export read : {s : Type} -> {a : Type} -> MutRef s a ->{st s} a
+read m = @vuna@prim_mrefReadSt (cell m)
 
 -- | 原地写新值。
-export write : MutRef a -> a ->{mut} Unit
+export write : {s : Type} -> {a : Type} -> MutRef s a -> a ->{st s} Unit
 write m v =
   let
-    _ = @vuna@prim_mrefWrite (cell m) v
+    _ = @vuna@prim_mrefWriteSt (cell m) v
   in MkUnit
 
 -- | 读-改-写一次完成。
-export modify : MutRef a -> (a -> a) ->{mut} Unit
+export modify : {s : Type} -> {a : Type} -> MutRef s a -> (a -> a) ->{st s} Unit
 modify m f =
   let
     x = read m
   in write m (f x)
 
--- | 引入一个存 `a` 的作用域：整体结束时标记关闭，最终值丢弃。
-export withMutRef : {a : Type} -> {b : Type} -> a -> (MutRef a ->{mut | r} b) ->{ | r} b
-withMutRef init body = @vuna@scope@mut (\_ => body (MutRef (@vuna@prim_mrefNew init))) ()
+-- | 引入一个存 `a` 的作用域：整体结束时关闭匹配的 `st s`，最终值丢弃。
+export withMutRef : {a : Type} -> {b : Type} -> a -> ({s : Type} -> MutRef s a ->{st s | r} b) ->{ | r} b
+withMutRef init body = withST (\_ => body (new init))
 
--- | 纯端点：body 只剩标记行，执行完丢弃最终状态。
-export withMutRefPure : {a : Type} -> {b : Type} -> a -> (MutRef a ->{mut} b) -> b
-withMutRefPure init body = @vuna@scope@mutPure (\_ => body (MutRef (@vuna@prim_mrefNew init)))
-
--- | 作用域内单元句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
-export linear newtype Scoped s a : Type where
-  MkScoped : @vuna@Cell a -> Scoped s a
-
--- | 在作用域内分配一个单元；body 对 `s` 全称量化，句柄不能逃逸。
-export withScoped : {a : Type} -> {b : Type} -> a -> ({s : Type} -> (1 h : Scoped s a) -> b) -> b
-withScoped init body = withScope (\s => body (newScoped s init))
-
--- | 在给定作用域内分配一个单元。
-export newScoped : {s : Type} -> {a : Type} -> Scope s -> a -> Scoped s a
-newScoped _ init = MkScoped (@vuna@prim_mrefNew init)
-
--- | 读当前值；返回线性结果，解构后继续持有句柄。
-export readScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) a
-readScoped h =
-  case h of
-    MkScoped c => MkScopedRead (MkScoped c) (@vuna@scope@mutPure (\_ => @vuna@prim_mrefRead c))
-
--- | 原地写新值。
-export writeScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> a -> Scoped s a
-writeScoped h v =
-  case h of
-    MkScoped c =>
-      let
-        _ = @vuna@scope@mutPure (\_ => @vuna@prim_mrefWrite c v)
-      in MkScoped c
-
--- | 读-改-写一次完成。
-export modifyScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> (a -> a) -> Scoped s a
-modifyScoped h f =
-  case readScoped h of
-    MkScopedRead h2 x => writeScoped h2 (f x)
-
--- | 显式释放句柄（不读值）。
-export releaseScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Unit
-releaseScoped (MkScoped _) = MkUnit
+-- | 纯端点：body 只带 `st s`，执行完丢弃最终状态。
+export withMutRefPure : {a : Type} -> {b : Type} -> a -> ({s : Type} -> MutRef s a ->{st s} b) -> b
+withMutRefPure init body = withSTPure (\_ => body (new init))

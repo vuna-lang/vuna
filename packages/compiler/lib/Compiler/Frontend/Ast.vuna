@@ -266,7 +266,7 @@ export data EffectOpKind(..) : Type where
   EffOpFinalCtl : EffectOpKind
 
 -- | effect 的闭合分类（显式元数据，不从 ops 数量或类型形状反推）。
--- `EffectLabelOnly` 只由编译器 / 内建内部标记产生（`io` / `mut`），不是普通用户可声明的形态。
+-- `EffectLabelOnly` 只由编译器 / 内建内部标记产生（`io` / `st`），不是普通用户可声明的形态。
 export data EffectClass(..) : Type where
   EffectHandled : EffectClass
   EffectLabelOnly : EffectClass

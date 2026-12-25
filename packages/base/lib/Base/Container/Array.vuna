@@ -4,20 +4,20 @@
 
 export import Base.Container.ArrayOps (fromList, toList, length, get, set, make, insertAt, removeAt, foldl, foldr)
 import Base.Container.MutDynArray
-import Base.Effect.MutOp
+import Base.Effect.St
 
 -- | 把 `MutDynArray` 的已用前缀复制成不可变数组（单次 O(n) 拷贝）。
-export fromDynArray : MutDynArray a ->{mut} Array a
-fromDynArray m = @vuna@prim_dynToArray (MutDynArray.raw m)
+export fromDynArray : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Array a
+fromDynArray m = @vuna@prim_dynToArraySt (MutDynArray.raw m)
 
 -- | 对每个元素应用函数，返回新数组（O(n)；构建期走 `MutDynArray`，收尾一次拷贝）。
---   构建期是纯函数内部的短生命周期，用 `Mut*` 的 effectful 形式：`push` 会被
+--   构建期是纯函数内部的短生命周期，用 `MutDynArray` 的纯端点：`push` 会被
 --   direct 化，不会为每个元素额外造一层 thunk。
 export map : (a -> b) -> Array a -> Array b
 map f a = MutDynArray.withMutDynArrayPure (\out => mapFrom f a out 0 (arrayLength a))
 
 -- | 内部：`map` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-mapFrom : (a -> b) -> Array a -> MutDynArray b -> Int -> Int ->{mut} (Array b)
+mapFrom : {s : Type} -> {a : Type} -> {b : Type} -> (a -> b) -> Array a -> MutDynArray s b -> Int -> Int ->{st s} (Array b)
 mapFrom f a out i k =
   if k <= 0 then
     fromDynArray out
@@ -31,7 +31,7 @@ export init : Nat -> (Nat -> a) -> Array a
 init n f = MutDynArray.withMutDynArrayPure (\out => initFrom f out 0 (natToInt n))
 
 -- | 内部：`init` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-initFrom : (Nat -> a) -> MutDynArray a -> Int -> Int ->{mut} (Array a)
+initFrom : {s : Type} -> {a : Type} -> (Nat -> a) -> MutDynArray s a -> Int -> Int ->{st s} (Array a)
 initFrom f out i k =
   if k <= 0 then
     fromDynArray out

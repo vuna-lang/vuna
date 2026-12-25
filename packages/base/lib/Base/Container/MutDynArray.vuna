@@ -1,66 +1,65 @@
--- | 可变长元素容器：句柄是普通值，长度在运行时（`Nat` 下标 + 越界 trap）。
+-- | 作用域内可变长元素容器：句柄携带作用域参数 `s`，长度在运行时（`Nat` 下标 + 越界 trap）。
 --
 -- `push` 原地追加，容量不足时按倍数增长；`size` 是已用长度，`clear` 保留容量。
--- 分配与读写要求 `mut :: r`，`withMutDynArray` 在结束时关闭标记。
--- 需要类型级生命周期（句柄不能逃出作用域）时用同模块的 `Scoped` 变体 + `Base.Container.Scope`。
+-- 分配与读写要求行里精确的 `st s`；`withMutDynArray` / `withMutDynArrayPure` 通过
+-- `withST` / `withSTPure` 绑定全新作用域并在结束时关闭该标签，句柄无法逃逸。
 
-import Base.Effect.MutOp
-import Base.Container.Scope
+import Base.Effect.St
 import Base.Data.List
 
--- | 变长容器句柄：表示是隐藏的 `@vuna@MDynArray a`（`(Obj.t array * int) ref`）。
-export newtype MutDynArray a : Type where
-  MutDynArray : @vuna@MDynArray a -> MutDynArray a
+-- | 变长容器句柄：表示是隐藏的 `@vuna@MDynArray a`（`(Obj.t array * int) ref`），`s` 运行时擦除。
+export newtype MutDynArray s a : Type where
+  MutDynArray : @vuna@MDynArray a -> MutDynArray s a
 
 -- | 内部表示（恒等投影）。
-export raw : MutDynArray a -> @vuna@MDynArray a
+export raw : {s : Type} -> {a : Type} -> MutDynArray s a -> @vuna@MDynArray a
 raw (MutDynArray r) = r
 
 -- | 分配一个空容器。
-export new : () ->{mut} (MutDynArray a)
-new = MutDynArray (@vuna@prim_dynNew (natToInt 0))
+export new : {s : Type} -> {a : Type} -> () ->{st s} (MutDynArray s a)
+new () = MutDynArray (@vuna@prim_dynNewSt (natToInt 0))
 
 -- | 按下标读元素；越界是宿主 trap。
-export get : MutDynArray a -> Nat ->{mut} a
-get m i = @vuna@prim_dynGet (raw m) (natToInt i)
+export get : {s : Type} -> {a : Type} -> MutDynArray s a -> Nat ->{st s} a
+get m i = @vuna@prim_dynGetSt (raw m) (natToInt i)
 
 -- | 按下标原地写元素；越界是宿主 trap。
-export set : MutDynArray a -> Nat -> a ->{mut} Unit
+export set : {s : Type} -> {a : Type} -> MutDynArray s a -> Nat -> a ->{st s} Unit
 set m i v =
   let
-    _ = @vuna@prim_dynSet (raw m) (natToInt i) v
+    _ = @vuna@prim_dynSetSt (raw m) (natToInt i) v
   in MkUnit
 
 -- | 在末尾原地追加元素（必要时增长容量）。
-export push : MutDynArray a -> a ->{mut} Unit
+export push : {s : Type} -> {a : Type} -> MutDynArray s a -> a ->{st s} Unit
 push m v =
   let
-    _ = @vuna@prim_dynPush (raw m) v
+    _ = @vuna@prim_dynPushSt (raw m) v
   in MkUnit
 
 -- | 已用长度。
-export size : MutDynArray a ->{mut} Nat
+export size : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Nat
 size m =
   let
-    n = @vuna@prim_dynLen (raw m)
+    n = @vuna@prim_dynLenSt (raw m)
   in natFromInt n
 
 -- | 清空内容（容量保留）。
-export clear : MutDynArray a ->{mut} Unit
+export clear : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} Unit
 clear m =
   let
-    _ = @vuna@prim_dynClear (raw m)
+    _ = @vuna@prim_dynClearSt (raw m)
   in MkUnit
 
 -- | 把已用前缀复制成列表（按当前顺序）。
-export toList : MutDynArray a ->{mut} (List a)
+export toList : {s : Type} -> {a : Type} -> MutDynArray s a ->{st s} (List a)
 toList m =
   let
     n = size m
   in toListFrom m 0 (natToInt n) []
 
 -- | 内部：`toList` 的倒计数循环（`k` 是剩余元素数，`k <= 0` 守卫终止）。
-toListFrom : MutDynArray a -> Int -> Int -> List a ->{mut} (List a)
+toListFrom : {s : Type} -> {a : Type} -> MutDynArray s a -> Int -> Int -> List a ->{st s} (List a)
 toListFrom m i k acc =
   if k <= 0 then
     reverse acc
@@ -69,85 +68,10 @@ toListFrom m i k acc =
       x = get m (natFromInt i)
     in toListFrom m (i + 1) (k - 1) (x :: acc)
 
--- | 引入一个空容器的作用域：结束时标记关闭、内容丢弃。
-export withMutDynArray : {a : Type} -> {b : Type} -> (MutDynArray a ->{mut | r} b) ->{ | r} b
-withMutDynArray body = @vuna@scope@mut (\_ => body (MutDynArray (@vuna@prim_dynNew (natToInt 0)))) ()
+-- | 引入一个空容器的作用域：结束时关闭匹配的 `st s`、内容丢弃。
+export withMutDynArray : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s | r} b) ->{ | r} b
+withMutDynArray body = withST (\_ => body (new ()))
 
--- | 纯端点：body 只剩标记行，执行完丢弃容器。
-export withMutDynArrayPure : {a : Type} -> {b : Type} -> (MutDynArray a ->{mut} b) -> b
-withMutDynArrayPure body = @vuna@scope@mutPure (\_ => body (MutDynArray (@vuna@prim_dynNew (natToInt 0))))
-
--- | 作用域内变长容器句柄：`s` 是类型级作用域参数（运行时 0 擦除），线性值不能逃出作用域。
-export linear newtype Scoped s a : Type where
-  MkScoped : @vuna@MDynArray a -> Scoped s a
-
--- | 在作用域内分配一个空容器。
-export withScoped : {a : Type} -> {b : Type} -> ({s : Type} -> (1 h : Scoped s a) -> b) -> b
-withScoped body = withScope (\s => body (newScoped s))
-
--- | 在给定作用域内分配一个空容器。
-export newScoped : {s : Type} -> {a : Type} -> Scope s -> Scoped s a
-newScoped _ = MkScoped (@vuna@prim_dynNew (natToInt 0))
-
--- | 按下标读元素；返回线性结果，解构后继续持有句柄。
-export getScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> ScopedRead (Scoped s a) a
-getScoped h i =
-  case h of
-    MkScoped arr => MkScopedRead (MkScoped arr) (@vuna@scope@mutPure (\_ => @vuna@prim_dynGet arr (natToInt i)))
-
--- | 按下标原地写元素。
-export setScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Nat -> a -> Scoped s a
-setScoped h i v =
-  case h of
-    MkScoped arr =>
-      let
-        _ = @vuna@scope@mutPure (\_ => @vuna@prim_dynSet arr (natToInt i) v)
-      in MkScoped arr
-
--- | 在末尾原地追加元素。
-export pushScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> a -> Scoped s a
-pushScoped h v =
-  case h of
-    MkScoped arr =>
-      let
-        _ = @vuna@scope@mutPure (\_ => @vuna@prim_dynPush arr v)
-      in MkScoped arr
-
--- | 已用长度。
-export sizeScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> ScopedRead (Scoped s a) Nat
-sizeScoped h =
-  case h of
-    MkScoped arr => MkScopedRead (MkScoped arr) (natFromInt (@vuna@scope@mutPure (\_ => @vuna@prim_dynLen arr)))
-
--- | 清空内容（容量保留）。
-export clearScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Scoped s a
-clearScoped h =
-  case h of
-    MkScoped arr =>
-      let
-        _ = @vuna@scope@mutPure (\_ => @vuna@prim_dynClear arr)
-      in MkScoped arr
-
--- | 把已用前缀复制成不可变数组（消费句柄）。
-export toArrayScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Array a
-toArrayScoped h =
-  case h of
-    MkScoped arr => @vuna@scope@mutPure (\_ => @vuna@prim_dynToArray arr)
-
--- | 把已用前缀复制成列表（消费句柄）。
-export toListScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> List a
-toListScoped h =
-  case h of
-    MkScoped arr => dynToList arr 0 (@vuna@scope@mutPure (\_ => @vuna@prim_dynLen arr)) []
-
--- | 内部：`toListScoped` 的倒计数循环。
-dynToList : {a : Type} -> @vuna@MDynArray a -> Int -> Int -> List a -> List a
-dynToList arr i k acc =
-  if k <= 0 then
-    reverse acc
-  else
-    dynToList arr (i + 1) (k - 1) (@vuna@scope@mutPure (\_ => @vuna@prim_dynGet arr i) :: acc)
-
--- | 显式释放句柄。
-export releaseScoped : {s : Type} -> {a : Type} -> (1 h : Scoped s a) -> Unit
-releaseScoped (MkScoped _) = MkUnit
+-- | 纯端点：body 只带 `st s`，执行完丢弃容器。
+export withMutDynArrayPure : {a : Type} -> {b : Type} -> ({s : Type} -> MutDynArray s a ->{st s} b) -> b
+withMutDynArrayPure body = withSTPure (\_ => body (new ()))

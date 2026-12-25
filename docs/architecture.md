@@ -55,13 +55,15 @@ binary64 bits，Core/IR 只携带该规范 bits，native 以 `.quad` 常量落�
 
 效应函数类型统一写作箭头行 `A ->{r} B`（含零参 `() ->{r} a`）；省略行与空行 `{}` 都是
 纯函数。`io` 是编译器内部的原语效应标记：对外部世界操作建模，不能被 handler 处理，
-只在程序入口执行；`() ->{} a` 不包含 `io`，普通源码不可命名 `io` 原语。内部可变状态用
-独立的 `mut` 空效应，由编译器内部局部作用域 helper 在 `with*` 边界关闭。`console` / `clock` /
-`env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
+只在程序入口执行；`() ->{} a` 不包含 `io`，普通源码不可命名 `io` 原语。内部可变状态用编译器注入的
+`st s` 空效应：`s` 是类型级作用域参数，`withST` / `withSTPure`（`Base.Effect.St`）通过
+编译器内部 helper 绑定全新 `s` 并只关闭精确匹配的 `st s`；`MutRef s a` / `MutDynArray s a`
+句柄携带 `s`，结果类型不能提到 `s`，因此句柄与捕获句柄的闭包不能逃逸，嵌套作用域互不干扰。
+`console` / `clock` / `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
 `ctl op : () -> R`。effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind /
 参数类型 / 结果类型）贯穿 Loader、模块导出、接口与精化环境；元数据显式区分可 handler 的
-`EffectHandled` 与只占行标签的 `EffectLabelOnly`（`io` 与过渡期 `mut`，无 sender / handler /
+`EffectHandled` 与只占行标签的 `EffectLabelOnly`（`io` 与 `st`，无 sender / handler /
 evidence），行标签直接由 effect 身份加参数构成。编译器用闭合标准效应集合识别这些标签，在
 入口对 `main` 行里剩余的标准效应安装内部默认实现（转成 `{io}`），处理后只允许空行或 `{io}`；
 入口执行由 lowering 的隐藏边界完成，源码没有通用的行擦除函数。内部默认实现与 io 原语由

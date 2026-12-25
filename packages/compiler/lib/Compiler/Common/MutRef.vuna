@@ -1,0 +1,44 @@
+-- | 自举过渡期的作用域可变单元包装：与 `Base.Container.MutRef` 同形同语义，
+-- 直接使用编译器隐藏原语，使当前编译器／vuna 源码能被上一跳锚点携带的旧 Base 编译。
+-- 下一跳锚点发布后切回 `Base.Container.MutRef` 并删除本模块（见 TODO.md）。
+
+import Base
+import Base.Effect.St
+
+-- | 单元句柄：运行时表示是隐藏的 `@vuna@Cell a`，`s` 运行时擦除。
+export newtype MutRef s a : Type where
+  MutRef : @vuna@Cell a -> MutRef s a
+
+-- | 内部表示（恒等投影）。
+export cell : {s : Type} -> {a : Type} -> MutRef s a -> @vuna@Cell a
+cell (MutRef r) = r
+
+-- | 分配一个新单元。
+export new : {s : Type} -> {a : Type} -> a ->{st s} (MutRef s a)
+new x = MutRef (@vuna@prim_mrefNewSt x)
+
+-- | 读当前值。
+export read : {s : Type} -> {a : Type} -> MutRef s a ->{st s} a
+read m = @vuna@prim_mrefReadSt (cell m)
+
+-- | 原地写新值。
+export write : {s : Type} -> {a : Type} -> MutRef s a -> a ->{st s} Unit
+write m v =
+  let
+    _ = @vuna@prim_mrefWriteSt (cell m) v
+  in MkUnit
+
+-- | 读-改-写一次完成。
+export modify : {s : Type} -> {a : Type} -> MutRef s a -> (a -> a) ->{st s} Unit
+modify m f =
+  let
+    x = read m
+  in write m (f x)
+
+-- | 引入一个存 `a` 的作用域：整体结束时关闭匹配的 `st s`，最终值丢弃。
+export withMutRef : {a : Type} -> {b : Type} -> a -> ({s : Type} -> MutRef s a ->{st s | r} b) ->{ | r} b
+withMutRef init body = @vuna@scope@st (\_ => body (new init)) ()
+
+-- | 纯端点：body 只带 `st s`，执行完丢弃最终状态。
+export withMutRefPure : {a : Type} -> {b : Type} -> a -> ({s : Type} -> MutRef s a ->{st s} b) -> b
+withMutRefPure init body = @vuna@scope@stPure (\_ => body (new init))

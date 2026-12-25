@@ -1,8 +1,8 @@
 -- MutRef 原地读写：同一块存储上 read / write N 次（每次都是读-改-写）。
 
-import Base.Effect.MutOp
+import Base.Effect.St
 import Base.Container.MutRef as MutRef
-bump : MutRef Int -> Nat ->{mut} Int
+bump : {s : Type} -> MutRef.MutRef s Int -> Nat ->{st s} Int
 bump cell 0 = MutRef.read cell
 bump cell (Succ m) =
   let

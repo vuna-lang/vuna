@@ -810,15 +810,6 @@ primReduce defs sols fuel g sp =
     case sp of
       a :: b :: _ => extendReduce defs sols (fuel - 1) a b
       _ => Nothing
-  else if g == mutScopeName then
-    lastMaybe sp
-  else if g == mutScopePureName then
-    case lastMaybe sp of
-      Just arg =>
-        case force defs sols (fuel - 1) arg of
-          VLam@{ clo, .. } => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
-          _ => Nothing
-      Nothing => Nothing
   else if g == stScopeName then
     case lastMaybe sp of
       Just arg => Just (dropErasedLams 16 ln (force defs sols (fuel - 1) arg))
