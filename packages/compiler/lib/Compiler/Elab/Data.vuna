@@ -50,24 +50,18 @@ ctorFieldGroupCount e = foldExpr (\acc, x => case x of
   _ => acc) 0 e
 
 ctorFieldGroupSpineCount : Expr -> Int
-ctorFieldGroupSpineCount (EPi _ _ _ _ cod _) = ctorFieldGroupSpineCount cod
+ctorFieldGroupSpineCount (EArrow _ _ _ _ _ cod _) = ctorFieldGroupSpineCount cod
 ctorFieldGroupSpineCount (ECtorFieldGroup _ cod _) = 1 + ctorFieldGroupSpineCount cod
-ctorFieldGroupSpineCount (EApp (EVar "->" _) [_dom, cod] _) = ctorFieldGroupSpineCount cod
 ctorFieldGroupSpineCount _ = 0
 
 ctorExplicitFieldCount : Expr -> Int
-ctorExplicitFieldCount (EPi _ implicit _ _ cod _) =
+ctorExplicitFieldCount (EArrow _ implicit _ _ _ cod _) =
   if implicit then ctorExplicitFieldCount cod else 1 + ctorExplicitFieldCount cod
-ctorExplicitFieldCount (EApp (EVar "->" _) [dom, rest] _) =
-  case rest of
-    EApp (EVar marker _) [_row, body] _ =>
-      if marker == reservedText RsArrowRow then 1 + ctorExplicitFieldCount body else 1 + ctorExplicitFieldCount rest
-    _ => 1 + ctorExplicitFieldCount rest
 ctorExplicitFieldCount _ = 0
 
 expandCtorFieldGroups : Expr -> Expr
-expandCtorFieldGroups (EPi name implicit qty dom cod sp) =
-  EPi name implicit qty dom (expandCtorFieldGroups cod) sp
+expandCtorFieldGroups (EArrow name implicit qty row dom cod sp) =
+  EArrow name implicit qty row dom (expandCtorFieldGroups cod) sp
 expandCtorFieldGroups (ECtorFieldGroup fields cod sp) =
   foldCtorFieldPis fields (expandCtorFieldGroups cod) sp
 expandCtorFieldGroups (EApp fn args sp) =
@@ -77,7 +71,7 @@ expandCtorFieldGroups e = e
 foldCtorFieldPis : List (String, Expr) -> Expr -> NodeRef -> Expr
 foldCtorFieldPis [] cod _ = cod
 foldCtorFieldPis ((name, ty) :: rest) cod ref =
-  EPi name False Nothing ty (foldCtorFieldPis rest cod ref) ref
+  EArrow name False Nothing Nothing ty (foldCtorFieldPis rest cod ref) ref
 
 ctorLabelIn : String -> List CtorFieldLabel -> Bool
 ctorLabelIn _ [] = False
@@ -116,7 +110,7 @@ elabCtor gl famKind fam arity famLin famLevel ec c =
           \tyExpr1 =>
             let
               -- `data Foo a : Type` 的构造子类型不写 `{a : Type} ->`，这里把族参数补成隐式
-              -- `EPi` 再检查（`a -> Foo a` ⇒ `{a : Type} -> a -> Foo a`），与显式写法形状一致。
+              -- `EArrow` 再检查（`a -> Foo a` ⇒ `{a : Type} -> a -> Foo a`），与显式写法形状一致。
               tyExpr2 =
                 if hasFamParams tyExpr1 then tyExpr1 else prependFamParams famKind tyExpr1 (nodeRefSpan csp)
             in Compiler.Common.Check.bind (checkType gl emptyCtx ec tyExpr2) (
@@ -229,7 +223,7 @@ famSpineHead _ _ = False
 -- 索引，不受限（大参数合法）；其余 binder 是字段：其域 sort 必须 `≤ famLevel`
 -- （`Type i : Type (i+1)` 严格分层：字段比族大就是宇宙不一致），并且域里本族不得作为
 -- Pi 定义域的头出现（见上面的严格正性判定；同一遍遍历，字段域只精化一次）。
--- 匿名箭头在 AST 里是 `EApp (EVar "->") [a, b]`，命名 Pi 是 `EPi`；两者都算一个 binder。
+-- 匿名箭头与命名 Pi 在 AST 里都是 `EArrow`；每层都算一个 binder。
 -- 返回的 `Ec` 只是校验过程中的状态，调用方丢弃，不污染主精化。
 checkCtorFieldSorts : List (String, Term) -> Ctx -> Ec -> Int -> Level -> String -> String -> Span -> Int -> Expr -> Check Ec
 checkCtorFieldSorts globals ctx ec arity famLevel fam cname csp tyPis tyExpr =
@@ -246,12 +240,7 @@ checkCtorFieldSorts globals ctx ec arity famLevel fam cname csp tyPis tyExpr =
     ctorFieldSortsGo globals ctx ec 0 arity famLevel fam cname csp tyExpr
 
 countSurfacePis : Expr -> Int
-countSurfacePis (EPi _ _ _ _ cod _) = 1 + countSurfacePis cod
-countSurfacePis (EApp (EVar "->" _) [_, b] _) =
-  case b of
-    EApp (EVar marker _) [_row, body] _ =>
-      if marker == reservedText RsArrowRow then 1 + countSurfacePis body else 1 + countSurfacePis b
-    _ => 1 + countSurfacePis b
+countSurfacePis (EArrow _ _ _ _ _ cod _) = 1 + countSurfacePis cod
 countSurfacePis _ = 0
 
 -- 已精化构造子类型的 Pi 层数（与表面形态同构；见 checkCtorFieldSorts 的防御）。
@@ -260,16 +249,8 @@ countTelePis (TPi _ _ _ _ _ cod) = 1 + countTelePis cod
 countTelePis _ = 0
 
 ctorFieldSortsGo : List (String, Term) -> Ctx -> Ec -> Int -> Int -> Level -> String -> String -> Span -> Expr -> Check Ec
-ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp (EPi name _ _ dom cod _) =
+ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp (EArrow name _ _ _ dom cod _) =
   ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp name dom cod
-ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp (EApp (EVar "->" _) [a, b] _) =
-  case b of
-    EApp (EVar marker _) [_row, body] _ =>
-      if marker == reservedText RsArrowRow then
-        ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp "_" a body
-      else
-        ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp "_" a b
-    _ => ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp "_" a b
 ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp _ = OkC ec
 
 ctorFieldSortsBinder : List (String, Term) -> Ctx -> Ec -> Int -> Int -> Level -> String -> String -> Span -> String -> Expr -> Expr -> Check Ec

@@ -112,7 +112,7 @@ nativeErrDiag err =
 emitNativeProgram : LangNames -> PassTable.OptLevel -> PackageContext -> IrProgram -> Bool -> String -> Bool ->{fs, env, EffProcess.process} (Check (List String, List Diagnostic))
 emitNativeProgram lang level ctx program printResult outDir debug =
   let
-    identity = cacheTagEff
+    identity = cacheTagEff ()
     mods = ifaceModsWithoutClockEff ctx
     cached = readNativeCachesEff ctx mods
     fullChecks = False

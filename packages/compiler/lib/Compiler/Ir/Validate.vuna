@@ -179,13 +179,7 @@ checkDefArityVsSig d =
           "definition `${irDefName d}` has ${strFromInt (irDefArity d)} runtime parameters but its signature has ${strFromInt arrows}"
 
 irTyArrowArity : IrTy -> Int
-irTyArrowArity (IrTyFun _ cod) = 1 + irTyArrowArity cod
--- 带行函数签名含显式参数 + 隐藏动作 token 两个运行时箭头；count 2 与旧的
--- `IrTyFun (IrTyEffArrow ...)` 形状上界一致，容纳 `__direct` 双发射的额外 token 参数。
-irTyArrowArity (IrTyEffFun _ _ cod) = 2 + irTyArrowArity cod
--- `IrTyEffArrow` 表示一个 Unit 箭头（零参箭头也统一为 TPi Unit），计入运行时形状的箭头数；
--- 否则 `MutRef -> Unit -> (() ->{r} a)` 这类显式 Unit 参数定义的签名会被算少一个箭头。
-irTyArrowArity (IrTyEffArrow _ cod) = 1 + irTyArrowArity cod
+irTyArrowArity (IrTyArrow _ _ cod) = 1 + irTyArrowArity cod
 irTyArrowArity _ = 0
 
 checkDefTy : List IrTyDecl -> String -> Maybe IrTy -> Check Int
@@ -367,11 +361,8 @@ checkTyArityIn decls slots IrTyOpaque = OkC 0
 checkTyArityIn decls slots IrTyBoxed = OkC 0
 checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
-checkTyArityIn decls slots (IrTyFun d c) =
+checkTyArityIn decls slots (IrTyArrow _ d c) =
   Compiler.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
-checkTyArityIn decls slots (IrTyEffFun _ d c) =
-  Compiler.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
-checkTyArityIn decls slots (IrTyEffArrow _ a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyData fam args) =
   case tyDeclArityOf decls fam of
     Just n =>

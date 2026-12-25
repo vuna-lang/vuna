@@ -93,17 +93,11 @@ export data IrTy(..) : Type where
   IrTyRef : IrTy -> IrTy
   -- | 程序数据族应用（族名 + 运行时类型实参）。
   IrTyData : String -> List IrTy -> IrTy
-  -- | 纯显式函数类型（隐式 Pi 已剥掉，行必须为空）。
-  IrTyFun : IrTy -> IrTy -> IrTy
-  -- | 带非空效应行的显式函数箭头（`A ->{r} B`）：与 `IrTyFun A (IrTyEffArrow r B)`
-  --   （`A -> (() ->{r} B)`）不等价，不能折叠。
-  IrTyEffFun : IrRow -> IrTy -> IrTy -> IrTy
-  -- | 零参箭头边界的运行时类型标注：`IrRow` 保存 Core 效应行（空行 / 开放尾 /
-  --   不透明分别保留），payload 是箭头求值后的结果类型（未知时落 `IrTyOpaque`），
-  --   覆盖 `() ->{r} a`（含空行的纯零参箭头）。行不参与运行时表示，只供
-  --   direct lowering / 优化判断动作边界与效应集合；动作值本身由 thunk λ / Unit
-  --   参数闭包表达，不是第二套动作协议。
-  IrTyEffArrow : IrRow -> IrTy -> IrTy
+  -- | 唯一箭头构造子。`A ->{r} B` 是 `IrTyArrow r A B`，`A -> (() ->{r} B)`
+  --   是 `IrTyArrow {} A (IrTyArrow r Unit B)`，二者不等价、不得折叠。行不参与
+  --   运行时表示，只供 direct lowering / 优化判断；`() ->{r} a` 就是 `dom = Unit`
+  --   的同一种箭头，不是特殊动作类型。
+  IrTyArrow : IrRow -> IrTy -> IrTy -> IrTy
 
 -- | 用类型实参替换 `IrTyVar` 槽；越界/缺失的槽落 `IrTyOpaque`。
 export irTySubstVars : List IrTy -> IrTy -> IrTy
@@ -117,9 +111,7 @@ irTySubstVars args IrTyBoxed = IrTyBoxed
 irTySubstVars args (IrTyArray a) = IrTyArray (irTySubstVars args a)
 irTySubstVars args (IrTyRef a) = IrTyRef (irTySubstVars args a)
 irTySubstVars args (IrTyData f xs) = IrTyData f (map (\x => irTySubstVars args x) xs)
-irTySubstVars args (IrTyFun d c) = IrTyFun (irTySubstVars args d) (irTySubstVars args c)
-irTySubstVars args (IrTyEffFun row d c) = IrTyEffFun row (irTySubstVars args d) (irTySubstVars args c)
-irTySubstVars args (IrTyEffArrow row a) = IrTyEffArrow row (irTySubstVars args a)
+irTySubstVars args (IrTyArrow row d c) = IrTyArrow row (irTySubstVars args d) (irTySubstVars args c)
 
 irTyVarAt : List IrTy -> Int -> IrTy
 irTyVarAt [] _ = IrTyOpaque
@@ -130,11 +122,9 @@ export irTyDataArgsOf : Maybe IrTy -> List IrTy
 irTyDataArgsOf (Just (IrTyData _ args)) = args
 irTyDataArgsOf _ = []
 
--- | 应用一个运行时值实参后的结果类型：纯函数直接进余域；带行函数应用后得到动作 thunk
---   （`IrTyEffArrow row cod`）。未知/非函数返回 `Nothing`。
+-- | 应用一个运行时值实参后的结果类型：单一箭头直接进余域。未知/非函数返回 `Nothing`。
 export irTyApplyResult : IrTy -> Maybe IrTy
-irTyApplyResult (IrTyFun _ cod) = Just cod
-irTyApplyResult (IrTyEffFun row _ cod) = Just (IrTyEffArrow row cod)
+irTyApplyResult (IrTyArrow _ _ cod) = Just cod
 irTyApplyResult _ = Nothing
 
 -- | 列表按下标取 `IrTy`（越界返回 `Nothing`）。
@@ -156,9 +146,7 @@ irTyAnnotatable IrTyBoxed = False
 irTyAnnotatable (IrTyArray a) = irTyAnnotatable a
 irTyAnnotatable (IrTyRef a) = irTyAnnotatable a
 irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
-irTyAnnotatable (IrTyFun a b) = if irTyAnnotatable a then irTyAnnotatable b else False
-irTyAnnotatable (IrTyEffFun _ a b) = if irTyAnnotatable a then irTyAnnotatable b else False
-irTyAnnotatable (IrTyEffArrow _ a) = irTyAnnotatable a
+irTyAnnotatable (IrTyArrow _ a b) = if irTyAnnotatable a then irTyAnnotatable b else False
 
 
 allAnnotatableIrTys : List IrTy -> Bool
@@ -239,12 +227,10 @@ export record IrAlt(..) where
 export data IrLamRole(..) : Type where
   -- | let / 模式绑定降级出的 β-redex λ。
   IrLamBeta : IrLamRole
-  -- | 动作 thunk λ 体（效应动作值就是按需求值的 thunk）。
-  IrLamDelay : IrLamRole
-  -- | 效应续延 λ（do bind / 返回动作的 λ）。
-  IrLamContinuation : IrLamRole
   -- | 普通值 λ（用户函数、合成续延、handler clause 等）。
   IrLamValue : IrLamRole
+  -- | 顶层定义的显式形参链 λ（Lowering 拆成 IrDefBody.defParams）。
+  IrLamParam : IrLamRole
 deriving (Eq, Enumerate)
 
 -- | λ 节点的角色 + 体运行时结果类型注记（注记可缺，只服务代码生成 / 诊断）。
@@ -258,14 +244,6 @@ mkIrLamSpec role ty = IrLamSpec role ty
 export irLamSpecSetTy : IrLamSpec -> Maybe IrTy -> IrLamSpec
 irLamSpecSetTy spec ty = IrLamSpec spec.irLamRole ty
 
-
-export irLamIsThunk : IrLamSpec -> Bool
-irLamIsThunk spec =
-  case spec.irLamRole of
-    IrLamDelay => True
-    IrLamBeta => False
-    IrLamContinuation => False
-    IrLamValue => False
 
 -- ---------------------------------------------------------------
 -- IR 节点
@@ -307,7 +285,7 @@ export data Ir(..) : Type where
   -- 第二个字段是闭合角色 + 体（链的最终结果）的运行时类型注记；类型注记未知时 `Nothing`。
   IrLam : List IrBinder -> IrLamSpec -> Ir -> Ir
   -- | 应用（擦除实参已在 Lowering 丢弃）。第一个字段是函数类型与结果类型
-  -- （`IrTyFun` 的域/余域；未知时 `Nothing`）。
+  -- （单一 `IrTyArrow` 的域/余域；未知时 `Nothing`）。
   IrApp : Maybe (IrTy, IrTy) -> Ir -> Ir -> Ir
   -- | 尾位置标记：求值与内层相同。只表示内层处在函数结果位置，后端按自身能力
   -- 决定是否发射尾调用；允许包裹 `IrApp` / `IrRtApp` / `IrRt` / 零参 `IrGlobal`。
@@ -381,8 +359,8 @@ irLamTyFuel fuel bodyTy bs =
               Just inner
             else
               case b.irBinderTy of
-                Just ty => Just (IrTyFun ty inner)
-                Nothing => Just (IrTyFun IrTyOpaque inner)
+                Just ty => Just (IrTyArrow emptyIrRow ty inner)
+                Nothing => Just (IrTyArrow emptyIrRow IrTyOpaque inner)
 
 
 -- ---------------------------------------------------------------
@@ -414,17 +392,16 @@ export record IrDefBody(..) where
   defExpr : Ir
 
 
--- | 把旧式「定义体是外层 IrLam 链」的形态拆成参数表 + 表达式体。
---   只拆一层（Lowering 已把连续 TLam 合并成一条链）。动作 thunk λ（`IrLamDelay`）
---   是零参动作定义的值本体，不是函数形参表，必须留在表达式里。
+-- | 把定义体是外层 IrLam 链的形态拆成参数表 + 表达式体。
+--   只拆一层（Lowering 已把连续 TLam 合并成一条链）；零参箭头是普通 Unit 域箭头，
+--   其 Unit 参数也是普通定义参数。
 export splitDefBodyIr : Ir -> IrDefBody
 splitDefBodyIr ir =
   case ir of
     IrLam bs spec body =>
-      if irLamIsThunk spec then
-        IrDefBody [] Nothing ir
-      else
-        IrDefBody bs spec.irLamResultTy body
+      case spec.irLamRole of
+        IrLamParam => IrDefBody bs spec.irLamResultTy body
+        _ => IrDefBody [] Nothing ir
     _ => IrDefBody [] Nothing ir
 
 -- | 把定义参数重新装配成 `IrLam` 形态（只给仍需读取函数形参与结果标注的消费者）。
@@ -433,7 +410,7 @@ defBodyAsIr db =
   if isEmptyBinderList db.defParams then
     db.defExpr
   else
-    IrLam db.defParams (mkIrLamSpec IrLamValue db.defResultTy) db.defExpr
+    IrLam db.defParams (mkIrLamSpec IrLamParam db.defResultTy) db.defExpr
 
 isEmptyBinderList : List IrBinder -> Bool
 isEmptyBinderList [] = True
@@ -548,6 +525,8 @@ export record IrShared(..) where
   -- | `Vec` 是否用平坦数组表示（源码里存在 `@vuna@vec_flat` 标记）。
   -- 后端据此把 `Vec` 渲染成元素数组并降级 `Nil` / `(::)`；关闭时保持构造子 variant。
   irSharedVecFlat : Bool
+  -- | canonical `Prelude.Unit.Unit` 族名：动作边界由「域是 canonical Unit 的箭头」派生。
+  irSharedUnitFam : String
 
 export irSharedCtorShapeOf : String -> List (String, String, List Bool) -> Maybe (String, List Bool)
 irSharedCtorShapeOf ctor [] = Nothing

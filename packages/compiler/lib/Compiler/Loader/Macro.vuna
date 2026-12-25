@@ -196,20 +196,27 @@ processExpr fuel site macroName params env expr =
                 (ps2, env2) => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (ELam ps2 body2 ref))
           )
       EApp fn args ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env fn) (\fn2 => Compiler.Common.Check.bind (processExprList (fuel - 1) site macroName params env args) (\args2 => OkC (EApp fn2 args2 ref)))
-      EPi name implicit qty dom cod ref =>
+      EArrow name implicit qty row dom cod ref =>
         Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env dom) (
             \dom2 =>
-              if name == "_" then
-                Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
+              let
+                processRowAndCod env2 outName =
+                  Compiler.Common.Check.bind
+                    (case row of
+                       Nothing => OkC Nothing
+                       Just r => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 r) (\r2 => OkC (Just r2)))
+                    (\row2 =>
+                      Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EArrow outName implicit qty row2 dom2 cod2 ref)))
+              in if name == "_" then
+                processRowAndCod env name
               else if isSynthName name then
-                Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params ((name, name) :: env) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 ref))
+                processRowAndCod ((name, name) :: env) name
               else if memName name params then
                 rnAt2 (nodeRefSpan ref) (MacroParamShadow name macroName) name macroName
               else
                 let
                   fresh = macroBinderName site.macroSiteModule macroName ("pi" ++ strFromInt (nodeRefId ref))
-                  env2 = (name, fresh) :: env
-                in Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EPi fresh implicit qty dom2 cod2 ref))
+                in processRowAndCod ((name, fresh) :: env) fresh
           )
       ECtorFieldGroup fields cod ref => processCtorFieldGroup (fuel - 1) site macroName params env fields cod ref
       ELet binds body rec_ ref =>

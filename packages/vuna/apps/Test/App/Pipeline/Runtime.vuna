@@ -15,7 +15,7 @@ import Apps.Test.App.Pipeline.Judge as Judge
 export runtimeBody : VEnv.Env -> Int -> String -> String -> String -> Int ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 runtimeBody env timeout caseName source expectedErr expectedExit =
   let
-    start = TEnv.hostClockNow
+    start = TEnv.hostClockNow ()
     expectedErrRaw = Action.readMaybeText expectedErr
     fragment = fromMaybe "" expectedErrRaw
     staging = "${env.envTmp}/stage-${Action.safeName caseName}"
@@ -41,7 +41,7 @@ runtimeBody env timeout caseName source expectedErr expectedExit =
             [TObserve.namedStage "build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
       else
         [TObserve.namedStage "compile" (Judge.observationOfCheck comp) [TExpect.EExit 0]]
-    end = TEnv.hostClockNow
+    end = TEnv.hostClockNow ()
   in Judge.recordAll
       (append (TObserve.stagesExpectations stages) [Judge.withinBudgetExpectation timeout start end "runtime case"])
 

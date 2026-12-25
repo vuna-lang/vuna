@@ -42,7 +42,7 @@ record RootPackageContext where
 
 loadDefaultRoleSelection : () ->{fs, env} (Check RoleSelection)
 loadDefaultRoleSelection =
-  case vunaHomeEff of
+  case vunaHomeEff () of
     Nothing =>
       let
         tried = "${defaultPackagesRelPath} (no vuna home next to the executable)"
@@ -72,7 +72,7 @@ loadRootPackageContext projectDir =
             OkC (RootPackageContext (roleSelectionFromOverride project manifest.manifestOverrideDependencies) memberDirs)
           else
             let
-              defaultR = loadDefaultRoleSelection
+              defaultR = loadDefaultRoleSelection ()
             in case defaultR of
                 ErrC e => (ErrC e)
                 OkC selection => (OkC (RootPackageContext selection memberDirs))
@@ -284,7 +284,7 @@ absolutePath path =
         (normalizePath path)
       else
         let
-          cwd = getCwd
+          cwd = getCwd ()
         in (normalizePath "${cwd}/${path}")
   in realPath folded
 
@@ -1192,7 +1192,7 @@ findManifestDirMaybe startDir =
 locateDefaultRole : PackageRole ->{fs, env} (Check String)
 locateDefaultRole role =
   let
-    selectionR = loadDefaultRoleSelection
+    selectionR = loadDefaultRoleSelection ()
   in case selectionR of
       ErrC e => (ErrC e)
       OkC selection =>

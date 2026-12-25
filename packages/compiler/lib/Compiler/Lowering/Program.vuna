@@ -245,32 +245,18 @@ lowerGlobalRef env name =
           Nothing => OkC (IrGlobal name)
 
 -- 内建引用：`intrinsicSym` 已经是闭合类型（运行时符号在编译期确定）。
--- 返回动作的内建包成 thunk λ；其余按值引用。
-intrinsicRowOf : LangNames -> BuiltinRow -> IrRow
-intrinsicRowOf _ (BRowVar r) = irRowOpen r
-intrinsicRowOf ln (BRowLang li) = irRowSingle (langItemValue ln li)
-
--- 内建动作签名 → IR 行：纯动作为空行，带行动作取行引用，行多态原语保留开尾。
-intrinsicActionRow : LangNames -> BuiltinTy -> IrRow
-intrinsicActionRow _ (IAction _) = emptyIrRow
-intrinsicActionRow ln (IEffAction row _) = intrinsicRowOf ln row
-intrinsicActionRow ln (IFun _ cod) = intrinsicActionRow ln cod
-intrinsicActionRow ln (IFunEff row _ _) = intrinsicRowOf ln row
-intrinsicActionRow ln (IPi _ cod) = intrinsicActionRow ln cod
-intrinsicActionRow ln (IPiRow _ cod) = intrinsicActionRow ln cod
-intrinsicActionRow _ _ = opaqueIrRow
-
+-- 零参效应原语按独立元数据包一层普通 Unit 箭头 lambda；其余直接引用符号。
 lowerIntrinsicRef : LwEnv -> Intrinsic -> Check Ir
 lowerIntrinsicRef env i =
   let
     sym = RtC (intrinsicSym i)
-  in if intrinsicReturnsEff i then
-    lowerBridgeGuard
-      env
-      sym
-      (Synthetic.intrinsicThunkIr (intrinsicActionRow (lwLangOf env) (intrinsicSignature i)) (intrinsicArity i) (IrRt sym))
-  else
-    lowerBridgeGuard env sym (IrRt sym)
+    prim = IrRt sym
+    value =
+      case intrinsicRuntime i of
+        IRtDirect => prim
+        IRtUnitArrow =>
+          IrLam [Synthetic.unitArrowBinderOf (unitTypeName (lwLangOf env))] (mkIrLamSpec IrLamValue (Just IrTyOpaque)) prim
+  in lowerBridgeGuard env sym value
 
 -- 需要 List 桥接的内建：程序必须声明 canonical `Base.Data.List.List` 族，
 -- 否则报 `CG_ListBridgeRequired`。
@@ -301,58 +287,39 @@ record LamChainIn where
 
 -- λ 链的 IR 角色：链内角色已同质，直接按 Core 侧显式 `LamOrigin` 映射。
 export data LamOriginKind(..) : Type where
-  LamKindCont : LamOriginKind
-  LamKindThunk : LamOriginKind
   LamKindBeta : LamOriginKind
+  LamKindParam : LamOriginKind
   LamKindOther : LamOriginKind
 
 lamOriginKind : LamOrigin -> LamOriginKind
-lamOriginKind LamDefParam = LamKindOther
 lamOriginKind LamLetBeta = LamKindBeta
-lamOriginKind LamThunk = LamKindThunk
-lamOriginKind LamContinuation = LamKindCont
+lamOriginKind LamDefParam = LamKindParam
 lamOriginKind LamValue = LamKindOther
-
-lamSlotIsThunk : LamSlot -> Bool
-lamSlotIsThunk slot =
-  case lamOriginOf slot of
-    LamThunk => True
-    _ => False
 
 lamKindEq : LamOriginKind -> LamOriginKind -> Bool
 lamKindEq a b =
   case a of
-    LamKindCont =>
-      case b of
-        LamKindCont => True
-        LamKindThunk => False
-        LamKindBeta => False
-        LamKindOther => False
-    LamKindThunk =>
-      case b of
-        LamKindCont => False
-        LamKindThunk => True
-        LamKindBeta => False
-        LamKindOther => False
     LamKindBeta =>
       case b of
-        LamKindCont => False
-        LamKindThunk => False
         LamKindBeta => True
+        LamKindParam => False
+        LamKindOther => False
+    LamKindParam =>
+      case b of
+        LamKindBeta => False
+        LamKindParam => True
         LamKindOther => False
     LamKindOther =>
       case b of
-        LamKindCont => False
-        LamKindThunk => False
         LamKindBeta => False
+        LamKindParam => False
         LamKindOther => True
 
 lamKindRole : LamOriginKind -> IrLamRole
 lamKindRole kind =
   case kind of
-    LamKindCont => IrLamContinuation
-    LamKindThunk => IrLamDelay
     LamKindBeta => IrLamBeta
+    LamKindParam => IrLamParam
     LamKindOther => IrLamValue
 
 -- λ 链的 IR 角色：链内角色已同质，直接按 Core 侧显式 `LamOrigin` 映射。
@@ -411,12 +378,7 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
       resultIr =
         case resultTy of
           Nothing => Nothing
-          Just t =>
-            case annotTyOf env envB t of
-              Just ty => Just ty
-              -- 族实参不可命名（类型变量、擦除占位）时仍要留下「结果是动作」这一位：
-              -- direct lowering / Evidence 按它判定 `a -> () ->{r} b` 的动作边界。
-              Nothing => effResultTyOf env t
+          Just t => annotTyOf env envB t
     in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env stIds envB inner) (
         \p =>
           case p of
@@ -473,24 +435,11 @@ sigArrowTys fuel ty =
     Nothing
   else
     case ty of
-      IrTyFun dom cod =>
+      IrTyArrow _ dom cod =>
         case sigArrowTys (fuel - 1) cod of
           Nothing => Nothing
           Just rest => Just (dom :: rest)
-      IrTyEffFun _ dom _ => Just [dom]
       _ => Just []
-
--- | 结果类型不可命名时的族身份：零参箭头 `() ->{r} a`（含空行纯动作）统一按动作边界标注。
-effResultTyOf : LwEnv -> Term -> Maybe IrTy
-effResultTyOf env (TPi _ False _ row dom _cod) =
-  let
-    ln = lwLangOf env
-  in if isUnitTypeDomTerm ln dom then Just (IrTyEffArrow (renderIrRowTerm ln env.lwDefBodies row) IrTyOpaque) else Nothing
-effResultTyOf _ _ = Nothing
-
-isUnitTypeDomTerm : LangNames -> Term -> Bool
-isUnitTypeDomTerm ln (TGlobal g) = g == unitTypeName ln
-isUnitTypeDomTerm _ _ = False
 
 -- lambda 链的 binder 表（外→内）：每个 binder 的注解按它自己的外层上下文解析。
 binderOfParam : LwEnv -> List IrBinder -> Int -> LamParam -> IrBinder
@@ -534,21 +483,22 @@ bindersOfParamsHint env outer hints id (p :: rest) =
 runtimeArg : (Term, Rig) -> Bool
 runtimeArg p = not $ rigIsErased $ secondOf p
 
--- | 合成隐藏入口执行边界：把入口动作 thunk 应用到 Unit 实参。
--- 入口物化与 native main 钩子按名字引用它；源码不能调用这个内部名。
+-- | 入口边界：把零参动作（普通 Unit 箭头值）应用到 Unit 实参。
 entryRunArgBinder : IrBinder
 entryRunArgBinder = IrBinder (-777001) (IrBUser "entryRunArg") False (Just IrTyOpaque)
 
 entryRunIrDef : LangNames -> IrDef
 entryRunIrDef ln =
   let
+    unitTy = IrTyData (unitTypeName ln) []
     unitVal = IrCtor (unitTypeName ln) (unitCtorName ln) Nothing []
-    body = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrVar entryRunArgBinder) unitVal
+    argTy = IrTyArrow (irRowOpen "r") unitTy IrTyOpaque
+    body = IrApp (Just (argTy, IrTyOpaque)) (IrVar entryRunArgBinder) unitVal
   in IrDef
     entryRunName
     1
     []
-    (Just (IrTyFun (IrTyEffArrow (irRowOpen "r") IrTyOpaque) IrTyOpaque))
+    (Just (IrTyArrow emptyIrRow argTy IrTyOpaque))
     (IrDefBody [entryRunArgBinder] (Just IrTyOpaque) body)
     False
     False
@@ -1665,15 +1615,16 @@ lowerUpdFieldsFuel fuel env st binders fields opqs (p :: rest) args =
 -- ---------------------------------------------------------------
 -- 定义、分组、入口
 -- ---------------------------------------------------------------
--- 运行时参数个数：擦除 lambda 与动作 thunk λ（`() ->{r} a` 的值边界）不计入。
+-- 运行时参数个数：只有顶层定义形参链（`LamDefParam`）计入；擦除 lambda 与
+-- 普通值 λ（含零参效应定义包出的 Unit 闭包）不计入。
 runtimeArityIn : Term -> Int
 runtimeArityIn (TLam n r slot _ b) =
-  if lamSlotIsThunk slot then
-    0
-  else if rigIsErased r then
+  if rigIsErased r then
     runtimeArityIn b
   else
-    1 + runtimeArityIn b
+    case lamOriginOf slot of
+      LamDefParam => 1 + runtimeArityIn b
+      _ => 0
 runtimeArityIn _ = 0
 
 -- `let rec` 右值形状护栏。
@@ -1879,7 +1830,7 @@ checkListBridgeDefs bridgeTbl (d :: rest) =
         [] => checkListBridgeDefs bridgeTbl rest
         name :: _ => cgErrDefAt (dtDefSpan d) (dtDefName d) (ListBridgeRequired name) [name]
 
--- | 内建签名里的 `IVar` 必须由外层 `IPi` 绑定：否则 `BuiltinEnv.ityToTermEnv` 会把它退化成
+-- | 内建签名里的 `IVar` 必须由外层 `IArrow` 绑定：否则 `BuiltinEnv.ityToTermEnv` 会把它退化成
 -- 同名全局引用（拼错也静默通过）。这里在每次 check 时自证，把「表写错」变成内部错误。
 ivarBound : List String -> BuiltinTy -> Bool
 ivarBound env ITy = True
@@ -1887,6 +1838,8 @@ ivarBound env IInt = True
 ivarBound env IStr = True
 ivarBound env IBool = True
 ivarBound env INat = True
+ivarBound env IUnit = True
+ivarBound env IRow = True
 ivarBound env IFloat = True
 ivarBound env (IGlobal _) = True
 ivarBound env (IList e) = ivarBound env e
@@ -1896,18 +1849,14 @@ ivarBound env (ICell e) = ivarBound env e
 ivarBound env (IMArray e) = ivarBound env e
 ivarBound env (IMDynArray e) = ivarBound env e
 ivarBound env IMBuffer = True
-ivarBound env (IAction e) = ivarBound env e
 ivarBound env (IIoResult e) = ivarBound env e
 ivarBound env IIoRead = True
-ivarBound env (IFun a b) = ivarBound env a && ivarBound env b
+ivarBound env (IArrow n implicit kind row a b) =
+  ivarBoundRow env row && ivarBound env a && ivarBound (if implicit then n :: env else env) b
 ivarBound env (IVar n) = memName n env
-ivarBound env (IPi n body) = ivarBound (n :: env) body
-ivarBound env (IPiNat n body) = ivarBound (n :: env) body
-ivarBound env (IPiRow n body) = ivarBound (n :: env) body
-ivarBound env (IEffAction row elem) = ivarBoundRow env row && ivarBound env elem
-ivarBound env (IFunEff row a b) = ivarBoundRow env row && ivarBound env a && ivarBound env b
 
 ivarBoundRow : List String -> BuiltinRow -> Bool
+ivarBoundRow env BRowEmpty = True
 ivarBoundRow env (BRowVar n) = memName n env
 ivarBoundRow env (BRowLang _) = True
 

@@ -112,12 +112,7 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
 -- 等）；其余签名仍在 data/class/instance 头之后按源顺序精化。早期精化后恢复
 -- `ecGlobalsComplete = False`，让后续 data 体阶段仍能通过 globals 列表看到构造子。
 kindEndsInTypeExpr : Expr -> Bool
-kindEndsInTypeExpr (EPi _ _ _ _ cod _) = kindEndsInTypeExpr cod
-kindEndsInTypeExpr (EApp (EVar "->" _) [_, cod] _) =
-  case cod of
-    EApp (EVar marker _) [_row, body] _ =>
-      if marker == reservedText RsArrowRow then kindEndsInTypeExpr body else kindEndsInTypeExpr cod
-    _ => kindEndsInTypeExpr cod
+kindEndsInTypeExpr (EArrow _ _ _ _ _ cod _) = kindEndsInTypeExpr cod
 kindEndsInTypeExpr (EVar "Type" _) = True
 kindEndsInTypeExpr (EApp (EVar "Type" _) _ _) = True
 kindEndsInTypeExpr _ = False

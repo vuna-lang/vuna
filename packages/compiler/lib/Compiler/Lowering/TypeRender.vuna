@@ -139,12 +139,6 @@ renderIrRowValue ln defs row =
             RowOpen t => tailKeyValue t
       in IrRow (firstOf p) tail (secondOf p)
 
-renderActionCodTy : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
-renderActionCodTy ln fuel levels table defs dataTbl lvl v =
-  case v of
-    VPi _ _ _ _ _ _ => renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl v
-    _ => renderTyFuel ln (fuel - 1) levels table defs dataTbl v
-
 renderTyFuel : LangNames -> Int -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Value -> IrTy
 renderTyFuel ln fuel levels table defs dataTbl v =
   if fuel <= 0 then
@@ -256,26 +250,9 @@ rowIsEmptyVal : LangNames -> Value -> Bool
 rowIsEmptyVal ln (VCon c args) = c == effRowNilCtor ln && isNilList args
 rowIsEmptyVal _ _ = False
 
-unitDomValue : LangNames -> Value -> Bool
-unitDomValue ln (VNeutral (NGlobal g [])) = g == unitTypeName ln
-unitDomValue _ _ = False
-
 isNilList : List a -> Bool
 isNilList [] = True
 isNilList _ = False
-
--- | Core 箭头 → IR 类型的唯一构造规则：
---   * Unit/零参箭头 → `IrTyEffArrow`（动作 thunk 边界，行保留）；
---   * 空行显式参数 → `IrTyFun`；
---   * 非空行显式参数 → `IrTyEffFun`（不得折叠进 `IrTyFun ... (IrTyEffArrow ...)`）。
-export irArrowTyOf : Bool -> IrRow -> IrTy -> IrTy -> IrTy
-irArrowTyOf unitDom row domTy codTy =
-  if unitDom then
-    IrTyEffArrow row codTy
-  else if irRowIsEmpty row then
-    IrTyFun domTy codTy
-  else
-    IrTyEffFun row domTy codTy
 
 export renderPiTy : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
 renderPiTy ln levels table defs dataTbl lvl v = renderPiTyFuel ln 256 levels table defs dataTbl lvl v
@@ -293,11 +270,10 @@ renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
         in if rigIsErased rig then
              renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0
            else
-             irArrowTyOf
-               (unitDomValue ln dom)
+             IrTyArrow
                irRow
-               (if unitDomValue ln dom then IrTyOpaque else renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom)
-               (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0)
+               (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom)
+               (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
       _ => renderTyFuel ln fuel levels table defs dataTbl v
 
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
@@ -480,7 +456,7 @@ annotTyOfFuel fuel dflt env binders t =
                 Nothing => Nothing
                 Just codTy =>
                   let irRow = renderIrRowTerm (lwLangOf env) env.lwDefBodies row
-                  in Just (irArrowTyOf (isUnitDomTerm (lwLangOf env) dom) irRow domTy codTy)
+                  in Just (IrTyArrow irRow domTy codTy)
       TMeta _ => dflt
       TType _ => dflt
       TLam _ _ _ _ _ => dflt
@@ -774,32 +750,6 @@ countRuntimeArgs [] = 0
 countRuntimeArgs ((_, rig) :: rest) =
   if rigIsErased rig then countRuntimeArgs rest else 1 + countRuntimeArgs rest
 
--- ---------------------------------------------------------------
--- 动作返回类型的 arity（`Ir.Direct` 的 `__direct` 双发射判据）
--- ---------------------------------------------------------------
---
--- 剥掉 `TPi` 前缀层、只数非擦除 binder，遇到非空箭头行即动作边界。
--- 零参效应箭头（域 Unit）的 Unit binder 是 thunk 的隐藏实参，不计入 arity。
--- 判据读的是 Core 的项形状，所以只能在 Lowering 里。
-rowTermIsEmpty : LangNames -> Term -> Bool
-rowTermIsEmpty ln (TCon c args) = c == effRowNilCtor ln && isNilList args
-rowTermIsEmpty _ _ = False
-
-isUnitDomTerm : LangNames -> Term -> Bool
-isUnitDomTerm ln (TGlobal g) = g == unitTypeName ln
-isUnitDomTerm _ _ = False
-
-effArityPeelTy : LangNames -> Int -> Term -> Maybe Int
-effArityPeelTy ln n (TPi _ _ rig row dom cod) =
-  if rowTermIsEmpty ln row then
-    let n2 = if rigIsErased rig then n else n + 1 in effArityPeelTy ln n2 cod
-  else if isUnitDomTerm ln dom then
-    Just n
-  else
-    let n2 = if rigIsErased rig then n else n + 1 in Just n2
-effArityPeelTy _ _ _ = Nothing
-
-
 peelIrFuns : Int -> Maybe IrTy -> Maybe IrTy
 peelIrFuns n Nothing = Nothing
 peelIrFuns n (Just ty) =
@@ -989,7 +939,5 @@ tyNamesInto IrTyOpaque acc = acc
 tyNamesInto IrTyBoxed acc = acc
 tyNamesInto (IrTyArray a) acc = tyNamesInto a acc
 tyNamesInto (IrTyRef a) acc = tyNamesInto a acc
-tyNamesInto (IrTyFun d c) acc = tyNamesInto c (tyNamesInto d acc)
-tyNamesInto (IrTyEffFun _ d c) acc = tyNamesInto c (tyNamesInto d acc)
-tyNamesInto (IrTyEffArrow _ a) acc = tyNamesInto a acc
+tyNamesInto (IrTyArrow _ d c) acc = tyNamesInto c (tyNamesInto d acc)
 tyNamesInto (IrTyData fam args) acc = foldlTyNames args (pushDep fam acc)

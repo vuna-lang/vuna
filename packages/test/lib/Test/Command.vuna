@@ -14,7 +14,7 @@ export caseDir : String ->{TestEnv} String
 caseDir tag =
   let
     base = TEnv.hostGetEnv "TMPDIR"
-    env = TEnv.askEnv
+    env = TEnv.askEnv ()
   in "${fromMaybe env.envTmp base}/cmd-${safeName tag}"
 
 -- | 被测 `vuna` 统一入口。
@@ -22,7 +22,7 @@ export vunaPath : () ->{TestEnv} String
 vunaPath =
   let
     declared = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVVuna)
-    compiler = compilerPath
+    compiler = compilerPath ()
   in (
         case declared of
           Just p => if p == "" then compiler else p
@@ -46,14 +46,14 @@ devPath =
   let
     declared = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVDev)
   in case declared of
-      Just p => if p == "" then devPathFallback else p
-      Nothing => devPathFallback
+      Just p => if p == "" then devPathFallback () else p
+      Nothing => devPathFallback ()
 
 -- | 内部：`vuna` 同目录的 `vuna-dev`。
 devPathFallback : () ->{TestEnv} String
 devPathFallback =
   let
-    vuna = vunaPath
+    vuna = vunaPath ()
   in "${dirName vuna}/vuna-dev"
 
 -- | 内部：路径的目录部分（无 `/` 时给 `.`）。
@@ -72,28 +72,28 @@ isEmptyList _ = False
 export runVuna : String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
 runVuna tag extra stdin args =
   let
-    exe = vunaPath
+    exe = vunaPath ()
   in runArgv tag extra stdin (exe :: args)
 
 -- | 在指定 cwd 跑 `vuna <args>`。
 export runVunaIn : String -> String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
 runVunaIn cwd tag extra stdin args =
   let
-    exe = vunaPath
+    exe = vunaPath ()
   in runArgvIn cwd tag extra stdin (exe :: args)
 
 -- | 跑 `vuna-dev <args>`（stdout + stderr 合并）。
 export runDev : String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
 runDev tag extra stdin args =
   let
-    exe = devPath
+    exe = devPath ()
   in runArgv tag extra stdin (exe :: args)
 
 -- | 在指定 cwd 跑 `vuna-dev <args>`。
 export runDevIn : String -> String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
 runDevIn cwd tag extra stdin args =
   let
-    exe = devPath
+    exe = devPath ()
   in runArgvIn cwd tag extra stdin (exe :: args)
 
 -- | 跑 `sh -c <command>`（cwd = 仓库根）。
@@ -104,7 +104,7 @@ sh tag extra stdin command = runArgv tag extra stdin ["sh", "-c", command]
 export repoRoot : () ->{TestEnv} String
 repoRoot =
   let
-    env = TEnv.askEnv
+    env = TEnv.askEnv ()
     v = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVSuiteRoot)
   in (fromMaybe env.envRepo v)
 
@@ -112,14 +112,14 @@ repoRoot =
 export runArgv : String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
 runArgv tag extra stdin argv =
   let
-    cwd = repoRoot
+    cwd = repoRoot ()
   in runArgvIn cwd tag extra stdin argv
 
 -- | 在指定 cwd 跑一条 argv。
 export runArgvIn : String -> String -> List (String, String) -> Maybe String -> List String ->{TestEnv} TObserve.Observation
 runArgvIn cwd tag extra stdin argv =
   let
-    env = TEnv.askEnv
+    env = TEnv.askEnv ()
     root = caseDir tag
     procOut = "${root}/proc"
     caseEnv =
@@ -161,7 +161,7 @@ requireEnv (name :: rest) =
 commandExists : String ->{TestEnv} Bool
 commandExists name =
   let
-    env = TEnv.askEnv
+    env = TEnv.askEnv ()
     out = "${env.envTmp}/cmd-probe"
     _ = TEnv.hostEnsureDir out
     res =

@@ -47,32 +47,16 @@ record DAlts where
 -- 绑定链构造
 -- ---------------------------------------------------------------
 
-pureThunkAt : Int -> Term -> Term
-pureThunkAt extra body =
-  TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty (shift 0 (extra + 1) body)
-
--- | `extra` 是当前构造点相对原始 Core 上下文新增的 binder 数；`actions` 与 `resultTerm`
--- 都在原始 Core 上下文里。返回在该上下文（`base + extra`）里的动作 thunk。
+-- | 顺序 `let` 链：动作项按原上下文求值并绑定到 fresh 名称，结果项在 binder 深处引用。
 wrapChain : Int -> List (Term, String) -> Term -> Bool -> Term
-wrapChain extra actions resultTerm resultAction =
+wrapChain extra actions resultTerm _resultAction =
   case actions of
-    [] =>
-      if resultAction then
-        shift 0 extra resultTerm
-      else
-        pureThunkAt extra resultTerm
+    [] => shift 0 extra resultTerm
     (e, binder) :: rest =>
       let
-        restTerm = wrapChain (extra + 2) rest resultTerm resultAction
-        rhs = TLam binder RigOmega (lamSlotEmpty LamContinuation) spanEmpty restTerm
-        uVar = TVar "__effU" 0 spanEmpty
-        eShift = shift 0 (extra + 1) e
-      in TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty
-           (TApp (TApp rhs (TApp eShift uVar Rig1 spanEmpty) Rig1 spanEmpty) uVar Rig1 spanEmpty)
-
--- ---------------------------------------------------------------
--- 洞动作值展开：处理动作表达式内部残留的动作洞
--- ---------------------------------------------------------------
+        body = wrapChain (extra + 1) rest resultTerm False
+        rhs = shift 0 extra e
+      in TApp (TLam binder RigOmega (lamSlotEmpty LamLetBeta) spanEmpty body) rhs Rig1 spanEmpty
 
 -- ---------------------------------------------------------------
 -- Core 项遍历
@@ -82,12 +66,6 @@ isLetBetaSlot : LamSlot -> Bool
 isLetBetaSlot slot =
   case lamOriginOf slot of
     LamLetBeta => True
-    _ => False
-
-isThunkSlot : LamSlot -> Bool
-isThunkSlot slot =
-  case lamOriginOf slot of
-    LamThunk => True
     _ => False
 
 lowerTermsFuel : Int -> List Term -> Int -> DList
@@ -139,18 +117,6 @@ zipRigs [] _ = []
 zipRigs _ [] = []
 zipRigs (p :: ps) (t :: ts) = (t, secondOf p) :: zipRigs ps ts
 
-lowerActionValue : Int -> Int -> Term -> DStep
-lowerActionValue fuel next action =
-  let
-    s = lowerCoreFuel fuel next action
-  in if s.dsAction then
-       let
-         uVar = TVar "__effU" 0 spanEmpty
-         inner = TApp (TApp (shift 0 1 s.dsTerm) uVar Rig1 spanEmpty) uVar Rig1 spanEmpty
-         term = TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty inner
-       in DStep term False s.dsNext
-     else DStep s.dsTerm False s.dsNext
-
 lowerApp : Int -> Int -> Term -> Term -> Rig -> Span -> DStep
 lowerApp fuel next fn arg rig sp =
   case fn of
@@ -159,34 +125,7 @@ lowerApp fuel next fn arg rig sp =
         let
           rs = lowerCoreFuel (fuel - 1) next arg
           bs = lowerCoreFuel (fuel - 1) rs.dsNext body
-          next2 = bs.dsNext
-        in if not rs.dsAction && not bs.dsAction then
-             DStep (TApp (TLam name fr slot fsp bs.dsTerm) rs.dsTerm rig sp) False next2
-           else
-             let
-               restThunk =
-                 if bs.dsAction then
-                   bs.dsTerm
-                 else
-                   TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty (shift 0 1 bs.dsTerm)
-             in if rs.dsAction then
-                  let
-                    rhs = TLam name fr (lamSlotEmpty LamContinuation) fsp restThunk
-                    uVar = TVar "__effU" 0 spanEmpty
-                    bodyTerm =
-                      TApp
-                        (TApp (shift 0 1 rhs) (TApp (shift 0 1 rs.dsTerm) uVar Rig1 sp) Rig1 sp)
-                        uVar Rig1 sp
-                  in DStep (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty bodyTerm) True next2
-                else
-                  let
-                    uVar = TVar "__effU" 0 spanEmpty
-                    fnLambda = TLam name fr (lamSlotEmpty LamValue) fsp (shift 1 1 restThunk)
-                    appTerm =
-                      TApp
-                        (TApp fnLambda (shift 0 1 rs.dsTerm) rig sp)
-                        uVar Rig1 sp
-                  in DStep (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty appTerm) True next2
+        in DStep (TApp (TLam name fr slot fsp bs.dsTerm) rs.dsTerm rig sp) (rs.dsAction || bs.dsAction) bs.dsNext
       else
         lowerNodeWithTerms (fuel - 1) [fn, arg] next (\xs =>
           case xs of
@@ -204,76 +143,18 @@ lowerIf fuel next c t e =
     cs = lowerCoreFuel (fuel - 1) next c
     ts = lowerCoreFuel (fuel - 1) cs.dsNext t
     es = lowerCoreFuel (fuel - 1) ts.dsNext e
-    next1 = es.dsNext
-    branchAct = ts.dsAction || es.dsAction
-    buildWithCond condTerm =
-      if branchAct then
-        let
-          uVar = TVar "__effU" 0 spanEmpty
-          tBody =
-            if ts.dsAction then
-              TApp (shift 0 1 ts.dsTerm) uVar Rig1 spanEmpty
-            else
-              shift 0 1 ts.dsTerm
-          eBody =
-            if es.dsAction then
-              TApp (shift 0 1 es.dsTerm) uVar Rig1 spanEmpty
-            else
-              shift 0 1 es.dsTerm
-          thunkBody = TIf (shift 0 1 condTerm) tBody eBody
-        in DStep (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty thunkBody) True next1
-      else
-        DStep (TIf condTerm ts.dsTerm es.dsTerm) False next1
-  in if cs.dsAction then
-       let
-         binder = freshVarName next1
-         res = buildWithCond (TGlobal binder)
-         wrapped = wrapChain 0 [(cs.dsTerm, binder)] res.dsTerm res.dsAction
-       in DStep wrapped True (next1 + 1)
-     else
-       buildWithCond cs.dsTerm
+    act = cs.dsAction || ts.dsAction || es.dsAction
+  in DStep (TIf cs.dsTerm ts.dsTerm es.dsTerm) act es.dsNext
 
 altToCaseAltPure : DAlt -> CaseAlt
 altToCaseAltPure a = CaseAlt a.daName a.daBinders a.daTerm
-
-altToCaseAltExec : DAlt -> CaseAlt
-altToCaseAltExec a =
-  let
-    n = length (a.daBinders)
-    bodyTerm =
-      if a.daAction then
-        TApp (shift n 1 a.daTerm) (TVar "__effU" n spanEmpty) Rig1 spanEmpty
-      else
-        shift n 1 a.daTerm
-  in CaseAlt a.daName a.daBinders bodyTerm
 
 lowerCase : Int -> Int -> Term -> List CaseAlt -> DStep
 lowerCase fuel next scrut alts =
   let
     ss = lowerCoreFuel (fuel - 1) next scrut
     als = lowerAltsFuel (fuel - 1) alts ss.dsNext
-    next1 = als.dalNext
-    anyAct =
-      case als.dalAlts of
-        [] => False
-        a :: rest => a.daAction || altAnyAction rest
-    buildWithScrut scrutTerm =
-      if anyAct then
-        let
-          uVar = TVar "__effU" 0 spanEmpty
-          altsOut = map altToCaseAltExec als.dalAlts
-          thunkBody = TCase (shift 0 1 scrutTerm) altsOut
-        in DStep (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty thunkBody) True next1
-      else
-        DStep (TCase scrutTerm (map altToCaseAltPure als.dalAlts)) False next1
-  in if ss.dsAction then
-       let
-         binder = freshVarName next1
-         res = buildWithScrut (TGlobal binder)
-         wrapped = wrapChain 0 [(ss.dsTerm, binder)] res.dsTerm res.dsAction
-       in DStep wrapped True (next1 + 1)
-     else
-       buildWithScrut ss.dsTerm
+  in DStep (TCase ss.dsTerm (map altToCaseAltPure als.dalAlts)) (ss.dsAction || altAnyAction als.dalAlts) als.dalNext
 
 altAnyAction : List DAlt -> Bool
 altAnyAction [] = False
@@ -365,23 +246,14 @@ lowerCoreFuel fuel next term =
       TGlobal _ => DStep term False next
       TPi _ _ _ _ _ _ => DStep term False next
       TLam name rig slot sp body =>
-        if isThunkSlot slot then
-          let
-            s = lowerCoreFuel (fuel - 1) next body
-          in if s.dsAction then
-               DStep
-                 (TLam name rig slot sp (TApp s.dsTerm (TVar name 0 spanEmpty) Rig1 spanEmpty))
-                 False
-                 s.dsNext
-             else
-               DStep (TLam name rig slot sp s.dsTerm) False s.dsNext
-        else
-          DStep term False next
+        let
+          s = lowerCoreFuel (fuel - 1) next body
+        in DStep (TLam name rig slot sp s.dsTerm) False s.dsNext
       TApp (TGlobal g) action rig sp =>
         if g == directHoleTag then
           let
-            av = lowerActionValue (fuel - 1) next action
-          in DStep av.dsTerm True av.dsNext
+            s = lowerCoreFuel (fuel - 1) next action
+          in DStep s.dsTerm True s.dsNext
         else
           lowerApp (fuel - 1) next (TGlobal g) action rig sp
       TApp fn arg rig sp => lowerApp (fuel - 1) next fn arg rig sp
@@ -500,9 +372,4 @@ lowerDirectBody term =
   let
     fuel = 64 + 16 * termSize term
     s = lowerCoreFuel fuel 0 term
-    lowered =
-      if s.dsAction then
-        s.dsTerm
-      else
-        pureThunkAt 0 s.dsTerm
-  in resolveVars (fuel + 64) [] lowered
+  in resolveVars (fuel + 64) [] s.dsTerm

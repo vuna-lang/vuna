@@ -38,7 +38,7 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
     interpOnly = wantInterpA && not wantCompileA
     wantCheckA = wantCheck && not interpOnly
   in let
-    start = TEnv.hostClockNow
+    start = TEnv.hostClockNow ()
     expectedRaw = Action.readText expected
     expectedText = Action.trimNewlines expectedRaw
     interpR =
@@ -73,7 +73,7 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
         Action.runMerged env "${caseName}-run" env.envCwd timeout ["${buildDir}/prog"]
       else
         failedProc
-    end = TEnv.hostClockNow
+    end = TEnv.hostClockNow ()
     runText = Action.trimNewlines (Action.combinedOut runR)
     stages =
       goldenStages
@@ -105,11 +105,11 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
 export crossBody : VEnv.Env -> Int -> String -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 crossBody env timeout caseName source expected =
   let
-    start = TEnv.hostClockNow
+    start = TEnv.hostClockNow ()
     dir = prepareCrossPackage env caseName source
     stages = runBuilt env timeout caseName dir expected
     _ = Action.removeTree dir
-    end = TEnv.hostClockNow
+    end = TEnv.hostClockNow ()
   in Judge.recordAll
       (append [Judge.withinBudgetExpectation timeout start end "built golden case"] (TObserve.stagesExpectations stages))
 

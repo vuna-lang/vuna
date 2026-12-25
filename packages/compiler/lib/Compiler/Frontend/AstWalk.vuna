@@ -32,7 +32,10 @@ exprChildrenOnto (EStr _ _) tail = tail
 exprChildrenOnto (EFloat _ _) tail = tail
 exprChildrenOnto (ELam _ body _) tail = body :: tail
 exprChildrenOnto (EApp fn args _) tail = fn :: append args tail
-exprChildrenOnto (EPi _ _ _ dom cod _) tail = dom :: cod :: tail
+exprChildrenOnto (EArrow _ _ _ row dom cod _) tail =
+  dom :: (case row of
+            Nothing => cod :: tail
+            Just r => r :: cod :: tail)
 exprChildrenOnto (ECtorFieldGroup fields cod _) tail = fieldsExprsOnto fields (cod :: tail)
 exprChildrenOnto (ELet binds body _ _) tail = bindingExprsOnto binds (body :: tail)
 exprChildrenOnto (ECase scrut alts _) tail = scrut :: altsExprsOnto alts tail
@@ -163,7 +166,7 @@ exprPatsOnto (EStr _ _) tail = tail
 exprPatsOnto (EFloat _ _) tail = tail
 exprPatsOnto (ELam _ _ _) tail = tail
 exprPatsOnto (EApp _ _ _) tail = tail
-exprPatsOnto (EPi _ _ _ _ _ _) tail = tail
+exprPatsOnto (EArrow _ _ _ _ _ _ _) tail = tail
 exprPatsOnto (ECtorFieldGroup _ _ _) tail = tail
 exprPatsOnto (ELet binds _ _ _) tail = bindingPatsOnto binds tail
 exprPatsOnto (ECase _ alts _) tail = altsPatsOnto alts tail
@@ -280,6 +283,10 @@ foldExprPatWork fuel f g acc work =
 -- ---------------------------------------------------------------
 -- 重写（子节点由 `f` / `g` 处理；重建保留所有 NodeRef）
 -- ---------------------------------------------------------------
+mapMaybeExpr : (Expr -> Check Expr) -> Maybe Expr -> Check (Maybe Expr)
+mapMaybeExpr _ Nothing = OkC Nothing
+mapMaybeExpr f (Just e) = Compiler.Common.Check.bind (f e) (\e2 => OkC (Just e2))
+
 export mapExpr : (Expr -> Check Expr) -> Expr -> Check Expr
 mapExpr f (e@(EVar _ _)) = OkC e
 mapExpr f (e@(EInt _ _)) = OkC e
@@ -290,10 +297,10 @@ mapExpr f (EApp fn args sp) =
   Compiler.Common.Check.bind
     (f fn)
     (\fn2 => Compiler.Common.Check.bind (mapExprList f args) (\args2 => OkC (EApp fn2 args2 sp)))
-mapExpr f (EPi name implicit qty dom cod sp) =
+mapExpr f (EArrow name implicit qty row dom cod sp) =
   Compiler.Common.Check.bind
     (f dom)
-    (\dom2 => Compiler.Common.Check.bind (f cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+    (\dom2 => Compiler.Common.Check.bind (mapMaybeExpr f row) (\row2 => Compiler.Common.Check.bind (f cod) (\cod2 => OkC (EArrow name implicit qty row2 dom2 cod2 sp))))
 mapExpr f (ECtorFieldGroup fields cod sp) =
   Compiler.Common.Check.bind
     (mapFieldExprs f fields)
@@ -614,10 +621,10 @@ mapScopedExpr f scope (EApp fn args sp) =
   Compiler.Common.Check.bind
     (f scope fn)
     (\fn2 => Compiler.Common.Check.bind (mapScopedExprList f scope args) (\args2 => OkC (EApp fn2 args2 sp)))
-mapScopedExpr f scope (EPi name implicit qty dom cod sp) =
+mapScopedExpr f scope (EArrow name implicit qty row dom cod sp) =
   Compiler.Common.Check.bind
     (f scope dom)
-    (\dom2 => Compiler.Common.Check.bind (f (name :: scope) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+    (\dom2 => Compiler.Common.Check.bind (mapMaybeExpr (f (name :: scope)) row) (\row2 => Compiler.Common.Check.bind (f (name :: scope) cod) (\cod2 => OkC (EArrow name implicit qty row2 dom2 cod2 sp))))
 mapScopedExpr f scope (ECtorFieldGroup fields cod sp) =
   mapScopedCtorFieldGroup f scope fields cod sp
 mapScopedExpr f scope (ECase scrut alts sp) =

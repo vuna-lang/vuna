@@ -113,9 +113,8 @@ irKeyBody (IrNatCase scrut fresh z s c) =
 irKeyBody (IrConcatMany parts) = "y" ++ irsKey parts
 lamRoleKey : IrLamRole -> String
 lamRoleKey IrLamBeta = "b"
-lamRoleKey IrLamDelay = "h"
-lamRoleKey IrLamContinuation = "c"
 lamRoleKey IrLamValue = "v"
+lamRoleKey IrLamParam = "p"
 
 -- 子键序列：`0` = 空，`1` = 非空；每个元素键自带长度前缀，拼接无歧义。
 irsKey : List Ir -> String
@@ -172,9 +171,7 @@ tyKey1 IrTyBoxed = "x"
 tyKey1 (IrTyArray a) = "a" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyRef a) = "r" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyData n args) = "d" ++ wrapKey n ++ tysKey args
-tyKey1 (IrTyFun d c) = "F" ++ wrapKey (tyKey1 d) ++ wrapKey (tyKey1 c)
-tyKey1 (IrTyEffFun row d c) = "E" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 d) ++ wrapKey (tyKey1 c)
-tyKey1 (IrTyEffArrow row a) = "A" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 a)
+tyKey1 (IrTyArrow row d c) = "A" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 d) ++ wrapKey (tyKey1 c)
 
 -- ---------------------------------------------------------------
 -- 已知的闭合函数值
@@ -315,8 +312,7 @@ defTblOf defs =
 -- 形参：函数类型 + 在体里被当 head 应用
 -- ---------------------------------------------------------------
 isFunTy : Maybe IrTy -> Bool
-isFunTy (Just (IrTyFun _ _)) = True
-isFunTy (Just (IrTyEffFun _ _ _)) = True
+isFunTy (Just (IrTyArrow _ _ _)) = True
 isFunTy _ = False
 
 -- ---------------------------------------------------------------

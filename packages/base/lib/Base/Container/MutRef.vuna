@@ -40,7 +40,7 @@ modify m f =
 
 -- | 引入一个存 `a` 的作用域：整体结束时标记关闭，最终值丢弃。
 export withMutRef : {a : Type} -> {b : Type} -> a -> (MutRef a ->{mut | r} b) ->{ | r} b
-withMutRef init body = @vuna@scope@mut (body (MutRef (@vuna@prim_mrefNew init)))
+withMutRef init body = @vuna@scope@mut (\_ => body (MutRef (@vuna@prim_mrefNew init))) ()
 
 -- | 纯端点：body 只剩标记行，执行完丢弃最终状态。
 export withMutRefPure : {a : Type} -> {b : Type} -> a -> (MutRef a ->{mut} b) -> b

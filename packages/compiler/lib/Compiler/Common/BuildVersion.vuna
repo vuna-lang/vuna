@@ -17,7 +17,7 @@ buildVersionFileName = "build-version"
 export buildVersionEff : () ->{fs, env} String
 buildVersionEff =
   let
-    home = vunaHomeEff
+    home = vunaHomeEff ()
     homeCandidates =
       case home of
         Just h => ["${h}/lib/vuna/${buildVersionFileName}"]

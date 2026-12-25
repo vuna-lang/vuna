@@ -215,12 +215,7 @@ typeKindAxiom name (d :: rest) =
 
 -- | 类型表达式（Pi 链）的最终 codomain 是否是 `Type`。
 kindEndsInType : Expr -> Bool
-kindEndsInType (EPi _ _ _ _ cod _) = kindEndsInType cod
-kindEndsInType (EApp (EVar "->" _) [_, cod] _) =
-  case cod of
-    EApp (EVar marker _) [_row, body] _ =>
-      if marker == reservedText RsArrowRow then kindEndsInType body else kindEndsInType cod
-    _ => kindEndsInType cod
+kindEndsInType (EArrow _ _ _ _ _ cod _) = kindEndsInType cod
 kindEndsInType (EVar "Type" _) = True
 kindEndsInType _ = False
 
@@ -1400,7 +1395,7 @@ Vuna__sigOf (Vuna__MkSig f) = f
 Vuna__performEffect : {r : Row} -> {i : Type} -> (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> (o : Vuna__sigOf sig i) ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} i
 Vuna__performEffect key keyId sig o = prim_effectPerformId key keyId o
 
-Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) ->{ | r} b
+Vuna__handleEffect : (key : String) -> (keyId : Int) -> (0 sig : Vuna__EffSig) -> {r : Row} -> {a : Type} -> {b : Type} -> ( () ->{ | @vuna@row@label (Vuna__sigOf sig) :: r} a ) -> (a ->{ | r} b) -> ((i : Type) -> (o : Vuna__sigOf sig i) -> (i ->{ | r} b) ->{ | r} b) -> (() ->{ | r} b)
 Vuna__handleEffect key keyId sig comp ret opH = prim_effectHandleIdAction key keyId ret opH comp
 
 """
@@ -1416,12 +1411,12 @@ hiddenConsoleSource ops =
     c1 = ctlHead op1 ["s"] a1 ++ "\n      let\n        r = Vuna__rtIoEprint s\n      in c r"
   in """
 Vuna__rtIoPrint : String ->{io} Int
-Vuna__rtIoPrint s = @vuna@io@print s ()
+Vuna__rtIoPrint s = @vuna@io@print s
 
 Vuna__rtIoEprint : String ->{io} Int
-Vuna__rtIoEprint s = @vuna@prim_eff_eprint s ()
+Vuna__rtIoEprint s = @vuna@prim_eff_eprint s
 
-Vuna__consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console | r} a ) ->{io | r} a
+Vuna__consoleDefault : {a : Type} -> {r : Row} -> ( () ->{console, io | r} a ) -> (() ->{io | r} a)
 Vuna__consoleDefault comp =
   handle comp {
     """ ++ c0 ++ "\n    " ++ c1 ++ """
@@ -1435,16 +1430,16 @@ hiddenClockSource ops =
     op1 = opNameAt ops 1 "sleepMicros"
     a0 = opArityAt ops 0 0
     a1 = opArityAt ops 1 1
-    c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoTimeUs\n      in c v"
+    c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoTimeUs ()\n      in c v"
     c1 = ctlHead op1 ["us"] a1 ++ "\n      let\n        v = Vuna__rtIoSleep us\n      in c v"
   in """
 Vuna__rtIoTimeUs : () ->{io} Int
-Vuna__rtIoTimeUs = @vuna@io@timeUs ()
+Vuna__rtIoTimeUs = @vuna@io@timeUs
 
 Vuna__rtIoSleep : Int ->{io} Int
-Vuna__rtIoSleep us = @vuna@io@sleep us ()
+Vuna__rtIoSleep us = @vuna@io@sleep us
 
-Vuna__clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock | r} a ) ->{io | r} a
+Vuna__clockDefault : {a : Type} -> {r : Row} -> ( () ->{clock, io | r} a ) -> (() ->{io | r} a)
 Vuna__clockDefault comp =
   handle comp {
     """ ++ c0 ++ "\n    " ++ c1 ++ """
@@ -1463,23 +1458,23 @@ hiddenEnvSource ops =
     a2 = opArityAt ops 2 0
     a3 = opArityAt ops 3 1
     c0 = ctlHead op0 ["k2"] a0 ++ "\n      let\n        v = Vuna__rtIoGetenv k2\n      in c v"
-    c1 = ctlHead op1 [] a1 ++ "\n      let\n        v = Vuna__rtIoGetcwd\n      in c v"
-    c2 = ctlHead op2 [] a2 ++ "\n      let\n        v = Vuna__rtIoExecPath\n      in c v"
+    c1 = ctlHead op1 [] a1 ++ "\n      let\n        v = Vuna__rtIoGetcwd ()\n      in c v"
+    c2 = ctlHead op2 [] a2 ++ "\n      let\n        v = Vuna__rtIoExecPath ()\n      in c v"
     c3 = ctlHead op3 ["p"] a3 ++ "\n      let\n        v = Vuna__rtIoRealPath p\n      in c v"
   in """
 Vuna__rtIoGetenv : String ->{io} String
-Vuna__rtIoGetenv k = @vuna@io@getenv k ()
+Vuna__rtIoGetenv k = @vuna@io@getenv k
 
 Vuna__rtIoGetcwd : () ->{io} String
-Vuna__rtIoGetcwd = @vuna@io@getcwd ()
+Vuna__rtIoGetcwd = @vuna@io@getcwd
 
 Vuna__rtIoExecPath : () ->{io} String
-Vuna__rtIoExecPath = @vuna@io@execPath ()
+Vuna__rtIoExecPath = @vuna@io@execPath
 
 Vuna__rtIoRealPath : String ->{io} String
-Vuna__rtIoRealPath p = @vuna@io@realPath p ()
+Vuna__rtIoRealPath p = @vuna@io@realPath p
 
-Vuna__envDefault : {a : Type} -> {r : Row} -> ( () ->{env | r} a ) ->{io | r} a
+Vuna__envDefault : {a : Type} -> {r : Row} -> ( () ->{env, io | r} a ) -> (() ->{io | r} a)
 Vuna__envDefault comp =
   handle comp {
     """ ++ c0 ++ "\n    " ++ c1 ++ "\n    " ++ c2 ++ "\n    " ++ c3 ++ """
@@ -1493,16 +1488,16 @@ hiddenStdinSource ops =
     op1 = opNameAt ops 1 "readBytes"
     a0 = opArityAt ops 0 0
     a1 = opArityAt ops 1 1
-    c0 = ctlHead op0 [] a0 ++ "\n      let\n        r = Vuna__rtIoReadLine\n      in c (stdinReadResult r)"
+    c0 = ctlHead op0 [] a0 ++ "\n      let\n        r = Vuna__rtIoReadLine ()\n      in c (stdinReadResult r)"
     c1 = ctlHead op1 ["k2"] a1 ++ "\n      let\n        r = Vuna__rtIoReadBytes (natToInt k2)\n      in c (stdinReadResult r)"
   in """
 Vuna__rtIoReadLine : () ->{io} IoRead
-Vuna__rtIoReadLine = @vuna@io@readLine ()
+Vuna__rtIoReadLine = @vuna@io@readLine
 
 Vuna__rtIoReadBytes : Int ->{io} IoRead
-Vuna__rtIoReadBytes k = @vuna@io@readBytes k ()
+Vuna__rtIoReadBytes k = @vuna@io@readBytes k
 
-Vuna__stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin | r} a ) ->{io | r} a
+Vuna__stdinDefault : {a : Type} -> {r : Row} -> ( () ->{stdin, io | r} a ) -> (() ->{io | r} a)
 Vuna__stdinDefault comp =
   handle comp {
     """ ++ c0 ++ "\n    " ++ c1 ++ """
@@ -1514,12 +1509,12 @@ hiddenTtySource ops =
   let
     op0 = opNameAt ops 0 "isTty"
     a0 = opArityAt ops 0 0
-    c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoIsTty\n      in c v"
+    c0 = ctlHead op0 [] a0 ++ "\n      let\n        v = Vuna__rtIoIsTty ()\n      in c v"
   in """
 Vuna__rtIoIsTty : () ->{io} Bool
-Vuna__rtIoIsTty = @vuna@io@isTty ()
+Vuna__rtIoIsTty = @vuna@io@isTty
 
-Vuna__ttyDefault : {a : Type} -> {r : Row} -> ( () ->{tty | r} a ) ->{io | r} a
+Vuna__ttyDefault : {a : Type} -> {r : Row} -> ( () ->{tty, io | r} a ) -> (() ->{io | r} a)
 Vuna__ttyDefault comp =
   handle comp {
     """ ++ c0 ++ """
@@ -1630,52 +1625,52 @@ Vuna__mapNatMaybe Nothing = Nothing
 Vuna__mapNatMaybe (Just n) = Just (natFromInt n)
 
 Vuna__rtIoReadFile : String ->{io} (IoResult String)
-Vuna__rtIoReadFile p = @vuna@io@readFile p ()
+Vuna__rtIoReadFile p = @vuna@io@readFile p
 
 Vuna__rtIoReadFileRange : String -> Int -> Int ->{io} (IoResult String)
-Vuna__rtIoReadFileRange p offset length = @vuna@io@readFileRange p offset length ()
+Vuna__rtIoReadFileRange p offset length = @vuna@io@readFileRange p offset length
 
 Vuna__rtIoWriteFile : String -> String ->{io} (IoResult Int)
-Vuna__rtIoWriteFile p s = @vuna@io@writeFile p s ()
+Vuna__rtIoWriteFile p s = @vuna@io@writeFile p s
 
 Vuna__rtIoWriteFileAtomic : String -> String ->{io} (IoResult Int)
-Vuna__rtIoWriteFileAtomic p s = @vuna@io@writeFileAtomic p s ()
+Vuna__rtIoWriteFileAtomic p s = @vuna@io@writeFileAtomic p s
 
 Vuna__rtIoReadDir : String ->{io} (IoResult (List String))
-Vuna__rtIoReadDir p = @vuna@io@readDir p ()
+Vuna__rtIoReadDir p = @vuna@io@readDir p
 
 Vuna__rtIoIsDirectory : String ->{io} (IoResult Bool)
-Vuna__rtIoIsDirectory p = @vuna@io@isDirectory p ()
+Vuna__rtIoIsDirectory p = @vuna@io@isDirectory p
 
 Vuna__rtIoMakeDir : String ->{io} (IoResult Int)
-Vuna__rtIoMakeDir p = @vuna@io@makeDir p ()
+Vuna__rtIoMakeDir p = @vuna@io@makeDir p
 
 Vuna__rtIoRemoveFile : String ->{io} (IoResult Int)
-Vuna__rtIoRemoveFile p = @vuna@io@removeFile p ()
+Vuna__rtIoRemoveFile p = @vuna@io@removeFile p
 
 Vuna__rtIoFileExists : String ->{io} Bool
-Vuna__rtIoFileExists p = @vuna@io@fileExists p ()
+Vuna__rtIoFileExists p = @vuna@io@fileExists p
 
 Vuna__rtIoFileMtime : String ->{io} (IoResult Int)
-Vuna__rtIoFileMtime p = @vuna@io@fileMtime p ()
+Vuna__rtIoFileMtime p = @vuna@io@fileMtime p
 
 Vuna__rtIoFileSize : String ->{io} (IoResult Int)
-Vuna__rtIoFileSize p = @vuna@io@fileSize p ()
+Vuna__rtIoFileSize p = @vuna@io@fileSize p
 
 Vuna__rtIoRemoveTree : String ->{io} (IoResult Int)
-Vuna__rtIoRemoveTree p = @vuna@io@removeTree p ()
+Vuna__rtIoRemoveTree p = @vuna@io@removeTree p
 
 Vuna__rtIoRename : String -> String ->{io} (IoResult Int)
-Vuna__rtIoRename src dst = @vuna@io@rename src dst ()
+Vuna__rtIoRename src dst = @vuna@io@rename src dst
 
 Vuna__rtIoSymlink : String -> String ->{io} (IoResult Int)
-Vuna__rtIoSymlink target link = @vuna@io@symlink target link ()
+Vuna__rtIoSymlink target link = @vuna@io@symlink target link
 
 Vuna__rtIoMakeDirExclusive : String ->{io} (IoResult Int)
-Vuna__rtIoMakeDirExclusive p = @vuna@io@makeDirExclusive p ()
+Vuna__rtIoMakeDirExclusive p = @vuna@io@makeDirExclusive p
 
 Vuna__rtIoExit : Int ->{io} Int
-Vuna__rtIoExit c = @vuna@prim_eff_exit c ()
+Vuna__rtIoExit c = @vuna@prim_eff_exit c
 
 Vuna__fsFatal : Vuna__FsError ->{io} a
 Vuna__fsFatal e =
@@ -1684,7 +1679,7 @@ Vuna__fsFatal e =
     _ = Vuna__rtIoExit 1
   in prim_fail "unreachable: fs error handler"
 
-Vuna__fsDefault : {a : Type} -> {r : Row} -> ( () ->{fs | r} a ) ->{io | r} a
+Vuna__fsDefault : {a : Type} -> {r : Row} -> ( () ->{fs, io | r} a ) -> (() ->{io | r} a)
 Vuna__fsDefault comp =
   handle comp {
     """ ++ c0 ++ "\n    " ++ c1 ++ "\n    " ++ c2 ++ "\n    " ++ c3 ++ "\n    " ++ c4 ++ "\n    " ++ c5 ++ "\n    " ++ c6 ++ "\n    " ++ c7 ++ "\n    " ++ c8 ++ "\n    " ++ c9 ++ "\n    " ++ c10 ++ "\n    " ++ c11 ++ "\n    " ++ c12 ++ "\n    " ++ c13 ++ "\n    " ++ c14 ++ """
@@ -1705,7 +1700,7 @@ hiddenProcessSource ops =
     op8 = opNameAt ops 8 "childRead"
     op9 = opNameAt ops 9 "childClose"
     op10 = opNameAt ops 10 "childResize"
-    c0 = ctlHead op0 [] (opArityAt ops 0 0) ++ "\n      let\n        v = Vuna__rtIoGetArgs\n      in c v"
+    c0 = ctlHead op0 [] (opArityAt ops 0 0) ++ "\n      let\n        v = Vuna__rtIoGetArgs ()\n      in c v"
     c1 = ctlHead op1 ["code"] (opArityAt ops 1 1) ++ "\n      let\n        v = Vuna__rtIoExitProcess code\n      in c v"
     c2 = ctlHead op2 ["dir", "args"] (opArityAt ops 2 2) ++ "\n      let\n        r = Vuna__rtIoRunIn dir args\n      in case processIoStep \"runIn \${dir}\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
     c3 = ctlHead op3 ["args"] (opArityAt ops 3 1) ++ "\n      let\n        r = Vuna__rtIoSpawn args\n      in case processIoStep \"spawn\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
@@ -1718,43 +1713,43 @@ hiddenProcessSource ops =
     c10 = ctlHead op10 ["h", "cols", "rows"] (opArityAt ops 10 3) ++ "\n      let\n        r = Vuna__rtIoChildResize h cols rows\n      in case processIoStep \"resize\" r of\n          ProcessIoStepOk v => c v\n          ProcessIoStepFail e => Vuna__processFatal e"
   in """
 Vuna__rtIoGetArgs : () ->{io} (List String)
-Vuna__rtIoGetArgs = @vuna@io@getArgs ()
+Vuna__rtIoGetArgs = @vuna@io@getArgs
 
 Vuna__rtIoExitProcess : Int ->{io} Int
-Vuna__rtIoExitProcess c = @vuna@prim_eff_exit_process c ()
+Vuna__rtIoExitProcess c = @vuna@prim_eff_exit_process c
 
 Vuna__rtIoRunIn : String -> List String ->{io} (IoResult Int)
-Vuna__rtIoRunIn dir args = @vuna@io@runIn dir args ()
+Vuna__rtIoRunIn dir args = @vuna@io@runIn dir args
 
 Vuna__rtIoSpawn : List String ->{io} (IoResult Int)
-Vuna__rtIoSpawn args = @vuna@io@spawn args ()
+Vuna__rtIoSpawn args = @vuna@io@spawn args
 
 Vuna__rtIoWait : Int ->{io} (IoResult Int)
-Vuna__rtIoWait h = @vuna@io@wait h ()
+Vuna__rtIoWait h = @vuna@io@wait h
 
 Vuna__rtIoSpawnPiped : List String ->{io} (IoResult Int)
-Vuna__rtIoSpawnPiped args = @vuna@io@spawnPiped args ()
+Vuna__rtIoSpawnPiped args = @vuna@io@spawnPiped args
 
 Vuna__rtIoSpawnPty : Int -> Int -> List String ->{io} (IoResult Int)
-Vuna__rtIoSpawnPty cols rows args = @vuna@io@spawnPty cols rows args ()
+Vuna__rtIoSpawnPty cols rows args = @vuna@io@spawnPty cols rows args
 
 Vuna__rtIoChildWrite : Int -> String ->{io} (IoResult Int)
-Vuna__rtIoChildWrite h s = @vuna@io@childWrite h s ()
+Vuna__rtIoChildWrite h s = @vuna@io@childWrite h s
 
 Vuna__rtIoChildRead : Int -> Int -> Int ->{io} (IoResult IoRead)
-Vuna__rtIoChildRead h n t = @vuna@io@childRead h n t ()
+Vuna__rtIoChildRead h n t = @vuna@io@childRead h n t
 
 Vuna__rtIoChildClose : Int ->{io} (IoResult Int)
-Vuna__rtIoChildClose h = @vuna@io@childClose h ()
+Vuna__rtIoChildClose h = @vuna@io@childClose h
 
 Vuna__rtIoChildResize : Int -> Int -> Int ->{io} (IoResult Int)
-Vuna__rtIoChildResize h cols rows = @vuna@io@childResize h cols rows ()
+Vuna__rtIoChildResize h cols rows = @vuna@io@childResize h cols rows
 
 Vuna__rtIoEprint : String ->{io} Int
-Vuna__rtIoEprint s = @vuna@prim_eff_eprint s ()
+Vuna__rtIoEprint s = @vuna@prim_eff_eprint s
 
 Vuna__rtIoExit : Int ->{io} Int
-Vuna__rtIoExit c = @vuna@prim_eff_exit c ()
+Vuna__rtIoExit c = @vuna@prim_eff_exit c
 
 Vuna__processFatal : ProcessError ->{io} a
 Vuna__processFatal e =
@@ -1763,7 +1758,7 @@ Vuna__processFatal e =
     _ = Vuna__rtIoExit 1
   in prim_fail "unreachable: process error handler"
 
-Vuna__processDefault : {a : Type} -> {r : Row} -> ( () ->{process | r} a ) ->{io | r} a
+Vuna__processDefault : {a : Type} -> {r : Row} -> ( () ->{process, io | r} a ) -> (() ->{io | r} a)
 Vuna__processDefault comp =
   handle comp {
     """ ++ c0 ++ "\n    " ++ c1 ++ "\n    " ++ c2 ++ "\n    " ++ c3 ++ "\n    " ++ c4 ++ "\n    " ++ c5 ++ "\n    " ++ c6 ++ "\n    " ++ c7 ++ "\n    " ++ c8 ++ "\n    " ++ c9 ++ "\n    " ++ c10 ++ """
@@ -2321,7 +2316,7 @@ exprRefStepWith _ acc (EStr _ _) = acc
 exprRefStepWith _ acc (EFloat _ _) = acc
 exprRefStepWith _ acc (ELam _ _ _) = acc
 exprRefStepWith _ acc (EApp _ _ _) = acc
-exprRefStepWith _ acc (EPi _ _ _ _ _ _) = acc
+exprRefStepWith _ acc (EArrow _ _ _ _ _ _ _) = acc
 exprRefStepWith _ acc (ECtorFieldGroup _ _ _) = acc
 exprRefStepWith _ acc (ELet _ _ _ _) = acc
 exprRefStepWith _ acc (ECase _ _ _) = acc

@@ -19,7 +19,7 @@ import Apps.Test.App.Pipeline.Judge as Judge
 export errorBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 errorBody env timeout caseName source diagPath wantInterp wantCheck wantCompile =
   let
-    start = TEnv.hostClockNow
+    start = TEnv.hostClockNow ()
     expectedR = Diag.expectKeysOf env diagPath
     hasManifest = Action.pathExists "${Apps.Tool.Cli.Args.parentOf diagPath}/vuna.toml"
     packageMode = hasManifest || expectPkgCode expectedR
@@ -41,7 +41,7 @@ errorBody env timeout caseName source diagPath wantInterp wantCheck wantCompile 
         Action.pathExists (Action.uniqueOutDir env caseName)
       else
         False
-    end = TEnv.hostClockNow
+    end = TEnv.hostClockNow ()
     errExpected = Diag.expectHasErrorOf expectedR
     stages =
       if errExpected then

@@ -632,7 +632,7 @@ addFreeLower acc (EStr _ _) = acc
 addFreeLower acc (EFloat _ _) = acc
 addFreeLower acc (ELam _ _ _) = acc
 addFreeLower acc (EApp _ _ _) = acc
-addFreeLower acc (EPi _ _ _ _ _ _) = acc
+addFreeLower acc (EArrow _ _ _ _ _ _ _) = acc
 addFreeLower acc (ECtorFieldGroup _ _ _) = acc
 addFreeLower acc (ELet _ _ _ _) = acc
 addFreeLower acc (ECase _ _ _) = acc
@@ -1846,13 +1846,14 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
                          OkC r => OkC (restore r)
                          ErrC _ => ErrC e
            else
-             -- 效应零参函数/动作：体按 direct style 在 row 里检查，结果直接是 thunk λ。
+             -- 效应零参函数：体按 direct style 在 row 里检查，再包普通 Unit 箭头 lambda。
              let
                actionBody =
                  Check.bind (obsCheck "vuna.elab.term" (\_ => checkDirectBody globals ctx0 (ecSetDirect (ecAddDirectRow ec row) True) body cod)) (
                      \r =>
                        case r of
-                         (inner, ec1) => OkC (inner, ecSetDirectRows (ecSetDirect ec1 keepDirect) keepRows)
+                         (inner, ec1) =>
+                           OkC (TLam "_" RigOmega (lamSlotEmpty LamValue) sp (shift 0 1 inner), ecSetDirectRows (ecSetDirect ec1 keepDirect) keepRows)
                    )
              in case actionBody of
                   OkC r => OkC (restore r)

@@ -19,7 +19,7 @@ defaultPackagesRelPath = "lib/vuna/default-packages.toml"
 export vunaHomeEff : () ->{fs, env} (Maybe String)
 vunaHomeEff =
   let
-    exe = execPath
+    exe = execPath ()
   in searchHome 4 (parentOfPath exe)
 
 -- | 内部：逐级向上查标记文件。

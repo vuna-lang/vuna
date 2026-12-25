@@ -164,8 +164,8 @@ freshTempRoot fuel candidate =
 makeTempRoot : String ->{fs, clock, Prelude.env, EffProcess.process} String
 makeTempRoot tag =
   let
-    base = TEnv.tempBaseEff
-    stamp = now
+    base = TEnv.tempBaseEff ()
+    stamp = now ()
   in freshTempRoot 1000 "${base}/vuna-suite-${strOfInt stamp}-${safeName tag}"
 
 -- ---------------------------------------------------------------
@@ -209,7 +209,7 @@ selfPid =
 writeRunMarker : String ->{fs} Int
 writeRunMarker root =
   let
-    pid = selfPid
+    pid = selfPid ()
   in case pid of
       Nothing => 0
       Just p =>
@@ -567,7 +567,7 @@ isSkipped r = TReport.isSkip (TReport.statusOf r)
 printCompiler : Env ->{fs, console, Prelude.env} Int
 printCompiler env =
   let
-    fp = compilerFingerprintEff
+    fp = compilerFingerprintEff ()
   in printLine "compiler: ${env.envCompiler} (fingerprint ${strOfInt fp})"
 
 not : Bool -> Bool
@@ -997,6 +997,7 @@ bindCase env0 c =
         TCase.Shared
         timeout
         c.caseCostHint
+    body : TCase.TestFn
     body =
       if env0.envRepeat > 1 then repeatBody env0 c else caseBody env0 c
   in TCase.Case c.caseName meta c.caseState body
@@ -1066,9 +1067,9 @@ runRepeated env c fuel i acc =
     (reverse acc)
   else
     let
-      start = TEnv.hostClockNow
+      start = TEnv.hostClockNow ()
       _ = caseBody { env | envTestSeed = env.envTestSeed + i * 7919 } c
-      end = TEnv.hostClockNow
+      end = TEnv.hostClockNow ()
     in runRepeated env c (fuel - 1) (i + 1) ((end - start) / 1000 :: acc)
 
 -- | `--explain`：每个 case 的输入、动作序列与断言来源；不执行。
@@ -1438,7 +1439,7 @@ runSuiteOnce sess opts suite =
         Just dir => if startsWith "/" dir then dir else "${root}/${dir}"
         Nothing => "${root}/.local/test-cache"
   in let
-    tmpBase = TEnv.tempBaseEff
+    tmpBase = TEnv.tempBaseEff ()
     swept = if opts.suiteListOnly || opts.suiteInventory then 0 else sweepStaleRuns tmpBase
     _ =
       if swept > 0 && not opts.suiteJSON && not opts.suiteInventory then
@@ -1452,20 +1453,20 @@ runSuiteOnce sess opts suite =
     baseHash = hashTree baseDir
     cacheExists = pathExistsDir cacheDir
     _ = if cacheExists then 0 else ensureDirPath cacheDir
-    vunaSelf = execPath
+    vunaSelf = execPath ()
     vuna = toolEnvOr TEVVuna "${Apps.Tool.Cli.Args.parentOf vunaSelf}/vuna"
     compiler = toolEnvOr TECompiler vuna
     vunaBootstrap = toolEnvOr TEVStage0 "vuna"
     -- 每个 case 的 build.sh 单线程：并行度由 worker 数（`--jobs`）提供。
     buildJobs = toolEnvOr TEVBuildJobs "1"
     -- 跨 run 的构建桶：`build/` 里的对象与内容哈希随 run 复用，公共闭包只编译一次。
-    buildFp = cacheTagFingerprintEff
+    buildFp = cacheTagFingerprintEff ()
     buildDir = "${cacheDir}/build/${strOfInt buildFp}-${strOfInt baseHash}"
     -- 每次 run 换一份新会话：单元本身是进程级的（`runSuite` 引入），内容按 run 重置。
     _ = MutRef.write sess (sessionNew "${tmp}/iface-session")
     discovered0 = discoverCases suite
     orphans = familyOrphans suite
-    inheritedEnv = cliInheritedEnv
+    inheritedEnv = cliInheritedEnv ()
   in let
       discovered = applyTimeoutOverride opts.suiteTimeout discovered0
       env = Env root root testRoot tmp vuna compiler vunaBootstrap baseDir buildJobs helper cacheDir baseHash opts.suiteBless opts.suiteBlessDiag buildDir sess inheritedEnv opts.suiteRepeat opts.suiteSeed opts.suiteExec opts.suiteVerifyCompile (suiteInterpCompile suite)

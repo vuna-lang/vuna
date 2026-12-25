@@ -23,16 +23,14 @@ applyAllIr f (a :: rest) = applyAllIr (IrApp (Just (IrTyOpaque, IrTyOpaque)) f a
 export backendBinderId : Int -> Int
 backendBinderId n = 0 - (200000000000000000 + n)
 
--- | 动作 thunk 的 Unit 形参 binder（`\_ => …`）。
-export thunkBinder : IrBinder
-thunkBinder = IrBinder (backendBinderId 1) (IrBUser "thunkArg") False (Just IrTyOpaque)
+-- | 普通 Unit 箭头 lambda 的 Unit 形参 binder（`\_ => …`）。
+export unitArrowBinder : IrBinder
+unitArrowBinder = IrBinder (backendBinderId 1) (IrBUser "unitArg") False (Just IrTyOpaque)
 
--- | 返回动作原语的显式实参 binder（`\a0 a1 … => …`）。
-export thunkArgBinders : Int -> List IrBinder
-thunkArgBinders n =
-  map
-    (\i => IrBinder (backendBinderId (100 + i)) (IrBUser ("thunkArg" ++ strFromInt i)) False (Just IrTyOpaque))
-    (range 0 n)
+-- | 带 canonical Unit 运行时类型标注的 Unit 形参 binder。
+export unitArrowBinderOf : String -> IrBinder
+unitArrowBinderOf unitFam =
+  IrBinder (backendBinderId 1) (IrBUser "unitArg") False (Just (IrTyData unitFam []))
 
 
 -- | 带运行时类型槽的左折叠应用（Lowering 在 `validateUnit` 之前使用）。
@@ -40,15 +38,6 @@ applyAllIrTyped : Ir -> List Ir -> Ir
 applyAllIrTyped f [] = f
 applyAllIrTyped f (a :: rest) =
   applyAllIrTyped (IrApp (Just (IrTyOpaque, IrTyOpaque)) f a) rest
-
--- | 返回动作的原语包装成 thunk λ `\_ => prim args`；arity > 0 时再包一层参数 lambda。
-export intrinsicThunkIr : IrRow -> Int -> Ir -> Ir
-intrinsicThunkIr row arity prim =
-  let
-    bs = thunkArgBinders arity
-    applied = applyAllIrTyped prim (map (\b => IrVar b) bs)
-    thunk = IrLam [thunkBinder] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) applied
-  in if arity <= 0 then thunk else IrLam bs (mkIrLamSpec IrLamValue (Just (IrTyEffArrow row IrTyOpaque))) thunk
 
 -- ---------------------------------------------------------------
 -- 位置标注剥离（后端入口）

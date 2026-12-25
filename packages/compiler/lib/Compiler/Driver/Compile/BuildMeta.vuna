@@ -124,7 +124,7 @@ buildIdForEff ctx =
         deps = depIdentitiesEff ctx
       in compilerIdOf own $ depIdentitiesHash deps
     else
-      compilerTagEff
+      compilerTagEff ()
 
 -- ---------------------------------------------------------------
 -- 依赖身份：源闭包 + manifest（没有独立的身份对象）
@@ -198,7 +198,7 @@ buildMetaText ctx entry linked opt debug =
   let
     sources = contextSources ctx entry
     deps = dependencyHashes ctx
-    compiler = cacheTagEff
+    compiler = cacheTagEff ()
   in let
       manifestHash = textHash (manifestSemanticText ctx.contextPackage)
       entryName = baseName entry

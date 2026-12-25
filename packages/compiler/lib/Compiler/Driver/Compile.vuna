@@ -391,9 +391,9 @@ scanClosureModsEff : PackageContext -> List ClosurePkg ->{fs, clock, env, EffPro
 scanClosureModsEff ctx pkgs =
   let
     _ = obsMarkEff "vuna.iface.compute"
-    ta = now
+    ta = now ()
     mods0 = closureModsEff ctx pkgs
-    tb = now
+    tb = now ()
     _ = obsMarkEff "vuna.iface.compute"
   in (mods0, tb - ta)
 
@@ -538,7 +538,7 @@ checkAdhocEntryEff ctx entry =
     dtCheck ctx entry
   else
     let
-      full = elabFullRequested
+      full = elabFullRequested ()
     in if full then
         dtCheck ctx entry
       else
@@ -631,7 +631,7 @@ probeNeededGo memo ctx (m :: rest) acc =
 writeAdhocDepIfacesEff : MutRef UnitMemo -> PackageContext -> List ClosureMod -> List ClosureMod -> CheckedPackage ->{fs, clock, env, EffProcess.process, mut} Unit
 writeAdhocDepIfacesEff memo ctx mods neededDeps checked =
   let
-    enabled = ifaceWriteEnabled
+    enabled = ifaceWriteEnabled ()
   in if enabled then writeAdhocPkgs memo ctx checked mods (distinctPkgs neededDeps []) else ()
 
 -- | 逐个依赖包写回接口（`writeAdhocDepIfacesEff` 的包循环）。
@@ -839,7 +839,7 @@ checkUncachedUnitsAt memo raw fuel wantWarnings ctx target =
     -- 会话图只建一次：节点是当前上下文闭包的接口地址（含依赖包），边是 import。
     -- memo 用它算「还有几个依赖方没读完」，不接管读取顺序。
     _ = memoSeedGraphEff memo (ifaceNodesOf mods)
-    full = elabFullRequested
+    full = elabFullRequested ()
     r =
       if full then
         fullCheckTarget memo raw ctx target
@@ -969,7 +969,7 @@ packageEnvHash ctx =
       own = textHash (manifestSemanticText ctx.contextPackage)
     in let
       deps = depIdentitiesEff ctx
-      tag = compilerTagEff
+      tag = compilerTagEff ()
       releaseTag = if contextRelease ctx then "release" else "debug"
     in (textHash "${own}|${tag}|${releaseTag}|${joinLines (map pairText deps)}")
 
@@ -1179,7 +1179,7 @@ ifaceWriteEnabled = not (envVarEnabled EVIfaceWriteOff)
 writeIfaceShadowWithClean : MutRef UnitMemo -> PackageContext -> CheckTarget -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{fs, clock, env, EffProcess.process, mut} (Check (List ElabUnit))
 writeIfaceShadowWithClean memo ctx target checked pre clean =
   let
-    enabled = ifaceWriteEnabled
+    enabled = ifaceWriteEnabled ()
   in if not enabled then (OkC []) else writeIfaceShadowGo memo ctx target checked pre clean
 
 writeIfaceShadowGo : MutRef UnitMemo -> PackageContext -> CheckTarget -> CheckedPackage -> Maybe (List ClosureMod) -> List ElabUnit ->{fs, clock, env, EffProcess.process, mut} (Check (List ElabUnit))
@@ -1197,14 +1197,14 @@ writeIfaceShadowGo memo ctx target checked pre clean =
         -- 闭包只算一次：让 `depElabUnitKeyTable` 自己再跑一遍 `ifaceModsEff`（那是「读全部源文件
         -- + 算地址 + 取 header」的全量扫描）等于把最贵的一步做两遍。
       in let
-        t0 = now
+        t0 = now ()
         mods =
           case pre of
             Just known => known
             Nothing => ifaceModsEff ctx
-        t1 = now
+        t1 = now ()
         sources = ownSourceInfos ctx mods
-        t2 = now
+        t2 = now ()
       in let
           depTbl = map modHashPair (depModsOf ctx mods)
           own = selfModsOf ctx mods
@@ -1218,7 +1218,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
                 in (OkC [])
             OkC modules =>
               let
-                t3 = now
+                t3 = now ()
               in let
                   unwritten = missingNamesOf required (map euNameOf modules)
                   -- 只写脏模块（干净模块的接口已在它的地址上）。
@@ -1249,7 +1249,7 @@ writeIfaceShadowGo memo ctx target checked pre clean =
                     let
                       _ = obsMarkEff "vuna.iface.write"
                       n = writeElabUnitsMemoEff memo ctx own toWrite
-                      t4 = now
+                      t4 = now ()
                     in let
                         _ = log! "info" "iface-write=${n}/${length modules} closure=${length own} phases mods=${strFromInt ((t1 - t0) / 1000)}ms sources=${strFromInt ((t2 - t1) / 1000)}ms compute=${strFromInt ((t3 - t2) / 1000)}ms write=${strFromInt ((t4 - t3) / 1000)}ms"
                       in (OkC modules)

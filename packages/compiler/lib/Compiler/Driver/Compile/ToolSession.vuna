@@ -213,7 +213,7 @@ sourceInfoForPath path =
 export toolNowSec : () ->{clock} Int
 toolNowSec =
   let
-    us = now
+    us = now ()
   in (us / 1000000)
 
 -- mtime 秒精度的安全窗：`fileMtime` 只有秒级分辨率，同秒内改内容且大小不变的编辑

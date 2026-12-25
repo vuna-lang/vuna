@@ -148,18 +148,21 @@ senderDecls prefix effectName params indexedOp =
         r
   in [DSig (effOpName op) [] sigTy r, DFun (effOpName op) pats body r]
 
--- | 参数箭头链，最后一个箭头携带效应行：`a -> b ->{row} R` 编码成
--- `a -> (b -> @arrow@row [row, R])`；零参数时结果本身是箭头行标记。
+-- | 参数箭头链，最后一个箭头携带效应行：`a -> b ->{row} R`；零参数是
+-- `() ->{row} R`（`Unit` 域的唯一箭头）。
 foldArrowsRow : List Expr -> Expr -> Expr -> NodeRef -> Expr
-foldArrowsRow [] row res r = EApp (EVar (reservedText RsArrowRow) r) [row, res] r
+foldArrowsRow [] row res r =
+  EArrow "_" False Nothing (Just row) (EVar "Unit" r) res r
+foldArrowsRow [arg] row res r =
+  EArrow "_" False Nothing (Just row) arg res r
 foldArrowsRow (arg :: rest) row res r =
-  mkArrow arg (foldArrowsRow rest row res r) r
+  EArrow "_" False Nothing Nothing arg (foldArrowsRow rest row res r) r
 
 -- | 把 effect 声明的类型参数包成前导隐式 Pi（`effect ask(a)` → `{a : Type} -> …`）。
 wrapEffectParams : List String -> Expr -> NodeRef -> Expr
 wrapEffectParams [] body _ = body
 wrapEffectParams (p :: rest) body r =
-  EPi p True Nothing (EVar "Type" r) (wrapEffectParams rest body r) r
+  EArrow p True Nothing Nothing (EVar "Type" r) (wrapEffectParams rest body r) r
 
 -- | 参数名表 `x0` / `x1` / …（sender 子句的模式与构造子实参同名）。
 argNameList : List Expr -> Int -> List String
@@ -176,6 +179,6 @@ foldArrows : List Expr -> Expr -> NodeRef -> Expr
 foldArrows [] res _ = res
 foldArrows (arg :: rest) res r = mkArrow arg (foldArrows rest res r) r
 
--- | 箭头类型的最小构造（与 parser 的 `EApp (EVar "->")` 编码一致）。
+-- | 箭头类型的最小构造（纯箭头）。
 mkArrow : Expr -> Expr -> NodeRef -> Expr
-mkArrow a b r = EApp (EVar "->" r) [a, b] r
+mkArrow a b r = EArrow "_" False Nothing Nothing a b r

@@ -586,7 +586,7 @@ isDiagFormat f =
 export runCompilerCliFor : String -> List String ->{fs, console, clock, env, EffProcess.process, EffTty.tty} Int
 runCompilerCliFor prog args =
   let
-    tty = isTty
+    tty = isTty ()
   in let
       stripped = stripFormat args
       found = secondOf stripped
@@ -674,7 +674,7 @@ runCompilerCliFor1 prog args o =
 printVersion : Int ->{console, fs, env} Int
 printVersion _ =
   let
-    version = buildVersionEff
+    version = buildVersionEff ()
     _ = print "vuna ${version}\n"
   in 0
 
@@ -1936,7 +1936,7 @@ sumWeights (item :: rest) = firstOf item + sumWeights rest
 checkTestShards : PackageContext -> List ClosureMod -> List String -> List (Int, String) -> String -> Int -> Bool -> CliOpts ->{fs, console, env, EffProcess.process} (Int, CliOpts)
 checkTestShards ctx mods sources weights dir count warm o =
   let
-    exe = execPath
+    exe = execPath ()
     usable = fileExists exe
   in if not usable then
       checkTestSourcesIncremental ctx mods [] Nothing sources 0 o

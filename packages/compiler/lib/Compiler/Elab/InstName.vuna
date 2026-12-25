@@ -88,14 +88,9 @@ exprNameFor e =
     EVar n sp => n
     EInt n sp => strFromInt n
     EStr s sp => s
-    EPi _ _ _ dom cod _ => piName dom cod
+    EArrow _ _ _ _ dom cod _ => piName dom cod
     EApp (EVar n nsp) args sp =>
-      if n == "->" then
-        case args of
-          a :: b :: _ => piName a b
-          _ => "?" ++ digestHex (digestOfString (encTop encExpr (e)))
-      else
-        exprNameFor (EVar n nsp) ++ argSuffix args
+      exprNameFor (EVar n nsp) ++ argSuffix args
     -- 参数化实例名要能区分 `Box a` / `Pair a b`（一律取同一个占位名会让 `Eq_X` 撞名）。
     EApp fn args sp => exprNameFor fn ++ argSuffix args
     other@(ECtorFieldGroup _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))

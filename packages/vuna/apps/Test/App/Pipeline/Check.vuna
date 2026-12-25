@@ -17,10 +17,10 @@ import Apps.Test.App.Pipeline.Judge as Judge
 export checkBody : VEnv.Env -> String -> Bool -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 checkBody env source expectPass expectedErr =
   let
-    start = TEnv.hostClockNow
+    start = TEnv.hostClockNow ()
     expectedR = if expectPass then (OkC []) else Diag.expectKeysOf env expectedErr
     r = Action.check source
-    end = TEnv.hostClockNow
+    end = TEnv.hostClockNow ()
     stages =
       if expectPass then
         [
@@ -46,10 +46,10 @@ errorObservation env diagPath r =
 export sessionCheckBody : VEnv.Env -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
 sessionCheckBody env source diagPath =
   let
-    start = TEnv.hostClockNow
+    start = TEnv.hostClockNow ()
     expectedR = Diag.expectKeysOf env diagPath
     tracked = Action.checkSession env source
-    end = TEnv.hostClockNow
+    end = TEnv.hostClockNow ()
     hit = firstOf tracked
     r = secondOf tracked
     expectPass = not (Diag.expectHasErrorOf expectedR)
