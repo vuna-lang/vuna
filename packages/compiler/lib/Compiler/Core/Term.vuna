@@ -11,6 +11,7 @@
 
 export import Base (Data.not)
 import Compiler.Common.Check
+import Compiler.Common.FloatBits
 import Base.Container.HashMap as HashMap
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
@@ -181,8 +182,9 @@ export data Term(..) : Type where
   TBool : Bool -> Term
   -- Bool 专用惰性条件快速路径（条件规范化为 Bool；分支保持 thunk）。见 `TCase` 的分工说明。
   TIf : Term -> Term -> Term -> Term
-  -- `Float` 字面量。
-  TFloat : String -> Term
+  -- `Float` 字面量：64 位 IEEE-754 binary64 bit 模式（`Int` 承载，`+0/-0` 不同；
+  -- NaN 由构造入口归一）。源码文本只留在 Expr / 诊断，不进入 Core。
+  TFloat : Int -> Term
   -- canonical Nat 字面量：闭合 `Nat` 的唯一规范表示（`0 <= n <= max_int`）。
   -- `Zero` / `Succ` 的值是它的构造子视图，见 `Prelude.Nat`。
   TNat : Int -> Term
@@ -1192,7 +1194,7 @@ showTerm (TCase scrut alts) = "case ${showTerm scrut} of ${showCoreAlts alts}"
 showTerm (TInt n) = strFromInt n
 showTerm (TNat n) = strFromInt n
 showTerm (TStr s) = showCoreString s
-showTerm (TFloat raw) = raw
+showTerm (TFloat bits) = showFloatBits bits
 showTerm (TBool b) = if b then "True" else "False"
 showTerm (TIf c th el) = "if ${showTerm c} then ${showTerm th} else ${showTerm el}"
 

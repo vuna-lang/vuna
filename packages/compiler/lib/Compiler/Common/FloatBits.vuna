@@ -1,0 +1,454 @@
+-- | 浮点字面量的规范表示：IEEE-754 binary64 的 64 位 bit 模式（`Int` 承载）。
+--
+-- 编译器的 Core/IR 只保存 bits；源码文本只在 `Expr`/诊断里保留。本模块是
+-- 「十进制文本 → bits」的唯一入口，也是 interp / quote / 展示 / native 汇编
+-- 之外的唯一 bit 转换真源。
+--
+-- 十进制解析按 round-to-nearest-even 精确舍入：用 30-bit limb 大整数构造
+-- `Num / Den * 2^power2`，再用二进制长除法取 53/54 位有效数并处理 sticky/半值。
+-- 不依赖宿主 `float_of_string` 或汇编器的十进制解析，因此各阶段/平台结果一致。
+
+import Base
+import Base.Data.Bits as Bits
+
+-- ---------------------------------------------------------------
+-- 常量
+-- ---------------------------------------------------------------
+mask30 : Int
+mask30 = 1073741823
+
+base30 : Int
+base30 = 1073741824
+
+-- 最多保留的有效十进制位数。binary64 舍入边界的最长十进制展开不足 1100 位
+-- （2^-1074 的精确十进制约 750 位有效数字），超过后只保留非零 sticky 的影响。
+maxSigDigits : Int
+maxSigDigits = 1200
+
+signBitMask : Int
+signBitMask = Bits.shl 1 63
+
+export floatBitsPositiveZero : Int
+floatBitsPositiveZero = 0
+
+export floatBitsNegativeZero : Int
+floatBitsNegativeZero = signBitMask
+
+export floatBitsPositiveInf : Int
+floatBitsPositiveInf = 9218868437227405312
+
+export floatBitsNegativeInf : Int
+floatBitsNegativeInf = Bits.bor signBitMask floatBitsPositiveInf
+
+export floatBitsNaN : Int
+floatBitsNaN = 9221120237041090560
+
+-- ---------------------------------------------------------------
+-- 大整数（无符号、小端 30-bit limb，规范形式无高位零 limb）
+-- ---------------------------------------------------------------
+uLen : List Int -> Int
+uLen [] = 0
+uLen (_ :: rest) = 1 + uLen rest
+
+normalizeU : List Int -> List Int
+normalizeU [] = []
+normalizeU (x :: rest) =
+  case normalizeU rest of
+    [] => if x == 0 then [] else [x]
+    r => x :: r
+
+uAddSmallGo : Int -> List Int -> List Int
+uAddSmallGo carry [] = if carry == 0 then [] else [carry]
+uAddSmallGo carry (x :: rest) =
+  let v = x + carry in
+  Bits.band v mask30 :: uAddSmallGo (Bits.shr v 30) rest
+
+uAddSmall : List Int -> Int -> List Int
+uAddSmall xs a = normalizeU (uAddSmallGo a xs)
+
+uMulAddGo : Int -> Int -> List Int -> List Int
+uMulAddGo m carry [] = if carry == 0 then [] else [carry]
+uMulAddGo m carry (x :: rest) =
+  let v = x * m + carry in
+  Bits.band v mask30 :: uMulAddGo m (Bits.shr v 30) rest
+
+-- | `xs * m + a`（`m` 与 `a` 很小，单 limb 进位不会溢出 64-bit Int）。
+uMulAdd : List Int -> Int -> Int -> List Int
+uMulAdd xs m a = normalizeU (uMulAddGo m a xs)
+
+uMulSmallGo : Int -> Int -> List Int -> List Int
+uMulSmallGo k carry [] = if carry == 0 then [] else [carry]
+uMulSmallGo k carry (x :: rest) =
+  let v = x * k + carry in
+  Bits.band v mask30 :: uMulSmallGo k (Bits.shr v 30) rest
+
+uMulSmall : List Int -> Int -> List Int
+uMulSmall xs k = normalizeU (uMulSmallGo k 0 xs)
+
+uPow5Go : Int -> List Int -> Int -> List Int
+uPow5Go fuel acc d =
+  if fuel <= 0 then acc
+  else if d <= 0 then acc
+  else uPow5Go (fuel - 1) (uMulSmall acc 5) (d - 1)
+
+uPow5 : Int -> List Int
+uPow5 d = uPow5Go 2000 [1] d
+
+uShlBitsCarry : Int -> Int -> List Int -> List Int
+uShlBitsCarry b carry [] = if carry == 0 then [] else [carry]
+uShlBitsCarry b carry (x :: rest) =
+  let v = Bits.shl x b + carry in
+  Bits.band v mask30 :: uShlBitsCarry b (Bits.shr v 30) rest
+
+uAddZeroLimbs : Int -> List Int -> List Int
+uAddZeroLimbs w xs = if w <= 0 then xs else 0 :: uAddZeroLimbs (w - 1) xs
+
+uShl : List Int -> Int -> List Int
+uShl xs n =
+  if n <= 0 then xs
+  else
+    let w = n / 30
+        b = n - w * 30
+    in if b == 0 then uAddZeroLimbs w xs
+       else uAddZeroLimbs w (normalizeU (uShlBitsCarry b 0 xs))
+
+uCmpGo : List Int -> List Int -> Int
+uCmpGo [] [] = 0
+uCmpGo (x :: xs) (y :: ys) =
+  if x /= y then (if x > y then 1 else 0 - 1) else uCmpGo xs ys
+uCmpGo _ _ = 0
+
+uCmp : List Int -> List Int -> Int
+uCmp a b =
+  let la = uLen a
+      lb = uLen b
+  in if la /= lb then (if la > lb then 1 else 0 - 1) else uCmpGo (reverse a) (reverse b)
+
+uSubGo : Int -> List Int -> List Int -> List Int
+uSubGo borrow (x :: xs) (y :: ys) =
+  let v = x - y - borrow in
+  if v >= 0 then Bits.band v mask30 :: uSubGo 0 xs ys
+  else Bits.band (v + base30) mask30 :: uSubGo 1 xs ys
+uSubGo borrow (x :: xs) [] =
+  let v = x - borrow in
+  if v >= 0 then v :: xs
+  else Bits.band (v + base30) mask30 :: uSubGo 1 xs []
+uSubGo _ [] _ = []
+
+uSub : List Int -> List Int -> List Int
+uSub a b = normalizeU (uSubGo 0 a b)
+
+bitLenLimbGo : Int -> Int -> Int -> Int
+bitLenLimbGo fuel x acc =
+  if fuel <= 0 then acc
+  else if x <= 0 then acc
+  else bitLenLimbGo (fuel - 1) (Bits.shr x 1) (acc + 1)
+
+-- | bit 长度（0 的 bit 长度为 0）。
+uBitLen : List Int -> Int
+uBitLen limbs =
+  case reverse limbs of
+    [] => 0
+    top :: _ => (uLen limbs - 1) * 30 + bitLenLimbGo 32 top 0
+
+-- ---------------------------------------------------------------
+-- 十进制文本校验与扫描
+-- ---------------------------------------------------------------
+isDigitByte : Int -> Bool
+isDigitByte c = c >= 48 && c <= 57
+
+allDigits : Int -> String -> Int -> Int -> Bool
+allDigits fuel s i end =
+  if fuel <= 0 then False
+  else if i >= end then True
+  else if isDigitByte (strAt s i) then allDigits (fuel - 1) s (i + 1) end
+  else False
+
+findDot : Int -> String -> Int -> Int -> Maybe Int
+findDot fuel s i len =
+  if fuel <= 0 then Nothing
+  else if i >= len then Nothing
+  else if strAt s i == 46 then Just i
+  else findDot (fuel - 1) s (i + 1) len
+
+-- | 校验 `[-]digits.digits`；返回 `(符号位, 小数点下标)`。
+validateFloatText : String -> Maybe (Int, Int)
+validateFloatText s =
+  let len = strLength s
+      first = if len > 0 then strAt s 0 else 0
+      sign = if first == 45 then 1 else 0
+      start = if first == 45 then 1 else 0
+  in if len < 3 then Nothing
+     else if first /= 45 && not (isDigitByte first) then Nothing
+     else if start + 2 > len then Nothing
+     else
+       case findDot (len + 1) s start len of
+         Nothing => Nothing
+         Just dot =>
+           if dot <= start then Nothing
+           else if dot + 1 >= len then Nothing
+           else if not (allDigits (len + 1) s start dot) then Nothing
+           else if not (allDigits (len + 1) s (dot + 1) len) then Nothing
+           else Just (sign, dot)
+
+-- 扫描数字（跳过小数点）：累积有效数字、有效位计数和 sticky 标志。
+record ScanState where
+  ssN : List Int
+  ssStarted : Bool
+  ssKept : Int
+  ssSig : Int
+  ssDropped : Bool
+
+scanSignificant : Int -> String -> Int -> Int -> ScanState -> ScanState
+scanSignificant fuel s i len st =
+  if fuel <= 0 then st
+  else if i >= len then st
+  else
+    let c = strAt s i in
+    if c == 46 then scanSignificant (fuel - 1) s (i + 1) len st
+    else if c >= 48 && c <= 57 then
+      let d = c - 48 in
+      if not st.ssStarted && d == 0 then
+        scanSignificant (fuel - 1) s (i + 1) len st
+      else if not st.ssStarted then
+        scanSignificant (fuel - 1) s (i + 1) len (ScanState [d] True 1 1 False)
+      else if st.ssKept < maxSigDigits then
+        scanSignificant (fuel - 1) s (i + 1) len (ScanState (uMulAdd st.ssN 10 d) True (st.ssKept + 1) (st.ssSig + 1) st.ssDropped)
+      else
+        scanSignificant (fuel - 1) s (i + 1) len (ScanState st.ssN True st.ssKept (st.ssSig + 1) (st.ssDropped || d /= 0))
+    else scanSignificant (fuel - 1) s (i + 1) len st
+
+-- ---------------------------------------------------------------
+-- 舍入：A / B 四舍五入到整数（round-to-nearest-even）
+-- ---------------------------------------------------------------
+uDivQuotientBits : List Int -> List Int -> Int -> Int -> (Int, List Int)
+uDivQuotientBits a b i q =
+  if i <= 0 then
+    if uCmp a b >= 0 then (q + 1, uSub a b) else (q, a)
+  else
+    let bs = uShl b i in
+    if uCmp a bs >= 0 then uDivQuotientBits (uSub a bs) b (i - 1) (q + Bits.shl 1 i)
+    else uDivQuotientBits a b (i - 1) q
+
+-- | 计算 round(A / B)；A/B 预期落在 `[2^52, 2^53)`（正规数）或 `[0, 2^52)`
+-- （次正规数），所以商最多 54 位。返回商（可能因进位到 2^53 / 2^52）。
+uDivRound : List Int -> List Int -> Int
+uDivRound a b =
+  let qr = uDivQuotientBits a b 52 0
+      q = firstOf qr
+      rem = secondOf qr
+      twiceRem = uShl rem 1
+      cmp = uCmp twiceRem b
+      up = cmp > 0 || (cmp == 0 && Bits.band q 1 == 1)
+  in if up then q + 1 else q
+
+-- ---------------------------------------------------------------
+-- 十进制 → binary64 bits
+-- ---------------------------------------------------------------
+encodeBits : Int -> Int -> Int -> Int
+encodeBits sign expBits frac =
+  let body = Bits.bor (Bits.shl expBits 52) frac
+  in if sign == 0 then body else Bits.bor signBitMask body
+
+signedZeroBits : Int -> Int
+signedZeroBits sign = if sign == 0 then floatBitsPositiveZero else floatBitsNegativeZero
+
+-- 把精确的有符号值 `Num / Den * 2^power2` 编码成 binary64。
+encodeDecimalValue : Int -> List Int -> List Int -> Int -> Int
+encodeDecimalValue sign num den power2 =
+  let bn = uBitLen num
+      bd = uBitLen den
+      q0 = bn - bd
+      q = if q0 >= 0 then
+            if uCmp num (uShl den q0) >= 0 then q0 else q0 - 1
+          else
+            if uCmp (uShl num (0 - q0)) den >= 0 then q0 else q0 - 1
+      k = q + power2
+  in if k > 1023 then (if sign == 0 then floatBitsPositiveInf else floatBitsNegativeInf)
+     else if k < 0 - 1075 then signedZeroBits sign
+     else if k >= 0 - 1022 then
+       let shift = power2 + 52 - k
+           a = if shift >= 0 then uShl num shift else num
+           b = if shift >= 0 then den else uShl den (0 - shift)
+           mRaw = uDivRound a b
+           m = if mRaw >= 9007199254740992 then 4503599627370496 else mRaw
+           k2 = if mRaw >= 9007199254740992 then k + 1 else k
+       in if k2 > 1023 then (if sign == 0 then floatBitsPositiveInf else floatBitsNegativeInf)
+          else
+            let expBits = k2 + 1023
+                frac = m - 4503599627370496
+            in encodeBits sign expBits frac
+     else
+       let shift = power2 + 1074
+           a = if shift >= 0 then uShl num shift else num
+           b = if shift >= 0 then den else uShl den (0 - shift)
+           m = uDivRound a b
+       in if m >= 4503599627370496 then encodeBits sign 1 0
+          else encodeBits sign 0 m
+
+-- | 解析浮点字面量文本为 binary64 bits；只接受 `[-]digits.digits`。
+-- 溢出按 IEEE 舍入到 `±inf`，下溢按 IEEE 舍入到 `±0`；语法不合法返回
+-- `Nothing`（不对数值范围报错）。
+export parseFloatBits : String -> Maybe Int
+parseFloatBits raw =
+  case validateFloatText raw of
+    Nothing => Nothing
+    Just sd =>
+      let sign = firstOf sd
+          dot = secondOf sd
+          len = strLength raw
+          fracLen = len - dot - 1
+          start = if sign == 1 then 1 else 0
+          st = scanSignificant (len + 2) raw start len (ScanState [] False 0 0 False)
+          n0 = st.ssN
+          started = st.ssStarted
+          kept = st.ssKept
+          sig = st.ssSig
+          dropped = st.ssDropped
+      in if not started then Just (signedZeroBits sign)
+         else
+           let r = sig - kept
+               e0 = r - fracLen
+               k10 = sig - 1 - fracLen
+           in if k10 >= 309 then Just (if sign == 0 then floatBitsPositiveInf else floatBitsNegativeInf)
+              else if k10 <= 0 - 325 then Just (signedZeroBits sign)
+              else
+                let nFinal = if dropped then uAddSmall n0 1 else n0
+                    num0 = if e0 >= 0 then uPow5Go 2000 nFinal e0 else nFinal
+                    den0 = if e0 >= 0 then [1] else uPow5 (0 - e0)
+                    power2 = e0
+                in Just (encodeDecimalValue sign num0 den0 power2)
+
+-- ---------------------------------------------------------------
+-- bits ↔ 宿主 Float（interp / quote / 展示用）
+-- ---------------------------------------------------------------
+p2_64 : Float
+p2_64 = floatFromInt (Bits.shl 1 62) * 4.0
+
+p2_128 : Float
+p2_128 = p2_64 * p2_64
+
+p2_256 : Float
+p2_256 = p2_128 * p2_128
+
+p2_512 : Float
+p2_512 = p2_256 * p2_256
+
+p2_32 : Float
+p2_32 = 4294967296.0
+
+scalePow2UpGo : Int -> Float -> Int -> Float
+scalePow2UpGo fuel x k =
+  if fuel <= 0 then x
+  else if k >= 512 then scalePow2UpGo (fuel - 1) (x * p2_512) (k - 512)
+  else if k >= 256 then scalePow2UpGo (fuel - 1) (x * p2_256) (k - 256)
+  else if k >= 128 then scalePow2UpGo (fuel - 1) (x * p2_128) (k - 128)
+  else if k >= 64 then scalePow2UpGo (fuel - 1) (x * p2_64) (k - 64)
+  else if k >= 32 then scalePow2UpGo (fuel - 1) (x * p2_32) (k - 32)
+  else if k >= 16 then scalePow2UpGo (fuel - 1) (x * 65536.0) (k - 16)
+  else if k >= 8 then scalePow2UpGo (fuel - 1) (x * 256.0) (k - 8)
+  else if k >= 4 then scalePow2UpGo (fuel - 1) (x * 16.0) (k - 4)
+  else if k >= 2 then scalePow2UpGo (fuel - 1) (x * 4.0) (k - 2)
+  else if k >= 1 then scalePow2UpGo (fuel - 1) (x * 2.0) (k - 1)
+  else x
+
+scalePow2Up : Float -> Int -> Float
+scalePow2Up x k = scalePow2UpGo 32 x k
+
+scalePow2DownGo : Int -> Float -> Int -> Float
+scalePow2DownGo fuel x k =
+  if fuel <= 0 then x
+  else if k >= 512 then scalePow2DownGo (fuel - 1) (x / p2_512) (k - 512)
+  else if k >= 256 then scalePow2DownGo (fuel - 1) (x / p2_256) (k - 256)
+  else if k >= 128 then scalePow2DownGo (fuel - 1) (x / p2_128) (k - 128)
+  else if k >= 64 then scalePow2DownGo (fuel - 1) (x / p2_64) (k - 64)
+  else if k >= 32 then scalePow2DownGo (fuel - 1) (x / p2_32) (k - 32)
+  else if k >= 16 then scalePow2DownGo (fuel - 1) (x / 65536.0) (k - 16)
+  else if k >= 8 then scalePow2DownGo (fuel - 1) (x / 256.0) (k - 8)
+  else if k >= 4 then scalePow2DownGo (fuel - 1) (x / 16.0) (k - 4)
+  else if k >= 2 then scalePow2DownGo (fuel - 1) (x / 4.0) (k - 2)
+  else if k >= 1 then scalePow2DownGo (fuel - 1) (x / 2.0) (k - 1)
+  else x
+
+scalePow2Down : Float -> Int -> Float
+scalePow2Down x k = scalePow2DownGo 32 x k
+
+-- | bits → 宿主 double。NaN 一律还原为 NaN，inf / ±0 保留符号。
+export floatOfBits : Int -> Float
+floatOfBits bits =
+  let sign = Bits.band (Bits.shr bits 63) 1
+      expBits = Bits.band (Bits.shr bits 52) 2047
+      frac = Bits.band bits 4503599627370495
+  in if expBits == 2047 then
+       if frac == 0 then (if sign == 0 then 1.0 / 0.0 else (0.0 - 1.0) / 0.0)
+       else 0.0 / 0.0
+     else if expBits == 0 then
+       if frac == 0 then (if sign == 0 then 0.0 else (0.0 - 1.0) * 0.0)
+       else
+         let v = scalePow2Down (floatFromInt frac) 1074 in
+         if sign == 0 then v else 0.0 - v
+     else
+       let m = 4503599627370496 + frac
+           e = expBits - 1075
+           v = if e >= 0 then scalePow2Up (floatFromInt m) e else scalePow2Down (floatFromInt m) (0 - e)
+       in if sign == 0 then v else 0.0 - v
+
+-- 归一化：把有限正值 a 变成 (2^e <= a < 2^(e+1), m = a / 2^e)。
+normalizeDown : Int -> Float -> Int -> (Int, Float)
+normalizeDown e x fuel =
+  if fuel <= 0 then (e, x)
+  else if x >= 2.0 then normalizeDown (e + 1) (x / 2.0) (fuel - 1)
+  else (e, x)
+
+normalizeUp : Int -> Float -> Int -> (Int, Float)
+normalizeUp e x fuel =
+  if fuel <= 0 then (e, x)
+  else if x < 1.0 then normalizeUp (e - 1) (x * 2.0) (fuel - 1)
+  else (e, x)
+
+-- | 宿主 double → bits。NaN 归一到固定 quiet NaN；-0.0 保留负号。
+export bitsOfFloat : Float -> Int
+bitsOfFloat x =
+  if x /= x then floatBitsNaN
+  else if x == 1.0 / 0.0 then floatBitsPositiveInf
+  else if x == (0.0 - 1.0) / 0.0 then floatBitsNegativeInf
+  else if x == 0.0 then
+    if 1.0 / x < 0.0 then floatBitsNegativeZero else floatBitsPositiveZero
+  else
+    let sign = if x < 0.0 then 1 else 0
+        a = if x < 0.0 then 0.0 - x else x
+        nf = if a >= 1.0 then normalizeDown 0 a 1200 else normalizeUp 0 a 1200
+        e0 = firstOf nf
+        m0 = secondOf nf
+    in if e0 >= 0 - 1022 then
+         let scaled = scalePow2Up m0 52
+             m = intFromFloat scaled
+             expBits = e0 + 1023
+             frac = m - 4503599627370496
+         in encodeBits sign expBits frac
+       else
+         let sub = scalePow2Up a 1074
+             frac = intFromFloat sub
+         in encodeBits sign 0 frac
+
+-- ---------------------------------------------------------------
+-- 展示 / 精确十六进制辅助
+-- ---------------------------------------------------------------
+-- | 用户可见展示（与 `Show Float` 同一 `%.12g` 口径）；不参与身份/哈希。
+export showFloatBits : Int -> String
+showFloatBits bits = strFromFloat (floatOfBits bits)
+
+hexDigit : Int -> Int
+hexDigit d = if d < 10 then 48 + d else 87 + d
+
+hexBitsGo : Int -> Int -> Int -> String
+hexBitsGo fuel bits shift =
+  if fuel <= 0 then ""
+  else if shift < 0 then ""
+  else
+    let nib = Bits.band (Bits.shr bits shift) 15 in
+    strPack [hexDigit nib] ++ hexBitsGo (fuel - 1) bits (shift - 4)
+
+-- | 16 位小写十六进制（用于精确诊断/调试与 `.quad`）。
+export hexBits : Int -> String
+hexBits bits = hexBitsGo 16 bits 60

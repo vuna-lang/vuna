@@ -434,7 +434,7 @@ encIrCases fuel (IrCast from to inner) acc =
 encIrCases fuel (IrInt n) acc = B.encTagAt irTags IrTagInt (B.encInt n acc)
 encIrCases fuel (IrStr s) acc = B.encTagAt irTags IrTagStr (B.encStr s acc)
 encIrCases fuel (IrBool b) acc = B.encTagAt irTags IrTagBool (B.encBool b acc)
-encIrCases fuel (IrFloatLit s) acc = B.encTagAt irTags IrTagFloatLit (B.encStr s acc)
+encIrCases fuel (IrFloatLit bits) acc = B.encTagAt irTags IrTagFloatLit (B.encInt bits acc)
 encIrCases fuel (IrLet bs scrut body) acc =
   B.encTagAt irTags IrTagLet $ encBinders (fuel - 1) bs $ encIr (fuel - 1) scrut $ encIr (fuel - 1) body acc
 encIrCases fuel (IrLam bs spec body) acc =
@@ -601,7 +601,7 @@ decIrBool : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrBool fuel c = B.thenPair (B.decBool fuel c) (\b, c1 => Just (IrBool b, c1))
 
 decIrFloat : Int -> B.Cur -> Maybe (Ir, B.Cur)
-decIrFloat fuel c = B.thenPair (B.decStr fuel c) (\s, c1 => Just (IrFloatLit s, c1))
+decIrFloat fuel c = B.thenPair (B.decInt fuel c) (\bits, c1 => Just (IrFloatLit bits, c1))
 
 decIrLet : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrLet fuel c = B.thenPair (decBinders fuel c) (\bs, c1 => decIrLet1 fuel c1 bs)

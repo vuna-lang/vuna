@@ -563,12 +563,12 @@ export record NativeStrLit(..) where
   nsLabel : String
   nsText : String
 
--- | 浮点字面量：标签 + 汇编文本（`.double <text>`）。运行时值是指向该 8 字节
--- 只读数据的**指针**，与堆上装箱的 Float 叶子（`[f64]`）同一形状，所以消费方
--- 无需区分来源；`.rodata` 不在堆段里，GC 的候选指针判据天然忽略它。
+-- | 浮点字面量：标签 + binary64 bits（输出 `.quad 0x<16位十六进制>`）。运行时值是
+-- 指向该 8 字节只读数据的**指针**，与堆上装箱的 Float 叶子（`[f64]`）同一形状，所以
+-- 消费方无需区分来源；`.rodata` 不在堆段里，GC 的候选指针判据天然忽略它。
 export record NativeFloatLit(..) where
   nflLabel : String
-  nflText : String
+  nflBits : Int
 
 -- | `.bss` 条目：标签 + 字节数 + 对齐（0 表示不写 `.align`；堆缓冲与堆指针；
 -- 零填充，不占文件体积）。

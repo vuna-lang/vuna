@@ -463,6 +463,6 @@ nativeDataLabel name = "rt_data_${nativeName name}"
 export nativeStrLitLabel : Int -> String
 nativeStrLitLabel n = ".Llit_${strFromInt n}"
 
--- | 浮点字面量标签（`.double` 数据）。同样按模块切分，文件局部 `.Lflt_<n>`。
+-- | 浮点字面量标签（`.quad` bits 数据）。同样按模块切分，文件局部 `.Lflt_<n>`。
 export nativeFloatLitLabel : Int -> String
 nativeFloatLitLabel n = ".Lflt_${strFromInt n}"

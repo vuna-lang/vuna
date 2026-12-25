@@ -22,6 +22,7 @@ import Base
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Compiler.Common.Check
+import Compiler.Common.FloatBits
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Core.Term
@@ -367,7 +368,7 @@ convLeaf cc t acc =
     TNat n => applyAcc cc (EInt n (detachedNodeRef cc.ccSpan)) acc
     TBool b => applyAcc cc (EInt (if b then 1 else 0) (detachedNodeRef cc.ccSpan)) acc
     TStr s => applyAcc cc (EStr s (detachedNodeRef cc.ccSpan)) acc
-    TFloat raw => applyAcc cc (EStr raw (detachedNodeRef cc.ccSpan)) acc
+    TFloat bits => applyAcc cc (EStr ("@float:" ++ hexBits bits) (detachedNodeRef cc.ccSpan)) acc
     -- 类型 / 元变量 / 布尔字面量：分析视角下是惰性常量。
     TMeta _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TType _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
