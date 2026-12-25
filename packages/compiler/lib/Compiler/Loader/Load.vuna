@@ -2333,6 +2333,7 @@ exprRefStepWith f acc (ECtorFields name _ _) = f acc name
 exprRefStepWith _ acc (ERecUpdate _ _ _) = acc
 exprRefStepWith _ acc (EDo _ _) = acc
 exprRefStepWith _ acc (EInterp _ _) = acc
+exprRefStepWith _ acc (EListLit _ _) = acc
 
 patRefStepWith : (a -> String -> a) -> a -> Pat -> a
 patRefStepWith _ acc (PVar _ _) = acc

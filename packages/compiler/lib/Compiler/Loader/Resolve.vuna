@@ -1209,6 +1209,7 @@ resolveExprRaw ln fuel modules label prefix ns imports scope expr =
       -- 模板字面量在 rename 之后降级为纯表达式（文本块 → `EStr`，洞 → `interp e`），
       -- 于是 Elab / codegen 永远看不到 `EInterp`；fmt / lint / index / doc 只做 parse，仍看原形。
       EInterp parts sp => Compiler.Common.Check.bind (mapInterpExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports scope) parts) (\ps => OkC (lowerTemplate ln sp ps))
+      EListLit elems sp => Compiler.Common.Check.bind (mapExprList (resolveExpr ln (fuel - 1) modules label prefix ns imports scope) elems) (\es2 => OkC (EListLit es2 sp))
       -- λ 的参数只做 binder 形状检查；体在扩展后的作用域里解析（`mapScopedExpr`）。
       ELam params body sp => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ Compiler.Common.Check.sequence (map (checkBinder label) (map firstOf params))) (\_ => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (ELam params body sp))
       EApp (EVar name nsp) args sp =>
@@ -1883,6 +1884,7 @@ leadingImplicitNames ln _ = []
 exprLowerNames : Expr -> List String
 exprLowerNames (EVar n _) = if isLowerIdent n then [n] else []
 exprLowerNames (EApp fn args _) = append (exprLowerNames fn) (concatMap exprLowerNames args)
+exprLowerNames (EListLit elems _) = concatMap exprLowerNames elems
 exprLowerNames _ = []
 
 -- 小写名判据与 `Elab.Sig` / `Elab.Class` 共用 `Frontend.Name.isLowerName`。

@@ -64,6 +64,10 @@ instance Eq a, Hashable a => Eq (Set a) where
 instance Foldable Set where
   fold f z s = foldr f z s
 
+instance Eq a, Hashable a => Collection Set a where
+  collectionEmpty = empty
+  collectionCons x s = insert x s
+
 -- | 内部：取底层键值对列表；仅供本模块实例使用。
 rawPairs : Set a -> List (a, Unit)
 rawPairs (MkSet h) = HashMap.toList h

@@ -104,3 +104,7 @@ instance Functor Queue where
 
 instance Foldable Queue where
   fold f z q = foldr f z q
+
+instance Collection Queue a where
+  collectionEmpty = empty
+  collectionCons x q = prepend x q

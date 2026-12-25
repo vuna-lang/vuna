@@ -206,6 +206,9 @@ export data Expr(..) : Type where
   EInterp : List InterpPart -> NodeRef -> Expr
   -- `Float` 字面量：原始十进制文本（放末尾以保持既有构造子 tag 顺序）。
   EFloat : String -> NodeRef -> Expr
+  -- 容器字面量 `[]` / `[x, y]`：与手写 `x :: xs` 不同，由 Elab 按期望类型定向收集；
+  -- 依赖 Nil/:: 的结构族目标仍展开成结构构造子。
+  EListLit : List Expr -> NodeRef -> Expr
 
 -- fixity 声明（`infixl 6 +`）。
 -- 只进入 `SourceFile.fixities`，由 Loader 在中缀重排时消费；**不进入 `Decl`**，避免所有
@@ -477,6 +480,7 @@ withExprRef r (ERecord name fields _) = ERecord name fields r
 withExprRef r (ERecUpdate base fields _) = ERecUpdate base fields r
 withExprRef r (EDo stmts _) = EDo stmts r
 withExprRef r (EInterp parts _) = EInterp parts r
+withExprRef r (EListLit elems _) = EListLit elems r
 
 -- | 表达式的节点身份 + 区间（与树节点同源）。
 export exprRef : Expr -> NodeRef
@@ -497,6 +501,7 @@ exprRef (ERecord name fields r) = r
 exprRef (ERecUpdate base fields r) = r
 exprRef (EDo stmts r) = r
 exprRef (EInterp parts r) = r
+exprRef (EListLit _ r) = r
 
 -- | 记录参数名表。
 export recordParamNames : List RecordParam -> List String

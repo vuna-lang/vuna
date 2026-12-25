@@ -146,6 +146,7 @@ data ExprTag : Type where
   ExprTagFloat : ExprTag
   ExprTagCtorFieldGroup : ExprTag
   ExprTagCtorFields : ExprTag
+  ExprTagListLit : ExprTag
 deriving (Eq, Enumerate)
 
 exprTags : List ExprTag
@@ -534,6 +535,7 @@ encExpr (ECtorFieldGroup fields cod _) acc =
   encTagAt exprTags ExprTagCtorFieldGroup $ encStrExprList fields $ encExpr cod acc
 encExpr (ECtorFields name fields _) acc =
   encTagAt exprTags ExprTagCtorFields $ encStr name $ encStrExprList fields acc
+encExpr (EListLit elems _) acc = encTagAt exprTags ExprTagListLit (encExprList elems acc)
 
 -- | `Ctor` 的规范编码：data 构造子：名字 / 类型 / arity；`span` 丢弃。
 -- 单构造子记录（`Ctor` / `FieldDecl` / `ClassParam` / `ClassMethod`）的 tag 恒为 0（结构上
@@ -750,6 +752,7 @@ decExpr fuel bytes =
             Just ExprTagFloat => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (EFloat v1 (detachedNodeRef noSpan), b2))
             Just ExprTagCtorFieldGroup => thenPair (decList decStrExpr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => Just (ECtorFieldGroup v1 v2 (detachedNodeRef noSpan), b3)))
             Just ExprTagCtorFields => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decList decStrExpr (fuel - 1) b2) (\v2, b3 => Just (ECtorFields v1 v2 (detachedNodeRef noSpan), b3)))
+            Just ExprTagListLit => thenPair (decExprList (fuel - 1) b1) (\v1, b2 => Just (EListLit v1 (detachedNodeRef noSpan), b2))
       )
 
 -- | 解析 effect 操作表（元素数 + fuel 双重递减）。

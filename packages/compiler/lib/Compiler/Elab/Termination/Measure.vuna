@@ -509,6 +509,7 @@ fwdReduce fuel fwds headExpr spine sp =
       EDo _ _ => EApp headExpr spine sp
       EInterp _ _ => EApp headExpr spine sp
       EFloat _ _ => EApp headExpr spine sp
+      EListLit _ _ => EApp headExpr spine sp
 
 -- 形参个数够了才归约：取前缀做实参替换，剩下的实参原样接在回调调用后面。
 fwdReduceTaken : Int -> List Forwarder -> Forwarder -> List Expr -> NodeRef -> Expr
@@ -567,6 +568,7 @@ fwExprF fuel fwds e =
           EDo _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EInterp _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EFloat _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EListLit _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
       ELam ns body sp => ELam ns (fwExprF (fuel - 1) fwds body) sp
       ELet@{ binds, body, rec = rec_, ref = sp } => ELet@{ binds = fwBindsF (fuel - 1) fwds binds, body = fwExprF (fuel - 1) fwds body, rec = rec_, ref = sp }
       ECase scrut alts sp => ECase (fwExprF (fuel - 1) fwds scrut) (fwAltsF (fuel - 1) fwds alts) sp
@@ -590,6 +592,7 @@ fwExprF fuel fwds e =
           ref = sp
         }
       EInterp parts sp => EInterp (fwPartsF (fuel - 1) fwds parts) sp
+      EListLit elems sp => EListLit (fwArgsF (fuel - 1) fwds elems) sp
       EVar _ _ => e
       EInt _ _ => e
       EStr _ _ => e
@@ -976,6 +979,7 @@ argPositive args i sizes caller facts region =
         EDo _ _ => False
         EInterp _ _ => False
         EFloat _ _ => False
+        EListLit _ _ => False
 
 -- 扫描一遍：收集「正规实参」与「非正实参」的 (callee, argIndex) 候选。
 -- 扫阶段的累积只做 O(1) 前插，**去重推迟到一轮扫描结束**（冷路径）：
@@ -1045,6 +1049,7 @@ projectionOfDef d =
             EDo _ _ => Nothing
             EInterp _ _ => Nothing
             EFloat _ _ => Nothing
+            EListLit _ _ => Nothing
         _ => Nothing
     _ => Nothing
 
@@ -1345,6 +1350,7 @@ argRelHint ln p args sizes ctors =
         EDo _ _ => Just relNoRelation
         EInterp _ _ => Just relNoRelation
         EFloat _ _ => Just relNoRelation
+        EListLit _ _ => Just relNoRelation
 
 hintArith : Int -> List Expr -> List (String, Int, Int, List Int) -> Int -> Maybe Int
 hintArith p [EVar x xsp, EInt k ksp] sizes mode =

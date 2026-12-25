@@ -252,6 +252,7 @@ substFieldRefs prev bound e =
       ERecUpdate (substFieldRefs prev bound base) (map (\p => (firstOf p, substFieldRefs prev bound (secondOf p))) fields) sp
     EDo stmts sp => EDo stmts sp
     EInterp parts sp => EInterp parts sp
+    EListLit elems sp => EListLit (map (substFieldRefs prev bound) elems) sp
 
 paramPis : List RecordParam -> NodeRef -> Expr -> Expr
 paramPis [] ref body = body

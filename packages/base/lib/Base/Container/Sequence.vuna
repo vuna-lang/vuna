@@ -70,3 +70,7 @@ instance Functor Sequence where
 
 instance Foldable Sequence where
   fold f z s = foldr f z s
+
+instance Collection Sequence a where
+  collectionEmpty = empty
+  collectionCons x s = prepend x s

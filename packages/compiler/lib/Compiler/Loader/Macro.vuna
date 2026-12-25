@@ -245,6 +245,7 @@ processExpr fuel site macroName params env expr =
                 (stmts2, _) => OkC (EDo stmts2 ref)
           )
       EInterp parts ref => Compiler.Common.Check.bind (mapInterpExpr (processExpr (fuel - 1) site macroName params env) parts) (\ps => OkC (EInterp ps ref))
+      EListLit elems ref => Compiler.Common.Check.bind (processExprList (fuel - 1) site macroName params env elems) (\es2 => OkC (EListLit es2 ref))
 
 processCtorFieldGroup : Int -> MacroSite -> String -> List String -> List (String, String) -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
 processCtorFieldGroup fuel site macroName params env fields cod ref =

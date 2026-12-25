@@ -50,3 +50,8 @@ export class FromInt a(..) where
 
 export class FromFloat a(..) where
   fromFloat : Float -> a
+
+-- | 容器字面量收集协议：`[]` / `[x, y]` 由期望类型定向构造为 `c a`，枚举顺序为插入顺序。
+export class Collection c a(..) where
+  collectionEmpty : c a
+  collectionCons : a -> c a -> c a
