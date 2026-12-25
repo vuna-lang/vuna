@@ -1622,7 +1622,7 @@ floatTreeOf st sym args =
     floatTreeInline st (IrRtApp sym args)
   else if irRtSymText sym == "floatSqrt" || irRtSymText sym == "floatAbs" || irRtSymText sym == "floatFromInt" then
     case args of
-      [a] => floatTreeInline st (IrApp Nothing (IrRt sym) a)
+      [a] => floatTreeInline st (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrRt sym) a)
       _ => Nothing
   else
     Nothing

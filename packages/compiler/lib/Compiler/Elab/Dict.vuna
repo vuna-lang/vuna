@@ -159,7 +159,7 @@ viaFieldType ec d c args =
 viaWrapperOf : Ec -> String -> Value -> Maybe Value
 viaWrapperOf ec fam arg =
   case forceVal ec arg of
-    VNeutral (NGlobal w wargs) => viaWrapperData ec fam w wargs
+    VNeutral (NGlobal w wargs) => viaWrapperData ec fam w (spineValues wargs)
     _ => Nothing
 
 -- | 在数据表里查包装族，并在它允许给定字典族时继续按形状取 via 字段类型。
@@ -191,13 +191,19 @@ anyViaWrapper ec fam (a :: rest) =
 viaCandidateExists : Ec -> Value -> Bool
 viaCandidateExists ec dom =
   case forceVal ec dom of
-    VNeutral (NGlobal fam args) => anyViaWrapper ec fam args
+    VNeutral (NGlobal fam args) => anyViaWrapper ec fam (spineValues args)
     _ => False
 
 -- | 把值列表第 i 个元素替换成新值（越界时原样返回已走过的前缀）。
 replaceAt : Int -> Value -> List Value -> List Value
 replaceAt i x [] = []
 replaceAt i x (a :: rest) = if i <= 0 then (::) x rest else (::) a (replaceAt (i - 1) x rest)
+
+-- | 应用脊第 i 个元素替换成新值：保留该位置的实参 multiplicity。
+replaceSpineAt : Int -> Value -> List (Value, Rig) -> List (Value, Rig)
+replaceSpineAt i x [] = []
+replaceSpineAt i x (p :: rest) =
+  if i <= 0 then (x, secondOf p) :: rest else p :: replaceSpineAt (i - 1) x rest
 
 -- | 尝试用 `deriving via field` 委托求字典目标：找到包装候选后逐实参定位字段。
 tryViaDict : List (String, Term) -> Ctx -> Int -> Ec -> Value -> Span -> Check (Maybe (Term, Ec))
@@ -211,14 +217,14 @@ tryViaDict globals ctx depth ec dom sp =
     _ => OkC Nothing
 
 -- | 在目标实参里找可用的 via 包装；用替换后的字段类型重新搜索字典实例。
-tryViaArgs : List (String, Term) -> Ctx -> Int -> Ec -> Span -> String -> List Value -> Int -> Check (Maybe (Term, Ec))
+tryViaArgs : List (String, Term) -> Ctx -> Int -> Ec -> Span -> String -> List (Value, Rig) -> Int -> Check (Maybe (Term, Ec))
 tryViaArgs globals ctx depth ec sp fam [] idx = OkC Nothing
-tryViaArgs globals ctx depth ec sp fam (arg :: rest) idx =
-  case viaWrapperOf ec fam arg of
+tryViaArgs globals ctx depth ec sp fam (argP :: rest) idx =
+  case viaWrapperOf ec fam (firstOf argP) of
     Nothing => tryViaArgs globals ctx depth ec sp fam rest (idx + 1)
     Just fieldTy =>
       Compiler.Common.Check.bind
-        (searchInstFuel globals ctx (depth - 1) ec (VNeutral $ NGlobal fam $ replaceAt idx fieldTy (arg :: rest)) sp)
+        (searchInstFuel globals ctx (depth - 1) ec (VNeutral $ NGlobal fam $ replaceSpineAt idx fieldTy (argP :: rest)) sp)
         (\p => OkC (Just p))
 
 -- 实例搜索的候选集合——按 `dom` 的字典族**精确取桶**，不扫全实例表。
@@ -756,7 +762,7 @@ neutralHeadOrSelf v = v
 export dictClassArgs : Ec -> Value -> List Value
 dictClassArgs ec dom =
   case forceVal ec dom of
-    VNeutral (NGlobal g sp) => sp
+    VNeutral (NGlobal g sp) => spineValues sp
     _ => []
 
 export dictClassArg : Ec -> Value -> Maybe Value
@@ -789,14 +795,14 @@ valueHasRigidNVar ec fuel v =
       VNeutral n =>
         case n of
           NVar _name _lvl _sp => True
-          NGlobal _g sp => anyValueHasRigidNVar ec (fuel - 1) sp
+          NGlobal _g sp => anyValueHasRigidNVar ec (fuel - 1) (spineValues sp)
       VCon _c args => anyValueHasRigidNVar ec (fuel - 1) args
-      VApp f a => valueHasRigidNVar ec (fuel - 1) f || valueHasRigidNVar ec (fuel - 1) a
+      VApp f a _ => valueHasRigidNVar ec (fuel - 1) f || valueHasRigidNVar ec (fuel - 1) a
       VCase s _alts => valueHasRigidNVar ec (fuel - 1) s
       VIf c t e => valueHasRigidNVar ec (fuel - 1) c || valueHasRigidNVar ec (fuel - 1) (evalClosure (ecLangOf ec) t) || valueHasRigidNVar ec (fuel - 1) (evalClosure (ecLangOf ec) e)
       VType _ => False
       VPi _ _ _ _ _ _ => False
-      VLam _ _ _ => False
+      VLam _ _ _ _ => False
       VMeta _ _ => False
       VProj _ _ _ _ _ => False
       VRecUpd _ _ _ _ _ => False
@@ -958,7 +964,7 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
             -- 类型项必须按**当前上下文深度** quote：`quote 0` 会把刚性变量拍成 level 0，
             -- 字典的类参数就会指向错误的 binder（两个以上类型参数时提到别的参数上）。
             tyTerm = quoteWith (ecLangOf ec) (argRigsOfEc ec) (ctxDepth ctx) aTy
-            dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [aTy])
+            dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [(aTy, Rig0)])
           in if dictArgUnsolvedMeta ec dictTy then
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
           else
@@ -1045,7 +1051,7 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
               else
                 name
             tyTerm = quoteWith (ecLangOf ec) (argRigsOfEc ec) (ctxDepth ctx) aTy
-            dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [aTy])
+            dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [(aTy, Rig0)])
           in if dictArgUnsolvedMeta ec dictTy then
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
           else

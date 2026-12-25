@@ -95,10 +95,18 @@ validateProgram p =
   in case u.irUnitEntry of
     Nothing => validateUnit shared u
     Just e =>
-      if memName e.irEntryMain (map irDefName defs) then
-        validateUnit shared u
-      else
+      if not (memName e.irEntryMain (map irDefName defs)) then
         icInternal "IR entry references an undefined main: `${e.irEntryMain}`"
+      else if not e.irEntryIsAction && (e.irEntryRunMain /= Nothing || not (isEmptyStrList e.irEntryHandlers) || not (isEmptyStrList e.irEntryRowTags)) then
+        icInternal "IR entry is classified as a value but carries action metadata"
+      else if e.irEntryRunMain == Nothing && not (isEmptyStrList e.irEntryHandlers) then
+        icInternal "IR entry has action handlers without an entry runtime boundary"
+      else
+        validateUnit shared u
+
+isEmptyStrList : List String -> Bool
+isEmptyStrList [] = True
+isEmptyStrList _ = False
 
 -- | 目标能力校验：可达定义引用的运行时符号必须在 `target` 上可用。
 -- 入口程序只看 main 的依赖闭包；库包（无入口）按全部定义检查，因为它们都可能被调用。
@@ -172,6 +180,9 @@ checkDefArityVsSig d =
 
 irTyArrowArity : IrTy -> Int
 irTyArrowArity (IrTyFun _ cod) = 1 + irTyArrowArity cod
+-- 带行函数签名含显式参数 + 隐藏动作 token 两个运行时箭头；count 2 与旧的
+-- `IrTyFun (IrTyEffArrow ...)` 形状上界一致，容纳 `__direct` 双发射的额外 token 参数。
+irTyArrowArity (IrTyEffFun _ _ cod) = 2 + irTyArrowArity cod
 -- `IrTyEffArrow` 表示一个 Unit 箭头（零参箭头也统一为 TPi Unit），计入运行时形状的箭头数；
 -- 否则 `MutRef -> Unit -> (() ->{r} a)` 这类显式 Unit 参数定义的签名会被算少一个箭头。
 irTyArrowArity (IrTyEffArrow _ cod) = 1 + irTyArrowArity cod
@@ -194,29 +205,45 @@ checkBinderTysWork shared fuel decls work =
       ir :: rest => Compiler.Common.Check.bind (checkNodeBinderTys shared decls ir) (\_ => checkBinderTysWork shared (fuel - 1) decls (append (irChildren ir) rest))
 
 checkNodeBinderTys : IrShared -> List IrTyDecl -> Ir -> Check Int
-checkNodeBinderTys shared decls (IrLam bs spec _) =
-  if anyErasedBinder bs then
-    icInternal "IR lambda carries an erased binder placeholder"
-  else
-    Compiler.Common.Check.bind (checkBinderTysOf decls bs) (\_ => checkNodeTy decls "lambda" spec.irLamResultTy)
-checkNodeBinderTys shared decls (IrLet bs scrut body) = checkBinderTysOf decls bs
-checkNodeBinderTys shared decls (IrCase caseTy resultTy _ alts) =
-  Compiler.Common.Check.bind
-    (checkNodeTy decls "case scrutinee" caseTy)
-    (\_ => Compiler.Common.Check.bind (checkNodeTy decls "case" resultTy) (\_ => checkAltBinderTys decls alts))
-checkNodeBinderTys shared decls (IrApp appTy _ _) = checkAppTy decls appTy
-checkNodeBinderTys shared decls (IrCtor family ctor tys args) =
-  checkCtorTys shared decls family ctor tys (listLength args)
-checkNodeBinderTys shared decls (IrProj _ _ _ resTy) = checkNodeTy decls "projection" resTy
-checkNodeBinderTys shared decls (IrRecUpd _ _ _ resTy) = checkNodeTy decls "update" resTy
-checkNodeBinderTys shared decls (IrNatCase scrut fresh zero succ catch) =
-  Compiler.Common.Check.bind
-    (checkAltBinderTysM decls zero)
-    (\_ => Compiler.Common.Check.bind (checkAltBinderTysM decls succ) (\_ => checkAltBinderTysM decls catch))
-checkNodeBinderTys shared decls (IrCast from to _) =
-  Compiler.Common.Check.bind (checkIrTyM decls from) (\_ => checkIrTyM decls to)
-checkNodeBinderTys shared decls (IrTail inner) = checkNodeBinderTys shared decls inner
-checkNodeBinderTys shared decls _ = OkC 0
+checkNodeBinderTys shared decls ir =
+  case ir of
+    IrVar b =>
+      if b.irBinderErased then
+        icInternal "erased binder reached runtime IR variable"
+      else
+        case b.irBinderTy of
+          Nothing => icInternal "IR variable binder has no runtime type slot"
+          Just ty => checkTyArity decls ty
+    IrGlobal _ => OkC 0
+    IrRt _ => OkC 0
+    IrInt _ => OkC 0
+    IrStr _ => OkC 0
+    IrBool _ => OkC 0
+    IrFloatLit _ => OkC 0
+    IrCtor family ctor tys args => checkCtorTys shared decls family ctor tys (listLength args)
+    IrProj _ _ _ resTy => checkNodeTy decls "projection" resTy
+    IrRecUpd _ _ _ resTy => checkNodeTy decls "update" resTy
+    IrRtApp _ _ => OkC 0
+    IrCast from to _ =>
+      Compiler.Common.Check.bind (checkNodeTy decls "cast source" from) (\_ => checkNodeTy decls "cast target" to)
+    IrLet bs scrut body => checkBinderTysOf decls bs
+    IrLam bs spec _ =>
+      if anyErasedBinder bs then
+        icInternal "IR lambda carries an erased binder placeholder"
+      else
+        Compiler.Common.Check.bind (checkBinderTysOf decls bs) (\_ => checkNodeTy decls "lambda" spec.irLamResultTy)
+    IrApp appTy _ _ => checkAppTy decls appTy
+    IrTail inner => checkNodeBinderTys shared decls inner
+    IrIf _ _ _ => OkC 0
+    IrCase caseTy resultTy _ alts =>
+      Compiler.Common.Check.bind
+        (checkNodeTy decls "case scrutinee" caseTy)
+        (\_ => Compiler.Common.Check.bind (checkNodeTy decls "case" resultTy) (\_ => checkAltBinderTys decls alts))
+    IrNatCase _ _ zero succ catch =>
+      Compiler.Common.Check.bind
+        (checkAltBinderTysM decls zero)
+        (\_ => Compiler.Common.Check.bind (checkAltBinderTysM decls succ) (\_ => checkAltBinderTysM decls catch))
+    IrConcatMany _ => OkC 0
 
 checkAppTy : List IrTyDecl -> Maybe (IrTy, IrTy) -> Check Int
 checkAppTy decls Nothing = icInternal "IR application has an empty runtime type slot"
@@ -305,7 +332,7 @@ checkBinderTysList decls (b :: rest) =
       Just _ => icInternal "erased binder carries a runtime type annotation"
   else
     case b.irBinderTy of
-      Nothing => checkBinderTysList decls rest
+      Nothing => icInternal "runtime binder has no runtime type slot"
       Just ty => Compiler.Common.Check.bind (checkTyArity decls ty) (\_ => checkBinderTysList decls rest)
 
 checkAltBinderTys : List IrTyDecl -> List IrAlt -> Check Int
@@ -342,6 +369,8 @@ checkTyArityIn decls slots (IrTyArray a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyRef a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyFun d c) =
   Compiler.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
+checkTyArityIn decls slots (IrTyEffFun _ d c) =
+  Compiler.Common.Check.bind (checkTyArityIn decls slots d) (\_ => checkTyArityIn decls slots c)
 checkTyArityIn decls slots (IrTyEffArrow _ a) = checkTyArityIn decls slots a
 checkTyArityIn decls slots (IrTyData fam args) =
   case tyDeclArityOf decls fam of
@@ -373,7 +402,11 @@ validateTyDeclsGo all (d :: rest) =
 
 checkDeclSlots : List IrTyDecl -> IrTyDecl -> Check Int
 checkDeclSlots all (IrVariantDecl name n ctors) = checkDeclCtorSlots all name n ctors
-checkDeclSlots all (IrRecordDecl name n fields tys) = checkTyArityListIn all (Just n) tys
+checkDeclSlots all (IrRecordDecl name n fields tys) =
+  if listLength fields == listLength tys && listLength fields == n then
+    checkTyArityListIn all (Just n) tys
+  else
+    icInternal "record declaration `${name}` has inconsistent layout/arity/type slots"
 checkDeclSlots all (IrUnboxedDecl name n ty) = checkTyArityIn all (Just n) ty
 
 checkDeclCtorSlots : List IrTyDecl -> String -> Int -> List (String, List IrTy) -> Check Int
@@ -423,8 +456,10 @@ checkScopedDefs (d :: rest) =
       let
         scope = irDefParams d
       in Compiler.Common.Check.bind
-        (checkScopedWork (scopedFuelOf body + 1) [(scope, body)])
-        (\_ => checkScopedDefs rest)
+        (checkBinderTypesPresent scope)
+        (\_ => Compiler.Common.Check.bind
+          (checkScopedWork (scopedFuelOf body + 1) [(scope, body)])
+          (\_ => checkScopedDefs rest))
 
 scopedFuelOf : Ir -> Int
 scopedFuelOf body = 8 * irSize body + 64
@@ -438,8 +473,85 @@ checkScopedWork fuel work =
       [] => OkC 0
       (scope, ir) :: rest =>
         case ir of
-          IrVar b => if b.irBinderErased then icInternal "erased binder reached runtime IR" else if memBinder b scope then checkScopedWork (fuel - 1) rest else icInternal "IR variable references a binder outside its scope"
-          _ => checkScopedWork (fuel - 1) (append (scopedChildren scope ir) rest)
+          IrVar b =>
+            if b.irBinderErased then
+              icInternal "erased binder reached runtime IR"
+            else if not (memBinder b scope) then
+              icInternal "IR variable references a binder outside its scope"
+            else if not (binderHasTy b) then
+              icInternal "IR variable has no runtime type slot"
+            else
+              checkScopedWork (fuel - 1) rest
+          _ =>
+            Compiler.Common.Check.bind (checkNodeSlots ir) (
+              \_ => checkScopedWork (fuel - 1) (append (scopedChildren scope ir) rest)
+            )
+
+binderHasTy : IrBinder -> Bool
+binderHasTy b =
+  if b.irBinderErased then
+    True
+  else
+    case b.irBinderTy of
+      Just _ => True
+      Nothing => False
+
+checkBinderTypesPresent : List IrBinder -> Check Int
+checkBinderTypesPresent [] = OkC 0
+checkBinderTypesPresent (b :: rest) =
+  if binderHasTy b then
+    checkBinderTypesPresent rest
+  else
+    icInternal "runtime binder has no runtime type slot"
+
+checkMaybeTyPresent : String -> Maybe IrTy -> Check Int
+checkMaybeTyPresent what Nothing = icInternal "IR node `${what}` has an empty runtime type slot"
+checkMaybeTyPresent _ (Just _) = OkC 0
+
+-- 链间校验（不依赖声明表）：节点自带的类型槽与引入 binder 都必须显式带运行时类型。
+checkNodeSlots : Ir -> Check Int
+checkNodeSlots ir =
+  case ir of
+    IrVar b => if binderHasTy b then OkC 0 else icInternal "IR variable has no runtime type slot"
+    IrGlobal _ => OkC 0
+    IrRt _ => OkC 0
+    IrInt _ => OkC 0
+    IrStr _ => OkC 0
+    IrBool _ => OkC 0
+    IrFloatLit _ => OkC 0
+    IrCtor _ _ _ _ => OkC 0
+    IrProj _ _ _ resTy => checkMaybeTyPresent "projection" resTy
+    IrRecUpd _ _ _ resTy => checkMaybeTyPresent "update" resTy
+    IrRtApp _ _ => OkC 0
+    IrCast from to _ =>
+      Compiler.Common.Check.bind (checkMaybeTyPresent "cast source" from) (\_ => checkMaybeTyPresent "cast target" to)
+    IrLet bs _ _ => checkBinderTypesPresent bs
+    IrLam bs spec _ =>
+      Compiler.Common.Check.bind (checkBinderTypesPresent bs) (\_ => checkMaybeTyPresent "lambda" spec.irLamResultTy)
+    IrApp appTy _ _ =>
+      case appTy of
+        Just _ => OkC 0
+        Nothing => icInternal "IR application has an empty runtime type slot"
+    IrTail _ => OkC 0
+    IrIf _ _ _ => OkC 0
+    IrCase caseTy resultTy _ alts =>
+      Compiler.Common.Check.bind
+        (checkMaybeTyPresent "case scrutinee" caseTy)
+        (\_ => Compiler.Common.Check.bind (checkMaybeTyPresent "case" resultTy) (\_ => checkAltTypesPresent alts))
+    IrNatCase _ _ zero succ catch =>
+      Compiler.Common.Check.bind
+        (checkAltMTypesPresent zero)
+        (\_ => Compiler.Common.Check.bind (checkAltMTypesPresent succ) (\_ => checkAltMTypesPresent catch))
+    IrConcatMany _ => OkC 0
+
+checkAltTypesPresent : List IrAlt -> Check Int
+checkAltTypesPresent [] = OkC 0
+checkAltTypesPresent (alt :: rest) =
+  Compiler.Common.Check.bind (checkBinderTypesPresent (irAltBindersOf alt)) (\_ => checkAltTypesPresent rest)
+
+checkAltMTypesPresent : Maybe IrAlt -> Check Int
+checkAltMTypesPresent Nothing = OkC 0
+checkAltMTypesPresent (Just alt) = checkBinderTypesPresent (irAltBindersOf alt)
 
 -- 子节点 + 它们的作用域：只有 `IrLam` / `IrLet` / `IrCase` / `IrNatCase` 引入 binder。
 scopedChildren : List IrBinder -> Ir -> List (List IrBinder, Ir)

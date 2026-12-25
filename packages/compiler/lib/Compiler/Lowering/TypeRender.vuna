@@ -104,7 +104,7 @@ rowEntryKeyValue ln v =
     VNeutral (NGlobal g sp) =>
       if g == effLabelName ln then
         case sp of
-          fam :: _ => familyKeyValue fam
+          famP :: _ => familyKeyValue (firstOf famP)
           [] => Nothing
       else
         Just g
@@ -158,7 +158,7 @@ renderTyFuel ln fuel levels table defs dataTbl v =
               Just s => IrTyVar s
               -- 命名不到的局部类型变量：不透明运行时值。
               Nothing => IrTyOpaque
-          NGlobal g sp => renderTyGlobal ln fuel levels table defs dataTbl g sp
+          NGlobal g sp => renderTyGlobal ln fuel levels table defs dataTbl g (spineValues sp)
       _ => IrTyOpaque
 
 -- | primitive / canonical 族的 IR 运行时类型；`Nothing` = 普通 data（按声明渲染）。
@@ -264,6 +264,19 @@ isNilList : List a -> Bool
 isNilList [] = True
 isNilList _ = False
 
+-- | Core 箭头 → IR 类型的唯一构造规则：
+--   * Unit/零参箭头 → `IrTyEffArrow`（动作 thunk 边界，行保留）；
+--   * 空行显式参数 → `IrTyFun`；
+--   * 非空行显式参数 → `IrTyEffFun`（不得折叠进 `IrTyFun ... (IrTyEffArrow ...)`）。
+export irArrowTyOf : Bool -> IrRow -> IrTy -> IrTy -> IrTy
+irArrowTyOf unitDom row domTy codTy =
+  if unitDom then
+    IrTyEffArrow row codTy
+  else if irRowIsEmpty row then
+    IrTyFun domTy codTy
+  else
+    IrTyEffFun row domTy codTy
+
 export renderPiTy : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> IrTy
 renderPiTy ln levels table defs dataTbl lvl v = renderPiTyFuel ln 256 levels table defs dataTbl lvl v
 
@@ -279,13 +292,12 @@ renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
           irRow = renderIrRowValue ln defs row
         in if rigIsErased rig then
              renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0
-           else if unitDomValue ln dom then
-             -- 零参箭头（含空行纯箭头）共享动作边界；行显式带入 IR 类型。
-             IrTyEffArrow irRow (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0)
-           else if irRowIsEmpty irRow then
-             IrTyFun (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom) (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl (lvl + 1) next0)
            else
-             IrTyFun (renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom) (IrTyEffArrow irRow (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0))
+             irArrowTyOf
+               (unitDomValue ln dom)
+               irRow
+               (if unitDomValue ln dom then IrTyOpaque else renderPiTyFuel ln (fuel - 1) levels table defs dataTbl lvl dom)
+               (renderActionCodTy ln fuel levels table defs dataTbl (lvl + 1) next0)
       _ => renderTyFuel ln fuel levels table defs dataTbl v
 
 -- 单个字段的运行时类型 + 下一个不透明参数槽。
@@ -306,12 +318,13 @@ renderFieldTy ln levels table defs dataTbl lvl (VNeutral n) slot =
           icInternal
             "constructor field type mentions a type variable outside the family's runtime parameter slots"
     NGlobal g sp =>
+      let idxs = spineValues sp in
       if g == structTypeName ln then
-        case sp of
+        case idxs of
           rowVal :: _ => OkC (renderStructTyFuel ln 256 levels table defs dataTbl rowVal, slot)
           [] => icInternal "constructor field Struct has no row argument"
       else
-        case renderTyIntrinsicWith ln (\x => renderTyFuel ln 256 levels table defs dataTbl x) g sp of
+        case renderTyIntrinsicWith ln (\x => renderTyFuel ln 256 levels table defs dataTbl x) g idxs of
           Just t => OkC (t, slot)
           Nothing =>
             case reprTyIr ln g of
@@ -319,7 +332,7 @@ renderFieldTy ln levels table defs dataTbl lvl (VNeutral n) slot =
               Nothing =>
                 if HashMap.member g dataTbl then
                   OkC
-                    (IrTyData g (renderFamilyArgs ln 256 levels table defs dataTbl (lookupTyParamsIn table g) sp), slot)
+                    (IrTyData g (renderFamilyArgs ln 256 levels table defs dataTbl (lookupTyParamsIn table g) idxs), slot)
                 else
                   icInternal "constructor field type head is not a known family: ${g}"
 renderFieldTy _ levels table defs dataTbl lvl _ slot =
@@ -467,12 +480,7 @@ annotTyOfFuel fuel dflt env binders t =
                 Nothing => Nothing
                 Just codTy =>
                   let irRow = renderIrRowTerm (lwLangOf env) env.lwDefBodies row
-                  in if isUnitDomTerm (lwLangOf env) dom then
-                       Just (IrTyEffArrow irRow codTy)
-                     else if irRowIsEmpty irRow then
-                       Just (IrTyFun domTy codTy)
-                     else
-                       Just (IrTyFun domTy (IrTyEffArrow irRow codTy))
+                  in Just (irArrowTyOf (isUnitDomTerm (lwLangOf env) dom) irRow domTy codTy)
       TMeta _ => dflt
       TType _ => dflt
       TLam _ _ _ _ _ => dflt
@@ -798,9 +806,9 @@ peelIrFuns n (Just ty) =
   if n <= 0 then
     Just ty
   else
-    case ty of
-      IrTyFun _ cod => peelIrFuns (n - 1) (Just cod)
-      _ => Nothing
+    case irTyApplyResult ty of
+      Just cod => peelIrFuns (n - 1) (Just cod)
+      Nothing => Nothing
 
 -- 按定义签名逐个剥已应用的实参：擦除 binder 用项里的擦除实参实例化闭包，
 -- 其余 binder 只推进到后来的实参（结果类型不依赖运行时值本身）。
@@ -982,5 +990,6 @@ tyNamesInto IrTyBoxed acc = acc
 tyNamesInto (IrTyArray a) acc = tyNamesInto a acc
 tyNamesInto (IrTyRef a) acc = tyNamesInto a acc
 tyNamesInto (IrTyFun d c) acc = tyNamesInto c (tyNamesInto d acc)
+tyNamesInto (IrTyEffFun _ d c) acc = tyNamesInto c (tyNamesInto d acc)
 tyNamesInto (IrTyEffArrow _ a) acc = tyNamesInto a acc
 tyNamesInto (IrTyData fam args) acc = foldlTyNames args (pushDep fam acc)

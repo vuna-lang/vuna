@@ -35,6 +35,7 @@ data IrTyTag : Type where
   IrTyTagFun : IrTyTag
   IrTyTagBoxed : IrTyTag
   IrTyTagEffArrow : IrTyTag
+  IrTyTagEffFun : IrTyTag
 deriving (Eq, Enumerate)
 
 irTyTags : List IrTyTag
@@ -92,7 +93,16 @@ deriving (Eq, Enumerate)
 irDefTags : List IrDefTag
 irDefTags = allValues
 
-irLamRoleTags : List IrLamRole
+-- | `IrLamRole` 的线格式 tag 表：显式声明且只在末尾追加，不依赖模型枚举的
+-- `Enumerate` 顺序（模型里插入构造子不得漂移缓存/跨进程字节格式）。
+data IrLamRoleTag : Type where
+  IrLamRoleTagBeta : IrLamRoleTag
+  IrLamRoleTagDelay : IrLamRoleTag
+  IrLamRoleTagContinuation : IrLamRoleTag
+  IrLamRoleTagValue : IrLamRoleTag
+deriving (Eq, Enumerate)
+
+irLamRoleTags : List IrLamRoleTag
 irLamRoleTags = allValues
 
 -- ---------------------------------------------------------------
@@ -157,6 +167,7 @@ encIrTy fuel ty acc =
       IrTyFun d c => B.encTagAt irTyTags IrTyTagFun $ encIrTy (fuel - 1) d $ encIrTy (fuel - 1) c acc
       IrTyBoxed => B.encTagAt irTyTags IrTyTagBoxed acc
       IrTyEffArrow row a => B.encTagAt irTyTags IrTyTagEffArrow (encIrRow row (encIrTy (fuel - 1) a acc))
+      IrTyEffFun row d c => B.encTagAt irTyTags IrTyTagEffFun (encIrRow row (encIrTy (fuel - 1) d (encIrTy (fuel - 1) c acc)))
 
 encIrTys : Int -> List IrTy -> List String -> List String
 encIrTys fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrTysGo fuel xs acc
@@ -219,10 +230,17 @@ decIrTyTag IrTyTagData fuel c = decIrTyData fuel c
 decIrTyTag IrTyTagFun fuel c = decIrTyFun fuel c
 decIrTyTag IrTyTagBoxed fuel c = Just (IrTyBoxed, c)
 decIrTyTag IrTyTagEffArrow fuel c = decIrTyEffArrow fuel c
+decIrTyTag IrTyTagEffFun fuel c = decIrTyEffFun fuel c
 
 decIrTyEffArrow : Int -> B.Cur -> Maybe (IrTy, B.Cur)
 decIrTyEffArrow fuel c =
   B.thenPair (decIrRow fuel c) (\row, c1 => decIrTyWrap (\a => IrTyEffArrow row a) (fuel - 1) c1)
+
+decIrTyEffFun : Int -> B.Cur -> Maybe (IrTy, B.Cur)
+decIrTyEffFun fuel c =
+  B.thenPair (decIrRow fuel c) (\row, c1 =>
+    B.thenPair (decIrTy (fuel - 1) c1) (\d, c2 =>
+      B.thenPair (decIrTy (fuel - 1) c2) (\cod, c3 => Just (IrTyEffFun row d cod, c3))))
 
 decIrTyWrap : (IrTy -> IrTy) -> Int -> B.Cur -> Maybe (IrTy, B.Cur)
 decIrTyWrap wrap fuel c = B.thenPair (decIrTy fuel c) (\a, c1 => Just (wrap a, c1))
@@ -457,7 +475,12 @@ encIrCases fuel (IrNatCase scrut fresh zero succ catch) acc =
 encIrCases fuel (IrConcatMany parts) acc = B.encTagAt irTags IrTagConcatMany (encIrs (fuel - 1) parts acc)
 
 encIrLamRole : IrLamRole -> List String -> List String
-encIrLamRole role acc = B.encTagAt irLamRoleTags role acc
+encIrLamRole role acc =
+  case role of
+    IrLamBeta => B.encTagAt irLamRoleTags IrLamRoleTagBeta acc
+    IrLamDelay => B.encTagAt irLamRoleTags IrLamRoleTagDelay acc
+    IrLamContinuation => B.encTagAt irLamRoleTags IrLamRoleTagContinuation acc
+    IrLamValue => B.encTagAt irLamRoleTags IrLamRoleTagValue acc
 
 encIrs : Int -> List Ir -> List String -> List String
 encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
@@ -624,7 +647,12 @@ decIrLamRole fuel c =
   B.thenPair (B.decTag fuel c) (\tag, rest =>
     case B.tagOfIndex irLamRoleTags tag of
       Nothing => Nothing
-      Just role => Just (role, rest))
+      Just roleTag =>
+        case roleTag of
+          IrLamRoleTagBeta => Just (IrLamBeta, rest)
+          IrLamRoleTagDelay => Just (IrLamDelay, rest)
+          IrLamRoleTagContinuation => Just (IrLamContinuation, rest)
+          IrLamRoleTagValue => Just (IrLamValue, rest))
 
 decIrApp : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrApp fuel c =

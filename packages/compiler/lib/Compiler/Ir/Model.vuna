@@ -93,8 +93,11 @@ export data IrTy(..) : Type where
   IrTyRef : IrTy -> IrTy
   -- | 程序数据族应用（族名 + 运行时类型实参）。
   IrTyData : String -> List IrTy -> IrTy
-  -- | 显式函数类型（隐式 Pi 已剥掉）。
+  -- | 纯显式函数类型（隐式 Pi 已剥掉，行必须为空）。
   IrTyFun : IrTy -> IrTy -> IrTy
+  -- | 带非空效应行的显式函数箭头（`A ->{r} B`）：与 `IrTyFun A (IrTyEffArrow r B)`
+  --   （`A -> (() ->{r} B)`）不等价，不能折叠。
+  IrTyEffFun : IrRow -> IrTy -> IrTy -> IrTy
   -- | 零参箭头边界的运行时类型标注：`IrRow` 保存 Core 效应行（空行 / 开放尾 /
   --   不透明分别保留），payload 是箭头求值后的结果类型（未知时落 `IrTyOpaque`），
   --   覆盖 `() ->{r} a`（含空行的纯零参箭头）。行不参与运行时表示，只供
@@ -115,6 +118,7 @@ irTySubstVars args (IrTyArray a) = IrTyArray (irTySubstVars args a)
 irTySubstVars args (IrTyRef a) = IrTyRef (irTySubstVars args a)
 irTySubstVars args (IrTyData f xs) = IrTyData f (map (\x => irTySubstVars args x) xs)
 irTySubstVars args (IrTyFun d c) = IrTyFun (irTySubstVars args d) (irTySubstVars args c)
+irTySubstVars args (IrTyEffFun row d c) = IrTyEffFun row (irTySubstVars args d) (irTySubstVars args c)
 irTySubstVars args (IrTyEffArrow row a) = IrTyEffArrow row (irTySubstVars args a)
 
 irTyVarAt : List IrTy -> Int -> IrTy
@@ -125,6 +129,13 @@ irTyVarAt (x :: xs) i = if i <= 0 then x else irTyVarAt xs (i - 1)
 export irTyDataArgsOf : Maybe IrTy -> List IrTy
 irTyDataArgsOf (Just (IrTyData _ args)) = args
 irTyDataArgsOf _ = []
+
+-- | 应用一个运行时值实参后的结果类型：纯函数直接进余域；带行函数应用后得到动作 thunk
+--   （`IrTyEffArrow row cod`）。未知/非函数返回 `Nothing`。
+export irTyApplyResult : IrTy -> Maybe IrTy
+irTyApplyResult (IrTyFun _ cod) = Just cod
+irTyApplyResult (IrTyEffFun row _ cod) = Just (IrTyEffArrow row cod)
+irTyApplyResult _ = Nothing
 
 -- | 列表按下标取 `IrTy`（越界返回 `Nothing`）。
 export irTyAt : List IrTy -> Int -> Maybe IrTy
@@ -146,6 +157,7 @@ irTyAnnotatable (IrTyArray a) = irTyAnnotatable a
 irTyAnnotatable (IrTyRef a) = irTyAnnotatable a
 irTyAnnotatable (IrTyData _ args) = allAnnotatableIrTys args
 irTyAnnotatable (IrTyFun a b) = if irTyAnnotatable a then irTyAnnotatable b else False
+irTyAnnotatable (IrTyEffFun _ a b) = if irTyAnnotatable a then irTyAnnotatable b else False
 irTyAnnotatable (IrTyEffArrow _ a) = irTyAnnotatable a
 
 
@@ -187,7 +199,7 @@ sameBinderId a b = a.irBinderId == b.irBinderId
 
 -- | 源码名 binder。
 export mkIrBinder : Int -> String -> IrBinder
-mkIrBinder id name = IrBinder id (IrBUser name) False Nothing
+mkIrBinder id name = IrBinder id (IrBUser name) False (Just IrTyOpaque)
 
 -- | 带运行时类型标注的源码名 binder。
 export mkIrBinderTyped : Int -> String -> IrTy -> IrBinder
@@ -203,7 +215,7 @@ mkIrBinderErased = IrBinder 0 IrBWild True Nothing
 
 -- | case 分支 fresh binder：稳定 id + 渲染序号。
 export mkIrBinderArm : Int -> Int -> IrBinder
-mkIrBinderArm id n = IrBinder id (IrBArm n) False Nothing
+mkIrBinderArm id n = IrBinder id (IrBArm n) False (Just IrTyOpaque)
 
 
 -- ---------------------------------------------------------------

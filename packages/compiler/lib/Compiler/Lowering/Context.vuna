@@ -362,15 +362,15 @@ collectUsedLevelsFuel ln fuel tps table datas lvl v =
       VPi name implicit _rig _row dom clo => if implicit then collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl dom) $ collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl []
       VNeutral n =>
         case n of
-          NVar _name lvl2 sp => append (if memIntIn lvl2 tps then [lvl2] else []) (collectUsedSpineFuel ln (fuel - 1) tps table datas lvl sp)
+          NVar _name lvl2 sp => append (if memIntIn lvl2 tps then [lvl2] else []) (collectUsedSpineFuel ln (fuel - 1) tps table datas lvl (spineValues sp))
           NGlobal g sp =>
             case findDtData g datas of
-              Just _gd => collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl (lookupUsedIn table g) sp
-              Nothing => collectUsedSpineFuel ln (fuel - 1) tps table datas lvl sp
+              Just _gd => collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl (lookupUsedIn table g) (spineValues sp)
+              Nothing => collectUsedSpineFuel ln (fuel - 1) tps table datas lvl (spineValues sp)
       VType _ => []
-      VLam _ _ _ => []
+      VLam _ _ _ _ => []
       VMeta _ _ => []
-      VApp _ _ => []
+      VApp _ _ _ => []
       VCon _ _ => []
       VCase _ _ => []
       VProj _ _ _ _ _ => []

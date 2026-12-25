@@ -67,6 +67,8 @@ irTyFunSplitGo n mty acc =
   else
     case mty of
       Just (IrTyFun dom cod) => irTyFunSplitGo (n - 1) (Just cod) (dom :: acc)
+      Just (IrTyEffFun row dom cod) =>
+        if n == 1 then Just (reverse (dom :: acc), IrTyEffArrow row cod) else Nothing
       _ => Nothing
 
 -- | 运行时类型 → kind。`Nothing`（未记录）落 `KMissing`；超深类型按 fuel 收口到
@@ -96,6 +98,7 @@ irKindOfTyGo fuel decls ty =
       IrTyArray _ => KRef
       IrTyRef _ => KRef
       IrTyFun _ _ => KRef
+      IrTyEffFun _ _ _ => KRef
       IrTyVar _ => KVar
       IrTyOpaque => KOpaque
       IrTyBoxed => KRef

@@ -105,7 +105,7 @@ structRowOfType ln v =
     VNeutral (NGlobal g sp) =>
       if g == structTypeName ln then
         case sp of
-          row :: _ => Just row
+          rowP :: _ => Just (firstOf rowP)
           [] => Nothing
       else
         Nothing
@@ -118,9 +118,9 @@ structFieldEntryParts ln v =
     VNeutral (NGlobal g sp) =>
       if g == fieldTypeName ln then
         case sp of
-          label :: ty :: _ =>
-            case label of
-              VStr s => Just (s, ty)
+          labelP :: tyP :: _ =>
+            case firstOf labelP of
+              VStr s => Just (s, firstOf tyP)
               _ => Nothing
           _ => Nothing
       else

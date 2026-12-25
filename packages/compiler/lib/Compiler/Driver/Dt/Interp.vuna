@@ -18,6 +18,7 @@ import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Core.Term
 import Compiler.Core.Eval
+import Compiler.Core.MainEntry
 import Compiler.Elab.Types
 import Compiler.Frontend.Ast
 import Compiler.Lowering.Entry
@@ -59,7 +60,7 @@ evalDtMainCore program =
             mainVal =
               normalize (HashMap.fromList table) sols normalizeFuelBound
                 $ VNeutral $ NGlobal entryMain []
-          in if not (mainActionKind ln (dtDefType mainDef) == "") then
+          in if not (mainActionKind ln (HashMap.fromList table) sols (dtDefType mainDef) == "") then
             cgErr0 InterpCannotExecuteEffects
           else
             case mainVal of
@@ -74,10 +75,10 @@ evalDtMainCore program =
                   Nothing => interpMainShow table sols mainVal
               VType _ => interpMainShow table sols mainVal
               VPi _ _ _ _ _ _ => interpMainShow table sols mainVal
-              VLam _ _ _ => interpMainShow table sols mainVal
+              VLam _ _ _ _ => interpMainShow table sols mainVal
               VNeutral _ => interpMainShow table sols mainVal
               VMeta _ _ => interpMainShow table sols mainVal
-              VApp _ _ => interpMainShow table sols mainVal
+              VApp _ _ _ => interpMainShow table sols mainVal
               VCase _ _ => interpMainShow table sols mainVal
               VProj _ _ _ _ _ => interpMainShow table sols mainVal
               VRecUpd _ _ _ _ _ => interpMainShow table sols mainVal
@@ -89,7 +90,7 @@ evalDtMainCore program =
 -- main 钩子走同一展示（Show 字典投影）。
 interpMainShow : List (String, Term) -> Sols -> Value -> Check String
 interpMainShow table sols mainVal =
-  case normalize (HashMap.fromList table) sols normalizeFuelBound $ VNeutral $ NGlobal mainShowDefName [mainVal] of
+  case normalize (HashMap.fromList table) sols normalizeFuelBound $ VNeutral $ NGlobal mainShowDefName [(mainVal, Rig1)] of
     -- 与非内建 main 的编译路径一致：main 钩子直接 `print_endline (show T x)`（不加引号），
     -- 所以 interp 也返回 raw 文本（内建 String main 仍走 dt_show_string 的加引号形态）。
     VStr s => OkC s
@@ -102,18 +103,16 @@ stuckText v =
     s = showValueAt 6 v
   in if strLength s > 300 then substring 0 300 s ++ "…" else s
 
--- | main 的动作层类别："Action"（行已处理干净的动作入口）/ ""（纯 main）。
-mainActionKind : LangNames -> Term -> String
-mainActionKind ln (TPi _ False _ row dom _cod) =
-  case dom of
-    TGlobal g =>
-      if g == unitTypeName ln && not (rowTermIsNilInterp ln row) then "Action" else ""
-    _ => ""
-mainActionKind _ _ = ""
-
-rowTermIsNilInterp : LangNames -> Term -> Bool
-rowTermIsNilInterp ln (TCon c args) = c == effRowNilCtor ln && length args == 0
-rowTermIsNilInterp _ _ = False
+-- | main 的动作层类别："Action"（语义非空行的零参箭头入口）/ ""（纯 main）。
+-- 与 Elab/Lowering 共用 `Core.MainEntry` 的行分类，不读语法上的空行构造子。
+mainActionKind : LangNames -> HashMap String Term -> Sols -> Term -> String
+mainActionKind ln defs sols ty =
+  case zeroArgArrowTermParts ln ty of
+    Nothing => ""
+    Just p =>
+      case classifyMainRow ln defs sols (firstOf p) of
+        MainRowEmpty => ""
+        _ => "Action"
 
 findMainDef : String -> List DtDef -> Maybe DtDef
 findMainDef _ [] = Nothing

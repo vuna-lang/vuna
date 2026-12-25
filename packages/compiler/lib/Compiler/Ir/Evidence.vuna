@@ -1516,7 +1516,7 @@ runtimePlanOf plan =
   HandlerPlan plan.hpLang plan.hpKey plan.hpClauses (fieldBindersFor 0 plan.hpClauses) plan.hpAnswer True plan.hpSafe
 
 clauseFieldClosure : EvidenceClause -> Ir
-clauseFieldClosure c = IrLam c.ecBinders (mkIrLamSpec IrLamValue Nothing) c.ecExpr
+clauseFieldClosure c = IrLam c.ecBinders (mkIrLamSpec IrLamValue (Just IrTyOpaque)) c.ecExpr
 
 nthBinderEv : Int -> List IrBinder -> Maybe IrBinder
 nthBinderEv i xs =
@@ -1545,6 +1545,10 @@ wrapFunTys (t :: rest) res = IrTyFun t (wrapFunTys rest res)
 insertCaptureArrows : Int -> List IrTy -> IrTy -> IrTy
 insertCaptureArrows n tys (IrTyFun a b) =
   if n <= 0 then wrapFunTys tys (IrTyFun a b) else IrTyFun a (insertCaptureArrows (n - 1) tys b)
+-- 带行箭头插入捕获纯参数后，克隆体成为「原参数 -> 捕获参数 -> 动作 thunk」的纯叠层；
+-- 不能把捕获参数折叠进带行箭头本身。
+insertCaptureArrows n tys (IrTyEffFun row a b) =
+  if n <= 0 then wrapFunTys tys (IrTyEffFun row a b) else IrTyFun a (wrapFunTys tys (IrTyEffArrow row b))
 insertCaptureArrows _ tys ty = wrapFunTys tys ty
 
 addCaptureArrows : Int -> List IrTy -> Maybe IrTy -> Maybe IrTy
@@ -1556,7 +1560,7 @@ extendCloneBody ar caps body =
   if lenIr caps == 0 then
     Just body
   else if ar == 0 then
-    Just (IrLam caps (mkIrLamSpec IrLamValue Nothing) body)
+    Just (IrLam caps (mkIrLamSpec IrLamValue (Just IrTyOpaque)) body)
   else
     case body of
       IrLam bs rt inner =>
@@ -1635,9 +1639,9 @@ peelFunN n ty =
   if n <= 0 then
     Just ty
   else
-    case ty of
-      IrTyFun _ cod => peelFunN (n - 1) cod
-      _ => Nothing
+    case irTyApplyResult ty of
+      Just cod => peelFunN (n - 1) cod
+      Nothing => Nothing
 
 arrowDomainsN : Int -> IrTy -> Maybe (List IrTy)
 arrowDomainsN n ty =
@@ -1649,6 +1653,8 @@ arrowDomainsN n ty =
         case arrowDomainsN (n - 1) cod of
           Nothing => Nothing
           Just rest => Just (dom :: rest)
+      IrTyEffFun _ dom _ =>
+        if n == 1 then Just [dom] else Nothing
       _ => Nothing
 
 wrapBinderBase : Int
@@ -1694,6 +1700,7 @@ wrapCloneApplied defs cloneName origName caps applied st =
                                if irTyAnnotatable resTy then resTy
                                else case resTy of
                                  IrTyEffArrow row _ => IrTyEffArrow row IrTyOpaque
+                                 IrTyEffFun row d _ => IrTyEffFun row (if irTyAnnotatable d then d else IrTyOpaque) IrTyOpaque
                                  _ => IrTyOpaque
                              call = appendExtraArgs (applyAllIr (IrGlobal cloneName) (append applied (map (\b => IrVar b) bs))) caps
                              st2 = EvidenceSpecState st.essUsed st.essMemo st.essClones (st.essNextId + restAr)
@@ -1955,6 +1962,7 @@ tySafeForDecls safe ty =
     IrTyArray a => tySafeForDecls safe a
     IrTyRef _ => False
     IrTyFun _ _ => False
+    IrTyEffFun _ _ _ => False
     IrTyEffArrow _ _ => False
     IrTyData fam args =>
       memStr fam safe && allSafeTys safe args
@@ -2007,6 +2015,7 @@ tySafeDeclFieldIn safe decls ty =
     IrTyArray a => tySafeDeclFieldIn safe decls a
     IrTyRef _ => False
     IrTyFun _ _ => False
+    IrTyEffFun _ _ _ => False
     IrTyEffArrow _ _ => False
     IrTyData fam args =>
       memStr fam safe
@@ -2040,6 +2049,7 @@ tyEffectFree safe ty =
     IrTyArray a => tyEffectFree safe a
     IrTyRef _ => False
     IrTyFun _ _ => False
+    IrTyEffFun _ _ _ => False
     IrTyEffArrow _ _ => False
     IrTyData fam args => memStr fam safe && allSafeTys safe args
 
@@ -2919,13 +2929,13 @@ materializeEntry entry used =
              if irEntryIsActionOf e then
                let
                  name = freshEntryName used
-                 mainExpr = IrApp Nothing (IrGlobal h) (IrGlobal (irEntryMainOf e))
+                 mainExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal h) (IrGlobal (irEntryMainOf e))
                  fullExpr =
                    case irEntryRunOf e of
-                     Just rm => IrApp Nothing (IrGlobal rm) mainExpr
+                     Just rm => IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal rm) mainExpr
                      Nothing => mainExpr
                  deps = dedupeStr (irGlobalsOf fullExpr)
-                 def = IrDef name 0 deps Nothing (IrDefBody [] Nothing fullExpr) False False Nothing
+                 def = IrDef name 0 deps (Just IrTyOpaque) (IrDefBody [] (Just IrTyOpaque) fullExpr) False False Nothing
                  entry2 = IrEntry (irEntryShowOf e) name (irEntryIsActionOf e) Nothing [] (irEntryRowTagsOf e)
                in EntryMat (Just entry2) (Just (IrGroup False [def]))
              else

@@ -53,7 +53,7 @@ canonIr next env ir =
         (IrVar b, next)
       else
         case HashMap.lookup b.irBinderId env of
-          Just bound => (IrVar (IrBinder bound.irBinderId bound.irBinderName b.irBinderErased b.irBinderTy), next)
+          Just bound => (IrVar bound, next)
           Nothing => (IrVar b, next)
     IrGlobal n => (IrGlobal n, next)
     IrCtor fam ctor tys args =>
