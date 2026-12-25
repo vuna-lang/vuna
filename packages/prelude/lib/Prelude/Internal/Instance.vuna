@@ -17,8 +17,13 @@ showParts (x :: rest) = show x `++` ", " `++` showParts rest
 instance Show a => Show (List a) where
   show xs = "[" `++` showParts xs
 
+showVecParts : Show a => {n : Nat} -> Vec n a -> String
+showVecParts Nil = "]"
+showVecParts (x :: Nil) = show x `++` "]"
+showVecParts (x :: rest) = show x `++` ", " `++` showVecParts rest
+
 instance Show a => Show (Vec n a) where
-  show xs = show (vecToList xs)
+  show xs = "[" `++` showVecParts xs
 
 showArrayParts : Show a => Array a -> Int -> Int -> String
 showArrayParts xs i k =

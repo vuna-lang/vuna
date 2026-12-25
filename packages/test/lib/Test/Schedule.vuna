@@ -31,7 +31,7 @@ lookupCost table id =
 -- | 内部：`owner/family/name` → `owner/family/`；不足三段时没有 family（`Nothing`）。
 familySelectorOf : String -> Maybe String
 familySelectorOf id =
-  case split "/" id of
+  case (split "/" id : List String) of
     owner :: family :: _ :: _ => Just "${owner}/${family}/"
     _ => Nothing
 

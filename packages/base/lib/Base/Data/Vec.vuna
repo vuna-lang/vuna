@@ -1,6 +1,12 @@
 
-export import Prelude (Vec(..), vecToList)
+export import Prelude (Vec(..))
 import Base.Container.Array as Array
+import Base.Data.List
+
+-- | 内部：向量转结构列表，仅用于底层模板替换桥接。
+vecToList : {n : Nat} -> Vec n a -> List a
+vecToList Nil = Nil
+vecToList (x :: xs) = x :: vecToList xs
 
 -- | 取首元素（长度非零由类型保证）。
 export vhead : {n : Nat} -> Vec (Succ n) a -> a

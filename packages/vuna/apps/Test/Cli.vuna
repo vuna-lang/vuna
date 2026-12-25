@@ -439,7 +439,7 @@ suiteShardOf parsed =
   case flagValue parsed "shard" of
     Nothing => OkC Nothing
     Just text =>
-      case split "/" text of
+      case (split "/" text : List String) of
         [iText, nText] =>
           case parseNonNegInt iText of
             Nothing => err "--shard requires i/N with non-negative integers, got `${text}`"
@@ -518,7 +518,7 @@ unweightedHint id =
 -- | 内部：case id → `owner/family/`；不足三段时给空串（只能在基线里写精确行）。
 familySelectorOf : String -> String
 familySelectorOf id =
-  case split "/" id of
+  case (split "/" id : List String) of
     owner :: family :: _ :: _ => "${owner}/${family}/"
     _ => ""
 

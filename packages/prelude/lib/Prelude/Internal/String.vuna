@@ -1,4 +1,4 @@
--- | 字符串工具。长度以 UTF-8 字节计（`Nat`）；底层只使用字符串原语（`strAt` / `strLength` / `strSubstring` / `strConcatMany` / `++`，以及 `Hashable` 用的 `strHash`）与 [Base.Data.List]。`split` / `trim` / `contains` / `parseInt` / `parseNat` 都按**字节索引**扫描，不建 `List Int` 中间链（`strUnpack` / `strPack` 只留给真正需要字节列表的调用方）；`split` 用显式 fuel 计步（上界 `2*len(text)+len(sep)+2`）满足终止性检查，空分隔符退化为逐字节切分。`Eq` / `Ord` / `Hashable` / `Semigroup` / `Monoid` 实例落在本模块。
+-- | 字符串工具。长度以 UTF-8 字节计（`Nat`）；底层只使用字符串原语（`strAt` / `strLength` / `strSubstring` / `strConcatMany` / `++`，以及 `Hashable` 用的 `strHash`）与 [Base.Data.List]。`split` / `trim` / `contains` / `parseInt` / `parseNat` 都按**字节索引**扫描，不建中间字节容器（`strUnpack` / `strPack` 只留给真正需要字节序列的调用方）；`split` 用显式 fuel 计步（上界 `2*len(text)+len(sep)+2`）满足终止性检查，空分隔符退化为逐字节切分。`split` / `lines` 通过 `Collection` 协议构造目标容器；`join` / `unlines` 目前仍以结构 List 为输入。`Eq` / `Ord` / `Hashable` / `Semigroup` / `Monoid` 实例落在本模块。
 -- `String` 是 primitive 类型，Eq / Ord 实例跟类型模块走（落点规则见 Base/Eq.vuna）。
 -- 模板字符串降级引用 Prelude.interp（split 依赖需要显式 import）。
 
@@ -13,13 +13,6 @@ import Prelude.Internal.Class
 import Prelude.Internal.Hashable
 import Prelude.Internal.Monoid
 
-_revOnto : List a -> List a -> List a
-_revOnto [] acc = acc
-_revOnto (x :: xs) acc = _revOnto xs (x :: acc)
-
-_reverse : List a -> List a
-_reverse xs = _revOnto xs []
-
 _map : (a -> b) -> List a -> List b
 _map f [] = []
 _map f (x :: xs) = f x :: _map f xs
@@ -29,39 +22,40 @@ export byteLength : String -> Nat
 byteLength s = natFromInt (strLength s)
 
 -- | 按分隔符切分，分隔符本身不保留；空分隔符退化为逐字节切分。用显式 fuel 计步
--- （`2*len(text)+len(sep)+2`）让扫描循环满足终止性检查；按索引扫描，不经过 `List Int`。
-export split : String -> String -> List String
+-- （`2*len(text)+len(sep)+2`）让扫描循环满足终止性检查；按索引扫描，不经过中间字节容器。
+-- 结果由目标类型通过 `Collection` 协议决定（如 `List` / `Sequence`）。
+export split : Collection c String => String -> String -> c String
 split sep text =
   let
     lt = strLength text
     ls = strLength sep
   in if ls == 0 then
-    splitChars text 0 lt (2 * lt + 2) []
+    splitChars text 0 lt (2 * lt + 2)
   else
-    splitSep sep text 0 0 lt ls (2 * lt + ls + 2) []
+    splitSep sep text 0 0 lt ls (2 * lt + ls + 2)
 
 -- | 内部：空分隔符的逐字节切分。
-splitChars : String -> Int -> Int -> Int -> List String -> List String
-splitChars s i n fuel acc =
+splitChars : Collection c String => String -> Int -> Int -> Int -> c String
+splitChars s i n fuel =
   if fuel <= 0 then
-    _reverse acc
+    collectionEmpty
   else if i >= n then
-    _reverse acc
+    collectionEmpty
   else
-    splitChars s (i + 1) n (fuel - 1) (strSubstring i 1 s :: acc)
+    collectionCons (strSubstring i 1 s) (splitChars s (i + 1) n (fuel - 1))
 
 -- | 内部：`split` 的扫描循环。`start` 是当前段起点，`i` 是扫描位置；命中分隔符时
 -- 收下当前段并跳到分隔符之后。
-splitSep : String -> String -> Int -> Int -> Int -> Int -> Int -> List String -> List String
-splitSep sep text start i n ls fuel acc =
+splitSep : Collection c String => String -> String -> Int -> Int -> Int -> Int -> Int -> c String
+splitSep sep text start i n ls fuel =
   if fuel <= 0 then
-    _reverse (strSubstring start (n - start) text :: acc)
+    collectionCons (strSubstring start (n - start) text) collectionEmpty
   else if i >= n then
-    _reverse (strSubstring start (n - start) text :: acc)
+    collectionCons (strSubstring start (n - start) text) collectionEmpty
   else if _sepAt sep text i n ls then
-    splitSep sep text (i + ls) (i + ls) n ls (fuel - 1) (strSubstring start (i - start) text :: acc)
+    collectionCons (strSubstring start (i - start) text) (splitSep sep text (i + ls) (i + ls) n ls (fuel - 1))
   else
-    splitSep sep text start (i + 1) n ls (fuel - 1) acc
+    splitSep sep text start (i + 1) n ls (fuel - 1)
 
 -- | 内部：`text` 从 `i` 起是否匹配整个分隔符。
 _sepAt : String -> String -> Int -> Int -> Int -> Bool
@@ -77,13 +71,12 @@ _interleave sep [] = []
 _interleave sep [x] = [x]
 _interleave sep (x :: rest) = x :: sep :: _interleave sep rest
 
--- | 按 `\n` 切分成行；与 `split` 一致，末尾换行会产生一个空串尾元素。
-export lines : String -> List String
+-- | 按 `\n` 切分；与 `split` 一致，末尾换行会产生一个空串尾元素。
+export lines : Collection c String => String -> c String
 lines s = split "\n" s
 
 -- | 每行补 `\n` 后拼接（`lines` 的逆操作，空列表得到空串）。
 export unlines : List String -> String
-unlines [] = ""
 unlines xs = strConcatMany (_map (\x => "${x}\n") xs)
 
 -- | 去掉左侧空白（空格 / `\t` / `\n` / `\r`）。

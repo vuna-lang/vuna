@@ -74,7 +74,7 @@ export module Compiler.Common.ErrorCatalog.Tool
 -- | 码的域前缀（`TC_TypeMismatch` → `TC`）。
 export codeDomain : String -> String
 codeDomain code =
-  case split "_" code of
+  case (split "_" code : List String) of
     [] => code
     d :: _ => d
 

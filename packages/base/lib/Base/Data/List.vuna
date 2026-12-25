@@ -205,6 +205,11 @@ instance Monoid (List a) where
 instance Foldable List where
   fold f z xs = foldr f z xs
 
+-- 容器收集协议：让 `split` / `lines` 等协议化 helper 仍可定向构造 `List`。
+instance Collection List a where
+  collectionEmpty = []
+  collectionCons x xs = x :: xs
+
 instance Applicative f => Traversable List f where
   mapM fun xs =
     case xs of

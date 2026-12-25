@@ -3,7 +3,6 @@ import Prelude.Internal.Fixity
 import Prelude.Internal.Prim
 import Prelude.Internal.Bool
 import Prelude.Internal.Class
-import Prelude.Internal.List
 import Prelude.Internal.Hashable
 import Prelude.Internal.Foldable
 import Prelude.Internal.Traversable
@@ -33,16 +32,6 @@ instance Applicative Result where
   liftA2 f (Ok x) (Ok y) = Ok (f x y)
   liftA2 f (Err e) _ = Err e
   liftA2 f _ (Err e) = Err e
-
-export traverse : (a -> Result b) -> List a -> Result (List b)
-traverse f [] = Ok []
-traverse f (x :: xs) =
-  case f x of
-    Err e => Err e
-    Ok y =>
-      case traverse f xs of
-        Err e => Err e
-        Ok ys => Ok (y :: ys)
 
 export mapError : (String -> String) -> Result a -> Result a
 mapError f (Ok x) = Ok x

@@ -782,7 +782,7 @@ lastSegmentGo _ (y :: rest) = lastSegmentGo y rest
 -- | 取点号名的最后一段。
 lastSegment : String -> String
 lastSegment s =
-  case split "." s of
+  case (split "." s : List String) of
     [] => s
     x :: rest => lastSegmentGo x rest
 

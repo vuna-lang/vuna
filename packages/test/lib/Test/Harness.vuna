@@ -126,7 +126,7 @@ innerResultLine r = "${resultNameOf r}\t${statusText (statusOf r)}\t${strFromInt
 
 -- | 模块 id → 私有运行目录名（`/` 展开成 `_`；单模块 wrapper 已传入安全名，幂等）。
 caseDirKey : String -> String
-caseDirKey s = join "_" (split "/" s)
+caseDirKey s = join "_" (split "/" s : List String)
 
 -- | 读运行目录；suite 根由适配层以 `VUNA_SUITE_ROOT` 注入，不再把路径烧进 wrapper 源码。
 readRunEnv : String ->{env} Env

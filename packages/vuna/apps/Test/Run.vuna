@@ -628,7 +628,7 @@ loadCosts env =
 -- | 内部：`id<TAB><ms>` → `(id, ms)`；没有第二个字段时跳过（`Nothing`），第二个字段不是数字时按 100。
 parseCostLine : String -> Maybe (String, Int)
 parseCostLine line =
-  case split "\t" line of
+  case (split "\t" line : List String) of
     id :: ms :: _ => Just (id, fromMaybe 100 (parseLeadingInt ms))
     _ => Nothing
 
@@ -802,7 +802,7 @@ casePaths env c = map (stripRoot env) c.caseInputs
 -- | 内部：case 名的第一段（owner = 包名）。
 ownerOf : String -> String
 ownerOf name =
-  case split "/" name of
+  case (split "/" name : List String) of
     owner :: _ => owner
     _ => ""
 
@@ -1325,7 +1325,7 @@ inventoryLine env c =
 -- | 内部：case 名的第二段是 family（只对 family sidecar 用）。
 familyOfName : String -> String
 familyOfName name =
-  case split "/" name of
+  case (split "/" name : List String) of
     _ :: family :: _ => family
     _ => ""
 
@@ -1410,11 +1410,11 @@ familyDirPrefix rel = if contains "cases/" rel then familyPrefix rel else rel
 -- | 内部：`<前缀>cases/<族>/`；缺族目录时原样返回。
 familyPrefix : String -> String
 familyPrefix rel =
-  case split "cases/" rel of
+  case (split "cases/" rel : List String) of
     before :: rest =>
       case rest of
         after :: _ =>
-          case split "/" after of
+          case (split "/" after : List String) of
             seg :: _ => "${before}cases/${seg}/"
             [] => rel
         [] => rel
@@ -1485,7 +1485,7 @@ fixtureEntryOf dir familyDir entry name =
 
 -- | 内部：family 模板里的 `${case_name}` 替换成 case 目录名。
 substName : String -> String -> String
-substName name text = join name (split "\${case_name}" text)
+substName name text = join name (split "\${case_name}" text : List String)
 
 -- | 内部：一个 family 声明的目录里应被 case 认领的夹具（相对路径）；目录不存在给空列表。
 familyFixtures : String -> Family ->{fs} (List String)
