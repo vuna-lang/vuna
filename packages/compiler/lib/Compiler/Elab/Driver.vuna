@@ -112,7 +112,7 @@ elabSigsGo ((name, ctxExprs, tyExpr, sigSpan) :: rest) globals ec acc =
 -- 等）；其余签名仍在 data/class/instance 头之后按源顺序精化。早期精化后恢复
 -- `ecGlobalsComplete = False`，让后续 data 体阶段仍能通过 globals 列表看到构造子。
 kindEndsInTypeExpr : Expr -> Bool
-kindEndsInTypeExpr (EArrow _ _ _ _ _ cod _) = kindEndsInTypeExpr cod
+kindEndsInTypeExpr (EArrow@{ cod, .. }) = kindEndsInTypeExpr cod
 kindEndsInTypeExpr (EVar "Type" _) = True
 kindEndsInTypeExpr (EApp (EVar "Type" _) _ _) = True
 kindEndsInTypeExpr _ = False
@@ -140,7 +140,7 @@ filterEarlyAliasDecls : List String -> List Decl -> List Decl
 filterEarlyAliasDecls names [] = []
 filterEarlyAliasDecls names (d :: rest) =
   case d of
-    DFun name _pats _body _sp =>
+    DFun@{ name, pats = _pats, body = _body, ref = _sp } =>
       if memName name names then d :: filterEarlyAliasDecls names rest else filterEarlyAliasDecls names rest
     _ => filterEarlyAliasDecls names rest
 
@@ -160,6 +160,12 @@ elabEarlyAliasBodies allDecls names globals ec =
 -- 若签名依赖同模块 data 族名，则回退到「先 data 头、再别名签名、再 data 体」。
 elabDatasWithSigSplit : List Decl -> List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> Check (List DtData, List (String, Term), Ec, List (String, List Expr, Expr, Span))
 elabDatasWithSigSplit allDecls sigs startGlobals startEc =
+  Compiler.Common.Check.bind (validateDataCtorFieldGroups allDecls) (
+      \_ => elabDatasWithSigSplitGo allDecls sigs startGlobals startEc
+    )
+
+elabDatasWithSigSplitGo : List Decl -> List (String, List Expr, Expr, Span) -> List (String, Term) -> Ec -> Check (List DtData, List (String, Term), Ec, List (String, List Expr, Expr, Span))
+elabDatasWithSigSplitGo allDecls sigs startGlobals startEc =
   let
     dataDecls = collectDataDecls allDecls []
     split = partitionEarlyTypeSigs sigs
@@ -250,7 +256,7 @@ declaredDictBinders : Ec -> Term -> List DeclDictBinder
 declaredDictBinders ec ty = declaredDictBindersGo ec emptyCtx ty []
 
 declaredDictBindersGo : Ec -> Ctx -> Term -> List DeclDictBinder -> List DeclDictBinder
-declaredDictBindersGo ec ctx (TPi n True rig _row dom cod) acc =
+declaredDictBindersGo ec ctx (TPi@{ name = n, implicit = True, rig, row = _row, dom, cod }) acc =
   let
     domVal = eval (ecLangOf ec) (ctxEnv CtxEnvDeclared ctx) dom
     acc2 = if isDictDomain ec domVal then (::) (DeclDictBinder n (ctxDepth ctx) domVal) acc else acc
@@ -327,7 +333,7 @@ clausesTblGo : List Decl -> HashMap String (List (List Pat, Expr)) -> HashMap St
 clausesTblGo [] t = t
 clausesTblGo (d :: rest) t =
   case d of
-    DFun n pats body _sp =>
+    DFun@{ name = n, pats, body, ref = _sp } =>
       let
         cur =
           case HashMap.lookup n t of
@@ -397,7 +403,7 @@ elabOneDef decls globals name tyTerm sp ec =
                               -- 签名阶段与最终 DtProgram 里用，正文阶段以表为准）。
                               ecGlobals = ecPutGlobalsTbl liftedEc $ HashMap.insert name liftedTy $ ecGlobalsTbl liftedEc
                               ecWithDef = ecAddDef ecGlobals (name, cleanTerm)
-                            in OkC (DtDef name liftedTy cleanTerm (Just sp), ecWithDef)
+                            in OkC (DtDef@{ name, ty = liftedTy, body = cleanTerm, span = Just sp }, ecWithDef)
                     )
           )
     )
@@ -423,7 +429,7 @@ export elabBodies : Bool -> List Decl -> List (String, Term) -> List (String, Te
 elabBodies recover [] globals doneDefs acc ec = OkC (reverse acc, ec)
 elabBodies recover (d :: rest) globals doneDefs acc ec =
   case d of
-    DFun name _pats _body sp =>
+    DFun@{ name, pats = _pats, body = _body, ref = sp } =>
       case globalsLookup name globals ec of
         Nothing =>
           case tcErr1 (nodeRefSpan sp) (ExpectedSignature name) name of
@@ -437,7 +443,7 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
               case lookupEcDefBody name ec of
                 Just body =>
                   let
-                    def = DtDef name tyTerm body (Just (nodeRefSpan sp))
+                    def = DtDef@{ name, ty = tyTerm, body, span = Just (nodeRefSpan sp) }
                   in elabBodies recover rest globals ((name, tyTerm) :: doneDefs) (def :: acc) ec
                 Nothing => elabBodies recover rest globals doneDefs acc ec
           else
@@ -448,7 +454,7 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
               ErrC e => resumeBodies recover rest globals doneDefs acc ec e
     -- axiom 只产出无体/不透明的 `DtAxiom`（类型已在签名阶段精化进 globals）；
     -- 不进 Ec 的 defs 表（没有体可 delta 展开），也不进 doneDefs。
-    DAxiom name _tyExpr _ sp =>
+    DAxiom@{ name, ty = _tyExpr, ref = sp, .. } =>
       if startsWith "vuna_seal_" name then
         let
           target = strSubstring 10 (strLength name - 10) name
@@ -460,13 +466,13 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
               OkC _ => elabBodies recover rest globals doneDefs acc ec
               ErrC e => resumeBodies recover rest globals doneDefs acc ec e
           Just tyTerm => elabBodies recover rest globals doneDefs (DtAxiom name tyTerm (Just (nodeRefSpan sp)) :: acc) ec
-    DFamily _ _ _ _ _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
-    DSig _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
-    DClass _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
-    DInstance _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DFamily@{ .. } => elabBodies recover rest globals doneDefs acc ec
+    DSig@{ .. } => elabBodies recover rest globals doneDefs acc ec
+    DClass@{ .. } => elabBodies recover rest globals doneDefs acc ec
+    DInstance@{ .. } => elabBodies recover rest globals doneDefs acc ec
     -- effect 声明本身不产出定义体；sender / 派生构造子视图由各自的声明处理，
     -- 元数据已在 data 阶段转成 DtEffect。
-    DEffect _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
+    DEffect@{ .. } => elabBodies recover rest globals doneDefs acc ec
 
 -- 每个签名都必须有定义；`axiom`（DAxiom）是无体的可擦除顶层，不要求 DFun。
 -- 冷路径：decls/globals 的成员查询走一次性建表。逐签名线性扫全部 decls
@@ -510,19 +516,19 @@ axiomSpanPairs : List Decl -> List (String, Span)
 axiomSpanPairs [] = []
 axiomSpanPairs (d :: rest) =
   case d of
-    DAxiom n _ty _ sp => (n, nodeRefSpan sp) :: axiomSpanPairs rest
-    DFamily _ _ _ _ _ _ _ _ _ => axiomSpanPairs rest
-    DSig _ _ _ _ => axiomSpanPairs rest
-    DFun _ _ _ _ => axiomSpanPairs rest
-    DClass _ _ _ _ _ => axiomSpanPairs rest
-    DInstance _ _ _ _ => axiomSpanPairs rest
-    DEffect _ _ _ _ _ => axiomSpanPairs rest
+    DAxiom@{ name = n, ty = _ty, ref = sp, .. } => (n, nodeRefSpan sp) :: axiomSpanPairs rest
+    DFamily@{ .. } => axiomSpanPairs rest
+    DSig@{ .. } => axiomSpanPairs rest
+    DFun@{ .. } => axiomSpanPairs rest
+    DClass@{ .. } => axiomSpanPairs rest
+    DInstance@{ .. } => axiomSpanPairs rest
+    DEffect@{ .. } => axiomSpanPairs rest
 
 export hasFunClause : String -> List Decl -> Bool
 hasFunClause name [] = False
 hasFunClause name (d :: rest) =
   case d of
-    DFun n _pats _body _sp => n == name || hasFunClause name rest
+    DFun@{ name = n, pats = _pats, body = _body, ref = _sp } => n == name || hasFunClause name rest
     _ => hasFunClause name rest
 
 -- 该名字是否由 `axiom` 声明（有则返回其 span，用于「axiom 不能有定义」诊断）。
@@ -530,13 +536,13 @@ axiomSpanOf : String -> List Decl -> Maybe Span
 axiomSpanOf name [] = Nothing
 axiomSpanOf name (d :: rest) =
   case d of
-    DAxiom n _ty _ sp => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
-    DFamily _ _ _ _ _ _ _ _ _ => axiomSpanOf name rest
-    DSig _ _ _ _ => axiomSpanOf name rest
-    DFun _ _ _ _ => axiomSpanOf name rest
-    DClass _ _ _ _ _ => axiomSpanOf name rest
-    DInstance _ _ _ _ => axiomSpanOf name rest
-    DEffect _ _ _ _ _ => axiomSpanOf name rest
+    DAxiom@{ name = n, ty = _ty, ref = sp, .. } => if n == name then Just (nodeRefSpan sp) else axiomSpanOf name rest
+    DFamily@{ .. } => axiomSpanOf name rest
+    DSig@{ .. } => axiomSpanOf name rest
+    DFun@{ .. } => axiomSpanOf name rest
+    DClass@{ .. } => axiomSpanOf name rest
+    DInstance@{ .. } => axiomSpanOf name rest
+    DEffect@{ .. } => axiomSpanOf name rest
 
 -- REPL 表达式求值（`Compiler.Driver.Dt.dtEvalExpr` 的下半段）
 -- ---------------------------------------------------------------
@@ -570,17 +576,17 @@ renderReplTerm ln fuel ctors t =
   else
     case t of
       TCon c args => renderReplCtor ln (fuel - 1) ctors c args
-      TLam _name _rig _ _ _body => "<函数>"
+      TLam@{ name = _name, rig = _rig, body = _body, .. } => "<函数>"
       TMeta _m => "_"
       TGlobal g => replShortName g
-      TApp f a r _sp => renderReplApp ln (fuel - 1) ctors (TApp f a r spanEmpty)
+      TApp@{ fn = f, arg = a, rig = r, span = _sp } => renderReplApp ln (fuel - 1) ctors (TApp@{ fn = f, arg = a, rig = r, span = spanEmpty })
       TVar _ _ _ => showTerm t
       TType _ => showTerm t
-      TPi _ _ _ _ _ _ => showTerm t
+      TPi@{ .. } => showTerm t
       TCase _ _ => showTerm t
-      TProj _ _ _ _ _ => showTerm t
+      TProj@{ .. } => showTerm t
       TProjAt _ _ _ => showTerm t
-      TRecUpd _ _ _ _ _ => showTerm t
+      TRecUpd@{ .. } => showTerm t
       TInt _ => showTerm t
       TNat _ => showTerm t
       TStr _ => showTerm t
@@ -604,10 +610,10 @@ replShortName : String -> String
 replShortName g = lastSeg g
 
 spineOf : Term -> (Term, List Term)
-spineOf (TApp f a r _sp) =
+spineOf (TApp@{ fn = f, arg = a, rig = r, span = _sp }) =
   case spineOf f of
     (head, args) => (head, appendLastTerm args a)
-    _ => (TApp f a r spanEmpty, [])
+    _ => (TApp@{ fn = f, arg = a, rig = r, span = spanEmpty }, [])
 spineOf t = (t, [])
 
 appendLastTerm : List Term -> Term -> List Term
@@ -1049,7 +1055,7 @@ mainShowBuiltinTy ln v = mainShowKindIsBuiltin (mainShowKindOfValue ln v)
 -- main 不能带显式/隐式参数：入口 `main` 是零参的；结果类型（拆掉动作层之后）出现
 -- 函数类型就说明 main 带参数，这是 arity 错误、不是 `Show` 缺失。
 mainHasParams : Term -> Bool
-mainHasParams (TPi _ _ _ _ _ _) = True
+mainHasParams (TPi@{ .. }) = True
 mainHasParams _ = False
 
 -- | `TC_MainArity`：结果类型（剥掉动作层之后）是函数类型，即 `main : () ->{r} (a -> b)`。
@@ -1078,7 +1084,7 @@ data MainEntryShape : Type where
 -- | 入口类型 → 形状。零参效应箭头（语义非空行）直接是动作值；语义空行的零参箭头
 -- 是纯 Unit 函数，合成 wrapper 应用 `main MkUnit`。其它 Pi 形状不支持。
 mainEntryShapeOf : LangNames -> HashMap String Term -> Sols -> Term -> MainEntryShape
-mainEntryShapeOf ln defs sols (TPi _ implicit _ row dom cod) =
+mainEntryShapeOf ln defs sols (TPi@{ implicit, row, dom, cod, .. }) =
   if implicit || not (isUnitTypeTerm ln dom) || mainHasParams cod then
     MeUnsupported
   else case classifyMainRow ln defs sols row of
@@ -1113,11 +1119,7 @@ synthMainEntry ec (Just mainName) defs =
             unitTerm = TGlobal (unitCtorName ln)
             -- wrapper 的类型是余域项代入入口实参；非空箭头行保持内核动作形态供 entry 执行。
             wrapper =
-              DtDef
-                mainEntryDefName
-                (mainUnitWrapperTy row (substVarAt 0 unitTerm cod) sp)
-                (TApp (TGlobal mainName) unitTerm RigOmega sp)
-                (Just sp)
+              DtDef@{ name = mainEntryDefName, ty = mainUnitWrapperTy row (substVarAt 0 unitTerm cod) sp, body = TApp@{ fn = TGlobal mainName, arg = unitTerm, rig = RigOmega, span = sp }, span = Just sp }
           in OkC (Just mainEntryDefName, append defs [wrapper], [mainEntryDefName])
 
 -- | `TC_MainEntryUnsupported`：入口是 Pi，但不是单参数 `Unit` 函数。
@@ -1190,18 +1192,9 @@ synthMainShowGo ec globals defs sp tyVal =
           let
             tyTerm = quote ln 0 tyVal
             body =
-              TLam
-                "x"
-                Rig1
-                (lamSlotEmpty LamDefParam)
-                spanEmpty
-                (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) (TVar "x" 0 (Span "" 0 0 0 0 0 0)) Rig1 spanEmpty)
+              TLam@{ name = "x", rig = Rig1, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = TApp@{ fn = TApp@{ fn = TApp@{ fn = TGlobal mname, arg = tyTerm, rig = Rig0, span = spanEmpty }, arg = dictTerm, rig = RigOmega, span = spanEmpty }, arg = TVar "x" 0 (Span "" 0 0 0 0 0 0), rig = Rig1, span = spanEmpty } }
             def =
-              DtDef
-                mainShowDefName
-                (TPi "x" False Rig1 (emptyRowTermWith ln) tyTerm (TGlobal (strTypeName ln)))
-                body
-                (Just sp)
+              DtDef@{ name = mainShowDefName, ty = TPi@{ name = "x", implicit = False, rig = Rig1, row = emptyRowTermWith ln, dom = tyTerm, cod = TGlobal (strTypeName ln) }, body, span = Just sp }
           in OkC (rezonkDefs ec $ append defs [def], [mainShowDefName])
 
 mainShowMissing : LangNames -> Span -> Value -> Check a
@@ -1319,7 +1312,7 @@ rezonkDefs ec defs =
   map (
       \d =>
         case dtDefBody d of
-          Just body => if termHasAnyMeta body then DtDef (dtDefName d) (dtDefType d) (substDictTerm ec body) (dtDefSpan d) else d
+          Just body => if termHasAnyMeta body then DtDef@{ name = dtDefName d, ty = dtDefType d, body = substDictTerm ec body, span = dtDefSpan d } else d
           Nothing => d
     ) defs
 
@@ -1387,16 +1380,16 @@ termHasMeta m (TMeta k) = k == m
 termHasMeta m (TVar n i _) = False
 termHasMeta m (TGlobal n) = False
 termHasMeta m (TType l) = False
-termHasMeta m (TPi n implicit rig _row dom cod) = termHasMeta m dom || termHasMeta m cod
-termHasMeta m (TLam n rig slot _ body) =
+termHasMeta m (TPi@{ name = n, implicit, rig, row = _row, dom, cod }) = termHasMeta m dom || termHasMeta m cod
+termHasMeta m (TLam@{ name = n, rig, slot, span = _, body }) =
   let
     tys = termHasMetaMaybe m slot.lamBinderTy || termHasMetaMaybe m slot.lamResultTy
   in tys || termHasMeta m body
-termHasMeta m (TApp f a rig _sp) = termHasMeta m f || termHasMeta m a
+termHasMeta m (TApp@{ fn = f, arg = a, rig, span = _sp }) = termHasMeta m f || termHasMeta m a
 termHasMeta m (TCon c args) = anyArgHasMeta m args
-termHasMeta m (TProj base c tele i fi) = termHasMeta m base
+termHasMeta m (TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi }) = termHasMeta m base
 termHasMeta m (TProjAt base offset fieldTy) = termHasMeta m base || termHasMeta m offset || termHasMeta m fieldTy
-termHasMeta m (TRecUpd base c tele idxs body) = termHasMeta m base || termHasMeta m body
+termHasMeta m (TRecUpd@{ base, ctor = c, tele, idxs, body }) = termHasMeta m base || termHasMeta m body
 termHasMeta m (TCase scrut alts) = termHasMeta m scrut || anyAltHasMeta m alts
 termHasMeta m (TInt n) = False
 termHasMeta m (TNat n) = False
@@ -1424,16 +1417,16 @@ termHasAnyMeta (TMeta k) = True
 termHasAnyMeta (TVar n i _) = False
 termHasAnyMeta (TGlobal n) = False
 termHasAnyMeta (TType l) = False
-termHasAnyMeta (TPi n implicit rig _row dom cod) = termHasAnyMeta dom || termHasAnyMeta cod
-termHasAnyMeta (TLam n rig slot _ body) =
+termHasAnyMeta (TPi@{ name = n, implicit, rig, row = _row, dom, cod }) = termHasAnyMeta dom || termHasAnyMeta cod
+termHasAnyMeta (TLam@{ name = n, rig, slot, span = _, body }) =
   let
     tys = termHasAnyMetaMaybe slot.lamBinderTy || termHasAnyMetaMaybe slot.lamResultTy
   in tys || termHasAnyMeta body
-termHasAnyMeta (TApp f a rig _sp) = termHasAnyMeta f || termHasAnyMeta a
+termHasAnyMeta (TApp@{ fn = f, arg = a, rig, span = _sp }) = termHasAnyMeta f || termHasAnyMeta a
 termHasAnyMeta (TCon c args) = anyArgHasAnyMeta args
-termHasAnyMeta (TProj base c tele i fi) = termHasAnyMeta base
+termHasAnyMeta (TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi }) = termHasAnyMeta base
 termHasAnyMeta (TProjAt base offset fieldTy) = termHasAnyMeta base || termHasAnyMeta offset || termHasAnyMeta fieldTy
-termHasAnyMeta (TRecUpd base c tele idxs body) = termHasAnyMeta base || termHasAnyMeta body
+termHasAnyMeta (TRecUpd@{ base, ctor = c, tele, idxs, body }) = termHasAnyMeta base || termHasAnyMeta body
 termHasAnyMeta (TCase scrut alts) = termHasAnyMeta scrut || anyAltHasAnyMeta alts
 termHasAnyMeta (TInt n) = False
 termHasAnyMeta (TNat n) = False

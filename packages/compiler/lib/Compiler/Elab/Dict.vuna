@@ -139,7 +139,7 @@ applyDataPis ec n v args =
       [] => Nothing
       a :: rest =>
         case forceVal ec v of
-          VPi _ _ _ _ _ clo => applyDataPis ec (n - 1) (applyClosure (ecLangOf ec) clo a) rest
+          VPi@{ clo, .. } => applyDataPis ec (n - 1) (applyClosure (ecLangOf ec) clo a) rest
           _ => Nothing
 
 -- | 求 via 字段的类型：用族参数实例化构造子类型后，取紧接着的那个 Pi 域。
@@ -151,7 +151,7 @@ viaFieldType ec d c args =
     case applyDataPis ec (length d.dtDataParams) (eval (ecLangOf ec) [] (dtCtorType c)) args of
       Just v =>
         case forceVal ec v of
-          VPi _ _ _ _ dom _ => Just dom
+          VPi@{ dom, .. } => Just dom
           _ => Nothing
       Nothing => Nothing
 
@@ -722,7 +722,7 @@ ctorParamKindsFuel fuel ec v lvl acc =
     reverse acc
   else
     case v of
-      VPi name implicit _rig _row dom clo => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar name lvl []) (lvl + 1) (dom :: acc) else reverse acc
+      VPi@{ name, implicit, dom, clo, .. } => if implicit then ctorParamKindsFuel (fuel - 1) ec (forceVal ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar name lvl []) (lvl + 1) (dom :: acc) else reverse acc
       _ => reverse acc
 
 -- 第一个类参数的 kind（单参数路径与诊断共用）。
@@ -801,11 +801,11 @@ valueHasRigidNVar ec fuel v =
       VCase s _alts => valueHasRigidNVar ec (fuel - 1) s
       VIf c t e => valueHasRigidNVar ec (fuel - 1) c || valueHasRigidNVar ec (fuel - 1) (evalClosure (ecLangOf ec) t) || valueHasRigidNVar ec (fuel - 1) (evalClosure (ecLangOf ec) e)
       VType _ => False
-      VPi _ _ _ _ _ _ => False
-      VLam _ _ _ _ => False
+      VPi@{ .. } => False
+      VLam@{ .. } => False
       VMeta _ _ => False
-      VProj _ _ _ _ _ => False
-      VRecUpd _ _ _ _ _ => False
+      VProj@{ .. } => False
+      VRecUpd@{ .. } => False
       VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
@@ -950,7 +950,7 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
     Just tyName =>
       Compiler.Common.Check.bind
         (eqRuntimeName (ecLangOf ec) (methodShortOf name) tyName)
-        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec), ec)))
+        (\rt => OkC (Just (TApp@{ fn = TApp@{ fn = TGlobal rt, arg = aTerm, rig = Rig1, span = spanEmpty }, arg = bTerm, rig = Rig1, span = spanEmpty }, boolTyValue (ecLangOf ec), ec)))
     Nothing =>
       case findEqClass name ec of
         Nothing =>
@@ -969,7 +969,7 @@ specializeEqTy globals ctx name aTerm bTerm sp aTy ec =
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
           else
             case searchInstanceIn globals ctx ec dictTy sp of
-              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec1), ec1))
+              OkC (dictTerm, ec1) => OkC (Just (TApp@{ fn = TApp@{ fn = TApp@{ fn = TApp@{ fn = TGlobal mname, arg = tyTerm, rig = Rig0, span = spanEmpty }, arg = dictTerm, rig = RigOmega, span = spanEmpty }, arg = aTerm, rig = Rig1, span = spanEmpty }, arg = bTerm, rig = Rig1, span = spanEmpty }, boolTyValue (ecLangOf ec1), ec1))
               ErrC e => if isRigidDictArg ec dictTy then deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec else ErrC e
 
 -- 刚性类参数（如 `mem` 的 `a`）没有可搜实例：延迟成裸元变量 + 记录自由字典目标，
@@ -981,7 +981,7 @@ deferEqDict _globals ctx mname tyTerm aTerm bTerm sp dictTy ec =
   in case newMetaAt sp ctx ec of
     (metaTerm, ec1) =>
       OkC
-        (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) metaTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec1), ecAddConstraint ec1 m dictTy (Just sp) (ctxDepth ctx)))
+        (Just (TApp@{ fn = TApp@{ fn = TApp@{ fn = TApp@{ fn = TGlobal mname, arg = tyTerm, rig = Rig0, span = spanEmpty }, arg = metaTerm, rig = RigOmega, span = spanEmpty }, arg = aTerm, rig = Rig1, span = spanEmpty }, arg = bTerm, rig = Rig1, span = spanEmpty }, boolTyValue (ecLangOf ec1), ecAddConstraint ec1 m dictTy (Just sp) (ctxDepth ctx)))
 
 -- ---------------------------------------------------------------
 -- `<` / `<=` / `>` / `>=` 的饱和应用按实参类型特化
@@ -1036,7 +1036,7 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
     Just tyName =>
       Compiler.Common.Check.bind
         (cmpRuntimeName (ecLangOf ec) sp (methodShortOf name) tyName)
-        (\rt => OkC (Just (TApp (TApp (TGlobal rt) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec), ec)))
+        (\rt => OkC (Just (TApp@{ fn = TApp@{ fn = TGlobal rt, arg = aTerm, rig = Rig1, span = spanEmpty }, arg = bTerm, rig = Rig1, span = spanEmpty }, boolTyValue (ecLangOf ec), ec)))
     Nothing =>
       case findOrdClass name ec of
         Nothing =>
@@ -1056,7 +1056,7 @@ specializeCmpTy globals ctx name aTerm bTerm sp aTy ec =
             deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec
           else
             case searchInstanceIn globals ctx ec dictTy sp of
-              OkC (dictTerm, ec1) => OkC (Just (TApp (TApp (TApp (TApp (TGlobal mname) tyTerm Rig0 spanEmpty) dictTerm RigOmega spanEmpty) aTerm Rig1 spanEmpty) bTerm Rig1 spanEmpty, boolTyValue (ecLangOf ec1), ec1))
+              OkC (dictTerm, ec1) => OkC (Just (TApp@{ fn = TApp@{ fn = TApp@{ fn = TApp@{ fn = TGlobal mname, arg = tyTerm, rig = Rig0, span = spanEmpty }, arg = dictTerm, rig = RigOmega, span = spanEmpty }, arg = aTerm, rig = Rig1, span = spanEmpty }, arg = bTerm, rig = Rig1, span = spanEmpty }, boolTyValue (ecLangOf ec1), ec1))
               ErrC e => if isRigidDictArg ec dictTy then deferEqDict globals ctx mname tyTerm aTerm bTerm sp dictTy ec else ErrC e
 
 export boolShortCircuit : String -> Term -> Term -> Term

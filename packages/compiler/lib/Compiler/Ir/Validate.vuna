@@ -214,9 +214,9 @@ checkNodeBinderTys shared decls ir =
     IrStr _ => OkC 0
     IrBool _ => OkC 0
     IrFloatLit _ => OkC 0
-    IrCtor family ctor tys args => checkCtorTys shared decls family ctor tys (listLength args)
-    IrProj _ _ _ resTy => checkNodeTy decls "projection" resTy
-    IrRecUpd _ _ _ resTy => checkNodeTy decls "update" resTy
+    IrCtor@{ family, ctor, tys, args } => checkCtorTys shared decls family ctor tys (listLength args)
+    IrProj@{ resTy, .. } => checkNodeTy decls "projection" resTy
+    IrRecUpd@{ resTy, .. } => checkNodeTy decls "update" resTy
     IrRtApp _ _ => OkC 0
     IrCast from to _ =>
       Compiler.Common.Check.bind (checkNodeTy decls "cast source" from) (\_ => checkNodeTy decls "cast target" to)
@@ -229,11 +229,11 @@ checkNodeBinderTys shared decls ir =
     IrApp appTy _ _ => checkAppTy decls appTy
     IrTail inner => checkNodeBinderTys shared decls inner
     IrIf _ _ _ => OkC 0
-    IrCase caseTy resultTy _ alts =>
+    IrCase@{ scrutTy = caseTy, resTy = resultTy, alts, .. } =>
       Compiler.Common.Check.bind
         (checkNodeTy decls "case scrutinee" caseTy)
         (\_ => Compiler.Common.Check.bind (checkNodeTy decls "case" resultTy) (\_ => checkAltBinderTys decls alts))
-    IrNatCase _ _ zero succ catch =>
+    IrNatCase@{ zero, succ, catch, .. } =>
       Compiler.Common.Check.bind
         (checkAltBinderTysM decls zero)
         (\_ => Compiler.Common.Check.bind (checkAltBinderTysM decls succ) (\_ => checkAltBinderTysM decls catch))
@@ -393,7 +393,7 @@ validateTyDeclsGo all (d :: rest) =
 
 checkDeclSlots : List IrTyDecl -> IrTyDecl -> Check Int
 checkDeclSlots all (IrVariantDecl name n ctors) = checkDeclCtorSlots all name n ctors
-checkDeclSlots all (IrRecordDecl name n fields tys) =
+checkDeclSlots all (IrRecordDecl@{ name, arity = n, fields, tys }) =
   if listLength fields == listLength tys && listLength fields == n then
     checkTyArityListIn all (Just n) tys
   else
@@ -411,7 +411,7 @@ tyDeclArityOf : List IrTyDecl -> String -> Maybe Int
 tyDeclArityOf [] fam = Nothing
 tyDeclArityOf ((IrVariantDecl name n ctors) :: rest) fam =
   if name == fam then Just n else tyDeclArityOf rest fam
-tyDeclArityOf ((IrRecordDecl name n fields tys) :: rest) fam =
+tyDeclArityOf ((IrRecordDecl@{ name, arity = n, fields, tys }) :: rest) fam =
   if name == fam then Just n else tyDeclArityOf rest fam
 tyDeclArityOf ((IrUnboxedDecl name n ty) :: rest) fam =
   if name == fam then Just n else tyDeclArityOf rest fam
@@ -510,9 +510,9 @@ checkNodeSlots ir =
     IrStr _ => OkC 0
     IrBool _ => OkC 0
     IrFloatLit _ => OkC 0
-    IrCtor _ _ _ _ => OkC 0
-    IrProj _ _ _ resTy => checkMaybeTyPresent "projection" resTy
-    IrRecUpd _ _ _ resTy => checkMaybeTyPresent "update" resTy
+    IrCtor@{ .. } => OkC 0
+    IrProj@{ resTy, .. } => checkMaybeTyPresent "projection" resTy
+    IrRecUpd@{ resTy, .. } => checkMaybeTyPresent "update" resTy
     IrRtApp _ _ => OkC 0
     IrCast from to _ =>
       Compiler.Common.Check.bind (checkMaybeTyPresent "cast source" from) (\_ => checkMaybeTyPresent "cast target" to)
@@ -525,11 +525,11 @@ checkNodeSlots ir =
         Nothing => icInternal "IR application has an empty runtime type slot"
     IrTail _ => OkC 0
     IrIf _ _ _ => OkC 0
-    IrCase caseTy resultTy _ alts =>
+    IrCase@{ scrutTy = caseTy, resTy = resultTy, alts, .. } =>
       Compiler.Common.Check.bind
         (checkMaybeTyPresent "case scrutinee" caseTy)
         (\_ => Compiler.Common.Check.bind (checkMaybeTyPresent "case" resultTy) (\_ => checkAltTypesPresent alts))
-    IrNatCase _ _ zero succ catch =>
+    IrNatCase@{ zero, succ, catch, .. } =>
       Compiler.Common.Check.bind
         (checkAltMTypesPresent zero)
         (\_ => Compiler.Common.Check.bind (checkAltMTypesPresent succ) (\_ => checkAltMTypesPresent catch))
@@ -546,9 +546,9 @@ checkAltMTypesPresent (Just alt) = checkBinderTypesPresent (irAltBindersOf alt)
 
 -- 子节点 + 它们的作用域：只有 `IrLam` / `IrLet` / `IrCase` / `IrNatCase` 引入 binder。
 scopedChildren : List IrBinder -> Ir -> List (List IrBinder, Ir)
-scopedChildren scope (IrCtor family ctor _ args) = map (\a => (scope, a)) args
-scopedChildren scope (IrProj base family field _) = [(scope, base)]
-scopedChildren scope (IrRecUpd base family fields _) =
+scopedChildren scope (IrCtor@{ family, ctor, args, .. }) = map (\a => (scope, a)) args
+scopedChildren scope (IrProj@{ base, family, field, .. }) = [(scope, base)]
+scopedChildren scope (IrRecUpd@{ base, family, fields, .. }) =
   (scope, base) :: map (\p => (scope, secondOf p)) fields
 scopedChildren scope (IrRtApp sym args) = map (\a => (scope, a)) args
 scopedChildren scope (IrCast cFrom cTo inner) = [(scope, inner)]
@@ -556,8 +556,8 @@ scopedChildren scope (IrLet bs scrut body) = [(scope, scrut), (append bs scope, 
 scopedChildren scope (IrLam bs _ body) = [(append bs scope, body)]
 scopedChildren scope (IrApp _ f a) = [(scope, f), (scope, a)]
 scopedChildren scope (IrIf c th el) = [(scope, c), (scope, th), (scope, el)]
-scopedChildren scope (IrCase _ _ scrut alts) = (scope, scrut) :: altWork scope alts
-scopedChildren scope (IrNatCase scrut fresh zero succ catch) =
+scopedChildren scope (IrCase@{ scrut, alts, .. }) = (scope, scrut) :: altWork scope alts
+scopedChildren scope (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
   append
     [(scope, scrut)]
     (append (altWork scope (maybeAlts zero)) $ append (altWork scope (maybeAlts succ)) $ altWork scope $ maybeAlts catch)

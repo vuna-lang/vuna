@@ -154,6 +154,10 @@ export data TcError(..) : Nat -> Type where
   CtorPatternMissingDots : String -> String -> TcError 2
   CtorFieldGroupMixed : String -> TcError 1
   CtorFieldGroupInvalid : String -> TcError 1
+  -- 显式字段 >= 4 的源码 data 构造子必须用 @{...} 命名字段。
+  CtorFieldGroupRequired : String -> String -> TcError 2
+  -- 已声明命名字段的构造子在构造 / 模式位置不得再用位置写法。
+  CtorPositionalUse : String -> String -> TcError 2
   -- 严格正性：字段类型在负位置（Pi 定义域 / 其它族实参里的负位置）出现本族。
   CtorNotStrictlyPositive : String -> String -> TcError 2
   NotClassMethod : String -> String -> TcError 2
@@ -302,6 +306,8 @@ data TcCode : Type where
   TC_CtorPatternMissingDots : TcCode
   TC_CtorFieldGroupMixed : TcCode
   TC_CtorFieldGroupInvalid : TcCode
+  TC_CtorFieldGroupRequired : TcCode
+  TC_CtorPositionalUse : TcCode
   TC_CtorNotStrictlyPositive : TcCode
   TC_NotClassMethod : TcCode
   TC_OpNotDefinedFor : TcCode
@@ -447,6 +453,8 @@ tcCodeOf (CtorDuplicateField _ _) = TC_CtorDuplicateField
 tcCodeOf (CtorPatternMissingDots _ _) = TC_CtorPatternMissingDots
 tcCodeOf (CtorFieldGroupMixed _) = TC_CtorFieldGroupMixed
 tcCodeOf (CtorFieldGroupInvalid _) = TC_CtorFieldGroupInvalid
+tcCodeOf (CtorFieldGroupRequired _ _) = TC_CtorFieldGroupRequired
+tcCodeOf (CtorPositionalUse _ _) = TC_CtorPositionalUse
 tcCodeOf (CtorNotStrictlyPositive _ _) = TC_CtorNotStrictlyPositive
 tcCodeOf (NotClassMethod _ _) = TC_NotClassMethod
 tcCodeOf (OpNotDefinedFor _ _) = TC_OpNotDefinedFor
@@ -585,6 +593,10 @@ tcTemplate TC_CtorDuplicateField = "constructor <0> has duplicate field <1>"
 tcTemplate TC_CtorPatternMissingDots = "constructor <0> pattern omits field <1>; add .."
 tcTemplate TC_CtorFieldGroupMixed = "constructor <0> mixes named and positional fields"
 tcTemplate TC_CtorFieldGroupInvalid = "constructor <0> has an invalid @{...} field group"
+tcTemplate TC_CtorFieldGroupRequired =
+  "constructor <0> has <1> explicit fields; constructors with 4 or more fields must declare @{...} named fields"
+tcTemplate TC_CtorPositionalUse =
+  "constructor <0> has named fields; positional <1> is not allowed (use @{...})"
 tcTemplate TC_CtorNotStrictlyPositive = "constructor <0> is not strictly positive: <1>"
 tcTemplate TC_NotClassMethod = "<0> is not a method of class <1>"
 tcTemplate TC_OpNotDefinedFor = "<0> is not defined for <1> (Ord instance required)"
@@ -769,6 +781,9 @@ tcDesc TC_CtorDuplicateField = "构造子命名字段重复"
 tcDesc TC_CtorPatternMissingDots = "按名模式省略字段时必须写 .."
 tcDesc TC_CtorFieldGroupMixed = "构造子混用了命名字段与位置字段"
 tcDesc TC_CtorFieldGroupInvalid = "构造子命名字段组位置或数量不合法"
+tcDesc TC_CtorFieldGroupRequired =
+  "显式字段达到 4 个及以上的构造子必须声明 @{...} 命名字段"
+tcDesc TC_CtorPositionalUse = "已声明命名字段的构造子必须用 @{...} 按名构造或匹配"
 tcDesc TC_CtorNotStrictlyPositive =
   "构造子字段在负位置引用本族（不满足严格正性）"
 tcDesc TC_NotClassMethod = "名字不是该类型类的方法"

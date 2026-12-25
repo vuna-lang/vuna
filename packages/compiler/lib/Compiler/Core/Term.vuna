@@ -152,17 +152,17 @@ export data Term(..) : Type where
   TType : Level -> Term
   -- Pi：名字、是否隐式、binder 的 multiplicity、效应行、域、codomain。
   -- 行是擦除索引（kind `Row`）；箭头行的 row 字段携带效应行，codomain 直接是结果类型。
-  TPi : String -> Bool -> Rig -> Term -> Term -> Term -> Term
+  TPi : @{ name : String, implicit : Bool, rig : Rig, row : Term, dom : Term, cod : Term } -> Term
   -- Lambda：名字、multiplicity、类型槽、binder 自身的源码位置（合成 binder 用
   -- `spanEmpty`）、体。类型槽 = 必选的语义角色 `LamOrigin` + 可选类型注记
   -- （binder 类型在外层上下文里，不引用该 binder 自己；结果类型在 binder 的作用域里）。
   -- 角色决定 Lowering 产出的 IR λ 语义；类型注记只服务代码生成与诊断，绝不参与
   -- 直接化等 pass 的控制流。binder span 只服务诊断（未使用/遮蔽/线性用量），
   -- 不参与语义与编码。
-  TLam : String -> Rig -> LamSlot -> Span -> Term -> Term
+  TLam : @{ name : String, rig : Rig, slot : LamSlot, span : Span, body : Term } -> Term
   -- 应用：函数、实参、multiplicity、**源码 span**（表达式级定位；合成应用用 `spanEmpty`）。
   -- span 只服务诊断 / codegen 位置，不参与语义与编码。
-  TApp : Term -> Term -> Rig -> Span -> Term
+  TApp : @{ fn : Term, arg : Term, rig : Rig, span : Span } -> Term
   -- 构造子应用（唯一规范形态：饱和应用，自携每个实参的 multiplicity）。
   -- 未饱和构造子引用在精化期 η 展开为 λ；不得用 `TApp (TCon ...)` 表示部分应用。
   TCon : String -> List (Term, Rig) -> Term
@@ -172,10 +172,10 @@ export data Term(..) : Type where
   TCase : Term -> List CaseAlt -> Term
   -- 记录字段投影原语（base、记录族/构造子名、字段 telescope、字段序号、字段数）。
   -- 名义记录与闭行 Struct 共用；eval/quote/conv/lowering 直接消费它（iota + stuck）。
-  TProj : Term -> String -> List (String, Rig) -> Int -> Int -> Term
+  TProj : @{ base : Term, ctor : String, tele : List (String, Rig), idx : Int, fieldCount : Int } -> Term
   -- 记录更新原语（base、记录族/构造子名、字段 telescope、被改字段序号、重建体）。
   -- 名义记录与闭行 Struct 共用；重建体是饱和 `TCon` 应用。
-  TRecUpd : Term -> String -> List (String, Rig) -> List Int -> Term -> Term
+  TRecUpd : @{ base : Term, ctor : String, tele : List (String, Rig), idxs : List Int, body : Term } -> Term
   TInt : Int -> Term
   TStr : String -> Term
   TBool : Bool -> Term
@@ -237,9 +237,9 @@ export data Neutral(..) : Type where
 export data Value(..) : Type where
   VType : Level -> Value
   -- 行的位置与 `TPi` 一致（rig 之后、域之前），默认空行。
-  VPi : String -> Bool -> Rig -> Value -> Value -> Closure -> Value
+  VPi : @{ name : String, implicit : Bool, rig : Rig, row : Value, dom : Value, clo : Closure } -> Value
   -- λ 值保留 Core 的 `LamSlot`（角色 / mark / 类型注记）；closure 的环境是绑定子外层环境。
-  VLam : String -> Rig -> LamSlot -> Closure -> Value
+  VLam : @{ name : String, rig : Rig, slot : LamSlot, clo : Closure } -> Value
   VNeutral : Neutral -> Value
   VMeta : Int -> List (Value, Rig) -> Value
   -- 卡住的应用（头部既不是 lambda 也不是中性 spines 时保留实参和 multiplicity，禁止静默丢弃）。
@@ -249,9 +249,9 @@ export data Value(..) : Type where
   -- 卡住的 case（scrutinee 是中性值）。
   VCase : Value -> List VCaseAlt -> Value
   -- 卡住的记录投影（base 是中性值）；base 为 VCon 时 eval 直接取字段（iota）。
-  VProj : Value -> String -> List (String, Rig) -> Int -> Int -> Value
+  VProj : @{ base : Value, ctor : String, tele : List (String, Rig), idx : Int, fieldCount : Int } -> Value
   -- 卡住的记录更新：base、记录构造子、字段 telescope、被改字段序号、重建体闭包。
-  VRecUpd : Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
+  VRecUpd : @{ base : Value, ctor : String, tele : List (String, Rig), idxs : List Int, body : Closure } -> Value
   -- 卡住的开行结构投影：base、offset 证据值、字段类型项。
   VProjAt : Value -> Value -> Term -> Value
   VInt : Int -> Value
@@ -293,12 +293,12 @@ export flattenTermApp : Term -> (Term, List (Term, Rig))
 flattenTermApp t = flattenTermAppGo t []
 
 flattenTermAppGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
-flattenTermAppGo (TApp f a rig _sp) acc = flattenTermAppGo f ((a, rig) :: acc)
+flattenTermAppGo (TApp@{ fn = f, arg = a, rig = rig, span = _sp }) acc = flattenTermAppGo f ((a, rig) :: acc)
 flattenTermAppGo t acc = (t, acc)
 
 -- | 结果类型 `F r1..rk` 的「头 + 实参」（应用脊展平到左端）。
 export spineOfType : Term -> (String, List Term)
-spineOfType (TApp f a erased _sp) =
+spineOfType (TApp@{ fn = f, arg = a, rig = erased, span = _sp }) =
   case spineOfType f of
     (h, args) => (h, append args [a])
 spineOfType (TGlobal g) = (g, [])
@@ -306,7 +306,7 @@ spineOfType _ = ("", [])
 
 -- | 剥掉外层 Pi 后的结果脊（构造子族判定用）。
 export resultSpine : Term -> (String, List Term)
-resultSpine (TPi _name _implicit _rig _row _dom cod) = resultSpine cod
+resultSpine (TPi@{ cod, .. }) = resultSpine cod
 resultSpine ty = spineOfType ty
 
 -- | 项的节点数（`TVar` / 字面量 / binder 各计 1，case 只数 scrutinee 与分支体），
@@ -340,15 +340,15 @@ termAllChildren (TInt _) = []
 termAllChildren (TStr _) = []
 termAllChildren (TFloat _) = []
 termAllChildren (TBool _) = []
-termAllChildren (TPi _ _ _ row dom cod) = [row, dom, cod]
-termAllChildren (TLam _ _ slot _ body) = append (termSizeSlotTerms slot) [body]
-termAllChildren (TApp f a _ _sp) = [f, a]
+termAllChildren (TPi@{ row, dom, cod, .. }) = [row, dom, cod]
+termAllChildren (TLam@{ slot, body, .. }) = append (termSizeSlotTerms slot) [body]
+termAllChildren (TApp@{ fn = f, arg = a, .. }) = [f, a]
 termAllChildren (TCon _ args) = termSizeArgTerms args
 termAllChildren (TNat _) = []
 termAllChildren (TCase scrut alts) = scrut :: termSizeAltTerms alts
-termAllChildren (TProj base _ _ _ _) = [base]
+termAllChildren (TProj@{ base, .. }) = [base]
 termAllChildren (TProjAt base offset fieldTy) = [base, offset, fieldTy]
-termAllChildren (TRecUpd base _ _ _ body) = [base, body]
+termAllChildren (TRecUpd@{ base, body, .. }) = [base, body]
 termAllChildren (TIf c th el) = [c, th, el]
 
 termSizeArgTerms : List (Term, Rig) -> List Term
@@ -388,14 +388,14 @@ foldTermPlain f acc t =
     TFloat _ => acc1
     TBool _ => acc1
     TNat _ => acc1
-    TPi _ _ _ row dom cod => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 row) dom) cod
-    TLam _ _ _ _ body => foldTermPlain f acc1 body
-    TApp fr a _ _sp => foldTermPlain f (foldTermPlain f acc1 fr) a
+    TPi@{ row, dom, cod, .. } => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 row) dom) cod
+    TLam@{ body, .. } => foldTermPlain f acc1 body
+    TApp@{ fn = fr, arg = a, .. } => foldTermPlain f (foldTermPlain f acc1 fr) a
     TCon _ args => foldTermArgs f acc1 args
     TCase scrut alts => foldTermAlts f (foldTermPlain f acc1 scrut) alts
-    TProj base _ _ _ _ => foldTermPlain f acc1 base
+    TProj@{ base, .. } => foldTermPlain f acc1 base
     TProjAt base offset fieldTy => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 base) offset) fieldTy
-    TRecUpd base _ _ _ body => foldTermPlain f (foldTermPlain f acc1 base) body
+    TRecUpd@{ base, body, .. } => foldTermPlain f (foldTermPlain f acc1 base) body
     TIf c th el => foldTermPlain f (foldTermPlain f (foldTermPlain f acc1 c) th) el
 
 -- | 应用实参列表按序折叠。
@@ -519,17 +519,17 @@ termHasUnsolvedMetaFuel fuel sols t =
       TVar _name _i _sp => False
       TGlobal _g => False
       TType _l => False
-      TPi _name _implicit _rig row dom cod => termHasUnsolvedMetaFuel (fuel - 1) sols row || termHasUnsolvedMetaFuel (fuel - 1) sols dom || termHasUnsolvedMetaFuel (fuel - 1) sols cod
-      TLam _name _rig slot _ body =>
+      TPi@{ row, dom, cod, .. } => termHasUnsolvedMetaFuel (fuel - 1) sols row || termHasUnsolvedMetaFuel (fuel - 1) sols dom || termHasUnsolvedMetaFuel (fuel - 1) sols cod
+      TLam@{ slot, body, .. } =>
         let
           tys = termHasUnsolvedMetaMaybeFuel (fuel - 1) sols slot.lamBinderTy || termHasUnsolvedMetaMaybeFuel (fuel - 1) sols slot.lamResultTy
         in tys || termHasUnsolvedMetaFuel (fuel - 1) sols body
-      TApp f a _rig _sp => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
+      TApp@{ fn = f, arg = a, .. } => termHasUnsolvedMetaFuel (fuel - 1) sols f || termHasUnsolvedMetaFuel (fuel - 1) sols a
       TCon _c args => termHasUnsolvedMetaArgsFuel (fuel - 1) sols args
       TNat _n => False
-      TProj base _c _tele _i _fi => termHasUnsolvedMetaFuel (fuel - 1) sols base
+      TProj@{ base, .. } => termHasUnsolvedMetaFuel (fuel - 1) sols base
       TProjAt base offset fieldTy => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols offset || termHasUnsolvedMetaFuel (fuel - 1) sols fieldTy
-      TRecUpd base _c _tele _idxs body => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols body
+      TRecUpd@{ base, body, .. } => termHasUnsolvedMetaFuel (fuel - 1) sols base || termHasUnsolvedMetaFuel (fuel - 1) sols body
       TCase scrut alts => termHasUnsolvedMetaFuel (fuel - 1) sols scrut || termHasUnsolvedMetaAltsFuel (fuel - 1) sols alts
       TInt _n => False
       TStr _s => False
@@ -590,18 +590,18 @@ termAnyScopedKids pred depth (TVar _ _ _) = False
 termAnyScopedKids pred depth (TMeta _) = False
 termAnyScopedKids pred depth (TGlobal _) = False
 termAnyScopedKids pred depth (TType _) = False
-termAnyScopedKids pred depth (TPi _ _ _ row dom cod) =
+termAnyScopedKids pred depth (TPi@{ row, dom, cod, .. }) =
   termAnyScoped pred depth row || termAnyScoped pred depth dom || termAnyScoped pred (depth + 1) cod
-termAnyScopedKids pred depth (TLam _ _ slot _ body) =
+termAnyScopedKids pred depth (TLam@{ slot, body, .. }) =
   termAnyScopedSlot pred depth slot || termAnyScoped pred (depth + 1) body
-termAnyScopedKids pred depth (TApp f a _ _sp) =
+termAnyScopedKids pred depth (TApp@{ fn = f, arg = a, .. }) =
   termAnyScoped pred depth f || termAnyScoped pred depth a
 termAnyScopedKids pred depth (TCon _ args) = termAnyScopedArgs pred depth args
 termAnyScopedKids pred depth (TNat _) = False
-termAnyScopedKids pred depth (TProj base _ _ _ _) = termAnyScoped pred depth base
+termAnyScopedKids pred depth (TProj@{ base, .. }) = termAnyScoped pred depth base
 termAnyScopedKids pred depth (TProjAt base offset fieldTy) =
   termAnyScoped pred depth base || termAnyScoped pred depth offset || termAnyScoped pred depth fieldTy
-termAnyScopedKids pred depth (TRecUpd base _ tele _ body) =
+termAnyScopedKids pred depth (TRecUpd@{ base, tele, body, .. }) =
   termAnyScoped pred depth base || termAnyScoped pred (depth + length tele) body
 termAnyScopedKids pred depth (TCase scrut alts) =
   termAnyScoped pred depth scrut || termAnyScopedAlts pred depth alts
@@ -714,15 +714,16 @@ mapTermScoped (MapSubstVar idx arg) depth (TVar n i sp) =
 mapTermScoped mode depth (TMeta m) = TMeta m
 mapTermScoped mode depth (TGlobal g) = TGlobal g
 mapTermScoped mode depth (TType l) = TType l
-mapTermScoped mode depth (TPi n im r row dom cod) =
-  TPi
-    n
-    im
-    r
-    (mapTermScoped mode depth row)
-    (mapTermScoped mode depth dom)
-    (mapTermScoped mode (depth + 1) cod)
-mapTermScoped mode depth (TLam n r slot sp body) =
+mapTermScoped mode depth (TPi@{ name = n, implicit = im, rig = r, row = row, dom = dom, cod = cod }) =
+  TPi@{
+    name = n,
+    implicit = im,
+    rig = r,
+    row = mapTermScoped mode depth row,
+    dom = mapTermScoped mode depth dom,
+    cod = mapTermScoped mode (depth + 1) cod
+  }
+mapTermScoped mode depth (TLam@{ name = n, rig = r, slot = slot, span = sp, body = body }) =
   case slot of
     LamSlot origin mark bt rt =>
       let
@@ -734,23 +735,24 @@ mapTermScoped mode depth (TLam n r slot sp body) =
           case rt of
             Nothing => Nothing
             Just t => Just (mapTermScoped mode (depth + 1) t)
-      in TLam n r (LamSlot origin mark bt2 rt2) sp (mapTermScoped mode (depth + 1) body)
-mapTermScoped mode depth (TApp f a r sp) =
-  TApp (mapTermScoped mode depth f) (mapTermScoped mode depth a) r sp
+      in TLam@{ name = n, rig = r, slot = LamSlot origin mark bt2 rt2, span = sp, body = mapTermScoped mode (depth + 1) body }
+mapTermScoped mode depth (TApp@{ fn = f, arg = a, rig = r, span = sp }) =
+  TApp@{ fn = mapTermScoped mode depth f, arg = mapTermScoped mode depth a, rig = r, span = sp }
 mapTermScoped mode depth (TCon c args) =
   TCon c (map (\p => (mapTermScoped mode depth (firstOf p), secondOf p)) args)
 mapTermScoped mode depth (TNat n) = TNat n
-mapTermScoped mode depth (TProj base c tele i fi) =
-  TProj (mapTermScoped mode depth base) c tele i fi
+mapTermScoped mode depth (TProj@{ base = base, ctor = c, tele = tele, idx = i, fieldCount = fi }) =
+  TProj@{ base = mapTermScoped mode depth base, ctor = c, tele = tele, idx = i, fieldCount = fi }
 mapTermScoped mode depth (TProjAt base offset fieldTy) =
   TProjAt (mapTermScoped mode depth base) (mapTermScoped mode depth offset) (mapTermScoped mode depth fieldTy)
-mapTermScoped mode depth (TRecUpd base c tele idxs body) =
-  TRecUpd
-    (mapTermScoped mode depth base)
-    c
-    tele
-    idxs
-    (mapTermScoped mode (depth + length tele) body)
+mapTermScoped mode depth (TRecUpd@{ base = base, ctor = c, tele = tele, idxs = idxs, body = body }) =
+  TRecUpd@{
+    base = mapTermScoped mode depth base,
+    ctor = c,
+    tele = tele,
+    idxs = idxs,
+    body = mapTermScoped mode (depth + length tele) body
+  }
 mapTermScoped mode depth (TCase s alts) =
   TCase
     (mapTermScoped mode depth s)
@@ -783,15 +785,15 @@ recordFieldMap fuel fieldCount ctor tele arity depth t =
           in if outer < fieldCount then
                let
                  j = fieldCount - 1 - outer
-               in TProj (TVar "p" depth spanEmpty) ctor tele (arity + j) j
+               in TProj@{ base = TVar "p" depth spanEmpty, ctor = ctor, tele = tele, idx = arity + j, fieldCount = j }
              else
                TVar n (depth + 1 + (outer - fieldCount)) sp
       TMeta m => TMeta m
       TGlobal g => TGlobal g
       TType l => TType l
-      TPi n im r row dom cod =>
-        TPi n im r (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth row) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth dom) (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) cod)
-      TLam n r slot sp body =>
+      TPi@{ name = n, implicit = im, rig = r, row = row, dom = dom, cod = cod } =>
+        TPi@{ name = n, implicit = im, rig = r, row = recordFieldMap (fuel - 1) fieldCount ctor tele arity depth row, dom = recordFieldMap (fuel - 1) fieldCount ctor tele arity depth dom, cod = recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) cod }
+      TLam@{ name = n, rig = r, slot = slot, span = sp, body = body } =>
         case slot of
           LamSlot origin mark bt rt =>
             let
@@ -803,18 +805,18 @@ recordFieldMap fuel fieldCount ctor tele arity depth t =
                 case rt of
                   Nothing => Nothing
                   Just x => Just (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) x)
-            in TLam n r (LamSlot origin mark bt2 rt2) sp (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) body)
-      TApp f a r sp =>
-        TApp (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth f) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth a) r sp
+            in TLam@{ name = n, rig = r, slot = LamSlot origin mark bt2 rt2, span = sp, body = recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + 1) body }
+      TApp@{ fn = f, arg = a, rig = r, span = sp } =>
+        TApp@{ fn = recordFieldMap (fuel - 1) fieldCount ctor tele arity depth f, arg = recordFieldMap (fuel - 1) fieldCount ctor tele arity depth a, rig = r, span = sp }
       TCon c args =>
         TCon c (map (\p => (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth (firstOf p), secondOf p)) args)
       TNat n => TNat n
-      TProj base c tele0 i fi =>
-        TProj (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base) c tele0 i fi
+      TProj@{ base = base, ctor = c, tele = tele0, idx = i, fieldCount = fi } =>
+        TProj@{ base = recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base, ctor = c, tele = tele0, idx = i, fieldCount = fi }
       TProjAt base offset fieldTy =>
         TProjAt (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth offset) (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth fieldTy)
-      TRecUpd base c tele0 idxs body =>
-        TRecUpd (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base) c tele0 idxs (recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + length tele0) body)
+      TRecUpd@{ base = base, ctor = c, tele = tele0, idxs = idxs, body = body } =>
+        TRecUpd@{ base = recordFieldMap (fuel - 1) fieldCount ctor tele arity depth base, ctor = c, tele = tele0, idxs = idxs, body = recordFieldMap (fuel - 1) fieldCount ctor tele arity (depth + length tele0) body }
       TCase s alts =>
         TCase
           (recordFieldMap (fuel - 1) fieldCount ctor tele arity depth s)
@@ -868,13 +870,13 @@ substMetasFuel fuel resolve depth t =
         case resolve depth m of
           Nothing => t
           Just q => substMetasFuel (fuel - 1) resolve depth q
-      TPi n i r row d c => TPi n i r (substMetasFuel (fuel - 1) resolve depth row) (substMetasFuel (fuel - 1) resolve depth d) (substMetasFuel (fuel - 1) resolve (depth + 1) c)
-      TLam n r slot sp b => TLam n r (substMetasSlot (fuel - 1) resolve depth slot) sp (substMetasFuel (fuel - 1) resolve (depth + 1) b)
-      TApp f a r sp => TApp (substMetasFuel (fuel - 1) resolve depth f) (substMetasFuel (fuel - 1) resolve depth a) r sp
+      TPi@{ name = n, implicit = i, rig = r, row = row, dom = d, cod = c } => TPi@{ name = n, implicit = i, rig = r, row = substMetasFuel (fuel - 1) resolve depth row, dom = substMetasFuel (fuel - 1) resolve depth d, cod = substMetasFuel (fuel - 1) resolve (depth + 1) c }
+      TLam@{ name = n, rig = r, slot = slot, span = sp, body = b } => TLam@{ name = n, rig = r, slot = substMetasSlot (fuel - 1) resolve depth slot, span = sp, body = substMetasFuel (fuel - 1) resolve (depth + 1) b }
+      TApp@{ fn = f, arg = a, rig = r, span = sp } => TApp@{ fn = substMetasFuel (fuel - 1) resolve depth f, arg = substMetasFuel (fuel - 1) resolve depth a, rig = r, span = sp }
       TCon c args => TCon c (substMetasArgs (fuel - 1) resolve depth args)
-      TProj base c tele i fi => TProj (substMetasFuel (fuel - 1) resolve depth base) c tele i fi
+      TProj@{ base = base, ctor = c, tele = tele, idx = i, fieldCount = fi } => TProj@{ base = substMetasFuel (fuel - 1) resolve depth base, ctor = c, tele = tele, idx = i, fieldCount = fi }
       TProjAt base offset fieldTy => TProjAt (substMetasFuel (fuel - 1) resolve depth base) (substMetasFuel (fuel - 1) resolve depth offset) (substMetasFuel (fuel - 1) resolve depth fieldTy)
-      TRecUpd base c tele idxs body => TRecUpd (substMetasFuel (fuel - 1) resolve depth base) c tele idxs (substMetasFuel (fuel - 1) resolve (depth + length tele) body)
+      TRecUpd@{ base = base, ctor = c, tele = tele, idxs = idxs, body = body } => TRecUpd@{ base = substMetasFuel (fuel - 1) resolve depth base, ctor = c, tele = tele, idxs = idxs, body = substMetasFuel (fuel - 1) resolve (depth + length tele) body }
       TCase s alts => TCase (substMetasFuel (fuel - 1) resolve depth s) (map (substMetasAlt (fuel - 1) resolve depth) alts)
       TIf c th el => TIf (substMetasFuel (fuel - 1) resolve depth c) (substMetasFuel (fuel - 1) resolve depth th) (substMetasFuel (fuel - 1) resolve depth el)
       TInt _n => t
@@ -933,27 +935,27 @@ insertDictBinder ln name idx dictDom t = insertDictBinderGo ln name idx dictDom 
 -- 其中 0..idx 号索引都指向插入点之前的 binder，索引全部 +1；`shift 0 1` 在嵌套 binder
 -- 内会把 cutoff 自动抬高 1，正好让「插入点之后才绑定的变量」保持不变。
 export insertDictBinderGo : LangNames -> String -> Int -> Term -> Int -> Term -> Term
-insertDictBinderGo ln name idx dictDom depth (TPi n i r row d c) =
+insertDictBinderGo ln name idx dictDom depth (TPi@{ name = n, implicit = i, rig = r, row = row, dom = d, cod = c }) =
   if depth == idx then
-    TPi n i r row d $ TPi name True RigOmega (emptyRowTermWith ln) dictDom $ shift 0 1 c
+    TPi@{ name = n, implicit = i, rig = r, row = row, dom = d, cod = TPi@{ name = name, implicit = True, rig = RigOmega, row = emptyRowTermWith ln, dom = dictDom, cod = shift 0 1 c } }
   else
-    TPi n i r row d (insertDictBinderGo ln name idx dictDom (depth + 1) c)
+    TPi@{ name = n, implicit = i, rig = r, row = row, dom = d, cod = insertDictBinderGo ln name idx dictDom (depth + 1) c }
 insertDictBinderGo _ _ _ _ _ t = t
 
 -- 同 `insertDictBinder`，但 binder 的 rig 由调用方给。
 
 export insertImplicitBinderGo : LangNames -> String -> Int -> Rig -> Term -> Int -> Term -> Term
-insertImplicitBinderGo ln name idx rig dom depth (TPi n i r row d c) =
+insertImplicitBinderGo ln name idx rig dom depth (TPi@{ name = n, implicit = i, rig = r, row = row, dom = d, cod = c }) =
   if depth == idx then
-    TPi n i r row d $ TPi name True rig (emptyRowTermWith ln) dom $ shift 0 1 c
+    TPi@{ name = n, implicit = i, rig = r, row = row, dom = d, cod = TPi@{ name = name, implicit = True, rig = rig, row = emptyRowTermWith ln, dom = dom, cod = shift 0 1 c } }
   else
-    TPi n i r row d (insertImplicitBinderGo ln name idx rig dom (depth + 1) c)
+    TPi@{ name = n, implicit = i, rig = r, row = row, dom = d, cod = insertImplicitBinderGo ln name idx rig dom (depth + 1) c }
 insertImplicitBinderGo _ _ _ _ _ _ t = t
 
 -- 导出面快照仍引用该名字，故保留导出（本模块自己不用）。
 
 export countPis : Term -> Int
-countPis (TPi n i r _row d c) = 1 + countPis c
+countPis (TPi@{ cod = c, .. }) = 1 + countPis c
 countPis _ = 0
 
 -- 字典提升：在 `TLam` 链索引 `idx` 的绑定子后插入 `TLam d`。
@@ -963,15 +965,15 @@ countPis _ = 0
 -- 字典变量因此退化成显式参数（`ma` → `d114` 自应用）。
 
 export insertLamBinderGo : String -> Int -> Int -> Term -> Term
-insertLamBinderGo name idx depth (TLam n r mty sp b) =
+insertLamBinderGo name idx depth (TLam@{ name = n, rig = r, slot = mty, span = sp, body = b }) =
   if depth == idx then
-    TLam n r mty sp $ TLam name RigOmega (lamSlotEmpty LamDefParam) spanEmpty $ shift 0 1 b
+    TLam@{ name = n, rig = r, slot = mty, span = sp, body = TLam@{ name = name, rig = RigOmega, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = shift 0 1 b } }
   else
-    TLam n r mty sp (insertLamBinderGo name idx (depth + 1) b)
+    TLam@{ name = n, rig = r, slot = mty, span = sp, body = insertLamBinderGo name idx (depth + 1) b }
 insertLamBinderGo name idx depth t = t
 
 export countLams : Term -> Int
-countLams (TLam n r _ _ b) = 1 + countLams b
+countLams (TLam@{ body = b, .. }) = 1 + countLams b
 countLams _ = 0
 
 -- 项里是否有自由变量（`i >= depth` 的 `TVar`）。闭项无自由变量。
@@ -1021,16 +1023,16 @@ hasUnsolvedMetaValueFuel fuel sols v =
         case n of
           NVar _name _lvl sp => hasUnsolvedMetaSpineFuel (fuel - 1) sols sp
           NGlobal _g sp => hasUnsolvedMetaSpineFuel (fuel - 1) sols sp
-      VPi _name _implicit _rig row dom clo => hasUnsolvedMetaValueFuel (fuel - 1) sols row || hasUnsolvedMetaValueFuel (fuel - 1) sols dom || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
-      VLam _name _rig _slot clo => hasUnsolvedMetaCloFuel (fuel - 1) sols clo
+      VPi@{ row, dom, clo, .. } => hasUnsolvedMetaValueFuel (fuel - 1) sols row || hasUnsolvedMetaValueFuel (fuel - 1) sols dom || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
+      VLam@{ clo, .. } => hasUnsolvedMetaCloFuel (fuel - 1) sols clo
       VCon _c args => hasUnsolvedMetaListFuel (fuel - 1) sols args
       VNat _n => False
       VApp f a _rig => hasUnsolvedMetaValueFuel (fuel - 1) sols f || hasUnsolvedMetaValueFuel (fuel - 1) sols a
       -- 分支闭包必须一起扫：scrutinee 干净但分支体里的未解 meta 仍是真实残留。
       VCase scrut alts => hasUnsolvedMetaValueFuel (fuel - 1) sols scrut || hasUnsolvedMetaCaseAltsFuel (fuel - 1) sols alts
       -- tele 只有字段名 / multiplicity，不携带值；底座的 lambda 闭包体由值扫描下钻。
-      VProj base _c _i _fi _n => hasUnsolvedMetaValueFuel (fuel - 1) sols base
-      VRecUpd base _c _tele _idxs clo => hasUnsolvedMetaValueFuel (fuel - 1) sols base || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
+      VProj@{ base, .. } => hasUnsolvedMetaValueFuel (fuel - 1) sols base
+      VRecUpd@{ base = base, body = clo, .. } => hasUnsolvedMetaValueFuel (fuel - 1) sols base || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
       VProjAt base offset fieldTy => hasUnsolvedMetaValueFuel (fuel - 1) sols base || hasUnsolvedMetaValueFuel (fuel - 1) sols offset || termHasUnsolvedMetaFuel (fuel - 1) sols fieldTy
       VIf c th el => hasUnsolvedMetaValueFuel (fuel - 1) sols c || hasUnsolvedMetaCloFuel (fuel - 1) sols th || hasUnsolvedMetaCloFuel (fuel - 1) sols el
       VType _l => False
@@ -1102,17 +1104,17 @@ levelEscapes limit depth (VNeutral n) =
   case n of
     NVar _name lvl sp => lvl >= limit || levelEscapesSpine limit sp
     NGlobal _g sp => levelEscapesSpine limit sp
-levelEscapes limit depth (VPi name implicit rig row dom clo) =
+levelEscapes limit depth (VPi@{ name, implicit, rig, row, dom, clo }) =
   levelEscapes limit depth row || levelEscapes limit depth dom || levelEscapesClo limit clo
-levelEscapes limit depth (VLam name rig _slot clo) = levelEscapesClo limit clo
+levelEscapes limit depth (VLam@{ name, rig, clo, .. }) = levelEscapesClo limit clo
 levelEscapes limit depth (VMeta m sp) = levelEscapesSpine limit sp
 levelEscapes limit depth (VCon c args) = levelEscapesList limit args
 levelEscapes limit depth (VApp f a _rig) = levelEscapes limit depth f || levelEscapes limit depth a
 levelEscapes limit depth (VCase scrut alts) =
   levelEscapes limit depth scrut || levelEscapesAlts limit alts
 -- tele 只有字段名 / multiplicity，不携带值；底座里的闭包由值遍历下钻。
-levelEscapes limit depth (VProj base c i fi n) = levelEscapes limit depth base
-levelEscapes limit depth (VRecUpd base c tele idxs clo) = levelEscapes limit depth base || levelEscapesClo limit clo
+levelEscapes limit depth (VProj@{ base, .. }) = levelEscapes limit depth base
+levelEscapes limit depth (VRecUpd@{ base = base, body = clo, .. }) = levelEscapes limit depth base || levelEscapesClo limit clo
 levelEscapes limit depth (VProjAt base offset fieldTy) = levelEscapes limit depth base || levelEscapes limit depth offset
 levelEscapes limit depth (VIf c th el) =
   levelEscapes limit depth c || levelEscapesClo limit th || levelEscapesClo limit el
@@ -1173,19 +1175,19 @@ showTerm (TVar name i _) = name
 showTerm (TMeta m) = "?${m}"
 showTerm (TGlobal g) = displayName g
 showTerm (TType l) = if levelToInt l == 0 then "Type" else "Type ${levelToInt l}"
-showTerm (TPi name implicit rig _row dom cod) =
+showTerm (TPi@{ name, implicit, rig, dom, cod, .. }) =
   if name == "_" then
     "${showTerm dom} -> ${showTerm cod}"
   else if implicit then
     "{${name} : ${showTerm dom}} -> ${showTerm cod}"
   else
     "(${name} : ${showTerm dom}) -> ${showTerm cod}"
-showTerm (TLam name rig _ _ body) = "\\${name} => ${showTerm body}"
-showTerm (TApp f a rig _sp) = "(${showTerm f} ${showTerm a})"
+showTerm (TLam@{ name, rig, body, .. }) = "\\${name} => ${showTerm body}"
+showTerm (TApp@{ fn = f, arg = a, rig, .. }) = "(${showTerm f} ${showTerm a})"
 showTerm (TCon c args) = "(${displayName c}${showArgTerms args})"
-showTerm (TProj base c tele i fi) = "${showTerm base}.${displayName c}#${fi}"
+showTerm (TProj@{ base, ctor = c, fieldCount = fi, .. }) = "${showTerm base}.${displayName c}#${fi}"
 showTerm (TProjAt base offset fieldTy) = "${showTerm base}.@${showTerm offset}"
-showTerm (TRecUpd base c tele idxs body) = "${showTerm base} with ${displayName c} ${showTerm body}"
+showTerm (TRecUpd@{ base, ctor = c, body, .. }) = "${showTerm base} with ${displayName c} ${showTerm body}"
 showTerm (TCase scrut alts) = "case ${showTerm scrut} of ${showCoreAlts alts}"
 showTerm (TInt n) = strFromInt n
 showTerm (TNat n) = strFromInt n
@@ -1210,14 +1212,14 @@ showPiSig name implicit dom cod =
     "(" ++ name ++ " : " ++ showTypeSig dom ++ ") -> " ++ showTypeSig cod
 
 export showTypeSig : Term -> String
-showTypeSig (TPi name implicit rig _row dom cod) = showPiSig name implicit dom cod
+showTypeSig (TPi@{ name, implicit, rig, dom, cod, .. }) = showPiSig name implicit dom cod
 showTypeSig (TCon c []) = displayName c
-showTypeSig (TApp f a rig _sp) = "(" ++ showSigParenIfPi f ++ " " ++ showSigParenIfPi a ++ ")"
+showTypeSig (TApp@{ fn = f, arg = a, rig, .. }) = "(" ++ showSigParenIfPi f ++ " " ++ showSigParenIfPi a ++ ")"
 showTypeSig (TCon c args) = "(" ++ displayName c ++ showSigArgs args ++ ")"
 showTypeSig t = showTerm t
 
 showSigParenIfPi : Term -> String
-showSigParenIfPi (TPi name implicit rig _row dom cod) =
+showSigParenIfPi (TPi@{ name, implicit, rig, dom, cod, .. }) =
   "(" ++ showPiSig name implicit dom cod ++ ")"
 showSigParenIfPi t = showTypeSig t
 

@@ -51,7 +51,7 @@ fixTerm : LangNames -> ArgRigs -> HashMap Int Value -> Int -> Term -> Term
 fixTerm ln rigs tbl depth t = substSolvedMetasAtTblWith ln rigs tbl depth t
 
 fixDef : LangNames -> ArgRigs -> HashMap Int Value -> DtDef -> DtDef
-fixDef ln rigs tbl (DtDef n ty body sp) = DtDef n (fixTerm ln rigs tbl 0 ty) (fixTerm ln rigs tbl 0 body) sp
+fixDef ln rigs tbl (DtDef@{ name = n, ty, body, span = sp }) = DtDef@{ name = n, ty = (fixTerm ln rigs tbl 0 ty), body = (fixTerm ln rigs tbl 0 body), span = sp }
 fixDef ln rigs tbl (DtAxiom n ty sp) = DtAxiom n (fixTerm ln rigs tbl 0 ty) sp
 
 fixCtor : LangNames -> ArgRigs -> HashMap Int Value -> DtCtor -> DtCtor
@@ -452,14 +452,14 @@ freezeTerm : HashMap Int Int -> Term -> Term
 freezeTerm tbl t = substMetasFuel (4 * termSize t + 64) (\_ => \m => frozenMetaOf tbl m) 0 t
 
 freezeDef : HashMap Int Int -> DtDef -> DtDef
-freezeDef tbl (DtDef n ty body sp) = DtDef n (freezeTerm tbl ty) (freezeTerm tbl body) sp
+freezeDef tbl (DtDef@{ name = n, ty, body, span = sp }) = DtDef@{ name = n, ty = (freezeTerm tbl ty), body = (freezeTerm tbl body), span = sp }
 freezeDef tbl (DtAxiom n ty sp) = DtAxiom n (freezeTerm tbl ty) sp
 
 defTermMetas : DtDef -> List Int
 defTermMetas d = append (termMetasAll (dtDefType d)) (defBodyMetas d)
 
 defBodyMetas : DtDef -> List Int
-defBodyMetas (DtDef _ _ body _) = termMetasAll body
+defBodyMetas (DtDef@{ body, .. }) = termMetasAll body
 defBodyMetas (DtAxiom _ _ _) = []
 
 -- | 写摘要前的冻结：模块内首次出现的擦除位残 meta → 负编号。无残留 meta 时原样返回。
@@ -480,7 +480,7 @@ encDefAppSpans : Term -> List String -> List String
 encDefAppSpans t acc = encList encSpan (termAppSpans t) acc
 
 encDtDefWithSpans : DtDef -> List String -> List String
-encDtDefWithSpans (DtDef name ty body _) acc =
+encDtDefWithSpans (DtDef@{ name, ty, body, .. }) acc =
   encTagAt dtDefTags DtDefTagDef $ encStr name $ encTerm ty $ encTerm body $ encDefAppSpans body acc
 encDtDefWithSpans (DtAxiom name ty _) acc = encTagAt dtDefTags DtDefTagAxiom $ encStr name $ encTerm ty acc
 
@@ -497,7 +497,7 @@ decDtDefWithSpans fuel bytes =
               case dtag of
                 DtDefTagDef => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => thenPair (decTerm (fuel - 1) b3) (\body, b4 => thenPair (decList decSpan (fuel - 1) b4) (\sps, b5 => let
                   (body2, _rest) = attachTermAppSpans (2 * termSize body + 2) sps body
-                in Just (DtDef name ty body2 Nothing, b5)))))
+                in Just (DtDef@{ name, ty, body = body2, span = Nothing }, b5)))))
                 DtDefTagAxiom => thenPair (decStr (fuel - 1) b1) (\name, b2 => thenPair (decTerm (fuel - 1) b2) (\ty, b3 => Just (DtAxiom name ty Nothing, b3)))
       )
 
@@ -515,13 +515,13 @@ termAppSpansFuel fuel t =
       TMeta _ => []
       TGlobal _ => []
       TType _ => []
-      TPi _ _ _ row dom cod => append (termAppSpansFuel (fuel - 1) row) (append (termAppSpansFuel (fuel - 1) dom) (termAppSpansFuel (fuel - 1) cod))
-      TLam _ _ _ _ body => termAppSpansFuel (fuel - 1) body
-      TApp f a _ sp => sp :: append (termAppSpansFuel (fuel - 1) f) (termAppSpansFuel (fuel - 1) a)
+      TPi@{ row, dom, cod, .. } => append (termAppSpansFuel (fuel - 1) row) (append (termAppSpansFuel (fuel - 1) dom) (termAppSpansFuel (fuel - 1) cod))
+      TLam@{ body, .. } => termAppSpansFuel (fuel - 1) body
+      TApp@{ fn = f, arg = a, span = sp, .. } => sp :: append (termAppSpansFuel (fuel - 1) f) (termAppSpansFuel (fuel - 1) a)
       TCon _ args => termAppSpansArgs (fuel - 1) args
       TCase scrut alts => append (termAppSpansFuel (fuel - 1) scrut) (termAppSpansAlts (fuel - 1) alts)
-      TProj base _ _ _ _ => termAppSpansFuel (fuel - 1) base
-      TRecUpd base _ _ _ body => append (termAppSpansFuel (fuel - 1) base) (termAppSpansFuel (fuel - 1) body)
+      TProj@{ base, .. } => termAppSpansFuel (fuel - 1) base
+      TRecUpd@{ base, body, .. } => append (termAppSpansFuel (fuel - 1) base) (termAppSpansFuel (fuel - 1) body)
       TInt _ => []
       TStr _ => []
       TBool _ => []
@@ -545,24 +545,24 @@ attachTermAppSpans fuel sps t =
     (t, sps)
   else
     case t of
-      TApp f a r _ =>
+      TApp@{ fn = f, arg = a, rig = r, .. } =>
         case sps of
           sp :: rest =>
             let
               pf = attachTermAppSpans (fuel - 1) rest f
               pa = attachTermAppSpans (fuel - 1) (secondOf pf) a
-            in (TApp (firstOf pf) (firstOf pa) r sp, secondOf pa)
-          [] => (TApp f a r spanEmpty, [])
-      TPi n i r row dom cod =>
+            in (TApp@{ fn = (firstOf pf), arg = (firstOf pa), rig = r, span = sp }, secondOf pa)
+          [] => (TApp@{ fn = f, arg = a, rig = r, span = spanEmpty }, [])
+      TPi@{ name = n, implicit = i, rig = r, row, dom, cod } =>
         let
           p1 = attachTermAppSpans (fuel - 1) sps row
           p2 = attachTermAppSpans (fuel - 1) (secondOf p1) dom
           p3 = attachTermAppSpans (fuel - 1) (secondOf p2) cod
-        in (TPi n i r (firstOf p1) (firstOf p2) (firstOf p3), secondOf p3)
-      TLam n r slot sp body =>
+        in (TPi@{ name = n, implicit = i, rig = r, row = (firstOf p1), dom = (firstOf p2), cod = (firstOf p3) }, secondOf p3)
+      TLam@{ name = n, rig = r, slot, span = sp, body } =>
         let
           p = attachTermAppSpans (fuel - 1) sps body
-        in (TLam n r slot sp (firstOf p), secondOf p)
+        in (TLam@{ name = n, rig = r, slot, span = sp, body = (firstOf p) }, secondOf p)
       TCon c args =>
         let
           p = attachTermsAppSpans (fuel - 1) sps args
@@ -572,15 +572,15 @@ attachTermAppSpans fuel sps t =
           ps = attachTermAppSpans (fuel - 1) sps scrut
           pa = attachAltsAppSpans (fuel - 1) (secondOf ps) alts
         in (TCase (firstOf ps) (firstOf pa), secondOf pa)
-      TProj base c tele idx n =>
+      TProj@{ base, ctor = c, tele, idx, fieldCount = n } =>
         let
           pb = attachTermAppSpans (fuel - 1) sps base
-        in (TProj (firstOf pb) c tele idx n, secondOf pb)
-      TRecUpd base c tele idxs body =>
+        in (TProj@{ base = (firstOf pb), ctor = c, tele, idx, fieldCount = n }, secondOf pb)
+      TRecUpd@{ base, ctor = c, tele, idxs, body } =>
         let
           pb = attachTermAppSpans (fuel - 1) sps base
           pbody = attachTermAppSpans (fuel - 1) (secondOf pb) body
-        in (TRecUpd (firstOf pb) c tele idxs (firstOf pbody), secondOf pbody)
+        in (TRecUpd@{ base = (firstOf pb), ctor = c, tele, idxs, body = (firstOf pbody) }, secondOf pbody)
       TIf c t2 el =>
         let
           p1 = attachTermAppSpans (fuel - 1) sps c
@@ -625,13 +625,13 @@ mapTermAppSpansFuel fuel f t =
       TMeta _ => t
       TGlobal _ => t
       TType _ => t
-      TPi n i r row dom cod => TPi n i r (mapTermAppSpansFuel (fuel - 1) f row) (mapTermAppSpansFuel (fuel - 1) f dom) (mapTermAppSpansFuel (fuel - 1) f cod)
-      TLam n r slot sp body => TLam n r slot (f sp) (mapTermAppSpansFuel (fuel - 1) f body)
-      TApp fn a r sp => TApp (mapTermAppSpansFuel (fuel - 1) f fn) (mapTermAppSpansFuel (fuel - 1) f a) r (f sp)
+      TPi@{ name = n, implicit = i, rig = r, row, dom, cod } => TPi@{ name = n, implicit = i, rig = r, row = (mapTermAppSpansFuel (fuel - 1) f row), dom = (mapTermAppSpansFuel (fuel - 1) f dom), cod = (mapTermAppSpansFuel (fuel - 1) f cod) }
+      TLam@{ name = n, rig = r, slot, span = sp, body } => TLam@{ name = n, rig = r, slot, span = (f sp), body = (mapTermAppSpansFuel (fuel - 1) f body) }
+      TApp@{ fn, arg = a, rig = r, span = sp } => TApp@{ fn = (mapTermAppSpansFuel (fuel - 1) f fn), arg = (mapTermAppSpansFuel (fuel - 1) f a), rig = r, span = (f sp) }
       TCon c args => TCon c (mapTermAppSpansArgs (fuel - 1) f args)
       TCase scrut alts => TCase (mapTermAppSpansFuel (fuel - 1) f scrut) (mapTermAppSpansAlts (fuel - 1) f alts)
-      TProj base c tele idx n => TProj (mapTermAppSpansFuel (fuel - 1) f base) c tele idx n
-      TRecUpd base c tele idxs body => TRecUpd (mapTermAppSpansFuel (fuel - 1) f base) c tele idxs (mapTermAppSpansFuel (fuel - 1) f body)
+      TProj@{ base, ctor = c, tele, idx, fieldCount = n } => TProj@{ base = (mapTermAppSpansFuel (fuel - 1) f base), ctor = c, tele, idx, fieldCount = n }
+      TRecUpd@{ base, ctor = c, tele, idxs, body } => TRecUpd@{ base = (mapTermAppSpansFuel (fuel - 1) f base), ctor = c, tele, idxs, body = (mapTermAppSpansFuel (fuel - 1) f body) }
       TInt _ => t
       TStr _ => t
       TBool _ => t
@@ -658,7 +658,7 @@ normSpanFile norm sp =
 normalizeDefAppSpans : (String -> String) -> DtDef -> DtDef
 normalizeDefAppSpans norm d =
   case d of
-    DtDef n ty body sp => DtDef n (mapTermAppSpans (normSpanFile norm) ty) (mapTermAppSpans (normSpanFile norm) body) sp
+    DtDef@{ name = n, ty, body, span = sp } => DtDef@{ name = n, ty = (mapTermAppSpans (normSpanFile norm) ty), body = (mapTermAppSpans (normSpanFile norm) body), span = sp }
     DtAxiom n ty sp => DtAxiom n (mapTermAppSpans (normSpanFile norm) ty) sp
 
 -- | 缓存载荷里 def body 的位置路径归一（与 `euDefLocs` 用同一个 `norm`）。

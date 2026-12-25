@@ -35,8 +35,8 @@ hasNoExplicitPiFuel fuel ec v =
     True
   else
     case forceVal ec v of
-      VPi _ True _ _ dom clo => hasNoExplicitPiFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ forceVal ec dom
-      VPi _ False _ _ dom clo => False
+      VPi@{ implicit = True, dom, clo, .. } => hasNoExplicitPiFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ forceVal ec dom
+      VPi@{ implicit = False, dom, clo, .. } => False
       _ => True
 
 -- 实例化零参构造子的隐式参数，返回「剩余类型 + 依次新建的元变量项」。
@@ -52,7 +52,7 @@ instantiateNullaryCtorFuel fuel ec ctx v =
     OkC (v, [], ec)
   else
     case forceVal ec v of
-      VPi _ True _ _ dom clo =>
+      VPi@{ implicit = True, dom, clo, .. } =>
         if isImplicitDomain ctx ec dom then
           case newMeta ctx ec of
             (metaTerm, ec1) =>
@@ -166,15 +166,15 @@ termMetasRuntime (TMeta m) = [m]
 termMetasRuntime (TVar n i _) = []
 termMetasRuntime (TGlobal g) = []
 termMetasRuntime (TType l) = []
-termMetasRuntime (TPi n implicit rig _row dom cod) = append (termMetasAll dom) (termMetasAll cod)
-termMetasRuntime (TLam n rig _ _ body) = termMetasRuntime body
-termMetasRuntime (TApp f a rig _sp) =
+termMetasRuntime (TPi@{ name = n, implicit, rig, row = _row, dom, cod }) = append (termMetasAll dom) (termMetasAll cod)
+termMetasRuntime (TLam@{ name = n, rig, body, .. }) = termMetasRuntime body
+termMetasRuntime (TApp@{ fn = f, arg = a, rig, span = _sp }) =
   if rigIsErased rig then termMetasRuntime f else append (termMetasRuntime f) (termMetasRuntime a)
 termMetasRuntime (TCon c args) =
   concatMap (\p => if rigIsErased (secondOf p) then [] else termMetasRuntime (firstOf p)) args
-termMetasRuntime (TProj base c tele i fi) = termMetasRuntime base
+termMetasRuntime (TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi }) = termMetasRuntime base
 termMetasRuntime (TProjAt base offset fieldTy) = append (termMetasRuntime base) (termMetasRuntime offset)
-termMetasRuntime (TRecUpd base c tele idxs body) =
+termMetasRuntime (TRecUpd@{ base, ctor = c, tele, idxs, body }) =
   append (termMetasRuntime base) (termMetasRuntime body)
 termMetasRuntime (TCase scrut alts) =
   append (termMetasRuntime scrut) (concatMap (\alt => termMetasRuntime (caseAltBody alt)) alts)
@@ -192,16 +192,16 @@ termMetasAll (TMeta m) = [m]
 termMetasAll (TVar n i _) = []
 termMetasAll (TGlobal g) = []
 termMetasAll (TType l) = []
-termMetasAll (TPi n implicit rig _row dom cod) = append (termMetasAll dom) (termMetasAll cod)
-termMetasAll (TLam n rig slot _ body) =
+termMetasAll (TPi@{ name = n, implicit, rig, row = _row, dom, cod }) = append (termMetasAll dom) (termMetasAll cod)
+termMetasAll (TLam@{ name = n, rig, slot, body, .. }) =
   let
     tys = append (termMetasAllMaybe slot.lamBinderTy) (termMetasAllMaybe slot.lamResultTy)
   in append tys (termMetasAll body)
-termMetasAll (TApp f a rig _sp) = append (termMetasAll f) (termMetasAll a)
+termMetasAll (TApp@{ fn = f, arg = a, rig, span = _sp }) = append (termMetasAll f) (termMetasAll a)
 termMetasAll (TCon c args) = concatMap (\p => termMetasAll (firstOf p)) args
-termMetasAll (TProj base c tele i fi) = termMetasAll base
+termMetasAll (TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi }) = termMetasAll base
 termMetasAll (TProjAt base offset fieldTy) = append (termMetasAll base) (append (termMetasAll offset) (termMetasAll fieldTy))
-termMetasAll (TRecUpd base c tele idxs body) = append (termMetasAll base) (termMetasAll body)
+termMetasAll (TRecUpd@{ base, ctor = c, tele, idxs, body }) = append (termMetasAll base) (termMetasAll body)
 termMetasAll (TCase scrut alts) =
   append (termMetasAll scrut) (concatMap (\alt => termMetasAll (caseAltBody alt)) alts)
 termMetasAll (TInt n) = []
@@ -267,25 +267,25 @@ export collectSigsInto : LangNames -> HashMap String Bool -> HashMap String Bool
 collectSigsInto _ banned builtinBanned paramKinds seen acc [] = OkC (reverse acc)
 collectSigsInto ln banned builtinBanned paramKinds seen acc (d :: rest) =
   case d of
-    DSig name ctx ty sp =>
+    DSig@{ name, ctx, ty, ref = sp } =>
       collectSigOne ln banned builtinBanned paramKinds seen acc name ctx ty (nodeRefSpan sp) rest
     -- axiom 与签名同一套类型检查/量化；区别只在 `checkAllDefined` 不要求它有体。
-    DAxiom name ty _ sp =>
+    DAxiom@{ name, ty, ref = sp, .. } =>
       collectSigOne ln banned builtinBanned paramKinds seen acc name [] ty (nodeRefSpan sp) rest
     -- 无签名的 `def`：名字同样不能与内建名字 / intrinsic 相撞（匿名入口是裸名；
     -- 模块与包入口已 mangle，不会命中）。
-    DFun name _pats _body sp =>
+    DFun@{ name, pats = _pats, body = _body, ref = sp } =>
       if redeclareBannedName ln name then
         tcErr1 (nodeRefSpan sp) (CannotRedefineBuiltin name) name
       else
         collectSigsInto ln banned builtinBanned paramKinds seen acc rest
-    DFamily _name _params _kind _form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = _name, params = _params, kind = _kind, form = _form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       collectSigsInto ln banned builtinBanned paramKinds seen acc rest
-    DClass _name _params _supers _methods _sp =>
+    DClass@{ name = _name, params = _params, supers = _supers, methods = _methods, ref = _sp } =>
       collectSigsInto ln banned builtinBanned paramKinds seen acc rest
-    DInstance _ctxE _head _methods _sp =>
+    DInstance@{ ctx = _ctxE, head = _head, methods = _methods, ref = _sp } =>
       collectSigsInto ln banned builtinBanned paramKinds seen acc rest
-    DEffect _name _params _cls _ops _sp => collectSigsInto ln banned builtinBanned paramKinds seen acc rest
+    DEffect@{ name = _name, params = _params, cls = _cls, ops = _ops, ref = _sp } => collectSigsInto ln banned builtinBanned paramKinds seen acc rest
 
 collectSigOne : LangNames -> HashMap String Bool -> HashMap String Bool -> List (String, List Expr) -> HashMap String Bool -> List (String, List Expr, Expr, Span) -> String -> List Expr -> Expr -> Span -> List Decl -> Check (List (String, List Expr, Expr, Span))
 collectSigOne ln banned builtinBanned paramKinds seen acc name ctx ty sp rest =
@@ -309,27 +309,27 @@ export collectDataDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectDataDecls [] acc = reverse acc
 collectDataDecls (d :: rest) acc =
   case d of
-    DFamily _dname _params _kind _form _derivings _viaField _lin _ sp =>
+    DFamily@{ name = _dname, params = _params, kind = _kind, form = _form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = sp, .. } =>
       collectDataDecls rest ((d, nodeRefSpan sp) :: acc)
-    DAxiom _ _ _ _ => collectDataDecls rest acc
-    DSig _ _ _ _ => collectDataDecls rest acc
-    DFun _ _ _ _ => collectDataDecls rest acc
-    DClass _ _ _ _ _ => collectDataDecls rest acc
-    DInstance _ _ _ _ => collectDataDecls rest acc
-    DEffect _ _ _ _ _ => collectDataDecls rest acc
+    DAxiom@{ .. } => collectDataDecls rest acc
+    DSig@{ .. } => collectDataDecls rest acc
+    DFun@{ .. } => collectDataDecls rest acc
+    DClass@{ .. } => collectDataDecls rest acc
+    DInstance@{ .. } => collectDataDecls rest acc
+    DEffect@{ .. } => collectDataDecls rest acc
 
 -- 绑到实际族上。
 export dataNamesOf : List Decl -> List String
 dataNamesOf [] = []
 dataNamesOf (d :: rest) =
   case d of
-    DFamily dname _params _kind _form _derivings _viaField _lin _ _sp => dname :: dataNamesOf rest
-    DAxiom _ _ _ _ => dataNamesOf rest
-    DSig _ _ _ _ => dataNamesOf rest
-    DFun _ _ _ _ => dataNamesOf rest
-    DClass _ _ _ _ _ => dataNamesOf rest
-    DInstance _ _ _ _ => dataNamesOf rest
-    DEffect _ _ _ _ _ => dataNamesOf rest
+    DFamily@{ name = dname, params = _params, kind = _kind, form = _form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } => dname :: dataNamesOf rest
+    DAxiom@{ .. } => dataNamesOf rest
+    DSig@{ .. } => dataNamesOf rest
+    DFun@{ .. } => dataNamesOf rest
+    DClass@{ .. } => dataNamesOf rest
+    DInstance@{ .. } => dataNamesOf rest
+    DEffect@{ .. } => dataNamesOf rest
 
 export nonEmpty : List a -> Bool
 nonEmpty [] = False
@@ -343,7 +343,7 @@ nonEmpty (_ :: _) = True
 --   结构里出现的宇宙层级非负——kind 会被存进 globals 并在别处按域求值，负层级是
 --   内部不变量被破坏的信号，必须就地拒绝。
 export kindWellFormed : Term -> Bool
-kindWellFormed (TPi name implicit rig _row dom cod) = kindDomainWellFormed dom && kindWellFormed cod
+kindWellFormed (TPi@{ name, implicit, rig, row = _row, dom, cod }) = kindDomainWellFormed dom && kindWellFormed cod
 kindWellFormed (TType l) = levelToInt l >= 0
 kindWellFormed _ = False
 
@@ -351,12 +351,12 @@ kindWellFormed _ = False
 -- 归纳族 / 族应用）是索引域，类型正确性已由 checkType 保证。
 kindDomainWellFormed : Term -> Bool
 kindDomainWellFormed (TType l) = levelToInt l >= 0
-kindDomainWellFormed (TPi _ _ _ _ d c) = kindDomainWellFormed d && kindDomainWellFormed c
+kindDomainWellFormed (TPi@{ dom = d, cod = c, .. }) = kindDomainWellFormed d && kindDomainWellFormed c
 kindDomainWellFormed _ = True
 
 -- 族的参数/索引 telescope：binder 名 + 声明的 Rig（直接用 TPi 携带的量，不重算）。
 export splitKind : Term -> List (String, Rig)
-splitKind (TPi name implicit rig _row dom cod) = (name, rig) :: splitKind cod
+splitKind (TPi@{ name, implicit, rig, row = _row, dom, cod }) = (name, rig) :: splitKind cod
 splitKind _ = []
 
 export dtDataLookup : String -> List DtData -> Maybe DtData
@@ -487,16 +487,16 @@ expectedFamilyOfFuel fuel ec v =
   else
     case forceVal ec v of
       VNeutral (NGlobal fam args) => Just fam
-      VPi name implicit rig _row dom clo => expectedFamilyOfFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar "_over" 0 []
+      VPi@{ name, implicit, rig, row = _row, dom, clo } => expectedFamilyOfFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar "_over" 0 []
       VType _ => Nothing
-      VLam _ _ _ _ => Nothing
+      VLam@{ .. } => Nothing
       VNeutral _ => Nothing
       VMeta _ _ => Nothing
       VApp _ _ _ => Nothing
       VCon _ _ => Nothing
       VCase _ _ => Nothing
-      VProj _ _ _ _ _ => Nothing
-      VRecUpd _ _ _ _ _ => Nothing
+      VProj@{ .. } => Nothing
+      VRecUpd@{ .. } => Nothing
       VProjAt _ _ _ => Nothing
       VInt _ => Nothing
       VNat _ => Nothing
@@ -602,7 +602,7 @@ export teleOfType : Term -> List (String, Rig)
 teleOfType ty = teleOf ty []
 
 export teleOf : Term -> List Value -> List (String, Rig)
-teleOf (TPi name implicit rig _row dom cod) env =
+teleOf (TPi@{ name, implicit, rig, row = _row, dom, cod }) env =
   let
     v = VNeutral (NVar name (length env) [])
   in (name, rig) :: teleOf cod (v :: env)
@@ -646,16 +646,24 @@ zonkFuelMax = 1000000
 -- 没有参数，它的 binder 全是索引，全补会给构造子凭空加一个域为 `Type` 的隐式 binder，
 -- 字段宇宙层级检查随后报「sorts into Type 1, above the family level」。
 export prependFamParams : Term -> Expr -> Span -> Expr
-prependFamParams (TPi n implicit rigB _row dom cod) tyExpr sp =
+prependFamParams (TPi@{ name = n, implicit, rig = rigB, row = _row, dom, cod }) tyExpr sp =
   case dom of
     TType _l =>
-      EArrow n True Nothing Nothing (EVar ("Type") (detachedNodeRef sp)) (prependFamParams cod tyExpr sp) (detachedNodeRef sp)
+      EArrow@{
+        name = n,
+        implicit = True,
+        qty = Nothing,
+        row = Nothing,
+        dom = EVar ("Type") (detachedNodeRef sp),
+        cod = prependFamParams cod tyExpr sp,
+        ref = detachedNodeRef sp
+      }
     _ => tyExpr
 prependFamParams _ tyExpr sp = tyExpr
 
 -- 剥掉外层 Pi（`resultSpine` 需要看返回类型）。
 export dropParams : Term -> Term
-dropParams (TPi n implicit rigB _row dom cod) = dropParams cod
+dropParams (TPi@{ name = n, implicit, rig = rigB, row = _row, dom, cod }) = dropParams cod
 dropParams t = t
 
 export ctorGlobals : List DtCtor -> List (String, Term)
@@ -693,7 +701,7 @@ dictCtorName cname = "MkDict_${cname}"
 -- | 签名前导隐式 Pi 的个数。
 -- 签名前导隐式 Pi 的个数（`{a} -> {b} -> ...`）；字典 binder 插在这段之后。
 export leadingImplicitCount : Term -> Int
-leadingImplicitCount (TPi n True rig _row dom cod) = 1 + leadingImplicitCount cod
+leadingImplicitCount (TPi@{ name = n, implicit = True, rig, row = _row, dom, cod }) = 1 + leadingImplicitCount cod
 leadingImplicitCount _ = 0
 
 -- | 把字典域插到签名的前导隐式 binder 之后（顶层签名用 `_ctx<k>` 命名）。
@@ -726,13 +734,14 @@ prependSigDicts ln nameOf ty doms k = prependSigDictsGo ln nameOf ty doms 0 k
 prependSigDictsGo : LangNames -> (Int -> String) -> Term -> List Term -> Int -> Int -> Term
 prependSigDictsGo _ nameOf ty [] j k = ty
 prependSigDictsGo ln nameOf ty (dom :: rest) j k =
-  TPi
-    (nameOf k)
-    True
-    RigOmega
-    (emptyRowTermWith ln)
-    (shift 0 j dom)
-    (prependSigDictsGo ln nameOf (shift 0 1 ty) rest (j + 1) (k + 1))
+  TPi@{
+    name = nameOf k,
+    implicit = True,
+    rig = RigOmega,
+    row = emptyRowTermWith ln,
+    dom = shift 0 j dom,
+    cod = prependSigDictsGo ln nameOf (shift 0 1 ty) rest (j + 1) (k + 1)
+  }
 
 -- | nImp > 0 时的逆序插入。
 insertSigDictsRev : LangNames -> (Int -> String) -> Term -> List Term -> Int -> Int -> Term
@@ -754,7 +763,7 @@ localSigDictName base k = "_dctx${base + k}"
 -- 从外层 `ctx` 起步：局部签名的类型项在外层作用域里，字典域的 de Bruijn 索引正好落在
 -- 「外层 ctx ++ 前导隐式 binder」这一层，插入点与顶层一致。
 export leadingImplicitCtxGo : LangNames -> Ctx -> Term -> Ctx
-leadingImplicitCtxGo ln ctx (TPi n True rig _row dom cod) =
+leadingImplicitCtxGo ln ctx (TPi@{ name = n, implicit = True, rig, row = _row, dom, cod }) =
   let
     domVal = eval ln (ctxEnv CtxEnvDeclared ctx) dom
   in leadingImplicitCtxGo ln (ctxBindValue ln n domVal ctx) cod
@@ -769,14 +778,14 @@ export collectClassDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectClassDecls [] acc = reverse acc
 collectClassDecls (d :: rest) acc =
   case d of
-    DClass _tname _params _supers _methods sp => collectClassDecls rest ((d, nodeRefSpan sp) :: acc)
+    DClass@{ name = _tname, params = _params, supers = _supers, methods = _methods, ref = sp } => collectClassDecls rest ((d, nodeRefSpan sp) :: acc)
     _ => collectClassDecls rest acc
 
 export collectInstDecls : List Decl -> List (Decl, Span) -> List (Decl, Span)
 collectInstDecls [] acc = reverse acc
 collectInstDecls (d :: rest) acc =
   case d of
-    DInstance _ctxE _head _methods sp => collectInstDecls rest ((d, nodeRefSpan sp) :: acc)
+    DInstance@{ ctx = _ctxE, head = _head, methods = _methods, ref = sp } => collectInstDecls rest ((d, nodeRefSpan sp) :: acc)
     _ => collectInstDecls rest acc
 
 -- 单参数接口的参数名（elabClass 已校验 length params == 1）。
@@ -795,7 +804,13 @@ methodArgTermsGo (rig :: rest) nFields i arity =
 export methodArgLams : List Rig -> Int -> Term -> Term
 methodArgLams [] i body = body
 methodArgLams (rig :: rest) i body =
-  TLam "x${i}" rig (lamSlotEmpty LamDefParam) spanEmpty (methodArgLams rest (i + 1) body)
+  TLam@{
+    name = "x${i}",
+    rig = rig,
+    slot = lamSlotEmpty LamDefParam,
+    span = spanEmpty,
+    body = methodArgLams rest (i + 1) body
+  }
 
 -- 方法显式参数的 multiplicity 表：逐 binder 按域判断（域是宇宙 ⇒ Rig0 擦除）。
 -- 字典字段 binder 用 `_` 前缀（编译器生成的内部 binder，不参与 UN_UnusedBinder /
@@ -890,14 +905,14 @@ isImplicitDomain ctx ec dom =
           _ => False
       -- 高阶 kind 形态（`{p : a -> Type}`）：域本身是「类型构造子的 kind」也放行；
       -- 值层函数类型（`a -> b`，cod 不是宇宙）仍拒绝。
-      VPi _ _ _ _ d clo => isKindWithCtx ctx ec (forceVal ec dom)
+      VPi@{ dom = d, clo, .. } => isKindWithCtx ctx ec (forceVal ec dom)
       VType _ => False
-      VLam _ _ _ _ => False
+      VLam@{ .. } => False
       VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
-      VProj _ _ _ _ _ => False
-      VRecUpd _ _ _ _ _ => False
+      VProj@{ .. } => False
+      VRecUpd@{ .. } => False
       VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
@@ -955,15 +970,15 @@ isKindWithCtxFuel fuel ctx ec v =
   else
     case forceVal ec v of
       VType _l => True
-      VPi _ _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure (ecLangOf ec) clo $ VNeutral $ NVar "kind" 0 [])
-      VLam _ _ _ _ => False
+      VPi@{ dom = d, clo, .. } => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure (ecLangOf ec) clo $ VNeutral $ NVar "kind" 0 [])
+      VLam@{ .. } => False
       VNeutral _ => False
       VMeta _ _ => False
       VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
-      VProj _ _ _ _ _ => False
-      VRecUpd _ _ _ _ _ => False
+      VProj@{ .. } => False
+      VRecUpd@{ .. } => False
       VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
@@ -982,7 +997,7 @@ isTypeLikeWithCtx fuel ctx ec v =
   else
     case forceVal ec v of
       VType _l => True
-      VPi _ _ _ _ _d clo => isTypeLikeWithCtx (fuel - 1) ctx ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar "ty" 0 []
+      VPi@{ dom = _d, clo, .. } => isTypeLikeWithCtx (fuel - 1) ctx ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar "ty" 0 []
       VNeutral n =>
         case n of
           NVar _name lvl _sp =>
@@ -992,12 +1007,12 @@ isTypeLikeWithCtx fuel ctx ec v =
           NGlobal _g _sp => isDataHead (ecDatas ec) v
           _ => False
       VMeta _m _sp => True
-      VLam _ _ _ _ => False
+      VLam@{ .. } => False
       VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
-      VProj _ _ _ _ _ => False
-      VRecUpd _ _ _ _ _ => False
+      VProj@{ .. } => False
+      VRecUpd@{ .. } => False
       VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
@@ -1044,15 +1059,15 @@ isTypeLayerSignatureFuel ln fuel v =
   else
     case v of
       VType _l => True
-      VPi name _implicit _rig _row _dom clo => isTypeLayerSignatureFuel ln (fuel - 1) $ applyClosure ln clo $ VNeutral $ NVar name 0 []
-      VLam _ _ _ _ => False
+      VPi@{ name, implicit = _implicit, rig = _rig, row = _row, dom = _dom, clo } => isTypeLayerSignatureFuel ln (fuel - 1) $ applyClosure ln clo $ VNeutral $ NVar name 0 []
+      VLam@{ .. } => False
       VNeutral _ => False
       VMeta _ _ => False
       VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
-      VProj _ _ _ _ _ => False
-      VRecUpd _ _ _ _ _ => False
+      VProj@{ .. } => False
+      VRecUpd@{ .. } => False
       VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
@@ -1074,15 +1089,15 @@ isTypeDomainFuel ln fuel v =
   else
     case v of
       VType _l => True
-      VPi pname _implicit _rig _row dom clo => isTypeDomainFuel ln (fuel - 1) dom && isTypeDomainFuel ln (fuel - 1) (applyClosure ln clo $ VNeutral $ NVar pname 0 [])
-      VLam _ _ _ _ => False
+      VPi@{ name = pname, implicit = _implicit, rig = _rig, row = _row, dom, clo } => isTypeDomainFuel ln (fuel - 1) dom && isTypeDomainFuel ln (fuel - 1) (applyClosure ln clo $ VNeutral $ NVar pname 0 [])
+      VLam@{ .. } => False
       VNeutral _ => False
       VMeta _ _ => False
       VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
-      VProj _ _ _ _ _ => False
-      VRecUpd _ _ _ _ _ => False
+      VProj@{ .. } => False
+      VRecUpd@{ .. } => False
       VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
@@ -1157,7 +1172,7 @@ instSignatureRigsIn g (i :: rest) =
     instSignatureRigsIn g rest
 
 piPrefixRigs : Term -> List Rig
-piPrefixRigs (TPi _n _i r _row _dom cod) = r :: piPrefixRigs cod
+piPrefixRigs (TPi@{ name = _n, implicit = _i, rig = r, row = _row, dom = _dom, cod }) = r :: piPrefixRigs cod
 piPrefixRigs _ = []
 
 -- ---------------------------------------------------------------
@@ -1199,7 +1214,7 @@ isFamilyKindFuel ln fuel v =
     False
   else
     case v of
-      VPi name _implicit _rig _row dom clo => not (isUniverseValue dom) || isFamilyKindFuel ln (fuel - 1) (applyClosure ln clo $ VNeutral $ NVar name 0 [])
+      VPi@{ name, implicit = _implicit, rig = _rig, row = _row, dom, clo } => not (isUniverseValue dom) || isFamilyKindFuel ln (fuel - 1) (applyClosure ln clo $ VNeutral $ NVar name 0 [])
       _ => False
 
 isUniverseValue : Value -> Bool
@@ -1232,7 +1247,7 @@ valueHasImplicitPiFuel ln fuel v =
     False
   else
     case v of
-      VPi nm implicit _rig _row _dom clo => implicit || valueHasImplicitPiFuel ln (fuel - 1) (applyClosure ln clo $ VNeutral $ NVar nm 0 [])
+      VPi@{ name = nm, implicit, rig = _rig, row = _row, dom = _dom, clo } => implicit || valueHasImplicitPiFuel ln (fuel - 1) (applyClosure ln clo $ VNeutral $ NVar nm 0 [])
       _ => False
 
 valueOpaqueGo : LangNames -> Int -> (Value -> Value) -> Bool -> (Int -> Bool) -> (String -> Bool) -> Int -> List Int -> Value -> Bool
@@ -1248,18 +1263,18 @@ valueOpaqueGo ln fuel forceV metaOpaque outerNVar headOpaque depth famLevels v =
         case n of
           NVar _name lvl _sp => if lvl < depth then outerNVar lvl else if memLevel lvl famLevels then True else False
           NGlobal g sp => headOpaque g || valueOpaqueTypeSpine ln fuel forceV metaOpaque outerNVar headOpaque depth famLevels (spineValues sp)
-      VPi name _implicit _rig _row dom clo =>
+      VPi@{ name, implicit = _implicit, rig = _rig, row = _row, dom, clo } =>
         let
           fam2 = if isFamilyKindValue ln (forceV dom) then (::) depth famLevels else famLevels
         in valueOpaqueGo ln (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels dom || valueOpaqueGo ln (fuel - 1) forceV metaOpaque outerNVar headOpaque (depth + 1) fam2 (applyClosure ln clo $ VNeutral $ NVar name depth [])
       -- 类型族展开后卡住的形态（VCase/VIf 悬挂在中性值上）、以及不可能出现在类型位置
       -- 的构造子/字面量：都不可命名。
-      VLam _ _ _ _ => True
+      VLam@{ .. } => True
       VApp _ _ _ => True
       VCon _ _ => True
       VCase _ _ => True
-      VProj _ _ _ _ _ => True
-      VRecUpd _ _ _ _ _ => True
+      VProj@{ .. } => True
+      VRecUpd@{ .. } => True
       VProjAt _ _ _ => True
       VInt _ => True
       VNat _ => True
@@ -1281,7 +1296,7 @@ valueOpaqueTypeSpine ln fuel forceV metaOpaque outerNVar headOpaque depth famLev
 -- `Succ n`）是擦除后的索引，不进运行时类型，不参与「不可命名」判定。
 isTypeishValue : Value -> Bool
 isTypeishValue (VType _) = True
-isTypeishValue (VPi _ _ _ _ _ _) = True
+isTypeishValue (VPi@{ .. }) = True
 isTypeishValue (VNeutral _) = True
 isTypeishValue (VMeta _ _) = True
 isTypeishValue _ = False
@@ -1357,7 +1372,7 @@ export opaqueRuntimeBinder : Ec -> Ctx -> Rig -> Value -> Bool
 opaqueRuntimeBinder ec ctx rig dom = needsRuntimeCastFlag rig (isOpaqueRuntimeTyIn ec ctx dom)
 
 export castErased : Term -> Term
-castErased t = TApp (TGlobal primEraseName) t Rig1 spanEmpty
+castErased t = TApp@{ fn = TGlobal primEraseName, arg = t, rig = Rig1, span = spanEmpty }
 
 -- 把 root-relative 索引集合对应的 binder 的自由使用逐个包 cast。
 -- de Bruijn：目标 binder 在深度 d 下的出现是 `idx + d`；嵌套 binder 只增加深度、
@@ -1380,8 +1395,16 @@ wrapOpaqueUsesFuel fuel depth idxs t =
       TStr s => TStr s
       TFloat raw => TFloat raw
       TBool b => TBool b
-      TPi name implicit rig row dom cod => TPi name implicit rig row (wrapOpaqueUsesFuel (fuel - 1) depth idxs dom) (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs cod)
-      TLam name rig slot sp body =>
+      TPi@{ name, implicit, rig, row, dom, cod } =>
+        TPi@{
+          name,
+          implicit,
+          rig,
+          row,
+          dom = wrapOpaqueUsesFuel (fuel - 1) depth idxs dom,
+          cod = wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs cod
+        }
+      TLam@{ name, rig, slot, span = sp, body } =>
         case slot of
           LamSlot origin mark bt rt =>
             let
@@ -1393,12 +1416,24 @@ wrapOpaqueUsesFuel fuel depth idxs t =
                 case rt of
                   Nothing => Nothing
                   Just t => Just (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs t)
-            in TLam name rig (LamSlot origin mark bt2 rt2) sp (wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs body)
-      TApp f a rig sp => TApp (wrapOpaqueUsesFuel (fuel - 1) depth idxs f) (wrapOpaqueUsesFuel (fuel - 1) depth idxs a) rig sp
+            in TLam@{
+              name,
+              rig,
+              slot = LamSlot origin mark bt2 rt2,
+              span = sp,
+              body = wrapOpaqueUsesFuel (fuel - 1) (depth + 1) idxs body
+            }
+      TApp@{ fn = f, arg = a, rig, span = sp } =>
+        TApp@{
+          fn = wrapOpaqueUsesFuel (fuel - 1) depth idxs f,
+          arg = wrapOpaqueUsesFuel (fuel - 1) depth idxs a,
+          rig,
+          span = sp
+        }
       TCon c args => TCon c (map (\p => (wrapOpaqueUsesFuel (fuel - 1) depth idxs (firstOf p), secondOf p)) args)
-      TProj base c tele i fi => TProj (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) c tele i fi
+      TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } => TProj@{ base = wrapOpaqueUsesFuel (fuel - 1) depth idxs base, ctor = c, tele, idx = i, fieldCount = fi }
       TProjAt base offset fieldTy => TProjAt (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) (wrapOpaqueUsesFuel (fuel - 1) depth idxs offset) (wrapOpaqueUsesFuel (fuel - 1) depth idxs fieldTy)
-      TRecUpd base c tele idxs2 body => TRecUpd (wrapOpaqueUsesFuel (fuel - 1) depth idxs base) c tele idxs2 (wrapOpaqueUsesFuel (fuel - 1) (depth + length tele) idxs body)
+      TRecUpd@{ base, ctor = c, tele, idxs = idxs2, body } => TRecUpd@{ base = wrapOpaqueUsesFuel (fuel - 1) depth idxs base, ctor = c, tele, idxs = idxs2, body = wrapOpaqueUsesFuel (fuel - 1) (depth + length tele) idxs body }
       TCase scrut alts => TCase (wrapOpaqueUsesFuel (fuel - 1) depth idxs scrut) (map (\alt => wrapOpaqueAltFuel (fuel - 1) depth idxs alt) alts)
       TIf c th el => TIf (wrapOpaqueUsesFuel (fuel - 1) depth idxs c) (wrapOpaqueUsesFuel (fuel - 1) depth idxs th) (wrapOpaqueUsesFuel (fuel - 1) depth idxs el)
 
@@ -1436,13 +1471,13 @@ isLinearTypeFuel fuel ec v =
           NVar _name _lvl _sp => False
       VCon c _args => ctorLinearName ec c
       VType _ => False
-      VPi _ _ _ _ _ _ => False
-      VLam _ _ _ _ => False
+      VPi@{ .. } => False
+      VLam@{ .. } => False
       VMeta _ _ => False
       VApp _ _ _ => False
       VCase _ _ => False
-      VProj _ _ _ _ _ => False
-      VRecUpd _ _ _ _ _ => False
+      VProj@{ .. } => False
+      VRecUpd@{ .. } => False
       VProjAt _ _ _ => False
       VInt _ => False
       VNat _ => False
@@ -1504,7 +1539,7 @@ containmentInTypeFuel fuel ec v =
     Nothing
   else
     case forceVal ec v of
-      VPi name _ _ _ dom clo =>
+      VPi@{ name, dom, clo, .. } =>
         case linearContainmentOf ec dom of
           Just head => Just head
           Nothing => containmentInTypeFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar name 0 []
@@ -1551,13 +1586,13 @@ outerScan ec ctx depth (TVar name i _) =
       Nothing => False
   else
     False
-outerScan ec ctx depth (TPi n i r _row dom cod) = False
-outerScan ec ctx depth (TLam n r _ _ b) = outerScan ec ctx (depth + 1) b
-outerScan ec ctx depth (TApp f a r _sp) = outerScan ec ctx depth f || outerScan ec ctx depth a
+outerScan ec ctx depth (TPi@{ name = n, implicit = i, rig = r, row = _row, dom, cod }) = False
+outerScan ec ctx depth (TLam@{ name = n, rig = r, body = b, .. }) = outerScan ec ctx (depth + 1) b
+outerScan ec ctx depth (TApp@{ fn = f, arg = a, rig = r, span = _sp }) = outerScan ec ctx depth f || outerScan ec ctx depth a
 outerScan ec ctx depth (TCon c args) = outerScanArgs ec ctx depth args
-outerScan ec ctx depth (TProj b c tele i fi) = outerScan ec ctx depth b
+outerScan ec ctx depth (TProj@{ base = b, ctor = c, tele, idx = i, fieldCount = fi }) = outerScan ec ctx depth b
 outerScan ec ctx depth (TProjAt b off fieldTy) = outerScan ec ctx depth b || outerScan ec ctx depth off
-outerScan ec ctx depth (TRecUpd b c tele idxs body) =
+outerScan ec ctx depth (TRecUpd@{ base = b, ctor = c, tele, idxs, body }) =
   outerScan ec ctx depth b || outerScan ec ctx (depth + natToInt (length tele)) body
 outerScan ec ctx depth (TCase s alts) = outerScan ec ctx depth s || outerScanAlts ec ctx depth alts
 outerScan ec ctx depth (TIf c th el) =
@@ -1687,12 +1722,13 @@ etaCtorLa name i [] args = TCon name args
 etaCtorLa name i ((_, rig) :: rest) args =
   let
     binder = etaBinderName i
-  in TLam
-    binder
-    rig
-    (lamSlotEmpty LamValue)
-    spanEmpty
-    (etaCtorLa name (i + 1) rest (append args [(TVar binder (length rest) (Span "" 0 0 0 0 0 0), rig)]))
+  in TLam@{
+    name = binder,
+    rig = rig,
+    slot = lamSlotEmpty LamValue,
+    span = spanEmpty,
+    body = etaCtorLa name (i + 1) rest (append args [(TVar binder (length rest) (Span "" 0 0 0 0 0 0), rig)])
+  }
 
 -- 丢掉列表前 n 个元素（构造子已收到的实参前缀）。
 dropCount : Int -> List a -> List a
@@ -1706,7 +1742,7 @@ dropCount n xs =
 
 export foldAppTerms : Term -> List (Term, Rig) -> Term
 foldAppTerms fn [] = fn
-foldAppTerms fn ((arg, erased) :: rest) = foldAppTerms (TApp fn arg erased spanEmpty) rest
+foldAppTerms fn ((arg, erased) :: rest) = foldAppTerms (TApp@{ fn, arg, rig = erased, span = spanEmpty }) rest
 
 -- 构造子类型是否已**显式写出**族参数 binder。
 -- 判据是「首个 binder 有名字且域是宇宙」：`(a : Type) ->` / `{a : Type} ->` 这类构造子
@@ -1716,7 +1752,7 @@ foldAppTerms fn ((arg, erased) :: rest) = foldAppTerms (TApp fn arg erased spanE
 -- 报 `TC_UnknownName a`。record 降级生成的构造子类型用匿名显式 `EArrow` 写字段，
 -- 因此仍要走 `prependFamParams`。
 export hasFamParams : Expr -> Bool
-hasFamParams (EArrow n implicit _ _ dom cod sp) = n /= "_" && isSortExpr dom
+hasFamParams (EArrow@{ name = n, implicit, dom, cod, ref = sp, .. }) = n /= "_" && isSortExpr dom
 hasFamParams _ = False
 
 -- 语法层的宇宙判定：`Type` / `Type 1`（`Type` 的层级是应用实参）。

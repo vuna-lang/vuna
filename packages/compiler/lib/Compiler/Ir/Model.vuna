@@ -257,11 +257,11 @@ export data Ir(..) : Type where
   -- | 构造子应用：族名、构造子名、运行时类型实参（可选）、运行时实参
   -- （已按 keep 形状对齐、不可命名字段已 cast）。record 构造也走这里：
   -- nominal record 与显式 Struct 都使用规范 Struct 布局族，槽位顺序由族声明给出。
-  IrCtor : String -> String -> Maybe (List IrTy) -> List Ir -> Ir
+  IrCtor : @{ family : String, ctor : String, tys : Maybe (List IrTy), args : List Ir } -> Ir
   -- | record 投影：base、族名、字段源码名、结果运行时类型（可选）。
-  IrProj : Ir -> String -> String -> Maybe IrTy -> Ir
+  IrProj : @{ base : Ir, family : String, field : String, resTy : Maybe IrTy } -> Ir
   -- | record 更新：base、族名、(字段源码名, 新值)、结果运行时类型（可选）。
-  IrRecUpd : Ir -> String -> List (String, Ir) -> Maybe IrTy -> Ir
+  IrRecUpd : @{ base : Ir, family : String, fields : List (String, Ir), resTy : Maybe IrTy } -> Ir
   -- | 运行时符号引用（目标中立，符号集见 `Ir.Sym`）。
   -- 目标文本由后端按符号映射，IR 里不出现运行时实现的名字或后端表达式。
   IrRt : IrRtSym -> Ir
@@ -295,10 +295,10 @@ export data Ir(..) : Type where
   IrIf : Ir -> Ir -> Ir -> Ir
   -- | 通用 `match`：scrutinee 的运行时类型、结果类型（均可缺）+ scrutinee + 分支。
   -- 无 catch-all 时后端补不可达兜底臂，保持 match 完整。
-  IrCase : Maybe IrTy -> Maybe IrTy -> Ir -> List IrAlt -> Ir
+  IrCase : @{ scrutTy : Maybe IrTy, resTy : Maybe IrTy, scrut : Ir, alts : List IrAlt } -> Ir
   -- | Nat case 降级（运行时是 int）：scrutinee、scrutinee 的 fresh 序号（`dtnat__<n>`）、
   -- 零支 / 后继支 / 兜底支。三支的 binder 表同样是完整 telescope。
-  IrNatCase : Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe IrAlt -> Ir
+  IrNatCase : @{ scrut : Ir, fresh : Int, zero : Maybe IrAlt, succ : Maybe IrAlt, catch : Maybe IrAlt } -> Ir
   -- | `++` 链展平：`String.concat "" [a; b; c]`。
   IrConcatMany : List Ir -> Ir
 
@@ -315,8 +315,8 @@ irResultTyFuel fuel ir =
   else
     case ir of
       IrVar b => if b.irBinderErased then Nothing else b.irBinderTy
-      IrProj _ _ _ resTy => resTy
-      IrRecUpd _ _ _ resTy => resTy
+      IrProj@{ resTy, .. } => resTy
+      IrRecUpd@{ resTy, .. } => resTy
       IrCast _ to _ => to
       IrInt _ => Just IrTyInt
       IrStr _ => Just IrTyStr
@@ -333,14 +333,14 @@ irResultTyFuel fuel ir =
         case irResultTyFuel (fuel - 1) th of
           Just ty => Just ty
           Nothing => irResultTyFuel (fuel - 1) el
-      IrCase _ resultTy _ _ => resultTy
+      IrCase@{ resTy = resultTy, .. } => resultTy
       IrConcatMany _ => Just IrTyStr
       IrGlobal _ => Nothing
       -- 构造子 / 运行时符号作值 / thunk 的运行时结果都是堆对象；类型不可命名但表示确定。
-      IrCtor _ _ _ _ => Just IrTyBoxed
+      IrCtor@{ .. } => Just IrTyBoxed
       IrRt _ => Just IrTyBoxed
       IrRtApp _ _ => Nothing
-      IrNatCase _ _ _ _ _ => Nothing
+      IrNatCase@{ .. } => Nothing
 
 -- lambda 链的运行时函数类型：只含非擦除 binder；binder 类型未记录时域落
 -- `IrTyOpaque`（体类型才是调用点的结果，域不可命名不影响 `IrApp` 的结果类型）。
@@ -373,7 +373,7 @@ export data IrTyDecl(..) : Type where
   -- | 变体族：族名、运行时类型参数个数、[(构造子名, 字段运行时类型表)]。
   IrVariantDecl : String -> Int -> List (String, List IrTy) -> IrTyDecl
   -- | record 族：族名、运行时类型参数个数、按 label 规范排序的 (字段序号, 字段源码名) 布局表、对应字段运行时类型表。
-  IrRecordDecl : String -> Int -> List (Int, String) -> List IrTy -> IrTyDecl
+  IrRecordDecl : @{ name : String, arity : Int, fields : List (Int, String), tys : List IrTy } -> IrTyDecl
   -- | 去装箱族：族名、运行时类型参数个数、唯一保留字段的运行时类型（nominal record 以 newtype over Struct 进入此表示）。
   IrUnboxedDecl : String -> Int -> IrTy -> IrTyDecl
 
@@ -419,45 +419,45 @@ isEmptyBinderList (_ :: _) = False
 export data IrDef(..) : Type where
   -- | 运行时定义：名字、运行时参数个数、依赖、签名类型、定义体（参数 + 结果标注 + 表达式）、
   --   递归值形状合法、入口期求值守卫、span。
-  IrDef : String -> Int -> List String -> Maybe IrTy -> IrDefBody -> Bool -> Bool -> Maybe Span -> IrDef
+  IrDef : @{ name : String, arity : Int, deps : List String, ty : Maybe IrTy, body : IrDefBody, recOk : Bool, initGuard : Bool, span : Maybe Span } -> IrDef
 
 export irDefName : IrDef -> String
-irDefName (IrDef name arity deps ty body recOk initGuard span) = name
+irDefName (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = name
 
 export irDefArity : IrDef -> Int
-irDefArity (IrDef name arity deps ty body recOk initGuard span) = arity
+irDefArity (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = arity
 
 export irDefDeps : IrDef -> List String
-irDefDeps (IrDef name arity deps ty body recOk initGuard span) = deps
+irDefDeps (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = deps
 
 export irDefTy : IrDef -> Maybe IrTy
-irDefTy (IrDef name arity deps ty body recOk initGuard span) = ty
+irDefTy (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = ty
 
 export irDefBody : IrDef -> Maybe Ir
-irDefBody (IrDef name arity deps ty body recOk initGuard span) = Just body.defExpr
+irDefBody (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = Just body.defExpr
 
 export irDefBodyParts : IrDef -> IrDefBody
-irDefBodyParts (IrDef name arity deps ty body recOk initGuard span) = body
+irDefBodyParts (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = body
 
 export irDefParams : IrDef -> List IrBinder
-irDefParams (IrDef name arity deps ty body recOk initGuard span) = body.defParams
+irDefParams (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = body.defParams
 
 
 -- | 定义体的完整 `Ir` 视图（顶层参数重新包成 `IrLam`）。
 export irDefFullBody : IrDef -> Ir
-irDefFullBody (IrDef name arity deps ty body recOk initGuard span) = defBodyAsIr body
+irDefFullBody (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = defBodyAsIr body
 
 
 -- | 零参定义作为 `let rec` 右值是否合法（`let rec` 只接受函数 / 构造子应用）。
 export irDefRecValueOk : IrDef -> Bool
-irDefRecValueOk (IrDef name arity deps ty body recOk initGuard span) = recOk
+irDefRecValueOk (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = recOk
 
 -- | 定义体是否要包运行时报告器（入口单元零参 `main`：模块初始化期求值）。
 export irDefInitGuard : IrDef -> Bool
-irDefInitGuard (IrDef name arity deps ty body recOk initGuard span) = initGuard
+irDefInitGuard (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = initGuard
 
 export irDefSpan : IrDef -> Maybe Span
-irDefSpan (IrDef name arity deps ty body recOk initGuard span) = span
+irDefSpan (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) = span
 
 -- | 分组：SCC 序 + 该组是否需要 `let rec`。
 export record IrGroup(..) where
@@ -646,17 +646,17 @@ irAltBodyOf (IrAlt ctor bs body) = body
 -- | 结构子节点（不含作用域）：作用域内的 binder 不在结果里，分析要自己按
 -- 节点类型补（`IrLet` / `IrLam` / case 臂的 binder 表）。
 export irChildren : Ir -> List Ir
-irChildren (IrCtor family ctor _ args) = args
-irChildren (IrProj base family field _) = [base]
-irChildren (IrRecUpd base family fields _) = base :: map secondOf fields
+irChildren (IrCtor@{ family, ctor, args, .. }) = args
+irChildren (IrProj@{ base, family, field, .. }) = [base]
+irChildren (IrRecUpd@{ base, family, fields, .. }) = base :: map secondOf fields
 irChildren (IrRtApp sym args) = args
 irChildren (IrCast cFrom cTo inner) = [inner]
 irChildren (IrLet bs scrut body) = [scrut, body]
 irChildren (IrLam bs _ body) = [body]
 irChildren (IrApp _ f a) = [f, a]
 irChildren (IrIf c th el) = [c, th, el]
-irChildren (IrCase _ _ scrut alts) = scrut :: altBodies alts
-irChildren (IrNatCase scrut fresh zero succ catch) =
+irChildren (IrCase@{ scrut, alts, .. }) = scrut :: altBodies alts
+irChildren (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
   append
     [scrut]
     (append (maybeAltBodies zero) $ append (maybeAltBodies succ) $ maybeAltBodies catch)
@@ -719,9 +719,9 @@ irSize (IrTail inner) = irSize inner
 irSize ir = 1 + irSizeChildren ir
 
 irSizeChildren : Ir -> Int
-irSizeChildren (IrCtor family ctor _ args) = irSizeList args
-irSizeChildren (IrProj base family field _) = irSize base
-irSizeChildren (IrRecUpd base family fields _) = irSize base + irSizeFields fields
+irSizeChildren (IrCtor@{ family, ctor, args, .. }) = irSizeList args
+irSizeChildren (IrProj@{ base, family, field, .. }) = irSize base
+irSizeChildren (IrRecUpd@{ base, family, fields, .. }) = irSize base + irSizeFields fields
 irSizeChildren (IrRtApp sym args) = irSizeList args
 irSizeChildren (IrCast cFrom cTo inner) = irSize inner
 irSizeChildren (IrLet bs scrut body) = irSize scrut + irSize body
@@ -729,8 +729,8 @@ irSizeChildren (IrLam bs _ body) = irSize body
 irSizeChildren (IrApp _ f a) = irSize f + irSize a
 irSizeChildren (IrTail inner) = irSize inner
 irSizeChildren (IrIf c th el) = irSize c + irSize th + irSize el
-irSizeChildren (IrCase _ _ scrut alts) = irSize scrut + irSizeAlts alts
-irSizeChildren (IrNatCase scrut fresh zero succ catch) =
+irSizeChildren (IrCase@{ scrut, alts, .. }) = irSize scrut + irSizeAlts alts
+irSizeChildren (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
   irSize scrut + irSizeAlt zero + irSizeAlt succ + irSizeAlt catch
 irSizeChildren (IrConcatMany parts) = irSizeList parts
 irSizeChildren (IrVar _) = 0

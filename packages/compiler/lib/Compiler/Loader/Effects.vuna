@@ -40,13 +40,13 @@ hasDeclNamed name decls =
     [] => False
     d :: rest =>
       case d of
-        DFamily dname _ _ _ _ _ _ _ _ => dname == name || hasDeclNamed name rest
-        DEffect ename _ _ _ _ => ename == name || hasDeclNamed name rest
-        DAxiom n _ _ _ => n == name || hasDeclNamed name rest
-        DSig n _ _ _ => n == name || hasDeclNamed name rest
-        DFun n _ _ _ => n == name || hasDeclNamed name rest
-        DClass n _ _ _ _ => n == name || hasDeclNamed name rest
-        DInstance _ _ _ _ => hasDeclNamed name rest
+        DFamily@{ name = dname, .. } => dname == name || hasDeclNamed name rest
+        DEffect@{ name = ename, .. } => ename == name || hasDeclNamed name rest
+        DAxiom@{ name = n, .. } => n == name || hasDeclNamed name rest
+        DSig@{ name = n, .. } => n == name || hasDeclNamed name rest
+        DFun@{ name = n, .. } => n == name || hasDeclNamed name rest
+        DClass@{ name = n, .. } => n == name || hasDeclNamed name rest
+        DInstance@{ .. } => hasDeclNamed name rest
 
 -- | 编译器内部行标签类型（源码移除 `EffLabel` 后由 Prelude 注入，不导出）。
 hiddenRowLabelDecl : NodeRef -> Decl
@@ -55,21 +55,21 @@ hiddenRowLabelDecl ref =
     r = detachedNodeRef (nodeRefSpan ref)
     fnKind = mkArrow (EVar "Type" r) (EVar "Type" r) r
     kind = mkArrow fnKind (EVar "Type" r) r
-  in DFamily "Vuna__row__label" [] kind (FamilyVariants DataPlain [] DataFull) [] False False Nothing r
+  in DFamily@{ name = "Vuna__row__label", params = [], kind, form = FamilyVariants DataPlain [] DataFull, derivings = [], viaField = False, lin = False, mkind = Nothing, ref = r }
 
 -- | 编译器内部纯标签效应（io / mut）：只有身份与行标签，没有操作 / sender；
 -- 同样附带从元数据派生的空构造子族作为类型身份视图。
 labelOnlyEffectDecls : String -> String -> NodeRef -> List Decl
 labelOnlyEffectDecls prefix name ref =
   append
-    [DEffect name [] EffectLabelOnly [] (detachedNodeRef (nodeRefSpan ref))]
+    [DEffect@{ name, params = [], cls = EffectLabelOnly, ops = [], ref = detachedNodeRef (nodeRefSpan ref) }]
     (derivedEffectDecls prefix name [] [] ref)
 
 expandEffectsGo : String -> List Decl -> Check (List Decl)
 expandEffectsGo prefix [] = OkC []
 expandEffectsGo prefix (d :: rest) =
   case d of
-    DEffect name params _cls ops ref =>
+    DEffect@{ name, params, cls = _cls, ops, ref } =>
       Compiler.Common.Check.bind
         (expandEffectsGo prefix rest)
         (\rest2 => OkC (append [d] (append (derivedEffectDecls prefix name params ops ref) rest2)))
@@ -99,7 +99,7 @@ familyDecl name params ops ref =
     r = detachedNodeRef (nodeRefSpan ref)
     kind = mkArrow (EVar "Type" r) (EVar "Type" r) r
     ctors = map (\p => familyCtor name params (firstOf p) (secondOf p)) (indexedOps ops)
-  in DFamily name (map (\p => bareRecordParam p) params) kind (FamilyVariants DataPlain ctors DataFull) [] False False Nothing r
+  in DFamily@{ name, params = map (\p => bareRecordParam p) params, kind, form = FamilyVariants DataPlain ctors DataFull, derivings = [], viaField = False, lin = False, mkind = Nothing, ref = r }
 
 -- | 一条操作对应一个派生构造子：参数与结果类型沿用操作类型里的箭头链。
 familyCtor : String -> List String -> Int -> EffOp -> Ctor
@@ -146,23 +146,23 @@ senderDecls prefix effectName params indexedOp =
         (EVar (reservedText (RsMacroRef "Prelude.Vuna__performEffect")) r)
         [EStr key r, EApp (EVar dispatchIdIntrinsicName r) [EStr key r] r, sigExpr, ctor]
         r
-  in [DSig (effOpName op) [] sigTy r, DFun (effOpName op) pats body r]
+  in [DSig@{ name = effOpName op, ctx = [], ty = sigTy, ref = r }, DFun@{ name = effOpName op, pats, body, ref = r }]
 
 -- | 参数箭头链，最后一个箭头携带效应行：`a -> b ->{row} R`；零参数是
 -- `() ->{row} R`（`Unit` 域的唯一箭头）。
 foldArrowsRow : List Expr -> Expr -> Expr -> NodeRef -> Expr
 foldArrowsRow [] row res r =
-  EArrow "_" False Nothing (Just row) (EVar "Unit" r) res r
+  EArrow@{ name = "_", implicit = False, qty = Nothing, row = Just row, dom = EVar "Unit" r, cod = res, ref = r }
 foldArrowsRow [arg] row res r =
-  EArrow "_" False Nothing (Just row) arg res r
+  EArrow@{ name = "_", implicit = False, qty = Nothing, row = Just row, dom = arg, cod = res, ref = r }
 foldArrowsRow (arg :: rest) row res r =
-  EArrow "_" False Nothing Nothing arg (foldArrowsRow rest row res r) r
+  EArrow@{ name = "_", implicit = False, qty = Nothing, row = Nothing, dom = arg, cod = foldArrowsRow rest row res r, ref = r }
 
 -- | 把 effect 声明的类型参数包成前导隐式 Pi（`effect ask(a)` → `{a : Type} -> …`）。
 wrapEffectParams : List String -> Expr -> NodeRef -> Expr
 wrapEffectParams [] body _ = body
 wrapEffectParams (p :: rest) body r =
-  EArrow p True Nothing Nothing (EVar "Type" r) (wrapEffectParams rest body r) r
+  EArrow@{ name = p, implicit = True, qty = Nothing, row = Nothing, dom = EVar "Type" r, cod = wrapEffectParams rest body r, ref = r }
 
 -- | 参数名表 `x0` / `x1` / …（sender 子句的模式与构造子实参同名）。
 argNameList : List Expr -> Int -> List String
@@ -181,4 +181,4 @@ foldArrows (arg :: rest) res r = mkArrow arg (foldArrows rest res r) r
 
 -- | 箭头类型的最小构造（纯箭头）。
 mkArrow : Expr -> Expr -> NodeRef -> Expr
-mkArrow a b r = EArrow "_" False Nothing Nothing a b r
+mkArrow a b r = EArrow@{ name = "_", implicit = False, qty = Nothing, row = Nothing, dom = a, cod = b, ref = r }

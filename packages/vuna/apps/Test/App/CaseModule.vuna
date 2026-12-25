@@ -54,7 +54,7 @@ collect : DocTable -> TagFields -> List String -> List Decl -> List String -> Li
 collect _ _ _ [] _ acc = OkC (reverse acc)
 collect table modTags exported (d :: rest) seen acc =
   case d of
-    DFun name _ _ _ =>
+    DFun@{ name, .. } =>
       if startsWith "case_" name then
         if not (memName name exported) then
           bad "`${name}` must be exported (`export case_*`)"

@@ -216,9 +216,9 @@ walk decls defs env ir =
           in Repr bound.nbCounts kcZero 0 bound.nbMissing 0 0 0 0
         IrVar _ => rpEmpty
         IrGlobal _ => rpEmpty
-        IrCtor _ _ _ _ => rpEmpty
-        IrProj _ _ _ _ => rpEmpty
-        IrRecUpd _ _ _ _ => rpEmpty
+        IrCtor@{ .. } => rpEmpty
+        IrProj@{ .. } => rpEmpty
+        IrRecUpd@{ .. } => rpEmpty
         IrRt _ => rpEmpty
         IrRtApp _ _ => rpEmpty
         IrCast _ _ _ => rpEmpty
@@ -229,8 +229,8 @@ walk decls defs env ir =
         IrApp _ _ _ => rpEmpty
         IrTail _ => rpEmpty
         IrIf _ _ _ => rpEmpty
-        IrCase _ _ _ _ => rpEmpty
-        IrNatCase _ _ _ _ _ => rpEmpty
+        IrCase@{ .. } => rpEmpty
+        IrNatCase@{ .. } => rpEmpty
         IrConcatMany _ => rpEmpty
     ownV =
       case Kinds.irKindOfValue decls defs env ir of
@@ -246,9 +246,9 @@ walk decls defs env ir =
 kidsOf : List IrTyDecl -> List IrDef -> List (Int, IrKind) -> Ir -> Repr
 kidsOf decls defs env (IrVar _) = rpEmpty
 kidsOf decls defs env (IrGlobal _) = rpEmpty
-kidsOf decls defs env (IrCtor _ _ _ args) = walkList decls defs env args
-kidsOf decls defs env (IrProj base _ _ _) = walk decls defs env base
-kidsOf decls defs env (IrRecUpd base _ fields _) =
+kidsOf decls defs env (IrCtor@{ args, .. }) = walkList decls defs env args
+kidsOf decls defs env (IrProj@{ base, .. }) = walk decls defs env base
+kidsOf decls defs env (IrRecUpd@{ base, fields, .. }) =
   rpAdd (walk decls defs env base) (walkFields decls defs env fields)
 kidsOf decls defs env (IrRt _) = rpEmpty
 kidsOf decls defs env (IrRtApp _ args) = walkList decls defs env args
@@ -269,9 +269,9 @@ kidsOf decls defs env (IrApp _ f a) = rpAdd (walk decls defs env f) (walk decls 
 kidsOf decls defs env (IrTail inner) = walk decls defs env inner
 kidsOf decls defs env (IrIf c th el) =
   rpAdd (walk decls defs env c) $ rpAdd (walk decls defs env th) $ walk decls defs env el
-kidsOf decls defs env (IrCase caseTy _ scrut alts) =
+kidsOf decls defs env (IrCase@{ scrutTy = caseTy, scrut, alts, .. }) =
   rpAdd (walk decls defs env scrut) (walkAlts decls defs env caseTy alts)
-kidsOf decls defs env (IrNatCase scrut _ z s c) =
+kidsOf decls defs env (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
   rpAdd
     (walk decls defs env scrut)
     (rpAdd (walkNatAlt decls defs env z) $ rpAdd (walkNatAlt decls defs env s) $ walkNatAlt decls defs env c)
@@ -280,5 +280,5 @@ kidsOf decls defs env (IrConcatMany parts) = walkList decls defs env parts
 -- | 遍历定义表。
 walkDefs : List IrTyDecl -> List IrDef -> List IrDef -> Repr
 walkDefs decls defs [] = rpEmpty
-walkDefs decls defs ((IrDef _ _ _ _ body _ _ _) :: rest) =
+walkDefs decls defs ((IrDef@{ body, .. }) :: rest) =
   rpAdd (walk decls defs [] (defBodyAsIr body)) (walkDefs decls defs rest)

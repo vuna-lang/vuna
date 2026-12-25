@@ -37,7 +37,7 @@ allVarPats (p :: rest) =
     PAs _ _ _ => False
     -- 构造子 / 字面量 / record 模式都有结构，快速路径不适用。
     PCon _ _ _ => False
-    PCtorFields _ _ _ _ => False
+    PCtorFields@{ .. } => False
     PInt _ _ => False
     PStr _ _ => False
     PRecord _ _ _ => False
@@ -56,7 +56,7 @@ isPIntPat (PAs _ inner _) = isPIntPat inner
 isPIntPat (PVar _ _) = False
 isPIntPat (PWild _) = False
 isPIntPat (PCon _ _ _) = False
-isPIntPat (PCtorFields _ _ _ _) = False
+isPIntPat (PCtorFields@{ .. }) = False
 isPIntPat (PStr _ _) = False
 isPIntPat (PRecord _ _ _) = False
 
@@ -75,14 +75,14 @@ firstPIntHasZero ((pats, body) :: rest) =
             PVar _ _ => firstPIntHasZero rest
             PWild _ => firstPIntHasZero rest
             PCon _ _ _ => firstPIntHasZero rest
-            PCtorFields _ _ _ _ => firstPIntHasZero rest
+            PCtorFields@{ .. } => firstPIntHasZero rest
             PStr _ _ => firstPIntHasZero rest
             PRecord _ _ _ => firstPIntHasZero rest
             PAs _ _ _ => firstPIntHasZero rest
         PVar _ _ => firstPIntHasZero rest
         PWild _ => firstPIntHasZero rest
         PCon _ _ _ => firstPIntHasZero rest
-        PCtorFields _ _ _ _ => firstPIntHasZero rest
+        PCtorFields@{ .. } => firstPIntHasZero rest
         PStr _ _ => firstPIntHasZero rest
         PRecord _ _ _ => firstPIntHasZero rest
 
@@ -231,7 +231,7 @@ litAltChain ln table heads clauses pos restParams fb fuel =
             \bodyExpr =>
               Compiler.Common.Check.bind
                 (litAltChain ln table rest clauses pos restParams fb (fuel - 1))
-                (\restExpr => OkC (EIf (litTest pos lit) bodyExpr restExpr (detachedNodeRef (patSpan lit))))
+                (\restExpr => OkC (EIf@{ cond = litTest pos lit, thenBranch = bodyExpr, elseBranch = restExpr, ref = detachedNodeRef (patSpan lit) }))
           )
 
 -- 字面量测试表达式：`pos == lit`。
@@ -281,7 +281,7 @@ litPatMatches (PInt n sp) p =
     -- 结构模式 / 字符串字面量不匹配 Int 字面量。
     PAs _ _ _ => False
     PCon _ _ _ => False
-    PCtorFields _ _ _ _ => False
+    PCtorFields@{ .. } => False
     PStr _ _ => False
     PRecord _ _ _ => False
 litPatMatches (PStr s sp) p =
@@ -292,7 +292,7 @@ litPatMatches (PStr s sp) p =
     -- 结构模式 / Int 字面量不匹配字符串字面量。
     PAs _ _ _ => False
     PCon _ _ _ => False
-    PCtorFields _ _ _ _ => False
+    PCtorFields@{ .. } => False
     PInt _ _ => False
     PRecord _ _ _ => False
 litPatMatches _ p = False
@@ -481,7 +481,7 @@ column0Heads ((pats, body) :: rest) =
     p :: _ =>
       case stripAsPat p of
         PCon c _ _ => addNameDistinct c (column0Heads rest)
-        PCtorFields c _ _ _ => addNameDistinct c (column0Heads rest)
+        PCtorFields@{ name = c, .. } => addNameDistinct c (column0Heads rest)
         _ => column0Heads rest
     [] => column0Heads rest
 
@@ -507,7 +507,7 @@ hasCtorHead (c :: rest) =
     (p :: ps, body) =>
       case p of
         PCon _ _ _ => True
-        PCtorFields _ _ _ _ => True
+        PCtorFields@{ .. } => True
         _ => hasCtorHead rest
     ([], body) => hasCtorHead rest
 
@@ -519,7 +519,7 @@ allCtorHeads (c :: rest) =
     (p :: ps, body) =>
       case p of
         PCon _cname _subpats _psp => allCtorHeads rest
-        PCtorFields _cname _fields _rest _psp => False
+        PCtorFields@{ name = _cname, fields = _fields, dots = _rest, ref = _psp } => False
         _ => False
     ([], body) => False
 
@@ -592,7 +592,7 @@ prepColumn dropHeadPat pos (c :: rest) =
         PWild _psp => (ps, body) :: prepColumn dropHeadPat pos rest
         PAs _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
         PCon _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
-        PCtorFields _ _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
+        PCtorFields@{ .. } => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
         PInt _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
         PStr _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
         PRecord _ _ _ => (if dropHeadPat then (ps, body) else c) :: prepColumn dropHeadPat pos rest
@@ -616,18 +616,22 @@ renameExprF fuel oldName newName e =
       EFloat raw sp => EFloat raw sp
       ELam names body sp => ELam names (renameExprUnlessF (fuel - 1) oldName newName (map firstOf names) body) sp
       EApp fn args sp => EApp (renameExprF (fuel - 1) oldName newName fn) (map (renameExprF (fuel - 1) oldName newName) args) sp
-      EArrow nm implicit qty row dom cod sp =>
-        EArrow nm implicit qty
-          (case row of
-             Nothing => Nothing
-             Just r => Just (renameExprUnlessF (fuel - 1) oldName newName [nm] r))
-          (renameExprF (fuel - 1) oldName newName dom)
-          (renameExprUnlessF (fuel - 1) oldName newName [nm] cod)
-          sp
+      EArrow@{ name = nm, implicit, qty, row, dom, cod, ref = sp } =>
+        EArrow@{
+          name = nm,
+          implicit,
+          qty,
+          row = (case row of
+                   Nothing => Nothing
+                   Just r => Just (renameExprUnlessF (fuel - 1) oldName newName [nm] r)),
+          dom = renameExprF (fuel - 1) oldName newName dom,
+          cod = renameExprUnlessF (fuel - 1) oldName newName [nm] cod,
+          ref = sp
+        }
       ECtorFieldGroup fields cod sp => ECtorFieldGroup (map (renameFieldValueF (fuel - 1) oldName newName) fields) (renameExprF (fuel - 1) oldName newName cod) sp
-      ELet binds body rec_ sp => ELet (map (renameBindF (fuel - 1) oldName newName) binds) (renameExprUnlessF (fuel - 1) oldName newName (bindNames binds) body) rec_ sp
+      ELet@{ binds, body, rec = rec_, ref = sp } => ELet@{ binds = map (renameBindF (fuel - 1) oldName newName) binds, body = renameExprUnlessF (fuel - 1) oldName newName (bindNames binds) body, rec = rec_, ref = sp }
       ECase scrut alts sp => ECase (renameExprF (fuel - 1) oldName newName scrut) (map (renameAltF (fuel - 1) oldName newName) alts) sp
-      EIf c t e2 sp => EIf (renameExprF (fuel - 1) oldName newName c) (renameExprF (fuel - 1) oldName newName t) (renameExprF (fuel - 1) oldName newName e2) sp
+      EIf@{ cond = c, thenBranch = t, elseBranch = e2, ref = sp } => EIf@{ cond = renameExprF (fuel - 1) oldName newName c, thenBranch = renameExprF (fuel - 1) oldName newName t, elseBranch = renameExprF (fuel - 1) oldName newName e2, ref = sp }
       EField b f sp => EField (renameExprF (fuel - 1) oldName newName b) f sp
       ECtorFields cn fields sp => ECtorFields cn (map (renameFieldValueF (fuel - 1) oldName newName) fields) sp
       ERecord rn fields sp => ERecord rn (map (renameFieldValueF (fuel - 1) oldName newName) fields) sp
@@ -686,7 +690,7 @@ patNamesOf (PVar n sp) = [n]
 patNamesOf (PAs n inner sp) = n :: patNamesOf inner
 patNamesOf (PWild sp) = []
 patNamesOf (PCon cn ps sp) = concatMap patNamesOf ps
-patNamesOf (PCtorFields cn fields rest sp) = concatMap (\f => patNamesOf (secondOf f)) fields
+patNamesOf (PCtorFields@{ name = cn, fields, dots = rest, ref = sp }) = concatMap (\f => patNamesOf (secondOf f)) fields
 patNamesOf (PInt n sp) = []
 patNamesOf (PStr s sp) = []
 patNamesOf (PRecord rn fields sp) = concatMap (\f => patNamesOf (secondOf f)) fields
@@ -769,7 +773,7 @@ ctorHeadSpan ln (c :: rest) cname fb =
         PAs _ _ _ => ctorHeadSpan ln rest cname fb
         PStr _ _ => ctorHeadSpan ln rest cname fb
         PRecord _ _ _ => ctorHeadSpan ln rest cname fb
-        PCtorFields _ _ _ _ => ctorHeadSpan ln rest cname fb
+        PCtorFields@{ .. } => ctorHeadSpan ln rest cname fb
     ([], body) => ctorHeadSpan ln rest cname fb
 
 -- 该构造子在本列各 clause 里的子模式个数（取第一个匹配 clause 的长度）。
@@ -792,7 +796,7 @@ ctorSubPatCount ln (c :: rest) cname =
         PAs _ _ _ => ctorSubPatCount ln rest cname
         PStr _ _ => ctorSubPatCount ln rest cname
         PRecord _ _ _ => ctorSubPatCount ln rest cname
-        PCtorFields _ _ _ _ => ctorSubPatCount ln rest cname
+        PCtorFields@{ .. } => ctorSubPatCount ln rest cname
     ([], body) => ctorSubPatCount ln rest cname
 
 -- 新鲜子模式名必须带**所在列的**位置名：不同层 `ctorAltList` 递归会各自生成 `_sc0/_sc1`，
@@ -860,7 +864,7 @@ clausesForCtor ln cname freshSubs pos (c :: rest) =
             clausesForCtor ln cname freshSubs pos rest
         PStr _ _ => clausesForCtor ln cname freshSubs pos rest
         PRecord _ _ _ => clausesForCtor ln cname freshSubs pos rest
-        PCtorFields _ _ _ _ => clausesForCtor ln cname freshSubs pos rest
+        PCtorFields@{ .. } => clausesForCtor ln cname freshSubs pos rest
         PAs _ _ _ => clausesForCtor ln cname freshSubs pos rest
     ([], body) => clausesForCtor ln cname freshSubs pos rest
 

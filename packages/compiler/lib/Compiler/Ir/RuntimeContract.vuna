@@ -164,9 +164,9 @@ irListLength (x :: rest) = 1 + irListLength rest
 export irSymbolsOf : Ir -> List (IrRtSym, Maybe Int)
 irSymbolsOf (IrVar _) = []
 irSymbolsOf (IrGlobal _) = []
-irSymbolsOf (IrCtor _ _ _ args) = concatMap irSymbolsOf args
-irSymbolsOf (IrProj base _ _ _) = irSymbolsOf base
-irSymbolsOf (IrRecUpd base _ fields _) =
+irSymbolsOf (IrCtor@{ args, .. }) = concatMap irSymbolsOf args
+irSymbolsOf (IrProj@{ base, .. }) = irSymbolsOf base
+irSymbolsOf (IrRecUpd@{ base, fields, .. }) =
   append (irSymbolsOf base) (concatMap irSymbolsOfField fields)
 irSymbolsOf (IrRt sym) = [(sym, Nothing)]
 irSymbolsOf (IrRtApp sym args) =
@@ -181,8 +181,8 @@ irSymbolsOf (IrLam _ _ body) = irSymbolsOf body
 irSymbolsOf (IrApp _ f a) = append (irSymbolsOf f) (irSymbolsOf a)
 irSymbolsOf (IrTail inner) = irSymbolsOf inner
 irSymbolsOf (IrIf c t e) = append (irSymbolsOf c) $ append (irSymbolsOf t) $ irSymbolsOf e
-irSymbolsOf (IrCase _ _ scrut alts) = append (irSymbolsOf scrut) (concatMap irSymbolsOfAlt alts)
-irSymbolsOf (IrNatCase scrut _ z s c) =
+irSymbolsOf (IrCase@{ scrut, alts, .. }) = append (irSymbolsOf scrut) (concatMap irSymbolsOfAlt alts)
+irSymbolsOf (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
   append
     (irSymbolsOf scrut)
     (append (irSymbolsOfAltMaybe z) $ append (irSymbolsOfAltMaybe s) $ irSymbolsOfAltMaybe c)

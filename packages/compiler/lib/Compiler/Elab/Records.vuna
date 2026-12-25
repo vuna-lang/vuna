@@ -59,7 +59,7 @@ export recordTablesOfDecls : List Decl -> List (String, List String)
 recordTablesOfDecls [] = []
 recordTablesOfDecls (d :: rest) =
   case d of
-    DFamily dname _params _kind (FamilyRecord fields) _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form = (FamilyRecord fields), derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       (dname, map fieldName fields) :: recordTablesOfDecls rest
     _ => recordTablesOfDecls rest
 
@@ -84,7 +84,7 @@ recordArrowType fields ret sp = recordArrowTypeGo fields ret sp
 recordArrowTypeGo : List FieldDecl -> Expr -> Span -> Expr
 recordArrowTypeGo [] ret sp = ret
 recordArrowTypeGo (f :: fs) ret sp =
-  EArrow (fieldName f) False Nothing Nothing (fieldType f) (recordArrowTypeGo fs ret sp) (detachedNodeRef sp)
+  EArrow@{ name = (fieldName f), implicit = False, qty = Nothing, row = Nothing, dom = (fieldType f), cod = (recordArrowTypeGo fs ret sp), ref = (detachedNodeRef sp) }
 
 -- 记录构造子类型显式带族参数（`elabCtor` 用首 binder 名判断，字段 binder 已不是 `_`）。
 -- | 把记录族参数包成显式 Pi（implicit=True），供精化期合成构造子/派生使用。
@@ -92,7 +92,7 @@ recordArrowTypeGo (f :: fs) ret sp =
 export recordParamPis : List RecordParam -> Expr -> Span -> Expr
 recordParamPis [] ret sp = ret
 recordParamPis (p :: rest) ret sp =
-  EArrow p.recordParamName True Nothing Nothing (recordParamDomainExpr p (detachedNodeRef sp)) (recordParamPis rest ret sp) (detachedNodeRef sp)
+  EArrow@{ name = p.recordParamName, implicit = True, qty = Nothing, row = Nothing, dom = (recordParamDomainExpr p (detachedNodeRef sp)), cod = (recordParamPis rest ret sp), ref = (detachedNodeRef sp) }
 
 -- | 组装记录合成构造子的完整类型：族参数 Pi + 字段箭头 + 返回记录类型。
 export recordCtorType : List RecordParam -> List FieldDecl -> Expr -> Span -> Expr
@@ -105,11 +105,11 @@ desugarRecords records decls = Compiler.Common.Check.sequence (map (desugarRecor
 desugarRecordDecl : List (String, List String) -> Decl -> Check Decl
 desugarRecordDecl records d =
   case d of
-    DFun name pats body sp =>
+    DFun@{ name, pats, body, ref = sp } =>
       Compiler.Common.Check.bind
         (Compiler.Common.Check.sequence (map (desugarPattern records) pats))
-        (\pats2 => Compiler.Common.Check.bind (desugarExpr records body) (\body2 => OkC (DFun name pats2 body2 sp)))
-    DFamily rname rparams rkind (FamilyRecord rfields) rderiv via lin mkind rsp =>
+        (\pats2 => Compiler.Common.Check.bind (desugarExpr records body) (\body2 => OkC (DFun@{ name, pats = pats2, body = body2, ref = sp })))
+    DFamily@{ name = rname, params = rparams, kind = rkind, form = (FamilyRecord rfields), derivings = rderiv, viaField = via, lin, mkind, ref = rsp } =>
       let
         names = recordParamNames rparams
         fieldNames = map (\f => (fieldName f, f)) rfields
@@ -118,19 +118,19 @@ desugarRecordDecl records d =
       in if hasDuplicateFieldNames allNames then
            ErrC (duplicateFieldMsg (nodeRefSpan rsp))
          else
-           OkC (DFamily rname rparams rkind (FamilyRecord rfields) rderiv via lin mkind rsp)
-    DFamily _name _params _kind (FamilyVariants _ _ _) _derivings _viaField _lin _ _sp => OkC d
-    DClass _name _params _supers _methods _sp => OkC d
-    DInstance ctxE head methods sp =>
+           OkC (DFamily@{ name = rname, params = rparams, kind = rkind, form = (FamilyRecord rfields), derivings = rderiv, viaField = via, lin, mkind, ref = rsp })
+    DFamily@{ name = _name, params = _params, kind = _kind, form = (FamilyVariants _ _ _), derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } => OkC d
+    DClass@{ name = _name, params = _params, supers = _supers, methods = _methods, ref = _sp } => OkC d
+    DInstance@{ ctx = ctxE, head, methods, ref = sp } =>
       Compiler.Common.Check.bind
         (Compiler.Common.Check.sequence (map (desugarRecordDecl records) methods))
-        (\ms => OkC (DInstance ctxE head ms sp))
-    DSig _name _ctx _ty _sp => OkC d
+        (\ms => OkC (DInstance@{ ctx = ctxE, head, methods = ms, ref = sp }))
+    DSig@{ name = _name, ctx = _ctx, ty = _ty, ref = _sp } => OkC d
     -- axiom 的类型表达式里可能有 record 语法吗？类型位置不走 record 降级
     -- （record 是值层记法），原样返回。
-    DAxiom _name _ty _ _sp => OkC d
+    DAxiom@{ name = _name, ty = _ty, ref = _sp, .. } => OkC d
     -- `effect` 的类型位置同样是纯类型表达式，不含 record 值层记法。
-    DEffect _name _params _cls _ops _sp => OkC d
+    DEffect@{ name = _name, params = _params, cls = _cls, ops = _ops, ref = _sp } => OkC d
 
 desugarPattern : List (String, List String) -> Pat -> Check Pat
 desugarPattern records pat = desugarPatternFuel (patBudget 64 pat) records pat
@@ -147,7 +147,7 @@ desugarPatternFuel fuel records pat =
       PInt n sp => OkC (PInt n sp)
       PStr s sp => OkC (PStr s sp)
       PCon name pats sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\x => desugarPatternFuel (fuel - 1) records x) pats)) (\ps => OkC (PCon name ps sp))
-      PCtorFields name fields rest sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\f => Compiler.Common.Check.bind (desugarPatternFuel (fuel - 1) records (secondOf f)) (\p2 => OkC ((firstOf f, p2)))) fields)) (\fields2 => OkC (PCtorFields name fields2 rest sp))
+      PCtorFields@{ name, fields, dots = rest, ref = sp } => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\f => Compiler.Common.Check.bind (desugarPatternFuel (fuel - 1) records (secondOf f)) (\p2 => OkC ((firstOf f, p2)))) fields)) (\fields2 => OkC (PCtorFields@{ name, fields = fields2, dots = rest, ref = sp }))
       PRecord name fields sp =>
         if name == "" then
           Compiler.Common.Check.bind
@@ -182,9 +182,9 @@ desugarExprFuel fuel records e =
       EFloat _raw _sp => OkC e
       ELam ps b sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records b) (\b2 => OkC (ELam ps b2 sp))
       EApp f args sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records f) (\f2 => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarExprFuel (fuel - 1) records) args)) (\a2 => OkC (EApp f2 a2 sp)))
-      ELet binds body rec_ sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarBindFuel (fuel - 1) records) binds)) (\b2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records body) (\body2 => OkC (ELet b2 body2 rec_ sp)))
+      ELet@{ binds, body, rec = rec_, ref = sp } => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarBindFuel (fuel - 1) records) binds)) (\b2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records body) (\body2 => OkC (ELet@{ binds = b2, body = body2, rec = rec_, ref = sp })))
       ECase scrut alts sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records scrut) (\s2 => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarAltFuel (fuel - 1) records) alts)) (\a2 => OkC (ECase s2 (map (expandCaseAs s2) a2) sp)))
-      EIf c t el sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records c) (\c2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records t) (\t2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records el) (\e2 => OkC (EIf c2 t2 e2 sp))))
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp } => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records c) (\c2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records t) (\t2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records el) (\e2 => OkC (EIf@{ cond = c2, thenBranch = t2, elseBranch = e2, ref = sp }))))
       -- 字段访问/更新的消歧需要 base 的类型，留给精化期按结构化字段表查表。
       EField base fname sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => OkC (EField b fname sp))
       ECtorFields name fields sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\f => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records (secondOf f)) (\v2 => OkC ((firstOf f, v2)))) fields)) (\fields2 => OkC (ECtorFields name fields2 sp))
@@ -200,7 +200,7 @@ desugarExprFuel fuel records e =
       ERecUpdate base fields sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarFieldValueFuel (fuel - 1) records) fields)) (\fs => OkC (ERecUpdate b fs sp)))
       EDo stmts sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarDoStmtFuel (fuel - 1) records) stmts)) (\s2 => OkC (EDo s2 sp))
       -- 箭头类型的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。
-      EArrow name implicit qty row dom cod sp =>
+      EArrow@{ name, implicit, qty, row, dom, cod, ref = sp } =>
         Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records dom) (
             \d2 =>
               Compiler.Common.Check.bind
@@ -208,7 +208,7 @@ desugarExprFuel fuel records e =
                    Nothing => OkC Nothing
                    Just r => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records r) (\r2 => OkC (Just r2)))
                 (\row2 =>
-                  Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EArrow name implicit qty row2 d2 c2 sp)))
+                  Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EArrow@{ name, implicit, qty, row = row2, dom = d2, cod = c2, ref = sp })))
             )
       ECtorFieldGroup fields cod sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\f => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records (secondOf f)) (\t2 => OkC ((firstOf f, t2)))) fields)) (\fields2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (ECtorFieldGroup fields2 c2 sp)))
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
@@ -314,6 +314,6 @@ expandCaseAsGo scrut (PAs n inner psp) body ref =
   expandCaseAsGo
     scrut
     inner
-    (ELet [Binding (PVar n psp) (BVal scrut) Nothing psp] body False psp)
+    (ELet@{ binds = [Binding (PVar n psp) (BVal scrut) Nothing psp], body, rec = False, ref = psp })
     ref
 expandCaseAsGo scrut pat body ref = Alt pat body ref

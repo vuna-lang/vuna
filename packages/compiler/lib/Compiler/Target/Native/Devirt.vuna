@@ -86,10 +86,10 @@ devirtDefsGo tbl recs acc changed (d :: rest) =
   in devirtDefsGo tbl recs (firstOf p :: acc) (changed || secondOf p) rest
 
 devirtDef : HashMap String IrDef -> List (String, List (Int, String)) -> IrDef -> (IrDef, Bool)
-devirtDef tbl recs (IrDef nm ar deps ty body ok guard sp) =
+devirtDef tbl recs (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = body, recOk = ok, initGuard = guard, span = sp }) =
   let
     p = devirtIr tbl recs (64 + 8 * irSize body.defExpr) devirtDepth body.defExpr
-  in (IrDef nm ar deps ty (IrDefBody body.defParams body.defResultTy (firstOf p)) ok guard sp, secondOf p)
+  in (IrDef@{ name = nm, arity = ar, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p), recOk = ok, initGuard = guard, span = sp }, secondOf p)
 
 -- | 折叠深度：字典链（Monad → Applicative → Functor、实例字段 → 方法实现）最多几层。
 --   只限制**规则递归**；结构子项不消耗深度，所以大函数里深层位置的字典照样折。
@@ -106,11 +106,11 @@ devirtIr tbl recs fuel depth e =
     devirtKids tbl recs (fuel - 1) 0 e
   else
     case e of
-      IrProj (IrGlobal g) fam field ty =>
+      IrProj@{ base = IrGlobal g, family = fam, field = field, resTy = ty } =>
         case resolveProj tbl recs g fam field of
           Just v => markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) v)
-          Nothing => (IrProj (IrGlobal g) fam field ty, False)
-      IrCase ct rt sc alts =>
+          Nothing => (IrProj@{ base = IrGlobal g, family = fam, field = field, resTy = ty }, False)
+      IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts = alts } =>
         case foldGlobalCase tbl sc alts of
           Just body => markChanged (devirtIr tbl recs (fuel - 1) (depth - 1) body)
           Nothing => devirtCaseKids tbl recs (fuel - 1) depth ct rt sc alts
@@ -142,19 +142,19 @@ markChanged p = (firstOf p, True)
 
 -- | 非字典节点的逐子项遍历（按构造子拆成多条等式，避免在体内再 `case` 分派）。
 devirtKids : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> Ir -> (Ir, Bool)
-devirtKids tbl recs fuel depth (IrCtor fam ctor ty args) =
+devirtKids tbl recs fuel depth (IrCtor@{ family = fam, ctor = ctor, tys = ty, args = args }) =
   let
     p = devirtList tbl recs fuel depth args
-  in (IrCtor fam ctor ty (firstOf p), secondOf p)
-devirtKids tbl recs fuel depth (IrProj base fam field ty) =
+  in (IrCtor@{ family = fam, ctor = ctor, tys = ty, args = firstOf p }, secondOf p)
+devirtKids tbl recs fuel depth (IrProj@{ base = base, family = fam, field = field, resTy = ty }) =
   let
     p = devirtIr tbl recs fuel depth base
-  in (IrProj (firstOf p) fam field ty, secondOf p)
-devirtKids tbl recs fuel depth (IrRecUpd base fam fields ty) =
+  in (IrProj@{ base = firstOf p, family = fam, field = field, resTy = ty }, secondOf p)
+devirtKids tbl recs fuel depth (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = ty }) =
   let
     b = devirtIr tbl recs fuel depth base
     f = devirtFields tbl recs fuel depth fields
-  in (IrRecUpd (firstOf b) fam (firstOf f) ty, secondOf b || secondOf f)
+  in (IrRecUpd@{ base = firstOf b, family = fam, fields = firstOf f, resTy = ty }, secondOf b || secondOf f)
 devirtKids tbl recs fuel depth (IrRtApp sym args) =
   let
     p = devirtList tbl recs fuel depth args
@@ -187,15 +187,15 @@ devirtKids tbl recs fuel depth (IrIf c t el) =
     pt = devirtIr tbl recs fuel depth t
     pe = devirtIr tbl recs fuel depth el
   in (IrIf (firstOf pc) (firstOf pt) (firstOf pe), secondOf pc || (secondOf pt || secondOf pe))
-devirtKids tbl recs fuel depth (IrCase ct rt sc alts) =
+devirtKids tbl recs fuel depth (IrCase@{ scrutTy = ct, resTy = rt, scrut = sc, alts = alts }) =
   devirtCaseKids tbl recs fuel depth ct rt sc alts
-devirtKids tbl recs fuel depth (IrNatCase sc fr z su ca) =
+devirtKids tbl recs fuel depth (IrNatCase@{ scrut = sc, fresh = fr, zero = z, succ = su, catch = ca }) =
   let
     ps = devirtIr tbl recs fuel depth sc
     pz = devirtAltM tbl recs fuel depth z
     psu = devirtAltM tbl recs fuel depth su
     pca = devirtAltM tbl recs fuel depth ca
-  in (IrNatCase (firstOf ps) fr (firstOf pz) (firstOf psu) (firstOf pca),
+  in (IrNatCase@{ scrut = firstOf ps, fresh = fr, zero = firstOf pz, succ = firstOf psu, catch = firstOf pca },
     secondOf ps || (secondOf pz || (secondOf psu || secondOf pca)))
 devirtKids tbl recs fuel depth (IrConcatMany xs) =
   let
@@ -214,7 +214,7 @@ devirtCaseKids tbl recs fuel depth ct rt sc alts =
   let
     ps = devirtIr tbl recs fuel depth sc
     pa = devirtAlts tbl recs fuel depth alts
-  in (IrCase ct rt (firstOf ps) (firstOf pa), secondOf ps || secondOf pa)
+  in (IrCase@{ scrutTy = ct, resTy = rt, scrut = firstOf ps, alts = firstOf pa }, secondOf ps || secondOf pa)
 
 devirtList : HashMap String IrDef -> List (String, List (Int, String)) -> Int -> Int -> List Ir -> (List Ir, Bool)
 devirtList _ _ _ _ [] = ([], False)
@@ -344,8 +344,8 @@ isValueIr ir =
       IrLam _ _ _ => True
       IrGlobal _ => True
       IrCast _ _ inner => isValueIr inner
-      IrCtor _ _ _ args => allValueIr args
-      IrProj base _ _ _ => isValueIr base
+      IrCtor@{ args, .. } => allValueIr args
+      IrProj@{ base, .. } => isValueIr base
       IrTail inner => isValueIr inner
       -- 不是已知的纯值形状：保守判为非值。
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
@@ -364,18 +364,19 @@ substOne b repl (IrLam bs rt body) = IrLam bs rt (substOne b repl body)
 substOne b repl (IrLet bs scrut body) = IrLet bs (substOne b repl scrut) (substOne b repl body)
 substOne b repl (IrApp ty f a) = IrApp ty (substOne b repl f) (substOne b repl a)
 substOne b repl (IrIf c t e) = IrIf (substOne b repl c) (substOne b repl t) (substOne b repl e)
-substOne b repl (IrCase ty k scrut alts) =
-  IrCase ty k (substOne b repl scrut) (map (substAltOne b repl) alts)
-substOne b repl (IrNatCase scrut f z s c) =
-  IrNatCase (substOne b repl scrut) f (substAltM b repl z) (substAltM b repl s) (substAltM b repl c)
-substOne b repl (IrCtor fam ctor ty args) = IrCtor fam ctor ty (map (\x => substOne b repl x) args)
-substOne b repl (IrProj base fam field ty) = IrProj (substOne b repl base) fam field ty
-substOne b repl (IrRecUpd base fam fields ty) =
-  IrRecUpd
-    (substOne b repl base)
-    fam
-    (map (\p => (firstOf p, substOne b repl (secondOf p))) fields)
-    ty
+substOne b repl (IrCase@{ scrutTy = ty, resTy = k, scrut = scrut, alts = alts }) =
+  IrCase@{ scrutTy = ty, resTy = k, scrut = substOne b repl scrut, alts = map (substAltOne b repl) alts }
+substOne b repl (IrNatCase@{ scrut = scrut, fresh = f, zero = z, succ = s, catch = c }) =
+  IrNatCase@{ scrut = substOne b repl scrut, fresh = f, zero = substAltM b repl z, succ = substAltM b repl s, catch = substAltM b repl c }
+substOne b repl (IrCtor@{ family = fam, ctor = ctor, tys = ty, args = args }) = IrCtor@{ family = fam, ctor = ctor, tys = ty, args = map (\x => substOne b repl x) args }
+substOne b repl (IrProj@{ base = base, family = fam, field = field, resTy = ty }) = IrProj@{ base = substOne b repl base, family = fam, field = field, resTy = ty }
+substOne b repl (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = ty }) =
+  IrRecUpd@{
+    base = substOne b repl base,
+    family = fam,
+    fields = map (\p => (firstOf p, substOne b repl (secondOf p))) fields,
+    resTy = ty
+  }
 substOne b repl (IrRtApp sym args) = IrRtApp sym (map (\x => substOne b repl x) args)
 substOne b repl (IrCast from to inner) = IrCast from to (substOne b repl inner)
 substOne b repl (IrTail inner) = IrTail (substOne b repl inner)
@@ -392,9 +393,9 @@ substAltM b repl (Just a) = Just $ IrAlt a.irAltCtor a.irAltBinders $ substOne b
 -- | binder 在表达式里出现次数（复制判据）。
 usesBinderValue : IrBinder -> Ir -> Int
 usesBinderValue b (IrVar v) = if v.irBinderId == b.irBinderId then 1 else 0
-usesBinderValue b (IrCtor _ _ _ xs) = usesListValue b xs
-usesBinderValue b (IrProj base _ _ _) = usesBinderValue b base
-usesBinderValue b (IrRecUpd base _ fs _) = usesBinderValue b base + sumFieldsValue b fs
+usesBinderValue b (IrCtor@{ args = xs, .. }) = usesListValue b xs
+usesBinderValue b (IrProj@{ base, .. }) = usesBinderValue b base
+usesBinderValue b (IrRecUpd@{ base, fields = fs, .. }) = usesBinderValue b base + sumFieldsValue b fs
 usesBinderValue b (IrRtApp _ xs) = usesListValue b xs
 usesBinderValue b (IrCast _ _ inner) = usesBinderValue b inner
 usesBinderValue b (IrLet _ rhs body) = usesBinderValue b rhs + usesBinderValue b body
@@ -402,8 +403,8 @@ usesBinderValue b (IrLam _ _ body) = usesBinderValue b body
 usesBinderValue b (IrApp _ f a) = usesBinderValue b f + usesBinderValue b a
 usesBinderValue b (IrTail inner) = usesBinderValue b inner
 usesBinderValue b (IrIf c t el) = usesBinderValue b c + (usesBinderValue b t + usesBinderValue b el)
-usesBinderValue b (IrCase _ _ sc alts) = usesBinderValue b sc + sumAltsValue b alts
-usesBinderValue b (IrNatCase sc _ z su ca) =
+usesBinderValue b (IrCase@{ scrut = sc, alts = alts, .. }) = usesBinderValue b sc + sumAltsValue b alts
+usesBinderValue b (IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. }) =
   usesBinderValue b sc + (usesAltMValue b z + (usesAltMValue b su + usesAltMValue b ca))
 usesBinderValue b (IrConcatMany xs) = usesListValue b xs
 usesBinderValue _ (IrGlobal _) = 0
@@ -441,7 +442,7 @@ cafCtorOf tbl g =
         Nothing => Nothing
         Just body =>
           case stripCaf body of
-            IrCtor fam ctor _ args => Just (fam, ctor, args)
+            IrCtor@{ family = fam, ctor = ctor, args = args, .. } => Just (fam, ctor, args)
             _ => Nothing
 
 stripCaf : Ir -> Ir

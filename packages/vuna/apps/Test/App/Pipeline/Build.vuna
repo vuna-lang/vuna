@@ -42,7 +42,7 @@ syncBuildDir env staging dir =
 
 -- | 构建桶锁的副作用原语（`console, fs, env, clock, EffProcess.process` 行）。
 lockOps : LockOps [console, fs, env, clock, EffProcess.process, TEnv.TestEnv]
-lockOps = MkLockOps Action.makeDirExclusive Action.sleepMicros Action.removeTree Action.ensureDir
+lockOps = MkLockOps@{ mkDir = Action.makeDirExclusive, sleep = Action.sleepMicros, remove = Action.removeTree, ensure = Action.ensureDir }
 
 -- | 在构建桶锁内执行动作；正常路径释放锁。
 export withBuildLock : {a : Type} -> String -> (() ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} a) ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} a

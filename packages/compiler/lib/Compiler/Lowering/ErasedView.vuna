@@ -74,37 +74,37 @@ eraseTermIn allowErased ctx t =
       Compiler.Common.Check.bind
         (eraseTermIn allowErased ctx c)
         (\c2 => Compiler.Common.Check.bind (eraseTermIn allowErased ctx th) (\th2 => Compiler.Common.Check.bind (eraseTermIn allowErased ctx el) (\el2 => OkC (TIf c2 th2 el2))))
-    TLam name rig slot sp body =>
+    TLam@{ name, rig, slot, span = sp, body } =>
       Compiler.Common.Check.bind
         (eraseTermIn allowErased (not (rigIsErased rig) :: ctx) body)
-        (\body2 => OkC (TLam name rig slot sp body2))
-    TApp f a rig sp =>
+        (\body2 => OkC (TLam@{ name, rig, slot, span = sp, body = body2 }))
+    TApp@{ fn = f, arg = a, rig, span = sp } =>
       Compiler.Common.Check.bind
         (eraseTermIn allowErased ctx f)
-        (\f2 => if rigIsErased rig then OkC (TApp f2 a rig sp) else Compiler.Common.Check.bind (eraseTermIn allowErased ctx a) (\a2 => OkC (TApp f2 a2 rig sp)))
+        (\f2 => if rigIsErased rig then OkC (TApp@{ fn = f2, arg = a, rig, span = sp }) else Compiler.Common.Check.bind (eraseTermIn allowErased ctx a) (\a2 => OkC (TApp@{ fn = f2, arg = a2, rig, span = sp })))
     -- 类型位置的实参：保留原样（类型面）。
     TCon c args => eraseCtorArgs allowErased ctx c args
-    TProj base c tele i fi =>
+    TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } =>
       Compiler.Common.Check.bind
         (eraseTermIn allowErased ctx base)
-        (\base2 => OkC (TProj base2 c tele i fi))
+        (\base2 => OkC (TProj@{ base = base2, ctor = c, tele, idx = i, fieldCount = fi }))
     TProjAt base offset fieldTy =>
       Compiler.Common.Check.bind
         (eraseTermIn allowErased ctx base)
         (\base2 => Compiler.Common.Check.bind (eraseTermIn allowErased ctx offset) (\offset2 => OkC (TProjAt base2 offset2 fieldTy)))
-    TRecUpd base c tele idxs body =>
+    TRecUpd@{ base, ctor = c, tele, idxs, body } =>
       let
         -- `Lowering` 对 record update 的 tele 一律用擦除占位，只 lower 被更新的字段实参；
         -- 未更新字段的 binder 引用保留原下标（不会被 lower）。
         ctx2 = append (reverse (map (\_ => False) tele)) ctx
       in Compiler.Common.Check.bind
         (eraseTermIn allowErased ctx base)
-        (\base2 => Compiler.Common.Check.bind (eraseTermIn True ctx2 body) (\body2 => OkC (TRecUpd base2 c tele idxs body2)))
+        (\base2 => Compiler.Common.Check.bind (eraseTermIn True ctx2 body) (\body2 => OkC (TRecUpd@{ base = base2, ctor = c, tele, idxs, body = body2 })))
     TCase scrut alts =>
       Compiler.Common.Check.bind
         (eraseTermIn allowErased ctx scrut)
         (\scrut2 => Compiler.Common.Check.bind (eraseAlts allowErased ctx alts) (\alts2 => OkC (TCase scrut2 alts2)))
-    TPi name implicit rig row dom cod => OkC (TPi name implicit rig row dom cod)
+    TPi@{ name, implicit, rig, row, dom, cod } => OkC (TPi@{ name, implicit, rig, row, dom, cod })
     TType l => OkC (TType l)
     TMeta m => OkC (TMeta m)
 
@@ -158,19 +158,19 @@ validateErasedIn ctx t =
       Compiler.Common.Check.bind
         (validateErasedIn ctx c)
         (\_ => Compiler.Common.Check.bind (validateErasedIn ctx th) (\_ => validateErasedIn ctx el))
-    TLam _ rig _ _ body => validateErasedIn (not (rigIsErased rig) :: ctx) body
-    TApp f a rig _sp =>
+    TLam@{ rig, body, .. } => validateErasedIn (not (rigIsErased rig) :: ctx) body
+    TApp@{ fn = f, arg = a, rig, .. } =>
       Compiler.Common.Check.bind
         (validateErasedIn ctx f)
         (\_ => if rigIsErased rig then OkC 0 else validateErasedIn ctx a)
     TCon _c args => validateErasedArgs ctx args
-    TProj base _ _ _ _ => validateErasedIn ctx base
+    TProj@{ base, .. } => validateErasedIn ctx base
     TProjAt base offset _fieldTy => Compiler.Common.Check.bind (validateErasedIn ctx base) (\_ => validateErasedIn ctx offset)
-    TRecUpd base _ _ _ _ => validateErasedIn ctx base
+    TRecUpd@{ base, .. } => validateErasedIn ctx base
     -- 体保持原始下标（见 `eraseTermIn` 的同名分支）。
     TCase scrut alts =>
       Compiler.Common.Check.bind (validateErasedIn ctx scrut) (\_ => validateErasedAlts ctx alts)
-    TPi _ _ _ _ _ _ => icInternal "erased core: Pi at runtime"
+    TPi@{ .. } => icInternal "erased core: Pi at runtime"
     TType _ => icInternal "erased core: Type at runtime"
     TMeta _ => icInternal "erased core: unsolved meta at runtime"
 

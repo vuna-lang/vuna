@@ -116,16 +116,16 @@ classImportHint _ = ""
 declValueNames : Decl -> List String
 declValueNames d =
   case d of
-    DFun name _pats _body _sp => [name]
-    DSig name _ctx _ty _sp => [name]
+    DFun@{ name, pats = _pats, body = _body, ref = _sp } => [name]
+    DSig@{ name, ctx = _ctx, ty = _ty, ref = _sp } => [name]
     -- axiom 是无体的值命名空间条目（类型层使用；运行时使用由 Elab/Lowering 拒绝）。
-    DAxiom name _ty _ _sp => [name]
-    DInstance _ctxE _head _methods _sp => []
+    DAxiom@{ name, ty = _ty, ref = _sp, .. } => [name]
+    DInstance@{ ctx = _ctxE, head = _head, methods = _methods, ref = _sp } => []
     -- `effect` 的 sender 是值命名空间条目；操作构造子不进值表。
-    DEffect _ename _params _cls ops _sp => map effOpName ops
+    DEffect@{ name = _ename, params = _params, cls = _cls, ops, ref = _sp } => map effOpName ops
     -- data / record / class 只登记在类型与构造子命名空间，不进值表。
-    DFamily _ _ _ _ _ _ _ _ _ => []
-    DClass _ _ _ _ _ => []
+    DFamily@{ .. } => []
+    DClass@{ .. } => []
 
 -- 值命名空间：DFun / 签名 / 实例名。
 valueNamesOf : List Decl -> List String
@@ -140,16 +140,16 @@ ctorCandsOf : List Decl -> List (String, String)
 ctorCandsOf [] = []
 ctorCandsOf (d :: rest) =
   case d of
-    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       case form of
         FamilyVariants _ ctors _ => append (concatMap (ctorCandFor dname) ctors) (ctorCandsOf rest)
         FamilyRecord _ => (dname, dname) :: ctorCandsOf rest
-    DAxiom _ _ _ _ => ctorCandsOf rest
-    DSig _ _ _ _ => ctorCandsOf rest
-    DFun _ _ _ _ => ctorCandsOf rest
-    DClass _ _ _ _ _ => ctorCandsOf rest
-    DInstance _ _ _ _ => ctorCandsOf rest
-    DEffect ename _params _cls ops _sp =>
+    DAxiom@{ .. } => ctorCandsOf rest
+    DSig@{ .. } => ctorCandsOf rest
+    DFun@{ .. } => ctorCandsOf rest
+    DClass@{ .. } => ctorCandsOf rest
+    DInstance@{ .. } => ctorCandsOf rest
+    DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _sp } =>
       append
         (effectCtorCands ename 0 ops)
         (ctorCandsOf rest)
@@ -400,7 +400,7 @@ ctorTargetInDecls : String -> String -> String -> List Decl -> Maybe String
 ctorTargetInDecls mname famTarget base [] = Nothing
 ctorTargetInDecls mname famTarget base (d :: rest) =
   case d of
-    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       case form of
         FamilyVariants _ ctors _ =>
           if mangle mname dname == famTarget then
@@ -412,12 +412,12 @@ ctorTargetInDecls mname famTarget base (d :: rest) =
             Just (mangle mname dname)
           else
             ctorTargetInDecls mname famTarget base rest
-    DAxiom _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DSig _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DFun _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DClass _ _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DInstance _ _ _ _ => ctorTargetInDecls mname famTarget base rest
-    DEffect dname _params _cls ops _sp =>
+    DAxiom@{ .. } => ctorTargetInDecls mname famTarget base rest
+    DSig@{ .. } => ctorTargetInDecls mname famTarget base rest
+    DFun@{ .. } => ctorTargetInDecls mname famTarget base rest
+    DClass@{ .. } => ctorTargetInDecls mname famTarget base rest
+    DInstance@{ .. } => ctorTargetInDecls mname famTarget base rest
+    DEffect@{ name = dname, params = _params, cls = _cls, ops, ref = _sp } =>
       if mangle mname dname == famTarget && effectOpCtorShortAt base dname ops then
         Just (ctorCanonical mname dname base)
       else
@@ -932,9 +932,9 @@ resolvePatAlg ln _fuel modules label prefix ns imports =
           \rest =>
             \sp =>
               if isMacroRefName name then
-                OkC (PCtorFields (macroRefTarget name) (map firstOf fields) rest sp, concatMap secondOf fields)
+                OkC (PCtorFields@{ name = (macroRefTarget name), fields = (map firstOf fields), dots = rest, ref = sp }, concatMap secondOf fields)
               else
-                Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PCtorFields name2 (map firstOf fields) rest sp, concatMap secondOf fields))
+                Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PCtorFields@{ name = name2, fields = (map firstOf fields), dots = rest, ref = sp }, concatMap secondOf fields))
     )
     (\name => \fields => \sp => if name == "" then OkC (PRecord "" (map firstOf fields) sp, concatMap secondOf fields) else if isMacroRefName name then OkC (PRecord (macroRefTarget name) (map firstOf fields) sp, concatMap secondOf fields) else Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PRecord name2 (map firstOf fields) sp, concatMap secondOf fields)))
 
@@ -1221,16 +1221,16 @@ resolveExprRaw ln fuel modules label prefix ns imports scope expr =
       EApp fn args sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EApp fn args sp)
       -- `EArrow` 只做**结构递归解析**，不在这里判定「是否允许」：依赖类型是 DT 的核心语法，
       -- 放行判定的责任交给下游检查器（`Elab` 精化）。
-      EArrow name implicit qty row dom cod sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EArrow name implicit qty row dom cod sp)
-      ELet binds body rec_ sp =>
+      EArrow@{ name, implicit, qty, row, dom, cod, ref = sp } => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EArrow@{ name, implicit, qty, row, dom, cod, ref = sp })
+      ELet@{ binds, body, rec = rec_, ref = sp } =>
         Compiler.Common.Check.bind (resolveLet ln (fuel - 1) modules label prefix ns imports scope rec_ binds body) (
             \r =>
               case r of
-                (binds2, body2) => OkC (ELet binds2 body2 rec_ sp)
+                (binds2, body2) => OkC (ELet@{ binds = binds2, body = body2, rec = rec_, ref = sp })
           )
       -- `case` 分支的模式也要解析（构造子名），并把 pattern binder 加进分支体作用域。
       ECase scrut alts sp => mapScopedExprPat (resolveExpr ln (fuel - 1) modules label prefix ns imports) (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) scope (ECase scrut alts sp)
-      EIf c t e sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EIf c t e sp)
+      EIf@{ cond = c, thenBranch = t, elseBranch = e, ref = sp } => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EIf@{ cond = c, thenBranch = t, elseBranch = e, ref = sp })
       EField base fname sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EField base fname sp)
       -- 构造子命名字段应用：名字解析成 canonical ctor，字段表达式按同一作用域下降。
       ECtorFields name fields sp =>
@@ -1331,7 +1331,7 @@ resolveDoChain ln fuel modules label prefix ns imports scope bindName stmts bloc
         Compiler.Common.Check.bind (resolveDoLet ln (fuel - 1) modules label prefix ns imports scope binds) (
             \r =>
               case r of
-                (binds2, names) => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports (append names scope) bindName rest blockSpan) (\tail => OkC (ELet binds2 tail False $ detachedNodeRef $ nodeRefSpan dr))
+                (binds2, names) => Compiler.Common.Check.bind (resolveDoChain ln (fuel - 1) modules label prefix ns imports (append names scope) bindName rest blockSpan) (\tail => OkC (ELet@{ binds = binds2, body = tail, rec = False, ref = (detachedNodeRef $ nodeRefSpan dr) }))
           )
       -- 一般模式绑定：降级成 `bind e (\v -> case v of pat => 后续语句)`。模式拆解借普通
       -- `case`，因此可反驳模式在精化期报穷尽性错误（没有 `MonadFail` 等价物）。
@@ -1652,7 +1652,7 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
         else Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName ln modules label prefix ns imports name)) (\n => OkC (EVar n sp))
       EApp fn args sp => resolveTypeApp ln fuel modules label prefix ns imports bound fn args sp
       -- 同上——只做结构递归，允许与否交给下游检查器。
-      EArrow name implicit qty row dom cod sp =>
+      EArrow@{ name, implicit, qty, row, dom, cod, ref = sp } =>
         Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound dom) (
             \dom2 =>
               Compiler.Common.Check.bind
@@ -1660,7 +1660,7 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
                    Nothing => OkC Nothing
                    Just r => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound r) (\r2 => OkC (Just r2)))
                 (\row2 =>
-                  Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EArrow name implicit qty row2 dom2 cod2 sp)))
+                  Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EArrow@{ name, implicit, qty, row = row2, dom = dom2, cod = cod2, ref = sp })))
             )
       ECtorFieldGroup fields cod sp => resolveCtorFieldGroupType ln (fuel - 1) modules label prefix ns imports bound fields cod sp
       -- 类型级 λ（Sigma 类型语法归一后的 `Sigma A (\x => B)` 等）：binder 名加入 bound。
@@ -1714,7 +1714,7 @@ resolveEffectOp ln modules label prefix ns imports params op =
 resolveDecl : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
 resolveDecl ln modules label prefix ns imports d =
   case d of
-    DFamily dname params kind form derivings viaField lin mkind sp =>
+    DFamily@{ name = dname, params, kind, form, derivings, viaField, lin, mkind, ref = sp } =>
       case form of
         FamilyVariants dataKind ctors style =>
           Compiler.Common.Check.bind
@@ -1727,7 +1727,7 @@ resolveDecl ln modules label prefix ns imports d =
                       Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveCtorSpec ln modules label prefix ns imports dname) ctors)) (
                         \ctors2 =>
                           Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveDataDeriving ln modules label prefix ns imports dname) derivings)) (
-                            \ds2 => OkC (DFamily dn params2 kind2 (FamilyVariants dataKind ctors2 style) ds2 viaField lin mkind sp)
+                            \ds2 => OkC (DFamily@{ name = dn, params = params2, kind = kind2, form = (FamilyVariants dataKind ctors2 style), derivings = ds2, viaField, lin, mkind, ref = sp })
                           )
                       )
                   )
@@ -1745,41 +1745,41 @@ resolveDecl ln modules label prefix ns imports d =
                         Compiler.Common.Check.bind (resolveRecordFields ln modules label prefix ns imports boundParams fields []) (
                           \fields2 =>
                             Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveRecordDeriving ln modules label prefix ns imports) derivings)) (
-                              \ds2 => OkC (DFamily dn params2 (EVar "Type" sp) (FamilyRecord fields2) ds2 viaField lin mkind sp)
+                              \ds2 => OkC (DFamily@{ name = dn, params = params2, kind = (EVar "Type" sp), form = (FamilyRecord fields2), derivings = ds2, viaField, lin, mkind, ref = sp })
                             )
                         )
                 )
             )
-    DClass tname params supers methods sp =>
+    DClass@{ name = tname, params, supers, methods, ref = sp } =>
       let
         bound = map classParamName params
       in Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix tname))
-        (\tn => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExprScopedIn ln modules label prefix ns imports bound cx) supers)) (\ss => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveClassMethod ln modules label prefix ns imports bound) methods)) (\ms => OkC (DClass tn params ss ms sp))))
-    DInstance ctxE head methods sp =>
+        (\tn => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExprScopedIn ln modules label prefix ns imports bound cx) supers)) (\ss => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveClassMethod ln modules label prefix ns imports bound) methods)) (\ms => OkC (DClass@{ name = tn, params, supers = ss, methods = ms, ref = sp }))))
+    DInstance@{ ctx = ctxE, head, methods, ref = sp } =>
       Compiler.Common.Check.bind
         (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExpr ln modules label prefix ns imports cx) ctxE))
-        (\ctx2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports head) (\head2 => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveInstanceMethod ln modules label prefix ns imports) methods)) (\ms => OkC (DInstance ctx2 head2 ms sp))))
-    DSig name ctx ty sp =>
+        (\ctx2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports head) (\head2 => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveInstanceMethod ln modules label prefix ns imports) methods)) (\ms => OkC (DInstance@{ ctx = ctx2, head = head2, methods = ms, ref = sp }))))
+    DSig@{ name, ctx, ty, ref = sp } =>
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-        (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExpr ln modules label prefix ns imports cx) ctx)) (\ctx2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig n ctx2 ty2 sp))))
+        (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExpr ln modules label prefix ns imports cx) ctx)) (\ctx2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig@{ name = n, ctx = ctx2, ty = ty2, ref = sp }))))
     -- axiom 与签名一样解析类型表达式；名字按顶层名 mangle。
-    DAxiom name ty mkind sp =>
+    DAxiom@{ name, ty, mkind, ref = sp } =>
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-        (\n => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom n ty2 mkind sp)))
-    DEffect ename params cls ops sp =>
+        (\n => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DAxiom@{ name = n, ty = ty2, mkind, ref = sp })))
+    DEffect@{ name = ename, params, cls, ops, ref = sp } =>
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeTopName label prefix ename))
         (\en =>
           Compiler.Common.Check.bind
             (Compiler.Common.Check.sequence (map (\op => resolveEffectOp ln modules label prefix ns imports params op) ops))
-            (\ops2 => OkC (DEffect en params cls ops2 sp)))
-    DFun name pats body sp =>
+            (\ops2 => OkC (DEffect@{ name = en, params, cls, ops = ops2, ref = sp })))
+    DFun@{ name, pats, body, ref = sp } =>
       Compiler.Common.Check.bind
         (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-        (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
+        (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun@{ name = n, pats = (map firstOf parts), body = b, ref = sp }))))
 
 -- 记录参数：后续域与字段类型都可引用前面参数（bound 随参数表推进）。
 resolveRecordParam : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> List String -> RecordParam -> Check (RecordParam, List String)
@@ -1833,14 +1833,14 @@ resolveClassMethod ln modules label prefix ns imports bound (ClassMethod mname c
     (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExprScopedIn ln modules label prefix ns imports bound cx) ctx)) (\ctx2 => Compiler.Common.Check.bind (resolveTypeExprScoped ln resolveFuelBound modules label prefix ns imports bound ty) (\ty2 => OkC (ClassMethod n ctx2 ty2 r))))
 
 resolveInstanceMethod : LangNames -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
-resolveInstanceMethod ln modules label prefix ns imports (DSig name ctx ty sp) =
+resolveInstanceMethod ln modules label prefix ns imports (DSig@{ name, ctx, ty, ref = sp }) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkTopName label name))
-    (\_ => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExpr ln modules label prefix ns imports cx) ctx)) (\ctx2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig name ctx2 ty2 sp))))
-resolveInstanceMethod ln modules label prefix ns imports (DFun name pats body sp) =
+    (\_ => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\cx => resolveConstraintExpr ln modules label prefix ns imports cx) ctx)) (\ctx2 => Compiler.Common.Check.bind (resolveTypeExpr ln resolveFuelBound modules label prefix ns imports ty) (\ty2 => OkC (DSig@{ name, ctx = ctx2, ty = ty2, ref = sp }))))
+resolveInstanceMethod ln modules label prefix ns imports (DFun@{ name, pats, body, ref = sp }) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkTopName label name))
-    (\_ => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun name (map firstOf parts) b sp))))
+    (\_ => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (concatMap secondOf parts) body) (\b => OkC (DFun@{ name, pats = (map firstOf parts), body = b, ref = sp }))))
 resolveInstanceMethod ln modules label prefix ns imports _ =
   icInternal "unexpected instance body declaration"
 
@@ -1862,7 +1862,7 @@ implicitScopeTable : LangNames -> List Decl -> List (String, List String)
 implicitScopeTable ln [] = []
 implicitScopeTable ln (d :: rest) =
   case d of
-    DSig name ctx ty _sp =>
+    DSig@{ name, ctx, ty, ref = _sp } =>
       let
         names = nubNames $ append (leadingImplicitNames ln ty) $ concatMap exprLowerNames ctx
       in case names of
@@ -1871,7 +1871,7 @@ implicitScopeTable ln (d :: rest) =
     _ => implicitScopeTable ln rest
 
 leadingImplicitNames : LangNames -> Expr -> List String
-leadingImplicitNames ln (EArrow n True _ _ dom cod _) =
+leadingImplicitNames ln (EArrow@{ name = n, implicit = True, dom, cod, .. }) =
   if n == "_" then
     leadingImplicitNames ln cod
   else if isImplicitBinderDomain ln dom then
@@ -1894,10 +1894,10 @@ scopeNamesOf n [] = []
 scopeNamesOf n ((k, v) :: rest) = if k == n then v else scopeNamesOf n rest
 
 resolveDeclWithImplicitScopes : LangNames -> List (String, List String) -> List Module -> String -> String -> Namespaces -> List Import -> Decl -> Check Decl
-resolveDeclWithImplicitScopes ln scopes modules label prefix ns imports (DFun name pats body sp) =
+resolveDeclWithImplicitScopes ln scopes modules label prefix ns imports (DFun@{ name, pats, body, ref = sp }) =
   Compiler.Common.Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTopValueName label prefix name))
-    (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (append (concatMap secondOf parts) (scopeNamesOf name scopes)) body) (\b => OkC (DFun n (map firstOf parts) b sp))))
+    (\n => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolvePatternIn ln resolveFuelBound modules label prefix ns imports) pats)) (\parts => Compiler.Common.Check.bind (resolveExpr ln resolveFuelBound modules label prefix ns imports (append (concatMap secondOf parts) (scopeNamesOf name scopes)) body) (\b => OkC (DFun@{ name = n, pats = (map firstOf parts), body = b, ref = sp }))))
 resolveDeclWithImplicitScopes ln scopes modules label prefix ns imports d =
   resolveDecl ln modules label prefix ns imports d
 
@@ -1920,9 +1920,9 @@ tyShape (EInt n _) = "int"
 tyShape (EStr s _) = "str"
 tyShape (EFloat raw _) = "float"
 tyShape (ELam ps b _) = "lam"
-tyShape (ELet bs b _ _) = "let"
+tyShape (ELet@{ binds = bs, body = b, .. }) = "let"
 tyShape (ECase s alts _) = "case"
-tyShape (EIf c t e _) = "if"
+tyShape (EIf@{ cond = c, thenBranch = t, elseBranch = e, .. }) = "if"
 tyShape (EDo stmts _) = "do"
 tyShape _ = "other"
 

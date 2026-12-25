@@ -725,19 +725,19 @@ isCtorTargetInDecls : String -> String -> String -> String -> List Decl -> Bool
 isCtorTargetInDecls mname target dprefix cname [] = False
 isCtorTargetInDecls mname target dprefix cname (d :: rest) =
   case d of
-    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dname, form, .. } =>
       case form of
         FamilyVariants _ ctors _ =>
           isMangled mname dname dprefix
             && anyCtorNamed cname ctors || isCtorTargetInDecls mname target dprefix cname rest
         FamilyRecord _ =>
           isMangled mname dname target || isCtorTargetInDecls mname target dprefix cname rest
-    DAxiom _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DSig _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DFun _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DClass _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DInstance _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
-    DEffect _ _ _ _ _ => isCtorTargetInDecls mname target dprefix cname rest
+    DAxiom@{ .. } => isCtorTargetInDecls mname target dprefix cname rest
+    DSig@{ .. } => isCtorTargetInDecls mname target dprefix cname rest
+    DFun@{ .. } => isCtorTargetInDecls mname target dprefix cname rest
+    DClass@{ .. } => isCtorTargetInDecls mname target dprefix cname rest
+    DInstance@{ .. } => isCtorTargetInDecls mname target dprefix cname rest
+    DEffect@{ .. } => isCtorTargetInDecls mname target dprefix cname rest
 
 anyCtorNamed : String -> List Ctor -> Bool
 anyCtorNamed cname [] = False

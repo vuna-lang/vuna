@@ -141,11 +141,12 @@ tblOfPairs (p :: rest) = HashMap.insert (firstOf p) (secondOf p) (tblOfPairs res
 
 groupToDecl : Group -> Decl
 groupToDecl g =
-  DFun
-    g.grName
-    (map (\p => PVar p (detachedNodeRef spanEmpty)) g.grParams)
-    g.grBody
-    (detachedNodeRef g.grSpan)
+  DFun@{
+    name = g.grName,
+    pats = map (\p => PVar p (detachedNodeRef spanEmpty)) g.grParams,
+    body = g.grBody,
+    ref = detachedNodeRef g.grSpan
+  }
 
 groupsOfDef : LangNames -> ConvTables -> DtDef -> List Group
 groupsOfDef ln tbl d =
@@ -250,7 +251,7 @@ shapeOfTy : Term -> (Int, Int)
 shapeOfTy ty = shapeGo ty 0 0
 
 shapeGo : Term -> Int -> Int -> (Int, Int)
-shapeGo (TPi _ implicit rig _ _ cod) prefix arity =
+shapeGo (TPi@{ implicit, rig, cod, .. }) prefix arity =
   if implicit then
     shapeGo cod (if rigIsErased rig then prefix else prefix + 1) arity
   else
@@ -264,9 +265,9 @@ stripLeading : Term -> Term -> (List String, Term)
 stripLeading ty body = stripGo ty body []
 
 stripGo : Term -> Term -> List String -> (List String, Term)
-stripGo (TPi _ implicit rig _ _ cod) body acc =
+stripGo (TPi@{ implicit, rig, cod, .. }) body acc =
   case body of
-    TLam name lamRig _ _ inner =>
+    TLam@{ name, rig = lamRig, body = inner, .. } =>
       let
         isParam = not implicit && not (rigIsErased rig) && not (rigIsErased lamRig)
         acc2 = if isParam then append acc [name] else acc
@@ -295,20 +296,21 @@ convGo cc t acc =
     -- 表现层 cast（`prim_erase`）在分析视角下是恒等：擦除依赖类型的使用点会插一层，
     -- 若当作普通调用，递归调用的实参就不再是严格子项（`representIr (prim_erase x)`）。
     -- 与 conv / 求值 / 用量检查同一口径：看穿 cast，只保留被包的实参。
-    TApp (TGlobal g) arg _ _sp =>
+    TApp@{ fn = TGlobal g, arg, .. } =>
       if g == primEraseName then convGo cc arg acc else convGoApp cc t acc
-    TApp _ _ _ _sp => convGoApp cc t acc
-    TLam name lamRig _ _ body =>
+    TApp@{ .. } => convGoApp cc t acc
+    TLam@{ name, rig = lamRig, body, .. } =>
       case acc of
         a :: rest =>
           if rigIsErased lamRig then
             convGo cc body (a :: rest)
           else
-            ELet
-              [Binding (PVar name (detachedNodeRef spanEmpty)) (BVal a) Nothing (detachedNodeRef cc.ccSpan)]
-              (convGo cc body rest)
-              False
-              (detachedNodeRef cc.ccSpan)
+            ELet@{
+              binds = [Binding (PVar name (detachedNodeRef spanEmpty)) (BVal a) Nothing (detachedNodeRef cc.ccSpan)],
+              body = convGo cc body rest,
+              rec = False,
+              ref = detachedNodeRef cc.ccSpan
+            }
         [] =>
           if rigIsErased lamRig then
             convGo cc body []
@@ -318,12 +320,12 @@ convGo cc t acc =
     TMeta _ => convLeaf cc t acc
     TGlobal _ => convLeaf cc t acc
     TType _ => convLeaf cc t acc
-    TPi _ _ _ _ _ _ => convLeaf cc t acc
+    TPi@{ .. } => convLeaf cc t acc
     TCon _ _ => convLeaf cc t acc
     TCase _ _ => convLeaf cc t acc
-    TProj _ _ _ _ _ => convLeaf cc t acc
+    TProj@{ .. } => convLeaf cc t acc
     TProjAt _ _ _ => convLeaf cc t acc
-    TRecUpd _ _ _ _ _ => convLeaf cc t acc
+    TRecUpd@{ .. } => convLeaf cc t acc
     TInt _ => convLeaf cc t acc
     TNat _ => convLeaf cc t acc
     TStr _ => convLeaf cc t acc
@@ -333,7 +335,7 @@ convGo cc t acc =
 
 -- 普通应用：擦除实参直接丢弃，其余从外到内下降、前插累积（到叶子时正好是书写顺序）。
 convGoApp : ConvCtx -> Term -> List Expr -> Expr
-convGoApp cc (TApp fn arg rig _sp) acc =
+convGoApp cc (TApp@{ fn, arg, rig, .. }) acc =
   case rig of
     Rig0 => convGo cc fn acc
     _ => convGo cc fn (convExpr cc arg :: acc)
@@ -347,19 +349,19 @@ convLeaf cc t acc =
     TCon ctor args => tagApply cc ctor (convArgs cc args) acc
     -- `TProj base ctor tele (族参数个数 + 字段号) 字段号`：字段名按**字段号**取
     -- （`tele` 已经去掉了 record 的族参数）。
-    TProj base ctor tele _ fi =>
+    TProj@{ base, ctor, tele, fieldCount = fi, .. } =>
       case fieldNameAt cc ctor fi tele of
         Just field => applyAcc cc (EField (convExpr cc base) field (detachedNodeRef cc.ccSpan)) acc
         Nothing => applyAcc cc (convExpr cc base) acc
     TProjAt base _ _ => applyAcc cc (convExpr cc base) acc
-    TRecUpd base _ _ _ _ => applyAcc cc (convExpr cc base) acc
+    TRecUpd@{ base, .. } => applyAcc cc (convExpr cc base) acc
     -- 记录更新在递归定义里不参与下降关系：只保留被更新的基值。
     TCase scrut alts =>
       applyAcc cc (ECase (convExpr cc scrut) (convAlts cc alts) (detachedNodeRef cc.ccSpan)) acc
     TIf c a b =>
       applyAcc
         cc
-        (EIf (convExpr cc c) (convExpr cc a) (convExpr cc b) (detachedNodeRef cc.ccSpan))
+        (EIf@{ cond = convExpr cc c, thenBranch = convExpr cc a, elseBranch = convExpr cc b, ref = detachedNodeRef cc.ccSpan })
         acc
     TInt n => applyAcc cc (EInt n (detachedNodeRef cc.ccSpan)) acc
     TNat n => applyAcc cc (EInt n (detachedNodeRef cc.ccSpan)) acc
@@ -369,9 +371,9 @@ convLeaf cc t acc =
     -- 类型 / 元变量 / 布尔字面量：分析视角下是惰性常量。
     TMeta _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
     TType _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TPi _ _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TLam _ _ _ _ _ => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
-    TApp _ _ _ _sp => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
+    TPi@{ .. } => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
+    TLam@{ .. } => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
+    TApp@{ .. } => applyAcc cc (EInt 0 (detachedNodeRef cc.ccSpan)) acc
 
 convArgs : ConvCtx -> List (Term, Rig) -> List Expr
 convArgs cc [] = []
@@ -492,7 +494,7 @@ teleName tele i =
 -- 通用小工具
 -- ---------------------------------------------------------------
 peelLams : Term -> Term
-peelLams (TLam _ _ _ _ body) = peelLams body
+peelLams (TLam@{ body, .. }) = peelLams body
 peelLams e = e
 
 nthAt : List a -> Int -> Maybe a
@@ -537,12 +539,12 @@ projectionShape (Just body) =
     Nothing => Nothing
 
 peelToCase : Term -> Maybe CaseAlt
-peelToCase (TLam _ _ _ _ body) = peelToCase body
+peelToCase (TLam@{ body, .. }) = peelToCase body
 peelToCase (TCase _ [alt]) = Just alt
 peelToCase _ = Nothing
 
 appHeadVar : Term -> Maybe String
-appHeadVar (TApp fn _ _ _sp) = appHeadVar fn
+appHeadVar (TApp@{ fn, .. }) = appHeadVar fn
 appHeadVar (TVar name _ _) = Just name
 appHeadVar _ = Nothing
 

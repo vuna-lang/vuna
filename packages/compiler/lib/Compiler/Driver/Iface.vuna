@@ -194,7 +194,7 @@ restoreDefLocsSpansDef locs d =
           let
             sp = Just (Span file line 1 line 1 0 0)
           in case d of
-            DtDef n ty body _ => DtDef n ty body sp
+            DtDef@{ name = n, ty, body, .. } => DtDef@{ name = n, ty, body, span = sp }
             DtAxiom n ty _ => DtAxiom n ty sp
 
 lookupDefLoc : String -> List (String, String, Int) -> Maybe (String, Int)
@@ -405,11 +405,11 @@ hashMacros ms = payloadDigest $ encTop (encList encMacroDecl) $ sortByText macro
 -- 族声明（含 record 字段）：下游从 `euPrepared`/源码声明消费的字段名、顺序、字段
 -- 类型表达式、构造子、参数、deriving / via / linear 都在 `encDecl` 的 DFamily 编码里。
 isFamilyDecl : Decl -> Bool
-isFamilyDecl (DFamily _ _ _ _ _ _ _ _ _) = True
+isFamilyDecl (DFamily@{ .. }) = True
 isFamilyDecl _ = False
 
 familyNameOf : Decl -> String
-familyNameOf (DFamily name _ _ _ _ _ _ _ _) = name
+familyNameOf (DFamily@{ name, .. }) = name
 familyNameOf _ = ""
 
 hashFamilies : List Decl -> String
@@ -608,7 +608,7 @@ partOfDef d =
   let
     body =
       case d of
-        DtDef _ _ b _ => encTermBytes b
+        DtDef@{ body = b, .. } => encTermBytes b
         DtAxiom _ _ _ => ""
   in (dtDefName d, encTermBytes (dtDefType d), body)
 

@@ -263,7 +263,7 @@ renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
     renderTyFuel ln fuel levels table defs dataTbl v
   else
     case v of
-      VPi name _implicit rig row dom clo =>
+      VPi@{ name, implicit = _implicit, rig, row, dom, clo } =>
         let
           next0 = applyClosure ln clo $ VNeutral $ NVar name lvl []
           irRow = renderIrRowValue ln defs row
@@ -280,7 +280,7 @@ renderPiTyFuel ln fuel levels table defs dataTbl lvl v =
 -- 只有「运行时隐式字段」会分配新槽；其余解析不到的形态一律报内部错——凭空造槽会让
 -- 声明的 arity 超过族真实参数个数（后端渲染成未绑定的 `'a<i>`）。
 renderFieldTy : LangNames -> List Int -> HashMap String (List Int) -> HashMap String Term -> HashMap String DtData -> Int -> Value -> Int -> Check (IrTy, Int)
-renderFieldTy ln levels table defs dataTbl lvl (dom@(VPi name implicit rig _row d clo)) slot =
+renderFieldTy ln levels table defs dataTbl lvl (dom@(VPi@{ name, implicit, rig, row = _row, dom = d, clo })) slot =
   if implicit then
     OkC (IrTyVar slot, slot + 1)
   else
@@ -350,7 +350,7 @@ ctorFieldTys _ levels table defs dataTbl (_ :: _) [] (_ :: _) lvl v slot =
 ctorFieldTys ln levels table defs dataTbl (keep :: flags) (opq :: opqs) ((name, rig) :: rest) lvl v slot =
   if flagMatchesRigIn keep rig then
     case v of
-      VPi pname _implicit _ _ dom clo =>
+      VPi@{ name = pname, implicit = _implicit, dom, clo, .. } =>
         let
           next = applyClosure ln clo $ VNeutral $ NVar pname lvl []
         in if keep then
@@ -432,7 +432,7 @@ annotTyOfFuel fuel dflt env binders t =
           Just ty => Just ty
           Nothing => dflt
       TGlobal g => annotHeadTy (fuel - 1) dflt env binders g []
-      TApp _ _ _ _sp =>
+      TApp@{ span = _sp, .. } =>
         case flattenAnnotApp t of
           (head, args) =>
             case head of
@@ -445,7 +445,7 @@ annotTyOfFuel fuel dflt env binders t =
       TBool _ => Just IrTyBool
       TFloat _ => Just IrTyFloat
       TIf _ t _ => annotTyOfFuel (fuel - 1) dflt env binders t
-      TPi name _implicit rig row dom cod =>
+      TPi@{ name, implicit = _implicit, rig, row, dom, cod } =>
         if rigIsErased rig then
           dflt
         else
@@ -459,11 +459,11 @@ annotTyOfFuel fuel dflt env binders t =
                   in Just (IrTyArrow irRow domTy codTy)
       TMeta _ => dflt
       TType _ => dflt
-      TLam _ _ _ _ _ => dflt
+      TLam@{ .. } => dflt
       TCase _ _ => dflt
-      TProj _ _ _ _ _ => dflt
+      TProj@{ .. } => dflt
       TProjAt _ _ fieldTy => annotTyOfFuel (fuel - 1) dflt env binders fieldTy
-      TRecUpd _ _ _ _ _ => dflt
+      TRecUpd@{ .. } => dflt
 
 annotConTy : Int -> Maybe IrTy -> LwEnv -> String -> List (Term, Rig) -> Maybe IrTy
 annotConTy fuel dflt env c args =
@@ -492,7 +492,7 @@ flattenAnnotApp : Term -> (Term, List Term)
 flattenAnnotApp t = flattenAnnotAppGo t []
 
 flattenAnnotAppGo : Term -> List Term -> (Term, List Term)
-flattenAnnotAppGo (TApp f a _ _sp) acc = flattenAnnotAppGo f (a :: acc)
+flattenAnnotAppGo (TApp@{ fn = f, arg = a, span = _sp, .. }) acc = flattenAnnotAppGo f (a :: acc)
 flattenAnnotAppGo t acc = (t, acc)
 
 annotHeadTy : Int -> Maybe IrTy -> LwEnv -> List IrBinder -> String -> List Term -> Maybe IrTy
@@ -693,7 +693,7 @@ binderTyAtRuntime j (b :: rest) =
 -- | `annotCalleeTy` 的运行时版本：局部头用运行时下标；全局头仍按签名。
 export annotRunCalleeTy : LwEnv -> List IrBinder -> Term -> Maybe IrTy
 annotRunCalleeTy env binders (TGlobal g) = annotGlobalTy env binders g
-annotRunCalleeTy env binders (t@(TApp _ _ _ _sp)) =
+annotRunCalleeTy env binders (t@(TApp@{ span = _sp, .. })) =
   case flattenAnnotAppRig t of
     (TGlobal g, args) => annotCalleeTy env binders t
     (head, args) => peelIrFuns (countRuntimeArgs args) $ Just $ annotRunTyOfTotal env binders head
@@ -707,7 +707,7 @@ annotRunTyOfTotal env binders t =
 
 export annotCalleeTy : LwEnv -> List IrBinder -> Term -> Maybe IrTy
 annotCalleeTy env binders (TGlobal g) = annotGlobalTy env binders g
-annotCalleeTy env binders (t@(TApp _ _ _ _sp)) =
+annotCalleeTy env binders (t@(TApp@{ span = _sp, .. })) =
   case flattenAnnotAppRig t of
     (TGlobal g, args) =>
       if HashMap.member g env.lwDataTbl then
@@ -742,7 +742,7 @@ flattenAnnotAppRig : Term -> (Term, List (Term, Rig))
 flattenAnnotAppRig t = flattenAnnotAppRigGo t []
 
 flattenAnnotAppRigGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
-flattenAnnotAppRigGo (TApp f a rig _sp) acc = flattenAnnotAppRigGo f ((a, rig) :: acc)
+flattenAnnotAppRigGo (TApp@{ fn = f, arg = a, rig, span = _sp }) acc = flattenAnnotAppRigGo f ((a, rig) :: acc)
 flattenAnnotAppRigGo t acc = (t, acc)
 
 countRuntimeArgs : List (Term, Rig) -> Int
@@ -768,7 +768,7 @@ peelPiArgsTy fuel env v args =
     Nothing
   else
     case v of
-      VPi name _implicit rig _row _dom clo =>
+      VPi@{ name, implicit = _implicit, rig, row = _row, dom = _dom, clo } =>
         if rigIsErased rig then
           case args of
             (arg, arig) :: rest => if rigIsErased arig then peelPiArgsTy (fuel - 1) env (applyClosure (lwLangOf env) clo (eval (lwLangOf env) [] arg)) rest else peelPiArgsTy (fuel - 1) env (applyClosure (lwLangOf env) clo $ VNeutral $ NVar name 0 []) args
@@ -918,7 +918,7 @@ tyDeclRefs decls = tyDeclRefsGo (map tyDeclTys decls) []
 
 tyDeclTys : IrTyDecl -> List IrTy
 tyDeclTys (IrVariantDecl name n ctors) = concatMap secondOf ctors
-tyDeclTys (IrRecordDecl name n fields tys) = tys
+tyDeclTys (IrRecordDecl@{ name, arity = n, fields, tys }) = tys
 tyDeclTys (IrUnboxedDecl name n ty) = [ty]
 
 tyDeclRefsGo : List (List IrTy) -> List String -> List String

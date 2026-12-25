@@ -88,7 +88,7 @@ exprNameFor e =
     EVar n sp => n
     EInt n sp => strFromInt n
     EStr s sp => s
-    EArrow _ _ _ _ dom cod _ => piName dom cod
+    EArrow@{ dom, cod, .. } => piName dom cod
     EApp (EVar n nsp) args sp =>
       exprNameFor (EVar n nsp) ++ argSuffix args
     -- 参数化实例名要能区分 `Box a` / `Pair a b`（一律取同一个占位名会让 `Eq_X` 撞名）。
@@ -96,9 +96,9 @@ exprNameFor e =
     other@(ECtorFieldGroup _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(ECtorFields _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(ELam _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(ELet _ _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(ELet@{ .. }) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(ECase _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
-    other@(EIf _ _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
+    other@(EIf@{ .. }) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(EField _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(ERecord _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))
     other@(ERecUpdate _ _ _) => "?" ++ digestHex (digestOfString (encTop encExpr (other)))

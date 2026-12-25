@@ -92,7 +92,7 @@ builtinRowTerm ln env (BRowVar rowName) =
     Just i => TVar rowName i spanEmpty
     Nothing => TGlobal rowName
 builtinRowTerm ln env (BRowLang li) =
-  TCon (effRowConsCtor ln) [(TApp (TGlobal (effLabelName ln)) (TGlobal (langItemValue ln li)) Rig0 spanEmpty, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
+  TCon (effRowConsCtor ln) [(TApp@{ fn = TGlobal (effLabelName ln), arg = TGlobal (langItemValue ln li), rig = Rig0, span = spanEmpty }, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
 
 ityToTerm : LangNames -> BuiltinTy -> Term
 ityToTerm ln ty = ityToTermEnv ln [] ty
@@ -104,10 +104,10 @@ ityToTermEnv ln env IStr = strTy ln
 ityToTermEnv ln env IFloat = floatTy ln
 ityToTermEnv ln env IBool = boolTy ln
 ityToTermEnv ln env INat = TGlobal (natTypeName ln)
-ityToTermEnv ln env (IList elem) = TApp (TGlobal (listFamilyName ln)) (ityToTermEnv ln env elem) Rig0 spanEmpty
+ityToTermEnv ln env (IList elem) = TApp@{ fn = TGlobal (listFamilyName ln), arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env IUnit = TGlobal (unitTypeName ln)
 ityToTermEnv ln env IRow = TGlobal (effRowFamilyName ln)
-ityToTermEnv ln env (IArrow name implicit kind row dom cod) =
+ityToTermEnv ln env (IArrow@{ name, implicit, kind, row, dom, cod }) =
   let
     rig = if implicit then Rig0 else RigOmega
     domTerm =
@@ -117,27 +117,28 @@ ityToTermEnv ln env (IArrow name implicit kind row dom cod) =
         BBNat => TGlobal (natTypeName ln)
         BBRow => TGlobal (effRowFamilyName ln)
     rowTerm = builtinRowTerm ln env row
-  in TPi name implicit rig rowTerm domTerm (ityToTermEnv ln (name :: env) cod)
+  in TPi@{ name, implicit, rig, row = rowTerm, dom = domTerm, cod = ityToTermEnv ln (name :: env) cod }
 ityToTermEnv ln env (IGlobal n) = TGlobal n
 ityToTermEnv ln env (IIoResult elem) =
-  TApp (TGlobal (langItemValue ln LiIoResultFamily)) (ityToTermEnv ln env elem) Rig0 spanEmpty
+  TApp@{ fn = TGlobal (langItemValue ln LiIoResultFamily), arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env IIoRead = TGlobal (langItemValue ln LiIoReadFamily)
 ityToTermEnv ln env (IVar name) =
   case indexOfName name env of
     Just i => TVar name i (Span "" 0 0 0 0 0 0)
     Nothing => TGlobal name
-ityToTermEnv ln env (IArray elem) = TApp (TGlobal (arrayTypeName ln)) (ityToTermEnv ln env elem) Rig0 spanEmpty
+ityToTermEnv ln env (IArray elem) = TApp@{ fn = TGlobal (arrayTypeName ln), arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env (IVec n a) =
-  TApp
-    (TApp (TGlobal (vecTypeName ln)) (ityToTermEnv ln env n) Rig0 spanEmpty)
-    (ityToTermEnv ln env a)
-    Rig0
-    spanEmpty
-ityToTermEnv ln env (ICell elem) = TApp (TGlobal cellTypeName) (ityToTermEnv ln env elem) Rig0 spanEmpty
+  TApp@{
+    fn = TApp@{ fn = TGlobal (vecTypeName ln), arg = ityToTermEnv ln env n, rig = Rig0, span = spanEmpty },
+    arg = ityToTermEnv ln env a,
+    rig = Rig0,
+    span = spanEmpty
+  }
+ityToTermEnv ln env (ICell elem) = TApp@{ fn = TGlobal cellTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env (IMArray elem) =
-  TApp (TGlobal marrayTypeName) (ityToTermEnv ln env elem) Rig0 spanEmpty
+  TApp@{ fn = TGlobal marrayTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env (IMDynArray elem) =
-  TApp (TGlobal mdynArrayTypeName) (ityToTermEnv ln env elem) Rig0 spanEmpty
+  TApp@{ fn = TGlobal mdynArrayTypeName, arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
 ityToTermEnv ln env IMBuffer = TGlobal mbufferTypeName
 
 -- ---------------------------------------------------------------
@@ -149,7 +150,7 @@ typeCtorKindTerm ln arity =
   if arity <= 0 then
     TType levelZero
   else
-    TPi "_" False Rig0 (emptyRowTermWith ln) (TType levelZero) (typeCtorKindTerm ln (arity - 1))
+    TPi@{ name = "_", implicit = False, rig = Rig0, row = emptyRowTermWith ln, dom = TType levelZero, cod = typeCtorKindTerm ln (arity - 1) }
 
 -- | 内建环境类型层全局：primitive 类型名 + 内建类型构造子的 kind。
 --
@@ -174,11 +175,28 @@ internalValueGlobals ln =
 
 forceEffType : LangNames -> Term
 forceEffType ln =
-  TPi "r" True Rig0 (emptyRowTermWith ln) (TGlobal (effRowFamilyName ln))
-    (TPi "a" True Rig0 (emptyRowTermWith ln) (TType levelZero)
-      (TPi "_" False RigOmega (emptyRowTermWith ln)
-        (TPi "_" False RigOmega (TVar "r" 1 spanEmpty) (TGlobal (unitTypeName ln)) (TVar "a" 1 spanEmpty))
-        (TVar "a" 1 spanEmpty)))
+  TPi@{
+    name = "r",
+    implicit = True,
+    rig = Rig0,
+    row = emptyRowTermWith ln,
+    dom = TGlobal (effRowFamilyName ln),
+    cod = TPi@{
+      name = "a",
+      implicit = True,
+      rig = Rig0,
+      row = emptyRowTermWith ln,
+      dom = TType levelZero,
+      cod = TPi@{
+        name = "_",
+        implicit = False,
+        rig = RigOmega,
+        row = emptyRowTermWith ln,
+        dom = TPi@{ name = "_", implicit = False, rig = RigOmega, row = TVar "r" 1 spanEmpty, dom = TGlobal (unitTypeName ln), cod = TVar "a" 1 spanEmpty },
+        cod = TVar "a" 1 spanEmpty
+      }
+    }
+  }
 
 rowTypeTerm : LangNames -> Term
 rowTypeTerm ln = TGlobal (effRowFamilyName ln)
@@ -187,34 +205,52 @@ rowHelperGlobals : LangNames -> List (String, Term)
 rowHelperGlobals ln =
   let
     row = rowTypeTerm ln
-    rowArrow = TPi "_" False RigOmega (emptyRowTermWith ln) row row
-    restrictTy = TPi "_" False RigOmega (emptyRowTermWith ln) (TType levelZero) rowArrow
-    extendTy = TPi "_" False RigOmega (emptyRowTermWith ln) row rowArrow
+    rowArrow = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = row, cod = row }
+    restrictTy = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = TType levelZero, cod = rowArrow }
+    extendTy = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = row, cod = rowArrow }
   in [(effRowRestrictName ln, restrictTy), (effRowExtendName ln, extendTy)]
 
 mutScopeType : LangNames -> Term
 mutScopeType ln =
   let
     row = rowTypeTerm ln
-    mutLabel = TApp (TGlobal (effLabelName ln)) (TGlobal (langItemValue ln LiMutOpName)) Rig0 spanEmpty
+    mutLabel = TApp@{ fn = TGlobal (effLabelName ln), arg = TGlobal (langItemValue ln LiMutOpName), rig = Rig0, span = spanEmpty }
     mutRow = TCon (effRowConsCtor ln) [(mutLabel, Rig0), (TVar "r" 1 spanEmpty, Rig0)]
     mutAction =
-      TPi "_" False RigOmega mutRow (TGlobal (unitTypeName ln)) (TVar "a" 1 spanEmpty)
+      TPi@{ name = "_", implicit = False, rig = RigOmega, row = mutRow, dom = TGlobal (unitTypeName ln), cod = TVar "a" 1 spanEmpty }
     tailAction =
-      TPi "_" False RigOmega (TVar "r" 2 spanEmpty) (TGlobal (unitTypeName ln)) (TVar "a" 2 spanEmpty)
-  in TPi "r" True Rig0 (emptyRowTermWith ln) row
-       (TPi "a" True Rig0 (emptyRowTermWith ln) (TType levelZero)
-         (TPi "_" False RigOmega (emptyRowTermWith ln) mutAction tailAction))
+      TPi@{ name = "_", implicit = False, rig = RigOmega, row = TVar "r" 2 spanEmpty, dom = TGlobal (unitTypeName ln), cod = TVar "a" 2 spanEmpty }
+  in TPi@{
+    name = "r",
+    implicit = True,
+    rig = Rig0,
+    row = emptyRowTermWith ln,
+    dom = row,
+    cod = TPi@{
+      name = "a",
+      implicit = True,
+      rig = Rig0,
+      row = emptyRowTermWith ln,
+      dom = TType levelZero,
+      cod = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = mutAction, cod = tailAction }
+    }
+  }
 
 mutScopePureType : LangNames -> Term
 mutScopePureType ln =
   let
-    mutLabel = TApp (TGlobal (effLabelName ln)) (TGlobal (langItemValue ln LiMutOpName)) Rig0 spanEmpty
+    mutLabel = TApp@{ fn = TGlobal (effLabelName ln), arg = TGlobal (langItemValue ln LiMutOpName), rig = Rig0, span = spanEmpty }
     mutRow = TCon (effRowConsCtor ln) [(mutLabel, Rig0), (TCon (effRowNilCtor ln) [], Rig0)]
     mutAction =
-      TPi "_" False RigOmega mutRow (TGlobal (unitTypeName ln)) (TVar "a" 1 spanEmpty)
-  in TPi "a" True Rig0 (emptyRowTermWith ln) (TType levelZero)
-       (TPi "_" False RigOmega (emptyRowTermWith ln) mutAction (TVar "a" 1 spanEmpty))
+      TPi@{ name = "_", implicit = False, rig = RigOmega, row = mutRow, dom = TGlobal (unitTypeName ln), cod = TVar "a" 1 spanEmpty }
+  in TPi@{
+    name = "a",
+    implicit = True,
+    rig = Rig0,
+    row = emptyRowTermWith ln,
+    dom = TType levelZero,
+    cod = TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = mutAction, cod = TVar "a" 1 spanEmpty }
+  }
 
 export compilerHelperGlobals : LangNames -> List (String, Term)
 compilerHelperGlobals ln =
@@ -288,7 +324,7 @@ cmpBuiltinTyName ln v =
 export prependParams : LangNames -> List String -> Term -> Term
 prependParams _ [] kindTerm = kindTerm
 prependParams ln (p :: rest) kindTerm =
-  TPi p False Rig0 (emptyRowTermWith ln) (TType levelZero) (prependParams ln rest kindTerm)
+  TPi@{ name = p, implicit = False, rig = Rig0, row = emptyRowTermWith ln, dom = TType levelZero, cod = prependParams ln rest kindTerm }
 
 -- ---------------------------------------------------------------
 -- 类/方法查找辅助（放在本模块以控制 Elab 模块的行数预算）

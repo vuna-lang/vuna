@@ -54,7 +54,7 @@ usedNameAt fieldTbl acc t = termGlobalNameAt (projectedFieldAt fieldTbl acc t) t
 -- | 记录字段投影（`TProj`）算作对其 selector 定义的使用：`p.x` 精化成不带名字的
 -- 投影原语，字段名只能从记录身份 + 字段序号还原成 `module.field`。
 projectedFieldAt : HashMap String (List String) -> List String -> Term -> List String
-projectedFieldAt fieldTbl acc (TProj _ ctor _ _ fieldIdx) =
+projectedFieldAt fieldTbl acc (TProj@{ ctor, fieldCount = fieldIdx, .. }) =
   case HashMap.lookup ctor fieldTbl of
     Nothing => acc
     Just fields =>

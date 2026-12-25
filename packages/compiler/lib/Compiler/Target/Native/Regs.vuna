@@ -213,8 +213,8 @@ replaceInstrReg : Reg -> Reg -> Instr -> Instr
 replaceInstrReg s src ((IOp (IMov a b))) = (IOp (IMov (replaceOperandReg s src a) (replaceOperandReg s src b)))
 replaceInstrReg s src ((IOp (IMovzx d o))) = (IOp (IMovzx d (replaceOperandReg s src o)))
 replaceInstrReg s src ((IOp (ILeaMem d base off))) = (IOp (ILeaMem d (if sameReg s base then src else base) off))
-replaceInstrReg s src ((IOp (ILeaScale d base scale off))) =
-  (IOp (ILeaScale d (if sameReg s base then src else base) scale off))
+replaceInstrReg s src ((IOp (ILeaScale@{ dst = d, base, scale, off }))) =
+  (IOp (ILeaScale@{ dst = d, base = (if sameReg s base then src else base), scale, off }))
 replaceInstrReg s src ((IOp (ITrunc32 d))) = (IOp (ITrunc32 (if sameReg s d then src else d)))
 replaceInstrReg s src ((IOp (IBin op o))) = (IOp (IBin op (replaceOperandReg s src o)))
 replaceInstrReg s src ((IOp (IBinReg op d o))) = (IOp (IBinReg op d (replaceOperandReg s src o)))
@@ -653,7 +653,7 @@ cacheWrittenRegs ((IOp (IMovzx d _))) = [d]
 cacheWrittenRegs (IOp IMovzxAl) = [Rax]
 cacheWrittenRegs ((IOp (ILeaMem d _ _))) = [d]
 cacheWrittenRegs ((IOp (ILea d _))) = [d]
-cacheWrittenRegs ((IOp (ILeaScale d _ _ _))) = [d]
+cacheWrittenRegs ((IOp (ILeaScale@{ dst = d, .. }))) = [d]
 cacheWrittenRegs ((IOp (IBin _ _))) = [Rax]
 cacheWrittenRegs ((IOp (IBinReg _ d _))) = [d]
 cacheWrittenRegs ((IOp (ICmov _ d _))) = [d]
@@ -749,7 +749,7 @@ frameAddressTaken instrs = foldl (\acc, i => acc || instrTakesFrameAddr i) False
 
 instrTakesFrameAddr : Instr -> Bool
 instrTakesFrameAddr ((IOp (ILeaMem _ base _))) = sameKey base Rbp
-instrTakesFrameAddr ((IOp (ILeaScale _ base _ _))) = sameKey base Rbp
+instrTakesFrameAddr ((IOp (ILeaScale@{ base, .. }))) = sameKey base Rbp
 instrTakesFrameAddr _ = False
 
 -- | 直线段内的槽值复用（槽提升与寄存器合并之后）。
@@ -1863,10 +1863,10 @@ foldDivChains (i :: rest) =
   case i of
     (IOp (IMov (OpReg Rax) (OpReg s))) =>
       case rest of
-        ((IOp (IBinReg "sub" Rax (OpReg bb)))) :: ((IOp (ILeaScale t sc off cst))) :: ((IOp (IBinReg "shl" Rax (OpImm 1)))) :: ((IOp (ICmov "cmovns" t2 (OpReg rax2)))) :: ((IOp (IBinReg "sar" t3 (OpImm k)))) :: ((IOp (IMov (OpReg s2) (OpReg t4)))) :: more =>
+        ((IOp (IBinReg "sub" Rax (OpReg bb)))) :: ((IOp (ILeaScale@{ dst = t, base = sc, scale = off, off = cst }))) :: ((IOp (IBinReg "shl" Rax (OpImm 1)))) :: ((IOp (ICmov "cmovns" t2 (OpReg rax2)))) :: ((IOp (IBinReg "sar" t3 (OpImm k)))) :: ((IOp (IMov (OpReg s2) (OpReg t4)))) :: more =>
           if sameReg sc Rax && sameReg rax2 Rax && sameReg t t2 && sameReg t2 t3 && sameReg t3 t4 && sameReg s2 s && isScratchReg t && not (sameReg s t) && not (sameReg bb t) then
             ((IOp (IBinReg "sub" s (OpReg bb))))
-              :: ((IOp (ILeaScale t s off cst)))
+              :: ((IOp (ILeaScale@{ dst = t, base = s, scale = off, off = cst })))
               :: ((IOp (IBinReg "shl" s (OpImm 1))))
               :: ((IOp (ICmov "cmovs" s (OpReg t)))) :: ((IOp (IBinReg "sar" s (OpImm k)))) :: foldDivChains more
           else

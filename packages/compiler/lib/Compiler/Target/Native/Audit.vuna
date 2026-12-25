@@ -72,13 +72,13 @@ auditKeys defs (IrLet bs scrut body) =
     (auditKeys defs body)
 auditKeys defs (IrIf c t e) =
   append (auditKeys defs c) $ append (auditKeys defs t) $ auditKeys defs e
-auditKeys defs (IrCtor _ _ _ args) = concatMap (auditKeys defs) args
-auditKeys defs (IrProj base _ _ _) = auditKeys defs base
-auditKeys defs (IrRecUpd base _ fields _) =
+auditKeys defs (IrCtor@{ args, .. }) = concatMap (auditKeys defs) args
+auditKeys defs (IrProj@{ base, .. }) = auditKeys defs base
+auditKeys defs (IrRecUpd@{ base, fields, .. }) =
   append (auditKeys defs base) (concatMap (\p => auditKeys defs (secondOf p)) fields)
-auditKeys defs (IrCase _ _ scrut alts) =
+auditKeys defs (IrCase@{ scrut, alts, .. }) =
   append (auditKeys defs scrut) (concatMap (auditAltKeys defs) alts)
-auditKeys defs (IrNatCase scrut _ z s c) =
+auditKeys defs (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
   append
     (auditKeys defs scrut)
     (append (auditAltMaybeKeys defs z) $ append (auditAltMaybeKeys defs s) $ auditAltMaybeKeys defs c)

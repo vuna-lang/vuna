@@ -327,7 +327,7 @@ export data Op(..) : Type where
   -- | `lea reg, [base + off]`。
   ILeaMem : Reg -> Reg -> Int -> Op
   -- | `lea dst, [base + base*scale + off]`（乘加强度削减用；scale ∈ 1/2/4/8）。
-  ILeaScale : Reg -> Reg -> Int -> Int -> Op
+  ILeaScale : @{ dst : Reg, base : Reg, scale : Int, off : Int } -> Op
   -- | `op rax, operand`。
   IBin : String -> Operand -> Op
   -- | `op reg, operand`。
@@ -446,7 +446,7 @@ opWrittenRegs (IMovzx d _) = [d]
 opWrittenRegs IMovzxAl = [Rax]
 opWrittenRegs (ILeaMem d _ _) = [d]
 opWrittenRegs (ILea d _) = [d]
-opWrittenRegs (ILeaScale d _ _ _) = [d]
+opWrittenRegs (ILeaScale@{ dst = d, .. }) = [d]
 opWrittenRegs (IBin _ _) = [Rax]
 opWrittenRegs (IBinReg _ d _) = [d]
 opWrittenRegs (ICmov _ d _) = [d]

@@ -124,7 +124,7 @@ renderOp (IMovzx dst src) = "movzx ${regText dst}, ${renderByteOp src}"
 renderOp IMovzxAl = "movzx rax, al"
 renderOp (ILea r label) = "lea ${regText r}, [rip + ${label}]"
 renderOp (ILeaMem dst base off) = "lea ${regText dst}, ${memText base off}"
-renderOp (ILeaScale dst base scale off) =
+renderOp (ILeaScale@{ dst, base, scale, off }) =
   "lea ${regText dst}, [${regText base}+${regText base}*${strFromInt scale}${dispText off}]"
 renderOp (IBin op operand) = "${op} rax, ${renderOperand operand}"
 renderOp (IBinReg op r operand) = renderBinReg op r operand

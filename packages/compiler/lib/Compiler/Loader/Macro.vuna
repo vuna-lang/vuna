@@ -196,7 +196,7 @@ processExpr fuel site macroName params env expr =
                 (ps2, env2) => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 body) (\body2 => OkC (ELam ps2 body2 ref))
           )
       EApp fn args ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env fn) (\fn2 => Compiler.Common.Check.bind (processExprList (fuel - 1) site macroName params env args) (\args2 => OkC (EApp fn2 args2 ref)))
-      EArrow name implicit qty row dom cod ref =>
+      EArrow@{ name, implicit, qty, row, dom, cod, ref } =>
         Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env dom) (
             \dom2 =>
               let
@@ -206,7 +206,7 @@ processExpr fuel site macroName params env expr =
                        Nothing => OkC Nothing
                        Just r => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 r) (\r2 => OkC (Just r2)))
                     (\row2 =>
-                      Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EArrow outName implicit qty row2 dom2 cod2 ref)))
+                      Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env2 cod) (\cod2 => OkC (EArrow@{ name = outName, implicit, qty, row = row2, dom = dom2, cod = cod2, ref })))
               in if name == "_" then
                 processRowAndCod env name
               else if isSynthName name then
@@ -219,21 +219,21 @@ processExpr fuel site macroName params env expr =
                 in processRowAndCod ((name, fresh) :: env) fresh
           )
       ECtorFieldGroup fields cod ref => processCtorFieldGroup (fuel - 1) site macroName params env fields cod ref
-      ELet binds body rec_ ref =>
+      ELet@{ binds, body, rec = rec_, ref } =>
         if rec_ then
           Compiler.Common.Check.bind (processLetRec (fuel - 1) site macroName params env binds body) (
               \r =>
                 case r of
-                  (binds2, body2) => OkC (ELet binds2 body2 rec_ ref)
+                  (binds2, body2) => OkC (ELet@{ binds = binds2, body = body2, rec = rec_, ref })
             )
         else
           Compiler.Common.Check.bind (processLetSeq (fuel - 1) site macroName params env binds body) (
               \r =>
                 case r of
-                  (binds2, body2) => OkC (ELet binds2 body2 rec_ ref)
+                  (binds2, body2) => OkC (ELet@{ binds = binds2, body = body2, rec = rec_, ref })
             )
       ECase scrut alts ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env scrut) (\scrut2 => Compiler.Common.Check.bind (processAlts (fuel - 1) site macroName params env alts) (\alts2 => OkC (ECase scrut2 alts2 ref)))
-      EIf c t e ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env c) (\c2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env t) (\t2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env e) (\e2 => OkC (EIf c2 t2 e2 ref))))
+      EIf@{ cond = c, thenBranch = t, elseBranch = e, ref } => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env c) (\c2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env t) (\t2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env e) (\e2 => OkC (EIf@{ cond = c2, thenBranch = t2, elseBranch = e2, ref }))))
       EField base fname ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => OkC (EField b fname ref))
       ERecord name fields ref => Compiler.Common.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecord (qualifyResult name name2) fs ref)))
       ECtorFields name fields ref => Compiler.Common.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ECtorFields (qualifyResult name name2) fs ref)))
@@ -607,11 +607,11 @@ renamePat site macroName params env (PCon name pats ref) =
         case r of
           (ps2, added) => OkC (PCon (wrapResolvedName name) ps2 ref, added)
     )
-renamePat site macroName params env (PCtorFields name fields rest ref) =
+renamePat site macroName params env (PCtorFields@{ name, fields, dots = rest, ref }) =
   Compiler.Common.Check.bind (renamePatFields site macroName params env fields) (
       \r =>
         case r of
-          (fs2, added) => OkC (PCtorFields (wrapResolvedName name) fs2 rest ref, added)
+          (fs2, added) => OkC (PCtorFields@{ name = wrapResolvedName name, fields = fs2, dots = rest, ref }, added)
     )
 renamePat site macroName params env (PRecord name fields ref) =
   Compiler.Common.Check.bind (renamePatFields site macroName params env fields) (

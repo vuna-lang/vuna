@@ -151,16 +151,16 @@ encTerm (TVar n i _) acc = encTagAt termTags TagVar $ encStr n $ encInt i acc
 encTerm (TMeta m) acc = encTagAt termTags TagMeta (encInt m acc)
 encTerm (TGlobal g) acc = encTagAt termTags TagGlobal (encStr g acc)
 encTerm (TType l) acc = encTagAt termTags TagType (encInt (levelToInt l) acc)
-encTerm (TPi n i r row d c) acc =
+encTerm (TPi@{ name = n, implicit = i, rig = r, row, dom = d, cod = c }) acc =
   encTagAt termTags TagPi $ encStr n $ encBool i $ encRig r $ encTerm row $ encTerm d $ encTerm c acc
-encTerm (TLam n r slot _ b) acc =
+encTerm (TLam@{ name = n, rig = r, slot, body = b, .. }) acc =
   encTagAt termTags TagLam $ encStr n $ encRig r $ encLamSlot slot $ encTerm b acc
-encTerm (TApp f a r _sp) acc = encTagAt termTags TagApp $ encTerm f $ encTerm a $ encRig r acc
+encTerm (TApp@{ fn = f, arg = a, rig = r, .. }) acc = encTagAt termTags TagApp $ encTerm f $ encTerm a $ encRig r acc
 encTerm (TCon c args) acc = encTagAt termTags TagCon $ encStr c $ encArgs args acc
 encTerm (TCase s alts) acc = encTagAt termTags TagCase $ encTerm s $ encAlts alts acc
-encTerm (TProj b c tele idx n) acc =
+encTerm (TProj@{ base = b, ctor = c, tele, idx, fieldCount = n }) acc =
   encTagAt termTags TagProj $ encTerm b $ encStr c $ encBinders tele $ encInt idx $ encInt n acc
-encTerm (TRecUpd b c tele idxs body) acc =
+encTerm (TRecUpd@{ base = b, ctor = c, tele, idxs, body }) acc =
   encTagAt termTags TagRecUpd $ encTerm b $ encStr c $ encBinders tele $ encInts idxs $ encTerm body acc
 encTerm (TInt n) acc = encTagAt termTags TagInt (encInt n acc)
 encTerm (TStr s) acc = encTagAt termTags TagStr (encStr s acc)
@@ -335,7 +335,7 @@ decTermTag TagPi fuel b1 =
                     Just (d, b6) =>
                       case decTerm (fuel - 1) b6 of
                         Nothing => Nothing
-                        Just (c, b7) => Just (TPi n i r row d c, b7)
+                        Just (c, b7) => Just (TPi@{ name = n, implicit = i, rig = r, row = row, dom = d, cod = c }, b7)
 decTermTag TagLam fuel b1 =
   case decStr (fuel - 1) b1 of
     Nothing => Nothing
@@ -348,7 +348,7 @@ decTermTag TagLam fuel b1 =
             Just (slot, b4) =>
               case decTerm (fuel - 1) b4 of
                 Nothing => Nothing
-                Just (body, b5) => Just (TLam n r slot noSpan body, b5)
+                Just (body, b5) => Just (TLam@{ name = n, rig = r, slot = slot, span = noSpan, body = body }, b5)
 decTermTag TagApp fuel b1 =
   case decTerm (fuel - 1) b1 of
     Nothing => Nothing
@@ -358,7 +358,7 @@ decTermTag TagApp fuel b1 =
         Just (a, b3) =>
           case decRig (fuel - 1) b3 of
             Nothing => Nothing
-            Just (r, b4) => Just (TApp f a r noSpan, b4)
+            Just (r, b4) => Just (TApp@{ fn = f, arg = a, rig = r, span = noSpan }, b4)
 decTermTag TagCon fuel b1 =
   case decStr (fuel - 1) b1 of
     Nothing => Nothing
@@ -388,7 +388,7 @@ decTermTag TagProj fuel b1 =
                 Just (idx, b5) =>
                   case decInt (fuel - 1) b5 of
                     Nothing => Nothing
-                    Just (n, b6) => Just (TProj base c tele idx n, b6)
+                    Just (n, b6) => Just (TProj@{ base = base, ctor = c, tele = tele, idx = idx, fieldCount = n }, b6)
 decTermTag TagRecUpd fuel b1 =
   case decTerm (fuel - 1) b1 of
     Nothing => Nothing
@@ -404,7 +404,7 @@ decTermTag TagRecUpd fuel b1 =
                 Just (idxs, b5) =>
                   case decTerm (fuel - 1) b5 of
                     Nothing => Nothing
-                    Just (body, b6) => Just (TRecUpd base c tele idxs body, b6)
+                    Just (body, b6) => Just (TRecUpd@{ base = base, ctor = c, tele = tele, idxs = idxs, body = body }, b6)
 decTermTag TagInt fuel b1 =
   case decInt (fuel - 1) b1 of
     Nothing => Nothing

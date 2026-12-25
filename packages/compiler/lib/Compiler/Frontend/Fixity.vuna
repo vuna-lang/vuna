@@ -338,7 +338,7 @@ reorderClassParamF fuel t p =
       Just k => Compiler.Common.Check.bind (reorderExprF (fuel - 1) t k) (\k2 => OkC (ClassParam p.classParamName (Just k2)))
 
 reorderInstanceMethodDeclF : Int -> FixityTable -> Decl -> Check Decl
-reorderInstanceMethodDeclF fuel t (DSig name ctx ty sp) =
+reorderInstanceMethodDeclF fuel t (DSig@{ name, ctx, ty, ref = sp }) =
   if fuel <= 0 then
     icFuel "infix reorder"
   else
@@ -347,8 +347,8 @@ reorderInstanceMethodDeclF fuel t (DSig name ctx ty sp) =
       (reorderPatternF (fuel - 1) t)
       (\d => OkC d)
       (reorderClassParamF (fuel - 1) t)
-      (DSig name ctx ty sp)
-reorderInstanceMethodDeclF fuel t (DFun name pats body sp) =
+      (DSig@{ name, ctx, ty, ref = sp })
+reorderInstanceMethodDeclF fuel t (DFun@{ name, pats, body, ref = sp }) =
   if fuel <= 0 then
     icFuel "infix reorder"
   else
@@ -357,7 +357,7 @@ reorderInstanceMethodDeclF fuel t (DFun name pats body sp) =
       (reorderPatternF (fuel - 1) t)
       (\d => OkC d)
       (reorderClassParamF (fuel - 1) t)
-      (DFun name pats body sp)
+      (DFun@{ name, pats, body, ref = sp })
 -- | instance 体只允许方法签名与方法子句（parser 用 `ExpectedInstanceMethod` 挡其它形状）。
 -- 走到这里说明 AST 被别的路径改成了非法形状，按内部错误报出，不静默放行成后续 ICE。
 reorderInstanceMethodDeclF fuel t other =

@@ -72,7 +72,7 @@ headCtorName [] = Nothing
 headCtorName (p :: _) =
   case patHead p of
     PCon c _ _ => Just (c)
-    PCtorFields c _ _ _ => Just (c)
+    PCtorFields@{ name = c, .. } => Just (c)
     _ => Nothing
 
 -- 该列出现的构造子名（保序、去重）。
@@ -95,7 +95,7 @@ patIsBinder (PVar _ _) = True
 patIsBinder (PWild _) = True
 patIsBinder (PAs _ _ _) = False
 patIsBinder (PCon _ _ _) = False
-patIsBinder (PCtorFields _ _ _ _) = False
+patIsBinder (PCtorFields@{ .. }) = False
 patIsBinder (PInt _ _) = False
 patIsBinder (PStr _ _) = False
 patIsBinder (PRecord _ _ _) = False
@@ -137,7 +137,7 @@ specializeRow ln ar cname (p :: ps) =
         []
     PStr _ _ => []
     PRecord _ _ _ => []
-    PCtorFields _ _ _ _ => []
+    PCtorFields@{ .. } => []
 
 hasNilRow : List (List Pat) -> Bool
 hasNilRow [] = False
@@ -410,7 +410,7 @@ clauseCover ln table fuel rows qs =
                 (append subs qsRest)
             -- record 模式：字段匹配的覆盖性判据不在这一层，按未知处理（不报错）。
             PRecord _ _ _ => CoverUnknown
-            PCtorFields _ _ _ _ => CoverUnknown
+            PCtorFields@{ .. } => CoverUnknown
             -- 查询头是字面量：Nat 列按 `Zero` / `Succ` 视图继续下降；Int/String 列
             -- 只有通配行能覆盖这个具体值（同值字面量的重复子句由语法层挡掉）。
             PInt n sp =>
@@ -499,14 +499,14 @@ clauseCoverWith ln (Just (ctors, reachable)) table fuel rows qs =
             PInt _ _ => clauseCover ln table fuel rows qs
             PStr _ _ => clauseCover ln table fuel rows qs
             PRecord _ _ _ => clauseCover ln table fuel rows qs
-            PCtorFields _ _ _ _ => clauseCover ln table fuel rows qs
+            PCtorFields@{ .. } => clauseCover ln table fuel rows qs
 
 -- 模式节点数（每个 `Pat` 节点计 1；构造子子模式 / record 字段递归）。
 patNodes : Pat -> Int
 patNodes (PCon _ ps _) = 1 + patNodesList ps
 patNodes (PAs _ inner _) = 1 + patNodes inner
 patNodes (PRecord _ fs _) = 1 + patNodesFields fs
-patNodes (PCtorFields _ fs _ _) = 1 + patNodesFields fs
+patNodes (PCtorFields@{ fields = fs, .. }) = 1 + patNodesFields fs
 patNodes _ = 1
 
 patNodesList : List Pat -> Int
@@ -578,7 +578,7 @@ witnessNamesCtor [] = False
 witnessNamesCtor (p :: _) =
   case patHead p of
     PCon _ _ _ => True
-    PCtorFields _ _ _ _ => True
+    PCtorFields@{ .. } => True
     _ => False
 
 -- 模式渲染：见证里的变量/通配统一显示为 `_`，构造子应用带括号。
@@ -602,7 +602,7 @@ renderPatIn fuel paren p =
       PInt n _ => strFromInt n
       PStr s _ => "\"${s}\""
       PRecord rn _fields _ => "{ ${rn} }"
-      PCtorFields c _ _ _ => c
+      PCtorFields@{ name = c, .. } => c
       PAs _ inner _ => renderPatIn (fuel - 1) paren inner
 
 export renderWitness : List Pat -> String

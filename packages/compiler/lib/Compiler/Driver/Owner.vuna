@@ -51,29 +51,29 @@ export splitDeclNames : List Decl -> List String
 splitDeclNames [] = []
 splitDeclNames (d :: rest) =
   case d of
-    DSig name _ctx _ty _sp => name :: splitDeclNames rest
-    DFun name _pats _body _sp => name :: splitDeclNames rest
-    DFamily name _params _kind _form _derivings _viaField _lin _ _sp => name :: splitDeclNames rest
-    DClass name _params _supers _methods _sp => name :: splitDeclNames rest
+    DSig@{ name, .. } => name :: splitDeclNames rest
+    DFun@{ name, .. } => name :: splitDeclNames rest
+    DFamily@{ name, .. } => name :: splitDeclNames rest
+    DClass@{ name, .. } => name :: splitDeclNames rest
     -- axiom 不是归属表里的声明名（类型层条目），实例名由 `splitDataNames` 单独收。
-    DAxiom _ _ _ _ => splitDeclNames rest
-    DInstance _ _ _ _ => splitDeclNames rest
+    DAxiom@{ .. } => splitDeclNames rest
+    DInstance@{ .. } => splitDeclNames rest
     -- `effect` 身份（类型 / 派生族名）与 sender 都归属本模块。
-    DEffect ename _params _cls ops _sp =>
+    DEffect@{ name = ename, ops, .. } =>
       append (ename :: map (\op => ownerMangle (prefixOfName ename) (effOpName op)) ops) (splitDeclNames rest)
 
 splitDataNames : List Decl -> List String
 splitDataNames [] = []
 splitDataNames (d :: rest) =
   case d of
-    DFamily name _params _kind _form _derivings _viaField _lin _ _sp => name :: splitDataNames rest
-    DEffect ename _params _cls _ops _sp => ename :: splitDataNames rest
+    DFamily@{ name, .. } => name :: splitDataNames rest
+    DEffect@{ name = ename, .. } => ename :: splitDataNames rest
     -- 其余声明都不是 data 族。
-    DAxiom _ _ _ _ => splitDataNames rest
-    DSig _ _ _ _ => splitDataNames rest
-    DFun _ _ _ _ => splitDataNames rest
-    DClass _ _ _ _ _ => splitDataNames rest
-    DInstance _ _ _ _ => splitDataNames rest
+    DAxiom@{ .. } => splitDataNames rest
+    DSig@{ .. } => splitDataNames rest
+    DFun@{ .. } => splitDataNames rest
+    DClass@{ .. } => splitDataNames rest
+    DInstance@{ .. } => splitDataNames rest
 
 headClassName : Expr -> Maybe String
 headClassName (EApp fn args _) =
@@ -86,11 +86,11 @@ headClassName _ = Nothing
 -- 实例符号与派生实例符号用 Elab 的同一实现（`Elab.instanceSymbol` / `Elab.instHead`），
 -- 不再复制命名逻辑：Elab 生成的 `DtDef` 名字与本表逐字一致。
 splitInstanceOwnerOf : String -> Decl -> List (String, String)
-splitInstanceOwnerOf owner (DInstance ctxE headExpr methods sp) =
+splitInstanceOwnerOf owner (DInstance@{ ctx = ctxE, head = headExpr, methods = methods, .. }) =
   case headClassName headExpr of
     Just c => [(instanceSymbol c (headExpr), owner)]
     Nothing => []
-splitInstanceOwnerOf owner (DFamily dname params _kind _form derivings _viaField _lin _ _sp) =
+splitInstanceOwnerOf owner (DFamily@{ name = dname, params = params, derivings = derivings, .. }) =
   splitDerivedOwners owner dname (recordParamNames params) derivings
 splitInstanceOwnerOf owner _ = []
 
@@ -103,12 +103,12 @@ splitDerivedOwners owner dname params (t :: rest) =
 -- class 的运行时产物不在顶层声明名里：方法投影定义与字典类型都由 Elab 生成，
 -- 因此按 `DClass` 结构显式补上（入口 class 没有模块前缀，这一步是唯一归属来源）。
 splitClassDefOwnerOf : String -> Decl -> List (String, String)
-splitClassDefOwnerOf owner (DClass tname params supers methods sp) =
+splitClassDefOwnerOf owner (DClass@{ name = tname, params = params, supers = supers, methods = methods, .. }) =
   map (\m => (classMethodName m, owner)) methods
 splitClassDefOwnerOf owner _ = []
 
 splitClassDataOwnerOf : String -> Decl -> List (String, String)
-splitClassDataOwnerOf owner (DClass tname params supers methods sp) = [("Dict_${tname}", owner)]
+splitClassDataOwnerOf owner (DClass@{ name = tname, .. }) = [("Dict_${tname}", owner)]
 splitClassDataOwnerOf owner _ = []
 
 splitInstanceOwnersGo : String -> List Decl -> List (String, String)
@@ -168,7 +168,7 @@ export terminationContext : List Decl -> List Decl
 terminationContext [] = []
 terminationContext (d :: rest) =
   case d of
-    DFun n pats body _sp =>
+    DFun@{ name = n, pats = pats, body = body, .. } =>
       case projectionOfDef (n, [(map (\x => x) pats, body)]) of
         Just _ => d :: terminationContext rest
         Nothing => terminationContext rest

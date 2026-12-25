@@ -57,9 +57,9 @@ knownTypeHead ln datas g =
 -- 运行时字段类型是否可由现有字段渲染规则忠实命名（不做定义性展开）。
 -- | 运行时字段类型能否由现有渲染规则忠实命名；函数与未知名保守拒绝。
 export termRepresentable : LangNames -> List DtData -> Term -> Bool
-termRepresentable ln datas (TPi name implicit rig _row dom cod) =
+termRepresentable ln datas (TPi@{ name, implicit, rig, dom, cod, .. }) =
   termRepresentable ln datas dom && termRepresentable ln datas cod
-termRepresentable ln datas (TApp f a rig _sp) = termAppHeadRepresentable ln datas f
+termRepresentable ln datas (TApp@{ fn = f, arg = a, rig, .. }) = termAppHeadRepresentable ln datas f
 termRepresentable ln datas (TGlobal g) = knownTypeHead ln datas g
 termRepresentable ln datas (TVar name i _) = True
 termRepresentable ln datas t = False
@@ -67,7 +67,7 @@ termRepresentable ln datas t = False
 -- | 应用脊的头部是否为可命名类型（沿 App 递归剥到全局头）。
 termAppHeadRepresentable : LangNames -> List DtData -> Term -> Bool
 termAppHeadRepresentable ln datas (TGlobal g) = knownTypeHead ln datas g
-termAppHeadRepresentable ln datas (TApp f a rig _sp) = termAppHeadRepresentable ln datas f
+termAppHeadRepresentable ln datas (TApp@{ fn = f, arg = a, rig, .. }) = termAppHeadRepresentable ln datas f
 termAppHeadRepresentable ln datas t = False
 
 -- 构造子第 i 个 telescope binder 的域（0 基，按完整 telescope 计）。
@@ -82,7 +82,7 @@ ctorFieldDomainTermGo fuel i t =
     Nothing
   else
     case t of
-      TPi _name _implicit _rig _row dom cod => if i <= 0 then Just dom else ctorFieldDomainTermGo (fuel - 1) (i - 1) cod
+      TPi@{ dom, cod, .. } => if i <= 0 then Just dom else ctorFieldDomainTermGo (fuel - 1) (i - 1) cod
       _ => Nothing
 
 -- 函数 / Pi 字段保持装箱（保守判定：闭包不参与去装箱）。
@@ -97,7 +97,7 @@ termIsFunctionFuel ln fuel datas seen t =
     True
   else
     case t of
-      TPi _ _ _ _ _ _ => True
+      TPi@{ .. } => True
       _ =>
         let
           p = flattenTermApp t

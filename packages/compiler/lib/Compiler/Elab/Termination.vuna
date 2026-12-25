@@ -64,16 +64,16 @@ exprRefsOnto fuel bound e tail =
       EStr _s _sp => tail
       ELam ns b _sp => exprRefsOnto (fuel - 1) (append (map firstOf ns) bound) b tail
       EApp fn args _sp => exprRefsOnto (fuel - 1) bound fn (exprRefsListOnto (fuel - 1) bound args tail)
-      EArrow n _implicit _ row dom cod _sp =>
+      EArrow@{ name = n, implicit = _implicit, row, dom, cod, ref = _sp, .. } =>
         exprRefsOnto (fuel - 1) bound dom
           (exprRefsOnto (fuel - 1) (n :: bound) cod
             (case row of
                Nothing => tail
                Just r => exprRefsOnto (fuel - 1) (n :: bound) r tail))
       ECtorFieldGroup fields cod _sp => fieldsRefsOnto (fuel - 1) bound fields (exprRefsOnto (fuel - 1) (append (map firstOf fields) bound) cod tail)
-      ELet binds b _rec_ _sp => exprRefsBindsOnto (fuel - 1) bound binds (exprRefsOnto (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b tail)
+      ELet@{ binds, body = b, rec = _rec_, ref = _sp } => exprRefsBindsOnto (fuel - 1) bound binds (exprRefsOnto (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b tail)
       ECase scrut alts _sp => exprRefsOnto (fuel - 1) bound scrut (altsRefsOnto (fuel - 1) bound alts tail)
-      EIf c t el _sp => exprRefsOnto (fuel - 1) bound c $ exprRefsOnto (fuel - 1) bound t $ exprRefsOnto (fuel - 1) bound el tail
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } => exprRefsOnto (fuel - 1) bound c $ exprRefsOnto (fuel - 1) bound t $ exprRefsOnto (fuel - 1) bound el tail
       EField base _f _sp => exprRefsOnto (fuel - 1) bound base tail
       ERecord _rn fields _sp => fieldsRefsOnto (fuel - 1) bound fields tail
       ECtorFields _cn fields _sp => fieldsRefsOnto (fuel - 1) bound fields tail
@@ -466,13 +466,13 @@ export dfunNames : List Decl -> List String
 dfunNames [] = []
 dfunNames (d :: rest) =
   case d of
-    DFun name _pats _body _sp => name :: dfunNames rest
-    DInstance _ctx _head methods _sp => append (dfunNames methods) (dfunNames rest)
-    DFamily _ _ _ _ _ _ _ _ _ => dfunNames rest
-    DAxiom _ _ _ _ => dfunNames rest
-    DSig _ _ _ _ => dfunNames rest
-    DClass _ _ _ _ _ => dfunNames rest
-    DEffect _ _ _ _ _ => dfunNames rest
+    DFun@{ name, pats = _pats, body = _body, ref = _sp } => name :: dfunNames rest
+    DInstance@{ ctx = _ctx, head = _head, methods, ref = _sp } => append (dfunNames methods) (dfunNames rest)
+    DFamily@{ .. } => dfunNames rest
+    DAxiom@{ .. } => dfunNames rest
+    DSig@{ .. } => dfunNames rest
+    DClass@{ .. } => dfunNames rest
+    DEffect@{ .. } => dfunNames rest
 
 
 -- | 精化后路径：`ownDecls` 由 `Termination.ElabInput` 从 `DtProgram` 构造（调用名已规范、

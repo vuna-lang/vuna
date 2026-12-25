@@ -391,7 +391,7 @@ scalarUseGo fuel st id e =
       IrVar _ => False
       IrRtApp sym args => (isScalarRtSym sym && anyDirectOperand st id args) || anyScalarChild (fuel - 1) st id (irChildren e)
       IrIf c t el => scrutineeEvidence (fuel - 1) st id c || scalarUseGo (fuel - 1) st id t || scalarUseGo (fuel - 1) st id el
-      IrNatCase sc _ z su ca => scrutineeEvidence (fuel - 1) st id sc || altMScalar (fuel - 1) st id z || altMScalar (fuel - 1) st id su || altMScalar (fuel - 1) st id ca
+      IrNatCase@{ scrut = sc, zero = z, succ = su, catch = ca, .. } => scrutineeEvidence (fuel - 1) st id sc || altMScalar (fuel - 1) st id z || altMScalar (fuel - 1) st id su || altMScalar (fuel - 1) st id ca
       IrCast from to inner => if isScalarCls (clsOfTy st from) && isScalarCls (clsOfTy st to) then directScalarMention st id inner || scalarUseGo (fuel - 1) st id inner else scalarUseGo (fuel - 1) st id inner
       -- vuna-check: disable-next-line UN_CatchAllHidesCtor
       _ => anyScalarChild (fuel - 1) st id (irChildren e)
@@ -598,7 +598,7 @@ hasCaseGo fuel ir =
     False
   else
     case ir of
-      IrCase _ _ _ _ => True
+      IrCase@{ .. } => True
       _ => hasCaseList (fuel - 1) (irChildren ir)
 
 -- | 同 `hasCaseGo` 的列表遍历。
@@ -1278,9 +1278,9 @@ knownCalleeFuel fuel defs known ir =
       IrApp _ _ _ =>
         case flattenApp ir of
           (head, args) => partialCallee (knownCalleeFuel (fuel - 1) defs known head) (length args)
-      IrCtor _ _ _ _ => Nothing
-      IrProj _ _ _ _ => Nothing
-      IrRecUpd _ _ _ _ => Nothing
+      IrCtor@{ .. } => Nothing
+      IrProj@{ .. } => Nothing
+      IrRecUpd@{ .. } => Nothing
       IrRtApp _ _ => Nothing
       IrInt _ => Nothing
       IrStr _ => Nothing
@@ -1288,8 +1288,8 @@ knownCalleeFuel fuel defs known ir =
       IrFloatLit _ => Nothing
       IrLet _ _ _ => Nothing
       IrIf _ _ _ => Nothing
-      IrCase _ _ _ _ => Nothing
-      IrNatCase _ _ _ _ _ => Nothing
+      IrCase@{ .. } => Nothing
+      IrNatCase@{ .. } => Nothing
       IrConcatMany _ => Nothing
 
 lookupKnown : Int -> List (Int, KnownCallee) -> Maybe KnownCallee
@@ -1332,9 +1332,9 @@ globalCallee fuel defs name =
                   case flattenApp (stripTail b) of
                     (h, args) => partialCallee (knownCalleeFuel (fuel - 1) defs [] h) (length args)
                 IrVar _ => Nothing
-                IrCtor _ _ _ _ => Nothing
-                IrProj _ _ _ _ => Nothing
-                IrRecUpd _ _ _ _ => Nothing
+                IrCtor@{ .. } => Nothing
+                IrProj@{ .. } => Nothing
+                IrRecUpd@{ .. } => Nothing
                 IrRtApp _ _ => Nothing
                 IrCast _ _ _ => Nothing
                 IrInt _ => Nothing
@@ -1344,8 +1344,8 @@ globalCallee fuel defs name =
                 IrLet _ _ _ => Nothing
                 IrTail _ => Nothing
                 IrIf _ _ _ => Nothing
-                IrCase _ _ _ _ => Nothing
-                IrNatCase _ _ _ _ _ => Nothing
+                IrCase@{ .. } => Nothing
+                IrNatCase@{ .. } => Nothing
                 IrConcatMany _ => Nothing
 
 -- | 已知闭包被部分应用后的剩余 arity（与 `rt_apply` 的 shim 同口径）；不是部分应用时未知。
@@ -1667,9 +1667,9 @@ floatTree st (x :: rest) ir =
     IrApp _ f a => floatTreeApp st (x :: rest) f a
     IrIf c t e => floatTreeCond st (x :: rest) c t e
     IrGlobal _ => Nothing
-    IrCtor _ _ _ _ => Nothing
-    IrProj _ _ _ _ => Nothing
-    IrRecUpd _ _ _ _ => Nothing
+    IrCtor@{ .. } => Nothing
+    IrProj@{ .. } => Nothing
+    IrRecUpd@{ .. } => Nothing
     IrRt _ => Nothing
     IrInt _ => Nothing
     IrStr _ => Nothing
@@ -1677,8 +1677,8 @@ floatTree st (x :: rest) ir =
     IrLet _ _ _ => Nothing
     IrLam _ _ _ => Nothing
     IrTail _ => Nothing
-    IrCase _ _ _ _ => Nothing
-    IrNatCase _ _ _ _ _ => Nothing
+    IrCase@{ .. } => Nothing
+    IrNatCase@{ .. } => Nothing
     IrConcatMany _ => Nothing
 
 floatTreeBin : FGen -> List Int -> String -> List Ir -> Maybe (Int, List Instr, List Int)
@@ -2960,9 +2960,9 @@ heapGroupNonTailGo fuel names members inTail ir =
         heapGroupNonTailGo (fuel - 1) names members False scrut || heapGroupNonTailGo (fuel - 1) names members inTail body
       IrIf c t e =>
         heapGroupNonTailGo (fuel - 1) names members False c || heapGroupNonTailGo (fuel - 1) names members inTail t || heapGroupNonTailGo (fuel - 1) names members inTail e
-      IrCase _ _ scrut alts =>
+      IrCase@{ scrut, alts, .. } =>
         heapGroupNonTailGo (fuel - 1) names members False scrut || heapGroupNonTailAlts (fuel - 1) names members inTail alts
-      IrNatCase scrut _ z s c =>
+      IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. } =>
         heapGroupNonTailGo (fuel - 1) names members False scrut || heapGroupNonTailAltM (fuel - 1) names members inTail z || heapGroupNonTailAltM (fuel - 1) names members inTail s || heapGroupNonTailAltM (fuel - 1) names members inTail c
       IrCast _ _ inner => heapGroupNonTailGo (fuel - 1) names members inTail inner
       IrApp _ _ _ =>
@@ -2993,9 +2993,9 @@ heapGroupNonTailGo fuel names members inTail ir =
       IrBool _ => False
       IrFloatLit _ => False
       IrRt _ => False
-      IrCtor _ _ _ args => heapGroupNonTailAny (fuel - 1) names members args
-      IrProj base _ _ _ => heapGroupNonTailGo (fuel - 1) names members False base
-      IrRecUpd base _ fields _ => heapGroupNonTailGo (fuel - 1) names members False base || heapGroupNonTailAny (fuel - 1) names members (map secondOf fields)
+      IrCtor@{ args, .. } => heapGroupNonTailAny (fuel - 1) names members args
+      IrProj@{ base, .. } => heapGroupNonTailGo (fuel - 1) names members False base
+      IrRecUpd@{ base, fields, .. } => heapGroupNonTailGo (fuel - 1) names members False base || heapGroupNonTailAny (fuel - 1) names members (map secondOf fields)
       IrRtApp _ args => heapGroupNonTailAny (fuel - 1) names members args
       IrConcatMany parts => heapGroupNonTailAny (fuel - 1) names members parts
 
@@ -3372,7 +3372,7 @@ genTmcCtor fuel st ctx family ctor args =
     internal "native codegen fuel exhausted"
   else
     case reverse args of
-      [] => genExprCore (fuel - 1) st False (IrCtor family ctor Nothing args)
+      [] => genExprCore (fuel - 1) st False (IrCtor@{ family, ctor, tys = Nothing, args })
       last :: revPrefix =>
         let
           prefix = reverse revPrefix
@@ -3398,7 +3398,7 @@ genTmcCtor fuel st ctx family ctor args =
                                    \q =>
                                      NOk (cat [pInstrs, allocIns, setObjImm obj 0 tag, storeSlotFields obj 1 pSlots, setObjImm obj (8 * n) 0, firstOf link, firstOf q], secondOf q)
                                  )
-                   Just (IrRecordDecl _ n _ _) =>
+                   Just (IrRecordDecl@{ arity = n, .. }) =>
                      if listLengthI args /= n then
                        internal "record `${family}` constructed with the wrong number of fields"
                      else
@@ -3441,9 +3441,9 @@ genTmcResult fuel st ctx ir =
           _ => internal "malformed @ir@at annotation"
       IrIf _ _ _ => genExprCore (fuel - 1) st True ir
       IrLet _ _ _ => genExprCore (fuel - 1) st True ir
-      IrCase _ _ _ _ => genExprCore (fuel - 1) st True ir
-      IrNatCase _ _ _ _ _ => genExprCore (fuel - 1) st True ir
-      IrCtor family ctor _ args => genTmcCtor (fuel - 1) st ctx family ctor args
+      IrCase@{ .. } => genExprCore (fuel - 1) st True ir
+      IrNatCase@{ .. } => genExprCore (fuel - 1) st True ir
+      IrCtor@{ family, ctor, args, .. } => genTmcCtor (fuel - 1) st ctx family ctor args
       IrApp _ _ _ =>
         let
           p = flattenApp ir
@@ -3567,15 +3567,15 @@ genExprCore fuel st isTail ir =
                                   )
                             )
                       )
-      IrCtor family ctor _ args => genCtor (fuel - 1) st family ctor args
-      IrProj base family field _ => genProj (fuel - 1) st base family field
-      IrRecUpd base family fields _ => genRecUpd (fuel - 1) st base family fields
-      IrCase caseTy _ scrut alts => genCase (fuel - 1) st isTail caseTy scrut alts
+      IrCtor@{ family, ctor, args, .. } => genCtor (fuel - 1) st family ctor args
+      IrProj@{ base, family, field, .. } => genProj (fuel - 1) st base family field
+      IrRecUpd@{ base, family, fields, .. } => genRecUpd (fuel - 1) st base family fields
+      IrCase@{ scrutTy = caseTy, scrut, alts, .. } => genCase (fuel - 1) st isTail caseTy scrut alts
       IrApp _ _ _ => genApp (fuel - 1) st isTail ir
       IrRtApp (RtC RtIrAt) args => genLocated (fuel - 1) st args
       IrRtApp sym args => genRtApp (fuel - 1) st isTail sym args
       IrConcatMany parts => genConcatMany (fuel - 1) st parts
-      IrNatCase scrut _fresh zero succ catch => genNatCase (fuel - 1) st isTail scrut zero succ catch
+      IrNatCase@{ scrut, zero, succ, catch, .. } => genNatCase (fuel - 1) st isTail scrut zero succ catch
       IrLam bs _ body => genLamValue (fuel - 1) st bs body
       IrRt sym =>
         let
@@ -3706,15 +3706,15 @@ genApp fuel st isTail ir =
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrCtor _ _ _ _ =>
+          IrCtor@{ .. } =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrProj _ _ _ _ =>
+          IrProj@{ .. } =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrRecUpd _ _ _ _ =>
+          IrRecUpd@{ .. } =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
@@ -3758,11 +3758,11 @@ genApp fuel st isTail ir =
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrCase _ _ _ _ =>
+          IrCase@{ .. } =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
-          IrNatCase _ _ _ _ _ =>
+          IrNatCase@{ .. } =>
             case knownCalleeOf st.fgDefTbl st.fgKnown head of
               Just kc => if nArgs == calleeArity kc then genKnownApply (fuel - 1) st isTail head args kc else genApplyHead (fuel - 1) st isTail head args
               Nothing => genApplyHead (fuel - 1) st isTail head args
@@ -3928,17 +3928,17 @@ maxInt2 : Int -> Int -> Int
 maxInt2 a b = if a >= b then a else b
 
 binderRefsChildren : Ir -> List Int
-binderRefsChildren (IrCtor _ _ _ args) = binderRefsList args
-binderRefsChildren (IrProj base _ _ _) = binderRefsOf base
-binderRefsChildren (IrRecUpd base _ fields _) = append (binderRefsOf base) (binderRefsFields fields)
+binderRefsChildren (IrCtor@{ args, .. }) = binderRefsList args
+binderRefsChildren (IrProj@{ base, .. }) = binderRefsOf base
+binderRefsChildren (IrRecUpd@{ base, fields, .. }) = append (binderRefsOf base) (binderRefsFields fields)
 binderRefsChildren (IrRtApp _ args) = binderRefsList args
 binderRefsChildren (IrCast _ _ inner) = binderRefsOf inner
 binderRefsChildren (IrLet _ scrut body) = append (binderRefsOf scrut) (binderRefsOf body)
 binderRefsChildren (IrLam _ _ body) = binderRefsOf body
 binderRefsChildren (IrApp _ f a) = append (binderRefsOf f) (binderRefsOf a)
 binderRefsChildren (IrIf c t e) = append (binderRefsOf c) $ append (binderRefsOf t) $ binderRefsOf e
-binderRefsChildren (IrCase _ _ scrut alts) = append (binderRefsOf scrut) (binderRefsAlts alts)
-binderRefsChildren (IrNatCase scrut _ zero succ catch) =
+binderRefsChildren (IrCase@{ scrut, alts, .. }) = append (binderRefsOf scrut) (binderRefsAlts alts)
+binderRefsChildren (IrNatCase@{ scrut, zero, succ, catch, .. }) =
   append
     (binderRefsOf scrut)
     (append (binderRefsAlt zero) $ append (binderRefsAlt succ) $ binderRefsAlt catch)
@@ -4231,7 +4231,7 @@ genCtor fuel st family ctor args =
           NOk ([(IOp (ILea Rax zeroCtorLabel))], st)
         else
           genCtorGo fuel st ctors ctor args
-      Just (IrRecordDecl _ _ flds _) => genRecord fuel st family flds args
+      Just (IrRecordDecl@{ fields = flds, .. }) => genRecord fuel st family flds args
       _ => internal "constructor `${ctor}` has no runtime family: ${family}"
 
 genCtorGo : Int -> FGen -> List (String, List IrTy) -> String -> List Ir -> NRes (List Instr, FGen)
@@ -4283,7 +4283,7 @@ genProj fuel st base family field =
   else
     case Layout.irDeclOf family st.fgFams of
       Nothing => internal "unknown record family in native codegen: ${family}"
-      Just (IrRecordDecl _ _ flds _) =>
+      Just (IrRecordDecl@{ fields = flds, .. }) =>
         case Layout.irRecordPosOf flds field of
           Nothing => internal "unknown record field in native codegen: `${family}.${field}`"
           Just idx => nbind (genExpr (fuel - 1) st base) (\p => genProjFinish p idx)
@@ -4305,7 +4305,7 @@ genRecUpd fuel st base family fields =
   else
     case Layout.irDeclOf family st.fgFams of
       Nothing => internal "unknown record family in native codegen: ${family}"
-      Just (IrRecordDecl _ _ flds _) => nbind (genExpr (fuel - 1) st base) (\p => genRecUpdStart fuel (firstOf p) (secondOf p) flds fields)
+      Just (IrRecordDecl@{ fields = flds, .. }) => nbind (genExpr (fuel - 1) st base) (\p => genRecUpdStart fuel (firstOf p) (secondOf p) flds fields)
       _ => internal "family `${family}` is not a record"
 
 genRecUpdStart : Int -> List Instr -> FGen -> List (Int, String) -> List (String, Ir) -> NRes (List Instr, FGen)
@@ -4375,7 +4375,7 @@ genCaseAlts fuel st isTail caseTy sc alts =
         case Layout.irDeclOf family st.fgFams of
           Nothing => internal "unknown data family in native codegen: ${family}"
           Just (IrVariantDecl _ _ ctors) => genVariantAlts fuel st isTail sc ctors alts
-          Just (IrRecordDecl _ _ _ _) => genRecordAlts fuel st isTail sc alts
+          Just (IrRecordDecl@{ .. }) => genRecordAlts fuel st isTail sc alts
           _ => internal "case on an unboxed family is not supported yet"
 
 caseFamilyOf : Maybe IrTy -> List IrAlt -> Maybe String
@@ -4791,8 +4791,8 @@ resolveAliasDefs defs =
 
 -- | 单个定义：前缀里的 defs 表决定别名解析结果。
 resolveDefAliases : HashMap String IrDef -> IrDef -> IrDef
-resolveDefAliases defs (IrDef nm ar deps ty body recOk guard span) =
-  IrDef nm ar deps ty (IrDefBody body.defParams body.defResultTy (resolveAliasIn (64 + 4 * irSize body.defExpr) defs body.defExpr)) recOk guard span
+resolveDefAliases defs (IrDef@{ name = nm, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
+  IrDef@{ name = nm, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (resolveAliasIn (64 + 4 * irSize body.defExpr) defs body.defExpr), recOk, initGuard = guard, span }
 
 resolveAliasIn : Int -> HashMap String IrDef -> Ir -> Ir
 resolveAliasIn fuel defs ir = if fuel <= 0 then ir else resolveAliasStep (fuel - 1) defs ir
@@ -4813,15 +4813,16 @@ resolveAliasStep fuel defs (ir@(IrApp _ _ _)) =
             Synthetic.applyAllIr head args
         _ => Synthetic.applyAllIr head args
     _ => Synthetic.applyAllIr head args
-resolveAliasStep fuel defs (IrCtor f c ty args) =
-  IrCtor f c ty (map (resolveAliasIn fuel defs) args)
-resolveAliasStep fuel defs (IrProj base f fld ty) = IrProj (resolveAliasIn fuel defs base) f fld ty
-resolveAliasStep fuel defs (IrRecUpd base f fields ty) =
-  IrRecUpd
-    (resolveAliasIn fuel defs base)
-    f
-    (map (\p => (firstOf p, resolveAliasIn fuel defs (secondOf p))) fields)
-    ty
+resolveAliasStep fuel defs (IrCtor@{ family = f, ctor = c, tys = ty, args }) =
+  IrCtor@{ family = f, ctor = c, tys = ty, args = map (resolveAliasIn fuel defs) args }
+resolveAliasStep fuel defs (IrProj@{ base, family = f, field = fld, resTy = ty }) = IrProj@{ base = resolveAliasIn fuel defs base, family = f, field = fld, resTy = ty }
+resolveAliasStep fuel defs (IrRecUpd@{ base, family = f, fields, resTy = ty }) =
+  IrRecUpd@{
+    base = resolveAliasIn fuel defs base,
+    family = f,
+    fields = map (\p => (firstOf p, resolveAliasIn fuel defs (secondOf p))) fields,
+    resTy = ty
+  }
 resolveAliasStep fuel defs (IrRtApp sym args) = IrRtApp sym (map (resolveAliasIn fuel defs) args)
 resolveAliasStep fuel defs (IrCast a b inner) = IrCast a b (resolveAliasIn fuel defs inner)
 resolveAliasStep fuel defs (IrLet bs s0 b) =
@@ -4830,15 +4831,16 @@ resolveAliasStep fuel defs (IrLam bs ty b) = IrLam bs ty (resolveAliasIn fuel de
 resolveAliasStep fuel defs (IrTail inner) = IrTail (resolveAliasIn fuel defs inner)
 resolveAliasStep fuel defs (IrIf c t e) =
   IrIf (resolveAliasIn fuel defs c) (resolveAliasIn fuel defs t) (resolveAliasIn fuel defs e)
-resolveAliasStep fuel defs (IrCase ty rty scrut alts) =
-  IrCase ty rty (resolveAliasIn fuel defs scrut) (map (resolveAlt fuel defs) alts)
-resolveAliasStep fuel defs (IrNatCase scrut fresh z s0 c) =
-  IrNatCase
-    (resolveAliasIn fuel defs scrut)
-    fresh
-    (resolveAltM fuel defs z)
-    (resolveAltM fuel defs s0)
-    (resolveAltM fuel defs c)
+resolveAliasStep fuel defs (IrCase@{ scrutTy = ty, resTy = rty, scrut, alts }) =
+  IrCase@{ scrutTy = ty, resTy = rty, scrut = resolveAliasIn fuel defs scrut, alts = map (resolveAlt fuel defs) alts }
+resolveAliasStep fuel defs (IrNatCase@{ scrut, fresh, zero = z, succ = s0, catch = c }) =
+  IrNatCase@{
+    scrut = resolveAliasIn fuel defs scrut,
+    fresh,
+    zero = resolveAltM fuel defs z,
+    succ = resolveAltM fuel defs s0,
+    catch = resolveAltM fuel defs c
+  }
 resolveAliasStep fuel defs (IrConcatMany parts) =
   IrConcatMany (map (resolveAliasIn fuel defs) parts)
 resolveAliasStep _ _ ir = ir
@@ -4946,7 +4948,7 @@ genLoopBody fuel st inner name loopLabel =
 -- | 生成一个定义体的普通/堆变体；返回函数与该定义之后**模块内** label/slot 计数（`.L` 是
 --   文件局部符号，计数按模块保存；重编号不会跨模块扩散）。
 genDefFuncVariant : List IrDef -> HashMap String IrDef -> HashMap String Int -> HashMap String Bool -> List (String, List (String, String)) -> List (String, List (String, String)) -> HashMap String Bool -> List IrTyDecl -> Int -> List (Int, Int, Int) -> Bool -> Maybe HeapGroupPlan -> Bool -> String -> IrDef -> NRes DefGen
-genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM forceNative nameSuffix (IrDef name arity _ _ bodyDef _ _ span) =
+genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts debug heapGroupM forceNative nameSuffix (IrDef@{ name, arity, body = bodyDef, span, .. }) =
   let
     body = bodyDef.defExpr
     defParams = bodyDef.defParams
@@ -5604,8 +5606,8 @@ rtMayAllocate sym =
 
 -- | 一个 IR 项是否会分配（`IrGlobal` 的传递性交给依赖闭包补，这里只看本项）。
 irMayAllocate : Ir -> Bool
-irMayAllocate (IrCtor _ _ _ _) = True
-irMayAllocate (IrRecUpd _ _ _ _) = True
+irMayAllocate (IrCtor@{ .. }) = True
+irMayAllocate (IrRecUpd@{ .. }) = True
 irMayAllocate (IrConcatMany _) = True
 irMayAllocate (IrLam _ _ _) = True
 irMayAllocate (IrRt sym) = rtMayAllocate sym
@@ -5613,10 +5615,10 @@ irMayAllocate (IrRtApp sym args) = rtMayAllocate sym || anyMayAllocate args
 irMayAllocate (IrApp _ head arg) = appMayAllocate head || irMayAllocate arg
 irMayAllocate (IrLet _ scrut body) = irMayAllocate scrut || irMayAllocate body
 irMayAllocate (IrIf c t e) = irMayAllocate c || irMayAllocate t || irMayAllocate e
-irMayAllocate (IrCase _ _ scrut alts) = irMayAllocate scrut || anyMayAllocateAlts alts
-irMayAllocate (IrNatCase scrut _ z s c) =
+irMayAllocate (IrCase@{ scrut, alts, .. }) = irMayAllocate scrut || anyMayAllocateAlts alts
+irMayAllocate (IrNatCase@{ scrut, zero = z, succ = s, catch = c, .. }) =
   irMayAllocate scrut || mayAllocateAltM z || mayAllocateAltM s || mayAllocateAltM c
-irMayAllocate (IrProj base _ _ _) = irMayAllocate base
+irMayAllocate (IrProj@{ base, .. }) = irMayAllocate base
 irMayAllocate (IrCast _ _ inner) = irMayAllocate inner
 irMayAllocate (IrTail inner) = irMayAllocate inner
 irMayAllocate _ = False
@@ -5713,60 +5715,63 @@ operandLabelRefs _ = []
 
 -- | 指令里的标签引用。`ILabel` 是定义不是引用；间接调用 / 跳转没有标签。
 instrLabelRefs : Instr -> List String
-instrLabelRefs ((IOp (IMov dst src))) = append (operandLabelRefs dst) (operandLabelRefs src)
-instrLabelRefs ((IOp (IMovByteOp op _))) = operandLabelRefs op
-instrLabelRefs ((IOp (IMovByteRegOp op _))) = operandLabelRefs op
-instrLabelRefs ((IOp (IMov32 _ op))) = operandLabelRefs op
-instrLabelRefs ((IOp (IMov32Mem op _))) = operandLabelRefs op
-instrLabelRefs ((IOp (ICmp32 op _))) = operandLabelRefs op
-instrLabelRefs ((IOp (IMovzx _ src))) = operandLabelRefs src
-instrLabelRefs (IOp IMovzxAl) = []
-instrLabelRefs ((IOp (ILea _ l))) = [l]
-instrLabelRefs ((IOp (ILeaMem _ _ _))) = []
-instrLabelRefs ((IOp (ILeaScale _ _ _ _))) = []
-instrLabelRefs ((IOp (ITrunc32 _))) = []
-instrLabelRefs ((IOp (IBin _ src))) = operandLabelRefs src
-instrLabelRefs ((IOp (IBinReg _ _ src))) = operandLabelRefs src
-instrLabelRefs ((IOp (ICmp a b))) = append (operandLabelRefs a) (operandLabelRefs b)
-instrLabelRefs ((IOp (ICmov _ _ src))) = operandLabelRefs src
-instrLabelRefs ((IOp (ITest _ _))) = []
-instrLabelRefs ((IOp (ISetcc _ _))) = []
-instrLabelRefs ((IOp (INeg _))) = []
-instrLabelRefs (IOp ICqo) = []
-instrLabelRefs ((IOp (IDiv _))) = []
-instrLabelRefs ((IOp (IDivUnsigned _))) = []
-instrLabelRefs ((IOp (IMulSigned _))) = []
-instrLabelRefs (IOp IRepMovsb) = []
-instrLabelRefs (IOp IRepeCmpsb) = []
-instrLabelRefs ((IOp (ILabel _))) = []
-instrLabelRefs ((IOp (IJmp l))) = [labelString l]
-instrLabelRefs ((IOp (IJmpReg _))) = []
-instrLabelRefs ((IOp (IJcc _ l))) = [labelString l]
+instrLabelRefs (IOp op) = opLabelRefs op
 instrLabelRefs (ICall l) = [l]
 instrLabelRefs (ICallReg _) = []
-instrLabelRefs ((IOp (IXmmLoad _ op))) = operandLabelRefs op
-instrLabelRefs ((IOp (IXmmBinMem _ _ op))) = operandLabelRefs op
-instrLabelRefs ((IOp (IXmmStore op _))) = operandLabelRefs op
-instrLabelRefs ((IOp (IXmmFromInt _ _))) = []
-instrLabelRefs ((IOp (IXmmToInt _ _))) = []
-instrLabelRefs ((IOp (IXmmBin _ _ _))) = []
-instrLabelRefs ((IOp (IXmmUnop _ _))) = []
-instrLabelRefs ((IOp (IXmmCmp _ _))) = []
-instrLabelRefs ((IOp (IXmmCmpMaskMem _ _ op))) = operandLabelRefs op
-instrLabelRefs ((IOp (IXmmCmpMask _ _ _))) = []
-instrLabelRefs ((IOp (IXmmMaskBin _ _ _))) = []
-instrLabelRefs ((IOp (IXmmMov _ _))) = []
-instrLabelRefs ((IOp (IXmmToReg _ _))) = []
-instrLabelRefs ((IOp (IXmmFromReg _ _))) = []
-instrLabelRefs (IOp IRet) = []
-instrLabelRefs (IOp ISyscall) = []
-instrLabelRefs ((IOp (IPush _))) = []
-instrLabelRefs ((IOp (IPop _))) = []
-instrLabelRefs ((IOp (IQuadLabel l))) = [labelString l]
-instrLabelRefs ((IOp (IJmpMem op))) = operandLabelRefs op
-instrLabelRefs ((IOp (IAlign _))) = []
-instrLabelRefs ((IOp (ILoc _ _ _))) = []
-instrLabelRefs (IOp INop) = []
+
+opLabelRefs : Op -> List String
+opLabelRefs (IMov dst src) = append (operandLabelRefs dst) (operandLabelRefs src)
+opLabelRefs (IMovByteOp op _) = operandLabelRefs op
+opLabelRefs (IMovByteRegOp op _) = operandLabelRefs op
+opLabelRefs (IMov32 _ op) = operandLabelRefs op
+opLabelRefs (IMov32Mem op _) = operandLabelRefs op
+opLabelRefs (ICmp32 op _) = operandLabelRefs op
+opLabelRefs (IMovzx _ src) = operandLabelRefs src
+opLabelRefs IMovzxAl = []
+opLabelRefs (ILea _ l) = [l]
+opLabelRefs (ILeaMem _ _ _) = []
+opLabelRefs (ILeaScale@{ .. }) = []
+opLabelRefs (ITrunc32 _) = []
+opLabelRefs (IBin _ src) = operandLabelRefs src
+opLabelRefs (IBinReg _ _ src) = operandLabelRefs src
+opLabelRefs (ICmp a b) = append (operandLabelRefs a) (operandLabelRefs b)
+opLabelRefs (ICmov _ _ src) = operandLabelRefs src
+opLabelRefs (ITest _ _) = []
+opLabelRefs (ISetcc _ _) = []
+opLabelRefs (INeg _) = []
+opLabelRefs ICqo = []
+opLabelRefs (IDiv _) = []
+opLabelRefs (IDivUnsigned _) = []
+opLabelRefs (IMulSigned _) = []
+opLabelRefs IRepMovsb = []
+opLabelRefs IRepeCmpsb = []
+opLabelRefs (ILabel _) = []
+opLabelRefs (IJmp l) = [labelString l]
+opLabelRefs (IJmpReg _) = []
+opLabelRefs (IJcc _ l) = [labelString l]
+opLabelRefs (IXmmLoad _ op) = operandLabelRefs op
+opLabelRefs (IXmmBinMem _ _ op) = operandLabelRefs op
+opLabelRefs (IXmmStore op _) = operandLabelRefs op
+opLabelRefs (IXmmFromInt _ _) = []
+opLabelRefs (IXmmToInt _ _) = []
+opLabelRefs (IXmmBin _ _ _) = []
+opLabelRefs (IXmmUnop _ _) = []
+opLabelRefs (IXmmCmp _ _) = []
+opLabelRefs (IXmmCmpMaskMem _ _ op) = operandLabelRefs op
+opLabelRefs (IXmmCmpMask _ _ _) = []
+opLabelRefs (IXmmMaskBin _ _ _) = []
+opLabelRefs (IXmmMov _ _) = []
+opLabelRefs (IXmmToReg _ _) = []
+opLabelRefs (IXmmFromReg _ _) = []
+opLabelRefs IRet = []
+opLabelRefs ISyscall = []
+opLabelRefs (IPush _) = []
+opLabelRefs (IPop _) = []
+opLabelRefs (IQuadLabel l) = [labelString l]
+opLabelRefs (IJmpMem op) = operandLabelRefs op
+opLabelRefs (IAlign _) = []
+opLabelRefs (ILoc _ _ _) = []
+opLabelRefs INop = []
 
 -- | 指令里的 `call` 边（尾调用是 `jmp`，不涨栈，不算）。
 instrCallRefs : Instr -> List String

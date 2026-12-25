@@ -109,16 +109,16 @@ lowerTermFuel fuel env st binders t =
                               )
                     )
           )
-      TLam name rig slot sp body => lowerLamFuel (fuel - 1) env st binders name rig slot sp body
-      TApp f a rig sp => lowerAppFuel (fuel - 1) env st binders f a rig sp
+      TLam@{ name, rig, slot, span = sp, body } => lowerLamFuel (fuel - 1) env st binders name rig slot sp body
+      TApp@{ fn = f, arg = a, rig, span = sp } => lowerAppFuel (fuel - 1) env st binders f a rig sp
       TCon c args => lowerConAppFuel (fuel - 1) env st binders c args
       TCase scrut alts => lowerCaseFuel (fuel - 1) env st binders scrut alts
       -- R4：record 族的更新/投影直接用 record 表示；非 record 仍按 case 形状展开。
-      TRecUpd base c tele idxs body =>
+      TRecUpd@{ base, ctor = c, tele, idxs, body } =>
         case HashMap.lookup c env.lwRecordFields of
           Just fields => lowerRecordUpdateFuel (fuel - 1) env st binders base c tele fields idxs body
           Nothing => icInternal "record update on non-record family ${c}"
-      TProj base c tele i fi =>
+      TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } =>
         case HashMap.lookup c env.lwRecordFields of
           Just fields =>
             Compiler.Common.Check.bind (recordFieldNameAt fi fields) (
@@ -135,7 +135,7 @@ lowerTermFuel fuel env st binders t =
                                       case recordDeclPosOf fi fields of
                                         Just pos => irTyAt (map (irTySubstVars args) fieldTys) pos
                                         Nothing => Nothing
-                                  in OkC (IrProj baseIr (recordRuntimeFamilyOf env c) label (justTy resTy), st2)
+                                  in OkC (IrProj@{ base = baseIr, family = recordRuntimeFamilyOf env c, field = label, resTy = justTy resTy }, st2)
                               )
                     )
               )
@@ -159,7 +159,7 @@ lowerTermFuel fuel env st binders t =
                           in OkC (casted, st2)
                   )
           )
-      TPi _name _implicit _rig _row _dom _cod => cgErr0 TypeUsedAtRuntime
+      TPi@{ name = _name, implicit = _implicit, rig = _rig, row = _row, dom = _dom, cod = _cod } => cgErr0 TypeUsedAtRuntime
       TType _l => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
 
@@ -238,7 +238,7 @@ lowerGlobalRef env name =
       -- 平坦表示下 `Vec` 就是元素数组，`Vec.get` 的语义与 `arrayGet` 完全一致；
       -- `Fin` 下标在类型层保证不越界，因此用不参与位置标注的 `RtPrimVecGet`，
       -- 省掉库函数调用与热循环里每次取值的 `try` 壳。
-      Just (family, keepFlags) => OkC (IrCtor family name Nothing [])
+      Just (family, keepFlags) => OkC (IrCtor@{ family, ctor = name, tys = Nothing, args = [] })
       Nothing =>
         case findIntrinsic name of
           Just i => lowerIntrinsicRef env i
@@ -330,7 +330,7 @@ chainLamRole params =
     [] => IrLamValue
 
 collectLamChainIn : Term -> LamChainIn
-collectLamChainIn (TLam name rig slot _ body) =
+collectLamChainIn (TLam@{ name, rig, slot, body, .. }) =
   let
     kind = lamOriginKind (lamOriginOf slot)
     p = collectLamChainInKind kind body
@@ -342,7 +342,7 @@ collectLamChainIn (TLam name rig slot _ body) =
 collectLamChainIn t = LamChainIn [] t Nothing
 
 collectLamChainInKind : LamOriginKind -> Term -> LamChainIn
-collectLamChainInKind kind (TLam name rig slot _ body) =
+collectLamChainInKind kind (TLam@{ name, rig, slot, body, .. }) =
   if lamKindEq kind (lamOriginKind (lamOriginOf slot)) then
     let
       p = collectLamChainInKind kind body
@@ -352,7 +352,7 @@ collectLamChainInKind kind (TLam name rig slot _ body) =
           Nothing => lamResultTyOf slot
     in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
   else
-    LamChainIn [] (TLam name rig slot spanEmpty body) Nothing
+    LamChainIn [] (TLam@{ name, rig, slot, span = spanEmpty, body }) Nothing
 collectLamChainInKind _ t = LamChainIn [] t Nothing
 
 lowerLamFuel : Int -> LwEnv -> LwSt -> List IrBinder -> String -> Rig -> LamSlot -> Span -> Term -> Check (Ir, LwSt)
@@ -360,7 +360,7 @@ lowerLamFuel fuel env st binders name rig slot sp body =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-    case collectLamChainIn (TLam name rig slot sp body) of
+    case collectLamChainIn (TLam@{ name, rig, slot, span = sp, body }) of
       LamChainIn params inner resultTy => lowerLamChainFuel fuel env st binders [] params inner resultTy
 
 -- λ 链的公共部分：binder 表 + 结果类型 + 体。`hints` 是外层签名给的 runtime 域类型
@@ -491,18 +491,19 @@ entryRunIrDef : LangNames -> IrDef
 entryRunIrDef ln =
   let
     unitTy = IrTyData (unitTypeName ln) []
-    unitVal = IrCtor (unitTypeName ln) (unitCtorName ln) Nothing []
+    unitVal = IrCtor@{ family = unitTypeName ln, ctor = unitCtorName ln, tys = Nothing, args = [] }
     argTy = IrTyArrow (irRowOpen "r") unitTy IrTyOpaque
     body = IrApp (Just (argTy, IrTyOpaque)) (IrVar entryRunArgBinder) unitVal
-  in IrDef
-    entryRunName
-    1
-    []
-    (Just (IrTyArrow emptyIrRow argTy IrTyOpaque))
-    (IrDefBody [entryRunArgBinder] (Just IrTyOpaque) body)
-    False
-    False
-    Nothing
+  in IrDef@{
+    name = entryRunName,
+    arity = 1,
+    deps = [],
+    ty = Just (IrTyArrow emptyIrRow argTy IrTyOpaque),
+    body = IrDefBody [entryRunArgBinder] (Just IrTyOpaque) body,
+    recOk = False,
+    initGuard = False,
+    span = Nothing
+  }
 
 -- | `@vuna@scope@mut e`：局部 mut 行收口，运行时只是同一动作 thunk。
 scopeMutArgOf : Term -> Maybe Term
@@ -538,15 +539,15 @@ lowerAppFuel fuel env st binders f a rig sp =
   else if rigIsErased rig then
     lowerTermFuel (fuel - 1) env st binders f
   else
-    case scopeMutArgOf (TApp f a rig sp) of
+    case scopeMutArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
       Just action => lowerTermFuel (fuel - 1) env st binders action
       Nothing =>
-        case mutPureArgOf (TApp f a rig sp) of
+        case mutPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
           Just action =>
             Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
                 \p =>
                   let
-                    unitIr = IrCtor (unitTypeName (lwLangOf env)) (unitCtorName (lwLangOf env)) Nothing []
+                    unitIr = IrCtor@{ family = unitTypeName (lwLangOf env), ctor = unitCtorName (lwLangOf env), tys = Nothing, args = [] }
                     actionIr = firstOf p
                   in OkC
                     (IrApp
@@ -563,7 +564,7 @@ lowerAppRegular fuel env st binders f a rig sp =
   if fuel <= 0 then
     icFuel "ir-lower"
   else
-        case flattenConcatChainIn (TApp f a rig sp) of
+        case flattenConcatChainIn (TApp@{ fn = f, arg = a, rig, span = sp }) of
           Just parts =>
             if listLength parts >= 3 then
               Compiler.Common.Check.bind (lowerTermsFuel (fuel - 1) env st binders parts) (
@@ -572,8 +573,8 @@ lowerAppRegular fuel env st binders f a rig sp =
                       (texts, st2) => OkC (IrConcatMany texts, st2)
                 )
             else
-              lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig sp) sp
-          Nothing => lowerPlainAppFuel (fuel - 1) env st binders (TApp f a rig sp) sp
+              lowerPlainAppFuel (fuel - 1) env st binders (TApp@{ fn = f, arg = a, rig, span = sp }) sp
+          Nothing => lowerPlainAppFuel (fuel - 1) env st binders (TApp@{ fn = f, arg = a, rig, span = sp }) sp
 
 lowerPlainAppFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Span -> Check (Ir, LwSt)
 lowerPlainAppFuel fuel env st binders t sp =
@@ -581,7 +582,7 @@ lowerPlainAppFuel fuel env st binders t sp =
     icFuel "ir-lower"
   else
     case t of
-      TApp f a rig _sp =>
+      TApp@{ fn = f, arg = a, rig, span = _sp } =>
         case flattenIntrinsicAppIn t of
           Just (sym, args) =>
             if inlineArityMatchesIn (irRtSymText sym) args then
@@ -647,7 +648,7 @@ appTyFrom env binders f irF =
 -- 构造子应用必须饱和成 `TCon`；残余 `TApp` 脊头是 `TCon` 说明精化期漏了 η 展开。
 appHeadIsCtor : Term -> Bool
 appHeadIsCtor (TCon _ _) = True
-appHeadIsCtor (TApp f _ _ _) = appHeadIsCtor f
+appHeadIsCtor (TApp@{ fn = f, .. }) = appHeadIsCtor f
 appHeadIsCtor _ = False
 
 lowerAppFallbackFuel : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Rig -> Span -> Check (Ir, LwSt)
@@ -735,7 +736,7 @@ lowerTermsFuel fuel env st binders (t :: rest) =
 
 -- `++` 应用树展平成叶子列表（右结合 / 左结合都吃）；非 `++` 根返回 Nothing。
 flattenConcatChainIn : Term -> Maybe (List Term)
-flattenConcatChainIn (TApp (TApp head l rl _sp) r rr _sp2) =
+flattenConcatChainIn (TApp@{ fn = TApp@{ fn = head, arg = l, rig = rl, span = _sp }, arg = r, rig = rr, span = _sp2 }) =
   if rigIsErased rl || rigIsErased rr then
     Nothing
   else
@@ -748,9 +749,9 @@ concatLeavesIn : Term -> List Term
 concatLeavesIn t = concatLeavesGo t []
 
 concatLeavesGo : Term -> List Term -> List Term
-concatLeavesGo (TApp (TApp head l rl _sp) r rr _sp2) acc =
+concatLeavesGo (TApp@{ fn = TApp@{ fn = head, arg = l, rig = rl, span = _sp }, arg = r, rig = rr, span = _sp2 }) acc =
   let
-    whole = TApp (TApp head l rl spanEmpty) r rr spanEmpty
+    whole = TApp@{ fn = TApp@{ fn = head, arg = l, rig = rl, span = spanEmpty }, arg = r, rig = rr, span = spanEmpty }
   in if rigIsErased rl || rigIsErased rr then
     whole :: acc
   else
@@ -957,13 +958,13 @@ lowerConAppFinish env st binders family c args runtimeArgs irs =
                       case irs2 of
                         [x, xs] => OkC (vecOp3 (RtC RtArrayInsertAt) xs (IrInt 0) x, st)
                         _ => icInternal "Vec cons must have exactly two runtime arguments"
-                    _ => OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
+                    _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
                 else if HashMap.member family env.lwUnboxed then
                   case irs2 of
                     [only] => OkC (only, st)
-                    _ => OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
+                    _ => OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
                 else
-                  OkC (IrCtor runtimeFamily ctorName ctorTys irs2, st)
+                  OkC (IrCtor@{ family = runtimeFamily, ctor = ctorName, tys = ctorTys, args = irs2 }, st)
             )
       )
 
@@ -1360,7 +1361,7 @@ lowerNatCaseFuel fuel env st outer scrut alts =
                                   Compiler.Common.Check.bind (lowerNatAltFuel (fuel - 1) env st4 outer catchAlt) (
                                       \pc =>
                                         case pc of
-                                          (catchIr, st5) => OkC (IrNatCase scrutIr fresh zeroIr succIr catchIr, st5)
+                                          (catchIr, st5) => OkC (IrNatCase@{ scrut = scrutIr, fresh, zero = zeroIr, succ = succIr, catch = catchIr }, st5)
                                     )
                           )
                 )
@@ -1398,7 +1399,7 @@ lowerCaseFuel fuel env st outer scrut alts =
                     Compiler.Common.Check.bind (lowerArmsFuel (fuel - 1) env scrutTy st1 outer alts) (
                         \q =>
                           case q of
-                            (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy || flatVecArms env arms then Compiler.Common.Check.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase (justTy (recordRuntimeCaseTy env scrutTy)) (justTy resultTy) scrutIr arms, st2)
+                            (arms, resultTy, st2) => if isFlatVecScrutTy env scrutTy || flatVecArms env arms then Compiler.Common.Check.bind (lowerFlatVecCase scrutIr arms resultTy) (\ir => OkC (ir, st2)) else OkC (IrCase@{ scrutTy = justTy (recordRuntimeCaseTy env scrutTy), resTy = justTy resultTy, scrut = scrutIr, alts = arms }, st2)
                       )
       )
 
@@ -1550,13 +1551,13 @@ lowerRecordUpdateFuel fuel env st outer base c tele fields idxs body =
                 TMeta _ => icInternal "record update body is not a constructor application"
                 TGlobal _ => icInternal "record update body is not a constructor application"
                 TType _ => icInternal "record update body is not a constructor application"
-                TPi _ _ _ _ _ _ => icInternal "record update body is not a constructor application"
-                TLam _ _ _ _ _ => icInternal "record update body is not a constructor application"
-                TApp _ _ _ _sp => icInternal "record update body is not a constructor application"
+                TPi@{ .. } => icInternal "record update body is not a constructor application"
+                TLam@{ .. } => icInternal "record update body is not a constructor application"
+                TApp@{ span = _sp, .. } => icInternal "record update body is not a constructor application"
                 TCase _ _ => icInternal "record update body is not a constructor application"
-                TProj _ _ _ _ _ => icInternal "record update body is not a constructor application"
+                TProj@{ .. } => icInternal "record update body is not a constructor application"
                 TProjAt _ _ _ => icInternal "record update body is not a constructor application"
-                TRecUpd _ _ _ _ _ => icInternal "record update body is not a constructor application"
+                TRecUpd@{ .. } => icInternal "record update body is not a constructor application"
                 TInt _ => icInternal "record update body is not a constructor application"
                 TNat _ => icInternal "record update body is not a constructor application"
                 TStr _ => icInternal "record update body is not a constructor application"
@@ -1583,7 +1584,7 @@ lowerRecordUpdateArgsFuel fuel env st binders baseIr baseTy c fields idxs args =
                         Compiler.Common.Check.bind (lowerUpdFieldsFuel (fuel - 1) env st binders fields (ctorOpaqueKeptFlags keepFlags opqs) positions runtimeArgs) (
                             \q =>
                               case q of
-                                (updates, st2) => OkC (IrRecUpd baseIr (recordRuntimeFamilyOf env c) updates (justTy baseTy), st2)
+                                (updates, st2) => OkC (IrRecUpd@{ base = baseIr, family = recordRuntimeFamilyOf env c, fields = updates, resTy = justTy baseTy }, st2)
                           )
                     )
               )
@@ -1618,7 +1619,7 @@ lowerUpdFieldsFuel fuel env st binders fields opqs (p :: rest) args =
 -- 运行时参数个数：只有顶层定义形参链（`LamDefParam`）计入；擦除 lambda 与
 -- 普通值 λ（含零参效应定义包出的 Unit 闭包）不计入。
 runtimeArityIn : Term -> Int
-runtimeArityIn (TLam n r slot _ b) =
+runtimeArityIn (TLam@{ name = n, rig = r, slot, body = b, .. }) =
   if rigIsErased r then
     runtimeArityIn b
   else
@@ -1629,7 +1630,7 @@ runtimeArityIn _ = 0
 
 -- `let rec` 右值形状护栏。
 recursiveValueAllowedIn : Term -> Bool
-recursiveValueAllowedIn (TLam n rig _ _ b) =
+recursiveValueAllowedIn (TLam@{ name = n, rig, body = b, .. }) =
   if rigIsErased rig then recursiveValueAllowedIn b else True
 recursiveValueAllowedIn (TCon c args) = True
 recursiveValueAllowedIn _ = False
@@ -1657,7 +1658,16 @@ lowerDef env st d =
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
         OkC (bodyDef, st2) =>
           OkC
-            (IrDef (dtDefName d) (runtimeArityIn body) (factsDepsOf env (dtDefName d)) defTy bodyDef (recursiveValueAllowedIn body) (initGuardOf env False (dtDefName d) body) (dtDefSpan d), st2)
+            (IrDef@{
+              name = dtDefName d,
+              arity = runtimeArityIn body,
+              deps = factsDepsOf env (dtDefName d),
+              ty = defTy,
+              body = bodyDef,
+              recOk = recursiveValueAllowedIn body,
+              initGuard = initGuardOf env False (dtDefName d) body,
+              span = dtDefSpan d
+            }, st2)
     Nothing =>
       ErrC
         (withContext (dtDefSpan d) (dtDefName d) (diagNoLoc SevError PhInternal CatInternal "IC_AxiomRuntime" "axiom reached runtime code generation (partition must erase it)"))
@@ -1851,7 +1861,7 @@ ivarBound env (IMDynArray e) = ivarBound env e
 ivarBound env IMBuffer = True
 ivarBound env (IIoResult e) = ivarBound env e
 ivarBound env IIoRead = True
-ivarBound env (IArrow n implicit kind row a b) =
+ivarBound env (IArrow@{ name = n, implicit, kind, row, dom = a, cod = b }) =
   ivarBoundRow env row && ivarBound env a && ivarBound (if implicit then n :: env else env) b
 ivarBound env (IVar n) = memName n env
 
@@ -1929,7 +1939,7 @@ structIrDeclOf name =
     Just labels =>
       let
         fields = indexedLabels labels
-      in IrRecordDecl name (length labels) fields (structTyVars (length labels))
+      in IrRecordDecl@{ name, arity = length labels, fields, tys = structTyVars (length labels) }
     Nothing => IrVariantDecl name 0 []
 
 indexedLabels : List String -> List (Int, String)
@@ -2036,7 +2046,7 @@ orderedDeclsGo (n :: rest) tbl acc =
 -- | 类型声明的族名。
 tyDeclNameOf : IrTyDecl -> String
 tyDeclNameOf (IrVariantDecl name _ _) = name
-tyDeclNameOf (IrRecordDecl name _ _ _) = name
+tyDeclNameOf (IrRecordDecl@{ name, .. }) = name
 tyDeclNameOf (IrUnboxedDecl name _ _) = name
 
 -- | 单元的全部运行时定义（按分组顺序摊平）。

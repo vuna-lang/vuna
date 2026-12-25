@@ -37,7 +37,7 @@ export flattenAppSpine : Term -> (Term, List (Term, Rig))
 flattenAppSpine t = flattenAppSpineGo t []
 
 flattenAppSpineGo : Term -> List (Term, Rig) -> (Term, List (Term, Rig))
-flattenAppSpineGo (TApp f a rig _sp) acc = flattenAppSpineGo f ((a, rig) :: acc)
+flattenAppSpineGo (TApp@{ fn = f, arg = a, rig, .. }) acc = flattenAppSpineGo f ((a, rig) :: acc)
 flattenAppSpineGo t acc = (t, acc)
 
 -- ---------------------------------------------------------------
@@ -138,17 +138,17 @@ checkErasureNode ln fuel typeNames binders t =
           Nothing => icInternal "unbound runtime variable ${name} (index ${i}, binders ${length binders})"
       TGlobal name => if HashMap.member name typeNames then cgErr1 (TypeLevelNameRuntime name) name else OkC 0
       TType _l => cgErr0 TypeUsedAtRuntime
-      TPi _name _implicit _rig _row _dom _cod => cgErr0 TypeUsedAtRuntime
+      TPi@{ .. } => cgErr0 TypeUsedAtRuntime
       TMeta m => cgErr1 (UnsolvedMetavarRuntime (showMetaHint m)) (showMetaHint m)
-      TLam name rig _ _ body => checkErasureFuel ln (fuel - 1) typeNames ((name, rig) :: binders) body
-      TApp f a rig _sp =>
+      TLam@{ name, rig, body, .. } => checkErasureFuel ln (fuel - 1) typeNames ((name, rig) :: binders) body
+      TApp@{ fn = f, arg = a, rig, .. } =>
         if rigIsErased rig then checkErasureFuel ln (fuel - 1) typeNames binders f else Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders f) (\_ => checkErasureFuel ln (fuel - 1) typeNames binders a)
       -- 构造子应用只看非擦除实参（擦除实参是族参数/索引，允许是类型项）。
       TCon _c args => checkConArgsErasureFuel ln (fuel - 1) typeNames binders args
       -- case 的分支把「完整 telescope（表面顺序）」压栈后再检查分支体。
-      TProj base _c _tele _i _fi => checkErasureFuel ln (fuel - 1) typeNames binders base
+      TProj@{ base, .. } => checkErasureFuel ln (fuel - 1) typeNames binders base
       TProjAt base offset _fieldTy => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders base) (\_ => checkErasureFuel ln (fuel - 1) typeNames binders offset)
-      TRecUpd base c tele _idxs body => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel ln (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
+      TRecUpd@{ base, ctor = c, tele, body, .. } => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders base) (\_ => checkAltErasureFuel ln (fuel - 1) typeNames binders [CaseAlt c (bindersOfPairs tele) body])
       TCase scrut alts => Compiler.Common.Check.bind (checkErasureFuel ln (fuel - 1) typeNames binders scrut) (\_ => checkAltErasureFuel ln (fuel - 1) typeNames binders alts)
       TInt _n => OkC 0
       TNat _n => OkC 0
@@ -195,14 +195,14 @@ termDepsIntoFuel fuel runtimeNames acc t =
       TVar _name _i _ => acc
       TMeta _m => acc
       TType _l => acc
-      TPi _name _implicit _rig _row _dom _cod => acc
-      TLam _name _rig _ _ body => termDepsIntoFuel (fuel - 1) runtimeNames acc body
-      TApp f a rig _sp =>
+      TPi@{ .. } => acc
+      TLam@{ body, .. } => termDepsIntoFuel (fuel - 1) runtimeNames acc body
+      TApp@{ fn = f, arg = a, rig, .. } =>
         if rigIsErased rig then termDepsIntoFuel (fuel - 1) runtimeNames acc f else termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc f) a
       TCon _c args => termDepsArgsFuel (fuel - 1) runtimeNames acc args
-      TProj base _c _tele _i _fi => termDepsIntoFuel (fuel - 1) runtimeNames acc base
+      TProj@{ base, .. } => termDepsIntoFuel (fuel - 1) runtimeNames acc base
       TProjAt base offset _fieldTy => termDepsIntoFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) offset
-      TRecUpd base c tele _idxs body => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) [CaseAlt c (bindersOfPairs tele) body]
+      TRecUpd@{ base, ctor = c, tele, body, .. } => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc base) [CaseAlt c (bindersOfPairs tele) body]
       TCase scrut alts => termDepsAltsFuel (fuel - 1) runtimeNames (termDepsIntoFuel (fuel - 1) runtimeNames acc scrut) alts
       TInt _n => acc
       TNat _n => acc
@@ -303,13 +303,13 @@ termUseFuel fuel names flagOf live acc t =
       TNat _n => acc
       TStr _s => acc
       TBool _b => acc
-      TPi _n _implicit _rig _row dom cod => termUseFuel (fuel - 1) names flagOf False (termUseFuel (fuel - 1) names flagOf False acc dom) cod
-      TLam _n _rig _ _ body => termUseFuel (fuel - 1) names flagOf live acc body
-      TApp f a rig _sp => termUseFuel (fuel - 1) names flagOf (live && not (rigIsErased rig)) (termUseFuel (fuel - 1) names flagOf live acc f) a
+      TPi@{ dom, cod, .. } => termUseFuel (fuel - 1) names flagOf False (termUseFuel (fuel - 1) names flagOf False acc dom) cod
+      TLam@{ body, .. } => termUseFuel (fuel - 1) names flagOf live acc body
+      TApp@{ fn = f, arg = a, rig, .. } => termUseFuel (fuel - 1) names flagOf (live && not (rigIsErased rig)) (termUseFuel (fuel - 1) names flagOf live acc f) a
       TCon _c args => termUseArgsFuel (fuel - 1) names flagOf live acc args
-      TProj base _c _tele _i _fi => termUseFuel (fuel - 1) names flagOf live acc base
+      TProj@{ base, .. } => termUseFuel (fuel - 1) names flagOf live acc base
       TProjAt base offset _fieldTy => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) offset
-      TRecUpd base _c _tele _idxs body => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) body
+      TRecUpd@{ base, body, .. } => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc base) body
       TCase scrut alts => termUseAltsFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc scrut) alts
       TIf c th el => termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live (termUseFuel (fuel - 1) names flagOf live acc c) th) el
 
@@ -366,23 +366,23 @@ checkTermScopes depth (TType l) = OkC 0
 checkTermScopes depth (TMeta m) = OkC 0
 -- 作用域与运行时擦除无关——擦除只影响 codegen，不是「可以引用越界变量」的
 -- 许可证；TApp 的擦除实参与构造子实参同样要查。
-checkTermScopes depth (TApp f a rig _sp) =
+checkTermScopes depth (TApp@{ fn = f, arg = a, .. }) =
   Compiler.Common.Check.bind (checkTermScopes depth f) (\_ => checkTermScopes depth a)
 checkTermScopes depth (TCon c args) = checkTermScopesArgs depth args
-checkTermScopes depth (TLam name rig slot _ body) =
+checkTermScopes depth (TLam@{ slot, body, .. }) =
   Compiler.Common.Check.bind (checkTermScopesSlot depth slot) (\_ => checkTermScopes (depth + 1) body)
-checkTermScopes depth (TPi name implicit rig _row dom cod) =
+checkTermScopes depth (TPi@{ dom, cod, .. }) =
   Compiler.Common.Check.bind (checkTermScopes depth dom) (\_ => checkTermScopes (depth + 1) cod)
 checkTermScopes depth (TIf c th el) =
   Compiler.Common.Check.bind
     (checkTermScopes depth c)
     (\_ => Compiler.Common.Check.bind (checkTermScopes depth th) (\_ => checkTermScopes depth el))
-checkTermScopes depth (TProj base c tele i fi) = checkTermScopes depth base
+checkTermScopes depth (TProj@{ base, .. }) = checkTermScopes depth base
 checkTermScopes depth (TProjAt base offset fieldTy) =
   Compiler.Common.Check.bind
     (checkTermScopes depth base)
     (\_ => Compiler.Common.Check.bind (checkTermScopes depth offset) (\_ => checkTermScopes depth fieldTy))
-checkTermScopes depth (TRecUpd base c tele idxs body) =
+checkTermScopes depth (TRecUpd@{ base, tele, body, .. }) =
   Compiler.Common.Check.bind
     (checkTermScopes depth base)
     (\_ => checkTermScopes (depth + length tele) body)
