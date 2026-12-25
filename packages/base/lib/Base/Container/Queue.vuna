@@ -1,9 +1,11 @@
--- | 持久 FIFO 队列：`(front, back)` 双列表，`push` 前插到 `back`、`pop` 从 `front` 取；
--- `front` 空时把 `back` 整体反转。`push` / `pop` / `peek` 是 O(1) 摊还（一次反转摊销到该轮全部
--- `pop`），`size` 由计数字段 O(1) 读取，`toList` 按出队顺序展开。构造器不导出。
+-- | 语义容器：持久 FIFO 队列。`(front, back)` 双列表，`push` 追加到队尾、`prepend` 加到
+-- 队首、`pop` 从队首取；`front` 空时把 `back` 整体反转。`push` / `prepend` / `pop` / `peek`
+-- 为 O(1) 摊还（一次反转摊销到该轮全部 `pop`），`size` 由计数字段 O(1) 读取，枚举顺序为队首
+-- 到队尾，`foldl` / `foldr` 按该顺序遍历。构造器不导出。`fromList` / `toList` 是 List 迁移
+-- 完成前的显式过渡桥接，新代码用 `fromFoldable` 或构造操作。
 -- base 模块不自动注入 Prelude，运算符 fixity 与实例需要显式 import。
 
-import Base.Data.List
+import Base.Data.List as List
 -- | 持久 FIFO 队列；构造器不导出。
 export record Queue a where
   -- | 队首一侧：按出队顺序排列。
@@ -40,10 +42,26 @@ empty = Queue [] [] 0
 export push : a -> Queue a -> Queue a
 push x (Queue front back n) = Queue front (x :: back) (n + 1)
 
--- | 批量入队：按列表顺序追加（第一个元素先出队），O(列表长度)。
+-- | 加到队首，O(1)（供目标类型定向收集按枚举顺序构造队列）。
+export prepend : a -> Queue a -> Queue a
+prepend x (Queue front back n) = Queue (x :: front) back (n + 1)
+
+-- | 批量入队：按列表顺序追加（第一个元素先出队），O(列表长度)；List 过渡桥接。
 export pushAll : List a -> Queue a -> Queue a
 pushAll [] q = q
 pushAll (x :: rest) q = pushAll rest (push x q)
+
+-- | 从左到右按出队顺序折叠，O(n)。
+export foldl : (b -> a -> b) -> b -> Queue a -> b
+foldl f acc q = List.foldl f acc (toList q)
+
+-- | 从右到左按出队顺序折叠，O(n)。
+export foldr : (a -> b -> b) -> b -> Queue a -> b
+foldr f acc q = List.foldr f acc (toList q)
+
+-- | 从任意可折叠容器构造，按枚举顺序入队，O(n)。
+export fromFoldable : Foldable t => t a -> Queue a
+fromFoldable xs = fold (\x, q => prepend x q) empty xs
 
 -- | 出队：返回队首元素与剩余队列；空队列返回 `Nothing`。`front` 空时反转 `back`（摊还 O(1)）。
 export pop : Queue a -> Maybe (a, Queue a)
@@ -69,11 +87,11 @@ isEmpty (Queue _ _ n) = n == 0
 export size : Queue a -> Nat
 size (Queue _ _ n) = natFromInt n
 
--- | 从列表构造：`front` 直接取列表本身，出队不付反转。
+-- | 从列表构造：`front` 直接取列表本身，出队不付反转；List 过渡桥接。
 export fromList : List a -> Queue a
 fromList xs = Queue xs [] (lenInt xs)
 
--- | 按出队顺序展开为列表。
+-- | 按出队顺序展开为列表；List 过渡桥接。
 export toList : Queue a -> List a
 toList (Queue front back _) = appendLists front (reverse back)
 
@@ -82,7 +100,7 @@ instance Show a => Show (Queue a) where
   show q = "fromList " `++` show (toList q)
 
 instance Functor Queue where
-  fmap f (Queue front back n) = Queue (map f front) (map f back) n
+  fmap f (Queue front back n) = Queue (List.map f front) (List.map f back) n
 
 instance Foldable Queue where
-  fold f z q = foldr f z (toList q)
+  fold f z q = foldr f z q

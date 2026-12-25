@@ -31,6 +31,10 @@ export data HashMap k v : Type where
   HashMapTrie : Hamt k v -> Int -> HashMap k v
 metric size
 
+-- | 空映射（不要求键约束，供语义容器构造空值）。
+export empty : HashMap k v
+empty = HashMapSmall [] 0
+
 -- | 内部：小表增长阈值；超过后展开成 HAMT。
 _smallLimit : Int
 _smallLimit = 16
