@@ -217,12 +217,19 @@ packageTestScope pkg =
                         OkC deps => (OkC { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) })
     )
 
+-- | 测试上下文里打开本包与测试依赖的 `[export]` 过滤：tests 是包内验证面，
+-- 需要直接导入 `lib/` / `apps/` 的内部模块；普通 build / elab 仍走导出面。
+rootOpenExports : Root -> Root
+rootOpenExports root = { root | rootExports = Nothing }
+
 -- | 测试作用域的包上下文：`packageTestScope` + `<pkg>/tests` 模块根
--- （模块 case 的模块名从这里的路径派生）。
+-- （模块 case 的模块名从这里的路径派生）。测试上下文内所有依赖根都不按
+-- `[export].modules` 过滤，以便 tests 直接验证本包及测试依赖的内部实现。
 export testContextOf : Package -> PackageContext
 testContextOf testPkg =
   let
     ctx = packageContext testPkg
+    roots = map rootOpenExports ctx.contextRoots
     testRoot =
       Root
         "${packageDir testPkg}/tests"
@@ -232,7 +239,7 @@ testContextOf testPkg =
         Nothing
         (packageLayers testPkg)
         RootTest
-  in { ctx | contextRoots = append ctx.contextRoots [testRoot] }
+  in { ctx | contextRoots = append roots [testRoot] }
 
 -- | 测试上下文：正常包上下文 + `<pkg>/tests` 模块根（模块 case 的模块名从这里的路径派生）。
 export packageTestContext : Package ->{fs, env} (Check PackageContext)
