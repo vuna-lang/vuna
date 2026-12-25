@@ -51,7 +51,7 @@ Prelude / Base / Test 是三个默认包角色（包名 `prelude` / `base` / `te
 # 本地：stage0 检查全仓
 scripts/gate.sh local
 
-# PR：stage0 与 stage1 分别检查全仓（CI 并行跑 stage0 / stage1 job，verify / gate 聚合）
+# PR：stage0 → stage1 → stage2 构建，stage0 与 stage2 分别检查全仓（CI 并行跑 stage0 / stage2 job，verify / gate 聚合）
 scripts/gate.sh pr
 
 # 发版：stage0 → stage1 → stage2 → stage3；固定点 + stage2 检查通过

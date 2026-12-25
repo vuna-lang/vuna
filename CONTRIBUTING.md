@@ -9,7 +9,7 @@ git switch -c <type>/<slug> origin/main
 # 改代码；必要时运行 smoke/ 或目标命令
 scripts/gate.sh local
 git rebase -i origin/main
-# 开 PR；CI 跑 scripts/gate.sh pr（stage1 check）
+# 开 PR；CI 跑 scripts/gate.sh pr（stage0 与 stage2 check）
 ```
 
 - 提交信息：`type(scope): 中文描述`，一次提交做一件事。

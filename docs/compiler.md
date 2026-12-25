@@ -9,13 +9,13 @@
 ## 阶段
 
 - stage0：锚点，检查当前源码全仓（本地与 PR 门禁）。
-- stage1：stage0 编译当前源码得到的 `vuna`；PR 门禁用它与 stage0 分别检查当前源码全仓。
-- stage2 / stage3：stage1 / stage2 依次编译同一份源码；发布判据 `stage2 == stage3` 且 stage2
-  检查当前源码通过。
+- stage1：stage0 编译当前源码得到的 `vuna`。
+- stage2 / stage3：stage1 / stage2 依次编译同一份源码；PR 门禁构建到 stage2 并用 stage2 检查
+  当前源码全仓；发布判据 `stage2 == stage3` 且 stage2 检查当前源码通过。
 
 ```console
 scripts/gate.sh local                         # stage0 elab
-scripts/gate.sh pr                            # stage0 + stage1 elab
+scripts/gate.sh pr                            # stage0 → stage1 → stage2，stage0 与 stage2 elab
 scripts/release/bootstrap.sh bootstrap        # 完整链 + fixed point + stage2 elab
 ```
 
