@@ -14,15 +14,15 @@ root=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 cd "$root"
 
 build_stage0() {
-  nix build --no-link --print-out-paths .#release-vuna
+  nix build -L --no-link --print-out-paths .#release-vuna
 }
 
 build_stage1() {
-  nix build --no-link --print-out-paths .#src-vuna-stage1
+  nix build -L --no-link --print-out-paths .#src-vuna-stage1
 }
 
 build_stage2() {
-  nix build --no-link --print-out-paths .#src-vuna-stage2
+  nix build -L --no-link --print-out-paths .#src-vuna-stage2
 }
 
 case "$mode" in
