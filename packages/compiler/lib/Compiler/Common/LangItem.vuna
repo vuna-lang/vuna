@@ -2,7 +2,7 @@
 --
 -- 公开契约项不按 canonical 模块路径硬编码：compiler 只在公开模块的导出表里按公开名
 -- 找到定义，再用它的 canonical target。模块拆分/重导出不改变这里的解析结果。
--- 编译器注入的内部运行时（CkFixed）没有公开导出面，直接用固定内部目标。
+-- 编译器注入的内部运行时符号不是库级契约，不在这里登记。
 
 import Base
 import Base.Container.HashMap
@@ -15,10 +15,6 @@ export data LangItem(..) : Type where
   LiVecTypeName : LangItem
   LiVecGetName : LangItem
   LiVecFlatMarkerName : LangItem
-  LiActionPerformEffectName : LangItem
-  LiActionHandleEffectName : LangItem
-  LiActionSigFnName : LangItem
-  LiActionMainRunName : LangItem
   LiActionRowFamilyName : LangItem
   LiActionRowNilCtor : LangItem
   LiActionRowConsCtor : LangItem
@@ -73,21 +69,13 @@ export data LangItem(..) : Type where
   LiEnumerateClassName : LangItem
   LiMaybeJustCtor : LangItem
   LiMaybeNothingCtor : LangItem
-  LiEffectIoTag : LangItem
   LiEffectConsoleTag : LangItem
-  LiEffectConsoleDefault : LangItem
   LiEffectFsTag : LangItem
-  LiEffectFsDefault : LangItem
   LiEffectClockTag : LangItem
-  LiEffectClockDefault : LangItem
   LiEffectEnvTag : LangItem
-  LiEffectEnvDefault : LangItem
   LiEffectProcessTag : LangItem
-  LiEffectProcessDefault : LangItem
   LiEffectStdinTag : LangItem
-  LiEffectStdinDefault : LangItem
   LiEffectTtyTag : LangItem
-  LiEffectTtyDefault : LangItem
   LiIoResultFamily : LangItem
   LiIoReadFamily : LangItem
 deriving (Enumerate)
@@ -100,8 +88,6 @@ export data ContractKind(..) : Type where
   CkVal : ContractKind
   -- | 类型构造子 / class 方法（必须挂在 parent 类型下）。
   CkCtor : ContractKind
-  -- | 合成/内在名，不查导出表。
-  CkFixed : ContractKind
 
 -- | 一项的公开契约：在 `csModule` 的导出表里找 `csName`（member 先按 `csParent`
 -- 找到父类型 target，再按 parent 匹配）。
@@ -119,10 +105,6 @@ contractSpec LiUnitCtorName = ContractSpec "Prelude" "Unit" "MkUnit" CkCtor
 contractSpec LiVecTypeName = ContractSpec "Prelude" "" "Vec" CkType
 contractSpec LiVecGetName = ContractSpec "Base.Data.Vec" "" "get" CkVal
 contractSpec LiVecFlatMarkerName = ContractSpec "Prelude" "" "_VecFlatMarker" CkType
-contractSpec LiActionPerformEffectName = ContractSpec "" "" "Prelude.Vuna__performEffect" CkFixed
-contractSpec LiActionHandleEffectName = ContractSpec "" "" "Prelude.Vuna__handleEffect" CkFixed
-contractSpec LiActionSigFnName = ContractSpec "" "" "Prelude.Vuna__sigFn" CkFixed
-contractSpec LiActionMainRunName = ContractSpec "" "" "@vuna@entry@run" CkFixed
 contractSpec LiActionRowFamilyName = ContractSpec "Prelude" "" "Row" CkType
 contractSpec LiActionRowNilCtor = ContractSpec "Prelude" "Row" "Nil" CkCtor
 contractSpec LiActionRowConsCtor = ContractSpec "Prelude" "Row" "::" CkCtor
@@ -178,31 +160,21 @@ contractSpec LiHashableClassName = ContractSpec "Prelude" "" "Hashable" CkType
 contractSpec LiEnumerateClassName = ContractSpec "Prelude" "" "Enumerate" CkType
 contractSpec LiMaybeJustCtor = ContractSpec "Prelude" "Maybe" "Just" CkCtor
 contractSpec LiMaybeNothingCtor = ContractSpec "Prelude" "Maybe" "Nothing" CkCtor
--- io 是编译器内部标记，不依赖源码声明或导出；规范身份固定为 `Prelude.Io.io`。
-contractSpec LiEffectIoTag = ContractSpec "" "" "Prelude.Io.io" CkFixed
--- 标准效应默认实现由编译器注入到各 Base.Effect.* 模块（Vuna__* 内部名，不导出）；
--- 旧公开 *Default 导出仅保留给 alpha.35 锚点检查，alpha.36 锚点后删除。
+-- 标准效应标签是普通库契约；内部默认实现与 io 身份不是库契约，见 Common.Intrinsics。
 contractSpec LiEffectConsoleTag = ContractSpec "Prelude" "" "console" CkType
-contractSpec LiEffectConsoleDefault = ContractSpec "" "" "Prelude.Vuna__consoleDefault" CkFixed
 contractSpec LiEffectFsTag = ContractSpec "Prelude" "" "fs" CkType
-contractSpec LiEffectFsDefault = ContractSpec "" "" "Prelude.Vuna__fsDefault" CkFixed
 contractSpec LiEffectClockTag = ContractSpec "Prelude" "" "clock" CkType
-contractSpec LiEffectClockDefault = ContractSpec "" "" "Prelude.Vuna__clockDefault" CkFixed
 contractSpec LiEffectEnvTag = ContractSpec "Prelude" "" "env" CkType
-contractSpec LiEffectEnvDefault = ContractSpec "" "" "Prelude.Vuna__envDefault" CkFixed
 contractSpec LiEffectProcessTag = ContractSpec "Base.Effect.Process" "" "process" CkType
-contractSpec LiEffectProcessDefault = ContractSpec "" "" "Base.Effect.Process.Vuna__processDefault" CkFixed
 contractSpec LiEffectStdinTag = ContractSpec "Base.Effect.Stdin" "" "stdin" CkType
-contractSpec LiEffectStdinDefault = ContractSpec "" "" "Base.Effect.Stdin.Vuna__stdinDefault" CkFixed
 contractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "tty" CkType
-contractSpec LiEffectTtyDefault = ContractSpec "" "" "Base.Effect.Tty.Vuna__ttyDefault" CkFixed
 contractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "IoResult" CkType
 contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
 
 -- | 源码面移除 `EffLabel` 后，编译器内部行标签的固定身份（由 Loader 注入到 Prelude）。
-export fallbackContractSpec : LangItem -> Maybe ContractSpec
-fallbackContractSpec LiActionLabelName = Just (ContractSpec "" "" "Prelude.Vuna__row__label" CkFixed)
-fallbackContractSpec _ = Nothing
+export fallbackContractName : LangItem -> Maybe String
+fallbackContractName LiActionLabelName = Just "Prelude.Vuna__row__label"
+fallbackContractName _ = Nothing
 
 -- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应；表示不导出，
 -- 外部只经 `langItemValue` / `neutralLangNames` / 加载期构造使用。
@@ -213,10 +185,6 @@ export record LangNames where
   lnVecTypeName : String
   lnVecGetName : String
   lnVecFlatMarkerName : String
-  lnActionPerformEffectName : String
-  lnActionHandleEffectName : String
-  lnActionSigFnName : String
-  lnActionMainRunName : String
   lnActionRowFamilyName : String
   lnActionRowNilCtor : String
   lnActionRowConsCtor : String
@@ -271,21 +239,13 @@ export record LangNames where
   lnEnumerateClassName : String
   lnMaybeJustCtor : String
   lnMaybeNothingCtor : String
-  lnEffectIoTag : String
   lnEffectConsoleTag : String
-  lnEffectConsoleDefault : String
   lnEffectFsTag : String
-  lnEffectFsDefault : String
   lnEffectClockTag : String
-  lnEffectClockDefault : String
   lnEffectEnvTag : String
-  lnEffectEnvDefault : String
   lnEffectProcessTag : String
-  lnEffectProcessDefault : String
   lnEffectStdinTag : String
-  lnEffectStdinDefault : String
   lnEffectTtyTag : String
-  lnEffectTtyDefault : String
   lnIoResultFamily : String
   lnIoReadFamily : String
 
@@ -300,10 +260,6 @@ langNamesFrom resolve =
       lnVecTypeName = resolve LiVecTypeName,
       lnVecGetName = resolve LiVecGetName,
       lnVecFlatMarkerName = resolve LiVecFlatMarkerName,
-      lnActionPerformEffectName = resolve LiActionPerformEffectName,
-      lnActionHandleEffectName = resolve LiActionHandleEffectName,
-      lnActionSigFnName = resolve LiActionSigFnName,
-      lnActionMainRunName = resolve LiActionMainRunName,
       lnActionRowFamilyName = resolve LiActionRowFamilyName,
       lnActionRowNilCtor = resolve LiActionRowNilCtor,
       lnActionRowConsCtor = resolve LiActionRowConsCtor,
@@ -358,21 +314,13 @@ langNamesFrom resolve =
       lnEnumerateClassName = resolve LiEnumerateClassName,
       lnMaybeJustCtor = resolve LiMaybeJustCtor,
       lnMaybeNothingCtor = resolve LiMaybeNothingCtor,
-      lnEffectIoTag = resolve LiEffectIoTag,
       lnEffectConsoleTag = resolve LiEffectConsoleTag,
-      lnEffectConsoleDefault = resolve LiEffectConsoleDefault,
       lnEffectFsTag = resolve LiEffectFsTag,
-      lnEffectFsDefault = resolve LiEffectFsDefault,
       lnEffectClockTag = resolve LiEffectClockTag,
-      lnEffectClockDefault = resolve LiEffectClockDefault,
       lnEffectEnvTag = resolve LiEffectEnvTag,
-      lnEffectEnvDefault = resolve LiEffectEnvDefault,
       lnEffectProcessTag = resolve LiEffectProcessTag,
-      lnEffectProcessDefault = resolve LiEffectProcessDefault,
       lnEffectStdinTag = resolve LiEffectStdinTag,
-      lnEffectStdinDefault = resolve LiEffectStdinDefault,
       lnEffectTtyTag = resolve LiEffectTtyTag,
-      lnEffectTtyDefault = resolve LiEffectTtyDefault,
       lnIoResultFamily = resolve LiIoResultFamily,
       lnIoReadFamily = resolve LiIoReadFamily
     }
@@ -385,10 +333,6 @@ langItemValue ln LiUnitCtorName = lnUnitCtorName ln
 langItemValue ln LiVecTypeName = lnVecTypeName ln
 langItemValue ln LiVecGetName = lnVecGetName ln
 langItemValue ln LiVecFlatMarkerName = lnVecFlatMarkerName ln
-langItemValue ln LiActionPerformEffectName = lnActionPerformEffectName ln
-langItemValue ln LiActionHandleEffectName = lnActionHandleEffectName ln
-langItemValue ln LiActionSigFnName = lnActionSigFnName ln
-langItemValue ln LiActionMainRunName = lnActionMainRunName ln
 langItemValue ln LiActionRowFamilyName = lnActionRowFamilyName ln
 langItemValue ln LiActionRowNilCtor = lnActionRowNilCtor ln
 langItemValue ln LiActionRowConsCtor = lnActionRowConsCtor ln
@@ -443,21 +387,13 @@ langItemValue ln LiHashableClassName = lnHashableClassName ln
 langItemValue ln LiEnumerateClassName = lnEnumerateClassName ln
 langItemValue ln LiMaybeJustCtor = lnMaybeJustCtor ln
 langItemValue ln LiMaybeNothingCtor = lnMaybeNothingCtor ln
-langItemValue ln LiEffectIoTag = lnEffectIoTag ln
 langItemValue ln LiEffectConsoleTag = lnEffectConsoleTag ln
-langItemValue ln LiEffectConsoleDefault = lnEffectConsoleDefault ln
 langItemValue ln LiEffectFsTag = lnEffectFsTag ln
-langItemValue ln LiEffectFsDefault = lnEffectFsDefault ln
 langItemValue ln LiEffectClockTag = lnEffectClockTag ln
-langItemValue ln LiEffectClockDefault = lnEffectClockDefault ln
 langItemValue ln LiEffectEnvTag = lnEffectEnvTag ln
-langItemValue ln LiEffectEnvDefault = lnEffectEnvDefault ln
 langItemValue ln LiEffectProcessTag = lnEffectProcessTag ln
-langItemValue ln LiEffectProcessDefault = lnEffectProcessDefault ln
 langItemValue ln LiEffectStdinTag = lnEffectStdinTag ln
-langItemValue ln LiEffectStdinDefault = lnEffectStdinDefault ln
 langItemValue ln LiEffectTtyTag = lnEffectTtyTag ln
-langItemValue ln LiEffectTtyDefault = lnEffectTtyDefault ln
 langItemValue ln LiIoResultFamily = lnIoResultFamily ln
 langItemValue ln LiIoReadFamily = lnIoReadFamily ln
 
@@ -472,10 +408,6 @@ neutralLangNames =
       lnVecTypeName = "",
       lnVecGetName = "",
       lnVecFlatMarkerName = "",
-      lnActionPerformEffectName = "",
-      lnActionHandleEffectName = "",
-      lnActionSigFnName = "",
-      lnActionMainRunName = "",
       lnActionRowFamilyName = "",
       lnActionRowNilCtor = "",
       lnActionRowConsCtor = "",
@@ -530,21 +462,13 @@ neutralLangNames =
       lnEnumerateClassName = "",
       lnMaybeJustCtor = "",
       lnMaybeNothingCtor = "",
-      lnEffectIoTag = "",
       lnEffectConsoleTag = "",
-      lnEffectConsoleDefault = "",
       lnEffectFsTag = "",
-      lnEffectFsDefault = "",
       lnEffectClockTag = "",
-      lnEffectClockDefault = "",
       lnEffectEnvTag = "",
-      lnEffectEnvDefault = "",
       lnEffectProcessTag = "",
-      lnEffectProcessDefault = "",
       lnEffectStdinTag = "",
-      lnEffectStdinDefault = "",
       lnEffectTtyTag = "",
-      lnEffectTtyDefault = "",
       lnIoResultFamily = "",
       lnIoReadFamily = ""
     }

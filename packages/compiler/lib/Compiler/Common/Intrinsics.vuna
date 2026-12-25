@@ -29,14 +29,28 @@ import Compiler.Common.LangItem
 export data BuiltinRowArg(..) : Type where
   BRowArgVar : String -> BuiltinRowArg
 
+-- | 内建行引用里的标签身份：库级效应标签经导出表解析，io 是编译器内部固定标记。
+export data BuiltinRowLabel(..) : Type where
+  BRLibrary : LangItem -> BuiltinRowLabel
+  BRIo : BuiltinRowLabel
+
+-- | io 标记的规范身份（编译器内部原语效应，不来自源码声明或导出）。
+export ioEffectTagName : String
+ioEffectTagName = "Prelude.Io.io"
+
+-- | 行标签身份 → canonical 全名。
+export builtinRowLabelName : LangNames -> BuiltinRowLabel -> String
+builtinRowLabelName ln (BRLibrary item) = langItemValue ln item
+builtinRowLabelName _ BRIo = ioEffectTagName
+
 -- | 内建签名里的行引用：空行、外层行变量、效应标签（身份 + 类型参数）加可选行尾。
 export data BuiltinRow(..) : Type where
   BRowEmpty : BuiltinRow
   BRowVar : String -> BuiltinRow
-  BRowLabel : LangItem -> List BuiltinRowArg -> BuiltinRow -> BuiltinRow
+  BRowLabel : BuiltinRowLabel -> List BuiltinRowArg -> BuiltinRow -> BuiltinRow
 
-export closedLabelRow : LangItem -> BuiltinRow
-closedLabelRow li = BRowLabel li [] BRowEmpty
+export closedLabelRow : BuiltinRowLabel -> BuiltinRow
+closedLabelRow label = BRowLabel label [] BRowEmpty
 
 -- | 单一箭头构造子的 binder 类别：显式值参数 / 隐式 Type / 隐式 Nat / 隐式 Row。
 export data BuiltinBinderKind(..) : Type where
@@ -196,10 +210,10 @@ isBuiltinTypeHead ln name = isTypeConstructorName ln name || memName name (built
 
 -- | 内建 io 效应：标签全名 → entry 预装的 handler。
 record BuiltinEffect where
-  -- | 行标签的契约项（base 的 op 族类型；也是 `{console}` 等效应名的解析目标）。
-  beTag : LangItem
-  -- | entry 预装的内部 handler 实现项（Nothing = 只允许行、没有 handler）。
-  beImpl : Maybe LangItem
+  -- | 行标签身份（库级 op 族类型，或内部 io 标记）。
+  beTag : BuiltinRowLabel
+  -- | entry 预装的内部 handler 实现名（Nothing = 只允许行、没有 handler）。
+  beImpl : Maybe String
 
 -- | 内建 io 效应家族。闭合集合：新增家族必须同时补 `builtinEffectOf` 与
 -- `Capabilities.nativeCapabilityOf`，漏接是编译错误而不是 check 期告警。
@@ -214,44 +228,44 @@ export data BuiltinEffectKind(..) : Type where
   BkTty : BuiltinEffectKind
 deriving (Enumerate)
 
--- | 家族 → 标签 / 预装 handler 的契约项。穷尽匹配，新增构造子会在这里失败。
+-- | 家族 → 标签 / 预装 handler 的实现名。穷尽匹配，新增构造子会在这里失败。
 builtinEffectOf : BuiltinEffectKind -> BuiltinEffect
 builtinEffectOf BkIo =
   BuiltinEffect
-    LiEffectIoTag
+    BRIo
     Nothing
 builtinEffectOf BkConsole =
   BuiltinEffect
-    LiEffectConsoleTag
-    (Just LiEffectConsoleDefault)
+    (BRLibrary LiEffectConsoleTag)
+    (Just "Prelude.Vuna__consoleDefault")
 builtinEffectOf BkFs =
   BuiltinEffect
-    LiEffectFsTag
-    (Just LiEffectFsDefault)
+    (BRLibrary LiEffectFsTag)
+    (Just "Prelude.Vuna__fsDefault")
 builtinEffectOf BkClock =
   BuiltinEffect
-    LiEffectClockTag
-    (Just LiEffectClockDefault)
+    (BRLibrary LiEffectClockTag)
+    (Just "Prelude.Vuna__clockDefault")
 builtinEffectOf BkEnv =
   BuiltinEffect
-    LiEffectEnvTag
-    (Just LiEffectEnvDefault)
+    (BRLibrary LiEffectEnvTag)
+    (Just "Prelude.Vuna__envDefault")
 builtinEffectOf BkProcess =
   BuiltinEffect
-    LiEffectProcessTag
-    (Just LiEffectProcessDefault)
+    (BRLibrary LiEffectProcessTag)
+    (Just "Base.Effect.Process.Vuna__processDefault")
 builtinEffectOf BkStdin =
   BuiltinEffect
-    LiEffectStdinTag
-    (Just LiEffectStdinDefault)
+    (BRLibrary LiEffectStdinTag)
+    (Just "Base.Effect.Stdin.Vuna__stdinDefault")
 builtinEffectOf BkTty =
   BuiltinEffect
-    LiEffectTtyTag
-    (Just LiEffectTtyDefault)
+    (BRLibrary LiEffectTtyTag)
+    (Just "Base.Effect.Tty.Vuna__ttyDefault")
 
--- | 家族 → 行标签全名（从公开导出表解析出的 canonical 名）。
+-- | 家族 → 行标签全名（库级标签查已解析表，io 用内部固定身份）。
 export builtinEffectTag : LangNames -> BuiltinEffectKind -> String
-builtinEffectTag ln kind = langItemValue ln (builtinEffectOf kind).beTag
+builtinEffectTag ln kind = builtinRowLabelName ln (builtinEffectOf kind).beTag
 
 -- 行标签身份直接是 effect 规范名（不再有内部族前缀 / 别名）。
 builtinEffectTagMatches : LangNames -> BuiltinEffectKind -> String -> Bool
@@ -267,22 +281,22 @@ builtinKindOfTagRest ln tag [] = Nothing
 builtinKindOfTagRest ln tag (kind :: rest) =
   if builtinEffectTagMatches ln kind tag then Just kind else builtinKindOfTagRest ln tag rest
 
-effectImplName : LangNames -> Maybe LangItem -> String
-effectImplName _ Nothing = ""
-effectImplName ln (Just item) = langItemValue ln item
+effectImplName : Maybe String -> String
+effectImplName Nothing = ""
+effectImplName (Just name) = name
 
 -- | 运行时契约名：entry 重写与后端 codegen 按**字符串**引用这些定义，源码里没有引用点。
 -- `init` / 入口 `main : () ->{r} a` 的执行走隐藏入口边界；handler 实现名
 -- 来自 `builtinEffects` 表；收尾合成的入口展示 / wrapper（`@vuna@main_show`、
 -- `@vuna@main_entry`）只被 main 钩子与 `IrEntry` 引用。`UN_UnusedDefinition` 用这份
 -- 名单豁免（删掉它们会让可执行包在运行期找不到入口）。
-export runtimeContractNames : LangNames -> List String
-runtimeContractNames ln =
-  langItemValue ln LiActionMainRunName
-    :: append [mainShowDefName, mainEntryDefName] (concatMap (effectRuntimeNames ln) builtinEffects)
+export runtimeContractNames : List String
+runtimeContractNames =
+  entryRunName
+    :: append [mainShowDefName, mainEntryDefName] (concatMap effectRuntimeNames builtinEffects)
 
-effectRuntimeNames : LangNames -> BuiltinEffect -> List String
-effectRuntimeNames ln e = filter (\n => n /= "") [effectImplName ln e.beImpl]
+effectRuntimeNames : BuiltinEffect -> List String
+effectRuntimeNames e = filter (\n => n /= "") [effectImplName e.beImpl]
 
 -- | 全部内建 io 效应（标签 + 预装 handler 的契约项）。entry 只对已实现的表项自动预装；
 -- 用户自定义效应仍须自己 handle 成 Nil。顺序 = 家族枚举的声明顺序。
@@ -296,7 +310,7 @@ builtinEffectImplOf ln tag = builtinEffectImplOfRest ln tag allValues
 builtinEffectImplOfRest : LangNames -> String -> List BuiltinEffectKind -> String
 builtinEffectImplOfRest ln tag [] = ""
 builtinEffectImplOfRest ln tag (kind :: rest) =
-  if builtinEffectTagMatches ln kind tag then effectImplName ln (builtinEffectOf kind).beImpl else builtinEffectImplOfRest ln tag rest
+  if builtinEffectTagMatches ln kind tag then effectImplName (builtinEffectOf kind).beImpl else builtinEffectImplOfRest ln tag rest
 
 -- | 该标签是否是内建 io 效应（`beImpl` 为空表示只允许行、无需预装 handler）。
 export isBuiltinEffectTag : LangNames -> String -> Bool
@@ -326,20 +340,20 @@ findIoSupport tag (s :: rest) = if s.hsTag == tag then s else findIoSupport tag 
 
 
 -- | 默认实例操作降级目标：编译器注入的 `Prelude.Vuna__performEffect`。
-export effPerformEffectName : LangNames -> String
-effPerformEffectName ln = langItemValue ln LiActionPerformEffectName
+export effPerformEffectName : String
+effPerformEffectName = "Prelude.Vuna__performEffect"
 
 -- | 默认实例类型化 `handle` 语法降级目标：编译器注入的 `Prelude.Vuna__handleEffect`。
-export effHandleEffectName : LangNames -> String
-effHandleEffectName ln = langItemValue ln LiActionHandleEffectName
+export effHandleEffectName : String
+effHandleEffectName = "Prelude.Vuna__handleEffect"
 
 -- | 是否认作内部 handler 组合子（编译器注入的固定目标）。
-export isEffectHandleName : LangNames -> String -> Bool
-isEffectHandleName ln name = name == effHandleEffectName ln
+export isEffectHandleName : String -> Bool
+isEffectHandleName name = name == effHandleEffectName
 
 -- | handle 的效应签名包装：编译器注入的 `Prelude.Vuna__sigFn`。
-export effSigFnName : LangNames -> String
-effSigFnName ln = langItemValue ln LiActionSigFnName
+export effSigFnName : String
+effSigFnName = "Prelude.Vuna__sigFn"
 
 -- | 表现层 cast：精化器在「运行时位置出现不可命名的擦除依赖类型」时插入
 -- （见 docs/reference/language/effects.md §5/§6）。隐藏 intrinsic：只供精化器引用，
@@ -519,34 +533,34 @@ sigmaSndName ln = langItemValue ln LiSigmaSndName
 
 -- | 作用域状态行引用：`st s`（`s` 必须由外层隐式类型 binder 绑定）。
 export stRowRef : BuiltinRow
-stRowRef = BRowLabel LiStName [BRowArgVar "s"] BRowEmpty
+stRowRef = BRowLabel (BRLibrary LiStName) [BRowArgVar "s"] BRowEmpty
 
 
 -- | 内建 io 能力行引用（规范标签族）：原语分别挂到对应能力效应。
 export consoleRowRef : BuiltinRow
-consoleRowRef = closedLabelRow LiEffectConsoleTag
+consoleRowRef = closedLabelRow (BRLibrary LiEffectConsoleTag)
 
 export fsRowRef : BuiltinRow
-fsRowRef = closedLabelRow LiEffectFsTag
+fsRowRef = closedLabelRow (BRLibrary LiEffectFsTag)
 
 export clockRowRef : BuiltinRow
-clockRowRef = closedLabelRow LiEffectClockTag
+clockRowRef = closedLabelRow (BRLibrary LiEffectClockTag)
 
 export envRowRef : BuiltinRow
-envRowRef = closedLabelRow LiEffectEnvTag
+envRowRef = closedLabelRow (BRLibrary LiEffectEnvTag)
 
 export processRowRef : BuiltinRow
-processRowRef = closedLabelRow LiEffectProcessTag
+processRowRef = closedLabelRow (BRLibrary LiEffectProcessTag)
 
 export stdinRowRef : BuiltinRow
-stdinRowRef = closedLabelRow LiEffectStdinTag
+stdinRowRef = closedLabelRow (BRLibrary LiEffectStdinTag)
 
 export ttyRowRef : BuiltinRow
-ttyRowRef = closedLabelRow LiEffectTtyTag
+ttyRowRef = closedLabelRow (BRLibrary LiEffectTtyTag)
 
 -- | 编译器内部 io 标记行引用：所有隐藏宿主原语直接挂在这个内部标签上。
 export ioRowRef : BuiltinRow
-ioRowRef = closedLabelRow LiEffectIoTag
+ioRowRef = closedLabelRow BRIo
 
 -- | 内建类型层名字：primitive 类型 + 内建类型构造子（禁止重定义 + Loader 放行）。
 export builtinTypeNames : LangNames -> List String
@@ -1163,16 +1177,11 @@ isHostIoIntrinsicName : String -> Bool
 isHostIoIntrinsicName n =
   startsWith "@vuna@io@" n || startsWith "@vuna@prim_eff_" n || n == "effTimeUs"
 
--- | 行引用是否含宿主标签。
-isIoLangItem : LangItem -> Bool
-isIoLangItem LiEffectIoTag = True
-isIoLangItem _ = False
-
-
 rowRefHasIo : BuiltinRow -> Bool
 rowRefHasIo BRowEmpty = False
 rowRefHasIo (BRowVar _) = False
-rowRefHasIo (BRowLabel li _ tail) = isIoLangItem li || rowRefHasIo tail
+rowRefHasIo (BRowLabel BRIo _ _) = True
+rowRefHasIo (BRowLabel (BRLibrary _) _ tail) = rowRefHasIo tail
 
 -- | 签名是否落到 io 效应（宿主原语的唯一判据）。
 typeHasIoAction : BuiltinTy -> Bool
