@@ -31,10 +31,6 @@ binderIds : List IrBinder -> List Int
 binderIds [] = []
 binderIds (b :: rest) = b.irBinderId :: binderIds rest
 
-isLam : Ir -> Bool
-isLam (IrLam _ _ _) = True
-isLam _ = False
-
 isIntConst : Int -> Ir -> Bool
 isIntConst n (IrInt m) = n == m
 isIntConst _ _ = False
@@ -47,13 +43,6 @@ isIntResult : Maybe IrTy -> Bool
 isIntResult (Just IrTyInt) = True
 isIntResult _ = False
 
-isUnitArrowResult : Maybe IrTy -> Bool
-isUnitArrowResult (Just (IrTyArrow _ dom cod)) =
-  case dom of
-    IrTyData fam [] => fam == unitFam && isIntResult (Just cod)
-    _ => False
-isUnitArrowResult _ = False
-
 checkCase : String -> Bool -> String ->{TEnv.TestEnv} Unit
 checkCase name ok hint = TEnv.check (TExpect.expectTrue name ok hint)
 
@@ -63,8 +52,8 @@ case_absorb_returned () =
   let
     x = intBinder 1 "x"
     y = intBinder 2 "y"
-    raw = mkDef (IrLam [x, y] (mkIrLamSpec IrLamValue (Just IrTyInt)) (IrInt 7)) Nothing
-    d = Arity.normalizeDef unitFam raw
+    raw = mkDef (IrLam [x, y] (mkIrLamSpec (Just IrTyInt)) (IrInt 7)) Nothing
+    d = Arity.normalizeDef raw
     params = irDefParams d
     body = irDefBodyParts d
   in
@@ -80,14 +69,15 @@ export case_keep_unit_boundary : () ->{console, fs, env, clock, EffProcess.proce
 case_keep_unit_boundary () =
   let
     u = unitBinder 3 "u"
-    raw = mkDef (IrLam [u] (mkIrLamSpec IrLamValue (Just IrTyInt)) (IrInt 5)) (Just (IrTyArrow emptyIrRow (IrTyData unitFam []) IrTyInt))
-    d = Arity.normalizeDef unitFam raw
+    raw = mkDef (IrLam [u] (mkIrLamSpec (Just IrTyInt)) (IrInt 5)) (Just (IrTyArrow emptyIrRow (IrTyData unitFam []) IrTyInt))
+    d = Arity.normalizeDef raw
     body = irDefBodyParts d
   in
     let
-      _ = checkCase "arity" (irDefArity d == 0) "zero-arg action keeps arity 0"
-      _ = checkCase "params" (binderIds (irDefParams d) == ([] : List Int)) "zero-arg action keeps empty params"
-      _ = checkCase "expr" (isLam body.defExpr) "action body remains a Unit closure"
+      _ = checkCase "arity" (irDefArity d == 1) "Unit binder is an ordinary runtime parameter"
+      _ = checkCase "params" (binderIds (irDefParams d) == ([3] : List Int)) "Unit binder absorbed into params"
+      _ = checkCase "expr" (isIntConst 5 body.defExpr) "Unit lambda body absorbed"
+      _ = checkCase "resultTy" (isIntResult body.defResultTy) "result is Int"
     in MkUnit
 
 -- | @name absorb-before-unit
@@ -96,19 +86,15 @@ case_absorb_before_unit () =
   let
     x = intBinder 4 "x"
     u = unitBinder 5 "u"
-    raw = mkDef (IrLam [x, u] (mkIrLamSpec IrLamValue (Just IrTyInt)) (IrInt 9)) Nothing
-    d = Arity.normalizeDef unitFam raw
+    raw = mkDef (IrLam [x, u] (mkIrLamSpec (Just IrTyInt)) (IrInt 9)) Nothing
+    d = Arity.normalizeDef raw
     body = irDefBodyParts d
-    restOk =
-      case body.defExpr of
-        IrLam rest _ _ => binderIds rest == ([5] : List Int)
-        _ => False
   in
     let
-      _ = checkCase "arity" (irDefArity d == 1) "absorb x before Unit boundary only"
-      _ = checkCase "params" (binderIds (irDefParams d) == ([4] : List Int)) "params contain only x"
-      _ = checkCase "rest" restOk "remaining lambda starts at Unit binder"
-      _ = checkCase "resultTy" (isUnitArrowResult body.defResultTy) "remaining type is Unit -> Int"
+      _ = checkCase "arity" (irDefArity d == 2) "absorb x and Unit uniformly"
+      _ = checkCase "params" (binderIds (irDefParams d) == ([4, 5] : List Int)) "params contain x and u"
+      _ = checkCase "expr" (isIntConst 9 body.defExpr) "both lambdas absorbed"
+      _ = checkCase "resultTy" (isIntResult body.defResultTy) "result is Int"
     in MkUnit
 
 -- | @name do-not-cross-branches
@@ -117,9 +103,9 @@ case_do_not_cross_branches () =
   let
     x = intBinder 6 "x"
     y = intBinder 7 "y"
-    branchLam = IrIf (IrBool True) (IrLam [x] (mkIrLamSpec IrLamValue (Just IrTyInt)) (IrInt 1)) (IrLam [y] (mkIrLamSpec IrLamValue (Just IrTyInt)) (IrInt 2))
+    branchLam = IrIf (IrBool True) (IrLam [x] (mkIrLamSpec (Just IrTyInt)) (IrInt 1)) (IrLam [y] (mkIrLamSpec (Just IrTyInt)) (IrInt 2))
     raw = mkDef branchLam Nothing
-    d = Arity.normalizeDef unitFam raw
+    d = Arity.normalizeDef raw
     body = irDefBodyParts d
   in
     let
@@ -132,8 +118,8 @@ export case_skip_erased_binders : () ->{console, fs, env, clock, EffProcess.proc
 case_skip_erased_binders () =
   let
     z = intBinder 8 "z"
-    raw = mkDef (IrLam [mkIrBinderErased, z] (mkIrLamSpec IrLamValue (Just IrTyInt)) (IrInt 3)) Nothing
-    d = Arity.normalizeDef unitFam raw
+    raw = mkDef (IrLam [mkIrBinderErased, z] (mkIrLamSpec (Just IrTyInt)) (IrInt 3)) Nothing
+    d = Arity.normalizeDef raw
     body = irDefBodyParts d
   in
     let
@@ -148,9 +134,9 @@ case_idempotent () =
   let
     x = intBinder 9 "x"
     y = intBinder 10 "y"
-    raw = mkDef (IrLam [x, y] (mkIrLamSpec IrLamValue (Just IrTyInt)) (IrInt 4)) Nothing
-    d1 = Arity.normalizeDef unitFam raw
-    d2 = Arity.normalizeDef unitFam d1
+    raw = mkDef (IrLam [x, y] (mkIrLamSpec (Just IrTyInt)) (IrInt 4)) Nothing
+    d1 = Arity.normalizeDef raw
+    d2 = Arity.normalizeDef d1
     body = irDefBodyParts d2
   in
     let

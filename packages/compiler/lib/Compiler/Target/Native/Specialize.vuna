@@ -101,7 +101,7 @@ irKeyBody (IrBool b) = if b then "B1" else "B0"
 irKeyBody (IrFloatLit bits) = "f" ++ wrapKey (strFromInt bits)
 irKeyBody (IrLet bs scrut body) = "l" ++ bindersKey bs ++ irKey scrut ++ irKey body
 irKeyBody (IrLam bs spec body) =
-  "L" ++ bindersKey bs ++ lamRoleKey spec.irLamRole ++ tyKey spec.irLamResultTy ++ irKey body
+  "L" ++ bindersKey bs ++ tyKey spec.irLamResultTy ++ irKey body
 
 irKeyBody (IrApp _ f a) = "a" ++ irKey f ++ irKey a
 irKeyBody (IrTail inner) = "e" ++ irKey inner
@@ -111,11 +111,6 @@ irKeyBody (IrNatCase@{ scrut, fresh, zero = z, succ = s, catch = c }) =
   "N"
     ++ irKey scrut ++ wrapKey (strFromInt fresh) ++ altMaybeKey z ++ altMaybeKey s ++ altMaybeKey c
 irKeyBody (IrConcatMany parts) = "y" ++ irsKey parts
-lamRoleKey : IrLamRole -> String
-lamRoleKey IrLamBeta = "b"
-lamRoleKey IrLamValue = "v"
-lamRoleKey IrLamParam = "p"
-
 -- 子键序列：`0` = 空，`1` = 非空；每个元素键自带长度前缀，拼接无歧义。
 irsKey : List Ir -> String
 irsKey [] = "0"

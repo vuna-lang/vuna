@@ -5416,7 +5416,7 @@ genDefsGoFuel fuel defTbl defIdx recSet all pools floats allocSet fams labels pf
 nativeUnitKeyOf : UnitGenCtx -> List IrDef -> List (List (Int, Int, Int)) -> String
 nativeUnitKeyOf ctx ownDefs ownFacts =
   let
-    keyVersion = "native-unit-codegen 7"
+    keyVersion = "native-unit-codegen 8"
     closureNames =
       reachableNameList (ctx.ugDepBudget + length ownDefs) ctx.ugDefTbl (map irDefName ownDefs)
     closureDigests = join "" (map (\n => lookupDefDigest ctx.ugDefDigest n) closureNames)
@@ -5981,8 +5981,8 @@ entryShowIr (IrRt (RtC RtIrShowFloat)) = Just EntryShowFloat
 entryShowIr (IrGlobal g) = if g == mainShowDefName then Just EntryShowMain else Nothing
 entryShowIr _ = Nothing
 
-startFunc : LangNames -> EntryShow -> String -> Maybe String -> List String -> List String -> InitNeeds -> NativeFunc
-startFunc ln show mainName entryRunM handlers cafs needs =
+startFunc : LangNames -> EntryShow -> String -> List String -> InitNeeds -> NativeFunc
+startFunc ln show mainName cafs needs =
   let
     -- 初始栈：`[rsp]=argc`、`[rsp+8]=argv[0]…`、`argv+8*(argc+1)=envp[0]…`。
     -- 必须在 `and rsp,-16` 之前取。
@@ -6046,15 +6046,8 @@ startFunc ln show mainName entryRunM handlers cafs needs =
       append
         initVdsoInstrs
         (append initStackInstrs $ append initMemGc [ICall (nativeRtLabel "init_timeout")])
-    runPart =
-      ((case entryRunM of
-        Just rm => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeFuncLabel rm)]
-        Nothing => []) : List Instr)
-    -- 入口 handler 是普通定义：机器路径不需要「io 直连」标记（旧的 `rt_next_io`
-    -- 只服务已删除的栈拷贝运行时）。
-    markIo : String -> List Instr
-    markIo h = [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeFuncLabel h)]
-    handlerPart = concatMap markIo handlers
+    -- 入口目标始终是零参定义：动作入口的 handler 包裹和 Unit 应用已经在 lowering
+    -- 合成的零参入口壳中变成普通 IR 调用，这里不再有入口专用应用层。
     -- 零参顶层定义在入口求值一次：值写回各自的 `.bss` 槽（`IrGlobal` 引用只读槽）。
     -- 依赖顺序由 `cafOrderOf` 的拓扑序保证（体里可达的其它 CAF 在前）。
     cafInit =
@@ -6079,7 +6072,7 @@ startFunc ln show mainName entryRunM handlers cafs needs =
     callMain =
       append
         (append [(IOp (IBinReg "and" Rsp (OpImm (0 - 16)))), (IOp (IMov (OpRip nativeStackTopLabel) (OpReg Rsp)))] runtimeInitInstrs)
-        (append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart runPart)
+        (append cafInit $ append gcProbeStartInstrs [ICall (nativeFuncLabel mainName)])
     printer =
       ((case show of
         EntryShowNone => []
@@ -6969,8 +6962,6 @@ record NativePrepared where
   npreRecNames : List String
   nprePfacts : List (List (Int, Int, Int))
   npreMainName : String
-  npreEntryRun : Maybe String
-  npreHandlers : List String
   npreShow : EntryShow
   npreTyDecls : List IrTyDecl
   npreListFam : Maybe IrListFam
@@ -7002,7 +6993,6 @@ prepareNativeProgram ln level fullChecks printResult dump program =
     Just e =>
       let
         mainName = irEntryMainOf e
-        entryRunM = if irEntryIsActionOf e then irEntryRunOf e else Nothing
       in case findDef mainName defs0 of
         Nothing =>
           NativePreparedRejected
@@ -7017,10 +7007,7 @@ prepareNativeProgram ln level fullChecks printResult dump program =
               Nothing => NativePreparedRejected $ NativeUnsupported "native target: custom Show entry is not supported yet"
               Just show =>
                 let
-                  baseSeeds =
-                    case entryRunM of
-                      Just rm => append [mainName, rm] (irEntryHandlersOf e)
-                      Nothing => append [mainName] (irEntryHandlersOf e)
+                  baseSeeds = ([mainName] : List String)
                   seeds0 =
                     case show of
                       EntryShowFloat => floatRenderName ln :: baseSeeds
@@ -7114,8 +7101,6 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                                     (append endSt.nsAccNames endSt.nsRecNames)
                                     pfacts
                                     mainName
-                                    entryRunM
-                                    (irEntryHandlersOf e)
                                     show
                                     unit0.irUnitTyDecls
                                     (irProgSharedOf program).irSharedListFam)
@@ -7130,8 +7115,6 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
     fpools = order.nosFpools
     allocs = p.npreAllocs
     mainName = p.npreMainName
-    entryRunM = p.npreEntryRun
-    handlers = p.npreHandlers
     show = p.npreShow
     tyDecls = p.npreTyDecls
     listFam = p.npreListFam
@@ -7175,7 +7158,7 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
             needs = secondOf initRes
             baseFuncs = if needs.inStack then rawFuncs else map stripFuncChecks rawFuncs
             facts = if needs.inStack then rawFacts else funcFactsOf baseFuncs
-            start = startFunc ln show mainName entryRunM handlers order.nosCafOrder needs
+            start = startFunc ln show mainName order.nosCafOrder needs
             -- 产物只保留 `_start` 与程序代码可达的运行时函数：未用的
             -- init_* / env 解析 / 文件 / spawn 等不再进二进制。
             liveFinal = reachFuncLabelsWith facts $ append renderSeeds $ funcLabelRefs start

@@ -98,10 +98,8 @@ validateProgram p =
     Just e =>
       if not (memName e.irEntryMain (map irDefName defs)) then
         icInternal "IR entry references an undefined main: `${e.irEntryMain}`"
-      else if not e.irEntryIsAction && (e.irEntryRunMain /= Nothing || not (isEmptyStrList e.irEntryHandlers) || not (isEmptyStrList e.irEntryRowTags)) then
+      else if not e.irEntryIsAction && (not (isEmptyStrList e.irEntryHandlers) || not (isEmptyStrList e.irEntryRowTags)) then
         icInternal "IR entry is classified as a value but carries action metadata"
-      else if e.irEntryRunMain == Nothing && not (isEmptyStrList e.irEntryHandlers) then
-        icInternal "IR entry has action handlers without an entry runtime boundary"
       else
         validateUnit shared u
 
@@ -124,14 +122,10 @@ targetSymbols u =
     defs = concatMap irGroupDefs u.irUnitGroups
     seeds =
       case u.irUnitEntry of
-        Just e => append [e.irEntryMain] (append (maybeRunMain e.irEntryRunMain) e.irEntryHandlers)
+        Just e => ([e.irEntryMain] : List String)
         Nothing => map irDefName defs
     live = reachableDefs seeds defs
   in append (concatMap irSymbolsOfDef live) (irSymbolsOfEntry u.irUnitEntry)
-
-maybeRunMain : Maybe String -> List String
-maybeRunMain Nothing = []
-maybeRunMain (Just name) = [name]
 
 firstUnsupported : String -> List (IrRtSym, Maybe Int) -> Maybe IrRtSym
 firstUnsupported target [] = Nothing

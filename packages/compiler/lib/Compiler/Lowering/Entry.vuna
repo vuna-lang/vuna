@@ -61,17 +61,16 @@ lowerEntryOf ln entryMain defs =
                  MainRowEmpty =>
                    -- 纯零参 Unit 函数应由 Elab 的 `@vuna@main_entry` wrapper 收成普通值；
                    -- 未包装的入口保持普通值语义，不把空行当动作。
-                   OkC $ Just $ IrEntry (mainShowIr ln defMap ty) entryMain False Nothing [] []
+                   OkC $ Just $ IrEntry (mainShowIr ln defMap ty) entryMain False [] []
                  MainRowBuiltin tags =>
                    let
                      handlers = filterMapRunDefault ln tags
-                     runName = mainRunNameOf tags
                    in case firstMissingHandler defs handlers of
                         Just missing => icInternal "entry handler missing from internal runtime: ${missing}"
-                        Nothing => OkC $ Just $ IrEntry (mainShowIr ln defMap innerTy) entryMain True (Just runName) handlers tags
+                        Nothing => OkC $ Just $ IrEntry (mainShowIr ln defMap innerTy) entryMain True handlers tags
                  MainRowUnhandled =>
                    icInternal "entry row is not a closed pure/builtin row (Elab row check should reject it)"
-          Nothing => OkC $ Just $ IrEntry (mainShowIr ln defMap ty) entryMain False Nothing [] []
+          Nothing => OkC $ Just $ IrEntry (mainShowIr ln defMap ty) entryMain False [] []
 
 firstMissingHandler : List DtDef -> List String -> Maybe String
 firstMissingHandler _ [] = Nothing
@@ -79,10 +78,6 @@ firstMissingHandler defs (name :: rest) =
   case findDtDef name defs of
     Just _ => firstMissingHandler defs rest
     Nothing => Just name
-
--- 不论 main 行是否为空（有无内建宿主标签），统一由隐藏入口执行边界关闭动作入口。
-mainRunNameOf : List String -> String
-mainRunNameOf _ = entryRunName
 
 -- 只保留有宿主实现的内建标签（`builtinEffectImplOf` 为空则跳过）。
 filterMapRunDefault : LangNames -> List String -> List String

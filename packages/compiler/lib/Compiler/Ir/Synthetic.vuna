@@ -144,4 +144,4 @@ normalizeRtLocEntry : (String -> String) -> Maybe IrEntry -> Maybe IrEntry
 normalizeRtLocEntry _ Nothing = Nothing
 normalizeRtLocEntry norm (Just e) =
   Just
-    (IrEntry (normalizeRtLocPaths norm (irEntryShowOf e)) (irEntryMainOf e) (irEntryIsActionOf e) (irEntryRunOf e) (irEntryHandlersOf e) (irEntryRowTagsOf e))
+    (IrEntry (normalizeRtLocPaths norm (irEntryShowOf e)) (irEntryMainOf e) (irEntryIsActionOf e) (irEntryHandlersOf e) (irEntryRowTagsOf e))

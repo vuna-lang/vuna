@@ -21,6 +21,7 @@ import Base.Data.List as List
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Ir.Model
+import Compiler.Ir.Arity as Arity
 import Compiler.Ir.Sym
 import Compiler.Ir.Analysis
 import Compiler.Ir.Synthetic as Synthetic
@@ -211,17 +212,18 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
         Just info =>
           let
             name = cloneNameOf g used
-            clone =
+            rawClone =
               IrDef@{
                 name,
-                arity = irDefArity d,
+                arity = 0,
                 deps = irDefDeps d,
                 ty = irDefTy d,
-                body = splitDefBodyIr info.ciBody,
+                body = IrDefBody [] Nothing info.ciBody,
                 recOk = irDefRecValueOk d,
                 initGuard = irDefInitGuard d,
                 span = irDefSpan d
               }
+            clone = Arity.normalizeDef rawClone
           in collectClauseClonesGo ln
             rest
             (name :: used)
@@ -852,7 +854,7 @@ buildHandleFor unitFam False False keyId ret opH comp next = buildHandle unitFam
 
 unitArrowLam : String -> IrBinder -> Ir -> Ir
 unitArrowLam unitFam u body =
-  IrLam [IrBinder u.irBinderId u.irBinderName u.irBinderErased (Just (IrTyData unitFam []))] (mkIrLamSpec IrLamValue (Just IrTyOpaque)) body
+  IrLam [IrBinder u.irBinderId u.irBinderName u.irBinderErased (Just (IrTyData unitFam []))] (mkIrLamSpec (Just IrTyOpaque)) body
 
 -- | `\u -> @ir@d@handle keyId ret opH comp`：普通 Unit 箭头 lambda。
 buildHandle : String -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)

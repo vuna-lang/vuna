@@ -295,8 +295,7 @@ effectImplName (Just name) = name
 -- 名单豁免（删掉它们会让可执行包在运行期找不到入口）。
 export runtimeContractNames : List String
 runtimeContractNames =
-  entryRunName
-    :: append [mainShowDefName, mainEntryDefName] (concatMap effectRuntimeNames builtinEffects)
+  append [mainShowDefName, mainEntryDefName] (concatMap effectRuntimeNames builtinEffects)
 
 effectRuntimeNames : BuiltinEffect -> List String
 effectRuntimeNames e = filter (\n => n /= "") [effectImplName e.beImpl]
@@ -370,16 +369,11 @@ primEraseName = "prim_erase"
 export mainShowDefName : String
 mainShowDefName = "@vuna@main_show"
 
--- | 入口 wrapper 名：`main` 是单参数 `Unit` 函数（`() ->{r} a` / `() ->{} a`）时，
--- Elab 收尾合成 `@vuna@main_entry = main MkUnit` 这个零参定义并把入口名指向它；
--- IR 与后端因此只看到零参入口。`@` 不在用户标识符语法里，不会与用户定义冲突。
+-- | 零参入口壳名：纯 `Unit` 入口由 Elab 收尾合成 `main MkUnit`；动作入口由
+-- Lowering 组装阶段合成唯一零参壳（handler 链包裹后应用 Unit）。IR 与后端因此
+-- 始终只调用零参入口目标。`@` 不在用户标识符语法里，不会与用户定义冲突。
 export mainEntryDefName : String
 mainEntryDefName = "@vuna@main_entry"
-
--- | 入口边界的隐藏执行名（编译器内建 helper）：codegen 的 main 钩子引用它，
--- 在默认 handler 安装后把最终入口 thunk 应用到 Unit。源码不可命名此帮助名。
-export entryRunName : String
-entryRunName = "@vuna@entry@run"
 
 -- | `st s` 作用域收口 helper：绑定全新作用域参数 `s`，只关闭匹配的 `st s`。
 export stScopeName : String

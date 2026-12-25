@@ -91,17 +91,6 @@ deriving (Eq, Enumerate)
 irDefTags : List IrDefTag
 irDefTags = allValues
 
--- | `IrLamRole` 的线格式 tag 表：显式声明且只在末尾追加，不依赖模型枚举的
--- `Enumerate` 顺序（模型里插入构造子不得漂移缓存/跨进程字节格式）。
-data IrLamRoleTag : Type where
-  IrLamRoleTagBeta : IrLamRoleTag
-  IrLamRoleTagValue : IrLamRoleTag
-  IrLamRoleTagParam : IrLamRoleTag
-deriving (Eq, Enumerate)
-
-irLamRoleTags : List IrLamRoleTag
-irLamRoleTags = allValues
-
 -- ---------------------------------------------------------------
 -- 原子封装
 -- ---------------------------------------------------------------
@@ -438,7 +427,7 @@ encIrCases fuel (IrFloatLit bits) acc = B.encTagAt irTags IrTagFloatLit (B.encIn
 encIrCases fuel (IrLet bs scrut body) acc =
   B.encTagAt irTags IrTagLet $ encBinders (fuel - 1) bs $ encIr (fuel - 1) scrut $ encIr (fuel - 1) body acc
 encIrCases fuel (IrLam bs spec body) acc =
-  B.encTagAt irTags IrTagLam $ encBinders (fuel - 1) bs $ encIrLamRole spec.irLamRole $ encIrTyM (fuel - 1) spec.irLamResultTy $ encIr (fuel - 1) body acc
+  B.encTagAt irTags IrTagLam $ encBinders (fuel - 1) bs $ encIrTyM (fuel - 1) spec.irLamResultTy $ encIr (fuel - 1) body acc
 
 encIrCases fuel (IrApp appTy f a) acc =
   B.encTagAt irTags IrTagApp $ encAppTy (fuel - 1) appTy $ encIr (fuel - 1) f $ encIr (fuel - 1) a acc
@@ -456,13 +445,6 @@ encIrCases fuel (IrNatCase@{ scrut = scrut, fresh = fresh, zero = zero, succ = s
     IrTagNatCase
     (encIr (fuel - 1) scrut $ B.encInt fresh $ encAltM (fuel - 1) zero $ encAltM (fuel - 1) succ $ encAltM (fuel - 1) catch acc)
 encIrCases fuel (IrConcatMany parts) acc = B.encTagAt irTags IrTagConcatMany (encIrs (fuel - 1) parts acc)
-
-encIrLamRole : IrLamRole -> List String -> List String
-encIrLamRole role acc =
-  case role of
-    IrLamBeta => B.encTagAt irLamRoleTags IrLamRoleTagBeta acc
-    IrLamValue => B.encTagAt irLamRoleTags IrLamRoleTagValue acc
-    IrLamParam => B.encTagAt irLamRoleTags IrLamRoleTagParam acc
 
 encIrs : Int -> List Ir -> List String -> List String
 encIrs fuel xs acc = "[" :: strFromInt (B.lenOf xs) :: ":" :: encIrsGo fuel xs acc
@@ -616,24 +598,10 @@ decIrLam : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrLam fuel c =
   B.thenPair (decBinders fuel c) (
     \bs, c1 =>
-      B.thenPair (decIrLamRole fuel c1) (
-        \role, c2 =>
-          B.thenPair (decIrTyM fuel c2) (
-            \bodyTy, c3 => B.thenPair (decIr fuel c3) (\body, c4 => Just (IrLam bs (mkIrLamSpec role bodyTy) body, c4))
-          )
+      B.thenPair (decIrTyM fuel c1) (
+        \bodyTy, c2 => B.thenPair (decIr fuel c2) (\body, c3 => Just (IrLam bs (mkIrLamSpec bodyTy) body, c3))
       )
   )
-
-decIrLamRole : Int -> B.Cur -> Maybe (IrLamRole, B.Cur)
-decIrLamRole fuel c =
-  B.thenPair (B.decTag fuel c) (\tag, rest =>
-    case B.tagOfIndex irLamRoleTags tag of
-      Nothing => Nothing
-      Just roleTag =>
-        case roleTag of
-          IrLamRoleTagBeta => Just (IrLamBeta, rest)
-          IrLamRoleTagValue => Just (IrLamValue, rest)
-          IrLamRoleTagParam => Just (IrLamParam, rest))
 
 decIrApp : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrApp fuel c =
@@ -755,7 +723,7 @@ encEntry fuel e acc =
   encIr
     (fuel - 1)
     e.irEntryShow
-    (B.encStr e.irEntryMain $ B.encBool e.irEntryIsAction $ B.encMaybe B.encStr e.irEntryRunMain $ encStrs e.irEntryHandlers $ encStrs e.irEntryRowTags acc)
+    (B.encStr e.irEntryMain $ B.encBool e.irEntryIsAction $ encStrs e.irEntryHandlers $ encStrs e.irEntryRowTags acc)
 
 
 -- ---------------------------------------------------------------

@@ -4,7 +4,7 @@ effect appConsole
   fun log : String -> Int
 
 prog : () ->{appConsole} Int
-prog =
+prog () =
   let
     y = log "hello"
   in y + 7

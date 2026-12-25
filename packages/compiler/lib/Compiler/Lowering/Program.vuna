@@ -208,7 +208,7 @@ finOfNatSuccIr =
     ib = IrBinder (-1002) (IrBUser "i") False (Just IrTyInt)
   in IrLam
     [kb, ib]
-    (mkIrLamSpec IrLamValue (Just IrTyInt))
+    (mkIrLamSpec (Just IrTyInt))
     (IrIf (IrRtApp (RtC RtGtInt) [IrVar ib, IrVar kb]) (IrVar kb) (IrVar ib))
 
 -- | 顶层名引用：Nat / Fin 构造子 / 程序构造子 / 内建 / 普通运行时定义。
@@ -256,7 +256,7 @@ lowerIntrinsicRef env i =
       case intrinsicRuntime i of
         IRtDirect => prim
         IRtUnitArrow =>
-          IrLam [Synthetic.unitArrowBinderOf (unitTypeName (lwLangOf env))] (mkIrLamSpec IrLamValue (Just IrTyOpaque)) prim
+          IrLam [Synthetic.unitArrowBinderOf (unitTypeName (lwLangOf env))] (mkIrLamSpec (Just IrTyOpaque)) prim
   in lowerBridgeGuard env sym value
 
 -- 需要 List 桥接的内建：程序必须声明 canonical `Base.Data.List.List` 族，
@@ -279,82 +279,23 @@ record LamParam where
   lamParamName : String
   lamParamRig : Rig
   lamParamTy : Maybe Term
-  lamParamOrigin : LamOrigin
 
 record LamChainIn where
   lamChainBinders : List LamParam
   lamChainBody : Term
   lamChainResultTy : Maybe Term
 
--- λ 链的 IR 角色：链内角色已同质，直接按 Core 侧显式 `LamOrigin` 映射。
-export data LamOriginKind(..) : Type where
-  LamKindBeta : LamOriginKind
-  LamKindParam : LamOriginKind
-  LamKindOther : LamOriginKind
-
-lamOriginKind : LamOrigin -> LamOriginKind
-lamOriginKind LamLetBeta = LamKindBeta
-lamOriginKind LamDefParam = LamKindParam
-lamOriginKind LamValue = LamKindOther
-
-lamKindEq : LamOriginKind -> LamOriginKind -> Bool
-lamKindEq a b =
-  case a of
-    LamKindBeta =>
-      case b of
-        LamKindBeta => True
-        LamKindParam => False
-        LamKindOther => False
-    LamKindParam =>
-      case b of
-        LamKindBeta => False
-        LamKindParam => True
-        LamKindOther => False
-    LamKindOther =>
-      case b of
-        LamKindBeta => False
-        LamKindParam => False
-        LamKindOther => True
-
-lamKindRole : LamOriginKind -> IrLamRole
-lamKindRole kind =
-  case kind of
-    LamKindBeta => IrLamBeta
-    LamKindParam => IrLamParam
-    LamKindOther => IrLamValue
-
--- λ 链的 IR 角色：链内角色已同质，直接按 Core 侧显式 `LamOrigin` 映射。
-chainLamRole : List LamParam -> IrLamRole
-chainLamRole params =
-  case params of
-    p :: _ => lamKindRole (lamOriginKind p.lamParamOrigin)
-    [] => IrLamValue
-
+-- 连续 λ 统一收集，不再按 Core 侧 `LamOrigin` 分链或决定调用约定。
 collectLamChainIn : Term -> LamChainIn
 collectLamChainIn (TLam@{ name, rig, slot, body, .. }) =
   let
-    kind = lamOriginKind (lamOriginOf slot)
-    p = collectLamChainInKind kind body
+    p = collectLamChainIn body
     result =
       case p.lamChainResultTy of
         Just _ => p.lamChainResultTy
         Nothing => lamResultTyOf slot
-  in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
+  in LamChainIn (LamParam name rig (lamBinderTyOf slot) :: p.lamChainBinders) p.lamChainBody result
 collectLamChainIn t = LamChainIn [] t Nothing
-
-collectLamChainInKind : LamOriginKind -> Term -> LamChainIn
-collectLamChainInKind kind (TLam@{ name, rig, slot, body, .. }) =
-  if lamKindEq kind (lamOriginKind (lamOriginOf slot)) then
-    let
-      p = collectLamChainInKind kind body
-      result =
-        case p.lamChainResultTy of
-          Just _ => p.lamChainResultTy
-          Nothing => lamResultTyOf slot
-    in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
-  else
-    LamChainIn [] (TLam@{ name, rig, slot, span = spanEmpty, body }) Nothing
-collectLamChainInKind _ t = LamChainIn [] t Nothing
 
 lowerLamFuel : Int -> LwEnv -> LwSt -> List IrBinder -> String -> Rig -> LamSlot -> Span -> Term -> Check (Ir, LwSt)
 lowerLamFuel fuel env st binders name rig slot sp body =
@@ -389,17 +330,13 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
                   case resultIr of
                     Just _ => resultIr
                     Nothing => irResultTyOf b
-              in OkC (IrLam (filter (\x => not (binderErasedOf x)) bs) (mkIrLamSpec (chainLamRole params) (justTy resultIr2)) b, st2)
+              in OkC (IrLam (filter (\x => not (binderErasedOf x)) bs) (mkIrLamSpec (justTy resultIr2)) b, st2)
       )
 
--- 顶层定义体：签名箭头与 λ 链的运行时 binder 逐位对应时用签名回填 binder 类型
--- （其余情形按 Core 侧注解 lowering）。
-lowerDefBodyTerm : LwEnv -> LwSt -> Term -> Maybe IrTy -> Check (IrDefBody, LwSt)
-lowerDefBodyTerm env st body defTy =
-  Compiler.Common.Check.bind (lowerDefBodyIr env st body defTy) (
-    \p => case p of
-      (ir, st2) => OkC (splitDefBodyIr ir, st2)
-  )
+-- 顶层定义体：统一 lowering 为 Ir 表达式，顶层参数由 `Ir.Arity` 从根部运行时 λ
+-- 统一拆出。签名箭头与 λ 链逐位对应时仍用签名回填 binder 类型。
+lowerDefBodyTerm : LwEnv -> LwSt -> Term -> Maybe IrTy -> Check (Ir, LwSt)
+lowerDefBodyTerm env st body defTy = lowerDefBodyIr env st body defTy
 
 lowerDefBodyIr : LwEnv -> LwSt -> Term -> Maybe IrTy -> Check (Ir, LwSt)
 lowerDefBodyIr env st body defTy =
@@ -483,28 +420,6 @@ bindersOfParamsHint env outer hints id (p :: rest) =
 
 runtimeArg : (Term, Rig) -> Bool
 runtimeArg p = not $ rigIsErased $ secondOf p
-
--- | 入口边界：把零参动作（普通 Unit 箭头值）应用到 Unit 实参。
-entryRunArgBinder : IrBinder
-entryRunArgBinder = IrBinder (-777001) (IrBUser "entryRunArg") False (Just IrTyOpaque)
-
-entryRunIrDef : LangNames -> IrDef
-entryRunIrDef ln =
-  let
-    unitTy = IrTyData (unitTypeName ln) []
-    unitVal = IrCtor@{ family = unitTypeName ln, ctor = unitCtorName ln, tys = Nothing, args = [] }
-    argTy = IrTyArrow (irRowOpen "r") unitTy IrTyOpaque
-    body = IrApp (Just (argTy, IrTyOpaque)) (IrVar entryRunArgBinder) unitVal
-  in IrDef@{
-    name = entryRunName,
-    arity = 1,
-    deps = [],
-    ty = Just (IrTyArrow emptyIrRow argTy IrTyOpaque),
-    body = IrDefBody [entryRunArgBinder] (Just IrTyOpaque) body,
-    recOk = False,
-    initGuard = False,
-    span = Nothing
-  }
 
 -- | `@vuna@scope@st e`：作用域 `st s` 行收口；擦除的参数 λ 在 lowering 中消失，
 -- 运行时就是同一动作 thunk。
@@ -1654,12 +1569,12 @@ lowerDef env st d =
                 arity = 0,
                 deps = factsDepsOf env (dtDefName d),
                 ty = defTy,
-                body = bodyDef,
+                body = IrDefBody [] Nothing bodyDef,
                 recOk = recursiveValueAllowedIn body,
                 initGuard = False,
                 span = dtDefSpan d
               }
-            normalized = Arity.normalizeDef (unitTypeName (lwLangOf env)) raw
+            normalized = Arity.normalizeDef raw
             arity = irDefArity normalized
           in OkC
             (IrDef@{
@@ -1995,9 +1910,10 @@ export assembleProgramOf : LangNames -> IrShared -> List String -> List String -
 assembleProgramOf ln shared defOrder dataOrder units entry =
   let
     rawDefs0 = concatMap unitDefsOf units
-    hasEntryRun = memName entryRunName (map irDefName rawDefs0)
-    rawDefs = if hasEntryRun then rawDefs0 else append rawDefs0 [entryRunIrDef ln]
-    defOrder2 = if hasEntryRun then defOrder else append defOrder [entryRunName]
+    shelled = withEntryShell ln rawDefs0 defOrder entry
+    rawDefs = shelled.esDefs
+    defOrder2 = shelled.esOrder
+    entry2 = shelled.esEntry
     rawDecls = concatMap unitDeclsOf units
     defTbl = HashMap.insertAll (map (\d => (irDefName d, d)) rawDefs) (HashMap.fromList [])
     declTbl = HashMap.insertAll (map (\d => (tyDeclNameOf d, d)) rawDecls) (HashMap.fromList [])
@@ -2014,12 +1930,53 @@ assembleProgramOf ln shared defOrder dataOrder units entry =
                     Compiler.Common.Check.bind (renumberGroups 1 groups defTbl2) (
                         \q =>
                           let
-                            program = IrProgram shared (IrUnit allDecls (firstOf q) (anyUnitHasList units) (tyDeclRefs allDecls) entry)
+                            program = IrProgram shared (IrUnit allDecls (firstOf q) (anyUnitHasList units) (tyDeclRefs allDecls) entry2)
                           in Compiler.Common.Check.bind (validateProgram program) (\_ => OkC program)
                       )
                 )
           )
     )
+
+record EntryShelled where
+  esDefs : List IrDef
+  esOrder : List String
+  esEntry : Maybe IrEntry
+
+-- | 动作入口合成唯一的零参入口壳：`handler 链 main MkUnit`。
+-- 壳内全部是普通 IR 应用，handler 顺序保持行顺序（后者在外层）；纯值入口不加壳。
+-- 这样 native 入口永远只调用零参目标，`IrEntry.isAction` 不参与调用约定。
+withEntryShell : LangNames -> List IrDef -> List String -> Maybe IrEntry -> EntryShelled
+withEntryShell ln rawDefs defOrder entry =
+  case entry of
+    Nothing => EntryShelled rawDefs defOrder Nothing
+    Just e =>
+      if not (irEntryIsActionOf e) then
+        EntryShelled rawDefs defOrder entry
+      else
+        let
+          handlers = irEntryHandlersOf e
+          mainName = irEntryMainOf e
+          unitVal = IrCtor@{ family = unitTypeName ln, ctor = unitCtorName ln, tys = Nothing, args = [] }
+          actionExpr = foldEntryHandlers handlers (IrGlobal mainName)
+          fullExpr = IrApp (Just (IrTyOpaque, IrTyOpaque)) actionExpr unitVal
+          shell =
+            IrDef@{
+              name = mainEntryDefName,
+              arity = 0,
+              deps = irGlobalsOf fullExpr,
+              ty = Just IrTyOpaque,
+              body = IrDefBody [] (Just IrTyOpaque) fullExpr,
+              recOk = False,
+              initGuard = False,
+              span = Nothing
+            }
+          entry2 = IrEntry (irEntryShowOf e) mainEntryDefName True handlers (irEntryRowTagsOf e)
+        in EntryShelled (append rawDefs [shell]) (append defOrder [mainEntryDefName]) (Just entry2)
+
+foldEntryHandlers : List String -> Ir -> Ir
+foldEntryHandlers [] expr = expr
+foldEntryHandlers (h :: rest) expr =
+  foldEntryHandlers rest (IrApp (Just (IrTyOpaque, IrTyOpaque)) (IrGlobal h) expr)
 
 -- | 按程序顺序取定义：顺序表是程序级运行时定义集合，单元多出来的类型级定义不写。
 orderedDefsOf : List String -> HashMap String IrDef -> Check (List IrDef)

@@ -220,30 +220,19 @@ export record IrAlt(..) where
   irAltBody : Ir
 
 -- ---------------------------------------------------------------
--- λ 角色（闭合集合）
+-- λ 节点注记
 -- ---------------------------------------------------------------
--- | 表达式 λ 的语义角色。Lowering 在 Core 侧就按 `LamOrigin` 定死；后续 pass
---   等 pass 只按角色决定语义变换，不再看可缺的类型注记。新增角色时所有 `case`
---   必须同步（闭合 enum 穷尽匹配）。
-export data IrLamRole(..) : Type where
-  -- | let / 模式绑定降级出的 β-redex λ。
-  IrLamBeta : IrLamRole
-  -- | 普通值 λ（用户函数、合成续延、handler clause 等）。
-  IrLamValue : IrLamRole
-  -- | 顶层定义的显式形参链 λ（Lowering 拆成 IrDefBody.defParams）。
-  IrLamParam : IrLamRole
-deriving (Eq, Enumerate)
-
--- | λ 节点的角色 + 体运行时结果类型注记（注记可缺，只服务代码生成 / 诊断）。
+-- 顶层定义的运行时参数与表达式 λ 不再靠角色区分：定义 arity 由 `Ir.Arity` 从根部
+-- 连续运行时 λ 统一派生。这里只保留体运行时结果类型注记（可缺，只服务代码生成 /
+-- 诊断）。
 export record IrLamSpec(..) where
-  irLamRole : IrLamRole
   irLamResultTy : Maybe IrTy
 
-export mkIrLamSpec : IrLamRole -> Maybe IrTy -> IrLamSpec
-mkIrLamSpec role ty = IrLamSpec role ty
+export mkIrLamSpec : Maybe IrTy -> IrLamSpec
+mkIrLamSpec ty = IrLamSpec ty
 
 export irLamSpecSetTy : IrLamSpec -> Maybe IrTy -> IrLamSpec
-irLamSpecSetTy spec ty = IrLamSpec spec.irLamRole ty
+irLamSpecSetTy spec ty = IrLamSpec ty
 
 
 -- ---------------------------------------------------------------
@@ -394,15 +383,11 @@ export record IrDefBody(..) where
 
 
 -- | 把定义体是外层 IrLam 链的形态拆成参数表 + 表达式体。
---   只拆一层（Lowering 已把连续 TLam 合并成一条链）；零参箭头是普通 Unit 域箭头，
---   其 Unit 参数也是普通定义参数。
+--   定义参数就是根部连续的普通运行时 λ，不再按角色或 binder 类型筛选。
 export splitDefBodyIr : Ir -> IrDefBody
 splitDefBodyIr ir =
   case ir of
-    IrLam bs spec body =>
-      case spec.irLamRole of
-        IrLamParam => IrDefBody bs spec.irLamResultTy body
-        _ => IrDefBody [] Nothing ir
+    IrLam bs spec body => IrDefBody bs spec.irLamResultTy body
     _ => IrDefBody [] Nothing ir
 
 -- | 把定义参数重新装配成 `IrLam` 形态（只给仍需读取函数形参与结果标注的消费者）。
@@ -411,7 +396,7 @@ defBodyAsIr db =
   if isEmptyBinderList db.defParams then
     db.defExpr
   else
-    IrLam db.defParams (mkIrLamSpec IrLamParam db.defResultTy) db.defExpr
+    IrLam db.defParams (mkIrLamSpec db.defResultTy) db.defExpr
 
 isEmptyBinderList : List IrBinder -> Bool
 isEmptyBinderList [] = True
@@ -474,12 +459,11 @@ export record IrGroup(..) where
 export record IrEntry(..) where
   -- | 展示函数节点（合成符号 `@ir@showInt` 等，或合成的 `@vuna@main_show` 值引用）。
   irEntryShow : Ir
-  -- | main 运行时值定义的源码名（通常是 `main`）。
+  -- | 入口零参目标名：通常是 `main`，动作入口指向 lowering 合成的 `@vuna@main_entry` 壳。
   irEntryMain : String
-  -- | main 是否是动作（`() ->{r} a`）：True 时先跑 入口执行边界 与io handler。
+  -- | main 是否是动作（`() ->{r} a`）：只用于入口分类 / handler / 展示校验，
+  --   不决定调用约定；入口目标本身始终是零参调用形态。
   irEntryIsAction : Bool
-  -- | 动作 main 的 入口执行边界 源码名（非动作为 Nothing）。
-  irEntryRunMain : Maybe String
   -- | 动作行里的内建 io 效应 handler（源码名，行顺序：后出现的包在外层）。
   irEntryHandlers : List String
   -- | 动作行里的内建 io 效应标签（行顺序，供目标能力检查）。
@@ -681,27 +665,23 @@ maybeAltBodies (Just alt) = [irAltBodyOf alt]
 
 -- | 入口展示函数节点。
 export irEntryShowOf : IrEntry -> Ir
-irEntryShowOf (IrEntry show main isAction entryRun handlers rowTags) = show
+irEntryShowOf (IrEntry show main isAction handlers rowTags) = show
 
--- | 入口 main 的源码名。
+-- | 入口零参目标名（动作入口指向合成入口壳）。
 export irEntryMainOf : IrEntry -> String
-irEntryMainOf (IrEntry show main isAction entryRun handlers rowTags) = main
+irEntryMainOf (IrEntry show main isAction handlers rowTags) = main
 
 -- | main 是否是动作。
 export irEntryIsActionOf : IrEntry -> Bool
-irEntryIsActionOf (IrEntry show main isAction entryRun handlers rowTags) = isAction
-
--- | 动作 main 的 入口执行边界 源码名。
-export irEntryRunOf : IrEntry -> Maybe String
-irEntryRunOf (IrEntry show main isAction entryRun handlers rowTags) = entryRun
+irEntryIsActionOf (IrEntry show main isAction handlers rowTags) = isAction
 
 -- | 动作行的内建io handler（源码名表）。
 export irEntryHandlersOf : IrEntry -> List String
-irEntryHandlersOf (IrEntry show main isAction entryRun handlers rowTags) = handlers
+irEntryHandlersOf (IrEntry show main isAction handlers rowTags) = handlers
 
 -- | 动作行的内建 io 效应标签。
 export irEntryRowTagsOf : IrEntry -> List String
-irEntryRowTagsOf (IrEntry show main isAction entryRun handlers rowTags) = rowTags
+irEntryRowTagsOf (IrEntry show main isAction handlers rowTags) = rowTags
 
 -- | 程序级共享元数据。
 export irProgSharedOf : IrProgram -> IrShared
