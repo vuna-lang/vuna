@@ -24,13 +24,13 @@ checkMetricsGo (decl :: rest) n =
 
 -- | 单条 `metric` 的语义检查：按宿主声明种类分派。
 checkOne : Decl -> String -> MetricKind -> Span -> List Decl -> Int -> Check Int
-checkOne (DFamily _ _ _ (FamilyRecord fields) _ _ _ _ _) name kind sp rest n =
+checkOne (DFamily@{ form = FamilyRecord fields, .. }) name kind sp rest n =
   let
     names = map fieldName fields
   in case missingMetricField kind names of
        Nothing => checkMetricsGo rest (n + 1)
        Just bad => tcErr2 sp (MetricBadField name bad) name bad
-checkOne (DAxiom _ _ _ _) name kind sp rest n =
+checkOne (DAxiom@{ .. }) name kind sp rest n =
   if kindIsOpaque kind then
     checkMetricsGo rest (n + 1)
   else
@@ -42,8 +42,8 @@ checkOne _decl name kind sp rest n =
 
 -- | `metric` 子句的宿主类型名（`data` / `record` / `axiom`）。
 metricOwner : Decl -> Maybe String
-metricOwner (DFamily name _params _kind _form _derivings _viaField _lin _metric _sp) = Just name
-metricOwner (DAxiom name _ty _metric _sp) = Just name
+metricOwner (DFamily@{ name, .. }) = Just name
+metricOwner (DAxiom@{ name, .. }) = Just name
 metricOwner _ = Nothing
 
 kindIsOpaque : MetricKind -> Bool

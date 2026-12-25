@@ -562,7 +562,7 @@ replaceReadReg d s ((IOp (IMov dst src))) = (IOp (IMov (substOpRead d s dst) (su
 replaceReadReg d s ((IOp (IMovzx dst src))) = (IOp (IMovzx dst (substOpRead d s src)))
 replaceReadReg d s ((IOp (ICmov cc dst src))) = (IOp (ICmov cc dst (substOpRead d s src)))
 replaceReadReg d s ((IOp (ILeaMem dst base off))) = (IOp (ILeaMem dst (substReadReg d s base) off))
-replaceReadReg d s ((IOp (ILeaScale dst base scale off))) = (IOp (ILeaScale dst (substReadReg d s base) scale off))
+replaceReadReg d s ((IOp (ILeaScale@{ dst, base, scale, off }))) = (IOp (ILeaScale@{ dst, base = (substReadReg d s base), scale, off }))
 replaceReadReg d s ((IOp (ITrunc32 x))) = (IOp (ITrunc32 (substReadReg d s x)))
 replaceReadReg d s ((IOp (INeg x))) = (IOp (INeg (substReadReg d s x)))
 replaceReadReg d s ((IOp (IPush x))) = (IOp (IPush (substReadReg d s x)))
@@ -715,22 +715,22 @@ cleanupOnceGo (i :: rest) acc =
                 case more of
                   ((IOp (IBinReg "add" dst (OpImm c)))) :: tail =>
                     if sameReg dst d && immFits32 c then
-                      cleanupOnceGo tail ((IOp (ILeaScale d s scale c)) :: acc)
+                      cleanupOnceGo tail ((IOp (ILeaScale@{ dst = d, base = s, scale, off = c })) :: acc)
                     else
-                      cleanupOnceGo rest ((IOp (ILeaScale d s scale 0)) :: acc)
-                  _ => cleanupOnceGo more ((IOp (ILeaScale d s scale 0)) :: acc)
+                      cleanupOnceGo rest ((IOp (ILeaScale@{ dst = d, base = s, scale, off = 0 })) :: acc)
+                  _ => cleanupOnceGo more ((IOp (ILeaScale@{ dst = d, base = s, scale, off = 0 })) :: acc)
               Nothing => cleanupOnceGo rest (i :: acc)
         ((IOp (IBinReg "imul" dst (OpImm k))), (IOp (IBinReg "add" dst2 (OpImm c)))) =>
           case leaScaleOf k of
             Just scale =>
               if sameReg dst dst2 && immFits32 c then
-                cleanupOnceGo more ((IOp (ILeaScale dst dst scale c)) :: acc)
+                cleanupOnceGo more ((IOp (ILeaScale@{ dst, base = dst, scale, off = c })) :: acc)
               else
                 cleanupOnceGo rest (i :: acc)
             Nothing => cleanupOnceGo rest (i :: acc)
         ((IOp (IBinReg "imul" d (OpImm k))), _) =>
           case leaScaleOf k of
-            Just scale => cleanupOnceGo rest ((IOp (ILeaScale d d scale 0)) :: acc)
+            Just scale => cleanupOnceGo rest ((IOp (ILeaScale@{ dst = d, base = d, scale, off = 0 })) :: acc)
             Nothing => cleanupOnceGo rest (i :: acc)
         -- `and dst, 0xFFFF_FFFF`：`and r64, imm32` 编码不了 4G-1，改用一次 32 位写
         -- （`mov dst32, dst32`）——写低 32 位并零扩展，等价且更短。
@@ -903,7 +903,7 @@ instrReadsReg r ((IOp (IMovByteRegOp op src))) = operandReadsReg r op || sameReg
 instrReadsReg r ((IOp (IMovzx _ src))) = operandReadsReg r src
 instrReadsReg r (IOp IMovzxAl) = sameReg r Rax
 instrReadsReg r ((IOp (ILeaMem _ base _))) = sameReg r base
-instrReadsReg r ((IOp (ILeaScale _ base _ _))) = sameReg r base
+instrReadsReg r ((IOp (ILeaScale@{ base, .. }))) = sameReg r base
 instrReadsReg r ((IOp (IBin _ src))) = sameReg r Rax || operandReadsReg r src
 instrReadsReg r ((IOp (IBinReg _ dst src))) = sameReg r dst || operandReadsReg r src
 instrReadsReg r ((IOp (ICmp a b))) = operandReadsReg r a || operandReadsReg r b
@@ -936,7 +936,7 @@ instrWritesReg r ((IOp (IMov (OpReg dst) _))) = sameReg r dst
 instrWritesReg r ((IOp (IMov32 dst _))) = sameReg r dst
 instrWritesReg r ((IOp (ILea dst _))) = sameReg r dst
 instrWritesReg r ((IOp (ILeaMem dst _ _))) = sameReg r dst
-instrWritesReg r ((IOp (ILeaScale dst _ _ _))) = sameReg r dst
+instrWritesReg r ((IOp (ILeaScale@{ dst, .. }))) = sameReg r dst
 instrWritesReg r ((IOp (ITrunc32 x))) = sameReg r x
 instrWritesReg r ((IOp (IMovzx dst _))) = sameReg r dst
 instrWritesReg r (IOp IMovzxAl) = sameReg r Rax

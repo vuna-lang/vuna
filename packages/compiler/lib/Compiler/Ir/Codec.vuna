@@ -414,14 +414,14 @@ encIr fuel ir acc = if fuel <= 0 then acc else encIrCases fuel ir acc
 encIrCases : Int -> Ir -> List String -> List String
 encIrCases fuel (IrVar b) acc = B.encTagAt irTags IrTagVar (encBinder (fuel - 1) b acc)
 encIrCases fuel (IrGlobal name) acc = B.encTagAt irTags IrTagGlobal (B.encStr name acc)
-encIrCases fuel (IrCtor fam ctor tys args) acc =
+encIrCases fuel (IrCtor@{ family = fam, ctor = ctor, tys = tys, args = args }) acc =
   B.encTagAt
     irTags
     IrTagCtor
     (B.encStr fam $ B.encStr ctor $ B.encMaybe (encIrTys (fuel - 1)) tys $ encIrs (fuel - 1) args acc)
-encIrCases fuel (IrProj base fam field resTy) acc =
+encIrCases fuel (IrProj@{ base = base, family = fam, field = field, resTy = resTy }) acc =
   B.encTagAt irTags IrTagProj $ encIr (fuel - 1) base $ B.encStr fam $ B.encStr field $ encIrTyM (fuel - 1) resTy acc
-encIrCases fuel (IrRecUpd base fam fields resTy) acc =
+encIrCases fuel (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = resTy }) acc =
   B.encTagAt
     irTags
     IrTagRecUpd
@@ -445,12 +445,12 @@ encIrCases fuel (IrApp appTy f a) acc =
 encIrCases fuel (IrTail inner) acc = B.encTagAt irTags IrTagTail (encIr (fuel - 1) inner acc)
 encIrCases fuel (IrIf cond th el) acc =
   B.encTagAt irTags IrTagIf $ encIr (fuel - 1) cond $ encIr (fuel - 1) th $ encIr (fuel - 1) el acc
-encIrCases fuel (IrCase scrutTy resTy scrut alts) acc =
+encIrCases fuel (IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = scrut, alts = alts }) acc =
   B.encTagAt
     irTags
     IrTagCase
     (encIrTyM (fuel - 1) scrutTy $ encIrTyM (fuel - 1) resTy $ encIr (fuel - 1) scrut $ encAlts (fuel - 1) alts acc)
-encIrCases fuel (IrNatCase scrut fresh zero succ catch) acc =
+encIrCases fuel (IrNatCase@{ scrut = scrut, fresh = fresh, zero = zero, succ = succ, catch = catch }) acc =
   B.encTagAt
     irTags
     IrTagNatCase
@@ -532,7 +532,7 @@ decIrCtor2 fuel c fam ctor =
 
 decIrCtor3 : Int -> B.Cur -> String -> String -> Maybe (List IrTy) -> Maybe (Ir, B.Cur)
 decIrCtor3 fuel c fam ctor tys =
-  B.thenPair (decIrs fuel c) (\args, c1 => Just (IrCtor fam ctor tys args, c1))
+  B.thenPair (decIrs fuel c) (\args, c1 => Just (IrCtor@{ family = fam, ctor = ctor, tys = tys, args = args }, c1))
 
 decIrProj : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrProj fuel c = B.thenPair (decIr fuel c) (\base, c1 => decIrProj1 fuel c1 base)
@@ -546,7 +546,7 @@ decIrProj2 fuel c base fam =
 
 decIrProj3 : Int -> B.Cur -> Ir -> String -> String -> Maybe (Ir, B.Cur)
 decIrProj3 fuel c base fam field =
-  B.thenPair (decIrTyM fuel c) (\resTy, c1 => Just (IrProj base fam field resTy, c1))
+  B.thenPair (decIrTyM fuel c) (\resTy, c1 => Just (IrProj@{ base = base, family = fam, field = field, resTy = resTy }, c1))
 
 decIrRecUpd : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrRecUpd fuel c = B.thenPair (decIr fuel c) (\base, c1 => decIrRecUpd1 fuel c1 base)
@@ -560,7 +560,7 @@ decIrRecUpd2 fuel c base fam =
 
 decIrRecUpd3 : Int -> B.Cur -> Ir -> String -> List (String, Ir) -> Maybe (Ir, B.Cur)
 decIrRecUpd3 fuel c base fam fields =
-  B.thenPair (decIrTyM fuel c) (\resTy, c1 => Just (IrRecUpd base fam fields resTy, c1))
+  B.thenPair (decIrTyM fuel c) (\resTy, c1 => Just (IrRecUpd@{ base = base, family = fam, fields = fields, resTy = resTy }, c1))
 
 decIrRt : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrRt fuel c = B.thenPair (B.decStr fuel c) (\text, c1 => decIrRt1 c1 text)
@@ -670,7 +670,7 @@ decIrCase2 fuel c scrutTy resTy =
 
 decIrCase3 : Int -> B.Cur -> Maybe IrTy -> Maybe IrTy -> Ir -> Maybe (Ir, B.Cur)
 decIrCase3 fuel c scrutTy resTy scrut =
-  B.thenPair (decAlts fuel c) (\alts, c1 => Just (IrCase scrutTy resTy scrut alts, c1))
+  B.thenPair (decAlts fuel c) (\alts, c1 => Just (IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = scrut, alts = alts }, c1))
 
 decIrNatCase : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrNatCase fuel c = B.thenPair (decIr fuel c) (\scrut, c1 => decIrNatCase1 fuel c1 scrut)
@@ -689,7 +689,7 @@ decIrNatCase3 fuel c scrut fresh zero =
 
 decIrNatCase4 : Int -> B.Cur -> Ir -> Int -> Maybe IrAlt -> Maybe IrAlt -> Maybe (Ir, B.Cur)
 decIrNatCase4 fuel c scrut fresh zero succ =
-  B.thenPair (decAltM fuel c) (\catch, c1 => Just (IrNatCase scrut fresh zero succ catch, c1))
+  B.thenPair (decAltM fuel c) (\catch, c1 => Just (IrNatCase@{ scrut = scrut, fresh = fresh, zero = zero, succ = succ, catch = catch }, c1))
 
 decIrConcat : Int -> B.Cur -> Maybe (Ir, B.Cur)
 decIrConcat fuel c = B.thenPair (decIrs fuel c) (\parts, c1 => Just (IrConcatMany parts, c1))
@@ -722,7 +722,7 @@ encTyDecl fuel decl acc =
   else
     case decl of
       IrVariantDecl fam arity ctors => B.encTagAt irTyDeclTags IrTyDeclTagVariant $ B.encStr fam $ B.encInt arity $ B.encList (B.encPair B.encStr (encIrTys (fuel - 1))) ctors acc
-      IrRecordDecl fam arity order tys => B.encTagAt irTyDeclTags IrTyDeclTagRecord $ B.encStr fam $ B.encInt arity $ B.encList (B.encPair B.encInt B.encStr) order $ encIrTys (fuel - 1) tys acc
+      IrRecordDecl@{ name = fam, arity = arity, fields = order, tys = tys } => B.encTagAt irTyDeclTags IrTyDeclTagRecord $ B.encStr fam $ B.encInt arity $ B.encList (B.encPair B.encInt B.encStr) order $ encIrTys (fuel - 1) tys acc
       IrUnboxedDecl fam arity ty => B.encTagAt irTyDeclTags IrTyDeclTagUnboxed $ B.encStr fam $ B.encInt arity $ encIrTy (fuel - 1) ty acc
 
 
@@ -735,7 +735,7 @@ encDef fuel decl acc =
     acc
   else
     case decl of
-      IrDef name arity deps ty body recOk initGuard span =>
+      IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = body, recOk = recOk, initGuard = initGuard, span = span } =>
         B.encTagAt irDefTags IrDefTagDef $ B.encStr name $ B.encInt arity $ encStrs deps $ encIrTyM (fuel - 1) ty $
           encBinders (fuel - 1) body.defParams $
           encIrTyM (fuel - 1) body.defResultTy $

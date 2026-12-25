@@ -29,7 +29,7 @@ macroCallSpan c = nodeRefSpan c.macroCallRef
 -- 累积器遍历：与 `Cst.factsGo` 同形（SCT 看得到「节点 → children 列表」的下降）。
 callsGo : CstNode -> List MacroCall -> List MacroCall
 callsGo (CstLeaf _) acc = acc
-callsGo (CstBranch _ nid sp surface sem kids) acc =
+callsGo (CstBranch@{ id = nid, span = sp, surface = surface, sem = sem, children = kids, .. }) acc =
   let
     acc1 =
       case sem of

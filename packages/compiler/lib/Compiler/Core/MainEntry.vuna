@@ -21,12 +21,12 @@ isUnitTypeValue ln (VNeutral (NGlobal g [])) = g == unitTypeName ln
 isUnitTypeValue _ _ = False
 
 export zeroArgArrowTermParts : LangNames -> Term -> Maybe (Term, Term)
-zeroArgArrowTermParts ln (TPi _ False _ row dom cod) =
+zeroArgArrowTermParts ln (TPi@{ implicit = False, row, dom, cod, .. }) =
   if isUnitTypeTerm ln dom then Just (row, cod) else Nothing
 zeroArgArrowTermParts _ _ = Nothing
 
 export zeroArgArrowValueParts : LangNames -> Value -> Maybe (Value, Value)
-zeroArgArrowValueParts ln (VPi _ False _ row dom clo) =
+zeroArgArrowValueParts ln (VPi@{ implicit = False, row, dom, clo, .. }) =
   if isUnitTypeValue ln dom then
     Just (row, applyClosure ln clo (VCon (unitCtorName ln) []))
   else

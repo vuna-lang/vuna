@@ -106,14 +106,14 @@ occursLevel ln fuel depth lvl v =
         case n of
           NVar _name l sp => l == lvl || occursLevelList ln (fuel - 1) depth lvl (spineValues sp)
           NGlobal _g sp => occursLevelList ln (fuel - 1) depth lvl (spineValues sp)
-      VPi _name _implicit _rig _row dom clo => occursLevel ln (fuel - 1) depth lvl dom || occursLevel ln (fuel - 1) depth lvl (applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) [])
-      VLam _name _rig _slot clo => occursLevel ln (fuel - 1) depth lvl $ applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) []
+      VPi@{ name = _name, implicit = _implicit, rig = _rig, row = _row, dom, clo } => occursLevel ln (fuel - 1) depth lvl dom || occursLevel ln (fuel - 1) depth lvl (applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) [])
+      VLam@{ name = _name, rig = _rig, slot = _slot, clo } => occursLevel ln (fuel - 1) depth lvl $ applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) []
       VMeta _m sp => occursLevelList ln (fuel - 1) depth lvl (spineValues sp)
       VCon _c args => occursLevelList ln (fuel - 1) depth lvl args
       VApp f a _ => occursLevel ln (fuel - 1) depth lvl f || occursLevel ln (fuel - 1) depth lvl a
       VCase scrut _alts => occursLevel ln (fuel - 1) depth lvl scrut
-      VProj base _c _tele _i _fi => occursLevel ln (fuel - 1) depth lvl base
-      VRecUpd base _c tele _idxs clo =>
+      VProj@{ base, ctor = _c, tele = _tele, idx = _i, fieldCount = _fi } => occursLevel ln (fuel - 1) depth lvl base
+      VRecUpd@{ base, ctor = _c, tele, idxs = _idxs, body = clo } =>
         occursLevel ln (fuel - 1) depth lvl base
           || occursLevel ln (fuel - 1) (depth + length tele) lvl (applyClosureBinder ln clo (argValsAt tele depth 0))
       VProjAt base offset _fieldTy => occursLevel ln (fuel - 1) depth lvl base || occursLevel ln (fuel - 1) depth lvl offset
@@ -152,12 +152,12 @@ unifyNatLiteral ec acc depth fuel n other =
     VApp _ _ _ => unifyNatView ec acc depth fuel n other
     -- 其它类型形态不是 Nat 构造子；回落到 conv 只为让已解 meta / 卡住项给出常规失配。
     VType _ => unifyIdxConv ec acc depth (VNat n) other
-    VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
-    VLam _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VPi@{ .. } => unifyIdxConv ec acc depth (VNat n) other
+    VLam@{ .. } => unifyIdxConv ec acc depth (VNat n) other
     VMeta _ _ => unifyIdxConv ec acc depth (VNat n) other
     VCase _ _ => unifyIdxConv ec acc depth (VNat n) other
-    VProj _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
-    VRecUpd _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VProj@{ .. } => unifyIdxConv ec acc depth (VNat n) other
+    VRecUpd@{ .. } => unifyIdxConv ec acc depth (VNat n) other
     VProjAt _ _ _ => unifyIdxConv ec acc depth (VNat n) other
     VInt _ => unifyIdxConv ec acc depth (VNat n) other
     VStr _ => unifyIdxConv ec acc depth (VNat n) other
@@ -184,14 +184,14 @@ unifyIdxRigid ec acc depth fuel a b =
           VCon c2 ys => if c == c2 then unifyIdxList ec acc depth (fuel - 1) xs ys else unifyErr
           VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
           VType _ => unifyErr
-          VPi _ _ _ _ _ _ => unifyErr
-          VLam _ _ _ _ => unifyErr
+          VPi@{ .. } => unifyErr
+          VLam@{ .. } => unifyErr
           VNeutral _ => unifyErr
           VMeta _ _ => unifyErr
           VApp _ _ _ => unifyErr
           VCase _ _ => unifyErr
-          VProj _ _ _ _ _ => unifyErr
-          VRecUpd _ _ _ _ _ => unifyErr
+          VProj@{ .. } => unifyErr
+          VRecUpd@{ .. } => unifyErr
           VProjAt _ _ _ => unifyErr
           VInt _ => unifyErr
           VStr _ => unifyErr
@@ -205,13 +205,13 @@ unifyIdxRigid ec acc depth fuel a b =
           VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
           VCon _ _ => unifyIdxConv ec acc depth a b
           VType _ => unifyIdxConv ec acc depth a b
-          VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth a b
-          VLam _ _ _ _ => unifyIdxConv ec acc depth a b
+          VPi@{ .. } => unifyIdxConv ec acc depth a b
+          VLam@{ .. } => unifyIdxConv ec acc depth a b
           VMeta _ _ => unifyIdxConv ec acc depth a b
           VApp _ _ _ => unifyIdxConv ec acc depth a b
           VCase _ _ => unifyIdxConv ec acc depth a b
-          VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
-          VRecUpd _ _ _ _ _ => unifyIdxConv ec acc depth a b
+          VProj@{ .. } => unifyIdxConv ec acc depth a b
+          VRecUpd@{ .. } => unifyIdxConv ec acc depth a b
           VProjAt _ _ _ => unifyIdxConv ec acc depth a b
           VInt _ => unifyIdxConv ec acc depth a b
           VStr _ => unifyIdxConv ec acc depth a b
@@ -239,14 +239,14 @@ unifyIdxRigid ec acc depth fuel a b =
         case b of
           VBool y => if x == y then OkC acc else unifyErr
           _ => unifyErr
-      VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth a b
-      VLam _ _ _ _ => unifyIdxConv ec acc depth a b
+      VPi@{ .. } => unifyIdxConv ec acc depth a b
+      VLam@{ .. } => unifyIdxConv ec acc depth a b
       VNeutral _ => unifyIdxConv ec acc depth a b
       VMeta _ _ => unifyIdxConv ec acc depth a b
       VApp _ _ _ => unifyIdxConv ec acc depth a b
       VCase _ _ => unifyIdxConv ec acc depth a b
-      VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
-      VRecUpd _ _ _ _ _ => unifyIdxConv ec acc depth a b
+      VProj@{ .. } => unifyIdxConv ec acc depth a b
+      VRecUpd@{ .. } => unifyIdxConv ec acc depth a b
       VProjAt _ _ _ => unifyIdxConv ec acc depth a b
       VIf _ _ _ => unifyIdxConv ec acc depth a b
 
@@ -317,7 +317,7 @@ firstColumnEnv : Nat -> Ec -> Ctx -> Value -> Maybe (Ctx, Value)
 firstColumnEnv 0 ec ctx ty = Nothing
 firstColumnEnv (Succ fuel2) ec ctx ty =
   case forceVal ec ty of
-    VPi name implicit _rig _row dom clo =>
+    VPi@{ name, implicit, rig = _rig, row = _row, dom, clo } =>
       if implicit then
         let
           ctx2 = ctxBindValue (ecLangOf ec) name dom ctx
@@ -391,7 +391,7 @@ wildArgs n = if n <= 0 then [] else (::) (PWild noNodeRef) (wildArgs (n - 1))
 
 -- 构造子类型的显式 binder 个数 = case 分支要写的模式个数（隐式 binder 由 bindCtorTele 自理）。
 export ctorExplicitArity : Term -> Int
-ctorExplicitArity (TPi n implicit rig _row dom cod) =
+ctorExplicitArity (TPi@{ name = n, implicit, rig, row = _row, dom, cod }) =
   if implicit then ctorExplicitArity cod else 1 + ctorExplicitArity cod
 ctorExplicitArity _ = 0
 
@@ -462,7 +462,7 @@ bindCtorTele ln cname fields ctx ty subpats = bindCtorGo ln cname fields ctx ty 
 bindCtorGo : LangNames -> String -> List String -> Ctx -> Term -> List Pat -> List Binder -> Check (Ctx, List Binder, List Pat)
 bindCtorGo ln cname fields ctx ty subpats acc =
   case ty of
-    TPi name implicit rig _row dom cod =>
+    TPi@{ name, implicit, rig, row = _row, dom, cod } =>
       let
         domVal = eval ln (ctxEnv CtxEnvDeclared ctx) dom
       in if implicit then
@@ -480,7 +480,7 @@ bindCtorGo ln cname fields ctx ty subpats acc =
               PWild psp => bindCtorField ln cname (drop 1 fields) ctx rig domVal cod "_" (nodeRefSpan psp) rest acc
               PAs _ _ _ => tcErr0 (patSpan p) NestedPatterns
               PCon _ _ _ => tcErr0 (patSpan p) NestedPatterns
-              PCtorFields _ _ _ _ => tcErr0 (patSpan p) NestedPatterns
+              PCtorFields@{ .. } => tcErr0 (patSpan p) NestedPatterns
               PInt _ _ => tcErr0 (patSpan p) NestedPatterns
               PStr _ _ => tcErr0 (patSpan p) NestedPatterns
               PRecord _ _ _ => tcErr0 (patSpan p) NestedPatterns
@@ -488,7 +488,7 @@ bindCtorGo ln cname fields ctx ty subpats acc =
 
 -- | 构造子 telescope 的显式字段名（隐式 binder 不算模式实参）。
 export ctorExplicitNames : Term -> List String
-ctorExplicitNames (TPi name implicit _ _ _ cod) =
+ctorExplicitNames (TPi@{ name, implicit, cod, .. }) =
   if implicit then ctorExplicitNames cod else (::) name (ctorExplicitNames cod)
 ctorExplicitNames _ = []
 
@@ -574,7 +574,7 @@ ctorHeadCovered cname [] = False
 ctorHeadCovered cname ((pat, body) :: rest) =
   case pat of
     PCon cn subps _psp => cn == cname && patsAllIrrefutable subps || ctorHeadCovered cname rest
-    PCtorFields _ _ _ _ => ctorHeadCovered cname rest
+    PCtorFields@{ .. } => ctorHeadCovered cname rest
     _ => ctorHeadCovered cname rest
 
 litHeadCovered : Pat -> List (Pat, Expr) -> Bool
@@ -646,7 +646,7 @@ checkCaseAltsGo ec prevs alts =
         PVar _pname psp => checkCatchAll ec prevs (pat, body) rest (nodeRefSpan psp)
         PWild psp => checkCatchAll ec prevs (pat, body) rest (nodeRefSpan psp)
         PRecord _rn _fields _psp => checkCaseAltsGo ec ((pat, body) :: prevs) rest
-        PCtorFields _rn _fields _rest _psp => checkCaseAltsGo ec ((pat, body) :: prevs) rest
+        PCtorFields@{ name = _rn, fields = _fields, dots = _rest, ref = _psp } => checkCaseAltsGo ec ((pat, body) :: prevs) rest
 
 -- 兜底分支只能最后；后面的字面量分支报 `BranchAfterCatchAll`，
 -- 其它分支报 `CatchAllNotLast`。
@@ -671,7 +671,7 @@ hasLitHead ((pat, body) :: rest) =
     PWild _ => hasLitHead rest
     PCon _ _ _ => hasLitHead rest
     PRecord _ _ _ => hasLitHead rest
-    PCtorFields _ _ _ _ => hasLitHead rest
+    PCtorFields@{ .. } => hasLitHead rest
 
 -- ---------------------------------------------------------------
 -- 模式辅助（覆盖面 / 矩阵降级判定）
@@ -694,7 +694,7 @@ hasCatchAll ((pat, body) :: rest) =
     PInt _ _ => hasCatchAll rest
     PStr _ _ => hasCatchAll rest
     PRecord _ _ _ => hasCatchAll rest
-    PCtorFields _ _ _ _ => hasCatchAll rest
+    PCtorFields@{ .. } => hasCatchAll rest
 
 -- | 兜底分支的 span（`_` / 裸变量）。
 export catchAllSpan : List (Pat, Expr) -> Maybe Span
@@ -730,7 +730,7 @@ anyNestedArg (a :: rest) =
     PInt _ _ => True
     PStr _ _ => True
     PRecord _ _ _ => True
-    PCtorFields _ _ _ _ => True
+    PCtorFields@{ .. } => True
 
 -- ---------------------------------------------------------------
 -- 覆盖率

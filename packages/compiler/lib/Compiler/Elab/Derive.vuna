@@ -73,7 +73,7 @@ anyClassHasMethod : List Decl -> String -> String -> Bool
 anyClassHasMethod [] cls m = False
 anyClassHasMethod (d :: rest) cls m =
   case d of
-    DClass tname _params _supers methods _sp =>
+    DClass@{ name = tname, params = _params, supers = _supers, methods, ref = _sp } =>
       if tname == cls && memName m (map classMethodName methods) then
         True
       else
@@ -84,7 +84,7 @@ collectDerivings : LangNames -> List Decl -> List Decl -> Check (List Decl)
 collectDerivings _ all [] = OkC []
 collectDerivings ln all (d :: rest) =
   case d of
-    DFamily name params _kind form derivings viaField _lin _ sp =>
+    DFamily@{ name, params, kind = _kind, form, derivings, viaField, lin = _lin, ref = sp, .. } =>
       case form of
         FamilyVariants _ ctors _ =>
           if viaField then
@@ -106,13 +106,13 @@ collectDerivings ln all (d :: rest) =
               (\_ => Compiler.Common.Check.bind
                 (recordDerivingsFor ln all name params fields derivings sp)
                 (\insts => Compiler.Common.Check.bind (collectDerivings ln all rest) (\more => OkC (append insts more))))
-    DAxiom _ _ _ _ => collectDerivings ln all rest
-    DSig _ _ _ _ => collectDerivings ln all rest
-    DFun _ _ _ _ => collectDerivings ln all rest
-    DClass _ _ _ _ _ => collectDerivings ln all rest
-    DInstance _ _ _ _ => collectDerivings ln all rest
+    DAxiom@{ .. } => collectDerivings ln all rest
+    DSig@{ .. } => collectDerivings ln all rest
+    DFun@{ .. } => collectDerivings ln all rest
+    DClass@{ .. } => collectDerivings ln all rest
+    DInstance@{ .. } => collectDerivings ln all rest
     -- `effect` 不带 `deriving`。
-    DEffect _ _ _ _ _ => collectDerivings ln all rest
+    DEffect@{ .. } => collectDerivings ln all rest
 
 -- | 记录是否有字段引用了更早的字段（依赖字段的实例约束依赖运行时值，不能机械派生）。
 recordFieldDependsOn : List String -> FieldDecl -> Bool
@@ -198,7 +198,7 @@ anyCtorMentions p ((Ctor cn ty ar _ cnsp) :: rest) = exprMentionsName p ty || an
 exprMentionsName : String -> Expr -> Bool
 exprMentionsName p (EVar n sp) = n == p
 exprMentionsName p (EApp fn args sp) = exprMentionsName p fn || anyExprMentions p args
-exprMentionsName p (EArrow n i _ row dom cod sp) =
+exprMentionsName p (EArrow@{ name = n, implicit = i, row, dom, cod, ref = sp, .. }) =
   exprMentionsName p dom
     || (case row of
           Nothing => False
@@ -228,18 +228,18 @@ deriveInstance ln all dname params ctxParams ctors tn sp =
             case tupleArityOfFamily dname of
               Just _ => tupleShowBody proj ctors "sx" sp
               Nothing => showBody proj ctors "sx" sp
-          ms = [DFun "show" [PVar "sx" sp] body sp]
-        in OkC (DInstance ctxExprs hd ms sp)
+          ms = [DFun@{ name = "show", pats = [PVar "sx" sp], body, ref = sp }]
+        in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == eqClassName ln then
         let
           eqName = classMethodOf all (eqClassName ln) "==" "eq"
           neqName = classMethodOf all (eqClassName ln) "/=" "neq"
           ms =
             [
-              DFun eqName [PVar "sx" sp, PVar "sy" sp] (eqBody ln ctors sp) sp,
-              DFun neqName [PVar "sx" sp, PVar "sy" sp] (neqBody ln "==" sp) sp
+              DFun@{ name = eqName, pats = [PVar "sx" sp, PVar "sy" sp], body = eqBody ln ctors sp, ref = sp },
+              DFun@{ name = neqName, pats = [PVar "sx" sp, PVar "sy" sp], body = neqBody ln "==" sp, ref = sp }
             ]
-        in OkC (DInstance ctxExprs hd ms sp)
+        in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == ordClassName ln then
         let
           ltName = classMethodOf all (ordClassName ln) "<" "lt"
@@ -248,18 +248,18 @@ deriveInstance ln all dname params ctxParams ctors tn sp =
           geName = classMethodOf all (ordClassName ln) ">=" "ge"
           ms =
             [
-              DFun ltName [PVar "sx" sp, PVar "sy" sp] (ordBody ln "<=" ctors sp) sp,
-              DFun leName [PVar "sx" sp, PVar "sy" sp] (leBody ln "<" sp) sp,
-              DFun gtName [PVar "sx" sp, PVar "sy" sp] (gtBody "<" sp) sp,
-              DFun geName [PVar "sx" sp, PVar "sy" sp] (geBody "<=" sp) sp
+              DFun@{ name = ltName, pats = [PVar "sx" sp, PVar "sy" sp], body = ordBody ln "<=" ctors sp, ref = sp },
+              DFun@{ name = leName, pats = [PVar "sx" sp, PVar "sy" sp], body = leBody ln "<" sp, ref = sp },
+              DFun@{ name = gtName, pats = [PVar "sx" sp, PVar "sy" sp], body = gtBody "<" sp, ref = sp },
+              DFun@{ name = geName, pats = [PVar "sx" sp, PVar "sy" sp], body = geBody "<=" sp, ref = sp }
             ]
-        in OkC (DInstance ctxExprs hd ms sp)
+        in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == langItemValue ln LiHashableClassName then
         let
           hashProj = classMethodGlobal tn "hash"
           combineProj = classMethodGlobal tn "hashCombine"
-          ms = [DFun "hash" [PVar "sx" sp] (hashBody hashProj combineProj ctors sp) sp]
-        in OkC (DInstance ctxExprs hd ms sp)
+          ms = [DFun@{ name = "hash", pats = [PVar "sx" sp], body = hashBody hashProj combineProj ctors sp, ref = sp }]
+        in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
       else if n == fromStringTypeName ln then deriveWrapper tn "fromString" (strTypeName ln) ctors hd sp
       else if n == fromIntTypeName ln then deriveWrapper tn "fromInt" (intTypeName ln) ctors hd sp
       else if n == fromFloatTypeName ln then deriveWrapper tn "fromFloat" (floatTypeName ln) ctors hd sp
@@ -284,16 +284,39 @@ deriveWrapper tn methodName wantTy (c :: rest) hd sp =
 -- | `deriveWrapper` 的单构造子分支：校验构造子 arity 为 1、字段类型等于目标类型名，
 -- 然后生成转发到构造子的实例方法。
 deriveWrapperCtor : String -> String -> String -> Ctor -> Expr -> NodeRef -> Check Decl
-deriveWrapperCtor tn methodName wantTy (Ctor cn ty ar _ cnsp) hd sp =
+deriveWrapperCtor tn methodName wantTy (Ctor cn ty ar labels _cnsp) hd sp =
   if ar == 1 then
     case deriveFieldTypes ty of
       dom :: rest =>
         case rest of
-          [] => if deriveFieldTypeName dom == wantTy then OkC (DInstance [] hd [DFun methodName [PVar "sx" sp] (EApp (EVar (cn) sp) [EVar ("sx") sp] sp) sp] sp) else tcErr3 (nodeRefSpan sp) (DeriveFieldType (classShortName tn) wantTy (deriveFieldTypeName dom)) (classShortName tn) wantTy (deriveFieldTypeName dom)
+          [] => if deriveFieldTypeName dom == wantTy then
+                  let wrapExpr =
+                        case labels of
+                          Just ls => ECtorFields cn (ctorFieldExprs ls [EVar "sx" sp]) sp
+                          Nothing => EApp (EVar (cn) sp) [EVar ("sx") sp] sp
+                  in OkC (DInstance@{ ctx = [], head = hd, methods = [DFun@{ name = methodName, pats = [PVar "sx" sp], body = wrapExpr, ref = sp }], ref = sp })
+                else tcErr3 (nodeRefSpan sp) (DeriveFieldType (classShortName tn) wantTy (deriveFieldTypeName dom)) (classShortName tn) wantTy (deriveFieldTypeName dom)
           _ => tcErr1 (nodeRefSpan sp) (DeriveCtorFieldCount (classShortName tn)) (classShortName tn)
       [] => tcErr1 (nodeRefSpan sp) (DeriveCtorFieldCount (classShortName tn)) (classShortName tn)
   else
     tcErr1 (nodeRefSpan sp) (DeriveCtorFieldCount (classShortName tn)) (classShortName tn)
+
+ctorFieldPatList : List CtorFieldLabel -> List String -> NodeRef -> List (String, Pat)
+ctorFieldPatList [] _ sp = []
+ctorFieldPatList _ [] sp = []
+ctorFieldPatList (l :: rest) (v :: vs) sp =
+  (l.ctorFieldLabelName, PVar v sp) :: ctorFieldPatList rest vs sp
+
+ctorFieldsPat : String -> Maybe (List CtorFieldLabel) -> List String -> NodeRef -> Pat
+ctorFieldsPat cn labels vs sp =
+  case labels of
+    Just ls => PCtorFields@{ name = cn, fields = (ctorFieldPatList ls vs sp), dots = False, ref = sp }
+    Nothing => PCon cn (map (\v => PVar v sp) vs) sp
+
+ctorFieldExprs : List CtorFieldLabel -> List Expr -> List (String, Expr)
+ctorFieldExprs [] _ = []
+ctorFieldExprs _ [] = []
+ctorFieldExprs (l :: rest) (a :: args) = (l.ctorFieldLabelName, a) :: ctorFieldExprs rest args
 
 -- ---------------------------------------------------------------
 -- Enumerate
@@ -305,7 +328,7 @@ deriveEnumerate tn [] ctors hd sp =
   if anyCtorNonNullary ctors then
     enumErr tn sp
   else
-    OkC (DInstance [] hd [DFun "allValues" [] (ctorEnumList ctors sp) sp] sp)
+    OkC (DInstance@{ ctx = [], head = hd, methods = [DFun@{ name = "allValues", pats = [], body = ctorEnumList ctors sp, ref = sp }], ref = sp })
 deriveEnumerate tn (_ :: _) ctors hd sp = enumErr tn sp
 
 enumErr : String -> NodeRef -> Check a
@@ -325,7 +348,8 @@ ctorEnumList ((Ctor cn _ _ _ _) :: rest) sp =
 
 -- | 把 `EArrow` 链拆成字段类型列表：依次取出域类型。
 deriveFieldTypes : Expr -> List Expr
-deriveFieldTypes (EArrow _ _ _ _ dom cod _) = dom :: deriveFieldTypes cod
+deriveFieldTypes (EArrow@{ dom, cod, .. }) = dom :: deriveFieldTypes cod
+deriveFieldTypes (ECtorFieldGroup fields cod _) = append (map secondOf fields) (deriveFieldTypes cod)
 deriveFieldTypes _ = []
 
 -- | 取表达式形态的类型名（`EVar` 或 `EApp` 的头部名），其它形态返回 `"?"`。
@@ -351,10 +375,10 @@ showBody proj ctors scrut sp = ECase (EVar (scrut) sp) (showAlts proj ctors sp) 
 
 showAlts : String -> List Ctor -> NodeRef -> List Alt
 showAlts proj [] sp = []
-showAlts proj ((Ctor cn ty ar _ cnsp) :: rest) sp =
+showAlts proj ((Ctor cn ty ar labels _cnsp) :: rest) sp =
   let
     vs = varNames "fa" ar
-    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+    pat = ctorFieldsPat cn labels vs sp
   in Alt pat (showCtor proj cn vs sp) sp :: showAlts proj rest sp
 
 -- 零参 ⇒ `"C"`；否则 `"(C " ++ show f0 ++ " " ++ .. ++ ")"`。
@@ -385,10 +409,10 @@ tupleShowBody proj ctors scrut sp = ECase (EVar (scrut) sp) (tupleShowAlts proj 
 
 tupleShowAlts : String -> List Ctor -> NodeRef -> List Alt
 tupleShowAlts proj [] sp = []
-tupleShowAlts proj ((Ctor cn ty ar _ cnsp) :: rest) sp =
+tupleShowAlts proj ((Ctor cn ty ar labels _cnsp) :: rest) sp =
   let
     vs = varNames "fa" ar
-    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+    pat = ctorFieldsPat cn labels vs sp
   in [Alt pat (tupleShowFields proj vs sp) sp]
 
 tupleShowFields : String -> List String -> NodeRef -> Expr
@@ -417,10 +441,10 @@ hashBody proj combineProj ctors sp =
 -- | 每个构造子一个 `hash` 分支（构造子下标 + 字段 hash 的 `hashCombine` 链）。
 hashAlts : String -> String -> List Ctor -> Int -> NodeRef -> List Alt
 hashAlts proj combineProj [] i sp = []
-hashAlts proj combineProj ((Ctor cn ty ar _ cnsp) :: rest) i sp =
+hashAlts proj combineProj ((Ctor cn ty ar labels _cnsp) :: rest) i sp =
   let
     vs = varNames "fa" ar
-    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+    pat = ctorFieldsPat cn labels vs sp
     body = hashFields proj combineProj vs (EInt i sp) sp
   in Alt pat body sp :: hashAlts proj combineProj rest (i + 1) sp
 
@@ -443,18 +467,18 @@ eqBody : LangNames -> List Ctor -> NodeRef -> Expr
 eqBody ln ctors sp = ECase (EVar ("sx") sp) (map (\c => eqAlt ln c sp) ctors) sp
 
 eqAlt : LangNames -> Ctor -> NodeRef -> Alt
-eqAlt ln (Ctor cn ty ar _ cnsp) sp =
+eqAlt ln (Ctor cn ty ar labels _cnsp) sp =
   let
     vs = varNames "fa" ar
-    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
-    body = ECase (EVar ("sy") sp) (eqInner ln cn ar sp) sp
+    pat = ctorFieldsPat cn labels vs sp
+    body = ECase (EVar ("sy") sp) (eqInner ln cn labels ar sp) sp
   in Alt pat body sp
 
-eqInner : LangNames -> String -> Int -> NodeRef -> List Alt
-eqInner ln cn ar sp =
+eqInner : LangNames -> String -> Maybe (List CtorFieldLabel) -> Int -> NodeRef -> List Alt
+eqInner ln cn labels ar sp =
   [
     Alt
-      (PCon (cn) (map (\v => PVar v sp) (varNames "fb" ar)) sp)
+      (ctorFieldsPat cn labels (varNames "fb" ar) sp)
       (conjFields ln (varNames "fa" ar) (varNames "fb" ar) sp)
       sp,
     Alt (PWild sp) (boolFalse ln sp) sp
@@ -476,7 +500,7 @@ conjFields ln fs gs sp = boolFalse ln sp
 -- `neq sx sy = if eq sx sy then False else True`（`eq` 用解析后的投影名）。
 neqBody : LangNames -> String -> NodeRef -> Expr
 neqBody ln eqProj sp =
-  EIf (EApp (EVar (eqProj) sp) [EVar ("sx") sp, EVar ("sy") sp] sp) (boolFalse ln sp) (boolTrue ln sp) sp
+  EIf@{ cond = EApp (EVar (eqProj) sp) [EVar ("sx") sp, EVar ("sy") sp] sp, thenBranch = boolFalse ln sp, elseBranch = boolTrue ln sp, ref = sp }
 
 -- ---------------------------------------------------------------
 -- Ord（构造子按声明顺序为序，同构造子逐字段比）
@@ -486,10 +510,10 @@ ordBody ln leProj ctors sp = ECase (EVar ("sx") sp) (ordAlts ln leProj ctors cto
 
 ordAlts : LangNames -> String -> List Ctor -> List Ctor -> Int -> NodeRef -> List Alt
 ordAlts _ leProj all [] i sp = []
-ordAlts ln leProj all ((Ctor cn ty ar _ cnsp) :: rest) i sp =
+ordAlts ln leProj all ((Ctor cn ty ar labels _cnsp) :: rest) i sp =
   let
     vs = varNames "fa" ar
-    pat = PCon (cn) (map (\v => PVar v sp) vs) sp
+    pat = ctorFieldsPat cn labels vs sp
     body = ECase (EVar ("sy") sp) (ordInner ln leProj i ar all sp) sp
   in Alt pat body sp :: ordAlts ln leProj all rest (i + 1) sp
 
@@ -499,10 +523,10 @@ ordInner ln leProj i ar all sp = ordInnerGo ln leProj i ar all 0 sp
 
 ordInnerGo : LangNames -> String -> Int -> Int -> List Ctor -> Int -> NodeRef -> List Alt
 ordInnerGo _ leProj i ar [] j sp = []
-ordInnerGo ln leProj i ar ((Ctor cn ty car _ cnsp) :: rest) j sp =
+ordInnerGo ln leProj i ar ((Ctor cn ty car labels _cnsp) :: rest) j sp =
   let
     gs = varNames "fb" car
-    pat = PCon (cn) (map (\v => PVar v sp) gs) sp
+    pat = ctorFieldsPat cn labels gs sp
     body =
       if j == i then
         ltFields ln leProj (varNames "fa" ar) gs sp
@@ -533,7 +557,7 @@ leBody : LangNames -> String -> NodeRef -> Expr
 leBody ln ltProj sp =
   EApp
     (EVar ("||") sp)
-    [EApp (EVar (ltProj) sp) [EVar ("sx") sp, EVar ("sy") sp] sp, EIf (EApp (EVar (ltProj) sp) [EVar ("sy") sp, EVar ("sx") sp] sp) (boolFalse ln sp) (boolTrue ln sp) sp]
+    [EApp (EVar (ltProj) sp) [EVar ("sx") sp, EVar ("sy") sp] sp, EIf@{ cond = EApp (EVar (ltProj) sp) [EVar ("sy") sp, EVar ("sx") sp] sp, thenBranch = boolFalse ln sp, elseBranch = boolTrue ln sp, ref = sp }]
     sp
 
 varNames : String -> Int -> List String

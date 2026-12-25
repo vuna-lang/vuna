@@ -279,16 +279,16 @@ argBasesGoF fuel sizes locals e =
           Nothing => if memName n locals then basesUpTo (maxBaseOf sizes) else []
       ELam ns body _sp => argBasesGoF (fuel - 1) sizes (append (map firstOf ns) locals) body
       EApp fn args _sp => append (argBasesGoF (fuel - 1) sizes locals fn) (argBasesArgsF (fuel - 1) sizes locals args)
-      EArrow _n _implicit _qty row dom cod _sp =>
+      EArrow@{ name = _n, implicit = _implicit, qty = _qty, row, dom, cod, ref = _sp } =>
         append (argBasesGoF (fuel - 1) sizes locals dom)
           (append (case row of
                      Nothing => []
                      Just r => argBasesGoF (fuel - 1) sizes locals r)
             (argBasesGoF (fuel - 1) sizes locals cod))
       ECtorFieldGroup fields cod _sp => append (argBasesFieldsF (fuel - 1) sizes locals fields) (argBasesGoF (fuel - 1) sizes locals cod)
-      ELet binds body _rec_ _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) body)
+      ELet@{ binds, body, rec = _rec_, ref = _sp } => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) body)
       ECase scrut alts _sp => append (argBasesGoF (fuel - 1) sizes locals scrut) (argBasesAltsF (fuel - 1) sizes locals alts)
-      EIf c t el _sp => append (argBasesGoF (fuel - 1) sizes locals c) $ append (argBasesGoF (fuel - 1) sizes locals t) $ argBasesGoF (fuel - 1) sizes locals el
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } => append (argBasesGoF (fuel - 1) sizes locals c) $ append (argBasesGoF (fuel - 1) sizes locals t) $ argBasesGoF (fuel - 1) sizes locals el
       EField base _f _sp => argBasesGoF (fuel - 1) sizes locals base
       ERecord _rn fields _sp => argBasesFieldsF (fuel - 1) sizes locals fields
       ECtorFields _cn fields _sp => argBasesFieldsF (fuel - 1) sizes locals fields
@@ -635,18 +635,18 @@ hasFuelGuardF fuel p0 e =
     False
   else
     case e of
-      EIf c t el _sp =>
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } =>
         case guardPosVar c of
           Just v => v == p0
           Nothing => hasFuelGuardF (fuel - 1) p0 t || hasFuelGuardF (fuel - 1) p0 el
       ECase _scrut alts _sp => anyAltFuelGuardF (fuel - 1) p0 alts
-      ELet binds body _rec_ _sp => hasFuelGuardF (fuel - 1) p0 body || anyBindFuelGuardF (fuel - 1) p0 binds
+      ELet@{ binds, body, rec = _rec_, ref = _sp } => hasFuelGuardF (fuel - 1) p0 body || anyBindFuelGuardF (fuel - 1) p0 binds
       ELam _ns b _sp => hasFuelGuardF (fuel - 1) p0 b
       EVar _ _ => False
       EInt _ _ => False
       EStr _ _ => False
       EApp _ _ _ => False
-      EArrow _ _ _ _ _ _ _ => False
+      EArrow@{ .. } => False
       ECtorFieldGroup _ _ _ => False
       EField _ _ _ => False
       ERecord _ _ _ => False
@@ -785,11 +785,11 @@ siteFuelStrict ln callerParams callerGuard (Just i) site =
             EStr _ _ => Nothing
             ELam _ _ _ => Nothing
             EApp _ _ _ => Nothing
-            EArrow _ _ _ _ _ _ _ => Nothing
+            EArrow@{ .. } => Nothing
             ECtorFieldGroup _ _ _ => Nothing
-            ELet _ _ _ _ => Nothing
+            ELet@{ .. } => Nothing
             ECase _ _ _ => Nothing
-            EIf _ _ _ _ => Nothing
+            EIf@{ .. } => Nothing
             EField _ _ _ => Nothing
             ERecord _ _ _ => Nothing
             ECtorFields _ _ _ => Nothing
@@ -951,7 +951,7 @@ strictElsePair op args =
 -- | 条件为真时的严格上界事实：`&&` 的真分支两侧都成立；`||` 的真分支只有一侧
 --   成立，不能给出确定事实。
 strictThenFacts : Expr -> List (String, String)
-strictThenFacts (EIf c t el _sp) =
+strictThenFacts (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp }) =
   case el of
     EInt k _ksp => if k == 0 then append (strictThenFacts c) (strictThenFacts t) else []
     _ => []
@@ -973,7 +973,7 @@ strictThenFacts _ = []
 -- | 条件为假时的严格上界事实：`||` 的假分支两侧都成立；`&&` 的假分支只有一侧
 --   成立，不能给出确定事实。
 strictElseFacts : Expr -> List (String, String)
-strictElseFacts (EIf c t el _sp) =
+strictElseFacts (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp }) =
   case t of
     EInt k _ksp => if k /= 0 then append (strictElseFacts c) (strictElseFacts el) else []
     _ => []
@@ -1160,14 +1160,14 @@ boundWalk ln fuel f arity p b sizes facts e =
         in case head of
           EVar g _gsp => if g == f then resAdd (boundCallOk ln p b arity sizes facts cargs, 1) (boundArgsRes ln (fuel - 1) f arity p b sizes facts cargs) else resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts (EVar g _gsp)) (boundArgsRes ln (fuel - 1) f arity p b sizes facts cargs)
           _ => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts head) (boundArgsRes ln (fuel - 1) f arity p b sizes facts cargs)
-      EIf c t el _sp => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts c) $ resAdd (boundWalk ln (fuel - 1) f arity p b sizes (append (strictThenFacts c) facts) t) $ boundWalk ln (fuel - 1) f arity p b sizes (append (strictElseFacts c) facts) el
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = _sp } => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts c) $ resAdd (boundWalk ln (fuel - 1) f arity p b sizes (append (strictThenFacts c) facts) t) $ boundWalk ln (fuel - 1) f arity p b sizes (append (strictElseFacts c) facts) el
       ECase scrut alts _sp => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts scrut) (boundAltsRes ln (fuel - 1) f arity p b sizes facts alts)
       ELam ns body _sp => boundWalk ln (fuel - 1) f arity p b sizes (dropUpFacts (map firstOf ns) facts) body
-      ELet binds body _rec_ _sp =>
+      ELet@{ binds, body, rec = _rec_, ref = _sp } =>
         let
           br = boundBindsRes ln (fuel - 1) f arity p b sizes facts binds
         in resAdd (firstOf br) (boundWalk ln (fuel - 1) f arity p b sizes (secondOf br) body)
-      EArrow _n _implicit _ row dom cod _sp =>
+      EArrow@{ name = _n, implicit = _implicit, row, dom, cod, ref = _sp, .. } =>
         resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts dom)
           (resAdd (case row of
                      Nothing => (True, 0)

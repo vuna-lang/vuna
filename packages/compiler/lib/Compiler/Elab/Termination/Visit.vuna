@@ -164,14 +164,14 @@ walk fuel cfg sizes region e acc =
     case e of
       EApp fn args sp => walkCall (fuel - 1) cfg sizes region fn args (nodeRefSpan sp) acc
       ECase scrut alts _sp => walkAlts (fuel - 1) cfg sizes region scrut alts (walk (fuel - 1) cfg sizes region scrut acc)
-      EIf c t el _sp =>
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, .. } =>
         let
           acc1 = walk (fuel - 1) cfg sizes region c acc
           acc2 = walk (fuel - 1) (branchCfg cfg 0) sizes (append (guardThenPosVars c) region) t acc1
         in walk (fuel - 1) (branchCfg cfg 1) sizes (append (guardElsePosVars c) region) el acc2
       ELam _ns b _sp => walk (fuel - 1) cfg sizes region b acc
-      ELet binds body _rec_ _sp => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
-      EArrow _n _implicit _ row dom cod _sp =>
+      ELet@{ binds, body, rec = _rec_, ref = _sp } => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
+      EArrow@{ name = _n, implicit = _implicit, row, dom, cod, ref = _sp, .. } =>
         walk (fuel - 1) cfg sizes region cod
           (walk (fuel - 1) cfg sizes region dom
             (case row of
@@ -371,11 +371,11 @@ walkEAppMap fuel cfg sizes region _fn args acc =
           EStr _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ELam _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EApp _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
-          EArrow _ _ _ _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EArrow@{ .. } => walkArgs (fuel - 1) cfg sizes region args acc
           ECtorFieldGroup _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
-          ELet _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          ELet@{ .. } => walkArgs (fuel - 1) cfg sizes region args acc
           ECase _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
-          EIf _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EIf@{ .. } => walkArgs (fuel - 1) cfg sizes region args acc
           EField _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ERecord _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ECtorFields _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
@@ -564,21 +564,25 @@ inlGoF fuel comp als e =
           Nothing => EVar n sp
       ELam ns body sp => ELam ns (inlGoF (fuel - 1) comp (dropAliases (map firstOf ns) als) body) sp
       EApp fn args sp => EApp (inlGoF (fuel - 1) comp als fn) (inlArgsF (fuel - 1) comp als args) sp
-      EArrow n implicit qty row dom cod sp =>
-        EArrow n implicit qty
-          (case row of
+      EArrow@{ name = n, implicit, qty, row, dom, cod, ref = sp } =>
+        EArrow@{
+          name = n,
+          implicit,
+          qty,
+          row = (case row of
              Nothing => Nothing
-             Just r => Just (inlGoF (fuel - 1) comp (dropAliases [n] als) r))
-          (inlGoF (fuel - 1) comp als dom)
-          (inlGoF (fuel - 1) comp (dropAliases [n] als) cod)
-          sp
+             Just r => Just (inlGoF (fuel - 1) comp (dropAliases [n] als) r)),
+          dom,
+          cod = inlGoF (fuel - 1) comp (dropAliases [n] als) cod,
+          ref = sp
+        }
       ECtorFieldGroup fields cod sp => inlCtorFieldGroupF (fuel - 1) comp als fields cod sp
-      ELet binds body rec_ sp =>
+      ELet@{ binds, body, rec = rec_, ref = sp } =>
         let
           p = inlBindsF (fuel - 1) comp als binds
-        in ELet (firstOf p) (inlGoF (fuel - 1) comp (secondOf p) body) rec_ sp
+        in ELet@{ binds = firstOf p, body = inlGoF (fuel - 1) comp (secondOf p) body, rec = rec_, ref = sp }
       ECase scrut alts sp => ECase (inlGoF (fuel - 1) comp als scrut) (inlAltsF (fuel - 1) comp als alts) sp
-      EIf c t el sp => EIf (inlGoF (fuel - 1) comp als c) (inlGoF (fuel - 1) comp als t) (inlGoF (fuel - 1) comp als el) sp
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp } => EIf@{ cond = inlGoF (fuel - 1) comp als c, thenBranch = inlGoF (fuel - 1) comp als t, elseBranch = inlGoF (fuel - 1) comp als el, ref = sp }
       EField base f sp => EField (inlGoF (fuel - 1) comp als base) f sp
       ERecord rn fields sp => ERecord rn (inlFieldsF (fuel - 1) comp als fields) sp
       ECtorFields cn fields sp => ECtorFields cn (inlFieldsF (fuel - 1) comp als fields) sp

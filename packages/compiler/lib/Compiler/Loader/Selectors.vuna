@@ -58,7 +58,7 @@ selectorRecords : List Decl -> List SelectorRecord
 selectorRecords [] = []
 selectorRecords (d :: rest) =
   case d of
-    DFamily name params _kind form derivings _viaField lin _mkind ref =>
+    DFamily@{ name, params, kind = _kind, form, derivings, viaField = _viaField, lin, mkind = _mkind, ref } =>
       case form of
         FamilyRecord fields =>
           (::)
@@ -72,7 +72,7 @@ checkDataSelectors : List Decl -> Check Int
 checkDataSelectors [] = OkC 0
 checkDataSelectors (d :: rest) =
   case d of
-    DFamily name _params _kind form derivings _viaField _lin _mkind ref =>
+    DFamily@{ name, params = _params, kind = _kind, form, derivings, viaField = _viaField, lin = _lin, mkind = _mkind, ref } =>
       case form of
         FamilyRecord _ => checkDataSelectors rest
         FamilyVariants _ _ _ =>
@@ -88,16 +88,16 @@ topLevelNames [] = []
 topLevelNames (d :: rest) = append (declTopNames d) (topLevelNames rest)
 
 declTopNames : Decl -> List String
-declTopNames (DSig name ctx ty ref) = [name]
-declTopNames (DFun name pats body ref) = [name]
-declTopNames (DAxiom name ty _ ref) = [name]
-declTopNames (DClass name params supers methods ref) = name :: classMethodNames methods
-declTopNames (DFamily name _params _kind form _derivings _viaField _lin _mkind _ref) =
+declTopNames (DSig@{ name, ctx, ty, ref }) = [name]
+declTopNames (DFun@{ name, pats, body, ref }) = [name]
+declTopNames (DAxiom@{ name, ty, ref, .. }) = [name]
+declTopNames (DClass@{ name, params, supers, methods, ref }) = name :: classMethodNames methods
+declTopNames (DFamily@{ name, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, mkind = _mkind, ref = _ref }) =
   case form of
     FamilyVariants _ ctors _ => name :: ctorNames ctors
     FamilyRecord _ => [name]
-declTopNames (DInstance ctx head methods ref) = []
-declTopNames (DEffect ename _params _cls ops _ref) =
+declTopNames (DInstance@{ ctx, head, methods, ref }) = []
+declTopNames (DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _ref }) =
   ename :: map effOpName ops
 
 classMethodNames : List ClassMethod -> List String
@@ -200,14 +200,14 @@ checkOneField all r f topNames =
 -- 生成的签名：族参数是隐式 `{a : Type}`，末位 `(p : R params) -> 字段类型`。
 -- 字段类型引用前序字段时，替换成对 `p` 的投影 `p.<field>`。
 selectorSigDecl : SelectorRecord -> FieldDecl -> Decl
-selectorSigDecl r f = DSig f.fieldName [] (selectorSigType r f) f.fieldRef
+selectorSigDecl r f = DSig@{ name = f.fieldName, ctx = [], ty = (selectorSigType r f), ref = f.fieldRef }
 
 selectorSigType : SelectorRecord -> FieldDecl -> Expr
 selectorSigType r f =
   let
     prev = fieldNamesBefore f.fieldName r.srFields
     body = substFieldRefs prev [] f.fieldType
-  in paramPis r.srParams f.fieldRef (EArrow "p" False Nothing Nothing (recordTypeExpr r) body f.fieldRef)
+  in paramPis r.srParams f.fieldRef (EArrow@{ name = "p", implicit = False, qty = Nothing, row = Nothing, dom = (recordTypeExpr r), cod = body, ref = f.fieldRef })
 
 fieldNamesBefore : String -> List FieldDecl -> List String
 fieldNamesBefore name [] = []
@@ -226,19 +226,23 @@ substFieldRefs prev bound e =
     EFloat raw sp => EFloat raw sp
     ELam ps body sp => ELam ps (substFieldRefs prev (append (map firstOf ps) bound) body) sp
     EApp fn args sp => EApp (substFieldRefs prev bound fn) (map (substFieldRefs prev bound) args) sp
-    EArrow name implicit qty row dom cod sp =>
-      EArrow name implicit qty
-        (case row of
+    EArrow@{ name, implicit, qty, row, dom, cod, ref = sp } =>
+      EArrow@{
+        name,
+        implicit,
+        qty,
+        row = (case row of
            Nothing => Nothing
-           Just r => Just (substFieldRefs prev bound r))
-        (substFieldRefs prev bound dom)
-        (substFieldRefs prev (name :: bound) cod)
-        sp
+           Just r => Just (substFieldRefs prev bound r)),
+        dom = (substFieldRefs prev bound dom),
+        cod = (substFieldRefs prev (name :: bound) cod),
+        ref = sp
+      }
     ECtorFieldGroup fields cod sp =>
       ECtorFieldGroup (map (\f => (firstOf f, substFieldRefs prev bound (secondOf f))) fields) (substFieldRefs prev bound cod) sp
-    ELet binds body rec_ sp => ELet binds (substFieldRefs prev bound body) rec_ sp
+    ELet@{ binds, body, rec = rec_, ref = sp } => ELet@{ binds, body = (substFieldRefs prev bound body), rec = rec_, ref = sp }
     ECase scrut alts sp => ECase (substFieldRefs prev bound scrut) alts sp
-    EIf c t el sp => EIf (substFieldRefs prev bound c) (substFieldRefs prev bound t) (substFieldRefs prev bound el) sp
+    EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp } => EIf@{ cond = (substFieldRefs prev bound c), thenBranch = (substFieldRefs prev bound t), elseBranch = (substFieldRefs prev bound el), ref = sp }
     EField base fname sp => EField (substFieldRefs prev bound base) fname sp
     ECtorFields name fields sp =>
       ECtorFields name (map (\f => (firstOf f, substFieldRefs prev bound (secondOf f))) fields) sp
@@ -252,7 +256,7 @@ substFieldRefs prev bound e =
 paramPis : List RecordParam -> NodeRef -> Expr -> Expr
 paramPis [] ref body = body
 paramPis (param :: rest) ref body =
-  EArrow param.recordParamName True Nothing Nothing (recordParamDomainExpr param ref) (paramPis rest ref body) ref
+  EArrow@{ name = param.recordParamName, implicit = True, qty = Nothing, row = Nothing, dom = (recordParamDomainExpr param ref), cod = (paramPis rest ref body), ref }
 
 recordTypeExpr : SelectorRecord -> Expr
 recordTypeExpr r =
@@ -269,11 +273,12 @@ selectorFunDecl : SelectorRecord -> FieldDecl -> Decl
 selectorFunDecl r f =
   let
     idx = fieldIndexOf f.fieldName r.srFields
-  in DFun
-    f.fieldName
-    [PVar "p" f.fieldRef]
-    (ECase (EVar "p" f.fieldRef) [Alt { altPat = PCon r.srName (selectorArgPats (length r.srFields) idx f.fieldRef) f.fieldRef, altBody = EVar (selectorArgName idx) f.fieldRef, altRef = f.fieldRef }] f.fieldRef)
-    f.fieldRef
+  in DFun@{
+    name = f.fieldName,
+    pats = [PVar "p" f.fieldRef],
+    body = (ECase (EVar "p" f.fieldRef) [Alt { altPat = PCon r.srName (selectorArgPats (length r.srFields) idx f.fieldRef) f.fieldRef, altBody = EVar (selectorArgName idx) f.fieldRef, altRef = f.fieldRef }] f.fieldRef),
+    ref = f.fieldRef
+  }
 
 -- case 分支的逐字段 binder：被投影的字段是 `s<i>`，其余是内部 `_s<i>`（不参与
 -- UN_UnusedBinder / UN_ShadowedBinder 告警）；局部名，de Bruijn 决定身份。

@@ -26,13 +26,13 @@ dispatch fuel e =
       IrStr _ => e
       IrBool _ => e
       IrFloatLit _ => e
-      IrCtor f c ty args => IrCtor f c ty (dispatchList (fuel - 1) args)
-      IrProj base f field ty => IrProj (dispatch (fuel - 1) base) f field ty
-      IrRecUpd base f fields ty => IrRecUpd (dispatch (fuel - 1) base) f (dispatchFields (fuel - 1) fields) ty
+      IrCtor@{ family = f, ctor = c, tys = ty, args } => IrCtor@{ family = f, ctor = c, tys = ty, args = dispatchList (fuel - 1) args }
+      IrProj@{ base, family = f, field, resTy = ty } => IrProj@{ base = dispatch (fuel - 1) base, family = f, field, resTy = ty }
+      IrRecUpd@{ base, family = f, fields, resTy = ty } => IrRecUpd@{ base = dispatch (fuel - 1) base, family = f, fields = dispatchFields (fuel - 1) fields, resTy = ty }
       IrApp ty f a => IrApp ty (dispatch (fuel - 1) f) (dispatch (fuel - 1) a)
       IrIf c t el => IrIf (dispatch (fuel - 1) c) (dispatch (fuel - 1) t) (dispatch (fuel - 1) el)
-      IrCase ty rty scrut alts => IrCase ty rty (dispatch (fuel - 1) scrut) (dispatchAlts (fuel - 1) alts)
-      IrNatCase scrut fresh z s c => IrNatCase (dispatch (fuel - 1) scrut) fresh (dispatchAltM (fuel - 1) z) (dispatchAltM (fuel - 1) s) (dispatchAltM (fuel - 1) c)
+      IrCase@{ scrutTy = ty, resTy = rty, scrut, alts } => IrCase@{ scrutTy = ty, resTy = rty, scrut = dispatch (fuel - 1) scrut, alts = dispatchAlts (fuel - 1) alts }
+      IrNatCase@{ scrut, fresh, zero = z, succ = s, catch = c } => IrNatCase@{ scrut = dispatch (fuel - 1) scrut, fresh, zero = dispatchAltM (fuel - 1) z, succ = dispatchAltM (fuel - 1) s, catch = dispatchAltM (fuel - 1) c }
       IrConcatMany xs => IrConcatMany (dispatchList (fuel - 1) xs)
       IrCast cFrom cTo inner => IrCast cFrom cTo (dispatch (fuel - 1) inner)
       IrLet bs scrut body => IrLet bs (dispatch (fuel - 1) scrut) (dispatch (fuel - 1) body)
@@ -89,8 +89,17 @@ dispatchAlts fuel alts =
       a :: rest => dispatchAlt (fuel - 1) a :: dispatchAlts (fuel - 1) rest
 
 dispatchDef : IrDef -> IrDef
-dispatchDef (IrDef n ar deps sigTy body recOk initGuard sp) =
-  IrDef n ar deps sigTy (IrDefBody body.defParams body.defResultTy (dispatch (dispatchFuelOfBody body.defExpr) body.defExpr)) recOk initGuard sp
+dispatchDef (IrDef@{ name = n, arity = ar, deps, ty = sigTy, body, recOk, initGuard, span = sp }) =
+  IrDef@{
+    name = n,
+    arity = ar,
+    deps,
+    ty = sigTy,
+    body = IrDefBody body.defParams body.defResultTy (dispatch (dispatchFuelOfBody body.defExpr) body.defExpr),
+    recOk,
+    initGuard,
+    span = sp
+  }
 
 dispatchGroup : IrGroup -> IrGroup
 dispatchGroup (IrGroup isRec defs) = IrGroup isRec (map dispatchDef defs)

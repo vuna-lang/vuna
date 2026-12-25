@@ -42,18 +42,18 @@ targetsOfDecls (d :: rest) = append (targetsOfDecl d) (targetsOfDecls rest)
 
 -- | 一个声明的目标：`data` / `record` / `class` 连同成员，其余声明一个顶层目标，`instance` 不产生目标。
 targetsOfDecl : Decl -> List DocTarget
-targetsOfDecl (DFamily name _params _kind form _derivings _viaField _lin _mkind sp) =
+targetsOfDecl (DFamily@{ name, form, ref = sp, .. }) =
   case form of
     FamilyVariants _ ctors _ => DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: ctorTargets name ctors
     FamilyRecord fields => DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: fieldTargets name fields
-targetsOfDecl (DClass name params supers methods sp) =
+targetsOfDecl (DClass@{ name, params, supers, methods, ref = sp }) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: methodTargets name methods
-targetsOfDecl (DSig name ctx ty sp) = [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
-targetsOfDecl (DFun name pats body sp) =
+targetsOfDecl (DSig@{ name, ctx, ty, ref = sp }) = [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
+targetsOfDecl (DFun@{ name, pats, body, ref = sp }) =
   [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
-targetsOfDecl (DAxiom name ty _ sp) = [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
-targetsOfDecl (DInstance ctxE head methods sp) = []
-targetsOfDecl (DEffect name params cls ops sp) =
+targetsOfDecl (DAxiom@{ name, ty, ref = sp, .. }) = [DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name ""]
+targetsOfDecl (DInstance@{ ctx = ctxE, head, methods, ref = sp }) = []
+targetsOfDecl (DEffect@{ name, params, cls, ops, ref = sp }) =
   DocTarget (spanStartLine (nodeRefSpan sp)) 1 "decl" name "" :: effOpTargets name ops
 
 -- | 内部：把 `effect` 的操作展开成成员目标。

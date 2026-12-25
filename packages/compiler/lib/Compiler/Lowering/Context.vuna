@@ -287,7 +287,7 @@ ctorOpaqueGo : LangNames -> List DtData -> List (String, Rig) -> Int -> Value ->
 ctorOpaqueGo _ _ [] lvl v famLevels acc = reverse acc
 ctorOpaqueGo ln datas ((name, rig) :: rest) lvl v famLevels acc =
   case v of
-    VPi pname _implicit _ _ dom clo =>
+    VPi@{ name = pname, dom, clo, .. } =>
       let
         fieldOpaque =
           opaqueDeclFieldOf ln
@@ -359,7 +359,7 @@ collectUsedLevelsFuel ln fuel tps table datas lvl v =
     []
   else
     case v of
-      VPi name implicit _rig _row dom clo => if implicit then collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl dom) $ collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl []
+      VPi@{ name, implicit, dom, clo, .. } => if implicit then collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl [] else append (collectUsedLevelsFuel ln (fuel - 1) tps table datas lvl dom) $ collectUsedLevelsFuel ln (fuel - 1) tps table datas (lvl + 1) $ applyClosure ln clo $ VNeutral $ NVar name lvl []
       VNeutral n =>
         case n of
           NVar _name lvl2 sp => append (if memIntIn lvl2 tps then [lvl2] else []) (collectUsedSpineFuel ln (fuel - 1) tps table datas lvl (spineValues sp))
@@ -368,13 +368,13 @@ collectUsedLevelsFuel ln fuel tps table datas lvl v =
               Just _gd => collectFamilyArgsFuel ln (fuel - 1) tps table datas lvl (lookupUsedIn table g) (spineValues sp)
               Nothing => collectUsedSpineFuel ln (fuel - 1) tps table datas lvl (spineValues sp)
       VType _ => []
-      VLam _ _ _ _ => []
+      VLam@{ .. } => []
       VMeta _ _ => []
       VApp _ _ _ => []
       VCon _ _ => []
       VCase _ _ => []
-      VProj _ _ _ _ _ => []
-      VRecUpd _ _ _ _ _ => []
+      VProj@{ .. } => []
+      VRecUpd@{ .. } => []
       VProjAt _ _ _ => []
       VInt _ => []
       VNat _ => []
@@ -409,7 +409,7 @@ ctorUsedLevels : LangNames -> List Int -> List (String, List Int) -> List DtData
 ctorUsedLevels _ _ _ _ _ [] _ _ = []
 ctorUsedLevels ln tps table datas famLevels ((name, rig) :: rest) lvl v =
   case v of
-    VPi pname _implicit _ _ dom clo =>
+    VPi@{ name = pname, dom, clo, .. } =>
       let
         isOpq =
           valueOpaqueScoped ln
@@ -514,8 +514,8 @@ collectTermStructNamesFuel fuel stack acc =
           acc1 =
             case t of
               TCon c _ => addStructName c acc
-              TProj _ c _ _ _ => addStructName c acc
-              TRecUpd _ c _ _ _ => addStructName c acc
+              TProj@{ ctor = c, .. } => addStructName c acc
+              TRecUpd@{ ctor = c, .. } => addStructName c acc
               TCase _ alts => foldCaseAltNames alts acc
               _ => acc
         in collectTermStructNamesFuel (fuel - 1) (append (termAllChildren t) rest) acc1
@@ -531,7 +531,7 @@ collectTermStructNames t acc = collectTermStructNamesFuel (termSize t + 1) [t] a
 defStructNames : DtDef -> List String
 defStructNames d =
   case d of
-    DtDef _ ty body _ =>
+    DtDef@{ ty, body, .. } =>
       collectTermStructNames body (collectTermStructNames ty [])
     DtAxiom _ ty _ => collectTermStructNames ty []
 
@@ -570,8 +570,8 @@ collectTermCtorNamesFuel fuel stack acc =
           acc1 =
             case t of
               TCon c _ => addUniqueName c acc
-              TProj _ c _ _ _ => addUniqueName c acc
-              TRecUpd _ c _ _ _ => addUniqueName c acc
+              TProj@{ ctor = c, .. } => addUniqueName c acc
+              TRecUpd@{ ctor = c, .. } => addUniqueName c acc
               TCase _ alts => foldCaseCtorNames alts acc
               _ => acc
         in collectTermCtorNamesFuel (fuel - 1) (append (termAllChildren t) rest) acc1
@@ -587,7 +587,7 @@ collectTermCtorNames t acc = collectTermCtorNamesFuel (termSize t + 1) [t] acc
 defCtorNames : DtDef -> List String
 defCtorNames d =
   case d of
-    DtDef _ ty body _ =>
+    DtDef@{ ty, body, .. } =>
       collectTermCtorNames body (collectTermCtorNames ty [])
     DtAxiom _ ty _ => collectTermCtorNames ty []
 
@@ -653,7 +653,7 @@ defBodyPairs : List DtDef -> List (String, Term)
 defBodyPairs [] = []
 defBodyPairs (d :: rest) =
   case d of
-    DtDef name _ body _ => (name, body) :: defBodyPairs rest
+    DtDef@{ name, body, .. } => (name, body) :: defBodyPairs rest
     DtAxiom _ _ _ => defBodyPairs rest
 
 defBodiesOf : List DtDef -> HashMap String Term
@@ -773,11 +773,11 @@ eraseDefsGo : HashMap String Bool -> List DtDef -> List DtDef -> Check (List DtD
 eraseDefsGo runtimeTbl [] acc = OkC (reverse acc)
 eraseDefsGo runtimeTbl (d :: rest) acc =
   case d of
-    DtDef name ty body sp =>
+    DtDef@{ name, ty, body, span = sp } =>
       if HashMap.member name runtimeTbl then
         Compiler.Common.Check.bind
           (eraseTerm body)
-          (\body2 => eraseDefsGo runtimeTbl rest (DtDef name ty body2 sp :: acc))
+          (\body2 => eraseDefsGo runtimeTbl rest (DtDef@{ name, ty, body = body2, span = sp } :: acc))
       else
         eraseDefsGo runtimeTbl rest (d :: acc)
     _ => eraseDefsGo runtimeTbl rest (d :: acc)

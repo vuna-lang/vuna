@@ -186,8 +186,8 @@ checkTerm ec sp env t =
     TGlobal _g => OkC (uZeroOf (natToInt (length env)), ec)
     TType _l => OkC (uZeroOf (natToInt (length env)), ec)
     -- 类型：0-fragment，里面的 binder 不产生运行时用量。
-    TPi _name _implicit _rig _row _dom _cod => OkC (uZeroOf (natToInt (length env)), ec)
-    TLam name rig _ binderSp body =>
+    TPi@{ name = _name, implicit = _implicit, rig = _rig, row = _row, dom = _dom, cod = _cod } => OkC (uZeroOf (natToInt (length env)), ec)
+    TLam@{ name, rig, span = binderSp, body, .. } =>
       let
         bsp = resolvedBinderSpan binderSp sp
         mEdit = binderEditSpan name binderSp
@@ -200,14 +200,14 @@ checkTerm ec sp env t =
       in Compiler.Common.Check.step
         (checkTerm ecW sp env2 body)
         (\u => \ec2 => Compiler.Common.Check.step (checkLamBinder ec2 bsp mEdit name rig u) (\rest => \ec3 => OkC (rest, ec3)))
-    TApp f a rig _sp =>
+    TApp@{ fn = f, arg = a, rig, span = _sp } =>
       Compiler.Common.Check.step
         (checkTerm ec sp env f)
         (\uf => \ec1 => if isRigZero rig then OkC (uf, ec1) else Compiler.Common.Check.step (checkTerm ec1 sp env a) (\ua => \ec2 => OkC (uAdd uf (uScale rig ua), ec2)))
     TCon _c args => checkArgs ec sp env args
-    TProj base _c _tele _i _fi => checkTerm ec sp env base
+    TProj@{ base, ctor = _c, tele = _tele, idx = _i, fieldCount = _fi } => checkTerm ec sp env base
     TProjAt base offset _fieldTy => Compiler.Common.Check.bind (checkTerm ec sp env base) (\_ => checkTerm ec sp env offset)
-    TRecUpd base _c tele _idxs body =>
+    TRecUpd@{ base, ctor = _c, tele, idxs = _idxs, body } =>
       Compiler.Common.Check.step
         (checkTerm ec sp env base)
         (\ub => \ec1 => Compiler.Common.Check.step (checkTerm ec1 sp (append (reverse tele) env) body) (\ua => \ec2 => Compiler.Common.Check.step (checkAltBinders ec2 sp (bindersOfPairs tele) ua) (\outer => \ec3 => OkC (uAdd ub outer, ec3))))
@@ -327,17 +327,17 @@ capCheckFuel fuel ec sp t allowed =
       TMeta _m => OkC 0
       TType _l => OkC 0
       -- 类型层项不产生运行时闭包（λ 只在值层出现）。
-      TPi _name _implicit _rig _row _dom _cod => OkC 0
-      TLam name _rig slot _ body =>
+      TPi@{ name = _name, implicit = _implicit, rig = _rig, row = _row, dom = _dom, cod = _cod } => OkC 0
+      TLam@{ name, rig = _rig, slot, body, .. } =>
         case lamMarkOf slot of
           LamLinearClosure => if allowed then capCheckFuel (fuel - 1) ec sp body False else tcErr1 sp (LinearCaptureEscapes name) name
           LamPlain => capCheckFuel (fuel - 1) ec sp body False
-      TApp f a rig _sp => Compiler.Common.Check.bind (capCheckFuel (fuel - 1) ec sp f True) (\_ => if isRigZero rig then capCheckFuel (fuel - 1) ec sp a False else capCheckFuel (fuel - 1) ec sp a (rigIsLinear rig))
+      TApp@{ fn = f, arg = a, rig, span = _sp } => Compiler.Common.Check.bind (capCheckFuel (fuel - 1) ec sp f True) (\_ => if isRigZero rig then capCheckFuel (fuel - 1) ec sp a False else capCheckFuel (fuel - 1) ec sp a (rigIsLinear rig))
       TCon c args => capArgsFuel fuel ec sp c args
       TIf c th el => Compiler.Common.Check.bind (capCheckFuel (fuel - 1) ec sp c True) (\_ => Compiler.Common.Check.bind (capCheckFuel (fuel - 1) ec sp th allowed) (\_ => capCheckFuel (fuel - 1) ec sp el allowed))
-      TProj base _c _tele _i _fi => capCheckFuel (fuel - 1) ec sp base True
+      TProj@{ base, ctor = _c, tele = _tele, idx = _i, fieldCount = _fi } => capCheckFuel (fuel - 1) ec sp base True
       TProjAt base offset _fieldTy => Compiler.Common.Check.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp offset True)
-      TRecUpd base _c _tele _idxs body => Compiler.Common.Check.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp body allowed)
+      TRecUpd@{ base, ctor = _c, tele = _tele, idxs = _idxs, body } => Compiler.Common.Check.bind (capCheckFuel (fuel - 1) ec sp base True) (\_ => capCheckFuel (fuel - 1) ec sp body allowed)
       TCase scrut alts => Compiler.Common.Check.bind (capCheckFuel (fuel - 1) ec sp scrut True) (\_ => capAltsFuel fuel ec sp allowed alts)
 
 capArgsFuel : Int -> Ec -> Span -> String -> List (Term, Rig) -> Check Int

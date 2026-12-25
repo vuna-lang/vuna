@@ -46,8 +46,8 @@ check smoke/effect "mock out:hello;value 14"
 check smoke/struct "7 10 10"
 check smoke/record "1 20 3 312"
 
-# 新语法不能进入 stage0 检查的仓库源码，这里在临时包内生成最小按名构造冒烟：
-# 字段顺序任意、模式省略 / 仅 tag、按书写顺序求值。
+# 临时包内生成最小按名构造冒烟：字段顺序任意、模式省略 / 仅 tag、按书写顺序求值，
+# 并覆盖 4 字段构造子的命名字段阈值与同名简写。
 ctor_dir="$tmp/ctor-fields"
 mkdir -p "$ctor_dir/apps"
 cat > "$ctor_dir/vuna.toml" <<EOF
@@ -71,6 +71,18 @@ area (Circle@{ .. }) = 0
 data Pair : Type where
   MkPair : @{ first : Nat, second : Nat } -> Pair
 
+data Quad : Type where
+  MkQuad : @{ qa : Int, qb : Int, qc : Int, qd : Int } -> Quad
+
+quadTotal : Quad -> Int
+quadTotal (MkQuad@{ qa, qb, qc, qd }) = qa + qb + qc + qd
+
+quadFirst : Quad -> Int
+quadFirst (MkQuad@{ qa, .. }) = qa
+
+quadTag : Quad -> Int
+quadTag (MkQuad@{ .. }) = 7
+
 mark : String ->{console} Nat
 mark s = print s
 
@@ -80,10 +92,11 @@ main () =
     _ = MkPair@{ second = mark "second ", first = mark "first " }
     a = area (Rect@{ height = 2, width = 3 })
     b = area (Rect@{ width = 4, height = 5 })
-    _ = print "${a} ${b} ${area (Circle 0)}\n"
+    q = MkQuad@{ qa = 1, qb = 2, qc = 3, qd = 4 }
+    _ = print "${a} ${b} ${area (Circle 0)} ${quadTotal q} ${quadFirst q} ${quadTag q}\n"
   in 0
 EOF
-check "$ctor_dir/apps/Main.vuna" "second first 6 20 0"
+check "$ctor_dir/apps/Main.vuna" "second first 6 20 0 10 1 7"
 
 # 高阶递归（闭包参数调用）在 `--opt 0` 下保持间接调用，用 1 MiB 初始栈跑 100000 层，
 # 覆盖低水位检查 + 栈搬迁增长路径。

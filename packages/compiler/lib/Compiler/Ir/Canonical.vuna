@@ -23,11 +23,11 @@ canonicalizeDef d = firstOf (renumberDefFrom 1 d)
 -- 模块级装配按程序顺序把各定义的编号空间串起来（`assembleProgramOf`），
 -- 使内联把多个定义的体合并进同一作用域时 binder 身份仍不相撞。
 export renumberDefFrom : Int -> IrDef -> (IrDef, Int)
-renumberDefFrom next (IrDef name arity deps ty body recOk initGuard span) =
+renumberDefFrom next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
   let
     (params2, env1, next1) = canonBinders next emptyBinders body.defParams
     (expr2, next2) = canonIr next1 env1 body.defExpr
-  in (IrDef name arity deps ty (IrDefBody params2 body.defResultTy expr2) recOk initGuard span, next2)
+  in (IrDef@{ name, arity, deps, ty, body = IrDefBody params2 body.defResultTy expr2, recOk, initGuard, span }, next2)
 
 -- | 规范化一个单元里的全部定义（每个定义独立从 1 开始）。
 export canonicalizeUnit : IrUnit -> IrUnit
@@ -56,19 +56,19 @@ canonIr next env ir =
           Just bound => (IrVar bound, next)
           Nothing => (IrVar b, next)
     IrGlobal n => (IrGlobal n, next)
-    IrCtor fam ctor tys args =>
+    IrCtor@{ family = fam, ctor, tys, args } =>
       let
         (args2, n1) = canonIrs next env args
-      in (IrCtor fam ctor tys args2, n1)
-    IrProj base fam field resTy =>
+      in (IrCtor@{ family = fam, ctor, tys, args = args2 }, n1)
+    IrProj@{ base, family = fam, field, resTy } =>
       let
         (base2, n1) = canonIr next env base
-      in (IrProj base2 fam field resTy, n1)
-    IrRecUpd base fam fields resTy =>
+      in (IrProj@{ base = base2, family = fam, field, resTy }, n1)
+    IrRecUpd@{ base, family = fam, fields, resTy } =>
       let
         (base2, n1) = canonIr next env base
         (fields2, n2) = canonPairs n1 env fields
-      in (IrRecUpd base2 fam fields2 resTy, n2)
+      in (IrRecUpd@{ base = base2, family = fam, fields = fields2, resTy }, n2)
     IrRt sym => (IrRt sym, next)
     IrRtApp sym args =>
       let
@@ -108,19 +108,19 @@ canonIr next env ir =
         (t2, n2) = canonIr n1 env t
         (e2, n3) = canonIr n2 env e
       in (IrIf c2 t2 e2, n3)
-    IrCase scrutTy resTy scrut alts =>
+    IrCase@{ scrutTy, resTy, scrut, alts } =>
       let
         (scrut2, n1) = canonIr next env scrut
         (alts2, n2) = canonAlts n1 env alts
-      in (IrCase scrutTy resTy scrut2 alts2, n2)
-    IrNatCase scrut _ zero succ catch =>
+      in (IrCase@{ scrutTy, resTy, scrut = scrut2, alts = alts2 }, n2)
+    IrNatCase@{ scrut, zero, succ, catch, .. } =>
       let
         fresh2 = next
         (scrut2, n1) = canonIr (next + 1) env scrut
         (zero2, n2) = canonMaybeAlt n1 env zero
         (succ2, n3) = canonMaybeAlt n2 env succ
         (catch2, n4) = canonMaybeAlt n3 env catch
-      in (IrNatCase scrut2 fresh2 zero2 succ2 catch2, n4)
+      in (IrNatCase@{ scrut = scrut2, fresh = fresh2, zero = zero2, succ = succ2, catch = catch2 }, n4)
     IrConcatMany parts =>
       let
         (parts2, n1) = canonIrs next env parts

@@ -39,9 +39,9 @@ irDefAliasStep d =
           IrRt sym => Just (IrAliasRt sym)
           IrGlobal g => Just (IrAliasGlobal g)
           IrVar _ => Nothing
-          IrCtor _ _ _ _ => Nothing
-          IrProj _ _ _ _ => Nothing
-          IrRecUpd _ _ _ _ => Nothing
+          IrCtor@{ .. } => Nothing
+          IrProj@{ .. } => Nothing
+          IrRecUpd@{ .. } => Nothing
           IrRtApp _ _ => Nothing
           IrCast _ _ _ => Nothing
           IrInt _ => Nothing
@@ -53,8 +53,8 @@ irDefAliasStep d =
           IrApp _ _ _ => Nothing
           IrTail _ => Nothing
           IrIf _ _ _ => Nothing
-          IrCase _ _ _ _ => Nothing
-          IrNatCase _ _ _ _ _ => Nothing
+          IrCase@{ .. } => Nothing
+          IrNatCase@{ .. } => Nothing
           IrConcatMany _ => Nothing
 
 

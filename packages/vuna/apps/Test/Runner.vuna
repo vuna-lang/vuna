@@ -1722,7 +1722,7 @@ sleepMicros micros =
 
 -- | 内部：缓存锁的副作用原语（与 suite 的 `Build.withBuildLock` 同一协议）。
 buildLockOps : Lock.LockOps [console, fs, env, clock, EffProcess.process, TEnv.TestEnv]
-buildLockOps = Lock.MkLockOps makeDirExclusive sleepMicros TEnv.hostRemoveTree TEnv.hostEnsureDir
+buildLockOps = Lock.MkLockOps@{ mkDir = makeDirExclusive, sleep = sleepMicros, remove = TEnv.hostRemoveTree, ensure = TEnv.hostEnsureDir }
 
 -- | 内部：效果测试：未命中缓存时产码 / 链接，成功后把二进制放进缓存再执行。
 runPreparedCase : TEnv.Env -> PkgTestCache -> PackageContext -> String -> PkgTestSpec -> String -> String -> (String -> List String) ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} Unit

@@ -830,7 +830,7 @@ minusLiteralAt p st =
     _ => False
 
 export countArrows : Expr -> Int
-countArrows (EArrow _ _ _ _ _ cod _) = 1 + countArrows cod
+countArrows (EArrow@{ cod, .. }) = 1 + countArrows cod
 countArrows (ECtorFieldGroup fields cod _) = length fields + countArrows cod
 countArrows _ = 0
 

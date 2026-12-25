@@ -32,7 +32,7 @@ export sealAbstractAfter : List Decl -> List String -> List Decl
 sealAbstractAfter [] names = []
 sealAbstractAfter (d :: rest) names =
   case d of
-    DFun n _pats _body _sp =>
+    DFun@{ name = n, .. } =>
       if memName n names then
         (::) d ((::) (sealDeclOf (d :: rest) n) (sealAbstractAfter rest names))
       else
@@ -47,7 +47,7 @@ sealDeclOf decls name =
       case opaqueSigType name decls of
         Just t => t
         Nothing => EVar "Type" (detachedNodeRef sealSpan)
-  in DAxiom ("vuna_seal_" ++ name) ty Nothing (detachedNodeRef sealSpan)
+  in DAxiom@{ name = "vuna_seal_" ++ name, ty = ty, mkind = Nothing, ref = detachedNodeRef sealSpan }
 
 -- | seal 声明的合成位置（seal 不来自源码，没有源码 span 可贴）。
 export sealSpan : Span
@@ -58,5 +58,5 @@ export opaqueSigType : String -> List Decl -> Maybe Expr
 opaqueSigType name [] = Nothing
 opaqueSigType name (d :: rest) =
   case d of
-    DSig n _ctx ty _sp => if n == name then Just ty else opaqueSigType name rest
+    DSig@{ name = n, ty = ty, .. } => if n == name then Just ty else opaqueSigType name rest
     _ => opaqueSigType name rest

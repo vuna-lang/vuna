@@ -72,7 +72,7 @@ elabEffectDecls : List (String, Term) -> Ec -> List Decl -> Check Ec
 elabEffectDecls _ ec [] = OkC ec
 elabEffectDecls globals ec (d :: rest) =
   case d of
-    DEffect ename params cls ops _ref =>
+    DEffect@{ name = ename, params, cls, ops, .. } =>
       let
         ctx = effectParamCtx params
         kindTerm =

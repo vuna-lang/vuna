@@ -34,8 +34,8 @@ simplifyDefs recs [] = []
 simplifyDefs recs (d :: rest) = simplifyDef recs d :: simplifyDefs recs rest
 
 simplifyDef : List (String, List (Int, String)) -> IrDef -> IrDef
-simplifyDef recs (IrDef name ar deps ty body recOk guard span) =
-  IrDef name ar deps ty (IrDefBody body.defParams body.defResultTy (simplify recs True (fuelOf body.defExpr) body.defExpr)) recOk guard span
+simplifyDef recs (IrDef@{ name, arity = ar, deps, ty, body, recOk, initGuard = guard, span }) =
+  IrDef@{ name, arity = ar, deps, ty, body = IrDefBody body.defParams body.defResultTy (simplify recs True (fuelOf body.defExpr) body.defExpr), recOk, initGuard = guard, span }
 
 -- | 结构规模给足预算：每条规则都让项变小，fuel 只防意外循环。
 fuelOf : Ir -> Int
@@ -69,12 +69,12 @@ simplifyChildren recs tail fuel (IrInt n) = IrInt n
 simplifyChildren recs tail fuel (IrStr s) = IrStr s
 simplifyChildren recs tail fuel (IrBool b) = IrBool b
 simplifyChildren recs tail fuel (IrFloatLit s) = IrFloatLit s
-simplifyChildren recs tail fuel (IrCtor fam ctor tys args) =
-  IrCtor fam ctor tys (simplifyList recs fuel args)
-simplifyChildren recs tail fuel (IrProj base fam field ty) =
-  IrProj (simplify recs False fuel base) fam field ty
-simplifyChildren recs tail fuel (IrRecUpd base fam fields ty) =
-  IrRecUpd (simplify recs False fuel base) fam (simplifyFields recs fuel fields) ty
+simplifyChildren recs tail fuel (IrCtor@{ family = fam, ctor, tys, args }) =
+  IrCtor@{ family = fam, ctor, tys, args = simplifyList recs fuel args }
+simplifyChildren recs tail fuel (IrProj@{ base, family = fam, field, resTy = ty }) =
+  IrProj@{ base = simplify recs False fuel base, family = fam, field, resTy = ty }
+simplifyChildren recs tail fuel (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
+  IrRecUpd@{ base = simplify recs False fuel base, family = fam, fields = simplifyFields recs fuel fields, resTy = ty }
 simplifyChildren recs tail fuel (IrRtApp sym args) = IrRtApp sym (simplifyList recs fuel args)
 simplifyChildren recs tail fuel (IrCast cFrom cTo inner) =
   IrCast cFrom cTo (simplify recs tail fuel inner)
@@ -86,15 +86,16 @@ simplifyChildren recs tail fuel (IrApp ty f a) =
 simplifyChildren recs tail fuel (IrTail inner) = IrTail (simplify recs True fuel inner)
 simplifyChildren recs tail fuel (IrIf c t e) =
   IrIf (simplify recs False fuel c) (simplify recs tail fuel t) (simplify recs tail fuel e)
-simplifyChildren recs tail fuel (IrCase caseTy resTy scrut alts) =
-  IrCase caseTy resTy (simplify recs False fuel scrut) (simplifyAlts recs tail fuel alts)
-simplifyChildren recs tail fuel (IrNatCase scrut fresh zero succ catch) =
-  IrNatCase
-    (simplify recs False fuel scrut)
-    fresh
-    (simplifyAltM recs tail fuel zero)
-    (simplifyAltM recs tail fuel succ)
-    (simplifyAltM recs tail fuel catch)
+simplifyChildren recs tail fuel (IrCase@{ scrutTy = caseTy, resTy, scrut, alts }) =
+  IrCase@{ scrutTy = caseTy, resTy, scrut = simplify recs False fuel scrut, alts = simplifyAlts recs tail fuel alts }
+simplifyChildren recs tail fuel (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
+  IrNatCase@{
+    scrut = simplify recs False fuel scrut,
+    fresh,
+    zero = simplifyAltM recs tail fuel zero,
+    succ = simplifyAltM recs tail fuel succ,
+    catch = simplifyAltM recs tail fuel catch
+  }
 simplifyChildren recs tail fuel (IrConcatMany parts) = IrConcatMany (simplifyList recs fuel parts)
 simplifyList : List (String, List (Int, String)) -> Int -> List Ir -> List Ir
 simplifyList recs fuel [] = []
@@ -123,8 +124,8 @@ simplifyAltM recs tail fuel (Just alt) = Just (simplifyAlt recs tail fuel alt)
 -- ---------------------------------------------------------------
 rewrite : List (String, List (Int, String)) -> Bool -> Ir -> Maybe Ir
 rewrite recs tail (IrApp _ (IrLam bs rt body) arg) = rewriteBeta tail bs rt body arg
-rewrite recs tail (IrCase _ _ (IrCtor fam ctor _ args) alts) = rewriteKnownCase fam ctor args alts
-rewrite recs tail (IrProj (IrCtor fam _ _ args) projFam field _) =
+rewrite recs tail (IrCase@{ scrut = IrCtor@{ family = fam, ctor, args, .. }, alts, .. }) = rewriteKnownCase fam ctor args alts
+rewrite recs tail (IrProj@{ base = IrCtor@{ family = fam, args, .. }, family = projFam, field, .. }) =
   rewriteKnownProj recs fam projFam field args
 rewrite recs tail (IrLet bs scrut body) = rewriteTrivialLet bs scrut body
 rewrite recs tail (IrVar _) = Nothing
@@ -134,9 +135,9 @@ rewrite recs tail (IrInt _) = Nothing
 rewrite recs tail (IrStr _) = Nothing
 rewrite recs tail (IrBool _) = Nothing
 rewrite recs tail (IrFloatLit _) = Nothing
-rewrite recs tail (IrCtor _ _ _ _) = Nothing
-rewrite recs tail (IrProj _ _ _ _) = Nothing
-rewrite recs tail (IrRecUpd _ _ _ _) = Nothing
+rewrite recs tail (IrCtor@{ .. }) = Nothing
+rewrite recs tail (IrProj@{ .. }) = Nothing
+rewrite recs tail (IrRecUpd@{ .. }) = Nothing
 -- | 字面量路由键：`effectId "Foo"` → 常量（与 lowering 的派发 id 同一算法）。
 rewrite recs tail (IrRtApp (RtC RtEffectId) [IrStr s]) = Just (IrInt (dispatchIdOf s))
 rewrite recs tail (IrRtApp _ _) = Nothing
@@ -145,8 +146,8 @@ rewrite recs tail (IrLam _ _ _) = Nothing
 rewrite recs tail (IrApp _ _ _) = Nothing
 rewrite recs tail (IrTail _) = Nothing
 rewrite recs tail (IrIf _ _ _) = Nothing
-rewrite recs tail (IrCase _ _ _ _) = Nothing
-rewrite recs tail (IrNatCase _ _ _ _ _) = Nothing
+rewrite recs tail (IrCase@{ .. }) = Nothing
+rewrite recs tail (IrNatCase@{ .. }) = Nothing
 rewrite recs tail (IrConcatMany _) = Nothing
 
 -- | β：`(λx :: rest. body) arg`。
@@ -286,10 +287,10 @@ subst b repl (IrInt n) = IrInt n
 subst b repl (IrStr s) = IrStr s
 subst b repl (IrBool v) = IrBool v
 subst b repl (IrFloatLit s) = IrFloatLit s
-subst b repl (IrCtor fam ctor tys args) = IrCtor fam ctor tys (substList b repl args)
-subst b repl (IrProj base fam field ty) = IrProj (subst b repl base) fam field ty
-subst b repl (IrRecUpd base fam fields ty) =
-  IrRecUpd (subst b repl base) fam (substFields b repl fields) ty
+subst b repl (IrCtor@{ family = fam, ctor, tys, args }) = IrCtor@{ family = fam, ctor, tys, args = substList b repl args }
+subst b repl (IrProj@{ base, family = fam, field, resTy = ty }) = IrProj@{ base = subst b repl base, family = fam, field, resTy = ty }
+subst b repl (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
+  IrRecUpd@{ base = subst b repl base, family = fam, fields = substFields b repl fields, resTy = ty }
 subst b repl (IrRtApp sym args) = IrRtApp sym (substList b repl args)
 subst b repl (IrCast cFrom cTo inner) = IrCast cFrom cTo (subst b repl inner)
 subst b repl (IrLet bs scrut body) =
@@ -298,15 +299,16 @@ subst b repl (IrLam bs rt body) = IrLam bs rt (if anyBinder b bs then body else 
 subst b repl (IrApp ty f a) = IrApp ty (subst b repl f) (subst b repl a)
 subst b repl (IrTail inner) = IrTail (subst b repl inner)
 subst b repl (IrIf c t e) = IrIf (subst b repl c) (subst b repl t) (subst b repl e)
-subst b repl (IrCase caseTy resTy scrut alts) =
-  IrCase caseTy resTy (subst b repl scrut) (substAlts b repl alts)
-subst b repl (IrNatCase scrut fresh zero succ catch) =
-  IrNatCase
-    (subst b repl scrut)
-    fresh
-    (substAltM b repl zero)
-    (substAltM b repl succ)
-    (substAltM b repl catch)
+subst b repl (IrCase@{ scrutTy = caseTy, resTy, scrut, alts }) =
+  IrCase@{ scrutTy = caseTy, resTy, scrut = subst b repl scrut, alts = substAlts b repl alts }
+subst b repl (IrNatCase@{ scrut, fresh, zero, succ, catch }) =
+  IrNatCase@{
+    scrut = subst b repl scrut,
+    fresh,
+    zero = substAltM b repl zero,
+    succ = substAltM b repl succ,
+    catch = substAltM b repl catch
+  }
 subst b repl (IrConcatMany parts) = IrConcatMany (substList b repl parts)
 substList : IrBinder -> Ir -> List Ir -> List Ir
 substList b repl [] = []
@@ -343,9 +345,9 @@ usesBinder b (IrInt _) = 0
 usesBinder b (IrStr _) = 0
 usesBinder b (IrBool _) = 0
 usesBinder b (IrFloatLit _) = 0
-usesBinder b (IrCtor _ _ _ args) = usesBinderList b args
-usesBinder b (IrProj base _ _ _) = usesBinder b base
-usesBinder b (IrRecUpd base _ fields _) = usesBinder b base + usesBinderFields b fields
+usesBinder b (IrCtor@{ args, .. }) = usesBinderList b args
+usesBinder b (IrProj@{ base, .. }) = usesBinder b base
+usesBinder b (IrRecUpd@{ base, fields, .. }) = usesBinder b base + usesBinderFields b fields
 usesBinder b (IrRtApp _ args) = usesBinderList b args
 usesBinder b (IrCast _ _ inner) = usesBinder b inner
 usesBinder b (IrLet bs scrut body) =
@@ -354,8 +356,8 @@ usesBinder b (IrLam bs _ body) = if anyBinder b bs then 0 else usesBinder b body
 usesBinder b (IrApp _ f a) = usesBinder b f + usesBinder b a
 usesBinder b (IrTail inner) = usesBinder b inner
 usesBinder b (IrIf c t e) = usesBinder b c + usesBinder b t + usesBinder b e
-usesBinder b (IrCase _ _ scrut alts) = usesBinder b scrut + usesBinderAlts b alts
-usesBinder b (IrNatCase scrut _ zero succ catch) =
+usesBinder b (IrCase@{ scrut, alts, .. }) = usesBinder b scrut + usesBinderAlts b alts
+usesBinder b (IrNatCase@{ scrut, zero, succ, catch, .. }) =
   usesBinder b scrut + usesBinderAltM b zero + usesBinderAltM b succ + usesBinderAltM b catch
 usesBinder b (IrConcatMany parts) = usesBinderList b parts
 
@@ -400,13 +402,13 @@ isTotal ir =
     True
   else
     case ir of
-      IrCtor _ _ _ args => allTotal args
-      IrProj base _ _ _ => isTotal base
+      IrCtor@{ args, .. } => allTotal args
+      IrProj@{ base, .. } => isTotal base
       IrCast _ _ inner => isTotal inner
       IrTail inner => isTotal inner
       IrVar _ => False
       IrGlobal _ => False
-      IrRecUpd _ _ _ _ => False
+      IrRecUpd@{ .. } => False
       IrRt _ => False
       IrRtApp _ _ => False
       IrInt _ => False
@@ -417,6 +419,6 @@ isTotal ir =
       IrLam _ _ _ => False
       IrApp _ _ _ => False
       IrIf _ _ _ => False
-      IrCase _ _ _ _ => False
-      IrNatCase _ _ _ _ _ => False
+      IrCase@{ .. } => False
+      IrNatCase@{ .. } => False
       IrConcatMany _ => False

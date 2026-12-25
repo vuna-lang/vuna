@@ -128,15 +128,15 @@ export funDeclsOf : List Decl -> List (String, List Pat, Expr)
 funDeclsOf [] = []
 funDeclsOf (d :: rest) =
   case d of
-    DFun name pats body _sp => (name, pats, body) :: funDeclsOf rest
+    DFun@{ name, pats, body, ref = _sp } => (name, pats, body) :: funDeclsOf rest
     -- 实例方法体同样参与终止性分析：按方法短名分组建 SCC（同名方法在整个包内
     -- 共用一组，覆盖 class dispatch 的任意实例选择；方向保守）。
-    DInstance _ctx _head methods _sp => append (funDeclsOf methods) (funDeclsOf rest)
-    DFamily _ _ _ _ _ _ _ _ _ => funDeclsOf rest
-    DAxiom _ _ _ _ => funDeclsOf rest
-    DSig _ _ _ _ => funDeclsOf rest
-    DClass _ _ _ _ _ => funDeclsOf rest
-    DEffect _ _ _ _ _ => funDeclsOf rest
+    DInstance@{ ctx = _ctx, head = _head, methods, ref = _sp } => append (funDeclsOf methods) (funDeclsOf rest)
+    DFamily@{ .. } => funDeclsOf rest
+    DAxiom@{ .. } => funDeclsOf rest
+    DSig@{ .. } => funDeclsOf rest
+    DClass@{ .. } => funDeclsOf rest
+    DEffect@{ .. } => funDeclsOf rest
 
 export lookupGroup : String -> List (String, List (List Pat, Expr)) -> Maybe (List (List Pat, Expr))
 lookupGroup name [] = Nothing
@@ -497,11 +497,11 @@ fwdReduce fuel fwds headExpr spine sp =
       EInt _ _ => EApp headExpr spine sp
       EStr _ _ => EApp headExpr spine sp
       ELam _ _ _ => EApp headExpr spine sp
-      EArrow _ _ _ _ _ _ _ => EApp headExpr spine sp
+      EArrow@{ .. } => EApp headExpr spine sp
       ECtorFieldGroup _ _ _ => EApp headExpr spine sp
-      ELet _ _ _ _ => EApp headExpr spine sp
+      ELet@{ .. } => EApp headExpr spine sp
       ECase _ _ _ => EApp headExpr spine sp
-      EIf _ _ _ _ => EApp headExpr spine sp
+      EIf@{ .. } => EApp headExpr spine sp
       EField _ _ _ => EApp headExpr spine sp
       ERecord _ _ _ => EApp headExpr spine sp
       ECtorFields _ _ _ => EApp headExpr spine sp
@@ -555,11 +555,11 @@ fwExprF fuel fwds e =
           EInt _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EStr _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ELam _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
-          EArrow _ _ _ _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EArrow@{ .. } => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ECtorFieldGroup _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
-          ELet _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          ELet@{ .. } => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ECase _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
-          EIf _ _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
+          EIf@{ .. } => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EField _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ERecord _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           ECtorFields _ _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
@@ -568,23 +568,27 @@ fwExprF fuel fwds e =
           EInterp _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
           EFloat _ _ => EApp (fwExprF (fuel - 1) fwds fn) args2 sp
       ELam ns body sp => ELam ns (fwExprF (fuel - 1) fwds body) sp
-      ELet binds body rec_ sp => ELet (fwBindsF (fuel - 1) fwds binds) (fwExprF (fuel - 1) fwds body) rec_ sp
+      ELet@{ binds, body, rec = rec_, ref = sp } => ELet@{ binds = fwBindsF (fuel - 1) fwds binds, body = fwExprF (fuel - 1) fwds body, rec = rec_, ref = sp }
       ECase scrut alts sp => ECase (fwExprF (fuel - 1) fwds scrut) (fwAltsF (fuel - 1) fwds alts) sp
-      EIf c t el sp => EIf (fwExprF (fuel - 1) fwds c) (fwExprF (fuel - 1) fwds t) (fwExprF (fuel - 1) fwds el) sp
+      EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp } => EIf@{ cond = fwExprF (fuel - 1) fwds c, thenBranch = fwExprF (fuel - 1) fwds t, elseBranch = fwExprF (fuel - 1) fwds el, ref = sp }
       EField base f sp => EField (fwExprF (fuel - 1) fwds base) f sp
       ERecord rn fields sp => ERecord rn (fwFieldsF (fuel - 1) fwds fields) sp
       ECtorFields cn fields sp => ECtorFields cn (fwFieldsF (fuel - 1) fwds fields) sp
       ECtorFieldGroup fields cod sp => ECtorFieldGroup (fwFieldsF (fuel - 1) fwds fields) (fwExprF (fuel - 1) fwds cod) sp
       ERecUpdate base fields sp => ERecUpdate (fwExprF (fuel - 1) fwds base) (fwFieldsF (fuel - 1) fwds fields) sp
       EDo stmts sp => EDo (fwStmtsF (fuel - 1) fwds stmts) sp
-      EArrow n implicit qty row dom cod sp =>
-        EArrow n implicit qty
-          (case row of
+      EArrow@{ name = n, implicit, qty, row, dom, cod, ref = sp } =>
+        EArrow@{
+          name = n,
+          implicit,
+          qty,
+          row = (case row of
              Nothing => Nothing
-             Just r => Just (fwExprF (fuel - 1) fwds r))
-          (fwExprF (fuel - 1) fwds dom)
-          (fwExprF (fuel - 1) fwds cod)
-          sp
+             Just r => Just (fwExprF (fuel - 1) fwds r)),
+          dom = fwExprF (fuel - 1) fwds dom,
+          cod = fwExprF (fuel - 1) fwds cod,
+          ref = sp
+        }
       EInterp parts sp => EInterp (fwPartsF (fuel - 1) fwds parts) sp
       EVar _ _ => e
       EInt _ _ => e
@@ -592,8 +596,8 @@ fwExprF fuel fwds e =
       EFloat _ _ => e
 
 declFuel : Decl -> Int
-declFuel (DFun name pats body sp) = exprBudget 64 body
-declFuel (DInstance ctxE head methods sp) = 64 + sumF (map declFuel methods)
+declFuel (DFun@{ name, pats, body, ref = sp }) = exprBudget 64 body
+declFuel (DInstance@{ ctx = ctxE, head, methods, ref = sp }) = 64 + sumF (map declFuel methods)
 declFuel d = 0
 
 sumF : List Int -> Int
@@ -609,13 +613,13 @@ fwDeclF fuel fwds d =
     d
   else
     case d of
-      DFun name pats body sp => DFun name pats (fwExprF (fuel - 1) fwds body) sp
-      DInstance ctxE head methods sp => DInstance ctxE head (map (fwDeclF (fuel - 1) fwds) methods) sp
-      DFamily _ _ _ _ _ _ _ _ _ => d
-      DAxiom _ _ _ _ => d
-      DSig _ _ _ _ => d
-      DClass _ _ _ _ _ => d
-      DEffect _ _ _ _ _ => d
+      DFun@{ name, pats, body, ref = sp } => DFun@{ name = name, pats = pats, body = fwExprF (fuel - 1) fwds body, ref = sp }
+      DInstance@{ ctx = ctxE, head, methods, ref = sp } => DInstance@{ ctx = ctxE, head = head, methods = map (fwDeclF (fuel - 1) fwds) methods, ref = sp }
+      DFamily@{ .. } => d
+      DAxiom@{ .. } => d
+      DSig@{ .. } => d
+      DClass@{ .. } => d
+      DEffect@{ .. } => d
 
 -- | 把转发器调用 `g f a` 归约成 `f a`（只用于终止性分析；不改变精化/求值）。
 export expandForwarders : List Decl -> List Decl
@@ -648,16 +652,16 @@ export ctorNamesOf : List Decl -> List String
 ctorNamesOf [] = []
 ctorNamesOf (d :: rest) =
   case d of
-    DFamily name _params _kind form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       case form of
         FamilyVariants _ ctors _ => append (map ctorNameOf ctors) (ctorNamesOf rest)
         FamilyRecord _ => name :: ctorNamesOf rest
-    DAxiom _ _ _ _ => ctorNamesOf rest
-    DSig _ _ _ _ => ctorNamesOf rest
-    DFun _ _ _ _ => ctorNamesOf rest
-    DClass _ _ _ _ _ => ctorNamesOf rest
-    DInstance _ _ _ _ => ctorNamesOf rest
-    DEffect _ _ _cls ops _ => append (map (\op => effOpName op) ops) (ctorNamesOf rest)
+    DAxiom@{ .. } => ctorNamesOf rest
+    DSig@{ .. } => ctorNamesOf rest
+    DFun@{ .. } => ctorNamesOf rest
+    DClass@{ .. } => ctorNamesOf rest
+    DInstance@{ .. } => ctorNamesOf rest
+    DEffect@{ cls = _cls, ops, .. } => append (map (\op => effOpName op) ops) (ctorNamesOf rest)
 
 export ctorNameOf : Ctor -> String
 ctorNameOf (Ctor name ty arity _ sp) = name
@@ -669,7 +673,7 @@ patSizeStrict (PVar n sp) base path acc = (n, base, natToInt (length path), path
 patSizeStrict (PWild sp) base path acc = acc
 patSizeStrict (PCon c ps sp) base path acc = patsSizeStrict ps base path 0 acc
 patSizeStrict (PRecord rn fields sp) base path acc = fieldsSizeStrict fields base path 0 acc
-patSizeStrict (PCtorFields c fields rest sp) base path acc = fieldsSizeStrict fields base path 0 acc
+patSizeStrict (PCtorFields@{ name = c, fields, dots = rest, ref = sp }) base path acc = fieldsSizeStrict fields base path 0 acc
 patSizeStrict _ base path acc = acc
 
 export patsSizeStrict : List Pat -> Int -> List Int -> Int -> List (String, Int, Int, List Int) -> List (String, Int, Int, List Int)
@@ -714,7 +718,7 @@ extendSizesStrict projs sizes scrut pat =
               extendSizesStrict projs ((n, base, depth, path) :: sizes) scrut inner
             PCon _c ps _sp2 => append sizes (patsSizeStrict ps base path 0 [])
             PRecord _rn fields _sp2 => append sizes (fieldsSizeStrict fields base path 0 [])
-            PCtorFields _cn fields _rest _sp2 => append sizes (fieldsSizeStrict fields base path 0 [])
+            PCtorFields@{ name = _cn, fields, dots = _rest, ref = _sp2 } => append sizes (fieldsSizeStrict fields base path 0 [])
             -- 字面量 / 通配模式不引入新的尺寸绑定。
             PWild _ => sizes
             PInt _ _ => sizes
@@ -890,7 +894,7 @@ guardElsePosAtom op args =
 --   事实才可用（取交），否则会把「至少一侧为正」误当成两侧都为正。
 export guardThenPosVars : Expr -> List String
 -- `a && b` 在 Core 里是 `if a then b else False`：真分支两侧都成立。
-guardThenPosVars (EIf c t el sp) =
+guardThenPosVars (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp }) =
   if isFalseLit el then guardUnion (guardThenPosVars c) (guardThenPosVars t) else []
 guardThenPosVars (EApp (EVar op osp) args sp) =
   let
@@ -913,7 +917,7 @@ guardThenPosVars _ = []
 --   `a && b` 为假只说明至少一侧为假（取交）。
 export guardElsePosVars : Expr -> List String
 -- `a || b` 在 Core 里是 `if a then True else b`：假分支两侧都成立。
-guardElsePosVars (EIf c t el sp) =
+guardElsePosVars (EIf@{ cond = c, thenBranch = t, elseBranch = el, ref = sp }) =
   if isTrueLit t then guardUnion (guardElsePosVars c) (guardElsePosVars el) else []
 guardElsePosVars (EApp (EVar op osp) args sp) =
   let
@@ -960,11 +964,11 @@ argPositive args i sizes caller facts region =
         EStr _ _ => False
         ELam _ _ _ => False
         EApp _ _ _ => False
-        EArrow _ _ _ _ _ _ _ => False
+        EArrow@{ .. } => False
         ECtorFieldGroup _ _ _ => False
-        ELet _ _ _ _ => False
+        ELet@{ .. } => False
         ECase _ _ _ => False
-        EIf _ _ _ _ => False
+        EIf@{ .. } => False
         EField _ _ _ => False
         ERecord _ _ _ => False
         ECtorFields _ _ _ => False
@@ -996,7 +1000,7 @@ pathInPat v (PVar n sp) path = if n == v then Just path else Nothing
 pathInPat v (PWild sp) path = Nothing
 pathInPat v (PCon c ps sp) path = pathInPats v ps path 0
 pathInPat v (PRecord rn fields sp) path = pathInFields v fields path 0
-pathInPat v (PCtorFields cn fields rest sp) path = pathInFields v fields path 0
+pathInPat v (PCtorFields@{ name = cn, fields, dots = rest, ref = sp }) path = pathInFields v fields path 0
 pathInPat v _ path = Nothing
 
 export projectionOfDef : (String, List (List Pat, Expr)) -> Maybe (String, List Int)
@@ -1030,10 +1034,10 @@ projectionOfDef d =
             EStr _ _ => Nothing
             ELam _ _ _ => Nothing
             EApp _ _ _ => Nothing
-            EArrow _ _ _ _ _ _ _ => Nothing
+            EArrow@{ .. } => Nothing
             ECtorFieldGroup _ _ _ => Nothing
-            ELet _ _ _ _ => Nothing
-            EIf _ _ _ _ => Nothing
+            ELet@{ .. } => Nothing
+            EIf@{ .. } => Nothing
             EField _ _ _ => Nothing
             ERecord _ _ _ => Nothing
             ECtorFields _ _ _ => Nothing
@@ -1078,7 +1082,7 @@ recordFieldEntries (d :: rest) =
   let
     prev = recordFieldEntries rest
   in case d of
-    DFamily _name _params _kind (FamilyRecord fields) _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = _name, params = _params, kind = _kind, form = FamilyRecord fields, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       (append (numberedFieldNames fields 0) (firstOf prev), secondOf prev)
     _ => prev
 
@@ -1329,11 +1333,11 @@ argRelHint ln p args sizes ctors =
         EStr _ _ => Just relNoRelation
         ELam _ _ _ => Just relNoRelation
         EApp _ _ _ => Just relNoRelation
-        EArrow _ _ _ _ _ _ _ => Just relNoRelation
+        EArrow@{ .. } => Just relNoRelation
         ECtorFieldGroup _ _ _ => Just relNoRelation
-        ELet _ _ _ _ => Just relNoRelation
+        ELet@{ .. } => Just relNoRelation
         ECase _ _ _ => Just relNoRelation
-        EIf _ _ _ _ => Just relNoRelation
+        EIf@{ .. } => Just relNoRelation
         EField _ _ _ => Just relNoRelation
         ERecord _ _ _ => Just relNoRelation
         ECtorFields _ _ _ => Just relNoRelation

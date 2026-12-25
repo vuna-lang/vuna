@@ -32,11 +32,11 @@ checkFieldLinearity : Bool -> String -> Span -> Ec -> Int -> Term -> Check Int
 checkFieldLinearity famLin fam sp ec remaining ty =
   if remaining > 0 then
     case ty of
-      TPi _ _ _ _ _ cod => checkFieldLinearity famLin fam sp ec (remaining - 1) cod
+      TPi@{ cod, .. } => checkFieldLinearity famLin fam sp ec (remaining - 1) cod
       _ => OkC 0
   else
     case ty of
-      TPi name _ rig _ _ cod =>
+      TPi@{ name, rig, cod, .. } =>
         case rig of
           Rig1 => if famLin then checkFieldLinearity famLin fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
           RigAtMost1 => if famLin then checkFieldLinearity famLin fam sp ec 0 cod else tcErr2 sp (LinearFieldNeedsLinearFamily name fam) name fam
@@ -50,18 +50,18 @@ ctorFieldGroupCount e = foldExpr (\acc, x => case x of
   _ => acc) 0 e
 
 ctorFieldGroupSpineCount : Expr -> Int
-ctorFieldGroupSpineCount (EArrow _ _ _ _ _ cod _) = ctorFieldGroupSpineCount cod
+ctorFieldGroupSpineCount (EArrow@{ cod, .. }) = ctorFieldGroupSpineCount cod
 ctorFieldGroupSpineCount (ECtorFieldGroup _ cod _) = 1 + ctorFieldGroupSpineCount cod
 ctorFieldGroupSpineCount _ = 0
 
 ctorExplicitFieldCount : Expr -> Int
-ctorExplicitFieldCount (EArrow _ implicit _ _ _ cod _) =
+ctorExplicitFieldCount (EArrow@{ implicit, cod, .. }) =
   if implicit then ctorExplicitFieldCount cod else 1 + ctorExplicitFieldCount cod
 ctorExplicitFieldCount _ = 0
 
 expandCtorFieldGroups : Expr -> Expr
-expandCtorFieldGroups (EArrow name implicit qty row dom cod sp) =
-  EArrow name implicit qty row dom (expandCtorFieldGroups cod) sp
+expandCtorFieldGroups (EArrow@{ name, implicit, qty, row, dom, cod, ref = sp }) =
+  EArrow@{ name, implicit, qty, row, dom, cod = (expandCtorFieldGroups cod), ref = sp }
 expandCtorFieldGroups (ECtorFieldGroup fields cod sp) =
   foldCtorFieldPis fields (expandCtorFieldGroups cod) sp
 expandCtorFieldGroups (EApp fn args sp) =
@@ -71,7 +71,7 @@ expandCtorFieldGroups e = e
 foldCtorFieldPis : List (String, Expr) -> Expr -> NodeRef -> Expr
 foldCtorFieldPis [] cod _ = cod
 foldCtorFieldPis ((name, ty) :: rest) cod ref =
-  EArrow name False Nothing Nothing ty (foldCtorFieldPis rest cod ref) ref
+  EArrow@{ name, implicit = False, qty = Nothing, row = Nothing, dom = ty, cod = (foldCtorFieldPis rest cod ref), ref }
 
 ctorLabelIn : String -> List CtorFieldLabel -> Bool
 ctorLabelIn _ [] = False
@@ -156,7 +156,7 @@ elabCtorsGo gl famKind fam arity famLin famLevel ec (c :: rest) =
 -- ---------------------------------------------------------------
 -- 族 kind 的结果层级（`... -> Type l` 的 l）。`kindWellFormed` 已保证该层存在。
 kindResultLevel : Term -> Maybe Level
-kindResultLevel (TPi _ _ _ _ _ cod) = kindResultLevel cod
+kindResultLevel (TPi@{ cod, .. }) = kindResultLevel cod
 kindResultLevel (TType l) = Just l
 kindResultLevel _ = Nothing
 
@@ -183,14 +183,14 @@ kindResultLevel _ = Nothing
 
 -- | 字段域里是否有 Pi 的定义域以本族为头（`(D -> Void)`、`(D a -> b)`、`List (D -> Void)`）。
 famAsPiDomain : String -> Term -> Bool
-famAsPiDomain fam (TPi _ _ _ _ dom cod) =
+famAsPiDomain fam (TPi@{ dom, cod, .. }) =
   famSpineHead fam dom || famAsPiDomain fam dom || famAsPiDomain fam cod
-famAsPiDomain fam (TLam _ _ slot _ body) = famAsPiDomainSlot fam slot || famAsPiDomain fam body
-famAsPiDomain fam (TApp f a _ _sp) = famAsPiDomain fam f || famAsPiDomain fam a
+famAsPiDomain fam (TLam@{ slot, body, .. }) = famAsPiDomainSlot fam slot || famAsPiDomain fam body
+famAsPiDomain fam (TApp@{ fn = f, arg = a, span = _sp, .. }) = famAsPiDomain fam f || famAsPiDomain fam a
 famAsPiDomain fam (TCon _ args) = famAsPiDomainArgs fam args
-famAsPiDomain fam (TProj base _ _ _ _) = famAsPiDomain fam base
+famAsPiDomain fam (TProj@{ base, .. }) = famAsPiDomain fam base
 famAsPiDomain fam (TProjAt base _ _) = famAsPiDomain fam base
-famAsPiDomain fam (TRecUpd base _ _ _ body) = famAsPiDomain fam base || famAsPiDomain fam body
+famAsPiDomain fam (TRecUpd@{ base, body, .. }) = famAsPiDomain fam base || famAsPiDomain fam body
 famAsPiDomain fam (TCase scrut alts) = famAsPiDomain fam scrut || famAsPiDomainAlts fam alts
 famAsPiDomain fam (TIf c th el) =
   famAsPiDomain fam c || famAsPiDomain fam th || famAsPiDomain fam el
@@ -215,7 +215,7 @@ famAsPiDomainMaybe fam (Just t) = famAsPiDomain fam t
 -- | 应用脊的头是不是本族（`D`、`D a`、`D a b` …）。
 famSpineHead : String -> Term -> Bool
 famSpineHead fam (TGlobal g) = g == fam
-famSpineHead fam (TApp f _ _ _sp) = famSpineHead fam f
+famSpineHead fam (TApp@{ fn = f, span = _sp, .. }) = famSpineHead fam f
 famSpineHead _ _ = False
 
 -- 对构造子的**表面**类型表达式做受控遍历：逐段 `checkType` 取域的 sort，并带 binder
@@ -240,16 +240,16 @@ checkCtorFieldSorts globals ctx ec arity famLevel fam cname csp tyPis tyExpr =
     ctorFieldSortsGo globals ctx ec 0 arity famLevel fam cname csp tyExpr
 
 countSurfacePis : Expr -> Int
-countSurfacePis (EArrow _ _ _ _ _ cod _) = 1 + countSurfacePis cod
+countSurfacePis (EArrow@{ cod, .. }) = 1 + countSurfacePis cod
 countSurfacePis _ = 0
 
 -- 已精化构造子类型的 Pi 层数（与表面形态同构；见 checkCtorFieldSorts 的防御）。
 countTelePis : Term -> Int
-countTelePis (TPi _ _ _ _ _ cod) = 1 + countTelePis cod
+countTelePis (TPi@{ cod, .. }) = 1 + countTelePis cod
 countTelePis _ = 0
 
 ctorFieldSortsGo : List (String, Term) -> Ctx -> Ec -> Int -> Int -> Level -> String -> String -> Span -> Expr -> Check Ec
-ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp (EArrow name _ _ _ dom cod _) =
+ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp (EArrow@{ name, dom, cod, .. }) =
   ctorFieldSortsBinder globals ctx ec pos arity famLevel fam cname csp name dom cod
 ctorFieldSortsGo globals ctx ec pos arity famLevel fam cname csp _ = OkC ec
 
@@ -289,7 +289,7 @@ dataIsNewtype DataPlain = False
 wrapRecordKindParams : LangNames -> List (String, Term) -> Term -> Term
 wrapRecordKindParams _ [] acc = acc
 wrapRecordKindParams ln ((name, dom) :: rest) acc =
-  TPi name False Rig0 (emptyRowTermWith ln) dom (wrapRecordKindParams ln rest acc)
+  TPi@{ name, implicit = False, rig = Rig0, row = (emptyRowTermWith ln), dom, cod = (wrapRecordKindParams ln rest acc) }
 
 -- 记录参数的显式域逐个精化：后续参数域可引用前面参数（context 按声明顺序绑定）。
 elabRecordKindGo : List (String, Term) -> Ctx -> Ec -> Span -> List RecordParam -> List (String, Term) -> Check (Term, Ec)
@@ -309,7 +309,7 @@ elabDataHead globals ec ds =
   case ds of
     (d, dsp) =>
       case d of
-        DFamily dname params kindExpr form _derivings _viaField _lin _ dsp2 =>
+        DFamily@{ name = dname, params, kind = kindExpr, form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = dsp2, .. } =>
           if redeclareBannedName (ecLangOf ec) dname then
             tcErr1 (nodeRefSpan dsp2) (CannotRedefineBuiltin dname) dname
           else
@@ -340,12 +340,12 @@ elabDataHead globals ec ds =
                             arity = length params
                           in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, [(dname, fullKind)], ec1)
                   )
-        DAxiom _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
-        DSig _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
-        DFun _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
-        DClass _ _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
-        DInstance _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
-        DEffect _ _ _ _ _ => errAt dsp "DT: internal: expected a data declaration"
+        DAxiom@{ .. } => errAt dsp "DT: internal: expected a data declaration"
+        DSig@{ .. } => errAt dsp "DT: internal: expected a data declaration"
+        DFun@{ .. } => errAt dsp "DT: internal: expected a data declaration"
+        DClass@{ .. } => errAt dsp "DT: internal: expected a data declaration"
+        DInstance@{ .. } => errAt dsp "DT: internal: expected a data declaration"
+        DEffect@{ .. } => errAt dsp "DT: internal: expected a data declaration"
 
 export elabDataHeadsRound : List (Decl, Span) -> List (String, Term) -> Ec -> List DataHead -> List (Decl, Span) -> (List DataHead, List (String, Term), Ec, List (Decl, Span))
 elabDataHeadsRound [] globals ec heads failed = (heads, globals, ec, reverse failed)
@@ -390,18 +390,61 @@ dtFieldsOfRecord fnames arity ctors =
     _ => OkC []
 
 skipParamPis : Int -> Term -> Term
-skipParamPis n (t@(TPi name implicit rig _row dom cod)) =
+skipParamPis n (t@(TPi@{ name, implicit, rig, row = _row, dom, cod })) =
   if n <= 0 then t else skipParamPis (n - 1) cod
 skipParamPis n t = t
 
 dtFieldsOfRecordGo : List String -> Int -> Term -> Check (List DtFieldMeta)
 dtFieldsOfRecordGo [] i ty = OkC []
-dtFieldsOfRecordGo (fname :: rest) i (TPi name implicit rig _row dom cod) =
+dtFieldsOfRecordGo (fname :: rest) i (TPi@{ name, implicit, rig, row = _row, dom, cod }) =
   Compiler.Common.Check.bind
     (dtFieldsOfRecordGo rest (i + 1) cod)
     (\more => OkC (DtFieldMeta fname i dom :: more))
 dtFieldsOfRecordGo (_ :: _) i ty =
   icInternal "record field table is longer than the constructor telescope"
+
+-- 源码 data 构造子的显式字段阈值：达到 4 个字段必须声明命名字段组。
+ctorNamedFieldThreshold : Int
+ctorNamedFieldThreshold = 4
+
+effectFamilyNamesOf : List Decl -> List String
+effectFamilyNamesOf [] = []
+effectFamilyNamesOf (d :: rest) =
+  case d of
+    DEffect@{ name = ename, .. } => ename :: effectFamilyNamesOf rest
+    _ => effectFamilyNamesOf rest
+
+validateCtorFieldGroups : List Ctor -> Check Unit
+validateCtorFieldGroups [] = OkC MkUnit
+validateCtorFieldGroups (Ctor cname ty _ labels csp :: rest) =
+  case labels of
+    Just _ => validateCtorFieldGroups rest
+    Nothing =>
+      let count = ctorExplicitFieldCount ty in
+      if count >= ctorNamedFieldThreshold then
+        tcErr2 (nodeRefSpan csp) (CtorFieldGroupRequired cname (strFromInt count)) cname (strFromInt count)
+      else validateCtorFieldGroups rest
+
+validateDataCtorFieldGroupsGo : List String -> List Decl -> Check Unit
+validateDataCtorFieldGroupsGo effectNames decls =
+  case decls of
+    [] => OkC MkUnit
+    d :: rest =>
+      case d of
+        DFamily@{ name = dname, form = FamilyVariants _ ctors _, .. } =>
+          if memName dname effectNames then
+            validateDataCtorFieldGroupsGo effectNames rest
+          else
+            Compiler.Common.Check.bind (validateCtorFieldGroups ctors) (
+                \_ => validateDataCtorFieldGroupsGo effectNames rest
+              )
+        _ => validateDataCtorFieldGroupsGo effectNames rest
+
+-- | 校验源码 `data` 构造子：显式字段 >= 4 时必须用 `@{...}` 声明命名字段。
+-- `record` 的合成构造子与 `effect` 派生操作族不走这条源码规则。
+export validateDataCtorFieldGroups : List Decl -> Check Unit
+validateDataCtorFieldGroups decls =
+  validateDataCtorFieldGroupsGo (effectFamilyNamesOf decls) decls
 
 -- Phase B：所有族名都已就位，按源顺序精化构造子（构造子字段可引用任意已声明族，
 -- 含互递归族）。构造子 globals 仍按族逐批追加，索引项里的构造子按源码顺序可见。
@@ -413,7 +456,7 @@ elabDataBodies decls heads globals ec acc =
       case ds of
         (d, _dsp) =>
           case d of
-            DFamily dname params _kindExpr form derivings viaField lin _ dsp2 =>
+            DFamily@{ name = dname, params, kind = _kindExpr, form, derivings, viaField, lin, ref = dsp2, .. } =>
               case form of
                 FamilyVariants dataKind ctors _style =>
                   case lookupDataHead dname heads of
@@ -480,12 +523,12 @@ elabDataBodies decls heads globals ec acc =
                                         Nothing => elabDataBodies rest heads (append globals (ctorGlobals dctors)) (ecAddData ec2 dd) (dd :: acc)
                                   )
                         )
-            DAxiom _ _ _ _ => elabDataBodies rest heads globals ec acc
-            DSig _ _ _ _ => elabDataBodies rest heads globals ec acc
-            DFun _ _ _ _ => elabDataBodies rest heads globals ec acc
-            DClass _ _ _ _ _ => elabDataBodies rest heads globals ec acc
-            DInstance _ _ _ _ => elabDataBodies rest heads globals ec acc
-            DEffect _ _ _ _ _ => elabDataBodies rest heads globals ec acc
+            DAxiom@{ .. } => elabDataBodies rest heads globals ec acc
+            DSig@{ .. } => elabDataBodies rest heads globals ec acc
+            DFun@{ .. } => elabDataBodies rest heads globals ec acc
+            DClass@{ .. } => elabDataBodies rest heads globals ec acc
+            DInstance@{ .. } => elabDataBodies rest heads globals ec acc
+            DEffect@{ .. } => elabDataBodies rest heads globals ec acc
 
 -- canonical 族（`Prelude.Bool` / `Prelude.List` / `Prelude.Nat`）只能以固定的
 -- 构造子集合声明：伪造同名族会让精化与 codegen 的 canonical 判定失配，所以必须拒。
@@ -504,7 +547,7 @@ checkViaDataDeclsGo : List (Decl, Span) -> List DtData -> List String -> List (S
 checkViaDataDeclsGo [] datas fams info = OkC 0
 checkViaDataDeclsGo ((d, sp) :: rest) datas fams info =
   case d of
-    DFamily dname _params _kind form _derivings viaField _lin _ dsp2 =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField, lin = _lin, ref = dsp2, .. } =>
       case form of
         FamilyVariants dataKind _ _ =>
           if dataIsNewtype dataKind && not (memName dname fams) then
@@ -521,12 +564,12 @@ checkViaDataDeclsGo ((d, sp) :: rest) datas fams info =
           else
             checkViaDataDeclsGo rest datas fams info
     -- `transparent` 是显式声明，必须可满足（单保留字段、无环；判据与 codegen 同源）。
-    DAxiom _ _ _ _ => checkViaDataDeclsGo rest datas fams info
-    DSig _ _ _ _ => checkViaDataDeclsGo rest datas fams info
-    DFun _ _ _ _ => checkViaDataDeclsGo rest datas fams info
-    DClass _ _ _ _ _ => checkViaDataDeclsGo rest datas fams info
-    DInstance _ _ _ _ => checkViaDataDeclsGo rest datas fams info
-    DEffect _ _ _ _ _ => checkViaDataDeclsGo rest datas fams info
+    DAxiom@{ .. } => checkViaDataDeclsGo rest datas fams info
+    DSig@{ .. } => checkViaDataDeclsGo rest datas fams info
+    DFun@{ .. } => checkViaDataDeclsGo rest datas fams info
+    DClass@{ .. } => checkViaDataDeclsGo rest datas fams info
+    DInstance@{ .. } => checkViaDataDeclsGo rest datas fams info
+    DEffect@{ .. } => checkViaDataDeclsGo rest datas fams info
 
 -- | `deriving via field` 只属于 `newtype`；形状由 `viaShapeOkWith` 判定。
 viaFieldOk : String -> List DtData -> List String -> List (String, DtCtor, Int) -> Bool

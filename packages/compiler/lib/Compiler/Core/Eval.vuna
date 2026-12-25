@@ -49,16 +49,16 @@ evalFuel ln fuel env t =
       TMeta m => VMeta m []
       TGlobal g => VNeutral (NGlobal g [])
       TType l => VType l
-      TPi name implicit rig row dom cod => VPi name implicit rig (evalFuel ln (fuel - 1) env row) (evalFuel ln (fuel - 1) env dom) (Closure env cod)
-      TLam name rig slot _ body => VLam name rig slot (Closure env body)
-      TApp f a rig _sp => applyValueRigFuel ln (fuel - 1) rig (evalFuel ln (fuel - 1) env f) (evalFuel ln (fuel - 1) env a)
+      TPi@{ name, implicit, rig, row, dom, cod } => VPi@{ name = name, implicit = implicit, rig = rig, row = evalFuel ln (fuel - 1) env row, dom = evalFuel ln (fuel - 1) env dom, clo = Closure env cod }
+      TLam@{ name, rig, slot, body, .. } => VLam@{ name = name, rig = rig, slot = slot, clo = Closure env body }
+      TApp@{ fn = f, arg = a, rig, .. } => applyValueRigFuel ln (fuel - 1) rig (evalFuel ln (fuel - 1) env f) (evalFuel ln (fuel - 1) env a)
       TCon c args => evalConValue ln c (evalArgTermsFuel ln (fuel - 1) env args)
       TCase scrut alts => evalCaseFuel ln (fuel - 1) (evalFuel ln (fuel - 1) env scrut) (evalAlts env alts)
-      TProj base c tele i fi => evalProjFuel (fuel - 1) (evalFuel ln (fuel - 1) env base) c tele i fi
+      TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } => evalProjFuel (fuel - 1) (evalFuel ln (fuel - 1) env base) c tele i fi
       -- 开行投影在精化期保持卡住；保留 TProjAt 的规范值形态。
       TProjAt base offset fieldTy => VProjAt (evalFuel ln (fuel - 1) env base) (evalFuel ln (fuel - 1) env offset) fieldTy
       -- 记录更新：base 是匹配构造子时直接把字段绑进重建体闭包。
-      TRecUpd base c tele idxs body => evalRecUpdFuel ln (fuel - 1) (evalFuel ln (fuel - 1) env base) c tele idxs (Closure env body)
+      TRecUpd@{ base, ctor = c, tele, idxs, body } => evalRecUpdFuel ln (fuel - 1) (evalFuel ln (fuel - 1) env base) c tele idxs (Closure env body)
       TInt n => VInt n
       TNat n => VNat (natClamp n)
       TStr s => VStr s
@@ -80,8 +80,8 @@ evalRecUpdFuel ln fuel base c tele idxs clo =
     VType levelZero
   else
     case base of
-      VCon c2 args => if c2 == c then applyClosureBinder ln clo args else VRecUpd base c tele idxs clo
-      _ => VRecUpd base c tele idxs clo
+      VCon c2 args => if c2 == c then applyClosureBinder ln clo args else VRecUpd@{ base = base, ctor = c, tele = tele, idxs = idxs, body = clo }
+      _ => VRecUpd@{ base = base, ctor = c, tele = tele, idxs = idxs, body = clo }
 
 -- 求值分支体时重新播种自己的预算：`fuel` 只数扫描了多少个分支，
 -- 不能再兼作分支体的求值深度。
@@ -194,7 +194,7 @@ applyValueRigFuel ln fuel rig f a =
     VType levelZero
   else
     case f of
-      VLam name _rig _slot (Closure env body) => evalFuel ln (fuel - 1) (a :: env) body
+      VLam@{ name, clo = Closure env body, .. } => evalFuel ln (fuel - 1) (a :: env) body
       -- 表现层 cast 在求值期是恒等：直接消去，不能留成中性应用——否则
       -- `(prim_erase h) k` 会累积成两个实参的中性项，OpIdentity 再也归约不到。
       VNeutral (NGlobal g []) =>
@@ -210,7 +210,7 @@ applyValueRigFuel ln fuel rig f a =
       VNeutral n => VNeutral (spineAppend n a rig)
       VMeta m sp => VMeta m (append sp [(a, rig)])
       VType _ => VApp f a rig
-      VPi _ _ _ _ _ _ => VApp f a rig
+      VPi@{ .. } => VApp f a rig
       VApp _ _ _ => VApp f a rig
       VCon c [] =>
         if c == natSuccCtor ln then
@@ -221,8 +221,8 @@ applyValueRigFuel ln fuel rig f a =
           VApp f a rig
       VCon _ _ => VApp f a rig
       VCase _ _ => VApp f a rig
-      VProj _ _ _ _ _ => VApp f a rig
-      VRecUpd _ _ _ _ _ => VApp f a rig
+      VProj@{ .. } => VApp f a rig
+      VRecUpd@{ .. } => VApp f a rig
       VProjAt _ _ _ => VApp f a rig
       VInt _ => VApp f a rig
       VNat _ => VApp f a rig
@@ -255,21 +255,21 @@ force defs sols fuel v =
         case solsLookup m sols of
           Just t => force defs sols (fuel - 1) (applySpine ln t sp)
           Nothing => v
-      VProj base c tele i fi =>
+      VProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } =>
         let
           b2 = force defs sols (fuel - 1) base
         in case b2 of
           VCon _ args =>
             case argAt i args of
               Just a => force defs sols (fuel - 1) a
-              Nothing => VProj b2 c tele i fi
-          _ => VProj b2 c tele i fi
-      VRecUpd base c tele idxs clo =>
+              Nothing => VProj@{ base = b2, ctor = c, tele = tele, idx = i, fieldCount = fi }
+          _ => VProj@{ base = b2, ctor = c, tele = tele, idx = i, fieldCount = fi }
+      VRecUpd@{ base, ctor = c, tele, idxs, body = clo } =>
         let
           b2 = force defs sols (fuel - 1) base
         in case b2 of
-          VCon c2 args => if c2 == c then force defs sols (fuel - 1) (applyClosureBinder ln clo args) else VRecUpd b2 c tele idxs clo
-          _ => VRecUpd b2 c tele idxs clo
+          VCon c2 args => if c2 == c then force defs sols (fuel - 1) (applyClosureBinder ln clo args) else VRecUpd@{ base = b2, ctor = c, tele = tele, idxs = idxs, body = clo }
+          _ => VRecUpd@{ base = b2, ctor = c, tele = tele, idxs = idxs, body = clo }
       VProjAt base offset fieldTy =>
         VProjAt (force defs sols (fuel - 1) base) (force defs sols (fuel - 1) offset) fieldTy
       VCase scrut alts =>
@@ -291,11 +291,11 @@ force defs sols fuel v =
         let
           f2 = force defs sols (fuel - 1) f
         in case f2 of
-          VLam _name _rig _slot clo => force defs sols (fuel - 1) (applyClosure ln clo a)
+          VLam@{ clo, .. } => force defs sols (fuel - 1) (applyClosure ln clo a)
           VMeta m sp => force defs sols (fuel - 1) $ VMeta m $ append sp [(a, rig)]
           VNeutral n => force defs sols (fuel - 1) $ VNeutral $ spineAppend n a rig
           VType _ => VApp f2 a rig
-          VPi _ _ _ _ _ _ => VApp f2 a rig
+          VPi@{ .. } => VApp f2 a rig
           VApp _ _ _ => VApp f2 a rig
           VCon c [] =>
             if c == natSuccCtor ln then
@@ -306,8 +306,8 @@ force defs sols fuel v =
               VApp f2 a rig
           VCon _ _ => VApp f2 a rig
           VCase _ _ => VApp f2 a rig
-          VProj _ _ _ _ _ => VApp f2 a rig
-          VRecUpd _ _ _ _ _ => VApp f2 a rig
+          VProj@{ .. } => VApp f2 a rig
+          VRecUpd@{ .. } => VApp f2 a rig
           VProjAt _ _ _ => VApp f2 a rig
           VInt _ => VApp f2 a rig
           VNat _ => VApp f2 a rig
@@ -329,8 +329,8 @@ force defs sols fuel v =
                   Nothing => v
           _ => v
       VType _ => v
-      VPi _ _ _ _ _ _ => v
-      VLam _ _ _ _ => v
+      VPi@{ .. } => v
+      VLam@{ .. } => v
       VCon _ _ => v
       VInt _ => v
       VNat _ => v
@@ -369,12 +369,12 @@ rowShapeOf defs sols fuel v =
           _ => Nothing
       VNeutral n => Just $ RowShape [] $ RowOpen $ VNeutral n
       VType _ => Nothing
-      VPi _ _ _ _ _ _ => Nothing
-      VLam _ _ _ _ => Nothing
+      VPi@{ .. } => Nothing
+      VLam@{ .. } => Nothing
       VApp _ _ _ => Nothing
       VCase _ _ => Nothing
-      VProj _ _ _ _ _ => Nothing
-      VRecUpd _ _ _ _ _ => Nothing
+      VProj@{ .. } => Nothing
+      VRecUpd@{ .. } => Nothing
       VProjAt _ _ _ => Nothing
       VInt _ => Nothing
       VStr _ => Nothing
@@ -762,13 +762,13 @@ valueEqFuel fuel a b =
         case b of
           VNeutral nb => neutralEqFuel (fuel - 1) na nb
           _ => Just False
-      VPi _ _ _ _ _ _ => Nothing
-      VLam _ _ _ _ => Nothing
+      VPi@{ .. } => Nothing
+      VLam@{ .. } => Nothing
       VMeta _ _ => Nothing
       VApp _ _ _ => Nothing
       VCase _ _ => Nothing
-      VProj _ _ _ _ _ => Nothing
-      VRecUpd _ _ _ _ _ => Nothing
+      VProj@{ .. } => Nothing
+      VRecUpd@{ .. } => Nothing
       VProjAt _ _ _ => Nothing
       VIf _ _ _ => Nothing
 
@@ -905,7 +905,7 @@ primReduce defs sols fuel g sp =
     case lastMaybe sp of
       Just arg =>
         case force defs sols (fuel - 1) arg of
-          VLam _ _ _ clo => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
+          VLam@{ clo, .. } => Just (applyClosure ln clo (VCon (unitCtorName ln) []))
           _ => Nothing
       Nothing => Nothing
   else
@@ -1106,14 +1106,14 @@ argAt i (x :: rest) = if i <= 0 then Just x else argAt (i - 1) rest
 evalProjFuel : Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
 evalProjFuel fuel v c tele i fi =
   if fuel <= 0 then
-    VProj v c tele i fi
+    VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
   else
     case v of
       VCon _ args =>
         case argAt i args of
           Just a => a
-          Nothing => VProj v c tele i fi
-      _ => VProj v c tele i fi
+          Nothing => VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
+      _ => VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
 
 normalizeFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> Value
 normalizeFuel fuel defs sols evalFuel v =
@@ -1131,12 +1131,12 @@ normalizeFuel fuel defs sols evalFuel v =
       VApp f a rig => VApp (normalizeFuel (fuel - 1) defs sols evalFuel f) (normalizeFuel (fuel - 1) defs sols evalFuel a) rig
       VIf c th el => normalizeIfFuel (fuel - 1) defs sols evalFuel c th el
       VCase scrut alts => normalizeCaseFuel (fuel - 1) defs sols evalFuel scrut alts
-      VProj base c tele i fi => normalizeProjFuel (fuel - 1) defs sols evalFuel base c tele i fi
-      VRecUpd base c tele idxs clo => normalizeRecUpdFuel (fuel - 1) defs sols evalFuel base c tele idxs clo
+      VProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } => normalizeProjFuel (fuel - 1) defs sols evalFuel base c tele i fi
+      VRecUpd@{ base, ctor = c, tele, idxs, body = clo } => normalizeRecUpdFuel (fuel - 1) defs sols evalFuel base c tele idxs clo
       VProjAt base offset fieldTy => VProjAt (normalizeFuel (fuel - 1) defs sols evalFuel base) (normalizeFuel (fuel - 1) defs sols evalFuel offset) fieldTy
       other@(VType _) => other
-      other@(VPi _ _ _ _ _ _) => other
-      other@(VLam _ _ _ _) => other
+      other@(VPi@{ .. }) => other
+      other@(VLam@{ .. }) => other
       other@(VMeta _ _) => other
       other@(VInt _) => other
       other@(VNat _) => other
@@ -1166,29 +1166,29 @@ normalizeCaseFuel fuel defs sols evalFuel scrut alts =
 normalizeProjFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> List (String, Rig) -> Int -> Int -> Value
 normalizeProjFuel fuel defs sols evalFuel v c tele i fi =
   if fuel <= 0 then
-    VProj v c tele i fi
+    VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
   else if evalFuel <= 0 then
-    VProj v c tele i fi
+    VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
   else
     case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v of
       VCon _ args =>
         case argAt i args of
           Just a => normalizeFuel (fuel - 1) defs sols (evalFuel - 1) a
-          Nothing => VProj v c tele i fi
-      v2 => VProj v2 c tele i fi
+          Nothing => VProj@{ base = v, ctor = c, tele = tele, idx = i, fieldCount = fi }
+      v2 => VProj@{ base = v2, ctor = c, tele = tele, idx = i, fieldCount = fi }
 
 normalizeRecUpdFuel : Int -> HashMap String Term -> Sols -> Int -> Value -> String -> List (String, Rig) -> List Int -> Closure -> Value
 normalizeRecUpdFuel fuel defs sols evalFuel v c tele idxs clo =
   let
     ln = solsLangOf sols
   in if fuel <= 0 then
-    VRecUpd v c tele idxs clo
+    VRecUpd@{ base = v, ctor = c, tele = tele, idxs = idxs, body = clo }
   else if evalFuel <= 0 then
-    VRecUpd v c tele idxs clo
+    VRecUpd@{ base = v, ctor = c, tele = tele, idxs = idxs, body = clo }
   else
     case normalizeFuel (fuel - 1) defs sols (evalFuel - 1) v of
-      VCon c2 args => if c2 == c then normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyClosureBinder ln clo args) else VRecUpd (VCon c2 args) c tele idxs clo
-      v2 => VRecUpd v2 c tele idxs clo
+      VCon c2 args => if c2 == c then normalizeFuel (fuel - 1) defs sols (evalFuel - 1) (applyClosureBinder ln clo args) else VRecUpd@{ base = VCon c2 args, ctor = c, tele = tele, idxs = idxs, body = clo }
+      v2 => VRecUpd@{ base = v2, ctor = c, tele = tele, idxs = idxs, body = clo }
 
 normalizeNeutralFuel : Int -> HashMap String Term -> Sols -> Int -> Neutral -> Value
 normalizeNeutralFuel fuel defs sols evalFuel n =
@@ -1266,21 +1266,21 @@ quoteFuelWith ln rigs fuel depth v =
   else
     case v of
       VType l => TType l
-      VPi name implicit rig row dom cod => TPi name implicit rig (quoteFuelWith ln rigs (fuel - 1) depth row) (quoteFuelWith ln rigs (fuel - 1) depth dom) $ quoteFuelWith ln rigs (fuel - 1) (depth + 1) $ applyClosure ln cod $ freshVar name depth
-      VLam name rig slot clo =>
-        TLam name rig (quoteSlotWith ln rigs (fuel - 1) depth name slot clo) spanEmpty $ quoteFuelWith ln rigs (fuel - 1) (depth + 1) $ applyClosure ln clo $ freshVar name depth
+      VPi@{ name, implicit, rig, row, dom, clo = cod } => TPi@{ name = name, implicit = implicit, rig = rig, row = quoteFuelWith ln rigs (fuel - 1) depth row, dom = quoteFuelWith ln rigs (fuel - 1) depth dom, cod = quoteFuelWith ln rigs (fuel - 1) (depth + 1) $ applyClosure ln cod $ freshVar name depth }
+      VLam@{ name, rig, slot, clo } =>
+        TLam@{ name = name, rig = rig, slot = quoteSlotWith ln rigs (fuel - 1) depth name slot clo, span = spanEmpty, body = quoteFuelWith ln rigs (fuel - 1) (depth + 1) $ applyClosure ln clo $ freshVar name depth }
       VNeutral n => quoteNeutralFuelWith ln rigs (fuel - 1) depth n
       VMeta m sp => applyTermSpineItems (TMeta m) (quoteSpineItemsWith ln rigs (fuel - 1) depth sp)
       VCon c args => TCon c (quoteArgValuesWith ln rigs (argRigsFor rigs c) (fuel - 1) depth args)
-      VApp f a rig => TApp (quoteFuelWith ln rigs (fuel - 1) depth f) (quoteFuelWith ln rigs (fuel - 1) depth a) rig spanEmpty
+      VApp f a rig => TApp@{ fn = quoteFuelWith ln rigs (fuel - 1) depth f, arg = quoteFuelWith ln rigs (fuel - 1) depth a, rig = rig, span = spanEmpty }
       VCase scrut alts => TCase (quoteFuelWith ln rigs (fuel - 1) depth scrut) (map (\alt => quoteCaseAltFuelWith ln rigs (fuel - 1) depth alt) alts)
-      VProj base c tele i fi => TProj (quoteFuelWith ln rigs (fuel - 1) depth base) c tele i fi
-      VRecUpd base c tele idxs clo =>
+      VProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } => TProj@{ base = quoteFuelWith ln rigs (fuel - 1) depth base, ctor = c, tele = tele, idx = i, fieldCount = fi }
+      VRecUpd@{ base, ctor = c, tele, idxs, body = clo } =>
         let
           n = length tele
           argVals = argValsAt tele depth 0
           body = quoteFuelWith ln rigs (fuel - 1) (depth + n) (applyClosureBinder ln clo argVals)
-        in TRecUpd (quoteFuelWith ln rigs (fuel - 1) depth base) c tele idxs body
+        in TRecUpd@{ base = quoteFuelWith ln rigs (fuel - 1) depth base, ctor = c, tele = tele, idxs = idxs, body = body }
       VProjAt base offset fieldTy => TProjAt (quoteFuelWith ln rigs (fuel - 1) depth base) (quoteFuelWith ln rigs (fuel - 1) depth offset) fieldTy
       VInt n => TInt n
       VNat n => TNat n
@@ -1362,13 +1362,13 @@ quoteSpineItemsWith ln rigs fuel depth (p :: rest) =
 
 export applyTermSpineItems : Term -> List (Term, Rig) -> Term
 applyTermSpineItems head [] = head
-applyTermSpineItems head ((a, rig) :: rest) = applyTermSpineItems (TApp head a rig spanEmpty) rest
+applyTermSpineItems head ((a, rig) :: rest) = applyTermSpineItems (TApp@{ fn = head, arg = a, rig = rig, span = spanEmpty }) rest
 
 -- | 应用脊重构：第 i 个实参读 `argRigs` 的第 i 项（与签名 Pi 前缀逐位对应）。
 export applyTermSpineWith : List Rig -> Term -> List Term -> Term
 applyTermSpineWith argRigs head [] = head
 applyTermSpineWith argRigs head (a :: rest) =
-  applyTermSpineWith (rigTail argRigs) (TApp head a (rigHead argRigs) spanEmpty) rest
+  applyTermSpineWith (rigTail argRigs) (TApp@{ fn = head, arg = a, rig = rigHead argRigs, span = spanEmpty }) rest
 
 rigHead : List Rig -> Rig
 rigHead [] = RigOmega
@@ -1453,12 +1453,12 @@ showValueAt depth v =
         Just n => strFromInt n
         Nothing => showTerm (quote neutralLangNames depth v)
     VNat n => strFromInt n
-    VPi _ _ _ _ _ _ => showTerm (quote neutralLangNames depth v)
-    VLam _ _ _ _ => showTerm (quote neutralLangNames depth v)
+    VPi@{ .. } => showTerm (quote neutralLangNames depth v)
+    VLam@{ .. } => showTerm (quote neutralLangNames depth v)
     VApp _ _ _ => showTerm (quote neutralLangNames depth v)
     VCase _ _ => showTerm (quote neutralLangNames depth v)
-    VProj _ _ _ _ _ => showTerm (quote neutralLangNames depth v)
-    VRecUpd _ _ _ _ _ => showTerm (quote neutralLangNames depth v)
+    VProj@{ .. } => showTerm (quote neutralLangNames depth v)
+    VRecUpd@{ .. } => showTerm (quote neutralLangNames depth v)
     VProjAt _ _ _ => showTerm (quote neutralLangNames depth v)
     VInt _ => showTerm (quote neutralLangNames depth v)
     VStr _ => showTerm (quote neutralLangNames depth v)

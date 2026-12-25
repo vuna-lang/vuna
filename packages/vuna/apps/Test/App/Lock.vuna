@@ -10,19 +10,19 @@ import Base.Effect.Process as EffProcess
 -- | 抢锁 / 释放需要的副作用原语（各自的行由调用方补齐）。
 -- record 参数不能带 kind，按 `Duplex` 的形状用索引数据类型。
 export data LockOps(..) : Row -> Type where
-  MkLockOps : {r : Row} -> (String ->{ | r} Bool) -> (Int ->{ | r} Unit) -> (String ->{ | r} Unit) -> (String ->{ | r} Unit) -> LockOps r
+  MkLockOps : {r : Row} -> @{ mkDir : (String ->{ | r} Bool), sleep : (Int ->{ | r} Unit), remove : (String ->{ | r} Unit), ensure : (String ->{ | r} Unit) } -> LockOps r
 
 export lockMakeDirExclusive : {r : Row} -> LockOps r -> String ->{ | r} Bool
-lockMakeDirExclusive (MkLockOps mk _ _ _) path = mk path
+lockMakeDirExclusive (MkLockOps@{ mkDir = mk, .. }) path = mk path
 
 export lockSleepMicros : {r : Row} -> LockOps r -> Int ->{ | r} Unit
-lockSleepMicros (MkLockOps _ sleep _ _) n = sleep n
+lockSleepMicros (MkLockOps@{ sleep, .. }) n = sleep n
 
 export lockRemoveTree : {r : Row} -> LockOps r -> String ->{ | r} Unit
-lockRemoveTree (MkLockOps _ _ remove _) path = remove path
+lockRemoveTree (MkLockOps@{ remove, .. }) path = remove path
 
 export lockEnsureDir : {r : Row} -> LockOps r -> String ->{ | r} Unit
-lockEnsureDir (MkLockOps _ _ _ ensure) path = ensure path
+lockEnsureDir (MkLockOps@{ ensure, .. }) path = ensure path
 
 -- | 轮询上限（20ms × 3000 ≈ 60s）。
 export buildLockFuel : Int

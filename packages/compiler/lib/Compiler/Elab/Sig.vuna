@@ -32,7 +32,7 @@ methodSigExprs m = append m.classMethodCtx [m.classMethodType]
 
 export arityFun : LangNames -> Int -> Term -> Term
 arityFun ln n res =
-  if n <= 0 then res else TPi "_" False Rig0 (emptyRowTermWith ln) (TType levelZero) (arityFun ln (n - 1) res)
+  if n <= 0 then res else TPi@{ name = "_", implicit = False, rig = Rig0, row = (emptyRowTermWith ln), dom = (TType levelZero), cod = (arityFun ln (n - 1) res) }
 
 
 maxIntList : List Int -> Int
@@ -55,11 +55,11 @@ addMaxAppArity pname acc (EStr _ _) = acc
 addMaxAppArity pname acc (EFloat _ _) = acc
 addMaxAppArity pname acc (ELam _ _ _) = acc
 addMaxAppArity pname acc (EApp _ _ _) = acc
-addMaxAppArity pname acc (EArrow _ _ _ _ _ _ _) = acc
+addMaxAppArity pname acc (EArrow@{ .. }) = acc
 addMaxAppArity pname acc (ECtorFieldGroup _ _ _) = acc
-addMaxAppArity pname acc (ELet _ _ _ _) = acc
+addMaxAppArity pname acc (ELet@{ .. }) = acc
 addMaxAppArity pname acc (ECase _ _ _) = acc
-addMaxAppArity pname acc (EIf _ _ _ _) = acc
+addMaxAppArity pname acc (EIf@{ .. }) = acc
 addMaxAppArity pname acc (EField _ _ _) = acc
 addMaxAppArity pname acc (ECtorFields _ _ _) = acc
 addMaxAppArity pname acc (ERecord _ _ _) = acc
@@ -73,7 +73,7 @@ maxInt2 a b = if a >= b then a else b
 -- 方法的显式参数各自的 multiplicity：逐 binder 按域判断，判据由调用方传入
 -- （`Elab` 的 `piBinderRig`——`Elab.Sig` 不重复定义擦除规则，保持单一入口）。
 export methodArgRigsOf : Term -> List Rig
-methodArgRigsOf (TPi name implicit rigB _row dom cod) = rigB :: methodArgRigsOf cod
+methodArgRigsOf (TPi@{ name, implicit, rig = rigB, row = _row, dom, cod }) = rigB :: methodArgRigsOf cod
 methodArgRigsOf _ = []
 
 -- ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@ quantifyTopKindsWith domOf (n :: rest) scan e sp =
       case domOf n of
         Just d => d
         Nothing => kindArrowExpr (sigArityOf scan n) sp
-  in EArrow n True Nothing Nothing dom (quantifyTopKindsWith domOf rest scan e sp) (detachedNodeRef sp)
+  in EArrow@{ name = n, implicit = True, qty = Nothing, row = Nothing, dom, cod = (quantifyTopKindsWith domOf rest scan e sp), ref = (detachedNodeRef sp) }
 
 -- 签名表达式组的**单遍扫描**。原来 `ctx ++ [ty]` 被扫了三遍（自由名、族实参 kind、
 -- 应用次数），每次各认一种节点形态；三个累积器现在是同一次 fold 的三个字段，
@@ -141,14 +141,14 @@ scanSigOne paramKinds acc (EInt _ _) = acc
 scanSigOne paramKinds acc (EStr _ _) = acc
 scanSigOne paramKinds acc (EFloat _ _) = acc
 scanSigOne paramKinds acc (ELam _ _ _) = acc
-scanSigOne paramKinds acc (EArrow _ _ _ row _ _ _) =
+scanSigOne paramKinds acc (EArrow@{ row, .. }) =
   case row of
     Nothing => acc
     Just r => { acc | ssRowTailList = append (rowTailName r) acc.ssRowTailList }
 scanSigOne paramKinds acc (ECtorFieldGroup _ _ _) = acc
-scanSigOne paramKinds acc (ELet _ _ _ _) = acc
+scanSigOne paramKinds acc (ELet@{ .. }) = acc
 scanSigOne paramKinds acc (ECase _ _ _) = acc
-scanSigOne paramKinds acc (EIf _ _ _ _) = acc
+scanSigOne paramKinds acc (EIf@{ .. }) = acc
 scanSigOne paramKinds acc (EField _ _ _) = acc
 scanSigOne paramKinds acc (ECtorFields _ _ _) = acc
 scanSigOne paramKinds acc (ERecord _ _ _) = acc
@@ -212,10 +212,10 @@ kindArrowExpr k sp =
   in if k <= 0 then
     EVar ("Type") r
   else
-    EArrow "_" False Nothing Nothing (EVar ("Type") r) (kindArrowExpr (k - 1) sp) r
+    EArrow@{ name = "_", implicit = False, qty = Nothing, row = Nothing, dom = (EVar ("Type") r), cod = (kindArrowExpr (k - 1) sp), ref = r }
 
 piBoundNames : Expr -> List String
-piBoundNames (EArrow n implicit _ _ dom cod sp) = n :: piBoundNames cod
+piBoundNames (EArrow@{ name = n, implicit, dom, cod, ref = sp, .. }) = n :: piBoundNames cod
 piBoundNames _ = []
 
 -- 签名里的小写变量名（含点的限定名 / 投影不算候选）。
@@ -239,12 +239,12 @@ export dataParamKindTbl : List Decl -> List (String, List Expr)
 dataParamKindTbl [] = []
 dataParamKindTbl (d :: rest) =
   case d of
-    DFamily name _params kind (FamilyVariants _ _ _) _derivings _viaField _lin _ _sp =>
+    DFamily@{ name, params = _params, kind, form = (FamilyVariants _ _ _), derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       (name, kindDomains kind) :: dataParamKindTbl rest
     _ => dataParamKindTbl rest
 
 kindDomains : Expr -> List Expr
-kindDomains (EArrow _ _ _ _ dom cod _) = dom :: kindDomains cod
+kindDomains (EArrow@{ dom, cod, .. }) = dom :: kindDomains cod
 kindDomains _ = []
 
 -- 签名里「自由名作为某个族的第 i 个实参」出现的位置 ⇒ 该位置的参数 kind。
@@ -379,13 +379,13 @@ export definedNames : List Decl -> List String
 definedNames [] = []
 definedNames (d :: rest) =
   case d of
-    DFun n _pats _body _sp => n :: definedNames rest
-    DAxiom n _ty _ _sp => n :: definedNames rest
-    DFamily n _ _ _ _ _ _ _ _ => n :: definedNames rest
-    DSig _ _ _ _ => definedNames rest
-    DClass _ _ _ _ _ => definedNames rest
-    DInstance _ _ _ _ => definedNames rest
-    DEffect n _ _ _ _ => n :: definedNames rest
+    DFun@{ name = n, pats = _pats, body = _body, ref = _sp } => n :: definedNames rest
+    DAxiom@{ name = n, ty = _ty, ref = _sp, .. } => n :: definedNames rest
+    DFamily@{ name = n, .. } => n :: definedNames rest
+    DSig@{ .. } => definedNames rest
+    DClass@{ .. } => definedNames rest
+    DInstance@{ .. } => definedNames rest
+    DEffect@{ name = n, .. } => n :: definedNames rest
 
 -- 与某文件同源的顶层定义名（`Span` 的文件相同）。入口文件的顶层名没有模块前缀，
 -- 实例 head 里的同名裸小写名因此按全局解析、不当作 tele 变量；模块文件的顶层名
@@ -401,8 +401,8 @@ definedNamesInFile ((d, sp) :: rest) file =
     definedNamesInFile rest file
 
 declDefinedName : Decl -> Maybe String
-declDefinedName (DFun n _ _ _) = Just n
-declDefinedName (DAxiom n _ _ _) = Just n
-declDefinedName (DFamily n _ _ _ _ _ _ _ _) = Just n
-declDefinedName (DClass n _ _ _ _) = Just n
+declDefinedName (DFun@{ name = n, .. }) = Just n
+declDefinedName (DAxiom@{ name = n, .. }) = Just n
+declDefinedName (DFamily@{ name = n, .. }) = Just n
+declDefinedName (DClass@{ name = n, .. }) = Just n
 declDefinedName _ = Nothing

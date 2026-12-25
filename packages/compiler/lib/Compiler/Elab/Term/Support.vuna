@@ -17,6 +17,17 @@ import Compiler.Elab.Types
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Name
 
+-- 已声明命名字段的构造子不允许再用位置写法构造或模式匹配。
+-- `site` 只用于诊断（`construction` / `pattern` / `reference`）。
+export rejectNamedCtorPositional : Ec -> String -> Span -> String -> Check Unit
+rejectNamedCtorPositional ec name sp site =
+  case dtCtorLookupEc ec name of
+    Just ctor =>
+      case dtCtorFieldLabels ctor of
+        Just _ => tcErr2 sp (CtorPositionalUse (ctorDisplayName name) site) (ctorDisplayName name) site
+        Nothing => OkC MkUnit
+    Nothing => OkC MkUnit
+
 -- 值位置只查值命名空间（`valueLookup`：构造子优先，再全局定义）。
 -- 类型名只在没有任何值候选时作为「类型作为项」命中（数据族名在 globals 里有 kind）。
 export inferVarRef : List (String, Term) -> Ctx -> Ec -> String -> Span -> Check (Term, Value, Ec)
@@ -28,7 +39,10 @@ inferVarRef globals ctx ec name sp =
         Just (idx, tyTerm) => OkC (TVar name idx sp, varTypeValue (ecLangOf ec) ctx idx tyTerm, ec)
         Nothing =>
           case valueLookup globals ec name of
-            Just (VECtor ctor) => inferCtorRef ec ctx name (dtCtorType ctor)
+            Just (VECtor ctor) =>
+              Compiler.Common.Check.bind (rejectNamedCtorPositional ec name sp "reference") (
+                  \_ => inferCtorRef ec ctx name (dtCtorType ctor)
+                )
             -- 全隐式前缀的全局值（HM 泛化出的 unifyErr : Result a、empty : TreeMap k v）
             -- 必须在引用处实例化隐式参数，否则拿到的是 Pi 类型（{a} -> Result a），
             -- 在 if/分支/实参位置与期望类型对不上。构造子另有 inferCtorRef 处理。
@@ -87,14 +101,14 @@ selectorType : LangNames -> DtData -> DtCtor -> DtFieldMeta -> Term
 selectorType ln dd ctor fm = selectorPiTail ln dd ctor fm (dtDataKind dd)
 
 selectorPiTail : LangNames -> DtData -> DtCtor -> DtFieldMeta -> Term -> Term
-selectorPiTail ln dd ctor fm (TPi name implicit rig _row dom cod) =
-  TPi name True rig (emptyRowTermWith ln) dom (selectorPiTail ln dd ctor fm cod)
+selectorPiTail ln dd ctor fm (TPi@{ name, implicit, rig, dom, cod, .. }) =
+  TPi@{ name = name, implicit = True, rig = rig, row = emptyRowTermWith ln, dom = dom, cod = selectorPiTail ln dd ctor fm cod }
 selectorPiTail ln dd ctor fm _ =
   let
     arity = length dd.dtDataParams
     tele = drop arity (dtCtorTelescope ctor)
     body = recordFieldTypeUnderP fm.dtFieldIndex (dtCtorName ctor) tele arity fm.dtFieldType
-  in TPi "p" False RigOmega (emptyRowTermWith ln) (recordTypeApp dd) body
+  in TPi@{ name = "p", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = recordTypeApp dd, cod = body }
 
 -- | 记录类型应用 `R p_0 .. p_{n-1}`（索引按当前 Pi 链的深度）。
 recordTypeApp : DtData -> Term
@@ -104,23 +118,23 @@ recordTypeApp dd =
 recordTypeAppGo : Int -> Int -> Term -> List (String, Rig) -> Term
 recordTypeAppGo i n acc [] = acc
 recordTypeAppGo i n acc ((paramName, paramRig) :: rest) =
-  recordTypeAppGo (i + 1) n (TApp acc (TVar paramName (n - 1 - i) spanEmpty) Rig0 spanEmpty) rest
+  recordTypeAppGo (i + 1) n (TApp@{ fn = acc, arg = TVar paramName (n - 1 - i) spanEmpty, rig = Rig0, span = spanEmpty }) rest
 
 -- | 选择器项：族参数 λ 链 + `p` λ，体是 record 投影（与字段访问同一个 `TProj` 形态）。
 selectorTerm : DtData -> DtCtor -> DtFieldMeta -> Term
 selectorTerm dd ctor fm =
   selectorParamLams
     dd.dtDataParams
-    (TLam "p" RigOmega (lamSlotEmpty LamDefParam) spanEmpty (TProj (TVar "p" 0 spanEmpty) (dtCtorName ctor) (drop (length dd.dtDataParams) (dtCtorTelescope ctor)) (length dd.dtDataParams + fm.dtFieldIndex) fm.dtFieldIndex))
+    (TLam@{ name = "p", rig = RigOmega, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = TProj@{ base = TVar "p" 0 spanEmpty, ctor = dtCtorName ctor, tele = drop (length dd.dtDataParams) (dtCtorTelescope ctor), idx = length dd.dtDataParams + fm.dtFieldIndex, fieldCount = fm.dtFieldIndex } })
 
 selectorParamLams : List (String, Rig) -> Term -> Term
 selectorParamLams [] body = body
 selectorParamLams ((paramName, paramRig) :: rest) body =
-  TLam paramName paramRig (lamSlotEmpty LamDefParam) spanEmpty (selectorParamLams rest body)
+  TLam@{ name = paramName, rig = paramRig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = selectorParamLams rest body }
 
 -- 签名项是否以隐式 Pi 开头并最终落到值（{a : Type} -> Result a）；显式 Pi 不算。
 export allImplicitPrefix : LangNames -> Term -> Bool
-allImplicitPrefix ln (TPi n implicit rig _row dom cod) =
+allImplicitPrefix ln (TPi@{ name = n, implicit, rig, dom, cod, .. }) =
   if implicit then
     allImplicitPrefix ln cod
   else
@@ -139,7 +153,7 @@ instantiateAllImplicitFuel fuel ctx ec head ty acc =
     (foldAppTerms head (reverse acc), ty, ec)
   else
     case forceVal ec ty of
-      VPi _name implicit rig _row _dom clo =>
+      VPi@{ implicit, rig, clo, .. } =>
         if implicit then
           let
             m = ecNext ec

@@ -224,11 +224,12 @@ logExpand : String -> Int -> Expr -> NodeRef -> Expr
 logExpand scope level msg sp =
   let
     sref = synthNodeRef sp
-  in EIf
-    (logOnRef level scope sref)
-    (EApp (internalRef logEmitIntrinsicName sref) [EInt level sref, EStr scope sref, msg] sref)
-    (EInt 0 sref)
-    sref
+  in EIf@{
+    cond = logOnRef level scope sref,
+    thenBranch = EApp (internalRef logEmitIntrinsicName sref) [EInt level sref, EStr scope sref, msg] sref,
+    elseBranch = EInt 0 sref,
+    ref = sref
+  }
 
 macroArityMismatch : String -> Int -> List Expr -> NodeRef -> Check Expr
 macroArityMismatch name expected args sp =

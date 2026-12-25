@@ -47,10 +47,10 @@ applyAllIrTyped f (a :: rest) =
 -- | 递归剥掉 `@ir@at` 位置标注（后端进入 pass 链前统一调用）。
 export stripRtLocs : Ir -> Ir
 stripRtLocs (IrRtApp (RtC RtIrAt) [_file, _line, _col, inner]) = stripRtLocs inner
-stripRtLocs (IrCtor fam ctor tys args) = IrCtor fam ctor tys (map stripRtLocs args)
-stripRtLocs (IrProj base fam field ty) = IrProj (stripRtLocs base) fam field ty
-stripRtLocs (IrRecUpd base fam fields ty) =
-  IrRecUpd (stripRtLocs base) fam (map (\p => (firstOf p, stripRtLocs (secondOf p))) fields) ty
+stripRtLocs (IrCtor@{ family = fam, ctor, tys, args }) = IrCtor@{ family = fam, ctor, tys, args = map stripRtLocs args }
+stripRtLocs (IrProj@{ base, family = fam, field, resTy = ty }) = IrProj@{ base = stripRtLocs base, family = fam, field, resTy = ty }
+stripRtLocs (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
+  IrRecUpd@{ base = stripRtLocs base, family = fam, fields = map (\p => (firstOf p, stripRtLocs (secondOf p))) fields, resTy = ty }
 stripRtLocs (IrRtApp sym args) = IrRtApp sym (map stripRtLocs args)
 stripRtLocs (IrCast from to inner) = IrCast from to (stripRtLocs inner)
 stripRtLocs (IrLet bs scrut body) = IrLet bs (stripRtLocs scrut) (stripRtLocs body)
@@ -58,10 +58,10 @@ stripRtLocs (IrLam bs rt body) = IrLam bs rt (stripRtLocs body)
 stripRtLocs (IrApp ty f a) = IrApp ty (stripRtLocs f) (stripRtLocs a)
 stripRtLocs (IrTail inner) = IrTail (stripRtLocs inner)
 stripRtLocs (IrIf c t el) = IrIf (stripRtLocs c) (stripRtLocs t) (stripRtLocs el)
-stripRtLocs (IrCase scrutTy resTy scrut alts) =
-  IrCase scrutTy resTy (stripRtLocs scrut) (map stripRtLocsAlt alts)
-stripRtLocs (IrNatCase scrut fresh z s c) =
-  IrNatCase (stripRtLocs scrut) fresh (mapMaybeStripAlt z) (mapMaybeStripAlt s) (mapMaybeStripAlt c)
+stripRtLocs (IrCase@{ scrutTy, resTy, scrut, alts }) =
+  IrCase@{ scrutTy, resTy, scrut = stripRtLocs scrut, alts = map stripRtLocsAlt alts }
+stripRtLocs (IrNatCase@{ scrut, fresh, zero = z, succ = s, catch = c }) =
+  IrNatCase@{ scrut = stripRtLocs scrut, fresh, zero = mapMaybeStripAlt z, succ = mapMaybeStripAlt s, catch = mapMaybeStripAlt c }
 stripRtLocs (IrConcatMany parts) = IrConcatMany (map stripRtLocs parts)
 stripRtLocs ir = ir
 
@@ -94,10 +94,10 @@ mapMaybeSpanPath norm (Just sp) = Just (mapSpanPath norm sp)
 export normalizeRtLocPaths : (String -> String) -> Ir -> Ir
 normalizeRtLocPaths norm (IrRtApp (RtC RtIrAt) [IrStr file, line, col, inner]) =
   IrRtApp (RtC RtIrAt) [IrStr (norm file), line, col, normalizeRtLocPaths norm inner]
-normalizeRtLocPaths norm (IrCtor fam ctor tys args) = IrCtor fam ctor tys (map (normalizeRtLocPaths norm) args)
-normalizeRtLocPaths norm (IrProj base fam field ty) = IrProj (normalizeRtLocPaths norm base) fam field ty
-normalizeRtLocPaths norm (IrRecUpd base fam fields ty) =
-  IrRecUpd (normalizeRtLocPaths norm base) fam (map (\p => (firstOf p, normalizeRtLocPaths norm (secondOf p))) fields) ty
+normalizeRtLocPaths norm (IrCtor@{ family = fam, ctor, tys, args }) = IrCtor@{ family = fam, ctor, tys, args = map (normalizeRtLocPaths norm) args }
+normalizeRtLocPaths norm (IrProj@{ base, family = fam, field, resTy = ty }) = IrProj@{ base = normalizeRtLocPaths norm base, family = fam, field, resTy = ty }
+normalizeRtLocPaths norm (IrRecUpd@{ base, family = fam, fields, resTy = ty }) =
+  IrRecUpd@{ base = normalizeRtLocPaths norm base, family = fam, fields = map (\p => (firstOf p, normalizeRtLocPaths norm (secondOf p))) fields, resTy = ty }
 normalizeRtLocPaths norm (IrRtApp sym args) = IrRtApp sym (map (normalizeRtLocPaths norm) args)
 normalizeRtLocPaths norm (IrCast from to inner) = IrCast from to (normalizeRtLocPaths norm inner)
 normalizeRtLocPaths norm (IrLet bs scrut body) = IrLet bs (normalizeRtLocPaths norm scrut) (normalizeRtLocPaths norm body)
@@ -105,10 +105,10 @@ normalizeRtLocPaths norm (IrLam bs rt body) = IrLam bs rt (normalizeRtLocPaths n
 normalizeRtLocPaths norm (IrApp ty f a) = IrApp ty (normalizeRtLocPaths norm f) (normalizeRtLocPaths norm a)
 normalizeRtLocPaths norm (IrTail inner) = IrTail (normalizeRtLocPaths norm inner)
 normalizeRtLocPaths norm (IrIf c t el) = IrIf (normalizeRtLocPaths norm c) (normalizeRtLocPaths norm t) (normalizeRtLocPaths norm el)
-normalizeRtLocPaths norm (IrCase scrutTy resTy scrut alts) =
-  IrCase scrutTy resTy (normalizeRtLocPaths norm scrut) (map (normalizeRtLocAlt norm) alts)
-normalizeRtLocPaths norm (IrNatCase scrut fresh z s c) =
-  IrNatCase (normalizeRtLocPaths norm scrut) fresh (mapMaybeRtLocAlt norm z) (mapMaybeRtLocAlt norm s) (mapMaybeRtLocAlt norm c)
+normalizeRtLocPaths norm (IrCase@{ scrutTy, resTy, scrut, alts }) =
+  IrCase@{ scrutTy, resTy, scrut = normalizeRtLocPaths norm scrut, alts = map (normalizeRtLocAlt norm) alts }
+normalizeRtLocPaths norm (IrNatCase@{ scrut, fresh, zero = z, succ = s, catch = c }) =
+  IrNatCase@{ scrut = normalizeRtLocPaths norm scrut, fresh, zero = mapMaybeRtLocAlt norm z, succ = mapMaybeRtLocAlt norm s, catch = mapMaybeRtLocAlt norm c }
 normalizeRtLocPaths norm (IrConcatMany parts) = IrConcatMany (map (normalizeRtLocPaths norm) parts)
 normalizeRtLocPaths _ ir = ir
 
@@ -130,14 +130,14 @@ normalizeRtLocGroup : (String -> String) -> IrGroup -> IrGroup
 normalizeRtLocGroup norm (IrGroup isRec defs) = IrGroup isRec (map (normalizeRtLocDef norm) defs)
 
 normalizeRtLocDef : (String -> String) -> IrDef -> IrDef
-normalizeRtLocDef norm (IrDef name ar deps sigTy bodyDef recOk initGuard span) =
+normalizeRtLocDef norm (IrDef@{ name, arity = ar, deps, ty = sigTy, body = bodyDef, recOk, initGuard, span }) =
   let
     body2 =
       IrDefBody
         bodyDef.defParams
         bodyDef.defResultTy
         (normalizeRtLocPaths norm bodyDef.defExpr)
-  in IrDef name ar deps sigTy body2 recOk initGuard (mapMaybeSpanPath norm span)
+  in IrDef@{ name, arity = ar, deps, ty = sigTy, body = body2, recOk, initGuard, span = mapMaybeSpanPath norm span }
 
 normalizeRtLocEntry : (String -> String) -> Maybe IrEntry -> Maybe IrEntry
 normalizeRtLocEntry _ Nothing = Nothing

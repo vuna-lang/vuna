@@ -18,7 +18,7 @@ arityTableOf : List IrDef -> HashMap String Int
 arityTableOf defs = foldl addDef (HashMap.fromList []) defs
 
 addDef : HashMap String Int -> IrDef -> HashMap String Int
-addDef tbl (IrDef name arity _ _ _ _ _ _) = HashMap.insert name arity tbl
+addDef tbl (IrDef@{ name, arity, .. }) = HashMap.insert name arity tbl
 
 arityOfTable : HashMap String Int -> String -> Maybe Int
 arityOfTable tbl name = HashMap.lookup name tbl
@@ -30,8 +30,8 @@ annotateDefsWith : (String -> Maybe Int) -> List IrDef -> List IrDef
 annotateDefsWith arityOf defs = map (annotateDef arityOf) defs
 
 annotateDef : (String -> Maybe Int) -> IrDef -> IrDef
-annotateDef arityOf (IrDef name arity deps ty body recOk initGuard span) =
-  IrDef name arity deps ty (IrDefBody body.defParams body.defResultTy (annotateAt (tailFuelOf body.defExpr) arityOf True body.defExpr)) recOk initGuard span
+annotateDef arityOf (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+  IrDef@{ name, arity, deps, ty, body = IrDefBody body.defParams body.defResultTy (annotateAt (tailFuelOf body.defExpr) arityOf True body.defExpr), recOk, initGuard, span }
 
 
 -- | 对整个定义表做标记。同一个 pass 幂等：已有 `IrTail` 不再包一层。
@@ -54,9 +54,9 @@ stripTailAt fuel ir =
       IrTail inner => stripTailAt (fuel - 1) inner
       IrVar _ => ir
       IrGlobal _ => ir
-      IrCtor family ctor tys args => IrCtor family ctor tys (map (stripTailAt (fuel - 1)) args)
-      IrProj base family field resTy => IrProj (stripTailAt (fuel - 1) base) family field resTy
-      IrRecUpd base family fields resTy => IrRecUpd (stripTailAt (fuel - 1) base) family (map (stripField (fuel - 1)) fields) resTy
+      IrCtor@{ family, ctor, tys, args } => IrCtor@{ family, ctor, tys, args = map (stripTailAt (fuel - 1)) args }
+      IrProj@{ base, family, field, resTy } => IrProj@{ base = stripTailAt (fuel - 1) base, family, field, resTy }
+      IrRecUpd@{ base, family, fields, resTy } => IrRecUpd@{ base = stripTailAt (fuel - 1) base, family, fields = map (stripField (fuel - 1)) fields, resTy }
       IrRt _ => ir
       IrRtApp sym args => IrRtApp sym (map (stripTailAt (fuel - 1)) args)
       IrCast cFrom cTo inner => IrCast cFrom cTo (stripTailAt (fuel - 1) inner)
@@ -68,8 +68,8 @@ stripTailAt fuel ir =
       IrLam bs rt body => IrLam bs rt (stripTailAt (fuel - 1) body)
       IrApp appTy f a => IrApp appTy (stripTailAt (fuel - 1) f) (stripTailAt (fuel - 1) a)
       IrIf c t el => IrIf (stripTailAt (fuel - 1) c) (stripTailAt (fuel - 1) t) (stripTailAt (fuel - 1) el)
-      IrCase caseTy resultTy scrut alts => IrCase caseTy resultTy (stripTailAt (fuel - 1) scrut) (map (stripAlt (fuel - 1)) alts)
-      IrNatCase scrut fresh zero succ catch => IrNatCase (stripTailAt (fuel - 1) scrut) fresh (stripAltM (fuel - 1) zero) (stripAltM (fuel - 1) succ) (stripAltM (fuel - 1) catch)
+      IrCase@{ scrutTy = caseTy, resTy = resultTy, scrut, alts } => IrCase@{ scrutTy = caseTy, resTy = resultTy, scrut = stripTailAt (fuel - 1) scrut, alts = map (stripAlt (fuel - 1)) alts }
+      IrNatCase@{ scrut, fresh, zero, succ, catch } => IrNatCase@{ scrut = stripTailAt (fuel - 1) scrut, fresh, zero = stripAltM (fuel - 1) zero, succ = stripAltM (fuel - 1) succ, catch = stripAltM (fuel - 1) catch }
       IrConcatMany parts => IrConcatMany (map (stripTailAt (fuel - 1)) parts)
 
 stripField : Int -> (String, Ir) -> (String, Ir)
@@ -96,9 +96,9 @@ annotateAt fuel arityOf tail ir =
             _ => IrGlobal name
         else
           IrGlobal name
-      IrCtor family ctor tys args => IrCtor family ctor tys (map (annotateAt (fuel - 1) arityOf False) args)
-      IrProj base family field resTy => IrProj (annotateAt (fuel - 1) arityOf False base) family field resTy
-      IrRecUpd base family fields resTy => IrRecUpd (annotateAt (fuel - 1) arityOf False base) family (map (annotateField (fuel - 1) arityOf) fields) resTy
+      IrCtor@{ family, ctor, tys, args } => IrCtor@{ family, ctor, tys, args = map (annotateAt (fuel - 1) arityOf False) args }
+      IrProj@{ base, family, field, resTy } => IrProj@{ base = annotateAt (fuel - 1) arityOf False base, family, field, resTy }
+      IrRecUpd@{ base, family, fields, resTy } => IrRecUpd@{ base = annotateAt (fuel - 1) arityOf False base, family, fields = map (annotateField (fuel - 1) arityOf) fields, resTy }
       IrRt sym => if tail then IrTail (IrRt sym) else IrRt sym
       IrRtApp sym args =>
         let
@@ -118,8 +118,8 @@ annotateAt fuel arityOf tail ir =
         in if tail then IrTail (IrApp appTy f2 a2) else IrApp appTy f2 a2
       IrTail inner => IrTail (annotateAt (fuel - 1) arityOf False inner)
       IrIf c t el => IrIf (annotateAt (fuel - 1) arityOf False c) (annotateAt (fuel - 1) arityOf tail t) (annotateAt (fuel - 1) arityOf tail el)
-      IrCase caseTy resultTy scrut alts => IrCase caseTy resultTy (annotateAt (fuel - 1) arityOf False scrut) (map (annotateAlt (fuel - 1) arityOf tail) alts)
-      IrNatCase scrut fresh zero succ catch => IrNatCase (annotateAt (fuel - 1) arityOf False scrut) fresh (annotateAltMaybe (fuel - 1) arityOf tail zero) (annotateAltMaybe (fuel - 1) arityOf tail succ) (annotateAltMaybe (fuel - 1) arityOf tail catch)
+      IrCase@{ scrutTy = caseTy, resTy = resultTy, scrut, alts } => IrCase@{ scrutTy = caseTy, resTy = resultTy, scrut = annotateAt (fuel - 1) arityOf False scrut, alts = map (annotateAlt (fuel - 1) arityOf tail) alts }
+      IrNatCase@{ scrut, fresh, zero, succ, catch } => IrNatCase@{ scrut = annotateAt (fuel - 1) arityOf False scrut, fresh, zero = annotateAltMaybe (fuel - 1) arityOf tail zero, succ = annotateAltMaybe (fuel - 1) arityOf tail succ, catch = annotateAltMaybe (fuel - 1) arityOf tail catch }
       IrConcatMany parts => IrConcatMany (map (annotateAt (fuel - 1) arityOf False) parts)
 
 annotateField : Int -> (String -> Maybe Int) -> (String, Ir) -> (String, Ir)
@@ -176,16 +176,16 @@ tmcProbe fuel self tail dest ir =
       IrTail inner => tmcProbe (fuel - 1) self True dest inner
       IrCast _ _ inner => tmcProbe (fuel - 1) self tail dest inner
       IrApp _ _ _ => tmcApp (fuel - 1) self tail dest ir
-      IrCtor _ _ _ args => tmcCtorArgs (fuel - 1) self (tail || dest) args
-      IrProj base _ _ _ => tmcProbe (fuel - 1) self False False base
-      IrRecUpd base _ fields _ => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False base) $ tmcFields (fuel - 1) self $ map (\f => secondOf f) fields
+      IrCtor@{ args, .. } => tmcCtorArgs (fuel - 1) self (tail || dest) args
+      IrProj@{ base, .. } => tmcProbe (fuel - 1) self False False base
+      IrRecUpd@{ base, fields, .. } => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False base) $ tmcFields (fuel - 1) self $ map (\f => secondOf f) fields
       IrRtApp _ args => tmcEach (fuel - 1) self (map (\a => tmcProbe (fuel - 1) self False False a) args)
       IrConcatMany parts => tmcEach (fuel - 1) self (map (\a => tmcProbe (fuel - 1) self False False a) parts)
       IrLet _ scrut body => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcProbe (fuel - 1) self tail dest body)
       IrLam _ _ body => tmcProbe (fuel - 1) self False False body
       IrIf c t el => tmcAnd3 (fuel - 1) self (tmcProbe (fuel - 1) self False False c) (tmcProbe (fuel - 1) self tail dest t) (tmcProbe (fuel - 1) self tail dest el)
-      IrCase _ _ scrut alts => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAlts (fuel - 1) self tail dest alts)
-      IrNatCase scrut _fresh zero succ catch => tmcAnd3 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAltM (fuel - 1) self tail dest zero) $ tmcAnd2 (fuel - 1) self (tmcAltM (fuel - 1) self tail dest succ) $ tmcAltM (fuel - 1) self tail dest catch
+      IrCase@{ scrut, alts, .. } => tmcAnd2 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAlts (fuel - 1) self tail dest alts)
+      IrNatCase@{ scrut, zero, succ, catch, .. } => tmcAnd3 (fuel - 1) self (tmcProbe (fuel - 1) self False False scrut) (tmcAltM (fuel - 1) self tail dest zero) $ tmcAnd2 (fuel - 1) self (tmcAltM (fuel - 1) self tail dest succ) $ tmcAltM (fuel - 1) self tail dest catch
 
 -- 应用脊：`f a1 a2` 是 `IrApp (IrApp f a1) a2`；头是自引用时整条脊就是一次自调用。
 tmcApp : Int -> String -> Bool -> Bool -> Ir -> (Bool, Bool)

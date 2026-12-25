@@ -23,7 +23,7 @@ irDeclOf family (d :: rest) = if irDeclName d == family then Just d else irDeclO
 -- | 声明的族名。
 export irDeclName : IrTyDecl -> String
 irDeclName (IrVariantDecl name _ _) = name
-irDeclName (IrRecordDecl name _ _ _) = name
+irDeclName (IrRecordDecl@{ name, .. }) = name
 irDeclName (IrUnboxedDecl name _ _) = name
 
 -- | 变体族的构造子表（其它形状为空）。

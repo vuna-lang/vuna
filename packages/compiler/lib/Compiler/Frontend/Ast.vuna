@@ -86,7 +86,7 @@ export data Pat(..) : Type where
   PWild : NodeRef -> Pat
   PCon : String -> List Pat -> NodeRef -> Pat
   -- 构造子命名字段模式 `C@{ f = p, .. }`（末尾 bool 表示是否写了省略号）。
-  PCtorFields : String -> List (String, Pat) -> Bool -> NodeRef -> Pat
+  PCtorFields : @{ name : String, fields : List (String, Pat), dots : Bool, ref : NodeRef } -> Pat
   PInt : Int -> NodeRef -> Pat
   PStr : String -> NodeRef -> Pat
   PRecord : String -> List (String, Pat) -> NodeRef -> Pat
@@ -177,15 +177,15 @@ export data Expr(..) : Type where
   -- 唯一箭头构造子：`A -> B` / `(x : A) -> B` / `{x : A} -> B` / `A ->{r} B`。
   -- binder 名 `_` 表示匿名；第三字段是显式 quantity（`Nothing` = 默认 ω），
   -- 第四字段 `Nothing` 表示空行/省略行，`Just row` 是箭头效应行。
-  EArrow : String -> Bool -> Maybe Qty -> Maybe Expr -> Expr -> Expr -> NodeRef -> Expr
+  EArrow : @{ name : String, implicit : Bool, qty : Maybe Qty, row : Maybe Expr, dom : Expr, cod : Expr, ref : NodeRef } -> Expr
   -- 构造子声明的命名字段组 `@{ f : A, ... } -> B`：只出现在构造子类型里，
   -- 精化时展开成显式 Pi 链并记录字段标签。
   ECtorFieldGroup : List (String, Expr) -> Expr -> NodeRef -> Expr
-  ELet : List Binding -> Expr -> Bool -> NodeRef -> Expr
+  ELet : @{ binds : List Binding, body : Expr, rec : Bool, ref : NodeRef } -> Expr
   -- 局部函数组不在这里：它是 `BindingValue.BClauses`（只作为绑定右值出现）。
   -- 由 Elab 用 `Elab.Match.multiToExpr` 降级成 lambda + 模式矩阵（与顶层 DFun 同一路径）。
   ECase : Expr -> List Alt -> NodeRef -> Expr
-  EIf : Expr -> Expr -> Expr -> NodeRef -> Expr
+  EIf : @{ cond : Expr, thenBranch : Expr, elseBranch : Expr, ref : NodeRef } -> Expr
   EField : Expr -> String -> NodeRef -> Expr
   -- 构造子命名字段应用 `C@{ f = v }`（与记录字面量 `C { f = v }` 分开）。
   ECtorFields : String -> List (String, Expr) -> NodeRef -> Expr
@@ -292,22 +292,22 @@ export data MetricKind(..) : Type where
 export data Decl(..) : Type where
   -- 统一族声明：`data` / `newtype` / 名义 record 共用族头（名字 / 参数 / kind /
   -- derivings / via / linear / metric），声明体由 `FamilyForm` 区分。
-  DFamily : String -> List RecordParam -> Expr -> FamilyForm -> List String -> Bool -> Bool -> Maybe MetricKind -> NodeRef -> Decl
+  DFamily : @{ name : String, params : List RecordParam, kind : Expr, form : FamilyForm, derivings : List String, viaField : Bool, lin : Bool, mkind : Maybe MetricKind, ref : NodeRef } -> Decl
   -- `axiom name : Ty` —— 无体的可擦除/不透明顶层（D10）。
   -- 它是**类型层**定义：类型层引用合法，运行时使用由擦除检查报错。
   -- 末位之前的 `Maybe MetricKind` 是 `metric` 子句（`axiom` 只接受 `opaque`）。
-  DAxiom : String -> Expr -> Maybe MetricKind -> NodeRef -> Decl
+  DAxiom : @{ name : String, ty : Expr, mkind : Maybe MetricKind, ref : NodeRef } -> Decl
   -- 受限 FFI：`extern "c_name" : Ty`（无体；运行时由 C 链接提供）。
   -- 顶层签名可带 class 约束上下文（`f : Eq a, Show b => τ`）；ctx 是约束表达式
   -- （每个形如 `C arg`，都是单参数 class 应用）。空 ctx = 无显式约束。
-  DSig : String -> List Expr -> Expr -> NodeRef -> Decl
-  DFun : String -> List Pat -> Expr -> NodeRef -> Decl
+  DSig : @{ name : String, ctx : List Expr, ty : Expr, ref : NodeRef } -> Decl
+  DFun : @{ name : String, pats : List Pat, body : Expr, ref : NodeRef } -> Decl
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
-  DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
-  DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
+  DClass : @{ name : String, params : List ClassParam, supers : List Expr, methods : List ClassMethod, ref : NodeRef } -> Decl
+  DInstance : @{ ctx : List Expr, head : Expr, methods : List Decl, ref : NodeRef } -> Decl
   -- `effect <name> [params]` + 缩进的操作块：名字、类型参数、闭合分类、操作表、节点。
   -- effect 声明保留一等身份；op 构造子 / sender 只是从这份元数据派生的视图。
-  DEffect : String -> List String -> EffectClass -> List EffOp -> NodeRef -> Decl
+  DEffect : @{ name : String, params : List String, cls : EffectClass, ops : List EffOp, ref : NodeRef } -> Decl
 
 -- 导出项。
 -- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。
@@ -373,7 +373,7 @@ patSpan (PVar name r) = nodeRefSpan r
 patSpan (PAs name inner r) = nodeRefSpan r
 patSpan (PWild r) = nodeRefSpan r
 patSpan (PCon name pats r) = nodeRefSpan r
-patSpan (PCtorFields name fields rest r) = nodeRefSpan r
+patSpan (PCtorFields@{ name, fields, dots = rest, ref = r }) = nodeRefSpan r
 patSpan (PInt n r) = nodeRefSpan r
 patSpan (PStr s r) = nodeRefSpan r
 patSpan (PRecord name fields r) = nodeRefSpan r
@@ -389,7 +389,7 @@ withPatRef r (PVar name _) = PVar name r
 withPatRef r (PAs name inner _) = PAs name inner r
 withPatRef r (PWild _) = PWild r
 withPatRef r (PCon name pats _) = PCon name pats r
-withPatRef r (PCtorFields name fields rest _) = PCtorFields name fields rest r
+withPatRef r (PCtorFields@{ name, fields, dots = rest, .. }) = PCtorFields@{ name, fields, dots = rest, ref = r }
 withPatRef r (PInt n _) = PInt n r
 withPatRef r (PStr s _) = PStr s r
 withPatRef r (PRecord name fields _) = PRecord name fields r
@@ -400,7 +400,7 @@ patRef (PVar name r) = r
 patRef (PAs name inner r) = r
 patRef (PWild r) = r
 patRef (PCon name pats r) = r
-patRef (PCtorFields name fields rest r) = r
+patRef (PCtorFields@{ name, fields, dots = rest, ref = r }) = r
 patRef (PInt n r) = r
 patRef (PStr s r) = r
 patRef (PRecord name fields r) = r
@@ -416,7 +416,7 @@ patSubsumes (PAs _ inner _) q = patSubsumes inner q
 patSubsumes p (PAs _ inner _) = patSubsumes p inner
 patSubsumes (PCon c ps _) (PCon c2 qs _) = c == c2 && subsumePatList ps qs
 patSubsumes (PCon _ _ _) _ = False
-patSubsumes (PCtorFields _ _ _ _) _ = False
+patSubsumes (PCtorFields@{ .. }) _ = False
 patSubsumes (PInt n _) (PInt m _) = n == m
 patSubsumes (PInt _ _) _ = False
 patSubsumes (PStr s _) (PStr t _) = s == t
@@ -466,11 +466,11 @@ withExprRef r (EStr s _) = EStr s r
 withExprRef r (EFloat raw _) = EFloat raw r
 withExprRef r (ELam ps body _) = ELam ps body r
 withExprRef r (EApp fn args _) = EApp fn args r
-withExprRef r (EArrow name implicit qty row dom cod _) = EArrow name implicit qty row dom cod r
+withExprRef r (EArrow@{ name, implicit, qty, row, dom, cod, .. }) = EArrow@{ name, implicit, qty, row, dom, cod, ref = r }
 withExprRef r (ECtorFieldGroup fields cod _) = ECtorFieldGroup fields cod r
-withExprRef r (ELet binds body rec_ _) = ELet binds body rec_ r
+withExprRef r (ELet@{ binds, body, rec = rec_, .. }) = ELet@{ binds, body, rec = rec_, ref = r }
 withExprRef r (ECase scrut alts _) = ECase scrut alts r
-withExprRef r (EIf c t e _) = EIf c t e r
+withExprRef r (EIf@{ cond = c, thenBranch = t, elseBranch = e, .. }) = EIf@{ cond = c, thenBranch = t, elseBranch = e, ref = r }
 withExprRef r (EField base f _) = EField base f r
 withExprRef r (ECtorFields name fields _) = ECtorFields name fields r
 withExprRef r (ERecord name fields _) = ERecord name fields r
@@ -486,11 +486,11 @@ exprRef (EStr s r) = r
 exprRef (EFloat raw r) = r
 exprRef (ELam ps body r) = r
 exprRef (EApp fn args r) = r
-exprRef (EArrow name implicit qty row dom cod r) = r
+exprRef (EArrow@{ name, implicit, qty, row, dom, cod, ref = r }) = r
 exprRef (ECtorFieldGroup fields cod r) = r
-exprRef (ELet binds body _ r) = r
+exprRef (ELet@{ binds, body, ref = r, .. }) = r
 exprRef (ECase scrut alts r) = r
-exprRef (EIf c t e r) = r
+exprRef (EIf@{ cond = c, thenBranch = t, elseBranch = e, ref = r }) = r
 exprRef (EField base f r) = r
 exprRef (ECtorFields name fields r) = r
 exprRef (ERecord name fields r) = r
@@ -524,13 +524,13 @@ recordParamIsType p =
 
 -- | 声明的节点身份 + 区间。
 export declRef : Decl -> NodeRef
-declRef (DFamily name params kind form derivings viaField lin mkind r) = r
-declRef (DAxiom name ty mkind r) = r
-declRef (DSig name ctx ty r) = r
-declRef (DFun name pats body r) = r
-declRef (DClass name params supers methods r) = r
-declRef (DInstance ctxE head methods r) = r
-declRef (DEffect name params cls ops r) = r
+declRef (DFamily@{ name, params, kind, form, derivings, viaField, lin, mkind, ref = r }) = r
+declRef (DAxiom@{ name, ty, mkind, ref = r }) = r
+declRef (DSig@{ name, ctx, ty, ref = r }) = r
+declRef (DFun@{ name, pats, body, ref = r }) = r
+declRef (DClass@{ name, params, supers, methods, ref = r }) = r
+declRef (DInstance@{ ctx = ctxE, head, methods, ref = r }) = r
+declRef (DEffect@{ name, params, cls, ops, ref = r }) = r
 
 export declSpan : Decl -> Span
 declSpan d = nodeRefSpan (declRef d)
@@ -560,7 +560,7 @@ export collectClauses : List Decl -> String -> List (List Pat, Expr)
 collectClauses [] name = []
 collectClauses (d :: rest) name =
   case d of
-    DFun n pats body _ =>
+    DFun@{ name = n, pats, body, .. } =>
       if n == name then (pats, body) :: collectClauses rest name else collectClauses rest name
     _ => collectClauses rest name
 
@@ -617,7 +617,7 @@ isUnitOpArg (EVar n _) = n == "Unit" || n == "MkUnit" || n == reservedText RsTup
 isUnitOpArg _ = False
 
 splitOpArrows : Expr -> (List Expr, Expr)
-splitOpArrows (EArrow _ _ _ _ arg rest _) =
+splitOpArrows (EArrow@{ dom = arg, cod = rest, .. }) =
   let
     parts = splitOpArrows rest
   in (arg :: firstOf parts, secondOf parts)
@@ -661,7 +661,7 @@ isNilListTail (EVar name _) =
 isNilListTail _ = False
 
 export typeArity : Expr -> Int
-typeArity (EArrow _ _ _ _ _ cod _) = 1 + typeArity cod
+typeArity (EArrow@{ cod, .. }) = 1 + typeArity cod
 typeArity _ = 0
 
 export lookupCtorArity : String -> List Ctor -> Maybe Int
@@ -673,7 +673,7 @@ export declCtorArity : String -> List Decl -> Maybe Int
 declCtorArity name [] = Nothing
 declCtorArity name (d :: rest) =
   case d of
-    DFamily dname _params _kind form _derivings _viaField _lin _metric _sp =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, mkind = _metric, ref = _sp } =>
       case form of
         FamilyVariants _ ctors _ =>
           case lookupCtorArity name ctors of
@@ -681,24 +681,24 @@ declCtorArity name (d :: rest) =
             Nothing => declCtorArity name rest
         FamilyRecord fields =>
           if name == dname then Just $ natToInt $ length fields else declCtorArity name rest
-    DAxiom name _ty _metric _sp => declCtorArity name rest
-    DSig name _ctx _ty _sp => declCtorArity name rest
-    DFun name _pats _body _sp => declCtorArity name rest
-    DClass _tname _params _supers _methods _sp => declCtorArity name rest
-    DInstance _ctxE _head _methods _sp => declCtorArity name rest
-    DEffect _ename _params _cls _ops _sp => declCtorArity name rest
+    DAxiom@{ name, ty = _ty, mkind = _metric, ref = _sp } => declCtorArity name rest
+    DSig@{ name, ctx = _ctx, ty = _ty, ref = _sp } => declCtorArity name rest
+    DFun@{ name, pats = _pats, body = _body, ref = _sp } => declCtorArity name rest
+    DClass@{ name = _tname, params = _params, supers = _supers, methods = _methods, ref = _sp } => declCtorArity name rest
+    DInstance@{ ctx = _ctxE, head = _head, methods = _methods, ref = _sp } => declCtorArity name rest
+    DEffect@{ name = _ename, params = _params, cls = _cls, ops = _ops, ref = _sp } => declCtorArity name rest
 
 export declNames : Decl -> List String
-declNames (DFun name pats body _) = [name]
-declNames (DAxiom name ty mkind _) = [name]
-declNames (DSig name ctx ty _) = [name]
-declNames (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) =
+declNames (DFun@{ name, pats, body, .. }) = [name]
+declNames (DAxiom@{ name, ty, mkind, .. }) = [name]
+declNames (DSig@{ name, ctx, ty, .. }) = [name]
+declNames (DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, mkind = _mkind, .. }) =
   case form of
     FamilyVariants _ ctors _ => map ctorName ctors
     FamilyRecord _ => [dname]
-declNames (DClass tname params supers methods _) = map classMethodName methods
-declNames (DInstance ctxE head methods _) = []
-declNames (DEffect ename params cls ops _) = map effOpName ops
+declNames (DClass@{ name = tname, params, supers, methods, .. }) = map classMethodName methods
+declNames (DInstance@{ ctx = ctxE, head, methods, .. }) = []
+declNames (DEffect@{ name = ename, params, cls, ops, .. }) = map effOpName ops
 
 -- 顶层可见名字（把 data / record / class 的**类型名**也算进来）。
 -- Loader 用它判断「是不是本模块声明的名字」；DT 的类型名可以在值层位置出现
@@ -714,28 +714,28 @@ mapIndexedOpGo _ _ [] = []
 mapIndexedOpGo i f (op :: rest) = f i op :: mapIndexedOpGo (i + 1) f rest
 
 _declCtors : Decl -> List String
-_declCtors (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) =
+_declCtors (DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, mkind = _mkind, .. }) =
   case form of
     FamilyVariants _ ctors _ => map ctorName ctors
     FamilyRecord _ => [dname]
-_declCtors (DClass tname params supers methods _) = map classMethodName methods
-_declCtors (DFun name pats body _) = []
-_declCtors (DAxiom name ty mkind _) = []
-_declCtors (DSig name ctx ty _) = []
-_declCtors (DInstance ctxE head methods _) = []
-_declCtors (DEffect ename params cls ops _) = mapIndexedOp (\i, op => effectOpCtorShortIn ename i) ops
+_declCtors (DClass@{ name = tname, params, supers, methods, .. }) = map classMethodName methods
+_declCtors (DFun@{ name, pats, body, .. }) = []
+_declCtors (DAxiom@{ name, ty, mkind, .. }) = []
+_declCtors (DSig@{ name, ctx, ty, .. }) = []
+_declCtors (DInstance@{ ctx = ctxE, head, methods, .. }) = []
+_declCtors (DEffect@{ name = ename, params, cls, ops, .. }) = mapIndexedOp (\i, op => effectOpCtorShortIn ename i) ops
 
 export ctorsOf : List Decl -> List String
 ctorsOf decls = concatMap _declCtors decls
 
 export declTypeNames : Decl -> List String
-declTypeNames (DFamily name _params _kind _form _derivings _viaField _lin _mkind _) = [name]
-declTypeNames (DClass name params supers methods _) = [name]
-declTypeNames (DFun name pats body _) = []
-declTypeNames (DAxiom name ty mkind _) = []
-declTypeNames (DSig name ctx ty _) = []
-declTypeNames (DInstance ctxE head methods _) = []
-declTypeNames (DEffect ename params cls ops _) = [ename]
+declTypeNames (DFamily@{ name, params = _params, kind = _kind, form = _form, derivings = _derivings, viaField = _viaField, lin = _lin, mkind = _mkind, .. }) = [name]
+declTypeNames (DClass@{ name, params, supers, methods, .. }) = [name]
+declTypeNames (DFun@{ name, pats, body, .. }) = []
+declTypeNames (DAxiom@{ name, ty, mkind, .. }) = []
+declTypeNames (DSig@{ name, ctx, ty, .. }) = []
+declTypeNames (DInstance@{ ctx = ctxE, head, methods, .. }) = []
+declTypeNames (DEffect@{ name = ename, params, cls, ops, .. }) = [ename]
 
 export typeNamesOf : List Decl -> List String
 typeNamesOf decls = concatMap declTypeNames decls
@@ -743,6 +743,6 @@ typeNamesOf decls = concatMap declTypeNames decls
 
 -- | 声明上的尺寸度量（类型声明上的 `metric` 子句）。
 export declMetric : Decl -> Maybe MetricKind
-declMetric (DFamily _name _params _kind _form _derivings _viaField _lin (Just kind) _sp) = Just kind
-declMetric (DAxiom _name _ty (Just kind) _sp) = Just kind
+declMetric (DFamily@{ name = _name, params = _params, kind = _kind, form = _form, derivings = _derivings, viaField = _viaField, lin = _lin, mkind = Just kind, ref = _sp }) = Just kind
+declMetric (DAxiom@{ name = _name, ty = _ty, mkind = Just kind, ref = _sp }) = Just kind
 declMetric _ = Nothing

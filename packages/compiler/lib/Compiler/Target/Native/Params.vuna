@@ -70,10 +70,10 @@ defsFuel (d :: rest) =
   in if n > 1000000 then 1000000 else n + defsFuel rest
 
 fuelOfDef : IrDef -> Int
-fuelOfDef (IrDef _ _ _ _ body _ _ _) = irSize (defBodyAsIr body) + 1
+fuelOfDef (IrDef@{ body, .. }) = irSize (defBodyAsIr body) + 1
 
 bodyOfDef : IrDef -> Maybe Ir
-bodyOfDef (IrDef _ _ _ _ body _ _ _) = Just body.defExpr
+bodyOfDef (IrDef@{ body, .. }) = Just body.defExpr
 
 -- ---------------------------------------------------------------
 -- 一轮：带守卫事实收集调用点实参区间
@@ -113,9 +113,9 @@ walkIr fuel env ir =
         in (append (firstOf pc) (append (firstOf pt) (firstOf pe)), secondOf pc || secondOf pt || secondOf pe)
       IrVar _ => walkList (fuel - 1) env (irChildren ir)
       IrGlobal _ => walkList (fuel - 1) env (irChildren ir)
-      IrCtor _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
-      IrProj _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
-      IrRecUpd _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
+      IrCtor@{ .. } => walkList (fuel - 1) env (irChildren ir)
+      IrProj@{ .. } => walkList (fuel - 1) env (irChildren ir)
+      IrRecUpd@{ .. } => walkList (fuel - 1) env (irChildren ir)
       IrRt _ => walkList (fuel - 1) env (irChildren ir)
       IrRtApp _ _ => walkList (fuel - 1) env (irChildren ir)
       IrCast _ _ _ => walkList (fuel - 1) env (irChildren ir)
@@ -126,8 +126,8 @@ walkIr fuel env ir =
       IrLet _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrLam _ _ _ => walkList (fuel - 1) env (irChildren ir)
       IrTail _ => walkList (fuel - 1) env (irChildren ir)
-      IrCase _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
-      IrNatCase _ _ _ _ _ => walkList (fuel - 1) env (irChildren ir)
+      IrCase@{ .. } => walkList (fuel - 1) env (irChildren ir)
+      IrNatCase@{ .. } => walkList (fuel - 1) env (irChildren ir)
       IrConcatMany _ => walkList (fuel - 1) env (irChildren ir)
 
 walkList : Int -> List (Int, Int, Int) -> List Ir -> (List (String, List (Int, Int)), Bool)

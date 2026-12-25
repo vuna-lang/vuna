@@ -173,35 +173,35 @@ findOwnData : String -> List Decl -> Maybe (String, List String)
 findOwnData name [] = Nothing
 findOwnData name (d :: rest) =
   case d of
-    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       case form of
         FamilyVariants _ ctors _ => if dname == name then Just (dname, map ctorName ctors) else findOwnData name rest
         FamilyRecord _ => if dname == name then Just (dname, [dname]) else findOwnData name rest
-    DClass tname _params _supers methods _sp =>
+    DClass@{ name = tname, params = _params, supers = _supers, methods, ref = _sp } =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
-    DEffect ename _params _cls ops _sp =>
+    DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _sp } =>
       if ename == name then
         Just (ename, map effOpName ops)
       else
         findOwnData name rest
-    DAxiom _ _ _ _ => findOwnData name rest
-    DSig _ _ _ _ => findOwnData name rest
-    DFun _ _ _ _ => findOwnData name rest
-    DInstance _ _ _ _ => findOwnData name rest
+    DAxiom@{ .. } => findOwnData name rest
+    DSig@{ .. } => findOwnData name rest
+    DFun@{ .. } => findOwnData name rest
+    DInstance@{ .. } => findOwnData name rest
 
 findOwnFn : String -> List Decl -> Maybe String
 findOwnFn name [] = Nothing
 findOwnFn name (d :: rest) =
   case d of
-    DFun n _pats _body _sp => if n == name then Just name else findOwnFn name rest
-    DSig n _ctx _ty _sp => if n == name then Just name else findOwnFn name rest
-    DAxiom n _ty _ _sp => if n == name then Just name else findOwnFn name rest
-    DEffect _ename _params _cls ops _sp =>
+    DFun@{ name = n, pats = _pats, body = _body, ref = _sp } => if n == name then Just name else findOwnFn name rest
+    DSig@{ name = n, ctx = _ctx, ty = _ty, ref = _sp } => if n == name then Just name else findOwnFn name rest
+    DAxiom@{ name = n, ty = _ty, ref = _sp, .. } => if n == name then Just name else findOwnFn name rest
+    DEffect@{ name = _ename, params = _params, cls = _cls, ops, ref = _sp } =>
       if memName name (map effOpName ops) then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
-    DFamily _ _ _ _ _ _ _ _ _ => findOwnFn name rest
-    DClass _ _ _ _ _ => findOwnFn name rest
-    DInstance _ _ _ _ => findOwnFn name rest
+    DFamily@{ .. } => findOwnFn name rest
+    DClass@{ .. } => findOwnFn name rest
+    DInstance@{ .. } => findOwnFn name rest
 
 -- | 类型级 axiom：kind 以 `Type` 结尾（如 `Action : Row -> Type -> Type`）。
 -- 这类名字在**类型位置**是类型构造子，导出条目必须记成 `"type"`（与 data/record
@@ -210,12 +210,12 @@ export typeKindAxiom : String -> List Decl -> Bool
 typeKindAxiom name [] = False
 typeKindAxiom name (d :: rest) =
   case d of
-    DAxiom n ty _ _sp => if n == name then kindEndsInType ty else typeKindAxiom name rest
+    DAxiom@{ name = n, ty, ref = _sp, .. } => if n == name then kindEndsInType ty else typeKindAxiom name rest
     _ => typeKindAxiom name rest
 
 -- | 类型表达式（Pi 链）的最终 codomain 是否是 `Type`。
 kindEndsInType : Expr -> Bool
-kindEndsInType (EArrow _ _ _ _ _ cod _) = kindEndsInType cod
+kindEndsInType (EArrow@{ cod, .. }) = kindEndsInType cod
 kindEndsInType (EVar "Type" _) = True
 kindEndsInType _ = False
 
@@ -235,7 +235,7 @@ findOwnCtorNames : String -> List Decl -> List (String, String)
 findOwnCtorNames name [] = []
 findOwnCtorNames name (d :: rest) =
   case d of
-    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       case form of
         FamilyVariants _ ctors _ =>
           append
@@ -246,15 +246,15 @@ findOwnCtorNames name (d :: rest) =
             (::) (dname, dname) (findOwnCtorNames name rest)
           else
             findOwnCtorNames name rest
-    DClass tname _params _supers methods _sp =>
+    DClass@{ name = tname, params = _params, supers = _supers, methods, ref = _sp } =>
       append
         (map (\m => (tname, classMethodName m)) (filter (\m => classMethodName m == name) methods))
         (findOwnCtorNames name rest)
-    DEffect _ _ _ _ _ => findOwnCtorNames name rest
-    DAxiom _ _ _ _ => findOwnCtorNames name rest
-    DSig _ _ _ _ => findOwnCtorNames name rest
-    DFun _ _ _ _ => findOwnCtorNames name rest
-    DInstance _ _ _ _ => findOwnCtorNames name rest
+    DEffect@{ .. } => findOwnCtorNames name rest
+    DAxiom@{ .. } => findOwnCtorNames name rest
+    DSig@{ .. } => findOwnCtorNames name rest
+    DFun@{ .. } => findOwnCtorNames name rest
+    DInstance@{ .. } => findOwnCtorNames name rest
 
 -- record / class 的「构造子」条目：target = parent（构造子名 = 类型名 / 方法名）。
 ownCtorEntries : String -> String -> List String -> List ExportEntry
@@ -279,7 +279,7 @@ ownTypeEntries : List Decl -> String -> List Decl -> String -> Maybe (List Expor
 ownTypeEntries all prefix [] name = Nothing
 ownTypeEntries all prefix (d :: rest) name =
   case d of
-    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       case form of
         FamilyVariants _ ctors _ =>
           if dname == name then
@@ -293,13 +293,13 @@ ownTypeEntries all prefix (d :: rest) name =
               ((::) ExportEntry { kind = "type", public = dname, target = mangle prefix dname, parent = "" } (append (ownCtorEntries prefix dname [dname]) (ownSelectorEntries prefix all dname)))
           else
             ownTypeEntries all prefix rest name
-    DClass tname _params _supers methods _sp =>
+    DClass@{ name = tname, params = _params, supers = _supers, methods, ref = _sp } =>
       if tname == name then
         Just
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map classMethodName methods)))
       else
         ownTypeEntries all prefix rest name
-    DEffect ename _params _cls ops _sp =>
+    DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _sp } =>
       if ename == name then
         let
           target = mangle prefix ename
@@ -311,10 +311,10 @@ ownTypeEntries all prefix (d :: rest) name =
                  (ownEffectSenderEntries prefix ename ops)))
       else
         ownTypeEntries all prefix rest name
-    DAxiom _ _ _ _ => ownTypeEntries all prefix rest name
-    DSig _ _ _ _ => ownTypeEntries all prefix rest name
-    DFun _ _ _ _ => ownTypeEntries all prefix rest name
-    DInstance _ _ _ _ => ownTypeEntries all prefix rest name
+    DAxiom@{ .. } => ownTypeEntries all prefix rest name
+    DSig@{ .. } => ownTypeEntries all prefix rest name
+    DFun@{ .. } => ownTypeEntries all prefix rest name
+    DInstance@{ .. } => ownTypeEntries all prefix rest name
 
 -- 选择器作为 record 类型接口的一部分导出：`kind = "val"`，`parent` 是记录的 canonical 名。
 ownSelectorEntries : String -> List Decl -> String -> List ExportEntry
@@ -385,7 +385,7 @@ isRecordDecl : String -> List Decl -> Bool
 isRecordDecl dname [] = False
 isRecordDecl dname (d :: rest) =
   case d of
-    DFamily dn _params _kind (FamilyRecord _) _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dn, params = _params, kind = _kind, form = (FamilyRecord _), derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       dn == dname || isRecordDecl dname rest
     _ => isRecordDecl dname rest
 
@@ -439,7 +439,7 @@ ownCtorEntriesNamed : String -> String -> List Decl -> List ExportEntry
 ownCtorEntriesNamed prefix name [] = []
 ownCtorEntriesNamed prefix name (d :: rest) =
   case d of
-    DFamily dname _params _kind form _derivings _viaField _lin _ _sp =>
+    DFamily@{ name = dname, params = _params, kind = _kind, form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. } =>
       case form of
         FamilyVariants _ ctors _ =>
           append
@@ -450,15 +450,15 @@ ownCtorEntriesNamed prefix name (d :: rest) =
             append (ownCtorEntries prefix dname [dname]) (ownCtorEntriesNamed prefix name rest)
           else
             ownCtorEntriesNamed prefix name rest
-    DClass tname _params _supers methods _sp =>
+    DClass@{ name = tname, params = _params, supers = _supers, methods, ref = _sp } =>
       append
         (ownCtorEntries prefix tname $ map classMethodName $ filter (\m => classMethodName m == name) methods)
         (ownCtorEntriesNamed prefix name rest)
-    DEffect _ _ _ _ _ => ownCtorEntriesNamed prefix name rest
-    DAxiom _ _ _ _ => ownCtorEntriesNamed prefix name rest
-    DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
-    DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
-    DInstance _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DEffect@{ .. } => ownCtorEntriesNamed prefix name rest
+    DAxiom@{ .. } => ownCtorEntriesNamed prefix name rest
+    DSig@{ .. } => ownCtorEntriesNamed prefix name rest
+    DFun@{ .. } => ownCtorEntriesNamed prefix name rest
+    DInstance@{ .. } => ownCtorEntriesNamed prefix name rest
 
 -- 裸类型导出（`export R`）也要带上 R 生成的选择器：record 类型导出即导出它的字段接口。
 -- 非 record / 非本模块类型时 `ownSelectorEntries` 为空。
@@ -675,9 +675,9 @@ isLegacyMutSourceModule name = name == "Base.Effect.MutOp"
 isLegacyMutDecl : Decl -> Bool
 isLegacyMutDecl d =
   case d of
-    DFamily n _ _ _ _ _ _ _ _ => n == "MutOp"
-    DSig n _ _ _ => n == "mut"
-    DFun n _ _ _ => n == "mut"
+    DFamily@{ name = n, .. } => n == "MutOp"
+    DSig@{ name = n, .. } => n == "mut"
+    DFun@{ name = n, .. } => n == "mut"
     _ => False
 
 sanitizeModuleDecls : String -> List Decl -> List Decl
@@ -1787,7 +1787,7 @@ effectOpsOfDecls : String -> List Decl -> List (String, Int)
 effectOpsOfDecls effectShort decls =
   case decls of
     [] => []
-    DEffect dn _params _cls ops _sp :: rest =>
+    DEffect@{ name = dn, params = _params, cls = _cls, ops, ref = _sp } :: rest =>
       if lastSeg dn == effectShort then effectOpEntries ops else effectOpsOfDecls effectShort rest
     _ :: rest => effectOpsOfDecls effectShort rest
 
@@ -2032,7 +2032,7 @@ desugarDecl fuel d =
     OkC d
   else
     case d of
-      DInstance ctx head methods sp => Compiler.Common.Check.bind (mapExprList (\e => desugarExprOk (fuel - 1) e) ctx) (\ctx2 => Compiler.Common.Check.bind (desugarExprOk (fuel - 1) head) (\head2 => Compiler.Common.Check.bind (desugarDecls (fuel - 1) methods) (\methods2 => OkC (DInstance ctx2 head2 methods2 sp))))
+      DInstance@{ ctx, head, methods, ref = sp } => Compiler.Common.Check.bind (mapExprList (\e => desugarExprOk (fuel - 1) e) ctx) (\ctx2 => Compiler.Common.Check.bind (desugarExprOk (fuel - 1) head) (\head2 => Compiler.Common.Check.bind (desugarDecls (fuel - 1) methods) (\methods2 => OkC (DInstance@{ ctx = ctx2, head = head2, methods = methods2, ref = sp }))))
       _ => mapDeclWith (\e => desugarExprOk (fuel - 1) e) (\p => OkC p) (\d2 => OkC d2) (\cp => OkC cp) d
 
 -- | 表达式去糖：先递归子表达式，再还原本层的 `$` / `|>`。
@@ -2206,13 +2206,13 @@ definedNamesOf [] = []
 definedNamesOf (d :: rest) = append (definedNamesOfDecl d) (definedNamesOf rest)
 
 definedNamesOfDecl : Decl -> List String
-definedNamesOfDecl (DFamily dname _params _kind _form _derivings _viaField _lin _mkind sp) = [dname]
-definedNamesOfDecl (DClass tname params supers methods sp) = tname :: classMethodNames methods
-definedNamesOfDecl (DInstance ctxE head methods sp) = []
-definedNamesOfDecl (DSig name ctx ty sp) = [name]
-definedNamesOfDecl (DAxiom name ty _ sp) = [name]
-definedNamesOfDecl (DFun name pats body sp) = [name]
-definedNamesOfDecl (DEffect ename _params _cls ops _sp) =
+definedNamesOfDecl (DFamily@{ name = dname, params = _params, kind = _kind, form = _form, derivings = _derivings, viaField = _viaField, lin = _lin, mkind = _mkind, ref = sp }) = [dname]
+definedNamesOfDecl (DClass@{ name = tname, params, supers, methods, ref = sp }) = tname :: classMethodNames methods
+definedNamesOfDecl (DInstance@{ ctx = ctxE, head, methods, ref = sp }) = []
+definedNamesOfDecl (DSig@{ name, ctx, ty, ref = sp }) = [name]
+definedNamesOfDecl (DAxiom@{ name, ty, ref = sp, .. }) = [name]
+definedNamesOfDecl (DFun@{ name, pats, body, ref = sp }) = [name]
+definedNamesOfDecl (DEffect@{ name = ename, params = _params, cls = _cls, ops, ref = _sp }) =
   append [ename] (map (\op => mangle (prefixOfName ename) (effOpName op)) ops)
 
 classMethodNames : List ClassMethod -> List String
@@ -2236,7 +2236,7 @@ moduleDeclaresInstance modules imp =
 
 anyInstanceDecl : List Decl -> Bool
 anyInstanceDecl [] = False
-anyInstanceDecl ((DInstance _ _ _ _) :: _) = True
+anyInstanceDecl ((DInstance@{ .. }) :: _) = True
 anyInstanceDecl (_ :: rest) = anyInstanceDecl rest
 
 -- | unused import 的 machine-applicable 编辑：删 `import` 构造自身的 span。
@@ -2306,7 +2306,7 @@ declRefTbl pred decls =
     decls
 
 declExtraNames : Decl -> List String
-declExtraNames (DFamily _ _ _ _ derivings _ _ _ _) = derivings
+declExtraNames (DFamily@{ derivings, .. }) = derivings
 declExtraNames _ = []
 
 exprRefStepWith : (a -> String -> a) -> a -> Expr -> a
@@ -2316,11 +2316,11 @@ exprRefStepWith _ acc (EStr _ _) = acc
 exprRefStepWith _ acc (EFloat _ _) = acc
 exprRefStepWith _ acc (ELam _ _ _) = acc
 exprRefStepWith _ acc (EApp _ _ _) = acc
-exprRefStepWith _ acc (EArrow _ _ _ _ _ _ _) = acc
+exprRefStepWith _ acc (EArrow@{ .. }) = acc
 exprRefStepWith _ acc (ECtorFieldGroup _ _ _) = acc
-exprRefStepWith _ acc (ELet _ _ _ _) = acc
+exprRefStepWith _ acc (ELet@{ .. }) = acc
 exprRefStepWith _ acc (ECase _ _ _) = acc
-exprRefStepWith _ acc (EIf _ _ _ _) = acc
+exprRefStepWith _ acc (EIf@{ .. }) = acc
 exprRefStepWith _ acc (EField _ _ _) = acc
 exprRefStepWith f acc (ERecord name _ _) = if name == "" then acc else f acc name
 exprRefStepWith f acc (ECtorFields name _ _) = f acc name
@@ -2333,7 +2333,7 @@ patRefStepWith _ acc (PVar _ _) = acc
 patRefStepWith _ acc (PAs _ _ _) = acc
 patRefStepWith _ acc (PWild _) = acc
 patRefStepWith f acc (PCon name _ _) = f acc name
-patRefStepWith f acc (PCtorFields name _ _ _) = f acc name
+patRefStepWith f acc (PCtorFields@{ name, .. }) = f acc name
 patRefStepWith _ acc (PInt _ _) = acc
 patRefStepWith _ acc (PStr _ _) = acc
 patRefStepWith f acc (PRecord name _ _) = if name == "" then acc else f acc name

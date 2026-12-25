@@ -12,7 +12,7 @@ export directHoleTag : String
 directHoleTag = "@vuna@direct@hole"
 
 export directHoleTerm : Term -> Term
-directHoleTerm action = TApp (TGlobal directHoleTag) action RigOmega spanEmpty
+directHoleTerm action = TApp@{ fn = (TGlobal directHoleTag), arg = action, rig = RigOmega, span = spanEmpty }
 
 directVarPrefix : String
 directVarPrefix = "@vuna@direct@db@"
@@ -56,7 +56,7 @@ wrapChain extra actions resultTerm _resultAction =
       let
         body = wrapChain (extra + 1) rest resultTerm False
         rhs = shift 0 extra e
-      in TApp (TLam binder RigOmega (lamSlotEmpty LamLetBeta) spanEmpty body) rhs Rig1 spanEmpty
+      in TApp@{ fn = (TLam@{ name = binder, rig = RigOmega, slot = (lamSlotEmpty LamLetBeta), span = spanEmpty, body }), arg = rhs, rig = Rig1, span = spanEmpty }
 
 -- ---------------------------------------------------------------
 -- Core 项遍历
@@ -120,22 +120,22 @@ zipRigs (p :: ps) (t :: ts) = (t, secondOf p) :: zipRigs ps ts
 lowerApp : Int -> Int -> Term -> Term -> Rig -> Span -> DStep
 lowerApp fuel next fn arg rig sp =
   case fn of
-    TLam name fr slot fsp body =>
+    TLam@{ name, rig = fr, slot, span = fsp, body } =>
       if isLetBetaSlot slot then
         let
           rs = lowerCoreFuel (fuel - 1) next arg
           bs = lowerCoreFuel (fuel - 1) rs.dsNext body
-        in DStep (TApp (TLam name fr slot fsp bs.dsTerm) rs.dsTerm rig sp) (rs.dsAction || bs.dsAction) bs.dsNext
+        in DStep (TApp@{ fn = (TLam@{ name, rig = fr, slot, span = fsp, body = bs.dsTerm }), arg = rs.dsTerm, rig, span = sp }) (rs.dsAction || bs.dsAction) bs.dsNext
       else
         lowerNodeWithTerms (fuel - 1) [fn, arg] next (\xs =>
           case xs of
-            [f2, a2] => TApp f2 a2 rig sp
-            _ => TApp fn arg rig sp)
+            [f2, a2] => TApp@{ fn = f2, arg = a2, rig, span = sp }
+            _ => TApp@{ fn, arg, rig, span = sp })
     _ =>
       lowerNodeWithTerms (fuel - 1) [fn, arg] next (\xs =>
         case xs of
-          [f2, a2] => TApp f2 a2 rig sp
-          _ => TApp fn arg rig sp)
+          [f2, a2] => TApp@{ fn = f2, arg = a2, rig, span = sp }
+          _ => TApp@{ fn, arg, rig, span = sp })
 
 lowerIf : Int -> Int -> Term -> Term -> Term -> DStep
 lowerIf fuel next c t e =
@@ -217,17 +217,17 @@ lowerRecUpd fuel next base c tele idxs body =
          in if bs.dsAction then
               let
                 binder = freshVarName next1
-                bodyWithBase = TRecUpd (TGlobal binder) c tele idxs newBody
+                bodyWithBase = TRecUpd@{ base = (TGlobal binder), ctor = c, tele, idxs, body = newBody }
                 actions = append [(bs.dsTerm, binder)] ra.dlActions
               in DStep (wrapChain 0 actions bodyWithBase False) True (next1 + 1)
             else if nilActions ra.dlActions then
-              DStep (TRecUpd bs.dsTerm c tele idxs newBody) False next1
+              DStep (TRecUpd@{ base = bs.dsTerm, ctor = c, tele, idxs, body = newBody }) False next1
             else
-              DStep (wrapChain 0 ra.dlActions (TRecUpd bs.dsTerm c tele idxs newBody) False) True next1
+              DStep (wrapChain 0 ra.dlActions (TRecUpd@{ base = bs.dsTerm, ctor = c, tele, idxs, body = newBody }) False) True next1
        _ => lowerNodeWithTerms (fuel - 1) [base, body] next (\xs =>
          case xs of
-           [b2, body2] => TRecUpd b2 c tele idxs body2
-           _ => TRecUpd base c tele idxs body)
+           [b2, body2] => TRecUpd@{ base = b2, ctor = c, tele, idxs, body = body2 }
+           _ => TRecUpd@{ base, ctor = c, tele, idxs, body })
 
 lowerCoreFuel : Int -> Int -> Term -> DStep
 lowerCoreFuel fuel next term =
@@ -244,34 +244,34 @@ lowerCoreFuel fuel next term =
       TFloat _ => DStep term False next
       TNat _ => DStep term False next
       TGlobal _ => DStep term False next
-      TPi _ _ _ _ _ _ => DStep term False next
-      TLam name rig slot sp body =>
+      TPi@{ .. } => DStep term False next
+      TLam@{ name, rig, slot, span = sp, body } =>
         let
           s = lowerCoreFuel (fuel - 1) next body
-        in DStep (TLam name rig slot sp s.dsTerm) False s.dsNext
-      TApp (TGlobal g) action rig sp =>
+        in DStep (TLam@{ name, rig, slot, span = sp, body = s.dsTerm }) False s.dsNext
+      TApp@{ fn = (TGlobal g), arg = action, rig, span = sp } =>
         if g == directHoleTag then
           let
             s = lowerCoreFuel (fuel - 1) next action
           in DStep s.dsTerm True s.dsNext
         else
           lowerApp (fuel - 1) next (TGlobal g) action rig sp
-      TApp fn arg rig sp => lowerApp (fuel - 1) next fn arg rig sp
+      TApp@{ fn, arg, rig, span = sp } => lowerApp (fuel - 1) next fn arg rig sp
       TCon c args =>
         let
           rawTerms = map firstOf args
         in lowerNodeWithTerms (fuel - 1) rawTerms next (\xs => TCon c (zipRigs args xs))
-      TProj base c tele i fi =>
+      TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } =>
         lowerNodeWithTerms (fuel - 1) [base] next (\xs =>
           case xs of
-            [b2] => TProj b2 c tele i fi
-            _ => TProj base c tele i fi)
+            [b2] => TProj@{ base = b2, ctor = c, tele, idx = i, fieldCount = fi }
+            _ => TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi })
       TProjAt base offset fieldTy =>
         lowerNodeWithTerms (fuel - 1) [base, offset] next (\xs =>
           case xs of
             [b2, o2] => TProjAt b2 o2 fieldTy
             _ => TProjAt base offset fieldTy)
-      TRecUpd base c tele idxs body => lowerRecUpd (fuel - 1) next base c tele idxs body
+      TRecUpd@{ base, ctor = c, tele, idxs, body } => lowerRecUpd (fuel - 1) next base c tele idxs body
       TIf c t e => lowerIf (fuel - 1) next c t e
       TCase scrut alts => lowerCase (fuel - 1) next scrut alts
 
@@ -322,12 +322,9 @@ resolveVars fuel stack term =
       TBool _ => term
       TFloat _ => term
       TNat _ => term
-      TPi n im r row dom cod =>
-        TPi n im r
-          (resolveVars (fuel - 1) stack row)
-          (resolveVars (fuel - 1) stack dom)
-          (resolveVars (fuel - 1) (n :: stack) cod)
-      TLam n r slot sp body =>
+      TPi@{ name = n, implicit = im, rig = r, row, dom, cod } =>
+        TPi@{ name = n, implicit = im, rig = r, row = (resolveVars (fuel - 1) stack row), dom = (resolveVars (fuel - 1) stack dom), cod = (resolveVars (fuel - 1) (n :: stack) cod) }
+      TLam@{ name = n, rig = r, slot, span = sp, body } =>
         let
           slot2 =
             case slot of
@@ -339,26 +336,23 @@ resolveVars fuel stack term =
                   (case rt of
                      Nothing => Nothing
                      Just x => Just (resolveVars (fuel - 1) (n :: stack) x))
-        in TLam n r slot2 sp (resolveVars (fuel - 1) (n :: stack) body)
-      TApp f a r sp =>
-        TApp (resolveVars (fuel - 1) stack f) (resolveVars (fuel - 1) stack a) r sp
+        in TLam@{ name = n, rig = r, slot = slot2, span = sp, body = (resolveVars (fuel - 1) (n :: stack) body) }
+      TApp@{ fn = f, arg = a, rig = r, span = sp } =>
+        TApp@{ fn = (resolveVars (fuel - 1) stack f), arg = (resolveVars (fuel - 1) stack a), rig = r, span = sp }
       TCon c args =>
         TCon c (map (\p => (resolveVars (fuel - 1) stack (firstOf p), secondOf p)) args)
       TCase scrut alts =>
         TCase
           (resolveVars (fuel - 1) stack scrut)
           (resolveAltsCase (fuel - 1) stack alts)
-      TProj base c tele i fi =>
-        TProj (resolveVars (fuel - 1) stack base) c tele i fi
+      TProj@{ base, ctor = c, tele, idx = i, fieldCount = fi } =>
+        TProj@{ base = (resolveVars (fuel - 1) stack base), ctor = c, tele, idx = i, fieldCount = fi }
       TProjAt base offset fieldTy =>
         TProjAt (resolveVars (fuel - 1) stack base) (resolveVars (fuel - 1) stack offset) fieldTy
-      TRecUpd base c tele idxs body =>
+      TRecUpd@{ base, ctor = c, tele, idxs, body } =>
         let
           teleNames = map firstOf tele
-        in TRecUpd
-             (resolveVars (fuel - 1) stack base)
-             c tele idxs
-             (resolveVars (fuel - 1) (append teleNames stack) body)
+        in TRecUpd@{ base = (resolveVars (fuel - 1) stack base), ctor = c, tele, idxs, body = (resolveVars (fuel - 1) (append teleNames stack) body) }
       TIf c t e =>
         TIf (resolveVars (fuel - 1) stack c) (resolveVars (fuel - 1) stack t) (resolveVars (fuel - 1) stack e)
 

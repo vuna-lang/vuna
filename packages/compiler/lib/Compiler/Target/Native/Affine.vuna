@@ -376,7 +376,7 @@ foldAffineDefs defs =
 
 foldAffineGo : HashMap String Bool -> List IrDef -> Int -> List IrDef -> List String -> (List IrDef, List String)
 foldAffineGo _ [] _ out names = (reverse out, names)
-foldAffineGo nameSet ((d@(IrDef name arity deps ty body recOk guard span)) :: rest) n out names =
+foldAffineGo nameSet ((d@(IrDef@{ name, arity, deps, ty, body, recOk, initGuard = guard, span })) :: rest) n out names =
   let
     bs = body.defParams
     inner = body.defExpr
@@ -392,7 +392,7 @@ foldAffineGo nameSet ((d@(IrDef name arity deps ty body recOk guard span)) :: re
              nameSet
              rest
              n
-             (IrDef name arity deps ty (IrDefBody bs body.defResultTy (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0)))) recOk guard span :: out)
+             (IrDef@{ name, arity, deps, ty, body = IrDefBody bs body.defResultTy (IrInt (length params * 10000 + arity * 100 + (if allIntParams params then 1 else 0))), recOk, initGuard = guard, span } :: out)
              names
          else
            foldAffineGo nameSet rest n (d :: out) names
@@ -427,7 +427,7 @@ allIntParams (b :: rest) =
     _ => False
 
 buildFold : String -> String -> Int -> IrDef -> IrDefBody -> List IrBinder -> List IrBinder -> LoopF -> Fold -> List IrDef
-buildFold name newName n (IrDef _ arity deps ty _ recOk guard span) db bs params loop fold =
+buildFold name newName n (IrDef@{ arity, deps, ty, recOk, initGuard = guard, span, .. }) db bs params loop fold =
   let
     sBinder = IrBinder (Synthetic.backendBinderId (300 + n)) (IrBUser "acc") False (Just IrTyInt)
     retained = fold.fdRetained
@@ -442,21 +442,12 @@ buildFold name newName n (IrDef _ arity deps ty _ recOk guard span) db bs params
         affToIr (affAdd (Aff [(sBinder, 1)] 0) fold.fdExitExtra)
     loopBody = IrIf loop.lfCond (IrTail loopExit) (IrTail call)
     newArity = 1 + length retained
-    newDef =
-      IrDef
-        newName
-        newArity
-        []
-        (Just (intArrowTy newArity))
-        (IrDefBody (sBinder :: retained) Nothing loopBody)
-        True
-        False
-        span
+    newDef = IrDef@{ name = newName, arity = newArity, deps = [], ty = Just (intArrowTy newArity), body = IrDefBody (sBinder :: retained) Nothing loopBody, recOk = True, initGuard = False, span }
     initArgs =
       affToIr (affAdd (entryAff params loop.lfExit) fold.fdInitExtra)
         :: map (\b => IrVar b) retained
     wrapperBody = IrTail (Synthetic.applyAllIr (IrGlobal newName) initArgs)
-    wrapper = IrDef name arity deps ty (IrDefBody bs db.defResultTy wrapperBody) recOk guard span
+    wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy wrapperBody, recOk, initGuard = guard, span }
   in [newDef, wrapper]
 
 entryAff : List IrBinder -> Ir -> Aff
@@ -500,7 +491,7 @@ record NatSum where
 natSumOf : String -> Int -> List IrBinder -> Ir -> Maybe NatSum
 natSumOf name arity params inner =
   case stripTailIr inner of
-    IrNatCase (IrVar nB) fresh z s c =>
+    IrNatCase@{ scrut = IrVar nB, fresh, zero = z, succ = s, catch = c } =>
       case indexOfBid (bidOf nB) (map bidOf params) of
         Nothing => Nothing
         Just countIdx =>
@@ -583,7 +574,7 @@ foldNatSums defs =
 
 natGo : HashMap String Bool -> List IrDef -> List IrDef -> List String -> (List IrDef, List String)
 natGo _ [] out names = (reverse out, names)
-natGo nameSet ((d@(IrDef name arity _deps _ty body _recOk _guard _span)) :: rest) out names =
+natGo nameSet ((d@(IrDef@{ name, arity, body, .. })) :: rest) out names =
   let
     bs = body.defParams
     inner = body.defExpr
@@ -607,48 +598,21 @@ natGo nameSet ((d@(IrDef name arity _deps _ty body _recOk _guard _span)) :: rest
                (slowName :: (fastName ++ "$loop") :: fastName :: names)
 
 buildNat : String -> String -> String -> IrDef -> IrDefBody -> List IrBinder -> List IrBinder -> NatSum -> List IrDef
-buildNat name fastName slowName (IrDef _ arity deps ty _ recOk guard span) db bs params ns =
+buildNat name fastName slowName (IrDef@{ arity, deps, ty, recOk, initGuard = guard, span, .. }) db bs params ns =
   let
     countB = nthBinderDflt ns.nsCountIdx params
     sBinder =
       IrBinder (Synthetic.backendBinderId (400 + ns.nsAccIdx)) (IrBUser "acc") False (Just IrTyInt)
     countInt = intifyBinder countB
     fastLoopName = fastName ++ "$loop"
-    fastLoop =
-      IrDef
-        fastLoopName
-        2
-        []
-        (Just (intArrowTy 2))
-        (IrDefBody [sBinder, countInt] Nothing (fastLoopBody fastLoopName sBinder countInt))
-        True
-        False
-        span
-    fastWrapper =
-      IrDef
-        fastName
-        arity
-        deps
-        ty
-        (IrDefBody (intifyBinders bs) db.defResultTy $ IrTail $ Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB])
-        recOk
-        False
-        span
+    fastLoop = IrDef@{ name = fastLoopName, arity = 2, deps = [], ty = Just (intArrowTy 2), body = IrDefBody [sBinder, countInt] Nothing (fastLoopBody fastLoopName sBinder countInt), recOk = True, initGuard = False, span }
+    fastWrapper = IrDef@{ name = fastName, arity, deps, ty, body = IrDefBody (intifyBinders bs) db.defResultTy $ IrTail $ Synthetic.applyAllIr (IrGlobal fastLoopName) [IrRtApp (RtC RtSub) [IrVar ns.nsAccB, IrVar countB], IrVar countB], recOk, initGuard = False, span }
     slowInner = variantInner name slowName params ns False
-    slowDef = IrDef slowName arity deps ty (IrDefBody bs db.defResultTy slowInner) recOk False span
+    slowDef = IrDef@{ name = slowName, arity, deps, ty, body = IrDefBody bs db.defResultTy slowInner, recOk, initGuard = False, span }
     cond = IrRtApp (RtC RtLeInt) [IrVar countB, IrInt natSumLimit]
     fastCall = Synthetic.applyAllIr (IrGlobal fastName) (map (\b => IrVar b) params)
     slowCall = Synthetic.applyAllIr (IrGlobal slowName) (map (\b => IrVar b) params)
-    wrapper =
-      IrDef
-        name
-        arity
-        deps
-        ty
-        (IrDefBody bs db.defResultTy $ IrIf cond (IrTail fastCall) $ IrTail slowCall)
-        recOk
-        guard
-        span
+    wrapper = IrDef@{ name, arity, deps, ty, body = IrDefBody bs db.defResultTy $ IrIf cond (IrTail fastCall) $ IrTail slowCall, recOk, initGuard = guard, span }
   in [fastLoop, fastWrapper, slowDef, wrapper]
 
 -- | `s += n; n -= 1` 直到 `n == 0`；退出补回 `n`（入口 n = 0 时 S 就是 acc）。
@@ -670,7 +634,7 @@ variantInner name target params ns fast =
         ns.nsSucc.irAltCtor
         ns.nsSucc.irAltBinders
         (rewriteVariant name target params ns fast ns.nsSucc.irAltBody)
-  in IrNatCase ns.nsScrut ns.nsFresh ns.nsZero (Just succ) ns.nsCont
+  in IrNatCase@{ scrut = ns.nsScrut, fresh = ns.nsFresh, zero = ns.nsZero, succ = Just succ, catch = ns.nsCont }
 
 -- | 只改 succ 体里的自调用：目标换成克隆名；快路径把累加实参的 `natAdd` 换成 `+`。
 --   其它实参（含计数走前驱）原样保留，`genNatCase` 的就地前驱更新才仍然成立。

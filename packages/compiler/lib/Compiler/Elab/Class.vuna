@@ -69,7 +69,7 @@ foldPiFieldTys ln fieldTys ty = foldPiFieldTysGo ln fieldTys 0 ty
 export foldPiFieldTysGo : LangNames -> List Term -> Int -> Term -> Term
 foldPiFieldTysGo _ [] n ty = ty
 foldPiFieldTysGo ln (f :: rest) n ty =
-  TPi "_" False RigOmega (emptyRowTermWith ln) (shift 0 n f) (foldPiFieldTysGo ln rest (n + 1) ty)
+  TPi@{ name = "_", implicit = False, rig = RigOmega, row = emptyRowTermWith ln, dom = shift 0 n f, cod = foldPiFieldTysGo ln rest (n + 1) ty }
 
 -- 精化一个 class：字典 DtData + 方法投影（签名 + 定义体）+ 类表项。
 -- 额外返回「投影名 → 来源 span」表，供 `extraDefsOf` 给生成定义标来源；
@@ -77,7 +77,7 @@ foldPiFieldTysGo ln (f :: rest) n ty =
 export elabClass : List (String, Term) -> Ec -> (Decl, Span) -> Check (DtData, List (String, Term), DtClass, List (String, Span), Ec)
 elabClass globals ec (d, dsp) =
   case d of
-    DClass tname params supers methods sp =>
+    DClass@{ name = tname, params, supers, methods, ref = sp } =>
       if length params == 0 then
         tcErr0 (nodeRefSpan sp) ClassNoParam
       else
@@ -170,7 +170,7 @@ classKindInfer globals ec pname rest methods =
 -- 类参数 binder 的 Pi 链（外到内 = 声明顺序）。binder 是隐式擦除的（字典的类参数）。
 foldParamPis : LangNames -> List (String, Term) -> Term -> Term
 foldParamPis _ [] body = body
-foldParamPis ln ((p, k) :: rest) body = TPi p True Rig0 (emptyRowTermWith ln) k (foldParamPis ln rest body)
+foldParamPis ln ((p, k) :: rest) body = TPi@{ name = p, implicit = True, rig = Rig0, row = emptyRowTermWith ln, dom = k, cod = foldParamPis ln rest body }
 
 -- `Dict_C p1 .. pn`：实参 de Bruijn 索引按参数 binder 的声明顺序（pn = 0、p1 = n-1）。
 dictAppTermOf : String -> List String -> Term
@@ -208,13 +208,7 @@ methodProjType : LangNames -> String -> List String -> List Term -> Term -> Term
 methodProjType ln tname params pKinds methodTy =
   let
     dictPi =
-      TPi
-        "_"
-        True
-        RigOmega
-        (emptyRowTermWith ln)
-        (dictAppTermOf (dictTypeName tname) params)
-        (shift 0 1 methodTy)
+      TPi@{ name = "_", implicit = True, rig = RigOmega, row = emptyRowTermWith ln, dom = dictAppTermOf (dictTypeName tname) params, cod = shift 0 1 methodTy }
   in foldParamPis ln (zip params pKinds) dictPi
 
 -- 投影的定义体：`\p1 .. \pn => \d => \x0 .. \x(ar-1) => case d of MkDict_C f0..fn => f_k x0..`
@@ -245,13 +239,13 @@ projectionBodyOpaque fieldOpaque ctor fieldIdx rigs nFields nParams =
     lamArgs = methodArgLams rigs 0 caseTerm
   in projectionParamLams
     (projectionParamNames nParams)
-    (TLam "_d" RigOmega (lamSlotEmpty LamDefParam) spanEmpty lamArgs)
+    (TLam@{ name = "_d", rig = RigOmega, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = lamArgs })
 
 -- 参数 lambda 链：单参数用 `_p`，多参数用 `_p0 .. _p{n-1}`。
 projectionParamLams : List String -> Term -> Term
 projectionParamLams [] body = body
 projectionParamLams (nm :: rest) body =
-  TLam nm Rig0 (lamSlotEmpty LamDefParam) spanEmpty (projectionParamLams rest body)
+  TLam@{ name = nm, rig = Rig0, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = projectionParamLams rest body }
 
 projectionParamNames : Int -> List String
 projectionParamNames n = if n == 1 then ["_p"] else map (\i => "_p${i}") (range 0 n)
@@ -282,8 +276,8 @@ flagAt i (b :: rest) = if i <= 0 then b else flagAt (i - 1) rest
 -- base / 用户扩展）。不做该检查时，实例可以散落到任意 import 双方的文件里，实例查找
 -- 与 coherence 的可解释性都会变差；文档一直按落点规则描述，现在由精化器强制。
 declTopName : Decl -> Maybe String
-declTopName (DFamily n _ps _kind _form _derivings _viaField _lin _ _sp) = Just n
-declTopName (DClass n ps supers methods sp) = Just n
+declTopName (DFamily@{ name = n, params = _ps, kind = _kind, form = _form, derivings = _derivings, viaField = _viaField, lin = _lin, ref = _sp, .. }) = Just n
+declTopName (DClass@{ name = n, params = ps, supers, methods, ref = sp }) = Just n
 declTopName _ = Nothing
 
 declNamedInFile : List (Decl, Span) -> String -> String -> Bool
@@ -406,7 +400,7 @@ elabInstanceWithClassGo globals allDecls cls info ec0 headExpr methods msp =
 --   方法体里对 tele 变量的字典需求先在**声明的 ctx** 里消解，消不掉且仍是刚性 ⇒
 --   `TC_InstanceContextMissing`（ctx 不足）；具体类型的临时需求留给程序级字典搜索。
 export elabInstance : List (Decl, Span) -> List (String, Term) -> List DtClass -> List DtData -> Ec -> (Decl, Span) -> Check (List (String, Term), Ec)
-elabInstance allDecls globals classes datas ec (DInstance ctxE headExpr methods msp, dsp) =
+elabInstance allDecls globals classes datas ec (DInstance@{ ctx = ctxE, head = headExpr, methods, ref = msp }, dsp) =
   Check.bind
     (onErrDiag (withFallbackSpan (nodeRefSpan msp)) (elabInstanceSig classes globals allDecls ec (nodeRefSpan msp) headExpr ctxE))
     (
@@ -632,11 +626,11 @@ addFreeLower acc (EStr _ _) = acc
 addFreeLower acc (EFloat _ _) = acc
 addFreeLower acc (ELam _ _ _) = acc
 addFreeLower acc (EApp _ _ _) = acc
-addFreeLower acc (EArrow _ _ _ _ _ _ _) = acc
+addFreeLower acc (EArrow@{ .. }) = acc
 addFreeLower acc (ECtorFieldGroup _ _ _) = acc
-addFreeLower acc (ELet _ _ _ _) = acc
+addFreeLower acc (ELet@{ .. }) = acc
 addFreeLower acc (ECase _ _ _) = acc
-addFreeLower acc (EIf _ _ _ _) = acc
+addFreeLower acc (EIf@{ .. }) = acc
 addFreeLower acc (EField _ _ _) = acc
 addFreeLower acc (ERecord _ _ _) = acc
 addFreeLower acc (ECtorFields _ _ _) = acc
@@ -711,7 +705,7 @@ instValueOf info ctor fields =
 
 instTeleLam : Term -> List (String, Term) -> Term
 instTeleLam body [] = body
-instTeleLam body ((n, k) :: rest) = TLam n Rig0 (lamSlotEmpty LamDefParam) spanEmpty (instTeleLam body rest)
+instTeleLam body ((n, k) :: rest) = TLam@{ name = n, rig = Rig0, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = instTeleLam body rest }
 
 instCtxLam : Term -> Int -> Int -> Term
 instCtxLam body nCtx k = instCtxLamGo body (nCtx - k) k
@@ -721,7 +715,7 @@ instCtxLamGo body remaining k =
   if remaining <= 0 then
     body
   else
-    TLam (ctxDictName k) RigOmega (lamSlotEmpty LamDefParam) spanEmpty (instCtxLamGo body (remaining - 1) (k + 1))
+    TLam@{ name = ctxDictName k, rig = RigOmega, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = instCtxLamGo body (remaining - 1) (k + 1) }
 
 -- 字典类型：`Π tele(Rig0). Π ctx(Rig1). head`（head/ctx 域里的 tele 引用按嵌在 ctx 之下移位）。
 instTypeOf : LangNames -> InstSigInfo -> Term
@@ -735,11 +729,11 @@ instTypeOf ln info =
 instTypeCtx : LangNames -> Term -> List Term -> Int -> Term
 instTypeCtx _ body [] j = body
 instTypeCtx ln body (t :: rest) j =
-  instTypeCtx ln (TPi (ctxDictName j) True RigOmega (emptyRowTermWith ln) (shift 0 j t) body) rest (j - 1)
+  instTypeCtx ln (TPi@{ name = ctxDictName j, implicit = True, rig = RigOmega, row = emptyRowTermWith ln, dom = shift 0 j t, cod = body }) rest (j - 1)
 
 instTypeTele : LangNames -> Term -> List (String, Term) -> Term
 instTypeTele _ body [] = body
-instTypeTele ln body ((n, k) :: rest) = TPi n True Rig0 (emptyRowTermWith ln) k (instTypeTele ln body rest)
+instTypeTele ln body ((n, k) :: rest) = TPi@{ name = n, implicit = True, rig = Rig0, row = emptyRowTermWith ln, dom = k, cod = instTypeTele ln body rest }
 
 -- 实例里出现 class 没声明的方法 ⇒ 硬错误（不得静默忽略多余方法）。
 -- 方法短名的规范形式：同一方法的两种写法（`eq` 与 `==`、`lt` 与 `<` …）视为同名。
@@ -775,7 +769,7 @@ export firstUnknownInstanceMethodGo : List String -> List Decl -> Maybe String
 firstUnknownInstanceMethodGo known [] = Nothing
 firstUnknownInstanceMethodGo known (d :: rest) =
   case d of
-    DFun n _pats _body _sp =>
+    DFun@{ name = n, pats = _pats, body = _body, ref = _sp } =>
       if anySameMethod (baseNameOf n) known then firstUnknownInstanceMethodGo known rest else Just n
     _ => firstUnknownInstanceMethodGo known rest
 
@@ -790,7 +784,7 @@ firstDuplicateInstanceMethodGo : List String -> List Decl -> List (String, Strin
 firstDuplicateInstanceMethodGo known [] seen = Nothing
 firstDuplicateInstanceMethodGo known (d :: rest) seen =
   case d of
-    DFun n _pats _body sp =>
+    DFun@{ name = n, pats = _pats, body = _body, ref = sp } =>
       let
         short = baseNameOf n
       in if anySameMethod short known then
@@ -820,7 +814,7 @@ export hasMethodClauses : String -> List Decl -> Bool
 hasMethodClauses name [] = False
 hasMethodClauses name (d :: rest) =
   case d of
-    DFun n _pats _body _sp => sameMethodShort n name || hasMethodClauses name rest
+    DFun@{ name = n, pats = _pats, body = _body, ref = _sp } => sameMethodShort n name || hasMethodClauses name rest
     _ => hasMethodClauses name rest
 
 -- 实例缺方法时把诊断落到 class 里的**方法签名行**——先按类全名找到
@@ -831,7 +825,7 @@ findClassDecl : String -> List (Decl, Span) -> Maybe Decl
 findClassDecl cname [] = Nothing
 findClassDecl cname ((d, dsp) :: rest) =
   case d of
-    DClass tname _params _supers _methods _ =>
+    DClass@{ name = tname, params = _params, supers = _supers, methods = _methods, .. } =>
       if tname == cname then Just d else findClassDecl cname rest
     _ => findClassDecl cname rest
 
@@ -843,7 +837,7 @@ findClassMethodSpan mname (m :: rest) =
 classMethodSpanOf : DtClass -> String -> List (Decl, Span) -> Maybe Span
 classMethodSpanOf cls mname decls =
   case findClassDecl (dtClassName cls) decls of
-    Just (DClass tname params supers methods tspan) => findClassMethodSpan mname methods
+    Just (DClass@{ name = tname, params, supers, methods, ref = tspan }) => findClassMethodSpan mname methods
     _ => lookupPair mname cls.dtClassMethodSpans
 
 -- 实例注册用的头类型：`Dict_C <arg1> .. <argn>`，供实例搜索按头统一。
@@ -886,18 +880,18 @@ substInstParamsGo n args depth (t@(TVar nm i sp)) =
       OkC t
   else
     OkC t
-substInstParamsGo n args depth (TPi nm i r row dom cod) =
+substInstParamsGo n args depth (TPi@{ name = nm, implicit = i, rig = r, row, dom, cod }) =
   Check.bind
     (substInstParamsGo n args depth dom)
-    (\dom2 => Check.bind (substInstParamsGo n args (depth + 1) cod) (\cod2 => OkC (TPi nm i r row dom2 cod2)))
-substInstParamsGo n args depth (TLam nm r slot sp body) =
+    (\dom2 => Check.bind (substInstParamsGo n args (depth + 1) cod) (\cod2 => OkC (TPi@{ name = nm, implicit = i, rig = r, row, dom = dom2, cod = cod2 })))
+substInstParamsGo n args depth (TLam@{ name = nm, rig = r, slot, span = sp, body }) =
   Check.bind
     (substInstParamsSlot n args depth slot)
-    (\slot2 => Check.bind (substInstParamsGo n args (depth + 1) body) (\body2 => OkC (TLam nm r slot2 sp body2)))
-substInstParamsGo n args depth (TApp f a r sp) =
+    (\slot2 => Check.bind (substInstParamsGo n args (depth + 1) body) (\body2 => OkC (TLam@{ name = nm, rig = r, slot = slot2, span = sp, body = body2 })))
+substInstParamsGo n args depth (TApp@{ fn = f, arg = a, rig = r, span = sp }) =
   Check.bind
     (substInstParamsGo n args depth f)
-    (\f2 => Check.bind (substInstParamsGo n args depth a) (\a2 => OkC (TApp f2 a2 r sp)))
+    (\f2 => Check.bind (substInstParamsGo n args depth a) (\a2 => OkC (TApp@{ fn = f2, arg = a2, rig = r, span = sp })))
 substInstParamsGo n args depth (TCon c cs) =
   Check.bind (Check.sequence (map (substInstParamsPair n args depth) cs)) (\cs2 => OkC (TCon c cs2))
 substInstParamsGo n args depth (TCase scrut alts) =
@@ -963,7 +957,7 @@ export methodClausesGo : String -> List Decl -> List (List Pat, Expr) -> List (L
 methodClausesGo mname [] acc = reverse acc
 methodClausesGo mname (d :: rest) acc =
   case d of
-    DFun n pats body _sp =>
+    DFun@{ name = n, pats, body, ref = _sp } =>
       if sameMethodShort n mname then
         methodClausesGo mname rest ((pats, body) :: acc)
       else
@@ -1066,9 +1060,9 @@ substMetaTerm m rep t = substMetaTermGo m rep 0 t
 
 substMetaTermGo : Int -> Term -> Int -> Term -> Term
 substMetaTermGo m rep depth (t@(TMeta n)) = if n == m then shift 0 depth rep else t
-substMetaTermGo m rep depth (TPi n i r row dom cod) =
-  TPi n i r row (substMetaTermGo m rep depth dom) (substMetaTermGo m rep (depth + 1) cod)
-substMetaTermGo m rep depth (TLam n r slot sp b) =
+substMetaTermGo m rep depth (TPi@{ name = n, implicit = i, rig = r, row, dom, cod }) =
+  TPi@{ name = n, implicit = i, rig = r, row, dom = substMetaTermGo m rep depth dom, cod = substMetaTermGo m rep (depth + 1) cod }
+substMetaTermGo m rep depth (TLam@{ name = n, rig = r, slot, span = sp, body = b }) =
   case slot of
     LamSlot origin mark bt rt =>
       let
@@ -1080,9 +1074,9 @@ substMetaTermGo m rep depth (TLam n r slot sp b) =
           case rt of
             Nothing => Nothing
             Just t => Just (substMetaTermGo m rep (depth + 1) t)
-      in TLam n r (LamSlot origin mark bt2 rt2) sp (substMetaTermGo m rep (depth + 1) b)
-substMetaTermGo m rep depth (TApp f a r sp) =
-  TApp (substMetaTermGo m rep depth f) (substMetaTermGo m rep depth a) r sp
+      in TLam@{ name = n, rig = r, slot = LamSlot origin mark bt2 rt2, span = sp, body = substMetaTermGo m rep (depth + 1) b }
+substMetaTermGo m rep depth (TApp@{ fn = f, arg = a, rig = r, span = sp }) =
+  TApp@{ fn = substMetaTermGo m rep depth f, arg = substMetaTermGo m rep depth a, rig = r, span = sp }
 substMetaTermGo m rep depth (TCon c args) =
   TCon c (map (\p => (substMetaTermGo m rep depth (firstOf p), secondOf p)) args)
 substMetaTermGo m rep depth (TCase s alts) =
@@ -1239,7 +1233,7 @@ insertPisAfter ln n dicts t =
     wrapDictPis ln dicts t
   else
     case t of
-      TPi name i r row d c => TPi name i r row d (insertPisAfter ln (n - 1) dicts c)
+      TPi@{ name, implicit = i, rig = r, row, dom = d, cod = c } => TPi@{ name, implicit = i, rig = r, row, dom = d, cod = insertPisAfter ln (n - 1) dicts c }
       _ => wrapDictPis ln dicts t
 
 -- 每个域已按自己的最终层级 quote，包进外层 binder **不再**移动它；只有原来的 codomain
@@ -1250,7 +1244,7 @@ wrapDictPis ln dicts t = wrapDictPisGo ln dicts (shift 0 (length dicts) t)
 wrapDictPisGo : LangNames -> List (String, Term) -> Term -> Term
 wrapDictPisGo _ [] t = t
 wrapDictPisGo ln ((name, dom) :: rest) t =
-  TPi name True RigOmega (emptyRowTermWith ln) dom (wrapDictPisGo ln rest t)
+  TPi@{ name, implicit = True, rig = RigOmega, row = emptyRowTermWith ln, dom, cod = wrapDictPisGo ln rest t }
 
 -- λ 链同构：字典 binder 是 `RigOmega`（运行时保留，方法投影体要 case 它取字段）。
 insertDictLams : Int -> List DictPlan -> Term -> Term
@@ -1262,7 +1256,7 @@ insertLamsAfter n names t =
     wrapDictLams names t
   else
     case t of
-      TLam name r slot sp b => TLam name r slot sp (insertLamsAfter (n - 1) names b)
+      TLam@{ name, rig = r, slot, span = sp, body = b } => TLam@{ name, rig = r, slot, span = sp, body = insertLamsAfter (n - 1) names b }
       _ => wrapDictLams names t
 
 wrapDictLams : List String -> Term -> Term
@@ -1270,7 +1264,7 @@ wrapDictLams names t = wrapDictLamsGo names (shift 0 (length names) t)
 
 wrapDictLamsGo : List String -> Term -> Term
 wrapDictLamsGo [] t = t
-wrapDictLamsGo (name :: rest) t = TLam name RigOmega (lamSlotEmpty LamDefParam) spanEmpty (wrapDictLamsGo rest t)
+wrapDictLamsGo (name :: rest) t = TLam@{ name, rig = RigOmega, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = wrapDictLamsGo rest t }
 
 -- 体里被提升的元变量换成对应字典变量；`Core.Term.substMetaVar` 的 q 是 binder level + 1。
 substPlannedMetas : List DictPlan -> Term -> Term
@@ -1328,9 +1322,9 @@ offsetTargetIndexGo ec lvl explicitIdx tyVal body target =
     Nothing
   else
     case body of
-      TLam n _rig _ _ rest =>
+      TLam@{ name = n, rig = _rig, body = rest, .. } =>
         case force (ecDefTbl ec) (ecSolsP ec) defaultFuel tyVal of
-          VPi _ implicit _ _ _ clo =>
+          VPi@{ implicit, clo, .. } =>
             if n == target then
               if implicit then Nothing else Just explicitIdx
             else
@@ -1429,7 +1423,7 @@ injectDictGoFuel fuel defName dName appPos depth t =
     t
   else
     case t of
-      TLam n r slot sp b =>
+      TLam@{ name = n, rig = r, slot, span = sp, body = b } =>
         case slot of
           LamSlot origin mark bt rt =>
             let
@@ -1441,12 +1435,12 @@ injectDictGoFuel fuel defName dName appPos depth t =
                 case rt of
                   Nothing => Nothing
                   Just t => Just (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) t)
-            in TLam n r (LamSlot origin mark bt2 rt2) sp (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) b)
-      TPi n i r row d c => TPi n i r row (injectDictGoFuel (fuel - 1) defName dName appPos depth d) (injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) c)
-      TApp f a r sp =>
+            in TLam@{ name = n, rig = r, slot = LamSlot origin mark bt2 rt2, span = sp, body = injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) b }
+      TPi@{ name = n, implicit = i, rig = r, row, dom = d, cod = c } => TPi@{ name = n, implicit = i, rig = r, row, dom = injectDictGoFuel (fuel - 1) defName dName appPos depth d, cod = injectDictGoFuel (fuel - 1) defName dName appPos (depth + 1) c }
+      TApp@{ fn = f, arg = a, rig = r, span = sp } =>
         case flattenTaggedApp t of
           Just (g, args) => rewriteTaggedSpineFuel (fuel - 1) defName dName appPos depth g args
-          Nothing => TApp (injectDictGoFuel (fuel - 1) defName dName appPos depth f) (injectDictGoFuel (fuel - 1) defName dName appPos depth a) r sp
+          Nothing => TApp@{ fn = injectDictGoFuel (fuel - 1) defName dName appPos depth f, arg = injectDictGoFuel (fuel - 1) defName dName appPos depth a, rig = r, span = sp }
       TCon c args => TCon c (map (\p => (injectDictGoFuel (fuel - 1) defName dName appPos depth (firstOf p), secondOf p)) args)
       TCase scrut alts => TCase (injectDictGoFuel (fuel - 1) defName dName appPos depth scrut) (map (\alt => injectAltGoFuel (fuel - 1) defName dName appPos depth alt) alts)
       TIf c th el => TIf (injectDictGoFuel (fuel - 1) defName dName appPos depth c) (injectDictGoFuel (fuel - 1) defName dName appPos depth th) (injectDictGoFuel (fuel - 1) defName dName appPos depth el)
@@ -1454,9 +1448,9 @@ injectDictGoFuel fuel defName dName appPos depth t =
       TMeta _ => t
       TGlobal _ => t
       TType _ => t
-      TProj _ _ _ _ _ => t
+      TProj@{ .. } => t
       TProjAt _ _ _ => t
-      TRecUpd _ _ _ _ _ => t
+      TRecUpd@{ .. } => t
       TInt _ => t
       TNat _ => t
       TStr _ => t
@@ -1513,7 +1507,7 @@ checkInstanceHeadsGo allDecls [] classes globals ec acc insts seen =
   OkC (reverse acc, foldlAddInst ec (reverse insts))
 checkInstanceHeadsGo allDecls ((d@(decl, dsp)) :: rest) classes globals ec acc insts seen =
   case decl of
-    DInstance ctxE headExpr _methods msp =>
+    DInstance@{ ctx = ctxE, head = headExpr, methods = _methods, ref = msp } =>
       Check.bind (elabInstanceSig classes globals allDecls ec (nodeRefSpan msp) headExpr ctxE) (
           \p =>
             case p of
@@ -1580,7 +1574,7 @@ instanceDefsGo ecAfter srcSpan tyTbl bodyTbl [] acc = OkC (reverse acc)
 instanceDefsGo ecAfter srcSpan tyTbl bodyTbl (g :: rest) acc =
   Check.bind
     (defTypeOfTbl tyTbl (firstOf g))
-    (\ty => Check.bind (defBodyOf bodyTbl (firstOf g)) (\body => instanceDefsGo ecAfter srcSpan tyTbl bodyTbl rest (DtDef (firstOf g) ty (substDictTerm ecAfter body) srcSpan :: acc)))
+    (\ty => Check.bind (defBodyOf bodyTbl (firstOf g)) (\body => instanceDefsGo ecAfter srcSpan tyTbl bodyTbl rest (DtDef@{ name = firstOf g, ty, body = substDictTerm ecAfter body, span = srcSpan } :: acc)))
 
 export defBodyOf : HashMap String Term -> String -> Check Term
 defBodyOf defs name =
@@ -1629,7 +1623,7 @@ extraDefsGo globalsTbl sourceNames srcSpans (d :: rest) acc =
   else
     Check.bind
       (defTypeOfTbl globalsTbl (firstOf d))
-      (\ty => extraDefsGo globalsTbl sourceNames srcSpans rest (DtDef (firstOf d) ty (secondOf d) (spanOfName (firstOf d) srcSpans) :: acc))
+      (\ty => extraDefsGo globalsTbl sourceNames srcSpans rest (DtDef@{ name = firstOf d, ty, body = secondOf d, span = spanOfName (firstOf d) srcSpans } :: acc))
 
 spanOfName : String -> List (String, Span) -> Maybe Span
 spanOfName name [] = Nothing
@@ -1670,7 +1664,7 @@ bindDictBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
     in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
         \p =>
           case p of
-            (inner, ec1) => OkC (TLam name rig (lamSlotEmpty LamDefParam) spanEmpty inner, ec1)
+            (inner, ec1) => OkC (TLam@{ name, rig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = inner }, ec1)
       )
 
 -- 隐式索引 binder（`{n : Nat}`）：绑成擦除的 lambda（Rig0），体在扩展上下文里继续。
@@ -1687,7 +1681,7 @@ bindIndexBinderFuel fuel globals ctx ec rig name dom clo pats body sp =
     in Check.bind (checkBindersFuel (fuel - 1) globals ctx2 ec pats body expected2 sp) (
         \p =>
           case p of
-            (inner, ec1) => OkC (TLam name rig (lamSlotEmpty LamDefParam) spanEmpty inner, ec1)
+            (inner, ec1) => OkC (TLam@{ name, rig, slot = lamSlotEmpty LamDefParam, span = spanEmpty, body = inner }, ec1)
       )
 
 -- 模式用完后仍剩 Pi：隐式 Pi 继续绑定（字典 / index binder 由精化器插入）；显式 Pi 交给
@@ -1700,7 +1694,7 @@ checkBodyAtEndFuel fuel globals ctx ec body expected sp =
     icFuel "binder check"
   else
     case forceVal ec expected of
-      VPi name implicit rig row dom clo =>
+      VPi@{ name, implicit, rig, row, dom, clo } =>
         if not implicit && isUnitTypeValue ec dom then
           finishCheckBody globals ctx ec body expected sp
         else
@@ -1731,7 +1725,7 @@ checkBindersFuel fuel globals ctx ec [] body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi name implicit rig row dom clo =>
+      VPi@{ name, implicit, rig, row, dom, clo } =>
         let
           ecDir = if implicit && piZeroArgArrowDirect ec dom clo then ecSetDirect ec True else ecPushPiRow ec row
         in if implicit then
@@ -1756,7 +1750,7 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
     let
       forced = forceVal ec expected
     in case forced of
-      VPi name implicit rig row dom clo =>
+      VPi@{ name, implicit, rig, row, dom, clo } =>
         let
           ecDir = if implicit && piZeroArgArrowDirect ec dom clo then ecSetDirect ec True else ecPushPiRow ec row
         in if implicit then
@@ -1772,7 +1766,7 @@ checkBindersFuel fuel globals ctx ec (pat :: rest) body expected sp =
                PWild psp => bindOnePatternFuel (fuel - 1) globals ctx ecDir rig "_" rest body dom clo (nodeRefSpan psp) sp
                PAs _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PCon _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
-               PCtorFields _ _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
+               PCtorFields@{ .. } => tcErr0 (patSpan pat) DefParamsMustBeVars
                PInt _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PStr _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
                PRecord _ _ _ => tcErr0 (patSpan pat) DefParamsMustBeVars
@@ -1798,7 +1792,7 @@ bindOnePatternFuel fuel globals ctx ec rig pname pats body dom clo binderSp sp =
                   (inner, ec1) =>
                     let
                       inner2 = if opaqueRuntimeBinder ec1 ctx erasure dom then wrapOpaqueUses [0] inner else inner
-                    in OkC (TLam pname erasure (lamSlotEmpty LamDefParam) binderSp inner2, ec1)
+                    in OkC (TLam@{ name = pname, rig = erasure, slot = lamSlotEmpty LamDefParam, span = binderSp, body = inner2 }, ec1)
             )
       )
 
@@ -1822,7 +1816,7 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
     -- `f = body` / `f () = body` / `f _ = body` 都按体检查（非空行转 direct style），
     -- 生成显式 Unit 参数的 λ。`f = g`（体本身是同型函数值）回退到普通值检查。
   in case forceVal ec expected of
-    VPi _ implicit _ row dom clo =>
+    VPi@{ implicit, row, dom, clo, .. } =>
       if not implicit && isUnitTypeValue ec dom && isUnitArgPatterns ln pats then
         let
           cod = applyClosure ln clo (VCon (unitCtorName ln) [])
@@ -1840,7 +1834,7 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
                             \r =>
                               case r of
                                 (inner, ec1) =>
-                                  OkC (TLam "_" RigOmega (lamSlotEmpty LamDefParam) sp (shift 0 1 inner), ecSetDirect ec1 keepDirect)
+                                  OkC (TLam@{ name = "_", rig = RigOmega, slot = lamSlotEmpty LamDefParam, span = sp, body = shift 0 1 inner }, ecSetDirect ec1 keepDirect)
                           )
                     in case pureBody of
                          OkC r => OkC (restore r)
@@ -1853,7 +1847,7 @@ elabFunDefIn globals ctx0 ec [(pats, body)] expected sp =
                      \r =>
                        case r of
                          (inner, ec1) =>
-                           OkC (TLam "_" RigOmega (lamSlotEmpty LamValue) sp (shift 0 1 inner), ecSetDirectRows (ecSetDirect ec1 keepDirect) keepRows)
+                           OkC (TLam@{ name = "_", rig = RigOmega, slot = lamSlotEmpty LamValue, span = sp, body = shift 0 1 inner }, ecSetDirectRows (ecSetDirect ec1 keepDirect) keepRows)
                    )
              in case actionBody of
                   OkC r => OkC (restore r)
