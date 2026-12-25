@@ -228,8 +228,9 @@ export fallbackContractSpec : LangItem -> Maybe ContractSpec
 fallbackContractSpec LiActionLabelName = Just (ContractSpec "" "" "Prelude.Vuna__row__label" CkFixed)
 fallbackContractSpec _ = Nothing
 
--- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应。
-export record LangNames(..) where
+-- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应；表示不导出，
+-- 外部只经 `langItemValue` / `neutralLangNames` / 加载期构造使用。
+export record LangNames where
   lnArrayTypeName : String
   lnUnitTypeName : String
   lnUnitCtorName : String
@@ -323,6 +324,106 @@ export record LangNames(..) where
   lnEffectTtyAlias : String
   lnIoResultFamily : String
   lnIoReadFamily : String
+
+-- | 从 `LangItem -> String` 解析函数构造候选名字表（按闭集合逐项求值，避免调用方直接依赖字段）。
+export langNamesFrom : (LangItem -> String) -> LangNames
+langNamesFrom resolve =
+  LangNames
+    {
+      lnArrayTypeName = resolve LiArrayTypeName,
+      lnUnitTypeName = resolve LiUnitTypeName,
+      lnUnitCtorName = resolve LiUnitCtorName,
+      lnVecTypeName = resolve LiVecTypeName,
+      lnVecGetName = resolve LiVecGetName,
+      lnVecFlatMarkerName = resolve LiVecFlatMarkerName,
+      lnActionPerformEffectName = resolve LiActionPerformEffectName,
+      lnActionHandleEffectName = resolve LiActionHandleEffectName,
+      lnActionSigFnName = resolve LiActionSigFnName,
+      lnActionMainRunName = resolve LiActionMainRunName,
+      lnAssertIntrinsicName = resolve LiAssertIntrinsicName,
+      lnTodoIntrinsicName = resolve LiTodoIntrinsicName,
+      lnActionRowFamilyName = resolve LiActionRowFamilyName,
+      lnActionRowNilCtor = resolve LiActionRowNilCtor,
+      lnActionRowConsCtor = resolve LiActionRowConsCtor,
+      lnActionLabelName = resolve LiActionLabelName,
+      lnFieldTypeName = resolve LiFieldTypeName,
+      lnStructTypeName = resolve LiStructTypeName,
+      lnSigmaTypeName = resolve LiSigmaTypeName,
+      lnSigmaCtorName = resolve LiSigmaCtorName,
+      lnSigmaFstName = resolve LiSigmaFstName,
+      lnSigmaSndName = resolve LiSigmaSndName,
+      lnStName = resolve LiStName,
+      lnIntTypeName = resolve LiIntTypeName,
+      lnStrTypeName = resolve LiStrTypeName,
+      lnFloatTypeName = resolve LiFloatTypeName,
+      lnBoolTypeName = resolve LiBoolTypeName,
+      lnBoolTrueCtor = resolve LiBoolTrueCtor,
+      lnBoolFalseCtor = resolve LiBoolFalseCtor,
+      lnNatTypeName = resolve LiNatTypeName,
+      lnNatZeroCtor = resolve LiNatZeroCtor,
+      lnNatSuccCtor = resolve LiNatSuccCtor,
+      lnFinTypeName = resolve LiFinTypeName,
+      lnFinZeroCtor = resolve LiFinZeroCtor,
+      lnFinSuccCtor = resolve LiFinSuccCtor,
+      lnFinToNatName = resolve LiFinToNatName,
+      lnFinOfNatSuccName = resolve LiFinOfNatSuccName,
+      lnListFamilyName = resolve LiListFamilyName,
+      lnListNilCtor = resolve LiListNilCtor,
+      lnListConsCtor = resolve LiListConsCtor,
+      lnInterpTypeName = resolve LiInterpTypeName,
+      lnInterpMethodName = resolve LiInterpMethodName,
+      lnFromStringTypeName = resolve LiFromStringTypeName,
+      lnFromStringMethodName = resolve LiFromStringMethodName,
+      lnFromIntTypeName = resolve LiFromIntTypeName,
+      lnFromIntMethodName = resolve LiFromIntMethodName,
+      lnFromFloatTypeName = resolve LiFromFloatTypeName,
+      lnFromFloatMethodName = resolve LiFromFloatMethodName,
+      lnCollectionTypeName = resolve LiCollectionTypeName,
+      lnCollectionEmptyName = resolve LiCollectionEmptyName,
+      lnCollectionConsName = resolve LiCollectionConsName,
+      lnOrderingTypeName = resolve LiOrderingTypeName,
+      lnEqClassName = resolve LiEqClassName,
+      lnOrdClassName = resolve LiOrdClassName,
+      lnNumClassName = resolve LiNumClassName,
+      lnShowClassName = resolve LiShowClassName,
+      lnNumPlusName = resolve LiNumPlusName,
+      lnNumMinusName = resolve LiNumMinusName,
+      lnDispatchIdIntrinsicName = resolve LiDispatchIdIntrinsicName,
+      lnFloatRenderName = resolve LiFloatRenderName,
+      lnFloatSqrtName = resolve LiFloatSqrtName,
+      lnFloatAbsName = resolve LiFloatAbsName,
+      lnFloatIntToFloatName = resolve LiFloatIntToFloatName,
+      lnHashableClassName = resolve LiHashableClassName,
+      lnEnumerateClassName = resolve LiEnumerateClassName,
+      lnMaybeJustCtor = resolve LiMaybeJustCtor,
+      lnMaybeNothingCtor = resolve LiMaybeNothingCtor,
+      lnMonadBindName = resolve LiMonadBindName,
+      lnEffectIoTag = resolve LiEffectIoTag,
+      lnEffectIoAlias = resolve LiEffectIoAlias,
+      lnEffectConsoleTag = resolve LiEffectConsoleTag,
+      lnEffectConsoleDefault = resolve LiEffectConsoleDefault,
+      lnEffectConsoleAlias = resolve LiEffectConsoleAlias,
+      lnEffectFsTag = resolve LiEffectFsTag,
+      lnEffectFsDefault = resolve LiEffectFsDefault,
+      lnEffectFsAlias = resolve LiEffectFsAlias,
+      lnEffectClockTag = resolve LiEffectClockTag,
+      lnEffectClockDefault = resolve LiEffectClockDefault,
+      lnEffectClockAlias = resolve LiEffectClockAlias,
+      lnEffectEnvTag = resolve LiEffectEnvTag,
+      lnEffectEnvDefault = resolve LiEffectEnvDefault,
+      lnEffectEnvAlias = resolve LiEffectEnvAlias,
+      lnEffectProcessTag = resolve LiEffectProcessTag,
+      lnEffectProcessDefault = resolve LiEffectProcessDefault,
+      lnEffectProcessAlias = resolve LiEffectProcessAlias,
+      lnEffectStdinTag = resolve LiEffectStdinTag,
+      lnEffectStdinDefault = resolve LiEffectStdinDefault,
+      lnEffectStdinAlias = resolve LiEffectStdinAlias,
+      lnEffectTtyTag = resolve LiEffectTtyTag,
+      lnEffectTtyDefault = resolve LiEffectTtyDefault,
+      lnEffectTtyAlias = resolve LiEffectTtyAlias,
+      lnIoResultFamily = resolve LiIoResultFamily,
+      lnIoReadFamily = resolve LiIoReadFamily
+    }
 
 -- | LangItem → 已解析的 canonical 名字（穷尽匹配）。
 export langItemValue : LangNames -> LangItem -> String
