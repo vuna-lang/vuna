@@ -8,6 +8,7 @@
 --
 -- 边界：本模块只 import `Ir.Model` 与 `Ir.Tail`；不 import Core/Elab/Intrinsics 与任何后端。
 
+import Base.Data.List
 import Base
 import Compiler.Ir.Model
 import Compiler.Ir.Sym

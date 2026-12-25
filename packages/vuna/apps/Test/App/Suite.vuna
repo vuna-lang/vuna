@@ -12,6 +12,7 @@
 -- family 级声明：解析进 `Family`，discovery 时带到每个 `Case` 上。
 
 import Base
+import Compiler.Common.EffectCompat
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.Walk
@@ -919,7 +920,7 @@ discoverDirFamily suite family entry =
       [brokenFamilyCase family "family dir not found: ${dir}"]
     else
       let
-        names = readDir dir
+        names = effectEntriesToList (readDir dir)
       in concatMapEff (oneDir family dir entry) names
 
 -- | 内部：为一个子目录建 case——目录与入口文件都存在才算夹具，其余跳过。
@@ -1017,7 +1018,7 @@ discoverFileFamily suite family =
       [brokenFamilyCase family "family dir not found: ${dir}"]
     else
       let
-        names = readDir dir
+        names = effectEntriesToList (readDir dir)
       in concatMapEff (oneFile family dir) names
 
 -- | 内部：文件名是否命中 family 的 `exclude`。

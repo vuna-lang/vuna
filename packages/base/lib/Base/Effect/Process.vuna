@@ -1,5 +1,6 @@
 -- | 进程效应：行标签是 `process`，操作显式声明、可被用户 handler 拦截。
 import Prelude.Io
+import Base.Data.List
 
 -- | 交互式子进程的读结果。
 export data ChildReadResult(..) : Type where
@@ -7,15 +8,14 @@ export data ChildReadResult(..) : Type where
   ChildEof : ChildReadResult
   ChildTimeout : ChildReadResult
 
--- BOOTSTRAP-TODO(v0.1.1-alpha.7): argv 仍使用 List String 以兼容旧锚点默认 handler，见 TODO.md。
 export effect process
-  ctl selfArgs : () -> List String
+  ctl selfArgs : () -> Array String
   ctl selfExit : Int -> Int
-  ctl childRunIn : String -> List String -> Int
-  ctl childSpawn : List String -> Int
+  ctl childRunIn : String -> Array String -> Int
+  ctl childSpawn : Array String -> Int
   ctl childWait : Int -> Int
-  ctl childSpawnPiped : List String -> Int
-  ctl childSpawnPty : Int -> Int -> List String -> Int
+  ctl childSpawnPiped : Array String -> Int
+  ctl childSpawnPty : Int -> Int -> Array String -> Int
   ctl childWrite : Int -> String -> Int
   ctl childRead : Int -> Nat -> Int -> ChildReadResult
   ctl childClose : Int -> Int

@@ -43,7 +43,7 @@
   `Queue`（FIFO）、`Set`、`Map`；构造子与存储布局不公开，操作顺序、复杂度与可变性契约写在各
   模块文档；需要遍历/转换时优先用折叠接口而不是解构表示。`Array` / `MutDynArray` /
   `HashMap` 等属过渡存储层，新代码优先使用语义容器；`List` 保留为显式内部结构存储模块
-  （`Base.Data.List`），不再经 `Base` / `Base.Data` 门面作为通用容器导出。`[]` / `[x, y]`
+  （`Base.Data.List`），不再经 `Prelude` / `Base` / `Base.Data` 门面作为通用容器导出。`[]` / `[x, y]`
   是容器字面量，必须由目标类型定向解析为结构族或 `Collection` 实例，不做隐式默认；`::` 仍是
   结构构造/模式语法，不泛化为所有容器的前置协议；`Map` 不提供字面量。`String.split` /
   `lines` 通过 `Collection` 按目标类型构造容器，`join` / `unlines` 接收任意 `Foldable` 容器。

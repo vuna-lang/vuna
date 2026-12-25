@@ -10,6 +10,7 @@
 -- 入口行告警（`rowCapabilityWarnings`）也只在这里有一份：native 后端从 entry 的
 -- 行标签取出标签列表后共用它。
 
+import Base.Data.List
 import Base
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic

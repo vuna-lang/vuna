@@ -8,6 +8,7 @@
 -- 一个进程执行，按 case 写文件不需要跨进程合并。
 
 import Base
+import Compiler.Common.EffectCompat
 import Base.Data.Sha1
 import Base.Data.List
 import Compiler.Common.Check
@@ -110,7 +111,7 @@ loadTrace root =
           []
         else
           let
-            names = readDir dir
+            names = effectEntriesToList (readDir dir)
             entries = mapEff (readEntry dir) names
           in (mapMaybe id entries)
 

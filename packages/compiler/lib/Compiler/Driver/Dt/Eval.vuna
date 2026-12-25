@@ -3,6 +3,7 @@
 -- 只依赖 `Dt.Load` / `Dt.Check` / `Dt.Repl` / `Dt.Interp` 与已抽出的纯层子模块，
 -- 不 import 任何 `Dt` 模块（`Compiler.Driver.Dt` 已不再存在）。
 
+import Base.Data.List
 import Base
 import Compiler.Common.Check
 import Compiler.Frontend.Parser.State

@@ -1,0 +1,15 @@
+-- | 标准效应接口在 List / Array 签名过渡期的调用侧适配。
+import Base
+import Base.Data.List as List
+import Base.Container.Array as Array
+
+-- | 把可折叠字符串容器收集为结构 List（兼容 `readDir` / `selfArgs` 的 List/Array 返回）。
+export effectEntriesToList : Foldable f => f String -> List String
+effectEntriesToList xs = fold (\x, acc => x :: acc) [] xs
+
+-- | 把结构 List 转成目标集合容器（兼容 `childRunIn` / `childSpawn*` 的 List/Array 参数）。
+export argvFromList : Collection c String => List String -> c String
+argvFromList xs =
+  case xs of
+    [] => collectionEmpty
+    x :: rest => collectionCons x (argvFromList rest)

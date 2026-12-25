@@ -4,7 +4,9 @@
 -- 文件检查整个包，不按导出面裁剪。只服务工具链/调试的模块不要从这里 import（也不导出）。
 -- 门禁：`checks.vuna-single-pass`（冷 check 不许出现 `iface-skip`、`collectSigs-done` 必须为 1）。
 
+import Base.Data.List
 import Base
+import Compiler.Common.EffectCompat
 import Apps.Compiler.Cli
 import Apps.Test.Cli as TestCli
 import Base.Effect.Process as EffProcess
@@ -17,7 +19,7 @@ main = mainBody
 mainBody : () ->{fs, console, clock, env, EffProcess.process, EffTty.tty} Int
 mainBody = \_ =>
   let
-    args = selfArgs ()
+    args = effectEntriesToList (selfArgs ())
     code = runCli args
   in selfExit code
 

@@ -3,6 +3,7 @@
 -- 模块 `.s` 是渲染后的最终文本；闭包与引用不参与模块文件（闭包统一进 `runtime.s`），
 -- 但缓存命中时必须一起恢复，才能保持 `runtime.s` 的字节与可达性分析不变。
 
+import Base.Data.List
 import Base
 import Compiler.Common.Encoding
 import Compiler.Target.Native.Model

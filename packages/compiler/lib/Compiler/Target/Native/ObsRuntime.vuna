@@ -15,6 +15,7 @@
 --   * span 栈放在 `.bss`：`rt_obs_spans` 按嵌套深度下标复用（begin/end 严格配对时
 --     任意数量的顺序 span 都不会覆盖外层）；事件行在 `rt_obs_line` 里拼好后一次 `write`。
 
+import Base.Data.List
 import Base
 import Compiler.Target.Native.Abi
 import Compiler.Target.Native.Model

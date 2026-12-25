@@ -11,6 +11,7 @@
 -- （`skipGenerated` 等）保持纯函数。
 
 import Base
+import Compiler.Common.EffectCompat
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.SkipDir
@@ -163,7 +164,7 @@ diagPairsOf fuel dir =
         []
       else
         let
-          names = readDir dir
+          names = effectEntriesToList (readDir dir)
         in diagPairsOfNames (fuel - 1) dir names
 
 -- | 内部：按 `readDir` 顺序展开条目。
@@ -261,7 +262,7 @@ findDiagExample fuel dir code =
         Nothing
       else
         let
-          names = readDir dir
+          names = effectEntriesToList (readDir dir)
           entries = mapEff (oneEntry (fuel - 1) dir code) names
         in firstJustExamples entries
 

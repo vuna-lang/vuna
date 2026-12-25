@@ -8,6 +8,7 @@
 -- 内建 `isDirectory` 对不存在的路径会抛异常，因此进入目录前先判存在。
 
 import Base
+import Compiler.Common.EffectCompat
 import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.GitIgnore
@@ -39,7 +40,7 @@ collectGo skipDir keep fuel ctx dir rel =
   else
     let
       ctx2 = loadIgnoreFile dir (ignorePathOf ctx rel) ctx
-      names = readDir dir
+      names = effectEntriesToList (readDir dir)
     in concatMapEff (walkName skipDir keep (fuel - 1) ctx2 dir rel) names
 
 -- | 内部：处理一个目录条目。

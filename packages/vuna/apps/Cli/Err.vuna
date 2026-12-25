@@ -2,6 +2,7 @@
 --
 -- 文案前缀与退出码语义只有一处；命令表由调用方传入，因此本模块不绑定某张具体的表。
 
+import Base.Data.List
 import Base
 import Apps.Cli.Command
 import Apps.Cli.Suggest

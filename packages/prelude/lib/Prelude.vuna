@@ -29,8 +29,6 @@ export module Prelude.Internal.Fixity
 export module Prelude.Internal.Prim
 export module Prelude.Internal.Bool
 export module Prelude.Internal.Nat
--- BOOTSTRAP-TODO(v0.1.1-alpha.7): List 仍经门面重导出以兼容旧锚点契约，见 TODO.md。
-export module Prelude.Internal.List
 export module Prelude.Internal.Data
 export module Prelude.Internal.Vec
 export module Prelude.Internal.Row
@@ -65,13 +63,12 @@ export effect env
   ctl execPath : () -> String
   ctl realPath : String -> String
 
--- BOOTSTRAP-TODO(v0.1.1-alpha.7): readDir 仍返回 List 以兼容旧锚点默认 handler，见 TODO.md。
 export effect fs
   ctl readFile : String -> String
   ctl readFileRange : String -> Int -> Int -> String
   ctl writeFile : String -> String -> Nat
   ctl writeFileAtomic : String -> String -> Int
-  ctl readDir : String -> List String
+  ctl readDir : String -> Array String
   ctl isDirectory : String -> Bool
   ctl makeDir : String -> Int
   ctl removeFile : String -> Int
