@@ -1,83 +1,98 @@
--- | 编译器已知的 source-level 身份（类型 / 构造子 / class / 方法 / 效应入口）。
+-- | 编译器识别的库级 source-level 契约身份，按用途分为五个闭集合。
 --
 -- 公开契约项不按 canonical 模块路径硬编码：compiler 只在公开模块的导出表里按公开名
 -- 找到定义，再用它的 canonical target。模块拆分/重导出不改变这里的解析结果。
--- 编译器注入的内部运行时符号不是库级契约，不在这里登记。
+-- 编译器注入的内部运行时符号不是库级契约，见 `Common.Intrinsics` 的固定常量。
 
 import Base
-import Base.Container.HashMap
 
--- | 编译器识别的库级契约项。
-export data LangItem(..) : Type where
-  LiArrayTypeName : LangItem
-  LiUnitTypeName : LangItem
-  LiUnitCtorName : LangItem
-  LiVecTypeName : LangItem
-  LiVecGetName : LangItem
-  LiVecFlatMarkerName : LangItem
-  LiActionRowFamilyName : LangItem
-  LiActionRowNilCtor : LangItem
-  LiActionRowConsCtor : LangItem
-  LiActionLabelName : LangItem
-  LiFieldTypeName : LangItem
-  LiStructTypeName : LangItem
-  LiSigmaTypeName : LangItem
-  LiSigmaCtorName : LangItem
-  LiSigmaFstName : LangItem
-  LiSigmaSndName : LangItem
-  LiStName : LangItem
-  LiIntTypeName : LangItem
-  LiStrTypeName : LangItem
-  LiFloatTypeName : LangItem
-  LiBoolTypeName : LangItem
-  LiBoolTrueCtor : LangItem
-  LiBoolFalseCtor : LangItem
-  LiNatTypeName : LangItem
-  LiNatZeroCtor : LangItem
-  LiNatSuccCtor : LangItem
-  LiFinTypeName : LangItem
-  LiFinZeroCtor : LangItem
-  LiFinSuccCtor : LangItem
-  LiFinToNatName : LangItem
-  LiFinOfNatSuccName : LangItem
-  LiListFamilyName : LangItem
-  LiListNilCtor : LangItem
-  LiListConsCtor : LangItem
-  LiInterpTypeName : LangItem
-  LiInterpMethodName : LangItem
-  LiFromStringTypeName : LangItem
-  LiFromStringMethodName : LangItem
-  LiFromIntTypeName : LangItem
-  LiFromIntMethodName : LangItem
-  LiFromFloatTypeName : LangItem
-  LiFromFloatMethodName : LangItem
-  LiCollectionTypeName : LangItem
-  LiCollectionEmptyName : LangItem
-  LiCollectionConsName : LangItem
-  LiOrderingTypeName : LangItem
-  LiEqClassName : LangItem
-  LiOrdClassName : LangItem
-  LiNumClassName : LangItem
-  LiShowClassName : LangItem
-  LiNumPlusName : LangItem
-  LiNumMinusName : LangItem
-  LiFloatRenderName : LangItem
-  LiFloatSqrtName : LangItem
-  LiFloatAbsName : LangItem
-  LiFloatIntToFloatName : LangItem
-  LiHashableClassName : LangItem
-  LiEnumerateClassName : LangItem
-  LiMaybeJustCtor : LangItem
-  LiMaybeNothingCtor : LangItem
-  LiEffectConsoleTag : LangItem
-  LiEffectFsTag : LangItem
-  LiEffectClockTag : LangItem
-  LiEffectEnvTag : LangItem
-  LiEffectProcessTag : LangItem
-  LiEffectStdinTag : LangItem
-  LiEffectTtyTag : LangItem
-  LiIoResultFamily : LangItem
-  LiIoReadFamily : LangItem
+-- | 内建语义类型、构造子与库级语义类型身份：类型检查、求值与 canonical 族识别共用。
+export data CoreItem(..) : Type where
+  LiArrayTypeName : CoreItem
+  LiUnitTypeName : CoreItem
+  LiUnitCtorName : CoreItem
+  LiVecTypeName : CoreItem
+  LiIntTypeName : CoreItem
+  LiStrTypeName : CoreItem
+  LiFloatTypeName : CoreItem
+  LiBoolTypeName : CoreItem
+  LiBoolTrueCtor : CoreItem
+  LiBoolFalseCtor : CoreItem
+  LiNatTypeName : CoreItem
+  LiNatZeroCtor : CoreItem
+  LiNatSuccCtor : CoreItem
+  LiFinTypeName : CoreItem
+  LiFinZeroCtor : CoreItem
+  LiFinSuccCtor : CoreItem
+  LiListFamilyName : CoreItem
+  LiListNilCtor : CoreItem
+  LiListConsCtor : CoreItem
+  LiOrderingTypeName : CoreItem
+  LiMaybeJustCtor : CoreItem
+  LiMaybeNothingCtor : CoreItem
+  LiSigmaTypeName : CoreItem
+  LiSigmaCtorName : CoreItem
+  LiSigmaFstName : CoreItem
+  LiSigmaSndName : CoreItem
+deriving (Enumerate)
+
+-- | 库级 class 与方法协议：派生实例、字面量转换、容器字面量与插值协议共用。
+export data ClassItem(..) : Type where
+  LiInterpTypeName : ClassItem
+  LiInterpMethodName : ClassItem
+  LiFromStringTypeName : ClassItem
+  LiFromStringMethodName : ClassItem
+  LiFromIntTypeName : ClassItem
+  LiFromIntMethodName : ClassItem
+  LiFromFloatTypeName : ClassItem
+  LiFromFloatMethodName : ClassItem
+  LiCollectionTypeName : ClassItem
+  LiCollectionEmptyName : ClassItem
+  LiCollectionConsName : ClassItem
+  LiEqClassName : ClassItem
+  LiOrdClassName : ClassItem
+  LiNumClassName : ClassItem
+  LiShowClassName : ClassItem
+  LiNumPlusName : ClassItem
+  LiNumMinusName : ClassItem
+  LiHashableClassName : ClassItem
+  LiEnumerateClassName : ClassItem
+deriving (Enumerate)
+
+-- | 编译器合成或识别的行 / 结构 / 状态协议名：用户不直接构造，但解析仍走公开导出表。
+export data ProtocolItem(..) : Type where
+  LiActionRowFamilyName : ProtocolItem
+  LiActionRowNilCtor : ProtocolItem
+  LiActionRowConsCtor : ProtocolItem
+  LiActionLabelName : ProtocolItem
+  LiFieldTypeName : ProtocolItem
+  LiStructTypeName : ProtocolItem
+  LiStName : ProtocolItem
+deriving (Enumerate)
+
+-- | lowering / codegen 特判的库函数与表示标记：名字身份与普通语义类型分开登记。
+export data BackendItem(..) : Type where
+  LiVecGetName : BackendItem
+  LiVecFlatMarkerName : BackendItem
+  LiFinToNatName : BackendItem
+  LiFinOfNatSuccName : BackendItem
+  LiFloatRenderName : BackendItem
+  LiFloatSqrtName : BackendItem
+  LiFloatAbsName : BackendItem
+  LiFloatIntToFloatName : BackendItem
+deriving (Enumerate)
+
+-- | 效应标签与 io 结果族：行标签身份、能力判定与标准效应实现共用。
+export data EffectItem(..) : Type where
+  LiEffectConsoleTag : EffectItem
+  LiEffectFsTag : EffectItem
+  LiEffectClockTag : EffectItem
+  LiEffectEnvTag : EffectItem
+  LiEffectProcessTag : EffectItem
+  LiEffectStdinTag : EffectItem
+  LiEffectTtyTag : EffectItem
+  LiIoResultFamily : EffectItem
+  LiIoReadFamily : EffectItem
 deriving (Enumerate)
 
 -- | 契约项在公开导出表里的查询方式。
@@ -97,378 +112,430 @@ export record ContractSpec(..) where
   csName : String
   csKind : ContractKind
 
--- | 契约描述（唯一清单，按 LangItem 穷尽匹配）。
-export contractSpec : LangItem -> ContractSpec
-contractSpec LiArrayTypeName = ContractSpec "Prelude" "" "Array" CkType
-contractSpec LiUnitTypeName = ContractSpec "Prelude" "" "Unit" CkType
-contractSpec LiUnitCtorName = ContractSpec "Prelude" "Unit" "MkUnit" CkCtor
-contractSpec LiVecTypeName = ContractSpec "Prelude" "" "Vec" CkType
-contractSpec LiVecGetName = ContractSpec "Base.Data.Vec" "" "get" CkVal
-contractSpec LiVecFlatMarkerName = ContractSpec "Prelude" "" "_VecFlatMarker" CkType
-contractSpec LiActionRowFamilyName = ContractSpec "Prelude" "" "Row" CkType
-contractSpec LiActionRowNilCtor = ContractSpec "Prelude" "Row" "Nil" CkCtor
-contractSpec LiActionRowConsCtor = ContractSpec "Prelude" "Row" "::" CkCtor
--- 行代数由编译器内部名字承载，不再依赖 Prelude 源码公理；旧源码仍可自行声明同名公理。
-contractSpec LiActionLabelName = ContractSpec "Prelude" "" "EffLabel" CkType
-contractSpec LiFieldTypeName = ContractSpec "Prelude" "" "Field" CkType
-contractSpec LiStructTypeName = ContractSpec "Prelude" "" "Struct" CkType
-contractSpec LiSigmaTypeName = ContractSpec "Prelude" "" "Sigma" CkType
-contractSpec LiSigmaCtorName = ContractSpec "Prelude" "Sigma" "MkSigma" CkCtor
-contractSpec LiSigmaFstName = ContractSpec "Prelude" "" "fst" CkVal
-contractSpec LiSigmaSndName = ContractSpec "Prelude" "" "snd" CkVal
-contractSpec LiStName = ContractSpec "Base.Effect.St" "" "st" CkType
-contractSpec LiIntTypeName = ContractSpec "Prelude" "" "Int" CkType
-contractSpec LiStrTypeName = ContractSpec "Prelude" "" "String" CkType
-contractSpec LiFloatTypeName = ContractSpec "Prelude" "" "Float" CkType
-contractSpec LiBoolTypeName = ContractSpec "Prelude" "" "Bool" CkType
-contractSpec LiBoolTrueCtor = ContractSpec "Prelude" "Bool" "True" CkCtor
-contractSpec LiBoolFalseCtor = ContractSpec "Prelude" "Bool" "False" CkCtor
-contractSpec LiNatTypeName = ContractSpec "Prelude" "" "Nat" CkType
-contractSpec LiNatZeroCtor = ContractSpec "Prelude" "Nat" "Zero" CkCtor
-contractSpec LiNatSuccCtor = ContractSpec "Prelude" "Nat" "Succ" CkCtor
-contractSpec LiFinTypeName = ContractSpec "Prelude" "" "Fin" CkType
-contractSpec LiFinZeroCtor = ContractSpec "Prelude" "Fin" "FZero" CkCtor
-contractSpec LiFinSuccCtor = ContractSpec "Prelude" "Fin" "FSucc" CkCtor
-contractSpec LiFinToNatName = ContractSpec "Prelude" "" "finToNat" CkVal
-contractSpec LiFinOfNatSuccName = ContractSpec "Base.Data.Vec" "" "finOfNatSucc" CkVal
-contractSpec LiListFamilyName = ContractSpec "Prelude" "" "List" CkType
-contractSpec LiListNilCtor = ContractSpec "Prelude" "List" "Nil" CkCtor
-contractSpec LiListConsCtor = ContractSpec "Prelude" "List" "::" CkCtor
-contractSpec LiInterpTypeName = ContractSpec "Prelude" "" "Interp" CkType
-contractSpec LiInterpMethodName = ContractSpec "Prelude" "Interp" "interp" CkCtor
-contractSpec LiFromStringTypeName = ContractSpec "Prelude" "" "FromString" CkType
-contractSpec LiFromStringMethodName = ContractSpec "Prelude" "FromString" "fromString" CkCtor
-contractSpec LiFromIntTypeName = ContractSpec "Prelude" "" "FromInt" CkType
-contractSpec LiFromIntMethodName = ContractSpec "Prelude" "FromInt" "fromInt" CkCtor
-contractSpec LiFromFloatTypeName = ContractSpec "Prelude" "" "FromFloat" CkType
-contractSpec LiFromFloatMethodName = ContractSpec "Prelude" "FromFloat" "fromFloat" CkCtor
-contractSpec LiCollectionTypeName = ContractSpec "Prelude" "" "Collection" CkType
-contractSpec LiCollectionEmptyName = ContractSpec "Prelude" "Collection" "collectionEmpty" CkCtor
-contractSpec LiCollectionConsName = ContractSpec "Prelude" "Collection" "collectionCons" CkCtor
-contractSpec LiOrderingTypeName = ContractSpec "Prelude" "" "Ordering" CkType
-contractSpec LiEqClassName = ContractSpec "Prelude" "" "Eq" CkType
-contractSpec LiOrdClassName = ContractSpec "Prelude" "" "Ord" CkType
-contractSpec LiNumClassName = ContractSpec "Prelude" "" "Num" CkType
-contractSpec LiShowClassName = ContractSpec "Prelude" "" "Show" CkType
-contractSpec LiNumPlusName = ContractSpec "Prelude" "Num" "+" CkCtor
-contractSpec LiNumMinusName = ContractSpec "Prelude" "Num" "-" CkCtor
-contractSpec LiFloatRenderName = ContractSpec "Base.Data.Float" "" "floatRender" CkVal
-contractSpec LiFloatSqrtName = ContractSpec "Base.Data.Float" "" "sqrt" CkVal
-contractSpec LiFloatAbsName = ContractSpec "Base.Data.Float" "" "abs" CkVal
-contractSpec LiFloatIntToFloatName = ContractSpec "Base.Data.Float" "" "intToFloat" CkVal
-contractSpec LiHashableClassName = ContractSpec "Prelude" "" "Hashable" CkType
-contractSpec LiEnumerateClassName = ContractSpec "Prelude" "" "Enumerate" CkType
-contractSpec LiMaybeJustCtor = ContractSpec "Prelude" "Maybe" "Just" CkCtor
-contractSpec LiMaybeNothingCtor = ContractSpec "Prelude" "Maybe" "Nothing" CkCtor
--- 标准效应标签是普通库契约；内部默认实现与 io 身份不是库契约，见 Common.Intrinsics。
-contractSpec LiEffectConsoleTag = ContractSpec "Prelude" "" "console" CkType
-contractSpec LiEffectFsTag = ContractSpec "Prelude" "" "fs" CkType
-contractSpec LiEffectClockTag = ContractSpec "Prelude" "" "clock" CkType
-contractSpec LiEffectEnvTag = ContractSpec "Prelude" "" "env" CkType
-contractSpec LiEffectProcessTag = ContractSpec "Base.Effect.Process" "" "process" CkType
-contractSpec LiEffectStdinTag = ContractSpec "Base.Effect.Stdin" "" "stdin" CkType
-contractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "tty" CkType
-contractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "IoResult" CkType
-contractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
+-- | 契约描述（唯一清单，按 CoreItem 穷尽匹配）。
+export coreContractSpec : CoreItem -> ContractSpec
+coreContractSpec LiArrayTypeName = ContractSpec "Prelude" "" "Array" CkType
+coreContractSpec LiUnitTypeName = ContractSpec "Prelude" "" "Unit" CkType
+coreContractSpec LiUnitCtorName = ContractSpec "Prelude" "Unit" "MkUnit" CkCtor
+coreContractSpec LiVecTypeName = ContractSpec "Prelude" "" "Vec" CkType
+coreContractSpec LiIntTypeName = ContractSpec "Prelude" "" "Int" CkType
+coreContractSpec LiStrTypeName = ContractSpec "Prelude" "" "String" CkType
+coreContractSpec LiFloatTypeName = ContractSpec "Prelude" "" "Float" CkType
+coreContractSpec LiBoolTypeName = ContractSpec "Prelude" "" "Bool" CkType
+coreContractSpec LiBoolTrueCtor = ContractSpec "Prelude" "Bool" "True" CkCtor
+coreContractSpec LiBoolFalseCtor = ContractSpec "Prelude" "Bool" "False" CkCtor
+coreContractSpec LiNatTypeName = ContractSpec "Prelude" "" "Nat" CkType
+coreContractSpec LiNatZeroCtor = ContractSpec "Prelude" "Nat" "Zero" CkCtor
+coreContractSpec LiNatSuccCtor = ContractSpec "Prelude" "Nat" "Succ" CkCtor
+coreContractSpec LiFinTypeName = ContractSpec "Prelude" "" "Fin" CkType
+coreContractSpec LiFinZeroCtor = ContractSpec "Prelude" "Fin" "FZero" CkCtor
+coreContractSpec LiFinSuccCtor = ContractSpec "Prelude" "Fin" "FSucc" CkCtor
+coreContractSpec LiListFamilyName = ContractSpec "Prelude" "" "List" CkType
+coreContractSpec LiListNilCtor = ContractSpec "Prelude" "List" "Nil" CkCtor
+coreContractSpec LiListConsCtor = ContractSpec "Prelude" "List" "::" CkCtor
+coreContractSpec LiOrderingTypeName = ContractSpec "Prelude" "" "Ordering" CkType
+coreContractSpec LiMaybeJustCtor = ContractSpec "Prelude" "Maybe" "Just" CkCtor
+coreContractSpec LiMaybeNothingCtor = ContractSpec "Prelude" "Maybe" "Nothing" CkCtor
+coreContractSpec LiSigmaTypeName = ContractSpec "Prelude" "" "Sigma" CkType
+coreContractSpec LiSigmaCtorName = ContractSpec "Prelude" "Sigma" "MkSigma" CkCtor
+coreContractSpec LiSigmaFstName = ContractSpec "Prelude" "" "fst" CkVal
+coreContractSpec LiSigmaSndName = ContractSpec "Prelude" "" "snd" CkVal
+
+-- | 契约描述（唯一清单，按 ClassItem 穷尽匹配）。
+export classContractSpec : ClassItem -> ContractSpec
+classContractSpec LiInterpTypeName = ContractSpec "Prelude" "" "Interp" CkType
+classContractSpec LiInterpMethodName = ContractSpec "Prelude" "Interp" "interp" CkCtor
+classContractSpec LiFromStringTypeName = ContractSpec "Prelude" "" "FromString" CkType
+classContractSpec LiFromStringMethodName = ContractSpec "Prelude" "FromString" "fromString" CkCtor
+classContractSpec LiFromIntTypeName = ContractSpec "Prelude" "" "FromInt" CkType
+classContractSpec LiFromIntMethodName = ContractSpec "Prelude" "FromInt" "fromInt" CkCtor
+classContractSpec LiFromFloatTypeName = ContractSpec "Prelude" "" "FromFloat" CkType
+classContractSpec LiFromFloatMethodName = ContractSpec "Prelude" "FromFloat" "fromFloat" CkCtor
+classContractSpec LiCollectionTypeName = ContractSpec "Prelude" "" "Collection" CkType
+classContractSpec LiCollectionEmptyName = ContractSpec "Prelude" "Collection" "collectionEmpty" CkCtor
+classContractSpec LiCollectionConsName = ContractSpec "Prelude" "Collection" "collectionCons" CkCtor
+classContractSpec LiEqClassName = ContractSpec "Prelude" "" "Eq" CkType
+classContractSpec LiOrdClassName = ContractSpec "Prelude" "" "Ord" CkType
+classContractSpec LiNumClassName = ContractSpec "Prelude" "" "Num" CkType
+classContractSpec LiShowClassName = ContractSpec "Prelude" "" "Show" CkType
+classContractSpec LiNumPlusName = ContractSpec "Prelude" "Num" "+" CkCtor
+classContractSpec LiNumMinusName = ContractSpec "Prelude" "Num" "-" CkCtor
+classContractSpec LiHashableClassName = ContractSpec "Prelude" "" "Hashable" CkType
+classContractSpec LiEnumerateClassName = ContractSpec "Prelude" "" "Enumerate" CkType
+
+-- | 契约描述（唯一清单，按 ProtocolItem 穷尽匹配）。
+export protocolContractSpec : ProtocolItem -> ContractSpec
+protocolContractSpec LiActionRowFamilyName = ContractSpec "Prelude" "" "Row" CkType
+protocolContractSpec LiActionRowNilCtor = ContractSpec "Prelude" "Row" "Nil" CkCtor
+protocolContractSpec LiActionRowConsCtor = ContractSpec "Prelude" "Row" "::" CkCtor
+protocolContractSpec LiActionLabelName = ContractSpec "Prelude" "" "EffLabel" CkType
+protocolContractSpec LiFieldTypeName = ContractSpec "Prelude" "" "Field" CkType
+protocolContractSpec LiStructTypeName = ContractSpec "Prelude" "" "Struct" CkType
+protocolContractSpec LiStName = ContractSpec "Base.Effect.St" "" "st" CkType
+
+-- | 契约描述（唯一清单，按 BackendItem 穷尽匹配）。
+export backendContractSpec : BackendItem -> ContractSpec
+backendContractSpec LiVecGetName = ContractSpec "Base.Data.Vec" "" "get" CkVal
+backendContractSpec LiVecFlatMarkerName = ContractSpec "Prelude" "" "_VecFlatMarker" CkType
+backendContractSpec LiFinToNatName = ContractSpec "Prelude" "" "finToNat" CkVal
+backendContractSpec LiFinOfNatSuccName = ContractSpec "Base.Data.Vec" "" "finOfNatSucc" CkVal
+backendContractSpec LiFloatRenderName = ContractSpec "Base.Data.Float" "" "floatRender" CkVal
+backendContractSpec LiFloatSqrtName = ContractSpec "Base.Data.Float" "" "sqrt" CkVal
+backendContractSpec LiFloatAbsName = ContractSpec "Base.Data.Float" "" "abs" CkVal
+backendContractSpec LiFloatIntToFloatName = ContractSpec "Base.Data.Float" "" "intToFloat" CkVal
+
+-- | 契约描述（唯一清单，按 EffectItem 穷尽匹配）。
+export effectContractSpec : EffectItem -> ContractSpec
+effectContractSpec LiEffectConsoleTag = ContractSpec "Prelude" "" "console" CkType
+effectContractSpec LiEffectFsTag = ContractSpec "Prelude" "" "fs" CkType
+effectContractSpec LiEffectClockTag = ContractSpec "Prelude" "" "clock" CkType
+effectContractSpec LiEffectEnvTag = ContractSpec "Prelude" "" "env" CkType
+effectContractSpec LiEffectProcessTag = ContractSpec "Base.Effect.Process" "" "process" CkType
+effectContractSpec LiEffectStdinTag = ContractSpec "Base.Effect.Stdin" "" "stdin" CkType
+effectContractSpec LiEffectTtyTag = ContractSpec "Base.Effect.Tty" "" "tty" CkType
+effectContractSpec LiIoResultFamily = ContractSpec "Prelude.Io" "" "IoResult" CkType
+effectContractSpec LiIoReadFamily = ContractSpec "Prelude.Io" "" "IoRead" CkType
 
 -- | 源码面移除 `EffLabel` 后，编译器内部行标签的固定身份（由 Loader 注入到 Prelude）。
-export fallbackContractName : LangItem -> Maybe String
-fallbackContractName LiActionLabelName = Just "Prelude.Vuna__row__label"
-fallbackContractName _ = Nothing
+export protocolFallbackName : ProtocolItem -> Maybe String
+protocolFallbackName LiActionLabelName = Just "Prelude.Vuna__row__label"
+protocolFallbackName _ = Nothing
 
--- | 一次编译解析出的 canonical 名字表。字段与 LangItem 一一对应；表示不导出，
--- 外部只经 `langItemValue` / `neutralLangNames` / 加载期构造使用。
+-- | 协议项连同一次性 fallback：主解析为空时才使用内部固定身份。
+export protocolContractEntry : ProtocolItem -> (ContractSpec, Maybe String)
+protocolContractEntry item = (protocolContractSpec item, protocolFallbackName item)
+
+-- | 全部库级契约项（含可能的内部 fallback），供加载期统一校验。
+export contractEntries : List (ContractSpec, Maybe String)
+contractEntries =
+  append
+    (map (\item => (coreContractSpec item, Nothing)) allValues)
+    (append
+      (map (\item => (classContractSpec item, Nothing)) allValues)
+      (append
+        (map protocolContractEntry allValues)
+        (append
+          (map (\item => (backendContractSpec item, Nothing)) allValues)
+          (map (\item => (effectContractSpec item, Nothing)) allValues))))
+
+-- | CoreNames 的字段与 CoreItem 一一对应。
+record CoreNames where
+  cnArrayTypeName : String
+  cnUnitTypeName : String
+  cnUnitCtorName : String
+  cnVecTypeName : String
+  cnIntTypeName : String
+  cnStrTypeName : String
+  cnFloatTypeName : String
+  cnBoolTypeName : String
+  cnBoolTrueCtor : String
+  cnBoolFalseCtor : String
+  cnNatTypeName : String
+  cnNatZeroCtor : String
+  cnNatSuccCtor : String
+  cnFinTypeName : String
+  cnFinZeroCtor : String
+  cnFinSuccCtor : String
+  cnListFamilyName : String
+  cnListNilCtor : String
+  cnListConsCtor : String
+  cnOrderingTypeName : String
+  cnMaybeJustCtor : String
+  cnMaybeNothingCtor : String
+  cnSigmaTypeName : String
+  cnSigmaCtorName : String
+  cnSigmaFstName : String
+  cnSigmaSndName : String
+
+-- | ClassNames 的字段与 ClassItem 一一对应。
+record ClassNames where
+  clnInterpTypeName : String
+  clnInterpMethodName : String
+  clnFromStringTypeName : String
+  clnFromStringMethodName : String
+  clnFromIntTypeName : String
+  clnFromIntMethodName : String
+  clnFromFloatTypeName : String
+  clnFromFloatMethodName : String
+  clnCollectionTypeName : String
+  clnCollectionEmptyName : String
+  clnCollectionConsName : String
+  clnEqClassName : String
+  clnOrdClassName : String
+  clnNumClassName : String
+  clnShowClassName : String
+  clnNumPlusName : String
+  clnNumMinusName : String
+  clnHashableClassName : String
+  clnEnumerateClassName : String
+
+-- | ProtocolNames 的字段与 ProtocolItem 一一对应。
+record ProtocolNames where
+  pnActionRowFamilyName : String
+  pnActionRowNilCtor : String
+  pnActionRowConsCtor : String
+  pnActionLabelName : String
+  pnFieldTypeName : String
+  pnStructTypeName : String
+  pnStName : String
+
+-- | BackendNames 的字段与 BackendItem 一一对应。
+record BackendNames where
+  bnVecGetName : String
+  bnVecFlatMarkerName : String
+  bnFinToNatName : String
+  bnFinOfNatSuccName : String
+  bnFloatRenderName : String
+  bnFloatSqrtName : String
+  bnFloatAbsName : String
+  bnFloatIntToFloatName : String
+
+-- | EffectNames 的字段与 EffectItem 一一对应。
+record EffectNames where
+  enEffectConsoleTag : String
+  enEffectFsTag : String
+  enEffectClockTag : String
+  enEffectEnvTag : String
+  enEffectProcessTag : String
+  enEffectStdinTag : String
+  enEffectTtyTag : String
+  enIoResultFamily : String
+  enIoReadFamily : String
+
+-- | 一次编译解析出的 canonical 名字表；按用途分组存放，表示不导出。
+-- 外部经各组的 `*ItemName` / `neutralLangNames` / 加载期构造使用。
 export record LangNames where
-  lnArrayTypeName : String
-  lnUnitTypeName : String
-  lnUnitCtorName : String
-  lnVecTypeName : String
-  lnVecGetName : String
-  lnVecFlatMarkerName : String
-  lnActionRowFamilyName : String
-  lnActionRowNilCtor : String
-  lnActionRowConsCtor : String
-  lnActionLabelName : String
-  lnFieldTypeName : String
-  lnStructTypeName : String
-  lnSigmaTypeName : String
-  lnSigmaCtorName : String
-  lnSigmaFstName : String
-  lnSigmaSndName : String
-  lnStName : String
-  lnIntTypeName : String
-  lnStrTypeName : String
-  lnFloatTypeName : String
-  lnBoolTypeName : String
-  lnBoolTrueCtor : String
-  lnBoolFalseCtor : String
-  lnNatTypeName : String
-  lnNatZeroCtor : String
-  lnNatSuccCtor : String
-  lnFinTypeName : String
-  lnFinZeroCtor : String
-  lnFinSuccCtor : String
-  lnFinToNatName : String
-  lnFinOfNatSuccName : String
-  lnListFamilyName : String
-  lnListNilCtor : String
-  lnListConsCtor : String
-  lnInterpTypeName : String
-  lnInterpMethodName : String
-  lnFromStringTypeName : String
-  lnFromStringMethodName : String
-  lnFromIntTypeName : String
-  lnFromIntMethodName : String
-  lnFromFloatTypeName : String
-  lnFromFloatMethodName : String
-  lnCollectionTypeName : String
-  lnCollectionEmptyName : String
-  lnCollectionConsName : String
-  lnOrderingTypeName : String
-  lnEqClassName : String
-  lnOrdClassName : String
-  lnNumClassName : String
-  lnShowClassName : String
-  lnNumPlusName : String
-  lnNumMinusName : String
-  lnFloatRenderName : String
-  lnFloatSqrtName : String
-  lnFloatAbsName : String
-  lnFloatIntToFloatName : String
-  lnHashableClassName : String
-  lnEnumerateClassName : String
-  lnMaybeJustCtor : String
-  lnMaybeNothingCtor : String
-  lnEffectConsoleTag : String
-  lnEffectFsTag : String
-  lnEffectClockTag : String
-  lnEffectEnvTag : String
-  lnEffectProcessTag : String
-  lnEffectStdinTag : String
-  lnEffectTtyTag : String
-  lnIoResultFamily : String
-  lnIoReadFamily : String
+  lnCore : CoreNames
+  lnClass : ClassNames
+  lnProtocol : ProtocolNames
+  lnBackend : BackendNames
+  lnEffect : EffectNames
 
--- | 从 `LangItem -> String` 解析函数构造候选名字表（按闭集合逐项求值，避免调用方直接依赖字段）。
-export langNamesFrom : (LangItem -> String) -> LangNames
+-- | 一次解析的五个分组查询函数。
+export record ContractResolvers(..) where
+  crCore : CoreItem -> String
+  crClass : ClassItem -> String
+  crProtocol : ProtocolItem -> String
+  crBackend : BackendItem -> String
+  crEffect : EffectItem -> String
+
+coreNamesFrom : (CoreItem -> String) -> CoreNames
+coreNamesFrom resolve =
+  CoreNames
+    {
+      cnArrayTypeName = resolve LiArrayTypeName,
+      cnUnitTypeName = resolve LiUnitTypeName,
+      cnUnitCtorName = resolve LiUnitCtorName,
+      cnVecTypeName = resolve LiVecTypeName,
+      cnIntTypeName = resolve LiIntTypeName,
+      cnStrTypeName = resolve LiStrTypeName,
+      cnFloatTypeName = resolve LiFloatTypeName,
+      cnBoolTypeName = resolve LiBoolTypeName,
+      cnBoolTrueCtor = resolve LiBoolTrueCtor,
+      cnBoolFalseCtor = resolve LiBoolFalseCtor,
+      cnNatTypeName = resolve LiNatTypeName,
+      cnNatZeroCtor = resolve LiNatZeroCtor,
+      cnNatSuccCtor = resolve LiNatSuccCtor,
+      cnFinTypeName = resolve LiFinTypeName,
+      cnFinZeroCtor = resolve LiFinZeroCtor,
+      cnFinSuccCtor = resolve LiFinSuccCtor,
+      cnListFamilyName = resolve LiListFamilyName,
+      cnListNilCtor = resolve LiListNilCtor,
+      cnListConsCtor = resolve LiListConsCtor,
+      cnOrderingTypeName = resolve LiOrderingTypeName,
+      cnMaybeJustCtor = resolve LiMaybeJustCtor,
+      cnMaybeNothingCtor = resolve LiMaybeNothingCtor,
+      cnSigmaTypeName = resolve LiSigmaTypeName,
+      cnSigmaCtorName = resolve LiSigmaCtorName,
+      cnSigmaFstName = resolve LiSigmaFstName,
+      cnSigmaSndName = resolve LiSigmaSndName
+    }
+
+classNamesFrom : (ClassItem -> String) -> ClassNames
+classNamesFrom resolve =
+  ClassNames
+    {
+      clnInterpTypeName = resolve LiInterpTypeName,
+      clnInterpMethodName = resolve LiInterpMethodName,
+      clnFromStringTypeName = resolve LiFromStringTypeName,
+      clnFromStringMethodName = resolve LiFromStringMethodName,
+      clnFromIntTypeName = resolve LiFromIntTypeName,
+      clnFromIntMethodName = resolve LiFromIntMethodName,
+      clnFromFloatTypeName = resolve LiFromFloatTypeName,
+      clnFromFloatMethodName = resolve LiFromFloatMethodName,
+      clnCollectionTypeName = resolve LiCollectionTypeName,
+      clnCollectionEmptyName = resolve LiCollectionEmptyName,
+      clnCollectionConsName = resolve LiCollectionConsName,
+      clnEqClassName = resolve LiEqClassName,
+      clnOrdClassName = resolve LiOrdClassName,
+      clnNumClassName = resolve LiNumClassName,
+      clnShowClassName = resolve LiShowClassName,
+      clnNumPlusName = resolve LiNumPlusName,
+      clnNumMinusName = resolve LiNumMinusName,
+      clnHashableClassName = resolve LiHashableClassName,
+      clnEnumerateClassName = resolve LiEnumerateClassName
+    }
+
+protocolNamesFrom : (ProtocolItem -> String) -> ProtocolNames
+protocolNamesFrom resolve =
+  ProtocolNames
+    {
+      pnActionRowFamilyName = resolve LiActionRowFamilyName,
+      pnActionRowNilCtor = resolve LiActionRowNilCtor,
+      pnActionRowConsCtor = resolve LiActionRowConsCtor,
+      pnActionLabelName = resolve LiActionLabelName,
+      pnFieldTypeName = resolve LiFieldTypeName,
+      pnStructTypeName = resolve LiStructTypeName,
+      pnStName = resolve LiStName
+    }
+
+backendNamesFrom : (BackendItem -> String) -> BackendNames
+backendNamesFrom resolve =
+  BackendNames
+    {
+      bnVecGetName = resolve LiVecGetName,
+      bnVecFlatMarkerName = resolve LiVecFlatMarkerName,
+      bnFinToNatName = resolve LiFinToNatName,
+      bnFinOfNatSuccName = resolve LiFinOfNatSuccName,
+      bnFloatRenderName = resolve LiFloatRenderName,
+      bnFloatSqrtName = resolve LiFloatSqrtName,
+      bnFloatAbsName = resolve LiFloatAbsName,
+      bnFloatIntToFloatName = resolve LiFloatIntToFloatName
+    }
+
+effectNamesFrom : (EffectItem -> String) -> EffectNames
+effectNamesFrom resolve =
+  EffectNames
+    {
+      enEffectConsoleTag = resolve LiEffectConsoleTag,
+      enEffectFsTag = resolve LiEffectFsTag,
+      enEffectClockTag = resolve LiEffectClockTag,
+      enEffectEnvTag = resolve LiEffectEnvTag,
+      enEffectProcessTag = resolve LiEffectProcessTag,
+      enEffectStdinTag = resolve LiEffectStdinTag,
+      enEffectTtyTag = resolve LiEffectTtyTag,
+      enIoResultFamily = resolve LiIoResultFamily,
+      enIoReadFamily = resolve LiIoReadFamily
+    }
+
+-- | 从分组解析函数构造候选名字表（按闭集合逐项求值，避免调用方直接依赖字段）。
+export langNamesFrom : ContractResolvers -> LangNames
 langNamesFrom resolve =
   LangNames
     {
-      lnArrayTypeName = resolve LiArrayTypeName,
-      lnUnitTypeName = resolve LiUnitTypeName,
-      lnUnitCtorName = resolve LiUnitCtorName,
-      lnVecTypeName = resolve LiVecTypeName,
-      lnVecGetName = resolve LiVecGetName,
-      lnVecFlatMarkerName = resolve LiVecFlatMarkerName,
-      lnActionRowFamilyName = resolve LiActionRowFamilyName,
-      lnActionRowNilCtor = resolve LiActionRowNilCtor,
-      lnActionRowConsCtor = resolve LiActionRowConsCtor,
-      lnActionLabelName = resolve LiActionLabelName,
-      lnFieldTypeName = resolve LiFieldTypeName,
-      lnStructTypeName = resolve LiStructTypeName,
-      lnSigmaTypeName = resolve LiSigmaTypeName,
-      lnSigmaCtorName = resolve LiSigmaCtorName,
-      lnSigmaFstName = resolve LiSigmaFstName,
-      lnSigmaSndName = resolve LiSigmaSndName,
-      lnStName = resolve LiStName,
-      lnIntTypeName = resolve LiIntTypeName,
-      lnStrTypeName = resolve LiStrTypeName,
-      lnFloatTypeName = resolve LiFloatTypeName,
-      lnBoolTypeName = resolve LiBoolTypeName,
-      lnBoolTrueCtor = resolve LiBoolTrueCtor,
-      lnBoolFalseCtor = resolve LiBoolFalseCtor,
-      lnNatTypeName = resolve LiNatTypeName,
-      lnNatZeroCtor = resolve LiNatZeroCtor,
-      lnNatSuccCtor = resolve LiNatSuccCtor,
-      lnFinTypeName = resolve LiFinTypeName,
-      lnFinZeroCtor = resolve LiFinZeroCtor,
-      lnFinSuccCtor = resolve LiFinSuccCtor,
-      lnFinToNatName = resolve LiFinToNatName,
-      lnFinOfNatSuccName = resolve LiFinOfNatSuccName,
-      lnListFamilyName = resolve LiListFamilyName,
-      lnListNilCtor = resolve LiListNilCtor,
-      lnListConsCtor = resolve LiListConsCtor,
-      lnInterpTypeName = resolve LiInterpTypeName,
-      lnInterpMethodName = resolve LiInterpMethodName,
-      lnFromStringTypeName = resolve LiFromStringTypeName,
-      lnFromStringMethodName = resolve LiFromStringMethodName,
-      lnFromIntTypeName = resolve LiFromIntTypeName,
-      lnFromIntMethodName = resolve LiFromIntMethodName,
-      lnFromFloatTypeName = resolve LiFromFloatTypeName,
-      lnFromFloatMethodName = resolve LiFromFloatMethodName,
-      lnCollectionTypeName = resolve LiCollectionTypeName,
-      lnCollectionEmptyName = resolve LiCollectionEmptyName,
-      lnCollectionConsName = resolve LiCollectionConsName,
-      lnOrderingTypeName = resolve LiOrderingTypeName,
-      lnEqClassName = resolve LiEqClassName,
-      lnOrdClassName = resolve LiOrdClassName,
-      lnNumClassName = resolve LiNumClassName,
-      lnShowClassName = resolve LiShowClassName,
-      lnNumPlusName = resolve LiNumPlusName,
-      lnNumMinusName = resolve LiNumMinusName,
-      lnFloatRenderName = resolve LiFloatRenderName,
-      lnFloatSqrtName = resolve LiFloatSqrtName,
-      lnFloatAbsName = resolve LiFloatAbsName,
-      lnFloatIntToFloatName = resolve LiFloatIntToFloatName,
-      lnHashableClassName = resolve LiHashableClassName,
-      lnEnumerateClassName = resolve LiEnumerateClassName,
-      lnMaybeJustCtor = resolve LiMaybeJustCtor,
-      lnMaybeNothingCtor = resolve LiMaybeNothingCtor,
-      lnEffectConsoleTag = resolve LiEffectConsoleTag,
-      lnEffectFsTag = resolve LiEffectFsTag,
-      lnEffectClockTag = resolve LiEffectClockTag,
-      lnEffectEnvTag = resolve LiEffectEnvTag,
-      lnEffectProcessTag = resolve LiEffectProcessTag,
-      lnEffectStdinTag = resolve LiEffectStdinTag,
-      lnEffectTtyTag = resolve LiEffectTtyTag,
-      lnIoResultFamily = resolve LiIoResultFamily,
-      lnIoReadFamily = resolve LiIoReadFamily
+      lnCore = coreNamesFrom (\item => resolve.crCore item),
+      lnClass = classNamesFrom (\item => resolve.crClass item),
+      lnProtocol = protocolNamesFrom (\item => resolve.crProtocol item),
+      lnBackend = backendNamesFrom (\item => resolve.crBackend item),
+      lnEffect = effectNamesFrom (\item => resolve.crEffect item)
     }
-
--- | LangItem → 已解析的 canonical 名字（穷尽匹配）。
-export langItemValue : LangNames -> LangItem -> String
-langItemValue ln LiArrayTypeName = lnArrayTypeName ln
-langItemValue ln LiUnitTypeName = lnUnitTypeName ln
-langItemValue ln LiUnitCtorName = lnUnitCtorName ln
-langItemValue ln LiVecTypeName = lnVecTypeName ln
-langItemValue ln LiVecGetName = lnVecGetName ln
-langItemValue ln LiVecFlatMarkerName = lnVecFlatMarkerName ln
-langItemValue ln LiActionRowFamilyName = lnActionRowFamilyName ln
-langItemValue ln LiActionRowNilCtor = lnActionRowNilCtor ln
-langItemValue ln LiActionRowConsCtor = lnActionRowConsCtor ln
-langItemValue ln LiActionLabelName = lnActionLabelName ln
-langItemValue ln LiFieldTypeName = lnFieldTypeName ln
-langItemValue ln LiStructTypeName = lnStructTypeName ln
-langItemValue ln LiSigmaTypeName = lnSigmaTypeName ln
-langItemValue ln LiSigmaCtorName = lnSigmaCtorName ln
-langItemValue ln LiSigmaFstName = lnSigmaFstName ln
-langItemValue ln LiSigmaSndName = lnSigmaSndName ln
-langItemValue ln LiStName = lnStName ln
-langItemValue ln LiIntTypeName = lnIntTypeName ln
-langItemValue ln LiStrTypeName = lnStrTypeName ln
-langItemValue ln LiFloatTypeName = lnFloatTypeName ln
-langItemValue ln LiBoolTypeName = lnBoolTypeName ln
-langItemValue ln LiBoolTrueCtor = lnBoolTrueCtor ln
-langItemValue ln LiBoolFalseCtor = lnBoolFalseCtor ln
-langItemValue ln LiNatTypeName = lnNatTypeName ln
-langItemValue ln LiNatZeroCtor = lnNatZeroCtor ln
-langItemValue ln LiNatSuccCtor = lnNatSuccCtor ln
-langItemValue ln LiFinTypeName = lnFinTypeName ln
-langItemValue ln LiFinZeroCtor = lnFinZeroCtor ln
-langItemValue ln LiFinSuccCtor = lnFinSuccCtor ln
-langItemValue ln LiFinToNatName = lnFinToNatName ln
-langItemValue ln LiFinOfNatSuccName = lnFinOfNatSuccName ln
-langItemValue ln LiListFamilyName = lnListFamilyName ln
-langItemValue ln LiListNilCtor = lnListNilCtor ln
-langItemValue ln LiListConsCtor = lnListConsCtor ln
-langItemValue ln LiInterpTypeName = lnInterpTypeName ln
-langItemValue ln LiInterpMethodName = lnInterpMethodName ln
-langItemValue ln LiFromStringTypeName = lnFromStringTypeName ln
-langItemValue ln LiFromStringMethodName = lnFromStringMethodName ln
-langItemValue ln LiFromIntTypeName = lnFromIntTypeName ln
-langItemValue ln LiFromIntMethodName = lnFromIntMethodName ln
-langItemValue ln LiFromFloatTypeName = lnFromFloatTypeName ln
-langItemValue ln LiFromFloatMethodName = lnFromFloatMethodName ln
-langItemValue ln LiCollectionTypeName = lnCollectionTypeName ln
-langItemValue ln LiCollectionEmptyName = lnCollectionEmptyName ln
-langItemValue ln LiCollectionConsName = lnCollectionConsName ln
-langItemValue ln LiOrderingTypeName = lnOrderingTypeName ln
-langItemValue ln LiEqClassName = lnEqClassName ln
-langItemValue ln LiOrdClassName = lnOrdClassName ln
-langItemValue ln LiNumClassName = lnNumClassName ln
-langItemValue ln LiShowClassName = lnShowClassName ln
-langItemValue ln LiNumPlusName = lnNumPlusName ln
-langItemValue ln LiNumMinusName = lnNumMinusName ln
-langItemValue ln LiFloatRenderName = lnFloatRenderName ln
-langItemValue ln LiFloatSqrtName = lnFloatSqrtName ln
-langItemValue ln LiFloatAbsName = lnFloatAbsName ln
-langItemValue ln LiFloatIntToFloatName = lnFloatIntToFloatName ln
-langItemValue ln LiHashableClassName = lnHashableClassName ln
-langItemValue ln LiEnumerateClassName = lnEnumerateClassName ln
-langItemValue ln LiMaybeJustCtor = lnMaybeJustCtor ln
-langItemValue ln LiMaybeNothingCtor = lnMaybeNothingCtor ln
-langItemValue ln LiEffectConsoleTag = lnEffectConsoleTag ln
-langItemValue ln LiEffectFsTag = lnEffectFsTag ln
-langItemValue ln LiEffectClockTag = lnEffectClockTag ln
-langItemValue ln LiEffectEnvTag = lnEffectEnvTag ln
-langItemValue ln LiEffectProcessTag = lnEffectProcessTag ln
-langItemValue ln LiEffectStdinTag = lnEffectStdinTag ln
-langItemValue ln LiEffectTtyTag = lnEffectTtyTag ln
-langItemValue ln LiIoResultFamily = lnIoResultFamily ln
-langItemValue ln LiIoReadFamily = lnIoReadFamily ln
 
 -- | 仅用于展示/诊断时 quote 的中性名字表：不做任何库级名字归约。
 export neutralLangNames : LangNames
 neutralLangNames =
-  LangNames
-    {
-      lnArrayTypeName = "",
-      lnUnitTypeName = "",
-      lnUnitCtorName = "",
-      lnVecTypeName = "",
-      lnVecGetName = "",
-      lnVecFlatMarkerName = "",
-      lnActionRowFamilyName = "",
-      lnActionRowNilCtor = "",
-      lnActionRowConsCtor = "",
-      lnActionLabelName = "",
-      lnFieldTypeName = "",
-      lnStructTypeName = "",
-      lnSigmaTypeName = "",
-      lnSigmaCtorName = "",
-      lnSigmaFstName = "",
-      lnSigmaSndName = "",
-      lnStName = "",
-      lnIntTypeName = "",
-      lnStrTypeName = "",
-      lnFloatTypeName = "",
-      lnBoolTypeName = "",
-      lnBoolTrueCtor = "",
-      lnBoolFalseCtor = "",
-      lnNatTypeName = "",
-      lnNatZeroCtor = "",
-      lnNatSuccCtor = "",
-      lnFinTypeName = "",
-      lnFinZeroCtor = "",
-      lnFinSuccCtor = "",
-      lnFinToNatName = "",
-      lnFinOfNatSuccName = "",
-      lnListFamilyName = "",
-      lnListNilCtor = "",
-      lnListConsCtor = "",
-      lnInterpTypeName = "",
-      lnInterpMethodName = "",
-      lnFromStringTypeName = "",
-      lnFromStringMethodName = "",
-      lnFromIntTypeName = "",
-      lnFromIntMethodName = "",
-      lnFromFloatTypeName = "",
-      lnFromFloatMethodName = "",
-      lnCollectionTypeName = "",
-      lnCollectionEmptyName = "",
-      lnCollectionConsName = "",
-      lnOrderingTypeName = "",
-      lnEqClassName = "",
-      lnOrdClassName = "",
-      lnNumClassName = "",
-      lnShowClassName = "",
-      lnNumPlusName = "",
-      lnNumMinusName = "",
-      lnFloatRenderName = "",
-      lnFloatSqrtName = "",
-      lnFloatAbsName = "",
-      lnFloatIntToFloatName = "",
-      lnHashableClassName = "",
-      lnEnumerateClassName = "",
-      lnMaybeJustCtor = "",
-      lnMaybeNothingCtor = "",
-      lnEffectConsoleTag = "",
-      lnEffectFsTag = "",
-      lnEffectClockTag = "",
-      lnEffectEnvTag = "",
-      lnEffectProcessTag = "",
-      lnEffectStdinTag = "",
-      lnEffectTtyTag = "",
-      lnIoResultFamily = "",
-      lnIoReadFamily = ""
-    }
+  langNamesFrom
+    (ContractResolvers
+      { crCore = \_ => "",
+        crClass = \_ => "",
+        crProtocol = \_ => "",
+        crBackend = \_ => "",
+        crEffect = \_ => "" })
+
+-- | CoreItem → 已解析的 canonical 名字（穷尽匹配）。
+export coreItemName : LangNames -> CoreItem -> String
+coreItemName ln item =
+  let names = lnCore ln
+  in case item of
+       LiArrayTypeName => cnArrayTypeName names
+       LiUnitTypeName => cnUnitTypeName names
+       LiUnitCtorName => cnUnitCtorName names
+       LiVecTypeName => cnVecTypeName names
+       LiIntTypeName => cnIntTypeName names
+       LiStrTypeName => cnStrTypeName names
+       LiFloatTypeName => cnFloatTypeName names
+       LiBoolTypeName => cnBoolTypeName names
+       LiBoolTrueCtor => cnBoolTrueCtor names
+       LiBoolFalseCtor => cnBoolFalseCtor names
+       LiNatTypeName => cnNatTypeName names
+       LiNatZeroCtor => cnNatZeroCtor names
+       LiNatSuccCtor => cnNatSuccCtor names
+       LiFinTypeName => cnFinTypeName names
+       LiFinZeroCtor => cnFinZeroCtor names
+       LiFinSuccCtor => cnFinSuccCtor names
+       LiListFamilyName => cnListFamilyName names
+       LiListNilCtor => cnListNilCtor names
+       LiListConsCtor => cnListConsCtor names
+       LiOrderingTypeName => cnOrderingTypeName names
+       LiMaybeJustCtor => cnMaybeJustCtor names
+       LiMaybeNothingCtor => cnMaybeNothingCtor names
+       LiSigmaTypeName => cnSigmaTypeName names
+       LiSigmaCtorName => cnSigmaCtorName names
+       LiSigmaFstName => cnSigmaFstName names
+       LiSigmaSndName => cnSigmaSndName names
+
+-- | ClassItem → 已解析的 canonical 名字（穷尽匹配）。
+export classItemName : LangNames -> ClassItem -> String
+classItemName ln item =
+  let names = lnClass ln
+  in case item of
+       LiInterpTypeName => clnInterpTypeName names
+       LiInterpMethodName => clnInterpMethodName names
+       LiFromStringTypeName => clnFromStringTypeName names
+       LiFromStringMethodName => clnFromStringMethodName names
+       LiFromIntTypeName => clnFromIntTypeName names
+       LiFromIntMethodName => clnFromIntMethodName names
+       LiFromFloatTypeName => clnFromFloatTypeName names
+       LiFromFloatMethodName => clnFromFloatMethodName names
+       LiCollectionTypeName => clnCollectionTypeName names
+       LiCollectionEmptyName => clnCollectionEmptyName names
+       LiCollectionConsName => clnCollectionConsName names
+       LiEqClassName => clnEqClassName names
+       LiOrdClassName => clnOrdClassName names
+       LiNumClassName => clnNumClassName names
+       LiShowClassName => clnShowClassName names
+       LiNumPlusName => clnNumPlusName names
+       LiNumMinusName => clnNumMinusName names
+       LiHashableClassName => clnHashableClassName names
+       LiEnumerateClassName => clnEnumerateClassName names
+
+-- | ProtocolItem → 已解析的 canonical 名字（穷尽匹配）。
+export protocolItemName : LangNames -> ProtocolItem -> String
+protocolItemName ln item =
+  let names = lnProtocol ln
+  in case item of
+       LiActionRowFamilyName => pnActionRowFamilyName names
+       LiActionRowNilCtor => pnActionRowNilCtor names
+       LiActionRowConsCtor => pnActionRowConsCtor names
+       LiActionLabelName => pnActionLabelName names
+       LiFieldTypeName => pnFieldTypeName names
+       LiStructTypeName => pnStructTypeName names
+       LiStName => pnStName names
+
+-- | BackendItem → 已解析的 canonical 名字（穷尽匹配）。
+export backendItemName : LangNames -> BackendItem -> String
+backendItemName ln item =
+  let names = lnBackend ln
+  in case item of
+       LiVecGetName => bnVecGetName names
+       LiVecFlatMarkerName => bnVecFlatMarkerName names
+       LiFinToNatName => bnFinToNatName names
+       LiFinOfNatSuccName => bnFinOfNatSuccName names
+       LiFloatRenderName => bnFloatRenderName names
+       LiFloatSqrtName => bnFloatSqrtName names
+       LiFloatAbsName => bnFloatAbsName names
+       LiFloatIntToFloatName => bnFloatIntToFloatName names
+
+-- | EffectItem → 已解析的 canonical 名字（穷尽匹配）。
+export effectItemName : LangNames -> EffectItem -> String
+effectItemName ln item =
+  let names = lnEffect ln
+  in case item of
+       LiEffectConsoleTag => enEffectConsoleTag names
+       LiEffectFsTag => enEffectFsTag names
+       LiEffectClockTag => enEffectClockTag names
+       LiEffectEnvTag => enEffectEnvTag names
+       LiEffectProcessTag => enEffectProcessTag names
+       LiEffectStdinTag => enEffectStdinTag names
+       LiEffectTtyTag => enEffectTtyTag names
+       LiIoResultFamily => enIoResultFamily names
+       LiIoReadFamily => enIoReadFamily names

@@ -491,7 +491,7 @@ recordFieldsOf ln datas =
 -- | Float 展示的唯一实现（`Base.Data.Float.floatRender`）：`Show Float`、`main : Float`
 --   入口与模板插值都落到这里，各后端共用同一份 `%.12g` 渲染。
 export floatRenderRefName : LangNames -> String
-floatRenderRefName ln = langItemValue ln LiFloatRenderName
+floatRenderRefName ln = backendItemName ln LiFloatRenderName
 
 -- ---------------------------------------------------------------
 -- 结构记录布局族（布局只由排序后的 label 表决定；名字在 Core.Struct 编码）

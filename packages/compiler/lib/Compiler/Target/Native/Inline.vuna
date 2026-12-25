@@ -1491,9 +1491,9 @@ isTotalFloatApp ln sym args =
 
 isTotalFloatGlobal : LangNames -> String -> Ir -> Bool
 isTotalFloatGlobal ln name a =
-  if name == langItemValue ln LiFloatSqrtName || name == langItemValue ln LiFloatAbsName then
+  if name == backendItemName ln LiFloatSqrtName || name == backendItemName ln LiFloatAbsName then
     isTotalFloat ln a
-  else if name == langItemValue ln LiFloatIntToFloatName then
+  else if name == backendItemName ln LiFloatIntToFloatName then
     isIntAtom a
   else
     False

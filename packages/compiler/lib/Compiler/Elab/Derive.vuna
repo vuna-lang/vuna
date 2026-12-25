@@ -254,7 +254,7 @@ deriveInstance ln all dname params ctxParams ctors tn sp =
               DFun@{ name = geName, pats = [PVar "sx" sp, PVar "sy" sp], body = geBody "<=" sp, ref = sp }
             ]
         in OkC (DInstance@{ ctx = ctxExprs, head = hd, methods = ms, ref = sp })
-      else if n == langItemValue ln LiHashableClassName then
+      else if n == classItemName ln LiHashableClassName then
         let
           hashProj = classMethodGlobal tn "hash"
           combineProj = classMethodGlobal tn "hashCombine"
@@ -263,7 +263,7 @@ deriveInstance ln all dname params ctxParams ctors tn sp =
       else if n == fromStringTypeName ln then deriveWrapper tn "fromString" (strTypeName ln) ctors hd sp
       else if n == fromIntTypeName ln then deriveWrapper tn "fromInt" (intTypeName ln) ctors hd sp
       else if n == fromFloatTypeName ln then deriveWrapper tn "fromFloat" (floatTypeName ln) ctors hd sp
-      else if n == langItemValue ln LiEnumerateClassName then deriveEnumerate tn params ctors hd sp
+      else if n == classItemName ln LiEnumerateClassName then deriveEnumerate tn params ctors hd sp
       else tcErr1 (nodeRefSpan sp) (DeriveUnsupportedKind n) n
 
 -- 字面量转换派生（FromString / FromInt / FromFloat）：只接受「一个构造子、一个字段、

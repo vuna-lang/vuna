@@ -99,46 +99,53 @@ resolveFromModuleOrInternal modules spec =
         Just target => target
         Nothing => ""
 
-export resolveItem : List Module -> LangItem -> String
-resolveItem modules item =
-  case resolveFromModuleOrInternal modules (contractSpec item) of
+export resolveContractSpec : List Module -> ContractSpec -> String
+resolveContractSpec modules spec = resolveFromModuleOrInternal modules spec
+
+resolveEntry : List Module -> (ContractSpec, Maybe String) -> String
+resolveEntry modules entry =
+  case resolveContractSpec modules (firstOf entry) of
     "" =>
-      case fallbackContractName item of
+      case secondOf entry of
         Just fallback => fallback
         Nothing => ""
     target => target
 
-missingContractOfItem : List Module -> LangItem -> Bool
-missingContractOfItem modules item =
+missingContractOfEntry : List Module -> (ContractSpec, Maybe String) -> Bool
+missingContractOfEntry modules entry =
   let
-    spec = contractSpec item
-  in if resolveItem modules item /= "" then
+    spec = firstOf entry
+  in if resolveEntry modules entry /= "" then
        False
      else
        case findModule modules (csModule spec) of
          Nothing => False
          Just _ => True
 
-firstMissingContract : List Module -> List LangItem -> Maybe LangItem
+firstMissingContract : List Module -> List (ContractSpec, Maybe String) -> Maybe ContractSpec
 firstMissingContract modules [] = Nothing
-firstMissingContract modules (item :: rest) =
-  if missingContractOfItem modules item then
-    Just item
+firstMissingContract modules (entry :: rest) =
+  if missingContractOfEntry modules entry then
+    Just (firstOf entry)
   else
     firstMissingContract modules rest
 
 -- | 校验所有库级契约项都能从已加载模块的公开导出表解析；缺失是显式编译期错误。
 export checkLangContracts : List Module -> Check Int
 checkLangContracts modules =
-  case firstMissingContract modules allValues of
+  case firstMissingContract modules contractEntries of
     Nothing => OkC 0
-    Just item =>
-      let
-        spec = contractSpec item
-      in ldErr2 (MissingContract (csModule spec) (csName spec)) (csModule spec) (csName spec)
+    Just spec =>
+      ldErr2 (MissingContract (csModule spec) (csName spec)) (csModule spec) (csName spec)
 
 -- | 从已加载模块表解析全部契约项。缺失项由 `checkLangContracts` 在加载期报错。
--- 构造经 `langNamesFrom` 按 LangItem 闭集合逐项求值，不依赖字段顺序。
+-- 构造经 `langNamesFrom` 按各闭集合逐项求值，不依赖字段顺序。
 export resolveLangNames : List Module -> LangNames
 resolveLangNames modules =
-  langNamesFrom (\item => resolveItem modules item)
+  langNamesFrom
+    (ContractResolvers
+      { crCore = \item => resolveContractSpec modules (coreContractSpec item),
+        crClass = \item => resolveContractSpec modules (classContractSpec item),
+        crProtocol = \item => resolveEntry modules (protocolContractEntry item),
+        crBackend = \item => resolveContractSpec modules (backendContractSpec item),
+        crEffect = \item => resolveContractSpec modules (effectContractSpec item) })
