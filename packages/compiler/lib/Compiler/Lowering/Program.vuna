@@ -203,8 +203,8 @@ recordFieldNameAt i ((n, label) :: rest) = if n == i then OkC label else recordF
 finOfNatSuccIr : Ir
 finOfNatSuccIr =
   let
-    kb = IrBinder (-1001) (IrBUser "k") False Nothing
-    ib = IrBinder (-1002) (IrBUser "i") False Nothing
+    kb = IrBinder (-1001) (IrBUser "k") False (Just IrTyInt)
+    ib = IrBinder (-1002) (IrBUser "i") False (Just IrTyInt)
   in IrLam
     [kb, ib]
     (mkIrLamSpec IrLamValue (Just IrTyInt))
@@ -299,40 +299,7 @@ record LamChainIn where
   lamChainBody : Term
   lamChainResultTy : Maybe Term
 
-lamSlotIsThunk : LamSlot -> Bool
-lamSlotIsThunk slot =
-  case lamOriginOf slot of
-    LamThunk => True
-    _ => False
-
-collectLamChainIn : Term -> LamChainIn
-collectLamChainIn (TLam name rig slot _ body) =
-  let
-    thunkKind = lamSlotIsThunk slot
-    p = collectLamChainInKind thunkKind body
-    result =
-      case p.lamChainResultTy of
-        Just _ => p.lamChainResultTy
-        Nothing => lamResultTyOf slot
-  in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
-collectLamChainIn t = LamChainIn [] t Nothing
-
-collectLamChainInKind : Bool -> Term -> LamChainIn
-collectLamChainInKind thunkKind (TLam name rig slot _ body) =
-  if lamSlotIsThunk slot == thunkKind then
-    let
-      p = collectLamChainInKind thunkKind body
-      result =
-        case p.lamChainResultTy of
-          Just _ => p.lamChainResultTy
-          Nothing => lamResultTyOf slot
-    in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
-  else
-    LamChainIn [] (TLam name rig slot spanEmpty body) Nothing
-collectLamChainInKind _ t = LamChainIn [] t Nothing
-
--- λ 链的 IR 角色：只要有续延 λ 就是续延；否则 thunk；纯 β-redex 链是 beta；
--- 其余（用户函数 / 合成续延）是普通值。只读 Core 侧显式 `LamOrigin`，不读类型注记精度。
+-- λ 链的 IR 角色：链内角色已同质，直接按 Core 侧显式 `LamOrigin` 映射。
 export data LamOriginKind(..) : Type where
   LamKindCont : LamOriginKind
   LamKindThunk : LamOriginKind
@@ -346,48 +313,80 @@ lamOriginKind LamThunk = LamKindThunk
 lamOriginKind LamContinuation = LamKindCont
 lamOriginKind LamValue = LamKindOther
 
-lamKindIsCont : LamOriginKind -> Bool
-lamKindIsCont k =
-  case k of
-    LamKindCont => True
-    LamKindThunk => False
-    LamKindBeta => False
-    LamKindOther => False
+lamSlotIsThunk : LamSlot -> Bool
+lamSlotIsThunk slot =
+  case lamOriginOf slot of
+    LamThunk => True
+    _ => False
 
-lamKindIsThunk : LamOriginKind -> Bool
-lamKindIsThunk k =
-  case k of
-    LamKindCont => False
-    LamKindThunk => True
-    LamKindBeta => False
-    LamKindOther => False
+lamKindEq : LamOriginKind -> LamOriginKind -> Bool
+lamKindEq a b =
+  case a of
+    LamKindCont =>
+      case b of
+        LamKindCont => True
+        LamKindThunk => False
+        LamKindBeta => False
+        LamKindOther => False
+    LamKindThunk =>
+      case b of
+        LamKindCont => False
+        LamKindThunk => True
+        LamKindBeta => False
+        LamKindOther => False
+    LamKindBeta =>
+      case b of
+        LamKindCont => False
+        LamKindThunk => False
+        LamKindBeta => True
+        LamKindOther => False
+    LamKindOther =>
+      case b of
+        LamKindCont => False
+        LamKindThunk => False
+        LamKindBeta => False
+        LamKindOther => True
 
-lamKindIsBeta : LamOriginKind -> Bool
-lamKindIsBeta k =
-  case k of
-    LamKindCont => False
-    LamKindThunk => False
-    LamKindBeta => True
-    LamKindOther => False
+lamKindRole : LamOriginKind -> IrLamRole
+lamKindRole kind =
+  case kind of
+    LamKindCont => IrLamContinuation
+    LamKindThunk => IrLamDelay
+    LamKindBeta => IrLamBeta
+    LamKindOther => IrLamValue
 
-anyLamOrigin : (LamOriginKind -> Bool) -> List LamParam -> Bool
-anyLamOrigin pred [] = False
-anyLamOrigin pred (p :: rest) = pred (lamOriginKind p.lamParamOrigin) || anyLamOrigin pred rest
-
-allLamOrigins : (LamOriginKind -> Bool) -> List LamParam -> Bool
-allLamOrigins pred [] = True
-allLamOrigins pred (p :: rest) = pred (lamOriginKind p.lamParamOrigin) && allLamOrigins pred rest
-
+-- λ 链的 IR 角色：链内角色已同质，直接按 Core 侧显式 `LamOrigin` 映射。
 chainLamRole : List LamParam -> IrLamRole
 chainLamRole params =
-  if anyLamOrigin lamKindIsCont params then
-    IrLamContinuation
-  else if anyLamOrigin lamKindIsThunk params then
-    IrLamDelay
-  else if allLamOrigins lamKindIsBeta params then
-    IrLamBeta
+  case params of
+    p :: _ => lamKindRole (lamOriginKind p.lamParamOrigin)
+    [] => IrLamValue
+
+collectLamChainIn : Term -> LamChainIn
+collectLamChainIn (TLam name rig slot _ body) =
+  let
+    kind = lamOriginKind (lamOriginOf slot)
+    p = collectLamChainInKind kind body
+    result =
+      case p.lamChainResultTy of
+        Just _ => p.lamChainResultTy
+        Nothing => lamResultTyOf slot
+  in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
+collectLamChainIn t = LamChainIn [] t Nothing
+
+collectLamChainInKind : LamOriginKind -> Term -> LamChainIn
+collectLamChainInKind kind (TLam name rig slot _ body) =
+  if lamKindEq kind (lamOriginKind (lamOriginOf slot)) then
+    let
+      p = collectLamChainInKind kind body
+      result =
+        case p.lamChainResultTy of
+          Just _ => p.lamChainResultTy
+          Nothing => lamResultTyOf slot
+    in LamChainIn (LamParam name rig (lamBinderTyOf slot) (lamOriginOf slot) :: p.lamChainBinders) p.lamChainBody result
   else
-    IrLamValue
+    LamChainIn [] (TLam name rig slot spanEmpty body) Nothing
+collectLamChainInKind _ t = LamChainIn [] t Nothing
 
 lowerLamFuel : Int -> LwEnv -> LwSt -> List IrBinder -> String -> Rig -> LamSlot -> Span -> Term -> Check (Ir, LwSt)
 lowerLamFuel fuel env st binders name rig slot sp body =
@@ -478,6 +477,7 @@ sigArrowTys fuel ty =
         case sigArrowTys (fuel - 1) cod of
           Nothing => Nothing
           Just rest => Just (dom :: rest)
+      IrTyEffFun _ dom _ => Just [dom]
       _ => Just []
 
 -- | 结果类型不可命名时的族身份：零参箭头 `() ->{r} a`（含空行纯动作）统一按动作边界标注。
@@ -601,7 +601,7 @@ lowerAppFuel fuel env st binders f a rig sp =
                   in OkC
                     (IrApp
                       (justAppTy (appTyOfIr actionIr))
-                      (IrCast Nothing Nothing actionIr)
+                      (IrCast (Just IrTyOpaque) (Just IrTyOpaque) actionIr)
                       unitIr,
                       secondOf p)
               )
@@ -668,15 +668,21 @@ irAppArgs _ = []
 appTyOf : LwEnv -> List IrBinder -> Term -> Maybe (IrTy, IrTy)
 appTyOf env binders f =
   case annotRunCalleeTy env binders f of
-    Just (fn@(IrTyFun _ cod)) => Just (fn, cod)
-    _ => Nothing
+    Just fn =>
+      case irTyApplyResult fn of
+        Just cod => Just (fn, cod)
+        Nothing => Nothing
+    Nothing => Nothing
 
 -- 已降低 callee 的节点类型兜底：内联 lambda / 已带函数类型的变量在这里命中。
 appTyOfIr : Ir -> Maybe (IrTy, IrTy)
 appTyOfIr ir =
   case irResultTyOf ir of
-    Just (fn@(IrTyFun _ cod)) => Just (fn, cod)
-    _ => Nothing
+    Just fn =>
+      case irTyApplyResult fn of
+        Just cod => Just (fn, cod)
+        Nothing => Nothing
+    Nothing => Nothing
 
 justAppTy : Maybe (IrTy, IrTy) -> Maybe (IrTy, IrTy)
 justAppTy Nothing = Just (IrTyOpaque, IrTyOpaque)
@@ -892,7 +898,7 @@ lowerConArgsFuel fuel env st binders (opq :: opqs) ((arg, rig) :: rest) =
 
 -- 运行时不可命名的擦除依赖字段：表现层转换。
 ctorArgIr : Maybe IrTy -> Bool -> Ir -> Ir
-ctorArgIr src True ir = IrCast src (Just IrTyOpaque) ir
+ctorArgIr src True ir = IrCast (justTy src) (Just IrTyOpaque) ir
 ctorArgIr src False ir = ir
 
 -- 只保留运行时字段位置的不透明标志。

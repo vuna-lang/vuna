@@ -700,7 +700,7 @@ nthBinderDflt : Int -> List IrBinder -> IrBinder
 nthBinderDflt n xs =
   case nthBinder n xs of
     Just b => b
-    Nothing => IrBinder 0 (IrBUser "missing") False Nothing
+    Nothing => IrBinder 0 (IrBUser "missing") False (Just IrTyOpaque)
 
 stripTailIr : Ir -> Ir
 stripTailIr ir = Tail.stripTail ir

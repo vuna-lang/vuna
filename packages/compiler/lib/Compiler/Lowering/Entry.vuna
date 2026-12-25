@@ -1,4 +1,6 @@
 -- 入口（`main` 钩子）的已决策形态：动作 vs 值、展示函数、内建io handler 序列。
+-- 入口类型的形状/行分类全部走 `Compiler.Core.MainEntry`，与 Elab 收尾同源；
+-- 本模块只把分类结果落成 IR 决策。
 
 import Base
 import Compiler.Common.Check
@@ -7,7 +9,7 @@ import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
-import Compiler.Core.Canonical
+import Compiler.Core.MainEntry
 import Compiler.Elab.Types
 import Compiler.Lowering.Checks
 import Compiler.Common.Intrinsics
@@ -17,117 +19,59 @@ import Compiler.Ir.Analysis
 import Compiler.Ir.RuntimeContract
 import Compiler.Lowering.Context
 
--- ---------------------------------------------------------------
--- 入口（main 钩子）的已决策形态
--- ---------------------------------------------------------------
--- 判据：main 是动作（`() ->{r} a`）还是普通值；动作再按行收集
--- 内建io handler（行顺序：后出现的包在外层）。
-rowTermIsNilTerm : LangNames -> Term -> Bool
-rowTermIsNilTerm ln (TCon c args) = c == effRowNilCtor ln && length args == 0
-rowTermIsNilTerm _ _ = False
-
-unitTermIs : LangNames -> Term -> Bool
-unitTermIs ln (TGlobal g) = g == unitTypeName ln
-unitTermIs _ _ = False
-
-actionResultTyIn : LangNames -> Term -> Maybe (String, Term)
-actionResultTyIn ln (TPi _ False _ row dom cod) =
-  if unitTermIs ln dom && not (rowTermIsNilTerm ln row) then Just ("eff", cod) else Nothing
-actionResultTyIn _ _ = Nothing
-
--- | 行条目拆出效应标签项（`EffLabel e`）；其它形态原样返回。
-unwrapNamedTerm : LangNames -> Term -> Term
-unwrapNamedTerm ln (t@(TApp (TGlobal g) label _ _sp)) = if g == effLabelName ln then label else t
-unwrapNamedTerm _ t = t
-
-collectBuiltinRowTags : LangNames -> Term -> List String
-collectBuiltinRowTags ln (TCon g args) =
-  if g == effRowConsCtor ln then
-    case args of
-      label :: tail :: _ => tagOf ln label $ collectBuiltinRowTags ln $ firstOf tail
-      _ => []
-  else
-    []
-collectBuiltinRowTags _ _ = []
-
-tagOf : LangNames -> (Term, Rig) -> List String -> List String
-tagOf ln label rest =
-  case unwrapNamedTerm ln (firstOf label) of
-    TGlobal tag =>
-      if isBuiltinEffectTag ln tag then
-        tag :: rest
-      else
-        case builtinEffectTagOfAlias ln tag of
-          Just famTag => famTag :: rest
-          Nothing => rest
-    _ => rest
-
--- | 入口行的内建宿主标签（声明顺序）。行里可能带行缩写（`Row` 类型的名字），所以先按
--- 定义表归约再取条目；`defTbl` 必须与实际精化同源（与 `mainShowIr` 的 `defTbl` 一致）。
-export mainRowTags : LangNames -> List (String, Term) -> Term -> List String
-mainRowTags ln defTbl (TPi _ False _ row dom _cod) =
-  if unitTermIs ln dom then
-    collectBuiltinRowTags ln
-      $ quote ln 0 $ force (HashMap.fromList defTbl) (solsEmptyWith ln) defaultFuel (eval ln [] row)
-  else
-    []
-mainRowTags _ _ _ = []
-
 -- 展示函数：内建类型（含类型别名折回后的内建类型）用 runtime 展示函数；其它类型用
 -- Elab 收尾合成的 `@vuna@main_show : T -> String`。强制归约的定义表必须与 Elab 收尾
 -- （`Elab.Driver` 合成 `main_show` 时用的 `bodies`）同源。
-mainShowIr : LangNames -> List (String, Term) -> Term -> Ir
-mainShowIr ln defTbl tyTerm =
-  case force (HashMap.fromList defTbl) (solsEmptyWith ln) defaultFuel (eval ln [] tyTerm) of
-    VNeutral n =>
-      case n of
-        NGlobal g [] => mainShowForNameIr ln g
-        _ => IrGlobal mainShowDefName
+mainShowKindIr : MainShowKind -> Ir
+mainShowKindIr MainShowInt = IrRt irRtShowInt
+mainShowKindIr MainShowNat = IrRt irRtShowNat
+mainShowKindIr MainShowStr = IrRt irRtShowStr
+mainShowKindIr MainShowBool = IrRt irRtShowBool
+mainShowKindIr MainShowFloat = IrRt irRtShowFloat
+mainShowKindIr MainShowOther = IrGlobal mainShowDefName
+
+mainShowIr : LangNames -> HashMap String Term -> Term -> Ir
+mainShowIr ln defMap tyTerm =
+  let
+    sols = solsEmptyWith ln
+  in case force defMap sols defaultFuel (eval ln [] tyTerm) of
+    VNeutral (NGlobal g []) => mainShowKindIr (mainShowKindOfName ln g)
     _ => IrGlobal mainShowDefName
-
-mainShowForNameIr : LangNames -> String -> Ir
-mainShowForNameIr ln g =
-  case mainShowRtIr ln g of
-    Just rt => rt
-    Nothing => IrGlobal mainShowDefName
-
-mainShowRtIr : LangNames -> String -> Maybe Ir
-mainShowRtIr ln g =
-  if g == intTypeName ln then
-    Just (IrRt irRtShowInt)
-  else if g == natTypeName ln then
-    Just (IrRt irRtShowNat)
-  else if g == strTypeName ln then
-    Just (IrRt irRtShowStr)
-  else if g == floatTypeName ln then
-    Just (IrRt irRtShowFloat)
-  else if g == boolTypeName ln then
-    Just (IrRt irRtShowBool)
-  else
-    Nothing
 
 -- | 入口 lowering：`entryMain` 是入口绑定全名（空串 = 没有入口）；找到才产出 `IrEntry`。
 export lowerEntryOf : LangNames -> String -> List DtDef -> Check (Maybe IrEntry)
 lowerEntryOf ln entryMain defs =
   let
     defTbl = defTable defs
+    defMap = HashMap.fromList defTbl
+    sols = solsEmptyWith ln
   in if entryMain == "" then
     OkC Nothing
   else
     case findDtDef entryMain defs of
       Nothing => OkC Nothing
       Just mainDef =>
-        case actionResultTyIn ln (dtDefType mainDef) of
+        let ty = dtDefType mainDef in
+        case zeroArgArrowTermParts ln ty of
           Just p =>
             let
+              row = firstOf p
               innerTy = secondOf p
-              tags = mainRowTags ln defTbl (dtDefType mainDef)
-              handlers = filterMapRunDefault ln tags
-              runName = mainRunNameOf tags
-            in case firstMissingHandler defs handlers of
-                 Just missing => icInternal "entry handler missing from internal runtime: ${missing}"
-                 Nothing => OkC $ Just $ IrEntry (mainShowIr ln defTbl innerTy) entryMain True (Just runName) handlers tags
-          Nothing => OkC $ Just $ IrEntry (mainShowIr ln defTbl (dtDefType mainDef)) entryMain False Nothing [] []
+            in case classifyMainRow ln defMap sols row of
+                 MainRowEmpty =>
+                   -- 纯零参 Unit 函数应由 Elab 的 `@vuna@main_entry` wrapper 收成普通值；
+                   -- 未包装的入口保持普通值语义，不把空行当动作。
+                   OkC $ Just $ IrEntry (mainShowIr ln defMap ty) entryMain False Nothing [] []
+                 MainRowBuiltin tags =>
+                   let
+                     handlers = filterMapRunDefault ln tags
+                     runName = mainRunNameOf tags
+                   in case firstMissingHandler defs handlers of
+                        Just missing => icInternal "entry handler missing from internal runtime: ${missing}"
+                        Nothing => OkC $ Just $ IrEntry (mainShowIr ln defMap innerTy) entryMain True (Just runName) handlers tags
+                 MainRowUnhandled =>
+                   icInternal "entry row is not a closed pure/builtin row (Elab row check should reject it)"
+          Nothing => OkC $ Just $ IrEntry (mainShowIr ln defMap ty) entryMain False Nothing [] []
 
 firstMissingHandler : List DtDef -> List String -> Maybe String
 firstMissingHandler _ [] = Nothing

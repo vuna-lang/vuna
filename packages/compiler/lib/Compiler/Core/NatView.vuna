@@ -24,9 +24,9 @@ natView ln (VNat n) = if n <= 0 then NatZero else NatSucc (VNat (n - 1))
 natView ln (VCon c args) = natCtorView ln c args
 natView ln (VNeutral n) =
   case n of
-    NGlobal c sp => natCtorView ln c sp
+    NGlobal c sp => natCtorView ln c (spineValues sp)
     NVar _ _ _ => NatStuck
-natView ln (VApp f a) = if isNatSuccHead ln f then NatSucc a else NatStuck
+natView ln (VApp f a _) = if isNatSuccHead ln f then NatSucc a else NatStuck
 natView _ _ = NatStuck
 
 natCtorView : LangNames -> String -> List Value -> NatView

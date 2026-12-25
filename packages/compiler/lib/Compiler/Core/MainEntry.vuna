@@ -1,0 +1,136 @@
+-- Compiler.Core.MainEntry：入口 `main` 类型的共享语义判定。
+--
+-- Elab 收尾（行检查 / wrapper / Show / arity）与 Lowering（动作层、内建 io handler、
+-- 展示函数）共用这一份：零参 `TPi Unit` 形状只在这里识别；行是否为空、是否全为内建
+-- 宿主效应，必须先把行归约到语义形态再判，不能拿语法上的 `Nil` 或类型形状猜。
+
+import Base
+import Base.Container.HashMap as HashMap
+import Compiler.Core.Term
+import Compiler.Core.Eval
+import Compiler.Core.Row
+import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
+
+export isUnitTypeTerm : LangNames -> Term -> Bool
+isUnitTypeTerm ln (TGlobal g) = g == unitTypeName ln
+isUnitTypeTerm _ _ = False
+
+export isUnitTypeValue : LangNames -> Value -> Bool
+isUnitTypeValue ln (VNeutral (NGlobal g [])) = g == unitTypeName ln
+isUnitTypeValue _ _ = False
+
+export zeroArgArrowTermParts : LangNames -> Term -> Maybe (Term, Term)
+zeroArgArrowTermParts ln (TPi _ False _ row dom cod) =
+  if isUnitTypeTerm ln dom then Just (row, cod) else Nothing
+zeroArgArrowTermParts _ _ = Nothing
+
+export zeroArgArrowValueParts : LangNames -> Value -> Maybe (Value, Value)
+zeroArgArrowValueParts ln (VPi _ False _ row dom clo) =
+  if isUnitTypeValue ln dom then
+    Just (row, applyClosure ln clo (VCon (unitCtorName ln) []))
+  else
+    Nothing
+zeroArgArrowValueParts _ _ = Nothing
+
+export data MainRowClass(..) : Type where
+  -- | 闭空行（纯）。
+  MainRowEmpty : MainRowClass
+  -- | 闭行且每个标签都是内建宿主效应；参数是规范内建标签（声明顺序保留）。
+  MainRowBuiltin : List String -> MainRowClass
+  -- | 开放行 / 非内建效应 / 无法识别的形状。
+  MainRowUnhandled : MainRowClass
+
+builtinTagOfInner : LangNames -> HashMap String Term -> Sols -> Value -> Maybe String
+builtinTagOfInner ln defs sols v =
+  case force defs sols defaultFuel v of
+    VNeutral (NGlobal g _) =>
+      if isBuiltinEffectTag ln g then
+        Just g
+      else
+        builtinEffectTagOfAlias ln g
+    _ => Nothing
+
+builtinTagOfLabel : LangNames -> HashMap String Term -> Sols -> Value -> Maybe String
+builtinTagOfLabel ln defs sols label =
+  case force defs sols defaultFuel label of
+    VNeutral (NGlobal g sp) =>
+      if g == effLabelName ln then
+        case spineValues sp of
+          e :: _ => builtinTagOfInner ln defs sols e
+          [] => Nothing
+      else
+        builtinTagOfInner ln defs sols (VNeutral (NGlobal g sp))
+    _ => Nothing
+
+collectBuiltinTags : LangNames -> HashMap String Term -> Sols -> List Value -> List String -> Maybe (List String)
+collectBuiltinTags _ _ _ [] acc = Just (reverse acc)
+collectBuiltinTags ln defs sols (label :: rest) acc =
+  case builtinTagOfLabel ln defs sols label of
+    Nothing => Nothing
+    Just tag => collectBuiltinTags ln defs sols rest (tag :: acc)
+
+-- | 把 `main` 的零参箭头行归约后分类；不读语法上的空行构造子。
+export classifyMainRow : LangNames -> HashMap String Term -> Sols -> Term -> MainRowClass
+classifyMainRow ln defs sols rowTerm =
+  let
+    rowV = force defs sols defaultFuel (eval ln [] rowTerm)
+  in case rowShapeOf defs sols 64 rowV of
+    Nothing => MainRowUnhandled
+    Just shape =>
+      case rowTail shape of
+        RowOpen _ => MainRowUnhandled
+        RowClosed =>
+          case rowEntries shape of
+            [] => MainRowEmpty
+            entries =>
+              case collectBuiltinTags ln defs sols entries [] of
+                Just tags => MainRowBuiltin tags
+                Nothing => MainRowUnhandled
+
+-- | `main` 结果类型剥掉动作层后的内层类型：语义空行保持原类型，其余（动作/未知行）
+--   返回余域；调用方已先通过行检查的条目不会走到 `MainRowUnhandled` 的静默路径。
+export mainResultTerm : LangNames -> HashMap String Term -> Sols -> Term -> Term
+mainResultTerm ln defs sols ty =
+  case zeroArgArrowTermParts ln ty of
+    Nothing => ty
+    Just p =>
+      let row = firstOf p
+      in case classifyMainRow ln defs sols row of
+        MainRowEmpty => ty
+        _ => secondOf p
+
+export data MainShowKind(..) : Type where
+  MainShowInt : MainShowKind
+  MainShowNat : MainShowKind
+  MainShowStr : MainShowKind
+  MainShowBool : MainShowKind
+  MainShowFloat : MainShowKind
+  MainShowOther : MainShowKind
+
+export mainShowKindOfName : LangNames -> String -> MainShowKind
+mainShowKindOfName ln g =
+  if g == intTypeName ln then
+    MainShowInt
+  else if g == natTypeName ln then
+    MainShowNat
+  else if g == strTypeName ln then
+    MainShowStr
+  else if g == boolTypeName ln then
+    MainShowBool
+  else if g == floatTypeName ln then
+    MainShowFloat
+  else
+    MainShowOther
+
+export mainShowKindOfValue : LangNames -> Value -> MainShowKind
+mainShowKindOfValue ln (VNeutral (NGlobal g [])) = mainShowKindOfName ln g
+mainShowKindOfValue _ _ = MainShowOther
+
+export mainShowKindIsBuiltin : MainShowKind -> Bool
+mainShowKindIsBuiltin MainShowInt = True
+mainShowKindIsBuiltin MainShowNat = True
+mainShowKindIsBuiltin MainShowStr = True
+mainShowKindIsBuiltin MainShowBool = True
+mainShowKindIsBuiltin MainShowFloat = True
+mainShowKindIsBuiltin MainShowOther = False

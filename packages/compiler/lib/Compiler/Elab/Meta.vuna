@@ -116,7 +116,7 @@ inferCtorRef ec ctx name tyTerm =
 -- 不在事后扫新增解。
 metaSpanOf : Ec -> Value -> Maybe Span
 metaSpanOf ec (VMeta m _) = lookupSpanPair m (ecMetaSpans ec)
-metaSpanOf ec (VApp f _) = metaSpanOf ec f
+metaSpanOf ec (VApp f _ _) = metaSpanOf ec f
 metaSpanOf ec _ = Nothing
 
 lookupSpanPair : Int -> List (Int, Span) -> Maybe Span
@@ -456,10 +456,10 @@ expectedFamilyOfFuel fuel ec v =
       VNeutral (NGlobal fam args) => Just fam
       VPi name implicit rig _row dom clo => expectedFamilyOfFuel (fuel - 1) ec $ applyClosure (ecLangOf ec) clo $ VNeutral $ NVar "_over" 0 []
       VType _ => Nothing
-      VLam _ _ _ => Nothing
+      VLam _ _ _ _ => Nothing
       VNeutral _ => Nothing
       VMeta _ _ => Nothing
-      VApp _ _ => Nothing
+      VApp _ _ _ => Nothing
       VCon _ _ => Nothing
       VCase _ _ => Nothing
       VProj _ _ _ _ _ => Nothing
@@ -865,8 +865,8 @@ isImplicitDomain ctx ec dom =
       -- 值层函数类型（`a -> b`，cod 不是宇宙）仍拒绝。
       VPi _ _ _ _ d clo => isKindWithCtx ctx ec (forceVal ec dom)
       VType _ => False
-      VLam _ _ _ => False
-      VApp _ _ => False
+      VLam _ _ _ _ => False
+      VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
@@ -929,10 +929,10 @@ isKindWithCtxFuel fuel ctx ec v =
     case forceVal ec v of
       VType _l => True
       VPi _ _ _ _ d clo => isTypeLikeWithCtx fuel ctx ec d && isKindWithCtxFuel (fuel - 1) ctx ec (applyClosure (ecLangOf ec) clo $ VNeutral $ NVar "kind" 0 [])
-      VLam _ _ _ => False
+      VLam _ _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
-      VApp _ _ => False
+      VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
@@ -965,8 +965,8 @@ isTypeLikeWithCtx fuel ctx ec v =
           NGlobal _g _sp => isDataHead (ecDatas ec) v
           _ => False
       VMeta _m _sp => True
-      VLam _ _ _ => False
-      VApp _ _ => False
+      VLam _ _ _ _ => False
+      VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
@@ -1018,10 +1018,10 @@ isTypeLayerSignatureFuel ln fuel v =
     case v of
       VType _l => True
       VPi name _implicit _rig _row _dom clo => isTypeLayerSignatureFuel ln (fuel - 1) $ applyClosure ln clo $ VNeutral $ NVar name 0 []
-      VLam _ _ _ => False
+      VLam _ _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
-      VApp _ _ => False
+      VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
@@ -1048,10 +1048,10 @@ isTypeDomainFuel ln fuel v =
     case v of
       VType _l => True
       VPi pname _implicit _rig _row dom clo => isTypeDomainFuel ln (fuel - 1) dom && isTypeDomainFuel ln (fuel - 1) (applyClosure ln clo $ VNeutral $ NVar pname 0 [])
-      VLam _ _ _ => False
+      VLam _ _ _ _ => False
       VNeutral _ => False
       VMeta _ _ => False
-      VApp _ _ => False
+      VApp _ _ _ => False
       VCon _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
@@ -1220,15 +1220,15 @@ valueOpaqueGo ln fuel forceV metaOpaque outerNVar headOpaque depth famLevels v =
       VNeutral n =>
         case n of
           NVar _name lvl _sp => if lvl < depth then outerNVar lvl else if memLevel lvl famLevels then True else False
-          NGlobal g sp => headOpaque g || valueOpaqueTypeSpine ln fuel forceV metaOpaque outerNVar headOpaque depth famLevels sp
+          NGlobal g sp => headOpaque g || valueOpaqueTypeSpine ln fuel forceV metaOpaque outerNVar headOpaque depth famLevels (spineValues sp)
       VPi name _implicit _rig _row dom clo =>
         let
           fam2 = if isFamilyKindValue ln (forceV dom) then (::) depth famLevels else famLevels
         in valueOpaqueGo ln (fuel - 1) forceV metaOpaque outerNVar headOpaque depth famLevels dom || valueOpaqueGo ln (fuel - 1) forceV metaOpaque outerNVar headOpaque (depth + 1) fam2 (applyClosure ln clo $ VNeutral $ NVar name depth [])
       -- 类型族展开后卡住的形态（VCase/VIf 悬挂在中性值上）、以及不可能出现在类型位置
       -- 的构造子/字面量：都不可命名。
-      VLam _ _ _ => True
-      VApp _ _ => True
+      VLam _ _ _ _ => True
+      VApp _ _ _ => True
       VCon _ _ => True
       VCase _ _ => True
       VProj _ _ _ _ _ => True
@@ -1405,14 +1405,14 @@ isLinearTypeFuel fuel ec v =
       VNeutral n =>
         case n of
           -- 非线性族带线性实参时，值里可能夹带线性值（`List Token` / `() ->{r} Token`）。
-          NGlobal g sp => if dataLinearName ec g then True else anyLinearVals (fuel - 1) ec sp
+          NGlobal g sp => if dataLinearName ec g then True else anyLinearVals (fuel - 1) ec (spineValues sp)
           NVar _name _lvl _sp => False
       VCon c _args => ctorLinearName ec c
       VType _ => False
       VPi _ _ _ _ _ _ => False
-      VLam _ _ _ => False
+      VLam _ _ _ _ => False
       VMeta _ _ => False
-      VApp _ _ => False
+      VApp _ _ _ => False
       VCase _ _ => False
       VProj _ _ _ _ _ => False
       VRecUpd _ _ _ _ _ => False
@@ -1451,7 +1451,7 @@ linearContainmentOf ec v =
           if dataLinearName ec g then
             Nothing
           else
-            case firstLinearValue 64 ec sp of
+            case firstLinearValue 64 ec (spineValues sp) of
               Just _ => Just g
               Nothing => Nothing
         _ => Nothing

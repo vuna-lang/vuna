@@ -5,8 +5,7 @@
 -- `backendBinderId` / `thunkBinder` / `thunkArgBinders`），逐字相同，只有错误文本与
 -- `IrApp` 的类型槽不同。IR 形状不属于目标，所以放在 IR 层。
 --
--- `IrApp` 的类型槽：后端/语义层合成默认用 `Nothing`（两端原本就是 `IrApp Nothing`）；
--- Lowering 在 `validateUnit` 之前需要非空槽的合成用 `applyAllIrTyped`。
+-- `IrApp` 的类型槽在合成处显式写 `IrTyOpaque`（未知但不缺失），不再使用空槽。
 --
 -- 边界：本模块只 import `Ir.Model` / `Ir.Sym`；不 import Core/Elab/Intrinsics 与任何后端。
 
@@ -18,7 +17,7 @@ import Compiler.Ir.Sym
 -- | 左折叠应用：`f a b c` 展开成 `((f a) b) c`。
 export applyAllIr : Ir -> List Ir -> Ir
 applyAllIr f [] = f
-applyAllIr f (a :: rest) = applyAllIr (IrApp Nothing f a) rest
+applyAllIr f (a :: rest) = applyAllIr (IrApp (Just (IrTyOpaque, IrTyOpaque)) f a) rest
 
 -- | 后端合成 binder 的保留 id 区间：负值且远离 Lowering / ANF 的编号。
 export backendBinderId : Int -> Int
@@ -26,13 +25,13 @@ backendBinderId n = 0 - (200000000000000000 + n)
 
 -- | 动作 thunk 的 Unit 形参 binder（`\_ => …`）。
 export thunkBinder : IrBinder
-thunkBinder = IrBinder (backendBinderId 1) (IrBUser "thunkArg") False Nothing
+thunkBinder = IrBinder (backendBinderId 1) (IrBUser "thunkArg") False (Just IrTyOpaque)
 
 -- | 返回动作原语的显式实参 binder（`\a0 a1 … => …`）。
 export thunkArgBinders : Int -> List IrBinder
 thunkArgBinders n =
   map
-    (\i => IrBinder (backendBinderId (100 + i)) (IrBUser ("thunkArg" ++ strFromInt i)) False Nothing)
+    (\i => IrBinder (backendBinderId (100 + i)) (IrBUser ("thunkArg" ++ strFromInt i)) False (Just IrTyOpaque))
     (range 0 n)
 
 

@@ -104,13 +104,13 @@ occursLevel ln fuel depth lvl v =
     case v of
       VNeutral n =>
         case n of
-          NVar _name l sp => l == lvl || occursLevelList ln (fuel - 1) depth lvl sp
-          NGlobal _g sp => occursLevelList ln (fuel - 1) depth lvl sp
+          NVar _name l sp => l == lvl || occursLevelList ln (fuel - 1) depth lvl (spineValues sp)
+          NGlobal _g sp => occursLevelList ln (fuel - 1) depth lvl (spineValues sp)
       VPi _name _implicit _rig _row dom clo => occursLevel ln (fuel - 1) depth lvl dom || occursLevel ln (fuel - 1) depth lvl (applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) [])
-      VLam _name _rig clo => occursLevel ln (fuel - 1) depth lvl $ applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) []
-      VMeta _m sp => occursLevelList ln (fuel - 1) depth lvl sp
+      VLam _name _rig _slot clo => occursLevel ln (fuel - 1) depth lvl $ applyClosure ln clo $ VNeutral $ NVar "_occurs" (occursFreshLevel depth lvl) []
+      VMeta _m sp => occursLevelList ln (fuel - 1) depth lvl (spineValues sp)
       VCon _c args => occursLevelList ln (fuel - 1) depth lvl args
-      VApp f a => occursLevel ln (fuel - 1) depth lvl f || occursLevel ln (fuel - 1) depth lvl a
+      VApp f a _ => occursLevel ln (fuel - 1) depth lvl f || occursLevel ln (fuel - 1) depth lvl a
       VCase scrut _alts => occursLevel ln (fuel - 1) depth lvl scrut
       VProj base _c _tele _i _fi => occursLevel ln (fuel - 1) depth lvl base
       VRecUpd base _c tele _idxs clo =>
@@ -149,11 +149,11 @@ unifyNatLiteral ec acc depth fuel n other =
     VNat m => if n == m then OkC acc else unifyErr
     VCon _ _ => unifyNatView ec acc depth fuel n other
     VNeutral _ => unifyNatView ec acc depth fuel n other
-    VApp _ _ => unifyNatView ec acc depth fuel n other
+    VApp _ _ _ => unifyNatView ec acc depth fuel n other
     -- 其它类型形态不是 Nat 构造子；回落到 conv 只为让已解 meta / 卡住项给出常规失配。
     VType _ => unifyIdxConv ec acc depth (VNat n) other
     VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
-    VLam _ _ _ => unifyIdxConv ec acc depth (VNat n) other
+    VLam _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
     VMeta _ _ => unifyIdxConv ec acc depth (VNat n) other
     VCase _ _ => unifyIdxConv ec acc depth (VNat n) other
     VProj _ _ _ _ _ => unifyIdxConv ec acc depth (VNat n) other
@@ -185,10 +185,10 @@ unifyIdxRigid ec acc depth fuel a b =
           VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
           VType _ => unifyErr
           VPi _ _ _ _ _ _ => unifyErr
-          VLam _ _ _ => unifyErr
+          VLam _ _ _ _ => unifyErr
           VNeutral _ => unifyErr
           VMeta _ _ => unifyErr
-          VApp _ _ => unifyErr
+          VApp _ _ _ => unifyErr
           VCase _ _ => unifyErr
           VProj _ _ _ _ _ => unifyErr
           VRecUpd _ _ _ _ _ => unifyErr
@@ -200,15 +200,15 @@ unifyIdxRigid ec acc depth fuel a b =
           VFloat _ => unifyErr
       VNeutral (NGlobal g sp) =>
         case b of
-          VNeutral (NGlobal g2 sp2) => if g == g2 then unifyIdxList ec acc depth (fuel - 1) sp sp2 else unifyIdxConv ec acc depth a b
+          VNeutral (NGlobal g2 sp2) => if g == g2 then unifyIdxList ec acc depth (fuel - 1) (spineValues sp) (spineValues sp2) else unifyIdxConv ec acc depth a b
           VNeutral (NVar _ _ _) => unifyIdxConv ec acc depth a b
           VNat n => unifyNatLiteral ec acc depth (fuel - 1) n a
           VCon _ _ => unifyIdxConv ec acc depth a b
           VType _ => unifyIdxConv ec acc depth a b
           VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth a b
-          VLam _ _ _ => unifyIdxConv ec acc depth a b
+          VLam _ _ _ _ => unifyIdxConv ec acc depth a b
           VMeta _ _ => unifyIdxConv ec acc depth a b
-          VApp _ _ => unifyIdxConv ec acc depth a b
+          VApp _ _ _ => unifyIdxConv ec acc depth a b
           VCase _ _ => unifyIdxConv ec acc depth a b
           VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
           VRecUpd _ _ _ _ _ => unifyIdxConv ec acc depth a b
@@ -240,10 +240,10 @@ unifyIdxRigid ec acc depth fuel a b =
           VBool y => if x == y then OkC acc else unifyErr
           _ => unifyErr
       VPi _ _ _ _ _ _ => unifyIdxConv ec acc depth a b
-      VLam _ _ _ => unifyIdxConv ec acc depth a b
+      VLam _ _ _ _ => unifyIdxConv ec acc depth a b
       VNeutral _ => unifyIdxConv ec acc depth a b
       VMeta _ _ => unifyIdxConv ec acc depth a b
-      VApp _ _ => unifyIdxConv ec acc depth a b
+      VApp _ _ _ => unifyIdxConv ec acc depth a b
       VCase _ _ => unifyIdxConv ec acc depth a b
       VProj _ _ _ _ _ => unifyIdxConv ec acc depth a b
       VRecUpd _ _ _ _ _ => unifyIdxConv ec acc depth a b
@@ -349,7 +349,7 @@ firstColumnCover ec ctx ty =
         VNeutral (NGlobal fam idxs) =>
           case dtDataLookupEc ec fam of
             Nothing => OkC Nothing
-            Just dd => firstColumnCoverGo colCtx ec idxs (dtDataCtors dd) [] []
+            Just dd => firstColumnCoverGo colCtx ec (spineValues idxs) (dtDataCtors dd) [] []
         _ => OkC Nothing
 
 firstColumnCoverGo : Ctx -> Ec -> List Value -> List DtCtor -> List (String, Int) -> List String -> Check (Maybe (List (String, Int), List String))
@@ -373,7 +373,7 @@ reachableSplitOf ec depth ty =
             Just $ DtSplitRecord $ map dtFieldName $ dtDataFields dd
           else
             let
-              reachable = filter (\c => ctorReachable ec c sp depth) (dtDataCtors dd)
+              reachable = filter (\c => ctorReachable ec c (spineValues sp) depth) (dtDataCtors dd)
             in case reachable of
               [] => Nothing
               _ => Just $ DtSplitData $ map (\c => (dtCtorName c, ctorExplicitArity (dtCtorType c))) reachable
@@ -416,11 +416,12 @@ isEmptyFamilyValue ec depth v =
         -- 并不代表类型空（`f Zero` 也许能算到 `Succ k`，只是现在卡住）。这类情况保守判非空，
         -- 于是覆盖率仍要求写分支（宁可多要一个分支，不可放过真的非穷尽）。
         NGlobal g sp =>
-          if not (rigidIdxVals sp) then
+          let idxs = spineValues sp
+          in if not (rigidIdxVals idxs) then
             False
           else
             case dtDataLookupEc ec g of
-              Just dd => allCtorsUnsatisfiable ec dd sp depth
+              Just dd => allCtorsUnsatisfiable ec dd idxs depth
               Nothing => False
         _ => False
     _ => False

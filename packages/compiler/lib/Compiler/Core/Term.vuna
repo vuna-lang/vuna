@@ -49,6 +49,13 @@ export rigIsAtMost1 : Rig -> Bool
 rigIsAtMost1 RigAtMost1 = True
 rigIsAtMost1 _ = False
 
+export rigEq : Rig -> Rig -> Bool
+rigEq Rig0 Rig0 = True
+rigEq Rig1 Rig1 = True
+rigEq RigAtMost1 RigAtMost1 = True
+rigEq RigOmega RigOmega = True
+rigEq _ _ = False
+
 export rigIsOmega : Rig -> Bool
 rigIsOmega RigOmega = True
 rigIsOmega _ = False
@@ -222,19 +229,21 @@ export record Closure(..) where
   closureEnv : List Value
   closureBody : Term
 
+-- 中性应用脊：每个实参保留自己的 multiplicity（`Rig`），值层不再丢擦除信息。
 export data Neutral(..) : Type where
-  NVar : String -> Int -> List Value -> Neutral
-  NGlobal : String -> List Value -> Neutral
+  NVar : String -> Int -> List (Value, Rig) -> Neutral
+  NGlobal : String -> List (Value, Rig) -> Neutral
 
 export data Value(..) : Type where
   VType : Level -> Value
   -- 行的位置与 `TPi` 一致（rig 之后、域之前），默认空行。
   VPi : String -> Bool -> Rig -> Value -> Value -> Closure -> Value
-  VLam : String -> Rig -> Closure -> Value
+  -- λ 值保留 Core 的 `LamSlot`（角色 / mark / 类型注记）；closure 的环境是绑定子外层环境。
+  VLam : String -> Rig -> LamSlot -> Closure -> Value
   VNeutral : Neutral -> Value
-  VMeta : Int -> List Value -> Value
-  -- 卡住的应用（头部既不是 lambda 也不是中性 spines 时保留实参，禁止静默丢弃）。
-  VApp : Value -> Value -> Value
+  VMeta : Int -> List (Value, Rig) -> Value
+  -- 卡住的应用（头部既不是 lambda 也不是中性 spines 时保留实参和 multiplicity，禁止静默丢弃）。
+  VApp : Value -> Value -> Rig -> Value
   -- 构造子值（已应用全部参数）。
   VCon : String -> List Value -> Value
   -- 卡住的 case（scrutinee 是中性值）。
@@ -255,6 +264,12 @@ export data Value(..) : Type where
   VFloat : Float -> Value
   -- canonical Nat 字面量值：`0 <= n <= max_int`；`VCon Zero/Succ` 是它的视图。
   VNat : Int -> Value
+
+export spineValues : List (Value, Rig) -> List Value
+spineValues xs = map firstOf xs
+
+export spineRigs : List (Value, Rig) -> List Rig
+spineRigs xs = map secondOf xs
 
 -- | 空效应行（项形态）：行族 `Nil` 构造子。Pi 的行字段唯一默认值来源。
 export emptyRowTermWith : LangNames -> Term
@@ -525,6 +540,10 @@ termHasUnsolvedMetaFuel fuel sols t =
 termHasUnsolvedMetaMaybeFuel : Int -> Sols -> Maybe Term -> Bool
 termHasUnsolvedMetaMaybeFuel fuel sols Nothing = False
 termHasUnsolvedMetaMaybeFuel fuel sols (Just t) = termHasUnsolvedMetaFuel fuel sols t
+
+hasUnsolvedMetaMaybeTermFuel : Int -> Sols -> Maybe Term -> Bool
+hasUnsolvedMetaMaybeTermFuel fuel sols Nothing = False
+hasUnsolvedMetaMaybeTermFuel fuel sols (Just t) = termHasUnsolvedMetaFuel fuel sols t
 
 termHasUnsolvedMetaArgsFuel : Int -> Sols -> List (Term, Rig) -> Bool
 termHasUnsolvedMetaArgsFuel fuel sols args =
@@ -1004,13 +1023,13 @@ hasUnsolvedMetaValueFuel fuel sols v =
           Nothing => True
       VNeutral n =>
         case n of
-          NVar _name _lvl sp => hasUnsolvedMetaListFuel (fuel - 1) sols sp
-          NGlobal _g sp => hasUnsolvedMetaListFuel (fuel - 1) sols sp
+          NVar _name _lvl sp => hasUnsolvedMetaSpineFuel (fuel - 1) sols sp
+          NGlobal _g sp => hasUnsolvedMetaSpineFuel (fuel - 1) sols sp
       VPi _name _implicit _rig row dom clo => hasUnsolvedMetaValueFuel (fuel - 1) sols row || hasUnsolvedMetaValueFuel (fuel - 1) sols dom || hasUnsolvedMetaCloFuel (fuel - 1) sols clo
-      VLam _name _rig clo => hasUnsolvedMetaCloFuel (fuel - 1) sols clo
+      VLam _name _rig _slot clo => hasUnsolvedMetaCloFuel (fuel - 1) sols clo
       VCon _c args => hasUnsolvedMetaListFuel (fuel - 1) sols args
       VNat _n => False
-      VApp f a => hasUnsolvedMetaValueFuel (fuel - 1) sols f || hasUnsolvedMetaValueFuel (fuel - 1) sols a
+      VApp f a _rig => hasUnsolvedMetaValueFuel (fuel - 1) sols f || hasUnsolvedMetaValueFuel (fuel - 1) sols a
       -- 分支闭包必须一起扫：scrutinee 干净但分支体里的未解 meta 仍是真实残留。
       VCase scrut alts => hasUnsolvedMetaValueFuel (fuel - 1) sols scrut || hasUnsolvedMetaCaseAltsFuel (fuel - 1) sols alts
       -- tele 只有字段名 / multiplicity，不携带值；底座的 lambda 闭包体由值扫描下钻。
@@ -1033,6 +1052,20 @@ hasUnsolvedMetaListFuel fuel sols vs =
     case vs of
       [] => False
       v :: rest => hasUnsolvedMetaValueFuel (fuel - 1) sols v || hasUnsolvedMetaListFuel (fuel - 1) sols rest
+
+hasUnsolvedMetaSpineFuel : Int -> Sols -> List (Value, Rig) -> Bool
+hasUnsolvedMetaSpineFuel fuel sols vs =
+  if fuel <= 0 then
+    True
+  else
+    case vs of
+      [] => False
+      p :: rest =>
+        hasUnsolvedMetaValueFuel (fuel - 1) sols (firstOf p) || hasUnsolvedMetaSpineFuel (fuel - 1) sols rest
+
+hasUnsolvedMetaSlotFuel : Int -> Sols -> LamSlot -> Bool
+hasUnsolvedMetaSlotFuel fuel sols slot =
+  hasUnsolvedMetaMaybeTermFuel fuel sols slot.lamBinderTy || hasUnsolvedMetaMaybeTermFuel fuel sols slot.lamResultTy
 
 hasUnsolvedMetaCaseAltsFuel : Int -> Sols -> List VCaseAlt -> Bool
 hasUnsolvedMetaCaseAltsFuel fuel sols alts =
@@ -1071,14 +1104,14 @@ typeLevelOf _ = Nothing
 export levelEscapes : Int -> Int -> Value -> Bool
 levelEscapes limit depth (VNeutral n) =
   case n of
-    NVar _name lvl sp => lvl >= limit || levelEscapesList limit sp
-    NGlobal _g sp => levelEscapesList limit sp
+    NVar _name lvl sp => lvl >= limit || levelEscapesSpine limit sp
+    NGlobal _g sp => levelEscapesSpine limit sp
 levelEscapes limit depth (VPi name implicit rig row dom clo) =
   levelEscapes limit depth row || levelEscapes limit depth dom || levelEscapesClo limit clo
-levelEscapes limit depth (VLam name rig clo) = levelEscapesClo limit clo
-levelEscapes limit depth (VMeta m sp) = levelEscapesList limit sp
+levelEscapes limit depth (VLam name rig _slot clo) = levelEscapesClo limit clo
+levelEscapes limit depth (VMeta m sp) = levelEscapesSpine limit sp
 levelEscapes limit depth (VCon c args) = levelEscapesList limit args
-levelEscapes limit depth (VApp f a) = levelEscapes limit depth f || levelEscapes limit depth a
+levelEscapes limit depth (VApp f a _rig) = levelEscapes limit depth f || levelEscapes limit depth a
 levelEscapes limit depth (VCase scrut alts) =
   levelEscapes limit depth scrut || levelEscapesAlts limit alts
 -- tele 只有字段名 / multiplicity，不携带值；底座里的闭包由值遍历下钻。
@@ -1097,6 +1130,10 @@ levelEscapes limit depth (VBool b) = False
 export levelEscapesList : Int -> List Value -> Bool
 levelEscapesList limit [] = False
 levelEscapesList limit (v :: rest) = levelEscapes limit 0 v || levelEscapesList limit rest
+
+export levelEscapesSpine : Int -> List (Value, Rig) -> Bool
+levelEscapesSpine limit [] = False
+levelEscapesSpine limit (p :: rest) = levelEscapes limit 0 (firstOf p) || levelEscapesSpine limit rest
 
 export levelEscapesClo : Int -> Closure -> Bool
 levelEscapesClo limit (Closure env body) = levelEscapesList limit env

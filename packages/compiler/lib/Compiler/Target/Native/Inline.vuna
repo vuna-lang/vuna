@@ -620,7 +620,11 @@ inlineReps next (b :: brest) (a :: arest) inner =
   let
     (subs, lets, next2) = inlineReps next brest arest inner
     uses = countBinderUses b.irBinderId inner
-    fresh = mkIrBinder (Synthetic.backendBinderId next2) ("inline" ++ strFromInt next2)
+    freshTy =
+      case b.irBinderTy of
+        Just ty => Just ty
+        Nothing => Just IrTyOpaque
+    fresh = IrBinder (Synthetic.backendBinderId next2) (IrBUser ("inline" ++ strFromInt next2)) False freshTy
     bindFresh = ((b.irBinderId, IrVar fresh) :: subs, (fresh, a) :: lets, next2 + 1)
   in if uses == 0 then
     if pureCond a then ((b.irBinderId, a) :: subs, lets, next2) else bindFresh
@@ -1835,7 +1839,7 @@ cseDef (IrDef nm ar deps ty body recOk guard span) =
         case findCse (binderIds bs) inner inner of
           Just (key, expr) =>
             let
-              b = IrBinder (Synthetic.backendBinderId 500) (IrBUser "__cse") False Nothing
+              b = IrBinder (Synthetic.backendBinderId 500) (IrBUser "__cse") False (Just IrTyOpaque)
             in IrLet [b] expr (replaceCse key b inner)
           Nothing => inner
   in IrDef nm ar deps ty (IrDefBody bs body.defResultTy expr1) recOk guard span

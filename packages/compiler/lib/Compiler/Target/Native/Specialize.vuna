@@ -173,6 +173,7 @@ tyKey1 (IrTyArray a) = "a" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyRef a) = "r" ++ wrapKey (tyKey1 a)
 tyKey1 (IrTyData n args) = "d" ++ wrapKey n ++ tysKey args
 tyKey1 (IrTyFun d c) = "F" ++ wrapKey (tyKey1 d) ++ wrapKey (tyKey1 c)
+tyKey1 (IrTyEffFun row d c) = "E" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 d) ++ wrapKey (tyKey1 c)
 tyKey1 (IrTyEffArrow row a) = "A" ++ wrapKey (irRowKey row) ++ wrapKey (tyKey1 a)
 
 -- ---------------------------------------------------------------
@@ -315,6 +316,7 @@ defTblOf defs =
 -- ---------------------------------------------------------------
 isFunTy : Maybe IrTy -> Bool
 isFunTy (Just (IrTyFun _ _)) = True
+isFunTy (Just (IrTyEffFun _ _ _)) = True
 isFunTy _ = False
 
 -- ---------------------------------------------------------------

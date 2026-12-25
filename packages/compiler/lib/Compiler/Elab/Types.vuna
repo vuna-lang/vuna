@@ -1024,23 +1024,23 @@ refineValue ln refs fuel v =
         case n of
           NVar name lvl sp =>
             let
-              sp2 = map (refineValue ln refs (fuel - 1)) sp
+              sp2 = map (\p => (refineValue ln refs (fuel - 1) (firstOf p), secondOf p)) sp
             in case refineLookup lvl refs of
               Just r => applySpine ln (refineValue ln refs (fuel - 1) r) sp2
               Nothing => VNeutral (NVar name lvl sp2)
-          NGlobal g sp => VNeutral $ NGlobal g $ map (refineValue ln refs (fuel - 1)) sp
+          NGlobal g sp => VNeutral $ NGlobal g $ map (\p => (refineValue ln refs (fuel - 1) (firstOf p), secondOf p)) sp
       VCon c args => VCon c (map (refineValue ln refs (fuel - 1)) args)
-      VApp f a => VApp (refineValue ln refs (fuel - 1) f) (refineValue ln refs (fuel - 1) a)
+      VApp f a rig => VApp (refineValue ln refs (fuel - 1) f) (refineValue ln refs (fuel - 1) a) rig
       VCase scrut alts => VCase (refineValue ln refs (fuel - 1) scrut) (map (refineAlt ln refs (fuel - 1)) alts)
       VProj base c tele i fi => refineProj ln refs (fuel - 1) (refineValue ln refs (fuel - 1) base) c tele i fi
       VRecUpd base c tele idxs clo => VRecUpd (refineValue ln refs (fuel - 1) base) c tele idxs (refineClo ln refs (fuel - 1) clo)
       VProjAt base offset fieldTy => VProjAt (refineValue ln refs (fuel - 1) base) (refineValue ln refs (fuel - 1) offset) fieldTy
       VIf c th el => VIf (refineValue ln refs (fuel - 1) c) (refineClo ln refs (fuel - 1) th) (refineClo ln refs (fuel - 1) el)
-      VMeta m sp => VMeta m (map (refineValue ln refs (fuel - 1)) sp)
+      VMeta m sp => VMeta m (map (\p => (refineValue ln refs (fuel - 1) (firstOf p), secondOf p)) sp)
       VType _ => v
       VPi name im rig row dom clo =>
         VPi name im rig (refineValue ln refs (fuel - 1) row) (refineValue ln refs (fuel - 1) dom) (refineClo ln refs (fuel - 1) clo)
-      VLam name rig clo => VLam name rig (refineClo ln refs (fuel - 1) clo)
+      VLam name rig slot clo => VLam name rig slot (refineClo ln refs (fuel - 1) clo)
       VInt _ => v
       VNat _ => v
       VStr _ => v

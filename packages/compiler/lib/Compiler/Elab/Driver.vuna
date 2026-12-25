@@ -9,6 +9,7 @@ import Base.Container.HashMap as HashMap
 import Compiler.Core.Term
 import Compiler.Core.Eval
 import Compiler.Core.Conv
+import Compiler.Core.MainEntry
 import Compiler.Common.ErrorCatalog
 import Compiler.Elab.Data
 import Compiler.Elab.Case
@@ -1025,88 +1026,30 @@ findDefByName : String -> List DtDef -> Maybe DtDef
 findDefByName name [] = Nothing
 findDefByName name (d :: rest) = if dtDefName d == name then Just d else findDefByName name rest
 
--- 零参箭头（统一 TPi Unit 形）的 (row, result)。
-zeroArgArrowTermParts : LangNames -> Term -> Maybe (Term, Term)
-zeroArgArrowTermParts ln (TPi _ False _ row dom cod) =
-  if isUnitDomain ln dom then Just (row, cod) else Nothing
-zeroArgArrowTermParts _ _ = Nothing
-
--- main 结果类型拆掉动作层后的内层类型：`() ->{r} a`（非空行由入口执行边界执行；
--- 行必须是 Nil 或内建效应行，否则入口检查报 TC_UnhandledEffects）。返回
--- ("eff"/"other", 内层类型)；纯 main 的内层就是它自己。
-mainActionOf : LangNames -> Term -> (String, Term)
-mainActionOf ln ty =
-  case zeroArgArrowTermParts ln ty of
-    Just p =>
-      if rowTermIsNil ln (firstOf p) then ("other", ty) else ("eff", secondOf p)
-    Nothing => ("other", ty)
-
--- 内建 io 效应行（表见 `Intrinsics.builtinEffects`）。entry 允许这类行，
--- 由隐藏入口执行边界执行；用户自定义的未处理效应仍报 TC_UnhandledEffects。
-isBuiltinIoLabel : LangNames -> Value -> Bool
-isBuiltinIoLabel ln (VNeutral (NGlobal g _)) = isBuiltinEffectTag ln g
-isBuiltinIoLabel _ _ = False
-
--- 行条目拆出真正的效应标签；别名按定义展开（`{console}` → 内部效应族）。
-builtinIoLabelOf : Ec -> Value -> Maybe Value
-builtinIoLabelOf ec label =
-  let
-    forced = forceVal ec label
-  in case forced of
-    VNeutral (NGlobal g sp) =>
-      if g == effLabelName (ecLangOf ec) then
-        case sp of
-          inner :: _ => Just (forceVal ec inner)
-          _ => Nothing
-      else
-        Just forced
-    _ => Nothing
-
-isBuiltinIoRowValue : Ec -> Int -> Value -> Bool
-isBuiltinIoRowValue ec fuel row =
-  if fuel <= 0 then
-    False
-  else
-    case forceVal ec row of
-      VCon g args =>
-        if g == effRowNilCtor (ecLangOf ec) then
-          True
-        else if g == effRowConsCtor (ecLangOf ec) then
-          case args of
-            label :: tail :: _ =>
-              case builtinIoLabelOf ec label of
-                Just real => isBuiltinIoLabel (ecLangOf ec) real && isBuiltinIoRowValue ec (fuel - 1) tail
-                Nothing => False
-            _ => False
-        else
-          False
-      _ => False
-
 -- | 入口行检查：`main : () ->{} a` 或 `() ->{内建 io 效应} a`；其余行报未处理效应。
+-- 行分类走 `Core.MainEntry` 的语义归约结果（与 Lowering 同源），诊断文本仍用 Elab 的
+-- 标签展示。
 mainEntryRowCheck : Ec -> List (String, Term) -> Span -> Term -> Check Int
-mainEntryRowCheck ec bodies sp ty =
-  case zeroArgArrowTermParts (ecLangOf ec) ty of
+mainEntryRowCheck ec _bodies sp ty =
+  let
+    ln = ecLangOf ec
+  in case zeroArgArrowTermParts ln ty of
     Just p =>
-      let
-        row = firstOf p
-        rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval (ecLangOf ec) [] row)
-      in if isNilRowValue ec rowV then
-        OkC 0
-      else if isBuiltinIoRowValue ec 64 rowV then
-        OkC 0
-      else
-        case rowEffectLabels 64 ec rowV of
-          Just labels => if labels == [] then OkC 0 else tcErr1 sp (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels)
-          Nothing => tcErr1 sp (UnhandledEffects (showTerm row)) (showTerm row)
+      let row = firstOf p
+      in case classifyMainRow ln (ecDefTbl ec) (ecSolsP ec) row of
+           MainRowEmpty => OkC 0
+           MainRowBuiltin _ => OkC 0
+           MainRowUnhandled =>
+             let
+               rowV = force (ecDefTbl ec) (ecSolsP ec) defaultFuel (eval ln [] row)
+             in case rowEffectLabels 64 ec rowV of
+                  Just labels => if labels == [] then OkC 0 else tcErr1 sp (UnhandledEffects (joinEffectLabels labels)) (joinEffectLabels labels)
+                  Nothing => tcErr1 sp (UnhandledEffects (showTerm row)) (showTerm row)
     Nothing => OkC 0
 
--- main 结果类型是否是内建展示类型（与 Lowering.Env.mainShowRtIr 的集合一致）。
+-- main 结果类型是否是内建展示类型：与 Lowering 共用 `Core.MainEntry` 的展示类型表。
 mainShowBuiltinTy : LangNames -> Value -> Bool
-mainShowBuiltinTy ln (VNeutral n) =
-  case n of
-    NGlobal g [] => memName g [intTypeName ln, natTypeName ln, strTypeName ln, boolTypeName ln, floatTypeName ln]
-    _ => False
-mainShowBuiltinTy _ _ = False
+mainShowBuiltinTy ln v = mainShowKindIsBuiltin (mainShowKindOfValue ln v)
 
 -- main 不能带显式/隐式参数：入口 `main` 是零参的；结果类型（拆掉动作层之后）出现
 -- 函数类型就说明 main 带参数，这是 arity 错误、不是 `Show` 缺失。
@@ -1137,48 +1080,37 @@ data MainEntryShape : Type where
   -- | 其它 Pi 形状（多个参数、domain 不是 `Unit`、隐式 binder）。
   MeUnsupported : MainEntryShape
 
--- | 入口类型 → 形状。零参效应箭头（非空行）直接是动作值；空行零参箭头是纯 Unit 函数，
--- 合成 wrapper 应用 `main MkUnit`。其它 Pi 形状不支持。
-mainEntryShapeOf : LangNames -> Term -> MainEntryShape
-mainEntryShapeOf ln (TPi _ implicit _ row dom cod) =
-  if implicit || not (isUnitDomain ln dom) || mainHasParams cod then
+-- | 入口类型 → 形状。零参效应箭头（语义非空行）直接是动作值；语义空行的零参箭头
+-- 是纯 Unit 函数，合成 wrapper 应用 `main MkUnit`。其它 Pi 形状不支持。
+mainEntryShapeOf : LangNames -> HashMap String Term -> Sols -> Term -> MainEntryShape
+mainEntryShapeOf ln defs sols (TPi _ implicit _ row dom cod) =
+  if implicit || not (isUnitTypeTerm ln dom) || mainHasParams cod then
     MeUnsupported
-  else if rowTermIsNil ln row then
-    MeUnitFn row cod
-  else
-    MeValue
-mainEntryShapeOf _ _ = MeValue
-
-rowTermIsNil : LangNames -> Term -> Bool
-rowTermIsNil ln (TCon c args) = c == effRowNilCtor ln && isNilTermArgs args
-rowTermIsNil _ _ = False
-
-isNilTermArgs : List a -> Bool
-isNilTermArgs [] = True
-isNilTermArgs _ = False
+  else case classifyMainRow ln defs sols row of
+         MainRowEmpty => MeUnitFn row cod
+         _ => MeValue
+mainEntryShapeOf _ _ _ _ = MeValue
 
 -- | 纯 `Unit` 函数入口 wrapper 的结果类型就是直接结果。
 mainUnitWrapperTy : Term -> Term -> Span -> Term
 mainUnitWrapperTy _row cod _sp = cod
 
--- | 内建 `Unit` 类型项（`()` 在类型位置的归一结果）。
-isUnitDomain : LangNames -> Term -> Bool
-isUnitDomain ln (TGlobal g) = g == unitTypeName ln
-isUnitDomain _ _ = False
-
 -- | 收尾阶段的入口形状判定与 wrapper 合成：返回（入口绑定名，定义表，合成定义名）。
 -- `MeValue` 原样返回；`MeUnitFn` 追加 wrapper 并返回它的名字；其它 Pi 形状报
 -- `TC_MainEntryUnsupported`（入口不存在时不做任何判断）。
-synthMainEntry : LangNames -> Maybe String -> List DtDef -> Check (Maybe String, List DtDef, List String)
+synthMainEntry : Ec -> Maybe String -> List DtDef -> Check (Maybe String, List DtDef, List String)
 synthMainEntry _ Nothing defs = OkC (Nothing, defs, [])
-synthMainEntry ln (Just mainName) defs =
-  case findDefByName mainName defs of
+synthMainEntry ec (Just mainName) defs =
+  let
+    ln = ecLangOf ec
+    rowTbl = HashMap.fromList (matchedBodies defs)
+  in case findDefByName mainName defs of
     Nothing => OkC (Just mainName, defs, [])
     Just mainDef =>
       let
         sp = fromMaybe spanEmpty (dtDefSpan mainDef)
         ty = dtDefType mainDef
-      in case mainEntryShapeOf ln ty of
+      in case mainEntryShapeOf ln rowTbl (ecSolsP ec) ty of
         MeValue => OkC (Just mainName, defs, [])
         MeUnsupported => mainEntryUnsupported sp ty
         MeUnitFn row cod =>
@@ -1221,15 +1153,13 @@ synthMainShowFor ec globals mainName defs =
             Nothing => Span "" 0 0 0 0 0 0
         ty = dtDefType mainDef
         bodies = matchedBodies defs
-        p = mainActionOf (ecLangOf ec) ty
-        inner = secondOf p
-        kind = firstOf p
+        inner = mainResultTerm (ecLangOf ec) (HashMap.fromList (matchedBodies defs)) (ecSolsP ec) ty
       in if mainHasParams inner then
         mainArityErr sp inner
       else
         Compiler.Common.Check.bind
           (mainEntryRowCheck ec globals sp ty)
-          (\_ => synthMainShowInner ec globals defs bodies sp inner kind)
+          (\_ => synthMainShowInner ec globals defs bodies sp inner)
 
 -- 定义名 → 体的表（入口行检查与 Show 合成共用一次构造）。
 matchedBodies : List DtDef -> List (String, Term)
@@ -1241,8 +1171,8 @@ matchedBodies defs =
           Nothing => []
     ) defs
 
-synthMainShowInner : Ec -> List (String, Term) -> List DtDef -> List (String, Term) -> Span -> Term -> String -> Check (List DtDef, List String)
-synthMainShowInner ec globals defs bodies sp inner _kind =
+synthMainShowInner : Ec -> List (String, Term) -> List DtDef -> List (String, Term) -> Span -> Term -> Check (List DtDef, List String)
+synthMainShowInner ec globals defs bodies sp inner =
   let
     ln = ecLangOf ec
     tyVal = force (HashMap.fromList bodies) (ecSolsP ec) defaultFuel (eval ln [] inner)
@@ -1258,7 +1188,7 @@ synthMainShowGo ec globals defs sp tyVal =
     Just cls =>
       let
         mname = classMethodProjection cls.dtClassMethods "show"
-        dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [tyVal])
+        dictTy = VNeutral (NGlobal (dictTypeName (dtClassName cls)) [(tyVal, Rig0)])
       in case searchInstanceIn globals emptyCtx ec dictTy sp of
         ErrC e => mainShowMissing ln sp tyVal
         OkC (dictTerm, _) =>
@@ -1334,7 +1264,7 @@ finishCore termAux decls entryMain core =
               \extra =>
                 let
                   allDefs0 = obsPure "vuna.elab.rezonk" (\_ => rezonkDefs ec4 (append instDefs (append extra defs)))
-                in Compiler.Common.Check.bind (obsCheck "vuna.elab.main.entry" (\_ => synthMainEntry (ecLangOf ec4) entryMain allDefs0)) (
+                in Compiler.Common.Check.bind (obsCheck "vuna.elab.main.entry" (\_ => synthMainEntry ec4 entryMain allDefs0)) (
                     \p =>
                       case p of
                         (entryName, entryDefs, entrySynthetic) =>

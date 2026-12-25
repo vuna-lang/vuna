@@ -896,6 +896,7 @@ resultTyOf (Just ty) = Just (peelFun ty)
 -- | 剥到非函数类型。
 peelFun : IrTy -> IrTy
 peelFun (IrTyFun _ c) = peelFun c
+peelFun (IrTyEffFun row _ c) = IrTyEffArrow row c
 peelFun t = t
 
 -- | 命名 clause 是否是 answer row。派发 / 擦除之后 clause lambda 自己的返回标注可能
@@ -970,6 +971,7 @@ peelArrows n ty =
   else
     case ty of
       Just (IrTyFun _ cod) => peelArrows (n - 1) (Just cod)
+      Just (IrTyEffFun row _ cod) => if n == 1 then Just (IrTyEffArrow row cod) else Nothing
       _ => Nothing
 
 -- | 命名 clause 的 lambda 结果类型：从定义签名按 lambda 运行时形参数剥出。
@@ -1271,6 +1273,7 @@ betaReduceAltM fuel m =
 --   保守拒绝。
 isAbortResult : Maybe IrTy -> Bool
 isAbortResult (Just (IrTyEffArrow _ _)) = False
+isAbortResult (Just (IrTyEffFun _ _ _)) = False
 isAbortResult (Just (IrTyData _ _)) = True
 isAbortResult (Just IrTyInt) = True
 isAbortResult (Just IrTyStr) = True
@@ -1299,6 +1302,7 @@ isFunBinder : IrBinder -> Bool
 isFunBinder b =
   case b.irBinderTy of
     Just (IrTyFun _ _) => True
+    Just (IrTyEffFun _ _ _) => True
     _ => False
 
 -- | 表达式剥掉包装后是否就是给定 binder。
