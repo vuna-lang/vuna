@@ -1641,6 +1641,8 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
       -- 其它表达式仍报 invalid type expression。
       EInt n _ => OkC ty
       EStr s _ => OkC ty
+      -- 类型位置的 `[label, ...]` 是结构 Row 字面量，不是值层容器字面量收集。
+      EListLit elems sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound) elems)) (\es2 => OkC (EListLit es2 sp))
       EVar name sp =>
         if memName name bound then OkC ty
         else if isMacroRefName name then
