@@ -135,8 +135,8 @@ ityToTermEnv ln env (IArrow@{ name, implicit, kind, row, dom, cod }) =
   in TPi@{ name, implicit, rig, row = rowTerm, dom = domTerm, cod = ityToTermEnv ln (name :: env) cod }
 ityToTermEnv ln env (IGlobal n) = TGlobal n
 ityToTermEnv ln env (IIoResult elem) =
-  TApp@{ fn = TGlobal (langItemValue ln LiIoResultFamily), arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
-ityToTermEnv ln env IIoRead = TGlobal (langItemValue ln LiIoReadFamily)
+  TApp@{ fn = TGlobal (effectItemName ln LiIoResultFamily), arg = ityToTermEnv ln env elem, rig = Rig0, span = spanEmpty }
+ityToTermEnv ln env IIoRead = TGlobal (effectItemName ln LiIoReadFamily)
 ityToTermEnv ln env (IVar name) =
   case indexOfName name env of
     Just i => TVar name i (Span "" 0 0 0 0 0 0)
@@ -234,7 +234,7 @@ stScopeTypeTerm =
         name = "_", implicit = False, kind = BBValue, row = BRowEmpty,
         dom = IArrow@{
           name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy,
-          cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel (BRLibrary LiStName) [BRowArgVar "s"] (BRowVar "r"), dom = IUnit, cod = (IVar "b") }
+          cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel (BRLabelProtocol LiStName) [BRowArgVar "s"] (BRowVar "r"), dom = IUnit, cod = (IVar "b") }
         },
         cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowVar "r", dom = IUnit, cod = (IVar "b") }
       }
@@ -251,7 +251,7 @@ stScopePureTypeTerm =
       name = "_", implicit = False, kind = BBValue, row = BRowEmpty,
       dom = IArrow@{
         name = "s", implicit = True, kind = BBType, row = BRowEmpty, dom = ITy,
-        cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel (BRLibrary LiStName) [BRowArgVar "s"] BRowEmpty, dom = IUnit, cod = (IVar "b") }
+        cod = IArrow@{ name = "_", implicit = False, kind = BBValue, row = BRowLabel (BRLabelProtocol LiStName) [BRowArgVar "s"] BRowEmpty, dom = IUnit, cod = (IVar "b") }
       },
       cod = (IVar "b")
     }

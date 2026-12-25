@@ -801,11 +801,11 @@ isReplTupleCtor c =
 
 -- | `Prelude.Maybe.Just` 的构造子全名（REPL 显示 `Just 1` 用）。
 replJustName : LangNames -> String
-replJustName ln = langItemValue ln LiMaybeJustCtor
+replJustName ln = coreItemName ln LiMaybeJustCtor
 
 -- | `Prelude.Maybe.Nothing` 的构造子全名（REPL 显示 `Nothing` 用）。
 replNothingName : LangNames -> String
-replNothingName ln = langItemValue ln LiMaybeNothingCtor
+replNothingName ln = coreItemName ln LiMaybeNothingCtor
 
 export dtEvalExprIn : LangNames -> DtProgram -> Expr -> Check String
 dtEvalExprIn ln prog expr = Compiler.Common.Check.bind (dtEvalExprInInfo ln prog expr) (\p => OkC (firstOf p))

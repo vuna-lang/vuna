@@ -31,7 +31,8 @@ export data BuiltinRowArg(..) : Type where
 
 -- | 内建行引用里的标签身份：库级效应标签经导出表解析，io 是编译器内部固定标记。
 export data BuiltinRowLabel(..) : Type where
-  BRLibrary : LangItem -> BuiltinRowLabel
+  BRLabelProtocol : ProtocolItem -> BuiltinRowLabel
+  BRLabelEffect : EffectItem -> BuiltinRowLabel
   BRIo : BuiltinRowLabel
 
 -- | io 标记的规范身份（编译器内部原语效应，不来自源码声明或导出）。
@@ -40,7 +41,8 @@ ioEffectTagName = "Prelude.Io.io"
 
 -- | 行标签身份 → canonical 全名。
 export builtinRowLabelName : LangNames -> BuiltinRowLabel -> String
-builtinRowLabelName ln (BRLibrary item) = langItemValue ln item
+builtinRowLabelName ln (BRLabelProtocol item) = protocolItemName ln item
+builtinRowLabelName ln (BRLabelEffect item) = effectItemName ln item
 builtinRowLabelName _ BRIo = ioEffectTagName
 
 -- | 内建签名里的行引用：空行、外层行变量、效应标签（身份 + 类型参数）加可选行尾。
@@ -116,28 +118,28 @@ export record TypeIntrinsic(..) where
 
 -- | 内建类型构造子的源码名（`Elab` / `Lowering` 的判定与渲染共用，避免同一字面串多处手写）。
 export arrayTypeName : LangNames -> String
-arrayTypeName ln = langItemValue ln LiArrayTypeName
+arrayTypeName ln = coreItemName ln LiArrayTypeName
 
 -- | `Prelude.Unit.Unit` 的 canonical 族名。
 export unitTypeName : LangNames -> String
-unitTypeName ln = langItemValue ln LiUnitTypeName
+unitTypeName ln = coreItemName ln LiUnitTypeName
 
 -- | `Prelude.Unit.Unit` 的 canonical 构造子名。
 export unitCtorName : LangNames -> String
-unitCtorName ln = langItemValue ln LiUnitCtorName
+unitCtorName ln = coreItemName ln LiUnitCtorName
 
 -- | `Vec` 的 canonical 族名（IR / 签名里用它引用）。
 export vecTypeName : LangNames -> String
-vecTypeName ln = langItemValue ln LiVecTypeName
+vecTypeName ln = coreItemName ln LiVecTypeName
 
 -- | `Vec.get` 的 canonical 全名：平坦表示下 lowering 把它直接降到数组取下标。
 export vecGetName : LangNames -> String
-vecGetName ln = langItemValue ln LiVecGetName
+vecGetName ln = backendItemName ln LiVecGetName
 
 -- | `Vec` 平坦表示的源级标记：该标记存在时，后端正向把 `Vec` 渲染成元素数组、
 -- 并把 `Nil` / `(::)` 降到数组构造。未 export 的空族，只作表示 pragma。
 export vecFlatMarkerName : LangNames -> String
-vecFlatMarkerName ln = langItemValue ln LiVecFlatMarkerName
+vecFlatMarkerName ln = backendItemName ln LiVecFlatMarkerName
 
 -- | `@vuna@Cell a`：`Base.Container.MutRef` 私有的可变单元类型（源码写不出）。
 export cellTypeName : String
@@ -236,31 +238,31 @@ builtinEffectOf BkIo =
     Nothing
 builtinEffectOf BkConsole =
   BuiltinEffect
-    (BRLibrary LiEffectConsoleTag)
+    (BRLabelEffect LiEffectConsoleTag)
     (Just "Prelude.Vuna__consoleDefault")
 builtinEffectOf BkFs =
   BuiltinEffect
-    (BRLibrary LiEffectFsTag)
+    (BRLabelEffect LiEffectFsTag)
     (Just "Prelude.Vuna__fsDefault")
 builtinEffectOf BkClock =
   BuiltinEffect
-    (BRLibrary LiEffectClockTag)
+    (BRLabelEffect LiEffectClockTag)
     (Just "Prelude.Vuna__clockDefault")
 builtinEffectOf BkEnv =
   BuiltinEffect
-    (BRLibrary LiEffectEnvTag)
+    (BRLabelEffect LiEffectEnvTag)
     (Just "Prelude.Vuna__envDefault")
 builtinEffectOf BkProcess =
   BuiltinEffect
-    (BRLibrary LiEffectProcessTag)
+    (BRLabelEffect LiEffectProcessTag)
     (Just "Base.Effect.Process.Vuna__processDefault")
 builtinEffectOf BkStdin =
   BuiltinEffect
-    (BRLibrary LiEffectStdinTag)
+    (BRLabelEffect LiEffectStdinTag)
     (Just "Base.Effect.Stdin.Vuna__stdinDefault")
 builtinEffectOf BkTty =
   BuiltinEffect
-    (BRLibrary LiEffectTtyTag)
+    (BRLabelEffect LiEffectTtyTag)
     (Just "Base.Effect.Tty.Vuna__ttyDefault")
 
 -- | 家族 → 行标签全名（库级标签查已解析表，io 用内部固定身份）。
@@ -475,15 +477,15 @@ isDebugOnlyName name = name == assertIntrinsicName || name == todoIntrinsicName
 -- 形状：`Row : Type 1`（`Nil` / `(::)`；行条目是 `EffLabel f`）。
 -- | 效应行族 `Prelude.Row`（Type-1 数据）。
 export effRowFamilyName : LangNames -> String
-effRowFamilyName ln = langItemValue ln LiActionRowFamilyName
+effRowFamilyName ln = protocolItemName ln LiActionRowFamilyName
 
 -- | 空行构造子 `Prelude.Row.Nil`。
 export effRowNilCtor : LangNames -> String
-effRowNilCtor ln = langItemValue ln LiActionRowNilCtor
+effRowNilCtor ln = protocolItemName ln LiActionRowNilCtor
 
 -- | 行扩展构造子 `Prelude.Row.(::)`（标签 + 尾行）。
 export effRowConsCtor : LangNames -> String
-effRowConsCtor ln = langItemValue ln LiActionRowConsCtor
+effRowConsCtor ln = protocolItemName ln LiActionRowConsCtor
 
 rowRestrictHiddenName : String
 rowRestrictHiddenName = "@vuna@row@restrict"
@@ -501,7 +503,7 @@ effRowExtendName _ = rowExtendHiddenName
 
 -- | 无实例名的行标签 `Prelude.EffLabel`（`EffLabel : (Type -> Type) -> Type`）。
 export effLabelName : LangNames -> String
-effLabelName ln = langItemValue ln LiActionLabelName
+effLabelName ln = protocolItemName ln LiActionLabelName
 
 -- | 编译器生成行标签时使用的内部引用标记；Resolver 按当前 LangNames 解析到
 -- 真实行标签类型（源码 EffLabel 或编译器注入的 `Prelude.Vuna__row__label`）。
@@ -510,53 +512,53 @@ internalRowLabelRef = "@vuna@row@label"
 
 -- | 结构记录字段条目 `Prelude.Field`（`Field : String -> Type -> Type`）。
 export fieldTypeName : LangNames -> String
-fieldTypeName ln = langItemValue ln LiFieldTypeName
+fieldTypeName ln = protocolItemName ln LiFieldTypeName
 
 -- | 结构记录类型 `Prelude.Struct`（`Struct : Row -> Type`）。
 export structTypeName : LangNames -> String
-structTypeName ln = langItemValue ln LiStructTypeName
+structTypeName ln = protocolItemName ln LiStructTypeName
 
 -- | 依赖对类型 `Prelude.Sigma`（`Sigma : (a : Type) -> (a -> Type) -> Type`）。
 export sigmaTypeName : LangNames -> String
-sigmaTypeName ln = langItemValue ln LiSigmaTypeName
+sigmaTypeName ln = coreItemName ln LiSigmaTypeName
 
 -- | 依赖对构造子 `Prelude.Sigma.MkSigma`。
 export sigmaCtorName : LangNames -> String
-sigmaCtorName ln = langItemValue ln LiSigmaCtorName
+sigmaCtorName ln = coreItemName ln LiSigmaCtorName
 
 -- | 依赖对投影 `Prelude.fst` / `Prelude.snd`。
 export sigmaFstName : LangNames -> String
-sigmaFstName ln = langItemValue ln LiSigmaFstName
+sigmaFstName ln = coreItemName ln LiSigmaFstName
 
 export sigmaSndName : LangNames -> String
-sigmaSndName ln = langItemValue ln LiSigmaSndName
+sigmaSndName ln = coreItemName ln LiSigmaSndName
 
 -- | 作用域状态行引用：`st s`（`s` 必须由外层隐式类型 binder 绑定）。
 export stRowRef : BuiltinRow
-stRowRef = BRowLabel (BRLibrary LiStName) [BRowArgVar "s"] BRowEmpty
+stRowRef = BRowLabel (BRLabelProtocol LiStName) [BRowArgVar "s"] BRowEmpty
 
 
 -- | 内建 io 能力行引用（规范标签族）：原语分别挂到对应能力效应。
 export consoleRowRef : BuiltinRow
-consoleRowRef = closedLabelRow (BRLibrary LiEffectConsoleTag)
+consoleRowRef = closedLabelRow (BRLabelEffect LiEffectConsoleTag)
 
 export fsRowRef : BuiltinRow
-fsRowRef = closedLabelRow (BRLibrary LiEffectFsTag)
+fsRowRef = closedLabelRow (BRLabelEffect LiEffectFsTag)
 
 export clockRowRef : BuiltinRow
-clockRowRef = closedLabelRow (BRLibrary LiEffectClockTag)
+clockRowRef = closedLabelRow (BRLabelEffect LiEffectClockTag)
 
 export envRowRef : BuiltinRow
-envRowRef = closedLabelRow (BRLibrary LiEffectEnvTag)
+envRowRef = closedLabelRow (BRLabelEffect LiEffectEnvTag)
 
 export processRowRef : BuiltinRow
-processRowRef = closedLabelRow (BRLibrary LiEffectProcessTag)
+processRowRef = closedLabelRow (BRLabelEffect LiEffectProcessTag)
 
 export stdinRowRef : BuiltinRow
-stdinRowRef = closedLabelRow (BRLibrary LiEffectStdinTag)
+stdinRowRef = closedLabelRow (BRLabelEffect LiEffectStdinTag)
 
 export ttyRowRef : BuiltinRow
-ttyRowRef = closedLabelRow (BRLibrary LiEffectTtyTag)
+ttyRowRef = closedLabelRow (BRLabelEffect LiEffectTtyTag)
 
 -- | 编译器内部 io 标记行引用：所有隐藏宿主原语直接挂在这个内部标签上。
 export ioRowRef : BuiltinRow
@@ -698,61 +700,61 @@ builtinDeclaredTypeNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln,
 
 -- | `Int` primitive 类型的源码名字。
 export intTypeName : LangNames -> String
-intTypeName ln = langItemValue ln LiIntTypeName
+intTypeName ln = coreItemName ln LiIntTypeName
 
 -- | `String` primitive 类型的源码名字。
 export strTypeName : LangNames -> String
-strTypeName ln = langItemValue ln LiStrTypeName
+strTypeName ln = coreItemName ln LiStrTypeName
 
 -- | `Float` primitive 类型的源码名字（运行时是 IEEE-754 double，无 data 声明）。
 export floatTypeName : LangNames -> String
-floatTypeName ln = langItemValue ln LiFloatTypeName
+floatTypeName ln = coreItemName ln LiFloatTypeName
 
 -- | Bool 的完整符号身份：它是 Prelude 里的普通 data 声明，身份 = `Prelude.Bool`。
 export boolTypeName : LangNames -> String
-boolTypeName ln = langItemValue ln LiBoolTypeName
+boolTypeName ln = coreItemName ln LiBoolTypeName
 
 -- | canonical `True` 构造子的完整符号。
 export boolTrueCtor : LangNames -> String
-boolTrueCtor ln = langItemValue ln LiBoolTrueCtor
+boolTrueCtor ln = coreItemName ln LiBoolTrueCtor
 
 -- | canonical `False` 构造子的完整符号。
 export boolFalseCtor : LangNames -> String
-boolFalseCtor ln = langItemValue ln LiBoolFalseCtor
+boolFalseCtor ln = coreItemName ln LiBoolFalseCtor
 
 -- | Nat 的完整符号身份（`Prelude.Nat.Nat`）；运行时表示固定为机器整数
 -- （Zero=0、Succ n=n+1 饱和），所以**不生成**变体类型（见 `Ir.Model` 的 `IrTyDecl`）。
 export natTypeName : LangNames -> String
-natTypeName ln = langItemValue ln LiNatTypeName
+natTypeName ln = coreItemName ln LiNatTypeName
 
 -- | canonical `Zero` 构造子的完整符号。
 export natZeroCtor : LangNames -> String
-natZeroCtor ln = langItemValue ln LiNatZeroCtor
+natZeroCtor ln = coreItemName ln LiNatZeroCtor
 
 -- | canonical `Succ` 构造子的完整符号。
 export natSuccCtor : LangNames -> String
-natSuccCtor ln = langItemValue ln LiNatSuccCtor
+natSuccCtor ln = coreItemName ln LiNatSuccCtor
 
 -- | Fin 的完整符号身份（`Prelude.Fin`）；和 Nat 一样运行时表示固定为
 -- 机器整数（FZero=0、FSucc n=n+1 饱和），所以**不生成**变体类型。
 export finTypeName : LangNames -> String
-finTypeName ln = langItemValue ln LiFinTypeName
+finTypeName ln = coreItemName ln LiFinTypeName
 
 -- | canonical `FZero` 构造子的完整符号。
 export finZeroCtor : LangNames -> String
-finZeroCtor ln = langItemValue ln LiFinZeroCtor
+finZeroCtor ln = coreItemName ln LiFinZeroCtor
 
 -- | canonical `FSucc` 构造子的完整符号。
 export finSuccCtor : LangNames -> String
-finSuccCtor ln = langItemValue ln LiFinSuccCtor
+finSuccCtor ln = coreItemName ln LiFinSuccCtor
 
 -- | `finToNat`（`Fin n -> Nat`）：Fin 已是 int，运行时就是恒等。
 export finToNatName : LangNames -> String
-finToNatName ln = langItemValue ln LiFinToNatName
+finToNatName ln = backendItemName ln LiFinToNatName
 
 -- | `finOfNatSucc`（`Vec.tabulate` 的下标构造）：Fin 已是 int，运行时是 `min i k`，不必按构造子递归。
 export finOfNatSuccName : LangNames -> String
-finOfNatSuccName ln = langItemValue ln LiFinOfNatSuccName
+finOfNatSuccName ln = backendItemName ln LiFinOfNatSuccName
 
 -- | 类型位置的放行面：primitive 类型名 + 内建类型构造子。
 -- | 源码短名 → 类型身份的 canonical 文本（primitive 与内建类型构造子）。
@@ -794,15 +796,15 @@ isIntrinsicTypeName ln name = memName name (builtinTypeNames ln)
 
 -- | List 的完整符号身份（base 里普通 data 声明，不是短名）：List 的判定只认它。
 export listFamilyName : LangNames -> String
-listFamilyName ln = langItemValue ln LiListFamilyName
+listFamilyName ln = coreItemName ln LiListFamilyName
 
 -- | canonical `Nil` 构造子的完整符号。
 export listNilCtor : LangNames -> String
-listNilCtor ln = langItemValue ln LiListNilCtor
+listNilCtor ln = coreItemName ln LiListNilCtor
 
 -- | canonical cons 构造子（`::`）的完整符号。
 export listConsCtor : LangNames -> String
-listConsCtor ln = langItemValue ln LiListConsCtor
+listConsCtor ln = coreItemName ln LiListConsCtor
 
 -- ---------------------------------------------------------------
 -- canonical 族表
@@ -873,48 +875,48 @@ cmpSpecializedTyNames ln = [intTypeName ln, strTypeName ln, floatTypeName ln, bo
 -- | 模板字符串插值的 class 的 canonical 名。编译器把 `${e}` 降级成对
 -- `interp` 方法投影的调用（`Loader.Resolve`），转换语义完全由 base 里的实例决定。
 export interpTypeName : LangNames -> String
-interpTypeName ln = langItemValue ln LiInterpTypeName
+interpTypeName ln = classItemName ln LiInterpTypeName
 
 -- | 模板插值 class 的 `interp` 方法的 canonical 名。
 export interpMethodName : LangNames -> String
-interpMethodName ln = langItemValue ln LiInterpMethodName
+interpMethodName ln = classItemName ln LiInterpMethodName
 
 -- | 字面量转换：`FromString` class 的 canonical 名（checking 位置的字符串字面量按
 -- 期望类型降级时用；声明在 base 的 `Prelude.FromString`）。
 export fromStringTypeName : LangNames -> String
-fromStringTypeName ln = langItemValue ln LiFromStringTypeName
+fromStringTypeName ln = classItemName ln LiFromStringTypeName
 
 -- | `FromString` 的方法投影 canonical 名。
 export fromStringMethodName : LangNames -> String
-fromStringMethodName ln = langItemValue ln LiFromStringMethodName
+fromStringMethodName ln = classItemName ln LiFromStringMethodName
 
 -- | 字面量转换：`FromInt` class 的 canonical 名（声明在 base 的 `Prelude.FromInt`）。
 export fromIntTypeName : LangNames -> String
-fromIntTypeName ln = langItemValue ln LiFromIntTypeName
+fromIntTypeName ln = classItemName ln LiFromIntTypeName
 
 -- | `FromInt` 的方法投影 canonical 名。
 export fromIntMethodName : LangNames -> String
-fromIntMethodName ln = langItemValue ln LiFromIntMethodName
+fromIntMethodName ln = classItemName ln LiFromIntMethodName
 
 -- | 字面量转换：`FromFloat` class 的 canonical 名（声明在 base 的 `Base.Data.Float`）。
 export fromFloatTypeName : LangNames -> String
-fromFloatTypeName ln = langItemValue ln LiFromFloatTypeName
+fromFloatTypeName ln = classItemName ln LiFromFloatTypeName
 
 -- | `FromFloat` 的方法投影 canonical 名。
 export fromFloatMethodName : LangNames -> String
-fromFloatMethodName ln = langItemValue ln LiFromFloatMethodName
+fromFloatMethodName ln = classItemName ln LiFromFloatMethodName
 
 -- | 容器字面量收集 class `Collection` 的 canonical 名。
 export collectionTypeName : LangNames -> String
-collectionTypeName ln = langItemValue ln LiCollectionTypeName
+collectionTypeName ln = classItemName ln LiCollectionTypeName
 
 -- | `Collection` 的零元素构造方法投影 canonical 名。
 export collectionEmptyName : LangNames -> String
-collectionEmptyName ln = langItemValue ln LiCollectionEmptyName
+collectionEmptyName ln = classItemName ln LiCollectionEmptyName
 
 -- | `Collection` 的非零元素构造方法投影 canonical 名。
 export collectionConsName : LangNames -> String
-collectionConsName ln = langItemValue ln LiCollectionConsName
+collectionConsName ln = classItemName ln LiCollectionConsName
 
 -- | 所有内建声明（基础表；浮点表另立，见 `floatIntrinsics`）。用户可见项进 Loader/内建名单；
 -- 内部 `bi_*` 只服务 codegen。分成两张表是为了让每段列表字面量的项大小留在
@@ -1181,7 +1183,8 @@ rowRefHasIo : BuiltinRow -> Bool
 rowRefHasIo BRowEmpty = False
 rowRefHasIo (BRowVar _) = False
 rowRefHasIo (BRowLabel BRIo _ _) = True
-rowRefHasIo (BRowLabel (BRLibrary _) _ tail) = rowRefHasIo tail
+rowRefHasIo (BRowLabel (BRLabelProtocol _) _ tail) = rowRefHasIo tail
+rowRefHasIo (BRowLabel (BRLabelEffect _) _ tail) = rowRefHasIo tail
 
 -- | 签名是否落到 io 效应（宿主原语的唯一判据）。
 typeHasIoAction : BuiltinTy -> Bool
@@ -1278,31 +1281,31 @@ builtinIntrinsicNames ln = append (builtinTypeNames ln) builtinValueNames
 
 -- | `Ordering` 的 canonical 类型名。
 export orderingTypeName : LangNames -> String
-orderingTypeName ln = langItemValue ln LiOrderingTypeName
+orderingTypeName ln = coreItemName ln LiOrderingTypeName
 
 -- | `Eq` 的 canonical class 名。
 export eqClassName : LangNames -> String
-eqClassName ln = langItemValue ln LiEqClassName
+eqClassName ln = classItemName ln LiEqClassName
 
 -- | `Ord` 的 canonical class 名。
 export ordClassName : LangNames -> String
-ordClassName ln = langItemValue ln LiOrdClassName
+ordClassName ln = classItemName ln LiOrdClassName
 
 -- | `Num` 的 canonical class 名。
 export numClassName : LangNames -> String
-numClassName ln = langItemValue ln LiNumClassName
+numClassName ln = classItemName ln LiNumClassName
 
 -- | `Show` 的 canonical class 名。
 export showClassName : LangNames -> String
-showClassName ln = langItemValue ln LiShowClassName
+showClassName ln = classItemName ln LiShowClassName
 
 -- | `Nat` 加法的 canonical 名。
 export numPlusName : LangNames -> String
-numPlusName ln = langItemValue ln LiNumPlusName
+numPlusName ln = classItemName ln LiNumPlusName
 
 -- | `Nat` 减法的 canonical 名。
 export numMinusName : LangNames -> String
-numMinusName ln = langItemValue ln LiNumMinusName
+numMinusName ln = classItemName ln LiNumMinusName
 
 -- | 补丁式 intrinsic：把源码入口名映射到派发 id 版入口名。
 export dispatchIdIntrinsicName : String

@@ -1355,7 +1355,7 @@ loadNamedModuleSource mode ctx label name source preloaded =
 
 -- 单文件便捷入口（LSP formatting / fmt 探针）：不跨调用复用模块表。
 
--- 编译器注入的内部运行时：不进入模块导出面，仅供固定 LangItem 契约与入口使用。
+-- 编译器注入的内部运行时：不进入模块导出面，仅供内部固定符号与入口使用。
 -- 只追加到本次从源码加载的目标模块；接口预置模块（声明为空）已带编译产物，跳过。
 hiddenRuntimeSource : String
 hiddenRuntimeSource = """
@@ -1775,10 +1775,10 @@ ctlHead : String -> List String -> Int -> String
 ctlHead opName semanticNames arity =
   "ctl " ++ opName ++ " " ++ join " " (append (argPatsGo arity semanticNames) ["c"]) ++ " ->"
 
-effectRuntimeOps : List Module -> LangItem -> List (String, Int)
+effectRuntimeOps : List Module -> EffectItem -> List (String, Int)
 effectRuntimeOps modules tagItem =
   let
-    tag = resolveItem modules tagItem
+    tag = resolveContractSpec modules (effectContractSpec tagItem)
     declMod = prefixOfName tag
     effectShort = lastSeg tag
   in if declMod == "" then []
@@ -1787,7 +1787,7 @@ effectRuntimeOps modules tagItem =
          Just m => effectOpsOfDecls effectShort (moduleDeclsOf m)
          Nothing => []
 
-effectRuntimeSource : List Module -> LangItem -> String -> (List (String, Int) -> String) -> (String, String)
+effectRuntimeSource : List Module -> EffectItem -> String -> (List (String, Int) -> String) -> (String, String)
 effectRuntimeSource modules tagItem hostModule render =
   (hostModule, render (effectRuntimeOps modules tagItem))
 
