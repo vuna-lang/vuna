@@ -708,7 +708,7 @@ pathEntryHits tbl ((m, rest) :: more) base =
             \es =>
               case pickValueEntries es base of
                 [] => pathEntryHits tbl more base
-                entries => Compiler.Common.Check.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, [])) entries) hits))
+                entries => Compiler.Common.Check.bind (pathEntryHits tbl more base) (\hits => OkC (append (map (\e => (exportTarget e, ([] : List String))) entries) hits))
           )
       else
         pathEntryHits tbl more base
@@ -893,7 +893,7 @@ resolvePatternIn ln fuel modules label prefix ns imports pat =
 resolvePatAlg : LangNames -> Int -> List Module -> String -> String -> Namespaces -> List Import -> PatAlg
 resolvePatAlg ln _fuel modules label prefix ns imports =
   PatAlg
-    (\name => \sp => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkBinder label name)) (\_ => OkC (PVar name sp, [name])))
+    (\name => \sp => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (checkBinder label name)) (\_ => OkC (PVar name sp, ([name] : List String))))
     (\sp => OkC (PWild sp, []))
     (\n => \sp => OkC (PInt n sp, []))
     (\str => \sp => OkC (PStr str sp, []))
@@ -910,7 +910,7 @@ resolvePatAlg ln _fuel modules label prefix ns imports =
           \sp =>
             case classify name of
               Just (RsTuple a) => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) $ resolveTupleSugar ns a) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
-              Just RsTupleUnit => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, []))
+              Just RsTupleUnit => Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports "MkUnit")) (\name2 => OkC (PCon name2 [] sp, ([] : List String)))
               Just RsSigmaPair => OkC (PCon (sigmaCtorName ln) (map firstOf parts) sp, concatMap secondOf parts)
               _ => if isMacroRefName name then OkC (PCon (macroRefTarget name) (map firstOf parts) sp, concatMap secondOf parts) else if isInternalSyntaxName name then if isAllowedInternalName ns prefix name then OkC (PCon name (map firstOf parts) sp, concatMap secondOf parts) else onErrDiag (withFallbackSpan (nodeRefSpan sp)) (rnNoLoc1 (UnknownConstructor name) name) else Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveCtorIn ln modules label prefix ns imports name)) (\name2 => OkC (PCon name2 (map firstOf parts) sp, concatMap secondOf parts))
     )
@@ -989,7 +989,7 @@ resolveLetSeq ln fuel modules label prefix ns imports scope binds body =
     icFuel "resolver"
   else
     case binds of
-      [] => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope body) (\b => OkC ([], b))
+      [] => Compiler.Common.Check.bind (resolveExpr ln (fuel - 1) modules label prefix ns imports scope body) (\b => OkC (([], b) : (List Binding, Expr)))
       binding :: rest =>
         Compiler.Common.Check.bind (resolveBindingSig ln (fuel - 1) modules label prefix ns imports scope binding.bindSig) (
             \sig2 =>

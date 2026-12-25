@@ -4,6 +4,7 @@
 -- 走同一条解析/精化路径，导出跟随 record 类型。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Common.ErrorCatalog.Resolve
@@ -145,7 +146,7 @@ ownersOf (r :: rest) fieldName =
 
 joinWithComma : List String -> String
 joinWithComma [] = ""
-joinWithComma (x :: rest) = if rest == [] then x else "${x}, ${joinWithComma rest}"
+joinWithComma (x :: rest) = if rest == ([] : List String) then x else "${x}, ${joinWithComma rest}"
 
 -- | 逐 record 逐字段判定：生成 / 跳过 / 报错。
 checkClaims : List SelectorRecord -> List String -> Check (List Decl)

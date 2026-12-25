@@ -4,6 +4,7 @@
 -- 对 `Dt` 零出边。`Dt` 的 split / eval 入口从这里取 `CheckedPackage` 与增量核心。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs
 import Compiler.Frontend.Ast

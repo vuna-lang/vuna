@@ -182,7 +182,7 @@ checkPackageAt memo ctx raw fuel wantWarnings scopes pkg =
           appModuleTarget =
             if scopes.csApp && length appModuleNames > 0 then Just (TargetAppModules appModuleNames) else Nothing
           entryTargets =
-            if scopes.csApp then map appEntryTarget selectedEntries else []
+            ((if scopes.csApp then map appEntryTarget selectedEntries else []) : List CheckTarget)
         in checkPackageTargets memo raw fuel wantWarnings ctx libTarget appModuleTarget entryTargets
 
 -- | 包的三个检查面按「库模块 → app 模块 → 入口」顺序执行，共享同一 memo。
@@ -545,9 +545,9 @@ checkAdhocEntryEff ctx entry =
         let
           text = readFile entry
           starts =
-            case parseHeaderSource entry text of
+            ((case parseHeaderSource entry text of
               ErrC _ => []
-              OkC hdr => map importNameOfImport hdr.shImports
+              OkC hdr => map importNameOfImport hdr.shImports) : List String)
         in if not (hasBaseImport starts) then
             dtCheck ctx entry
           else
@@ -916,7 +916,7 @@ summaryCheckPartsAt memo raw fuel wantWarnings ctx mods target =
         in case clean of
             Just clean2 =>
               let
-                  cleanReal = if wantWarnings then [] else clean2
+                  cleanReal = ((if wantWarnings then [] else clean2) : List ElabUnit)
                   _ = log! "debug" "cache-path=summary deps=${depPackageCount ctx}"
                   _ = log! "debug" "cache-own-clean=${length cleanReal}"
                 in let
@@ -947,7 +947,7 @@ modHashPair m = (m.cmName, m.cmAddr)
 
 joinLines : List String -> String
 joinLines [] = ""
-joinLines (x :: rest) = if rest == [] then x else "${x}\n${joinLines rest}"
+joinLines (x :: rest) = if rest == ([] : List String) then x else "${x}\n${joinLines rest}"
 
 -- 依赖模块的「名字 → 输入摘要」表：写本包接口时给 `euDepHashes` 用。
 -- 对象库下依赖的标识就是它的状态输入摘要（与 `elabUnitKeyOf` 的口径一致）。

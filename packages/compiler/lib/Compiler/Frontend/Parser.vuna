@@ -420,7 +420,7 @@ parseSourceFile recover st =
         case imp of
           (imports, reexports) =>
             if isEof st2 then
-              OkC ((SourceFile imports [] [] [] [] reexports [], st2), [])
+              OkC ((SourceFile imports [] [] [] [] reexports [], st2), ([] : List Diagnostic))
             else
               case peekPos st2 of
                 Pos _line col _ _ =>
@@ -445,7 +445,7 @@ parseExportItems : PState -> Check (List ExportItem, PState)
 parseExportItems st =
   Compiler.Common.Check.bind
     (expectSym st "(")
-    (\st1 => if atSym st1 ")" then OkC ([], advance st1) else parseExportItemsFrom (stateFuel st1) st1)
+    (\st1 => if atSym st1 ")" then OkC (([], advance st1) : (List ExportItem, PState)) else parseExportItemsFrom (stateFuel st1) st1)
 
 parseExportItemsFrom : Int -> PState -> Check (List ExportItem, PState)
 parseExportItemsFrom fuel st =
@@ -454,7 +454,7 @@ parseExportItemsFrom fuel st =
   else
     Compiler.Common.Check.step
       (parseExportItem st)
-      (\item, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseExportItemsFrom (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) item rest, st2)) else Compiler.Common.Check.bind (expectSym st1 ")") (\st2 => OkC ([item], st2)))
+      (\item, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseExportItemsFrom (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) item rest, st2)) else Compiler.Common.Check.bind (expectSym st1 ")") (\st2 => OkC (([item] : List ExportItem), st2)))
 
 parseExportItem : PState -> Check (ExportItem, PState)
 parseExportItem st =
@@ -489,7 +489,7 @@ parseMemberNames fuel st =
   else
     Compiler.Common.Check.step
       (expectDeclName st)
-      (\name, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseMemberNames (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) name rest, st2)) else Compiler.Common.Check.bind (expectSym st1 ")") (\st2 => OkC ([name], st2)))
+      (\name, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseMemberNames (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) name rest, st2)) else Compiler.Common.Check.bind (expectSym st1 ")") (\st2 => OkC (([name] : List String), st2)))
 
 exportItemOf : String -> ExportMembers -> NodeRef -> ExportItem
 exportItemOf name EMAll sp = XTypeAll name sp
@@ -536,7 +536,7 @@ parseReexportTail imp st =
       (parseExportItems st)
       (\items, st1 => OkC ((imp, map (qualifyExportItem (reexportPrefix imp)) items), st1))
   else
-    Compiler.Common.Check.bind (expectSym st "(") (\st1 => OkC ((imp, []), st1))
+    Compiler.Common.Check.bind (expectSym st "(") (\st1 => OkC ((imp, ([] : List ExportItem)), st1))
 
 -- 重导出项里的模块前缀：写了 alias 用 alias，否则用全名。
 reexportPrefix : Import -> String
@@ -1381,7 +1381,7 @@ parseMetricKind st =
   else if atIdentName st "sum" then
     Compiler.Common.Check.step
       (expectIdent st)
-      (\_, st1 => Compiler.Common.Check.step (parseMetricFieldNames (stateFuel st1) (posLine (peekPos st1)) st1 []) (\names, st2 => if names == [] then ps1 st (ExpectedToken "field") "field" else OkC (MetricSum names, st2)))
+      (\_, st1 => Compiler.Common.Check.step (parseMetricFieldNames (stateFuel st1) (posLine (peekPos st1)) st1 []) (\names, st2 => if names == ([] : List String) then ps1 st (ExpectedToken "field") "field" else OkC (MetricSum names, st2)))
   else if atIdentName st "size" then
     Compiler.Common.Check.step (expectIdent st) (\_, st1 => OkC (MetricSize, st1))
   else if atIdentName st "index" then
@@ -1882,7 +1882,7 @@ parseDerivingParens : Bool -> PState -> Check ((List String, Bool), PState)
 parseDerivingParens via st =
   Compiler.Common.Check.bind
     (expectSym st "(")
-    (\st1 => if atSym st1 ")" then OkC (([], via), advance st1) else Compiler.Common.Check.step (parseDerivingNames (stateFuel st1) st1) (\names, st2 => OkC ((names, via), st2)))
+    (\st1 => if atSym st1 ")" then OkC ((([], via) : (List String, Bool)), advance st1) else Compiler.Common.Check.step (parseDerivingNames (stateFuel st1) st1) (\names, st2 => OkC ((names, via), st2)))
 
 parseDerivingNames : Int -> PState -> Check (List String, PState)
 parseDerivingNames fuel st =
@@ -1891,7 +1891,7 @@ parseDerivingNames fuel st =
   else
     Compiler.Common.Check.step
       (expectDottedIdent st)
-      (\name, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseDerivingNames (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) name rest, st2)) else Compiler.Common.Check.bind (expectSym st1 ")") (\st2 => OkC ([name], st2)))
+      (\name, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseDerivingNames (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) name rest, st2)) else Compiler.Common.Check.bind (expectSym st1 ")") (\st2 => OkC (([name] : List String), st2)))
 
 -- class 声明：`class [supers =>] Name params where` + 缩进方法签名 `m : Ty`。
 -- 多参数 class 参数可带显式 kind：`class C (a : Type) (r : Row)`（裸参数仍支持）。
@@ -3002,7 +3002,7 @@ parseRecordAssignTail fuel st field =
   if atSym st "," then
     Compiler.Common.Check.step (parseRecordAssignList (fuel - 1) (advance st)) (\rest, st1 => OkC ((::) field rest, st1))
   else
-    Compiler.Common.Check.bind (expectSym st "}") (\st1 => OkC ([field], st1))
+    Compiler.Common.Check.bind (expectSym st "}") (\st1 => OkC (([field] : List (String, Expr)), st1))
 
 -- | 匿名结构记录字面量 `{ x = 1, y = 2 }`：复用 `ERecord`，名字用空串与
 -- `TypeName { ... }` 的 nominal record 字面量区分；字段列表与命名 record 共用解析器。
@@ -4043,9 +4043,9 @@ parseCtorPatternFieldList fuel st =
   else if atSym st "}" then
     OkC (([], False), advance st)
   else if atSym st ".." then
-    Compiler.Common.Check.bind (expectSym st "..") (\st1 => Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC (([], True), st2)))
+    Compiler.Common.Check.bind (expectSym st "..") (\st1 => Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC ((([], True) : (List (String, Pat), Bool)), st2)))
   else
-    Compiler.Common.Check.step (parseCtorPatternField fuel st) (\f, st1 => if atSym st1 "," then parseCtorPatternFieldRest (fuel - 1) (advance st1) [f] else Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC (([f], False), st2)))
+    Compiler.Common.Check.step (parseCtorPatternField fuel st) (\f, st1 => if atSym st1 "," then parseCtorPatternFieldRest (fuel - 1) (advance st1) [f] else Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC ((([f], False) : (List (String, Pat), Bool)), st2)))
 
 parseCtorPatternFieldRest : Int -> PState -> List (String, Pat) -> Check ((List (String, Pat), Bool), PState)
 parseCtorPatternFieldRest fuel st acc =
@@ -4091,7 +4091,7 @@ parseRecordPatternList fuel st =
   else
     Compiler.Common.Check.step
       (parseRecordPatternField (fuel - 1) st)
-      (\f, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseRecordPatternList (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) f rest, st2)) else Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC ([f], st2)))
+      (\f, st1 => if atSym st1 "," then Compiler.Common.Check.step (parseRecordPatternList (fuel - 1) (advance st1)) (\rest, st2 => OkC ((::) f rest, st2)) else Compiler.Common.Check.bind (expectSym st1 "}") (\st2 => OkC (([f] : List (String, Pat)), st2)))
 
 parseRecordPatternField : Int -> PState -> Check ((String, Pat), PState)
 parseRecordPatternField fuel st =

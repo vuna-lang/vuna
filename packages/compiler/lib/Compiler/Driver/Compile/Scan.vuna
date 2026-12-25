@@ -109,9 +109,9 @@ scanModEff mode pe root p =
         let
           parsed = parseHeaderWithPath p raw
           imports =
-            case parsed of
+            ((case parsed of
               ErrC _ => []
-              OkC hdr => importNamesOfHeader hdr.shImports hdr.shReexports
+              OkC hdr => importNamesOfHeader hdr.shImports hdr.shReexports) : List String)
         in (ClosureMod pe.peName pe.peKey pe.peEnv name p src key imports "")
 
 -- | 接口闭包：一次扫描 + 纯投影（Prelude 边 / 地址）。调用方负责后续投影。

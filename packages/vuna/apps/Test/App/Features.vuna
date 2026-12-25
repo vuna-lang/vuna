@@ -5,6 +5,7 @@
 -- `[case].features` 声明，不在这份基线里。
 
 import Base
+import Base.Data.List as List
 import qualified Test.Schedule as Schedule
 
 -- | 解析 `id<TAB><ms>` 耗时表；格式不对的行跳过。

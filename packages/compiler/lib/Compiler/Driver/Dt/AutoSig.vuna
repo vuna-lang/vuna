@@ -9,6 +9,7 @@
 -- （`Type -> … -> Type`）。超过 8 个类型参数时要求用户显式写签名。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Core.Term

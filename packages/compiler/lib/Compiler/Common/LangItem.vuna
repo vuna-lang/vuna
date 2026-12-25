@@ -5,6 +5,7 @@
 -- 编译器注入的内部运行时符号不是库级契约，见 `Common.Intrinsics` 的固定常量。
 
 import Base
+import Base.Data.List as List
 
 -- | 内建语义类型、构造子与库级语义类型身份：类型检查、求值与 canonical 族识别共用。
 export data CoreItem(..) : Type where

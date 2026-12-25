@@ -492,7 +492,7 @@ unclaimedProblems cases = map unclaimedHint (filter caseUnclaimed cases)
 
 -- | 内部：case 是否还没有认领 feature。
 caseUnclaimed : {s : Type} -> Case s -> Bool
-caseUnclaimed c = c.caseFeatures == []
+caseUnclaimed c = c.caseFeatures == ([] : List String)
 
 -- | 内部：未认领 case 的提示（认领写在定义它的 family manifest 的 `[case]`）。
 unclaimedHint : {s : Type} -> Case s -> String

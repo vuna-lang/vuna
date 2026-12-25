@@ -228,7 +228,7 @@ sweepStaleRuns : String ->{fs, EffProcess.process} Int
 sweepStaleRuns base =
   let
     exists = pathExistsDir base
-    names = if exists then readDir base else []
+    names = ((if exists then readDir base else []) : List String)
   in sweepRunRoots base (filter isRunRootName names) 0
 
 sweepRunRoots : String -> List String -> Int ->{fs, EffProcess.process} Int
@@ -1383,12 +1383,12 @@ collectSidecarTexts casesDir (name :: rest) =
     file = "${casesDir}/${name}/case.toml"
     exists = pathExistsFile file
     here =
-      if exists then
+      ((if exists then
         let
           text = readFile file
         in [(file, text)]
       else
-        []
+        []) : List (String, String))
     more = collectSidecarTexts casesDir rest
   in (append here more)
 

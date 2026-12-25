@@ -16,6 +16,7 @@
 -- 在 `cli/steps_native/64_infra`（`pkg-canon-rt` 断言）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Encoding
 import Compiler.Common.Hash
 

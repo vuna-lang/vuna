@@ -6,6 +6,7 @@
 -- `DT: internal:` 的 fuel 耗尽等内部不变量不占符号。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.CatalogSupport
 import qualified Base.Data.Vec as Vec

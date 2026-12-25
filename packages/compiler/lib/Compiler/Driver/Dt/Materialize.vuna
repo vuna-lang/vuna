@@ -5,6 +5,7 @@
 -- 不做 I/O。
 
 import Base
+import Base.Data.List as List
 import Compiler.Driver.Iface
 import Compiler.Frontend.Ast
 import Compiler.Loader.Modules

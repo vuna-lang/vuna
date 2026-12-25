@@ -14,6 +14,7 @@
 -- 依赖闭包由调用方逐包读取并在 `depStartOf` 去重合并。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.LangItem
 import Compiler.Common.Encoding

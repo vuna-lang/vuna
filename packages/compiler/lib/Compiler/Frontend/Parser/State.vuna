@@ -3,6 +3,7 @@
 -- `Parser.vuna`；拆出本模块是为满足 `checks/data/context.budget` 的 max_module_lines。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Budget

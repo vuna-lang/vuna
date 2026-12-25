@@ -3,6 +3,7 @@
 -- 抛出入门 `err` 在 `Compiler.Common.Diagnostic`；消息是命令自己的完整文本，模板只做占位。
 
 import Base
+import Base.Data.List as List
 -- | TOOL_ 域错误：唯一的失败载荷，`<0>` 是命令自己的完整文本。
 export data ToolError(..) : Nat -> Type where
   -- arity 1：`<0>` = 工具的完整错误文本（已含命令/参数上下文）。

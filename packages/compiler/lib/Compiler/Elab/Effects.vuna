@@ -3,6 +3,7 @@
 -- 派生数据族只提供构造子视图，不被用来反推 effect 身份。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval

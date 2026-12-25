@@ -1,4 +1,5 @@
 import Base
+import Base.Data.List as List
 
 -- 高阶函数与闭包：twice 的闭包传参、动态应用、foldl 累积 lambda。
 twice : (Int -> Int) -> Int -> Int

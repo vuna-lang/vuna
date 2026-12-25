@@ -4,6 +4,7 @@
 -- `opaque` 只允许落在类型层 axiom 上。字段唯一来源是统一族声明的 `FamilyRecord`。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Frontend.Ast

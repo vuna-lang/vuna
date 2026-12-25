@@ -5,6 +5,7 @@
 -- 在精化期由同一声明一次性派生进 `DtDataRecord`，不再有独立持久化的 `RecordMeta`。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Elab
 import Compiler.Common.ErrorCatalog.CatalogSupport

@@ -317,7 +317,7 @@ raxChainFuel fuel (i :: rest) =
         case takeRaxChain 16 [] rest of
           Just (d, middle, rest1) =>
             let
-              init = if sameReg src d then [] else [(IOp (IMov (OpReg d) (OpReg src)))]
+              init = ((if sameReg src d then [] else [(IOp (IMov (OpReg d) (OpReg src)))]) : List Instr)
             in if regFreeAhead Rax rest1 then append init $ append (map (retargetRax d) middle) $ raxChainFuel (fuel - 1) rest1 else i :: raxChainFuel (fuel - 1) rest
           Nothing => i :: raxChainFuel (fuel - 1) rest
       _ => i :: raxChainFuel (fuel - 1) rest
@@ -694,7 +694,7 @@ cacheSlotWriteOffs _ = []
 negSlotOffOp : Operand -> List Int
 negSlotOffOp op =
   case slotOffOf op of
-    Just off => if off < 0 then [off] else []
+    Just off => ((if off < 0 then [off] else []) : List Int)
     Nothing => []
 
 -- | 条件跳转不算边界：跳转本身不改寄存器与内存，**顺序执行的那一路**缓存仍然成立；
@@ -1221,12 +1221,12 @@ threadBlock disps tables guards safeArms safeDisps deadRegs block rest =
                           let
                             caseK = targetOfConst d tables k
                             fall = fallLabelOf guard
-                            tail = if nextBlockLabel rest == Just caseK then [] else [(IOp (IJmp (rawLabel caseK)))]
+                            tail = ((if nextBlockLabel rest == Just caseK then [] else [(IOp (IJmp (rawLabel caseK)))]) : List Instr)
                             tests =
-                              if fastGuardEdge guard pre caseK safeArms safeDisps then
+                              ((if fastGuardEdge guard pre caseK safeArms safeDisps then
                                 []
                               else
-                                [guard.tgTest]
+                                [guard.tgTest]) : List Instr)
                             pre2 =
                               if memReg d.tdReg deadRegs then dropConstWrite d.tdReg pre else pre
                           in append pre2 (append (append tests [(IOp (IJcc inv (rawLabel fall)))]) tail)
@@ -1426,9 +1426,9 @@ selectOk whole a m =
 selectEmit : Reg -> SelMatch -> List Instr
 selectEmit a m =
   let
-    init = if sameReg a m.smDst then [] else [(IOp (IMov (OpReg m.smDst) (OpReg a)))]
+    init = ((if sameReg a m.smDst then [] else [(IOp (IMov (OpReg m.smDst) (OpReg a)))]) : List Instr)
     middle = map (retargetRax m.smDst) m.smMiddle
-    cmp = [(IOp (ICmp (OpReg m.smDst) m.smBound))]
+    cmp = ([(IOp (ICmp (OpReg m.smDst) m.smBound))] : List Instr)
   in case m.smSlow of
     OpReg _ => append init $ append middle $ append cmp [(IOp (ICmov m.smCc m.smDst m.smSlow))]
     OpMem _ => append init $ append middle $ append cmp [(IOp (ICmov m.smCc m.smDst m.smSlow))]
@@ -1815,8 +1815,8 @@ zeroOneEdge d guard pre tables rest =
               arm0 = firstOf p
               arm1 = secondOf p
               fall = fallLabelOf guard
-              tests = if fastGuardOnTest guard pre then [] else [guard.tgTest]
-              tail = if nextBlockLabel rest == Just arm0 then [(IOp (IJmp (rawLabel arm1)))] else [(IOp (ITest d.tdReg d.tdReg)), (IOp (IJcc "je" (rawLabel arm0))), (IOp (IJmp (rawLabel arm1)))]
+              tests = ((if fastGuardOnTest guard pre then [] else [guard.tgTest]) : List Instr)
+              tail = ((if nextBlockLabel rest == Just arm0 then [(IOp (IJmp (rawLabel arm1)))] else [(IOp (ITest d.tdReg d.tdReg)), (IOp (IJcc "je" (rawLabel arm0))), (IOp (IJmp (rawLabel arm1)))]) : List Instr)
             in Just $ append pre $ append (append tests [(IOp (IJcc inv (rawLabel fall)))]) tail
 
 zeroOneArms : ThrDisp -> List (String, List String) -> Maybe (String, String)

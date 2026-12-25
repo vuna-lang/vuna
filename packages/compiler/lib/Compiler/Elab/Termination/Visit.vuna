@@ -6,6 +6,7 @@
 --   * `WalkPos`：收集正性事实候选，不带投影 / 绑定尺寸扩展，也不认 HOF。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
 import Compiler.Frontend.Ast

@@ -12,6 +12,7 @@
 -- family 级声明：解析进 `Family`，discovery 时带到每个 `Case` 上。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.Walk
 import Compiler.Frontend.Toml
@@ -588,7 +589,7 @@ fourthOf4 (_, _, _, d) = d
 buildFamily : Suite -> List TomlEntry -> String -> Check Family
 buildFamily suite entries name =
   let
-    section = ["family", name]
+    section = (["family", name] : List String)
   in case checkFamilyKeys section entries of
     ErrC e => ErrC e
     OkC _ =>
@@ -669,7 +670,7 @@ buildSuiteWithEntries : String -> String -> List TomlEntry -> Check Suite
 buildSuiteWithEntries path repoRoot entries =
   let
     root = suiteFileRoot path
-    section = ["suite"]
+    section = (["suite"] : List String)
   in case getStr section "name" entries of
     ErrC e => ErrC e
     OkC nameOpt =>
@@ -818,12 +819,12 @@ familyCaseCost family fallback = if family.familyCost == "" then fallback else f
 stagesOfWant : Family -> FixtureSuffix -> List TStage.Stage
 stagesOfWant family suffix =
   let
-    checkPart = if family.familyCheck then [TStage.StageCheck] else []
+    checkPart = ((if family.familyCheck then [TStage.StageCheck] else []) : List TStage.Stage)
     runPart =
-      if family.familyCompile && family.familyRun then
+      ((if family.familyCompile && family.familyRun then
         [TStage.StageCompile, TStage.StageRun]
       else
-        []
+        []) : List TStage.Stage)
   in case suffix of
     SuffixDiag => [TStage.StageCheck]
     SuffixRunErr => [TStage.StageCompile, TStage.StageRun]
@@ -851,7 +852,7 @@ wantCase family source id want =
           let
             diagPath = want.fwPath
             interpOn = family.familyInterp
-            lines = ["check ${source}", "expect ${diagPath}"]
+            lines = (["check ${source}", "expect ${diagPath}"] : List String)
           in OkC
             $ withStages (stagesOfWant family want.fwSuffix)
             $ withExplain lines
@@ -871,7 +872,7 @@ wantCase family source id want =
           else
             let
               expect = want.fwPath
-              lines = ["compile+run ${source}", "expect ${expect}"]
+              lines = (["compile+run ${source}", "expect ${expect}"] : List String)
             in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, expect] 500 (\env, _ => TRuntime.runtimeBody env family.familyTimeout id source expect 0)
         SuffixRunOut =>
           if not family.familyCompile || not family.familyRun then
@@ -879,15 +880,15 @@ wantCase family source id want =
           else
             let
               out = want.fwPath
-              lines = ["compile+run ${source}", "expect ${out}"]
+              lines = (["compile+run ${source}", "expect ${out}"] : List String)
             in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, out] 300 (\env, sess => TGolden.dispatch env sess family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
         SuffixOut =>
           let
             out = want.fwPath
-            interpLine = if family.familyInterp then ["interp ${source}"] else []
+            interpLine = ((if family.familyInterp then ["interp ${source}"] else []) : List String)
             runLine =
-              if family.familyCompile && family.familyRun then ["compile+run ${source}"] else []
-            lines = append interpLine (append runLine ["expect ${out}"])
+              ((if family.familyCompile && family.familyRun then ["compile+run ${source}"] else []) : List String)
+            lines = append interpLine (append runLine (["expect ${out}"] : List String))
           in OkC
             $ withStages (stagesOfWant family want.fwSuffix)
             $ withExplain lines
@@ -1492,12 +1493,12 @@ buildPackageTest path dir repoRoot defaults entries =
         _ => baseNameOf dir
     normalized = map normalizeTestEntry entries
     derived =
-      [
+      ([
         TomlEntry ["suite"] "name" (TStr (runtimeNameOf owner)) 0,
         TomlEntry ["suite"] "owner" (TStr owner) 0,
         TomlEntry ["suite"] "jobs" (TInt (firstOf defaults)) 0,
         TomlEntry ["suite"] "timeout" (TInt (secondOf defaults)) 0
-      ]
+      ] : List TomlEntry)
   in case checkTestEntries entries of
     ErrC e => ErrC e
     OkC _ => buildSuiteWithEntries path repoRoot (append normalized derived)
@@ -1570,7 +1571,7 @@ discoverCases suite =
   let
     bootstrapPath = "${suite.suiteTestRoot}/cases/run/family/12_fact/12_fact.vuna"
     bootstrapCase =
-      [
+      ([
         withFeatures ["bootstrap-selfhost"]
           $ withStages [TStage.StageCompile, TStage.StageRun]
           $ mkCase
@@ -1583,7 +1584,7 @@ discoverCases suite =
             [bootstrapPath, "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out"]
             800
             (\env, _ => TBootstrap.bootstrapBody env 900 "${suite.suiteOwner}/bootstrap" bootstrapPath "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out")
-      ]
+      ] : List (Case s))
   in let
     base = concatMapEff (discoverFamily suite) suite.suiteFamilies
     hasBootstrap = pathExistsFile bootstrapPath

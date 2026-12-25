@@ -974,7 +974,7 @@ parenWalk acc frames cursor lastTok toks ((EvClose at) :: rest) =
         acc2 = if total > 0 then (f.pfId, total) :: acc else acc
         outer2 =
           case outer of
-            [] => []
+            [] => ([] : List ParenFrame)
             p :: ps => addKid f.pfKind f.pfOpen at structD p :: ps
       in parenWalk acc2 outer2 at last2 live rest
 

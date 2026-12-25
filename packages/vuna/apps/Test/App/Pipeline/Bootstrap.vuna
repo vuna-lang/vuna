@@ -30,7 +30,7 @@ bootstrapBody env timeout caseName source expected =
         timeout
         (VEnv.withEnvIfaceAt env ifaceDir [env.envBootstrap, "build", "--emit-only", "--out", outdir, source])
     stages =
-      if comp.procExit == 0 then
+      ((if comp.procExit == 0 then
         let
           built = Build.runBuild env "${caseName}-build" outdir timeout
         in if built.procExit == 0 then
@@ -40,5 +40,5 @@ bootstrapBody env timeout caseName source expected =
           else
             [TObserve.namedStage "bootstrap build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
       else
-        [TObserve.namedStage "bootstrap compile" (TObserve.observationOfMerged comp) [TExpect.EExit 0]]
+        [TObserve.namedStage "bootstrap compile" (TObserve.observationOfMerged comp) [TExpect.EExit 0]]) : List TObserve.Stage)
   in Judge.recordAll (TObserve.stagesExpectations stages)

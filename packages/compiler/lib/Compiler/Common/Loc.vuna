@@ -1,6 +1,7 @@
 -- | 编译器底层源码位置与路径工具（不含 `Result`；诊断结果类型在 `Diagnostic`）。
 
 import Base
+import Base.Data.List as List
 
 -- 位置/路径层。
 --

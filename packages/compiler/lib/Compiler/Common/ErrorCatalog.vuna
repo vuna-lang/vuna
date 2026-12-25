@@ -31,6 +31,7 @@
 -- Frontend/Diagnostics 单向 import 本模块；compiler 永不 import `vuna` 包。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.ErrorCatalog.Resolve
 import Compiler.Common.ErrorCatalog.Package
 import Compiler.Common.ErrorCatalog.Usage

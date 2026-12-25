@@ -8,6 +8,7 @@
 -- 说明：`DT: internal:` 的 fuel 耗尽等内部不变量**不占符号**，仍走裸字符串。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.ErrorCatalog.CatalogSupport
 import qualified Base.Data.Vec as Vec
 export module Compiler.Common.Check

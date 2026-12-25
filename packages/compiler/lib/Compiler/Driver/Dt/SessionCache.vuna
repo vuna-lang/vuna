@@ -6,6 +6,7 @@
 -- 只吃数据面，不做 I/O。
 
 import Base
+import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Driver.Cache
 import Compiler.Driver.Iface

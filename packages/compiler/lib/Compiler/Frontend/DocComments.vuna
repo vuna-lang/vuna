@@ -12,6 +12,7 @@
 -- 顶层签名 `DSig` 与同名 `DFun`：doc 写在签名前或首子句前都归到该名字（先出现者优先）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Lexer

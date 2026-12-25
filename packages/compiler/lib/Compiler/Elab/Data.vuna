@@ -326,7 +326,7 @@ elabDataHead globals ec ds =
                             fullKind = prependParams (ecLangOf ec1) (recordParamNames params) (zonkTerm ec1 0 kindTerm0)
                             tele = splitKind fullKind
                             arity = length tele
-                          in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, [(dname, fullKind)], ec1)
+                          in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, ([(dname, fullKind)] : List (String, Term)), ec1)
                   )
               -- record 的 kind 是参数 Pi 链 → Type（裸参数为隐式 Type，显式参数使用声明域）；
               -- 字段类型在 body 阶段精化（与 data 一样允许引用后声明的族）。
@@ -338,7 +338,7 @@ elabDataHead globals ec ds =
                           let
                             fullKind = zonkTerm ec1 0 fullKind0
                             arity = length params
-                          in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, [(dname, fullKind)], ec1)
+                          in if not (kindWellFormed fullKind) then tcErr0 (nodeRefSpan dsp2) DataKindArrows else OkC (DataHead dname fullKind arity, ([(dname, fullKind)] : List (String, Term)), ec1)
                   )
         DAxiom@{ .. } => errAt dsp "DT: internal: expected a data declaration"
         DSig@{ .. } => errAt dsp "DT: internal: expected a data declaration"
@@ -478,7 +478,7 @@ elabDataBodies decls heads globals ec acc =
                               case q of
                                 (dctors, ec2) =>
                                   let
-                                    viaClasses = if viaField then derivings else []
+                                    viaClasses = ((if viaField then derivings else []) : List String)
                                     shape = if dataIsNewtype dataKind then DtDataNewtype dctors else DtDataVariants dctors
                                     dd = DtData dname tele shape fullKind viaClasses lin
                                   in case canonicalCtorsFor (ecLangOf ec) dname of
@@ -512,7 +512,7 @@ elabDataBodies decls heads globals ec acc =
                                 Compiler.Common.Check.bind (dtFieldsOfRecord (map fieldName fields) (length tele) dctors) (
                                     \fieldsMeta =>
                                       let
-                                        viaClasses = if viaField then derivings else []
+                                        viaClasses = ((if viaField then derivings else []) : List String)
                                         shape =
                                           case dctors of
                                             c :: _ => DtDataRecord fieldsMeta c

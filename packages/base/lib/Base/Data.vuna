@@ -1,13 +1,12 @@
 -- | 数据门面：核心数据类型与 helper。既扁平重导出（`import Base.Data` 直接用名字），
--- 也提供命名空间路径（`import Base.Data.List as List`，按模块名区分同名操作）。
+-- 也提供命名空间路径（如 `import Base.Data.Float as Float`）。`Base.Data.List` 是内部结构
+-- 存储模块，不从本门面重导出。
 
 export module Prelude
 export module Prelude.Tuple
 export module Prelude.Tuple as Tuple
 export module Prelude.Bool
 export module Prelude.Bool as Bool
-export module Base.Data.List
-export module Base.Data.List as List
 export module Prelude.Maybe
 export module Prelude.Maybe as Maybe
 export module Prelude.Result

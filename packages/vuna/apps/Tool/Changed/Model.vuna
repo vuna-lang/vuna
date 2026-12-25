@@ -160,7 +160,7 @@ impactedOf depsOf nodes seeds =
   let
     direct = filter (usesDeps depsOf seeds) nodes
     next = map nameOfNode direct
-  in if next == [] then
+  in if next == ([] : List String) then
     nubNames seeds
   else
     go depsOf (natToInt (length nodes) + 1) nodes next $ nubNames $ append seeds next
@@ -181,7 +181,7 @@ closureStep fuel depsOf nodes frontier acc =
   else
     let
       next = nubNames (concatMap (\name => depsByName depsOf nodes name) frontier)
-    in if next == [] then acc else closureStep (fuel - 1) depsOf nodes next $ nubNames $ append acc next
+    in if next == ([] : List String) then acc else closureStep (fuel - 1) depsOf nodes next $ nubNames $ append acc next
 
 -- | 内部：按名字取节点的依赖边（节点不存在时为空）。
 depsByName : (PkgNode -> List String) -> List PkgNode -> String -> List String
@@ -208,7 +208,7 @@ go depsOf fuel nodes frontier acc =
     let
       direct = filter (candidate depsOf acc frontier) nodes
       next = map nameOfNode direct
-    in if next == [] then acc else go depsOf (fuel - 1) nodes next (append acc next)
+    in if next == ([] : List String) then acc else go depsOf (fuel - 1) nodes next (append acc next)
 
 -- | 内部：节点的名字。
 nameOfNode : PkgNode -> String

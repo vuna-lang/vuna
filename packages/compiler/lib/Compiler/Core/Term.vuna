@@ -10,6 +10,7 @@
 -- 本模块是 Core 的叶子，只依赖 Check。
 
 export import Base (Data.not)
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.FloatBits
 import Base.Container.HashMap as HashMap
@@ -485,7 +486,7 @@ solsFresh depth (Sols t xs d n ln) =
     d2 =
       case d of
         (_, d0) :: _ => if d0 == depth then d else (n, depth) :: d
-        [] => [(n, depth)]
+        [] => ([(n, depth)] : List (Int, Int))
   in (n, Sols t xs d2 (n + 1) ln)
 
 -- 元变量创建深度（绑定当时的上下文长度）；未登记的元变量返回 Nothing。

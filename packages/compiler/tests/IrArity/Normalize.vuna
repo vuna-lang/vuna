@@ -70,7 +70,7 @@ case_absorb_returned () =
   in
     let
       _ = checkCase "arity" (irDefArity d == 2) "expected arity 2"
-      _ = checkCase "params" (binderIds params == [1, 2]) "expected params [x, y]"
+      _ = checkCase "params" (binderIds params == ([1, 2] : List Int)) "expected params [x, y]"
       _ = checkCase "expr" (isIntConst 7 body.defExpr) "expected absorbed body"
       _ = checkCase "resultTy" (isIntResult body.defResultTy) "expected Int result"
     in MkUnit
@@ -86,7 +86,7 @@ case_keep_unit_boundary () =
   in
     let
       _ = checkCase "arity" (irDefArity d == 0) "zero-arg action keeps arity 0"
-      _ = checkCase "params" (binderIds (irDefParams d) == []) "zero-arg action keeps empty params"
+      _ = checkCase "params" (binderIds (irDefParams d) == ([] : List Int)) "zero-arg action keeps empty params"
       _ = checkCase "expr" (isLam body.defExpr) "action body remains a Unit closure"
     in MkUnit
 
@@ -101,12 +101,12 @@ case_absorb_before_unit () =
     body = irDefBodyParts d
     restOk =
       case body.defExpr of
-        IrLam rest _ _ => binderIds rest == [5]
+        IrLam rest _ _ => binderIds rest == ([5] : List Int)
         _ => False
   in
     let
       _ = checkCase "arity" (irDefArity d == 1) "absorb x before Unit boundary only"
-      _ = checkCase "params" (binderIds (irDefParams d) == [4]) "params contain only x"
+      _ = checkCase "params" (binderIds (irDefParams d) == ([4] : List Int)) "params contain only x"
       _ = checkCase "rest" restOk "remaining lambda starts at Unit binder"
       _ = checkCase "resultTy" (isUnitArrowResult body.defResultTy) "remaining type is Unit -> Int"
     in MkUnit
@@ -138,7 +138,7 @@ case_skip_erased_binders () =
   in
     let
       _ = checkCase "arity" (irDefArity d == 1) "erased binder is not a runtime param"
-      _ = checkCase "params" (binderIds (irDefParams d) == [8]) "only runtime binder is absorbed"
+      _ = checkCase "params" (binderIds (irDefParams d) == ([8] : List Int)) "only runtime binder is absorbed"
       _ = checkCase "expr" (isIntConst 3 body.defExpr) "erased binder is dropped from closure"
     in MkUnit
 

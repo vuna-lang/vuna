@@ -5,6 +5,7 @@
 -- 消息体与旧 `atLine/manifestErr` 输出一致（路径/行号搬到 Label，不再拼进消息）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.CatalogSupport
 import Base.Data.Vec as Vec

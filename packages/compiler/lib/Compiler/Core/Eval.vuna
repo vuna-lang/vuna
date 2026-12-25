@@ -8,6 +8,7 @@
 -- 依赖 Core.Term 的表示层与纯数据操作。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Base.Container.HashMap as HashMap
 import Compiler.Common.FloatBits

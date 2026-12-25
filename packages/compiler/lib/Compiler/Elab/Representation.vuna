@@ -4,6 +4,7 @@
 -- `Lowering.TypeRender` 用它决定去装箱（`IrUnboxedDecl`）。判据见 `unboxedCandidateOfData`。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Core.Term
 import Compiler.Core.Eval

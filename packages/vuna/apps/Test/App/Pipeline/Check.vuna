@@ -21,11 +21,11 @@ export checkBody : VEnv.Env -> String -> Bool -> String ->{console, fs, env, clo
 checkBody env source expectPass expectedErr =
   let
     start = TEnv.hostClockNow ()
-    expectedR = if expectPass then (OkC []) else Diag.expectKeysOf env expectedErr
+    expectedR = if expectPass then (OkC ([] : List String)) else Diag.expectKeysOf env expectedErr
     r = Action.check source
     end = TEnv.hostClockNow ()
     stages =
-      if expectPass then
+      ((if expectPass then
         [
           TObserve.namedStage "check" (Judge.observationOfCheck r) [TExpect.EExit 0],
           TObserve.namedStage
@@ -34,8 +34,8 @@ checkBody env source expectPass expectedErr =
             [TExpect.EMultisetText []]
         ]
       else
-        [TObserve.namedStage "check" (Judge.observationOfCheck r) [TExpect.EExitNonZero]]
-    keyed = if expectPass then [] else Diag.keyExpectations env expectedErr expectedR r
+        [TObserve.namedStage "check" (Judge.observationOfCheck r) [TExpect.EExitNonZero]]) : List TObserve.Stage)
+    keyed = ((if expectPass then [] else Diag.keyExpectations env expectedErr expectedR r) : List TExpect.Expectation)
     _ = Judge.recordAll
       (append [Judge.withinBudgetExpectation 15 start end "in-process check"] (append (TObserve.stagesExpectations stages) keyed))
   in if env.envBlessDiag && not expectPass then blessIfAny env expectedErr r else MkUnit
@@ -57,12 +57,12 @@ sessionCheckBody env sess source diagPath =
     r = secondOf tracked
     expectPass = not (Diag.expectHasErrorOf expectedR)
     stages =
-      [
+      ([
         TObserve.namedStage
           "check"
           (Judge.observationOfCheck r)
           (if expectPass then [TExpect.EExit 0] else [TExpect.EExitNonZero])
-      ]
+      ] : List TObserve.Stage)
     hitA =
       TExpect.expectTrue
         "session hit"

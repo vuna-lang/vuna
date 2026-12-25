@@ -5,6 +5,7 @@
 -- `cgAll` 是 `gen-errors` 的文档遍历源。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.CatalogSupport
 import Base.Data.Vec as Vec

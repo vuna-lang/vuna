@@ -14,6 +14,7 @@
 -- `Elab/Dict.vuna` 的 `searchInstFuel` 里实现。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.Encoding
 import Compiler.Common.Hash

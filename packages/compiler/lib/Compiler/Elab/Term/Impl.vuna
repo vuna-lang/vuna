@@ -164,7 +164,7 @@ elabCatchAllFuel fuel globals ctx ec scrutTy _dd _idxs expected rest acc body pn
                 let
                   -- 变量兜底要把变量作为分支 binder 记下来：Core 求值器与 codegen 都按 binder
                   -- 绑定 scrutinee：不记这个 binder，体里对变量的引用会变成自由变量。
-                  binds = if pname == "_" then [] else [Binder pname (rigOfLinearValue ec scrutTy) (spanAtName pname psp)]
+                  binds = ((if pname == "_" then [] else [Binder pname (rigOfLinearValue ec scrutTy) (spanAtName pname psp)]) : List Binder)
                   -- 兜底 binder 是 scrutinee 类型；不可命名时同分支 binder 一样逐使用 cast。
                   bindsRig = rigOfLinearValue ec scrutTy
                   bodyTerm1 = if pname == "_" then bodyTerm else if opaqueRuntimeBinder ec2 ctx bindsRig scrutTy then wrapOpaqueUses [0] bodyTerm else bodyTerm
@@ -198,7 +198,7 @@ checkCaseFuel fuel globals ctx ec scrut alts expected sp =
                           let
                             -- Nat 字面量模式与构造子混用时走矩阵；矩阵按 `Zero` / `Succ` 视图消费字面量，
                             -- 不再为长字面量构造深层模式链。
-                            caseFuel = max (fuel - 1) $ coverageFuelFor $ map (\alt => [firstOf alt]) alts2
+                            caseFuel = max (fuel - 1) $ coverageFuelFor $ map (\alt => ([firstOf alt] : List Pat)) alts2
                           in Compiler.Common.Check.bind (recordAltBindings (natFromInt 1024) ctx scrutTy alts2 ec2) (
                               \ec2b =>
                                 Compiler.Common.Check.step (checkCaseAltsFlat ec2b alts2) (
@@ -318,7 +318,7 @@ checkCaseMatrixFuel fuel globals ctx ec scrut alts expected sp =
   else
     let
       name = "nd_scrut${ctxDepth ctx}"
-      clauses = map (\alt => ([firstOf alt], secondOf alt)) alts
+      clauses = map (\alt => (([firstOf alt] : List Pat), secondOf alt)) alts
       table = ctorFamilyTable ec
     in Compiler.Common.Check.bind (multiToCaseExpr (ecLangOf ec) table clauses name) (\bodyExpr => improveExhaustive (ecLangOf ec) table (\_ => matrixOf clauses) sp (checkEFuel (fuel - 1) globals ctx ec (ELet@{ binds = [Binding (PVar name (detachedNodeRef sp)) (BVal scrut) Nothing (detachedNodeRef sp)], body = bodyExpr, rec = False, ref = (detachedNodeRef sp) }) expected))
 
@@ -396,7 +396,7 @@ structCaseAltsFuel fuel globals ctx ec shape scrutTy fam alts expected acc =
             let
               rig = rigOfLinearValue ec scrutTy
               ctx2 = if pname == "_" then ctx else ctxBindValue (ecLangOf ec) pname scrutTy ctx
-              binders = if pname == "_" then [] else [Binder pname rig (spanAtName pname (nodeRefSpan psp))]
+              binders = ((if pname == "_" then [] else [Binder pname rig (spanAtName pname (nodeRefSpan psp))]) : List Binder)
             in Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx2 ec body expected) (
                 \pb =>
                   case pb of
@@ -995,7 +995,7 @@ handleCall : LangNames -> String -> Int -> Expr -> Expr -> Expr -> NodeRef -> Ex
 handleCall ln canon k comp ret opH sp =
   let
     key = canon
-    common = [EStr key sp, EApp (EVar dispatchIdIntrinsicName sp) [EStr key sp] sp, handleSigArg ln canon k sp, comp, handleRetArg ret, opH]
+    common = ([EStr key sp, EApp (EVar dispatchIdIntrinsicName sp) [EStr key sp] sp, handleSigArg ln canon k sp, comp, handleRetArg ret, opH] : List Expr)
   in EApp (EVar effHandleEffectName sp) common sp
 
 -- | ret 实参：无 return 子句的哨兵换成恒等 λ，其余原样。
@@ -1231,10 +1231,9 @@ inferEFuelRest fuel globals ctx ec expr =
                 \_ => handleInfer fuel globals ctx ec expr
               )
           Nothing =>
-            case listExprElems expr of
-              -- BOOTSTRAP-TODO(v0.1.1-alpha.4): infer 位无期望类型时暂默认 List，见 TODO.md。
-              Just elems => Compiler.Common.Check.bind (expandListLit ec (listFamilyName (ecLangOf ec)) elems (exprSpan expr)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
-              Nothing => inferEFuelCore fuel globals ctx ec expr
+            case expr of
+              EListLit _ sp => tcErr0 (nodeRefSpan sp) ContainerLiteralNeedsType
+              _ => inferEFuelCore fuel globals ctx ec expr
 
 -- | 推断方向的入口：先解释 do 标记链，其余形状交给 `inferEFuelCorePlain`。
 inferEFuelCore : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
@@ -1334,7 +1333,7 @@ inferEFuelCorePlainGo fuel globals ctx ec expr =
       ERecUpdate base fields sp => elabERecUpdateFuel (fuel - 1) globals ctx ec base fields (nodeRefSpan sp)
       EDo stmts sp => tcErr0 (nodeRefSpan sp) DoUnsupported
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
-      EListLit elems sp => Compiler.Common.Check.bind (expandListLit ec (listFamilyName (ecLangOf ec)) elems (nodeRefSpan sp)) (\e2 => inferEFuel (fuel - 1) globals ctx ec e2)
+      EListLit _ sp => tcErr0 (nodeRefSpan sp) ContainerLiteralNeedsType
 
 
 inferStructTailFieldsFuel : Int -> List (String, Term) -> Ctx -> Ec -> List (String, Expr) -> List (String, Value) -> Check (List (String, Value), Ec)
@@ -1946,21 +1945,15 @@ inferArgsFuel fuel globals ctx ec ty args sp hint =
   else
     inferArgsGo (maxInt 64 fuel) globals ctx ec ty args sp hint
 
--- 列表字面量（parser 保留名）按期望族的 Nil/cons 通用展开；期望未知时默认
--- `Base.Data.List.List`。族内按短名 `Nil` / `::` 找构造子，`Cons` 作为同形用户族的拼写。
--- | 新 AST 的容器字面量元素表。
-listExprElems : Expr -> Maybe (List Expr)
-listExprElems (EListLit elems _) = Just elems
-listExprElems _ = Nothing
-
--- | 旧保留名编码（行 / 结构 / 派生内部合成）的列表字面量拆解；开行尾不算列表字面量。
+-- 旧保留名编码（行 / 结构内部合成）的列表字面量拆解；不等于源码容器字面量协议。
+-- | 旧保留名编码（行 / 结构内部合成）的列表字面量拆解；开行尾不算列表字面量。
 listLitElems : Expr -> Maybe (List Expr)
 listLitElems e =
   case listLitParts e of
     Just (elems, tail) => if isNilListTail tail then Just elems else Nothing
     Nothing => Nothing
 
--- | 容器字面量按期望类型定向收集：结构化构造族 → 收集协议 → 过渡期 List 回落。
+-- | 容器字面量按期望类型定向收集：结构化构造族或 Collection 协议，无隐式默认。
 collectionLitExpr : LangNames -> List Expr -> Span -> Expr
 collectionLitExpr ln [] sp = EVar (collectionEmptyName ln) (detachedNodeRef sp)
 collectionLitExpr ln (e :: rest) sp =
@@ -1996,19 +1989,6 @@ collectionTargetOf ec expected =
         _ => Nothing
     _ => Nothing
 
--- | 探测目标类型上是否存在 `Collection c a` 实例；存在时返回更新后的 Ec。
-collectionInstanceProbe : List (String, Term) -> Ctx -> Ec -> Value -> Span -> Maybe Ec
-collectionInstanceProbe globals ctx ec expected sp =
-  case collectionTargetOf ec expected of
-    Nothing => Nothing
-    Just target =>
-      let
-        ln = ecLangOf ec
-        dictDom = VNeutral (NGlobal (dictTypeName (collectionTypeName ln)) [(firstOf target, Rig0), (secondOf target, Rig0)])
-      in case searchInstanceIn globals ctx ec dictDom sp of
-           OkC (_, ec1) => Just ec1
-           ErrC _ => Nothing
-
 checkListLitFuel : Int -> List (String, Term) -> Ctx -> Ec -> List Expr -> Span -> Value -> Check (Term, Ec)
 checkListLitFuel fuel globals ctx ec elems sp expected =
   if fuel <= 0 then
@@ -2021,12 +2001,10 @@ checkListLitFuel fuel globals ctx ec elems sp expected =
          Just fam =>
            Compiler.Common.Check.bind (expandListLit ec fam elems sp) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
          Nothing =>
-           case collectionInstanceProbe globals ctx ec target sp of
-             Just ec1 =>
-               checkEFuel (fuel - 1) globals ctx ec1 (collectionLitExpr ln elems sp) expected
-             Nothing =>
-               -- BOOTSTRAP-TODO(v0.1.1-alpha.4): 过渡兼容回落 List，锚点升级后随 #1676 移除。
-               Compiler.Common.Check.bind (expandListLit ec (listFamilyName ln) elems sp) (\e2 => checkEFuel (fuel - 1) globals ctx ec e2 expected)
+           case collectionTargetOf ec target of
+             Nothing => tcErr0 sp ContainerLiteralNeedsType
+             Just _ =>
+               checkEFuel (fuel - 1) globals ctx ec (collectionLitExpr ln elems sp) expected
 
 -- | 开行尾：闭行（`Nil`）给 `Nothing`，尾变量给 `Just 变量`。
 openRowTail : Expr -> Maybe Expr
@@ -2344,7 +2322,7 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending rows =
             [] =>
               Compiler.Common.Check.bind (checkUsedRows ec (ctxDepth ctx) sp rows) (
                   \p => case p of
-                    (eff, ec2) => OkC ([], forced, eff, ec2)
+                    (eff, ec2) => OkC (([], forced, eff, ec2) : (List (Term, Rig), Value, Bool, Ec))
                 )
             a :: rest =>
               let
@@ -2391,7 +2369,7 @@ inferArgsGoPos fuel globals ctx ec ty args sp hint explicitIdx pending rows =
           [] =>
             Compiler.Common.Check.bind (checkUsedRows ec (ctxDepth ctx) sp rows) (
                 \p => case p of
-                  (eff, ec2) => OkC ([], forced, eff, ec2)
+                  (eff, ec2) => OkC (([], forced, eff, ec2) : (List (Term, Rig), Value, Bool, Ec))
               )
           a :: _rest => tcErr0 (exprSpan a) TooManyArgs
 
@@ -3529,13 +3507,13 @@ slotRowMetaIds : LangNames -> Int -> LamSlot -> List Int
 slotRowMetaIds ln fuel slot =
   let
     idsB =
-      case slot.lamBinderTy of
-        Nothing => []
-        Just t => rowLocalMetaIds ln (fuel - 1) False t
+      ((case slot.lamBinderTy of
+          Nothing => []
+          Just t => rowLocalMetaIds ln (fuel - 1) False t) : List Int)
     idsR =
-      case slot.lamResultTy of
-        Nothing => []
-        Just t => rowLocalMetaIds ln (fuel - 1) False t
+      ((case slot.lamResultTy of
+          Nothing => []
+          Just t => rowLocalMetaIds ln (fuel - 1) False t) : List Int)
   in append idsB idsR
 
 argsRowMetaIds : LangNames -> Int -> List (Term, Rig) -> List Int

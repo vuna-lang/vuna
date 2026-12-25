@@ -4,6 +4,7 @@
 -- （`Vuna.Toolkit.EffectExec`）共用同一份脚本与链接流程，避免链接脚本出现两份。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Ir.PassTable as PassTable
 import Compiler.Driver.Target

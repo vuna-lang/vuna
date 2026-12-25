@@ -9,6 +9,7 @@
 -- 不依赖宿主 `float_of_string` 或汇编器的十进制解析，因此各阶段/平台结果一致。
 
 import Base
+import Base.Data.List as List
 import Base.Data.Bits as Bits
 
 -- ---------------------------------------------------------------
@@ -315,7 +316,7 @@ parseFloatBits raw =
               else
                 let nFinal = if dropped then uAddSmall n0 1 else n0
                     num0 = if e0 >= 0 then uPow5Go 2000 nFinal e0 else nFinal
-                    den0 = if e0 >= 0 then [1] else uPow5 (0 - e0)
+                    den0 = if e0 >= 0 then ([1] : List Int) else uPow5 (0 - e0)
                     power2 = e0
                 in Just (encodeDecimalValue sign num0 den0 power2)
 

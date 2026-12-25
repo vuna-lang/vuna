@@ -1144,7 +1144,7 @@ newMeta ctx ec =
     runs2 =
       case runs of
         (_, d0) :: _ => if d0 == d then runs else (n, d) :: runs
-        [] => [(n, d)]
+        [] => ([(n, d)] : List (Int, Int))
   in (TMeta n, { ec | ecNext = n + 1, ecDepthRuns = runs2 })
 
 export forceVal : Ec -> Value -> Value

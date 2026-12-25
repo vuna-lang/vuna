@@ -8,6 +8,7 @@
 -- 内建 `isDirectory` 对不存在的路径会抛异常，因此进入目录前先判存在。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.GitIgnore
 

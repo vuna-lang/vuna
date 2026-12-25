@@ -556,13 +556,13 @@ nativeStringsOfDef : IrDef -> List String
 nativeStringsOfDef d =
   let
     lits = irStringsOfDef d
-    defLoc = case irDefSpan d of
+    defLoc = ((case irDefSpan d of
       Nothing => []
       Just sp =>
         if validLoc (spanFile sp) (spanStartLine sp) then
           [locationText (spanFile sp) (spanStartLine sp) (spanStartCol sp)]
         else
-          []
+          []) : List String)
   in case irDefBody d of
     Just body => append defLoc (append (rtLocStringsInIr body) (if hasCaseIn body then (irDefName d ++ strPack [0]) :: lits else lits))
     Nothing => append defLoc lits
@@ -793,7 +793,7 @@ pushStackArgs : List Slot -> List Instr
 pushStackArgs slots =
   let
     k = length slots
-    pad = if nativeStackPadBytes k == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm 8)))]
+    pad = ((if nativeStackPadBytes k == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm 8)))]) : List Instr)
     pushes = concatMap pushOne (reverse slots)
   in append pad pushes
 
@@ -1074,7 +1074,7 @@ genValueClosure st modPath label arity target =
         st1
       else
         { st1 | fgStatics = append st1.fgStatics [NativeClosure staticLabel label arity] }
-    body = [(IOp (ILea Rax staticLabel))]
+    body = ([(IOp (ILea Rax staticLabel))] : List Instr)
   in NOk (body, st2)
 
 -- | 运行时符号作为值时的 arity：`nativeRtValueArity` 优先，其次内建饱和应用 arity。
@@ -1125,7 +1125,7 @@ genApplyCall st isTail clo args =
     st1 = { st | fgNextLabel = secondOf lp2 }
     pad = nativeStackPadBytes k
     pushes = concatMap pushOne (reverse args)
-    head = if pad == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm 8)))]
+    head = ((if pad == 0 then [] else [(IOp (IBinReg "sub" Rsp (OpImm 8)))]) : List Instr)
     slowPart =
       append
         head
@@ -1234,10 +1234,10 @@ copyBacks st floats (p :: rest) =
     from = firstOf p
     to = secondOf p
     moves =
-      if memSlot to floats then
+      ((if memSlot to floats then
         append [(IOp (IMov (OpReg Rax) (OpMem $ slotMem from)))] (storeFloatSlotFromRax st to)
       else
-        [(IOp (IMov (OpReg Rax) (OpMem $ slotMem from))), (IOp (IMov (OpMem $ slotMem to) (OpReg Rax)))]
+        [(IOp (IMov (OpReg Rax) (OpMem $ slotMem from))), (IOp (IMov (OpMem $ slotMem to) (OpReg Rax)))]) : List Instr)
   in append moves (copyBacks st floats rest)
 
 -- | 沿零参定义解析别名链（`f = rt:add` / `f = g`）：链的判据与 `Ir.Alias` 同义，
@@ -1966,7 +1966,7 @@ genDivInto bud st pool a (DivMagic _ m shift) =
       in case frees of
         s1 :: s2 :: s3 :: _ =>
           let
-            shiftIns = if shift == 0 then [] else [(IOp (IBinReg "sar" s1 (OpImm shift)))]
+            shiftIns = ((if shift == 0 then [] else [(IOp (IBinReg "sar" s1 (OpImm shift)))]) : List Instr)
             instrs =
               append
                 inInstrs
@@ -1990,7 +1990,7 @@ genDivInto bud st pool a (DivIdiv c) =
         case pool0 of
           s :: rest =>
             let
-              toRax = if sameReg r0 Rax then [] else [(IOp (IMov (OpReg Rax) (OpReg r0)))]
+              toRax = ((if sameReg r0 Rax then [] else [(IOp (IMov (OpReg Rax) (OpReg r0)))]) : List Instr)
               instrs = append ins0 (append toRax [(IOp ICqo), (IOp (IMov (OpReg s) (OpImm c))), (IOp (IDiv s))])
             in Just (Rax, instrs, r0 :: s :: rest)
           [] => Nothing
@@ -2316,15 +2316,15 @@ natAddBranch st [a, b] =
             lP = freshLabel st
             l = firstOf lP
             hot =
-              [
+              ([
                 (IOp (IBinReg "add" rA (OpReg rB))),
                 (IOp (IMov (OpReg rB) (OpRip ".Lnat_max"))),
                 (IOp (ITest rA rA)),
                 (IOp (IJcc "jns" l)),
                 (IOp (IMov (OpReg rA) (OpReg rB))),
                 (IOp (ILabel l))
-              ]
-            tail = if sameReg rA Rax then [] else [(IOp (IMov (OpReg Rax) (OpReg rA)))]
+              ] : List Instr)
+            tail = ((if sameReg rA Rax then [] else [(IOp (IMov (OpReg Rax) (OpReg rA)))]) : List Instr)
             instrs = append inA $ append inB $ append hot tail
           in Just (instrs, secondOf lP)
 natAddBranch _ _ = Nothing
@@ -2449,9 +2449,9 @@ beginScalarBinary pre st sa sb plan =
     loads = append (loadReg R10 sa) (loadReg R11 sb)
     res = scalarInstrs plan R10 R11
     (r, ins) = res
-    zero = case plan of
+    zero = ((case plan of
       ScalarCmp _ => [(IOp (IBinReg "xor" Rax (OpReg Rax)))]
-      _ => []
+      _ => []) : List Instr)
     tail = if sameReg r Rax then ins else append ins [(IOp (IMov (OpReg Rax) (OpReg r)))]
   in NOk (append pre (append loads (append zero tail)), st)
 
@@ -2857,7 +2857,7 @@ tmcLinkInstrs st ctx obj n =
     lDone = firstOf lDoneP
     st2 = secondOf lDoneP
     ins =
-      [
+      ([
         (IOp (ICmp (OpMem $ slotMem ctx.tmcRoot) (OpImm 0))),
         (IOp (IJcc "jne" lRoot)),
         (IOp (IMov (OpReg Rax) (OpMem $ slotMem obj))),
@@ -2875,7 +2875,7 @@ tmcLinkInstrs st ctx obj n =
         (IOp (IMov (OpMem $ slotMem ctx.tmcDest) (OpReg Rax))),
         (IOp (IMov (OpReg Rax) (OpImm (8 * n)))),
         (IOp (IMov (OpMem $ slotMem ctx.tmcOff) (OpReg Rax)))
-      ]
+      ] : List Instr)
   in (ins, st2)
 
 -- | 函数返回前的 TMC 收尾：rax = 最终叶子值。已有结果链就把叶子填进最后一个洞并返回根；
@@ -2887,7 +2887,7 @@ tmcFinalizeInstrs st ctx =
     lDone = firstOf lDoneP
     st1 = secondOf lDoneP
     ins =
-      [
+      ([
         (IOp (ICmp (OpMem $ slotMem ctx.tmcRoot) (OpImm 0))),
         (IOp (IJcc "je" lDone)),
         (IOp (IMov (OpReg Rcx) (OpMem $ slotMem ctx.tmcDest))),
@@ -2897,7 +2897,7 @@ tmcFinalizeInstrs st ctx =
         ICall (nativeRtLabel "write_barrier"),
         (IOp (IMov (OpReg Rax) (OpMem $ slotMem ctx.tmcRoot))),
         (IOp (ILabel lDone))
-      ]
+      ] : List Instr)
   in (ins, st1)
 
 -- ---------------------------------------------------------------
@@ -3034,7 +3034,7 @@ heapGroupNonTailAltM fuel names members inTail (Just a) = heapGroupNonTailGo (fu
 nativeHeapCandidate : String -> Int -> Bool -> Ir -> Bool
 nativeHeapCandidate name arity hasFloat body =
   let
-    members = [(name, arity)]
+    members = ([(name, arity)] : List (String, Int))
   in arity > 0 && not hasFloat && heapGroupShape (64 + 16 * irSize body) [name] members body && heapGroupNonTailGo (64 + 16 * irSize body) [name] members True body
 
 binderFloatFams : List IrTyDecl -> IrBinder -> Bool
@@ -3218,7 +3218,7 @@ heapSaveInstrs ctx call =
     lHave = rawLabel (labelString call.hcallResume ++ "_hs")
     targetLoop = heapLoopLabel call.hcallTarget
     pre =
-      [
+      ([
         (IOp (IMov (OpReg Rdx) (OpRip fiberCurLabel))),
         (IOp (ICmp (OpMem (PtrRef PRdx fiberShadowBaseOff)) (OpImm 0))),
         (IOp (IJcc "jne" lHave)),
@@ -3233,7 +3233,7 @@ heapSaveInstrs ctx call =
         (IOp (IJcc "jbe" lFits)),
         ICall (nativeRtLabel "shadow_overflow"),
         (IOp (ILabel lFits))
-      ]
+      ] : List Instr)
     header =
       append
         (heapHeaderInstrs h call.hcallResume)
@@ -3453,8 +3453,8 @@ genTmcResult fuel st ctx ir =
                 Nothing => internal "location string missing from native pool: ${file}:${strFromInt line}:${strFromInt col}"
                 Just label =>
                   let
-                    locInstr = if st.fgDebug then [(IOp (ILoc file line col))] else []
-                    restore = if st.fgDefLocLabel == "" then [clearCurLocInstr] else setCurLocInstrs st.fgDefLocLabel
+                    locInstr = ((if st.fgDebug then [(IOp (ILoc file line col))] else []) : List Instr)
+                    restore = ((if st.fgDefLocLabel == "" then [clearCurLocInstr] else setCurLocInstrs st.fgDefLocLabel) : List Instr)
                   in nbind (genTmcResult (fuel - 1) st ctx inner) (
                       \p => NOk (append locInstr (append (setCurLocInstrs label) (append (firstOf p) restore)), secondOf p)
                     )
@@ -3626,8 +3626,8 @@ genLocated fuel st args =
           Nothing => internal "location string missing from native pool: ${file}:${strFromInt line}:${strFromInt col}"
           Just label =>
             let
-              locInstr = if st.fgDebug then [(IOp (ILoc file line col))] else []
-              restore = if st.fgDefLocLabel == "" then [clearCurLocInstr] else setCurLocInstrs st.fgDefLocLabel
+              locInstr = ((if st.fgDebug then [(IOp (ILoc file line col))] else []) : List Instr)
+              restore = ((if st.fgDefLocLabel == "" then [clearCurLocInstr] else setCurLocInstrs st.fgDefLocLabel) : List Instr)
             in nbind (genExprAt fuel st False inner) (
                 \p =>
                   let
@@ -4006,7 +4006,7 @@ bindCaptures st parentFrame ((b, src) :: rest) i =
     slot = firstOf slotP
     st1 = pushBinderCls b slot (slotClsOf parentFrame src) (secondOf slotP)
     ins =
-      [(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (16 + 8 * i))))), (IOp (IMov (OpMem $ slotMem slot) (OpReg Rax)))]
+      ([(IOp (IMov (OpReg Rax) (OpMem (PtrRef PRdi (16 + 8 * i))))), (IOp (IMov (OpMem $ slotMem slot) (OpReg Rax)))] : List Instr)
   in nbind
     (bindCaptures st1 parentFrame rest (i + 1))
     (\q => NOk (append ins (firstOf q), secondOf q))
@@ -4064,7 +4064,7 @@ genLamValue fuel st bs body =
                           staticLabel = nativeStaticClosureLabel lamName arity
                           st2 = { st1 | fgLams = lams, fgStatics = append st1.fgStatics (append stF.fgStatics [NativeClosure staticLabel lamName arity]) }
                           st3 = { st2 | fgNextLabel = if st2.fgNextLabel > stF.fgNextLabel then st2.fgNextLabel else stF.fgNextLabel }
-                        in NOk ([(IOp (ILea Rax staticLabel))], st3)
+                        in NOk (([(IOp (ILea Rax staticLabel))] : List Instr), st3)
                       else
                         let
                           -- 闭包体是独立函数，但 `.L` 标签是文件局部的：父函数的
@@ -4767,9 +4767,9 @@ bindArgsGo body (b :: rest) i st =
   let
     argReg = argRegAt i
     src =
-      case argReg of
+      ((case argReg of
         Just reg => [(IOp (IMov (OpReg Rax) (OpReg reg)))]
-        Nothing => [(IOp (IMov (OpReg Rax) (OpMem (ArgRef (natFromInt (i - nativeMaxArgs))))))]
+        Nothing => [(IOp (IMov (OpReg Rax) (OpMem (ArgRef (natFromInt (i - nativeMaxArgs))))))]) : List Instr)
     slotP = freshSlot st
     slot = firstOf slotP
     st1 = secondOf slotP
@@ -4988,7 +4988,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
           else
             ""
     defILoc =
-      if debug then
+      ((if debug then
         case span of
           Nothing => []
           Just sp =>
@@ -4997,8 +4997,8 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
             else
               []
       else
-        []
-    defLocInstrs = append defILoc (if defLocLabel == "" then [] else setCurLocInstrs defLocLabel)
+        []) : List Instr)
+    defLocInstrs = append defILoc ((if defLocLabel == "" then [] else setCurLocInstrs defLocLabel) : List Instr)
     outLabel = nativeFuncLabel name ++ nameSuffix
     st0 =
       FGen
@@ -5051,7 +5051,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
               else
                 let
                   instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame raw
-                  holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
+                  holes = ((if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
                 in append defLocInstrs $ frameBodyOf outLabel frame holes instrs
             mainF = NativeFunc outLabel frameSizeV mainBody modPath
           in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics 0)
@@ -5138,7 +5138,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
                                  frame = if totalSlots > ownSlots then { frame0 | frSlots = natFromInt totalSlots } else frame0
                                  instrs = Passes.epilogue frame bodyAll
                                  holesBase = holesOf frame instrs
-                                 padHoles = if totalSlots > ownSlots then map natFromInt (range ownSlots totalSlots) else []
+                                 padHoles = ((if totalSlots > ownSlots then map natFromInt (range ownSlots totalSlots) else []) : List Nat)
                                  holes = nubNats (append holesBase padHoles)
                                  mainF = NativeFunc outLabel (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
                                in NOk (DefGen (append st1.fgLams [mainF]) st1.fgNextLabel st1.fgStatics ownSlots)
@@ -5159,7 +5159,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
                            frame = firstOf promoted
                            core = Passes.cacheSlots $ Passes.setcc $ Passes.foldRoundTrips $ Passes.hoistConsts $ Passes.cleanup $ secondOf promoted
                            instrs = Passes.dispatch $ Passes.cleanup $ Passes.epilogue frame core
-                           holes = if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []
+                           holes = ((if HashMap.member name allocSet && frameReused frame.frReenter instrs then holesOf frame instrs else []) : List Nat)
                            mainF = NativeFunc outLabel (frameSizeOfBytes (frameBytes frame)) (append defLocInstrs (frameBodyOf outLabel frame holes instrs)) modPath
                            finalSlots = natToInt stF.fgFrame.frSlots
                          in NOk (DefGen (append stF.fgLams [mainF]) stF.fgNextLabel stF.fgStatics finalSlots)
@@ -5216,14 +5216,14 @@ genDualDef defs defTbl defIdx recSet pools floats allocSet fams nextLabel pfacts
              else
                let
                  dispBody =
-                   [
+                   ([
                      (IOp (IMov (OpReg R10) (OpRip fiberCurLabel))),
                      (IOp (IMov (OpReg R10) (OpMem (PtrRef PR10 fiberHiOff)))),
                      (IOp (IBinReg "sub" R10 (OpReg Rsp))),
                      (IOp (ICmp (OpReg R10) (OpImm heapNativeStackBytes))),
                      (IOp (IJcc "jae" (rawLabel heapLabel))),
                      (IOp (IJmp (rawLabel nativeLabel)))
-                   ]
+                   ] : List Instr)
                  disp = NativeFunc (nativeFuncLabel name) frameSizeZero dispBody modPath
                in NOk
                     (DefGen
@@ -5886,9 +5886,9 @@ hasCallCycleFacts facts labels =
   let
     names = map ffLabelOf facts
     groups =
-      case Analysis.groupNames (map (\x => (ffLabelOf x, ffRefsOf x)) facts) names of
+      ((case Analysis.groupNames (map (\x => (ffLabelOf x, ffRefsOf x)) facts) names of
         ErrC _ => []
-        OkC gs => gs
+        OkC gs => gs) : List (List String))
   in case groups of
     [] => False
     _ =>
@@ -5987,7 +5987,7 @@ startFunc ln show mainName entryRunM handlers cafs needs =
     -- 初始栈：`[rsp]=argc`、`[rsp+8]=argv[0]…`、`argv+8*(argc+1)=envp[0]…`。
     -- 必须在 `and rsp,-16` 之前取。
     captureArgs =
-      [
+      ([
         (IOp (IMov (OpReg Rax) (OpMem (PtrRef PRsp 0)))),
         (IOp (IMov (OpRip argcLabel) (OpReg Rax))),
         (IOp (IBinReg "add" Rax (OpImm 1))),
@@ -5996,9 +5996,9 @@ startFunc ln show mainName entryRunM handlers cafs needs =
         (IOp (IMov (OpRip argvLabel) (OpReg Rcx))),
         (IOp (IBinReg "add" Rcx (OpReg Rax))),
         (IOp (IMov (OpRip envpLabel) (OpReg Rcx)))
-      ]
+      ] : List Instr)
     initHeap =
-      if not needs.inHeap then
+      ((if not needs.inHeap then
         []
       else
         [
@@ -6020,12 +6020,12 @@ startFunc ln show mainName entryRunM handlers cafs needs =
           (IOp (IMov (OpRip nativeArenaEndLabel) (OpReg Rcx))),
           (IOp (IMov (OpRip nativeHeapPtrLabel) (OpReg Rdx))),
           ICall (nativeRtLabel "seg_index_init")
-        ]
+        ]) : List Instr)
     -- 运行时初始化：自带栈（默认 512 MiB 虚拟，独立于 `ulimit -s`）、内存预算 /
     -- 超时（其余全部来自 env，不进 codegen）。只发程序用得到的部分；
     -- 超时是任何程序都适用的兜底，总是发；有真递归 / 间接调用时再装 SIGSEGV 护栏 handler。
     initStackInstrs =
-      if not needs.inStack then
+      ((if not needs.inStack then
         []
       else
         [
@@ -6035,21 +6035,21 @@ startFunc ln show mainName entryRunM handlers cafs needs =
           (IOp (IJcc "jz" (rawLabel ".Lstart_keep_stack"))),
           (IOp (IMov (OpReg Rsp) (OpReg Rax))),
           (IOp (ILabel (rawLabel ".Lstart_keep_stack")))
-        ]
+        ]) : List Instr)
     initMemGc =
-      if not needs.inHeap then
+      ((if not needs.inHeap then
         []
       else
-        [ICall (nativeRtLabel "init_mem"), ICall (nativeRtLabel "init_gc")]
-    initVdsoInstrs = if needs.inClock then [ICall (nativeRtLabel "init_vdso")] else []
+        [ICall (nativeRtLabel "init_mem"), ICall (nativeRtLabel "init_gc")]) : List Instr)
+    initVdsoInstrs = ((if needs.inClock then [ICall (nativeRtLabel "init_vdso")] else []) : List Instr)
     initLimits =
       append
         initVdsoInstrs
         (append initStackInstrs $ append initMemGc [ICall (nativeRtLabel "init_timeout")])
     runPart =
-      case entryRunM of
+      ((case entryRunM of
         Just rm => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeFuncLabel rm)]
-        Nothing => []
+        Nothing => []) : List Instr)
     -- 入口 handler 是普通定义：机器路径不需要「io 直连」标记（旧的 `rt_next_io`
     -- 只服务已删除的栈拷贝运行时）。
     markIo : String -> List Instr
@@ -6059,29 +6059,29 @@ startFunc ln show mainName entryRunM handlers cafs needs =
     -- 依赖顺序由 `cafOrderOf` 的拓扑序保证（体里可达的其它 CAF 在前）。
     cafInit =
       concatMap
-        (\n => [ICall (nativeFuncLabel n), (IOp (IMov (OpRip (nativeCafCellLabel n)) (OpReg Rax)))])
+        (\n => ([ICall (nativeFuncLabel n), (IOp (IMov (OpRip (nativeCafCellLabel n)) (OpReg Rax)))] : List Instr))
         cafs
     shadowInitInstrs =
-      if not needs.inShadow then
+      ((if not needs.inShadow then
         []
       else if needs.inHeap then
         []
       else
-        [(IOp (ILea Rdi fiberMainLabel)), ICall (nativeRtLabel "shadow_stack_init")]
+        [(IOp (ILea Rdi fiberMainLabel)), ICall (nativeRtLabel "shadow_stack_init")]) : List Instr)
     runtimeInitInstrs =
       append
         [ICall (nativeRtLabel "init_runtime_state")]
         (append shadowInitInstrs $ append (if needs.inStack then [ICall (nativeRtLabel "install_segv")] else []) (if needs.inScratch then [ICall (nativeRtLabel "init_io_scratch")] else []))
     -- 只读 GC 计数器；放在 CAF 求值之后、入口绑定之前，量的是用户入口期间的分配。
-    gcProbeStartInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []
-    gcProbeEndInstrs = if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []
-    allocFastSetup = if needs.inHeap then allocFastSetupInstrs else []
+    gcProbeStartInstrs = ((if needs.inHeap then [ICall (nativeRtLabel "gc_probe_start")] else []) : List Instr)
+    gcProbeEndInstrs = ((if needs.inHeap then [ICall (nativeRtLabel "gc_probe_end")] else []) : List Instr)
+    allocFastSetup = ((if needs.inHeap then allocFastSetupInstrs else []) : List Instr)
     callMain =
       append
         (append [(IOp (IBinReg "and" Rsp (OpImm (0 - 16)))), (IOp (IMov (OpRip nativeStackTopLabel) (OpReg Rsp)))] runtimeInitInstrs)
         (append cafInit $ append gcProbeStartInstrs $ append [ICall (nativeFuncLabel mainName)] $ append handlerPart runPart)
     printer =
-      case show of
+      ((case show of
         EntryShowNone => []
         EntryShowBool => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "print_bool")]
         EntryShowStr =>
@@ -6107,9 +6107,9 @@ startFunc ln show mainName entryRunM handlers cafs needs =
             ICall (nativeRtLabel "print_str")
           ]
         EntryShowInt => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "print_int")]
-        EntryShowNat => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "print_int")]
+        EntryShowNat => [(IOp (IMov (OpReg Rdi) (OpReg Rax))), ICall (nativeRtLabel "print_int")]) : List Instr)
     -- 退出用 `exit_group`（231）：与 `selfExit` 同口径，正常返回前也先 flush 采样。
-    exitInstrs = [(IOp (IMov (OpReg Rax) (OpImm 231))), (IOp (IMov (OpReg Rdi) (OpImm 0))), (IOp ISyscall)]
+    exitInstrs = ([(IOp (IMov (OpReg Rax) (OpImm 231))), (IOp (IMov (OpReg Rdi) (OpImm 0))), (IOp ISyscall)] : List Instr)
   in NativeFunc
     nativeEntryLabel
     frameSizeZero
@@ -6532,11 +6532,11 @@ ioOutcomeStubFn name oldLabel shape d =
   let
     prefix = nhPrefixOf name
     base =
-      [
+      ([
         (ICall (nativeRtLabel oldLabel)),
         nhStore 4 (OpReg Rax),
         (IOp (IMov (OpReg Rcx) (OpReg Rdx)))
-      ]
+      ] : List Instr)
     resultBody =
       case shape of
         NHShapeResult =>
@@ -7075,10 +7075,10 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                             else
                               nativeOrderSummaryOf unit0 direct0
                           allocs0 =
-                            if nativePipelineHasAliasAgain passes then
+                            ((if nativePipelineHasAliasAgain passes then
                               []
                             else
-                              allocatingDefNames direct0
+                              allocatingDefNames direct0) : List String)
                           st0 = NativeState direct0 (recursiveDefNames unit0) False [] order0 allocs0 ln
                           keepStages = fullChecks || hasStageDump dump
                           pipeline =
@@ -7089,8 +7089,8 @@ prepareNativeProgram ln level fullChecks printResult dump program =
                               case runNativePipelineEnds shared unit0 seeds0 passes st0 of
                                 NativePipelineEnds endSt0 lastStage =>
                                   case lastStage of
-                                    Nothing => (endSt0, [])
-                                    Just last => (endSt0, [last])
+                                    Nothing => (endSt0, ([] : List (PassSpec, List IrDef)))
+                                    Just last => (endSt0, ([last] : List (PassSpec, List IrDef)))
                           endSt = firstOf pipeline
                           finalDefs = endSt.nsDefs
                           stages = (PassTable.nativeDirect, direct0) :: secondOf pipeline
@@ -7155,14 +7155,14 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
             rawFuncs = dedupeFuncs $ append outcomeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
             -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
             printerSeeds =
-              case show of
+              ((case show of
                 EntryShowBool => ["rt_print_bool"]
                 EntryShowStr => ["rt_show_str", "rt_print_str"]
                 EntryShowFloat => ["rt_print_str"]
                 EntryShowMain => ["rt_print_str"]
                 EntryShowNone => []
                 EntryShowInt => ["rt_print_int"]
-                EntryShowNat => ["rt_print_int"]
+                EntryShowNat => ["rt_print_int"]) : List String)
             renderSeeds = append (append (map nativeFuncLabelOf progFuncs) cachedRefs) printerSeeds
             initRes =
               PassTable.passSpan PassTable.nativeInit (
@@ -7191,11 +7191,11 @@ finishNativeProgram ln cacheSalt cachedUnits p debug =
             -- 观测的 bss / 只读片段只在程序真的引用 obs 原语时进产物：
             -- 不分配、不观测的程序不引入观测运行时。
             usesObs = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "obs_level"]
-            obsBssAll = if usesObs then obsBss else []
-            obsRodataAll = if usesObs then obsRodata else []
+            obsBssAll = ((if usesObs then obsBss else []) : List NativeBss)
+            obsRodataAll = ((if usesObs then obsRodata else []) : List NativeRodata)
             -- 文本日志同理：只有真的用到 log 原语时才带行缓冲与常量。
             usesLog = anyMem (map nativeFuncLabelOf keptFuncs) [nativeRtLabel "log_on", nativeRtLabel "log_emit"]
-            logBssAll = if usesLog then logBss else []
-            logRodataAll = if usesLog then logRodata else []
+            logBssAll = ((if usesLog then logBss else []) : List NativeBss)
+            logRodataAll = ((if usesLog then logRodata else []) : List NativeRodata)
           in if drift then NativeRejected (NativeUnsupported "native target: internal: scratch gating drifted") else verifyOutcome (NativeProgram (append nativeRodata $ append logRodataAll obsRodataAll) (append nativeBss $ append logBssAll $ append obsBssAll $ order.nosCafBss) statics (append keptFuncs [start]) moduleLits moduleFloats cachedTexts cachedRefs cachedRuntimeLines unitWrites)
     )

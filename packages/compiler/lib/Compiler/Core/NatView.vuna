@@ -6,6 +6,7 @@
 -- 构造子名或维护链长/燃料启发式。
 
 import Base
+import Base.Data.List as List
 import Compiler.Core.Term
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem

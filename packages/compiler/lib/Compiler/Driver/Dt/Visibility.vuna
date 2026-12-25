@@ -6,6 +6,7 @@
 -- 只吃 `Project` / `Module`，不加载、不读盘。
 
 import Base
+import Base.Data.List as List
 import Compiler.Frontend.Ast
 import Compiler.Loader.Modules
 

@@ -143,9 +143,9 @@ tableAddPair : String -> String -> List ScEdge -> HashMap String (HashMap String
 tableAddPair f g edges tbl =
   let
     gs =
-      case tableLookup f g tbl of
-        Nothing => []
-        Just xs => xs
+      ((case tableLookup f g tbl of
+          Nothing => []
+          Just xs => xs) : List (List ScEdge))
   in tableInsertPair f g (edges :: gs) tbl
 
 tableAdd : String -> String -> List ScEdge -> HashMap String (HashMap String (List (List ScEdge))) -> (HashMap String (HashMap String (List (List ScEdge))), Bool)

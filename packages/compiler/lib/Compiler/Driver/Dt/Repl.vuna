@@ -6,6 +6,7 @@
 -- 调用本模块的 `dtInferDefTypes` / `dtBindingTypes` / `dtGoals*` / `dtElabSourceTolerant`。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.CompilerObs
 import Compiler.Frontend.Ast

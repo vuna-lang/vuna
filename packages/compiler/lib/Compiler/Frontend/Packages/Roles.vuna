@@ -6,6 +6,7 @@
 -- 本模块只做角色名与默认包清单（lib/vuna/default-packages.toml）的解析；加载走 Pkg。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.Package
 import Compiler.Frontend.Manifest

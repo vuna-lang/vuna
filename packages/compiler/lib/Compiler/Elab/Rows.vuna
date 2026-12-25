@@ -3,6 +3,7 @@
 -- 纯行级逻辑，不调用项检查互递归核心；供 `Elab.Term.Impl` 与 `Elab.Driver` 共用。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Compiler.Core.Term
@@ -159,7 +160,7 @@ unhandledEffectLabel ec expected actual =
           Nothing => Nothing
           Just actualRow =>
             case rowEffectLabels 64 ec actualRow of
-              Just labels => if labels == [] then Nothing else Just labels
+              Just labels => if labels == ([] : List String) then Nothing else Just labels
               Nothing => Nothing
       else
         Nothing

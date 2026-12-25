@@ -5,6 +5,7 @@
 -- 宿主效应，必须先把行归约到语义形态再判，不能拿语法上的 `Nil` 或类型形状猜。
 
 import Base
+import Base.Data.List as List
 import Base.Container.HashMap as HashMap
 import Compiler.Core.Term
 import Compiler.Core.Eval

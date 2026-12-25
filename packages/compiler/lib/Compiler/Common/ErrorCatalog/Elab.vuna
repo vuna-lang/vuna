@@ -9,6 +9,7 @@
 -- 约定：符号语义稳定、只增不删；一个码只承载一种语义；占位符 `<k>` 每个只出现一次。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog.CatalogSupport
 import Base.Data.Vec as Vec
@@ -126,6 +127,8 @@ export data TcError(..) : Nat -> Type where
   StructTypeExpected : String -> TcError 1
   -- 结构记录字面量处在推断位置（没有期望行可解）。
   StructLiteralNeedsType : TcError 0
+  -- 容器字面量处在推断位置或目标类型不是结构族 / Collection 可收集类型。
+  ContainerLiteralNeedsType : TcError 0
   -- F3 B：release 构建里的 debug-only 构造（assert / todo）。
   DebugConstructInRelease : String -> TcError 1
   -- D17：入口 `main` 不能带参数（结果类型拆掉动作层后是函数类型即 arity 错误）。
@@ -288,6 +291,7 @@ data TcCode : Type where
   TC_StructRowNotClosed : TcCode
   TC_StructTypeExpected : TcCode
   TC_StructLiteralNeedsType : TcCode
+  TC_ContainerLiteralNeedsType : TcCode
   TC_DebugConstructInRelease : TcCode
   TC_MainArity : TcCode
   TC_MainEntryUnsupported : TcCode
@@ -436,6 +440,7 @@ tcCodeOf (DuplicateField _) = TC_DuplicateField
 tcCodeOf (StructRowNotClosed _) = TC_StructRowNotClosed
 tcCodeOf (StructTypeExpected _) = TC_StructTypeExpected
 tcCodeOf StructLiteralNeedsType = TC_StructLiteralNeedsType
+tcCodeOf ContainerLiteralNeedsType = TC_ContainerLiteralNeedsType
 tcCodeOf (DebugConstructInRelease _) = TC_DebugConstructInRelease
 tcCodeOf (MainArity _) = TC_MainArity
 tcCodeOf (MainEntryUnsupported _) = TC_MainEntryUnsupported
@@ -661,6 +666,8 @@ tcTemplate TC_StructRowNotClosed = "struct row is not a closed row: <0>"
 tcTemplate TC_StructTypeExpected = "expected a Struct type (got <0>)"
 tcTemplate TC_StructLiteralNeedsType =
   "struct literal needs a known Struct type"
+tcTemplate TC_ContainerLiteralNeedsType =
+  "container literal needs a known target type (structural family or Collection instance)"
 tcTemplate TC_DebugConstructInRelease =
   "<0> is only available in debug builds (remove it before a release build)"
 tcTemplate TC_MainArity = "main must not take parameters (got <0>)"
@@ -765,6 +772,7 @@ tcDesc TC_DuplicateField = "字段名重复"
 tcDesc TC_StructRowNotClosed = "结构记录的行不是闭行"
 tcDesc TC_StructTypeExpected = "需要 Struct 类型"
 tcDesc TC_StructLiteralNeedsType = "结构记录字面量需要已知的 Struct 类型"
+tcDesc TC_ContainerLiteralNeedsType = "容器字面量需要明确的结构族或 Collection 目标类型"
 tcDesc TC_DebugConstructInRelease = "release 构建里使用 assert、todo 等 debug-only 构造"
 tcDesc TC_MainArity = "main 带形参（入口必须零参）"
 tcDesc TC_MainEntryUnsupported =

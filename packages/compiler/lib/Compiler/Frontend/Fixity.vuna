@@ -17,6 +17,7 @@
 -- （残留即 internal error）。
 
 import Base
+import Base.Data.List as List
 import Compiler.Frontend.Cst
 import Compiler.Common.Check
 import Compiler.Frontend.Ast
@@ -153,12 +154,12 @@ collectChainF fuel t (e@(EApp (EVar op _) [l, r] sp)) =
       (reorderExprF (fuel - 1) t l)
       (\l2 => Compiler.Common.Check.bind (chainOperandF (fuel - 1) t r) (\p => OkC (l2, ChainOp op (chainBacktick t e) (firstOf p) sp :: secondOf p)))
   else
-    Compiler.Common.Check.bind (reorderNonChainF (fuel - 1) t e) (\e2 => OkC (e2, []))
+    Compiler.Common.Check.bind (reorderNonChainF (fuel - 1) t e) (\e2 => OkC (e2, ([] : List ChainOp)))
 collectChainF fuel t e =
   if fuel <= 0 then
     icFuel "infix reorder"
   else
-    Compiler.Common.Check.bind (reorderNonChainF (fuel - 1) t e) (\e2 => OkC (e2, []))
+    Compiler.Common.Check.bind (reorderNonChainF (fuel - 1) t e) (\e2 => OkC (e2, ([] : List ChainOp)))
 
 -- | 链的右操作数：被括号包住时是**边界**（整体作为一个操作数，不再沿链展平）；
 -- 否则继续收集同一行上的后继运算符。
@@ -167,7 +168,7 @@ chainOperandF fuel t r =
   if fuel <= 0 then
     icFuel "infix reorder"
   else if parenDepthOfFacts t.fixFacts (nodeRefId (exprRef r)) > 0 then
-    Compiler.Common.Check.bind (reorderExprF (fuel - 1) t r) (\r2 => OkC (r2, []))
+    Compiler.Common.Check.bind (reorderExprF (fuel - 1) t r) (\r2 => OkC (r2, ([] : List ChainOp)))
   else
     collectChainF (fuel - 1) t r
 
@@ -180,7 +181,7 @@ climb fuel t minPrec lhs rest sp =
     icInternal "infix reorder fuel exhausted"
   else
     case rest of
-      [] => OkC (lhs, [])
+      [] => OkC (lhs, ([] : List ChainOp))
       c :: more =>
         case fixityOf t c of
           ErrC e => ErrC e

@@ -20,10 +20,14 @@ buildVersionEff =
     home = vunaHomeEff ()
     homeCandidates =
       case home of
-        Just h => ["${h}/lib/vuna/${buildVersionFileName}"]
+        Just h => homeCandidatesOf h
         Nothing => []
     found = readFirst homeCandidates
   in (fromMaybe vunaVersion found)
+
+-- | 内部：给定 vuna home 的候选构建串文件路径。
+homeCandidatesOf : String -> List String
+homeCandidatesOf h = ["${h}/lib/vuna/${buildVersionFileName}"]
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
 readFirst : List String ->{fs} (Maybe String)

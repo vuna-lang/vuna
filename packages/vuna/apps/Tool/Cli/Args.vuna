@@ -10,6 +10,7 @@
 -- 目录创建显式在 `() ->{r} a` 里（错误仍用 `Check` 携带）；纯 flag 解析 API 保持纯函数。
 
 import Base
+import Base.Data.List as List
 import Apps.Cli.Args
 import Apps.Cli.Command
 import Compiler.Common.Check

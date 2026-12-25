@@ -4,6 +4,7 @@
 -- 纯函数、无状态；Class 与 Driver 共用 `instanceName`（显示）/ `instanceSymbol`（符号）/ `derivedInstName`。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Encoding
 import Compiler.Common.Check
 import Compiler.Common.Hash

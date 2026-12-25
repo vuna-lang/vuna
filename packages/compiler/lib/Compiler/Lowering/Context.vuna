@@ -480,7 +480,7 @@ usedTableFixFuel ln fuel datas table =
 
 -- | 族 → 运行时类型参数槽（不动点到稳定；声明与实参共用这一份）。
 tyParamsOf : LangNames -> List DtData -> List (String, List Int)
-tyParamsOf ln datas = usedTableFix ln datas (map (\d => (dtDataName d, [])) datas)
+tyParamsOf ln datas = usedTableFix ln datas (map (\d => (dtDataName d, ([] : List Int))) datas)
 
 recordFieldsOf : LangNames -> List DtData -> List (String, List (Int, String))
 recordFieldsOf ln datas =

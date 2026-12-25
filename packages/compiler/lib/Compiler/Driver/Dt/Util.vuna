@@ -6,6 +6,7 @@
 -- 都从这里取工具，不再把同一份解包/拼接逻辑留在共享核心。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.LangItem
 import Compiler.Common.CompilerObs

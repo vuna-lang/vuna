@@ -2,6 +2,7 @@
 -- 两者都只做 AST 变换，量化依赖 kind 推断，因此放在同一模块。
 
 import Base
+import Base.Data.List as List
 import Compiler.Common.Check
 import Compiler.Common.ErrorCatalog
 import Base.Container.HashMap as HashMap

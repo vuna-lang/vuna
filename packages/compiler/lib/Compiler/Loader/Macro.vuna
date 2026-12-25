@@ -355,7 +355,7 @@ processLetSeq fuel site macroName params env binds body =
     icFuel "macro expansion"
   else
     case binds of
-      [] => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env body) (\b => OkC ([], b))
+      [] => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env body) (\b => OkC (([], b) : (List Binding, Expr)))
       b :: rest =>
         Compiler.Common.Check.bind (processBinding (fuel - 1) site macroName params env b) (
             \r =>
