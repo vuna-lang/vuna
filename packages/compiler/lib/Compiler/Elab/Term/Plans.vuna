@@ -1,0 +1,347 @@
+-- Compiler.Elab.Term.Plans：Struct / record 的纯解析计划（形状、字段访问与更新重建）。
+--
+-- 只查类型/字段表与构造项，不调用项检查递归核心；精化入口仍在 `Elab.Term.Impl`。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Common.ErrorCatalog
+import Compiler.Core.Term
+import Compiler.Core.Eval
+import Compiler.Core.Conv
+import Compiler.Core.Row
+import Compiler.Core.Struct
+import Compiler.Common.LangItem
+import Compiler.Elab.Meta
+import Compiler.Elab.MetaSpans
+import Compiler.Elab.BuiltinEnv
+import Compiler.Elab.Types
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Name
+
+
+
+-- ---------------------------------------------------------------
+-- 闭形状结构记录（Struct）：字面量 / 投影 / 更新 / 模式
+-- ---------------------------------------------------------------
+-- 行的静态 spine 求成闭形状并按 label 排序；运行时布局族名只由排序后的 label 表决定，
+-- 字段类型值是布局族的运行时类型实参。类型项本身仍是普通 `Struct r` 应用。
+-- | 期望类型必须是闭形状的 `Struct`，返回按 label 排序的字段表。
+export structShapeOfValue : Ec -> Span -> Value -> Check (List StructField)
+structShapeOfValue ec sp expected =
+  let
+    forced = forceVal ec expected
+  in case structRowOfType (ecLangOf ec) forced of
+    Nothing => tcErr1 sp (StructTypeExpected (showValueAt 6 forced)) (showValueAt 6 forced)
+    Just rowVal =>
+      case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+        StructClosed fields => OkC fields
+        StructNotClosed why => tcErr1 sp (StructRowNotClosed why) why
+        StructBadEntry why => tcErr1 sp (StructRowBadEntry why) why
+        StructDuplicate label => tcErr1 sp (DuplicateField label) label
+
+export structFamilyOfFields : List StructField -> String
+structFamilyOfFields fields = structFamilyName (map structFieldLabel fields)
+
+export firstDuplicateFieldName : List (String, a) -> Maybe String
+firstDuplicateFieldName fields = firstDuplicateFieldNameGo fields []
+
+firstDuplicateFieldNameGo : List (String, a) -> List String -> Maybe String
+firstDuplicateFieldNameGo [] seen = Nothing
+firstDuplicateFieldNameGo ((name, _) :: rest) seen =
+  if memName name seen then
+    Just name
+  else
+    firstDuplicateFieldNameGo rest (name :: seen)
+
+export lookupFieldExpr : String -> List (String, Expr) -> Maybe Expr
+lookupFieldExpr name [] = Nothing
+lookupFieldExpr name ((n, e) :: rest) = if n == name then Just e else lookupFieldExpr name rest
+
+export fieldExprSpan : String -> List (String, Expr) -> Span -> Span
+fieldExprSpan name fields fallback =
+  case lookupFieldExpr name fields of
+    Just e => exprSpan e
+    Nothing => fallback
+
+export memStructField : String -> List StructField -> Bool
+memStructField label [] = False
+memStructField label (f :: rest) =
+  if f.structFieldLabel == label then True else memStructField label rest
+
+export firstUnknownStructField : List StructField -> List (String, a) -> Maybe String
+firstUnknownStructField shape [] = Nothing
+firstUnknownStructField shape ((name, _) :: rest) =
+  if memStructField name shape then firstUnknownStructField shape rest else Just name
+
+export firstMissingStructField : List StructField -> List (String, a) -> Maybe String
+firstMissingStructField [] provided = Nothing
+firstMissingStructField (f :: rest) provided =
+  case lookupProvidedAny f.structFieldLabel provided of
+    Just _ => firstMissingStructField rest provided
+    Nothing => Just f.structFieldLabel
+
+export lookupProvidedAny : String -> List (String, a) -> Maybe a
+lookupProvidedAny name [] = Nothing
+lookupProvidedAny name ((n, v) :: rest) = if n == name then Just v else lookupProvidedAny name rest
+
+-- | 期望是开行且尾是未解 meta 时，字面量可以把它解到闭行：用字面量里不在静态
+-- spine 的额外字段推断类型，拼成剩余行解给尾 meta。
+export openStructLitTailMeta : Ec -> Value -> Maybe (Int, List StructField)
+openStructLitTailMeta ec expected =
+  case structRowOfType (ecLangOf ec) (forceVal ec expected) of
+    Nothing => Nothing
+    Just rowVal =>
+      case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+        Nothing => Nothing
+        Just shape =>
+          case rowTail shape of
+            RowClosed => Nothing
+            RowOpen t =>
+              case forceVal ec t of
+                VMeta m [] =>
+                  case metaLookup m (ecSolTbl ec) of
+                    Just _ => Nothing
+                    Nothing =>
+                      case classifyStructSpine (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+                        StructSpineOpen staticFields _ => Just (m, staticFields)
+                        _ => Nothing
+                _ => Nothing
+
+-- | 投影底不是裸参数时（如 `(wrap p).x`），在上下文里找同类型的结构参数作为偏移证据目标。
+export findStructParamName : Ec -> Ctx -> Value -> String
+findStructParamName ec ctx baseTy =
+  findStructParamNameGo ec ctx baseTy 0 ctx.ctxItems ""
+
+findStructParamNameGo : Ec -> Ctx -> Value -> Int -> List (String, Term) -> String -> String
+findStructParamNameGo ec ctx baseTy i items acc =
+  case items of
+    [] => acc
+    (name, tyTerm) :: rest =>
+      let
+        v = forceVal ec (varTypeValue (ecLangOf ec) ctx i tyTerm)
+      in case structRowOfType (ecLangOf ec) v of
+           Nothing => findStructParamNameGo ec ctx baseTy (i + 1) rest acc
+           Just _ =>
+             case conv (ecDefTbl ec) (ecSolsP ec) 0 baseTy v of
+               OkC _ => findStructParamNameGo ec ctx baseTy (i + 1) rest name
+               ErrC _ => findStructParamNameGo ec ctx baseTy (i + 1) rest acc
+
+export elabStructFieldProjection : Ctx -> Ec -> Term -> Value -> String -> Span -> Check (Term, Value, Ec)
+elabStructFieldProjection ctx ec baseTerm baseTy fname sp =
+  let
+    forced = forceVal ec baseTy
+  in case structRowOfType (ecLangOf ec) forced of
+       Nothing => tcErr1 sp (StructTypeExpected (showValueAt 6 forced)) (showValueAt 6 forced)
+       Just rowVal =>
+         case classifyStructSpine (ecDefTbl ec) (ecSolsP ec) defaultFuel rowVal of
+           StructSpineClosed shape =>
+             case structFieldLookup fname shape of
+               Nothing => tcErr1 sp (RecordUnknownField fname) fname
+               Just p =>
+                 let
+                   idx = firstOf p
+                   field = secondOf p
+                   fam = structFamilyOfFields shape
+                   tele = map (\f => (structFieldLabel f, RigOmega)) shape
+                 in OkC (TProj@{ base = baseTerm, ctor = fam, tele, idx, fieldCount = idx }, structFieldType field, ec)
+           StructSpineOpen shape _tail =>
+             case structFieldLookup fname shape of
+               Nothing => tcErr1 sp (RecordUnknownField fname) fname
+               Just p =>
+                 let
+                   field = secondOf p
+                   fieldTy = structFieldType field
+                   foundParam = findStructParamName ec ctx baseTy
+                   targetName = if foundParam == "" then
+                     case baseTerm of
+                       TVar n _ _ => n
+                       _ => ""
+                   else
+                     foundParam
+                 in case newMetaAt sp ctx ec of
+                      (metaTerm, ec1) =>
+                        let
+                          metaId = case metaTerm of
+                            TMeta m => m
+                            _ => 0
+                          goal = OffsetGoal metaId fname targetName (0 - 1) True (Just sp)
+                          ec2 = ecAddOffsetGoal ec1 goal
+                          fieldTyTerm = quote (ecLangOf ec) (ctxDepth ctx) fieldTy
+                        in OkC (TProjAt baseTerm metaTerm fieldTyTerm, fieldTy, ec2)
+           StructSpineBadEntry why => tcErr1 sp (StructRowBadEntry why) why
+           StructSpineDuplicate label => tcErr1 sp (DuplicateField label) label
+           StructSpineUnresolved why => tcErr1 sp (StructRowNotClosed why) why
+
+export structUpdateBinderName : Int -> String
+structUpdateBinderName i = "@vuna@struct@proj${strFromInt i}"
+
+export structUpdateTele : Int -> List (String, Rig)
+structUpdateTele n = structUpdateTeleGo n 0
+
+structUpdateTeleGo : Int -> Int -> List (String, Rig)
+structUpdateTeleGo n i =
+  if i >= n then
+    []
+  else
+    (structUpdateBinderName i, RigOmega) :: structUpdateTeleGo n (i + 1)
+
+export structUpdateCtx : LangNames -> List StructField -> Ctx -> Ctx
+structUpdateCtx ln shape ctx = structUpdateCtxGo ln shape ctx 0
+
+structUpdateCtxGo : LangNames -> List StructField -> Ctx -> Int -> Ctx
+structUpdateCtxGo _ [] ctx _ = ctx
+structUpdateCtxGo ln (f :: rest) ctx i =
+  structUpdateCtxGo ln rest (ctxBindValue ln (structUpdateBinderName i) (structFieldType f) ctx) (i + 1)
+
+export structUpdateIndices : List StructField -> List (String, Expr) -> List Int
+structUpdateIndices shape provided = structUpdateIndicesGo shape provided 0
+
+structUpdateIndicesGo : List StructField -> List (String, Expr) -> Int -> List Int
+structUpdateIndicesGo [] provided _ = []
+structUpdateIndicesGo (f :: rest) provided i =
+  let
+    tail = structUpdateIndicesGo rest provided (i + 1)
+  in case lookupFieldExpr f.structFieldLabel provided of
+       Just _ => i :: tail
+       Nothing => tail
+
+-- ---------------------------------------------------------------
+-- 记录字段访问 / 更新（按结构化字段表查表）
+-- ---------------------------------------------------------------
+-- record 声明直接进精化器（不再降级成单构造子 data），record 身份
+-- 由 `DtData.dtDataIsRecord` 判定；字段身份仍由 `DtData.dtDataFields`
+-- （名字 / 声明序号 / 外层字段类型）承载。
+-- 访问/更新留在精化期：先推断 base 类型，用字段表定位字段，再复用 case 分支精化
+-- （bindCtorTele 负责隐式参数、索引合一与不透明字段的 cast）。
+-- | 把类型值解析成单构造子 record（数据族、构造子、索引实参）；否则 Nothing。
+export recordTypeOf : Ec -> Value -> Maybe (DtData, DtCtor, List Value)
+recordTypeOf ec ty =
+  case forceVal ec ty of
+    VNeutral (NGlobal g sp) =>
+      case dtDataLookupEc ec g of
+        Just dd =>
+          if dtDataIsRecord dd then
+            case dtDataCtors dd of
+              [c] => Just (dd, c, spineValues sp)
+              _ => Nothing
+          else
+            Nothing
+        Nothing => Nothing
+    _ => Nothing
+
+-- | 为 record 的 n 个字段生成 PVar 模式列表（binder 名由 `recordProjBinderName` 给出）。
+export recordFieldPats : Int -> Span -> List Pat
+recordFieldPats n sp = recordFieldPatsFrom 0 n sp
+
+-- | 从序号 i 起生成剩余 remaining 个字段的 PVar 模式。
+recordFieldPatsFrom : Int -> Int -> Span -> List Pat
+recordFieldPatsFrom i remaining sp =
+  if remaining <= 0 then
+    []
+  else
+    (::)
+      (PVar (recordProjBinderName i) (detachedNodeRef sp))
+      (recordFieldPatsFrom (i + 1) (remaining - 1) sp)
+
+-- | 按名字在结构化字段表里查（字段序号 / 字段总数 / 外层字段类型）。
+export recordFieldLookup : String -> DtData -> Maybe (Int, Int, Term)
+recordFieldLookup fname dd =
+  recordFieldLookupGo fname (dtDataFields dd) $ toInt $ length $ dtDataFields dd
+
+recordFieldLookupGo : String -> List DtFieldMeta -> Int -> Maybe (Int, Int, Term)
+recordFieldLookupGo fname [] n = Nothing
+recordFieldLookupGo fname (f :: rest) n =
+  if f.dtFieldName == fname then
+    Just (f.dtFieldIndex, n, f.dtFieldType)
+  else
+    recordFieldLookupGo fname rest n
+
+-- | 逐个检查更新字段是否属于该 record，返回第一个未知字段名。
+recordUpdateUnknownGo : DtData -> List (String, Expr) -> Maybe String
+recordUpdateUnknownGo dd [] = Nothing
+recordUpdateUnknownGo dd ((fname, e) :: rest) =
+  case recordFieldLookup fname dd of
+    Nothing => Just fname
+    Just _ => recordUpdateUnknownGo dd rest
+
+-- | 报告第一个不属于该 record 的更新字段名；全部已知则返回 Nothing。
+export recordUpdateUnknown : DtData -> List (String, Expr) -> Maybe String
+recordUpdateUnknown dd fields = recordUpdateUnknownGo dd fields
+
+-- | 在更新字段表里按 record 字段名查找对应的新值表达式。
+export recordUpdateValueFor : String -> List (String, Expr) -> Maybe Expr
+recordUpdateValueFor fname [] = Nothing
+recordUpdateValueFor fname ((n, e) :: rest) =
+  if n == fname then Just e else recordUpdateValueFor fname rest
+
+-- | 生成更新后构造子的第 i 个实参：提供新值就用它，否则引用原字段 binder。
+export recordUpdateArg : Int -> DtFieldMeta -> List (String, Expr) -> Span -> Expr
+recordUpdateArg i f provided sp =
+  case recordUpdateValueFor f.dtFieldName provided of
+    Just e => e
+    Nothing => EVar ((recordProjBinderName i)) (detachedNodeRef sp)
+
+-- | 按字段表顺序生成全部字段的更新实参，未提供的字段沿用原 binder。
+export recordUpdateArgs : Int -> List DtFieldMeta -> List (String, Expr) -> Span -> List Expr
+recordUpdateArgs i [] provided sp = []
+recordUpdateArgs i (f :: rest) provided sp =
+  recordUpdateArg i f provided sp :: recordUpdateArgs (i + 1) rest provided sp
+
+-- | 更新表达式涉及到的字段序号（结构化标注，供原语化消费）。
+export recordUpdatedIndices : DtData -> List (String, Expr) -> List Int
+recordUpdatedIndices dd [] = []
+recordUpdatedIndices dd ((fname, e) :: rest) =
+  case recordFieldLookup fname dd of
+    Just (fi, _, _) => fi :: recordUpdatedIndices dd rest
+    Nothing => recordUpdatedIndices dd rest
+
+-- 访问/更新的解析计划：纯解析（只查 data/字段表，不递归回精化器），避免把额外 helper
+-- 拉进 SCT 递归组；组里只多 elabEFieldFuel / elabERecUpdateFuel 两个入口。
+-- 计划携带（记录名，字段序号）标注——`EField` / `ERecUpdate` 在精化期消歧后的
+-- 显式身份，`TProj` 原语直接消费它。
+-- | 字段访问解析结果：数据族、构造子、索引、记录名、字段序号/总数与字段类型。
+export record FieldAccessPlan where
+  planData : DtData
+  planCtor : DtCtor
+  planIdxs : List Value
+  planRecord : String
+  planField : Int
+  planFieldCount : Int
+  planType : Value
+
+-- | record 更新解析结果：数据族、构造子、索引、记录名、字段数 / 被改字段序号与重建实参。
+export record UpdateAccessPlan where
+  upData : DtData
+  upCtor : DtCtor
+  upIdxs : List Value
+  upRecord : String
+  upFieldCount : Int
+  upFieldIndices : List Int
+  upBodyArgs : List Expr
+
+-- | 解析字段访问：校验 base 是单构造子 record，按字段表定位字段并求出字段类型。
+-- 字段类型可以依赖前序字段：前序字段代入为对 base 值的投影。
+export recordFieldPlan : Ec -> Value -> Value -> String -> Span -> Check FieldAccessPlan
+recordFieldPlan ec baseVal baseTy fname sp =
+  case recordTypeOf ec baseTy of
+    Nothing => errAt sp "cannot resolve record type for field ${fname}; add a type signature"
+    Just (dd, ctor, idxs) =>
+      case recordFieldLookup fname dd of
+        Nothing => errAt sp "record type has no field ${fname}"
+        Just (fi, nFields, dom) =>
+          OkC $ FieldAccessPlan dd ctor idxs dd.dtDataName fi nFields $ recordFieldTypeAt (ecLangOf ec) ctor (length dd.dtDataParams) idxs baseVal fi dom
+
+-- | 解析 record 更新：校验字段都存在，并为重建构造子生成逐字段实参。
+export recordUpdatePlan : Ec -> Value -> List (String, Expr) -> Span -> Check UpdateAccessPlan
+recordUpdatePlan ec baseTy fields sp =
+  case recordTypeOf ec baseTy of
+    Nothing => errAt sp "cannot resolve record type for update; add a type signature"
+    Just (dd, ctor, idxs) =>
+      case recordUpdateUnknown dd fields of
+        Just unknown => errAt sp "record type has no field ${unknown}"
+        Nothing =>
+          let
+            fs = dtDataFields dd
+            bodyArgs = recordUpdateArgs 0 fs fields sp
+          in OkC
+            (UpdateAccessPlan dd ctor idxs dd.dtDataName (length fs) (recordUpdatedIndices dd fields) bodyArgs)

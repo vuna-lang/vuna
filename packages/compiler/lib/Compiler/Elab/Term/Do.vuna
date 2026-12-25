@@ -1,0 +1,348 @@
+-- Compiler.Elab.Term.Do：do 标记链解析、bind 签名形状与共享解释计划（不调用项检查核心）。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Common.ErrorCatalog
+import Compiler.Core.Term
+import Compiler.Core.Eval
+import Compiler.Core.Conv
+import Compiler.Core.Row
+import Compiler.Core.Struct
+import Compiler.Common.LangItem
+import Compiler.Elab.Dict
+import Compiler.Elab.Meta
+import Compiler.Elab.MetaSpans
+import Compiler.Elab.BuiltinEnv
+import Compiler.Elab.Types
+import Compiler.Elab.Term.Support
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Name
+
+
+
+-- ---------------------------------------------------------------
+-- do 块的内部标记链解释（carrier C）
+-- ---------------------------------------------------------------
+-- Loader.Resolve 把 do 降级成「语句边界全部编码在 EApp+ELam 链上」的嵌套应用，但每个非末条
+-- 节点的头部换成内部标记 `@vuna@do@bind@<canonical>` / `@vuna@do@ignore@<canonical>`
+-- （canonical = 块作用域里 resolve 出的 bind 名；标记名用户源码写不出来）。
+--
+-- 这里把整条链解释成一个 do 块，按**整块一个 monad / 一个字典**精化：
+--   * 期望类型能拆成 `m a`（force 后是中性应用、末实参即 a）就直接取 m/a，否则建共享 meta；
+--   * 每条语句的 element 类型各建一个 meta，语句按 `m a_i` 检查（复用 checkEFuel）；
+--   * 字典整块只建一次（延迟时是 meta + 一个 Constraint），装配出的每个 bind 应用
+--     形状固定：隐式 {m}/{Monad m}/{a}/{b}、rig、λ binder 名、语句 span。
+-- 形状不认识（bind 不是全局 / 签名不是 `{m}{Monad m}{a}{b} -> m a -> (a -> m b) -> m b` /
+-- 链形状不符）⇒ 把标记链重建为普通 bind 链交给既有路径。
+-- 标记头：`EApp (EVar <do marker>) _ _`。
+-- | 判断表达式头部是否是 do 块标记（`@vuna@do@bind` / `@vuna@do@ignore`）应用。
+export doMarkerHead : Expr -> Bool
+doMarkerHead (EApp (EVar name sp) args asp) =
+  case doSyntaxCanonical (name) of
+    Just _ => True
+    Nothing => False
+doMarkerHead _ = False
+
+-- 链上的一个非末条语句：binder 名 + 语句表达式 + 语句 span。
+-- | do 链上的一个非末条语句：binder 名、语句表达式与其 span。
+export data DoChainStep(..) : Type where
+  DoChainStep : @{ binder : String, expr : Expr, stepSpan : Span, binderSpan : Span } -> DoChainStep
+
+-- 拆出来的 do 块：bind canonical 名 + 语句序列 + 末条表达式 + 块 span（= 首条语句 span）。
+-- | 从标记链拆出的 do 块：canonical bind 名、语句序列、末条表达式与块 span。
+export record DoChain(..) where
+  doChainCanonical : String
+  doChainSteps : List DoChainStep
+  doChainLast : Expr
+  doChainSpan : Span
+
+-- 逐层拆链：每层是 `EApp (EVar <marker> sp) [stmt, ELam [binder] tail _] sp`；
+-- 遇到非标记表达式就是末条语句。链上的 canonical 必须一致。
+-- | 逐层拆开 do 标记链收集非末条语句；链上 canonical 必须一致，否则返回 Nothing。
+decodeDoChain : Int -> String -> List DoChainStep -> Expr -> Maybe (List DoChainStep, Expr)
+decodeDoChain fuel canonical acc expr =
+  if fuel <= 0 then
+    Nothing
+  else
+    case expr of
+      EApp (EVar name sp) args asp =>
+        case doSyntaxCanonical (name) of
+          Nothing => Just (reverse acc, expr)
+          Just canonical2 =>
+            if canonical /= canonical2 then
+              Nothing
+            else
+              case args of
+                [e, ELam [(binder, binderSp)] rest lsp] => decodeDoChain (fuel - 1) canonical2 (DoChainStep@{ binder, expr = e, stepSpan = (nodeRefSpan sp), binderSpan = binderSp } :: acc) rest
+                _ => Nothing
+      _ => Just (reverse acc, expr)
+
+-- | 把整个表达式解析成 DoChain；头部不是 do 标记或链形状不合法时返回 Nothing。
+export decodeDoBlock : Expr -> Maybe DoChain
+decodeDoBlock (expr@(EApp (EVar name sp) args asp)) =
+  case doSyntaxCanonical (name) of
+    Just canonical =>
+      case decodeDoChain 4096 canonical [] expr of
+        Just (steps, last) => Just $ DoChain canonical steps last $ nodeRefSpan sp
+        Nothing => Nothing
+    Nothing => Nothing
+decodeDoBlock _ = Nothing
+
+-- 回退：把标记链重建为普通 bind 链（AST 形态与 Loader 直接降级的结果相同），交给既有精化路径。
+-- | 把语句序列重建成普通 bind 链：do 标记替换成 canonical bind 名。
+doChainBuild : String -> List DoChainStep -> Expr -> Span -> Expr
+doChainBuild canonical [] last lastSp = last
+doChainBuild canonical ((DoChainStep@{ binder, expr = e, stepSpan = sp, binderSpan = binderSp }) :: rest) last lastSp =
+  EApp
+    (EVar (canonical) (detachedNodeRef sp))
+    [e, ELam [(binder, binderSp)] (doChainBuild canonical rest last lastSp) (detachedNodeRef sp)]
+    (detachedNodeRef sp)
+
+-- | 把 DoChain 重建为普通 bind 链表达式，交给既有精化路径。
+export doChainFallback : DoChain -> Expr
+doChainFallback chain =
+  doChainBuild chain.doChainCanonical chain.doChainSteps chain.doChainLast chain.doChainSpan
+
+-- 期望类型拆 `m a`：force 后是中性应用且 spine 非空 ⇒ (头应用 m, 末实参 a)。
+-- 只认中性头；meta 头/其它形状交给共享 meta 路径。
+-- | 把中性应用 spine 拆成「头应用 m」与「末实参 a」；空 spine 返回 Nothing。
+splitDoSpine : LangNames -> Value -> List (Value, Rig) -> Maybe (Value, Value)
+splitDoSpine _ head [] = Nothing
+splitDoSpine ln head (xP :: rest) =
+  let x = firstOf xP in
+  case splitDoSpine ln (applyValueRig ln (secondOf xP) head x) rest of
+    Nothing => Just (head, x)
+    Just p => Just p
+
+-- | 尝试把期望类型拆成 `m a`；头部不是中性应用（含 meta 头）时返回 Nothing。
+export splitDoExpected : Ec -> Value -> Maybe (Value, Value)
+splitDoExpected ec expected =
+  case forceVal ec expected of
+    VNeutral n =>
+      case n of
+        NVar name lvl sp => splitDoSpine (ecLangOf ec) (VNeutral (NVar name lvl [])) sp
+        NGlobal g sp => splitDoSpine (ecLangOf ec) (VNeutral (NGlobal g [])) sp
+    _ => Nothing
+
+-- bind 投影签名的可接受形状（6 层隐式/显式 binder + 余域）：
+--   0  {m : Type -> Type}
+--   1  {d : Class m}             -- 某个全局类应用到 m
+--   2  {t0 : Type}
+--   3  {t1 : Type}
+--   4  (m a)                     -- a ∈ {t0, t1}：语句元素类型
+--   5  (a -> m b)                -- b 是另一个类型参数：块结果类型
+--   余域 (m b)
+-- 类型参数的量化顺序不固定（`a` 可能在位置 2 或 3），所以这里只按**角色**判位置：
+-- 第 4 层 `m a` 的实参位置给出 `a`，第 5 层用到的另一个类型参数就是 `b`。
+-- | bind 签名里抽出的三个 rig（显式实参、λ 位置、λ binder）与元素类型参数的位置。
+export data DoBindShape(..) : Type where
+  DoBindShape : @{ rigE : Rig, rigL : Rig, rigInner : Rig, elemFirst : Bool } -> DoBindShape
+
+-- bind 签名望远镜里的一层 binder：隐显、rig 与域（域写在外层上下文里）。
+record BindPi where
+  bpImplicit : Bool
+  bpRig : Rig
+  bpDom : Term
+
+-- | 按外层到内层拆开 Pi 望远镜；最终余域随 binder 列表返回。
+bindPiTele : Term -> (List BindPi, Term)
+bindPiTele (TPi@{ implicit = im, rig, row = _row, dom, cod, .. }) =
+  case bindPiTele cod of
+    (rest, final) => (BindPi im rig dom :: rest, final)
+bindPiTele t = ([], t)
+
+-- | de Bruijn 索引 `i`（深度 `depth`）指向的望远镜位置（外层起算）；越界返回 Nothing。
+bindPiRef : Int -> Int -> Maybe Int
+bindPiRef depth i = if i < 0 || i >= depth then Nothing else Just (depth - 1 - i)
+
+-- | 深度 `depth` 的 TVar 索引 `i` 是否指向望远镜位置 `pos`。
+bindPiRefers : Int -> Int -> Int -> Bool
+bindPiRefers pos depth i =
+  case bindPiRef depth i of
+    Just p => p == pos
+    Nothing => False
+
+-- | 域是 `Type`（kind 0）。
+isTypeDom0 : Term -> Bool
+isTypeDom0 (TType l) = levelToInt l == 0
+isTypeDom0 _ = False
+
+-- | 域是 `Type -> Type`：class 参数按单次应用得到的 kind。
+isUnaryTypeFun : Term -> Bool
+isUnaryTypeFun (TPi@{ dom, cod, .. }) = isTypeDom0 dom && isTypeDom0 cod
+isUnaryTypeFun _ = False
+
+-- | 字典域是某个全局类应用到望远镜位置 0（`m`）。
+isDictPi : Term -> Bool
+isDictPi (TApp@{ fn = (TGlobal _), arg = (TVar _ i _), span = _sp, .. }) = bindPiRefers 0 1 i
+isDictPi _ = False
+
+-- | 第一个显式实参 `m a`：返回元素类型参数 `a` 的望远镜位置（2 或 3）。
+bindArgElementPos : Term -> Maybe Int
+bindArgElementPos (TApp@{ fn = (TVar _ im _), arg = (TVar _ ia _), span = _sp, .. }) =
+  if bindPiRefers 0 4 im then
+    case bindPiRef 4 ia of
+      Just pos => if pos == 2 || pos == 3 then Just pos else Nothing
+      Nothing => Nothing
+  else
+    Nothing
+bindArgElementPos _ = Nothing
+
+-- | 第二个显式实参 `a -> m b`：返回函数 binder 的 rig。
+bindLambdaRig : Term -> Int -> Int -> Maybe Rig
+bindLambdaRig (TPi@{ rig, row = _row, dom = (TVar _ idom _), cod = (TApp@{ fn = (TVar _ im _), arg = (TVar _ ib _), span = _sp, .. }), .. }) xPos yPos =
+  if bindPiRefers xPos 5 idom && bindPiRefers 0 6 im && bindPiRefers yPos 6 ib then
+    Just rig
+  else
+    Nothing
+bindLambdaRig _ _ _ = Nothing
+
+-- | 余域是 `m b`（`b` 为望远镜位置 `yPos`）。
+bindResultIsM : Term -> Int -> Bool
+bindResultIsM (TApp@{ fn = (TVar _ im _), arg = (TVar _ ib _), span = _sp, .. }) yPos =
+  bindPiRefers 0 6 im && bindPiRefers yPos 6 ib
+bindResultIsM _ _ = False
+
+-- | 匹配 bind 签名 `{m}{Dict}{a}{b} -> m a -> (a -> m b) -> m b`，
+-- 返回显式实参、λ 位置与 λ binder 的 rig，以及元素类型参数是否在望远镜位置 2；
+-- 形状不符返回 Nothing（调用方回退到普通 bind 链）。
+export bindShapeOf : Term -> Maybe DoBindShape
+bindShapeOf ty =
+  case bindPiTele ty of
+    ([p0, p1, p2, p3, p4, p5], resultTy) =>
+      if p0.bpImplicit && isUnaryTypeFun p0.bpDom && p1.bpImplicit && isDictPi p1.bpDom && p2.bpImplicit && isTypeDom0 p2.bpDom && p3.bpImplicit && isTypeDom0 p3.bpDom && not p4.bpImplicit && not p5.bpImplicit then
+        case bindArgElementPos p4.bpDom of
+          Just xPos =>
+            let
+              yPos = if xPos == 2 then 3 else 2
+            in case bindLambdaRig p5.bpDom xPos yPos of
+              Just rigInner =>
+                if bindResultIsM resultTy yPos then
+                  Just (DoBindShape@{ rigE = p4.bpRig, rigL = p5.bpRig, rigInner, elemFirst = (xPos == 2) })
+                else
+                  Nothing
+              Nothing => Nothing
+          Nothing => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- 块头的全局查找：局部 binder 遮蔽 / 不是全局 ⇒ 交给回退路径（局部 bind 的形状不受支持）。
+-- | 查块头 bind 的全局项与类型；被局部 binder 遮蔽或不是全局时返回 Nothing。
+doBindHeadOf : List (String, Term) -> Ctx -> Ec -> String -> Maybe (Term, Term)
+doBindHeadOf globals ctx ec bindName =
+  case ctxLookup bindName ctx of
+    Just _ => Nothing
+    Nothing =>
+      case globalsLookup bindName globals ec of
+        Just tyTerm => Just (TGlobal bindName, tyTerm)
+        Nothing => Nothing
+
+-- 静态形状检查（不改 Ec）：head 项 + bind 签名项 + 形状。
+-- | 静态检查 do 块头（不改 Ec）：返回 bind 头项、签名项与抽出的 DoBindShape。
+export doBlockShapeOf : List (String, Term) -> Ctx -> Ec -> String -> Maybe (Term, Term, DoBindShape)
+doBlockShapeOf globals ctx ec bindName =
+  case doBindHeadOf globals ctx ec bindName of
+    Nothing => Nothing
+    Just (headTerm, bindTyTerm) =>
+      case bindShapeOf bindTyTerm of
+        Nothing => Nothing
+        Just shape => Just (headTerm, bindTyTerm, shape)
+
+-- 字典：整块只建一次。已知 m 且类参数无未解 meta 时直接搜实例；否则延迟成
+-- meta + 一个 Constraint（与 inferArgsGo 的延迟分支同一语义）。
+-- | 为 do 块建延迟字典目标：新鲜 meta 加一条延迟约束，整块共用。
+doDictDefer : Ctx -> Ec -> Value -> Span -> Check (Term, Ec)
+doDictDefer ctx ec dom sp =
+  let
+    m = ecNext ec
+  in case newMetaAt sp ctx ec of
+    (metaTerm, ec1) =>
+      OkC (metaTerm, ecAddConstraint ec1 m (forceVal ec1 dom) (Just sp) (ctxDepth ctx))
+
+-- | 取得 do 块的字典项：类参数已确定时搜索实例，否则延迟成 meta + 约束。
+doDictStep : Int -> List (String, Term) -> Ctx -> Ec -> Span -> Value -> Check (Term, Ec)
+doDictStep fuel globals ctx ec sp dom =
+  if fuel <= 0 then
+    icFuel "inference"
+  else if dictArgUnsolvedMeta ec dom then
+    doDictDefer ctx ec dom sp
+  else
+    case searchInstanceIn globals ctx ec (forceVal ec dom) sp of
+      OkC (instTerm, ec1) => OkC (instTerm, ec1)
+      ErrC e => if hasUnsolvedMetaValue (ecSolsP ec) (forceVal ec dom) then doDictDefer ctx ec dom sp else if isRigidDictArg ec (forceVal ec dom) then doDictDefer ctx ec dom sp else ErrC e
+
+-- do 块的共享解释计划：bind canonical 名、head 项、共享 m（项/值）、块结果类型 a、字典项、
+-- 三个 rig、以及字典步之后的 Ec。
+-- | do 块的共享解释计划：bind 名、头项、共享 m/a、字典项、三个 rig 与新 Ec。
+export record DoPlan(..) where
+  planBind : String
+  planHead : Term
+  planMTerm : Term
+  planMVal : Value
+  planAVal : Value
+  planDictTerm : Term
+  planRigE : Rig
+  planRigL : Rig
+  planInnerRig : Rig
+  -- 元素类型参数是否在签名望远镜的位置 2（决定两个隐式类型实参的装配顺序）。
+  planElemFirst : Bool
+  planEc : Ec
+
+-- 在形状已通过的前提下，应用 m 取字典域并决定字典项。只在完全成功时修改 Ec。
+-- | 签名形状已通过后，应用 m 得到字典域并求字典项；只有完全成功才推进 Ec。
+export planDoBlock : Int -> List (String, Term) -> Ctx -> Ec -> Span -> String -> Term -> Term -> DoBindShape -> Value -> Value -> Check (Maybe DoPlan)
+planDoBlock fuel globals ctx ec sp bindName headTerm bindTyTerm shape mVal aVal =
+  if fuel <= 0 then
+    icFuel "inference"
+  else
+    case shape of
+      DoBindShape@{ rigE, rigL, rigInner, elemFirst } =>
+        case forceVal ec (eval (ecLangOf ec) [] bindTyTerm) of
+          VPi@{ implicit = True, clo = cloM, .. } =>
+            case forceVal ec (applyClosure (ecLangOf ec) cloM mVal) of
+              VPi@{ implicit = True, dom = domD, .. } =>
+                if isDictDomain ec domD then
+                  Compiler.Common.Check.bind (doDictStep (fuel - 1) globals ctx ec sp domD) (
+                      \dp =>
+                        case dp of
+                          (dictTerm, ec1) => OkC $ Just $ DoPlan bindName headTerm (quote (ecLangOf ec1) (ctxDepth ctx) mVal) mVal aVal dictTerm rigE rigL rigInner elemFirst ec1
+                    )
+                else
+                  OkC Nothing
+              _ => OkC Nothing
+          _ => OkC Nothing
+
+-- 组装一个 bind 应用：隐式 m/dict/a/b、显式 e/λ 的 rig、λ binder 名。
+-- `ecLinear` 是 λ 入口的 Ec（线性捕获判据与 checkLamFuel 同点采样），`ecPaper` 是体精化后的
+-- Ec（不透明运行时类型的域判据用解完的 Ec）。
+-- | 组装 bind 应用：隐式 m/字典/a/b、显式 e/λ 的 rig 与 binder 名，
+-- 并对不透明运行时类型的 binder 做擦除包装。
+export doBindAppTerm : Ec -> Ec -> Ctx -> Span -> Span -> DoPlan -> String -> Value -> Term -> Rig -> Rig -> Term -> Term
+doBindAppTerm ecLinear ecPaper ctx _sp binderSp plan binder aVal eTerm argRig lamRig inner =
+  let
+    depth = ctxDepth ctx
+    ctx2 = ctxBindValue (ecLangOf ecPaper) binder aVal ctx
+    inner2 = if opaqueRuntimeBinder ecPaper ctx lamRig aVal then wrapOpaqueUses [0] inner else inner
+    resVal = applyValue (ecLangOf ecPaper) plan.planMVal plan.planAVal
+    slot0 =
+      lamTyOfOrigin LamValue Nothing $ Just $ shift 0 1 $ quote (ecLangOf ecPaper) depth resVal
+    slot =
+      if ctxHasLinear ecLinear ctx then
+        if termHasOuterLinear ecLinear ctx2 inner then markLamLinear slot0 else slot0
+      else
+        slot0
+    lamTerm = TLam@{ name = binder, rig = lamRig, slot, span = binderSp, body = inner2 }
+    -- 签名里两个类型参数的顺序由 bindShapeOf 判出：位置 2 是元素类型还是结果类型。
+    firstTyArg = if plan.planElemFirst then aVal else plan.planAVal
+    secondTyArg = if plan.planElemFirst then plan.planAVal else aVal
+    args =
+      [
+        (plan.planMTerm, Rig0),
+        (plan.planDictTerm, RigOmega),
+        (quote (ecLangOf ecPaper) depth firstTyArg, Rig0),
+        (quote (ecLangOf ecPaper) depth secondTyArg, Rig0),
+        (eTerm, argRig),
+        (lamTerm, plan.planRigL)
+      ]
+  in foldAppTerms plan.planHead args

@@ -22,7 +22,7 @@ import Compiler.Elab.BuiltinEnv
 import Compiler.Elab.Sig
 import Compiler.Elab.Records
 import Compiler.Elab.Term
-import Compiler.Elab.Term.Impl
+import Compiler.Elab.Rows
 import Compiler.Elab.Termination
 import Compiler.Elab.Termination.Input
 import Compiler.Elab.Class

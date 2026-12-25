@@ -1,0 +1,617 @@
+-- Compiler.Elab.Rows：效应行 / 结构行诊断、行条目校验与行子类型辅助。
+--
+-- 纯行级逻辑，不调用项检查互递归核心；供 `Elab.Term.Impl` 与 `Elab.Driver` 共用。
+
+import Base
+import Compiler.Common.Check
+import Compiler.Common.ErrorCatalog
+import Compiler.Core.Term
+import Compiler.Core.Eval
+import Compiler.Core.Conv
+import Compiler.Core.Row
+import Compiler.Core.Struct
+import Compiler.Common.Intrinsics
+import Compiler.Common.LangItem
+import Compiler.Elab.Meta
+import Compiler.Elab.Types
+import Compiler.Elab.Term.Plans
+import Compiler.Elab.BuiltinEnv
+import Compiler.Frontend.Ast
+import Compiler.Frontend.Name
+
+
+
+isUnitTypeValueIn : LangNames -> Value -> Bool
+isUnitTypeValueIn ln (VNeutral (NGlobal g [])) = g == unitTypeName ln
+isUnitTypeValueIn _ _ = False
+
+export unitTypeValueIn : LangNames -> Value
+unitTypeValueIn ln = VNeutral (NGlobal (unitTypeName ln) [])
+
+unitCtorValueIn : LangNames -> Value
+unitCtorValueIn ln = VCon (unitCtorName ln) []
+
+-- | 零参箭头 `() ->{row} result` 的 (row, result)。它和普通效应箭头使用同一个
+-- TPi 表示（域为 Unit，row 在 Pi 的行槽里），不再有独立的 Action 类型构造子。
+export zeroArgArrowParts : LangNames -> Value -> Maybe (Value, Value)
+zeroArgArrowParts ln (VPi@{ implicit = False, row, dom, clo, .. }) =
+  if isUnitTypeValueIn ln dom then
+    Just (row, applyClosure ln clo (unitCtorValueIn ln))
+  else
+    Nothing
+zeroArgArrowParts _ _ = Nothing
+
+export isNilListV : List a -> Bool
+isNilListV [] = True
+isNilListV _ = False
+
+-- ---------------------------------------------------------------
+-- 运行入口的未处理效应诊断
+-- ---------------------------------------------------------------
+-- 期望类型是 `() ->{} a`、实际类型是 `() ->{r} a`（r 为具体非空行）时，报
+-- `TC_UnhandledEffects` 并列出标签，而不是裸的 `TC_TypeMismatch`。
+-- 触发位置不限于入口：任何要求 Nil 行的期望都适用。
+-- | 从零参箭头 `() ->{row} a` 值里取出 (row, a)；不是零参箭头返回 Nothing。
+export effRowAndResult : LangNames -> Value -> Maybe (Value, Value)
+effRowAndResult ln v = zeroArgArrowParts ln v
+
+
+-- | 从 `() ->{row} a` 值里取出 row；不是动作应用返回 Nothing。
+export effRowOfValue : LangNames -> Value -> Maybe Value
+effRowOfValue ln v =
+  case effRowAndResult ln v of
+    Just p => Just (firstOf p)
+    Nothing => Nothing
+
+-- | 行是否为 `Nil`（强归约后）。
+export isNilRowValue : Ec -> Value -> Bool
+isNilRowValue ec v =
+  case forceVal ec v of
+    VCon n _ => n == effRowNilCtor (ecLangOf ec)
+    _ => False
+
+-- | 行条目的 (标签, 尾行)。
+rowEntryLabelTail : LangNames -> Value -> Maybe (Value, Value)
+rowEntryLabelTail ln (VCon consName cargs) =
+  if consName == effRowConsCtor ln then
+    case cargs of
+      label :: tail :: _ => Just (label, tail)
+      _ => Nothing
+  else
+    Nothing
+rowEntryLabelTail _ _ = Nothing
+
+-- | 全局名的最后一段（诊断里不显示模块前缀）；实现收敛到 `Source.lastSeg`。
+shortGlobalName : String -> String
+shortGlobalName g = lastSeg g
+
+-- | 行条目标签的紧凑文本：`ConsoleOp`、`StateOp Nat`（head 去模块前缀，参数按值展示）。
+rowLabelText : Ec -> Value -> String
+rowLabelText ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) => labelHeadArgs (shortGlobalName g) (spineValues sp)
+    _ => showValueAt 6 v
+
+labelHeadArgs : String -> List Value -> String
+labelHeadArgs head [] = head
+labelHeadArgs head (a :: rest) = labelHeadArgs (head ++ " " ++ showValueAt 6 a) rest
+
+-- | 行条目的标签文本（String 去引号）。
+bareLabelParts : Ec -> Value -> Maybe Value
+bareLabelParts ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g sp) =>
+      if g == effLabelName (ecLangOf ec) then
+        case sp of
+          eP :: _ => Just (firstOf eP)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
+-- | 行条目标签文本：`EffLabel (<effect> <params…>)` 展示为 `effect params`。
+rowEntryTextOf : Ec -> Value -> String
+rowEntryTextOf ec label =
+  case bareLabelParts ec label of
+    Just e => rowLabelText ec e
+    Nothing => rowLabelText ec label
+
+-- | 具体行里的标签列表；遇到未解元变量/未知形态返回 Nothing（不猜）。
+export rowEffectLabels : Int -> Ec -> Value -> Maybe (List String)
+rowEffectLabels fuel ec row =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec row of
+      VCon consName cargs =>
+        if consName == effRowNilCtor (ecLangOf ec) then
+          Just []
+        else if consName == effRowConsCtor (ecLangOf ec) then
+          case rowEntryLabelTail (ecLangOf ec) (VCon consName cargs) of
+            Just (label, t) =>
+              if hasUnsolvedMetaValue (ecSolsP ec) label then
+                Nothing
+              else
+                case rowEffectLabels (fuel - 1) ec t of
+                  Just labels => Just ((::) (rowEntryTextOf ec label) labels)
+                  Nothing => Nothing
+            Nothing => Nothing
+        else
+          Nothing
+      _ => Nothing
+
+-- | 标签列表拼成逗号分隔（不引入 Prelude.String 依赖）。
+export joinEffectLabels : List String -> String
+joinEffectLabels [] = ""
+joinEffectLabels (x :: rest) =
+  case rest of
+    [] => x
+    _ => x ++ ", " ++ joinEffectLabels rest
+
+-- | 若「期望 Nil 行 / 实际具体非空行」则返回标签文本。
+export unhandledEffectLabel : Ec -> Value -> Value -> Maybe (List String)
+unhandledEffectLabel ec expected actual =
+  case effRowOfValue (ecLangOf ec) (forceVal ec expected) of
+    Nothing => Nothing
+    Just expectedRow =>
+      if isNilRowValue ec expectedRow then
+        case effRowOfValue (ecLangOf ec) (forceVal ec actual) of
+          Nothing => Nothing
+          Just actualRow =>
+            case rowEffectLabels 64 ec actualRow of
+              Just labels => if labels == [] then Nothing else Just labels
+              Nothing => Nothing
+      else
+        Nothing
+
+-- 行形态的简短展示：已知条目按顺序列成 `[...]`，开尾附 `| ?m`。
+export rowShapeText : Ec -> Int -> Value -> String
+rowShapeText ec fuel row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel row of
+    Nothing => showValueAt 6 row
+    Just s =>
+      let
+        labels = map (\e => rowEntryTextOf ec e) (rowEntries s)
+        base = "[" ++ joinEffectLabels labels ++ "]"
+      in case rowTail s of
+           RowClosed => base
+           RowOpen t => base ++ " | " ++ showValueAt 6 t
+
+-- 行里不在 `expected` 中的条目。
+rowEntriesNotIn : Ec -> List Value -> List Value -> List Value
+rowEntriesNotIn ec entries expected =
+  filter (\e => not (rowContainsBy (sameLabelValue ec) e expected)) entries
+
+-- ---------------------------------------------------------------
+-- 行条目的 entry-kind 守卫
+-- ---------------------------------------------------------------
+-- | 结构记录行的已知条目必须全部是 `Field`；开行尾 / 整行未解留给后续消费点。
+checkStructRowEntries : Ec -> Span -> List Value -> Check Unit
+checkStructRowEntries ec sp entries = checkStructRowEntriesGo ec sp entries []
+
+checkStructRowEntriesGo : Ec -> Span -> List Value -> List String -> Check Unit
+checkStructRowEntriesGo ec sp entries seen =
+  case entries of
+    [] => OkC MkUnit
+    e :: rest =>
+      let
+        forced = forceVal ec e
+      in case classifyRowEntry (ecLangOf ec) forced of
+        RowEntryField =>
+          case structFieldEntryParts (ecLangOf ec) forced of
+            Nothing => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
+            Just p =>
+              let
+                label = firstOf p
+              in if memName label seen then
+                   tcErr1 sp (DuplicateField label) label
+                 else
+                   checkStructRowEntriesGo ec sp rest (label :: seen)
+        _ => tcErr1 sp (StructRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
+
+checkStructRowValue : Ec -> Span -> Value -> Check Unit
+checkStructRowValue ec sp row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel row of
+    Nothing => OkC MkUnit
+    Just shape => checkStructRowEntries ec sp (rowEntries shape)
+
+-- | 效应行 / 箭头行的已知条目必须是 effect entry 或未定条目变量。
+checkEffRowEntries : Ec -> Span -> List Value -> Check Unit
+checkEffRowEntries ec sp entries =
+  case entries of
+    [] => OkC MkUnit
+    e :: rest =>
+      case classifyRowEntry (ecLangOf ec) (forceVal ec e) of
+        RowEntryEffect => checkEffRowEntries ec sp rest
+        RowEntryUnknown => checkEffRowEntries ec sp rest
+        RowEntryField => tcErr1 sp (EffRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
+        RowEntryOther => tcErr1 sp (EffRowBadEntry (rowEntryTextOf ec e)) (rowEntryTextOf ec e)
+
+export checkEffRowValue : Ec -> Span -> Value -> Check Unit
+checkEffRowValue ec sp row =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) defaultFuel row of
+    Nothing => OkC MkUnit
+    Just shape => checkEffRowEntries ec sp (rowEntries shape)
+
+-- | 类型应用形成 `Struct r` / `() ->{r} a` 时校验行实参。
+export validateTypeRowApp : Ec -> Ctx -> Span -> String -> List (Term, Rig) -> Check Unit
+validateTypeRowApp ec ctx sp name argTerms =
+  if name == structTypeName (ecLangOf ec) then
+    case argTerms of
+      (rowTerm, _) :: _ => checkStructRowValue ec sp (evalCtx (ecLangOf ec) ctx rowTerm)
+      [] => OkC MkUnit
+  else OkC MkUnit
+
+-- | row entry-kind 诊断不能被 `checkTypeFuel` 的推断回退吞掉。
+export isRowEntryKindError : Diagnostic -> Bool
+isRowEntryKindError d =
+  d.diagCode == tcCode (StructRowBadEntry "") || d.diagCode == tcCode (EffRowBadEntry "")
+
+-- ---------------------------------------------------------------
+-- 程序收尾的行条目复检
+-- ---------------------------------------------------------------
+-- 签名阶段的省略行缩写可能尚未进入 delta 表（正文稍后才精化），所以最终定义表固定后
+-- 再对全部类型里的 `Struct` / 动作 / `TPi` 行项复检一次；未解 meta / 开放尾仍放行。
+nodeRowCheck : Ec -> Span -> Term -> Check Unit
+nodeRowCheck ec sp t =
+  case t of
+    TPi@{ row, .. } => checkEffRowValue ec sp (eval (ecLangOf ec) [] row)
+    TApp@{ fn = (TGlobal g), arg = row, .. } =>
+      if g == structTypeName (ecLangOf ec) then
+        checkStructRowValue ec sp (eval (ecLangOf ec) [] row)
+      else OkC MkUnit
+    _ => OkC MkUnit
+
+validateTermRowTypesGo : Ec -> Span -> Int -> List Term -> Check Unit
+validateTermRowTypesGo ec sp fuel stack =
+  if fuel <= 0 then
+    OkC MkUnit
+  else
+    case stack of
+      [] => OkC MkUnit
+      t :: rest =>
+        Compiler.Common.Check.bind (nodeRowCheck ec sp t) (
+            \_ => validateTermRowTypesGo ec sp (fuel - 1) (append (termAllChildren t) rest)
+          )
+
+export validateTermRowTypes : Ec -> Span -> Term -> Check Unit
+validateTermRowTypes ec sp t =
+  validateTermRowTypesGo ec sp (termSize t + 1) [t]
+
+addDefBodiesToEc : Ec -> List DtDef -> Ec
+addDefBodiesToEc ec [] = ec
+addDefBodiesToEc ec (d :: rest) =
+  case dtDefBody d of
+    Just body => addDefBodiesToEc (ecAddDef ec (dtDefName d, body)) rest
+    Nothing => addDefBodiesToEc ec rest
+
+validateDataRows : Ec -> List DtData -> Check Unit
+validateDataRows ec datas =
+  case datas of
+    [] => OkC MkUnit
+    dd :: rest =>
+      let
+        kindSp = spanEmpty
+      in Compiler.Common.Check.bind (validateTermRowTypes ec kindSp (dtDataKind dd)) (
+          \_ => validateCtorRows ec (dtDataCtors dd) rest
+        )
+
+validateCtorRows : Ec -> List DtCtor -> List DtData -> Check Unit
+validateCtorRows ec ctors datas =
+  case ctors of
+    [] => validateDataRows ec datas
+    ctor :: rest =>
+      let
+        sp =
+          case dtCtorSpan ctor of
+            Just s => s
+            Nothing => spanEmpty
+      in Compiler.Common.Check.bind (validateTermRowTypes ec sp (dtCtorType ctor)) (
+          \_ => validateCtorRows ec rest datas
+        )
+
+validateDefRows : Ec -> List DtDef -> List DtData -> Check Unit
+validateDefRows ec defs datas =
+  case defs of
+    [] => validateDataRows ec datas
+    d :: rest =>
+      let
+        sp =
+          case dtDefSpan d of
+            Just s => s
+            Nothing => spanEmpty
+      in Compiler.Common.Check.bind (validateTermRowTypes ec sp (dtDefType d)) (
+          \_ => validateDefRows ec rest datas
+        )
+
+export validateProgramRowTypes : Ec -> List DtDef -> List DtData -> Check Unit
+validateProgramRowTypes ec defs datas =
+  validateDefRows (addDefBodiesToEc ec defs) defs datas
+
+-- | 普通 `TC_TypeMismatch` 之外区分效应行失配：实际行多出标签、实际行有未解尾，
+-- 或在纯类型位置出现动作。结果类型也不匹配时不接管，交回普通类型不匹配。
+export effectRowMismatch : Ec -> Int -> Int -> Value -> Value -> Maybe (String, String)
+effectRowMismatch ec depth fuel expected actual =
+  let
+    fExpected = forceVal ec expected
+    fActual = forceVal ec actual
+  in case effRowAndResult (ecLangOf ec) fExpected of
+       Just pExp =>
+         case effRowAndResult (ecLangOf ec) fActual of
+           Just pAct =>
+             case convEc ec depth (secondOf pExp) (secondOf pAct) of
+               ErrC _ => Nothing
+               OkC _ =>
+                 let
+                   expRow = firstOf pExp
+                   actRow = firstOf pAct
+                   expText = rowShapeText ec fuel expRow
+                   actText = rowShapeText ec fuel actRow
+                 in case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel actRow of
+                      Nothing => Just ("has unresolved effect row " ++ actText, expText)
+                      Just actShape =>
+                        case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expRow of
+                          Nothing => Just ("has effect row " ++ actText ++ ", expected unresolved row", expText)
+                          Just expShape =>
+                            let
+                              extras = rowEntriesNotIn ec (rowEntries actShape) (rowEntries expShape)
+                              missing = rowEntriesNotIn ec (rowEntries expShape) (rowEntries actShape)
+                            in if not (isNilRowList extras) then
+                                 let
+                                   extraText = "has extra effects " ++ joinEffectLabels (map (rowEntryTextOf ec) extras)
+                                   missText = if isNilRowList missing then "" else "; missing " ++ joinEffectLabels (map (rowEntryTextOf ec) missing)
+                                 in Just (extraText ++ missText ++ " (actual row " ++ actText ++ ")", expText)
+                               else case rowTail actShape of
+                                 RowOpen t =>
+                                   if hasUnsolvedMetaValue (ecSolsP ec) (forceVal ec t) then
+                                     Just ("has unresolved tail " ++ showValueAt 6 t ++ " (actual row " ++ actText ++ ")", expText)
+                                   else
+                                     Just ("actual row " ++ actText ++ " cannot be matched with expected row", expText)
+                                 RowClosed =>
+                                   Just ("actual row " ++ actText ++ " differs from expected row", expText)
+           Nothing => Nothing
+       Nothing =>
+         case effRowAndResult (ecLangOf ec) fActual of
+           Just pAct =>
+             case convEc ec depth expected (secondOf pAct) of
+               OkC _ => Just ("expression is effectful " ++ rowShapeText ec fuel (firstOf pAct), showValueAt 6 fExpected)
+               ErrC _ => Nothing
+           Nothing => Nothing
+
+-- 自动 Effect 行 lift。conv 失配时若「期望 = `() ->{e | tail} a`」且「实际的行与
+-- tail 相等」，就把实际动作提升到更大的行（运行时是恒等，只是类型
+-- 层面的行扩宽）。**不调用 `checkEFuel`**（只构造项，避免与 checkByInferFuel 形成 SCT
+-- 互递归）；weaken 不在作用域时不触发，由调用方回退常规诊断（`TC_UnhandledEffects` 或
+-- 普通 mismatch）。期望是 `() ->{}` 时也不触发：那是未处理效应，必须报 `TC_UnhandledEffects`。
+-- 行包含判断（actual 行 ⊆ expected 行，按 label 值相等，无序）。
+-- 行是擦除索引，提升后运行时恒等，不插入项。
+sameLabelValue : Ec -> Value -> Value -> Bool
+sameLabelValue ec a b =
+  let
+    defs = ecDefTbl ec
+    sols = ecSolsP ec
+    fa = forceLabelArgs defs sols defaultFuel a
+    fb = forceLabelArgs defs sols defaultFuel b
+  in case valueEqFuel defaultFuel fa fb of
+    Just True => True
+    _ => False
+
+-- 行包含：`actual ⊆ expected`。实际行必须是闭行（开放尾里可能还有条目，不能判包含）。
+-- 逐条用 conv 匹配（允许求解 effect 参数等元变量，如 `state ?s` 对 `state Int`）。
+
+matchExpectedEntry : Int -> Ec -> Value -> List Value -> Maybe Ec
+matchExpectedEntry depth ec a expecteds =
+  case expecteds of
+    [] => Nothing
+    e :: rest =>
+      case convEc ec depth a e of
+        OkC ec2 => Just ec2
+        ErrC _ => matchExpectedEntry depth ec a rest
+
+-- | 子集匹配并把未命中条目留给调用方（期望行开放尾是元变量时可解出这些条目）。
+matchRowEntriesSubLeft : Int -> Ec -> List Value -> List Value -> List Value -> Maybe (Ec, List Value)
+matchRowEntriesSubLeft depth ec actuals expecteds missing =
+  case actuals of
+    [] => Just (ec, missing)
+    a :: rest =>
+      case matchExpectedEntry depth ec a expecteds of
+        Just ec2 => matchRowEntriesSubLeft depth ec2 rest expecteds missing
+        Nothing => matchRowEntriesSubLeft depth ec rest expecteds (a :: missing)
+
+export rowSubValueEc : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
+rowSubValueEc fuel depth ec actual expected =
+  case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel actual of
+    Just sa =>
+      case rowTail sa of
+        RowClosed =>
+          case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expected of
+            Just se =>
+              case matchRowEntriesSubLeft depth ec (rowEntries sa) (rowEntries se) [] of
+                Nothing => Nothing
+                Just r =>
+                  let ec1 = firstOf r
+                      missing = reverse (secondOf r)
+                  in if isNilListV missing then
+                       Just ec1
+                     else
+                       case rowTail se of
+                         RowOpen etail =>
+                           let
+                             freshP = solsFresh depth (ecSolsP ec1)
+                             freshId = firstOf freshP
+                             ec1b = ecPutSolsOf ec1 (secondOf freshP)
+                             fresh = VMeta freshId []
+                             target = rowPrepend (ecLangOf ec1b) missing fresh
+                           in case convEc ec1b depth etail target of
+                                OkC ec2 => Just ec2
+                                ErrC _ => Nothing
+                         RowClosed => Nothing
+            Nothing => Nothing
+        RowOpen atail =>
+          -- 开放实际行：只有期望行带同一个尾变量时才能保证包含
+          -- （`r ⊆ {L} ∪ r` 对任意行变量 r 都成立；不同尾无法静态确认）。
+          case rowShapeOf (ecDefTbl ec) (ecSolsP ec) fuel expected of
+            Just se =>
+              case rowTail se of
+                RowOpen etail =>
+                  case convEc ec depth atail etail of
+                    OkC ec1 =>
+                      case matchRowEntriesSubLeft depth ec1 (rowEntries sa) (rowEntries se) [] of
+                        Just r => if isNilListV (secondOf r) then Just (firstOf r) else Nothing
+                        Nothing => Nothing
+                    ErrC _ => Nothing
+                RowClosed => Nothing
+            Nothing => Nothing
+    Nothing => Nothing
+
+-- | 行子集提升：`actual : () ->{r} a` 用在期望 `() ->{s} a` 的位置，`r` 闭合且 `r ⊆ s` 时
+-- 直接返回项（行擦除，运行时恒等）。开放的实际行不提升。
+export tryRowSubsume : Int -> Ec -> Value -> Value -> Maybe Ec
+tryRowSubsume depth ec expected actual =
+  case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
+    Nothing => Nothing
+    Just p =>
+      case effRowAndResult (ecLangOf ec) (forceVal ec actual) of
+        Nothing => Nothing
+        Just q =>
+          case convEc ec depth (secondOf p) (secondOf q) of
+            ErrC _ => Nothing
+            OkC ec2 => rowSubValueEc 64 depth ec2 (firstOf q) (firstOf p)
+
+-- | 函数类型的行子类型：闭行函数（实际效应行是期望行的子集）可用于期望更大行的上下文。
+-- 行在运行时擦除，只做类型层接受；Pi 余域递归应用同一规则，处理高阶回调。
+export tryPiRowSubsume : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
+tryPiRowSubsume fuel depth ec expected actual =
+  if fuel <= 0 then
+    Nothing
+  else
+    case forceVal ec expected of
+      VPi@{ name = en, implicit = ei, row = erow, dom = edom, clo = eclo, .. } =>
+        case forceVal ec actual of
+          VPi@{ implicit = ai, row = arow, dom = adom, clo = aclo, .. } =>
+            if ei /= ai then
+              Nothing
+            else
+              let
+                domConv =
+                  case convEc ec depth edom adom of
+                    OkC ecD => Just ecD
+                    ErrC _ => tryEmptyUnitEquiv depth ec edom adom
+              in case domConv of
+                Nothing => Nothing
+                Just ec1 =>
+                  case rowSubValueEc 64 depth ec1 arow erow of
+                    Nothing => Nothing
+                    Just ecR =>
+                      let
+                        v = freshVar en depth
+                      in tryPiRowSubsumeValue (fuel - 1) (depth + 1) ecR (applyClosure (ecLangOf ecR) eclo v) (applyClosure (ecLangOf ecR) aclo v)
+          _ => Nothing
+      _ => Nothing
+
+tryPiRowSubsumeValue : Int -> Int -> Ec -> Value -> Value -> Maybe Ec
+tryPiRowSubsumeValue fuel depth ec expected actual =
+  case forceVal ec expected of
+    VPi@{ .. } =>
+      case forceVal ec actual of
+        VPi@{ .. } => tryPiRowSubsume fuel depth ec expected actual
+        _ => Nothing
+    _ => case convEc ec depth expected actual of
+           ErrC _ => tryEmptyUnitEquiv depth ec expected actual
+           OkC ec2 => Just ec2
+
+-- | 结构记录 check 方向的宽度子类型 coercion：实际闭行字段集 ⊇ 期望闭行字段集时，
+-- 构造一个按期望布局重排的新记录（每字段从实际对象投影；用单参数 λ 保证实参只求值一次）。
+-- 只用于 closed actual → closed expected；开行布局未知时不猜。
+structSubsumeFields : Int -> Ctx -> Ec -> String -> List (String, Rig) -> List StructField -> List StructField -> List (Term, Rig) -> Maybe (List (Term, Rig), Ec)
+structSubsumeFields depth ctx ec famA teleA actualFields expectedFields acc =
+  case expectedFields of
+    [] => Just (reverse acc, ec)
+    f :: rest =>
+      case structFieldLookup f.structFieldLabel actualFields of
+        Nothing => Nothing
+        Just p =>
+          let
+            idx = firstOf p
+            actualField = secondOf p
+          in case convEc ec depth (structFieldType f) (structFieldType actualField) of
+               ErrC _ => Nothing
+               OkC ec1 =>
+                 let
+                   proj = TProj@{ base = (TVar "_structCoerce" 0 spanEmpty), ctor = famA, tele = teleA, idx = idx, fieldCount = idx }
+                 in structSubsumeFields depth ctx ec1 famA teleA actualFields rest ((proj, RigOmega) :: acc)
+
+export tryStructSubsume : Ctx -> Ec -> Value -> Value -> Term -> Maybe (Term, Ec)
+tryStructSubsume ctx ec expected actual term =
+  case structRowOfType (ecLangOf ec) (forceVal ec expected) of
+    Nothing => Nothing
+    Just rowE =>
+      case structRowOfType (ecLangOf ec) (forceVal ec actual) of
+        Nothing => Nothing
+        Just rowA =>
+          case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowE of
+            StructClosed expFields =>
+              case classifyStructRow (ecDefTbl ec) (ecSolsP ec) defaultFuel rowA of
+                StructClosed actFields =>
+                  let
+                    famA = structFamilyOfFields actFields
+                    teleA = map (\f => (structFieldLabel f, RigOmega)) actFields
+                  in case structSubsumeFields (ctxDepth ctx) ctx ec famA teleA actFields expFields [] of
+                       Nothing => Nothing
+                       Just q =>
+                         let
+                           args = firstOf q
+                           ec1 = secondOf q
+                           famE = structFamilyOfFields expFields
+                           depth = ctxDepth ctx
+                           slot = lamTyOfOrigin LamLetBeta (Just (quote (ecLangOf ec) depth actual)) (Just (quote (ecLangOf ec) (depth + 1) expected))
+                           lam = TLam@{ name = "_structCoerce", rig = RigOmega, slot, span = spanEmpty, body = (TCon famE args) }
+                           coerced = TApp@{ fn = lam, arg = term, rig = RigOmega, span = spanEmpty }
+                         in Just (coerced, ec1)
+                _ => Nothing
+            _ => Nothing
+
+-- | 空行零参箭头 `() ->{} a`（内部动作值）与普通零参纯函数 `() -> a` 的类型等价。
+-- 两者运行时都是接收一个 dummy Unit 的一元函数，项不变即可互换。
+isUnitValueImpl : Ec -> Value -> Bool
+isUnitValueImpl ec v =
+  case forceVal ec v of
+    VNeutral (NGlobal g _) => g == unitTypeName (ecLangOf ec)
+    _ => False
+
+isUnitPurePi : Int -> Ec -> Value -> Maybe Value
+isUnitPurePi depth ec v =
+  case forceVal ec v of
+    VPi@{ implicit = False, row, dom, clo, .. } =>
+      if isUnitValueImpl ec dom && isNilRowValueDirect (ecLangOf ec) (forceVal ec row) then
+        Just (applyClosure (ecLangOf ec) clo (freshVar "_" depth))
+      else Nothing
+    _ => Nothing
+
+export tryEmptyUnitEquiv : Int -> Ec -> Value -> Value -> Maybe Ec
+tryEmptyUnitEquiv depth ec expected actual =
+  let
+    pe = isUnitPurePi depth ec expected
+    pa = isUnitPurePi depth ec actual
+  in case pe of
+       Just eCod =>
+         case effRowAndResult (ecLangOf ec) (forceVal ec actual) of
+           Just p =>
+             if isNilRowValueDirect (ecLangOf ec) (forceVal ec (firstOf p)) then
+               case convEc ec depth eCod (secondOf p) of
+                 OkC ec2 => Just ec2
+                 ErrC _ => Nothing
+             else Nothing
+           Nothing => Nothing
+       Nothing =>
+         case pa of
+           Just aCod =>
+             case effRowAndResult (ecLangOf ec) (forceVal ec expected) of
+               Just p =>
+                 if isNilRowValueDirect (ecLangOf ec) (forceVal ec (firstOf p)) then
+                   case convEc ec depth (secondOf p) aCod of
+                     OkC ec2 => Just ec2
+                     ErrC _ => Nothing
+                 else Nothing
+               Nothing => Nothing
+           Nothing => Nothing
