@@ -93,6 +93,9 @@ irRtTargets (RtM RtIrDResume) = ["native"]
 irRtTargets (RtM RtIrDResumeNt) = ["native"]
 irRtTargets (RtM RtIrDHandleA) = ["native"]
 irRtTargets (RtM RtIrDHandleInline) = ["native"]
+irRtTargets (RtM RtIrStScope) = ["native"]
+irRtTargets (RtM RtIrStMrefNew) = ["native"]
+irRtTargets (RtM RtIrStDynNew) = ["native"]
 
 rtSupportTargets : RtTargetSupport -> List String
 rtSupportTargets RtSupportAll = irRtAllTargets

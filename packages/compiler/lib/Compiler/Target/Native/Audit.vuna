@@ -31,6 +31,10 @@ auditSymSupported sym =
     True
   else if sym == irRtSymText irRtNatSucc then
     True
+  else if sym == irRtSymText (RtM RtIrStScope)
+    || sym == irRtSymText (RtM RtIrStMrefNew)
+    || sym == irRtSymText (RtM RtIrStDynNew) then
+    True
   else
     case nativeRtTargetOfName sym of
       Just _ => True

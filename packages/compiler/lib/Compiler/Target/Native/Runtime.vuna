@@ -3181,6 +3181,10 @@ nativeRtTarget (RtM RtIrDResume) = Just (nativeRtLabel "d_resume")
 nativeRtTarget (RtM RtIrDResumeNt) = Just (nativeRtLabel "d_resume_nt")
 nativeRtTarget (RtM RtIrDHandleA) = Just (nativeRtLabel "d_handle_a")
 nativeRtTarget (RtM RtIrDHandleInline) = Just (nativeRtLabel "d_handle_inline")
+-- st 作用域与栈分配标记由 `Native.Module` 就地消费，不对应运行时函数。
+nativeRtTarget (RtM RtIrStScope) = Nothing
+nativeRtTarget (RtM RtIrStMrefNew) = Nothing
+nativeRtTarget (RtM RtIrStDynNew) = Nothing
 
 -- | 以**运行时值**（非 `IrRtApp`）出现的符号的 arity（`irInlineArity` 为 0 的那些）。
 --   `IrApp (IrRt sym) args` 只有饱和到这个 arity 才生成调用；部分应用仍拒绝。
@@ -3340,3 +3344,6 @@ nativeRtValueArity (RtM RtIrDResume) = 0
 nativeRtValueArity (RtM RtIrDResumeNt) = 0
 nativeRtValueArity (RtM RtIrDHandleA) = 0
 nativeRtValueArity (RtM RtIrDHandleInline) = 0
+nativeRtValueArity (RtM RtIrStScope) = 0
+nativeRtValueArity (RtM RtIrStMrefNew) = 0
+nativeRtValueArity (RtM RtIrStDynNew) = 0

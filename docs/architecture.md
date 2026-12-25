@@ -60,6 +60,9 @@ canonical target，不硬编码库内路径；解析结果在加载期生成并�
 `st s` 空效应：`s` 是类型级作用域参数，`withST` / `withSTPure`（`Base.Effect.St`）通过
 编译器内部 helper 绑定全新 `s` 并只关闭精确匹配的 `st s`；`MutRef s a` / `MutDynArray s a`
 句柄携带 `s`，结果类型不能提到 `s`，因此句柄与捕获句柄的闭包不能逃逸，嵌套作用域互不干扰。
+Core → IR 保留显式 `@ir@st@scope` 作用域标记；native 在优化后对非递归函数内可证明不逃逸的
+分配改走当前帧栈槽（`MutDynArray` 自带初始容量的栈缓冲，超出后仍由 `dyn_grow` 走 GC 堆），
+其余路径保持 GC 堆原语。栈槽随帧结束释放，活跃栈帧与栈缓冲照常作为保守 GC 的根扫描。
 `console` / `clock` / `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base；`effect name(params)`
 声明操作与 sender，效应行直接写 effect 名（`{console}` / `{state Int}`），零参操作声明写作
 `ctl op : () -> R`。effect 声明以结构化元数据（参数、闭合分类、每个 op 的名字 / kind /

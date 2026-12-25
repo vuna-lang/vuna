@@ -199,6 +199,9 @@ scalarPlanOf (RtM RtIrDResume) = Nothing
 scalarPlanOf (RtM RtIrDResumeNt) = Nothing
 scalarPlanOf (RtM RtIrDHandleA) = Nothing
 scalarPlanOf (RtM RtIrDHandleInline) = Nothing
+scalarPlanOf (RtM RtIrStScope) = Nothing
+scalarPlanOf (RtM RtIrStMrefNew) = Nothing
+scalarPlanOf (RtM RtIrStDynNew) = Nothing
 
 -- | 原始展开序列：`a` / `b` 是实参寄存器（一元 / 零元的 `b` 只作 scratch），返回结果
 --   寄存器与指令。算术是 64 位二补码，天然按 2^64 回绕；位运算只发逐位指令。

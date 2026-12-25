@@ -457,15 +457,15 @@ isDeadStore dead ((IOp (IMov dst _))) =
     Nothing => False
 isDeadStore _ _ = False
 
-dropDeadStores : Int -> List Instr -> List Instr
-dropDeadStores fuel instrs =
+dropDeadStores : List Int -> Int -> List Instr -> List Instr
+dropDeadStores pinned fuel instrs =
   if fuel <= 0 then
     instrs
   else
     let
-      dead = neverReadOffs instrs
+      dead = filter (\o => not (memInt o pinned)) (neverReadOffs instrs)
       kept = filter (\i => not (isDeadStore dead i)) instrs
-    in if length kept == length instrs then kept else dropDeadStores (fuel - 1) kept
+    in if length kept == length instrs then kept else dropDeadStores pinned (fuel - 1) kept
 
 -- | 帧是否会被再次进入（递归 SCC，或函数内有回边）：只有这种帧会跨过更深的分配点，
 --   洞里的陈旧指针会被反复扫到。其余函数的帧随返回消失，最多多留一次调用。
@@ -507,7 +507,8 @@ clearDeadSlots frame instrs0 =
   let
     mayReenter = frame.frReenter
     slotCls = frame.frKinds
-    instrs = dropDeadStores 4 instrs0
+    pinned = map slotOff frame.frPinned
+    instrs = dropDeadStores pinned 4 instrs0
     blocks = blocksOf instrs
     labels = labelMapOf blocks
     tableSuccs = tableTargetsOf blocks labels

@@ -310,6 +310,9 @@ irRtKindOfMachine RtIrDResume = RtKUnknown
 irRtKindOfMachine RtIrDResumeNt = RtKUnknown
 irRtKindOfMachine RtIrDHandleA = RtKUnknown
 irRtKindOfMachine RtIrDHandleInline = RtKUnknown
+irRtKindOfMachine RtIrStScope = RtKUnknown
+irRtKindOfMachine RtIrStMrefNew = RtKRef
+irRtKindOfMachine RtIrStDynNew = RtKRef
 
 -- ---------------------------------------------------------------
 -- binder / 值位置的 kind

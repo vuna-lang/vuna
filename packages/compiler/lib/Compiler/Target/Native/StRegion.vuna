@@ -1,0 +1,608 @@
+-- native 的 `st s` 作用域与栈/区域分配分析。
+--
+-- 两件事共用同一个 IR 层表示：
+--   * `expandScopeWrappers` 把 `st` 作用域包装函数（`withST` / `withSTPure` 等
+--     只做 `@ir@st@scope` 转发的单参定义）在调用点展开，保留作用域标记并把
+--     作用域动作放进调用方，使后续内联 / β 归约能看见真正的分配点；
+--   * `planStAllocations` 对非递归顶层定义里的局部 `MutRef` / `MutDynArray`
+--     分配做逃逸分析：句柄及其派生别名只流向读 / 写 / 属性查询和不会保存它的
+--     已知被调时，把分配改写成 `@ir@st@mrefNew` / `@ir@st@dynNew`，由 native
+--     codegen 落到当前帧的栈槽（`MutDynArray` 初始容量内还带内联栈缓冲）；
+--     逃逸或无法证明的路径保持原 GC 堆原语，语义不变。
+--
+-- 边界：只 import Base 与 `Compiler.Ir.*`；不改 ABI / 运行时。
+
+import Base
+import Base.Data.List as List
+import Base.Container.HashMap as HashMap
+import Compiler.Ir.Analysis as Analysis
+import Compiler.Ir.Model
+import Compiler.Ir.Sym
+
+-- | 栈上 `MutDynArray` 的初始容量（元素个数）。容量不够时仍由运行时 `dyn_grow`
+--   走 GC 堆扩容，语义与堆分配路径一致。
+export stackDynCapacity : Int
+stackDynCapacity = 2048
+
+-- | 定义体 / lambda 体内是否出现栈分配标记（决定是否禁掉该函数的尾调用：栈槽在
+--   拆帧后失效，尾调用必须走普通调用并在返回后保住当前帧）。
+export irHasStackAlloc : Ir -> Bool
+irHasStackAlloc ir = hasStackFuel (64 + 8 * irSize ir) ir
+
+hasStackFuel : Int -> Ir -> Bool
+hasStackFuel fuel ir =
+  if fuel <= 0 then
+    False
+  else
+    case ir of
+      IrRtApp (RtM RtIrStMrefNew) _ => True
+      IrRtApp (RtM RtIrStDynNew) _ => True
+      _ => anyHasStack (fuel - 1) (irChildren ir)
+
+anyHasStack : Int -> List Ir -> Bool
+anyHasStack _ [] = False
+anyHasStack fuel (x :: rest) = hasStackFuel fuel x || anyHasStack fuel rest
+
+-- ---------------------------------------------------------------
+-- 小工具
+-- ---------------------------------------------------------------
+runtimeBindersOf : List IrBinder -> List IrBinder
+runtimeBindersOf [] = []
+runtimeBindersOf (b :: rest) =
+  if b.irBinderErased then runtimeBindersOf rest else b :: runtimeBindersOf rest
+
+binderIdsOf : List IrBinder -> List Int
+binderIdsOf [] = []
+binderIdsOf (b :: rest) = b.irBinderId :: binderIdsOf rest
+
+memInt : Int -> List Int -> Bool
+memInt _ [] = False
+memInt x (y :: rest) = if x == y then True else memInt x rest
+
+memStr : String -> List String -> Bool
+memStr _ [] = False
+memStr x (y :: rest) = if x == y then True else memStr x rest
+
+stripTailCast : Ir -> Ir
+stripTailCast (IrTail inner) = stripTailCast inner
+stripTailCast (IrCast _ _ inner) = stripTailCast inner
+stripTailCast ir = ir
+
+defTblOf : List IrDef -> HashMap String IrDef
+defTblOf defs =
+  HashMap.insertAll (map (\d => (irDefName d, d)) defs) (HashMap.fromList [])
+
+-- ---------------------------------------------------------------
+-- 作用域包装函数展开
+-- ---------------------------------------------------------------
+record ScopeWrapper where
+  swScope : Int
+  swAppTy : Maybe (IrTy, IrTy)
+  swArg : Ir
+
+wrapperDefOf : IrDef -> Maybe ScopeWrapper
+wrapperDefOf d =
+  let
+    params = runtimeBindersOf (irDefParams d)
+    bodyDef = irDefBodyParts d
+  in case params of
+    [p] =>
+      case stripTailCast bodyDef.defExpr of
+        IrRtApp (RtM RtIrStScope) [wScope, inner] =>
+          case wScope of
+            IrInt sid =>
+              case stripTailCast inner of
+                IrApp appTy f a =>
+                  case stripTailCast f of
+                    IrVar pb =>
+                      if pb.irBinderId == p.irBinderId then
+                        Just (ScopeWrapper sid appTy a)
+                      else
+                        Nothing
+                    _ => Nothing
+                _ => Nothing
+            _ => Nothing
+        _ => Nothing
+    _ => Nothing
+
+wrapperTblOf : List IrDef -> List (String, ScopeWrapper)
+wrapperTblOf defs = mapSomeDef defs
+
+mapSomeDef : List IrDef -> List (String, ScopeWrapper)
+mapSomeDef [] = []
+mapSomeDef (d :: rest) =
+  case wrapperDefOf d of
+    Nothing => mapSomeDef rest
+    Just w => (irDefName d, w) :: mapSomeDef rest
+
+lookupWrapper : String -> List (String, ScopeWrapper) -> Maybe ScopeWrapper
+lookupWrapper _ [] = Nothing
+lookupWrapper name ((n, w) :: rest) =
+  if n == name then Just w else lookupWrapper name rest
+
+-- | 调用点展开 `st` 作用域包装，并为每个调用点分配新鲜作用域标记 id。
+export expandScopeWrappers : List IrDef -> List IrDef
+expandScopeWrappers defs =
+  let
+    wrappers = wrapperTblOf defs
+    p = expandDefs wrappers 0 defs
+  in firstOf p
+
+expandDefs : List (String, ScopeWrapper) -> Int -> List IrDef -> (List IrDef, Int)
+expandDefs _ next [] = ([], next)
+expandDefs wrappers next (d :: rest) =
+  let
+    pd = expandDef wrappers next d
+    pr = expandDefs wrappers (secondOf pd) rest
+  in (firstOf pd :: firstOf pr, secondOf pr)
+
+expandDef : List (String, ScopeWrapper) -> Int -> IrDef -> (IrDef, Int)
+expandDef wrappers next (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+  let
+    p = expandIr (64 + 8 * irSize body.defExpr) wrappers next body.defExpr
+    d = IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy (firstOf p), recOk = recOk, initGuard = initGuard, span = span }
+  in (d, secondOf p)
+
+expandIr : Int -> List (String, ScopeWrapper) -> Int -> Ir -> (Ir, Int)
+expandIr fuel wrappers next ir =
+  if fuel <= 0 then
+    (ir, next)
+  else
+    case ir of
+      IrVar _ => (ir, next)
+      IrGlobal _ => (ir, next)
+      IrRt _ => (ir, next)
+      IrInt _ => (ir, next)
+      IrStr _ => (ir, next)
+      IrBool _ => (ir, next)
+      IrFloatLit _ => (ir, next)
+      IrCtor@{ family, ctor, tys, args } =>
+        let p = expandList fuel wrappers next args in (IrCtor@{ family = family, ctor = ctor, tys = tys, args = firstOf p }, secondOf p)
+      IrProj@{ base, family, field, resTy } =>
+        let p = expandIr (fuel - 1) wrappers next base in (IrProj@{ base = firstOf p, family = family, field = field, resTy = resTy }, secondOf p)
+      IrRecUpd@{ base, family, fields, resTy } =>
+        let
+          pb = expandIr (fuel - 1) wrappers next base
+          pf = expandFields (fuel - 1) wrappers (secondOf pb) fields
+        in (IrRecUpd@{ base = firstOf pb, family = family, fields = firstOf pf, resTy = resTy }, secondOf pf)
+      IrRtApp (RtM RtIrStScope) [_oldSid, body] =>
+        let
+          pb = expandIr (fuel - 1) wrappers next body
+          sid = secondOf pb
+        in (IrRtApp (RtM RtIrStScope) [IrInt sid, firstOf pb], sid + 1)
+      IrRtApp sym args =>
+        let p = expandList (fuel - 1) wrappers next args in (IrRtApp sym (firstOf p), secondOf p)
+      IrCast from to inner =>
+        let p = expandIr (fuel - 1) wrappers next inner in (IrCast from to (firstOf p), secondOf p)
+      IrLet bs scrut body =>
+        let
+          ps = expandIr (fuel - 1) wrappers next scrut
+          pb = expandIr (fuel - 1) wrappers (secondOf ps) body
+        in (IrLet bs (firstOf ps) (firstOf pb), secondOf pb)
+      IrLam bs spec body =>
+        let p = expandIr (fuel - 1) wrappers next body in (IrLam bs spec (firstOf p), secondOf p)
+      IrApp ty f a =>
+        case stripTailCast f of
+          IrGlobal name =>
+            case lookupWrapper name wrappers of
+              Just w =>
+                let
+                  pa = expandIr (fuel - 1) wrappers next a
+                  sid = secondOf pa
+                in (IrRtApp (RtM RtIrStScope) [IrInt sid, IrApp w.swAppTy (firstOf pa) w.swArg], sid + 1)
+              Nothing =>
+                let
+                  pf = expandIr (fuel - 1) wrappers next f
+                  pa = expandIr (fuel - 1) wrappers (secondOf pf) a
+                in (IrApp ty (firstOf pf) (firstOf pa), secondOf pa)
+          _ =>
+            let
+              pf = expandIr (fuel - 1) wrappers next f
+              pa = expandIr (fuel - 1) wrappers (secondOf pf) a
+            in (IrApp ty (firstOf pf) (firstOf pa), secondOf pa)
+      IrTail inner =>
+        let p = expandIr (fuel - 1) wrappers next inner in (IrTail (firstOf p), secondOf p)
+      IrIf c t e =>
+        let
+          pc = expandIr (fuel - 1) wrappers next c
+          pt = expandIr (fuel - 1) wrappers (secondOf pc) t
+          pe = expandIr (fuel - 1) wrappers (secondOf pt) e
+        in (IrIf (firstOf pc) (firstOf pt) (firstOf pe), secondOf pe)
+      IrCase@{ scrutTy, resTy, scrut, alts } =>
+        let
+          ps = expandIr (fuel - 1) wrappers next scrut
+          pa = expandAlts (fuel - 1) wrappers (secondOf ps) alts
+        in (IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = firstOf ps, alts = firstOf pa }, secondOf pa)
+      IrNatCase@{ scrut, fresh, zero, succ, catch } =>
+        let
+          ps = expandIr (fuel - 1) wrappers next scrut
+          pz = expandAltM (fuel - 1) wrappers (secondOf ps) zero
+          psu = expandAltM (fuel - 1) wrappers (secondOf pz) succ
+          pca = expandAltM (fuel - 1) wrappers (secondOf psu) catch
+        in (IrNatCase@{ scrut = firstOf ps, fresh = fresh, zero = firstOf pz, succ = firstOf psu, catch = firstOf pca }, secondOf pca)
+      IrConcatMany parts =>
+        let p = expandList (fuel - 1) wrappers next parts in (IrConcatMany (firstOf p), secondOf p)
+
+expandList : Int -> List (String, ScopeWrapper) -> Int -> List Ir -> (List Ir, Int)
+expandList _ _ next [] = ([], next)
+expandList fuel wrappers next (x :: rest) =
+  let
+    px = expandIr fuel wrappers next x
+    pr = expandList fuel wrappers (secondOf px) rest
+  in (firstOf px :: firstOf pr, secondOf pr)
+
+expandFields : Int -> List (String, ScopeWrapper) -> Int -> List (String, Ir) -> (List (String, Ir), Int)
+expandFields _ _ next [] = ([], next)
+expandFields fuel wrappers next (p :: rest) =
+  let
+    pv = expandIr fuel wrappers next (secondOf p)
+    pr = expandFields fuel wrappers (secondOf pv) rest
+  in ((firstOf p, firstOf pv) :: firstOf pr, secondOf pr)
+
+expandAlts : Int -> List (String, ScopeWrapper) -> Int -> List IrAlt -> (List IrAlt, Int)
+expandAlts _ _ next [] = ([], next)
+expandAlts fuel wrappers next (a :: rest) =
+  let
+    pa = expandAlt fuel wrappers next a
+    pr = expandAlts fuel wrappers (secondOf pa) rest
+  in (firstOf pa :: firstOf pr, secondOf pr)
+
+expandAlt : Int -> List (String, ScopeWrapper) -> Int -> IrAlt -> (IrAlt, Int)
+expandAlt fuel wrappers next alt =
+  let p = expandIr (fuel - 1) wrappers next alt.irAltBody
+  in (IrAlt alt.irAltCtor alt.irAltBinders (firstOf p), secondOf p)
+
+expandAltM : Int -> List (String, ScopeWrapper) -> Int -> Maybe IrAlt -> (Maybe IrAlt, Int)
+expandAltM _ _ next Nothing = (Nothing, next)
+expandAltM fuel wrappers next (Just alt) =
+  let p = expandAlt fuel wrappers next alt in (Just (firstOf p), secondOf p)
+
+-- ---------------------------------------------------------------
+-- 逃逸分析
+-- ---------------------------------------------------------------
+usesTainted : Int -> List Int -> Ir -> Bool
+usesTainted fuel tainted ir =
+  if fuel <= 0 then
+    True
+  else
+    case ir of
+      IrVar b => memInt b.irBinderId tainted
+      _ => anyUsesTainted (fuel - 1) tainted (irChildren ir)
+
+anyUsesTainted : Int -> List Int -> List Ir -> Bool
+anyUsesTainted _ _ [] = False
+anyUsesTainted fuel tainted (x :: rest) = usesTainted fuel tainted x || anyUsesTainted fuel tainted rest
+
+anyTrue : List Bool -> Bool
+anyTrue [] = False
+anyTrue (x :: rest) = if x then True else anyTrue rest
+
+allNotTrue : List Bool -> Bool
+allNotTrue [] = True
+allNotTrue (x :: rest) = if x then False else allNotTrue rest
+
+allTrue : List Bool -> Bool
+allTrue [] = True
+allTrue (x :: rest) = if x then allTrue rest else False
+
+checkArgs : Int -> HashMap String IrDef -> List String -> List Int -> List Ir -> (Bool, List Bool)
+checkArgs _ _ _ _ [] = (True, [])
+checkArgs fuel tbl visited tainted (x :: rest) =
+  let
+    px = checkExpr fuel tbl visited tainted x
+    pr = checkArgs (fuel - 1) tbl visited tainted rest
+  in (firstOf px && firstOf pr, secondOf px :: secondOf pr)
+
+rtArgAllowsTainted : IrRtSym -> Int -> Bool
+rtArgAllowsTainted (RtC RtPrimMrefReadSt) 0 = True
+rtArgAllowsTainted (RtC RtPrimMrefWriteSt) 0 = True
+rtArgAllowsTainted (RtC RtPrimDynGetSt) 0 = True
+rtArgAllowsTainted (RtC RtPrimDynSetSt) 0 = True
+rtArgAllowsTainted (RtC RtPrimDynPushSt) 0 = True
+rtArgAllowsTainted (RtC RtPrimDynLenSt) 0 = True
+rtArgAllowsTainted (RtC RtPrimDynClearSt) 0 = True
+rtArgAllowsTainted (RtC RtPrimDynToArraySt) 0 = True
+rtArgAllowsTainted _ _ = False
+
+taintsAllowedAt : IrRtSym -> Int -> List Bool -> Bool
+taintsAllowedAt _ _ [] = True
+taintsAllowedAt sym i (t :: rest) =
+  (not t || rtArgAllowsTainted sym i) && taintsAllowedAt sym (i + 1) rest
+
+nthRuntimeBinder : Int -> List IrBinder -> Maybe IrBinder
+nthRuntimeBinder _ [] = Nothing
+nthRuntimeBinder i (b :: rest) =
+  if b.irBinderErased then
+    nthRuntimeBinder i rest
+  else if i <= 0 then
+    Just b
+  else
+    nthRuntimeBinder (i - 1) rest
+
+paramSafe : Int -> HashMap String IrDef -> List String -> String -> Int -> Bool
+paramSafe fuel tbl visited name idx =
+  if fuel <= 0 then
+    False
+  else
+    let
+      key = name ++ "#" ++ strFromInt idx
+    in if memStr key visited then
+      True
+    else
+      case HashMap.lookup name tbl of
+        Nothing => False
+        Just d =>
+          let
+            body = (irDefBodyParts d).defExpr
+          in case nthRuntimeBinder idx (irDefParams d) of
+            Nothing => False
+            Just p =>
+              let
+                r = checkExpr (fuel - 1) tbl (key :: visited) [p.irBinderId] body
+              in firstOf r && not (secondOf r)
+
+paramTaintsOk : Int -> HashMap String IrDef -> List String -> String -> Int -> List Bool -> Bool
+paramTaintsOk _ _ _ _ _ [] = True
+paramTaintsOk fuel tbl visited name i (t :: rest) =
+  (not t || paramSafe fuel tbl visited name i) && paramTaintsOk (fuel - 1) tbl visited name (i + 1) rest
+
+checkGlobalCall : Int -> HashMap String IrDef -> List String -> List Int -> String -> List Ir -> (Bool, Bool)
+checkGlobalCall fuel tbl visited tainted name args =
+  let
+    pa = checkArgs (fuel - 1) tbl visited tainted args
+    safeArgs = firstOf pa
+    taints = secondOf pa
+  in case HashMap.lookup name tbl of
+      Nothing => (safeArgs && allNotTrue taints, False)
+      Just d =>
+        let
+          rbs = runtimeBindersOf (irDefParams d)
+        in if length args == length rbs then
+            (safeArgs && paramTaintsOk (fuel - 1) tbl visited name 0 taints, False)
+          else
+            (safeArgs && allNotTrue taints, False)
+
+checkRtCall : Int -> HashMap String IrDef -> List String -> List Int -> IrRtSym -> List Ir -> (Bool, Bool)
+checkRtCall fuel tbl visited tainted sym args =
+  let
+    pa = checkArgs (fuel - 1) tbl visited tainted args
+  in (firstOf pa && taintsAllowedAt sym 0 (secondOf pa), False)
+
+checkAlt : Int -> HashMap String IrDef -> List String -> List Int -> IrAlt -> (Bool, Bool)
+checkAlt fuel tbl visited tainted alt =
+  checkExpr (fuel - 1) tbl visited tainted alt.irAltBody
+
+checkAlts : Int -> HashMap String IrDef -> List String -> List Int -> List IrAlt -> (Bool, Bool)
+checkAlts _ _ _ _ [] = (True, False)
+checkAlts fuel tbl visited tainted (a :: rest) =
+  let
+    pa = checkAlt fuel tbl visited tainted a
+    pr = checkAlts (fuel - 1) tbl visited tainted rest
+  in (firstOf pa && firstOf pr, secondOf pa || secondOf pr)
+
+checkAltM : Int -> HashMap String IrDef -> List String -> List Int -> Maybe IrAlt -> (Bool, Bool)
+checkAltM _ _ _ _ Nothing = (True, False)
+checkAltM fuel tbl visited tainted (Just a) = checkAlt fuel tbl visited tainted a
+
+checkFields : Int -> HashMap String IrDef -> List String -> List Int -> List (String, Ir) -> (Bool, Bool)
+checkFields _ _ _ _ [] = (True, False)
+checkFields fuel tbl visited tainted (p :: rest) =
+  let
+    pe = checkExpr fuel tbl visited tainted (secondOf p)
+    pr = checkFields (fuel - 1) tbl visited tainted rest
+  in (firstOf pe && firstOf pr, secondOf pe || secondOf pr)
+
+checkNamedFields : Int -> HashMap String IrDef -> List String -> List Int -> List Ir -> (Bool, Bool)
+checkNamedFields _ _ _ _ [] = (True, False)
+checkNamedFields fuel tbl visited tainted (x :: rest) =
+  let
+    px = checkExpr fuel tbl visited tainted x
+    pr = checkNamedFields (fuel - 1) tbl visited tainted rest
+  in (firstOf px && firstOf pr, secondOf px || secondOf pr)
+
+-- | 检查表达式对 `tainted` 句柄集合的使用；返回 (所有使用安全, 表达式结果是否就是被跟踪的别名)。
+checkExpr : Int -> HashMap String IrDef -> List String -> List Int -> Ir -> (Bool, Bool)
+checkExpr fuel tbl visited tainted ir =
+  if fuel <= 0 then
+    (False, False)
+  else
+    case ir of
+      IrVar b => (True, memInt b.irBinderId tainted)
+      IrGlobal _ => (True, False)
+      IrRt _ => (True, False)
+      IrInt _ => (True, False)
+      IrStr _ => (True, False)
+      IrBool _ => (True, False)
+      IrFloatLit _ => (True, False)
+      IrCast _ _ inner => checkExpr (fuel - 1) tbl visited tainted inner
+      IrTail inner => checkExpr (fuel - 1) tbl visited tainted inner
+      IrLet bs scrut body =>
+        let
+          ps = checkExpr (fuel - 1) tbl visited tainted scrut
+          rbs = runtimeBindersOf bs
+          tainted2 =
+            if secondOf ps && not (isEmptyBinderList rbs) then
+              append tainted (binderIdsOf rbs)
+            else
+              tainted
+          pb = checkExpr (fuel - 1) tbl visited tainted2 body
+        in (firstOf ps && firstOf pb, secondOf pb)
+      IrLam _ _ body =>
+        if usesTainted (fuel - 1) tainted body then
+          (False, False)
+        else
+          (True, False)
+      IrIf c t e =>
+        let
+          pc = checkExpr (fuel - 1) tbl visited tainted c
+          pt = checkExpr (fuel - 1) tbl visited tainted t
+          pe = checkExpr (fuel - 1) tbl visited tainted e
+        in (firstOf pc && not (secondOf pc) && firstOf pt && firstOf pe, secondOf pt || secondOf pe)
+      IrCase@{ scrut, alts, .. } =>
+        let
+          ps = checkExpr (fuel - 1) tbl visited tainted scrut
+          pa = checkAlts (fuel - 1) tbl visited tainted alts
+        in (firstOf ps && not (secondOf ps) && firstOf pa, secondOf pa)
+      IrNatCase@{ scrut, zero, succ, catch, .. } =>
+        let
+          ps = checkExpr (fuel - 1) tbl visited tainted scrut
+          pz = checkAltM (fuel - 1) tbl visited tainted zero
+          psu = checkAltM (fuel - 1) tbl visited tainted succ
+          pca = checkAltM (fuel - 1) tbl visited tainted catch
+        in (firstOf ps && not (secondOf ps) && firstOf pz && firstOf psu && firstOf pca, secondOf pz || secondOf psu || secondOf pca)
+      IrCtor@{ args, .. } =>
+        let p = checkNamedFields (fuel - 1) tbl visited tainted args in (firstOf p && not (secondOf p), False)
+      IrProj@{ base, .. } =>
+        let p = checkExpr (fuel - 1) tbl visited tainted base in (firstOf p && not (secondOf p), False)
+      IrRecUpd@{ base, fields, .. } =>
+        let
+          pb = checkExpr (fuel - 1) tbl visited tainted base
+          pf = checkFields (fuel - 1) tbl visited tainted fields
+        in (firstOf pb && not (secondOf pb) && firstOf pf && not (secondOf pf), False)
+      IrConcatMany parts =>
+        let p = checkNamedFields (fuel - 1) tbl visited tainted parts in (firstOf p && not (secondOf p), False)
+      IrRtApp (RtM RtIrStScope) [_sid, body] => checkExpr (fuel - 1) tbl visited tainted body
+      IrRtApp sym args => checkRtCall (fuel - 1) tbl visited tainted sym args
+      IrApp ty f a =>
+        let
+          p = Analysis.flattenApp ir
+          head = firstOf p
+          args = secondOf p
+        in if isEmptyIrList args then
+            checkExpr (fuel - 1) tbl visited tainted head
+          else
+            case head of
+              IrGlobal name => checkGlobalCall (fuel - 1) tbl visited tainted name args
+              IrRt sym => checkRtCall (fuel - 1) tbl visited tainted sym args
+              _ =>
+                let
+                  ph = checkExpr (fuel - 1) tbl visited tainted head
+                  pa = checkArgs (fuel - 1) tbl visited tainted args
+                in (firstOf ph && not (secondOf ph) && firstOf pa && allNotTrue (secondOf pa), False)
+
+isEmptyIrList : List Ir -> Bool
+isEmptyIrList [] = True
+isEmptyIrList _ = False
+
+isEmptyBinderList : List IrBinder -> Bool
+isEmptyBinderList [] = True
+isEmptyBinderList _ = False
+
+checkBinderSafe : HashMap String IrDef -> Int -> Ir -> Bool
+checkBinderSafe tbl binderId body =
+  let
+    r = checkExpr (128 + 8 * irSize body) tbl [] [binderId] body
+  in firstOf r && not (secondOf r)
+
+-- ---------------------------------------------------------------
+-- 分配点重写
+-- ---------------------------------------------------------------
+data AllocSite : Type where
+  StMrefSite : Ir -> AllocSite
+  StDynSite : Int -> AllocSite
+
+allocSiteOf : Ir -> Maybe AllocSite
+allocSiteOf ir =
+  case ir of
+    IrRtApp (RtC RtPrimMrefNewSt) [init] => Just (StMrefSite init)
+    IrRtApp (RtC RtPrimDynNewSt) [IrInt cap] =>
+      if cap <= stackDynCapacity then Just (StDynSite cap) else Nothing
+    IrApp _ _ _ =>
+      let
+        p = Analysis.flattenApp ir
+        head = firstOf p
+        args = secondOf p
+      in case head of
+          IrRt (RtC RtPrimMrefNewSt) =>
+            case args of
+              [init] => Just (StMrefSite init)
+              _ => Nothing
+          IrRt (RtC RtPrimDynNewSt) =>
+            case args of
+              [IrInt cap] => if cap <= stackDynCapacity then Just (StDynSite cap) else Nothing
+              _ => Nothing
+          _ => Nothing
+    _ => Nothing
+
+rewriteIr : Int -> HashMap String IrDef -> Ir -> Ir
+rewriteIr fuel tbl ir = rewriteIrIn fuel tbl False ir
+
+rewriteIrIn : Int -> HashMap String IrDef -> Bool -> Ir -> Ir
+rewriteIrIn fuel tbl inScope ir =
+  if fuel <= 0 then
+    ir
+  else
+    case ir of
+      IrVar _ => ir
+      IrGlobal _ => ir
+      IrRt _ => ir
+      IrInt _ => ir
+      IrStr _ => ir
+      IrBool _ => ir
+      IrFloatLit _ => ir
+      IrCtor@{ family, ctor, tys, args } =>
+        IrCtor@{ family = family, ctor = ctor, tys = tys, args = map (rewriteIrIn (fuel - 1) tbl inScope) args }
+      IrProj@{ base, family, field, resTy } =>
+        IrProj@{ base = rewriteIrIn (fuel - 1) tbl inScope base, family = family, field = field, resTy = resTy }
+      IrRecUpd@{ base, family, fields, resTy } =>
+        IrRecUpd@{ base = rewriteIrIn (fuel - 1) tbl inScope base, family = family, fields = map (\p => (firstOf p, rewriteIrIn (fuel - 1) tbl inScope (secondOf p))) fields, resTy = resTy }
+      IrRtApp (RtM RtIrStScope) [sid, body] =>
+        IrRtApp (RtM RtIrStScope) [sid, rewriteIrIn (fuel - 1) tbl True body]
+      IrRtApp sym args => IrRtApp sym (map (rewriteIrIn (fuel - 1) tbl inScope) args)
+      IrCast from to inner => IrCast from to (rewriteIrIn (fuel - 1) tbl inScope inner)
+      IrLam bs spec body => IrLam bs spec (rewriteIrIn (fuel - 1) tbl inScope body)
+      IrApp ty f a => IrApp ty (rewriteIrIn (fuel - 1) tbl inScope f) (rewriteIrIn (fuel - 1) tbl inScope a)
+      IrTail inner => IrTail (rewriteIrIn (fuel - 1) tbl inScope inner)
+      IrIf c t e => IrIf (rewriteIrIn (fuel - 1) tbl inScope c) (rewriteIrIn (fuel - 1) tbl inScope t) (rewriteIrIn (fuel - 1) tbl inScope e)
+      IrConcatMany parts => IrConcatMany (map (rewriteIrIn (fuel - 1) tbl inScope) parts)
+      IrCase@{ scrutTy, resTy, scrut, alts } =>
+        IrCase@{ scrutTy = scrutTy, resTy = resTy, scrut = rewriteIrIn (fuel - 1) tbl inScope scrut, alts = map (rewriteAlt fuel tbl inScope) alts }
+      IrNatCase@{ scrut, fresh, zero, succ, catch } =>
+        IrNatCase@{ scrut = rewriteIrIn (fuel - 1) tbl inScope scrut, fresh = fresh, zero = rewriteAltM fuel tbl inScope zero, succ = rewriteAltM fuel tbl inScope succ, catch = rewriteAltM fuel tbl inScope catch }
+      IrLet bs scrut body =>
+        let
+          rbs = runtimeBindersOf bs
+          rBody = rewriteIrIn (fuel - 1) tbl inScope body
+          rScrut = rewriteIrIn (fuel - 1) tbl inScope scrut
+        in case rbs of
+            [b] =>
+              if not inScope then
+                IrLet bs rScrut rBody
+              else
+                case allocSiteOf scrut of
+                  Just (StMrefSite init) =>
+                    if checkBinderSafe tbl b.irBinderId body then
+                      IrLet bs (IrRtApp (RtM RtIrStMrefNew) [rewriteIrIn (fuel - 1) tbl inScope init]) rBody
+                    else
+                      IrLet bs rScrut rBody
+                  Just (StDynSite cap) =>
+                    if checkBinderSafe tbl b.irBinderId body then
+                      IrLet bs (IrRtApp (RtM RtIrStDynNew) [IrInt cap]) rBody
+                    else
+                      IrLet bs rScrut rBody
+                  Nothing => IrLet bs rScrut rBody
+            _ => IrLet bs rScrut rBody
+
+rewriteAlt : Int -> HashMap String IrDef -> Bool -> IrAlt -> IrAlt
+rewriteAlt fuel tbl inScope alt = IrAlt alt.irAltCtor alt.irAltBinders (rewriteIrIn (fuel - 1) tbl inScope alt.irAltBody)
+
+rewriteAltM : Int -> HashMap String IrDef -> Bool -> Maybe IrAlt -> Maybe IrAlt
+rewriteAltM _ _ _ Nothing = Nothing
+rewriteAltM fuel tbl inScope (Just alt) = Just (rewriteAlt fuel tbl inScope alt)
+
+export planStAllocations : List String -> List IrDef -> List IrDef
+planStAllocations recNames defs =
+  let
+    tbl = defTblOf defs
+  in map (planDef tbl recNames) defs
+
+planDef : HashMap String IrDef -> List String -> IrDef -> IrDef
+planDef tbl recNames (IrDef@{ name, arity, deps, ty, body, recOk, initGuard, span }) =
+  let
+    recursive = memStr name recNames || Analysis.irMentionsGlobal name body.defExpr
+    expr =
+      if recursive then
+        body.defExpr
+      else
+        rewriteIr (64 + 8 * irSize body.defExpr) tbl body.defExpr
+  in IrDef@{ name = name, arity = arity, deps = deps, ty = ty, body = IrDefBody body.defParams body.defResultTy expr, recOk = recOk, initGuard = initGuard, span = span }
