@@ -16,7 +16,8 @@ export runtimeBody : VEnv.Env -> Int -> String -> String -> String -> Int ->{con
 runtimeBody env timeout caseName source expectedErr expectedExit =
   let
     start = TEnv.hostClockNow
-    fragment = fmap (fromMaybe "") (Action.readMaybeText expectedErr)
+    expectedErrRaw = Action.readMaybeText expectedErr
+    fragment = fromMaybe "" expectedErrRaw
     staging = "${env.envTmp}/stage-${Action.safeName caseName}"
     comp = Action.compile source staging
     stages =
@@ -37,9 +38,9 @@ runtimeBody env timeout caseName source expectedErr expectedExit =
               expects = append (if fragmentText == "" then [] else [TExpect.EContains fragmentText]) [exitExpect expectedExit]
             in [TObserve.stageOf (TObserve.observationOfMerged run) expects]
           else
-            pure [TObserve.namedStage "build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
+            [TObserve.namedStage "build" (TObserve.observationOfMerged built) [TExpect.EExit 0]]
       else
-        pure [TObserve.namedStage "compile" (Judge.observationOfCheck comp) [TExpect.EExit 0]]
+        [TObserve.namedStage "compile" (Judge.observationOfCheck comp) [TExpect.EExit 0]]
     end = TEnv.hostClockNow
   in Judge.recordAll
       (append (TObserve.stagesExpectations stages) [Judge.withinBudgetExpectation timeout start end "runtime case"])

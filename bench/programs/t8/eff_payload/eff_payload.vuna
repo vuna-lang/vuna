@@ -11,7 +11,7 @@ effect span
   fun askSpan : Span -> Int
 
 loop : Nat -> Int ->{span} Int
-loop 0 acc = pure acc
+loop 0 acc = acc
 loop (Succ m) acc =
   let
     v = askSpan (Span { lo = 1, hi = 2, step = 3 })

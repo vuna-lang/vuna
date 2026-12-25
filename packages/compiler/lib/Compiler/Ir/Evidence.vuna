@@ -3,8 +3,8 @@
 -- 本模块只做 IR → IR 的局部特化：
 --   * 纯 tail-resumptive 子句：直接 clone 被调目标 `f@ev`，把该 key 的静态构造子
 --     perform 替换为子句表达式包出的纯动作；捕获值沿隐藏参数传递；
---   * answer-row / 带效应 tail-resumptive 子句：规约 do 编码，把唯一尾恢复 `k v`
---     换成 `pure v` 动作；直接目标用 per-op 运行时 evidence 字段闭包（隐藏参数，
+--   * answer-row / 带效应 tail-resumptive 子句：规约 direct-style 顺序 thunk，把唯一尾恢复 `k v`
+--     换成值动作 thunk；直接目标用 per-op 运行时 evidence 字段闭包（隐藏参数，
 --     捕获由闭包承载；perform 直接调用字段并传 payload，不构造 op 值）；
 --   * 可达 helper、更高阶 / 部分应用函数值、局部 / 嵌套 handler 与薄转发包装层
 --     （`handleConsole` 等）递归 clone / 展开；clone 体里的嵌套 handler 继续处理；
@@ -257,7 +257,7 @@ extractAnswerClauses o k (alt :: rest) =
         Just cs => Just (c :: cs)
 
 -- ---------------------------------------------------------------
--- answer-row / 带效应子句：规约 do 编码，再把唯一尾恢复 `k v` 换成 `pure v` 动作
+-- answer-row / 带效应子句：规约 direct-style 顺序 thunk，再把唯一尾恢复 `k v` 换成值动作 thunk
 -- ---------------------------------------------------------------
 countVarEv : Int -> IrBinder -> Ir -> Int
 countVarEv fuel b e =

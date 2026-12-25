@@ -229,7 +229,7 @@ flushSarif code o =
           _ = print (renderJsonList o.optDiagLang shown ++ "\n")
         in code
   else
-    pure code
+    code
 
 -- 应用 vuna.toml [diagnostics]（命令行显式 flag 优先），返回合并后的 opts。
 applyDiagConfig : Maybe Package -> CliOpts -> CliOpts
@@ -452,7 +452,7 @@ moduleOfRel rel =
 findPkgRootGo : Int -> String ->{fs} (String, String)
 findPkgRootGo fuel dir =
   if fuel <= 0 then
-    pure ("", "")
+    ("", "")
   else
     let
       candidate = if dir == "/" then "/vuna.toml" else "${dir}/vuna.toml"
@@ -469,9 +469,9 @@ findPkgRootGo fuel dir =
                     Nothing => ""
                     Just n => n
                 ErrC _ => ""
-          in pure (dir, name)
+          in (dir, name)
       else if dir == "/" || dir == "." then
-        pure ("", "")
+        ("", "")
       else
         findPkgRootGo (fuel - 1) (dirOf dir)
 
@@ -486,16 +486,16 @@ sourceRefEff file =
           text = readFile abs
         in strFromInt $ Compiler.Loader.CompilerId.textHashOf text
       else
-        pure ""
+        ""
     root = findPkgRootGo 12 (dirOf abs)
   in let
       pkgDir = firstOf root
       pkgName = secondOf root
       rel = if pkgDir == "" then file else stripPathPrefix pkgDir abs
-    in pure (SourceRef file digest pkgName (moduleOfRel rel) rel)
+    in (SourceRef file digest pkgName (moduleOfRel rel) rel)
 
 sourcePairsEff : List String ->{fs, env} (List SourceRef)
-sourcePairsEff [] = pure []
+sourcePairsEff [] = []
 sourcePairsEff (f :: rest) =
   let
     more = sourcePairsEff rest
@@ -730,14 +730,14 @@ severityLabelOf d =
 emitDiag : CliOpts -> String -> Diagnostic ->{fs, console} (Int, CliOpts)
 emitDiag o extra d =
   if o.optDiagFormat == "json" then
-    pure (diagExitFor d, collectSarifIn o d)
+    (diagExitFor d, collectSarifIn o d)
   else if o.optDiagFormat == "human" then
     let
       msg = renderHuman o.optDiagLang d
       _ = printErrText (msg ++ "\n")
     in (diagExitFor d, o)
   else if o.optDiagFormat == "sarif" then
-    pure (diagExitFor d, collectSarifIn o d)
+    (diagExitFor d, collectSarifIn o d)
   else if o.optDiagFormat == "github" then
     let
       _ = printErrText (renderGithub d ++ "\n")
@@ -759,7 +759,7 @@ emitDiagRevSeq : CliOpts -> String -> List Diagnostic ->{fs, console} CliOpts
 emitDiagRevSeq o extra ds = emitDiagSeq o extra (reverse ds)
 
 emitDiagSeq : CliOpts -> String -> List Diagnostic ->{fs, console} CliOpts
-emitDiagSeq o extra [] = pure o
+emitDiagSeq o extra [] = o
 emitDiagSeq o extra (d :: rest) =
   let
     r = emitDiag o extra d
@@ -813,20 +813,20 @@ executablePackage label dir =
         isDir = isDirectory dir
       in if isDir then executablePackageAt label dir else (err "${label}: expected a package directory, not a file: ${dir}")
     else
-      pure (err "no such file or package directory: ${dir}")
+      (err "no such file or package directory: ${dir}")
 
 executablePackageAt : String -> String ->{fs, env} (Check Package)
 executablePackageAt label dir =
   let
     pkgR = loadPackage dir
   in case pkgR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC pkg =>
         let
           entriesR = packageAppEntries pkg
         in case entriesR of
-            ErrC e => pure (ErrC e)
-            OkC entries => if length entries > 0 then pure (OkC pkg) else pure (err "${label}: library package ${packageName pkg} has no app declaration (an executable package is required)")
+            ErrC e => (ErrC e)
+            OkC entries => if length entries > 0 then (OkC pkg) else (err "${label}: library package ${packageName pkg} has no app declaration (an executable package is required)")
 
 -- ---------------------------------------------------------------
 -- check：文件入口（包上下文）或包目录（可执行包 check 入口；库包 check [export].modules）
@@ -875,7 +875,7 @@ checkDirAll dir o =
     abs = absolutePath dir
     files = List.sortBy (\a, b => a <= b) (SourceScan.collectElabVunaFiles abs)
   in if length files == 0 then
-      pure (0, o)
+      (0, o)
     else
       let
         taggedR = tagFilesByManifest files
@@ -892,7 +892,7 @@ tagFilesByManifest : List String ->{fs} (Check (List (String, String)))
 tagFilesByManifest files = tagFilesGo files []
 
 tagFilesGo : List String -> List (String, String) ->{fs} (Check (List (String, String)))
-tagFilesGo [] acc = pure (OkC acc)
+tagFilesGo [] acc = (OkC acc)
 tagFilesGo (file :: rest) acc =
   let
     found = findManifestDirMaybe (parentOfPath file)
@@ -925,7 +925,7 @@ groupRun key acc ((k, file) :: rest) =
 
 -- 目录计划主循环：逐组检查，继续执行以汇总诊断（退出码取最大）。
 checkDirGroups : MutRef UnitMemo -> List (String, List String) -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process, MutOp} (Int, CliOpts)
-checkDirGroups _ [] code o = pure (code, o)
+checkDirGroups _ [] code o = (code, o)
 checkDirGroups memo ((manifestDir, files) :: rest) code o =
   let
     r = checkDirGroup memo manifestDir files o
@@ -933,7 +933,7 @@ checkDirGroups memo ((manifestDir, files) :: rest) code o =
   in let
       code1 = if firstOf r > code then firstOf r else code
     in if o.optFailFast && firstOf r /= 0 then
-        pure (code1, secondOf r)
+        (code1, secondOf r)
       else
         checkDirGroups memo rest code1 (secondOf r)
 
@@ -941,7 +941,7 @@ checkDirGroups memo ((manifestDir, files) :: rest) code o =
 checkDirGroup : MutRef UnitMemo -> String -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, MutOp} (Int, CliOpts)
 checkDirGroup memo "" files o =
   case files of
-    [] => pure (0, o)
+    [] => (0, o)
     first :: _ =>
       let ctxR = contextForFile first
       in case ctxR of
@@ -984,7 +984,7 @@ checkPackageGroup memo pkg files o =
       in let
           r2 =
             if length appFiles == 0 then
-              pure (code1, o1)
+              (code1, o1)
             else
               let appCtxR = packageAppContext pkg
               in case appCtxR of
@@ -995,7 +995,7 @@ checkPackageGroup memo pkg files o =
             code2 = if firstOf r2 > code1 then firstOf r2 else code1
             o2 = secondOf r2
           in if length testFiles == 0 then
-              pure (code2, o2)
+              (code2, o2)
             else
               let testCtxR = packageTestContext pkg
               in case testCtxR of
@@ -1014,7 +1014,7 @@ isLibFileOf pkg file = not (isUnderAppDir pkg file) && not (isTestPathOf pkg fil
 
 -- 一个作用域内：具名模块走模块批次（写回接口）；入口文件走增量单文件路径。
 checkScopeFiles : MutRef UnitMemo -> Maybe Package -> Bool -> PackageContext -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, MutOp} (Int, CliOpts)
-checkScopeFiles _ _ _ _ [] o = pure (0, o)
+checkScopeFiles _ _ _ _ [] o = (0, o)
 checkScopeFiles memo mpkg isApp ctx files o =
   let
     clsR = classifyFiles ctx files
@@ -1036,11 +1036,11 @@ classifyFiles : PackageContext -> List String ->{fs, env} (Check (List String, L
 classifyFiles ctx files = classifyGo ctx files [] []
 
 classifyGo : PackageContext -> List String -> List String -> List String ->{fs, env} (Check (List String, List String))
-classifyGo _ [] mods entries = pure (OkC (reverse mods, reverse entries))
+classifyGo _ [] mods entries = (OkC (reverse mods, reverse entries))
 classifyGo ctx (file :: rest) mods entries =
   let modeR = dtFileCheckModeOfPath ctx file
   in case modeR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC FcmEntry =>
         classifyGo ctx rest mods (file :: entries)
       OkC FcmModule =>
@@ -1053,14 +1053,14 @@ runScopeCheck : MutRef UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget -
 runScopeCheck memo wantWarnings ctx modTarget entries =
   let modR = runModuleTarget memo wantWarnings ctx modTarget
   in case modR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC modDs =>
         case modTarget of
           Nothing => runEntriesPart memo wantWarnings ctx False entries modDs
           Just _ => runEntriesPart memo wantWarnings ctx True entries modDs
 
 runModuleTarget : MutRef UnitMemo -> Bool -> PackageContext -> Maybe CheckTarget ->{fs, console, clock, env, EffProcess.process, MutOp} (Check (List Diagnostic))
-runModuleTarget _ _ _ Nothing = pure (OkC [])
+runModuleTarget _ _ _ Nothing = (OkC [])
 runModuleTarget memo wantWarnings ctx (Just target) =
   checkTargetsInMemo memo wantWarnings ctx [target]
 
@@ -1068,7 +1068,7 @@ runModuleTarget memo wantWarnings ctx (Just target) =
 runEntriesPart : MutRef UnitMemo -> Bool -> PackageContext -> Bool -> List String -> List Diagnostic ->{fs, console, clock, env, EffProcess.process, MutOp} (Check (List Diagnostic))
 runEntriesPart memo wantWarnings ctx hadModule entries acc =
   case entries of
-    [] => pure (OkC acc)
+    [] => (OkC acc)
     first :: rest =>
       if contextPackageName ctx == "" then
         checkAdhocEntries ctx entries acc
@@ -1077,26 +1077,26 @@ runEntriesPart memo wantWarnings ctx hadModule entries acc =
       else
         let warm = checkTargetsInMemo memo wantWarnings ctx [TargetEntry first]
         in case warm of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC ds1 => runIncrementalEntries ctx rest (append acc ds1)
 
 checkAdhocEntries : PackageContext -> List String -> List Diagnostic ->{fs, console, clock, env, EffProcess.process} (Check (List Diagnostic))
-checkAdhocEntries _ [] acc = pure (OkC acc)
+checkAdhocEntries _ [] acc = (OkC acc)
 checkAdhocEntries ctx (path :: rest) acc =
   let r = checkAdhocEntryEff ctx path
   in case r of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC ds => checkAdhocEntries ctx rest (append acc ds)
 
 -- 入口增量路径：同上下文共享闭包扫描 + 接口表 + AuxCache。
 runIncrementalEntries : PackageContext -> List String -> List Diagnostic ->{fs, console, clock, env, EffProcess.process} (Check (List Diagnostic))
-runIncrementalEntries _ [] acc = pure (OkC acc)
+runIncrementalEntries _ [] acc = (OkC acc)
 runIncrementalEntries ctx entries acc =
   let mods = ifaceModsEff ctx
   in incrementalEntryGo ctx mods [] Nothing entries acc
 
 incrementalEntryGo : PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> Maybe AuxCache -> List String -> List Diagnostic ->{fs, console, clock, env, EffProcess.process} (Check (List Diagnostic))
-incrementalEntryGo _ _ _ _ [] acc = pure (OkC acc)
+incrementalEntryGo _ _ _ _ [] acc = (OkC acc)
 incrementalEntryGo ctx mods table cache (path :: rest) acc =
   let
     text = readFile path
@@ -1107,14 +1107,14 @@ incrementalEntryGo ctx mods table cache (path :: rest) acc =
     cleanIfaces = secondOf split
     checked = dtCheckEntrySourceIncremental PmStrict ctx path text depIfaces cleanIfaces cache
   in case checked of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC (applied, ws, _checked, cache1) =>
         if applied then
           incrementalEntryGo ctx mods table1 cache1 rest (append acc ws)
         else
           let fallback = dtCheckTargetParts ctx (TargetEntry path)
           in case fallback of
-              ErrC e => pure (ErrC e)
+              ErrC e => (ErrC e)
               OkC (ws2, _pkg) => incrementalEntryGo ctx mods table1 cache1 rest (append acc ws2)
 
 checkScopeJob : MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> CliOpts ->{fs, console, clock, env, EffProcess.process, MutOp} (Int, CliOpts)
@@ -1122,7 +1122,7 @@ checkScopeJob memo mpkg ctx modTarget entries o =
   case modTarget of
     Nothing =>
       if length entries == 0 then
-        pure (0, o)
+        (0, o)
       else
         runScopeJob memo mpkg ctx modTarget entries o
     Just _ => runScopeJob memo mpkg ctx modTarget entries o
@@ -1144,7 +1144,7 @@ runScopeJob memo mpkg ctx modTarget entries o =
             in case pol of
                 ErrC e =>
                   let _ = printDiag o1 e
-                  in pure (2, o1)
+                  in (2, o1)
                 OkC ws1 => finishScopeWarnings mpkg (dedupeWarnings ws1) o1
 
 checkScopeWithFixes : MutRef UnitMemo -> Maybe Package -> PackageContext -> Maybe CheckTarget -> List String -> Bool -> CliOpts -> Int ->{fs, console, clock, env, EffProcess.process, MutOp} (Int, CliOpts)
@@ -1157,7 +1157,7 @@ checkScopeWithFixes memo mpkg ctx modTarget entries wantWarnings o passes =
         in case pol of
             ErrC e =>
               let _ = printDiag o e
-              in pure (2, o)
+              in (2, o)
             OkC ws1 =>
               let ws = dedupeWarnings ws1
               in if passes <= 0 then
@@ -1219,7 +1219,7 @@ isMachineFormat : String -> Bool
 isMachineFormat f = f == "json" || f == "sarif"
 
 checkPackages : List Package -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
-checkPackages [] code o = pure (code, o)
+checkPackages [] code o = (code, o)
 checkPackages pkgs code o0 =
   let
     nameR = validateAppName o0.optAppName pkgs
@@ -1246,7 +1246,7 @@ checkPackagesGo pkgs code o =
 -- （`summaryCheckExeParts` 的 `depIfacesOf`）；缺一个兄弟包接口就退回整闭包全量
 -- （`cache-path=full`），同一份编译器源码被精化多次。分层后同层仍并行，跨层等接口。
 checkPackagesSpawn : List Package -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
-checkPackagesSpawn [] code o = pure (code, o)
+checkPackagesSpawn [] code o = (code, o)
 checkPackagesSpawn pkgs code o =
   let
       members = filter (\p => not (isWorkspaceRoot p)) pkgs
@@ -1271,7 +1271,7 @@ checkMemberLayers members code o =
     OkC layers => runMemberLayers layers code o
 
 runMemberLayers : List (List Package) -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
-runMemberLayers [] code o = pure (code, o)
+runMemberLayers [] code o = (code, o)
 runMemberLayers (layer :: rest) code o =
   let
     r = checkMembersParallel Nothing layer code o
@@ -1285,7 +1285,7 @@ packageDepsOf p = map packageName p.packageDependencies
 
 -- 依赖的成员包是否都已检查完；不在成员列表里的依赖（外部路径）视为已满足。
 checkMembersParallel : Maybe Int -> List Package -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
-checkMembersParallel _ [] code o = pure (code, o)
+checkMembersParallel _ [] code o = (code, o)
 checkMembersParallel cap members code o =
   let
     started =
@@ -1305,7 +1305,7 @@ shardCapArgs (Just n) = ["--internal-tests-shards", strFromInt n]
 
 -- 机器格式的工作区检查：父进程内顺序检查每个包，共享同一份 CliOpts/SARIF 收集器。
 checkPkgsInProcess : List Package -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
-checkPkgsInProcess [] code o = pure (code, o)
+checkPkgsInProcess [] code o = (code, o)
 checkPkgsInProcess (pkg :: rest) code o =
   let
     r = checkPackageSeq pkg code o
@@ -1317,13 +1317,13 @@ isWorkspaceRoot : Package -> Bool
 isWorkspaceRoot pkg = pkg.packageManifest.manifestIsWorkspace
 
 checkRootsSeq : List Package -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
-checkRootsSeq [] code o = pure (code, o)
+checkRootsSeq [] code o = (code, o)
 checkRootsSeq (pkg :: rest) code o =
   let
     r = checkPackageSeq pkg code o
   in let
       code1 = firstOf r
-    in if o.optFailFast && code1 /= 0 then pure (code1, secondOf r) else checkRootsSeq rest code1 (secondOf r)
+    in if o.optFailFast && code1 /= 0 then (code1, secondOf r) else checkRootsSeq rest code1 (secondOf r)
 
 checkPackageSeq : Package -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
 checkPackageSeq pkg code o =
@@ -1515,28 +1515,28 @@ preparedPath p = p.pfPath
 prepareFileFix : String -> List DiagEdit ->{fs} (Check (List PreparedFix))
 prepareFileFix path edits =
   if path == "" then
-    pure (OkC [])
+    (OkC [])
   else
     let
       text = readFile path
     in case applyEditsText text edits of
-        (0, _) => pure (OkC [])
+        (0, _) => (OkC [])
         (count, newText) =>
           case parseSource path newText of
-            ErrC e => pure (ErrC e)
-            OkC _ => pure (OkC [PreparedFix path newText count])
+            ErrC e => (ErrC e)
+            OkC _ => (OkC [PreparedFix path newText count])
 
 prepareGroups : List (String, List DiagEdit) -> List PreparedFix ->{fs} (Check (List PreparedFix))
-prepareGroups [] acc = pure (OkC acc)
+prepareGroups [] acc = (OkC acc)
 prepareGroups ((path, edits) :: rest) acc =
   let
     r = prepareFileFix path edits
   in case r of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC ps => prepareGroups rest (append acc ps)
 
 writePrepared : List PreparedFix -> Int ->{fs} (Check Int)
-writePrepared [] total = pure (OkC total)
+writePrepared [] total = (OkC total)
 writePrepared (p :: rest) total =
   let
     _ = writeFileAtomic p.pfPath p.pfText
@@ -1547,12 +1547,12 @@ writePrepared (p :: rest) total =
 applyFixableWarnings : List Diagnostic ->{fs} (Check (Int, List String))
 applyFixableWarnings ws =
   case collectFixableEdits ws of
-    [] => pure (OkC (0, []))
+    [] => (OkC (0, []))
     edits =>
       let
         preparedR = prepareGroups (groupEditsByFile edits) []
       in case preparedR of
-          ErrC e => pure (ErrC e)
+          ErrC e => (ErrC e)
           OkC prepared =>
             let
               written = writePrepared prepared 0
@@ -1566,7 +1566,7 @@ applyFixableWarnings ws =
 export applyCheckPolicy : CliOpts -> List Diagnostic ->{fs} (Check (List Diagnostic))
 applyCheckPolicy o ds =
   case parseCheckRules "vuna.toml" o.optCheckRules of
-    ErrC e => pure (ErrC e)
+    ErrC e => (ErrC e)
     OkC rules =>
       let
         suppsR = loadSuppressions (warningFiles ds) []
@@ -1578,7 +1578,7 @@ applyCheckPolicy o ds =
 
 -- | 读取涉及 warning 的文件并解析抑制指令；读不到源码时按空抑制表处理。
 loadSuppressions : List String -> List (String, CheckSuppression) ->{fs} (Check (List (String, CheckSuppression)))
-loadSuppressions [] acc = pure $ OkC $ reverse acc
+loadSuppressions [] acc = OkC $ reverse acc
 loadSuppressions (path :: rest) acc =
   let
     exists = fileExists path
@@ -1591,7 +1591,7 @@ loadSuppressions (path :: rest) acc =
           ErrC _ => loadSuppressions rest acc
           OkC parsed =>
             case parseCheckSuppression parsed.parsedComments of
-              ErrC e => pure (ErrC e)
+              ErrC e => (ErrC e)
               OkC supp => loadSuppressions rest ((path, supp) :: acc)
 
 -- | warning 诊断涉及的唯一文件表。
@@ -1696,7 +1696,7 @@ collectCheckTestSources pkg =
   in let
     hasTest = checkDirExists testDir
   in if not hasTest then
-      pure []
+      []
     else
       let
         found = collectTestDir testDir testWalkFuel
@@ -1719,7 +1719,7 @@ collectTestDir dir fuel =
     let
       hasCase = fileExists "${dir}/case.toml"
     in if hasCase then
-        pure []
+        []
       else
         let
           names = readDir dir
@@ -1727,7 +1727,7 @@ collectTestDir dir fuel =
 
 -- | 内部：逐条目收集模块 case；小写目录不进入（模块名路径不成立）。
 collectTestNames : String -> Int -> List String ->{fs} (List String)
-collectTestNames _ _ [] = pure []
+collectTestNames _ _ [] = []
 collectTestNames dir fuel (name :: rest) =
   if fuel <= 0 then
     testWalkExhausted "check --tests"
@@ -1766,7 +1766,7 @@ startsUpper name =
   in c /= "" && c >= "A" && c <= "Z"
 
 checkTestSources : PackageContext -> List String -> Int -> CliOpts ->{fs, console, env, EffProcess.process} (Int, CliOpts)
-checkTestSources _ [] code o = pure (code, o)
+checkTestSources _ [] code o = (code, o)
 checkTestSources ctx (path :: rest) code o =
   let
     one = checkModuleFileEntry ctx path o
@@ -1779,7 +1779,7 @@ checkTestSources ctx (path :: rest) code o =
 -- 跨文件复用），缓存（`AuxCache`）也跨文件传递；接口不全 / 路径不适用时逐文件回退
 -- `checkModuleFileEntry` 的全量路径，诊断口径与全量一致。
 checkTestSourcesIncremental : PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> Maybe AuxCache -> List String -> Int -> CliOpts ->{fs, console, env, EffProcess.process} (Int, CliOpts)
-checkTestSourcesIncremental _ _ _ _ [] code o = pure (code, o)
+checkTestSourcesIncremental _ _ _ _ [] code o = (code, o)
 checkTestSourcesIncremental ctx mods table cache (path :: rest) code o =
   let
     text = readFile path
@@ -1827,7 +1827,7 @@ checkPackageTests pkg o =
                 mods = ifaceModsEff ctx
                 mine =
                   case o.optTestsFiles of
-                    Just files => pure files
+                    Just files => files
                     Nothing =>
                       let
                         sources = collectCheckTestSources pkg
@@ -1839,7 +1839,7 @@ checkPackageTests pkg o =
               let
                 sources = collectCheckTestSources pkg
               in if natToInt (length sources) == 0 then
-                  pure (0, o)
+                  (0, o)
                 else
                   let
                     mods = ifaceModsEff ctx
@@ -1979,7 +1979,7 @@ readShardAll h = readShardAllGo 65536 h
 readShardAllGo : Int -> Int ->{EffProcess.process} String
 readShardAllGo fuel h =
   if fuel <= 0 then
-    pure ""
+    ""
   else
     let
       chunk = childRead h (natFromInt 65536) (0 - 1)
@@ -1988,7 +1988,7 @@ readShardAllGo fuel h =
           let
             rest = readShardAllGo (fuel - 1) h
           in (s ++ rest)
-        _ => pure ""
+        _ => ""
 
 -- | 内部：退出码最大值（0 = 全成功）。
 maxCode : Int -> List Int -> Int
@@ -2000,14 +2000,14 @@ maxCode acc (c :: rest) = maxCode (if c > acc then c else acc) rest
 packageHasLibSurface : Package ->{fs} Bool
 packageHasLibSurface pkg =
   case packageExports pkg of
-    Just _ => pure True
+    Just _ => True
     Nothing => checkDirExists "${packageDir pkg}/lib"
 
 effectiveCheckScopes : Package -> CliOpts ->{fs} CheckScopes
 effectiveCheckScopes pkg o =
   case o.optCheckScopes of
-    Just s => pure s
-    Nothing => pure checkScopesLibApp
+    Just s => s
+    Nothing => checkScopesLibApp
 
 checkPackageCode : Package -> Bool -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
 checkPackageCode pkg wantWarnings o =
@@ -2040,10 +2040,10 @@ checkPackageCodeInMemo memo pkg wantWarnings o =
                       in (2, o)
                     OkC ws1 => finishPackageWarnings pkg (filter (ownedByPackage pkg) (dedupeWarnings ws1)) o
       else
-        pure (0, o)
+        (0, o)
     r =
       if not scopes.csTests then
-        pure baseR
+        baseR
       else
         let
           testR = checkPackageTests pkg (secondOf baseR)
@@ -2272,7 +2272,8 @@ buildRun : Bool -> Bool -> String -> Maybe String -> Maybe String -> Maybe Strin
 buildRun emitOnly printResult dir outM pkgM entryM o =
   let
     exists = fileExists dir
-    isFile = if exists then fmap not (isDirectory dir) else False
+    isDir = isDirectory dir
+    isFile = if exists then not isDir else False
   in if isFile then
       buildFileRun emitOnly printResult dir outM o
     else
@@ -2285,7 +2286,7 @@ buildRun emitOnly printResult dir outM pkgM entryM o =
             let
               libOnly =
                 case entryM of
-                  Just _ => pure False
+                  Just _ => False
                   Nothing => isSingleLibraryPackage (workspaceAllPackages workspace)
             in if libOnly then
                 withOpts o (\_ => printErr (libraryOnlyMessage (workspaceAllPackages workspace)))
@@ -2357,7 +2358,7 @@ defaultOutputDir Nothing = ".output"
 
 -- | `--app-name` 必须至少匹配一个待构建包的 app（workspace 里没有该 app 的成员跳过）。
 validateAppName : Maybe String -> List Package ->{fs} (Check Int)
-validateAppName Nothing _ = pure (OkC 0)
+validateAppName Nothing _ = (OkC 0)
 validateAppName (Just name) pkgs =
   let
     found = anyAppNamed name pkgs
@@ -2365,13 +2366,13 @@ validateAppName (Just name) pkgs =
 
 -- | 待处理包里是否有名字（app 名或产物名）匹配的 app。
 anyAppNamed : String -> List Package ->{fs} Bool
-anyAppNamed _ [] = pure False
+anyAppNamed _ [] = False
 anyAppNamed name (pkg :: rest) =
   let
     entriesR = packageAppEntries pkg
   in case entriesR of
       ErrC _ => anyAppNamed name rest
-      OkC entries => if length (filterAppEntries (Just name) entries) > 0 then pure True else anyAppNamed name rest
+      OkC entries => if length (filterAppEntries (Just name) entries) > 0 then True else anyAppNamed name rest
 
 -- | 内部：`--out DIR` 的目录布局——workspace（含虚拟根）按 `DIR/<包名>` 分目录。
 workspaceMultiOut : Workspace -> Bool
@@ -2391,7 +2392,7 @@ isSingleLibraryPackage [pkg] =
           ErrC _ => False
           OkC entries => length entries == 0
       )
-isSingleLibraryPackage _ = pure False
+isSingleLibraryPackage _ = False
 
 libraryOnlyMessage : List Package -> String
 libraryOnlyMessage (pkg :: _) =
@@ -2412,7 +2413,7 @@ findPackageByName name (pkg :: rest) =
 
 -- | CLI 辅助：buildTargets（参数/退出码约定见 tooling.md）。
 buildTargets : Bool -> Bool -> Maybe String -> Maybe String -> List Package -> Int -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
-buildTargets noCompile multiOut outM entryM [] code o = pure (code, o)
+buildTargets noCompile multiOut outM entryM [] code o = (code, o)
 buildTargets noCompile multiOut outM entryM (pkg :: rest) code o =
   let
     r = buildOne noCompile multiOut outM entryM pkg o
@@ -2442,7 +2443,7 @@ buildBackendOne ctx entry name outDir noCompile outM pkg o =
   in let
     fresh =
       if noCompile then
-        pure False
+        False
       else
         metaUpToDate outDir ctx entry artifactPath o.optOptLevel o.optDebug
   in if fresh then
@@ -2525,13 +2526,13 @@ buildOneGo noCompile multiOut outM entryM pkg o =
                       _ = print "skipped (library): ${packageName pkg}\n"
                     in (0, o)
             else if length selected == 0 then
-              pure (0, o)
+              (0, o)
             else
               buildApps noCompile multiOut outM pkg entries selected o
 
 -- | 逐个构建选中的 app，任一失败则整体失败。
 buildApps : Bool -> Bool -> Maybe String -> Package -> List AppEntry -> List AppEntry -> CliOpts ->{fs, console, clock, env, EffProcess.process} (Int, CliOpts)
-buildApps _ _ _ _ _ [] o = pure (0, o)
+buildApps _ _ _ _ _ [] o = (0, o)
 buildApps noCompile multiOut outM pkg all (app :: rest) o =
   let
     r = buildApp noCompile multiOut outM pkg app all o
@@ -2566,7 +2567,7 @@ appContextEff release pkg =
 -- | `--out` 指向的外部目录由调用方管理，只在默认 `.output` 上做失效清理。
 cleanOutDir : Maybe String -> String ->{fs} Int
 cleanOutDir Nothing dir = removeTree dir
-cleanOutDir (Just _) _ = pure 0
+cleanOutDir (Just _) _ = 0
 
 -- ---------------------------------------------------------------
 -- warning 归属：只显示当前检查单元自己的文件（依赖包的 warning 不重复刷屏）。
@@ -2605,7 +2606,7 @@ finishWarningsDir warns o dir code =
         _ = removeTree dir
       in (1, secondOf r)
     else
-      pure (code, secondOf r)
+      (code, secondOf r)
 
 -- 剥离 `--lang zh`（human 说明语言；默认 en）。
 -- | 剥离 --lang 参数。
@@ -2695,4 +2696,4 @@ printRecovered pkg e ds o =
   in if length shown == 0 then
       printDiagWithPrefix (secondOf r) "[${packageName pkg}] " e
     else
-      pure (1, secondOf r)
+      (1, secondOf r)

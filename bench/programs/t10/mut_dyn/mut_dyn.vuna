@@ -5,7 +5,7 @@ import Base.Container.MutDynArray as MutDynArray
 pushAll : MutDynArray Int -> Int -> Int ->{mut} Unit
 pushAll xs k n =
   if k <= 0 then
-    pure MkUnit
+    MkUnit
   else
     let
       _ = MutDynArray.push xs (n - k)
@@ -14,7 +14,7 @@ pushAll xs k n =
 bump : MutDynArray Int -> Int -> Int -> Int ->{mut} Int
 bump xs k n acc =
   if k <= 0 then
-    pure acc
+    acc
   else
     let
       i = n - k

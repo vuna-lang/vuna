@@ -46,7 +46,7 @@ devPath =
   let
     declared = TEnv.hostGetEnv (TEnv.testEnvVarName TEnv.TEVDev)
   in case declared of
-      Just p => if p == "" then devPathFallback else pure p
+      Just p => if p == "" then devPathFallback else p
       Nothing => devPathFallback
 
 -- | 内部：`vuna` 同目录的 `vuna-dev`。
@@ -141,7 +141,7 @@ checkObs obs expects = recordAll $ TObserve.stageExpectations $ TObserve.stageOf
 
 -- | `PATH` 上缺少任一命令时整条 case `skip`（对应 sidecar `[case] requires`）。
 export requireCommands : List String ->{TestEnv} Unit
-requireCommands [] = pure MkUnit
+requireCommands [] = MkUnit
 requireCommands (name :: rest) =
   let
     ok = commandExists name
@@ -149,7 +149,7 @@ requireCommands (name :: rest) =
 
 -- | 环境变量缺失或为空时整条 case `skip`（对应 sidecar `requires-env`）。
 export requireEnv : List String ->{TestEnv} Unit
-requireEnv [] = pure MkUnit
+requireEnv [] = MkUnit
 requireEnv (name :: rest) =
   let
     value = TEnv.hostGetEnv name
@@ -171,7 +171,7 @@ commandExists name =
 
 -- | 内部：逐条记录断言。
 recordAll : List TExpect.Expectation ->{TestEnv} Unit
-recordAll [] = pure MkUnit
+recordAll [] = MkUnit
 recordAll (e :: rest) =
   let
     _ = TEnv.check e

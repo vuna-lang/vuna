@@ -133,7 +133,7 @@ listLength (x :: rest) = 1 + listLength rest
 
 -- | 内部：用效果谓词过滤列表，保持顺序。
 filterEff : {r : Row} -> (a ->{ | r} Bool) -> List a ->{ | r} (List a)
-filterEff pred [] = pure []
+filterEff pred [] = []
 filterEff pred (x :: rest) =
   let
     keep = pred x
@@ -149,7 +149,7 @@ filterEff pred (x :: rest) =
 freshTempRoot : Int -> String ->{fs, EffProcess.process} String
 freshTempRoot fuel candidate =
   if fuel <= 0 then
-    pure candidate
+    candidate
   else
     let
       exists = pathExistsFile candidate
@@ -203,7 +203,7 @@ selfPid =
         text = readFile "/proc/self/stat"
       in (parseLeadingInt text)
     else
-      pure Nothing
+      Nothing
 
 -- | 内部：在本次 run 的临时根写标记；`/proc` 不可用时跳过（清扫也不会碰这个根）。
 writeRunMarker : String ->{fs} Int
@@ -211,7 +211,7 @@ writeRunMarker root =
   let
     pid = selfPid
   in case pid of
-      Nothing => pure 0
+      Nothing => 0
       Just p =>
         let
           _ = writeFile "${root}/${runMarkerFile}" "${strOfInt p}\n"
@@ -230,7 +230,7 @@ sweepStaleRuns base =
   in sweepRunRoots base (filter isRunRootName names) 0
 
 sweepRunRoots : String -> List String -> Int ->{fs, EffProcess.process} Int
-sweepRunRoots base [] n = pure n
+sweepRunRoots base [] n = n
 sweepRunRoots base (name :: rest) n =
   let
     alive = runMarkerAlive "${base}/${name}"
@@ -247,12 +247,12 @@ runMarkerAlive root =
   let
     exists = pathExistsFile "${root}/${runMarkerFile}"
   in if not exists then
-      pure True
+      True
     else
       let
         text = readFile "${root}/${runMarkerFile}"
       in case parseLeadingInt text of
-          Nothing => pure False
+          Nothing => False
           Just pid =>
             let
               code = childRunIn "/" ["sh", "-c", markerAliveScript pid]
@@ -461,7 +461,10 @@ caseNameOf c = c.caseName
 -- （丢弃/比较都按 Int），因此在调用点用 `natToInt` 归一。
 -- | 内部：打印一行（补换行），返回写入字节数。
 printLine : String ->{console} Int
-printLine s = fmap natToInt (print "${s}\n")
+printLine s =
+  let
+    n = print "${s}\n"
+  in natToInt n
 
 -- | 内部：读文件内容；不存在时给空串（参与哈希）。
 hashFileText : String ->{fs} String
@@ -472,7 +475,7 @@ hashFileText path =
 
 -- | 内部：把一组文件的内容依次卷进一个整数哈希。
 hashFiles : Int -> List String ->{fs} Int
-hashFiles acc [] = pure acc
+hashFiles acc [] = acc
 hashFiles acc (path :: rest) =
   let
     text = hashFileText path
@@ -501,7 +504,7 @@ lastFailedIds env =
   in let
     exists = pathExistsFile path
   in if not exists then
-      pure []
+      []
     else
       let
         text = readFile path
@@ -516,14 +519,15 @@ filterLastFailed env cases =
 
 -- | 内部：把本次失败的 case 名 写回状态文件，返回写入字节数（无失败时给 0）。
 recordLastFailed : Env -> List TReport.CaseResult ->{fs, EffProcess.process} Int
-recordLastFailed env [] = pure 0
+recordLastFailed env [] = 0
 recordLastFailed env results =
   let
     failed = filter isFailed results
     text = join "\n" (map TReport.resultNameOf failed)
   in let
     _ = ensureDirPath (lastFailedDir env)
-  in fmap natToInt (writeFile (lastFailedPath env) text)
+    n = writeFile (lastFailedPath env) text
+  in natToInt n
 
 -- | 内部：case 名 是否在给定列表里。
 caseNameIn : List String -> Case -> Bool
@@ -597,7 +601,7 @@ readCostFile path =
   let
     exists = pathExistsFile path
   in if not exists then
-      pure []
+      []
     else
       let
         text = readFile path
@@ -639,7 +643,7 @@ recordCosts env results =
   let
     rows = filter isCostRow results
   in if listLength rows == 0 then
-    pure 0
+    0
   else
     let
       old = readCostFile (costsPath env)
@@ -648,7 +652,8 @@ recordCosts env results =
         text = join "\n" (map costPairText merged)
       in let
         _ = ensureDirPath "${env.envRoot}/.local/test-suite"
-      in fmap natToInt (writeFile (costsPath env) text)
+        n = writeFile (costsPath env) text
+      in natToInt n
 
 -- | 内部：一条结果 → 耗时表的一行（`(id, ms)`）。
 costPairOf : TReport.CaseResult -> (String, Int)
@@ -674,11 +679,11 @@ positiveOrOne (Just n) = if n > 0 then n else 1
 resolveJobs : Env -> SuiteOpts -> Suite ->{fs, Prelude.env, EffProcess.process} Int
 resolveJobs env opts suite =
   if opts.suiteJobs > 0 then
-    pure opts.suiteJobs
+    opts.suiteJobs
   else if opts.suiteJobs < 0 then
     detectJobs env
   else if suite.suiteDefaultJobs > 0 then
-    pure suite.suiteDefaultJobs
+    suite.suiteDefaultJobs
   else
     detectJobs env
 
@@ -686,7 +691,7 @@ resolveJobs env opts suite =
 -- （`--strict-skips` 时 `skip` 也算失败）。
 -- | 允许失败清单已移除（保留空表口径）。
 allowFailIds : Env ->{fs, Prelude.env} (List String)
-allowFailIds _env = pure []
+allowFailIds _env = []
 
 finishResults : Env -> SuiteOpts -> Suite -> List String -> List TReport.CaseResult ->{fs, console, Prelude.env, EffProcess.process} Int
 finishResults env opts suite _allowIds rawResults =
@@ -699,12 +704,12 @@ finishResults env opts suite _allowIds rawResults =
       if strictBad > 0 && not opts.suiteJSON then
         printLine "strict-skips: ${strOfInt skipped} skipped case(s)"
       else
-        pure 0
+        0
     -- 分片是部分样本：写回耗时表会改变下一次分片的均衡结果（同一 suite 连跑多片时
     -- union 会漂移），只在非分片运行里记录。
     _ =
       case opts.suiteShard of
-        Just _ => pure 0
+        Just _ => 0
         Nothing => recordCosts env rawResults
     _ = recordLastFailed env rawResults
     _ = if opts.suiteTimings && not opts.suiteJSON then printTimings rawResults else 0
@@ -746,10 +751,10 @@ sortByMs (r :: rest) = insertByMs r (sortByMs rest)
 
 -- | 内部：打印前 `n` 条耗时。
 printTimingsGo : Int -> List TReport.CaseResult ->{console} Int
-printTimingsGo n [] = pure 0
+printTimingsGo n [] = 0
 printTimingsGo n (r :: rest) =
   if n <= 0 then
-    pure 0
+    0
   else
     let
       _ = printLine "timing ${strOfInt (TReport.resultMsOf r)}ms ${TReport.resultNameOf r}"
@@ -765,7 +770,7 @@ printJitter results = printJitterGo (filter isRepeated results)
 
 -- | 内部：逐行打印抖动。
 printJitterGo : List TReport.CaseResult ->{console} Int
-printJitterGo [] = pure 0
+printJitterGo [] = 0
 printJitterGo (r :: rest) =
   let
     jf = TReport.jitterFields r.resultBundle r.resultMs
@@ -830,10 +835,10 @@ changedFilter env rev scope cases =
   let
     result = computeChanged env.envRoot rev
   in case result of
-      ErrC _ => pure cases
+      ErrC _ => cases
       OkC cr =>
         if anyGlobalChange cr.crFiles then
-          pure cases
+          cases
         else
           let
             table = TTrace.loadTrace env.envRoot
@@ -848,7 +853,7 @@ changedFilter env rev scope cases =
 freshModules : List (String, TTrace.TraceEntry) -> Case ->{fs} (String, Maybe (List String))
 freshModules table c =
   case TTrace.lookupTrace (caseNameOf c) table of
-    Nothing => pure (caseNameOf c, Nothing)
+    Nothing => (caseNameOf c, Nothing)
     Just entry =>
       let
         digest = TTrace.digestPaths (caseInputs c)
@@ -899,13 +904,13 @@ recordTraces env cases results =
 recordTrace : Env -> List (String, TTrace.TraceEntry) -> List Case -> TReport.CaseResult ->{fs, Prelude.env, EffProcess.process} Unit
 recordTrace env table cases r =
   if isSkipped r then
-    pure MkUnit
+    MkUnit
   else
     case findCase (TReport.resultNameOf r) cases of
-      Nothing => pure MkUnit
+      Nothing => MkUnit
       Just c =>
         case caseSourceOf c of
-          Nothing => pure MkUnit
+          Nothing => MkUnit
           Just src =>
             let
               digest = TTrace.digestPaths c.caseInputs
@@ -915,7 +920,7 @@ recordTrace env table cases r =
                   Just entry => entry.teDigest == digest
                   Nothing => False
             in if fresh then
-                pure MkUnit
+                MkUnit
               else
                 let
                   mods = TInProc.modulesForFile src
@@ -936,7 +941,7 @@ progressSink driver total done r =
   let
     line = TDriver.renderProgressLine driver done total r
   in if line == "" then
-    pure MkUnit
+    MkUnit
   else
     let
       _ = printLine line
@@ -1028,7 +1033,7 @@ driverStore env =
   let
     explicit = readEnvVar EVPkgState
   in if explicit /= "" then
-      pure explicit
+      explicit
     else
       let
         home = getEnv "HOME"
@@ -1058,7 +1063,7 @@ repeatBody env c =
 runRepeated : Env -> Case -> Int -> Int -> List Int ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} (List Int)
 runRepeated env c fuel i acc =
   if fuel <= 0 then
-    pure (reverse acc)
+    (reverse acc)
   else
     let
       start = TEnv.hostClockNow
@@ -1085,7 +1090,7 @@ explainOne c =
 
 -- | 内部：按顺序输出全部 case（`mapEff` 的 effect 顺序会反转，打印必须显式递归）。
 explainCases : List Case ->{console} Unit
-explainCases [] = pure MkUnit
+explainCases [] = MkUnit
 explainCases (c :: rest) =
   let
     _ = explainOne c
@@ -1093,7 +1098,7 @@ explainCases (c :: rest) =
 
 -- | 内部：按顺序输出计划行。
 explainLines : List String ->{console} Unit
-explainLines [] = pure MkUnit
+explainLines [] = MkUnit
 explainLines (line :: rest) =
   let
     _ = printLine "  ${line}"
@@ -1185,14 +1190,14 @@ sidecarTextPairs testRoot =
   in let
     exists = pathExistsDir casesDir
   in if not exists then
-      pure []
+      []
     else
       let
         names = readDir casesDir
       in collectSidecarTexts casesDir names
 
 collectSidecarTexts : String -> List String ->{fs} (List (String, String))
-collectSidecarTexts _ [] = pure []
+collectSidecarTexts _ [] = []
 collectSidecarTexts casesDir (name :: rest) =
   let
     file = "${casesDir}/${name}/case.toml"
@@ -1203,7 +1208,7 @@ collectSidecarTexts casesDir (name :: rest) =
           text = readFile file
         in [(file, text)]
       else
-        pure []
+        []
     more = collectSidecarTexts casesDir rest
   in (append here more)
 
@@ -1242,7 +1247,7 @@ auditClaimed cases texts testRoot path =
 
 -- | 内部：逐行打印 `orphan <rel>`。
 printOrphans : List String ->{console} Int
-printOrphans [] = pure 0
+printOrphans [] = 0
 printOrphans (rel :: rest) =
   let
     _ = printLine "orphan ${rel}"
@@ -1262,8 +1267,7 @@ auditOrphans suite =
     allFixtures = concatMapEff (collectFamilyFixtures suite.suiteTestRoot) suite.suiteFamilies
     cases = discoverCases suite
     texts = sidecarTextPairs suite.suiteTestRoot
-  in pure
-      (filter (\path => not (auditClaimed cases texts suite.suiteTestRoot path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
+  in (filter (\path => not (auditClaimed cases texts suite.suiteTestRoot path)) (filter (\path => not (auditPathIgnored path)) allFixtures))
 
 -- | 内部：一个 family 声明目录下的全部 `.vuna`。
 collectFamilyFixtures : String -> Family ->{fs} (List String)
@@ -1311,13 +1315,13 @@ familyFixtures root family =
   in let
     exists = pathExistsDir dir
   in if not exists then
-      pure []
+      []
     else
       let
         names = readDir dir
       in case family.familyEntry of
           Just entry => concatMapEff (fixtureEntryOf dir family.familyDir entry) names
-          Nothing => pure $ concatMap (fixtureTopOf family.familyDir) $ filter isFixtureFile names
+          Nothing => concatMap (fixtureTopOf family.familyDir) $ filter isFixtureFile names
 
 -- | 内部：该夹具在精确审计下是孤儿（只有目录认领算数）。
 familyOrphan : List Case -> String -> Bool
@@ -1365,10 +1369,11 @@ auditSuite _opts suite =
 
 -- | 内部：一组文件里最大的 mtime（缺失按 0）。
 maxMtime : Int -> List String ->{fs} Int
-maxMtime acc [] = pure acc
+maxMtime acc [] = acc
 maxMtime acc (path :: rest) =
   let
-    m = fmap (fromMaybe 0) (fileMtime path)
+    raw = fileMtime path
+    m = fromMaybe 0 raw
   in maxMtime (if m > acc then m else acc) rest
 
 -- | 内部：`--watch` 的快照：suite 根、cases、整棵 `packages/`（任一区域的包改动都重跑）
@@ -1392,7 +1397,7 @@ concatAll (xs :: rest) = append xs (concatAll rest)
 watchLoop : Int -> MutRef Session -> SuiteOpts -> Suite -> Int -> Int ->{fs, console, clock, Prelude.env, EffProcess.process, MutOp} Int
 watchLoop fuel sess opts suite last rc =
   if fuel <= 0 then
-    pure rc
+    rc
   else
     let
       _ = sleepMicros 500000
@@ -1439,7 +1444,7 @@ runSuiteOnce sess opts suite =
       if swept > 0 && not opts.suiteJSON && not opts.suiteInventory then
         printLine "swept ${strOfInt swept} stale run root(s)"
       else
-        pure 0
+        0
     tmp = makeTempRoot "suite"
     _ = writeRunMarker tmp
     helper = writeHelper tmp
@@ -1476,7 +1481,7 @@ runSuiteOnce sess opts suite =
       cases1 =
         case opts.suiteChanged of
           Just rev => changedFilter env rev opts.suiteChangedScope cases0
-          Nothing => pure cases0
+          Nothing => cases0
       cases = if opts.suiteLastFailed then filterLastFailed env cases1 else cases1
       result = if opts.suiteExplain then explainSuite env cases else if opts.suiteInventory then printInventory env discovered else if opts.suiteListOnly then listSuiteNext env opts suite cases else runNext env opts suite cases
       _ = childRunIn "/" ["rm", "-rf", tmp]

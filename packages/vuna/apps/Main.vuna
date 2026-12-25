@@ -16,9 +16,10 @@ main = mainBody
 -- | 内部：入口主体。
 mainBody : () ->{fs, console, clock, env, EffProcess.process, EffTty.tty} Int
 mainBody = \_ =>
-  selfArgs >>= \args =>
-    runCli args >>= \code =>
-      selfExit code
+  let
+    args = selfArgs
+    code = runCli args
+  in selfExit code
 
 -- | 统一入口分发：`test` 归测试引擎，其余归编译器 CLI。
 runCli : List String ->{fs, console, clock, env, EffProcess.process, EffTty.tty} Int

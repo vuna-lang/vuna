@@ -166,7 +166,7 @@ storeReadHeaderEff path =
         prefix = readFileRange path 0 512
       in (storeHeaderOfRaw prefix)
     else
-      pure Nothing
+      Nothing
 
 -- | 解码 + **完整校验**（含内容地址）。任一不符 ⇒ `Nothing`（调用方回退重算）。
 export storeDecode : String -> String -> String -> Maybe String
@@ -207,14 +207,14 @@ storeWriteIfChangedEff tag codec path payload =
 storeEnsureDirFuel : Int -> String ->{fs, EffProcess.process} Int
 storeEnsureDirFuel fuel path =
   if fuel <= 0 then
-    pure 0
+    0
   else if path == "" || path == "." || path == "/" then
-    pure 0
+    0
   else
     let
       exists = fileExists path
     in if exists then
-        pure 0
+        0
       else
         let
           _ = storeEnsureDirFuel (fuel - 1) (storeParentOf path)

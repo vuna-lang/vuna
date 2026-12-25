@@ -141,12 +141,12 @@ testOptsOf parsed jobs timeout shard names =
 readNamesFile : Parsed ->{fs} (Check (Maybe (List String)))
 readNamesFile parsed =
   case flagValue parsed "names-file" of
-    Nothing => pure (OkC Nothing)
+    Nothing => (OkC Nothing)
     Just path =>
       let
         exists = fileExists path
       in if not exists then
-          pure (err "找不到 --names-file：${path}")
+          (err "找不到 --names-file：${path}")
         else
           let
             text = readFile path
@@ -209,7 +209,7 @@ allTests parsed jobs timeout exec =
 processWorkers : Parsed -> Int ->{EffProcess.process, env, fs} (Maybe Int)
 processWorkers parsed jobs =
   if not (workersApply parsed jobs) then
-      pure Nothing
+      Nothing
   else
       let
         args = EffProcess.selfArgs
@@ -285,7 +285,7 @@ runCombined parsed jobs timeout exec noFamily skipCasesPhase pkgs root =
   let
     workerRc = processWorkers parsed jobs
   in case workerRc of
-      Just rc => pure rc
+      Just rc => rc
       Nothing => runCombinedHere parsed jobs timeout exec noFamily skipCasesPhase pkgs root
 
 -- | 内部：单进程执行（选择 / 分片 / 报告都在本进程内）。
@@ -308,7 +308,7 @@ runCombinedHere parsed jobs timeout exec noFamily skipCasesPhase pkgs root =
                     let
                       suiteRc =
                         if noFamily then
-                          pure 0
+                          0
                         else
                           let
                             suitesR = collectSuites pkgs
@@ -316,7 +316,7 @@ runCombinedHere parsed jobs timeout exec noFamily skipCasesPhase pkgs root =
                               ErrC e => toolError (diagText e)
                               OkC suites => runSuites parsed jobs timeout exec shard repeat seed names suites 0
                     in if skipCasesPhase then
-                        pure suiteRc
+                        suiteRc
                       else
                         let
                           pkgRcR = runPkgTests parsed jobs timeout shard names root pkgs False
@@ -326,7 +326,7 @@ runCombinedHere parsed jobs timeout exec noFamily skipCasesPhase pkgs root =
 runPkgTests : Parsed -> Int -> Int -> Maybe (Int, Int) -> Maybe (List String) -> String -> List Package -> Bool ->{fs, console, clock, env, EffProcess.process} (Check Int)
 runPkgTests parsed jobs timeout shard names root pkgs skipped =
   if skipped then
-    pure (OkC 0)
+    (OkC 0)
   else
     let
       pkgTimeout = testTimeoutSecs timeout
@@ -338,16 +338,16 @@ combineRc suiteRc (ErrC e) =
   let
     _ = print "error: ${diagText e}\n"
   in (if suiteRc /= 0 then suiteRc else 1)
-combineRc suiteRc (OkC pkgRc) = pure (if suiteRc /= 0 then suiteRc else pkgRc)
+combineRc suiteRc (OkC pkgRc) = (if suiteRc /= 0 then suiteRc else pkgRc)
 
 -- | 内部：发现所有带 `[test.family.*]` 的包 suite。
 collectSuites : List Package ->{fs, env} (Check (List Suite))
-collectSuites [] = pure (OkC [])
+collectSuites [] = (OkC [])
 collectSuites (pkg :: rest) =
   let
     loaded = parsePackageTestFile "${packageDir pkg}/vuna.toml"
   in case loaded of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC suite =>
         let
           more = collectSuites rest
@@ -359,7 +359,7 @@ collectSuites (pkg :: rest) =
 
 -- | 内部：依次跑包 suite；桶下标按序号轮转。
 runSuites : Parsed -> Int -> Int -> String -> Maybe (Int, Int) -> Int -> Int -> Maybe (List String) -> List Suite -> Int ->{fs, console, clock, env, EffProcess.process} Int
-runSuites _ _ _ _ _ _ _ _ [] _ = pure 0
+runSuites _ _ _ _ _ _ _ _ [] _ = 0
 runSuites parsed jobs timeout exec shard repeat seed names (suite :: rest) k =
   let
     rc =
@@ -533,7 +533,7 @@ takeFirst n xs =
 
 -- | 内部：逐个 suite discovery。
 discoverAll : List Suite ->{fs, env} (Check (List Case))
-discoverAll [] = pure (OkC [])
+discoverAll [] = (OkC [])
 discoverAll (suite :: rest) =
   let
     here = discoverCases suite

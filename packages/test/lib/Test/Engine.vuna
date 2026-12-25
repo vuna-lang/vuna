@@ -108,9 +108,8 @@ export runCaseWith : Env -> Case ->{console, fs, Prelude.env, clock, EffProcess.
 runCaseWith env c =
   case c.caseState of
     Broken msg =>
-      pure
-        (CaseResult c.caseName Failed (addExpectation (expectTrue "discovery" False msg) emptyBundle) 0)
-    Skipped why => pure (CaseResult c.caseName Skipped (addEvent "skip" why emptyBundle) 0)
+      (CaseResult c.caseName Failed (addExpectation (expectTrue "discovery" False msg) emptyBundle) 0)
+    Skipped why => (CaseResult c.caseName Skipped (addEvent "skip" why emptyBundle) 0)
     Ready => runReadyWith env c
 
 -- | 内部：跑一个可执行 case 的体，按断言与耗时预算产出结果；时钟走标准 clock 效应。
@@ -121,8 +120,8 @@ runReadyWith env c =
     bundle = runBodyWith env c.caseBody
     end = now
   in case bundle.bundleSkip of
-      Just why => pure (CaseResult c.caseName Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
-      Nothing => pure $ applyTimeout (timeoutOf c) $ CaseResult c.caseName (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)
+      Just why => (CaseResult c.caseName Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
+      Nothing => applyTimeout (timeoutOf c) $ CaseResult c.caseName (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)
 
 -- | 跑完后的超时判定：预算 `<= 0` 或未超时原样返回；超时把结果记成失败并附原因。
 export applyTimeout : Int -> CaseResult -> CaseResult
@@ -150,7 +149,7 @@ hasFailureNamed name (e :: rest) =
 
 -- | 执行选中的 case，结果按输入顺序返回；`optsFailFast` 后剩余 case 记 skip。
 export runProjectWith : EngineOpts -> Env -> CaseSet ->{console, fs, Prelude.env, clock, EffProcess.process} (List CaseResult)
-runProjectWith opts env p = runProjectWithOn (\_, _ => pure MkUnit) opts env p
+runProjectWith opts env p = runProjectWithOn (\_, _ => MkUnit) opts env p
 
 -- | 同 `runProjectWith`，每条结果产生后回调（`done` 从 1 开始，含 fail-fast 的 skip）。
 export runProjectWithOn : {r : Row} -> (Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> CaseSet ->{console, fs, Prelude.env, clock, EffProcess.process | r} (List CaseResult)
@@ -159,7 +158,7 @@ runProjectWithOn sink opts env p =
 
 -- | 顺序执行选中的 case（并行由 CLI 子进程 worker 承担）。
 export runProjectMixed : EngineOpts -> Env -> CaseSet ->{console, fs, Prelude.env, clock, EffProcess.process} (List CaseResult)
-runProjectMixed opts env p = runProjectMixedOn (\_, _ => pure MkUnit) opts env p
+runProjectMixed opts env p = runProjectMixedOn (\_, _ => MkUnit) opts env p
 
 -- | 同 `runProjectMixed`，每条结果产生后实时回调。
 export runProjectMixedOn : {r : Row} -> (Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> CaseSet ->{console, fs, Prelude.env, clock, EffProcess.process | r} (List CaseResult)
@@ -168,7 +167,7 @@ runProjectMixedOn sink opts env p =
 
 -- | 标准效果行的顺序执行；并行由 CLI 子进程 worker 承担。
 export runProjectParIO : EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{console, fs, clock, Prelude.env, EffProcess.process} (List CaseResult)
-runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => pure MkUnit) opts cost env p
+runProjectParIO opts cost env p = runProjectParIOWith (\_, _ => MkUnit) opts cost env p
 
 -- | 同 `runProjectParIO`，每条结果完成时写一行（顺序实时回调）。
 export runProjectParIOWith : (Int -> CaseResult ->{console} Unit) -> EngineOpts -> (Case -> Int) -> Env -> CaseSet ->{console, fs, clock, Prelude.env, EffProcess.process} (List CaseResult)
@@ -183,7 +182,7 @@ liftProgress sink done r = sink done r
 
 -- | 内部：顺序执行递归体；每条结果（含 fail-fast 的 skip）产生后回调。
 runCasesWithOn : {r : Row} -> (Int -> CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} Unit) -> EngineOpts -> Env -> List Case -> Int -> List CaseResult ->{console, fs, Prelude.env, clock, EffProcess.process | r} (List CaseResult)
-runCasesWithOn _ _ _ [] _ acc = pure (reverse acc)
+runCasesWithOn _ _ _ [] _ acc = (reverse acc)
 runCasesWithOn sink opts env (c :: rest) done acc =
   if opts.optsFailFast && anyFailedResult acc then
     let
@@ -318,7 +317,7 @@ runCaptured req =
     _ = writeFile helper captureHelper
     stdinPath =
       case req.procStdin of
-        Nothing => pure "-"
+        Nothing => "-"
         Just input =>
           let
             path = "${req.procOutDir}/stdin"
@@ -346,7 +345,7 @@ readMaybeFile path =
         isDir = isDirectory path
       in if isDir then "" else readFile path
     else
-      pure ""
+      ""
 
 -- | 内部：项目的 case 列表（显式投影）。
 casesOf : CaseSet -> List Case

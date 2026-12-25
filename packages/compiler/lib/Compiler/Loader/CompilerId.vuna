@@ -58,14 +58,17 @@ compilerTagEff =
     exe = execPath
     saved = readBuildIdNear exe
   in case saved of
-      Just id => pure id
+      Just id => id
       Nothing =>
         let
           sizeOpt = fileSize exe
-          mtime = fmap (fromMaybe 0) (fileMtime exe)
+          mtime =
+            let
+              raw = fileMtime exe
+            in fromMaybe 0 raw
         in case sizeOpt of
-            Nothing => pure vunaVersion
-            Just size => pure "stat:${strFromInt (fingerprintOfStat exe (natToInt size) mtime)}"
+            Nothing => vunaVersion
+            Just size => "stat:${strFromInt (fingerprintOfStat exe (natToInt size) mtime)}"
 
 -- | 缓存命名空间 tag：编译器**二进制**身份（安装时由 nix 写入 `cache-tag`）。
 --
@@ -78,7 +81,7 @@ cacheTagEff =
     exe = execPath
     found = readNamedNear exe cacheTagFileName
   in case found of
-      Just t => pure t
+      Just t => t
       Nothing => compilerTagEff
 
 -- | 缓存 tag 文件名。
@@ -105,7 +108,7 @@ readNamedNear exe name =
     in readFirstBuildId (append homeCandidates ["${outDir}/${name}", "${binDir}/${name}"])
 
 readFirstBuildId : List String ->{fs} (Maybe String)
-readFirstBuildId [] = pure Nothing
+readFirstBuildId [] = Nothing
 readFirstBuildId (path :: rest) =
   let
     exists = fileExists path

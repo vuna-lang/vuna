@@ -531,49 +531,6 @@ bindersOfParamsHint env outer hints id (p :: rest) =
     tail = bindersOfParamsHint env (b :: outer) restHints (id + 1) rest
   in (b :: firstOf tail, secondOf tail)
 
--- ---------------------------------------------------------------
--- 已知字典的 class 投影内联（动作的 thunk builder）
--- ---------------------------------------------------------------
--- `Monad.>>=` / `Applicative.pure` 等投影在 lowering 里是 `TApp (TGlobal p) dict …`：
--- 字典 `dict` 是程序级的 `TGlobal`，体是 `\tele => \ctx => TCon MkDict fields`。
--- 把字段直接应用到方法实参，`>>=` 的动作边界就变成 caller 里可见的语法树，
--- 供 动作融合（`Ir.Direct`）消掉每个 bind/pure 的闭包。
-peelLams : Term -> Term
-peelLams (TLam _ _ _ _ body) = peelLams body
-peelLams t = t
-
-stripEraseHead : Term -> Term
-stripEraseHead (TApp (TGlobal g) x _ sp) =
-  if g == primEraseName then stripEraseHead x else TApp (TGlobal g) x Rig1 sp
-stripEraseHead t = t
-
-conHeadOf : Term -> Maybe String
-conHeadOf (TCon c _) = Just c
-conHeadOf (TApp f _ _ _sp) = conHeadOf f
-conHeadOf _ = Nothing
-
-appHeadVarIdx : Term -> Maybe (String, Int)
-appHeadVarIdx (TVar name idx _) = Just (name, idx)
-appHeadVarIdx (TApp f a _ _sp) =
-  case f of
-    TGlobal g => if g == primEraseName then appHeadVarIdx a else Nothing
-    _ => appHeadVarIdx f
-appHeadVarIdx _ = Nothing
-
-
-nthTerm : Int -> List Term -> Maybe Term
-nthTerm k xs =
-  if k < 0 then
-    Nothing
-  else
-    case xs of
-      [] => Nothing
-      x :: rest => if k == 0 then Just x else nthTerm (k - 1) rest
-
-foldAppTerm : Term -> List (Term, Rig) -> Term
-foldAppTerm f [] = f
-foldAppTerm f (p :: rest) = foldAppTerm (TApp f (firstOf p) (secondOf p) spanEmpty) rest
-
 runtimeArg : (Term, Rig) -> Bool
 runtimeArg p = not $ rigIsErased $ secondOf p
 

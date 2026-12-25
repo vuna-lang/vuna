@@ -47,7 +47,7 @@ toolHeaderOfSource ctx label source =
   let
     parsed = parseHeaderWithPath label source
   in case parsed of
-      ErrC _ => pure ("", [])
+      ErrC _ => ("", [])
       OkC hdr =>
         let
           dname =
@@ -131,7 +131,7 @@ ensureIfacesForSource ctx mods table label source =
 
 -- | 内部：逐个探测缺失模块的接口（头不匹配 / 没有接口也记 `Nothing`，避免下个文件重探）。
 fillIfaces : PackageContext -> List ClosureMod -> List (String, Maybe ElabUnit) -> List String ->{fs, env} (List (String, Maybe ElabUnit))
-fillIfaces _ _ table [] = pure table
+fillIfaces _ _ table [] = table
 fillIfaces ctx mods table (name :: rest) =
   case findIfaceMod name mods of
     Nothing => fillIfaces ctx mods ((name, Nothing) :: table) rest
@@ -166,7 +166,7 @@ isCleanIfaceOf pkgName pair =
 -- | 单文件检查的分片权重：该文件 import 闭包的模块数 + 1（闭包越大，精化越贵）。
 -- 分片计划只用它做负载均衡，不参与正确性。
 export closureWeightsForSources : PackageContext -> List ClosureMod -> List String ->{fs, env, EffProcess.process} (List (Int, String))
-closureWeightsForSources _ _ [] = pure []
+closureWeightsForSources _ _ [] = []
 closureWeightsForSources ctx mods (path :: rest) =
   let
     text = readFile path
@@ -200,8 +200,14 @@ export sourceInfoForPath : String ->{fs} SourceInfo
 sourceInfoForPath path =
   let
     raw = readFile path
-    mtime = fmap (fromMaybe 0) (fileMtime path)
-    size = fmap (\o => natToInt (fromMaybe 0 o)) (fileSize path)
+    mtime =
+      let
+        m = fileMtime path
+      in fromMaybe 0 m
+    size =
+      let
+        sz = fileSize path
+      in natToInt (fromMaybe 0 sz)
   in (SourceInfo path (payloadDigest raw) mtime size)
 
 export toolNowSec : () ->{clock} Int
@@ -224,20 +230,26 @@ sourceFresh builtSec si =
     in let
       exists = fileExists path
     in if exists == False then
-        pure False
+        False
       else
         let
-          m = fmap (fromMaybe 0) (fileMtime path)
-          sz = fmap (\o => natToInt (fromMaybe 0 o)) (fileSize path)
+          m =
+            let
+              raw = fileMtime path
+            in fromMaybe 0 raw
+          sz =
+            let
+              raw = fileSize path
+            in natToInt (fromMaybe 0 raw)
         in if m == siMtimeOf si && sz == siSizeOf si && siMtimeOf si + mtimeSafetyWindowSec <= builtSec then
-            pure True
+            True
           else
             let
               content = readFile path
             in (payloadDigest content == siHashOf si)
 
 export toolSessionFresh : Int -> List SourceInfo ->{fs} Bool
-toolSessionFresh builtSec [] = pure True
+toolSessionFresh builtSec [] = True
 toolSessionFresh builtSec (si :: rest) =
   let
     fresh = sourceFresh builtSec si
@@ -273,8 +285,14 @@ depIfacesForToolSourceDetailed ctx label source =
 statOfClosureMod : ClosureMod ->{fs} SourceInfo
 statOfClosureMod m =
   let
-    mtime = fmap (fromMaybe 0) (fileMtime m.cmPath)
-    size = fmap (\o => natToInt (fromMaybe 0 o)) (fileSize m.cmPath)
+    mtime =
+      let
+        raw = fileMtime m.cmPath
+      in fromMaybe 0 raw
+    size =
+      let
+        raw = fileSize m.cmPath
+      in natToInt (fromMaybe 0 raw)
   in (SourceInfo m.cmPath m.cmSrc mtime size)
 
 -- 本包干净模块：按**对象地址**读本包模块接口，再做源内容 / 依赖链校验。
@@ -314,7 +332,7 @@ toolCleanGo builtSec depTbl cands cleanRev =
   in (cleanFixpoint (length ok + 1) depTbl ok cleanRev)
 
 cleanSelfOk : Int -> List ElabUnit -> List ElabUnit ->{fs, env} (List ElabUnit)
-cleanSelfOk builtSec [] acc = pure (reverse acc)
+cleanSelfOk builtSec [] acc = (reverse acc)
 cleanSelfOk builtSec (m :: rest) acc =
   let
     selfOk = payloadSelfOk m
@@ -368,7 +386,7 @@ toolWriteModuleState ctx tool clean checked name si =
       norm = ifaceLocNorm ctx
       stResult = elabUnitOfModule (contextPackageName ctx) si tool.tcDepHashes checked.checkedInherited clean [] checked.checkedModules checked.checkedProgram norm name
     in case stResult of
-        ErrC e => pure (ErrC e)
+        ErrC e => (ErrC e)
         OkC st =>
           let
             _ = writeElabUnitGuarded ctx st
@@ -378,12 +396,12 @@ toolWriteModuleState ctx tool clean checked name si =
 writeElabUnitGuarded : PackageContext -> ElabUnit ->{fs, clock, env, EffProcess.process} Int
 writeElabUnitGuarded ctx st =
   if contextPackageName ctx == "" then
-    pure 0
+    0
   else
     let
       mods = ifaceModsEff ctx
     in case findClosureMod (euNameOf st) mods of
-        Nothing => pure 0
+        Nothing => 0
         Just m => writeElabUnitOfModEff ctx m st
 
 -- 冷启动（没有工具会话）：依赖哈希从磁盘接口汇总，干净模块按现有判定重算；
@@ -397,7 +415,7 @@ toolWriteElabUnitCold ctx checked name si =
       norm = ifaceLocNorm ctx
       stResult = elabUnitOfModule (contextPackageName ctx) si depTbl checked.checkedInherited clean [] checked.checkedModules checked.checkedProgram norm name
     in case stResult of
-        ErrC e => pure (ErrC e)
+        ErrC e => (ErrC e)
         OkC st =>
           let
             _ = writeElabUnitGuarded ctx st

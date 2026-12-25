@@ -30,7 +30,7 @@ buildCacheDir env staging =
   in let
       root = normalizePath staging
       rels = map (\p => stripPathPrefix root p) (filter (\p => endsWith ".s" p) files)
-    in pure "${env.envBuildDir}/set-${buildSetKey rels}"
+    in "${env.envBuildDir}/set-${buildSetKey rels}"
 
 -- | 把 staging 同步进共享构建目录，返回 `cp` 退出码。
 export syncBuildDir : VEnv.Env -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Int

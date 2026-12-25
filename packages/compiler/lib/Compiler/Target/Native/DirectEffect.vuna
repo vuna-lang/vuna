@@ -9,7 +9,7 @@
 -- 此时是包装层的参数（局部变量），内联后恢复成调用点的全局函数或内联 lambda。
 --
 -- 只接受可以证明「每个 handler 的 clause 每条执行路径最多 resume 一次」的程序：
--- answer 行（`opH` 返回动作）先把 do 块的 `>>=` β 归约，再用 `@ir@d@handleA` 在弹帧
+-- answer 行（`opH` 返回动作）先把 direct-style 顺序块的立即 λ 应用 β 归约，再用 `@ir@d@handleA` 在弹帧
 -- 前把答案 动作求值成普通值。续延逃逸 / 多射 / 函数答案等无法静态证明的形状不做
 -- 部分 lowering（返回 `Nothing`），由调用方在编译期明确拒绝。命名 clause 会克隆改写，
 -- cleanup 由运行时按 fiber 收尾。
@@ -1029,8 +1029,8 @@ transformClauseRes isAns fallbackTy opH0 =
         _ => Nothing
     _ => Nothing
 
--- | answer row：clause 体是动作 thunk λ（do 块）或直接的动作表达式。
---   先把 `>>=` / `pure` 的立即 lambda 应用 β 归约，resume 才回到可识别的位置。
+-- | answer row：clause 体是动作 thunk λ（direct-style 顺序块）或直接的动作表达式。
+--   先把立即 lambda 应用 β 归约，resume 才回到可识别的位置。
 transformAnswerClause : List IrBinder -> IrLamSpec -> IrBinder -> Ir -> Maybe ClauseInfo
 transformAnswerClause bs spec k body =
   let
@@ -1167,8 +1167,8 @@ bindArgsAsLets fuel bs args body =
           [] => body
           a :: arest => IrLet [b] a (bindArgsAsLets (fuel - 1) brest arest body)
 
--- | 归约 clause 里「立即 lambda 应用」的 β-redex（do 块展开后的 `>>=` / `pure`
---   实例体），让 `k v` 回到 case / 应用脊上。只代换每个形参恰好用一次的 redex；
+-- | 归约 clause 里「立即 lambda 应用」的 β-redex（direct-style 顺序块展开后的
+--   续延 / 纯动作 thunk），让 `k v` 回到 case / 应用脊上。只代换每个形参恰好用一次的 redex；
 --   其余改 let 链，避免丢弃实参求值或复制动作副作用。
 betaReduceAll : Int -> Ir -> Ir
 betaReduceAll fuel e =
@@ -1524,7 +1524,7 @@ clauseApp fuel isTail k e =
         head = firstOf p
         args = secondOf p
       in case head of
-           -- 立即应用的 lambda（do 编码的续延）：保持实参只求值一次、不复制，
+           -- 立即应用的 lambda（direct-style 顺序块的续延）：保持实参只求值一次、不复制，
            -- 只在其体内继续按 tail 位置改写 resume，避免多用途 binder 阻塞静态降级。
            IrLam bs spec inner =>
              let

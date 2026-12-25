@@ -138,7 +138,7 @@ zipAligned (expects :: rest) (obs :: observations) =
 
 -- | 内部：逐对判定。
 checkPairs : List (Maybe (List Expect), Maybe Observation) ->{console, fs, env, clock, EffProcess.process, TestEnv} Unit
-checkPairs [] = pure MkUnit
+checkPairs [] = MkUnit
 checkPairs ((expects, observation) :: rest) =
   let
     _ =
@@ -159,12 +159,12 @@ recordStep Nothing _ =
 recordStep (Just obs) expects =
   let
     _ =
-      if obs.obsTimedOut then check (expectTrue "timeout" False "step timed out") else pure MkUnit
+      if obs.obsTimedOut then check (expectTrue "timeout" False "step timed out") else MkUnit
   in checkExpects obs expects
 
 -- | 内部：逐条判期望（保持顺序）。
 checkExpects : Observation -> List Expect ->{console, fs, env, clock, EffProcess.process, TestEnv} Unit
-checkExpects _ [] = pure MkUnit
+checkExpects _ [] = MkUnit
 checkExpects obs (e :: rest) =
   let
     _ = check (checkObservation obs e)

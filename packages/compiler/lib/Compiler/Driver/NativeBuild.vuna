@@ -31,7 +31,7 @@ writeNativeToDirDebug ctx entry printResult outDir name debug =
   let
     compiled = compileBackendWithOpts Opt2 ctx entry printResult outDir debug
   in case compiled of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC p =>
         let
           _ = writeFile "${outDir}/build.sh" $ nativeBuildScript name (firstOf p) debug

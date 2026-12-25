@@ -596,7 +596,7 @@ moduleVisibleTo roots importerPkg m =
 -- 模块根候选的**存在性探测**是宿主动作，显式在 `() ->{}` 里；
 -- 可见性判定与候选分类保持纯。
 export collectModuleFiles : List Root -> String -> String -> List (String, Root) -> List String ->{fs} (List (String, Root), List String)
-collectModuleFiles [] name importerPkg allowed hidden = pure (reverse allowed, reverse hidden)
+collectModuleFiles [] name importerPkg allowed hidden = (reverse allowed, reverse hidden)
 collectModuleFiles (root :: rest) name importerPkg allowed hidden =
   case rootModulePath root name of
     Nothing => collectModuleFiles rest name importerPkg allowed hidden
@@ -631,11 +631,11 @@ findModuleFile roots name importerPkg importerSpan =
     in case allowed of
       [] =>
         if notEmptyList hidden then
-          pure $ onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotExported name (_joinNames hidden)) name $ _joinNames hidden
+          onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotExported name (_joinNames hidden)) name $ _joinNames hidden
         else
-          pure $ onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots
-      [only] => pure (OkC only)
-      candidates => pure $ onErrDiag (withImporterSpan importerSpan) $ rnNoLoc2 (AmbiguousModule name $ _joinNames $ map candidateDir allowed) name $ _joinNames $ map candidateDir allowed
+          onErrDiag (withImporterSpan importerSpan) $ ldErr2 (ModuleNotFound name (joinRootDirs roots)) name $ joinRootDirs roots
+      [only] => (OkC only)
+      candidates => onErrDiag (withImporterSpan importerSpan) $ rnNoLoc2 (AmbiguousModule name $ _joinNames $ map candidateDir allowed) name $ _joinNames $ map candidateDir allowed
 
 -- | 在模块 `m` 的命名空间导出里按最长点号前缀走路径，返回最终目标模块名。
 -- 目标模块必须已加载（它是 m 的依赖）。列表口径按需建一次表后走同一实现。

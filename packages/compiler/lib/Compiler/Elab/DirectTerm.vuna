@@ -1,4 +1,4 @@
--- | direct-style 体的类型后 Core 展开：把精化阶段留下的动作洞提升成顺序 bind / thunk。
+-- | direct-style 体的类型后 Core 展开：把精化阶段留下的动作洞提升成顺序 let / thunk。
 --
 -- 精化直接按结果类型检查 direct-style 体；严格位置的效应子表达式不再先做 AST 重写，
 -- 而是由 `checkEFuel` / `inferEFuel` 接受为动作并留下 `directHoleTerm action` 占位。

@@ -118,7 +118,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
         src
         (modulesOfIfaces ifaces)
   in case loaded of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC project =>
         case filterProjectToImports (contextPackageName ctx) project of
           (filtered, mods) =>
@@ -126,7 +126,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
               missing = missingDepModules (contextPackageName ctx) mods (map euNameOf ifaces)
               _ = if length missing > 0 then log! "debug" "iface-fallback=repl missing=${join "," missing}" else 0
             in if length missing == 0 then
-              pure (
+              (
                   case resolveProjectKeeping (contextRelease ctx) (preloadKeepOf ifaces mods) filtered of
                     ErrC e => ErrC e
                     OkC resolved =>
@@ -158,13 +158,13 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
 export dtInferDefTypes : PackageContext -> String -> List String -> String ->{fs, env, EffProcess.process} (Check (List (String, String)))
 dtInferDefTypes ctx program targets defSource =
   if length targets == 0 then
-    pure (OkC [])
+    (OkC [])
   else
     case parseSource "<repl>" defSource of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC (SourceFile _ _ _ defDecls _ _ _) =>
         case aritiesOf targets defDecls of
-          ErrC e => pure (ErrC e)
+          ErrC e => (ErrC e)
           OkC arities =>
             let
               loadedR = loadReplResolved ctx (program ++ "\n" ++ defSource ++ "\n")

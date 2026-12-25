@@ -38,7 +38,7 @@ collectElabVunaFiles dir =
   in filterCaseFixtures root files []
 
 filterCaseFixtures : String -> List String -> List String ->{fs} (List String)
-filterCaseFixtures _ [] acc = pure (reverse acc)
+filterCaseFixtures _ [] acc = (reverse acc)
 filterCaseFixtures root (file :: rest) acc =
   let inCase = hasCaseAncestor root (parentOfPath file) 4096
   in if inCase then
@@ -49,14 +49,14 @@ filterCaseFixtures root (file :: rest) acc =
 hasCaseAncestor : String -> String -> Int ->{fs} Bool
 hasCaseAncestor root dir fuel =
   if fuel <= 0 then
-    pure False
+    False
   else if fileExists "${dir}/case.toml" then
-    pure True
+    True
   else if dir == root || dir == "." || dir == "/" then
-    pure False
+    False
   else
     let parent = parentOfPath dir
-    in if parent == dir then pure False else hasCaseAncestor root parent (fuel - 1)
+    in if parent == dir then False else hasCaseAncestor root parent (fuel - 1)
 
 -- | 递归收集目录下所有非隐藏项（文件与目录，同样跳过 `.gitignore` 命中项与
 -- `skipGenerated`）；用于不按后缀筛选的通用遍历。目录不存在返回空列表。
@@ -73,7 +73,7 @@ readSourceOf _pkgName path =
         text = readFile path
       in (Just text)
     else
-      pure Nothing
+      Nothing
 
 -- | 源文件字节数（磁盘不存在时为 0）。
 export sourceSizeOf : String -> String ->{fs} Int
@@ -89,7 +89,7 @@ sourceSizeOf _pkgName path =
               Nothing => 0
           )
     else
-      pure 0
+      0
 
 -- | 安全的目录判定：不存在返回 `False`，而不是抛异常（`isDirectory` 的前置守卫）。
 export pathExistsDir : String ->{fs} Bool
@@ -143,7 +143,7 @@ exampleRelOf pair = (firstOf pair, caseRelPath (secondOf pair))
 
 -- | 内部：按目录顺序展开成 `(码, 路径)`（目录内保持 `readDir` 顺序）。
 examplePairsOf : List String ->{fs} (List (String, String))
-examplePairsOf [] = pure []
+examplePairsOf [] = []
 examplePairsOf (dir :: rest) =
   let
     here = diagPairsOf 512 dir
@@ -154,12 +154,12 @@ examplePairsOf (dir :: rest) =
 diagPairsOf : Int -> String ->{fs} (List (String, String))
 diagPairsOf fuel dir =
   if fuel <= 0 then
-    pure []
+    []
   else
     let
       exists = pathExistsDir dir
     in if not exists then
-        pure []
+        []
       else
         let
           names = readDir dir
@@ -167,7 +167,7 @@ diagPairsOf fuel dir =
 
 -- | 内部：按 `readDir` 顺序展开条目。
 diagPairsOfNames : Int -> String -> List String ->{fs} (List (String, String))
-diagPairsOfNames _ _ [] = pure []
+diagPairsOfNames _ _ [] = []
 diagPairsOfNames fuel dir (name :: rest) =
   let
     here = diagPairsOfEntry fuel dir name
@@ -178,7 +178,7 @@ diagPairsOfNames fuel dir (name :: rest) =
 diagPairsOfEntry : Int -> String -> String ->{fs} (List (String, String))
 diagPairsOfEntry fuel dir name =
   if name == "." || name == ".." || name == ".git" || name == ".local" then
-    pure []
+    []
   else
     let
       path = "${dir}/${name}"
@@ -187,7 +187,7 @@ diagPairsOfEntry fuel dir name =
     in if isDir then
         diagPairsOf fuel path
       else if not (endsWith ".diag.json" name) then
-        pure []
+        []
       else
         let
           isFile = pathExistsFile path
@@ -196,7 +196,7 @@ diagPairsOfEntry fuel dir name =
               text = readFile path
             in map (\code => (code, path)) $ codesInText text
           else
-            pure []
+            []
 
 -- | 内部：`.diag.json` 里的全部 `"code":"<值>"`（按出现顺序，重复保留）。
 codesInText : String -> List String
@@ -227,12 +227,12 @@ firstWinsGo ((code, path) :: rest) seen =
 
 -- | 内部：按顺序找第一个命中的目录。
 firstDiagExample : List String -> String ->{fs} (Maybe String)
-firstDiagExample [] code = pure Nothing
+firstDiagExample [] code = Nothing
 firstDiagExample (dir :: rest) code =
   let
     found = findDiagExample 512 dir code
   in case found of
-      Just p => pure (Just p)
+      Just p => (Just p)
       Nothing => firstDiagExample rest code
 
 -- | 内部：绝对/仓库相对路径 → `cases/...`（已经是该形状时原样返回）。
@@ -252,23 +252,24 @@ caseRelPath path =
 findDiagExample : Int -> String -> String ->{fs} (Maybe String)
 findDiagExample fuel dir code =
   if fuel <= 0 then
-    pure Nothing
+    Nothing
   else
     let
       exists = pathExistsDir dir
     in if not exists then
-        pure Nothing
+        Nothing
       else
         let
           names = readDir dir
-        in fmap firstJustExamples (mapEff (oneEntry (fuel - 1) dir code) names)
+          entries = mapEff (oneEntry (fuel - 1) dir code) names
+        in firstJustExamples entries
 
 -- | 内部：`findDiagExample` 的单条目步进——目录递归，`.diag.json` 文件按文本里的
 -- `"code":"<码>"` 匹配。
 oneEntry : Int -> String -> String -> String ->{fs} (Maybe String)
 oneEntry fuel dir code name =
   if name == "." || name == ".." || name == ".git" || name == ".local" then
-    pure Nothing
+    Nothing
   else
     let
       path = "${dir}/${name}"
@@ -277,7 +278,7 @@ oneEntry fuel dir code name =
     in if exists then
         findDiagExample fuel path code
       else if not (endsWith ".diag.json" name) then
-        pure Nothing
+        Nothing
       else
         let
           isFile = pathExistsFile path
@@ -286,7 +287,7 @@ oneEntry fuel dir code name =
               text = readFile path
             in (if contains "\"code\":\"${code}\"" text then Just path else Nothing)
           else
-            pure Nothing
+            Nothing
 
 -- | 内部：取第一个 `Just`。
 firstJustExamples : List (Maybe String) -> Maybe String

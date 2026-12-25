@@ -46,7 +46,7 @@ loadDefaultRoleSelection =
     Nothing =>
       let
         tried = "${defaultPackagesRelPath} (no vuna home next to the executable)"
-      in pure $ pkgNoLoc1 (MissingDefaultPackages tried) tried
+      in pkgNoLoc1 (MissingDefaultPackages tried) tried
     Just home =>
       let
         path = defaultPackagesPath home
@@ -54,9 +54,9 @@ loadDefaultRoleSelection =
       in if exists then
           let
             contents = readFile path
-          in pure (parseDefaultPackages home path contents)
+          in (parseDefaultPackages home path contents)
         else
-          pure $ pkgNoLoc1 (MissingDefaultPackages path) path
+          pkgNoLoc1 (MissingDefaultPackages path) path
 
 loadRootPackageContext : String ->{fs, env} (Check RootPackageContext)
 loadRootPackageContext projectDir =
@@ -64,18 +64,18 @@ loadRootPackageContext projectDir =
     project = normalizePath projectDir
     manifestR = loadManifestAt "${project}/vuna.toml"
   in case manifestR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC manifest =>
         let
           memberDirs = map (\rel => normalizePath (joinPath project rel)) manifest.manifestMembers
         in if length manifest.manifestOverrideDependencies > 0 then
-            pure $ OkC (RootPackageContext (roleSelectionFromOverride project manifest.manifestOverrideDependencies) memberDirs)
+            OkC (RootPackageContext (roleSelectionFromOverride project manifest.manifestOverrideDependencies) memberDirs)
           else
             let
               defaultR = loadDefaultRoleSelection
             in case defaultR of
-                ErrC e => pure (ErrC e)
-                OkC selection => pure (OkC (RootPackageContext selection memberDirs))
+                ErrC e => (ErrC e)
+                OkC selection => (OkC (RootPackageContext selection memberDirs))
 
 -- 模块根：目录、所属包目录、包名、可选导出模块列表。
 -- exports = Nothing 表示该根不限制导出（自己包）；exports = Just mods 表示只有
@@ -190,8 +190,8 @@ isTestPathOf pkg path =
 contextWithTestIfUnder : String -> PackageContext ->{fs, env} (Check PackageContext)
 contextWithTestIfUnder target ctx =
   case contextPackageOf ctx of
-    Nothing => pure (OkC ctx)
-    Just pkg => if isTestPathOf pkg target then packageTestContext pkg else pure (OkC ctx)
+    Nothing => (OkC ctx)
+    Just pkg => if isTestPathOf pkg target then packageTestContext pkg else (OkC ctx)
 
 -- | 测试作用域的包：依赖表并入 `[app-dependencies]` 与 `[test-dependencies]`。
 -- 单独暴露是因为 `check --tests` 的接口预热（lib 面）也要用同一份依赖表。
@@ -203,18 +203,18 @@ packageTestScope pkg =
           project = projectRootEff (packageDir pkg)
           selectionR = loadRoleSelectionForDir (packageDir pkg)
         in case selectionR of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC selection =>
               let
                 appDepsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] selection (packageDir pkg) pkg.packageAppDependencies
               in case appDepsR of
-                  ErrC e => pure (ErrC e)
+                  ErrC e => (ErrC e)
                   OkC appDeps =>
                     let
                       depsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] selection (packageDir pkg) pkg.packageTestDependencies
                     in case depsR of
-                        ErrC e => pure (ErrC e)
-                        OkC deps => pure (OkC { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) })
+                        ErrC e => (ErrC e)
+                        OkC deps => (OkC { pkg | packageDependencies = append pkg.packageDependencies (append appDeps deps) })
     )
 
 -- | 测试作用域的包上下文：`packageTestScope` + `<pkg>/tests` 模块根
@@ -267,8 +267,8 @@ loadRoleSelectionForDir dir =
     project = projectRootEff dir
     ctxR = loadRootPackageContext project
   in case ctxR of
-      ErrC e => pure (ErrC e)
-      OkC ctx => pure (OkC ctx.rootPackageSelection)
+      ErrC e => (ErrC e)
+      OkC ctx => (OkC ctx.rootPackageSelection)
 
 -- ---------------------------------------------------------------- 路径工具
 -- 相对路径按当前工作目录归一为绝对路径（向上找 manifest 前必须先绝对化，
@@ -281,7 +281,7 @@ absolutePath path =
   let
     folded =
       if startsWith "/" path then
-        pure (normalizePath path)
+        (normalizePath path)
       else
         let
           cwd = getCwd
@@ -310,7 +310,7 @@ projectRootAbsEff start =
 findWorkspaceUp : Int -> String -> String ->{fs} String
 findWorkspaceUp fuel dir start =
   if fuel <= 0 then
-    pure start
+    start
   else
     let
       exists = fileExists "${dir}/vuna.toml"
@@ -318,7 +318,7 @@ findWorkspaceUp fuel dir start =
         let
           raw = readFile "${dir}/vuna.toml"
         in case parseManifest "${dir}/vuna.toml" raw of
-            OkC manifest => if manifest.manifestIsWorkspace then pure dir else workspaceUp fuel dir start
+            OkC manifest => if manifest.manifestIsWorkspace then dir else workspaceUp fuel dir start
             ErrC _ => workspaceUp fuel dir start
       else
         workspaceUp fuel dir start
@@ -327,7 +327,7 @@ workspaceUp : Int -> String -> String ->{fs} String
 workspaceUp fuel dir start =
   let
     parent = storeParentPathOf dir
-  in if parent == dir then pure start else findWorkspaceUp (fuel - 1) parent start
+  in if parent == dir then start else findWorkspaceUp (fuel - 1) parent start
 
 -- | 项目内包对象根：`<项目根>/.vuna/packages`（`objects/pkg` + `pkgs` + `tmp`）。
 export pkgStoreRootOf : String -> String
@@ -351,7 +351,7 @@ loadManifestAt path =
                   OkC validated => OkC validated
           )
     else
-      pure $ pkgPath1 path (MissingManifest $ normalizePath $ manifestDir path) $ normalizePath $ manifestDir path
+      pkgPath1 path (MissingManifest $ normalizePath $ manifestDir path) $ normalizePath $ manifestDir path
 
 manifestNameString : Manifest -> String
 manifestNameString manifest =
@@ -398,7 +398,7 @@ mismatchMessage (Just expected) actual =
 loadStoreDependency : MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> Dependency ->{fs, env, MutOp} (Check Package)
 loadStoreDependency memo storeRoot fuel stack selection dep =
   case depHashOf dep of
-    Nothing => pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
+    Nothing => pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
     Just hash =>
       let
           digest = normalizeHash hash
@@ -412,22 +412,22 @@ loadStoreDependency memo storeRoot fuel stack selection dep =
                 let
                   provR = verifyProvenanceEff dep dir
                 in case provR of
-                    ErrC e => pure (ErrC e)
+                    ErrC e => (ErrC e)
                     OkC _ =>
                       let
                         pkgR = loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir selection
                       in case pkgR of
-                          ErrC e => pure (ErrC e)
+                          ErrC e => (ErrC e)
                           OkC pkg =>
                             let
                               idR = verifyIdentityEff dep dir pkg.packageManifest
                             in case idR of
-                                ErrC e => pure (ErrC e)
-                                OkC _ => pure (OkC pkg)
+                                ErrC e => (ErrC e)
+                                OkC _ => (OkC pkg)
               else
-                pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
+                pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
           else
-            pure $ pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
+            pkgNoLoc1 (NotMaterialized (depAliasOf dep)) $ depAliasOf dep
 
 -- ---------------------------------------------------------------- store 出处
 -- 物化视图的出处记录（`.origin`）：每行一个 `depSourceText`，由 `vuna deps fetch` /
@@ -485,55 +485,55 @@ verifyProvenanceEff dep dir =
         originText = readFile recordPath
       in if originRecorded dep originText then (OkC 0) else ErrC $ provenanceDiagnostic dep originText
     else
-      pure $ ErrC $ provenanceDiagnostic dep ""
+      ErrC $ provenanceDiagnostic dep ""
 
 -- 依赖声明了语义身份（`identity`）时校验；未声明则跳过（内容摘要负责完整性）。
 verifyIdentityEff : Dependency -> String -> Manifest ->{fs} (Check Int)
 verifyIdentityEff dep dir manifest =
   case depIdentityOf dep of
-    Nothing => pure (OkC 0)
+    Nothing => (OkC 0)
     Just expected =>
       let
         psR = packageSourceEff dir manifest
       in case psR of
-          ErrC e => pure (ErrC e)
+          ErrC e => (ErrC e)
           OkC ps =>
             let
               actual = identityHashOf ps
             in if normalizeHash expected == actual then
-              pure (OkC 0)
+              (OkC 0)
             else
               let
                   detail = "declared ${expected}, actual ${actual}"
-                in pure (pkgNoLoc (IdentityMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
+                in (pkgNoLoc (IdentityMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
 -- path 依赖显式写摘要时校验（不写则跳过：可变输入，D12）。
 verifyPathHashEff : Dependency -> String ->{fs} (Check Int)
 verifyPathHashEff dep dir =
   case depHashOf dep of
-    Nothing => pure (OkC 0)
+    Nothing => (OkC 0)
     Just expected =>
       let
         filesR = packageFilesEff dir
       in case filesR of
-          ErrC e => pure (ErrC e)
+          ErrC e => (ErrC e)
           OkC files =>
             let
               actual = contentHashOf (PackageSource "" [] [] files)
             in if verifyHash expected actual then
-              pure (OkC 0)
+              (OkC 0)
             else
               let
                   detail = "declared ${expected}, actual ${actual}"
-                in pure (pkgNoLoc (HashMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
+                in (pkgNoLoc (HashMismatch (depAliasOf dep) detail) [depAliasOf dep, detail])
 
 loadDependencyList : MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> String -> List Dependency ->{fs, env, MutOp} (Check (List Package))
 loadDependencyList memo storeRoot fuel stack selection baseDir deps =
   if fuel <= 0 then
-    pure (icFuel "pkg")
+    (icFuel "pkg")
   else
     case deps of
-      [] => pure (OkC [])
+      [] => (OkC [])
       dep :: rest =>
         if isRoleDependencyName (depAliasOf dep) then
           -- 三个默认包角色由 loadPackageWalk 统一注入；manifest 里的角色别名不作为普通依赖解析。
@@ -542,7 +542,7 @@ loadDependencyList memo storeRoot fuel stack selection baseDir deps =
           let
             depR = loadOneDependency memo storeRoot (fuel - 1) stack selection baseDir dep
           in case depR of
-              ErrC e => pure (ErrC e)
+              ErrC e => (ErrC e)
               OkC dependency =>
                 let
                   restR = loadDependencyList memo storeRoot (fuel - 1) stack selection baseDir rest
@@ -562,18 +562,18 @@ loadOneDependency memo storeRoot fuel stack selection baseDir dep =
         in let
           depR = loadPackageWalk memo storeRoot fuel stack (Just (depAliasOf dep)) dir selection
         in case depR of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC dependency =>
               let
                 hashR = verifyPathHashEff dep dir
               in case hashR of
-                  ErrC e => pure (ErrC e)
+                  ErrC e => (ErrC e)
                   OkC _ =>
                     let
                       idR = verifyIdentityEff dep dir dependency.packageManifest
                     in case idR of
-                        ErrC e => pure (ErrC e)
-                        OkC _ => pure (OkC dependency)
+                        ErrC e => (ErrC e)
+                        OkC _ => (OkC dependency)
     DepGit _url _rev => loadStoreDependency memo storeRoot fuel stack selection dep
     DepUrl _url => loadStoreDependency memo storeRoot fuel stack selection dep
 
@@ -598,25 +598,25 @@ memoInsert memo dir pkg =
 loadPackageWalk : MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> Maybe String -> String -> RoleSelection ->{fs, env, MutOp} (Check Package)
 loadPackageWalk memo storeRoot fuel stack depName dir selection =
   if fuel <= 0 then
-    pure (icFuel "pkg")
+    (icFuel "pkg")
   else
     let
       normalized = normalizePath dir
     in if memStackDir normalized stack then
-      pure $ pkgInvalid $ cycleMessage normalized depName stack
+      pkgInvalid $ cycleMessage normalized depName stack
     else
       let
         cached = memoLookup memo normalized
       in case cached of
-          Just pkg => if dependencyNameOk depName (packageName pkg) then pure (OkC pkg) else pure $ pkgInvalid $ mismatchMessage depName $ packageName pkg
+          Just pkg => if dependencyNameOk depName (packageName pkg) then (OkC pkg) else pkgInvalid $ mismatchMessage depName $ packageName pkg
           Nothing =>
             let
               manifestR = loadManifestAt "${normalized}/vuna.toml"
             in case manifestR of
-                ErrC e => pure (ErrC e)
+                ErrC e => (ErrC e)
                 OkC manifest =>
                   case manifest.manifestName of
-                    Nothing => pure (pkgPath0 manifest.manifestPath NotPackage)
+                    Nothing => (pkgPath0 manifest.manifestPath NotPackage)
                     Just _ =>
                       let
                         name = manifestNameString manifest
@@ -624,12 +624,12 @@ loadPackageWalk memo storeRoot fuel stack depName dir selection =
                         let
                           dependencyR = loadDependencyList memo storeRoot (fuel - 1) ((normalized, name) :: stack) selection normalized manifest.manifestDependencies
                         in case dependencyR of
-                            ErrC e => pure (ErrC e)
+                            ErrC e => (ErrC e)
                             OkC dependencies =>
                               let
                                 roleDepsR = loadRoleDeps memo storeRoot (fuel - 1) stack name selection
                               in case roleDepsR of
-                                  ErrC e => pure (ErrC e)
+                                  ErrC e => (ErrC e)
                                   OkC roleDeps =>
                                     let
                                       deps2 = append dependencies roleDeps
@@ -637,7 +637,7 @@ loadPackageWalk memo storeRoot fuel stack depName dir selection =
                                       _ = memoInsert memo normalized pkg
                                     in (OkC pkg)
                       else
-                        pure $ pkgInvalid $ mismatchMessage depName name
+                        pkgInvalid $ mismatchMessage depName name
 
 -- ---------------------------------------------------------------- 包名唯一性
 -- 包名不是纯标签，它参与语义判定：`Loader.rootAllows` 的「同包永远可见」
@@ -714,12 +714,12 @@ loadPackage dir =
 
 -- ---------------------------------------------------------------- workspace
 loadMembers : String -> List String ->{fs, env} (Check (List Package))
-loadMembers baseDir [] = pure (OkC [])
+loadMembers baseDir [] = (OkC [])
 loadMembers baseDir (rel :: rest) =
   let
     memberR = loadPackage (joinPath baseDir rel)
   in case memberR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC memberPackage =>
         let
           restR = loadMembers baseDir rest
@@ -758,7 +758,7 @@ loadWorkspace rootBaseDir =
   in let
     manifestR = loadManifestAt "${base}/vuna.toml"
   in case manifestR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC manifest =>
         case manifest.manifestName of
           Nothing =>
@@ -776,7 +776,7 @@ loadWorkspace rootBaseDir =
             let
               rootR = loadPackage base
             in case rootR of
-                ErrC e => pure (ErrC e)
+                ErrC e => (ErrC e)
                 OkC root =>
                   let
                     membersR = loadMembers base manifest.manifestMembers
@@ -985,7 +985,7 @@ appOutDirOf baseDir entries entry =
 export contextAppEntryOfPath : PackageContext -> String ->{fs} (Check (Maybe AppEntry))
 contextAppEntryOfPath ctx path =
   case contextPackageOf ctx of
-    Nothing => pure (OkC Nothing)
+    Nothing => (OkC Nothing)
     Just pkg => packageAppEntryOfPath pkg path
 
 -- | 路径恰好是入口文件时返回该入口。
@@ -1027,36 +1027,36 @@ packageAppEntries package =
 
 -- | manifest `[apps]` 的逐项解析（默认 app 的入口可省略）。
 declaredAppEntries : Package -> List AppSpec ->{fs} (Check (List AppEntry))
-declaredAppEntries package [] = pure (OkC [])
+declaredAppEntries package [] = (OkC [])
 declaredAppEntries package (spec :: rest) =
   let
     moduleR = entryModuleOfSpec package spec
   in case moduleR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC moduleName =>
         let
           entryR = appEntryOfModule package spec moduleName
         in case entryR of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC entry =>
               let
                 tailR = declaredAppEntries package rest
               in case tailR of
-                  ErrC e => pure (ErrC e)
-                  OkC tail => pure (OkC (entry :: tail))
+                  ErrC e => (ErrC e)
+                  OkC tail => (OkC (entry :: tail))
 
 -- | app 声明的入口模块：显式值优先，默认 app 可省略。
 entryModuleOfSpec : Package -> AppSpec ->{fs} (Check String)
 entryModuleOfSpec package spec =
   case spec.appSpecEntry of
-    Just entry => pure (OkC entry)
+    Just entry => (OkC entry)
     Nothing =>
       let
         moduleR = implicitAppModule package
       in case moduleR of
-          ErrC e => pure (ErrC e)
-          OkC "" => pure (pkgAt1 package.packageManifest.manifestPath spec.appSpecLine (MissingAppEntry spec.appSpecName) spec.appSpecName)
-          OkC moduleName => pure (OkC moduleName)
+          ErrC e => (ErrC e)
+          OkC "" => (pkgAt1 package.packageManifest.manifestPath spec.appSpecLine (MissingAppEntry spec.appSpecName) spec.appSpecName)
+          OkC moduleName => (OkC moduleName)
 
 -- | 隐式默认入口模块：`apps/Main.vuna` 存在时是 `Apps.Main`，否则是库包。
 implicitAppModule : Package ->{fs} (Check String)
@@ -1071,14 +1071,14 @@ implicitDefaultAppEntry package =
   let
     moduleR = implicitAppModule package
   in case moduleR of
-      ErrC e => pure (ErrC e)
-      OkC "" => pure (OkC [])
+      ErrC e => (ErrC e)
+      OkC "" => (OkC [])
       OkC moduleName =>
         let
           entryR = appEntryOfModule package (AppSpec defaultAppName Nothing 1) moduleName
         in case entryR of
-            ErrC e => pure (ErrC e)
-            OkC entry => pure (OkC [entry])
+            ErrC e => (ErrC e)
+            OkC entry => (OkC [entry])
 
 -- | 入口模块 → `AppEntry`：确认文件存在并给出产物名。
 appEntryOfModule : Package -> AppSpec -> String ->{fs} (Check AppEntry)
@@ -1086,7 +1086,7 @@ appEntryOfModule package spec moduleName =
   let
     foundR = appEntryPathOf package moduleName
   in case foundR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC path =>
         let
           exists = fileExists path
@@ -1096,8 +1096,8 @@ appEntryOfModule package spec moduleName =
 appEntryPathOf : Package -> String ->{fs} (Check String)
 appEntryPathOf package moduleName =
   case mapMaybe (\r => rootModulePath r moduleName) (packageAppRoots package) of
-    path :: _ => pure (OkC path)
-    [] => pure (OkC "${packageDir package}/apps/${joinSlashes (splitOnDot moduleName)}.vuna")
+    path :: _ => (OkC path)
+    [] => (OkC "${packageDir package}/apps/${joinSlashes (splitOnDot moduleName)}.vuna")
 
 -- 已知 Package 的上下文（调用方已有包对象时不必重新读盘）。
 export packageContext : Package -> PackageContext
@@ -1137,12 +1137,12 @@ packageAppContext pkg =
           project = projectRootEff (packageDir pkg)
           selectionR = loadRoleSelectionForDir (packageDir pkg)
         in case selectionR of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC selection =>
               let
                 depsR = loadDependencyList memo (pkgStoreRootOf project) 64 [] selection (packageDir pkg) pkg.packageAppDependencies
               in case depsR of
-                  ErrC e => pure (ErrC e)
+                  ErrC e => (ErrC e)
                   OkC deps =>
                     let
                       appPkg = { pkg | packageDependencies = append pkg.packageDependencies deps }
@@ -1150,14 +1150,14 @@ packageAppContext pkg =
                       libNames = map rootName ctx.contextRoots
                       (_seen, appRoots) = dependencyRoots [] deps
                       fresh = filter (\r => not (memName (rootName r) libNames)) appRoots
-                    in pure (OkC { ctx | contextPackage = Just appPkg, contextAppRoots = fresh })
+                    in (OkC { ctx | contextPackage = Just appPkg, contextAppRoots = fresh })
     )
 
 -- ---------------------------------------------------------------- 查找
 findManifestUpMaybe : Int -> String ->{fs} (Maybe String)
 findManifestUpMaybe fuel dir =
   if fuel <= 0 then
-    pure Nothing
+    Nothing
   else
     let
       exists = fileExists "${dir}/vuna.toml"
@@ -1166,9 +1166,9 @@ findManifestUpMaybe fuel dir =
 findManifestUpMaybeStep : Int -> String -> String ->{fs} (Maybe String)
 findManifestUpMaybeStep fuel dir parent =
   if fuel <= 0 then
-    pure Nothing
+    Nothing
   else if parent == dir then
-    pure Nothing
+    Nothing
   else
     findManifestUpMaybe (fuel - 1) parent
 
@@ -1194,17 +1194,17 @@ locateDefaultRole role =
   let
     selectionR = loadDefaultRoleSelection
   in case selectionR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC selection =>
         case roleProviderOf selection role of
           Nothing =>
             let
               tried = "default package role ${roleName role}"
-            in pure $ pkgNoLoc1 (MissingDefaultPackages tried) tried
+            in pkgNoLoc1 (MissingDefaultPackages tried) tried
           Just dep =>
             case depSourceOf dep of
-              DepPath rel => pure (OkC (joinPath selection.roleSelectionBaseDir rel))
-              _ => pure $ pkgInvalid "default package role ${roleName role} must be a path"
+              DepPath rel => (OkC (joinPath selection.roleSelectionBaseDir rel))
+              _ => pkgInvalid "default package role ${roleName role} must be a path"
 
 -- 目录探测是动作（零参顶层值会在模块初始化时求值），调用方传 Unit 触发。
 export locateBase : (u : Unit) ->{fs, env} (Check String)
@@ -1216,15 +1216,15 @@ loadRoleDeps memo storeRoot fuel stack ownerName selection =
   loadRoleList memo storeRoot fuel stack selection (roleDepsForPackageName ownerName)
 
 loadRoleList : MutRef (HashMap String Package) -> String -> Int -> List (String, String) -> RoleSelection -> List PackageRole ->{fs, env, MutOp} (Check (List Package))
-loadRoleList memo storeRoot fuel stack selection [] = pure (OkC [])
+loadRoleList memo storeRoot fuel stack selection [] = (OkC [])
 loadRoleList memo storeRoot fuel stack selection (role :: rest) =
   case roleProviderOf selection role of
-    Nothing => pure $ pkgInvalid "default package role missing: ${roleName role}"
+    Nothing => pkgInvalid "default package role missing: ${roleName role}"
     Just dep =>
       let
         pkgR = loadOneDependency memo storeRoot (fuel - 1) stack selection selection.roleSelectionBaseDir dep
       in case pkgR of
-          ErrC e => pure (ErrC e)
+          ErrC e => (ErrC e)
           OkC pkg =>
             let
               moreR = loadRoleList memo storeRoot (fuel - 1) stack selection rest
@@ -1260,7 +1260,7 @@ contextAt start =
         let
           manifestR = loadManifestAt "${dir}/vuna.toml"
         in case manifestR of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC manifest =>
               case manifest.manifestName of
                 Nothing =>
@@ -1283,7 +1283,7 @@ contextAt start =
         let
           baseR = locateBase MkUnit
         in case baseR of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC base => adhocContext base
 
 -- 文件入口：相对路径先按 cwd 绝对化，再从文件所在目录向上找最近 vuna.toml。
@@ -1294,7 +1294,7 @@ contextForFile path =
     absolute = absolutePath path
     ctxR = contextAt (manifestDir absolute)
   in case ctxR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC ctx => contextWithAppOrTest absolute ctx
 
 -- | 按文件位置细化作用域：`<pkg>/apps/` 用 app 上下文（含 `[app-dependencies]`），
@@ -1302,7 +1302,7 @@ contextForFile path =
 contextWithAppOrTest : String -> PackageContext ->{fs, env} (Check PackageContext)
 contextWithAppOrTest absolute ctx =
   case contextPackageOf ctx of
-    Nothing => pure (OkC ctx)
+    Nothing => (OkC ctx)
     Just pkg =>
       if isUnderAppDir pkg absolute then
         packageAppContext pkg
@@ -1324,5 +1324,5 @@ contextForDir dir =
     absolute = absolutePath dir
     ctxR = contextAt absolute
   in case ctxR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC ctx => contextWithTestIfUnder absolute ctx

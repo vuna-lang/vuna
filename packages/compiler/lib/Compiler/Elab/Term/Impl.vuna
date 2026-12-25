@@ -1399,84 +1399,6 @@ handleCheck fuel globals ctx ec expr expected =
     (handleCallExprWith globals ec expr (exprRef expr))
     (\callExpr => checkEFuel (fuel - 1) globals ctx ec callExpr expected)
 
-tryInferEffMethod : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Maybe (Term, Value, Ec))
-tryInferEffMethod fuel globals ctx ec expr =
-  case effMethodMatch expr of
-    Just ("pure", [arg]) =>
-      if directRowsNonEmpty ec then
-        Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec arg) (
-            \p =>
-              case p of
-                (argTerm, argTy, ec1) =>
-                  OkC (Just (pureActionTerm argTerm, effTypeValueOf (ecLangOf ec1) (directAmbientRow ec1) argTy, ec1))
-          )
-      else tryInferEffMethodNoDirect fuel globals ctx ec expr
-    _ => tryInferEffMethodNoDirect fuel globals ctx ec expr
-
-tryInferEffMethodNoDirect : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Maybe (Term, Value, Ec))
-tryInferEffMethodNoDirect fuel globals ctx ec expr =
-  let
-    saved = ecDirectRowsOf ec
-    ec0 = ecSetDirectRows ec []
-  in Compiler.Common.Check.bind (tryInferEffMethodCore fuel globals ctx ec0 expr) (
-      \r =>
-        case r of
-          Just (term, ty, ec1) => OkC (Just (term, ty, ecSetDirectRows ec1 saved))
-          Nothing => OkC Nothing
-    )
-
-tryInferEffMethodCore : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Maybe (Term, Value, Ec))
-tryInferEffMethodCore fuel globals ctx ec expr =
-  case effMethodMatch expr of
-    Just ("fmap", [f, e]) =>
-      Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec e) (
-          \pe =>
-            case pe of
-              (eTerm, eTy, ec1) =>
-                case effRowAndResult (ecLangOf ec1) (forceVal ec1 eTy) of
-                  Nothing => OkC Nothing
-                  Just p =>
-                    let
-                      row = firstOf p
-                      aVal = secondOf p
-                    in case newMetaAt (exprSpan expr) ctx ec1 of
-                         (rTerm, ec2) =>
-                           let
-                             rVal = evalCtx (ecLangOf ec2) ctx rTerm
-                           in Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec2 f (actionFunTypeValue (ecLangOf ec2) aVal rVal)) (
-                               \pf =>
-                                 case pf of
-                                   (fTerm, ec3) =>
-                                     let
-                                       uVar = TVar "__effU" 0 spanEmpty
-                                       body = TApp (shift 0 1 fTerm) (TApp (shift 0 1 eTerm) uVar Rig1 spanEmpty) Rig1 spanEmpty
-                                       term = TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty body
-                                     in OkC (Just (term, effTypeValueOf (ecLangOf ec3) row rVal, ec3))
-                             )
-                 )
-    Just (">>=", [lhs, rhs]) =>
-      Compiler.Common.Check.bind (inferEFuel (fuel - 1) globals ctx ec lhs) (
-          \pl =>
-            case pl of
-              (lhsTerm, lhsTy, ec1) =>
-                case effRowAndResult (ecLangOf ec1) (forceVal ec1 lhsTy) of
-                  Nothing => OkC Nothing
-                  Just p =>
-                    let
-                      row = firstOf p
-                      aVal = secondOf p
-                    in case newMetaAt (exprSpan expr) ctx ec1 of
-                         (rTerm, ec2) =>
-                           let
-                             rVal = evalCtx (ecLangOf ec2) ctx rTerm
-                           in Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec2 rhs (actionFunTypeValue (ecLangOf ec2) aVal (effTypeValueOf (ecLangOf ec2) row rVal))) (
-                               \pr =>
-                                 case pr of
-                                   (rhsTerm, ec3) => OkC (Just (effBindWithCont lhsTerm rhsTerm, effTypeValueOf (ecLangOf ec3) row rVal, ec3))
-                             )
-                 )
-    _ => OkC Nothing
-
 directRowsNonEmpty : Ec -> Bool
 directRowsNonEmpty ec = not (isNilListV (ecDirectRowsOf ec))
 
@@ -1508,7 +1430,7 @@ inferEFuel fuel globals ctx ec expr =
   if fuel <= 0 then
     icFuel "inference"
   else
-    Compiler.Common.Check.bind (inferEFuelRaw fuel globals ctx ec expr) (
+    Compiler.Common.Check.bind (inferEFuelRest fuel globals ctx ec expr) (
         \p =>
           case p of
             (term, ty, ec1) =>
@@ -1522,18 +1444,6 @@ inferEFuel fuel globals ctx ec expr =
                         OkC (directHoleTerm term, secondOf parts, ec2)
               else
                 OkC p
-      )
-
-inferEFuelRaw : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
-inferEFuelRaw fuel globals ctx ec expr =
-  if fuel <= 0 then
-    icFuel "inference"
-  else
-    Compiler.Common.Check.bind (tryInferEffMethod fuel globals ctx ec expr) (
-        \mi =>
-          case mi of
-            Just p => OkC p
-            Nothing => inferEFuelRest fuel globals ctx ec expr
       )
 
 inferEFuelRest : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Check (Term, Value, Ec)
@@ -3276,125 +3186,6 @@ specializeArithAppOpFuel fuel globals ctx ec op args sp =
           )
       _ => OkC Nothing
 
--- ---------------------------------------------------------------
--- 效应动作上的类方法糖（内建 Monad/Functor/Applicative 在零参箭头上的语义）
--- ---------------------------------------------------------------
--- Action 类型/实例已不再存在：`pure` / `>>=` / `fmap` / `ap` / `liftA2` 作用在动作类型
--- 上时直接构造 thunk λ 与顺序组合，不经过 source 字典。
-effMethodShort : String -> Maybe String
-effMethodShort name =
-  if lastSeg name == "pure" && startsWith "Prelude." name then
-    Just "pure"
-  else if lastSeg name == "fmap" && startsWith "Prelude." name then
-    Just "fmap"
-  else if startsWith "Prelude." name && (lastSeg name == ">>=" || lastSeg name == "bind") then
-    Just ">>="
-  else if lastSeg name == "ap" && startsWith "Prelude." name then
-    Just "ap"
-  else if lastSeg name == "liftA2" && startsWith "Prelude." name then
-    Just "liftA2"
-  else
-    Nothing
-
-effMethodMatch : Expr -> Maybe (String, List Expr)
-effMethodMatch (EApp (EVar name _) args _) =
-  case effMethodShort name of
-    Just short => Just (short, args)
-    Nothing => Nothing
-effMethodMatch _ = Nothing
-
-effBindWithCont : Term -> Term -> Term
-effBindWithCont eTerm contTerm =
-  let
-    uVar = TVar "__effU" 0 spanEmpty
-    eU = TApp (shift 0 1 eTerm) uVar Rig1 spanEmpty
-    contU = TApp (shift 0 1 contTerm) eU Rig1 spanEmpty
-  in TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty (TApp contU uVar Rig1 spanEmpty)
-
-pureActionTerm : Term -> Term
-pureActionTerm vTerm =
-  TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty (shift 0 1 vTerm)
-
-pureFunTypeValue : LangNames -> Value -> Closure -> Value
-pureFunTypeValue ln dom codClo = VPi "_" False RigOmega (emptyRowValueWith ln) dom codClo
-
-actionFunTypeValue : LangNames -> Value -> Value -> Value
-actionFunTypeValue ln dom codVal =
-  pureFunTypeValue ln dom (Closure [codVal] (TVar "_" 1 spanEmpty))
-
-tryCheckEffMethod : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Maybe (Term, Ec))
-tryCheckEffMethod fuel globals ctx ec expr expected =
-  case zeroArgArrowParts (ecLangOf ec) (forceVal ec expected) of
-    Nothing => OkC Nothing
-    Just p =>
-      let
-        row = firstOf p
-        res = secondOf p
-        actTy = effTypeValueOf (ecLangOf ec) row res
-      in case effMethodMatch expr of
-           Just ("pure", [arg]) =>
-             Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec arg res) (
-                 \q =>
-                   case q of
-                     (argTerm, ec1) => OkC (Just (pureActionTerm argTerm, ec1))
-               )
-           Just (">>=", [lhs, rhs]) =>
-             case newMetaAt (exprSpan expr) ctx ec of
-               (aTerm, ec1) =>
-                 let
-                   aVal = evalCtx (ecLangOf ec1) ctx aTerm
-                 in Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 lhs (effTypeValueOf (ecLangOf ec1) row aVal)) (
-                     \pl =>
-                       case pl of
-                         (lhsTerm, ec2) =>
-                           Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec2 rhs (actionFunTypeValue (ecLangOf ec2) aVal actTy)) (
-                               \pr =>
-                                 case pr of
-                                   (rhsTerm, ec3) => OkC (Just (effBindWithCont lhsTerm rhsTerm, ec3))
-                             )
-                   )
-           Just ("fmap", [f, e]) =>
-             case directInferNoBind (fuel - 1) globals ctx ec e of
-               ErrC _ => OkC Nothing
-               OkC (_, eTy, ecInfer) =>
-                 case effRowAndResult (ecLangOf ecInfer) (forceVal ecInfer eTy) of
-                   Nothing => OkC Nothing
-                   Just _ =>
-                     case newMetaAt (exprSpan expr) ctx ec of
-                       (aTerm, ec1) =>
-                         let
-                           aVal = evalCtx (ecLangOf ec1) ctx aTerm
-                         in Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec1 e (effTypeValueOf (ecLangOf ec1) row aVal)) (
-                             \pe =>
-                               case pe of
-                                 (eTerm, ec2) =>
-                                   Compiler.Common.Check.bind (checkEFuel (fuel - 1) globals ctx ec2 f (actionFunTypeValue (ecLangOf ec2) aVal res)) (
-                                       \pf =>
-                                         case pf of
-                                           (fTerm, ec3) =>
-                                             let
-                                               uVar = TVar "__effU" 0 spanEmpty
-                                               body = TApp (shift 0 1 fTerm) (TApp (shift 0 1 eTerm) uVar Rig1 spanEmpty) Rig1 spanEmpty
-                                             in OkC (Just (TLam "__effU" RigOmega (lamSlotEmpty LamThunk) spanEmpty body, ec3))
-                                     )
-                           )
-           _ => OkC Nothing
-
-exprIsActionSugar : Expr -> Bool
-exprIsActionSugar expr =
-  case effMethodMatch expr of
-    Just _ => True
-    Nothing =>
-      if doMarkerHead expr then
-        True
-      else
-        case handlerValueOperand expr of
-          Just _ => True
-          Nothing =>
-            case handleOperand expr of
-              Just _ => True
-              Nothing => False
-
 directActionFallbackShaped : Expr -> Diagnostic -> Bool
 directActionFallbackShaped expr diag =
   if diag.diagCode == "TC_UnknownName" then
@@ -3407,7 +3198,7 @@ directActionFallbackShaped expr diag =
       ELam _ _ _ => True
       _ => False
 
--- | 简单 comp（裸变量）的行通常已具体；do/pure/内联块的行仍要靠期望类型定。
+-- | 简单 comp（裸变量）的行通常已具体；do/内联块的行仍要靠期望类型定。
 --    direct-style 体内期望纯值而表达式是动作时，接受为动作洞，交给 Core 后展开提升。
 export checkEFuel : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkEFuel fuel globals ctx ec expr expected =
@@ -3418,18 +3209,12 @@ checkEFuel fuel globals ctx ec expr expected =
       actionExpected = effTypeValueOf (ecLangOf ec) (directAmbientRow ec) expected
       savedRows = ecDirectRowsOf ec
       ec0 = ecSetDirectRows ec []
-      expectedIsAction = directIsActionValueType ec expected
       expectedMeta =
         case forceVal ec expected of
           VMeta m args => if isNilListV args then Just m else Nothing
           _ => Nothing
-      runNormalOnly _ = checkEFuelNoBind fuel globals ctx ec expr expected
-      runActionOnly _ = checkEFuelNoBind (fuel - 1) globals ctx ec0 expr actionExpected
-      runActionThenNormal _ =
-        case runActionOnly MkUnit of
-          OkC (actionTerm, ec2) =>
-            OkC (directHoleTerm actionTerm, ecSetDirectRows ec2 savedRows)
-          ErrC _ => runNormalOnly MkUnit
+      runNormalOnly _ = checkEFuelNormal fuel globals ctx ec expr expected
+      runActionOnly _ = checkEFuelNormal (fuel - 1) globals ctx ec0 expr actionExpected
       runNormalThenAction _ =
         case runNormalOnly MkUnit of
           OkC (term, ec1) =>
@@ -3455,26 +3240,9 @@ checkEFuel fuel globals ctx ec expr expected =
                     ErrC e0
             else
               ErrC e0
-    in if not expectedIsAction && doMarkerHead expr then
-         runNormalThenAction MkUnit
-       else if not expectedIsAction && exprIsActionSugar expr then
-         runActionThenNormal MkUnit
-       else
-         runNormalThenAction MkUnit
+    in runNormalThenAction MkUnit
   else
-    checkEFuelNoBind fuel globals ctx ec expr expected
-
-checkEFuelNoBind : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
-checkEFuelNoBind fuel globals ctx ec expr expected =
-  if fuel <= 0 then
-    icFuel "inference"
-  else
-    Compiler.Common.Check.bind (tryCheckEffMethod fuel globals ctx ec expr expected) (
-        \ms =>
-          case ms of
-            Just p => OkC p
-            Nothing => checkEFuelNormal fuel globals ctx ec expr expected
-      )
+    checkEFuelNormal fuel globals ctx ec expr expected
 
 checkEFuelNormal : Int -> List (String, Term) -> Ctx -> Ec -> Expr -> Value -> Check (Term, Ec)
 checkEFuelNormal fuel globals ctx ec expr expected =
@@ -4096,23 +3864,6 @@ checkEFuelNoRowPlainGo fuel globals ctx ec expr expected =
 -- （签名行必填，`checkBindingSigs`）。绑定签名由 `bindingToExpr` 变换成带隐式字典 Pi 的
 -- 类型并合成 `@vuna@ascribe` 应用，值一律按签名以 checking 模式精化，因此这里不再区分来源。
 -- ---------------------------------------------------------------
-directIsEffType : Ec -> Value -> Bool
-directIsEffType ec ty =
-  case zeroArgArrowParts (ecLangOf ec) (forceVal ec ty) of
-    Just _ => True
-    Nothing => False
-
--- | 动作值/一阶 handler 的边界：`() ->{r} a` 动作值与箭头行 thunk
--- 都按动作值传参，direct-style 检查不自动执行实参。
-directIsActionValueType : Ec -> Value -> Bool
-directIsActionValueType ec ty =
-  if directIsEffType ec ty then
-    True
-  else
-    case forceVal ec ty of
-      VPi _ _ _ row _ _ => not (isNilRowValueDirect (ecLangOf ec) row)
-      _ => False
-
 -- `bindSig` 是 `Maybe BindingSig`；不依赖 Maybe 的辅助函数名，直接模式匹配。
 isNothingMaybe : Maybe a -> Bool
 isNothingMaybe Nothing = True

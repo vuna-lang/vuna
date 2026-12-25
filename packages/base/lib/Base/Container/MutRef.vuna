@@ -18,7 +18,7 @@ cell (MutRef r) = r
 
 -- | 分配一个新单元（初值由调用方给）。
 export new : a ->{mut} (MutRef a)
-new x = pure (MutRef (@vuna@prim_mrefNew x))
+new x = MutRef (@vuna@prim_mrefNew x)
 
 -- | 读当前值。
 export read : MutRef a ->{mut} a

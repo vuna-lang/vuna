@@ -43,18 +43,18 @@ packageFilesEff root =
     manifestFiles = readManifestFile root
     libR = collectDirFiles ignoreCtx pkgSourceDepth root "lib"
   in case libR of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC libFiles =>
         let
           appR = collectDirFiles ignoreCtx pkgSourceDepth root "apps"
         in case appR of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC appsFiles =>
               let
                 testR = collectDirFiles ignoreCtx pkgSourceDepth root "tests"
               in case testR of
-                  ErrC e => pure (ErrC e)
-                  OkC testFiles => pure $ OkC $ sortByPath $ append manifestFiles $ append libFiles $ append appsFiles testFiles
+                  ErrC e => (ErrC e)
+                  OkC testFiles => OkC $ sortByPath $ append manifestFiles $ append libFiles $ append appsFiles testFiles
 
 -- 目录深度预算只在**下钻**时消耗（同一层的兄弟项共用父级的预算）。合法树受宿主路径
 -- 长度约束（PATH_MAX 4096，每层至少 2 字节 ⇒ 深度 ≤ 2048），因此 4096 对合法输入
@@ -71,12 +71,12 @@ readManifestFile root =
         content = readFile "${root}/vuna.toml"
       in [PackageFile "vuna.toml" content]
     else
-      pure []
+      []
 
 collectDirFiles : IgnoreContext -> Int -> String -> String ->{fs} (Check (List PackageFile))
 collectDirFiles ctx fuel root rel =
   if fuel <= 0 then
-    pure (icFuel "package file collection")
+    (icFuel "package file collection")
   else
     let
       dir = if rel == "" then root else "${root}/${rel}"
@@ -89,53 +89,53 @@ collectDirFiles ctx fuel root rel =
           names = readDir dir
         in collectNames ctx2 fuel root rel names
       else
-        pure (OkC [])
+        (OkC [])
 
 collectNames : IgnoreContext -> Int -> String -> String -> List String ->{fs} (Check (List PackageFile))
-collectNames ctx fuel root rel [] = pure (OkC [])
+collectNames ctx fuel root rel [] = (OkC [])
 collectNames ctx fuel root rel (name :: rest) =
   if fuel <= 0 then
-    pure (icFuel "package file collection")
+    (icFuel "package file collection")
   else
     let
       hereR = walkName ctx fuel root rel name
     in case hereR of
-        ErrC e => pure (ErrC e)
+        ErrC e => (ErrC e)
         OkC here =>
           let
             thereR = collectNames ctx fuel root rel rest
           in case thereR of
-              ErrC e => pure (ErrC e)
-              OkC there => pure $ OkC $ append here there
+              ErrC e => (ErrC e)
+              OkC there => OkC $ append here there
 
 walkName : IgnoreContext -> Int -> String -> String -> String ->{fs} (Check (List PackageFile))
 walkName ctx fuel root rel name =
   if fuel <= 0 then
-    pure (icFuel "package file collection")
+    (icFuel "package file collection")
   else
     case name of
-      "." => pure (OkC [])
-      ".." => pure (OkC [])
+      "." => (OkC [])
+      ".." => (OkC [])
       _ =>
         if skipSourceDir name then
-          pure (OkC [])
+          (OkC [])
         else
           let
             childRel = if rel == "" then name else "${rel}/${name}"
             childPath = "${root}/${childRel}"
           in if isIgnored ctx childRel False then
-            pure (OkC [])
+            (OkC [])
           else
             let
               isDir = isDirectory childPath
             in if isDir then
-                if isIgnored ctx childRel True then pure (OkC []) else collectDirFiles ctx (fuel - 1) root childRel
+                if isIgnored ctx childRel True then (OkC []) else collectDirFiles ctx (fuel - 1) root childRel
               else if endsWith ".vuna" name then
                 let
                   content = readFile childPath
                 in (OkC [PackageFile childRel content])
               else
-                pure (OkC [])
+                (OkC [])
 
 filePathLe : PackageFile -> PackageFile -> Bool
 filePathLe a b = a.pfPath <= b.pfPath
@@ -149,8 +149,8 @@ packageSourceEff root manifest =
   let
     filesR = packageFilesEff root
   in case filesR of
-      ErrC e => pure (ErrC e)
-      OkC files => pure $ OkC $ PackageSource (packageNameOf manifest) (exportsOf manifest) (map depKeyOf manifest.manifestDependencies) files
+      ErrC e => (ErrC e)
+      OkC files => OkC $ PackageSource (packageNameOf manifest) (exportsOf manifest) (map depKeyOf manifest.manifestDependencies) files
 
 packageNameOf : Manifest -> String
 packageNameOf manifest =

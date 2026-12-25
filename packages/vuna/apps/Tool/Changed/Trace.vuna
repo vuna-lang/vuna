@@ -63,7 +63,7 @@ expand path =
   let
     exists = fileExists path
   in if not exists then
-      pure []
+      []
     else
       let
         isDir = isDirectory path
@@ -99,12 +99,12 @@ loadTrace root =
     dir = traceRoot root
     exists = fileExists dir
   in if not exists then
-      pure []
+      []
     else
       let
         isDir = isDirectory dir
       in if not isDir then
-          pure []
+          []
         else
           let
             names = readDir dir
@@ -142,11 +142,11 @@ moduleNameOfFile path =
   let
     ctxR = contextForFile path
   in case ctxR of
-      ErrC _ => pure Nothing
+      ErrC _ => Nothing
       OkC ctx =>
         case moduleIdentityOfPath (contextScanRoots ctx) path of
-          NamedModule name _ => pure (Just name)
-          AnonymousModule => pure Nothing
+          NamedModule name _ => (Just name)
+          AnonymousModule => Nothing
 
 -- | 所有 case trace 里出现过的模块：用来判断「改动的模块有没有任何夹具覆盖」。
 export coveredModules : String ->{fs} (List String)
@@ -203,9 +203,9 @@ moduleOfChange root f =
           name = moduleNameOfFile abs
         in (name, isJust name)
       else
-        pure (Nothing, False)
+        (Nothing, False)
   else
-    pure (Nothing, False)
+    (Nothing, False)
 
 -- | 内部：代码类改动（`lib/` / `apps/`）。
 isCodeFile : FileChange -> Bool

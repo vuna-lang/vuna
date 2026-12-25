@@ -27,7 +27,7 @@ buildVersionEff =
 
 -- | 内部：读第一个存在的文件（去首尾空白）。
 readFirst : List String ->{fs} (Maybe String)
-readFirst [] = pure Nothing
+readFirst [] = Nothing
 readFirst (path :: rest) =
   let
     exists = fileExists path

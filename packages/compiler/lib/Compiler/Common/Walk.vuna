@@ -27,7 +27,7 @@ collectFilesEff skipDir keep root =
         ctx = ignoreContextEff root
       in collectGo skipDir keep 1048576 ctx root ""
     else
-      pure []
+      []
 
 -- | 内部：带 fuel 的递归收集。目录树是文件系统图（符号链接可成环），递归无法用结构
 -- 下降证明，因此用显式 fuel：每进入下一层目录消耗 1，触底硬失败。
@@ -48,17 +48,17 @@ walkName skipDir keep fuel ctx dir rel name =
     walkFuelExhausted "directory walk"
   else
     case name of
-      "." => pure []
-      ".." => pure []
-      ".git" => pure []
+      "." => []
+      ".." => []
+      ".git" => []
       _ =>
         if skipDir name then
-          pure []
+          []
         else
           let
             rel2 = if rel == "" then name else "${rel}/${name}"
           in if isIgnored ctx rel2 False then
-            pure []
+            []
           else
             let
               path = "${dir}/${name}"
@@ -76,7 +76,7 @@ pathExistsDir path =
 -- | 效果版的 `concatMap`：逐项执行、把各段列表按顺序拼起来（顺序与纯 `concatMap` 一致）。
 --   工具链里「扫若干根目录 / 若干模块，每个产出一段列表」都用它，不再各自重写一份。
 export concatMapEff : {r : Row} -> (a ->{ | r} (List b)) -> List a ->{ | r} (List b)
-concatMapEff f [] = pure []
+concatMapEff f [] = []
 concatMapEff f (x :: rest) =
   let
     xs = f x
@@ -85,7 +85,7 @@ concatMapEff f (x :: rest) =
 
 -- | 效果版 `map`：逐项执行并收集（求值顺序同纯 `map`，先第一项再余下）。
 export mapEff : {r : Row} -> (a ->{ | r} b) -> List a ->{ | r} (List b)
-mapEff f [] = pure []
+mapEff f [] = []
 mapEff f (x :: rest) =
   let
     y = f x
@@ -94,7 +94,7 @@ mapEff f (x :: rest) =
 
 -- | 效果版 `mapMaybe`：`Nothing` 的项跳过。
 export mapMaybeEff : {r : Row} -> (a ->{ | r} (Maybe b)) -> List a ->{ | r} (List b)
-mapMaybeEff f [] = pure []
+mapMaybeEff f [] = []
 mapMaybeEff f (x :: rest) =
   let
     m = f x

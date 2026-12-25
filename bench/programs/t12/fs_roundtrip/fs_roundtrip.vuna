@@ -6,7 +6,7 @@ content : String
 content = "vuna-bench-fs-roundtrip"
 
 rounds : Nat -> String -> Int ->{fs} Int
-rounds 0 _ acc = pure acc
+rounds 0 _ acc = acc
 rounds (Succ m) path acc =
   let
     _ = writeFile path content

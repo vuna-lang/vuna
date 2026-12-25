@@ -40,7 +40,7 @@ compileBackendWithOpts level ctx entry printResult outDir debug =
     -- 也把本次精化结果写回同一份接口缓存。
     checked = elabTargetChecked ctx (TargetEntry entry)
   in case checked of
-      ErrC e => pure (ErrC e)
+      ErrC e => (ErrC e)
       OkC pair =>
         let
           program = (secondOf pair).checkedProgram
@@ -48,7 +48,7 @@ compileBackendWithOpts level ctx entry printResult outDir debug =
           lang = program.dtProgLang
           lowered = lowerProgramForCodegenEff lang ctx entryMain program.dtProgDatas program.dtProgDefs program.dtProgGlobals
         in case lowered of
-            ErrC e => pure (ErrC e)
+            ErrC e => (ErrC e)
             OkC loweredProgram =>
               runNativeBackend lang level ctx entry (Evidence.evidenceProgram lang loweredProgram) printResult outDir debug
 
@@ -63,7 +63,7 @@ lowerProgramForCodegen ln entryMain datas defs globals =
 -- | codegen 的 lowering 入口：固定模块级装配。
 export lowerProgramForCodegenEff : LangNames -> PackageContext -> String -> List DtData -> List DtDef -> List (String, Term) ->{fs, env, EffProcess.process} (Check IrProgram)
 lowerProgramForCodegenEff ln _ctx entryMain datas defs globals =
-  pure (lowerProgramForCodegen ln entryMain datas defs globals)
+  (lowerProgramForCodegen ln entryMain datas defs globals)
 
 -- | 装配单元名 → 闭包模块（单元名就是模块名；同名的依赖包模块在 loader 侧已消歧）。
 findModByName : String -> List ClosureMod -> Maybe ClosureMod
@@ -87,7 +87,7 @@ runNativeBackend lang level ctx entry program printResult outDir debug =
   let
     program0 = normalizeRtLocPathsProgram (nativeLocNorm ctx entry) program
   in case validateTarget "native" program0.irProgUnit of
-    ErrC e => pure (ErrC e)
+    ErrC e => (ErrC e)
     OkC _ => emitNativeProgram lang level ctx program0 printResult outDir debug
 
 -- | native 后端错误 → 结构化诊断：ICE 走 `IC_`，目标/后端拒绝走 `CG_BackendRejected`；
@@ -119,7 +119,7 @@ emitNativeProgram lang level ctx program printResult outDir debug =
     dbgText = if debug then "1" else "0"
     salt = "${identity}|${strFromInt (optLevelToInt level)}|debug=${dbgText}"
   in case NativeModule.buildWithLevelCacheDebug lang level fullChecks salt cached program printResult debug of
-        NativeModel.NativeRejected err => pure $ ErrC $ nativeErrDiag err
+        NativeModel.NativeRejected err => ErrC $ nativeErrDiag err
         NativeModel.NativeOk mod =>
           let
             files = NativeRender.renderFiles mod
@@ -154,7 +154,7 @@ readNativeCacheOne ctx m =
 
 -- | 写回本次 miss 的模块产物；文本从本次渲染结果里按模块 key 取。
 writeNativeCachesEff : PackageContext -> List ClosureMod -> List (String, String) -> List NativeUnitWrite ->{fs, env} Int
-writeNativeCachesEff _ _ _ [] = pure 0
+writeNativeCachesEff _ _ _ [] = 0
 writeNativeCachesEff ctx mods files (w :: rest) =
   case findModByName w.nuwModule mods of
     Nothing => writeNativeCachesEff ctx mods files rest
@@ -173,7 +173,7 @@ writeNativeCachesEff ctx mods files (w :: rest) =
 
 -- | 把后端文件集写到 `outDir`（父目录按需创建；路径是后端给的相对路径）。
 writeNativeFiles : String -> List (String, String) ->{fs, EffProcess.process} Int
-writeNativeFiles _ [] = pure 0
+writeNativeFiles _ [] = 0
 writeNativeFiles outDir (f :: rest) =
   let
     _ = ensureDirPath (parentOfPath "${outDir}/${firstOf f}")

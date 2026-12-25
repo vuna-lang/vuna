@@ -87,7 +87,7 @@ readBaseIfaces baseDir =
   let
     ctxR = contextForDir baseDir
   in case ctxR of
-      ErrC _ => pure Nothing
+      ErrC _ => Nothing
       OkC ctx => ifacesForContextEff ctx
 
 -- | 内部：会话可用性——缓存目录命中就直接用，否则读一次接口并写回（读失败或为空
@@ -98,7 +98,7 @@ ensureSession sess baseDir =
   let
     s = MutRef.read sess
   in if sesDirOf s == baseDir && listLength (sesIfacesOf s) > 0 then
-      pure $ Just $ sesIfacesOf s
+      Just $ sesIfacesOf s
     else
       let
         ifacesR = readBaseIfaces baseDir
@@ -108,19 +108,19 @@ ensureSession sess baseDir =
             let
               warmed = warmBaseIfaces baseDir
             in if not warmed then
-                pure Nothing
+                Nothing
               else
                 let
                   retry = readBaseIfaces baseDir
                 in case retry of
-                    Nothing => pure Nothing
+                    Nothing => Nothing
                     Just ifaces => commitSession sess s baseDir ifaces
 
 -- | 内部：把读到的依赖接口写回会话。
 commitSession : MutRef Session -> Session -> String -> List ElabUnit ->{MutOp} (Maybe (List ElabUnit))
 commitSession sess s baseDir ifaces =
   if listLength ifaces == 0 then
-    pure Nothing
+    Nothing
   else
     let
       _ = MutRef.write sess $ Session (sesRootOf s) baseDir ifaces (sesAuxOf s) $ sesEvalAuxOf s
@@ -132,7 +132,7 @@ warmBaseIfaces baseDir =
   let
     pkgR = loadPackage baseDir
   in case pkgR of
-      ErrC _ => pure False
+      ErrC _ => False
       OkC pkg =>
         let
           checked = checkPackage False True checkScopesLibApp pkg
@@ -148,12 +148,12 @@ sessionCheckSample sess baseDir source =
   let
     ses = ensureSession sess baseDir
   in case ses of
-      Nothing => pure Nothing
+      Nothing => Nothing
       Just ifaces =>
         let
           ctxR = contextForFile source
         in case ctxR of
-            ErrC e => pure $ Just $ CheckSample (Just e) []
+            ErrC e => Just $ CheckSample (Just e) []
             OkC ctx =>
               let
                 text = readFile source
@@ -162,7 +162,7 @@ sessionCheckSample sess baseDir source =
                 -- 同一分派：按 loader 路径身份区分入口与具名库模块。
                 mode = dtFileCheckModeOfPath ctx source
               in case mode of
-                  ErrC e => pure $ Just $ CheckSample (Just e) []
+                  ErrC e => Just $ CheckSample (Just e) []
                   OkC FcmModule =>
                     let
                       result = dtCheckSourceIncremental PmStrict ctx source text ifaces [] (sesAuxOf s) False
@@ -177,10 +177,10 @@ sessionCheckSample sess baseDir source =
 applyCheckResult : MutRef Session -> Session -> String -> List ElabUnit -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) ->{MutOp} (Maybe CheckSample)
 applyCheckResult sess s baseDir ifaces result =
   case result of
-    ErrC e => pure $ Just $ CheckSample (Just e) []
+    ErrC e => Just $ CheckSample (Just e) []
     OkC (applied, diags, _checked, aux) =>
       if not applied then
-        pure Nothing
+        Nothing
       else
         let
           _ = MutRef.write sess $ Session (sesRootOf s) baseDir ifaces aux $ sesEvalAuxOf s
@@ -192,12 +192,12 @@ sessionEvalSample sess baseDir source =
   let
     ses = ensureSession sess baseDir
   in case ses of
-      Nothing => pure Nothing
+      Nothing => Nothing
       Just ifaces =>
         let
           ctxR = contextForFile source
         in case ctxR of
-            ErrC e => pure $ Just $ EvalSample (Just e) ""
+            ErrC e => Just $ EvalSample (Just e) ""
             OkC ctx =>
               let
                 text = readFile source
@@ -210,10 +210,10 @@ sessionEvalSample sess baseDir source =
 applyEvalResult : MutRef Session -> Session -> String -> List ElabUnit -> Check (Bool, String, Maybe AuxCache) ->{MutOp} (Maybe EvalSample)
 applyEvalResult sess s baseDir ifaces result =
   case result of
-    ErrC e => pure $ Just $ EvalSample (Just e) ""
+    ErrC e => Just $ EvalSample (Just e) ""
     OkC (applied, out, aux) =>
       if not applied then
-        pure Nothing
+        Nothing
       else
         let
           _ = MutRef.write sess (Session (sesRootOf s) baseDir ifaces (sesAuxOf s) aux)

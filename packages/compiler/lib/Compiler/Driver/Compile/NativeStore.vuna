@@ -101,7 +101,7 @@ readNativeUnitEff ctx m =
               raw = readFile path
             in (decodeNativeUnit tag raw)
           else
-            pure Nothing
+            Nothing
       )
 
 -- | 写一个模块的 native 产物（内容不变返回 0）。
