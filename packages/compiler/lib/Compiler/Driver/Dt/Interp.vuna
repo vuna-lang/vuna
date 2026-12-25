@@ -98,10 +98,7 @@ interpMainShow table sols mainVal =
 
 -- | 卡住值的展示：只取前 300 字符。未归约项可能很深，诊断给能定位的头部即可。
 export stuckText : Value -> String
-stuckText v =
-  let
-    s = showValueAt 6 v
-  in if strLength s > 300 then substring 0 300 s ++ "…" else s
+stuckText v = showValueBounded 300 6 v
 
 -- | main 的动作层类别："Action"（语义非空行的零参箭头入口）/ ""（纯 main）。
 -- 与 Elab/Lowering 共用 `Core.MainEntry` 的行分类，不读语法上的空行构造子。
