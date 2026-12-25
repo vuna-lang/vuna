@@ -21,10 +21,15 @@ description: 管理 vuna 仓库的 GitHub PR。
 ## 开 PR
 
 ```console
-.agents/skills/vuna-pr/scripts/pr.sh open --body-file /tmp/opencode/pr-body.md
+# 无关联 issue
+.agents/skills/vuna-pr/scripts/pr.sh open --body-file /tmp/opencode/pr-body.md --no-issue
+
+# 完整解决 issue：脚本在正文去重追加 Closes #N
+.agents/skills/vuna-pr/scripts/pr.sh open --body-file /tmp/opencode/pr-body.md --issue 1234
 ```
 
 - 正文写清改动、验证结果和影响面；标题默认取分支首个提交，需符合 Conventional Commits。
+- issue 联动只认正文：完整解决用 `Closes #N`，部分完成用 `Refs #N`；无关联 issue 必须显式加 `--no-issue`。优先用 `--issue N` 让脚本补链接，避免漏写成普通叙述。
 - 默认阻塞到合并或需要人工处理；只有用户明确要求不阻塞时才加 `--no-wait`。
 - `--draft` 不守候；转 ready 后再 `wait`。
 
