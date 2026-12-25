@@ -6,7 +6,9 @@
 
 import Base
 import Base.Data.List
-import Base.Effect.MutOp
+import Compiler.Common.MutRef
+import Base.Effect.St
+import Apps.Test.App.Pipeline.Session
 import Base.Effect.Process as EffProcess
 import Test.Env as TEnv
 import Compiler.Common.Check
@@ -82,22 +84,22 @@ interpIn : String ->{fs, env, EffProcess.process} (Check String)
 interpIn path = Apps.Test.App.InProc.interpFile path
 
 -- | 会话优先的 interp（不可用时同进程内回退全量）。
-export interpSession : VEnv.Env -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Check String)
-interpSession env source = @vuna@scope@mut (\_ => interpSessionIn env source) ()
+export interpSession : {s : Type} -> VEnv.Env -> MutRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Check String)
+interpSession env sess source = interpSessionIn env sess source
 
 -- | 内部：会话 interp 的实际动作行。
-interpSessionIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, mut} (Check String)
-interpSessionIn env source =
-  Apps.Test.App.InProc.interpFileSessioned env.envSession env.envBase source
+interpSessionIn : {s : Type} -> VEnv.Env -> MutRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Check String)
+interpSessionIn env sess source =
+  Apps.Test.App.InProc.interpFileSessioned sess env.envBase source
 
 -- | 会话优先的 check（不可用时同进程内回退全量）。
-export checkSessionOnly : VEnv.Env -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Check (List Diagnostic))
-checkSessionOnly env source = @vuna@scope@mut (\_ => checkSessionOnlyIn env source) ()
+export checkSessionOnly : {s : Type} -> VEnv.Env -> MutRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Check (List Diagnostic))
+checkSessionOnly env sess source = checkSessionOnlyIn env sess source
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionOnlyIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, mut} (Check (List Diagnostic))
-checkSessionOnlyIn env source =
-  Apps.Test.App.InProc.checkFileSessioned env.envSession env.envBase source
+checkSessionOnlyIn : {s : Type} -> VEnv.Env -> MutRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Check (List Diagnostic))
+checkSessionOnlyIn env sess source =
+  Apps.Test.App.InProc.checkFileSessioned sess env.envBase source
 
 -- | 进程内 compile 到输出目录。
 export compile : String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Check (Int, List Diagnostic))
@@ -116,13 +118,13 @@ checkPackageIn : String ->{fs, env, EffProcess.process, clock} (Check (List Diag
 checkPackageIn dir = Apps.Test.App.InProc.checkPackageAt dir
 
 -- | 进程内会话 check；返回是否命中会话与诊断。
-export checkSession : VEnv.Env -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} (Bool, Check (List Diagnostic))
-checkSession env source = @vuna@scope@mut (\_ => checkSessionIn env source) ()
+export checkSession : {s : Type} -> VEnv.Env -> MutRef s Session -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} (Bool, Check (List Diagnostic))
+checkSession env sess source = checkSessionIn env sess source
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, mut} (Bool, Check (List Diagnostic))
-checkSessionIn env source =
-  Apps.Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
+checkSessionIn : {s : Type} -> VEnv.Env -> MutRef s Session -> String ->{fs, env, EffProcess.process, clock, st s} (Bool, Check (List Diagnostic))
+checkSessionIn env sess source =
+  Apps.Test.App.InProc.checkFileSessionedTracked sess env.envBase source
 
 -- | case 私有的 codegen 输出目录。
 export uniqueOutDir : VEnv.Env -> String -> String

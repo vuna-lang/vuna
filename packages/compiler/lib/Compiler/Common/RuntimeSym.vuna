@@ -90,19 +90,9 @@ export data IrRtContractSym(..) : Type where
   RtGtFloat : IrRtContractSym
   RtGeFloat : IrRtContractSym
   RtEffTimeUs : IrRtContractSym
-  RtPrimMrefNew : IrRtContractSym
-  RtPrimMrefRead : IrRtContractSym
-  RtPrimMrefWrite : IrRtContractSym
   RtPrimMrefNewSt : IrRtContractSym
   RtPrimMrefReadSt : IrRtContractSym
   RtPrimMrefWriteSt : IrRtContractSym
-  RtPrimDynNew : IrRtContractSym
-  RtPrimDynGet : IrRtContractSym
-  RtPrimDynSet : IrRtContractSym
-  RtPrimDynPush : IrRtContractSym
-  RtPrimDynLen : IrRtContractSym
-  RtPrimDynClear : IrRtContractSym
-  RtPrimDynToArray : IrRtContractSym
   RtPrimDynNewSt : IrRtContractSym
   RtPrimDynGetSt : IrRtContractSym
   RtPrimDynSetSt : IrRtContractSym
@@ -256,19 +246,9 @@ irRtContractSymText RtLeFloat = "bi_le_float"
 irRtContractSymText RtGtFloat = "bi_gt_float"
 irRtContractSymText RtGeFloat = "bi_ge_float"
 irRtContractSymText RtEffTimeUs = "effTimeUs"
-irRtContractSymText RtPrimMrefNew = "@vuna@prim_mrefNew"
-irRtContractSymText RtPrimMrefRead = "@vuna@prim_mrefRead"
-irRtContractSymText RtPrimMrefWrite = "@vuna@prim_mrefWrite"
 irRtContractSymText RtPrimMrefNewSt = "@vuna@prim_mrefNewSt"
 irRtContractSymText RtPrimMrefReadSt = "@vuna@prim_mrefReadSt"
 irRtContractSymText RtPrimMrefWriteSt = "@vuna@prim_mrefWriteSt"
-irRtContractSymText RtPrimDynNew = "@vuna@prim_dynNew"
-irRtContractSymText RtPrimDynGet = "@vuna@prim_dynGet"
-irRtContractSymText RtPrimDynSet = "@vuna@prim_dynSet"
-irRtContractSymText RtPrimDynPush = "@vuna@prim_dynPush"
-irRtContractSymText RtPrimDynLen = "@vuna@prim_dynLen"
-irRtContractSymText RtPrimDynClear = "@vuna@prim_dynClear"
-irRtContractSymText RtPrimDynToArray = "@vuna@prim_dynToArray"
 irRtContractSymText RtPrimDynNewSt = "@vuna@prim_dynNewSt"
 irRtContractSymText RtPrimDynGetSt = "@vuna@prim_dynGetSt"
 irRtContractSymText RtPrimDynSetSt = "@vuna@prim_dynSetSt"
@@ -425,19 +405,9 @@ rtTargetSupportOf RtLeFloat = RtSupportAll
 rtTargetSupportOf RtGtFloat = RtSupportAll
 rtTargetSupportOf RtGeFloat = RtSupportAll
 rtTargetSupportOf RtEffTimeUs = RtSupportAll
-rtTargetSupportOf RtPrimMrefNew = RtSupportAll
-rtTargetSupportOf RtPrimMrefRead = RtSupportAll
-rtTargetSupportOf RtPrimMrefWrite = RtSupportAll
 rtTargetSupportOf RtPrimMrefNewSt = RtSupportAll
 rtTargetSupportOf RtPrimMrefReadSt = RtSupportAll
 rtTargetSupportOf RtPrimMrefWriteSt = RtSupportAll
-rtTargetSupportOf RtPrimDynNew = RtSupportAll
-rtTargetSupportOf RtPrimDynGet = RtSupportAll
-rtTargetSupportOf RtPrimDynSet = RtSupportAll
-rtTargetSupportOf RtPrimDynPush = RtSupportAll
-rtTargetSupportOf RtPrimDynLen = RtSupportAll
-rtTargetSupportOf RtPrimDynClear = RtSupportAll
-rtTargetSupportOf RtPrimDynToArray = RtSupportAll
 rtTargetSupportOf RtPrimDynNewSt = RtSupportAll
 rtTargetSupportOf RtPrimDynGetSt = RtSupportAll
 rtTargetSupportOf RtPrimDynSetSt = RtSupportAll

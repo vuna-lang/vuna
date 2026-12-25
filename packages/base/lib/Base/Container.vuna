@@ -1,5 +1,5 @@
 -- | 容器门面：语义容器 `Sequence` / `Stack` / `Queue` / `Set` / `Map` 的稳定公开面，
--- 以及过渡期仍保留的存储实现 `Array` / `MutDynArray` / `MutRef` / `Scope` / `HashMap`。
+-- 以及过渡期仍保留的存储实现 `Array` / `MutDynArray` / `MutRef` / `HashMap`。
 --
 -- 语义容器隐藏构造子与存储布局，公开操作、顺序、复杂度与可变性契约写在各自模块文档；
 -- 普通遍历优先用折叠接口，不依赖内部表示。只提供路径（不扁平重导出）：这些模块在
@@ -15,6 +15,5 @@ export module Base.Container.Set as Set
 export module Base.Container.Map as Map
 export module Base.Container.MutDynArray as MutDynArray
 export module Base.Container.MutRef as MutRef
-export module Base.Container.Scope as Scope
 export module Base.Container.HashMap as HashMap
 export module Base.Container.Array as Array

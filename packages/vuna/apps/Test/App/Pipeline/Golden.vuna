@@ -2,7 +2,10 @@
 
 import Base
 import Base.Data.List
+import Compiler.Common.MutRef
 import Base.Effect.Process as EffProcess
+import Base.Effect.St
+import Apps.Test.App.Pipeline.Session
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve
@@ -15,20 +18,20 @@ import Apps.Test.App.Pipeline.Env as VEnv
 import Apps.Test.App.Pipeline.Judge as Judge
 
 -- | 按矩阵分类选择解释执行或独立构建执行的 golden。
-export dispatch : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
-dispatch env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare matrix =
+export dispatch : {s : Type} -> VEnv.Env -> MutRef s Session -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+dispatch env sess timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare matrix =
   if matrixLayerOf matrix == "effect" then
     crossBody env timeout caseName source expected
   else
-    goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare
+    goldenBody env sess timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare
 
 -- | 内部：矩阵分层。
 matrixLayerOf : String -> String
 matrixLayerOf = Matrix.layerOf
 
 -- | 单目标 golden：默认解释执行；`--verify-compile` / `interp_compile` 名单走编译。
-export goldenBody : VEnv.Env -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
-goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare =
+export goldenBody : {s : Type} -> VEnv.Env -> MutRef s Session -> Int -> String -> String -> String -> Bool -> Bool -> Bool -> Bool -> Bool ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+goldenBody env sess timeout caseName source expected wantInterp wantCheck wantCompile wantRun wantCompare =
   let
     inInterpCompile = memName caseName env.envInterpCompile
     wantInterpA = wantInterp && env.envExec /= "compile" && not inInterpCompile
@@ -43,10 +46,10 @@ goldenBody env timeout caseName source expected wantInterp wantCheck wantCompile
     expectedText = Action.trimNewlines expectedRaw
     interpR =
       if wantInterpA then
-        Action.interpSession env source
+        Action.interpSession env sess source
       else
         (Judge.skippedCheck "interp off")
-    checkR = if wantCheckA then Action.checkSessionOnly env source else (OkC [])
+    checkR = if wantCheckA then Action.checkSessionOnly env sess source else (OkC [])
     staging = "${env.envTmp}/stage-${Action.safeName caseName}"
     compileR =
       if wantCompileA then

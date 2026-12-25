@@ -11,8 +11,9 @@
   原语效应标记，普通源码不可命名且不能被 handler 消去，只在入口执行；`console` / `clock` /
   `env` / `fs` 声明在隐式 Prelude，`process` / `stdin` / `tty` 声明在 Base。入口自动安装
   编译器注入的内部默认实现把剩余标准效应转成 `{io}`，用户 handler 可先拦截并产生纯结果。
-  实例 tag / `mask @tag` 已删除；本地可变状态是 `mut`，由编译器内部局部作用域 helper 在
-  `with*` 边界关闭（后续迁移到带作用域参数的 `st s`）。
+  实例 tag / `mask @tag` 已删除；本地可变状态是编译器注入的 label-only 效应 `st s`，
+  由内部作用域 helper 在 `withST` / `withSTPure`（以及 `withMut*` 包装）边界只关闭匹配的
+  `st s`，句柄携带 `s` 且不能逃逸。
 - **行式记录**：`Struct` 是唯一积表示（字段按 label 规范排序，行擦除）；名义记录用 `record`
   字段语法包住 `Struct`，运行时即 `Struct` 值；闭形字段访问静态定位，开行投影由调用点计算
   offset 证据，不再有 `HasField`。

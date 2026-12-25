@@ -466,6 +466,7 @@ auditLedger _parsed =
             ErrC e => toolFailure (diagText e)
             OkC suites =>
               let
+                discovered : Check (List (Case Unit))
                 discovered = discoverAll suites
               in case discovered of
                   ErrC e => toolFailure (diagText e)
@@ -486,15 +487,15 @@ auditLedger _parsed =
                     in (if List.length problems + List.length stale + List.length unweighted == 0 then 0 else 1)
 
 -- | 内部：未认领 feature 的 discovery case。
-unclaimedProblems : List Case -> List String
+unclaimedProblems : {s : Type} -> List (Case s) -> List String
 unclaimedProblems cases = map unclaimedHint (filter caseUnclaimed cases)
 
 -- | 内部：case 是否还没有认领 feature。
-caseUnclaimed : Case -> Bool
+caseUnclaimed : {s : Type} -> Case s -> Bool
 caseUnclaimed c = c.caseFeatures == []
 
 -- | 内部：未认领 case 的提示（认领写在定义它的 family manifest 的 `[case]`）。
-unclaimedHint : Case -> String
+unclaimedHint : {s : Type} -> Case s -> String
 unclaimedHint c =
   if c.caseManifest == "" then
     "unclaimed case: ${c.caseName} (add a feature where it is declared)"
@@ -532,11 +533,13 @@ takeFirst n xs =
       x :: rest => x :: takeFirst (n - 1) rest
 
 -- | 内部：逐个 suite discovery。
-discoverAll : List Suite ->{fs, env} (Check (List Case))
+discoverAll : {s : Type} -> List Suite ->{fs, env} (Check (List (Case s)))
 discoverAll [] = (OkC [])
 discoverAll (suite :: rest) =
   let
+    here : List (Case s)
     here = discoverCases suite
+    more : Check (List (Case s))
     more = discoverAll rest
   in (
         case more of
@@ -545,9 +548,9 @@ discoverAll (suite :: rest) =
       )
 
 -- | 内部：case 名投影。
-caseNameOf : Case -> String
+caseNameOf : {s : Type} -> Case s -> String
 caseNameOf c = c.caseName
 
 -- | 内部：case 的 feature 认领投影。
-caseFeaturesOf : Case -> List String
+caseFeaturesOf : {s : Type} -> Case s -> List String
 caseFeaturesOf c = c.caseFeatures

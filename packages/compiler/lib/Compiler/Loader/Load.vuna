@@ -666,30 +666,6 @@ opaqueBaseName name =
 export isAbstractOpaqueName : String -> Bool
 isAbstractOpaqueName name = startsWith abstractOpaquePrefix name
 
--- | 旧锚点兼容：`Base.Effect.MutOp` 源码仍保留旧的 `MutOp` 数据族 / `mut` 别名供
--- bootstrap 旧编译器检查 contract；新编译器在进入模块表前丢弃它们，只保留下面注入的
--- `EffectLabelOnly` 元数据。登记见 TODO.md。
-isLegacyMutSourceModule : String -> Bool
-isLegacyMutSourceModule name = name == "Base.Effect.MutOp"
-
-isLegacyMutDecl : Decl -> Bool
-isLegacyMutDecl d =
-  case d of
-    DFamily@{ name = n, .. } => n == "MutOp"
-    DSig@{ name = n, .. } => n == "mut"
-    DFun@{ name = n, .. } => n == "mut"
-    _ => False
-
-sanitizeModuleDecls : String -> List Decl -> List Decl
-sanitizeModuleDecls name decls =
-  if isLegacyMutSourceModule name then filter (\d => not (isLegacyMutDecl d)) decls else decls
-
-sanitizeModuleExports : String -> List ExportSpec -> List ExportSpec
-sanitizeModuleExports name specs =
-  if isLegacyMutSourceModule name then
-    filter (\sp => not (memName (exportSpecName sp) ["MutOp", "mut"])) specs
-  else specs
-
 -- 解析后的声明 + 自动生成的字段选择器（`Loader.Selectors` 的规则）：冲突直接让加载失败。
 -- `effect` 保留声明并在同处派生构造子族 / sender 视图；后面的选择器、导出表与精化
 -- 都能看到同一份 effect 元数据。
@@ -725,11 +701,6 @@ preludeIoExport : List ExportEntry
 preludeIoExport =
   [ExportEntry { kind = "type", public = "io", target = "Prelude.Io.io", parent = "" }]
 
--- | 内部 `mut` 纯标签效应（`Base.Effect.MutOp`）的导出补齐。
-baseMutExport : List ExportEntry
-baseMutExport =
-  [ExportEntry { kind = "type", public = "mut", target = "Base.Effect.MutOp.mut", parent = "" }]
-
 -- | 内部 `st` 作用域状态标签效应（`Base.Effect.St`）的导出补齐。
 baseStExport : List ExportEntry
 baseStExport =
@@ -741,7 +712,6 @@ computeExports modules prefix imports decls extraExports extraReexports =
     newItems = append (map exportSpecToItem extraExports) extraReexports
     builtinEntries =
       if prefix == "Prelude.Io" then preludeIoExport
-      else if prefix == "Base.Effect.MutOp" then baseMutExport
       else if prefix == "Base.Effect.St" then baseStExport
       else []
   in Compiler.Common.Check.bind (explicitExports modules prefix decls imports newItems) (
@@ -1012,8 +982,8 @@ loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
     imports0 = sf.sourceFileImports
     fixities = sf.sourceFileFixities
     macros = sf.sourceFileMacros
-    decls = sanitizeModuleDecls name sf.sourceFileDecls
-    exports = sanitizeModuleExports name sf.sourceFileExports
+    decls = sf.sourceFileDecls
+    exports = sf.sourceFileExports
     reexports = sf.sourceFileReexports
     opacity = sf.sourceFileOpacity
     imports = namespaceImportsOf imports0 reexports
@@ -1340,8 +1310,8 @@ loadNamedModuleSource mode ctx label name source preloaded =
           imports0 = sf.sourceFileImports
           fixities = sf.sourceFileFixities
           macros = sf.sourceFileMacros
-          decls = sanitizeModuleDecls name sf.sourceFileDecls
-          exports = sanitizeModuleExports name sf.sourceFileExports
+          decls = sf.sourceFileDecls
+          exports = sf.sourceFileExports
           reexports = sf.sourceFileReexports
           opacity = sf.sourceFileOpacity
           rset = rootSetFor ctx

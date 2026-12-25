@@ -14,12 +14,12 @@
 -- `EvalSample`，`Check` 的构造与解构只发生在 [Apps.Test.App.InProc]。
 --
 -- 会话本身是 `runSuite` 用 `MutRef.withMutRef` 分配的句柄，作为普通值传给进程内
--- 探针：状态跨 case 复用、生命周期与一次 `runSuite` 相同；句柄本身可以继续传递或
--- 存进记录，读写要求行里有 `mut` 标记。
+-- 探针：状态跨 case 复用、生命周期与一次 `runSuite` 相同；句柄携带作用域 `s`，
+-- 读写要求行里有精确的 `st s` 标记。
 
 import Base
-import Base.Container.MutRef as MutRef
-import Base.Effect.MutOp
+import Compiler.Common.MutRef as MutRef
+import Base.Effect.St
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic
 import Compiler.Tool.Session
@@ -93,7 +93,7 @@ readBaseIfaces baseDir =
 -- | 内部：会话可用性——缓存目录命中就直接用，否则读一次接口并写回（读失败或为空
 -- 给 `Nothing`）。读失败时用本进程编译器 check 一次 base：内建 `Prelude` 不同的编译器代际
 -- 各有自己的状态命名空间（见 `Compiler.Driver.StoreNs`），另一代写下的接口不可直接复用。
-ensureSession : MutRef Session -> String ->{fs, clock, env, EffProcess.process, mut} (Maybe (List ElabUnit))
+ensureSession : {s : Type} -> MutRef s Session -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe (List ElabUnit))
 ensureSession sess baseDir =
   let
     s = MutRef.read sess
@@ -117,7 +117,7 @@ ensureSession sess baseDir =
                     Just ifaces => commitSession sess s baseDir ifaces
 
 -- | 内部：把读到的依赖接口写回会话。
-commitSession : MutRef Session -> Session -> String -> List ElabUnit ->{mut} (Maybe (List ElabUnit))
+commitSession : {s : Type} -> MutRef s Session -> Session -> String -> List ElabUnit ->{st s} (Maybe (List ElabUnit))
 commitSession sess s baseDir ifaces =
   if listLength ifaces == 0 then
     Nothing
@@ -143,7 +143,7 @@ warmBaseIfaces baseDir =
             )
 
 -- | check 样本：会话不可用返回 `Nothing`（调用方改走全量 `checkFile`）。
-export sessionCheckSample : MutRef Session -> String -> String ->{fs, clock, env, EffProcess.process, mut} (Maybe CheckSample)
+export sessionCheckSample : {s : Type} -> MutRef s Session -> String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe CheckSample)
 sessionCheckSample sess baseDir source =
   let
     ses = ensureSession sess baseDir
@@ -174,7 +174,7 @@ sessionCheckSample sess baseDir source =
 
 -- | 内部：把增量 check 结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。
-applyCheckResult : MutRef Session -> Session -> String -> List ElabUnit -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) ->{mut} (Maybe CheckSample)
+applyCheckResult : {s : Type} -> MutRef s Session -> Session -> String -> List ElabUnit -> Check (Bool, List Diagnostic, Maybe CheckedPackage, Maybe AuxCache) ->{st s} (Maybe CheckSample)
 applyCheckResult sess s baseDir ifaces result =
   case result of
     ErrC e => Just $ CheckSample (Just e) []
@@ -187,7 +187,7 @@ applyCheckResult sess s baseDir ifaces result =
         in Just $ CheckSample Nothing diags
 
 -- | interp 样本：会话不可用返回 `Nothing`（调用方改走全量 `dtEvalFile`）。
-export sessionEvalSample : MutRef Session -> String -> String ->{fs, clock, env, EffProcess.process, mut} (Maybe EvalSample)
+export sessionEvalSample : {s : Type} -> MutRef s Session -> String -> String ->{fs, clock, env, EffProcess.process, st s} (Maybe EvalSample)
 sessionEvalSample sess baseDir source =
   let
     ses = ensureSession sess baseDir
@@ -207,7 +207,7 @@ sessionEvalSample sess baseDir source =
 
 -- | 内部：把增量求值结果写回会话并包装成样本；`applied = False` 视为会话不可用
 -- （`Nothing`）。
-applyEvalResult : MutRef Session -> Session -> String -> List ElabUnit -> Check (Bool, String, Maybe AuxCache) ->{mut} (Maybe EvalSample)
+applyEvalResult : {s : Type} -> MutRef s Session -> Session -> String -> List ElabUnit -> Check (Bool, String, Maybe AuxCache) ->{st s} (Maybe EvalSample)
 applyEvalResult sess s baseDir ifaces result =
   case result of
     ErrC e => Just $ EvalSample (Just e) ""

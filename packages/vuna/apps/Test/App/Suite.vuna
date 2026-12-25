@@ -19,7 +19,10 @@ import Apps.Tool.SourceScan
 import Apps.Tool.Cli.Args
 import Apps.Cli.Command
 import Apps.Cli.Args
+import Compiler.Common.MutRef
 import Base.Effect.Process as EffProcess
+import Base.Effect.St
+import Apps.Test.App.Pipeline.Session
 import Test.Case as TCase
 import Test.Env as TEnv
 import Test.Stage as TStage
@@ -224,7 +227,7 @@ export record Suite(..) where
   suiteFamilies : List Family
 
 -- | 一个可执行的用例：元数据 + 可由 `Env` 物化的 `Test.Case` body。
-export record Case(..) where
+export record Case (s : Type) (..) where
   -- | 用例 id（`<owner>/<family>/<相对路径>`）。
   caseName : String
   -- | tag 列表。
@@ -243,8 +246,8 @@ export record Case(..) where
   caseInputs : List String
   -- | LPT 的默认权重。
   caseCostHint : Int
-  -- | case 的 body。
-  caseBodyOf : VEnv.Env ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
+  -- | case 的 body：在运行的会话作用域 `s` 里执行。
+  caseBodyOf : VEnv.Env -> MutRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
   -- | `--explain` 的静态计划：输入 / 动作 / 断言来源（一行一条）。
   caseExplain : List String
   -- | 声明的执行阶段（`--inventory` 的 `stages`；见 `Test.Stage`）。
@@ -255,24 +258,24 @@ export record Case(..) where
   caseManifest : String
 
 -- | 普通 case 构造器。
-export mkCase : String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit) -> Case
+export mkCase : {s : Type} -> String -> List String -> Int -> String -> String -> TCase.Lane -> List String -> Int -> (VEnv.Env -> MutRef s Session ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit) -> Case s
 mkCase id tags timeout cost matrix lane inputs costHint body =
   Case id tags timeout cost matrix lane TCase.Ready inputs costHint body [] [] [] ""
 
 -- | 换 `--explain` 计划。
-export withExplain : List String -> Case -> Case
+export withExplain : {s : Type} -> List String -> Case s -> Case s
 withExplain lines c = { c | caseExplain = lines }
 
 -- | 设置声明阶段。
-export withStages : List TStage.Stage -> Case -> Case
+export withStages : {s : Type} -> List TStage.Stage -> Case s -> Case s
 withStages stages c = { c | caseStages = stages }
 
 -- | 设置 case 认领的 feature。
-export withFeatures : List String -> Case -> Case
+export withFeatures : {s : Type} -> List String -> Case s -> Case s
 withFeatures features c = { c | caseFeatures = features }
 
 -- | 发现失败 case。
-export brokenCase : String -> List String -> Int -> String -> String -> String -> Case
+export brokenCase : {s : Type} -> String -> List String -> Int -> String -> String -> String -> Case s
 brokenCase id tags timeout cost matrix msg =
   Case
     id
@@ -284,7 +287,7 @@ brokenCase id tags timeout cost matrix msg =
     (TCase.Broken msg)
     []
     100
-    (\_ => MkUnit)
+    (\_, _ => MkUnit)
     [msg]
     []
     []
@@ -838,7 +841,7 @@ stagesOfKind KindCheckOk = [TStage.StageCheck]
 stagesOfKind KindCheckError = [TStage.StageCheck]
 stagesOfKind KindAuto = []
 
-wantCase : Family -> String -> String -> FixtureWant -> Check Case
+wantCase : {s : Type} -> Family -> String -> String -> FixtureWant -> Check (Case s)
 wantCase family source id want =
   case want.fwError of
     Just msg => err msg
@@ -861,7 +864,7 @@ wantCase family source id want =
               TCase.InProc
               [source, diagPath]
               300
-              (\env => TError.errorBody env family.familyTimeout id source diagPath interpOn family.familyCheck family.familyCompile)
+              (\env, _ => TError.errorBody env family.familyTimeout id source diagPath interpOn family.familyCheck family.familyCompile)
         SuffixRunErr =>
           if not family.familyRun then
             err "family does not allow run expectations"
@@ -869,7 +872,7 @@ wantCase family source id want =
             let
               expect = want.fwPath
               lines = ["compile+run ${source}", "expect ${expect}"]
-            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, expect] 500 (\env => TRuntime.runtimeBody env family.familyTimeout id source expect 0)
+            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, expect] 500 (\env, _ => TRuntime.runtimeBody env family.familyTimeout id source expect 0)
         SuffixRunOut =>
           if not family.familyCompile || not family.familyRun then
             err "family does not allow compile+run"
@@ -877,7 +880,7 @@ wantCase family source id want =
             let
               out = want.fwPath
               lines = ["compile+run ${source}", "expect ${out}"]
-            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, out] 300 (\env => TGolden.dispatch env family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
+            in OkC $ withStages (stagesOfWant family want.fwSuffix) $ withExplain lines $ mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "standard") family.familyMatrix TCase.InProc [source, out] 300 (\env, sess => TGolden.dispatch env sess family.familyTimeout id source out False family.familyCheck True True False family.familyMatrix)
         SuffixOut =>
           let
             out = want.fwPath
@@ -897,7 +900,7 @@ wantCase family source id want =
               TCase.InProc
               [source, out]
               300
-              (\env => TGolden.dispatch env family.familyTimeout id source out family.familyInterp family.familyCheck family.familyCompile family.familyRun family.familyCompareInterp family.familyMatrix)
+              (\env, sess => TGolden.dispatch env sess family.familyTimeout id source out family.familyInterp family.familyCheck family.familyCompile family.familyRun family.familyCompareInterp family.familyMatrix)
 
 -- | 内部：负例期望路径 `<base>.diag.json`（结构化诊断是唯一真源）。
 expectPath : String ->{fs} String
@@ -905,7 +908,7 @@ expectPath base = "${base}.diag.json"
 
 -- | 内部：目录型 family——`entry` 配置时每个子目录一个 case；目录缺失给一个
 -- `Broken` 占位 case。
-discoverDirFamily : Suite -> Family -> String ->{fs} (List Case)
+discoverDirFamily : {s : Type} -> Suite -> Family -> String ->{fs} (List (Case s))
 discoverDirFamily suite family entry =
   let
     dir = "${suite.suiteRoot}/${family.familyDir}"
@@ -919,7 +922,7 @@ discoverDirFamily suite family entry =
       in concatMapEff (oneDir family dir entry) names
 
 -- | 内部：为一个子目录建 case——目录与入口文件都存在才算夹具，其余跳过。
-oneDir : Family -> String -> String -> String ->{fs} (List Case)
+oneDir : {s : Type} -> Family -> String -> String -> String ->{fs} (List (Case s))
 oneDir family dir entry name =
   let
     caseDir = "${dir}/${name}"
@@ -930,6 +933,7 @@ oneDir family dir entry name =
     isFile = if isDir then pathExistsFile source else False
   in if isDir && isFile then
       let
+        derived : Check (Case s)
         derived = dirCase family caseDir source name
       in (
             case derived of
@@ -945,7 +949,7 @@ substCaseName name text =
   if byteLength "\${case_name}" == 0 then text else join name (split "\${case_name}" text)
 
 -- | 内部：目录型 case——期望文件固定为 `expected.*`，kind 决定比对方式。
-dirCase : Family -> String -> String -> String ->{fs} (Check Case)
+dirCase : {s : Type} -> Family -> String -> String -> String ->{fs} (Check (Case s))
 dirCase family caseDir source name =
   let
     id = "${family.familyOwner}/${family.familyName}/${name}"
@@ -964,7 +968,7 @@ dirCase family caseDir source name =
           TCase.InProc
           [source]
           100
-          (\env => TCheck.checkBody env source True "")
+          (\env, _ => TCheck.checkBody env source True "")
     KindCheckError =>
       let
         exists = pathExistsFile diag
@@ -981,14 +985,14 @@ dirCase family caseDir source name =
               TCase.InProc
               [source, diag]
               100
-              (\env => TCheck.checkBody env source False diag)
+              (\env, _ => TCheck.checkBody env source False diag)
         else
           (err "expected file not found: ${diag}")
     KindCheckSession =>
       let
         exists = pathExistsFile diag
       in if exists then
-          (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${diag}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, diag] 100 (\env => TCheck.sessionCheckBody env source diag)))))
+          (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${diag}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, diag] 100 (\env, sess => TCheck.sessionCheckBody env sess source diag)))))
         else
           (err "expected file not found: ${diag}")
     KindAuto =>
@@ -998,7 +1002,7 @@ dirCase family caseDir source name =
 
 -- | 内部：文件型 family——每个夹具 `*.vuna` 一个 case；目录缺失给一个 `Broken`
 -- 占位 case。
-discoverFileFamily : Suite -> Family ->{fs} (List Case)
+discoverFileFamily : {s : Type} -> Suite -> Family ->{fs} (List (Case s))
 discoverFileFamily suite family =
   let
     dir = "${suite.suiteRoot}/${family.familyDir}"
@@ -1034,7 +1038,7 @@ includeActive family =
 
 -- | 内部：为一个夹具文件建 case——跳过非夹具、被 `exclude` 排除与未命中 `include`
 -- 的文件。
-oneFile : Family -> String -> String ->{fs} (List Case)
+oneFile : {s : Type} -> Family -> String -> String ->{fs} (List (Case s))
 oneFile family dir name =
   if isFixtureName name then
     if matchesExclude family name then
@@ -1045,6 +1049,7 @@ oneFile family dir name =
       let
         source = "${dir}/${name}"
       in let
+        derived : Check (Case s)
         derived = fileCase family source (stripVuna source) (stripVuna name)
       in (
             case derived of
@@ -1057,7 +1062,7 @@ oneFile family dir name =
 -- | 内部：按 `kind` 选 case 形态——lint 用 `<base>.out`，fix 用 `<base>.expected`，
 -- check-error / check-session 用 `<base>.diag.json`；check-ok 无期望文件；其余走
 -- `parseWant` + `wantCase`。
-fileCase : Family -> String -> String -> String ->{fs} (Check Case)
+fileCase : {s : Type} -> Family -> String -> String -> String ->{fs} (Check (Case s))
 fileCase family source base rel =
   let
     id = "${family.familyOwner}/${family.familyName}/${rel}"
@@ -1075,7 +1080,7 @@ fileCase family source base rel =
           TCase.InProc
           [source]
           100
-          (\env => TCheck.checkBody env source True "")
+          (\env, _ => TCheck.checkBody env source True "")
     KindCheckError =>
       let
         expected = expectPath base
@@ -1093,7 +1098,7 @@ fileCase family source base rel =
               TCase.InProc
               [source, expected]
               100
-              (\env => TCheck.checkBody env source False expected)
+              (\env, _ => TCheck.checkBody env source False expected)
         else
           (err "expected file not found: ${expected}")
     KindCheckSession =>
@@ -1101,7 +1106,7 @@ fileCase family source base rel =
         expected = expectPath base
         exists = pathExistsFile expected
       in if exists then
-          (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env => TCheck.sessionCheckBody env source expected)))))
+          (OkC (withStages (stagesOfKind family.familyKind) (withExplain ["check --session ${source}", "expect ${expected}"] (mkCase id (tagsFor family id) family.familyTimeout (familyCaseCost family "fast") family.familyMatrix TCase.InProc [source, expected] 100 (\env, sess => TCheck.sessionCheckBody env sess source expected)))))
         else
           (err "expected file not found: ${expected}")
     KindAuto =>
@@ -1110,7 +1115,7 @@ fileCase family source base rel =
       in (wantCase family source id want)
 
 -- | 内部：family 级错误的占位 case（id 以 `__missing__` 结尾，cost 记 `slow`）。
-brokenFamilyCase : Family -> String -> Case
+brokenFamilyCase : {s : Type} -> Family -> String -> Case s
 brokenFamilyCase family msg =
   brokenCase
     "${family.familyOwner}/${family.familyName}/__missing__"
@@ -1139,16 +1144,16 @@ repoRelative repoRoot path =
     path
 
 -- | 内部：把 family 级的认领与 manifest 路径带到每个 case（`--audit-ledger` 的定位用）。
-withFamilyMeta : Suite -> Family -> Case -> Case
+withFamilyMeta : {s : Type} -> Suite -> Family -> Case s -> Case s
 withFamilyMeta suite family c =
   { c | caseFeatures = family.familyFeatures, caseManifest = manifestFileOf suite family }
 
 -- | 内部：成员名的匹配键——case 名的最后一段（`<owner>/<family>/<member>` 的 `<member>`）。
-caseMemberKey : Case -> String
+caseMemberKey : {s : Type} -> Case s -> String
 caseMemberKey c = lastSegment (split "/" c.caseName)
 
 -- | 内部：manifest 声明了元数据、但 discovery 里没有对应成员的名字（拼错）。
-unknownMemberNames : Family -> List Case -> List String
+unknownMemberNames : {s : Type} -> Family -> List (Case s) -> List String
 unknownMemberNames family cases =
   missingNames (map firstOf family.familyMemberTags) (map caseMemberKey cases)
 
@@ -1159,7 +1164,7 @@ missingNames (name :: rest) present =
   if memName name present then missingNames rest present else name :: missingNames rest present
 
 -- | 内部：声明了但没发现的成员 → 报错 case（id 用成员名，消息带 manifest 文件名）。
-unknownMemberCase : Suite -> Family -> String -> Case
+unknownMemberCase : {s : Type} -> Suite -> Family -> String -> Case s
 unknownMemberCase suite family name =
   brokenCase
     "${family.familyOwner}/${family.familyName}/${name}"
@@ -1170,9 +1175,10 @@ unknownMemberCase suite family name =
     "${manifestFileOf suite family}: [family.members.${name}] 没有对应成员 case（匹配键是 case 名的最后一段）"
 
 -- | 内部：按 entry 选 discovery 方式（有 entry → 目录型；否则文件型）。
-discoverFamily : Suite -> Family ->{fs} (List Case)
+discoverFamily : {s : Type} -> Suite -> Family ->{fs} (List (Case s))
 discoverFamily suite family =
   let
+    cases : List (Case s)
     cases =
       if family.familyFromManifest then
         discoverDirFamily suite family (fromMaybe "\${case_name}.vuna" family.familyEntry)
@@ -1559,7 +1565,7 @@ familyInterpIds family =
 
 -- | 对外入口：把每个 family 展开成 case；`cases/run/family/12_fact/12_fact.vuna` 存在时追加
 -- 一个固定的自举冒烟 case（锚点编译夹具 → 链接 → 执行 → 对拍预期输出）。
-export discoverCases : Suite ->{fs} (List Case)
+export discoverCases : {s : Type} -> Suite ->{fs} (List (Case s))
 discoverCases suite =
   let
     bootstrapPath = "${suite.suiteTestRoot}/cases/run/family/12_fact/12_fact.vuna"
@@ -1576,7 +1582,7 @@ discoverCases suite =
             TCase.InProc
             [bootstrapPath, "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out"]
             800
-            (\env => TBootstrap.bootstrapBody env 900 "${suite.suiteOwner}/bootstrap" bootstrapPath "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out")
+            (\env, _ => TBootstrap.bootstrapBody env 900 "${suite.suiteOwner}/bootstrap" bootstrapPath "${suite.suiteTestRoot}/cases/run/family/12_fact/expected.out")
       ]
   in let
     base = concatMapEff (discoverFamily suite) suite.suiteFamilies
@@ -1585,14 +1591,14 @@ discoverCases suite =
 
 -- | 内部：把夹具所在目录也登记为输入——同目录的 `lib/` / `apps/` / `vuna.toml` 变化必须
 -- 命中该 case（`--changed` 的路径匹配与模块 trace 的摘要都读这份输入）。
-withCaseDirInput : Case -> Case
+withCaseDirInput : {s : Type} -> Case s -> Case s
 withCaseDirInput c =
   case firstVunaInput c.caseInputs of
     Nothing => c
     Just src => { c | caseInputs = nubNames (ChangedTrace.dirOfPath src :: c.caseInputs) }
 
 -- | case 的源码入口：输入里的第一个 `.vuna` 文件。
-export caseSourceOf : Case -> Maybe String
+export caseSourceOf : {s : Type} -> Case s -> Maybe String
 caseSourceOf c = firstVunaInput c.caseInputs
 
 -- | 内部：输入里的第一个 `.vuna` 文件。

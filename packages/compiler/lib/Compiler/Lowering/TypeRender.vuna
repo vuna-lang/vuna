@@ -22,8 +22,8 @@ import Compiler.Lowering.Context
 -- ---------------------------------------------------------------
 -- Core 效应行 → IR 行（IR 层保留，不参与运行时表示）
 -- ---------------------------------------------------------------
--- 条目 key：默认实例取规范效应族全局名，带 tag 实例取 `族名@tag`；裸标记（mut /
--- 与能力标签）取全局名。无法识别的条目 / 尾保留为 opaque / tail，不静默丢弃。
+-- 条目 key：默认实例取规范效应族全局名，带 tag 实例取 `族名@tag`；裸标记（io / st 等
+-- 内部标签与能力标签）取全局名。无法识别的条目 / 尾保留为 opaque / tail，不静默丢弃。
 argKeyTerm : Term -> String
 argKeyTerm (TVar name idx _) = "$" ++ name ++ "#" ++ strFromInt idx
 argKeyTerm (TMeta m) = "?" ++ strFromInt m

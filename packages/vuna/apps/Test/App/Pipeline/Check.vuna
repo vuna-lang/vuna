@@ -2,7 +2,10 @@
 
 import Base
 import Base.Data.List
+import Compiler.Common.MutRef
 import Base.Effect.Process as EffProcess
+import Base.Effect.St
+import Apps.Test.App.Pipeline.Session
 import Test.Env as TEnv
 import Test.Expect as TExpect
 import Test.Observe as TObserve
@@ -43,12 +46,12 @@ errorObservation env diagPath r =
   { TObserve.emptyObservation | obsOut = join "\n" (Diag.errorKeysOf env diagPath r) }
 
 -- | check-session：诊断必须由进程内会话产出，会话不可用直接失败。
-export sessionCheckBody : VEnv.Env -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv} Unit
-sessionCheckBody env source diagPath =
+export sessionCheckBody : {s : Type} -> VEnv.Env -> MutRef s Session -> String -> String ->{console, fs, env, clock, EffProcess.process, TEnv.TestEnv, st s} Unit
+sessionCheckBody env sess source diagPath =
   let
     start = TEnv.hostClockNow ()
     expectedR = Diag.expectKeysOf env diagPath
-    tracked = Action.checkSession env source
+    tracked = Action.checkSession env sess source
     end = TEnv.hostClockNow ()
     hit = firstOf tracked
     r = secondOf tracked
