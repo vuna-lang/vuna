@@ -652,13 +652,16 @@ recordUpdateAhead st =
         _ => False
     _ => False
 
--- | `st` 在 `{` 上，且花括号里是 `name =`：匿名结构记录字面量 `{ x = 1, ... }`。
+-- | `st` 在 `{` 上，且花括号里是 `name =` / 裸字段 `name,` / `name}`：
+-- 匿名结构记录字面量 `{ x = 1, ... }` / `{ x, ... }`。
 export structLiteralAhead : PState -> Bool
 structLiteralAhead st =
   case peekTokAt st 1 of
     Just (PTok (TIdent _) _) =>
       case skipDottedName (tokTail st.toksOf) of
         (PTok (TSym "=") _) :: _ => True
+        (PTok (TSym ",") _) :: _ => True
+        (PTok (TSym "}") _) :: _ => True
         _ => False
     _ => False
 
