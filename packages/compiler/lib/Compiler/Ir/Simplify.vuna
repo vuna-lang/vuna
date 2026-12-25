@@ -191,9 +191,10 @@ rewriteBeta tail (b :: rest) rt body arg =
       body1 = subst b arg body
     in if isEmpty rest then Just (if tail then stripTopTail body1 else Tail.stripTail body1) else Just (IrLam rest rt body1)
   else if isEmpty rest then
-    let
-      body1 = if tail then stripTopTail body else Tail.stripTail body
-    in Just (IrLet [b] arg body1)
+    -- 与内联立即 lambda 的处理一致：λ 体搬进 `IrLet` 后原来的尾标记不再成立
+    -- （嵌套 lambda 体也一并清掉，保守但不会把普通调用误发成尾调用）；外层
+    -- `IrTail` / 调用方的 `isTail` 仍覆盖结果位置。
+    Just (IrLet [b] arg (Tail.stripTail body))
   else
     Nothing
 
