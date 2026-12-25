@@ -1,0 +1,66 @@
+-- | 语义容器：持久后进先出栈。构造子与表示不导出；枚举顺序为栈顶在前，`push` / `pop` /
+-- `peek` 为 O(1)，`size` 为 O(1)。`foldl` / `foldr` 按枚举顺序遍历。
+
+import Base.Data.List as List
+
+export data Stack a : Type where
+  MkStack : List a -> Int -> Stack a
+
+-- | 内部：从列表构造并补齐计数。
+fromRaw : List a -> Stack a
+fromRaw xs = MkStack xs (natToInt (List.length xs))
+
+-- | 内部：取出底层列表（仅供本模块实例使用）。
+rawItems : Stack a -> List a
+rawItems (MkStack xs _) = xs
+
+-- | 空栈。
+export empty : Stack a
+empty = MkStack [] 0
+
+-- | 压栈：放在栈顶，O(1)。
+export push : a -> Stack a -> Stack a
+push x (MkStack xs n) = MkStack (x :: xs) (n + 1)
+
+-- | 弹栈：返回栈顶元素与剩余栈；空栈返回 `Nothing`，O(1)。
+export pop : Stack a -> Maybe (a, Stack a)
+pop (MkStack (x :: rest) n) = Just (x, MkStack rest (n - 1))
+pop (MkStack [] _) = Nothing
+
+-- | 只读栈顶元素；空栈返回 `Nothing`，O(1)。
+export peek : Stack a -> Maybe a
+peek (MkStack (x :: _) _) = Just x
+peek (MkStack [] _) = Nothing
+
+-- | 元素个数（`Nat`，计数 O(1)）。
+export size : Stack a -> Nat
+size (MkStack _ n) = natFromInt n
+
+-- | 栈是否为空。
+export isEmpty : Stack a -> Bool
+isEmpty (MkStack _ n) = n == 0
+
+-- | 从左到右按栈顶到栈底折叠，O(n)。
+export foldl : (b -> a -> b) -> b -> Stack a -> b
+foldl f acc (MkStack xs _) = List.foldl f acc xs
+
+-- | 从右到左按栈底到栈顶折叠，O(n)。
+export foldr : (a -> b -> b) -> b -> Stack a -> b
+foldr f acc (MkStack xs _) = List.foldr f acc xs
+
+-- | 从任意可折叠容器构造，第一个元素成为栈顶，O(n)。
+export fromFoldable : Foldable t => t a -> Stack a
+fromFoldable xs = fromRaw (fold (\x, acc => x :: acc) [] xs)
+
+instance Show a => Show (Stack a) where
+  show s = show (rawItems s)
+
+instance Eq a => Eq (Stack a) where
+  (==) s1 s2 = rawItems s1 == rawItems s2
+  (/=) s1 s2 = if s1 == s2 then False else True
+
+instance Functor Stack where
+  fmap f (MkStack xs n) = MkStack (List.map f xs) n
+
+instance Foldable Stack where
+  fold f z s = foldr f z s

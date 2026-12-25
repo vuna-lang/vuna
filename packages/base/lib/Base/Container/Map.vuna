@@ -1,0 +1,83 @@
+-- | 语义容器：持久不可变键值映射。构造子与哈希存储布局不导出；`insert` / `lookup` /
+-- `member` / `remove` 期望 O(1)，`size` 由计数字段 O(1) 读取。枚举顺序未定义；键值条目用
+-- `entries` 取出 `Sequence (k, v)`。`Map` 不复用普通元素序列字面量协议，暂不提供 Map 字面量。
+
+import Base.Container.HashMap as HashMap
+import Base.Container.Sequence as Sequence
+import Base.Data.List as List
+
+export data Map k v : Type where
+  MkMap : HashMap.HashMap k v -> Map k v
+
+-- | 内部：取底层哈希表；仅供本模块函数与实例使用。
+rawMap : Map k v -> HashMap.HashMap k v
+rawMap (MkMap h) = h
+
+-- | 空映射。
+export empty : Map k v
+empty = MkMap HashMap.empty
+
+-- | 插入键值；同键覆盖为最新值，期望 O(1)。
+export insert : Eq k, Hashable k => k -> v -> Map k v -> Map k v
+insert key value (MkMap h) = MkMap (HashMap.insert key value h)
+
+-- | 键缺失才插入；键已存在时原样返回输入映射，期望 O(1)。
+export insertIfAbsent : Eq k, Hashable k => k -> v -> Map k v -> Map k v
+insertIfAbsent key value (MkMap h) = MkMap (HashMap.insertIfAbsent key value h)
+
+-- | 按键查找，返回 `Maybe v`，期望 O(1)。
+export lookup : Eq k, Hashable k => k -> Map k v -> Maybe v
+lookup key (MkMap h) = HashMap.lookup key h
+
+-- | 键是否存在，期望 O(1)。
+export member : Eq k, Hashable k => k -> Map k v -> Bool
+member key (MkMap h) = HashMap.member key h
+
+-- | 删除键；不存在时原样返回。
+export remove : Eq k, Hashable k => k -> Map k v -> Map k v
+remove key (MkMap h) = MkMap (HashMap.remove key h)
+
+-- | 条目数（`Nat`，计数 O(1)）。
+export size : Map k v -> Nat
+size (MkMap h) = HashMap.size h
+
+-- | 映射是否为空。
+export isEmpty : Map k v -> Bool
+isEmpty m = natToInt (size m) == 0
+
+-- | 从左到右折叠值（顺序未定义），O(n)。
+export foldl : (b -> v -> b) -> b -> Map k v -> b
+foldl f acc (MkMap h) = List.foldl (\acc2, p => f acc2 (secondOf p)) acc (HashMap.toList h)
+
+-- | 从右到左折叠值（顺序未定义），O(n)。
+export foldr : (v -> b -> b) -> b -> Map k v -> b
+foldr f acc (MkMap h) = List.foldr (\p, acc2 => f (secondOf p) acc2) acc (HashMap.toList h)
+
+-- | 从键值对的可折叠容器构造；同键以前面的条目为准，O(n)。
+export fromFoldable : Eq k, Hashable k, Foldable t => t (k, v) -> Map k v
+fromFoldable xs = fold (\p, m => insert (firstOf p) (secondOf p) m) empty xs
+
+-- | 按哈希枚举顺序展开键值条目。
+export entries : Map k v -> Sequence (k, v)
+entries (MkMap h) = Sequence.fromFoldable (HashMap.toList h)
+
+instance Show k, Show v => Show (Map k v) where
+  show m = "Map " `++` show (HashMap.toList (rawMap m))
+
+instance Eq k, Hashable k, Eq v => Eq (Map k v) where
+  (==) m1 m2 = natToInt (size m1) == natToInt (size m2) && entriesMatch (HashMap.toList (rawMap m1)) m2
+  (/=) m1 m2 = if m1 == m2 then False else True
+
+instance Eq k, Hashable k => Functor (Map k) where
+  fmap f (MkMap h) = MkMap (HashMap.fromList (List.map (\p => (firstOf p, f (secondOf p))) (HashMap.toList h)))
+
+instance Foldable (Map k) where
+  fold f z m = foldr f z m
+
+-- | 内部：判断左侧条目是否都在右侧映射中且值相等。
+entriesMatch : Eq k, Hashable k, Eq v => List (k, v) -> Map k v -> Bool
+entriesMatch [] _ = True
+entriesMatch ((key, value) :: rest) m =
+  case lookup key m of
+    Just found => found == value && entriesMatch rest m
+    Nothing => False

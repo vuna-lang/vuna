@@ -1,0 +1,72 @@
+-- | 语义容器：持久有序序列。构造子与表示不导出；枚举顺序为从前到后，`prepend` O(1)，
+-- `foldl` / `foldr` 按顺序遍历，`size` O(1)。表示可在后续迁移中替换，不进入公共 API。
+
+import Base.Data.List as List
+
+export data Sequence a : Type where
+  MkSequence : List a -> Int -> Sequence a
+
+-- | 内部：从列表构造并补齐计数。
+fromRaw : List a -> Sequence a
+fromRaw xs = MkSequence xs (natToInt (List.length xs))
+
+-- | 内部：取出底层列表（仅供本模块实例与过渡实现使用）。
+rawItems : Sequence a -> List a
+rawItems (MkSequence xs _) = xs
+
+-- | 空序列。
+export empty : Sequence a
+empty = MkSequence [] 0
+
+-- | 在序列最前面加入元素，O(1)。
+export prepend : a -> Sequence a -> Sequence a
+prepend x (MkSequence xs n) = MkSequence (x :: xs) (n + 1)
+
+-- | 拼接两个序列，复制左侧全部元素，O(xs 的长度)。
+export append : Sequence a -> Sequence a -> Sequence a
+append (MkSequence xs n) (MkSequence ys m) = MkSequence (List.append xs ys) (n + m)
+
+-- | 元素个数（`Nat`，计数 O(1)）。
+export size : Sequence a -> Nat
+size (MkSequence _ n) = natFromInt n
+
+-- | 序列是否为空。
+export isEmpty : Sequence a -> Bool
+isEmpty (MkSequence _ n) = n == 0
+
+-- | 按下标取元素；越界返回 `Nothing`，O(n)。
+export getMaybe : Nat -> Sequence a -> Maybe a
+getMaybe i (MkSequence xs _) = List.nth (natToInt i) xs
+
+-- | 对每个元素应用函数，返回同长度新序列，O(n)。
+export map : (a -> b) -> Sequence a -> Sequence b
+map f (MkSequence xs n) = MkSequence (List.map f xs) n
+
+-- | 保留满足谓词的元素，O(n)。
+export filter : (a -> Bool) -> Sequence a -> Sequence a
+filter p (MkSequence xs _) = fromRaw (List.filter p xs)
+
+-- | 从左到右折叠，O(n)。
+export foldl : (b -> a -> b) -> b -> Sequence a -> b
+foldl f acc (MkSequence xs _) = List.foldl f acc xs
+
+-- | 从右到左折叠，O(n)。
+export foldr : (a -> b -> b) -> b -> Sequence a -> b
+foldr f acc (MkSequence xs _) = List.foldr f acc xs
+
+-- | 从任意可折叠容器构造，按枚举顺序保留元素，O(n)。
+export fromFoldable : Foldable t => t a -> Sequence a
+fromFoldable xs = fromRaw (fold (\x, acc => x :: acc) [] xs)
+
+instance Show a => Show (Sequence a) where
+  show s = show (rawItems s)
+
+instance Eq a => Eq (Sequence a) where
+  (==) s1 s2 = rawItems s1 == rawItems s2
+  (/=) s1 s2 = if s1 == s2 then False else True
+
+instance Functor Sequence where
+  fmap f s = map f s
+
+instance Foldable Sequence where
+  fold f z s = foldr f z s

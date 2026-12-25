@@ -1,0 +1,73 @@
+-- | 语义容器：持久不可变集合。构造子与哈希存储布局不导出；`insert` / `member` / `remove`
+-- 期望 O(1)，`size` 由计数字段 O(1) 读取。枚举顺序未定义；需要稳定顺序时先转成 `Sequence`
+-- 或通过领域层定义顺序。`foldl` / `foldr` 遍历元素，不保证顺序。
+
+import Base.Container.HashMap as HashMap
+import Base.Container.Sequence as Sequence
+import Base.Data.List as List
+
+export data Set a : Type where
+  MkSet : HashMap.HashMap a Unit -> Set a
+
+-- | 内部：判断左侧元素是否都在右侧集合中。
+subsetOf : Eq a, Hashable a => List (a, Unit) -> Set a -> Bool
+subsetOf [] _ = True
+subsetOf ((x, _) :: rest) target = member x target && subsetOf rest target
+
+-- | 空集合。
+export empty : Set a
+empty = MkSet HashMap.empty
+
+-- | 加入元素；已存在时保持原集合语义，期望 O(1)。
+export insert : Eq a, Hashable a => a -> Set a -> Set a
+insert x (MkSet h) = MkSet (HashMap.insertIfAbsent x MkUnit h)
+
+-- | 删除元素；不存在时原样返回。
+export remove : Eq a, Hashable a => a -> Set a -> Set a
+remove x (MkSet h) = MkSet (HashMap.remove x h)
+
+-- | 成员判定，期望 O(1)。
+export member : Eq a, Hashable a => a -> Set a -> Bool
+member x (MkSet h) = HashMap.member x h
+
+-- | 元素个数（`Nat`，计数 O(1)）。
+export size : Set a -> Nat
+size (MkSet h) = HashMap.size h
+
+-- | 集合是否为空。
+export isEmpty : Set a -> Bool
+isEmpty s = natToInt (size s) == 0
+
+-- | 从左到右折叠（顺序未定义），O(n)。
+export foldl : (b -> a -> b) -> b -> Set a -> b
+foldl f acc (MkSet h) = List.foldl f acc (List.map (\p => firstOf p) (HashMap.toList h))
+
+-- | 从右到左折叠（顺序未定义），O(n)。
+export foldr : (a -> b -> b) -> b -> Set a -> b
+foldr f acc (MkSet h) = List.foldr f acc (List.map (\p => firstOf p) (HashMap.toList h))
+
+-- | 从任意可折叠容器构造；重复元素合并，O(n)。
+export fromFoldable : Eq a, Hashable a, Foldable t => t a -> Set a
+fromFoldable xs = fold (\x, s => insert x s) empty xs
+
+-- | 转为有序序列（顺序未定义，仅用于遍历/迁移）。
+export toSequence : Set a -> Sequence a
+toSequence (MkSet h) = Sequence.fromFoldable (List.map (\p => firstOf p) (HashMap.toList h))
+
+instance Show a => Show (Set a) where
+  show s = "Set " `++` show (List.map (\p => firstOf p) (HashMap.toList (rawSet s)))
+
+instance Eq a, Hashable a => Eq (Set a) where
+  (==) s1 s2 = natToInt (size s1) == natToInt (size s2) && subsetOf (rawPairs s1) s2
+  (/=) s1 s2 = if s1 == s2 then False else True
+
+instance Foldable Set where
+  fold f z s = foldr f z s
+
+-- | 内部：取底层键值对列表；仅供本模块实例使用。
+rawPairs : Set a -> List (a, Unit)
+rawPairs (MkSet h) = HashMap.toList h
+
+-- | 内部：取底层哈希表；仅供本模块实例展示使用。
+rawSet : Set a -> HashMap.HashMap a Unit
+rawSet (MkSet h) = h
