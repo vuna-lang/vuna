@@ -31,6 +31,7 @@ import Compiler.Elab.Representation
 import Compiler.Common.Intrinsics
 import Compiler.Common.LangItem
 import Compiler.Ir.Model
+import Compiler.Ir.Arity as Arity
 import Compiler.Ir.Synthetic
 import Compiler.Ir.Canonical
 import Compiler.Ir.EffectDispatch
@@ -1620,18 +1621,6 @@ lowerUpdFieldsFuel fuel env st binders fields opqs (p :: rest) args =
 -- ---------------------------------------------------------------
 -- 定义、分组、入口
 -- ---------------------------------------------------------------
--- 运行时参数个数：只有顶层定义形参链（`LamDefParam`）计入；擦除 lambda 与
--- 普通值 λ（含零参效应定义包出的 Unit 闭包）不计入。
-runtimeArityIn : Term -> Int
-runtimeArityIn (TLam@{ name = n, rig = r, slot, body = b, .. }) =
-  if rigIsErased r then
-    runtimeArityIn b
-  else
-    case lamOriginOf slot of
-      LamDefParam => 1 + runtimeArityIn b
-      _ => 0
-runtimeArityIn _ = 0
-
 -- `let rec` 右值形状护栏。
 recursiveValueAllowedIn : Term -> Bool
 recursiveValueAllowedIn (TLam@{ name = n, rig, body = b, .. }) =
@@ -1639,14 +1628,11 @@ recursiveValueAllowedIn (TLam@{ name = n, rig, body = b, .. }) =
 recursiveValueAllowedIn (TCon c args) = True
 recursiveValueAllowedIn _ = False
 
--- 入口零参 `main`：模块初始化期求值，要套运行时报告器。
-initGuardOf : LwEnv -> Bool -> String -> Term -> Bool
-initGuardOf env True name body = False
-initGuardOf env False name body =
-  if env.lwEntryMain /= "" && name == env.lwEntryMain && runtimeArityIn body == 0 then
-    True
-  else
-    False
+-- 入口零参 `main`：模块初始化期求值，要套运行时报告器。以规范化后的运行时
+-- arity 为唯一判据（零参值定义 arity 0；带参定义 / 动作定义不套初始化守卫）。
+initGuardFor : LwEnv -> String -> Int -> Bool
+initGuardFor env name arity =
+  env.lwEntryMain /= "" && name == env.lwEntryMain && arity == 0
 
 -- 单个运行时定义 → `IrDef`。
 --
@@ -1661,16 +1647,30 @@ lowerDef env st d =
       in case lowerDefBodyTerm env st body defTy of
         ErrC e => ErrC (withContext (dtDefSpan d) (dtDefName d) e)
         OkC (bodyDef, st2) =>
-          OkC
+          let
+            raw =
+              IrDef@{
+                name = dtDefName d,
+                arity = 0,
+                deps = factsDepsOf env (dtDefName d),
+                ty = defTy,
+                body = bodyDef,
+                recOk = recursiveValueAllowedIn body,
+                initGuard = False,
+                span = dtDefSpan d
+              }
+            normalized = Arity.normalizeDef (unitTypeName (lwLangOf env)) raw
+            arity = irDefArity normalized
+          in OkC
             (IrDef@{
               name = dtDefName d,
-              arity = runtimeArityIn body,
-              deps = factsDepsOf env (dtDefName d),
-              ty = defTy,
-              body = bodyDef,
-              recOk = recursiveValueAllowedIn body,
-              initGuard = initGuardOf env False (dtDefName d) body,
-              span = dtDefSpan d
+              arity,
+              deps = irDefDeps normalized,
+              ty = irDefTy normalized,
+              body = irDefBodyParts normalized,
+              recOk = irDefRecValueOk normalized,
+              initGuard = initGuardFor env (dtDefName d) arity,
+              span = irDefSpan normalized
             }, st2)
     Nothing =>
       ErrC

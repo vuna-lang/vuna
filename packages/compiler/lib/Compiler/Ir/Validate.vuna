@@ -145,20 +145,38 @@ firstUnsupported target ((sym, _) :: rest) =
 checkBinderTys : IrShared -> List IrTyDecl -> List IrDef -> Check Int
 checkBinderTys shared decls [] = OkC 0
 checkBinderTys shared decls (d :: rest) =
-  Compiler.Common.Check.bind (checkDefTy decls (irDefName d) (irDefTy d)) (
+  Compiler.Common.Check.bind (checkDefArityMatchesParams d) (
       \_ =>
-        Compiler.Common.Check.bind (checkDefArityVsSig d) (
+        Compiler.Common.Check.bind (checkDefTy decls (irDefName d) (irDefTy d)) (
             \_ =>
-              let
-                bodyDef = irDefBodyParts d
-              in Compiler.Common.Check.bind (checkBinderTysOf decls bodyDef.defParams) (
-                  \_ =>
-                    Compiler.Common.Check.bind (checkIrTyM decls bodyDef.defResultTy) (
-                        \_ => Compiler.Common.Check.bind (checkBinderTysWork shared (8 * irSize bodyDef.defExpr + 64) decls [bodyDef.defExpr]) (\_ => checkBinderTys shared decls rest)
-                      )
+              Compiler.Common.Check.bind (checkDefArityVsSig d) (
+                  \_ => checkBinderTysOfDef shared decls d rest
                 )
           )
     )
+
+-- 定义参数表、结果类型槽与体节点（含后续定义）的 binder 类型校验。
+checkBinderTysOfDef : IrShared -> List IrTyDecl -> IrDef -> List IrDef -> Check Int
+checkBinderTysOfDef shared decls d rest =
+  let
+    bodyDef = irDefBodyParts d
+  in Compiler.Common.Check.bind (checkBinderTysOf decls bodyDef.defParams) (
+      \_ =>
+        Compiler.Common.Check.bind (checkIrTyM decls bodyDef.defResultTy) (
+            \_ => Compiler.Common.Check.bind (checkBinderTysWork shared (8 * irSize bodyDef.defExpr + 64) decls [bodyDef.defExpr]) (\_ => checkBinderTys shared decls rest)
+          )
+    )
+
+-- 运行时 arity 必须与顶层参数表长度一致：两者是同一事实的两种视图，不能各自漂移。
+checkDefArityMatchesParams : IrDef -> Check Int
+checkDefArityMatchesParams d =
+  let
+    n = listLength (irDefParams d)
+  in if irDefArity d == n then
+    OkC 0
+  else
+    icInternal
+      "definition `${irDefName d}` has arity ${strFromInt (irDefArity d)} but ${strFromInt n} runtime parameters"
 
 -- 运行时 arity 不能超过签名的箭头数：签名是体的类型，体最多 η-展开成同样多的运行时
 -- 参数（η-收缩的定义 arity 更小）。签名不可命名（0 箭头，例如类型别名）时无法核对，跳过。
