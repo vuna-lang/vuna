@@ -602,6 +602,9 @@ irInlineArity "natSub" = 2
 irInlineArity "natMul" = 2
 irInlineArity "natDiv" = 2
 irInlineArity "@vuna@struct@getAt" = 2
+irInlineArity "@ir@st@scope" = 2
+irInlineArity "@ir@st@mrefNew" = 1
+irInlineArity "@ir@st@dynNew" = 1
 irInlineArity _ = 0
 
 -- | canonical List 族名。

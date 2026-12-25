@@ -123,11 +123,17 @@ simplifyAltM recs tail fuel (Just alt) = Just (simplifyAlt recs tail fuel alt)
 -- 重写规则
 -- ---------------------------------------------------------------
 rewrite : List (String, List (Int, String)) -> Bool -> Ir -> Maybe Ir
-rewrite recs tail (IrApp _ (IrLam bs rt body) arg) = rewriteBeta tail bs rt body arg
+rewrite recs tail (IrApp _ f arg) =
+  case stripTransparentCast f of
+    IrLam bs rt body => rewriteBeta tail bs rt body arg
+    _ => Nothing
 rewrite recs tail (IrCase@{ scrut = IrCtor@{ family = fam, ctor, args, .. }, alts, .. }) = rewriteKnownCase fam ctor args alts
 rewrite recs tail (IrProj@{ base = IrCtor@{ family = fam, args, .. }, family = projFam, field, .. }) =
   rewriteKnownProj recs fam projFam field args
-rewrite recs tail (IrLet bs scrut body) = rewriteTrivialLet bs scrut body
+rewrite recs tail (IrLet bs scrut body) =
+  case aliasLetOf bs body of
+    Just _ => Just scrut
+    Nothing => rewriteTrivialLet bs scrut body
 rewrite recs tail (IrVar _) = Nothing
 rewrite recs tail (IrGlobal _) = Nothing
 rewrite recs tail (IrRt _) = Nothing
@@ -143,12 +149,31 @@ rewrite recs tail (IrRtApp (RtC RtEffectId) [IrStr s]) = Just (IrInt (dispatchId
 rewrite recs tail (IrRtApp _ _) = Nothing
 rewrite recs tail (IrCast _ _ _) = Nothing
 rewrite recs tail (IrLam _ _ _) = Nothing
-rewrite recs tail (IrApp _ _ _) = Nothing
 rewrite recs tail (IrTail _) = Nothing
 rewrite recs tail (IrIf _ _ _) = Nothing
 rewrite recs tail (IrCase@{ .. }) = Nothing
 rewrite recs tail (IrNatCase@{ .. }) = Nothing
 rewrite recs tail (IrConcatMany _) = Nothing
+
+stripTransparentCast : Ir -> Ir
+stripTransparentCast (IrCast _ _ inner) = stripTransparentCast inner
+stripTransparentCast ir = ir
+
+-- | `let x = e in x`（体只返回同一个 binder，忽略尾标记 / 透明转换）可直接还原成 `e`：
+--   值已经严格求出一次，句柄身份与类型注解不改变运行时表示。
+aliasLetOf : List IrBinder -> Ir -> Maybe IrBinder
+aliasLetOf bs body =
+  case keptBinders bs of
+    [b] =>
+      case stripTailCastBody body of
+        IrVar x => if sameBinderId b x then Just b else Nothing
+        _ => Nothing
+    _ => Nothing
+
+stripTailCastBody : Ir -> Ir
+stripTailCastBody (IrTail inner) = stripTailCastBody inner
+stripTailCastBody (IrCast _ _ inner) = stripTailCastBody inner
+stripTailCastBody ir = ir
 
 -- | β：`(λx :: rest. body) arg`。
 --
@@ -165,6 +190,10 @@ rewriteBeta tail (b :: rest) rt body arg =
     let
       body1 = subst b arg body
     in if isEmpty rest then Just (if tail then stripTopTail body1 else Tail.stripTail body1) else Just (IrLam rest rt body1)
+  else if isEmpty rest then
+    let
+      body1 = if tail then stripTopTail body else Tail.stripTail body
+    in Just (IrLet [b] arg body1)
   else
     Nothing
 

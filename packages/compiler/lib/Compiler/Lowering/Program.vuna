@@ -54,6 +54,8 @@ export record LwSt where
   lwNext : Int
   -- | 下一个 binder 稳定 id（正数；擦除占位固定 0）。
   lwBinder : Int
+  -- | 下一个 `st s` 作用域标记 id（单元内唯一，随 IR 保留到逃逸 / 区域分析）。
+  lwScope : Int
 
 -- record 字段选择器（`Loader.Selectors` 生成同名函数，体是位置模式的 case）。
 binderErasedOf : IrBinder -> Bool
@@ -315,7 +317,7 @@ lowerLamChainFuel fuel env st binders hints params inner resultTy =
     let
       pb = bindersOfParamsHint env binders hints st.lwBinder params
       bs = firstOf pb
-      stIds = LwSt st.lwNext (secondOf pb)
+      stIds = LwSt st.lwNext (secondOf pb) st.lwScope
       envB = append (reverse bs) binders
       resultIr =
         case resultTy of
@@ -421,6 +423,20 @@ bindersOfParamsHint env outer hints id (p :: rest) =
 runtimeArg : (Term, Rig) -> Bool
 runtimeArg p = not $ rigIsErased $ secondOf p
 
+-- | `@vuna@scope@st e unit`：作用域 `st s` 行收口；擦除的参数 λ 在 lowering 中消失，
+-- 保留显式作用域标记供逃逸 / 区域分析，不把作用域参数 `s` 擦成只有名字的分组。
+stScopeRunOf : Term -> Maybe (Term, Term)
+stScopeRunOf t =
+  case flattenAppSpine t of
+    (TGlobal g, args) =>
+      if g == stScopeName then
+        case filter runtimeArg args of
+          [action, unitArg] => Just (firstOf action, firstOf unitArg)
+          _ => Nothing
+      else
+        Nothing
+    _ => Nothing
+
 -- | `@vuna@scope@st e`：作用域 `st s` 行收口；擦除的参数 λ 在 lowering 中消失，
 -- 运行时就是同一动作 thunk。
 scopeStArgOf : Term -> Maybe Term
@@ -456,26 +472,53 @@ lowerAppFuel fuel env st binders f a rig sp =
   else if rigIsErased rig then
     lowerTermFuel (fuel - 1) env st binders f
   else
-    case scopeStArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
-      Just action => lowerTermFuel (fuel - 1) env st binders action
+    case stScopeRunOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
+      Just action => lowerScopeRun fuel env st binders (firstOf action) (secondOf action)
       Nothing =>
-        case stPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
-          Just action => lowerPureEndpoint fuel env st binders action
-          Nothing => lowerAppRegular fuel env st binders f a rig sp
+        case scopeStArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
+          Just action => lowerScopeValue fuel env st binders action
+          Nothing =>
+            case stPureArgOf (TApp@{ fn = f, arg = a, rig, span = sp }) of
+              Just action => lowerPureEndpoint fuel env st binders action
+              Nothing => lowerAppRegular fuel env st binders f a rig sp
+
+lowerScopeValue : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
+lowerScopeValue fuel env st binders action =
+  let
+    st1 = LwSt st.lwNext st.lwBinder (st.lwScope + 1)
+    sid = st.lwScope
+  in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st1 binders action) (
+      \p => OkC (IrRtApp (RtM RtIrStScope) [IrInt sid, firstOf p], secondOf p)
+    )
+
+lowerScopeRun : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Term -> Check (Ir, LwSt)
+lowerScopeRun fuel env st binders action unitArg =
+  let
+    sid = st.lwScope
+    st1 = LwSt st.lwNext st.lwBinder (sid + 1)
+  in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st1 binders action) (
+      \p =>
+        Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env (secondOf p) binders unitArg) (
+            \q =>
+              let
+                actionIr = firstOf p
+                app = IrApp (justAppTy (appTyFrom env binders action actionIr)) actionIr (firstOf q)
+              in OkC (IrRtApp (RtM RtIrStScope) [IrInt sid, app], secondOf q)
+          )
+    )
 
 lowerPureEndpoint : Int -> LwEnv -> LwSt -> List IrBinder -> Term -> Check (Ir, LwSt)
 lowerPureEndpoint fuel env st binders action =
-  Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st binders action) (
+  let
+    sid = st.lwScope
+    st1 = LwSt st.lwNext st.lwBinder (sid + 1)
+    unitIr = IrCtor@{ family = unitTypeName (lwLangOf env), ctor = unitCtorName (lwLangOf env), tys = Nothing, args = [] }
+  in Compiler.Common.Check.bind (lowerTermFuel (fuel - 1) env st1 binders action) (
       \p =>
         let
-          unitIr = IrCtor@{ family = unitTypeName (lwLangOf env), ctor = unitCtorName (lwLangOf env), tys = Nothing, args = [] }
           actionIr = firstOf p
-        in OkC
-          (IrApp
-            (justAppTy (appTyOfIr actionIr))
-            (IrCast (Just IrTyOpaque) (Just IrTyOpaque) actionIr)
-            unitIr,
-            secondOf p)
+          app = IrApp (justAppTy (appTyOfIr actionIr)) actionIr unitIr
+        in OkC (IrRtApp (RtM RtIrStScope) [IrInt sid, app], secondOf p)
     )
 
 -- | 普通应用路径（在隐藏 helper 展开之后）。
@@ -952,7 +995,7 @@ altEnvGo st env ((name, rig) :: rest) pats =
       fresh = st.lwNext
       bid = st.lwBinder
       b = mkIrBinderArm bid fresh
-    in altEnvGo (LwSt (fresh + 1) (bid + 1)) (b :: env) rest (b :: pats)
+    in altEnvGo (LwSt (fresh + 1) (bid + 1) st.lwScope) (b :: env) rest (b :: pats)
 
 altEnvIn : LwSt -> List IrBinder -> List (String, Rig) -> AltEnvIn
 altEnvIn st outer tele = altEnvGo st outer tele []
@@ -983,7 +1026,7 @@ altEnvFullIn st label outer ((name, rig) :: rest) flags pats =
             fresh = st.lwNext
             bid = st.lwBinder
             b = mkIrBinderArm bid fresh
-          in altEnvFullIn (LwSt (fresh + 1) (bid + 1)) label (b :: outer) rest flags2 (b :: pats)
+          in altEnvFullIn (LwSt (fresh + 1) (bid + 1) st.lwScope) label (b :: outer) rest flags2 (b :: pats)
         else
           altEnvFullIn st label (mkIrBinderErased :: outer) rest flags2 pats
       else
@@ -999,7 +1042,7 @@ altEnvKeptIn st label outer ((name, rig) :: rest) pats =
       fresh = st.lwNext
       bid = st.lwBinder
       b = mkIrBinderArm bid fresh
-    in altEnvKeptIn (LwSt (fresh + 1) (bid + 1)) label (b :: outer) rest (b :: pats)
+    in altEnvKeptIn (LwSt (fresh + 1) (bid + 1) st.lwScope) label (b :: outer) rest (b :: pats)
 
 -- 分支 binder 的运行时类型：按构造子字段类型实例化族参数槽；catch-all 用 scrutinee 类型。
 binderWithTy : Maybe IrTy -> IrBinder -> IrBinder
@@ -1265,7 +1308,7 @@ lowerNatCaseFuel fuel env st outer scrut alts =
             (scrutIr, st1) =>
               let
                 fresh = st1.lwNext
-                st2 = LwSt (fresh + 1) st1.lwBinder
+                st2 = LwSt (fresh + 1) st1.lwBinder st1.lwScope
                 ln = lwLangOf env
                 zeroAlt = firstAltOf (findAltBy (natZeroCtor ln) alts) (findAltBy (finZeroCtor ln) alts)
                 succAlt = firstAltOf (findAltBy (natSuccCtor ln) alts) (findAltBy (finSuccCtor ln) alts)
@@ -1645,7 +1688,7 @@ groupDefs env defs =
     tbl = defTblOf defs
   in Compiler.Common.Check.bind (assembleGroupNames adj names (recOkOfTbl tbl) (spanOfTbl tbl)) (
       \groups =>
-        Compiler.Common.Check.bind (appendGroups env (LwSt 0 1) groups) (
+        Compiler.Common.Check.bind (appendGroups env (LwSt 0 1 0) groups) (
             \q =>
               case q of
                 (grouped, _) => OkC grouped

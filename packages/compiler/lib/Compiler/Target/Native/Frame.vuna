@@ -56,10 +56,13 @@ export record Frame(..) where
   frArgBinds : List (Slot, Reg)
   -- | 帧会被再次进入（递归 SCC 或函数内有回边）：死槽清零才值得付产物成本。
   frReenter : Bool
+  -- | 由栈槽分配器隐式读写、普通指令只通过地址访问的槽：死存储删除与 prologue 清洞
+  --   必须保留它们（例如 `MutRef` 单元 / `MutDynArray` 栈缓冲）。
+  frPinned : List Slot
 
 -- | 只有槽数、没有 kind 的帧：闭包 wrapper 与手写运行时桥接函数的槽按序号直接用。
 export frameWithSlots : Nat -> Int -> Frame
-frameWithSlots slots argRoom = Frame slots [] argRoom [] [] [] False
+frameWithSlots slots argRoom = Frame slots [] argRoom [] [] [] False []
 
 -- | 还没分配槽的帧。
 export emptyFrame : Int -> Frame
@@ -116,3 +119,7 @@ noteArgBind sl reg f = { f | frArgBinds = (sl, reg) :: f.frArgBinds }
 -- | 登记「这个帧会被再次进入」。
 export noteReenter : Bool -> Frame -> Frame
 noteReenter reenter f = { f | frReenter = reenter }
+
+-- | 登记一个由隐式地址访问的钉住槽：保留它的直接写入，且不把它当未写洞清零。
+export notePinnedSlot : Slot -> Frame -> Frame
+notePinnedSlot slot f = { f | frPinned = slot :: f.frPinned }

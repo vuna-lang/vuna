@@ -21,6 +21,12 @@ export data IrRtMachineSym(..) : Type where
   RtIrDResumeNt : IrRtMachineSym
   RtIrDHandleA : IrRtMachineSym
   RtIrDHandleInline : IrRtMachineSym
+  -- | `st s` 作用域标记：`@ir@st@scope scopeId body`，运行时恒等，保留到区域/栈分配分析。
+  RtIrStScope : IrRtMachineSym
+  -- | 非逃逸 `MutRef` 单元的栈槽分配（替代 `@vuna@prim_mrefNewSt`）。
+  RtIrStMrefNew : IrRtMachineSym
+  -- | 非逃逸 `MutDynArray` 句柄/初始数据的栈槽或局部区域分配（替代 `@vuna@prim_dynNewSt`）。
+  RtIrStDynNew : IrRtMachineSym
 deriving (Enumerate)
 
 -- | IR 节点携带的运行时符号：契约符号或机器符号。
@@ -53,6 +59,9 @@ irRtMachineSymText RtIrDResume = "@ir@d@resume"
 irRtMachineSymText RtIrDResumeNt = "@ir@d@resumeNt"
 irRtMachineSymText RtIrDHandleA = "@ir@d@handleA"
 irRtMachineSymText RtIrDHandleInline = "@ir@d@handleInline"
+irRtMachineSymText RtIrStScope = "@ir@st@scope"
+irRtMachineSymText RtIrStMrefNew = "@ir@st@mrefNew"
+irRtMachineSymText RtIrStDynNew = "@ir@st@dynNew"
 
 -- | 文本 → 符号：由 `irRtAllSyms` 建一次表（新增构造子自动进入解码）。
 symTbl : HashMap String IrRtSym

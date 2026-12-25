@@ -120,6 +120,16 @@ export nativeSpecialize : PassSpec
 nativeSpecialize =
   PassSpec "native.specialize" "native" "inline" PsProgram PcProgram False True True
 
+-- | 展开 `st` 作用域包装函数，把动作体与分配点暴露到调用方。
+export nativeStScope : PassSpec
+nativeStScope =
+  PassSpec "native.st-scope" "native" "lower" PsProgram PcProgram False True True
+
+-- | 非逃逸 `MutRef` / `MutDynArray` 的栈槽 / 局部区域分配计划。
+export nativeStPlan : PassSpec
+nativeStPlan =
+  PassSpec "native.st-plan" "native" "lower" PsProgram PcProgram False True True
+
 export nativeLsr : PassSpec
 nativeLsr = PassSpec "native.lsr" "native" "fold" PsTerm PcModule False True True
 

@@ -57,6 +57,7 @@ import Compiler.Target.Native.Gc
 import Compiler.Target.Native.Runtime
 import Compiler.Target.Native.Select
 import Compiler.Target.Native.Specialize
+import Compiler.Target.Native.StRegion as StRegion
 import Compiler.Target.Native.Inline
 import Compiler.Target.Native.Affine
 import Compiler.Target.Native.UnitCache
@@ -223,6 +224,8 @@ record FGen where
   -- | 定义体变体后缀（普通体为空；显式堆栈降级的 native / heap 双体各带唯一后缀，
   --   避免同一模块里嵌套 lambda 的标签撞名）。
   fgNameSuffix : String
+  -- | 当前函数体含栈槽分配标记：拆帧后的尾调用会绕过栈槽生命周期，必须禁掉。
+  fgHasStackAlloc : Bool
 
 freshSlot : FGen -> (Slot, FGen)
 freshSlot st =
@@ -835,7 +838,11 @@ tailCallSlotsInstrs label slots =
 -- | 帧里**从不被写**的槽（死存储删除留下的洞）。保守扫根会把洞里的陈旧值当指针，
 --   所以 prologue 要把它们清 0。
 holesOf : Frame -> List Instr -> List Nat
-holesOf f body = unwrittenSlots (frameBytes f) body
+holesOf f body = filter (\s => not (pinnedSlotNat f s)) (unwrittenSlots (frameBytes f) body)
+
+pinnedSlotNat : Frame -> Nat -> Bool
+pinnedSlotNat f slot =
+  foldl (\acc, p => acc || slotOf p == natToInt slot) False f.frPinned
 
 -- | 函数体里是否有普通 / 间接调用（尾调用拆帧后跳转，不累积栈；无调用的叶子函数
 --   只占一帧，调用方检查时余量已覆盖它）。
@@ -3476,6 +3483,79 @@ genTmcResult fuel st ctx ir =
              _ => genExprCore (fuel - 1) st False ir
       _ => genExprCore (fuel - 1) st False ir
 
+-- ---------------------------------------------------------------
+-- 非逃逸 st 句柄的栈槽分配
+-- ---------------------------------------------------------------
+allocStackSlots : Int -> NCls -> FGen -> (List Slot, FGen)
+allocStackSlots n cls st =
+  if n <= 0 then
+    ([], st)
+  else
+    let
+      p = freshSlotCls cls st
+      rest = allocStackSlots (n - 1) cls (secondOf p)
+    in (firstOf p :: firstOf rest, secondOf rest)
+
+pinSlots : List Slot -> FGen -> FGen
+pinSlots [] st = st
+pinSlots (s :: rest) st = pinSlots rest { st | fgFrame = notePinnedSlot s st.fgFrame }
+
+lastSlotOf : List Slot -> Maybe Slot
+lastSlotOf [] = Nothing
+lastSlotOf [s] = Just s
+lastSlotOf (_ :: rest) = lastSlotOf rest
+
+-- | `@ir@st@mrefNew init`：在当前帧里开一个 8 字节单元槽，写入初值并返回槽地址。
+genStackMrefNew : Int -> FGen -> Ir -> NRes (List Instr, FGen)
+genStackMrefNew fuel st init =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    nbind (genExpr fuel st init) (
+        \p =>
+          let
+            st0 = secondOf p
+            sp = freshSlotCls NClsPtr st0
+            cell = firstOf sp
+            stBase = secondOf sp
+            st1 = { stBase | fgFrame = notePinnedSlot cell stBase.fgFrame }
+            ins = append (firstOf p) (append (storeSlot cell) [(IOp (ILeaMem Rax Rbp (slotOff cell)))])
+          in NOk (ins, st1)
+      )
+
+-- | `@ir@st@dynNew cap`：句柄 3 槽 + `[cap][elem…]` 栈缓冲，全部固定在当前帧；超出
+--   初始容量后由运行时 `dyn_grow` 照常切到 GC 堆。
+genStackDynNew : Int -> FGen -> NRes (List Instr, FGen)
+genStackDynNew fuel st =
+  if fuel <= 0 then
+    internal "native codegen fuel exhausted"
+  else
+    let
+      cap = StRegion.stackDynCapacity
+      hp = allocStackSlots 3 NClsPtr st
+      hs = firstOf hp
+      st1 = secondOf hp
+      bp = allocStackSlots (cap + 1) NClsPtr st1
+      bs = firstOf bp
+      st2 = pinSlots hs (pinSlots bs (secondOf bp))
+    in case hs of
+        [hCap, hLen, hData] =>
+          case lastSlotOf bs of
+            Nothing => internal "stack dyn array buffer has no header slot"
+            Just bHead =>
+              let
+                ins =
+                  [
+                    (IOp (ILeaMem Rax Rbp (slotOff bHead))),
+                    (IOp (IMov (OpMem (slotMem hData)) (OpReg Rax))),
+                    (IOp (IMov (OpMem (slotMem hLen)) (OpImm 0))),
+                    (IOp (IMov (OpMem (slotMem hCap)) (OpImm cap))),
+                    (IOp (IMov (OpMem (slotMem bHead)) (OpImm cap))),
+                    (IOp (ILeaMem Rax Rbp (slotOff hData)))
+                  ]
+              in NOk (ins, st2)
+        _ => internal "stack dyn array handle slots missing"
+
 -- | `isTail` 表示结果位置。只有「结果就是本函数返回值」的位置才允许尾调用：
 --   `IrLet` 的 body、`IrIf` 两支、`IrCase` / `IrNatCase` 各臂、`IrCast` 内层与
 --   `IrApp` 是透明位置；实参、scrutinee、构造字段一律按值位置生成。
@@ -3592,6 +3672,10 @@ genExprCore fuel st isTail ir =
       IrRecUpd@{ base, family, fields, .. } => genRecUpd (fuel - 1) st base family fields
       IrCase@{ scrutTy = caseTy, scrut, alts, .. } => genCase (fuel - 1) st isTail caseTy scrut alts
       IrApp _ _ _ => genApp (fuel - 1) st isTail ir
+      -- `st` 作用域标记只做分配分析的词法边界，运行时恒等。
+      IrRtApp (RtM RtIrStScope) [_sid, body] => genExprAt (fuel - 1) st isTail body
+      IrRtApp (RtM RtIrStMrefNew) [init] => genStackMrefNew (fuel - 1) st init
+      IrRtApp (RtM RtIrStDynNew) [_cap] => genStackDynNew (fuel - 1) st
       IrRtApp (RtC RtIrAt) args => genLocated (fuel - 1) st args
       IrRtApp sym args => genRtApp (fuel - 1) st isTail sym args
       IrConcatMany parts => genConcatMany (fuel - 1) st parts
@@ -3610,7 +3694,7 @@ genExprCore fuel st isTail ir =
             else
               genValueClosure st nativeRuntimeModule (nativeRtValueLabel (irRtSymText sym)) arity label
       IrFloatLit bits => genFloatLit st bits
-      IrTail inner => genExprAt (fuel - 1) st True inner
+      IrTail inner => genExprAt (fuel - 1) st (if st.fgHasStackAlloc then False else True) inner
 
 -- `@ir@at [文件, 行, 列, 表达式]`：求值等于内层表达式，同时把当前位置写进
 -- `rt_cur_loc` 供运行时错误报告；调试构建再加一条 `ILoc` 行表标记。内层强制按值位置
@@ -4044,7 +4128,7 @@ genLamValue fuel st bs body =
       st1 = { st | fgNextLabel = idx + 1 }
       -- 闭包体自己的来参区由闭包 ABI 决定（`rdi` 是闭包自身，实参从 `rsi` 起）。
       lamRoom = nativeTailRoomBytes $ nativeStackArgCount arity $ length closureArgRegs
-      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix
+      stBody = FGen st1.fgDefs st1.fgPool st1.fgFloats [] (noteReenter st1.fgFrame.frReenter (emptyFrame lamRoom)) st1.fgFams st1.fgNextLabel [] st1.fgModule st1.fgOwner "" (rawLabel "") [] [] [] [] (filterKnown caps st.fgKnown) [] [] (binderRefsOf body) st1.fgDefTbl st1.fgDefIdx st1.fgDebug st1.fgDefLocLabel Nothing Nothing [] st1.fgNameSuffix (StRegion.irHasStackAlloc body)
     in nbind (bindCaptures stBody st.fgFrame caps 0) (
         \cp =>
           nbind (bindArgsGo body rbs 1 (secondOf cp)) (
@@ -5030,6 +5114,7 @@ genDefFuncVariant defs defTbl defIdx recSet pools floats allocSet fams nextLabel
         Nothing
         []
         nameSuffix
+        (StRegion.irHasStackAlloc body)
   in if arity == 0 then
     nbind (genExpr (nativeFuelOfBody body) st0 body) (
         \p =>
@@ -5622,9 +5707,14 @@ pureRtLabels =
 
 rtMayAllocate : IrRtSym -> Bool
 rtMayAllocate sym =
-  case nativeRtTarget sym of
-    Just label => not (memStr label pureRtLabels)
-    Nothing => True
+  case sym of
+    RtM RtIrStScope => False
+    RtM RtIrStMrefNew => False
+    RtM RtIrStDynNew => False
+    _ =>
+      case nativeRtTarget sym of
+        Just label => not (memStr label pureRtLabels)
+        Nothing => True
 
 -- | 一个 IR 项是否会分配（`IrGlobal` 的传递性交给依赖闭包补，这里只看本项）。
 irMayAllocate : Ir -> Bool
@@ -6735,6 +6825,7 @@ hasStageDump Nothing = False
 export data NativePass(..) : Type where
   NpIrSimplify : NativePass
   NpSpecialize : NativePass
+  NpStScope : NativePass
   NpLsr : NativePass
   NpInline : NativePass
   NpDevirt : NativePass
@@ -6748,6 +6839,7 @@ export data NativePass(..) : Type where
   NpAlias : NativePass
   NpFoldNatSums : NativePass
   NpFoldAffine : NativePass
+  NpStPlan : NativePass
   NpPrune : NativePass
   NpAliasAgain : NativePass
   NpFloatLets : NativePass
@@ -6755,6 +6847,7 @@ export data NativePass(..) : Type where
 export nativePassSpec : NativePass -> PassSpec
 nativePassSpec NpIrSimplify = nativeIrSimplify
 nativePassSpec NpSpecialize = nativeSpecialize
+nativePassSpec NpStScope = nativeStScope
 nativePassSpec NpLsr = nativeLsr
 nativePassSpec NpInline = nativeInline
 nativePassSpec NpDevirt = nativeDevirt
@@ -6768,6 +6861,7 @@ nativePassSpec NpMergeTailIf = nativeMergeTailIf
 nativePassSpec NpAlias = nativeAlias
 nativePassSpec NpFoldNatSums = nativeFoldNatSums
 nativePassSpec NpFoldAffine = nativeFoldAffine
+nativePassSpec NpStPlan = nativeStPlan
 nativePassSpec NpPrune = nativePrune
 nativePassSpec NpAliasAgain = nativeAliasAgain
 nativePassSpec NpFloatLets = nativeFloatLets
@@ -6785,6 +6879,7 @@ nativePipelineFull =
   [
     NpIrSimplify,
     NpSpecialize,
+    NpStScope,
     NpLsr,
     NpInline,
     NpDevirt,
@@ -6799,6 +6894,7 @@ nativePipelineFull =
     NpAlias,
     NpFoldNatSums,
     NpFoldAffine,
+    NpStPlan,
     NpPrune,
     NpAliasAgain,
     NpFloatLets
@@ -6857,6 +6953,8 @@ runNativePass shared unit seeds NpIrSimplify st =
   }
 runNativePass shared unit seeds NpSpecialize st =
   { st | nsDefs = PassTable.passSpan nativeSpecialize (\_ => Specialize.specializeDefs st.nsDefs) }
+runNativePass shared unit seeds NpStScope st =
+  { st | nsDefs = PassTable.passSpan nativeStScope (\_ => StRegion.expandScopeWrappers st.nsDefs) }
 runNativePass shared unit seeds NpLsr st =
   let
     ds = PassTable.passSpan nativeLsr (\_ => Inline.lsrDefs st.nsDefs)
@@ -6903,6 +7001,8 @@ runNativePass shared unit seeds NpFoldAffine st =
   let
     r = PassTable.passSpan nativeFoldAffine (\_ => Affine.foldAffineDefs st.nsDefs)
   in { st | nsDefs = firstOf r, nsAccNames = append (secondOf r) st.nsAccNames }
+runNativePass shared unit seeds NpStPlan st =
+  { st | nsDefs = PassTable.passSpan nativeStPlan (\_ => StRegion.planStAllocations st.nsRecNames st.nsDefs) }
 runNativePass shared unit seeds NpPrune st =
   let
     ds =
