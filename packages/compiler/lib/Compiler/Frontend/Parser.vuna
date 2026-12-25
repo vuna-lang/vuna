@@ -1134,7 +1134,7 @@ parseEffectExport st ds =
   Compiler.Common.Check.step (parseEffect st ds) (
       \decl, st1 =>
         case decl of
-          DEffect name _params _ops _r =>
+          DEffect name _params _cls _ops _r =>
             OkC (ParsedDecl Nothing (Just decl) (Just $ ESType name EMAll $ declSpan decl) Nothing Nothing, st1)
           _ => icInternal "parseEffectExport: not an effect"
     )
@@ -1918,7 +1918,7 @@ parseEffect : PState -> DeclStart -> Check (Decl, PState)
 parseEffect st ds =
   Compiler.Common.Check.bind
     (expectKw st "effect")
-    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseEffectParams (stateFuel st2) st2) (\params, st3 => Compiler.Common.Check.step (parseEffectOps st3) (\ops, st4 => OkC (DEffect name params ops (declRefAt st ds st4), st4)))))
+    (\st1 => Compiler.Common.Check.step (expectDottedIdent st1) (\name, st2 => Compiler.Common.Check.step (parseEffectParams (stateFuel st2) st2) (\params, st3 => Compiler.Common.Check.step (parseEffectOps st3) (\ops, st4 => OkC (DEffect name params EffectHandled ops (declRefAt st ds st4), st4)))))
 
 -- | 类型参数：`effect ask(a)` / `effect state(s : Type)`；Loader 展开为参数化 op 族与
 -- 隐式类型参数。每个参数可带 `: Type`（也允许 `(a b : Type)` 同域多名字）。

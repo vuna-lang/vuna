@@ -97,9 +97,8 @@ declTopNames (DFamily name _params _kind form _derivings _viaField _lin _mkind _
     FamilyVariants _ ctors _ => name :: ctorNames ctors
     FamilyRecord _ => [name]
 declTopNames (DInstance ctx head methods ref) = []
-declTopNames (DEffect ename _params ops _ref) =
-  effectFamilyName ename
-    :: append (map (\op => effectCtorName (effOpName op)) ops) (map effOpName ops)
+declTopNames (DEffect ename _params _cls ops _ref) =
+  ename :: map effOpName ops
 
 classMethodNames : List ClassMethod -> List String
 classMethodNames [] = []

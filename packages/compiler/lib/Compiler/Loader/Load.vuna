@@ -179,7 +179,7 @@ findOwnData name (d :: rest) =
         FamilyRecord _ => if dname == name then Just (dname, [dname]) else findOwnData name rest
     DClass tname _params _supers methods _sp =>
       if tname == name then Just (tname, map classMethodName methods) else findOwnData name rest
-    DEffect ename _params ops _sp =>
+    DEffect ename _params _cls ops _sp =>
       if ename == name then
         Just (ename, map effOpName ops)
       else
@@ -196,7 +196,7 @@ findOwnFn name (d :: rest) =
     DFun n _pats _body _sp => if n == name then Just name else findOwnFn name rest
     DSig n _ctx _ty _sp => if n == name then Just name else findOwnFn name rest
     DAxiom n _ty _ _sp => if n == name then Just name else findOwnFn name rest
-    DEffect _ename _params ops _sp =>
+    DEffect _ename _params _cls ops _sp =>
       if memName name (map effOpName ops) then Just name else findOwnFn name rest
     -- 其余声明不是可调用的函数条目。
     DFamily _ _ _ _ _ _ _ _ _ => findOwnFn name rest
@@ -255,7 +255,7 @@ findOwnCtorNames name (d :: rest) =
       append
         (map (\m => (tname, classMethodName m)) (filter (\m => classMethodName m == name) methods))
         (findOwnCtorNames name rest)
-    DEffect _ _ _ _ => findOwnCtorNames name rest
+    DEffect _ _ _ _ _ => findOwnCtorNames name rest
     DAxiom _ _ _ _ => findOwnCtorNames name rest
     DSig _ _ _ _ => findOwnCtorNames name rest
     DFun _ _ _ _ => findOwnCtorNames name rest
@@ -304,19 +304,16 @@ ownTypeEntries all prefix (d :: rest) name =
           ((::) ExportEntry { kind = "type", public = tname, target = mangle prefix tname, parent = "" } (ownCtorEntries prefix tname (map classMethodName methods)))
       else
         ownTypeEntries all prefix rest name
-    DEffect ename _params ops _sp =>
+    DEffect ename _params _cls ops _sp =>
       if ename == name then
         let
-          family = effectFamilyName ename
-          aliasTarget = mangle prefix ename
+          target = mangle prefix ename
         in Just
              (append
-               [ExportEntry { kind = "type", public = ename, target = aliasTarget, parent = "" }]
+               [ExportEntry { kind = "type", public = ename, target = target, parent = "" }]
                (append
-                 [ExportEntry { kind = "val", public = ename, target = aliasTarget, parent = "" }]
-                 (append
-                   (ownEffectOpEntries prefix family ops)
-                   (ownEffectSenderEntries prefix family ops))))
+                 (ownEffectOpEntries prefix ename ops)
+                 (ownEffectSenderEntries prefix ename ops)))
       else
         ownTypeEntries all prefix rest name
     DAxiom _ _ _ _ => ownTypeEntries all prefix rest name
@@ -331,26 +328,30 @@ ownSelectorEntries prefix all dname =
     (\f => ExportEntry { kind = "val", public = f, target = mangle prefix f, parent = mangle prefix dname })
     (selectedFieldNames all dname)
 
--- | `effect` 生成的 sender 作为效应接口的一部分导出（与 record 选择器同形：`kind = "val"`）。
+-- | `effect` 的 sender 作为效应接口的一部分导出（与 record 选择器同形：`kind = "val"`）。
 ownEffectSenderEntries : String -> String -> List EffOp -> List ExportEntry
-ownEffectSenderEntries prefix family ops =
+ownEffectSenderEntries prefix effectName ops =
   map
-    (\op => ExportEntry { kind = "val", public = effOpName op, target = mangle prefix (effOpName op), parent = mangle prefix family })
+    (\op => ExportEntry { kind = "val", public = effOpName op, target = mangle prefix (effOpName op), parent = mangle prefix effectName })
     ops
 
--- | handler 子句用的小写操作名导出为内部操作契约（`kind = "op"`），target 指向编译器内部
--- 操作构造子；它不进入值命名空间，用户不能把它当普通值使用。
+-- | handler 子句用的小写操作名导出为操作解析契约（`kind = "op"`）；target 是
+-- 从元数据派生的操作构造子规范名（effect 身份 + op 序号），不物化独立声明。
 ownEffectOpEntries : String -> String -> List EffOp -> List ExportEntry
-ownEffectOpEntries prefix family ops =
-  map
-    (\op =>
-      ExportEntry
-        { kind = "op"
-        , public = effOpName op
-        , target = ctorCanonical prefix family (effectCtorName (effOpName op))
-        , parent = mangle prefix family
-        })
-    ops
+ownEffectOpEntries prefix effectName ops =
+  ownEffectOpEntriesGo prefix effectName 0 ops
+
+ownEffectOpEntriesGo : String -> String -> Int -> List EffOp -> List ExportEntry
+ownEffectOpEntriesGo _ _ _ [] = []
+ownEffectOpEntriesGo prefix effectName i (op :: rest) =
+  (::)
+    (ExportEntry
+      { kind = "op"
+      , public = effOpName op
+      , target = ctorCanonical prefix effectName (effectOpCtorShortIn effectName i)
+      , parent = mangle prefix effectName
+      })
+    (ownEffectOpEntriesGo prefix effectName (i + 1) rest)
 
 -- 从某模块的导出表里取某数据类型的构造器条目：重导出 `T(..)` 时只重新公开
 -- 源模块本来就公开的构造器，从而保持源模块的抽象性。
@@ -458,7 +459,7 @@ ownCtorEntriesNamed prefix name (d :: rest) =
       append
         (ownCtorEntries prefix tname $ map classMethodName $ filter (\m => classMethodName m == name) methods)
         (ownCtorEntriesNamed prefix name rest)
-    DEffect _ _ _ _ => ownCtorEntriesNamed prefix name rest
+    DEffect _ _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DAxiom _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DSig _ _ _ _ => ownCtorEntriesNamed prefix name rest
     DFun _ _ _ _ => ownCtorEntriesNamed prefix name rest
@@ -670,8 +671,33 @@ opaqueBaseName name =
 export isAbstractOpaqueName : String -> Bool
 isAbstractOpaqueName name = startsWith abstractOpaquePrefix name
 
+-- | 旧锚点兼容：`Base.Effect.MutOp` 源码仍保留旧的 `MutOp` 数据族 / `mut` 别名供
+-- bootstrap 旧编译器检查 contract；新编译器在进入模块表前丢弃它们，只保留下面注入的
+-- `EffectLabelOnly` 元数据。登记见 TODO.md。
+isLegacyMutSourceModule : String -> Bool
+isLegacyMutSourceModule name = name == "Base.Effect.MutOp"
+
+isLegacyMutDecl : Decl -> Bool
+isLegacyMutDecl d =
+  case d of
+    DFamily n _ _ _ _ _ _ _ _ => n == "MutOp"
+    DSig n _ _ _ => n == "mut"
+    DFun n _ _ _ => n == "mut"
+    _ => False
+
+sanitizeModuleDecls : String -> List Decl -> List Decl
+sanitizeModuleDecls name decls =
+  if isLegacyMutSourceModule name then filter (\d => not (isLegacyMutDecl d)) decls else decls
+
+sanitizeModuleExports : String -> List ExportSpec -> List ExportSpec
+sanitizeModuleExports name specs =
+  if isLegacyMutSourceModule name then
+    filter (\sp => not (memName (exportSpecName sp) ["MutOp", "mut"])) specs
+  else specs
+
 -- 解析后的声明 + 自动生成的字段选择器（`Loader.Selectors` 的规则）：冲突直接让加载失败。
--- `effect` 在这里先展开成普通声明，后面的选择器、导出表与精化都只看展开后的形态。
+-- `effect` 保留声明并在同处派生构造子族 / sender 视图；后面的选择器、导出表与精化
+-- 都能看到同一份 effect 元数据。
 -- `prefix` 是模块前缀（`effect` 的 sender key 用它拼规范名，与 `handle` 配对）。
 withSelectors : String -> List Decl -> Check (List Decl)
 withSelectors prefix decls =
@@ -704,51 +730,22 @@ preludeIoExport : List ExportEntry
 preludeIoExport =
   [ExportEntry { kind = "type", public = "io", target = "Prelude.Io.io", parent = "" }]
 
+-- | 内部 `mut` 纯标签效应（`Base.Effect.MutOp`）的导出补齐。
+baseMutExport : List ExportEntry
+baseMutExport =
+  [ExportEntry { kind = "type", public = "mut", target = "Base.Effect.MutOp.mut", parent = "" }]
+
 computeExports : List Module -> String -> List Import -> List Decl -> List ExportSpec -> List ExportItem -> Check (List ExportEntry)
 computeExports modules prefix imports decls extraExports extraReexports =
   let
     newItems = append (map exportSpecToItem extraExports) extraReexports
     builtinEntries =
       if prefix == "Prelude.Io" then preludeIoExport
+      else if prefix == "Base.Effect.MutOp" then baseMutExport
       else []
   in Compiler.Common.Check.bind (explicitExports modules prefix decls imports newItems) (
-      \es =>
-        let
-          effectEntries = effectAliasExportEntries prefix decls es
-        in OkC (dedupeExportEntries (append effectEntries (append es builtinEntries)))
+      \es => OkC (dedupeExportEntries (append es builtinEntries))
     )
-
--- | `export effect console` 同时导出效应名别名 `console`：展开后别名为普通 DSig/DFun，
--- 这里按「导出的 op 族类型 `<Family>`」找到对应别名声明并补导出条目。
-entryHasTypeTarget : String -> List ExportEntry -> Bool
-entryHasTypeTarget target [] = False
-entryHasTypeTarget target (e :: rest) =
-  if e.kind == "type" && e.target == target && e.parent == "" then True else entryHasTypeTarget target rest
-
-effectAliasExportEntries : String -> List Decl -> List ExportEntry -> List ExportEntry
-effectAliasExportEntries prefix decls entries =
-  effectAliasEntriesGo prefix entries (effectAliasPairs decls)
-
-effectAliasEntriesGo : String -> List ExportEntry -> List (String, String) -> List ExportEntry
-effectAliasEntriesGo prefix entries [] = []
-effectAliasEntriesGo prefix entries (p :: rest) =
-  let
-    alias = firstOf p
-    family = secondOf p
-    famTarget = mangle prefix family
-    exported = entryHasTypeTarget famTarget entries
-    head =
-      if exported then
-        [
-          ExportEntry { kind = "val", public = alias, target = mangle prefix alias, parent = "" },
-          ExportEntry { kind = "type", public = alias, target = mangle prefix alias, parent = "" }
-        ]
-      else []
-  in append head (effectAliasEntriesGo prefix entries rest)
-
--- 效应类型族现在直接使用效应名，不再生成 `<Effect>Op` 别名定义。
-effectAliasPairs : List Decl -> List (String, String)
-effectAliasPairs _ = []
 
 notEmpty : List a -> Bool
 notEmpty [] = False
@@ -1014,8 +1011,8 @@ loadModuleFrom fuel rset fromApp modules cache stack name root parsed =
     imports0 = sf.sourceFileImports
     fixities = sf.sourceFileFixities
     macros = sf.sourceFileMacros
-    decls = sf.sourceFileDecls
-    exports = sf.sourceFileExports
+    decls = sanitizeModuleDecls name sf.sourceFileDecls
+    exports = sanitizeModuleExports name sf.sourceFileExports
     reexports = sf.sourceFileReexports
     opacity = sf.sourceFileOpacity
     imports = namespaceImportsOf imports0 reexports
@@ -1342,8 +1339,8 @@ loadNamedModuleSource mode ctx label name source preloaded =
           imports0 = sf.sourceFileImports
           fixities = sf.sourceFileFixities
           macros = sf.sourceFileMacros
-          decls = sf.sourceFileDecls
-          exports = sf.sourceFileExports
+          decls = sanitizeModuleDecls name sf.sourceFileDecls
+          exports = sanitizeModuleExports name sf.sourceFileExports
           reexports = sf.sourceFileReexports
           opacity = sf.sourceFileOpacity
           rset = rootSetFor ctx
@@ -1784,24 +1781,20 @@ opNameAt ops i fallback = firstOf (opEntryAt ops i fallback 0)
 opArityAt : List (String, Int) -> Int -> Int -> Int
 opArityAt ops i fallback = secondOf (opEntryAt ops i "" fallback)
 
-opNameOfCtor : String -> String
-opNameOfCtor name =
+effectOpEntries : List EffOp -> List (String, Int)
+effectOpEntries [] = []
+effectOpEntries (op :: rest) =
   let
-    prefix = effectCtorName ""
-  in if startsWith prefix name then substring (natFromInt (strLength prefix)) (natFromInt (strLength name - strLength prefix)) name else name
+    args = firstOf (effectOpArgsResult op)
+  in (effOpName op, natToInt (length args)) :: effectOpEntries rest
 
-ctorOpEntry : Ctor -> (String, Int)
-ctorOpEntry (Ctor cn _ ar _ _) = (opNameOfCtor cn, ar)
-
-familyOpsOfDecls : String -> List Decl -> List (String, Int)
-familyOpsOfDecls familyName decls =
+effectOpsOfDecls : String -> List Decl -> List (String, Int)
+effectOpsOfDecls effectShort decls =
   case decls of
     [] => []
-    DFamily dn _params _kind (FamilyVariants _ ctors _) _derivings _viaField _lin _mkind _sp :: rest =>
-      if lastSeg dn == familyName then
-        map ctorOpEntry ctors
-      else familyOpsOfDecls familyName rest
-    _ :: rest => familyOpsOfDecls familyName rest
+    DEffect dn _params _cls ops _sp :: rest =>
+      if lastSeg dn == effectShort then effectOpEntries ops else effectOpsOfDecls effectShort rest
+    _ :: rest => effectOpsOfDecls effectShort rest
 
 argPatsGo : Int -> List String -> List String
 argPatsGo n [] = if n <= 0 then [] else "_" :: argPatsGo (n - 1) []
@@ -1816,11 +1809,11 @@ effectRuntimeOps modules tagItem =
   let
     tag = resolveItem modules tagItem
     declMod = prefixOfName tag
-    familyShort = effectFamilyName (lastSeg tag)
+    effectShort = lastSeg tag
   in if declMod == "" then []
      else
        case findModule modules declMod of
-         Just m => familyOpsOfDecls familyShort (moduleDeclsOf m)
+         Just m => effectOpsOfDecls effectShort (moduleDeclsOf m)
          Nothing => []
 
 effectRuntimeSource : List Module -> LangItem -> String -> (List (String, Int) -> String) -> (String, String)
@@ -2224,10 +2217,8 @@ definedNamesOfDecl (DInstance ctxE head methods sp) = []
 definedNamesOfDecl (DSig name ctx ty sp) = [name]
 definedNamesOfDecl (DAxiom name ty _ sp) = [name]
 definedNamesOfDecl (DFun name pats body sp) = [name]
-definedNamesOfDecl (DEffect ename _params ops _sp) =
-  append
-    (effectFamilyName ename :: map effOpName ops)
-    (map (\op => effectCtorName (effOpName op)) ops)
+definedNamesOfDecl (DEffect ename _params _cls ops _sp) =
+  append [ename] (map (\op => mangle (prefixOfName ename) (effOpName op)) ops)
 
 classMethodNames : List ClassMethod -> List String
 classMethodNames [] = []

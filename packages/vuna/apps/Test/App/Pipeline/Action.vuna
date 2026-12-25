@@ -86,7 +86,7 @@ export interpSession : VEnv.Env -> String ->{console, fs, env, clock, EffProcess
 interpSession env source = @vuna@scope@mut (\_ => interpSessionIn env source) ()
 
 -- | 内部：会话 interp 的实际动作行。
-interpSessionIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, MutOp} (Check String)
+interpSessionIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, mut} (Check String)
 interpSessionIn env source =
   Apps.Test.App.InProc.interpFileSessioned env.envSession env.envBase source
 
@@ -95,7 +95,7 @@ export checkSessionOnly : VEnv.Env -> String ->{console, fs, env, clock, EffProc
 checkSessionOnly env source = @vuna@scope@mut (\_ => checkSessionOnlyIn env source) ()
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionOnlyIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, MutOp} (Check (List Diagnostic))
+checkSessionOnlyIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, mut} (Check (List Diagnostic))
 checkSessionOnlyIn env source =
   Apps.Test.App.InProc.checkFileSessioned env.envSession env.envBase source
 
@@ -120,7 +120,7 @@ export checkSession : VEnv.Env -> String ->{console, fs, env, clock, EffProcess.
 checkSession env source = @vuna@scope@mut (\_ => checkSessionIn env source) ()
 
 -- | 内部：会话 check 的实际动作行。
-checkSessionIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, MutOp} (Bool, Check (List Diagnostic))
+checkSessionIn : VEnv.Env -> String ->{fs, env, EffProcess.process, clock, mut} (Bool, Check (List Diagnostic))
 checkSessionIn env source =
   Apps.Test.App.InProc.checkFileSessionedTracked env.envSession env.envBase source
 

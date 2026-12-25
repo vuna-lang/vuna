@@ -1,3 +1,5 @@
+-- BOOTSTRAP-TODO(v0.1.1-alpha.2): 下方旧 `MutOp` / `mut` 声明仅供旧锚点检查 contract；
+-- 新编译器在 Loader 进入模块表前丢弃并用 `EffectLabelOnly` 元数据替换（见 TODO.md）。
 -- | 内部可变状态效应：出现在行里表示这次求值可能读写本地可变单元。
 --
 -- 它是空效应族（无操作、无实例名、无 handler）：行条目只需要类型身份。

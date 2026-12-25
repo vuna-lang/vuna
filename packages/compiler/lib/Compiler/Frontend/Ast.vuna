@@ -262,6 +262,12 @@ export data EffectOpKind(..) : Type where
   -- | 不再恢复的最终控制操作（`final ctl foo : T`）。
   EffOpFinalCtl : EffectOpKind
 
+-- | effect 的闭合分类（显式元数据，不从 ops 数量或类型形状反推）。
+-- `EffectLabelOnly` 只由编译器 / 内建内部标记产生（`io` / `mut`），不是普通用户可声明的形态。
+export data EffectClass(..) : Type where
+  EffectHandled : EffectClass
+  EffectLabelOnly : EffectClass
+
 -- | 一条操作声明：种类 + 名字 + 类型表达式 + 该操作行的节点。
 export record EffOp(..) where
   effOpKind : EffectOpKind
@@ -299,9 +305,9 @@ export data Decl(..) : Type where
   -- `supers` 是父类约束（`Functor f => Applicative f` 的前缀），放在参数与方法之间。
   DClass : String -> List ClassParam -> List Expr -> List ClassMethod -> NodeRef -> Decl
   DInstance : List Expr -> Expr -> List Decl -> NodeRef -> Decl
-  -- `effect <name> [params]` + 缩进的操作块：名字、类型参数、操作表、节点。
-  -- 效应类型族与 sender 由 Loader 展开（`Loader.Effects`），行条目由编译器按内部行标签编码。
-  DEffect : String -> List String -> List EffOp -> NodeRef -> Decl
+  -- `effect <name> [params]` + 缩进的操作块：名字、类型参数、闭合分类、操作表、节点。
+  -- effect 声明保留一等身份；op 构造子 / sender 只是从这份元数据派生的视图。
+  DEffect : String -> List String -> EffectClass -> List EffOp -> NodeRef -> Decl
 
 -- 导出项。
 -- XBare 是裸名导出，XTypeAll 是 `T(..)`，XModule 是 `module B` 整模块重导出。
@@ -524,7 +530,7 @@ declRef (DSig name ctx ty r) = r
 declRef (DFun name pats body r) = r
 declRef (DClass name params supers methods r) = r
 declRef (DInstance ctxE head methods r) = r
-declRef (DEffect name params ops r) = r
+declRef (DEffect name params cls ops r) = r
 
 export declSpan : Decl -> Span
 declSpan d = nodeRefSpan (declRef d)
@@ -587,21 +593,43 @@ capitalizeFirst s =
     c :: rest => if c >= 97 && c <= 122 then strPack ((c - 32) :: rest) else s
     [] => s
 
--- | 效应在类型 / 行中的内部身份族名（不对源码公开；公共效应名是它的类型别名）。
-export effectFamilyName : String -> String
-effectFamilyName name = "Vuna__effect__" ++ name
+-- | 操作构造子的短名：带 effect 短名避免同模块多 effect 的同序号构造子歧义；
+-- 仍按操作序号编码，不是用户可见名字。
+export effectOpCtorShortIn : String -> Int -> String
+effectOpCtorShortIn effectShort index = "${effectShort}__op${strFromInt index}"
 
--- | 编译器内部 handler 记录类型名（不对源码/导出表公开）。
-export effectHandlerName : String -> String
-effectHandlerName name = "Vuna__handler__" ++ name
+-- | effect 规范名 + 操作序号 → 派生操作构造子的 canonical 名。
+export effectOpCtorName : String -> Int -> String
+effectOpCtorName effectCanon index = "${effectCanon}.${effectOpCtorShortIn (lastSeg effectCanon) index}"
 
--- | 内部 handler 记录字段名：`on<效应名><内部构造子短名>`。
-export effectHandlerFieldName : String -> String -> String
-effectHandlerFieldName familyShort ctorShort = "on" ++ familyShort ++ ctorShort
+-- | 操作类型的箭头链拆成参数类型与结果类型；零参 `() -> R` 擦除 Unit 参数。
+export effectOpArgsResult : EffOp -> (List Expr, Expr)
+effectOpArgsResult op =
+  let
+    parts = splitOpArrows (effOpType op)
+    args = firstOf parts
+  in case args of
+       [only] => if isUnitOpArg only then ([], secondOf parts) else parts
+       _ => parts
 
--- | 内部操作值构造子名（不对源码公开；handler 子句按小写操作名解析到它）。
-export effectCtorName : String -> String
-effectCtorName name = "Vuna__op__" ++ name
+isUnitOpArg : Expr -> Bool
+isUnitOpArg (EVar n _) = n == "Unit" || n == "MkUnit" || n == reservedText RsTupleUnit
+isUnitOpArg _ = False
+
+splitOpArrows : Expr -> (List Expr, Expr)
+splitOpArrows (EApp (EVar "->" _) [arg, rest] _) =
+  case rest of
+    EApp (EVar marker _) [_row, body] _ =>
+      if marker == reservedText RsArrowRow then
+        let parts = splitOpArrows body
+        in (arg :: firstOf parts, secondOf parts)
+      else
+        let parts = splitOpArrows rest
+        in (arg :: firstOf parts, secondOf parts)
+    _ =>
+      let parts = splitOpArrows rest
+      in (arg :: firstOf parts, secondOf parts)
+splitOpArrows ty = ([], ty)
 
 -- | 箭头效应行标记的载荷：`a ->{F, G} b` 的 codomain 写成
 -- `@vuna@arrow@row [row, b]`（`row` 与列表字面量同形；开行尾 `{F | e}` 的尾是尾变量而不是
@@ -676,7 +704,7 @@ declCtorArity name (d :: rest) =
     DFun name _pats _body _sp => declCtorArity name rest
     DClass _tname _params _supers _methods _sp => declCtorArity name rest
     DInstance _ctxE _head _methods _sp => declCtorArity name rest
-    DEffect _ename _params _ops _sp => declCtorArity name rest
+    DEffect _ename _params _cls _ops _sp => declCtorArity name rest
 
 export declNames : Decl -> List String
 declNames (DFun name pats body _) = [name]
@@ -688,7 +716,7 @@ declNames (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) 
     FamilyRecord _ => [dname]
 declNames (DClass tname params supers methods _) = map classMethodName methods
 declNames (DInstance ctxE head methods _) = []
-declNames (DEffect ename params ops _) = map effOpName ops
+declNames (DEffect ename params cls ops _) = map effOpName ops
 
 -- 顶层可见名字（把 data / record / class 的**类型名**也算进来）。
 -- Loader 用它判断「是不是本模块声明的名字」；DT 的类型名可以在值层位置出现
@@ -696,6 +724,12 @@ declNames (DEffect ename params ops _) = map effOpName ops
 export topNames : List Decl -> List String
 topNames decls = concatMap declNames decls
 
+mapIndexedOp : (Int -> EffOp -> String) -> List EffOp -> List String
+mapIndexedOp f ops = mapIndexedOpGo 0 f ops
+
+mapIndexedOpGo : Int -> (Int -> EffOp -> String) -> List EffOp -> List String
+mapIndexedOpGo _ _ [] = []
+mapIndexedOpGo i f (op :: rest) = f i op :: mapIndexedOpGo (i + 1) f rest
 
 _declCtors : Decl -> List String
 _declCtors (DFamily dname _params _kind form _derivings _viaField _lin _mkind _) =
@@ -707,7 +741,7 @@ _declCtors (DFun name pats body _) = []
 _declCtors (DAxiom name ty mkind _) = []
 _declCtors (DSig name ctx ty _) = []
 _declCtors (DInstance ctxE head methods _) = []
-_declCtors (DEffect ename params ops _) = map (\op => effectCtorName (effOpName op)) ops
+_declCtors (DEffect ename params cls ops _) = mapIndexedOp (\i, op => effectOpCtorShortIn ename i) ops
 
 export ctorsOf : List Decl -> List String
 ctorsOf decls = concatMap _declCtors decls
@@ -719,7 +753,7 @@ declTypeNames (DFun name pats body _) = []
 declTypeNames (DAxiom name ty mkind _) = []
 declTypeNames (DSig name ctx ty _) = []
 declTypeNames (DInstance ctxE head methods _) = []
-declTypeNames (DEffect ename params ops _) = [effectFamilyName ename, effectHandlerName ename]
+declTypeNames (DEffect ename params cls ops _) = [ename]
 
 export typeNamesOf : List Decl -> List String
 typeNamesOf decls = concatMap declTypeNames decls

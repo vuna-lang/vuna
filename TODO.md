@@ -3,3 +3,11 @@
 条目按允许版本分组。允许版本 = 这条待办要等该版本**发布之后**才可以开始做。
 预览版发布只校验结构；正式版 R 发布时，所有允许版本严格小于 R 的条目必须已完成。
 源码里的迁移项写成 `-- BOOTSTRAP-TODO(<version>): …`。
+
+## v0.1.1-alpha.2
+
+- `Base.Effect.MutOp` 源码保留旧 `MutOp` 数据族 / `mut` 别名，仅用于 stage0 锚点检查
+  `LiMutOpName` contract；新编译器进入模块表前丢弃并用 `EffectLabelOnly` 元数据替换。
+  允许版本：v0.1.1-alpha.2；移除条件：发布并钉住不再要求该源码声明的锚点（下一条
+  `scripts/release/pin-bootstrap.sh`）；验收：删除这三个源码声明后 `scripts/gate.sh pr`
+  通过。

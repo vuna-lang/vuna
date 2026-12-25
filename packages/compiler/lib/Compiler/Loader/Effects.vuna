@@ -1,35 +1,38 @@
--- | `effect` 声明展开：效应名本身作为结果索引类型族，内部操作构造子与 handler 记录
--- 不对源码/导出公开；每个操作生成小写 sender，handler 子句按小写操作名解析到内部构造子。
+-- | `effect` 声明派生视图：DEffect 本身保留在模块表 / 导出表 / 接口中，作为 effect 元数据的
+-- 唯一来源；这里只从 DEffect 单向派生类型检查与运行期需要的视图：
+--   * effect 名本身作为派生数据族（操作构造子短名 `op<序号>`，不含隐藏前缀）；
+--   * 每个操作一个 sender（`fun` / `ctl` / `final ctl` 都按效果函数处理）。
+-- 派生视图不保留独立身份：精化器识别 effect / handler 只读 DtEffect 元数据。
 --
--- 展开发生在模块构造处（`Loader.Load.withSelectors`）：名字解析 / 精化看到的只有
--- 普通 `DFamily` / `DSig` / `DFun`；`DEffect` 不进入模块表。
+-- 注入：`Prelude` 的内部行标签类型、`Prelude.Io.io` 与 `Base.Effect.MutOp.mut`
+-- 由编译器以 `EffectLabelOnly` 元数据产生（普通源码不可声明该形态）。
 
 import Base
 import Compiler.Common.Check
-import Compiler.Common.ErrorCatalog.Elab
 import Compiler.Common.Intrinsics
 import Compiler.Frontend.Ast
 import Compiler.Frontend.Reserved
 
--- | 把声明表里的 `effect` 展开成普通声明：`effect` 生成 op 族、每个操作的 sender
--- （`fun` / `ctl` 都按结果索引族处理）与类型参数（`effect ask(a)` 生成族参数与 sender 的
--- 隐式类型参数）。`prefix` 是模块前缀，sender 的 key 与 `handle` 一致。
--- `Prelude.Io` 始终注入内部 io 标记；源码不再声明 `effect io`。
+-- | 把声明表里的 effect 派生为数据族 + sender 声明（DEffect 原样保留在结果里）。
 export expandEffects : String -> List Decl -> Check (List Decl)
 expandEffects prefix decls =
   Compiler.Common.Check.bind
     (expandEffectsGo prefix decls)
     (\expanded =>
       let
-        withIo =
-          if prefix == "Prelude.Io" then
-            append expanded [ioMarkerDecl "io" (detachedNodeRef spanEmpty)]
-          else expanded
-        withLabel =
+        withRowLabel =
           if prefix == "Prelude" && not (hasDeclNamed "Vuna__row__label" decls) then
-            append withIo [hiddenRowLabelDecl (detachedNodeRef spanEmpty)]
+            append expanded [hiddenRowLabelDecl (detachedNodeRef spanEmpty)]
+          else expanded
+        withIo =
+          if prefix == "Prelude.Io" && not (hasDeclNamed "io" decls) then
+            append withRowLabel (labelOnlyEffectDecls prefix "io" (detachedNodeRef spanEmpty))
+          else withRowLabel
+        withMut =
+          if prefix == "Base.Effect.MutOp" && not (hasDeclNamed "mut" decls) then
+            append withIo (labelOnlyEffectDecls prefix "mut" (detachedNodeRef spanEmpty))
           else withIo
-      in OkC withLabel)
+      in OkC withMut)
 
 hasDeclNamed : String -> List Decl -> Bool
 hasDeclNamed name decls =
@@ -38,7 +41,7 @@ hasDeclNamed name decls =
     d :: rest =>
       case d of
         DFamily dname _ _ _ _ _ _ _ _ => dname == name || hasDeclNamed name rest
-        DEffect ename _ _ _ => ename == name || hasDeclNamed name rest
+        DEffect ename _ _ _ _ => ename == name || hasDeclNamed name rest
         DAxiom n _ _ _ => n == name || hasDeclNamed name rest
         DSig n _ _ _ => n == name || hasDeclNamed name rest
         DFun n _ _ _ => n == name || hasDeclNamed name rest
@@ -54,179 +57,77 @@ hiddenRowLabelDecl ref =
     kind = mkArrow fnKind (EVar "Type" r) r
   in DFamily "Vuna__row__label" [] kind (FamilyVariants DataPlain [] DataFull) [] False False Nothing r
 
+-- | 编译器内部纯标签效应（io / mut）：只有身份与行标签，没有操作 / sender；
+-- 同样附带从元数据派生的空构造子族作为类型身份视图。
+labelOnlyEffectDecls : String -> String -> NodeRef -> List Decl
+labelOnlyEffectDecls prefix name ref =
+  append
+    [DEffect name [] EffectLabelOnly [] (detachedNodeRef (nodeRefSpan ref))]
+    (derivedEffectDecls prefix name [] [] ref)
+
 expandEffectsGo : String -> List Decl -> Check (List Decl)
 expandEffectsGo prefix [] = OkC []
 expandEffectsGo prefix (d :: rest) =
   case d of
-    DEffect name params ops ref =>
+    DEffect name params _cls ops ref =>
       Compiler.Common.Check.bind
         (expandEffectsGo prefix rest)
-        (\rest2 => OkC (append (expandEffectDecl prefix name params ops ref) rest2))
+        (\rest2 => OkC (append [d] (append (derivedEffectDecls prefix name params ops ref) rest2)))
     _ => Compiler.Common.Check.bind (expandEffectsGo prefix rest) (\rest2 => OkC (d :: rest2))
 
--- | 规范名：`mangle` 的同口径（Effects 不依赖 Loader.Modules）。
+-- | 规范名（mangle 的同口径；Effects 不依赖 Loader.Modules）。
 canonicalName : String -> String -> String
 canonicalName prefix name = if prefix == "" then name else "${prefix}.${name}"
 
--- | 一个 effect 的完整展开：内部效应类型族 + 内部 handler 记录 + 公共效应名别名
--- + 每个操作的签名与子句（源码顺序）。公共效应名 `console` 是类型别名，内部族名不公开。
-expandEffectDecl : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
-expandEffectDecl prefix name params ops ref =
-  append
-    (append
-      [familyDecl name params ops ref, handlerRecordDecl name params ops ref]
-      [effectAliasSig name params ref, effectAliasFun name params ref])
-    (concatMap (senderDecls prefix name params) ops)
+-- | 从 DEffect 派生的全部声明：派生数据族（op 构造子）+ 每个操作的 sender。
+derivedEffectDecls : String -> String -> List String -> List EffOp -> NodeRef -> List Decl
+derivedEffectDecls prefix name params ops ref =
+  append [familyDecl name params ops ref] (concatMap (senderDecls prefix name params) (indexedOps ops))
 
-isEmpty : List a -> Bool
-isEmpty [] = True
-isEmpty (_ :: _) = False
+indexedOps : List EffOp -> List (Int, EffOp)
+indexedOps [] = []
+indexedOps (op :: rest) = indexedOpsGo 0 (op :: rest)
 
--- | 公共效应名别名：`console : Type -> Type; console = Vuna__effect__console`。
--- 行里写 `{console}` / `{state Int}`，类型层 delta 展开到内部效应族。
-effectAliasKindExpr : List String -> NodeRef -> Expr
-effectAliasKindExpr params r = foldAliasKind (length params + 1) r
+indexedOpsGo : Int -> List EffOp -> List (Int, EffOp)
+indexedOpsGo _ [] = []
+indexedOpsGo i (op :: rest) = (i, op) :: indexedOpsGo (i + 1) rest
 
-foldAliasKind : Int -> NodeRef -> Expr
-foldAliasKind n r =
-  if n <= 0 then EVar "Type" r else mkArrow (EVar "Type" r) (foldAliasKind (n - 1) r) r
-
-effectAliasSig : String -> List String -> NodeRef -> Decl
-effectAliasSig name params ref =
-  let
-    r = detachedNodeRef (nodeRefSpan ref)
-  in DSig name [] (effectAliasKindExpr params r) r
-
-effectAliasFun : String -> List String -> NodeRef -> Decl
-effectAliasFun name params ref =
-  let
-    r = detachedNodeRef (nodeRefSpan ref)
-    pats = map (\p => PVar p r) params
-    body = foldAppTerm (EVar (effectFamilyName name) r) (map (\p => EVar p r) params) r
-  in DFun name pats body r
-
-foldAppTerm : Expr -> List Expr -> NodeRef -> Expr
-foldAppTerm f [] _ = f
-foldAppTerm f (a :: rest) r = foldAppTerm (EApp f [a] r) rest r
-
--- | io 标记：只有类型身份、没有操作族/构造子；行里出现的 `{io}` 就是 `EffLabel io`。
-ioMarkerDecl : String -> NodeRef -> Decl
-ioMarkerDecl name ref =
-  let
-    r = detachedNodeRef (nodeRefSpan ref)
-    kind = mkArrow (EVar "Type" r) (EVar "Type" r) r
-  in DFamily name [] kind (FamilyVariants DataPlain [] DataFull) [] False False Nothing r
-
--- | per-op handler 记录：每个 op 一个字段，续延域直接是该 op 声明的结果类型。
--- 字段名用 `on<族短名><构造子短名>`，避免与构造子/顶层名或同模块另一 effect 的字段冲突。
-handlerRecordDecl : String -> List String -> List EffOp -> NodeRef -> Decl
-handlerRecordDecl name params ops ref =
-  let
-    r = detachedNodeRef (nodeRefSpan ref)
-    family = effectFamilyName name
-    resultBase = handlerResultParam params
-    resultParam = resultBase ++ "__kind__" ++ opKindTagsGo ops
-    fields = map (handlerField family resultParam) ops
-  in DFamily (effectHandlerName name) (append (map (\p => bareRecordParam p) params) [bareRecordParam resultParam]) (EVar "Type" r) (FamilyRecord fields) [] False False Nothing r
-
--- | op kind 的紧凑编码（写进 handler 记录的 answer 类型参数名，供精化器交叉校验）。
-opKindTagsGo : List EffOp -> String
-opKindTagsGo [] = ""
-opKindTagsGo (op :: rest) = effectOpKindTag op ++ opKindTagsGo rest
-
-effectOpKindTag : EffOp -> String
-effectOpKindTag op =
-  case effOpKind op of
-    EffOpFun => "f"
-    EffOpCtl => "c"
-    EffOpFinalCtl => "x"
-
--- | handler 记录的最后类型参数：handler 结果类型 `b`（避开 effect 已用的参数名）。
-handlerResultParam : List String -> String
-handlerResultParam params =
-  if not (memName "b" params) then
-    "b"
-  else if not (memName "b1" params) then
-    "b1"
-  else if not (memName "b2" params) then
-    "b2"
-  else
-    "b3"
-
--- | 一个 op 对应的 handler 记录字段：`<args> -> (<结果类型> -> b) -> b`。
--- | 操作参数的箭头链：前导箭头拆成参数与结果。
-opArgsResult : EffOp -> (List Expr, Expr)
-opArgsResult op =
-  let
-    parts = splitArrows (effOpType op)
-    args = firstOf parts
-  in case args of
-       [only] =>
-         if isUnitArgExpr only then ([], secondOf parts) else parts
-       _ => parts
-
--- | 零参效应操作类型 `() -> R`：Unit 参数按零参箭头糖擦除，不进入操作构造子与 handler 参数。
-isUnitArgExpr : Expr -> Bool
-isUnitArgExpr (EVar n _) = n == "Unit" || n == "MkUnit" || n == reservedText RsTupleUnit
-isUnitArgExpr _ = False
-
-handlerField : String -> String -> EffOp -> FieldDecl
-handlerField family resultParam op =
-  let
-    r = detachedNodeRef $ nodeRefSpan $ effOpRef op
-    parts = opArgsResult op
-    args = firstOf parts
-    res = secondOf parts
-    b = EVar resultParam r
-    ty =
-      case effOpKind op of
-        EffOpFun => foldArrows args res r
-        EffOpCtl =>
-          let
-            cont = mkArrow res b r
-            body = mkArrow cont b r
-          in foldArrows args body r
-        EffOpFinalCtl => foldArrows args b r
-    fieldName2 = effectHandlerFieldName family (effectCtorName (effOpName op))
-  in FieldDecl fieldName2 ty r
-
--- | op 族声明：`data <Family> params : Type -> Type where <Ctor> : ...`。
+-- | 派生数据族：`data <effect> params : Type -> Type where op0 : ...`。
 familyDecl : String -> List String -> List EffOp -> NodeRef -> Decl
 familyDecl name params ops ref =
   let
-    family = effectFamilyName name
     r = detachedNodeRef (nodeRefSpan ref)
     kind = mkArrow (EVar "Type" r) (EVar "Type" r) r
-  in DFamily family (map (\p => bareRecordParam p) params) kind (FamilyVariants DataPlain (map (familyCtor family params) ops) DataFull) [] False False Nothing r
+    ctors = map (\p => familyCtor name params (firstOf p) (secondOf p)) (indexedOps ops)
+  in DFamily name (map (\p => bareRecordParam p) params) kind (FamilyVariants DataPlain ctors DataFull) [] False False Nothing r
 
--- | 一条操作对应一个构造子：参数与结果类型沿用操作类型里的箭头链。
-familyCtor : String -> List String -> EffOp -> Ctor
-familyCtor family params op =
+-- | 一条操作对应一个派生构造子：参数与结果类型沿用操作类型里的箭头链。
+familyCtor : String -> List String -> Int -> EffOp -> Ctor
+familyCtor name params index op =
   let
     r = detachedNodeRef $ nodeRefSpan $ effOpRef op
-    parts = opArgsResult op
+    parts = effectOpArgsResult op
     args = firstOf parts
     res = secondOf parts
-    famRes = EApp (applyParamsExpr (EVar family r) params r) [res] r
+    famRes = EApp (applyParamsExpr (EVar name r) params r) [res] r
     ty = foldArrows args famRes r
-  in Ctor (effectCtorName (effOpName op)) ty (natToInt (length args)) Nothing r
+  in Ctor (effectOpCtorShortIn name index) ty (natToInt (length args)) Nothing r
 
--- | 族名按声明的类型参数逐个应用（`AskOp a`）。
+-- | 族名按声明的类型参数逐个应用（`state Int`）。
 applyParamsExpr : Expr -> List String -> NodeRef -> Expr
 applyParamsExpr e [] _ = e
 applyParamsExpr e (p :: rest) r =
   applyParamsExpr (EApp e [EVar p r] r) rest r
 
 -- | 一个操作的 sender：`<op> : {params…} -> args ->{<Effect> params…} R`。
--- 行条目用公共效应名别名；具体效应函数默认闭行；调用点通过行包含 / 行提升适配更大的行。
--- 无参数操作是零参效应函数 `() ->{...} R`（展开式 `@vuna@arrow@row` 由类型检查器统一构造）。
-senderDecls : String -> String -> List String -> EffOp -> List Decl
-senderDecls prefix effectName params op =
+-- 行条目直接由 effect 身份加参数构成（不使用内部别名）。
+senderDecls : String -> String -> List String -> (Int, EffOp) -> List Decl
+senderDecls prefix effectName params indexedOp =
   let
+    index = firstOf indexedOp
+    op = secondOf indexedOp
     r = detachedNodeRef $ nodeRefSpan $ effOpRef op
-    family = effectFamilyName effectName
-    name = effOpName op
-    parts = opArgsResult op
+    parts = effectOpArgsResult op
     args = firstOf parts
     res = secondOf parts
     labelArg = applyParamsExpr (EVar effectName r) params r
@@ -236,16 +137,16 @@ senderDecls prefix effectName params op =
     sigTy = wrapEffectParams params result r
     argNames = argNameList args 0
     pats = map (\n => PVar n r) argNames
-    ctor = ctorApp (effectCtorName name) argNames r
-    key = canonicalName prefix family
-    sigBody = EApp (applyParamsExpr (EVar family r) params r) [EVar handleSigBinderName r] r
+    ctor = ctorApp (effectOpCtorShortIn effectName index) argNames r
+    key = canonicalName prefix effectName
+    sigBody = EApp (applyParamsExpr (EVar effectName r) params r) [EVar handleSigBinderName r] r
     sigExpr = EApp (EVar (reservedText (RsMacroRef "Prelude.Vuna__sigFn")) r) [ELam [(handleSigBinderName, spanEmpty)] sigBody r] r
     body =
       EApp
         (EVar (reservedText (RsMacroRef "Prelude.Vuna__performEffect")) r)
         [EStr key r, EApp (EVar dispatchIdIntrinsicName r) [EStr key r] r, sigExpr, ctor]
         r
-  in [DSig name [] sigTy r, DFun name pats body r]
+  in [DSig (effOpName op) [] sigTy r, DFun (effOpName op) pats body r]
 
 -- | 参数箭头链，最后一个箭头携带效应行：`a -> b ->{row} R` 编码成
 -- `a -> (b -> @arrow@row [row, R])`；零参数时结果本身是箭头行标记。
@@ -269,25 +170,6 @@ argNameList (_ :: rest) i = ("x" ++ strFromInt i) :: argNameList rest (i + 1)
 ctorApp : String -> List String -> NodeRef -> Expr
 ctorApp name [] r = EVar name r
 ctorApp name names r = EApp (EVar name r) (map (\n => EVar n r) names) r
-
--- | 拆开类型里的前导箭头：返回参数表与最终结果类型。
-splitArrows : Expr -> (List Expr, Expr)
-splitArrows (EApp (EVar "->" _) [arg, rest] _) =
-  case rest of
-    EApp (EVar marker _) [_row, body] _ =>
-      if marker == reservedText RsArrowRow then
-        let
-          parts = splitArrows body
-        in (arg :: firstOf parts, secondOf parts)
-      else
-        let
-          parts = splitArrows rest
-        in (arg :: firstOf parts, secondOf parts)
-    _ =>
-      let
-        parts = splitArrows rest
-      in (arg :: firstOf parts, secondOf parts)
-splitArrows ty = ([], ty)
 
 -- | 用右结合箭头重建类型链；空参数表时结果类型原样返回。
 foldArrows : List Expr -> Expr -> NodeRef -> Expr

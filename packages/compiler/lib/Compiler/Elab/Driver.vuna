@@ -12,6 +12,7 @@ import Compiler.Core.Conv
 import Compiler.Core.MainEntry
 import Compiler.Common.ErrorCatalog
 import Compiler.Elab.Data
+import Compiler.Elab.Effects
 import Compiler.Elab.Case
 import Compiler.Elab.Derive
 import Compiler.Elab.Metric
@@ -187,7 +188,7 @@ elabDatasWithSigSplit allDecls sigs startGlobals startEc =
                              (datas, globals0, ec0) =>
                                Compiler.Common.Check.bind
                                  (checkViaDataDecls (ecLangOf ecPre) dataDecls (append (ecDatas ecPre) datas))
-                                 (\_ => OkC (datas, globals0, ec0, late))
+                                 (\_ => Compiler.Common.Check.bind (elabEffectsMeta globals0 ec0 allDecls) (\ecEff => OkC (datas, globals0, ecEff, late)))
                        )
                    )
            )
@@ -210,7 +211,7 @@ elabDatasWithSigSplit allDecls sigs startGlobals startEc =
                                            (datas, globals0, ec0) =>
                                              Compiler.Common.Check.bind
                                                (checkViaDataDecls (ecLangOf ecE2) dataDecls (append (ecDatas ecE2) datas))
-                                               (\_ => OkC (datas, globals0, ec0, late))
+                                               (\_ => Compiler.Common.Check.bind (elabEffectsMeta globals0 ec0 allDecls) (\ecEff => OkC (datas, globals0, ecEff, late)))
                                    )
                                )
                        )
@@ -468,12 +469,9 @@ elabBodies recover (d :: rest) globals doneDefs acc ec =
     DSig _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DClass _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
     DInstance _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
-    -- `effect` 必须由 Loader 展开；走到精化说明模块构造漏了展开。
-    DEffect _ _ _ dsp =>
-      tcErr1
-        (nodeRefSpan dsp)
-        (EffectDeclUnsupported "effect declaration reached elaboration without expansion")
-        "effect declaration reached elaboration without expansion"
+    -- effect 声明本身不产出定义体；sender / 派生构造子视图由各自的声明处理，
+    -- 元数据已在 data 阶段转成 DtEffect。
+    DEffect _ _ _ _ _ => elabBodies recover rest globals doneDefs acc ec
 
 -- 每个签名都必须有定义；`axiom`（DAxiom）是无体的可擦除顶层，不要求 DFun。
 -- 冷路径：decls/globals 的成员查询走一次性建表。逐签名线性扫全部 decls
@@ -523,7 +521,7 @@ axiomSpanPairs (d :: rest) =
     DFun _ _ _ _ => axiomSpanPairs rest
     DClass _ _ _ _ _ => axiomSpanPairs rest
     DInstance _ _ _ _ => axiomSpanPairs rest
-    DEffect _ _ _ _ => axiomSpanPairs rest
+    DEffect _ _ _ _ _ => axiomSpanPairs rest
 
 export hasFunClause : String -> List Decl -> Bool
 hasFunClause name [] = False
@@ -543,7 +541,7 @@ axiomSpanOf name (d :: rest) =
     DFun _ _ _ _ => axiomSpanOf name rest
     DClass _ _ _ _ _ => axiomSpanOf name rest
     DInstance _ _ _ _ => axiomSpanOf name rest
-    DEffect _ _ _ _ => axiomSpanOf name rest
+    DEffect _ _ _ _ _ => axiomSpanOf name rest
 
 -- REPL 表达式求值（`Compiler.Driver.Dt.dtEvalExpr` 的下半段）
 -- ---------------------------------------------------------------
@@ -821,7 +819,7 @@ dtEvalExprInInfo ln prog expr = dtEvalExprInInfoCore ln prog expr
 dtEvalExprInInfoCore : LangNames -> DtProgram -> Expr -> Check (String, String)
 dtEvalExprInInfoCore ln prog expr =
   case prog of
-    DtProgram datas defs _goals sols globals insts classes next _depths warnings _entryMain _lang _owners =>
+    DtProgram datas defs _goals sols globals insts classes next _depths warnings _entryMain _lang _owners effects =>
       let
         -- axiom 无体，不进 delta 展开 / 求值环境（只剩 globals 里的类型）。
         bodies = defBodyPairs defs
@@ -833,6 +831,8 @@ dtEvalExprInInfoCore ln prog expr =
             (reverse bodies)
             datas
             (dataTblOfDatas datas)
+            effects
+            (effectTblOfEffects effects)
             []
             []
             []
@@ -1304,7 +1304,7 @@ finishCore termAux decls entryMain core =
                                                       -- 用量检查就地发射的 warning 经 checkProgramUsage 返回的新 Ec 线程到出口；
                                                       -- 丢掉这个 Ec 会静默丢失全部 UN_* 告警（warning 由 Ec 显式线程，不是全局收集器）。
                                                       _ = log! "info" "termination-done"
-                                                    in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryName ln5 artifactOwners
+                                                    in OkC $ DtProgram datas1 allDefs (ecGoals ec5) (ecSols ec5) globalsOut (ecInstList ec5) (ecClasses ec5) (ecNext ec5) (ecDepthRuns ec5) (ecWarnings ec5) entryName ln5 artifactOwners (ecEffects ec5)
                                                 )
                                             )
                                       )
@@ -1579,7 +1579,8 @@ export ecOfProgram : LangNames -> DtProgram -> (Ec, List (String, Term))
 ecOfProgram ln prog =
   let
     ec0 = ecEmptyFor ln
-    ec1 = addDatasEc ec0 (dtProgDatas prog)
+    ec0b = addEffectsEc ec0 (dtProgEffects prog)
+    ec1 = addDatasEc ec0b (dtProgDatas prog)
     ec2 = addInstsEc ec1 (dtProgInsts prog)
     ec3 = addClassesEc ec2 (dtProgClasses prog)
     ec4 = ecPutCtorTbl ec3 $ ctorTblOfDatas $ dtProgDatas prog
@@ -1588,6 +1589,10 @@ ecOfProgram ln prog =
     ec6 = ecPutNext ec5a prog.dtProgNext
     ec7 = ecPutGlobalsTbl ec6 $ globalsTableOf $ dtProgGlobals prog
   in (ec7, dtProgGlobals prog)
+
+export addEffectsEc : Ec -> List DtEffect -> Ec
+addEffectsEc ec [] = ec
+addEffectsEc ec (e :: rest) = addEffectsEc (ecAddEffect ec e) rest
 
 export addDatasEc : Ec -> List DtData -> Ec
 addDatasEc ec [] = ec

@@ -64,3 +64,4 @@ assembleWithIfaces ifaces prog =
     prog.dtProgEntryMain
     (dtProgLang prog)
     prog.dtProgArtifactOwners
+    (append (concatMap cachedEffects deps) (dtProgEffects prog))

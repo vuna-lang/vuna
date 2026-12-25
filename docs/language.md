@@ -12,7 +12,9 @@
   `runMain`；普通用户面只有标准效应声明与 handler，io 原语与默认实现不可见。
   `effect name(params)` 声明 effect 与操作（`fun` / `ctl` / `final ctl`）及 sender；
   效应行可直接写 effect 名（`{console}`、`{state Int}`），零参操作声明写作
-  `ctl op : () -> R`。handler `handle` / `handler` 统一接受 `fun` / `ctl` / `final ctl`
+  `ctl op : () -> R`。effect 声明的参数、闭合分类（可 handler 的 `EffectHandled` / 只占行标签的
+  `EffectLabelOnly`，后者仅编译器内部用于 `io` 与 `mut`）与操作元数据贯穿模块接口和精化；
+  行标签直接由 effect 身份加参数构成。handler `handle` / `handler` 统一接受 `fun` / `ctl` / `final ctl`
   子句头，子句直接写小写操作名（`ctl print s k -> ...`），并与声明 op kind 交叉校验；
   handler 的 `return` / op 子句与续延共享残余效应行。效应续延是一次性的（one-shot），
   native 只保留 direct 效应 lowering，无法静态证明的 handler 形状在编译期报错拒绝。

@@ -112,7 +112,7 @@ collectDerivings ln all (d :: rest) =
     DClass _ _ _ _ _ => collectDerivings ln all rest
     DInstance _ _ _ _ => collectDerivings ln all rest
     -- `effect` 不带 `deriving`。
-    DEffect _ _ _ _ => collectDerivings ln all rest
+    DEffect _ _ _ _ _ => collectDerivings ln all rest
 
 -- | 记录是否有字段引用了更早的字段（依赖字段的实例约束依赖运行时值，不能机械派生）。
 recordFieldDependsOn : List String -> FieldDecl -> Bool

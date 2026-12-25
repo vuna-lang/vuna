@@ -30,6 +30,7 @@ import Compiler.Elab.Types
 
 export record CachedProgram(..) where
   cachedDatas : List DtData
+  cachedEffects : List DtEffect
   cachedDefs : List DtDef
   cachedGlobals : List (String, Term)
   cachedInsts : List DtInst
@@ -37,11 +38,11 @@ export record CachedProgram(..) where
   cachedOpaque : List String
 
 export cachedOpaqueOf : CachedProgram -> List String
-cachedOpaqueOf (CachedProgram datas defs globals insts classes names) = names
+cachedOpaqueOf (CachedProgram datas effects defs globals insts classes names) = names
 
 export withCachedOpaque : List String -> CachedProgram -> CachedProgram
-withCachedOpaque names (CachedProgram datas defs globals insts classes _) =
-  CachedProgram datas defs globals insts classes names
+withCachedOpaque names (CachedProgram datas effects defs globals insts classes _) =
+  CachedProgram datas effects defs globals insts classes names
 
 -- ---------------------------------------------------------------
 -- 写摘要：按出现点深度内联已解元变量
@@ -61,6 +62,27 @@ fixFieldMeta ln rigs tbl arity (DtFieldMeta fn fi fty) = DtFieldMeta fn fi (fixT
 
 fixFieldMetas : LangNames -> ArgRigs -> HashMap Int Value -> Int -> List DtFieldMeta -> List DtFieldMeta
 fixFieldMetas ln rigs tbl arity fields = map (\f => fixFieldMeta ln rigs tbl arity f) fields
+
+fixEffectOp : LangNames -> ArgRigs -> HashMap Int Value -> Int -> DtEffOp -> DtEffOp
+fixEffectOp ln rigs tbl arity op =
+  DtEffOp
+    op.dtEffOpName
+    op.dtEffOpKind
+    op.dtEffOpIndex
+    op.dtEffOpCtor
+    (map (fixTerm ln rigs tbl arity) op.dtEffOpArgs)
+    (fixTerm ln rigs tbl arity op.dtEffOpResult)
+
+fixEffect : LangNames -> ArgRigs -> HashMap Int Value -> DtEffect -> DtEffect
+fixEffect ln rigs tbl eff =
+  let
+    arity = length eff.dtEffectParams
+  in DtEffect
+    eff.dtEffectName
+    eff.dtEffectClass
+    (map (\p => (firstOf p, fixTerm ln rigs tbl 0 (secondOf p))) eff.dtEffectParams)
+    (fixTerm ln rigs tbl 0 eff.dtEffectKind)
+    (map (fixEffectOp ln rigs tbl arity) eff.dtEffectOps)
 
 fixData : LangNames -> ArgRigs -> HashMap Int Value -> DtData -> DtData
 fixData ln rigs tbl d =
@@ -123,6 +145,7 @@ cachedOfProgramWithRigs rigs tbl prog =
     ln = dtProgLang prog
   in CachedProgram
     (map (fixData ln rigs tbl) (dtProgDatas prog))
+    (map (fixEffect ln rigs tbl) (dtProgEffects prog))
     (map (fixDef ln rigs tbl) (dtProgDefs prog))
     (map (\p => (firstOf p, fixTerm ln rigs tbl 0 (secondOf p))) (dtProgGlobals prog))
     (map (fixInst ln rigs tbl) (dtProgInsts prog))
@@ -201,9 +224,30 @@ classesValid (c :: rest) =
     && termsValidAt (length c.dtClassParams) c.dtClassSupers
     && termsValidAt (length c.dtClassParams) c.dtClassFieldTys && classesValid rest
 
+effectParamsValid : List (String, Term) -> Bool
+effectParamsValid [] = True
+effectParamsValid (p :: rest) = termValidAt 0 (secondOf p) && effectParamsValid rest
+
+effectOpValid : Int -> DtEffOp -> Bool
+effectOpValid arity op = termsValidAt arity op.dtEffOpArgs && termValidAt arity op.dtEffOpResult
+
+effectOpsValid : Int -> List DtEffOp -> Bool
+effectOpsValid arity [] = True
+effectOpsValid arity (op :: rest) = effectOpValid arity op && effectOpsValid arity rest
+
+effectsValid : List DtEffect -> Bool
+effectsValid [] = True
+effectsValid (eff :: rest) =
+  let
+    paramsOk = effectParamsValid eff.dtEffectParams
+    arity = length eff.dtEffectParams
+    kindOk = termValidAt 0 eff.dtEffectKind
+    opsOk = effectOpsValid arity eff.dtEffectOps
+  in paramsOk && kindOk && opsOk && effectsValid rest
+
 export cachedProgramValid : CachedProgram -> Bool
-cachedProgramValid (CachedProgram datas defs globals insts classes _) =
-  datasValid datas
+cachedProgramValid (CachedProgram datas effects defs globals insts classes _) =
+  datasValid datas && effectsValid effects
     && defsValid defs && globalsValid globals && instsValid insts && classesValid classes
 
 -- ---------------------------------------------------------------
@@ -420,10 +464,10 @@ defBodyMetas (DtAxiom _ _ _) = []
 
 -- | 写摘要前的冻结：模块内首次出现的擦除位残 meta → 负编号。无残留 meta 时原样返回。
 export freezeCachedProgram : String -> CachedProgram -> CachedProgram
-freezeCachedProgram modName (CachedProgram datas defs globals insts classes names) =
+freezeCachedProgram modName (CachedProgram datas effects defs globals insts classes names) =
   let
     tbl = frozenTable modName (concatMap defTermMetas defs)
-  in CachedProgram datas (map (freezeDef tbl) defs) globals insts classes names
+  in CachedProgram datas effects (map (freezeDef tbl) defs) globals insts classes names
 
 -- ---------------------------------------------------------------
 -- 载荷编码（CachedProgram 落盘 / 载荷自描述）
@@ -619,9 +663,10 @@ normalizeDefAppSpans norm d =
 
 -- | 缓存载荷里 def body 的位置路径归一（与 `euDefLocs` 用同一个 `norm`）。
 export normalizeCachedProgramSpans : (String -> String) -> CachedProgram -> CachedProgram
-normalizeCachedProgramSpans norm (CachedProgram datas defs globals insts classes names) =
+normalizeCachedProgramSpans norm (CachedProgram datas effects defs globals insts classes names) =
   CachedProgram
     datas
+    effects
     (map (normalizeDefAppSpans norm) defs)
     (map (\p => (firstOf p, mapTermAppSpans (normSpanFile norm) (secondOf p))) globals)
     insts
@@ -634,7 +679,7 @@ encCachedProgram cp acc =
   encList
     encDtData
     cp.cachedDatas
-    (encList encDtDefWithSpans cp.cachedDefs $ encList encGlobalPair cp.cachedGlobals $ encList encDtInst cp.cachedInsts $ encList encDtClass cp.cachedClasses $ encList encStr cp.cachedOpaque acc)
+    (encList encDtEffect cp.cachedEffects $ encList encDtDefWithSpans cp.cachedDefs $ encList encGlobalPair cp.cachedGlobals $ encList encDtInst cp.cachedInsts $ encList encDtClass cp.cachedClasses $ encList encStr cp.cachedOpaque acc)
 
 encGlobalPair : (String, Term) -> List String -> List String
 encGlobalPair (n, t) acc = encStr n (encTerm t acc)
@@ -644,7 +689,19 @@ export decCachedProgram : Int -> Cur -> Maybe (CachedProgram, Cur)
 decCachedProgram fuel c =
   thenPair
     (decList decDtData (fuel - 1) c)
-    (\datas, b1 => thenPair (decList decDtDefWithSpans (fuel - 1) b1) (\defs, b2 => thenPair (decList decGlobalPair (fuel - 1) b2) (\globals, b3 => thenPair (decList decDtInst (fuel - 1) b3) (\insts, b4 => thenPair (decList decDtClass (fuel - 1) b4) (\classes, b5 => thenPair (decList decStr (fuel - 1) b5) (\names, b6 => Just (CachedProgram datas defs globals insts classes names, b6)))))))
+    (\datas, b1 =>
+      thenPair (decList decDtEffect (fuel - 1) b1)
+        (\effects, b1b =>
+          thenPair (decList decDtDefWithSpans (fuel - 1) b1b)
+            (\defs, b2 =>
+              thenPair (decList decGlobalPair (fuel - 1) b2)
+                (\globals, b3 =>
+                  thenPair (decList decDtInst (fuel - 1) b3)
+                    (\insts, b4 =>
+                      thenPair (decList decDtClass (fuel - 1) b4)
+                        (\classes, b5 =>
+                          thenPair (decList decStr (fuel - 1) b5)
+                            (\names, b6 => Just (CachedProgram datas effects defs globals insts classes names, b6))))))))
 
 -- | 定义位置表条目：vuna 全名 → (spanFile, spanStartLine)。精化单元自带这张表
 -- （运行时回溯不依赖模块源码）。

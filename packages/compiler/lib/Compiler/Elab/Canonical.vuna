@@ -92,6 +92,51 @@ decDtDataShape fuel bytes =
     )
 
 
+-- | `DtEffOp`：名字 / 种类 / 序号 / 派生构造子 / 参数类型 / 结果类型。
+export encDtEffectOp : DtEffOp -> List String -> List String
+encDtEffectOp op acc =
+  encStr
+    op.dtEffOpName
+    (encEffectOpKind op.dtEffOpKind $ encInt op.dtEffOpIndex $ encStr op.dtEffOpCtor $ encList encTerm op.dtEffOpArgs $ encTerm op.dtEffOpResult acc)
+
+-- | `DtEffect`：名字 / 闭合分类 / 参数（名字 + 域）/ kind / 操作表。
+export encDtEffect : DtEffect -> List String -> List String
+encDtEffect eff acc =
+  encStr
+    eff.dtEffectName
+    (encList encTelePair eff.dtEffectParams $ encEffectClass eff.dtEffectClass $ encTerm eff.dtEffectKind $ encList encDtEffectOp eff.dtEffectOps acc)
+
+decDtEffectOp : Int -> Cur -> Maybe (DtEffOp, Cur)
+decDtEffectOp fuel bytes =
+  thenPair
+    (decStr (fuel - 1) bytes)
+    (\name, b1 =>
+      thenPair (decEffectOpKind (fuel - 1) b1)
+        (\kind, b2 =>
+          thenPair (decInt (fuel - 1) b2)
+            (\idx, b3 =>
+              thenPair (decStr (fuel - 1) b3)
+                (\ctor, b4 =>
+                  thenPair (decList decTerm (fuel - 1) b4)
+                    (\args, b5 =>
+                      thenPair (decTerm (fuel - 1) b5)
+                        (\res, b6 => Just (DtEffOp name kind idx ctor args res, b6)))))))
+
+-- | 解析 `DtEffect`（roundtrip 自检用）。
+export decDtEffect : Int -> Cur -> Maybe (DtEffect, Cur)
+decDtEffect fuel bytes =
+  thenPair
+    (decStr (fuel - 1) bytes)
+    (\name, b1 =>
+      thenPair (decList decTelePair (fuel - 1) b1)
+        (\params, b2 =>
+          thenPair (decEffectClass (fuel - 1) b2)
+            (\cls, b3 =>
+              thenPair (decTerm (fuel - 1) b3)
+                (\kind, b4 =>
+                  thenPair (decList decDtEffectOp (fuel - 1) b4)
+                    (\ops, b5 => Just (DtEffect name cls params kind ops, b5))))))
+
 -- | 源码 span（只进**载荷**，不进接口语义哈希；路径/行号变化不应让依赖方失效）。
 export encSpan : Span -> List String -> List String
 encSpan s acc =

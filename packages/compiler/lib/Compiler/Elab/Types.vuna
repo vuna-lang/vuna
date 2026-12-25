@@ -143,6 +143,26 @@ dtDataIsRecord d =
     DtDataRecord _ _ => True
     _ => False
 
+-- | effect 操作元数据：名字 / 种类 / 序号 / 派生构造子名 / 参数类型 / 结果类型。
+-- 参数与结果项处在 effect 参数 binder 的上下文里（de Bruijn 下标指向 effect 参数）。
+export record DtEffOp(..) where
+  dtEffOpName : String
+  dtEffOpKind : EffectOpKind
+  dtEffOpIndex : Int
+  dtEffOpCtor : String
+  dtEffOpArgs : List Term
+  dtEffOpResult : Term
+
+-- | effect 一等元数据（参数的声明来源；op 族 / sender 视图不得反向充当身份）。
+export record DtEffect(..) where
+  dtEffectName : String
+  dtEffectClass : EffectClass
+  -- effect 参数名 + 宇宙域（当前语法恒为 Type）。
+  dtEffectParams : List (String, Term)
+  -- 完整 kind（参数 Pi 链 → Type → Type）。
+  dtEffectKind : Term
+  dtEffectOps : List DtEffOp
+
 -- 一个洞的目标。编号、位置、目标类型（level 形态）、绑定时上下文快照。
 -- `dtGoalName` 是洞的显示名（`_` = 匿名 → `""`；`?name` → `"?name"`）。
 export record DtGoal(..) where
@@ -395,6 +415,9 @@ export record Ec(..) where
   ecDatas : List DtData
   -- | 族名 → DtData（与 `ecDatas` 同步维护的 O(1) 索引；真相仍是 `ecDatas`）。
   ecDataTbl : HashMap String DtData
+  -- | effect 元数据（按声明顺序）与 O(1) 索引；真相是 `ecEffects`。
+  ecEffects : List DtEffect
+  ecEffectTbl : HashMap String DtEffect
   -- | 元变量创建深度段表：`(起始元变量编号, 深度)` 按编号降序。
   -- 元变量编号单调递增，连续创建的同一深度共享一段；`newMeta` 只在深度变化时追加。
   ecDepthRuns : List (Int, Int)
@@ -474,7 +497,7 @@ ecPutClausesTbl ec ctbl2 = { ec | ecClausesTbl = ctbl2 }
 
 export ecDefs : Ec -> List (String, Term)
 -- 内部按「新定义前插」存放（ecAddDef O(1)），读出时还原源顺序。
-ecDefs (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
+ecDefs (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   reverse defs
 
 -- 定义体的哈希索引：`force` 的 delta 展开用它查「这个全局名有没有定义体」。
@@ -494,11 +517,11 @@ ecSetGlobalsComplete ec g = { ec | ecGlobalsComplete = g }
 -- | 读取实例表中某个头族的实例桶（精确匹配；未知族返回空表）。
 -- | 全实例表（`InstStore` 的 list 权威视图）。
 export ecInstList : Ec -> List DtInst
-ecInstList (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
+ecInstList (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   insts.instsList
 
 export ecInstsFamily : Ec -> String -> List DtInst
-ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) fam =
+ecInstsFamily (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) fam =
   instStoreFamily insts fam
 
 -- 索引自检（**只**在 `VUNA_LOG=debug` 下由 `Elab.Driver` 调用；调用方负责先判
@@ -508,7 +531,7 @@ ecInstsFamily (Ec next sols defs datas dtbl runs goals locals collect insts clas
 -- 用实例名序列比较（`DtInst` 没有 Eq 实例；实例名唯一）。
 -- | 自检实例表索引：所有桶的条目总数等于权威表长度，且每个桶与按该族过滤权威表的结果逐项一致。
 export ecInstsAudit : Ec -> Bool
-ecInstsAudit (Ec next sols defs datas dtbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
+ecInstsAudit (Ec next sols defs datas dtbl effects etbl runs goals locals collect insts classes dgoals deftbl gtbl soltbl gcomp ctbl ctortbl ctorfam haslin mspans uspans warnings counters errors direct rows offsets lang) =
   let
     pairs = HashMap.toList insts.instsByFamily
     list = insts.instsList
@@ -614,6 +637,8 @@ ecEmptyFor ln =
     0
     []
     []
+    []
+    (HashMap.fromList [])
     []
     (HashMap.fromList [])
     []
@@ -888,6 +913,24 @@ ecAddData ec d =
     ecHasLinear = if dtDataLinear d then True else ecHasLinear ec
   }
 
+export ecAddEffect : Ec -> DtEffect -> Ec
+ecAddEffect ec e =
+  let
+    etbl2 = HashMap.insert (dtEffectName e) e (ecEffectTbl ec)
+  in { ec
+    | ecEffects = append (ecEffects ec) [e],
+    ecEffectTbl = etbl2
+  }
+
+export ecPutEffectTbl : Ec -> HashMap String DtEffect -> Ec
+ecPutEffectTbl ec t = { ec | ecEffectTbl = t }
+
+export effectTblOfEffects : List DtEffect -> HashMap String DtEffect
+effectTblOfEffects es = HashMap.insertAll (map (\e => (dtEffectName e, e)) es) (HashMap.fromList [])
+
+export dtEffectLookupEc : Ec -> String -> Maybe DtEffect
+dtEffectLookupEc ec name = HashMap.lookup name (ecEffectTbl ec)
+
 -- 构造子索引：名字 → DtCtor（唯一真相仍是 `ecDatas`；表只是可重建缓存）。
 export ctorTblOfDatas : List DtData -> HashMap String DtCtor
 ctorTblOfDatas datas = HashMap.insertAll (concatMap dataCtorPairs datas) (HashMap.fromList [])
@@ -1156,6 +1199,8 @@ export record DtProgram(..) where
   -- 源码模块产物仍由 `Driver.Owner` 从声明 / 接口推导；这两类没有源码声明，
   -- 由生产方在组装程序时登记闭合归属，iface 不再按名字白名单或 `@vuna@` 前缀猜。
   dtProgArtifactOwners : List (String, ArtifactOwner)
+  -- | 一等 effect 元数据（接口 / 精化 / canonical 哈希的单一来源）。
+  dtProgEffects : List DtEffect
 
 -- 解表 → 索引（键 = 元变量编号的十进制串）。解表里每个元变量最多一条解，顺序无关。
 export solsToTbl : List (Int, Value) -> HashMap Int Value
