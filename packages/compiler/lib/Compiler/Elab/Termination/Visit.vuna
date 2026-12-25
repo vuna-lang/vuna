@@ -171,7 +171,12 @@ walk fuel cfg sizes region e acc =
         in walk (fuel - 1) (branchCfg cfg 1) sizes (append (guardElsePosVars c) region) el acc2
       ELam _ns b _sp => walk (fuel - 1) cfg sizes region b acc
       ELet binds body _rec_ _sp => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
-      EPi _n _implicit _ dom cod _sp => walk (fuel - 1) cfg sizes region cod (walk (fuel - 1) cfg sizes region dom acc)
+      EArrow _n _implicit _ row dom cod _sp =>
+        walk (fuel - 1) cfg sizes region cod
+          (walk (fuel - 1) cfg sizes region dom
+            (case row of
+               Nothing => acc
+               Just r => walk (fuel - 1) cfg sizes region r acc))
       ECtorFieldGroup fields cod _sp => walk (fuel - 1) cfg sizes region cod (walkFields (fuel - 1) cfg sizes region fields acc)
       EField base _f _sp => walk (fuel - 1) cfg sizes region base acc
       ERecord _rn fields _sp => walkFields (fuel - 1) cfg sizes region fields acc
@@ -366,7 +371,7 @@ walkEAppMap fuel cfg sizes region _fn args acc =
           EStr _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ELam _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EApp _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
-          EPi _ _ _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          EArrow _ _ _ _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ECtorFieldGroup _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ELet _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ECase _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
@@ -559,7 +564,14 @@ inlGoF fuel comp als e =
           Nothing => EVar n sp
       ELam ns body sp => ELam ns (inlGoF (fuel - 1) comp (dropAliases (map firstOf ns) als) body) sp
       EApp fn args sp => EApp (inlGoF (fuel - 1) comp als fn) (inlArgsF (fuel - 1) comp als args) sp
-      EPi n implicit qty dom cod sp => EPi n implicit qty (inlGoF (fuel - 1) comp als dom) (inlGoF (fuel - 1) comp (dropAliases [n] als) cod) sp
+      EArrow n implicit qty row dom cod sp =>
+        EArrow n implicit qty
+          (case row of
+             Nothing => Nothing
+             Just r => Just (inlGoF (fuel - 1) comp (dropAliases [n] als) r))
+          (inlGoF (fuel - 1) comp als dom)
+          (inlGoF (fuel - 1) comp (dropAliases [n] als) cod)
+          sp
       ECtorFieldGroup fields cod sp => inlCtorFieldGroupF (fuel - 1) comp als fields cod sp
       ELet binds body rec_ sp =>
         let

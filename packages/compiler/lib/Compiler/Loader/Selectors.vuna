@@ -207,7 +207,7 @@ selectorSigType r f =
   let
     prev = fieldNamesBefore f.fieldName r.srFields
     body = substFieldRefs prev [] f.fieldType
-  in paramPis r.srParams f.fieldRef (EPi "p" False Nothing (recordTypeExpr r) body f.fieldRef)
+  in paramPis r.srParams f.fieldRef (EArrow "p" False Nothing Nothing (recordTypeExpr r) body f.fieldRef)
 
 fieldNamesBefore : String -> List FieldDecl -> List String
 fieldNamesBefore name [] = []
@@ -226,8 +226,14 @@ substFieldRefs prev bound e =
     EFloat raw sp => EFloat raw sp
     ELam ps body sp => ELam ps (substFieldRefs prev (append (map firstOf ps) bound) body) sp
     EApp fn args sp => EApp (substFieldRefs prev bound fn) (map (substFieldRefs prev bound) args) sp
-    EPi name implicit qty dom cod sp =>
-      EPi name implicit qty (substFieldRefs prev bound dom) (substFieldRefs prev (name :: bound) cod) sp
+    EArrow name implicit qty row dom cod sp =>
+      EArrow name implicit qty
+        (case row of
+           Nothing => Nothing
+           Just r => Just (substFieldRefs prev bound r))
+        (substFieldRefs prev bound dom)
+        (substFieldRefs prev (name :: bound) cod)
+        sp
     ECtorFieldGroup fields cod sp =>
       ECtorFieldGroup (map (\f => (firstOf f, substFieldRefs prev bound (secondOf f))) fields) (substFieldRefs prev bound cod) sp
     ELet binds body rec_ sp => ELet binds (substFieldRefs prev bound body) rec_ sp
@@ -246,7 +252,7 @@ substFieldRefs prev bound e =
 paramPis : List RecordParam -> NodeRef -> Expr -> Expr
 paramPis [] ref body = body
 paramPis (param :: rest) ref body =
-  EPi param.recordParamName True Nothing (recordParamDomainExpr param ref) (paramPis rest ref body) ref
+  EArrow param.recordParamName True Nothing Nothing (recordParamDomainExpr param ref) (paramPis rest ref body) ref
 
 recordTypeExpr : SelectorRecord -> Expr
 recordTypeExpr r =

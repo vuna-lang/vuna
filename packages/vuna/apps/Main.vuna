@@ -17,7 +17,7 @@ main = mainBody
 mainBody : () ->{fs, console, clock, env, EffProcess.process, EffTty.tty} Int
 mainBody = \_ =>
   let
-    args = selfArgs
+    args = selfArgs ()
     code = runCli args
   in selfExit code
 

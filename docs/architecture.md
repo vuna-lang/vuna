@@ -70,12 +70,12 @@ native 运行时带单线程 fiber 调度器与 GC。
 零参效应箭头 `() ->{r} a` 与多参箭头共享 `TPi Unit` 表示，不再有独立 `Action` 数据壳；
 Base/Test 表面只写箭头行。Core λ 槽（`LamSlot`）携带必选角色 `LamOrigin` 与可选类型注记；
 值层与 quote 保留该槽及应用脊的 multiplicity，λ 角色在构造点决定，下游不从类型形状反推。
-IR 区分带行函数箭头 `IrTyEffFun` 与零参动作 thunk 边界 `IrTyEffArrow`（两者不等价、不得折叠），
-两者都显式携带从 Core 规范化下来的效应行（条目集合 + 开放尾 / 不透明标记），随后续 IR pass
-与 codec 透传，供 direct lowering / 优化判断，运行时仍擦除。IR 里动作值就是按需求值的 thunk λ
-（角色 `IrLamDelay`，返回动作的内建原语在 Lowering 就落成同形 thunk λ）；IR 的 binder 与节点
-类型槽必须显式存在（未知写 `IrTyOpaque`，不用空槽表示）。入口 `main` 的形状、语义行分类与
-内建展示类型由 `Core.MainEntry` 单一真源判定，Elab 收尾与 Lowering/解释器共用。
+IR 只有单一带行函数箭头 `IrTyArrow`，显式携带从 Core 规范化下来的效应行（条目集合 +
+开放尾 / 不透明标记），随后续 IR pass 与 codec 透传，供 direct lowering / 优化判断，运行时
+仍擦除。`A ->{r} B` 与 `A -> (() ->{r} B)` 结构不同、不得折叠；零参动作值就是普通 `Unit`
+域箭头 λ，没有独立动作 thunk 角色。IR 的 binder 与节点类型槽必须显式存在（未知写
+`IrTyOpaque`，不用空槽表示）。入口 `main` 的形状、语义行分类与内建展示类型由
+`Core.MainEntry` 单一真源判定，Elab 收尾与 Lowering/解释器共用。
 native 后端只保留一套 direct 效应 lowering：`Ir.Evidence` 先做静态 handler / evidence
 绑定，`DirectEffect` 再把可证明的 tail-resumptive / abort handler 降成 direct 原语（含
 answer-row、栈内 abort 与 cleanup）；无法在编译期证明为 one-shot direct 形状的 handler

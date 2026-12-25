@@ -55,7 +55,7 @@ addMaxAppArity pname acc (EStr _ _) = acc
 addMaxAppArity pname acc (EFloat _ _) = acc
 addMaxAppArity pname acc (ELam _ _ _) = acc
 addMaxAppArity pname acc (EApp _ _ _) = acc
-addMaxAppArity pname acc (EPi _ _ _ _ _ _) = acc
+addMaxAppArity pname acc (EArrow _ _ _ _ _ _ _) = acc
 addMaxAppArity pname acc (ECtorFieldGroup _ _ _) = acc
 addMaxAppArity pname acc (ELet _ _ _ _) = acc
 addMaxAppArity pname acc (ECase _ _ _) = acc
@@ -98,7 +98,7 @@ quantifyTopKindsWith domOf (n :: rest) scan e sp =
       case domOf n of
         Just d => d
         Nothing => kindArrowExpr (sigArityOf scan n) sp
-  in EPi n True Nothing dom (quantifyTopKindsWith domOf rest scan e sp) (detachedNodeRef sp)
+  in EArrow n True Nothing Nothing dom (quantifyTopKindsWith domOf rest scan e sp) (detachedNodeRef sp)
 
 -- 签名表达式组的**单遍扫描**。原来 `ctx ++ [ty]` 被扫了三遍（自由名、族实参 kind、
 -- 应用次数），每次各认一种节点形态；三个累积器现在是同一次 fold 的三个字段，
@@ -135,14 +135,16 @@ scanSigOne paramKinds acc (EApp (EVar t _) args _) =
     kinds = zipArgKinds (lookupParamKinds paramKinds t) args
   in { acc
     | ssArityList = (t, natToInt (length args)) :: acc.ssArityList,
-    ssArgKindList = append kinds acc.ssArgKindList,
-    ssRowTailList = append (arrowRowTailNames t args) acc.ssRowTailList
+    ssArgKindList = append kinds acc.ssArgKindList
   }
 scanSigOne paramKinds acc (EInt _ _) = acc
 scanSigOne paramKinds acc (EStr _ _) = acc
 scanSigOne paramKinds acc (EFloat _ _) = acc
 scanSigOne paramKinds acc (ELam _ _ _) = acc
-scanSigOne paramKinds acc (EPi _ _ _ _ _ _) = acc
+scanSigOne paramKinds acc (EArrow _ _ _ row _ _ _) =
+  case row of
+    Nothing => acc
+    Just r => { acc | ssRowTailList = append (rowTailName r) acc.ssRowTailList }
 scanSigOne paramKinds acc (ECtorFieldGroup _ _ _) = acc
 scanSigOne paramKinds acc (ELet _ _ _ _) = acc
 scanSigOne paramKinds acc (ECase _ _ _) = acc
@@ -154,16 +156,6 @@ scanSigOne paramKinds acc (ERecUpdate _ _ _) = acc
 scanSigOne paramKinds acc (EDo _ _) = acc
 scanSigOne paramKinds acc (EInterp _ _) = acc
 scanSigOne paramKinds acc (EApp _ _ _) = acc
-
--- 箭头效应行 `->{F | r}` 的开行尾：尾名按 `Row` 量化（不按应用次数推成 `Type`）。
-arrowRowTailNames : String -> List Expr -> List String
-arrowRowTailNames t args =
-  if t == reservedText RsArrowRow then
-    case args of
-      row :: _rest => rowTailName row
-      [] => []
-  else
-    []
 
 -- | 行表达式的尾名：闭行（`Nil`）没有尾名，开行尾是尾变量。
 rowTailName : Expr -> List String
@@ -220,10 +212,10 @@ kindArrowExpr k sp =
   in if k <= 0 then
     EVar ("Type") r
   else
-    EPi "_" False Nothing (EVar ("Type") r) (kindArrowExpr (k - 1) sp) r
+    EArrow "_" False Nothing Nothing (EVar ("Type") r) (kindArrowExpr (k - 1) sp) r
 
 piBoundNames : Expr -> List String
-piBoundNames (EPi n implicit _ dom cod sp) = n :: piBoundNames cod
+piBoundNames (EArrow n implicit _ _ dom cod sp) = n :: piBoundNames cod
 piBoundNames _ = []
 
 -- 签名里的小写变量名（含点的限定名 / 投影不算候选）。
@@ -251,24 +243,8 @@ dataParamKindTbl (d :: rest) =
       (name, kindDomains kind) :: dataParamKindTbl rest
     _ => dataParamKindTbl rest
 
--- 两种箭头编码都要认：binder 形态是 `EPi`，匿名 `A -> B` 是 `EApp (EVar "->") [A, B]`
--- （见 `Frontend/Ast` 的编码约定）。
 kindDomains : Expr -> List Expr
-kindDomains (EPi n implicit _ dom cod sp) = dom :: kindDomains cod
-kindDomains (EApp fn args sp) =
-  case fn of
-    EVar "->" _ =>
-      case args of
-        dom :: cod :: rest =>
-          case cod of
-            EApp (EVar marker _) [_row, body] _ =>
-              if marker == reservedText RsArrowRow then
-                dom :: kindDomains body
-              else
-                dom :: kindDomains cod
-            _ => dom :: kindDomains cod
-        _ => []
-    _ => []
+kindDomains (EArrow _ _ _ _ dom cod _) = dom :: kindDomains cod
 kindDomains _ = []
 
 -- 签名里「自由名作为某个族的第 i 个实参」出现的位置 ⇒ 该位置的参数 kind。

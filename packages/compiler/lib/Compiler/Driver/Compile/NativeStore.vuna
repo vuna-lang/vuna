@@ -21,7 +21,7 @@ import Compiler.Target.Native.UnitCache
 
 -- | native 产物的 codec 版本段。
 export nativeUnitObjectCodec : String
-nativeUnitObjectCodec = "native-unit 4"
+nativeUnitObjectCodec = "native-unit 5"
 
 -- | 帧 codec（常量；输入摘要与模块键都在载荷里）。
 export nativeUnitCodecOf : String
@@ -71,7 +71,7 @@ ownNativeUnitPathEff ctx m =
 currentNativeTagEff : () ->{fs, env} String
 currentNativeTagEff =
   let
-    identity = cacheTagEff
+    identity = cacheTagEff ()
   in (nativeUnitTagOf identity)
 
 -- | 从整段字节解析模块产物；帧头 tag / codec 必须匹配。
@@ -92,7 +92,7 @@ export readNativeUnitEff : PackageContext -> ClosureMod ->{fs, env} (Maybe Nativ
 readNativeUnitEff ctx m =
   let
     path = nativeUnitPathEff ctx m
-    tag = currentNativeTagEff
+    tag = currentNativeTagEff ()
   in obsSpanEff "vuna.cache.lookup" "vuna.cache" (\_ =>
         let
           exists = fileExists path
@@ -109,6 +109,6 @@ export writeNativeUnitEff : PackageContext -> ClosureMod -> NativeUnitCache ->{f
 writeNativeUnitEff ctx m cache =
   let
     path = ownNativeUnitPathEff ctx m
-    tag = currentNativeTagEff
+    tag = currentNativeTagEff ()
   in obsSpanEff "vuna.cache.write" "vuna.cache" (\_ =>
       storeWriteIfChangedEff tag nativeUnitCodecOf path (encTop encUnitCache cache))

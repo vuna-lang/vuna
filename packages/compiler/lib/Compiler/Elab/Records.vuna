@@ -74,8 +74,8 @@ export recordRetType : String -> List RecordParam -> Span -> Expr
 recordRetType dname params sp =
   EApp (EVar (dname) (detachedNodeRef sp)) (recordParamVarExprs params sp) (detachedNodeRef sp)
 
--- 构造子类型用一等的 `EPi` 表示（不是 `EVar "->"` 的语法编码）：这是记录降级的
--- **输出**，交给下游检查器，不应当依赖某个检查器对箭头语法的特殊处理。
+-- 构造子类型用一等的 `EArrow` 表示：这是记录降级的**输出**，交给下游检查器，
+-- 不应当依赖某个检查器对箭头语法的特殊处理。
 -- 字段 binder 使用声明字段名，后续字段类型才能引用前序字段值；字段身份仍由
 -- `DtDataRecord` 的字段表承载。
 export recordArrowType : List FieldDecl -> Expr -> Span -> Expr
@@ -84,13 +84,7 @@ recordArrowType fields ret sp = recordArrowTypeGo fields ret sp
 recordArrowTypeGo : List FieldDecl -> Expr -> Span -> Expr
 recordArrowTypeGo [] ret sp = ret
 recordArrowTypeGo (f :: fs) ret sp =
-  EPi
-    (fieldName f)
-    False
-    Nothing
-    (fieldType f)
-    (recordArrowTypeGo fs ret sp)
-    (detachedNodeRef sp)
+  EArrow (fieldName f) False Nothing Nothing (fieldType f) (recordArrowTypeGo fs ret sp) (detachedNodeRef sp)
 
 -- 记录构造子类型显式带族参数（`elabCtor` 用首 binder 名判断，字段 binder 已不是 `_`）。
 -- | 把记录族参数包成显式 Pi（implicit=True），供精化期合成构造子/派生使用。
@@ -98,13 +92,7 @@ recordArrowTypeGo (f :: fs) ret sp =
 export recordParamPis : List RecordParam -> Expr -> Span -> Expr
 recordParamPis [] ret sp = ret
 recordParamPis (p :: rest) ret sp =
-  EPi
-    p.recordParamName
-    True
-    Nothing
-    (recordParamDomainExpr p (detachedNodeRef sp))
-    (recordParamPis rest ret sp)
-    (detachedNodeRef sp)
+  EArrow p.recordParamName True Nothing Nothing (recordParamDomainExpr p (detachedNodeRef sp)) (recordParamPis rest ret sp) (detachedNodeRef sp)
 
 -- | 组装记录合成构造子的完整类型：族参数 Pi + 字段箭头 + 返回记录类型。
 export recordCtorType : List RecordParam -> List FieldDecl -> Expr -> Span -> Expr
@@ -211,8 +199,17 @@ desugarExprFuel fuel records e =
             Just fnames => if hasDuplicateFieldNames fields then ErrC $ duplicateFieldMsg $ nodeRefSpan sp else if hasUnknownFields fnames fields then ErrC (firstUnknownFieldMsg (nodeRefSpan sp) fnames fields) else Compiler.Common.Check.bind (desugarRecordValuesFuel (fuel - 1) records fnames fields (nodeRefSpan sp)) (\vs => OkC (EApp (EVar name sp) vs sp))
       ERecUpdate base fields sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records base) (\b => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarFieldValueFuel (fuel - 1) records) fields)) (\fs => OkC (ERecUpdate b fs sp)))
       EDo stmts sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (desugarDoStmtFuel (fuel - 1) records) stmts)) (\s2 => OkC (EDo s2 sp))
-      -- EPi 的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。
-      EPi name implicit qty dom cod sp => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records dom) (\d2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EPi name implicit qty d2 c2 sp)))
+      -- 箭头类型的可用性由各自的检查器判定（HM 报错、DT 支持），降级这里只做结构递归。
+      EArrow name implicit qty row dom cod sp =>
+        Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records dom) (
+            \d2 =>
+              Compiler.Common.Check.bind
+                (case row of
+                   Nothing => OkC Nothing
+                   Just r => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records r) (\r2 => OkC (Just r2)))
+                (\row2 =>
+                  Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (EArrow name implicit qty row2 d2 c2 sp)))
+            )
       ECtorFieldGroup fields cod sp => Compiler.Common.Check.bind (Compiler.Common.Check.sequence (map (\f => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records (secondOf f)) (\t2 => OkC ((firstOf f, t2)))) fields)) (\fields2 => Compiler.Common.Check.bind (desugarExprFuel (fuel - 1) records cod) (\c2 => OkC (ECtorFieldGroup fields2 c2 sp)))
       EInterp _ _ => icInternal "unreordered infix/paren in elaboration"
 

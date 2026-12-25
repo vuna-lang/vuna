@@ -279,7 +279,12 @@ argBasesGoF fuel sizes locals e =
           Nothing => if memName n locals then basesUpTo (maxBaseOf sizes) else []
       ELam ns body _sp => argBasesGoF (fuel - 1) sizes (append (map firstOf ns) locals) body
       EApp fn args _sp => append (argBasesGoF (fuel - 1) sizes locals fn) (argBasesArgsF (fuel - 1) sizes locals args)
-      EPi _n _implicit _qty dom cod _sp => append (argBasesGoF (fuel - 1) sizes locals dom) (argBasesGoF (fuel - 1) sizes locals cod)
+      EArrow _n _implicit _qty row dom cod _sp =>
+        append (argBasesGoF (fuel - 1) sizes locals dom)
+          (append (case row of
+                     Nothing => []
+                     Just r => argBasesGoF (fuel - 1) sizes locals r)
+            (argBasesGoF (fuel - 1) sizes locals cod))
       ECtorFieldGroup fields cod _sp => append (argBasesFieldsF (fuel - 1) sizes locals fields) (argBasesGoF (fuel - 1) sizes locals cod)
       ELet binds body _rec_ _sp => append (argBasesBindsF (fuel - 1) sizes locals binds) (argBasesGoF (fuel - 1) sizes (append (concatMap bindingPatBinders binds) locals) body)
       ECase scrut alts _sp => append (argBasesGoF (fuel - 1) sizes locals scrut) (argBasesAltsF (fuel - 1) sizes locals alts)
@@ -641,7 +646,7 @@ hasFuelGuardF fuel p0 e =
       EInt _ _ => False
       EStr _ _ => False
       EApp _ _ _ => False
-      EPi _ _ _ _ _ _ => False
+      EArrow _ _ _ _ _ _ _ => False
       ECtorFieldGroup _ _ _ => False
       EField _ _ _ => False
       ERecord _ _ _ => False
@@ -780,7 +785,7 @@ siteFuelStrict ln callerParams callerGuard (Just i) site =
             EStr _ _ => Nothing
             ELam _ _ _ => Nothing
             EApp _ _ _ => Nothing
-            EPi _ _ _ _ _ _ => Nothing
+            EArrow _ _ _ _ _ _ _ => Nothing
             ECtorFieldGroup _ _ _ => Nothing
             ELet _ _ _ _ => Nothing
             ECase _ _ _ => Nothing
@@ -1162,7 +1167,12 @@ boundWalk ln fuel f arity p b sizes facts e =
         let
           br = boundBindsRes ln (fuel - 1) f arity p b sizes facts binds
         in resAdd (firstOf br) (boundWalk ln (fuel - 1) f arity p b sizes (secondOf br) body)
-      EPi _n _implicit _ dom cod _sp => resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts dom) (boundWalk ln (fuel - 1) f arity p b sizes facts cod)
+      EArrow _n _implicit _ row dom cod _sp =>
+        resAdd (boundWalk ln (fuel - 1) f arity p b sizes facts dom)
+          (resAdd (case row of
+                     Nothing => (True, 0)
+                     Just r => boundWalk ln (fuel - 1) f arity p b sizes facts r)
+            (boundWalk ln (fuel - 1) f arity p b sizes facts cod))
       ECtorFieldGroup fields cod _sp => resAdd (boundFieldsRes ln (fuel - 1) f arity p b sizes facts fields) (boundWalk ln (fuel - 1) f arity p b sizes facts cod)
       EField base _fld _sp => boundWalk ln (fuel - 1) f arity p b sizes facts base
       ERecord _rn fields _sp => boundFieldsRes ln (fuel - 1) f arity p b sizes facts fields

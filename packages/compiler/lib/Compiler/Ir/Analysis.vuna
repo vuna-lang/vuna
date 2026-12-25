@@ -15,6 +15,28 @@ import Compiler.Common.ErrorCatalog
 import Compiler.Ir.Model
 
 -- ---------------------------------------------------------------
+-- 动作边界（单一箭头上的派生谓词）
+-- ---------------------------------------------------------------
+-- | 是否是给定 canonical Unit 族的运行时类型。
+export isUnitTy : String -> IrTy -> Bool
+isUnitTy unitFam (IrTyData fam []) = fam == unitFam
+isUnitTy _ _ = False
+
+-- | 零参箭头/动作边界：域是 canonical Unit 的单一箭头。不是独立类型构造子。
+export isUnitArrowTy : String -> IrTy -> Bool
+isUnitArrowTy unitFam (IrTyArrow _ dom _) = isUnitTy unitFam dom
+isUnitArrowTy _ _ = False
+
+export isUnitArrowTyM : String -> Maybe IrTy -> Bool
+isUnitArrowTyM unitFam (Just ty) = isUnitArrowTy unitFam ty
+isUnitArrowTyM _ _ = False
+
+-- | 箭头消费后的结果类型；非箭头返回 Nothing。
+export arrowCodOfM : Maybe IrTy -> Maybe IrTy
+arrowCodOfM Nothing = Nothing
+arrowCodOfM (Just ty) = irTyApplyResult ty
+
+-- ---------------------------------------------------------------
 -- 邻接表
 -- ---------------------------------------------------------------
 export neighborsOf : HashMap String (List String) -> String -> List String

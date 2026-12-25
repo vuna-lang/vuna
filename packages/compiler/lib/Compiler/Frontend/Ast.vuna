@@ -174,10 +174,10 @@ export data Expr(..) : Type where
   -- λ：参数名 + 参数名自身的源码位置（`spanEmpty` = 合成 binder），体与整体 span。
   ELam : List (String, Span) -> Expr -> NodeRef -> Expr
   EApp : Expr -> List Expr -> NodeRef -> Expr
-  -- 命名 Pi：`(x : A) -> B` 与隐式 `{x : A} -> B`；第三个字段是显式 quantity
-  -- （`Nothing` = 默认 ω）。
-  -- 匿名 `A -> B` 仍沿用 `EApp (EVar "->") [A, B]` 编码（默认 ω）。
-  EPi : String -> Bool -> Maybe Qty -> Expr -> Expr -> NodeRef -> Expr
+  -- 唯一箭头构造子：`A -> B` / `(x : A) -> B` / `{x : A} -> B` / `A ->{r} B`。
+  -- binder 名 `_` 表示匿名；第三字段是显式 quantity（`Nothing` = 默认 ω），
+  -- 第四字段 `Nothing` 表示空行/省略行，`Just row` 是箭头效应行。
+  EArrow : String -> Bool -> Maybe Qty -> Maybe Expr -> Expr -> Expr -> NodeRef -> Expr
   -- 构造子声明的命名字段组 `@{ f : A, ... } -> B`：只出现在构造子类型里，
   -- 精化时展开成显式 Pi 链并记录字段标签。
   ECtorFieldGroup : List (String, Expr) -> Expr -> NodeRef -> Expr
@@ -466,7 +466,7 @@ withExprRef r (EStr s _) = EStr s r
 withExprRef r (EFloat raw _) = EFloat raw r
 withExprRef r (ELam ps body _) = ELam ps body r
 withExprRef r (EApp fn args _) = EApp fn args r
-withExprRef r (EPi name implicit qty dom cod _) = EPi name implicit qty dom cod r
+withExprRef r (EArrow name implicit qty row dom cod _) = EArrow name implicit qty row dom cod r
 withExprRef r (ECtorFieldGroup fields cod _) = ECtorFieldGroup fields cod r
 withExprRef r (ELet binds body rec_ _) = ELet binds body rec_ r
 withExprRef r (ECase scrut alts _) = ECase scrut alts r
@@ -486,7 +486,7 @@ exprRef (EStr s r) = r
 exprRef (EFloat raw r) = r
 exprRef (ELam ps body r) = r
 exprRef (EApp fn args r) = r
-exprRef (EPi name implicit qty dom cod r) = r
+exprRef (EArrow name implicit qty row dom cod r) = r
 exprRef (ECtorFieldGroup fields cod r) = r
 exprRef (ELet binds body _ r) = r
 exprRef (ECase scrut alts r) = r
@@ -617,27 +617,13 @@ isUnitOpArg (EVar n _) = n == "Unit" || n == "MkUnit" || n == reservedText RsTup
 isUnitOpArg _ = False
 
 splitOpArrows : Expr -> (List Expr, Expr)
-splitOpArrows (EApp (EVar "->" _) [arg, rest] _) =
-  case rest of
-    EApp (EVar marker _) [_row, body] _ =>
-      if marker == reservedText RsArrowRow then
-        let parts = splitOpArrows body
-        in (arg :: firstOf parts, secondOf parts)
-      else
-        let parts = splitOpArrows rest
-        in (arg :: firstOf parts, secondOf parts)
-    _ =>
-      let parts = splitOpArrows rest
-      in (arg :: firstOf parts, secondOf parts)
+splitOpArrows (EArrow _ _ _ _ arg rest _) =
+  let
+    parts = splitOpArrows rest
+  in (arg :: firstOf parts, secondOf parts)
 splitOpArrows ty = ([], ty)
 
--- | 箭头效应行标记的载荷：`a ->{F, G} b` 的 codomain 写成
--- `@vuna@arrow@row [row, b]`（`row` 与列表字面量同形；开行尾 `{F | e}` 的尾是尾变量而不是
--- `Nil`）。返回行表达式与 codomain 实体；不是标记时返回 `Nothing`。
-export arrowRowParts : Expr -> Maybe (Expr, Expr)
-arrowRowParts (EApp (EVar name _) [row, body] _) =
-  if name == reservedText RsArrowRow then Just (row, body) else Nothing
-arrowRowParts _ = Nothing
+-- 箭头效应行直接存在 `EArrow` 的可选 row 字段；不再使用 codomain 哨兵编码。
 
 -- | `Nil` / `::` 保留名编码的拆分：条目表 + 尾（闭集合的尾是 `Nil` 本身，开行尾是尾变量）。
 -- 首节点必须是 `Nil` / `::`：裸变量只在尾位置合法，所以 `EVar x` 不是字面量。
@@ -675,11 +661,7 @@ isNilListTail (EVar name _) =
 isNilListTail _ = False
 
 export typeArity : Expr -> Int
-typeArity (EApp (EVar "->" _) [x, rest] _) =
-  case rest of
-    EApp (EVar marker _) [_row, body] _ =>
-      if marker == reservedText RsArrowRow then 1 + typeArity body else 1 + typeArity rest
-    _ => 1 + typeArity rest
+typeArity (EArrow _ _ _ _ _ cod _) = 1 + typeArity cod
 typeArity _ = 0
 
 export lookupCtorArity : String -> List Ctor -> Maybe Int

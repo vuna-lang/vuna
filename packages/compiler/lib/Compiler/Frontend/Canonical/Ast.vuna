@@ -134,7 +134,7 @@ data ExprTag : Type where
   ExprTagStr : ExprTag
   ExprTagLam : ExprTag
   ExprTagApp : ExprTag
-  ExprTagPi : ExprTag
+  ExprTagArrow : ExprTag
   ExprTagLet : ExprTag
   ExprTagCase : ExprTag
   ExprTagIf : ExprTag
@@ -512,11 +512,11 @@ encExpr (EStr s _) acc = encTagAt exprTags ExprTagStr (encStr s acc)
 encExpr (ELam names body _) acc =
   encTagAt exprTags ExprTagLam $ encStrList (map firstOf names) $ encExpr body acc
 encExpr (EApp fn args _) acc = encTagAt exprTags ExprTagApp $ encExpr fn $ encExprList args acc
-encExpr (EPi name implicit qty dom cod _) acc =
+encExpr (EArrow name implicit qty row dom cod _) acc =
   encTagAt
     exprTags
-    ExprTagPi
-    (encStr name $ encBool implicit $ encMaybeQty qty $ encExpr dom $ encExpr cod acc)
+    ExprTagArrow
+    (encStr name $ encBool implicit $ encMaybeQty qty $ encMaybeExpr row $ encExpr dom $ encExpr cod acc)
 encExpr (ELet binds body recursive _) acc =
   encTagAt exprTags ExprTagLet $ encPatExprList binds $ encExpr body $ encBool recursive acc
 encExpr (ECase scrut alts _) acc =
@@ -712,6 +712,17 @@ decDoStmt fuel bytes =
             Just DoStmtTagLet => thenPair (decList decBinding (fuel - 1) b1) (\v1, b2 => Just (DLet v1 noNodeRef, b2))
       )
 
+-- | 解析 `Maybe Expr`：直接调用 `decExpr`，不把解码函数作为值传入（保证 SCT 看到 fuel 递减）。
+decMaybeExpr : Int -> Cur -> Maybe (Maybe Expr, Cur)
+decMaybeExpr fuel c =
+  if fuel <= 0 then
+    Nothing
+  else
+    case curChar c of
+      48 => Just (Nothing, curSkip c)
+      49 => thenPair (decExpr (fuel - 1) (curSkip c)) (\x, b => Just (Just x, b))
+      _ => Nothing
+
 -- | 解析 `Expr`：tag 落回 `exprTags` 再穷尽匹配。
 export decExpr : Int -> Cur -> Maybe (Expr, Cur)
 decExpr fuel bytes =
@@ -727,7 +738,7 @@ decExpr fuel bytes =
             Just ExprTagStr => thenPair (decStr (fuel - 1) b1) (\v1, b2 => Just (EStr v1 (detachedNodeRef noSpan), b2))
             Just ExprTagLam => thenPair (decList decStr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => Just (ELam (map (\n => (n, noSpan)) v1) v2 (detachedNodeRef noSpan), b3)))
             Just ExprTagApp => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => thenPair (decExprList (fuel - 1) b2) (\v2, b3 => Just (EApp v1 v2 (detachedNodeRef noSpan), b3)))
-            Just ExprTagPi => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decBool (fuel - 1) b2) (\v2, b3 => thenPair (decMaybe decQty (fuel - 1) b3) (\v3, b4 => thenPair (decExpr (fuel - 1) b4) (\v4, b5 => thenPair (decExpr (fuel - 1) b5) (\v5, b6 => Just (EPi v1 v2 v3 v4 v5 (detachedNodeRef noSpan), b6))))))
+            Just ExprTagArrow => thenPair (decStr (fuel - 1) b1) (\v1, b2 => thenPair (decBool (fuel - 1) b2) (\v2, b3 => thenPair (decMaybe decQty (fuel - 1) b3) (\v3, b4 => thenPair (decMaybeExpr (fuel - 1) b4) (\v4, b5 => thenPair (decExpr (fuel - 1) b5) (\v5, b6 => thenPair (decExpr (fuel - 1) b6) (\v6, b7 => Just (EArrow v1 v2 v3 v4 v5 v6 (detachedNodeRef noSpan), b7)))))))
             Just ExprTagLet => thenPair (decList decBinding (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decBool (fuel - 1) b3) (\v3, b4 => Just (ELet v1 v2 v3 (detachedNodeRef noSpan), b4))))
             Just ExprTagCase => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => thenPair (decList decAlt (fuel - 1) b2) (\v2, b3 => Just (ECase v1 v2 (detachedNodeRef noSpan), b3)))
             Just ExprTagIf => thenPair (decExpr (fuel - 1) b1) (\v1, b2 => thenPair (decExpr (fuel - 1) b2) (\v2, b3 => thenPair (decExpr (fuel - 1) b3) (\v3, b4 => Just (EIf v1 v2 v3 (detachedNodeRef noSpan), b4))))

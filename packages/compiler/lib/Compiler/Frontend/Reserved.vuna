@@ -76,8 +76,6 @@ export data Reserved(..) : Type where
   RsHandleNoRet : Reserved
   -- 一等 handler 值 `handler <子句块>`：`EApp [ret, opH]`，Elab 重写成 `\comp -> handle`。
   RsHandler : Reserved
-  -- 箭头效应行 `a ->{F, G} b`：codomain 写成 `@vuna@arrow@row [row, b]`。
-  RsArrowRow : Reserved
   -- 重载构造子标记：短名 + 候选 canonical target。
   RsOverCtor : String -> List String -> Reserved
   -- 重载值标记：短名 + 候选 canonical target。
@@ -133,9 +131,6 @@ rsHandleNoRetText = "@vuna@handle@noret"
 rsHandlerText : String
 rsHandlerText = "@vuna@handler"
 
-rsArrowRowText : String
-rsArrowRowText = "@vuna@arrow@row"
-
 -- 带载荷形态的前缀。
 rsOverCtorPrefix : String
 rsOverCtorPrefix = "@vuna@ctor@"
@@ -175,7 +170,6 @@ reservedText RsLocalSig = rsLocalSigText
 reservedText RsHandle = rsHandleText
 reservedText RsHandleNoRet = rsHandleNoRetText
 reservedText RsHandler = rsHandlerText
-reservedText RsArrowRow = rsArrowRowText
 reservedText (RsOverCtor short targets) = "${rsOverCtorPrefix}${short}@${joinWithAt targets}"
 reservedText (RsOverValue short targets) = "${rsOverValuePrefix}${short}@${joinWithAt targets}"
 reservedText (RsMacro name) = "${rsMacroPrefix}${name}"
@@ -212,8 +206,6 @@ classify name =
     Just RsHandleNoRet
   else if name == rsHandlerText then
     Just RsHandler
-  else if name == rsArrowRowText then
-    Just RsArrowRow
   else if startsWith rsOverCtorPrefix name then
     case overParts rsOverCtorPrefix name of
       Just (short, targets) => Just (RsOverCtor short targets)
@@ -268,7 +260,6 @@ isParserSurface RsLocalSig = False
 isParserSurface RsHandle = True
 isParserSurface RsHandleNoRet = True
 isParserSurface RsHandler = True
-isParserSurface RsArrowRow = True
 isParserSurface (RsOverCtor _ _) = False
 isParserSurface (RsOverValue _ _) = False
 isParserSurface (RsMacro _) = False

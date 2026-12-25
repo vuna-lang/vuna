@@ -30,7 +30,7 @@ runNativeEffect : PackageContext -> String -> Bool ->{fs, console, clock, env, E
 runNativeEffect ctx source _ =
   let
     base = tempBase 0
-    now = now
+    now = now ()
     dir = freshTempDir 1000 "${base}/vuna-effect-native-${strFromInt now}"
     _ = makeDir dir
     prepared = prepareEffectPackage ctx source "${dir}/src"
@@ -116,7 +116,7 @@ rootPackageDir dir = if endsWith "/lib" dir then substring 0 (byteLength dir - 4
 absoluteDir : String ->{env} String
 absoluteDir dir =
   let
-    cwd = getCwd
+    cwd = getCwd ()
   in (if startsWith "/" dir then dir else "${cwd}/${dir}")
 
 -- | 内部：TOML 双引号字符串。

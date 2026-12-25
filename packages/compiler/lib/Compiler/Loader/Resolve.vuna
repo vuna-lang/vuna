@@ -1219,9 +1219,9 @@ resolveExprRaw ln fuel modules label prefix ns imports scope expr =
             )
           _ => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EApp (EVar name nsp) args sp)
       EApp fn args sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EApp fn args sp)
-      -- `EPi` 只做**结构递归解析**，不在这里判定「是否允许」：依赖类型是 DT 的核心语法，
+      -- `EArrow` 只做**结构递归解析**，不在这里判定「是否允许」：依赖类型是 DT 的核心语法，
       -- 放行判定的责任交给下游检查器（`Elab` 精化）。
-      EPi name implicit qty dom cod sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EPi name implicit qty dom cod sp)
+      EArrow name implicit qty row dom cod sp => mapScopedExpr (resolveExpr ln (fuel - 1) modules label prefix ns imports) scope (EArrow name implicit qty row dom cod sp)
       ELet binds body rec_ sp =>
         Compiler.Common.Check.bind (resolveLet ln (fuel - 1) modules label prefix ns imports scope rec_ binds body) (
             \r =>
@@ -1652,7 +1652,16 @@ resolveTypeExprScopedRaw ln fuel modules label prefix ns imports bound ty =
         else Compiler.Common.Check.bind (onErrDiag (withFallbackSpan (nodeRefSpan sp)) (resolveTypeName ln modules label prefix ns imports name)) (\n => OkC (EVar n sp))
       EApp fn args sp => resolveTypeApp ln fuel modules label prefix ns imports bound fn args sp
       -- 同上——只做结构递归，允许与否交给下游检查器。
-      EPi name implicit qty dom cod sp => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound dom) (\dom2 => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+      EArrow name implicit qty row dom cod sp =>
+        Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound dom) (
+            \dom2 =>
+              Compiler.Common.Check.bind
+                (case row of
+                   Nothing => OkC Nothing
+                   Just r => Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports bound r) (\r2 => OkC (Just r2)))
+                (\row2 =>
+                  Compiler.Common.Check.bind (resolveTypeExprScoped ln (fuel - 1) modules label prefix ns imports (name :: bound) cod) (\cod2 => OkC (EArrow name implicit qty row2 dom2 cod2 sp)))
+            )
       ECtorFieldGroup fields cod sp => resolveCtorFieldGroupType ln (fuel - 1) modules label prefix ns imports bound fields cod sp
       -- 类型级 λ（Sigma 类型语法归一后的 `Sigma A (\x => B)` 等）：binder 名加入 bound。
       ELam params body sp =>
@@ -1862,7 +1871,7 @@ implicitScopeTable ln (d :: rest) =
     _ => implicitScopeTable ln rest
 
 leadingImplicitNames : LangNames -> Expr -> List String
-leadingImplicitNames ln (EPi n True _ dom cod _) =
+leadingImplicitNames ln (EArrow n True _ _ dom cod _) =
   if n == "_" then
     leadingImplicitNames ln cod
   else if isImplicitBinderDomain ln dom then

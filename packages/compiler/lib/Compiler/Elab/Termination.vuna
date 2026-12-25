@@ -64,7 +64,12 @@ exprRefsOnto fuel bound e tail =
       EStr _s _sp => tail
       ELam ns b _sp => exprRefsOnto (fuel - 1) (append (map firstOf ns) bound) b tail
       EApp fn args _sp => exprRefsOnto (fuel - 1) bound fn (exprRefsListOnto (fuel - 1) bound args tail)
-      EPi n _implicit _ dom cod _sp => exprRefsOnto (fuel - 1) bound dom (exprRefsOnto (fuel - 1) (n :: bound) cod tail)
+      EArrow n _implicit _ row dom cod _sp =>
+        exprRefsOnto (fuel - 1) bound dom
+          (exprRefsOnto (fuel - 1) (n :: bound) cod
+            (case row of
+               Nothing => tail
+               Just r => exprRefsOnto (fuel - 1) (n :: bound) r tail))
       ECtorFieldGroup fields cod _sp => fieldsRefsOnto (fuel - 1) bound fields (exprRefsOnto (fuel - 1) (append (map firstOf fields) bound) cod tail)
       ELet binds b _rec_ _sp => exprRefsBindsOnto (fuel - 1) bound binds (exprRefsOnto (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b tail)
       ECase scrut alts _sp => exprRefsOnto (fuel - 1) bound scrut (altsRefsOnto (fuel - 1) bound alts tail)

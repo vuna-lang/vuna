@@ -84,8 +84,9 @@ indexOfNameGo name (x :: rest) i = if x == name then Just i else indexOfNameGo n
 indexOfName : String -> List String -> Maybe Int
 indexOfName name env = indexOfNameGo name env 0
 
--- 行引用 → Core 行项：`BRowVar` 指向外层 `IPiRow`，`BRowLang` 是契约项解析出的单标签行。
+-- 行引用 → Core 行项：空行 / 外层隐式行 binder 变量 / 契约项解析出的单标签行。
 builtinRowTerm : LangNames -> List String -> BuiltinRow -> Term
+builtinRowTerm ln env BRowEmpty = TCon (effRowNilCtor ln) []
 builtinRowTerm ln env (BRowVar rowName) =
   case indexOfName rowName env of
     Just i => TVar rowName i spanEmpty
@@ -104,21 +105,23 @@ ityToTermEnv ln env IFloat = floatTy ln
 ityToTermEnv ln env IBool = boolTy ln
 ityToTermEnv ln env INat = TGlobal (natTypeName ln)
 ityToTermEnv ln env (IList elem) = TApp (TGlobal (listFamilyName ln)) (ityToTermEnv ln env elem) Rig0 spanEmpty
--- 统一动作类型入口：零参纯箭头 `() ->{} a`（TPi Unit 形，空行）。
-ityToTermEnv ln env (IAction elem) =
-  TPi "_" False RigOmega (emptyRowTermWith ln) (TGlobal (unitTypeName ln)) (ityToTermEnv ln ("_" :: env) elem)
--- 带行零参动作 `() ->{row} a`。
-ityToTermEnv ln env (IEffAction row elem) =
-  TPi "_" False RigOmega (builtinRowTerm ln env row) (TGlobal (unitTypeName ln)) (ityToTermEnv ln ("_" :: env) elem)
+ityToTermEnv ln env IUnit = TGlobal (unitTypeName ln)
+ityToTermEnv ln env IRow = TGlobal (effRowFamilyName ln)
+ityToTermEnv ln env (IArrow name implicit kind row dom cod) =
+  let
+    rig = if implicit then Rig0 else RigOmega
+    domTerm =
+      case kind of
+        BBValue => ityToTermEnv ln env dom
+        BBType => TType levelZero
+        BBNat => TGlobal (natTypeName ln)
+        BBRow => TGlobal (effRowFamilyName ln)
+    rowTerm = builtinRowTerm ln env row
+  in TPi name implicit rig rowTerm domTerm (ityToTermEnv ln (name :: env) cod)
 ityToTermEnv ln env (IGlobal n) = TGlobal n
 ityToTermEnv ln env (IIoResult elem) =
   TApp (TGlobal (langItemValue ln LiIoResultFamily)) (ityToTermEnv ln env elem) Rig0 spanEmpty
 ityToTermEnv ln env IIoRead = TGlobal (langItemValue ln LiIoReadFamily)
--- cod 在 binder 下：env 加匿名占位，保证外层 IVar 的 de Bruijn 索引随 Pi 深度 shift。
-ityToTermEnv ln env (IFun a b) =
-  TPi "_" False RigOmega (emptyRowTermWith ln) (ityToTermEnv ln env a) (ityToTermEnv ln ("_" :: env) b)
-ityToTermEnv ln env (IFunEff row a b) =
-  TPi "_" False RigOmega (builtinRowTerm ln env row) (ityToTermEnv ln env a) (ityToTermEnv ln ("_" :: env) b)
 ityToTermEnv ln env (IVar name) =
   case indexOfName name env of
     Just i => TVar name i (Span "" 0 0 0 0 0 0)
@@ -136,12 +139,6 @@ ityToTermEnv ln env (IMArray elem) =
 ityToTermEnv ln env (IMDynArray elem) =
   TApp (TGlobal mdynArrayTypeName) (ityToTermEnv ln env elem) Rig0 spanEmpty
 ityToTermEnv ln env IMBuffer = TGlobal mbufferTypeName
-ityToTermEnv ln env (IPi name body) =
-  TPi name True Rig0 (emptyRowTermWith ln) (TType levelZero) (ityToTermEnv ln (name :: env) body)
-ityToTermEnv ln env (IPiNat name body) =
-  TPi name True Rig0 (emptyRowTermWith ln) (TGlobal (natTypeName ln)) (ityToTermEnv ln (name :: env) body)
-ityToTermEnv ln env (IPiRow name body) =
-  TPi name True Rig0 (emptyRowTermWith ln) (TGlobal (effRowFamilyName ln)) (ityToTermEnv ln (name :: env) body)
 
 -- ---------------------------------------------------------------
 -- 内建 globals / 名字名单

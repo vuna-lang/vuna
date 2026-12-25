@@ -230,7 +230,7 @@ extractHandler ln defs safe key isAnswer opH =
           case stripWrap body of
             IrCase _ _ scrut alts =>
               if isVarOf o scrut then
-                case extractClausesMode isAnswer o k alts of
+                case extractClausesMode (unitTypeName ln) isAnswer o k alts of
                   Nothing => Nothing
                   Just cs =>
                     if lenIr cs > 0 then
@@ -242,17 +242,17 @@ extractHandler ln defs safe key isAnswer opH =
             _ => Nothing
         _ => Nothing
 
-extractClausesMode : Bool -> IrBinder -> IrBinder -> List IrAlt -> Maybe (List EvidenceClause)
-extractClausesMode False o k alts = extractClauses o k alts
-extractClausesMode True o k alts = extractAnswerClauses o k alts
+extractClausesMode : String -> Bool -> IrBinder -> IrBinder -> List IrAlt -> Maybe (List EvidenceClause)
+extractClausesMode _ False o k alts = extractClauses o k alts
+extractClausesMode unitFam True o k alts = extractAnswerClauses unitFam o k alts
 
-extractAnswerClauses : IrBinder -> IrBinder -> List IrAlt -> Maybe (List EvidenceClause)
-extractAnswerClauses o k [] = Just []
-extractAnswerClauses o k (alt :: rest) =
-  case extractAnswerClause o k alt of
+extractAnswerClauses : String -> IrBinder -> IrBinder -> List IrAlt -> Maybe (List EvidenceClause)
+extractAnswerClauses _ o k [] = Just []
+extractAnswerClauses unitFam o k (alt :: rest) =
+  case extractAnswerClause unitFam o k alt of
     Nothing => Nothing
     Just c =>
-      case extractAnswerClauses o k rest of
+      case extractAnswerClauses unitFam o k rest of
         Nothing => Nothing
         Just cs => Just (c :: cs)
 
@@ -462,12 +462,17 @@ foldLetsEv : List (IrBinder, Ir) -> Ir -> Ir
 foldLetsEv [] body = body
 foldLetsEv ((b, a) :: rest) body = IrLet [b] a (foldLetsEv rest body)
 
--- | 动作值在 IR 里就是 thunk λ 本身（没有 Action 数据包装）。
-mkEffThunk : Ir -> Ir
-mkEffThunk body = IrLam [Synthetic.thunkBinder] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body
+isUnitBinder : String -> IrBinder -> Bool
+isUnitBinder unitFam b =
+  case b.irBinderTy of
+    Just (IrTyData fam []) => fam == unitFam
+    _ => False
 
-mkPureAction : Ir -> Ir
-mkPureAction v = mkEffThunk v
+isUnitLambda : String -> List IrBinder -> Bool
+isUnitLambda unitFam bs =
+  case runtimeBindersOf bs of
+    [b] => isUnitBinder unitFam b
+    _ => False
 
 resumeArgEv : IrBinder -> Ir -> Maybe Ir
 resumeArgEv k e =
@@ -489,8 +494,8 @@ resumeArgEv k e =
            _ => Nothing
        _ => Nothing
 
-rewriteResumeEv : IrBinder -> Int -> Ir -> Maybe (Ir, Int)
-rewriteResumeEv k fuel e =
+rewriteResumeEv : String -> IrBinder -> Int -> Ir -> Maybe (Ir, Int)
+rewriteResumeEv unitFam k fuel e =
   if fuel <= 0 then
     Nothing
   else
@@ -504,53 +509,53 @@ rewriteResumeEv k fuel e =
       IrFloatLit _ => Just (e, 0)
       IrApp _ _ _ =>
         case resumeArgEv k e of
-          Just v => Just (mkPureAction v, 1)
+          Just v => Just (IrLam [Synthetic.unitArrowBinderOf unitFam] (mkIrLamSpec IrLamValue (Just IrTyOpaque)) v, 1)
           Nothing =>
             case e of
               IrApp ty f a =>
-                case rewriteResumeEv k (fuel - 1) f of
+                case rewriteResumeEv unitFam k (fuel - 1) f of
                   Nothing => Nothing
                   Just rf =>
                     if secondOf rf > 0 then
                       Nothing
                     else
-                      case rewriteResumeEv k (fuel - 1) a of
+                      case rewriteResumeEv unitFam k (fuel - 1) a of
                         Nothing => Nothing
                         Just ra => Just (IrApp ty (firstOf rf) (firstOf ra), secondOf ra)
               _ => Nothing
-      IrCtor fam ctor tys args => rewriteCtorChildrenEv k fuel fam ctor tys args
+      IrCtor fam ctor tys args => rewriteCtorChildrenEv unitFam k fuel fam ctor tys args
       IrProj base fam field ty =>
-        case rewriteResumeEv k (fuel - 1) base of
+        case rewriteResumeEv unitFam k (fuel - 1) base of
           Nothing => Nothing
           Just r => Just (IrProj (firstOf r) fam field ty, secondOf r)
       IrRecUpd base fam fs ty =>
-        case rewriteResumeEv k (fuel - 1) base of
+        case rewriteResumeEv unitFam k (fuel - 1) base of
           Nothing => Nothing
           Just rb =>
             if secondOf rb > 0 then
               Nothing
             else
-              case rewriteResumeFieldsEv k (fuel - 1) fs of
+              case rewriteResumeFieldsEv unitFam k (fuel - 1) fs of
                 Nothing => Nothing
                 Just rf => Just (IrRecUpd (firstOf rb) fam (firstOf rf) ty, secondOf rf)
       IrRtApp sym args =>
-        case rewriteResumeListEv k (fuel - 1) args of
+        case rewriteResumeListEv unitFam k (fuel - 1) args of
           Nothing => Nothing
           Just r => Just (IrRtApp sym (firstOf r), secondOf r)
       IrCast a b inner =>
-        case rewriteResumeEv k (fuel - 1) inner of
+        case rewriteResumeEv unitFam k (fuel - 1) inner of
           Nothing => Nothing
           Just r => Just (IrCast a b (firstOf r), secondOf r)
       IrLet bs rhs body =>
-        case rewriteResumeEv k (fuel - 1) rhs of
+        case rewriteResumeEv unitFam k (fuel - 1) rhs of
           Nothing => Nothing
           Just rr =>
-            case rewriteResumeEv k (fuel - 1) body of
+            case rewriteResumeEv unitFam k (fuel - 1) body of
               Nothing => Nothing
               Just rb => Just (IrLet bs (firstOf rr) (firstOf rb), secondOf rr + secondOf rb)
       IrLam bs rt body =>
-        if irLamIsThunk rt then
-          case rewriteResumeEv k (fuel - 1) body of
+        if isUnitLambda unitFam bs then
+          case rewriteResumeEv unitFam k (fuel - 1) body of
             Nothing => Nothing
             Just r => Just (IrLam bs rt (firstOf r), secondOf r)
         else if countVarEv (fuel - 1) k body > 0 then
@@ -558,91 +563,91 @@ rewriteResumeEv k fuel e =
         else
           Just (e, 0)
       IrTail inner =>
-        case rewriteResumeEv k (fuel - 1) inner of
+        case rewriteResumeEv unitFam k (fuel - 1) inner of
           Nothing => Nothing
           Just r => Just (IrTail (firstOf r), secondOf r)
       IrIf c t el =>
-        case rewriteResumeEv k (fuel - 1) c of
+        case rewriteResumeEv unitFam k (fuel - 1) c of
           Nothing => Nothing
           Just rc =>
             if secondOf rc > 0 then
               Nothing
             else
-              case rewriteResumeEv k (fuel - 1) t of
+              case rewriteResumeEv unitFam k (fuel - 1) t of
                 Nothing => Nothing
                 Just rt =>
-                  case rewriteResumeEv k (fuel - 1) el of
+                  case rewriteResumeEv unitFam k (fuel - 1) el of
                     Nothing => Nothing
                     Just re => Just (IrIf (firstOf rc) (firstOf rt) (firstOf re), secondOf rt + secondOf re)
       IrCase ct rt sc alts =>
-        case rewriteResumeEv k (fuel - 1) sc of
+        case rewriteResumeEv unitFam k (fuel - 1) sc of
           Nothing => Nothing
           Just rs =>
-            case rewriteResumeAltsEv k (fuel - 1) alts of
+            case rewriteResumeAltsEv unitFam k (fuel - 1) alts of
               Nothing => Nothing
               Just ra =>
                 let cnt = secondOf rs + secondOf ra
                 in if cnt > 1 then Nothing else Just (IrCase ct rt (firstOf rs) (firstOf ra), cnt)
       IrNatCase sc fr z su ca =>
-        case rewriteResumeEv k (fuel - 1) sc of
+        case rewriteResumeEv unitFam k (fuel - 1) sc of
           Nothing => Nothing
           Just rs =>
-            case rewriteResumeAltMEv k (fuel - 1) z of
+            case rewriteResumeAltMEv unitFam k (fuel - 1) z of
               Nothing => Nothing
               Just rz =>
-                case rewriteResumeAltMEv k (fuel - 1) su of
+                case rewriteResumeAltMEv unitFam k (fuel - 1) su of
                   Nothing => Nothing
                   Just rsu =>
-                    case rewriteResumeAltMEv k (fuel - 1) ca of
+                    case rewriteResumeAltMEv unitFam k (fuel - 1) ca of
                       Nothing => Nothing
                       Just rca =>
                         let cnt = secondOf rs + secondOf rz + secondOf rsu + secondOf rca
                         in if cnt > 1 then Nothing else Just (IrNatCase (firstOf rs) fr (firstOf rz) (firstOf rsu) (firstOf rca), cnt)
       IrConcatMany xs =>
-        case rewriteResumeListEv k (fuel - 1) xs of
+        case rewriteResumeListEv unitFam k (fuel - 1) xs of
           Nothing => Nothing
           Just r => Just (IrConcatMany (firstOf r), secondOf r)
 
-rewriteCtorChildrenEv : IrBinder -> Int -> String -> String -> Maybe (List IrTy) -> List Ir -> Maybe (Ir, Int)
-rewriteCtorChildrenEv k fuel fam ctor tys args =
-  case rewriteResumeListEv k (fuel - 1) args of
+rewriteCtorChildrenEv : String -> IrBinder -> Int -> String -> String -> Maybe (List IrTy) -> List Ir -> Maybe (Ir, Int)
+rewriteCtorChildrenEv unitFam k fuel fam ctor tys args =
+  case rewriteResumeListEv unitFam k (fuel - 1) args of
     Nothing => Nothing
     Just r => Just (IrCtor fam ctor tys (firstOf r), secondOf r)
 
-rewriteResumeListEv : IrBinder -> Int -> List Ir -> Maybe (List Ir, Int)
-rewriteResumeListEv _ _ [] = Just ([], 0)
-rewriteResumeListEv k fuel (x :: rest) =
-  case rewriteResumeEv k (fuel - 1) x of
+rewriteResumeListEv : String -> IrBinder -> Int -> List Ir -> Maybe (List Ir, Int)
+rewriteResumeListEv _ _ _ [] = Just ([], 0)
+rewriteResumeListEv unitFam k fuel (x :: rest) =
+  case rewriteResumeEv unitFam k (fuel - 1) x of
     Nothing => Nothing
     Just r =>
-      case rewriteResumeListEv k (fuel - 1) rest of
+      case rewriteResumeListEv unitFam k (fuel - 1) rest of
         Nothing => Nothing
         Just q => Just (firstOf r :: firstOf q, secondOf r + secondOf q)
 
-rewriteResumeFieldsEv : IrBinder -> Int -> List (String, Ir) -> Maybe (List (String, Ir), Int)
-rewriteResumeFieldsEv _ _ [] = Just ([], 0)
-rewriteResumeFieldsEv k fuel (p :: rest) =
-  case rewriteResumeEv k (fuel - 1) (secondOf p) of
+rewriteResumeFieldsEv : String -> IrBinder -> Int -> List (String, Ir) -> Maybe (List (String, Ir), Int)
+rewriteResumeFieldsEv _ _ _ [] = Just ([], 0)
+rewriteResumeFieldsEv unitFam k fuel (p :: rest) =
+  case rewriteResumeEv unitFam k (fuel - 1) (secondOf p) of
     Nothing => Nothing
     Just r =>
-      case rewriteResumeFieldsEv k (fuel - 1) rest of
+      case rewriteResumeFieldsEv unitFam k (fuel - 1) rest of
         Nothing => Nothing
         Just q => Just ((firstOf p, firstOf r) :: firstOf q, secondOf r + secondOf q)
 
-rewriteResumeAltsEv : IrBinder -> Int -> List IrAlt -> Maybe (List IrAlt, Int)
-rewriteResumeAltsEv _ _ [] = Just ([], 0)
-rewriteResumeAltsEv k fuel (a :: rest) =
-  case rewriteResumeEv k (fuel - 1) a.irAltBody of
+rewriteResumeAltsEv : String -> IrBinder -> Int -> List IrAlt -> Maybe (List IrAlt, Int)
+rewriteResumeAltsEv _ _ _ [] = Just ([], 0)
+rewriteResumeAltsEv unitFam k fuel (a :: rest) =
+  case rewriteResumeEv unitFam k (fuel - 1) a.irAltBody of
     Nothing => Nothing
     Just r =>
-      case rewriteResumeAltsEv k (fuel - 1) rest of
+      case rewriteResumeAltsEv unitFam k (fuel - 1) rest of
         Nothing => Nothing
         Just q => Just (IrAlt a.irAltCtor a.irAltBinders (firstOf r) :: firstOf q, secondOf r + secondOf q)
 
-rewriteResumeAltMEv : IrBinder -> Int -> Maybe IrAlt -> Maybe (Maybe IrAlt, Int)
-rewriteResumeAltMEv _ _ Nothing = Just (Nothing, 0)
-rewriteResumeAltMEv k fuel (Just a) =
-  case rewriteResumeEv k (fuel - 1) a.irAltBody of
+rewriteResumeAltMEv : String -> IrBinder -> Int -> Maybe IrAlt -> Maybe (Maybe IrAlt, Int)
+rewriteResumeAltMEv _ _ _ Nothing = Just (Nothing, 0)
+rewriteResumeAltMEv unitFam k fuel (Just a) =
+  case rewriteResumeEv unitFam k (fuel - 1) a.irAltBody of
     Nothing => Nothing
     Just r => Just (Just (IrAlt a.irAltCtor a.irAltBinders (firstOf r)), secondOf r)
 
@@ -689,8 +694,8 @@ evFreeAltM : List Int -> Maybe IrAlt -> List IrBinder
 evFreeAltM _ Nothing = []
 evFreeAltM bound (Just a) = evFreeBinders (append (binderIdsOf a.irAltBinders) bound) a.irAltBody
 
-extractAnswerClause : IrBinder -> IrBinder -> IrAlt -> Maybe EvidenceClause
-extractAnswerClause o k alt =
+extractAnswerClause : String -> IrBinder -> IrBinder -> IrAlt -> Maybe EvidenceClause
+extractAnswerClause unitFam o k alt =
   case alt.irAltCtor of
     Nothing => Nothing
     Just pair =>
@@ -701,7 +706,7 @@ extractAnswerClause o k alt =
         body0 = evBetaAll (64 + 8 * irSize alt.irAltBody) alt.irAltBody
         body1 = liftAppliedK k (64 + 8 * irSize body0) body0
         outFuel = 64 + 8 * irSize body1
-      in case rewriteResumeEv k outFuel body1 of
+      in case rewriteResumeEv unitFam k outFuel body1 of
            Nothing => Nothing
            Just r =>
              if secondOf r == 1 && countVarEv outFuel k (firstOf r) == 0 then
@@ -822,10 +827,7 @@ rewriteOnePerform plan op0 =
                 Just env =>
                   let
                     expr = substIr env c.ecExpr
-                  in if plan.hpAnswer then
-                       Just expr
-                     else
-                       Just (mkEffThunk expr)
+                  in Just expr
     _ => Nothing
 
 rewritePerforms : HandlerPlan -> Int -> Ir -> Maybe Ir
@@ -1540,16 +1542,27 @@ captureTyOf b =
 
 wrapFunTys : List IrTy -> IrTy -> IrTy
 wrapFunTys [] res = res
-wrapFunTys (t :: rest) res = IrTyFun t (wrapFunTys rest res)
+wrapFunTys (t :: rest) res = IrTyArrow emptyIrRow t (wrapFunTys rest res)
+
+wrapFunTysWithRow : List IrTy -> IrRow -> IrTy -> IrTy
+wrapFunTysWithRow [] _ res = res
+wrapFunTysWithRow [t] row res = IrTyArrow row t res
+wrapFunTysWithRow (t :: rest) row res = IrTyArrow emptyIrRow t (wrapFunTysWithRow rest row res)
 
 insertCaptureArrows : Int -> List IrTy -> IrTy -> IrTy
-insertCaptureArrows n tys (IrTyFun a b) =
-  if n <= 0 then wrapFunTys tys (IrTyFun a b) else IrTyFun a (insertCaptureArrows (n - 1) tys b)
--- 带行箭头插入捕获纯参数后，克隆体成为「原参数 -> 捕获参数 -> 动作 thunk」的纯叠层；
--- 不能把捕获参数折叠进带行箭头本身。
-insertCaptureArrows n tys (IrTyEffFun row a b) =
-  if n <= 0 then wrapFunTys tys (IrTyEffFun row a b) else IrTyFun a (wrapFunTys tys (IrTyEffArrow row b))
-insertCaptureArrows _ tys ty = wrapFunTys tys ty
+insertCaptureArrows n tys ty =
+  if n <= 0 then
+    wrapFunTys tys ty
+  else
+    case ty of
+      IrTyArrow row a b =>
+        if n == 1 then
+          case tys of
+            [] => ty
+            _ => IrTyArrow emptyIrRow a (wrapFunTysWithRow tys row b)
+        else
+          IrTyArrow row a (insertCaptureArrows (n - 1) tys b)
+      _ => wrapFunTys tys ty
 
 addCaptureArrows : Int -> List IrTy -> Maybe IrTy -> Maybe IrTy
 addCaptureArrows _ _ Nothing = Nothing
@@ -1649,12 +1662,10 @@ arrowDomainsN n ty =
     Just []
   else
     case ty of
-      IrTyFun dom cod =>
+      IrTyArrow _ dom cod =>
         case arrowDomainsN (n - 1) cod of
           Nothing => Nothing
           Just rest => Just (dom :: rest)
-      IrTyEffFun _ dom _ =>
-        if n == 1 then Just [dom] else Nothing
       _ => Nothing
 
 wrapBinderBase : Int
@@ -1699,8 +1710,8 @@ wrapCloneApplied defs cloneName origName caps applied st =
                              resTyAnnot =
                                if irTyAnnotatable resTy then resTy
                                else case resTy of
-                                 IrTyEffArrow row _ => IrTyEffArrow row IrTyOpaque
-                                 IrTyEffFun row d _ => IrTyEffFun row (if irTyAnnotatable d then d else IrTyOpaque) IrTyOpaque
+                                 IrTyArrow row d cod =>
+                                   IrTyArrow row (if irTyAnnotatable d then d else IrTyOpaque) (if irTyAnnotatable cod then cod else IrTyOpaque)
                                  _ => IrTyOpaque
                              call = appendExtraArgs (applyAllIr (IrGlobal cloneName) (append applied (map (\b => IrVar b) bs))) caps
                              st2 = EvidenceSpecState st.essUsed st.essMemo st.essClones (st.essNextId + restAr)
@@ -1961,9 +1972,7 @@ tySafeForDecls safe ty =
     IrTyBoxed => False
     IrTyArray a => tySafeForDecls safe a
     IrTyRef _ => False
-    IrTyFun _ _ => False
-    IrTyEffFun _ _ _ => False
-    IrTyEffArrow _ _ => False
+    IrTyArrow _ _ _ => False
     IrTyData fam args =>
       memStr fam safe && allSafeTys safe args
 
@@ -2014,9 +2023,7 @@ tySafeDeclFieldIn safe decls ty =
     IrTyBoxed => False
     IrTyArray a => tySafeDeclFieldIn safe decls a
     IrTyRef _ => False
-    IrTyFun _ _ => False
-    IrTyEffFun _ _ _ => False
-    IrTyEffArrow _ _ => False
+    IrTyArrow _ _ _ => False
     IrTyData fam args =>
       memStr fam safe
         && allSafeFieldsIn safe decls args
@@ -2048,9 +2055,7 @@ tyEffectFree safe ty =
     IrTyBoxed => False
     IrTyArray a => tyEffectFree safe a
     IrTyRef _ => False
-    IrTyFun _ _ => False
-    IrTyEffFun _ _ _ => False
-    IrTyEffArrow _ _ => False
+    IrTyArrow _ _ _ => False
     IrTyData fam args => memStr fam safe && allSafeTys safe args
 
 -- | 自由 binder（不在本表达式内绑定）里出现非纯数据 / 函数 / 动作类型的引用：
@@ -2526,13 +2531,13 @@ resolveRetLam defs fuel ret =
           Just d => resolveRetLam defs (fuel - 1) (irDefFullBody d)
       _ => Nothing
 
-isPureActionReturnOf : IrBinder -> Ir -> Bool
-isPureActionReturnOf a body =
+isPureActionReturnOf : String -> IrBinder -> Ir -> Bool
+isPureActionReturnOf unitFam a body =
   let
     b1 = evBetaAll (64 + 8 * irSize body) body
   in case stripWrap b1 of
        IrLam lamBs lamSpec inner =>
-         if irLamIsThunk lamSpec then
+         if isUnitLambda unitFam lamBs then
            case runtimeBindersOf lamBs of
              _ :: [] => isVarOf a inner
              _ => False
@@ -2541,8 +2546,8 @@ isPureActionReturnOf a body =
        _ => False
 
 -- | `Just True` = answer-row 且 ret 是纯 return；`Just False` = 恒等 ret；其它回退。
-retModeOf : List IrDef -> Ir -> Maybe Bool
-retModeOf defs ret =
+retModeOf : List IrDef -> String -> Ir -> Maybe Bool
+retModeOf defs unitFam ret =
   case resolveRetLam defs 4 ret of
     Nothing => Nothing
     Just (bs, body) =>
@@ -2550,7 +2555,7 @@ retModeOf defs ret =
         [a] =>
           if isVarOf a body then
             Just False
-          else if isPureActionReturnOf a body then
+          else if isPureActionReturnOf unitFam a body then
             Just True
           else
             Nothing
@@ -2581,7 +2586,7 @@ tryBindHandler : EvCtx -> List String -> HandlerCall -> Maybe Specialized
 tryBindHandler ctx used hc =
   case stripWrap hc.hcKey of
     IrStr key =>
-      case retModeOf ctx.evCtxDefs hc.hcRet of
+      case retModeOf ctx.evCtxDefs (unitTypeName ctx.evCtxLang) hc.hcRet of
         Nothing => Nothing
         Just isAnswer =>
           if isAnswer then

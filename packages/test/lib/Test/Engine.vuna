@@ -116,9 +116,9 @@ runCaseWith env c =
 runReadyWith : Env -> Case ->{console, fs, Prelude.env, clock, EffProcess.process} CaseResult
 runReadyWith env c =
   let
-    start = now
+    start = now ()
     bundle = runBodyWith env c.caseBody
-    end = now
+    end = now ()
   in case bundle.bundleSkip of
       Just why => (CaseResult c.caseName Skipped (addEvent "skip" why bundle) ((end - start) / 1000))
       Nothing => applyTimeout (timeoutOf c) $ CaseResult c.caseName (if bundleFailed bundle then Failed else Passed) bundle ((end - start) / 1000)
@@ -272,11 +272,11 @@ runBodyWith env body =
           in c res
         ctl hostClockNow c ->
           let
-            t = now
+            t = now ()
           in c t
         ctl hostGetArgs c ->
           let
-            args = selfArgs
+            args = selfArgs ()
           in c args
         ctl testHostPrint s c ->
           let

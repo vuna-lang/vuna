@@ -63,8 +63,6 @@ termTags = allValues
 data LamOriginTag : Type where
   LamOriginTagDefParam : LamOriginTag
   LamOriginTagLetBeta : LamOriginTag
-  LamOriginTagThunk : LamOriginTag
-  LamOriginTagContinuation : LamOriginTag
   LamOriginTagValue : LamOriginTag
 deriving (Eq, Enumerate)
 
@@ -131,8 +129,6 @@ encInts xs acc = encList encInt xs acc
 encLamOrigin : LamOrigin -> List String -> List String
 encLamOrigin LamDefParam acc = encTagAt lamOriginTags LamOriginTagDefParam acc
 encLamOrigin LamLetBeta acc = encTagAt lamOriginTags LamOriginTagLetBeta acc
-encLamOrigin LamThunk acc = encTagAt lamOriginTags LamOriginTagThunk acc
-encLamOrigin LamContinuation acc = encTagAt lamOriginTags LamOriginTagContinuation acc
 encLamOrigin LamValue acc = encTagAt lamOriginTags LamOriginTagValue acc
 
 -- | λ 线性闭包标记。
@@ -254,8 +250,6 @@ decLamOrigin fuel c =
             case ltag of
               LamOriginTagDefParam => Just (LamDefParam, rest)
               LamOriginTagLetBeta => Just (LamLetBeta, rest)
-              LamOriginTagThunk => Just (LamThunk, rest)
-              LamOriginTagContinuation => Just (LamContinuation, rest)
               LamOriginTagValue => Just (LamValue, rest)
     )
 

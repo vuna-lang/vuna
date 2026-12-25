@@ -66,17 +66,17 @@ pkgDirWritableEff pkgDir =
     let
       dir = pkgStateDirOf pkgDir ""
       probe = "${dir}/${pkgStateProbeName}"
-    in case ((@vuna@io@makeDir dir) ()) of
+    in case @vuna@io@makeDir dir of
          IoOk _ => pkgDirProbeWrite probe
          IoExists => pkgDirProbeWrite probe
          _ => False
 
 pkgDirProbeWrite : String ->{fs} Bool
 pkgDirProbeWrite probe =
-  case ((@vuna@io@writeFile probe "") ()) of
+  case @vuna@io@writeFile probe "" of
     IoOk _ =>
       let
-        _ = ((@vuna@io@removeFile probe) ())
+        _ = @vuna@io@removeFile probe
       in True
     _ => False
 

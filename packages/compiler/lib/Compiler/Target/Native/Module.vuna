@@ -32,7 +32,6 @@ import Compiler.Ir.Codec
 import Compiler.Ir.Sym
 import Compiler.Ir.Kinds as Kinds
 import Compiler.Ir.PassTable
-import Compiler.Ir.Direct as Direct
 import Compiler.Ir.Analysis
 import Compiler.Ir.RuntimeContract
 import Compiler.Ir.TailMark
@@ -6977,16 +6976,7 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                        )
                   Just probeLowered =>
                     let
-                      unit = Direct.directUnit (\_ => Nothing) unit0
-                      defs = concatMap irGroupDefs unit.irUnitGroups
-                      -- direct 程序必须用融合后的可达集：`__direct` twin 只出现在 body 引用里，
-                      -- 回到 `reachPre` 会把 twin 连同 bind 融合一起丢掉。
-                      reachFused = reachableDefsByRefs (\_ => False) 0 seeds0 defs
-                      reLowered = DirectEffect.lowerFromSeeds ln seeds0 reachFused
-                      ordered =
-                        case reLowered of
-                          Just lowered => lowered
-                          Nothing => probeLowered
+                      ordered = probeLowered
                       directAnnotated = PassTable.passSpan PassTable.nativeDirect (\_ => annotateDefs ordered)
                     in case directAnnotated of
                       Err msg => NativeBuildOutcome $ NativeRejected $ NativeUnsupported msg
@@ -6995,14 +6985,14 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                           -- 共享 IR 化简 / 特化 / 内联 / 折叠的顺序由 `nativePipeline` 声明，
                           -- 步间状态跟着 `NativeState` 走；O2 与旧链逐字节一致。
                           shared = (irProgSharedOf program).irSharedRecordFields
-                          st0 = NativeState direct0 (recursiveDefNames unit) False [] direct0 direct0 ln
+                          st0 = NativeState direct0 (recursiveDefNames unit0) False [] direct0 direct0 ln
                           keepStages = fullChecks || hasStageDump dump
                           pipeline =
                             if keepStages then
-                              case runNativePipelineTrace shared unit seeds0 (nativePipeline level) st0 of
+                              case runNativePipelineTrace shared unit0 seeds0 (nativePipeline level) st0 of
                                 NativePipelineTrace endSt0 traceStages => (endSt0, traceStages)
                             else
-                              case runNativePipelineEnds shared unit seeds0 (nativePipeline level) st0 of
+                              case runNativePipelineEnds shared unit0 seeds0 (nativePipeline level) st0 of
                                 NativePipelineEnds endSt0 lastStage =>
                                   case lastStage of
                                     Nothing => (endSt0, [])
@@ -7030,17 +7020,17 @@ buildWithDump ln level fullChecks cacheSalt cachedUnits program printResult debu
                               NativeBuildOutcome (
                                   let
                                     defDigestTbl = HashMap.insertAll (map (\d => (irDefName d, defDigestOf d)) finalDefs) (HashMap.fromList [])
-                                    famDigest = famsDigestOf unit.irUnitTyDecls
+                                    famDigest = famsDigestOf unit0.irUnitTyDecls
                                     depBudget = 8 + length finalDefs + depEdgeTotal finalDefs
-                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) unit.irUnitTyDecls debug famDigest defDigestTbl depBudget
+                                    unitCtx = UnitGenCtx cacheSalt cachedUnits [moduleKeyOf mainName] (defTblOf finalDefs) (defIdxOf finalDefs) (HashMap.ofNames recNamesAll) finalDefs pools fpools (HashMap.ofNames allocs) unit0.irUnitTyDecls debug famDigest defDigestTbl depBudget
                                   in case PassTable.passSpan PassTable.nativeEmit (\_ => genUnitsCached unitCtx pfacts finalDefs) of
                                     NFail err => NativeRejected (nativeAuditEnrich err finalOrdered)
                                     NOk q =>
                                       let
                                         (progFuncs, statics0, cachedTexts, cachedRefs, cachedRuntimeLines, unitWrites) = q
                                         statics = dedupeClosures statics0
-                                        bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit.irUnitTyDecls
-                                        outcomeFuncs = nativeIoOutcomeFuncs ln unit.irUnitTyDecls
+                                        bridgeFuncs = nativeBridgeFuncs (irProgSharedOf program).irSharedListFam unit0.irUnitTyDecls
+                                        outcomeFuncs = nativeIoOutcomeFuncs ln unit0.irUnitTyDecls
                                         rawFuncs = dedupeFuncs $ append outcomeFuncs $ append bridgeFuncs $ append nativeRtFuncs progFuncs
                                         -- 入口打印用到的运行时函数（float 的 render 是程序定义，已在 progFuncs 里）。
                                         printerSeeds =

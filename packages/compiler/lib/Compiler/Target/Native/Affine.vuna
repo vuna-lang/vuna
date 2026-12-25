@@ -153,7 +153,7 @@ foldAdd (x :: rest) =
 -- 类型与索引
 -- ---------------------------------------------------------------
 intArrowTy : Int -> IrTy
-intArrowTy n = if n <= 1 then IrTyInt else IrTyFun IrTyInt (intArrowTy (n - 1))
+intArrowTy n = if n <= 1 then IrTyInt else IrTyArrow emptyIrRow IrTyInt (intArrowTy (n - 1))
 
 indexOfBid : Int -> List Int -> Maybe Int
 indexOfBid i ids = indexGo 0 i ids

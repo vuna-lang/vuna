@@ -370,7 +370,7 @@ runPackagesGo opts pkgs root =
             in (OkC 0)
           else
             let
-              start = now
+              start = now ()
               env = makeEnv root pkgs
               _ = warmBaseStore env
               driver = driverOf opts sources
@@ -379,7 +379,7 @@ runPackagesGo opts pkgs root =
               _ = printResultSummary driver results
             in if opts.pkgVerbose && not opts.pkgJson then
                 let
-                  end = now
+                  end = now ()
                   _ = print "\ntotal: ${msBetween start end}ms\n"
                 in OkC $ TDriver.exitCode driver results
               else
@@ -558,7 +558,7 @@ warmBaseStore env =
       MkUnit
     else
       let
-        exe = execPath
+        exe = execPath ()
         declared = readToolEnvVar TECompiler
         fallback = readToolEnvVar TEVVuna
         compiler = if declared /= "" then declared else if fallback /= "" then fallback else vunaOf exe
@@ -597,9 +597,9 @@ appendSources (s :: rest) d = appendSources rest (TDriver.addSource s d)
 makeEnv : String -> List Package ->{Prelude.env, clock, fs} TEnv.Env
 makeEnv root pkgs =
   let
-    baseDir = TEnv.tempBaseEff
+    baseDir = TEnv.tempBaseEff ()
     store = readEnvVar EVPkgState
-    now = now
+    now = now ()
     tmp = "${baseDir}/vuna-test-case-${strFromInt now}"
     pkgDir =
       case pkgs of
@@ -831,7 +831,7 @@ firstMissingEnv (name :: rest) =
 materializePackage : PkgTestOpts -> Package -> List PkgTestSpec -> List CaseToml.Sidecar ->{fs, Prelude.env, EffProcess.process, clock} (Check TSource.Source)
 materializePackage opts pkg specs sidecars =
   let
-    exe = execPath
+    exe = execPath ()
     declared = readToolEnvVar TEVVuna
     vuna = (if declared == "" then vunaOf exe else declared)
     declaredC = readToolEnvVar TECompiler
@@ -855,7 +855,7 @@ materializePackage opts pkg specs sidecars =
             let
               inputs = splitInputsOf ctx
               root = cacheRoot opts pkg
-              fp = cacheTagFingerprintEff
+              fp = cacheTagFingerprintEff ()
               manifestKey = manifestKey ctx
               ctxIdentity = "${contextKey ctx}|${join "," (map rootDir (contextAllRoots ctx))}"
               cache = PkgTestCache root (ownerOf pkg) fp ctxIdentity manifestKey opts.pkgFilters opts.pkgCaseFilters opts.pkgFailFast opts.pkgStrictSkips opts.pkgExplain vuna bootstrap buildJobs "${packageDir pkg}/tests" repo dev opts.pkgQuiet opts.pkgJson
@@ -997,7 +997,7 @@ sidecarBody sctx cap sidecar =
         Just why => TEnv.skipCase why
         Nothing =>
           let
-            env = TEnv.askEnv
+            env = TEnv.askEnv ()
             caseTmp = "${env.envTmp}/sidecar-${safeName sidecar.scName}"
             _ = TEnv.hostEnsureDir caseTmp
             active = prepareFixture sctx sidecar caseTmp
@@ -1191,7 +1191,7 @@ execCaseBody sctx pkg cache ctx inputs sidecar =
         Just why => TEnv.skipCase why
         Nothing =>
           let
-            env = TEnv.askEnv
+            env = TEnv.askEnv ()
           in runExecCase env sctx pkg cache ctx inputs sidecar
 
 -- | 内部：执行器侧车用 `PkgTestSpec` 只是复用编译 / 运行路径（只有 id / 超时 / 包被读）。
@@ -1338,7 +1338,7 @@ observeExpects spec = spec.soExpect
 runSideObserve : SideCtx -> Int -> TEnv.Env -> CaseToml.Sidecar -> String -> CaseToml.SidecarObserve ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} SideObserved
 runSideObserve sctx cap env sidecar caseTmp observe =
   let
-    now = TEnv.hostClockNow
+    now = TEnv.hostClockNow ()
     exec = observe.soExec
     isRun = exec.eoExecutor == TExec.executorRun
     stdinText = if isEmptyList exec.eoStdin then Nothing else Just (join "" exec.eoStdin)
@@ -1486,7 +1486,7 @@ readArtifact cwd subst path =
 caseBody : PkgTestCache -> PackageContext -> SplitInputs -> PkgTestSpec -> Maybe PkgBundle ->{console, fs, Prelude.env, clock, EffProcess.process, TEnv.TestEnv} Unit
 caseBody cache ctx inputs spec bundle =
   let
-    env = TEnv.askEnv
+    env = TEnv.askEnv ()
   in runModuleCase env cache ctx inputs spec bundle
 
 -- | 内部：构建缓存 schema；缓存布局或键口径变化时 bump。
@@ -1993,7 +1993,7 @@ pollDeadline timeout =
     0
   else
     let
-      now = TEnv.hostClockNow
+      now = TEnv.hostClockNow ()
     in (now + (timeout + 60) * 1000000)
 
 -- | 内部：轮询 inner TSV，转发新行；看到 exit 标记或到达墙钟上限时返回已处理行数。
@@ -2009,7 +2009,7 @@ pollInner cache resultsPath totalPath markerPath deadline fuel seen =
       total = readInnerTotal totalPath
       seen2 = forwardInnerFrom cache total seen 1 $ filter (\l => l /= "") $ lines $ fromMaybe "" text
       ended = TEnv.hostFileExists markerPath
-      now = TEnv.hostClockNow
+      now = TEnv.hostClockNow ()
     in if ended || (deadline > 0 && now >= deadline) then
         seen2
       else

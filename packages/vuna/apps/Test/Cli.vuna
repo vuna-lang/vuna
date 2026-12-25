@@ -212,7 +212,7 @@ processWorkers parsed jobs =
       Nothing
   else
       let
-        args = EffProcess.selfArgs
+        args = EffProcess.selfArgs ()
         n = workerCount parsed jobs
         cacheBase = fromMaybe ".local/test-cache" (flagValue parsed "cache-dir")
         pids = mapEff (\i => spawnWorker args cacheBase i n) (range 0 n)

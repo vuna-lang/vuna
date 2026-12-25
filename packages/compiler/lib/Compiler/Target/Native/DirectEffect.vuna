@@ -206,7 +206,7 @@ collectClauseClonesGo ln (g :: rest) used defs acc =
     Just d =>
       let
         body = irDefFullBody d
-      in case transformClauseRes (defIsAnswer d) (clauseBodyResultTy d body) body of
+      in case transformClauseRes (unitTypeName ln) (defIsAnswer ln d) (clauseBodyResultTy d body) body of
         Nothing => collectClauseClonesGo ln rest used defs acc
         Just info =>
           let
@@ -238,8 +238,8 @@ lookupClone [] g = Nothing
 lookupClone (c :: rest) g = if cloneFromOf c == g then Just c else lookupClone rest g
 
 -- | 命名 clause 直接用克隆；内联 lambda 现场改写。
-expandOpH : List ClauseClone -> Ir -> Maybe ClauseInfo
-expandOpH clones opH0 =
+expandOpH : String -> List ClauseClone -> Ir -> Maybe ClauseInfo
+expandOpH unitFam clones opH0 =
   case stripClauseWrap opH0 of
     IrGlobal g =>
       case lookupClone clones g of
@@ -247,7 +247,7 @@ expandOpH clones opH0 =
           Just
             $ ClauseInfo (IrGlobal $ irDefName $ cloneDefOf c) (cloneAnswerOf c) (cloneInlineOf c)
         Nothing => Nothing
-    _ => transformClause False opH0
+    _ => transformClause unitFam False opH0
 
 -- ---------------------------------------------------------------
 -- handler wrapper 内联（opH 到达安装点时是局部变量的情形）
@@ -819,11 +819,12 @@ expandHandlerCall ln clones name args next =
     case handlerArgsOf ln name args of
       Nothing => Nothing
       Just ids =>
-        case expandOpH clones ids.haOpH of
+        case expandOpH (unitTypeName ln) clones ids.haOpH of
           Nothing => Nothing
           Just info =>
             Just
               (buildHandleFor
+                (unitTypeName ln)
                 info.ciAnswer
                 info.ciInline
                 ids.haKeyId
@@ -843,36 +844,39 @@ nthIr i xs =
       x :: rest => if i == 0 then Just x else nthIr (i - 1) rest
 
 -- | 按 answer / 内联模式选择 `d_handle` 变体。
-buildHandleFor : Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleFor True _ keyId ret opH comp next = buildHandleAnswer keyId ret opH comp next
-buildHandleFor False True keyId ret opH comp next = buildHandleInline keyId ret opH comp next
-buildHandleFor False False keyId ret opH comp next = buildHandle keyId ret opH comp next
+buildHandleFor : String -> Bool -> Bool -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleFor unitFam True _ keyId ret opH comp next = buildHandleAnswer unitFam keyId ret opH comp next
+buildHandleFor unitFam False True keyId ret opH comp next = buildHandleInline unitFam keyId ret opH comp next
+buildHandleFor unitFam False False keyId ret opH comp next = buildHandle unitFam keyId ret opH comp next
 
--- | `\u -> @ir@d@handle keyId ret opH comp`。动作值本身就是 thunk λ，不再套 Action 构造子。
-buildHandle : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandle keyId ret opH comp next =
+unitArrowLam : String -> IrBinder -> Ir -> Ir
+unitArrowLam unitFam u body =
+  IrLam [IrBinder u.irBinderId u.irBinderName u.irBinderErased (Just (IrTyData unitFam []))] (mkIrLamSpec IrLamValue (Just IrTyOpaque)) body
+
+-- | `\u -> @ir@d@handle keyId ret opH comp`：普通 Unit 箭头 lambda。
+buildHandle : String -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandle unitFam keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dHandleU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandle) [keyId, ret, opH, comp]
-  in (IrLam [u] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body, next + 1)
+  in (unitArrowLam unitFam u body, next + 1)
 
 -- | 栈内 inline handler：`\u -> @ir@d@handleInline keyId ret opH comp`。
 --   运行时不建 fiber，`comp` 直接在调用方栈上跑；只用于每条路径恰好尾 resume 一次的 clause。
-buildHandleInline : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleInline keyId ret opH comp next =
+buildHandleInline : String -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleInline unitFam keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dInlineU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandleInline) [keyId, ret, opH, comp]
-  in (IrLam [u] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body, next + 1)
+  in (unitArrowLam unitFam u body, next + 1)
 
--- | answer row：`d_handle_a` 在弹帧前求值 ret / answer 动作后返回普通值 `a`，外面只包
---   一层动作 thunk 让 handler 的运行时值仍是 `() ->{t} a`。
-buildHandleAnswer : Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
-buildHandleAnswer keyId ret opH comp next =
+-- | answer row：`d_handle_a` 在弹帧前求值 ret / answer 动作后返回普通值 `a`。
+buildHandleAnswer : String -> Ir -> Ir -> Ir -> Ir -> Int -> (Ir, Int)
+buildHandleAnswer unitFam keyId ret opH comp next =
   let
     u = freshBinderAt next ("__dAnsU" ++ strFromInt next)
     body = IrRtApp (RtM RtIrDHandleA) [keyId, ret, opH, comp]
-  in (IrLam [u] (mkIrLamSpec IrLamDelay (Just IrTyOpaque)) body, next + 1)
+  in (unitArrowLam unitFam u body, next + 1)
 
 -- ---------------------------------------------------------------
 -- clause 改写：`k v` → `@ir@d@resume k v`
@@ -883,26 +887,27 @@ record ClauseInfo where
   ciAnswer : Bool
   ciInline : Bool
 
--- | 结果类型是动作：answer row。
-isAnswerTy : Maybe IrTy -> Bool
-isAnswerTy (Just (IrTyEffArrow _ _)) = True
-isAnswerTy _ = False
+-- | 结果类型是零参/动作箭头（域是 canonical Unit）。
+isAnswerTy : String -> Maybe IrTy -> Bool
+isAnswerTy unitFam m = isUnitArrowTyM unitFam m
 
--- | 签名的最右结果类型（剥掉函数箭头）。
-resultTyOf : Maybe IrTy -> Maybe IrTy
-resultTyOf Nothing = Nothing
-resultTyOf (Just ty) = Just (peelFun ty)
+-- | 签名的最右结果类型：剥掉非 Unit 域的函数箭头，停在 Unit 箭头边界。
+resultTyOf : String -> Maybe IrTy -> Maybe IrTy
+resultTyOf unitFam Nothing = Nothing
+resultTyOf unitFam (Just ty) = Just (peelFun unitFam ty)
 
--- | 剥到非函数类型。
-peelFun : IrTy -> IrTy
-peelFun (IrTyFun _ c) = peelFun c
-peelFun (IrTyEffFun row _ c) = IrTyEffArrow row c
-peelFun t = t
+-- | 剥到 Unit 箭头 / 非函数类型。
+peelFun : String -> IrTy -> IrTy
+peelFun unitFam ty =
+  case ty of
+    IrTyArrow _ dom cod =>
+      if isUnitTy unitFam dom then ty else peelFun unitFam cod
+    _ => ty
 
 -- | 命名 clause 是否是 answer row。派发 / 擦除之后 clause lambda 自己的返回标注可能
 --   已经成了 `Opaque`（`envOpIIo` 就是这种），但定义签名仍带着动作类型结果。
-defIsAnswer : IrDef -> Bool
-defIsAnswer d = isAnswerTy $ resultTyOf $ irDefTy d
+defIsAnswer : LangNames -> IrDef -> Bool
+defIsAnswer ln d = isAnswerTy (unitTypeName ln) $ resultTyOf (unitTypeName ln) $ irDefTy d
 
 -- | 只接受 `\op k -> body` 且 `k : _ -> _`：clause 的每条执行路径上最多 resume 一次。
 --   resume 在尾位置时改成 `@ir@d@resume`（不返回）；非尾位置改成 `@ir@d@resumeNt`
@@ -960,8 +965,8 @@ altMResumes : Int -> Maybe IrAlt -> Bool
 altMResumes _ Nothing = True
 altMResumes fuel (Just a) = everyPathResumes (fuel - 1) (irAltBodyOf a)
 
-transformClause : Bool -> Ir -> Maybe ClauseInfo
-transformClause isAns opH0 = transformClauseRes isAns Nothing opH0
+transformClause : String -> Bool -> Ir -> Maybe ClauseInfo
+transformClause unitFam isAns opH0 = transformClauseRes unitFam isAns Nothing opH0
 
 -- | 按签名箭头剥掉恰好 `n` 个运行时参数，得到函数体结果类型（保留函数答案类型）。
 peelArrows : Int -> Maybe IrTy -> Maybe IrTy
@@ -970,8 +975,7 @@ peelArrows n ty =
     ty
   else
     case ty of
-      Just (IrTyFun _ cod) => peelArrows (n - 1) (Just cod)
-      Just (IrTyEffFun row _ cod) => if n == 1 then Just (IrTyEffArrow row cod) else Nothing
+      Just (IrTyArrow _ _ cod) => peelArrows (n - 1) (Just cod)
       _ => Nothing
 
 -- | 命名 clause 的 lambda 结果类型：从定义签名按 lambda 运行时形参数剥出。
@@ -985,6 +989,14 @@ lenBinders : List IrBinder -> Int
 lenBinders [] = 0
 lenBinders (_ :: rest) = 1 + lenBinders rest
 
+isUnitLambdaBs : List IrBinder -> Bool
+isUnitLambdaBs bs =
+  case runtimeBindersOf bs of
+    [b] => case b.irBinderTy of
+            Just (IrTyData _ []) => True
+            _ => False
+    _ => False
+
 -- | 结果标注缺失 / 已擦成不透明值时，是否需要用签名结果兜底。
 isUnknownResultTy : IrTy -> Bool
 isUnknownResultTy IrTyOpaque = True
@@ -994,8 +1006,8 @@ isUnknownResultTy _ = False
 
 -- | 命名 clause 的函数体 lambda 可能不带结果类型标注（或已被擦成 `Opaque`）；
 --   abort / answer 判据用定义签名剥出的函数体结果类型兜底，内联 lambda 仍走自身标注。
-transformClauseRes : Bool -> Maybe IrTy -> Ir -> Maybe ClauseInfo
-transformClauseRes isAns fallbackTy opH0 =
+transformClauseRes : String -> Bool -> Maybe IrTy -> Ir -> Maybe ClauseInfo
+transformClauseRes unitFam isAns fallbackTy opH0 =
   case stripClauseWrap opH0 of
     IrLam bs spec body =>
       case runtimeBindersOf bs of
@@ -1005,13 +1017,23 @@ transformClauseRes isAns fallbackTy opH0 =
           else
             let
               rtEff = case spec.irLamResultTy of
-                        Just t => if isUnknownResultTy t then fallbackTy else spec.irLamResultTy
-                        Nothing => fallbackTy
+                        Just t =>
+                          if isUnknownResultTy t then
+                            case fallbackTy of
+                              Just ft => Just ft
+                              Nothing => Just t
+                          else
+                            Just t
+                        Nothing =>
+                          case fallbackTy of
+                            Just ft => Just ft
+                            Nothing => Just IrTyOpaque
               spec2 = irLamSpecSetTy spec rtEff
-            in if isAns || isAnswerTy rtEff then
+            in if isAns || isAnswerTy unitFam rtEff then
                  transformAnswerClause bs spec2 k body
                else
-                 case clauseGo (64 + 8 * irSize body) True k body of
+                 let body1 = betaReduceAll (64 + 8 * irSize body) body
+                 in case clauseGo (64 + 8 * irSize body1) True k body1 of
                    Nothing => Nothing
                    -- 一次都不 resume 是 abort：opH 返回的裸值直接作为 handler 的 answer。
                    -- 尾 resume + abort 混合的 clause 也可走栈内 inline handler（abort 由
@@ -1019,10 +1041,10 @@ transformClauseRes isAns fallbackTy opH0 =
                    -- handler 的 answer，仍需结果类型可直接返回（动作 / 函数答案不支持）。
                    Just rw =>
                      if rw.crNonTail then
-                       if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing
+                       if isAbortResult unitFam rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False False) else Nothing
                      else if rw.crUses == 0 then
-                       if isAbortResult rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False True) else Nothing
-                     else if isAbortResult rtEff then
+                       if isAbortResult unitFam rtEff then Just (ClauseInfo (IrLam bs spec2 rw.crBody) False True) else Nothing
+                     else if isAbortResult unitFam rtEff then
                        Just (ClauseInfo (IrLam bs spec2 rw.crBody) False True)
                      else if inlineClause rw then
                        Just (ClauseInfo (IrLam bs spec2 rw.crBody) False True)
@@ -1055,7 +1077,7 @@ answerGo fuel k e =
   else
     case e of
       IrLam lamBs lamRt inner =>
-        if irLamIsThunk lamRt then
+        if isUnitLambdaBs lamBs then
           case runtimeBindersOf lamBs of
             [_] =>
               case clauseGo (fuel - 1) False k inner of
@@ -1269,19 +1291,22 @@ betaReduceAltM fuel m =
       Nothing => Nothing
       Just a => Just $ IrAlt a.irAltCtor a.irAltBinders $ betaReduceAll (fuel - 1) a.irAltBody
 
--- | abort clause 的结果必须是可命名的非动作 / 非函数类型；`Opaque` 无法证明，
---   保守拒绝。
-isAbortResult : Maybe IrTy -> Bool
-isAbortResult (Just (IrTyEffArrow _ _)) = False
-isAbortResult (Just (IrTyEffFun _ _ _)) = False
-isAbortResult (Just (IrTyData _ _)) = True
-isAbortResult (Just IrTyInt) = True
-isAbortResult (Just IrTyStr) = True
-isAbortResult (Just IrTyBool) = True
-isAbortResult (Just IrTyFloat) = True
-isAbortResult (Just (IrTyArray _)) = True
-isAbortResult (Just (IrTyRef _)) = True
-isAbortResult _ = False
+-- | abort 分支的结果必须是可直接作为 handler answer 返回的值。类型标注未知
+--   （泛型结果被擦成 `Opaque` / 类型变量 / 盒装值）时仍允许 abort：单一箭头下
+--   handler answer 就是普通值，不需要旧的动作 thunk 解包；已知箭头仍保守拒绝。
+isAbortResult : String -> Maybe IrTy -> Bool
+isAbortResult unitFam (Just (IrTyArrow _ dom _)) = if isUnitTy unitFam dom then False else False
+isAbortResult _ (Just (IrTyData _ _)) = True
+isAbortResult _ (Just IrTyInt) = True
+isAbortResult _ (Just IrTyStr) = True
+isAbortResult _ (Just IrTyBool) = True
+isAbortResult _ (Just IrTyFloat) = True
+isAbortResult _ (Just (IrTyArray _)) = True
+isAbortResult _ (Just (IrTyRef _)) = True
+isAbortResult _ (Just IrTyOpaque) = True
+isAbortResult _ (Just IrTyBoxed) = True
+isAbortResult _ (Just (IrTyVar _)) = True
+isAbortResult _ _ = False
 
 -- | 剥掉 clause 外层的类型标注与 `prim_erase`。
 stripClauseWrap : Ir -> Ir
@@ -1301,8 +1326,7 @@ isRuntimeBinder b = not b.irBinderErased
 isFunBinder : IrBinder -> Bool
 isFunBinder b =
   case b.irBinderTy of
-    Just (IrTyFun _ _) => True
-    Just (IrTyEffFun _ _ _) => True
+    Just (IrTyArrow _ _ _) => True
     _ => False
 
 -- | 表达式剥掉包装后是否就是给定 binder。
@@ -1485,7 +1509,7 @@ clauseGo fuel isTail k e =
       -- 动作 thunk λ 是 answer 值的本体：do 块展开后它可能落在 let 右值 / 实参位置，
       -- 仍需进入体内改写续延，否则 `k v` 被当成逃逸使整条 clause 回退。
       IrLam lamBs lamRt inner =>
-        if irLamIsThunk lamRt then
+        if isUnitLambdaBs lamBs then
           case runtimeBindersOf lamBs of
             [_] =>
               case clauseGo (fuel - 1) False k inner of
