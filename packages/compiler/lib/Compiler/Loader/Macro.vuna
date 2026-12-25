@@ -15,6 +15,7 @@ import Compiler.Frontend.Reserved
 import Compiler.Frontend.Fixity
 import Compiler.Loader.Modules
 import Compiler.Loader.Resolve
+import Compiler.Common.LangItem
 
 -- 与 `Loader.Resolve.resolveFuelBound` 同一量级：模板合法输入必然收敛。
 -- | 模板解析 / 模式解析的步数上界。
@@ -120,6 +121,7 @@ export record MacroSite(..) where
   macroSiteLabel : String
   macroSitePrefix : String
   macroSiteModules : List Module
+  macroSiteLang : LangNames
   macroSiteNamespaces : Namespaces
   macroSiteImports : List Import
   macroSiteFixity : FixityTable
@@ -235,8 +237,8 @@ processExpr fuel site macroName params env expr =
       ECase scrut alts ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env scrut) (\scrut2 => Compiler.Common.Check.bind (processAlts (fuel - 1) site macroName params env alts) (\alts2 => OkC (ECase scrut2 alts2 ref)))
       EIf@{ cond = c, thenBranch = t, elseBranch = e, ref } => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env c) (\c2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env t) (\t2 => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env e) (\e2 => OkC (EIf@{ cond = c2, thenBranch = t2, elseBranch = e2, ref }))))
       EField base fname ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => OkC (EField b fname ref))
-      ERecord name fields ref => Compiler.Common.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecord (qualifyResult name name2) fs ref)))
-      ECtorFields name fields ref => Compiler.Common.Check.bind (resolveCtor site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ECtorFields (qualifyResult name name2) fs ref)))
+      ERecord name fields ref => Compiler.Common.Check.bind (resolveCtorIn site.macroSiteLang site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecord (qualifyResult name name2) fs ref)))
+      ECtorFields name fields ref => Compiler.Common.Check.bind (resolveCtorIn site.macroSiteLang site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports name) (\name2 => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ECtorFields (qualifyResult name name2) fs ref)))
       ERecUpdate base fields ref => Compiler.Common.Check.bind (processExpr (fuel - 1) site macroName params env base) (\b => Compiler.Common.Check.bind (mapFieldExprs (processExpr (fuel - 1) site macroName params env) fields) (\fs => OkC (ERecUpdate b fs ref)))
       EDo stmts ref =>
         Compiler.Common.Check.bind (processDo (fuel - 1) site macroName params env stmts) (
@@ -298,7 +300,7 @@ qualifyVar site params env name ref =
   let
     scope = append params (map firstOf env)
   in Compiler.Common.Check.bind
-    (resolveGlobal site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports scope name)
+    (resolveGlobalIn site.macroSiteLang site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports scope name)
     (\resolved => OkC (EVar (qualifyResult name resolved) ref))
 
 -- | 模板 binder 的卫生名查找。
@@ -556,7 +558,7 @@ processLetStmt fuel site macroName params env (b :: rest) =
 resolveRenamePat : MacroSite -> String -> List String -> List (String, String) -> Pat -> Check (Pat, List (String, String))
 resolveRenamePat site macroName params env pat =
   Compiler.Common.Check.bind
-    (resolvePattern macroResolveFuel site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports pat)
+    (resolvePatternIn site.macroSiteLang macroResolveFuel site.macroSiteModules site.macroSiteLabel site.macroSitePrefix site.macroSiteNamespaces site.macroSiteImports pat)
     (
       \r =>
         case r of

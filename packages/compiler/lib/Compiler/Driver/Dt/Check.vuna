@@ -69,7 +69,7 @@ dtCheckPartsWithProgram _pkg builtin loaded =
               ownDecls = resolved.rpDecls
               ownModules = resolved.rpModules
               decls = sealOpaqueDecls ownModules ownDecls
-            in case obsCheck "vuna.elab" (\_ => elabProgramWithIfaces (resolveLangNames resolved.rpModules) builtin resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
+            in case obsCheck "vuna.elab" (\_ => elabProgramWithIfaces resolved.rpLangNames builtin resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
               ErrC e => ErrC e
               OkC program =>
                 let
@@ -105,7 +105,7 @@ dtCheckEntryParts ctx entry =
               modules = ownModules
               decls = sealOpaqueDecls ownModules ownDecls
               _ = log! "info" "decls-ready"
-            in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin (resolveLangNames ownModules) ctx resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
+            in case obsCheck "vuna.elab" (\_ => elabProgramWithBuiltin resolved.rpLangNames ctx resolved.rpEntryMain (obsPure "vuna.elab.rast" (\_ => decls))) of
               ErrC e => ErrC e
               OkC program =>
                 let
@@ -203,7 +203,7 @@ dtCheckOursParts ctx resolved deps ifaces =
     -- 本包声明：本包模块 + 入口声明；依赖模块只作为 record / 终止性上下文（不精化）。
     decls = append (concatMap sealModule ours) ownDecls
     preparedAux = concatMap euPreparedOf ifaces
-    start = depStartOfWith (resolveLangNames resolved.rpModules) deps
+    start = depStartOfWith resolved.rpLangNames deps
   in Compiler.Common.Check.bind
     (dtElabFullWithPrepared (firstOf start) (secondOf start) preparedAux resolved.rpEntryMain (decls))
     (
@@ -319,7 +319,7 @@ dtIncrementalSetup inp =
     start =
       case hit of
         Just c => c.auxCacheStart
-        Nothing => depStartOfWith (resolveLangNames resolved.rpModules) (append depCps cleanCps)
+        Nothing => depStartOfWith resolved.rpLangNames (append depCps cleanCps)
     prepared =
       case hit of
         Just c => OkC c.auxCacheDecls
@@ -571,7 +571,7 @@ dtCheckRecovering ctx entry =
   in (
         case partsR of
           ErrC e => ErrC e
-          OkC resolved => elabProgramErrors (resolveLangNames resolved.rpModules) (dtProjectDecls (resolvedParts resolved))
+          OkC resolved => elabProgramErrors resolved.rpLangNames (dtProjectDecls (resolvedParts resolved))
       )
 
 -- | 库包（[export].modules）的恢复式检查：加载模块后对汇总声明做单遍逐定义恢复。
@@ -582,5 +582,5 @@ dtCheckLibraryRecovering ctx names =
   in (
         case partsR of
           ErrC e => ErrC e
-          OkC resolved => elabProgramErrors (resolveLangNames resolved.rpModules) (dtProjectDecls (resolvedParts resolved))
+          OkC resolved => elabProgramErrors resolved.rpLangNames (dtProjectDecls (resolvedParts resolved))
       )

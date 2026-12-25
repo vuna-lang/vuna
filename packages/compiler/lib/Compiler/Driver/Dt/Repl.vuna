@@ -63,16 +63,15 @@ replProgramFull ctx program exprSource =
                 case splitReplExpr $ sealOpaqueDecls (resolvedModules resolved) $ resolvedDecls resolved of
                   ErrC e => ErrC e
                   OkC p =>
-                    case elabProgramWithBuiltin (resolveLangNames (resolvedModules resolved)) ctx (Just "main") (firstOf p) of
+                    case elabProgramWithBuiltin resolved.rpLangNames ctx (Just "main") (firstOf p) of
                       ErrC e => ErrC e
                       OkC prog => OkC (prog, secondOf p)
       )
 
 -- `ifaces` 既是加载期的预置模块表，也是缓存 key 与 record / 终止性上下文的来源。
-replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> (List Decl, List Module) -> List ElabUnit -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
-replCheckPartsAux start pkgName deps parts ifaces cache =
+replCheckPartsAux : (Ec, List (String, Term)) -> String -> List CachedProgram -> LangNames -> (List Decl, List Module) -> List ElabUnit -> Maybe AuxCache -> Check ((DtProgram, Expr), Maybe AuxCache)
+replCheckPartsAux start pkgName deps ln parts ifaces cache =
   let
-    ln = resolveLangNames (secondOf parts)
     modules = moduleTopoOrder (secondOf parts)
     oursOnly = filter (\m => modulePackageOf m == pkgName) modules
     ownDecls = concatMap moduleDeclsOf oursOnly
@@ -133,7 +132,7 @@ replProgramWithIfacesAux ctx program exprSource ifaces cache =
                     OkC resolved =>
                       let
                         deps = depProgramsOf $ materializedDeps (contextPackageName ctx) (resolvedParts resolved) $ restoreDefLocsSpans ifaces
-                      in replCheckPartsAux (depStartOfWith (resolveLangNames (secondOf (resolvedParts resolved))) deps) (contextPackageName ctx) deps (resolvedParts resolved) ifaces cache
+                      in replCheckPartsAux (depStartOfWith resolved.rpLangNames deps) (contextPackageName ctx) deps resolved.rpLangNames (resolvedParts resolved) ifaces cache
                 )
             else
               let
@@ -173,7 +172,7 @@ dtInferDefTypes ctx program targets defSource =
               ErrC e => ErrC e
               OkC resolved =>
                 let
-                  ln = resolveLangNames (resolvedModules resolved)
+                  ln = resolved.rpLangNames
                   allDecls = dtProjectDecls (resolvedParts resolved)
                   (bEc, bGlobals) = builtinStart ln ctx
                   (entries, ecStart) = allocTelescopes ln emptyCtx bEc arities
@@ -243,7 +242,7 @@ dtBindingTypes ctx program =
           ErrC e => ErrC e
           OkC resolved =>
             let
-              ln = resolveLangNames (resolvedModules resolved)
+              ln = resolved.rpLangNames
               decls = dtProjectDecls (resolvedParts resolved)
             in case elabProgramWithBuiltin ln ctx (Just "main") decls of
               ErrC e => ErrC e
@@ -266,5 +265,5 @@ dtElabSourceTolerant ctx label source =
           OkC project =>
             case resolveProjectWith (contextRelease ctx) project of
               ErrC e => ErrC e
-              OkC resolved => elabOfProgramTolerant (resolveLangNames (resolvedModules resolved)) (dtProjectDecls (resolvedParts resolved))
+              OkC resolved => elabOfProgramTolerant resolved.rpLangNames (dtProjectDecls (resolvedParts resolved))
       )
