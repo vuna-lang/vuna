@@ -18,7 +18,7 @@
 -- 读写要求行里有精确的 `st s` 标记。
 
 import Base
-import Compiler.Common.MutRef as MutRef
+import Base.Container.MutRef as MutRef
 import Base.Effect.St
 import Compiler.Common.Check
 import Compiler.Common.Diagnostic

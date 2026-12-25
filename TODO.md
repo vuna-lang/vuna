@@ -11,7 +11,3 @@
   发布并钉住新锚点后完成 #1676 的 List 公共面收缩与源码目标类型标注，删除回落分支并把字面量改为
   必须由目标类型定向解析；验收：删除回落后 `scripts/gate.sh local` 通过，无目标类型的字面量
   报类型错误。
-
-## v0.1.1-alpha.5
-
-- 编译器与 vuna apps 暂经 `Compiler.Common.MutRef` 使用隐藏单元原语，保持上一跳锚点（`v0.1.1-alpha.4` 随包的旧 Base/Test）能编译当前源码；待包含 `Base.Container.MutRef s a` 的锚点发布并钉住后切回 `Base.Container.MutRef` 并删除该过渡模块。允许版本：v0.1.1-alpha.5；移除条件：发布并钉住携带 `Base.Container.MutRef s a` 的下一锚点；验收：删除 `Compiler.Common.MutRef` 后 `scripts/gate.sh pr` 通过。

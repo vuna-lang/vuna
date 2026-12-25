@@ -17,7 +17,7 @@ import Compiler.Driver.Graph
 import Compiler.Driver.Iface
 import Compiler.Loader.ClosureGraph
 import Base.Container.HashMap as HashMap
-import Compiler.Common.MutRef
+import Base.Container.MutRef
 import Base.Data.List as List
 import Base.Effect.St
 

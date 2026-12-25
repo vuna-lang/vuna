@@ -28,7 +28,7 @@ import Compiler.Common.Store
 import Compiler.Common.VunaHome
 import Base.Data.List as List
 import Base.Container.HashMap as HashMap
-import Compiler.Common.MutRef
+import Base.Container.MutRef
 import Base.Effect.St
 
 -- ---------------------------------------------------------------- 默认包角色

@@ -43,7 +43,7 @@ import Compiler.Frontend.Manifest
 import Compiler.Common.CompilerObs
 import Compiler.Common.EnvVar
 import Base.Data.List as List
-import Compiler.Common.MutRef
+import Base.Container.MutRef
 import Base.Effect.St
 import Base.Effect.Process as EffProcess
 import Compiler.Elab.Driver

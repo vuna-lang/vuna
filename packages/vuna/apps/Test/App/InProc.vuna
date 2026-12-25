@@ -13,7 +13,7 @@
 -- 用例」）：`build.sh`（native 链接）、产物执行、`repl` / `lsp` / `bootstrap` / 包管理器。
 
 import Base
-import Compiler.Common.MutRef as MutRef
+import Base.Container.MutRef as MutRef
 import Base.Effect.St
 import Base.Data.List as List
 import Compiler.Common.Check

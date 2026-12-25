@@ -35,7 +35,7 @@ import Compiler.Loader.ContentAddress
 import Compiler.Loader.ClosureGraph
 import Compiler.Loader.CompilerId
 import Compiler.Loader.Modules
-import Compiler.Common.MutRef
+import Base.Container.MutRef
 import Base.Data.List as List
 import Base.Effect.St
 
