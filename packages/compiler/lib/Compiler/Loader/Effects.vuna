@@ -209,7 +209,7 @@ familyCtor family params op =
     res = secondOf parts
     famRes = EApp (applyParamsExpr (EVar family r) params r) [res] r
     ty = foldArrows args famRes r
-  in Ctor (effectCtorName (effOpName op)) ty (natToInt (length args)) r
+  in Ctor (effectCtorName (effOpName op)) ty (natToInt (length args)) Nothing r
 
 -- | 族名按声明的类型参数逐个应用（`AskOp a`）。
 applyParamsExpr : Expr -> List String -> NodeRef -> Expr

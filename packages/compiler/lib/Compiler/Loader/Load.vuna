@@ -1791,7 +1791,7 @@ opNameOfCtor name =
   in if startsWith prefix name then substring (natFromInt (strLength prefix)) (natFromInt (strLength name - strLength prefix)) name else name
 
 ctorOpEntry : Ctor -> (String, Int)
-ctorOpEntry (Ctor cn _ ar _) = (opNameOfCtor cn, ar)
+ctorOpEntry (Ctor cn _ ar _ _) = (opNameOfCtor cn, ar)
 
 familyOpsOfDecls : String -> List Decl -> List (String, Int)
 familyOpsOfDecls familyName decls =
@@ -2331,11 +2331,13 @@ exprRefStepWith _ acc (EFloat _ _) = acc
 exprRefStepWith _ acc (ELam _ _ _) = acc
 exprRefStepWith _ acc (EApp _ _ _) = acc
 exprRefStepWith _ acc (EPi _ _ _ _ _ _) = acc
+exprRefStepWith _ acc (ECtorFieldGroup _ _ _) = acc
 exprRefStepWith _ acc (ELet _ _ _ _) = acc
 exprRefStepWith _ acc (ECase _ _ _) = acc
 exprRefStepWith _ acc (EIf _ _ _ _) = acc
 exprRefStepWith _ acc (EField _ _ _) = acc
 exprRefStepWith f acc (ERecord name _ _) = if name == "" then acc else f acc name
+exprRefStepWith f acc (ECtorFields name _ _) = f acc name
 exprRefStepWith _ acc (ERecUpdate _ _ _) = acc
 exprRefStepWith _ acc (EDo _ _) = acc
 exprRefStepWith _ acc (EInterp _ _) = acc
@@ -2345,6 +2347,7 @@ patRefStepWith _ acc (PVar _ _) = acc
 patRefStepWith _ acc (PAs _ _ _) = acc
 patRefStepWith _ acc (PWild _) = acc
 patRefStepWith f acc (PCon name _ _) = f acc name
+patRefStepWith f acc (PCtorFields name _ _ _) = f acc name
 patRefStepWith _ acc (PInt _ _) = acc
 patRefStepWith _ acc (PStr _ _) = acc
 patRefStepWith f acc (PRecord name _ _) = if name == "" then acc else f acc name

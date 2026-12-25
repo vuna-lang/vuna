@@ -172,8 +172,10 @@ walk fuel cfg sizes region e acc =
       ELam _ns b _sp => walk (fuel - 1) cfg sizes region b acc
       ELet binds body _rec_ _sp => walk (fuel - 1) cfg (sizesAfterBinds cfg sizes binds) region body (walkBinds (fuel - 1) cfg sizes region binds acc)
       EPi _n _implicit _ dom cod _sp => walk (fuel - 1) cfg sizes region cod (walk (fuel - 1) cfg sizes region dom acc)
+      ECtorFieldGroup fields cod _sp => walk (fuel - 1) cfg sizes region cod (walkFields (fuel - 1) cfg sizes region fields acc)
       EField base _f _sp => walk (fuel - 1) cfg sizes region base acc
       ERecord _rn fields _sp => walkFields (fuel - 1) cfg sizes region fields acc
+      ECtorFields _cn fields _sp => walkFields (fuel - 1) cfg sizes region fields acc
       ERecUpdate base fields _sp => walkFields (fuel - 1) cfg sizes region fields (walk (fuel - 1) cfg sizes region base acc)
       EDo stmts _sp => walkStmts (fuel - 1) cfg sizes region stmts acc
       EVar n sp => walkVar cfg sizes region n sp acc
@@ -365,11 +367,13 @@ walkEAppMap fuel cfg sizes region _fn args acc =
           ELam _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EApp _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EPi _ _ _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          ECtorFieldGroup _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ELet _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ECase _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EIf _ _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EField _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ERecord _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
+          ECtorFields _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           ERecUpdate _ _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EDo _ _ => walkArgs (fuel - 1) cfg sizes region args acc
           EInterp _ _ => walkArgs (fuel - 1) cfg sizes region args acc
@@ -522,6 +526,27 @@ inlStmtsF fuel comp als (s :: rest) =
         p = inlBindsF (fuel - 1) comp als binds
       in DLet (firstOf p) sp :: inlStmtsF (fuel - 1) comp (secondOf p) rest
 
+inlCtorFieldGroupF : Int -> List String -> List (String, String) -> List (String, Expr) -> Expr -> NodeRef -> Expr
+inlCtorFieldGroupF fuel comp als fields cod sp =
+  case fields of
+    [] => ECtorFieldGroup [] (inlGoF fuel comp als cod) sp
+    (name, ty) :: rest =>
+      ECtorFieldGroup
+        ((name, inlGoF fuel comp als ty) :: inlCtorFieldGroupFieldsF (fuel - 1) comp (dropAliases [name] als) rest)
+        (inlGoF fuel comp (dropAliases (inlCtorFieldGroupNames fields) als) cod)
+        sp
+
+inlCtorFieldGroupFieldsF : Int -> List String -> List (String, String) -> List (String, Expr) -> List (String, Expr)
+inlCtorFieldGroupFieldsF fuel comp als fields =
+  case fields of
+    [] => []
+    (name, ty) :: rest =>
+      (name, inlGoF fuel comp als ty) :: inlCtorFieldGroupFieldsF (fuel - 1) comp (dropAliases [name] als) rest
+
+inlCtorFieldGroupNames : List (String, Expr) -> List String
+inlCtorFieldGroupNames [] = []
+inlCtorFieldGroupNames ((name, _) :: rest) = name :: inlCtorFieldGroupNames rest
+
 inlGoF : Int -> List String -> List (String, String) -> Expr -> Expr
 inlGoF fuel comp als e =
   if fuel <= 0 then
@@ -535,6 +560,7 @@ inlGoF fuel comp als e =
       ELam ns body sp => ELam ns (inlGoF (fuel - 1) comp (dropAliases (map firstOf ns) als) body) sp
       EApp fn args sp => EApp (inlGoF (fuel - 1) comp als fn) (inlArgsF (fuel - 1) comp als args) sp
       EPi n implicit qty dom cod sp => EPi n implicit qty (inlGoF (fuel - 1) comp als dom) (inlGoF (fuel - 1) comp (dropAliases [n] als) cod) sp
+      ECtorFieldGroup fields cod sp => inlCtorFieldGroupF (fuel - 1) comp als fields cod sp
       ELet binds body rec_ sp =>
         let
           p = inlBindsF (fuel - 1) comp als binds
@@ -543,6 +569,7 @@ inlGoF fuel comp als e =
       EIf c t el sp => EIf (inlGoF (fuel - 1) comp als c) (inlGoF (fuel - 1) comp als t) (inlGoF (fuel - 1) comp als el) sp
       EField base f sp => EField (inlGoF (fuel - 1) comp als base) f sp
       ERecord rn fields sp => ERecord rn (inlFieldsF (fuel - 1) comp als fields) sp
+      ECtorFields cn fields sp => ECtorFields cn (inlFieldsF (fuel - 1) comp als fields) sp
       ERecUpdate base fields sp => ERecUpdate (inlGoF (fuel - 1) comp als base) (inlFieldsF (fuel - 1) comp als fields) sp
       EDo stmts sp => EDo (inlStmtsF (fuel - 1) comp als stmts) sp
       EInterp parts sp => EInterp (inlPartsF (fuel - 1) comp als parts) sp

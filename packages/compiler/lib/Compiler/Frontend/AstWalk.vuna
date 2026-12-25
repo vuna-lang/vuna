@@ -33,10 +33,12 @@ exprChildrenOnto (EFloat _ _) tail = tail
 exprChildrenOnto (ELam _ body _) tail = body :: tail
 exprChildrenOnto (EApp fn args _) tail = fn :: append args tail
 exprChildrenOnto (EPi _ _ _ dom cod _) tail = dom :: cod :: tail
+exprChildrenOnto (ECtorFieldGroup fields cod _) tail = fieldsExprsOnto fields (cod :: tail)
 exprChildrenOnto (ELet binds body _ _) tail = bindingExprsOnto binds (body :: tail)
 exprChildrenOnto (ECase scrut alts _) tail = scrut :: altsExprsOnto alts tail
 exprChildrenOnto (EIf c t el _) tail = c :: t :: el :: tail
 exprChildrenOnto (EField base _ _) tail = base :: tail
+exprChildrenOnto (ECtorFields _ fields _) tail = fieldsExprsOnto fields tail
 exprChildrenOnto (ERecord _ fields _) tail = fieldsExprsOnto fields tail
 exprChildrenOnto (ERecUpdate base fields _) tail = base :: fieldsExprsOnto fields tail
 exprChildrenOnto (EDo stmts _) tail = doStmtExprsOnto stmts tail
@@ -138,6 +140,7 @@ patChildrenOnto (PVar _ _) tail = tail
 patChildrenOnto (PAs _ inner _) tail = inner :: tail
 patChildrenOnto (PWild _) tail = tail
 patChildrenOnto (PCon _ pats _) tail = append pats tail
+patChildrenOnto (PCtorFields _ fields _ _) tail = fieldsPatsOnto fields tail
 patChildrenOnto (PInt _ _) tail = tail
 patChildrenOnto (PStr _ _) tail = tail
 patChildrenOnto (PRecord _ fields _) tail = fieldsPatsOnto fields tail
@@ -161,10 +164,12 @@ exprPatsOnto (EFloat _ _) tail = tail
 exprPatsOnto (ELam _ _ _) tail = tail
 exprPatsOnto (EApp _ _ _) tail = tail
 exprPatsOnto (EPi _ _ _ _ _ _) tail = tail
+exprPatsOnto (ECtorFieldGroup _ _ _) tail = tail
 exprPatsOnto (ELet binds _ _ _) tail = bindingPatsOnto binds tail
 exprPatsOnto (ECase _ alts _) tail = altsPatsOnto alts tail
 exprPatsOnto (EIf _ _ _ _) tail = tail
 exprPatsOnto (EField _ _ _) tail = tail
+exprPatsOnto (ECtorFields _ _ _) tail = tail
 exprPatsOnto (ERecord _ _ _) tail = tail
 exprPatsOnto (ERecUpdate _ _ _) tail = tail
 exprPatsOnto (EDo stmts _) tail = doStmtPatsOnto stmts tail
@@ -289,6 +294,10 @@ mapExpr f (EPi name implicit qty dom cod sp) =
   Compiler.Common.Check.bind
     (f dom)
     (\dom2 => Compiler.Common.Check.bind (f cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+mapExpr f (ECtorFieldGroup fields cod sp) =
+  Compiler.Common.Check.bind
+    (mapFieldExprs f fields)
+    (\fields2 => Compiler.Common.Check.bind (f cod) (\cod2 => OkC (ECtorFieldGroup fields2 cod2 sp)))
 mapExpr f (ELet binds body rec_ sp) =
   Compiler.Common.Check.bind
     (mapBindingExpr f binds)
@@ -303,6 +312,8 @@ mapExpr f (EIf c t el sp) =
     (\c2 => Compiler.Common.Check.bind (f t) (\t2 => Compiler.Common.Check.bind (f el) (\el2 => OkC (EIf c2 t2 el2 sp))))
 mapExpr f (EField base fname sp) =
   Compiler.Common.Check.bind (f base) (\base2 => OkC (EField base2 fname sp))
+mapExpr f (ECtorFields name fields sp) =
+  Compiler.Common.Check.bind (mapFieldExprs f fields) (\fields2 => OkC (ECtorFields name fields2 sp))
 mapExpr f (ERecord name fields sp) =
   Compiler.Common.Check.bind (mapFieldExprs f fields) (\fields2 => OkC (ERecord name fields2 sp))
 mapExpr f (ERecUpdate base fields sp) =
@@ -451,6 +462,7 @@ export record PatAlg where
   paStr : String -> NodeRef -> Check (Pat, List String)
   paAs : String -> (Pat, List String) -> NodeRef -> Check (Pat, List String)
   paCon : String -> List (Pat, List String) -> NodeRef -> Check (Pat, List String)
+  paCtorFields : String -> List ((String, Pat), List String) -> Bool -> NodeRef -> Check (Pat, List String)
   paRecord : String -> List ((String, Pat), List String) -> NodeRef -> Check (Pat, List String)
 
 export foldPatAlg : PatAlg -> Pat -> Check (Pat, List String)
@@ -462,6 +474,8 @@ foldPatAlg alg (PAs name inner ref) =
   Compiler.Common.Check.bind (foldPatAlg alg inner) (\p => alg.paAs name p ref)
 foldPatAlg alg (PCon name pats ref) =
   Compiler.Common.Check.bind (foldPatAlgList alg pats) (\ps => alg.paCon name ps ref)
+foldPatAlg alg (PCtorFields name fields rest ref) =
+  Compiler.Common.Check.bind (foldPatAlgFields alg fields) (\fs => alg.paCtorFields name fs rest ref)
 foldPatAlg alg (PRecord name fields ref) =
   Compiler.Common.Check.bind (foldPatAlgFields alg fields) (\fs => alg.paRecord name fs ref)
 
@@ -487,6 +501,8 @@ mapPat f (p@(PStr _ _)) = OkC p
 mapPat f (PAs name inner sp) = Compiler.Common.Check.bind (f inner) (\inner2 => OkC (PAs name inner2 sp))
 mapPat f (PCon name pats sp) =
   Compiler.Common.Check.bind (mapPatList f pats) (\pats2 => OkC (PCon name pats2 sp))
+mapPat f (PCtorFields name fields rest sp) =
+  Compiler.Common.Check.bind (mapPatFields f fields) (\fields2 => OkC (PCtorFields name fields2 rest sp))
 mapPat f (PRecord name fields sp) =
   Compiler.Common.Check.bind (mapPatFields f fields) (\fields2 => OkC (PRecord name fields2 sp))
 
@@ -551,7 +567,7 @@ mapCtors _ [] = OkC []
 mapCtors f (c :: rest) =
   Compiler.Common.Check.bind
     (f c.ctorType)
-    (\ty2 => Compiler.Common.Check.bind (mapCtors f rest) (\rest2 => OkC (Ctor c.ctorName ty2 c.ctorArity c.ctorRef :: rest2)))
+    (\ty2 => Compiler.Common.Check.bind (mapCtors f rest) (\rest2 => OkC (Ctor c.ctorName ty2 c.ctorArity c.ctorFieldLabels c.ctorRef :: rest2)))
 
 mapFields : (Expr -> Check Expr) -> List FieldDecl -> Check (List FieldDecl)
 mapFields _ [] = OkC []
@@ -602,6 +618,8 @@ mapScopedExpr f scope (EPi name implicit qty dom cod sp) =
   Compiler.Common.Check.bind
     (f scope dom)
     (\dom2 => Compiler.Common.Check.bind (f (name :: scope) cod) (\cod2 => OkC (EPi name implicit qty dom2 cod2 sp)))
+mapScopedExpr f scope (ECtorFieldGroup fields cod sp) =
+  mapScopedCtorFieldGroup f scope fields cod sp
 mapScopedExpr f scope (ECase scrut alts sp) =
   Compiler.Common.Check.bind
     (f scope scrut)
@@ -612,6 +630,8 @@ mapScopedExpr f scope (EIf c t el sp) =
     (\c2 => Compiler.Common.Check.bind (f scope t) (\t2 => Compiler.Common.Check.bind (f scope el) (\el2 => OkC (EIf c2 t2 el2 sp))))
 mapScopedExpr f scope (EField base fname sp) =
   Compiler.Common.Check.bind (f scope base) (\b => OkC (EField b fname sp))
+mapScopedExpr f scope (ECtorFields name fields sp) =
+  Compiler.Common.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ECtorFields name fs sp))
 mapScopedExpr f scope (ERecord name fields sp) =
   Compiler.Common.Check.bind (mapFieldExprs (f scope) fields) (\fs => OkC (ERecord name fs sp))
 mapScopedExpr f scope (ERecUpdate base fields sp) =
@@ -622,6 +642,19 @@ mapScopedExpr f scope (EInterp parts sp) =
   Compiler.Common.Check.bind (mapInterpExpr (f scope) parts) (\ps => OkC (EInterp ps sp))
 mapScopedExpr f scope (ELet _ _ _ _) = icInternal "mapScopedExpr: caller must handle ELet"
 mapScopedExpr f scope (EDo _ _) = icInternal "mapScopedExpr: caller must handle EDo"
+
+mapScopedCtorFieldGroup : (List String -> Expr -> Check Expr) -> List String -> List (String, Expr) -> Expr -> NodeRef -> Check Expr
+mapScopedCtorFieldGroup f scope fields cod sp =
+  Compiler.Common.Check.bind (mapScopedCtorFieldTypes f scope fields) (\parsed =>
+    case parsed of
+      (fields2, scope2) => Compiler.Common.Check.bind (f scope2 cod) (\cod2 => OkC (ECtorFieldGroup fields2 cod2 sp)))
+
+mapScopedCtorFieldTypes : (List String -> Expr -> Check Expr) -> List String -> List (String, Expr) -> Check (List (String, Expr), List String)
+mapScopedCtorFieldTypes _ scope [] = OkC ([], scope)
+mapScopedCtorFieldTypes f scope ((name, ty) :: rest) =
+  Compiler.Common.Check.bind (f scope ty) (\ty2 => Compiler.Common.Check.bind (mapScopedCtorFieldTypes f (name :: scope) rest) (\parsed =>
+    case parsed of
+      (rest2, scope2) => OkC ((name, ty2) :: rest2, scope2)))
 
 -- | 同 `mapScopedExpr`，但 `case` 分支的模式交给 `pf` 解析（返回解析后的模式与
 -- 引入的 binder）。`ELet` / `EDo` 仍由 pass 自己处理。
@@ -671,6 +704,7 @@ patBinders (PVar name _) = [name]
 patBinders (PAs name inner _) = name :: patBinders inner
 patBinders (PWild _) = []
 patBinders (PCon _ pats _) = concatMap patBinders pats
+patBinders (PCtorFields _ fields _ _) = concatMap (\field => patBinders (secondOf field)) fields
 patBinders (PInt _ _) = []
 patBinders (PStr _ _) = []
 patBinders (PRecord _ fields _) = concatMap (\field => patBinders (secondOf field)) fields

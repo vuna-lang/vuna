@@ -46,6 +46,45 @@ check smoke/effect "mock out:hello;value 14"
 check smoke/struct "7 10 10"
 check smoke/record "1 20 3 312"
 
+# 新语法不能进入 stage0 检查的仓库源码，这里在临时包内生成最小按名构造冒烟：
+# 字段顺序任意、模式省略 / 仅 tag、按书写顺序求值。
+ctor_dir="$tmp/ctor-fields"
+mkdir -p "$ctor_dir/apps"
+cat > "$ctor_dir/vuna.toml" <<EOF
+[package]
+name = "smoke-ctor-fields"
+
+[override.dependencies]
+prelude = { path = "$root/packages/prelude" }
+base = { path = "$root/packages/base" }
+test = { path = "$root/packages/test" }
+EOF
+cat > "$ctor_dir/apps/Main.vuna" <<'EOF'
+data Shape : Type where
+  Circle : Int -> Shape
+  Rect : @{ width : Int, height : Int } -> Shape
+
+area : Shape -> Int
+area (Rect@{ width = w, height = h }) = w * h
+area (Circle@{ .. }) = 0
+
+data Pair : Type where
+  MkPair : @{ first : Nat, second : Nat } -> Pair
+
+mark : String ->{console} Nat
+mark s = print s
+
+main : () ->{console} Int
+main () =
+  let
+    _ = MkPair@{ second = mark "second ", first = mark "first " }
+    a = area (Rect@{ height = 2, width = 3 })
+    b = area (Rect@{ width = 4, height = 5 })
+    _ = print "${a} ${b} ${area (Circle 0)}\n"
+  in 0
+EOF
+check "$ctor_dir/apps/Main.vuna" "second first 6 20 0"
+
 # 高阶递归（闭包参数调用）在 `--opt 0` 下保持间接调用，用 1 MiB 初始栈跑 100000 层，
 # 覆盖低水位检查 + 栈搬迁增长路径。
 stack_out="$tmp/out-stack"

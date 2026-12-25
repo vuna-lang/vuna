@@ -80,6 +80,8 @@ export record PState(..) where
   layoutStackOf : List Layout
   -- | 建树事件的记录档位（见 `EventMode`）。`EvNone` 时 `withExtent` 不分配事件。
   eventMode : EventMode
+  -- | 当前是否允许解析构造子声明里的 `@{ ... }` 字段组（仅构造子类型）。
+  ctorFieldsOk : Bool
 
 -- ---------------------------------------------------------------
 -- vuna 源码 parser（offside layout）
@@ -106,6 +108,7 @@ mkState file source toks mode events =
     []
     [LayoutOff]
     events
+    False
 
 -- | 指定 `lastPos` / 剩余数（模板洞、同一行的裸表达式等场景）。
 -- 建树事件在模板洞内单独收集（洞内 token 的绝对下标从 0 起，与外层不相交）；节点 id
@@ -130,6 +133,7 @@ mkStateAt file source toks last count mode events =
     []
     [LayoutOff]
     events
+    False
 
 -- | 结束状态里的建树事件（按发生顺序；每次事件一次 cons）。只有建树消费者调用，
 -- 不建树时这份列表不会产生。
@@ -828,6 +832,7 @@ countArrows (EApp (EVar "->" _) [x, rest] _) =
     EApp (EVar marker _) [_row, body] _ =>
       if marker == reservedText RsArrowRow then 1 + countArrows body else 1 + countArrows rest
     _ => 1 + countArrows rest
+countArrows (ECtorFieldGroup fields cod _) = length fields + countArrows cod
 countArrows _ = 0
 
 -- | 分支块之后、比分支列更深的 token 是否是缩进错误。

@@ -148,6 +148,12 @@ export data TcError(..) : Nat -> Type where
   CtorDoesNotReturn : String -> String -> TcError 2
   CtorError : String -> String -> TcError 2
   CtorWrongIndices : String -> String -> TcError 2
+  CtorUnknownField : String -> String -> TcError 2
+  CtorMissingField : String -> String -> TcError 2
+  CtorDuplicateField : String -> String -> TcError 2
+  CtorPatternMissingDots : String -> String -> TcError 2
+  CtorFieldGroupMixed : String -> TcError 1
+  CtorFieldGroupInvalid : String -> TcError 1
   -- 严格正性：字段类型在负位置（Pi 定义域 / 其它族实参里的负位置）出现本族。
   CtorNotStrictlyPositive : String -> String -> TcError 2
   NotClassMethod : String -> String -> TcError 2
@@ -290,6 +296,12 @@ data TcCode : Type where
   TC_CtorDoesNotReturn : TcCode
   TC_CtorError : TcCode
   TC_CtorWrongIndices : TcCode
+  TC_CtorUnknownField : TcCode
+  TC_CtorMissingField : TcCode
+  TC_CtorDuplicateField : TcCode
+  TC_CtorPatternMissingDots : TcCode
+  TC_CtorFieldGroupMixed : TcCode
+  TC_CtorFieldGroupInvalid : TcCode
   TC_CtorNotStrictlyPositive : TcCode
   TC_NotClassMethod : TcCode
   TC_OpNotDefinedFor : TcCode
@@ -429,6 +441,12 @@ tcCodeOf (AppliedNotType _) = TC_AppliedNotType
 tcCodeOf (CtorDoesNotReturn _ _) = TC_CtorDoesNotReturn
 tcCodeOf (CtorError _ _) = TC_CtorError
 tcCodeOf (CtorWrongIndices _ _) = TC_CtorWrongIndices
+tcCodeOf (CtorUnknownField _ _) = TC_CtorUnknownField
+tcCodeOf (CtorMissingField _ _) = TC_CtorMissingField
+tcCodeOf (CtorDuplicateField _ _) = TC_CtorDuplicateField
+tcCodeOf (CtorPatternMissingDots _ _) = TC_CtorPatternMissingDots
+tcCodeOf (CtorFieldGroupMixed _) = TC_CtorFieldGroupMixed
+tcCodeOf (CtorFieldGroupInvalid _) = TC_CtorFieldGroupInvalid
 tcCodeOf (CtorNotStrictlyPositive _ _) = TC_CtorNotStrictlyPositive
 tcCodeOf (NotClassMethod _ _) = TC_NotClassMethod
 tcCodeOf (OpNotDefinedFor _ _) = TC_OpNotDefinedFor
@@ -561,6 +579,12 @@ tcTemplate TC_AppliedNotType = "expected a type (got <0> applied to these argume
 tcTemplate TC_CtorDoesNotReturn = "constructor <0> does not return <1>"
 tcTemplate TC_CtorError = "constructor <0>: <1>"
 tcTemplate TC_CtorWrongIndices = "constructor <0> has the wrong number of indices for <1>"
+tcTemplate TC_CtorUnknownField = "constructor <0> has no field <1>"
+tcTemplate TC_CtorMissingField = "constructor <0> is missing field <1>"
+tcTemplate TC_CtorDuplicateField = "constructor <0> has duplicate field <1>"
+tcTemplate TC_CtorPatternMissingDots = "constructor <0> pattern omits field <1>; add .."
+tcTemplate TC_CtorFieldGroupMixed = "constructor <0> mixes named and positional fields"
+tcTemplate TC_CtorFieldGroupInvalid = "constructor <0> has an invalid @{...} field group"
 tcTemplate TC_CtorNotStrictlyPositive = "constructor <0> is not strictly positive: <1>"
 tcTemplate TC_NotClassMethod = "<0> is not a method of class <1>"
 tcTemplate TC_OpNotDefinedFor = "<0> is not defined for <1> (Ord instance required)"
@@ -739,6 +763,12 @@ tcDesc TC_AppliedNotType = "应用结果不是类型"
 tcDesc TC_CtorDoesNotReturn = "构造子没有返回所声明的族"
 tcDesc TC_CtorError = "构造子应用形态不合法"
 tcDesc TC_CtorWrongIndices = "构造子索引个数不符"
+tcDesc TC_CtorUnknownField = "构造子没有这个命名字段"
+tcDesc TC_CtorMissingField = "按名构造缺少字段"
+tcDesc TC_CtorDuplicateField = "构造子命名字段重复"
+tcDesc TC_CtorPatternMissingDots = "按名模式省略字段时必须写 .."
+tcDesc TC_CtorFieldGroupMixed = "构造子混用了命名字段与位置字段"
+tcDesc TC_CtorFieldGroupInvalid = "构造子命名字段组位置或数量不合法"
 tcDesc TC_CtorNotStrictlyPositive =
   "构造子字段在负位置引用本族（不满足严格正性）"
 tcDesc TC_NotClassMethod = "名字不是该类型类的方法"

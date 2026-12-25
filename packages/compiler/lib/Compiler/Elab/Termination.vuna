@@ -65,11 +65,13 @@ exprRefsOnto fuel bound e tail =
       ELam ns b _sp => exprRefsOnto (fuel - 1) (append (map firstOf ns) bound) b tail
       EApp fn args _sp => exprRefsOnto (fuel - 1) bound fn (exprRefsListOnto (fuel - 1) bound args tail)
       EPi n _implicit _ dom cod _sp => exprRefsOnto (fuel - 1) bound dom (exprRefsOnto (fuel - 1) (n :: bound) cod tail)
+      ECtorFieldGroup fields cod _sp => fieldsRefsOnto (fuel - 1) bound fields (exprRefsOnto (fuel - 1) (append (map firstOf fields) bound) cod tail)
       ELet binds b _rec_ _sp => exprRefsBindsOnto (fuel - 1) bound binds (exprRefsOnto (fuel - 1) (append (concatMap bindingBinderNames binds) bound) b tail)
       ECase scrut alts _sp => exprRefsOnto (fuel - 1) bound scrut (altsRefsOnto (fuel - 1) bound alts tail)
       EIf c t el _sp => exprRefsOnto (fuel - 1) bound c $ exprRefsOnto (fuel - 1) bound t $ exprRefsOnto (fuel - 1) bound el tail
       EField base _f _sp => exprRefsOnto (fuel - 1) bound base tail
       ERecord _rn fields _sp => fieldsRefsOnto (fuel - 1) bound fields tail
+      ECtorFields _cn fields _sp => fieldsRefsOnto (fuel - 1) bound fields tail
       ERecUpdate base fields _sp => exprRefsOnto (fuel - 1) bound base (fieldsRefsOnto (fuel - 1) bound fields tail)
       EDo stmts _sp => refsOfStmtsOnto (fuel - 1) bound stmts tail
       -- 模板洞在 Resolve 之后才进 Elab；这里仍需下降（引用收集跑在 AST 上）。
